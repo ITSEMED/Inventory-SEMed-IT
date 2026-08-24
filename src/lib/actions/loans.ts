@@ -326,3 +326,38 @@ export async function extendLoan(input: { id: number; newEndDate: string; reason
     return { success: false, error: (e as Error).message };
   }
 }
+
+/**
+ * แก้ไขข้อมูลผู้ยืม/วัตถุประสงค์/หมายเหตุ — เดิมกรอกได้แค่ตอนสร้างใบยืม (createLoanDirect)
+ * แล้วไม่มีที่ไหนแก้ทีหลังได้เลย พิมพ์ชื่อ/เบอร์ผิดต้องยกเลิกใบแล้วสร้างใหม่ทั้งใบ
+ * ไม่แตะ assetId/วันที่/สถานะ — ช่องพวกนั้นมีปุ่มเฉพาะของตัวเองอยู่แล้ว (ต่ออายุ/ยกเลิก/ส่งมอบ-รับคืน)
+ */
+export async function updateLoanBorrower(input: {
+  id: number;
+  borrowerName: string; borrowerSurname?: string | null; borrowerPhone?: string | null;
+  departmentId?: number | null; purpose: string; note?: string | null;
+}): Promise<ActionResult> {
+  try {
+    await requireCap("asset:write");
+    const borrowerName = input.borrowerName.trim();
+    if (!borrowerName) return { success: false, error: "กรุณากรอกชื่อผู้ยืม" };
+    const purpose = input.purpose.trim();
+    if (!purpose) return { success: false, error: "กรุณาระบุงานที่ใช้" };
+
+    await prisma.assetLoan.update({
+      where: { id: input.id },
+      data: {
+        borrowerName,
+        borrowerSurname: input.borrowerSurname?.trim() || null,
+        borrowerPhone: input.borrowerPhone?.trim() || null,
+        departmentId: input.departmentId ?? null,
+        purpose,
+        note: input.note?.trim() || null,
+      },
+    });
+    revalidateAll();
+    return { success: true };
+  } catch (e) {
+    return { success: false, error: (e as Error).message };
+  }
+}

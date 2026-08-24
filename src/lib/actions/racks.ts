@@ -38,6 +38,42 @@ export async function createRack(input: { name: string; siteId: number; floorPla
   }
 }
 
+/**
+ * แก้ไขตู้ Rack — เดิมมีแค่เพิ่ม/ลบ ตั้งชื่อ/สาขา/จำนวน U ผิดต้องลบตู้ทิ้งสร้างใหม่ทั้งตู้
+ * (ลบตู้ = อุปกรณ์ที่วางอยู่ถูกถอดออกด้วย ดู deleteRack) กันหด totalU ต่ำกว่าตำแหน่งอุปกรณ์ที่วางอยู่จริง
+ * ไม่งั้นอุปกรณ์จะ "หลุดจอ" อยู่นอกผังที่วาดได้ (rack-cabinet/rack-elevation คำนวณตำแหน่งจาก totalU)
+ */
+export async function updateRack(input: {
+  id: number; name: string; siteId: number; totalU: number; location?: string | null; notes?: string | null;
+}): Promise<ActionResult> {
+  try {
+    await requireCap("network:write");
+    const name = input.name.trim();
+    if (!name) return { success: false, error: "กรุณากรอกชื่อตู้ Rack" };
+    const totalU = input.totalU && input.totalU > 0 ? input.totalU : 42;
+
+    const [dup, devices] = await Promise.all([
+      prisma.rack.findFirst({ where: { id: { not: input.id }, siteId: input.siteId, name: { equals: name, mode: "insensitive" } } }),
+      prisma.rackDevice.findMany({ where: { rackId: input.id }, select: { startU: true, heightU: true } }),
+    ]);
+    if (dup) return { success: false, error: `มีตู้ Rack ชื่อ "${dup.name}" อยู่แล้วในสาขานี้` };
+    const maxOccupiedU = devices.reduce((max, d) => Math.max(max, d.startU + d.heightU - 1), 0);
+    if (totalU < maxOccupiedU) {
+      return { success: false, error: `ลดขนาดเหลือ ${totalU}U ไม่ได้ — มีอุปกรณ์วางอยู่ถึงตำแหน่ง U${maxOccupiedU}` };
+    }
+
+    await prisma.rack.update({
+      where: { id: input.id },
+      data: { name, siteId: input.siteId, totalU, location: input.location?.trim() || null, notes: input.notes?.trim() || null },
+    });
+    revalidateAll();
+    return { success: true };
+  } catch (e) {
+    if ((e as { code?: string }).code === "P2025") return { success: false, error: "ไม่พบตู้ Rack นี้" };
+    return { success: false, error: (e as Error).message };
+  }
+}
+
 export async function deleteRack(id: number): Promise<ActionResult> {
   try {
     await requireCap("network:write");

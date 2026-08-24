@@ -5,6 +5,7 @@ import { requireAuth } from "@/lib/actions/_session";
 import { PageShell } from "@/components/layout/page-shell";
 import { BackButton } from "@/components/assets/back-button";
 import { getSignedUrls } from "@/lib/media";
+import { getVendors } from "@/lib/lookups";
 import { getNameMap } from "@/lib/user-names.server";
 import { resolveName } from "@/lib/user-names";
 import { VisitDetailHeader, type VisitDetailFull } from "@/components/maintenance/visit-detail-body";
@@ -39,9 +40,10 @@ export default async function MaintenanceVisitPage({ params }: { params: Promise
     ...roundSignaturePaths(visit.rounds),
     ...visit.attachments.map((a) => a.filePath),
   ];
-  const [signed, nameMap] = await Promise.all([
+  const [signed, nameMap, vendors] = await Promise.all([
     getSignedUrls(mediaPaths),
     getNameMap([visit.createdByEmail]),
+    getVendors(),
   ]);
 
   const full: VisitDetailFull = {
@@ -75,7 +77,7 @@ export default async function MaintenanceVisitPage({ params }: { params: Promise
       <div className="surface overflow-hidden rounded-2xl p-0">
         <VisitDetailHeader visit={full} />
         <div className="p-6 pt-4">
-          <VisitPageBody visit={full} />
+          <VisitPageBody visit={full} vendorNames={vendors.map((v) => v.name)} />
         </div>
       </div>
     </PageShell>

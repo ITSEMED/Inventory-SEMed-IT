@@ -11,13 +11,15 @@ import { Field } from "@/components/ui/field";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Fact, FactGrid, MetaFooter } from "@/components/repairs/repair-timeline";
+import { Select } from "@/components/ui/select";
+import { Combobox } from "@/components/ui/combobox";
 import { VisitRounds, type VisitRound } from "./visit-rounds";
 import { cn, formatDate, formatCurrency } from "@/lib/utils";
 import { VISIT_STATUS, VISIT_KIND_LABEL } from "@/lib/maintenance-status";
 import { computeLineTotal, computePartsCost, computeVisitTotal } from "@/lib/utils/maintenance-cost";
 import { formatDuration, totalOnSiteMinutes } from "@/lib/utils/visit-round";
 import {
-  updateVisitDetails, completeMaintenanceVisit, cancelMaintenanceVisit, deleteMaintenanceVisit,
+  updateVisitDetails, updateVisitHeader, completeMaintenanceVisit, cancelMaintenanceVisit, deleteMaintenanceVisit,
   setVisitCompletedDate,
 } from "@/lib/actions/maintenance-visits";
 import { uploadMaintenanceAttachment, removeMaintenanceAttachment } from "@/lib/actions/media";
@@ -86,7 +88,7 @@ export function VisitDetailHeader({ visit }: { visit: VisitDetailFull }) {
  * ต้องคง "use client" — มี useState/useTransition/file ref เยอะ ต่างจาก RepairTimeline ที่ไม่มี hook เลย
  * onDeleted: ให้ผู้เรียก (dialog ปิดตัวเอง / หน้าเต็ม router.push("/maintenance")) ตัดสินใจเอง
  */
-export function VisitDetailBody({ visit, onDeleted }: { visit: VisitDetailFull; onDeleted?: () => void }) {
+export function VisitDetailBody({ visit, vendorNames = [], onDeleted }: { visit: VisitDetailFull; vendorNames?: string[]; onDeleted?: () => void }) {
   const router = useRouter();
   const [pending, start] = useTransition();
 
@@ -94,6 +96,9 @@ export function VisitDetailBody({ visit, onDeleted }: { visit: VisitDetailFull; 
   const [laborCost, setLaborCost] = useState(visit.laborCost != null ? String(visit.laborCost) : "");
   const [parts, setParts] = useState<VisitPart[]>(visit.parts.length > 0 ? visit.parts : []);
   const [completedDate, setCompletedDate] = useState(visit.completedDate ? visit.completedDate.slice(0, 10) : "");
+  // หัวใบงาน (ประเภทงาน/ร้าน) — เดิมแก้ได้แค่ตอนสร้างใบครั้งแรก ไม่มีที่ไหนแก้ทีหลังได้เลย
+  const [kind, setKind] = useState<"corrective" | "preventive">(visit.kind);
+  const [vendorName, setVendorName] = useState(visit.vendorName ?? "");
   const attachInputRef = useRef<HTMLInputElement>(null);
   const onSiteTotal = formatDuration(totalOnSiteMinutes(visit.rounds));
   const { confirm, dialog: confirmDialog } = useConfirm();
@@ -122,10 +127,20 @@ export function VisitDetailBody({ visit, onDeleted }: { visit: VisitDetailFull; 
     };
   }
 
+  // เดิมกรอกได้แค่ตอนสร้างใบครั้งแรก (createMaintenanceVisit) แก้ทีหลังไม่ได้เลย —
+  // รวมไว้กับปุ่ม "บันทึกรายละเอียด" เดียวกัน ไม่ต้องมีปุ่มบันทึกแยกอีกอัน
+  const headerChanged = kind !== visit.kind || (vendorName || null) !== visit.vendorName;
+
   function saveDetails() {
     start(async () => {
-      const r = await updateVisitDetails(visit.id, buildDetailsPayload());
-      if (r.success) { toast.success("บันทึกรายละเอียดแล้ว"); router.refresh(); } else toast.error(r.error ?? "บันทึกไม่สำเร็จ");
+      const detailsResult = await updateVisitDetails(visit.id, buildDetailsPayload());
+      if (!detailsResult.success) { toast.error(detailsResult.error ?? "บันทึกไม่สำเร็จ"); return; }
+      if (headerChanged) {
+        const headerResult = await updateVisitHeader(visit.id, { kind, vendorName: vendorName || null });
+        if (!headerResult.success) { toast.error(headerResult.error ?? "บันทึกไม่สำเร็จ"); return; }
+      }
+      toast.success("บันทึกรายละเอียดแล้ว");
+      router.refresh();
     });
   }
 
@@ -160,6 +175,10 @@ export function VisitDetailBody({ visit, onDeleted }: { visit: VisitDetailFull; 
     start(async () => {
       const saveResult = await updateVisitDetails(visit.id, buildDetailsPayload());
       if (!saveResult.success) { toast.error(saveResult.error ?? "บันทึกรายละเอียดไม่สำเร็จ"); return; }
+      if (headerChanged) {
+        const headerResult = await updateVisitHeader(visit.id, { kind, vendorName: vendorName || null });
+        if (!headerResult.success) { toast.error(headerResult.error ?? "บันทึกหัวใบงานไม่สำเร็จ"); return; }
+      }
       const r = await completeMaintenanceVisit(visit.id);
       if (r.success) { toast.success("ปิดงานเรียบร้อย"); router.refresh(); } else toast.error(r.error ?? "ผิดพลาด");
     });
@@ -185,10 +204,25 @@ export function VisitDetailBody({ visit, onDeleted }: { visit: VisitDetailFull; 
       <FactGrid>
         <Fact Icon={Wrench} label={visit.rounds.length > 1 ? "รอบแรก" : "วันที่เข้า"}
           value={`${formatDate(visit.visitDate)}${visit.rounds[0]?.scheduledTime ? ` · นัด ${visit.rounds[0].scheduledTime}` : ""}`} />
-        <Fact Icon={Store} label="ร้าน/บริษัท" value={visit.vendorName} />
+        {closed ? (
+          <Fact Icon={Store} label="ร้าน/บริษัท" value={visit.vendorName} />
+        ) : (
+          <Field label="ร้าน/บริษัท">
+            <Combobox value={vendorName} onChange={setVendorName} options={vendorNames} allowCreate openDirection="down" />
+          </Field>
+        )}
         <Fact Icon={User2} label="รอบที่ช่างเข้า"
           value={visit.rounds.length > 0 ? `${visit.rounds.length} รอบ${onSiteTotal ? ` · รวม ${onSiteTotal}` : ""}` : "-"} />
       </FactGrid>
+
+      {!closed && (
+        <Field label="ประเภทงาน">
+          <Select value={kind} onChange={(e) => setKind(e.target.value as "corrective" | "preventive")} className="max-w-xs">
+            <option value="corrective">{VISIT_KIND_LABEL.corrective}</option>
+            <option value="preventive">{VISIT_KIND_LABEL.preventive}</option>
+          </Select>
+        </Field>
+      )}
 
       {/* วันจบงาน */}
       <Field label="วันจบงาน (แยกจากวันที่เข้า — เผื่อรอของ/นัดหลายรอบ)">

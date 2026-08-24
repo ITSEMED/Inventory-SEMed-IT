@@ -21,6 +21,7 @@ import { LinkedAssetCard } from "@/components/assets/linked-asset-card";
 import { overdueDaysOf } from "@/components/assets/open-repair-chip";
 import { LINKED_ASSET_SELECT, toLinkedAssetSummary } from "@/lib/assets/linked-asset-summary";
 import { RevealField } from "@/components/assets/reveal-field";
+import { DisposalRowActions } from "@/components/assets/disposal-row-actions";
 import { type MovementItem } from "@/components/assets/movement-timeline";
 import { MovementHistoryCard } from "@/components/assets/movement-history-card";
 import { hasCap } from "@/lib/actions/_session";
@@ -142,7 +143,7 @@ function MaintenanceHistoryCard({
                 <div className="text-right">
                   <p className="text-muted-foreground">{MV_STATUS_TH[v.status] ?? v.status}</p>
                 </div>
-                <VisitDetailDialog visit={v} triggerLabel="ดู" />
+                <VisitDetailDialog visit={v} vendorNames={vendors.map((vd) => vd.name)} triggerLabel="ดู" />
               </div>
             </div>
           ))}
@@ -925,12 +926,16 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
             </h2>
             <ol className="space-y-2">
               {asset.disposals.map((d) => (
-                <li key={d.id} className="rounded-lg border border-border px-3 py-2 text-sm">
+                <li key={d.id} className="group rounded-lg border border-border px-3 py-2 text-sm">
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                     <span className={`rounded px-1.5 py-0.5 text-2xs font-medium ${WIPE_METHOD_BADGE[d.wipeMethod] ?? "bg-muted text-muted-foreground"}`}>
                       {WIPE_METHOD_LABEL[d.wipeMethod] ?? d.wipeMethod}
                     </span>
                     <span className="text-muted-foreground">{formatDateTime(d.createdAt)}</span>
+                    <DisposalRowActions
+                      id={d.id} wipeMethod={d.wipeMethod} destination={d.destination}
+                      verifiedByEmail={d.verifiedByEmail} notes={d.notes}
+                    />
                   </div>
                   {d.destination && <p className="mt-0.5 text-foreground">ปลายทาง: {d.destination}</p>}
                   <p className="mt-0.5 text-muted-foreground">

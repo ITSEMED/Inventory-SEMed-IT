@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { Server, Trash2, Network } from "lucide-react";
+import { Server, Trash2, Pencil, Network } from "lucide-react";
 import { ROOM, LED } from "@/lib/room-palette";
 
 export type RackCabinetItem = {
   id: number; name: string; siteId: number; siteName: string; totalU: number; location: string | null;
+  notes: string | null;
   deviceCount: number; portSummary: { in_use: number; empty: number; faulty: number };
   devices: { startU: number; heightU: number }[];
 };
@@ -47,7 +48,7 @@ function glowColor(summary: RackCabinetItem["portSummary"]) {
 }
 
 /** ตู้ Rack วาดเป็นภาพมุมหน้าตรง เหมือนยืนอยู่ในห้องเซิร์ฟเวอร์ — สีวัสดุมาจาก --rk-* ตามธีมสว่าง/มืด */
-export function RackCabinet({ rack, onDelete }: { rack: RackCabinetItem; onDelete: (e: React.MouseEvent) => void }) {
+export function RackCabinet({ rack, onEdit, onDelete }: { rack: RackCabinetItem; onEdit: (e: React.MouseEvent) => void; onDelete: (e: React.MouseEvent) => void }) {
   const height = Math.min(MAX_HEIGHT, Math.max(MIN_HEIGHT, rack.totalU * PX_PER_U));
   const glow = glowColor(rack.portSummary);
   const totalPorts = rack.portSummary.in_use + rack.portSummary.empty + rack.portSummary.faulty;
@@ -58,14 +59,24 @@ export function RackCabinet({ rack, onDelete }: { rack: RackCabinetItem; onDelet
       {/* สายแพตช์เคเบิลห้อยจากรางเคเบิลด้านบน — สีเดียวกับไฟทำงานในห้องเซิร์ฟเวอร์ (--primary) */}
       <div className="absolute -top-5 left-1/2 h-5 w-px -translate-x-1/2" style={{ background: "linear-gradient(180deg, hsl(var(--primary) / 0.8), hsl(var(--primary) / 0.1))" }} />
 
-      <button
-        type="button"
-        onClick={(e) => { e.preventDefault(); e.stopPropagation(); onDelete(e); }}
-        aria-label={`ลบตู้ ${rack.name}`}
-        className="absolute -top-2 right-1 z-10 rounded p-1 text-muted-foreground opacity-0 transition-opacity hover:text-destructive focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive/50 group-hover:opacity-100"
-      >
-        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-      </button>
+      <div className="absolute -top-2 right-1 z-10 flex items-center gap-0.5 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100">
+        <button
+          type="button"
+          onClick={(e) => { e.preventDefault(); e.stopPropagation(); onEdit(e); }}
+          aria-label={`แก้ไขตู้ ${rack.name}`}
+          className="rounded p-1 text-muted-foreground hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+        >
+          <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          onClick={(e) => { e.preventDefault(); e.stopPropagation(); onDelete(e); }}
+          aria-label={`ลบตู้ ${rack.name}`}
+          className="rounded p-1 text-muted-foreground hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive/50"
+        >
+          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+        </button>
+      </div>
 
       {/* ตัวตู้ */}
       <div

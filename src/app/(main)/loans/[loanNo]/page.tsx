@@ -12,6 +12,8 @@ import { cn, formatDate, formatDateTime } from "@/lib/utils";
 import { Fact, FactGrid, LongTextCard, MetaFooter } from "@/components/repairs/repair-timeline";
 import { LoanTracker } from "@/components/loans/loan-tracker";
 import { ExtendLoanDialog } from "@/components/loans/extend-loan-dialog";
+import { EditLoanDialog } from "@/components/loans/edit-loan-dialog";
+import { getDepartments } from "@/lib/lookups";
 import { LoanCustodyDialog, type LoanCustodyDialogData } from "@/components/loans/loan-custody-dialog";
 import { CopyTrackLinkButton } from "@/components/loans/copy-track-link-button";
 import { LoanDetailQuickActions } from "@/components/loans/loan-detail-quick-actions";
@@ -126,9 +128,10 @@ export default async function LoanDetailPage({ params }: { params: Promise<{ loa
   });
   if (!loan) notFound();
 
-  const [signed, operator] = await Promise.all([
+  const [signed, operator, departments] = await Promise.all([
     getSignedUrls(loan.attachments.map((a) => a.filePath)),
     getOperator(),
+    getDepartments(),
   ]);
   const operatorEmployee = operator.email
     ? await prisma.employee.findUnique({ where: { email: operator.email }, select: { id: true } })
@@ -154,6 +157,14 @@ export default async function LoanDetailPage({ params }: { params: Promise<{ loa
   const loanActions = (
     <>
       <LoanDetailQuickActions loanId={loan.id} status={loan.status} />
+      <EditLoanDialog
+        loanId={loan.id}
+        initial={{
+          borrowerName: loan.borrowerName, borrowerSurname: loan.borrowerSurname, borrowerPhone: loan.borrowerPhone,
+          departmentId: loan.departmentId, purpose: loan.purpose, note: loan.note,
+        }}
+        departments={departments}
+      />
       {(loan.status === "approved" || loan.status === "picked_up") && (
         <ExtendLoanDialog loanId={loan.id} currentEnd={loan.endDate} />
       )}

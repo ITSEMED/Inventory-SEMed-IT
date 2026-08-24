@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Select } from "@/components/ui/select";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { CreateRackDialog } from "./create-rack-dialog";
+import { EditRackDialog } from "./edit-rack-dialog";
 import { RackCabinet, RackAisleEmpty, ROOM_BG, type RackCabinetItem } from "./rack-cabinet";
 import { deleteRack } from "@/lib/actions/racks";
 
@@ -16,6 +17,7 @@ export function RacksView({ racks, sites }: { racks: RackSummaryItem[]; sites: S
   const router = useRouter();
   const [siteFilter, setSiteFilter] = useState("");
   const [toDelete, setToDelete] = useState<RackSummaryItem | null>(null);
+  const [toEdit, setToEdit] = useState<RackSummaryItem | null>(null);
   const [deleting, setDeleting] = useState(false);
 
   const filtered = siteFilter ? racks.filter((r) => String(r.siteId) === siteFilter) : racks;
@@ -71,7 +73,7 @@ export function RacksView({ racks, sites }: { racks: RackSummaryItem[]; sites: S
               <div className="mb-5 h-1.5 rounded-full shadow-[0_2px_6px_rgba(0,0,0,0.5)]" style={{ backgroundImage: "linear-gradient(180deg, hsl(var(--rk-chassis-1)), hsl(var(--rk-chassis-3)))" }} />
               <div className="flex items-end gap-8">
                 {filtered.map((r) => (
-                  <RackCabinet key={r.id} rack={r} onDelete={() => setToDelete(r)} />
+                  <RackCabinet key={r.id} rack={r} onEdit={() => setToEdit(r)} onDelete={() => setToDelete(r)} />
                 ))}
               </div>
             </div>
@@ -80,6 +82,17 @@ export function RacksView({ racks, sites }: { racks: RackSummaryItem[]; sites: S
           {/* เส้นขอบพื้น — แสงจาง ๆ ตรงที่ผนังบรรจบพื้น ทำให้ตู้ดู "ตั้งอยู่บนพื้น" ไม่ใช่ลอย */}
           <div className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-white/[0.12] to-transparent" />
         </div>
+      )}
+
+      {toEdit && (
+        <EditRackDialog
+          rackId={toEdit.id}
+          initial={{ name: toEdit.name, siteId: toEdit.siteId, totalU: toEdit.totalU, location: toEdit.location, notes: toEdit.notes }}
+          sites={sites}
+          hideTrigger
+          open={toEdit !== null}
+          onOpenChange={(v) => { if (!v) setToEdit(null); }}
+        />
       )}
 
       <ConfirmDialog

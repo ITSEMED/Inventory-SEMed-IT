@@ -335,6 +335,41 @@ export async function retireAsset(input: {
     return { ok: false, error: (e as Error).message };
   }
 }
+
+/**
+ * แก้ไขบันทึกการปลดระวาง (วิธีล้างข้อมูล/ปลายทาง/ผู้ตรวจสอบ/หมายเหตุ) — เดิมกรอกได้แค่ตอนปลดระวางครั้งเดียว
+ * (retireAsset) แล้วไม่มีที่ไหนแก้ทีหลังได้เลย เลือกวิธีล้างข้อมูลผิดต้องแก้ตรงฐานข้อมูลเอง
+ */
+export async function updateDisposal(input: {
+  id: number;
+  wipeMethod: WipeMethod;
+  destination?: string | null;
+  verifiedByEmail?: string | null;
+  notes?: string | null;
+  revalidatePaths?: string[];
+}): Promise<ActionResult> {
+  try {
+    const { email } = await requireCap("asset:write");
+    const before = await prisma.assetDisposal.findUnique({ where: { id: input.id } });
+    if (!before) return { ok: false, error: "ไม่พบบันทึกการปลดระวาง" };
+    await prisma.assetDisposal.update({
+      where: { id: input.id },
+      data: {
+        wipeMethod: input.wipeMethod,
+        destination: input.destination?.trim() || null,
+        verifiedByEmail: input.verifiedByEmail?.trim() || null,
+        notes: input.notes?.trim() || null,
+      },
+    });
+    await logAudit({ entity: "asset", entityId: before.assetId, action: "update", byEmail: email, summary: "แก้ไขบันทึกการปลดระวาง" });
+    revalidate(input.revalidatePaths ?? []);
+    revalidatePath("/assets/item/[assetId]", "page");
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
 /**
  * @deprecated ใช้ `markAssetLost` แทน — เหลือไว้เพื่อไม่ให้ผู้เรียกเดิมพัง
  *

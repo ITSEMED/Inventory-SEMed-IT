@@ -36,6 +36,7 @@ export default async function NetworkRacksPage() {
     }
     return {
       id: r.id, name: r.name, siteId: r.siteId, siteName: r.site.name, totalU: r.totalU, location: r.location,
+      notes: r.notes,
       deviceCount: r.devices.length, portSummary: summary,
       devices: r.devices.map((d) => ({ startU: d.startU, heightU: d.heightU })),
     };

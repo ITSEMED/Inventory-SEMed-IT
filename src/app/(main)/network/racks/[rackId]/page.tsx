@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { PageShell } from "@/components/layout/page-shell";
 import { BackButton } from "@/components/assets/back-button";
 import { RackDetailView, type RackDetailDevice } from "@/components/network/rack-detail-view";
+import { EditRackDialog } from "@/components/network/edit-rack-dialog";
 import type { PortInfo } from "@/components/network/port-panel";
 
 export const dynamic = "force-dynamic";
@@ -25,7 +26,7 @@ export default async function RackDetailPage({ params }: { params: Promise<{ rac
   if (!rack) notFound();
 
   const switchAssetIds = rack.devices.map((d) => d.assetId);
-  const [ports, assets] = await Promise.all([
+  const [ports, assets, sites] = await Promise.all([
     switchAssetIds.length
       ? prisma.networkPort.findMany({
           where: { switchAssetId: { in: switchAssetIds } },
@@ -34,6 +35,7 @@ export default async function RackDetailPage({ params }: { params: Promise<{ rac
         })
       : Promise.resolve([]),
     prisma.asset.findMany({ select: { id: true, assetId: true, deviceName: true, brand: true }, orderBy: { assetId: "asc" } }),
+    prisma.site.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
   ]);
 
   const portsByAsset = new Map<number, PortInfo[]>();
@@ -58,7 +60,14 @@ export default async function RackDetailPage({ params }: { params: Promise<{ rac
 
   return (
     <PageShell title={rack.name} subtitle={`${rack.site.name}${rack.location ? ` · ${rack.location}` : ""} · ${rack.totalU}U`}>
-      <BackButton fallback="/network/racks" label="กลับไปรายการตู้ Rack" />
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <BackButton fallback="/network/racks" label="กลับไปรายการตู้ Rack" />
+        <EditRackDialog
+          rackId={rack.id}
+          initial={{ name: rack.name, siteId: rack.siteId, totalU: rack.totalU, location: rack.location, notes: rack.notes }}
+          sites={sites}
+        />
+      </div>
       <RackDetailView
         rackId={rack.id}
         totalU={rack.totalU}

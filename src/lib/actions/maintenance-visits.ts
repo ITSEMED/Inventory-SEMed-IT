@@ -309,6 +309,36 @@ export async function setVisitCompletedDate(visitId: number, completedDate: stri
   }
 }
 
+/**
+ * แก้ไขหัวใบงาน (ประเภทงาน/ร้าน) — เดิมกรอกได้แค่ตอนสร้างใบงานแรกสุด (createMaintenanceVisit)
+ * แล้วไม่มีที่ไหนแก้ทีหลังได้เลย เลือกประเภทงาน/ร้านผิดต้องลบใบทิ้งสร้างใหม่ทั้งใบ
+ * ไม่แตะ visitDate/technicianName — สองช่องนั้นแก้ได้ผ่านการแก้ไข "รอบที่ 1" อยู่แล้ว (updateVisitRound)
+ */
+export async function updateVisitHeader(
+  visitId: number,
+  input: { kind: "corrective" | "preventive"; vendorName?: string | null },
+): Promise<ActionResult> {
+  try {
+    await requireCap("repair:write");
+    const existing = await prisma.maintenanceVisit.findUnique({ where: { id: visitId }, select: { assetId: true, deletedAt: true } });
+    if (!existing || existing.deletedAt) return { success: false, error: "ไม่พบรายการ" };
+
+    const name = input.vendorName?.trim() || null;
+    let vendorId: number | null = null;
+    if (name) {
+      // เทียบแบบไม่สนตัวพิมพ์+ตัดช่องว่าง ไม่งั้น "Dell" / "dell" กลายเป็นคนละร้าน (เหมือน resolveVendorId ใน repairs.ts)
+      const v = await prisma.vendor.findFirst({ where: { name: { equals: name, mode: "insensitive" } } })
+        ?? await prisma.vendor.create({ data: { name } });
+      vendorId = v.id;
+    }
+    await prisma.maintenanceVisit.update({ where: { id: visitId }, data: { kind: input.kind, vendorName: name, vendorId } });
+    revalidateAll(existing.assetId);
+    return { success: true };
+  } catch (e) {
+    return { success: false, error: (e as Error).message };
+  }
+}
+
 export async function updateVisitDetails(
   visitId: number,
   input: { workSummary?: string | null; laborCost?: number | null; parts: PartInput[] },
