@@ -136,7 +136,6 @@ export function UpsBatteryHistory({
   history,
   vendors,
   employees,
-  openTickets,
   allTickets,
   knownBrands = [],
 }: {
@@ -146,9 +145,8 @@ export function UpsBatteryHistory({
   history: HistoryItem[];
   vendors: Option[];
   employees: Option[];
-  openTickets: TicketOption[];
-  /** ใบซ่อมทั้งหมดของเครื่องนี้ (ไม่กรองสถานะ) — ใช้ผูก/แก้ไขย้อนหลังตอนแก้รายการที่บันทึกไปแล้ว
-   *  ต่างจาก openTickets ที่ใช้ตอนสร้างใหม่ เพราะตอนแก้ย้อนหลังใบซ่อมอาจปิดไปแล้ว */
+  /** ใบซ่อมทั้งหมดของเครื่องนี้ (ไม่กรองสถานะ) — ใช้ผูกได้ทั้งตอนสร้างใหม่และแก้ไขย้อนหลัง
+   *  (เดิมตอนสร้างใหม่ใช้เฉพาะใบที่เปิดอยู่ ทำให้ใบที่ปิดไปแล้วก่อนมาบันทึกแบตผูกไม่ได้ตั้งแต่ต้น) */
   allTickets: TicketOption[];
   /** ยี่ห้อแบตที่เคยกรอกไว้จริงทั้งระบบ — ใช้ทำ Combobox ช่อง "ยี่ห้อแบต" */
   knownBrands?: string[];
@@ -203,10 +201,20 @@ export function UpsBatteryHistory({
     setForm((f) => ({ ...f, [key]: value }));
   }
 
-  function submit() {
+  async function submit() {
     if (!form.replacedDate) {
       toast.error("กรุณาระบุวันที่เปลี่ยนแบต");
       return;
+    }
+    // ลืมผูกใบซ่อม = เสี่ยงนับค่าซ่อมซ้ำ (ราคาที่กรอกในใบซ่อม vs ราคาที่กรอกในนี้) — เตือนก่อนบันทึกเงียบๆ
+    if (!form.repairTicketId && allTickets.length > 0) {
+      const ok = await confirm({
+        title: "ยังไม่ได้ผูกกับใบซ่อม",
+        description: `เครื่องนี้มีใบซ่อม ${allTickets.map((t) => t.ticketNo).join(", ")} อยู่ — ถ้าค่าเปลี่ยนแบตครั้งนี้เป็นค่าใช้จ่ายเดียวกับที่กรอกไว้ในใบซ่อม ควรผูกไว้กันยอดต้นทุนรวมนับซ้ำ`,
+        confirmLabel: "บันทึกโดยไม่ผูก",
+        cancelLabel: "กลับไปเลือกใบซ่อม",
+      });
+      if (!ok) return;
     }
     startTransition(async () => {
       const res = await addBatteryReplacement({
@@ -415,9 +423,9 @@ export function UpsBatteryHistory({
             </div>
             <div className="space-y-1">
               <Label>ผูกกับใบซ่อม (ถ้ามี)</Label>
-              <Select value={form.repairTicketId} onChange={(e) => update("repairTicketId", e.target.value)} disabled={openTickets.length === 0}>
-                <option value="">{openTickets.length ? "ไม่ผูก" : "ไม่มีใบซ่อมที่เปิดอยู่"}</option>
-                {openTickets.map((t) => <option key={t.id} value={t.id}>{t.ticketNo}</option>)}
+              <Select value={form.repairTicketId} onChange={(e) => update("repairTicketId", e.target.value)} disabled={allTickets.length === 0}>
+                <option value="">{allTickets.length ? "ไม่ผูก" : "ไม่มีใบซ่อมของเครื่องนี้"}</option>
+                {allTickets.map((t) => <option key={t.id} value={t.id}>{t.ticketNo}</option>)}
               </Select>
             </div>
             <div className="space-y-1">
