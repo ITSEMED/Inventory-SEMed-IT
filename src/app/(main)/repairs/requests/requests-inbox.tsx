@@ -2,11 +2,12 @@
 
 import { useEffect, useMemo, useOptimistic, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { toast } from "sonner";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import { Search, LayoutGrid, List } from "lucide-react";
+import { Search, LayoutGrid, List, History } from "lucide-react";
 import { assignRequest, updateRequestStatus, bulkAssignRequests, bulkUpdateRequestStatus, deleteRequest } from "@/lib/actions/repair-requests";
 import { BoardFilters } from "./board-filters";
 import { RequestBoard } from "./request-board";
@@ -229,7 +230,13 @@ export function RequestsInbox({ requests, staff, serverNow, labels, vendorNames,
             <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="ค้นหา: เลขคำร้อง / ชื่อ / แผนก / รายละเอียด…" aria-label="ค้นหาคำร้อง" className="w-full pl-8 sm:w-72" />
           </div>
 
-          <div className="ml-auto flex items-center gap-0.5 rounded-xl border border-border p-0.5" role="group" aria-label="รูปแบบการแสดงผล">
+          {/* หน้านี้โชว์เฉพาะคำร้องปิดแล้วในช่วง retentionDays ล่าสุด (ตั้งค่าที่ /settings/ticket-system) —
+              ลิงก์นี้พาไปดูคำร้องปิดแล้วทั้งหมดแบบไม่จำกัดช่วงเวลา (/repairs/requests/history) */}
+          <Link href="/repairs/requests/history" className="ml-auto flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl border border-border px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground sm:min-h-0">
+            <History className="h-3.5 w-3.5" /> ประวัติคำร้องปิดแล้วทั้งหมด
+          </Link>
+
+          <div className="flex items-center gap-0.5 rounded-xl border border-border p-0.5" role="group" aria-label="รูปแบบการแสดงผล">
             {([["board", LayoutGrid, "บอร์ด"], ["list", List, "รายการ"]] as const).map(([v, Icon, label]) => (
               <button key={v} onClick={() => switchView(v)} aria-pressed={view === v}
                 className={cn("flex min-h-11 items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 sm:min-h-0",

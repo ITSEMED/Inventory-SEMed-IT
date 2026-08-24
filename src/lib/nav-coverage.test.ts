@@ -84,6 +84,7 @@ const OFF_MENU_OK = [
   /^\/(track|track-request|track-loan)$/,                // หน้าติดตามสถานะแบบมี token
   /^\/print(\/|$)|\/print$/,     // หน้าสำหรับพิมพ์ เปิดจากปุ่มพิมพ์ในหน้าแม่
   /^\/kb\/(category|grill-with-docs|new)/, // เข้าจากในหน้า /kb เอง (ปุ่ม "เพิ่มเอกสาร")
+  /^\/repairs\/requests\/history$/, // เข้าจากในหน้า /repairs/requests เอง (ลิงก์ "ประวัติคำร้องปิดแล้วทั้งหมด") — หน้านี้ไม่มี subnav
   /^\/styleguide$/,              // หน้าอ้างอิงดีไซน์ สำหรับคนพัฒนา ไม่ใช่เมนูผู้ใช้
   /^\/settings\/employees$/,     // stub ที่ redirect ไป /settings (ของเดิมย้ายไปเป็นแท็บแล้ว)
   /^\/profile$/,                 // อยู่ในเมนูโปรไฟล์ (ProfileMenu ใช้ router ไม่ใช่ <Link href>)
