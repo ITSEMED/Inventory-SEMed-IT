@@ -38,7 +38,14 @@ function Stat({ icon: Icon, label, value, sub }: { icon: typeof Wallet; label: s
 export default async function ExecutiveReportPage({ searchParams }: { searchParams: Promise<{ period?: string; from?: string; to?: string }> }) {
   const sp = await searchParams;
   const range = resolveRange({ ...sp, period: sp.period ?? "year" });
-  const [assets, categories, issueByCat, stockIssues, repairAgg, repairCount, operator] = await Promise.all([
+  // ทุก query ในก้อนนี้ (รวมถึง repairAllTime/visitAllTime/stockReceives/stockIssuesAll/buyAssets/moves/
+  // stockTx/depAssets ที่เดิมอยู่คนละ Promise.all ข้างล่าง) ไม่ได้ต้องใช้ผลจากกันเองเลย แต่เดิมถูกแยกยิง
+  // เป็น 3 รอบ sequential (round-trip ต่อรอบ) ทั้งที่ยิงพร้อมกันได้หมดตั้งแต่ต้น — หน้านี้หนัก (all-time
+  // aggregate หลายตาราง) การลดจาก 3 รอบเหลือรอบเดียวมีผลชัดเจนกับเวลาโหลดจริง
+  const [
+    assets, categories, issueByCat, stockIssues, repairAgg, repairCount, operator,
+    repairAllTime, visitAllTime, stockReceives, stockIssuesAll, buyAssets, moves, stockTx, depAssets,
+  ] = await Promise.all([
     prisma.asset.findMany({ select: { purchasePrice: true, categoryId: true, dateAdded: true, status: true } }),
     prisma.assetCategory.findMany({ select: { id: true, nameTh: true, code: true } }),
     prisma.assetMovement.groupBy({ by: ["assetId"], where: { movementType: "assign", voidedAt: null }, _count: true }),
@@ -46,6 +53,28 @@ export default async function ExecutiveReportPage({ searchParams }: { searchPara
     prisma.repairTicket.aggregate({ where: { status: { not: "cancelled" }, deletedAt: null, createdAt: { gte: range.from, lte: range.to } }, _sum: { cost: true } }),
     prisma.repairTicket.count({ where: { status: { not: "cancelled" }, deletedAt: null, createdAt: { gte: range.from, lte: range.to } } }),
     getOperator(),
+    prisma.repairTicket.aggregate({ where: { status: { not: "cancelled" }, deletedAt: null }, _sum: { cost: true } }),
+    prisma.maintenanceVisit.aggregate({ where: { deletedAt: null, status: { not: "cancelled" } }, _sum: { totalCost: true } }),
+    prisma.stockTransaction.findMany({
+      where: { txnType: "receive" },
+      select: { quantity: true, unitPrice: true, txnDate: true, stockItem: { select: { name: true, unit: true } }, vendor: { select: { name: true } } },
+    }),
+    prisma.stockTransaction.findMany({
+      where: { txnType: "issue" },
+      select: {
+        quantity: true, issueType: true, txnDate: true, recipientOrg: true, recipientName: true,
+        stockItem: { select: { name: true, unit: true, unitPrice: true } },
+        employee: { select: { fullName: true } }, department: { select: { name: true } },
+        createdAsset: { select: { assetId: true } },
+      },
+    }),
+    prisma.asset.findMany({ where: { dateAdded: { gte: range.from, lte: range.to } }, select: { assetId: true, deviceName: true, brand: true, purchasePrice: true, dateAdded: true } }),
+    prisma.assetMovement.findMany({ where: { movementType: { in: ["assign", "receive", "retire", "repair_out"] }, movementDate: { gte: range.from, lte: range.to }, voidedAt: null }, include: { asset: { select: { assetId: true, deviceName: true, brand: true } } } }),
+    prisma.stockTransaction.findMany({ where: { txnType: { in: ["issue", "receive"] }, txnDate: { gte: range.from, lte: range.to } }, include: { stockItem: { select: { name: true, unit: true } } } }),
+    prisma.asset.findMany({
+      where: { purchasePrice: { not: null }, dateAdded: { not: null }, status: { in: ["active", "spare"] } },
+      select: { assetId: true, deviceName: true, brand: true, purchasePrice: true, dateAdded: true, status: true, itemType: true, categoryId: true },
+    }),
   ]);
 
   const catName = new Map(categories.map((c) => [c.id, c.nameTh]));
@@ -74,15 +103,19 @@ export default async function ExecutiveReportPage({ searchParams }: { searchPara
   const topStockIds = stockIssues
     .map((s) => ({ id: s.stockItemId, qty: s._sum.quantity ?? 0 }))
     .sort((a, b) => b.qty - a.qty).slice(0, 8);
-  const stockItems = topStockIds.length
-    ? await prisma.stockItem.findMany({ where: { id: { in: topStockIds.map((t) => t.id) } }, select: { id: true, name: true, unit: true } })
-    : [];
+  // issue count by category (serialized assets)
+  const assignByAsset = new Map(issueByCat.map((g) => [g.assetId, g._count as unknown as number]));
+  // stockItems กับ assetCatOf ไม่ขึ้นต่อกันเลย (คนละตาราง) แต่ทั้งคู่ต้องรอผลจาก query ก้อนแรกก่อน
+  // (topStockIds/assignByAsset) — ยิงคู่ขนานกันแทนรอทีละตัว
+  const [stockItems, assetCatOf] = await Promise.all([
+    topStockIds.length
+      ? prisma.stockItem.findMany({ where: { id: { in: topStockIds.map((t) => t.id) } }, select: { id: true, name: true, unit: true } })
+      : Promise.resolve([]),
+    prisma.asset.findMany({ where: { id: { in: [...assignByAsset.keys()] } }, select: { id: true, categoryId: true } }),
+  ]);
   const stockName = new Map(stockItems.map((s) => [s.id, s]));
   const topIssuedStock = topStockIds.map((t) => ({ name: stockName.get(t.id)?.name ?? `#${t.id}`, value: t.qty }));
 
-  // issue count by category (serialized assets)
-  const assignByAsset = new Map(issueByCat.map((g) => [g.assetId, g._count as unknown as number]));
-  const assetCatOf = await prisma.asset.findMany({ where: { id: { in: [...assignByAsset.keys()] } }, select: { id: true, categoryId: true } });
   const issuesByCat = new Map<string, number>();
   for (const a of assetCatOf) {
     const n = assignByAsset.get(a.id) ?? 0;
@@ -95,23 +128,7 @@ export default async function ExecutiveReportPage({ searchParams }: { searchPara
 
   // ── สรุปเงิน: แยก "จ่ายออกจริง" กับ "โยกย้ายภายใน" (คำถามที่ 12) — ตัวเลขนี้เป็น all-time เจตนา
   // เพราะเป็นภาพรวมสุขภาพการเงินสะสม ไม่ใช่ตัวเลขตามช่วงเวลาแบบการ์ดด้านบน อย่าเอาไปรวมกับ repairCost (range-scoped) ตรงๆ
-  const [repairAllTime, visitAllTime, stockReceives, stockIssuesAll] = await Promise.all([
-    prisma.repairTicket.aggregate({ where: { status: { not: "cancelled" }, deletedAt: null }, _sum: { cost: true } }),
-    prisma.maintenanceVisit.aggregate({ where: { deletedAt: null, status: { not: "cancelled" } }, _sum: { totalCost: true } }),
-    prisma.stockTransaction.findMany({
-      where: { txnType: "receive" },
-      select: { quantity: true, unitPrice: true, txnDate: true, stockItem: { select: { name: true, unit: true } }, vendor: { select: { name: true } } },
-    }),
-    prisma.stockTransaction.findMany({
-      where: { txnType: "issue" },
-      select: {
-        quantity: true, issueType: true, txnDate: true, recipientOrg: true, recipientName: true,
-        stockItem: { select: { name: true, unit: true, unitPrice: true } },
-        employee: { select: { fullName: true } }, department: { select: { name: true } },
-        createdAsset: { select: { assetId: true } },
-      },
-    }),
-  ]);
+  // (repairAllTime/visitAllTime/stockReceives/stockIssuesAll ยิงไปแล้วในก้อน Promise.all แรกด้านบน)
   const repairCostAllTime = (repairAllTime._sum.cost ? Number(repairAllTime._sum.cost) : 0) + (visitAllTime._sum.totalCost ? Number(visitAllTime._sum.totalCost) : 0);
   const stockPurchaseTotal = stockReceives.reduce((s, t) => s + (t.unitPrice != null ? t.quantity * Number(t.unitPrice) : 0), 0);
   const customerIssues = stockIssuesAll.filter((t) => t.issueType === "customer");
@@ -146,12 +163,7 @@ export default async function ExecutiveReportPage({ searchParams }: { searchPara
       meta: formatDate(t.txnDate),
     }));
 
-  // ── Time-based events (ซื้อเข้า/จ่ายออก/รับเข้า/เสีย) ──
-  const [buyAssets, moves, stockTx] = await Promise.all([
-    prisma.asset.findMany({ where: { dateAdded: { gte: range.from, lte: range.to } }, select: { assetId: true, deviceName: true, brand: true, purchasePrice: true, dateAdded: true } }),
-    prisma.assetMovement.findMany({ where: { movementType: { in: ["assign", "receive", "retire", "repair_out"] }, movementDate: { gte: range.from, lte: range.to }, voidedAt: null }, include: { asset: { select: { assetId: true, deviceName: true, brand: true } } } }),
-    prisma.stockTransaction.findMany({ where: { txnType: { in: ["issue", "receive"] }, txnDate: { gte: range.from, lte: range.to } }, include: { stockItem: { select: { name: true, unit: true } } } }),
-  ]);
+  // ── Time-based events (ซื้อเข้า/จ่ายออก/รับเข้า/เสีย) — buyAssets/moves/stockTx ยิงไปแล้วในก้อนแรกด้านบน ──
   const be = (d: Date) => d.getFullYear() + 543;
   const events: PeriodEvent[] = [
     ...buyAssets.map((a): PeriodEvent => ({ y: be(a.dateAdded!), m: a.dateAdded!.getMonth() + 1, kind: "buy", label: `${a.assetId} ${a.deviceName ?? a.brand ?? ""}`, value: a.purchasePrice ? Number(a.purchasePrice) : 0 })),
@@ -164,19 +176,7 @@ export default async function ExecutiveReportPage({ searchParams }: { searchPara
   ];
   const years = [...new Set(events.map((e) => e.y))].sort((a, b) => b - a);
 
-  // ── Depreciation data ──
-  const depAssets = await prisma.asset.findMany({
-    where: {
-      purchasePrice: { not: null },
-      dateAdded: { not: null },
-      status: { in: ["active", "spare"] },
-    },
-    select: {
-      assetId: true, deviceName: true, brand: true, purchasePrice: true,
-      dateAdded: true, status: true, itemType: true, categoryId: true,
-    },
-  });
-
+  // ── Depreciation data — depAssets ยิงไปแล้วในก้อนแรกด้านบน ──
   const depRows: DepreciationRow[] = [];
   let totalNBV = 0;
   let refreshCount = 0;
