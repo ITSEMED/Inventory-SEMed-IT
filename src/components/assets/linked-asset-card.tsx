@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { MapPin, User2, ShieldCheck, Shield, ShieldOff } from "lucide-react";
-import { cn, formatDate } from "@/lib/utils";
+import { cn, formatDate, employeeDisplayName } from "@/lib/utils";
 import { StatusBadge } from "./asset-table-shared";
 import { CHIP_TONE, STATUS_BAR, CODE_TO_ROW_VARIANT, ROW_CONFIG, isExpired } from "./asset-row-config";
 import type { LinkedAssetSummary } from "@/lib/assets/linked-asset-summary";
@@ -29,7 +29,7 @@ export function LinkedAssetCard({ asset, nowMs, action }: {
   const chips = config?.chips(asset, nowMs) ?? [];
   const title = [asset.brand, asset.series].filter(Boolean).join(" ") || asset.deviceName;
   const warExpired = isExpired(asset.warrantyEnd, nowMs);
-  const owner = asset.assignedEmployee?.fullName ?? null;
+  const owner = asset.assignedEmployee ? employeeDisplayName(asset.assignedEmployee.fullName, asset.assignedEmployee.nickname) : null;
   const dept = asset.department?.name ?? null;
 
   return (

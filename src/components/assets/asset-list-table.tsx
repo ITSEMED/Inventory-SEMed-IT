@@ -4,7 +4,7 @@ import { useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { DataTable, type Column, type ViewCtx } from "@/components/ui/data-table";
 import { Shield, ShieldOff, Rows3, LayoutGrid } from "lucide-react";
-import { formatDate, formatCurrency } from "@/lib/utils";
+import { formatDate, formatCurrency, employeeDisplayName } from "@/lib/utils";
 import { StatusBadge, buildStatusFilters, statusConfig } from "./asset-table-shared";
 import { AssetActions } from "./asset-actions";
 import { AddAssetDialog } from "./add-asset-dialog";
@@ -32,7 +32,7 @@ export type AssetRow = {
   purchasePrice: number | null;
   remark: string | null;
   screenSize?: string | null;
-  assignedEmployee: { fullName: string } | null;
+  assignedEmployee: { fullName: string; nickname: string | null } | null;
   department: { name: string } | null;
   vendorName?: string | null;
   siteName?: string | null;
@@ -194,8 +194,8 @@ export function AssetListTable({
     { key: "label", label: "Label", filterText: (r) => r.label ?? "",
       render: (r) => <span className="text-xs text-foreground">{r.label ?? "-"}</span> },
     { key: "assignedEmployee", label: variant === "peripheral" || variant === "accessory" ? "ผู้เบิก" : "ผู้ใช้งาน", sortable: true,
-      sortValue: (r) => r.assignedEmployee?.fullName ?? "", filterText: (r) => r.assignedEmployee?.fullName ?? "",
-      render: (r) => (<div><span className="text-xs text-foreground">{r.assignedEmployee?.fullName ?? <span className="text-muted-foreground">-</span>}</span>{(variant === "peripheral" || variant === "accessory") && r.assignedDate && <p className="text-xs text-muted-foreground">เบิก {formatDate(r.assignedDate)}</p>}</div>) },
+      sortValue: (r) => r.assignedEmployee?.fullName ?? "", filterText: (r) => [r.assignedEmployee?.fullName, r.assignedEmployee?.nickname].filter(Boolean).join(" "),
+      render: (r) => (<div><span className="text-xs text-foreground">{r.assignedEmployee ? employeeDisplayName(r.assignedEmployee.fullName, r.assignedEmployee.nickname) : <span className="text-muted-foreground">-</span>}</span>{(variant === "peripheral" || variant === "accessory") && r.assignedDate && <p className="text-xs text-muted-foreground">เบิก {formatDate(r.assignedDate)}</p>}</div>) },
     { key: "department", label: "แผนก", sortable: true, sortValue: (r) => r.department?.name ?? "", filterText: (r) => r.department?.name ?? "",
       render: (r) => <span className="text-xs text-foreground">{r.department?.name ?? "-"}</span> },
     { key: "location", label: "สถานที่", filterText: (r) => r.location ?? "",
@@ -253,7 +253,7 @@ export function AssetListTable({
         tableId={`assets-${variant}`}
         urlState
         exportName={`assets-${variant}`}
-        searchText={(r) => [r.assetId, r.itemType, r.deviceName, r.brand, r.series, r.serialNo, r.assignedEmployee?.fullName, r.department?.name, r.location, r.phoneNumber, r.deskPhoneNumber, r.imei, r.ipAddress, r.label].filter(Boolean).join(" ")}
+        searchText={(r) => [r.assetId, r.itemType, r.deviceName, r.brand, r.series, r.serialNo, r.assignedEmployee?.fullName, r.assignedEmployee?.nickname, r.department?.name, r.location, r.phoneNumber, r.deskPhoneNumber, r.imei, r.ipAddress, r.label].filter(Boolean).join(" ")}
         searchPlaceholder="ค้นหา Asset ID, ยี่ห้อ, ผู้ใช้..."
         statusOf={(r) => r.status}
         statusFilters={buildStatusFilters(shownData)}

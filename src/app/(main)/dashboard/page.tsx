@@ -67,7 +67,7 @@ async function getDashboardData() {
     prisma.assetMovement.findMany({
       where: { voidedAt: null },
       include: {
-        asset: { include: { category: true, networkDetails: { select: { ipAddress: true } }, assignedEmployee: { select: { fullName: true } } } },
+        asset: { include: { category: true, networkDetails: { select: { ipAddress: true } }, assignedEmployee: { select: { fullName: true, nickname: true } } } },
         toEmployee: true,
         toDepartment: true,
       },

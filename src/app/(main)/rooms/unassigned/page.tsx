@@ -6,6 +6,7 @@ import { RoomSubnav } from "@/components/layout/module-subnavs";
 import { BackLink } from "@/components/ui/back-link";
 import { RoomRosterTable, type RosterRow } from "@/components/rooms/room-roster-table";
 import { requireAuth } from "@/lib/actions/_session";
+import { employeeDisplayName } from "@/lib/utils";
 
 export default async function UnassignedRoomPage() {
   // เดิมหน้านี้ไม่มี auth guard เลย พึ่ง middleware อย่างเดียว (bypassable — CVE-2025-29927)
@@ -16,7 +17,7 @@ export default async function UnassignedRoomPage() {
       assetId: true, deviceName: true, brand: true, serialNo: true, location: true, status: true,
       category: { select: { nameTh: true } },
       department: { select: { name: true } },
-      assignedEmployee: { select: { fullName: true } },
+      assignedEmployee: { select: { fullName: true, nickname: true } },
     },
     orderBy: [{ departmentId: "asc" }, { assetId: "asc" }],
   });
@@ -28,7 +29,7 @@ export default async function UnassignedRoomPage() {
     serialNo: a.serialNo,
     categoryName: a.category.nameTh,
     departmentName: a.department?.name ?? null,
-    ownerName: a.assignedEmployee?.fullName ?? null,
+    ownerName: a.assignedEmployee ? employeeDisplayName(a.assignedEmployee.fullName, a.assignedEmployee.nickname) : null,
     location: a.location,
     status: a.status,
   }));

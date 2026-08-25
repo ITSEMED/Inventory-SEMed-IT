@@ -17,7 +17,7 @@ export const LINKED_ASSET_SELECT = {
   serialNo: true, location: true, status: true, warrantyEnd: true, screenSize: true, dateAdded: true,
   category: { select: { code: true, nameTh: true } },
   department: { select: { name: true } },
-  assignedEmployee: { select: { fullName: true } },
+  assignedEmployee: { select: { fullName: true, nickname: true } },
   site: { select: { name: true } },
   floorRoom: { select: { label: true, floorPlan: { select: { name: true } } } },
   computerSpecs: { select: { deviceType: true, cpu: true, ram: true, osLicenseType: true, edrInstalled: true } },
@@ -43,7 +43,7 @@ export type LinkedAssetRaw = {
   dateAdded: Date | null;
   category: { code: string; nameTh: string };
   department: { name: string } | null;
-  assignedEmployee: { fullName: string } | null;
+  assignedEmployee: { fullName: string; nickname: string | null } | null;
   site: { name: string } | null;
   floorRoom: { label: string | null; floorPlan: { name: string } } | null;
   computerSpecs: { deviceType: string | null; cpu: string | null; ram: string | null; osLicenseType: string | null; edrInstalled: boolean | null } | null;

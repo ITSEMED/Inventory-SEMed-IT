@@ -56,6 +56,12 @@ export function formatCurrency(amount: number | null | undefined): string {
   }).format(amount);
 }
 
+/** ชื่อจริง-นามสกุล ต่อด้วยชื่อเล่นในวงเล็บ — ใช้ทุกจุดที่โชว์ชื่อพนักงานให้คนอ่าน (dropdown/ผู้ใช้งานอุปกรณ์)
+ *  ไม่ใช้กับเอกสารทางการ (ใบส่งมอบ/RMA/export) ที่ควรมีแค่ชื่อจริงตามหลักฐาน */
+export function employeeDisplayName(fullName: string, nickname?: string | null): string {
+  return nickname ? `${fullName} (${nickname})` : fullName;
+}
+
 export function daysUntil(date: Date | string | null | undefined): number | null {
   if (!date) return null;
   const d = typeof date === "string" ? new Date(date) : date;

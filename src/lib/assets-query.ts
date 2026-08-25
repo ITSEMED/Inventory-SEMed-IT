@@ -35,7 +35,7 @@ export async function getCategoryAssets(code: string): Promise<{
         serialNo: true, location: true, status: true, warrantyEnd: true, assignedDate: true,
         purchasePrice: true, remark: true, screenSize: true, dateAdded: true, imageUrl: true,
         department: { select: { name: true } },
-        assignedEmployee: { select: { fullName: true } },
+        assignedEmployee: { select: { fullName: true, nickname: true } },
         site: { select: { name: true, code: true } },
         vendor: { select: { name: true } },
         ...(needs("upsDetails", code) && { upsDetails: { select: { nextBatteryChangeDate: true } } }),

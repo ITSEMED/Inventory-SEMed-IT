@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { formatDate, daysUntil } from "@/lib/utils";
+import { formatDate, daysUntil, employeeDisplayName } from "@/lib/utils";
 import { ShieldCheck, SearchX, Wrench } from "lucide-react";
 import { NebulaAmbient } from "@/components/layout/nebula-ambient";
 import { ASSET_STATUS_LABEL } from "@/lib/asset-status";
@@ -50,7 +50,7 @@ export default async function PmPublicPage({ params }: { params: Promise<{ token
           department: { select: { name: true } },
           site: { select: { name: true } },
           floorRoom: { select: { label: true, floorPlan: { select: { name: true } } } },
-          assignedEmployee: { select: { fullName: true } },
+          assignedEmployee: { select: { fullName: true, nickname: true } },
           computerSpecs: {
             select: {
               deviceType: true, cpu: true, ram: true, vga: true,
@@ -183,7 +183,7 @@ export default async function PmPublicPage({ params }: { params: Promise<{ token
                   <Fact label="อาคาร" value={asset.site?.name} />
                   <Fact label="ห้อง" value={roomText} />
                   <Fact label="สถานที่" value={asset.location} />
-                  <Fact label="ผู้ใช้งาน" value={asset.assignedEmployee?.fullName} />
+                  <Fact label="ผู้ใช้งาน" value={asset.assignedEmployee ? employeeDisplayName(asset.assignedEmployee.fullName, asset.assignedEmployee.nickname) : null} />
                   <Fact label="วันที่รับเข้า" value={asset.dateAdded ? formatDate(asset.dateAdded) : null} />
                   <Fact label="อายุใช้งาน" value={ageText(asset.dateAdded)} />
                   <Fact label="ประกัน" value={warrantyText(asset.warrantyEnd)} />

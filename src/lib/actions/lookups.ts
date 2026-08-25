@@ -8,7 +8,7 @@ import { accessRequestKindLabel } from "@/lib/access-request-flow";
 
 /** Search employees by name/code for issue pickers. */
 export async function searchEmployees(query: string): Promise<
-  { id: number; fullName: string; department: string | null }[]
+  { id: number; fullName: string; nickname: string | null; department: string | null }[]
 > {
   await requireAuth();
   const rows = await prisma.employee.findMany({
@@ -18,6 +18,7 @@ export async function searchEmployees(query: string): Promise<
         ? {
             OR: [
               { fullName: { contains: query, mode: "insensitive" } },
+              { nickname: { contains: query, mode: "insensitive" } },
               { employeeCode: { contains: query, mode: "insensitive" } },
             ],
           }
@@ -30,6 +31,7 @@ export async function searchEmployees(query: string): Promise<
   return rows.map((e) => ({
     id: e.id,
     fullName: e.fullName,
+    nickname: e.nickname,
     department: e.department?.name ?? null,
   }));
 }
@@ -40,7 +42,7 @@ export async function searchEmployees(query: string): Promise<
  * เพราะในระบบนี้คนที่มีบัญชีล็อกอิน = เจ้าหน้าที่ IT โดยธรรมชาติ รายชื่ออัปเดตเองเมื่อมีคนเข้า/ออก
  */
 export async function searchItStaff(query: string): Promise<
-  { id: number; fullName: string; department: string | null }[]
+  { id: number; fullName: string; nickname: string | null; department: string | null }[]
 > {
   await requireAuth();
   const rows = await prisma.employee.findMany({
@@ -51,6 +53,7 @@ export async function searchItStaff(query: string): Promise<
         ? {
             OR: [
               { fullName: { contains: query, mode: "insensitive" } },
+              { nickname: { contains: query, mode: "insensitive" } },
               { employeeCode: { contains: query, mode: "insensitive" } },
             ],
           }
@@ -63,6 +66,7 @@ export async function searchItStaff(query: string): Promise<
   return rows.map((e) => ({
     id: e.id,
     fullName: e.fullName,
+    nickname: e.nickname,
     department: e.department?.name ?? null,
   }));
 }
@@ -72,7 +76,7 @@ export async function searchItStaff(query: string): Promise<
  * (คนละนิยาม "IT staff": อันนี้กรองแผนกในทะเบียนพนักงานเหมือน getItEmployees ใน src/lib/lookups.ts)
  */
 export async function searchItDeptEmployees(query: string): Promise<
-  { id: number; fullName: string; department: string | null }[]
+  { id: number; fullName: string; nickname: string | null; department: string | null }[]
 > {
   await requireAuth();
   const rows = await prisma.employee.findMany({
@@ -83,6 +87,7 @@ export async function searchItDeptEmployees(query: string): Promise<
         ? {
             OR: [
               { fullName: { contains: query, mode: "insensitive" } },
+              { nickname: { contains: query, mode: "insensitive" } },
               { employeeCode: { contains: query, mode: "insensitive" } },
             ],
           }
@@ -95,6 +100,7 @@ export async function searchItDeptEmployees(query: string): Promise<
   return rows.map((e) => ({
     id: e.id,
     fullName: e.fullName,
+    nickname: e.nickname,
     department: e.department?.name ?? null,
   }));
 }

@@ -3,7 +3,7 @@ import { Badge } from "@/components/ui/badge";
 import { AnimatedList } from "@/components/ui/animated-list";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ArrowRightLeft } from "lucide-react";
-import { formatDateTime } from "@/lib/utils";
+import { formatDateTime, employeeDisplayName } from "@/lib/utils";
 import { MOVEMENT_TYPE_LABEL_SHORT, MOVEMENT_TYPE_BADGE_VARIANT } from "@/lib/movement-type";
 import type { AssetMovement, Asset, AssetCategory, Employee, Department } from "@prisma/client";
 
@@ -11,7 +11,7 @@ type MovementWithRels = AssetMovement & {
   asset: (Asset & {
     category: AssetCategory | null;
     networkDetails: { ipAddress: string | null } | null;
-    assignedEmployee: { fullName: string } | null;
+    assignedEmployee: { fullName: string; nickname: string | null } | null;
   }) | null;
   toEmployee: Employee | null;
   toDepartment: Department | null;
@@ -56,7 +56,7 @@ export function RecentMovements({ movements }: Props) {
               const title = m.asset?.deviceName || m.asset?.category?.nameTh || m.asset?.assetId || "-";
               const sn = m.asset?.serialNo;
               const ip = m.asset?.networkDetails?.ipAddress;
-              const user = m.asset?.assignedEmployee?.fullName;
+              const user = m.asset?.assignedEmployee ? employeeDisplayName(m.asset.assignedEmployee.fullName, m.asset.assignedEmployee.nickname) : null;
               // บรรทัดที่ 2: SN / IP / ผู้ใช้ (ถ้ามี) แล้วตามด้วยบริบท
               const meta = [sn && `SN: ${sn}`, ip && `IP: ${ip}`, user && `ผู้ใช้: ${user}`].filter(Boolean).join(" · ");
               const who = m.toEmployee?.fullName || m.toDepartment?.name || null;

@@ -6,7 +6,7 @@ import {
   Tablet, ShieldCheck, Network, Wifi, Tv, Printer, Package, MapPin,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { formatCurrency, TH_TIME_ZONE } from "@/lib/utils";
+import { formatCurrency, TH_TIME_ZONE, employeeDisplayName } from "@/lib/utils";
 import { StatusBadge } from "@/components/assets/asset-table-shared";
 import type { AssetRow } from "@/components/assets/asset-list-table";
 import type { Column } from "@/components/ui/data-table";
@@ -145,7 +145,7 @@ function AssetCard({ asset: r, variant, portrait, fields, extraCols, nowMs }: { 
           ))}
           {(show("assignedEmployee") || (show("price") && !portrait)) && (
             <div className="flex items-center justify-between gap-2">
-              <span className="truncate">{show("assignedEmployee") ? (r.assignedEmployee?.fullName ?? "—") : ""}</span>
+              <span className="truncate">{show("assignedEmployee") ? (r.assignedEmployee ? employeeDisplayName(r.assignedEmployee.fullName, r.assignedEmployee.nickname) : "—") : ""}</span>
               {show("price") && !portrait && <span className="shrink-0 tabular-nums text-foreground">{r.purchasePrice != null ? formatCurrency(r.purchasePrice) : ""}</span>}
             </div>
           )}

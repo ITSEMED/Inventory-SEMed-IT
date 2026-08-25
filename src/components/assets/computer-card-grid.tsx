@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { Cpu, MonitorSmartphone } from "lucide-react";
-import { formatCurrency } from "@/lib/utils";
+import { formatCurrency, employeeDisplayName } from "@/lib/utils";
 import { StatusBadge } from "@/components/assets/asset-table-shared";
 import type { AssetRow } from "@/components/assets/asset-list-table";
 
@@ -60,7 +60,7 @@ function ComputerCard({ asset: r }: { asset: AssetRow }) {
             </span>
           </div>
           <div className="flex items-center justify-between gap-2">
-            <span className="truncate">{r.assignedEmployee?.fullName ?? "ยังไม่มีผู้ใช้งาน"}</span>
+            <span className="truncate">{r.assignedEmployee ? employeeDisplayName(r.assignedEmployee.fullName, r.assignedEmployee.nickname) : "ยังไม่มีผู้ใช้งาน"}</span>
             <span className="shrink-0 tabular-nums text-foreground">
               {r.purchasePrice != null ? formatCurrency(r.purchasePrice) : "-"}
             </span>

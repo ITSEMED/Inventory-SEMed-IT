@@ -1,9 +1,11 @@
 import Link from "next/link";
 import { Phone, Mail, Monitor, IdCard, ExternalLink } from "lucide-react";
 import { Card } from "@/components/ui/card";
+import { employeeDisplayName } from "@/lib/utils";
 
 export type AssignedEmployee = {
   fullName: string;
+  nickname?: string | null;
   jobTitle?: string | null;
   department?: string | null;
   employeeCode?: string | null;
@@ -42,7 +44,7 @@ export function AssignedEmployeeCard({ emp }: { emp: AssignedEmployee }) {
         </div>
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
-            <p className="truncate text-base font-semibold text-foreground">{emp.fullName}</p>
+            <p className="truncate text-base font-semibold text-foreground">{employeeDisplayName(emp.fullName, emp.nickname)}</p>
             <span
               className={`inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 text-2xs font-medium ${
                 active ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground"

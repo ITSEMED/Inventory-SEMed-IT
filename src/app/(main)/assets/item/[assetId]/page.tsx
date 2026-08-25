@@ -46,7 +46,7 @@ import { CreateVisitDialog } from "@/components/maintenance/create-visit-dialog"
 import { VisitDetailDialog, type VisitDetailFull } from "@/components/maintenance/visit-detail-dialog";
 import { getSignedUrls } from "@/lib/media";
 import { getAssetRepairAggregate } from "@/lib/queries/asset-repair-cost";
-import { formatDate, formatDateTime, formatCurrency, currentFiscalYearBE, cn } from "@/lib/utils";
+import { formatDate, formatDateTime, formatCurrency, currentFiscalYearBE, cn, employeeDisplayName } from "@/lib/utils";
 import { formatAge } from "@/lib/age-format";
 import { getUsefulLife, calcNBV } from "@/lib/utils/depreciation";
 import { ProblemNotesCard } from "@/components/assets/problem-note-dialog";
@@ -419,7 +419,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
     { key: "brand", label: "ยี่ห้อ", value: asset.brand, empty: !asset.brand },
     { key: "series", label: "รุ่น / Series", value: asset.series, empty: !asset.series },
     { key: "serialNo", label: "Serial No.", value: asset.serialNo, empty: !asset.serialNo },
-    { key: "assignedEmployee", label: "ผู้ใช้งาน / ผู้เบิก", value: asset.assignedEmployee?.fullName, empty: !asset.assignedEmployee },
+    { key: "assignedEmployee", label: "ผู้ใช้งาน / ผู้เบิก", value: asset.assignedEmployee ? employeeDisplayName(asset.assignedEmployee.fullName, asset.assignedEmployee.nickname) : null, empty: !asset.assignedEmployee },
     { key: "department", label: "แผนก", value: asset.department?.name, empty: !asset.department },
     { key: "location", label: "สถานที่", value: asset.location, empty: !asset.location },
     { key: "dateAdded", label: "วันที่รับเข้า", value: asset.dateAdded ? formatDate(asset.dateAdded) : null, empty: !asset.dateAdded },
@@ -782,6 +782,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
               <AssignedEmployeeCard
                 emp={{
                   fullName: asset.assignedEmployee.fullName,
+                  nickname: asset.assignedEmployee.nickname,
                   jobTitle: asset.assignedEmployee.jobTitle,
                   department: asset.assignedEmployee.department?.name ?? null,
                   employeeCode: asset.assignedEmployee.employeeCode,

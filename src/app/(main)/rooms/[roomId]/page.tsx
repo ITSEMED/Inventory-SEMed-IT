@@ -6,7 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { PageShell } from "@/components/layout/page-shell";
 import { BackLink } from "@/components/ui/back-link";
 import { RoomRosterTable, type RosterRow } from "@/components/rooms/room-roster-table";
-import { formatDateTime } from "@/lib/utils";
+import { formatDateTime, employeeDisplayName } from "@/lib/utils";
 import { requireAuth } from "@/lib/actions/_session";
 
 export default async function RoomRosterPage({ params }: { params: Promise<{ roomId: string }> }) {
@@ -31,7 +31,7 @@ export default async function RoomRosterPage({ params }: { params: Promise<{ roo
         assetId: true, deviceName: true, brand: true, serialNo: true, location: true, status: true,
         category: { select: { nameTh: true } },
         department: { select: { name: true } },
-        assignedEmployee: { select: { fullName: true } },
+        assignedEmployee: { select: { fullName: true, nickname: true } },
       },
       orderBy: { assetId: "asc" },
     }),
@@ -45,7 +45,7 @@ export default async function RoomRosterPage({ params }: { params: Promise<{ roo
     serialNo: a.serialNo,
     categoryName: a.category.nameTh,
     departmentName: a.department?.name ?? null,
-    ownerName: a.assignedEmployee?.fullName ?? null,
+    ownerName: a.assignedEmployee ? employeeDisplayName(a.assignedEmployee.fullName, a.assignedEmployee.nickname) : null,
     location: a.location,
     status: a.status,
   }));

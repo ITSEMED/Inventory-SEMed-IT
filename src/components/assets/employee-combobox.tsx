@@ -3,10 +3,10 @@
 import { useState, useEffect, useRef } from "react";
 import { Command } from "cmdk";
 import { Check, ChevronsUpDown, Loader2 } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn, employeeDisplayName } from "@/lib/utils";
 import { searchEmployees } from "@/lib/actions/lookups";
 
-export type Emp = { id: number | null; fullName: string; department: string | null; custom?: boolean };
+export type Emp = { id: number | null; fullName: string; nickname?: string | null; department: string | null; custom?: boolean };
 
 export function EmployeeCombobox({
   value,
@@ -63,7 +63,7 @@ export function EmployeeCombobox({
         className="flex h-9 w-full items-center justify-between rounded-xl border border-border bg-card/60 px-3 text-sm text-foreground shadow-sm backdrop-blur-sm transition-all hover:border-primary/40 focus:outline-none focus:ring-2 focus:ring-primary/15"
       >
         <span className={cn(!value && "text-muted-foreground")}>
-          {value ? value.fullName : placeholder}
+          {value ? employeeDisplayName(value.fullName, value.nickname) : placeholder}
         </span>
         <ChevronsUpDown className="h-3.5 w-3.5 text-muted-foreground" />
       </button>
@@ -109,7 +109,7 @@ export function EmployeeCombobox({
                   className="flex cursor-pointer items-center justify-between rounded-lg px-3 py-2 text-sm text-foreground data-[selected=true]:bg-primary/10"
                 >
                   <div>
-                    <p className="text-xs font-medium">{emp.fullName}</p>
+                    <p className="text-xs font-medium">{employeeDisplayName(emp.fullName, emp.nickname)}</p>
                     {emp.department && <p className="text-xs text-muted-foreground">{emp.department}</p>}
                   </div>
                   {value?.id === emp.id && <Check className="h-3.5 w-3.5 text-primary" />}
