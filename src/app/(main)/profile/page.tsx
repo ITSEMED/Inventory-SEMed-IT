@@ -15,13 +15,17 @@ import { formatDate } from "@/lib/utils";
 
 export default async function ProfilePage() {
   const { email, name, role, jobTitle, photoPath } = await getOperator();
-  const photoUrl = await getSignedUrl(photoPath);
   const display = name?.trim() || email?.split("@")[0] || "ผู้ใช้งาน";
 
-  // ข้อมูลเพิ่ม (สถานะ/วันที่เข้าร่วม/ลายเซ็น) — getOperator ไม่มีค่าพวกนี้ (query แยกทุกหน้าไม่คุ้ม)
-  const meta = email
-    ? await prisma.appUser.findUnique({ where: { email }, select: { isActive: true, createdAt: true, signaturePath: true, showSignatureImage: true } })
-    : null;
+  // photoUrl กับ meta ไม่ขึ้นต่อกันเลย (คนละแหล่งข้อมูล) — เดิมรอทีละตัว ยิงคู่ขนานแทน
+  // signatureUrl ขึ้นกับ meta.signaturePath จริง ต้องรอ meta ก่อนเท่านั้น
+  const [photoUrl, meta] = await Promise.all([
+    getSignedUrl(photoPath),
+    // ข้อมูลเพิ่ม (สถานะ/วันที่เข้าร่วม/ลายเซ็น) — getOperator ไม่มีค่าพวกนี้ (query แยกทุกหน้าไม่คุ้ม)
+    email
+      ? prisma.appUser.findUnique({ where: { email }, select: { isActive: true, createdAt: true, signaturePath: true, showSignatureImage: true } })
+      : Promise.resolve(null),
+  ]);
   const signatureUrl = await getSignedUrl(meta?.signaturePath ?? null);
 
   const stats: { icon: typeof ShieldCheck; label: string; value: string; valueClass?: string }[] = [

@@ -7,9 +7,14 @@ import { PM_TYPES, CATEGORY_TO_PM_TYPE } from "@/lib/pm-types";
 
 export const dynamic = "force-dynamic";
 
+// งานที่ยังไม่เสร็จ = เอาหมดไม่จำกัดอายุ · งานที่เสร็จแล้ว = เอาแค่ 18 เดือนล่าสุด (เดียวกับ /maintenance)
+// เดิม query ทุกใบไม่จำกัดจำนวน โตขึ้นเรื่อยๆ ตามประวัติ PM ที่สะสมทุกปี
+const CLOSED_CUTOFF = new Date(Date.now() - 18 * 30 * 86400000);
+
 export default async function PmPage() {
   const [schedules, employees, assets, departments, batches, categories] = await Promise.all([
     prisma.pmSchedule.findMany({
+      where: { OR: [{ status: { not: "done" } }, { dueDate: { gte: CLOSED_CUTOFF } }] },
       include: { assignedTo: true, checklistItems: { orderBy: { sortOrder: "asc" } }, asset: true },
       orderBy: { dueDate: "desc" },
     }),
@@ -20,7 +25,10 @@ export default async function PmPage() {
       orderBy: { assetId: "asc" },
     }),
     prisma.department.findMany({ where: { deletedAt: null }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
+    // PmBatch ไม่มีช่อง status ของตัวเอง (สถานะมาจากงานย่อยข้างใน) — เก็บแบตช์ที่ยังมีงานค้างอย่างน้อย
+    // 1 ชิ้นไว้เสมอ (ไม่จำกัดอายุ) + แบตช์ล่าสุด 18 เดือน ตัดเฉพาะแบตช์เก่าที่ทุกงานเสร็จหมดแล้วทิ้ง
     prisma.pmBatch.findMany({
+      where: { OR: [{ scheduledDate: { gte: CLOSED_CUTOFF } }, { tasks: { some: { status: { not: "done" } } } }] },
       include: { department: { select: { name: true } }, assignedTo: { select: { fullName: true } }, tasks: { select: { status: true } } },
       orderBy: { scheduledDate: "desc" },
     }),

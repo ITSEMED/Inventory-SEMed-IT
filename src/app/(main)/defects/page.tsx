@@ -20,18 +20,21 @@ export default async function DefectsPage({ searchParams }: { searchParams: Prom
   const sp = await searchParams;
   const range = resolveRange({ ...sp, period: sp.period ?? "year" }); // ค่าเริ่มต้น = ทั้งปี
 
-  const operator = await getOperator();
-  const canReport = await hasCap("asset:write");
-  const categories = await getAssetCategories();
-  const events = await prisma.assetMovement.findMany({
-    where: { movementType: { in: ["retire", "lost"] }, movementDate: { gte: range.from, lte: range.to }, voidedAt: null },
-    include: {
-      asset: { select: { assetId: true, deviceName: true, brand: true, category: { select: { nameTh: true } } } },
-      fromDepartment: { select: { name: true } },
-      fromEmployee: { select: { fullName: true } },
-    },
-    orderBy: { movementDate: "desc" },
-  });
+  // operator/canReport/categories/events ไม่ขึ้นต่อกันเลย — เดิมรอทีละตัว ยิงคู่ขนานแทน
+  const [operator, canReport, categories, events] = await Promise.all([
+    getOperator(),
+    hasCap("asset:write"),
+    getAssetCategories(),
+    prisma.assetMovement.findMany({
+      where: { movementType: { in: ["retire", "lost"] }, movementDate: { gte: range.from, lte: range.to }, voidedAt: null },
+      include: {
+        asset: { select: { assetId: true, deviceName: true, brand: true, category: { select: { nameTh: true } } } },
+        fromDepartment: { select: { name: true } },
+        fromEmployee: { select: { fullName: true } },
+      },
+      orderBy: { movementDate: "desc" },
+    }),
+  ]);
 
   const retired = events.filter((e) => e.movementType === "retire").length;
   const lost = events.filter((e) => e.movementType === "lost").length;

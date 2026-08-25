@@ -7,8 +7,10 @@ import { SettingsClient } from "@/components/settings/settings-client";
 export const dynamic = "force-dynamic";
 
 export default async function SettingsPage() {
-  const op = await getOperator();
-  const [users, employees, departments, categories, kbCategories, positions] = await Promise.all([
+  // op และ accessRequestRows ไม่ขึ้นกับ query ชุดหลักเลย — เดิม op รอก่อนเดี่ยวๆ แล้ว accessRequestRows
+  // รอหลัง Promise.all อีกรอบ รวมเป็นก้อนเดียวทั้งหมด
+  const [op, users, employees, departments, categories, kbCategories, positions, accessRequestRows] = await Promise.all([
+    getOperator(),
     prisma.appUser.findMany({ orderBy: [{ role: "asc" }, { email: "asc" }] }),
     prisma.employee.findMany({
       where: { deletedAt: null },
@@ -26,18 +28,19 @@ export default async function SettingsPage() {
     prisma.assetCategory.findMany({ select: { code: true, nameTh: true }, orderBy: { code: "asc" } }),
     prisma.kbCategory.findMany({ include: { _count: { select: { articles: { where: { deletedAt: null } } } } }, orderBy: { name: "asc" } }),
     prisma.position.findMany({ orderBy: { name: "asc" } }),
-  ]);
-
-  // สิทธิ์ระบบที่ใช้อยู่ตอนนี้จริงของแต่ละคน — จากใบขอ/แก้ไขสิทธิ์ที่อนุมัติครบแล้วล่าสุด (modify แทนที่
-  // รายการเดิมทั้งชุดเสมอ ไม่ใช่บวกเพิ่ม เหมือนตรรกะเดียวกับ getEmployeeCurrentSystems) เรียงจากใหม่ไปเก่า
-  // แล้วเก็บแค่แถวแรกต่อคน = ใบล่าสุดของคนนั้น
-  const currentSystemsByEmployeeId = new Map<number, string[]>();
-  {
-    const rows = await prisma.accessRequest.findMany({
+    // สิทธิ์ระบบที่ใช้อยู่ตอนนี้จริงของแต่ละคน — จากใบขอ/แก้ไขสิทธิ์ที่อนุมัติครบแล้วล่าสุด (modify แทนที่
+    // รายการเดิมทั้งชุดเสมอ ไม่ใช่บวกเพิ่ม เหมือนตรรกะเดียวกับ getEmployeeCurrentSystems) เรียงจากใหม่ไปเก่า
+    // แล้วเก็บแค่แถวแรกต่อคน = ใบล่าสุดของคนนั้น (ประมวลผลเป็น Map ด้านล่าง)
+    prisma.accessRequest.findMany({
       where: { employeeId: { not: null }, kind: { in: ["grant", "modify"] }, status: "completed", deletedAt: null },
       orderBy: { completedAt: "desc" },
       select: { employeeId: true, systems: { select: { labelSnapshot: true, variantLabel: true } } },
-    });
+    }),
+  ]);
+
+  const currentSystemsByEmployeeId = new Map<number, string[]>();
+  {
+    const rows = accessRequestRows;
     for (const r of rows) {
       if (r.employeeId == null || currentSystemsByEmployeeId.has(r.employeeId)) continue;
       currentSystemsByEmployeeId.set(r.employeeId, r.systems.map((s) => (s.variantLabel ? `${s.labelSnapshot} (${s.variantLabel})` : s.labelSnapshot)));

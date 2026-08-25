@@ -27,17 +27,19 @@ export async function getLifecycleReport(): Promise<LifecycleReport> {
   try {
     const asOf = new Date();
     const currentBE = currentFiscalYearBE(asOf);
-    const settings = await getAppSettings([USEFUL_LIFE_KEY]);
+    // settings กับ assets ไม่ขึ้นต่อกันเลย — เดิมรอทีละตัว ยิงคู่ขนานแทน
+    const [settings, assets] = await Promise.all([
+      getAppSettings([USEFUL_LIFE_KEY]),
+      prisma.asset.findMany({
+        where: { status: { in: ["active", "spare"] } },
+        select: {
+          id: true, assetId: true, deviceName: true, brand: true, dateAdded: true, purchasePrice: true,
+          category: { select: { code: true, nameTh: true } },
+        },
+        orderBy: { assetId: "asc" },
+      }),
+    ]);
     const config = parseUsefulLifeConfig(settings[USEFUL_LIFE_KEY]);
-
-    const assets = await prisma.asset.findMany({
-      where: { status: { in: ["active", "spare"] } },
-      select: {
-        id: true, assetId: true, deviceName: true, brand: true, dateAdded: true, purchasePrice: true,
-        category: { select: { code: true, nameTh: true } },
-      },
-      orderBy: { assetId: "asc" },
-    });
 
     // ต้นทุนต่อเครื่อง = ซ่อม (ticket) + บำรุงนอกสถานที่ (visit) + วัสดุสิ้นเปลือง (แบต/หมึก) — แหล่งเดียวกับหน้ารายละเอียด
     const aggregates = await getAssetRepairAggregates(assets.map((a) => a.id));
