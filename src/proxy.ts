@@ -2,6 +2,14 @@ import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { IDLE_TIMEOUT_MS } from "@/lib/session-config";
 
+// throttle เดียวกับฝั่ง client (idle-logout.tsx: COOKIE_THROTTLE) — เดิมฝั่งนี้เขียน Set-Cookie
+// ใหม่ทุก request ไม่มีการหน่วงเลย (ต่างจาก client ที่หน่วงไว้แล้ว) ทำให้ response ของทุก request
+// (รวม RSC prefetch/server action) มี Set-Cookie เปลี่ยนค่าทุกครั้ง ต้องสงสัยว่าเป็นสาเหตุที่ทำให้
+// router ของ Next.js เข้าใจผิดว่า response ไม่ cache-able แล้ววน prefetch/refresh ซ้ำไม่หยุด
+// (เจอจาก network log จริงบน production: เห็น full RSC page + server action POST ยิงซ้ำทุก ~2-3 วิ
+// ทั่วทั้งเว็บเฉพาะตอน login แล้ว — ตรงกับเงื่อนไข authed ของบล็อกนี้พอดี)
+const COOKIE_WRITE_THROTTLE_MS = 20 * 1000;
+
 type CookieToSet = { name: string; value: string; options?: CookieOptions };
 
 export async function proxy(request: NextRequest) {
@@ -114,8 +122,11 @@ export async function proxy(request: NextRequest) {
       res.cookies.set("last_activity", "", { path: "/", maxAge: 0 });
       return applyCookies(res);
     }
-    // ต่ออายุ timestamp เมื่อมี navigation
-    pendingCookies.push({ name: "last_activity", value: String(now), options: { path: "/", sameSite: "lax", maxAge: 60 * 60 } });
+    // ต่ออายุ timestamp เมื่อมี navigation — หน่วงไว้เหมือนฝั่ง client กันเขียน Set-Cookie ใหม่
+    // ทุก request (รวม RSC prefetch/server action ที่ยิงถี่มาก ไม่ใช่แค่ตอน user คลิกจริง)
+    if (Number.isNaN(last) || now - last > COOKIE_WRITE_THROTTLE_MS) {
+      pendingCookies.push({ name: "last_activity", value: String(now), options: { path: "/", sameSite: "lax", maxAge: 60 * 60 } });
+    }
   }
 
   return applyCookies(NextResponse.next({ request: { headers: requestHeaders } }));
