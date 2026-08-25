@@ -48,9 +48,13 @@ export default async function StockPage() {
       select: { issueType: true, quantity: true, stockItem: { select: { name: true, unit: true } } },
     }),
     prisma.vendor.findMany({ select: { name: true }, orderBy: { name: "asc" } }),
-    // ร้านที่ซื้อล่าสุดต่อรายการ — เอาแถว receive ล่าสุดของแต่ละ stockItemId (เรียง desc แล้วเก็บตัวแรกที่เจอฝั่ง JS)
+    // ร้านที่ซื้อล่าสุดต่อรายการ — ให้ DB คัดแถว receive ล่าสุดของแต่ละ stockItemId มาให้เลย (distinct
+    // + orderBy = "1 แถวต่อกลุ่ม แถวล่าสุดตาม orderBy") เดิมดึง "ทุกแถว receive ทั้งตารางไม่มี take"
+    // มากรองเอาตัวแรกที่เจอฝั่ง JS — โตไม่มีขีดจำกัดตามประวัติที่สะสมไปเรื่อยๆ ต่างจาก issueTxns
+    // ข้างบนที่ตั้งใจ cap ไว้ 100 แถว
     prisma.stockTransaction.findMany({
       where: { txnType: "receive", vendorId: { not: null } },
+      distinct: ["stockItemId"],
       orderBy: { createdAt: "desc" },
       select: { stockItemId: true, vendor: { select: { name: true } } },
     }),
