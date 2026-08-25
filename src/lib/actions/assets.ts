@@ -1230,7 +1230,9 @@ export async function getAssetFieldOptions(categoryCode: string): Promise<{
 }> {
   await requireAuth();
   const where = { category: { code: categoryCode } };
-  const [types, brands, series, vendors, locations, ispProviders, sites] = await Promise.all([
+  // แยก query ทีละตัวด้วย allSettled — เดิมใช้ Promise.all() รวมเดียว พอ query ใดพังตัวเดียว
+  // (เช่น schema/client ไม่ตรงกันชั่วคราวหลัง migration) ดรอปดาวน์ทุกช่องพร้อมกันจะว่างเปล่าไปหมด
+  const [types, brands, series, vendors, locations, ispProviders, sites] = await Promise.allSettled([
     prisma.asset.findMany({ where: { ...where, itemType: { not: null } }, distinct: ["itemType"], select: { itemType: true }, orderBy: { itemType: "asc" } }),
     prisma.asset.findMany({ where: { ...where, brand: { not: null } }, distinct: ["brand"], select: { brand: true }, orderBy: { brand: "asc" } }),
     prisma.asset.findMany({ where: { ...where, series: { not: null } }, distinct: ["series"], select: { series: true }, orderBy: { series: "asc" } }),
@@ -1246,15 +1248,16 @@ export async function getAssetFieldOptions(categoryCode: string): Promise<{
     // ไม่รวม site ที่เป็น "อาคาร" ล้วนๆ — ใช้เฉพาะผังชั้น/IPAM ไม่ใช่สาขาให้เลือก (ดู SiteKind ใน schema.prisma)
     prisma.site.findMany({ where: { kind: "branch" }, select: { id: true, code: true, name: true }, orderBy: { name: "asc" } }),
   ]);
+  const ok = <T,>(r: PromiseSettledResult<T[]>): T[] => (r.status === "fulfilled" ? r.value : []);
   const clean = (arr: (string | null)[]) => arr.map((v) => (v ?? "").trim()).filter(Boolean);
   return {
-    types: dedupeCaseInsensitive(clean(types.map((t) => t.itemType))),
-    brands: dedupeCaseInsensitive(clean(brands.map((b) => b.brand))),
-    series: dedupeCaseInsensitive(clean(series.map((s) => s.series))),
-    vendors: dedupeCaseInsensitive(clean(vendors.map((v) => v.name))),
-    locations: dedupeCaseInsensitive(clean(locations.map((l) => l.location))),
-    ispProviders: dedupeCaseInsensitive(clean(ispProviders.map((i) => i.ispProvider))),
-    sites,
+    types: dedupeCaseInsensitive(clean(ok(types).map((t) => t.itemType))),
+    brands: dedupeCaseInsensitive(clean(ok(brands).map((b) => b.brand))),
+    series: dedupeCaseInsensitive(clean(ok(series).map((s) => s.series))),
+    vendors: dedupeCaseInsensitive(clean(ok(vendors).map((v) => v.name))),
+    locations: dedupeCaseInsensitive(clean(ok(locations).map((l) => l.location))),
+    ispProviders: dedupeCaseInsensitive(clean(ok(ispProviders).map((i) => i.ispProvider))),
+    sites: ok(sites),
   };
 }
 
