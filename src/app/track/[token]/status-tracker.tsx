@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import type { RequestStatus, RepairStatus } from "@prisma/client";
+import type { RequestStatus, RepairStatus, RepairType } from "@prisma/client";
 import { CheckCircle2, Circle, Clock, Wrench, Truck, PackageCheck, Star, Loader2 } from "lucide-react";
 import { cn, formatDate } from "@/lib/utils";
 import { RefreshButton } from "@/components/ui/refresh-button";
@@ -26,7 +26,7 @@ type RequestWithRelations = {
   rating: number | null;
   ratingComment: string | null;
   department: { name: string } | null;
-  convertedTicket: { status: RepairStatus; sentDate: Date | null; returnedDate: Date | null; createdAt: Date } | null;
+  convertedTicket: { status: RepairStatus; type: RepairType; sentDate: Date | null; returnedDate: Date | null; createdAt: Date } | null;
 };
 
 const PROBLEM_TYPE_LABELS: Record<string, string> = {
@@ -59,8 +59,11 @@ function buildSteps(request: RequestWithRelations, assignedToName: string | null
   const received = request.status !== "new";
   // ระหว่างทาง = มีใบซ่อมเปิดอยู่ หรือรออะไหล่ (ยังไม่ได้เปิดใบซ่อมแต่สั่งของแล้ว)
   const inProgress = done || request.status === "waiting_parts" || (!!ticket && ticket.status !== "cancelled");
-  // ออกจากตึกไปแล้ว — ขั้นนี้มีจริงเฉพาะเคสที่เปิดใบซ่อม
+  // ขั้นนี้มีจริงเฉพาะเคสที่เปิดใบซ่อม — แต่ "ส่งซ่อมอยู่" มีความหมายแค่กับใบที่เครื่องออกจากตึกจริง
+  // (type ไม่ใช่ "internal") ใบซ่อมภายในที่ทีม IT ซ่อมเองไม่เคยพาเครื่องออกจากตึกเลย บอกผู้แจ้งว่า
+  // "ส่งซ่อมอยู่" จะกลายเป็นข้อมูลเท็จ (เจอจริง — เดิมไม่แยกตาม type)
   const sentOut = done || (!!ticket && isOpenRepairStatus(ticket.status));
+  const sentOutside = sentOut && ticket?.type !== "internal";
 
   return [
     {
@@ -88,11 +91,11 @@ function buildSteps(request: RequestWithRelations, assignedToName: string | null
     },
     {
       key: "sent_out",
-      title: "ส่งซ่อมอยู่",
-      icon: Truck,
+      title: sentOut && !sentOutside ? "กำลังซ่อมภายใน" : "ส่งซ่อมอยู่",
+      icon: sentOut && !sentOutside ? Wrench : Truck,
       reached: sentOut,
       timestamp: sentOut ? ticket?.sentDate ?? ticket?.createdAt ?? null : null,
-      subtitle: sentOut && !done ? "อยู่ระหว่างซ่อม" : undefined,
+      subtitle: sentOut && !done ? (sentOutside ? "อยู่ระหว่างซ่อมที่ร้าน" : "ทีม IT กำลังซ่อมอยู่ เครื่องยังอยู่ในโรงพยาบาล") : undefined,
     },
     {
       key: "completed",

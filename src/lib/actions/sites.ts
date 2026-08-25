@@ -3,9 +3,15 @@
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireCap } from "./_session";
+import { createAdminClient, MEDIA_BUCKET } from "@/lib/supabase/admin";
+import { compressImage } from "@/lib/image-upload";
 import type { SiteKind } from "@prisma/client";
 
 type ActionResult = { success: boolean; error?: string };
+
+const IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif"];
+const MB = 1024 * 1024;
+const MAX_SITE_PHOTOS = 12;
 
 /** เปลี่ยนชื่ออาคาร/คลินิก */
 export async function renameSite(siteId: number, name: string): Promise<ActionResult> {
@@ -130,6 +136,82 @@ export async function updateSiteCoords(
     revalidatePath("/sites/map");
     revalidatePath("/settings/sites");
 
+    return { success: true };
+  } catch (e) {
+    return { success: false, error: (e as Error).message };
+  }
+}
+
+function revalidateSiteDetail(siteId: number) {
+  revalidatePath(`/settings/sites/${siteId}`);
+  revalidatePath("/settings/sites");
+  revalidatePath("/sites/map");
+}
+
+/** ที่อยู่ + ข้อมูลติดต่อของสาขา/อาคาร — แสดงในหน้ารายละเอียด (/settings/sites/[id]) */
+export async function updateSiteDetails(siteId: number, data: {
+  address?: string | null;
+  contactName?: string | null;
+  contactPhone?: string | null;
+}): Promise<ActionResult> {
+  try {
+    await requireCap("network:write");
+    await prisma.site.update({
+      where: { id: siteId },
+      data: {
+        address: data.address?.trim() || null,
+        contactName: data.contactName?.trim() || null,
+        contactPhone: data.contactPhone?.trim() || null,
+      },
+    });
+    revalidateSiteDetail(siteId);
+    return { success: true };
+  } catch (e) {
+    return { success: false, error: (e as Error).message };
+  }
+}
+
+/** เพิ่มรูปสถานที่ (แกลเลอรี่) — บีบอัด+ลง Supabase Storage แล้วต่อท้าย path เข้า Site.photos
+ * (แพตเทิร์นเดียวกับ uploadStockItemImage แต่เป็น array ไม่ใช่ path เดียว — ดู actions/stock.ts) */
+export async function uploadSitePhoto(siteId: number, formData: FormData): Promise<ActionResult> {
+  try {
+    await requireCap("network:write");
+    const file = formData.get("file") as File | null;
+    if (!file || file.size === 0) return { success: false, error: "ไม่พบไฟล์" };
+    if (!IMAGE_TYPES.includes(file.type)) return { success: false, error: "รองรับเฉพาะรูปภาพ (PNG/JPG/WebP/GIF)" };
+    if (file.size > 5 * MB) return { success: false, error: "ไฟล์ต้องไม่เกิน 5MB" };
+
+    const site = await prisma.site.findUnique({ where: { id: siteId }, select: { photos: true } });
+    if (!site) return { success: false, error: "ไม่พบสาขา/อาคารนี้" };
+    if (site.photos.length >= MAX_SITE_PHOTOS) return { success: false, error: `เพิ่มได้สูงสุด ${MAX_SITE_PHOTOS} รูปต่อสถานที่` };
+
+    const { buffer, contentType } = await compressImage(file);
+    const ext = contentType === "image/webp" ? "webp" : (file.name.includes(".") ? file.name.split(".").pop()! : "png").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 5);
+    const path = `sites/${siteId}/photo-${Date.now()}.${ext}`;
+    const admin = createAdminClient();
+    const { error } = await admin.storage.from(MEDIA_BUCKET).upload(path, buffer, { contentType, upsert: false });
+    if (error) throw new Error(error.message);
+
+    await prisma.site.update({ where: { id: siteId }, data: { photos: { push: path } } });
+    revalidateSiteDetail(siteId);
+    return { success: true };
+  } catch (e) {
+    return { success: false, error: (e as Error).message };
+  }
+}
+
+/** ลบรูปสถานที่ทีละรูป (จาก path เดิม) — ลบทั้งไฟล์ใน Storage และออกจาก Site.photos */
+export async function removeSitePhoto(siteId: number, path: string): Promise<ActionResult> {
+  try {
+    await requireCap("network:write");
+    const site = await prisma.site.findUnique({ where: { id: siteId }, select: { photos: true } });
+    if (!site) return { success: false, error: "ไม่พบสาขา/อาคารนี้" };
+    if (!site.photos.includes(path)) return { success: false, error: "ไม่พบรูปนี้แล้ว" };
+
+    const admin = createAdminClient();
+    await admin.storage.from(MEDIA_BUCKET).remove([path]).catch(() => {});
+    await prisma.site.update({ where: { id: siteId }, data: { photos: site.photos.filter((p) => p !== path) } });
+    revalidateSiteDetail(siteId);
     return { success: true };
   } catch (e) {
     return { success: false, error: (e as Error).message };

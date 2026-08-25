@@ -49,7 +49,9 @@ export default async function TrackPage({
             rating: true, ratingComment: true,
             assignedToEmail: true, // ใช้หาชื่อผู้ดูแลด้านล่างเท่านั้น ไม่ส่งต่อให้ client
             department: { select: { name: true } },
-            convertedTicket: { select: { status: true, sentDate: true, returnedDate: true, createdAt: true } },
+            // type ต้องเลือกด้วย — ไม่ใช่ข้อมูลภายใน (แค่ "ซ่อมภายนอก/ภายใน/เคลม") แต่จำเป็นเพื่อไม่ให้
+            // StatusTracker บอกว่า "ส่งซ่อมอยู่" (นัยว่าออกจากตึกไปแล้ว) กับใบซ่อมภายในที่เครื่องไม่เคยออกไปไหน
+            convertedTicket: { select: { status: true, type: true, sentDate: true, returnedDate: true, createdAt: true } },
           },
         })
       : Promise.resolve(null),

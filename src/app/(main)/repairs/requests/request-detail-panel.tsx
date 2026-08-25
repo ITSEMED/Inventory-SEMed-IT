@@ -15,6 +15,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Field } from "@/components/ui/field";
 import { Card, CardTitle } from "@/components/ui/card";
 import { SectionCard } from "@/components/ui/section-card";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { cn, formatDate } from "@/lib/utils";
 import {
   updateRequestStatus, setRequestPriority, assignRequest, setRequestResolution,
@@ -108,6 +109,10 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
       else toast.error(r.error ?? "ผิดพลาด");
     });
   }
+  // ก่อนหน้านี้หน้านี้มีข้อความยืนยันลบของตัวเอง ("กู้คืนไม่ได้") ที่เขียนไว้ตั้งแต่ก่อนมีระบบถังขยะ
+  // ไม่ได้อัปเดตตอน deleteRequest เปลี่ยนเป็น soft-delete (deletedAt) แล้ว — ขัดกับข้อความที่ถูกต้อง
+  // ในหน้ารายการ (requests-inbox.tsx) ที่บอกว่ากู้คืนได้จากถังขยะ ผู้ใช้จะได้ข้อมูลไม่ตรงกันขึ้นกับว่า
+  // ลบจากหน้าไหน ตอนนี้ใช้ <ConfirmDialog> เดียวกับหน้ารายการเป๊ะ (ทั้งข้อความและ dialog semantics/focus trap)
 
   return (
     <div className="space-y-4">
@@ -119,19 +124,9 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
           <Link href={`/repairs/requests/${request.id}/print`} className="inline-flex items-center gap-1 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground hover:bg-foreground/[0.04]">
             🖨️ พิมพ์ใบรับแจ้ง
           </Link>
-          {confirmDel ? (
-            <div className="flex items-center gap-1.5 rounded-lg border border-destructive/30 bg-destructive/5 px-2.5 py-1.5 text-xs">
-              <span className="text-destructive">
-                {request.convertedTicketId ? "ลบคำร้อง? ใบซ่อมที่ผูกอยู่จะถูกลบด้วย" : "ลบคำร้อง? กู้คืนไม่ได้"}
-              </span>
-              <Button size="sm" variant="ghost" className="h-7 px-2" onClick={() => setConfirmDel(false)} disabled={pending}>ยกเลิก</Button>
-              <Button size="sm" variant="destructive" className="h-7 px-2" loading={pending} onClick={onDelete}>ยืนยันลบ</Button>
-            </div>
-          ) : (
-            <Button variant="ghost" size="sm" className="text-destructive hover:bg-destructive/10" onClick={() => setConfirmDel(true)} disabled={pending}>
-              <Trash2 className="h-3.5 w-3.5" /> ลบคำร้อง
-            </Button>
-          )}
+          <Button variant="ghost" size="sm" className="text-destructive hover:bg-destructive/10" onClick={() => setConfirmDel(true)} disabled={pending}>
+            <Trash2 className="h-3.5 w-3.5" /> ลบคำร้อง
+          </Button>
         </div>
       </div>
 
@@ -348,6 +343,23 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
 
         </div>
       </div>
+
+      <ConfirmDialog
+        open={confirmDel}
+        onOpenChange={setConfirmDel}
+        title={`ลบคำร้อง ${request.requestNo}?`}
+        description={
+          <>
+            {request.convertedTicketId && (
+              <p className="font-medium text-destructive">มีใบซ่อมผูกอยู่ — จะถูกลบไปพร้อมกัน</p>
+            )}
+            <p className={request.convertedTicketId ? "mt-2 text-xs" : "text-xs"}>คำร้องจะถูกย้ายไปถังขยะ กู้คืนได้ที่ ตั้งค่า → ถังขยะ</p>
+          </>
+        }
+        confirmLabel="ลบคำร้อง"
+        pending={pending}
+        onConfirm={onDelete}
+      />
     </div>
   );
 }

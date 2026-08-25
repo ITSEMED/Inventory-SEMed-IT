@@ -2,7 +2,8 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Check, MapPin, Pencil, Plus, Trash2 } from "lucide-react";
+import Link from "next/link";
+import { Check, MapPin, Pencil, Plus, Trash2, ImageIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -94,20 +95,26 @@ function SiteCard({ site }: { site: SiteRow }) {
 
   return (
     <div className="rounded-xl border border-border bg-card p-4">
-      <div className="mb-3 flex items-center gap-2">
+      <div className="mb-3 flex flex-wrap items-center gap-2">
         <MapPin className="h-4 w-4 shrink-0 text-primary" />
         {editingName ? (
-          <div className="flex flex-1 items-center gap-1.5">
+          <div className="flex min-w-0 flex-1 items-center gap-1.5">
             <Input value={name} onChange={(e) => setName(e.target.value)} className="h-7 text-sm" autoFocus
               onKeyDown={(e) => { if (e.key === "Enter") saveName(); if (e.key === "Escape") { setEditingName(false); setName(site.name); } }} />
             <Button size="sm" className="h-7 px-2" loading={nameSaving} onClick={saveName}>บันทึก</Button>
           </div>
         ) : (
           <>
-            <span className="font-manrope font-semibold text-foreground">{site.name}</span>
-            <span className="text-xs text-muted-foreground">รหัส {site.code}</span>
+            <Link href={`/settings/sites/${site.id}`} className="min-w-0 truncate font-manrope font-semibold text-foreground hover:text-primary hover:underline">
+              {site.name}
+            </Link>
+            <span className="shrink-0 text-xs text-muted-foreground">รหัส {site.code}</span>
+            <Link href={`/settings/sites/${site.id}`} title="แผนที่ & รูปสถานที่"
+              className="ml-auto flex shrink-0 items-center gap-1 text-2xs font-medium text-primary hover:underline">
+              <ImageIcon className="h-3.5 w-3.5" /> แผนที่/รูป
+            </Link>
             <button type="button" onClick={() => setEditingName(true)} title="แก้ไขชื่อ"
-              className="ml-auto text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 rounded">
+              className="shrink-0 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 rounded">
               <Pencil className="h-3.5 w-3.5" />
             </button>
           </>

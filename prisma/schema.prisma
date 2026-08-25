@@ -230,6 +230,10 @@ model Site {
   address               String?
   latitude              Float?
   longitude             Float?
+  contactName           String?               @map("contact_name")
+  contactPhone          String?               @map("contact_phone")
+  /// path ใน Supabase Storage ของรูปสถานที่ (แกลเลอรี่) — เรียงตามลำดับที่จะแสดง
+  photos                String[]              @default([])
   // ── รูปทรง/ตำแหน่งอาคารสำหรับแผนผัง 3D (แก้ไขได้เอง) ──
   shape                 String?               @map("shape") // โมเดลตึก: tower|block|long|L|U|T|house
   buildingW             Float?                @map("building_w") // ความกว้างอาคาร (เมตร) — อัตราส่วนผัง (default 26)

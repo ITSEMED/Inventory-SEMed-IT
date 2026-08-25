@@ -3,7 +3,7 @@
 import { memo } from "react";
 import { Badge } from "@/components/ui/badge";
 import { cn, TH_TIME_ZONE } from "@/lib/utils";
-import { Paperclip, MapPin, Wrench, Trash2 } from "lucide-react";
+import { Paperclip, MapPin, Wrench, Trash2, PauseCircle } from "lucide-react";
 import { PRIORITY_META, REPAIR_STATUS, isOpenish, type EditableStatus, type Row, type Staff } from "./shared";
 import { useTicketLabels } from "./ticket-labels";
 import { StatusPill, AssigneePill } from "./row-selects";
@@ -88,8 +88,9 @@ function RequestRowInner({ row: r, staff, nameOf, nowMs, busy, selected, onToggl
             <span className="inline-flex shrink-0 items-center gap-0.5"><Paperclip className="h-3 w-3" />{attachments}</span>
           )}
           {r.convertedTicket && (
-            <span className="inline-flex min-w-0 items-center gap-0.5 text-primary">
-              <Wrench className="h-3 w-3 shrink-0" />
+            // สีเดียวกับ request-card.tsx — รออะไหล่ต้องเด่นแยกจาก "กำลังซ่อมอยู่จริง" ให้สแกนแถวยาวๆ เจอ
+            <span className={cn("inline-flex min-w-0 items-center gap-0.5", r.convertedTicket.status === "waiting_parts" ? "font-medium text-warm" : "text-primary")}>
+              {r.convertedTicket.status === "waiting_parts" ? <PauseCircle className="h-3 w-3 shrink-0" /> : <Wrench className="h-3 w-3 shrink-0" />}
               <span className="truncate">{r.convertedTicket.ticketNo} · {REPAIR_STATUS[r.convertedTicket.status] ?? r.convertedTicket.status}</span>
             </span>
           )}

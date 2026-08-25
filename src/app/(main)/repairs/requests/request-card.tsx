@@ -3,7 +3,7 @@
 import { Badge } from "@/components/ui/badge";
 import { Select } from "@/components/ui/select";
 import { cn, formatDate } from "@/lib/utils";
-import { Clock, Paperclip, MapPin, UserCircle2, ChevronRight, Wrench } from "lucide-react";
+import { Clock, Paperclip, MapPin, UserCircle2, ChevronRight, Wrench, PauseCircle } from "lucide-react";
 import { KanbanCard } from "@/components/kanban/kanban-board";
 import { EDITABLE_STATUSES, PRIORITY_META, REPAIR_STATUS, STATUS_META, fmtDue, isOpenish, type EditableStatus, type Row, type Staff } from "./shared";
 import { useTicketLabels } from "./ticket-labels";
@@ -44,7 +44,9 @@ export function RequestCard({ row: r, staff, nameOf, busy, onOpen, onStatus, onA
       footer={<>
         <Select
           value={r.status === "converted" ? "converted" : r.status}
-          disabled={busy || r.status === "converted"}
+          // ปิด (closed) ด้วย เหมือน Select มอบหมายด้านล่าง — เคสที่ปิดแล้วต้องเปิดใหม่ผ่านหน้ารายละเอียด
+          // (ปุ่ม "เปิดเคสใหม่" โดยเฉพาะ) ไม่ใช่เลือกสถานะจากการ์ดตรงๆ กันเลือกพลาดจากมุมมองรายการ/บอร์ด
+          disabled={busy || r.status === "converted" || r.status === "closed"}
           onChange={(e) => onStatus(e.target.value as EditableStatus)}
           aria-label={`สถานะคำร้อง ${r.requestNo}`}
           className="h-8 min-w-0 flex-1 text-xs"
@@ -104,9 +106,17 @@ export function RequestCard({ row: r, staff, nameOf, busy, onOpen, onStatus, onA
           <span className="inline-flex items-center gap-1 text-2xs text-muted-foreground"><Clock className="h-3 w-3" />ครบกำหนด {fmtDue(r.dueDate)}</span>
         ) : null}
         {r.convertedTicket && (
-          <span className="inline-flex items-center gap-1 rounded-md border border-primary/25 bg-primary/10 px-1.5 py-0.5 text-2xs text-primary">
-            <Wrench className="h-3 w-3" />{r.convertedTicket.ticketNo} · {REPAIR_STATUS[r.convertedTicket.status] ?? r.convertedTicket.status}
-          </span>
+          // ใบซ่อมรออะไหล่ต้องเด่นแยกจาก "กำลังซ่อมอยู่จริง" — บอร์ดนี้ใช้คัดกรองงาน (triage) ที่คน
+          // สแกนดูรวมทีเดียวหลายสิบใบ ถ้าใช้สีเดียวกันหมดจะแยกงานที่ค้างจริงกับงานที่กำลังไปได้ต้องเปิดทีละใบ
+          r.convertedTicket.status === "waiting_parts" ? (
+            <span className="inline-flex items-center gap-1 rounded-md border border-warm/30 bg-warm/15 px-1.5 py-0.5 text-2xs font-medium text-warm">
+              <PauseCircle className="h-3 w-3" />{r.convertedTicket.ticketNo} · {REPAIR_STATUS[r.convertedTicket.status]}
+            </span>
+          ) : (
+            <span className="inline-flex items-center gap-1 rounded-md border border-primary/25 bg-primary/10 px-1.5 py-0.5 text-2xs text-primary">
+              <Wrench className="h-3 w-3" />{r.convertedTicket.ticketNo} · {REPAIR_STATUS[r.convertedTicket.status] ?? r.convertedTicket.status}
+            </span>
+          )
         )}
         {r.status === "closed" && !r.convertedTicket && <Badge variant="retired">{statusLabel("closed")}</Badge>}
         <span className={cn("inline-flex min-w-0 max-w-full items-center gap-1 text-2xs", assignee ? "text-foreground" : "text-muted-foreground")}>

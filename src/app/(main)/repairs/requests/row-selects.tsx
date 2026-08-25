@@ -34,7 +34,9 @@ export function StatusPill({ row, disabled, onStatus }: { row: Row; disabled: bo
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <button type="button" disabled={disabled} aria-label={`สถานะคำร้อง ${row.requestNo}`}
+        {/* ปิด (closed) ด้วย เหมือน AssigneePill ด้านล่าง — เคสที่ปิดแล้วต้องเปิดใหม่ผ่านหน้ารายละเอียด
+            (ปุ่ม "เปิดเคสใหม่" โดยเฉพาะ) ไม่ใช่เลือกสถานะจากเมนูนี้ตรงๆ */}
+        <button type="button" disabled={disabled || row.status === "closed"} aria-label={`สถานะคำร้อง ${row.requestNo}`}
           className={cn(PILL, accent.tint, "text-foreground")}>
           <Dot accent={accent} />
           <span className="truncate">{label(row.status)}</span>

@@ -55,12 +55,11 @@ export async function updateRequestStatus(id: number, status: RequestStatusValue
   try {
     const op = await requireCap("repair:write");
     const before = await prisma.repairRequest.findUnique({ where: { id }, select: { status: true, respondedAt: true } });
-    // บันทึกเวลาปิดงานเพื่อ KPI (เวลาแก้เฉลี่ย/ปิดต่อเดือน) · reopen → เคลียร์
+    // บันทึกเวลาปิดงานเพื่อ KPI (เวลาแก้เฉลี่ย/ปิดต่อเดือน) · reopen (ไปสถานะใดก็ตามที่ไม่ใช่ closed) → เคลียร์เสมอ
     // ⚠️ converted ไม่ปิดงานแล้ว — "ส่งซ่อมอยู่" คือกำลังทำ ไม่ใช่จบ คำร้องจะปิดตอนใบซ่อมคืนของ
-    const closedAt =
-      status === "closed" ? new Date()
-      : status === "reviewing" || status === "new" || status === "converted" ? null
-      : undefined; // waiting_parts → คงค่าเดิม
+    // เดิม waiting_parts ไม่เคลียร์ closedAt (คิดว่า "คงค่าเดิม") แต่ทำให้เปิดเคสที่ปิดแล้วกลับไป
+    // "รออะไหล่" ยังค้าง closedAt เดิมไว้ — รายงาน KPI (เวลาเฉลี่ยปิดงาน) นับเคสที่เปิดใหม่อยู่เป็นเคสปิดแล้ว
+    const closedAt = status === "closed" ? new Date() : null;
     // ตอบรับครั้งแรก = สถานะเปลี่ยนออกจาก "new" — ใช้เทียบ SLA ตอบรับ (ตั้งครั้งเดียว ไม่ทับค่าเดิม)
     const respondedAt = status !== "new" && before?.respondedAt == null ? new Date() : undefined;
     await prisma.repairRequest.update({
@@ -236,8 +235,8 @@ export async function bulkUpdateRequestStatus(ids: number[], status: Exclude<Req
     });
     const targets = new Set(pickBulkTargets(rows, "status"));
 
-    // ตรรกะ closedAt ต้องตรงกับ updateRequestStatus เป๊ะ (ใช้คิด KPI เวลาปิดงาน)
-    const closedAt = status === "closed" ? new Date() : status === "reviewing" || status === "new" ? null : undefined;
+    // ตรรกะ closedAt ต้องตรงกับ updateRequestStatus เป๊ะ (ใช้คิด KPI เวลาปิดงาน) — เคลียร์เสมอเมื่อไม่ใช่ closed
+    const closedAt = status === "closed" ? new Date() : null;
 
     for (const r of rows) {
       if (!targets.has(r.id)) continue;

@@ -179,10 +179,17 @@ export async function openRepair(input: {
 
 export async function updateRepair(input: {
   id: number;
-  data: { type?: RepairType; vendorName?: string | null; technicianName?: string | null; symptom?: string | null; resolution?: string | null; outcome?: RepairOutcome | null; cost?: number | null; claimRef?: string | null; claimOutcome?: string | null; replacementSerial?: string | null; expectedReturn?: string | null; status?: "open" | "in_progress" | "waiting_parts" | "returned" | "cancelled" };
+  // status จำกัดเฉพาะสถานะที่ "ยังเปิดอยู่" เท่านั้น — ปิดงาน (returned) ต้องผ่าน closeRepair/
+  // returnComponentFromRepair และยกเลิกต้องผ่าน cancelRepair เท่านั้น สองตัวนั้นคุมวงเงินอนุมัติ
+  // สร้าง movement/คืนสต็อก และ sync คำร้องต้นทางให้ครบ ถ้า type ตรงนี้ยอมรับ returned/cancelled
+  // ได้ด้วยจะกลายเป็นทางลัดปิด/ยกเลิกงานที่ข้าม side-effect ทั้งหมดนั้นไปเงียบ ๆ
+  data: { type?: RepairType; vendorName?: string | null; technicianName?: string | null; symptom?: string | null; resolution?: string | null; outcome?: RepairOutcome | null; cost?: number | null; claimRef?: string | null; claimOutcome?: string | null; replacementSerial?: string | null; expectedReturn?: string | null; status?: "open" | "in_progress" | "waiting_parts" };
 }): Promise<ActionResult> {
   try {
     const { email } = await requireCap("repair:write");
+    if (input.data.status && !["open", "in_progress", "waiting_parts"].includes(input.data.status)) {
+      return { ok: false, error: "เปลี่ยนสถานะเป็นค่านี้ทางนี้ไม่ได้ ใช้ปุ่มรับคืน/ยกเลิกที่หน้ารายละเอียดแทน" };
+    }
     const before = await prisma.repairTicket.findUnique({ where: { id: input.id } });
     // ห้ามแก้ "ผลการซ่อม" ย้อนหลังหลังปิดใบแล้ว — returnComponentFromRepair/closeRepair ใช้ outcome
     // ตอนปิดใบไปสร้าง/ลบ/เปลี่ยนสถานะ AssetComponent ไปแล้วจริง (เช่น "เปลี่ยนตัวใหม่" สร้างชิ้นส่วนใหม่
@@ -311,8 +318,14 @@ export async function closeRepair(input: {
       // ใบซ่อมเฉพาะชิ้นส่วนที่เครื่องไม่ได้ไปด้วย → เครื่องไม่เคยเปลี่ยนสถานะตอนส่ง
       // ตอนรับคืนก็ต้องไม่แตะ ไม่งั้นเครื่องที่ยังใช้งานอยู่จะโดนตีกลับเป็น spare
       // และผู้ถือครองจะถูกล้างทิ้งทั้งที่ของไม่เคยออกจากโต๊ะ
+      //
+      // ใช้ asset.status === "repair" เป็นสัญญาณเดียว (ไม่เช็ค assetComponentId == null แยกอีกทาง) เพราะ
+      // openRepair ตั้ง status เป็น "repair" ก็ต่อเมื่อ machineGoesToo=true เท่านั้น (ทั้งใบทั้งเครื่องและใบ
+      // ชิ้นส่วนที่เครื่องไปด้วย) ครอบคลุมทุกเคสที่เครื่องถูกส่งจริงอยู่แล้ว — เดิมเช็ค assetComponentId == null
+      // แยกไว้ด้วย ทำให้ใบชิ้นส่วนที่ไม่เคยส่งเครื่องไปแต่ถูก "ยกเลิกผูกชิ้นส่วน" ภายหลัง (linkTicketToComponent
+      // ตั้ง assetComponentId เป็น null) กลายเป็น shouldTouchAsset=true ผิดๆ ทั้งที่เครื่องไม่เคยออกจากโต๊ะ
       const assetWasSent = await tx.asset.findUnique({ where: { id: ticket.assetId }, select: { status: true } });
-      const shouldTouchAsset = ticket.assetComponentId == null || assetWasSent?.status === "repair";
+      const shouldTouchAsset = assetWasSent?.status === "repair";
       if (shouldTouchAsset) {
         // มีคนรับ หรือระบุแค่แผนก (ของกลางไม่สังกัดใครในแผนก เช่น ปริ้นเตอร์ใช้ร่วมกัน) ก็ถือว่า "มีผู้รับคืน" ทั้งคู่
         const hasRecipient = input.toEmployeeId != null || !!input.recipientName?.trim() || resolvedDeptId != null;
@@ -489,18 +502,27 @@ export async function addRepairComment(input: { repairTicketId?: number; repairR
     if (hasTicket === hasRequest) return { ok: false, error: "ต้องระบุใบซ่อมหรือคำร้องอย่างใดอย่างหนึ่งเท่านั้น" };
 
     let revalPath: string;
+    let entityRef: string;
     if (hasTicket) {
       const ticket = await prisma.repairTicket.findUnique({ where: { id: input.repairTicketId }, select: { ticketNo: true } });
       if (!ticket) return { ok: false, error: "ไม่พบใบงานซ่อม" };
       revalPath = `/repairs/${ticket.ticketNo}`;
+      entityRef = ticket.ticketNo;
     } else {
-      const req = await prisma.repairRequest.findUnique({ where: { id: input.repairRequestId }, select: { id: true } });
+      const req = await prisma.repairRequest.findUnique({ where: { id: input.repairRequestId }, select: { id: true, requestNo: true } });
       if (!req) return { ok: false, error: "ไม่พบคำร้อง" };
       revalPath = `/repairs/requests/${req.id}`;
+      entityRef = req.requestNo;
     }
 
     await prisma.repairComment.create({
       data: { repairTicketId: input.repairTicketId ?? null, repairRequestId: input.repairRequestId ?? null, body, authorEmail: email, internal: input.internal ?? false },
+    });
+    // ผูก audit ไว้กับใบซ่อม/คำร้อง (ไม่ใช่ entity "repair_comment" แยก) ให้ตามรอยได้จากไทม์ไลน์เดียวกับ
+    // การแก้ไขอื่น ๆ ของใบนั้น — เป็นหลักฐาน ISO เหมือน action อื่นในไฟล์นี้ที่มี logAudit ครบ
+    await logAudit({
+      entity: hasTicket ? "repair" : "repair_request", entityId: input.repairTicketId ?? input.repairRequestId, entityRef, action: "update", byEmail: email,
+      summary: `เพิ่มความคิดเห็น${input.internal ? " (ภายใน)" : ""}: ${body.slice(0, 200)}`,
     });
     revalidatePath(revalPath);
     return { ok: true };
@@ -511,12 +533,25 @@ export async function addRepairComment(input: { repairTicketId?: number; repairR
 
 export async function deleteRepairComment(input: { id: number }): Promise<ActionResult> {
   try {
-    await requireCap("repair:write");
+    const { email } = await requireCap("repair:write");
     const comment = await prisma.repairComment.delete({
       where: { id: input.id },
-      select: { ticket: { select: { ticketNo: true } }, request: { select: { id: true } } },
+      select: {
+        body: true, internal: true,
+        ticket: { select: { id: true, ticketNo: true } },
+        request: { select: { id: true, requestNo: true } },
+      },
     });
     revalidatePath(comment.ticket ? `/repairs/${comment.ticket.ticketNo}` : `/repairs/requests/${comment.request!.id}`);
+    // เดิมไม่มี audit log ของการลบ comment เลย — ตรวจสอบย้อนหลังไม่ได้ว่าใครลบอะไรไปเมื่อไหร่
+    // ต่างจาก action อื่นในไฟล์นี้ที่มี logAudit ครบ (ISO audit trail requirement)
+    await logAudit({
+      entity: comment.ticket ? "repair" : "repair_request",
+      entityId: comment.ticket?.id ?? comment.request?.id,
+      entityRef: comment.ticket?.ticketNo ?? comment.request?.requestNo,
+      action: "delete", byEmail: email,
+      summary: `ลบความคิดเห็น${comment.internal ? " (ภายใน)" : ""}: ${comment.body.slice(0, 200)}`,
+    });
     return { ok: true };
   } catch (e) {
     return { ok: false, error: (e as Error).message };
@@ -540,7 +575,11 @@ export async function deleteRepairTicket(input: { id: number }): Promise<ActionR
     });
     if (!ticket) return { ok: false, error: "ไม่พบใบงานซ่อม" };
     const paths = [...ticket.attachments.map((a) => a.filePath), ticket.signaturePath].filter((p): p is string => !!p);
+    let releasedStockItemIds: number[] = [];
     await prisma.$transaction(async (tx) => {
+      // ลบใบทิ้งถาวรก็ต้องคืนอะไหล่ที่เบิกไปเหมือน cancelRepair — ไม่งั้นอะไหล่หายจากสต็อกถาวร
+      // (StockTransaction.repairTicketId เป็น onDelete: SetNull เฉย ๆ ไม่คืน on_hand ให้เอง)
+      releasedStockItemIds = await releaseRepairPartsInTx(tx, input.id);
       // ต้องเช็คจาก movement repair_out ของ "ใบนี้โดยเฉพาะ" (ไม่ใช่ asset.status)
       // เพราะเครื่องอาจมีใบซ่อมอื่นเปิดค้างอยู่พร้อมกัน ทำให้ asset.status เป็น "repair"
       // จากใบอื่น — ต้องเช็คก่อนลบ movement ด้านล่าง ไม่งั้นจะหาไม่เจอเสมอ
@@ -569,7 +608,16 @@ export async function deleteRepairTicket(input: { id: number }): Promise<ActionR
       await tx.repairTicket.delete({ where: { id: input.id } }); // cascade แถวไฟล์แนบ + set null คำร้องต้นทาง
     });
     await purgeStorage(paths);
-    await logAudit({ entity: "repair", entityId: input.id, action: "delete", byEmail: email, summary: `ลบใบงานซ่อม ${ticket.ticketNo}` });
+    await logAudit({
+      entity: "repair", entityId: input.id, action: "delete", byEmail: email,
+      summary: `ลบใบงานซ่อม ${ticket.ticketNo}${releasedStockItemIds.length ? ` — คืนอะไหล่ ${releasedStockItemIds.length} รายการเข้าสต็อก` : ""}`,
+    });
+    if (releasedStockItemIds.length) {
+      await clearLowStockAlertsIfResolved(releasedStockItemIds);
+      revalidatePath("/stock");
+      revalidatePath("/movements");
+      releasedStockItemIds.forEach((id) => revalidatePath(`/stock/${id}`));
+    }
     revalidateRepairs();
     return { ok: true };
   } catch (e) {

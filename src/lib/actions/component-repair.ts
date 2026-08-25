@@ -9,6 +9,7 @@ import { syncRequestFromTicket } from "@/lib/request-sync";
 import { parseDateInput } from "@/lib/utils";
 import { OPEN_TICKET_WHERE, isOpenRepairStatus } from "@/lib/repair-status";
 import { syncComponentSpec } from "./asset-components";
+import { getRepairApprovalThreshold, needsRepairApproval } from "@/lib/repair-approval";
 import type { ComponentType } from "@prisma/client";
 
 type ActionResult = { ok: boolean; error?: string };
@@ -239,6 +240,14 @@ export async function returnComponentFromRepair(input: {
     if (!ticket) return { ok: false, error: "ไม่พบใบซ่อม" };
     if (!ticket.assetComponentId || !ticket.assetComponent) return { ok: false, error: "ใบนี้ไม่ใช่ใบซ่อมชิ้นส่วน" };
     if (ticket.status === "returned") return { ok: false, error: "ใบนี้รับคืนไปแล้ว" };
+
+    // วงเงินอนุมัติ — closeRepair (ใบทั้งเครื่อง) เช็คจุดนี้อยู่แล้ว ใบซ่อมชิ้นส่วนต้องเช็คเหมือนกัน
+    // ไม่งั้นซ่อมชิ้นส่วนราคาแพงเกินวงเงินปิดงานได้โดยไม่ต้องอนุมัติ แค่เพราะ scope เป็น component
+    const finalCost = input.cost ?? (ticket.cost != null ? Number(ticket.cost) : null);
+    const threshold = await getRepairApprovalThreshold();
+    if (needsRepairApproval(finalCost, threshold) && !ticket.approvedAt) {
+      return { ok: false, error: `ค่าซ่อม ${finalCost!.toLocaleString("th-TH")}฿ เกินวงเงินอนุมัติ (${threshold.toLocaleString("th-TH")}฿) — ต้องให้ผู้มีสิทธิ์อนุมัติก่อนจึงจะปิดงานได้` };
+    }
 
     const old = ticket.assetComponent;
     const returned = input.returnedDate ? parseDateInput(input.returnedDate) ?? new Date() : new Date();
