@@ -56,17 +56,11 @@ export function AlertBell() {
   }, []);
 
   useEffect(() => {
-    // eslint-disable-next-line no-console
-    console.log("[diag] AlertBell MOUNT", Date.now());
     tick();
     const id = setInterval(() => { if (!document.hidden) tick(); }, POLL_MS);
     const onVis = () => { if (!document.hidden) tick(); };
     document.addEventListener("visibilitychange", onVis);
-    return () => {
-      // eslint-disable-next-line no-console
-      console.log("[diag] AlertBell UNMOUNT", Date.now());
-      clearInterval(id); document.removeEventListener("visibilitychange", onVis);
-    };
+    return () => { clearInterval(id); document.removeEventListener("visibilitychange", onVis); };
   }, [tick]);
 
   // โหลดรายละเอียด 6 กลุ่มเฉพาะตอนผู้ใช้เปิด popover จริง ๆ
