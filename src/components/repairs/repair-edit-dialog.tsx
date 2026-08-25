@@ -16,13 +16,12 @@ import { updateRepair } from "@/lib/actions/repairs";
 import { listVendors, listTechnicianNames } from "@/lib/actions/lookups";
 import { listActiveComponents } from "@/lib/actions/asset-components";
 import { linkTicketToComponent, addComponentAndLinkTicket } from "@/lib/actions/component-repair";
-import { REPAIR_OUTCOME_LABEL, REPAIR_OUTCOME_OPTIONS } from "@/lib/repair-outcome";
 import { REPAIR_TYPE_LABEL } from "@/lib/repair-type";
 import { isOpenRepairStatus } from "@/lib/repair-status";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 import { ComponentFormFields, emptyComponentForm, type ComponentFormState, type VendorOpt } from "@/components/assets/component-form-fields";
-import type { RepairOutcome, RepairType, RepairStatus } from "@prisma/client";
+import type { RepairType, RepairStatus } from "@prisma/client";
 
 /** 3 ค่านี้เท่านั้น — "visit" ที่เห็นใน open-repair-dialog เป็นตัวเลือกฝั่งสร้างใบที่จริง ๆ ไปสร้าง
  *  MaintenanceVisit คนละตารางเลย ไม่ใช่ RepairType จึงห้ามโผล่ในนี้ */
@@ -47,7 +46,6 @@ export type RepairEditInit = {
   technicianName: string | null;
   symptom: string | null;
   resolution: string | null;
-  outcome: RepairOutcome | null;
   cost: number | null;
   claimRef: string | null;
   claimOutcome: string | null;
@@ -78,7 +76,6 @@ export function RepairEditDialog({ init }: { init: RepairEditInit }) {
   const [technicianName, setTechnicianName] = useState(init.technicianName ?? "");
   const [symptom, setSymptom] = useState(init.symptom ?? "");
   const [resolution, setResolution] = useState(init.resolution ?? "");
-  const [outcome, setOutcome] = useState<RepairOutcome | "">(init.outcome ?? "");
   const [cost, setCost] = useState(init.cost != null ? String(init.cost) : "");
   const [claimRef, setClaimRef] = useState(init.claimRef ?? "");
   const [claimOutcome, setClaimOutcome] = useState(init.claimOutcome ?? "");
@@ -150,7 +147,6 @@ export function RepairEditDialog({ init }: { init: RepairEditInit }) {
     technicianName !== (init.technicianName ?? "") ||
     symptom !== (init.symptom ?? "") ||
     resolution !== (init.resolution ?? "") ||
-    outcome !== (init.outcome ?? "") ||
     cost !== (init.cost != null ? String(init.cost) : "") ||
     claimRef !== (init.claimRef ?? "") ||
     claimOutcome !== (init.claimOutcome ?? "") ||
@@ -172,7 +168,6 @@ export function RepairEditDialog({ init }: { init: RepairEditInit }) {
           technicianName: technicianName.trim() || null,
           symptom: symptom.trim() || null,
           resolution: resolution.trim() || null,
-          outcome: outcome || null,
           cost: cost ? Number(cost) : null,
           claimRef: claimRef.trim() || null,
           claimOutcome: claimOutcome || null,
@@ -238,6 +233,14 @@ export function RepairEditDialog({ init }: { init: RepairEditInit }) {
                 </p>
               </div>
             )}
+            {/* เครื่องคอมพิวเตอร์ที่มี BOM แต่ใบนี้ปิดไปแล้ว — ผูก/เพิ่มชิ้นส่วนย้อนหลังไม่ได้อีก (ดู
+                linkTicketToComponent) บอกเหตุผลไว้ตรงนี้แทนการซ่อนเงียบ ๆ เพราะเจอจริงว่าคนใช้งานหาช่องนี้
+                ไม่เจอแล้วเข้าใจผิดว่าไม่มีฟีเจอร์นี้ */}
+            {init.isComputerAsset && !canLinkComponent && (
+              <p className="text-2xs text-muted-foreground">
+                ใบนี้ปิดไปแล้ว จึงผูก/เพิ่มชิ้นส่วนย้อนหลังไม่ได้อีก — ถ้าจะแก้ไขความสัมพันธ์กับชิ้นส่วน ต้องเปิดใบใหม่แทน
+              </p>
+            )}
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {type !== "internal" && (
                 <div className="grid gap-1.5">
@@ -270,10 +273,20 @@ export function RepairEditDialog({ init }: { init: RepairEditInit }) {
               {(isClaim || init.claimOutcome || init.replacementSerial) && (
                 <>
                   <div className="grid gap-1.5">
-                    <Label>ผลเคลม</Label>
+                    <Label>ผลเคลม (สถานะอนุมัติกับร้าน)</Label>
                     <Select value={claimOutcome} onChange={(e) => setClaimOutcome(e.target.value)}>
                       {CLAIM_OUTCOMES.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                      {/* ใบเก่าที่เคยมีค่า replaced/repaired ค้างอยู่ (ก่อนเลิกใช้ค่านี้ตาม ADR 0006) —
+                          ไม่มีใน CLAIM_OUTCOMES แล้ว ถ้าไม่เติม option นี้ให้ select จะโชว์ว่างเปล่าทั้งที่มีค่าจริง */}
+                      {(init.claimOutcome === "replaced" || init.claimOutcome === "repaired") && claimOutcome === init.claimOutcome && (
+                        <option value={init.claimOutcome}>
+                          {init.claimOutcome === "replaced" ? "เปลี่ยนเครื่อง/ชิ้นส่วน (ค่าเก่า)" : "ซ่อมภายใต้ประกัน (ค่าเก่า)"}
+                        </option>
+                      )}
                     </Select>
+                    <p className="text-2xs text-muted-foreground">
+                      แค่สถานะคุยกับร้าน — ผลลัพธ์จริงกับอุปกรณ์ดูที่ &quot;ผลการซ่อม&quot; แทน
+                    </p>
                   </div>
                   <div className="grid gap-1.5">
                     <Label>S/N ตัวที่ได้มา</Label>
@@ -286,13 +299,9 @@ export function RepairEditDialog({ init }: { init: RepairEditInit }) {
               <Label>อาการที่แจ้ง</Label>
               <Textarea value={symptom} onChange={(e) => setSymptom(e.target.value)} rows={2} />
             </div>
-            <div className="grid gap-1.5">
-              <Label>ผลการซ่อม</Label>
-              <Select value={outcome} onChange={(e) => setOutcome(e.target.value as RepairOutcome)}>
-                <option value="">— ยังไม่ระบุ —</option>
-                {REPAIR_OUTCOME_OPTIONS.map((o) => <option key={o} value={o}>{REPAIR_OUTCOME_LABEL[o]}</option>)}
-              </Select>
-            </div>
+            {/* "ผลการซ่อม" (RepairOutcome) ไม่มีให้แก้ตรงนี้แล้วโดยตั้งใจ — ตั้งค่าได้จุดเดียวคือตอน "รับคืน"
+                จริง (closeRepair/returnComponentFromRepair) ซึ่งเป็นจุดที่ค่านี้ไปกระทบ BOM/สถานะเครื่องจริง
+                เดิมเปิดให้แก้ที่นี่ด้วยพร้อมกัน ทำให้มีสองจุดตั้งค่าที่ไม่ประสานกัน (พบเป็นสาเหตุข้อมูลเพี้ยนจริง) */}
             <div className="grid gap-1.5">
               <Label>รายละเอียด / สิ่งที่ทำ</Label>
               <Textarea value={resolution} onChange={(e) => setResolution(e.target.value)} rows={2} />

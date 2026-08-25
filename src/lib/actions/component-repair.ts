@@ -154,7 +154,7 @@ export async function linkTicketToComponent(input: { ticketId: number; component
  */
 export async function sendComponentToRepair(input: {
   componentId: number;
-  type: "repair" | "claim";
+  type: "repair" | "claim" | "internal";
   /** เครื่องไปด้วยไหม — ไม่ไป = เครื่องยังใช้งานได้ สถานะและผู้ถือครองไม่เปลี่ยน */
   machineGoesToo: boolean;
   vendorName?: string | null;
@@ -168,7 +168,12 @@ export async function sendComponentToRepair(input: {
       select: { id: true, assetId: true, status: true, componentType: true, brand: true, model: true, serialNo: true },
     });
     if (!c) return { ok: false, error: "ไม่พบชิ้นส่วน" };
-    if (c.status !== "active") return { ok: false, error: "ชิ้นส่วนนี้ถูกถอดออกแล้ว" };
+    // ชิ้นที่ถอดออกจากเครื่องไปแล้ว (removed) ก็เปิดใบซ่อม/เคลม/ภายในได้ — เผื่อกรณีส่งของที่ถอดไปแล้ว
+    // กลับไปเคลม/ขอคืนเงินกับร้าน (ไม่เกี่ยวกับเครื่องอีกต่อไป) ส่วนที่บล็อกจริงคือถูกถอดแบบ "แทนที่แล้ว"
+    // ไปเป็น "ของอื่น" ไม่ได้ — เอาไว้กันแค่กรณีเดียวคือชิ้นนี้ไม่มีในระบบแล้ว (ไม่มี status นี้จริง ๆ)
+    if (c.status !== "active" && c.status !== "removed") return { ok: false, error: "ชิ้นส่วนนี้ไม่อยู่ในสถานะที่เปิดใบได้" };
+    // ชิ้นที่ถอดออกไปแล้วไม่ได้อยู่ในเครื่องอีกต่อไป — "เครื่องไปด้วย" ไม่มีความหมาย บังคับ false เสมอ
+    const machineGoesToo = c.status === "active" ? input.machineGoesToo : false;
 
     // กันเปิดใบซ้ำบนชิ้นเดิม — ไม่งั้นจะมีสองใบค้างและอนุมานสถานะไม่ได้ว่าอันไหนจริง
     const opened = await prisma.repairTicket.findFirst({
@@ -182,7 +187,7 @@ export async function sendComponentToRepair(input: {
       assetId: c.assetId,
       type: input.type,
       assetComponentId: c.id,
-      machineGoesToo: input.machineGoesToo,
+      machineGoesToo,
       vendorName: input.vendorName ?? null,
       symptom: [label, c.serialNo ? `S/N ${c.serialNo}` : null, input.symptom].filter(Boolean).join(" — ").slice(0, 500),
       expectedReturn: input.expectedReturn ?? null,
@@ -238,9 +243,15 @@ export async function returnComponentFromRepair(input: {
     const old = ticket.assetComponent;
     const returned = input.returnedDate ? parseDateInput(input.returnedDate) ?? new Date() : new Date();
     let newComponentId: number | undefined;
+    // ใบนี้เปิดกับชิ้นที่ถูกถอดออกจากเครื่องไปแล้วตั้งแต่ต้น (เช่น ส่งของเก่ากลับไปเคลม/ขอคืนเงินกับร้าน
+    // หลังเปลี่ยนของใหม่ผ่านใบอื่นไปแล้ว) — ไม่มี "ช่อง active" ให้แทนที่/ปิดซ้ำอีก ไม่ว่าเลือกผลลัพธ์ไหน
+    // ก็ไม่ต้องแตะ AssetComponent เลย แค่บันทึกผลไว้เป็นประวัติของใบซ่อมนี้เฉย ๆ
+    const wasAlreadyOut = old.status !== "active";
 
     await prisma.$transaction(async (tx) => {
-      if (input.outcome === "replaced") {
+      if (wasAlreadyOut) {
+        // ไม่ทำอะไรกับ BOM
+      } else if (input.outcome === "replaced") {
         const created = await tx.assetComponent.create({
           data: {
             assetId: old.assetId,
@@ -271,7 +282,7 @@ export async function returnComponentFromRepair(input: {
         });
       }
       // repaired/returned_unfixed → ชิ้นเดิมยังอยู่ ไม่ต้องแตะ (ไม่กระทบชุด active ของประเภทนี้อยู่แล้ว ไม่ต้อง sync ซ้ำ)
-      if (input.outcome === "replaced" || input.outcome === "unrepairable") {
+      if (!wasAlreadyOut && (input.outcome === "replaced" || input.outcome === "unrepairable")) {
         await syncComponentSpec(tx, old.assetId, old.componentType);
       }
 

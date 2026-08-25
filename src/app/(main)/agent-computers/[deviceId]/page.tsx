@@ -103,7 +103,11 @@ export default async function AgentDeviceDetailPage({ params }: { params: Promis
 
           {/* ── ภาพรวม ── */}
           <TabsContent value="overview" className="space-y-4">
-            <Card>
+            {/* relative z-20 — `.surface` (Card) มี backdrop-filter ซึ่งสร้าง stacking context ใหม่ให้ตัวเอง
+                โดยไม่ตั้งใจ การ์ดถัดไปด้านล่าง (grid ข้อมูลเครื่อง) ที่ position:static เหมือนกันเลยวาดทับ
+                มันทั้งก้อนตามลำดับ DOM รวมถึง dropdown เลือกอุปกรณ์ (absolute z-50) ที่อยู่ข้างในด้วย —
+                ให้การ์ดนี้ "ตำแหน่งจริง" (relative) + z สูงกว่า เพื่อให้ลอยทับการ์ดที่ตามมาได้ */}
+            <Card className="relative z-20">
               <CardHeader><CardTitle className="text-sm">ผูกกับทะเบียนอุปกรณ์ (Asset)</CardTitle></CardHeader>
               <CardContent>
                 {canWrite ? (

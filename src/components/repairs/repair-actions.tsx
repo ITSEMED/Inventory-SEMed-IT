@@ -14,8 +14,8 @@ import { Select } from "@/components/ui/select";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 import { closeRepair, cancelRepair, updateRepair } from "@/lib/actions/repairs";
-import { returnComponentFromRepair, type ComponentReturnOutcome } from "@/lib/actions/component-repair";
 import { uploadRepairAttachment } from "@/lib/actions/media";
+import { ReturnComponentDialog } from "@/components/repairs/return-component-dialog";
 import { addBatteryReplacement } from "@/lib/actions/ups-battery";
 import { addTonerReplacement } from "@/lib/actions/printer-toner";
 import { BatteryRows, type BatteryRow } from "@/components/assets/battery-rows";
@@ -64,7 +64,7 @@ function CancelRepairDialog({ id, open, onOpenChange, pending, start, onCancelle
 
 export function RepairActions({
   id, cost, status, receiverNames = [], departments = [], isComponentTicket = false,
-  componentLabel, componentSerialNo, assetId, assetDbId, categoryCode,
+  componentLabel, componentSerialNo, componentAlreadyOut = false, assetId, assetDbId, categoryCode,
 }: {
   id: number; cost: number | null;
   /** สถานะปัจจุบัน — ใช้โชว์/สลับปุ่ม "รออะไหล่" (ไม่บังคับ เผื่อ caller เก่าที่ยังไม่ส่งมา — งานอื่นจะยังไม่พัง แค่ไม่มีปุ่มนี้) */
@@ -77,6 +77,8 @@ export function RepairActions({
   isComponentTicket?: boolean;
   /** ป้ายชิ้นส่วน (เช่น "Storage APACER AS340X") + S/N เดิม — โชว์ให้รู้ว่ากำลังรับคืนชิ้นไหน */
   componentLabel?: string | null; componentSerialNo?: string | null;
+  /** ชิ้นนี้ถอดออกจากเครื่องไปแล้วก่อนเปิดใบนี้ไหม (เช่น ส่งของเก่ากลับไปเคลม) — ถ้าใช่ รับคืนแล้วไม่แตะ BOM */
+  componentAlreadyOut?: boolean;
   assetId?: string;
   /** Asset.id (numeric PK) — จำเป็นสำหรับบันทึกแบต UPS หลังปิดงาน */ assetDbId?: number;
   /** AssetCategory.code — ใช้เช็คว่าเป็น UPS (05) เพื่อโชว์ฟอร์มแบต / ปริ้นเตอร์ (14) เพื่อโชว์ฟอร์มหมึก */ categoryCode?: string;
@@ -202,45 +204,8 @@ export function RepairActions({
     });
   }
 
-  // ── ใบซ่อมชิ้นส่วน — field/action ชุดแยกต่างหาก (returnComponentFromRepair) แต่ใช้ปุ่ม "รับคืน" +
-  // Dialog เดียวกันกับใบทั้งเครื่อง ไม่แยกไปหน้าอื่นแล้ว (ดู docs/adr/0006) ฟิลด์ผู้รับคืน/แบต/หมึก/
-  // ลายเซ็นไม่เกี่ยวกับการรับคืนชิ้นส่วนเลย จึงมีชุด state ของตัวเองแทนที่จะยัดรวมกับด้านบน
-  const [compOutcome, setCompOutcome] = useState<ComponentReturnOutcome>("repaired");
-  const [compResolution, setCompResolution] = useState("");
-  const [compCost, setCompCost] = useState(cost != null ? String(cost) : "");
-  const [compReturnedDate, setCompReturnedDate] = useState(todayISO());
-  const [compRep, setCompRep] = useState({ serialNo: "", warrantyEnd: "", warrantyAdvice: "", price: "" });
-
-  const isComponentDirty = open && isComponentTicket && (
-    compOutcome !== "repaired" || compResolution !== "" || compCost !== (cost != null ? String(cost) : "") ||
-    compReturnedDate !== todayISO() || compRep.serialNo !== "" || compRep.warrantyEnd !== "" ||
-    compRep.warrantyAdvice !== "" || compRep.price !== ""
-  );
-  const guardCloseComponent = useUnsavedChangesGuard(isComponentDirty, confirm);
-
-  function submitComponentReturn(e: React.FormEvent) {
-    e.preventDefault();
-    start(async () => {
-      const r = await returnComponentFromRepair({
-        ticketId: id,
-        outcome: compOutcome,
-        resolution: compResolution || null,
-        cost: compCost ? Number(compCost) : null,
-        returnedDate: compReturnedDate || null,
-        replacement: compOutcome === "replaced"
-          ? { serialNo: compRep.serialNo, warrantyEnd: compRep.warrantyEnd || null, warrantyAdvice: compRep.warrantyAdvice || null, price: compRep.price !== "" ? Number(compRep.price) : null }
-          : undefined,
-      });
-      if (!r.ok) { toast.error(r.error ?? "ผิดพลาด"); return; }
-      toast.success("รับคืนชิ้นส่วนเรียบร้อย");
-      setOpen(false);
-      setCompOutcome("repaired");
-      setCompResolution("");
-      setCompRep({ serialNo: "", warrantyEnd: "", warrantyAdvice: "", price: "" });
-      router.refresh();
-    });
-  }
-
+  // ใบซ่อมชิ้นส่วน — ปุ่ม "รับคืน" เปิด ReturnComponentDialog ที่ใช้ร่วมกับหน้า BOM (component-bom.tsx)
+  // แทนการเขียน dialog ซ้ำอีกชุด (เดิมมี 2 ก้อนโค้ดฟิลด์เดียวกันเป๊ะ เสี่ยงแก้จุดนึงลืมอีกจุด)
   return (
     <div className="flex items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
       {waitingPartsButton}
@@ -253,75 +218,19 @@ export function RepairActions({
         <XCircle className="h-3.5 w-3.5" />
       </Button>
 
-      {/* ใบซ่อมชิ้นส่วน — dialog แยกฟิลด์ (ผลลัพธ์ 4 แบบเดียวกับ RepairOutcome + S/N ใหม่ถ้าเปลี่ยน) ไม่ใช่
-          ผู้รับคืน/แบต/หมึก/ลายเซ็นแบบใบทั้งเครื่อง ปุ่ม "รับคืน" ด้านบนเปิด dialog นี้แทนเมื่อ isComponentTicket */}
+      {/* ใบซ่อมชิ้นส่วน — ใช้ ReturnComponentDialog ตัวเดียวกับหน้า BOM (component-bom.tsx) แทนการเขียน
+          dialog ซ้ำอีกชุด ปุ่ม "รับคืน" ด้านบนเปิด dialog นี้แทนเมื่อ isComponentTicket */}
       {isComponentTicket ? (
-        <Dialog open={open} onOpenChange={(v) => { if (!pending) guardCloseComponent(v, setOpen); }}>
-          <DialogContent className="max-w-lg">
-            <DialogHeader><DialogTitle>รับคืนชิ้นส่วน{componentLabel ? ` — ${componentLabel}` : ""}</DialogTitle></DialogHeader>
-            <form onSubmit={submitComponentReturn} className="contents">
-              <div className="grid gap-3">
-                {componentSerialNo && (
-                  <p className="rounded-lg border border-border bg-muted/20 px-3 py-2 text-xs text-muted-foreground">
-                    ตัวเดิม S/N <span className="font-mono text-foreground">{componentSerialNo}</span>
-                  </p>
-                )}
-                <div className="grid gap-1.5">
-                  <Label>ผลการซ่อม / เคลม</Label>
-                  <Select value={compOutcome} onChange={(e) => setCompOutcome(e.target.value as ComponentReturnOutcome)}>
-                    <option value="replaced">เปลี่ยนตัวใหม่ (S/N คนละตัว)</option>
-                    <option value="repaired">ซ่อมได้ ใช้ตัวเดิมต่อ</option>
-                    <option value="returned_unfixed">คืนของเดิม ไม่ได้ซ่อม</option>
-                    <option value="unrepairable">เคลมไม่ผ่าน / ซ่อมไม่ได้ — ถอดออก</option>
-                  </Select>
-                </div>
-                {compOutcome === "replaced" && (
-                  <div className="grid gap-3 rounded-xl border border-primary/25 bg-primary/[0.04] p-3">
-                    <p className="text-xs font-medium text-foreground">ข้อมูลชิ้นใหม่ที่ได้มา</p>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <div className="grid gap-1.5">
-                        <Label>Serial No. ใหม่</Label>
-                        <Input value={compRep.serialNo} onChange={(e) => setCompRep({ ...compRep, serialNo: e.target.value })} placeholder="S/N ของตัวที่ได้มา" />
-                      </div>
-                      <div className="grid gap-1.5">
-                        <Label>ประกันหมด</Label>
-                        <DatePicker value={compRep.warrantyEnd} onChange={(v) => setCompRep({ ...compRep, warrantyEnd: v })} />
-                      </div>
-                      <div className="grid gap-1.5">
-                        <Label>Advice / รหัสเคลม</Label>
-                        <Input value={compRep.warrantyAdvice} onChange={(e) => setCompRep({ ...compRep, warrantyAdvice: e.target.value })} />
-                      </div>
-                      <div className="grid gap-1.5">
-                        <Label>ราคา (ถ้ามี)</Label>
-                        <Input type="number" value={compRep.price} onChange={(e) => setCompRep({ ...compRep, price: e.target.value })} />
-                      </div>
-                    </div>
-                  </div>
-                )}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div className="grid gap-1.5">
-                    <Label>วันที่รับคืน</Label>
-                    <DatePicker value={compReturnedDate} onChange={setCompReturnedDate} />
-                  </div>
-                  <div className="grid gap-1.5">
-                    <Label>ค่าใช้จ่าย</Label>
-                    <Input type="number" value={compCost} onChange={(e) => setCompCost(e.target.value)} placeholder="0 = ฟรี/ในประกัน" />
-                  </div>
-                </div>
-                <div className="grid gap-1.5">
-                  <Label>สรุปผล</Label>
-                  <Textarea value={compResolution} onChange={(e) => setCompResolution(e.target.value)} rows={2} />
-                </div>
-              </div>
-              <DialogFooter>
-                <Button type="button" variant="ghost" onClick={() => guardCloseComponent(false, setOpen)} disabled={pending}>ยกเลิก</Button>
-                <Button type="submit" variant="primary" loading={pending} disabled={compOutcome === "replaced" && !compRep.serialNo.trim()}>
-                  ยืนยันรับคืน
-                </Button>
-              </DialogFooter>
-            </form>
-          </DialogContent>
-        </Dialog>
+        <ReturnComponentDialog
+          open={open}
+          onOpenChange={setOpen}
+          ticketId={id}
+          label={componentLabel ?? ""}
+          serialNo={componentSerialNo}
+          isAlreadyOut={componentAlreadyOut}
+          initialCost={cost}
+          onDone={() => { setOpen(false); router.refresh(); }}
+        />
       ) : (
       <Dialog open={open} onOpenChange={(v) => { if (!pending) guardClose(v, setOpen); }}>
         <DialogContent>

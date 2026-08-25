@@ -11,7 +11,6 @@ import { Button } from "@/components/ui/button";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
@@ -24,14 +23,14 @@ import {
   addComponent, updateComponent, markComponentRemoved, reactivateComponent, deleteComponent,
 } from "@/lib/actions/asset-components";
 import {
-  sendComponentToRepair, returnComponentFromRepair, addComponentAndLinkTicket, listLinkableOpenTickets,
-  type ComponentReturnOutcome,
+  sendComponentToRepair, addComponentAndLinkTicket, listLinkableOpenTickets,
 } from "@/lib/actions/component-repair";
 import {
   TYPE_LABEL, ComponentFormFields, emptyComponentForm,
   type ComponentFormState, type VendorOpt,
 } from "./component-form-fields";
 import { SPEC_FIELD_BY_COMPONENT_TYPE } from "@/lib/asset-component-spec";
+import { ReturnComponentDialog } from "@/components/repairs/return-component-dialog";
 
 const TYPE_ICON: Record<string, typeof Cpu> = {
   cpu: Cpu,
@@ -193,9 +192,22 @@ function Row({ row, isRemoved, pending, onSendClaim, onReceiveBack, onEdit, onRe
             </button>
           </>
         ) : (
-          <button title="คืนสถานะ" onClick={onReactivate} className="text-muted-foreground hover:text-primary" disabled={pending}>
-            <PackagePlus className="h-3.5 w-3.5" />
-          </button>
+          <>
+            {/* ชิ้นที่ถอดออกไปแล้ว ก็ยังส่งไปเคลม/ซ่อม/บันทึกเป็นงานภายในได้ — เช่น ส่งของเสียกลับไปเคลม
+                เงินคืนกับร้านหลังเปลี่ยนของใหม่ผ่านใบอื่นไปแล้ว ไม่กระทบ BOM/สถานะเครื่องเลย (ดู sendComponentToRepair) */}
+            {row.openTicketNo ? (
+              <button title={`รับคืนจากใบ ${row.openTicketNo}`} onClick={onReceiveBack} className="text-violet hover:text-primary" disabled={pending}>
+                <PackageCheck className="h-3.5 w-3.5" />
+              </button>
+            ) : (
+              <button title="ส่งเคลม / บันทึกงานกับชิ้นนี้ (ที่ถอดออกไปแล้ว)" onClick={onSendClaim} className="text-muted-foreground hover:text-violet" disabled={pending}>
+                <Wrench className="h-3.5 w-3.5" />
+              </button>
+            )}
+            <button title="คืนสถานะ" onClick={onReactivate} className="text-muted-foreground hover:text-primary" disabled={pending}>
+              <PackagePlus className="h-3.5 w-3.5" />
+            </button>
+          </>
         )}
         {/* บั๊กเดิม: ปุ่มนี้ไม่มี aria-label มาตั้งแต่แรก แต่ scanner (ui-conventions.test.ts) จับไม่เจอ
             เพราะ onClick={() => remove_delete(row.id)} เดิมมี "=>" ไปลวง regex ให้ตัด attrs สั้นเกินจริง
@@ -455,8 +467,12 @@ export function ComponentBom({
       )}
       {returnTarget && (
         <ReturnComponentDialog
-          row={returnTarget}
-          onClose={() => setReturnTarget(null)}
+          open
+          onOpenChange={(v) => !v && setReturnTarget(null)}
+          ticketId={returnTarget.openTicketId!}
+          label={[returnTarget.brand, returnTarget.model].filter(Boolean).join(" ") || TYPE_LABEL[returnTarget.componentType]}
+          serialNo={returnTarget.serialNo}
+          isAlreadyOut={returnTarget.status !== "active"}
           onDone={() => { setReturnTarget(null); router.refresh(); }}
         />
       )}
@@ -467,7 +483,8 @@ export function ComponentBom({
 /* ---------------- ส่งซ่อม / เคลม เฉพาะชิ้นส่วน ---------------- */
 function SendComponentDialog({ row, vendors, onClose, onDone }: { row: ComponentRow; vendors: VendorOpt[]; onClose: () => void; onDone: () => void }) {
   const [pending, start] = useTransition();
-  const [type, setType] = useState<"repair" | "claim">("claim");
+  const isAlreadyOut = row.status !== "active";
+  const [type, setType] = useState<"repair" | "claim" | "internal">("claim");
   const [machineGoesToo, setMachineGoesToo] = useState(false);
   const [vendorName, setVendorName] = useState("");
   const [symptom, setSymptom] = useState("");
@@ -480,7 +497,7 @@ function SendComponentDialog({ row, vendors, onClose, onDone }: { row: Component
   function submit(e: React.FormEvent) {
     e.preventDefault();
     start(async () => {
-      const r = await sendComponentToRepair({ componentId: row.id, type, machineGoesToo, vendorName: vendorName || null, symptom: symptom || null, expectedReturn: expectedReturn || null });
+      const r = await sendComponentToRepair({ componentId: row.id, type, machineGoesToo: isAlreadyOut ? false : machineGoesToo, vendorName: vendorName || null, symptom: symptom || null, expectedReturn: expectedReturn || null });
       if (r.ok) { toast.success(`เปิดใบ ${r.ticketNo} แล้ว`); onDone(); }
       else toast.error(r.error ?? "ผิดพลาด");
     });
@@ -498,16 +515,20 @@ function SendComponentDialog({ row, vendors, onClose, onDone }: { row: Component
           <p className="rounded-lg border border-border bg-muted/20 px-3 py-2 text-xs text-muted-foreground">
             {TYPE_LABEL[row.componentType]} · {label}
             {row.serialNo && <> · S/N <span className="font-mono text-foreground">{row.serialNo}</span></>}
+            {isAlreadyOut && <><br />ชิ้นนี้ถอดออกจากเครื่องไปแล้ว — ใบนี้เป็นแค่บันทึกตามเรื่องกับร้าน ไม่กระทบ BOM/สถานะเครื่องเลย</>}
           </p>
           <div className="grid gap-1.5">
             <Label>ประเภท</Label>
-            <Select value={type} onChange={(e) => setType(e.target.value as "repair" | "claim")}>
+            <Select value={type} onChange={(e) => setType(e.target.value as "repair" | "claim" | "internal")}>
               <option value="claim">เคลมประกัน</option>
               <option value="repair">ซ่อม (เสียเงิน)</option>
+              <option value="internal">ภายใน (ไอทีจัดการเอง)</option>
             </Select>
           </div>
 
-          {/* จุดตัดสินใจสำคัญ — ถ้าเครื่องไม่ได้ไปด้วย ระบบจะไม่แตะสถานะและผู้ถือครองของเครื่องเลย */}
+          {/* จุดตัดสินใจสำคัญ — ถ้าเครื่องไม่ได้ไปด้วย ระบบจะไม่แตะสถานะและผู้ถือครองของเครื่องเลย
+              ชิ้นที่ถอดออกจากเครื่องไปแล้วไม่มีเครื่องให้ส่งไปด้วยอยู่แล้ว จึงซ่อนตัวเลือกนี้ไปเลย */}
+          {!isAlreadyOut && (
           <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-border p-3 transition-colors hover:border-primary/35">
             <input type="checkbox" checked={machineGoesToo} onChange={(e) => setMachineGoesToo(e.target.checked)} className="mt-0.5 h-4 w-4 accent-primary" />
             <span className="text-xs">
@@ -520,6 +541,7 @@ function SendComponentDialog({ row, vendors, onClose, onDone }: { row: Component
               </span>
             </span>
           </label>
+          )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="grid gap-1.5">
@@ -539,129 +561,6 @@ function SendComponentDialog({ row, vendors, onClose, onDone }: { row: Component
         <DialogFooter>
           <Button type="button" variant="ghost" onClick={() => guardClose(false, (v) => !v && onClose())} disabled={pending}>ยกเลิก</Button>
           <Button type="submit" variant="primary" loading={pending}>เปิดใบซ่อม</Button>
-        </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
-    {confirmDialog}
-    </>
-  );
-}
-
-/* ---------------- รับคืนชิ้นส่วนจากซ่อม/เคลม ---------------- */
-function ReturnComponentDialog({ row, onClose, onDone }: { row: ComponentRow; onClose: () => void; onDone: () => void }) {
-  const [pending, start] = useTransition();
-  const [outcome, setOutcome] = useState<ComponentReturnOutcome>("replaced");
-  const [resolution, setResolution] = useState("");
-  const [cost, setCost] = useState("");
-  const [initialReturnedDate] = useState(() => new Date().toISOString().slice(0, 10));
-  const [returnedDate, setReturnedDate] = useState(initialReturnedDate);
-  const [rep, setRep] = useState({ serialNo: "", warrantyEnd: "", warrantyAdvice: "", price: "" });
-  const label = [row.brand, row.model].filter(Boolean).join(" ") || TYPE_LABEL[row.componentType];
-  const { confirm, dialog: confirmDialog } = useConfirm();
-  const isDirty = outcome !== "replaced" || resolution !== "" || cost !== "" || returnedDate !== initialReturnedDate
-    || rep.serialNo !== "" || rep.warrantyEnd !== "" || rep.warrantyAdvice !== "" || rep.price !== "";
-  const guardClose = useUnsavedChangesGuard(isDirty, confirm);
-
-  function submit(e: React.FormEvent) {
-    e.preventDefault();
-    start(async () => {
-      const r = await returnComponentFromRepair({
-        ticketId: row.openTicketId!,
-        outcome,
-        resolution: resolution || null,
-        cost: cost !== "" ? Number(cost) : null,
-        returnedDate: returnedDate || null,
-        replacement: outcome === "replaced"
-          ? { serialNo: rep.serialNo, warrantyEnd: rep.warrantyEnd || null, warrantyAdvice: rep.warrantyAdvice || null, price: rep.price !== "" ? Number(rep.price) : null }
-          : undefined,
-      });
-      if (r.ok) { toast.success("รับคืนเรียบร้อย"); onDone(); }
-      else toast.error(r.error ?? "ผิดพลาด");
-    });
-  }
-
-  return (
-    <>
-    <Dialog open onOpenChange={(o) => { if (!pending) guardClose(o, (v) => !v && onClose()); }}>
-      <DialogContent className="max-h-[85vh] max-w-lg overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>รับคืน — {label}</DialogTitle>
-        </DialogHeader>
-        <form onSubmit={submit} className="contents">
-        <div className="grid gap-3">
-          <p className="rounded-lg border border-border bg-muted/20 px-3 py-2 text-xs text-muted-foreground">
-            ใบ <span className="font-mono text-foreground">{row.openTicketNo}</span>
-            {row.serialNo && <> · ตัวเดิม S/N <span className="font-mono text-foreground">{row.serialNo}</span></>}
-          </p>
-
-          <div className="grid gap-1.5">
-            <Label>ผลการซ่อม / เคลม</Label>
-            <Select value={outcome} onChange={(e) => setOutcome(e.target.value as ComponentReturnOutcome)}>
-              <option value="replaced">เปลี่ยนตัวใหม่ (S/N คนละตัว)</option>
-              <option value="repaired">ซ่อมได้ ใช้ตัวเดิมต่อ</option>
-              <option value="returned_unfixed">คืนของเดิม ไม่ได้ซ่อม</option>
-              <option value="unrepairable">เคลมไม่ผ่าน / ซ่อมไม่ได้ — ถอดออก</option>
-            </Select>
-            <p className="text-2xs text-muted-foreground">
-              {outcome === "replaced" && "ชิ้นเดิมจะถูกปิด และสร้างชิ้นใหม่ผูกไว้ในเครื่อง — ประวัติจะเห็นว่าตัวไหนแทนตัวไหน"}
-              {outcome === "repaired" && "ชิ้นเดิมกลับมาใช้งานตามปกติ ไม่มีอะไรเปลี่ยน"}
-              {outcome === "returned_unfixed" && "ได้ตัวเดิมคืนแบบไม่ได้ซ่อม (เช่น ไม่คุ้มค่าซ่อม) — ชิ้นเดิมยังอยู่ ไม่ถอดออก"}
-              {outcome === "unrepairable" && "ชิ้นเดิมจะถูกถอดออกจากเครื่อง และไม่มีชิ้นใหม่มาแทน"}
-            </p>
-          </div>
-
-          {outcome === "replaced" && (
-            <div className="grid gap-3 rounded-xl border border-primary/25 bg-primary/[0.04] p-3">
-              <p className="text-xs font-medium text-foreground">ข้อมูลชิ้นใหม่ที่ได้มา</p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="grid gap-1.5">
-                  <Label>Serial No. ใหม่</Label>
-                  <Input value={rep.serialNo} onChange={(e) => setRep({ ...rep, serialNo: e.target.value })} placeholder="S/N ของตัวที่ได้มา" />
-                </div>
-                <div className="grid gap-1.5">
-                  <Label>ประกันหมด</Label>
-                  {/* ไม่คำนวณให้ เพราะนโยบายต่างกันไปตามผู้ขาย บางเจ้าให้ใหม่เต็ม บางเจ้าให้เท่าที่เหลือ */}
-                  <DatePicker value={rep.warrantyEnd} onChange={(v) => setRep({ ...rep, warrantyEnd: v })} />
-                </div>
-                <div className="grid gap-1.5">
-                  <Label>Advice / รหัสเคลม</Label>
-                  <Input value={rep.warrantyAdvice} onChange={(e) => setRep({ ...rep, warrantyAdvice: e.target.value })} />
-                </div>
-                <div className="grid gap-1.5">
-                  <Label>ราคา (ถ้ามี)</Label>
-                  <Input type="number" value={rep.price} onChange={(e) => setRep({ ...rep, price: e.target.value })} />
-                </div>
-              </div>
-              <p className="text-2xs text-muted-foreground">ยี่ห้อ/รุ่น/สเปคจะใช้ของเดิม ถ้าได้รุ่นอื่นมาให้แก้ทีหลังที่ปุ่มแก้ไข</p>
-            </div>
-          )}
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="grid gap-1.5">
-              <Label>วันที่รับคืน</Label>
-              <DatePicker value={returnedDate} onChange={setReturnedDate} />
-            </div>
-            <div className="grid gap-1.5">
-              <Label>ค่าใช้จ่าย</Label>
-              <Input type="number" value={cost} onChange={(e) => setCost(e.target.value)} placeholder="0 = ฟรี/ในประกัน" />
-            </div>
-          </div>
-          <div className="grid gap-1.5">
-            <Label>สรุปผล</Label>
-            <Textarea value={resolution} onChange={(e) => setResolution(e.target.value)} rows={2} placeholder="เช่น เคลมผ่าน ได้การ์ดใหม่รุ่นเดิม" />
-          </div>
-        </div>
-        <DialogFooter>
-          <Button type="button" variant="ghost" onClick={() => guardClose(false, (v) => !v && onClose())} disabled={pending}>ยกเลิก</Button>
-          <Button
-            type="submit"
-            variant="primary"
-            loading={pending}
-            disabled={outcome === "replaced" && !rep.serialNo.trim()}
-          >
-            บันทึกรับคืน
-          </Button>
         </DialogFooter>
         </form>
       </DialogContent>

@@ -141,7 +141,9 @@ export function RepairActiveTable({ rows, receiverNames, departments = [] }: { r
       render: (r) => (
         <RepairActions
           id={r.id} cost={r.cost} receiverNames={receiverNames} departments={departments}
-          isComponentTicket={r.isComponentTicket} assetId={r.assetId} assetDbId={r.assetDbId} categoryCode={r.categoryCode}
+          status={r.status === "open" || r.status === "in_progress" || r.status === "waiting_parts" ? r.status : undefined}
+          isComponentTicket={r.isComponentTicket} componentLabel={r.componentLabel}
+          assetId={r.assetId} assetDbId={r.assetDbId} categoryCode={r.categoryCode}
         />
       ),
     },

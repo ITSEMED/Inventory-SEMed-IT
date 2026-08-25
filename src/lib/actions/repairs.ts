@@ -184,6 +184,13 @@ export async function updateRepair(input: {
   try {
     const { email } = await requireCap("repair:write");
     const before = await prisma.repairTicket.findUnique({ where: { id: input.id } });
+    // ห้ามแก้ "ผลการซ่อม" ย้อนหลังหลังปิดใบแล้ว — returnComponentFromRepair/closeRepair ใช้ outcome
+    // ตอนปิดใบไปสร้าง/ลบ/เปลี่ยนสถานะ AssetComponent ไปแล้วจริง (เช่น "เปลี่ยนตัวใหม่" สร้างชิ้นส่วนใหม่
+    // + ปิดชิ้นเก่าให้อัตโนมัติ) ถ้าแก้ตรงนี้ทีหลังได้อิสระ ผลลัพธ์ที่โชว์จะไม่ตรงกับสถานะ BOM จริงอีกต่อไป
+    // (เจอเคสจริง — ใบซ่อมโชว์ "ซ่อมได้ ใช้ตัวเดิม" ทั้งที่ BOM มีรอยของ "เปลี่ยนตัวใหม่" ครบ)
+    if (before?.status === "returned" && "outcome" in input.data && input.data.outcome !== before.outcome) {
+      return { ok: false, error: "ใบซ่อมนี้ปิดไปแล้ว แก้ผลการซ่อมย้อนหลังไม่ได้ (กระทบข้อมูล BOM ที่บันทึกไปแล้วตอนรับคืน)" };
+    }
     // แก้ชื่อร้าน = ต้อง resolve vendorId ใหม่ด้วย ไม่งั้นใบนี้หลุดจากการจัดกลุ่ม/คะแนนผู้ขาย
     // ทำใน transaction เดียวกับการอัปเดตใบ เพราะเป็นสองการเขียนที่ต้องสำเร็จหรือล้มพร้อมกัน
     const vendorNameChanged = "vendorName" in input.data && input.data.vendorName !== before?.vendorName;

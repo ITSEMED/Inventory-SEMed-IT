@@ -81,7 +81,7 @@ export default async function RepairTicketPage({ params }: { params: Promise<{ t
       attachments: true,
       comments: { orderBy: { createdAt: "asc" } },
       stockTransactions: { include: { stockItem: { select: { name: true, unit: true } } }, orderBy: { createdAt: "desc" } },
-      assetComponent: { select: { componentType: true, brand: true, model: true, serialNo: true } },
+      assetComponent: { select: { componentType: true, brand: true, model: true, serialNo: true, status: true } },
       // คำร้องต้นทาง — เดิมไม่ได้ query เลย จากใบซ่อมจึงกลับไปหาผู้แจ้ง/เบอร์/แผนกไม่ได้ (ทางเดียว)
       sourceRequest: {
         select: {
@@ -211,7 +211,6 @@ export default async function RepairTicketPage({ params }: { params: Promise<{ t
                   technicianName: ticket.technicianName,
                   symptom: ticket.symptom,
                   resolution: ticket.resolution,
-                  outcome: ticket.outcome,
                   cost,
                   claimRef: ticket.claimRef,
                   claimOutcome: ticket.claimOutcome,
@@ -232,10 +231,19 @@ export default async function RepairTicketPage({ params }: { params: Promise<{ t
                   isComponentTicket={ticket.assetComponentId != null}
                   componentLabel={full.componentLabel}
                   componentSerialNo={ticket.assetComponent?.serialNo ?? null}
+                  componentAlreadyOut={ticket.assetComponent != null && ticket.assetComponent.status !== "active"}
                   assetId={ticket.asset.assetId} assetDbId={ticket.asset.id} categoryCode={ticket.asset.category.code}
                 />
               )}
             </div>
+            {/* ใบทั้งเครื่องของคอมพิวเตอร์ที่ยังไม่ผูกกับชิ้นส่วนไหน — บอกไว้ตรงนี้เลยว่าผูกย้อนหลังได้ที่ปุ่ม
+                "แก้ไข" เพราะเดิมมีแต่คำใบ้ซ่อนอยู่ในไดอะล็อกแก้ไข คนที่ไม่เคยรู้จะไม่มีทางเจอ (พบจาก
+                /impeccable critique 2569-08-25 — P3) */}
+            {canEdit && ticket.asset.category.code === "01" && ticket.assetComponentId == null && isOpenRepairStatus(ticket.status) && (
+              <p className="no-print text-2xs text-muted-foreground">
+                ใบนี้เป็นใบทั้งเครื่อง — ถ้าปัญหามาจากชิ้นส่วนเดียว ผูกกับชิ้นส่วนย้อนหลังได้ที่ปุ่ม &quot;แก้ไข&quot;
+              </p>
+            )}
           </div>
         </div>
 
@@ -269,7 +277,7 @@ export default async function RepairTicketPage({ params }: { params: Promise<{ t
                     {/* ฟิลด์เคลม: กรอกตอนเปิดใบมาตลอดแต่ไม่เคยแสดงที่ไหน — ใบเคลมจึงไม่บอกผลเคลม
                         โชว์เสมอสำหรับ type=claim (ถึงยังไม่มีค่า ก็ต้องรู้ว่ายังไม่ได้บันทึก) */}
                     {(ticket.type === "claim" || ticket.claimOutcome) && (
-                      <Fact Icon={ShieldCheck} label="ผลเคลม" value={ticket.claimOutcome ? CLAIM_OUTCOME_TH[ticket.claimOutcome] ?? ticket.claimOutcome : null} />
+                      <Fact Icon={ShieldCheck} label="ผลเคลม (สถานะอนุมัติกับร้าน)" value={ticket.claimOutcome ? CLAIM_OUTCOME_TH[ticket.claimOutcome] ?? ticket.claimOutcome : null} />
                     )}
                     {ticket.replacementSerial && (
                       <Fact Icon={Hash} label="S/N ตัวที่ได้มา" value={<span className="font-mono text-xs">{ticket.replacementSerial}</span>} />

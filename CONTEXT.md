@@ -87,6 +87,11 @@ for a whole-Asset ticket or a Component Ticket:
 - `returned_unfixed` — the original unit came back as-is, not repaired (e.g. quote declined)
 _Avoid_: "claimed_replaced" (old enum value name — baked Route into the Resolution name; renamed to
 `replaced`). Do not read Resolution off `claimOutcome` — see below.
+Set in exactly one place: the return action itself (`closeRepair` for a whole-Asset ticket,
+`returnComponentFromRepair` for a Component Ticket) — never editable from the general "แก้ไข" screen,
+before or after return. (Until 2569-08-25 it was also editable pre-return from the edit screen as a
+"prediction," separate from the value the return action actually wrote — the two could disagree, which
+caused a real data-corruption incident on a Component Ticket. Removed rather than reconciled.)
 
 **Claim Outcome**:
 The warranty claim's own approval status — `pending | approved | rejected` — tracked only for Route
@@ -102,6 +107,26 @@ _Avoid_: Ticket, Complaint.
 
 **Cancelled ticket**:
 A Repair Ticket voided after opening. Its cost is cleared and its movements deleted, so it is excluded from repair history and cost/risk reporting everywhere.
+
+**Returning a Component Ticket** (`ReturnComponentDialog`, `src/components/repairs/return-component-dialog.tsx`):
+The one UI for recording Resolution on a Component Ticket — shared between the ticket's own "รับคืน"
+button (`repair-actions.tsx`) and the BOM card's "รับคืน" button (`component-bom.tsx`), both of which
+open the exact same component now instead of each carrying its own copy of the same fields (found via
+`/grill-with-docs` review 2569-08-25 — the two copies had already drifted, e.g. different default
+Resolution value).
+
+**Component Ticket on an already-removed component**:
+A Component Ticket can target a BOM component whose status is already `removed` (not just `active`) —
+e.g. the dead part was already swapped out via a separate ticket, and this ticket exists only to track
+sending *that* dead part back to a vendor for a refund/RMA. `machineGoesToo` is forced `false` (nothing
+is attached to an asset anymore), and returning this kind of ticket never touches the BOM — Resolution
+is recorded purely as history on the ticket, regardless of which value is picked.
+
+**Loaner** *(not implemented — 2569-08-25 finding, ITAM-standard gap)*:
+A spare device temporarily issued to an employee while their primary Asset is out for repair/claim, so
+they aren't left without equipment. Confirmed via `/grill-with-docs` review against standard ITAM
+practice that this step doesn't exist yet — neither as a system feature nor as a real front-line
+procedure at SEMed today. No design decided yet; flagged for a future session if wanted.
 
 ### Access requests
 

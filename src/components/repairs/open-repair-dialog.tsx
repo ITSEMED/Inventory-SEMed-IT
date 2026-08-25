@@ -376,14 +376,19 @@ export function OpenRepairDialog({
                   <div className="grid grid-cols-2 gap-3 rounded-xl border border-violet/25 bg-violet/[0.04] p-3">
                     <div className="col-span-2 text-xs font-semibold uppercase tracking-wider text-violet">ข้อมูลการเคลมประกัน</div>
                     <Field label="เลขอ้างอิงเคลม (Claim Ref)"><Input value={claimRef} onChange={(e) => setClaimRef(e.target.value)} /></Field>
-                    <Field label="ผลการเคลม">
+                    {/* เหลือแค่ 3 ค่า (สถานะอนุมัติเคลมกับร้าน) ตรงกับ CLAIM_OUTCOMES ใน repair-edit-dialog.tsx
+                        เดิมมี "เปลี่ยนเครื่อง/ชิ้นส่วน"/"ซ่อมภายใต้ประกัน" ปนอยู่ด้วย ซึ่งเป็นคำถามคนละมิติ
+                        กับ "ผลการซ่อม" (RepairOutcome) — ผลลัพธ์ทางกายภาพจริงกรอกตอน "รับคืน" แทน
+                        (ดู docs/adr/0006-unify-repair-resolution-vocabulary.md + CONTEXT.md) */}
+                    <Field label="ผลเคลม (สถานะอนุมัติกับร้าน)">
                       <Select value={claimOutcome} onChange={(e) => setClaimOutcome(e.target.value)}>
                         <option value="pending">รอผล</option>
                         <option value="approved">อนุมัติ</option>
                         <option value="rejected">ปฏิเสธ</option>
-                        <option value="replaced">เปลี่ยนเครื่อง/ชิ้นส่วน</option>
-                        <option value="repaired">ซ่อมภายใต้ประกัน</option>
                       </Select>
+                      <p className="mt-1 text-2xs text-muted-foreground">
+                        แค่สถานะคุยกับร้าน — ผลลัพธ์จริงกับอุปกรณ์ (ซ่อมได้/เปลี่ยนใหม่/ซ่อมไม่ได้) กรอกตอน &quot;รับคืน&quot; แทน
+                      </p>
                     </Field>
                     <Field label="S/N เครื่อง/ชิ้นส่วนที่ได้เปลี่ยนมา (ถ้ามี)" className="col-span-2"><Input value={replacementSerial} onChange={(e) => setReplacementSerial(e.target.value)} /></Field>
                   </div>
