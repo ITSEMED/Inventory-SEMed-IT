@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import dynamic from "next/dynamic";
 import { toast } from "sonner";
 import { Plus, Info } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -14,7 +15,11 @@ import { Combobox } from "@/components/ui/combobox";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 import { createStockItem } from "@/lib/actions/stock";
-import { BarcodeCaptureField } from "./barcode-capture-field";
+
+// html5-qrcode (~250KB) อยู่หลัง BarcodeCaptureField — ทุกแถวในตาราง /stock render EditStockItem
+// เดียวกันนี้ ทำให้ static import เดิมดึงไลบรารีนี้เข้า initial JS ของหน้า /stock ทั้งที่ไดอะล็อกกล้อง
+// เปิดจริงน้อยมาก — dynamic import ให้โหลดเฉพาะตอนเปิดฟอร์มนี้จริง
+const BarcodeCaptureField = dynamic(() => import("./barcode-capture-field").then((m) => m.BarcodeCaptureField), { ssr: false });
 
 type Category = { id: number; code: string; nameTh: string };
 

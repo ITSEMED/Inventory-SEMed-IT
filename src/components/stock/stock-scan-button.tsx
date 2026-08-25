@@ -1,10 +1,16 @@
 "use client";
 
 import { useState } from "react";
+import dynamic from "next/dynamic";
 import { ScanLine } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import { BarcodeScanner } from "@/components/scan/barcode-scanner";
+
+// html5-qrcode (~250KB) เดิม import ตรงๆ ที่หัวไฟล์ — ทั้งที่ `{open && <BarcodeScanner />}` ด้านล่าง
+// กัน "เรนเดอร์" ไว้จนกว่าจะเปิดไดอะล็อกแล้วก็ตาม แต่ไม่ได้กัน "บันเดิล" เพราะ static import ถูกรวมเข้า
+// initial JS ของทุกหน้าที่มีปุ่มนี้ (หน้า /stock) เสมอ ไม่ว่าจะกดสแกนหรือไม่ — เปลี่ยนเป็น dynamic import
+// ให้โหลดเฉพาะตอนเปิดไดอะล็อกจริง เหมือน pattern ที่ใช้กับ recharts/three.js ทั้งระบบ (ดู lazy-charts.tsx)
+const BarcodeScanner = dynamic(() => import("@/components/scan/barcode-scanner").then((m) => m.BarcodeScanner), { ssr: false });
 
 /**
  * ปุ่ม "สแกน" บนหน้าคลัง — เปิด BarcodeScanner ตัวเดียวกับหน้า /scan ใน dialog

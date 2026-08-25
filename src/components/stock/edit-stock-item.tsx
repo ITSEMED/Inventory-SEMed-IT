@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import dynamic from "next/dynamic";
 import { toast } from "sonner";
 import { Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -11,9 +12,13 @@ import { Label } from "@/components/ui/label";
 import { Combobox } from "@/components/ui/combobox";
 import { Select } from "@/components/ui/select";
 import { updateStockItem } from "@/lib/actions/stock";
-import { BarcodeCaptureField } from "./barcode-capture-field";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
+
+// html5-qrcode (~250KB) อยู่หลัง BarcodeCaptureField — ตารางคลังทั้งหน้า /stock render EditStockItem
+// ต่อแถว ทำให้ static import เดิมดึงไลบรารีนี้เข้า initial JS ของหน้าเสมอ ทั้งที่ไดอะล็อกกล้องเปิด
+// จริงน้อยมาก — dynamic import ให้โหลดเฉพาะตอนเปิดฟอร์มแก้ไขจริง (เดียวกับ new-stock-item.tsx)
+const BarcodeCaptureField = dynamic(() => import("./barcode-capture-field").then((m) => m.BarcodeCaptureField), { ssr: false });
 
 export type EditableStock = {
   id: number; name: string; brand: string | null; model: string | null; variantLabel: string | null;
