@@ -20,42 +20,51 @@ const CATEGORY_LABEL: Record<string, string> = {
 /** รายการที่ถูกลบ (soft-delete) แยกตามชนิด */
 export async function listTrash() {
   await requireStaff();
+  // ถังขยะสะสมตลอดอายุองค์กรไม่มีการล้างทิ้ง — ทุก query cap ไว้ที่ 200 แถวล่าสุดเหมือน
+  // deletedAssetSnapshot ด้านล่าง (เดิม cap ไว้ตัวเดียว อีก 6 ตัวไม่มี take เลย โตไม่มีขีดจำกัด)
+  const TRASH_CAP = 200;
   const [employees, departments, software, requests, procurements, assets, accessRequests] = await Promise.all([
     prisma.employee.findMany({
       where: { deletedAt: { not: null } },
       select: { id: true, fullName: true, employeeCode: true, deletedAt: true, _count: { select: { assignedAssets: true } } },
       orderBy: { deletedAt: "desc" },
+      take: TRASH_CAP,
     }),
     prisma.department.findMany({
       where: { deletedAt: { not: null } },
       select: { id: true, name: true, code: true, deletedAt: true },
       orderBy: { deletedAt: "desc" },
+      take: TRASH_CAP,
     }),
     prisma.softwareLicense.findMany({
       where: { deletedAt: { not: null } },
       select: { id: true, softwareName: true, deletedAt: true },
       orderBy: { deletedAt: "desc" },
+      take: TRASH_CAP,
     }),
     prisma.repairRequest.findMany({
       where: { deletedAt: { not: null } },
       select: { id: true, requestNo: true, reporterName: true, description: true, deletedAt: true },
       orderBy: { deletedAt: "desc" },
+      take: TRASH_CAP,
     }),
     prisma.procurementRequest.findMany({
       where: { deletedAt: { not: null } },
       select: { id: true, requestNo: true, reporterName: true, itemDescription: true, deletedAt: true, _count: { select: { items: true } } },
       orderBy: { deletedAt: "desc" },
+      take: TRASH_CAP,
     }),
     // อุปกรณ์ไม่ได้ soft-delete แบบตารางอื่น (ดูเหตุผลใน delete-guard.ts) — เก็บเป็น snapshot
     // แยกตาราง `id` ที่ได้คือ id ของ snapshot ไม่ใช่ id ของอุปกรณ์เดิม (ต่างจากทุก kind อื่นในไฟล์นี้)
     prisma.deletedAssetSnapshot.findMany({
       orderBy: { deletedAt: "desc" },
-      take: 200,
+      take: TRASH_CAP,
     }),
     prisma.accessRequest.findMany({
       where: { deletedAt: { not: null } },
       select: { id: true, requestNo: true, kind: true, firstName: true, lastName: true, deletedAt: true },
       orderBy: { deletedAt: "desc" },
+      take: TRASH_CAP,
     }),
   ]);
   return {
