@@ -259,15 +259,17 @@ export async function getSessionProgress(sessionId: number): Promise<{
   bySite: StocktakeSiteProgress[];
 }> {
   await requireAuth();
-  const expectedAssets = await prisma.asset.findMany({
-    where: { status: { in: ["active", "spare"] } },
-    select: { id: true, site: { select: { name: true } } },
-  });
-
-  const scans = await prisma.stocktakeScan.findMany({
-    where: { sessionId },
-    select: { assetId: true, result: true },
-  });
+  // expectedAssets กับ scans ไม่ขึ้นต่อกันเลย (คนละตาราง) — ยิงคู่ขนานแทนรอทีละตัว
+  const [expectedAssets, scans] = await Promise.all([
+    prisma.asset.findMany({
+      where: { status: { in: ["active", "spare"] } },
+      select: { id: true, site: { select: { name: true } } },
+    }),
+    prisma.stocktakeScan.findMany({
+      where: { sessionId },
+      select: { assetId: true, result: true },
+    }),
+  ]);
   const countedIds = new Set(scans.filter((s) => s.result !== "unregistered" && s.assetId != null).map((s) => s.assetId!));
 
   const bySiteMap = new Map<string, StocktakeSiteProgress>();

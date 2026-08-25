@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { PageShell } from "@/components/layout/page-shell";
-import { CountScreen } from "@/components/stocktake/count-screen";
+import { CountScreen } from "@/components/stocktake/count-screen-lazy";
 
 export const dynamic = "force-dynamic";
 
