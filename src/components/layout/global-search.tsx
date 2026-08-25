@@ -44,6 +44,8 @@ function useSearch() {
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
+    // eslint-disable-next-line no-console
+    console.log("[diag] GlobalSearch effect fired, q=", JSON.stringify(q), Date.now());
     if (q.trim().length < 1) { setResults([]); setLoading(false); return; }
     let active = true;
     setLoading(true);
