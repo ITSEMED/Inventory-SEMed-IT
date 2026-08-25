@@ -114,8 +114,9 @@ export async function returnAsset(input: {
   revalidatePaths?: string[];
 }): Promise<ActionResult> {
   try {
-    await requireCap("asset:write");
-    const { email } = await getOperator();
+    // requireCap คืน Operator (มี email อยู่แล้ว) — เดิมเรียก getOperator() ซ้ำทันทีหลังจากนั้น
+    // เป็น query ซ้ำที่ไม่จำเป็นทุกครั้งที่บันทึก
+    const { email } = await requireCap("asset:write");
     // ปลายทางต้องเป็นค่าเดียวกันทั้งใน movement และในตัว asset
     // เดิม movement เขียน "คลัง IT" เป็นค่า default แต่ asset คงที่เดิมไว้ → ประวัติบอกว่าของกลับเข้าคลัง
     // แต่ทะเบียนยังบอกว่าอยู่โต๊ะเดิม (เจอจริงจากปุ่ม "ยกเลิกถือครอง" ในหน้า settings ที่ไม่ส่ง toLocation)
@@ -162,8 +163,9 @@ export async function markAssetLost(input: {
   revalidatePaths?: string[];
 }): Promise<ActionResult> {
   try {
-    await requireCap("asset:write");
-    const { email } = await getOperator();
+    // requireCap คืน Operator (มี email อยู่แล้ว) — เดิมเรียก getOperator() ซ้ำทันทีหลังจากนั้น
+    // เป็น query ซ้ำที่ไม่จำเป็นทุกครั้งที่บันทึก
+    const { email } = await requireCap("asset:write");
     await prisma.$transaction(async (tx) => {
       const asset = await tx.asset.findUniqueOrThrow({ where: { id: input.assetId } });
       // เดิมไม่เช็คสถานะปัจจุบันเลย — แจ้งสูญหายซ้ำกับเครื่องที่ retired/lost อยู่แล้วได้ไม่จำกัด
@@ -491,27 +493,40 @@ export async function createAsset(input: {
     await requireCap("asset:write");
     const assetId = input.assetId?.trim();
     if (!assetId) return { ok: false, error: "ต้องระบุ Asset ID" };
-    const exists = await prisma.asset.findUnique({ where: { assetId } });
+    // exists/category/operator ไม่ขึ้นต่อกันเลย (คนละตาราง คนละเงื่อนไข) — เดิมรอทีละตัว 3 round-trip
+    // ยิงคู่ขนานแทน แล้วค่อยเช็ค error ตามลำดับเดิม (exists ก่อน category) กันพฤติกรรมเปลี่ยน
+    const [exists, category, operator] = await Promise.all([
+      prisma.asset.findUnique({ where: { assetId } }),
+      prisma.assetCategory.findUnique({ where: { code: input.categoryCode } }),
+      getOperator(),
+    ]);
     if (exists) return { ok: false, error: `Asset ID ${assetId} มีอยู่แล้ว` };
-    const category = await prisma.assetCategory.findUnique({ where: { code: input.categoryCode } });
     if (!category) return { ok: false, error: "ไม่พบหมวดอุปกรณ์" };
-    const { email } = await getOperator();
+    const { email } = operator;
     const d = input.data;
-    const cf = await validateAndCleanCustomData(input.categoryCode, d.customData);
+    // cf/rb เป็นการ validate อิสระต่อกัน (คนละแหล่งข้อมูล) — ยิงคู่ขนาน แล้วเช็ค error ตามลำดับเดิม
+    // (cf ก่อน rb) กันข้อความ error ที่โชว์เปลี่ยนไปจากเดิมถ้าทั้งคู่พังพร้อมกัน
+    const [cf, rb] = await Promise.all([
+      validateAndCleanCustomData(input.categoryCode, d.customData),
+      validateBaseRequired(input.categoryCode, d as Record<string, unknown>),
+    ]);
     if (!cf.ok) return { ok: false, error: cf.error };
-    const rb = await validateBaseRequired(input.categoryCode, d as Record<string, unknown>);
     if (!rb.ok) return { ok: false, error: rb.error };
-    let vendorId: number | null = null;
-    if (d.vendorName) {
-      // เทียบแบบไม่สนตัวพิมพ์+ตัดช่องว่าง ไม่งั้น "Dell" / "dell" / "Dell " กลายเป็นคนละร้าน
-      const vname = d.vendorName.trim();
-      const v = await prisma.vendor.findFirst({ where: { name: { equals: vname, mode: "insensitive" } } })
-        ?? await prisma.vendor.create({ data: { name: vname } });
-      vendorId = v.id;
-    }
-    const resolvedSiteId = input.siteId != null
-      ? input.siteId
-      : (await prisma.site.findUnique({ where: { code: siteCodeFromAssetId(assetId) } }))?.id ?? null;
+    // vendor (อาจ create แถวใหม่) กับ site (อ่านอย่างเดียว) ไม่ขึ้นต่อกันเลย — ต้องรอผ่าน validation
+    // ก่อนเท่านั้น (ไม่งั้นสร้าง vendor ทิ้งขยะไว้ถ้า validate ล้มเหลวทีหลัง) แต่พอผ่านแล้วยิงคู่ขนานได้
+    const [vendorId, resolvedSiteId] = await Promise.all([
+      (async () => {
+        if (!d.vendorName) return null;
+        // เทียบแบบไม่สนตัวพิมพ์+ตัดช่องว่าง ไม่งั้น "Dell" / "dell" / "Dell " กลายเป็นคนละร้าน
+        const vname = d.vendorName.trim();
+        const v = await prisma.vendor.findFirst({ where: { name: { equals: vname, mode: "insensitive" } } })
+          ?? await prisma.vendor.create({ data: { name: vname } });
+        return v.id;
+      })(),
+      input.siteId != null
+        ? Promise.resolve(input.siteId)
+        : prisma.site.findUnique({ where: { code: siteCodeFromAssetId(assetId) } }).then((s) => s?.id ?? null),
+    ]);
 
     const created = await insertAssetTx(prisma, {
       assetId, categoryCode: input.categoryCode, categoryId: category.id, siteId: resolvedSiteId,
@@ -753,25 +768,29 @@ export async function updateAsset(input: {
 }): Promise<ActionResult> {
   try {
     await requireCap("asset:write");
-    const { email } = await getOperator();
     const d = input.data;
-    // อ่านค่าเดิมก่อนแก้ เพื่อทำ diff ลง audit
-    const before = await prisma.asset.findUnique({
-      where: { id: input.assetId },
-      include: { vendor: { select: { name: true } }, category: { select: { code: true } }, computerSpecs: { select: { assetId: true } } },
-    });
+    // operator ไม่ขึ้นกับ "before" เลย — เดิมรอทีละตัว ยิงคู่ขนานแทน (before เป็น query ที่หนักสุด
+    // ของฟังก์ชันนี้ เพราะ include vendor/category/computerSpecs)
+    const [{ email }, before] = await Promise.all([
+      getOperator(),
+      prisma.asset.findUnique({
+        where: { id: input.assetId },
+        include: { vendor: { select: { name: true } }, category: { select: { code: true } }, computerSpecs: { select: { assetId: true } } },
+      }),
+    ]);
     if (!before) return { ok: false, error: "ไม่พบอุปกรณ์" };
-    // ส่งค่าเดิมเข้าไปด้วย — แถวเก่าที่ช่องบังคับว่างมาแต่ต้นต้องยังแก้ช่องอื่นได้
-    const rb = await validateBaseRequired(before.category.code, d as Record<string, unknown>, before as unknown as Record<string, unknown>);
+    // rb กับ cf (ถ้าต้อง validate) ไม่ขึ้นต่อกันเลย ทั้งคู่ต้องรอ before ก่อนเท่านั้น — ยิงคู่ขนาน
+    // แล้วเช็ค error ตามลำดับเดิม (rb ก่อน cf) กันพฤติกรรมข้อความ error เปลี่ยน
+    const [rb, cf] = await Promise.all([
+      // ส่งค่าเดิมเข้าไปด้วย — แถวเก่าที่ช่องบังคับว่างมาแต่ต้นต้องยังแก้ช่องอื่นได้
+      validateBaseRequired(before.category.code, d as Record<string, unknown>, before as unknown as Record<string, unknown>),
+      d.customData !== undefined
+        ? validateAndCleanCustomData(before.category.code, d.customData, before.customData as Record<string, unknown> | null)
+        : Promise.resolve(null),
+    ]);
     if (!rb.ok) return { ok: false, error: rb.error };
     let customDataToSet: Record<string, string> | undefined;
-    if (d.customData !== undefined) {
-      if (!before) return { ok: false, error: "ไม่พบอุปกรณ์" };
-      const cf = await validateAndCleanCustomData(
-        before.category.code,
-        d.customData,
-        before.customData as Record<string, unknown> | null
-      );
+    if (cf) {
       if (!cf.ok) return { ok: false, error: cf.error };
       customDataToSet = cf.data;
     }
@@ -930,8 +949,9 @@ export async function bulkChangeStatus(input: {
 /** บันทึกตรวจ PM หลายเครื่องพร้อมกัน */
 export async function bulkInspect(input: { assetIds: number[]; fiscalYear: number; revalidatePaths?: string[] }): Promise<ActionResult> {
   try {
-    await requireCap("asset:write");
-    const { email } = await getOperator();
+    // requireCap คืน Operator (มี email อยู่แล้ว) — เดิมเรียก getOperator() ซ้ำทันทีหลังจากนั้น
+    // เป็น query ซ้ำที่ไม่จำเป็นทุกครั้งที่บันทึก
+    const { email } = await requireCap("asset:write");
     await prisma.$transaction(
       input.assetIds.map((id) =>
         prisma.assetInspection.upsert({
@@ -1012,8 +1032,9 @@ export async function updateComputerSpec(input: {
   };
 }): Promise<ActionResult> {
   try {
-    await requireCap("asset:write");
-    const { email } = await getOperator();
+    // requireCap คืน Operator (มี email อยู่แล้ว) — เดิมเรียก getOperator() ซ้ำทันทีหลังจากนั้น
+    // เป็น query ซ้ำที่ไม่จำเป็นทุกครั้งที่บันทึก
+    const { email } = await requireCap("asset:write");
     const d = input.data;
     const enc = (v: string | null | undefined) => (v === undefined ? undefined : v ? encrypt(v) : null);
     await prisma.assetComputerSpec.update({

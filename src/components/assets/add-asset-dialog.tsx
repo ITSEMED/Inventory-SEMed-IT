@@ -297,29 +297,19 @@ export function AddAssetDialog({ categoryCode, departments }: { categoryCode: st
 
       // เติมรายละเอียดเฉพาะหมวด (สเปคคอม/มือถือ/เครือข่าย/เบอร์โต๊ะ) ให้ทุกชิ้น — ค่าที่กรอกในฟอร์มใช้ร่วมกันทั้งชุด
       // เก็บผลลัพธ์ทุกตัว (เดิมทิ้งไป — คีย์ Windows/รหัส AnyDesk เขียนไม่ติดก็ยังขึ้น "เพิ่มสำเร็จ" เหมือนเดิม)
-      const detailResults: { assetId: string; ok: boolean; error?: string }[] = [];
-      for (const row of res.created) {
-        if (isComputer) {
-          const r = await updateComputerSpec({ assetId: row.id, data: buildComputerSpecData(f) });
-          if (!r.ok) detailResults.push({ assetId: row.assetId, ok: false, error: r.error });
-        }
-        if (isMobile) {
-          const r = await updateMobileDetail({ assetId: row.id, data: buildMobileDetailData(f) });
-          if (!r.ok) detailResults.push({ assetId: row.assetId, ok: false, error: r.error });
-        }
-        if (hasNetSection) {
-          const r = await updateNetworkDetail({ assetId: row.id, data: buildNetworkDetailData(f, isRouter) });
-          if (!r.ok) detailResults.push({ assetId: row.assetId, ok: false, error: r.error });
-        }
-        if (categoryCode === "06") {
-          const r = await updatePhoneDetail({ assetId: row.id, phoneNumber: f.deskPhone || null });
-          if (!r.ok) detailResults.push({ assetId: row.assetId, ok: false, error: r.error });
-        }
-        if (categoryCode === "14") {
-          const r = await updatePrinterDetail({ assetId: row.id, tonerCartridges: f.tonerCartridges || null });
-          if (!r.ok) detailResults.push({ assetId: row.assetId, ok: false, error: r.error });
-        }
-      }
+      // เดิม for-loop await ทีละแถว — เพิ่มพร้อมกันสูงสุด BULK_CREATE_LIMIT (20) ชิ้น = รอ 20 round-trip
+      // เรียงกัน แต่ละแถวไม่ขึ้นต่อกันเลย (คนละ assetId) ยิงคู่ขนานทุกแถวแทน
+      const rowResults = await Promise.all(res.created.map(async (row) => {
+        const results: { ok: boolean; error?: string }[] = [];
+        if (isComputer) results.push(await updateComputerSpec({ assetId: row.id, data: buildComputerSpecData(f) }));
+        if (isMobile) results.push(await updateMobileDetail({ assetId: row.id, data: buildMobileDetailData(f) }));
+        if (hasNetSection) results.push(await updateNetworkDetail({ assetId: row.id, data: buildNetworkDetailData(f, isRouter) }));
+        if (categoryCode === "06") results.push(await updatePhoneDetail({ assetId: row.id, phoneNumber: f.deskPhone || null }));
+        if (categoryCode === "14") results.push(await updatePrinterDetail({ assetId: row.id, tonerCartridges: f.tonerCartridges || null }));
+        const failed = results.find((r) => r && !r.ok);
+        return failed ? { assetId: row.assetId, ok: false as const, error: failed.error } : null;
+      }));
+      const detailResults = rowResults.filter((r): r is NonNullable<typeof r> => r != null);
 
       if (detailResults.length > 0) {
         toast.warning(`เพิ่มอุปกรณ์ ${res.created.length} ชิ้นแล้ว แต่บันทึกรายละเอียดบางส่วนไม่สำเร็จ: ${detailResults.map((d) => d.assetId).join(", ")}`);
