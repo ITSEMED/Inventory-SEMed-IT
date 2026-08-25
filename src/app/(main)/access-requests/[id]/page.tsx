@@ -33,29 +33,42 @@ export default async function AccessRequestDetailPage({ params }: { params: Prom
   });
   if (!req) notFound();
 
-  const actor = await buildAppActor(op.email, op.role);
-  const [canIssueLink, canProvision, canRevealSecret] = await Promise.all([
-    hasCap("access:write"),
-    hasCap("access:provision"),
-    hasCap("access:password:reveal"),
+  // actor/hasCap ทั้ง 3 ตัว/deptHeadMap ไม่ขึ้นต่อกันเลย — เดิมรอ actor ก่อน แล้วค่อยรอ hasCap เป็นกลุ่ม
+  // ยิงคู่ขนานทั้งหมด — deptHeadMap โหลดหัวหน้าแผนกทุกแผนกล่วงหน้าครั้งเดียว แทนให้ toDecideStep query
+  // ตาราง department ซ้ำต่อขั้น (เดียวกับที่ queue/page.tsx ทำไว้แล้ว หน้านี้เดิมไม่ได้ทำตาม)
+  const [actor, [canIssueLink, canProvision, canRevealSecret], departments] = await Promise.all([
+    buildAppActor(op.email, op.role),
+    Promise.all([
+      hasCap("access:write"),
+      hasCap("access:provision"),
+      hasCap("access:password:reveal"),
+    ]),
+    prisma.department.findMany({ select: { id: true, headEmployeeId: true } }),
   ]);
+  const deptHeadMap = new Map(departments.map((d) => [d.id, d.headEmployeeId]));
 
   // ลิงก์อนุมัติเฉพาะกิจต้องสิทธิ์เดียวกับที่ออกลิงก์ (access:write) — ไม่มีสิทธิ์ก็ไม่ต้องยิง query
-  const approvalLinks = canIssueLink ? await listApprovalLinks(id) : [];
+  // ไม่ขึ้นกับ decideStep ด้านล่างเลย ยิงคู่ขนานไปพร้อมกันได้
+  const [approvalLinks, decideSteps, targets] = await Promise.all([
+    canIssueLink ? listApprovalLinks(id) : Promise.resolve([]),
+    // คำนวณ decideStep ของทุกขั้นครั้งเดียว (เดิมคำนวณซ้ำ — ขั้นที่ N recompute ขั้นก่อนหน้าทั้งหมด
+    // ทุกครั้ง กลายเป็น O(ขั้น²)) แล้วหยิบมาทำ priorSteps ด้วยการ filter แทนคำนวณซ้ำ
+    Promise.all(req.steps.map((s) => toDecideStep(s, req, deptHeadMap))),
+    Promise.all(req.steps.map((s) => resolveStepApproverTarget(s, req, deptHeadMap))),
+  ]);
+  const decideStepByStepNo = new Map(req.steps.map((s, i) => [s.stepNo, decideSteps[i]]));
 
-  const stepViews = await Promise.all(
-    req.steps.map(async (step) => {
-      const priorSteps = await Promise.all(req.steps.filter((s) => s.stepNo < step.stepNo).map((s) => toDecideStep(s, req)));
-      const decideStep = await toDecideStep(step, req);
-      const gate = canDecideStep({ step: decideStep, priorSteps, requestStatus: req.status, approve: true, actor });
-      const target = await resolveStepApproverTarget(step, req);
-      return {
-        step,
-        canDecide: gate.ok,
-        unresolvedDepartmentHead: step.approverKind === "department_head" && target.approverEmployeeId == null,
-      };
-    }),
-  );
+  const stepViews = req.steps.map((step, i) => {
+    const priorSteps = req.steps.filter((s) => s.stepNo < step.stepNo).map((s) => decideStepByStepNo.get(s.stepNo)!);
+    const decideStep = decideSteps[i];
+    const gate = canDecideStep({ step: decideStep, priorSteps, requestStatus: req.status, approve: true, actor });
+    const target = targets[i];
+    return {
+      step,
+      canDecide: gate.ok,
+      unresolvedDepartmentHead: step.approverKind === "department_head" && target.approverEmployeeId == null,
+    };
+  });
 
   return (
     <PageShell subnav={<AccessSubnav />} title={`${accessRequestKindLabel(req.kind)} ${req.requestNo}`} subtitle={`${req.firstName} ${req.lastName}${req.department ? ` · ${req.department.name}` : ""}`}>

@@ -79,9 +79,12 @@ export async function decideAccessStep(input: {
     if (!step) return { ok: false, error: "ไม่พบขั้นอนุมัตินี้" };
     const priorStepsRaw = stepsRaw.filter((s) => s.stepNo < input.stepNo);
 
-    const decideStep = await toDecideStep(step, request);
-    const priorSteps = await Promise.all(priorStepsRaw.map((s) => toDecideStep(s, request)));
-    const actor = await buildAppActor(op.email, op.role);
+    // decideStep/priorSteps/actor ไม่ขึ้นต่อกันเลย — เดิมรอทีละตัว ยิงคู่ขนานแทน
+    const [decideStep, priorSteps, actor] = await Promise.all([
+      toDecideStep(step, request),
+      Promise.all(priorStepsRaw.map((s) => toDecideStep(s, request))),
+      buildAppActor(op.email, op.role),
+    ]);
 
     const gate = canDecideStep({
       step: decideStep,
