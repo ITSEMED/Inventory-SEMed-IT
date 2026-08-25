@@ -76,15 +76,18 @@ const nextConfig: NextConfig = {
     serverActions: {
       bodySizeLimit: "25mb",
     },
-    // Client-side Router Cache — Next.js 15 ตั้ง dynamic = 0 เป็นค่าเริ่มต้น แปลว่า "ไม่ cache เลย"
-    // เกือบทุกหน้าในระบบนี้เป็น force-dynamic → ทุกคลิก (รวมถึง "กดย้อนกลับ") ยิงเซิร์ฟเวอร์ใหม่หมด
-    // เสียเวลา TTFB ~150-250ms ทุกครั้งแม้เพิ่งดูหน้านั้นไปเมื่อกี้
-    // 30 วิ = กลับไปหน้าเดิมภายในครึ่งนาทีได้ทันที แต่ยังสดพอสำหรับข้อมูลคลัง/งานซ่อม
-    // (ข้อมูลหลังบันทึกยังอัปเดตทันทีเสมอ เพราะ server action เรียก revalidatePath อยู่แล้ว)
-    staleTimes: {
-      dynamic: 30,
-      static: 180,
-    },
+    // staleTimes ปิดไว้ชั่วคราว (2569-08-25) — เจอ production ยิง GET/POST ซ้ำไม่หยุดทุก ~350-500ms
+    // แทบทุกหน้า (ยืนยันจาก network log จริง: /assets/printers 80 request/5วิ, /dashboard 49
+    // request/5วิ ทั้งที่ไม่ได้กดอะไรเลย — stack trace ของ request ชี้ไปที่ chunk ภายในของ Next.js
+    // router เอง ไม่ใช่โค้ดแอป) ตั้งสมมติฐานว่า client-side router cache (experimental feature ใน
+    // Next.js 16 ที่ยังใหม่มาก) ผสมกับหน้าที่เป็น force-dynamic เกือบทั้งหมด ทำให้ router พยายาม
+    // refresh ซ้ำไม่หยุดเมื่อ cache หมดอายุ — ปิดกลับไปใช้ค่า default (dynamic=0, ไม่ cache)
+    // เพื่อทดสอบว่า loop หายไปจริงไหม ถ้าหายแล้วค่อยพิจารณาเปิดใหม่แบบระวังขึ้นหรือหาทางแก้อื่น
+    // เดิมเพิ่มมาเพื่อลด TTFB ตอนกดย้อนกลับ (~150-250ms) แต่ประโยชน์นั้นน้อยกว่าความเสียหายจาก loop มาก
+    // staleTimes: {
+    //   dynamic: 30,
+    //   static: 180,
+    // },
   },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
