@@ -1,11 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import JSZip from "jszip";
-import { requireAuth } from "@/lib/actions/_session";
-import { renderAgentScript, renderInstallBat, AGENT_SCRIPT_FILENAME } from "@/lib/agent-computers/agent-script-template";
+import { requireCap } from "@/lib/actions/_session";
+import { renderAgentScript, renderInstallBat, AGENT_SCRIPT_FILENAME, AGENT_CURRENT_VERSION } from "@/lib/agent-computers/agent-script-template";
 
 export const runtime = "nodejs";
-
-const AGENT_VERSION = "1.2.0";
 
 /**
  * ดาวน์โหลด Agent Computers installer — ต้อง login ก่อน (requireAuth) เพราะไฟล์ .ps1 ข้างในมี
@@ -14,7 +12,7 @@ const AGENT_VERSION = "1.2.0";
  * เพื่อให้คนที่ไม่ถนัด PowerShell ใช้งานได้ง่ายขึ้น — สคริปต์ข้างในยังเหมือนเดิมทุกอย่าง.
  */
 export async function GET(request: NextRequest) {
-  await requireAuth();
+  await requireCap("agent:read");
 
   const secret = process.env.AGENT_REPORT_SECRET;
   if (!secret) {
@@ -28,7 +26,7 @@ export async function GET(request: NextRequest) {
     (process.env.NEXT_PUBLIC_SITE_URL ?? "").replace(/\/+$/, "") ||
     `${request.nextUrl.protocol}//${request.headers.get("host") ?? request.nextUrl.host}`;
 
-  const script = renderAgentScript({ serverUrl, sharedSecret: secret, agentVersion: AGENT_VERSION });
+  const script = renderAgentScript({ serverUrl, sharedSecret: secret, agentVersion: AGENT_CURRENT_VERSION });
   const bat = renderInstallBat();
 
   const zip = new JSZip();

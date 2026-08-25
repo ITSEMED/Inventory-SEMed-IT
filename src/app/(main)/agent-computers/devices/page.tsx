@@ -2,12 +2,12 @@ export const dynamic = "force-dynamic";
 import { Download } from "lucide-react";
 import { PageShell } from "@/components/layout/page-shell";
 import { AgentSubnav } from "@/components/layout/module-subnavs";
-import { requireAuth } from "@/lib/actions/_session";
+import { requireCap } from "@/lib/actions/_session";
 import { getAgentDevices } from "@/lib/agent-computers-query";
 import { AgentDeviceListTable } from "@/components/agent-computers/agent-device-list-table";
 
 export default async function AgentComputersDevicesPage() {
-  await requireAuth();
+  await requireCap("agent:read");
   const rows = await getAgentDevices();
   const online = rows.filter((r) => r.online).length;
 

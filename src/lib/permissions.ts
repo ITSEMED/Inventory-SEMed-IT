@@ -26,6 +26,7 @@ export type Capability =
   | "budget:approve"
   | "contract:write"
   | "kb:write"
+  | "agent:read"
   | "agent:write"
   | "performance:write"
   | "alert:ack"
@@ -57,6 +58,11 @@ export const CAPABILITIES: { key: Capability; label: string; adminDefault?: bool
   { key: "budget:approve", label: "อนุมัติเอกสารงบประมาณ", adminDefault: true },
   { key: "contract:write", label: "จัดการสัญญาบริการ/MA" },
   { key: "kb:write", label: "จัดการคลังความรู้ (KEDB)" },
+  // แยกจาก agent:write โดยตั้งใจ — เดิมทุกคนที่ login เห็นข้อมูลละเอียดอ่อนของ Agent Computers ได้หมด
+  // (IP, local admin, autostart, license key) แค่เพราะ login ผ่าน ไม่ได้เช็ค capability เฉพาะเลย
+  // ไม่ตั้ง adminDefault — ให้ staff มีสิทธิ์นี้ต่อเนื่องเหมือนพฤติกรรมเดิม (เท่ากับ agent:write) เปลี่ยนแค่
+  // role viewer ที่จะไม่เห็นหน้านี้อีกต่อไปจนกว่าจะให้สิทธิ์เพิ่มเอง
+  { key: "agent:read", label: "ดูข้อมูล Agent Computers (รายเครื่อง/ภาพรวม/ประวัติการเปลี่ยนแปลง)" },
   { key: "agent:write", label: "จัดการ Agent Computers (blacklist/EDR settings)" },
   { key: "performance:write", label: "แก้ไข IT Performance Board (คะแนนทักษะ/วันลา/คลิปโปรไฟล์)", adminDefault: true },
   // แยกจาก asset:write โดยตั้งใจ — การปิดเตือนคนละอำนาจกับการแก้ทรัพย์สิน

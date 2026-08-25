@@ -272,7 +272,7 @@ export async function getSessionProgress(sessionId: number): Promise<{
 
   const bySiteMap = new Map<string, StocktakeSiteProgress>();
   for (const a of expectedAssets) {
-    const label = a.site?.name ?? "ไม่ระบุอาคาร";
+    const label = a.site?.name ?? "ไม่ระบุสาขา";
     const g = bySiteMap.get(label) ?? { siteLabel: label, expected: 0, counted: 0 };
     g.expected += 1;
     if (countedIds.has(a.id)) g.counted += 1;

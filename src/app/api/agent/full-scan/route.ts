@@ -3,7 +3,9 @@ import { prisma } from "@/lib/prisma";
 import { matchBlacklist, matchEdr } from "@/lib/agent-computers/matching";
 import { AGENT_FIELD_LIMITS as L, clamp } from "@/lib/agent-computers/limits";
 import { detectChanges, isStalePatch, type PrevSnapshot } from "@/lib/agent-computers/change-detection";
-import { verifyAgentSecret, isAgentRateLimited } from "@/lib/agent-computers/auth";
+import { verifyAgentAuth, isAgentRateLimited } from "@/lib/agent-computers/auth";
+import { AGENT_CURRENT_VERSION } from "@/lib/agent-computers/agent-script-template";
+import { syncBomFromAgent } from "@/lib/agent-computers/asset-link";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
@@ -19,9 +21,15 @@ type FullScanBody = {
     serialNo?: string;
     baseboard?: string;
     baseboardSerial?: string;
+    mainboardManufacturer?: string;
     biosVersion?: string;
     biosDate?: string;
+    biosManufacturer?: string;
+    chassisSerial?: string;
   };
+  loggedOnUser?: string;
+  domain?: string;
+  partOfDomain?: boolean;
   os?: {
     name?: string;
     build?: string;
@@ -38,9 +46,16 @@ type FullScanBody = {
   gpuBrand?: string;
   ramTotalMb?: number;
   ramSlotsUsed?: number;
-  disks?: { model?: string; serialNo?: string; sizeGb?: number; mediaType?: string; interfaceType?: string; firmware?: string; healthStatus?: string }[];
+  gpus?: { name?: string; brand?: string; vramMb?: number; driverVersion?: string; driverDate?: string; videoProcessor?: string; isPrimary?: boolean }[];
+  ramSlotsTotal?: number;
+  disks?: {
+    model?: string; serialNo?: string; sizeGb?: number; mediaType?: string; interfaceType?: string; firmware?: string; healthStatus?: string;
+    partitionStyle?: string; temperatureC?: number; powerOnHours?: number; wearLevelPercent?: number;
+  }[];
   ramModules?: { slot?: string; capacityMb?: number; speedMhz?: number; manufacturer?: string; partNumber?: string; serialNo?: string }[];
   volumes?: { driveLetter?: string; sizeGb?: number; freeGb?: number; fileSystem?: string }[];
+  networkAdapters?: { name?: string; macAddress?: string; adapterType?: string; dhcpEnabled?: boolean; ipAddress?: string; linkSpeedMbps?: number; isPrimary?: boolean }[];
+  peripherals?: { kind?: string; name?: string; hardwareId?: string }[];
   patches?: { kb?: string; description?: string; installedOn?: string }[];
   lastPatchKb?: string;
   lastPatchAt?: string;
@@ -59,6 +74,7 @@ type FullScanBody = {
   defenderEnabled?: boolean | null;
   defenderUpToDate?: boolean | null;
   firewallEnabled?: boolean | null;
+  securityCenterAvNames?: string | null;
   lastBootAt?: string;
   pendingReboot?: boolean | null;
   monitors?: { manufacturer?: string; model?: string; serialNo?: string }[];
@@ -79,9 +95,6 @@ function toDate(v: string | undefined | null): Date | null {
  * Fail-closed ด้วย AGENT_REPORT_SECRET เหมือน heartbeat/cron/notify.
  */
 export async function POST(request: NextRequest) {
-  if (!verifyAgentSecret(request)) {
-    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  }
   if (isAgentRateLimited(request)) {
     return NextResponse.json({ error: "rate limited" }, { status: 429 });
   }
@@ -100,6 +113,11 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: false, error: "deviceUid and hostname are required" }, { status: 400 });
   }
 
+  const { ok, issuedSecret } = await verifyAgentAuth(request, deviceUid);
+  if (!ok) {
+    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  }
+
   const disks = body.disks ?? [];
   const ramModules = body.ramModules ?? [];
   const volumes = body.volumes ?? [];
@@ -108,6 +126,9 @@ export async function POST(request: NextRequest) {
   const monitors = body.monitors ?? [];
   const localAdmins = body.localAdmins ?? [];
   const autostarts = body.autostarts ?? [];
+  const gpus = body.gpus ?? [];
+  const networkAdapters = body.networkAdapters ?? [];
+  const peripherals = body.peripherals ?? [];
 
   try {
     const [blacklistEntries, edrNames, existing] = await Promise.all([
@@ -117,6 +138,7 @@ export async function POST(request: NextRequest) {
         where: { deviceUid },
         select: {
           id: true,
+          assetId: true,
           osRelease: true,
           osGenuine: true,
           osLicenseChannel: true,
@@ -173,8 +195,14 @@ export async function POST(request: NextRequest) {
       serialNo: clamp(body.system?.serialNo, L.serialNo) ?? existing?.serialNo ?? null,
       baseboard: clamp(body.system?.baseboard, L.baseboard),
       baseboardSerial: clamp(body.system?.baseboardSerial, L.baseboardSerial) ?? existing?.baseboardSerial ?? null,
+      mainboardManufacturer: clamp(body.system?.mainboardManufacturer, L.mainboardManufacturer),
       biosVersion: clamp(body.system?.biosVersion, L.biosVersion),
       biosDate: toDate(body.system?.biosDate),
+      biosManufacturer: clamp(body.system?.biosManufacturer, L.biosManufacturer),
+      chassisSerial: clamp(body.system?.chassisSerial, L.chassisSerial),
+      loggedOnUser: clamp(body.loggedOnUser, L.loggedOnUser),
+      domain: clamp(body.domain, L.domain),
+      partOfDomain: body.partOfDomain ?? null,
       osName: clamp(body.os?.name, L.osName),
       osBuild: clamp(body.os?.build, L.osBuild),
       osUbr: body.os?.ubr ?? null,
@@ -197,6 +225,7 @@ export async function POST(request: NextRequest) {
       gpuBrand: clamp(body.gpuBrand, L.gpuBrand),
       ramTotalMb: body.ramTotalMb ?? null,
       ramSlotsUsed: body.ramSlotsUsed ?? null,
+      ramSlotsTotal: body.ramSlotsTotal ?? null,
       lastPatchKb: clamp(body.lastPatchKb, L.lastPatchKb),
       lastPatchAt,
       edrInstalled,
@@ -215,6 +244,7 @@ export async function POST(request: NextRequest) {
       defenderEnabled: body.defenderEnabled ?? null,
       defenderUpToDate: body.defenderUpToDate ?? null,
       firewallEnabled: body.firewallEnabled ?? null,
+      securityCenterAvNames: clamp(body.securityCenterAvNames, L.securityCenterAvNames),
       lastBootAt: toDate(body.lastBootAt),
       pendingReboot: body.pendingReboot ?? null,
       lastFullScanAt: new Date(),
@@ -268,6 +298,32 @@ export async function POST(request: NextRequest) {
         create: { deviceUid, ...scalars },
       });
 
+      // ไม่ผูกกับ Asset อัตโนมัติแล้ว (เปลี่ยนไปเป็นระบบ "แนะนำให้คนกดยืนยัน" ที่หน้ารายละเอียดเครื่องแทน
+      // ตอน grill 2569-08-25 — พบว่าทะเบียนเดิมแทบไม่มี serial บันทึกไว้ auto-link แบบ serial ตรงเป๊ะ
+      // จึงใช้งานจริงแทบไม่ได้ ดู getLinkSuggestions ใน asset-link.ts)
+
+      // Sync ชิ้นส่วน RAM/Disk/GPU/CPU เข้า BOM (AssetComponent) อัตโนมัติ — ทำได้เฉพาะเครื่องที่ผูกกับ
+      // Asset แล้วเท่านั้น (ความมั่นใจว่า "เครื่องเดียวกันจริง" มาจากขั้นตอนผูกลิงก์ ไม่ใช่ตรงนี้) — additive-only
+      // เสมอ ไม่มีทางลบ/ปิดชิ้นส่วนอัตโนมัติ (ดู syncBomFromAgent ใน asset-link.ts)
+      if (device.assetId) {
+        const bomNotes = await syncBomFromAgent(tx, device.assetId, {
+          ramModules: ramModules.map((r) => ({ serialNo: r.serialNo ?? null, capacityMb: r.capacityMb ?? null, speedMhz: r.speedMhz ?? null, manufacturer: r.manufacturer ?? null, partNumber: r.partNumber ?? null })),
+          disks: disks.map((d) => ({ serialNo: d.serialNo ?? null, model: d.model ?? null, sizeGb: d.sizeGb ?? null, mediaType: d.mediaType ?? null, interfaceType: d.interfaceType ?? null })),
+          gpus: gpus.map((g) => ({ name: g.name ?? null, brand: g.brand ?? null })),
+          cpuModel: scalars.cpuModel,
+        });
+        if (bomNotes.length > 0) {
+          await tx.agentDeviceChange.createMany({
+            data: bomNotes.map((n) => ({
+              deviceId: device.id,
+              kind: n.kind,
+              severity: n.severity,
+              detail: clamp(n.detail, L.changeDetail),
+            })),
+          });
+        }
+      }
+
       await tx.agentDeviceDisk.deleteMany({ where: { deviceId: device.id } });
       if (disks.length > 0) {
         await tx.agentDeviceDisk.createMany({
@@ -280,6 +336,10 @@ export async function POST(request: NextRequest) {
             interfaceType: clamp(d.interfaceType, L.diskInterfaceType),
             firmware: clamp(d.firmware, L.diskFirmware),
             healthStatus: clamp(d.healthStatus, L.diskHealthStatus),
+            partitionStyle: clamp(d.partitionStyle, L.diskPartitionStyle),
+            temperatureC: d.temperatureC ?? null,
+            powerOnHours: d.powerOnHours ?? null,
+            wearLevelPercent: d.wearLevelPercent ?? null,
           })),
         });
       }
@@ -339,6 +399,51 @@ export async function POST(request: NextRequest) {
             installDate: s.installDate,
             isBlacklisted: blacklistMatches.has(s.name),
             matchedTerm: blacklistMatches.get(s.name) ?? null,
+          })),
+        });
+      }
+
+      await tx.agentDeviceGpu.deleteMany({ where: { deviceId: device.id } });
+      if (gpus.length > 0) {
+        await tx.agentDeviceGpu.createMany({
+          data: gpus.map((g) => ({
+            deviceId: device.id,
+            name: clamp(g.name, L.gpuName),
+            brand: clamp(g.brand, L.gpuBrand),
+            vramMb: g.vramMb ?? null,
+            driverVersion: clamp(g.driverVersion, L.gpuDriverVersion),
+            driverDate: toDate(g.driverDate),
+            videoProcessor: clamp(g.videoProcessor, L.gpuVideoProcessor),
+            isPrimary: g.isPrimary ?? false,
+          })),
+        });
+      }
+
+      await tx.agentDeviceNetworkAdapter.deleteMany({ where: { deviceId: device.id } });
+      if (networkAdapters.length > 0) {
+        await tx.agentDeviceNetworkAdapter.createMany({
+          data: networkAdapters.map((n) => ({
+            deviceId: device.id,
+            name: clamp(n.name, L.networkAdapterName),
+            macAddress: clamp(n.macAddress, L.macAddress),
+            adapterType: clamp(n.adapterType, L.networkAdapterType),
+            dhcpEnabled: n.dhcpEnabled ?? null,
+            ipAddress: clamp(n.ipAddress, L.ipAddress),
+            linkSpeedMbps: n.linkSpeedMbps ?? null,
+            isPrimary: n.isPrimary ?? false,
+          })),
+        });
+      }
+
+      const PERIPHERAL_KINDS = new Set(["usb_storage", "printer", "webcam", "other"]);
+      await tx.agentDevicePeripheral.deleteMany({ where: { deviceId: device.id } });
+      if (peripherals.length > 0) {
+        await tx.agentDevicePeripheral.createMany({
+          data: peripherals.map((p) => ({
+            deviceId: device.id,
+            kind: (PERIPHERAL_KINDS.has(p.kind ?? "") ? p.kind : "other") as "usb_storage" | "printer" | "webcam" | "other",
+            name: clamp(p.name, L.peripheralName),
+            hardwareId: clamp(p.hardwareId, L.peripheralHardwareId),
           })),
         });
       }
@@ -422,7 +527,13 @@ export async function POST(request: NextRequest) {
     });
 
     const flaggedCount = blacklistMatches.size + (edrInstalled ? 0 : 1) + (stalePatch ? 1 : 0);
-    return NextResponse.json({ success: true, flaggedCount, changesLogged: changes.length });
+    return NextResponse.json({
+      success: true,
+      flaggedCount,
+      changesLogged: changes.length,
+      latestVersion: AGENT_CURRENT_VERSION,
+      issuedSecret,
+    });
   } catch (e) {
     return NextResponse.json(
       { success: false, error: e instanceof Error ? e.message : "full-scan failed" },

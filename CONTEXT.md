@@ -18,6 +18,32 @@ _Avoid_: Transaction (that word belongs to consumable stock).
 A pin locating a real Asset at a point on a Floor of the network floor plan.
 _Avoid_: Pin, Marker, Node.
 
+**Computer Spec field** (CPU/RAM/VGA/Storage/Motherboard/PSU/Case/Cooler/Other):
+One summary attribute of a computer Asset, shown on its detail page. **BOM-tracked once, source of
+truth flips permanently to BOM**: as soon as a computer has ≥1 active BOM component of that type, the
+field becomes read-only, computed from the BOM (see **BOM Reconciliation Gate** below) — manual typing
+only remains possible for a type with zero active BOM components. A computer is never "half BOM, half
+manual" *per type*, though different types on the same machine can be in different states (e.g. CPU
+manual, RAM BOM-tracked). "Monitor" is excluded — see the Floor-plan section's note distinguishing it
+from `monitorInfo`.
+_Avoid_: assuming this field is always freely editable — check whether BOM tracks that type first.
+**Future integration, deliberately out of scope for now**: the telemetry Agent (`AgentDevice` /
+`AgentDeviceRamModule` etc., see `docs/adr` once written for that module) already collects per-stick
+RAM detail (slot, capacity, speed, manufacturer, part number, serial) that isn't wired into BOM or
+this field at all yet — a natural future source that could populate BOM more completely than manual
+entry (a full scan sees every stick at once, sidestepping the partial-entry risk the Reconciliation
+Gate exists for). Being designed in a separate session; do not assume it exists yet.
+
+**BOM Reconciliation Gate**:
+A one-time confirmation shown only when adding the *first* active BOM component of a given type to an
+Asset whose Computer Spec field for that type is already non-empty (manual value). Warns that BOM is
+about to become the sole source for that field, and that anything not entered as a BOM row won't count
+— giving the option to log a pre-existing untracked part before proceeding, or continue anyway. Exists
+because BOM has no way to know it's "incomplete" for a type on its own; without this gate, adding one
+new part could silently make an existing part invisible from the computed total (e.g. a machine with
+a manual "16GB RAM" note gets one new 16GB stick logged, and the total silently becomes "16GB" instead
+of the true 32GB). Fires once per type per Asset, never on later BOM edits to that type.
+
 ### Documents
 
 **ใบส่งมอบอุปกรณ์ (FM-IT-19)**:
@@ -34,8 +60,41 @@ is meant.
 ### Repairs
 
 **Repair Ticket**:
-An opened repair or claim job against an Asset, numbered `RP-<be-year>-####`. Has a status: open → in_progress → returned (or cancelled).
+An opened repair or claim job, numbered `RP-<be-year>-####`. Has a status: open → in_progress →
+returned (or cancelled). Has a **Route** (`type`: internal | repair | claim — who's doing the work
+and who's paying) and, once returned, a **Resolution** (see below). Targets *either* the whole Asset,
+*or* one specific BOM component of it (`assetComponentId` set) — never both at once; the target
+determines where it's returned from (see **Component Ticket** below), but Route and Resolution use
+the exact same vocabulary regardless of target.
 _Avoid_: Repair Request, Job.
+
+**Component Ticket**:
+A Repair Ticket whose `assetComponentId` is set — it's about one BOM part of the Asset (e.g. the SSD),
+not the whole machine. Its "return" action is `returnComponentFromRepair` (via the Asset's own BOM
+card), not `closeRepair` — the ticket detail page's "รับคืน" button routes there instead of closing
+the ticket directly. Opened either by the "ส่งซ่อม/เคลม" action on a BOM row (auto-linked from the
+start), or linked after the fact from the ticket's edit screen once a matching component exists — the
+Resolution vocabulary and the return button are identical between the two either way.
+
+**Resolution**:
+The physical outcome of a Repair Ticket once returned — orthogonal to Route (see **Repair Ticket**
+above): a claim and a paid repair can both end in the same Resolution. Exactly four values, the same
+for a whole-Asset ticket or a Component Ticket:
+- `repaired` — the original unit came back fixed, same S/N
+- `replaced` — a different physical unit was obtained (new S/N) — regardless of whether that came from
+  a warranty claim or a paid purchase (Route already answers that)
+- `unrepairable` — written off; nothing usable came back
+- `returned_unfixed` — the original unit came back as-is, not repaired (e.g. quote declined)
+_Avoid_: "claimed_replaced" (old enum value name — baked Route into the Resolution name; renamed to
+`replaced`). Do not read Resolution off `claimOutcome` — see below.
+
+**Claim Outcome**:
+The warranty claim's own approval status — `pending | approved | rejected` — tracked only for Route
+= claim, answering "did the vendor/manufacturer accept the claim," which is a different question from
+Resolution ("what physically happened to the unit"). Historically this field's values also duplicated
+Resolution (`replaced`/`repaired` stored here too); that overload is retired going forward, but old
+tickets may still carry those legacy values — harmless, not migrated (see the same “legacy values
+stay put” rule as **Branch Location**).
 
 **Repair Request**:
 A problem report submitted through the public intake form, numbered `RQ-YYYYMMDD-####`. It is *not* a Repair Ticket; a staff member may convert one into a Repair Ticket.
@@ -123,15 +182,54 @@ restart or affect the running counter. Replaces the earlier `AR-`/`RV-` + date-b
 _Avoid_: "request number"/"เลขที่คำขอ" alone without noting it IS the ISO document-control number,
 not a separate internal reference — there is only one number now.
 
+### Assets & movement (continued)
+
+**Branch**:
+The organizational unit an Asset belongs to (e.g. โรงพยาบาลซีเมดลีฟวิ่งแคร์, คลินิกสาขานวนคร) —
+what `Asset.siteId` conceptually points to. Every hospital-campus Asset belongs to the *same* Branch
+(`HOSPITAL`) regardless of which building it physically sits in; the building is recorded separately
+in `Asset.location` as free text (e.g. "อาคาร 115 ชั้น 3"), not via a Branch-per-building split.
+_Avoid_: Site (that term is reserved for the building concept below) — even though the underlying
+Prisma field/table is still literally named `Site`/`siteId` for now (see the "Site vs Branch" note
+below); when writing or talking about the domain, say Branch.
+
 ### Floor plan
 
 **Site**:
-A physical building on campus, identified by a numeric code (111, 115, 123).
-_Avoid_: Building (say Site).
+A physical building on campus, identified by a numeric code (111, 115, 123) — used only by the floor
+plan / IPAM / rack subsystems (`FloorPlan.siteId`, `Rack.siteId`). No longer what `Asset.siteId`
+means (see **Branch** above) even though both still read from the same `Site` Prisma model/table.
+_Avoid_: Building (say Site) — and avoid using a Site as if it were a Branch; a Branch may span
+multiple Sites (buildings), as โรงพยาบาลซีเมดลีฟวิ่งแคร์ spans buildings 111/115/123/PERFECT.
+
+**Site vs Branch (naming debt)**:
+Both concepts are currently backed by the same `Site` database table/Prisma model — there is no
+`kind`/`isBranch` column distinguishing them; code tells them apart via the `BUILDING_ONLY_SITE_CODES`
+constant (`src/lib/sites.ts`). This is acknowledged debt, not an oversight — see
+`docs/adr/0004-site-table-dual-meaning.md` for why it wasn't split into two tables/models right away.
 
 **Floor**:
 One level of a Site — a floor number, a name, and its drawn layout. Persisted as the `FloorPlan` record.
-_Avoid_: Level, Storey.
+_Avoid_: Level, Storey. _Avoid_ also: treating `FloorPlan`/`Floor`/`Room` as a general-purpose source
+of "what locations exist at this Site/Branch" — this subsystem was built solely for network/IPAM
+visualization (device placement, rack elevations, subnet-per-building views). A Branch's list of
+places assets can be recorded at (see **Branch Location** below) is deliberately a separate,
+independently-maintained list, even for the one Branch (HOSPITAL) whose buildings happen to also have
+Floors drawn for the network view. Do not derive one from the other.
+
+**Branch Location**:
+One entry in the admin-curated, per-Branch list of places an Asset can be recorded at (e.g. "อาคาร 115
+ชั้น 3" for โรงพยาบาลซีเมดลีฟวิ่งแคร์, "ห้องตรวจ 1" for คลินิกสาขานวนคร) — populates the "สถานที่"
+dropdown when adding/editing an Asset, filtered to the Asset's selected Branch. Maintained in Settings,
+independently of `FloorPlan`/`Floor` (see the _Avoid_ note on **Floor** above) — a Branch Location is
+just a label an admin typed in, not a drawn area. **Closed list** — unlike every other combobox in
+this system, `Asset.location` may only be set to an existing Branch Location; free typing is not
+allowed here going forward. **Legacy values** (an Asset's `location` text predating this feature,
+that doesn't match any seeded Branch Location) are left alone and stay readable/printable as-is, but
+*editing* that Asset requires picking a real Branch Location — the legacy text isn't itself an
+option. An admin can later **merge** a legacy value into a real Branch Location (same shape as
+`mergeVendors` in `src/lib/actions/vendor.ts` — reassign every Asset currently on that raw text to the
+chosen Branch Location); merging is the only sanctioned way a legacy value goes away.
 
 **Room**:
 A rectangular area drawn on a Floor (office, stair, lift, open space, void, or text label).

@@ -10,6 +10,7 @@ import { conditionHash } from "@/lib/alerts/ack-hash";
 import { OPEN_TICKET_WHERE } from "@/lib/repair-status";
 import { CONTRACT_EXPIRY_WINDOW_DAYS } from "@/lib/utils/alert-throttle";
 import { accessRequestKindLabel } from "@/lib/access-request-flow";
+import { getStaleOfflineDevices, getEdrMissingDevices, getRecentCriticalChanges, STALE_OFFLINE_DAYS } from "@/lib/agent-computers-query";
 
 export type AlertItem = {
   assetId?: string; name: string; sub: string; href: string; days?: number | null;
@@ -57,6 +58,9 @@ export type Alerts = {
   contractExpiring: AlertItem[]; // สัญญา/MA ใกล้หมด (60 วัน)
   componentWarranty: AlertItem[]; // ประกันชิ้นส่วนคอม (CPU/GPU/SSD…) ใกล้หมดใน 90 วัน
   overdueLoan: AlertItem[];   // ยืมอุปกรณ์ไปแล้วเลยกำหนดคืน
+  agentOffline: AlertItem[];  // เครื่อง Agent Computers เงียบหายเกิน STALE_OFFLINE_DAYS วัน
+  agentEdrMissing: AlertItem[]; // เครื่องที่ไม่พบ EDR
+  agentCriticalChange: AlertItem[]; // การเปลี่ยนแปลงระดับ critical ใน 24 ชม.ล่าสุด
   notInspected: number;       // ยังไม่ตรวจ PM ปีปัจจุบัน (นับ)
   urgentCount: number;        // สำหรับกระดิ่ง (≤30 วัน + ของหมด)
   suppressed: SuppressedAlert[]; // ที่ถูกรับทราบ/พักไว้ (ถูกตัดออกจาก 17 หมวดข้างบนแล้ว)
@@ -129,7 +133,7 @@ export async function getAlerts(): Promise<Alerts> {
   const todayEnd = new Date(); todayEnd.setHours(23, 59, 59, 999);
   const in60 = new Date(Date.now() + CONTRACT_EXPIRY_WINDOW_DAYS * 86400000);
 
-  const [warrantyRows, warrantyExpiredRows, upsRows, simRows, netSimRows, softwareRows, stockRows, noOwnerRows, overdueRepairRows, dueTodayRepairRows, pendingRequestRows, pmOverdueRows, pmDueTodayRows, ispRows, componentWarrantyRows, contractRows, activeCount, inspectedCount, overdueLoanRows, softwareRegisterRows, pendingAccessRequestRows] = await Promise.all([
+  const [warrantyRows, warrantyExpiredRows, upsRows, simRows, netSimRows, softwareRows, stockRows, noOwnerRows, overdueRepairRows, dueTodayRepairRows, pendingRequestRows, pmOverdueRows, pmDueTodayRows, ispRows, componentWarrantyRows, contractRows, activeCount, inspectedCount, overdueLoanRows, softwareRegisterRows, pendingAccessRequestRows, agentOfflineRows, agentEdrMissingRows, agentCriticalChangeRows] = await Promise.all([
     prisma.asset.findMany({
       where: { warrantyEnd: { gte: now, lte: in90 }, status: { in: ["active", "spare"] } },
       include: { category: { select: { nameTh: true } } },
@@ -249,6 +253,9 @@ export async function getAlerts(): Promise<Alerts> {
       select: { id: true, requestNo: true, kind: true, firstName: true, lastName: true, createdAt: true },
       orderBy: { createdAt: "desc" }, take: ALERT_QUERY_CAP.pendingAccessRequests,
     }),
+    getStaleOfflineDevices(),
+    getEdrMissingDevices(),
+    getRecentCriticalChanges(),
   ]);
 
   const warranty: AlertItem[] = warrantyRows.map((a) => ({
@@ -374,11 +381,27 @@ export async function getAlerts(): Promise<Alerts> {
 
   const notInspected = Math.max(0, activeCount - inspectedCount);
 
+  const agentOffline: AlertItem[] = agentOfflineRows.map((d) => ({
+    entityId: d.id, conditionParts: d.lastHeartbeatAt ? ymd(d.lastHeartbeatAt) : "never",
+    name: d.hostname,
+    sub: d.lastHeartbeatAt ? `heartbeat ล่าสุด ${daysTo(d.lastHeartbeatAt) * -1} วันก่อน` : `ไม่เคยรายงานเข้ามาเกิน ${STALE_OFFLINE_DAYS} วัน`,
+    href: `/agent-computers/${d.id}`, days: null,
+  }));
+  const agentEdrMissing: AlertItem[] = agentEdrMissingRows.map((d) => ({
+    entityId: d.id, conditionParts: "1",
+    name: d.hostname, sub: "ไม่พบ EDR ติดตั้งอยู่", href: `/agent-computers/${d.id}`, days: null,
+  }));
+  const agentCriticalChange: AlertItem[] = agentCriticalChangeRows.map((c) => ({
+    entityId: c.id, conditionParts: `${c.id}`,
+    name: c.hostname, sub: c.detail ?? "พบการเปลี่ยนแปลงระดับ critical", href: `/agent-computers/${c.deviceId}`, days: null,
+  }));
+
   // ตัดรายการที่ถูกรับทราบ/พักไว้ออกก่อนนับและก่อนส่งต่อทุก surface
   const { visible, suppressed } = await applyAcks({
     warranty, warrantyExpired, upsBattery, sim, software, softwareRegister, componentWarranty,
     ispContract, contractExpiring, lowStock, outOfStock, noOwner,
     overdueRepair, dueTodayRepair, pendingRequests, pendingAccessRequests, pmOverdue, pmDueToday, overdueLoan,
+    agentOffline, agentEdrMissing, agentCriticalChange,
   }, now);
 
   // เลขแดงบนกระดิ่ง = "ต้องลงมือวันนี้" เท่านั้น — กฎว่าหมวดไหนนับ/ไม่นับอยู่ที่ registry ที่เดียว

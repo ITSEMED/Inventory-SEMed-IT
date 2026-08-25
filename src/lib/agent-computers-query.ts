@@ -1,9 +1,13 @@
 import { prisma } from "@/lib/prisma";
 import type { AgentChangeKind, AgentChangeSeverity } from "@prisma/client";
 import { isStalePatch } from "@/lib/agent-computers/change-detection";
+import { AGENT_CURRENT_VERSION } from "@/lib/agent-computers/agent-script-template";
 
 /** ~2x heartbeat cadence (20-30 min) — code constant, not a DB column, so it can be tuned freely. */
 export const ONLINE_THRESHOLD_MINUTES = 45;
+
+/** ไม่มี heartbeat นานเกินนี้ถือว่า "หายไปนาน" (ต่างจาก offline ปกติที่ปิดเครื่องพักเดียว) — ใช้กับ alert/digest เท่านั้น */
+export const STALE_OFFLINE_DAYS = 3;
 
 export type AgentDeviceRow = {
   id: number;
@@ -23,6 +27,8 @@ export type AgentDeviceRow = {
   lastHeartbeatAt: Date | null;
   lastFullScanAt: Date | null;
   flagCount: number;
+  agentVersion: string | null;
+  agentOutdated: boolean;
 };
 
 function isOnline(lastHeartbeatAt: Date | null): boolean {
@@ -48,6 +54,7 @@ export async function getAgentDevices(): Promise<AgentDeviceRow[]> {
       lastPatchAt: true,
       lastHeartbeatAt: true,
       lastFullScanAt: true,
+      agentVersion: true,
       _count: { select: { flags: true } },
     },
     orderBy: { hostname: "asc" },
@@ -71,6 +78,8 @@ export async function getAgentDevices(): Promise<AgentDeviceRow[]> {
     lastHeartbeatAt: d.lastHeartbeatAt,
     lastFullScanAt: d.lastFullScanAt,
     flagCount: d._count.flags,
+    agentVersion: d.agentVersion,
+    agentOutdated: d.agentVersion != null && d.agentVersion !== AGENT_CURRENT_VERSION,
   }));
 }
 
@@ -83,13 +92,14 @@ export type AgentOverviewStats = {
   licenseNotGenuineCount: number;
   stalePatchCount: number;
   criticalChangesLast7d: number;
+  agentOutdatedCount: number;
 };
 
-/** สำหรับการ์ด "ต้องดำเนินการ" 6 อย่างบนหน้าภาพรวม */
+/** สำหรับการ์ด "ต้องดำเนินการ" บนหน้าภาพรวม */
 export async function getAgentOverviewStats(): Promise<AgentOverviewStats> {
   const [devices, blacklistedSoftwareCount, criticalChangesLast7d] = await Promise.all([
     prisma.agentDevice.findMany({
-      select: { lastHeartbeatAt: true, edrInstalled: true, osGenuine: true, officeGenuine: true, lastPatchAt: true },
+      select: { lastHeartbeatAt: true, edrInstalled: true, osGenuine: true, officeGenuine: true, lastPatchAt: true, agentVersion: true },
     }),
     prisma.agentDeviceFlag.count({ where: { kind: "blacklisted_software" } }),
     prisma.agentDeviceChange.count({
@@ -107,6 +117,7 @@ export async function getAgentOverviewStats(): Promise<AgentOverviewStats> {
     licenseNotGenuineCount: devices.filter((d) => d.osGenuine === false || d.officeGenuine === false).length,
     stalePatchCount: devices.filter((d) => isStalePatch(d.lastPatchAt)).length,
     criticalChangesLast7d,
+    agentOutdatedCount: devices.filter((d) => d.agentVersion != null && d.agentVersion !== AGENT_CURRENT_VERSION).length,
   };
 }
 
@@ -199,8 +210,48 @@ export async function getAgentDevice(id: number) {
       monitors: true,
       localAdmins: { orderBy: { name: "asc" } },
       autostarts: { orderBy: { name: "asc" } },
+      gpus: { orderBy: { isPrimary: "desc" } },
+      networkAdapters: { orderBy: { isPrimary: "desc" } },
+      peripherals: { orderBy: { kind: "asc" } },
+      asset: { select: { id: true, assetId: true, deviceName: true } },
     },
   });
   if (!device) return null;
   return { ...device, online: isOnline(device.lastHeartbeatAt) };
+}
+
+export type AgentStaleOfflineRow = { id: number; hostname: string; lastHeartbeatAt: Date | null };
+
+/** เครื่องที่ไม่มี heartbeat นานเกิน STALE_OFFLINE_DAYS วัน — สำหรับ alert registry (ต่างจาก isOnline ที่ใช้กับ dashboard สด) */
+export async function getStaleOfflineDevices(): Promise<AgentStaleOfflineRow[]> {
+  const cutoff = new Date(Date.now() - STALE_OFFLINE_DAYS * 24 * 60 * 60 * 1000);
+  return prisma.agentDevice.findMany({
+    where: { OR: [{ lastHeartbeatAt: null }, { lastHeartbeatAt: { lt: cutoff } }] },
+    select: { id: true, hostname: true, lastHeartbeatAt: true },
+    orderBy: { hostname: "asc" },
+  });
+}
+
+export type AgentEdrMissingRow = { id: number; hostname: string };
+
+export async function getEdrMissingDevices(): Promise<AgentEdrMissingRow[]> {
+  return prisma.agentDevice.findMany({
+    where: { edrInstalled: false },
+    select: { id: true, hostname: true },
+    orderBy: { hostname: "asc" },
+  });
+}
+
+export type AgentCriticalChangeRow = { id: number; deviceId: number; hostname: string; detail: string | null; createdAt: Date };
+
+/** สำหรับ alert/digest — ต่างจาก getAgentChanges (หน้าประวัติ 90 วัน) ตรงที่ดูแค่ 24 ชม.ล่าสุด กัน digest ซ้ำเดิมทุกวัน */
+export async function getRecentCriticalChanges(): Promise<AgentCriticalChangeRow[]> {
+  const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
+  const rows = await prisma.agentDeviceChange.findMany({
+    where: { severity: "critical", createdAt: { gte: since } },
+    include: { device: { select: { hostname: true } } },
+    orderBy: { createdAt: "desc" },
+    take: 100,
+  });
+  return rows.map((r) => ({ id: r.id, deviceId: r.deviceId, hostname: r.device.hostname, detail: r.detail, createdAt: r.createdAt }));
 }

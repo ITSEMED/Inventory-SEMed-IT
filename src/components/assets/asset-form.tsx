@@ -7,6 +7,8 @@ import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { Combobox } from "@/components/ui/combobox";
 import { assetFieldFlags } from "./asset-field-flags";
+import { listBranchLocations } from "@/lib/actions/branch-locations";
+import { listActiveComponentSpecFields } from "@/lib/actions/asset-components";
 import type { ResolvedFieldConfig } from "@/lib/actions/field-defs";
 
 export const DEVICE_TYPES = ["PC", "Notebook", "AIO", "Mini PC", "SERVER"];
@@ -55,8 +57,12 @@ export type AssetFormState = {
   numberLabel: string;
   // เครื่องพิมพ์ (14) — รุ่นตลับหมึกที่ใช้อยู่ (คนละอันกับประวัติเปลี่ยนหมึก)
   tonerCartridges: string;
-  // computer spec
-  cpu: string; ram: string; vga: string; deviceType: string; monitorInfo: string; osLicenseType: string;
+  // computer spec — cpu/ram/vga/storage/motherboard/psu/caseChassis/cooler/otherSpec sync จาก BOM
+  // อัตโนมัติทันทีที่มี AssetComponent active ของประเภทนั้น (ดู docs/adr/0007-bom-owns-spec-once-tracked.md)
+  // — field()/readOnlyField ด้านล่างเช็ค existingComponentTypes ตัดสินว่าช่องไหนแก้เองได้
+  cpu: string; ram: string; vga: string; storage: string; motherboard: string; psu: string;
+  caseChassis: string; cooler: string; otherSpec: string;
+  deviceType: string; monitorInfo: string; osLicenseType: string;
   anyDeskId: string; edrInstalled: boolean;
   // computer secrets (write-only)
   osProductKey: string; msProductKey: string; anyDeskPass: string; ubuntuPass: string; omId: string; omPass: string;
@@ -91,7 +97,8 @@ export const BLANK_ASSET_FORM: AssetFormState = {
   phoneNumber: "", imei: "", simPackage: "", simPackagePrice: "", simBillingCycle: "",
   numberLabel: "",
   tonerCartridges: "",
-  cpu: "", ram: "", vga: "", deviceType: "", monitorInfo: "", osLicenseType: "",
+  cpu: "", ram: "", vga: "", storage: "", motherboard: "", psu: "", caseChassis: "", cooler: "", otherSpec: "",
+  deviceType: "", monitorInfo: "", osLicenseType: "",
   anyDeskId: "", edrInstalled: false,
   osProductKey: "", msProductKey: "", anyDeskPass: "", ubuntuPass: "", omId: "", omPass: "",
   publicIp: "", dhcpRange: "", ispProvider: "", ispPackage: "", ispMonthlyPrice: "",
@@ -110,6 +117,7 @@ export function AssetForm({
   secretFlags,
   customFields,
   fieldConfig,
+  assetDbId,
 }: {
   mode: "add" | "edit";
   categoryCode: string;
@@ -120,11 +128,34 @@ export function AssetForm({
   secretFlags?: SecretFlags;
   customFields?: CustomFieldDef[];
   fieldConfig?: ResolvedFieldConfig;
+  /** Asset.id (numeric PK) — เฉพาะโหมดแก้ไข ใช้เช็คว่าช่องสเปคไหนควร read-only เพราะมี BOM
+   * active อยู่แล้ว (ดู docs/adr/0007-bom-owns-spec-once-tracked.md) โหมดเพิ่มไม่มี BOM มาก่อนอยู่แล้ว */
+  assetDbId?: number;
 }) {
   const { isComputer, isMobile, showIp, showLogin, showHik } = assetFieldFlags(categoryCode);
   const isRouter = ["10", "11", "13"].includes(categoryCode);
   const showScreen = SCREEN_CATS.includes(categoryCode);
   const hasNetSection = showIp || showLogin || showHik;
+
+  const [bomLockedFields, setBomLockedFields] = React.useState<Set<string>>(new Set());
+  React.useEffect(() => {
+    if (assetDbId == null) return;
+    let active = true;
+    listActiveComponentSpecFields(assetDbId).then((fields) => { if (active) setBomLockedFields(new Set(fields)); });
+    return () => { active = false; };
+  }, [assetDbId]);
+
+  // "สถานที่" เป็นดรอปดาวน์ปิดต่อสาขา (ดู docs/adr/0005-branch-location-closed-list.md) — โหลดใหม่ทุกครั้ง
+  // ที่เปลี่ยนสาขา ค่าเดิม (legacy ที่ไม่อยู่ในลิสต์ เช่นกรอกไว้ก่อนมีฟีเจอร์นี้) ยังโชว์ได้แต่เลือกซ้ำไม่ได้
+  const [branchLocations, setBranchLocations] = React.useState<{ id: number; label: string }[]>([]);
+  React.useEffect(() => {
+    const siteIdNum = value.siteId ? Number(value.siteId) : null;
+    if (siteIdNum == null) { setBranchLocations([]); return; }
+    let active = true;
+    listBranchLocations(siteIdNum).then((rows) => { if (active) setBranchLocations(rows); });
+    return () => { active = false; };
+  }, [value.siteId]);
+  const isLegacyLocation = value.location && !branchLocations.some((l) => l.label === value.location);
 
   const field = (label: string, k: keyof AssetFormState, type = "text") => (
     <div className="grid gap-1.5">
@@ -132,6 +163,20 @@ export function AssetForm({
       <Input type={type} value={(value[k] as string) ?? ""} onChange={(e) => set(k, e.target.value as AssetFormState[typeof k])} />
     </div>
   );
+  /** ช่องสเปคที่ sync จาก BOM ได้ (cpu/ram/vga/storage/...) — read-only ทันทีที่มี component active
+   * ประเภทนั้นอยู่ (ดู docs/adr/0007-bom-owns-spec-once-tracked.md) ไม่งั้นพิมพ์ได้ตามปกติ */
+  const specField = (label: string, k: keyof AssetFormState) => {
+    const locked = bomLockedFields.has(k as string);
+    return (
+      <div className="grid gap-1.5">
+        <Label>{label}</Label>
+        <Input value={(value[k] as string) ?? ""} readOnly={locked}
+          className={locked ? "cursor-not-allowed bg-muted/40 text-muted-foreground" : undefined}
+          onChange={(e) => !locked && set(k, e.target.value as AssetFormState[typeof k])} />
+        {locked && <p className="text-2xs text-muted-foreground">มาจากชิ้นส่วนใน BOM — แก้ที่การ์ด &quot;ชิ้นส่วนคอมพิวเตอร์&quot; แทน</p>}
+      </div>
+    );
+  };
   const combo = (label: string, k: keyof AssetFormState, options: string[], placeholder?: string) => (
     <div className="grid gap-1.5">
       <Label>{label}</Label>
@@ -151,7 +196,17 @@ export function AssetForm({
     { key: "brand", defaultLabel: "ยี่ห้อ", gate: true, node: (l) => combo(l, "brand", opts.brands) },
     { key: "series", defaultLabel: "รุ่น / Series", gate: true, node: (l) => combo(l, "series", opts.series) },
     { key: "serialNo", defaultLabel: "Serial No.", gate: true, node: (l) => field(l, "serialNo") },
-    { key: "location", defaultLabel: "สถานที่ตั้ง (รายละเอียด)", gate: true, node: (l) => combo(l, "location", opts.locations, "เช่น ห้องเซิร์ฟเวอร์ ชั้น 2 — ไม่ใช่สาขา") },
+    { key: "location", defaultLabel: "สถานที่", gate: true, node: (l) => (
+      <div className="grid gap-1.5">
+        <Label>{l}</Label>
+        <Select value={value.location} onChange={(e) => set("location", e.target.value)} disabled={!value.siteId}>
+          <option value="">— เลือกสถานที่ —</option>
+          {isLegacyLocation && <option value={value.location}>{value.location} (ค่าเดิม — ไม่อยู่ในลิสต์ปัจจุบัน)</option>}
+          {branchLocations.map((bl) => <option key={bl.id} value={bl.label}>{bl.label}</option>)}
+        </Select>
+        {!value.siteId && <p className="text-2xs text-muted-foreground">เลือกสาขาก่อนถึงจะเลือกสถานที่ได้</p>}
+      </div>
+    ) },
     { key: "dateAdded", defaultLabel: "วันที่เพิ่ม", gate: true, node: (l) => field(l, "dateAdded", "date") },
     { key: "warrantyEnd", defaultLabel: "ประกันหมด", gate: true, node: (l) => field(l, "warrantyEnd", "date") },
     { key: "warrantyAdvice", defaultLabel: "เลข Advice / เลขรับประกัน (ร้าน)", gate: true, node: (l) => field(l, "warrantyAdvice") },
@@ -222,9 +277,15 @@ export function AssetForm({
                 {value.deviceType && !DEVICE_TYPES.includes(value.deviceType) && <option value={value.deviceType}>{value.deviceType}</option>}
               </Select>
             </div>
-            {field("CPU", "cpu")}
-            {field("RAM", "ram")}
-            {field("VGA", "vga")}
+            {specField("CPU", "cpu")}
+            {specField("RAM", "ram")}
+            {specField("VGA", "vga")}
+            {specField("Storage/SSD", "storage")}
+            {specField("เมนบอร์ด", "motherboard")}
+            {specField("Power Supply", "psu")}
+            {specField("เคส", "caseChassis")}
+            {specField("ชุดระบายความร้อน", "cooler")}
+            {specField("ชิ้นส่วนอื่น", "otherSpec")}
             {field("จอ / ข้อความ", "monitorInfo")}
             <div className="grid gap-1.5">
               <Label>OS License</Label>

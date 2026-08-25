@@ -16,7 +16,6 @@ import { STATUS_MOVE, clearsOwner, type StatusValue, type MoveType } from "@/lib
 import { blockDeleteReason, type AssetHistoryCounts } from "@/lib/assets/delete-guard";
 import { closeRepair } from "./repairs";
 import { OPEN_TICKET_WHERE } from "@/lib/repair-status";
-import { BUILDING_ONLY_SITE_CODES } from "@/lib/sites";
 
 type ActionResult = { ok: boolean; error?: string };
 
@@ -438,7 +437,7 @@ export type AssetCreateData = {
 /** fallback เดิม (ก่อนมี dropdown เลือกสาขาตรงๆ) — ใช้เฉพาะตอนผู้เรียกไม่ได้ส่ง siteId มาเอง
  * (เช่น procurement-requests.ts ที่ยังไม่ได้ผูก dropdown)
  * เดิมเดาอาคาร 111/115/123 จากเลข 2 ตัวหน้าของ assetId แต่ตั้งแต่ 2569-08-24 อาคารพวกนี้ไม่ใช่
- * "สาขา" ให้เลือกอีกต่อไป (ย้าย Asset.siteId ไปรวมที่ site "HOSPITAL" หมดแล้ว — ดู BUILDING_ONLY_SITE_CODES)
+ * "สาขา" ให้เลือกอีกต่อไป (ย้าย Asset.siteId ไปรวมที่ site "HOSPITAL" หมดแล้ว — ดู SiteKind ใน schema.prisma)
  * เดาแม่นสุดที่ทำได้ตอนนี้คือส่งไป "HOSPITAL" เป็นค่าเริ่มต้น ไม่เดาอาคาร/คลินิกอื่นอีก */
 function siteCodeFromAssetId(_assetId: string): string {
   return "HOSPITAL";
@@ -1002,6 +1001,11 @@ export async function updateComputerSpec(input: {
   assetId: number; // Asset.id
   data: {
     deviceType?: string | null; cpu?: string | null; ram?: string | null; vga?: string | null;
+    // storage/motherboard/psu/caseChassis/cooler/otherSpec — sync จาก BOM อัตโนมัติถ้ามี component
+    // active ของประเภทนั้น (syncComponentSpec) แต่ยังเขียนตรงได้ปกติถ้าไม่มี BOM tracking เลย (ฟอร์ม
+    // ฝั่ง client ทำเป็น read-only เองแล้วตอนล็อก — ที่นี่ไม่ต้องเช็คซ้ำ ดู docs/adr/0007)
+    storage?: string | null; motherboard?: string | null; psu?: string | null; caseChassis?: string | null;
+    cooler?: string | null; otherSpec?: string | null;
     monitorInfo?: string | null; osLicenseType?: OsLicenseType | null; edrInstalled?: boolean; anyDeskId?: string | null;
     osProductKey?: string | null; msProductKey?: string | null; anyDeskPass?: string | null;
     ubuntuPass?: string | null; omId?: string | null; omPass?: string | null;
@@ -1016,6 +1020,8 @@ export async function updateComputerSpec(input: {
       where: { assetId: input.assetId },
       data: {
         deviceType: d.deviceType, cpu: d.cpu, ram: d.ram, vga: d.vga,
+        storage: d.storage, motherboard: d.motherboard, psu: d.psu, caseChassis: d.caseChassis,
+        cooler: d.cooler, otherSpec: d.otherSpec,
         monitorInfo: d.monitorInfo, osLicenseType: d.osLicenseType, edrInstalled: d.edrInstalled, anyDeskId: d.anyDeskId,
         osProductKey: enc(d.osProductKey), msProductKey: enc(d.msProductKey),
         anyDeskPass: enc(d.anyDeskPass), ubuntuPass: enc(d.ubuntuPass),
@@ -1237,8 +1243,8 @@ export async function getAssetFieldOptions(categoryCode: string): Promise<{
     prisma.asset.findMany({ where: { location: { not: null } }, distinct: ["location"], select: { location: true }, orderBy: { location: "asc" } }),
     // ผู้ให้บริการเน็ต (AssetNetworkDetail.ispProvider) — ดึงข้ามทุกหมวดเหมือน location เพราะค่ายซ้ำกันได้ทุกหมวดเครือข่าย
     prisma.assetNetworkDetail.findMany({ where: { ispProvider: { not: null } }, distinct: ["ispProvider"], select: { ispProvider: true }, orderBy: { ispProvider: "asc" } }),
-    // ไม่รวม site ที่เป็น "อาคาร" ล้วนๆ (111/115/123/PERFECT) — ใช้เฉพาะผังชั้น/IPAM ไม่ใช่สาขาให้เลือก (ดู BUILDING_ONLY_SITE_CODES)
-    prisma.site.findMany({ where: { code: { notIn: BUILDING_ONLY_SITE_CODES } }, select: { id: true, code: true, name: true }, orderBy: { name: "asc" } }),
+    // ไม่รวม site ที่เป็น "อาคาร" ล้วนๆ — ใช้เฉพาะผังชั้น/IPAM ไม่ใช่สาขาให้เลือก (ดู SiteKind ใน schema.prisma)
+    prisma.site.findMany({ where: { kind: "branch" }, select: { id: true, code: true, name: true }, orderBy: { name: "asc" } }),
   ]);
   const clean = (arr: (string | null)[]) => arr.map((v) => (v ?? "").trim()).filter(Boolean);
   return {

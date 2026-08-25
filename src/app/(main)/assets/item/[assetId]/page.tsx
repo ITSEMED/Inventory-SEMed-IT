@@ -241,8 +241,11 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
     getActiveEmployees(),
     getAssetCategories(),
     getItEmployees(),
-    // กรองตามอาคารของเครื่องนี้ตั้งแต่ใน SQL (เดิมดึงห้องทั้งองค์กรมาแล้วกรองด้วย JS)
-    getRoomsForSite(head.siteId),
+    // เดิมกรองตามอาคารของเครื่องนี้ (Asset.siteId === FloorPlan.siteId) แต่ตั้งแต่ 2569-08-25
+    // Asset.siteId หมายถึงสาขาแล้ว ไม่ใช่อาคาร (คนละ ID space กับ FloorPlan.siteId) กรองแบบเดิม
+    // จะเหลือ 0 ห้องเสมอ — ดึงห้องทั้งหมดมาแทน แล้วกรองเฉพาะสาขานี้ในตัว allRooms.filter ด้านล่าง
+    // (ป้ายห้องมีชื่ออาคารกำกับอยู่แล้ว เช่น "อาคาร 115 · บัญชี" แยกจากกันได้โดยไม่ต้องกรองซ้ำ)
+    getRoomsForSite(null),
   ]);
 
   if (!asset) notFound();
@@ -251,10 +254,10 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
   // เบิก/คืน/แก้ไขที่คีย์ผิด กันพิมพ์ "คลัง IT"/"ห้อง Server" ซ้ำมือทุกครั้ง (เดียวกับที่ asset-form.tsx ใช้)
   const assetLocations = (await getAssetFieldOptions(asset.category.code)).locations;
 
-  // เครื่องที่ระบุอาคารไว้แล้ว → เหลือเฉพาะห้องในอาคารนั้น (ห้อง "บัญชี" ของ 111 กับ 115 คนละห้อง)
-  // เครื่องที่ยังไม่ระบุอาคาร → แสดงทุกห้อง ไม่งั้นจะเลือกอะไรไม่ได้เลย
+  // เดิมกรองเหลือเฉพาะห้องในอาคารเดียวกับ Asset.siteId แต่ตั้งแต่ 2569-08-25 siteId ของ Asset
+  // หมายถึงสาขาแล้ว ไม่ใช่อาคาร (ดู getRoomsForSite ด้านบน) — เลิกกรองตามอาคาร โชว์ทุกห้องของทุกอาคาร
+  // แทน ป้ายห้องมีชื่ออาคารกำกับอยู่แล้ว (เช่น "อาคาร 115 · บัญชี") แยกจากกันได้โดยไม่ต้องกรองซ้ำ
   const roomOptions = allRooms
-    .filter((r) => asset.siteId == null || r.floorPlan.siteId === asset.siteId)
     .map((r) => ({
       id: r.id,
       label: `${r.floorPlan.name} · ${r.label ?? "(ไม่ตั้งชื่อ)"}`,
@@ -428,7 +431,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
   ];
   const secondaryFields: InfoFieldItem[] = [
     { key: "itemType", label: "ประเภท", value: asset.itemType, empty: !asset.itemType },
-    { key: "site", label: "สาขา / อาคาร", value: asset.site?.name, empty: !asset.site },
+    { key: "site", label: "สาขา", value: asset.site?.name, empty: !asset.site },
     { key: "price", label: "ราคา", value: asset.purchasePrice ? formatCurrency(Number(asset.purchasePrice)) : null, empty: !asset.purchasePrice },
     { key: "vendor", label: "ผู้ขาย", value: asset.vendor?.name, empty: !asset.vendor },
     { key: "acquisition", label: "วิธีได้มา", value: asset.acquisitionSource ? ACQUISITION_TH[asset.acquisitionSource] : null, empty: !asset.acquisitionSource },
@@ -458,6 +461,8 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
               vendorName: asset.vendor?.name ?? "", status: asset.status,
               acquisitionSource: asset.acquisitionSource ?? "purchase", screenSize: asset.screenSize ?? "",
               deviceType: spec?.deviceType ?? "", cpu: spec?.cpu ?? "", ram: spec?.ram ?? "", vga: spec?.vga ?? "",
+              storage: spec?.storage ?? "", motherboard: spec?.motherboard ?? "", psu: spec?.psu ?? "",
+              caseChassis: spec?.caseChassis ?? "", cooler: spec?.cooler ?? "", otherSpec: spec?.otherSpec ?? "",
               monitorInfo: spec?.monitorInfo ?? "", osLicenseType: spec?.osLicenseType ?? "",
               edrInstalled: spec?.edrInstalled ?? false,
             }} />
@@ -474,6 +479,8 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
               warrantyAdvice: asset.warrantyAdvice ?? null,
               screenSize: asset.screenSize ?? null,
               cpu: spec?.cpu, ram: spec?.ram, vga: spec?.vga, deviceType: spec?.deviceType, edrInstalled: spec?.edrInstalled,
+              storage: spec?.storage, motherboard: spec?.motherboard, psu: spec?.psu,
+              caseChassis: spec?.caseChassis, cooler: spec?.cooler, otherSpec: spec?.otherSpec,
               monitorInfo: spec?.monitorInfo ?? null, osLicenseType: spec?.osLicenseType ?? null,
               anyDeskId: spec?.anyDeskId ?? null,
               hasOsProductKey: !!spec?.osProductKey, hasMsProductKey: !!spec?.msProductKey,
@@ -716,6 +723,14 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
                 <Field label="CPU" value={spec.cpu} />
                 <Field label="RAM" value={spec.ram} />
                 <Field label="VGA" value={spec.vga} />
+                {/* storage/motherboard/psu/caseChassis/cooler/otherSpec sync มาจาก BOM ที่ active เท่านั้น
+                    (ดู syncComponentSpec) — ซ่อนไว้ถ้าไม่มีค่า กันหน้ารกสำหรับเครื่องที่ไม่ได้ track BOM */}
+                {spec.storage && <Field label="Storage/SSD" value={spec.storage} />}
+                {spec.motherboard && <Field label="เมนบอร์ด" value={spec.motherboard} />}
+                {spec.psu && <Field label="Power Supply" value={spec.psu} />}
+                {spec.caseChassis && <Field label="เคส" value={spec.caseChassis} />}
+                {spec.cooler && <Field label="ชุดระบายความร้อน" value={spec.cooler} />}
+                {spec.otherSpec && <Field label="ชิ้นส่วนอื่น" value={spec.otherSpec} />}
                 <Field label="จอ (ข้อความ)" value={spec.monitorInfo} />
                 <Field label="OS License" value={spec.osLicenseType} />
                 <Field label="EDR" value={spec.edrInstalled ? "ติดตั้งแล้ว" : "ยังไม่ติดตั้ง"} />
@@ -993,6 +1008,14 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
                 replacedBySerial: c.replacedBy?.serialNo ?? null,
               })) satisfies ComponentRow[]}
               vendors={vendors}
+              // BOM Reconciliation Gate (ดู docs/adr/0007-bom-owns-spec-once-tracked.md) — ต้องรู้ค่า
+              // สเปคเครื่องปัจจุบันตอนเพิ่ม component ตัวแรกของประเภทนั้น เพื่อเตือนก่อนที่ค่านี้จะถูก
+              // sync ทับแบบไม่รู้ตัว
+              computerSpec={{
+                cpu: spec?.cpu ?? null, ram: spec?.ram ?? null, vga: spec?.vga ?? null,
+                storage: spec?.storage ?? null, motherboard: spec?.motherboard ?? null, psu: spec?.psu ?? null,
+                caseChassis: spec?.caseChassis ?? null, cooler: spec?.cooler ?? null, otherSpec: spec?.otherSpec ?? null,
+              }}
             />
           </Card>
         )}

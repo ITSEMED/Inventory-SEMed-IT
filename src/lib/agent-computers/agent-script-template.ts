@@ -4,6 +4,10 @@ export type AgentScriptConfig = {
   agentVersion: string;
 };
 
+/** เวอร์ชันปัจจุบันของ agent — ใช้ทั้งตอน generate สคริปต์ใหม่และตอนตอบ heartbeat/full-scan
+ *  ว่ามีเวอร์ชันใหม่กว่าไหม (สำหรับ self-update และการ์ด "agent เวอร์ชันเก่า" บน dashboard) */
+export const AGENT_CURRENT_VERSION = "1.3.0";
+
 /** ชื่อไฟล์ .ps1 ที่ install.bat คาดว่าจะอยู่โฟลเดอร์เดียวกัน — ต้อง sync กับชื่อไฟล์ตอน zip */
 export const AGENT_SCRIPT_FILENAME = "agent-computers-install.ps1";
 
@@ -77,6 +81,7 @@ $AgentVersion  = "${agentVersion}"
 
 $DataDir       = "C:\\ProgramData\\AgentComputers"
 $DeviceIdFile  = Join-Path $DataDir "device-uid.txt"
+$DeviceSecretFile = Join-Path $DataDir "device-secret.txt"
 $LogFile       = Join-Path $DataDir "agent.log"
 $ScriptPath    = Join-Path $DataDir "${AGENT_SCRIPT_FILENAME}"
 $UninstallKey  = "HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\SEMedAgentComputers"
@@ -117,12 +122,53 @@ function Get-FirstIPv4 {
   } catch { return $null }
 }
 
+# After auth succeeds via the shared secret, the server issues a per-device token back in the
+# response (deviceSecret) - saved here and used instead of SharedSecret from then on. Server still
+# accepts SharedSecret too (dual-support) in case this file is lost or the machine gets reset.
+function Get-EffectiveSecret {
+  if (Test-Path $DeviceSecretFile) {
+    $s = (Get-Content $DeviceSecretFile -Raw).Trim()
+    if ($s) { return $s }
+  }
+  return $SharedSecret
+}
+
+function Save-DeviceSecret([string]$Secret) {
+  if ([string]::IsNullOrWhiteSpace($Secret)) { return }
+  Set-Content -Path $DeviceSecretFile -Value $Secret -NoNewline
+  Write-AgentLog "upgraded to per-device auth token"
+}
+
+# Fetches the latest script and overwrites the file the Scheduled Task points at - no need to
+# stop/re-register the task since the arguments (-Mode heartbeat/fullscan) stay the same; the next
+# scheduled run just loads the new code. Safe to overwrite the file that is currently running because
+# PowerShell reads the whole script into memory before executing it.
+function Invoke-SelfUpdate([string]$LatestVersion) {
+  try {
+    $secret = Get-EffectiveSecret
+    $uid = Get-DeviceUid
+    $uri = "$ServerUrl/api/agent/latest-script?deviceUid=$([uri]::EscapeDataString($uid))"
+    $headers = @{ Authorization = "Bearer $secret" }
+    $content = Invoke-RestMethod -Uri $uri -Method Get -Headers $headers
+    if ($content) {
+      Set-Content -Path $ScriptPath -Value $content -Encoding UTF8
+      Write-AgentLog "self-update to $LatestVersion staged, takes effect next scheduled run"
+    }
+  } catch {
+    Write-AgentLog "self-update failed: $($_.Exception.Message)"
+  }
+}
+
 function Invoke-AgentPost([string]$Path, $Payload) {
   $uri = "$ServerUrl/api/agent/$Path"
   $json = $Payload | ConvertTo-Json -Depth 8
   $bytes = [System.Text.Encoding]::UTF8.GetBytes($json)
-  $headers = @{ Authorization = "Bearer $SharedSecret" }
-  Invoke-RestMethod -Uri $uri -Method Post -Headers $headers -ContentType "application/json; charset=utf-8" -Body $bytes | Out-Null
+  $secret = Get-EffectiveSecret
+  $headers = @{ Authorization = "Bearer $secret" }
+  $response = Invoke-RestMethod -Uri $uri -Method Post -Headers $headers -ContentType "application/json; charset=utf-8" -Body $bytes
+  if ($response.issuedSecret) { Save-DeviceSecret $response.issuedSecret }
+  if ($response.latestVersion -and $response.latestVersion -ne $AgentVersion) { Invoke-SelfUpdate $response.latestVersion }
+  return $response
 }
 
 function Send-Heartbeat {
@@ -132,7 +178,7 @@ function Send-Heartbeat {
     ipAddress    = Get-FirstIPv4
     agentVersion = $AgentVersion
   }
-  Invoke-AgentPost -Path "heartbeat" -Payload $payload
+  Invoke-AgentPost -Path "heartbeat" -Payload $payload | Out-Null
   Write-AgentLog "heartbeat sent"
 }
 
@@ -260,6 +306,114 @@ function Get-NetworkAdapterInfo {
   return $result
 }
 
+function Get-Gpus {
+  $gpus = @()
+  try {
+    Get-CimInstance Win32_VideoController -ErrorAction Stop | ForEach-Object {
+      # active = the one actually rendering right now (has a current resolution), as opposed to a
+      # GPU that exists in the machine but isn't in use.
+      $active = [bool]($_.CurrentHorizontalResolution -gt 0)
+      $gpus += @{
+        name = $_.Name
+        brand = Get-GpuBrand $_.PNPDeviceID
+        # AdapterRAM misreports on some cards with >4GB VRAM (32-bit overflow, a known WMI quirk) - use as-is
+        vramMb = if ($_.AdapterRAM) { [math]::Round($_.AdapterRAM / 1MB) } else { $null }
+        driverVersion = $_.DriverVersion
+        driverDate = Format-IsoDate $_.DriverDate
+        videoProcessor = $_.VideoProcessor
+        isPrimary = $active
+      }
+    }
+    if (@($gpus | Where-Object { $_.isPrimary }).Count -eq 0 -and $gpus.Count -gt 0) { $gpus[0].isPrimary = $true }
+  } catch {}
+  return $gpus
+}
+
+function Get-NetworkAdapters {
+  $result = @()
+  try {
+    $primaryIp = Get-FirstIPv4
+    Get-CimInstance Win32_NetworkAdapterConfiguration -Filter "IPEnabled=TRUE" -ErrorAction Stop | ForEach-Object {
+      $cfg = $_
+      $phys = Get-CimInstance Win32_NetworkAdapter -Filter "Index=$($cfg.Index)" -ErrorAction SilentlyContinue
+      if (-not $phys -or -not $phys.MACAddress) { return }
+      $ip = if ($cfg.IPAddress) { $cfg.IPAddress | Where-Object { $_ -match '\.' } | Select-Object -First 1 } else { $null }
+      $result += @{
+        name = $phys.Name
+        macAddress = $phys.MACAddress
+        adapterType = if ($phys.Name -match 'Wi-?Fi|Wireless|802\.11') { "Wireless" } elseif ($phys.AdapterTypeId -eq 0) { "Ethernet" } else { $phys.AdapterType }
+        dhcpEnabled = $cfg.DHCPEnabled
+        ipAddress = $ip
+        linkSpeedMbps = if ($phys.Speed) { [math]::Round($phys.Speed / 1000000) } else { $null }
+        isPrimary = ($ip -and $ip -eq $primaryIp)
+      }
+    }
+  } catch {}
+  return $result
+}
+
+# SMART-adjacent counters (root\Microsoft\Windows\Storage) - not every disk/controller reports these
+# (driver/controller dependent), null on failure rather than a fake zero.
+function Get-DiskReliabilityMap {
+  $map = @{}
+  try {
+    Get-CimInstance -Namespace "root\\Microsoft\\Windows\\Storage" -ClassName MSFT_PhysicalDisk -ErrorAction Stop | ForEach-Object {
+      $serial = Get-CleanSerial $_.SerialNumber
+      if (-not $serial) { return }
+      $counters = $null
+      try { $counters = $_ | Get-StorageReliabilityCounter -ErrorAction Stop } catch {}
+      $map[$serial] = @{
+        temperatureC = if ($counters -and $counters.Temperature) { $counters.Temperature } else { $null }
+        powerOnHours = if ($counters -and $counters.PowerOnHours) { $counters.PowerOnHours } else { $null }
+        wearLevelPercent = if ($counters -and $counters.Wear) { $counters.Wear } else { $null }
+      }
+    }
+  } catch {}
+  return $map
+}
+
+function Get-PartitionStyleMap {
+  $map = @{}
+  try {
+    Get-Disk -ErrorAction Stop | ForEach-Object {
+      $serial = Get-CleanSerial $_.SerialNumber
+      if ($serial) { $map[$serial] = $_.PartitionStyle.ToString() }
+    }
+  } catch {}
+  return $map
+}
+
+# root\SecurityCenter2 is what Windows Security itself uses to track ANY registered AV/EDR product
+# (not just Defender) - more reliable than inferring EDR presence from the installed-software list alone.
+function Get-SecurityCenterAvNames {
+  try {
+    $names = Get-CimInstance -Namespace "root\\SecurityCenter2" -ClassName AntiVirusProduct -ErrorAction Stop |
+      ForEach-Object { $_.displayName } | Where-Object { $_ }
+    if ($names) { return ($names -join ", ") }
+  } catch {}
+  return $null
+}
+
+# USB storage detection is best-effort: WMI has no single clean "USB storage device" class, so this
+# filters PNPClass=USB down to entries whose PNPDeviceID starts with USB\ and excludes hub/controller noise.
+function Get-Peripherals {
+  $items = @()
+  try {
+    Get-CimInstance Win32_PnPEntity -Filter "PNPClass='USB'" -ErrorAction Stop |
+      Where-Object { $_.PNPDeviceID -match '^USB' -and $_.Name -and $_.Name -notmatch '(Hub|Root Hub|Host Controller)' } |
+      ForEach-Object { $items += @{ kind = "usb_storage"; name = $_.Name; hardwareId = $_.PNPDeviceID } }
+  } catch {}
+  try {
+    Get-CimInstance Win32_PnPEntity -Filter "PNPClass='Image'" -ErrorAction Stop |
+      ForEach-Object { $items += @{ kind = "webcam"; name = $_.Name; hardwareId = $_.PNPDeviceID } }
+  } catch {}
+  try {
+    Get-CimInstance Win32_Printer -ErrorAction Stop | Where-Object { -not $_.Network } |
+      ForEach-Object { $items += @{ kind = "printer"; name = $_.Name; hardwareId = $_.PortName } }
+  } catch {}
+  return $items
+}
+
 function Get-TpmInfo {
   $result = @{ present = $false; version = $null; enabled = $null }
   try {
@@ -382,9 +536,10 @@ function Send-FullScan {
 
   # -- CPU / GPU --
   $cpuInfo = Get-CimInstance Win32_Processor | Select-Object -First 1
-  $gpuInfo = Get-CimInstance Win32_VideoController | Select-Object -First 1
-  $gpuName = $gpuInfo.Name
-  $gpuBrand = Get-GpuBrand $gpuInfo.PNPDeviceID
+  $gpus = Get-Gpus
+  $primaryGpu = $gpus | Where-Object { $_.isPrimary } | Select-Object -First 1
+  $gpuName = if ($primaryGpu) { $primaryGpu.name } else { $null }
+  $gpuBrand = if ($primaryGpu) { $primaryGpu.brand } else { $null }
 
   # -- RAM --
   $ramSticks = Get-CimInstance Win32_PhysicalMemory
@@ -396,15 +551,27 @@ function Send-FullScan {
       serialNo = Get-CleanSerial $_.SerialNumber
     }
   }
+  $ramSlotsTotal = $null
+  try {
+    $memArray = Get-CimInstance Win32_PhysicalMemoryArray -ErrorAction Stop | Select-Object -First 1
+    if ($memArray -and $memArray.MemoryDevices) { $ramSlotsTotal = [int]$memArray.MemoryDevices }
+  } catch {}
 
-  # -- Disks (+ SMART health from MSFT_PhysicalDisk, matched by serial) --
+  # -- Disks (+ SMART health from MSFT_PhysicalDisk, reliability counters, partition style) --
   $diskHealth = Get-DiskHealthMap
+  $diskReliability = Get-DiskReliabilityMap
+  $partitionStyles = Get-PartitionStyleMap
   $disks = Get-CimInstance Win32_DiskDrive | ForEach-Object {
     $serial = Get-CleanSerial $_.SerialNumber
+    $rel = if ($serial -and $diskReliability.ContainsKey($serial)) { $diskReliability[$serial] } else { $null }
     @{
       model = $_.Model; serialNo = $serial; sizeGb = [math]::Round($_.Size / 1GB)
       mediaType = $_.MediaType; interfaceType = $_.InterfaceType; firmware = $_.FirmwareRevision
       healthStatus = if ($serial -and $diskHealth.ContainsKey($serial)) { $diskHealth[$serial] } else { $null }
+      partitionStyle = if ($serial -and $partitionStyles.ContainsKey($serial)) { $partitionStyles[$serial] } else { $null }
+      temperatureC = if ($rel) { $rel.temperatureC } else { $null }
+      powerOnHours = if ($rel) { $rel.powerOnHours } else { $null }
+      wearLevelPercent = if ($rel) { $rel.wearLevelPercent } else { $null }
     }
   }
 
@@ -433,17 +600,21 @@ function Send-FullScan {
   # -- chassis / battery / network / security / monitors / local admins / autostart --
   $enclosure = Get-CimInstance Win32_SystemEnclosure -ErrorAction SilentlyContinue
   $chassisType = Get-ChassisType $enclosure.ChassisTypes
+  $chassisSerial = if ($enclosure) { Get-CleanSerial $enclosure.SerialNumber } else { $null }
   $battery = Get-BatteryInfo
   $netInfo = Get-NetworkAdapterInfo
+  $networkAdapters = Get-NetworkAdapters
   $tpm = Get-TpmInfo
   $secureBoot = Get-SecureBootStatus
   $bitlocker = Get-BitlockerStatus
   $defender = Get-DefenderStatus
   $firewall = Get-FirewallStatus
+  $securityCenterAvNames = Get-SecurityCenterAvNames
   $pendingReboot = Get-PendingRebootStatus
   $monitors = Get-Monitors
   $localAdmins = Get-LocalAdmins
   $autostarts = Get-AutostartEntries
+  $peripherals = Get-Peripherals
 
   $payload = @{
     deviceUid    = Get-DeviceUid
@@ -454,8 +625,14 @@ function Send-FullScan {
       manufacturer = $cs.Manufacturer; model = $cs.Model
       serialNo = Get-CleanSerial $bios.SerialNumber
       baseboard = $board.Product; baseboardSerial = Get-CleanSerial $board.SerialNumber
+      mainboardManufacturer = $board.Manufacturer
       biosVersion = $bios.SMBIOSBIOSVersion; biosDate = Format-IsoDate $bios.ReleaseDate
+      biosManufacturer = $bios.Manufacturer
+      chassisSerial = $chassisSerial
     }
+    loggedOnUser = $cs.UserName
+    domain       = $cs.Domain
+    partOfDomain = [bool]$cs.PartOfDomain
     os = @{
       name = $os.Caption; build = $os.BuildNumber; ubr = $verInfo.UBR; release = $verInfo.DisplayVersion
       installedAt = Format-IsoDate $os.InstallDate
@@ -473,11 +650,15 @@ function Send-FullScan {
     }
     gpuName      = $gpuName
     gpuBrand     = $gpuBrand
+    gpus         = @($gpus)
     ramTotalMb   = $ramTotalMb
     ramSlotsUsed = @($ramSticks).Count
+    ramSlotsTotal = $ramSlotsTotal
     disks        = @($disks)
     ramModules   = @($ramModules)
     volumes      = @($volumes)
+    networkAdapters = @($networkAdapters)
+    peripherals     = @($peripherals)
     patches      = @($patches)
     lastPatchKb  = if ($lastPatchRaw) { $lastPatchRaw.HotFixID } else { $null }
     lastPatchAt  = if ($lastPatchRaw) { Format-IsoDate $lastPatchRaw.InstalledOn } else { $null }
@@ -496,14 +677,15 @@ function Send-FullScan {
     defenderEnabled     = $defender.enabled
     defenderUpToDate    = $defender.upToDate
     firewallEnabled     = $firewall
+    securityCenterAvNames = $securityCenterAvNames
     lastBootAt          = Format-IsoDate $os.LastBootUpTime
     pendingReboot       = $pendingReboot
     monitors            = @($monitors)
     localAdmins         = @($localAdmins)
     autostarts          = @($autostarts)
   }
-  Invoke-AgentPost -Path "full-scan" -Payload $payload
-  Write-AgentLog "full-scan sent ($($software.Count) software rows, $($patches.Count) patches)"
+  Invoke-AgentPost -Path "full-scan" -Payload $payload | Out-Null
+  Write-AgentLog "full-scan sent ($($software.Count) software rows, $($patches.Count) patches, $($gpus.Count) gpu, $($networkAdapters.Count) nic, $($peripherals.Count) peripherals)"
 }
 
 function Add-UninstallEntry {

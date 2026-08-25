@@ -1,12 +1,12 @@
 export const dynamic = "force-dynamic";
 import { PageShell } from "@/components/layout/page-shell";
 import { AgentSubnav } from "@/components/layout/module-subnavs";
-import { requireAuth } from "@/lib/actions/_session";
+import { requireCap } from "@/lib/actions/_session";
 import { getAgentChanges } from "@/lib/agent-computers-query";
 import { AgentChangesTable } from "@/components/agent-computers/agent-changes-table";
 
 export default async function AgentChangesPage() {
-  await requireAuth();
+  await requireCap("agent:read");
   const changes = await getAgentChanges({ days: 90 });
 
   return (

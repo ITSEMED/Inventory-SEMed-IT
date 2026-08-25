@@ -45,7 +45,7 @@ export default async function DeliveryPrintPage({ params }: { params: Promise<{ 
           { label: "Serial No.", value: asset.serialNo ?? "-" },
           { label: "สถานที่ติดตั้ง", value: asset.location ?? "-" },
           { label: "แผนก", value: asset.department?.name ?? "-" },
-          { label: "อาคาร / Site", value: asset.site?.name ?? "-" },
+          { label: "สาขา", value: asset.site?.name ?? "-" },
           { label: "ผู้รับมอบ", value: asset.assignedEmployee ? `${asset.assignedEmployee.fullName}${asset.assignedEmployee.employeeCode ? ` (${asset.assignedEmployee.employeeCode})` : ""}` : "-" },
           { label: "ประกันหมดอายุ", value: formatDateTH(asset.warrantyEnd) },
         ],

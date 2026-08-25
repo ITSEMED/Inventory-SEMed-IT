@@ -1,0 +1,105 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { prisma } from "@/lib/prisma";
+import { requireCap, requireStaff } from "./_session";
+
+type ActionResult = { success: boolean; error?: string };
+
+/**
+ * ตัวเลือกในดรอปดาวน์ "สถานที่" ตอนเพิ่ม/แก้ไขอุปกรณ์ — ปิด ไม่ให้พิมพ์อิสระอีกต่อไป
+ * (ดู docs/adr/0005-branch-location-closed-list.md) กรองตามสาขา (branchId = Asset.siteId ที่เลือก)
+ */
+export async function listBranchLocations(branchId: number): Promise<{ id: number; label: string }[]> {
+  await requireStaff();
+  return prisma.branchLocation.findMany({
+    where: { branchId },
+    select: { id: true, label: true },
+    orderBy: { label: "asc" },
+  });
+}
+
+export async function addBranchLocation(branchId: number, label: string): Promise<ActionResult> {
+  try {
+    await requireCap("masterdata:write");
+    const trimmed = label.trim();
+    if (!trimmed) return { success: false, error: "ต้องระบุชื่อสถานที่" };
+    const dup = await prisma.branchLocation.findFirst({ where: { branchId, label: { equals: trimmed, mode: "insensitive" } } });
+    if (dup) return { success: false, error: `มี "${trimmed}" อยู่แล้ว` };
+    await prisma.branchLocation.create({ data: { branchId, label: trimmed } });
+    revalidateBranchLocations();
+    return { success: true };
+  } catch (e) { return { success: false, error: (e as Error).message }; }
+}
+
+export async function renameBranchLocation(id: number, label: string): Promise<ActionResult> {
+  try {
+    await requireCap("masterdata:write");
+    const trimmed = label.trim();
+    if (!trimmed) return { success: false, error: "ต้องระบุชื่อสถานที่" };
+    const row = await prisma.branchLocation.findUnique({ where: { id }, select: { branchId: true, label: true } });
+    if (!row) return { success: false, error: "ไม่พบสถานที่นี้" };
+    // เปลี่ยนชื่อจริง = ต้องอัปเดต Asset.location ทุกชิ้นที่อ้างชื่อเดิมด้วย ไม่งั้นชื่อหลุดไม่ตรงกับลิสต์
+    await prisma.$transaction([
+      prisma.branchLocation.update({ where: { id }, data: { label: trimmed } }),
+      prisma.asset.updateMany({ where: { siteId: row.branchId, location: row.label }, data: { location: trimmed } }),
+    ]);
+    revalidateBranchLocations();
+    return { success: true };
+  } catch (e) { return { success: false, error: (e as Error).message }; }
+}
+
+export async function deleteBranchLocation(id: number): Promise<ActionResult> {
+  try {
+    await requireCap("masterdata:write");
+    const row = await prisma.branchLocation.findUnique({ where: { id }, select: { branchId: true, label: true } });
+    if (!row) return { success: false, error: "ไม่พบสถานที่นี้" };
+    const used = await prisma.asset.count({ where: { siteId: row.branchId, location: row.label } });
+    if (used > 0) return { success: false, error: `ลบไม่ได้ ยังมี ${used} อุปกรณ์ใช้สถานที่นี้อยู่ — ใช้ "รวม" แทน` };
+    await prisma.branchLocation.delete({ where: { id } });
+    revalidateBranchLocations();
+    return { success: true };
+  } catch (e) { return { success: false, error: (e as Error).message }; }
+}
+
+/**
+ * รวมสถานที่ซ้ำ/เก่า (fromLabel — อาจเป็นค่า legacy ที่ไม่เคยอยู่ในลิสต์เลยก็ได้) เข้ากับ Branch Location
+ * ปลายทาง — ย้าย Asset ทุกชิ้นที่ location = fromLabel ไปเป็น toId แล้วลบ BranchLocation ต้นทาง (ถ้ามี)
+ * รูปแบบเดียวกับ mergeVendors ใน src/lib/actions/vendor.ts (ดู docs/adr/0005)
+ */
+export async function mergeBranchLocations(input: { branchId: number; fromLabel: string; toId: number }): Promise<ActionResult> {
+  try {
+    await requireCap("masterdata:write");
+    const to = await prisma.branchLocation.findUnique({ where: { id: input.toId }, select: { branchId: true, label: true } });
+    if (!to) return { success: false, error: "ไม่พบสถานที่ปลายทาง" };
+    if (to.branchId !== input.branchId) return { success: false, error: "สถานที่ปลายทางต้องอยู่สาขาเดียวกัน" };
+    if (to.label === input.fromLabel) return { success: false, error: "เลือกคนละรายการ" };
+
+    await prisma.$transaction(async (tx) => {
+      await tx.asset.updateMany({ where: { siteId: input.branchId, location: input.fromLabel }, data: { location: to.label } });
+      // ถ้า fromLabel เคยเป็น BranchLocation จริง (ไม่ใช่แค่ legacy free-text) ลบทิ้งด้วย
+      await tx.branchLocation.deleteMany({ where: { branchId: input.branchId, label: input.fromLabel } });
+    });
+    revalidateBranchLocations();
+    return { success: true };
+  } catch (e) { return { success: false, error: (e as Error).message }; }
+}
+
+/** ค่า Asset.location ที่มีอยู่จริงแต่ไม่ตรงกับ BranchLocation ใดเลยในสาขานั้น — "legacy" ตาม ADR 0005 */
+export async function listLegacyLocations(branchId: number): Promise<{ label: string; count: number }[]> {
+  await requireStaff();
+  const [assets, known] = await Promise.all([
+    prisma.asset.groupBy({ by: ["location"], where: { siteId: branchId, location: { not: null } }, _count: { _all: true } }),
+    prisma.branchLocation.findMany({ where: { branchId }, select: { label: true } }),
+  ]);
+  const knownSet = new Set(known.map((k: { label: string }) => k.label));
+  return assets
+    .filter((a: { location: string | null }) => a.location && !knownSet.has(a.location))
+    .map((a: { location: string | null; _count: { _all: number } }) => ({ label: a.location as string, count: a._count._all }))
+    .sort((a: { count: number }, b: { count: number }) => b.count - a.count);
+}
+
+function revalidateBranchLocations() {
+  revalidatePath("/settings/sites");
+  revalidatePath("/assets", "layout");
+}

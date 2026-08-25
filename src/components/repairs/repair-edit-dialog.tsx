@@ -14,24 +14,30 @@ import { Textarea } from "@/components/ui/textarea";
 import { DatePicker } from "@/components/ui/date-picker";
 import { updateRepair } from "@/lib/actions/repairs";
 import { listVendors, listTechnicianNames } from "@/lib/actions/lookups";
+import { listActiveComponents } from "@/lib/actions/asset-components";
+import { linkTicketToComponent, addComponentAndLinkTicket } from "@/lib/actions/component-repair";
 import { REPAIR_OUTCOME_LABEL, REPAIR_OUTCOME_OPTIONS } from "@/lib/repair-outcome";
 import { REPAIR_TYPE_LABEL } from "@/lib/repair-type";
+import { isOpenRepairStatus } from "@/lib/repair-status";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
-import type { RepairOutcome, RepairType } from "@prisma/client";
+import { ComponentFormFields, emptyComponentForm, type ComponentFormState, type VendorOpt } from "@/components/assets/component-form-fields";
+import type { RepairOutcome, RepairType, RepairStatus } from "@prisma/client";
 
 /** 3 ค่านี้เท่านั้น — "visit" ที่เห็นใน open-repair-dialog เป็นตัวเลือกฝั่งสร้างใบที่จริง ๆ ไปสร้าง
  *  MaintenanceVisit คนละตารางเลย ไม่ใช่ RepairType จึงห้ามโผล่ในนี้ */
 const REPAIR_TYPES: RepairType[] = ["repair", "internal", "claim"];
 
 /** ตรงกับค่าที่ open-repair-dialog เขียนลง claimOutcome และคำไทยในหน้ารายละเอียดใบซ่อม */
+// เหลือแค่ "สถานะอนุมัติเคลม" แล้ว (ดู docs/adr/0006-unify-repair-resolution-vocabulary.md) — เดิมมี
+// "replaced"/"repaired" ปนอยู่ด้วยซึ่งเป็นคนละคำถามกับ "อนุมัติหรือยัง" (ผลลัพธ์ทางกายภาพอยู่ที่ช่อง
+// "ผลการซ่อม" — RepairOutcome — แล้ว) ใบเก่าที่เคยมีค่า replaced/repaired ในนี้ยังอ่านได้ปกติ
+// แค่ไม่ใช่ตัวเลือกให้เขียนใหม่อีกต่อไป
 const CLAIM_OUTCOMES: { value: string; label: string }[] = [
   { value: "", label: "— ยังไม่ระบุ —" },
   { value: "pending", label: "รอผล" },
   { value: "approved", label: "อนุมัติเคลม" },
   { value: "rejected", label: "เคลมไม่ผ่าน" },
-  { value: "replaced", label: "เปลี่ยนตัวใหม่" },
-  { value: "repaired", label: "ซ่อมแล้วคืนตัวเดิม" },
 ];
 
 export type RepairEditInit = {
@@ -48,6 +54,10 @@ export type RepairEditInit = {
   replacementSerial: string | null;
   /** ISO date (yyyy-mm-dd) หรือ null */
   expectedReturn: string | null;
+  status: RepairStatus;
+  assetDbId: number;
+  isComputerAsset: boolean;
+  assetComponentId: number | null;
 };
 
 /**
@@ -77,12 +87,62 @@ export function RepairEditDialog({ init }: { init: RepairEditInit }) {
   // ดึงรายชื่อร้านค้าเองตอนเปิด dialog (แพตเทิร์นเดียวกับ open-repair-dialog) — ไม่ต้องร้อย prop
   // ผ่านหน้ารายละเอียดใบซ่อม
   const [vendorNames, setVendorNames] = useState<string[]>([]);
+  const [vendors, setVendors] = useState<VendorOpt[]>([]);
   const [technicianNames, setTechnicianNames] = useState<string[]>([]);
   useEffect(() => {
     if (!open) return;
-    listVendors().then((vs) => setVendorNames(vs.map((v) => v.name))).catch(() => {});
+    listVendors().then((vs) => { setVendorNames(vs.map((v) => v.name)); setVendors(vs); }).catch(() => {});
     listTechnicianNames().then(setTechnicianNames).catch(() => {});
   }, [open]);
+
+  // ผูกใบซ่อม "ทั้งเครื่อง" เข้ากับชิ้นส่วนใดชิ้นหนึ่งย้อนหลัง — เฉพาะเครื่องคอมพิวเตอร์ที่มี BOM
+  // และใบยังเปิดอยู่ (ปิดไปแล้วแก้ย้อนหลังไม่มีประโยชน์ — ดู linkTicketToComponent)
+  const canLinkComponent = init.isComputerAsset && isOpenRepairStatus(init.status);
+  const [components, setComponents] = useState<{ id: number; label: string; serialNo: string | null }[]>([]);
+  const [componentId, setComponentId] = useState<string>(init.assetComponentId != null ? String(init.assetComponentId) : "");
+  function reloadComponents() {
+    listActiveComponents(init.assetDbId).then(setComponents).catch(() => {});
+  }
+  useEffect(() => {
+    if (!open || !canLinkComponent) return;
+    reloadComponents();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, canLinkComponent]);
+
+  // เพิ่มชิ้นส่วนใหม่ + ผูกกับใบนี้ทันที — เผื่อของที่เปลี่ยนแทนไม่เคยมีประวัติในระบบมาก่อนเลย
+  // (เช่น SSD เสียแล้วเปลี่ยนใหม่ แต่ตัวเดิมไม่เคยถูกบันทึกเป็นชิ้นส่วน) ไม่ต้องออกไปเพิ่มที่หน้า BOM
+  // ก่อนแล้วย้อนกลับมาผูกอีกที — ใช้ action เดียวกับที่ฝั่ง BOM เรียก (addComponentAndLinkTicket)
+  const [addOpen, setAddOpen] = useState(false);
+  const [addPending, startAdd] = useTransition();
+  const [newComponentForm, setNewComponentForm] = useState<ComponentFormState>(emptyComponentForm());
+  const setNewComponentField = (k: keyof ComponentFormState, v: string) => setNewComponentForm((s) => ({ ...s, [k]: v }));
+  function submitNewComponent(e: React.FormEvent) {
+    e.preventDefault();
+    startAdd(async () => {
+      const f = newComponentForm;
+      const r = await addComponentAndLinkTicket({
+        assetId: init.assetDbId, ticketId: init.id,
+        componentType: f.componentType,
+        brand: f.brand || null,
+        model: f.model || null,
+        serialNo: f.serialNo || null,
+        spec: f.spec || null,
+        purchaseDate: f.purchaseDate || null,
+        warrantyEnd: f.warrantyEnd || null,
+        warrantyAdvice: f.warrantyAdvice || null,
+        price: f.price !== "" ? Number(f.price) : null,
+        vendorId: f.vendorId !== "" ? Number(f.vendorId) : null,
+        installedDate: f.installedDate || null,
+        notes: f.notes || null,
+      });
+      if (!r.success) { toast.error(r.error ?? "เพิ่มชิ้นส่วนไม่สำเร็จ"); return; }
+      toast.success("เพิ่มชิ้นส่วนและผูกกับใบซ่อมนี้แล้ว");
+      setAddOpen(false);
+      setNewComponentForm(emptyComponentForm());
+      reloadComponents();
+      if (r.componentId) setComponentId(String(r.componentId));
+    });
+  }
 
   const isDirty = open && (
     type !== init.type ||
@@ -95,7 +155,8 @@ export function RepairEditDialog({ init }: { init: RepairEditInit }) {
     claimRef !== (init.claimRef ?? "") ||
     claimOutcome !== (init.claimOutcome ?? "") ||
     replacementSerial !== (init.replacementSerial ?? "") ||
-    expectedReturn !== (init.expectedReturn ?? "")
+    expectedReturn !== (init.expectedReturn ?? "") ||
+    componentId !== (init.assetComponentId != null ? String(init.assetComponentId) : "")
   );
   const { confirm, dialog: confirmDialog } = useConfirm();
   const guardClose = useUnsavedChangesGuard(isDirty, confirm);
@@ -120,6 +181,12 @@ export function RepairEditDialog({ init }: { init: RepairEditInit }) {
         },
       });
       if (!r.ok) { toast.error(r.error ?? "ผิดพลาด"); return; }
+      // ผูก/ถอดชิ้นส่วนเป็นคนละ action จาก updateRepair เพราะมีเงื่อนไขตรวจสอบของตัวเอง (เครื่องเดียวกัน,
+      // ชิ้นส่วนยังไม่ถูกถอด, ไม่มีใบอื่นผูกค้าง) — เรียกแยกหลังบันทึกฟิลด์อื่นสำเร็จแล้วเท่านั้น
+      if (canLinkComponent && componentId !== (init.assetComponentId != null ? String(init.assetComponentId) : "")) {
+        const lr = await linkTicketToComponent({ ticketId: init.id, componentId: componentId ? Number(componentId) : null });
+        if (!lr.ok) { toast.error(lr.error ?? "บันทึกช่องอื่นแล้ว แต่ผูกชิ้นส่วนไม่สำเร็จ"); return; }
+      }
       toast.success("บันทึกแล้ว");
       setOpen(false);
       router.refresh();
@@ -149,6 +216,28 @@ export function RepairEditDialog({ init }: { init: RepairEditInit }) {
                 </p>
               )}
             </div>
+            {canLinkComponent && (
+              <div className="grid gap-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <Label>ผูกกับชิ้นส่วน (ถ้าปัญหามาจากชิ้นเดียว)</Label>
+                  {/* ของที่เปลี่ยนแทนไม่เคยมีประวัติในระบบมาก่อนเลย (เช่น SSD เสียแล้วเปลี่ยนใหม่แต่ตัวเดิม
+                      ไม่เคยถูกบันทึกเป็นชิ้นส่วน) — เพิ่ม+ผูกได้จากตรงนี้เลย ไม่ต้องออกไปหน้า BOM ก่อน */}
+                  <button type="button" onClick={() => setAddOpen(true)} className="text-2xs font-medium text-primary hover:underline">
+                    + เพิ่มชิ้นส่วนใหม่
+                  </button>
+                </div>
+                <Select value={componentId} onChange={(e) => setComponentId(e.target.value)}>
+                  <option value="">— ไม่ผูก (ใบซ่อมทั้งเครื่อง) —</option>
+                  {components.map((c) => (
+                    <option key={c.id} value={c.id}>{c.label}{c.serialNo ? ` — S/N ${c.serialNo}` : ""}</option>
+                  ))}
+                </Select>
+                <p className="text-2xs text-muted-foreground">
+                  ผูกแล้วต้อง &quot;รับคืน&quot; ที่การ์ดชิ้นส่วนในหน้าอุปกรณ์แทนปุ่ม &quot;รับคืน&quot; ของใบซ่อมนี้ —
+                  จะได้บันทึก S/N เก่า→ใหม่ให้อัตโนมัติ
+                </p>
+              </div>
+            )}
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {type !== "internal" && (
                 <div className="grid gap-1.5">
@@ -216,6 +305,23 @@ export function RepairEditDialog({ init }: { init: RepairEditInit }) {
           </form>
         </DialogContent>
       </Dialog>
+
+      {addOpen && (
+        <Dialog open onOpenChange={(v) => !addPending && !v && setAddOpen(false)}>
+          <DialogContent className="max-h-[85vh] max-w-2xl overflow-y-auto">
+            <DialogHeader><DialogTitle>เพิ่มชิ้นส่วนใหม่ + ผูกกับใบซ่อมนี้</DialogTitle></DialogHeader>
+            <form onSubmit={submitNewComponent} className="contents">
+              <div className="grid gap-3">
+                <ComponentFormFields form={newComponentForm} set={setNewComponentField} vendors={vendors} />
+              </div>
+              <DialogFooter>
+                <Button type="button" variant="ghost" onClick={() => setAddOpen(false)} disabled={addPending}>ยกเลิก</Button>
+                <Button type="submit" variant="primary" loading={addPending}>เพิ่ม + ผูก</Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
+        </Dialog>
+      )}
       {confirmDialog}
     </>
   );

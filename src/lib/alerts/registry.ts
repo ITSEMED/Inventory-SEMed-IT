@@ -1,6 +1,7 @@
 import {
   ShieldAlert, ShieldOff, BatteryWarning, Signal, Boxes, PackageX, AppWindow,
   UserX, Wrench, Inbox, CalendarClock, Wifi, Cpu, FileText, Clock, CalendarRange, KeyRound,
+  WifiOff, ShieldX, History,
 } from "lucide-react";
 import { isRedTier } from "@/lib/utils/alert-throttle";
 
@@ -30,7 +31,7 @@ export type AlertSeverity = "critical" | "warning" | "info";
 export type AlertKind = "countdown" | "state";
 
 /** entity ที่ alert ชี้ไป — เฟส 2 ใช้ประกอบรหัสสังเคราะห์ของ ack (`<category>:<entity>:<pk>`) */
-export type AlertEntity = "asset" | "component" | "ticket" | "request" | "pm" | "stock" | "contract" | "loan" | "software" | "access_request";
+export type AlertEntity = "asset" | "component" | "ticket" | "request" | "pm" | "stock" | "contract" | "loan" | "software" | "access_request" | "agent_device";
 
 /**
  * กระดิ่งสองชั้น — เลขแดงต้องหมายถึง "ต้องลงมือวันนี้" เท่านั้น
@@ -49,7 +50,7 @@ export type AlertCategoryKey =
   | "warranty" | "warrantyExpired" | "upsBattery" | "sim" | "software" | "softwareRegister" | "componentWarranty"
   | "ispContract" | "contractExpiring" | "lowStock" | "outOfStock" | "noOwner"
   | "overdueRepair" | "dueTodayRepair" | "pendingRequests" | "pmOverdue" | "pmDueToday" | "overdueLoan"
-  | "pendingAccessRequests";
+  | "pendingAccessRequests" | "agentOffline" | "agentEdrMissing" | "agentCriticalChange";
 
 export type AlertCategoryMeta = {
   key: AlertCategoryKey;
@@ -103,6 +104,12 @@ export const ALERT_CATEGORIES: AlertCategoryMeta[] = [
   { key: "noOwner", title: "ใช้งานอยู่แต่ตามหาตัวไม่เจอ", digestLabel: "⚠️ ใช้งานอยู่แต่ตามหาตัวไม่เจอ", icon: UserX, severity: "critical", empty: "ทุกเครื่องที่ใช้งานตามหาตัวได้", href: "/alerts", surfaces: ["today", ...QUIET], kind: "state", entity: "asset", redRule: "never" },
   { key: "warrantyExpired", title: "ประกันหมดแล้ว", digestLabel: "🛡️ ประกันหมดแล้ว", icon: ShieldOff, severity: "critical", empty: "ไม่มีอุปกรณ์ประกันหมด", href: "/alerts", surfaces: QUIET, kind: "state", entity: "asset", redRule: "never" },
   { key: "lowStock", title: "ของสิ้นเปลืองใกล้หมด", digestLabel: "📦 ของสิ้นเปลืองต่ำกว่าจุดสั่งซื้อ", icon: Boxes, severity: "warning", empty: "สต๊อกเพียงพอ", href: "/stock", surfaces: ["today", ...QUIET], kind: "state", entity: "stock", redRule: "never" },
+
+  // ── Agent Computers — offline/EDR หาย เป็นกองงานสะสม (ผันผวนได้ ปิดเครื่องพักก็ขึ้น) ไม่เข้าเลขแดง
+  // ส่วนการเปลี่ยนแปลงระดับ critical (เช่น EDR ถูกถอน/เพิ่ม local admin) ต้องรู้วันนั้นเลยจึงเข้าเลขแดงเหมือนงานวันนี้ ──
+  { key: "agentOffline", title: "เครื่อง Agent เงียบหายนาน", digestLabel: "🖥️ Agent เงียบหายเกิน 3 วัน", icon: WifiOff, severity: "warning", empty: "ไม่มีเครื่องที่เงียบหายผิดปกติ", href: "/agent-computers/devices", surfaces: ["today", ...QUIET], kind: "state", entity: "agent_device", redRule: "never" },
+  { key: "agentEdrMissing", title: "เครื่องไม่มี EDR", digestLabel: "🛡️ เครื่องไม่พบ EDR", icon: ShieldX, severity: "warning", empty: "ทุกเครื่องมี EDR", href: "/agent-computers/devices", surfaces: QUIET, kind: "state", entity: "agent_device", redRule: "never" },
+  { key: "agentCriticalChange", title: "เครื่องมีการเปลี่ยนแปลงสำคัญ", digestLabel: "⚠️ Agent พบการเปลี่ยนแปลงสำคัญ", icon: History, severity: "critical", empty: "ไม่มีการเปลี่ยนแปลงสำคัญ", href: "/agent-computers/changes", surfaces: ALL, kind: "state", entity: "agent_device", redRule: "always" },
 ];
 
 export const ALERT_CATEGORY_BY_KEY: Record<AlertCategoryKey, AlertCategoryMeta> =

@@ -63,6 +63,13 @@ export function AgentDeviceListTable({ data }: { data: AgentDeviceRow[] }) {
     },
     { key: "lastHeartbeat", label: "Heartbeat ล่าสุด", sortable: true, sortValue: (r) => (r.lastHeartbeatAt ? new Date(r.lastHeartbeatAt).getTime() : 0), render: (r) => (r.lastHeartbeatAt ? formatDateTime(r.lastHeartbeatAt) : "-") },
     { key: "lastFullScan", label: "สแกนล่าสุด", defaultHidden: true, sortable: true, sortValue: (r) => (r.lastFullScanAt ? new Date(r.lastFullScanAt).getTime() : 0), render: (r) => (r.lastFullScanAt ? formatDateTime(r.lastFullScanAt) : "-") },
+    {
+      key: "agentVersion",
+      label: "Agent",
+      defaultHidden: true,
+      filterText: (r) => r.agentVersion ?? "",
+      render: (r) => (r.agentOutdated ? <Badge variant="repair">{r.agentVersion} (เก่า)</Badge> : <span className="text-muted-foreground">{r.agentVersion ?? "-"}</span>),
+    },
   ];
 
   return (
@@ -76,6 +83,7 @@ export function AgentDeviceListTable({ data }: { data: AgentDeviceRow[] }) {
       emptyText="ยังไม่มีเครื่องรายงานเข้ามา — ดาวน์โหลด Agent Installer แล้วติดตั้งที่เครื่องเป้าหมาย"
       tableId="agent-computers"
       urlState
+      exportName="agent-computers"
     />
   );
 }

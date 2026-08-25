@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireCap } from "./_session";
+import type { SiteKind } from "@prisma/client";
 
 type ActionResult = { success: boolean; error?: string };
 
@@ -21,8 +22,8 @@ export async function renameSite(siteId: number, name: string): Promise<ActionRe
   }
 }
 
-/** เพิ่มอาคาร/คลินิกใหม่ */
-export async function createSite(code: string, name: string): Promise<ActionResult> {
+/** เพิ่มอาคาร/สาขาใหม่ — kind ต้องระบุชัดเจนตั้งแต่สร้าง (ดู docs/adr/0004-site-table-dual-meaning.md) */
+export async function createSite(code: string, name: string, kind: SiteKind): Promise<ActionResult> {
   try {
     await requireCap("network:write");
     if (!code.trim() || !name.trim()) return { success: false, error: "ต้องระบุรหัสและชื่อ" };
@@ -32,9 +33,36 @@ export async function createSite(code: string, name: string): Promise<ActionResu
     // (ดู [[site-management-audit]]) เทียบแบบไม่สนตัวพิมพ์+ตัดช่องว่าง กันชื่อพิมพ์ต่างเคสแล้วหลุดผ่าน
     const dupName = await prisma.site.findFirst({ where: { name: { equals: name.trim(), mode: "insensitive" } } });
     if (dupName) return { success: false, error: `มีสาขาชื่อ "${dupName.name}" (รหัส ${dupName.code}) อยู่แล้ว — ใช้สาขาเดิมแทนการสร้างใหม่` };
-    await prisma.site.create({ data: { code: code.trim(), name: name.trim() } });
+    await prisma.site.create({ data: { code: code.trim(), name: name.trim(), kind } });
     revalidatePath("/network/ipam");
     revalidatePath("/sites/map");
+    revalidatePath("/settings/sites");
+    return { success: true };
+  } catch (e) {
+    return { success: false, error: (e as Error).message };
+  }
+}
+
+/** แก้ kind ย้อนหลัง (เผื่อสร้างผิดตอนแรก) — ไม่ปล่อยให้เปลี่ยนถ้ามีข้อมูลผูกอยู่แล้วในความหมายเดิม
+ * (Asset.siteId สำหรับ branch, FloorPlan/Rack.siteId สำหรับ building) กันสลับความหมายทั้งที่มีของจริงติดอยู่ */
+export async function setSiteKind(siteId: number, kind: SiteKind): Promise<ActionResult> {
+  try {
+    await requireCap("network:write");
+    const site = await prisma.site.findUnique({ where: { id: siteId }, select: { kind: true } });
+    if (!site) return { success: false, error: "ไม่พบสาขา/อาคารนี้" };
+    if (site.kind === kind) return { success: true };
+    const [assets, floorPlans, racks] = await Promise.all([
+      prisma.asset.count({ where: { siteId } }),
+      prisma.floorPlan.count({ where: { siteId } }),
+      prisma.rack.count({ where: { siteId } }),
+    ]);
+    if (kind === "building" && assets > 0) {
+      return { success: false, error: `เปลี่ยนเป็น "อาคาร" ไม่ได้ — ยังมี ${assets} อุปกรณ์ผูกเป็นสาขานี้อยู่` };
+    }
+    if (kind === "branch" && (floorPlans > 0 || racks > 0)) {
+      return { success: false, error: `เปลี่ยนเป็น "สาขา" ไม่ได้ — ยังมีผังชั้น/แร็คผูกเป็นอาคารนี้อยู่ (${floorPlans} ผังชั้น, ${racks} แร็ค)` };
+    }
+    await prisma.site.update({ where: { id: siteId }, data: { kind } });
     revalidatePath("/settings/sites");
     return { success: true };
   } catch (e) {

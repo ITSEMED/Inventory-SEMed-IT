@@ -58,7 +58,7 @@ export default async function StocktakeSessionPage({ params }: { params: Promise
         <StatTile label="ไม่มีในระบบ" value={progress.totalUnregistered.toLocaleString()} sub="สแกนได้รหัส แต่ไม่พบทะเบียน" icon={PackageX} accent={STAT_TILE_ACCENTS.red} />
       </div>
 
-      <SectionCard title="ความคืบหน้าตามอาคาร" icon={<Building2 className="h-4 w-4" />}>
+      <SectionCard title="ความคืบหน้าตามสาขา" icon={<Building2 className="h-4 w-4" />}>
         <div className="space-y-2">
           {progress.bySite.map((s) => {
             const sitePct = s.expected > 0 ? Math.round((s.counted / s.expected) * 100) : 0;

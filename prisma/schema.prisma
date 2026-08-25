@@ -161,10 +161,14 @@ enum RepairStatus {
 /// ผลของการซ่อมจริง (สิ่งที่เกิดขึ้นกับ "ตัวเครื่อง") — คนละเรื่องกับ RepairStatus (สถานะใบงาน แค่บอกว่าใบยังเปิด/ปิด)
 /// และคนละเรื่องกับ claimOutcome (คำตอบจากบริษัทประกันเฉพาะใบเคลม) ใช้คู่กับ resolution (รายละเอียดแบบข้อความอิสระ)
 /// เพิ่มเพื่อให้กรอง/สรุปรายงาน "เครื่องที่ซ่อมไม่ได้" ได้โดยไม่ต้องอ่าน resolution ทีละใบ
+/// ผลลัพธ์ทางกายภาพของใบซ่อม/เคลม — ใช้ร่วมกันทั้งใบทั้งเครื่องและใบชิ้นส่วน (ดู
+/// docs/adr/0006-unify-repair-resolution-vocabulary.md) เดิมชื่อ "claimed_replaced" ผูกคำว่า "เคลม"
+/// ติดไว้ในชื่อผลลัพธ์ ทั้งที่ "ได้ของทดแทนมา" เกิดได้จากทั้งเคลมและซ่อมจ่ายเงิน (ดู RepairTicket.type
+/// สำหรับมิตินั้นแยกต่างหาก) จึงเปลี่ยนชื่อเป็น "replaced" เฉยๆ
 enum RepairOutcome {
-  repaired // ซ่อมสำเร็จ ใช้งานได้ปกติ
-  unrepairable // ซ่อมไม่ได้ / ชำรุดถาวร — ควรพิจารณาปลดระวาง
-  claimed_replaced // เคลมประกัน ได้เครื่อง/ชิ้นส่วนใหม่มาแทน
+  repaired // ซ่อมสำเร็จ ได้ของชิ้นเดิมกลับมาใช้ต่อ (S/N เดิม)
+  unrepairable // ซ่อมไม่ได้ / ชำรุดถาวร — ไม่มีของทดแทน ควรพิจารณาปลดระวาง
+  replaced // ได้ของทดแทนมา (S/N คนละตัว) ไม่ว่าจากเคลมหรือซื้อจ่ายเงินเอง
   returned_unfixed // คืนสภาพเดิม ไม่ได้ซ่อม (เช่น ไม่คุ้มค่าซ่อม/หมดประกันไม่รับเคลม)
 }
 
@@ -206,12 +210,23 @@ enum UserRole {
   viewer // ดูอย่างเดียว
 }
 
+/// แยก 2 ความหมายที่เคยปนอยู่ใน Site เดียวกัน (ดู docs/adr/0004-site-table-dual-meaning.md) —
+/// building = อาคาร ใช้เฉพาะผังชั้น 3 มิติ/IPAM/แร็ค (FloorPlan.siteId, Rack.siteId)
+/// branch   = สาขาจริงที่ Asset.siteId ใช้ (BUILDING_ONLY_SITE_CODES ใน src/lib/sites.ts เดิม
+///            เป็นแหล่งความจริงชั่วคราวก่อนมีคอลัมน์นี้ — โค้ดควรย้ายมา query kind แทน)
+enum SiteKind {
+  building
+  branch
+}
+
 // ─── LOOKUP TABLES ───────────────────────────────────────────────────────────
 
 model Site {
   id                    Int                   @id @default(autoincrement())
   code                  String                @unique @db.VarChar(10)
   name                  String                @db.VarChar(100)
+  /// building = อาคาร (ผังชั้น/IPAM/แร็คเท่านั้น), branch = สาขาจริงที่ Asset.siteId ใช้ — ดู SiteKind
+  kind                  SiteKind              @default(branch)
   address               String?
   latitude              Float?
   longitude             Float?
@@ -231,8 +246,25 @@ model Site {
   contracts             Contract[]
   racks                 Rack[]
   phoneDirectoryEntries PhoneDirectoryEntry[]
+  branchLocations       BranchLocation[]
 
   @@map("sites")
+}
+
+/// รายการ "สถานที่" แบบปิดต่อสาขา (kind=branch เท่านั้น) — ดู docs/adr/0005-branch-location-closed-list.md
+/// Asset.location เลือกได้จากลิสต์นี้เท่านั้น (กรองตาม Asset.siteId) พิมพ์อิสระไม่ได้อีกต่อไป
+/// ยกเว้นค่าเก่าก่อนมีตารางนี้ที่ยังค้างอยู่แบบ legacy (ดู note ใน CONTEXT.md หัวข้อ Branch Location)
+model BranchLocation {
+  id        Int      @id @default(autoincrement())
+  branchId  Int      @map("branch_id")
+  label     String   @db.VarChar(100)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  branch Site @relation(fields: [branchId], references: [id], onDelete: Cascade)
+
+  @@unique([branchId, label])
+  @@index([branchId])
+  @@map("branch_locations")
 }
 
 model Department {
@@ -522,6 +554,7 @@ model Asset {
   stockOrigin              StockTransaction?
   placements               DevicePlacement[]
   licenseKeys              LicenseKey[]
+  agentDevice              AgentDevice?
   attachments              AssetAttachment[]
   budgetExpenses           Expense[]
   procurementReplacements  ProcurementRequest[]      @relation("ProcurementOldAsset")
@@ -552,6 +585,15 @@ model AssetComputerSpec {
   cpu            String?        @db.VarChar(200)
   ram            String?        @db.VarChar(100)
   vga            String?        @db.VarChar(200)
+  /// ช่องสเปคที่เหลือ — sync อัตโนมัติจาก AssetComponent (BOM) ที่ status=active เหมือน cpu/ram/vga
+  /// (ดู syncComponentSpec ใน src/lib/actions/asset-components.ts) เว้นแต่เครื่องนั้นไม่เคย track
+  /// ชิ้นส่วนประเภทนี้ผ่าน BOM เลย จะเป็นค่าว่างเสมอ ไม่ต้องกรอกเองแยก
+  storage        String?        @db.VarChar(100)
+  motherboard    String?        @db.VarChar(150)
+  psu            String?        @db.VarChar(100)
+  caseChassis    String?        @map("case_chassis") @db.VarChar(100)
+  cooler         String?        @db.VarChar(100)
+  otherSpec      String?        @map("other_spec") @db.VarChar(150)
   monitorInfo    String?        @map("monitor_info") @db.VarChar(200)
   osLicenseType  OsLicenseType? @map("os_license_type")
   osGenuine      Boolean        @default(false) @map("os_genuine")
@@ -594,6 +636,17 @@ model AgentDevice {
   hostname  String  @map("hostname") @db.VarChar(150)
   ipAddress String? @map("ip_address") @db.VarChar(64)
 
+  // ── auth: v1 ใช้ AGENT_REPORT_SECRET ตัวเดียวทั้ง fleet — เครื่องที่ผ่านการยืนยันด้วย secret กลางแล้ว
+  // จะได้รับ token เฉพาะเครื่องกลับมา (ผูกกับ deviceUid) แล้วสลับไปใช้ token นี้เองในรอบถัดไป
+  // (เก็บแค่ hash ไม่เก็บ token จริง) null = ยังไม่ graduate ยังต้องรับ secret กลางอยู่ (dual-support ชั่วคราว)
+  deviceSecretHash String? @map("device_secret_hash") @db.VarChar(128)
+
+  // ── ผูกกับทะเบียนอุปกรณ์จริง (v2 — v1 ตั้งใจไม่ผูกไว้ก่อน) ──
+  // auto = จับคู่อัตโนมัติตอน serial ตรงกันชัดเจน (ดู linkAgentDeviceIfMatched), manual = คนเลือกเอง
+  assetId       Int?    @unique @map("asset_id")
+  assetLinkedVia String? @map("asset_linked_via") @db.VarChar(20)
+  asset         Asset?  @relation(fields: [assetId], references: [id], onDelete: SetNull)
+
   // ── OS / patch ──
   osName        String?   @map("os_name") @db.VarChar(150)
   osBuild       String?   @map("os_build") @db.VarChar(50)
@@ -620,8 +673,13 @@ model AgentDevice {
   serialNo        String?   @map("serial_no") @db.VarChar(150)
   baseboard       String?   @db.VarChar(150)
   baseboardSerial String?   @map("baseboard_serial") @db.VarChar(150)
+  // ผู้ผลิต mainboard (ASUS/MSI/...) — คนละอย่างกับ baseboard (รุ่นบอร์ด)
+  mainboardManufacturer String? @map("mainboard_manufacturer") @db.VarChar(150)
   biosVersion     String?   @map("bios_version") @db.VarChar(150)
   biosDate        DateTime? @map("bios_date")
+  biosManufacturer String?  @map("bios_manufacturer") @db.VarChar(150)
+  // Serial ของตัวเคส (Win32_SystemEnclosure) — คนละตัวกับ serialNo (BIOS) เครื่องประกอบเองมักไม่ตรงกัน
+  chassisSerial   String?   @map("chassis_serial") @db.VarChar(150)
   cpuModel        String?   @map("cpu_model") @db.VarChar(200)
   cpuCores        Int?      @map("cpu_cores")
   cpuThreads      Int?      @map("cpu_threads")
@@ -641,10 +699,20 @@ model AgentDevice {
   batteryPresent       Boolean? @map("battery_present")
   batteryHealthPercent Int?     @map("battery_health_percent") // FullChargedCapacity / DesignedCapacity * 100
 
-  // ── network adapter หลัก (ตัวเดียวกับที่ใช้หา ipAddress) ──
+  // ── network adapter หลัก (ตัวเดียวกับที่ใช้หา ipAddress) — คงไว้เพื่อ backward-compat กับ query เดิม
+  // รายชื่อ adapter ทั้งหมด (LAN+WiFi+อื่นๆ) อยู่ที่ networkAdapters[] ด้านล่างแทน ──
   macAddress   String?  @map("mac_address") @db.VarChar(20)
   netSpeedMbps Int?     @map("net_speed_mbps")
   dhcpEnabled  Boolean? @map("dhcp_enabled")
+
+  // ── ผู้ใช้ที่ล็อกอินอยู่ตอนสแกน + โดเมน ──
+  loggedOnUser  String?  @map("logged_on_user") @db.VarChar(150)
+  domain        String?  @db.VarChar(150)
+  partOfDomain  Boolean? @map("part_of_domain")
+
+  // ── AV/EDR ที่ Windows Security Center เห็น (root\SecurityCenter2\AntiVirusProduct) — คั่นด้วย ", "
+  // เก็บไว้เทียบ/ตรวจสอบคู่กับ edrProductName (ที่มาจากการเทียบชื่อซอฟต์แวร์กับ blacklist keyword)
+  securityCenterAvNames String? @map("security_center_av_names") @db.VarChar(255)
 
   // ── ความปลอดภัยระดับเครื่อง ──
   tpmPresent        Boolean? @map("tpm_present")
@@ -671,17 +739,20 @@ model AgentDevice {
   createdAt       DateTime  @default(now()) @map("created_at")
   updatedAt       DateTime  @updatedAt @map("updated_at")
 
-  disks       AgentDeviceDisk[]
-  ramModules  AgentDeviceRamModule[]
-  volumes     AgentDeviceVolume[]
-  software    AgentDeviceSoftware[]
-  patches     AgentDevicePatch[]
-  flags       AgentDeviceFlag[]
-  changes     AgentDeviceChange[]
-  heartbeats  AgentHeartbeatBucket[]
-  monitors    AgentDeviceMonitor[]
-  localAdmins AgentDeviceLocalAdmin[]
-  autostarts  AgentDeviceAutostart[]
+  disks           AgentDeviceDisk[]
+  ramModules      AgentDeviceRamModule[]
+  volumes         AgentDeviceVolume[]
+  software        AgentDeviceSoftware[]
+  patches         AgentDevicePatch[]
+  flags           AgentDeviceFlag[]
+  changes         AgentDeviceChange[]
+  heartbeats      AgentHeartbeatBucket[]
+  monitors        AgentDeviceMonitor[]
+  localAdmins     AgentDeviceLocalAdmin[]
+  autostarts      AgentDeviceAutostart[]
+  gpus            AgentDeviceGpu[]
+  networkAdapters AgentDeviceNetworkAdapter[]
+  peripherals     AgentDevicePeripheral[]
 
   @@index([hostname])
   @@index([lastHeartbeatAt])
@@ -700,10 +771,76 @@ model AgentDeviceDisk {
   interfaceType String?     @map("interface_type") @db.VarChar(20) // NVMe/SATA/USB/SCSI (MSFT_PhysicalDisk.BusType)
   firmware      String?     @db.VarChar(100)
   healthStatus  String?     @map("health_status") @db.VarChar(20) // Healthy/Warning/Unhealthy/Unknown (SMART)
+  // GPT/MBR (Get-Disk.PartitionStyle) — RAW = ยังไม่ initialize
+  partitionStyle String?    @map("partition_style") @db.VarChar(10)
+  // MSFT_StorageReliabilityCounter — ไม่ใช่ทุกดิสก์รายงานได้ (ขึ้นกับ driver/controller) null = อ่านไม่ได้
+  temperatureC   Int?       @map("temperature_c")
+  powerOnHours   Int?       @map("power_on_hours")
+  // Wear (% ของ SSD ที่ใช้ไปแล้ว) มีเฉพาะ NVMe บางรุ่น
+  wearLevelPercent Int?     @map("wear_level_percent")
   device        AgentDevice @relation(fields: [deviceId], references: [id], onDelete: Cascade)
 
   @@index([deviceId])
   @@map("agent_device_disks")
+}
+
+/// การ์ดจอ (Win32_VideoController) — แทนที่ทุกครั้ง รองรับหลายตัว (ในตัว+แยก)
+model AgentDeviceGpu {
+  id             Int         @id @default(autoincrement())
+  deviceId       Int         @map("device_id")
+  name           String?     @db.VarChar(200)
+  // ยี่ห้อบอร์ด (ASUS/MSI/...) เดาจาก PCI Subsystem Vendor ID — ไม่แม่นยำ 100% (เหมือน gpuBrand เดิม)
+  brand          String?     @db.VarChar(50)
+  vramMb         Int?        @map("vram_mb")
+  driverVersion  String?     @map("driver_version") @db.VarChar(50)
+  driverDate     DateTime?   @map("driver_date")
+  videoProcessor String?     @map("video_processor") @db.VarChar(150)
+  // ตัวที่ active อยู่ (มีจอต่อ/ใช้แสดงผลจริง) เดาจาก CurrentHorizontalResolution > 0 — ตัวแรกที่เป็น true ใช้แทนที่ gpuName/gpuBrand เดิมบน UI
+  isPrimary      Boolean     @default(false) @map("is_primary")
+  device         AgentDevice @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+
+  @@index([deviceId])
+  @@map("agent_device_gpus")
+}
+
+/// การ์ดเครือข่าย (Win32_NetworkAdapter + ...Configuration) — แทนที่ทุกครั้ง รองรับหลายตัว (LAN+WiFi+อื่นๆ)
+/// เฉพาะที่ "เปิดใช้งาน" (มี MAC) — ตัดการ์ดเสมือน/ปิดอยู่ทิ้งเพื่อไม่ให้รกตาราง
+model AgentDeviceNetworkAdapter {
+  id            Int         @id @default(autoincrement())
+  deviceId      Int         @map("device_id")
+  name          String?     @db.VarChar(200)
+  macAddress    String?     @map("mac_address") @db.VarChar(20)
+  // Ethernet/Wireless/... (Win32_NetworkAdapter.AdapterTypeId แปลงเป็นข้อความ)
+  adapterType   String?     @map("adapter_type") @db.VarChar(20)
+  dhcpEnabled   Boolean?    @map("dhcp_enabled")
+  ipAddress     String?     @map("ip_address") @db.VarChar(64)
+  linkSpeedMbps Int?        @map("link_speed_mbps")
+  // ตัวที่ใช้ออกเน็ตจริง (ตัวเดียวกับ ipAddress ของ AgentDevice) — ใช้แทนที่ macAddress/netSpeedMbps เดิมบน UI
+  isPrimary     Boolean     @default(false) @map("is_primary")
+  device        AgentDevice @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+
+  @@index([deviceId])
+  @@map("agent_device_network_adapters")
+}
+
+/// อุปกรณ์ต่อพ่วง (USB storage/webcam จาก Win32_PnPEntity, เครื่องพิมพ์จาก Win32_Printer) — แทนที่ทุกครั้ง
+model AgentDevicePeripheral {
+  id         Int                 @id @default(autoincrement())
+  deviceId   Int                 @map("device_id")
+  kind       AgentPeripheralKind
+  name       String?             @db.VarChar(200)
+  hardwareId String?             @map("hardware_id") @db.VarChar(200)
+  device     AgentDevice         @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+
+  @@index([deviceId])
+  @@map("agent_device_peripherals")
+}
+
+enum AgentPeripheralKind {
+  usb_storage
+  printer
+  webcam
+  other
 }
 
 model AgentDeviceRamModule {
@@ -820,6 +957,11 @@ enum AgentFlagKind {
   blacklisted_software
   edr_missing
   stale_patch
+  // RAM ที่ agent เห็นจริงไม่ตรงกับ AssetComputerSpec.ram ที่บันทึกไว้ — ขึ้นเป็น flag ให้คนเช็คเอง
+  // เจตนาไม่ auto-sync ทับ เพราะ IT อาจมีหมายเหตุพิเศษเขียนไว้เอง (ดู grill 2569-08-25)
+  // จำกัดแค่ RAM (ตัวเลขเทียบตรงได้ชัดเจน) — ไม่เทียบ CPU/storage เพราะข้อความกรอกมือกับที่ agent
+  // อ่านจาก WMI ไม่มีทางตรงกันแบบ exact string ได้ (จะกลายเป็น false positive ทุกเครื่อง)
+  spec_ram_mismatch
 }
 
 /// ประวัติการเปลี่ยนแปลงของเครื่อง — เขียนเฉพาะตอนพบความต่างจาก snapshot ก่อนหน้า
@@ -854,6 +996,8 @@ enum AgentChangeKind {
   software_removed
   hardware_disk
   hardware_ram
+  hardware_gpu
+  hardware_cpu
   security_local_admin
   security_secure_boot
   security_bitlocker

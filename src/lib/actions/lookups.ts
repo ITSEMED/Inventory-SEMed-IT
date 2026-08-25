@@ -213,7 +213,7 @@ export async function searchAssetsWithRepairs(query: string): Promise<
 
 /** ค้นหาอุปกรณ์ในหมวดหนึ่ง (ที่ยังไม่ได้ส่งซ่อม) สำหรับเปิดใบงานซ่อม */
 export async function searchAssetsByCategory(categoryCode: string, query: string): Promise<
-  { id: number; assetId: string; label: string; serialNo: string | null; ipAddress: string | null; user: string | null; repairCount: number }[]
+  { id: number; assetId: string; label: string; serialNo: string | null; ipAddress: string | null; user: string | null; repairCount: number; hasComponents: boolean }[]
 > {
   if (!categoryCode) return [];
   await requireAuth();
@@ -237,6 +237,8 @@ export async function searchAssetsByCategory(categoryCode: string, query: string
       assignedEmployee: { select: { fullName: true } },
       // นับเฉพาะที่ซ่อมจบแล้ว (รับคืน) — ยกเลิก/กำลังซ่อม ไม่นับ
       repairTickets: { where: { status: "returned" }, select: { id: true } },
+      // มีชิ้นส่วนที่ติดตามแยก (SSD/RAM/...) ไหม — ใช้เตือนตอนเปิดใบซ่อมว่าควรเปิดจากหน้า BOM แทน
+      components: { where: { status: "active" }, select: { id: true }, take: 1 },
     },
     orderBy: { assetId: "asc" },
     take: 25,
@@ -249,6 +251,7 @@ export async function searchAssetsByCategory(categoryCode: string, query: string
     ipAddress: r.networkDetails?.ipAddress ?? null,
     user: r.assignedEmployee?.fullName ?? null,
     repairCount: r.repairTickets.length,
+    hasComponents: r.components.length > 0,
   }));
 }
 

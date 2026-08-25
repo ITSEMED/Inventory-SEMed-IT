@@ -10,7 +10,7 @@ export default async function SettingsSitesPage() {
 
   return (
     <div className="flex flex-col">
-      <TopBar title="จัดการสาขา/พิกัด GPS" subtitle="แก้ไขพิกัดที่ตั้งอาคารสำหรับแผนที่" />
+      <TopBar title="จัดการสาขา/อาคาร" subtitle="แก้ไขประเภท ชื่อ และพิกัดที่ตั้งสำหรับแผนที่" />
       <div className="px-6 pt-4"><BackButton fallback="/settings?tab=system" label="กลับหน้าตั้งค่า" /></div>
       <div className="flex-1 p-6">
         <SiteCoordsForm
@@ -18,6 +18,7 @@ export default async function SettingsSitesPage() {
             id: s.id,
             code: s.code,
             name: s.name,
+            kind: s.kind,
             latitude: s.latitude,
             longitude: s.longitude,
           }))}

@@ -27,6 +27,8 @@ type Init = {
   screenSize?: string | null;   // จอ (02) / ทีวี (08)
   // computer
   cpu?: string | null; ram?: string | null; vga?: string | null; deviceType?: string | null; edrInstalled?: boolean;
+  storage?: string | null; motherboard?: string | null; psu?: string | null; caseChassis?: string | null;
+  cooler?: string | null; otherSpec?: string | null;
   monitorInfo?: string | null; osLicenseType?: string | null;
   anyDeskId?: string | null;
   // computer secrets (write-only) — ส่งเฉพาะ has* flag ไม่ส่งค่าจริงมา client
@@ -98,6 +100,12 @@ export function AssetEditDialog({ init }: { init: Init }) {
     cpu: init.cpu ?? "",
     ram: init.ram ?? "",
     vga: init.vga ?? "",
+    storage: init.storage ?? "",
+    motherboard: init.motherboard ?? "",
+    psu: init.psu ?? "",
+    caseChassis: init.caseChassis ?? "",
+    cooler: init.cooler ?? "",
+    otherSpec: init.otherSpec ?? "",
     deviceType: init.deviceType ?? "",
     monitorInfo: init.monitorInfo ?? "",
     osLicenseType: init.osLicenseType ?? "",
@@ -194,6 +202,8 @@ export function AssetEditDialog({ init }: { init: Init }) {
           assetId: init.id,
           data: {
             deviceType: f.deviceType, cpu: f.cpu, ram: f.ram, vga: f.vga, edrInstalled: f.edrInstalled,
+            storage: f.storage || null, motherboard: f.motherboard || null, psu: f.psu || null,
+            caseChassis: f.caseChassis || null, cooler: f.cooler || null, otherSpec: f.otherSpec || null,
             monitorInfo: f.monitorInfo || null,
             osLicenseType: (f.osLicenseType || null) as "OEM" | "FPP" | "HOME" | "HOME_OEM" | "PRO" | "VOLUME" | "LINUX" | "NONE" | null,
             anyDeskId: f.anyDeskId || null,
@@ -263,6 +273,7 @@ export function AssetEditDialog({ init }: { init: Init }) {
           <AssetForm
             mode="edit"
             categoryCode={init.categoryCode}
+            assetDbId={init.id}
             value={f}
             set={set}
             opts={opts}

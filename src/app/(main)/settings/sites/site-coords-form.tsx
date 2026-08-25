@@ -10,15 +10,21 @@ import { Field } from "@/components/ui/field";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogTrigger } from "@/components/ui/dialog";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
-import { updateSiteCoords, renameSite, createSite, deleteSite } from "@/lib/actions/sites";
+import { Select } from "@/components/ui/select";
+import { updateSiteCoords, renameSite, createSite, deleteSite, setSiteKind } from "@/lib/actions/sites";
+import { BranchLocationManager } from "./branch-location-manager";
+import type { SiteKind } from "@prisma/client";
 
 interface SiteRow {
   id: number;
   code: string;
   name: string;
+  kind: SiteKind;
   latitude: number | null;
   longitude: number | null;
 }
+
+const KIND_LABEL: Record<SiteKind, string> = { branch: "สาขา", building: "อาคาร" };
 
 function SiteCard({ site }: { site: SiteRow }) {
   const router = useRouter();
@@ -37,6 +43,18 @@ function SiteCard({ site }: { site: SiteRow }) {
   const [confirmDel, setConfirmDel] = useState(false);
   const [delPending, startDel] = useTransition();
   const [delError, setDelError] = useState<string | null>(null);
+
+  // เปลี่ยนประเภท (สาขา/อาคาร) — เผื่อสร้างผิดตอนแรก
+  const [kindPending, startKindSave] = useTransition();
+  const [kindError, setKindError] = useState<string | null>(null);
+  const changeKind = (kind: SiteKind) => {
+    setKindError(null);
+    startKindSave(async () => {
+      const result = await setSiteKind(site.id, kind);
+      if (result.success) router.refresh();
+      else setKindError(result.error ?? "เปลี่ยนไม่สำเร็จ");
+    });
+  };
 
   const handleSave = () => {
     setError(null);
@@ -95,6 +113,15 @@ function SiteCard({ site }: { site: SiteRow }) {
           </>
         )}
       </div>
+
+      <div className="mb-3 flex items-center gap-3">
+        <label className="text-xs text-muted-foreground">ประเภท</label>
+        <Select value={site.kind} onChange={(e) => changeKind(e.target.value as SiteKind)} disabled={kindPending} className="h-7 w-auto text-xs">
+          {(Object.keys(KIND_LABEL) as SiteKind[]).map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}
+        </Select>
+        {site.kind === "branch" && <BranchLocationManager branchId={site.id} branchName={site.name} />}
+      </div>
+      {kindError && <p className="mb-2 text-xs text-destructive">{kindError}</p>}
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <label className="flex flex-col gap-1 text-xs text-muted-foreground">
@@ -172,6 +199,7 @@ function AddSiteDialog() {
   const [open, setOpen] = useState(false);
   const [code, setCode] = useState("");
   const [name, setName] = useState("");
+  const [kind, setKind] = useState<SiteKind>("branch");
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const { confirm, dialog: confirmDialog } = useConfirm();
@@ -182,7 +210,7 @@ function AddSiteDialog() {
     e.preventDefault();
     setError(null);
     startTransition(async () => {
-      const result = await createSite(code, name);
+      const result = await createSite(code, name, kind);
       if (result.success) {
         setOpen(false);
         setCode("");
@@ -211,6 +239,11 @@ function AddSiteDialog() {
         <Field label="ชื่อสาขา/อาคาร">
           <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="อาคาร 111" />
         </Field>
+        <Field label="ประเภท">
+          <Select value={kind} onChange={(e) => setKind(e.target.value as SiteKind)}>
+            {(Object.keys(KIND_LABEL) as SiteKind[]).map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}
+          </Select>
+        </Field>
         {error && <p className="text-xs text-destructive">{error}</p>}
         <DialogFooter>
           <Button type="button" variant="ghost" onClick={() => guardClose(false, setOpen)} disabled={pending}>ยกเลิก</Button>
@@ -225,15 +258,25 @@ function AddSiteDialog() {
 }
 
 export function SiteCoordsForm({ sites }: { sites: SiteRow[] }) {
+  const branches = sites.filter((s) => s.kind === "branch");
+  const buildings = sites.filter((s) => s.kind === "building");
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
       <div className="flex justify-end">
         <AddSiteDialog />
       </div>
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {sites.map((site) => (
-          <SiteCard key={site.id} site={site} />
-        ))}
+      <div className="space-y-3">
+        <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">สาขา ({branches.length})</h3>
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {branches.map((site) => <SiteCard key={site.id} site={site} />)}
+        </div>
+      </div>
+      {/* อาคาร — ใช้เฉพาะผังชั้น 3 มิติ/IPAM/แร็ค ไม่ใช่ตัวเลือก "สาขา" ให้อุปกรณ์เลือก (ดู SiteKind) */}
+      <div className="space-y-3">
+        <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">อาคาร ({buildings.length})</h3>
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {buildings.map((site) => <SiteCard key={site.id} site={site} />)}
+        </div>
       </div>
     </div>
   );

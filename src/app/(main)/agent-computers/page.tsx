@@ -1,10 +1,10 @@
 export const dynamic = "force-dynamic";
 import Link from "next/link";
-import { Wifi, WifiOff, ShieldAlert, ShieldX, KeyRound, Clock, History, ArrowRight, Monitor } from "lucide-react";
+import { Wifi, WifiOff, ShieldAlert, ShieldX, KeyRound, Clock, History, ArrowRight, Monitor, DownloadCloud } from "lucide-react";
 import { PageShell } from "@/components/layout/page-shell";
 import { AgentSubnav } from "@/components/layout/module-subnavs";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
-import { requireAuth } from "@/lib/actions/_session";
+import { requireCap } from "@/lib/actions/_session";
 import { getAgentOverviewStats, getHeartbeatSeries72h } from "@/lib/agent-computers-query";
 import { HeartbeatChart } from "@/components/agent-computers/heartbeat-chart";
 
@@ -51,7 +51,7 @@ function ActionCard({ href, icon: Icon, label, hint, count }: { href: string; ic
 }
 
 export default async function AgentComputersOverviewPage() {
-  await requireAuth();
+  await requireCap("agent:read");
   const [stats, series] = await Promise.all([getAgentOverviewStats(), getHeartbeatSeries72h()]);
 
   return (
@@ -73,6 +73,7 @@ export default async function AgentComputersOverviewPage() {
             <ActionCard href="/agent-computers/devices" icon={KeyRound} label="Windows/Office ไม่แท้" hint="license ไม่ genuine" count={stats.licenseNotGenuineCount} />
             <ActionCard href="/agent-computers/devices" icon={Clock} label="ค้างแพตช์เกิน 60 วัน" hint="ไม่ได้อัปเดต Windows Update นาน" count={stats.stalePatchCount} />
             <ActionCard href="/agent-computers/changes" icon={History} label="การเปลี่ยนแปลงสำคัญ" hint="ระดับ critical ใน 7 วันล่าสุด" count={stats.criticalChangesLast7d} />
+            <ActionCard href="/agent-computers/devices" icon={DownloadCloud} label="Agent เวอร์ชันเก่า" hint="ยังไม่อัปเดตเป็นเวอร์ชันล่าสุด" count={stats.agentOutdatedCount} />
           </div>
         </div>
 

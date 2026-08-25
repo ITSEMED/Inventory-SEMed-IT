@@ -81,7 +81,7 @@ export default async function RepairTicketPage({ params }: { params: Promise<{ t
       attachments: true,
       comments: { orderBy: { createdAt: "asc" } },
       stockTransactions: { include: { stockItem: { select: { name: true, unit: true } } }, orderBy: { createdAt: "desc" } },
-      assetComponent: { select: { componentType: true, brand: true, model: true } },
+      assetComponent: { select: { componentType: true, brand: true, model: true, serialNo: true } },
       // คำร้องต้นทาง — เดิมไม่ได้ query เลย จากใบซ่อมจึงกลับไปหาผู้แจ้ง/เบอร์/แผนกไม่ได้ (ทางเดียว)
       sourceRequest: {
         select: {
@@ -217,6 +217,10 @@ export default async function RepairTicketPage({ params }: { params: Promise<{ t
                   claimOutcome: ticket.claimOutcome,
                   replacementSerial: ticket.replacementSerial,
                   expectedReturn: ticket.expectedReturn ? ticket.expectedReturn.toISOString().slice(0, 10) : null,
+                  status: ticket.status,
+                  assetDbId: ticket.asset.id,
+                  isComputerAsset: ticket.asset.category.code === "01",
+                  assetComponentId: ticket.assetComponentId,
                 }} />
               )}
               {/* เดิมไม่มีเงื่อนไขนี้ — ปุ่ม "รับคืน"/"ยกเลิกใบงาน" โผล่ค้างแม้ใบซ่อมปิดไปแล้ว (ต่างจากหน้ารายการ/หน้าเครื่อง
@@ -226,6 +230,8 @@ export default async function RepairTicketPage({ params }: { params: Promise<{ t
                   id={ticket.id} cost={cost} status={ticket.status === "returned" || ticket.status === "cancelled" ? undefined : ticket.status}
                   receiverNames={receiverNames} departments={departments}
                   isComponentTicket={ticket.assetComponentId != null}
+                  componentLabel={full.componentLabel}
+                  componentSerialNo={ticket.assetComponent?.serialNo ?? null}
                   assetId={ticket.asset.assetId} assetDbId={ticket.asset.id} categoryCode={ticket.asset.category.code}
                 />
               )}

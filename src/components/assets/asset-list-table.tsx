@@ -200,7 +200,7 @@ export function AssetListTable({
       render: (r) => <span className="text-xs text-foreground">{r.department?.name ?? "-"}</span> },
     { key: "location", label: "สถานที่", filterText: (r) => r.location ?? "",
       render: (r) => <span className="text-xs text-foreground">{r.location ?? "-"}</span> },
-    { key: "site", label: "อาคาร", filterText: (r) => r.siteName ?? "",
+    { key: "site", label: "สาขา", filterText: (r) => r.siteName ?? "",
       render: (r) => <span className="text-xs text-foreground">{r.siteName ?? "-"}</span> },
     { key: "dateAdded", label: "วันที่เพิ่ม", sortable: true, sortValue: (r) => (r.dateAdded ? new Date(r.dateAdded).getTime() : 0),
       filterText: (r) => r.dateAdded ? formatDate(r.dateAdded) : "",

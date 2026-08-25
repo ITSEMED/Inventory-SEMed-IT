@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
@@ -23,43 +23,15 @@ import { cn, formatDate, formatCurrency, daysUntil } from "@/lib/utils";
 import {
   addComponent, updateComponent, markComponentRemoved, reactivateComponent, deleteComponent,
 } from "@/lib/actions/asset-components";
-import { sendComponentToRepair, returnComponentFromRepair, type ComponentReturnOutcome } from "@/lib/actions/component-repair";
-
-const TYPE_LABEL: Record<string, string> = {
-  cpu: "CPU/หน่วยประมวลผล",
-  ram: "RAM/หน่วยความจำ",
-  storage: "Storage/SSD-HDD",
-  gpu: "การ์ดจอ (GPU)",
-  motherboard: "เมนบอร์ด",
-  psu: "Power Supply",
-  case_chassis: "เคส",
-  cooler: "ระบบระบายความร้อน",
-  monitor: "จอมอนิเตอร์ (ผูกกับเครื่อง)",
-  other: "อื่นๆ",
-};
-
-/**
- * ยี่ห้อตั้งต้นแยกตามหมวด — เป็นแค่ "จุดเริ่ม" ไม่ใช่รายการปิด
- *
- * ผู้ใช้เพิ่มยี่ห้อใหม่ได้จากช่องนี้เลย (ปุ่ม ＋ ใน Combobox) แล้วค่าที่กรอกจะถูก
- * ดึงกลับมาเป็นตัวเลือกให้เองในครั้งถัดไป เพราะหน้า asset ส่ง distinct brand จาก DB มารวมด้วย
- * — แพตเทิร์นเดียวกับ licenseTypes ในหน้า /software จึงไม่ต้องมีตารางยี่ห้อหรือหน้าจัดการแยก
- *
- * NB: CPU/GPU จงใจแยกกัน — Intel/AMD ทำทั้ง CPU และ GPU แต่การ์ดจอที่ซื้อจริง
- * มักเป็นยี่ห้อผู้ผลิตการ์ด (Gigabyte/ASUS/MSI) ไม่ใช่ชื่อชิป
- */
-const TYPE_BRANDS: Record<string, string[]> = {
-  cpu: ["Intel", "AMD"],
-  ram: ["Kingston", "Corsair", "G.Skill", "Crucial", "ADATA", "TeamGroup", "Samsung", "SK hynix"],
-  storage: ["Samsung", "Western Digital", "Seagate", "Kingston", "Crucial", "ADATA", "Intel", "Micron"],
-  gpu: ["ASUS", "Gigabyte", "MSI", "Zotac", "Palit", "Galax", "Sapphire", "PowerColor", "Colorful", "Inno3D"],
-  motherboard: ["ASUS", "Gigabyte", "MSI", "ASRock", "Biostar"],
-  psu: ["Seasonic", "Corsair", "Cooler Master", "Antec", "Thermaltake", "FSP", "be quiet!"],
-  case_chassis: ["Cooler Master", "NZXT", "Corsair", "Lian Li", "Thermaltake", "Fractal Design"],
-  cooler: ["Cooler Master", "Noctua", "Deepcool", "Thermalright", "Arctic", "be quiet!"],
-  monitor: ["Dell", "HP", "ASUS", "Acer", "Samsung", "LG", "BenQ", "AOC", "ViewSonic", "Philips"],
-  other: [],
-};
+import {
+  sendComponentToRepair, returnComponentFromRepair, addComponentAndLinkTicket, listLinkableOpenTickets,
+  type ComponentReturnOutcome,
+} from "@/lib/actions/component-repair";
+import {
+  TYPE_LABEL, ComponentFormFields, emptyComponentForm,
+  type ComponentFormState, type VendorOpt,
+} from "./component-form-fields";
+import { SPEC_FIELD_BY_COMPONENT_TYPE } from "@/lib/asset-component-spec";
 
 const TYPE_ICON: Record<string, typeof Cpu> = {
   cpu: Cpu,
@@ -97,49 +69,13 @@ export type ComponentRow = {
   replacedBySerial?: string | null;
 };
 
-type VendorOpt = { id: number; name: string };
-
-type FormState = {
-  id: number | null;
-  componentType: string;
-  brand: string;
-  model: string;
-  serialNo: string;
-  spec: string;
-  purchaseDate: string;
-  warrantyEnd: string;
-  warrantyAdvice: string;
-  price: string;
-  vendorId: string;
-  installedDate: string;
-  notes: string;
-};
-
 function toDateInput(v: string | null): string {
   if (!v) return "";
   const d = new Date(v);
   return isNaN(d.getTime()) ? "" : d.toISOString().slice(0, 10);
 }
 
-function emptyForm(): FormState {
-  return {
-    id: null,
-    componentType: "cpu",
-    brand: "",
-    model: "",
-    serialNo: "",
-    spec: "",
-    purchaseDate: "",
-    warrantyEnd: "",
-    warrantyAdvice: "",
-    price: "",
-    vendorId: "",
-    installedDate: new Date().toISOString().slice(0, 10),
-    notes: "",
-  };
-}
-
-function rowToForm(r: ComponentRow, vendors: VendorOpt[]): FormState {
+function rowToForm(r: ComponentRow, vendors: VendorOpt[]): ComponentFormState {
   const vendor = vendors.find((v) => v.name === r.vendorName);
   return {
     id: r.id,
@@ -214,7 +150,12 @@ function Row({ row, isRemoved, pending, onSendClaim, onReceiveBack, onEdit, onRe
       </div>
       <div className="col-span-1 font-mono text-xs text-muted-foreground">{row.serialNo ?? "-"}</div>
       <div className="col-span-2 text-xs text-muted-foreground">{row.spec ?? "-"}</div>
-      <div className="col-span-1 text-xs text-muted-foreground">{formatDate(row.installedDate)}</div>
+      <div className="col-span-1 text-xs text-muted-foreground">
+        {formatDate(row.installedDate)}
+        {isRemoved && row.removedDate && (
+          <span className="mt-0.5 block text-2xs font-normal">ถอดออก {formatDate(row.removedDate)}</span>
+        )}
+      </div>
       <div className={cn("col-span-1 text-xs", !isRemoved && warrantyBadgeClass(row.warrantyEnd))}>
         {row.warrantyEnd ? formatDate(row.warrantyEnd) : "-"}
         {/* วันที่อย่างเดียวบังคับให้คนอ่านคำนวณในหัวเอง — บอกจำนวนวันไปเลย
@@ -274,6 +215,7 @@ export function ComponentBom({
   vendors,
   knownBrands = {},
   knownModels = {},
+  computerSpec,
 }: {
   assetId: number;
   assetIdStr: string;
@@ -283,11 +225,14 @@ export function ComponentBom({
   knownBrands?: Record<string, string[]>;
   /** รุ่นที่เคยกรอกไว้จริงในระบบ แยกตามหมวด — ใช้ทำ Combobox ช่อง "รุ่น / Model" */
   knownModels?: Record<string, string[]>;
+  /** ค่าปัจจุบันของสเปคเครื่อง (cpu/ram/vga/...) — ใช้เช็ค BOM Reconciliation Gate ตอนเพิ่ม component
+   * ตัวแรกของประเภทนั้น (ดู docs/adr/0007-bom-owns-spec-once-tracked.md) */
+  computerSpec?: Partial<Record<"cpu" | "ram" | "vga" | "storage" | "motherboard" | "psu" | "caseChassis" | "cooler" | "otherSpec", string | null>>;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const [form, setForm] = useState<FormState>(emptyForm());
-  const [initialForm, setInitialForm] = useState<FormState>(emptyForm());
+  const [form, setForm] = useState<ComponentFormState>(emptyComponentForm());
+  const [initialForm, setInitialForm] = useState<ComponentFormState>(emptyComponentForm());
   const [pending, startTransition] = useTransition();
   const [showHistory, setShowHistory] = useState(false);
   const [sendTarget, setSendTarget] = useState<ComponentRow | null>(null);
@@ -296,15 +241,26 @@ export function ComponentBom({
   const isDirty = open && JSON.stringify(form) !== JSON.stringify(initialForm);
   const guardClose = useUnsavedChangesGuard(isDirty, confirm);
 
+  // ผูกกับใบซ่อมที่เปิดอยู่ (ถ้ามี) ตอนเพิ่มชิ้นส่วนใหม่ — เฉพาะใบที่ยังไม่ผูกกับ component ไหนเลย
+  // (กันผูกซ้อน เงื่อนไขเดียวกับ addComponentAndLinkTicket ฝั่งเซิร์ฟเวอร์)
+  const [linkableTickets, setLinkableTickets] = useState<{ id: number; ticketNo: string; symptom: string | null }[]>([]);
+  const [linkTicketId, setLinkTicketId] = useState<string>("");
+  useEffect(() => {
+    if (!open || form.id != null) return; // เฉพาะตอนเพิ่มใหม่ ไม่ใช่แก้ไข
+    listLinkableOpenTickets(assetId).then(setLinkableTickets).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, form.id]);
+
   const active = useMemo(() => components.filter((c) => c.status === "active"), [components]);
   const removed = useMemo(() => components.filter((c) => c.status !== "active"), [components]);
 
-  const set = (k: keyof FormState, v: string) => setForm((s) => ({ ...s, [k]: v }));
+  const set = (k: keyof ComponentFormState, v: string) => setForm((s) => ({ ...s, [k]: v }));
 
   function openAdd() {
-    const f = emptyForm();
+    const f = emptyComponentForm();
     setForm(f);
     setInitialForm(f);
+    setLinkTicketId("");
     setOpen(true);
   }
 
@@ -312,10 +268,11 @@ export function ComponentBom({
     const f = rowToForm(row, vendors);
     setForm(f);
     setInitialForm(f);
+    setLinkTicketId("");
     setOpen(true);
   }
 
-  function submit(e: React.FormEvent) {
+  async function submit(e: React.FormEvent) {
     e.preventDefault();
     const payload = {
       componentType: form.componentType,
@@ -331,12 +288,32 @@ export function ComponentBom({
       installedDate: form.installedDate || null,
       notes: form.notes || null,
     };
+
+    // BOM Reconciliation Gate — เตือนครั้งเดียวตอนเพิ่ม component ตัวแรกของประเภทนี้ ถ้าช่องสเปคเครื่อง
+    // เดิมมีค่ากรอกเองอยู่แล้ว (เช่น "16GB DDR4") เพราะ sync จะเริ่มยึดตาม BOM ล้วนๆ ทันที ถ้าของเดิม
+    // ยังติดตั้งอยู่จริงแต่ไม่เคย log ไว้ ค่าที่ sync มาจะไม่ครบ (ดู docs/adr/0007)
+    if (form.id == null) {
+      const specField = SPEC_FIELD_BY_COMPONENT_TYPE[form.componentType as keyof typeof SPEC_FIELD_BY_COMPONENT_TYPE];
+      const alreadyTracked = active.some((c) => c.componentType === form.componentType);
+      const currentSpecValue = specField ? computerSpec?.[specField] : null;
+      if (!alreadyTracked && currentSpecValue) {
+        const ok = await confirm({
+          title: "มีสเปคเดิมกรอกไว้อยู่แล้ว",
+          description: `ช่อง "${TYPE_LABEL[form.componentType] ?? form.componentType}" ตอนนี้มีค่า "${currentSpecValue}" อยู่ — ถ้าของเดิมยังติดตั้งอยู่จริง ควรเพิ่มเป็นชิ้นส่วนแยกอีกแถวด้วย ไม่งั้นระบบจะนับแค่ชิ้นที่กำลังเพิ่มนี้เท่านั้น (สเปครวมจะไม่ครบ) ดำเนินการต่อเลยไหม?`,
+          confirmLabel: "ดำเนินการต่อ",
+        });
+        if (!ok) return;
+      }
+    }
+
     startTransition(async () => {
       const res = form.id != null
         ? await updateComponent(form.id, payload)
-        : await addComponent({ assetId, ...payload });
+        : linkTicketId
+          ? await addComponentAndLinkTicket({ assetId, ticketId: Number(linkTicketId), ...payload })
+          : await addComponent({ assetId, ...payload });
       if (res.success) {
-        toast.success(form.id != null ? "แก้ไขชิ้นส่วนเรียบร้อย" : "เพิ่มชิ้นส่วนเรียบร้อย");
+        toast.success(form.id != null ? "แก้ไขชิ้นส่วนเรียบร้อย" : linkTicketId ? "เพิ่มชิ้นส่วนและผูกกับใบซ่อมเรียบร้อย" : "เพิ่มชิ้นส่วนเรียบร้อย");
         setOpen(false);
         router.refresh();
       } else {
@@ -441,78 +418,22 @@ export function ComponentBom({
             <DialogTitle>{form.id != null ? "แก้ไขชิ้นส่วน" : "เพิ่มชิ้นส่วนคอมพิวเตอร์"}</DialogTitle>
           </DialogHeader>
           <form onSubmit={submit} className="contents">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="grid gap-1.5">
-              <Label>ประเภทชิ้นส่วน</Label>
-              <Select value={form.componentType} onChange={(e) => set("componentType", e.target.value)}>
-                {Object.entries(TYPE_LABEL).map(([v, l]) => (
-                  <option key={v} value={v}>{l}</option>
-                ))}
-              </Select>
-            </div>
-            <div className="grid gap-1.5">
-              <Label>ยี่ห้อ</Label>
-              {/* ตัวเลือกเปลี่ยนตามหมวดที่เลือก (CPU→Intel/AMD, GPU→Gigabyte/ASUS…)
-                  รวมยี่ห้อที่เคยกรอกไว้จริงใน DB ด้วย ค่าที่เพิ่มใหม่จะกลายเป็นตัวเลือกรอบหน้าเอง */}
-              <Combobox
-                value={form.brand}
-                onChange={(v) => set("brand", v)}
-                options={[...(TYPE_BRANDS[form.componentType] ?? []), ...(knownBrands[form.componentType] ?? [])]}
-                placeholder="เลือกยี่ห้อ หรือพิมพ์เพิ่ม…"
-                aria-label="ยี่ห้อชิ้นส่วน"
-              />
-            </div>
-            <div className="grid gap-1.5">
-              <Label>รุ่น / Model</Label>
-              <Combobox
-                value={form.model}
-                onChange={(v) => set("model", v)}
-                options={knownModels[form.componentType] ?? []}
-                placeholder="เลือกรุ่น หรือพิมพ์เพิ่ม…"
-                aria-label="รุ่นชิ้นส่วน"
-              />
-            </div>
-            <div className="grid gap-1.5">
-              <Label>Serial No.</Label>
-              <Input value={form.serialNo} onChange={(e) => set("serialNo", e.target.value)} />
-            </div>
-            <div className="col-span-2 grid gap-1.5">
-              <Label>สเปค (เช่น 16GB DDR4 3200MHz, 1TB NVMe SSD)</Label>
-              <Input value={form.spec} onChange={(e) => set("spec", e.target.value)} />
-            </div>
-            <div className="grid gap-1.5">
-              <Label>วันที่ซื้อ</Label>
-              <DatePicker value={form.purchaseDate} onChange={(v) => set("purchaseDate", v)} />
-            </div>
-            <div className="grid gap-1.5">
-              <Label>วันที่ติดตั้ง</Label>
-              <DatePicker value={form.installedDate} onChange={(v) => set("installedDate", v)} />
-            </div>
-            <div className="grid gap-1.5">
-              <Label>ประกันหมด</Label>
-              <DatePicker value={form.warrantyEnd} onChange={(v) => set("warrantyEnd", v)} />
-            </div>
-            <div className="grid gap-1.5">
-              <Label>Advice / รหัสเคลม</Label>
-              <Input value={form.warrantyAdvice} onChange={(e) => set("warrantyAdvice", e.target.value)} />
-            </div>
-            <div className="grid gap-1.5">
-              <Label>ราคา</Label>
-              <Input type="number" value={form.price} onChange={(e) => set("price", e.target.value)} />
-            </div>
-            <div className="grid gap-1.5">
-              <Label>ผู้จำหน่าย</Label>
-              <Select value={form.vendorId} onChange={(e) => set("vendorId", e.target.value)}>
-                <option value="">-</option>
-                {vendors.map((v) => (
-                  <option key={v.id} value={v.id}>{v.name}</option>
-                ))}
-              </Select>
-            </div>
-            <div className="col-span-2 grid gap-1.5">
-              <Label>หมายเหตุ</Label>
-              <Textarea value={form.notes} onChange={(e) => set("notes", e.target.value)} />
-            </div>
+          <div className="grid gap-3">
+            <ComponentFormFields form={form} set={set} vendors={vendors} knownBrands={knownBrands} knownModels={knownModels} />
+            {/* เฉพาะตอนเพิ่มใหม่ (ไม่ใช่แก้ไข) และเครื่องนี้มีใบซ่อมเปิดค้างที่ยังไม่ผูกกับชิ้นส่วนไหนเลย —
+                เผื่อชิ้นที่กำลังเพิ่มนี้คือของที่เปลี่ยนแทนตัวที่แจ้งซ่อมไว้ ผูกให้เสร็จในขั้นตอนเดียว
+                ไม่ต้องย้อนไปกดผูกที่หน้าใบซ่อมอีกที (ดู addComponentAndLinkTicket) */}
+            {form.id == null && linkableTickets.length > 0 && (
+              <div className="grid gap-1.5">
+                <Label>ผูกกับใบซ่อมที่เปิดอยู่ (ถ้าชิ้นนี้คือของที่เปลี่ยนแทน)</Label>
+                <Select value={linkTicketId} onChange={(e) => setLinkTicketId(e.target.value)}>
+                  <option value="">— ไม่ผูก —</option>
+                  {linkableTickets.map((t) => (
+                    <option key={t.id} value={t.id}>{t.ticketNo}{t.symptom ? ` — ${t.symptom}` : ""}</option>
+                  ))}
+                </Select>
+              </div>
+            )}
           </div>
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={() => guardClose(false, setOpen)} disabled={pending}>ยกเลิก</Button>
@@ -679,12 +600,14 @@ function ReturnComponentDialog({ row, onClose, onDone }: { row: ComponentRow; on
             <Select value={outcome} onChange={(e) => setOutcome(e.target.value as ComponentReturnOutcome)}>
               <option value="replaced">เปลี่ยนตัวใหม่ (S/N คนละตัว)</option>
               <option value="repaired">ซ่อมได้ ใช้ตัวเดิมต่อ</option>
-              <option value="failed">เคลมไม่ผ่าน / ซ่อมไม่ได้ — ถอดออก</option>
+              <option value="returned_unfixed">คืนของเดิม ไม่ได้ซ่อม</option>
+              <option value="unrepairable">เคลมไม่ผ่าน / ซ่อมไม่ได้ — ถอดออก</option>
             </Select>
             <p className="text-2xs text-muted-foreground">
               {outcome === "replaced" && "ชิ้นเดิมจะถูกปิด และสร้างชิ้นใหม่ผูกไว้ในเครื่อง — ประวัติจะเห็นว่าตัวไหนแทนตัวไหน"}
               {outcome === "repaired" && "ชิ้นเดิมกลับมาใช้งานตามปกติ ไม่มีอะไรเปลี่ยน"}
-              {outcome === "failed" && "ชิ้นเดิมจะถูกถอดออกจากเครื่อง และไม่มีชิ้นใหม่มาแทน"}
+              {outcome === "returned_unfixed" && "ได้ตัวเดิมคืนแบบไม่ได้ซ่อม (เช่น ไม่คุ้มค่าซ่อม) — ชิ้นเดิมยังอยู่ ไม่ถอดออก"}
+              {outcome === "unrepairable" && "ชิ้นเดิมจะถูกถอดออกจากเครื่อง และไม่มีชิ้นใหม่มาแทน"}
             </p>
           </div>
 

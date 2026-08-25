@@ -180,7 +180,7 @@ export default async function PmPublicPage({ params }: { params: Promise<{ token
                   <Fact label="ประเภท" value={asset.itemType} />
                   <Fact label="ขนาดจอ" value={asset.screenSize} />
                   <Fact label="แผนก" value={asset.department?.name} />
-                  <Fact label="อาคาร" value={asset.site?.name} />
+                  <Fact label="สาขา" value={asset.site?.name} />
                   <Fact label="ห้อง" value={roomText} />
                   <Fact label="สถานที่" value={asset.location} />
                   <Fact label="ผู้ใช้งาน" value={asset.assignedEmployee ? employeeDisplayName(asset.assignedEmployee.fullName, asset.assignedEmployee.nickname) : null} />

@@ -32,7 +32,10 @@ export interface SiteMapData {
 }
 
 export default async function SiteMapPage() {
+  // เฉพาะสาขาจริง — ไม่รวม site ที่เป็นแค่ "อาคาร" (111/115/123/PERFECT ไม่มี asset ผูกอยู่แล้วตั้งแต่
+  // ย้าย Asset.siteId ไปรวมที่ HOSPITAL แต่กันไว้ชัดๆ ไม่ให้ปนกับสาขาบนแผนที่)
   const sites = await prisma.site.findMany({
+    where: { kind: "branch" },
     include: { assets: { include: { category: true } } },
     orderBy: { code: "asc" },
   });

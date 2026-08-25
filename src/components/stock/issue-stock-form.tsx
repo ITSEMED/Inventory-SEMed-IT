@@ -161,7 +161,7 @@ export function IssueStockForm({ value, onChange, departments, sites = [], vendo
                 {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
               </Select>
             </Field>
-            <Field label="อาคาร/สาขา">
+            <Field label="สาขา">
               <Select value={value.siteId} onChange={(e) => set("siteId", e.target.value)}>
                 <option value="">— ไม่ระบุ —</option>
                 {sites.map((s) => <option key={s.id} value={s.id}>{s.code} · {s.name}</option>)}

@@ -76,7 +76,7 @@ export const assetTools: AssetTool[] = [
   {
     name: "count_assets",
     description:
-      "นับจำนวนอุปกรณ์ในระบบ ถ้าระบุ groupBy จะคืนจำนวนแยกตามกลุ่ม (category=หมวดหมู่, status=สถานะ, department=แผนก, site=อาคาร) ถ้าไม่ระบุจะคืนจำนวนรวมทั้งหมด",
+      "นับจำนวนอุปกรณ์ในระบบ ถ้าระบุ groupBy จะคืนจำนวนแยกตามกลุ่ม (category=หมวดหมู่, status=สถานะ, department=แผนก, site=สาขา) ถ้าไม่ระบุจะคืนจำนวนรวมทั้งหมด",
     input_schema: {
       type: "object",
       properties: {
@@ -256,7 +256,7 @@ async function countAssets(input: { groupBy?: "category" | "status" | "departmen
   return {
     groupBy,
     counts: grouped.map((g) => ({
-      key: g.siteId == null ? "(ไม่ระบุอาคาร)" : map.get(g.siteId) ?? String(g.siteId),
+      key: g.siteId == null ? "(ไม่ระบุสาขา)" : map.get(g.siteId) ?? String(g.siteId),
       count: g._count._all,
     })),
   };
@@ -350,6 +350,12 @@ async function getAssetDetail(input: { assetId: string }) {
           cpu: true,
           ram: true,
           vga: true,
+          storage: true,
+          motherboard: true,
+          psu: true,
+          caseChassis: true,
+          cooler: true,
+          otherSpec: true,
           monitorInfo: true,
           osLicenseType: true,
           osGenuine: true,
@@ -386,6 +392,12 @@ async function getAssetDetail(input: { assetId: string }) {
           cpu: a.computerSpecs.cpu ?? null,
           ram: a.computerSpecs.ram ?? null,
           vga: a.computerSpecs.vga ?? null,
+          storage: a.computerSpecs.storage ?? null,
+          motherboard: a.computerSpecs.motherboard ?? null,
+          psu: a.computerSpecs.psu ?? null,
+          caseChassis: a.computerSpecs.caseChassis ?? null,
+          cooler: a.computerSpecs.cooler ?? null,
+          otherSpec: a.computerSpecs.otherSpec ?? null,
           monitor: a.computerSpecs.monitorInfo ?? null,
           osLicense: a.computerSpecs.osLicenseType ?? null,
           osGenuine: a.computerSpecs.osGenuine,

@@ -7,9 +7,142 @@ import { logAudit } from "./audit";
 import { openRepair } from "./repairs";
 import { syncRequestFromTicket } from "@/lib/request-sync";
 import { parseDateInput } from "@/lib/utils";
-import { OPEN_TICKET_WHERE } from "@/lib/repair-status";
+import { OPEN_TICKET_WHERE, isOpenRepairStatus } from "@/lib/repair-status";
+import { syncComponentSpec } from "./asset-components";
+import type { ComponentType } from "@prisma/client";
 
 type ActionResult = { ok: boolean; error?: string };
+/** เข้าคู่กับ ActionResult ของ src/lib/actions/asset-components.ts — addComponentAndLinkTicket
+ * เรียกจากที่เดียวกับ addComponent/updateComponent ในฟอร์มเดียวกัน ต้องคืนรูปแบบเดียวกัน */
+type ComponentActionResult = { success: boolean; error?: string; componentId?: number };
+
+/** ใบซ่อมที่ "ผูกได้" กับชิ้นส่วนใหม่ — ต้องเป็นของเครื่องเดียวกัน ยังเปิดอยู่ และยังไม่มีชิ้นส่วนไหนผูกอยู่ก่อน
+ * (กันผูกซ้อน เงื่อนไขเดียวกับ linkTicketToComponent/addComponentAndLinkTicket) ใช้แสดงในดรอปดาวน์
+ * "ผูกกับใบซ่อมที่เปิดอยู่" ตอนเพิ่มชิ้นส่วนใหม่จากหน้า BOM */
+export async function listLinkableOpenTickets(assetId: number): Promise<{ id: number; ticketNo: string; symptom: string | null }[]> {
+  await requireCap("repair:write");
+  return prisma.repairTicket.findMany({
+    where: { assetId, assetComponentId: null, ...OPEN_TICKET_WHERE },
+    select: { id: true, ticketNo: true, symptom: true },
+    orderBy: { createdAt: "desc" },
+  });
+}
+
+/**
+ * เพิ่มชิ้นส่วนใหม่ + ผูกกับใบซ่อมที่เปิดค้างอยู่ในทรานแซกชันเดียว — ใช้ตอนของที่เปลี่ยนแทนไม่เคย
+ * มีประวัติในระบบมาก่อนเลย (เช่น SSD เสียแล้วเปลี่ยนใหม่ แต่ตัวเดิมไม่เคยถูกบันทึกเป็น AssetComponent)
+ * เรียกได้จากทั้งหน้า BOM (เลือกใบซ่อมจากดรอปดาวน์ตอนเพิ่มชิ้นส่วน) และหน้าใบซ่อม (เพิ่มชิ้นส่วนใหม่
+ * แล้วผูกกับใบที่เปิดอยู่ทันที) — ไม่ต้องสลับหน้าไปมาเหมือนเดิม (เพิ่มที่ BOM ก่อน ค่อยย้อนมาผูกที่ใบซ่อม)
+ *
+ * ต้องมีสิทธิ์ทั้ง asset:write (สร้างข้อมูลชิ้นส่วน) และ repair:write (แก้ใบซ่อม) เพราะทำทั้งสองอย่าง
+ */
+export async function addComponentAndLinkTicket(input: {
+  assetId: number;
+  ticketId: number;
+  componentType: string;
+  brand?: string | null;
+  model?: string | null;
+  serialNo?: string | null;
+  spec?: string | null;
+  purchaseDate?: string | null;
+  warrantyEnd?: string | null;
+  warrantyAdvice?: string | null;
+  price?: number | null;
+  vendorId?: number | null;
+  installedDate?: string | null;
+  notes?: string | null;
+}): Promise<ComponentActionResult> {
+  try {
+    const { email } = await requireCap("repair:write");
+    await requireCap("asset:write");
+
+    const ticket = await prisma.repairTicket.findUnique({
+      where: { id: input.ticketId },
+      select: { id: true, ticketNo: true, assetId: true, status: true, assetComponentId: true },
+    });
+    if (!ticket) return { success: false, error: "ไม่พบใบซ่อม" };
+    if (ticket.assetId !== input.assetId) return { success: false, error: "ใบซ่อมนี้ไม่ได้อยู่ในเครื่องเดียวกัน" };
+    if (!isOpenRepairStatus(ticket.status)) return { success: false, error: "ใบซ่อมนี้ปิดไปแล้ว ผูกชิ้นส่วนใหม่ไม่ได้" };
+    if (ticket.assetComponentId != null) return { success: false, error: "ใบซ่อมนี้ผูกกับชิ้นส่วนอื่นอยู่แล้ว" };
+
+    const created = await prisma.$transaction(async (tx) => {
+      const c = await tx.assetComponent.create({
+        data: {
+          assetId: input.assetId,
+          componentType: input.componentType as ComponentType,
+          brand: input.brand || null,
+          model: input.model || null,
+          serialNo: input.serialNo || null,
+          spec: input.spec || null,
+          purchaseDate: input.purchaseDate ? parseDateInput(input.purchaseDate) : null,
+          warrantyEnd: input.warrantyEnd ? parseDateInput(input.warrantyEnd) : null,
+          warrantyAdvice: input.warrantyAdvice || null,
+          price: input.price != null ? input.price : null,
+          vendorId: input.vendorId ?? null,
+          installedDate: input.installedDate ? parseDateInput(input.installedDate) ?? new Date() : new Date(),
+          notes: input.notes || null,
+          status: "active",
+        },
+      });
+      await tx.repairTicket.update({ where: { id: ticket.id }, data: { assetComponentId: c.id } });
+      await syncComponentSpec(tx, input.assetId, c.componentType);
+      return c;
+    });
+
+    await logAudit({
+      entity: "repair", entityRef: ticket.ticketNo, action: "update", byEmail: email,
+      summary: `เพิ่มชิ้นส่วนใหม่และผูกกับใบซ่อมนี้ — ${[input.brand, input.model].filter(Boolean).join(" ") || input.componentType}${input.serialNo ? ` (S/N ${input.serialNo})` : ""}`,
+    });
+    revalidateComponent(input.assetId);
+    revalidatePath(`/repairs/${ticket.ticketNo}`);
+    return { success: true, componentId: created.id };
+  } catch (e) { return { success: false, error: (e as Error).message }; }
+}
+
+/**
+ * ผูก/ถอดใบซ่อมที่เปิดไว้แบบ "ทั้งเครื่อง" (ไม่ได้เปิดจากปุ่ม "ส่งซ่อม/เคลม" ที่การ์ด BOM ตั้งแต่แรก)
+ * เข้ากับชิ้นส่วนใดชิ้นหนึ่งย้อนหลัง — ใช้ตอนพนักงานเผลอเปิดใบซ่อมทั่วไปทั้งที่ปัญหาจริงมาจาก
+ * ชิ้นส่วนเดียว (เช่น SSD เสีย) จะได้ไม่ต้องยกเลิกใบเดิมแล้วเปิดใหม่
+ *
+ * ผูกได้เฉพาะใบที่ยังไม่ปิด (ปิดไปแล้วแก้ย้อนหลังไม่มีประโยชน์ + closeRepair/returnComponentFromRepair
+ * จะสับสนว่าใบไหนต้องรับคืนทางไหน) และชิ้นส่วนต้องเป็นของเครื่องเดียวกับใบซ่อม ยังไม่ถูกถอดออก
+ * และไม่มีใบซ่อมอื่นผูกค้างอยู่แล้ว (เงื่อนไขเดียวกับ sendComponentToRepair)
+ */
+export async function linkTicketToComponent(input: { ticketId: number; componentId: number | null }): Promise<ActionResult> {
+  try {
+    const { email } = await requireCap("repair:write");
+    const ticket = await prisma.repairTicket.findUnique({
+      where: { id: input.ticketId },
+      select: { id: true, ticketNo: true, assetId: true, status: true },
+    });
+    if (!ticket) return { ok: false, error: "ไม่พบใบซ่อม" };
+    if (!isOpenRepairStatus(ticket.status)) return { ok: false, error: "ใบนี้ปิดไปแล้ว ผูก/ถอดชิ้นส่วนย้อนหลังไม่ได้" };
+
+    if (input.componentId != null) {
+      const c = await prisma.assetComponent.findUnique({
+        where: { id: input.componentId },
+        select: { id: true, assetId: true, status: true },
+      });
+      if (!c) return { ok: false, error: "ไม่พบชิ้นส่วน" };
+      if (c.assetId !== ticket.assetId) return { ok: false, error: "ชิ้นส่วนนี้ไม่ได้อยู่ในเครื่องเดียวกับใบซ่อมนี้" };
+      if (c.status !== "active") return { ok: false, error: "ชิ้นส่วนนี้ถูกถอดออกแล้ว" };
+      const opened = await prisma.repairTicket.findFirst({
+        where: { assetComponentId: c.id, id: { not: ticket.id }, ...OPEN_TICKET_WHERE },
+        select: { ticketNo: true },
+      });
+      if (opened) return { ok: false, error: `ชิ้นส่วนนี้มีใบซ่อม ${opened.ticketNo} ผูกอยู่แล้ว` };
+    }
+
+    await prisma.repairTicket.update({ where: { id: ticket.id }, data: { assetComponentId: input.componentId } });
+    await logAudit({
+      entity: "repair", entityRef: ticket.ticketNo, action: "update", byEmail: email,
+      summary: input.componentId != null ? "ผูกใบซ่อมนี้เข้ากับชิ้นส่วน (ย้อนหลัง)" : "ยกเลิกการผูกชิ้นส่วนของใบซ่อมนี้",
+    });
+    revalidateComponent(ticket.assetId);
+    revalidatePath(`/repairs/${ticket.ticketNo}`);
+    return { ok: true };
+  } catch (e) { return { ok: false, error: (e as Error).message }; }
+}
 
 /**
  * ส่งซ่อม/เคลม "เฉพาะชิ้นส่วน" ในเครื่อง
@@ -60,13 +193,17 @@ export async function sendComponentToRepair(input: {
   } catch (e) { return { ok: false, error: (e as Error).message }; }
 }
 
-export type ComponentReturnOutcome = "repaired" | "replaced" | "failed";
+/** เดียวกับ RepairOutcome เป๊ะ (ดู docs/adr/0006-unify-repair-resolution-vocabulary.md) — ไม่มี
+ * enum แยกของตัวเองอีกต่อไป ใช้ชื่อ type เดิมไว้เพื่อไม่ต้องแก้ import ทุกจุดที่เรียก */
+export type ComponentReturnOutcome = "repaired" | "replaced" | "unrepairable" | "returned_unfixed";
 
 /**
- * รับคืนชิ้นส่วนจากซ่อม/เคลม — 3 ผลลัพธ์
- *   repaired = ได้ตัวเดิมคืน ใช้ต่อได้ → ชิ้นเดิมคงอยู่ ไม่เปลี่ยนอะไร
- *   replaced = ได้ตัวใหม่ (S/N คนละตัว) → ปิดชิ้นเก่า + สร้างชิ้นใหม่ + โยงถึงกัน
- *   failed   = เคลมไม่ผ่าน / ซ่อมไม่ได้ → ปิดชิ้นเก่า ไม่มีตัวใหม่
+ * รับคืนชิ้นส่วนจากซ่อม/เคลม — 4 ผลลัพธ์ (Resolution เดียวกับใบทั้งเครื่อง)
+ *   repaired        = ได้ตัวเดิมคืน ใช้ต่อได้ → ชิ้นเดิมคงอยู่ ไม่เปลี่ยนอะไร
+ *   replaced        = ได้ตัวใหม่ (S/N คนละตัว) → ปิดชิ้นเก่า + สร้างชิ้นใหม่ + โยงถึงกัน
+ *   unrepairable    = ซ่อมไม่ได้/เคลมไม่ผ่าน ไม่มีของทดแทน → ปิดชิ้นเก่า ไม่มีตัวใหม่
+ *   returned_unfixed = ได้ตัวเดิมคืนแบบไม่ได้ซ่อม (เช่น ไม่คุ้มค่าซ่อม) → ชิ้นเดิมคงอยู่ ไม่เปลี่ยนอะไร
+ *                      (ต่างจาก repaired แค่ทางบันทึกผล ไม่ใช่ทางข้อมูล — ชิ้นยังใช้งานได้เหมือนกัน)
  *
  * NB: ประกันของชิ้นใหม่ให้กรอกเอง ไม่คำนวณให้ เพราะนโยบายต่างกันไปตามผู้ขาย
  * บางเจ้าให้ประกันใหม่เต็ม บางเจ้าให้เท่าที่เหลือของเดิม เดาแทนแล้วจะผิด
@@ -127,13 +264,16 @@ export async function returnComponentFromRepair(input: {
           where: { id: old.id },
           data: { status: "removed", removedDate: returned, replacedById: created.id },
         });
-      } else if (input.outcome === "failed") {
+      } else if (input.outcome === "unrepairable") {
         await tx.assetComponent.update({
           where: { id: old.id },
           data: { status: "removed", removedDate: returned },
         });
       }
-      // repaired → ชิ้นเดิมยังอยู่ ไม่ต้องแตะ
+      // repaired/returned_unfixed → ชิ้นเดิมยังอยู่ ไม่ต้องแตะ (ไม่กระทบชุด active ของประเภทนี้อยู่แล้ว ไม่ต้อง sync ซ้ำ)
+      if (input.outcome === "replaced" || input.outcome === "unrepairable") {
+        await syncComponentSpec(tx, old.assetId, old.componentType);
+      }
 
       await tx.repairTicket.update({
         where: { id: ticket.id },
@@ -142,7 +282,9 @@ export async function returnComponentFromRepair(input: {
           returnedDate: returned,
           resolution: input.resolution ?? undefined,
           cost: input.cost ?? undefined,
-          claimOutcome: input.outcome === "failed" ? "rejected" : input.outcome,
+          outcome: input.outcome,
+          // claimOutcome เหลือความหมายแค่ "สถานะอนุมัติเคลม" แล้ว (ดู ADR 0006) — ผลลัพธ์ทางกายภาพ
+          // อยู่ใน outcome ด้านบนแล้ว ไม่ต้องเขียนซ้ำที่นี่ ปล่อยให้ผู้เปิดใบเป็นคนกรอกเองถ้าเป็นใบเคลม
           replacementSerial: input.replacement?.serialNo?.trim() || undefined,
         },
       });

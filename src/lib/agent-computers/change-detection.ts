@@ -18,6 +18,8 @@ export type ChangeInput = {
     | "software_removed"
     | "hardware_disk"
     | "hardware_ram"
+    | "hardware_gpu"
+    | "hardware_cpu"
     | "security_local_admin"
     | "security_secure_boot"
     | "security_bitlocker";

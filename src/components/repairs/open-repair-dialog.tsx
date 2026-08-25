@@ -23,7 +23,7 @@ import { useConfirm } from "@/components/ui/use-confirm";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 
 type Cat = { code: string; nameTh: string };
-type Found = { id: number; assetId: string; label: string; serialNo?: string | null; ipAddress?: string | null; user?: string | null; repairCount?: number };
+type Found = { id: number; assetId: string; label: string; serialNo?: string | null; ipAddress?: string | null; user?: string | null; repairCount?: number; hasComponents?: boolean };
 type WorkType = "internal" | "repair" | "claim" | "visit";
 
 export function OpenRepairDialog({
@@ -287,6 +287,19 @@ export function OpenRepairDialog({
                   </div>
                   <button onClick={() => setPicked(null)} className="shrink-0 text-xs text-muted-foreground hover:text-foreground">เปลี่ยน</button>
                 </div>
+                {/* เตือนก่อนเปิดใบซ่อมทั้งเครื่อง — ถ้าจริงๆ แล้วปัญหามาจากชิ้นส่วนเดียว (SSD/RAM/...) ควรเปิดจาก
+                    การ์ด "ชิ้นส่วนคอมพิวเตอร์ (BOM)" ที่หน้าอุปกรณ์แทน เพราะจะได้ผูก S/N เก่า→ใหม่ + ประวัติเคลม
+                    ให้อัตโนมัติ ใบที่เปิดจากตรงนี้ (ทั้งเครื่อง) ทำแบบนั้นย้อนหลังไม่ได้ */}
+                {picked.hasComponents && !isVisit && (
+                  <div className="rounded-xl border border-warm/30 bg-warm/5 px-3 py-2 text-xs text-muted-foreground">
+                    เครื่องนี้มีชิ้นส่วนที่ติดตามแยกอยู่ (เช่น SSD/RAM) — ถ้าจะเปลี่ยนเฉพาะชิ้นส่วน แนะนำเปิดใบซ่อมจากการ์ด
+                    &quot;ชิ้นส่วนคอมพิวเตอร์ (BOM)&quot; ที่{" "}
+                    <a href={`/assets/item/${picked.assetId}`} target="_blank" rel="noopener noreferrer" className="font-medium text-primary underline underline-offset-2">
+                      หน้าอุปกรณ์
+                    </a>{" "}
+                    แทน จะได้บันทึก S/N เก่า→ใหม่ให้อัตโนมัติ
+                  </div>
+                )}
                 {isVisit ? (
                   <VisitFields value={visitForm} onChange={setVisitForm} vendorNames={vendorNames} />
                 ) : (

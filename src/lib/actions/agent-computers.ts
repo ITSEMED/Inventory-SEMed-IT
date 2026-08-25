@@ -33,6 +33,36 @@ export async function updateAgentDeviceSerial(
   }
 }
 
+/**
+ * ผูก AgentDevice เข้ากับ Asset ด้วยมือ — สำหรับกรณี auto-link (serial ตรงกัน) ทำไม่ได้
+ * (เครื่องประกอบเองไม่มี serial, หรือ serial ตรงกันหลายราย) คนต้องยืนยันเองว่าเป็นเครื่องเดียวกันจริง
+ */
+export async function linkAgentDeviceToAsset(deviceId: number, assetId: number): Promise<Result> {
+  try {
+    await requireCap("agent:write");
+    const existing = await prisma.agentDevice.findUnique({ where: { assetId }, select: { id: true, hostname: true } });
+    if (existing && existing.id !== deviceId) {
+      return { ok: false, error: `Asset นี้ผูกกับเครื่อง "${existing.hostname}" อยู่แล้ว — ต้องถอนก่อน` };
+    }
+    await prisma.agentDevice.update({ where: { id: deviceId }, data: { assetId, assetLinkedVia: "manual" } });
+    revalidatePath(`/agent-computers/${deviceId}`);
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+export async function unlinkAgentDeviceFromAsset(deviceId: number): Promise<Result> {
+  try {
+    await requireCap("agent:write");
+    await prisma.agentDevice.update({ where: { id: deviceId }, data: { assetId: null, assetLinkedVia: null } });
+    revalidatePath(`/agent-computers/${deviceId}`);
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
 export async function addBlacklistEntry(keyword: string, category?: string): Promise<Result> {
   try {
     await requireCap("agent:write");

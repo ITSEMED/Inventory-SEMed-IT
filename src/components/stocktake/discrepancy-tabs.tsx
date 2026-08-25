@@ -41,7 +41,7 @@ export function DiscrepancyTabs({
   const notFoundCols: Column<StocktakeNotFoundRow>[] = [
     { key: "assetId", label: "Asset ID", render: (r) => <Link href={`/assets/item/${r.assetIdStr}`} className="font-mono text-xs text-primary hover:underline">{r.assetIdStr}</Link> },
     { key: "device", label: "อุปกรณ์", render: (r) => <span className="truncate text-xs">{r.deviceName ?? "-"}</span> },
-    { key: "site", label: "อาคาร", render: (r) => <span className="text-xs text-muted-foreground">{r.siteLabel ?? "ไม่ระบุ"}</span> },
+    { key: "site", label: "สาขา", render: (r) => <span className="text-xs text-muted-foreground">{r.siteLabel ?? "ไม่ระบุ"}</span> },
   ];
 
   const mismatchCols: Column<StocktakeMismatchRow>[] = [

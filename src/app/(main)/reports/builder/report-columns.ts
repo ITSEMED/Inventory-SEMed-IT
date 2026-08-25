@@ -19,7 +19,7 @@ export type ColumnKey = keyof ReportRow;
 
 export const COLUMN_DEFS: Record<ColumnKey, string> = {
   assetId: "รหัสทรัพย์สิน", deviceName: "ชื่ออุปกรณ์", brand: "ยี่ห้อ", series: "รุ่น/ซีรีส์", serialNo: "Serial No.",
-  category: "ประเภท", itemType: "ชนิด (PC/Notebook)", status: "สถานะ", department: "แผนก", site: "อาคาร", location: "สถานที่", assignedTo: "ผู้ครอบครอง",
+  category: "ประเภท", itemType: "ชนิด (PC/Notebook)", status: "สถานะ", department: "แผนก", site: "สาขา", location: "สถานที่", assignedTo: "ผู้ครอบครอง",
   purchasePrice: "ราคาซื้อ", vendor: "ผู้ขาย", warrantyEnd: "หมดประกัน", dateAdded: "วันที่รับเข้า",
   ageYears: "อายุ (ปี)", warrantyDays: "เหลือประกัน (วัน)",
   ram: "RAM", cpu: "CPU", vga: "การ์ดจอ", osLicense: "ลิขสิทธิ์ OS", edr: "EDR", remark: "หมายเหตุ",

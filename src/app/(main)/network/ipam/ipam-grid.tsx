@@ -63,7 +63,9 @@ function SiteManager({ siteRecords, activeSiteName }: { siteRecords: SiteRecord[
   };
   const doAdd = () => {
     start(async () => {
-      const r = await createSite(code, name);
+      // เพิ่มด่วนจากหน้านี้ตั้งใจให้เป็น "สาขา" เท่านั้น (ตรงกับ default ของ schema) — ถ้าจะเพิ่ม
+      // "อาคาร" ใหม่ ให้ไปที่ /settings/sites ซึ่งมี selector ประเภทให้เลือกครบ
+      const r = await createSite(code, name, "branch");
       if (r.success) { toast.success("เพิ่มอาคาร/คลินิกแล้ว"); setMode(null); setCode(""); setName(""); router.refresh(); } else toast.error(r.error ?? "ผิดพลาด");
     });
   };
