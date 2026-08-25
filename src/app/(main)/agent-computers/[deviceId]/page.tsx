@@ -45,14 +45,19 @@ function TriStateBadge({ value, onLabel, offLabel }: { value: boolean | null; on
 }
 
 export default async function AgentDeviceDetailPage({ params }: { params: Promise<{ deviceId: string }> }) {
-  await requireCap("agent:read");
   const { deviceId } = await params;
   const id = Number(deviceId);
   if (!Number.isInteger(id)) notFound();
 
-  const device = await getAgentDevice(id);
+  // hasCap ไม่ขึ้นกับผล getAgentDevice เลย (เช็คสิทธิ์ผู้ใช้ปัจจุบัน ไม่เกี่ยวกับเครื่องที่ดู) แต่เดิม
+  // รอ getAgentDevice (query หนักสุดของหน้านี้ — ดึง disk/gpu/monitor/software/patch ทั้งหมด) ให้เสร็จก่อน
+  // ยิงคู่ขนานกับ requireCap แทน
+  const [, device, canWrite] = await Promise.all([
+    requireCap("agent:read"),
+    getAgentDevice(id),
+    hasCap("agent:write"),
+  ]);
   if (!device) notFound();
-  const canWrite = await hasCap("agent:write");
   const linkSuggestions = !device.asset
     ? await getLinkSuggestions(prisma, {
         hostname: device.hostname,
