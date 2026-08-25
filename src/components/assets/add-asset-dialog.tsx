@@ -7,13 +7,12 @@ import { Plus, Printer, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import {
-  createAsset, createAssetsBulk, nextAssetId, getAssetFieldOptions,
+  createAsset, createAssetsBulk, nextAssetId, getAddAssetFormData,
   updateComputerSpec, updateMobileDetail, updateNetworkDetail, updatePhoneDetail, updatePrinterDetail,
 } from "@/lib/actions/assets";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { listCustomFields } from "@/lib/actions/custom-fields";
-import { resolveBaseFieldConfig, type ResolvedFieldConfig } from "@/lib/actions/field-defs";
+import type { ResolvedFieldConfig } from "@/lib/actions/field-defs";
 import { assetFieldFlags } from "./asset-field-flags";
 import { AssetForm, BLANK_ASSET_FORM, type AssetFormState, type FieldOptions, type CustomFieldDef } from "./asset-form";
 import { assetIdTaken } from "@/lib/actions/assets";
@@ -139,13 +138,18 @@ export function AddAssetDialog({ categoryCode, departments }: { categoryCode: st
   }, [open, f.assetId]);
 
   // เปิดฟอร์ม → เติม asset_id เลขล่าสุด+1 อัตโนมัติ (แก้ไขได้) + โหลดตัวเลือก combobox + custom fields
+  // รวมเป็น server action เดียว (getAddAssetFormData) แทนที่จะยิงแยก 4 รอบ — เดิมแต่ละรอบมี overhead
+  // คงที่จาก proxy+DB pooler ต่อ request ยิ่งแยกยิ่งสะสมจนฟอร์มขึ้นช้า
   useEffect(() => {
     if (!open) return;
     let active = true;
-    nextAssetId(categoryCode).then((id) => { if (active && id) setF((s) => (s.assetId ? s : { ...s, assetId: id })); });
-    getAssetFieldOptions(categoryCode).then((o) => { if (active) setOpts(o); });
-    listCustomFields(categoryCode).then((r) => { if (active) setCustomFields(r.filter((f) => f.active).map((f) => ({ key: f.key, label: f.label, type: f.type, options: f.options, required: f.required }))); });
-    resolveBaseFieldConfig(categoryCode).then((c) => { if (active) setFieldConfig(c); });
+    getAddAssetFormData(categoryCode).then(({ nextId, options, customFields: cf, fieldConfig: c }) => {
+      if (!active) return;
+      if (nextId) setF((s) => (s.assetId ? s : { ...s, assetId: nextId }));
+      setOpts(options);
+      setCustomFields(cf.filter((f) => f.active).map((f) => ({ key: f.key, label: f.label, type: f.type, options: f.options, required: f.required })));
+      setFieldConfig(c);
+    });
     return () => { active = false; };
   }, [open, categoryCode]);
 

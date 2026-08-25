@@ -9,8 +9,8 @@ import { encrypt } from "@/lib/crypto";
 import { computeNextAssetId } from "@/lib/asset-id";
 import { parseDateInput } from "@/lib/utils";
 import { validateAndCleanCustomData } from "@/lib/assets/custom-data";
-import { validateBaseRequired } from "./field-defs";
-import { getRepairApprovalThreshold, needsRepairApproval } from "@/lib/repair-approval";
+import { validateBaseRequired, resolveBaseFieldConfig, type ResolvedFieldConfig } from "./field-defs";
+import { listCustomFields, type CustomFieldRow } from "./custom-fields";
 import { isLatestLiveMovement, assetStateFromMovement, latestLiveAfterRemoval, MOVEMENT_CORRECTION_WARNING } from "@/lib/movement-correction";
 import { STATUS_MOVE, clearsOwner, type StatusValue, type MoveType } from "@/lib/asset-status-rules";
 import { blockDeleteReason, type AssetHistoryCounts } from "@/lib/assets/delete-guard";
@@ -1259,6 +1259,46 @@ export async function getAssetFieldOptions(categoryCode: string): Promise<{
     ispProviders: dedupeCaseInsensitive(clean(ok(ispProviders).map((i) => i.ispProvider))),
     sites: ok(sites),
   };
+}
+
+/**
+ * รวม 4 อย่างที่ฟอร์มเพิ่มอุปกรณ์ต้องใช้ตอนเปิด (เลข asset_id ถัดไป/ตัวเลือก dropdown/custom fields/
+ * field config) ไว้ใน server action เดียว — เดิมยิงแยก 4 รอบพร้อมกันจาก client (นับเป็น 4 HTTP request/
+ * 4 รอบเช็กสิทธิ์แยกกัน) แต่ละ request ผ่าน proxy+DB pooler มี overhead คงที่ต่อรอบ รวมกันแล้วรู้สึกช้า
+ * มาก โดยเฉพาะผ่าน PgBouncer transaction pooler ที่ยิ่งมี request ย่อยเยอะยิ่งสะสม — ยุบเหลือ request
+ * เดียว ค่าใช้จ่ายคงที่นั้นจ่ายแค่ครั้งเดียว ส่วน query ข้างในยังขนานกันเหมือนเดิมด้วย Promise.all
+ */
+export async function getAddAssetFormData(categoryCode: string): Promise<{
+  nextId: string;
+  options: Awaited<ReturnType<typeof getAssetFieldOptions>>;
+  customFields: CustomFieldRow[];
+  fieldConfig: ResolvedFieldConfig;
+}> {
+  const [nextId, options, customFields, fieldConfig] = await Promise.all([
+    nextAssetId(categoryCode),
+    getAssetFieldOptions(categoryCode),
+    listCustomFields(categoryCode),
+    resolveBaseFieldConfig(categoryCode),
+  ]);
+  return { nextId, options, customFields, fieldConfig };
+}
+
+/**
+ * เหมือน getAddAssetFormData แต่ตัด nextAssetId ออก (ไดอะล็อกแก้ไขไม่ต้องเดาเลข asset_id ใหม่)
+ * ใช้ตอนเปิดไดอะล็อกแก้ไขอุปกรณ์ — เดิมยิงแยก 3 รอบจาก client (getAssetFieldOptions/listCustomFields/
+ * resolveBaseFieldConfig) เหมือนฟอร์มเพิ่มอุปกรณ์ก่อนแก้ ปัญหาเดียวกัน แก้เหมือนกัน
+ */
+export async function getEditAssetFormData(categoryCode: string): Promise<{
+  options: Awaited<ReturnType<typeof getAssetFieldOptions>>;
+  customFields: CustomFieldRow[];
+  fieldConfig: ResolvedFieldConfig;
+}> {
+  const [options, customFields, fieldConfig] = await Promise.all([
+    getAssetFieldOptions(categoryCode),
+    listCustomFields(categoryCode),
+    resolveBaseFieldConfig(categoryCode),
+  ]);
+  return { options, customFields, fieldConfig };
 }
 
 /** รวมตัวพิมพ์เล็ก-ใหญ่ที่ซ้ำกันในดรอปดาวน์ (เช่น "Dell"/"dell") — ไม่แตะข้อมูลที่บันทึกไว้แล้ว

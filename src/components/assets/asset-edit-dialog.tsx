@@ -7,9 +7,8 @@ import { Button } from "@/components/ui/button";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
 } from "@/components/ui/dialog";
-import { updateAsset, updateComputerSpec, updateMobileDetail, updateNetworkDetail, updatePhoneDetail, updatePrinterDetail, getAssetFieldOptions } from "@/lib/actions/assets";
-import { listCustomFields } from "@/lib/actions/custom-fields";
-import { resolveBaseFieldConfig, type ResolvedFieldConfig } from "@/lib/actions/field-defs";
+import { updateAsset, updateComputerSpec, updateMobileDetail, updateNetworkDetail, updatePhoneDetail, updatePrinterDetail, getEditAssetFormData } from "@/lib/actions/assets";
+import type { ResolvedFieldConfig } from "@/lib/actions/field-defs";
 import { assetFieldFlags } from "./asset-field-flags";
 import { AssetForm, BLANK_ASSET_FORM, type AssetFormState, type FieldOptions, type CustomFieldDef } from "./asset-form";
 import { useConfirm } from "@/components/ui/use-confirm";
@@ -134,12 +133,17 @@ export function AssetEditDialog({ init }: { init: Init }) {
   const [opts, setOpts] = useState<FieldOptions>({ types: [], brands: [], series: [], vendors: [], locations: [], ispProviders: [], sites: [] });
   const [customFields, setCustomFields] = useState<CustomFieldDef[]>([]);
   const [fieldConfig, setFieldConfig] = useState<ResolvedFieldConfig>();
-  useEffect(() => { if (open) getAssetFieldOptions(init.categoryCode).then(setOpts); }, [open, init.categoryCode]);
+  // เดิมยิงแยก 3 รอบจาก client (getAssetFieldOptions/listCustomFields/resolveBaseFieldConfig) —
+  // ปัญหาเดียวกับฟอร์มเพิ่มอุปกรณ์ (ดู add-asset-dialog.tsx) รวมเป็น server action เดียวเหมือนกัน
   useEffect(() => {
     if (!open) return;
     let active = true;
-    listCustomFields(init.categoryCode).then((r) => { if (active) setCustomFields(r.filter((f) => f.active).map((f) => ({ key: f.key, label: f.label, type: f.type, options: f.options, required: f.required }))); });
-    resolveBaseFieldConfig(init.categoryCode).then((c) => { if (active) setFieldConfig(c); });
+    getEditAssetFormData(init.categoryCode).then(({ options, customFields: cf, fieldConfig: c }) => {
+      if (!active) return;
+      setOpts(options);
+      setCustomFields(cf.filter((f) => f.active).map((f) => ({ key: f.key, label: f.label, type: f.type, options: f.options, required: f.required })));
+      setFieldConfig(c);
+    });
     return () => { active = false; };
   }, [open, init.categoryCode]);
 
