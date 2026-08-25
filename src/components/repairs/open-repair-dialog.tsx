@@ -88,7 +88,11 @@ export function OpenRepairDialog({
   const [vendorName, setVendorName] = useState("");
   const [technicianName, setTechnicianName] = useState("");
   const [technicianNames, setTechnicianNames] = useState<string[]>([]);
-  useEffect(() => { listTechnicianNames().then(setTechnicianNames).catch(() => {}); }, []);
+  // เดิม deps ว่าง [] ไม่เช็ค open เลย — component นี้ mount ต่อแถวที่มี action ส่งซ่อม (เป็นสิบ/ร้อยแถว
+  // ในหน้ารายการ) ทุกแถวเลยยิง listTechnicianNames() ทันทีตอน mount ทั้งที่ dialog ยังไม่เปิดเลยสักแถว
+  // — ทำให้หน้ารายการอุปกรณ์ยิง server action หลักสิบครั้งพร้อมกันทุกครั้งที่โหลดหน้า (ต่างจาก lookup
+  // อื่นในไฟล์นี้ที่เช็ค `if (!open ...) return` ถูกต้องอยู่แล้ว บรรทัดบน)
+  useEffect(() => { if (!open) return; listTechnicianNames().then(setTechnicianNames).catch(() => {}); }, [open]);
   const [cost, setCost] = useState("");
   const [expected, setExpected] = useState("");
   const [symptom, setSymptom] = useState("");
@@ -98,7 +102,8 @@ export function OpenRepairDialog({
   const [handedOverBy, setHandedOverBy] = useState<Emp | null>(null);
   const [handedOverDeptId, setHandedOverDeptId] = useState("");
   const [handedOverByNames, setHandedOverByNames] = useState<string[]>([]);
-  useEffect(() => { listHandedOverByNames().then(setHandedOverByNames).catch(() => {}); }, []);
+  // เดียวกับ technicianNames ด้านบน — เดิม deps ว่างไม่เช็ค open เลย
+  useEffect(() => { if (!open) return; listHandedOverByNames().then(setHandedOverByNames).catch(() => {}); }, [open]);
   // "ผู้ส่งซ่อม" มักไม่ใช่พนักงานในระบบ (เช่น ญาติผู้ป่วย/บุคคลภายนอก) — searchEmployees อย่างเดียวหาไม่เจอ
   // ต้องรวมชื่อ free-text ที่เคยพิมพ์เองไว้ก่อนเข้าด้วย ไม่งั้นพิมพ์ชื่อเดิมซ้ำทุกใบซ่อม
   async function searchHandedOverBy(query: string): Promise<Emp[]> {
