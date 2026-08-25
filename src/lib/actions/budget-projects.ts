@@ -348,11 +348,16 @@ export async function importProjectActivities(fiscalYearBE: number, rows: RawRow
     if (toCreate.length === 0) return { ok: false, error: "ไม่มีแถวที่นำเข้าได้", skipped };
 
     // ต่อท้ายลำดับเดิมของแต่ละโครงการ ไม่ให้ sortOrder ชนกับกิจกรรมที่มีอยู่แล้ว
-    const maxOrders = new Map<number, number>();
-    for (const pid of new Set(toCreate.map((r) => r.projectId))) {
-      const agg = await prisma.budgetProjectActivity.aggregate({ where: { projectId: pid }, _max: { sortOrder: true } });
-      maxOrders.set(pid, agg._max.sortOrder ?? 0);
-    }
+    // เดิม aggregate ทีละโครงการใน loop (N+1 — ยิ่งไฟล์ import ครอบหลายโครงการยิ่งช้า) รวมเป็น
+    // groupBy เดียวหา max(sortOrder) ของทุกโครงการที่เกี่ยวข้องพร้อมกัน
+    const projectIds = [...new Set(toCreate.map((r) => r.projectId))];
+    const maxOrderRows = await prisma.budgetProjectActivity.groupBy({
+      by: ["projectId"],
+      where: { projectId: { in: projectIds } },
+      _max: { sortOrder: true },
+    });
+    const maxOrders = new Map<number, number>(projectIds.map((pid) => [pid, 0]));
+    for (const r of maxOrderRows) maxOrders.set(r.projectId, r._max.sortOrder ?? 0);
     const data = toCreate.map((r) => {
       const next = (maxOrders.get(r.projectId) ?? 0) + 1;
       maxOrders.set(r.projectId, next);
