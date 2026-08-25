@@ -416,6 +416,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
   // ── ฟิลด์ข้อมูลอุปกรณ์ 2 ชั้น: primary แสดงเสมอ (ถึงว่างก็โชว์ "+ ยังไม่ระบุ") · secondary ซ่อนเมื่อว่าง ──
   const primaryFields: InfoFieldItem[] = [
     { key: "assetId", label: "Asset ID", value: <span className="font-mono text-primary">{asset.assetId}</span>, empty: false },
+    { key: "deviceName", label: "ชื่ออุปกรณ์", value: asset.deviceName, empty: !asset.deviceName },
     { key: "brand", label: "ยี่ห้อ", value: asset.brand, empty: !asset.brand },
     { key: "series", label: "รุ่น / Series", value: asset.series, empty: !asset.series },
     { key: "serialNo", label: "Serial No.", value: asset.serialNo, empty: !asset.serialNo },
