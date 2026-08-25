@@ -104,8 +104,11 @@ export async function setBudgetPlanStatus(fiscalYearBE: number, status: BudgetDo
 }
 
 // ─── Expenses (บันทึกเบิกจ่าย) ───────────────────────────────────────────────
-async function nextExpenseNo(docType: ExpenseDocType): Promise<string> {
-  const prefix = docType === "po" ? "PO" : "INV";
+// เลขที่เอกสาร reset ต่อปีงบ (ยืนยันกับผู้ใช้แล้ว 2569-08-25) — prefix มีปีงบกำกับ ("PO-2568-1")
+// กัน query เดิมที่ดึงเอกสารทุกใบทุกปีที่เคยมีมาคำนวณเลขถัดไป (ไม่มี cutoff เลย ต่างจาก nextTicketNo
+// ใน repairs.ts ที่ scope ด้วยปีอยู่แล้ว) โตไม่มีขีดจำกัดตามจำนวนเอกสารสะสมข้ามปี
+async function nextExpenseNo(docType: ExpenseDocType, fiscalYearBE: number): Promise<string> {
+  const prefix = `${docType === "po" ? "PO" : "INV"}-${fiscalYearBE}`;
   const rows = await prisma.expense.findMany({ where: { docNo: { startsWith: `${prefix}-` } }, select: { docNo: true } });
   let max = 0;
   for (const r of rows) { const n = parseInt(r.docNo.slice(prefix.length + 1), 10); if (Number.isFinite(n) && n > max) max = n; }
@@ -149,7 +152,7 @@ export async function createExpense(input: ExpenseInput): Promise<ActionResult &
     // แต่ถ้าผู้ใช้พิมพ์เลขเองแล้วชน ไม่ต้อง retry (เลขซ้ำที่ผู้ใช้ตั้งใจพิมพ์เอง ต้องแจ้งตรงๆ ไม่ใช่สุ่มเลขใหม่ให้)
     for (let attempt = 0; ; attempt++) {
       try {
-        const docNo = input.docNo?.trim() || (await nextExpenseNo(input.docType));
+        const docNo = input.docNo?.trim() || (await nextExpenseNo(input.docType, input.fiscalYearBE));
         row = await prisma.expense.create({
           data: {
             docNo,
