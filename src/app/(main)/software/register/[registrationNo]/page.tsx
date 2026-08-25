@@ -55,12 +55,14 @@ export default async function SoftwareRegisterEntryPage({ params }: { params: Pr
 
   const licenseTypes = Array.from(new Set(distinctLicenseTypes.map((e) => e.licenseType).filter((v): v is string => !!v))).sort();
 
-  const logoUrl = entry.logoUrl ? await getSignedUrl(entry.logoUrl) : null;
-
-  const auditLog = await prisma.auditLog.findMany({
-    where: { entity: "software_register_entry", entityRef: registrationNo },
-    orderBy: { createdAt: "desc" },
-  });
+  // logoUrl กับ auditLog ไม่ขึ้นต่อกันเลย (auditLog ใช้แค่ registrationNo จาก params) — ยิงคู่ขนานแทน
+  const [logoUrl, auditLog] = await Promise.all([
+    entry.logoUrl ? getSignedUrl(entry.logoUrl) : Promise.resolve(null),
+    prisma.auditLog.findMany({
+      where: { entity: "software_register_entry", entityRef: registrationNo },
+      orderBy: { createdAt: "desc" },
+    }),
+  ]);
 
   const licenseOptions = licenses.map((l) => ({
     id: l.id,

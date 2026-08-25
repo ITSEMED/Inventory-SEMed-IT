@@ -58,12 +58,13 @@ export default async function SoftwareDetailPage({ params }: { params: Promise<{
   // soft-delete ต้องเปิดไม่ได้ (เหมือนหน้าใบซ่อม/ใบยืม) — ไม่งั้นของในถังขยะยังเปิดดูได้ด้วย URL
   if (!license || license.deletedAt) notFound();
 
-  const licenseTypes = Array.from(
-    new Set((await prisma.softwareLicense.findMany({ where: { deletedAt: null }, select: { licenseType: true } }))
-      .map((l) => l.licenseType).filter((v): v is string => !!v)),
-  ).sort();
-
-  const logo = license.logoUrl ? (await getSignedUrls([license.logoUrl]))[license.logoUrl] ?? null : null;
+  // licenseTypeRows กับ signedLogo ไม่ขึ้นต่อกันเลย — เดิมรอทีละตัว ยิงคู่ขนานแทน
+  const [licenseTypeRows, signedLogo] = await Promise.all([
+    prisma.softwareLicense.findMany({ where: { deletedAt: null }, select: { licenseType: true } }),
+    license.logoUrl ? getSignedUrls([license.logoUrl]) : Promise.resolve({} as Record<string, string>),
+  ]);
+  const licenseTypes = Array.from(new Set(licenseTypeRows.map((l) => l.licenseType).filter((v): v is string => !!v))).sort();
+  const logo = license.logoUrl ? signedLogo[license.logoUrl] ?? null : null;
 
   const today = new Date();
   today.setHours(0, 0, 0, 0);
