@@ -3,7 +3,7 @@
 import { revalidatePath, updateTag } from "next/cache";
 import { Prisma, type StockIssueType } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { getOperator, requireCap } from "./_session";
+import { requireCap } from "./_session";
 import { logAudit } from "./audit";
 import { computeNextAssetId } from "@/lib/asset-id";
 import { parseDateInput } from "@/lib/utils";
@@ -332,8 +332,8 @@ export async function issueStockToCustomer(input: {
   try {
     if (!input.quantity || input.quantity <= 0) return { ok: false, error: "จำนวนต้องมากกว่า 0" };
     if (!input.recipientOrg?.trim()) return { ok: false, error: "ต้องระบุชื่อบริษัท/ลูกค้าที่รับ" };
-    await requireCap("stock:write");
-    const { email } = await getOperator();
+    // requireCap คืน Operator (มี email อยู่แล้ว) — เดิมเรียก getOperator() ซ้ำทันทีหลังจากนั้น
+    const { email } = await requireCap("stock:write");
     await prisma.$transaction(async (tx) => {
       const item = await tx.stockItem.findUniqueOrThrow({ where: { id: input.stockItemId } });
       const newOnHand = await atomicDecrementOnHand(tx, item.id, input.quantity);
@@ -394,8 +394,8 @@ export async function issueStockToInternal(input: {
 }): Promise<ActionResult & { createdAssetId?: string }> {
   try {
     if (!input.employeeId) return { ok: false, error: "ต้องระบุผู้เบิก" };
-    await requireCap("stock:write");
-    const { email } = await getOperator();
+    // requireCap คืน Operator (มี email อยู่แล้ว) — เดิมเรียก getOperator() ซ้ำทันทีหลังจากนั้น
+    const { email } = await requireCap("stock:write");
     const vendorId = await resolveVendorId(input.vendorName);
     const warrantyEndDate = input.warrantyEnd ? parseDateInput(input.warrantyEnd) : null;
 

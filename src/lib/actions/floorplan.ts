@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { requireCap, getOperator } from "./_session";
+import { requireCap } from "./_session";
 import { logAudit } from "./audit";
 import { roomsForFloor, BUILDING } from "@/app/(main)/network/floorplan/floor-config";
 
@@ -93,8 +93,8 @@ export type RoomInput = {
 /** เพิ่มชั้นใหม่ให้อาคาร (auto floorNo ถัดไป) */
 export async function createFloor(siteId: number, name?: string | null): Promise<ActionResult> {
   try {
-    await requireCap("network:write");
-    const { email } = await getOperator();
+    // requireCap คืน Operator (มี email อยู่แล้ว) — เดิมเรียก getOperator() ซ้ำทันทีหลังจากนั้น
+    const { email } = await requireCap("network:write");
     const last = await prisma.floorPlan.findFirst({ where: { siteId }, orderBy: { floorNo: "desc" }, select: { floorNo: true } });
     const floorNo = (last?.floorNo ?? 0) + 1;
     const row = await prisma.floorPlan.create({
@@ -111,8 +111,8 @@ export async function createFloor(siteId: number, name?: string | null): Promise
 /** เปลี่ยนชื่อชั้น */
 export async function updateFloor(id: number, name: string): Promise<ActionResult> {
   try {
-    await requireCap("network:write");
-    const { email } = await getOperator();
+    // requireCap คืน Operator (มี email อยู่แล้ว) — เดิมเรียก getOperator() ซ้ำทันทีหลังจากนั้น
+    const { email } = await requireCap("network:write");
     await prisma.floorPlan.update({ where: { id }, data: { name: name.trim() || "ชั้น" } });
     await logAudit({ entity: "floorplan", entityId: id, action: "update", byEmail: email, summary: `เปลี่ยนชื่อชั้นเป็น "${name.trim()}"` });
     revalidatePath("/network/floorplan");
@@ -125,8 +125,8 @@ export async function updateFloor(id: number, name: string): Promise<ActionResul
 /** ลบชั้น (ลบห้อง + หมุด cascade) */
 export async function deleteFloor(id: number): Promise<ActionResult> {
   try {
-    await requireCap("network:write");
-    const { email } = await getOperator();
+    // requireCap คืน Operator (มี email อยู่แล้ว) — เดิมเรียก getOperator() ซ้ำทันทีหลังจากนั้น
+    const { email } = await requireCap("network:write");
     const fp = await prisma.floorPlan.findUnique({ where: { id }, select: { name: true } });
     await prisma.floorPlan.delete({ where: { id } });
     await logAudit({ entity: "floorplan", entityId: id, entityRef: fp?.name, action: "delete", byEmail: email, summary: `ลบชั้น ${fp?.name ?? id}` });
@@ -140,8 +140,8 @@ export async function deleteFloor(id: number): Promise<ActionResult> {
 /** วาดห้อง/ผนังใหม่ (สี่เหลี่ยม normalized 0..1) */
 export async function createRoom(floorPlanId: number, r: RoomInput): Promise<ActionResult> {
   try {
-    await requireCap("network:write");
-    const { email } = await getOperator();
+    // requireCap คืน Operator (มี email อยู่แล้ว) — เดิมเรียก getOperator() ซ้ำทันทีหลังจากนั้น
+    const { email } = await requireCap("network:write");
     const last = await prisma.floorRoom.findFirst({ where: { floorPlanId }, orderBy: { sortOrder: "desc" }, select: { sortOrder: true } });
     const row = await prisma.floorRoom.create({
       data: {
@@ -162,8 +162,8 @@ export async function createRoom(floorPlanId: number, r: RoomInput): Promise<Act
 /** นำเข้าผังห้องจากแบบเดิม (floor-config อาคาร 115) → สร้าง FloorRoom ใน DB (เฉพาะเมื่อยังว่าง) */
 export async function seedFloorRoomsFromConfig(floorPlanId: number, floorNo: number): Promise<ActionResult & { count?: number }> {
   try {
-    await requireCap("network:write");
-    const { email } = await getOperator();
+    // requireCap คืน Operator (มี email อยู่แล้ว) — เดิมเรียก getOperator() ซ้ำทันทีหลังจากนั้น
+    const { email } = await requireCap("network:write");
     const existing = await prisma.floorRoom.count({ where: { floorPlanId } });
     if (existing > 0) return { success: false, error: "ชั้นนี้มีห้องอยู่แล้ว" };
     const src = roomsForFloor(floorNo);
@@ -244,8 +244,8 @@ export async function updateBuildingShape(
   data: { shape?: string; buildingW?: number; buildingH?: number; campusX?: number; campusZ?: number; defaultFloors?: number },
 ): Promise<ActionResult> {
   try {
-    await requireCap("network:write");
-    const { email } = await getOperator();
+    // requireCap คืน Operator (มี email อยู่แล้ว) — เดิมเรียก getOperator() ซ้ำทันทีหลังจากนั้น
+    const { email } = await requireCap("network:write");
     await prisma.site.update({
       where: { id: siteId },
       data: {
@@ -268,8 +268,8 @@ export async function createBuilding(input: {
   code: string; name: string; shape?: string; defaultFloors?: number; buildingW?: number; buildingH?: number;
 }): Promise<ActionResult> {
   try {
-    await requireCap("network:write");
-    const { email } = await getOperator();
+    // requireCap คืน Operator (มี email อยู่แล้ว) — เดิมเรียก getOperator() ซ้ำทันทีหลังจากนั้น
+    const { email } = await requireCap("network:write");
     const code = input.code.trim();
     const name = input.name.trim();
     if (!code || !name) return { success: false, error: "กรุณากรอกรหัสและชื่ออาคาร" };

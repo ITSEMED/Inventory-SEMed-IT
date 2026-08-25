@@ -3,7 +3,7 @@
 import { revalidatePath, updateTag } from "next/cache";
 import { Prisma, type RepairOutcome, type RepairType } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { getOperator, requireCap } from "./_session";
+import { requireCap } from "./_session";
 import { logAudit, diffFields } from "./audit";
 import { createAdminClient, MEDIA_BUCKET } from "@/lib/supabase/admin";
 import { parseDateInput } from "@/lib/utils";
@@ -525,8 +525,8 @@ async function purgeStorage(paths: string[]) {
 /** ลบใบงานซ่อมถาวร (หายจาก DB จริง) — ลบไฟล์แนบ + ร่องรอย movement + คืนสถานะเครื่อง */
 export async function deleteRepairTicket(input: { id: number }): Promise<ActionResult> {
   try {
-    await requireCap("repair:write");
-    const { email } = await getOperator();
+    // requireCap คืน Operator (มี email อยู่แล้ว) — เดิมเรียก getOperator() ซ้ำทันทีหลังจากนั้น
+    const { email } = await requireCap("repair:write");
     const ticket = await prisma.repairTicket.findUnique({
       where: { id: input.id },
       include: { attachments: { select: { filePath: true } } },
@@ -573,8 +573,8 @@ export async function deleteRepairTicket(input: { id: number }): Promise<ActionR
 /** ลบประวัติซ่อมทั้งหมดของเครื่อง (ถาวร) */
 export async function deleteAssetRepairHistory(assetId: number): Promise<ActionResult & { deleted?: number }> {
   try {
-    await requireCap("repair:write");
-    const { email } = await getOperator();
+    // requireCap คืน Operator (มี email อยู่แล้ว) — เดิมเรียก getOperator() ซ้ำทันทีหลังจากนั้น
+    const { email } = await requireCap("repair:write");
     const tickets = await prisma.repairTicket.findMany({ where: { assetId }, include: { attachments: { select: { filePath: true } } }, });
     if (tickets.length === 0) return { ok: true, deleted: 0 };
     const paths = tickets.flatMap((t) => [...t.attachments.map((a) => a.filePath), t.signaturePath].filter((p): p is string => !!p));
