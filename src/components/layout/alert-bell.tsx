@@ -56,8 +56,6 @@ export function AlertBell() {
   }, []);
 
   useEffect(() => {
-    // eslint-disable-next-line no-console
-    console.log("[diag] AlertBell mount-effect fired", Date.now());
     tick();
     const id = setInterval(() => { if (!document.hidden) tick(); }, POLL_MS);
     const onVis = () => { if (!document.hidden) tick(); };
