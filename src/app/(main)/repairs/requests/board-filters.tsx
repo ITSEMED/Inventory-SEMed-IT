@@ -26,18 +26,18 @@ export function BoardFilters({ overdueOnly, onOverdueOnly, unassignedOnly, onUna
   return (
     <div className="flex flex-wrap items-center gap-2">
       <button onClick={() => onOverdueOnly(!overdueOnly)} aria-pressed={overdueOnly}
-        className={cn("flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40", overdueOnly ? "border-destructive/40 bg-destructive/10 text-destructive" : "neb-pill")}>
+        className={cn("flex min-h-11 items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 sm:min-h-0", overdueOnly ? "border-destructive/40 bg-destructive/10 text-destructive" : "neb-pill")}>
         <Clock className="h-3.5 w-3.5" /> เกินกำหนด ({overdueCount})
       </button>
       <button onClick={() => onUnassignedOnly(!unassignedOnly)} aria-pressed={unassignedOnly}
-        className={cn("flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40", unassignedOnly ? "neb-pill-active" : "neb-pill")}>
+        className={cn("flex min-h-11 items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 sm:min-h-0", unassignedOnly ? "neb-pill-active" : "neb-pill")}>
         <UserPlus className="h-3.5 w-3.5" /> ยังไม่มอบหมาย
       </button>
 
       {/* ชิปนับจำนวนต่อสถานะ — กดเพื่อกรองเฉพาะคอลัมน์นั้น กดซ้ำเพื่อยกเลิก */}
       {COLUMNS.map((c) => (
         <button key={c.key} type="button" onClick={() => onColumnFilter(columnFilter === c.key ? null : c.key)} aria-pressed={columnFilter === c.key}
-          className={cn("flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+          className={cn("flex min-h-11 items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 sm:min-h-0",
             columnFilter === c.key ? cn("border-transparent bg-primary/10 ring-2", ACCENT[c.accent].text, ACCENT[c.accent].ring) : "neb-pill")}>
           <span className={cn("h-1.5 w-1.5 rounded-full", ACCENT[c.accent].dot)} />
           {statusLabels[c.key] ?? c.label} <span className="tabular-nums">({colCounts[c.key]})</span>

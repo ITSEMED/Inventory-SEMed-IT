@@ -223,7 +223,8 @@ export default async function RepairTicketPage({ params }: { params: Promise<{ t
                   ที่กรองเฉพาะใบที่ยังเปิดอยู่ก่อนส่งเข้ามาให้ RepairActions render) */}
               {isOpenRepairStatus(ticket.status) && (
                 <RepairActions
-                  id={ticket.id} cost={cost} receiverNames={receiverNames} departments={departments}
+                  id={ticket.id} cost={cost} status={ticket.status === "returned" || ticket.status === "cancelled" ? undefined : ticket.status}
+                  receiverNames={receiverNames} departments={departments}
                   isComponentTicket={ticket.assetComponentId != null}
                   assetId={ticket.asset.assetId} assetDbId={ticket.asset.id} categoryCode={ticket.asset.category.code}
                 />

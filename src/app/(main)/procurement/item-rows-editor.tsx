@@ -31,7 +31,7 @@ type Cat = { id: number; label: string };
 
 const PICKER_INPUT = "h-10 w-full rounded-lg border border-border bg-card/60 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary/40 focus:outline-none focus:ring-2 focus:ring-primary/15";
 
-export function ItemRowsEditor({ value, onChange, stockItems, categories = [], showCategory = false, showOldAsset = true, showOnHand = false, maxRows = 20 }: {
+export function ItemRowsEditor({ value, onChange, stockItems, categories = [], showCategory = false, showOldAsset = true, showOnHand = false, maxRows = 20, employeeId = null }: {
   value: ProcItemDraft[];
   onChange: (v: ProcItemDraft[]) => void;
   stockItems: PickItem[];
@@ -42,6 +42,8 @@ export function ItemRowsEditor({ value, onChange, stockItems, categories = [], s
   /** แสดงยอดคงเหลือจริงในรายการคลัง (เฉพาะฝั่ง IT — public โชว์แค่ "หมด") */
   showOnHand?: boolean;
   maxRows?: number;
+  /** พนักงานผู้ขอ (ถ้ารู้แล้ว) — ส่งต่อให้ OldAssetPicker เสนออุปกรณ์ที่ถือครองอยู่เป็นตัวเลือกหลัก */
+  employeeId?: number | null;
 }) {
   const patch = (i: number, p: Partial<ProcItemDraft>) => onChange(value.map((r, idx) => (idx === i ? { ...r, ...p } : r)));
   const remove = (i: number) => onChange(value.filter((_, idx) => idx !== i));
@@ -94,15 +96,18 @@ export function ItemRowsEditor({ value, onChange, stockItems, categories = [], s
             <label className="space-y-0.5">
               <span className="block text-2xs text-muted-foreground">อุปกรณ์เดิมที่จะถูกแทน (เว้นว่างได้ — IT เลือกตอนจ่ายได้)</span>
               <OldAssetPicker value={row.oldAsset} onChange={(v) => patch(i, { oldAsset: v })}
-                dispositionLabel={row.requestKind === "replace_lost" ? "สูญหาย" : "ชำรุด"} />
+                dispositionLabel={row.requestKind === "replace_lost" ? "สูญหาย" : "ชำรุด"} employeeId={employeeId} />
             </label>
           )}
         </div>
       ))}
 
-      <Button type="button" variant="ghost" onClick={add} disabled={value.length >= maxRows} className="gap-1.5">
-        <Plus className="h-4 w-4" /> เพิ่มรายการ{maxRows > 1 ? " (ขอหลายอย่างในใบเดียวได้)" : ""}
-      </Button>
+      {/* ฟอร์มแก้ไขรายการเดียว (maxRows=1) ไม่ต้องมีปุ่มนี้ — ไม่มีทางกดได้อยู่แล้วและทำให้ดูรกเปล่าๆ */}
+      {maxRows > 1 && (
+        <Button type="button" variant="ghost" onClick={add} disabled={value.length >= maxRows} className="gap-1.5">
+          <Plus className="h-4 w-4" /> เพิ่มรายการ (ขอหลายอย่างในใบเดียวได้)
+        </Button>
+      )}
     </div>
   );
 }

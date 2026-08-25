@@ -8,6 +8,7 @@ import type { RepairStatus } from "@prisma/client";
 export const REPAIR_STATUS_LABEL: Record<RepairStatus, string> = {
   open: "รอส่ง",
   in_progress: "กำลังซ่อม",
+  waiting_parts: "รออะไหล่",
   returned: "รับคืนแล้ว",
   cancelled: "ยกเลิก",
 };
@@ -18,7 +19,7 @@ export const REPAIR_STATUS_LABEL: Record<RepairStatus, string> = {
  * เดิม literal `["open","in_progress"]` กระจายอยู่ 8+ ที่ และแต่ละที่ใส่ `deletedAt: null` ไม่เท่ากัน
  * (assets.ts ลืมใส่) ทำให้แต่ละหน้านับได้ไม่เท่ากัน — ใช้ตัวนี้ที่เดียว
  */
-export const OPEN_REPAIR_STATUSES = ["open", "in_progress"] as const satisfies readonly RepairStatus[];
+export const OPEN_REPAIR_STATUSES = ["open", "in_progress", "waiting_parts"] as const satisfies readonly RepairStatus[];
 
 /**
  * where กลางของ "ใบซ่อมที่ยังเปิดอยู่" — รวม `deletedAt: null` มาให้แล้ว
@@ -42,14 +43,16 @@ export function isOpenRepairStatus(status: string): boolean {
 export const REPAIR_STATUS_BADGE_VARIANT: Record<RepairStatus, "active" | "spare" | "repair" | "retired" | "lost"> = {
   open: "spare",
   in_progress: "repair",
+  waiting_parts: "lost",
   returned: "active",
   cancelled: "retired",
 };
 
 /** ใช้กับจุดที่ต้องการ cls (border/bg/text เต็ม) + จุดสี (dot) เอง เช่นหน้ารายละเอียดใบซ่อม/ไทม์ไลน์ */
 export const REPAIR_STATUS_META: Record<RepairStatus, { label: string; cls: string; dot: string }> = {
-  open:        { label: REPAIR_STATUS_LABEL.open,        cls: "border-violet/30 bg-violet/15 text-violet",       dot: "bg-violet" },
-  in_progress: { label: REPAIR_STATUS_LABEL.in_progress, cls: "border-warm/30 bg-warm/15 text-warm",             dot: "bg-warm" },
-  returned:    { label: REPAIR_STATUS_LABEL.returned,    cls: "border-primary/30 bg-primary/15 text-primary",   dot: "bg-primary" },
-  cancelled:   { label: REPAIR_STATUS_LABEL.cancelled,   cls: "border-border-strong/50 bg-muted text-muted-foreground", dot: "bg-muted-foreground" },
+  open:          { label: REPAIR_STATUS_LABEL.open,          cls: "border-violet/30 bg-violet/15 text-violet",       dot: "bg-violet" },
+  in_progress:   { label: REPAIR_STATUS_LABEL.in_progress,   cls: "border-warm/30 bg-warm/15 text-warm",             dot: "bg-warm" },
+  waiting_parts: { label: REPAIR_STATUS_LABEL.waiting_parts, cls: "border-sky/30 bg-sky/15 text-sky",                dot: "bg-sky" },
+  returned:      { label: REPAIR_STATUS_LABEL.returned,      cls: "border-primary/30 bg-primary/15 text-primary",   dot: "bg-primary" },
+  cancelled:     { label: REPAIR_STATUS_LABEL.cancelled,     cls: "border-border-strong/50 bg-muted text-muted-foreground", dot: "bg-muted-foreground" },
 };

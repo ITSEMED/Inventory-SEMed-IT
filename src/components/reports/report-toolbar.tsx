@@ -98,7 +98,9 @@ export function ReportToolbar({ basePath, period, from, to, excelRows, excelName
           title={!cf || !ct ? "กรอกวันที่ให้ครบทั้งสองช่องก่อน" : undefined}
           className={`flex min-h-11 items-center rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${period === "custom" ? "neb-pill-active" : "neb-pill"}`}>ใช้</button>
       </div>
-      <div className="ml-auto flex items-center gap-2">
+      {/* เช่นเดียวกับกลุ่มช่วงวันที่ด้านบน — ไม่มี flex-wrap เดิม 4 ปุ่ม (ประหยัดหมึก/Excel/PDF/พิมพ์)
+          รวมกันกว้างเกินจอ 375px ล้นขอบขวาแน่นอน (audit มือถือ 2569-08-24) */}
+      <div className="ml-auto flex flex-wrap items-center gap-2">
         {pdfSpec && <InkSaverToggle value={inkSaver} onChange={setInkSaver} />}
         {excelRows && (
           <button onClick={exportExcel} disabled={exporting || !excelRows.length}

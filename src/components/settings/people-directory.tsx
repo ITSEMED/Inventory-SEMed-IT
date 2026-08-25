@@ -25,8 +25,8 @@ import { useConfirm } from "@/components/ui/use-confirm";
 import {
   createEmployee, updateEmployee, deleteEmployee, setEmployeeActive, getEmployeeHistory, mergeEmployees,
 } from "@/lib/actions/masterdata";
-import { createUser, updateUser, deleteUser, setUserActive, resetUserPassword, grantUserFromEmployee } from "@/lib/actions/users";
-import { uploadEmployeePhoto, uploadUserPhoto } from "@/lib/actions/media";
+import { createUser, updateUser, deleteUser, setUserActive, setUserRole, resetUserPassword, grantUserFromEmployee } from "@/lib/actions/users";
+import { uploadEmployeePhoto, uploadUserPhoto, removeUserPhoto } from "@/lib/actions/media";
 import { returnAsset } from "@/lib/actions/assets";
 import dynamic from "next/dynamic";
 // react-easy-crop หนักและใช้เฉพาะตอนผู้ใช้เลือกรูปจริง — โหลดตอนเปิดกล่องครอปเท่านั้น
@@ -537,6 +537,46 @@ function ProfileDrawer({ m, kind, departments, editMode, jobTitles, teamOptions,
     });
   };
 
+  // ลบรูปโปรไฟล์ (เฉพาะ kind=user — employee ยังไม่มี action ลบรูปคู่กัน)
+  const [removingPhoto, setRemovingPhoto] = useState(false);
+  const removePhoto = () => {
+    startTx(async () => {
+      const ok = await confirm({
+        title: "ลบรูปโปรไฟล์นี้?",
+        description: `รูปของ "${m.name}" จะถูกลบออกจากระบบถาวร`,
+        confirmLabel: "ลบรูป",
+        tone: "destructive",
+      });
+      if (!ok) return;
+      setRemovingPhoto(true);
+      const r = await removeUserPhoto(m.id);
+      setRemovingPhoto(false);
+      if (r.ok) { toast.success("ลบรูปแล้ว"); router.refresh(); } else toast.error(r.error ?? "ลบรูปไม่สำเร็จ");
+    });
+  };
+
+  // เปลี่ยนสิทธิ์แบบเร็ว (ไม่ต้องเข้าโหมดแก้ไขทั้งฟอร์ม) — เฉพาะ kind=user
+  // ยืนยันก่อนเสมอเมื่อเกี่ยวข้องกับสิทธิ์ผู้ดูแลระบบ (ให้/ถอด) เพราะกระทบสิทธิ์เข้าถึงทั้งระบบ
+  const [changingRole, setChangingRole] = useState(false);
+  const changeRole = (role: UserRole) => {
+    if (role === m.userRole) return;
+    startTx(async () => {
+      if (role === "admin" || m.userRole === "admin") {
+        const ok = await confirm({
+          title: role === "admin" ? `ให้สิทธิ์ผู้ดูแลระบบแก่ "${m.name}"?` : `ถอดสิทธิ์ผู้ดูแลระบบของ "${m.name}"?`,
+          description: role === "admin" ? "ผู้ใช้จะเข้าถึง/แก้ไขข้อมูลได้ทุกส่วนของระบบ" : "ผู้ใช้จะไม่สามารถเข้าถึงสิทธิ์ผู้ดูแลระบบได้อีก",
+          confirmLabel: "ยืนยัน",
+          tone: "destructive",
+        });
+        if (!ok) return;
+      }
+      setChangingRole(true);
+      const r = await setUserRole({ id: m.id, role });
+      setChangingRole(false);
+      if (r.ok) { toast.success(`เปลี่ยนสิทธิ์เป็น "${ROLE_LABEL[role]}" แล้ว`); router.refresh(); } else toast.error(r.error ?? "เปลี่ยนสิทธิ์ไม่สำเร็จ");
+    });
+  };
+
   const save = () => {
     setSaving(true);
     startTx(async () => {
@@ -588,10 +628,18 @@ function ProfileDrawer({ m, kind, departments, editMode, jobTitles, teamOptions,
         {/* upload photo */}
         <input ref={photoRef} type="file" accept="image/*" className="hidden" onChange={(e) => { const file = e.target.files?.[0]; if (file) setCropFile(file); if (photoRef.current) photoRef.current.value = ""; }} />
         {cropFile && <CropDialog file={cropFile} onCancel={() => setCropFile(null)} onDone={(f) => { setCropFile(null); uploadPhoto(f); }} />}
-        <button onClick={() => photoRef.current?.click()} disabled={uploading} title="อัปโหลดรูป" className="absolute bottom-3.5 right-3.5 flex items-center gap-[7px] rounded-[10px] border border-primary/30 bg-background/70 px-3 py-2 text-xs font-semibold text-primary backdrop-blur-md disabled:opacity-60">
-          <Ic d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z" w={15} sw={1.9} />
-          {uploading ? "กำลังอัปโหลด..." : "อัปโหลดรูป"}
-        </button>
+        <div className="absolute bottom-3.5 right-3.5 flex items-center gap-2">
+          {kind === "user" && m.photoUrl && (
+            <button onClick={removePhoto} disabled={removingPhoto} title="ลบรูปโปรไฟล์" aria-label="ลบรูปโปรไฟล์" className="flex items-center gap-[7px] rounded-[10px] border border-destructive/35 bg-background/70 px-3 py-2 text-xs font-semibold text-destructive backdrop-blur-md disabled:opacity-60">
+              <Ic d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m2 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M10 11v6M14 11v6" w={15} sw={1.9} />
+              {removingPhoto ? "กำลังลบ..." : "ลบรูป"}
+            </button>
+          )}
+          <button onClick={() => photoRef.current?.click()} disabled={uploading} title="อัปโหลดรูป" className="flex items-center gap-[7px] rounded-[10px] border border-primary/30 bg-background/70 px-3 py-2 text-xs font-semibold text-primary backdrop-blur-md disabled:opacity-60">
+            <Ic d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z" w={15} sw={1.9} />
+            {uploading ? "กำลังอัปโหลด..." : "อัปโหลดรูป"}
+          </button>
+        </div>
         <div className={cn("absolute left-3.5 top-3.5 flex items-center gap-1.5 rounded-full border bg-background/70 py-[5px] pl-2 pr-[11px] backdrop-blur-md", s.border)}>
           <span className={cn("h-1.5 w-1.5 rounded-full", s.dot)} />
           <span className={cn("text-[10.5px] font-semibold", s.text)}>{s.label}</span>
@@ -606,7 +654,19 @@ function ProfileDrawer({ m, kind, departments, editMode, jobTitles, teamOptions,
         </div>
         <div className="mt-[7px] flex flex-wrap items-center gap-[9px]">
           <span className="text-[13px] text-muted-foreground">{m.subtitle || "—"}</span>
-          <span className={cn("rounded-full border px-[9px] py-0.5 text-[10.5px] font-semibold", m.isAdmin ? "border-primary/30 bg-primary/10 text-primary" : "border-border bg-foreground/[0.04] text-muted-foreground")}>{m.permLabel}</span>
+          {kind === "user" ? (
+            <Select
+              aria-label="สิทธิ์การใช้งาน"
+              value={m.userRole ?? "staff"}
+              onChange={(e) => changeRole(e.target.value as UserRole)}
+              disabled={changingRole}
+              className="h-[23px] w-auto rounded-full border-primary/30 bg-primary/10 px-[9px] py-0 text-[10.5px] font-semibold text-primary"
+            >
+              {(["admin", "staff", "viewer"] as UserRole[]).map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
+            </Select>
+          ) : (
+            <span className={cn("rounded-full border px-[9px] py-0.5 text-[10.5px] font-semibold", m.isAdmin ? "border-primary/30 bg-primary/10 text-primary" : "border-border bg-foreground/[0.04] text-muted-foreground")}>{m.permLabel}</span>
+          )}
           <button onClick={onToggle} className="rounded-full border border-border px-[9px] py-0.5 text-[10.5px] font-semibold text-muted-foreground hover:text-foreground">{m.isActive ? "ปิดใช้งาน" : "เปิดใช้งาน"}</button>
         </div>
       </div>

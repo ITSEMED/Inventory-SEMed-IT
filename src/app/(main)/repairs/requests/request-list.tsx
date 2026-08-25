@@ -135,7 +135,7 @@ export function RequestList({ rows, staff, nameOf, nowMs, busyIds, onOpen, onSta
           const active = tab === t.key;
           return (
             <button key={t.key} type="button" onClick={() => setTab(t.key)} aria-pressed={active}
-              className={cn("neb-pill flex h-8 items-center gap-1.5 rounded-xl px-3 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+              className={cn("neb-pill flex h-11 items-center gap-1.5 rounded-xl px-3 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 sm:h-8",
                 active && "neb-pill-active")}>
               {t.dot && <span aria-hidden className={cn("h-1.5 w-1.5 shrink-0 rounded-full", t.dot)} />}
               <span>{tabLabel(t)}</span>
@@ -148,7 +148,7 @@ export function RequestList({ rows, staff, nameOf, nowMs, busyIds, onOpen, onSta
       {/* ---------- ปุ่มเรียง ---------- */}
       <div className="flex justify-end">
         <button type="button" onClick={() => setSort((s) => (s === "prio" ? "recent" : "prio"))}
-          className="flex h-8 items-center gap-1.5 rounded-xl border border-border px-3 text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
+          className="flex h-11 items-center gap-1.5 rounded-xl border border-border px-3 text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 sm:h-8">
           <ArrowDownWideNarrow className="h-3.5 w-3.5" />
           เรียง: {sort === "prio" ? "ความเร่งด่วน" : "ล่าสุด"}
         </button>

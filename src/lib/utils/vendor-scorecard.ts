@@ -5,7 +5,7 @@ export type VendorTicketInput = {
   vendorKey: string; // vendorId (as string) or free-text vendorName — whichever the caller grouped by
   vendorLabel: string;
   assetId: number;
-  status: "open" | "in_progress" | "returned" | "cancelled";
+  status: "open" | "in_progress" | "waiting_parts" | "returned" | "cancelled";
   cost: number | null;
   sentDate: Date | null;
   returnedDate: Date | null;

@@ -179,7 +179,7 @@ export function IssueStockForm({ value, onChange, departments, sites = [], vendo
               </Select>
             </Field>
           </div>
-          <IssueAssetExtras value={value.extras} onChange={(e) => set("extras", e)} vendorNames={vendorNames} />
+          <IssueAssetExtras value={value.extras} onChange={(e) => set("extras", e)} vendorNames={vendorNames} employeeId={value.emp?.id ?? null} />
           <Field label="หมายเหตุ">
             <Textarea value={value.note} onChange={(e) => set("note", e.target.value)} />
           </Field>

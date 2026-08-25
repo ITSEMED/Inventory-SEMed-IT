@@ -1,12 +1,13 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { toast } from "sonner";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { useConfirm } from "@/components/ui/use-confirm";
-import { runManualBackup, downloadBackup, removeBackup } from "@/lib/actions/backup";
+import { runManualBackup, downloadBackup, removeBackup, fetchBackupList } from "@/lib/actions/backup";
 import type { BackupFile, CategoryBreakdownRow } from "@/lib/backup";
-import { DatabaseBackup, Download, Trash2, Loader2, CheckCircle2, AlertTriangle, ShieldCheck, FileArchive, LayoutGrid } from "lucide-react";
+import { DatabaseBackup, Download, Trash2, Loader2, CheckCircle2, AlertTriangle, ShieldCheck, FileArchive, LayoutGrid, RefreshCw } from "lucide-react";
 
 function formatBytes(bytes: number | null): string {
   if (bytes == null) return "-";
@@ -34,8 +35,20 @@ export function BackupManager({ initialBackups, categoryBreakdown }: Props) {
   const [isPending, startTransition] = useTransition();
   const [busyName, setBusyName] = useState<string | null>(null);
   const [zipLoading, setZipLoading] = useState(false);
+  const [isRefreshing, startRefresh] = useTransition();
   const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const totalAssets = categoryBreakdown.reduce((sum, c) => sum + c.count, 0);
+
+  function handleRefreshList() {
+    startRefresh(async () => {
+      try {
+        const fresh = await fetchBackupList();
+        setBackups(fresh);
+      } catch (e) {
+        toast.error(e instanceof Error ? e.message : "รีเฟรชรายการล้มเหลว");
+      }
+    });
+  }
 
   async function handleFullZipDownload() {
     setZipLoading(true);
@@ -67,12 +80,16 @@ export function BackupManager({ initialBackups, categoryBreakdown }: Props) {
       const res = await runManualBackup();
       if (res.success) {
         setMessage({ type: "success", text: "สำรองข้อมูลสำเร็จ" });
-        // Optimistically prepend — actual re-fetch happens on next page load via revalidatePath
-        setBackups((prev) => [
-          { name: "กำลังอัปเดตรายการ...", size: null, createdAt: new Date().toISOString() },
-          ...prev,
-        ]);
-        setTimeout(() => window.location.reload(), 1200);
+        try {
+          const fresh = await fetchBackupList();
+          setBackups(fresh);
+        } catch {
+          // Optimistically prepend if the re-fetch itself fails
+          setBackups((prev) => [
+            { name: "กำลังอัปเดตรายการ...", size: null, createdAt: new Date().toISOString() },
+            ...prev,
+          ]);
+        }
       } else {
         setMessage({ type: "error", text: res.error ?? "สำรองข้อมูลล้มเหลว" });
       }
@@ -190,8 +207,16 @@ export function BackupManager({ initialBackups, categoryBreakdown }: Props) {
       </Card>
 
       <Card>
-        <CardHeader className="pb-2">
+        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
           <CardTitle className="text-sm font-semibold">ประวัติไฟล์สำรอง ({backups.length})</CardTitle>
+          <button
+            onClick={handleRefreshList}
+            disabled={isRefreshing}
+            className="flex items-center gap-1.5 rounded-lg border border-border bg-background/60 px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted/40 disabled:opacity-50"
+          >
+            <RefreshCw className={cn("h-3 w-3", isRefreshing && "animate-spin")} />
+            รีเฟรชรายการ
+          </button>
         </CardHeader>
         <CardContent className="p-0">
           {backups.length === 0 ? (

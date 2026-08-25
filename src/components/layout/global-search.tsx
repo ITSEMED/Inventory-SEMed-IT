@@ -157,8 +157,10 @@ export function GlobalSearch() {
 
   return (
     <>
-      {/* จอกว้าง: ช่องค้นหาเต็ม */}
-      <div ref={boxRef} className="relative hidden md:block">
+      {/* จอกว้าง: ช่องค้นหาเต็ม — เริ่มที่ lg (ไม่ใช่ md) เพราะ md คือจุดที่ sidebar (16rem) เปิดพร้อมกัน
+          พอดี เหลือพื้นที่ไม่พอให้กล่อง 288px + ปุ่มสแกน/ธีม/แจ้งเตือน/ป้าย IT ที่โผล่พร้อมกันที่ md/sm
+          เดิม (ยัด md:block) topbar ล้นจอ 87px ทุกหน้าที่ 768px — วัดจาก audit sweep จริง */}
+      <div ref={boxRef} className="relative hidden lg:block">
         <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
         <input
           {...inputProps}
@@ -179,12 +181,12 @@ export function GlobalSearch() {
         )}
       </div>
 
-      {/* มือถือ: ปุ่มไอคอนเปิดกล่องเต็มจอ — ช่องกว้าง 288px ยัดใน topbar มือถือไม่ได้ */}
+      {/* มือถือ/แท็บเล็ต (< lg): ปุ่มไอคอนเปิดกล่องเต็มจอ — ช่องกว้าง 288px ยัดใน topbar ไม่ได้ */}
       <button
         type="button"
         onClick={() => setSheetOpen(true)}
         aria-label="ค้นหาทั้งระบบ"
-        className="flex h-11 w-11 items-center justify-center rounded-xl border border-border bg-card/60 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 md:hidden"
+        className="flex h-11 w-11 items-center justify-center rounded-xl border border-border bg-card/60 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 lg:hidden"
       >
         <Search className="h-4 w-4" aria-hidden="true" />
       </button>

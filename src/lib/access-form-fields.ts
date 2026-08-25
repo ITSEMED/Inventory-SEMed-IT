@@ -70,6 +70,8 @@ export const ACCESS_FORM_FIELDS: Record<AccessFormCode, FieldKeyDef[]> = {
     { key: "systemsBlock", label: "รายการระบบที่ขอ" },
     { key: "requestedUsername", label: "ชื่อผู้ใช้งานที่ขอ" },
     { key: "submittedDateTH", label: "วันที่ยื่นคำขอ" },
+    // กระดาษมีบล็อกลายเซ็นของ "ผู้ขออนุมัติ" เอง (คนละจุดจาก 4 ขั้นอนุมัติ) — วงเล็บพิมพ์ไว้แล้วเช่นกัน
+    { key: "requesterSignatureName", label: "ลายเซ็นผู้ขอ — ชื่อผู้ขอเอง" },
     ...stepFields(1), ...stepFields(2), ...stepFields(3), ...stepFields(4),
     ...OUTCOME_FIELDS,
     ...MD_OWN_MARK_FIELDS,
@@ -86,6 +88,7 @@ export const ACCESS_FORM_FIELDS: Record<AccessFormCode, FieldKeyDef[]> = {
     { key: "systemsBlock", label: "ระบบที่มีสิทธิ์หลังแก้ไข" },
     { key: "reasonBlock", label: "วัตถุประสงค์ของการแก้ไขสิทธิ์" },
     { key: "submittedDateTH", label: "วันที่ยื่นคำขอ" },
+    { key: "requesterSignatureName", label: "ลายเซ็นผู้ขอ — ชื่อผู้ขอเอง" },
     ...stepFields(1), ...stepFields(2), ...stepFields(3), ...stepFields(4),
     ...OUTCOME_FIELDS,
     ...MD_OWN_MARK_FIELDS,
@@ -122,8 +125,9 @@ export function resolveAccessFormFieldValue(fieldKey: string, req: OverlayReques
     const step = stepByNo(req, Number(stepMatch[1]));
     if (!step || step.decision === "pending") return ""; // ยังไม่ลงนาม — ปล่อยเส้นบนกระดาษว่างไว้ตามจริง
     if (stepMatch[2] === "Name") {
-      const name = step.decidedByName;
-      return name ? `( ${name} )` : "";
+      // กระดาษพิมพ์วงเล็บ "( ... )" ล้อมช่องเซ็นชื่อไว้อยู่แล้วทุกบล็อก — คืนแค่ชื่อเปล่า ๆ ไม่ห่อวงเล็บ
+      // ซ้ำ ไม่งั้นพิมพ์ทับแล้วได้ "(( ชื่อ ))" (พบตอนคำนวณพิกัดวางช่องจริงจากกระดาษต้นฉบับ 2569-08-24)
+      return step.decidedByName ?? "";
     }
     return step.decidedAt ? formatDateTH(step.decidedAt) : "";
   }
@@ -138,25 +142,29 @@ export function resolveAccessFormFieldValue(fieldKey: string, req: OverlayReques
     case "employeeCode": return req.employeeCode ?? "-";
     case "nationalIdMasked": return req.nationalIdLast4 ? `x-xxxx-xxxxx-xx-${req.nationalIdLast4}` : "-";
     case "systemsBlock": {
-      const lines = req.systems.map((s) => `☑ ${s.variantLabel ? `${s.labelSnapshot} (${s.variantLabel})` : s.labelSnapshot}`);
-      if (req.otherSystemText) lines.push(`☑ อื่นๆ ระบุ: ${req.otherSystemText}`);
+      // ใช้ "X" แทน "☑" — ฟอนต์ Sarabun ที่ฝังลง PDF ไม่มีกลีฟ checkbox/checkmark เลย (เช็คตรงแล้ว
+      // ด้วย fontkit: glyphForCodePoint คืน .notdef ทุกตัว) วาง "☑" ไปจะได้กล่องเถื่อน (tofu) แทนเครื่องหมาย
+      const lines = req.systems.map((s) => `X ${s.variantLabel ? `${s.labelSnapshot} (${s.variantLabel})` : s.labelSnapshot}`);
+      if (req.otherSystemText) lines.push(`X อื่นๆ ระบุ: ${req.otherSystemText}`);
       return lines.join("\n");
     }
     case "requestedUsername": return req.accounts.find((a) => a.phase === "requested")?.username ?? "-";
     case "submittedDateTH": return formatDateTH(req.submittedAt);
     case "reasonBlock": return req.reason ?? "-";
+    // เหมือน stepNName — วงเล็บพิมพ์ไว้แล้วบนกระดาษ ไม่ห่อวงเล็บซ้ำ
+    case "requesterSignatureName": return `${req.titlePrefix ?? ""} ${req.firstName} ${req.lastName}`.trim();
 
     case "noticeToName": {
       if (req.outcomeApproved == null) return "";
       return `${req.titlePrefix ?? ""} ${req.firstName} ${req.lastName}`.trim();
     }
-    case "outcomeApprovedMark": return req.outcomeApproved === true ? "☑" : "";
-    case "outcomeRejectedMark": return req.outcomeApproved === false ? "☑" : "";
+    case "outcomeApprovedMark": return req.outcomeApproved === true ? "X" : "";
+    case "outcomeRejectedMark": return req.outcomeApproved === false ? "X" : "";
     case "outcomeRejectReason": return req.outcomeApproved === false ? (req.outcomeReason ?? "") : "";
     case "outcomeDate": return req.noticeIssuedAt ? formatDateTH(req.noticeIssuedAt) : "";
     // MD checkbox ข้างลายเซ็น — สะท้อนผลเดียวกับ outcomeApproved (กระดาษมี 2 จุดให้เห็นผลเดียวกันคนละตำแหน่ง)
-    case "mdApprovedMark": return req.outcomeApproved === true ? "☑" : "";
-    case "mdRejectedMark": return req.outcomeApproved === false ? "☑" : "";
+    case "mdApprovedMark": return req.outcomeApproved === true ? "X" : "";
+    case "mdRejectedMark": return req.outcomeApproved === false ? "X" : "";
 
     case "issuedAccountsBlock": {
       const issued = req.accounts.filter((a) => a.phase === "issued");
@@ -164,9 +172,9 @@ export function resolveAccessFormFieldValue(fieldKey: string, req: OverlayReques
       return issued.map((a) => `${a.systemLabel ?? "-"}: ${a.username}`).join("\n");
     }
     case "acknowledgedName": {
+      // เช่นเดียวกับ stepNName — กระดาษพิมพ์วงเล็บล้อมช่องนี้ไว้แล้ว ไม่ห่อวงเล็บซ้ำ
       if (!req.acknowledgedAt) return "";
-      const name = `${req.titlePrefix ?? ""} ${req.firstName} ${req.lastName}`.trim();
-      return `( ${name} )`;
+      return `${req.titlePrefix ?? ""} ${req.firstName} ${req.lastName}`.trim();
     }
     case "acknowledgedDate": return req.acknowledgedAt ? formatDateTime(req.acknowledgedAt) : "";
     default: return "";

@@ -579,7 +579,10 @@ export function DataTable<T>({
                             // text-align ของ <th> ไม่มีผลกับกล่อง block เลย (มีผลแค่ inline) ถ้าไม่ทำแบบนี้
                             // หัวคอลัมน์ตัวเลข (จำนวน/มูลค่า ฯลฯ) จะค้างชิดซ้ายแม้ thClassName สั่ง text-right ไว้แล้ว
                             // ทำให้ตัวเลขในแถวข้อมูล (จัดชิดขวาถูกต้องเพราะเป็น span แบบ inline) ดูเหมือนไม่ตรงคอลัมน์กับหัวตาราง
-                            "group -mx-1.5 flex w-full min-h-[24px] items-center gap-1 rounded px-1.5 uppercase tracking-wider",
+                            // min-h-[24px] เดิมไม่มี mobile bump เหมือนตัวควบคุมอื่นในไฟล์นี้ (search/filter/export/checkbox
+                            // ด้านบนได้ sm:min-h-0/h-9 กันหมดแล้ว) หัวคอลัมน์เรียงลำดับเลยเหลือ 24px สูงตลอดแม้จอมือถือ
+                            // ต่ำกว่าเกณฑ์ 44px (DESIGN.md §6 / audit มือถือ 2569-08-24)
+                            "group -mx-1.5 flex w-full min-h-11 items-center gap-1 rounded px-1.5 uppercase tracking-wider sm:min-h-[24px]",
                             "transition-colors hover:bg-foreground/[0.06] hover:text-foreground",
                             "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
                             sortKey === col.key && "text-foreground",

@@ -4,16 +4,20 @@ import { useEffect, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { toast } from "sonner";
-import { Check, X, AlertTriangle, KeyRound, Link2, Copy, Check as CheckIcon, Printer, UserPlus, UserMinus, Pencil, Building2, IdCard, MessageSquareText, Eye, Loader2 } from "lucide-react";
+import { Check, X, AlertTriangle, KeyRound, Link2, Copy, Check as CheckIcon, Printer, UserPlus, UserMinus, Pencil, Building2, IdCard, MessageSquareText, Eye, Loader2, Trash2, UserCog, ShieldOff } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Avatar } from "@/components/ui/avatar";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { StepTracker, type StepItem } from "@/components/ui/step-tracker";
+import { EmployeeCombobox, type Emp } from "@/components/assets/employee-combobox";
 import { buildAccessSteps, accessRequestKindLabel } from "@/lib/access-request-flow";
-import { decideAccessStep, cancelAccessRequest, createRevokeFromGrant, revealAccessNationalId } from "@/lib/actions/access-requests";
+import {
+  decideAccessStep, cancelAccessRequest, createRevokeFromGrant, revealAccessNationalId,
+  linkAccessRequestEmployee, softDeleteAccessRequest,
+} from "@/lib/actions/access-requests";
 import type { AccessRequestKind } from "@prisma/client";
-import { issueApprovalLink } from "@/lib/actions/access-approval-links";
+import { issueApprovalLink, revokeApprovalLink, type ApprovalTokenSummary } from "@/lib/actions/access-approval-links";
 import { ProvisioningPanel } from "./provisioning-panel";
 import { TH_TIME_ZONE } from "@/lib/utils";
 import type { AccessRequest, AccessRequestStep, AccessRequestSystem, AccessSystemOption, AccessProvisionTask, AccessRequestAccount, Employee, Department } from "@prisma/client";
@@ -33,6 +37,19 @@ type StepView = { step: AccessRequestStep; canDecide: boolean; unresolvedDepartm
 function fmt(d: Date | null): string {
   if (!d) return "-";
   return new Date(d).toLocaleString("th-TH", { dateStyle: "medium", timeStyle: "short", timeZone: TH_TIME_ZONE });
+}
+
+function fmtIso(s: string | null): string {
+  return s ? fmt(new Date(s)) : "-";
+}
+
+// nowMs รับจาก state ที่เซ็ตหลัง mount เท่านั้น (ห้ามเรียก Date.now() ตอน render — กัน hydration mismatch)
+// nowMs == null (ก่อน mount) ถือว่ายังไม่หมดอายุไปก่อน เดี๋ยว re-render อีกทีหลัง mount ค่อยแม่นยำ
+function linkStatus(l: ApprovalTokenSummary, nowMs: number | null): { label: string; cls: string; canRevoke: boolean } {
+  if (l.revokedAt) return { label: "เพิกถอนแล้ว", cls: "bg-muted text-muted-foreground", canRevoke: false };
+  if (l.usedAt) return { label: "ใช้แล้ว", cls: "bg-primary/15 text-primary", canRevoke: false };
+  if (nowMs != null && new Date(l.expiresAt).getTime() < nowMs) return { label: "หมดอายุแล้ว", cls: "bg-muted text-muted-foreground", canRevoke: false };
+  return { label: "ยังใช้ได้", cls: "bg-sky/15 text-sky", canRevoke: true };
 }
 
 const STATUS_TH: Record<string, string> = {
@@ -60,19 +77,27 @@ const KIND_ACCENT: Record<AccessRequestKind, { bar: string; badge: string; avata
   revoke: { bar: "before:bg-warm", badge: "bg-warm/12 text-warm", avatar: "border-warm/25 bg-warm/10 text-warm", icon: UserMinus },
 };
 
-export function AccessRequestDetailView({ req, stepViews, canIssueLink, canProvision, canRevealSecret }: {
+export function AccessRequestDetailView({ req, stepViews, canIssueLink, canProvision, canRevealSecret, approvalLinks }: {
   req: Req; stepViews: StepView[]; canIssueLink: boolean; canProvision: boolean; canRevealSecret: boolean;
+  approvalLinks: ApprovalTokenSummary[];
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [busyStep, setBusyStep] = useState<number | null>(null);
-  const [busyAction, setBusyAction] = useState<"revoke" | "cancel" | null>(null);
+  const [busyAction, setBusyAction] = useState<"revoke" | "cancel" | "delete" | null>(null);
   const [issuedUrl, setIssuedUrl] = useState<string | null>(null);
   const [issuing, setIssuing] = useState(false);
   const [copied, setCopied] = useState(false);
   const [nationalId, setNationalId] = useState<string | null>(null);
   const [revealingId, setRevealingId] = useState(false);
+  const [editingEmployee, setEditingEmployee] = useState(false);
+  const [empPick, setEmpPick] = useState<Emp | null>(req.employee ? { id: req.employee.id, fullName: req.employee.fullName, department: null } : null);
+  const [linkingEmployee, setLinkingEmployee] = useState(false);
+  const [revokingLinkId, setRevokingLinkId] = useState<number | null>(null);
+  const [nowMs, setNowMs] = useState<number | null>(null);
   const { confirm, dialog } = useConfirm();
+
+  useEffect(() => { setNowMs(Date.now()); }, []);
 
   function revealNationalId() {
     setRevealingId(true);
@@ -150,6 +175,43 @@ export function AccessRequestDetailView({ req, stepViews, canIssueLink, canProvi
     });
   }
 
+  async function handleDelete() {
+    const ok = await confirm({
+      title: "ลบคำขอนี้?",
+      description: "ย้ายคำขอนี้ไปถังขยะ — กู้คืนได้ภายหลังจากหน้าถังขยะ",
+      confirmLabel: "ลบคำขอ",
+      tone: "destructive",
+    });
+    if (!ok) return;
+    setBusyAction("delete");
+    start(async () => {
+      const r = await softDeleteAccessRequest(req.id);
+      if (r.ok) { toast.success("ลบคำขอแล้ว"); router.push("/access-requests"); }
+      else { toast.error(r.error ?? "ผิดพลาด"); setBusyAction(null); }
+    });
+  }
+
+  function handleLinkEmployee() {
+    if (!empPick?.id) { toast.error("กรุณาเลือกพนักงาน"); return; }
+    const employeeId = empPick.id;
+    setLinkingEmployee(true);
+    start(async () => {
+      const r = await linkAccessRequestEmployee(req.id, employeeId);
+      if (r.ok) { toast.success("ผูกคำขอกับพนักงานแล้ว"); setEditingEmployee(false); router.refresh(); }
+      else toast.error(r.error ?? "ผูกไม่สำเร็จ");
+      setLinkingEmployee(false);
+    });
+  }
+
+  function handleRevokeLink(tokenId: number) {
+    setRevokingLinkId(tokenId);
+    start(async () => {
+      const r = await revokeApprovalLink(tokenId);
+      if (r.ok) { toast.success("เพิกถอนลิงก์แล้ว"); router.refresh(); } else toast.error(r.error ?? "ผิดพลาด");
+      setRevokingLinkId(null);
+    });
+  }
+
   const accent = KIND_ACCENT[req.kind];
   const KindIcon = accent.icon;
   const fullName = `${req.titlePrefix ?? ""} ${req.firstName} ${req.lastName}`.trim();
@@ -177,6 +239,15 @@ export function AccessRequestDetailView({ req, stepViews, canIssueLink, canProvi
             )}
             {req.status === "pending" && (
               <Button variant="outline" size="sm" onClick={handleCancel} loading={busyAction === "cancel"} disabled={pending && busyAction !== "cancel"}>ยกเลิกคำขอ</Button>
+            )}
+            {canIssueLink && (
+              <Button
+                variant="outline" size="sm" onClick={handleDelete}
+                loading={busyAction === "delete"} disabled={pending && busyAction !== "delete"}
+                className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+              >
+                <Trash2 className="h-3.5 w-3.5" /> ลบคำขอ
+              </Button>
             )}
           </div>
         </div>
@@ -211,6 +282,35 @@ export function AccessRequestDetailView({ req, stepViews, canIssueLink, canProvi
             ) : undefined}
           />
         </div>
+
+        {/* ผูกคำขอกับพนักงานจริงในทะเบียน — พนักงานใหม่มักยังไม่มีแถวในทะเบียนตอนยื่นคำขอ ต้องมาผูกทีหลัง
+            (ดูคอมเมนต์ linkAccessRequestEmployee) ไม่ผูกแล้วรายงาน "คนออกแล้วสิทธิ์ยังไม่ปิด" ใช้ไม่ได้ */}
+        {canIssueLink && (
+          <div className="flex items-center gap-2.5 rounded-xl border border-border bg-muted/20 px-3.5 py-2.5">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-background text-muted-foreground">
+              <UserCog className="h-3.5 w-3.5" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="text-2xs text-muted-foreground">ผูกกับพนักงานในทะเบียน</p>
+              {editingEmployee ? (
+                <div className="mt-1 flex flex-wrap items-center gap-2">
+                  <div className="w-56 max-w-full">
+                    <EmployeeCombobox value={empPick} onChange={setEmpPick} placeholder="เลือกพนักงาน..." allowCustom={false} />
+                  </div>
+                  <Button size="sm" onClick={handleLinkEmployee} loading={linkingEmployee} disabled={!empPick?.id}>บันทึก</Button>
+                  <Button size="sm" variant="outline" onClick={() => { setEditingEmployee(false); setEmpPick(req.employee ? { id: req.employee.id, fullName: req.employee.fullName, department: null } : null); }} disabled={linkingEmployee}>ยกเลิก</Button>
+                </div>
+              ) : (
+                <p className="truncate text-sm font-medium text-foreground">{req.employee?.fullName ?? "ยังไม่ได้ผูก"}</p>
+              )}
+            </div>
+            {!editingEmployee && (
+              <Button variant="outline" size="sm" onClick={() => setEditingEmployee(true)}>
+                {req.employee ? "เปลี่ยน" : "ผูกพนักงาน"}
+              </Button>
+            )}
+          </div>
+        )}
 
         <div>
           <p className="mb-1.5 text-xs font-medium text-muted-foreground">ระบบที่ขอ</p>
@@ -293,6 +393,42 @@ export function AccessRequestDetailView({ req, stepViews, canIssueLink, canProvi
             แจ้งผลเมื่อ {fmt(req.noticeIssuedAt)}{req.noticeIssuedByEmail ? ` โดย ${req.noticeIssuedByEmail}` : ""}
             {req.acknowledgedAt ? ` · พนักงานรับทราบแล้ว ${fmt(req.acknowledgedAt)}` : " · พนักงานยังไม่รับทราบ"}
           </p>
+        </Card>
+      )}
+
+      {canIssueLink && approvalLinks.length > 0 && (
+        <Card className="space-y-3 p-5">
+          <h2 className="flex items-center gap-2 font-manrope text-sm font-semibold"><ShieldOff className="h-4 w-4" /> ลิงก์อนุมัติที่ส่งไปแล้ว</h2>
+          <ul className="space-y-2">
+            {approvalLinks.map((l) => {
+              const st = linkStatus(l, nowMs);
+              const step = req.steps.find((s) => s.id === l.stepId);
+              return (
+                <li key={l.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-muted/10 px-3 py-2 text-sm">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-xs font-medium text-foreground">{step ? `ขั้นที่ ${step.stepNo} · ${step.label}` : `ขั้นที่ไม่ทราบ`}</span>
+                      <span className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-2xs font-medium ${st.cls}`}>
+                        <span className="h-1.5 w-1.5 rounded-full bg-current" />{st.label}
+                      </span>
+                    </div>
+                    <p className="mt-0.5 text-2xs text-muted-foreground">
+                      {l.issuedToName ? `ส่งให้ ${l.issuedToName} · ` : ""}ออกโดย {l.issuedByEmail ?? "-"} เมื่อ {fmtIso(l.createdAt)} · หมดอายุ {fmtIso(l.expiresAt)}
+                    </p>
+                  </div>
+                  {st.canRevoke && (
+                    <Button
+                      variant="outline" size="sm" onClick={() => handleRevokeLink(l.id)}
+                      loading={revokingLinkId === l.id} disabled={pending && revokingLinkId !== l.id}
+                      className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                    >
+                      เพิกถอน
+                    </Button>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
         </Card>
       )}
 

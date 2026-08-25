@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { ChevronDown, PackageOpen, PackageCheck, Ban, Truck, Hand } from "lucide-react";
+import { ChevronDown, PackageOpen, PackageCheck, Ban, Truck, Hand, Pencil } from "lucide-react";
 import { cn, formatCurrency } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import {
@@ -28,6 +28,7 @@ type Handlers = {
   onIssue: (it: PanelItem) => void;
   onAwaitStock: (it: PanelItem) => void;
   onCancelItem: (it: PanelItem) => void;
+  onEdit: (it: PanelItem) => void;
 };
 
 /**
@@ -36,10 +37,10 @@ type Handlers = {
  * ใบที่มี 10 รายการแล้วจ่ายไปครึ่งหนึ่ง เดิมต้องไล่อ่านทีละการ์ดเพื่อหาว่าเหลือตัวไหน
  * ตอนนี้ของค้างอยู่บนสุดและกางไว้เสมอ ส่วนที่จบแล้วยุบเก็บ — เลขบรรทัดยังอยู่บนการ์ดเพื่ออ้างอิงกับใบกระดาษ
  */
-export function RequestItemsPanel({ items, requestClosed, onIssue, onAwaitStock, onCancelItem }: {
+export function RequestItemsPanel({ items, requestClosed, onIssue, onAwaitStock, onCancelItem, onEdit }: {
   items: PanelItem[];
 } & Handlers) {
-  const h = { requestClosed, onIssue, onAwaitStock, onCancelItem };
+  const h = { requestClosed, onIssue, onAwaitStock, onCancelItem, onEdit };
 
   const outstanding = items.filter((i) => outstandingQty(i) > 0);
   const issued = items.filter((i) => i.status !== "cancelled" && outstandingQty(i) === 0);
@@ -125,7 +126,7 @@ function Collapsible({ title, count, icon, children }: { title: string; count: n
   );
 }
 
-function ItemCard({ it, requestClosed, onIssue, onAwaitStock, onCancelItem }: { it: PanelItem } & Handlers) {
+function ItemCard({ it, requestClosed, onIssue, onAwaitStock, onCancelItem, onEdit }: { it: PanelItem } & Handlers) {
   const remaining = outstandingQty(it);
   // เดิมปุ่มหายทันทีที่ status = issued — ตอนนี้ยึด "ยังเหลือให้จ่ายไหม" เป็นเกณฑ์แทน
   // ไม่งั้นบรรทัดที่จ่ายไป 1 จาก 2 จะจ่ายส่วนที่เหลือไม่ได้เลย
@@ -182,6 +183,7 @@ function ItemCard({ it, requestClosed, onIssue, onAwaitStock, onCancelItem }: { 
 
       {actionable && (
         <div className="mt-2 flex items-center justify-end gap-1.5 border-t border-border/50 pt-2">
+          <Button size="sm" variant="ghost" aria-label={`แก้รายการ #${it.lineNo} (${it.itemDescription})`} onClick={() => onEdit(it)}><Pencil className="h-3.5 w-3.5" /></Button>
           <Button size="sm" onClick={() => onIssue(it)}>{partial ? `จ่ายที่เหลือ (${remaining})` : "จ่าย"}</Button>
           {it.status !== "awaiting_stock" && <Button size="sm" variant="ghost" onClick={() => onAwaitStock(it)}>รอของเข้า</Button>}
           <Button size="sm" variant="ghost" onClick={() => onCancelItem(it)}>ตัดออก</Button>

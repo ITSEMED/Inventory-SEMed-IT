@@ -55,14 +55,14 @@ export function buildRepairSteps(t: RepairTimelineInput): RepairStep[] {
 
   const sent = asDate(t.sentDate);
   const returned = asDate(t.returnedDate);
-  // ยกมาจากของเดิม: returned=3 · in_progress=2 · มีวันส่งแล้ว=1 · ที่เหลือ=0
-  const reached = t.status === "returned" ? 3 : t.status === "in_progress" ? 2 : sent ? 1 : 0;
+  // ยกมาจากของเดิม: returned=3 · in_progress/waiting_parts=2 · มีวันส่งแล้ว=1 · ที่เหลือ=0
+  const reached = t.status === "returned" ? 3 : (t.status === "in_progress" || t.status === "waiting_parts") ? 2 : sent ? 1 : 0;
   const done = t.status === "returned";
 
   const defs: { key: RepairStep["key"]; label: string; at: Date | null; sub: string | null }[] = [
     { key: "open", label: "เปิดใบงาน", at: created, sub: null },
     { key: "sent", label: sentStepLabel(t.type), at: sent, sub: t.vendorName ?? null },
-    { key: "progress", label: "กำลังดำเนินการ", at: null, sub: t.technicianName ?? null },
+    { key: "progress", label: t.status === "waiting_parts" ? "รออะไหล่" : "กำลังดำเนินการ", at: null, sub: t.technicianName ?? null },
     { key: "done", label: "รับคืน / เสร็จสิ้น", at: returned, sub: null },
   ];
 
@@ -84,6 +84,7 @@ export function repairHeadline(t: RepairTimelineInput): string {
     case "returned": return "รับเครื่องคืนเรียบร้อย — ปิดงานแล้ว";
     case "cancelled": return "ใบงานนี้ถูกยกเลิก — ไม่นับเป็นค่าใช้จ่าย";
     case "in_progress": return outward ? "อยู่ระหว่างซ่อมที่ร้าน" : "ทีม IT กำลังซ่อมอยู่";
+    case "waiting_parts": return "ติดรออะไหล่ — สั่งของแล้วรอของมาถึงก่อนซ่อมต่อได้";
     default:
       return t.sentDate
         ? (outward ? "ส่งของออกไปแล้ว — รอร้านตอบกลับ" : "เริ่มงานแล้ว")

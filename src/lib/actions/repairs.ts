@@ -179,7 +179,7 @@ export async function openRepair(input: {
 
 export async function updateRepair(input: {
   id: number;
-  data: { type?: RepairType; vendorName?: string | null; technicianName?: string | null; symptom?: string | null; resolution?: string | null; outcome?: RepairOutcome | null; cost?: number | null; claimRef?: string | null; claimOutcome?: string | null; replacementSerial?: string | null; expectedReturn?: string | null; status?: "open" | "in_progress" | "returned" | "cancelled" };
+  data: { type?: RepairType; vendorName?: string | null; technicianName?: string | null; symptom?: string | null; resolution?: string | null; outcome?: RepairOutcome | null; cost?: number | null; claimRef?: string | null; claimOutcome?: string | null; replacementSerial?: string | null; expectedReturn?: string | null; status?: "open" | "in_progress" | "waiting_parts" | "returned" | "cancelled" };
 }): Promise<ActionResult> {
   try {
     const { email } = await requireCap("repair:write");
@@ -350,20 +350,50 @@ export async function closeRepair(input: {
   }
 }
 
+/** คืนอะไหล่ที่เบิกไปให้ใบซ่อมนี้กลับเข้าสต็อก แล้วลบแถวธุรกรรมเบิกทิ้ง — เรียกจาก "ใน" transaction เดียวกับ
+ *  cancelRepair ตั้งสถานะ cancelled (atomic) ไม่งั้นอะไหล่ที่เบิกไปจะหายจากสต็อกถาวรทั้งที่งานถูกยกเลิกไม่ได้ใช้จริง
+ *  ก็อปตรรกะ atomic increment มาจาก stock.ts ตรงๆ (คนละไฟล์ action ไม่ import ข้าม ตามแบบ resolveVendorId เดิม)
+ *  คืน stockItemId ที่ถูกแก้ ให้ผู้เรียกไป sync low-stock alert/revalidate หน้าคลังต่อ */
+async function releaseRepairPartsInTx(tx: Prisma.TransactionClient, repairTicketId: number): Promise<number[]> {
+  const parts = await tx.stockTransaction.findMany({
+    where: { repairTicketId, txnType: "issue" },
+    select: { id: true, stockItemId: true, quantity: true },
+  });
+  for (const p of parts) {
+    await tx.$queryRaw(Prisma.sql`UPDATE stock_items SET on_hand = on_hand + ${p.quantity} WHERE id = ${p.stockItemId}`);
+  }
+  if (parts.length) await tx.stockTransaction.deleteMany({ where: { id: { in: parts.map((p) => p.id) } } });
+  return [...new Set(parts.map((p) => p.stockItemId))];
+}
+
+/** เคลียร์ alert "ใกล้หมด" ของรายการที่เพิ่งได้ของคืน (คืนแล้วมีแต่จะเพิ่มขึ้น ไม่มีทางเพิ่งกลายเป็นใกล้หมด
+ *  จึงเช็คแค่ทิศทาง "เคยใกล้หมด → ตอนนี้พ้นแล้ว" พอ ไม่ต้อง sync เต็มแบบ syncLowStockAlert ใน stock.ts) */
+async function clearLowStockAlertsIfResolved(stockItemIds: number[]) {
+  for (const id of stockItemIds) {
+    const item = await prisma.stockItem.findUnique({ where: { id }, select: { onHand: true, reorderLevel: true } });
+    if (!item) continue;
+    const stillLow = item.reorderLevel > 0 && item.onHand <= item.reorderLevel;
+    if (!stillLow) await prisma.alertNotification.deleteMany({ where: { stockItemId: id, alertType: "low_stock", isSent: false } });
+  }
+}
+
 /**
  * ยกเลิกใบงานซ่อม (soft-cancel):
  * - ตั้งสถานะ cancelled + ล้างค่าซ่อม (ไม่ให้ถูกนับเป็นค่าใช้จ่าย)
  * - ลบ movement ที่ผูกกับใบงานนี้ (repair_out/repair_in) เพื่อไม่ให้ค้างในประวัติของเครื่อง
+ * - คืนอะไหล่ที่เบิกไปแล้วกลับเข้าสต็อก (งานถูกยกเลิก ไม่ได้ใช้จริง)
  * - คง record ใบงานไว้เพื่อ audit
  */
 export async function cancelRepair(input: { id: number; backToStatus?: "spare" | "active" }): Promise<ActionResult> {
   try {
     const { email } = await requireCap("repair:write");
+    let releasedStockItemIds: number[] = [];
     await prisma.$transaction(async (tx) => {
       const ticket = await tx.repairTicket.update({
         where: { id: input.id },
         data: { status: "cancelled", cost: null },
       });
+      releasedStockItemIds = await releaseRepairPartsInTx(tx, input.id);
       // ใบซ่อมเฉพาะชิ้นส่วนที่เครื่องไม่ได้ไปด้วย → เครื่องไม่เคยเปลี่ยนสถานะตอนส่ง
       // ต้องเช็คจาก movement repair_out ของ "ใบนี้โดยเฉพาะ" (ไม่ใช่ asset.status)
       // เพราะเครื่องอาจมีใบซ่อมอื่นเปิดค้างอยู่พร้อมกัน — ต้องเช็คก่อนลบ movement ด้านล่าง
@@ -383,7 +413,16 @@ export async function cancelRepair(input: { id: number; backToStatus?: "spare" |
         await tx.asset.update({ where: { id: ticket.assetId }, data: { status: back, ...(back === "spare" ? { assignedTo: null, assignedDate: null } : {}) } });
       }
     });
-    await logAudit({ entity: "repair", entityId: input.id, action: "update", byEmail: email, summary: "ยกเลิกใบงานซ่อม (ไม่นับค่าใช้จ่าย)" });
+    await logAudit({
+      entity: "repair", entityId: input.id, action: "update", byEmail: email,
+      summary: `ยกเลิกใบงานซ่อม (ไม่นับค่าใช้จ่าย)${releasedStockItemIds.length ? ` — คืนอะไหล่ ${releasedStockItemIds.length} รายการเข้าสต็อก` : ""}`,
+    });
+    if (releasedStockItemIds.length) {
+      await clearLowStockAlertsIfResolved(releasedStockItemIds);
+      revalidatePath("/stock");
+      revalidatePath("/movements");
+      releasedStockItemIds.forEach((id) => revalidatePath(`/stock/${id}`));
+    }
     await syncRequestFromTicket(input.id, "cancelled");
     revalidateRepairs();
     return { ok: true };

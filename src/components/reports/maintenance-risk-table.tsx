@@ -125,7 +125,7 @@ export function MaintenanceRiskTable({ assets }: MaintenanceRiskTableProps) {
               key={p.key}
               onClick={() => setFilter(p.key)}
               className={cn(
-                "rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors",
+                "flex min-h-11 items-center rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors sm:min-h-0",
                 filter === p.key ? "neb-pill-active" : "neb-pill",
               )}
             >

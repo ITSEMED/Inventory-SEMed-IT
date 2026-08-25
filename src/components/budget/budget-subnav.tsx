@@ -38,7 +38,7 @@ export function BudgetSubnav({ year }: { year: number }) {
             (เฉพาะแอดมินเท่านั้นที่เห็นข้อมูลจริง — คนอื่นกดแล้วเจอข้อความ "เฉพาะผู้ดูแลระบบ" ตามหน้า /logs) */}
         <Link
           href="/logs?entity=budget_project&months=12"
-          className="flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+          className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 sm:min-h-0"
         >
           <History className="h-3.5 w-3.5 shrink-0" aria-hidden />
           <span className="whitespace-nowrap">Audit Log</span>
@@ -49,7 +49,7 @@ export function BudgetSubnav({ year }: { year: number }) {
             value={year}
             onChange={(e) => setYear(Number(e.target.value))}
             aria-label="เลือกปีงบประมาณ"
-            className="h-8 rounded-lg border border-border bg-card px-2 text-xs font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 [&>option]:bg-card [&>option]:text-foreground"
+            className="h-11 rounded-lg border border-border bg-card px-2 text-xs font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 sm:h-8 [&>option]:bg-card [&>option]:text-foreground"
           >
             {years.map((y) => <option key={y} value={y}>{y}</option>)}
           </Select>

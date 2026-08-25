@@ -7,6 +7,7 @@ import { toDecideStep, buildAppActor, resolveStepApproverTarget } from "@/lib/ac
 import { canDecideStep, accessRequestKindLabel } from "@/lib/access-request-flow";
 import { AccessRequestDetailView } from "./access-request-detail-view";
 import { BackLink } from "@/components/ui/back-link";
+import { listApprovalLinks } from "@/lib/actions/access-approval-links";
 
 export const dynamic = "force-dynamic";
 
@@ -39,6 +40,9 @@ export default async function AccessRequestDetailPage({ params }: { params: Prom
     hasCap("access:password:reveal"),
   ]);
 
+  // ลิงก์อนุมัติเฉพาะกิจต้องสิทธิ์เดียวกับที่ออกลิงก์ (access:write) — ไม่มีสิทธิ์ก็ไม่ต้องยิง query
+  const approvalLinks = canIssueLink ? await listApprovalLinks(id) : [];
+
   const stepViews = await Promise.all(
     req.steps.map(async (step) => {
       const priorSteps = await Promise.all(req.steps.filter((s) => s.stepNo < step.stepNo).map((s) => toDecideStep(s, req)));
@@ -58,7 +62,10 @@ export default async function AccessRequestDetailPage({ params }: { params: Prom
       <div className="flex justify-end">
         <BackLink href="/access-requests" label="กลับรายการคำขอ" />
       </div>
-      <AccessRequestDetailView req={req} stepViews={stepViews} canIssueLink={canIssueLink} canProvision={canProvision} canRevealSecret={canRevealSecret} />
+      <AccessRequestDetailView
+        req={req} stepViews={stepViews} canIssueLink={canIssueLink} canProvision={canProvision} canRevealSecret={canRevealSecret}
+        approvalLinks={approvalLinks}
+      />
     </PageShell>
   );
 }

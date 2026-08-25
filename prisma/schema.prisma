@@ -153,6 +153,7 @@ enum RepairType {
 enum RepairStatus {
   open // เปิดใบงาน / รอส่ง
   in_progress // กำลังซ่อม
+  waiting_parts // รออะไหล่ — เปิดใบซ่อมแล้ว สั่งอะไหล่แล้วรอของมาก่อนซ่อมต่อได้ (ชื่อค่าให้ตรงกับ RequestStatus.waiting_parts)
   returned // รับคืนแล้ว
   cancelled // ยกเลิก
 }
