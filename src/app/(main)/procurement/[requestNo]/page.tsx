@@ -79,19 +79,21 @@ export default async function ProcurementDetailPage({ params }: { params: Promis
     ...request.items.map((i) => i.createdAssetId),
     ...request.items.map((i) => i.oldAssetId),
   ].filter((x): x is number => x != null);
-  const assets = assetIds.length
-    ? await prisma.asset.findMany({ where: { id: { in: assetIds } }, select: { id: true, assetId: true, deviceName: true } })
-    : [];
-  const assetById = new Map(assets.map((a) => [a.id, a]));
-
   // ชื่อบริษัทที่เบิกให้ — เฉพาะรายการที่จ่ายด้วยโหมด "customer" ผูกผ่าน procurementRequestItemId
   const itemIds = request.items.map((i) => i.id);
-  const companyTxns = itemIds.length
-    ? await prisma.stockTransaction.findMany({
-        where: { procurementRequestItemId: { in: itemIds }, issueType: "customer" },
-        select: { procurementRequestItemId: true, recipientOrg: true },
-      })
-    : [];
+  // assets กับ companyTxns ไม่ขึ้นต่อกันเลย (คนละตาราง คนละ where) — เดิมรอทีละตัว ยิงคู่ขนานแทน
+  const [assets, companyTxns] = await Promise.all([
+    assetIds.length
+      ? prisma.asset.findMany({ where: { id: { in: assetIds } }, select: { id: true, assetId: true, deviceName: true } })
+      : Promise.resolve([]),
+    itemIds.length
+      ? prisma.stockTransaction.findMany({
+          where: { procurementRequestItemId: { in: itemIds }, issueType: "customer" },
+          select: { procurementRequestItemId: true, recipientOrg: true },
+        })
+      : Promise.resolve([]),
+  ]);
+  const assetById = new Map(assets.map((a) => [a.id, a]));
   const companyByItemId = new Map(companyTxns.filter((t) => t.recipientOrg).map((t) => [t.procurementRequestItemId!, t.recipientOrg!]));
 
   const row = toProcRow(request, assetById, companyByItemId);

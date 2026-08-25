@@ -250,23 +250,13 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
 
   if (!asset) notFound();
 
-  // สถานที่ (Asset.location — ข้อความอิสระ) ที่เคยกรอกไว้จริงทั้งระบบ — ใช้ทำ Combobox ในไดอะล็อก
-  // เบิก/คืน/แก้ไขที่คีย์ผิด กันพิมพ์ "คลัง IT"/"ห้อง Server" ซ้ำมือทุกครั้ง (เดียวกับที่ asset-form.tsx ใช้)
-  const assetLocations = (await getAssetFieldOptions(asset.category.code)).locations;
-
-  // เดิมกรองเหลือเฉพาะห้องในอาคารเดียวกับ Asset.siteId แต่ตั้งแต่ 2569-08-25 siteId ของ Asset
-  // หมายถึงสาขาแล้ว ไม่ใช่อาคาร (ดู getRoomsForSite ด้านบน) — เลิกกรองตามอาคาร โชว์ทุกห้องของทุกอาคาร
-  // แทน ป้ายห้องมีชื่ออาคารกำกับอยู่แล้ว (เช่น "อาคาร 115 · บัญชี") แยกจากกันได้โดยไม่ต้องกรองซ้ำ
-  const roomOptions = allRooms
-    .map((r) => ({
-      id: r.id,
-      label: `${r.floorPlan.name} · ${r.label ?? "(ไม่ตั้งชื่อ)"}`,
-      siteId: r.floorPlan.siteId,
-      floorNo: r.floorPlan.floorNo,
-    }));
-
-  // จุดที่เสียบพอร์ตเครือข่าย กับ สัญญาที่เกี่ยวข้อง ไม่ขึ้นต่อกัน — ยิงคู่ขนานแทนรอทีละตัว
-  const [portConnection, relatedContracts] = await Promise.all([
+  // สถานที่ (locations) / จุดเสียบพอร์ตเครือข่าย / สัญญาที่เกี่ยวข้อง — ไม่ขึ้นต่อกันเลยทั้งสามตัว
+  // เดิมยิง getAssetFieldOptions รอเดี่ยวๆ ก่อน แล้วค่อยยิง 2 ตัวหลังเป็นคู่ขนานอีกรอบ = 2 round-trip
+  // ทั้งที่ยิงคู่ขนานทั้งหมดพร้อมกันได้เลย (asset.category.code / asset.id มีอยู่แล้วตั้งแต่ query ก่อนหน้า)
+  const [assetLocationsResult, portConnection, relatedContracts] = await Promise.all([
+    // ที่ตั้ง (Asset.location — ข้อความอิสระ) ที่เคยกรอกไว้จริงทั้งระบบ — ใช้ทำ Combobox ในไดอะล็อก
+    // เบิก/คืน/แก้ไขที่คีย์ผิด กันพิมพ์ "คลัง IT"/"ห้อง Server" ซ้ำมือทุกครั้ง (เดียวกับที่ asset-form.tsx ใช้)
+    getAssetFieldOptions(asset.category.code),
     // ค้นย้อนกลับจาก NetworkPort.connectedAssetId (เช่น "เสียบพอร์ต 5 ของ Switch ชั้น 2")
     prisma.networkPort.findFirst({
       where: { connectedAssetId: asset.id },
@@ -282,6 +272,18 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
       orderBy: { endDate: "asc" },
     }),
   ]);
+  const assetLocations = assetLocationsResult.locations;
+
+  // เดิมกรองเหลือเฉพาะห้องในอาคารเดียวกับ Asset.siteId แต่ตั้งแต่ 2569-08-25 siteId ของ Asset
+  // หมายถึงสาขาแล้ว ไม่ใช่อาคาร (ดู getRoomsForSite ด้านบน) — เลิกกรองตามอาคาร โชว์ทุกห้องของทุกอาคาร
+  // แทน ป้ายห้องมีชื่ออาคารกำกับอยู่แล้ว (เช่น "อาคาร 115 · บัญชี") แยกจากกันได้โดยไม่ต้องกรองซ้ำ
+  const roomOptions = allRooms
+    .map((r) => ({
+      id: r.id,
+      label: `${r.floorPlan.name} · ${r.label ?? "(ไม่ตั้งชื่อ)"}`,
+      siteId: r.floorPlan.siteId,
+      floorNo: r.floorPlan.floorNo,
+    }));
 
   const isComputer = asset.category.code === "01";
   // ใบซ่อมที่เปิดอยู่ของเครื่องนี้ — สำหรับผูกการเปลี่ยนแบต/หมึก (ออปชัน)
