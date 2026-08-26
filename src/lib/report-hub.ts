@@ -41,6 +41,7 @@ export const REPORT_SECTIONS: { title: string; desc: string; links: ReportLink[]
     desc: "การรับเข้า เบิกจ่าย และการยืมอุปกรณ์",
     links: [
       { href: "/reports/acquisitions", label: "ครุภัณฑ์รับเข้า", desc: "อุปกรณ์ที่รับเข้าระบบในช่วงเวลาที่เลือก", icon: "PackagePlus" },
+      { href: "/reports/vendor-spend", label: "ค่าใช้จ่ายตามร้านค้า", desc: "ซื้อของร้านไหนไปกี่ชิ้น อะไรบ้าง รวมเท่าไร (ครุภัณฑ์ + คลัง)", icon: "Store" },
       { href: "/stock/report", label: "รายงานคลังสิ้นเปลือง", desc: "รับเข้า เบิกออก คืน และปรับยอดของคลัง", icon: "Boxes" },
       { href: "/loans/report", label: "รายงานการยืม", desc: "ใบยืมทั้งหมด รวมรายการที่เกินกำหนดคืน", icon: "CalendarRange" },
     ],

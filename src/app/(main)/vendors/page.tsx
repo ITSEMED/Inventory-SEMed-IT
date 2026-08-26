@@ -58,7 +58,11 @@ export default async function ContractsPage() {
   ]);
 
   const orphanPaths = orphanContractsRaw.flatMap((c) => c.attachments.map((a) => a.filePath));
-  const orphanSigned = orphanPaths.length ? await getSignedUrls(orphanPaths) : {};
+  const logoPaths = vendors.map((v) => v.logoUrl).filter((p): p is string => !!p);
+  const [orphanSigned, logoSigned] = await Promise.all([
+    orphanPaths.length ? getSignedUrls(orphanPaths) : Promise.resolve({} as Record<string, string>),
+    logoPaths.length ? getSignedUrls(logoPaths) : Promise.resolve({} as Record<string, string>),
+  ]);
   const orphanContracts: ContractDetail[] = orphanContractsRaw.map((c) => ({
     id: c.id, contractNo: c.contractNo, title: c.title, kind: c.kind,
     vendorId: c.vendorId, vendorName: c.vendorName, siteId: c.siteId,
@@ -90,6 +94,7 @@ export default async function ContractsPage() {
     return {
       id: v.id,
       name: v.name,
+      logoUrl: v.logoUrl ? logoSigned[v.logoUrl] ?? null : null,
       contact: v.contact,
       phone: v.phone,
       rating: v.rating,

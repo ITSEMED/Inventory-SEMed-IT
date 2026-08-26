@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Building2, FileSignature, AlertTriangle, Wallet, LayoutGrid } from "lucide-react";
+import { Building2, FileSignature, AlertTriangle, Wallet, LayoutGrid, Store } from "lucide-react";
 import { DataTable, type Column } from "@/components/ui/data-table";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { StarRating } from "@/components/ui/star-rating";
@@ -18,6 +18,8 @@ import { VENDOR_STATUSES, VENDOR_STATUS_LABEL } from "@/lib/vendor-status";
 export type VendorListRow = {
   id: number;
   name: string;
+  /** signed URL — เซ็นมาจากหน้า server แล้ว (ไม่ใช่ storage path ดิบ) */
+  logoUrl: string | null;
   contact: string | null;
   phone: string | null;
   rating: number | null;
@@ -43,6 +45,20 @@ export type ExpiringContract = {
 };
 
 const accents = STAT_TILE_ACCENTS;
+
+/** ไอคอนร้านค้า — โลโก้ถ้ามี ไม่งั้น fallback เป็นไอคอนร้านทั่วไป ให้กวาดตาแยกร้านได้เร็วขึ้น
+ *  (คำขอผู้ใช้ 2569-08-25: "เพิ่มไอคอนรูปของแต่ละเวนเดอร์ด้วยก็ดี จะได้ดูง่ายว่าร้านไหน") */
+function VendorLogo({ url, size = 8 }: { url: string | null; size?: 8 | 10 }) {
+  const dim = size === 10 ? "h-10 w-10" : "h-8 w-8";
+  return (
+    <div className={cn(dim, "flex shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-muted")}>
+      {url
+        // eslint-disable-next-line @next/next/no-img-element
+        ? <img src={url} alt="" className="h-full w-full object-contain" />
+        : <Store className="h-1/2 w-1/2 text-muted-foreground" aria-hidden />}
+    </div>
+  );
+}
 
 function DaysLeftBadge({ days }: { days: number }) {
   const expired = days < 0;
@@ -72,9 +88,12 @@ function VendorCardGrid({ rows, similarIds, mergeCandidates }: {
               เป็น sibling แทนที่จะซ้อนอยู่ข้างใน กัน <button> ซ้อนใน <a> ซึ่งเป็น invalid HTML + a11y พัง */}
           <Link href={`/vendors/${r.id}`} aria-label={`ผู้ขาย ${r.name}`} className="block space-y-2.5 p-4 pr-10">
             <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0">
-                <p className="font-mono text-2xs text-primary">V-{r.id}</p>
-                <p className="truncate text-sm font-semibold text-foreground">{r.name}</p>
+              <div className="flex min-w-0 items-center gap-2.5">
+                <VendorLogo url={r.logoUrl} size={10} />
+                <div className="min-w-0">
+                  <p className="font-mono text-2xs text-primary">V-{r.id}</p>
+                  <p className="truncate text-sm font-semibold text-foreground">{r.name}</p>
+                </div>
               </div>
               <VendorStatusBadge status={r.status} />
             </div>
@@ -119,27 +138,30 @@ export function VendorListView({ vendors, stats, expiring }: {
       key: "name", label: "รหัส / ชื่อ", fixed: true, sortable: true,
       sortValue: (r) => r.name, filterText: (r) => `${r.name} ${r.contact ?? ""} ${r.phone ?? ""}`,
       render: (r) => (
-        <div className="min-w-0">
-          <p className="font-mono text-xs text-primary">V-{r.id}</p>
-          <Link
-            href={`/vendors/${r.id}`}
-            onClick={(e) => e.stopPropagation()}
-            className="block truncate text-xs font-medium text-foreground hover:text-primary hover:underline"
-          >
-            {r.name}
-          </Link>
-          <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
-            <span className="text-2xs text-muted-foreground">
-              {r.usage > 0 ? `ผูกอยู่ ${r.usage} รายการ` : "ยังไม่มีการใช้งาน"}
-            </span>
-            {similarIds.has(r.id) && (
-              <span
-                title="มีชื่อคล้ายกันอยู่ในระบบ — อาจพิมพ์ผิด ลองใช้ปุ่ม “รวม”"
-                className="inline-flex items-center gap-1 rounded-md border border-warm/40 bg-warm/10 px-1.5 py-0.5 text-2xs font-medium text-warm"
-              >
-                <AlertTriangle className="h-3 w-3" /> ชื่อคล้ายกัน
+        <div className="flex min-w-0 items-center gap-2">
+          <VendorLogo url={r.logoUrl} />
+          <div className="min-w-0">
+            <p className="font-mono text-xs text-primary">V-{r.id}</p>
+            <Link
+              href={`/vendors/${r.id}`}
+              onClick={(e) => e.stopPropagation()}
+              className="block truncate text-xs font-medium text-foreground hover:text-primary hover:underline"
+            >
+              {r.name}
+            </Link>
+            <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
+              <span className="text-2xs text-muted-foreground">
+                {r.usage > 0 ? `ผูกอยู่ ${r.usage} รายการ` : "ยังไม่มีการใช้งาน"}
               </span>
-            )}
+              {similarIds.has(r.id) && (
+                <span
+                  title="มีชื่อคล้ายกันอยู่ในระบบ — อาจพิมพ์ผิด ลองใช้ปุ่ม “รวม”"
+                  className="inline-flex items-center gap-1 rounded-md border border-warm/40 bg-warm/10 px-1.5 py-0.5 text-2xs font-medium text-warm"
+                >
+                  <AlertTriangle className="h-3 w-3" /> ชื่อคล้ายกัน
+                </span>
+              )}
+            </div>
           </div>
         </div>
       ),

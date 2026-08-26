@@ -6,8 +6,13 @@ import { requireCap, requireStaff } from "./_session";
 import { logAudit } from "./audit";
 import { LOOKUP_TAGS } from "@/lib/lookups";
 import { VENDOR_STATUS_LABEL, isVendorStatus, type VendorStatus } from "@/lib/vendor-status";
+import { createAdminClient, MEDIA_BUCKET } from "@/lib/supabase/admin";
+import { compressImage } from "@/lib/image-upload";
 
 type ActionResult = { ok: boolean; error?: string; id?: number };
+
+const IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif", "image/svg+xml"];
+const MB = 1024 * 1024;
 
 /**
  * ทุกความสัมพันธ์ที่ชี้มาที่ Vendor — **แหล่งความจริงเดียว** ของทั้งการนับ (vendorUsage),
@@ -113,6 +118,44 @@ export async function renameVendor(input: {
         ...(input.status ? { status: input.status } : {}),
       },
     });
+    revalidateVendors();
+    return { ok: true };
+  } catch (e) { return { ok: false, error: (e as Error).message }; }
+}
+
+/** อัปโหลดโลโก้/ไอคอนร้านค้า — เก็บ path ใน logoUrl (mirror uploadSoftwareRegisterLogo) */
+export async function uploadVendorLogo(id: number, formData: FormData): Promise<ActionResult> {
+  try {
+    await requireCap("masterdata:write");
+    const file = formData.get("file") as File | null;
+    if (!file || file.size === 0) return { ok: false, error: "ไม่พบไฟล์" };
+    if (!IMAGE_TYPES.includes(file.type)) return { ok: false, error: "รองรับเฉพาะรูปภาพ (PNG/JPG/WebP/SVG)" };
+    if (file.size > 2 * MB) return { ok: false, error: "ไฟล์ต้องไม่เกิน 2MB" };
+
+    const { buffer, contentType } = await compressImage(file);
+    const ext = contentType === "image/webp" ? "webp" : (file.name.includes(".") ? file.name.split(".").pop()! : "png").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 5);
+    const path = `vendors/${id}/logo-${Date.now()}.${ext}`;
+    const admin = createAdminClient();
+    const { error } = await admin.storage.from(MEDIA_BUCKET).upload(path, buffer, { contentType, upsert: true });
+    if (error) throw new Error(error.message);
+
+    const prev = await prisma.vendor.findUnique({ where: { id }, select: { logoUrl: true } });
+    if (prev?.logoUrl && prev.logoUrl !== path) await admin.storage.from(MEDIA_BUCKET).remove([prev.logoUrl]).catch(() => {});
+    await prisma.vendor.update({ where: { id }, data: { logoUrl: path } });
+    revalidateVendors();
+    return { ok: true };
+  } catch (e) { return { ok: false, error: (e as Error).message }; }
+}
+
+export async function removeVendorLogo(id: number): Promise<ActionResult> {
+  try {
+    await requireCap("masterdata:write");
+    const prev = await prisma.vendor.findUnique({ where: { id }, select: { logoUrl: true } });
+    if (prev?.logoUrl) {
+      const admin = createAdminClient();
+      await admin.storage.from(MEDIA_BUCKET).remove([prev.logoUrl]).catch(() => {});
+    }
+    await prisma.vendor.update({ where: { id }, data: { logoUrl: null } });
     revalidateVendors();
     return { ok: true };
   } catch (e) { return { ok: false, error: (e as Error).message }; }

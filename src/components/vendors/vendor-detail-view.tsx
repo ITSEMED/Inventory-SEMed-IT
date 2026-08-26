@@ -1,9 +1,9 @@
 "use client";
 
-import { useState, useEffect, useMemo, useTransition } from "react";
+import { useState, useEffect, useMemo, useRef, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Pencil, FileSignature, Boxes, FilePlus, Search } from "lucide-react";
+import { Pencil, FileSignature, Boxes, FilePlus, Search, ImagePlus, Trash2, Loader2, Store } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { SectionCard } from "@/components/ui/section-card";
 import { BackLink } from "@/components/ui/back-link";
@@ -20,7 +20,7 @@ import { StarRating } from "@/components/ui/star-rating";
 import { formatDate, formatCurrency } from "@/lib/utils";
 import { ASSET_STATUS_LABEL, ASSET_STATUS_BADGE_VARIANT } from "@/lib/asset-status";
 import { CONTRACT_KIND_LABEL } from "@/lib/contract-kind";
-import { renameVendor } from "@/lib/actions/vendor";
+import { renameVendor, uploadVendorLogo, removeVendorLogo } from "@/lib/actions/vendor";
 import { listVendorServiceTypes } from "@/lib/actions/lookups";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
@@ -35,7 +35,8 @@ import { VendorStatusControl } from "./vendor-status-control";
 import type { VendorScorecardRow } from "@/lib/utils/vendor-scorecard";
 
 export type VendorProfile = {
-  id: number; name: string; contact: string | null; phone: string | null; website: string | null; remark: string | null;
+  id: number; name: string; /** signed URL — เซ็นมาจากหน้า server แล้ว */ logoUrl: string | null;
+  contact: string | null; phone: string | null; website: string | null; remark: string | null;
   rating: number | null; email: string | null; taxId: string | null; address: string | null; serviceType: string | null;
   status: string;
 };
@@ -61,6 +62,8 @@ function ContractStatusPill({ daysLeft }: { daysLeft: number }) {
   );
 }
 
+const LOGO_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif", "image/svg+xml"];
+
 function VendorEditDialog({ vendor }: { vendor: VendorProfile }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -75,9 +78,31 @@ function VendorEditDialog({ vendor }: { vendor: VendorProfile }) {
     name: vendor.name, contact: vendor.contact ?? "", phone: vendor.phone ?? "", website: vendor.website ?? "",
     email: vendor.email ?? "", taxId: vendor.taxId ?? "", address: vendor.address ?? "", serviceType: vendor.serviceType ?? "",
   };
-  const isDirty = open && JSON.stringify(form) !== JSON.stringify(initialForm);
+  const [logoFile, setLogoFile] = useState<File | null>(null);
+  const [logoPreview, setLogoPreview] = useState<string | null>(null);
+  const [dragOver, setDragOver] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const isDirty = open && (JSON.stringify(form) !== JSON.stringify(initialForm) || logoFile !== null);
   const { confirm, dialog: confirmDialog } = useConfirm();
   const guardClose = useUnsavedChangesGuard(isDirty, confirm);
+
+  function acceptLogo(file: File | null | undefined) {
+    if (!file) return;
+    if (!LOGO_TYPES.includes(file.type)) { toast.error("รองรับเฉพาะ PNG / JPG / WEBP / GIF / SVG"); return; }
+    if (file.size > 2 * 1024 * 1024) { toast.error("ไฟล์ต้องไม่เกิน 2MB"); return; }
+    setLogoFile(file);
+    setLogoPreview((prev) => { if (prev) URL.revokeObjectURL(prev); return URL.createObjectURL(file); });
+  }
+  function onPickLogo(e: React.ChangeEvent<HTMLInputElement>) { acceptLogo(e.target.files?.[0]); }
+  function onDropLogo(e: React.DragEvent) { e.preventDefault(); setDragOver(false); acceptLogo(e.dataTransfer.files?.[0]); }
+  function onPasteLogo(e: React.ClipboardEvent) {
+    const img = Array.from(e.clipboardData.files).find((f) => f.type.startsWith("image/"));
+    if (img) { e.preventDefault(); acceptLogo(img); }
+  }
+  function removeLogo() {
+    if (logoPreview) { URL.revokeObjectURL(logoPreview); setLogoFile(null); setLogoPreview(null); if (inputRef.current) inputRef.current.value = ""; return; }
+    start(async () => { const r = await removeVendorLogo(vendor.id); if (r.ok) router.refresh(); else toast.error(r.error ?? "ลบโลโก้ไม่สำเร็จ"); });
+  }
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -85,8 +110,15 @@ function VendorEditDialog({ vendor }: { vendor: VendorProfile }) {
     start(async () => {
       const r = await renameVendor({ id: vendor.id, ...form });
       if (!r.ok) { toast.error(r.error ?? "บันทึกไม่สำเร็จ"); return; }
+      if (logoFile) {
+        const fd = new FormData();
+        fd.append("file", logoFile);
+        const up = await uploadVendorLogo(vendor.id, fd);
+        if (!up.ok) toast.error(up.error ?? "อัปโหลดโลโก้ไม่สำเร็จ");
+      }
       toast.success("บันทึกแล้ว");
       setOpen(false);
+      setLogoFile(null); setLogoPreview(null);
       router.refresh();
     });
   }
@@ -100,6 +132,38 @@ function VendorEditDialog({ vendor }: { vendor: VendorProfile }) {
         <DialogContent>
           <DialogHeader><DialogTitle>แก้ไขข้อมูลผู้ให้บริการ</DialogTitle></DialogHeader>
           <form onSubmit={submit} className="contents">
+          <div
+            onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
+            onDragLeave={() => setDragOver(false)}
+            onDrop={onDropLogo}
+            onPaste={onPasteLogo}
+            tabIndex={0}
+            role="group"
+            aria-label="โลโก้ร้านค้า — ลากรูปมาวาง วางจากคลิปบอร์ด หรือคลิกเลือกไฟล์"
+            className={`flex w-full items-center gap-4 rounded-xl border border-dashed p-3 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${dragOver ? "border-primary/70 bg-primary/[0.08]" : "border-border hover:border-primary/35"}`}
+          >
+            <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border bg-muted">
+              {logoPreview || vendor.logoUrl
+                // eslint-disable-next-line @next/next/no-img-element
+                ? <img src={logoPreview ?? vendor.logoUrl ?? ""} alt="โลโก้ร้านค้า" className="h-full w-full object-contain" />
+                : <Store className="h-6 w-6 text-muted-foreground" />}
+            </div>
+            <div className="flex min-w-0 flex-1 flex-col gap-1">
+              <input ref={inputRef} type="file" accept={LOGO_TYPES.join(",")} className="hidden" onChange={onPickLogo} />
+              <p className="text-xs font-medium text-foreground">{logoPreview || vendor.logoUrl ? "เปลี่ยนโลโก้" : "ลากรูปโลโก้มาวางที่นี่"}</p>
+              <p className="text-2xs text-muted-foreground">PNG/JPG/WEBP/GIF/SVG ไม่เกิน 2MB</p>
+              <div className="flex gap-1.5 pt-0.5">
+                <Button type="button" variant="outline" size="sm" className="gap-1 text-2xs" disabled={pending} onClick={() => inputRef.current?.click()}>
+                  {pending ? <Loader2 className="h-3 w-3 animate-spin" /> : <ImagePlus className="h-3 w-3" />} เลือกไฟล์
+                </Button>
+                {(logoPreview || vendor.logoUrl) && (
+                  <Button type="button" variant="ghost" size="sm" className="gap-1 text-2xs text-destructive" disabled={pending} onClick={removeLogo}>
+                    <Trash2 className="h-3 w-3" /> ลบ
+                  </Button>
+                )}
+              </div>
+            </div>
+          </div>
           <div className="grid gap-3">
             <Field label="ชื่อผู้ให้บริการ"><Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
             <Field label="ประเภทบริการ" hint="ไม่บังคับ"><Combobox value={form.serviceType} onChange={(v) => setForm({ ...form, serviceType: v })} options={serviceTypes} placeholder="เลือก/พิมพ์ เช่น เช่าและซ่อมเครื่องพิมพ์" /></Field>
@@ -185,11 +249,19 @@ export function VendorDetailView({
           ลึกในคอลัมน์ซ้าย — ข้อมูลตัวตนบริษัทควรเห็นได้โดยไม่ต้องเลื่อนจอ */}
       <Card className="space-y-4 p-5">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="min-w-0">
-            <h2 className="truncate font-manrope text-lg font-bold text-foreground">{vendor.name}</h2>
-            <p className="mt-0.5 truncate text-xs text-muted-foreground">
-              {vendor.serviceType || "ยังไม่ระบุประเภทบริการ"}
-            </p>
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border bg-muted">
+              {vendor.logoUrl
+                // eslint-disable-next-line @next/next/no-img-element
+                ? <img src={vendor.logoUrl} alt="" className="h-full w-full object-contain" />
+                : <Store className="h-6 w-6 text-muted-foreground" aria-hidden />}
+            </div>
+            <div className="min-w-0">
+              <h2 className="truncate font-manrope text-lg font-bold text-foreground">{vendor.name}</h2>
+              <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                {vendor.serviceType || "ยังไม่ระบุประเภทบริการ"}
+              </p>
+            </div>
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <StarRating value={vendor.rating} onChange={setRating} readOnly={ratingPending} />

@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { PageShell } from "@/components/layout/page-shell";
-import { getSignedUrls } from "@/lib/media";
+import { getSignedUrl, getSignedUrls } from "@/lib/media";
 import { VendorDetailView } from "@/components/vendors/vendor-detail-view";
 import type { ContractDetail } from "@/components/contracts/contract-dialog";
 import { buildVendorScorecard } from "@/lib/utils/vendor-scorecard";
@@ -95,7 +95,10 @@ export default async function VendorDetailPage({ params }: { params: Promise<{ v
     : [];
 
   const allPaths = vendor.contracts.flatMap((c) => c.attachments.map((a) => a.filePath));
-  const signed = allPaths.length ? await getSignedUrls(allPaths) : {};
+  const [signed, logoSigned] = await Promise.all([
+    allPaths.length ? getSignedUrls(allPaths) : Promise.resolve({} as Record<string, string>),
+    getSignedUrl(vendor.logoUrl),
+  ]);
 
   const contracts: ContractDetail[] = vendor.contracts.map((c) => ({
     id: c.id, contractNo: c.contractNo, title: c.title, kind: c.kind,
@@ -143,7 +146,7 @@ export default async function VendorDetailPage({ params }: { params: Promise<{ v
     <PageShell title={vendor.name} subtitle={`V-${vendor.id} · ${vendor.serviceType ?? `${vendor.contracts.length} สัญญา`}`}>
       <VendorDetailView
         vendor={{
-          id: vendor.id, name: vendor.name, contact: vendor.contact, phone: vendor.phone, website: vendor.website, remark: vendor.remark,
+          id: vendor.id, name: vendor.name, logoUrl: logoSigned, contact: vendor.contact, phone: vendor.phone, website: vendor.website, remark: vendor.remark,
           rating: vendor.rating, email: vendor.email, taxId: vendor.taxId, address: vendor.address, serviceType: vendor.serviceType,
           status: vendor.status,
         }}

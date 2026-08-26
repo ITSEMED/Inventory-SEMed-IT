@@ -391,6 +391,9 @@ model Vendor {
   taxId                    String?                   @map("tax_id") @db.VarChar(20)
   address                  String?
   serviceType              String?                   @map("service_type") @db.VarChar(150)
+  /// path ใน Supabase Storage bucket ส่วนกลาง (MEDIA_BUCKET) เช่น "vendors/12/logo-....png" — ไม่ใช่ URL ตรง
+  /// ต้องเซ็น signed URL ก่อนแสดงผล (แพตเทิร์นเดียวกับ SoftwareRegisterEntry.logoUrl)
+  logoUrl                  String?                   @map("logo_url")
   /// active = ใช้งานอยู่ · inactive = เลิกใช้แล้ว · blacklist = บัญชีดำ (ห้ามสั่งซื้อ)
   /// เป็น VarChar ไม่ใช่ enum — ค่าปิดแค่ 3 ค่า ไม่คุ้มกับการ ALTER TYPE แยกขั้นตอนตอน migrate
   status                   String                    @default("active") @db.VarChar(20)
