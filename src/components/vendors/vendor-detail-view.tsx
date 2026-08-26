@@ -3,7 +3,7 @@
 import { useState, useEffect, useMemo, useRef, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Pencil, FileSignature, Boxes, FilePlus, Search, ImagePlus, Trash2, Loader2, Store } from "lucide-react";
+import { Pencil, FileSignature, Boxes, FilePlus, Search, ImagePlus, Trash2, Loader2, Store, LayoutGrid, Wrench } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { SectionCard } from "@/components/ui/section-card";
 import { BackLink } from "@/components/ui/back-link";
@@ -14,7 +14,9 @@ import { Combobox } from "@/components/ui/combobox";
 import { Textarea } from "@/components/ui/textarea";
 import { Field } from "@/components/ui/field";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Pagination } from "@/components/ui/data-table";
+import { useUrlState } from "@/lib/use-url-state";
 import { CONTRACT_EXPIRY_WINDOW_DAYS } from "@/lib/utils/alert-throttle";
 import { StarRating } from "@/components/ui/star-rating";
 import { formatDate, formatCurrency } from "@/lib/utils";
@@ -209,6 +211,12 @@ export function VendorDetailView({
   const [ratingPending, startRating] = useTransition();
   const [contractQuery, setContractQuery] = useState("");
 
+  // แท็บที่เปิดอยู่ต้องอยู่ใน URL — deep-link ไปแท็บเฉพาะได้ (เช่นแปะลิงก์ "สัญญา" ตรงๆ) และกด
+  // Back/Forward แล้วกลับไปแท็บที่เพิ่งดูอยู่ ไม่ใช่เด้งกลับ "ภาพรวม" เสมอ — หน้านี้ไม่ต้องห่อ Suspense
+  // เพราะ page.tsx เป็น dynamic = "force-dynamic" อยู่แล้ว (เหมือน requests-inbox.tsx)
+  const { params, set: setUrl } = useUrlState();
+  const activeTab = params.get("tab") ?? "overview";
+
   function setRating(v: number) {
     startRating(async () => {
       const r = await renameVendor({ id: vendor.id, name: vendor.name, rating: v });
@@ -284,20 +292,25 @@ export function VendorDetailView({
         )}
       </Card>
 
-      {/* 4/8 — คอลัมน์ซ้ายคือ "ติดต่อใคร จ่ายไปเท่าไหร่" (อ้างอิงเร็ว) ขวาคือรายการยาวที่ต้องกวาดตา
-          ฟอร์ม "เพิ่มสัญญา" ย้ายมาอยู่คอลัมน์เดียวกับการ์ด "สัญญา" (ติดกัน) — เดิมอยู่คนละคอลัมน์กับ
-          รายการสัญญาที่มันควรไปโผล่ ทำให้เพิ่มสัญญาแล้วมองไม่เห็นว่าไปอยู่ตรงไหน/ซ้ำกับของเดิมไหม */}
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
-        <div className="space-y-5">
+      {/* หน้านี้เคยเรียงทุกการ์ดลงคอลัมน์เดียวยาวเป็นหางว่าว (7-8 การ์ด + รายการยาว 2 ชุด) ผู้ใช้เลื่อนจอ
+          ไม่จบ — แบ่งเป็นแท็บตามหมวดงานแทน (เหมือนหน้ารายละเอียดเครื่อง agent-computers) เหลือแค่
+          "ภาพรวม" ที่เปิดมาเจอทันที ที่เหลือกดดูเป็นหมวดๆ ไป */}
+      <Tabs value={activeTab} onValueChange={(v) => setUrl({ tab: v === "overview" ? null : v }, "replace")}>
+        <TabsList className="flex-wrap">
+          <TabsTrigger value="overview"><LayoutGrid className="h-3.5 w-3.5" aria-hidden /> ภาพรวม</TabsTrigger>
+          <TabsTrigger value="contracts"><FileSignature className="h-3.5 w-3.5" aria-hidden /> สัญญา ({contracts.length})</TabsTrigger>
+          <TabsTrigger value="assets"><Boxes className="h-3.5 w-3.5" aria-hidden /> ทรัพย์สิน ({purchasedAssets.length + vendorAssets.length})</TabsTrigger>
+          <TabsTrigger value="repairs"><Wrench className="h-3.5 w-3.5" aria-hidden /> ซ่อม/เคลม ({claims.length})</TabsTrigger>
+        </TabsList>
+
+        {/* ภาพรวม — "ติดต่อใครได้บ้าง จ่ายไปเท่าไหร่" อ้างอิงเร็ว ไม่ต้องไล่หาในรายการยาว */}
+        <TabsContent value="overview" className="grid grid-cols-1 gap-5 lg:grid-cols-2">
           <VendorContactsCard vendorId={vendor.id} contacts={contacts} />
           <VendorSpendCard spend={purchaseSummary} procurements={procurements} />
-        </div>
+        </TabsContent>
 
-        <div className="space-y-5">
-          <VendorScorecardCard scorecard={scorecard} avgTurnaroundAllVendors={avgTurnaroundAllVendors} />
-          <VendorPurchasedAssetsCard assets={purchasedAssets} nowMs={nowMs} />
-          <VendorClaimsCard claims={claims} />
-
+        {/* สัญญา — ฟอร์มเพิ่มติดกับรายการที่มันจะไปโผล่ เพิ่มแล้วเห็นผลทันทีในหน้าเดียวกัน */}
+        <TabsContent value="contracts" className="space-y-5">
           <SectionCard title="เพิ่มสัญญา" icon={<FilePlus className="h-4 w-4 text-muted-foreground" />}>
             <QuickAddContractForm vendorId={vendor.id} vendorName={vendor.name} />
           </SectionCard>
@@ -358,6 +371,12 @@ export function VendorDetailView({
               </div>
             )}
           </SectionCard>
+        </TabsContent>
+
+        {/* ทรัพย์สิน — "ซื้อจากร้านนี้" (Asset.vendorId) คนละชุดกับ "ดูแลตามสัญญา" (ContractAsset) วางต่อกัน
+            ให้เทียบกันได้ในแท็บเดียว ไม่ต้องสลับหน้า */}
+        <TabsContent value="assets" className="space-y-5">
+          <VendorPurchasedAssetsCard assets={purchasedAssets} nowMs={nowMs} />
 
           <SectionCard
             title="ทรัพย์สินที่ดูแล"
@@ -391,8 +410,14 @@ export function VendorDetailView({
               </div>
             )}
           </SectionCard>
-        </div>
-      </div>
+        </TabsContent>
+
+        {/* ซ่อม/เคลม — คะแนนร้านซ่อม (ภาพรวมคุณภาพ) คู่กับประวัติเคลมจริง (รายละเอียดรายใบ) */}
+        <TabsContent value="repairs" className="space-y-5">
+          <VendorScorecardCard scorecard={scorecard} avgTurnaroundAllVendors={avgTurnaroundAllVendors} />
+          <VendorClaimsCard claims={claims} />
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }
