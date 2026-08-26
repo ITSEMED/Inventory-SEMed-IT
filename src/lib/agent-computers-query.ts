@@ -130,14 +130,21 @@ export type RolloutCoverageRow = {
   siteName: string | null;
   assignedEmployeeName: string | null;
   status: string;
+  /** ลง agent แล้วหรือยัง — แยกกลุ่มให้ดูออกชัดๆ ว่าเครื่องไหนติดตั้งแล้ว เครื่องไหนยังขาด */
+  installed: boolean;
+  deviceId: number | null;
+  online: boolean | null;
+  lastHeartbeatAt: Date | null;
 };
 
 /**
  * ความคืบหน้าติดตั้ง agent — เทียบ Asset หมวด "01 เครื่องคอมพิวเตอร์" (ที่ไม่ retired/lost แล้ว)
- * กับเครื่องที่มี AgentDevice ผูกอยู่จริง ใช้ตอบ "ยังเหลือเครื่องไหนที่ยังไม่ได้ลง agent"
- * ตอนกำลัง rollout ให้ทั้งองค์กร — ไม่นับ retired/lost เพราะเครื่องพวกนี้ไม่มีทางได้ลง agent อีกแล้ว
+ * กับเครื่องที่มี AgentDevice ผูกอยู่จริง คืน "ทุก" เครื่องในหมวดนี้พร้อม flag `installed` (ไม่ใช่แค่รายการ
+ * ที่ขาด) ให้หน้าเว็บโชว์ทั้งสองกลุ่มพร้อมกันในที่เดียว แยกด้วยสีให้ดูออกชัดว่าเครื่องไหนติดตั้งแล้ว/ยังขาด
+ * (เดิมคืนแค่รายการที่ขาดอย่างเดียว ดูไม่ออกว่าเครื่องที่ติดตั้งแล้วมีอะไรบ้าง) — ไม่นับ retired/lost
+ * เพราะเครื่องพวกนี้ไม่มีทางได้ลง agent อีกแล้ว
  */
-export async function getRolloutCoverage(): Promise<{ covered: number; total: number; missing: RolloutCoverageRow[] }> {
+export async function getRolloutCoverage(): Promise<{ covered: number; total: number; rows: RolloutCoverageRow[] }> {
   const assets = await prisma.asset.findMany({
     where: { category: { code: "01" }, status: { notIn: ["retired", "lost"] } },
     select: {
@@ -149,25 +156,28 @@ export async function getRolloutCoverage(): Promise<{ covered: number; total: nu
       department: { select: { name: true } },
       site: { select: { name: true } },
       assignedEmployee: { select: { fullName: true } },
-      agentDevice: { select: { id: true } },
+      agentDevice: { select: { id: true, lastHeartbeatAt: true } },
     },
     orderBy: { assetId: "asc" },
   });
 
-  const missing = assets
-    .filter((a) => !a.agentDevice)
-    .map((a) => ({
-      id: a.id,
-      assetId: a.assetId,
-      deviceName: a.deviceName,
-      serialNo: a.serialNo,
-      departmentName: a.department?.name ?? null,
-      siteName: a.site?.name ?? null,
-      assignedEmployeeName: a.assignedEmployee?.fullName ?? null,
-      status: a.status,
-    }));
+  const rows = assets.map((a) => ({
+    id: a.id,
+    assetId: a.assetId,
+    deviceName: a.deviceName,
+    serialNo: a.serialNo,
+    departmentName: a.department?.name ?? null,
+    siteName: a.site?.name ?? null,
+    assignedEmployeeName: a.assignedEmployee?.fullName ?? null,
+    status: a.status,
+    installed: !!a.agentDevice,
+    deviceId: a.agentDevice?.id ?? null,
+    online: a.agentDevice ? isOnline(a.agentDevice.lastHeartbeatAt) : null,
+    lastHeartbeatAt: a.agentDevice?.lastHeartbeatAt ?? null,
+  }));
+  const covered = rows.filter((r) => r.installed).length;
 
-  return { covered: assets.length - missing.length, total: assets.length, missing };
+  return { covered, total: assets.length, rows };
 }
 
 export type HeartbeatHourPoint = { hour: Date; count: number };
