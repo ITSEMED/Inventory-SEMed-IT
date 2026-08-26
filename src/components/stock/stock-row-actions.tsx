@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { ArrowDownToLine, ArrowUpFromLine, Undo2, SlidersHorizontal, Trash2, EyeOff, MoreVertical, MoreHorizontal } from "lucide-react";
@@ -34,6 +34,7 @@ export function StockRowActions({
   vendorNames = [],
   itemName,
   variant = "compact",
+  extraMenuItems,
 }: {
   stockItemId: number;
   unit: string;
@@ -47,6 +48,12 @@ export function StockRowActions({
   itemName?: string;
   /** compact = แถวปุ่มเล็กในตาราง/แถบล่างมือถือ (ของเดิม) · grid = การ์ดปุ่มใหญ่ 2x2 สำหรับ "การจัดการด่วน" หน้ารายละเอียด */
   variant?: "compact" | "grid";
+  /**
+   * รายการเมนูเพิ่มเติม (เช่นปุ่ม "แก้ไข") ที่อยากรวมเข้าเมนู "⋮ เพิ่มเติม" เดียวกัน — ใช้ในตาราง /stock
+   * ที่เดิมปุ่ม "แก้ไข" แยกอยู่นอกกลุ่มเป็นไอคอนที่ 6 ท้ายแถว ทำให้แถวปุ่มยาวและแยกไอคอนยากขึ้นไปอีก
+   * (ผู้ใช้แจ้งว่าปุ่มท้ายแถวเยอะเกินไปจนสับสน โดยเฉพาะ "รับเข้า"/"คืนของ" ที่หน้าตาคล้ายกัน)
+   */
+  extraMenuItems?: ReactNode;
 }) {
   const router = useRouter();
   const { confirm, dialog: confirmDialog } = useConfirm();
@@ -148,7 +155,7 @@ export function StockRowActions({
     });
   }
 
-  const moreMenu = itemName && (
+  const moreMenu = (itemName || extraMenuItems) && (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         {variant === "grid" ? (
@@ -157,18 +164,23 @@ export function StockRowActions({
             <span className="text-2xs text-muted-foreground">ปิดใช้งาน/ลบ</span>
           </button>
         ) : (
-          <Button variant="ghost" size="icon" aria-label={`ลบ ${itemName}`} className="h-11 w-11 sm:h-8 sm:w-8" title="ลบรายการ">
+          <Button variant="ghost" size="icon" aria-label={itemName ? `เพิ่มเติม ${itemName}` : "เพิ่มเติม"} className="h-11 w-11 sm:h-8 sm:w-8" title="เพิ่มเติม">
             <MoreVertical className="h-3.5 w-3.5" />
           </Button>
         )}
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        <DropdownMenuItem onSelect={() => { void onDeactivate(); }}>
-          <EyeOff className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" /> ปิดใช้งาน
-        </DropdownMenuItem>
-        <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => { void onDeleteForever(); }}>
-          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" /> ลบถาวร
-        </DropdownMenuItem>
+        {extraMenuItems}
+        {itemName && (
+          <>
+            <DropdownMenuItem onSelect={() => { void onDeactivate(); }}>
+              <EyeOff className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" /> ปิดใช้งาน
+            </DropdownMenuItem>
+            <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => { void onDeleteForever(); }}>
+              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" /> ลบถาวร
+            </DropdownMenuItem>
+          </>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -204,11 +216,14 @@ export function StockRowActions({
           <Button variant="primary" size="sm" className="gap-1 text-xs" onClick={() => setOpen("issue")}>
             <ArrowUpFromLine className="h-3.5 w-3.5" /> เบิก
           </Button>
-          <Button variant="outline" size="icon" aria-label="รับเข้า" className="h-11 w-11 sm:h-8 sm:w-8" title="รับเข้า" onClick={() => setOpen("receive")}>
-            <ArrowDownToLine className="h-3.5 w-3.5" />
+          {/* รับเข้า/คืนของ เดิมเป็นไอคอนล้วน (ลูกศรลง vs ลูกศรย้อน) วางติดกันแยกยากด้วยสายตาไวๆ —
+              ผิดพลาดตรงนี้แปลว่ายอดสต็อกเพี้ยนจริง (คนละทิศทางเข้า-ออก) จึงใส่ข้อความกำกับสั้นๆ
+              ต่างจากปุ่มอื่นที่เป็นไอคอนเดี่ยวไม่ค่อยสับสน (ปรับยอด/เพิ่มเติม) ที่ยังปล่อยเป็นไอคอนล้วนได้ */}
+          <Button variant="outline" size="sm" className="gap-1 text-xs" title="รับของเข้าคลัง" onClick={() => setOpen("receive")}>
+            <ArrowDownToLine className="h-3.5 w-3.5" /> รับเข้า
           </Button>
-          <Button variant="ghost" size="icon" aria-label="คืนของ" className="h-11 w-11 sm:h-8 sm:w-8" title="คืนของ" onClick={() => setOpen("return")}>
-            <Undo2 className="h-3.5 w-3.5" />
+          <Button variant="ghost" size="sm" className="gap-1 text-xs" title="คืนของเข้าคลัง" onClick={() => setOpen("return")}>
+            <Undo2 className="h-3.5 w-3.5" /> คืนของ
           </Button>
           <Button variant="ghost" size="icon" aria-label="ปรับยอด" className="h-11 w-11 sm:h-8 sm:w-8" title="ปรับยอด" onClick={() => { setNewOnHand(String(onHand)); setOpen("adjust"); }}>
             <SlidersHorizontal className="h-3.5 w-3.5" />

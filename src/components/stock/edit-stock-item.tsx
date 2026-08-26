@@ -6,6 +6,7 @@ import dynamic from "next/dynamic";
 import { toast } from "sonner";
 import { Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -34,7 +35,15 @@ const NUMERIC_ONLY = /^\d+$/;
  * ปุ่มแก้ไขรายการสต๊อก — ใช้ทั้งในตาราง (ไอคอนล้วน) และหน้ารายละเอียด (มีข้อความ)
  * ส่ง `label` มาเมื่ออยู่ในที่ที่มีเนื้อที่พอ ไม่งั้นผู้ใช้ต้องเดาว่าไอคอนดินสอคืออะไร
  */
-export function EditStockItem({ item, label, categories = [], brands = [], units = [], locations = [], variantLabels = [] }: { item: EditableStock; label?: string; categories?: Category[]; brands?: string[]; units?: string[]; locations?: string[]; variantLabels?: string[] }) {
+export function EditStockItem({ item, label, asMenuItem, categories = [], brands = [], units = [], locations = [], variantLabels = [] }: {
+  item: EditableStock; label?: string;
+  /** true = render trigger เป็น <DropdownMenuItem> แทนปุ่มในตัว — ใช้รวม "แก้ไข" เข้าเมนู "⋮ เพิ่มเติม"
+   *  ของ <StockRowActions> แทนที่จะเป็นไอคอนดินสอแยกท้ายแถว (เดิมเป็นไอคอนที่ 6 ต่อจากปุ่มจัดการอื่นๆ
+   *  ในตาราง /stock ทำให้แถวปุ่มยาวและแยกไอคอนยากขึ้นไปอีก) ไดอะล็อกแก้ไขยังเปิด/ปิดด้วย state ภายใน
+   *  คอมโพเนนต์นี้เหมือนเดิม แค่เปลี่ยนหน้าตา trigger */
+  asMenuItem?: boolean;
+  categories?: Category[]; brands?: string[]; units?: string[]; locations?: string[]; variantLabels?: string[];
+}) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [pending, start] = useTransition();
@@ -78,7 +87,11 @@ export function EditStockItem({ item, label, categories = [], brands = [], units
 
   return (
     <>
-      {label ? (
+      {asMenuItem ? (
+        <DropdownMenuItem onSelect={() => setOpen(true)}>
+          <Pencil className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" /> แก้ไข
+        </DropdownMenuItem>
+      ) : label ? (
         <Button variant="outline" size="sm" onClick={(e) => { e.stopPropagation(); setOpen(true); }}>
           <Pencil className="h-3.5 w-3.5" aria-hidden="true" /> {label}
         </Button>

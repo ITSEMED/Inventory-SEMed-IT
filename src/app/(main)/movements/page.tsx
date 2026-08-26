@@ -41,7 +41,7 @@ export default async function MovementsPage() {
     // ── เบิก-จ่าย: asset ──
     ...assetMoves.map((m): MovEntry => ({
       key: `a${m.id}`, ts: m.createdAt.toISOString(), group: "issue",
-      type: ASSET_LABEL[m.movementType] ?? m.movementType,
+      type: ASSET_LABEL[m.movementType] ?? m.movementType, typeKey: m.movementType,
       title: `${m.asset.assetId} · ${m.asset.deviceName ?? m.asset.brand ?? ""}`,
       href: `/assets/item/${m.asset.assetId}`,
       detail: [
@@ -54,7 +54,7 @@ export default async function MovementsPage() {
     // ── เบิก-จ่าย: stock ──
     ...stockTxns.map((t): MovEntry => ({
       key: `s${t.id}`, ts: t.createdAt.toISOString(), group: "issue",
-      type: `${STOCK_LABEL[t.txnType] ?? t.txnType} (สต๊อก)`,
+      type: `${STOCK_LABEL[t.txnType] ?? t.txnType} (สต๊อก)`, typeKey: `stock-${t.txnType}`,
       title: `${t.stockItem.name} · ${t.quantity} ${t.stockItem.unit}`,
       href: `/stock/${t.stockItem.id}`,
       detail: t.issueType === "customer"

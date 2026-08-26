@@ -216,8 +216,16 @@ export function StockTable({
             sites={sites}
             vendorNames={vendorNames}
             itemName={r.name}
+            // "แก้ไข" ย้ายเข้าเมนู "⋮ เพิ่มเติม" แทนไอคอนดินสอแยกท้ายแถว (ตัวที่ 6) — แถวปุ่มเดิมยาว
+            // เกินไปจนแยกไอคอนยาก โดยเฉพาะ "รับเข้า/คืนของ" ที่หน้าตาคล้ายกัน (ผู้ใช้แจ้ง 2569-08-27)
+            extraMenuItems={
+              <EditStockItem
+                asMenuItem
+                item={{ id: r.id, name: r.name, brand: r.brand, model: r.model, variantLabel: r.variantLabel, sku: r.sku, barcode: r.barcode, categoryId: r.categoryId, unit: r.unit, reorderLevel: r.reorderLevel, location: r.location, unitPrice: r.unitPrice, canConvertToAsset: r.canConvertToAsset }}
+                categories={categories} brands={brands} units={units} locations={locations} variantLabels={variantLabels}
+              />
+            }
           />
-          <EditStockItem item={{ id: r.id, name: r.name, brand: r.brand, model: r.model, variantLabel: r.variantLabel, sku: r.sku, barcode: r.barcode, categoryId: r.categoryId, unit: r.unit, reorderLevel: r.reorderLevel, location: r.location, unitPrice: r.unitPrice, canConvertToAsset: r.canConvertToAsset }} categories={categories} brands={brands} units={units} locations={locations} variantLabels={variantLabels} />
         </div>
       ),
     },
