@@ -121,6 +121,55 @@ export async function getAgentOverviewStats(): Promise<AgentOverviewStats> {
   };
 }
 
+export type RolloutCoverageRow = {
+  id: number;
+  assetId: string;
+  deviceName: string | null;
+  serialNo: string | null;
+  departmentName: string | null;
+  siteName: string | null;
+  assignedEmployeeName: string | null;
+  status: string;
+};
+
+/**
+ * ความคืบหน้าติดตั้ง agent — เทียบ Asset หมวด "01 เครื่องคอมพิวเตอร์" (ที่ไม่ retired/lost แล้ว)
+ * กับเครื่องที่มี AgentDevice ผูกอยู่จริง ใช้ตอบ "ยังเหลือเครื่องไหนที่ยังไม่ได้ลง agent"
+ * ตอนกำลัง rollout ให้ทั้งองค์กร — ไม่นับ retired/lost เพราะเครื่องพวกนี้ไม่มีทางได้ลง agent อีกแล้ว
+ */
+export async function getRolloutCoverage(): Promise<{ covered: number; total: number; missing: RolloutCoverageRow[] }> {
+  const assets = await prisma.asset.findMany({
+    where: { category: { code: "01" }, status: { notIn: ["retired", "lost"] } },
+    select: {
+      id: true,
+      assetId: true,
+      deviceName: true,
+      serialNo: true,
+      status: true,
+      department: { select: { name: true } },
+      site: { select: { name: true } },
+      assignedEmployee: { select: { fullName: true } },
+      agentDevice: { select: { id: true } },
+    },
+    orderBy: { assetId: "asc" },
+  });
+
+  const missing = assets
+    .filter((a) => !a.agentDevice)
+    .map((a) => ({
+      id: a.id,
+      assetId: a.assetId,
+      deviceName: a.deviceName,
+      serialNo: a.serialNo,
+      departmentName: a.department?.name ?? null,
+      siteName: a.site?.name ?? null,
+      assignedEmployeeName: a.assignedEmployee?.fullName ?? null,
+      status: a.status,
+    }));
+
+  return { covered: assets.length - missing.length, total: assets.length, missing };
+}
+
 export type HeartbeatHourPoint = { hour: Date; count: number };
 
 /** จุดข้อมูลสำหรับกราฟ "เครื่องออนไลน์ย้อนหลัง 72 ชม." — เติมชั่วโมงที่ไม่มีข้อมูลเป็น 0 */

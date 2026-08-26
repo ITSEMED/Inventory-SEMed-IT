@@ -2,25 +2,20 @@ import { NextRequest, NextResponse } from "next/server";
 import JSZip from "jszip";
 import { requireCap } from "@/lib/actions/_session";
 import { renderAgentScript, renderInstallBat, AGENT_SCRIPT_FILENAME, AGENT_CURRENT_VERSION } from "@/lib/agent-computers/agent-script-template";
+import { getCurrentAgentSecret } from "@/lib/agent-computers/shared-secret";
 
 export const runtime = "nodejs";
 
 /**
  * ดาวน์โหลด Agent Computers installer — ต้อง login ก่อน (requireAuth) เพราะไฟล์ .ps1 ข้างในมี
- * AGENT_REPORT_SECRET ฝังอยู่ generate สดทุกครั้ง ไม่ใช้ไฟล์ static.
+ * secret กลาง (ล่าสุดที่หมุนอยู่ตอนนี้ — ดู shared-secret.ts) ฝังอยู่ generate สดทุกครั้ง ไม่ใช้ไฟล์ static.
  * แพ็กเป็น .zip พร้อม install.bat (ดับเบิลคลิกแล้วขอสิทธิ์ Administrator + ติดตั้งให้อัตโนมัติ)
  * เพื่อให้คนที่ไม่ถนัด PowerShell ใช้งานได้ง่ายขึ้น — สคริปต์ข้างในยังเหมือนเดิมทุกอย่าง.
  */
 export async function GET(request: NextRequest) {
   await requireCap("agent:read");
 
-  const secret = process.env.AGENT_REPORT_SECRET;
-  if (!secret) {
-    return NextResponse.json(
-      { error: "AGENT_REPORT_SECRET ยังไม่ได้ตั้งค่าในระบบ — ติดต่อผู้ดูแลระบบ" },
-      { status: 500 }
-    );
-  }
+  const secret = await getCurrentAgentSecret();
 
   const serverUrl =
     (process.env.NEXT_PUBLIC_SITE_URL ?? "").replace(/\/+$/, "") ||

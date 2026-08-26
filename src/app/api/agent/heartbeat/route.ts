@@ -16,9 +16,17 @@ function clampPercent(v: unknown): number | undefined {
  * รับ heartbeat จาก Agent Computers (สคริปต์บนเครื่องพนักงาน) — ทุก ~20-30 นาที.
  * Fail-closed ด้วย token ต่อเครื่องหรือ AGENT_REPORT_SECRET กลาง (ดู verifyAgentAuth) — ไม่มี user session เกี่ยวข้อง.
  */
+// heartbeat เป็น payload เล็กมาก (identity + %ตัวเลข) — 64KB เผื่อไว้กว้างๆ พอ
+const MAX_BODY_BYTES = 64 * 1024;
+
 export async function POST(request: NextRequest) {
   if (isAgentRateLimited(request)) {
     return NextResponse.json({ error: "rate limited" }, { status: 429 });
+  }
+
+  const contentLength = Number(request.headers.get("content-length") ?? "0");
+  if (contentLength > MAX_BODY_BYTES) {
+    return NextResponse.json({ success: false, error: "payload too large" }, { status: 413 });
   }
 
   let body: { deviceUid?: string; hostname?: string; ipAddress?: string; agentVersion?: string; ramUsedPercent?: number; cpuUsedPercent?: number };
@@ -47,12 +55,18 @@ export async function POST(request: NextRequest) {
   }
 
   try {
+    // ถ้าแอดมินเคยกด "ขอสแกนข้อมูลล่าสุด" ไว้ (requestFullScan/requestFullScanAll) เคลียร์ flag
+    // ในทีเดียวกับ update นี้เลย (hand-off ครั้งเดียวแล้วรีเซ็ต เหมือน issuedSecret/latestVersion)
+    const before = await prisma.agentDevice.findUnique({ where: { deviceUid }, select: { forceFullScanRequestedAt: true } });
+    const forceFullScan = before?.forceFullScanRequestedAt != null;
+
     const device = await prisma.agentDevice.upsert({
       where: { deviceUid },
       update: {
         hostname, ipAddress, agentVersion, lastHeartbeatAt: new Date(),
         ...(ramUsedPercent !== undefined ? { ramUsedPercent } : {}),
         ...(cpuUsedPercent !== undefined ? { cpuUsedPercent } : {}),
+        ...(forceFullScan ? { forceFullScanRequestedAt: null } : {}),
       },
       create: { deviceUid, hostname, ipAddress, agentVersion, lastHeartbeatAt: new Date(), ramUsedPercent, cpuUsedPercent },
     });
@@ -65,7 +79,7 @@ export async function POST(request: NextRequest) {
       create: { deviceId: device.id, hourBucket },
     });
 
-    return NextResponse.json({ success: true, latestVersion: AGENT_CURRENT_VERSION, issuedSecret });
+    return NextResponse.json({ success: true, latestVersion: AGENT_CURRENT_VERSION, issuedSecret, forceFullScan });
   } catch (e) {
     return NextResponse.json(
       { success: false, error: e instanceof Error ? e.message : "heartbeat failed" },

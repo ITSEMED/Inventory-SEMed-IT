@@ -2,7 +2,6 @@ import "server-only";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { levClose } from "@/lib/vendor-name";
-import { SPEC_FIELD_BY_COMPONENT_TYPE } from "@/lib/asset-component-spec";
 
 type Db = typeof prisma | Prisma.TransactionClient;
 
@@ -104,20 +103,11 @@ const CHANGE_KIND_BY_COMPONENT: Record<"ram" | "storage" | "gpu" | "cpu", BomSyn
 
 type ComponentDraft = { serialNo: string | null; brand: string | null; model: string | null; spec: string | null };
 
-/**
- * ตรงกับ "BOM Reconciliation Gate" ของฟอร์มแก้ไขอุปกรณ์ (docs/adr/0007-bom-owns-spec-once-tracked.md)
- * แต่คนละช่องทาง — ที่นั่นเป็น dialog เตือนตอนคนกดเพิ่มชิ้นส่วนแรกเอง ที่นี่ไม่มีคนอยู่หน้าจอตอน full-scan
- * รันเลยแทนที่ด้วยการ "ไม่สร้างแถวแรกให้เงียบๆ" ถ้าเจอว่าช่องสเปคเครื่องมีข้อความที่คนกรอกเองอยู่ก่อนแล้ว —
- * เพราะพอมีแถว BOM แถวแรกเกิดขึ้น syncComponentSpec จะเขียนทับข้อความเดิมทันทีโดยไม่มีใครยืนยัน
- * (ตรงกับปัญหาที่ ADR 0007 อธิบายไว้พอดี) ให้ขึ้นเตือนแทนแล้วปล่อยให้คนย้ายข้อมูลเข้า BOM เองผ่านฟอร์ม
- */
-async function hasConflictingManualSpec(db: Db, assetId: number, componentType: "ram" | "storage" | "gpu" | "cpu"): Promise<boolean> {
-  const field = SPEC_FIELD_BY_COMPONENT_TYPE[componentType];
-  if (!field) return false;
-  const spec = await db.assetComputerSpec.findUnique({ where: { assetId }, select: { [field]: true } as Record<string, true> });
-  const value = (spec as Record<string, string | null> | null)?.[field];
-  return !!value && value.trim().length > 0;
-}
+// เดิมมี gate กันสร้างแถวแรกถ้าช่องสเปกเครื่องมีข้อความกรอกเองอยู่ก่อน (ตรงกับ "BOM Reconciliation
+// Gate" ของฟอร์มแก้ไขอุปกรณ์ — docs/adr/0007-bom-owns-spec-once-tracked.md) เอาออกแล้วตามคำขอผู้ใช้
+// 2569-08-26: ทะเบียนส่วนใหญ่มีแต่ข้อความสเปกจาก import Excel เดิม (ไม่มี BOM ละเอียดจริง) gate นี้เลย
+// บล็อกไม่ให้ auto-sync เติม BOM ให้เกือบทุกเครื่อง ผู้ใช้ยืนยันแล้วว่ายอมให้ข้อความสเปกเดิมถูกคำนวณใหม่
+// จาก BOM ทับได้เลย (ดู syncComponentSpec) เพื่อแลกกับ BOM ที่เติมให้อัตโนมัติตั้งแต่สแกนแรก
 
 /**
  * ชิ้นส่วนที่ agent อ่าน serial จริงได้ (RAM/Disk) — จับคู่ด้วย serial เท่านั้น serial ตรง = ชิ้นเดียวกันแน่นอน
@@ -136,31 +126,21 @@ async function syncSerialedComponents(
   const notes: BomSyncNote[] = [];
   const activeRows = await db.assetComponent.findMany({
     where: { assetId, componentType, status: "active" },
-    select: { id: true, serialNo: true, model: true, brand: true, spec: true },
+    select: { id: true, serialNo: true, model: true, brand: true, spec: true, autoSyncLocked: true },
   });
   const bySerial = new Map(activeRows.filter((r) => r.serialNo).map((r) => [r.serialNo as string, r]));
   const matchedIds = new Set<number>();
   let touchedAny = false;
-
-  // แถวแรกของประเภทนี้จะทำให้ syncComponentSpec เขียนทับช่องสเปคที่คนกรอกเองทันที — เช็คก่อนเพิ่มแถวแรก
-  const firstRowBlocked = activeRows.length === 0 && (await hasConflictingManualSpec(db, assetId, componentType));
-  if (firstRowBlocked) {
-    const found = items.filter((i) => i.model || i.spec).map((i) => i.model ?? i.spec).join(", ");
-    if (found) {
-      notes.push({
-        kind: CHANGE_KIND_BY_COMPONENT[componentType], severity: "warning",
-        detail: `พบ${COMPONENT_LABEL_TH[componentType]}จาก agent (${found}) แต่ทะเบียนมีข้อความกรอกเองอยู่ก่อนแล้ว — ยังไม่เพิ่มเข้า BOM อัตโนมัติ ต้องเพิ่มเองผ่านฟอร์ม BOM ก่อนถึงจะ sync ได้ (กันข้อมูลเดิมหาย)`,
-      });
-    }
-    return notes;
-  }
 
   for (const item of items) {
     if (item.serialNo) {
       const existing = bySerial.get(item.serialNo);
       if (existing) {
         matchedIds.add(existing.id);
-        if (existing.model !== item.model || existing.brand !== item.brand || existing.spec !== item.spec) {
+        // คนเคยแก้ brand/model/spec ของแถวนี้เองผ่านฟอร์ม BOM แล้ว (autoSyncLocked) — ห้ามเขียนทับ
+        // ต่อให้สิ่งที่ agent อ่านได้รอบนี้ต่างจากที่บันทึกไว้ (เช่น WMI ให้แค่โค้ดดิบ "0x0000" ที่คน
+        // แก้เป็นชื่อยี่ห้อจริงไปแล้ว) ยังนับว่า "เจอของเดิม" ปกติ ไม่ขึ้นเตือนว่าหาไม่เจอ
+        if (!existing.autoSyncLocked && (existing.model !== item.model || existing.brand !== item.brand || existing.spec !== item.spec)) {
           await db.assetComponent.update({
             where: { id: existing.id },
             data: { model: item.model ?? existing.model, brand: item.brand ?? existing.brand, spec: item.spec ?? existing.spec },
@@ -221,13 +201,6 @@ async function syncUnserialedSingleton(
   });
 
   if (activeRows.length === 0) {
-    if (await hasConflictingManualSpec(db, assetId, componentType)) {
-      notes.push({
-        kind: CHANGE_KIND_BY_COMPONENT[componentType], severity: "warning",
-        detail: `พบ${COMPONENT_LABEL_TH[componentType]}จาก agent (${items.map((i) => i.model).join(", ")}) แต่ทะเบียนมีข้อความกรอกเองอยู่ก่อนแล้ว — ยังไม่เพิ่มเข้า BOM อัตโนมัติ ต้องเพิ่มเองผ่านฟอร์ม BOM ก่อนถึงจะ sync ได้ (กันข้อมูลเดิมหาย)`,
-      });
-      return notes;
-    }
     for (const item of items) {
       await db.assetComponent.create({
         data: { assetId, componentType, brand: item.brand, model: item.model, spec: item.spec, status: "active", notes: "เพิ่มอัตโนมัติจากข้อมูล Agent Computers" },

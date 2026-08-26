@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createBackup } from "@/lib/backup";
 import { runStorageGc } from "@/lib/storage-gc";
 import { runBackupIntegrityCheck } from "@/lib/backup-integrity";
+import { rotateAgentSharedSecretIfDue } from "@/lib/agent-computers/shared-secret";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -31,7 +32,11 @@ export async function GET(request: NextRequest) {
     if (new Date().getUTCDay() === 3) {
       try { drill = await runBackupIntegrityCheck(); } catch (e) { console.error("weekly restore drill failed:", (e as Error).message); }
     }
-    return NextResponse.json({ success: true, path, tableCounts, mirrored, gc, drill });
+    // เช็คทุกวันว่า Agent Computers shared secret ถึงกำหนดหมุนหรือยัง (ทุก 7 วัน) — piggyback ที่นี่เหมือน
+    // gc/drill กันเกินโควตา cron ของ Vercel Hobby (2 งาน) เช็คทุกวันแทนผูกวันตายตัว ทนต่อ cron รันพลาดวันใดวันหนึ่ง
+    let agentSecretRotation: Awaited<ReturnType<typeof rotateAgentSharedSecretIfDue>> | null = null;
+    try { agentSecretRotation = await rotateAgentSharedSecretIfDue(); } catch (e) { console.error("agent secret rotation check failed:", (e as Error).message); }
+    return NextResponse.json({ success: true, path, tableCounts, mirrored, gc, drill, agentSecretRotation });
   } catch (e) {
     return NextResponse.json(
       { success: false, error: e instanceof Error ? e.message : "backup failed" },

@@ -89,3 +89,22 @@ export function clamp(value: string | null | undefined, max: number): string | n
   if (!s) return null;
   return s.length <= max ? s : s.slice(0, max);
 }
+
+/**
+ * เพดานจำนวนแถวของแต่ละ array ที่ full-scan ส่งมา — เผื่อ credential รั่วแล้วมีคนยิง payload
+ * ขนาดใหญ่ผิดปกติเข้ามา (DoS/ยัดข้อมูลจนตาราง bloat) เพดานตั้งกว้างมาก ไม่ใช่ validation จริงจัง
+ * เครื่องจริงไม่มีทางมี disk/RAM/software เกินนี้ — แค่กันกรณีผิดปกติสุดโต่งเท่านั้น
+ */
+export const AGENT_ARRAY_LIMITS = {
+  disks: 32,
+  ramModules: 32,
+  volumes: 32,
+  networkAdapters: 32,
+  peripherals: 100,
+  patches: 500,
+  software: 3000,
+  gpus: 8,
+  monitors: 8,
+  localAdmins: 100,
+  autostarts: 500,
+} as const;

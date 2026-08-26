@@ -2,14 +2,18 @@ export const dynamic = "force-dynamic";
 import { Download } from "lucide-react";
 import { PageShell } from "@/components/layout/page-shell";
 import { AgentSubnav } from "@/components/layout/module-subnavs";
-import { requireCap } from "@/lib/actions/_session";
+import { requireCap, hasCap } from "@/lib/actions/_session";
 import { getAgentDevices } from "@/lib/agent-computers-query";
 import { AgentDeviceListTable } from "@/components/agent-computers/agent-device-list-table";
 import { AGENT_CURRENT_VERSION } from "@/lib/agent-computers/agent-script-template";
+import { RequestFullScanAllButton } from "@/components/agent-computers/request-full-scan-all-button";
 
 export default async function AgentComputersDevicesPage() {
-  await requireCap("agent:read");
-  const rows = await getAgentDevices();
+  const [, rows, canWrite] = await Promise.all([
+    requireCap("agent:read"),
+    getAgentDevices(),
+    hasCap("agent:write"),
+  ]);
   const online = rows.filter((r) => r.online).length;
 
   return (
@@ -34,6 +38,27 @@ export default async function AgentComputersDevicesPage() {
           <Download className="h-3.5 w-3.5" /> ดาวน์โหลด Agent Installer (.zip)
         </a>
       </div>
+      {canWrite && (
+        <div className="flex flex-col gap-2 rounded-xl border border-border bg-card p-4 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
+          <p>
+            ติดตั้งทีละหลายเครื่องพร้อมกันผ่าน PowerShell Remoting — ไม่ต้องมี Active Directory
+            (ใช้ credential local admin เดียวกันทุกเครื่องในเครือข่าย) ดูขั้นตอนเตรียมเครื่อง (WinRM/TrustedHosts)
+            ที่ <code className="rounded bg-muted px-1">docs/agent-computers-remote-push-runbook.md</code>
+          </p>
+          {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- เหมือนปุ่มดาวน์โหลด .zip ด้านบน */}
+          <a
+            href="/agent-computers/download-remote-push"
+            className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl border border-primary/30 bg-gradient-to-r from-primary/20 to-violet/10 px-3 py-2 text-xs font-medium text-primary transition-all hover:from-primary/30 sm:min-h-0"
+          >
+            <Download className="h-3.5 w-3.5" /> ดาวน์โหลดสคริปต์ Push ระยะไกล (.ps1)
+          </a>
+        </div>
+      )}
+      {canWrite && (
+        <div className="flex justify-end">
+          <RequestFullScanAllButton />
+        </div>
+      )}
       <AgentDeviceListTable data={rows} />
     </PageShell>
   );

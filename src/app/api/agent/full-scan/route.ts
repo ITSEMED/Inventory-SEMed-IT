@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { matchBlacklist, matchEdr } from "@/lib/agent-computers/matching";
-import { AGENT_FIELD_LIMITS as L, clamp } from "@/lib/agent-computers/limits";
+import { AGENT_FIELD_LIMITS as L, AGENT_ARRAY_LIMITS as A, clamp } from "@/lib/agent-computers/limits";
 import { detectChanges, isStalePatch, type PrevSnapshot } from "@/lib/agent-computers/change-detection";
 import { verifyAgentAuth, isAgentRateLimited } from "@/lib/agent-computers/auth";
 import { AGENT_CURRENT_VERSION } from "@/lib/agent-computers/agent-script-template";
@@ -94,9 +94,19 @@ function toDate(v: string | undefined | null): Date | null {
  * แต่จะเทียบกับ snapshot ก่อนหน้าและบันทึกเป็น AgentDeviceChange เฉพาะจุดที่ต่างจริง (ดู change-detection.ts)
  * Fail-closed ด้วย AGENT_REPORT_SECRET เหมือน heartbeat/cron/notify.
  */
+// เพดานขนาด body — ป้องกัน credential รั่วแล้วมีคนยิง payload ใหญ่ผิดปกติเข้ามา (DoS/storage bloat)
+// เช็คจาก Content-Length ก่อนเรียก request.json() เสมอ — serverActions.bodySizeLimit ใน next.config
+// ไม่ครอบคลุม Route Handler แบบนี้ ต้องเช็คเองตรงนี้
+const MAX_BODY_BYTES = 2 * 1024 * 1024; // 2MB
+
 export async function POST(request: NextRequest) {
   if (isAgentRateLimited(request)) {
     return NextResponse.json({ error: "rate limited" }, { status: 429 });
+  }
+
+  const contentLength = Number(request.headers.get("content-length") ?? "0");
+  if (contentLength > MAX_BODY_BYTES) {
+    return NextResponse.json({ success: false, error: "payload too large" }, { status: 413 });
   }
 
   let body: FullScanBody;
@@ -118,17 +128,18 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
 
-  const disks = body.disks ?? [];
-  const ramModules = body.ramModules ?? [];
-  const volumes = body.volumes ?? [];
-  const patches = body.patches ?? [];
-  const software = body.software ?? [];
-  const monitors = body.monitors ?? [];
-  const localAdmins = body.localAdmins ?? [];
-  const autostarts = body.autostarts ?? [];
-  const gpus = body.gpus ?? [];
-  const networkAdapters = body.networkAdapters ?? [];
-  const peripherals = body.peripherals ?? [];
+  // .slice(0, N) กันแถวเกินเพดานก่อนแตะ DB เลย — ดูเหตุผลที่ AGENT_ARRAY_LIMITS (limits.ts)
+  const disks = (body.disks ?? []).slice(0, A.disks);
+  const ramModules = (body.ramModules ?? []).slice(0, A.ramModules);
+  const volumes = (body.volumes ?? []).slice(0, A.volumes);
+  const patches = (body.patches ?? []).slice(0, A.patches);
+  const software = (body.software ?? []).slice(0, A.software);
+  const monitors = (body.monitors ?? []).slice(0, A.monitors);
+  const localAdmins = (body.localAdmins ?? []).slice(0, A.localAdmins);
+  const autostarts = (body.autostarts ?? []).slice(0, A.autostarts);
+  const gpus = (body.gpus ?? []).slice(0, A.gpus);
+  const networkAdapters = (body.networkAdapters ?? []).slice(0, A.networkAdapters);
+  const peripherals = (body.peripherals ?? []).slice(0, A.peripherals);
 
   try {
     const [blacklistEntries, edrNames, existing] = await Promise.all([

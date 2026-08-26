@@ -6,7 +6,7 @@ export type AgentScriptConfig = {
 
 /** เวอร์ชันปัจจุบันของ agent — ใช้ทั้งตอน generate สคริปต์ใหม่และตอนตอบ heartbeat/full-scan
  *  ว่ามีเวอร์ชันใหม่กว่าไหม (สำหรับ self-update และการ์ด "agent เวอร์ชันเก่า" บน dashboard) */
-export const AGENT_CURRENT_VERSION = "1.5.0";
+export const AGENT_CURRENT_VERSION = "1.6.0";
 
 /** ชื่อไฟล์ .ps1 ที่ install.bat คาดว่าจะอยู่โฟลเดอร์เดียวกัน — ต้อง sync กับชื่อไฟล์ตอน zip */
 export const AGENT_SCRIPT_FILENAME = "agent-computers-install.ps1";
@@ -240,8 +240,15 @@ function Send-Heartbeat {
     ramUsedPercent = $ramUsedPercent
     cpuUsedPercent = $cpuUsedPercent
   }
-  Invoke-AgentPost -Path "heartbeat" -Payload $payload | Out-Null
+  $response = Invoke-AgentPost -Path "heartbeat" -Payload $payload
   Write-AgentLog "heartbeat sent"
+
+  # Admin clicked "request full scan" on the device page - server flags it, we see it on our very
+  # next heartbeat and run a full scan right away instead of waiting for the 3am schedule.
+  if ($response.forceFullScan) {
+    Write-AgentLog "full scan requested by admin - running now"
+    Send-FullScan
+  }
 }
 
 function Get-InstalledSoftware {

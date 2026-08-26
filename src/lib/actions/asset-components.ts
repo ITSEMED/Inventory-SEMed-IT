@@ -157,6 +157,10 @@ export async function updateComponent(id: number, input: ComponentInput): Promis
         vendorId: input.vendorId ?? null,
         installedDate: toDate(input.installedDate) ?? undefined,
         notes: input.notes || null,
+        // แก้ผ่านฟอร์มนี้ = คนยืนยันข้อมูลเองแล้ว ล็อกไม่ให้ agent sync เขียนทับ brand/model/spec อีก
+        // (ดู asset-link.ts) — กันเคสจริง: agent อ่าน RAM brand ได้แค่โค้ดดิบ WMI เช่น "0x0000"
+        // คนแก้เป็นชื่อจริงแล้วโดนสแกนรอบถัดไปเขียนทับกลับเป็นโค้ดดิบซ้ำทุกวัน
+        autoSyncLocked: true,
       },
     });
     // sync ทั้งประเภทใหม่ (สเปคที่เพิ่งแก้) และประเภทเดิม (เผื่อย้ายออกจากประเภทนั้น ค่าที่รวมไว้ต้องคำนวณใหม่

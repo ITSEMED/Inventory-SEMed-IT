@@ -3,7 +3,7 @@
 import {
   CalendarRange, History, FileBarChart, Wrench, Cpu, MonitorCog, Monitor, Settings,
   Boxes, Building2, KeyRound, ShieldAlert, FileCheck2, DoorOpen, MapPin, HelpCircle,
-  ListChecks,
+  ListChecks, Link2,
 } from "lucide-react";
 import { PageSubnav, type SubnavTab } from "./page-subnav";
 
@@ -50,6 +50,8 @@ export const SOFTWARE_TABS: readonly SubnavTab[] = [
 export const AGENT_TABS: readonly SubnavTab[] = [
   { href: "/agent-computers", label: "ภาพรวม", icon: MonitorCog, exact: true },
   { href: "/agent-computers/devices", label: "รายการเครื่อง", icon: Monitor },
+  { href: "/agent-computers/rollout", label: "ความคืบหน้าติดตั้ง", icon: ListChecks },
+  { href: "/agent-computers/link", label: "ผูกเครื่อง", icon: Link2 },
   { href: "/agent-computers/changes", label: "การเปลี่ยนแปลงล่าสุด", icon: History },
   { href: "/agent-computers/settings", label: "Blacklist / EDR Settings", icon: Settings },
 ];

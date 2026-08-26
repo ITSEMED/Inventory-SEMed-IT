@@ -637,6 +637,20 @@ model AssetUpsDetail {
 
 // ─── AGENT COMPUTERS (read-only telemetry, no AD, no link to Asset in v1) ─────
 
+/// secret กลางที่ใช้ auth ตอนเครื่องยังไม่เคย graduate เป็น token เฉพาะเครื่อง — หมุนอัตโนมัติทุก 7 วัน
+/// (piggyback ใน cron/backup รายวัน ดู rotateAgentSharedSecretIfDue ใน shared-secret.ts) เก็บ plaintext
+/// ตรงๆ ไม่ hash เพราะค่านี้ต้องถูกดึงกลับมาฝังในสคริปต์ installer ที่ generate ใหม่ทุกครั้งที่ดาวน์โหลด
+/// (ต่างจาก AgentDevice.deviceSecretHash ที่ mint ครั้งเดียวไม่ต้องเรียกคืนพวก plaintext อีก จึง hash ได้)
+/// เก็บหลายแถวไว้เป็น grace period (14 วัน) กันเครื่องที่เพิ่งดาวน์โหลด/ถูกรีเซ็ต secret แต่ยังไม่ทันติดต่อ
+/// กลับมาก่อนรอบหมุนถัดไป ใช้ตัวล่าสุดเป็น "current" เสมอ (ฝังในสคริปต์ใหม่) ตัวเก่าใน grace ยัง auth ผ่านได้
+model AgentSharedSecret {
+  id        Int      @id @default(autoincrement())
+  secret    String   @unique @db.VarChar(64)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("agent_shared_secrets")
+}
+
 model AgentDevice {
   id        Int     @id @default(autoincrement())
   deviceUid String  @unique @map("device_uid") @db.VarChar(100)
@@ -748,6 +762,10 @@ model AgentDevice {
   agentVersion    String?   @map("agent_version") @db.VarChar(20)
   lastHeartbeatAt DateTime? @map("last_heartbeat_at")
   lastFullScanAt  DateTime? @map("last_full_scan_at")
+  // แอดมินกด "ขอสแกนข้อมูลล่าสุด" — heartbeat รอบถัดไปเห็นค่านี้แล้วสั่งเครื่อง full-scan ทันที
+  // (แทนที่จะรอรอบ 3am) แล้วเคลียร์กลับเป็น null เก็บเป็น timestamp (ไม่ใช่ boolean) เพื่อ debug ได้
+  // ว่าเคยถูกหยิบไปใช้จริงเมื่อไหร่ — ดู requestFullScan ใน src/lib/actions/agent-computers.ts
+  forceFullScanRequestedAt DateTime? @map("force_full_scan_requested_at")
   firstSeenAt     DateTime  @default(now()) @map("first_seen_at")
   createdAt       DateTime  @default(now()) @map("created_at")
   updatedAt       DateTime  @updatedAt @map("updated_at")
@@ -1151,6 +1169,11 @@ model AssetComponent {
   installedDate  DateTime        @default(now()) @map("installed_date") @db.Date
   removedDate    DateTime?       @map("removed_date") @db.Date
   notes          String?
+  /// true = คนเคยแก้ brand/model/spec ของแถวนี้เองผ่านฟอร์ม BOM แล้ว (ตั้งใน updateComponent เสมอ) —
+  /// agent sync (asset-link.ts) จะไม่เขียนทับ 3 ช่องนี้อีกเมื่อ serial ตรงกัน กันเคสจริง: agent อ่าน
+  /// ยี่ห้อ RAM ได้แค่โค้ดดิบจาก WMI (เช่น "0x0000") คนแก้เป็นชื่อจริงแล้ว แต่สแกนรอบถัดไปเจอ serial
+  /// เดิม + โค้ดดิบเดิม จะเขียนทับกลับเป็น "0x0000" ทุกครั้งถ้าไม่มี flag นี้กันไว้ (ผู้ใช้แจ้ง 2569-08-26)
+  autoSyncLocked Boolean         @default(false) @map("auto_sync_locked")
   /// ชิ้นที่มาแทนชิ้นนี้ (เคลมได้ของใหม่ S/N คนละตัว) — ทำให้ตอบได้ว่า
   /// "SSD ตัวนี้มาแทนตัวไหน จากใบเคลมไหน" แทนที่จะแก้ S/N ทับแล้วประวัติหาย
   replacedById   Int?            @unique @map("replaced_by_id")

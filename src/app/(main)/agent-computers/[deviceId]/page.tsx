@@ -19,6 +19,8 @@ import { AgentSecurityPanel } from "@/components/agent-computers/agent-security-
 import { DeviceSoftwareTab } from "@/components/agent-computers/device-software-tab";
 import { DeviceAssetLink } from "@/components/agent-computers/device-asset-link";
 import { DeleteDeviceButton } from "@/components/agent-computers/delete-device-button";
+import { ResetDeviceSecretButton } from "@/components/agent-computers/reset-device-secret-button";
+import { RequestFullScanButton } from "@/components/agent-computers/request-full-scan-button";
 import { getLinkSuggestions } from "@/lib/agent-computers/asset-link";
 import { prisma } from "@/lib/prisma";
 
@@ -52,7 +54,13 @@ export default async function AgentDeviceDetailPage({ params }: { params: Promis
     <PageShell title={device.hostname} subtitle={device.deviceUid}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <BackButton fallback="/agent-computers/devices" label="กลับไปรายการเครื่อง" />
-          {canWrite && <DeleteDeviceButton deviceId={device.id} hostname={device.hostname} />}
+          {canWrite && (
+            <div className="flex flex-wrap items-center gap-2">
+              <RequestFullScanButton deviceId={device.id} />
+              <ResetDeviceSecretButton deviceId={device.id} hostname={device.hostname} />
+              <DeleteDeviceButton deviceId={device.id} hostname={device.hostname} />
+            </div>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
