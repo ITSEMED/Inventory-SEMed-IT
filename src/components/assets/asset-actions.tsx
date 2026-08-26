@@ -240,7 +240,7 @@ export function AssetActions({
                   type="button"
                   variant="ghost"
                   size="sm"
-                  className="h-8 w-8 shrink-0 p-0 text-muted-foreground"
+                  className="h-11 w-11 shrink-0 p-0 text-muted-foreground sm:h-8 sm:w-8"
                   aria-label={`การจัดการอื่นของอุปกรณ์ ${assetName}`}
                   title={`การจัดการอื่นของอุปกรณ์ ${assetName}`}
                 >

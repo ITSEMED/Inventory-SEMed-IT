@@ -39,6 +39,9 @@ export type RegisterRow = {
   departmentNames: string[];
 };
 
+// ป้ายหมวด — ตามที่ผู้ใช้ระบุตรงๆ (2569-08-26): APP = แอพพลิเคชั่น, SYS = SYSTEM, UTL = Utility
+const CATEGORY_LABEL: Record<RegisterRow["category"], string> = { APP: "แอพพลิเคชั่น", SYS: "SYSTEM", UTL: "Utility" };
+
 export type RegisterLicenseOption = {
   id: number;
   softwareName: string | null;
@@ -98,9 +101,11 @@ export function RegisterTable({
       render: (r) => <span className="text-xs text-muted-foreground">{r.type === "internal" ? "ภายใน" : "ภายนอก"} · {r.category}</span>,
     },
     {
-      key: "category", label: "หมวด", defaultHidden: true, sortable: true, sortValue: (r) => r.category,
-      filterText: (r) => r.category === "APP" ? "Application" : r.category === "UTL" ? "Utility" : "System",
-      render: (r) => <span className="text-xs text-muted-foreground">{r.category}</span>,
+      // เดิม defaultHidden — คอลัมน์ถูกซ่อนแต่แรก แผงตัวกรองก็ซ่อนตามไปด้วย (ดู DataTable: filterableColumns
+      // กรอง !hidden.has(c.key)) ผู้ใช้เลยไม่เห็นตัวกรองหมวด APP/SYS/UTL ทั้งที่ทำไว้แล้ว ต้องโชว์เป็นค่าเริ่มต้น
+      key: "category", label: "หมวด", sortable: true, sortValue: (r) => r.category,
+      filterText: (r) => CATEGORY_LABEL[r.category],
+      render: (r) => <span className="text-xs text-muted-foreground">{CATEGORY_LABEL[r.category]}</span>,
     },
     {
       key: "status", label: "สถานะ", sortable: true, sortValue: (r) => statusOf(r),

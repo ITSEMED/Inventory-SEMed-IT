@@ -58,15 +58,31 @@ export default async function AccessRequestDetailPage({ params }: { params: Prom
   ]);
   const decideStepByStepNo = new Map(req.steps.map((s, i) => [s.stepNo, decideSteps[i]]));
 
+  // ชื่อผู้ที่ "ควรจะ" อนุมัติขั้นที่ยังไม่ตัดสินใจ (ต่างจาก decidedByName ที่มีเฉพาะขั้นที่ทำไปแล้ว) —
+  // ใช้โชว์ใต้ step tracker ว่าขั้นที่ยังไม่ถึง/กำลังรออยู่คือใคร ไม่ต้องรอให้เขากดก่อนถึงจะรู้ (ผู้ใช้ขอ
+  // 2569-08-26) เก็บเป็น batch query เดียว ไม่ query ต่อขั้น เพราะสูงสุดแค่ 4 ขั้นต่อคำขอ
+  const approverEmployeeIds = [...new Set(targets.map((t) => t.approverEmployeeId).filter((v): v is number => v != null))];
+  const approverAppUserIds = [...new Set(targets.map((t) => t.approverAppUserId).filter((v): v is number => v != null))];
+  const [approverEmployees, approverAppUsers] = await Promise.all([
+    approverEmployeeIds.length ? prisma.employee.findMany({ where: { id: { in: approverEmployeeIds } }, select: { id: true, fullName: true } }) : Promise.resolve([]),
+    approverAppUserIds.length ? prisma.appUser.findMany({ where: { id: { in: approverAppUserIds } }, select: { id: true, fullName: true, email: true } }) : Promise.resolve([]),
+  ]);
+  const employeeNameById = new Map(approverEmployees.map((e) => [e.id, e.fullName]));
+  const appUserNameById = new Map(approverAppUsers.map((u) => [u.id, u.fullName ?? u.email]));
+
   const stepViews = req.steps.map((step, i) => {
     const priorSteps = req.steps.filter((s) => s.stepNo < step.stepNo).map((s) => decideStepByStepNo.get(s.stepNo)!);
     const decideStep = decideSteps[i];
     const gate = canDecideStep({ step: decideStep, priorSteps, requestStatus: req.status, approve: true, actor });
     const target = targets[i];
+    const approverName = target.approverEmployeeId != null ? (employeeNameById.get(target.approverEmployeeId) ?? null)
+      : target.approverAppUserId != null ? (appUserNameById.get(target.approverAppUserId) ?? null)
+      : null;
     return {
       step,
       canDecide: gate.ok,
       unresolvedDepartmentHead: step.approverKind === "department_head" && target.approverEmployeeId == null,
+      approverName,
     };
   });
 

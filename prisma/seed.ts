@@ -114,7 +114,7 @@ async function main() {
   }
   console.log(`✓ Software blacklist keywords: ${blacklistKeywords.length}`);
 
-  const edrNames = ["sangfor"];
+  const edrNames = ["sangfor", "athena"];
   for (const keyword of edrNames) {
     await prisma.edrProductName.upsert({ where: { keyword }, update: {}, create: { keyword } });
   }

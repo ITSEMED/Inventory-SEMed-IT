@@ -699,6 +699,12 @@ model AgentDevice {
   ramTotalMb      Int?      @map("ram_total_mb")
   ramSlotsUsed    Int?      @map("ram_slots_used")
   ramSlotsTotal   Int?      @map("ram_slots_total")
+  // % RAM/CPU ที่ใช้อยู่ ณ ตอนส่ง heartbeat ล่าสุด (ทุก ~20 นาที) — ค่าที่เปลี่ยนตลอดเวลา จึงเก็บแค่ค่าล่าสุด
+  // ไม่เก็บประวัติ ความสดของค่านี้ดูจาก lastHeartbeatAt · RAM มาจาก Win32_OperatingSystem
+  // (TotalVisibleMemorySize - FreePhysicalMemory) / TotalVisibleMemorySize · CPU มาจาก
+  // Win32_Processor.LoadPercentage (เฉลี่ยทุกคอร์ ณ ขณะอ่านค่า ไม่ใช่ค่าเฉลี่ยช่วงเวลา)
+  ramUsedPercent  Int?      @map("ram_used_percent")
+  cpuUsedPercent  Int?      @map("cpu_used_percent")
   // Desktop/Laptop/Server/... จาก Win32_SystemEnclosure.ChassisTypes
   chassisType     String?   @map("chassis_type") @db.VarChar(30)
 
@@ -3316,6 +3322,11 @@ model AccessRequest {
   nationalIdEnc   String? @map("national_id_enc")
   /// 4 ตัวท้ายเก็บแยกเป็น plaintext ไว้โชว์/ค้นหา โดยไม่ต้อง decrypt ทั้งคอลัมน์
   nationalIdLast4 String? @map("national_id_last4") @db.VarChar(4)
+
+  /// ลายเซ็นสดของผู้ขอ ณ ตอนยื่นคำขอ (SignaturePad บนฟอร์ม /access-request) — เซ็นครั้งเดียวใช้ครั้งเดียว
+  /// ต่อใบนี้ ต่างจากลายเซ็นประจำตัวผู้อนุมัติ (AppUser.signaturePath) ที่ใช้ซ้ำได้หลายเอกสาร เพราะพนักงาน
+  /// ใหม่ที่ยื่นคำขอมักยังไม่มีบัญชี AppUser ให้ตั้งลายเซ็นประจำตัวไว้ล่วงหน้า (2569-08-26)
+  requesterSignaturePath String? @map("requester_signature_path")
 
   /// ผู้บังคับบัญชาที่ใช้จริงสำหรับใบนี้ — ว่าง = ใช้ Department.headEmployeeId ตอน resolve
   supervisorEmployeeId Int? @map("supervisor_employee_id")

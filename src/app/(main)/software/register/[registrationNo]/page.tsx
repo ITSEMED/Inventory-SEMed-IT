@@ -17,6 +17,7 @@ import { RegisterStatusBadge } from "../register-status-badge";
 import { RegisterDetailHeader } from "../register-detail-header";
 import { RegisterQr } from "../register-qr";
 import { RegisterSinglePrintButton } from "../register-single-print";
+import { getDepartments } from "@/lib/lookups";
 
 /** action นี้เขียนแค่ create/update เท่านั้น (ยกเลิก/เปิดใช้งานอีกครั้งก็ log เป็น update พร้อม summary
     บอกเหตุผลเอง) — ไม่มี delete/view เหมือนหน้าใบซ่อม จึงไม่ต้องมี label ให้ */
@@ -43,7 +44,7 @@ export default async function SoftwareRegisterEntryPage({ params }: { params: Pr
         softwareLicense: { select: { id: true, softwareName: true, totalSeats: true, expiryDate: true, _count: { select: { installations: true } } } },
       },
     }),
-    prisma.department.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
+    getDepartments(),
     prisma.softwareLicense.findMany({
       where: { deletedAt: null },
       select: { id: true, softwareName: true, totalSeats: true, expiryDate: true, _count: { select: { installations: true } } },

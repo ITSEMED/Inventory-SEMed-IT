@@ -18,6 +18,8 @@ interface Body {
   systemOptionIds?: number[];
   otherSystemText?: string;
   reason?: string;
+  /** ลายเซ็นสดที่วาดบนฟอร์ม (SignaturePad) — data URL รูป PNG ตรงจาก client เท่านั้น */
+  signatureDataUrl?: string;
   website?: string; // honeypot
 }
 
@@ -57,10 +59,23 @@ export async function POST(request: NextRequest) {
     if (!body.firstName?.trim() || !body.lastName?.trim()) errors.push("กรุณาระบุชื่อ-นามสกุล");
     const systemOptionIds = Array.isArray(body.systemOptionIds) ? body.systemOptionIds.filter((n) => Number.isInteger(n)) : [];
     if (systemOptionIds.length === 0) errors.push("กรุณาเลือกระบบที่ต้องการอย่างน้อย 1 รายการ");
-    if (body.nationalId && !/^\d{13}$/.test(body.nationalId.replace(/[^0-9]/g, ""))) errors.push("เลขบัตรประชาชนไม่ถูกต้อง");
+    // บังคับเสมอ (เดิมไม่บังคับ) — ผู้ใช้ขอ 2569-08-26 ให้เป็นข้อมูลจำเป็นของฟอร์มนี้
+    if (!body.nationalId || !/^\d{13}$/.test(body.nationalId.replace(/[^0-9]/g, ""))) errors.push("กรุณาระบุเลขบัตรประชาชนให้ครบ 13 หลัก");
     if (kind === "modify" && !body.reason?.trim()) errors.push("กรุณาระบุวัตถุประสงค์ของการแก้ไขสิทธิ์");
     if (errors.length > 0) {
       return NextResponse.json({ success: false, error: errors.join(", ") }, { status: 400 });
+    }
+
+    // ลายเซ็นสดของผู้ขอ — อัปโหลดก่อนสร้างใบ (ยังไม่มี id ตอนนี้ ใช้ path ชั่วคราวแบบเดียวกับ
+    // api/loan-request/route.ts ที่ทำมาก่อนแล้ว) ล้มเหลวเงียบๆ ไม่ block การยื่นคำขอทั้งใบ
+    let requesterSignaturePath: string | null = null;
+    if (body.signatureDataUrl?.startsWith("data:image/png;base64,")) {
+      const { createAdminClient, MEDIA_BUCKET } = await import("@/lib/supabase/admin");
+      const buffer = Buffer.from(body.signatureDataUrl.split(",")[1], "base64");
+      const path = `access-requests/pending/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.png`;
+      const admin = createAdminClient();
+      const { error } = await admin.storage.from(MEDIA_BUCKET).upload(path, buffer, { contentType: "image/png", upsert: false });
+      if (!error) requesterSignaturePath = path;
     }
 
     const result = await createAccessRequestCore(
@@ -76,6 +91,7 @@ export async function POST(request: NextRequest) {
         systemOptionIds,
         otherSystemText: body.otherSystemText?.trim() || null,
         reason: body.reason?.trim() || null,
+        requesterSignaturePath,
       },
       { source: "public", createdByEmail: null, ipAddress: ip },
     );

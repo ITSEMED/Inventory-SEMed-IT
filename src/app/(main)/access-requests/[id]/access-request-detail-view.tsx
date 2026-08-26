@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useState, useTransition, type ReactNode } from "react";
+import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { toast } from "sonner";
-import { Check, X, AlertTriangle, KeyRound, Link2, Copy, Check as CheckIcon, Printer, UserPlus, UserMinus, Pencil, Building2, IdCard, MessageSquareText, Eye, Loader2, Trash2, UserCog, ShieldOff } from "lucide-react";
+import { Check, X, AlertTriangle, KeyRound, Link2, Copy, Check as CheckIcon, Printer, UserPlus, UserMinus, Pencil, Building2, IdCard, MessageSquareText, Eye, Loader2, Trash2, UserCog, ShieldOff, RefreshCw } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Avatar } from "@/components/ui/avatar";
@@ -14,10 +14,11 @@ import { EmployeeCombobox, type Emp } from "@/components/assets/employee-combobo
 import { buildAccessSteps, accessRequestKindLabel } from "@/lib/access-request-flow";
 import {
   decideAccessStep, cancelAccessRequest, createRevokeFromGrant, revealAccessNationalId,
-  linkAccessRequestEmployee, softDeleteAccessRequest,
+  linkAccessRequestEmployee, softDeleteAccessRequest, getAccessRequestPulse,
 } from "@/lib/actions/access-requests";
 import type { AccessRequestKind } from "@prisma/client";
 import { issueApprovalLink, revokeApprovalLink, type ApprovalTokenSummary } from "@/lib/actions/access-approval-links";
+import { CopyTrackLinkButton } from "@/components/loans/copy-track-link-button";
 import { ProvisioningPanel } from "./provisioning-panel";
 import { TH_TIME_ZONE } from "@/lib/utils";
 import type { AccessRequest, AccessRequestStep, AccessRequestSystem, AccessSystemOption, AccessProvisionTask, AccessRequestAccount, Employee, Department } from "@prisma/client";
@@ -32,7 +33,7 @@ type Req = AccessRequest & {
   accounts: AccessRequestAccount[];
 };
 
-type StepView = { step: AccessRequestStep; canDecide: boolean; unresolvedDepartmentHead: boolean };
+type StepView = { step: AccessRequestStep; canDecide: boolean; unresolvedDepartmentHead: boolean; approverName: string | null };
 
 function fmt(d: Date | null): string {
   if (!d) return "-";
@@ -99,6 +100,33 @@ export function AccessRequestDetailView({ req, stepViews, canIssueLink, canProvi
 
   useEffect(() => { setNowMs(Date.now()); }, []);
 
+  // ตัวมันเองแก้ไม่ได้ว่ามีคนอนุมัติผ่านช่องทางอื่น (เช่นกดปุ่มใน LINE จากอีกเครื่อง) ระหว่างที่หน้านี้เปิดค้าง
+  // ไว้ — poll เบา ๆ (แค่ status + fingerprint ของ step ผ่าน getAccessRequestPulse ไม่ใช่ query เต็มหน้า)
+  // ทุก 10 วิ (เร็วกว่า AlertBell ที่ 60 วิ เพราะ query เบากว่ามาก แค่ PK lookup — ผู้ใช้ขอให้เร็วขึ้น
+  // 2569-08-26) หยุด poll ตอนแท็บไม่ได้โฟกัส กันย้อนไปเป็นบั๊ก request loop เดิม
+  // เจอความเปลี่ยนแปลง → ไม่ auto-refresh ให้เงียบ ๆ (อาจมีฟอร์มที่ผู้ใช้กำลังกรอกอยู่) แค่ขึ้นแบนเนอร์ให้กดเอง
+  const fingerprintRef = useRef(`${req.status}|${req.steps.map((s) => `${s.stepNo}:${s.decision}`).join(",")}`);
+  const [hasLiveUpdate, setHasLiveUpdate] = useState(false);
+
+  useEffect(() => {
+    fingerprintRef.current = `${req.status}|${req.steps.map((s) => `${s.stepNo}:${s.decision}`).join(",")}`;
+    setHasLiveUpdate(false);
+  }, [req]);
+
+  useEffect(() => {
+    if (req.status !== "pending") return; // สายอนุมัติจบแล้ว/ยกเลิกแล้ว ไม่มีอะไรให้ตามต่อ
+    let cancelled = false;
+    async function tick() {
+      const r = await getAccessRequestPulse(req.id);
+      if (cancelled || !r) return;
+      if (`${r.status}|${r.stepsFingerprint}` !== fingerprintRef.current) setHasLiveUpdate(true);
+    }
+    const interval = setInterval(() => { if (!document.hidden) tick(); }, 10_000);
+    const onVisible = () => { if (!document.hidden) tick(); };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => { cancelled = true; clearInterval(interval); document.removeEventListener("visibilitychange", onVisible); };
+  }, [req.id, req.status]);
+
   function revealNationalId() {
     setRevealingId(true);
     start(async () => {
@@ -109,10 +137,19 @@ export function AccessRequestDetailView({ req, stepViews, canIssueLink, canProvi
   }
 
   const stepStates = buildAccessSteps(req.steps);
+  // ขั้นที่ตัดสินใจไปแล้วโชว์ชื่อคนจริงที่กด (decidedByName) — ขั้นที่ยังไม่ถึง/กำลังรออยู่โชว์ชื่อคนที่
+  // "ควรจะ" กด (stepViews[i].approverName ที่ resolve มาจากฝั่ง server แล้ว) ให้เห็นล่วงหน้าว่าใครต้อง
+  // กดต่อโดยไม่ต้องรอเขากดก่อน — ไม่มีชื่อ (เช่นขั้น "ใครก็ได้ที่มีสิทธิ์นี้") ก็ไม่ต้องโชว่บรรทัดนี้
   const trackerSteps: StepItem[] = stepStates.map((s, i) => {
     const row = req.steps[i];
-    if (s.state === "rejected") return { key: s.key, label: s.label, state: "todo", icon: <X className="h-4 w-4" />, hint: "ไม่อนุมัติ" };
-    return { key: s.key, label: s.label, state: s.state, hint: row?.decidedAt ? fmt(row.decidedAt) : undefined };
+    const approverName = stepViews[i]?.approverName;
+    if (s.state === "rejected") {
+      return { key: s.key, label: s.label, state: "todo", icon: <X className="h-4 w-4" />, hint: row?.decidedByName ? `${row.decidedByName} · ไม่อนุมัติ` : "ไม่อนุมัติ" };
+    }
+    const hint = row?.decidedAt
+      ? (row.decidedByName ? `${row.decidedByName} · ${fmt(row.decidedAt)}` : fmt(row.decidedAt))
+      : (approverName ?? undefined);
+    return { key: s.key, label: s.label, state: s.state, hint };
   });
 
   const activeStepView = stepViews.find((sv) => sv.step.decision === "pending");
@@ -219,16 +256,26 @@ export function AccessRequestDetailView({ req, stepViews, canIssueLink, canProvi
 
   return (
     <div className="space-y-4">
+      {hasLiveUpdate && (
+        <div role="status" aria-live="polite" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/30 bg-primary/[0.06] px-4 py-2.5 text-sm text-primary">
+          <span>มีความเคลื่อนไหวใหม่ในคำขอนี้ (เช่น มีคนอนุมัติผ่านช่องทางอื่นอย่าง LINE) — ข้อมูลบนหน้านี้อาจไม่ทันสมัย</span>
+          <Button size="sm" variant="outline" onClick={() => router.refresh()}><RefreshCw className="h-3.5 w-3.5" /> โหลดข้อมูลใหม่</Button>
+        </div>
+      )}
       {/* แถบสีบนสุดบอกประเภทเอกสารตั้งแต่แวบแรก — จับคู่กับสีประจำฟอร์ม PDF (access-request-form-specs.ts)
           ให้หน้าจอกับกระดาษที่พิมพ์ออกมาสื่อความหมายเดียวกัน (คนละเฉด แต่คนละ kind เท่ากันเสมอ) */}
       <Card className={`relative space-y-5 overflow-hidden p-5 before:absolute before:inset-x-0 before:top-0 before:h-1 before:content-[''] ${accent.bar}`}>
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-2xs font-semibold ${accent.badge}`}>
               <KindIcon className="h-3 w-3" />
               {accessRequestKindLabel(req.kind)}
             </span>
             <span className="font-mono text-xs text-muted-foreground">{req.requestNo}</span>
+            {/* รหัส/ลิงก์ติดตามสาธารณะ — มีอยู่แล้วทุกใบ (ไม่ว่าจะยื่นเองหรือ IT คีย์แทน) แต่เดิมหน้านี้ไม่เคย
+                โชว์เลย ทั้งที่โมดูลน้องพี่กัน (ยืม/จัดซื้อ/แจ้งซ่อม) โชว์ให้เจ้าหน้าที่เห็น+คัดลอกได้อยู่แล้ว
+                ทุกโมดูล (ผู้ใช้แจ้ง 2569-08-26) — เผื่อผู้ขอทำรหัสหาย หรือ IT อยากส่งลิงก์ให้เอง */}
+            {req.trackToken && <CopyTrackLinkButton token={req.trackToken} basePath="/track-access" />}
           </div>
           <div className="flex gap-2">
             <Button variant="outline" size="sm" asChild>

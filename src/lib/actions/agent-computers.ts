@@ -63,6 +63,25 @@ export async function unlinkAgentDeviceFromAsset(deviceId: number): Promise<Resu
   }
 }
 
+/**
+ * ลบเครื่องออกจากทะเบียนถาวร (ลบจริง ไม่ใช่ soft-delete) — สำหรับเครื่องที่เลิกใช้/ปลดระวางแล้วจริงๆ
+ * ถอนการติดตั้ง agent ออกจากเครื่องอย่างเดียวไม่ลบข้อมูลนี้ (สคริปต์ -Uninstall ไม่เคยยิง API มาบอก
+ * ฝั่งเว็บเลย) เครื่องจะค้างเป็น "ออฟไลน์" ตลอดไปถ้าไม่มีปุ่มนี้ — cascade ลบ disk/ram/software/
+ * patch/flag ฯลฯ ที่ผูกกับเครื่องนี้ทั้งหมดในตัว (ดู onDelete: Cascade ทุกความสัมพันธ์ใน schema)
+ * ไม่กระทบ Asset ที่เคยผูกไว้ (assetId แค่ set null ไปตามธรรมชาติของการลบแถวต้นทาง)
+ */
+export async function deleteAgentDevice(deviceId: number): Promise<Result> {
+  try {
+    await requireCap("agent:write");
+    await prisma.agentDevice.delete({ where: { id: deviceId } });
+    revalidatePath("/agent-computers");
+    revalidatePath("/agent-computers/devices");
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
 export async function addBlacklistEntry(keyword: string, category?: string): Promise<Result> {
   try {
     await requireCap("agent:write");

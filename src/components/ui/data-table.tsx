@@ -438,7 +438,10 @@ export function DataTable<T>({
           {filterableColumns.filter((c) => !hidden.has(c.key)).map((c) => (
             <div key={c.key} className="flex flex-col gap-1">
               <span className="px-1 text-xs text-muted-foreground">{c.label}</span>
-              <div className="w-40">
+              {/* เดิม w-40 (160px) แคบไป ตัวเลือกที่เป็นข้อความยาว (ชื่อโปรแกรม/ชื่อแผนกรวมกันหลายแผนก
+                  เช่น "บัญชี, จัดซื้อ, IT") ถูก truncate จนอ่านไม่ออกทั้ง trigger และรายการในแผง (แผงเปิดกว้าง
+                  เท่า trigger เป๊ะ — ดู Combobox: "absolute ... w-full") ผู้ใช้แจ้งจริงที่ /software/register */}
+              <div className="w-56">
                 <Combobox
                   value={colFilters[c.key] ?? ""}
                   onChange={(v) => { setColFilters((s) => ({ ...s, [c.key]: v })); setPage(1); }}

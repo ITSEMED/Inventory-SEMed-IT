@@ -9,9 +9,17 @@ import { Select } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
-import { mergeVendors, deleteVendor } from "@/lib/actions/vendor";
+import { mergeVendors, deleteVendor, vendorUsage } from "@/lib/actions/vendor";
 
 export type MergeCandidate = { id: number; name: string; usage: number };
+
+// ป้ายไทยของแต่ละความสัมพันธ์ — คู่กับ VENDOR_RELATIONS ใน actions/vendor.ts (แหล่งความจริงของตัวนับ)
+// เก็บซ้ำที่นี่เพราะไฟล์นั้นมี "use server" ทุก export ต้องเป็น async action เอาป้ายธรรมดาออกมาไม่ได้
+const RELATION_LABEL: Record<string, string> = {
+  assets: "อุปกรณ์", repairTickets: "ใบซ่อม", assetComponents: "ชิ้นส่วน",
+  upsBatteryReplacements: "แบต UPS", printerTonerReplacements: "หมึกพิมพ์", budgetExpenses: "รายจ่าย",
+  stockTransactions: "รายการคลัง", contracts: "สัญญา", maintenanceVisits: "งาน PM", procurementRequests: "คำขอจัดซื้อ",
+};
 
 /**
  * ปุ่มรวม/ลบผู้จำหน่าย — ย้ายมาจากแท็บ settings เดิม (ตอนนี้ settings ไม่มีแท็บผู้จำหน่ายแล้ว)
@@ -41,10 +49,17 @@ export function VendorAdminActions({ vendor, allVendors }: { vendor: MergeCandid
   }
 
   async function doDelete() {
+    // เดิมบอกแค่ "ผูกอยู่กับ N รายการ" — ผู้ใช้กดลบแล้วงงว่า N รายการนั้นคืออะไร หาที่ไหนไม่เจอ
+    // (เจอจริง 2569-08-25) ดึงรายละเอียดแยกตามประเภทมาบอกให้ชัดก่อนที่จะกันไม่ให้ลบ
+    const breakdown = vendor.usage > 0
+      ? await vendorUsage(vendor.id).then((u) =>
+          Object.entries(u.counts).filter(([, n]) => n > 0).map(([k, n]) => `${n} ${RELATION_LABEL[k] ?? k}`).join(" · ")
+        ).catch(() => `${vendor.usage} รายการ`)
+      : "";
     const ok = await confirm({
       title: `ลบ “${vendor.name}”?`,
       description: vendor.usage > 0
-        ? `ผู้จำหน่ายรายนี้ผูกอยู่กับ ${vendor.usage} รายการ — ลบไม่ได้ ให้ใช้ “รวม” เพื่อย้ายไปรายอื่นแทน`
+        ? `ผู้จำหน่ายรายนี้ผูกอยู่กับ ${breakdown} — ลบไม่ได้ ให้ใช้ “รวม” เพื่อย้ายไปรายอื่นแทน หรือเปิดหน้ารายละเอียดร้านนี้เพื่อดูรายการ`
         : "การลบนี้ย้อนกลับไม่ได้",
       confirmLabel: "ยืนยันลบ",
       tone: "destructive",

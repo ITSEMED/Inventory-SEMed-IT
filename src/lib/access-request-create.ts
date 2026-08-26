@@ -31,6 +31,9 @@ export type AccessRequestCreateInput = {
   /** ชื่อผู้ใช้งานที่ต้องการ (หน้า 1/2 ของกระดาษ — ผู้ขอเสนอเอง) ไม่มีรหัสผ่านคู่กัน — รหัสผ่านจริง
    *  IT เป็นคนออกให้ตอนอนุมัติครบแล้วเท่านั้น (ดู issueOutcomeNotice) */
   requestedUsername?: string | null;
+  /** path ใน Storage ของลายเซ็นสดที่ผู้ขอวาดบนฟอร์มตอนยื่น (อัปโหลดไว้ก่อนหน้านี้แล้วที่ route.ts) —
+   *  เซ็นครั้งเดียวใช้ครั้งเดียวต่อใบ ไม่ใช่ลายเซ็นประจำตัวที่ใช้ซ้ำ */
+  requesterSignaturePath?: string | null;
   systemOptionIds: number[];
   /** ตัวเลือกย่อยที่เลือกไว้ต่อระบบ (systemOptionId → รหัส variant) — เฉพาะระบบที่มี variant ให้เลือก */
   systemVariants?: Record<number, string>;
@@ -149,6 +152,7 @@ export async function createAccessRequestCore(
             departmentName: department?.name ?? null,
             nationalIdEnc,
             nationalIdLast4,
+            requesterSignaturePath: input.requesterSignaturePath ?? null,
             supervisorEmployeeId: input.supervisorEmployeeId ?? null,
             otherSystemText: input.otherSystemText?.trim() || null,
             reason: input.reason?.trim() || null,

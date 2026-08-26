@@ -1,8 +1,7 @@
 import { notFound } from "next/navigation";
 import {
-  Cpu, HardDrive, MemoryStick, ShieldAlert, ShieldCheck, KeyRound, MonitorPlay,
-  CircuitBoard, LayoutGrid, History, Save, PackageCheck,
-  Monitor, BatteryMedium, Wifi, Lock, Users, Zap, RefreshCw, UserCircle, Usb, Printer, Camera,
+  Cpu, LayoutGrid, History, PackageCheck, ShieldCheck,
+  Zap, RefreshCw, UserCircle,
 } from "lucide-react";
 import { PageShell } from "@/components/layout/page-shell";
 import { BackButton } from "@/components/assets/back-button";
@@ -13,36 +12,15 @@ import { requireCap, hasCap } from "@/lib/actions/_session";
 import { getAgentDevice } from "@/lib/agent-computers-query";
 import { AGENT_CURRENT_VERSION } from "@/lib/agent-computers/agent-script-template";
 import { formatDateTime } from "@/lib/utils";
-import { FLAG_KIND_LABEL, CHANGE_KIND_LABEL, SEVERITY_LABEL, SEVERITY_BADGE_VARIANT } from "@/lib/agent-computers/labels";
-import { DeviceSerialForm } from "@/components/agent-computers/device-serial-form";
+import { CHANGE_KIND_LABEL, SEVERITY_LABEL, SEVERITY_BADGE_VARIANT } from "@/lib/agent-computers/labels";
+import { gb, GenuineBadge } from "@/components/agent-computers/agent-device-badges";
+import { AgentHardwarePanel } from "@/components/agent-computers/agent-hardware-panel";
+import { AgentSecurityPanel } from "@/components/agent-computers/agent-security-panel";
 import { DeviceSoftwareTab } from "@/components/agent-computers/device-software-tab";
 import { DeviceAssetLink } from "@/components/agent-computers/device-asset-link";
+import { DeleteDeviceButton } from "@/components/agent-computers/delete-device-button";
 import { getLinkSuggestions } from "@/lib/agent-computers/asset-link";
 import { prisma } from "@/lib/prisma";
-
-function gb(mb: number | null | undefined): string {
-  if (mb == null) return "-";
-  return `${(mb / 1024).toFixed(1)} GB`;
-}
-
-/** เครื่องประกอบเอง/บอร์ดขายปลีกจำนวนมากไม่มี serial จาก BIOS มาแต่ต้น - บอกให้ชัดกว่าเขียนแค่ "-" */
-function SerialValue({ value }: { value: string | null }) {
-  if (value) return <span className="font-mono">{value}</span>;
-  return <span className="text-2xs text-muted-foreground">ไม่มี (BIOS ไม่ได้ตั้งค่าไว้)</span>;
-}
-
-function GenuineBadge({ genuine }: { genuine: boolean | null }) {
-  if (genuine === true) return <Badge variant="active">แท้</Badge>;
-  if (genuine === false) return <Badge variant="destructive">ไม่แท้</Badge>;
-  return <span className="text-muted-foreground">-</span>;
-}
-
-/** true/false/null (อ่านไม่ได้ เช่น legacy BIOS ไม่มี Secure Boot, Windows Home ไม่มี BitLocker module) */
-function TriStateBadge({ value, onLabel, offLabel }: { value: boolean | null; onLabel: string; offLabel: string }) {
-  if (value === true) return <Badge variant="active">{onLabel}</Badge>;
-  if (value === false) return <Badge variant="destructive">{offLabel}</Badge>;
-  return <span className="text-xs text-muted-foreground">ไม่มีข้อมูล</span>;
-}
 
 export default async function AgentDeviceDetailPage({ params }: { params: Promise<{ deviceId: string }> }) {
   const { deviceId } = await params;
@@ -72,7 +50,10 @@ export default async function AgentDeviceDetailPage({ params }: { params: Promis
 
   return (
     <PageShell title={device.hostname} subtitle={device.deviceUid}>
-        <BackButton fallback="/agent-computers/devices" label="กลับไปรายการเครื่อง" />
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <BackButton fallback="/agent-computers/devices" label="กลับไปรายการเครื่อง" />
+          {canWrite && <DeleteDeviceButton deviceId={device.id} hostname={device.hostname} />}
+        </div>
 
         <div className="flex flex-wrap items-center gap-2">
           {device.online ? <Badge variant="active">ออนไลน์</Badge> : <Badge variant="retired">ออฟไลน์</Badge>}
@@ -190,248 +171,8 @@ export default async function AgentDeviceDetailPage({ params }: { params: Promis
           </TabsContent>
 
           {/* ── ฮาร์ดแวร์ ── */}
-          <TabsContent value="hardware" className="space-y-4">
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <Card>
-                <CardHeader><CardTitle className="flex items-center gap-2 text-sm"><CircuitBoard className="h-4 w-4" /> เครื่อง / Mainboard / BIOS</CardTitle></CardHeader>
-                <CardContent className="space-y-2 text-sm">
-                  <div className="flex justify-between"><span className="text-muted-foreground">ผู้ผลิต</span><span>{device.manufacturer ?? "-"}</span></div>
-                  <div className="flex justify-between"><span className="text-muted-foreground">รุ่น</span><span>{device.model ?? "-"}</span></div>
-                  <div className="flex justify-between"><span className="text-muted-foreground">Serial เครื่อง</span><SerialValue value={device.serialNo} /></div>
-                  <div className="flex justify-between"><span className="text-muted-foreground">Mainboard</span><span>{device.mainboardManufacturer ? `${device.mainboardManufacturer} ` : ""}{device.baseboard ?? "-"}</span></div>
-                  <div className="flex justify-between"><span className="text-muted-foreground">Serial Mainboard</span><SerialValue value={device.baseboardSerial} /></div>
-                  <div className="flex justify-between"><span className="text-muted-foreground">BIOS</span><span>{device.biosManufacturer ? `${device.biosManufacturer} ` : ""}{device.biosVersion ?? "-"} {device.biosDate ? `(${formatDateTime(device.biosDate)})` : ""}</span></div>
-                  <div className="flex justify-between"><span className="text-muted-foreground">ประเภทเครื่อง</span><span>{device.chassisType ?? "-"}</span></div>
-                  <div className="flex justify-between"><span className="text-muted-foreground">Serial ตัวเคส</span><SerialValue value={device.chassisSerial} /></div>
-                  {device.batteryPresent && (
-                    <div className="flex justify-between"><span className="flex items-center gap-1 text-muted-foreground"><BatteryMedium className="h-3.5 w-3.5" /> สุขภาพแบตเตอรี่</span><span>{device.batteryHealthPercent != null ? `${device.batteryHealthPercent}%` : "ไม่มีข้อมูล"}</span></div>
-                  )}
-                  {canWrite && (
-                    <DeviceSerialForm deviceId={device.id} serialNo={device.serialNo} baseboardSerial={device.baseboardSerial} />
-                  )}
-                </CardContent>
-              </Card>
-
-              <Card>
-                <CardHeader><CardTitle className="flex items-center gap-2 text-sm"><Wifi className="h-4 w-4" /> เครือข่าย ({device.networkAdapters.length} adapter)</CardTitle></CardHeader>
-                <CardContent className="space-y-2 text-sm">
-                  {device.networkAdapters.length > 0 ? device.networkAdapters.map((n) => (
-                    <div key={n.id} className="space-y-0.5 border-b border-border/50 pb-1.5 last:border-0 last:pb-0">
-                      <div className="flex items-center justify-between">
-                        <span className="font-medium">{n.name ?? "-"} {n.isPrimary && <Badge variant="active" className="ml-1">หลัก</Badge>}</span>
-                        <span className="text-xs text-muted-foreground">{n.adapterType ?? "-"}</span>
-                      </div>
-                      <p className="text-xs text-muted-foreground">
-                        <span className="font-mono">{n.macAddress ?? "-"}</span> · {n.ipAddress ?? "-"} · {n.linkSpeedMbps ? `${n.linkSpeedMbps} Mbps` : "-"} · {n.dhcpEnabled == null ? "-" : n.dhcpEnabled ? "DHCP" : "Static IP"}
-                      </p>
-                    </div>
-                  )) : (
-                    <>
-                      <div className="flex justify-between"><span className="text-muted-foreground">IP</span><span>{device.ipAddress ?? "-"}</span></div>
-                      <div className="flex justify-between"><span className="text-muted-foreground">MAC</span><span className="font-mono">{device.macAddress ?? "-"}</span></div>
-                      <div className="flex justify-between"><span className="text-muted-foreground">ความเร็ว</span><span>{device.netSpeedMbps ? `${device.netSpeedMbps} Mbps` : "-"}</span></div>
-                      <div className="flex justify-between"><span className="text-muted-foreground">DHCP</span><span>{device.dhcpEnabled == null ? "-" : device.dhcpEnabled ? "เปิด" : "Static IP"}</span></div>
-                    </>
-                  )}
-                </CardContent>
-              </Card>
-            </div>
-
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <Card>
-                <CardHeader><CardTitle className="flex items-center gap-2 text-sm"><Cpu className="h-4 w-4" /> CPU / GPU</CardTitle></CardHeader>
-                <CardContent className="space-y-2 text-sm">
-                  <div className="flex justify-between"><span className="text-muted-foreground">CPU</span><span>{device.cpuModel ?? "-"}</span></div>
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">คอร์ / เธรด</span>
-                    <span>
-                      {device.cpuCores ?? "-"} / {device.cpuThreads ?? "-"}
-                      <span className="ml-1 text-2xs text-muted-foreground" title="จำนวนคอร์อาจนับต่ำกว่าจริงบน CPU ที่มี P-core/E-core (Intel รุ่น 12 ขึ้นไป) เพราะข้อจำกัดของ Windows — จำนวนเธรดถูกต้องเสมอ">
-                        (คอร์อาจคลาดเคลื่อนบน CPU รุ่นใหม่)
-                      </span>
-                    </span>
-                  </div>
-                  <div className="flex justify-between"><span className="text-muted-foreground">สัญญาณนาฬิกา</span><span>{device.cpuClockMhz ? `${device.cpuClockMhz} MHz` : "-"}</span></div>
-                  <div className="flex justify-between"><span className="text-muted-foreground">Socket</span><span>{device.cpuSocket ?? "-"}</span></div>
-                  <div className="flex justify-between"><span className="text-muted-foreground">แคช L3</span><span>{device.cpuL3CacheKb ? `${(device.cpuL3CacheKb / 1024).toFixed(1)} MB` : "-"}</span></div>
-                  <div className="pt-1">
-                    <p className="mb-1 flex items-center gap-1 text-muted-foreground"><MonitorPlay className="h-3.5 w-3.5" /> การ์ดจอ ({device.gpus.length})</p>
-                    {device.gpus.length > 0 ? device.gpus.map((g) => (
-                      <div key={g.id} className="mb-1 rounded-lg bg-muted/40 px-2 py-1.5 text-xs">
-                        <div className="flex items-center justify-between">
-                          <span className="font-medium text-sm">{g.brand ? `${g.brand} · ` : ""}{g.name ?? "-"} {g.isPrimary && <Badge variant="active" className="ml-1">ใช้งาน</Badge>}</span>
-                        </div>
-                        <p className="text-muted-foreground">
-                          {g.vramMb ? `VRAM ${(g.vramMb / 1024).toFixed(1)} GB` : "VRAM ไม่ทราบ"}
-                          {g.driverVersion ? ` · driver ${g.driverVersion}` : ""}
-                        </p>
-                      </div>
-                    )) : <p className="text-xs">{device.gpuBrand ? `${device.gpuBrand} · ` : ""}{device.gpuName ?? "-"}</p>}
-                  </div>
-                </CardContent>
-              </Card>
-
-              <Card>
-                <CardHeader><CardTitle className="flex items-center gap-2 text-sm"><Monitor className="h-4 w-4" /> จอมอนิเตอร์ ({device.monitors.length})</CardTitle></CardHeader>
-                <CardContent className="space-y-2 text-sm">
-                  {device.monitors.map((m) => (
-                    <div key={m.id} className="flex justify-between border-b border-border/50 pb-1 last:border-0 last:pb-0">
-                      <span>{m.manufacturer ?? "-"} {m.model ?? ""}</span>
-                      <span className="font-mono text-xs text-muted-foreground">{m.serialNo ?? "-"}</span>
-                    </div>
-                  ))}
-                  {device.monitors.length === 0 && <p className="text-muted-foreground">ไม่มีข้อมูล (อาจไม่รองรับ DDC/CI หรือใช้จอโน้ตบุ๊กในตัว)</p>}
-                </CardContent>
-              </Card>
-            </div>
-
-            <Card>
-              <CardHeader><CardTitle className="flex items-center gap-2 text-sm"><MemoryStick className="h-4 w-4" /> RAM ({gb(device.ramTotalMb)})</CardTitle></CardHeader>
-              <CardContent>
-                {/* ตาราง (≥sm) — จอแคบสลับไปการ์ดข้างล่างแทน (Group B) */}
-                <div className="hidden overflow-x-auto sm:block">
-                  <table className="w-full text-sm">
-                    <thead className="text-xs text-muted-foreground">
-                      <tr className="text-left">
-                        <th className="py-1.5 pr-2">Slot</th><th className="py-1.5 pr-2">ขนาด</th><th className="py-1.5 pr-2">ความเร็ว</th>
-                        <th className="py-1.5 pr-2">ยี่ห้อ</th><th className="py-1.5 pr-2">Part No.</th><th className="py-1.5">Serial</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {device.ramModules.map((r) => (
-                        <tr key={r.id}>
-                          <td className="py-1.5 pr-2">{r.slot ?? "-"}</td>
-                          <td className="py-1.5 pr-2">{gb(r.capacityMb)}</td>
-                          <td className="py-1.5 pr-2 text-muted-foreground">{r.speedMhz ? `${r.speedMhz} MHz` : "-"}</td>
-                          <td className="py-1.5 pr-2 text-muted-foreground">{r.manufacturer ?? "-"}</td>
-                          <td className="py-1.5 pr-2 text-muted-foreground">{r.partNumber ?? "-"}</td>
-                          <td className="py-1.5 font-mono text-muted-foreground">{r.serialNo ?? "-"}</td>
-                        </tr>
-                      ))}
-                      {device.ramModules.length === 0 && <tr><td colSpan={6} className="py-4 text-center text-muted-foreground">ไม่มีข้อมูล</td></tr>}
-                    </tbody>
-                  </table>
-                </div>
-                {/* การ์ด (<sm) */}
-                <div className="space-y-2 sm:hidden">
-                  {device.ramModules.length === 0 ? (
-                    <p className="py-4 text-center text-sm text-muted-foreground">ไม่มีข้อมูล</p>
-                  ) : (
-                    device.ramModules.map((r) => (
-                      <div key={r.id} className="space-y-1 rounded-xl border border-border p-3 text-sm">
-                        <div className="flex items-center justify-between"><span className="font-medium">Slot {r.slot ?? "-"}</span><span className="tabular-nums">{gb(r.capacityMb)}</span></div>
-                        <p className="text-xs text-muted-foreground">{r.manufacturer ?? "-"} {r.speedMhz ? `· ${r.speedMhz} MHz` : ""}</p>
-                        <p className="text-xs text-muted-foreground">{r.partNumber ?? "-"}</p>
-                        <p className="font-mono text-xs text-muted-foreground">{r.serialNo ?? "-"}</p>
-                      </div>
-                    ))
-                  )}
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader><CardTitle className="flex items-center gap-2 text-sm"><HardDrive className="h-4 w-4" /> Disk ({device.disks.length} ลูก, {totalDiskGb} GB)</CardTitle></CardHeader>
-              <CardContent>
-                {/* ตาราง (≥sm) — จอแคบสลับไปการ์ดข้างล่างแทน (Group B) */}
-                <div className="hidden overflow-x-auto sm:block">
-                  <table className="w-full text-sm">
-                    <thead className="text-xs text-muted-foreground">
-                      <tr className="text-left">
-                        <th className="py-1.5 pr-2">รุ่น</th><th className="py-1.5 pr-2">ชนิด</th><th className="py-1.5 pr-2">อินเทอร์เฟซ</th>
-                        <th className="py-1.5 pr-2">ขนาด</th><th className="py-1.5 pr-2">Firmware</th><th className="py-1.5 pr-2">สุขภาพ</th>
-                        <th className="py-1.5 pr-2">GPT/MBR</th><th className="py-1.5 pr-2">อุณหภูมิ</th><th className="py-1.5 pr-2">ชั่วโมงใช้งาน</th><th className="py-1.5">Serial</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {device.disks.map((d) => (
-                        <tr key={d.id}>
-                          <td className="py-1.5 pr-2">{d.model ?? "-"}</td>
-                          <td className="py-1.5 pr-2 text-muted-foreground">{d.mediaType ?? "-"}</td>
-                          <td className="py-1.5 pr-2"><Badge variant="outline">{d.interfaceType ?? "-"}</Badge></td>
-                          <td className="py-1.5 pr-2">{d.sizeGb ? `${d.sizeGb} GB` : "-"}</td>
-                          <td className="py-1.5 pr-2 text-muted-foreground">{d.firmware ?? "-"}</td>
-                          <td className="py-1.5 pr-2">
-                            {d.healthStatus === "Healthy" && <Badge variant="active">ปกติ</Badge>}
-                            {d.healthStatus === "Warning" && <Badge variant="repair">เฝ้าระวัง</Badge>}
-                            {d.healthStatus === "Unhealthy" && <Badge variant="destructive">ผิดปกติ</Badge>}
-                            {(!d.healthStatus || d.healthStatus === "Unknown") && <span className="text-muted-foreground">-</span>}
-                          </td>
-                          <td className="py-1.5 pr-2 text-muted-foreground">{d.partitionStyle ?? "-"}</td>
-                          <td className="py-1.5 pr-2 text-muted-foreground">{d.temperatureC != null ? `${d.temperatureC}°C` : "-"}</td>
-                          <td className="py-1.5 pr-2 text-muted-foreground">{d.powerOnHours != null ? `${d.powerOnHours.toLocaleString()} ชม.` : "-"}</td>
-                          <td className="py-1.5 font-mono text-muted-foreground">{d.serialNo ?? "-"}</td>
-                        </tr>
-                      ))}
-                      {device.disks.length === 0 && <tr><td colSpan={10} className="py-4 text-center text-muted-foreground">ไม่มีข้อมูล</td></tr>}
-                    </tbody>
-                  </table>
-                </div>
-                {/* การ์ด (<sm) */}
-                <div className="space-y-2 sm:hidden">
-                  {device.disks.length === 0 ? (
-                    <p className="py-4 text-center text-sm text-muted-foreground">ไม่มีข้อมูล</p>
-                  ) : (
-                    device.disks.map((d) => (
-                      <div key={d.id} className="space-y-1.5 rounded-xl border border-border p-3 text-sm">
-                        <div className="flex items-start justify-between gap-2">
-                          <span className="font-medium">{d.model ?? "-"}</span>
-                          {d.healthStatus === "Healthy" && <Badge variant="active">ปกติ</Badge>}
-                          {d.healthStatus === "Warning" && <Badge variant="repair">เฝ้าระวัง</Badge>}
-                          {d.healthStatus === "Unhealthy" && <Badge variant="destructive">ผิดปกติ</Badge>}
-                        </div>
-                        <p className="text-xs text-muted-foreground">{d.mediaType ?? "-"} · <Badge variant="outline">{d.interfaceType ?? "-"}</Badge> · {d.sizeGb ? `${d.sizeGb} GB` : "-"}</p>
-                        <p className="text-xs text-muted-foreground">Firmware {d.firmware ?? "-"} · {d.partitionStyle ?? "-"}</p>
-                        <p className="text-xs text-muted-foreground">{d.temperatureC != null ? `${d.temperatureC}°C` : "-"} · {d.powerOnHours != null ? `${d.powerOnHours.toLocaleString()} ชม.` : "-"}</p>
-                        <p className="font-mono text-xs text-muted-foreground">{d.serialNo ?? "-"}</p>
-                      </div>
-                    ))
-                  )}
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader><CardTitle className="flex items-center gap-2 text-sm"><Save className="h-4 w-4" /> พาร์ทิชัน</CardTitle></CardHeader>
-              <CardContent className="space-y-3">
-                {device.volumes.map((v) => {
-                  const used = v.sizeGb && v.freeGb != null ? v.sizeGb - v.freeGb : null;
-                  const pct = v.sizeGb && used != null ? Math.min(100, Math.round((used / v.sizeGb) * 100)) : 0;
-                  const critical = pct >= 90;
-                  return (
-                    <div key={v.id} className="text-sm">
-                      <div className="mb-1 flex items-center justify-between">
-                        <span className="font-medium">{v.driveLetter}</span>
-                        <span className="text-xs text-muted-foreground">{used ?? "-"} / {v.sizeGb ?? "-"} GB · เหลือ {v.freeGb ?? "-"} GB · {v.fileSystem ?? "-"}</span>
-                      </div>
-                      <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
-                        <div
-                          className={critical ? "h-full rounded-full bg-destructive" : "h-full rounded-full bg-gradient-to-r from-primary to-violet"}
-                          style={{ width: `${pct}%` }}
-                        />
-                      </div>
-                    </div>
-                  );
-                })}
-                {device.volumes.length === 0 && <p className="text-sm text-muted-foreground">ไม่มีข้อมูล</p>}
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader><CardTitle className="flex items-center gap-2 text-sm"><Usb className="h-4 w-4" /> อุปกรณ์ต่อพ่วง ({device.peripherals.length})</CardTitle></CardHeader>
-              <CardContent className="space-y-1.5 text-sm">
-                {device.peripherals.map((p) => (
-                  <div key={p.id} className="flex items-center justify-between border-b border-border/50 pb-1 last:border-0 last:pb-0">
-                    <span className="flex items-center gap-1.5">
-                      {p.kind === "printer" ? <Printer className="h-3.5 w-3.5 text-muted-foreground" /> : p.kind === "webcam" ? <Camera className="h-3.5 w-3.5 text-muted-foreground" /> : <Usb className="h-3.5 w-3.5 text-muted-foreground" />}
-                      {p.name ?? "-"}
-                    </span>
-                    <span className="text-xs text-muted-foreground">{p.hardwareId ?? "-"}</span>
-                  </div>
-                ))}
-                {device.peripherals.length === 0 && <p className="text-muted-foreground">ไม่มีข้อมูล</p>}
-              </CardContent>
-            </Card>
+          <TabsContent value="hardware">
+            <AgentHardwarePanel device={device} canWrite={canWrite} />
           </TabsContent>
 
           {/* ── ซอฟต์แวร์ ── */}
@@ -463,79 +204,8 @@ export default async function AgentDeviceDetailPage({ params }: { params: Promis
           </TabsContent>
 
           {/* ── ความปลอดภัย ── */}
-          <TabsContent value="security" className="space-y-4">
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <Card>
-                <CardHeader><CardTitle className="flex items-center gap-2 text-sm"><KeyRound className="h-4 w-4" /> License Windows</CardTitle></CardHeader>
-                <CardContent className="space-y-2 text-sm">
-                  <div className="flex items-center justify-between"><span className="text-muted-foreground">สถานะ</span><GenuineBadge genuine={device.osGenuine} /></div>
-                  <div className="flex justify-between"><span className="text-muted-foreground">Channel</span><span>{device.osLicenseChannel ?? "-"}</span></div>
-                  <div className="flex justify-between"><span className="text-muted-foreground">Partial Key</span><span className="font-mono">{device.osPartialKey ?? "-"}</span></div>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardHeader><CardTitle className="flex items-center gap-2 text-sm"><KeyRound className="h-4 w-4" /> License Office</CardTitle></CardHeader>
-                <CardContent className="space-y-2 text-sm">
-                  <div className="flex justify-between"><span className="text-muted-foreground">รุ่น</span><span>{device.officeName ?? "-"}</span></div>
-                  <div className="flex items-center justify-between"><span className="text-muted-foreground">สถานะ</span><GenuineBadge genuine={device.officeGenuine} /></div>
-                  <div className="flex justify-between"><span className="text-muted-foreground">Channel</span><span>{device.officeChannel ?? "-"}</span></div>
-                  <div className="flex justify-between"><span className="text-muted-foreground">Partial Key</span><span className="font-mono">{device.officePartialKey ?? "-"}</span></div>
-                </CardContent>
-              </Card>
-            </div>
-
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <Card>
-                <CardHeader><CardTitle className="flex items-center gap-2 text-sm"><Lock className="h-4 w-4" /> TPM / Secure Boot / BitLocker</CardTitle></CardHeader>
-                <CardContent className="space-y-2 text-sm">
-                  <div className="flex items-center justify-between"><span className="text-muted-foreground">TPM</span><TriStateBadge value={device.tpmPresent} onLabel={device.tpmVersion ? `มี (${device.tpmVersion})` : "มี"} offLabel="ไม่มี" /></div>
-                  <div className="flex items-center justify-between"><span className="text-muted-foreground">Secure Boot</span><TriStateBadge value={device.secureBootEnabled} onLabel="เปิด" offLabel="ปิด" /></div>
-                  <div className="flex justify-between"><span className="text-muted-foreground">BitLocker</span><span>{device.bitlockerStatus ?? "ไม่มีข้อมูล"}</span></div>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardHeader><CardTitle className="flex items-center gap-2 text-sm"><ShieldCheck className="h-4 w-4" /> Windows Defender / Firewall</CardTitle></CardHeader>
-                <CardContent className="space-y-2 text-sm">
-                  <div className="flex items-center justify-between"><span className="text-muted-foreground">Defender</span><TriStateBadge value={device.defenderEnabled} onLabel="เปิด" offLabel="ปิด" /></div>
-                  <div className="flex items-center justify-between"><span className="text-muted-foreground">Firewall</span><TriStateBadge value={device.firewallEnabled} onLabel="เปิด" offLabel="ปิด" /></div>
-                  <p className="text-2xs text-muted-foreground">แสดงเป็นข้อมูลอย่างเดียว — เครื่องที่ใช้ EDR หลัก (Sangfor) มักปิด Defender เองโดยตั้งใจ ไม่ถือเป็นปัญหา</p>
-                </CardContent>
-              </Card>
-            </div>
-
-            <Card>
-              <CardHeader><CardTitle className="flex items-center gap-2 text-sm"><ShieldCheck className="h-4 w-4" /> Windows Security Center เห็น AV/EDR ตัวไหนบ้าง</CardTitle></CardHeader>
-              <CardContent className="space-y-1 text-sm">
-                <p>{device.securityCenterAvNames ?? "ไม่พบสินค้า AV/EDR ที่ลงทะเบียนกับ Windows Security Center"}</p>
-                <p className="text-2xs text-muted-foreground">ถามตรงจาก root\SecurityCenter2 — เชื่อถือได้กว่าการเทียบชื่อซอฟต์แวร์กับ blacklist keyword เพียงอย่างเดียว</p>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader><CardTitle className="flex items-center gap-2 text-sm"><Users className="h-4 w-4" /> Local Administrators ({device.localAdmins.length})</CardTitle></CardHeader>
-              <CardContent className="space-y-1.5 text-sm">
-                {device.localAdmins.map((a) => (
-                  <div key={a.id} className="flex justify-between">
-                    <span>{a.name}</span>
-                    <span className="text-xs text-muted-foreground">{a.source ?? "-"}</span>
-                  </div>
-                ))}
-                {device.localAdmins.length === 0 && <p className="text-muted-foreground">ไม่มีข้อมูล</p>}
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader><CardTitle className="flex items-center gap-2 text-sm text-destructive"><ShieldAlert className="h-4 w-4" /> ข้อควรระวัง ({device.flags.length})</CardTitle></CardHeader>
-              <CardContent className="space-y-2">
-                {device.flags.map((f) => (
-                  <div key={f.id} className="flex items-center justify-between rounded-lg border border-destructive/20 bg-destructive/5 px-3 py-2 text-sm">
-                    <span>{FLAG_KIND_LABEL[f.kind] ?? f.kind}{f.detail ? ` — ${f.detail}` : ""}</span>
-                    <span className="text-xs text-muted-foreground">{formatDateTime(f.createdAt)}</span>
-                  </div>
-                ))}
-                {device.flags.length === 0 && <p className="text-sm text-muted-foreground">ไม่พบข้อควรระวัง</p>}
-              </CardContent>
-            </Card>
+          <TabsContent value="security">
+            <AgentSecurityPanel device={device} />
           </TabsContent>
 
           {/* ── การเปลี่ยนแปลง ── */}

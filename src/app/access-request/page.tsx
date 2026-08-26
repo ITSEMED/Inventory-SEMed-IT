@@ -15,13 +15,16 @@ export const metadata = {
 };
 
 export default async function AccessRequestPage() {
-  const [departments, systemOptions] = await Promise.all([
+  const [departments, systemOptions, positions] = await Promise.all([
     getDepartments(),
     prisma.accessSystemOption.findMany({
       where: { isActive: true, OR: [{ forGrant: true }, { forModify: true }] },
       orderBy: { sortOrder: "asc" },
       select: { id: true, nameTh: true, isOther: true, forGrant: true, forModify: true },
     }),
+    // แค่ชื่อ ไม่ผูก id — ใช้เป็น datalist กันพิมพ์ตำแหน่งผิดจากที่มีอยู่แล้วในระบบเฉยๆ ยังพิมพ์ใหม่ได้เสมอ
+    // (Position เป็นทะเบียนอิสระ ไม่ผูก FK กับ jobTitle ที่เก็บเป็น string — ดู schema.prisma บรรทัด 307)
+    prisma.position.findMany({ select: { name: true }, orderBy: { name: "asc" } }),
   ]);
 
   return (
@@ -45,7 +48,7 @@ export default async function AccessRequestPage() {
 
       <div className="surface hairline-top relative overflow-hidden rounded-2xl p-6 sm:p-8">
         <div className="pointer-events-none absolute -top-16 -right-16 h-40 w-40 rounded-full bg-sky/10 blur-3xl" />
-        <AccessRequestForm departments={departments} systemOptions={systemOptions} />
+        <AccessRequestForm departments={departments} systemOptions={systemOptions} jobTitleOptions={positions.map((p) => p.name)} />
       </div>
 
       <PublicFooter note="ระบบนี้ไม่ต้องเข้าสู่ระบบ ข้อมูลจะถูกส่งตรงถึงฝ่าย IT" />

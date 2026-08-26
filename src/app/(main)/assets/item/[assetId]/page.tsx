@@ -55,6 +55,10 @@ import { LoanableToggle } from "@/components/assets/loanable-toggle";
 import { WIPE_METHOD_LABEL, WIPE_METHOD_BADGE } from "@/lib/wipe-method";
 import { getNameMap } from "@/lib/user-names.server";
 import { resolveName } from "@/lib/user-names";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { getAgentDevice } from "@/lib/agent-computers-query";
+import { AgentHardwarePanel } from "@/components/agent-computers/agent-hardware-panel";
+import { AgentSecurityPanel } from "@/components/agent-computers/agent-security-panel";
 
 const CAT_ICON: Record<string, typeof Cpu> = {
   "01": Cpu, "02": Monitor, "05": Zap,
@@ -155,8 +159,11 @@ function MaintenanceHistoryCard({
 
 export default async function AssetDetailPage({ params }: { params: Promise<{ assetId: string }> }) {
   const { assetId } = await params;
-  const canCorrect = await hasCap("asset:write");
-  const canDelete = await hasCap("asset:delete");
+  const [canCorrect, canDelete, canViewAgent] = await Promise.all([
+    hasCap("asset:write"),
+    hasCap("asset:delete"),
+    hasCap("agent:read"),
+  ]);
   // อ่านนาฬิกาครั้งเดียวแล้วส่งต่อ (หน้านี้เป็น server component เรนเดอร์รอบเดียว) —
   // ตัวรับคือ LinkedAssetCard ที่ต้องคิด "ประกันหมด / แบตครบกำหนด" โดยไม่อ่านนาฬิกาเอง
   const nowMs = Date.now();
@@ -228,6 +235,9 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
         },
         problemNotes: { orderBy: { createdAt: "desc" } },
         disposals: { orderBy: { createdAt: "desc" } },
+        // เบาๆ พอรู้ว่ามี Agent (telemetry) ผูกอยู่ไหม — ถ้ามีค่อยดึงรายละเอียดเต็มแยกอีกที
+        // ผ่าน getAgentDevice() ด้านล่าง ไม่ยัด include ก้อนใหญ่เข้ามาที่นี่เพราะ asset ส่วนใหญ่ไม่มี Agent ผูกอยู่
+        agentDevice: { select: { id: true } },
       },
     }),
     // ── ข้อมูล dropdown ทั้งหมดมาจาก cache กลาง (src/lib/lookups.ts) ──
@@ -319,10 +329,12 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
     ...asset.maintenanceVisits.flatMap((v) => roundSignaturePaths(v.rounds)),
     ...asset.maintenanceVisits.flatMap((v) => v.attachments.map((a) => a.filePath)),
   ];
-  const [allSigned, repairAgg, nameMap] = await Promise.all([
+  const [allSigned, repairAgg, nameMap, agentDevice] = await Promise.all([
     getSignedUrls(allMediaPaths),
     getAssetRepairAggregate(asset.id),
     getNameMap([...asset.repairTickets.map((t) => t.createdByEmail), ...asset.maintenanceVisits.map((v) => v.createdByEmail)]),
+    // มีสิทธิ์ดูและมี Agent ผูกอยู่ไหม — ถ้าไม่เข้าเงื่อนไข ไม่ query เลย (asset ส่วนใหญ่ไม่มี Agent ผูก)
+    canViewAgent && asset.agentDevice ? getAgentDevice(asset.agentDevice.id) : Promise.resolve(null),
   ]);
   const photoUrl = asset.imageUrl ? (allSigned[asset.imageUrl] ?? null) : null;
   const empPhotoUrl = asset.assignedEmployee?.photoPath ? (allSigned[asset.assignedEmployee.photoPath] ?? null) : null;
@@ -414,6 +426,44 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
     if (cur) usageSegments.push(cur); // ยังถือครองอยู่ (end = null → ปัจจุบัน)
   }
   usageSegments.reverse(); // ล่าสุดขึ้นก่อน
+
+  // เนื้อหาสเปคที่กรอกเอง — แยกเป็นตัวแปรเพื่อใช้ซ้ำได้ทั้งตอนไม่มี Agent ผูก (แสดงตรงๆ) และตอนมี Agent ผูก
+  // (แสดงในแท็บ "สเปคที่บันทึกไว้" คู่กับแท็บ "ข้อมูลจาก Agent") กันไม่ให้ต้องเขียน JSX ก้อนนี้ซ้ำสองที่
+  const manualSpecContent = spec && (
+    <>
+      <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+        <Field label="ประเภท" value={spec.deviceType} />
+        <Field label="CPU" value={spec.cpu} />
+        <Field label="RAM" value={spec.ram} />
+        <Field label="VGA" value={spec.vga} />
+        {/* storage/motherboard/psu/caseChassis/cooler/otherSpec sync มาจาก BOM ที่ active เท่านั้น
+            (ดู syncComponentSpec) — ซ่อนไว้ถ้าไม่มีค่า กันหน้ารกสำหรับเครื่องที่ไม่ได้ track BOM */}
+        {spec.storage && <Field label="Storage/SSD" value={spec.storage} />}
+        {spec.motherboard && <Field label="เมนบอร์ด" value={spec.motherboard} />}
+        {spec.psu && <Field label="Power Supply" value={spec.psu} />}
+        {spec.caseChassis && <Field label="เคส" value={spec.caseChassis} />}
+        {spec.cooler && <Field label="ชุดระบายความร้อน" value={spec.cooler} />}
+        {spec.otherSpec && <Field label="ชิ้นส่วนอื่น" value={spec.otherSpec} />}
+        <Field label="จอ (ข้อความ)" value={spec.monitorInfo} />
+        <Field label="OS License" value={spec.osLicenseType} />
+        {/* กรอกเองแยกต่างหากจาก EDR ที่ Agent ตรวจจับอัตโนมัติ (แท็บ "ข้อมูลจาก Agent" ถ้ามีผูกไว้) —
+            อาจไม่ตรงกัน ระบุ "(บันทึกเอง)" กันสับสนว่าเป็นค่าเดียวกัน */}
+        <Field label="EDR (บันทึกเอง)" value={spec.edrInstalled ? "ติดตั้งแล้ว" : "ยังไม่ติดตั้ง"} />
+        <Field label="AnyDesk ID" value={spec.anyDeskId} />
+      </div>
+      <div className="rounded-xl border border-border bg-foreground/[0.02] p-4">
+        <p className="mb-3 text-xs uppercase tracking-wider text-muted-foreground">ข้อมูลลับ (เข้ารหัส)</p>
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
+          <Field label="Windows Key" value={<RevealField assetId={asset.id} field="osProductKey" hasValue={!!spec.osProductKey} />} />
+          <Field label="MS Product Key" value={<RevealField assetId={asset.id} field="msProductKey" hasValue={!!spec.msProductKey} />} />
+          <Field label="AnyDesk Pass" value={<RevealField assetId={asset.id} field="anyDeskPass" hasValue={!!spec.anyDeskPass} />} />
+          <Field label="Ubuntu Pass" value={<RevealField assetId={asset.id} field="ubuntuPass" hasValue={!!spec.ubuntuPass} />} />
+          <Field label="OM ID" value={<RevealField assetId={asset.id} field="omId" hasValue={!!spec.omId} />} />
+          <Field label="OM Pass" value={<RevealField assetId={asset.id} field="omPass" hasValue={!!spec.omPass} />} />
+        </div>
+      </div>
+    </>
+  );
 
   const revalidatePath = `/assets/item/${assetId}`;
   const Icon = CAT_ICON[asset.category.code] ?? Package;
@@ -716,39 +766,38 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
             </Card>
           )}
 
-          {/* Computer spec + secrets — ย้ายมาไว้คอลัมน์ซ้ายเพื่อความสมดุล */}
+          {/* Computer spec + secrets — ย้ายมาไว้คอลัมน์ซ้ายเพื่อความสมดุล
+              มี Agent (telemetry) ผูกอยู่และมีสิทธิ์ agent:read ด้วย → ห่อด้วย Tabs โชว์ "ข้อมูลจาก Agent"
+              (ฮาร์ดแวร์+ความปลอดภัยแบบเต็ม เหมือนหน้า /agent-computers/[id] เป๊ะ) คู่กับสเปคที่กรอกเอง
+              ไม่มี Agent ผูก → โชว์แค่สเปคที่กรอกเองตรงๆ เหมือนเดิม ไม่มี Tabs ให้เห็นเปล่าๆ */}
           {isComputer && spec && (
             <Card className="space-y-4 p-5">
               <h2 className="font-manrope text-sm font-semibold">สเปคเครื่อง</h2>
-              <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-                <Field label="ประเภท" value={spec.deviceType} />
-                <Field label="CPU" value={spec.cpu} />
-                <Field label="RAM" value={spec.ram} />
-                <Field label="VGA" value={spec.vga} />
-                {/* storage/motherboard/psu/caseChassis/cooler/otherSpec sync มาจาก BOM ที่ active เท่านั้น
-                    (ดู syncComponentSpec) — ซ่อนไว้ถ้าไม่มีค่า กันหน้ารกสำหรับเครื่องที่ไม่ได้ track BOM */}
-                {spec.storage && <Field label="Storage/SSD" value={spec.storage} />}
-                {spec.motherboard && <Field label="เมนบอร์ด" value={spec.motherboard} />}
-                {spec.psu && <Field label="Power Supply" value={spec.psu} />}
-                {spec.caseChassis && <Field label="เคส" value={spec.caseChassis} />}
-                {spec.cooler && <Field label="ชุดระบายความร้อน" value={spec.cooler} />}
-                {spec.otherSpec && <Field label="ชิ้นส่วนอื่น" value={spec.otherSpec} />}
-                <Field label="จอ (ข้อความ)" value={spec.monitorInfo} />
-                <Field label="OS License" value={spec.osLicenseType} />
-                <Field label="EDR" value={spec.edrInstalled ? "ติดตั้งแล้ว" : "ยังไม่ติดตั้ง"} />
-                <Field label="AnyDesk ID" value={spec.anyDeskId} />
-              </div>
-              <div className="rounded-xl border border-border bg-foreground/[0.02] p-4">
-                <p className="mb-3 text-xs uppercase tracking-wider text-muted-foreground">ข้อมูลลับ (เข้ารหัส)</p>
-                <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
-                  <Field label="Windows Key" value={<RevealField assetId={asset.id} field="osProductKey" hasValue={!!spec.osProductKey} />} />
-                  <Field label="MS Product Key" value={<RevealField assetId={asset.id} field="msProductKey" hasValue={!!spec.msProductKey} />} />
-                  <Field label="AnyDesk Pass" value={<RevealField assetId={asset.id} field="anyDeskPass" hasValue={!!spec.anyDeskPass} />} />
-                  <Field label="Ubuntu Pass" value={<RevealField assetId={asset.id} field="ubuntuPass" hasValue={!!spec.ubuntuPass} />} />
-                  <Field label="OM ID" value={<RevealField assetId={asset.id} field="omId" hasValue={!!spec.omId} />} />
-                  <Field label="OM Pass" value={<RevealField assetId={asset.id} field="omPass" hasValue={!!spec.omPass} />} />
-                </div>
-              </div>
+              {agentDevice ? (
+                <Tabs defaultValue="manual">
+                  <TabsList>
+                    <TabsTrigger value="manual">สเปคที่บันทึกไว้</TabsTrigger>
+                    <TabsTrigger value="agent">ข้อมูลจาก Agent</TabsTrigger>
+                  </TabsList>
+                  <TabsContent value="manual" className="space-y-4">
+                    {manualSpecContent}
+                  </TabsContent>
+                  <TabsContent value="agent" className="space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-foreground/[0.02] px-3 py-2 text-xs text-muted-foreground">
+                      <span>
+                        {agentDevice.online ? "ออนไลน์" : "ออฟไลน์"} · Heartbeat ล่าสุด {formatDateTime(agentDevice.lastHeartbeatAt)}
+                      </span>
+                      <Link href={`/agent-computers/${agentDevice.id}`} className="font-medium text-primary hover:underline">
+                        ดูเต็ม →
+                      </Link>
+                    </div>
+                    <AgentHardwarePanel device={agentDevice} canWrite={false} />
+                    <AgentSecurityPanel device={agentDevice} />
+                  </TabsContent>
+                </Tabs>
+              ) : (
+                manualSpecContent
+              )}
             </Card>
           )}
 

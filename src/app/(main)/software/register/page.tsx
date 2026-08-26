@@ -13,6 +13,7 @@ import { deriveRegisterStatus, type DerivedRegisterStatus } from "@/lib/utils/so
 import { SOFTWARE_REGISTER_DOC_META } from "@/lib/utils/software-register-doc-meta";
 import { formatDate } from "@/lib/utils";
 import { getSignedUrls } from "@/lib/media";
+import { getDepartments } from "@/lib/lookups";
 
 export default async function SoftwareRegisterPage() {
   const now = new Date();
@@ -21,7 +22,7 @@ export default async function SoftwareRegisterPage() {
       include: { departments: { include: { department: { select: { id: true, name: true } } } }, softwareLicense: { select: { id: true, softwareName: true, totalSeats: true, expiryDate: true } } },
       orderBy: { registrationNo: "asc" },
     }),
-    prisma.department.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
+    getDepartments(),
     prisma.softwareLicense.findMany({
       where: { deletedAt: null },
       select: { id: true, softwareName: true, totalSeats: true, expiryDate: true, _count: { select: { installations: true } } },

@@ -287,16 +287,35 @@ export async function mergeDepartments(input: { fromId: number; toId: number }):
   try {
     const op = await requireCap("masterdata:manage");
     if (input.fromId === input.toId) return { ok: false, error: "เลือกคนละแผนก" };
-    await prisma.$transaction([
-      prisma.asset.updateMany({ where: { departmentId: input.fromId }, data: { departmentId: input.toId } }),
-      prisma.employee.updateMany({ where: { departmentId: input.fromId }, data: { departmentId: input.toId } }),
-      prisma.assetMovement.updateMany({ where: { fromDepartmentId: input.fromId }, data: { fromDepartmentId: input.toId } }),
-      prisma.assetMovement.updateMany({ where: { toDepartmentId: input.fromId }, data: { toDepartmentId: input.toId } }),
-      prisma.stockTransaction.updateMany({ where: { departmentId: input.fromId }, data: { departmentId: input.toId } }),
-      prisma.softwareLicense.updateMany({ where: { departmentId: input.fromId }, data: { departmentId: input.toId } }),
-      prisma.repairRequest.updateMany({ where: { departmentId: input.fromId }, data: { departmentId: input.toId } }),
-      prisma.department.delete({ where: { id: input.fromId } }),
-    ]);
+    await prisma.$transaction(async (tx) => {
+      await Promise.all([
+        tx.asset.updateMany({ where: { departmentId: input.fromId }, data: { departmentId: input.toId } }),
+        tx.employee.updateMany({ where: { departmentId: input.fromId }, data: { departmentId: input.toId } }),
+        tx.assetMovement.updateMany({ where: { fromDepartmentId: input.fromId }, data: { fromDepartmentId: input.toId } }),
+        tx.assetMovement.updateMany({ where: { toDepartmentId: input.fromId }, data: { toDepartmentId: input.toId } }),
+        tx.stockTransaction.updateMany({ where: { departmentId: input.fromId }, data: { departmentId: input.toId } }),
+        tx.softwareLicense.updateMany({ where: { departmentId: input.fromId }, data: { departmentId: input.toId } }),
+        tx.repairRequest.updateMany({ where: { departmentId: input.fromId }, data: { departmentId: input.toId } }),
+        tx.repairTicket.updateMany({ where: { handedOverDepartmentId: input.fromId }, data: { handedOverDepartmentId: input.toId } }),
+        tx.phoneDirectoryEntry.updateMany({ where: { departmentId: input.fromId }, data: { departmentId: input.toId } }),
+        tx.assetLoan.updateMany({ where: { departmentId: input.fromId }, data: { departmentId: input.toId } }),
+        tx.procurementRequest.updateMany({ where: { departmentId: input.fromId }, data: { departmentId: input.toId } }),
+        tx.pmBatch.updateMany({ where: { departmentId: input.fromId }, data: { departmentId: input.toId } }),
+        tx.budgetProject.updateMany({ where: { departmentId: input.fromId }, data: { departmentId: input.toId } }),
+        tx.accessBundle.updateMany({ where: { departmentId: input.fromId }, data: { departmentId: input.toId } }),
+        tx.accessRequest.updateMany({ where: { departmentId: input.fromId }, data: { departmentId: input.toId } }),
+      ]);
+      // มี @@unique([entryId, departmentId]) — ย้ายตรงๆ อาจชนซ้ำ ต้องเช็คทีละแถวก่อน
+      const regRows = await tx.softwareRegisterDepartment.findMany({ where: { departmentId: input.fromId } });
+      for (const row of regRows) {
+        const clash = await tx.softwareRegisterDepartment.findUnique({
+          where: { entryId_departmentId: { entryId: row.entryId, departmentId: input.toId } },
+        });
+        if (clash) await tx.softwareRegisterDepartment.delete({ where: { id: row.id } });
+        else await tx.softwareRegisterDepartment.update({ where: { id: row.id }, data: { departmentId: input.toId } });
+      }
+      await tx.department.delete({ where: { id: input.fromId } });
+    });
     await logAudit({ entity: "department", entityId: input.toId, action: "update", byEmail: op.email, summary: "รวมแผนกซ้ำ" });
     revalidatePath("/settings"); revalidateLookups();
     return { ok: true };

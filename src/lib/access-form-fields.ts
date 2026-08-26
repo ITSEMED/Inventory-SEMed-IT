@@ -29,6 +29,10 @@ function stepFields(n: number): FieldKeyDef[] {
   return [
     { key: `step${n}Name`, label: `ขั้นอนุมัติที่ ${n} — ชื่อผู้ลงนาม` },
     { key: `step${n}Date`, label: `ขั้นอนุมัติที่ ${n} — วันที่ลงนาม` },
+    // เพิ่ม 2569-08-26 ตามคำขอผู้ใช้ — วางทับเส้นปะ (ช่องเซ็นชื่อ) เองได้ ให้เห็นวัน-เวลาที่กดอนุมัติจริง
+    // (ต่างจาก stepNDate ที่เป็นวันที่ล้วนไม่มีเวลา ตั้งใจแยกไว้เผื่อ FM-IT-10 ที่มีเส้นวันที่ "..../..../...."
+    // ให้อยู่แล้วซึ่งไม่รองรับเวลา — ฟิลด์นี้ไม่บังคับวาง เหมือน stepNDate เดิม)
+    { key: `step${n}ApprovedAt`, label: `ขั้นอนุมัติที่ ${n} — วัน-เวลาที่กดอนุมัติจริง` },
   ];
 }
 
@@ -119,8 +123,8 @@ function stepByNo(req: OverlayRequest, stepNo: number): AccessRequestStep | unde
 
 /** ค่าจริงของช่องข้อมูลหนึ่งช่อง — คืนสตริงเปล่าถ้าไม่มีข้อมูล (renderer จะข้ามการวาดช่องนั้นไปเฉย ๆ) */
 export function resolveAccessFormFieldValue(fieldKey: string, req: OverlayRequest): string {
-  // step1Name/step1Date .. step4Name/step4Date — แยกจับด้วย pattern เดียวกันทั้ง 4 ขั้น กันโค้ดซ้ำ 8 case
-  const stepMatch = /^step(\d)(Name|Date)$/.exec(fieldKey);
+  // step1Name/step1Date/step1ApprovedAt .. step4... — แยกจับด้วย pattern เดียวกันทั้ง 4 ขั้น กันโค้ดซ้ำ
+  const stepMatch = /^step(\d)(Name|Date|ApprovedAt)$/.exec(fieldKey);
   if (stepMatch) {
     const step = stepByNo(req, Number(stepMatch[1]));
     if (!step || step.decision === "pending") return ""; // ยังไม่ลงนาม — ปล่อยเส้นบนกระดาษว่างไว้ตามจริง
@@ -128,6 +132,10 @@ export function resolveAccessFormFieldValue(fieldKey: string, req: OverlayReques
       // กระดาษพิมพ์วงเล็บ "( ... )" ล้อมช่องเซ็นชื่อไว้อยู่แล้วทุกบล็อก — คืนแค่ชื่อเปล่า ๆ ไม่ห่อวงเล็บ
       // ซ้ำ ไม่งั้นพิมพ์ทับแล้วได้ "(( ชื่อ ))" (พบตอนคำนวณพิกัดวางช่องจริงจากกระดาษต้นฉบับ 2569-08-24)
       return step.decidedByName ?? "";
+    }
+    if (stepMatch[2] === "ApprovedAt") {
+      // มีเวลา ต่างจาก Date ด้านล่างที่วันที่ล้วน — ดู stepFields() ว่าทำไมแยกเป็นคนละฟิลด์
+      return step.decidedAt ? formatDateTime(step.decidedAt) : "";
     }
     return step.decidedAt ? formatDateTH(step.decidedAt) : "";
   }

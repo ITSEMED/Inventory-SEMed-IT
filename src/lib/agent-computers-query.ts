@@ -196,6 +196,8 @@ export async function getAgentDeviceOptions(): Promise<{ id: number; hostname: s
   return prisma.agentDevice.findMany({ select: { id: true, hostname: true }, orderBy: { hostname: "asc" } });
 }
 
+export type AgentDeviceDetail = NonNullable<Awaited<ReturnType<typeof getAgentDevice>>>;
+
 export async function getAgentDevice(id: number) {
   const device = await prisma.agentDevice.findUnique({
     where: { id },

@@ -7,6 +7,11 @@ import { AGENT_CURRENT_VERSION } from "@/lib/agent-computers/agent-script-templa
 export const runtime = "nodejs";
 export const maxDuration = 15;
 
+/** ตัดค่า % ที่มาจาก agent ให้อยู่ในช่วง 0-100 เสมอ — เผื่อ WMI อ่านค่าเพี้ยนชั่วขณะ (เช่นช่วง boot) */
+function clampPercent(v: unknown): number | undefined {
+  return typeof v === "number" && Number.isFinite(v) ? Math.max(0, Math.min(100, Math.round(v))) : undefined;
+}
+
 /**
  * รับ heartbeat จาก Agent Computers (สคริปต์บนเครื่องพนักงาน) — ทุก ~20-30 นาที.
  * Fail-closed ด้วย token ต่อเครื่องหรือ AGENT_REPORT_SECRET กลาง (ดู verifyAgentAuth) — ไม่มี user session เกี่ยวข้อง.
@@ -16,7 +21,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "rate limited" }, { status: 429 });
   }
 
-  let body: { deviceUid?: string; hostname?: string; ipAddress?: string; agentVersion?: string };
+  let body: { deviceUid?: string; hostname?: string; ipAddress?: string; agentVersion?: string; ramUsedPercent?: number; cpuUsedPercent?: number };
   try {
     body = await request.json();
   } catch {
@@ -31,6 +36,10 @@ export async function POST(request: NextRequest) {
   if (!deviceUid || !hostname) {
     return NextResponse.json({ success: false, error: "deviceUid and hostname are required" }, { status: 400 });
   }
+  // ค่านี้เปลี่ยนตลอดเวลา ต่างจากสเปกเครื่อง — เก็บทับค่าล่าสุดทุก heartbeat ไม่ต้องมีประวัติ
+  // เผื่อ Agent รุ่นเก่า (ก่อน 1.4.0) ที่ยังไม่ส่งค่านี้มา — undefined ก็ไม่แตะคอลัมน์เดิม (ไม่ล้างเป็น null)
+  const ramUsedPercent = clampPercent(body.ramUsedPercent);
+  const cpuUsedPercent = clampPercent(body.cpuUsedPercent);
 
   const { ok, issuedSecret } = await verifyAgentAuth(request, deviceUid);
   if (!ok) {
@@ -40,8 +49,12 @@ export async function POST(request: NextRequest) {
   try {
     const device = await prisma.agentDevice.upsert({
       where: { deviceUid },
-      update: { hostname, ipAddress, agentVersion, lastHeartbeatAt: new Date() },
-      create: { deviceUid, hostname, ipAddress, agentVersion, lastHeartbeatAt: new Date() },
+      update: {
+        hostname, ipAddress, agentVersion, lastHeartbeatAt: new Date(),
+        ...(ramUsedPercent !== undefined ? { ramUsedPercent } : {}),
+        ...(cpuUsedPercent !== undefined ? { cpuUsedPercent } : {}),
+      },
+      create: { deviceUid, hostname, ipAddress, agentVersion, lastHeartbeatAt: new Date(), ramUsedPercent, cpuUsedPercent },
     });
 
     const hourBucket = new Date();

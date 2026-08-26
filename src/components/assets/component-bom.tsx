@@ -5,12 +5,15 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
   Cpu, MemoryStick, HardDrive, CircuitBoard, Zap, Box, Fan, Monitor, Package,
-  Plus, Pencil, PackageMinus, PackagePlus, Trash2, Wrench, PackageCheck,
+  Plus, Pencil, PackageMinus, PackagePlus, Trash2, Wrench, PackageCheck, MoreHorizontal,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
 } from "@/components/ui/dialog";
+import {
+  DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem,
+} from "@/components/ui/dropdown-menu";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
@@ -168,54 +171,53 @@ function Row({ row, isRemoved, pending, onSendClaim, onReceiveBack, onEdit, onRe
             </span>
           );
         })()}
-      </div>
-      <div className="col-span-1 text-xs text-muted-foreground">{row.warrantyAdvice ?? "-"}</div>
-      <div className="col-span-1 text-xs text-muted-foreground">{row.price != null ? formatCurrency(row.price) : "-"}</div>
-      <div className="col-span-1 flex items-center justify-end gap-1.5">
-        {!isRemoved ? (
-          <>
-            {/* ส่งซ่อม → กลายเป็นปุ่มรับคืนเมื่อมีใบค้าง (ปุ่มเดียวเปลี่ยนตามสถานะ ไม่เพิ่มไอคอนให้รก) */}
-            {row.openTicketNo ? (
-              <button title={`รับคืนจากใบ ${row.openTicketNo}`} onClick={onReceiveBack} className="text-violet hover:text-primary" disabled={pending}>
-                <PackageCheck className="h-3.5 w-3.5" />
-              </button>
-            ) : (
-              <button title="ส่งซ่อม / เคลมชิ้นนี้" onClick={onSendClaim} className="text-muted-foreground hover:text-violet" disabled={pending}>
-                <Wrench className="h-3.5 w-3.5" />
-              </button>
-            )}
-            <button title="แก้ไข" onClick={onEdit} className="text-muted-foreground hover:text-primary" disabled={pending}>
-              <Pencil className="h-3.5 w-3.5" />
-            </button>
-            <button title="ถอดออก" onClick={onRemove} className="text-muted-foreground hover:text-warm" disabled={pending}>
-              <PackageMinus className="h-3.5 w-3.5" />
-            </button>
-          </>
-        ) : (
-          <>
-            {/* ชิ้นที่ถอดออกไปแล้ว ก็ยังส่งไปเคลม/ซ่อม/บันทึกเป็นงานภายในได้ — เช่น ส่งของเสียกลับไปเคลม
-                เงินคืนกับร้านหลังเปลี่ยนของใหม่ผ่านใบอื่นไปแล้ว ไม่กระทบ BOM/สถานะเครื่องเลย (ดู sendComponentToRepair) */}
-            {row.openTicketNo ? (
-              <button title={`รับคืนจากใบ ${row.openTicketNo}`} onClick={onReceiveBack} className="text-violet hover:text-primary" disabled={pending}>
-                <PackageCheck className="h-3.5 w-3.5" />
-              </button>
-            ) : (
-              <button title="ส่งเคลม / บันทึกงานกับชิ้นนี้ (ที่ถอดออกไปแล้ว)" onClick={onSendClaim} className="text-muted-foreground hover:text-violet" disabled={pending}>
-                <Wrench className="h-3.5 w-3.5" />
-              </button>
-            )}
-            <button title="คืนสถานะ" onClick={onReactivate} className="text-muted-foreground hover:text-primary" disabled={pending}>
-              <PackagePlus className="h-3.5 w-3.5" />
-            </button>
-          </>
+        {/* Advice เดิมเคยมีคอลัมน์แยก — ย้ายมาเป็นบรรทัดที่ 2 ตรงนี้เพื่อคืนพื้นที่ col-span ให้คอลัมน์
+            "การกระทำ" (ต้องกว้างขึ้นเพื่อใส่ปุ่มมีตัวหนังสือ ไม่ใช่ไอคอนล้วนอีกต่อไป) */}
+        {row.warrantyAdvice && (
+          <span className="mt-0.5 block text-2xs font-normal text-muted-foreground">Advice: {row.warrantyAdvice}</span>
         )}
-        {/* บั๊กเดิม: ปุ่มนี้ไม่มี aria-label มาตั้งแต่แรก แต่ scanner (ui-conventions.test.ts) จับไม่เจอ
-            เพราะ onClick={() => remove_delete(row.id)} เดิมมี "=>" ไปลวง regex ให้ตัด attrs สั้นเกินจริง
-            พอย้าย callback ออกมาเป็น curried prop (ไม่มี "=>" ในนี้แล้ว) scanner จับได้ถูกต้อง — แก้ของจริง */}
-        <button title="ลบถาวร (ข้อมูลผิดพลาด)" aria-label={`ลบข้อมูลชิ้นส่วน ${TYPE_LABEL[row.componentType] ?? row.componentType} ถาวร${row.serialNo ? ` (S/N ${row.serialNo})` : ""}`}
-          onClick={onDeletePermanent} className="text-muted-foreground hover:text-destructive" disabled={pending}>
-          <Trash2 className="h-3 w-3" />
-        </button>
+      </div>
+      <div className="col-span-1 text-xs text-muted-foreground">{row.price != null ? formatCurrency(row.price) : "-"}</div>
+      <div className="col-span-2 flex items-center justify-end gap-1">
+        {/* ปุ่มหลักมีตัวหนังสือ (เดิมเป็นไอคอนล้วน + tooltip เท่านั้น ทำให้ "ส่งเคลม" ของชิ้นที่ถอดออก
+            ไปแล้วดูไม่ออกว่าต้องกดปุ่มไหน) ปุ่มเดียวเปลี่ยนความหมายตามว่ามีใบซ่อมเปิดค้างอยู่ไหม
+            ที่เหลือ (แก้ไข/ถอดออก/คืนสถานะ/ลบถาวร) ยุบเข้าเมนู "…" ตามแพทเทิร์นเดียวกับ asset-actions.tsx */}
+        {row.openTicketNo ? (
+          <Button type="button" variant="ghost" size="sm" className="gap-1 text-xs text-violet hover:text-violet"
+            title={`รับคืนจากใบ ${row.openTicketNo}`} onClick={onReceiveBack} disabled={pending}>
+            <PackageCheck className="h-3.5 w-3.5" aria-hidden="true" /> รับคืน
+          </Button>
+        ) : (
+          <Button type="button" variant="ghost" size="sm" className="gap-1 text-xs text-muted-foreground hover:text-violet"
+            onClick={onSendClaim} disabled={pending}>
+            <Wrench className="h-3.5 w-3.5" aria-hidden="true" /> ส่งเคลม
+          </Button>
+        )}
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button type="button" variant="ghost" size="sm" className="h-11 w-11 shrink-0 p-0 text-muted-foreground sm:h-8 sm:w-8"
+              aria-label={`การจัดการอื่นของชิ้นส่วน ${TYPE_LABEL[row.componentType] ?? row.componentType}${row.serialNo ? ` S/N ${row.serialNo}` : ""}`}
+              disabled={pending}>
+              <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            {!isRemoved ? (
+              <>
+                <DropdownMenuItem onSelect={onEdit}><Pencil className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> แก้ไข</DropdownMenuItem>
+                <DropdownMenuItem onSelect={onRemove}><PackageMinus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> ถอดออก</DropdownMenuItem>
+              </>
+            ) : (
+              <DropdownMenuItem onSelect={onReactivate}><PackagePlus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> คืนสถานะ</DropdownMenuItem>
+            )}
+            {/* บั๊กเดิม: ปุ่มนี้ไม่มี aria-label มาตั้งแต่แรก แต่ scanner (ui-conventions.test.ts) จับไม่เจอ
+                เพราะ onClick={() => remove_delete(row.id)} เดิมมี "=>" ไปลวง regex ให้ตัด attrs สั้นเกินจริง
+                พอย้าย callback ออกมาเป็น curried prop (ไม่มี "=>" ในนี้แล้ว) scanner จับได้ถูกต้อง — แก้ของจริง */}
+            <DropdownMenuItem onSelect={onDeletePermanent} className="text-muted-foreground focus:text-destructive">
+              <Trash2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> ลบถาวร (ข้อมูลผิดพลาด)
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
     </div>
   );
@@ -376,7 +378,10 @@ export function ComponentBom({
           ยังไม่มีข้อมูลชิ้นส่วน — เหมาะสำหรับคอมพิวเตอร์ที่ประกอบเอง (custom build) ที่แต่ละชิ้นมีประกันและ Serial ต่างกัน กด &quot;+ เพิ่มชิ้นส่วน&quot; เพื่อเริ่มบันทึก
         </p>
       ) : (
-        <div className="rounded-xl border border-border">
+        // แถวมีปุ่มมีตัวหนังสือ (ไม่ใช่ไอคอนล้วนเหมือนเดิม) กว้างขึ้นจนจอแคบบีบตารางจนอ่านยาก —
+        // ห่อ overflow-x-auto + บังคับความกว้างขั้นต่ำให้เลื่อนแนวนอนแทนที่จะบีบคอลัมน์จนตัวหนังสือชนกัน
+        <div className="overflow-x-auto">
+        <div className="min-w-[900px] rounded-xl border border-border">
           <div className="grid grid-cols-12 gap-2 border-b border-border bg-foreground/[0.02] px-3 py-2 text-2xs uppercase tracking-wider text-muted-foreground">
             <div className="col-span-2">ประเภท</div>
             <div className="col-span-2">ยี่ห้อ/รุ่น</div>
@@ -384,9 +389,8 @@ export function ComponentBom({
             <div className="col-span-2">สเปค</div>
             <div className="col-span-1">วันที่ติดตั้ง</div>
             <div className="col-span-1">ประกันหมด</div>
-            <div className="col-span-1">Advice</div>
             <div className="col-span-1">ราคา</div>
-            <div className="col-span-1 text-right">การกระทำ</div>
+            <div className="col-span-2 text-right">การกระทำ</div>
           </div>
           <div className="divide-y divide-border">
             {active.length === 0 ? (
@@ -421,6 +425,7 @@ export function ComponentBom({
               )}
             </div>
           )}
+        </div>
         </div>
       )}
 

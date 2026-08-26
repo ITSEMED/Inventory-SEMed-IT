@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useCallback } from "react";
 import { toast } from "sonner";
-import { Upload, Trash2, Plus, Save, X, Loader2, Undo2 } from "lucide-react";
+import { Upload, Trash2, Plus, Save, X, Loader2, Undo2, ZoomIn, ZoomOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import {
@@ -12,7 +12,10 @@ import {
 import type { AccessFormCode } from "@/lib/access-form-fields";
 import { useConfirm } from "@/components/ui/use-confirm";
 
-const CANVAS_WIDTH_PX = 700; // ความกว้างพื้นที่แสดงผล — คำนวณ scale (px ต่อ pt) จากค่านี้กับ pageWidth จริง
+const CANVAS_WIDTH_PX = 700; // ความกว้างพื้นที่แสดงผลที่ zoom 100% — คำนวณ scale (px ต่อ pt) จากค่านี้กับ pageWidth จริง
+const ZOOM_MIN = 0.5;
+const ZOOM_MAX = 3;
+const ZOOM_STEP = 0.25;
 
 /**
  * ตัวแก้ไขตำแหน่งช่องข้อมูลบนแม่แบบฟอร์ม PDF ต้นฉบับ — ลากวางกล่องข้อความทับรูปหน้ากระดาษจริง
@@ -73,6 +76,9 @@ function AccessFormLayoutEditor({ formCode, formLabel, onDirtyChange }: { formCo
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [search, setSearch] = useState("");
+  // ซูมเฉพาะพื้นที่ PDF — แยกจากซูมทั้งหน้าเบราว์เซอร์ (ผู้ใช้ขอ 2569-08-26 เพราะกล่องเล็กเกินจะวาง
+  // ตำแหน่งให้แม่นด้วยการซูมทั้งหน้า) เปลี่ยนแค่ scale ที่คำนวณด้านล่าง ไม่ต้องแก้ FieldBox/PdfPageImage เลย
+  const [zoom, setZoom] = useState(1);
   const canvasRef = useRef<HTMLDivElement>(null);
   const { confirm, dialog } = useConfirm();
 
@@ -208,7 +214,8 @@ function AccessFormLayoutEditor({ formCode, formLabel, onDirtyChange }: { formCo
     );
   }
 
-  const scale = CANVAS_WIDTH_PX / data.pageWidth;
+  const canvasWidthPx = CANVAS_WIDTH_PX * zoom;
+  const scale = canvasWidthPx / data.pageWidth;
   const canvasHeightPx = data.pageHeight * scale;
   const unplaced = data.fieldRegistry.filter((f) => !placements[f.key]);
   const placed = data.fieldRegistry.filter((f) => placements[f.key]);
@@ -231,38 +238,56 @@ function AccessFormLayoutEditor({ formCode, formLabel, onDirtyChange }: { formCo
         </div>
       </div>
 
+      {/* ซูมเฉพาะพื้นที่ PDF — ไม่กระทบขนาดตัวอักษร/เลย์เอาต์ของแผงคุณสมบัติข้างๆ เลย */}
+      <div className="flex items-center gap-1.5">
+        <Button size="icon" variant="outline" onClick={() => setZoom((z) => Math.max(ZOOM_MIN, +(z - ZOOM_STEP).toFixed(2)))} disabled={zoom <= ZOOM_MIN} aria-label="ซูมออก">
+          <ZoomOut className="h-3.5 w-3.5" />
+        </Button>
+        <button type="button" onClick={() => setZoom(1)} className="w-14 rounded-lg border border-border px-2 py-1 text-center text-xs text-muted-foreground hover:text-foreground" title="รีเซ็ตเป็น 100%">
+          {Math.round(zoom * 100)}%
+        </button>
+        <Button size="icon" variant="outline" onClick={() => setZoom((z) => Math.min(ZOOM_MAX, +(z + ZOOM_STEP).toFixed(2)))} disabled={zoom >= ZOOM_MAX} aria-label="ซูมเข้า">
+          <ZoomIn className="h-3.5 w-3.5" />
+        </Button>
+      </div>
+
       <div
         className="flex flex-wrap gap-4"
         onKeyDownCapture={(e) => {
           if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") { e.preventDefault(); undo(); }
         }}
       >
-        <div
-          ref={canvasRef}
-          className="relative shrink-0 overflow-hidden rounded-lg border border-border bg-card shadow-sm"
-          style={{ width: CANVAS_WIDTH_PX, height: canvasHeightPx }}
-        >
-          {data.pdfUrl && (
-            // eslint-disable-next-line @next/next/no-img-element
-            <PdfPageImage pdfUrl={data.pdfUrl} widthPx={CANVAS_WIDTH_PX} heightPx={canvasHeightPx} />
-          )}
-          {placed.map((f) => {
-            const p = placements[f.key];
-            return (
-              <FieldBox
-                key={f.key}
-                label={f.label}
-                selected={selected === f.key}
-                xPx={p.x * scale} yPx={p.y * scale} widthPx={p.width * scale} heightPx={p.height * scale} xPt={p.x} yPt={p.y}
-                onSelect={() => setSelected(f.key)}
-                onDragStart={pushHistory}
-                onMove={(dxPx, dyPx) => updateField(f.key, { x: p.x + dxPx / scale, y: p.y + dyPx / scale })}
-                onResize={(dwPx, dhPx) => updateField(f.key, { width: Math.max(20, p.width + dwPx / scale), height: Math.max(12, p.height + dhPx / scale) })}
-                canvasWidthPx={CANVAS_WIDTH_PX}
-                canvasHeightPx={canvasHeightPx}
-              />
-            );
-          })}
+        {/* กรอบนี้เท่านั้นที่ scroll ตอนซูมเข้า — เดิมผู้ใช้ต้องซูมทั้งหน้าเบราว์เซอร์ทำให้แผงคุณสมบัติ/
+            ปุ่มต่างๆ ข้างๆ ใหญ่ตามไปด้วยจนวางตำแหน่งไม่ถนัด (2569-08-26) */}
+        <div className="max-h-[75vh] max-w-full overflow-auto rounded-lg border border-border">
+          <div
+            ref={canvasRef}
+            className="relative shrink-0 bg-card shadow-sm"
+            style={{ width: canvasWidthPx, height: canvasHeightPx }}
+          >
+            {data.pdfUrl && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <PdfPageImage pdfUrl={data.pdfUrl} widthPx={canvasWidthPx} heightPx={canvasHeightPx} />
+            )}
+            {placed.map((f) => {
+              const p = placements[f.key];
+              return (
+                <FieldBox
+                  key={f.key}
+                  label={f.label}
+                  selected={selected === f.key}
+                  xPx={p.x * scale} yPx={p.y * scale} widthPx={p.width * scale} heightPx={p.height * scale} xPt={p.x} yPt={p.y}
+                  fontSizePx={p.fontSize * scale} align={p.align}
+                  onSelect={() => setSelected(f.key)}
+                  onDragStart={pushHistory}
+                  onMove={(dxPx, dyPx) => updateField(f.key, { x: p.x + dxPx / scale, y: p.y + dyPx / scale })}
+                  onResize={(dwPx, dhPx) => updateField(f.key, { width: Math.max(20, p.width + dwPx / scale), height: Math.max(12, p.height + dhPx / scale) })}
+                  canvasWidthPx={canvasWidthPx}
+                  canvasHeightPx={canvasHeightPx}
+                />
+              );
+            })}
+          </div>
         </div>
 
         <div className="min-w-[220px] flex-1 space-y-3">
@@ -410,9 +435,10 @@ function PdfPageImage({ pdfUrl, widthPx, heightPx }: { pdfUrl: string; widthPx: 
 const KEY_STEP_PX = 1;
 
 function FieldBox({
-  label, selected, xPx, yPx, widthPx, heightPx, xPt, yPt, onSelect, onDragStart, onMove, onResize, canvasWidthPx, canvasHeightPx,
+  label, selected, xPx, yPx, widthPx, heightPx, xPt, yPt, fontSizePx, align, onSelect, onDragStart, onMove, onResize, canvasWidthPx, canvasHeightPx,
 }: {
   label: string; selected: boolean; xPx: number; yPx: number; widthPx: number; heightPx: number; xPt: number; yPt: number;
+  fontSizePx: number; align: "left" | "center" | "right";
   onSelect: () => void; onDragStart: () => void; onMove: (dx: number, dy: number) => void; onResize: (dw: number, dh: number) => void;
   canvasWidthPx: number; canvasHeightPx: number;
 }) {
@@ -481,9 +507,20 @@ function FieldBox({
       onFocus={onSelect}
       onKeyDown={onKeyDown}
       style={{ left: xPx, top: yPx, width: widthPx, height: heightPx, touchAction: "none" }}
-      className={`absolute cursor-move select-none rounded-sm border text-2xs leading-tight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 ${selected ? "border-primary bg-primary/15 text-primary" : "border-primary/50 bg-primary/[0.08] text-primary/80 hover:bg-primary/15"}`}
+      className={`absolute cursor-move select-none overflow-hidden rounded-sm border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 ${selected ? "border-primary bg-primary/15 text-primary" : "border-primary/50 bg-primary/[0.08] text-primary/80 hover:bg-primary/15"}`}
     >
-      <span className="block truncate px-1 pt-0.5">{label}</span>
+      {/* ป้ายชื่อช่องลอยเหนือกล่อง ไม่ทับข้อความตัวอย่างด้านล่าง — ย้ายออกมาข้างนอกตอนเพิ่ม preview ข้อความจริง */}
+      <span className="absolute -top-4 left-0 max-w-full truncate rounded-sm bg-card px-1 text-2xs leading-tight text-muted-foreground">{label}</span>
+      {/* ตัวอย่างข้อความที่ขนาด/ตำแหน่งบรรทัดจำลองตามสูตรที่ access-form-render.ts ใช้จริงตอนพิมพ์
+          (baseline อยู่ต่ำจากขอบบนกล่อง = fontSize) — เอาไว้เช็คว่าที่ลากไว้ "ตรง" จริงไหมก่อนสั่งพิมพ์จริง
+          เป็นแค่ค่าประมาณ (ฟอนต์เบราว์เซอร์คนละตัวกับ Sarabun ที่ใช้พิมพ์จริง) ไม่ใช่ pixel-perfect */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 truncate px-0.5 text-foreground/70"
+        style={{ fontSize: fontSizePx, lineHeight: `${fontSizePx}px`, textAlign: align }}
+      >
+        {label}
+      </div>
       <div
         onPointerDown={onPointerDownHandle}
         onPointerMove={onPointerMove}

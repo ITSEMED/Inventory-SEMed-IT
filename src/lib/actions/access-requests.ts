@@ -367,3 +367,19 @@ export async function loadAccessRequestDetail(id: number) {
     },
   });
 }
+
+/**
+ * เช็คแบบเบามาก (PK lookup + step แถวเดียวหลักหน่วย) ว่าใบนี้ขยับไปหรือยัง — สำหรับหน้ารายละเอียดที่เปิดค้าง
+ * ไว้ให้ poll เป็นระยะ (ดู access-request-detail-view.tsx) เพื่อรู้ว่ามีคนอนุมัติผ่านช่องทางอื่น (เช่นกดผ่าน
+ * ปุ่ม LINE จากอีกเครื่อง) ไปแล้วโดยไม่ต้องรีเฟรชเอง — ห้ามใส่ query หนักลงมาที่นี่ (ดู
+ * getAlertPulse/getAlerts ที่ src/lib/actions/alerts.ts เป็นแบบอย่าง: ตัวที่ poll ได้ต้องถูกที่สุดในไฟล์เสมอ)
+ */
+export async function getAccessRequestPulse(id: number): Promise<{ status: string; stepsFingerprint: string } | null> {
+  await requireAuth();
+  const req = await prisma.accessRequest.findUnique({
+    where: { id },
+    select: { status: true, steps: { select: { stepNo: true, decision: true }, orderBy: { stepNo: "asc" } } },
+  });
+  if (!req) return null;
+  return { status: req.status, stepsFingerprint: req.steps.map((s) => `${s.stepNo}:${s.decision}`).join(",") };
+}

@@ -249,16 +249,16 @@ export function VendorDetailView({
           ลึกในคอลัมน์ซ้าย — ข้อมูลตัวตนบริษัทควรเห็นได้โดยไม่ต้องเลื่อนจอ */}
       <Card className="space-y-4 p-5">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex min-w-0 items-center gap-3">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border bg-muted">
+          <div className="flex min-w-0 items-center gap-3.5">
+            <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border bg-muted">
               {vendor.logoUrl
                 // eslint-disable-next-line @next/next/no-img-element
                 ? <img src={vendor.logoUrl} alt="" className="h-full w-full object-contain" />
-                : <Store className="h-6 w-6 text-muted-foreground" aria-hidden />}
+                : <Store className="h-8 w-8 text-muted-foreground" aria-hidden />}
             </div>
             <div className="min-w-0">
-              <h2 className="truncate font-manrope text-lg font-bold text-foreground">{vendor.name}</h2>
-              <p className="mt-0.5 truncate text-xs text-muted-foreground">
+              <h2 className="truncate font-manrope text-2xl font-bold text-foreground">{vendor.name}</h2>
+              <p className="mt-0.5 truncate text-sm text-muted-foreground">
                 {vendor.serviceType || "ยังไม่ระบุประเภทบริการ"}
               </p>
             </div>

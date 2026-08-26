@@ -8,6 +8,7 @@ import { formatTrackToken } from "@/lib/track-token";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { departmentLabel, DEPARTMENT_PLACEHOLDER, type DepartmentOption } from "@/lib/public-form-options";
 import { accessRequestKindLabel } from "@/lib/access-request-flow";
+import { SignaturePad } from "@/components/repairs/signature-pad";
 import type { AccessRequestKind } from "@prisma/client";
 
 type SystemOption = { id: number; nameTh: string; isOther: boolean; forGrant: boolean; forModify: boolean };
@@ -16,7 +17,7 @@ const TITLE_PREFIXES = ["นาย", "นาง", "นางสาว"] as const
 /** เก็บเฉพาะข้อความ กันข้อมูลหายถ้าแท็บถูกระบบปฏิบัติการ reclaim ระหว่างออกไปทำงานอื่นกลางคัน */
 const DRAFT_KEY = "access-request-draft-v1";
 
-export function AccessRequestForm({ departments, systemOptions }: { departments: DepartmentOption[]; systemOptions: SystemOption[] }) {
+export function AccessRequestForm({ departments, systemOptions, jobTitleOptions }: { departments: DepartmentOption[]; systemOptions: SystemOption[]; jobTitleOptions: string[] }) {
   const [kind, setKind] = useState<Extract<AccessRequestKind, "grant" | "modify">>("grant");
   const [titlePrefix, setTitlePrefix] = useState<string>("นาย");
   const [firstName, setFirstName] = useState("");
@@ -28,6 +29,7 @@ export function AccessRequestForm({ departments, systemOptions }: { departments:
   const [systemIds, setSystemIds] = useState<Set<number>>(new Set());
   const [otherText, setOtherText] = useState("");
   const [reason, setReason] = useState("");
+  const [signature, setSignature] = useState<string | null>(null);
   const [honeypot, setHoneypot] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
@@ -59,7 +61,7 @@ export function AccessRequestForm({ departments, systemOptions }: { departments:
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const dirty = !trackToken && (!!firstName.trim() || !!lastName.trim() || !!departmentId || systemIds.size > 0);
+  const dirty = !trackToken && (!!firstName.trim() || !!lastName.trim() || !!departmentId || systemIds.size > 0 || !!signature);
   useUnsavedChangesGuard(dirty);
 
   useEffect(() => {
@@ -90,8 +92,10 @@ export function AccessRequestForm({ departments, systemOptions }: { departments:
     }
     if (otherOption && systemIds.has(otherOption.id) && !otherText.trim()) next.otherText = "กรุณาระบุชื่อระบบอื่น ๆ";
     if (kind === "modify" && !reason.trim()) next.reason = "กรุณาระบุวัตถุประสงค์ของการแก้ไขสิทธิ์";
+    // บังคับเสมอ (เดิมไม่บังคับ) — ผู้ใช้ขอ 2569-08-26
     const digits = nationalId.replace(/[^0-9]/g, "");
-    if (digits.length > 0 && digits.length !== 13) next.nationalId = "เลขบัตรประชาชนต้องมี 13 หลัก";
+    if (digits.length !== 13) next.nationalId = "กรุณาระบุเลขบัตรประชาชนให้ครบ 13 หลัก";
+    if (!signature) next.signature = "กรุณาเซ็นชื่อผู้ขออนุมัติ";
     return next;
   }
 
@@ -122,6 +126,7 @@ export function AccessRequestForm({ departments, systemOptions }: { departments:
           systemOptionIds: [...systemIds],
           otherSystemText: otherText.trim() || undefined,
           reason: reason.trim() || undefined,
+          signatureDataUrl: signature ?? undefined,
           website: honeypot,
         }),
       });
@@ -153,6 +158,7 @@ export function AccessRequestForm({ departments, systemOptions }: { departments:
     setKind("grant");
     setTitlePrefix("นาย"); setFirstName(""); setLastName(""); setJobTitle(""); setDepartmentId("");
     setNationalId(""); setRequestedUsername(""); setSystemIds(new Set()); setOtherText(""); setReason("");
+    setSignature(null);
     setErrors({}); setSubmitError(""); setRequestNo(null); setTrackToken("");
     try { localStorage.removeItem(DRAFT_KEY); } catch { /* ignore */ }
   }
@@ -211,7 +217,7 @@ export function AccessRequestForm({ departments, systemOptions }: { departments:
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-5" noValidate>
+    <form onSubmit={handleSubmit} className="space-y-7" noValidate>
       <input type="text" name="website" value={honeypot} onChange={(e) => setHoneypot(e.target.value)} className="absolute -left-[9999px] h-0 w-0 opacity-0" tabIndex={-1} autoComplete="off" aria-hidden />
 
       <Field id="kind" label="ประเภทคำขอ" group>
@@ -230,70 +236,104 @@ export function AccessRequestForm({ departments, systemOptions }: { departments:
         </div>
       </Field>
 
-      <Field id="firstName" label="คำนำหน้า / ชื่อ" required error={errors.firstName}>
-        <div className="flex gap-2">
-          <Select aria-label="คำนำหน้า" value={titlePrefix} onChange={(e) => setTitlePrefix(e.target.value)} className={cn(inputClass(false), "w-28 shrink-0")}>
-            {TITLE_PREFIXES.map((p) => <option key={p} value={p}>{p}</option>)}
-          </Select>
-          <input id="firstName" value={firstName} onChange={(e) => setFirstName(e.target.value)} placeholder="ชื่อ" className={inputClass(!!errors.firstName)} />
+      <FormSection title="ข้อมูลผู้ขอ">
+        <div className="grid grid-cols-1 gap-x-3 gap-y-5 sm:grid-cols-2">
+          <Field id="firstName" label="คำนำหน้า / ชื่อ" required error={errors.firstName}>
+            <div className="flex gap-2">
+              <Select aria-label="คำนำหน้า" value={titlePrefix} onChange={(e) => setTitlePrefix(e.target.value)} className={cn(inputClass(false), "w-28 shrink-0")}>
+                {TITLE_PREFIXES.map((p) => <option key={p} value={p}>{p}</option>)}
+              </Select>
+              <input id="firstName" value={firstName} onChange={(e) => setFirstName(e.target.value)} placeholder="ชื่อ" className={inputClass(!!errors.firstName)} />
+            </div>
+          </Field>
+
+          <Field id="lastName" label="นามสกุล" required error={errors.lastName}>
+            <input id="lastName" value={lastName} onChange={(e) => setLastName(e.target.value)} className={inputClass(!!errors.lastName)} />
+          </Field>
+
+          <Field id="jobTitle" label="ตำแหน่ง">
+            {/* datalist = พิมพ์อิสระเหมือนเดิม แต่มีตัวเลือกจากตำแหน่งที่มีอยู่แล้วในระบบให้เลือกกันพิมพ์ผิด/
+                สะกดไม่ตรง — ไม่ล็อกเป็น dropdown บังคับ เพราะตำแหน่งใหม่จริงๆ ก็ยังต้องพิมพ์เพิ่มได้เสมอ */}
+            <input id="jobTitle" list="jobTitle-options" value={jobTitle} onChange={(e) => setJobTitle(e.target.value)} className={inputClass(false)} />
+            <datalist id="jobTitle-options">
+              {jobTitleOptions.map((name) => <option key={name} value={name} />)}
+            </datalist>
+          </Field>
+
+          <Field id="departmentId" label="แผนก" required error={errors.departmentId}>
+            <Select id="departmentId" aria-label="แผนก" aria-invalid={!!errors.departmentId} aria-describedby={errors.departmentId ? "departmentId-error" : undefined} value={departmentId} onChange={(e) => setDepartmentId(e.target.value)} className={inputClass(!!errors.departmentId)}>
+              <option value="">{DEPARTMENT_PLACEHOLDER}</option>
+              {departments.map((d) => <option key={d.id} value={String(d.id)}>{departmentLabel(d)}</option>)}
+            </Select>
+          </Field>
+
+          <div className="sm:col-span-2">
+            <Field id="nationalId" label="เลขบัตรประจำตัวประชาชน" required error={errors.nationalId}>
+              <input
+                id="nationalId" inputMode="numeric" maxLength={13}
+                value={nationalId} onChange={(e) => setNationalId(e.target.value.replace(/[^0-9]/g, ""))}
+                placeholder="เลข 13 หลัก" className={cn(inputClass(!!errors.nationalId), "sm:max-w-xs")}
+              />
+            </Field>
+          </div>
         </div>
-      </Field>
+      </FormSection>
 
-      <Field id="lastName" label="นามสกุล" required error={errors.lastName}>
-        <input id="lastName" value={lastName} onChange={(e) => setLastName(e.target.value)} className={inputClass(!!errors.lastName)} />
-      </Field>
+      <FormSection title={kind === "grant" ? "รายละเอียดคำขอสิทธิ์" : "รายละเอียดการแก้ไขสิทธิ์"}>
+        <div className="space-y-5">
+          {kind === "grant" && (
+            <Field id="requestedUsername" label="ชื่อผู้ใช้งานที่ต้องการ (ไม่บังคับ)">
+              <input
+                id="requestedUsername" value={requestedUsername} onChange={(e) => setRequestedUsername(e.target.value)}
+                placeholder="ชื่อจริง.นามสกุล@semed.co.th" className={inputClass(false)}
+              />
+              <p className="text-2xs leading-relaxed text-muted-foreground">
+                (เป็นแค่ข้อเสนอ — ฝ่าย IT จะตรวจสอบชื่อซ้ำและกำหนดชื่อผู้ใช้งานจริงให้ตอนออกบัญชี ไม่จำเป็นต้องตรงกับที่ขอเป๊ะ)
+              </p>
+            </Field>
+          )}
 
-      <Field id="jobTitle" label="ตำแหน่ง">
-        <input id="jobTitle" value={jobTitle} onChange={(e) => setJobTitle(e.target.value)} className={inputClass(false)} />
-      </Field>
+          <Field id="systems" label={kind === "grant" ? "ระบบที่ต้องการขอสิทธิ์" : "ระบบที่ต้องการแก้ไข"} required error={errors.systems} group>
+            <div className="space-y-2">
+              {relevantSystems.map((s) => (
+                <label key={s.id} className="flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-xl border border-border bg-background/60 px-3.5 py-2.5 text-sm transition-colors hover:bg-muted/40">
+                  <input type="checkbox" checked={systemIds.has(s.id)} onChange={() => toggleSystem(s.id)} className="h-4 w-4 rounded border-border accent-sky" />
+                  <span className="text-foreground">{s.nameTh}</span>
+                </label>
+              ))}
+            </div>
+            {otherOption && systemIds.has(otherOption.id) && (
+              <input
+                value={otherText} onChange={(e) => setOtherText(e.target.value)}
+                placeholder="ระบุระบบอื่น ๆ" className={cn(inputClass(!!errors.otherText), "mt-2")}
+              />
+            )}
+          </Field>
 
-      <Field id="departmentId" label="แผนก" required error={errors.departmentId}>
-        <Select id="departmentId" aria-label="แผนก" aria-invalid={!!errors.departmentId} aria-describedby={errors.departmentId ? "departmentId-error" : undefined} value={departmentId} onChange={(e) => setDepartmentId(e.target.value)} className={inputClass(!!errors.departmentId)}>
-          <option value="">{DEPARTMENT_PLACEHOLDER}</option>
-          {departments.map((d) => <option key={d.id} value={String(d.id)}>{departmentLabel(d)}</option>)}
-        </Select>
-      </Field>
-
-      <Field id="nationalId" label="เลขบัตรประจำตัวประชาชน (ไม่บังคับ)" error={errors.nationalId}>
-        <input
-          id="nationalId" inputMode="numeric" maxLength={13}
-          value={nationalId} onChange={(e) => setNationalId(e.target.value.replace(/[^0-9]/g, ""))}
-          placeholder="เลข 13 หลัก" className={inputClass(!!errors.nationalId)}
-        />
-      </Field>
-
-      {kind === "grant" && (
-        <Field id="requestedUsername" label="ชื่อผู้ใช้งานที่ต้องการ (ไม่บังคับ)">
-          <input
-            id="requestedUsername" value={requestedUsername} onChange={(e) => setRequestedUsername(e.target.value)}
-            placeholder="ชื่อจริง.นามสกุล@semed.co.th" className={inputClass(false)}
-          />
-        </Field>
-      )}
-
-      <Field id="systems" label={kind === "grant" ? "ระบบที่ต้องการขอสิทธิ์" : "ระบบที่ต้องการแก้ไข"} required error={errors.systems} group>
-        <div className="space-y-2">
-          {relevantSystems.map((s) => (
-            <label key={s.id} className="flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-xl border border-border bg-background/60 px-3.5 py-2.5 text-sm transition-colors hover:bg-muted/40">
-              <input type="checkbox" checked={systemIds.has(s.id)} onChange={() => toggleSystem(s.id)} className="h-4 w-4 rounded border-border accent-sky" />
-              <span className="text-foreground">{s.nameTh}</span>
-            </label>
-          ))}
+          <Field
+            id="reason" required={kind === "modify"} error={errors.reason}
+            label={kind === "modify" ? "วัตถุประสงค์ของการแก้ไขสิทธิ์" : "เหตุผล / รายละเอียด (ไม่บังคับ)"}
+          >
+            <textarea id="reason" value={reason} onChange={(e) => setReason(e.target.value)} rows={3} className={inputClass(!!errors.reason)} />
+          </Field>
         </div>
-        {otherOption && systemIds.has(otherOption.id) && (
-          <input
-            value={otherText} onChange={(e) => setOtherText(e.target.value)}
-            placeholder="ระบุระบบอื่น ๆ" className={cn(inputClass(!!errors.otherText), "mt-2")}
-          />
-        )}
-      </Field>
+      </FormSection>
 
-      <Field
-        id="reason" required={kind === "modify"} error={errors.reason}
-        label={kind === "modify" ? "วัตถุประสงค์ของการแก้ไขสิทธิ์" : "เหตุผล / รายละเอียด (ไม่บังคับ)"}
-      >
-        <textarea id="reason" value={reason} onChange={(e) => setReason(e.target.value)} rows={3} className={inputClass(!!errors.reason)} />
-      </Field>
+      <FormSection title="ลายเซ็นผู้ขออนุมัติ">
+        <div id="signature" className="space-y-1.5">
+          {signature ? (
+            <div className="flex items-center gap-3 rounded-xl border border-primary/30 bg-primary/5 px-3 py-2.5">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={signature} alt="ลายเซ็นของคุณ" className="h-14 w-32 rounded-lg border border-border bg-white object-contain" />
+              <p className="flex-1 text-xs font-medium text-primary">เซ็นแล้ว</p>
+              <button type="button" onClick={() => setSignature(null)} className="text-xs font-medium text-muted-foreground underline-offset-2 hover:text-foreground hover:underline">เซ็นใหม่</button>
+            </div>
+          ) : (
+            <SignaturePad onSave={setSignature} />
+          )}
+          {errors.signature && <p role="alert" className="text-xs text-destructive">{errors.signature}</p>}
+        </div>
+      </FormSection>
 
       {submitError && (
         <div className="flex items-center gap-2 rounded-xl border border-destructive/25 bg-destructive/10 px-3.5 py-2.5">
@@ -305,6 +345,18 @@ export function AccessRequestForm({ departments, systemOptions }: { departments:
         {loading && <Loader2 className="h-4 w-4 animate-spin" />}{loading ? "กำลังส่ง…" : "ส่งคำขอ"}
       </button>
     </form>
+  );
+}
+
+/** กลุ่มฟิลด์ที่เกี่ยวข้องกัน — เดิมฟอร์มยาวเป็นคอลัมน์เดียวยาวสิบกว่าช่องไม่มีจุดพัก แบ่งเป็นหมวดให้อ่าน/
+ *  กรอกง่ายขึ้น (ผู้ใช้ขอ 2569-08-26) — ใช้เส้นคั่นบางๆ + หัวข้อสไตล์ .section-title ของระบบ ไม่ทำการ์ด
+ *  ซ้อนการ์ดเพราะฟอร์มทั้งก้อนอยู่ใน .surface ของ page.tsx อยู่แล้ว */
+function FormSection({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div className="space-y-4 border-t border-border pt-6 first:border-t-0 first:pt-0">
+      <h2 className="section-title font-manrope text-sm font-semibold text-foreground">{title}</h2>
+      {children}
+    </div>
   );
 }
 

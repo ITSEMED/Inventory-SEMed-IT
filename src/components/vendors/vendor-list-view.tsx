@@ -48,8 +48,8 @@ const accents = STAT_TILE_ACCENTS;
 
 /** ไอคอนร้านค้า — โลโก้ถ้ามี ไม่งั้น fallback เป็นไอคอนร้านทั่วไป ให้กวาดตาแยกร้านได้เร็วขึ้น
  *  (คำขอผู้ใช้ 2569-08-25: "เพิ่มไอคอนรูปของแต่ละเวนเดอร์ด้วยก็ดี จะได้ดูง่ายว่าร้านไหน") */
-function VendorLogo({ url, size = 8 }: { url: string | null; size?: 8 | 10 }) {
-  const dim = size === 10 ? "h-10 w-10" : "h-8 w-8";
+function VendorLogo({ url, size = 8 }: { url: string | null; size?: 8 | 10 | 12 }) {
+  const dim = size === 12 ? "h-12 w-12" : size === 10 ? "h-10 w-10" : "h-8 w-8";
   return (
     <div className={cn(dim, "flex shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-muted")}>
       {url
@@ -85,17 +85,19 @@ function VendorCardGrid({ rows, similarIds, mergeCandidates }: {
             <VendorAdminActions vendor={{ id: r.id, name: r.name, usage: r.usage }} allVendors={mergeCandidates} />
           </div>
           {/* การ์ดทั้งใบคลิ๊กได้ (Link จริง รองรับ Ctrl/Cmd/middle-click) — ปุ่ม "..." อยู่นอก Link
-              เป็น sibling แทนที่จะซ้อนอยู่ข้างใน กัน <button> ซ้อนใน <a> ซึ่งเป็น invalid HTML + a11y พัง */}
-          <Link href={`/vendors/${r.id}`} aria-label={`ผู้ขาย ${r.name}`} className="block space-y-2.5 p-4 pr-10">
+              เป็น sibling แทนที่จะซ้อนอยู่ข้างใน กัน <button> ซ้อนใน <a> ซึ่งเป็น invalid HTML + a11y พัง
+              pr-20 (เดิม pr-10) — VendorAdminActions ลอย absolute right-2 กว้างจริง ~74px (ปุ่ม 2 อัน
+              32px + gap + offset) pr-10=40px แคบไปทับป้ายสถานะที่ไหลไปชิดขวาเหมือนกันพอดี (บั๊กจริงที่ผู้ใช้แจ้ง) */}
+          <Link href={`/vendors/${r.id}`} aria-label={`ผู้ขาย ${r.name}`} className="block space-y-2.5 p-4 pr-20">
             <div className="flex items-start justify-between gap-2">
-              <div className="flex min-w-0 items-center gap-2.5">
-                <VendorLogo url={r.logoUrl} size={10} />
+              <div className="flex min-w-0 items-center gap-3">
+                <VendorLogo url={r.logoUrl} size={12} />
                 <div className="min-w-0">
                   <p className="font-mono text-2xs text-primary">V-{r.id}</p>
-                  <p className="truncate text-sm font-semibold text-foreground">{r.name}</p>
+                  <p className="truncate text-base font-semibold text-foreground">{r.name}</p>
                 </div>
               </div>
-              <VendorStatusBadge status={r.status} />
+              <VendorStatusBadge status={r.status} className="shrink-0" />
             </div>
             {similarIds.has(r.id) && (
               <span className="inline-flex items-center gap-1 rounded-md border border-warm/40 bg-warm/10 px-1.5 py-0.5 text-2xs font-medium text-warm">
@@ -138,14 +140,14 @@ export function VendorListView({ vendors, stats, expiring }: {
       key: "name", label: "รหัส / ชื่อ", fixed: true, sortable: true,
       sortValue: (r) => r.name, filterText: (r) => `${r.name} ${r.contact ?? ""} ${r.phone ?? ""}`,
       render: (r) => (
-        <div className="flex min-w-0 items-center gap-2">
-          <VendorLogo url={r.logoUrl} />
+        <div className="flex min-w-0 items-center gap-2.5">
+          <VendorLogo url={r.logoUrl} size={10} />
           <div className="min-w-0">
-            <p className="font-mono text-xs text-primary">V-{r.id}</p>
+            <p className="font-mono text-2xs text-primary">V-{r.id}</p>
             <Link
               href={`/vendors/${r.id}`}
               onClick={(e) => e.stopPropagation()}
-              className="block truncate text-xs font-medium text-foreground hover:text-primary hover:underline"
+              className="block truncate text-sm font-semibold text-foreground hover:text-primary hover:underline"
             >
               {r.name}
             </Link>
