@@ -20,33 +20,32 @@ export type AssetLinkSuggestion = {
   reason: string;
 };
 
+type DeviceSignal = { hostname: string; serialNo: string | null; baseboardSerial: string | null; loggedOnUser: string | null };
+type AssetCandidate = {
+  id: number; assetId: string; deviceName: string | null; serialNo: string | null;
+  assignedEmployee: { fullName: string } | null;
+};
+
+const CANDIDATE_SELECT = {
+  id: true,
+  assetId: true,
+  deviceName: true,
+  serialNo: true,
+  assignedEmployee: { select: { fullName: true } },
+} as const;
+
 /**
- * แนะนำ Asset ที่ "น่าจะใช่" เครื่องนี้ ให้คนกดยืนยันเอง — ไม่ผูกอัตโนมัติแล้ว (เปลี่ยนจากเดิมตอน grill
- * 2569-08-25 เพราะพบว่าทะเบียนเดิมแทบไม่มี serial บันทึกไว้ auto-link แบบ serial ตรงเป๊ะเลยใช้งานจริงไม่ได้)
+ * ให้คะแนนแบบ in-memory ล้วน (ไม่แตะ DB) — แยกออกมาจาก getLinkSuggestions เพื่อให้
+ * getBulkLinkSuggestions เอาไปใช้ซ้ำได้โดยไม่ต้อง query candidates ใหม่ทุกเครื่อง (ดูคอมเมนต์ที่นั่น)
  *
  * เรียงตามสัญญาณที่มี ความมั่นใจมากไปน้อย:
  * - high: serial (BIOS หรือ mainboard) ตรงกันเป๊ะ
  * - medium: ผู้ใช้ที่ล็อกอินอยู่ตรงกับผู้ใช้งานที่ผูกไว้ในทะเบียน (normalize แบบเดียวกับชื่อผู้จำหน่าย)
  * - low: ชื่อเครื่อง (hostname) คล้ายกับชื่อเครื่องในทะเบียน (normalize แล้วตรง หรือพิมพ์ผิดแค่ตัวเดียว)
  *
- * ตัดเครื่องที่ Asset ถูกผูกไปแล้ว (assetId unique) ออกเสมอ — คืนสูงสุด 5 รายการ
+ * คืนสูงสุด 5 รายการ
  */
-export async function getLinkSuggestions(
-  db: Db,
-  device: { hostname: string; serialNo: string | null; baseboardSerial: string | null; loggedOnUser: string | null }
-): Promise<AssetLinkSuggestion[]> {
-  const candidates = await db.asset.findMany({
-    where: { category: { code: "01" }, agentDevice: { is: null } },
-    select: {
-      id: true,
-      assetId: true,
-      deviceName: true,
-      serialNo: true,
-      assignedEmployee: { select: { fullName: true } },
-    },
-    take: 500, // ทะเบียน Computer ทั้งหมดไม่น่าเกินนี้ — เทียบใน memory เร็วกว่า query ซ้ำหลายรอบ
-  });
-
+function scoreCandidates(candidates: AssetCandidate[], device: DeviceSignal): AssetLinkSuggestion[] {
   const serials = [device.serialNo, device.baseboardSerial].filter((s): s is string => !!s);
   const hostKey = normalizeLoose(device.hostname);
   const userKey = device.loggedOnUser ? normalizeLoose(device.loggedOnUser.split("\\").pop() ?? device.loggedOnUser) : null;
@@ -76,6 +75,38 @@ export async function getLinkSuggestions(
 
   const rank = { high: 0, medium: 1, low: 2 };
   return suggestions.sort((x, y) => rank[x.confidence] - rank[y.confidence]).slice(0, 5);
+}
+
+/**
+ * แนะนำ Asset ที่ "น่าจะใช่" เครื่องนี้ ให้คนกดยืนยันเอง — ไม่ผูกอัตโนมัติแล้ว (เปลี่ยนจากเดิมตอน grill
+ * 2569-08-25 เพราะพบว่าทะเบียนเดิมแทบไม่มี serial บันทึกไว้ auto-link แบบ serial ตรงเป๊ะเลยใช้งานจริงไม่ได้)
+ *
+ * ใช้กับหน้าเชื่อมทีละเครื่อง (device-asset-link.tsx) — เครื่องเดียว ดึง candidates ทีเดียวพอ
+ * ถ้าจะให้คะแนนหลายเครื่องพร้อมกัน (หน้า bulk link) ใช้ getBulkLinkSuggestions แทน อย่าเรียกฟังก์ชันนี้
+ * ในลูป — จะดึง candidates (สูงสุด 500 แถว) ซ้ำทุกเครื่องโดยไม่จำเป็น ทั้งที่ผลลัพธ์เหมือนกันทุกครั้ง
+ */
+export async function getLinkSuggestions(db: Db, device: DeviceSignal): Promise<AssetLinkSuggestion[]> {
+  const candidates = await db.asset.findMany({
+    where: { category: { code: "01" }, agentDevice: { is: null } },
+    select: CANDIDATE_SELECT,
+    take: 500, // ทะเบียน Computer ทั้งหมดไม่น่าเกินนี้ — เทียบใน memory เร็วกว่า query ซ้ำหลายรอบ
+  });
+  return scoreCandidates(candidates, device);
+}
+
+/**
+ * เหมือน getLinkSuggestions แต่ให้คะแนนหลายเครื่องพร้อมกัน — ดึง candidates จาก DB "ครั้งเดียว" แล้ว
+ * ให้คะแนนในหน่วยความจำต่อเครื่อง (candidates ชุดเดียวกันทุกเครื่องอยู่แล้ว เพราะกรองแค่ "asset หมวด
+ * คอมพิวเตอร์ที่ยังไม่ผูก agent") ใช้กับหน้า bulk link (/agent-computers/link) ที่มีเครื่องรอผูกเป็นสิบ
+ * เป็นร้อยพร้อมกัน — เดิมเรียก getLinkSuggestions ในลูปทำให้ query candidates ซ้ำเท่าจำนวนเครื่อง
+ */
+export async function getBulkLinkSuggestions(db: Db, devices: DeviceSignal[]): Promise<AssetLinkSuggestion[][]> {
+  const candidates = await db.asset.findMany({
+    where: { category: { code: "01" }, agentDevice: { is: null } },
+    select: CANDIDATE_SELECT,
+    take: 500,
+  });
+  return devices.map((device) => scoreCandidates(candidates, device));
 }
 
 // ─── BOM sync — เติมชิ้นส่วนที่ agent เห็นจริงเข้า AssetComponent (BOM) ให้อัตโนมัติ ─────────────
