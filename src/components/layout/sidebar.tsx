@@ -183,6 +183,12 @@ export function Sidebar({ role, email, name, jobTitle, photoUrl }: { role?: User
   useEffect(() => {
     const saved = window.localStorage.getItem(RAIL_KEY);
     if (saved === "1") setRail(true);
+    // ยังไม่เคยตั้งค่าเอง (เข้าครั้งแรก) แล้วจออยู่ในช่วงแท็บเล็ต (768–1023px) — เดิม default ขยายเต็ม
+    // 16rem เสมอไม่ว่าจอกว้างแค่ไหน ทำให้แท็บเล็ตเหลือพื้นที่เนื้อหาแคบมาก เริ่มที่ rail ให้แทน
+    // ผู้ใช้ยังกดขยายเองได้ตามปกติ ค่านี้แค่เปลี่ยน default ครั้งแรกเท่านั้น
+    else if (saved === null && window.matchMedia("(min-width: 768px) and (max-width: 1023px)").matches) {
+      setRail(true);
+    }
   }, []);
   useEffect(() => {
     window.localStorage.setItem(RAIL_KEY, rail ? "1" : "0");

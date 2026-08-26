@@ -53,6 +53,18 @@ export function AccessRequestsTable({ rows }: { rows: AccessRequestRow[] }) {
       render: (r) => <Link href={`/access-requests/${r.id}`} className="font-mono text-xs hover:underline">{r.requestNo}</Link>,
     },
     {
+      // ย้ายมาไว้คอลัมน์ที่ 2 (เดิมอยู่หลัง แผนก) — บนมือถือตารางกว้างเกินจอต้องเลื่อนแนวนอน
+      // ไม่มี fade/indicator ให้เห็นว่ามีคอลัมน์ต่อ ผู้ใช้จึงมักไม่รู้ว่าต้องเลื่อนไปดู "สถานะ"
+      // ซึ่งเป็นข้อมูลที่สำคัญที่สุดของหน้านี้ (คนอนุมัติต้องเห็นก่อนอย่างอื่น) — ขยับมาให้เห็นได้
+      // โดยไม่ต้องเลื่อนเลย (ยืนยันด้วย screenshot มือถือจริง 390px)
+      key: "status", label: "สถานะ", sortable: true, sortValue: (r) => r.status,
+      render: (r) => (
+        <span className={`rounded-full px-2 py-0.5 text-2xs font-medium ${STATUS_CLASS[r.status]}`}>
+          {STATUS_TH[r.status]}{r.status === "pending" ? ` (${r.stepsDone}/${r.stepsTotal})` : ""}
+        </span>
+      ),
+    },
+    {
       key: "kind", label: "ประเภท", sortable: true, sortValue: (r) => r.kind, filterText: (r) => accessRequestKindLabel(r.kind),
       render: (r) => <span className="text-xs text-muted-foreground">{accessRequestKindLabel(r.kind)}</span>,
     },
@@ -63,14 +75,6 @@ export function AccessRequestsTable({ rows }: { rows: AccessRequestRow[] }) {
     {
       key: "departmentName", label: "แผนก", sortable: true, sortValue: (r) => r.departmentName ?? "", filterText: (r) => r.departmentName ?? "",
       render: (r) => <span className="text-xs text-muted-foreground">{r.departmentName ?? "-"}</span>,
-    },
-    {
-      key: "status", label: "สถานะ", sortable: true, sortValue: (r) => r.status,
-      render: (r) => (
-        <span className={`rounded-full px-2 py-0.5 text-2xs font-medium ${STATUS_CLASS[r.status]}`}>
-          {STATUS_TH[r.status]}{r.status === "pending" ? ` (${r.stepsDone}/${r.stepsTotal})` : ""}
-        </span>
-      ),
     },
     {
       key: "createdAt", label: "ยื่นเมื่อ", sortable: true, sortValue: (r) => new Date(r.createdAt).getTime(), className: "tabular-nums",

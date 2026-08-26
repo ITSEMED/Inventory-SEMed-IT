@@ -139,7 +139,9 @@ export function ProjectsGanttClient({ projects, yearCe, nowMs }: { projects: Gan
         {projects.length === 0 ? (
           <p className="py-10 text-center text-xs text-muted-foreground">ยังไม่มีโครงการในปีงบนี้</p>
         ) : (
-          <div className="overflow-x-auto rounded-xl border border-border">
+          <div className="overflow-x-auto rounded-xl border border-border scroll-fade-x-right">
+            {/* scroll-fade-x-right: บอกใบ้ว่าเลื่อนขวาดูเดือนอื่นได้ (เดิมล้นขอบเงียบ ๆ ไม่มีสัญญาณ —
+                ใช้ตัวเฟดขอบเดียวเพราะคอลัมน์ "โครงการ / กิจกรรม" ซ้ายสุด sticky ค้างอยู่กับที่เสมอ) */}
             {/* border-separate เพื่อให้เส้นขอบติดไปกับคอลัมน์ชื่อที่ sticky (ดูเหตุผลใน project-week-grid.tsx) */}
             <table className="w-max border-separate border-spacing-0 text-2xs">
               <thead className={cn(full && "sticky top-0 z-30")}>

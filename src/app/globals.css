@@ -663,6 +663,13 @@
     mask-image: linear-gradient(to right, transparent, black 14px, black calc(100% - 14px), transparent);
   }
 
+  /* เหมือน .scroll-fade-x แต่เฟดขอบขวาอย่างเดียว — ใช้กับตารางที่มีคอลัมน์ซ้าย sticky (เช่น Gantt)
+     เพราะคอลัมน์ซ้ายไม่เคยเลื่อนหาย เฟดฝั่งซ้ายด้วยจะจางทับคอลัมน์ที่ค้างอยู่กับที่แบบผิดความหมาย */
+  .scroll-fade-x-right {
+    -webkit-mask-image: linear-gradient(to right, black calc(100% - 14px), transparent);
+    mask-image: linear-gradient(to right, black calc(100% - 14px), transparent);
+  }
+
   /* แถบแจ้งเตือนด่วนเลื่อนอัตโนมัติ — เนื้อหาซ้ำกับส่วน "ต้องดำเนินการ" ด้านล่างได้ตั้งใจ
      (จุดประสงค์คือสแกนเห็นเร็วสุดตอนเปิดหน้า ไม่ใช่แหล่งข้อมูลใหม่) หยุดเลื่อนเมื่อ hover/focus ให้อ่านทัน */
   .marquee-wrap {

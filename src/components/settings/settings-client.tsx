@@ -40,10 +40,11 @@ type NamedItem = { id: number; name: string; sub?: string; code?: string; assetC
 function Tabs({ tabs, active, onChange }: { tabs: { k: string; l: string }[]; active: string; onChange: (k: string) => void }) {
   return (
     // แท็บมีได้ถึง 7 อัน — จอแคบล้นขอบขวาจนอ่านไม่ครบ ให้เลื่อนแนวนอนได้และห้ามบีบปุ่ม
-    <div className="flex gap-1.5 overflow-x-auto border-b border-border">
+    // scroll-fade-x บอกใบ้ด้วยภาพว่ายังเลื่อนต่อได้ (เดิมล้นขอบเงียบ ๆ ไม่มีสัญญาณอะไรเลย)
+    <div className="flex gap-1.5 overflow-x-auto border-b border-border scroll-fade-x" role="tablist" aria-label="แท็บตั้งค่าระบบ" tabIndex={0}>
       {tabs.map((t) => (
-        <button key={t.k} onClick={() => onChange(t.k)}
-          className={`shrink-0 whitespace-nowrap px-4 py-2 text-sm transition-all ${active === t.k ? "neb-tab-active" : "neb-tab"}`}>
+        <button key={t.k} role="tab" aria-selected={active === t.k} onClick={() => onChange(t.k)}
+          className={`flex min-h-11 shrink-0 items-center whitespace-nowrap px-4 py-2 text-sm transition-all ${active === t.k ? "neb-tab-active" : "neb-tab"}`}>
           {t.l}
         </button>
       ))}
@@ -120,6 +121,10 @@ function MergeTab({ items }: { items: NamedItem[] }) {
       </div>
       <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="ค้นหา..." className="max-w-xs" />
       <Card className="max-h-96 overflow-y-auto">
+        {/* จอแคบ (มือถือ): ปุ่มแก้ไข/รวม/ลบ 3 ปุ่มพร้อมข้อความกว้างเกินแถวเสมอ เดิมไม่มี overflow-x-auto
+            ที่นี่เลย ปุ่ม "ลบ" เลยโดนตัดพ้นขอบจอไปเงียบ ๆ กดไม่ถึง — ครอบด้วย scroll ได้ + ลดเหลือไอคอน
+            ล้วนบนจอแคบ (< sm) ตัดข้อความออกเพื่อให้ไม่ต้องเลื่อนเลยในเคสส่วนใหญ่ */}
+        <div className="overflow-x-auto scroll-fade-x">
         <table className="w-full text-sm">
           <tbody className="divide-y divide-border">
             {filtered.map((i) => (
@@ -129,14 +134,17 @@ function MergeTab({ items }: { items: NamedItem[] }) {
                   {i.name}{i.sub && <span className="ml-2 text-xs text-muted-foreground">{i.sub}</span>}
                 </td>
                 <td className="whitespace-nowrap px-4 py-2 text-right">
-                  <Button variant="ghost" size="sm" className="gap-1 text-xs" onClick={() => openEdit(i)}><Pencil className="h-3 w-3" /> แก้ไข</Button>
-                  <Button variant="ghost" size="sm" className="gap-1 text-xs" onClick={() => { setFrom(i); setToId(""); }}><Merge className="h-3 w-3" /> รวม</Button>
-                  <Button variant="ghost" size="sm" className="gap-1 text-xs text-destructive hover:text-destructive" onClick={() => setDel(i)}><Trash2 className="h-3 w-3" /> ลบ</Button>
+                  {/* ข้อความ hidden sm:inline ล้วน ๆ ไม่มี aria-label จะเหลือแค่ไอคอนไม่มีชื่อในสาย
+                      accessibility บนมือถือ (title ไม่ใช่ accessible name ที่เชื่อถือได้ทุก screen reader) */}
+                  <Button variant="ghost" size="sm" className="gap-1 text-xs" onClick={() => openEdit(i)} aria-label="แก้ไข"><Pencil className="h-3 w-3" /> <span className="hidden sm:inline">แก้ไข</span></Button>
+                  <Button variant="ghost" size="sm" className="gap-1 text-xs" onClick={() => { setFrom(i); setToId(""); }} aria-label="รวม"><Merge className="h-3 w-3" /> <span className="hidden sm:inline">รวม</span></Button>
+                  <Button variant="ghost" size="sm" className="gap-1 text-xs text-destructive hover:text-destructive" onClick={() => setDel(i)} aria-label="ลบ"><Trash2 className="h-3 w-3" /> <span className="hidden sm:inline">ลบ</span></Button>
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
+        </div>
       </Card>
 
       {/* เพิ่ม / แก้ไข แผนก */}
