@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { AlertCircle, CheckCircle2, Loader2, Copy, Check, Camera } from "lucide-react";
+import { AlertCircle, CheckCircle2, Loader2, Copy, Check, Camera, UserRound, ListChecks, PenLine } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Select } from "@/components/ui/select";
 import { formatTrackToken } from "@/lib/track-token";
@@ -106,6 +106,9 @@ export function AccessRequestForm({ departments, systemOptions, jobTitleOptions 
     if (Object.keys(v).length > 0) {
       const first = document.getElementById(Object.keys(v)[0]);
       first?.scrollIntoView({ behavior: "smooth", block: "center" });
+      // โฟกัสจริง ไม่ใช่แค่เลื่อนจอไปให้เห็น — คนใช้คีย์บอร์ด/screen reader ถึงจะรู้ว่าต้องแก้ช่องไหน
+      // (signature เป็นแค่ div ห่อ ไม่มี input ให้โฟกัสตรงๆ ข้ามไป ปล่อยให้ scrollIntoView พาไปเห็นพอ)
+      first?.focus?.({ preventScroll: true });
       return;
     }
     setLoading(true);
@@ -220,41 +223,43 @@ export function AccessRequestForm({ departments, systemOptions, jobTitleOptions 
     <form onSubmit={handleSubmit} className="space-y-7" noValidate>
       <input type="text" name="website" value={honeypot} onChange={(e) => setHoneypot(e.target.value)} className="absolute -left-[9999px] h-0 w-0 opacity-0" tabIndex={-1} autoComplete="off" aria-hidden />
 
-      <Field id="kind" label="ประเภทคำขอ" group>
-        <div className="grid grid-cols-2 gap-2">
-          {(["grant", "modify"] as const).map((k) => (
-            <button
-              key={k} type="button" onClick={() => { setKind(k); setSystemIds(new Set()); }}
-              className={cn(
-                "min-h-[44px] rounded-xl border px-3 py-2.5 text-sm font-medium transition-colors",
-                kind === k ? "border-sky/40 bg-sky/10 text-foreground" : "border-border bg-background/60 text-muted-foreground",
-              )}
-            >
-              {accessRequestKindLabel(k)}
-            </button>
-          ))}
-        </div>
-      </Field>
+      <div className="reveal-up" style={{ animationDelay: "0ms" }}>
+        <Field id="kind" label="ประเภทคำขอ" group>
+          <div className="grid grid-cols-2 gap-2">
+            {(["grant", "modify"] as const).map((k) => (
+              <button
+                key={k} type="button" onClick={() => { setKind(k); setSystemIds(new Set()); }}
+                className={cn(
+                  "min-h-[44px] rounded-xl border px-3 py-2.5 text-sm font-medium transition-colors",
+                  kind === k ? "border-sky/40 bg-sky/10 text-foreground" : "border-border bg-background/60 text-muted-foreground",
+                )}
+              >
+                {accessRequestKindLabel(k)}
+              </button>
+            ))}
+          </div>
+        </Field>
+      </div>
 
-      <FormSection title="ข้อมูลผู้ขอ">
+      <FormSection title="ข้อมูลผู้ขอ" icon={UserRound} delayMs={80}>
         <div className="grid grid-cols-1 gap-x-3 gap-y-5 sm:grid-cols-2">
           <Field id="firstName" label="คำนำหน้า / ชื่อ" required error={errors.firstName}>
             <div className="flex gap-2">
               <Select aria-label="คำนำหน้า" value={titlePrefix} onChange={(e) => setTitlePrefix(e.target.value)} className={cn(inputClass(false), "w-28 shrink-0")}>
                 {TITLE_PREFIXES.map((p) => <option key={p} value={p}>{p}</option>)}
               </Select>
-              <input id="firstName" value={firstName} onChange={(e) => setFirstName(e.target.value)} placeholder="ชื่อ" className={inputClass(!!errors.firstName)} />
+              <input id="firstName" autoComplete="given-name" value={firstName} onChange={(e) => setFirstName(e.target.value)} placeholder="ชื่อ" className={inputClass(!!errors.firstName)} />
             </div>
           </Field>
 
           <Field id="lastName" label="นามสกุล" required error={errors.lastName}>
-            <input id="lastName" value={lastName} onChange={(e) => setLastName(e.target.value)} className={inputClass(!!errors.lastName)} />
+            <input id="lastName" autoComplete="family-name" value={lastName} onChange={(e) => setLastName(e.target.value)} className={inputClass(!!errors.lastName)} />
           </Field>
 
           <Field id="jobTitle" label="ตำแหน่ง">
             {/* datalist = พิมพ์อิสระเหมือนเดิม แต่มีตัวเลือกจากตำแหน่งที่มีอยู่แล้วในระบบให้เลือกกันพิมพ์ผิด/
                 สะกดไม่ตรง — ไม่ล็อกเป็น dropdown บังคับ เพราะตำแหน่งใหม่จริงๆ ก็ยังต้องพิมพ์เพิ่มได้เสมอ */}
-            <input id="jobTitle" list="jobTitle-options" value={jobTitle} onChange={(e) => setJobTitle(e.target.value)} className={inputClass(false)} />
+            <input id="jobTitle" list="jobTitle-options" autoComplete="organization-title" value={jobTitle} onChange={(e) => setJobTitle(e.target.value)} className={inputClass(false)} />
             <datalist id="jobTitle-options">
               {jobTitleOptions.map((name) => <option key={name} value={name} />)}
             </datalist>
@@ -279,12 +284,12 @@ export function AccessRequestForm({ departments, systemOptions, jobTitleOptions 
         </div>
       </FormSection>
 
-      <FormSection title={kind === "grant" ? "รายละเอียดคำขอสิทธิ์" : "รายละเอียดการแก้ไขสิทธิ์"}>
+      <FormSection title={kind === "grant" ? "รายละเอียดคำขอสิทธิ์" : "รายละเอียดการแก้ไขสิทธิ์"} icon={ListChecks} delayMs={140}>
         <div className="space-y-5">
           {kind === "grant" && (
             <Field id="requestedUsername" label="ชื่อผู้ใช้งานที่ต้องการ (ไม่บังคับ)">
               <input
-                id="requestedUsername" value={requestedUsername} onChange={(e) => setRequestedUsername(e.target.value)}
+                id="requestedUsername" spellCheck={false} autoCapitalize="off" value={requestedUsername} onChange={(e) => setRequestedUsername(e.target.value)}
                 placeholder="ชื่อจริง.นามสกุล@semed.co.th" className={inputClass(false)}
               />
               <p className="text-2xs leading-relaxed text-muted-foreground">
@@ -294,19 +299,51 @@ export function AccessRequestForm({ departments, systemOptions, jobTitleOptions 
           )}
 
           <Field id="systems" label={kind === "grant" ? "ระบบที่ต้องการขอสิทธิ์" : "ระบบที่ต้องการแก้ไข"} required error={errors.systems} group>
-            <div className="space-y-2">
-              {relevantSystems.map((s) => (
-                <label key={s.id} className="flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-xl border border-border bg-background/60 px-3.5 py-2.5 text-sm transition-colors hover:bg-muted/40">
-                  <input type="checkbox" checked={systemIds.has(s.id)} onChange={() => toggleSystem(s.id)} className="h-4 w-4 rounded border-border accent-sky" />
-                  <span className="text-foreground">{s.nameTh}</span>
-                </label>
-              ))}
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {relevantSystems.map((s) => {
+                const checked = systemIds.has(s.id);
+                return (
+                  <label
+                    key={s.id}
+                    className={cn(
+                      "flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-xl border px-3.5 py-2.5 text-sm transition-colors",
+                      // input จริงเป็น sr-only (ซ่อนแค่ภาพ ยัง tab ถึงได้ปกติ) — ring โฟกัสของมันเลยมองไม่เห็น
+                      // ไปด้วย ใช้ has-[:focus-visible] ส่งมาโผล่ที่ label แทน (input เป็นลูก ไม่ใช่พี่น้อง
+                      // ของ label เลยใช้ peer ไม่ได้ ต้อง has() เท่านั้น) ไม่งั้นคนใช้คีย์บอร์ด tab มาแล้วไม่เห็น
+                      "has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-sky/50 has-[:focus-visible]:ring-offset-2 has-[:focus-visible]:ring-offset-background",
+                      checked ? "border-primary/40 bg-primary/10 text-foreground" : "border-border bg-background/60 text-muted-foreground hover:bg-muted/40",
+                    )}
+                  >
+                    <input type="checkbox" checked={checked} onChange={() => toggleSystem(s.id)} className="sr-only" />
+                    {/* rounded-[5px] ตายตัว ไม่ใช้ rounded-md — --radius ของธีมนี้ตั้งไว้ 1rem (กลมมาก
+                        ทั้งระบบโดยตั้งใจ) กล่อง 20px กับโค้งตาม token เลยกลมจนดูเหมือนปุ่ม radio (เลือกได้
+                        อันเดียว) ทั้งที่จริงเลือกได้หลายอัน (checkbox) ต้องคุมโค้งเองให้เป็นเหลี่ยมพอมองออก */}
+                    <span
+                      aria-hidden="true"
+                      className={cn(
+                        "flex h-5 w-5 shrink-0 items-center justify-center rounded-[5px] border transition-colors",
+                        checked ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background/60",
+                      )}
+                    >
+                      {checked && <Check className="h-3.5 w-3.5" />}
+                    </span>
+                    <span className={checked ? "text-foreground" : undefined}>{s.nameTh}</span>
+                  </label>
+                );
+              })}
             </div>
             {otherOption && systemIds.has(otherOption.id) && (
-              <input
-                value={otherText} onChange={(e) => setOtherText(e.target.value)}
-                placeholder="ระบุระบบอื่น ๆ" className={cn(inputClass(!!errors.otherText), "mt-2")}
-              />
+              <div className="mt-2 space-y-1">
+                {/* เดิมไม่มี id (โฟกัสไปหาตอน submit ไม่ได้ — document.getElementById คืน null เงียบๆ)
+                    และไม่เคยแสดงข้อความ error เลย มีแค่กรอบสีแดงจางๆ ให้เห็น (สื่อสถานะด้วยสีอย่างเดียว
+                    ขัด web-interface-guidelines) แก้ทั้งสองจุดพร้อมกัน 2569-08-26 */}
+                <input
+                  id="otherText" aria-invalid={!!errors.otherText} aria-describedby={errors.otherText ? "otherText-error" : undefined}
+                  value={otherText} onChange={(e) => setOtherText(e.target.value)}
+                  placeholder="ระบุระบบอื่น ๆ" className={inputClass(!!errors.otherText)}
+                />
+                {errors.otherText && <p id="otherText-error" role="alert" className="text-xs text-destructive">{errors.otherText}</p>}
+              </div>
             )}
           </Field>
 
@@ -319,7 +356,7 @@ export function AccessRequestForm({ departments, systemOptions, jobTitleOptions 
         </div>
       </FormSection>
 
-      <FormSection title="ลายเซ็นผู้ขออนุมัติ">
+      <FormSection title="ลายเซ็นผู้ขออนุมัติ" icon={PenLine} delayMs={200}>
         <div id="signature" className="space-y-1.5">
           {signature ? (
             <div className="flex items-center gap-3 rounded-xl border border-primary/30 bg-primary/5 px-3 py-2.5">
@@ -329,7 +366,16 @@ export function AccessRequestForm({ departments, systemOptions, jobTitleOptions 
               <button type="button" onClick={() => setSignature(null)} className="text-xs font-medium text-muted-foreground underline-offset-2 hover:text-foreground hover:underline">เซ็นใหม่</button>
             </div>
           ) : (
-            <SignaturePad onSave={setSignature} />
+            // กรอบรอบ SignaturePad — เดิมกระดาษขาวลอยอยู่กลางพื้นมืดดูแปลกแยกจากธีมทั้งหน้า มุมแบบ HUD
+            // (corner brackets) ทำให้กระดาษเหมือน "จุดที่ถูกไฟฉายส่อง" ตั้งใจให้เด่นแทนที่จะรู้สึกเป็นจุดพลาด
+            // — ตัว canvas เองยังคง bg-white ไว้เหมือนเดิม (จำเป็นสำหรับความถูกต้องตอนพิมพ์ลงกระดาษจริง)
+            <div className="relative">
+              <span aria-hidden="true" className="pointer-events-none absolute -left-1 -top-1 h-4 w-4 border-l-2 border-t-2 border-primary/50" />
+              <span aria-hidden="true" className="pointer-events-none absolute -right-1 -top-1 h-4 w-4 border-r-2 border-t-2 border-primary/50" />
+              <span aria-hidden="true" className="pointer-events-none absolute -bottom-1 -left-1 h-4 w-4 border-b-2 border-l-2 border-primary/50" />
+              <span aria-hidden="true" className="pointer-events-none absolute -bottom-1 -right-1 h-4 w-4 border-b-2 border-r-2 border-primary/50" />
+              <SignaturePad onSave={setSignature} />
+            </div>
           )}
           {errors.signature && <p role="alert" className="text-xs text-destructive">{errors.signature}</p>}
         </div>
@@ -351,10 +397,17 @@ export function AccessRequestForm({ departments, systemOptions, jobTitleOptions 
 /** กลุ่มฟิลด์ที่เกี่ยวข้องกัน — เดิมฟอร์มยาวเป็นคอลัมน์เดียวยาวสิบกว่าช่องไม่มีจุดพัก แบ่งเป็นหมวดให้อ่าน/
  *  กรอกง่ายขึ้น (ผู้ใช้ขอ 2569-08-26) — ใช้เส้นคั่นบางๆ + หัวข้อสไตล์ .section-title ของระบบ ไม่ทำการ์ด
  *  ซ้อนการ์ดเพราะฟอร์มทั้งก้อนอยู่ใน .surface ของ page.tsx อยู่แล้ว */
-function FormSection({ title, children }: { title: string; children: React.ReactNode }) {
+function FormSection({ title, icon: Icon, delayMs = 0, children }: {
+  title: string; icon: React.ComponentType<{ className?: string }>; delayMs?: number; children: React.ReactNode;
+}) {
   return (
-    <div className="space-y-4 border-t border-border pt-6 first:border-t-0 first:pt-0">
-      <h2 className="section-title font-manrope text-sm font-semibold text-foreground">{title}</h2>
+    <div className="reveal-up space-y-4 border-t border-border pt-6 first:border-t-0 first:pt-0" style={{ animationDelay: `${delayMs}ms` }}>
+      <h2 className="flex items-center gap-2 font-manrope text-sm font-semibold text-foreground">
+        <span aria-hidden="true" className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-primary/25 bg-primary/10 text-primary">
+          <Icon className="h-3.5 w-3.5" />
+        </span>
+        {title}
+      </h2>
       {children}
     </div>
   );
@@ -371,7 +424,11 @@ function Field({ id, label, required, error, group, children }: { id: string; la
   const errorEl = error && <p id={`${id}-error`} role="alert" className="text-xs text-destructive">{error}</p>;
   if (group) {
     return (
-      <fieldset className="space-y-1.5">
+      // id + tabIndex=-1 — เดิม fieldset กลุ่ม (kind/systems) ไม่มี id เลย ตอน submit แล้ว error ตกที่ช่อง
+      // นี้ document.getElementById(id) จึงคืน null เงียบๆ ทั้ง scrollIntoView และ focus ไม่ทำงานอะไรเลย
+      // (พบตอนตรวจตาม web-interface-guidelines 2569-08-26) tabIndex=-1 ทำให้ fieldset โฟกัสได้แม้ไม่มี
+      // input ให้โฟกัสตรงๆ (เช่น ตอนช่อง systems ว่างหมดยังไม่ได้ติ๊กอะไรเลย)
+      <fieldset id={id} tabIndex={-1} className="space-y-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-destructive/40 focus-visible:ring-offset-2 focus-visible:ring-offset-background rounded-xl">
         <legend className="text-sm font-medium tracking-tight text-foreground">{label} {required && <span className="text-destructive">*</span>}</legend>
         {children}
         {errorEl}

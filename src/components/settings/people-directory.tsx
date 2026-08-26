@@ -28,6 +28,7 @@ import {
 import { createUser, updateUser, deleteUser, setUserActive, setUserRole, resetUserPassword, grantUserFromEmployee } from "@/lib/actions/users";
 import { uploadEmployeePhoto, uploadUserPhoto, removeUserPhoto } from "@/lib/actions/media";
 import { returnAsset } from "@/lib/actions/assets";
+import { employeeDisplayName } from "@/lib/utils";
 import dynamic from "next/dynamic";
 // react-easy-crop หนักและใช้เฉพาะตอนผู้ใช้เลือกรูปจริง — โหลดตอนเปิดกล่องครอปเท่านั้น
 const CropDialog = dynamic(() => import("@/components/ui/crop-dialog").then((m) => m.CropDialog), { ssr: false });
@@ -426,10 +427,10 @@ function PersonCard({ m, kind, onOpen, onEdit, onRemove, onToggle }: { m: Person
 
       <div className="pointer-events-none absolute inset-x-0 bottom-0 px-[18px] pb-[18px]">
         <div className="flex items-center gap-[7px]">
-          <h3 className="m-0 overflow-hidden text-ellipsis whitespace-nowrap text-[19px] font-bold text-foreground" style={{ textShadow: "0 1px 12px hsl(var(--background)/.5)" }}>{m.name}</h3>
+          <h3 className="m-0 overflow-hidden text-ellipsis whitespace-nowrap text-[19px] font-bold text-foreground" style={{ textShadow: "0 1px 12px hsl(var(--background)/.5)" }}>{employeeDisplayName(m.name, m.nickname)}</h3>
           {m.isAdmin && <Verified />}
         </div>
-        <p className="mt-1 overflow-hidden text-ellipsis whitespace-nowrap text-[12.5px] text-muted-foreground">{m.subtitle || "—"}</p>
+        <p className="mt-1 line-clamp-2 text-[12.5px] text-muted-foreground">{m.subtitle || "—"}</p>
         {m.code && (
           <div className="mt-2 inline-flex items-center gap-[5px] rounded-full border border-primary/20 bg-background/50 px-[9px] py-[3px] backdrop-blur-sm">
             <Ic d="M3 4h18v16H3zM7 9h4M7 13h7M7 17h5" className="text-primary" w={11} sw={1.8} />
@@ -649,7 +650,7 @@ function ProfileDrawer({ m, kind, departments, editMode, jobTitles, teamOptions,
       {/* Name header */}
       <div className="px-[22px] pb-0.5 pt-[18px]">
         <div className="flex items-center gap-2">
-          <h2 className="m-0 text-[23px] font-bold text-foreground">{m.name}</h2>
+          <h2 className="m-0 text-[23px] font-bold text-foreground">{employeeDisplayName(m.name, m.nickname)}</h2>
           {m.isAdmin && <Verified size={19} />}
         </div>
         <div className="mt-[7px] flex flex-wrap items-center gap-[9px]">
