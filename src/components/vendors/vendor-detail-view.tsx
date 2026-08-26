@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useMemo, useRef, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { Pencil, FileSignature, Boxes, FilePlus, Search, ImagePlus, Trash2, Loader2, Store, LayoutGrid, Wrench } from "lucide-react";
 import { Card } from "@/components/ui/card";
@@ -16,7 +16,6 @@ import { Field } from "@/components/ui/field";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Pagination } from "@/components/ui/data-table";
-import { useUrlState } from "@/lib/use-url-state";
 import { CONTRACT_EXPIRY_WINDOW_DAYS } from "@/lib/utils/alert-throttle";
 import { StarRating } from "@/components/ui/star-rating";
 import { formatDate, formatCurrency } from "@/lib/utils";
@@ -208,14 +207,25 @@ export function VendorDetailView({
   avgTurnaroundAllVendors: number | null;
 }) {
   const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
   const [ratingPending, startRating] = useTransition();
   const [contractQuery, setContractQuery] = useState("");
 
-  // แท็บที่เปิดอยู่ต้องอยู่ใน URL — deep-link ไปแท็บเฉพาะได้ (เช่นแปะลิงก์ "สัญญา" ตรงๆ) และกด
-  // Back/Forward แล้วกลับไปแท็บที่เพิ่งดูอยู่ ไม่ใช่เด้งกลับ "ภาพรวม" เสมอ — หน้านี้ไม่ต้องห่อ Suspense
-  // เพราะ page.tsx เป็น dynamic = "force-dynamic" อยู่แล้ว (เหมือน requests-inbox.tsx)
-  const { params, set: setUrl } = useUrlState();
-  const activeTab = params.get("tab") ?? "overview";
+  // แท็บที่เปิดอยู่ต้องอยู่ใน URL — deep-link ไปแท็บเฉพาะได้ (เช่นแปะลิงก์ "สัญญา" ตรงๆ) โดยไม่ต้อง
+  // เปลี่ยนแท็บผ่าน router.push/replace ของ Next — หน้านี้เป็น dynamic = "force-dynamic" (page.tsx)
+  // ทุก navigation ของ router (แม้แค่เปลี่ยน query string) จะสั่งให้ Server Component ทั้งหน้ารันใหม่
+  // หมด (~10 query รวม full-table scan ของ asset/repair ticket + เซ็น signed URL ของไฟล์แนบทุกไฟล์)
+  // ทั้งที่ข้อมูลทุกแท็บโหลดมาเป็น props ครบอยู่แล้วตั้งแต่แรก ไม่ต้องขอใหม่ — ใช้ history.replaceState
+  // ตรงๆ แทน sync แค่ URL bar ไม่ยิง navigation จริง (เดิมสลับแท็บช้าเห็นได้ชัดเพราะรอ round-trip นี้)
+  const [activeTab, setActiveTab] = useState(() => searchParams.get("tab") ?? "overview");
+  function selectTab(tab: string) {
+    setActiveTab(tab);
+    const next = new URLSearchParams(searchParams.toString());
+    if (tab === "overview") next.delete("tab"); else next.set("tab", tab);
+    const qs = next.toString();
+    window.history.replaceState(null, "", qs ? `${pathname}?${qs}` : pathname);
+  }
 
   function setRating(v: number) {
     startRating(async () => {
@@ -295,7 +305,7 @@ export function VendorDetailView({
       {/* หน้านี้เคยเรียงทุกการ์ดลงคอลัมน์เดียวยาวเป็นหางว่าว (7-8 การ์ด + รายการยาว 2 ชุด) ผู้ใช้เลื่อนจอ
           ไม่จบ — แบ่งเป็นแท็บตามหมวดงานแทน (เหมือนหน้ารายละเอียดเครื่อง agent-computers) เหลือแค่
           "ภาพรวม" ที่เปิดมาเจอทันที ที่เหลือกดดูเป็นหมวดๆ ไป */}
-      <Tabs value={activeTab} onValueChange={(v) => setUrl({ tab: v === "overview" ? null : v }, "replace")}>
+      <Tabs value={activeTab} onValueChange={selectTab}>
         <TabsList className="flex-wrap">
           <TabsTrigger value="overview"><LayoutGrid className="h-3.5 w-3.5" aria-hidden /> ภาพรวม</TabsTrigger>
           <TabsTrigger value="contracts"><FileSignature className="h-3.5 w-3.5" aria-hidden /> สัญญา ({contracts.length})</TabsTrigger>

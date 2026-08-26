@@ -4,12 +4,14 @@ import { useState, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import Link from "next/link";
-import { Merge, Plus, Pencil, Trash2, ShieldCheck, DatabaseBackup, MapPin, MonitorSmartphone, ScrollText, UserCog, HardDrive, Ticket, Coins, Umbrella, FileSpreadsheet, QrCode, KeyRound } from "lucide-react";
+import { Merge, Plus, Pencil, Trash2, ShieldCheck, DatabaseBackup, MapPin, MonitorSmartphone, ScrollText, UserCog, HardDrive, Ticket, Coins, Umbrella, FileSpreadsheet, QrCode, KeyRound, Building2, PackageSearch, Crown } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { DataTable, type Column } from "@/components/ui/data-table";
+import { StatTile, STAT_TILE_ACCENTS } from "@/components/ui/stat-tile";
 import { mergeDepartments, createDepartment, renameDepartment, deleteDepartment } from "@/lib/actions/masterdata";
 import { backfillUserEmployees } from "@/lib/actions/users";
 import { useConfirm } from "@/components/ui/use-confirm";
@@ -76,14 +78,51 @@ function empToPerson(e: EmpCard): Person {
 
 function MergeTab({ items }: { items: NamedItem[] }) {
   const [pending, start] = useTransition();
-  const [q, setQ] = useState("");
   const [from, setFrom] = useState<NamedItem | null>(null);   // รวม (merge) — ต้นทาง
   const [toId, setToId] = useState("");
   const [edit, setEdit] = useState<NamedItem | null>(null);   // แก้ไข (null = ปิด)
   const [adding, setAdding] = useState(false);                // เพิ่มแผนก
   const [form, setForm] = useState({ name: "", code: "" });
   const [del, setDel] = useState<NamedItem | null>(null);     // ยืนยันลบ
-  const filtered = items.filter((i) => i.name.toLowerCase().includes(q.toLowerCase()) || (i.code ?? "").toLowerCase().includes(q.toLowerCase()));
+
+  // แผนกที่ไม่มีทั้งอุปกรณ์และคนผูกอยู่เลย — สัญญาณว่าอาจเป็นแผนกร้าง/ซ้ำที่ควรรวมหรือลบ
+  // (เกี่ยวโยงกับงานเก็บกวาดข้อมูลแผนกที่ทำมาแล้ว 62→25 แผนก — เดิมหน้านี้ไม่มีทางเห็นภาพรวมนี้เลย
+  // ต้องไล่นับเองทีละแถวในกล่อง max-h-96 ที่ scroll ซ่อนแถวส่วนใหญ่ไว้)
+  const emptyDepts = items.filter((i) => !(i.assetCount ?? 0) && !(i.employeeCount ?? 0));
+  const busiest = items.reduce<NamedItem | null>((top, i) => {
+    const score = (i.assetCount ?? 0) + (i.employeeCount ?? 0);
+    const topScore = top ? (top.assetCount ?? 0) + (top.employeeCount ?? 0) : -1;
+    return score > topScore ? i : top;
+  }, null);
+
+  const columns: Column<NamedItem>[] = [
+    {
+      key: "code", label: "รหัส", sortable: true, sortValue: (i) => i.code ?? "", filterText: (i) => i.code ?? "",
+      render: (i) => <span className="font-mono text-xs text-primary">{i.code || "-"}</span>,
+    },
+    {
+      key: "name", label: "ชื่อแผนก", sortable: true, sortValue: (i) => i.name, filterText: (i) => i.name,
+      render: (i) => <span className="text-sm">{i.name}</span>,
+    },
+    {
+      key: "assetCount", label: "อุปกรณ์", sortable: true, sortValue: (i) => i.assetCount ?? 0, className: "tabular-nums", thClassName: "text-right",
+      render: (i) => <span className="tabular-nums text-xs text-muted-foreground">{i.assetCount ?? 0} ชิ้น</span>,
+    },
+    {
+      key: "employeeCount", label: "พนักงาน", sortable: true, sortValue: (i) => i.employeeCount ?? 0, className: "tabular-nums", thClassName: "text-right",
+      render: (i) => <span className="tabular-nums text-xs text-muted-foreground">{i.employeeCount ?? 0} คน</span>,
+    },
+    {
+      key: "actions", label: "", fixed: true, thClassName: "text-right",
+      render: (i) => (
+        <div className="flex justify-end gap-1 whitespace-nowrap">
+          <Button variant="ghost" size="sm" className="gap-1 text-xs" onClick={() => openEdit(i)} aria-label="แก้ไข"><Pencil className="h-3 w-3" /> <span className="hidden sm:inline">แก้ไข</span></Button>
+          <Button variant="ghost" size="sm" className="gap-1 text-xs" onClick={() => { setFrom(i); setToId(""); }} aria-label="รวม"><Merge className="h-3 w-3" /> <span className="hidden sm:inline">รวม</span></Button>
+          <Button variant="ghost" size="sm" className="gap-1 text-xs text-destructive hover:text-destructive" onClick={() => setDel(i)} aria-label="ลบ"><Trash2 className="h-3 w-3" /> <span className="hidden sm:inline">ลบ</span></Button>
+        </div>
+      ),
+    },
+  ];
 
   const openAdd = () => { setForm({ name: "", code: "" }); setAdding(true); };
   const openEdit = (i: NamedItem) => { setForm({ name: i.name, code: i.code ?? "" }); setEdit(i); };
@@ -114,38 +153,39 @@ function MergeTab({ items }: { items: NamedItem[] }) {
   }
 
   return (
-    <div className="space-y-3">
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-xs text-muted-foreground">จัดการแผนก: เพิ่ม แก้ไข ลบ หรือรวมแผนกซ้ำ (การรวมจะย้ายอุปกรณ์/ประวัติทั้งหมดให้อัตโนมัติ)</p>
-        <Button size="sm" className="shrink-0 gap-1" onClick={openAdd}><Plus className="h-4 w-4" /> เพิ่มแผนก</Button>
+    <div className="space-y-4">
+      {/* การ์ดสรุป — เดิมหน้านี้มีแค่หัวข้อ + กล่องรายชื่อสูงจำกัด (max-h-96) ลอยอยู่บนพื้นที่ว่างเปล่า
+          ส่วนที่เหลือของจอ ใช้ <StatTile> ชุดเดียวกับหน้ายืม-คืน/คำขอสิทธิ์ (ธีมเดิม ไม่มีสี/เอฟเฟกต์ใหม่)
+          "แผนกว่าง" ช่วยสะดุดตาแผนกที่น่าจะเป็นตัวเก็บกวาดต่อ (งานรวมแผนกที่ทำมาแล้ว 62→25 แผนก) */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <StatTile label="แผนกทั้งหมด" value={`${items.length}`} sub="รายการในระบบ" icon={Building2} accent={STAT_TILE_ACCENTS.primary} />
+        <StatTile
+          label="แผนกว่าง"
+          value={`${emptyDepts.length}`}
+          sub={emptyDepts.length > 0 ? "ไม่มีคน/อุปกรณ์ผูกเลย — พิจารณารวม/ลบ" : "ไม่มีแผนกว่าง"}
+          icon={PackageSearch}
+          accent={emptyDepts.length > 0 ? STAT_TILE_ACCENTS.amber : STAT_TILE_ACCENTS.primary}
+        />
+        <StatTile
+          label="แผนกใหญ่ที่สุด"
+          value={busiest ? `${(busiest.assetCount ?? 0) + (busiest.employeeCount ?? 0)}` : "0"}
+          sub={busiest ? busiest.name : "-"}
+          icon={Crown}
+          accent={STAT_TILE_ACCENTS.violet}
+        />
       </div>
-      <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="ค้นหา..." className="max-w-xs" />
-      <Card className="max-h-96 overflow-y-auto">
-        {/* จอแคบ (มือถือ): ปุ่มแก้ไข/รวม/ลบ 3 ปุ่มพร้อมข้อความกว้างเกินแถวเสมอ เดิมไม่มี overflow-x-auto
-            ที่นี่เลย ปุ่ม "ลบ" เลยโดนตัดพ้นขอบจอไปเงียบ ๆ กดไม่ถึง — ครอบด้วย scroll ได้ + ลดเหลือไอคอน
-            ล้วนบนจอแคบ (< sm) ตัดข้อความออกเพื่อให้ไม่ต้องเลื่อนเลยในเคสส่วนใหญ่ */}
-        <div className="overflow-x-auto scroll-fade-x">
-        <table className="w-full text-sm">
-          <tbody className="divide-y divide-border">
-            {filtered.map((i) => (
-              <tr key={i.id} className="transition-colors hover:bg-primary/[0.05] hover:shadow-[inset_2px_0_0_0_hsl(var(--primary)/0.5)]">
-                <td className="px-4 py-2 text-xs">
-                  {i.code && <span className="mr-2 font-mono text-xs text-primary">{i.code}</span>}
-                  {i.name}{i.sub && <span className="ml-2 text-xs text-muted-foreground">{i.sub}</span>}
-                </td>
-                <td className="whitespace-nowrap px-4 py-2 text-right">
-                  {/* ข้อความ hidden sm:inline ล้วน ๆ ไม่มี aria-label จะเหลือแค่ไอคอนไม่มีชื่อในสาย
-                      accessibility บนมือถือ (title ไม่ใช่ accessible name ที่เชื่อถือได้ทุก screen reader) */}
-                  <Button variant="ghost" size="sm" className="gap-1 text-xs" onClick={() => openEdit(i)} aria-label="แก้ไข"><Pencil className="h-3 w-3" /> <span className="hidden sm:inline">แก้ไข</span></Button>
-                  <Button variant="ghost" size="sm" className="gap-1 text-xs" onClick={() => { setFrom(i); setToId(""); }} aria-label="รวม"><Merge className="h-3 w-3" /> <span className="hidden sm:inline">รวม</span></Button>
-                  <Button variant="ghost" size="sm" className="gap-1 text-xs text-destructive hover:text-destructive" onClick={() => setDel(i)} aria-label="ลบ"><Trash2 className="h-3 w-3" /> <span className="hidden sm:inline">ลบ</span></Button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        </div>
-      </Card>
+
+      <DataTable
+        data={items}
+        columns={columns}
+        getRowKey={(i) => i.id}
+        searchText={(i) => `${i.name} ${i.code ?? ""}`}
+        searchPlaceholder="ค้นหาชื่อ/รหัสแผนก..."
+        tableId="settings-departments"
+        emptyText="ไม่พบแผนกที่ค้นหา"
+        emptyIcon={<Building2 className="h-10 w-10 text-primary/35" />}
+        toolbar={<Button size="sm" className="h-9 gap-1" onClick={openAdd}><Plus className="h-4 w-4" /> เพิ่มแผนก</Button>}
+      />
 
       {/* เพิ่ม / แก้ไข แผนก */}
       <Dialog open={adding || !!edit} onOpenChange={(o) => { if (!pending) guardCloseDeptForm(o, (v) => { if (!v) closeForm(); }); }}>
