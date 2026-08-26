@@ -11,10 +11,14 @@ import { Avatar } from "@/components/ui/avatar";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { StepTracker, type StepItem } from "@/components/ui/step-tracker";
 import { EmployeeCombobox, type Emp } from "@/components/assets/employee-combobox";
+import { Select } from "@/components/ui/select";
+import { Field } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { TITLE_PREFIXES } from "@/lib/public-form-options";
 import { buildAccessSteps, accessRequestKindLabel } from "@/lib/access-request-flow";
 import {
   decideAccessStep, cancelAccessRequest, createRevokeFromGrant, revealAccessNationalId,
-  linkAccessRequestEmployee, softDeleteAccessRequest, getAccessRequestPulse,
+  linkAccessRequestEmployee, softDeleteAccessRequest, getAccessRequestPulse, updateAccessRequestName,
 } from "@/lib/actions/access-requests";
 import type { AccessRequestKind } from "@prisma/client";
 import { issueApprovalLink, revokeApprovalLink, type ApprovalTokenSummary } from "@/lib/actions/access-approval-links";
@@ -94,6 +98,11 @@ export function AccessRequestDetailView({ req, stepViews, canIssueLink, canProvi
   const [editingEmployee, setEditingEmployee] = useState(false);
   const [empPick, setEmpPick] = useState<Emp | null>(req.employee ? { id: req.employee.id, fullName: req.employee.fullName, department: null } : null);
   const [linkingEmployee, setLinkingEmployee] = useState(false);
+  const [editingName, setEditingName] = useState(false);
+  const [namePrefix, setNamePrefix] = useState(req.titlePrefix ?? "นาย");
+  const [nameFirst, setNameFirst] = useState(req.firstName);
+  const [nameLast, setNameLast] = useState(req.lastName);
+  const [savingName, setSavingName] = useState(false);
   const [revokingLinkId, setRevokingLinkId] = useState<number | null>(null);
   const [nowMs, setNowMs] = useState<number | null>(null);
   const { confirm, dialog } = useConfirm();
@@ -240,6 +249,17 @@ export function AccessRequestDetailView({ req, stepViews, canIssueLink, canProvi
     });
   }
 
+  function handleSaveName() {
+    if (!nameFirst.trim() || !nameLast.trim()) { toast.error("กรอกชื่อและนามสกุล"); return; }
+    setSavingName(true);
+    start(async () => {
+      const r = await updateAccessRequestName({ requestId: req.id, titlePrefix: namePrefix, firstName: nameFirst, lastName: nameLast });
+      if (r.ok) { toast.success("แก้ไขชื่อผู้ขอแล้ว"); setEditingName(false); router.refresh(); }
+      else toast.error(r.error ?? "แก้ไขไม่สำเร็จ");
+      setSavingName(false);
+    });
+  }
+
   function handleRevokeLink(tokenId: number) {
     setRevokingLinkId(tokenId);
     start(async () => {
@@ -299,16 +319,54 @@ export function AccessRequestDetailView({ req, stepViews, canIssueLink, canProvi
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-4">
+        <div className="flex flex-wrap items-start gap-4">
           <Avatar name={fullName} size={56} className={accent.avatar} />
           <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <p className="text-lg font-semibold text-foreground">{fullName || "-"}</p>
-              <span className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-2xs font-medium ${STATUS_CLASS[req.status]}`}>
-                <span className="h-1.5 w-1.5 rounded-full bg-current" />{STATUS_TH[req.status]}
-              </span>
-            </div>
-            {metaLine && <p className="mt-0.5 text-sm text-muted-foreground">{metaLine}</p>}
+            {editingName ? (
+              <div className="space-y-2">
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-[6rem_minmax(0,1fr)_minmax(0,1fr)]">
+                  <Field label="คำนำหน้า">
+                    <Select id="editNamePrefix" aria-label="คำนำหน้า" value={namePrefix} onChange={(e) => setNamePrefix(e.target.value)}>
+                      {TITLE_PREFIXES.map((p) => <option key={p} value={p}>{p}</option>)}
+                    </Select>
+                  </Field>
+                  <Field label="ชื่อ">
+                    <Input id="editNameFirst" value={nameFirst} onChange={(e) => setNameFirst(e.target.value)} />
+                  </Field>
+                  <Field label="นามสกุล">
+                    <Input id="editNameLast" value={nameLast} onChange={(e) => setNameLast(e.target.value)} />
+                  </Field>
+                </div>
+                <div className="flex gap-2">
+                  <Button size="sm" onClick={handleSaveName} loading={savingName} disabled={pending && !savingName}>บันทึก</Button>
+                  <Button
+                    size="sm" variant="outline" disabled={savingName}
+                    onClick={() => { setEditingName(false); setNamePrefix(req.titlePrefix ?? "นาย"); setNameFirst(req.firstName); setNameLast(req.lastName); }}
+                  >
+                    ยกเลิก
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <>
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="text-lg font-semibold text-foreground">{fullName || "-"}</p>
+                  <span className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-2xs font-medium ${STATUS_CLASS[req.status]}`}>
+                    <span className="h-1.5 w-1.5 rounded-full bg-current" />{STATUS_TH[req.status]}
+                  </span>
+                  {canIssueLink && (
+                    <button
+                      type="button" onClick={() => setEditingName(true)}
+                      aria-label="แก้ไขชื่อ-นามสกุลผู้ขอ"
+                      className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
+                {metaLine && <p className="mt-0.5 text-sm text-muted-foreground">{metaLine}</p>}
+              </>
+            )}
           </div>
         </div>
 

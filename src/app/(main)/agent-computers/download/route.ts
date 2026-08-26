@@ -41,7 +41,7 @@ export async function GET(request: NextRequest) {
     status: 200,
     headers: {
       "Content-Type": "application/zip",
-      "Content-Disposition": 'attachment; filename="agent-computers-installer.zip"',
+      "Content-Disposition": `attachment; filename="agent-computers-installer-v${AGENT_CURRENT_VERSION}.zip"`,
       "Cache-Control": "no-store",
     },
   });

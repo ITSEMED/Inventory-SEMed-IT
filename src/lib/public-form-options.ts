@@ -7,6 +7,10 @@
 export type DepartmentOption = { id: number; code: string; name: string };
 export type EmployeeOption = { id: number; fullName: string; department: string | null };
 
+/** คำนำหน้าชื่อของฟอร์มขอสิทธิ์ระบบ — เดิมประกาศซ้ำในทั้งฟอร์มสาธารณะและหน้าแก้ไขของแอดมิน
+ *  (แก้ชื่อ-นามสกุลหลังยื่นคำขอ) ย้ายมาไว้ที่เดียวกันกันหลุด sync */
+export const TITLE_PREFIXES = ["นาย", "นาง", "นางสาว"] as const;
+
 /**
  * ป้ายแผนกที่ต้องใช้ตรงกันทุก dropdown — เอาแค่ชื่อแผนก ไม่โชว์รหัสนำหน้า (ผู้ใช้แจ้ง 2569-08-26
  * ว่ารหัสแผนก เช่น "50xx —" ที่เคยโชว์นำหน้าชื่อดูรกและไม่มีความหมายกับผู้กรอกฟอร์ม)

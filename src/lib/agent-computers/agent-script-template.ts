@@ -6,7 +6,7 @@ export type AgentScriptConfig = {
 
 /** เวอร์ชันปัจจุบันของ agent — ใช้ทั้งตอน generate สคริปต์ใหม่และตอนตอบ heartbeat/full-scan
  *  ว่ามีเวอร์ชันใหม่กว่าไหม (สำหรับ self-update และการ์ด "agent เวอร์ชันเก่า" บน dashboard) */
-export const AGENT_CURRENT_VERSION = "1.4.0";
+export const AGENT_CURRENT_VERSION = "1.5.0";
 
 /** ชื่อไฟล์ .ps1 ที่ install.bat คาดว่าจะอยู่โฟลเดอร์เดียวกัน — ต้อง sync กับชื่อไฟล์ตอน zip */
 export const AGENT_SCRIPT_FILENAME = "agent-computers-install.ps1";
@@ -90,6 +90,7 @@ $DataDir       = "C:\\ProgramData\\AgentComputers"
 $DeviceIdFile  = Join-Path $DataDir "device-uid.txt"
 $DeviceSecretFile = Join-Path $DataDir "device-secret.txt"
 $LogFile       = Join-Path $DataDir "agent.log"
+$VersionFile   = Join-Path $DataDir "version.txt"
 $ScriptPath    = Join-Path $DataDir "${AGENT_SCRIPT_FILENAME}"
 $UninstallKey  = "HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\SEMedAgentComputers"
 $IconPngPath   = Join-Path $DataDir "logo.png"
@@ -122,6 +123,21 @@ function Write-AgentLog([string]$Message) {
     if (-not (Test-Path $DataDir)) { New-Item -ItemType Directory -Path $DataDir -Force | Out-Null }
     $line = "[{0}] {1}" -f (Get-Date -Format "yyyy-MM-dd HH:mm:ss"), $Message
     Add-Content -Path $LogFile -Value $line -ErrorAction SilentlyContinue
+  } catch {}
+}
+
+# Human-readable version marker in the install folder - so IT staff can check which version is
+# running just by opening C:\ProgramData\AgentComputers, without reading the .ps1 or the website.
+# Written on every run (heartbeat/fullscan/install) so it always reflects whichever script version
+# is currently executing, including right after a self-update.
+function Write-VersionFile([string]$Action) {
+  try {
+    if (-not (Test-Path $DataDir)) { New-Item -ItemType Directory -Path $DataDir -Force | Out-Null }
+    $lines = @(
+      "Agent Computers version: $AgentVersion",
+      "Last run: $(Get-Date -Format "yyyy-MM-dd HH:mm:ss") ($Action)"
+    )
+    Set-Content -Path $VersionFile -Value $lines
   } catch {}
 }
 
@@ -811,8 +827,8 @@ function Uninstall-Agent {
 
 try {
   if ($Uninstall) { Uninstall-Agent; exit 0 }
-  if ($Install) { Install-Agent; exit 0 }
-  if ($Mode -eq "fullscan") { Send-FullScan } else { Send-Heartbeat }
+  if ($Install) { Write-VersionFile "install"; Install-Agent; exit 0 }
+  if ($Mode -eq "fullscan") { Write-VersionFile "fullscan"; Send-FullScan } else { Write-VersionFile "heartbeat"; Send-Heartbeat }
 } catch {
   Write-Host "ERROR: $($_.Exception.Message)"
   Write-AgentLog "ERROR: $($_.Exception.Message)"

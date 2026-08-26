@@ -53,6 +53,35 @@ export async function linkAccessRequestEmployee(requestId: number, employeeId: n
   }
 }
 
+/** แก้ชื่อ-นามสกุลผู้ขอหลังยื่นคำขอแล้ว — ฟอร์มสาธารณะเป็นช่องพิมพ์อิสระ พิมพ์ผิดได้ (เช่น สะกดชื่อ-
+ *  นามสกุลผิด) และก่อนหน้านี้ระบบไม่มีทางแก้เลยนอกจากยกเลิก+ยื่นใหม่ — "ผูกพนักงาน" (linkAccessRequestEmployee
+ *  ด้านบน) ไม่ช่วยเรื่องนี้ เพราะแค่ผูกไว้ track "คนออกแล้วสิทธิ์ยังไม่ปิด" ไม่ได้แก้ชื่อที่แสดง/พิมพ์บนใบ
+ *  จริง (accessFormFields ดึง req.firstName/lastName ตรงๆ เสมอ ไม่แตะ employee ที่ผูกไว้) */
+export async function updateAccessRequestName(input: {
+  requestId: number;
+  titlePrefix: string;
+  firstName: string;
+  lastName: string;
+}): Promise<ActionResult> {
+  try {
+    const op = await requireCap("access:write");
+    const firstName = input.firstName.trim();
+    const lastName = input.lastName.trim();
+    const titlePrefix = input.titlePrefix.trim();
+    if (!firstName || !lastName) return { ok: false, error: "กรอกชื่อและนามสกุล" };
+    const req = await prisma.accessRequest.findUnique({ where: { id: input.requestId }, select: { titlePrefix: true, firstName: true, lastName: true } });
+    if (!req) return { ok: false, error: "ไม่พบคำขอ" };
+    const before = `${req.titlePrefix ?? ""} ${req.firstName} ${req.lastName}`.trim();
+    const after = `${titlePrefix} ${firstName} ${lastName}`.trim();
+    await prisma.accessRequest.update({ where: { id: input.requestId }, data: { titlePrefix: titlePrefix || null, firstName, lastName } });
+    await auditReq(input.requestId, "update", `แก้ไขชื่อผู้ขอ: "${before}" → "${after}"`, op.email);
+    revalidate();
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
 /** ล็อกอินแล้วกดอนุมัติ/ไม่อนุมัติขั้นของตัวเอง — ทางเดียวที่ HR/IT (มีบัญชี) ใช้ ส่วนหัวหน้า/MD
  *  ที่ไม่มีบัญชีใช้ decideByToken() แทน (Phase 4) */
 export async function decideAccessStep(input: {

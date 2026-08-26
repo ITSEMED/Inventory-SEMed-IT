@@ -261,28 +261,62 @@ export async function returnComponentFromRepair(input: {
       if (wasAlreadyOut) {
         // ไม่ทำอะไรกับ BOM
       } else if (input.outcome === "replaced") {
-        const created = await tx.assetComponent.create({
-          data: {
-            assetId: old.assetId,
-            componentType: old.componentType,
-            // ไม่ระบุ = ถือว่าเป็นรุ่นเดิม (เคลมมักได้รุ่นเดียวกัน) แต่ S/N ต้องกรอกใหม่เสมอ
-            brand: input.replacement?.brand?.trim() || old.brand,
-            model: input.replacement?.model?.trim() || old.model,
-            serialNo: input.replacement?.serialNo?.trim() || null,
-            spec: input.replacement?.spec?.trim() || old.spec,
-            purchaseDate: old.purchaseDate,          // วันที่ซื้อของเดิม — ของแทนไม่ได้ซื้อใหม่
-            warrantyEnd: input.replacement?.warrantyEnd ? parseDateInput(input.replacement.warrantyEnd) : null,
-            warrantyAdvice: input.replacement?.warrantyAdvice?.trim() || null,
-            price: input.replacement?.price ?? null,
-            vendorId: old.vendorId,
-            installedDate: returned,
-            notes: `มาแทน ${[old.brand, old.model].filter(Boolean).join(" ")}${old.serialNo ? ` (S/N ${old.serialNo})` : ""} จากใบ ${ticket.ticketNo}`,
-          },
-        });
-        newComponentId = created.id;
+        const replacementSerial = input.replacement?.serialNo?.trim() || null;
+        const replaceNote = `มาแทน ${[old.brand, old.model].filter(Boolean).join(" ")}${old.serialNo ? ` (S/N ${old.serialNo})` : ""} จากใบ ${ticket.ticketNo}`;
+        // เครื่องแบบมี agent สแกนวันละครั้งอาจเห็น serial ของแทนก่อนที่คนจะมารับคืนใบนี้เสียอีก
+        // (ผู้ใช้แจ้งจริง 2569-08-26) — sync อัตโนมัติจะเพิ่มแถวใหม่ไปแล้วตั้งแต่ก่อนกดปุ่มนี้ ถ้าสร้างแถวใหม่
+        // ซ้อนอีกจะได้ของแทนซ้ำ 2 แถวในเครื่องเดียว จึงต้องเช็คก่อนว่ามีแถว active ที่ serial ตรงกับที่กรอกอยู่แล้วไหม
+        // (ต้องยังไม่ใช่ตัวเก่าที่กำลังจะปิด — serial คนละตัวกันโดยธรรมชาติของการเปลี่ยนอยู่แล้ว)
+        const existingSynced = replacementSerial
+          ? await tx.assetComponent.findFirst({
+              where: { assetId: old.assetId, componentType: old.componentType, status: "active", serialNo: replacementSerial, id: { not: old.id } },
+            })
+          : null;
+
+        let newId: number;
+        if (existingSynced) {
+          // ใช้แถวที่ agent เพิ่มไปแล้วต่อ แทนสร้างซ้ำ — อัปเดตให้ตรงกับที่กรอกในใบซ่อม (ถ้ากรอกมา) และปะ
+          // หมายเหตุอ้างอิงใบซ่อมนี้ให้ด้วย (แถวเดิมมีแค่โน้ตทั่วไปจาก sync "เพิ่มอัตโนมัติจากข้อมูล Agent Computers")
+          const updated = await tx.assetComponent.update({
+            where: { id: existingSynced.id },
+            data: {
+              brand: input.replacement?.brand?.trim() || existingSynced.brand,
+              model: input.replacement?.model?.trim() || existingSynced.model,
+              spec: input.replacement?.spec?.trim() || existingSynced.spec,
+              warrantyEnd: input.replacement?.warrantyEnd ? parseDateInput(input.replacement.warrantyEnd) : existingSynced.warrantyEnd,
+              warrantyAdvice: input.replacement?.warrantyAdvice?.trim() || existingSynced.warrantyAdvice,
+              price: input.replacement?.price ?? existingSynced.price,
+              vendorId: existingSynced.vendorId ?? old.vendorId,
+              installedDate: returned,
+              notes: replaceNote,
+            },
+          });
+          newId = updated.id;
+        } else {
+          const created = await tx.assetComponent.create({
+            data: {
+              assetId: old.assetId,
+              componentType: old.componentType,
+              // ไม่ระบุ = ถือว่าเป็นรุ่นเดิม (เคลมมักได้รุ่นเดียวกัน) แต่ S/N ต้องกรอกใหม่เสมอ
+              brand: input.replacement?.brand?.trim() || old.brand,
+              model: input.replacement?.model?.trim() || old.model,
+              serialNo: replacementSerial,
+              spec: input.replacement?.spec?.trim() || old.spec,
+              purchaseDate: old.purchaseDate,          // วันที่ซื้อของเดิม — ของแทนไม่ได้ซื้อใหม่
+              warrantyEnd: input.replacement?.warrantyEnd ? parseDateInput(input.replacement.warrantyEnd) : null,
+              warrantyAdvice: input.replacement?.warrantyAdvice?.trim() || null,
+              price: input.replacement?.price ?? null,
+              vendorId: old.vendorId,
+              installedDate: returned,
+              notes: replaceNote,
+            },
+          });
+          newId = created.id;
+        }
+        newComponentId = newId;
         await tx.assetComponent.update({
           where: { id: old.id },
-          data: { status: "removed", removedDate: returned, replacedById: created.id },
+          data: { status: "removed", removedDate: returned, replacedById: newId },
         });
       } else if (input.outcome === "unrepairable") {
         await tx.assetComponent.update({

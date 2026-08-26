@@ -6,14 +6,12 @@ import { cn } from "@/lib/utils";
 import { Select } from "@/components/ui/select";
 import { formatTrackToken } from "@/lib/track-token";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
-import { departmentLabel, DEPARTMENT_PLACEHOLDER, type DepartmentOption } from "@/lib/public-form-options";
+import { departmentLabel, DEPARTMENT_PLACEHOLDER, TITLE_PREFIXES, type DepartmentOption } from "@/lib/public-form-options";
 import { accessRequestKindLabel } from "@/lib/access-request-flow";
 import { SignaturePad } from "@/components/repairs/signature-pad";
 import type { AccessRequestKind } from "@prisma/client";
 
 type SystemOption = { id: number; nameTh: string; isOther: boolean; forGrant: boolean; forModify: boolean };
-
-const TITLE_PREFIXES = ["นาย", "นาง", "นางสาว"] as const;
 /** เก็บเฉพาะข้อความ กันข้อมูลหายถ้าแท็บถูกระบบปฏิบัติการ reclaim ระหว่างออกไปทำงานอื่นกลางคัน */
 const DRAFT_KEY = "access-request-draft-v1";
 
@@ -92,6 +90,8 @@ export function AccessRequestForm({ departments, systemOptions, jobTitleOptions 
     }
     if (otherOption && systemIds.has(otherOption.id) && !otherText.trim()) next.otherText = "กรุณาระบุชื่อระบบอื่น ๆ";
     if (kind === "modify" && !reason.trim()) next.reason = "กรุณาระบุวัตถุประสงค์ของการแก้ไขสิทธิ์";
+    // บังคับเสมอตอน kind="grant" (เดิมไม่บังคับ) — ผู้ใช้ขอ 2569-08-26 — ใบแก้ไขสิทธิ์ไม่มีช่องนี้เลยอยู่แล้ว
+    if (kind === "grant" && !requestedUsername.trim()) next.requestedUsername = "กรุณาระบุชื่อผู้ใช้งานที่ต้องการ";
     // บังคับเสมอ (เดิมไม่บังคับ) — ผู้ใช้ขอ 2569-08-26
     const digits = nationalId.replace(/[^0-9]/g, "");
     if (digits.length !== 13) next.nationalId = "กรุณาระบุเลขบัตรประชาชนให้ครบ 13 หลัก";
@@ -242,58 +242,64 @@ export function AccessRequestForm({ departments, systemOptions, jobTitleOptions 
       </div>
 
       <FormSection title="ข้อมูลผู้ขอ" icon={UserRound} delayMs={80}>
-        <div className="grid grid-cols-1 gap-x-3 gap-y-5 sm:grid-cols-2">
-          <Field id="firstName" label="คำนำหน้า / ชื่อ" required error={errors.firstName}>
-            <div className="flex gap-2">
-              <Select aria-label="คำนำหน้า" value={titlePrefix} onChange={(e) => setTitlePrefix(e.target.value)} className={cn(inputClass(false), "w-28 shrink-0")}>
+        <div className="space-y-5">
+          {/* เดิม "คำนำหน้า" ซ่อนอยู่ในคอลัมน์เดียวกับ "ชื่อ" (แบ่งพื้นที่กันเอง) ทำให้กล่อง "ชื่อ" แคบกว่า
+              "นามสกุล" อย่างเห็นได้ชัดทั้งที่ควรกว้างเท่ากัน (ผู้ใช้ทักว่าไม่สมมาตร 2569-08-26) — แยกคำนำหน้า
+              เป็นคอลัมน์แคบของตัวเองต่างหาก แล้วให้ชื่อ/นามสกุลเป็น 2 คอลัมน์กว้างเท่ากันจริงๆ */}
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-[7rem_minmax(0,1fr)_minmax(0,1fr)]">
+            <Field id="titlePrefix" label="คำนำหน้า">
+              <Select aria-label="คำนำหน้า" value={titlePrefix} onChange={(e) => setTitlePrefix(e.target.value)} className={inputClass(false)}>
                 {TITLE_PREFIXES.map((p) => <option key={p} value={p}>{p}</option>)}
               </Select>
-              <input id="firstName" autoComplete="given-name" value={firstName} onChange={(e) => setFirstName(e.target.value)} placeholder="ชื่อ" className={inputClass(!!errors.firstName)} />
-            </div>
-          </Field>
-
-          <Field id="lastName" label="นามสกุล" required error={errors.lastName}>
-            <input id="lastName" autoComplete="family-name" value={lastName} onChange={(e) => setLastName(e.target.value)} className={inputClass(!!errors.lastName)} />
-          </Field>
-
-          <Field id="jobTitle" label="ตำแหน่ง">
-            {/* datalist = พิมพ์อิสระเหมือนเดิม แต่มีตัวเลือกจากตำแหน่งที่มีอยู่แล้วในระบบให้เลือกกันพิมพ์ผิด/
-                สะกดไม่ตรง — ไม่ล็อกเป็น dropdown บังคับ เพราะตำแหน่งใหม่จริงๆ ก็ยังต้องพิมพ์เพิ่มได้เสมอ */}
-            <input id="jobTitle" list="jobTitle-options" autoComplete="organization-title" value={jobTitle} onChange={(e) => setJobTitle(e.target.value)} className={inputClass(false)} />
-            <datalist id="jobTitle-options">
-              {jobTitleOptions.map((name) => <option key={name} value={name} />)}
-            </datalist>
-          </Field>
-
-          <Field id="departmentId" label="แผนก" required error={errors.departmentId}>
-            <Select id="departmentId" aria-label="แผนก" aria-invalid={!!errors.departmentId} aria-describedby={errors.departmentId ? "departmentId-error" : undefined} value={departmentId} onChange={(e) => setDepartmentId(e.target.value)} className={inputClass(!!errors.departmentId)}>
-              <option value="">{DEPARTMENT_PLACEHOLDER}</option>
-              {departments.map((d) => <option key={d.id} value={String(d.id)}>{departmentLabel(d)}</option>)}
-            </Select>
-          </Field>
-
-          <div className="sm:col-span-2">
-            <Field id="nationalId" label="เลขบัตรประจำตัวประชาชน" required error={errors.nationalId}>
-              <input
-                id="nationalId" inputMode="numeric" maxLength={13}
-                value={nationalId} onChange={(e) => setNationalId(e.target.value.replace(/[^0-9]/g, ""))}
-                placeholder="เลข 13 หลัก" className={cn(inputClass(!!errors.nationalId), "sm:max-w-xs")}
-              />
+            </Field>
+            <Field id="firstName" label="ชื่อ" required error={errors.firstName}>
+              <input id="firstName" autoComplete="given-name" value={firstName} onChange={(e) => setFirstName(e.target.value)} className={inputClass(!!errors.firstName)} />
+            </Field>
+            <Field id="lastName" label="นามสกุล" required error={errors.lastName}>
+              <input id="lastName" autoComplete="family-name" value={lastName} onChange={(e) => setLastName(e.target.value)} className={inputClass(!!errors.lastName)} />
             </Field>
           </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <Field id="jobTitle" label="ตำแหน่ง">
+              {/* datalist = พิมพ์อิสระเหมือนเดิม แต่มีตัวเลือกจากตำแหน่งที่มีอยู่แล้วในระบบให้เลือกกันพิมพ์ผิด/
+                  สะกดไม่ตรง — ไม่ล็อกเป็น dropdown บังคับ เพราะตำแหน่งใหม่จริงๆ ก็ยังต้องพิมพ์เพิ่มได้เสมอ */}
+              <input id="jobTitle" list="jobTitle-options" autoComplete="organization-title" value={jobTitle} onChange={(e) => setJobTitle(e.target.value)} className={inputClass(false)} />
+              <datalist id="jobTitle-options">
+                {jobTitleOptions.map((name) => <option key={name} value={name} />)}
+              </datalist>
+            </Field>
+
+            <Field id="departmentId" label="แผนก" required error={errors.departmentId}>
+              <Select id="departmentId" aria-label="แผนก" aria-invalid={!!errors.departmentId} aria-describedby={errors.departmentId ? "departmentId-error" : undefined} value={departmentId} onChange={(e) => setDepartmentId(e.target.value)} className={inputClass(!!errors.departmentId)}>
+                <option value="">{DEPARTMENT_PLACEHOLDER}</option>
+                {departments.map((d) => <option key={d.id} value={String(d.id)}>{departmentLabel(d)}</option>)}
+              </Select>
+            </Field>
+          </div>
+
+          {/* เดิมจำกัด max-w-xs ให้ช่องนี้แคบกว่าคอลัมน์ที่มันครอบอยู่ เหลือพื้นที่ว่างข้างๆ ดูเหมือนวางผิดที่
+              — เอาออก ให้เต็มความกว้างเหมือนช่องอื่นในหมวดนี้ */}
+          <Field id="nationalId" label="เลขบัตรประจำตัวประชาชน" required error={errors.nationalId}>
+            <input
+              id="nationalId" inputMode="numeric" maxLength={13}
+              value={nationalId} onChange={(e) => setNationalId(e.target.value.replace(/[^0-9]/g, ""))}
+              placeholder="เลข 13 หลัก" className={inputClass(!!errors.nationalId)}
+            />
+          </Field>
         </div>
       </FormSection>
 
       <FormSection title={kind === "grant" ? "รายละเอียดคำขอสิทธิ์" : "รายละเอียดการแก้ไขสิทธิ์"} icon={ListChecks} delayMs={140}>
         <div className="space-y-5">
           {kind === "grant" && (
-            <Field id="requestedUsername" label="ชื่อผู้ใช้งานที่ต้องการ (ไม่บังคับ)">
+            <Field id="requestedUsername" label="ชื่อผู้ใช้งานที่ต้องการ" required error={errors.requestedUsername}>
               <input
                 id="requestedUsername" spellCheck={false} autoCapitalize="off" value={requestedUsername} onChange={(e) => setRequestedUsername(e.target.value)}
-                placeholder="ชื่อจริง.นามสกุล@semed.co.th" className={inputClass(false)}
+                placeholder="ชื่อจริง.นามสกุล@semed.co.th" className={inputClass(!!errors.requestedUsername)}
               />
               <p className="text-2xs leading-relaxed text-muted-foreground">
-                (เป็นแค่ข้อเสนอ — ฝ่าย IT จะตรวจสอบชื่อซ้ำและกำหนดชื่อผู้ใช้งานจริงให้ตอนออกบัญชี ไม่จำเป็นต้องตรงกับที่ขอเป๊ะ)
+                (ชื่อจริงภาษาอังกฤษตามด้วย . และนามสกุลภาษาอังกฤษ @semed.co.th — ตัวอย่าง somchai.jaidee@semed.co.th)
               </p>
             </Field>
           )}

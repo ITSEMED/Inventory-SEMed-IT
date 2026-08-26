@@ -5,6 +5,7 @@ import { AgentSubnav } from "@/components/layout/module-subnavs";
 import { requireCap } from "@/lib/actions/_session";
 import { getAgentDevices } from "@/lib/agent-computers-query";
 import { AgentDeviceListTable } from "@/components/agent-computers/agent-device-list-table";
+import { AGENT_CURRENT_VERSION } from "@/lib/agent-computers/agent-script-template";
 
 export default async function AgentComputersDevicesPage() {
   await requireCap("agent:read");
@@ -15,9 +16,12 @@ export default async function AgentComputersDevicesPage() {
     <PageShell subnav={<AgentSubnav />} title="รายการเครื่อง" subtitle={`Agent Computers · ทั้งหมด ${rows.length} เครื่อง · ออนไลน์ ${online} เครื่อง`}>
       <div className="flex flex-col gap-2 rounded-xl border border-border bg-card p-4 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
         <p>
+          Agent เวอร์ชันล่าสุด: <code className="rounded bg-primary/10 px-1.5 py-0.5 font-semibold text-primary">{AGENT_CURRENT_VERSION}</code> —
           แตกไฟล์ .zip ที่ดาวน์โหลดแล้วดับเบิลคลิก <code className="rounded bg-muted px-1">install.bat</code> —
           จะขอสิทธิ์ Administrator (UAC) แล้วติดตั้งให้อัตโนมัติ. ก่อนรันต้องเพิ่ม Sangfor AV exclusion
           ให้ไฟล์ทั้งสองก่อน (WMI query + สร้าง Scheduled Task + ยิง HTTPS ออก อาจถูก EDR ดักจับพฤติกรรม)
+          <br />เครื่องที่ลงแล้วจะอัปเดตตัวเองอัตโนมัติทุก heartbeat ไม่ต้องดาวน์โหลดใหม่ — เช็คเวอร์ชันที่ลงอยู่จริง
+          ได้จากหน้ารายละเอียดเครื่องแต่ละเครื่อง หรือเปิดไฟล์ <code className="rounded bg-muted px-1">C:\ProgramData\AgentComputers\version.txt</code> บนเครื่องนั้นโดยตรง
         </p>
         {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- นี่คือลิงก์ไปโหลดไฟล์ .zip
             จาก route handler ไม่ใช่หน้าเว็บ ต้องเป็น <a> จริงให้เบราว์เซอร์เปิดกล่อง "บันทึกเป็น" ปกติ

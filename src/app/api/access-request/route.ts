@@ -62,6 +62,8 @@ export async function POST(request: NextRequest) {
     // บังคับเสมอ (เดิมไม่บังคับ) — ผู้ใช้ขอ 2569-08-26 ให้เป็นข้อมูลจำเป็นของฟอร์มนี้
     if (!body.nationalId || !/^\d{13}$/.test(body.nationalId.replace(/[^0-9]/g, ""))) errors.push("กรุณาระบุเลขบัตรประชาชนให้ครบ 13 หลัก");
     if (kind === "modify" && !body.reason?.trim()) errors.push("กรุณาระบุวัตถุประสงค์ของการแก้ไขสิทธิ์");
+    // บังคับเสมอตอน kind="grant" (เดิมไม่บังคับ) — ผู้ใช้ขอ 2569-08-26
+    if (kind === "grant" && !body.requestedUsername?.trim()) errors.push("กรุณาระบุชื่อผู้ใช้งานที่ต้องการ");
     if (errors.length > 0) {
       return NextResponse.json({ success: false, error: errors.join(", ") }, { status: 400 });
     }
