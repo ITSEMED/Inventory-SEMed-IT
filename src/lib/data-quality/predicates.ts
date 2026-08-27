@@ -21,7 +21,7 @@ export function dateProblems(a: {
   return out;
 }
 
-const normSerial = (s: string | null) => (s ?? "").trim().toLowerCase();
+export const normSerial = (s: string | null | undefined) => (s ?? "").trim().toLowerCase();
 
 /** จับ serial ที่ซ้ำข้าม asset (ไม่นับ null/ว่าง; ไม่สนตัวพิมพ์/ช่องว่างหัวท้าย) */
 export function findDuplicateSerials(

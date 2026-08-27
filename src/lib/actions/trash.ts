@@ -162,6 +162,8 @@ async function restoreAssetSnapshot(snapshotId: number, email: string | null): P
         loanAccessories: (a.loanAccessories as string[]) ?? [],
         remark: (a.remark as string | null) ?? null,
         screenSize: (a.screenSize as string | null) ?? null,
+        color: (a.color as string | null) ?? null,
+        labelAttached: (a.labelAttached as boolean) ?? false,
         imageUrl: (a.imageUrl as string | null) ?? null,
         customData: (a.customData as Record<string, string> | null) ?? undefined,
         // จงใจไม่กู้คืน: assignedTo/parentAssetId/floorRoomId/pmPublicToken — guard ยืนยันแล้วว่าว่างอยู่

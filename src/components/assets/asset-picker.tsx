@@ -1,11 +1,20 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { Loader2 } from "lucide-react";
+import { Loader2, ScanLine } from "lucide-react";
+import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
-import { searchAssetsAny } from "@/lib/actions/lookups";
+import { searchAssetsAny, resolveScanToAssetHit } from "@/lib/actions/lookups";
+
+// dynamic เพราะ html5-qrcode (~250KB) อยู่หลังนี้ — AssetPicker mount ในหลายจุดรวมทั้งซ้ำหลายแถวในหน้า
+// รายการ (เช่น OpenRepairDialog ใน /repairs) ไม่อยาก bundle เข้าไปเลยทั้งที่ไม่เคยกดสแกน
+// (เดียวกับที่ทำไว้กับ BarcodeCaptureField ใน src/components/stock/new-stock-item.tsx)
+const AssetScanBody = dynamic(() => import("./asset-picker-scan").then((m) => m.AssetScanBody), { ssr: false });
 
 export type AssetHit = {
   id: number;
@@ -23,10 +32,16 @@ const VIRTUALIZE_THRESHOLD = 30;
 const ROW_HEIGHT = 52;
 
 /**
- * ช่องค้นหา+เลือกอุปกรณ์ ใช้ร่วมกัน 4 จุด (แจ้งชำรุด/นัด PM/รับของเก่าตอนเบิกทดแทน/แปลงคำร้องซ่อมเป็นใบซ่อม)
- * เดิมแต่ละจุด copy fetch+list logic ของตัวเอง และ searchAssetsAny ตัดผลลัพธ์ที่ take:25 เสมอ
- * โดยไม่มีสัญญาณให้ผู้ใช้รู้ — โหมด browse (categoryId + ไม่พิมพ์ query) จึงต้องขอ limit สูงกว่ามาก
- * แล้ว virtualize รายการแทน เพราะปัดข้อมูลออกไม่ได้ (ผู้ใช้ต้องเห็น "ทั้งหมด" ได้จริงตามที่ label สัญญา)
+ * ช่องค้นหา+เลือกอุปกรณ์ ใช้ร่วมกัน 5 จุด (แจ้งชำรุด/นัด PM/รับของเก่าตอนเบิกทดแทน/แปลงคำร้องซ่อมเป็น
+ * ใบซ่อม/เปิดใบงานซ่อม) เดิมแต่ละจุด copy fetch+list logic ของตัวเอง และ searchAssetsAny ตัดผลลัพธ์ที่
+ * take:25 เสมอโดยไม่มีสัญญาณให้ผู้ใช้รู้ — โหมด browse (categoryId + ไม่พิมพ์ query) จึงต้องขอ limit
+ * สูงกว่ามากแล้ว virtualize รายการแทน เพราะปัดข้อมูลออกไม่ได้ (ผู้ใช้ต้องเห็น "ทั้งหมด" ได้จริงตามที่
+ * label สัญญา)
+ *
+ * มีปุ่มสแกนกล้อง (ทุกจุดโดยดีฟอลต์ ไม่มี prop ปิด) สแกนเจอตรงกับเงื่อนไข categoryId/includeInactive
+ * ที่ตั้งไว้ -> เลือกให้ทันทีไม่ต้องกดยืนยันซ้ำ, ไม่เจอ/ผิดเงื่อนไข -> เตือนแล้วสแกนต่อได้เลย ไม่ปิดกล้อง
+ * เหตุผลทั้งหมด (ทำไมย้าย OpenRepairDialog มาใช้ตัวนี้ด้วย, ทำไม AssetHit ไม่ยัดฟิลด์เฉพาะฟอร์มใดฟอร์ม
+ * หนึ่งเข้ามา) ดู docs/adr/0008-asset-picker-owns-search-and-scan.md
  */
 export function AssetPicker({
   categoryId,
@@ -55,7 +70,34 @@ export function AssetPicker({
   const [results, setResults] = useState<AssetHit[]>([]);
   const [loading, setLoading] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
+  const [scanOpen, setScanOpen] = useState(false);
   const canBrowseEmpty = browseWhenEmpty && !!categoryId;
+
+  // ใช้ร่วมกันทั้งกล้อง (handleScan) และปืนยิงบาร์โค้ดจริง (handleKeyDown Enter ด้านล่าง) — ปืนยิงจำลอง
+  // ตัวเองเป็นคีย์บอร์ด พิมพ์รหัสใส่ช่องค้นหานี้ตรงๆ แล้วส่ง Enter ปิดท้าย ไม่ได้ผ่านกล้อง/dialog เลย
+  // เจอตรงกันไม่ติดเงื่อนไข (categoryId/includeInactive) -> เลือกให้ทันที
+  // ติดเงื่อนไข -> เตือน (บอกเหตุผลที่ list ธรรมดาบอกไม่ได้ เพราะ list ก็กรองแบบเดียวกันจนว่างเปล่าอยู่แล้ว)
+  // ไม่เจอเลย -> silentNotFound เลือกได้ว่าจะเตือนไหม (กล้องไม่มี list ให้ดู ต้องเตือน แต่ Enter ในช่องพิมพ์
+  // มี list "ไม่พบอุปกรณ์" ให้เห็นอยู่แล้ว เตือนซ้ำจะรำคาญเปล่าๆ) — docs/adr/0008-asset-picker-owns-search-and-scan.md
+  async function resolveAndPick(text: string, opts?: { silentNotFound?: boolean }): Promise<boolean> {
+    const res = await resolveScanToAssetHit(text, { categoryId, includeInactive });
+    if (res.status === "found") {
+      onPick(res.asset);
+      return true;
+    }
+    if (res.status === "excluded") {
+      toast.error(res.reason === "category" ? "อุปกรณ์นี้ไม่ใช่หมวดที่กำลังค้นหา" : "อุปกรณ์นี้ปลดระวางแล้ว ไม่แสดงในรายการนี้");
+    } else if (!opts?.silentNotFound) {
+      toast.error(`ไม่พบอุปกรณ์สำหรับ "${text}"`);
+    }
+    return false;
+  }
+
+  async function handleScan(text: string): Promise<boolean> {
+    const picked = await resolveAndPick(text);
+    if (picked) setScanOpen(false);
+    return picked;
+  }
 
   useEffect(() => {
     const term = query.trim();
@@ -87,10 +129,17 @@ export function AssetPicker({
   });
 
   function handleKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
+    if (e.key === "Enter" && activeIndex < 0) {
+      // ไม่มีแถวไหนถูกเลือกด้วยลูกศรไว้ — เข้าทางนี้เมื่อพิมพ์เอง+Enter เฉยๆ (เช็คแล้วไม่เจอ ก็แค่เงียบ
+      // เพราะ list ด้านล่างโชว์ "ไม่พบอุปกรณ์" อยู่แล้ว) หรือปืนยิงบาร์โค้ดพิมพ์รหัสเต็มใส่มาแล้วส่ง Enter ทันที
+      const text = query.trim();
+      if (text) { e.preventDefault(); resolveAndPick(text, { silentNotFound: true }); }
+      return;
+    }
     if (results.length === 0) return;
     if (e.key === "ArrowDown") { e.preventDefault(); setActiveIndex((i) => (i + 1) % results.length); }
     else if (e.key === "ArrowUp") { e.preventDefault(); setActiveIndex((i) => (i <= 0 ? results.length - 1 : i - 1)); }
-    else if (e.key === "Enter" && activeIndex >= 0) { e.preventDefault(); onPick(results[activeIndex]); }
+    else if (e.key === "Enter") { e.preventDefault(); onPick(results[activeIndex]); }
   }
 
   const showList = query.trim().length >= minQueryLength || canBrowseEmpty;
@@ -98,17 +147,31 @@ export function AssetPicker({
 
   return (
     <div className={className}>
-      <Input
-        role="combobox"
-        aria-expanded={showList}
-        aria-autocomplete="list"
-        aria-activedescendant={activeIndex >= 0 ? `asset-picker-option-${activeIndex}` : undefined}
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-        onKeyDown={handleKeyDown}
-        placeholder={placeholder}
-        autoFocus={autoFocus}
-      />
+      <div className="flex gap-1.5">
+        <Input
+          role="combobox"
+          aria-expanded={showList}
+          aria-autocomplete="list"
+          aria-activedescendant={activeIndex >= 0 ? `asset-picker-option-${activeIndex}` : undefined}
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={handleKeyDown}
+          placeholder={placeholder}
+          autoFocus={autoFocus}
+        />
+        <Button type="button" variant="outline" size="icon" className="h-11 w-11 shrink-0 sm:h-9 sm:w-9" title="สแกนด้วยกล้อง" aria-label="สแกนบาร์โค้ดค้นหาอุปกรณ์ด้วยกล้อง" onClick={() => setScanOpen(true)}>
+          <ScanLine className="h-4 w-4" />
+        </Button>
+      </div>
+      <Dialog open={scanOpen} onOpenChange={setScanOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>สแกนบาร์โค้ดค้นหาอุปกรณ์</DialogTitle>
+            <DialogDescription>เล็งกล้องไปที่บาร์โค้ดบนสติ๊กเกอร์อุปกรณ์</DialogDescription>
+          </DialogHeader>
+          {scanOpen && <AssetScanBody onDecode={handleScan} />}
+        </DialogContent>
+      </Dialog>
       {showList && (
         <div ref={listRef} className="mt-1 max-h-56 overflow-y-auto rounded-xl border border-border">
           {loading && (

@@ -9,6 +9,7 @@ import { encrypt } from "@/lib/crypto";
 import { computeNextAssetId } from "@/lib/asset-id";
 import { parseDateInput } from "@/lib/utils";
 import { validateAndCleanCustomData } from "@/lib/assets/custom-data";
+import { normSerial } from "@/lib/data-quality/predicates";
 import { validateBaseRequired, resolveBaseFieldConfig, type ResolvedFieldConfig } from "./field-defs";
 import { listCustomFields, type CustomFieldRow } from "./custom-fields";
 import { isLatestLiveMovement, assetStateFromMovement, latestLiveAfterRemoval, MOVEMENT_CORRECTION_WARNING } from "@/lib/movement-correction";
@@ -431,10 +432,26 @@ export type AssetCreateData = {
   /** เลข Advice/เคลมประกันของร้าน — บางร้านออกเลขอ้างอิงประกันของตัวเอง แยกจาก S/N */
   warrantyAdvice?: string | null;
   screenSize?: string | null;
+  color?: string | null;
+  labelAttached?: boolean;
   acquisitionSource?: "purchase" | "from_stock" | "donation" | "transfer" | null; // วิธีได้มา (default purchase)
   deviceType?: string | null; // ชนิดคอมพิวเตอร์ (PC/Notebook/AIO/Mini PC/SERVER)
   customData?: Record<string, string> | null;
 };
+
+/** หา asset ที่ใช้เลข S/N เดียวกันอยู่แล้ว (ไม่สนตัวพิมพ์/ช่องว่างหัวท้าย เหมือน findDuplicateSerials
+ * ของ data-quality audit) — เช็คเฉพาะ active/spare (ตามสโคปเดียวกับ audit rule "duplicate-serial")
+ * เพราะเครื่อง retired/lost อาจมีการนำ S/N มาใช้ซ้ำจริงๆ (เช่นอะไหล่ถอดย้าย) ไม่ใช่ความผิดพลาดเสมอไป */
+async function findActiveSerialClash(serialNo: string | null | undefined, excludeAssetId?: string): Promise<string | null> {
+  const key = normSerial(serialNo ?? null);
+  if (!key) return null;
+  const rows = await prisma.asset.findMany({
+    where: { status: { in: ["active", "spare"] }, serialNo: { not: null } },
+    select: { assetId: true, serialNo: true },
+  });
+  const clash = rows.find((r) => normSerial(r.serialNo) === key && r.assetId !== excludeAssetId);
+  return clash?.assetId ?? null;
+}
 
 /** fallback เดิม (ก่อนมี dropdown เลือกสาขาตรงๆ) — ใช้เฉพาะตอนผู้เรียกไม่ได้ส่ง siteId มาเอง
  * (เช่น procurement-requests.ts ที่ยังไม่ได้ผูก dropdown)
@@ -471,6 +488,8 @@ async function insertAssetTx(
       purchasePrice: d.purchasePrice ?? null, vendorId,
       status: d.status ?? "spare", remark: d.remark || null,
       screenSize: d.screenSize || null,
+      color: d.color || null,
+      labelAttached: d.labelAttached ?? false,
       acquisitionSource: d.acquisitionSource ?? "purchase", // default: ซื้อ
       customData,
     },
@@ -512,6 +531,8 @@ export async function createAsset(input: {
     ]);
     if (!cf.ok) return { ok: false, error: cf.error };
     if (!rb.ok) return { ok: false, error: rb.error };
+    const serialClash = await findActiveSerialClash(d.serialNo);
+    if (serialClash) return { ok: false, error: `เลข S/N "${d.serialNo?.trim()}" ซ้ำกับอุปกรณ์ ${serialClash} ที่ใช้งานอยู่แล้ว` };
     // vendor (อาจ create แถวใหม่) กับ site (อ่านอย่างเดียว) ไม่ขึ้นต่อกันเลย — ต้องรอผ่าน validation
     // ก่อนเท่านั้น (ไม่งั้นสร้าง vendor ทิ้งขยะไว้ถ้า validate ล้มเหลวทีหลัง) แต่พอผ่านแล้วยิงคู่ขนานได้
     const [vendorId, resolvedSiteId] = await Promise.all([
@@ -588,6 +609,20 @@ export async function createAssetsBulk(input: {
       const rb = await validateBaseRequired(input.categoryCode, d as Record<string, unknown>);
       if (!rb.ok) return { ok: false, error: `${assetId}: ${rb.error}` };
       prepared.push({ assetId, d, customData: cf.data });
+    }
+
+    // S/N ซ้ำกันเองในชุดที่กำลังเพิ่ม (ไม่นับช่องว่าง) — เจอก่อนค่อยเช็คกับฐานข้อมูล
+    const serialSeen = new Map<string, string>(); // normSerial → assetId แรกที่เจอ
+    for (const p of prepared) {
+      const key = normSerial(p.d.serialNo);
+      if (!key) continue;
+      const first = serialSeen.get(key);
+      if (first) return { ok: false, error: `เลข S/N "${p.d.serialNo?.trim()}" ซ้ำกันเองในรายการนี้ (${first}, ${p.assetId})` };
+      serialSeen.set(key, p.assetId);
+    }
+    for (const p of prepared) {
+      const serialClash = await findActiveSerialClash(p.d.serialNo);
+      if (serialClash) return { ok: false, error: `${p.assetId}: เลข S/N "${p.d.serialNo?.trim()}" ซ้ำกับอุปกรณ์ ${serialClash} ที่ใช้งานอยู่แล้ว` };
     }
 
     let vendorId: number | null = null;
@@ -759,6 +794,8 @@ export async function updateAsset(input: {
     /** สาขา/อาคาร — เดิมเลือกได้ตอนเพิ่มครั้งเดียวแล้วแก้ไม่ได้อีกเลย (ย้ายสาขา/คีย์ผิดแก้เองไม่ได้) */
     siteId?: number | null;
     screenSize?: string | null;
+    color?: string | null;
+    labelAttached?: boolean;
     status?: "active" | "spare" | "repair" | "retired" | "lost";
     acquisitionSource?: "purchase" | "from_stock" | "donation" | "transfer" | null;
     remark?: string | null;
@@ -833,6 +870,8 @@ export async function updateAsset(input: {
           vendorId,
           siteId: d.siteId,
           screenSize: d.screenSize,
+          color: d.color,
+          labelAttached: d.labelAttached,
           status: d.status,
           acquisitionSource: d.acquisitionSource ?? undefined,
           remark: d.remark,
@@ -865,6 +904,7 @@ export async function updateAsset(input: {
         dateAdded: before.dateAdded, warrantyEnd: before.warrantyEnd, warrantyAdvice: before.warrantyAdvice,
         purchasePrice: before.purchasePrice != null ? Number(before.purchasePrice) : null,
         vendorName: before.vendor?.name ?? null, status: before.status, remark: before.remark,
+        color: before.color, labelAttached: before.labelAttached,
       },
       { ...d, dateAdded: d.dateAdded ? parseDateInput(d.dateAdded) : d.dateAdded === "" ? null : undefined,
         warrantyEnd: d.warrantyEnd ? parseDateInput(d.warrantyEnd) : d.warrantyEnd === "" ? null : undefined },
@@ -872,6 +912,7 @@ export async function updateAsset(input: {
         deviceName: "ชื่ออุปกรณ์", brand: "ยี่ห้อ", series: "รุ่น", serialNo: "S/N", itemType: "ชนิด",
         location: "ที่ตั้ง", dateAdded: "วันที่ได้มา", warrantyEnd: "หมดประกัน", warrantyAdvice: "หมายเหตุประกัน",
         purchasePrice: "ราคา", vendorName: "ผู้ขาย", status: "สถานะ", remark: "หมายเหตุ",
+        color: "สี", labelAttached: "ติด Label แล้ว",
       },
     ) : "";
     await logAudit({ entity: "asset", entityId: input.assetId, entityRef: before?.assetId, action: "update", byEmail: email, summary: changes ? `แก้ไข: ${changes}` : "แก้ไขข้อมูลอุปกรณ์" });
@@ -1244,16 +1285,42 @@ export async function findDuplicatePhoneNumbers(
   return [...phone, ...mobile, ...network].map((r) => r.asset);
 }
 
+/** ยี่ห้อ/รุ่นที่เคยบันทึกไว้จริง แยกตาม "ประเภท" (itemType) ภายในหมวดเดียวกัน — ให้ Combobox
+ * ยี่ห้อ/รุ่นกรองเหลือเฉพาะของประเภทที่เลือกไว้ (เช่นเลือก "Adapter to LAN" ไม่เอายี่ห้อของ "EXT.HDD"
+ * มาปนในลิสต์) คีย์ normalize ด้วย normSerial (trim+lowercase) กันเคส "Adapter"/"adapter " ไม่ match กัน
+ * ไม่กรองที่ query เพราะจำนวนแถวต่อหมวดน้อย (หลักร้อย) ดึงมาครั้งเดียวกรองฝั่ง client เร็วกว่าและไม่ต้อง
+ * ยิง query ใหม่ทุกครั้งที่ผู้ใช้เปลี่ยนประเภทในฟอร์ม */
+async function getBrandSeriesByType(categoryCode: string): Promise<{ brandsByType: Record<string, string[]>; seriesByType: Record<string, string[]> }> {
+  const rows = await prisma.asset.findMany({
+    where: { category: { code: categoryCode }, itemType: { not: null } },
+    select: { itemType: true, brand: true, series: true },
+  });
+  const brandsByType = new Map<string, Set<string>>();
+  const seriesByType = new Map<string, Set<string>>();
+  for (const r of rows) {
+    const key = normSerial(r.itemType);
+    if (!key) continue;
+    const b = (r.brand ?? "").trim();
+    if (b) (brandsByType.get(key) ?? brandsByType.set(key, new Set()).get(key)!).add(b);
+    const s = (r.series ?? "").trim();
+    if (s) (seriesByType.get(key) ?? seriesByType.set(key, new Set()).get(key)!).add(s);
+  }
+  const toSorted = (m: Map<string, Set<string>>) =>
+    Object.fromEntries([...m.entries()].map(([k, v]) => [k, [...v].sort((a, b) => a.localeCompare(b))]));
+  return { brandsByType: toSorted(brandsByType), seriesByType: toSorted(seriesByType) };
+}
+
 /** ค่าที่มีอยู่จริงต่อหมวด สำหรับ Combobox (ประเภท/ยี่ห้อ/รุ่น) + รายชื่อผู้ขายทั้งหมด + สถานที่ + ผู้ให้บริการเน็ต + สาขา */
 export async function getAssetFieldOptions(categoryCode: string): Promise<{
   types: string[]; brands: string[]; series: string[]; vendors: string[]; locations: string[]; ispProviders: string[];
   sites: { id: number; code: string; name: string }[];
+  brandsByType: Record<string, string[]>; seriesByType: Record<string, string[]>;
 }> {
   await requireAuth();
   const where = { category: { code: categoryCode } };
   // แยก query ทีละตัวด้วย allSettled — เดิมใช้ Promise.all() รวมเดียว พอ query ใดพังตัวเดียว
   // (เช่น schema/client ไม่ตรงกันชั่วคราวหลัง migration) ดรอปดาวน์ทุกช่องพร้อมกันจะว่างเปล่าไปหมด
-  const [types, brands, series, vendors, locations, ispProviders, sites] = await Promise.allSettled([
+  const [types, brands, series, vendors, locations, ispProviders, sites, byType] = await Promise.allSettled([
     prisma.asset.findMany({ where: { ...where, itemType: { not: null } }, distinct: ["itemType"], select: { itemType: true }, orderBy: { itemType: "asc" } }),
     prisma.asset.findMany({ where: { ...where, brand: { not: null } }, distinct: ["brand"], select: { brand: true }, orderBy: { brand: "asc" } }),
     prisma.asset.findMany({ where: { ...where, series: { not: null } }, distinct: ["series"], select: { series: true }, orderBy: { series: "asc" } }),
@@ -1268,6 +1335,7 @@ export async function getAssetFieldOptions(categoryCode: string): Promise<{
     prisma.assetNetworkDetail.findMany({ where: { ispProvider: { not: null } }, distinct: ["ispProvider"], select: { ispProvider: true }, orderBy: { ispProvider: "asc" } }),
     // ไม่รวม site ที่เป็น "อาคาร" ล้วนๆ — ใช้เฉพาะผังชั้น/IPAM ไม่ใช่สาขาให้เลือก (ดู SiteKind ใน schema.prisma)
     prisma.site.findMany({ where: { kind: "branch" }, select: { id: true, code: true, name: true }, orderBy: { name: "asc" } }),
+    getBrandSeriesByType(categoryCode),
   ]);
   const ok = <T,>(r: PromiseSettledResult<T[]>): T[] => (r.status === "fulfilled" ? r.value : []);
   const clean = (arr: (string | null)[]) => arr.map((v) => (v ?? "").trim()).filter(Boolean);
@@ -1279,6 +1347,8 @@ export async function getAssetFieldOptions(categoryCode: string): Promise<{
     locations: dedupeCaseInsensitive(clean(ok(locations).map((l) => l.location))),
     ispProviders: dedupeCaseInsensitive(clean(ok(ispProviders).map((i) => i.ispProvider))),
     sites: ok(sites),
+    brandsByType: byType.status === "fulfilled" ? byType.value.brandsByType : {},
+    seriesByType: byType.status === "fulfilled" ? byType.value.seriesByType : {},
   };
 }
 

@@ -36,11 +36,14 @@ const TYPE_LABEL: Record<string, string> = {
  *  กลุ่ม "งานซ่อม / เคลม" ตั้งใจคุมไว้ที่ ≤4 รายการอยู่แล้ว (ดูคอมเมนต์ที่ sidebar.tsx) */
 type ReportType = "component" | "ups";
 
-function buildComponentReport(range: ReturnType<typeof resolveRange>) {
+function buildComponentReport(range: ReturnType<typeof resolveRange>, source: "manual" | "agent_sync") {
   return prisma.assetComponent.findMany({
     // installedDate เป็นฟิลด์บังคับ (default now()) แต่ removedDate เป็นออปชัน — ชิ้นที่ "ถอดในช่วงนี้"
     // อาจติดตั้งมาก่อนช่วงที่กรองนานแล้ว จึงต้องนับเข้าด้วยถ้า removedDate อยู่ในช่วง ไม่ใช่แค่ installedDate
+    // source: "manual" = คนกรอกเอง (อัพเกรด/เปลี่ยนชิ้นส่วนจริง) ต่างจาก "agent_sync" = agent สแกน
+    // แล้วเพิ่ม BOM ให้อัตโนมัติ (asset-link.ts) — ปนกันจะทำให้ยอด "อัพเกรด" เพี้ยน (ผู้ใช้แจ้ง 2569-08-27)
     where: {
+      source,
       OR: [
         { installedDate: { gte: range.from, lte: range.to } },
         { removedDate: { gte: range.from, lte: range.to } },
@@ -71,13 +74,15 @@ function buildUpsBatteryReport(range: ReturnType<typeof resolveRange>) {
   });
 }
 
-export default async function ComponentReportPage({ searchParams }: { searchParams: Promise<{ period?: string; from?: string; to?: string; type?: string }> }) {
+export default async function ComponentReportPage({ searchParams }: { searchParams: Promise<{ period?: string; from?: string; to?: string; type?: string; source?: string }> }) {
   const sp = await searchParams;
   const range = resolveRange(sp);
   const reportType: ReportType = sp.type === "ups" ? "ups" : "component";
+  // ดีฟอลต์ "manual" (อัพเกรดจริงที่คนกรอกเอง) — "agent_sync" เป็นแท็บแยกไว้เผื่ออยากตรวจของที่ agent เจอเอง
+  const componentSource: "manual" | "agent_sync" = sp.source === "agent_sync" ? "agent_sync" : "manual";
 
   const [components, upsReplacements, operator] = await Promise.all([
-    reportType === "component" ? buildComponentReport(range) : Promise.resolve([]),
+    reportType === "component" ? buildComponentReport(range, componentSource) : Promise.resolve([]),
     reportType === "ups" ? buildUpsBatteryReport(range) : Promise.resolve([]),
     getOperator(),
   ]);
@@ -342,11 +347,34 @@ export default async function ComponentReportPage({ searchParams }: { searchPara
     .flatMap((a) => thresholdCountInsight(a.count, 3, { subject: `${a.label} เปลี่ยนชิ้นส่วน` }));
 
   const summary = [
-    { Icon: RotateCcw, label: "การเปลี่ยน/อัพเกรดทั้งหมด", value: `${components.length} ครั้ง`, accent: "hsl(var(--violet))" },
+    { Icon: RotateCcw, label: componentSource === "manual" ? "การเปลี่ยน/อัพเกรดทั้งหมด" : "Agent เพิ่ม BOM อัตโนมัติทั้งหมด", value: `${components.length} ครั้ง`, accent: "hsl(var(--violet))" },
     { Icon: Coins, label: "มูลค่ารวม", value: formatCurrency(totalValue), accent: "hsl(var(--warm))" },
     { Icon: Boxes, label: "อุปกรณ์ที่ได้รับผลกระทบ", value: `${assetIds.size} เครื่อง`, accent: "hsl(var(--violet))" },
     { Icon: Cpu, label: "ประเภทที่เปลี่ยนบ่อยสุด", value: topType ? `${topType.label} (${topType.n})` : "-", accent: "hsl(var(--primary))" },
   ];
+
+  const sourceToggleQuery = `period=${range.period}${sp.from ? `&from=${sp.from}` : ""}${sp.to ? `&to=${sp.to}` : ""}`;
+  const sourceToggle = (
+    <div className="no-print mb-4 inline-flex items-center gap-1 rounded-xl border border-border bg-card/50 p-1">
+      {([
+        { key: "manual", label: "อัพเกรดจริง" },
+        { key: "agent_sync", label: "Agent เพิ่มอัตโนมัติ" },
+      ] as const).map((t) => (
+        <Link
+          key={t.key}
+          href={`/repairs/component-report?type=component&source=${t.key}&${sourceToggleQuery}`}
+          className={cn(
+            "rounded-lg px-3 py-1.5 text-sm font-medium transition-colors",
+            componentSource === t.key
+              ? "bg-foreground/10 text-foreground shadow-sm"
+              : "text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground"
+          )}
+        >
+          {t.label}
+        </Link>
+      ))}
+    </div>
+  );
 
   function statusLabel(c: (typeof components)[number]): string {
     if (c.replacedById) return "ถูกแทนที่";
@@ -392,17 +420,26 @@ export default async function ComponentReportPage({ searchParams }: { searchPara
   };
 
   return (
-    <PageShell subnav={<RepairSubnav />} title="รายงานอัพเกรด/เปลี่ยนชิ้นส่วน &amp; แบตเตอรี่ UPS" subtitle="สรุปอุปกรณ์ที่มีการเปลี่ยน/อัพเกรดชิ้นส่วนภายใน (RAM, SSD, ฯลฯ) — พิมพ์เป็น PDF ได้">
+    <PageShell
+      subnav={<RepairSubnav />}
+      title="รายงานอัพเกรด/เปลี่ยนชิ้นส่วน &amp; แบตเตอรี่ UPS"
+      subtitle={
+        componentSource === "manual"
+          ? "สรุปอุปกรณ์ที่มีการเปลี่ยน/อัพเกรดชิ้นส่วนภายใน (RAM, SSD, ฯลฯ) ที่คนกรอกเอง — พิมพ์เป็น PDF ได้"
+          : "รายการที่ agent สแกนเจอแล้วเพิ่มลง BOM ให้อัตโนมัติ (ไม่ใช่การอัพเกรด แค่บันทึกของเดิมที่มีอยู่แล้ว)"
+      }
+    >
       <BackLink href="/repairs" label="กลับหน้างานซ่อม" className="no-print" />
       {typeToggle}
-      <ReportToolbar basePath="/repairs/component-report" period={range.period} from={sp.from} to={sp.to} pdfSpec={pdfSpec} pdfName="component-report" keepParams={{ type: "component" }} />
+      {sourceToggle}
+      <ReportToolbar basePath="/repairs/component-report" period={range.period} from={sp.from} to={sp.to} pdfSpec={pdfSpec} pdfName="component-report" keepParams={{ type: "component", source: componentSource }} />
 
       <div className="print-root mt-4 rounded-xl border border-border bg-card p-6 text-foreground print:border-0">
         {/* หัวรายงาน */}
         <div className="mb-4 border-b border-border pb-3">
           <div className="flex items-start justify-between">
             <div>
-              <h1 className="font-manrope text-lg font-bold">รายงานอุปกรณ์ที่อัพเกรด/เปลี่ยนชิ้นส่วนภายใน</h1>
+              <h1 className="font-manrope text-lg font-bold">{componentSource === "manual" ? "รายงานอุปกรณ์ที่อัพเกรด/เปลี่ยนชิ้นส่วนภายใน" : "รายการที่ Agent เพิ่ม BOM อัตโนมัติ"}</h1>
               <p className="text-sm text-muted-foreground">{ORG}</p>
             </div>
             <div className="text-right text-xs text-muted-foreground">

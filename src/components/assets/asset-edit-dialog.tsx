@@ -24,6 +24,8 @@ type Init = {
   siteId?: number | null;
   warrantyAdvice?: string | null;
   screenSize?: string | null;   // จอ (02) / ทีวี (08)
+  color?: string | null;
+  labelAttached?: boolean;
   // computer
   cpu?: string | null; ram?: string | null; vga?: string | null; deviceType?: string | null; edrInstalled?: boolean;
   storage?: string | null; motherboard?: string | null; psu?: string | null; caseChassis?: string | null;
@@ -79,6 +81,8 @@ export function AssetEditDialog({ init }: { init: Init }) {
     siteId: init.siteId != null ? String(init.siteId) : "",
     warrantyAdvice: init.warrantyAdvice ?? "",
     screenSize: init.screenSize ?? "",
+    color: init.color ?? "",
+    labelAttached: !!init.labelAttached,
     ipAddress: init.ipAddress ?? "",
     loginUser: init.loginUser ?? "",
     loginPass: "",
@@ -190,6 +194,7 @@ export function AssetEditDialog({ init }: { init: Init }) {
           vendorName: f.vendorName || null,
           siteId: f.siteId ? Number(f.siteId) : null,
           ...(showScreen ? { screenSize: f.screenSize || null } : {}),
+          color: f.color || null, labelAttached: f.labelAttached,
           status: f.status as "active" | "spare" | "repair" | "retired" | "lost",
           acquisitionSource: (f.acquisitionSource || "purchase") as "purchase" | "from_stock" | "donation" | "transfer",
           remark: f.remark || null,

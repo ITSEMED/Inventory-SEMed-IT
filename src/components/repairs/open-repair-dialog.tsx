@@ -3,7 +3,7 @@
 import { useState, useEffect, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Plus, Loader2, Check, ImagePlus, X } from "lucide-react";
+import { Plus, Check, ImagePlus, X } from "lucide-react";
 import { RepairCountBadge } from "@/components/assets/repair-count-badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
@@ -13,7 +13,8 @@ import { DatePicker } from "@/components/ui/date-picker";
 import { Select } from "@/components/ui/select";
 import { Field } from "@/components/ui/field";
 import { Textarea } from "@/components/ui/textarea";
-import { searchAssetsByCategory, listCategories, listVendors, listTechnicianNames, listHandedOverByNames, searchEmployees } from "@/lib/actions/lookups";
+import { listCategories, listVendors, listTechnicianNames, listHandedOverByNames, searchEmployees, getRepairAssetExtras } from "@/lib/actions/lookups";
+import { AssetPicker, type AssetHit } from "@/components/assets/asset-picker";
 import { openRepair } from "@/lib/actions/repairs";
 import { VisitFields, emptyVisitForm, validateVisitForm, submitVisitForm, type VisitForm, type VendorOption } from "@/components/maintenance/visit-fields";
 import { uploadRepairAttachment } from "@/lib/actions/media";
@@ -22,7 +23,7 @@ import { SignaturePad } from "@/components/repairs/signature-pad";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 
-type Cat = { code: string; nameTh: string };
+type Cat = { id: number; code: string; nameTh: string };
 type Found = { id: number; assetId: string; label: string; serialNo?: string | null; ipAddress?: string | null; user?: string | null; repairCount?: number; hasComponents?: boolean };
 type WorkType = "internal" | "repair" | "claim" | "visit";
 
@@ -79,10 +80,9 @@ export function OpenRepairDialog({
     return () => { active = false; };
   }, [open, needsLookups, lookups]);
   const [pending, start] = useTransition();
+  // ตัวกรองหมวดช่วยแคบผลค้นหาเท่านั้น (optional) — ไม่บังคับเลือกก่อนค้นหาเหมือนเดิมอีกต่อไป เพราะ
+  // AssetPicker ค้นทุกหมวดพร้อมกันได้อยู่แล้ว (docs/adr/0008-asset-picker-owns-search-and-scan.md)
   const [cat, setCat] = useState("");
-  const [query, setQuery] = useState("");
-  const [results, setResults] = useState<Found[]>([]);
-  const [loading, setLoading] = useState(false);
   const [picked, setPicked] = useState<Found | null>(prefillAsset ?? null);
   const [type, setType] = useState<WorkType>(defaultType ?? "repair");
   const [vendorName, setVendorName] = useState("");
@@ -120,16 +120,14 @@ export function OpenRepairDialog({
   const [photoPreviews, setPhotoPreviews] = useState<string[]>([]);
   const isVisit = type === "visit";
 
-  useEffect(() => {
-    if (!cat) { setResults([]); return; }
-    let active = true;
-    setLoading(true);
-    const t = setTimeout(async () => {
-      const r = await searchAssetsByCategory(cat, query);
-      if (active) { setResults(r); setLoading(false); }
-    }, 200);
-    return () => { active = false; clearTimeout(t); };
-  }, [cat, query]);
+  // เลือกเครื่องจาก AssetPicker แล้ว (พิมพ์ค้นหาหรือสแกนก็เข้าทางนี้ทางเดียวกัน) — AssetHit ไม่มี
+  // repairCount/hasComponents/serialNo/ipAddress (เป็นข้อมูลเฉพาะหน้านี้ ไม่ยัดเข้า AssetHit กลาง
+  // ที่ใช้ร่วมกับอีก 4 จุด) ต้องดึงเพิ่มเองทุกครั้งหลังเลือก — docs/adr/0008-asset-picker-owns-search-and-scan.md
+  async function handlePick(asset: AssetHit) {
+    setPicked({ id: asset.id, assetId: asset.assetId, label: asset.label, user: asset.user });
+    const extra = await getRepairAssetExtras(asset.id);
+    if (extra) setPicked((p) => (p && p.id === asset.id ? { ...p, ...extra } : p));
+  }
 
   // สร้าง/เคลียร์ object URL preview ให้ตรงกับ photos ปัจจุบันเสมอ
   useEffect(() => {
@@ -146,7 +144,7 @@ export function OpenRepairDialog({
   }
 
   function reset() {
-    setCat(""); setQuery(""); setResults([]); setPicked(prefillAsset ?? null); setType(defaultType ?? "repair");
+    setCat(""); setPicked(prefillAsset ?? null); setType(defaultType ?? "repair");
     setVendorName(""); setTechnicianName(""); setCost(""); setExpected(""); setSymptom("");
     setClaimRef(""); setClaimOutcome("pending"); setReplacementSerial("");
     setHandedOverBy(null); setHandedOverDeptId(""); setIntakeSignature(null);
@@ -234,10 +232,10 @@ export function OpenRepairDialog({
             {/* มีเครื่องมาแล้ว (เปิดจากหน้าอุปกรณ์) ไม่ต้องถามหมวดเพื่อค้นหาอีก */}
             <div className={prefillAsset ? "grid gap-3" : "grid grid-cols-1 gap-3 sm:grid-cols-2"}>
               {!prefillAsset && (
-                <Field label="ประเภทอุปกรณ์">
+                <Field label="ประเภทอุปกรณ์ (ไม่บังคับ — ช่วยแคบผลค้นหา)">
                   <Select value={cat} onChange={(e) => { setCat(e.target.value); setPicked(null); }}>
-                    <option value="">— เลือกหมวด —</option>
-                    {categories.map((c) => <option key={c.code} value={c.code}>{c.code} · {c.nameTh}</option>)}
+                    <option value="">— ทุกหมวด —</option>
+                    {categories.map((c) => <option key={c.code} value={c.id}>{c.code} · {c.nameTh}</option>)}
                   </Select>
                 </Field>
               )}
@@ -251,26 +249,14 @@ export function OpenRepairDialog({
               </Field>
             </div>
 
-            {cat && !picked && (
+            {!picked && (
               <Field label="เลือกเครื่อง">
-                <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="ค้นหา Asset ID, ชื่อ, serial..." />
-                <div className="max-h-48 overflow-y-auto rounded-xl border border-border">
-                  {loading && <div className="flex items-center gap-2 px-3 py-2 text-xs text-muted-foreground"><Loader2 className="h-3.5 w-3.5 animate-spin" /> กำลังค้นหา...</div>}
-                  {!loading && results.length === 0 && <div className="px-3 py-2 text-xs text-muted-foreground">ไม่พบอุปกรณ์</div>}
-                  {results.map((r) => (
-                    <button key={r.id} onClick={() => setPicked(r)} className="flex w-full flex-col items-start gap-0.5 border-b border-border px-3 py-2 text-left last:border-0 hover:bg-foreground/[0.04]">
-                      <span className="flex w-full items-center gap-2">
-                        <span className="min-w-0 flex-1 truncate"><span className="font-mono text-xs text-primary">{r.assetId}</span> <span className="text-xs text-muted-foreground">{r.label}</span></span>
-                        <RepairCountBadge n={r.repairCount ?? 0} />
-                      </span>
-                      {(r.serialNo || r.ipAddress || r.user) && (
-                        <span className="text-2xs text-muted-foreground">
-                          {[r.serialNo && `S/N: ${r.serialNo}`, r.ipAddress && `IP: ${r.ipAddress}`, r.user && `ผู้ใช้: ${r.user}`].filter(Boolean).join(" · ")}
-                        </span>
-                      )}
-                    </button>
-                  ))}
-                </div>
+                <AssetPicker
+                  categoryId={cat ? Number(cat) : undefined}
+                  placeholder="ค้นหา Asset ID, ชื่อ, serial... (หรือกดสแกน)"
+                  onPick={handlePick}
+                  renderMeta={(r) => <>{r.category}{r.user ? ` · ${r.user}` : ""}</>}
+                />
               </Field>
             )}
 

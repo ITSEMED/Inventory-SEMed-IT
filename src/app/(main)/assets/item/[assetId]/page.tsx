@@ -490,6 +490,8 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
     { key: "warrantyAdvice", label: "เลข Advice / เลขรับประกัน (ร้าน)", value: asset.warrantyAdvice, empty: !asset.warrantyAdvice },
     // แก้ไขได้ทั้งจอ (02) และทีวี (08) มาแต่เดิม (asset-form.tsx showScreen) แต่หน้านี้เคยล็อกโชว์แค่จอ — ทีวีเลยกรอกได้แต่ไม่เห็นค่า
     ...(["02", "08"].includes(asset.category.code) ? [{ key: "screenSize", label: "ขนาดหน้าจอ", value: asset.screenSize as React.ReactNode, empty: !asset.screenSize }] : []),
+    { key: "color", label: "สี", value: asset.color, empty: !asset.color },
+    { key: "labelAttached", label: "ติด Label แล้ว", value: asset.labelAttached ? "ติดแล้ว" : "ยังไม่ติด", empty: false },
   ];
 
   return (
@@ -530,6 +532,8 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
               siteId: asset.siteId ?? null,
               warrantyAdvice: asset.warrantyAdvice ?? null,
               screenSize: asset.screenSize ?? null,
+              color: asset.color ?? null,
+              labelAttached: asset.labelAttached,
               cpu: spec?.cpu, ram: spec?.ram, vga: spec?.vga, deviceType: spec?.deviceType, edrInstalled: spec?.edrInstalled,
               storage: spec?.storage, motherboard: spec?.motherboard, psu: spec?.psu,
               caseChassis: spec?.caseChassis, cooler: spec?.cooler, otherSpec: spec?.otherSpec,

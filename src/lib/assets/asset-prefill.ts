@@ -16,6 +16,9 @@ export const IDENTITY_KEYS = [
 export function carryOverFields(f: AssetFormState): AssetFormState {
   const out = { ...f };
   for (const k of IDENTITY_KEYS) (out[k] as string) = "";
+  // ชิ้นถัดไปยังไม่เคยติดสติกเกอร์ป้าย — ไม่ carry over ค่า "ติดแล้ว" ของชิ้นก่อนหน้ามาด้วย (คนละเรื่องกับ IDENTITY_KEYS
+  // เพราะเป็น boolean ล้างด้วย "" ไม่ได้ ต้องตั้ง false ตรงๆ)
+  out.labelAttached = false;
   return out;
 }
 

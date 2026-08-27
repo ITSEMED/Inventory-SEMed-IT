@@ -14,6 +14,7 @@ function sample(): AssetFormState {
     osProductKey: "K1", msProductKey: "K2", anyDeskPass: "P1", ubuntuPass: "P2",
     omId: "O1", omPass: "O2", loginPass: "L1", hikconnectPass: "H1",
     customData: { color: "black" },
+    color: "ดำ", labelAttached: true,
   };
 }
 
@@ -34,6 +35,12 @@ test("carryOverFields: คงช่องที่ไม่ใช่เอกล
   assert.equal(out.vendorName, src.vendorName);
   assert.equal(out.status, src.status);
   assert.deepEqual(out.customData, src.customData);
+  assert.equal(out.color, src.color);
+});
+
+test("carryOverFields: ล้าง labelAttached เป็น false เสมอ (ชิ้นถัดไปยังไม่เคยติดป้าย)", () => {
+  const out = carryOverFields(sample());
+  assert.equal(out.labelAttached, false);
 });
 
 test("carryOverFields: ไม่แก้ก้อนต้นฉบับ (immutable)", () => {

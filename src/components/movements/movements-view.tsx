@@ -38,11 +38,13 @@ const STOCK_ICON: Record<string, LucideIcon> = {
   "stock-return": Undo2,
   "stock-adjust": SlidersHorizontal,
 };
+// จับคู่โทนเดียวกับ MOVEMENT_TYPE_PILL ฝั่ง asset ตามความหมาย (รับเข้า/เบิก/คืน คู่กัน) — ปรับยอดไม่มีคู่
+// ความหมายฝั่ง asset เลยให้เป็นกลาง (เทา) เหมือน retire แทนที่จะแย่งโทนที่ใช้ไปแล้วครบทั้ง 5 สี
 const STOCK_PILL: Record<string, string> = {
-  "stock-receive": "text-violet border-violet/30 bg-violet/10",
+  "stock-receive": "text-sky border-sky/30 bg-sky/10",
   "stock-issue": "text-primary border-primary/30 bg-primary/10",
   "stock-return": "text-violet border-violet/30 bg-violet/10",
-  "stock-adjust": "text-warm border-warm/30 bg-warm/10",
+  "stock-adjust": "text-muted-foreground border-border-strong/40 bg-muted",
 };
 
 function iconFor(typeKey: string): LucideIcon {

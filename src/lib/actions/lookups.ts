@@ -5,6 +5,7 @@ import { requireAuth } from "./_session";
 import { scoreHit, rankHits, type SearchHit } from "@/lib/search-score";
 import { getTechnicianNames, getHandedOverByNames, getLoanAccessoryNames, getTonerCartridgeModels, getRackLocations, getPortRoomLabels, getSoftwarePublishers, getVendorServiceTypes } from "@/lib/lookups";
 import { accessRequestKindLabel } from "@/lib/access-request-flow";
+import type { AssetHit } from "@/components/assets/asset-picker";
 
 /** Search employees by name/code for issue pickers. */
 export async function searchEmployees(query: string): Promise<
@@ -255,10 +256,36 @@ export async function searchAssetsByCategory(categoryCode: string, query: string
   }));
 }
 
-/** หมวดอุปกรณ์ทั้งหมด (สำหรับ dropdown) */
-export async function listCategories(): Promise<{ code: string; nameTh: string }[]> {
+/**
+ * ข้อมูลเสริมเฉพาะหน้าเปิดใบซ่อม (repairCount/hasComponents/serialNo/ipAddress) — ดึงแยกจาก AssetHit
+ * กลางของ AssetPicker เสมอ (ไม่ว่าจะเลือกเครื่องผ่านพิมพ์ค้นหาหรือสแกน) เพราะ AssetHit ใช้ร่วมกับอีก
+ * 4 จุดที่ไม่ต้องการข้อมูลนี้ (ตกลงกันใน docs/adr/0008-asset-picker-owns-search-and-scan.md)
+ */
+export async function getRepairAssetExtras(assetId: number): Promise<
+  { serialNo: string | null; ipAddress: string | null; repairCount: number; hasComponents: boolean } | null
+> {
   await requireAuth();
-  return prisma.assetCategory.findMany({ select: { code: true, nameTh: true }, orderBy: { code: "asc" } });
+  const r = await prisma.asset.findUnique({
+    where: { id: assetId },
+    include: {
+      networkDetails: { select: { ipAddress: true } },
+      repairTickets: { where: { status: "returned" }, select: { id: true } },
+      components: { where: { status: "active" }, select: { id: true }, take: 1 },
+    },
+  });
+  if (!r) return null;
+  return {
+    serialNo: r.serialNo,
+    ipAddress: r.networkDetails?.ipAddress ?? null,
+    repairCount: r.repairTickets.length,
+    hasComponents: r.components.length > 0,
+  };
+}
+
+/** หมวดอุปกรณ์ทั้งหมด (สำหรับ dropdown) — มี id ด้วยเพราะ AssetPicker.categoryId กรองด้วย id ไม่ใช่ code */
+export async function listCategories(): Promise<{ id: number; code: string; nameTh: string }[]> {
+  await requireAuth();
+  return prisma.assetCategory.findMany({ select: { id: true, code: true, nameTh: true }, orderBy: { code: "asc" } });
 }
 
 /**
@@ -317,6 +344,58 @@ export async function listSoftwarePublishers(): Promise<string[]> {
 export async function listVendorServiceTypes(): Promise<string[]> {
   await requireAuth();
   return getVendorServiceTypes();
+}
+
+/**
+ * แปลงค่าที่สแกนจากบาร์โค้ด → AssetHit เต็มรูปแบบ (สำหรับปุ่มสแกนใน AssetPicker) — ต่างจาก resolveScan
+ * ด้านล่างตรงที่ตัวนั้นคืนแค่ assetId string ไว้ redirect เฉยๆ ไม่พอให้ AssetPicker เอาไปแสดงเป็นแถวที่เลือกได้
+ *
+ * เคารพเงื่อนไขเดียวกับที่ AssetPicker ถูกจำกัดไว้ (categoryId/includeInactive) — สแกนเจอของนอกเงื่อนไข
+ * ถือว่า "เลือกไม่ได้" เหมือนไม่เจอ ไม่ใช่ override เงื่อนไขเพราะสแกนแม่นกว่าพิมพ์ (ตกลงกันใน
+ * docs/adr/0008-asset-picker-owns-search-and-scan.md)
+ */
+export async function resolveScanToAssetHit(
+  text: string,
+  opts?: { categoryId?: number; includeInactive?: boolean }
+): Promise<
+  | { status: "found"; asset: AssetHit }
+  | { status: "not_found" }
+  | { status: "excluded"; reason: "category" | "inactive" }
+> {
+  const q = text.trim();
+  if (!q) return { status: "not_found" };
+  await requireAuth();
+  const asset = await prisma.asset.findFirst({
+    where: {
+      OR: [
+        { assetId: { equals: q, mode: "insensitive" } },
+        { serialNo: { equals: q, mode: "insensitive" } },
+        { assetCode: { equals: q, mode: "insensitive" } },
+        { networkDetails: { label: { equals: q, mode: "insensitive" } } },
+      ],
+    },
+    include: {
+      category: { select: { id: true, nameTh: true } },
+      assignedEmployee: { select: { fullName: true } },
+      computerSpecs: { select: { assetId: true } },
+    },
+  });
+  if (!asset) return { status: "not_found" };
+  if (opts?.categoryId != null && asset.category.id !== opts.categoryId) return { status: "excluded", reason: "category" };
+  const isActive = ["active", "spare", "repair"].includes(asset.status);
+  if (!opts?.includeInactive && !isActive) return { status: "excluded", reason: "inactive" };
+  return {
+    status: "found",
+    asset: {
+      id: asset.id,
+      assetId: asset.assetId,
+      label: [asset.deviceName, asset.brand, asset.series].filter(Boolean).join(" ") || "-",
+      category: asset.category.nameTh,
+      status: asset.status,
+      user: asset.assignedEmployee?.fullName ?? null,
+      needsDisposal: asset.computerSpecs != null,
+    },
+  };
 }
 
 /** แปลงค่าที่สแกนจากบาร์โค้ด → อุปกรณ์ (asset_id / serial / label) หรือรายการในคลัง (SKU)

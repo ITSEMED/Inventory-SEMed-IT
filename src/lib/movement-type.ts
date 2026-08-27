@@ -42,14 +42,23 @@ export const MOVEMENT_TYPE_ICON: Record<MovementType, LucideIcon> = {
   lost: HelpCircle,
 };
 
+/**
+ * เดิม receive/return/transfer ทั้งสามใช้ text-violet ตัวเดียวกันหมด (repair_in ก็ซ้ำกับ assign
+ * เป็น text-primary) — บนหน้าที่กางหลายประเภทให้เห็นพร้อมกัน (เช่น /movements, ไทม์ไลน์อุปกรณ์)
+ * สีจึงแทบแยกไม่ออกว่าแถวไหนคือประเภทไหน ต้องอ่านตัวหนังสืออย่างเดียว
+ * ปรับให้ 5 ประเภทที่ใช้บ่อยที่สุด (receive/assign/return/transfer/lost) ได้คนละสีจาก 5 โทนที่มี
+ * ครบทุกโทน (sky/primary/violet/warm/destructive) — repair_in/repair_out/retire ที่เหลือ (ไม่โผล่ในหน้า
+ * /movements แต่โผล่ในไทม์ไลน์อุปกรณ์ร่วมกับตัวอื่น) จับคู่ตามความหมายใกล้เคียงที่สุด:
+ * repair_in คู่กับ return (ของไหลกลับเข้ามาเหมือนกัน), repair_out คู่กับ transfer (ของไหลออกไปที่อื่น)
+ */
 export const MOVEMENT_TYPE_COLOR: Record<MovementType, string> = {
-  receive: "text-violet",
+  receive: "text-sky",
   assign: "text-primary",
   return: "text-violet",
   repair_out: "text-warm",
-  repair_in: "text-primary",
+  repair_in: "text-violet",
   retire: "text-muted-foreground",
-  transfer: "text-violet",
+  transfer: "text-warm",
   lost: "text-destructive",
 };
 
@@ -59,13 +68,13 @@ export const MOVEMENT_TYPE_COLOR: Record<MovementType, string> = {
  * คู่สี 600/400 ให้คอนทราสต์ผ่านทั้งโหมดสว่างและมืด (DESIGN.md — light ไม่ใช่ของแถม)
  */
 export const MOVEMENT_TYPE_PILL: Record<MovementType, string> = {
-  receive: "text-violet border-violet/30 bg-violet/10",
+  receive: "text-sky border-sky/30 bg-sky/10",
   assign: "text-primary border-primary/30 bg-primary/10",
   return: "text-violet border-violet/30 bg-violet/10",
   repair_out: "text-warm border-warm/30 bg-warm/10",
-  repair_in: "text-primary border-primary/30 bg-primary/10",
+  repair_in: "text-violet border-violet/30 bg-violet/10",
   retire: "text-muted-foreground border-border-strong/40 bg-muted",
-  transfer: "text-violet border-violet/30 bg-violet/10",
+  transfer: "text-warm border-warm/30 bg-warm/10",
   lost: "text-destructive border-destructive/30 bg-destructive/10",
 };
 

@@ -25,11 +25,17 @@ export const ACQUISITION = [
   { v: "purchase", l: "ซื้อ (จัดซื้อ)" }, { v: "donation", l: "รับบริจาค" },
   { v: "transfer", l: "โอนย้ายภายใน" }, { v: "from_stock", l: "แปลงจากคลัง" },
 ];
+/** สีที่พบบ่อยของอุปกรณ์ IT — เป็นแค่ตัวเลือกเริ่มต้นให้เลือกเร็ว พิมพ์สีอื่นเองได้เสมอ (Combobox allowCreate) */
+export const COMMON_COLORS = ["ดำ", "ขาว", "เงิน (Silver)", "เทา", "ทอง", "ฟ้า", "น้ำเงิน", "แดง", "เขียว", "ชมพู", "ม่วง", "ส้ม", "หลากสี"];
 const SCREEN_CATS = ["02", "08"];
 
 export type FieldOptions = {
   types: string[]; brands: string[]; series: string[]; vendors: string[]; locations: string[]; ispProviders: string[];
   sites: { id: number; code: string; name: string }[];
+  /** ยี่ห้อ/รุ่นที่เคยบันทึกไว้จริง แยกตามประเภท (คีย์ = itemType.trim().toLowerCase()) — ใช้กรอง
+   * Combobox ยี่ห้อ/รุ่นให้เหลือเฉพาะของประเภทที่เลือก ไม่ปนกับประเภทอื่นในหมวดเดียวกัน */
+  brandsByType?: Record<string, string[]>;
+  seriesByType?: Record<string, string[]>;
 };
 export type SecretFlags = {
   hasOsProductKey?: boolean; hasMsProductKey?: boolean; hasAnyDeskPass?: boolean;
@@ -43,6 +49,7 @@ export type AssetFormState = {
   assetId: string; itemType: string; deviceName: string; brand: string; series: string; serialNo: string;
   location: string; departmentId: string; siteId: string; dateAdded: string; warrantyEnd: string; purchasePrice: string;
   vendorName: string; status: string; remark: string; screenSize: string; acquisitionSource: string;
+  color: string; labelAttached: boolean;
   /** เลข Advice/เคลมประกันของร้าน (แยกจาก S/N) — บางร้านออกเลขอ้างอิงประกันของตัวเอง */
   warrantyAdvice: string;
   // network / credentials (top-level ที่ dialog ใช้)
@@ -90,6 +97,7 @@ export const BLANK_ASSET_FORM: AssetFormState = {
   location: "", departmentId: "", siteId: "", dateAdded: "", warrantyEnd: "", purchasePrice: "",
   vendorName: "", status: "spare", remark: "", screenSize: "", acquisitionSource: "purchase",
   warrantyAdvice: "",
+  color: "", labelAttached: false,
   ipAddress: "", loginUser: "", loginPass: "", hikconnectPass: "",
   macAddress: "", firmwareVersion: "", port: "", deviceNumber: "",
   label: "",
@@ -157,6 +165,13 @@ export function AssetForm({
   }, [value.siteId]);
   const isLegacyLocation = value.location && !branchLocations.some((l) => l.label === value.location);
 
+  // ยี่ห้อ/รุ่น กรองตาม "ประเภท" ที่เลือกไว้ — เอาเฉพาะยี่ห้อ/รุ่นที่เคยบันทึกไว้จริงกับประเภทนี้ในหมวด
+  // เดียวกัน ไม่ปนกับประเภทอื่น (เช่นเลือก "Adapter to LAN" ไม่เอายี่ห้อของ "EXT.HDD" มาให้เลือก)
+  // ยังพิมพ์ยี่ห้อ/รุ่นใหม่เองได้เสมอ (Combobox allowCreate=true) เผื่อประเภทที่เพิ่งเริ่มบันทึกยังไม่มีข้อมูล
+  const typeKey = value.itemType.trim().toLowerCase();
+  const brandOptions = typeKey ? (opts.brandsByType?.[typeKey] ?? []) : opts.brands;
+  const seriesOptions = typeKey ? (opts.seriesByType?.[typeKey] ?? []) : opts.series;
+
   const field = (label: string, k: keyof AssetFormState, type = "text") => (
     <div className="grid gap-1.5">
       <Label>{label}</Label>
@@ -193,8 +208,8 @@ export function AssetForm({
   const descriptors: { key: string; defaultLabel: string; gate: boolean; node: (label: string) => React.ReactNode }[] = [
     { key: "deviceName", defaultLabel: "ชื่ออุปกรณ์", gate: true, node: (l) => field(l, "deviceName") },
     { key: "itemType", defaultLabel: "ประเภท", gate: true, node: (l) => combo(l, "itemType", opts.types) },
-    { key: "brand", defaultLabel: "ยี่ห้อ", gate: true, node: (l) => combo(l, "brand", opts.brands) },
-    { key: "series", defaultLabel: "รุ่น / Series", gate: true, node: (l) => combo(l, "series", opts.series) },
+    { key: "brand", defaultLabel: "ยี่ห้อ", gate: true, node: (l) => combo(l, "brand", brandOptions) },
+    { key: "series", defaultLabel: "รุ่น / Series", gate: true, node: (l) => combo(l, "series", seriesOptions) },
     { key: "serialNo", defaultLabel: "Serial No.", gate: true, node: (l) => field(l, "serialNo") },
     { key: "location", defaultLabel: "สถานที่", gate: true, node: (l) => (
       <div className="grid gap-1.5">
@@ -218,6 +233,13 @@ export function AssetForm({
       </div>
     ) },
     { key: "screenSize", defaultLabel: "ขนาดหน้าจอ (นิ้ว)", gate: showScreen, node: (l) => field(l, "screenSize") },
+    { key: "color", defaultLabel: "สี", gate: true, node: (l) => combo(l, "color", COMMON_COLORS) },
+    { key: "labelAttached", defaultLabel: "ติด Label แล้ว", gate: true, node: (l) => (
+      <div className="flex items-center gap-2 pt-6">
+        <input id="labelAttached" type="checkbox" checked={!!value.labelAttached} onChange={(e) => set("labelAttached", e.target.checked)} />
+        <Label htmlFor="labelAttached">{l}</Label>
+      </div>
+    ) },
     { key: "deskPhone", defaultLabel: "เบอร์โต๊ะ", gate: categoryCode === "06", node: (l) => (
       <div className="grid gap-1.5"><Label>{l}</Label><Input value={value.deskPhone ?? ""} onChange={(e) => set("deskPhone", e.target.value)} /></div>
     ) },

@@ -22,6 +22,8 @@ const BASE_FIELD_KEYS: { key: string; label: string }[] = [
   { key: "purchasePrice", label: "ราคา" },
   { key: "vendorName", label: "ผู้ขาย/Vendor" },
   { key: "screenSize", label: "ขนาดหน้าจอ (นิ้ว)" },
+  { key: "color", label: "สี" },
+  { key: "labelAttached", label: "ติด Label แล้ว" },
   { key: "deskPhone", label: "เบอร์โต๊ะ" },
   { key: "status", label: "สถานะ" },
 
