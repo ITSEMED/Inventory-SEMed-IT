@@ -9,7 +9,7 @@ import type { StatItem } from "@/components/dashboard/stat-detail-dialog";
 import { formatDate, formatCurrency } from "@/lib/utils";
 import { Wrench, FileBarChart, MonitorCheck, CalendarDays, Cpu } from "lucide-react";
 import { getRepairApprovalThreshold, needsRepairApproval } from "@/lib/repair-approval";
-import { REPAIR_STATUS_LABEL, isOpenRepairStatus } from "@/lib/repair-status";
+import { REPAIR_STATUS_LABEL, OPEN_TICKET_WHERE } from "@/lib/repair-status";
 import { getNameMap } from "@/lib/user-names.server";
 import { resolveName } from "@/lib/user-names";
 
@@ -21,40 +21,54 @@ const COMPONENT_TH: Record<string, string> = {
   psu: "Power Supply", case_chassis: "เคส", cooler: "ชุดระบายความร้อน", monitor: "จอมอนิเตอร์", other: "ชิ้นส่วน",
 };
 
-export default async function RepairsPage() {
-  // tickets กับ visitCosts คนละตาราง ไม่ขึ้นต่อกัน — ยิงคู่ขนาน
-  const [tickets, visitCosts] = await Promise.all([
-    prisma.repairTicket.findMany({
-      where: { deletedAt: null },
-      include: {
-        asset: {
-          select: {
-            id: true, assetId: true, deviceName: true, brand: true, serialNo: true,
-            category: { select: { code: true, nameTh: true } },
-            assignedEmployee: { select: { fullName: true } },
-            networkDetails: { select: { ipAddress: true } },
-          },
-        },
-        // ใบที่ผูกกับชิ้นส่วน — เอาไปโชว์ป้ายกำกับให้รู้ว่าซ่อมเฉพาะชิ้น ไม่ใช่ทั้งเครื่อง
-        assetComponent: { select: { componentType: true, brand: true, model: true, serialNo: true } },
-      },
-      orderBy: [{ status: "asc" }, { createdAt: "desc" }],
-    }),
-    // "ค่าซ่อมสะสม" ต้องนับใบซ่อม + ช่างเข้าหน้างานด้วย (ให้ตรงกับนิยามเดียวกันที่ /reports ใช้ —
-    // เดิมหน้านี้นับแค่ใบซ่อม ทำให้ตัวเลขหัวข้อเดียวกันไม่ตรงกับหน้า /reports)
-    prisma.maintenanceVisit.aggregate({
-      where: { deletedAt: null, status: { not: "cancelled" } },
-      _sum: { totalCost: true },
-    }),
-  ]);
+// เดิมหน้านี้ดึงใบซ่อมที่ไม่ลบ "ทั้งหมดตั้งแต่เริ่มระบบ" มาเป็น findMany ก้อนเดียว (ไม่มี take เลย) แล้ว
+// filter/reduce เอาทุกอย่าง (active/totalCost/avgDays/costed list) ใน JS — โตไม่มีเพดานตามอายุระบบ
+// ทั้งที่มีแค่ "กำลังซ่อม" (active, เล็กเป็นธรรมชาติ) กับ "คืนเดือนนี้" ที่ต้องเห็นทุกแถวจริง ๆ
+// ส่วนยอดรวม/ค่าเฉลี่ยควรคำนวณที่ DB ไม่ใช่ดึงมาบวกเองใน JS — select เฉพาะคอลัมน์ที่ใช้จริงด้วย
+// (เดิม include asset.serialNo/assignedEmployee/networkDetails + assetComponent.serialNo มาเปล่าๆ
+// ไม่มีจุดไหนในไฟล์นี้อ่านค่าพวกนี้เลย)
+const TICKET_SELECT = {
+  id: true, ticketNo: true, status: true, type: true, vendorName: true, symptom: true,
+  sentDate: true, expectedReturn: true, returnedDate: true, cost: true, assetComponentId: true,
+  createdByEmail: true, approvedAt: true,
+  asset: { select: { id: true, assetId: true, deviceName: true, brand: true, category: { select: { code: true, nameTh: true } } } },
+  assetComponent: { select: { componentType: true, brand: true, model: true } },
+} as const;
 
-  const active = tickets.filter((t) => isOpenRepairStatus(t.status));
-  // งานยกเลิกไม่นับค่าใช้จ่าย และไม่โชว์ในประวัติ
-  const notCancelled = tickets.filter((t) => t.status !== "cancelled");
-  const totalCost = notCancelled.reduce((s, t) => s + (t.cost ? Number(t.cost) : 0), 0)
+export default async function RepairsPage() {
+  const now = new Date();
+  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+
+  const [active, returnedThisMonthTickets, costedTickets, totalCostAgg, visitCosts, avgDaysRows] = await Promise.all([
+    prisma.repairTicket.findMany({ where: OPEN_TICKET_WHERE, select: TICKET_SELECT, orderBy: { createdAt: "desc" } }),
+    prisma.repairTicket.findMany({
+      where: { deletedAt: null, status: "returned", returnedDate: { gte: monthStart } },
+      select: TICKET_SELECT, orderBy: { returnedDate: "desc" },
+    }),
+    // Top ค่าซ่อมแพงสุด — เดิมไม่จำกัดเลย (sort ทุกใบที่มีค่าใช้จ่ายทั้งระบบใน JS) จำกัดเท่าที่ popup ใช้จริง
+    prisma.repairTicket.findMany({
+      where: { deletedAt: null, status: { not: "cancelled" }, cost: { gt: 0 } },
+      select: TICKET_SELECT, orderBy: { cost: "desc" }, take: 50,
+    }),
+    // "ค่าซ่อมสะสม" ต้องนับใบซ่อม + ช่างเข้าหน้างานด้วย (ให้ตรงกับนิยามเดียวกันที่ /reports ใช้)
+    prisma.repairTicket.aggregate({ where: { deletedAt: null, status: { not: "cancelled" } }, _sum: { cost: true } }),
+    prisma.maintenanceVisit.aggregate({ where: { deletedAt: null, status: { not: "cancelled" } }, _sum: { totalCost: true } }),
+    // sent_date/returned_date เป็น type DATE — "date - date" ใน Postgres คืนจำนวนวันตรงๆ อยู่แล้ว
+    prisma.$queryRaw<{ avgDays: number | null }[]>`
+      SELECT AVG(returned_date - sent_date) AS "avgDays"
+      FROM repair_tickets
+      WHERE status::text = 'returned' AND deleted_at IS NULL AND sent_date IS NOT NULL AND returned_date IS NOT NULL
+        AND returned_date >= sent_date
+    `,
+  ]);
+  const totalCost = (totalCostAgg._sum.cost != null ? Number(totalCostAgg._sum.cost) : 0)
     + (visitCosts._sum.totalCost != null ? Number(visitCosts._sum.totalCost) : 0);
-  const [categories, employees, vendors, threshold, nameMap, departments] = await Promise.all([
-    prisma.assetCategory.findMany({ select: { code: true, nameTh: true }, orderBy: { code: "asc" } }),
+  const avgDaysRaw = avgDaysRows[0]?.avgDays;
+  const avgDays = avgDaysRaw != null ? Math.round(Number(avgDaysRaw)) : null;
+
+  const [categories, employees, vendors, threshold, nameMap, departments, namesTickets] = await Promise.all([
+    // id ด้วย: OpenRepairDialog ใช้กรอง AssetPicker.categoryId (กรองด้วย id ไม่ใช่ code)
+    prisma.assetCategory.findMany({ select: { id: true, code: true, nameTh: true }, orderBy: { code: "asc" } }),
     prisma.employee.findMany({
       where: { isActive: true, department: { OR: [{ code: { startsWith: "10" } }, { code: { startsWith: "50" } }] } },
       select: { fullName: true },
@@ -66,38 +80,35 @@ export default async function RepairsPage() {
     getNameMap(active.map((t) => t.createdByEmail)),
     // ให้เลือก "แผนก" เฉยๆ ตอนรับคืนจากซ่อมได้ — ของกลางที่ไม่สังกัดใครสักคน (เช่น ปริ้นเตอร์ใช้ร่วมกัน)
     prisma.department.findMany({ where: { deletedAt: null }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
+    // ชื่อ "ผู้รับคืน"/"ช่างซ่อม" ที่เคยกรอกไว้ — ต้องอิงประวัติทั้งหมด (dropdown แนะนำ) แต่ select
+    // แค่ 2 คอลัมน์สั้นๆ เบากว่าดึงทั้งแถวพร้อม relation มาก
+    prisma.repairTicket.findMany({ where: { deletedAt: null }, select: { receivedBy: true, technicianName: true } }),
   ]);
   const vendorNames = vendors.map((v) => v.name);
   // รายชื่อสำหรับ dropdown "ผู้รับคืน" = พนักงาน + ชื่อที่เคยกรอกไว้
   const receiverNames = Array.from(
     new Set([
       ...employees.map((e) => e.fullName),
-      ...tickets.map((t) => t.receivedBy).filter((v): v is string => !!v),
-      ...tickets.map((t) => t.technicianName).filter((v): v is string => !!v),
+      ...namesTickets.map((t) => t.receivedBy).filter((v): v is string => !!v),
+      ...namesTickets.map((t) => t.technicianName).filter((v): v is string => !!v),
     ])
   ).sort();
 
   // ── สรุปแดชบอร์ดงานซ่อม ──
-  const now = new Date();
-  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
-  const durations = tickets
-    .filter((t) => t.status === "returned" && t.sentDate && t.returnedDate)
-    .map((t) => (new Date(t.returnedDate!).getTime() - new Date(t.sentDate!).getTime()) / 86400000)
-    .filter((d) => d >= 0);
   const catMap = new Map<string, number>();
   for (const t of active) { const n = t.asset.category.nameTh; catMap.set(n, (catMap.get(n) ?? 0) + 1); }
   const repairStats: RepairStats = {
     active: active.length,
     claimsActive: active.filter((t) => t.type === "claim").length,
-    returnedThisMonth: tickets.filter((t) => t.status === "returned" && t.returnedDate && new Date(t.returnedDate) >= monthStart).length,
+    returnedThisMonth: returnedThisMonthTickets.length,
     totalCost,
     overdue: active.filter((t) => t.expectedReturn && new Date(t.expectedReturn) < now).length,
-    avgDays: durations.length ? Math.round(durations.reduce((a, b) => a + b, 0) / durations.length) : null,
+    avgDays,
     byCategory: Array.from(catMap.entries()).map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count).slice(0, 6),
   };
 
   // รายการเบื้องหลังตัวเลขแต่ละ block (คลิกการ์ด → popup)
-  const toItem = (t: (typeof tickets)[number]): StatItem => ({
+  const toItem = (t: (typeof active)[number]): StatItem => ({
     id: t.id,
     href: `/assets/item/${t.asset.assetId}`,
     primary: `${t.ticketNo} · ${t.asset.deviceName ?? t.asset.brand ?? t.asset.category.nameTh}`,
@@ -109,11 +120,8 @@ export default async function RepairsPage() {
     active: active.map(toItem),
     claims: active.filter((t) => t.type === "claim").map(toItem),
     overdue: active.filter((t) => t.expectedReturn && new Date(t.expectedReturn) < now).map(toItem),
-    returned: tickets.filter((t) => t.status === "returned" && t.returnedDate && new Date(t.returnedDate) >= monthStart)
-      .map((t) => ({ ...toItem(t), meta: t.returnedDate ? formatDate(t.returnedDate) : null })),
-    costed: notCancelled.filter((t) => t.cost && Number(t.cost) > 0)
-      .sort((a, b) => Number(b.cost) - Number(a.cost))
-      .map((t) => ({ ...toItem(t), meta: formatCurrency(Number(t.cost)) })),
+    returned: returnedThisMonthTickets.map((t) => ({ ...toItem(t), meta: t.returnedDate ? formatDate(t.returnedDate) : null })),
+    costed: costedTickets.map((t) => ({ ...toItem(t), meta: formatCurrency(Number(t.cost)) })),
   };
 
   const activeRows: RepairActiveRow[] = active.map((t): RepairActiveRow => ({

@@ -44,7 +44,8 @@ export default async function ExecutiveReportPage({ searchParams }: { searchPara
   // aggregate หลายตาราง) การลดจาก 3 รอบเหลือรอบเดียวมีผลชัดเจนกับเวลาโหลดจริง
   const [
     assets, categories, issueByCat, stockIssues, repairAgg, repairCount, operator,
-    repairAllTime, visitAllTime, stockReceives, stockIssuesAll, buyAssets, moves, stockTx, depAssets,
+    repairAllTime, visitAllTime, stockReceiveAgg, stockIssueAggByGroup, customerItemRows, internalItemRows,
+    buyAssets, moves, stockTx, depAssets,
   ] = await Promise.all([
     prisma.asset.findMany({ select: { purchasePrice: true, categoryId: true, dateAdded: true, status: true } }),
     prisma.assetCategory.findMany({ select: { id: true, nameTh: true, code: true } }),
@@ -55,18 +56,41 @@ export default async function ExecutiveReportPage({ searchParams }: { searchPara
     getOperator(),
     prisma.repairTicket.aggregate({ where: { status: { not: "cancelled" }, deletedAt: null }, _sum: { cost: true } }),
     prisma.maintenanceVisit.aggregate({ where: { deletedAt: null, status: { not: "cancelled" } }, _sum: { totalCost: true } }),
+    // เดิมดึงประวัติ "รับเข้าคลัง" ทั้งหมดตั้งแต่เริ่มระบบมา reduce เอง (ไม่มี take เลย) ทั้งที่หน้านี้
+    // ใช้แค่ยอดรวม+จำนวนครั้ง — รวมที่ DB ด้วย raw SQL แถวเดียวแทน (unit_price ผูกกับ "ครั้งที่ซื้อ"
+    // ไม่ใช่ join จาก stock_items ต่างจากฝั่ง issue ด้านล่าง)
+    prisma.$queryRaw<{ total: number | null; cnt: bigint }[]>`
+      SELECT SUM(quantity * unit_price) AS total, COUNT(*) AS cnt
+      FROM stock_transactions WHERE txn_type::text = 'receive'
+    `,
+    // เดิมดึงประวัติ "เบิกออก" ทั้งหมดตั้งแต่เริ่มระบบมา filter/reduce แยก customer vs internal เองใน JS
+    // (ไม่มี take) ยอดรวม/จำนวนย้ายไปคำนวณที่ DB แทน (join stock_items เอา unit_price "ปัจจุบัน" ตาม
+    // ตรรกะเดิม — คนละอย่างกับ unit_price ที่ผูกกับ transaction ตอน receive)
+    prisma.$queryRaw<{ grp: string; total: number | null; cnt: bigint }[]>`
+      SELECT CASE WHEN st.issue_type::text = 'customer' THEN 'customer' ELSE 'internal' END AS grp,
+             SUM(st.quantity * si.unit_price) AS total, COUNT(*) AS cnt
+      FROM stock_transactions st LEFT JOIN stock_items si ON si.id = st.stock_item_id
+      WHERE st.txn_type::text = 'issue'
+      GROUP BY grp
+    `,
+    // รายการล่าสุดสำหรับ popup "มอบให้ลูกค้า/เบิกใช้ในองค์กร" — เอาแค่ 30 รายการล่าสุดต่อกลุ่ม (เท่าที่
+    // popup โชว์จริง) แทนที่จะดึงประวัติทั้งหมดมา sort/slice เองใน JS
     prisma.stockTransaction.findMany({
-      where: { txnType: "receive" },
-      select: { quantity: true, unitPrice: true, txnDate: true, stockItem: { select: { name: true, unit: true } }, vendor: { select: { name: true } } },
+      where: { txnType: "issue", issueType: "customer" },
+      select: { quantity: true, txnDate: true, recipientOrg: true, stockItem: { select: { name: true, unit: true } } },
+      orderBy: { txnDate: "desc" }, take: 30,
     }),
+    // ⚠️ ห้ามใช้ issueType: { not: "customer" } เฉย ๆ — Prisma แปล not เป็น SQL ที่ตัดแถว NULL ทิ้ง
+    // (คอมเมนต์เดียวกับที่เตือนไว้ใน stock/report/by-department/page.tsx)
     prisma.stockTransaction.findMany({
-      where: { txnType: "issue" },
+      where: { txnType: "issue", OR: [{ issueType: null }, { issueType: { not: "customer" } }] },
       select: {
-        quantity: true, issueType: true, txnDate: true, recipientOrg: true, recipientName: true,
-        stockItem: { select: { name: true, unit: true, unitPrice: true } },
+        quantity: true, txnDate: true, recipientName: true,
+        stockItem: { select: { name: true, unit: true } },
         employee: { select: { fullName: true } }, department: { select: { name: true } },
         createdAsset: { select: { assetId: true } },
       },
+      orderBy: { txnDate: "desc" }, take: 30,
     }),
     prisma.asset.findMany({ where: { dateAdded: { gte: range.from, lte: range.to } }, select: { assetId: true, deviceName: true, brand: true, purchasePrice: true, dateAdded: true } }),
     prisma.assetMovement.findMany({ where: { movementType: { in: ["assign", "receive", "retire", "repair_out"] }, movementDate: { gte: range.from, lte: range.to }, voidedAt: null }, include: { asset: { select: { assetId: true, deviceName: true, brand: true } } } }),
@@ -128,40 +152,37 @@ export default async function ExecutiveReportPage({ searchParams }: { searchPara
 
   // ── สรุปเงิน: แยก "จ่ายออกจริง" กับ "โยกย้ายภายใน" (คำถามที่ 12) — ตัวเลขนี้เป็น all-time เจตนา
   // เพราะเป็นภาพรวมสุขภาพการเงินสะสม ไม่ใช่ตัวเลขตามช่วงเวลาแบบการ์ดด้านบน อย่าเอาไปรวมกับ repairCost (range-scoped) ตรงๆ
-  // (repairAllTime/visitAllTime/stockReceives/stockIssuesAll ยิงไปแล้วในก้อน Promise.all แรกด้านบน)
   const repairCostAllTime = (repairAllTime._sum.cost ? Number(repairAllTime._sum.cost) : 0) + (visitAllTime._sum.totalCost ? Number(visitAllTime._sum.totalCost) : 0);
-  const stockPurchaseTotal = stockReceives.reduce((s, t) => s + (t.unitPrice != null ? t.quantity * Number(t.unitPrice) : 0), 0);
-  const customerIssues = stockIssuesAll.filter((t) => t.issueType === "customer");
-  const internalIssues = stockIssuesAll.filter((t) => t.issueType !== "customer");
-  const estValue = (qty: number, unitPrice: number | null) => qty * (unitPrice != null ? Number(unitPrice) : 0);
-  const customerValueTotal = customerIssues.reduce((s, t) => s + estValue(t.quantity, t.stockItem.unitPrice != null ? Number(t.stockItem.unitPrice) : null), 0);
-  const internalValueTotal = internalIssues.reduce((s, t) => s + estValue(t.quantity, t.stockItem.unitPrice != null ? Number(t.stockItem.unitPrice) : null), 0);
+  // SUM/COUNT จาก raw SQL คืนเป็น Decimal/bigint ไม่ใช่ number ธรรมดา — แปลงตรงๆ ก่อนใช้ (ส่งลง
+  // Client Component ไม่ได้ถ้าไม่แปลง เจอมาแล้วตอนแก้ /vendors/[id])
+  const stockPurchaseTotal = Number(stockReceiveAgg[0]?.total ?? 0);
+  const stockReceiveCount = stockReceiveAgg[0]?.cnt != null ? Number(stockReceiveAgg[0].cnt) : 0;
+  const customerAgg = stockIssueAggByGroup.find((r) => r.grp === "customer");
+  const internalAgg = stockIssueAggByGroup.find((r) => r.grp === "internal");
+  const customerValueTotal = Number(customerAgg?.total ?? 0);
+  const internalValueTotal = Number(internalAgg?.total ?? 0);
+  const customerIssueCount = customerAgg?.cnt != null ? Number(customerAgg.cnt) : 0;
+  const internalIssueCount = internalAgg?.cnt != null ? Number(internalAgg.cnt) : 0;
   const totalPaidOut = totalValue + stockPurchaseTotal + repairCostAllTime;
 
   const paidOutItems: StatItem[] = [
     { id: "assets", primary: "ซื้อทรัพย์สิน (Asset)", secondary: `${assets.length} ชิ้น`, meta: formatCurrency(totalValue) },
-    { id: "stock", primary: "ซื้อของเข้าคลัง (Stock)", secondary: `${stockReceives.length} ครั้งที่รับเข้า`, meta: formatCurrency(stockPurchaseTotal), href: "/stock" },
+    { id: "stock", primary: "ซื้อของเข้าคลัง (Stock)", secondary: `${stockReceiveCount} ครั้งที่รับเข้า`, meta: formatCurrency(stockPurchaseTotal), href: "/stock" },
     { id: "repair", primary: "ค่าซ่อม / เคลม / บำรุงรักษา", secondary: "ทั้งหมด (ไม่รวมยกเลิก)", meta: formatCurrency(repairCostAllTime), href: "/repairs" },
   ];
-  const internalItems: StatItem[] = internalIssues
-    .sort((a, b) => b.txnDate.getTime() - a.txnDate.getTime())
-    .slice(0, 30)
-    .map((t, i): StatItem => ({
-      id: i,
-      primary: `${t.stockItem.name} ×${t.quantity} ${t.stockItem.unit}`,
-      secondary: [t.employee?.fullName ?? t.recipientName, t.department?.name].filter(Boolean).join(" · ") || "ไม่ระบุผู้เบิก",
-      meta: formatDate(t.txnDate),
-      href: t.createdAsset ? `/assets/item/${t.createdAsset.assetId}` : undefined,
-    }));
-  const customerItems: StatItem[] = customerIssues
-    .sort((a, b) => b.txnDate.getTime() - a.txnDate.getTime())
-    .slice(0, 30)
-    .map((t, i): StatItem => ({
-      id: i,
-      primary: `${t.stockItem.name} ×${t.quantity} ${t.stockItem.unit}`,
-      secondary: t.recipientOrg ?? "ไม่ระบุลูกค้า",
-      meta: formatDate(t.txnDate),
-    }));
+  const internalItems: StatItem[] = internalItemRows.map((t, i): StatItem => ({
+    id: i,
+    primary: `${t.stockItem.name} ×${t.quantity} ${t.stockItem.unit}`,
+    secondary: [t.employee?.fullName ?? t.recipientName, t.department?.name].filter(Boolean).join(" · ") || "ไม่ระบุผู้เบิก",
+    meta: formatDate(t.txnDate),
+    href: t.createdAsset ? `/assets/item/${t.createdAsset.assetId}` : undefined,
+  }));
+  const customerItems: StatItem[] = customerItemRows.map((t, i): StatItem => ({
+    id: i,
+    primary: `${t.stockItem.name} ×${t.quantity} ${t.stockItem.unit}`,
+    secondary: t.recipientOrg ?? "ไม่ระบุลูกค้า",
+    meta: formatDate(t.txnDate),
+  }));
 
   // ── Time-based events (ซื้อเข้า/จ่ายออก/รับเข้า/เสีย) — buyAssets/moves/stockTx ยิงไปแล้วในก้อนแรกด้านบน ──
   const be = (d: Date) => d.getFullYear() + 543;
@@ -298,10 +319,10 @@ export default async function ExecutiveReportPage({ searchParams }: { searchPara
               <Stat icon={ShoppingCart} label="เงินที่จ่ายออกไปจริง" value={formatCurrency(totalPaidOut)} sub="ซื้อทรัพย์สิน + ซื้อเข้าคลัง + ค่าซ่อม" />
             </StatDetailDialog>
             <StatDetailDialog title="เบิกใช้ในองค์กร (ไม่ใช่รายจ่าย)" items={internalItems} empty="ยังไม่มีการเบิกใช้ภายใน" footerHref="/movements" footerLabel="ดูประวัติเบิก-จ่ายทั้งหมด →">
-              <Stat icon={ArrowRightLeft} label="เบิกใช้ในองค์กร (ประมาณการ)" value={formatCurrency(internalValueTotal)} sub={`${internalIssues.length} รายการ · ของยังเป็นของบริษัท`} />
+              <Stat icon={ArrowRightLeft} label="เบิกใช้ในองค์กร (ประมาณการ)" value={formatCurrency(internalValueTotal)} sub={`${internalIssueCount} รายการ · ของยังเป็นของบริษัท`} />
             </StatDetailDialog>
             <StatDetailDialog title="มอบให้ลูกค้าถาวร" items={customerItems} empty="ยังไม่มีการส่งมอบให้ลูกค้า">
-              <Stat icon={Users2} label="มอบให้ลูกค้าถาวร (ประมาณการ)" value={formatCurrency(customerValueTotal)} sub={`${customerIssues.length} รายการ · ออกจากบริษัทแล้ว`} />
+              <Stat icon={Users2} label="มอบให้ลูกค้าถาวร (ประมาณการ)" value={formatCurrency(customerValueTotal)} sub={`${customerIssueCount} รายการ · ออกจากบริษัทแล้ว`} />
             </StatDetailDialog>
           </div>
         </section>
