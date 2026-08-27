@@ -29,22 +29,22 @@ export default async function SettingsPage() {
     prisma.kbCategory.findMany({ include: { _count: { select: { articles: { where: { deletedAt: null } } } } }, orderBy: { name: "asc" } }),
     prisma.position.findMany({ orderBy: { name: "asc" } }),
     // สิทธิ์ระบบที่ใช้อยู่ตอนนี้จริงของแต่ละคน — จากใบขอ/แก้ไขสิทธิ์ที่อนุมัติครบแล้วล่าสุด (modify แทนที่
-    // รายการเดิมทั้งชุดเสมอ ไม่ใช่บวกเพิ่ม เหมือนตรรกะเดียวกับ getEmployeeCurrentSystems) เรียงจากใหม่ไปเก่า
-    // แล้วเก็บแค่แถวแรกต่อคน = ใบล่าสุดของคนนั้น (ประมวลผลเป็น Map ด้านล่าง)
+    // รายการเดิมทั้งชุดเสมอ ไม่ใช่บวกเพิ่ม เหมือนตรรกะเดียวกับ getEmployeeCurrentSystems)
+    // เดิมดึงประวัติคำขอสิทธิ์ที่อนุมัติแล้ว "ทั้งหมดตั้งแต่เริ่มระบบ" มา reduce เอาแถวแรกต่อคนใน JS
+    // (ไม่มี take เลย โตไปเรื่อย ๆ ตามอายุระบบ) — ใช้ distinct ให้ DB คัดเหลือแค่ 1 แถวล่าสุดต่อพนักงาน
+    // แทน จำนวนแถวที่ได้เลยถูกจำกัดด้วยจำนวนพนักงานจริง ไม่ใช่จำนวนคำขอสะสม
     prisma.accessRequest.findMany({
       where: { employeeId: { not: null }, kind: { in: ["grant", "modify"] }, status: "completed", deletedAt: null },
-      orderBy: { completedAt: "desc" },
+      distinct: ["employeeId"],
+      orderBy: [{ employeeId: "asc" }, { completedAt: "desc" }],
       select: { employeeId: true, systems: { select: { labelSnapshot: true, variantLabel: true } } },
     }),
   ]);
 
   const currentSystemsByEmployeeId = new Map<number, string[]>();
-  {
-    const rows = accessRequestRows;
-    for (const r of rows) {
-      if (r.employeeId == null || currentSystemsByEmployeeId.has(r.employeeId)) continue;
-      currentSystemsByEmployeeId.set(r.employeeId, r.systems.map((s) => (s.variantLabel ? `${s.labelSnapshot} (${s.variantLabel})` : s.labelSnapshot)));
-    }
+  for (const r of accessRequestRows) {
+    if (r.employeeId == null) continue;
+    currentSystemsByEmployeeId.set(r.employeeId, r.systems.map((s) => (s.variantLabel ? `${s.labelSnapshot} (${s.variantLabel})` : s.labelSnapshot)));
   }
 
   // sign รูป (ผู้ใช้ + พนักงาน) แบบ batch เดียว

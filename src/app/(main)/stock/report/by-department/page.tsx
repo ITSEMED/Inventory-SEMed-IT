@@ -27,21 +27,24 @@ export default async function StockByDepartmentReportPage({ searchParams }: { se
   // ⚠️ ต้องเขียนเป็น OR แบบนี้ ห้ามใช้ `issueType: { not: "customer" }` เฉย ๆ
   // Prisma แปล `not` เป็น SQL ที่ตัดแถว NULL ทิ้ง — วัดบน prod 2026-08-07: ธุรกรรมเบิก 5 แถว
   // เป็น null 2 แถว รายงานเห็นแค่ 3 (คอมเมนต์ที่ actions/stock.ts:125 เตือนไว้ล่วงหน้าแล้ว)
-  const operator = await getOperator();
-  const txns = await prisma.stockTransaction.findMany({
-    where: {
-      txnType: "issue",
-      OR: [{ issueType: null }, { issueType: { not: "customer" } }],
-      txnDate: { gte: range.from, lte: range.to },
-    },
-    include: {
-      stockItem: { select: { name: true, unit: true, unitPrice: true } },
-      employee: { select: { fullName: true, department: { select: { name: true } } } },
-      department: { select: { name: true } },
-      createdAsset: { select: { assetId: true } },
-    },
-    orderBy: { txnDate: "desc" },
-  });
+  // operator ไม่ได้ใช้กรอง query txns เลย (แค่ preparedBy ตอน export PDF) — ยิงคู่ขนานแทนรอ sequential
+  const [operator, txns] = await Promise.all([
+    getOperator(),
+    prisma.stockTransaction.findMany({
+      where: {
+        txnType: "issue",
+        OR: [{ issueType: null }, { issueType: { not: "customer" } }],
+        txnDate: { gte: range.from, lte: range.to },
+      },
+      include: {
+        stockItem: { select: { name: true, unit: true, unitPrice: true } },
+        employee: { select: { fullName: true, department: { select: { name: true } } } },
+        department: { select: { name: true } },
+        createdAsset: { select: { assetId: true } },
+      },
+      orderBy: { txnDate: "desc" },
+    }),
+  ]);
 
   // กรองตาม URL ก่อนรวมยอดทุกอย่าง — KPI, ตารางสรุปทั้ง 3, ตารางธุรกรรม และ pdfSpec
   // จึงมาจากชุดข้อมูลเดียวกันเสมอ ไม่มีทางแสดงตัวเลขไม่ตรงกัน

@@ -18,10 +18,14 @@ export default async function StocktakeSessionPage({ params }: { params: Promise
   const id = Number(sessionId);
   if (!Number.isFinite(id)) notFound();
 
-  const session = await prisma.stocktakeSession.findUnique({ where: { id } });
+  // progress/discrepancies ใช้แค่ id (รู้จาก params อยู่แล้ว) ไม่ได้ต้องใช้ผลของ session เลย — เดิมรอ
+  // session ก่อนคนเดียวแล้วค่อยยิง 2 ตัวหลังคู่ขนาน ยิงทั้ง 3 พร้อมกันได้ตั้งแต่ต้น
+  const [session, progress, discrepancies] = await Promise.all([
+    prisma.stocktakeSession.findUnique({ where: { id } }),
+    getSessionProgress(id),
+    getDiscrepancies(id),
+  ]);
   if (!session) notFound();
-
-  const [progress, discrepancies] = await Promise.all([getSessionProgress(id), getDiscrepancies(id)]);
   const pct = progress.totalExpected > 0 ? Math.round((progress.totalCounted / progress.totalExpected) * 100) : 0;
 
   return (

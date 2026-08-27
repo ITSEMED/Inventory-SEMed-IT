@@ -15,9 +15,9 @@ export default async function RequestDetailPage({ params }: { params: Promise<{ 
   const id = Number(requestId);
   if (!Number.isFinite(id)) notFound();
 
-  const cfg = await getTicketConfig();
-
-  const [request, staff, vendors, operator] = await Promise.all([
+  // cfg ไม่ได้ใช้กรอง query ไหนเลย (แค่ label ตอน render) — เดิมรอ sequential ก่อน ยิงคู่ขนานแทน
+  const [cfg, request, staff, vendors, operator] = await Promise.all([
+    getTicketConfig(),
     prisma.repairRequest.findUnique({
       where: { id },
       include: {

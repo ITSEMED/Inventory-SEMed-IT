@@ -11,7 +11,7 @@ const OPEN = ["requested", "verified", "approved", "ordered", "received"] as con
 export default async function ProcurementPage() {
   const closedCutoff = new Date(Date.now() - 30 * 86400000); // ปิดแล้ว = เอาแค่ 30 วันล่าสุด
 
-  const [requests, departments, sites, stockItems, vendors, categories] = await Promise.all([
+  const [requests, departments, sites, stockItems, vendors, categories, operator] = await Promise.all([
     prisma.procurementRequest.findMany({
       where: {
         deletedAt: null,
@@ -37,6 +37,7 @@ export default async function ProcurementPage() {
     prisma.stockItem.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true, onHand: true, unit: true, canConvertToAsset: true, categoryId: true, category: { select: { nameTh: true } } } }),
     prisma.vendor.findMany({ select: { name: true }, orderBy: { name: "asc" } }),
     prisma.assetCategory.findMany({ orderBy: { code: "asc" }, select: { id: true, code: true, nameTh: true } }),
+    getOperator(),
   ]);
 
   // รายการคลังสำหรับ picker (ฝั่ง IT โชว์ยอดจริงได้) — canConvertToAsset ใช้เสนอวิธีจ่าย
@@ -47,31 +48,31 @@ export default async function ProcurementPage() {
     ...requests.flatMap((r) => r.items.map((i) => i.createdAssetId)),
     ...requests.flatMap((r) => r.items.map((i) => i.oldAssetId)),
   ].filter((x): x is number => x != null);
-  const assets = assetIds.length
-    ? await prisma.asset.findMany({ where: { id: { in: assetIds } }, select: { id: true, assetId: true, deviceName: true } })
-    : [];
-  const assetById = new Map(assets.map((a) => [a.id, a]));
-
   // ชื่อบริษัทที่เบิกให้ — เฉพาะรายการที่จ่ายด้วยโหมด "customer" ผูกผ่าน procurementRequestItemId
   const itemIds = requests.flatMap((r) => r.items.map((i) => i.id));
-  const companyTxns = itemIds.length
-    ? await prisma.stockTransaction.findMany({
-        where: { procurementRequestItemId: { in: itemIds }, issueType: "customer" },
-        select: { procurementRequestItemId: true, recipientOrg: true },
-      })
-    : [];
+  // assets/companyTxns/reads ทั้ง 3 ต้องรอ requests (+ operator สำหรับ reads) ก่อนก็จริง แต่ไม่ขึ้นต่อกันเอง
+  // เดิมยิงทีละตัวเรียงต่อกัน 3 round-trip ทั้งที่ขนานกันได้ตั้งแต่รู้ requests/operator แล้ว
+  const [assets, companyTxns, reads] = await Promise.all([
+    assetIds.length
+      ? prisma.asset.findMany({ where: { id: { in: assetIds } }, select: { id: true, assetId: true, deviceName: true } })
+      : Promise.resolve([]),
+    itemIds.length
+      ? prisma.stockTransaction.findMany({
+          where: { procurementRequestItemId: { in: itemIds }, issueType: "customer" },
+          select: { procurementRequestItemId: true, recipientOrg: true },
+        })
+      : Promise.resolve([]),
+    // จุด "ใหม่" ต่อผู้ใช้ — ใบที่ยังไม่มีแถวในนี้ (ของอีเมลปัจจุบัน) ถือว่ายังไม่เคยเปิดดู
+    operator.email
+      ? prisma.procurementRequestRead.findMany({
+          where: { userEmail: operator.email, requestId: { in: requests.map((r) => r.id) } },
+          select: { requestId: true },
+        })
+      : Promise.resolve([]),
+  ]);
+  const assetById = new Map(assets.map((a) => [a.id, a]));
   const companyByItemId = new Map(companyTxns.filter((t) => t.recipientOrg).map((t) => [t.procurementRequestItemId!, t.recipientOrg!]));
-
   const rows = requests.map((r) => toProcRow(r, assetById, companyByItemId));
-
-  // จุด "ใหม่" ต่อผู้ใช้ — ใบที่ยังไม่มีแถวในนี้ (ของอีเมลปัจจุบัน) ถือว่ายังไม่เคยเปิดดู
-  const operator = await getOperator();
-  const reads = operator.email
-    ? await prisma.procurementRequestRead.findMany({
-        where: { userEmail: operator.email, requestId: { in: requests.map((r) => r.id) } },
-        select: { requestId: true },
-      })
-    : [];
   const readIds = new Set(reads.map((r) => r.requestId));
   const unreadIds = operator.email ? rows.filter((r) => !readIds.has(r.id)).map((r) => r.id) : [];
 

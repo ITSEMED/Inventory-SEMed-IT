@@ -3,8 +3,7 @@
 import { useConfirm } from "@/components/ui/use-confirm";
 
 import { useEffect, useMemo, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
-import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import type { LeaveType } from "@prisma/client";
 import { toast } from "sonner";
@@ -34,17 +33,19 @@ export function PerformanceBoard({
   years,
   canEdit,
   leaveQuotas = DEFAULT_LEAVE_QUOTAS,
+  onBack,
 }: {
   initialEmployees: BoardEmployee[];
   initialSkills: BoardSkill[];
   initialYear: number;
   years: number[];
   canEdit: boolean;
+  /** กลับไปหน้าเลือกตัวละคร — สลับ state ฝั่ง client เฉยๆ ไม่ใช่ navigation จริง (ดู performance-page-client.tsx) */
+  onBack: () => void;
   /** โควตาวันลาต่อปี ต่อประเภท — มาจาก Settings > ระบบ > โควตาวันลา (fallback เป็นค่า default ถ้าไม่ได้ส่งมา) */
   leaveQuotas?: Record<LeaveType, number>;
 }) {
   const { confirm, dialog } = useConfirm();
-  const router = useRouter();
   const searchParams = useSearchParams();
 
   const [employees, setEmployees] = useState(initialEmployees);
@@ -103,13 +104,17 @@ export function PerformanceBoard({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedId, targetScore, replaySignal]);
 
+  // ทั้ง year และ filter อัปเดต URL แค่ให้แชร์ลิงก์/deep-link ได้ — /performance เป็น force-dynamic เดิม
+  // router.replace() ทุกครั้งสั่ง re-fetch ทั้งหน้าจากเซิร์ฟเวอร์ใหม่ (page.tsx ไม่ได้อ่าน filter จาก
+  // searchParams เลยด้วยซ้ำ ส่วน year ก็ดึงข้อมูลใหม่ฝั่ง client ผ่าน listBoardData() อยู่แล้วใน
+  // changeYear ด้านล่าง ไม่ต้องพึ่ง server round-trip เพิ่ม) ใช้ history.replaceState แทน
   const updateUrl = (patch: Record<string, string | null>) => {
     const params = new URLSearchParams(searchParams.toString());
     for (const [k, v] of Object.entries(patch)) {
       if (v === null) params.delete(k);
       else params.set(k, v);
     }
-    router.replace(`?${params.toString()}`, { scroll: false });
+    window.history.replaceState(null, "", `?${params.toString()}`);
   };
 
   const changeYear = async (y: number) => {
@@ -136,12 +141,13 @@ export function PerformanceBoard({
 
         {/* ── Header ── */}
         <div style={{ display: "flex", alignItems: "center", gap: 18, flexWrap: "wrap", paddingBottom: 14 }}>
-          <Link
-            href="/performance"
-            style={{ display: "inline-flex", alignItems: "center", gap: 7, fontSize: 12.5, color: "var(--pb-acc)", border: "1px solid var(--pb-line)", padding: "7px 14px", borderRadius: 999, whiteSpace: "nowrap" }}
+          <button
+            type="button"
+            onClick={onBack}
+            style={{ display: "inline-flex", alignItems: "center", gap: 7, fontSize: 12.5, color: "var(--pb-acc)", border: "1px solid var(--pb-line)", padding: "7px 14px", borderRadius: 999, whiteSpace: "nowrap", background: "transparent", cursor: "pointer" }}
           >
             <ArrowLeft size={14} aria-hidden /> กลับไปเลือกตัวละคร
-          </Link>
+          </button>
           <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
             <span style={{ width: 38, height: 38, border: "1.5px solid var(--pb-acc)", borderRadius: "50%", display: "grid", placeItems: "center", fontFamily: "var(--pb-fdisp)", fontSize: 12, fontWeight: 700, letterSpacing: ".06em", color: "var(--pb-acc)", boxShadow: "var(--pb-glow)" }}>IT</span>
             <div>

@@ -3,20 +3,13 @@ import { requireStaff, hasCap } from "@/lib/actions/_session";
 import { listBoardData } from "@/lib/actions/performance";
 import { getAppSettings } from "@/lib/actions/app-settings";
 import { LEAVE_QUOTA_KEY, parseLeaveQuotaConfig, resolveLeaveQuotas } from "@/lib/performance/leave-quota-config";
-import { PerformanceBoard } from "@/components/performance/performance-board";
-import { CharacterSelect } from "@/components/performance/character-select";
-import { TopBar } from "@/components/layout/topbar";
+import { PerformancePageClient } from "@/components/performance/performance-page-client";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "IT Performance Board" };
 
-export default async function PerformancePage({
-  searchParams,
-}: {
-  searchParams: Promise<{ employee?: string }>;
-}) {
+export default async function PerformancePage() {
   await requireStaff();
-  const { employee } = await searchParams;
 
   const year = new Date().getFullYear();
   const [data, canEdit, settings] = await Promise.all([
@@ -24,28 +17,18 @@ export default async function PerformancePage({
   ]);
   const leaveQuotas = resolveLeaveQuotas(parseLeaveQuotaConfig(settings[LEAVE_QUOTA_KEY]));
 
-  // ไม่มี ?employee= → หน้าเลือกตัวละครก่อนเสมอ (ยังไม่เห็นคะแนนใครจนกว่าจะเลือก)
-  const selectedId = employee ? Number(employee) : null;
-  const showSelect = !selectedId || !data.employees.some((e) => e.id === selectedId);
-
+  // เดิม server component เองอ่าน ?employee= แล้ว branch ว่าจะโชว์ CharacterSelect หรือ PerformanceBoard
+  // — data (employees/skills) เหมือนกันทั้งสองแบบ ไม่มีอะไรต้อง fetch ใหม่ตามค่า employee เลย ย้าย
+  // การตัดสินใจไปเป็นฝั่ง client ทั้งหมด (ดู performance-page-client.tsx) กัน router.push() ที่ทำให้
+  // /performance (force-dynamic) รัน Server Component ใหม่ทั้งหน้าเปล่า ๆ ทุกครั้งที่เลือก/เปลี่ยนคน
   return (
-    <div className="flex flex-col">
-      <TopBar
-        title="IT Performance Board"
-        subtitle={showSelect ? "เลือกดูข้อมูลพนักงาน" : "คะแนนการทำงาน · ทักษะ · วันลา"}
-      />
-      {showSelect ? (
-        <CharacterSelect employees={data.employees} />
-      ) : (
-        <PerformanceBoard
-          initialEmployees={data.employees}
-          initialSkills={data.skills}
-          initialYear={year}
-          years={[year - 1, year, year + 1]}
-          canEdit={canEdit}
-          leaveQuotas={leaveQuotas}
-        />
-      )}
-    </div>
+    <PerformancePageClient
+      employees={data.employees}
+      skills={data.skills}
+      year={year}
+      years={[year - 1, year, year + 1]}
+      canEdit={canEdit}
+      leaveQuotas={leaveQuotas}
+    />
   );
 }

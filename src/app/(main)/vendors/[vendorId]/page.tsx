@@ -22,7 +22,8 @@ export default async function VendorDetailPage({ params }: { params: Promise<{ v
 
   // ทุก query ด้านล่างเป็นอิสระต่อกันและกรองด้วย vendorId ตัวเดียว — ยิงพร้อมกันกัน request waterfall
   // (ยกเว้น allAssetTickets ที่ต้องรู้ assetId จาก repairTickets ก่อน จึงต้องรอ — ดูด้านล่าง)
-  const [vendor, allAssets, sites, purchasedAssets, purchaseAgg, stockReceipts, stockAgg, spendByYear, procurements, repairTickets] = await Promise.all([
+  // avgTurnaroundRow ก็อิสระเหมือนกัน (ไม่ผูกกับ vendorId เลย) — เดิมแยกไปรอสุดท้ายเดี่ยว ๆ นอก Promise.all
+  const [vendor, allAssets, sites, purchasedAssets, purchaseAgg, stockReceipts, stockAgg, spendByYear, procurements, repairTickets, avgTurnaroundRows] = await Promise.all([
     prisma.vendor.findUnique({
       where: { id },
       include: {
@@ -79,7 +80,20 @@ export default async function VendorDetailPage({ params }: { params: Promise<{ v
         asset: { select: { assetId: true, deviceName: true } },
       },
       orderBy: { createdAt: "desc" },
+      // ร้านที่ทำงานมาหลายปีอาจมีใบซ่อมเป็นพันใบ — ไม่มีเพดานมาก่อนเลย ตารางในหน้า UI ก็ยังต้องแบ่งหน้า
+      // แสดงอยู่ดี (ดู pagedContracts/pagedVendorAssets) จำกัดไว้เท่าที่หน้าเว็บใช้จริง
+      take: 500,
     }),
+    // เฉลี่ยเวลาซ่อมของ "ทุกร้าน" — เดิมดึงทุกแถวของใบซ่อมที่ปิดงานแล้ว "ทั้งระบบทุกร้าน" มาเฉลี่ยเองใน JS
+    // (ไม่มี where กรองอะไรเลย โตไม่มีเพดานตามอายุระบบ) ย้ายมาเฉลี่ยที่ DB แทนด้วย raw SQL แถวเดียว
+    // sent_date/returned_date เป็นคอลัมน์ type DATE (ไม่ใช่ timestamp) — "date - date" ใน Postgres
+    // คืนเป็นจำนวนวัน (integer) ตรงๆ อยู่แล้ว ไม่ใช่ interval จึงใช้ EXTRACT(EPOCH ...) ไม่ได้
+    // (ลองแล้วพัง: "function pg_catalog.extract(unknown, integer) does not exist")
+    prisma.$queryRaw<{ avgDays: number | null }[]>`
+      SELECT AVG(returned_date - sent_date) AS "avgDays"
+      FROM repair_tickets
+      WHERE status::text = 'returned' AND deleted_at IS NULL AND sent_date IS NOT NULL AND returned_date IS NOT NULL
+    `,
   ]);
   if (!vendor) notFound();
 
@@ -132,15 +146,12 @@ export default async function VendorDetailPage({ params }: { params: Promise<{ v
   const claims = repairTickets.filter((t) => t.type === "claim");
   const nowMs = currentTimeMs();
 
-  // ค่าเฉลี่ยเวลาซ่อมของ "ทุกร้าน" — ใช้บอกว่าร้านนี้เร็ว/ช้ากว่าค่ากลางเท่าไร
-  // คำนวณจากใบที่ปิดงานแล้วทั้งระบบ (มีทั้งวันส่งและวันรับคืน) ไม่ใช่เฉลี่ยของค่าเฉลี่ยรายร้าน
-  const closedAll = await prisma.repairTicket.findMany({
-    where: { status: "returned", deletedAt: null, sentDate: { not: null }, returnedDate: { not: null } },
-    select: { sentDate: true, returnedDate: true },
-  });
-  const avgTurnaroundAllVendors = closedAll.length
-    ? closedAll.reduce((s, t) => s + (t.returnedDate!.getTime() - t.sentDate!.getTime()) / 86400000, 0) / closedAll.length
-    : null;
+  // ค่าเฉลี่ยเวลาซ่อมของ "ทุกร้าน" — ใช้บอกว่าร้านนี้เร็ว/ช้ากว่าค่ากลางเท่าไร คำนวณที่ DB แล้ว (ดู
+  // avgTurnaroundRows ใน Promise.all ด้านบน) ไม่ใช่เฉลี่ยของค่าเฉลี่ยรายร้าน
+  // AVG(...) ใน Postgres คืน type numeric — Prisma map เป็น Decimal object ไม่ใช่ number ธรรมดา
+  // (ต้องแปลงตรงๆ ไม่งั้นส่งลง Client Component ไม่ได้ "Only plain objects..." ตอน render จริง)
+  const avgTurnaroundRaw = avgTurnaroundRows[0]?.avgDays;
+  const avgTurnaroundAllVendors = avgTurnaroundRaw != null ? Number(avgTurnaroundRaw) : null;
 
   return (
     <PageShell title={vendor.name} subtitle={`V-${vendor.id} · ${vendor.serviceType ?? `${vendor.contracts.length} สัญญา`}`}>

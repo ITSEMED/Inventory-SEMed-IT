@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import dynamic from "next/dynamic";
 import { Building2, Network, Layers, Pencil } from "lucide-react";
 import { FloorPlanViewer } from "./floorplan-viewer";
@@ -28,7 +28,6 @@ export function FloorPlanWorkspace({
 
   // จำอาคาร/มุมมองล่าสุดไว้ใน URL — เดิม reload/กลับมาจากหน้ารายละเอียดอุปกรณ์แล้ว view รีเซ็ตกลับ "topology"
   // เสมอ ทั้งที่เพิ่งเจาะเข้าไปดูอาคาร/ชั้นที่ต้องการอยู่ ทำให้ต้องกดไล่ อาคาร→ชั้น ใหม่ทุกครั้งตอนรีบ (เช่นระหว่าง incident)
-  const router = useRouter();
   const searchParams = useSearchParams();
   const buildingParam = searchParams.get("building");
   const initialView: number | "topology" = buildingParam === "topology"
@@ -37,11 +36,14 @@ export function FloorPlanWorkspace({
       ? Number(buildingParam)
       : defaultView;
   const [view, setViewState] = useState<number | "topology">(initialView);
+  // buildings/pickable โหลดมาเป็น props ครบทุกอาคารตั้งแต่แรกแล้ว สลับอาคารไม่ต้องขอข้อมูลใหม่ — หน้านี้
+  // เป็น force-dynamic เดิม router.replace() ทุกครั้งที่สลับอาคารจะสั่ง re-fetch ทั้งหน้าโดยไม่จำเป็น
+  // ใช้ history.replaceState sync แค่ URL bar ไว้เผื่อ deep-link แทน
   function setView(v: number | "topology") {
     setViewState(v);
     const params = new URLSearchParams(searchParams.toString());
     params.set("building", String(v));
-    router.replace(`?${params.toString()}`, { scroll: false });
+    window.history.replaceState(null, "", `?${params.toString()}`);
   }
 
   const active = typeof view === "number" ? buildings.find((b) => b.siteId === view) ?? null : null;

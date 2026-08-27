@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -40,18 +40,22 @@ export function KbList({
   topViewed: KbArticleCard[];
   publicBaseUrl: string;
 }) {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const [query, setQuery] = useState(searchParams.get("q") ?? "");
   const [categoryFilter, setCategoryFilter] = useState<string>("");
   const [statusFilter, setStatusFilter] = useState<"all" | "published" | "draft">("all");
 
+  // กรองทำฝั่ง client ล้วน ๆ จาก articles ที่โหลดมาเป็น props ครบแล้ว — sync คำค้นลง URL แค่ให้
+  // แชร์ลิงก์/deep-link ได้ ไม่ต้องขอข้อมูลใหม่ ใช้ history.replaceState ตรงๆ แทน router.replace() ของ
+  // Next (หน้า /kb เป็น force-dynamic — router.replace ทุกครั้งที่พิมพ์ค้นหาจะสั่ง re-fetch ทั้งหน้าจาก
+  // เซิร์ฟเวอร์ใหม่หมดโดยไม่จำเป็นเลย)
   useEffect(() => {
     const t = setTimeout(() => {
-      router.replace(query ? `/kb?q=${encodeURIComponent(query)}` : "/kb", { scroll: false });
+      const qs = query ? `?q=${encodeURIComponent(query)}` : "";
+      window.history.replaceState(null, "", `/kb${qs}`);
     }, 400);
     return () => clearTimeout(t);
-  }, [query, router]);
+  }, [query]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();

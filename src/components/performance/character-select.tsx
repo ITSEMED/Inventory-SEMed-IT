@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import "@/app/(main)/performance/select.css";
 import { ModeToggle, type Mode } from "./mode-toggle";
 import type { BoardEmployee } from "./types";
@@ -157,8 +156,7 @@ function PlayModeToggle({ mode, setMode }: { mode: PlayMode; setMode: (m: PlayMo
   );
 }
 
-export function CharacterSelect({ employees }: { employees: BoardEmployee[] }) {
-  const router = useRouter();
+export function CharacterSelect({ employees, onSelect }: { employees: BoardEmployee[]; onSelect: (id: number) => void }) {
   const [mode, setMode] = useState<Mode>("desk");
   const [playMode, setPlayMode] = useState<PlayMode>("hover");
   const [confirmingId, setConfirmingId] = useState<number | null>(null);
@@ -222,7 +220,7 @@ export function CharacterSelect({ employees }: { employees: BoardEmployee[] }) {
   const handleSelect = (id: number) => {
     stopAttract();
     setConfirmingId(id);
-    setTimeout(() => router.push(`/performance?employee=${id}`), CONFIRM_MS);
+    setTimeout(() => onSelect(id), CONFIRM_MS);
   };
 
   if (employees.length === 0) {

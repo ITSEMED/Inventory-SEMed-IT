@@ -8,9 +8,10 @@ import { DispatchBoardView } from "@/components/repairs/dispatch-board-view";
 export const dynamic = "force-dynamic";
 
 export default async function DispatchBoardPage() {
-  const cfg = await getTicketConfig();
-
-  const [requests, staff, departments] = await Promise.all([
+  // cfg ไม่ได้ใช้กรอง query ไหนเลยในนี้ (แค่ label priority/status ตอน render) — เดิมรอ sequential
+  // ก่อน Promise.all ทั้งที่เป็นอิสระต่อกัน ยิงคู่ขนานแทน
+  const [cfg, requests, staff, departments] = await Promise.all([
+    getTicketConfig(),
     prisma.repairRequest.findMany({
       where: { deletedAt: null, status: { in: ["new", "reviewing", "waiting_parts"] } },
       include: { department: { select: { name: true } }, convertedTicket: { select: { ticketNo: true, status: true } } },

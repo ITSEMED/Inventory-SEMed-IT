@@ -35,12 +35,17 @@ export default async function VendorScorecardPage({ searchParams }: { searchPara
   const sp = await searchParams;
   const range = resolveRange({ ...sp, period: sp.period ?? "year" });
 
-  // ดึงใบซ่อมทุกใบที่ไม่ยกเลิกในช่วงเวลาที่เลือก (ใช้จัดกลุ่มตามร้าน)
-  const tickets = await prisma.repairTicket.findMany({
-    where: { status: { not: "cancelled" }, deletedAt: null, createdAt: { gte: range.from, lte: range.to } },
-    include: { vendor: { select: { name: true } } },
-    orderBy: { createdAt: "desc" },
-  });
+  // operator ไม่ผูกกับ tickets เลย (แค่ preparedBy ตอน export PDF) — เดิมรอ tickets+allAssetTickets
+  // (2 round-trip ต่อกัน) ก่อนค่อยไปรอ operator อีกที ยิงคู่ขนานกับ tickets (ก้อนแรกสุด) แทน
+  const [tickets, operator] = await Promise.all([
+    // ดึงใบซ่อมทุกใบที่ไม่ยกเลิกในช่วงเวลาที่เลือก (ใช้จัดกลุ่มตามร้าน)
+    prisma.repairTicket.findMany({
+      where: { status: { not: "cancelled" }, deletedAt: null, createdAt: { gte: range.from, lte: range.to } },
+      include: { vendor: { select: { name: true } } },
+      orderBy: { createdAt: "desc" },
+    }),
+    getOperator(),
+  ]);
 
   // ใบซ่อม "ทุกร้าน ทุกช่วงเวลา" ของเครื่องที่ปรากฏในช่วงที่เลือก — ใช้หา follow-up ข้ามช่วงเวลาได้ถูกต้อง
   // (ไม่จำกัดแค่ในช่วง range เพราะซ่อมซ้ำอาจเกิดหลัง range สิ้นสุดพอดี)
@@ -72,8 +77,6 @@ export default async function VendorScorecardPage({ searchParams }: { searchPara
       </div>
     );
   }
-
-  const operator = await getOperator();
 
   const vendorTickets: VendorTicketInput[] = tickets.map((t) => ({
     vendorKey: t.vendorId != null ? `v${t.vendorId}` : (t.vendorName?.trim() || "ไม่ระบุร้าน"),

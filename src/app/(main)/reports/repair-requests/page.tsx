@@ -12,6 +12,9 @@ export default async function RepairRequestsReportPage() {
       where: { deletedAt: null },
       include: { department: true, convertedTicket: { select: { outcome: true } } },
       orderBy: { createdAt: "desc" },
+      // รายงานนี้ตั้งใจให้เห็นคำร้องทั้งหมดเพื่อกรอง/วิเคราะห์เอง (ไม่มีตัวกรองช่วงเวลาบังคับ) แต่เดิม
+      // ไม่มีเพดานเลย — ใส่ไว้กันตารางคำร้องโตจนหน้ารายงานหนักเกินจะเปิดได้ ไม่กระทบการใช้งานจริงตอนนี้
+      take: 2000,
     }),
     prisma.department.findMany({ orderBy: { name: "asc" } }),
     getTicketConfig(),

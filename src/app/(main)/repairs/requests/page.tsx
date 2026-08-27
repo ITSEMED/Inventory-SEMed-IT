@@ -9,30 +9,32 @@ import { toRow } from "./row-mapper";
 export const dynamic = "force-dynamic";
 
 export default async function RepairRequestsPage() {
-  const cfg = await getTicketConfig();
+  // cfg.retentionDays เป็นตัวเดียวที่ query requests ต้องใช้จริง (ทำ closedCutoff) — staff/vendors/
+  // operator ไม่ผูกกับ cfg เลย เดิมรอ cfg คนเดียวก่อนทั้งที่ยิงคู่ขนานกับ cfg ได้ตั้งแต่แรก
+  const [cfg, staff, vendors, operator] = await Promise.all([
+    getTicketConfig(),
+    prisma.appUser.findMany({ where: { isActive: true }, orderBy: { fullName: "asc" }, select: { email: true, fullName: true, team: true, level: true } }),
+    prisma.vendor.findMany({ select: { name: true }, orderBy: { name: "asc" } }),
+    getOperator(),
+  ]);
 
   // งานที่ยังค้าง = เอาหมด · งานที่จบแล้ว = เอาแค่ N วันล่าสุด (ตั้งค่าได้ที่ /settings/ticket-system)
   // (ถ้าดึงทุกใบตั้งแต่เปิดระบบ ทั้ง query และการ sign รูปจะโตไม่มีเพดาน)
   const closedCutoff = new Date(Date.now() - cfg.retentionDays * 86400000);
 
-  const [requests, staff, vendors, operator] = await Promise.all([
-    prisma.repairRequest.findMany({
-      where: {
-        deletedAt: null,
-        OR: [
-          // งานที่ยังไม่จบต้องเห็นเสมอ ไม่ว่าจะเก่าแค่ไหน — รวม "ส่งซ่อมอยู่" ด้วย
-          // (เครื่องค้างที่ร้านเกิน retentionDays เป็นเรื่องที่ต้องเห็น ไม่ใช่เรื่องที่ควรหายไป)
-          { status: { in: ["new", "reviewing", "waiting_parts", "converted", "on_hold"] } },
-          { status: "closed", createdAt: { gte: closedCutoff } },
-        ],
-      },
-      include: { department: { select: { name: true } }, convertedTicket: { select: { ticketNo: true, status: true } } },
-      orderBy: { createdAt: "desc" },
-    }),
-    prisma.appUser.findMany({ where: { isActive: true }, orderBy: { fullName: "asc" }, select: { email: true, fullName: true, team: true, level: true } }),
-    prisma.vendor.findMany({ select: { name: true }, orderBy: { name: "asc" } }),
-    getOperator(),
-  ]);
+  const requests = await prisma.repairRequest.findMany({
+    where: {
+      deletedAt: null,
+      OR: [
+        // งานที่ยังไม่จบต้องเห็นเสมอ ไม่ว่าจะเก่าแค่ไหน — รวม "ส่งซ่อมอยู่" ด้วย
+        // (เครื่องค้างที่ร้านเกิน retentionDays เป็นเรื่องที่ต้องเห็น ไม่ใช่เรื่องที่ควรหายไป)
+        { status: { in: ["new", "reviewing", "waiting_parts", "converted", "on_hold"] } },
+        { status: "closed", createdAt: { gte: closedCutoff } },
+      ],
+    },
+    include: { department: { select: { name: true } }, convertedTicket: { select: { ticketNo: true, status: true } } },
+    orderBy: { createdAt: "desc" },
+  });
 
   // SLA ตามความเร่งด่วน (ชม.) — คำนวณกำหนดเสร็จ + ธงเกินกำหนด ฝั่ง server (กัน hydration)
   // ค่าตั้งได้ที่ /settings/ticket-system (ไม่เก็บลง DB → เปลี่ยนแล้วมีผลย้อนหลังกับทุกใบ)

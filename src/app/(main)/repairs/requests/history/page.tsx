@@ -16,14 +16,16 @@ export const dynamic = "force-dynamic";
  * หน้านี้ไม่มี cutoff — ดึงคำร้องปิดแล้วทั้งหมด (จำกัดแค่ 500 แถวล่าสุดกันหน้าค้างถ้าสะสมมาก)
  */
 export default async function RepairRequestsHistoryPage() {
-  const cfg = await getTicketConfig();
-
-  const requests = await prisma.repairRequest.findMany({
-    where: { deletedAt: null, status: "closed" },
-    include: { department: { select: { name: true } }, convertedTicket: { select: { ticketNo: true } } },
-    orderBy: [{ closedAt: { sort: "desc", nulls: "last" } }, { id: "desc" }],
-    take: 500,
-  });
+  // cfg ไม่ได้ใช้กรอง query นี้เลย (แค่ priorityLabel ตอน render) — ยิงคู่ขนานแทนรอ sequential
+  const [cfg, requests] = await Promise.all([
+    getTicketConfig(),
+    prisma.repairRequest.findMany({
+      where: { deletedAt: null, status: "closed" },
+      include: { department: { select: { name: true } }, convertedTicket: { select: { ticketNo: true } } },
+      orderBy: [{ closedAt: { sort: "desc", nulls: "last" } }, { id: "desc" }],
+      take: 500,
+    }),
+  ]);
 
   const rows: RepairRequestHistoryRow[] = requests.map((r) => ({
     key: `${r.id}`,

@@ -23,21 +23,25 @@ export default async function MttrReportPage({
 }) {
   const sp = await searchParams;
   const range = resolveRange({ ...sp, period: sp.period ?? "year" });
-  const operator = await getOperator();
 
-  // ตัดใบที่ถูกลบ (soft) และใบที่ยกเลิกออกตั้งแต่ query — ทั้งสองไม่ใช่ "งานซ่อมที่เกิดขึ้นจริง"
-  const tickets = await prisma.repairTicket.findMany({
-    where: {
-      deletedAt: null,
-      status: { not: "cancelled" },
-      createdAt: { gte: range.from, lte: range.to },
-    },
-    select: {
-      createdAt: true, returnedDate: true,
-      vendorId: true, vendor: { select: { name: true } }, vendorName: true,
-      asset: { select: { category: { select: { code: true, nameTh: true } } } },
-    },
-  });
+  // operator ไม่ได้ใช้กรอง query tickets เลย (แค่ preparedBy ตอน export PDF) — เดิมรอ sequential ก่อน
+  // findMany ทั้งที่เป็นอิสระต่อกัน ยิงคู่ขนานแทน
+  const [operator, tickets] = await Promise.all([
+    getOperator(),
+    // ตัดใบที่ถูกลบ (soft) และใบที่ยกเลิกออกตั้งแต่ query — ทั้งสองไม่ใช่ "งานซ่อมที่เกิดขึ้นจริง"
+    prisma.repairTicket.findMany({
+      where: {
+        deletedAt: null,
+        status: { not: "cancelled" },
+        createdAt: { gte: range.from, lte: range.to },
+      },
+      select: {
+        createdAt: true, returnedDate: true,
+        vendorId: true, vendor: { select: { name: true } }, vendorName: true,
+        asset: { select: { category: { select: { code: true, nameTh: true } } } },
+      },
+    }),
+  ]);
 
   const byVendor: MttrTicketInput[] = tickets.map((t) => ({
     groupKey: t.vendorId != null ? `v${t.vendorId}` : (t.vendorName?.trim() || "—"),

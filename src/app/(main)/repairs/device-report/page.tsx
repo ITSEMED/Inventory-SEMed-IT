@@ -17,18 +17,21 @@ export default async function DeviceRepairReportPage({ searchParams }: { searchP
   const sp = await searchParams;
   const assetId = sp.assetId ? Number(sp.assetId) : null;
 
-  const operator = await getOperator();
-  const asset = assetId
-    ? await prisma.asset.findUnique({
-        where: { id: assetId },
-        include: {
-          category: { select: { nameTh: true } },
-          department: { select: { name: true } },
-          assignedEmployee: { select: { fullName: true } },
-          repairTickets: { where: { status: { not: "cancelled" } }, orderBy: { createdAt: "asc" } },
-        },
-      })
-    : null;
+  // operator ไม่ผูกกับ asset เลย เดิมรอ sequential ก่อน ยิงคู่ขนานแทน
+  const [operator, asset] = await Promise.all([
+    getOperator(),
+    assetId
+      ? prisma.asset.findUnique({
+          where: { id: assetId },
+          include: {
+            category: { select: { nameTh: true } },
+            department: { select: { name: true } },
+            assignedEmployee: { select: { fullName: true } },
+            repairTickets: { where: { status: { not: "cancelled" } }, orderBy: { createdAt: "asc" } },
+          },
+        })
+      : Promise.resolve(null),
+  ]);
 
   const tickets = asset?.repairTickets ?? [];
   const returnedCount = tickets.filter((t) => t.status === "returned").length;

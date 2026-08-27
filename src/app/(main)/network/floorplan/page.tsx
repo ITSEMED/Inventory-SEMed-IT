@@ -109,8 +109,10 @@ const include = {
 const CODE_TO_COUNT: Record<string, keyof BuildingCounts> = { "11": "ap", "13": "sw", "12": "cctv", "10": "acc", "06": "phone" };
 
 async function getData() {
-  // wave 1 — query ที่ไม่ขึ้นต่อกัน ยิงพร้อมกัน (sites + หมวด + รายการอุปกรณ์ที่วางได้)
-  const [sites, catRows, pickRows] = await Promise.all([
+  // wave 1 — query ที่ไม่ขึ้นต่อกัน ยิงพร้อมกัน (sites + หมวด + รายการอุปกรณ์ที่วางได้ + จำนวนต่อห้อง)
+  // roomAssetCounts เดิมแยกไปรอเดี่ยว ๆ ทีหลังทั้งที่ไม่ได้ใช้ผลจาก sites/catRows/pickRows เลย — ยกมา
+  // ยิงพร้อมกันตั้งแต่ wave นี้ (placementsForCount ยังต้องรอ catIds จาก catRows จึงยังแยกอยู่ด้านล่าง)
+  const [sites, catRows, pickRows, roomAssetCounts] = await Promise.all([
     // อาคารหลัก + อาคารใดๆ ที่มีแปลนแล้ว
     prisma.site.findMany({
       where: { OR: [{ code: { in: MAIN_SITE_CODES } }, { floorPlans: { some: {} } }] },
@@ -132,14 +134,13 @@ async function getData() {
       orderBy: [{ categoryId: "asc" }, { assetId: "asc" }],
       include,
     }),
+    // จำนวนอุปกรณ์ต่อห้อง — คอม/จอ/UPS ไม่ได้ปักหมุด (ปักแล้วรก) จึงโชว์เป็นตัวเลขบนห้องแทน
+    prisma.asset.groupBy({
+      by: ["floorRoomId"],
+      where: { floorRoomId: { not: null }, status: { in: ["active", "spare"] } },
+      _count: { _all: true },
+    }),
   ]);
-
-  // จำนวนอุปกรณ์ต่อห้อง — คอม/จอ/UPS ไม่ได้ปักหมุด (ปักแล้วรก) จึงโชว์เป็นตัวเลขบนห้องแทน
-  const roomAssetCounts = await prisma.asset.groupBy({
-    by: ["floorRoomId"],
-    where: { floorRoomId: { not: null }, status: { in: ["active", "spare"] } },
-    _count: { _all: true },
-  });
   const countByRoom = new Map(roomAssetCounts.map((g) => [g.floorRoomId!, g._count._all]));
 
   const catCode = new Map(catRows.map((c) => [c.id, c.code]));

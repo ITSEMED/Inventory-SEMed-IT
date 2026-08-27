@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import Link from "next/link";
 import { Merge, Plus, Pencil, Trash2, ShieldCheck, DatabaseBackup, MapPin, MonitorSmartphone, ScrollText, UserCog, HardDrive, Ticket, Coins, Umbrella, FileSpreadsheet, QrCode, KeyRound, Building2, PackageSearch, Crown } from "lucide-react";
@@ -260,15 +260,22 @@ export function SettingsClient({ role, users, employees, departments, categories
   kbCategories: KbCategoryRow[];
   positions: PositionRow[];
 }) {
-  const router = useRouter();
   const params = useSearchParams();
   const isAdmin = role === "admin";
   // "vendor" ไม่อยู่ในลิสต์แล้ว — ผู้จำหน่ายย้ายไปหน้า /vendors ทั้งหมด (มี redirect จาก ?tab=vendor ใน next.config)
   const VALID = ["users", "emp", "dept", "position", "kbcat", "customfields", "system"];
-  const urlTab = params.get("tab");
-  const tab = urlTab && VALID.includes(urlTab) ? urlTab : "users";
-  // ผูก tab กับ URL (?tab=) → กดย้อนกลับจากหน้าย่อยระบบแล้วกลับมาแท็บเดิม
-  const setTab = (k: string) => router.replace(`/settings?tab=${k}`, { scroll: false });
+  // ผูก tab กับ URL (?tab=) → กดย้อนกลับจากหน้าย่อยระบบแล้วกลับมาแท็บเดิม แต่ /settings เป็น
+  // force-dynamic — เดิมสลับแท็บผ่าน router.replace() สั่งให้ Server Component ทั้งหน้ารันใหม่ทุกครั้ง
+  // (ผู้ใช้/พนักงาน/แผนก/... ทุก query) ทั้งที่ข้อมูลทุกแท็บโหลดมาเป็น props ครบอยู่แล้ว — ใช้ state
+  // ในเครื่องเป็นแหล่งความจริง แล้ว sync URL ด้วย history.replaceState ตรงๆ แทน (ไม่ยิง navigation จริง)
+  const [tab, setTabState] = useState(() => {
+    const urlTab = params.get("tab");
+    return urlTab && VALID.includes(urlTab) ? urlTab : "users";
+  });
+  const setTab = (k: string) => {
+    setTabState(k);
+    window.history.replaceState(null, "", `/settings?tab=${k}`);
+  };
   const deptOpts = departments.map((d) => ({ id: d.id, name: d.name }));
   const positionNames = positions.map((p) => p.name);
 

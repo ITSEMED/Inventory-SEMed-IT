@@ -19,6 +19,9 @@ export default async function KbListPage() {
         tags: { select: { tag: { select: { name: true } } } },
       },
       orderBy: { updatedAt: "desc" },
+      // เดิมไม่จำกัดแถวเลย ดึง contentMd (เนื้อหาเต็ม) + ไฟล์แนบของทุกบทความทุกครั้ง — ใส่เพดานกันคลัง
+      // ความรู้โตแล้วหน้าเว็บหนักขึ้นเรื่อย ๆ โดยไม่มีใครรู้ตัว (บทความปัจจุบันยังห่างไกลตัวเลขนี้มาก)
+      take: 300,
     }),
     prisma.kbCategory.findMany({ select: { id: true, name: true, code: true }, orderBy: { name: "asc" } }),
   ]);
