@@ -553,18 +553,19 @@ export async function issueStockToInternal(input: {
   }
 }
 
-/** Set an absolute on-hand count; logs the signed delta. */
+/** Set an absolute on-hand count; logs the signed delta. Returns the created transaction's id
+ *  so callers that need to link back to it (e.g. stock-count.ts) don't have to re-query for it. */
 export async function adjustStock(input: {
   stockItemId: number; newOnHand: number; note?: string | null;
-}): Promise<ActionResult> {
+}): Promise<ActionResult & { transactionId?: number }> {
   try {
     if (input.newOnHand < 0) return { ok: false, error: "ยอดคงเหลือต้องไม่ติดลบ" };
     const { email } = await requireCap("stock:write");
-    await prisma.$transaction(async (tx) => {
+    const transactionId = await prisma.$transaction(async (tx) => {
       const item = await tx.stockItem.findUniqueOrThrow({ where: { id: input.stockItemId } });
       const delta = input.newOnHand - item.onHand;
       await tx.stockItem.update({ where: { id: item.id }, data: { onHand: input.newOnHand } });
-      await tx.stockTransaction.create({
+      const txn = await tx.stockTransaction.create({
         data: {
           stockItemId: item.id,
           txnType: "adjust",
@@ -574,10 +575,11 @@ export async function adjustStock(input: {
           note: input.note ?? `ปรับยอด (${delta >= 0 ? "+" : ""}${delta})`,
         },
       });
+      return txn.id;
     });
     await syncLowStockAlert(input.stockItemId);
     revalidateStock(input.stockItemId);
-    return { ok: true };
+    return { ok: true, transactionId };
   } catch (e) {
     return { ok: false, error: (e as Error).message };
   }
