@@ -234,7 +234,7 @@ export function ProcurementRequestForm({ departments, stockItems, employees }: {
       </Field>
 
       <Field id="items" label="อุปกรณ์ที่ต้องการ" required error={errors.items}>
-        <ItemRowsEditor value={items} onChange={setItems} stockItems={stockItems} showCategory={false} showOldAsset={false} maxRows={10} />
+        <ItemRowsEditor value={items} onChange={setItems} stockItems={stockItems} showCategory={false} showOldAsset={false} disallowOutOfStock maxRows={10} />
         <p className="mt-1 text-xs text-muted-foreground">เลือกจากคลังที่มี หรือพิมพ์ชื่อของที่ไม่มีในคลังแล้วกดยืนยัน · ขอหลายอย่างในใบเดียวได้</p>
       </Field>
 

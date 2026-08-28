@@ -6,6 +6,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select } from "@/components/ui/select";
+import { Combobox } from "@/components/ui/combobox";
 import { Field } from "@/components/ui/field";
 import { Button } from "@/components/ui/button";
 import { DatePicker } from "@/components/ui/date-picker";
@@ -18,6 +19,9 @@ import type { SimRow } from "./sim-section";
 export type SimAssetOption = { id: number; assetId: string; deviceName: string | null; brand: string | null; categoryName: string };
 
 const SIM_TYPES = ["เติมเงิน", "รายเดือน", "รายปี"];
+// เครือข่ายผู้ให้บริการมือถือหลักในไทย — ยังพิมพ์ชื่อเองได้ (allowCreate ค่าเริ่มต้นของ Combobox)
+// เผื่อ MVNO อื่นๆ ที่ไม่อยู่ในรายการ
+const CARRIER_OPTIONS = ["AIS", "dtac", "True", "NT"];
 const STATUS_OPTIONS: { value: string; label: string }[] = [
   { value: "active", label: "ใช้งานอยู่" },
   { value: "spare", label: "สำรอง" },
@@ -105,7 +109,7 @@ export function SimDialog({
         <div className="grid gap-3">
           <div className="grid grid-cols-2 gap-3">
             <Field label="เบอร์ซิม *"><Input value={draft.phoneNumber} onChange={(e) => setDraft((d) => ({ ...d, phoneNumber: e.target.value }))} placeholder="เช่น 081-234-5678" /></Field>
-            <Field label="ผู้ให้บริการ" hint="ไม่บังคับ"><Input value={draft.carrier} onChange={(e) => setDraft((d) => ({ ...d, carrier: e.target.value }))} placeholder="AIS / DTAC / True / NT" /></Field>
+            <Field label="ผู้ให้บริการ"><Combobox value={draft.carrier} onChange={(v) => setDraft((d) => ({ ...d, carrier: v }))} options={CARRIER_OPTIONS} placeholder="เลือก/พิมพ์ผู้ให้บริการ" /></Field>
           </div>
           <div className="grid grid-cols-2 gap-3">
             <Field label="ประเภทซิม">

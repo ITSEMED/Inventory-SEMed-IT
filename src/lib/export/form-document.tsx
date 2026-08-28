@@ -81,9 +81,10 @@ function buildStyles(inkSaver?: boolean, accent?: FormAccentPalette | null) {
   grid: { borderWidth: 1, borderColor: LINE, borderTopWidth: 0, borderBottomLeftRadius: radius, borderBottomRightRadius: radius, marginBottom: 12 },
   frow: { flexDirection: "row", borderTopWidth: 1, borderTopColor: LINE },
   flabel: { flexBasis: "34%", flexGrow: 0, flexShrink: 0, backgroundColor: LABEL_BG, borderRightWidth: 1, borderRightColor: LINE, paddingVertical: 6, paddingHorizontal: 7, fontWeight: "bold", fontSize: 10.5, lineHeight: 1.4, color: MUTED },
-  // 2569-08-21: เนื้อหารายละเอียด (ค่าที่กรอกจริง) ขยับเป็น 14pt ตามที่ผู้ใช้แจ้งว่าอ่านตอนพิมพ์ยาก
-  // ที่ขนาดเดิม 9.5pt — เพิ่ม lineHeight คู่กันเพราะไทยมีสระบน/ล่าง
-  fvalue: { flex: 1, paddingVertical: 6, paddingHorizontal: 7, fontSize: 14, lineHeight: 1.4 },
+  // 2569-08-21: เนื้อหารายละเอียด (ค่าที่กรอกจริง) เคยขยับเป็น 14pt ตามที่ผู้ใช้แจ้งว่าอ่านตอนพิมพ์ยาก
+  // ที่ขนาดเดิม 9.5pt — 2569-08-28: 14pt ใหญ่กว่า flabel (10.5pt) จนดูไม่สมดุลและกินพื้นที่เกินจำเป็น
+  // ลดลงมาเท่ากับ flabel แทน ยังคง lineHeight ไว้เพราะไทยมีสระบน/ล่าง
+  fvalue: { flex: 1, paddingVertical: 6, paddingHorizontal: 7, fontSize: 10.5, lineHeight: 1.4 },
   blank: { color: MUTED },
 
   box: { borderWidth: 1, borderColor: LINE, borderTopWidth: 0, borderBottomLeftRadius: radius, borderBottomRightRadius: radius, marginBottom: 12 },
@@ -98,7 +99,9 @@ function buildStyles(inkSaver?: boolean, accent?: FormAccentPalette | null) {
   trow: { flexDirection: "row", borderTopWidth: 1, borderTopColor: LINE },
   theadRow: { flexDirection: "row", backgroundColor: LABEL_BG },
   th: { paddingVertical: 6, paddingHorizontal: 6, fontSize: 9.5, lineHeight: 1.3, fontWeight: "bold", color: MUTED },
-  td: { paddingVertical: 7, paddingHorizontal: 6, fontSize: 14 },
+  // 14pt เดิมมาจากการขยับเดียวกับ fvalue ด้านบน — ตารางในฟอร์ม (เช่นรายการอุปกรณ์) มีหลายคอลัมน์
+  // เช่นเดียวกับตารางภาคผนวกของ report-document.tsx เลยลดลงมาให้พอดีคอลัมน์เหมือนกัน
+  td: { paddingVertical: 7, paddingHorizontal: 6, fontSize: 10.5 },
   badge: { alignSelf: "flex-start", borderRadius: 999, borderWidth: 1, paddingVertical: 2, paddingHorizontal: 7, fontSize: 9 },
 
     footer: { position: "absolute", bottom: 16, left: 40, right: 40, borderTopWidth: 1, borderTopColor: "#d1d5db", paddingTop: 5, textAlign: "center", fontSize: 7.5, color: MUTED },

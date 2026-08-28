@@ -1,11 +1,26 @@
 import { prisma } from "@/lib/prisma";
 import { PageShell } from "@/components/layout/page-shell";
-import { BackLink } from "@/components/ui/back-link";
+import { AccessSubnav } from "@/components/layout/module-subnavs";
+import { requireAuth, hasCap } from "@/lib/actions/_session";
 import { AccessRequestsReport, type AccessRequestReportRow } from "./access-requests-report";
 
 export const dynamic = "force-dynamic";
 
 export default async function AccessRequestsReportPage() {
+  // เดิมหน้านี้ไม่มีการล็อกสิทธิ์เข้าดูเลย ใครล็อกอินได้ก็เห็นหมด — เพิ่ม capability เฉพาะ (2569-08-28)
+  // เพราะหน้านี้ตั้งใจให้เป็นหน้า audit ที่เปิดดู PDF/ประวัติของทุกคนได้ ควรเป็นสิทธิ์ที่ควบคุมได้ตั้งใจ
+  // เหมือนหน้าอ่อนไหวอื่น (matrix สิทธิ์, เปิดดูเลขบัตรประชาชน) ไม่ใช่แค่ "ล็อกอินผ่านก็เห็น"
+  await requireAuth();
+  const canAudit = await hasCap("access:audit");
+  if (!canAudit) {
+    return (
+      <PageShell title="รายงานคำขอสิทธิ์ใช้งานระบบ" subtitle="สำหรับผู้ที่ได้รับสิทธิ์ตรวจสอบ (audit) เท่านั้น">
+        <AccessSubnav />
+        <p className="text-sm text-muted-foreground">เฉพาะผู้ที่ได้รับสิทธิ์ตรวจสอบ (audit) เท่านั้น — ติดต่อผู้ดูแลระบบหากต้องใช้งานหน้านี้</p>
+      </PageShell>
+    );
+  }
+
   const [requests, departments] = await Promise.all([
     prisma.accessRequest.findMany({
       where: { deletedAt: null },
@@ -46,7 +61,7 @@ export default async function AccessRequestsReportPage() {
       subtitle="ภาพรวม/แนวโน้มคำขอ-แก้ไข-ยกเลิกสิทธิ์ทั้งหมด + export สำหรับ audit — ปริ้นรวมทุกใบของแต่ละคนได้ที่นี่"
       className="space-y-6 p-4 md:p-6"
     >
-      <BackLink href="/reports" label="กลับหน้าศูนย์รายงาน" className="w-fit" />
+      <AccessSubnav />
       <AccessRequestsReport rows={rows} departments={departmentOptions} />
     </PageShell>
   );
