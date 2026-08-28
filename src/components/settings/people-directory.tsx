@@ -602,12 +602,14 @@ function ProfileDrawer({ m, kind, departments, editMode, jobTitles, teamOptions,
     console.log("[debug] unassignAsset clicked", a);
     toast("debug: unassignAsset() ทำงาน — กำลังเปิด confirm()");
     startTx(async () => {
+      toast("debug: เข้า startTx callback แล้ว กำลังเรียก confirm()");
       const ok = await confirm({
         title: `ยกเลิกการถือครอง "${a.model}" (${a.tag})?`,
         description: "อุปกรณ์จะกลายเป็นสถานะ \"สำรอง\" และไม่มีเจ้าของ",
         confirmLabel: "ยกเลิกถือครอง",
         tone: "destructive",
       });
+      toast(`debug: confirm() คืนค่า = ${ok}`);
       if (!ok) return;
       const res = await returnAsset({ assetId: a.id, revalidatePaths: ["/settings"] });
       if (res.ok) {
