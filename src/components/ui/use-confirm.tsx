@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useRef, useState, type ReactNode } from "react";
+import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Dialog, DialogContent, DialogHeader, DialogFooter, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -42,7 +43,8 @@ export function useConfirm() {
     // ถ้ามีกล่องค้างอยู่ ให้ถือว่าอันเก่าถูกยกเลิก — กัน promise ค้างไม่ resolve ตลอดกาล
     resolver.current?.(false);
     setOpts(o);
-    return new Promise<boolean>((resolve) => { resolver.current = resolve; });
+    toast(`debug: confirm() เรียก setOpts แล้ว, resolver.current มีอยู่ก่อนหน้า=${resolver.current != null}`);
+    return new Promise<boolean>((resolve) => { resolver.current = resolve; toast("debug: promise executor รันแล้ว, resolver ถูกตั้งค่าแล้ว"); });
   }, []);
 
   const dialog = (

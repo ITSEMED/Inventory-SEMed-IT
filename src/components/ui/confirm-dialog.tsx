@@ -32,6 +32,7 @@ export function ConfirmDialog({
   onConfirm: () => void;
 }) {
   const danger = tone === "destructive";
+  console.log("[debug] ConfirmDialog RENDER (not effect) open=", open);
   useEffect(() => {
     console.log("[debug] ConfirmDialog open=", open, "title=", title);
     toast(`debug: ConfirmDialog render, open=${open}`);
