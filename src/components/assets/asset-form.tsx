@@ -6,6 +6,7 @@ import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { Combobox } from "@/components/ui/combobox";
+import { BarcodeCaptureField } from "@/components/stock/barcode-capture-field";
 import { assetFieldFlags } from "./asset-field-flags";
 import { listBranchLocations } from "@/lib/actions/branch-locations";
 import { listActiveComponentSpecFields } from "@/lib/actions/asset-components";
@@ -47,6 +48,7 @@ export type SecretFlags = {
 export type AssetFormState = {
   // base
   assetId: string; itemType: string; deviceName: string; brand: string; series: string; serialNo: string;
+  manufacturerBarcode: string;
   location: string; departmentId: string; siteId: string; dateAdded: string; warrantyEnd: string; purchasePrice: string;
   vendorName: string; status: string; remark: string; screenSize: string; acquisitionSource: string;
   color: string; labelAttached: boolean;
@@ -94,6 +96,7 @@ export type CustomFieldDef = {
 /** ค่าเริ่มต้นว่าง — ใช้เป็นฐานทั้ง add (ทั้งก้อน) และ edit (map ทับด้วย init) */
 export const BLANK_ASSET_FORM: AssetFormState = {
   assetId: "", itemType: "", deviceName: "", brand: "", series: "", serialNo: "",
+  manufacturerBarcode: "",
   location: "", departmentId: "", siteId: "", dateAdded: "", warrantyEnd: "", purchasePrice: "",
   vendorName: "", status: "spare", remark: "", screenSize: "", acquisitionSource: "purchase",
   warrantyAdvice: "",
@@ -210,7 +213,22 @@ export function AssetForm({
     { key: "itemType", defaultLabel: "ประเภท", gate: true, node: (l) => combo(l, "itemType", opts.types) },
     { key: "brand", defaultLabel: "ยี่ห้อ", gate: true, node: (l) => combo(l, "brand", brandOptions) },
     { key: "series", defaultLabel: "รุ่น / Series", gate: true, node: (l) => combo(l, "series", seriesOptions) },
-    { key: "serialNo", defaultLabel: "Serial No.", gate: true, node: (l) => field(l, "serialNo") },
+    // สแกนกล้องได้ — เลข S/N ที่พิมพ์บนกล่อง/ตัวเครื่องมักเป็นบาร์โค้ดอยู่แล้ว ไม่ต้องพิมพ์เอง
+    { key: "serialNo", defaultLabel: "Serial No.", gate: true, node: (l) => (
+      <div className="grid gap-1.5">
+        <Label>{l}</Label>
+        <BarcodeCaptureField value={value.serialNo} onChange={(v) => set("serialNo", v)} />
+      </div>
+    ) },
+    // บาร์โค้ดผู้ผลิต (UPC/EAN บนกล่อง) — เก็บอ้างอิงเฉยๆ ไม่ใช่ตัวระบุตัวเครื่อง (คนละแบบกับ serialNo)
+    // เครื่องรุ่นเดียวกันที่ซื้อมาพร้อมกันหลายเครื่องบาร์โค้ดกล่องซ้ำกันหมด — ดูคอมเมนต์เต็มที่
+    // schema.prisma → Asset.manufacturerBarcode ก่อนเอาไปทำอย่างอื่นนอกจากบันทึกอ้างอิง
+    { key: "manufacturerBarcode", defaultLabel: "บาร์โค้ดผู้ผลิต (บนกล่อง)", gate: true, node: (l) => (
+      <div className="grid gap-1.5">
+        <Label>{l}</Label>
+        <BarcodeCaptureField value={value.manufacturerBarcode} onChange={(v) => set("manufacturerBarcode", v)} />
+      </div>
+    ) },
     { key: "location", defaultLabel: "สถานที่", gate: true, node: (l) => (
       <div className="grid gap-1.5">
         <Label>{l}</Label>

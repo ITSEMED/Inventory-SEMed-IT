@@ -488,6 +488,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
     { key: "vendor", label: "ผู้ขาย", value: asset.vendor?.name, empty: !asset.vendor },
     { key: "acquisition", label: "วิธีได้มา", value: asset.acquisitionSource ? ACQUISITION_TH[asset.acquisitionSource] : null, empty: !asset.acquisitionSource },
     { key: "warrantyAdvice", label: "เลข Advice / เลขรับประกัน (ร้าน)", value: asset.warrantyAdvice, empty: !asset.warrantyAdvice },
+    { key: "manufacturerBarcode", label: "บาร์โค้ดผู้ผลิต (บนกล่อง)", value: asset.manufacturerBarcode, empty: !asset.manufacturerBarcode },
     // แก้ไขได้ทั้งจอ (02) และทีวี (08) มาแต่เดิม (asset-form.tsx showScreen) แต่หน้านี้เคยล็อกโชว์แค่จอ — ทีวีเลยกรอกได้แต่ไม่เห็นค่า
     ...(["02", "08"].includes(asset.category.code) ? [{ key: "screenSize", label: "ขนาดหน้าจอ", value: asset.screenSize as React.ReactNode, empty: !asset.screenSize }] : []),
     { key: "color", label: "สี", value: asset.color, empty: !asset.color },
@@ -511,6 +512,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
             <StatusBadge status={asset.status} />
             <CopyAssetButton categoryCode={asset.category.code} data={{
               itemType: asset.itemType ?? "", brand: asset.brand ?? "", series: asset.series ?? "",
+              manufacturerBarcode: asset.manufacturerBarcode ?? "",
               location: asset.location ?? "", departmentId: asset.departmentId ? String(asset.departmentId) : "",
               vendorName: asset.vendor?.name ?? "", status: asset.status,
               acquisitionSource: asset.acquisitionSource ?? "purchase", screenSize: asset.screenSize ?? "",
@@ -523,6 +525,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
             <AssetEditDialog init={{
               id: asset.id, categoryCode: asset.category.code,
               deviceName: asset.deviceName, brand: asset.brand, series: asset.series, serialNo: asset.serialNo,
+              manufacturerBarcode: asset.manufacturerBarcode,
               itemType: asset.itemType, location: asset.location,
               dateAdded: asset.dateAdded ? asset.dateAdded.toISOString() : null,
               warrantyEnd: asset.warrantyEnd ? asset.warrantyEnd.toISOString() : null,

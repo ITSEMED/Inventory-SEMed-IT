@@ -191,7 +191,9 @@ export function AddAssetDialog({ categoryCode, departments }: { categoryCode: st
         siteId: Number(f.siteId),
         data: {
           itemType: f.itemType || null, deviceName: f.deviceName || null, brand: f.brand || null,
-          series: f.series || null, serialNo: f.serialNo || null, location: f.location || null,
+          series: f.series || null, serialNo: f.serialNo || null,
+          manufacturerBarcode: f.manufacturerBarcode || null,
+          location: f.location || null,
           departmentId: f.departmentId ? Number(f.departmentId) : null,
           dateAdded: f.dateAdded || null, warrantyEnd: f.warrantyEnd || null, warrantyAdvice: f.warrantyAdvice || null,
           purchasePrice: num(f.purchasePrice), vendorName: f.vendorName || null,
@@ -284,7 +286,9 @@ export function AddAssetDialog({ categoryCode, departments }: { categoryCode: st
         siteId: Number(f.siteId),
         data: {
           itemType: f.itemType || null, deviceName: f.deviceName || null, brand: f.brand || null,
-          series: f.series || null, location: f.location || null,
+          series: f.series || null,
+          manufacturerBarcode: f.manufacturerBarcode || null,
+          location: f.location || null,
           departmentId: f.departmentId ? Number(f.departmentId) : null,
           dateAdded: f.dateAdded || null, warrantyEnd: f.warrantyEnd || null, warrantyAdvice: f.warrantyAdvice || null,
           purchasePrice: num(f.purchasePrice), vendorName: f.vendorName || null,

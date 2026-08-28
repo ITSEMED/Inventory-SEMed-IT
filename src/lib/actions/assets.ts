@@ -426,7 +426,11 @@ async function simpleStatusMove(
 // ─── CREATE ───────────────────────────────────────────────────────────────────
 export type AssetCreateData = {
   deviceName?: string | null; itemType?: string | null; brand?: string | null; series?: string | null;
-  serialNo?: string | null; location?: string | null; departmentId?: number | null;
+  serialNo?: string | null;
+  /** บาร์โค้ดผู้ผลิต (UPC/EAN บนกล่อง) — เก็บอ้างอิงเฉยๆ ไม่ unique ห้ามใช้ค้นหาอุปกรณ์ตัวเจาะจง
+   *  (ดูคอมเมนต์เต็มที่ schema.prisma → Asset.manufacturerBarcode) */
+  manufacturerBarcode?: string | null;
+  location?: string | null; departmentId?: number | null;
   dateAdded?: string | null; warrantyEnd?: string | null; purchasePrice?: number | null;
   vendorName?: string | null; status?: "active" | "spare" | "repair" | "retired" | "lost"; remark?: string | null;
   /** เลข Advice/เคลมประกันของร้าน — บางร้านออกเลขอ้างอิงประกันของตัวเอง แยกจาก S/N */
@@ -480,7 +484,9 @@ async function insertAssetTx(
     data: {
       assetId, categoryId, siteId,
       deviceName: d.deviceName || null, itemType: d.itemType || null, brand: d.brand || null,
-      series: d.series || null, serialNo: d.serialNo || null, location: d.location || null,
+      series: d.series || null, serialNo: d.serialNo || null,
+      manufacturerBarcode: d.manufacturerBarcode || null,
+      location: d.location || null,
       departmentId: d.departmentId ?? null,
       dateAdded: parseDateInput(d.dateAdded),
       warrantyEnd: parseDateInput(d.warrantyEnd),
@@ -784,6 +790,7 @@ export async function updateAsset(input: {
     brand?: string | null;
     series?: string | null;
     serialNo?: string | null;
+    manufacturerBarcode?: string | null;
     itemType?: string | null;
     location?: string | null;
     dateAdded?: string | null;      // ISO
@@ -861,6 +868,7 @@ export async function updateAsset(input: {
           brand: d.brand,
           series: d.series,
           serialNo: d.serialNo,
+          manufacturerBarcode: d.manufacturerBarcode,
           itemType: d.itemType,
           location: d.location,
           dateAdded: d.dateAdded ? parseDateInput(d.dateAdded) : d.dateAdded === "" ? null : undefined,
@@ -900,6 +908,7 @@ export async function updateAsset(input: {
     const changes = before ? diffFields(
       {
         deviceName: before.deviceName, brand: before.brand, series: before.series, serialNo: before.serialNo,
+        manufacturerBarcode: before.manufacturerBarcode,
         itemType: before.itemType, location: before.location,
         dateAdded: before.dateAdded, warrantyEnd: before.warrantyEnd, warrantyAdvice: before.warrantyAdvice,
         purchasePrice: before.purchasePrice != null ? Number(before.purchasePrice) : null,
@@ -909,7 +918,8 @@ export async function updateAsset(input: {
       { ...d, dateAdded: d.dateAdded ? parseDateInput(d.dateAdded) : d.dateAdded === "" ? null : undefined,
         warrantyEnd: d.warrantyEnd ? parseDateInput(d.warrantyEnd) : d.warrantyEnd === "" ? null : undefined },
       {
-        deviceName: "ชื่ออุปกรณ์", brand: "ยี่ห้อ", series: "รุ่น", serialNo: "S/N", itemType: "ชนิด",
+        deviceName: "ชื่ออุปกรณ์", brand: "ยี่ห้อ", series: "รุ่น", serialNo: "S/N",
+        manufacturerBarcode: "บาร์โค้ดผู้ผลิต", itemType: "ชนิด",
         location: "ที่ตั้ง", dateAdded: "วันที่ได้มา", warrantyEnd: "หมดประกัน", warrantyAdvice: "หมายเหตุประกัน",
         purchasePrice: "ราคา", vendorName: "ผู้ขาย", status: "สถานะ", remark: "หมายเหตุ",
         color: "สี", labelAttached: "ติด Label แล้ว",

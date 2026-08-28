@@ -18,6 +18,7 @@ type Init = {
   id: number;
   categoryCode: string;
   deviceName: string | null; brand: string | null; series: string | null; serialNo: string | null;
+  manufacturerBarcode?: string | null;
   itemType: string | null; location: string | null;
   dateAdded: string | null; warrantyEnd: string | null; purchasePrice: number | null;
   vendorName: string | null; status: string; remark: string | null; acquisitionSource?: string | null;
@@ -70,6 +71,7 @@ export function AssetEditDialog({ init }: { init: Init }) {
     brand: init.brand ?? "",
     series: init.series ?? "",
     serialNo: init.serialNo ?? "",
+    manufacturerBarcode: init.manufacturerBarcode ?? "",
     location: init.location ?? "",
     dateAdded: toDateInput(init.dateAdded),
     warrantyEnd: toDateInput(init.warrantyEnd),
@@ -187,7 +189,8 @@ export function AssetEditDialog({ init }: { init: Init }) {
         assetId: init.id,
         data: {
           deviceName: f.deviceName || null, brand: f.brand || null, series: f.series || null,
-          serialNo: f.serialNo || null, itemType: f.itemType || null, location: f.location || null,
+          serialNo: f.serialNo || null, manufacturerBarcode: f.manufacturerBarcode || null,
+          itemType: f.itemType || null, location: f.location || null,
           dateAdded: f.dateAdded || "", warrantyEnd: f.warrantyEnd || "",
           warrantyAdvice: f.warrantyAdvice || null,
           purchasePrice: num(f.purchasePrice),

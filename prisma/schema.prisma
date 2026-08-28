@@ -510,6 +510,12 @@ model Asset {
   brand             String?            @db.VarChar(100)
   series            String?            @db.VarChar(100)
   serialNo          String?            @map("serial_no") @db.VarChar(100)
+  /// บาร์โค้ดผู้ผลิต (UPC/EAN บนกล่อง) — เก็บไว้อ้างอิงเฉยๆ "ไม่ unique" ตั้งใจ (คนละแบบกับ
+  /// StockItem.barcode): บาร์โค้ดกล่องระบุ "รุ่นสินค้า" ไม่ใช่ตัวเครื่องเฉพาะเจาะจง เครื่องรุ่นเดียวกัน
+  /// ที่ซื้อมาพร้อมกันหลายเครื่องบาร์โค้ดกล่องจะซ้ำกันหมด ต่างจาก serialNo ที่ต้องเฉพาะเครื่อง ห้ามเอา
+  /// ฟิลด์นี้ไปใช้ "ค้นหาอุปกรณ์ตัวที่ต้องการเจาะจง" ผ่าน resolveScan/resolveScanToAssetHit เด็ดขาด
+  /// (สแกนแล้วอาจได้เครื่องผิดตัวในรุ่นเดียวกันแบบเงียบๆ) — ใช้เพื่อบันทึกอ้างอิงตอนรับของเข้าเท่านั้น
+  manufacturerBarcode String?          @map("manufacturer_barcode") @db.VarChar(64)
   departmentId      Int?               @map("department_id")
   location          String?            @db.VarChar(100)
   siteId            Int?               @map("site_id")
