@@ -56,6 +56,7 @@ export type CountSessionItemRow = {
   unit: string;
   systemOnHand: number;
   latestLine: { id: number; countedQty: number; systemOnHand: number; countedAt: Date; countedByEmail: string | null; confirmed: boolean } | null;
+  history: { id: number; countedQty: number; systemOnHand: number; countedAt: Date; countedByEmail: string | null; confirmed: boolean }[];
 };
 
 export async function getCountSessionDetail(sessionId: number): Promise<{
@@ -78,8 +79,19 @@ export async function getCountSessionDetail(sessionId: number): Promise<{
 
   const latestByItem = latestLineByItem(lines);
 
+  const historyByItem = new Map<number, typeof lines>();
+  for (const line of lines) {
+    const arr = historyByItem.get(line.stockItemId) ?? [];
+    arr.push(line);
+    historyByItem.set(line.stockItemId, arr);
+  }
+
   const items: CountSessionItemRow[] = stockItems.map((it) => {
     const latest = latestByItem.get(it.id);
+    const history = (historyByItem.get(it.id) ?? []).map((l) => ({
+      id: l.id, countedQty: l.countedQty, systemOnHand: l.systemOnHand,
+      countedAt: l.countedAt, countedByEmail: l.countedByEmail, confirmed: l.confirmed,
+    }));
     return {
       stockItemId: it.id,
       name: it.name,
@@ -88,6 +100,7 @@ export async function getCountSessionDetail(sessionId: number): Promise<{
       latestLine: latest
         ? { id: latest.id, countedQty: latest.countedQty, systemOnHand: latest.systemOnHand, countedAt: latest.countedAt, countedByEmail: latest.countedByEmail, confirmed: latest.confirmed }
         : null,
+      history,
     };
   });
 

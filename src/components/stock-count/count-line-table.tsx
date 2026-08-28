@@ -7,6 +7,7 @@ import { DataTable, type Column } from "@/components/ui/data-table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { confirmCountLine, type CountSessionItemRow } from "@/lib/actions/stock-count";
+import { CountHistoryButton } from "./count-history-button";
 
 export function CountLineTable({ sessionOpen, items }: { sessionOpen: boolean; items: CountSessionItemRow[] }) {
   const router = useRouter();
@@ -27,6 +28,7 @@ export function CountLineTable({ sessionOpen, items }: { sessionOpen: boolean; i
 
   const columns: Column<CountSessionItemRow>[] = [
     { key: "name", label: "รายการ", render: (r) => <span className="text-sm text-foreground">{r.name}</span> },
+    { key: "history", label: "", render: (r) => <CountHistoryButton item={r} /> },
     {
       key: "system", label: "ยอดระบบ",
       render: (r) => <span className="tabular-nums text-sm">{r.systemOnHand.toLocaleString()} {r.unit}</span>,
