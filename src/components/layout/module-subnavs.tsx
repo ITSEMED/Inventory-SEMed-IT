@@ -39,6 +39,7 @@ export const STOCK_TABS: readonly SubnavTab[] = [
   { href: "/stock", label: "คลังอุปกรณ์สิ้นเปลือง", icon: Boxes, exact: true },
   { href: "/stock/report", label: "รายงานคลัง", icon: FileBarChart },
   { href: "/stock/report/by-department", label: "เบิกรายแผนก / รายคน", icon: Building2 },
+  { href: "/stock/count", label: "นับสต็อกเป็นรอบ", icon: ListChecks },
 ];
 
 export const SOFTWARE_TABS: readonly SubnavTab[] = [
