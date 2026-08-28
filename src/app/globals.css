@@ -901,16 +901,21 @@
 }
 /* หนึ่งจังหวะเผยตัวตอนโหลดหน้า (ไม่ใช่ micro-interaction กระจาย) — ใช้กับกลุ่มฟิลด์ระดับบนของฟอร์ม
    สาธารณะ ทยอยไล่ delay ทีละกลุ่มผ่าน style inline (ดู access-request-form.tsx) */
-/* to: transform ต้องเป็น none เป๊ะ ๆ (ไม่ใช่ translateY(0)) — translateY(0) คำนวณเป็น
-   matrix(1,0,0,1,0,0) ซึ่งไม่ใช่ "none" ตามสเปก CSS แปลว่ายังนับเป็น transform ที่ตั้งค่าไว้อยู่ (แค่ค่า
-   identity) การมี transform ค้างอยู่ (แม้เท่าเดิม) ทำให้ .reveal-up กลายเป็น stacking context ใหม่ถาวร
-   หลัง animation จบ (animation-fill-mode: both คงค่า "to" ไว้) → ดรอปดาวน์ที่เปิดจากฟิลด์ในหมวดแรก
-   (เช่น Combobox "ตำแหน่ง" ในฟอร์ม /access-request) แม้ตั้ง z-index สูงแค่ไหนก็โผล่ทะลุไม่พ้นกรอบหมวด
-   ตัวเอง — หมวดถัดไปที่มาทีหลังใน DOM (คนละ stacking context แต่ z-index:auto เท่ากัน) จะวาดทับบนสุด
-   เสมอเพราะมาทีหลัง เห็นเป็นข้อความหมวดถัดไปทะลุเข้ามาซ้อนในดรอปดาวน์ (ผู้ใช้แจ้ง 2569-08-28) */
+/* ห้ามใส่ transform ในคีย์เฟรมนี้ (แก้ 2569-08-28 — ลองแล้วไม่พอ อ่านให้จบก่อนเพิ่มกลับ):
+   ตอนแรกลองแก้ endpoint จาก translateY(0) เป็น transform:none ตรงๆ คิดว่า translateY(0) คำนวณเป็น
+   matrix(1,0,0,1,0,0) ไม่ใช่ "none" ตามสเปก เลยยังนับเป็น stacking context — แต่ทดสอบแยกจริง (สร้าง
+   .html เปล่าๆ ทดสอบด้วย Playwright) แล้วพบว่า **ต่อให้ endpoint ประกาศเป็น transform:none ตรงๆ ก็ตาม
+   getComputedStyle ยังคืน matrix(1,0,0,1,0,0) อยู่ดี** — เพราะ Chromium ผูก stacking context กับ "มี
+   animation กำลังเล็ง property transform อยู่" ไม่ใช่ "ค่าที่ resolve ได้ ณ ขณะนั้น" พอ class ไม่เคยถูกถอด
+   (fill-mode:both คงอิทธิพลของ animation ไว้ถาวร) เอฟเฟกต์นี้เลยค้างตลอดไปไม่ว่า endpoint จะเป็นอะไร —
+   ทางแก้จริงคือห้ามให้ animation นี้แตะ transform เลย (เหลือแค่ opacity) ตรวจยืนยันแล้วว่า opacity-only
+   ทำให้ getComputedStyle().transform คืน "none" จริงหลัง animation จบ ไม่มี stacking context ค้าง —
+   ดรอปดาวน์ที่เปิดจากฟิลด์ในหมวดแรก (เช่น Combobox "ตำแหน่ง" ในฟอร์ม /access-request) เลยไม่โดนหมวด
+   ถัดไปที่มาทีหลังใน DOM วาดทับอีก (ผู้ใช้แจ้ง 2569-08-28) — แลกกับเอฟเฟกต์ขยับขึ้นเล็กน้อยที่หายไป
+   เหลือแค่ fade in เฉยๆ */
 @keyframes reveal-up {
-  from { opacity: 0; transform: translateY(10px); }
-  to { opacity: 1; transform: none; }
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 .reveal-up {
   animation: reveal-up 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
