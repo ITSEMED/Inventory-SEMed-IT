@@ -1,7 +1,8 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { AlertTriangle } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
   Dialog, DialogContent, DialogHeader, DialogFooter, DialogTitle, DialogDescription,
@@ -31,6 +32,10 @@ export function ConfirmDialog({
   onConfirm: () => void;
 }) {
   const danger = tone === "destructive";
+  useEffect(() => {
+    console.log("[debug] ConfirmDialog open=", open, "title=", title);
+    toast(`debug: ConfirmDialog render, open=${open}`);
+  }, [open, title]);
   return (
     <Dialog open={open} onOpenChange={(v) => { if (!pending) onOpenChange(v); }}>
       <DialogContent className="max-w-md">
