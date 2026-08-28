@@ -171,7 +171,7 @@ export async function deactivateStockItem(id: number): Promise<ActionResult> {
 }
 
 /** ลบถาวร — ลบประวัติ StockTransaction ตามไปด้วย (onDelete: Cascade) กู้คืนไม่ได้
- *  ProcurementRequestItem/AlertNotification ไม่มี onDelete clause (= Restrict) จึงบล็อกด้วย P2003 ถ้ายังถูกอ้างถึง */
+ *  ProcurementRequestItem/AlertNotification/StockCountLine ไม่มี onDelete clause (= Restrict) จึงบล็อกด้วย P2003 ถ้ายังถูกอ้างถึง */
 export async function deleteStockItemPermanently(id: number): Promise<ActionResult> {
   try {
     const { email } = await requireCap("stock:write");
@@ -184,7 +184,7 @@ export async function deleteStockItemPermanently(id: number): Promise<ActionResu
     return { ok: true };
   } catch (e) {
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2003") {
-      return { ok: false, error: "ลบถาวรไม่ได้ เพราะยังมีการอ้างอิงในคำขอเบิก/การแจ้งเตือน — กรุณาใช้ “ปิดใช้งาน” แทน" };
+      return { ok: false, error: "ลบถาวรไม่ได้ เพราะยังมีการอ้างอิงอยู่ (คำขอเบิก/การแจ้งเตือน/ประวัติรอบนับสต็อก) — กรุณาใช้ “ปิดใช้งาน” แทน" };
     }
     return { ok: false, error: (e as Error).message };
   }

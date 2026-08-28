@@ -55,7 +55,7 @@ export type CountSessionItemRow = {
   name: string;
   unit: string;
   systemOnHand: number;
-  latestLine: { id: number; countedQty: number; countedAt: Date; countedByEmail: string | null; confirmed: boolean } | null;
+  latestLine: { id: number; countedQty: number; systemOnHand: number; countedAt: Date; countedByEmail: string | null; confirmed: boolean } | null;
 };
 
 export async function getCountSessionDetail(sessionId: number): Promise<{
@@ -86,7 +86,7 @@ export async function getCountSessionDetail(sessionId: number): Promise<{
       unit: it.unit,
       systemOnHand: it.onHand,
       latestLine: latest
-        ? { id: latest.id, countedQty: latest.countedQty, countedAt: latest.countedAt, countedByEmail: latest.countedByEmail, confirmed: latest.confirmed }
+        ? { id: latest.id, countedQty: latest.countedQty, systemOnHand: latest.systemOnHand, countedAt: latest.countedAt, countedByEmail: latest.countedByEmail, confirmed: latest.confirmed }
         : null,
     };
   });
@@ -139,23 +139,43 @@ export async function confirmCountLine(input: { lineId: number }): Promise<Actio
     if (!line) return { ok: false, error: "ไม่พบแถวนับนี้" };
     if (line.confirmed) return { ok: true }; // กดซ้ำได้อย่างปลอดภัย ไม่ error
 
+    const session = await prisma.stockCountSession.findUnique({ where: { id: line.sessionId }, select: { status: true } });
+    if (session?.status !== "open") return { ok: false, error: "รอบนี้ปิดไปแล้ว — ยืนยันปรับยอดไม่ได้อีก" };
+
+    // claim แบบ atomic กันกดยืนยันซ้ำสองครั้งไล่กันเร็ว ๆ (double-click/network retry) ให้ชนะได้แค่ครั้งเดียว
+    // เหมือน pattern เดียวกับ confirmLocationUpdate ใน stocktake.ts
+    const claim = await prisma.stockCountLine.updateMany({
+      where: { id: line.id, confirmed: false },
+      data: { confirmed: true, confirmedByEmail: email, confirmedAt: new Date() },
+    });
+    if (claim.count === 0) return { ok: true }; // มีคนอื่นยืนยันไปพอดีแล้ว
+
     // เช็คยอดระบบ "สด" ตอนนี้ ไม่ใช้ systemOnHand ที่ snapshot ไว้ตอนนับ — กันเคสมีคนจ่าย/รับของ
     // แทรกระหว่างนับกับตอนกดยืนยัน
-    const item = await prisma.stockItem.findUniqueOrThrow({ where: { id: line.stockItemId } });
-    let adjustTxnId: number | null = null;
+    const item = await prisma.stockItem.findUnique({ where: { id: line.stockItemId } });
+    if (!item) {
+      // ย้อน claim กลับ — รายการถูกลบไปแล้ว ยืนยันไม่ได้จริง ให้กลับไปสถานะเดิม
+      await prisma.stockCountLine.update({ where: { id: line.id }, data: { confirmed: false, confirmedByEmail: null, confirmedAt: null } });
+      return { ok: false, error: "ไม่พบรายการนี้ในระบบ (อาจถูกลบไปแล้ว)" };
+    }
+
     if (item.onHand !== line.countedQty) {
       const adj = await adjustStock({
         stockItemId: item.id,
         newOnHand: line.countedQty,
         note: `ปรับจากรอบนับสต็อก #${line.sessionId}`,
       });
-      if (!adj.ok) return { ok: false, error: adj.error ?? "ปรับยอดไม่สำเร็จ" };
-      adjustTxnId = adj.transactionId ?? null;
+      if (!adj.ok) {
+        // ปรับยอดไม่สำเร็จ — ย้อน claim กลับให้กดยืนยันใหม่ได้
+        await prisma.stockCountLine.update({ where: { id: line.id }, data: { confirmed: false, confirmedByEmail: null, confirmedAt: null } });
+        return { ok: false, error: adj.error ?? "ปรับยอดไม่สำเร็จ" };
+      }
+      await prisma.stockCountLine.update({ where: { id: line.id }, data: { adjustTxnId: adj.transactionId ?? null } });
     }
 
-    await prisma.stockCountLine.update({
-      where: { id: line.id },
-      data: { confirmed: true, confirmedByEmail: email, confirmedAt: new Date(), adjustTxnId },
+    await logAudit({
+      entity: "stock_count_line", entityId: line.id, action: "update", byEmail: email,
+      summary: `ยืนยันปรับยอดจากรอบนับสต็อก #${line.sessionId} (${item.name})`,
     });
     revalidateCount(line.sessionId);
     return { ok: true };

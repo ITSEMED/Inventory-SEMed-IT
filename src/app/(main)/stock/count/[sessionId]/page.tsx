@@ -21,7 +21,7 @@ export default async function StockCountSessionPage({ params }: { params: Promis
   if (!session) notFound();
 
   const countedCount = items.filter((i) => i.latestLine != null).length;
-  const varianceCount = items.filter((i) => i.latestLine && i.latestLine.countedQty !== i.systemOnHand).length;
+  const varianceCount = items.filter((i) => i.latestLine && i.latestLine.countedQty !== i.latestLine.systemOnHand).length;
   const uncountedCount = items.length - countedCount;
 
   return (

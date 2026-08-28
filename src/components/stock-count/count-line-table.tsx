@@ -41,7 +41,7 @@ export function CountLineTable({ sessionOpen, items }: { sessionOpen: boolean; i
       key: "variance", label: "ส่วนต่าง",
       render: (r) => {
         if (!r.latestLine) return <span className="text-xs text-muted-foreground">—</span>;
-        const diff = r.latestLine.countedQty - r.systemOnHand;
+        const diff = r.latestLine.countedQty - r.latestLine.systemOnHand;
         if (diff === 0) return <Badge variant="active">ตรง</Badge>;
         return <Badge variant={diff > 0 ? "spare" : "repair"}>{diff > 0 ? `+${diff}` : diff}</Badge>;
       },
@@ -56,7 +56,7 @@ export function CountLineTable({ sessionOpen, items }: { sessionOpen: boolean; i
           <Button
             size="sm"
             variant="outline"
-            disabled={!sessionOpen || (pending && confirmingId === lineId)}
+            disabled={!sessionOpen || confirmingId === lineId}
             onClick={() => confirmRow(lineId)}
           >
             ยืนยัน
