@@ -31,6 +31,9 @@ export default async function AlertsPage() {
           ispContract: a.ispContract,
           contractExpiring: a.contractExpiring,
           overdueLoan: a.overdueLoan,
+          agentOffline: a.agentOffline,
+          agentEdrMissing: a.agentEdrMissing,
+          agentCriticalChange: a.agentCriticalChange,
           notInspected: a.notInspected,
           suppressed: a.suppressed,
         }}

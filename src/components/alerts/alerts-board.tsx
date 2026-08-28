@@ -33,6 +33,9 @@ export type AlertsData = {
   contractExpiring: AlertItem[];
   componentWarranty: AlertItem[];
   overdueLoan: AlertItem[];
+  agentOffline: AlertItem[];
+  agentEdrMissing: AlertItem[];
+  agentCriticalChange: AlertItem[];
   notInspected: number;
   suppressed: SuppressedAlert[];
 };

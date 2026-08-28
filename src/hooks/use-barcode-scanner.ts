@@ -57,19 +57,29 @@ export function useBarcodeScanner({
     setTorchSupported(false);
     setZoomRange(null);
 
-    const videoConstraints: MediaTrackConstraints = cameraId
+    // html5-qrcode's createVideoConstraints() ยอมรับ `cameraIdOrConfig` (arg แรก) เฉพาะ object ที่มี
+    // key เดียวคือ facingMode หรือ deviceId เท่านั้น — ใส่ width/height/advanced ปนเข้าไปมันโยน
+    // "'cameraIdOrConfig' object should have exactly 1 key" แล้ว start() reject ทันที (สแกนแล้วขึ้น
+    // "เปิดกล้องไม่ได้" ทั้งที่จริงกล้องไม่มีปัญหาเลย) — constraints เต็มรูปแบบต้องส่งผ่าน
+    // `configuration.videoConstraints` (arg ที่สอง) แทน ซึ่งตอนมันมีค่า ห้องสมุดจะ "ใช้ตัวนี้แทนทั้งยวง"
+    // (ไม่สน cameraIdOrConfig เลย) ดู node_modules/html5-qrcode/esm/html5-qrcode.js บรรทัด ~128-149
+    const cameraSelector: MediaTrackConstraints = cameraId
       ? { deviceId: { exact: cameraId } }
-      : { facingMode: { ideal: "environment" } };
+      : { facingMode: "environment" };
 
     scanner
       .start(
+        cameraSelector,
         {
-          ...videoConstraints,
-          width: { ideal: 1920 },
-          height: { ideal: 1080 },
-          advanced: [{ focusMode: "continuous" } as MediaTrackConstraintSet],
-        } as MediaTrackConstraints,
-        { fps: 10, qrbox: { width: 260, height: 160 } },
+          fps: 10,
+          qrbox: { width: 260, height: 160 },
+          videoConstraints: {
+            ...cameraSelector,
+            width: { ideal: 1920 },
+            height: { ideal: 1080 },
+            advanced: [{ focusMode: "continuous" } as MediaTrackConstraintSet],
+          },
+        },
         (decoded) => { if (!cancelled) onDecodeRef.current(decoded); },
         () => {}
       )

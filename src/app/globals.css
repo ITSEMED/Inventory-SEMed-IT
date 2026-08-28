@@ -901,9 +901,16 @@
 }
 /* หนึ่งจังหวะเผยตัวตอนโหลดหน้า (ไม่ใช่ micro-interaction กระจาย) — ใช้กับกลุ่มฟิลด์ระดับบนของฟอร์ม
    สาธารณะ ทยอยไล่ delay ทีละกลุ่มผ่าน style inline (ดู access-request-form.tsx) */
+/* to: transform ต้องเป็น none เป๊ะ ๆ (ไม่ใช่ translateY(0)) — translateY(0) คำนวณเป็น
+   matrix(1,0,0,1,0,0) ซึ่งไม่ใช่ "none" ตามสเปก CSS แปลว่ายังนับเป็น transform ที่ตั้งค่าไว้อยู่ (แค่ค่า
+   identity) การมี transform ค้างอยู่ (แม้เท่าเดิม) ทำให้ .reveal-up กลายเป็น stacking context ใหม่ถาวร
+   หลัง animation จบ (animation-fill-mode: both คงค่า "to" ไว้) → ดรอปดาวน์ที่เปิดจากฟิลด์ในหมวดแรก
+   (เช่น Combobox "ตำแหน่ง" ในฟอร์ม /access-request) แม้ตั้ง z-index สูงแค่ไหนก็โผล่ทะลุไม่พ้นกรอบหมวด
+   ตัวเอง — หมวดถัดไปที่มาทีหลังใน DOM (คนละ stacking context แต่ z-index:auto เท่ากัน) จะวาดทับบนสุด
+   เสมอเพราะมาทีหลัง เห็นเป็นข้อความหมวดถัดไปทะลุเข้ามาซ้อนในดรอปดาวน์ (ผู้ใช้แจ้ง 2569-08-28) */
 @keyframes reveal-up {
   from { opacity: 0; transform: translateY(10px); }
-  to { opacity: 1; transform: translateY(0); }
+  to { opacity: 1; transform: none; }
 }
 .reveal-up {
   animation: reveal-up 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
