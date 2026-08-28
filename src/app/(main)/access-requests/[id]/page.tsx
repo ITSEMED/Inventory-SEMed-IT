@@ -36,7 +36,8 @@ export default async function AccessRequestDetailPage({ params }: { params: Prom
   // actor/hasCap ทั้ง 3 ตัว/deptHeadMap ไม่ขึ้นต่อกันเลย — เดิมรอ actor ก่อน แล้วค่อยรอ hasCap เป็นกลุ่ม
   // ยิงคู่ขนานทั้งหมด — deptHeadMap โหลดหัวหน้าแผนกทุกแผนกล่วงหน้าครั้งเดียว แทนให้ toDecideStep query
   // ตาราง department ซ้ำต่อขั้น (เดียวกับที่ queue/page.tsx ทำไว้แล้ว หน้านี้เดิมไม่ได้ทำตาม)
-  const [actor, [canIssueLink, canProvision, canRevealSecret], departments] = await Promise.all([
+  const selectedSystemIds = req.systems.map((s) => s.systemOptionId);
+  const [actor, [canIssueLink, canProvision, canRevealSecret], departments, systemOptions] = await Promise.all([
     buildAppActor(op.email, op.role),
     Promise.all([
       hasCap("access:write"),
@@ -44,6 +45,13 @@ export default async function AccessRequestDetailPage({ params }: { params: Prom
       hasCap("access:password:reveal"),
     ]),
     prisma.department.findMany({ select: { id: true, headEmployeeId: true } }),
+    // แก้รายการระบบทีหลังได้ (updateAccessRequestSystems) — ต้องมีตัวเลือกให้ครบ รวมระบบที่ถูกปิดใช้งาน
+    // ไปแล้วแต่ยังติ๊กอยู่ในใบนี้ด้วย ไม่งั้นตัวเลือกหายจากช่องแก้ไขทั้งที่ยังเลือกอยู่จริง
+    prisma.accessSystemOption.findMany({
+      where: { OR: [{ isActive: true }, { id: { in: selectedSystemIds } }] },
+      include: { variants: { where: { isActive: true }, orderBy: { sortOrder: "asc" } } },
+      orderBy: { sortOrder: "asc" },
+    }),
   ]);
   const deptHeadMap = new Map(departments.map((d) => [d.id, d.headEmployeeId]));
 
@@ -93,7 +101,7 @@ export default async function AccessRequestDetailPage({ params }: { params: Prom
       </div>
       <AccessRequestDetailView
         req={req} stepViews={stepViews} canIssueLink={canIssueLink} canProvision={canProvision} canRevealSecret={canRevealSecret}
-        approvalLinks={approvalLinks}
+        approvalLinks={approvalLinks} systemOptions={systemOptions}
       />
     </PageShell>
   );

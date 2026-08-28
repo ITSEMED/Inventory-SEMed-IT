@@ -79,13 +79,13 @@ type Variant =
 // Columns visible by default per variant (everything else is in the คอลัมน์ menu)
 // "repairs" (ซ่อม N ครั้ง) โผล่ทุกหมวด — ดูง่ายว่าเครื่องไหนงอแงบ่อยโดยไม่ต้องกดเข้าไปดู
 const VISIBLE: Record<Variant, string[]> = {
-  computer: ["assetId", "deviceName", "brand", "assignedEmployee", "department", "deviceType", "monitors", "os", "edr", "repairs", "status", "warrantyEnd"],
+  computer: ["assetId", "deviceName", "brand", "assignedEmployee", "department", "site", "deviceType", "monitors", "os", "edr", "repairs", "status", "warrantyEnd"],
   monitor: ["assetId", "brand", "screenSize", "serialNo", "parent", "assignedEmployee", "department", "repairs", "status", "warrantyEnd"],
   peripheral: ["assetId", "itemType", "brand", "assignedEmployee", "department", "repairs", "status", "warrantyEnd"],
   accessory: ["assetId", "itemType", "brand", "assignedEmployee", "department", "repairs", "status", "warrantyEnd"],
   ups: ["assetId", "brand", "serialNo", "assignedEmployee", "department", "battery", "repairs", "status", "warrantyEnd"],
   mobile: ["assetId", "brand", "phone", "imei", "sim", "assignedEmployee", "repairs", "status"],
-  phone: ["assetId", "deskPhone", "brand", "assignedEmployee", "department", "repairs", "status"],
+  phone: ["assetId", "deskPhone", "brand", "assignedEmployee", "department", "site", "location", "repairs", "status"],
   tablet: ["assetId", "numberLabel", "brand", "phone", "imei", "assignedEmployee", "repairs", "status"],
   accesscontrol: ["assetId", "itemType", "label", "brand", "location", "site", "ip", "repairs", "status"],
   network: ["assetId", "itemType", "brand", "location", "ip", "repairs", "status", "warrantyEnd"],

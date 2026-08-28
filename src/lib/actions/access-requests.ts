@@ -82,6 +82,60 @@ export async function updateAccessRequestName(input: {
   }
 }
 
+/** แก้รายการระบบที่ขอหลังยื่นคำขอแล้ว — เคสจริง: ผู้ขอติ๊กมาหลายระบบแต่บางอันไม่จำเป็น หรือ IT รับเรื่อง
+ *  ทางโทรศัพท์/กระดาษแล้วคีย์ผิด ก่อนหน้านี้ต้องยกเลิก+ยื่นใหม่เท่านั้น (เหมือน updateAccessRequestName)
+ *  ล็อกไว้เฉพาะก่อนขั้นอนุมัติจบ — ใบที่อนุมัติ/ทำ provisioning ไปแล้วห้ามแก้ เพราะลายเซ็นที่ประทับไปแล้ว
+ *  จะกลายเป็นการรับรองเนื้อหาที่คนเซ็นไม่เคยเห็น (เหตุผลเดียวกับที่ resubmittedFromId ห้ามแก้ใบ rejected) */
+export async function updateAccessRequestSystems(input: {
+  requestId: number;
+  systemOptionIds: number[];
+  systemVariants?: Record<number, string>;
+  otherSystemText?: string | null;
+}): Promise<ActionResult> {
+  try {
+    const op = await requireCap("access:write");
+    if (input.systemOptionIds.length === 0) return { ok: false, error: "กรุณาเลือกระบบอย่างน้อย 1 รายการ" };
+
+    const req = await prisma.accessRequest.findUnique({
+      where: { id: input.requestId },
+      select: { status: true, systems: { include: { option: true } } },
+    });
+    if (!req) return { ok: false, error: "ไม่พบคำขอ" };
+    if (req.status !== "draft" && req.status !== "pending") return { ok: false, error: "แก้ไขรายการระบบได้เฉพาะคำขอที่ยังไม่อนุมัติครบทุกขั้น" };
+
+    const systems = await prisma.accessSystemOption.findMany({
+      where: { id: { in: input.systemOptionIds } },
+      include: { variants: { where: { isActive: true } } },
+    });
+    if (systems.length !== input.systemOptionIds.length) return { ok: false, error: "มีรายการระบบที่เลือกไม่ถูกต้อง" };
+
+    const variantBySystemId = new Map<number, string>();
+    for (const s of systems) {
+      if (s.variants.length === 0) continue;
+      const chosenCode = input.systemVariants?.[s.id];
+      const variant = s.variants.find((v) => v.code === chosenCode);
+      if (!variant) return { ok: false, error: `กรุณาเลือกตัวเลือกย่อยของ "${s.nameTh}" ด้วย` };
+      variantBySystemId.set(s.id, variant.label);
+    }
+
+    const before = req.systems.map((s) => s.option.nameTh).join(", ") || "-";
+    const after = systems.map((s) => s.nameTh).join(", ");
+
+    await prisma.$transaction([
+      prisma.accessRequestSystem.deleteMany({ where: { requestId: input.requestId } }),
+      prisma.accessRequestSystem.createMany({
+        data: systems.map((s) => ({ requestId: input.requestId, systemOptionId: s.id, labelSnapshot: s.nameTh, variantLabel: variantBySystemId.get(s.id) ?? null })),
+      }),
+      prisma.accessRequest.update({ where: { id: input.requestId }, data: { otherSystemText: input.otherSystemText?.trim() || null } }),
+    ]);
+    await auditReq(input.requestId, "update", `แก้ไขรายการระบบที่ขอ: "${before}" → "${after}"`, op.email);
+    revalidate();
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
 /** ล็อกอินแล้วกดอนุมัติ/ไม่อนุมัติขั้นของตัวเอง — ทางเดียวที่ HR/IT (มีบัญชี) ใช้ ส่วนหัวหน้า/MD
  *  ที่ไม่มีบัญชีใช้ decideByToken() แทน (Phase 4) */
 export async function decideAccessStep(input: {

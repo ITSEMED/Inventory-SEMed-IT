@@ -138,8 +138,14 @@ export function Combobox({
 
   const activeRow = rows[activeIndex];
 
+  const showClear = clearable && !!value && !disabled;
+
   return (
-    <div ref={wrapRef} className="relative flex items-center gap-1">
+    // เดิมกล่องหลัก + ปุ่ม "✕ ล้างค่า" เป็นพี่น้องกันใน flex เดียวกัน (ปุ่มหลัก w-full + ปุ่ม X shrink-0)
+    // → เบราว์เซอร์บีบปุ่มหลักให้แคบกว่าความกว้างจริงของกล่องเสมอที่มีค่าอยู่ (มี X โผล่) ทำให้กรอบไม่เท่า
+    // กับ Select/Input ข้างๆ ที่ไม่มีปุ่มแบบนี้ — ย้าย X ออกจาก flex มาวางลอย (absolute) แทน ปุ่มหลักจึง
+    // กว้างเต็ม 100% เสมอไม่ว่าจะมีค่าหรือไม่ (ผู้ใช้แจ้ง 2569-08-28)
+    <div ref={wrapRef} className="relative w-full">
       <button
         type="button"
         id={id}
@@ -158,7 +164,7 @@ export function Combobox({
           className
         )}
       >
-        <span className={cn("min-w-0 flex-1 truncate", !value && "text-muted-foreground")}>{value || placeholder}</span>
+        <span className={cn("min-w-0 flex-1 truncate", !value && "text-muted-foreground", showClear && "pr-5")}>{value || placeholder}</span>
         <ChevronsUpDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
       </button>
 
@@ -228,13 +234,13 @@ export function Combobox({
         </div>
       )}
 
-      {clearable && value && !disabled && (
+      {showClear && (
         <button
           type="button"
           aria-label="ล้างค่า"
           onClick={() => onChange("")}
           className={cn(
-            "shrink-0 rounded p-1 text-muted-foreground hover:text-destructive",
+            "absolute right-7 top-1/2 z-10 -translate-y-1/2 rounded p-1 text-muted-foreground hover:text-destructive",
             "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
           )}
         >

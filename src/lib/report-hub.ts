@@ -11,7 +11,7 @@ export type ReportLink = {
   icon:
     | "BarChart3" | "Building2" | "Coins" | "FileBarChart" | "ClipboardCheck" | "PackagePlus"
     | "ShieldCheck" | "Timer" | "TrendingDown" | "Store" | "HeartPulse" | "Radar" | "Boxes"
-    | "CalendarRange";
+    | "CalendarRange" | "KeyRound";
 };
 
 export const REPORT_SECTIONS: { title: string; desc: string; links: ReportLink[] }[] = [
@@ -51,6 +51,7 @@ export const REPORT_SECTIONS: { title: string; desc: string; links: ReportLink[]
     desc: "ใช้กับงาน ISO/Audit และการตรวจความครบถ้วนของทะเบียน",
     links: [
       { href: "/reports/compliance", label: "ตรวจสอบ & ISO", desc: "ชุดข้อมูลสำหรับผู้ตรวจ ISO 9001", icon: "ShieldCheck" },
+      { href: "/reports/access-requests", label: "คำขอสิทธิ์ใช้งานระบบ", desc: "แดชบอร์ด+ประวัติคำขอ/แก้ไข/ยกเลิกสิทธิ์ทั้งหมด — ปริ้นรวมทุกใบต่อคนได้", icon: "KeyRound" },
       { href: "/health", label: "สุขภาพข้อมูล", desc: "ช่องข้อมูลที่ยังว่าง/ขัดกันเอง — จุดที่ต้องไล่กรอก", icon: "HeartPulse" },
       { href: "/performance", label: "IT Performance Board", desc: "ตัวชี้วัดการทำงานของทีม IT", icon: "Radar" },
     ],

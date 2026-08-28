@@ -1,13 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { Html5Qrcode, Html5QrcodeSupportedFormats } from "html5-qrcode";
+import { useRef, useState } from "react";
+import { Html5QrcodeSupportedFormats } from "html5-qrcode";
 import { Loader2, ScanLine, RotateCw } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import { CameraPreviewFrame } from "@/components/scan/barcode-scanner";
-import { safeStopScanner } from "@/lib/utils/scanner";
+import { CameraPreviewFrame, ScannerControls } from "@/components/scan/barcode-scanner";
+import { useBarcodeScanner } from "@/hooks/use-barcode-scanner";
 
 const FORMATS = [
   Html5QrcodeSupportedFormats.CODE_128,
@@ -37,51 +37,24 @@ export function BarcodeCaptureField({ value, onChange, id }: { value: string; on
             <DialogTitle>สแกนบาร์โค้ด</DialogTitle>
             <DialogDescription>เล็งกล้องไปที่บาร์โค้ดบนกล่องสินค้า</DialogDescription>
           </DialogHeader>
-          {open && <ScannerBodyWithRetry onCapture={(text) => { onChange(text); setOpen(false); }} />}
+          {open && <ScannerBody onCapture={(text) => { onChange(text); setOpen(false); }} />}
         </DialogContent>
       </Dialog>
     </div>
   );
 }
 
-/**
- * เดิม status === "error" ไม่มีปุ่มลองใหม่ในไดอะล็อก — ต้องปิด+เปิดไดอะล็อกใหม่ทั้งหมด (ไม่มีใครบอก
- * ว่าต้องทำแบบนั้น) ใช้ key remount ScannerBody แทนโดยไม่ต้องปิดไดอะล็อก
- */
-function ScannerBodyWithRetry({ onCapture }: { onCapture: (text: string) => void }) {
-  const [attempt, setAttempt] = useState(0);
-  return <ScannerBody key={attempt} onCapture={onCapture} onRetry={() => setAttempt((n) => n + 1)} />;
-}
-
-function ScannerBody({ onCapture, onRetry }: { onCapture: (text: string) => void; onRetry: () => void }) {
-  const scannerRef = useRef<Html5Qrcode | null>(null);
+function ScannerBody({ onCapture }: { onCapture: (text: string) => void }) {
   const capturedRef = useRef(false);
-  const [status, setStatus] = useState<"starting" | "scanning" | "error">("starting");
 
-  useEffect(() => {
-    let cancelled = false;
-    const scanner = new Html5Qrcode("barcode-capture-reader", { formatsToSupport: FORMATS, verbose: false });
-    scannerRef.current = scanner;
-    scanner
-      .start(
-        { facingMode: "environment" },
-        { fps: 10, qrbox: { width: 260, height: 160 } },
-        (decoded) => {
-          if (cancelled || capturedRef.current) return;
-          capturedRef.current = true;
-          onCapture(decoded);
-        },
-        () => {}
-      )
-      .then(() => { if (!cancelled) setStatus("scanning"); })
-      .catch(() => { if (!cancelled) setStatus("error"); });
+  function handleDecoded(decoded: string) {
+    if (capturedRef.current) return;
+    capturedRef.current = true;
+    onCapture(decoded);
+  }
 
-    return () => {
-      cancelled = true;
-      safeStopScanner(scanner);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  const { status, retry, cameras, cameraId, setCameraId, torchSupported, torchOn, toggleTorch, zoom, setZoom } =
+    useBarcodeScanner({ elementId: "barcode-capture-reader", formats: FORMATS, onDecode: handleDecoded });
 
   return (
     <div className="space-y-3">
@@ -91,8 +64,15 @@ function ScannerBody({ onCapture, onRetry }: { onCapture: (text: string) => void
         {status === "scanning" && <><ScanLine className="h-3.5 w-3.5 text-primary" /> เล็งบาร์โค้ด</>}
         {status === "error" && <span className="text-destructive">เปิดกล้องไม่ได้ — ตรวจสอบสิทธิ์กล้อง หรือพิมพ์รหัสเอง</span>}
       </p>
+      {status === "scanning" && (
+        <ScannerControls
+          cameras={cameras} cameraId={cameraId} onCameraChange={setCameraId}
+          torchSupported={torchSupported} torchOn={torchOn} onToggleTorch={toggleTorch}
+          zoom={zoom} onZoomChange={setZoom}
+        />
+      )}
       {status === "error" && (
-        <Button type="button" variant="outline" size="sm" className="mx-auto flex gap-1.5 text-xs" onClick={onRetry}>
+        <Button type="button" variant="outline" size="sm" className="mx-auto flex gap-1.5 text-xs" onClick={retry}>
           <RotateCw className="h-3.5 w-3.5" /> ลองใหม่
         </Button>
       )}

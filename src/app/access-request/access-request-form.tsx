@@ -4,6 +4,9 @@ import { useEffect, useRef, useState } from "react";
 import { AlertCircle, CheckCircle2, Loader2, Copy, Check, Camera, UserRound, ListChecks, PenLine } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Select } from "@/components/ui/select";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Combobox } from "@/components/ui/combobox";
 import { formatTrackToken } from "@/lib/track-token";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { departmentLabel, DEPARTMENT_PLACEHOLDER, TITLE_PREFIXES, type DepartmentOption } from "@/lib/public-form-options";
@@ -248,30 +251,29 @@ export function AccessRequestForm({ departments, systemOptions, jobTitleOptions 
               เป็นคอลัมน์แคบของตัวเองต่างหาก แล้วให้ชื่อ/นามสกุลเป็น 2 คอลัมน์กว้างเท่ากันจริงๆ */}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-[7rem_minmax(0,1fr)_minmax(0,1fr)]">
             <Field id="titlePrefix" label="คำนำหน้า">
-              <Select aria-label="คำนำหน้า" value={titlePrefix} onChange={(e) => setTitlePrefix(e.target.value)} className={inputClass(false)}>
+              <Select aria-label="คำนำหน้า" value={titlePrefix} onChange={(e) => setTitlePrefix(e.target.value)} className={skyAccent(false)}>
                 {TITLE_PREFIXES.map((p) => <option key={p} value={p}>{p}</option>)}
               </Select>
             </Field>
             <Field id="firstName" label="ชื่อ" required error={errors.firstName}>
-              <input id="firstName" autoComplete="given-name" value={firstName} onChange={(e) => setFirstName(e.target.value)} className={inputClass(!!errors.firstName)} />
+              <Input id="firstName" autoComplete="given-name" value={firstName} onChange={(e) => setFirstName(e.target.value)} className={skyAccent(!!errors.firstName)} />
             </Field>
             <Field id="lastName" label="นามสกุล" required error={errors.lastName}>
-              <input id="lastName" autoComplete="family-name" value={lastName} onChange={(e) => setLastName(e.target.value)} className={inputClass(!!errors.lastName)} />
+              <Input id="lastName" autoComplete="family-name" value={lastName} onChange={(e) => setLastName(e.target.value)} className={skyAccent(!!errors.lastName)} />
             </Field>
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Field id="jobTitle" label="ตำแหน่ง">
-              {/* datalist = พิมพ์อิสระเหมือนเดิม แต่มีตัวเลือกจากตำแหน่งที่มีอยู่แล้วในระบบให้เลือกกันพิมพ์ผิด/
-                  สะกดไม่ตรง — ไม่ล็อกเป็น dropdown บังคับ เพราะตำแหน่งใหม่จริงๆ ก็ยังต้องพิมพ์เพิ่มได้เสมอ */}
-              <input id="jobTitle" list="jobTitle-options" autoComplete="organization-title" value={jobTitle} onChange={(e) => setJobTitle(e.target.value)} className={inputClass(false)} />
-              <datalist id="jobTitle-options">
-                {jobTitleOptions.map((name) => <option key={name} value={name} />)}
-              </datalist>
+              {/* Combobox = พิมพ์อิสระเหมือนเดิม แต่มีตัวเลือกจากตำแหน่งที่มีอยู่แล้วในระบบให้เลือกกันพิมพ์ผิด/
+                  สะกดไม่ตรง — ไม่ล็อกเป็น dropdown บังคับ เพราะตำแหน่งใหม่จริงๆ ก็ยังต้องพิมพ์เพิ่มได้เสมอ
+                  (เดิมเป็น native <input list=datalist> — popup ของเบราว์เซอร์เอง หน้าตาไม่เหมือน Select
+                  ข้างๆ เลย เปลี่ยนมาใช้ Combobox ของแอปแทนให้กรอบ/ดรอปดาวน์หน้าตาเดียวกัน ผู้ใช้แจ้ง 2569-08-28) */}
+              <Combobox id="jobTitle" aria-label="ตำแหน่ง" value={jobTitle} onChange={setJobTitle} options={jobTitleOptions} openDirection="down" className={skyAccent(false)} />
             </Field>
 
             <Field id="departmentId" label="แผนก" required error={errors.departmentId}>
-              <Select id="departmentId" aria-label="แผนก" aria-invalid={!!errors.departmentId} aria-describedby={errors.departmentId ? "departmentId-error" : undefined} value={departmentId} onChange={(e) => setDepartmentId(e.target.value)} className={inputClass(!!errors.departmentId)}>
+              <Select id="departmentId" aria-label="แผนก" aria-invalid={!!errors.departmentId} aria-describedby={errors.departmentId ? "departmentId-error" : undefined} value={departmentId} onChange={(e) => setDepartmentId(e.target.value)} className={skyAccent(!!errors.departmentId)}>
                 <option value="">{DEPARTMENT_PLACEHOLDER}</option>
                 {departments.map((d) => <option key={d.id} value={String(d.id)}>{departmentLabel(d)}</option>)}
               </Select>
@@ -281,10 +283,10 @@ export function AccessRequestForm({ departments, systemOptions, jobTitleOptions 
           {/* เดิมจำกัด max-w-xs ให้ช่องนี้แคบกว่าคอลัมน์ที่มันครอบอยู่ เหลือพื้นที่ว่างข้างๆ ดูเหมือนวางผิดที่
               — เอาออก ให้เต็มความกว้างเหมือนช่องอื่นในหมวดนี้ */}
           <Field id="nationalId" label="เลขบัตรประจำตัวประชาชน" required error={errors.nationalId}>
-            <input
+            <Input
               id="nationalId" inputMode="numeric" maxLength={13}
               value={nationalId} onChange={(e) => setNationalId(e.target.value.replace(/[^0-9]/g, ""))}
-              placeholder="เลข 13 หลัก" className={inputClass(!!errors.nationalId)}
+              placeholder="เลข 13 หลัก" className={skyAccent(!!errors.nationalId)}
             />
           </Field>
         </div>
@@ -294,9 +296,9 @@ export function AccessRequestForm({ departments, systemOptions, jobTitleOptions 
         <div className="space-y-5">
           {kind === "grant" && (
             <Field id="requestedUsername" label="ชื่อผู้ใช้งานที่ต้องการ" required error={errors.requestedUsername}>
-              <input
+              <Input
                 id="requestedUsername" spellCheck={false} autoCapitalize="off" value={requestedUsername} onChange={(e) => setRequestedUsername(e.target.value)}
-                placeholder="ชื่อจริง.นามสกุล@semed.co.th" className={inputClass(!!errors.requestedUsername)}
+                placeholder="ชื่อจริง.นามสกุล@semed.co.th" className={skyAccent(!!errors.requestedUsername)}
               />
               <p className="text-2xs leading-relaxed text-muted-foreground">
                 (ชื่อจริงภาษาอังกฤษตามด้วย . และนามสกุลภาษาอังกฤษ @semed.co.th — ตัวอย่าง somchai.jaidee@semed.co.th)
@@ -343,10 +345,10 @@ export function AccessRequestForm({ departments, systemOptions, jobTitleOptions 
                 {/* เดิมไม่มี id (โฟกัสไปหาตอน submit ไม่ได้ — document.getElementById คืน null เงียบๆ)
                     และไม่เคยแสดงข้อความ error เลย มีแค่กรอบสีแดงจางๆ ให้เห็น (สื่อสถานะด้วยสีอย่างเดียว
                     ขัด web-interface-guidelines) แก้ทั้งสองจุดพร้อมกัน 2569-08-26 */}
-                <input
+                <Input
                   id="otherText" aria-invalid={!!errors.otherText} aria-describedby={errors.otherText ? "otherText-error" : undefined}
                   value={otherText} onChange={(e) => setOtherText(e.target.value)}
-                  placeholder="ระบุระบบอื่น ๆ" className={inputClass(!!errors.otherText)}
+                  placeholder="ระบุระบบอื่น ๆ" className={skyAccent(!!errors.otherText)}
                 />
                 {errors.otherText && <p id="otherText-error" role="alert" className="text-xs text-destructive">{errors.otherText}</p>}
               </div>
@@ -357,7 +359,7 @@ export function AccessRequestForm({ departments, systemOptions, jobTitleOptions 
             id="reason" required={kind === "modify"} error={errors.reason}
             label={kind === "modify" ? "วัตถุประสงค์ของการแก้ไขสิทธิ์" : "เหตุผล / รายละเอียด (ไม่บังคับ)"}
           >
-            <textarea id="reason" value={reason} onChange={(e) => setReason(e.target.value)} rows={3} className={inputClass(!!errors.reason)} />
+            <Textarea id="reason" value={reason} onChange={(e) => setReason(e.target.value)} rows={3} className={skyAccent(!!errors.reason)} />
           </Field>
         </div>
       </FormSection>
@@ -419,10 +421,19 @@ function FormSection({ title, icon: Icon, delayMs = 0, children }: {
   );
 }
 
-function inputClass(hasError: boolean) {
+/**
+ * ทุกช่องกรอกในฟอร์มนี้ใช้ component กลาง (Input/Select/Textarea/Combobox — เดียวกับที่แผนก IT ใช้
+ * ภายใน) แทนของเดิม (native <input>/inputClass เอง) เพื่อให้กรอบสูง/เส้นขอบเท่ากันทุกช่อง (ผู้ใช้แจ้ง
+ * 2569-08-28 ว่า "คำนำหน้า" ที่เคยเป็น <Select> หดเหลือ 36px ตอนจอเดสก์ท็อป แต่ "ชื่อ"/"นามสกุล" ที่เป็น
+ * <input> ธรรมดาไม่มีคลาสคุมความสูงเลยเลยสูงไม่เท่ากัน) — แค่ override สีโฟกัสจาก primary (เขียว ของ
+ * แดชบอร์ดภายใน) เป็น sky (สีประจำ flow ขอสิทธิ์สาธารณะทั้ง 3 หน้า: ฟอร์มนี้ + approve-access +
+ * track-access — ต้องเป็นสีเดียวกันตลอดเส้นทางที่ผู้ขอเห็น) ส่วนเส้นขอบตอนไม่โฟกัสปล่อยเป็น border-input
+ * ตามค่าเริ่มต้นของ component (ผ่าน WCAG 1.4.11 ดีกว่า border-border เดิม)
+ */
+function skyAccent(hasError: boolean) {
   return cn(
-    "w-full rounded-xl border bg-background/60 px-3.5 py-3 text-base text-foreground placeholder:text-muted-foreground transition-colors focus:outline-none focus:ring-2 focus:ring-sky/20",
-    hasError ? "border-destructive/50 focus:border-destructive/60" : "border-border focus:border-sky/40"
+    "focus:ring-sky/20 focus:shadow-[0_0_20px_-6px_hsl(var(--sky)/0.55)]",
+    hasError ? "border-destructive/50 focus:border-destructive/60" : "focus:border-sky/40"
   );
 }
 

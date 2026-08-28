@@ -19,13 +19,14 @@ import { buildAccessSteps, accessRequestKindLabel } from "@/lib/access-request-f
 import {
   decideAccessStep, cancelAccessRequest, createRevokeFromGrant, revealAccessNationalId,
   linkAccessRequestEmployee, softDeleteAccessRequest, getAccessRequestPulse, updateAccessRequestName,
+  updateAccessRequestSystems,
 } from "@/lib/actions/access-requests";
 import type { AccessRequestKind } from "@prisma/client";
 import { issueApprovalLink, revokeApprovalLink, type ApprovalTokenSummary } from "@/lib/actions/access-approval-links";
 import { CopyTrackLinkButton } from "@/components/loans/copy-track-link-button";
 import { ProvisioningPanel } from "./provisioning-panel";
 import { TH_TIME_ZONE } from "@/lib/utils";
-import type { AccessRequest, AccessRequestStep, AccessRequestSystem, AccessSystemOption, AccessProvisionTask, AccessRequestAccount, Employee, Department } from "@prisma/client";
+import type { AccessRequest, AccessRequestStep, AccessRequestSystem, AccessSystemOption, AccessSystemOptionVariant, AccessProvisionTask, AccessRequestAccount, Employee, Department } from "@prisma/client";
 
 type Req = AccessRequest & {
   employee: Pick<Employee, "id" | "fullName"> | null;
@@ -36,6 +37,8 @@ type Req = AccessRequest & {
   tasks: AccessProvisionTask[];
   accounts: AccessRequestAccount[];
 };
+
+type SystemOptionWithVariants = AccessSystemOption & { variants: AccessSystemOptionVariant[] };
 
 type StepView = { step: AccessRequestStep; canDecide: boolean; unresolvedDepartmentHead: boolean; approverName: string | null };
 
@@ -82,9 +85,9 @@ const KIND_ACCENT: Record<AccessRequestKind, { bar: string; badge: string; avata
   revoke: { bar: "before:bg-warm", badge: "bg-warm/12 text-warm", avatar: "border-warm/25 bg-warm/10 text-warm", icon: UserMinus },
 };
 
-export function AccessRequestDetailView({ req, stepViews, canIssueLink, canProvision, canRevealSecret, approvalLinks }: {
+export function AccessRequestDetailView({ req, stepViews, canIssueLink, canProvision, canRevealSecret, approvalLinks, systemOptions }: {
   req: Req; stepViews: StepView[]; canIssueLink: boolean; canProvision: boolean; canRevealSecret: boolean;
-  approvalLinks: ApprovalTokenSummary[];
+  approvalLinks: ApprovalTokenSummary[]; systemOptions: SystemOptionWithVariants[];
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -103,6 +106,20 @@ export function AccessRequestDetailView({ req, stepViews, canIssueLink, canProvi
   const [nameFirst, setNameFirst] = useState(req.firstName);
   const [nameLast, setNameLast] = useState(req.lastName);
   const [savingName, setSavingName] = useState(false);
+  const [editingSystems, setEditingSystems] = useState(false);
+  const [systemIds, setSystemIds] = useState<Set<number>>(new Set(req.systems.map((s) => s.systemOptionId)));
+  const [systemVariants, setSystemVariants] = useState<Record<number, string>>(() => {
+    const out: Record<number, string> = {};
+    for (const s of req.systems) {
+      if (!s.variantLabel) continue;
+      const opt = systemOptions.find((o) => o.id === s.systemOptionId);
+      const code = opt?.variants.find((v) => v.label === s.variantLabel)?.code;
+      if (code) out[s.systemOptionId] = code;
+    }
+    return out;
+  });
+  const [otherSystemText, setOtherSystemText] = useState(req.otherSystemText ?? "");
+  const [savingSystems, setSavingSystems] = useState(false);
   const [revokingLinkId, setRevokingLinkId] = useState<number | null>(null);
   const [nowMs, setNowMs] = useState<number | null>(null);
   const { confirm, dialog } = useConfirm();
@@ -260,6 +277,36 @@ export function AccessRequestDetailView({ req, stepViews, canIssueLink, canProvi
     });
   }
 
+  function toggleEditSystem(id: number) {
+    setSystemIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  }
+
+  function handleCancelEditSystems() {
+    setSystemIds(new Set(req.systems.map((s) => s.systemOptionId)));
+    setOtherSystemText(req.otherSystemText ?? "");
+    setEditingSystems(false);
+  }
+
+  function handleSaveSystems() {
+    if (systemIds.size === 0) { toast.error("กรุณาเลือกระบบอย่างน้อย 1 รายการ"); return; }
+    setSavingSystems(true);
+    start(async () => {
+      const r = await updateAccessRequestSystems({
+        requestId: req.id,
+        systemOptionIds: [...systemIds],
+        systemVariants,
+        otherSystemText,
+      });
+      if (r.ok) { toast.success("แก้ไขรายการระบบที่ขอแล้ว"); setEditingSystems(false); router.refresh(); }
+      else toast.error(r.error ?? "แก้ไขไม่สำเร็จ");
+      setSavingSystems(false);
+    });
+  }
+
   function handleRevokeLink(tokenId: number) {
     setRevokingLinkId(tokenId);
     start(async () => {
@@ -273,6 +320,14 @@ export function AccessRequestDetailView({ req, stepViews, canIssueLink, canProvi
   const KindIcon = accent.icon;
   const fullName = `${req.titlePrefix ?? ""} ${req.firstName} ${req.lastName}`.trim();
   const metaLine = [req.jobTitle, req.department?.name ?? req.departmentName].filter(Boolean).join(" · ");
+
+  // แก้รายการระบบได้เฉพาะก่อนสายอนุมัติจบ (ดูเหตุผลใน updateAccessRequestSystems) และต้องมีสิทธิ์ access:write
+  const canEditSystems = canIssueLink && (req.status === "draft" || req.status === "pending");
+  const printAllHref = req.employeeId != null
+    ? `/api/access-request/print-all?employeeId=${req.employeeId}`
+    : `/api/access-request/print-all?firstName=${encodeURIComponent(req.firstName)}&lastName=${encodeURIComponent(req.lastName)}`;
+  const relevantSystems = systemOptions.filter((s) => (req.kind === "grant" ? s.forGrant : req.kind === "modify" ? s.forModify : s.forRevoke));
+  const otherEditOption = relevantSystems.find((s) => s.isOther);
 
   return (
     <div className="space-y-4">
@@ -300,6 +355,13 @@ export function AccessRequestDetailView({ req, stepViews, canIssueLink, canProvi
           <div className="flex gap-2">
             <Button variant="outline" size="sm" asChild>
               <Link href={`/access-requests/print/${req.id}`}><Printer className="h-3.5 w-3.5" /> พิมพ์ฟอร์ม</Link>
+            </Button>
+            {/* รวมทุกใบขอ/แก้ไข/ยกเลิกสิทธิ์ของคนนี้เป็น PDF เดียว — ใช้ตอน audit ที่ต้องปริ้นย้อนหลัง
+                ทั้งหมดของคนคนเดียว (ดู access-form-merge.ts) */}
+            <Button variant="outline" size="sm" asChild>
+              <a href={printAllHref} target="_blank" rel="noopener noreferrer">
+                <Printer className="h-3.5 w-3.5" /> ปริ้นทุกใบของคนนี้
+              </a>
             </Button>
             {req.kind === "grant" && ["approved", "provisioning", "completed"].includes(req.status) && (
               <Button variant="outline" size="sm" onClick={handleCreateRevoke} loading={busyAction === "revoke"} disabled={pending && busyAction !== "revoke"}>ยื่นขอยกเลิกสิทธิ์</Button>
@@ -418,14 +480,72 @@ export function AccessRequestDetailView({ req, stepViews, canIssueLink, canProvi
         )}
 
         <div>
-          <p className="mb-1.5 text-xs font-medium text-muted-foreground">ระบบที่ขอ</p>
-          <div className="flex flex-wrap gap-1.5">
-            {req.systems.length > 0 ? req.systems.map((s) => (
-              <span key={s.id} className="rounded-lg border border-border bg-muted/30 px-2.5 py-1 text-xs text-foreground">
-                {s.labelSnapshot}{s.variantLabel ? ` · ${s.variantLabel}` : ""}
-              </span>
-            )) : <span className="text-xs text-muted-foreground">-</span>}
+          <div className="mb-1.5 flex items-center justify-between gap-2">
+            <p className="text-xs font-medium text-muted-foreground">ระบบที่ขอ</p>
+            {canEditSystems && !editingSystems && (
+              <button
+                type="button" onClick={() => setEditingSystems(true)}
+                className="flex items-center gap-1 text-2xs font-medium text-primary hover:underline"
+              >
+                <Pencil className="h-3 w-3" /> แก้ไข
+              </button>
+            )}
           </div>
+          {editingSystems ? (
+            <div className="space-y-3 rounded-xl border border-border bg-muted/10 p-3">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {relevantSystems.map((s) => {
+                  const checked = systemIds.has(s.id);
+                  return (
+                    <div
+                      key={s.id}
+                      className={`flex flex-col gap-2 rounded-lg border px-3 py-2 text-sm transition-colors ${
+                        checked ? "border-primary/40 bg-primary/[0.06] text-foreground" : "border-border bg-background/40 text-muted-foreground hover:bg-muted/30"
+                      }`}
+                    >
+                      <label className="flex cursor-pointer items-center gap-2.5">
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => toggleEditSystem(s.id)}
+                          className="h-4 w-4 shrink-0 rounded border-border accent-primary"
+                        />
+                        <span className="min-w-0 truncate">{s.nameTh}</span>
+                      </label>
+                      {checked && s.variants.length > 0 && (
+                        <Select
+                          aria-label={`ตัวเลือกย่อยของ ${s.nameTh}`}
+                          value={systemVariants[s.id] ?? ""}
+                          onChange={(e) => setSystemVariants((prev) => ({ ...prev, [s.id]: e.target.value }))}
+                          className="ml-6"
+                        >
+                          <option value="">— เลือกตัวเลือกย่อย —</option>
+                          {s.variants.map((v) => <option key={v.id} value={v.code}>{v.label}</option>)}
+                        </Select>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+              {otherEditOption && systemIds.has(otherEditOption.id) && (
+                <Field label="ระบุระบบอื่น ๆ">
+                  <Input value={otherSystemText} onChange={(e) => setOtherSystemText(e.target.value)} placeholder="เช่น ระบบบัญชี, กล้องวงจรปิด" />
+                </Field>
+              )}
+              <div className="flex gap-2">
+                <Button size="sm" onClick={handleSaveSystems} loading={savingSystems} disabled={pending && !savingSystems}>บันทึก</Button>
+                <Button size="sm" variant="outline" onClick={handleCancelEditSystems} disabled={savingSystems}>ยกเลิก</Button>
+              </div>
+            </div>
+          ) : (
+            <div className="flex flex-wrap gap-1.5">
+              {req.systems.length > 0 ? req.systems.map((s) => (
+                <span key={s.id} className="rounded-lg border border-border bg-muted/30 px-2.5 py-1 text-xs text-foreground">
+                  {s.labelSnapshot}{s.variantLabel ? ` · ${s.variantLabel}` : ""}
+                </span>
+              )) : <span className="text-xs text-muted-foreground">-</span>}
+            </div>
+          )}
         </div>
 
         {req.reason && (

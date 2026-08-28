@@ -17,7 +17,10 @@ const DialogOverlay = React.forwardRef<
   <DialogPrimitive.Overlay
     ref={ref}
     className={cn(
-      "fixed inset-0 z-50 bg-background/75 backdrop-blur-md data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
+      // z-90: ต้องอยู่เหนือ drawer/overlay กำหนดเองในหน้าต่างๆ ที่ใช้ z-[60..80] เฉพาะกิจ (เช่น
+      // ลิ้นชักโปรไฟล์พนักงานใน people-directory.tsx) ไม่งั้น Dialog ที่เปิดจากในลิ้นชักจะเรนเดอร์
+      // อยู่หลังฉาก มองไม่เห็นแต่ Radix ยัง trap pointer/focus ทั้งหน้าไว้ กดอะไรไม่ได้จนกว่าจะ refresh
+      "fixed inset-0 z-[90] bg-background/75 backdrop-blur-md data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
       className
     )}
     {...props}
@@ -36,7 +39,7 @@ const DialogContent = React.forwardRef<
       className={cn(
         // w-full เดิม = เต็มวิวพอร์ตพอดี (fixed ไม่มี container คุมความกว้าง) ชนขอบจอทั้งสองข้าง
         // บนมือถือ ไม่มีระยะหายใจก่อนถึง p-6 ข้างใน — คงระยะขอบ 1rem ไว้เสมอไม่ว่าจอขนาดไหน
-        "surface fixed left-1/2 top-1/2 z-50 grid max-h-[90dvh] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto overscroll-contain rounded-2xl p-6 shadow-[0_40px_110px_-24px_rgba(0,0,0,0.7),0_0_80px_-20px_hsl(var(--primary)/0.3)] duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95",
+        "surface fixed left-1/2 top-1/2 z-[90] grid max-h-[90dvh] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto overscroll-contain rounded-2xl p-6 shadow-[0_40px_110px_-24px_rgba(0,0,0,0.7),0_0_80px_-20px_hsl(var(--primary)/0.3)] duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95",
         className
       )}
       {...props}

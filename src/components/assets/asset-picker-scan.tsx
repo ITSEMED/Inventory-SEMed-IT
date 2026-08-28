@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { Html5Qrcode, Html5QrcodeSupportedFormats } from "html5-qrcode";
+import { useRef } from "react";
+import { Html5QrcodeSupportedFormats } from "html5-qrcode";
 import { Loader2, ScanLine, RotateCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { CameraPreviewFrame } from "@/components/scan/barcode-scanner";
-import { safeStopScanner } from "@/lib/utils/scanner";
+import { CameraPreviewFrame, ScannerControls } from "@/components/scan/barcode-scanner";
+import { useBarcodeScanner } from "@/hooks/use-barcode-scanner";
 
 // แยกไฟล์นี้ออกจาก asset-picker.tsx เพื่อ dynamic import (ssr:false) html5-qrcode (~250KB) แยกก้อน —
 // เดียวกับที่ทำไปแล้วกับ BarcodeCaptureField (src/components/stock/new-stock-item.tsx) เพราะ AssetPicker
@@ -28,38 +28,19 @@ const SCAN_FORMATS = [
  * ซึ่งไม่ควรปิดกล้อง — ต้องปล่อยให้สแกนต่อได้ทันทีจนกว่าจะเจอตัวที่เลือกได้จริง (onDecode คืน true แล้วค่อยหยุด)
  */
 export function AssetScanBody({ onDecode }: { onDecode: (text: string) => Promise<boolean> }) {
-  const scannerRef = useRef<Html5Qrcode | null>(null);
   const busyRef = useRef(false);
   const stoppedRef = useRef(false);
-  const [status, setStatus] = useState<"starting" | "scanning" | "error">("starting");
-  const [attempt, setAttempt] = useState(0);
 
-  useEffect(() => {
-    let cancelled = false;
-    const scanner = new Html5Qrcode("asset-picker-scan-reader", { formatsToSupport: SCAN_FORMATS, verbose: false });
-    scannerRef.current = scanner;
-    scanner
-      .start(
-        { facingMode: "environment" },
-        { fps: 10, qrbox: { width: 260, height: 160 } },
-        async (decoded) => {
-          if (cancelled || busyRef.current || stoppedRef.current) return;
-          busyRef.current = true;
-          const picked = await onDecode(decoded);
-          if (picked) stoppedRef.current = true;
-          if (!cancelled) busyRef.current = false;
-        },
-        () => {}
-      )
-      .then(() => { if (!cancelled) setStatus("scanning"); })
-      .catch(() => { if (!cancelled) setStatus("error"); });
+  async function handleDecoded(decoded: string) {
+    if (busyRef.current || stoppedRef.current) return;
+    busyRef.current = true;
+    const picked = await onDecode(decoded);
+    if (picked) stoppedRef.current = true;
+    busyRef.current = false;
+  }
 
-    return () => {
-      cancelled = true;
-      safeStopScanner(scanner);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [attempt]);
+  const { status, retry, cameras, cameraId, setCameraId, torchSupported, torchOn, toggleTorch, zoom, setZoom } =
+    useBarcodeScanner({ elementId: "asset-picker-scan-reader", formats: SCAN_FORMATS, onDecode: handleDecoded });
 
   return (
     <div className="space-y-3">
@@ -69,8 +50,15 @@ export function AssetScanBody({ onDecode }: { onDecode: (text: string) => Promis
         {status === "scanning" && <><ScanLine className="h-3.5 w-3.5 text-primary" /> เล็งบาร์โค้ด</>}
         {status === "error" && <span className="text-destructive">เปิดกล้องไม่ได้ — ตรวจสอบสิทธิ์กล้อง หรือพิมพ์ค้นหาเอง</span>}
       </p>
+      {status === "scanning" && (
+        <ScannerControls
+          cameras={cameras} cameraId={cameraId} onCameraChange={setCameraId}
+          torchSupported={torchSupported} torchOn={torchOn} onToggleTorch={toggleTorch}
+          zoom={zoom} onZoomChange={setZoom}
+        />
+      )}
       {status === "error" && (
-        <Button type="button" variant="outline" size="sm" className="mx-auto flex gap-1.5 text-xs" onClick={() => { setStatus("starting"); setAttempt((n) => n + 1); }}>
+        <Button type="button" variant="outline" size="sm" className="mx-auto flex gap-1.5 text-xs" onClick={retry}>
           <RotateCw className="h-3.5 w-3.5" /> ลองใหม่
         </Button>
       )}

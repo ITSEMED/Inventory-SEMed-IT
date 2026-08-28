@@ -1,14 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Html5Qrcode, Html5QrcodeSupportedFormats } from "html5-qrcode";
-import { Loader2, ScanLine, Search } from "lucide-react";
+import { Html5QrcodeSupportedFormats, type CameraDevice } from "html5-qrcode";
+import { Loader2, ScanLine, Search, Flashlight, ZoomIn } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { resolveScan } from "@/lib/actions/lookups";
-import { safeStopScanner } from "@/lib/utils/scanner";
+import { useBarcodeScanner, type ZoomRange } from "@/hooks/use-barcode-scanner";
 
 const FORMATS = [
   Html5QrcodeSupportedFormats.CODE_128,
@@ -33,11 +33,65 @@ export function CameraPreviewFrame({ elementId, className = "aspect-[4/3]" }: { 
   );
 }
 
+/**
+ * แถบควบคุมกล้อง — เลือกเลนส์ (มือถือหลายตัวมีเลนส์หลังมากกว่า 1 ตัว บาง lens โฟกัสระยะใกล้ไม่ได้),
+ * ไฟฉาย, ซูม โชว์เฉพาะปุ่มที่อุปกรณ์รองรับจริง (เช็คจาก useBarcodeScanner) ไม่ใช่โชว์ทุกปุ่มแล้วกดไม่ติด
+ */
+export function ScannerControls({
+  cameras, cameraId, onCameraChange, torchSupported, torchOn, onToggleTorch, zoom, onZoomChange,
+}: {
+  cameras: CameraDevice[];
+  cameraId: string | null;
+  onCameraChange: (id: string | null) => void;
+  torchSupported: boolean;
+  torchOn: boolean;
+  onToggleTorch: () => void;
+  zoom: ZoomRange | null;
+  onZoomChange: (value: number) => void;
+}) {
+  if (cameras.length <= 1 && !torchSupported && !zoom) return null;
+  return (
+    <div className="flex flex-wrap items-center justify-center gap-2">
+      {cameras.length > 1 && (
+        <select
+          value={cameraId ?? ""}
+          onChange={(e) => onCameraChange(e.target.value || null)}
+          aria-label="เลือกกล้อง/เลนส์"
+          className="h-8 rounded-lg border border-border bg-card px-2 text-xs"
+        >
+          <option value="">กล้องอัตโนมัติ</option>
+          {cameras.map((c, i) => (
+            <option key={c.id} value={c.id}>{c.label || `กล้อง ${i + 1}`}</option>
+          ))}
+        </select>
+      )}
+      {torchSupported && (
+        <Button type="button" variant="outline" size="sm" className="gap-1.5 text-xs" onClick={onToggleTorch}>
+          <Flashlight className="h-3.5 w-3.5" /> {torchOn ? "ปิดไฟฉาย" : "เปิดไฟฉาย"}
+        </Button>
+      )}
+      {zoom && (
+        <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+          <ZoomIn className="h-3.5 w-3.5" />
+          <input
+            type="range"
+            min={zoom.min}
+            max={zoom.max}
+            step={zoom.step}
+            value={zoom.value}
+            onChange={(e) => onZoomChange(Number(e.target.value))}
+            aria-label="ซูมกล้อง"
+            className="w-20 accent-primary"
+          />
+        </label>
+      )}
+    </div>
+  );
+}
+
 export function BarcodeScanner() {
   const router = useRouter();
-  const scannerRef = useRef<Html5Qrcode | null>(null);
   const busyRef = useRef(false);
-  const [status, setStatus] = useState<"idle" | "starting" | "scanning" | "error">("idle");
   const [manual, setManual] = useState("");
   const [checking, setChecking] = useState(false);
 
@@ -59,28 +113,8 @@ export function BarcodeScanner() {
     }
   }
 
-  useEffect(() => {
-    let cancelled = false;
-    const el = "barcode-reader";
-    const scanner = new Html5Qrcode(el, { formatsToSupport: FORMATS, verbose: false });
-    scannerRef.current = scanner;
-    setStatus("starting");
-    scanner
-      .start(
-        { facingMode: "environment" },
-        { fps: 10, qrbox: { width: 260, height: 160 } },
-        (decoded) => { if (!cancelled) handleCode(decoded); },
-        () => {}
-      )
-      .then(() => { if (!cancelled) setStatus("scanning"); })
-      .catch(() => { if (!cancelled) setStatus("error"); });
-
-    return () => {
-      cancelled = true;
-      safeStopScanner(scanner);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  const { status, retry, cameras, cameraId, setCameraId, torchSupported, torchOn, toggleTorch, zoom, setZoom } =
+    useBarcodeScanner({ elementId: "barcode-reader", formats: FORMATS, onDecode: handleCode });
 
   return (
     <div className="mx-auto max-w-md space-y-5">
@@ -94,6 +128,19 @@ export function BarcodeScanner() {
         {checking && <><Loader2 className="h-4 w-4 animate-spin" /> กำลังค้นหา...</>}
         {status === "error" && <span className="text-destructive">เปิดกล้องไม่ได้ — ตรวจสอบสิทธิ์กล้อง หรือค้นด้วยรหัสด้านล่าง</span>}
       </div>
+
+      {status === "scanning" && (
+        <ScannerControls
+          cameras={cameras} cameraId={cameraId} onCameraChange={setCameraId}
+          torchSupported={torchSupported} torchOn={torchOn} onToggleTorch={toggleTorch}
+          zoom={zoom} onZoomChange={setZoom}
+        />
+      )}
+      {status === "error" && (
+        <div className="flex justify-center">
+          <Button type="button" variant="outline" size="sm" onClick={retry}>ลองเปิดกล้องใหม่</Button>
+        </div>
+      )}
 
       <div className="rounded-xl border border-border bg-card/50 p-4">
         <p className="mb-2 text-xs text-muted-foreground">หรือพิมพ์รหัส / Asset ID เอง</p>

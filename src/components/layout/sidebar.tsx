@@ -14,7 +14,7 @@ import {
   Inbox, ChevronDown, Layers,
   Wallet, ShoppingCart,
   Store, ListChecks, BookOpen, CalendarRange, Server, DoorOpen,
-  MonitorCog, PanelLeftClose, PanelLeftOpen, ScanLine, ListTodo,
+  MonitorCog, PanelLeftClose, PanelLeftOpen, ScanLine, ListTodo, QrCode,
 } from "lucide-react";
 
 const RAIL_KEY = "sidebar-rail-collapsed";
@@ -403,6 +403,20 @@ export function Sidebar({ role, email, name, jobTitle, photoUrl }: { role?: User
             <span className={cn(rail && "md:hidden")}>ตั้งค่า</span>
           </Link>
         )}
+        {/* ทางลัด "SEMed IT Services" (หน้ารวมบริการ IT สำหรับติด QR — /service) — เดิมเข้าได้แค่ผ่านการ์ด
+            ใน ตั้งค่า > ระบบ เท่านั้น หาเจอยาก ทั้งที่พนักงานทุกคน (ไม่ใช่แค่ admin) อาจอยากเปิดดูเอง —
+            เพิ่มเป็นทางลัดแยกในเมนูข้าง เปิดแท็บใหม่เพราะเป็นหน้าสาธารณะคนละบริบทกับแดชบอร์ดที่ล็อกอินอยู่
+            (ผู้ใช้ขอ 2569-08-28) ไม่ผูกเงื่อนไข role เหมือนลิงก์ "ตั้งค่า" ด้านบน — ให้ทุกคนเห็น */}
+        <a
+          href="/service"
+          target="_blank"
+          rel="noopener noreferrer"
+          title={rail ? "SEMed IT Services" : undefined}
+          className={cn("flex min-h-[44px] items-center gap-2.5 rounded-xl px-2 py-2 text-sm font-medium text-muted-foreground transition-all duration-200 hover:bg-foreground/[0.04] hover:text-foreground md:min-h-0", rail && "md:justify-center md:px-0")}
+        >
+          <QrCode className="h-3.5 w-3.5 shrink-0" />
+          <span className={cn(rail && "md:hidden")}>SEMed IT Services</span>
+        </a>
         {rail ? (
           <button
             type="button"
