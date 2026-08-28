@@ -540,15 +540,16 @@ function ProfileDrawer({ m, kind, departments, editMode, jobTitles, teamOptions,
 
   // ลบรูปโปรไฟล์ (เฉพาะ kind=user — employee ยังไม่มี action ลบรูปคู่กัน)
   const [removingPhoto, setRemovingPhoto] = useState(false);
-  const removePhoto = () => {
+  const removePhoto = async () => {
+    // ⚠️ confirm() ต้องอยู่นอก startTransition เสมอ — ดูคำอธิบายที่ unassignAsset() ด้านล่าง
+    const ok = await confirm({
+      title: "ลบรูปโปรไฟล์นี้?",
+      description: `รูปของ "${m.name}" จะถูกลบออกจากระบบถาวร`,
+      confirmLabel: "ลบรูป",
+      tone: "destructive",
+    });
+    if (!ok) return;
     startTx(async () => {
-      const ok = await confirm({
-        title: "ลบรูปโปรไฟล์นี้?",
-        description: `รูปของ "${m.name}" จะถูกลบออกจากระบบถาวร`,
-        confirmLabel: "ลบรูป",
-        tone: "destructive",
-      });
-      if (!ok) return;
       setRemovingPhoto(true);
       const r = await removeUserPhoto(m.id);
       setRemovingPhoto(false);
@@ -559,18 +560,19 @@ function ProfileDrawer({ m, kind, departments, editMode, jobTitles, teamOptions,
   // เปลี่ยนสิทธิ์แบบเร็ว (ไม่ต้องเข้าโหมดแก้ไขทั้งฟอร์ม) — เฉพาะ kind=user
   // ยืนยันก่อนเสมอเมื่อเกี่ยวข้องกับสิทธิ์ผู้ดูแลระบบ (ให้/ถอด) เพราะกระทบสิทธิ์เข้าถึงทั้งระบบ
   const [changingRole, setChangingRole] = useState(false);
-  const changeRole = (role: UserRole) => {
+  const changeRole = async (role: UserRole) => {
     if (role === m.userRole) return;
+    // ⚠️ confirm() ต้องอยู่นอก startTransition เสมอ — ดูคำอธิบายที่ unassignAsset() ด้านล่าง
+    if (role === "admin" || m.userRole === "admin") {
+      const ok = await confirm({
+        title: role === "admin" ? `ให้สิทธิ์ผู้ดูแลระบบแก่ "${m.name}"?` : `ถอดสิทธิ์ผู้ดูแลระบบของ "${m.name}"?`,
+        description: role === "admin" ? "ผู้ใช้จะเข้าถึง/แก้ไขข้อมูลได้ทุกส่วนของระบบ" : "ผู้ใช้จะไม่สามารถเข้าถึงสิทธิ์ผู้ดูแลระบบได้อีก",
+        confirmLabel: "ยืนยัน",
+        tone: "destructive",
+      });
+      if (!ok) return;
+    }
     startTx(async () => {
-      if (role === "admin" || m.userRole === "admin") {
-        const ok = await confirm({
-          title: role === "admin" ? `ให้สิทธิ์ผู้ดูแลระบบแก่ "${m.name}"?` : `ถอดสิทธิ์ผู้ดูแลระบบของ "${m.name}"?`,
-          description: role === "admin" ? "ผู้ใช้จะเข้าถึง/แก้ไขข้อมูลได้ทุกส่วนของระบบ" : "ผู้ใช้จะไม่สามารถเข้าถึงสิทธิ์ผู้ดูแลระบบได้อีก",
-          confirmLabel: "ยืนยัน",
-          tone: "destructive",
-        });
-        if (!ok) return;
-      }
       setChangingRole(true);
       const r = await setUserRole({ id: m.id, role });
       setChangingRole(false);
@@ -597,20 +599,20 @@ function ProfileDrawer({ m, kind, departments, editMode, jobTitles, teamOptions,
     });
   };
 
-  const unassignAsset = (a: DirAsset) => {
-    // eslint-disable-next-line no-console
-    console.log("[debug] unassignAsset clicked", a);
-    toast("debug: unassignAsset() ทำงาน — กำลังเปิด confirm()");
+  const unassignAsset = async (a: DirAsset) => {
+    // ⚠️ ห้ามย้าย confirm() กลับเข้าไปใน startTransition เด็ดขาด (เคยเป็นบั๊กจริง 2569-08-28):
+    // React 19 ถือ async callback ที่ส่งให้ startTransition เป็น "Action" แล้วหน่วง commit
+    // state update ทุกตัวข้างในไว้จนกว่า action จะจบ — แต่ action นี้ await กล่องยืนยันที่ยัง
+    // ไม่ถูก render (เพราะ setOpts ของมันโดนหน่วงอยู่) = deadlock กดปุ่มแล้วเงียบ ไม่มีอะไรขึ้น
+    // และ isPending ค้าง true ตลอดไปจนกว่าจะ refresh หน้า
+    const ok = await confirm({
+      title: `ยกเลิกการถือครอง "${a.model}" (${a.tag})?`,
+      description: "อุปกรณ์จะกลายเป็นสถานะ \"สำรอง\" และไม่มีเจ้าของ",
+      confirmLabel: "ยกเลิกถือครอง",
+      tone: "destructive",
+    });
+    if (!ok) return;
     startTx(async () => {
-      toast("debug: เข้า startTx callback แล้ว กำลังเรียก confirm()");
-      const ok = await confirm({
-        title: `ยกเลิกการถือครอง "${a.model}" (${a.tag})?`,
-        description: "อุปกรณ์จะกลายเป็นสถานะ \"สำรอง\" และไม่มีเจ้าของ",
-        confirmLabel: "ยกเลิกถือครอง",
-        tone: "destructive",
-      });
-      toast(`debug: confirm() คืนค่า = ${ok}`);
-      if (!ok) return;
       const res = await returnAsset({ assetId: a.id, revalidatePaths: ["/settings"] });
       if (res.ok) {
         toast.success(`ยกเลิกถือครอง ${a.tag} แล้ว (เป็นสำรอง)`);

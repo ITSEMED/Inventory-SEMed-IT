@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useRef, useState, type ReactNode } from "react";
-import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Dialog, DialogContent, DialogHeader, DialogFooter, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -19,6 +18,17 @@ import { Input } from "@/components/ui/input";
  * ทำไมต้องเลิกใช้ `window.confirm` (DESIGN.md §11): กล่องของเบราว์เซอร์ไม่เข้าธีม
  * บล็อกทั้งเธรด บนมือถือขึ้นชื่อโดเมนแทนบริบทที่ผู้ใช้กำลังทำ และบางเบราว์เซอร์
  * ให้กด "ไม่ต้องแสดงอีก" ซึ่งทำให้การยืนยันหายไปเงียบ ๆ ทั้งหน้า
+ *
+ * ⚠️ **ห้าม `await confirm()` ข้างใน `startTransition`** (บั๊กจริง 2569-08-28 ที่ปุ่ม
+ * "ยกเลิกถือครอง" ในหน้าตั้งค่า): React 19 ถือ async callback ที่ส่งให้ `startTransition`
+ * เป็น "Action" แล้วหน่วง commit ของ state update ทุกตัวข้างในไว้จนกว่า action จะจบ
+ * → `setOpts()` ที่สั่งเปิดกล่องไม่ถูก commit → กล่องไม่โผล่ → promise ไม่มีวัน resolve
+ * → action ไม่จบ = deadlock (กดปุ่มแล้วเงียบสนิท ไม่มี error ใน console เลย และ `isPending`
+ * ค้าง true จนกว่าจะ refresh หน้า) ให้ถามยืนยันให้เสร็จก่อน แล้วค่อยเปิด transition:
+ *
+ *   const ok = await confirm({ … });
+ *   if (!ok) return;
+ *   startTransition(async () => { await serverAction(); });
  */
 export type ConfirmOptions = {
   title: string;
@@ -43,8 +53,7 @@ export function useConfirm() {
     // ถ้ามีกล่องค้างอยู่ ให้ถือว่าอันเก่าถูกยกเลิก — กัน promise ค้างไม่ resolve ตลอดกาล
     resolver.current?.(false);
     setOpts(o);
-    toast(`debug: confirm() เรียก setOpts แล้ว, resolver.current มีอยู่ก่อนหน้า=${resolver.current != null}`);
-    return new Promise<boolean>((resolve) => { resolver.current = resolve; toast("debug: promise executor รันแล้ว, resolver ถูกตั้งค่าแล้ว"); });
+    return new Promise<boolean>((resolve) => { resolver.current = resolve; });
   }, []);
 
   const dialog = (

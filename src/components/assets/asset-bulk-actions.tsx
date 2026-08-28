@@ -23,14 +23,17 @@ export function AssetBulkActions({
     <div className="flex flex-wrap items-center gap-2">
       {confirmDialog}
       <Select defaultValue="" disabled={pending} className="h-8 w-36 text-xs"
-        onChange={(e) => {
+        onChange={async (e) => {
           const v = e.target.value; e.target.value = "";
           if (!v) return;
+          // ⚠️ ต้อง await confirm() *นอก* startTransition — React 19 ถือ async callback ใน transition
+          // เป็น "Action" แล้วหน่วง commit state update ไว้จนกว่า action จะจบ กล่องยืนยันจึงไม่มีวันโผล่
+          // (มันรอผู้ใช้กดในกล่องที่ยังไม่ถูก render) = ค้างถาวร ดู people-directory.tsx ที่เจอบั๊กเดียวกัน
+          if (!(await confirm({
+            title: `เปลี่ยนสถานะ ${ids.length} เครื่องเป็น "${STATUS_LABEL[v] ?? v}"?`,
+            description: "กระทบทุกเครื่องที่เลือกพร้อมกัน ย้อนกลับต้องแก้ทีละเครื่อง",
+          }))) return;
           start(async () => {
-            if (!(await confirm({
-              title: `เปลี่ยนสถานะ ${ids.length} เครื่องเป็น "${STATUS_LABEL[v] ?? v}"?`,
-              description: "กระทบทุกเครื่องที่เลือกพร้อมกัน ย้อนกลับต้องแก้ทีละเครื่อง",
-            }))) return;
             const r = await bulkChangeStatus({ assetIds: ids, status: v as "spare" | "repair" | "retired" | "lost", revalidatePaths: [revalidatePath] });
             if (r.ok) { toast.success("เปลี่ยนสถานะแล้ว"); clear(); router.refresh(); } else toast.error(r.error ?? "ผิดพลาด");
           });
