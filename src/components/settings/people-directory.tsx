@@ -598,6 +598,9 @@ function ProfileDrawer({ m, kind, departments, editMode, jobTitles, teamOptions,
   };
 
   const unassignAsset = (a: DirAsset) => {
+    // eslint-disable-next-line no-console
+    console.log("[debug] unassignAsset clicked", a);
+    toast("debug: unassignAsset() ทำงาน — กำลังเปิด confirm()");
     startTx(async () => {
       const ok = await confirm({
         title: `ยกเลิกการถือครอง "${a.model}" (${a.tag})?`,

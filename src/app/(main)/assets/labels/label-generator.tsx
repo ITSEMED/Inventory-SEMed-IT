@@ -482,22 +482,25 @@ export function LabelGenerator({ rows, categories }: Props) {
               onChange={(e) => setSearch(e.target.value)}
             />
 
+            {/* min-w-0 — ปุ่ม flex-1 มี min-width:auto โดยดีฟอลต์ (เท่ากับ content ตัวเอง) ไม่ยอมหด
+                แคบกว่าข้อความ "เลือกทั้งหมด"/"ยกเลิกทั้งหมด" รวมไอคอน ดันทั้งการ์ดกว้างเกินจอมือถือ
+                320-412px จนล้นขอบขวา (ผู้ใช้แจ้ง 2569-08-28 — สแกนหน้านี้) */}
             <div className="flex items-center gap-2">
               <Button
                 variant="outline"
                 size="sm"
-                className="flex-1"
+                className="min-w-0 flex-1"
                 onClick={selectAllFiltered}
               >
-                <CheckSquare className="h-3.5 w-3.5" /> เลือกทั้งหมด
+                <CheckSquare className="h-3.5 w-3.5 shrink-0" /> <span className="truncate">เลือกทั้งหมด</span>
               </Button>
               <Button
                 variant="outline"
                 size="sm"
-                className="flex-1"
+                className="min-w-0 flex-1"
                 onClick={clearAll}
               >
-                <Square className="h-3.5 w-3.5" /> ยกเลิกทั้งหมด
+                <Square className="h-3.5 w-3.5 shrink-0" /> <span className="truncate">ยกเลิกทั้งหมด</span>
               </Button>
             </div>
 

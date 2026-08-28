@@ -278,7 +278,12 @@ export function MovementsView({ entries, hideTabs = false, showSummary = false }
           <span className="text-xs text-muted-foreground">
             แสดง {(safePage - 1) * PAGE_SIZE + 1}–{Math.min(safePage * PAGE_SIZE, filtered.length)} จาก {filtered.length} รายการ
           </span>
-          <Pagination page={safePage} totalPages={totalPages} onPage={setPage} />
+          {/* ปุ่มเลขหน้า (« ‹ 1…N › ») ไม่มี wrap ในตัวเอง — เดิมไม่ได้ครอบ overflow-x-auto เหมือน
+              Pagination อีก 2 จุดใน data-table.tsx ปุ่มท้ายแถวเลยล้นขอบขวาแล้วโดน overflow-hidden ของ
+              layout ตัดหายเงียบๆ บนจอมือถือ (ผู้ใช้แจ้ง 2569-08-28 — สแกน /movements ที่ 320-412px) */}
+          <div className="max-w-full overflow-x-auto">
+            <Pagination page={safePage} totalPages={totalPages} onPage={setPage} />
+          </div>
         </div>
       )}
     </div>

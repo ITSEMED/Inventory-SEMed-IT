@@ -71,7 +71,10 @@ export function ProblemNotesCard({ assetId, assetIdStr, notes }: { assetId: numb
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between gap-2">
+      {/* flex-wrap — หัวข้อ + ปุ่ม "เพิ่มโน้ต"/"บันทึกสาเหตุ" ไม่ wrap เดิม กว้างเกินจอมือถือ
+          320-412px ปุ่มท้ายแถวล้นขอบขวาแล้วโดน overflow-hidden ของ layout ตัดหายเงียบๆ
+          (ผู้ใช้แจ้ง 2569-08-28 — สแกนหน้า /assets/item/[id] ที่ 320-412px) */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="flex items-center gap-2 font-manrope text-sm font-semibold">
           <AlertOctagon className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> สาเหตุที่แท้จริง & โน้ตภายใน
         </h2>

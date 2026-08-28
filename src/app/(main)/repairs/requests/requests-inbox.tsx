@@ -223,8 +223,10 @@ export function RequestsInbox({ requests, staff, serverNow, labels, vendorNames,
     <div className="space-y-3">
       {/* ---------- toolbar ---------- */}
       <div className="flex flex-col gap-2">
-        {/* แถวที่ 1: ค้นหา + สลับมุมมอง */}
-        <div className="flex items-center gap-2">
+        {/* แถวที่ 1: ค้นหา + สลับมุมมอง — ไม่ wrap เดิม: ช่องค้นหา + ลิงก์ประวัติ (shrink-0) + ปุ่มสลับ
+            บอร์ด/รายการ รวมกันกว้างกว่าจอมือถือ 320-412px แน่นอน ปุ่มสลับมุมมองท้ายแถวเลยล้นขอบขวาแล้ว
+            โดน overflow-hidden ของ layout ตัดหายเงียบๆ (ผู้ใช้แจ้ง 2569-08-28 — สแกนหน้านี้ที่ 320-412px) */}
+        <div className="flex flex-wrap items-center gap-2">
           <div className="relative flex-1 sm:flex-initial">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
             <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="ค้นหา: เลขคำร้อง / ชื่อ / แผนก / รายละเอียด…" aria-label="ค้นหาคำร้อง" className="w-full pl-8 sm:w-72" />

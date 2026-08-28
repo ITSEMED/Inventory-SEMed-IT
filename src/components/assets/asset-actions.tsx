@@ -222,7 +222,11 @@ export function AssetActions({
 
   return (
     <>
-      <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+      {/* flex-wrap — โหมดเต็ม (compact=false) ที่นี่ไม่ได้อยู่ใน grid แคบเหมือนหน้ารายการ (ดูคอมเมนต์
+          compact ด้านบน) แต่บนจอมือถือความกว้างจำกัดกว่าจำนวนปุ่มเต็มชุดอยู่ดี (คืน/โอนให้คนอื่น/
+          ส่งซ่อม/แจ้งชำรุด/สูญหาย) ไม่ wrap แล้วโดน overflow-x-hidden ที่ (main)/layout.tsx ตัดทิ้งเงียบๆ
+          ปุ่มท้ายแถวกดไม่ได้เลยแม้จะยังมองเห็นบางส่วน (ผู้ใช้แจ้ง 2569-08-28 ที่หน้า /assets/item/[id]) */}
+      <div className="flex flex-wrap items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
         {leadKey && (() => {
           const a = META[leadKey];
           return (
