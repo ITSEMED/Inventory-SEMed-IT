@@ -3,19 +3,12 @@ import { ShieldQuestion } from "lucide-react";
 import { SectionCard } from "@/components/ui/section-card";
 import { Badge } from "@/components/ui/badge";
 import { formatDate } from "@/lib/utils";
+import { CLAIM_OUTCOME_LABEL, CLAIM_OUTCOME_BADGE_VARIANT } from "@/lib/claim-outcome";
+import type { ClaimOutcome } from "@prisma/client";
 
 export type VendorClaim = {
   id: number; ticketNo: string; assetCode: string; assetLabel: string | null;
-  claimRef: string | null; claimOutcome: string | null; replacementSerial: string | null; createdAt: string;
-};
-
-/** ค่าที่ RepairTicket.claimOutcome ตั้งใจให้เป็น (ดูคอมเมนต์ในสคีมา) */
-const CLAIM_OUTCOME: Record<string, { label: string; variant: "active" | "repair" | "lost" | "spare" | "retired" }> = {
-  pending: { label: "รอผล", variant: "spare" },
-  approved: { label: "อนุมัติ", variant: "active" },
-  rejected: { label: "ไม่อนุมัติ", variant: "lost" },
-  replaced: { label: "เปลี่ยนเครื่องใหม่", variant: "active" },
-  repaired: { label: "ซ่อมให้", variant: "active" },
+  claimRef: string | null; claimOutcome: ClaimOutcome | null; replacementSerial: string | null; createdAt: string;
 };
 
 /**
@@ -39,7 +32,7 @@ export function VendorClaimsCard({ claims }: { claims: VendorClaim[] }) {
       )}
 
       {claims.map((c) => {
-        const outcome = c.claimOutcome ? CLAIM_OUTCOME[c.claimOutcome] : null;
+        const outcome = c.claimOutcome ? { label: CLAIM_OUTCOME_LABEL[c.claimOutcome], variant: CLAIM_OUTCOME_BADGE_VARIANT[c.claimOutcome] } : null;
         return (
           <Link
             key={c.id}

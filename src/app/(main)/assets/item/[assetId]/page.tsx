@@ -1,4 +1,5 @@
 import { VISIT_ROUND_SELECT, VISIT_ROUND_ORDER, toVisitRounds, roundSignaturePaths } from "@/lib/queries/visit-rounds";
+import { getExpenseCreateContext } from "@/lib/queries/expense-context";
 import { Breadcrumb } from "@/components/layout/breadcrumb";
 import { assetCategoryHref } from "@/lib/asset-category-routes";
 import { notFound } from "next/navigation";
@@ -14,6 +15,7 @@ import { StatusBadge } from "@/components/assets/asset-table-shared";
 import { AssetActions } from "@/components/assets/asset-actions";
 import { RepairCountBadge } from "@/components/assets/repair-count-badge";
 import { REPAIR_TYPE_LABEL_SHORT, REPAIR_TYPE_BADGE_CLASS } from "@/lib/repair-type";
+import { CLAIM_OUTCOME_LABEL } from "@/lib/claim-outcome";
 import { REPAIR_STATUS_LABEL, isOpenRepairStatus, OPEN_TICKET_WHERE } from "@/lib/repair-status";
 import { LinkDeviceDialog } from "@/components/assets/link-device-dialog";
 import { UnlinkButton } from "@/components/assets/unlink-button";
@@ -24,7 +26,7 @@ import { RevealField } from "@/components/assets/reveal-field";
 import { DisposalRowActions } from "@/components/assets/disposal-row-actions";
 import { type MovementItem } from "@/components/assets/movement-timeline";
 import { MovementHistoryCard } from "@/components/assets/movement-history-card";
-import { hasCap } from "@/lib/actions/_session";
+import { hasCap, getOperator } from "@/lib/actions/_session";
 import { getAssetFieldOptions } from "@/lib/actions/assets";
 import { AssetPhoto } from "@/components/assets/asset-photo";
 import { AssetInfoFields, type InfoFieldItem } from "@/components/assets/asset-info-fields";
@@ -47,6 +49,7 @@ import { VisitDetailDialog, type VisitDetailFull } from "@/components/maintenanc
 import { getSignedUrls } from "@/lib/media";
 import { getAssetRepairAggregate } from "@/lib/queries/asset-repair-cost";
 import { formatDate, formatDateTime, formatCurrency, currentFiscalYearBE, cn, employeeDisplayName } from "@/lib/utils";
+import { timeAgo } from "@/lib/utils/time-ago";
 import { formatAge } from "@/lib/age-format";
 import { getUsefulLife, calcNBV } from "@/lib/utils/depreciation";
 import { ProblemNotesCard } from "@/components/assets/problem-note-dialog";
@@ -64,9 +67,6 @@ const CAT_ICON: Record<string, typeof Cpu> = {
   "01": Cpu, "02": Monitor, "05": Zap,
 };
 
-const CLAIM_OUTCOME_LABEL: Record<string, string> = {
-  pending: "รอผล", approved: "อนุมัติ", rejected: "ปฏิเสธ", replaced: "เปลี่ยนของ", repaired: "ซ่อมประกัน",
-};
 const ACQUISITION_TH: Record<string, string> = {
   purchase: "ซื้อ (จัดซื้อ)", from_stock: "แปลงจากคลัง", donation: "รับบริจาค", transfer: "โอนย้าย",
 };
@@ -105,12 +105,23 @@ const MV_STATUS_TH: Record<string, string> = { open: "กำลังดำเ�
 
 /** ประวัติช่างเข้าซ่อมบำรุง (on-site) — เด่นเป็นพิเศษสำหรับเครื่องพิมพ์ (หมวด 14) ที่ต้องเข้าซ่อมบ่อย */
 function MaintenanceHistoryCard({
-  assetDbId, assetIdStr, assetLabel, visits, vendors, prominent,
+  assetDbId, assetIdStr, assetLabel, visits, vendors, expenseContexts, prominent,
 }: {
   assetDbId: number; assetIdStr: string; assetLabel: string;
   visits: import("@/components/maintenance/visit-detail-dialog").VisitDetailFull[];
-  vendors: { id: number; name: string }[]; prominent: boolean;
+  vendors: { id: number; name: string }[];
+  expenseContexts: Map<number, import("@/components/maintenance/create-expense-from-visit-button").ExpenseCreateContext>;
+  prominent: boolean;
 }) {
+  // "ล่าสุด X วันที่แล้ว" — เอาวันจริงของรอบล่าสุด (ไม่ใช่ visitDate ของหัวใบซึ่งเป็นวันของรอบแรกเสมอ)
+  // ข้ามใบที่ยกเลิกไปแล้ว เพราะไม่ได้แปลว่าช่างมาจริง — ไม่คำนวณ/เตือนล่วงหน้า แค่บอกว่าผ่านมากี่วัน
+  const lastVisitDates = visits
+    .filter((v) => v.status !== "cancelled")
+    .map((v) => v.rounds[v.rounds.length - 1]?.visitDate ?? v.visitDate);
+  const lastVisitAgo = lastVisitDates.length > 0
+    ? timeAgo(lastVisitDates.reduce((latest, d) => (d > latest ? d : latest)))
+    : null;
+
   return (
     <Card className={prominent ? "space-y-3 border-warm/30 bg-gradient-to-br from-warm/[0.08] via-card to-card p-5" : "space-y-3 p-5"}>
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -119,6 +130,9 @@ function MaintenanceHistoryCard({
           ประวัติช่างเข้าซ่อม
           {prominent && <span className="rounded-full bg-warm/15 px-2 py-0.5 text-2xs font-semibold text-warm">เครื่องพิมพ์ — ดูแลบ่อย</span>}
           <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-normal text-muted-foreground">{visits.length}</span>
+          {lastVisitAgo && (
+            <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-normal text-muted-foreground">ล่าสุด {lastVisitAgo}</span>
+          )}
         </h2>
         <CreateVisitDialog
           assets={[]}
@@ -147,7 +161,10 @@ function MaintenanceHistoryCard({
                 <div className="text-right">
                   <p className="text-muted-foreground">{MV_STATUS_TH[v.status] ?? v.status}</p>
                 </div>
-                <VisitDetailDialog visit={v} vendorNames={vendors.map((vd) => vd.name)} triggerLabel="ดู" />
+                <VisitDetailDialog
+                  visit={v} vendorNames={vendors.map((vd) => vd.name)}
+                  assetDbId={assetDbId} expenseContext={expenseContexts.get(v.id)} triggerLabel="ดู"
+                />
               </div>
             </div>
           ))}
@@ -159,10 +176,11 @@ function MaintenanceHistoryCard({
 
 export default async function AssetDetailPage({ params }: { params: Promise<{ assetId: string }> }) {
   const { assetId } = await params;
-  const [canCorrect, canDelete, canViewAgent] = await Promise.all([
+  const [canCorrect, canDelete, canViewAgent, operator] = await Promise.all([
     hasCap("asset:write"),
     hasCap("asset:delete"),
     hasCap("agent:read"),
+    getOperator(),
   ]);
   // อ่านนาฬิกาครั้งเดียวแล้วส่งต่อ (หน้านี้เป็น server component เรนเดอร์รอบเดียว) —
   // ตัวรับคือ LinkedAssetCard ที่ต้องคิด "ประกันหมด / แบตครบกำหนด" โดยไม่อ่านนาฬิกาเอง
@@ -221,7 +239,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
             // ยกเลิกใบซ่อมเมื่อไหร่ ป้ายก็หายเอง ไม่มีทาง desync
             claimTickets: {
               where: OPEN_TICKET_WHERE,
-              select: { id: true, ticketNo: true },
+              select: { id: true, ticketNo: true, type: true, claimOutcome: true },
               take: 1,
             },
             replacedBy: { select: { serialNo: true } },
@@ -370,7 +388,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
     assignedUser: asset.assignedEmployee?.fullName ?? null,
     serialNo: asset.serialNo, ipAddress: asset.networkDetails?.ipAddress ?? null,
     vendorName: t.vendorName, symptom: t.symptom, resolution: t.resolution,
-    cost: t.cost ? Number(t.cost) : null, claimRef: t.claimRef,
+    cost: t.cost ? Number(t.cost) : null, estimatedCost: t.estimatedCost ? Number(t.estimatedCost) : null, claimRef: t.claimRef,
     sentDate: t.sentDate?.toISOString() ?? null, expectedReturn: t.expectedReturn?.toISOString() ?? null, returnedDate: t.returnedDate?.toISOString() ?? null,
     technicianName: t.technicianName, createdByEmail: t.createdByEmail,
     createdByName: resolveName(nameMap, t.createdByEmail), createdAt: t.createdAt.toISOString(),
@@ -398,6 +416,12 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
     attachments: v.attachments.map((a) => ({ id: a.id, fileName: a.fileName, contentType: a.contentType, url: maintenanceSigned[a.filePath] ?? null })),
     createdByEmail: v.createdByEmail, createdByName: resolveName(nameMap, v.createdByEmail), createdAt: v.createdAt.toISOString(),
   }));
+  // ปุ่ม "สร้างใบเบิกจ่ายจาก visit นี้" ต้องรู้ทั้งหมวดงบ/ผู้ขาย/โครงการ + ใบเบิกเดิม (ถ้ามี) — ต่อ 1 visit
+  // จำนวน visit ต่อเครื่องน้อยอยู่แล้ว (ไม่กี่รอบ) ยอมแลก N คิวรีเล็กๆ เอาความง่าย ไม่ต้อง batch เอง
+  const expenseContextEntries = await Promise.all(
+    maintenanceVisits.map(async (v) => [v.id, await getExpenseCreateContext(v.id, v.completedDate ?? v.visitDate)] as const),
+  );
+  const expenseContexts = new Map(expenseContextEntries);
   const isPrinter = asset.category.code === "14";
 
   // ── ผู้เคยใช้งาน (past users) — สรุปช่วงการถือครองจาก movements ──
@@ -613,7 +637,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
         {isPrinter && (
           <MaintenanceHistoryCard
             assetDbId={asset.id} assetIdStr={asset.assetId} assetLabel={assetLabel}
-            visits={maintenanceVisits} vendors={vendors} prominent
+            visits={maintenanceVisits} vendors={vendors} expenseContexts={expenseContexts} prominent
           />
         )}
 
@@ -919,7 +943,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
                         <Link href={`/repairs/${t.ticketNo}`} className="font-mono text-primary hover:underline">{t.ticketNo}</Link>
                         <span className={`rounded px-1.5 py-0.5 text-2xs ${REPAIR_TYPE_BADGE_CLASS[t.type] ?? "bg-muted text-muted-foreground"}`}>{REPAIR_TYPE_LABEL_SHORT[t.type] ?? t.type}</span>
                         {t.type === "claim" && t.claimOutcome && (
-                          <span className="rounded bg-violet/10 px-1.5 py-0.5 text-2xs text-violet">{CLAIM_OUTCOME_LABEL[t.claimOutcome] ?? t.claimOutcome}</span>
+                          <span className="rounded bg-violet/10 px-1.5 py-0.5 text-2xs text-violet">{CLAIM_OUTCOME_LABEL[t.claimOutcome]}</span>
                         )}
                         <span className="text-muted-foreground">{t.sentDate ? formatDate(t.sentDate) : formatDate(t.createdAt)}</span>
                         {active && <span className="rounded px-1.5 py-0.5 text-2xs bg-warm/15 text-warm">รอรับคืน</span>}
@@ -929,11 +953,14 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
                     <div className="flex shrink-0 items-center gap-2">
                       <div className="text-right">
                         <p className="text-muted-foreground">{REPAIR_STATUS_LABEL[t.status] ?? t.status}</p>
-                        {t.cost != null && <p className="tabular-nums text-foreground">{formatCurrency(Number(t.cost))}</p>}
+                        {/* ตั๋วปิดแล้วโชว์ค่าจริง — ยังเปิดอยู่โชว์ค่าประมาณการ (คนละฟิลด์ ดู CONTEXT.md "Estimated Cost vs Actual Cost") */}
+                        {t.status === "returned"
+                          ? t.cost != null && <p className="tabular-nums text-foreground">{formatCurrency(Number(t.cost))}</p>
+                          : t.estimatedCost != null && <p className="tabular-nums text-muted-foreground">~{formatCurrency(Number(t.estimatedCost))}</p>}
                       </div>
                       <div className="flex items-center gap-1.5">
                         <RepairDetailDialog ticket={repairFull.get(t.id)!} />
-                        {active && <RepairActions id={t.id} cost={t.cost != null ? Number(t.cost) : null} receiverNames={receiverNames} departments={departments.map((d) => ({ id: d.id, name: d.name }))} assetDbId={asset.id} categoryCode={asset.category.code} />}
+                        {active && <RepairActions id={t.id} estimatedCost={t.estimatedCost != null ? Number(t.estimatedCost) : null} receiverNames={receiverNames} departments={departments.map((d) => ({ id: d.id, name: d.name }))} repairType={t.type} initialClaimOutcome={t.claimOutcome} assetDbId={asset.id} categoryCode={asset.category.code} />}
                       </div>
                     </div>
                   </div>
@@ -1027,7 +1054,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
         {!isPrinter && (
           <MaintenanceHistoryCard
             assetDbId={asset.id} assetIdStr={asset.assetId} assetLabel={assetLabel}
-            visits={maintenanceVisits} vendors={vendors} prominent={false}
+            visits={maintenanceVisits} vendors={vendors} expenseContexts={expenseContexts} prominent={false}
           />
         )}
 
@@ -1063,9 +1090,12 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
                 notes: c.notes,
                 openTicketId: c.claimTickets[0]?.id ?? null,
                 openTicketNo: c.claimTickets[0]?.ticketNo ?? null,
+                openTicketType: c.claimTickets[0]?.type ?? null,
+                openTicketClaimOutcome: c.claimTickets[0]?.claimOutcome ?? null,
                 replacedBySerial: c.replacedBy?.serialNo ?? null,
               })) satisfies ComponentRow[]}
               vendors={vendors}
+              operatorEmail={operator.email}
               // BOM Reconciliation Gate (ดู docs/adr/0007-bom-owns-spec-once-tracked.md) — ต้องรู้ค่า
               // สเปคเครื่องปัจจุบันตอนเพิ่ม component ตัวแรกของประเภทนั้น เพื่อเตือนก่อนที่ค่านี้จะถูก
               // sync ทับแบบไม่รู้ตัว

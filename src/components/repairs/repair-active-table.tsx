@@ -16,7 +16,7 @@ import { useConfirm } from "@/components/ui/use-confirm";
 import { cancelRepair } from "@/lib/actions/repairs";
 import { VendorHoldingsBoard } from "@/components/repairs/vendor-holdings-board";
 import { groupVendorHoldings, UNKNOWN_VENDOR_KEY } from "@/lib/utils/vendor-holdings";
-import type { RepairType } from "@prisma/client";
+import type { RepairType, ClaimOutcome } from "@prisma/client";
 
 export type RepairActiveRow = {
   id: number;
@@ -26,11 +26,12 @@ export type RepairActiveRow = {
   assetLabel: string;
   categoryCode: string;
   type: RepairType;
+  claimOutcome: ClaimOutcome | null;
   vendorName: string | null;
   symptom: string | null;
   sentDate: Date | null;
   expectedReturn: Date | null;
-  cost: number | null;
+  estimatedCost: number | null;
   status: string;
   isComponentTicket: boolean;
   needsApproval: boolean;
@@ -118,10 +119,10 @@ export function RepairActiveTable({ rows, receiverNames, departments = [] }: { r
       render: (r) => <span className="text-xs text-muted-foreground">{r.sentDate ? formatDate(r.sentDate) : "-"}</span>,
     },
     {
-      key: "cost", label: "ค่าซ่อม", sortable: true, sortValue: (r) => r.cost ?? 0,
+      key: "estimatedCost", label: "ค่าประมาณการ", sortable: true, sortValue: (r) => r.estimatedCost ?? 0,
       render: (r) => (
         <div className="text-right">
-          <span className="text-xs tabular-nums">{r.cost != null ? formatCurrency(r.cost) : "-"}</span>
+          <span className="text-xs tabular-nums">{r.estimatedCost != null ? formatCurrency(r.estimatedCost) : "-"}</span>
           {r.needsApproval && <p className="text-2xs font-medium text-warm">รออนุมัติ</p>}
         </div>
       ),
@@ -140,9 +141,10 @@ export function RepairActiveTable({ rows, receiverNames, departments = [] }: { r
       key: "actions", label: "", fixed: true, thClassName: "text-right", className: "text-right",
       render: (r) => (
         <RepairActions
-          id={r.id} cost={r.cost} receiverNames={receiverNames} departments={departments}
+          id={r.id} estimatedCost={r.estimatedCost} receiverNames={receiverNames} departments={departments}
           status={r.status === "open" || r.status === "in_progress" || r.status === "waiting_parts" ? r.status : undefined}
           isComponentTicket={r.isComponentTicket} componentLabel={r.componentLabel}
+          repairType={r.type} initialClaimOutcome={r.claimOutcome}
           assetId={r.assetId} assetDbId={r.assetDbId} categoryCode={r.categoryCode}
         />
       ),

@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { PageShell } from "@/components/layout/page-shell";
 import { PmDashboard, type PmScheduleRow, type EmployeeOption, type PmAssetOption, type DepartmentOption, type PmBatchRow } from "./pm-dashboard";
 import { PM_TYPES, CATEGORY_TO_PM_TYPE } from "@/lib/pm-types";
+import { syncPmAutoChecks } from "@/lib/pm-auto-check-sync";
 
 export const dynamic = "force-dynamic";
 
@@ -40,6 +41,18 @@ export default async function PmPage() {
     }),
   ]);
 
+  // ต้อง sync ก่อน map เป็น rows เพื่อให้ checked ที่โชว์เป็นค่าล่าสุดจริง (ดู pm-auto-check-sync.ts) —
+  // คืน Map ของ item ที่เพิ่งเปลี่ยนแทนการ query schedules ซ้ำรอบสอง
+  const autoCheckedUpdates = await syncPmAutoChecks(
+    schedules.map((s) => ({
+      id: s.id,
+      deviceType: s.deviceType,
+      assetId: s.assetId,
+      status: s.status,
+      checklistItems: s.checklistItems.map((c) => ({ id: c.id, ruleKey: c.ruleKey, checked: c.checked, manualOverride: c.manualOverride })),
+    }))
+  );
+
   const rows: PmScheduleRow[] = schedules.map((s) => ({
     id: s.id,
     pmNo: s.pmNo,
@@ -53,7 +66,14 @@ export default async function PmPage() {
     completedDate: s.completedDate ? s.completedDate.toISOString() : null,
     status: s.status,
     notes: s.notes,
-    checklistItems: s.checklistItems.map((c) => ({ id: c.id, label: c.label, checked: c.checked, sortOrder: c.sortOrder })),
+    checklistItems: s.checklistItems.map((c) => ({
+      id: c.id,
+      label: c.label,
+      checked: autoCheckedUpdates.get(c.id) ?? c.checked,
+      sortOrder: c.sortOrder,
+      ruleKey: c.ruleKey,
+      manualOverride: c.manualOverride,
+    })),
   }));
 
   const batchRows: PmBatchRow[] = batches.map((b) => ({

@@ -102,7 +102,11 @@ export function RepairDetailDialog({ ticket }: { ticket: RepairTicketFull }) {
           <div className="space-y-4 p-6 pt-4">
             <FactGrid>
               <Fact Icon={Store} label="ร้าน/ศูนย์" value={ticket.vendorName} />
-              <Fact Icon={Receipt} label="ค่าซ่อม" value={ticket.cost != null ? formatCurrency(ticket.cost) : "-"} emphasize />
+              {ticket.status === "returned" ? (
+                <Fact Icon={Receipt} label="ค่าซ่อม" value={ticket.cost != null ? formatCurrency(ticket.cost) : "-"} emphasize />
+              ) : (
+                <Fact Icon={Receipt} label="ค่าประมาณการ" value={ticket.estimatedCost != null ? formatCurrency(ticket.estimatedCost) : "-"} />
+              )}
               <Fact Icon={ShieldCheck} label="เลขเคลม/RMA" value={ticket.claimRef} />
               <Fact Icon={User2} label="ช่างซ่อม" value={ticket.technicianName} />
             </FactGrid>

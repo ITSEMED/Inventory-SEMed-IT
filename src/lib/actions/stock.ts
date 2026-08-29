@@ -621,7 +621,9 @@ async function moveStock(input: {
       // ทางที่รับเข้าแบบเร็ว (/today, รับของตามคำขอจัดซื้อ) ไม่ได้ถามราคา → แถวธุรกรรมเคยได้ unitPrice = null
       // แล้วรายงานมูลค่าซื้อ (reports/page.tsx) ที่คิด quantity × unitPrice นับรอบนั้นเป็น 0 บาทเงียบ ๆ
       // ใช้ราคาล่าสุดของสินค้าเป็นค่าตั้งต้นแทน (ไม่เขียนทับ StockItem.unitPrice เพราะไม่ใช่ราคาใหม่จริง)
-      const txnUnitPrice = input.unitPrice ?? (input.txnType === "receive" ? item.unitPrice : null);
+      // เบิก (issue) ก็ snapshot ราคาปัจจุบันไปด้วยเหมือนกัน — ราคาต่อล็อตขึ้นลง ตอนเบิกเข้าใบซ่อมเบิกราคาไหน
+      // ควรติดราคานั้นไปตลอด ไม่ใช่ไปคำนวณค่าซ่อมย้อนหลังด้วยราคาสต็อกปัจจุบันตอนดูทีหลัง (Parts Cost ใน CONTEXT.md)
+      const txnUnitPrice = input.unitPrice ?? (input.txnType === "receive" || input.txnType === "issue" ? item.unitPrice : null);
       await tx.stockTransaction.create({
         data: {
           stockItemId: item.id,

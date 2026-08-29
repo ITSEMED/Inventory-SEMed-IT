@@ -28,6 +28,7 @@ import {
 import {
   sendComponentToRepair, addComponentAndLinkTicket, listLinkableOpenTickets,
 } from "@/lib/actions/component-repair";
+import type { RepairType, ClaimOutcome } from "@prisma/client";
 import {
   TYPE_LABEL, ComponentFormFields, emptyComponentForm,
   type ComponentFormState, type VendorOpt,
@@ -67,6 +68,10 @@ export type ComponentRow = {
   /** เลขใบซ่อมที่ยังเปิดอยู่บนชิ้นนี้ — อนุมาน "กำลังส่งซ่อม" จากตรงนี้ ไม่เก็บสถานะซ้ำใน DB */
   openTicketId?: number | null;
   openTicketNo?: string | null;
+  /** type ของใบซ่อมที่เปิดอยู่ (ถ้ามี) — คุมว่ากล่อง "ผลเคลม" ควรโผล่ตอนรับคืนไหม (เฉพาะ type=claim) */
+  openTicketType?: RepairType | null;
+  /** ค่า claimOutcome ปัจจุบันของใบที่เปิดอยู่ (ถ้าเคยตั้งไว้ผ่านหน้าแก้ไขมาก่อน) */
+  openTicketClaimOutcome?: ClaimOutcome | null;
   /** S/N ของชิ้นที่มาแทน (กรณีเคลมได้ของใหม่) — ใช้โชว์สายการเปลี่ยนในประวัติ */
   replacedBySerial?: string | null;
 };
@@ -230,6 +235,7 @@ export function ComponentBom({
   knownBrands = {},
   knownModels = {},
   computerSpec,
+  operatorEmail = null,
 }: {
   assetId: number;
   assetIdStr: string;
@@ -239,6 +245,8 @@ export function ComponentBom({
   knownBrands?: Record<string, string[]>;
   /** รุ่นที่เคยกรอกไว้จริงในระบบ แยกตามหมวด — ใช้ทำ Combobox ช่อง "รุ่น / Model" */
   knownModels?: Record<string, string[]>;
+  /** อีเมลผู้ใช้ปัจจุบัน — prefill ช่อง "ผู้ตรวจสอบยืนยัน" ใน ReturnComponentDialog ตอนเลือกผล "เคลมไม่ผ่าน" */
+  operatorEmail?: string | null;
   /** ค่าปัจจุบันของสเปคเครื่อง (cpu/ram/vga/...) — ใช้เช็ค BOM Reconciliation Gate ตอนเพิ่ม component
    * ตัวแรกของประเภทนั้น (ดู docs/adr/0007-bom-owns-spec-once-tracked.md) */
   computerSpec?: Partial<Record<"cpu" | "ram" | "vga" | "storage" | "motherboard" | "psu" | "caseChassis" | "cooler" | "otherSpec", string | null>>;
@@ -477,7 +485,11 @@ export function ComponentBom({
           ticketId={returnTarget.openTicketId!}
           label={[returnTarget.brand, returnTarget.model].filter(Boolean).join(" ") || TYPE_LABEL[returnTarget.componentType]}
           serialNo={returnTarget.serialNo}
+          componentType={returnTarget.componentType}
           isAlreadyOut={returnTarget.status !== "active"}
+          operatorEmail={operatorEmail}
+          repairType={returnTarget.openTicketType}
+          initialClaimOutcome={returnTarget.openTicketClaimOutcome}
           onDone={() => { setReturnTarget(null); router.refresh(); }}
         />
       )}

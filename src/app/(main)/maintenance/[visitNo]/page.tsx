@@ -11,6 +11,7 @@ import { resolveName } from "@/lib/user-names";
 import { VisitDetailHeader, type VisitDetailFull } from "@/components/maintenance/visit-detail-body";
 import { MaintenanceTracker } from "@/components/maintenance/maintenance-tracker";
 import { VISIT_ROUND_SELECT, VISIT_ROUND_ORDER, toVisitRounds, roundSignaturePaths } from "@/lib/queries/visit-rounds";
+import { getExpenseCreateContext } from "@/lib/queries/expense-context";
 import { VisitPageBody } from "./visit-page-body";
 
 export const dynamic = "force-dynamic";
@@ -27,7 +28,7 @@ export default async function MaintenanceVisitPage({ params }: { params: Promise
   const visit = await prisma.maintenanceVisit.findUnique({
     where: { visitNo },
     include: {
-      asset: { select: { assetId: true, deviceName: true, brand: true, category: { select: { nameTh: true } } } },
+      asset: { select: { id: true, assetId: true, deviceName: true, brand: true, category: { select: { nameTh: true } } } },
       parts: true,
       rounds: { select: VISIT_ROUND_SELECT, orderBy: VISIT_ROUND_ORDER },
       attachments: { orderBy: { createdAt: "desc" } },
@@ -40,10 +41,11 @@ export default async function MaintenanceVisitPage({ params }: { params: Promise
     ...roundSignaturePaths(visit.rounds),
     ...visit.attachments.map((a) => a.filePath),
   ];
-  const [signed, nameMap, vendors] = await Promise.all([
+  const [signed, nameMap, vendors, expenseContext] = await Promise.all([
     getSignedUrls(mediaPaths),
     getNameMap([visit.createdByEmail]),
     getVendors(),
+    getExpenseCreateContext(visit.id, visit.completedDate?.toISOString() ?? visit.visitDate.toISOString()),
   ]);
 
   const full: VisitDetailFull = {
@@ -77,7 +79,10 @@ export default async function MaintenanceVisitPage({ params }: { params: Promise
       <div className="surface overflow-hidden rounded-2xl p-0">
         <VisitDetailHeader visit={full} />
         <div className="p-6 pt-4">
-          <VisitPageBody visit={full} vendorNames={vendors.map((v) => v.name)} />
+          <VisitPageBody
+            visit={full} vendorNames={vendors.map((v) => v.name)}
+            assetDbId={visit.asset.id} expenseContext={expenseContext}
+          />
         </div>
       </div>
     </PageShell>

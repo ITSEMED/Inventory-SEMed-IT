@@ -1,7 +1,7 @@
 "use client";
 
 import { Card } from "@/components/ui/card";
-import { Download, ExternalLink, ShieldCheck } from "lucide-react";
+import { Download, ExternalLink, ShieldCheck, Trash2 } from "lucide-react";
 import { downloadCsv } from "@/lib/export/csv";
 import type { ComplianceReport } from "@/lib/compliance/report";
 
@@ -12,6 +12,51 @@ function band(pct: number): { cls: string; label: string } {
   if (pct >= 90) return { cls: "text-primary border-primary/30 bg-primary/10", label: "ครบถ้วนดี" };
   if (pct >= 70) return { cls: "text-warm border-warm/30 bg-warm/10", label: "ควรเร่งตรวจ" };
   return { cls: "text-destructive border-destructive/30 bg-destructive/10", label: "ต่ำกว่าเกณฑ์" };
+}
+
+/** การ์ดย่อยของ Section 4 — ใช้ซ้ำ 2 ครั้ง (Asset ปลดระวาง / ชิ้นส่วนเคลมไม่ผ่าน) หน้าตาเดียวกันเป๊ะ
+ * ต่างแค่ label/data — แยกออกมากันโค้ดซ้ำ 2 ก้อน */
+function WipeSubCard({ title, total, withEvidence, coveragePct, missing, onExport }: {
+  title: string; total: number; withEvidence: number; coveragePct: number;
+  missing: { label: string; href: string }[]; onExport: () => void;
+}) {
+  const b = band(coveragePct);
+  return (
+    <Card className="p-5">
+      <div className="mb-2 flex items-center justify-between">
+        <p className="text-sm font-medium text-foreground">{title}</p>
+        {missing.length > 0 && (
+          <button onClick={onExport} className="surface surface-interactive flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-2xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"><Download className="h-3 w-3" aria-hidden /> CSV</button>
+        )}
+      </div>
+      {total === 0 ? (
+        <p className="text-sm text-muted-foreground">ไม่มีรายการในช่วงนี้</p>
+      ) : (
+        <>
+          <div className="mb-2 flex items-center gap-2">
+            <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-2xs font-semibold ${b.cls}`}>{coveragePct}% · {b.label}</span>
+            <span className="text-2xs text-muted-foreground tabular-nums">{withEvidence}/{total} มีหลักฐาน</span>
+          </div>
+          {missing.length === 0 ? (
+            <p className="text-sm text-primary">ครบทุกรายการแล้ว 🎉</p>
+          ) : (
+            <div className="max-h-48 overflow-auto">
+              <table className="w-full text-sm">
+                <tbody>
+                  {missing.map((r) => (
+                    <tr key={r.href} className="border-b border-border/50">
+                      <td className="py-1.5 pr-3 text-foreground">{r.label}</td>
+                      <td className="py-1.5 text-right"><a href={r.href} className="inline-flex items-center gap-1 text-primary hover:underline">เปิด <ExternalLink className="h-3 w-3" aria-hidden /></a></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </>
+      )}
+    </Card>
+  );
 }
 
 export function ComplianceSections({ report }: { report: ComplianceReport }) {
@@ -25,6 +70,12 @@ export function ComplianceSections({ report }: { report: ComplianceReport }) {
   }
   function exportChange() {
     downloadCsv(`compliance-topusers-fy${report.fyBE}`, ["ผู้ใช้", "จำนวนการเปลี่ยนแปลง"], report.change.topUsers.map((r) => [r.byEmail ?? "(ไม่ระบุ)", r.count]));
+  }
+  function exportWipeAsset() {
+    downloadCsv(`compliance-wipe-asset-fy${report.fyBE}`, ["asset_id", "อุปกรณ์"], report.wipeEvidence.asset.missing.map((r) => [r.assetId, r.label]));
+  }
+  function exportWipeComponent() {
+    downloadCsv(`compliance-wipe-component-fy${report.fyBE}`, ["เลขใบซ่อม", "ชิ้นส่วน"], report.wipeEvidence.component.missing.map((r) => [r.ticketNo, r.label]));
   }
 
   return (
@@ -158,6 +209,31 @@ export function ComplianceSections({ report }: { report: ComplianceReport }) {
               </tbody>
             </table>
           </Card>
+        )}
+      </section>
+
+      {/* 4 — Wipe Evidence coverage */}
+      <section className="space-y-3">
+        <h2 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+          <Trash2 className="h-3.5 w-3.5" aria-hidden /> หลักฐานการล้าง/ทำลายข้อมูล (Wipe Evidence Coverage)
+        </h2>
+        {report.wipeEvidence.beforeTracking ? (
+          <Card className="p-5 text-sm text-muted-foreground">ปีงบนี้อยู่ก่อนวันที่ระบบเริ่มเก็บข้อมูลนี้ (2569-08-29) — ยังไม่มีข้อมูลให้แสดง ไม่ใช่ว่าไม่ครบ</Card>
+        ) : (
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <WipeSubCard
+              title={`Asset ปลดระวาง (${report.wipeEvidence.asset.total.toLocaleString()})`}
+              total={report.wipeEvidence.asset.total} withEvidence={report.wipeEvidence.asset.withEvidence}
+              coveragePct={report.wipeEvidence.asset.coveragePct} missing={report.wipeEvidence.asset.missing}
+              onExport={exportWipeAsset}
+            />
+            <WipeSubCard
+              title={`ชิ้นส่วนเคลมไม่ผ่าน (${report.wipeEvidence.component.total.toLocaleString()})`}
+              total={report.wipeEvidence.component.total} withEvidence={report.wipeEvidence.component.withEvidence}
+              coveragePct={report.wipeEvidence.component.coveragePct} missing={report.wipeEvidence.component.missing.map((m) => ({ label: m.label, href: m.href }))}
+              onExport={exportWipeComponent}
+            />
+          </div>
         )}
       </section>
     </div>

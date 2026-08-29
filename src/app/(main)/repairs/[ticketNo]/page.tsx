@@ -1,7 +1,7 @@
 import { Breadcrumb } from "@/components/layout/breadcrumb";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Store, Receipt, ShieldCheck, Stethoscope, Wrench, User2, Hash, UserRound, Network, ScrollText, Cpu, Inbox, Phone } from "lucide-react";
+import { Store, Receipt, ShieldCheck, Stethoscope, Wrench, User2, Hash, UserRound, Network, ScrollText, Cpu, Inbox, Phone, Trash2 } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { PageShell } from "@/components/layout/page-shell";
 import { BackButton } from "@/components/assets/back-button";
@@ -10,6 +10,8 @@ import { formatCurrency, formatDate, formatDateTime } from "@/lib/utils";
 import { CopyTrackLinkButton } from "@/components/loans/copy-track-link-button";
 import { REPAIR_TYPE_LABEL, REPAIR_TYPE_BADGE_CLASS } from "@/lib/repair-type";
 import { REPAIR_OUTCOME_META } from "@/lib/repair-outcome";
+import { CLAIM_OUTCOME_LABEL } from "@/lib/claim-outcome";
+import { WIPE_METHOD_LABEL } from "@/lib/wipe-method";
 import { isOpenRepairStatus } from "@/lib/repair-status";
 import { REPAIR_STATUS_META, FactGrid, Fact, LongTextCard, MetaFooter, type RepairTicketFull } from "@/components/repairs/repair-timeline";
 import { RepairTracker } from "@/components/repairs/repair-tracker";
@@ -34,12 +36,6 @@ const COMPONENT_TH: Record<string, string> = {
 };
 
 const AUDIT_ACTION_LABEL: Record<string, string> = { create: "เปิดใบงาน", update: "แก้ไข", delete: "ลบ", view: "เปิดดู" };
-
-/** ค่าที่ open-repair-dialog เขียนลง claimOutcome — เดิมเก็บแล้วไม่เคยแปลเป็นคำไทยที่ไหน */
-const CLAIM_OUTCOME_TH: Record<string, string> = {
-  pending: "รอผล", approved: "อนุมัติเคลม", rejected: "เคลมไม่ผ่าน",
-  replaced: "เปลี่ยนตัวใหม่", repaired: "ซ่อมแล้วคืนตัวเดิม",
-};
 
 /** ช่องหนึ่งของบันทึกการดำเนินการ — ไม่มีเวลาก็ไม่ต้องแสดง ไม่เดาจาก createdAt */
 function TicketFact({ label, when, by, note, dateOnly }: {
@@ -121,7 +117,9 @@ export default async function RepairTicketPage({ params }: { params: Promise<{ t
     assignedUser: ticket.asset.assignedEmployee?.fullName ?? null,
     serialNo: ticket.asset.serialNo, ipAddress: ticket.asset.networkDetails?.ipAddress ?? null,
     vendorName: ticket.vendorName, symptom: ticket.symptom, resolution: ticket.resolution,
-    cost: ticket.cost != null ? Number(ticket.cost) : null, claimRef: ticket.claimRef,
+    cost: ticket.cost != null ? Number(ticket.cost) : null,
+    estimatedCost: ticket.estimatedCost != null ? Number(ticket.estimatedCost) : null,
+    claimRef: ticket.claimRef,
     sentDate: ticket.sentDate?.toISOString() ?? null, expectedReturn: ticket.expectedReturn?.toISOString() ?? null, returnedDate: ticket.returnedDate?.toISOString() ?? null,
     technicianName: ticket.technicianName, createdByEmail: ticket.createdByEmail,
     createdByName: resolveName(nameMap, ticket.createdByEmail), createdAt: ticket.createdAt.toISOString(),
@@ -133,7 +131,11 @@ export default async function RepairTicketPage({ params }: { params: Promise<{ t
 
   const signatureUrl = ticket.signaturePath ? signed[ticket.signaturePath] ?? null : null;
   const cost = ticket.cost != null ? Number(ticket.cost) : null;
-  const isOverThreshold = needsRepairApproval(cost, threshold);
+  const estimatedCost = ticket.estimatedCost != null ? Number(ticket.estimatedCost) : null;
+  // วงเงินอนุมัติเช็คจากค่าประมาณการระหว่างใบยังเปิดอยู่ (ค่าจริงยังไม่รู้) พอปิดแล้วอิงค่าจริง — เดิมยึด
+  // cost อย่างเดียวเป็นค่าเดียวใช้ซ้ำสองช่วงเวลา ตอนนี้แยกเป็น 2 ฟิลด์แล้ว (ดู CONTEXT.md "Estimated Cost vs Actual Cost")
+  const isOverThreshold = needsRepairApproval(ticket.status === "returned" ? cost : estimatedCost, threshold);
+  const partsTotal = ticket.stockTransactions.reduce((sum, t) => sum + (t.unitPrice != null ? Number(t.unitPrice) : 0) * t.quantity, 0);
   const needsApproval = isOverThreshold && !ticket.approvedAt;
   const receiverNames = Array.from(new Set(employees.map((e) => e.fullName))).sort();
 
@@ -211,6 +213,7 @@ export default async function RepairTicketPage({ params }: { params: Promise<{ t
                   technicianName: ticket.technicianName,
                   symptom: ticket.symptom,
                   resolution: ticket.resolution,
+                  estimatedCost,
                   cost,
                   claimRef: ticket.claimRef,
                   claimOutcome: ticket.claimOutcome,
@@ -226,12 +229,15 @@ export default async function RepairTicketPage({ params }: { params: Promise<{ t
                   ที่กรองเฉพาะใบที่ยังเปิดอยู่ก่อนส่งเข้ามาให้ RepairActions render) */}
               {isOpenRepairStatus(ticket.status) && (
                 <RepairActions
-                  id={ticket.id} cost={cost} status={ticket.status === "returned" || ticket.status === "cancelled" ? undefined : ticket.status}
+                  id={ticket.id} estimatedCost={estimatedCost} partsTotal={partsTotal} status={ticket.status === "returned" || ticket.status === "cancelled" ? undefined : ticket.status}
                   receiverNames={receiverNames} departments={departments}
                   isComponentTicket={ticket.assetComponentId != null}
                   componentLabel={full.componentLabel}
                   componentSerialNo={ticket.assetComponent?.serialNo ?? null}
+                  componentType={ticket.assetComponent?.componentType ?? null}
                   componentAlreadyOut={ticket.assetComponent != null && ticket.assetComponent.status !== "active"}
+                  operatorEmail={operator.email}
+                  repairType={ticket.type} initialClaimOutcome={ticket.claimOutcome}
                   assetId={ticket.asset.assetId} assetDbId={ticket.asset.id} categoryCode={ticket.asset.category.code}
                 />
               )}
@@ -277,12 +283,21 @@ export default async function RepairTicketPage({ params }: { params: Promise<{ t
                     {/* ฟิลด์เคลม: กรอกตอนเปิดใบมาตลอดแต่ไม่เคยแสดงที่ไหน — ใบเคลมจึงไม่บอกผลเคลม
                         โชว์เสมอสำหรับ type=claim (ถึงยังไม่มีค่า ก็ต้องรู้ว่ายังไม่ได้บันทึก) */}
                     {(ticket.type === "claim" || ticket.claimOutcome) && (
-                      <Fact Icon={ShieldCheck} label="ผลเคลม (สถานะอนุมัติกับร้าน)" value={ticket.claimOutcome ? CLAIM_OUTCOME_TH[ticket.claimOutcome] ?? ticket.claimOutcome : null} />
+                      <Fact Icon={ShieldCheck} label="ผลเคลม (สถานะอนุมัติกับร้าน)" value={ticket.claimOutcome ? CLAIM_OUTCOME_LABEL[ticket.claimOutcome] : null} />
                     )}
                     {ticket.replacementSerial && (
                       <Fact Icon={Hash} label="S/N ตัวที่ได้มา" value={<span className="font-mono text-xs">{ticket.replacementSerial}</span>} />
                     )}
                     {full.componentLabel && <Fact Icon={Cpu} label="ชิ้นส่วนที่ซ่อม" value={full.componentLabel} />}
+                    {/* ผลลัพธ์ unrepairable = ชิ้นถูกถอดทิ้งถาวร — โชว์หลักฐานล้าง/ทำลายข้อมูลถ้ากรอกไว้ตอนรับคืน (returnComponentFromRepair) */}
+                    {ticket.outcome === "unrepairable" && ticket.wipeMethod && (
+                      <Fact Icon={Trash2} label="วิธีล้าง/ทำลายข้อมูล" value={
+                        <span className="flex flex-wrap items-center gap-x-1.5">
+                          {WIPE_METHOD_LABEL[ticket.wipeMethod]}
+                          {ticket.wipeVerifiedByEmail && <span className="text-muted-foreground">· ยืนยันโดย {ticket.wipeVerifiedByEmail}</span>}
+                        </span>
+                      } />
+                    )}
                   </FactGrid>
 
                   {/* บันทึกการดำเนินการ — ฟิลด์พวกนี้มีข้อมูลอยู่แล้วแต่ไม่เคยแสดงที่ไหนเลย
@@ -352,7 +367,7 @@ export default async function RepairTicketPage({ params }: { params: Promise<{ t
                 <RepairPartsCard
                   mode="ticket"
                   ticketId={ticket.id}
-                  issued={ticket.stockTransactions.map((t) => ({ id: t.id, stockItemName: t.stockItem.name, quantity: t.quantity, unit: t.stockItem.unit, note: t.note, createdAt: t.createdAt.toISOString(), warrantyEnd: t.partWarrantyEnd ? t.partWarrantyEnd.toISOString() : null }))}
+                  issued={ticket.stockTransactions.map((t) => ({ id: t.id, stockItemName: t.stockItem.name, quantity: t.quantity, unit: t.stockItem.unit, note: t.note, createdAt: t.createdAt.toISOString(), warrantyEnd: t.partWarrantyEnd ? t.partWarrantyEnd.toISOString() : null, unitPrice: t.unitPrice != null ? Number(t.unitPrice) : null }))}
                 />
               ),
             },

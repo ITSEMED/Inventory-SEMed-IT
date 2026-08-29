@@ -70,7 +70,10 @@ export default async function RepairPrintPage({ params }: { params: Promise<{ ti
           { label: "ร้าน/ศูนย์ซ่อม", value: ticket.vendor?.name ?? ticket.vendorName ?? "-" },
           { label: "วันที่ส่งซ่อม", value: ticket.sentDate ? formatDate(ticket.sentDate) : "-" },
           { label: "วันที่รับคืน", value: ticket.returnedDate ? formatDate(ticket.returnedDate) : "-" },
-          { label: "ค่าใช้จ่าย", value: ticket.cost != null ? formatCurrency(Number(ticket.cost)) : "-" },
+          // ตั๋วปิดแล้วพิมพ์ค่าจริง — ยังเปิดอยู่พิมพ์ค่าประมาณการแทน (คนละฟิลด์ ดู CONTEXT.md "Estimated Cost vs Actual Cost")
+          ticket.status === "returned"
+            ? { label: "ค่าใช้จ่ายจริง", value: ticket.cost != null ? formatCurrency(Number(ticket.cost)) : "-" }
+            : { label: "ค่าประมาณการ", value: ticket.estimatedCost != null ? formatCurrency(Number(ticket.estimatedCost)) : "-" },
         ],
       },
       {

@@ -6,11 +6,14 @@ import { ScrollText, ExternalLink } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { VisitDetailHeader, VisitDetailBody, type VisitDetailFull } from "./visit-detail-body";
+import type { ExpenseCreateContext } from "./create-expense-from-visit-button";
 
 export type { VisitDetailFull };
 
 /** trigger + dialog บาง ๆ — เนื้อหาจริงอยู่ที่ visit-detail-body.tsx ใช้ร่วมกับหน้าเต็ม /maintenance/[visitNo] */
-export function VisitDetailDialog({ visit, vendorNames = [], triggerLabel }: { visit: VisitDetailFull; vendorNames?: string[]; triggerLabel?: string }) {
+export function VisitDetailDialog({ visit, vendorNames = [], assetDbId, expenseContext, triggerLabel }: {
+  visit: VisitDetailFull; vendorNames?: string[]; assetDbId?: number; expenseContext?: ExpenseCreateContext; triggerLabel?: string;
+}) {
   const [open, setOpen] = useState(false);
 
   return (
@@ -27,7 +30,7 @@ export function VisitDetailDialog({ visit, vendorNames = [], triggerLabel }: { v
             <Link href={`/maintenance/${visit.visitNo}`} className="mb-4 inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline">
               เปิดเต็มหน้า <ExternalLink className="h-3 w-3" aria-hidden="true" />
             </Link>
-            <VisitDetailBody visit={visit} vendorNames={vendorNames} onDeleted={() => setOpen(false)} />
+            <VisitDetailBody visit={visit} vendorNames={vendorNames} assetDbId={assetDbId} expenseContext={expenseContext} onDeleted={() => setOpen(false)} />
           </div>
         </DialogContent>
       </Dialog>

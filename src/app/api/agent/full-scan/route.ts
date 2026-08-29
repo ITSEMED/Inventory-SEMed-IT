@@ -41,7 +41,7 @@ type FullScanBody = {
     partialKey?: string;
   };
   office?: { name?: string; genuine?: boolean; channel?: string; partialKey?: string } | null;
-  cpu?: { model?: string; cores?: number; threads?: number; clockMhz?: number; socket?: string; l3CacheKb?: number };
+  cpu?: { model?: string; cores?: number; threads?: number; clockMhz?: number; socket?: string; l3CacheKb?: number; tempC?: number };
   gpuName?: string;
   gpuBrand?: string;
   ramTotalMb?: number;
@@ -232,6 +232,7 @@ export async function POST(request: NextRequest) {
       cpuClockMhz: body.cpu?.clockMhz ?? null,
       cpuSocket: clamp(body.cpu?.socket, L.cpuSocket),
       cpuL3CacheKb: body.cpu?.l3CacheKb ?? null,
+      cpuTempC: body.cpu?.tempC ?? null,
       gpuName: clamp(body.gpuName, L.gpuName),
       gpuBrand: clamp(body.gpuBrand, L.gpuBrand),
       ramTotalMb: body.ramTotalMb ?? null,

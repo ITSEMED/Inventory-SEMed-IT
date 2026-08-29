@@ -85,6 +85,14 @@ export function AgentHardwarePanel({ device, canWrite }: { device: AgentDeviceDe
           <CardHeader><CardTitle className="flex items-center gap-2 text-sm"><Cpu className="h-4 w-4" /> CPU / GPU</CardTitle></CardHeader>
           <CardContent className="space-y-2 text-sm">
             <div className="flex justify-between"><span className="text-muted-foreground">CPU</span><span>{device.cpuModel ?? "-"}</span></div>
+            {/* อ่านจาก LibreHardwareMonitorLib ตอน fullscan เท่านั้น - null บ่อยบนเครื่องที่ Secure
+                Boot/HVCI บล็อก kernel driver หรือ EDR บล็อกการโหลด driver ไม่ใช่บั๊ก */}
+            {device.cpuTempC != null && (
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">อุณหภูมิ CPU</span>
+                <span className={device.cpuTempC >= 85 ? "text-destructive" : ""}>{device.cpuTempC}°C</span>
+              </div>
+            )}
             {device.cpuUsedPercent != null && (
               <div className="space-y-1">
                 <div className="flex justify-between"><span className="text-muted-foreground">กำลังใช้งานตอนนี้</span><span className="tabular-nums">{device.cpuUsedPercent}%</span></div>
@@ -207,10 +215,19 @@ export function AgentHardwarePanel({ device, canWrite }: { device: AgentDeviceDe
                     <td className="py-1.5 pr-2">{d.sizeGb ? `${d.sizeGb} GB` : "-"}</td>
                     <td className="py-1.5 pr-2 text-muted-foreground">{d.firmware ?? "-"}</td>
                     <td className="py-1.5 pr-2">
-                      {d.healthStatus === "Healthy" && <Badge variant="active">ปกติ</Badge>}
-                      {d.healthStatus === "Warning" && <Badge variant="repair">เฝ้าระวัง</Badge>}
-                      {d.healthStatus === "Unhealthy" && <Badge variant="destructive">ผิดปกติ</Badge>}
-                      {(!d.healthStatus || d.healthStatus === "Unknown") && <span className="text-muted-foreground">-</span>}
+                      <div className="flex flex-wrap items-center gap-1">
+                        {d.healthStatus === "Healthy" && <Badge variant="active">ปกติ</Badge>}
+                        {d.healthStatus === "Warning" && <Badge variant="repair">เฝ้าระวัง</Badge>}
+                        {d.healthStatus === "Unhealthy" && <Badge variant="destructive">ผิดปกติ</Badge>}
+                        {(!d.healthStatus || d.healthStatus === "Unknown") && <span className="text-muted-foreground">-</span>}
+                        {/* Wear = % อายุการเขียนของ SSD ที่ใช้ไปแล้ว (NVMe บางรุ่นเท่านั้น) - ไม่มีตัวเลข % แบบนี้
+                            สำหรับ HDD จานหมุน เพราะ Windows ไม่มี metric มาตรฐานที่คำนวณเป็น % ให้ */}
+                        {d.wearLevelPercent != null && (
+                          <span className={d.wearLevelPercent >= 80 ? "text-xs text-destructive" : "text-xs text-muted-foreground"}>
+                            สึกหรอ {d.wearLevelPercent}%
+                          </span>
+                        )}
+                      </div>
                     </td>
                     <td className="py-1.5 pr-2 text-muted-foreground">{d.partitionStyle ?? "-"}</td>
                     <td className="py-1.5 pr-2 text-muted-foreground">{d.temperatureC != null ? `${d.temperatureC}°C` : "-"}</td>
@@ -234,6 +251,11 @@ export function AgentHardwarePanel({ device, canWrite }: { device: AgentDeviceDe
                     {d.healthStatus === "Healthy" && <Badge variant="active">ปกติ</Badge>}
                     {d.healthStatus === "Warning" && <Badge variant="repair">เฝ้าระวัง</Badge>}
                     {d.healthStatus === "Unhealthy" && <Badge variant="destructive">ผิดปกติ</Badge>}
+                    {d.wearLevelPercent != null && (
+                      <span className={d.wearLevelPercent >= 80 ? "text-xs text-destructive" : "text-xs text-muted-foreground"}>
+                        สึกหรอ {d.wearLevelPercent}%
+                      </span>
+                    )}
                   </div>
                   <p className="text-xs text-muted-foreground">{d.mediaType ?? "-"} · <Badge variant="outline">{d.interfaceType ?? "-"}</Badge> · {d.sizeGb ? `${d.sizeGb} GB` : "-"}</p>
                   <p className="text-xs text-muted-foreground">Firmware {d.firmware ?? "-"} · {d.partitionStyle ?? "-"}</p>

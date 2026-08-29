@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { requireCap } from "./_session";
 import { currentFiscalYearBE, parseDateInput } from "@/lib/utils";
 import { Prisma, type PmDeviceType } from "@prisma/client";
-import { PM_TYPE_MAP } from "@/lib/pm-types";
+import { PM_TYPE_MAP, CHECKLIST_RULE_KEY_BY_LABEL } from "@/lib/pm-types";
 
 type ActionResult = { success: boolean; error?: string };
 
@@ -114,7 +114,7 @@ export async function createPmSchedule(input: {
             notes: input.notes?.trim() || null,
             assetId: input.assetId ?? null,
             checklistItems: {
-              create: input.checklistLabels.map((label, i) => ({ label, sortOrder: i })),
+              create: input.checklistLabels.map((label, i) => ({ label, sortOrder: i, ruleKey: CHECKLIST_RULE_KEY_BY_LABEL[label] ?? null })),
             },
           },
         });
@@ -133,14 +133,16 @@ export async function createPmSchedule(input: {
   }
 }
 
-/** ติ๊ก/ยกเลิก checklist item หนึ่งรายการ */
+/** ติ๊ก/ยกเลิก checklist item หนึ่งรายการด้วยมือ — ตั้งแต่ตอนนี้ manualOverride=true เสมอ (คนตัดสินใจแล้ว)
+ *  auto-check engine (syncPmAutoChecks) จะไม่แตะ checked ของ item นี้อีกต่อไป แม้ Agent จะบอกว่าตรงข้าม
+ *  ก็ตาม — เก็บ event แยกไว้เป็นหลักฐานว่าค่านี้มาจากคนติ๊กเอง ไม่ใช่ระบบ (ดู docs/adr/0009) */
 export async function updatePmChecklistItem(itemId: number, checked: boolean): Promise<ActionResult> {
   try {
-    await requireCap("pm:write");
-    await prisma.pmChecklistItem.update({
-      where: { id: itemId },
-      data: { checked },
-    });
+    const op = await requireCap("pm:write");
+    await prisma.$transaction([
+      prisma.pmChecklistItem.update({ where: { id: itemId }, data: { checked, manualOverride: true } }),
+      prisma.pmChecklistItemEvent.create({ data: { itemId, source: "manual", checked, actorEmail: op.email } }),
+    ]);
     revalidatePath("/pm");
     return { success: true };
   } catch (e) {
@@ -271,7 +273,7 @@ export async function createPmBatch(input: {
       await tx.pmSchedule.createMany({ data: taskData.map((t) => ({ ...t, batchId: batch.id })) });
       const created = await tx.pmSchedule.findMany({ where: { batchId: batch.id }, select: { id: true } });
       const checklist = created.flatMap((t) =>
-        input.checklistLabels.map((label, i) => ({ scheduleId: t.id, label, sortOrder: i }))
+        input.checklistLabels.map((label, i) => ({ scheduleId: t.id, label, sortOrder: i, ruleKey: CHECKLIST_RULE_KEY_BY_LABEL[label] ?? null }))
       );
       if (checklist.length) await tx.pmChecklistItem.createMany({ data: checklist });
     }, { timeout: 20000 });

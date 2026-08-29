@@ -599,14 +599,21 @@ export async function searchAll(query: string): Promise<SearchHit[]> {
   return rankHits(hits).slice(0, 20);
 }
 
-/** ค้นหาอะไหล่ในคลัง (สำหรับเบิกอะไหล่เข้าใบซ่อม) */
-export async function searchStockItems(query: string): Promise<
-  { id: number; name: string; sku: string | null; onHand: number; unit: string }[]
+/** หมวดคลังที่ตั้งไว้เก็บอะไหล่เปลี่ยนชิ้นส่วน (เพิ่ม 2569-08-24 — ดู CLAUDE.md "Asset Categories" #16)
+ * ใช้จำกัดขอบเขตค่าเริ่มต้นของตัวเลือกอะไหล่ในตั๋วซ่อม กันเบิกผิดของ (ดู searchStockItems ด้านล่าง) */
+const SPARE_PARTS_CATEGORY_CODE = "16";
+
+/** ค้นหาอะไหล่ในคลัง (สำหรับเบิกอะไหล่เข้าใบซ่อม) — query ว่างคืนรายการแรกๆ ให้ไล่ดูได้เลย ไม่ต้องพิมพ์ก่อน
+ * ค่าเริ่มต้นกรองเฉพาะหมวด "อะไหล่" (16) เท่านั้น — ส่ง allCategories:true เพื่อค้นข้ามหมวดทั้งระบบ (ปุ่ม
+ * "ค้นหาทุกหมวด" แยกต่างหากใน UI กันเผลอเบิกของนอกหมวดแบบไม่รู้ตัว) */
+export async function searchStockItems(query: string, opts?: { allCategories?: boolean }): Promise<
+  { id: number; name: string; sku: string | null; onHand: number; unit: string; unitPrice: number | null }[]
 > {
   await requireAuth();
   const rows = await prisma.stockItem.findMany({
     where: {
       isActive: true,
+      ...(opts?.allCategories ? {} : { category: { code: SPARE_PARTS_CATEGORY_CODE } }),
       OR: query
         ? [
             { name: { contains: query, mode: "insensitive" } },
@@ -619,5 +626,5 @@ export async function searchStockItems(query: string): Promise<
     orderBy: { name: "asc" },
     take: 25,
   });
-  return rows.map((r) => ({ id: r.id, name: r.name, sku: r.sku, onHand: r.onHand, unit: r.unit }));
+  return rows.map((r) => ({ id: r.id, name: r.name, sku: r.sku, onHand: r.onHand, unit: r.unit, unitPrice: r.unitPrice != null ? Number(r.unitPrice) : null }));
 }

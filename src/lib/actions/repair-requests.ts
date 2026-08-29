@@ -95,7 +95,7 @@ export async function convertRequestToTicket(input: {
   symptom?: string | null;
   expectedReturn?: string | null;
   vendorName?: string | null;
-  cost?: number | null;
+  estimatedCost?: number | null;
   /** ลายเซ็นผู้ส่งซ่อม (data URL PNG) — ออปชัน จับตอนแปลงเพราะตอนนั้น IT ถือเครื่องจริงอยู่ตรงหน้าแล้ว
    *  (ตอนแจ้งออนไลน์ไม่มีเครื่อง/ไม่มี IT อยู่ด้วย เซ็นตอนนั้นไม่ได้) ชื่อ/แผนกผู้ส่งดึงจากคำร้องเองอัตโนมัติ ไม่ต้องกรอกซ้ำ */
   signatureDataUrl?: string | null;
@@ -109,7 +109,7 @@ export async function convertRequestToTicket(input: {
     const r = await openRepair({
       assetId: input.assetId, type: input.type ?? "repair",
       symptom, expectedReturn: input.expectedReturn ?? null,
-      vendorName: input.vendorName ?? null, cost: input.cost ?? null,
+      vendorName: input.vendorName ?? null, estimatedCost: input.estimatedCost ?? null,
       // ผู้แจ้งออนไลน์ไม่ผูกกับ Employee จริง (ไม่ login) — ใช้ชื่อ+แผนกจาก request ตรงๆ ไม่มี handedOverByEmployeeId
       handedOverByName: [req.reporterName, req.reporterSurname].filter(Boolean).join(" ") || null,
       handedOverDepartmentId: req.departmentId,
@@ -140,13 +140,13 @@ export async function convertRequestAndIssueParts(input: {
   type?: "repair" | "claim";
   expectedReturn?: string | null;
   vendorName?: string | null;
-  cost?: number | null;
+  estimatedCost?: number | null;
   signatureDataUrl?: string | null;
   parts: { stockItemId: number; quantity: number; note?: string | null; warrantyEnd?: string | null }[];
 }): Promise<ActionResult & { ticketNo?: string }> {
   const converted = await convertRequestToTicket({
     requestId: input.requestId, assetId: input.assetId, type: input.type,
-    expectedReturn: input.expectedReturn, vendorName: input.vendorName, cost: input.cost,
+    expectedReturn: input.expectedReturn, vendorName: input.vendorName, estimatedCost: input.estimatedCost,
     signatureDataUrl: input.signatureDataUrl,
   });
   if (!converted.success || !converted.ticketNo) return converted;

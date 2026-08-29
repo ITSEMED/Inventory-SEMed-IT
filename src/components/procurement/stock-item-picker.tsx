@@ -102,8 +102,10 @@ export function StockItemPicker({
                     : "bg-primary/10 text-primary")}>
                     คงเหลือ {it.onHand ?? 0}
                   </span>
+                ) : it.inStock ? (
+                  <span className="shrink-0 rounded-md border border-primary/40 bg-primary/10 px-1.5 py-0.5 text-2xs font-medium text-primary">มีของ</span>
                 ) : (
-                  !it.inStock && <span className="shrink-0 rounded-md bg-destructive/10 px-1.5 py-0.5 text-2xs font-medium text-destructive">หมด</span>
+                  <span className="shrink-0 rounded-md bg-destructive/10 px-1.5 py-0.5 text-2xs font-medium text-destructive">หมด</span>
                 )}
               </button>
             );

@@ -3,11 +3,12 @@
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { ClipboardCheck, Loader2 } from "lucide-react";
+import { ClipboardCheck, Loader2, Bot } from "lucide-react";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { formatDate } from "@/lib/utils";
 import { updatePmChecklistItem, savePmProgress, completePmSchedule } from "@/lib/actions/pm";
 import type { PmScheduleRow } from "./pm-dashboard";
@@ -144,7 +145,7 @@ export function RecordResult({
                   <p className="text-xs text-muted-foreground">ไม่มีรายการงานสำหรับแผนนี้</p>
                 )}
                 {selected.checklistItems.map((item) => (
-                  <label key={item.id} className="flex items-center gap-2 text-xs">
+                  <label key={item.id} className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
                     <input
                       type="checkbox"
                       checked={checkedMap[item.id] ?? item.checked}
@@ -154,6 +155,13 @@ export function RecordResult({
                     <span className={checkedMap[item.id] ? "text-muted-foreground line-through" : "text-foreground"}>
                       {item.label}
                     </span>
+                    {/* ระบบติ๊กให้จากข้อมูล Agent (ยังไม่มีคนแตะ) - หายไปทันทีที่ช่างติ๊ก/ยกเลิกเอง
+                        (manualOverride=true) ดู docs/adr/0009-pm-checklist-agent-autocheck.md */}
+                    {item.ruleKey && !item.manualOverride && (
+                      <Badge variant="outline" className="gap-1 text-2xs font-normal text-muted-foreground">
+                        <Bot className="h-3 w-3 shrink-0" aria-hidden /> ระบบติ๊กให้อัตโนมัติ
+                      </Badge>
+                    )}
                   </label>
                 ))}
               </div>

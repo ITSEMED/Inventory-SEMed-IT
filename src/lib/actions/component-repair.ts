@@ -5,12 +5,15 @@ import { prisma } from "@/lib/prisma";
 import { requireCap } from "./_session";
 import { logAudit } from "./audit";
 import { openRepair } from "./repairs";
+import { sumPartsCost } from "@/lib/repair-parts-cost";
 import { syncRequestFromTicket } from "@/lib/request-sync";
 import { parseDateInput } from "@/lib/utils";
 import { OPEN_TICKET_WHERE, isOpenRepairStatus } from "@/lib/repair-status";
 import { syncComponentSpec } from "./asset-components";
 import { getRepairApprovalThreshold, needsRepairApproval } from "@/lib/repair-approval";
-import type { ComponentType } from "@prisma/client";
+import { DATA_BEARING_COMPONENT_TYPES } from "@/lib/wipe-method";
+import { isClaimOutcomeUnresolved } from "@/lib/claim-outcome";
+import type { ComponentType, WipeMethod, ClaimOutcome } from "@prisma/client";
 
 type ActionResult = { ok: boolean; error?: string };
 /** เข้าคู่กับ ActionResult ของ src/lib/actions/asset-components.ts — addComponentAndLinkTicket
@@ -208,6 +211,7 @@ export type ComponentReturnOutcome = "repaired" | "replaced" | "unrepairable" | 
  *   repaired        = ได้ตัวเดิมคืน ใช้ต่อได้ → ชิ้นเดิมคงอยู่ ไม่เปลี่ยนอะไร
  *   replaced        = ได้ตัวใหม่ (S/N คนละตัว) → ปิดชิ้นเก่า + สร้างชิ้นใหม่ + โยงถึงกัน
  *   unrepairable    = ซ่อมไม่ได้/เคลมไม่ผ่าน ไม่มีของทดแทน → ปิดชิ้นเก่า ไม่มีตัวใหม่
+ *                      (รับ wipeMethod/wipeVerifiedByEmail เป็นหลักฐานทำลาย/ล้างข้อมูลได้ — ดูคอมเมนต์ที่พารามิเตอร์)
  *   returned_unfixed = ได้ตัวเดิมคืนแบบไม่ได้ซ่อม (เช่น ไม่คุ้มค่าซ่อม) → ชิ้นเดิมคงอยู่ ไม่เปลี่ยนอะไร
  *                      (ต่างจาก repaired แค่ทางบันทึกผล ไม่ใช่ทางข้อมูล — ชิ้นยังใช้งานได้เหมือนกัน)
  *
@@ -220,6 +224,13 @@ export async function returnComponentFromRepair(input: {
   resolution?: string | null;
   cost?: number | null;
   returnedDate?: string | null;
+  /** หลักฐานการล้าง/ทำลายข้อมูล — เฉพาะ outcome = unrepairable (ชิ้นถูกถอดทิ้งถาวร ไม่มีของทดแทน)
+   * เดียวกับ AssetDisposal.wipeMethod แต่เก็บที่ระดับใบซ่อม เพราะ SSD/ชิ้นส่วนไม่มี asset ID ของตัวเอง
+   * ให้ผูก AssetDisposal ไม่ได้ — ค่านี้ไม่ถูกบันทึกถ้า outcome ไม่ใช่ unrepairable (เงียบๆ ไม่ error) */
+  wipeMethod?: WipeMethod | null;
+  wipeVerifiedByEmail?: string | null;
+  /** บังคับกรอกก่อนปิดใบที่ type=claim (เช็คในฟังก์ชันนี้) — เดียวกับ closeRepair ของใบทั้งเครื่อง */
+  claimOutcome?: ClaimOutcome | null;
   /** เฉพาะ outcome = replaced */
   replacement?: {
     serialNo?: string | null;
@@ -241,9 +252,23 @@ export async function returnComponentFromRepair(input: {
     if (!ticket.assetComponentId || !ticket.assetComponent) return { ok: false, error: "ใบนี้ไม่ใช่ใบซ่อมชิ้นส่วน" };
     if (ticket.status === "returned") return { ok: false, error: "ใบนี้รับคืนไปแล้ว" };
 
+    // หลักฐานการล้าง/ทำลายข้อมูล — บังคับจริงฝั่ง server เหมือน retireAsset เช็ค needsDisposal
+    // (ไม่พึ่ง UI ฝั่งเดียว เพราะข้อมูลนี้ถูกเอาไปนับ coverage ใน /reports/compliance ต้องเชื่อถือได้ 100%)
+    if (input.outcome === "unrepairable" && DATA_BEARING_COMPONENT_TYPES.has(ticket.assetComponent.componentType) && !input.wipeMethod) {
+      return { ok: false, error: "ชิ้นส่วนนี้เป็นสื่อเก็บข้อมูล — กรุณาเลือกวิธีล้าง/ทำลายข้อมูลก่อนบันทึก" };
+    }
+
+    // ใบเคลม (type=claim) ต้องรู้ผลเคลมจริงก่อนปิดงาน — เดียวกับ closeRepair ของใบทั้งเครื่อง
+    const finalClaimOutcome = input.claimOutcome ?? ticket.claimOutcome ?? null;
+    if (ticket.type === "claim" && isClaimOutcomeUnresolved(finalClaimOutcome)) {
+      return { ok: false, error: "ใบนี้เป็นใบเคลม กรุณาระบุผลเคลม (อนุมัติ/ไม่อนุมัติ/เปลี่ยนเครื่อง/ซ่อมให้) ก่อนปิดงาน" };
+    }
+
     // วงเงินอนุมัติ — closeRepair (ใบทั้งเครื่อง) เช็คจุดนี้อยู่แล้ว ใบซ่อมชิ้นส่วนต้องเช็คเหมือนกัน
     // ไม่งั้นซ่อมชิ้นส่วนราคาแพงเกินวงเงินปิดงานได้โดยไม่ต้องอนุมัติ แค่เพราะ scope เป็น component
-    const finalCost = input.cost ?? (ticket.cost != null ? Number(ticket.cost) : null);
+    // ไม่มีมาก็ default เป็นผลรวมค่าอะไหล่ที่เบิกเข้าใบซ่อมนี้ (ไม่ใช่ค่าประมาณการเดิมอีกต่อไป — ดู
+    // CONTEXT.md "Estimated Cost vs Actual Cost") เหมือนกับ closeRepair ของใบทั้งเครื่อง
+    const finalCost = input.cost ?? (await sumPartsCost(prisma, ticket.id));
     const threshold = await getRepairApprovalThreshold();
     if (needsRepairApproval(finalCost, threshold) && !ticket.approvedAt) {
       return { ok: false, error: `ค่าซ่อม ${finalCost!.toLocaleString("th-TH")}฿ เกินวงเงินอนุมัติ (${threshold.toLocaleString("th-TH")}฿) — ต้องให้ผู้มีสิทธิ์อนุมัติก่อนจึงจะปิดงานได้` };
@@ -335,11 +360,15 @@ export async function returnComponentFromRepair(input: {
           status: "returned",
           returnedDate: returned,
           resolution: input.resolution ?? undefined,
-          cost: input.cost ?? undefined,
+          cost: finalCost,
           outcome: input.outcome,
           // claimOutcome เหลือความหมายแค่ "สถานะอนุมัติเคลม" แล้ว (ดู ADR 0006) — ผลลัพธ์ทางกายภาพ
           // อยู่ใน outcome ด้านบนแล้ว ไม่ต้องเขียนซ้ำที่นี่ ปล่อยให้ผู้เปิดใบเป็นคนกรอกเองถ้าเป็นใบเคลม
           replacementSerial: input.replacement?.serialNo?.trim() || undefined,
+          claimOutcome: input.claimOutcome ?? undefined,
+          // บันทึกเฉพาะ outcome=unrepairable — ผลลัพธ์อื่นชิ้นเดิมยังใช้งานอยู่ ไม่มีอะไรให้ทำลาย
+          wipeMethod: input.outcome === "unrepairable" ? input.wipeMethod ?? undefined : undefined,
+          wipeVerifiedByEmail: input.outcome === "unrepairable" ? input.wipeVerifiedByEmail?.trim() || undefined : undefined,
         },
       });
 

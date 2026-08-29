@@ -48,6 +48,10 @@ export type PmChecklistItemRow = {
   label: string;
   checked: boolean;
   sortOrder: number;
+  /** null = ไม่มีสัญญาณจาก Agent เลย ต้องติ๊กมือเสมอ (ดู docs/adr/0009-pm-checklist-agent-autocheck.md) */
+  ruleKey: string | null;
+  /** true = เคยมีคนติ๊ก/ยกเลิกเอง — auto-check จะไม่แตะ checked ของ item นี้อีก */
+  manualOverride: boolean;
 };
 
 export type PmScheduleRow = {

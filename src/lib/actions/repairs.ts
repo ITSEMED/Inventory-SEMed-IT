@@ -1,13 +1,15 @@
 "use server";
 
 import { revalidatePath, updateTag } from "next/cache";
-import { Prisma, type RepairOutcome, type RepairType } from "@prisma/client";
+import { Prisma, type RepairOutcome, type RepairType, type ClaimOutcome } from "@prisma/client";
+import { isClaimOutcomeUnresolved } from "@/lib/claim-outcome";
 import { prisma } from "@/lib/prisma";
 import { requireCap } from "./_session";
 import { logAudit, diffFields } from "./audit";
 import { createAdminClient, MEDIA_BUCKET } from "@/lib/supabase/admin";
 import { parseDateInput } from "@/lib/utils";
 import { getRepairApprovalThreshold, needsRepairApproval } from "@/lib/repair-approval";
+import { sumPartsCost } from "@/lib/repair-parts-cost";
 import { syncRequestFromTicket } from "@/lib/request-sync";
 import { purgeMedia } from "@/lib/storage-cleanup";
 import { OPEN_TICKET_WHERE } from "@/lib/repair-status";
@@ -66,9 +68,10 @@ export async function openRepair(input: {
   type: "repair" | "claim" | "internal";
   vendorName?: string | null;
   symptom?: string | null;
-  cost?: number | null;
+  /** ค่าประมาณการ — เขียนได้แค่ตอนเปิดใบเท่านั้น ไม่ใช่ค่าใช้จ่ายจริง (ดู CONTEXT.md "Estimated Cost vs Actual Cost") */
+  estimatedCost?: number | null;
   claimRef?: string | null;
-  claimOutcome?: string | null;
+  claimOutcome?: ClaimOutcome | null;
   replacementSerial?: string | null;
   assetComponentId?: number | null;
   /** ผู้ซ่อมจริง — สำคัญมากตอน type="internal" (ซ่อมภายในทีม IT เอง) เพื่อรู้ว่า IT คนไหนทำ
@@ -121,7 +124,7 @@ export async function openRepair(input: {
               vendorName: input.vendorName ?? null,
               vendorId,
               symptom: input.symptom ?? null,
-              cost: input.cost ?? null,
+              estimatedCost: input.estimatedCost ?? null,
               claimRef: input.claimRef ?? null,
               claimOutcome: input.claimOutcome ?? (input.type === "claim" ? "pending" : null),
               replacementSerial: input.replacementSerial ?? null,
@@ -183,7 +186,15 @@ export async function updateRepair(input: {
   // returnComponentFromRepair และยกเลิกต้องผ่าน cancelRepair เท่านั้น สองตัวนั้นคุมวงเงินอนุมัติ
   // สร้าง movement/คืนสต็อก และ sync คำร้องต้นทางให้ครบ ถ้า type ตรงนี้ยอมรับ returned/cancelled
   // ได้ด้วยจะกลายเป็นทางลัดปิด/ยกเลิกงานที่ข้าม side-effect ทั้งหมดนั้นไปเงียบ ๆ
-  data: { type?: RepairType; vendorName?: string | null; technicianName?: string | null; symptom?: string | null; resolution?: string | null; outcome?: RepairOutcome | null; cost?: number | null; claimRef?: string | null; claimOutcome?: string | null; replacementSerial?: string | null; expectedReturn?: string | null; status?: "open" | "in_progress" | "waiting_parts" };
+  data: {
+    type?: RepairType; vendorName?: string | null; technicianName?: string | null; symptom?: string | null; resolution?: string | null; outcome?: RepairOutcome | null;
+    /** เขียนได้เสมอไม่ว่าใบจะเปิดหรือปิดแล้ว (แก้ประมาณการระหว่างทำงาน) */
+    estimatedCost?: number | null;
+    /** แก้ค่าใช้จ่ายจริงย้อนหลัง — มีความหมายเฉพาะตอนใบปิดแล้วเท่านั้น (เช่น ได้ใบเสร็จจริงมาทีหลังแล้วตัวเลข
+     * ต่างจากตอนปิดงาน) ห้ามเขียนตอนใบยังเปิดอยู่ ไม่งั้นจะเป็นค่าใช้จ่ายจริงทั้งที่ยังไม่ปิดงาน */
+    cost?: number | null;
+    claimRef?: string | null; claimOutcome?: ClaimOutcome | null; replacementSerial?: string | null; expectedReturn?: string | null; status?: "open" | "in_progress" | "waiting_parts";
+  };
 }): Promise<ActionResult> {
   try {
     const { email } = await requireCap("repair:write");
@@ -197,6 +208,11 @@ export async function updateRepair(input: {
     // (เจอเคสจริง — ใบซ่อมโชว์ "ซ่อมได้ ใช้ตัวเดิม" ทั้งที่ BOM มีรอยของ "เปลี่ยนตัวใหม่" ครบ)
     if (before?.status === "returned" && "outcome" in input.data && input.data.outcome !== before.outcome) {
       return { ok: false, error: "ใบซ่อมนี้ปิดไปแล้ว แก้ผลการซ่อมย้อนหลังไม่ได้ (กระทบข้อมูล BOM ที่บันทึกไปแล้วตอนรับคืน)" };
+    }
+    // cost = ค่าใช้จ่ายจริง มีความหมายเฉพาะหลังปิดงานแล้ว (ดู CONTEXT.md "Estimated Cost vs Actual Cost")
+    // ใบที่ยังเปิดอยู่แก้ได้แค่ estimatedCost เท่านั้น กันเขียนค่าใช้จ่ายจริงทั้งที่งานยังไม่เสร็จ
+    if (before?.status !== "returned" && "cost" in input.data) {
+      return { ok: false, error: "ใบซ่อมนี้ยังไม่ปิดงาน — แก้ได้แค่ค่าประมาณการ ค่าใช้จ่ายจริงตั้งได้ตอนรับคืนเท่านั้น" };
     }
     // แก้ชื่อร้าน = ต้อง resolve vendorId ใหม่ด้วย ไม่งั้นใบนี้หลุดจากการจัดกลุ่ม/คะแนนผู้ขาย
     // ทำใน transaction เดียวกับการอัปเดตใบ เพราะเป็นสองการเขียนที่ต้องสำเร็จหรือล้มพร้อมกัน
@@ -218,6 +234,7 @@ export async function updateRepair(input: {
         symptom: input.data.symptom,
         resolution: input.data.resolution,
         outcome: input.data.outcome,
+        estimatedCost: input.data.estimatedCost,
         cost: input.data.cost,
         claimRef: input.data.claimRef,
         claimOutcome: input.data.claimOutcome ?? (becomingClaim ? "pending" : undefined),
@@ -230,9 +247,9 @@ export async function updateRepair(input: {
     const d = input.data;
     const changes = before ? diffFields(
       { type: REPAIR_TYPE_LABEL[before.type], vendorName: before.vendorName, technicianName: before.technicianName, symptom: before.symptom, resolution: before.resolution, outcome: before.outcome,
-        cost: before.cost != null ? Number(before.cost) : null, claimRef: before.claimRef, status: before.status },
-      { ...d, type: d.type ? REPAIR_TYPE_LABEL[d.type] : undefined, cost: d.cost },
-      { type: "ประเภทงาน", vendorName: "ผู้ให้บริการ", technicianName: "ผู้ซ่อม", symptom: "อาการ", resolution: "ผลซ่อม", outcome: "ผลการซ่อม", cost: "ค่าซ่อม", claimRef: "เลขเคลม", status: "สถานะ" },
+        estimatedCost: before.estimatedCost != null ? Number(before.estimatedCost) : null, cost: before.cost != null ? Number(before.cost) : null, claimRef: before.claimRef, status: before.status },
+      { ...d, type: d.type ? REPAIR_TYPE_LABEL[d.type] : undefined, estimatedCost: d.estimatedCost, cost: d.cost },
+      { type: "ประเภทงาน", vendorName: "ผู้ให้บริการ", technicianName: "ผู้ซ่อม", symptom: "อาการ", resolution: "ผลซ่อม", outcome: "ผลการซ่อม", estimatedCost: "ค่าประมาณการ", cost: "ค่าใช้จ่ายจริง", claimRef: "เลขเคลม", status: "สถานะ" },
     ) : "";
     await logAudit({ entity: "repair", entityId: input.id, entityRef: before?.ticketNo, action: "update", byEmail: email, summary: changes ? `แก้ไขใบซ่อม: ${changes}` : "แก้ไขใบซ่อม" });
     if (input.data.technicianName?.trim()) updateTag(LOOKUP_TAGS.technicianNames);
@@ -264,6 +281,8 @@ export async function closeRepair(input: {
   resolution?: string | null;
   /** ผลการซ่อมแบบมีโครงสร้าง — ใช้กรอง/สรุปรายงานได้ (resolution ยังเป็นรายละเอียดข้อความเสริม) */
   outcome?: RepairOutcome | null;
+  /** บังคับกรอกก่อนปิดใบที่ type=claim (เช็คในฟังก์ชันนี้) — ใบซ่อม/ซ่อมภายในไม่บังคับ */
+  claimOutcome?: ClaimOutcome | null;
   cost?: number | null;
   backToStatus?: "spare" | "active";
   returnedDate?: string | null;   // ISO — วันรับคืนจริง (default วันนี้)
@@ -280,12 +299,20 @@ export async function closeRepair(input: {
     // ใบซ่อมชิ้นส่วนต้องรับคืนที่หน้ารายละเอียดเครื่อง (returnComponentFromRepair)
     // เพราะต้องบันทึกว่าได้ตัวเดิมคืน เปลี่ยนตัวใหม่ หรือเคลมไม่ผ่าน — closeRepair ไม่รู้เรื่องนี้
     // เช็คก่อนเขียนอะไรทั้งนั้น กันไม่ให้มีทางลัดมาปิดใบซ่อมชิ้นส่วนแบบไม่สมบูรณ์
-    const preCheck = await prisma.repairTicket.findUnique({ where: { id: input.id }, select: { assetComponentId: true, cost: true, approvedAt: true } });
+    const preCheck = await prisma.repairTicket.findUnique({ where: { id: input.id }, select: { assetComponentId: true, approvedAt: true, type: true, claimOutcome: true } });
     if (preCheck?.assetComponentId != null) {
       return { ok: false, error: "ใบนี้เป็นใบซ่อมชิ้นส่วน ต้องรับคืนจากหน้ารายละเอียดเครื่อง เพื่อบันทึกว่าได้ตัวเดิมคืน เปลี่ยนตัวใหม่ หรือเคลมไม่ผ่าน" };
     }
-    // ค่าใช้จ่ายสุดท้าย (ที่กำลังจะบันทึกตอนปิดงานนี้ ไม่ใช่ค่าประมาณเดิม) — เทียบกับวงเงินก่อนอนุญาตให้ปิดงาน
-    const finalCost = input.cost ?? (preCheck?.cost != null ? Number(preCheck.cost) : null);
+    // ใบเคลม (type=claim) ต้องรู้ผลเคลมจริงก่อนปิดงาน — ไม่งั้น claimOutcome ค้าง "pending" ตลอดไปได้
+    // ทั้งที่ใบปิดไปแล้ว (เจอจาก /grill-with-docs) รับค่าจาก param นี้ได้เลย หรือถ้าเคยตั้งไว้แล้วผ่าน
+    // updateRepair ก่อนหน้าก็พอ ไม่ต้องกรอกซ้ำ
+    const finalClaimOutcome = input.claimOutcome ?? preCheck?.claimOutcome ?? null;
+    if (preCheck?.type === "claim" && isClaimOutcomeUnresolved(finalClaimOutcome)) {
+      return { ok: false, error: "ใบนี้เป็นใบเคลม กรุณาระบุผลเคลม (อนุมัติ/ไม่อนุมัติ/เปลี่ยนเครื่อง/ซ่อมให้) ก่อนปิดงาน" };
+    }
+    // ค่าใช้จ่ายสุดท้าย — ไม่มีมาก็ default เป็นผลรวมค่าอะไหล่ที่เบิกไปแล้ว (ไม่ใช่ค่าประมาณการเดิมอีกต่อไป
+    // ดู CONTEXT.md "Estimated Cost vs Actual Cost") เทียบกับวงเงินก่อนอนุญาตให้ปิดงาน
+    const finalCost = input.cost ?? (await sumPartsCost(prisma, input.id));
     const threshold = await getRepairApprovalThreshold();
     if (needsRepairApproval(finalCost, threshold) && !preCheck?.approvedAt) {
       return { ok: false, error: `ค่าซ่อม ${finalCost!.toLocaleString("th-TH")}฿ เกินวงเงินอนุมัติ (${threshold.toLocaleString("th-TH")}฿) — ต้องให้ผู้มีสิทธิ์อนุมัติก่อนจึงจะปิดงานได้` };
@@ -311,7 +338,8 @@ export async function closeRepair(input: {
           receivedBy: input.receivedBy?.trim() || undefined,
           resolution: input.resolution ?? undefined,
           outcome: input.outcome ?? undefined,
-          cost: input.cost ?? undefined,
+          claimOutcome: input.claimOutcome ?? undefined,
+          cost: finalCost,
           signaturePath: signaturePath ?? undefined,
         },
       });
@@ -411,7 +439,7 @@ export async function cancelRepair(input: { id: number; backToStatus?: "spare" |
     await prisma.$transaction(async (tx) => {
       const ticket = await tx.repairTicket.update({
         where: { id: input.id },
-        data: { status: "cancelled", cost: null },
+        data: { status: "cancelled", cost: null, estimatedCost: null },
       });
       releasedStockItemIds = await releaseRepairPartsInTx(tx, input.id);
       // ใบซ่อมเฉพาะชิ้นส่วนที่เครื่องไม่ได้ไปด้วย → เครื่องไม่เคยเปลี่ยนสถานะตอนส่ง

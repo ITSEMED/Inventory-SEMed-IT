@@ -15,6 +15,7 @@ import { DatePicker } from "@/components/ui/date-picker";
 import { Field } from "@/components/ui/field";
 import { deleteMaintenanceVisit } from "@/lib/actions/maintenance-visits";
 import { formatDate, formatCurrency } from "@/lib/utils";
+import { timeAgo } from "@/lib/utils/time-ago";
 import { CreateVisitDialog, type AssetOption, type VendorOption } from "./create-visit-dialog";
 import type { VisitDetailFull } from "./visit-detail-dialog";
 
@@ -29,6 +30,9 @@ const STATUS_BADGE: Record<string, { label: string; variant: "spare" | "active" 
   cancelled: { label: "ยกเลิก", variant: "retired" },
 };
 const KIND_LABEL: Record<string, string> = { corrective: "ซ่อมเสีย", preventive: "บำรุงรักษา" };
+
+// วันของรอบล่าสุด ไม่ใช่ visitDate ของหัวใบ (นั่นคือวันของรอบแรกเสมอ — ดูคอมเมนต์ใน schema)
+const lastRoundDate = (v: VisitRow) => v.rounds[v.rounds.length - 1]?.visitDate ?? v.visitDate;
 
 export function MaintenanceList({ visits, assets, vendors }: { visits: VisitRow[]; assets: AssetOption[]; vendors: VendorOption[] }) {
   const router = useRouter();
@@ -130,6 +134,7 @@ export function MaintenanceList({ visits, assets, vendors }: { visits: VisitRow[
                   <th className="px-4 py-2.5 text-left">เลขที่</th>
                   <th className="px-4 py-2.5 text-left">อุปกรณ์</th>
                   <th className="px-4 py-2.5 text-left">วันที่ / เวลานัด</th>
+                  <th className="px-4 py-2.5 text-left">ผ่านมา</th>
                   <th className="px-4 py-2.5 text-left">ประเภท</th>
                   <th className="px-4 py-2.5 text-left">ช่าง/ร้าน</th>
                   <th className="px-4 py-2.5 text-left">ผู้บันทึก</th>
@@ -164,6 +169,7 @@ export function MaintenanceList({ visits, assets, vendors }: { visits: VisitRow[
                       {/* งานที่ช่างมาหลายรอบต้องเห็นจากหน้ารายการ ไม่ใช่ต้องเปิดใบถึงจะรู้ */}
                       {v.rounds.length > 1 && <p className="text-2xs text-muted-foreground">ช่างเข้า {v.rounds.length} รอบ</p>}
                     </td>
+                    <td className="px-4 py-2.5 text-xs text-muted-foreground">{timeAgo(lastRoundDate(v)) ?? "-"}</td>
                     <td className="px-4 py-2.5"><Badge variant="secondary">{KIND_LABEL[v.kind]}</Badge></td>
                     <td className="px-4 py-2.5 text-xs text-muted-foreground">{v.technicianName ?? v.vendorName ?? "-"}</td>
                     <td className="px-4 py-2.5 text-xs text-muted-foreground" title={v.createdByEmail ?? undefined}>{v.createdByName ?? "-"}</td>
@@ -197,7 +203,7 @@ export function MaintenanceList({ visits, assets, vendors }: { visits: VisitRow[
                   </tr>
                 ))}
                 {filtered.length === 0 && (
-                  <tr><td colSpan={10} className="px-4 py-8 text-center text-xs text-muted-foreground">ไม่มีรายการ</td></tr>
+                  <tr><td colSpan={11} className="px-4 py-8 text-center text-xs text-muted-foreground">ไม่มีรายการ</td></tr>
                 )}
               </tbody>
             </table>
@@ -233,6 +239,7 @@ export function MaintenanceList({ visits, assets, vendors }: { visits: VisitRow[
                     <span>{formatDate(v.visitDate)}</span>
                     {v.rounds[0]?.scheduledTime && <span className="tabular-nums text-foreground">{v.rounds[0].scheduledTime}</span>}
                     {v.rounds.length > 1 && <span className="text-2xs text-muted-foreground">ช่างเข้า {v.rounds.length} รอบ</span>}
+                    {timeAgo(lastRoundDate(v)) && <span className="text-2xs text-muted-foreground">· {timeAgo(lastRoundDate(v))}</span>}
                   </div>
 
                   <div className="flex items-center justify-between gap-2 border-t border-border/60 pt-2 text-xs text-muted-foreground">

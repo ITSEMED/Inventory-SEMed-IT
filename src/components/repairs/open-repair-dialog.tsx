@@ -22,6 +22,7 @@ import { EmployeeCombobox, type Emp } from "@/components/assets/employee-combobo
 import { SignaturePad } from "@/components/repairs/signature-pad";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
+import type { ClaimOutcome } from "@prisma/client";
 
 type Cat = { id: number; code: string; nameTh: string };
 type Found = { id: number; assetId: string; label: string; serialNo?: string | null; ipAddress?: string | null; user?: string | null; repairCount?: number; hasComponents?: boolean };
@@ -97,7 +98,7 @@ export function OpenRepairDialog({
   const [expected, setExpected] = useState("");
   const [symptom, setSymptom] = useState("");
   const [claimRef, setClaimRef] = useState("");
-  const [claimOutcome, setClaimOutcome] = useState("pending");
+  const [claimOutcome, setClaimOutcome] = useState<ClaimOutcome>("pending");
   const [replacementSerial, setReplacementSerial] = useState("");
   const [handedOverBy, setHandedOverBy] = useState<Emp | null>(null);
   const [handedOverDeptId, setHandedOverDeptId] = useState("");
@@ -194,7 +195,7 @@ export function OpenRepairDialog({
       }
       const r = await openRepair({
         assetId: picked.id, type, vendorName: vendorName || null, technicianName: technicianName || null, symptom: symptom || null,
-        cost: cost ? Number(cost) : null, expectedReturn: expected || null,
+        estimatedCost: cost ? Number(cost) : null, expectedReturn: expected || null,
         ...(type === "claim" ? { claimRef: claimRef || null, claimOutcome, replacementSerial: replacementSerial || null } : {}),
         handedOverByEmployeeId: handedOverBy?.id ?? null,
         handedOverByName: handedOverBy?.id ? null : handedOverBy?.fullName || null,
@@ -367,7 +368,7 @@ export function OpenRepairDialog({
                         กับ "ผลการซ่อม" (RepairOutcome) — ผลลัพธ์ทางกายภาพจริงกรอกตอน "รับคืน" แทน
                         (ดู docs/adr/0006-unify-repair-resolution-vocabulary.md + CONTEXT.md) */}
                     <Field label="ผลเคลม (สถานะอนุมัติกับร้าน)">
-                      <Select value={claimOutcome} onChange={(e) => setClaimOutcome(e.target.value)}>
+                      <Select value={claimOutcome} onChange={(e) => setClaimOutcome(e.target.value as ClaimOutcome)}>
                         <option value="pending">รอผล</option>
                         <option value="approved">อนุมัติ</option>
                         <option value="rejected">ปฏิเสธ</option>

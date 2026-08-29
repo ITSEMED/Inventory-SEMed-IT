@@ -14,6 +14,7 @@ import { Select } from "@/components/ui/select";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 import { closeRepair, cancelRepair, updateRepair } from "@/lib/actions/repairs";
+import { formatCurrency } from "@/lib/utils";
 import { uploadRepairAttachment } from "@/lib/actions/media";
 import { ReturnComponentDialog } from "@/components/repairs/return-component-dialog";
 import { addBatteryReplacement } from "@/lib/actions/ups-battery";
@@ -23,7 +24,8 @@ import { TonerRows, type TonerRow } from "@/components/assets/toner-rows";
 import { SignaturePad } from "@/components/repairs/signature-pad";
 import { EmployeeCombobox, type Emp } from "@/components/assets/employee-combobox";
 import { REPAIR_OUTCOME_LABEL, REPAIR_OUTCOME_OPTIONS } from "@/lib/repair-outcome";
-import type { RepairOutcome } from "@prisma/client";
+import { CLAIM_OUTCOME_LABEL, CLAIM_OUTCOME_OPTIONS } from "@/lib/claim-outcome";
+import type { RepairOutcome, ClaimOutcome, RepairType } from "@prisma/client";
 
 function todayISO() {
   const d = new Date();
@@ -63,10 +65,17 @@ function CancelRepairDialog({ id, open, onOpenChange, pending, start, onCancelle
 }
 
 export function RepairActions({
-  id, cost, status, receiverNames = [], departments = [], isComponentTicket = false,
-  componentLabel, componentSerialNo, componentAlreadyOut = false, assetId, assetDbId, categoryCode,
+  id, estimatedCost, partsTotal = 0, status, receiverNames = [], departments = [], isComponentTicket = false,
+  componentLabel, componentSerialNo, componentType = null, componentAlreadyOut = false, operatorEmail = null,
+  repairType = null, initialClaimOutcome = null,
+  assetId, assetDbId, categoryCode,
 }: {
-  id: number; cost: number | null;
+  id: number;
+  /** ค่าประมาณการตอนเปิดใบ — โชว์เทียบกับค่าใช้จ่ายจริงตอนปิดงาน (ดู CONTEXT.md "Estimated Cost vs Actual Cost") */
+  estimatedCost: number | null;
+  /** ผลรวมค่าอะไหล่ที่เบิกเข้าใบนี้แล้ว — ใช้เป็นค่าเริ่มต้นของช่อง "ค่าใช้จ่ายจริง" ตอนปิดงาน (เดียวกับที่
+   * closeRepair ใช้ default เวลาไม่ส่ง cost มา — โชว์ไว้ก่อนจะได้ไม่งงว่าเลขนี้มาจากไหน) */
+  partsTotal?: number;
   /** สถานะปัจจุบัน — ใช้โชว์/สลับปุ่ม "รออะไหล่" (ไม่บังคับ เผื่อ caller เก่าที่ยังไม่ส่งมา — งานอื่นจะยังไม่พัง แค่ไม่มีปุ่มนี้) */
   status?: "open" | "in_progress" | "waiting_parts";
   receiverNames?: string[];
@@ -77,8 +86,16 @@ export function RepairActions({
   isComponentTicket?: boolean;
   /** ป้ายชิ้นส่วน (เช่น "Storage APACER AS340X") + S/N เดิม — โชว์ให้รู้ว่ากำลังรับคืนชิ้นไหน */
   componentLabel?: string | null; componentSerialNo?: string | null;
+  /** ประเภทชิ้นส่วนดิบ (เช่น "storage") — ใช้ตัดสินว่าต้องโชว์กล่อง "หลักฐานล้าง/ทำลายข้อมูล" ไหม */
+  componentType?: string | null;
   /** ชิ้นนี้ถอดออกจากเครื่องไปแล้วก่อนเปิดใบนี้ไหม (เช่น ส่งของเก่ากลับไปเคลม) — ถ้าใช่ รับคืนแล้วไม่แตะ BOM */
   componentAlreadyOut?: boolean;
+  /** อีเมลผู้ใช้ปัจจุบัน — prefill ช่อง "ผู้ตรวจสอบยืนยัน" ใน ReturnComponentDialog */
+  operatorEmail?: string | null;
+  /** type ของใบซ่อมนี้ — คุมว่ากล่อง "ผลเคลม" ควรโผล่ตอนปิดงานไหม (เฉพาะ type=claim) */
+  repairType?: RepairType | null;
+  /** ค่า claimOutcome ปัจจุบันของใบ (ถ้าเคยตั้งไว้ผ่านหน้าแก้ไขมาก่อน) — ใช้เป็นค่าตั้งต้น */
+  initialClaimOutcome?: ClaimOutcome | null;
   assetId?: string;
   /** Asset.id (numeric PK) — จำเป็นสำหรับบันทึกแบต UPS หลังปิดงาน */ assetDbId?: number;
   /** AssetCategory.code — ใช้เช็คว่าเป็น UPS (05) เพื่อโชว์ฟอร์มแบต / ปริ้นเตอร์ (14) เพื่อโชว์ฟอร์มหมึก */ categoryCode?: string;
@@ -107,7 +124,9 @@ export function RepairActions({
   );
   const [resolution, setResolution] = useState("");
   const [outcome, setOutcome] = useState<RepairOutcome | "">("");
-  const [finalCost, setFinalCost] = useState(cost != null ? String(cost) : "");
+  const [claimOutcome, setClaimOutcome] = useState<ClaimOutcome | "">(initialClaimOutcome ?? "");
+  const needsClaimOutcome = repairType === "claim";
+  const [finalCost, setFinalCost] = useState(partsTotal > 0 ? String(partsTotal) : "");
   const [returnedDate, setReturnedDate] = useState(todayISO());
   const [recipient, setRecipient] = useState<Emp | null>(null);
   const [deptId, setDeptId] = useState("");
@@ -122,7 +141,8 @@ export function RepairActions({
   const isDirty = open && (
     resolution !== "" ||
     outcome !== "" ||
-    finalCost !== (cost != null ? String(cost) : "") ||
+    claimOutcome !== (initialClaimOutcome ?? "") ||
+    finalCost !== (partsTotal > 0 ? String(partsTotal) : "") ||
     returnedDate !== todayISO() ||
     recipient !== null ||
     deptId !== "" ||
@@ -136,6 +156,7 @@ export function RepairActions({
   function submitReturn(e: React.FormEvent) {
     e.preventDefault();
     if (!outcome) { toast.error("กรุณาเลือกผลการซ่อม"); return; }
+    if (needsClaimOutcome && !claimOutcome) { toast.error("กรุณาระบุผลเคลมก่อนปิดงาน"); return; }
     start(async () => {
       const r = await closeRepair({
         id, resolution: resolution || null, outcome, cost: finalCost ? Number(finalCost) : null,
@@ -143,6 +164,7 @@ export function RepairActions({
         toEmployeeId: recipient?.id ?? null, recipientName: recipient?.id ? null : recipient?.fullName || null,
         toDepartmentId: deptId ? Number(deptId) : null,
         signatureDataUrl: signature,
+        claimOutcome: needsClaimOutcome && claimOutcome ? claimOutcome : undefined,
       });
       if (!r.ok) { toast.error(r.error ?? "ผิดพลาด"); return; }
       // อัปโหลดใบเสร็จ (ถ้าเลือกไฟล์)
@@ -195,6 +217,7 @@ export function RepairActions({
       });
       setOpen(false);
       setOutcome("");
+      setClaimOutcome(initialClaimOutcome ?? "");
       setRecipient(null);
       setDeptId("");
       setBatteries([]);
@@ -227,8 +250,12 @@ export function RepairActions({
           ticketId={id}
           label={componentLabel ?? ""}
           serialNo={componentSerialNo}
+          componentType={componentType}
           isAlreadyOut={componentAlreadyOut}
-          initialCost={cost}
+          initialCost={partsTotal > 0 ? partsTotal : null}
+          operatorEmail={operatorEmail}
+          repairType={repairType}
+          initialClaimOutcome={initialClaimOutcome}
           onDone={() => { setOpen(false); router.refresh(); }}
         />
       ) : (
@@ -262,6 +289,10 @@ export function RepairActions({
             <div className="grid gap-1.5">
               <Label>ค่าซ่อมจริง</Label>
               <Input type="number" value={finalCost} onChange={(e) => setFinalCost(e.target.value)} />
+              <p className="text-2xs text-muted-foreground">
+                {partsTotal > 0 && <>เริ่มต้นจากค่าอะไหล่ที่เบิกแล้ว {formatCurrency(partsTotal)} — เพิ่มค่าแรง/ค่าอื่นได้ · </>}
+                {estimatedCost != null && <>ประมาณการไว้ตอนเปิดใบ {formatCurrency(estimatedCost)}</>}
+              </p>
             </div>
             <div className="grid gap-1.5">
               <Label>ผลการซ่อม</Label>
@@ -270,6 +301,15 @@ export function RepairActions({
                 {REPAIR_OUTCOME_OPTIONS.map((o) => <option key={o} value={o}>{REPAIR_OUTCOME_LABEL[o]}</option>)}
               </Select>
             </div>
+            {needsClaimOutcome && (
+              <div className="grid gap-1.5">
+                <Label>ผลเคลม (สถานะอนุมัติกับร้าน) <span className="text-destructive">*</span></Label>
+                <Select value={claimOutcome} onChange={(e) => setClaimOutcome(e.target.value as ClaimOutcome)}>
+                  <option value="" disabled>— เลือกผลเคลม —</option>
+                  {CLAIM_OUTCOME_OPTIONS.map((o) => <option key={o} value={o}>{CLAIM_OUTCOME_LABEL[o]}</option>)}
+                </Select>
+              </div>
+            )}
             <div className="grid gap-1.5">
               <Label>รายละเอียดเพิ่มเติม (ถ้ามี)</Label>
               <Textarea value={resolution} onChange={(e) => setResolution(e.target.value)} />

@@ -158,6 +158,17 @@ enum RepairType {
   internal // ซ่อมภายใน — ทีม IT ซ่อมเอง ไม่ได้ส่งออก
 }
 
+/// ผลเคลมจากร้าน/บริษัทประกัน — เดิมเป็น free string (VarChar20) มี label ก็อปแยกกัน 3-4 จุด
+/// (vendor-claims-card.tsx / repair-edit-dialog.tsx / [ticketNo]/page.tsx / assets/item/[assetId]/page.tsx)
+/// แปลงเป็น enum 2569-08-29 (/grill-with-docs) ให้ type-safe + label กลางที่เดียว (src/lib/claim-outcome.ts)
+enum ClaimOutcome {
+  pending // รอผล — ค่าเริ่มต้นตอนเปิดใบเคลม
+  approved // อนุมัติ
+  rejected // ไม่อนุมัติ
+  replaced // เปลี่ยนเครื่องใหม่
+  repaired // ซ่อมให้ภายใต้ประกัน
+}
+
 enum RepairStatus {
   open // เปิดใบงาน / รอส่ง
   in_progress // กำลังซ่อม
@@ -724,6 +735,10 @@ model AgentDevice {
   cpuClockMhz     Int?      @map("cpu_clock_mhz")
   cpuSocket       String?   @map("cpu_socket") @db.VarChar(64)
   cpuL3CacheKb    Int?      @map("cpu_l3_cache_kb")
+  // CPU package/die temp (°C) จาก LibreHardwareMonitorLib - null ปกติมากบนเครื่องที่ Secure Boot/HVCI
+  // บล็อก kernel driver หรือ EDR บล็อกการโหลด driver (ดูคอมเมนต์ Get-CpuTemperature ใน
+  // agent-script-template.ts) เก็บเฉพาะตอน fullscan เท่านั้น ไม่ใช่ทุก heartbeat
+  cpuTempC        Int?      @map("cpu_temp_c")
   gpuName         String?   @map("gpu_name") @db.VarChar(200)
   // ยี่ห้อบอร์ด GPU (ASUS/MSI/Gigabyte/...) เดาจาก PCI Subsystem Vendor ID — ไม่แม่นยำ 100%
   gpuBrand        String?   @map("gpu_brand") @db.VarChar(50)
@@ -1797,9 +1812,17 @@ model RepairTicket {
   symptom                String? // อาการ
   resolution             String? // ผลการซ่อม (รายละเอียดข้อความเสริม — ดู outcome สำหรับค่าที่กรองรายงานได้)
   outcome                RepairOutcome? // ผลการซ่อมแบบมีโครงสร้าง — ใช้กรอง/สรุปรายงานได้ (resolution ยังเป็นรายละเอียดเสริม)
+  /// ค่าใช้จ่ายจริง — เขียนได้แค่ตอนปิดงาน (closeRepair/returnComponentFromRepair) เท่านั้น ไม่ใช่ตอนเปิด
+  /// เริ่มต้นจาก sum(StockTransaction ที่ผูกกับใบนี้) + ค่าแรงที่กรอกเพิ่มเอง — null เสมอตอนใบยังเปิดอยู่
+  /// (ไม่ใช่ 0 — "ยังไม่รู้ค่าใช้จ่ายจริง" กับ "ค่าใช้จ่ายจริงเป็นศูนย์" เป็นคนละเรื่องกัน) รายงานรวมค่าใช้จ่าย
+  /// ทุกจุดต้องนับเฉพาะฟิลด์นี้ ไม่ใช่ estimatedCost — ดู CONTEXT.md "Estimated Cost vs Actual Cost"
   cost                   Decimal?       @db.Decimal(12, 2)
+  /// ค่าประมาณการ — เขียนได้แค่ตอนเปิดงาน (openRepair) และแก้ไขได้ระหว่างใบยังเปิดอยู่ (updateRepair)
+  /// ใช้แค่อ้างอิง/เช็ควงเงินอนุมัติก่อนปิดงาน ไม่เคยถูกนับเข้ารายงานค่าใช้จ่ายที่ไหนเลย
+  estimatedCost          Decimal?       @map("estimated_cost") @db.Decimal(12, 2)
   claimRef               String?        @map("claim_ref") @db.VarChar(100)
-  claimOutcome           String?        @map("claim_outcome") @db.VarChar(20) // pending | approved | rejected | replaced | repaired
+  /// บังคับกรอกก่อนปิดใบ (closeRepair/returnComponentFromRepair) เมื่อ type=claim — ดู ClaimOutcome ด้านบน
+  claimOutcome           ClaimOutcome?  @map("claim_outcome")
   replacementSerial      String?        @map("replacement_serial") @db.VarChar(100) // S/N ของเครื่อง/ชิ้นส่วนที่ได้เปลี่ยนมา
   assetComponentId       Int?           @map("asset_component_id") // เคลมชิ้นส่วนเฉพาะ (ออปชัน)
   sentDate               DateTime?      @map("sent_date") @db.Date
@@ -1819,6 +1842,10 @@ model RepairTicket {
   /// เกินวงเงินอนุมัติ (AppSetting: repair_approval_threshold) แล้วยังไม่มีคนกดอนุมัติ → ปิดงานไม่ได้ (ทำงานต่อได้ปกติ)
   approvedBy             Int?           @map("approved_by")
   approvedAt             DateTime?      @map("approved_at")
+  /// หลักฐานการทำลาย/ล้างข้อมูล — กรอกตอนรับคืนชิ้นส่วนที่ outcome=unrepairable (เคลมไม่ผ่าน/ซ่อมไม่ได้)
+  /// ใช้ enum เดียวกับ AssetDisposal (NIST 800-88) เพราะความหมายเดียวกัน ต่างแค่ระดับ (ชิ้นส่วน ไม่ใช่ทั้งเครื่อง)
+  wipeMethod             WipeMethod?    @map("wipe_method")
+  wipeVerifiedByEmail    String?        @map("wipe_verified_by_email") @db.VarChar(120)
   deletedAt              DateTime?      @map("deleted_at") // soft-delete
   createdAt              DateTime       @default(now()) @map("created_at")
   updatedAt              DateTime       @updatedAt @map("updated_at")
@@ -1908,6 +1935,9 @@ model MaintenanceVisit {
   rounds      MaintenanceVisitRound[]
   signers     MaintenanceSigner[]
   attachments MaintenanceAttachment[]
+  /// ใบเบิกจ่ายที่สร้างจากปุ่ม "สร้างใบเบิกจ่ายจาก visit นี้" — ไม่มี FK ย้อนกลับก่อนหน้านี้
+  /// ทำให้ IT กรอกค่าซ่อม on-site ซ้ำสองที่ (Maintenance Visit + Expense) มาตลอด
+  expenses    Expense[]
 
   @@index([assetId])
   @@index([status])
@@ -2428,11 +2458,40 @@ model PmChecklistItem {
   label      String  @db.VarChar(200)
   checked    Boolean @default(false)
   sortOrder  Int     @default(0) @map("sort_order")
+  /// ผูกกับ key เกณฑ์ auto-check จาก Agent (ดู src/lib/pm-auto-check.ts) — ตั้งครั้งเดียวตอนสร้าง item
+  /// จาก CHECKLIST_RULE_KEY_BY_LABEL (pm-types.ts) null = ไม่มีสัญญาณจาก Agent ต้องติ๊กมือเสมอ
+  /// (ดู docs/adr/0009-pm-checklist-agent-autocheck.md)
+  ruleKey String? @map("rule_key") @db.VarChar(50)
+  /// true = เคยมีคนติ๊ก/ยกเลิกเองผ่าน UI แล้ว - auto-check engine ห้ามเขียนทับ checked อีกต่อไป
+  /// (เหมือน AssetComponent.autoSyncLocked) กันไม่ให้ auto-check ไปเถียงกับสิ่งที่คนตัดสินใจแล้ว
+  manualOverride Boolean @default(false) @map("manual_override")
 
-  schedule PmSchedule @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+  schedule PmSchedule             @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+  events   PmChecklistItemEvent[]
 
   @@index([scheduleId])
   @@map("pm_checklist_items")
+}
+
+/// ประวัติการติ๊ก/ยกเลิกของ checklist item แต่ละครั้ง แยกว่าเป็น auto (ระบบติ๊กจากข้อมูล Agent)
+/// หรือ manual (คนติ๊ก/ทับเอง) — เพื่อ audit ว่ารายการไหนผ่านการยืนยันของคนจริงๆ บ้าง
+model PmChecklistItemEvent {
+  id         Int           @id @default(autoincrement())
+  itemId     Int           @map("item_id")
+  source     PmCheckSource
+  checked    Boolean
+  actorEmail String?       @map("actor_email") @db.VarChar(120)
+  createdAt  DateTime      @default(now()) @map("created_at")
+
+  item PmChecklistItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+
+  @@index([itemId])
+  @@map("pm_checklist_item_events")
+}
+
+enum PmCheckSource {
+  auto
+  manual
 }
 
 model AlertNotification {
@@ -2815,18 +2874,23 @@ model Expense {
   /// ผูกค่าใช้จ่ายเข้าโครงการ เพื่อดู "งบที่ตั้งไว้ vs ใช้จริง" คู่กับ %ความคืบหน้า
   /// ไม่บังคับ — ค่าใช้จ่ายทั่วไปที่ไม่ได้อยู่ในโครงการไหนก็ยังบันทึกได้เหมือนเดิม
   projectId      Int?           @map("project_id")
+  /// ที่มาจากใบ "ช่างเข้าซ่อมบำรุง on-site" (ปุ่ม "สร้างใบเบิกจ่ายจาก visit นี้") — ไม่บังคับ
+  /// กันไม่ให้กดปุ่มซ้ำแล้วสร้างใบเบิกซ้ำสองใบเงียบๆ (IT เคยกรอกค่าซ่อมพวกนี้ซ้ำสองที่มาก่อน)
+  visitId        Int?           @map("visit_id")
   note           String?
   createdAt      DateTime       @default(now()) @map("created_at")
   updatedAt      DateTime       @updatedAt @map("updated_at")
-  vendor         Vendor?        @relation(fields: [vendorId], references: [id])
-  category       BudgetCategory @relation(fields: [categoryId], references: [id])
-  asset          Asset?         @relation(fields: [assetId], references: [id])
-  project        BudgetProject? @relation(fields: [projectId], references: [id])
+  vendor         Vendor?           @relation(fields: [vendorId], references: [id])
+  category       BudgetCategory    @relation(fields: [categoryId], references: [id])
+  asset          Asset?            @relation(fields: [assetId], references: [id])
+  project        BudgetProject?    @relation(fields: [projectId], references: [id])
+  visit          MaintenanceVisit? @relation(fields: [visitId], references: [id])
 
   @@index([fiscalYearBE])
   @@index([categoryId])
   @@index([status])
   @@index([projectId])
+  @@index([visitId])
   @@map("expenses")
 }
 

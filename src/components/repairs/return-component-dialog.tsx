@@ -12,6 +12,11 @@ import { Textarea } from "@/components/ui/textarea";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 import { returnComponentFromRepair, type ComponentReturnOutcome } from "@/lib/actions/component-repair";
+import { WIPE_METHOD_LABEL, DATA_BEARING_COMPONENT_TYPES } from "@/lib/wipe-method";
+import { CLAIM_OUTCOME_LABEL, CLAIM_OUTCOME_OPTIONS } from "@/lib/claim-outcome";
+import type { WipeMethod, ClaimOutcome, RepairType } from "@prisma/client";
+
+const WIPE_METHOD_OPTIONS: WipeMethod[] = ["destroy", "purge", "clear", "na"];
 
 function todayISO() {
   const d = new Date();
@@ -24,18 +29,28 @@ function todayISO() {
  * ลืมอีกจุด (พบจากการรีวิว /grill-with-docs — เจอกับ ComponentFormFields มาก่อนแล้วรอบนึง) รวมมาที่นี่
  */
 export function ReturnComponentDialog({
-  open, onOpenChange, ticketId, label, serialNo, isAlreadyOut, initialCost, onDone,
+  open, onOpenChange, ticketId, label, serialNo, componentType = null, isAlreadyOut, initialCost, operatorEmail = null,
+  repairType = null, initialClaimOutcome = null, onDone,
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
   ticketId: number;
   label: string;
   serialNo?: string | null;
+  /** ประเภทชิ้นส่วนดิบ (`AssetComponent.componentType`) — คุมว่ากล่อง "หลักฐานล้าง/ทำลายข้อมูล" ควรโผล่ไหม
+   * (เฉพาะ storage/other ดู DATA_BEARING_COMPONENT_TYPES — RAM/PSU/เคส/ฯลฯ ไม่มีอะไรต้องล้าง) */
+  componentType?: string | null;
   /** true = ชิ้นนี้ถอดออกจากเครื่องไปแล้วก่อนเปิดใบนี้ (เช่น ส่งของเก่ากลับไปเคลม/ขอคืนเงินกับร้าน) —
    * รับคืนแล้วไม่แตะ BOM เลยไม่ว่าจะเลือกผลลัพธ์ไหน (ดู returnComponentFromRepair) */
   isAlreadyOut?: boolean;
   /** ค่าซ่อมที่กรอกไว้ตอนเปิดใบ — ใช้เป็นค่าตั้งต้น (ไม่บังคับ) */
   initialCost?: number | null;
+  /** อีเมลผู้ใช้ปัจจุบัน — prefill ช่อง "ผู้ตรวจสอบยืนยัน" (แก้ไขได้ถ้าจริงๆ เป็นคนอื่น) */
+  operatorEmail?: string | null;
+  /** type ของใบซ่อมนี้ — คุมว่ากล่อง "ผลเคลม" ควรโผล่ไหม (เฉพาะ type=claim ดู returnComponentFromRepair) */
+  repairType?: RepairType | null;
+  /** ค่า claimOutcome ปัจจุบันของใบ (ถ้าเคยตั้งไว้ผ่านหน้าแก้ไขมาก่อน) — ใช้เป็นค่าตั้งต้น */
+  initialClaimOutcome?: ClaimOutcome | null;
   onDone: () => void;
 }) {
   const [pending, start] = useTransition();
@@ -44,10 +59,19 @@ export function ReturnComponentDialog({
   const [cost, setCost] = useState(initialCost != null ? String(initialCost) : "");
   const [returnedDate, setReturnedDate] = useState(todayISO());
   const [rep, setRep] = useState({ serialNo: "", warrantyEnd: "", warrantyAdvice: "", price: "" });
+  // ไม่มี default — บังคับให้กดเลือกเองจริง กันบันทึกวิธีทำลายที่ไม่ตรงความจริงแบบเงียบๆ (เดิม default
+  // เป็น "destroy" เสี่ยงบันทึกเท็จถ้าคนรีบกดข้าม ทั้งที่ร้านแค่ purge ให้ ไม่ได้ทุบทำลายจริง)
+  const [wipeMethod, setWipeMethod] = useState<WipeMethod | "">("");
+  const [wipeVerifiedByEmail, setWipeVerifiedByEmail] = useState(operatorEmail ?? "");
+  const needsWipeEvidence = outcome === "unrepairable" && !!componentType && DATA_BEARING_COMPONENT_TYPES.has(componentType);
+  // ใบเคลม (type=claim) ต้องระบุผลเคลมก่อนปิดงาน — เดียวกับ closeRepair ของใบทั้งเครื่อง (returnComponentFromRepair เช็คซ้ำฝั่ง server ด้วย)
+  const [claimOutcome, setClaimOutcome] = useState<ClaimOutcome | "">(initialClaimOutcome ?? "");
+  const needsClaimOutcome = repairType === "claim";
   const { confirm, dialog: confirmDialog } = useConfirm();
   const isDirty = open && (
     outcome !== "repaired" || resolution !== "" || cost !== (initialCost != null ? String(initialCost) : "") ||
-    returnedDate !== todayISO() || rep.serialNo !== "" || rep.warrantyEnd !== "" || rep.warrantyAdvice !== "" || rep.price !== ""
+    returnedDate !== todayISO() || rep.serialNo !== "" || rep.warrantyEnd !== "" || rep.warrantyAdvice !== "" || rep.price !== "" ||
+    wipeMethod !== "" || wipeVerifiedByEmail !== (operatorEmail ?? "") || claimOutcome !== (initialClaimOutcome ?? "")
   );
   const guardClose = useUnsavedChangesGuard(isDirty, confirm);
 
@@ -57,6 +81,9 @@ export function ReturnComponentDialog({
     setCost(initialCost != null ? String(initialCost) : "");
     setReturnedDate(todayISO());
     setRep({ serialNo: "", warrantyEnd: "", warrantyAdvice: "", price: "" });
+    setWipeMethod("");
+    setWipeVerifiedByEmail(operatorEmail ?? "");
+    setClaimOutcome(initialClaimOutcome ?? "");
   }
 
   function submit(e: React.FormEvent) {
@@ -71,6 +98,9 @@ export function ReturnComponentDialog({
         replacement: outcome === "replaced" && !isAlreadyOut
           ? { serialNo: rep.serialNo, warrantyEnd: rep.warrantyEnd || null, warrantyAdvice: rep.warrantyAdvice || null, price: rep.price !== "" ? Number(rep.price) : null }
           : undefined,
+        wipeMethod: needsWipeEvidence && wipeMethod !== "" ? wipeMethod : undefined,
+        wipeVerifiedByEmail: needsWipeEvidence ? wipeVerifiedByEmail || null : undefined,
+        claimOutcome: needsClaimOutcome && claimOutcome !== "" ? claimOutcome : undefined,
       });
       if (!r.ok) { toast.error(r.error ?? "ผิดพลาด"); return; }
       toast.success("รับคืนชิ้นส่วนเรียบร้อย");
@@ -111,6 +141,39 @@ export function ReturnComponentDialog({
                   }
                 </p>
               </div>
+
+              {needsClaimOutcome && (
+                <div className="grid gap-1.5">
+                  <Label>ผลเคลม (สถานะอนุมัติกับร้าน) <span className="text-destructive">*</span></Label>
+                  <Select value={claimOutcome} onChange={(e) => setClaimOutcome(e.target.value as ClaimOutcome)}>
+                    <option value="" disabled>— เลือกผลเคลม —</option>
+                    {CLAIM_OUTCOME_OPTIONS.map((o) => <option key={o} value={o}>{CLAIM_OUTCOME_LABEL[o]}</option>)}
+                  </Select>
+                  <p className="text-2xs text-muted-foreground">แค่สถานะคุยกับร้าน — ผลลัพธ์จริงกับชิ้นส่วนดูที่ &quot;ผลการซ่อม / เคลม&quot; ด้านบนแทน</p>
+                </div>
+              )}
+
+              {needsWipeEvidence && (
+                <div className="grid gap-3 rounded-xl border border-destructive/25 bg-destructive/[0.04] p-3">
+                  <p className="text-xs font-medium text-foreground">หลักฐานการล้าง/ทำลายข้อมูล <span className="text-destructive">*</span></p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="grid gap-1.5">
+                      <Label>วิธีล้าง/ทำลายข้อมูล</Label>
+                      <Select value={wipeMethod} onChange={(e) => setWipeMethod(e.target.value as WipeMethod)}>
+                        <option value="" disabled>— เลือกวิธี —</option>
+                        {WIPE_METHOD_OPTIONS.map((m) => <option key={m} value={m}>{WIPE_METHOD_LABEL[m]}</option>)}
+                      </Select>
+                    </div>
+                    <div className="grid gap-1.5">
+                      <Label>ผู้ตรวจสอบยืนยัน</Label>
+                      <Input value={wipeVerifiedByEmail} onChange={(e) => setWipeVerifiedByEmail(e.target.value)} placeholder="ชื่อ/อีเมลผู้ยืนยันว่าล้าง/ทำลายข้อมูลแล้วจริง" />
+                    </div>
+                  </div>
+                  <p className="text-2xs text-muted-foreground">
+                    ถ้าไม่มีข้อมูลอ่อนไหวจริง (เช่น disk ว่างเปล่า/พังจนอ่านไม่ได้) เลือก &ldquo;ไม่มีข้อมูลอ่อนไหว&rdquo; ได้ · แนบรูป/ใบรับรองการทำลายที่แท็บ &ldquo;ไฟล์แนบ&rdquo; ของใบซ่อมนี้เพิ่มเติมได้
+                  </p>
+                </div>
+              )}
 
               {outcome === "replaced" && !isAlreadyOut && (
                 <div className="grid gap-3 rounded-xl border border-primary/25 bg-primary/[0.04] p-3">
@@ -158,7 +221,7 @@ export function ReturnComponentDialog({
                 type="submit"
                 variant="primary"
                 loading={pending}
-                disabled={outcome === "replaced" && !isAlreadyOut && !rep.serialNo.trim()}
+                disabled={(outcome === "replaced" && !isAlreadyOut && !rep.serialNo.trim()) || (needsWipeEvidence && wipeMethod === "") || (needsClaimOutcome && claimOutcome === "")}
               >
                 ยืนยันรับคืน
               </Button>

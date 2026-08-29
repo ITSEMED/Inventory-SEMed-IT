@@ -90,7 +90,7 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
     if (!picked) return;
     // ชื่อ/แผนกผู้ส่งซ่อมดึงจากคำร้องเองอัตโนมัติฝั่ง action (ไม่ต้องกรอกซ้ำ) — ส่งแค่ลายเซ็นออปชัน
     // จับตอนนี้เพราะ IT ถือเครื่องจริงอยู่ตรงหน้าแล้ว (ตอนแจ้งออนไลน์ไม่มีเครื่อง/ไม่มี IT อยู่ด้วย เซ็นตอนนั้นไม่ได้)
-    const base = { requestId: request.id, assetId: picked.id, type: rtype, expectedReturn: expected || null, vendorName: cvVendor || null, cost: cvCost ? Number(cvCost) : null, signatureDataUrl: intakeSignature };
+    const base = { requestId: request.id, assetId: picked.id, type: rtype, expectedReturn: expected || null, vendorName: cvVendor || null, estimatedCost: cvCost ? Number(cvCost) : null, signatureDataUrl: intakeSignature };
     start(async () => {
       const r = pendingParts.length > 0
         ? await convertRequestAndIssueParts({ ...base, parts: pendingParts.map((p) => ({ stockItemId: p.stockItemId, quantity: p.quantity, note: p.note, warrantyEnd: p.warrantyEnd })) })

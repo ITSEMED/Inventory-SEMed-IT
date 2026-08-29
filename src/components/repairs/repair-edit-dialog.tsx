@@ -21,20 +21,20 @@ import { isOpenRepairStatus } from "@/lib/repair-status";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 import { ComponentFormFields, emptyComponentForm, type ComponentFormState, type VendorOpt } from "@/components/assets/component-form-fields";
-import type { RepairType, RepairStatus } from "@prisma/client";
+import { CLAIM_OUTCOME_LABEL } from "@/lib/claim-outcome";
+import type { RepairType, RepairStatus, ClaimOutcome } from "@prisma/client";
 
 /** 3 ค่านี้เท่านั้น — "visit" ที่เห็นใน open-repair-dialog เป็นตัวเลือกฝั่งสร้างใบที่จริง ๆ ไปสร้าง
  *  MaintenanceVisit คนละตารางเลย ไม่ใช่ RepairType จึงห้ามโผล่ในนี้ */
 const REPAIR_TYPES: RepairType[] = ["repair", "internal", "claim"];
 
-/** ตรงกับค่าที่ open-repair-dialog เขียนลง claimOutcome และคำไทยในหน้ารายละเอียดใบซ่อม */
-// เหลือแค่ "สถานะอนุมัติเคลม" แล้ว (ดู docs/adr/0006-unify-repair-resolution-vocabulary.md) — เดิมมี
-// "replaced"/"repaired" ปนอยู่ด้วยซึ่งเป็นคนละคำถามกับ "อนุมัติหรือยัง" (ผลลัพธ์ทางกายภาพอยู่ที่ช่อง
-// "ผลการซ่อม" — RepairOutcome — แล้ว) ใบเก่าที่เคยมีค่า replaced/repaired ในนี้ยังอ่านได้ปกติ
-// แค่ไม่ใช่ตัวเลือกให้เขียนใหม่อีกต่อไป
-const CLAIM_OUTCOMES: { value: string; label: string }[] = [
+/** ตรงกับค่าที่ open-repair-dialog เขียนลง claimOutcome — เหลือแค่ "สถานะอนุมัติเคลม" ให้แก้ที่นี่
+ * (ดู docs/adr/0006-unify-repair-resolution-vocabulary.md) "replaced"/"repaired" เป็นคนละคำถามกับ
+ * "อนุมัติหรือยัง" (ผลลัพธ์ทางกายภาพอยู่ที่ช่อง "ผลการซ่อม" — RepairOutcome — แล้ว) ยังเป็นสมาชิก enum
+ * ที่ใช้งานได้ปกติ (ใบเก่าที่เคยมีค่านี้อ่าน/แสดงผลได้ตามปกติ) แค่ไม่ใช่ตัวเลือกให้เขียนใหม่จากฟอร์มนี้อีกต่อไป */
+const CLAIM_OUTCOMES: { value: ClaimOutcome | ""; label: string }[] = [
   { value: "", label: "— ยังไม่ระบุ —" },
-  { value: "pending", label: "รอผล" },
+  { value: "pending", label: CLAIM_OUTCOME_LABEL.pending },
   { value: "approved", label: "อนุมัติเคลม" },
   { value: "rejected", label: "เคลมไม่ผ่าน" },
 ];
@@ -46,9 +46,11 @@ export type RepairEditInit = {
   technicianName: string | null;
   symptom: string | null;
   resolution: string | null;
+  estimatedCost: number | null;
+  /** ค่าใช้จ่ายจริง — มีความหมายเฉพาะตอน status="returned" (ดู updateRepair) */
   cost: number | null;
   claimRef: string | null;
-  claimOutcome: string | null;
+  claimOutcome: ClaimOutcome | null;
   replacementSerial: string | null;
   /** ISO date (yyyy-mm-dd) หรือ null */
   expectedReturn: string | null;
@@ -76,9 +78,11 @@ export function RepairEditDialog({ init }: { init: RepairEditInit }) {
   const [technicianName, setTechnicianName] = useState(init.technicianName ?? "");
   const [symptom, setSymptom] = useState(init.symptom ?? "");
   const [resolution, setResolution] = useState(init.resolution ?? "");
+  const isReturned = init.status === "returned";
+  const [estimatedCost, setEstimatedCost] = useState(init.estimatedCost != null ? String(init.estimatedCost) : "");
   const [cost, setCost] = useState(init.cost != null ? String(init.cost) : "");
   const [claimRef, setClaimRef] = useState(init.claimRef ?? "");
-  const [claimOutcome, setClaimOutcome] = useState(init.claimOutcome ?? "");
+  const [claimOutcome, setClaimOutcome] = useState<ClaimOutcome | "">(init.claimOutcome ?? "");
   const [replacementSerial, setReplacementSerial] = useState(init.replacementSerial ?? "");
   const [expectedReturn, setExpectedReturn] = useState(init.expectedReturn ?? "");
   // ดึงรายชื่อร้านค้าเองตอนเปิด dialog (แพตเทิร์นเดียวกับ open-repair-dialog) — ไม่ต้องร้อย prop
@@ -147,7 +151,8 @@ export function RepairEditDialog({ init }: { init: RepairEditInit }) {
     technicianName !== (init.technicianName ?? "") ||
     symptom !== (init.symptom ?? "") ||
     resolution !== (init.resolution ?? "") ||
-    cost !== (init.cost != null ? String(init.cost) : "") ||
+    estimatedCost !== (init.estimatedCost != null ? String(init.estimatedCost) : "") ||
+    (isReturned && cost !== (init.cost != null ? String(init.cost) : "")) ||
     claimRef !== (init.claimRef ?? "") ||
     claimOutcome !== (init.claimOutcome ?? "") ||
     replacementSerial !== (init.replacementSerial ?? "") ||
@@ -168,9 +173,10 @@ export function RepairEditDialog({ init }: { init: RepairEditInit }) {
           technicianName: technicianName.trim() || null,
           symptom: symptom.trim() || null,
           resolution: resolution.trim() || null,
-          cost: cost ? Number(cost) : null,
+          estimatedCost: estimatedCost ? Number(estimatedCost) : null,
+          ...(isReturned ? { cost: cost ? Number(cost) : null } : {}),
           claimRef: claimRef.trim() || null,
-          claimOutcome: claimOutcome || null,
+          claimOutcome: claimOutcome ? claimOutcome : null,
           replacementSerial: replacementSerial.trim() || null,
           expectedReturn: expectedReturn || null,
         },
@@ -255,9 +261,17 @@ export function RepairEditDialog({ init }: { init: RepairEditInit }) {
                 </div>
               )}
               <div className="grid gap-1.5">
-                <Label>ค่าซ่อม (บาท)</Label>
-                <Input type="number" value={cost} onChange={(e) => setCost(e.target.value)} />
+                <Label>ค่าประมาณการ (บาท)</Label>
+                <Input type="number" value={estimatedCost} onChange={(e) => setEstimatedCost(e.target.value)} />
+                {!isReturned && <p className="text-2xs text-muted-foreground">อ้างอิงคร่าวๆ ก่อนปิดงาน — ค่าใช้จ่ายจริงตั้งได้ตอนรับคืน</p>}
               </div>
+              {isReturned && (
+                <div className="grid gap-1.5">
+                  <Label>ค่าใช้จ่ายจริง (บาท)</Label>
+                  <Input type="number" value={cost} onChange={(e) => setCost(e.target.value)} />
+                  <p className="text-2xs text-muted-foreground">แก้ย้อนหลังได้เฉพาะตอนใบปิดแล้ว (เช่น ได้ใบเสร็จจริงมาทีหลัง)</p>
+                </div>
+              )}
               {type !== "internal" && (
                 <div className="grid gap-1.5">
                   <Label>คาดว่าจะได้คืน</Label>
@@ -274,14 +288,12 @@ export function RepairEditDialog({ init }: { init: RepairEditInit }) {
                 <>
                   <div className="grid gap-1.5">
                     <Label>ผลเคลม (สถานะอนุมัติกับร้าน)</Label>
-                    <Select value={claimOutcome} onChange={(e) => setClaimOutcome(e.target.value)}>
+                    <Select value={claimOutcome} onChange={(e) => setClaimOutcome(e.target.value as ClaimOutcome | "")}>
                       {CLAIM_OUTCOMES.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
                       {/* ใบเก่าที่เคยมีค่า replaced/repaired ค้างอยู่ (ก่อนเลิกใช้ค่านี้ตาม ADR 0006) —
                           ไม่มีใน CLAIM_OUTCOMES แล้ว ถ้าไม่เติม option นี้ให้ select จะโชว์ว่างเปล่าทั้งที่มีค่าจริง */}
                       {(init.claimOutcome === "replaced" || init.claimOutcome === "repaired") && claimOutcome === init.claimOutcome && (
-                        <option value={init.claimOutcome}>
-                          {init.claimOutcome === "replaced" ? "เปลี่ยนเครื่อง/ชิ้นส่วน (ค่าเก่า)" : "ซ่อมภายใต้ประกัน (ค่าเก่า)"}
-                        </option>
+                        <option value={init.claimOutcome}>{CLAIM_OUTCOME_LABEL[init.claimOutcome]} (ค่าเก่า)</option>
                       )}
                     </Select>
                     <p className="text-2xs text-muted-foreground">

@@ -1,7 +1,8 @@
 import "server-only";
 import { prisma } from "@/lib/prisma";
 import { fiscalYearRange, isSensitiveViewSummary, sensitiveFieldLabel } from "./fiscal";
-import type { AssetStatus } from "@prisma/client";
+import { DATA_BEARING_COMPONENT_TYPES, WIPE_EVIDENCE_TRACKING_START } from "@/lib/wipe-method";
+import type { AssetStatus, ComponentType } from "@prisma/client";
 
 export type InspectionCoverage = {
   total: number; inspected: number; coveragePct: number;
@@ -13,16 +14,25 @@ export type ChangeAccountability = {
   byAction: { action: string; count: number }[];
   topUsers: { byEmail: string | null; count: number }[];
 };
+export type WipeEvidenceCoverage = {
+  asset: { total: number; withEvidence: number; coveragePct: number; missing: { assetId: string; label: string; href: string }[] };
+  component: { total: number; withEvidence: number; coveragePct: number; missing: { ticketNo: string; label: string; href: string }[] };
+  /** true ถ้าช่วงที่เลือกทั้งหมดอยู่ก่อนวันที่ field นี้เริ่มมีอยู่จริง (WIPE_EVIDENCE_TRACKING_START) —
+   * ไม่ใช่ "ไม่มีข้อมูล" แต่ "field ยังไม่เกิดตอนนั้น" ต้องบอกต่างจากกรณี total=0 เฉยๆ */
+  beforeTracking: boolean;
+};
 export type ComplianceReport = {
   fyBE: number;
   inspection: InspectionCoverage;
   sensitive: SensitiveAccessRow[];
   sensitiveTruncated: boolean;
   change: ChangeAccountability;
+  wipeEvidence: WipeEvidenceCoverage;
   ok: boolean; error?: string;
 };
 
 const IN_SERVICE = { in: ["active", "spare"] as AssetStatus[] };
+const DATA_BEARING_COMPONENT_TYPE_LIST = Array.from(DATA_BEARING_COMPONENT_TYPES) as ComponentType[];
 
 export async function getComplianceReport(fyBE: number): Promise<ComplianceReport> {
   try {
@@ -96,12 +106,69 @@ export async function getComplianceReport(fyBE: number): Promise<ComplianceRepor
         .slice(0, 20),
     };
 
-    return { fyBE, inspection, sensitive, sensitiveTruncated, change, ok: true };
+    // 4 — Wipe Evidence coverage (นับเฉพาะตั้งแต่ WIPE_EVIDENCE_TRACKING_START — ดูคอมเมนต์ที่ constant)
+    const wipeStart = start > WIPE_EVIDENCE_TRACKING_START ? start : WIPE_EVIDENCE_TRACKING_START;
+    const beforeTracking = wipeStart >= endExclusive;
+    let wipeEvidence: WipeEvidenceCoverage = {
+      asset: { total: 0, withEvidence: 0, coveragePct: 0, missing: [] },
+      component: { total: 0, withEvidence: 0, coveragePct: 0, missing: [] },
+      beforeTracking,
+    };
+    if (!beforeTracking) {
+      // Asset-level: retire movement ของเครื่องที่เป็นคอม (ต้องมี AssetDisposal ตาม retireAsset gate)
+      // ในช่วงนี้ — เช็คว่ามี AssetDisposal จริงไหม (retireAsset บังคับกรอกอยู่แล้ว คาดว่าจะครบ 100% เกือบ
+      // เสมอ ยกเว้นทางเลี่ยงนอกแอป เช่น สคริปต์ import เขียน DB ตรง)
+      const retiredComputerMovements = await prisma.assetMovement.findMany({
+        where: { movementType: "retire", movementDate: { gte: wipeStart, lt: endExclusive }, asset: { computerSpecs: { isNot: null } } },
+        select: { assetId: true, asset: { select: { assetId: true, deviceName: true, brand: true } } },
+        orderBy: { movementDate: "desc" },
+      });
+      const retiredAssetPkIds = [...new Set(retiredComputerMovements.map((m) => m.assetId))];
+      const disposedAssetIds = retiredAssetPkIds.length
+        ? new Set((await prisma.assetDisposal.findMany({ where: { assetId: { in: retiredAssetPkIds } }, select: { assetId: true } })).map((d) => d.assetId))
+        : new Set<number>();
+      const assetMissing = retiredComputerMovements.filter((m) => !disposedAssetIds.has(m.assetId));
+      wipeEvidence.asset = {
+        total: retiredComputerMovements.length,
+        withEvidence: retiredComputerMovements.length - assetMissing.length,
+        coveragePct: retiredComputerMovements.length > 0 ? Math.round(((retiredComputerMovements.length - assetMissing.length) / retiredComputerMovements.length) * 100) : 100,
+        missing: assetMissing.map((m) => ({
+          assetId: m.asset.assetId,
+          label: `${m.asset.assetId} · ${m.asset.deviceName ?? m.asset.brand ?? "-"}`,
+          href: `/assets/item/${m.asset.assetId}`,
+        })),
+      };
+
+      // Component-level: ตั๋วปิด "เคลมไม่ผ่าน" ของชิ้นส่วนที่ถือข้อมูล (storage/other) ในช่วงนี้
+      const unrepairableTickets = await prisma.repairTicket.findMany({
+        where: {
+          outcome: "unrepairable", returnedDate: { gte: wipeStart, lt: endExclusive },
+          assetComponentId: { not: null }, assetComponent: { componentType: { in: DATA_BEARING_COMPONENT_TYPE_LIST } },
+        },
+        select: { ticketNo: true, wipeMethod: true, assetComponent: { select: { componentType: true, brand: true, model: true } } },
+        orderBy: { returnedDate: "desc" },
+      });
+      const componentMissing = unrepairableTickets.filter((t) => !t.wipeMethod);
+      wipeEvidence.component = {
+        total: unrepairableTickets.length,
+        withEvidence: unrepairableTickets.length - componentMissing.length,
+        coveragePct: unrepairableTickets.length > 0 ? Math.round(((unrepairableTickets.length - componentMissing.length) / unrepairableTickets.length) * 100) : 100,
+        missing: componentMissing.map((t) => ({
+          ticketNo: t.ticketNo,
+          label: [t.assetComponent?.brand, t.assetComponent?.model].filter(Boolean).join(" ") || t.assetComponent?.componentType || t.ticketNo,
+          href: `/repairs/${t.ticketNo}`,
+        })),
+      };
+    }
+
+    return { fyBE, inspection, sensitive, sensitiveTruncated, change, wipeEvidence, ok: true };
   } catch (e) {
     return {
       fyBE,
       inspection: { total: 0, inspected: 0, coveragePct: 0, notInspected: [], notInspectedTotal: 0 },
-      sensitive: [], sensitiveTruncated: false, change: { byAction: [], topUsers: [] }, ok: false, error: (e as Error).message,
+      sensitive: [], sensitiveTruncated: false, change: { byAction: [], topUsers: [] },
+      wipeEvidence: { asset: { total: 0, withEvidence: 0, coveragePct: 0, missing: [] }, component: { total: 0, withEvidence: 0, coveragePct: 0, missing: [] }, beforeTracking: false },
+      ok: false, error: (e as Error).message,
     };
   }
 }

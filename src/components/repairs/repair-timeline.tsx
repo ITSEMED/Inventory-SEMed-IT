@@ -8,7 +8,11 @@ export type RepairTicketFull = {
   assetId: string; assetName: string;
   assignedUser: string | null; serialNo: string | null; ipAddress: string | null;
   vendorName: string | null; symptom: string | null; resolution: string | null;
-  cost: number | null; claimRef: string | null;
+  /** ค่าใช้จ่ายจริง — มีความหมายเฉพาะ status="returned" เท่านั้น (null ตลอดตอนยังเปิดอยู่) */
+  cost: number | null;
+  /** ค่าประมาณการตอนเปิดใบ — ใช้แสดงแทน cost ตอนใบยังเปิดอยู่ (ดู CONTEXT.md "Estimated Cost vs Actual Cost") */
+  estimatedCost: number | null;
+  claimRef: string | null;
   sentDate: string | null; expectedReturn: string | null; returnedDate: string | null;
   technicianName: string | null; createdByEmail: string | null; createdByName: string | null; createdAt: string;
   attachments: { id: number; fileName: string | null; contentType: string | null; url: string | null }[];

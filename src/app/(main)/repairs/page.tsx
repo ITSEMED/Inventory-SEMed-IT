@@ -28,8 +28,8 @@ const COMPONENT_TH: Record<string, string> = {
 // (เดิม include asset.serialNo/assignedEmployee/networkDetails + assetComponent.serialNo มาเปล่าๆ
 // ไม่มีจุดไหนในไฟล์นี้อ่านค่าพวกนี้เลย)
 const TICKET_SELECT = {
-  id: true, ticketNo: true, status: true, type: true, vendorName: true, symptom: true,
-  sentDate: true, expectedReturn: true, returnedDate: true, cost: true, assetComponentId: true,
+  id: true, ticketNo: true, status: true, type: true, claimOutcome: true, vendorName: true, symptom: true,
+  sentDate: true, expectedReturn: true, returnedDate: true, cost: true, estimatedCost: true, assetComponentId: true,
   createdByEmail: true, approvedAt: true,
   asset: { select: { id: true, assetId: true, deviceName: true, brand: true, category: { select: { code: true, nameTh: true } } } },
   assetComponent: { select: { componentType: true, brand: true, model: true } },
@@ -128,11 +128,12 @@ export default async function RepairsPage() {
     id: t.id, ticketNo: t.ticketNo,
     assetId: t.asset.assetId, assetDbId: t.asset.id, assetLabel: t.asset.deviceName ?? t.asset.brand ?? t.asset.category.nameTh,
     categoryCode: t.asset.category.code,
-    type: t.type, vendorName: t.vendorName, symptom: t.symptom,
+    type: t.type, claimOutcome: t.claimOutcome, vendorName: t.vendorName, symptom: t.symptom,
     sentDate: t.sentDate, expectedReturn: t.expectedReturn,
-    cost: t.cost != null ? Number(t.cost) : null, status: t.status,
+    estimatedCost: t.estimatedCost != null ? Number(t.estimatedCost) : null, status: t.status,
     isComponentTicket: t.assetComponentId != null,
-    needsApproval: needsRepairApproval(t.cost != null ? Number(t.cost) : null, threshold) && !t.approvedAt,
+    // active = ใบที่ยังเปิดอยู่ทั้งหมด (OPEN_TICKET_WHERE) เช็ควงเงินจากค่าประมาณการ ไม่ใช่ค่าจริง (ยังไม่รู้)
+    needsApproval: needsRepairApproval(t.estimatedCost != null ? Number(t.estimatedCost) : null, threshold) && !t.approvedAt,
     componentLabel: t.assetComponent
       ? [COMPONENT_TH[t.assetComponent.componentType] ?? t.assetComponent.componentType, t.assetComponent.brand, t.assetComponent.model].filter(Boolean).join(" ")
       : null,

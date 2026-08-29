@@ -133,6 +133,8 @@ type ExpenseInput = {
   assetId?: number | null;
   /** ผูกเข้าโครงการ (ไม่บังคับ) — ทำให้หน้าโครงการเทียบ "งบตั้งไว้ vs ใช้จริง" ได้ */
   projectId?: number | null;
+  /** สร้างจากปุ่ม "สร้างใบเบิกจ่ายจาก visit นี้" ในใบช่างเข้าซ่อมบำรุง on-site (ไม่บังคับ) */
+  visitId?: number | null;
   note?: string | null;
 };
 
@@ -170,6 +172,7 @@ export async function createExpense(input: ExpenseInput): Promise<ActionResult &
             fiscalYearBE: input.fiscalYearBE,
             assetId: input.assetId ?? null,
             projectId: input.projectId ?? null,
+            visitId: input.visitId ?? null,
             note: input.note?.trim() || null,
           },
         });
@@ -216,6 +219,7 @@ export async function updateExpense(input: ExpenseInput & { id: number }): Promi
         fiscalYearBE: input.fiscalYearBE,
         assetId: input.assetId ?? null,
         projectId: input.projectId ?? null,
+        visitId: input.visitId ?? null,
         note: input.note?.trim() || null,
       },
     });

@@ -23,6 +23,7 @@ import {
   setVisitCompletedDate,
 } from "@/lib/actions/maintenance-visits";
 import { uploadMaintenanceAttachment, removeMaintenanceAttachment } from "@/lib/actions/media";
+import { CreateExpenseFromVisitButton, type ExpenseCreateContext } from "./create-expense-from-visit-button";
 
 export type VisitPart = { name: string; quantity: number; unitPrice: number; remark?: string | null };
 export type VisitAttachment = { id: number; fileName: string | null; contentType: string | null; url: string | null };
@@ -88,7 +89,14 @@ export function VisitDetailHeader({ visit }: { visit: VisitDetailFull }) {
  * ต้องคง "use client" — มี useState/useTransition/file ref เยอะ ต่างจาก RepairTimeline ที่ไม่มี hook เลย
  * onDeleted: ให้ผู้เรียก (dialog ปิดตัวเอง / หน้าเต็ม router.push("/maintenance")) ตัดสินใจเอง
  */
-export function VisitDetailBody({ visit, vendorNames = [], onDeleted }: { visit: VisitDetailFull; vendorNames?: string[]; onDeleted?: () => void }) {
+export function VisitDetailBody({ visit, vendorNames = [], assetDbId, expenseContext, onDeleted }: {
+  visit: VisitDetailFull; vendorNames?: string[];
+  /** Asset.id ตัวเลข (คนละตัวกับ visit.assetId ที่เป็นรหัสเครื่อง) — ต้องใช้ตอนสร้าง Expense */
+  assetDbId?: number;
+  /** ข้อมูลที่ปุ่ม "สร้างใบเบิกจ่ายจาก visit นี้" ต้องใช้ — ไม่ส่งมา = ไม่โชว์ปุ่มนี้ */
+  expenseContext?: ExpenseCreateContext;
+  onDeleted?: () => void;
+}) {
   const router = useRouter();
   const [pending, start] = useTransition();
 
@@ -359,6 +367,23 @@ export function VisitDetailBody({ visit, vendorNames = [], onDeleted }: { visit:
           <p className="font-manrope text-lg font-bold tabular-nums text-primary">{formatCurrency(grandTotal)}</p>
         </div>
       </div>
+
+      {/* ผูกเข้าตารางเบิกจ่ายจริงของโมดูลงบประมาณ — ต้องมีทั้งยอดและ Asset.id ตัวเลขก่อนถึงจะสร้างได้ */}
+      {expenseContext && assetDbId != null && grandTotal > 0 && (
+        <div className="flex justify-end">
+          <CreateExpenseFromVisitButton
+            ctx={expenseContext}
+            prefill={{
+              visitId: visit.id,
+              assetId: assetDbId,
+              title: `ค่าซ่อมช่างเข้าซ่อมบำรุง (on-site) ${visit.assetId} · ${visit.visitNo}`,
+              date: visit.completedDate ?? visit.rounds[visit.rounds.length - 1]?.visitDate ?? visit.visitDate,
+              vendorName: visit.vendorName,
+              baseAmount: grandTotal,
+            }}
+          />
+        </div>
+      )}
 
       {!closed && (
         <div className="flex justify-end">

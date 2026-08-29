@@ -24,8 +24,10 @@ export type PmTypeDef = {
 
 export const PM_TYPES: PmTypeDef[] = [
   {
+    // "อัพเดท Software" เปลี่ยนเป็น "ไม่มีซอฟต์แวร์ต้องห้าม" (2569-08-29, docs/adr/0009) - Agent เช็ค
+    // "ซอฟต์แวร์อัพเดทหรือยัง" ไม่ได้จริง มีแค่รายชื่อ+ธง blacklist ให้เช็คแทน
     key: "computer", categoryCode: "01", icon: Monitor,
-    checklist: ["แสกนไวรัส", "ทำความสะอาดเครื่อง", "ตรวจสอบพื้นที่ Disk", "อัพเดท Windows", "อัพเดท Software", "ตรวจสอบ Hardware", "สำรองข้อมูล"],
+    checklist: ["แสกนไวรัส", "ทำความสะอาดเครื่อง", "ตรวจสอบพื้นที่ Disk", "อัพเดท Windows", "ไม่มีซอฟต์แวร์ต้องห้าม", "ตรวจสอบ Hardware", "สำรองข้อมูล"],
   },
   {
     key: "server", categoryCode: "01", icon: Server,
@@ -63,6 +65,26 @@ export const PM_TYPES: PmTypeDef[] = [
 ];
 
 export const PM_TYPE_MAP: Record<PmDeviceType, PmTypeDef> = Object.fromEntries(PM_TYPES.map((t) => [t.key, t])) as Record<PmDeviceType, PmTypeDef>;
+
+/**
+ * ข้อความ checklist (label) -> rule key ของ auto-check จาก Agent (ดู src/lib/pm-auto-check.ts,
+ * docs/adr/0009-pm-checklist-agent-autocheck.md) — จับคู่ตอนสร้าง PmChecklistItem เท่านั้น
+ * (createPmSchedule/createPmBatch ใน actions/pm.ts) ค่า ruleKey ที่ได้ถูกเก็บลง DB ทันที ไม่มีการ
+ * จับคู่ข้อความซ้ำอีกหลังจากนั้น — เปลี่ยนข้อความในนี้ทีหลังจะไม่กระทบ item ที่สร้างไปแล้ว
+ *
+ * ไม่ครบทุกข้อความใน checklist ข้างบนโดยตั้งใจ — ข้อที่ Agent ไม่มีสัญญาณให้เช็คได้จริง (ทำความสะอาด/
+ * สำรองข้อมูล/ตรวจสอบ Log ฯลฯ) ไม่มีใน map นี้ เลย ruleKey จะเป็น null (manual ตลอดไป)
+ */
+export const CHECKLIST_RULE_KEY_BY_LABEL: Record<string, string> = {
+  "ตรวจสอบพื้นที่ Disk": "disk_free_space",
+  "ตรวจสอบพื้นที่จัดเก็บ": "disk_free_space",
+  "อัพเดท Windows": "os_patch_age",
+  "อัพเดท Security Patch": "os_patch_age",
+  "ตรวจสอบ Hardware": "hardware_health",
+  "ตรวจสอบอุณหภูมิ/พัดลม": "hardware_health",
+  "แสกนไวรัส": "edr_installed",
+  "ไม่มีซอฟต์แวร์ต้องห้าม": "no_blacklisted_software",
+};
 
 /** หมวดอุปกรณ์ (code) → ประเภทงาน PM ที่แนะนำ — ใช้ตอนเลือกอุปกรณ์แล้วอยากเดา deviceType ให้อัตโนมัติ
  *  หมวด 01 มีทั้ง computer/server ปนกัน — ผู้เรียกต้องแยกเองด้วย itemType (ดู pm/page.tsx เดิม) */

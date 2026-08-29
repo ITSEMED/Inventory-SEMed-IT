@@ -390,6 +390,276 @@ Nielsen heuristics, dual-agent) ของทั้งโมดูลนี้บ
 
 ---
 
+## Handoff 2569-08-28 — สแกนบาร์โค้ด + แก้บั๊ก /alerts + กวาด mobile overflow + ฟิลด์บาร์โค้ดผู้ผลิต
+
+> เขียนไว้ให้ session ใหม่ (เครื่องไหนก็ได้) อ่านแล้วรู้ทันทีว่ารอบนี้แก้อะไรไปแล้ว ไม่ต้องไล่ diff เอง
+> ทุกอย่างด้านล่าง **commit + push ขึ้น `main` แล้ว** (`a8cb52e`) และ migration ที่เกี่ยวข้อง
+> **apply เข้าฐานข้อมูล production แล้วจริง** (`prisma migrate deploy` รันแล้ว)
+
+**1) กล้องสแกนบาร์โค้ดเปิดไม่ติด (แก้แล้ว)** — สาเหตุจริง: `html5-qrcode`'s `start()` รับ
+`cameraIdOrConfig` (arg แรก) ได้แค่ object ที่มี key เดียว (`facingMode` หรือ `deviceId`) เท่านั้น
+ใส่ `width`/`height`/`advanced` ปนเข้าไปโยน error แล้ว reject ทันที (ขึ้น "เปิดกล้องไม่ได้" ทั้งที่กล้อง
+ไม่มีปัญหาเลย) — constraints เต็มรูปแบบต้องส่งผ่าน `configuration.videoConstraints` (arg ที่สอง) แทน
+ดูรายละเอียดที่คอมเมนต์ใน `src/hooks/use-barcode-scanner.ts`
+
+**2) โฟกัส/เลนส์/ไฟฉาย/ซูมของกล้องสแกน (ฟีเจอร์ใหม่)** — รวม logic กล้องของทั้ง 3 จุดที่เคย copy-paste
+แยกกัน (`/scan`, ปุ่มสแกนใน `AssetPicker`, `BarcodeCaptureField` ของสต๊อก) มาไว้ที่ hook กลาง
+`src/hooks/use-barcode-scanner.ts` เดียว แล้วเสริม: ขอ resolution สูงขึ้น (1920×1080), บังคับ
+`focusMode: "continuous"`, ปุ่มเลือกกล้อง/เลนส์ (มือถือบางรุ่นเลนส์หลังมากกว่า 1 ตัว), ปุ่มไฟฉาย, สไลเดอร์ซูม
+— ปุ่มพวกนี้โชว์เฉพาะที่อุปกรณ์รองรับจริง (เช็คผ่าน `getRunningTrackCameraCapabilities()`) ดู
+`ScannerControls` ใน `src/components/scan/barcode-scanner.tsx`
+
+**3) หน้า `/alerts` พังทั้งหน้า (แก้แล้ว)** — บั๊กเก่าที่มีอยู่แล้ว ไม่เกี่ยวกับข้อ 1-2: อีก session หนึ่งเพิ่ม
+3 หมวดแจ้งเตือนใหม่ (`agentOffline`/`agentEdrMissing`/`agentCriticalChange`) เข้า
+`src/lib/alerts/registry.ts` แล้วลืมอัปเดตคู่กัน 2 จุด — `AlertsData` type ใน `alerts-board.tsx` และ
+`data` prop ใน `alerts/page.tsx` ไม่มี 3 ฟิลด์นี้ ทั้งที่ registry บอกว่าต้องโชว์บนกระดาน (`surfaces`
+มี `"board"`) มี cast `c.key as ListKey` ปิดบัง TypeScript ไว้ พอ render จริงเลย
+`data.agentOffline.length` บน `undefined` → TypeError ทั้งหน้า เจอจาก error ใน browser console
+(`Cannot read properties of undefined (reading 'length')` ใน `Array.filter` ข้างใน `useMemo`)
+
+**4) กวาด mobile overflow ทั้งแอป (สแกนจริงบน production ที่ 320/375/412px)** — ใช้สคริปต์ Playwright
+ชั่วคราว (ไม่ commit ไว้ ลบทิ้งหลังใช้เสร็จ) เดินทุก route ที่ `scripts/scan_mobile_overflow.py` ก็เดินได้
+เหมือนกัน (ต้องมี `.auth/state.json` ที่ล็อกอินไว้ก่อน — ดู `audit/README.md`) เจอ 4 จุดจริง แก้แล้ว:
+- `src/components/movements/movements-view.tsx` — ปุ่มเลขหน้าไม่มี `overflow-x-auto` ครอบ (จุดอื่นที่ใช้
+  `Pagination` เดียวกันมีครอบไว้แล้ว จุดนี้ตกหล่น)
+- `src/app/(main)/repairs/requests/requests-inbox.tsx` — แถวค้นหา+ลิงก์ประวัติ+ปุ่มสลับบอร์ด/รายการ
+  ไม่มี `flex-wrap`
+- `src/components/assets/problem-note-dialog.tsx` — หัวข้อ+ปุ่ม "เพิ่มโน้ต"/"บันทึกสาเหตุ" ไม่มี `flex-wrap`
+- `src/app/(main)/assets/labels/label-generator.tsx` — ปุ่ม "เลือกทั้งหมด"/"ยกเลิกทั้งหมด" เป็น `flex-1`
+  แต่ไม่มี `min-w-0` (ปุ่ม flex-1 มี `min-width:auto` โดยดีฟอลต์ ไม่ยอมหดตามจอ)
+- ที่เหลือ (lumen-blob decorative glow, marquee ticker บน dashboard, Leaflet map tiles) เป็น false
+  positive ที่ตั้งใจซ่อนอยู่แล้ว ไม่ใช่บั๊ก — สแกนซ้ำในอนาคตกรองพวกนี้ออกก่อนไล่ดูทีละจุด
+
+**5) ฟิลด์ใหม่ `Asset.manufacturerBarcode`** — เก็บบาร์โค้ดผู้ผลิต (UPC/EAN บนกล่อง) ไว้อ้างอิงตอนรับ
+ของเข้า มีปุ่มสแกนกล้องในฟอร์ม (เหมือนช่อง Serial No. ที่เพิ่มปุ่มสแกนให้ด้วยรอบนี้เช่นกัน)
+**ตั้งใจไม่ unique และไม่ผูกเข้ากับ `resolveScan`/`resolveScanToAssetHit`** (ปุ่มสแกน "ค้นหาอุปกรณ์"
+ที่ `/scan` และ `AssetPicker`) เพราะบาร์โค้ดกล่องระบุ "รุ่นสินค้า" ไม่ใช่เครื่องเจาะจง — เครื่องรุ่นเดียวกัน
+ที่ซื้อมาพร้อมกันหลายเครื่องบาร์โค้ดกล่องจะซ้ำกันหมด สแกนแล้วเอาไปค้นหา "เครื่องนี้เครื่องเดียว" จะได้
+เครื่องผิดตัวแบบเงียบๆ ถ้าจะขยายเป็นค้นหาได้ ต้องคิดเรื่อง ambiguity นี้ก่อน อย่าเพิ่มเข้า OR match ตรงๆ
+ดูคอมเมนต์เต็มที่ `prisma/schema.prisma` → `Asset.manufacturerBarcode` และ
+`src/lib/actions/lookups.ts` (`resolveScan`/`resolveScanToAssetHit`)
+
+**สิ่งที่ยังไม่ได้ทำ / อาจต่อยอดได้**: ยังไม่มีการต่อ API เช็ค UPC ภายนอก (เช่น UPCitemdb) เพื่อดึงยี่ห้อ/
+รุ่นจากบาร์โค้ดกล่องอัตโนมัติตอนเพิ่มอุปกรณ์ใหม่ — คุยไว้ตอนคุยกันรอบนี้ว่าเป็นตัวเลือกที่ยังไม่ทำ
+(ต้องสมัคร API key + อาจมีค่าใช้จ่าย/ข้อมูลไม่ครบทุกสินค้า)
+
+---
+
+## Handoff 2569-08-29 — อุณหภูมิ CPU ผ่าน Agent + PM Auto-Check จาก Agent telemetry + แก้เอกสารที่ล้าหลังโค้ด
+
+> เขียนไว้ให้ session ใหม่ (เครื่องไหนก็ได้) อ่านแล้วรู้ทันทีว่ารอบนี้ทำอะไรไปแล้ว ไม่ต้องไล่ diff เอง
+> **⚠️ ยังไม่ commit/push เลย** (working tree มีงานของอีก session ปนอยู่ด้วย — ห้าม `git add -A`/commit
+> รวมกันมั่วๆ ไล่เช็คทีละไฟล์ก่อน) migration ทั้ง 2 ตัวที่เกี่ยวกับรอบนี้ **apply เข้า DB production แล้วจริง**
+> (`prisma migrate deploy` รันผ่านแล้ว) แต่โค้ดฝั่ง TypeScript **ยังไม่ได้ build verify แบบสะอาด** — ดูหัวข้อ
+> "ค้างอยู่" ท้ายสุดก่อนถือว่าจบงาน
+
+**1) อุณหภูมิ CPU ผ่าน Agent (ฟีเจอร์ใหม่)** — เพิ่ม `Get-CpuTemperature` ใน
+`src/lib/agent-computers/agent-script-template.ts` อ่านผ่าน **LibreHardwareMonitorLib.dll** (official
+build v0.9.6 จาก GitHub ตัวจริง เก็บไว้ที่ `src/lib/agent-computers/vendor/LibreHardwareMonitorLib.dll`
+เช็คแล้วว่าไม่ได้ Authenticode-sign แต่ metadata ตรงกับ release — โปรเจกต์นี้ไม่มี checksum ทางการให้เทียบ)
+embed เป็น base64 (`AGENT_LHM_DLL_BASE64`) ในตัว .ps1 ให้ยังเป็นไฟล์เดียวจบ — ถ้าจะอัปเดต DLL รุ่นใหม่ทีหลัง
+รัน `tsx scripts/embed-lhm-dll.ts` ไม่ต้องแก้ base64 มือ อ่านเฉพาะตอน **fullscan เท่านั้น** (ไม่ใช่ heartbeat
+20 นาที) เพราะ LibreHardwareMonitorLib ต้อง install/remove kernel driver (WinRing0) ทุกครั้งที่เรียก — ถี่
+เกินไปจะรบกวน EDR โดยไม่จำเป็น **null บ่อยเป็นเรื่องปกติ** บนเครื่องที่ Secure Boot/HVCI บล็อก driver ไม่ใช่บั๊ก
+ฟิลด์ใหม่ `AgentDevice.cpuTempC` (migration `20260829130000_agent_cpu_temp`) โชว์ในการ์ด CPU/GPU ของ
+`agent-hardware-panel.tsx` (แดงถ้า ≥85°C)
+
+**2) % สึกหรอ SSD (`wearLevelPercent`) โชว์ใน UI แล้ว** — เดิมเก็บอยู่ใน DB จริง
+(`AgentDeviceDisk.wearLevelPercent` จาก `Get-StorageReliabilityCounter`) แต่ไม่เคยเอามาแสดงเลยแม้แต่จุด
+เดียว เพิ่มต่อท้าย badge สุขภาพ disk ใน `agent-hardware-panel.tsx` แล้ว ("สึกหรอ X%" สีแดงถ้า ≥80%) — มีเฉพาะ
+SSD/NVMe บางรุ่น HDD จานหมุนไม่มี % แบบนี้ให้ (ไม่มี metric มาตรฐานจาก Windows ตั้งใจไม่ fake ค่า)
+
+**3) เคลียร์ปม "RAM โชว์ 40GB ทั้งที่อัพเกรดแล้วควรเป็น 24GB"** — ไม่ใช่บั๊ก agent เลย เป็น 2 เรื่องซ้อนกัน
+ที่ผู้ใช้สับสน (คุยยาวในเซสชันนี้กว่าจะเจอ):
+   - ช่อง "สเปคเครื่อง" (RAM) ในฟอร์มแก้ไขอุปกรณ์คำนวณจาก **BOM (`AssetComponent`)** ไม่ใช่จาก Agent —
+     ครั้งนี้ asset มี BOM RAM ผูกไว้แล้ว 3 แถว (มี auto-sync สร้างซ้ำให้เพราะ serial ที่คนพิมพ์เองไม่ตรงกับ
+     serial ที่ WMI อ่านได้ - พบบ่อยเพราะ SPD chip เข้ารหัส serial คนละชุดกับสติกเกอร์บนแท่ง) วิธีแก้: เก็บ
+     แถวที่ระบบสร้างอัตโนมัติไว้เป็นหลักเสมอ (serial ตรงกับ WMI แน่นอน) ย้ายข้อมูลประกัน/ผู้ขายไปแถวนั้น
+     แล้วถอดแถวที่คนพิมพ์เองออก — สลับกันจะสร้างแถวซ้ำไม่จบทุกรอบสแกน
+   - **แก้ CONTEXT.md**: `syncBomFromAgent` (Agent เติม BOM อัตโนมัติ) เป็นฟีเจอร์ที่ทำเสร็จและรันจริงแล้ว
+     ตั้งแต่ 2569-08-25 (เรียกทุก full-scan ที่ `full-scan/route.ts:321` + ตอนผูก asset ครั้งแรกที่
+     `agent-computers.ts:60`) — CONTEXT.md เดิมเขียนผิดว่า "ยังไม่ทำ ตั้งใจปล่อยไว้ก่อน" แก้ให้ตรงกับโค้ดจริง
+     แล้ว พร้อมบันทึกความแตกต่างระหว่าง `MaintenanceVisit` (ช่างนอก มีค่าใช้จ่าย ไม่มี checklist —
+     `/maintenance`) กับ `PmSchedule`/`PmChecklistItem` (IT ตรวจเองตามรอบ มี checklist ไม่มีค่าใช้จ่าย —
+     `/pm`) ที่ไม่เคยมีบันทึกไว้ในกลอสซารีเลยแม้จะเป็นคนละระบบกันชัดเจน
+
+**4) ฟีเจอร์ใหม่ PM Auto-Check จาก Agent telemetry** — ออกแบบผ่าน `/grill-with-docs` แล้ว implement เสร็จ
+ในเซสชันเดียวกัน (ดู `docs/adr/0009-pm-checklist-agent-autocheck.md` และ `CONTEXT.md` → "PM Auto-Check
+Rule" สำหรับดีไซน์เต็ม) สรุปกลไก:
+   - `PmChecklistItem` มี `ruleKey` ใหม่ (ผูกกับ `CHECKLIST_RULE_KEY_BY_LABEL` ใน `pm-types.ts` ตอนสร้าง
+     item เท่านั้น — เปลี่ยนข้อความ label ทีหลังไม่กระทบ item ที่สร้างไปแล้ว) ครอบคลุม 5 เกณฑ์: พื้นที่ Disk
+     เหลือ / อายุแพตช์ Windows / สุขภาพฮาร์ดแวร์ (SMART+RAM+CPU temp) / EDR ติดตั้ง / ไม่มีซอฟต์แวร์ต้องห้าม
+     (ข้อความ checklist "อัพเดท Software" เปลี่ยนเป็น "ไม่มีซอฟต์แวร์ต้องห้าม" เพราะ Agent เช็ค "อัพเดทหรือยัง"
+     จริงๆ ไม่ได้ — ดู `src/lib/pm-auto-check.ts`)
+   - รันที่ `syncPmAutoChecks` (`src/lib/pm-auto-check-sync.ts`) ทุกครั้งที่โหลดหน้า `/pm` (dynamic อยู่แล้ว)
+     — เขียนทับ `checked` เฉพาะ item ที่ `manualOverride=false` (ยังไม่มีคนแตะ) เท่านั้น ไม่มีข้อมูล Agent
+     สดพอ (เก่ากว่า `STALE_OFFLINE_DAYS`=3 วัน หรือไม่ผูก Agent เลย) → กลับเป็น manual เฉยๆ ไม่มีเตือนพิเศษ
+   - ช่างติ๊ก/ยกเลิกเองได้เสมอผ่าน `updatePmChecklistItem` — ตั้ง `manualOverride=true` ทันที (auto-check
+     จะไม่แตะ item นั้นอีก) ทุกการเปลี่ยนแปลง (auto หรือ manual) log แยกไว้ที่ตาราง `pm_checklist_item_events`
+     ใหม่ (migration `20260829140000_pm_checklist_auto_check`) เพื่อ audit ย้อนหลังได้ว่ารายการไหนผ่านคน
+     ยืนยันจริง
+   - เกณฑ์ตั้งค่าได้ที่หน้าใหม่ `/settings/pm-auto-check` (แยกค่าตาม PC/Server ตั้งแต่แรก) เก็บใน
+     `AppSetting` แบบ JSON เดียวกับหน้า "อายุใช้งานอุปกรณ์" ไม่ต้องสร้างตารางแยก
+   - checklist ในหน้าบันทึกผล PM (`record-result.tsx`) โชว์ badge "🤖 ระบบติ๊กให้อัตโนมัติ" ต่อท้าย item
+     ที่ auto-check ยังไม่ถูกคนแตะ
+
+**5) Shortcut "SEMed Agent - Scan now" บน Desktop สาธารณะ** — กด full-scan ทันทีจากเครื่องนั้นเองได้เลย
+ไม่ต้องรอ heartbeat ~20 นาที (เว็บนี้ hosting บน Vercel สั่งเครื่องใน LAN โรงพยาบาลแบบ push ไม่ได้ ปุ่ม
+"ขอสแกนข้อมูลล่าสุด" บนเว็บเลยได้แค่ตั้งธงรอ heartbeat) เหมาะกับตอนอัพเกรดฮาร์ดแวร์ทีละเครื่องที่ช่างยืนอยู่
+หน้าเครื่องอยู่แล้ว — เป็นแค่ wrapper รอบ `-Mode fullscan` ที่มีอยู่แล้ว ไม่ใช่กลไกใหม่ (`Install-FullScanShortcut`
+ใน `agent-script-template.ts`) วางที่ `CommonDesktopDirectory` (ทุกคนที่ล็อกอินเครื่องเห็น ไม่ใช่แค่ user
+ตอนติดตั้ง) เครื่องที่ enroll ไปแล้วก่อนหน้าจะได้ shortcut นี้เพิ่มให้เองอัตโนมัติหลัง self-update รับโค้ดใหม่ไป
+(idempotent เช็ค `Test-Path` ก่อนเสมอ) bump `AGENT_CURRENT_VERSION` เป็น `1.7.0` แล้ว (ครอบคลุมทั้ง CPU
+temp ข้อ 1 ที่ลืม bump ตอนแรก + shortcut นี้ด้วย) **ต้อง `npm test` ผ่านแล้วจริง** (เจอเองว่าลืมกฎ ASCII-only
+ของไฟล์นี้ตอนใส่คอมเมนต์ไทยเข้าไปใน template literal ตรงๆ ก่อน แก้แล้ว — ดูคอมเมนต์ยาวหัวไฟล์
+`agent-script-template.ts` ว่าทำไมต้องเป็น ASCII ล้วน)
+
+**ค้างอยู่ ต้องทำต่อก่อนถือว่าจบงาน**:
+- **`npx prisma generate` ติด `EPERM` lock ที่เครื่องนี้มาตลอดทั้งเซสชัน** — น่าจะมาจาก dev server ของอีก
+  session ที่เปิดค้างอยู่บน repo เดียวกัน (เช็ค `ListAgents` ก่อนฆ่า process ใดๆ) ต้องปิดตัวที่ล็อกไฟล์ก่อน
+  แล้วรัน `npm run db:generate` ให้ผ่านสะอาด — ระหว่างนี้ type error ที่อ้างฟิลด์ใหม่ (`cpuTempC`, `ruleKey`,
+  `pmChecklistItemEvent` ฯลฯ) เป็นของหลอกจาก client รุ่นเก่า ไม่ใช่บั๊กจริง (ไล่เทียบกับ schema แล้วทุกจุด)
+- ยังไม่ได้รัน `npm run build`/lint ยืนยันแบบสะอาดหลัง generate ผ่าน
+- ยังไม่ commit — working tree ตอนนี้มีไฟล์ของ session อื่นปนอยู่ด้วย (`repairs/`, `compliance/`,
+  `wipe-method.ts` ฯลฯ) **ห้าม `git add -A` เด็ดขาด** ต้องเลือกเฉพาะไฟล์ของรอบนี้ (ดูรายการข้างบน + ไฟล์ใหม่
+  ใต้ `src/lib/pm-auto-check*`, `src/app/(main)/settings/pm-auto-check/`, `docs/adr/0009-*`,
+  migrations `20260829130000_agent_cpu_temp`/`20260829140000_pm_checklist_auto_check`)
+- ยังไม่มีใครทดสอบ auto-check จริงบนเครื่องที่มี Agent ผูกอยู่แล้วดูว่าเกณฑ์ default (10%/60 วัน) สมเหตุผล
+  ไหม อาจต้องปรับหลังใช้งานจริงสักพัก
+
+---
+
+## Handoff 2569-08-29 (เซสชันคู่ขนาน) — หลักฐานการล้าง/ทำลายข้อมูล (Wipe Evidence) ระดับชิ้นส่วน
+
+> เขียนไว้ให้ session ใหม่ (เครื่องไหนก็ได้) อ่านแล้วรู้ทันทีว่ารอบนี้ทำอะไรไปแล้ว ไม่ต้องไล่ diff เอง
+> เกิดจากคำถามจริง: ส่ง SSD ไปเคลม (ตั๋วซ่อมระดับ Component Ticket ไม่ใช่ asset แยก) แล้วเคลมไม่ผ่าน จะบันทึก
+> "ทำลายข้อมูลแล้ว" ยังไงในเมื่อ SSD ไม่มี asset ID ของตัวเอง — ออกแบบผ่าน `/grill-with-docs` เต็มรูปแบบ
+> ก่อนเขียนโค้ด (ดู `CONTEXT.md` → "Wipe Evidence" / "Wipe Evidence tracking start" สำหรับดีไซน์เต็ม)
+> **⚠️ ยังไม่ commit/push** — ทำงานพร้อมกับอีก session ในโฟลเดอร์เดียวกัน (ดู Handoff ด้านบน) ตอน commit
+> เลือกเฉพาะไฟล์ของรอบนี้ (รายการอยู่ท้ายหัวข้อ) **migration apply เข้า DB production แล้วจริง**
+> (`prisma migrate deploy` รันผ่านแล้ว) แต่ `npx prisma generate` ยังติด `EPERM` lock เดียวกับที่อีก session
+> เจอ (ดูหัวข้อ "ค้างอยู่" ด้านบน) — type error ที่อ้าง `wipeMethod`/`wipeVerifiedByEmail`/`assetComponent`
+> ใน `component-repair.ts`/`report.ts`/`[ticketNo]/page.tsx` ตอนนี้เป็นของหลอกจาก client รุ่นเก่าเช่นกัน
+
+**สิ่งที่มีอยู่แล้วก่อนหน้านี้ (ไม่ใช่ของใหม่)**: `AssetDisposal` (ระดับ Asset ทั้งเครื่อง) บังคับกรอก
+`wipeMethod` อยู่แล้วเวลาปลดระวางคอมพิวเตอร์ (`retireAsset` เช็ค `needsDisposal`) — รอบนี้แค่เติมช่องว่างที่
+**ระดับ Component Ticket** ซึ่งไม่เคยมีทางบันทึกเรื่องนี้ได้เลย
+
+**1) Schema** — เพิ่ม `RepairTicket.wipeMethod`/`wipeVerifiedByEmail` (ใช้ enum `WipeMethod` เดิมร่วมกับ
+`AssetDisposal`) migration `20260829120000_repair_ticket_wipe_evidence`
+
+**2) ค่าคงที่กลางใหม่ 2 ตัวใน `src/lib/wipe-method.ts`** — `DATA_BEARING_COMPONENT_TYPES` (`storage`/`other`
+เท่านั้น — RAM/PSU/เคส/พัดลม ไม่มีอะไรต้องล้าง) และ `WIPE_EVIDENCE_TRACKING_START` (2569-08-29 — วันที่
+field นี้เริ่มมีอยู่จริง ใช้ตัดการนับ coverage ไม่ให้ตัวเลขพองจากข้อมูลเก่าที่ไม่มีทางกรอกได้ตั้งแต่ต้น)
+ทั้ง client/server/report import จากที่นี่ที่เดียว ห้ามประกาศซ้ำที่อื่น
+
+**3) `src/lib/actions/component-repair.ts`** — `returnComponentFromRepair` บังคับ server-side จริง (ไม่พึ่ง
+UI ฝั่งเดียว): ถ้า `outcome=unrepairable` และชิ้นส่วนเป็น storage/other แต่ไม่ส่ง `wipeMethod` มา จะ reject
+— เลียนแบบ gate เดียวกับที่ `retireAsset` ใช้อยู่แล้วสำหรับ AssetDisposal
+
+**4) `src/components/repairs/return-component-dialog.tsx`** — เลือก outcome "เคลมไม่ผ่าน" แล้วเป็นชิ้นส่วน
+storage/other จะโผล่กล่อง "หลักฐานการล้าง/ทำลายข้อมูล" **บังคับเลือกจริง ไม่มี default ล่วงหน้า** (ปิดปุ่ม
+"ยืนยันรับคืน" จนกว่าจะเลือก) ช่อง "ผู้ตรวจสอบยืนยัน" prefill ด้วยอีเมล session ปัจจุบัน (แก้ไขได้) — ต้อง
+เดินสาย prop `componentType`/`operatorEmail` ผ่าน 2 จุดที่เรียก dialog นี้: `component-bom.tsx` (หน้า BOM,
+ดึง `operatorEmail` จาก `getOperator()` ใหม่ที่ `assets/item/[assetId]/page.tsx`) และ `repair-actions.tsx`
+(หน้าใบซ่อม, ดึงจาก `operator` ที่มีอยู่แล้วใน `[ticketNo]/page.tsx`)
+
+**5) หน้ารายละเอียดใบซ่อม (`[ticketNo]/page.tsx`)** — ตั๋วที่ปิดด้วย "เคลมไม่ผ่าน" และมี wipeMethod บันทึกไว้
+จะโชว์แถว "วิธีล้าง/ทำลายข้อมูล" ใน FactGrid พร้อมชื่อผู้ยืนยัน
+
+**6) `/reports/compliance` — Section ใหม่ "Wipe Evidence Coverage"** — แยก 2 การ์ดย่อย (Asset ปลดระวาง /
+ชิ้นส่วนเคลมไม่ผ่าน) แต่ละการ์ดมี % coverage + รายการที่ยังไม่มีหลักฐาน + Export CSV นับเฉพาะตั้งแต่
+`WIPE_EVIDENCE_TRACKING_START` เท่านั้น (ปีงบที่อยู่ก่อนวันนี้ทั้งหมดโชว์ข้อความอธิบายแทนตัวเลข ไม่ใช่ 0%)
+Asset-level coverage เช็คแบบประมาณ (มี `AssetDisposal` ผูกกับ asset นั้นไหม ไม่ได้ผูกเป๊ะทีละ movement —
+เพียงพอเพราะ `retireAsset` บังคับกรอกอยู่แล้ว ตัวเลขที่คาดหวังคือ ~100% เกือบตลอด ยกเว้นทางเลี่ยงนอกแอป)
+**ไม่ได้แตะ PDF export** (`buildComplianceSpec`) — ตกลงกันไว้ว่านอกสโคปรอบนี้ รอสะสมข้อมูลจริงก่อน
+
+**ไฟล์ที่แก้/เพิ่มรอบนี้** (สำหรับตอน commit แยกจากไฟล์ของอีก session):
+`prisma/schema.prisma`, `prisma/migrations/20260829120000_repair_ticket_wipe_evidence/`,
+`src/lib/wipe-method.ts`, `src/lib/actions/component-repair.ts`,
+`src/components/repairs/return-component-dialog.tsx`, `src/components/repairs/repair-actions.tsx`,
+`src/components/assets/component-bom.tsx`, `src/app/(main)/assets/item/[assetId]/page.tsx`,
+`src/app/(main)/repairs/[ticketNo]/page.tsx`, `src/lib/compliance/report.ts`,
+`src/components/compliance/compliance-sections.tsx`, `CONTEXT.md` (Wipe Evidence + tracking-start entries)
+
+**อัปเดต**: `npx prisma generate` ที่ติด `EPERM` ด้านบนหลุดเองแล้ว (dev server ของ session คู่ขนานปิดไป) —
+`npx tsc --noEmit` สะอาดสำหรับทุกไฟล์ในหัวข้อนี้ (error ที่เหลือทั้งหมดเป็นของ `pm-auto-check-sync.ts`
+จากอีก session คนละเรื่องกัน) `npm test` ผ่าน 878/883 เหมือนก่อนแก้ (5 ที่ fail ไม่เกี่ยวกับรอบนี้เลย)
+
+**ค้างอยู่ ต้องทำต่อก่อนถือว่าจบงาน**:
+- ยังไม่ commit (ดูรายชื่อไฟล์ด้านบน)
+- ตัวเลข coverage section 4 ยังไม่เคยเห็นข้อมูลจริงเลย (field เพิ่งเปิดใช้วันนี้) — รอสะสมข้อมูลสักพักค่อย
+  ทวนว่า UI/เกณฑ์เหมาะสมไหม
+
+---
+
+## Handoff 2569-08-29 (ต่อจากหัวข้อ Wipe Evidence) — ราคาอะไหล่ในตั๋วซ่อม + แยกค่าประมาณการ/ค่าใช้จ่ายจริง
+
+> คุยออกแบบผ่าน `/grill-with-docs` เต็มรูปแบบก่อนเขียนโค้ด (ดู `CONTEXT.md` → "Estimated Cost vs Actual
+> Cost" / "Parts Cost") จุดเริ่มต้น: ผู้ใช้ถามว่าโมดูลสต็อกอะไหล่ (`/stock`) ↔ งานซ่อม (`/repairs`)
+> เชื่อมกันโอเคไหม — เจอว่า `RepairTicket.cost` เป็น field เดียวใช้ซ้ำ 2 ช่วงเวลา (เขียนตอนเปิดใบเป็น
+> "ประมาณการ" แล้วถูกเขียนทับอีกทีตอนปิดใบ — ถ้าปิดใบไม่แก้เลข ค่าประมาณการเดิมจะค้างเป็น "ค่าจริง" ที่ไม่
+> ตรงความจริง) และราคาอะไหล่ไม่เคยรวมเข้าค่าซ่อมเลยแม้จะเบิกอะไหล่ผ่านตั๋วนั้นจริง
+> **migration apply เข้า DB production แล้วจริง**, `npx tsc --noEmit` + `npm test` ผ่านสะอาดแล้ว
+> **ยังไม่ commit**
+
+**1) Schema** — เพิ่ม `RepairTicket.estimatedCost` (migration `20260829160000_repair_ticket_estimated_cost`,
+มี data backfill: ตั๋วที่ยังไม่ปิดตอน migrate ย้ายค่า `cost` เดิมไป `estimatedCost` แล้วเคลียร์ `cost`)
+`cost` เปลี่ยนความหมายเหลืออย่างเดียว = **ค่าใช้จ่ายจริง** เขียนได้แค่ตอนปิดงาน (`closeRepair`/
+`returnComponentFromRepair`) เท่านั้น — `estimatedCost` เขียนได้แค่ตอนเปิดใบ (`openRepair`) และแก้ไขได้
+ระหว่างใบยังเปิดอยู่ (`updateRepair`) ดู CONTEXT.md "Estimated Cost vs Actual Cost" สำหรับกติกาเต็ม
+
+**2) `src/lib/repair-parts-cost.ts` (ไฟล์ใหม่ ไม่ใช่ "use server")** — `sumPartsCost()` รวมค่าอะไหล่ที่เบิก
+เข้าตั๋วซ่อมจาก `StockTransaction.unitPrice × quantity` เป็นค่าเริ่มต้นของ "ค่าใช้จ่ายจริง" ตอนปิดงาน
+(`input.cost ?? sumPartsCost(...)`) **ต้องแยกไฟล์ไม่ใช่ export ตรงจาก `repairs.ts`** — เจอจริงจาก
+`ui-conventions.test.ts` ว่า export แบบไม่มี guard ในไฟล์ "use server" กลายเป็น RPC endpoint ที่เบราว์เซอร์
+เรียกตรงได้เลย (ไม่มี auth) ต้องย้ายมาเป็น library helper ธรรมดารับ Prisma client ที่ authorize มาแล้วแทน
+
+**3) `src/lib/actions/stock.ts`** — `moveStock` snapshot `unitPrice` ตอน `txnType=issue` ด้วยแล้ว (เดิม
+snapshot เฉพาะ `receive`) ใช้ราคาปัจจุบันของ `StockItem.unitPrice` ณ วินาทีที่เบิกจริง ติดกับรายการนั้น
+ตลอดไป — กันตัวเลขค่าซ่อมย้อนหลังเพี้ยนถ้าราคาสต็อกเปลี่ยนไปหลังเบิก (ราคาต่างกันไปตามล็อต/รอบซื้อ)
+
+**4) `src/lib/actions/lookups.ts`** — `searchStockItems` เพิ่ม `unitPrice` ในผลลัพธ์ + กรองเฉพาะหมวด
+"อะไหล่" (16) เป็นค่าเริ่มต้น (`SPARE_PARTS_CATEGORY_CODE`) รับ `{ allCategories: true }` เพื่อค้นข้ามหมวด
+— query ว่างคืนรายการแรกๆ ได้เลย (ของเดิมรองรับอยู่แล้ว ไม่ต้องแก้ฝั่ง server เพิ่ม)
+
+**5) `src/components/repairs/repair-parts-card.tsx`** — เขียนใหม่ทั้ง `PartPicker`: เปิดมาเห็นรายการหมวด
+"อะไหล่" ทันที (ไม่ต้องพิมพ์ค้นหาก่อนเหมือนเดิมที่บังคับ ≥2 ตัวอักษร) มีปุ่ม "ค้นหาทุกหมวด" แยกให้กดเอง
+(ไม่ขยายอัตโนมัติ กันเบิกผิดของแบบไม่รู้ตัว) โชว์ราคา/หน่วยตอนเลือก + ยอดรวมต่อรายการ + "รวมค่าอะไหล่ทั้งหมด"
+ท้ายแท็บ (ตัวเลขเดียวกับที่ `sumPartsCost` ใช้ default ตอนปิดตั๋ว)
+
+**6) `src/components/repairs/repair-actions.tsx` + `repair-edit-dialog.tsx`** — แยกช่องกรอกชัดเจน:
+"ค่าประมาณการ" (แก้ได้เสมอผ่าน `updateRepair`) vs "ค่าใช้จ่ายจริง" (แก้ได้เฉพาะตอนใบปิดแล้ว — เผื่อกรณีได้
+ใบเสร็จจริงมาทีหลังแล้วตัวเลขต่างจากตอนปิดงาน) กล่องปิดงานพรีฟิลด้วยผลรวมอะไหล่ (`partsTotal` ส่งมาจาก
+`[ticketNo]/page.tsx` ที่คำนวณจาก `ticket.stockTransactions` ที่ query มาอยู่แล้ว) พร้อมโชว์เทียบกับ
+ค่าประมาณการเดิมให้ดู
+
+**7) จุดอ่านค่าที่ต้องตามแก้ให้ตรงความหมายใหม่ (audit เจอ ~15 จุด แก้ครบแล้ว)** — เกณฑ์อนุมัติวงเงิน
+(`repairs/page.tsx`, `repair-active-table.tsx`, `[ticketNo]/page.tsx`) อ่าน `estimatedCost` ตอนตั๋วยังเปิด
+อยู่แทน `cost` เดิม ส่วนรายงานรวมค่าใช้จ่ายทั้งหมด (`vendor-scorecard.ts`, `reports/executive`,
+`reports/showback`, `asset-repair-cost.ts`) **ไม่ต้องแก้เลยสักจุด** — เพราะ `cost` เป็น null โดยธรรมชาติ
+ตอนตั๋วยังเปิดอยู่แล้ว (`_sum`/`reduce` ข้าม null ให้เองอยู่แล้ว) ผลคือรายงานนับเฉพาะค่าใช้จ่ายจริงจากตั๋วที่
+ปิดแล้วเท่านั้นโดยอัตโนมัติ ตรงกับที่ตกลงกันไว้ว่า "งานที่ยังไม่เสร็จนับเป็น 0 ในรายงาน ไม่ใช่ประมาณการ"
+
+**ไฟล์ที่แก้/เพิ่มรอบนี้**: `prisma/schema.prisma`,
+`prisma/migrations/20260829160000_repair_ticket_estimated_cost/`, `src/lib/repair-parts-cost.ts` (ใหม่),
+`src/lib/actions/repairs.ts`, `src/lib/actions/component-repair.ts`, `src/lib/actions/stock.ts`,
+`src/lib/actions/lookups.ts`, `src/lib/actions/repair-requests.ts`,
+`src/components/repairs/repair-parts-card.tsx`, `src/components/repairs/repair-actions.tsx`,
+`src/components/repairs/repair-edit-dialog.tsx`, `src/components/repairs/repair-active-table.tsx`,
+`src/components/repairs/repair-detail-dialog.tsx`, `src/components/repairs/repair-timeline.tsx`,
+`src/components/repairs/open-repair-dialog.tsx`,
+`src/app/(main)/repairs/requests/request-detail-panel.tsx`, `src/app/(main)/repairs/page.tsx`,
+`src/app/(main)/repairs/[ticketNo]/page.tsx`, `src/app/(main)/repairs/[ticketNo]/print/page.tsx`,
+`src/app/(main)/assets/item/[assetId]/page.tsx`, `src/lib/export/report-specs.test.ts` (แก้ mock ให้ตรง
+type ใหม่ของ `ComplianceReport` จากรอบ Wipe Evidence), `CONTEXT.md` (Estimated Cost vs Actual Cost + Parts Cost)
+
+**ค้างอยู่**:
+- ยังไม่ commit (พร้อมกับหัวข้อ Wipe Evidence ด้านบน — คนละไฟล์กัน เลือกให้ครบตามรายชื่อ 2 หัวข้อนี้)
+- ยังไม่มีใครทดสอบ flow จริงบนเว็บ (พิมพ์เบิกอะไหล่ → ปิดตั๋ว → เช็คว่าเลขที่ auto-fill ตรงตามคาด)
+
+---
+
 ## Tech Stack
 
 | Layer | Tool | หมายเหตุ |

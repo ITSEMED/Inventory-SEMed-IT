@@ -27,12 +27,44 @@ manual" *per type*, though different types on the same machine can be in differe
 manual, RAM BOM-tracked). "Monitor" is excluded — see the Floor-plan section's note distinguishing it
 from `monitorInfo`.
 _Avoid_: assuming this field is always freely editable — check whether BOM tracks that type first.
-**Future integration, deliberately out of scope for now**: the telemetry Agent (`AgentDevice` /
-`AgentDeviceRamModule` etc., see `docs/adr` once written for that module) already collects per-stick
-RAM detail (slot, capacity, speed, manufacturer, part number, serial) that isn't wired into BOM or
-this field at all yet — a natural future source that could populate BOM more completely than manual
-entry (a full scan sees every stick at once, sidestepping the partial-entry risk the Reconciliation
-Gate exists for). Being designed in a separate session; do not assume it exists yet.
+**Telemetry Agent auto-sync (live, not future work)**: `syncBomFromAgent`
+(`src/lib/agent-computers/asset-link.ts`) already feeds BOM from the Agent's full-scan RAM/Storage/
+GPU/CPU detail, additive-only (matches RAM/Storage by exact serial; creates a new BOM row on no
+match, never auto-removes or auto-merges — a human always decides to retire a row). Runs on every
+full scan and right after an Asset is linked to an AgentDevice. Known gotcha: `Win32_PhysicalMemory`
+serials frequently don't match the serial printed on the stick's sticker, so a manually-entered BOM
+row and the Agent-detected row for the same physical stick can fail to match and both stay active —
+resolve by keeping the Agent-created row (its serial will keep matching future scans) and retiring
+the manual one, not the other way around.
+
+**Maintenance Visit** vs **PM (internal)** — two distinct concepts, both translate loosely to
+"maintenance" in English but must not be conflated:
+- **Maintenance Visit** (`MaintenanceVisit`): an on-site repair/service visit by an **external
+  vendor technician** — tracks parts cost + labor cost, feeds TCO and risk-score/replacement
+  recommendations. No checklist.
+- **PM** (`PmSchedule` / `PmChecklistItem`, `src/app/(main)/pm/`): **internal**, IT-staff-performed
+  routine preventive maintenance done on a schedule, using a per-device-type checklist (e.g.
+  "ตรวจสอบพื้นที่ Disk", "อัพเดท Windows" for computers). No external vendor cost.
+_Avoid_: "PM" or "maintenance" alone when either could be meant — name the specific model.
+
+**Agent (`AgentDevice`)**: a continuous fleet-telemetry system, not a once-a-year PM tool — its
+scheduled task heartbeats every ~20min and full-scans daily, year-round, independent of any PM
+round (feeds warranty/EDR/offline alerts, BOM auto-sync, and — see **PM Auto-Check Rule** below —
+PM checklists). Annual PM is one *consumer* of this ongoing telemetry, not its reason for being.
+
+**PM Auto-Check Rule** _(designed 2569-08-29, not yet implemented)_:
+A `PmChecklistItem` may carry a stable `ruleKey` (e.g. `disk_free_space`) distinct from its
+Thai display label, binding it to a threshold an admin sets on a settings page — scoped per PM
+device type (computer vs server can have different thresholds for the same rule) from the start.
+When the Asset has current Agent data, the item auto-ticks against that threshold; a technician can
+always override (tick/untick) regardless, and an auto-tick vs. a human override are logged as
+distinct events for audit. No Agent data (unlinked Asset, or stale/no recent full scan) → the item
+is plain manual, no special warning. Checklist items with no Agent-observable signal (e.g.
+"ทำความสะอาดเครื่อง", "สำรองข้อมูล") keep `ruleKey = null` and stay manual forever.
+Confirmed rule mapping for the `computer`/`server` checklists: disk free space (`disk_free_space`),
+days since last Windows patch (`os_patch_age`), disk SMART/RAM/CPU-temp health (`hardware_health`),
+EDR installed (`edr_installed`). "อัพเดท Software" is re-scoped to "ไม่มีซอฟต์แวร์ต้องห้าม" (no
+blacklisted software installed) since Agent has no signal for "is this software up to date."
 
 **BOM Reconciliation Gate**:
 A one-time confirmation shown only when adding the *first* active BOM component of a given type to an
@@ -101,6 +133,27 @@ Resolution (`replaced`/`repaired` stored here too); that overload is retired goi
 tickets may still carry those legacy values — harmless, not migrated (see the same “legacy values
 stay put” rule as **Branch Location**).
 
+**Estimated Cost** vs **Actual Cost** (Repair Ticket):
+Two distinct figures across a Repair Ticket's life, not one field reused. Estimated Cost is set once
+at open time — a rough guess, purely informational, never counted in any spend report. Actual Cost
+is set only at return time (whole-Asset via `closeRepair`, Component Ticket via
+`returnComponentFromRepair`) and defaults to the sum of Parts Cost already issued against the ticket
+(see below) — a technician can add labor/service on top before confirming, but the number is never
+silently inherited from the estimate. A ticket that's still open has no Actual Cost at all — not
+zero, *absent* — because the real cost isn't known yet.
+_Avoid_: reading a ticket's cost without knowing which of the two you mean — a still-open ticket only
+has the estimate; a returned one only has the actual (the estimate isn't kept once it's served its
+purpose). Any report totaling repair spend counts Actual Cost only, and only for returned tickets —
+an open ticket contributes nothing to a spend total yet, however large its estimate.
+
+**Parts Cost** (Repair Ticket):
+The value of stock items issued against a Repair Ticket (from the "อะไหล่" tab) — the unit price is
+captured at the moment of issue, not looked up live, because stock unit prices drift lot to lot and a
+ticket's parts cost must stay pinned to what was true the day it was drawn. Feeds Actual Cost's
+default (see above) but never Estimated Cost, since parts aren't drawn yet when a ticket is opened.
+_Avoid_: assuming a stock item's "price" is one stable number — it's a snapshot per issuance, not a
+live lookup of the item's current price.
+
 **Repair Request**:
 A problem report submitted through the public intake form, numbered `RQ-YYYYMMDD-####`. It is *not* a Repair Ticket; a staff member may convert one into a Repair Ticket.
 _Avoid_: Ticket, Complaint.
@@ -121,6 +174,31 @@ e.g. the dead part was already swapped out via a separate ticket, and this ticke
 sending *that* dead part back to a vendor for a refund/RMA. `machineGoesToo` is forced `false` (nothing
 is attached to an asset anymore), and returning this kind of ticket never touches the BOM — Resolution
 is recorded purely as history on the ticket, regardless of which value is picked.
+
+**Wipe Evidence**:
+The record of how data was sanitized before an Asset or a BOM component permanently leaves service —
+method (`clear | purge | destroy | na`, NIST 800-88 vocabulary) plus who verified it was actually
+done. One concept, two attachment points using the same vocabulary: at Asset level it's
+`AssetDisposal`, created when an Asset is retired (mandatory whenever the Asset is a computer); at
+Component level it's fields directly on the Repair Ticket, set only when a Component Ticket's
+Resolution is `unrepairable` (the component is permanently gone, nothing to reconcile in the BOM)
+*and* the component's type is data-bearing (`storage` or `other` — RAM/PSU/case/cooler/etc. never
+held data, so recording this for them is pure friction). Mandatory, not optional, whenever it
+applies — enforced both in the UI (submit is blocked with no pre-selected method) and server-side
+(mirrors the same gate `retireAsset` already applies for computer disposal), because this feeds
+`/reports/compliance`'s coverage numbers and an unenforceable field makes those numbers meaningless.
+Mirrors how **Resolution** is one shared vocabulary used at both levels (see above) — same
+relationship, applied to a different question.
+_Avoid_: treating the Asset-level and Component-level records as unrelated just because they live on
+different tables — they answer the same question at a different scope. _Avoid_ also: assuming it
+applies to every Component Ticket outcome or every component type — see the two gates above.
+
+**Wipe Evidence tracking start (2569-08-29)**:
+The fields backing Component-level Wipe Evidence didn't exist before this date — any Component
+Ticket closed `unrepairable` earlier structurally cannot have them filled in, which is not the same
+thing as "incomplete." `/reports/compliance`'s coverage section counts only from this date forward
+for exactly this reason; counting the full fiscal year would make every prior year look like a
+compliance failure that was never actually possible to avoid.
 
 **Loaner** *(not implemented — 2569-08-25 finding, ITAM-standard gap)*:
 A spare device temporarily issued to an employee while their primary Asset is out for repair/claim, so
