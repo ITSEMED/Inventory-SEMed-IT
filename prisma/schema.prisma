@@ -461,6 +461,7 @@ model AssetCategory {
   procurementItems    ProcurementRequestItem[] @relation("CategoryProcItems")
   customFields        CategoryCustomField[]
   fieldDefs           CategoryFieldDef[]
+  stockCountSessions  StockCountSession[]
 
   @@map("asset_categories")
 }
@@ -2622,6 +2623,7 @@ model StockItem {
   alerts              AlertNotification[]
   procurementRequests ProcurementRequest[]
   procurementItems    ProcurementRequestItem[] @relation("StockItemProcItems")
+  stockCountLines     StockCountLine[]
 
   @@index([categoryId])
   @@index([siteId])
@@ -2675,6 +2677,7 @@ model StockTransaction {
   site         Site?         @relation(fields: [siteId], references: [id])
   vendor       Vendor?       @relation(fields: [vendorId], references: [id])
   repairTicket RepairTicket? @relation(fields: [repairTicketId], references: [id], onDelete: SetNull)
+  stockCountLine StockCountLine?
 
   @@index([stockItemId])
   @@index([txnDate])
@@ -2682,6 +2685,57 @@ model StockTransaction {
   @@index([repairTicketId])
   @@index([procurementRequestItemId])
   @@map("stock_transactions")
+}
+
+enum StockCountStatus {
+  open
+  closed
+}
+
+model StockCountSession {
+  id            Int              @id @default(autoincrement())
+  categoryId    Int              @map("category_id")
+  status        StockCountStatus @default(open)
+  openedByEmail String?          @map("opened_by_email")
+  openedAt      DateTime         @default(now()) @map("opened_at")
+  closedByEmail String?          @map("closed_by_email")
+  closedAt      DateTime?        @map("closed_at")
+  notes         String?
+
+  category AssetCategory   @relation(fields: [categoryId], references: [id])
+  lines    StockCountLine[]
+
+  @@index([categoryId])
+  @@index([status])
+  @@map("stock_count_sessions")
+}
+
+/// 1 แถวต่อ "การนับ 1 ครั้ง" ต่อ 1 StockItem — append-only เหมือน StocktakeScan
+/// เพื่อสืบย้อนได้ว่านับกี่ครั้ง ใครนับ เวลาไหน (นับซ้ำในรอบเดียวกันไม่ทับของเก่า)
+model StockCountLine {
+  id             Int      @id @default(autoincrement())
+  sessionId      Int      @map("session_id")
+  stockItemId    Int      @map("stock_item_id")
+  systemOnHand   Int      @map("system_on_hand")
+  countedQty     Int      @map("counted_qty")
+  method         String   @db.VarChar(10) // "scan" | "list"
+  countedByEmail String?  @map("counted_by_email")
+  countedAt      DateTime @default(now()) @map("counted_at")
+
+  /// เช็คยอดระบบ "สด" อีกครั้งตอนกดยืนยัน ไม่ใช้ systemOnHand ที่ snapshot ไว้ตอนนับ
+  confirmed        Boolean   @default(false)
+  confirmedByEmail String?   @map("confirmed_by_email")
+  confirmedAt      DateTime? @map("confirmed_at")
+  /// transaction (type=adjust) ที่เกิดจากการยืนยันแถวนี้ — null ถ้ายอดตรงอยู่แล้วไม่ต้องปรับ
+  adjustTxnId Int? @unique @map("adjust_txn_id")
+
+  session   StockCountSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  stockItem StockItem         @relation(fields: [stockItemId], references: [id])
+  adjustTxn StockTransaction? @relation(fields: [adjustTxnId], references: [id], onDelete: SetNull)
+
+  @@index([sessionId])
+  @@index([stockItemId])
+  @@map("stock_count_lines")
 }
 
 // ── แปลนอาคาร (Network Floor Plan) ─────────────────────────────

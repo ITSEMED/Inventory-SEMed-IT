@@ -31,7 +31,7 @@ type Cat = { id: number; label: string };
 
 const PICKER_INPUT = "h-10 w-full rounded-lg border border-border bg-card/60 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary/40 focus:outline-none focus:ring-2 focus:ring-primary/15";
 
-export function ItemRowsEditor({ value, onChange, stockItems, categories = [], showCategory = false, showOldAsset = true, showOnHand = false, maxRows = 20, employeeId = null }: {
+export function ItemRowsEditor({ value, onChange, stockItems, categories = [], showCategory = false, showOldAsset = true, showOnHand = false, disallowOutOfStock = false, maxRows = 20, employeeId = null }: {
   value: ProcItemDraft[];
   onChange: (v: ProcItemDraft[]) => void;
   stockItems: PickItem[];
@@ -41,6 +41,8 @@ export function ItemRowsEditor({ value, onChange, stockItems, categories = [], s
   showOldAsset?: boolean;
   /** แสดงยอดคงเหลือจริงในรายการคลัง (เฉพาะฝั่ง IT — public โชว์แค่ "หมด") */
   showOnHand?: boolean;
+  /** ปิดไม่ให้กดเลือกของหมด (public form) — ฝั่ง IT ยังเลือกได้ตามเดิมเพื่อสั่งจัดหาล่วงหน้า */
+  disallowOutOfStock?: boolean;
   maxRows?: number;
   /** พนักงานผู้ขอ (ถ้ารู้แล้ว) — ส่งต่อให้ OldAssetPicker เสนออุปกรณ์ที่ถือครองอยู่เป็นตัวเลือกหลัก */
   employeeId?: number | null;
@@ -65,7 +67,7 @@ export function ItemRowsEditor({ value, onChange, stockItems, categories = [], s
               const picked = v.stockItemId != null ? stockItems.find((s) => s.id === v.stockItemId) : null;
               patch(i, { pick: v, categoryId: picked?.categoryId != null ? String(picked.categoryId) : row.categoryId });
             }}
-            showOnHand={showOnHand} inputClassName={PICKER_INPUT} />
+            showOnHand={showOnHand} disallowOutOfStock={disallowOutOfStock} inputClassName={PICKER_INPUT} />
 
           {/* จำนวน / ประเภท / หมวด */}
           <div className={cn("grid gap-2", showCategory ? "grid-cols-[5rem_minmax(0,1fr)_minmax(0,1fr)]" : "grid-cols-[5rem_minmax(0,1fr)]")}>

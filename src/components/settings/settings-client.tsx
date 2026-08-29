@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import Link from "next/link";
-import { Merge, Plus, Pencil, Trash2, ShieldCheck, DatabaseBackup, MapPin, MonitorSmartphone, ScrollText, UserCog, HardDrive, Ticket, Coins, Umbrella, FileSpreadsheet, QrCode, KeyRound, Building2, PackageSearch, Crown, Bot } from "lucide-react";
+import { Merge, Plus, Pencil, Trash2, ShieldCheck, DatabaseBackup, MapPin, MonitorSmartphone, ScrollText, UserCog, HardDrive, Ticket, Coins, Umbrella, FileSpreadsheet, QrCode, KeyRound, Building2, PackageSearch, Crown } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -285,7 +285,22 @@ export function SettingsClient({ role, users, employees, departments, categories
       {tab === "users" && (isAdmin
         ? <div className="space-y-3"><BackfillBar /><PeopleDirectory kind="user" people={users.map(userToPerson)} departments={deptOpts} jobTitles={positionNames} /></div>
         : <p className="p-4 text-sm text-muted-foreground">เฉพาะผู้ดูแลระบบเท่านั้นที่จัดการผู้ใช้ได้</p>)}
-      {tab === "emp" && <PeopleDirectory kind="employee" people={employees.map(empToPerson)} departments={deptOpts} jobTitles={positionNames} />}
+      {tab === "emp" && (
+        <div className="space-y-3">
+          <Card className="flex flex-wrap items-center justify-between gap-3 p-3.5">
+            <p className="flex items-center gap-2 text-xs text-muted-foreground">
+              <LayoutDashboard className="h-4 w-4 text-primary" />
+              สรุปจำนวนพนักงานแยกตามแผนก พร้อมรายชื่อทั้งหมดในแต่ละแผนก
+            </p>
+            <Link href="/settings/employees/dashboard">
+              <Button size="sm" variant="secondary" className="shrink-0 gap-1">
+                <LayoutDashboard className="h-4 w-4" /> ภาพรวมตามแผนก
+              </Button>
+            </Link>
+          </Card>
+          <PeopleDirectory kind="employee" people={employees.map(empToPerson)} departments={deptOpts} jobTitles={positionNames} />
+        </div>
+      )}
       {tab === "dept" && <MergeTab items={departments} />}
       {tab === "position" && <PositionTab positions={positions} />}
       {tab === "kbcat" && isAdmin && <KbCategoryTab categories={kbCategories} />}
@@ -314,12 +329,28 @@ function BackfillBar() {
   );
 }
 
-const SYSTEM_LINKS: { href: string; label: string; desc: string; icon: typeof ShieldCheck; external?: boolean }[] = [
-  { href: "/settings/permissions", label: "สิทธิ์การใช้งาน", desc: "กำหนดว่าแต่ละบทบาททำอะไรได้", icon: ShieldCheck },
-  { href: "/settings/access-approval", label: "สายอนุมัติสิทธิ์ใช้งานระบบ", desc: "ลำดับผู้อนุมัติ · ระบบที่ขอได้ · เช็คลิสต์งาน IT (FM-IT-01/10)", icon: KeyRound },
-  { href: "/settings/ticket-system", label: "ตั้งค่าระบบ Ticket", desc: "SLA · ไฟล์แนบ · การแจ้งเตือน · ป้ายสถานะ", icon: Ticket },
+// จัดกลุ่ม 13 รายการ (เดิม flat grid เดียว สแกนยากขึ้นเรื่อยๆ ตอนเพิ่มลิงก์ใหม่ — ดูรีวิว UX 2569-08-28)
+// ห้ามเปลี่ยนเป็น tab ย่อยซ้อนอีกชั้น แค่หัวข้อกลุ่ม (section heading) พอ ไม่งั้นลึกเกินจำเป็น
+type SystemLinkCategory = "security" | "ticket" | "notify" | "data" | "asset" | "people";
+
+const SYSTEM_CATEGORY_LABEL: Record<SystemLinkCategory, string> = {
+  security: "ความปลอดภัยและสิทธิ์",
+  ticket: "Ticket และบริการ IT",
+  notify: "การแจ้งเตือนและเชื่อมต่อ",
+  data: "ข้อมูลและการสำรอง",
+  asset: "ทรัพย์สินและสาขา",
+  people: "บุคคล",
+};
+
+const SYSTEM_LINKS: { href: string; label: string; desc: string; icon: typeof ShieldCheck; category: SystemLinkCategory; external?: boolean }[] = [
+  { href: "/settings/permissions", label: "สิทธิ์การใช้งาน", desc: "กำหนดว่าแต่ละบทบาททำอะไรได้", icon: ShieldCheck, category: "security" },
+  { href: "/settings/access-approval", label: "สายอนุมัติสิทธิ์ใช้งานระบบ", desc: "ลำดับผู้อนุมัติ · ระบบที่ขอได้ · เช็คลิสต์งาน IT (FM-IT-01/10)", icon: KeyRound, category: "security" },
+  { href: "/sessions", label: "การจัดการเซสชัน", desc: "ดู/เตะเซสชันผู้ใช้", icon: MonitorSmartphone, category: "security" },
+  { href: "/logs", label: "บันทึกการใช้งาน (Log)", desc: "ประวัติการกระทำทั้งระบบ", icon: ScrollText, category: "security" },
+
+  { href: "/settings/ticket-system", label: "ตั้งค่าระบบ Ticket", desc: "SLA · ไฟล์แนบ · การแจ้งเตือน · ป้ายสถานะ", icon: Ticket, category: "ticket" },
   // ย้ายมาจากเมนูข้าง (กลุ่ม "Ticket Support") ตอนยุบเมนู — เป็นหน้าตั้งค่า ไม่ใช่หน้าทำงานประจำวัน
-  { href: "/settings/ticket-form", label: "ตั้งค่าฟอร์ม Ticket", desc: "ฟิลด์ที่ผู้แจ้งต้องกรอกในฟอร์มแจ้งปัญหา", icon: Ticket },
+  { href: "/settings/ticket-form", label: "ตั้งค่าฟอร์ม Ticket", desc: "ฟิลด์ที่ผู้แจ้งต้องกรอกในฟอร์มแจ้งปัญหา", icon: Ticket, category: "ticket" },
   // ย้ายมาจากเมนูข้าง (กลุ่ม "ภาพรวม") — เป็นหน้า public สำหรับติด QR ไม่ใช่เมนูใช้งานประจำวัน · เปิดแท็บ
   // ใหม่ (external) เพราะเป็นหน้าคนละบริบท (สาธารณะ ไม่ต้องล็อกอิน) กับแดชบอร์ดที่กำลังดูอยู่ (2569-08-28)
   { href: "/service", label: "SEMed IT Services (QR)", desc: "หน้ารวมบริการ IT สำหรับติด QR ให้พนักงานสแกน", icon: QrCode, external: true },
@@ -330,30 +361,44 @@ const SYSTEM_LINKS: { href: string; label: string; desc: string; icon: typeof Sh
   { href: "/logs", label: "บันทึกการใช้งาน (Log)", desc: "ประวัติการกระทำทั้งระบบ", icon: ScrollText },
   { href: "/settings/storage", label: "พื้นที่จัดเก็บไฟล์", desc: "การใช้พื้นที่ media + backup (โควตา 1 GB)", icon: HardDrive },
   { href: "/settings/lifecycle", label: "อายุใช้งานอุปกรณ์", desc: "กำหนดอายุใช้งานมาตรฐาน (ปี) ต่อหมวด สำหรับคำนวณค่าเสื่อม", icon: Coins },
-  { href: "/settings/pm-auto-check", label: "เกณฑ์ auto-check งาน PM", desc: "ให้ Agent ติ๊กเช็คลิสต์ PM ให้อัตโนมัติจากข้อมูลเครื่องจริง (ดิสก์เหลือ/แพตช์/EDR/สุขภาพฮาร์ดแวร์)", icon: Bot },
   { href: "/settings/leave-quota", label: "โควตาวันลา", desc: "กำหนดจำนวนวันลามาตรฐานต่อปี ต่อประเภท สำหรับ IT Performance Board", icon: Umbrella },
   { href: "/settings/bulk-import", label: "ส่งออก/นำเข้าอุปกรณ์+พนักงาน", desc: "ส่งออกเป็น Excel แก้ไขนอกระบบ แล้วนำเข้ากลับเป็นการอัปเดตของเดิม", icon: FileSpreadsheet },
 ];
 
 function SystemTab() {
   return (
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-      {SYSTEM_LINKS.map((l) => (
-        <Link
-          key={l.href}
-          href={l.href}
-          {...(l.external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
-          className="surface surface-interactive group flex items-start gap-3 rounded-2xl p-4"
-        >
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-primary/30 bg-gradient-to-br from-primary/25 to-violet/5 text-primary shadow-[0_0_16px_-4px_hsl(var(--primary)/0.5)]">
-            <l.icon className="h-5 w-5" />
+    <div className="space-y-6">
+      {SYSTEM_CATEGORY_ORDER.map((cat) => {
+        const links = SYSTEM_LINKS.filter((l) => l.category === cat);
+        if (links.length === 0) return null;
+        return (
+          <div key={cat} className="space-y-3">
+            <h3 className="section-title font-manrope text-sm font-semibold uppercase tracking-wider text-foreground/90">{SYSTEM_CATEGORY_LABEL[cat]}</h3>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {links.map((l) => (
+                <Link
+                  key={l.href}
+                  href={l.href}
+                  {...(l.external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+                  className="surface surface-interactive group flex items-start gap-3 rounded-2xl p-4"
+                >
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-primary/30 bg-gradient-to-br from-primary/25 to-violet/5 text-primary shadow-[0_0_16px_-4px_hsl(var(--primary)/0.5)]">
+                    <l.icon className="h-5 w-5" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="flex items-center gap-1.5 text-sm font-semibold text-foreground group-hover:text-primary">
+                      <span className="truncate">{l.label}</span>
+                      {/* เปิดแท็บใหม่ต้องเตือนก่อนคลิก ไม่ใช่ให้ผู้ใช้เจอเซอร์ไพรส์หลังคลิกไปแล้ว */}
+                      {l.external && <ExternalLink className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-label="เปิดแท็บใหม่" />}
+                    </p>
+                    <p className="mt-0.5 text-xs text-muted-foreground">{l.desc}</p>
+                  </div>
+                </Link>
+              ))}
+            </div>
           </div>
-          <div className="min-w-0">
-            <p className="text-sm font-semibold text-foreground group-hover:text-primary">{l.label}</p>
-            <p className="mt-0.5 text-xs text-muted-foreground">{l.desc}</p>
-          </div>
-        </Link>
-      ))}
+        );
+      })}
     </div>
   );
 }

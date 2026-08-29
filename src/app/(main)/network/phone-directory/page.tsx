@@ -2,11 +2,10 @@ export const dynamic = "force-dynamic";
 
 import { prisma } from "@/lib/prisma";
 import { PageShell } from "@/components/layout/page-shell";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { PhoneDirectoryTable, type PhoneEntry } from "./phone-directory-table";
 import { SimSection, type SimRow } from "./sim-section";
 import { listUnlinkedSimAssets } from "@/lib/actions/sim";
-
-const SIM_PAGE_SIZE = 20;
 
 /** เบอร์ตั้งโต๊ะ/เบอร์ลอยอื่นๆ — ไม่รวมมือถือ/ซิมเราเตอร์อีกต่อไป (ย้ายไปโมเดล Sim แล้ว ดู sim-section.tsx) */
 async function getOtherPhoneEntries(): Promise<PhoneEntry[]> {
@@ -59,41 +58,21 @@ function toSimRow(s: {
   };
 }
 
-export default async function PhoneDirectoryPage({ searchParams }: { searchParams: Promise<{ simPage?: string; simQ?: string }> }) {
-  const sp = await searchParams;
-  const simPage = Math.max(1, Number(sp.simPage) || 1);
-  const simQ = (sp.simQ ?? "").trim();
-
-  const simWhere = {
-    deletedAt: null,
-    ...(simQ
-      ? {
-          OR: [
-            { phoneNumber: { contains: simQ, mode: "insensitive" as const } },
-            { packageName: { contains: simQ, mode: "insensitive" as const } },
-            { carrier: { contains: simQ, mode: "insensitive" as const } },
-            { holderEmployee: { fullName: { contains: simQ, mode: "insensitive" as const } } },
-            { asset: { assetId: { contains: simQ, mode: "insensitive" as const } } },
-            { asset: { deviceName: { contains: simQ, mode: "insensitive" as const } } },
-          ],
-        }
-      : {}),
-  };
-
+export default async function PhoneDirectoryPage() {
+  // เดิม sim query แบ่งหน้า/ค้นหาฝั่งเซิร์ฟเวอร์เอง (simPage/simQ ผ่าน URL) เพราะตารางเขียนมือไม่มี
+  // ค้นหา/แบ่งหน้าในตัว — ย้ายมาใช้ <DataTable> แล้ว (2569-08-28 ผู้ใช้แจ้งว่าเลือกคอลัมน์เองไม่ได้)
+  // ได้ค้นหา/แบ่งหน้า/เลือกคอลัมน์ฝั่ง client มาแทน เลยโหลดทั้งหมดมาครั้งเดียวเหมือนตารางเบอร์ตั้งโต๊ะ
   const in30 = new Date(); in30.setDate(in30.getDate() + 30);
 
-  const [entries, departments, sites, simRowsRaw, simTotal, expiringCount, simAssetOptionsRaw] = await Promise.all([
+  const [entries, departments, sites, simRowsRaw, expiringCount, simAssetOptionsRaw] = await Promise.all([
     getOtherPhoneEntries(),
     prisma.department.findMany({ where: { deletedAt: null }, select: { id: true, code: true, name: true }, orderBy: { name: "asc" } }),
     prisma.site.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
     prisma.sim.findMany({
-      where: simWhere,
+      where: { deletedAt: null },
       include: { holderEmployee: { select: { id: true, fullName: true } }, asset: { select: { id: true, assetId: true, deviceName: true, category: { select: { nameTh: true } } } } },
       orderBy: { phoneNumber: "asc" },
-      take: SIM_PAGE_SIZE,
-      skip: (simPage - 1) * SIM_PAGE_SIZE,
     }),
-    prisma.sim.count({ where: simWhere }),
     prisma.sim.count({ where: { deletedAt: null, expiryDate: { not: null, lte: in30 } } }),
     listUnlinkedSimAssets(),
   ]);
@@ -104,19 +83,20 @@ export default async function PhoneDirectoryPage({ searchParams }: { searchParam
   return (
     <PageShell
       title="ทะเบียนเบอร์โทรภายในองค์กร"
-      subtitle="ซิม (มือถือ/แท็บเล็ต/เราเตอร์) จัดการที่นี่โดยตรง — เบอร์ตั้งโต๊ะ/เบอร์ลอยอื่นๆ อยู่ด้านล่าง"
+      subtitle="ซิม (มือถือ/แท็บเล็ต/เราเตอร์) และเบอร์โต๊ะ/เบอร์ลอยอื่นๆ — สลับดูได้ที่แท็บด้านล่าง"
     >
-      <div className="space-y-8">
-        <section>
-          <h2 className="mb-3 text-sm font-semibold text-foreground">ซิม</h2>
-          <SimSection sims={simRows} total={simTotal} page={simPage} q={simQ} expiringCount={expiringCount} assetOptions={simAssetOptions} />
-        </section>
-
-        <section>
-          <h2 className="mb-3 text-sm font-semibold text-foreground">เบอร์ตั้งโต๊ะ / เบอร์ลอยอื่นๆ</h2>
+      <Tabs defaultValue="sim">
+        <TabsList>
+          <TabsTrigger value="sim">เบอร์ซิมโทรศัพท์</TabsTrigger>
+          <TabsTrigger value="desk">เบอร์โต๊ะ</TabsTrigger>
+        </TabsList>
+        <TabsContent value="sim">
+          <SimSection sims={simRows} expiringCount={expiringCount} assetOptions={simAssetOptions} />
+        </TabsContent>
+        <TabsContent value="desk">
           <PhoneDirectoryTable entries={entries} departments={departments} sites={sites} />
-        </section>
-      </div>
+        </TabsContent>
+      </Tabs>
     </PageShell>
   );
 }

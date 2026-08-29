@@ -35,52 +35,75 @@ export type Capability =
   | "access:approve:hr"
   | "access:provision"
   | "access:password:reveal"
-  | "access:template";
+  | "access:template"
+  | "access:audit";
 
-export const CAPABILITIES: { key: Capability; label: string; adminDefault?: boolean }[] = [
-  { key: "asset:write", label: "จัดการอุปกรณ์ (เพิ่ม/แก้/เบิก/คืน/สถานะ/รูป/เอกสาร)" },
-  { key: "asset:delete", label: "ลบอุปกรณ์ที่คีย์ผิด/ซ้ำ (กู้คืนได้ที่ถังขยะ)", adminDefault: true },
-  { key: "stock:write", label: "จัดการคลังวัสดุสิ้นเปลือง" },
-  { key: "repair:write", label: "จัดการใบซ่อม/เคลม/คำร้องแจ้งซ่อม" },
-  { key: "repair:approve", label: "อนุมัติใบซ่อมที่ค่าใช้จ่ายเกินวงเงิน", adminDefault: true },
-  { key: "procurement:write", label: "จัดการคำขอเบิกอุปกรณ์ (รับคำขอ/จ่ายอุปกรณ์)" },
-  { key: "pm:write", label: "จัดการแผน PM" },
-  { key: "software:write", label: "จัดการซอฟต์แวร์/License key" },
-  { key: "network:write", label: "จัดการแปลน/สาขา/เครือข่าย" },
-  { key: "secret:reveal", label: "เปิดดูรหัสลับ (Windows key/AnyDesk/รหัสอุปกรณ์)" },
-  { key: "import:run", label: "นำเข้าข้อมูลจาก Excel" },
-  { key: "masterdata:write", label: "จัดการพนักงาน/แผนก/ผู้ขาย" },
-  { key: "masterdata:manage", label: "รวมพนักงาน/แผนกซ้ำ", adminDefault: true },
-  { key: "users:manage", label: "จัดการผู้ใช้และสิทธิ์", adminDefault: true },
-  { key: "backup:manage", label: "สำรอง/กู้คืนฐานข้อมูล", adminDefault: true },
-  { key: "sessions:manage", label: "จัดการเซสชันผู้ใช้", adminDefault: true },
-  { key: "budget:write", label: "จัดการงบประมาณ IT (วางแผน/เบิกจ่าย/โครงการ)" },
-  { key: "budget:approve", label: "อนุมัติเอกสารงบประมาณ", adminDefault: true },
-  { key: "contract:write", label: "จัดการสัญญาบริการ/MA" },
-  { key: "kb:write", label: "จัดการคลังความรู้ (KEDB)" },
+/** จัดกลุ่ม 30 capability ให้สแกนง่ายขึ้นในหน้า /settings/permissions (เดิม flat list เดียวยาวมาก — ดูรีวิว UX 2569-08-28) */
+export type CapabilityCategory =
+  | "asset_ops" | "repair_maintenance" | "procurement_budget" | "software_network"
+  | "sensitive" | "masterdata_system" | "kb_alert" | "access";
+
+export const CAPABILITY_CATEGORY_ORDER: CapabilityCategory[] = [
+  "asset_ops", "repair_maintenance", "procurement_budget", "software_network",
+  "sensitive", "masterdata_system", "kb_alert", "access",
+];
+
+export const CAPABILITY_CATEGORY_LABEL: Record<CapabilityCategory, string> = {
+  asset_ops: "ทรัพย์สินและสต็อก",
+  repair_maintenance: "ซ่อมและบำรุงรักษา",
+  procurement_budget: "จัดซื้อ งบประมาณ และสัญญา",
+  software_network: "ซอฟต์แวร์ เครือข่าย และ Agent",
+  sensitive: "ข้อมูลอ่อนไหว",
+  masterdata_system: "ข้อมูลหลัก ผู้ใช้ และระบบ",
+  kb_alert: "คลังความรู้และแจ้งเตือน",
+  access: "สิทธิ์ใช้งานระบบ (Access Request)",
+};
+
+export const CAPABILITIES: { key: Capability; label: string; category: CapabilityCategory; adminDefault?: boolean }[] = [
+  { key: "asset:write", label: "จัดการอุปกรณ์ (เพิ่ม/แก้/เบิก/คืน/สถานะ/รูป/เอกสาร)", category: "asset_ops" },
+  { key: "asset:delete", label: "ลบอุปกรณ์ที่คีย์ผิด/ซ้ำ (กู้คืนได้ที่ถังขยะ)", category: "asset_ops", adminDefault: true },
+  { key: "stock:write", label: "จัดการคลังวัสดุสิ้นเปลือง", category: "asset_ops" },
+  { key: "repair:write", label: "จัดการใบซ่อม/เคลม/คำร้องแจ้งซ่อม", category: "repair_maintenance" },
+  { key: "repair:approve", label: "อนุมัติใบซ่อมที่ค่าใช้จ่ายเกินวงเงิน", category: "repair_maintenance", adminDefault: true },
+  { key: "pm:write", label: "จัดการแผน PM", category: "repair_maintenance" },
+  { key: "procurement:write", label: "จัดการคำขอเบิกอุปกรณ์ (รับคำขอ/จ่ายอุปกรณ์)", category: "procurement_budget" },
+  { key: "budget:write", label: "จัดการงบประมาณ IT (วางแผน/เบิกจ่าย/โครงการ)", category: "procurement_budget" },
+  { key: "budget:approve", label: "อนุมัติเอกสารงบประมาณ", category: "procurement_budget", adminDefault: true },
+  { key: "contract:write", label: "จัดการสัญญาบริการ/MA", category: "procurement_budget" },
+  { key: "software:write", label: "จัดการซอฟต์แวร์/License key", category: "software_network" },
+  { key: "network:write", label: "จัดการแปลน/สาขา/เครือข่าย", category: "software_network" },
   // แยกจาก agent:write โดยตั้งใจ — เดิมทุกคนที่ login เห็นข้อมูลละเอียดอ่อนของ Agent Computers ได้หมด
   // (IP, local admin, autostart, license key) แค่เพราะ login ผ่าน ไม่ได้เช็ค capability เฉพาะเลย
   // ไม่ตั้ง adminDefault — ให้ staff มีสิทธิ์นี้ต่อเนื่องเหมือนพฤติกรรมเดิม (เท่ากับ agent:write) เปลี่ยนแค่
   // role viewer ที่จะไม่เห็นหน้านี้อีกต่อไปจนกว่าจะให้สิทธิ์เพิ่มเอง
-  { key: "agent:read", label: "ดูข้อมูล Agent Computers (รายเครื่อง/ภาพรวม/ประวัติการเปลี่ยนแปลง)" },
-  { key: "agent:write", label: "จัดการ Agent Computers (blacklist/EDR settings)" },
-  { key: "performance:write", label: "แก้ไข IT Performance Board (คะแนนทักษะ/วันลา/คลิปโปรไฟล์)", adminDefault: true },
+  { key: "agent:read", label: "ดูข้อมูล Agent Computers (รายเครื่อง/ภาพรวม/ประวัติการเปลี่ยนแปลง)", category: "software_network" },
+  { key: "agent:write", label: "จัดการ Agent Computers (blacklist/EDR settings)", category: "software_network" },
+  { key: "secret:reveal", label: "เปิดดูรหัสลับ (Windows key/AnyDesk/รหัสอุปกรณ์)", category: "sensitive" },
+  { key: "import:run", label: "นำเข้าข้อมูลจาก Excel", category: "sensitive" },
+  { key: "masterdata:write", label: "จัดการพนักงาน/แผนก/ผู้ขาย", category: "masterdata_system" },
+  { key: "masterdata:manage", label: "รวมพนักงาน/แผนกซ้ำ", category: "masterdata_system", adminDefault: true },
+  { key: "users:manage", label: "จัดการผู้ใช้และสิทธิ์", category: "masterdata_system", adminDefault: true },
+  { key: "backup:manage", label: "สำรอง/กู้คืนฐานข้อมูล", category: "masterdata_system", adminDefault: true },
+  { key: "sessions:manage", label: "จัดการเซสชันผู้ใช้", category: "masterdata_system", adminDefault: true },
+  { key: "kb:write", label: "จัดการคลังความรู้ (KEDB)", category: "kb_alert" },
+  { key: "performance:write", label: "แก้ไข IT Performance Board (คะแนนทักษะ/วันลา/คลิปโปรไฟล์)", category: "kb_alert", adminDefault: true },
   // แยกจาก asset:write โดยตั้งใจ — การปิดเตือนคนละอำนาจกับการแก้ทรัพย์สิน
   // และหลายหมวด (สัญญา/สต๊อก/ใบซ่อม/PM) ไม่ได้ผูกกับ asset เลย
-  { key: "alert:ack", label: "รับทราบ/พักการแจ้งเตือน" },
-  { key: "access:write", label: "จัดการคำขอสิทธิ์ใช้งานระบบ (รับคำขอ/ออกลิงก์อนุมัติ)" },
+  { key: "alert:ack", label: "รับทราบ/พักการแจ้งเตือน", category: "kb_alert" },
+  { key: "access:write", label: "จัดการคำขอสิทธิ์ใช้งานระบบ (รับคำขอ/ออกลิงก์อนุมัติ)", category: "access" },
   // แยก :it กับ :hr โดยตั้งใจ — กระดาษ FM-IT-01/FM-IT-10 มีสองช่องตรวจสอบอิสระ ถ้ารวมเป็น cap
   // เดียวคน IT คนเดียวเซ็นได้ทั้งสองช่อง ซึ่งคือสิ่งที่ฟอร์มนี้มีไว้เพื่อป้องกันพอดี
-  { key: "access:approve:it", label: "ลงนามอนุมัติสิทธิ์ในนามแผนกเทคโนโลยีสารสนเทศ", adminDefault: true },
-  { key: "access:approve:hr", label: "ลงนามอนุมัติสิทธิ์ในนามแผนกทรัพยากรบุคคลและธุรการ", adminDefault: true },
-  { key: "access:provision", label: "เปิด/ปิดสิทธิ์จริง (M365 · ZKTeco · NAS) และแจ้งผล" },
+  { key: "access:approve:it", label: "ลงนามอนุมัติสิทธิ์ในนามแผนกเทคโนโลยีสารสนเทศ", category: "access", adminDefault: true },
+  { key: "access:approve:hr", label: "ลงนามอนุมัติสิทธิ์ในนามแผนกทรัพยากรบุคคลและธุรการ", category: "access", adminDefault: true },
+  { key: "access:provision", label: "เปิด/ปิดสิทธิ์จริง (M365 · ZKTeco · NAS) และแจ้งผล", category: "access" },
   // แยกจาก secret:reveal เดิมโดยตั้งใจ — HR ต้องเซ็นฟอร์มได้ แต่ต้องไม่พลอยอ่าน Windows key/AnyDesk
   // ของทั้งทะเบียนอุปกรณ์ได้
   // 2569-08-23: ระบบเลิกเก็บรหัสผ่านของผู้ใช้แล้ว (IT สร้างบัญชีใน M365 เองแล้วส่งรหัสให้เจ้าตัวทางอื่น)
   // สิทธิ์นี้จึงเหลือคุมแค่การเปิดดูเลขบัตรประชาชนเต็ม — คงชื่อคีย์เดิมไว้เพราะมีแถวใน RolePermission
   // อ้างอยู่แล้ว การเปลี่ยนชื่อคีย์จะทำให้สิทธิ์ที่ตั้งไว้ของทุก role หลุดเงียบ ๆ
-  { key: "access:password:reveal", label: "เปิดดูเลขบัตรประชาชนเต็มในคำขอสิทธิ์ใช้งานระบบ", adminDefault: true },
-  { key: "access:template", label: "ตั้งค่าสายอนุมัติ/ระบบที่ขอได้/เช็คลิสต์งาน IT ของคำขอสิทธิ์", adminDefault: true },
+  { key: "access:password:reveal", label: "เปิดดูเลขบัตรประชาชนเต็มในคำขอสิทธิ์ใช้งานระบบ", category: "access", adminDefault: true },
+  { key: "access:template", label: "ตั้งค่าสายอนุมัติ/ระบบที่ขอได้/เช็คลิสต์งาน IT ของคำขอสิทธิ์", category: "access", adminDefault: true },
+  { key: "access:audit", label: "ดูคำขอสิทธิ์ใช้งานระบบทั้งหมด + เปิด PDF ทุกคน (สำหรับตรวจสอบ/audit)", category: "access", adminDefault: true },
 ];
 
 export const ALL_CAPS: Capability[] = CAPABILITIES.map((c) => c.key);

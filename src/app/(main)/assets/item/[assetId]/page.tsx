@@ -519,6 +519,26 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
     { key: "labelAttached", label: "ติด Label แล้ว", value: asset.labelAttached ? "ติดแล้ว" : "ยังไม่ติด", empty: false },
   ];
 
+  // แถบลิงก์ข้ามไปยังส่วนต่างๆ ของหน้า — เดิมหน้านี้เป็นการ์ดเรียงยาว ~13-16 ใบไม่มีทางกระโดดข้ามเลย
+  // ต้องเลื่อนอ่านตั้งแต่บนลงล่างทุกครั้ง (ดูรีวิว UX 2569-08-28) เงื่อนไข show ต้องตรงกับเงื่อนไข
+  // เรนเดอร์การ์ดจริงของแต่ละ section ด้านล่างเป๊ะๆ ไม่งั้นจะมีลิงก์ที่กดแล้วไม่เจออะไร
+  const jumpSections = [
+    { id: "info", label: "ข้อมูลอุปกรณ์", show: true },
+    { id: "location", label: "ห้อง & ยืม-คืน", show: true },
+    { id: "spec", label: "สเปคเครื่อง", show: isComputer && !!spec },
+    { id: "usage", label: "ผู้เคยใช้งาน", show: true },
+    { id: "movements", label: "ประวัติเคลื่อนไหว", show: true },
+    { id: "inspection", label: "ตรวจเช็คประจำปี", show: true },
+    { id: "repairs", label: "งานซ่อม / เคลม", show: true },
+    { id: "problem-notes", label: "สาเหตุที่แท้จริง", show: true },
+    { id: "contracts", label: "สัญญาที่เกี่ยวข้อง", show: true },
+    { id: "maintenance", label: "ช่างเข้าซ่อม", show: true },
+    { id: "bom", label: "ชิ้นส่วนประกอบ (BOM)", show: isComputer },
+    { id: "linked-devices", label: "อุปกรณ์ที่ผูกด้วยกัน", show: true },
+    { id: "ups-battery", label: "แบตเตอรี่ UPS", show: !!asset.upsDetails },
+    { id: "toner", label: "ประวัติเปลี่ยนหมึก", show: isPrinter },
+  ].filter((s) => s.show);
+
   return (
     <PageShell title={`${asset.assetId} · ${asset.category.nameTh}`} subtitle={asset.deviceName ?? asset.brand ?? undefined}
       // ระยะห่างเดิมของหน้านี้ต่างจากมาตรฐาน (space-y-4) — คงไว้ก่อนเพื่อไม่ให้หน้าตาเปลี่ยนพร้อมการกวาด
@@ -608,6 +628,22 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
           </div>
         </div>
 
+        {/* ไปยังส่วนต่างๆ — sticky ใต้ TopBar (h-16) เกาะขอบเนื้อหาที่มี padding อยู่แล้ว (-mx ชดเชย)
+            ให้กระโดดข้ามได้แทนต้องเลื่อนอ่านทั้งหน้า (ดูคอมเมนต์ jumpSections ด้านบน) */}
+        <nav aria-label="ไปยังส่วนต่างๆ ของหน้า" className="sticky top-16 z-10 -mx-4 overflow-x-auto whitespace-nowrap border-b border-border bg-background/95 px-4 py-2 backdrop-blur-sm md:-mx-6 md:px-6">
+          <div className="flex items-center gap-1.5">
+            {jumpSections.map((s) => (
+              <a
+                key={s.id}
+                href={`#${s.id}`}
+                className="neb-pill flex h-9 shrink-0 items-center rounded-xl px-3 text-xs font-medium tracking-tight sm:h-8"
+              >
+                {s.label}
+              </a>
+            ))}
+          </div>
+        </nav>
+
         {/* แถบ "กำลังส่งซ่อม" — อนุมานจากใบซ่อมที่เปิดอยู่ ไม่ใช่ asset.status
             มีเคสจริงที่เครื่องถูกตีกลับเป็น spare ทั้งที่ใบยังเปิด แล้วไม่มีที่ไหนบอกว่าเครื่องอยู่ที่ร้าน */}
         {openWholeMachineTicket && (() => {
@@ -635,17 +671,19 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
 
         {/* เครื่องพิมพ์ต้องการช่างเข้าซ่อมบำรุงบ่อย — เด่นไว้บนสุด */}
         {isPrinter && (
+          <div id="maintenance" className="scroll-mt-28">
           <MaintenanceHistoryCard
             assetDbId={asset.id} assetIdStr={asset.assetId} assetLabel={assetLabel}
             visits={maintenanceVisits} vendors={vendors} expenseContexts={expenseContexts} prominent
           />
+          </div>
         )}
 
         <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-5">
           {/* Left column: main info + spec (เติมช่องว่างให้สมดุลกับคอลัมน์รูปทางขวา) */}
           <div className="space-y-5 lg:col-span-3">
           {/* Main info */}
-          <Card className="space-y-4 p-5">
+          <Card id="info" className="scroll-mt-28 space-y-4 p-5">
             <div className="flex items-center gap-2">
               <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-muted">
                 <Icon className="h-4 w-4 text-muted-foreground" />
@@ -802,7 +840,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
               (ฮาร์ดแวร์+ความปลอดภัยแบบเต็ม เหมือนหน้า /agent-computers/[id] เป๊ะ) คู่กับสเปคที่กรอกเอง
               ไม่มี Agent ผูก → โชว์แค่สเปคที่กรอกเองตรงๆ เหมือนเดิม ไม่มี Tabs ให้เห็นเปล่าๆ */}
           {isComputer && spec && (
-            <Card className="space-y-4 p-5">
+            <Card id="spec" className="scroll-mt-28 space-y-4 p-5">
               <h2 className="font-manrope text-sm font-semibold">สเปคเครื่อง</h2>
               {agentDevice ? (
                 <Tabs defaultValue="manual">
@@ -835,7 +873,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
           {/* ผู้เคยใช้งาน — ไทม์ไลน์ว่าเครื่องนี้ผ่านใครมาบ้าง
               (ย้ายมาคอลัมน์ซ้าย (กว้างกว่า) พร้อมประวัติเคลื่อนไหว — เดิมอยู่คอลัมน์ขวาแคบๆ ทำให้รายการ
               ที่ยาวอยู่แล้วอ่านอึดอัด และคอลัมน์ขวา (รูป+ผู้ใช้+เอกสาร สั้นๆ) จบเร็วกว่าจนเหลือช่องว่างลอยด้านล่าง) */}
-          <Card className="space-y-3 p-5">
+          <Card id="usage" className="scroll-mt-28 space-y-3 p-5">
             <h2 className="flex items-center gap-2 font-manrope text-sm font-semibold">
               <History className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> ผู้เคยใช้งาน
               <span className="ml-auto rounded-full bg-muted px-2 py-0.5 text-xs font-normal text-muted-foreground">
@@ -867,7 +905,9 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
             )}
           </Card>
 
+          <div id="movements" className="scroll-mt-28">
           <MovementHistoryCard movements={movementItems} canCorrect={canCorrect} canDelete={canDelete} assetId={asset.assetId} departments={departments.map((d) => ({ id: d.id, name: d.name }))} locations={assetLocations} />
+          </div>
           </div>
 
           {/* Right column: sidebar — รูป/ผู้ใช้ปัจจุบัน/เอกสาร เป็นการ์ดสั้นๆ ตายตัว เตี้ยกว่าคอลัมน์ซ้ายได้ตามปกติ (เหมือน sidebar ทั่วไป) */}
@@ -876,6 +916,24 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
               <h2 className="font-manrope text-sm font-semibold">รูปประจำเครื่อง</h2>
               <AssetPhoto assetId={asset.id} imageUrl={photoUrl} />
             </Card>
+
+            {/* ห้อง + ยืม-คืน รวมเป็นการ์ดเดียว (2569-08-28) — เดิมสองคอนโทรลเดี่ยวๆ นี้เป็นการ์ดเต็มความกว้าง
+                แยกกันคนละใบอยู่เกือบท้ายหน้า ทั้งที่เป็นค่าที่คนเดินตรวจแก้บ่อย ย้ายขึ้นมาไว้ในคอลัมน์ข้าง
+                ให้เห็นทันทีตั้งแต่จอแรกเหมือนรูปเครื่อง (ผู้ใช้แจ้ง 2569-08-28) */}
+            <Card id="location" className="scroll-mt-28 divide-y divide-border p-0">
+              <div className="p-4">
+                <RoomSelector
+                  assetId={asset.id}
+                  currentRoomId={asset.floorRoom?.id ?? null}
+                  currentRoomLabel={asset.floorRoom ? `${asset.floorRoom.floorPlan.name} · ${asset.floorRoom.label ?? "(ไม่ตั้งชื่อ)"}` : null}
+                  rooms={roomOptions}
+                />
+              </div>
+              <div className="p-4">
+                <LoanableToggle assetId={asset.id} isLoanable={asset.isLoanable} loanAccessories={asset.loanAccessories} />
+              </div>
+            </Card>
+
             {asset.assignedEmployee && (
               <AssignedEmployeeCard
                 emp={{
@@ -898,7 +956,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
 
         {/* ตรวจเช็คประจำปี + งานซ่อม */}
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-          <Card className="space-y-3 p-5">
+          <Card id="inspection" className="scroll-mt-28 space-y-3 p-5">
             <h2 className="font-manrope text-sm font-semibold">การตรวจเช็คประจำปี</h2>
             <p className="text-sm text-muted-foreground">คลิกปีเพื่อบันทึกว่าตรวจแล้ว/ยกเลิก</p>
             <InspectionPanel
@@ -907,7 +965,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
               currentBEYear={currentFiscalYearBE()}
             />
           </Card>
-          <Card className="space-y-3 p-5">
+          <Card id="repairs" className="scroll-mt-28 space-y-3 p-5">
             {/* ต้อง flex-wrap ทั้งแถวแม่และกลุ่มปุ่ม: ชิปนับซ่อม + ปุ่มเปิดเคลม + ปุ่มลบประวัติ
                 เป็น whitespace-nowrap ทุกตัว รวมกันแล้วกว้างเกินจอ 375px แล้วทะลุการ์ดออกไป
                 (แบบเดียวกับแถว breadcrumb ด้านบนที่แก้ไปแล้ว) */}
@@ -972,7 +1030,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
         </div>
 
         {/* สาเหตุที่แท้จริง — เอาไว้ใช้กับเครื่องที่ซ่อมซ้ำๆ (ดูเลข "ซ่อม N ครั้ง" ด้านบนประกอบ) */}
-        <Card className="p-5">
+        <Card id="problem-notes" className="scroll-mt-28 p-5">
           <ProblemNotesCard
             assetId={asset.id}
             assetIdStr={asset.assetId}
@@ -1002,15 +1060,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
           </Card>
         )}
 
-        <RoomSelector
-          assetId={asset.id}
-          currentRoomId={asset.floorRoom?.id ?? null}
-          currentRoomLabel={asset.floorRoom ? `${asset.floorRoom.floorPlan.name} · ${asset.floorRoom.label ?? "(ไม่ตั้งชื่อ)"}` : null}
-          rooms={roomOptions}
-        />
-
-        <LoanableToggle assetId={asset.id} isLoanable={asset.isLoanable} loanAccessories={asset.loanAccessories} />
-
+        <div id="contracts" className="scroll-mt-28">
         <RelatedContractsCard
           contracts={relatedContracts.map((c) => ({
             id: c.id, contractNo: c.contractNo, title: c.title, kind: c.kind,
@@ -1019,6 +1069,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
             contactName: c.contactName, contactPhone: c.contactPhone, contactEmail: c.contactEmail,
           }))}
         />
+        </div>
 
         {/* ประวัติการปลดระวาง — โชว์เฉพาะเครื่องที่เคยปลดระวางมาก่อน (retire) */}
         {asset.disposals.length > 0 && (
@@ -1052,15 +1103,17 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
 
         {/* ประวัติช่างเข้าซ่อม — เครื่องพิมพ์แสดงเด่นด้านบนแล้ว ที่นี่แสดงแบบปกติสำหรับอุปกรณ์อื่น */}
         {!isPrinter && (
+          <div id="maintenance" className="scroll-mt-28">
           <MaintenanceHistoryCard
             assetDbId={asset.id} assetIdStr={asset.assetId} assetLabel={assetLabel}
             visits={maintenanceVisits} vendors={vendors} expenseContexts={expenseContexts} prominent={false}
           />
+          </div>
         )}
 
         {/* Computer components / BOM (custom-build parts with per-part warranty & serial) */}
         {isComputer && (
-          <Card className="space-y-4 p-5">
+          <Card id="bom" className="scroll-mt-28 space-y-4 p-5">
             <ComponentBom
               assetId={asset.id}
               assetIdStr={asset.assetId}
@@ -1110,7 +1163,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
 
         {/* อุปกรณ์ที่ผูกกับรายการนี้ — ผูกได้ทุกหมวด ไม่จำกัดแค่คอมพิวเตอร์แล้ว
             (เช่น บาร์โค้ดสแกนเนอร์ ↔ แท็บเล็ต ที่จับคู่กันเองโดยธรรมชาติ) */}
-        <Card className="space-y-4 p-5">
+        <Card id="linked-devices" className="scroll-mt-28 space-y-4 p-5">
           <div className="flex items-center justify-between">
             <h2 className="font-manrope text-sm font-semibold">อุปกรณ์ที่ผูกกับรายการนี้ ({asset.linkedChildren.length})</h2>
             <LinkDeviceDialog parentAssetId={asset.id} revalidatePath={revalidatePath} />
@@ -1133,7 +1186,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
 
         {/* UPS Battery Replacement History */}
         {asset.upsDetails && (
-          <Card className="p-5">
+          <Card id="ups-battery" className="scroll-mt-28 p-5">
             <UpsBatteryHistory
               assetId={asset.id}
               assetIdStr={asset.assetId}
@@ -1173,7 +1226,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
 
         {/* Printer Toner Replacement History */}
         {asset.category.code === "14" && (
-          <Card className="p-5">
+          <Card id="toner" className="scroll-mt-28 p-5">
             <PrinterTonerHistory
               assetId={asset.id}
               history={asset.printerTonerReplacements.map((h) => ({

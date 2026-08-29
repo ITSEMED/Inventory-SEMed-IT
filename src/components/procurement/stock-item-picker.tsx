@@ -11,16 +11,19 @@ export type PickValue = { stockItemId: number | null; itemDescription: string; c
  * เลือกอุปกรณ์จากคลัง หรือขอเบิกของที่ไม่มีในคลัง (ต้องกดยืนยัน)
  * - เลือกจากรายการ → ผูก stockItemId (ลิงก์ catalog) + โชว์ ✓
  * - ไม่มีในคลัง → พิมพ์ชื่อ แล้วกดแถว "ยืนยันขอเบิก …" → custom=true + โชว์ป้าย "นอกคลัง"
- * ของหมด (inStock=false) ยังเลือกได้ แต่ติดป้าย "หมด"
+ * ของหมด (inStock=false) ปกติยังเลือกได้ ติดป้าย "หมด" — ยกเว้นตั้ง disallowOutOfStock (ใช้กับฟอร์มสาธารณะ)
+ * ที่ปิดไม่ให้กดเลือกของหมดเลย
  */
 export function StockItemPicker({
-  items, value, onChange, showOnHand = false, inputClassName,
+  items, value, onChange, showOnHand = false, inputClassName, disallowOutOfStock = false,
 }: {
   items: PickItem[];
   value: PickValue;
   onChange: (v: PickValue) => void;
   showOnHand?: boolean;
   inputClassName?: string;
+  /** ปิดไม่ให้กดเลือกรายการที่ของหมด (public form) — รายการยังโชว์ในลิสต์แต่กดไม่ได้ */
+  disallowOutOfStock?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -35,9 +38,12 @@ export function StockItemPicker({
 
   const raw = value.itemDescription.trim();
   const q = raw.toLowerCase();
-  const matches = q
-    ? items.filter((it) => it.name.toLowerCase().includes(q) || (it.category ?? "").toLowerCase().includes(q)).slice(0, 8)
-    : items.slice(0, 8);
+  // ของที่ยังมีขึ้นก่อนของหมดเสมอ — กันของที่ยังมีหลุดคิว 8 อันดับแรกเพราะบังเอิญเรียงตามตัวอักษรมาทีหลัง
+  const byStockThenName = (a: PickItem, b: PickItem) => (b.inStock ? 1 : 0) - (a.inStock ? 1 : 0) || a.name.localeCompare(b.name);
+  const matches = (q
+    ? items.filter((it) => it.name.toLowerCase().includes(q) || (it.category ?? "").toLowerCase().includes(q))
+    : items
+  ).slice().sort(byStockThenName).slice(0, 8);
   const exact = items.some((it) => it.name.toLowerCase() === q);
   const showConfirm = raw !== "" && !exact;
 
@@ -83,12 +89,17 @@ export function StockItemPicker({
           )}
           {matches.map((it) => {
             const selected = it.id === value.stockItemId;
+            const blocked = disallowOutOfStock && !it.inStock;
             return (
               <button
                 type="button"
                 key={it.id}
-                onClick={() => { onChange({ stockItemId: it.id, itemDescription: it.name, custom: false }); setOpen(false); }}
-                className={cn("flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left hover:bg-foreground/[0.05]", selected && "bg-primary/[0.08]")}
+                disabled={blocked}
+                aria-disabled={blocked}
+                onClick={() => { if (blocked) return; onChange({ stockItemId: it.id, itemDescription: it.name, custom: false }); setOpen(false); }}
+                className={cn("flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left hover:bg-foreground/[0.05]",
+                  selected && "bg-primary/[0.08]",
+                  blocked && "cursor-not-allowed opacity-50 hover:bg-transparent")}
               >
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm text-foreground">{it.name}</span>

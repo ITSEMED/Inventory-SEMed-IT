@@ -88,7 +88,7 @@ export async function saveNotifyConfig(input: {
     await prisma.$transaction(
       values.map((v) => prisma.appSetting.upsert({ where: { key: v.key }, update: { value: v.value }, create: { key: v.key, value: v.value } }))
     );
-    revalidatePath("/settings/backup");
+    revalidatePath("/settings/notify-channels");
     return { ok: true };
   } catch (e) {
     return { ok: false, error: (e as Error).message };

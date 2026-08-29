@@ -112,14 +112,16 @@ function buildStyles(fontPt: number = BASE_FONT_PT, palette: ReportPalette = REP
     // เส้นคั่นคอลัมน์ (rgba ขาวจาง บนพื้นสี CY ของหัวตาราง) — จำเป็นมากขึ้นเรื่อย ๆ ตามจำนวนคอลัมน์
     // ยิ่งคอลัมน์แคบ+ข้อความยาวยิ่งตัดบรรทัดเป็นหลายบรรทัด ถ้าไม่มีเส้นแบ่ง เซลล์ข้างกันจะดูเป็นก้อน
     // เดียวกันอ่านไม่ออกว่าคำไหนเป็นของคอลัมน์ไหน (เจอจริงกับ Report Builder ที่เลือกได้เกิน 20 คอลัมน์)
-    // 2569-08-21: เนื้อหารายละเอียด (แถวตาราง) ขยับเป็น 14pt ตามที่ผู้ใช้แจ้งว่าเป็นขนาดปกติที่ใช้อ่าน
-    // ตอนพิมพ์ออกมา (เดิม 8pt) — ตารางที่มีคอลัมน์เยอะมาก (เช่น Report Builder เกิน 15-20 คอลัมน์) จะ
-    // ตัดบรรทัดถี่ขึ้นและมีจำนวนหน้าเพิ่มขึ้นชัดเจนกว่าตอน 8pt แต่เป็นผลที่คาดไว้จากขนาดฟอนต์ที่ใหญ่ขึ้น
-    th: { color: "#ffffff", fontSize: f(11), fontWeight: "bold", lineHeight: 1.3, paddingVertical: 6, paddingHorizontal: 5, borderRightWidth: 0.5, borderRightColor: "rgba(255,255,255,0.35)" },
+    // 2569-08-21: เนื้อหารายละเอียด (แถวตาราง) เคยขยับเป็น 14pt ตามที่ผู้ใช้แจ้งว่าเป็นขนาดปกติที่ใช้อ่าน
+    // ตอนพิมพ์ออกมา (เดิม 8pt) แต่ 14pt ใหญ่เกินไปสำหรับตารางหลายคอลัมน์แนวตั้ง (A4 portrait เหลือพื้นที่
+    // ใช้งานจริงแค่ ~535pt หาร 6-7 คอลัมน์เหลือคอลัมน์ละ ~76pt — ทุกเซลล์ตัดบรรทัด 2-3 บรรทัด แถวสูงเกิน
+    // จริง) 2569-08-28: ลดลงเหลือ 10.5pt ให้พอดีกับความกว้างคอลัมน์จริง หัวตาราง (th) ปรับสัดส่วนตามให้
+    // ยังเด่นกว่าเนื้อหาแถว (เดิม th 11pt < td 14pt กลับด้านกัน ดูแปลก)
+    th: { color: "#ffffff", fontSize: f(9.5), fontWeight: "bold", lineHeight: 1.3, paddingVertical: 6, paddingHorizontal: 5, borderRightWidth: 0.5, borderRightColor: "rgba(255,255,255,0.35)" },
     tRow: { flexDirection: "row", borderTopWidth: 1, borderTopColor: LINE },
     // paddingVertical 3.5→6 + lineHeight 1.45 คือส่วนที่ตอบเรื่อง "ระยะห่างระหว่างบรรทัดในตารางแน่นเกิน
     // อ่านยาก" — ไทยมีสระบน/ล่าง เดิมไม่ตั้ง lineHeight เลยใช้ default ของ react-pdf ที่แน่นไป
-    td: { fontSize: f(14), lineHeight: 1.45, paddingVertical: 6, paddingHorizontal: 5, color: INK, borderRightWidth: 0.5, borderRightColor: LINE },
+    td: { fontSize: f(10.5), lineHeight: 1.45, paddingVertical: 6, paddingHorizontal: 5, color: INK, borderRightWidth: 0.5, borderRightColor: LINE },
     footer: { position: "absolute", bottom: 16, left: 30, right: 30, flexDirection: "row", justifyContent: "space-between" },
     footerText: { fontSize: f(7.5), lineHeight: 1.3, color: MUTED },
     // ข้อความฝั่งซ้าย (ชื่อรายงาน · องค์กร · ผู้ออกรายงาน) ยาวได้ไม่จำกัดเพราะ preparedBy เป็นชื่อ-

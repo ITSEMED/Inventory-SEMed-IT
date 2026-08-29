@@ -171,7 +171,7 @@ export async function deactivateStockItem(id: number): Promise<ActionResult> {
 }
 
 /** ลบถาวร — ลบประวัติ StockTransaction ตามไปด้วย (onDelete: Cascade) กู้คืนไม่ได้
- *  ProcurementRequestItem/AlertNotification ไม่มี onDelete clause (= Restrict) จึงบล็อกด้วย P2003 ถ้ายังถูกอ้างถึง */
+ *  ProcurementRequestItem/AlertNotification/StockCountLine ไม่มี onDelete clause (= Restrict) จึงบล็อกด้วย P2003 ถ้ายังถูกอ้างถึง */
 export async function deleteStockItemPermanently(id: number): Promise<ActionResult> {
   try {
     const { email } = await requireCap("stock:write");
@@ -184,7 +184,7 @@ export async function deleteStockItemPermanently(id: number): Promise<ActionResu
     return { ok: true };
   } catch (e) {
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2003") {
-      return { ok: false, error: "ลบถาวรไม่ได้ เพราะยังมีการอ้างอิงในคำขอเบิก/การแจ้งเตือน — กรุณาใช้ “ปิดใช้งาน” แทน" };
+      return { ok: false, error: "ลบถาวรไม่ได้ เพราะยังมีการอ้างอิงอยู่ (คำขอเบิก/การแจ้งเตือน/ประวัติรอบนับสต็อก) — กรุณาใช้ “ปิดใช้งาน” แทน" };
     }
     return { ok: false, error: (e as Error).message };
   }
@@ -553,18 +553,19 @@ export async function issueStockToInternal(input: {
   }
 }
 
-/** Set an absolute on-hand count; logs the signed delta. */
+/** Set an absolute on-hand count; logs the signed delta. Returns the created transaction's id
+ *  so callers that need to link back to it (e.g. stock-count.ts) don't have to re-query for it. */
 export async function adjustStock(input: {
   stockItemId: number; newOnHand: number; note?: string | null;
-}): Promise<ActionResult> {
+}): Promise<ActionResult & { transactionId?: number }> {
   try {
     if (input.newOnHand < 0) return { ok: false, error: "ยอดคงเหลือต้องไม่ติดลบ" };
     const { email } = await requireCap("stock:write");
-    await prisma.$transaction(async (tx) => {
+    const transactionId = await prisma.$transaction(async (tx) => {
       const item = await tx.stockItem.findUniqueOrThrow({ where: { id: input.stockItemId } });
       const delta = input.newOnHand - item.onHand;
       await tx.stockItem.update({ where: { id: item.id }, data: { onHand: input.newOnHand } });
-      await tx.stockTransaction.create({
+      const txn = await tx.stockTransaction.create({
         data: {
           stockItemId: item.id,
           txnType: "adjust",
@@ -574,10 +575,11 @@ export async function adjustStock(input: {
           note: input.note ?? `ปรับยอด (${delta >= 0 ? "+" : ""}${delta})`,
         },
       });
+      return txn.id;
     });
     await syncLowStockAlert(input.stockItemId);
     revalidateStock(input.stockItemId);
-    return { ok: true };
+    return { ok: true, transactionId };
   } catch (e) {
     return { ok: false, error: (e as Error).message };
   }

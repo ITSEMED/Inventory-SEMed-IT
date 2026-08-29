@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import { toast } from "sonner";
 import {
   ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid,
@@ -10,12 +11,13 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Select } from "@/components/ui/select";
 import { DatePicker } from "@/components/ui/date-picker";
+import { DataTable, type Column } from "@/components/ui/data-table";
 import { cn, formatDate } from "@/lib/utils";
 import { downloadCsv } from "@/lib/export/csv";
 import { downloadXlsxSingle } from "@/lib/export/xlsx";
 import { useInkSaver } from "@/lib/export/use-ink-saver";
 import { InkSaverToggle } from "@/components/reports/ink-saver-toggle";
-import { Download, CalendarRange, Building2, KeyRound, FileSpreadsheet, FileText, Users, Loader2, Printer } from "lucide-react";
+import { Download, CalendarRange, Building2, KeyRound, FileSpreadsheet, FileText, Users, Loader2, Printer, Eye } from "lucide-react";
 import { ChartTooltip, CHART_CURSOR } from "@/components/ui/chart-tooltip";
 import { CHART_COLOR } from "@/lib/chart-palette";
 import { accessRequestKindLabel } from "@/lib/access-request-flow";
@@ -58,6 +60,14 @@ const STATUS_BADGE: Record<string, "active" | "spare" | "repair" | "retired" | "
 const STATUS_ORDER = ["draft", "pending", "approved", "provisioning", "completed", "rejected", "cancelled"] as const;
 const KIND_ORDER: AccessRequestKind[] = ["grant", "modify", "revoke"];
 
+/** ป้ายปุ่ม "ปริ้นรวมทั้งหมด" — ใช้คำเดียวกับที่ผู้ใช้เรียก ("ใบขอสิทธิ์"/"ใบขอแก้ไข"/"ใบยกเลิก")
+ *  แทน accessRequestKindLabel() ปกติ (ซึ่งเป็นคำที่ใช้เป็นชื่อ "ประเภทคำขอ" ในตัวกรอง คนละบริบทกัน) */
+const BULK_KIND_LABEL: Record<AccessRequestKind, string> = {
+  grant: "ใบขอสิทธิ์ทั้งหมด",
+  modify: "ใบขอแก้ไขทั้งหมด",
+  revoke: "ใบยกเลิกทั้งหมด",
+};
+
 const CYAN = CHART_COLOR.primary;
 const BLUE = CHART_COLOR.violet;
 const AMBER = CHART_COLOR.warm;
@@ -97,6 +107,67 @@ function printAllHref(row: { fullName: string; employeeId: number | null }): str
   return `/api/access-request/print-all?firstName=${encodeURIComponent(firstName ?? "")}&lastName=${encodeURIComponent(rest.join(" "))}`;
 }
 
+/** ลิงก์ดาวน์โหลด PDF รวม "ทุกใบของ kind เดียวกัน" ข้ามทุกคน (2569-08-28) — ต่างจาก printAllHref
+ *  ที่รวมของคนเดียว ตัวนี้ไม่กรองคนเลย ใช้ตอน audit ขอดูยกชุดทั้งองค์กร เลือกกรองเฉพาะปีที่ยื่นได้ */
+function printByKindHref(kind: AccessRequestKind, year: string): string {
+  const q = new URLSearchParams({ kind });
+  if (year !== "all") q.set("year", year);
+  return `/api/access-request/print-by-kind?${q.toString()}`;
+}
+
+/** คอลัมน์ตาราง "รายการที่ตรงกับตัวกรอง" — แยกไว้ระดับโมดูล ไม่ผูก state ของ component เลย
+ *  คอลัมน์ "จัดการ" คือส่วนที่เพิ่มใหม่ (2569-08-28): เปิดรายละเอียด/PDF ได้ทีละแถวโดยตรง
+ *  ไม่ต้องผ่านตัวกรอง "ผู้ขอ" หรือลิสต์ผู้ขอมากสุด 10 อันดับก่อนเหมือนเดิม */
+const reportColumns: Column<AccessRequestReportRow>[] = [
+  {
+    key: "requestNo", label: "เลขที่", fixed: true, sortable: true,
+    sortValue: (r) => r.requestNo, filterText: (r) => r.requestNo,
+    render: (r) => <span className="font-mono text-xs text-primary">{r.requestNo}</span>,
+  },
+  {
+    key: "kind", label: "ประเภท", fixed: true, sortable: true,
+    sortValue: (r) => r.kind, filterText: (r) => accessRequestKindLabel(r.kind),
+    render: (r) => <span className="text-muted-foreground">{accessRequestKindLabel(r.kind)}</span>,
+  },
+  {
+    key: "fullName", label: "ผู้ขอ", fixed: true, sortable: true,
+    sortValue: (r) => r.fullName, filterText: (r) => r.fullName,
+    render: (r) => r.fullName,
+  },
+  {
+    key: "departmentName", label: "แผนก", sortable: true,
+    sortValue: (r) => r.departmentName ?? "", filterText: (r) => r.departmentName ?? "",
+    render: (r) => <span className="text-muted-foreground">{r.departmentName ?? "-"}</span>,
+  },
+  {
+    key: "systemNames", label: "ระบบที่ขอ", filterText: (r) => r.systemNames,
+    render: (r) => <span className="block max-w-[16rem] truncate text-muted-foreground" title={r.systemNames}>{r.systemNames || "-"}</span>,
+  },
+  {
+    key: "status", label: "สถานะ", fixed: true, sortable: true,
+    sortValue: (r) => r.status, filterText: (r) => STATUS_TH[r.status] ?? r.status,
+    render: (r) => <Badge variant={STATUS_BADGE[r.status] ?? "spare"}>{STATUS_TH[r.status] ?? r.status}</Badge>,
+  },
+  {
+    key: "createdAt", label: "วันที่ยื่น", fixed: true, sortable: true,
+    sortValue: (r) => r.createdAt, filterText: (r) => formatDate(r.createdAt),
+    render: (r) => <span className="whitespace-nowrap text-muted-foreground">{formatDate(r.createdAt)}</span>,
+  },
+  {
+    key: "actions", label: "", fixed: true, thClassName: "text-right", className: "text-right",
+    render: (r) => (
+      <div className="flex items-center justify-end gap-1">
+        <Link href={`/access-requests/${r.id}`} className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40" aria-label={`ดูรายละเอียดคำขอ ${r.requestNo}`} title="ดูรายละเอียด">
+          <Eye className="h-3.5 w-3.5" />
+        </Link>
+        <Link href={`/access-requests/print/${r.id}`} target="_blank" rel="noopener noreferrer" className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40" aria-label={`ดู PDF ของคำขอ ${r.requestNo}`} title="ดู PDF">
+          <FileText className="h-3.5 w-3.5" />
+        </Link>
+      </div>
+    ),
+  },
+];
+
 export function AccessRequestsReport({ rows, departments }: Props) {
   const [kindFilter, setKindFilter] = useState<string>("all");
   const [statusFilter, setStatusFilter] = useState<string>("all");
@@ -107,6 +178,35 @@ export function AccessRequestsReport({ rows, departments }: Props) {
   const [groupBy, setGroupBy] = useState<GroupBy>("month");
   const [pdfLoading, setPdfLoading] = useState(false);
   const [inkSaver, setInkSaver] = useInkSaver();
+  const [bulkYear, setBulkYear] = useState<string>("all");
+  const [bulkPrinting, setBulkPrinting] = useState<AccessRequestKind | null>(null);
+
+  // รวมไฟล์เป็นร้อยใบใช้เวลาหลายวินาที — ปุ่มเดิม (<a target="_blank">) เปิดแท็บเปล่าขึ้นมาเฉยๆ
+  // ไม่มีอะไรบอกว่ากำลังทำงานอยู่ ดูเหมือนค้าง (ผู้ใช้แจ้ง 2569-08-28) เปลี่ยนมา fetch เองแทนเพื่อโชว์
+  // สปินเนอร์ที่ปุ่มระหว่างรอ — เปิดแท็บเปล่าไว้ก่อนตั้งแต่ตอน click (synchronous) กัน popup blocker
+  // แล้วค่อยเปลี่ยน location ทีหลังตอนได้ไฟล์จริงมา
+  async function printBulk(kind: AccessRequestKind) {
+    const win = window.open("", "_blank");
+    setBulkPrinting(kind);
+    try {
+      const res = await fetch(printByKindHref(kind, bulkYear));
+      if (!res.ok) {
+        const body = await res.json().catch(() => null);
+        toast.error(body?.error ?? "ปริ้นรวมไม่สำเร็จ");
+        win?.close();
+        return;
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      if (win) win.location.href = url;
+      else window.open(url, "_blank"); // เผื่อ popup ถูกบล็อกตอนเปิดแท็บเปล่า ลองเปิดอีกทีตอนมีไฟล์จริงแล้ว
+    } catch {
+      toast.error("ปริ้นรวมไม่สำเร็จ — ลองใหม่อีกครั้ง");
+      win?.close();
+    } finally {
+      setBulkPrinting(null);
+    }
+  }
 
   const statusLabel = (k: string) => STATUS_TH[k] ?? k;
 
@@ -156,6 +256,12 @@ export function AccessRequestsReport({ rows, departments }: Props) {
     return Array.from(map.entries())
       .map(([name, count]) => ({ name, count }))
       .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, "th"));
+  }, [rows]);
+
+  // ปีที่มีคำขอจริง (ปี พ.ศ. ที่ยื่น) — ไว้กรองปุ่ม "ปริ้นรวมทั้งหมด" ด้านล่าง เรียงปีล่าสุดก่อน
+  const bulkYearOptions = useMemo(() => {
+    const years = new Set(rows.map((r) => new Date(r.createdAt).getFullYear()));
+    return Array.from(years).sort((a, b) => b - a);
   }, [rows]);
 
   const topRequesters = useMemo(() => {
@@ -371,6 +477,45 @@ export function AccessRequestsReport({ rows, departments }: Props) {
         </CardContent>
       </Card>
 
+      {/* ปริ้นรวมทั้งหมด (audit) — ตั้งใจแยกจากการ์ดตัวกรองด้านบน: ไม่ผูกกับ kindFilter/statusFilter/
+          ตัวกรองอื่นเลย เพราะจุดประสงค์คือ "เอาทุกใบของประเภทนี้ทั้งองค์กรมาปริ้น" ไม่ใช่ปริ้นเฉพาะที่
+          กำลังกรองดูอยู่บนจอ — ผสมสองความหมายไว้ในตัวกรองเดียวจะสับสนว่าปุ่มปริ้นจะเอาตามตัวกรองหรือไม่
+          กรองปีได้เพราะยอดทั้งปีอาจมีหลายร้อยใบ (2569-08-28 ผู้ใช้ขอเพิ่ม) */}
+      <Card className="no-print border-warm/25 bg-gradient-to-br from-warm/[0.06] via-card to-card">
+        <CardHeader className="pb-2">
+          <CardTitle className="flex items-center gap-2 text-sm font-semibold">
+            <Printer className="h-4 w-4 text-warm" aria-hidden="true" /> ปริ้นรวมทั้งหมด (สำหรับ audit)
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-wrap items-end gap-3 pt-0">
+          <div className="flex flex-col gap-1">
+            <label className="text-xs font-medium text-muted-foreground">ปีที่ยื่น</label>
+            <Select aria-label="ปีที่ยื่น (สำหรับปริ้นรวม)" value={bulkYear} onChange={(e) => setBulkYear(e.target.value)}
+              className="h-11 rounded-lg border border-border bg-muted/50 px-3 text-xs focus:border-primary/50 focus:outline-none sm:h-9">
+              <option value="all">ทุกปี</option>
+              {bulkYearOptions.map((y) => <option key={y} value={String(y)}>พ.ศ. {y + 543}</option>)}
+            </Select>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {KIND_ORDER.map((k) => (
+              <button
+                key={k}
+                type="button"
+                onClick={() => printBulk(k)}
+                disabled={bulkPrinting !== null}
+                className="flex h-11 items-center gap-1.5 rounded-lg bg-warm/15 px-3 text-xs font-semibold text-warm transition-colors hover:bg-warm/25 disabled:opacity-60 sm:h-9"
+              >
+                {bulkPrinting === k ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Printer className="h-3.5 w-3.5" />}
+                {bulkPrinting === k ? "กำลังรวมไฟล์…" : BULK_KIND_LABEL[k]}
+              </button>
+            ))}
+          </div>
+          <p className="w-full text-2xs text-muted-foreground">
+            รวมทุกใบของพนักงานทั้งหมด{bulkYear !== "all" ? ` เฉพาะปี พ.ศ. ${Number(bulkYear) + 543}` : ""} ตามประเภทที่เลือกเป็น PDF เดียว — ไม่ขึ้นกับตัวกรองด้านบน
+          </p>
+        </CardContent>
+      </Card>
+
       {/* Stat cards */}
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7">
         {[
@@ -542,69 +687,20 @@ export function AccessRequestsReport({ rows, departments }: Props) {
         </CardContent>
       </Card>
 
-      {/* Filtered table */}
-      <Card>
-        <CardHeader className="pb-2">
-          <CardTitle className="text-sm font-semibold">รายการที่ตรงกับตัวกรอง ({filtered.length})</CardTitle>
-        </CardHeader>
-        <CardContent className="hidden overflow-x-auto p-0 sm:block">
-          <table className="w-full text-xs">
-            <thead>
-              <tr className="border-b border-border text-left text-xs uppercase tracking-wider text-muted-foreground">
-                <th className="px-4 py-2.5">เลขที่</th>
-                <th className="px-4 py-2.5">ประเภท</th>
-                <th className="px-4 py-2.5">ผู้ขอ</th>
-                <th className="px-4 py-2.5">แผนก</th>
-                <th className="px-4 py-2.5">ระบบที่ขอ</th>
-                <th className="px-4 py-2.5">สถานะ</th>
-                <th className="px-4 py-2.5">วันที่ยื่น</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {filtered.slice(0, 100).map((r) => (
-                <tr key={r.id} className="hover:bg-muted/20">
-                  <td className="px-4 py-2.5 font-mono text-primary">{r.requestNo}</td>
-                  <td className="px-4 py-2.5 text-muted-foreground">{accessRequestKindLabel(r.kind)}</td>
-                  <td className="px-4 py-2.5">{r.fullName}</td>
-                  <td className="px-4 py-2.5 text-muted-foreground">{r.departmentName ?? "-"}</td>
-                  <td className="max-w-[16rem] truncate px-4 py-2.5 text-muted-foreground" title={r.systemNames}>{r.systemNames || "-"}</td>
-                  <td className="px-4 py-2.5"><Badge variant={STATUS_BADGE[r.status] ?? "spare"}>{statusLabel(r.status)}</Badge></td>
-                  <td className="px-4 py-2.5 text-muted-foreground">{formatDate(r.createdAt)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {filtered.length > 100 && (
-            <p className="px-4 py-3 text-xs text-muted-foreground">แสดง 100 จาก {filtered.length} รายการ — ใช้ Export CSV เพื่อดูทั้งหมด</p>
-          )}
-          {filtered.length === 0 && (
-            <p className="px-4 py-8 text-center text-xs text-muted-foreground">ไม่มีรายการที่ตรงกับตัวกรอง</p>
-          )}
-        </CardContent>
-
-        <CardContent className="space-y-2 p-3 sm:hidden">
-          {filtered.length === 0 ? (
-            <p className="py-8 text-center text-xs text-muted-foreground">ไม่มีรายการที่ตรงกับตัวกรอง</p>
-          ) : (
-            <>
-              {filtered.slice(0, 100).map((r) => (
-                <div key={r.id} className="space-y-1.5 rounded-xl border border-border p-3.5">
-                  <div className="flex items-start justify-between gap-2">
-                    <span className="font-mono text-xs text-primary">{r.requestNo}</span>
-                    <Badge variant={STATUS_BADGE[r.status] ?? "spare"}>{statusLabel(r.status)}</Badge>
-                  </div>
-                  <p className="text-sm font-medium text-foreground">{r.fullName}</p>
-                  <p className="text-2xs text-muted-foreground">{accessRequestKindLabel(r.kind)} · {r.departmentName ?? "-"} · {formatDate(r.createdAt)}</p>
-                  {r.systemNames && <p className="text-2xs text-muted-foreground">{r.systemNames}</p>}
-                </div>
-              ))}
-              {filtered.length > 100 && (
-                <p className="py-2 text-center text-2xs text-muted-foreground">แสดง 100 จาก {filtered.length} รายการ — ใช้ Export CSV เพื่อดูทั้งหมด</p>
-              )}
-            </>
-          )}
-        </CardContent>
-      </Card>
+      {/* Filtered table — เปลี่ยนจากตารางเขียนมือ (จำกัด 100 แถว ไม่มีทางเปิด PDF/รายละเอียดต่อแถวเลย)
+          มาเป็น <DataTable> กลาง (2569-08-28) ตามแพทเทิร์นเดียวกับ reports/acquisitions และ
+          reports/vendor-spend — ได้แบ่งหน้าจริง + ค้นหา/เรียง + คอลัมน์ "ดูรายละเอียด"/"ดู PDF" ต่อแถว
+          ซึ่งเป็นช่องว่างหลักของหน้านี้สำหรับใช้งาน audit จริง (กด PDF ของแต่ละคนได้ทันทีไม่ต้องผ่าน
+          ตัวกรอง "ผู้ขอ" หรือลิสต์ผู้ขอมากสุด 10 อันดับด้านบนก่อน) */}
+      <DataTable
+        data={filtered}
+        columns={reportColumns}
+        getRowKey={(r) => r.id}
+        searchText={(r) => `${r.requestNo} ${r.fullName} ${r.departmentName ?? ""} ${r.systemNames}`}
+        searchPlaceholder="ค้นหาเลขที่ / ผู้ขอ / แผนก / ระบบที่ขอ..."
+        emptyText="ไม่มีรายการที่ตรงกับตัวกรอง"
+        tableId="reports-access-requests"
+      />
     </div>
   );
 }

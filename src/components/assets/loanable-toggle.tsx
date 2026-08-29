@@ -4,11 +4,13 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { CalendarRange } from "lucide-react";
-import { Card } from "@/components/ui/card";
 import { setAssetsLoanable, setAssetLoanAccessories } from "@/lib/actions/loans";
 import { LoanAccessoriesEditor } from "@/components/loans/loan-accessories-editor";
 
-/** ตั้งค่าว่าเครื่องนี้เปิดให้ยืมชั่วคราวได้ไหม — โผล่ในหน้ายืม (/loans) และฟอร์มสาธารณะ /loan-request ทันทีที่เปิด */
+/**
+ * ตั้งค่าว่าเครื่องนี้เปิดให้ยืมชั่วคราวได้ไหม — โผล่ในหน้ายืม (/loans) และฟอร์มสาธารณะ /loan-request ทันทีที่เปิด
+ * ไม่มี <Card> ห่อของตัวเอง — เรียกใช้คู่กับ <RoomSelector> ในการ์ด "ห้อง & ยืม-คืน" เดียวกัน (2569-08-28)
+ */
 export function LoanableToggle({ assetId, isLoanable, loanAccessories }: { assetId: number; isLoanable: boolean; loanAccessories: string[] }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -31,7 +33,7 @@ export function LoanableToggle({ assetId, isLoanable, loanAccessories }: { asset
   }
 
   return (
-    <Card className="space-y-3 p-4">
+    <div className="space-y-3">
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border bg-foreground/[0.03]">
@@ -61,6 +63,6 @@ export function LoanableToggle({ assetId, isLoanable, loanAccessories }: { asset
           <LoanAccessoriesEditor items={accessories} onChange={saveAccessories} />
         </div>
       )}
-    </Card>
+    </div>
   );
 }

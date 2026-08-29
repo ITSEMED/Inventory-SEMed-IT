@@ -39,6 +39,7 @@ export const STOCK_TABS: readonly SubnavTab[] = [
   { href: "/stock", label: "คลังอุปกรณ์สิ้นเปลือง", icon: Boxes, exact: true },
   { href: "/stock/report", label: "รายงานคลัง", icon: FileBarChart },
   { href: "/stock/report/by-department", label: "เบิกรายแผนก / รายคน", icon: Building2 },
+  { href: "/stock/count", label: "นับสต็อกเป็นรอบ", icon: ListChecks },
 ];
 
 export const SOFTWARE_TABS: readonly SubnavTab[] = [
@@ -71,6 +72,8 @@ export const ACCESS_TABS: readonly SubnavTab[] = [
   { href: "/access-requests", label: "รายการทั้งหมด", icon: KeyRound, exact: true },
   { href: "/access-requests/queue", label: "รอฉันอนุมัติ", icon: ShieldAlert },
   { href: "/access-requests/new", label: "สร้างคำขอ", icon: FileCheck2 },
+  // เพิ่ม 2569-08-28 — เดิมไม่มีทางกระโดดจากคิวอนุมัติงานประจำวันไปหน้า audit เลย ต้องพิมพ์ URL เอง
+  { href: "/reports/access-requests", label: "ตรวจสอบ (Audit)", icon: FileBarChart },
 ];
 
 /** ทุกชุดแท็บ — ให้เทสต์ nav-coverage รวบ href ได้จากจุดเดียว */
