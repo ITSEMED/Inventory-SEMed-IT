@@ -57,8 +57,8 @@ export type AgentHealthSnapshot = {
   edrInstalled: boolean;
   lastPatchAt: Date | null;
   volumes: { freeGb: number | null; sizeGb: number | null }[];
-  disks: { healthStatus: string | null }[];
-  ramModules: { wearLevelPercent: number | null }[];
+  /** wearLevelPercent มีเฉพาะ SSD/NVMe บางรุ่น (ไม่ใช่ RAM — % สึกหรอเป็นแนวคิดของสื่อจัดเก็บข้อมูล) */
+  disks: { healthStatus: string | null; wearLevelPercent: number | null }[];
   cpuTempC: number | null;
   software: { isBlacklisted: boolean }[];
 };
@@ -101,11 +101,10 @@ export function evaluateRule(ruleKey: PmRuleKey, config: PmAutoCheckConfig, devi
       return days <= maxDays;
     }
     case "hardware_health": {
-      if (a.disks.length === 0 && a.ramModules.length === 0 && a.cpuTempC == null) return null;
-      const diskOk = a.disks.every((d) => d.healthStatus !== "Unhealthy");
-      const ramOk = a.ramModules.every((r) => (r.wearLevelPercent ?? 0) < 90);
+      if (a.disks.length === 0 && a.cpuTempC == null) return null;
+      const diskOk = a.disks.every((d) => d.healthStatus !== "Unhealthy" && (d.wearLevelPercent ?? 0) < 90);
       const cpuOk = a.cpuTempC == null || a.cpuTempC < 90;
-      return diskOk && ramOk && cpuOk;
+      return diskOk && cpuOk;
     }
     case "edr_installed":
       return a.edrInstalled === true;

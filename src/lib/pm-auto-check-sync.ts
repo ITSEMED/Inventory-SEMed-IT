@@ -49,8 +49,7 @@ export async function syncPmAutoChecks(schedules: PmAutoCheckSyncTarget[]): Prom
       lastPatchAt: true,
       cpuTempC: true,
       volumes: { select: { freeGb: true, sizeGb: true } },
-      disks: { select: { healthStatus: true } },
-      ramModules: { select: { wearLevelPercent: true } },
+      disks: { select: { healthStatus: true, wearLevelPercent: true } },
       software: { select: { isBlacklisted: true } },
     },
   });
