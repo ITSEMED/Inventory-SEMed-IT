@@ -293,6 +293,95 @@ export async function getStaleOfflineDevices(): Promise<AgentStaleOfflineRow[]> 
   });
 }
 
+/** เครื่องขาด heartbeat นานแค่ไหน — 5 ระดับ (online คงเดิม 45 นาที เดียวกับ isOnline ทั่วระบบ)
+ * ต้นแบบภาพ dashboard ที่อ้างอิงมามีแค่ online/24-48h/48-72h/>72h — เว้นช่องว่าง 45 นาที-24 ชม.
+ * ไม่มีที่ลง เพิ่ม "offline_under_24h" เองเพื่อไม่ให้เครื่องที่เพิ่งออฟไลน์ไม่กี่ชั่วโมงหายไปจากทุก bucket */
+export type OfflineTier = "online" | "offline_under_24h" | "offline_24_48h" | "offline_48_72h" | "offline_over_72h";
+
+export function offlineTierOf(lastHeartbeatAt: Date | null): OfflineTier {
+  if (isOnline(lastHeartbeatAt)) return "online";
+  if (!lastHeartbeatAt) return "offline_over_72h";
+  const hours = (Date.now() - lastHeartbeatAt.getTime()) / (60 * 60 * 1000);
+  if (hours < 24) return "offline_under_24h";
+  if (hours < 48) return "offline_24_48h";
+  if (hours < 72) return "offline_48_72h";
+  return "offline_over_72h";
+}
+
+export type FleetDeviceRef = { id: number; hostname: string };
+
+export type WindowsVersionGroup = {
+  /** เดียวกับ AgentDevice.osName เป๊ะ (เช่น "Microsoft Windows 11 Pro") — ไม่ parse/ย่อ เพราะข้อมูลสะอาดพอกลุ่มตรงๆ ได้ */
+  osName: string;
+  count: number;
+  online: number;
+  offline: number;
+  devices: FleetDeviceRef[];
+};
+
+export type AgentFleetSummary = {
+  total: number;
+  manufacturerCount: number;
+  modelCount: number;
+  /** firstSeenAt ภายใน 48 ชม.ที่ผ่านมา */
+  newIn48h: number;
+  offlineTierCounts: Record<OfflineTier, number>;
+  /** รายชื่อเครื่องต่อระดับ — ใช้เปิด popup ดูรายละเอียดตอนกดการ์ดสถานะ (เดียวกับที่ Windows version ทำ) */
+  offlineTierDevices: Record<OfflineTier, FleetDeviceRef[]>;
+  /** ไม่มี osName เลย (ยังไม่เคย full scan สำเร็จ) แยกไว้ต่างหาก ไม่ปนกับกลุ่ม Windows จริง */
+  unknownOsCount: number;
+  windowsVersions: WindowsVersionGroup[];
+};
+
+/** สรุปฝูงเครื่องสำหรับหน้าภาพรวม — Windows version breakdown + ระดับความเงียบ (ดู offlineTierOf)
+ * ยี่ห้อ/รุ่นเป็นแค่ตัวเลขสรุป (นับ distinct) ไม่ทำ breakdown ราย item ตามที่ตกลงกันไว้ */
+export async function getAgentFleetSummary(): Promise<AgentFleetSummary> {
+  const devices = await prisma.agentDevice.findMany({
+    select: { id: true, hostname: true, manufacturer: true, model: true, osName: true, lastHeartbeatAt: true, firstSeenAt: true },
+  });
+
+  const offlineTierCounts: Record<OfflineTier, number> = {
+    online: 0, offline_under_24h: 0, offline_24_48h: 0, offline_48_72h: 0, offline_over_72h: 0,
+  };
+  const offlineTierDevices: Record<OfflineTier, FleetDeviceRef[]> = {
+    online: [], offline_under_24h: [], offline_24_48h: [], offline_48_72h: [], offline_over_72h: [],
+  };
+  const manufacturers = new Set<string>();
+  const models = new Set<string>();
+  const groups = new Map<string, WindowsVersionGroup>();
+  let unknownOsCount = 0;
+  const newIn48hCutoff = Date.now() - 48 * 60 * 60 * 1000;
+  let newIn48h = 0;
+
+  for (const d of devices) {
+    const tier = offlineTierOf(d.lastHeartbeatAt);
+    offlineTierCounts[tier]++;
+    offlineTierDevices[tier].push({ id: d.id, hostname: d.hostname });
+    if (d.manufacturer) manufacturers.add(d.manufacturer.trim());
+    if (d.model) models.add(d.model.trim());
+    if (d.firstSeenAt && d.firstSeenAt.getTime() >= newIn48hCutoff) newIn48h++;
+
+    if (!d.osName) { unknownOsCount++; continue; }
+    const online = tier === "online";
+    const g = groups.get(d.osName) ?? { osName: d.osName, count: 0, online: 0, offline: 0, devices: [] };
+    g.count++;
+    if (online) g.online++; else g.offline++;
+    g.devices.push({ id: d.id, hostname: d.hostname });
+    groups.set(d.osName, g);
+  }
+
+  return {
+    total: devices.length,
+    manufacturerCount: manufacturers.size,
+    modelCount: models.size,
+    newIn48h,
+    offlineTierCounts,
+    offlineTierDevices,
+    unknownOsCount,
+    windowsVersions: Array.from(groups.values()).sort((a, b) => b.count - a.count),
+  };
+}
+
 export type AgentEdrMissingRow = { id: number; hostname: string };
 
 export async function getEdrMissingDevices(): Promise<AgentEdrMissingRow[]> {

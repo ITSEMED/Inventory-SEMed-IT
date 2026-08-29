@@ -1,12 +1,20 @@
 export const dynamic = "force-dynamic";
 import Link from "next/link";
-import { Wifi, WifiOff, ShieldAlert, ShieldX, KeyRound, Clock, History, ArrowRight, Monitor, DownloadCloud } from "lucide-react";
+import { Wifi, WifiOff, ShieldAlert, ShieldX, KeyRound, Clock, History, ArrowRight, Monitor, DownloadCloud, Building2, Layers, Sparkles, MonitorCog } from "lucide-react";
 import { PageShell } from "@/components/layout/page-shell";
 import { AgentSubnav } from "@/components/layout/module-subnavs";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
+import { StatDetailDialog, type StatItem } from "@/components/dashboard/stat-detail-dialog";
 import { requireCap } from "@/lib/actions/_session";
-import { getAgentOverviewStats, getHeartbeatSeries72h } from "@/lib/agent-computers-query";
+import { getAgentOverviewStats, getHeartbeatSeries72h, getAgentFleetSummary } from "@/lib/agent-computers-query";
 import { HeartbeatChart } from "@/components/agent-computers/heartbeat-chart";
+
+const OFFLINE_TIER_META = {
+  offline_under_24h: { label: "ออฟไลน์ <24 ชม." },
+  offline_24_48h: { label: "ออฟไลน์ 24-48 ชม." },
+  offline_48_72h: { label: "ออฟไลน์ 48-72 ชม." },
+  offline_over_72h: { label: "ออฟไลน์ >72 ชม." },
+} as const;
 
 function StatCard({ icon: Icon, label, value, tone }: { icon: typeof Wifi; label: string; value: number | string; tone?: "good" | "bad" }) {
   return (
@@ -52,17 +60,87 @@ function ActionCard({ href, icon: Icon, label, hint, count }: { href: string; ic
 
 export default async function AgentComputersOverviewPage() {
   await requireCap("agent:read");
-  const [stats, series] = await Promise.all([getAgentOverviewStats(), getHeartbeatSeries72h()]);
+  const [stats, series, fleet] = await Promise.all([getAgentOverviewStats(), getHeartbeatSeries72h(), getAgentFleetSummary()]);
+  const maxWindowsCount = Math.max(1, ...fleet.windowsVersions.map((g) => g.count));
+
+  const offlineTierKeys: (keyof typeof OFFLINE_TIER_META)[] = ["offline_under_24h", "offline_24_48h", "offline_48_72h", "offline_over_72h"];
+  const toStatItems = (refs: { id: number; hostname: string }[]): StatItem[] =>
+    refs.slice().sort((a, b) => a.hostname.localeCompare(b.hostname)).map((d) => ({ id: d.id, primary: d.hostname, href: `/agent-computers/${d.id}` }));
 
   return (
     <PageShell subnav={<AgentSubnav />} title="Agent Computers" subtitle="ภาพรวมระบบตรวจสอบเครื่องคอมพิวเตอร์ทั้งองค์กร"
       // ระยะห่างเดิมของหน้านี้ต่างจากมาตรฐาน (space-y-4) — คงไว้ก่อนเพื่อไม่ให้หน้าตาเปลี่ยนพร้อมการกวาด
       className="space-y-6 p-4 md:p-6">
-        <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
+        {/* KPI แถวบน — เพิ่มยี่ห้อ/รุ่น/เพิ่มใหม่ 48ชม. เป็นแค่ตัวเลขสรุป (ไม่มี drill-down ตามที่ตกลง) */}
+        <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
           <StatCard icon={Monitor} label="เครื่องทั้งหมด" value={stats.total} />
-          <StatCard icon={Wifi} label="ออนไลน์" value={stats.online} tone="good" />
-          <StatCard icon={WifiOff} label="ออฟไลน์" value={stats.offline} tone={stats.offline > 0 ? "bad" : undefined} />
+          <StatCard icon={Building2} label="ยี่ห้อ (Manufacturer)" value={fleet.manufacturerCount} />
+          <StatCard icon={Layers} label="รุ่น (Model)" value={fleet.modelCount} />
+          <StatCard icon={Sparkles} label="เพิ่มใหม่ 48 ชม." value={fleet.newIn48h} tone={fleet.newIn48h > 0 ? "good" : undefined} />
         </div>
+
+        {/* สถานะออนไลน์แบบละเอียด — online เดียวกับ threshold 45 นาทีทั่วระบบ ที่เหลือแบ่งตาม offlineTierOf */}
+        <div>
+          <h2 className="mb-3 text-sm font-semibold text-muted-foreground">สถานะเครื่อง</h2>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+            <StatDetailDialog title="เครื่องออนไลน์" items={toStatItems(fleet.offlineTierDevices.online)} empty="ไม่มีเครื่องออนไลน์ตอนนี้">
+              <StatCard icon={Wifi} label="ออนไลน์" value={fleet.offlineTierCounts.online} tone="good" />
+            </StatDetailDialog>
+            {offlineTierKeys.map((tier) => {
+              const count = fleet.offlineTierCounts[tier];
+              return (
+                <StatDetailDialog key={tier} title={OFFLINE_TIER_META[tier].label} items={toStatItems(fleet.offlineTierDevices[tier])} empty="ไม่มีเครื่องในกลุ่มนี้">
+                  <Card>
+                    <CardContent className="flex items-center gap-3 p-4">
+                      <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${count > 0 ? "bg-destructive/10 text-destructive" : "bg-muted text-muted-foreground"}`}>
+                        <WifiOff className="h-5 w-5" />
+                      </div>
+                      <div>
+                        <p className="text-xs text-muted-foreground">{OFFLINE_TIER_META[tier].label}</p>
+                        <p className="kpi-value tabular-nums">{count}</p>
+                      </div>
+                    </CardContent>
+                  </Card>
+                </StatDetailDialog>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Windows แยกตามเวอร์ชัน — กด block เพื่อดูรายชื่อเครื่องที่ใช้เวอร์ชันนั้น (StatDetailDialog เดียวกับ /repairs) */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-1.5 text-sm"><MonitorCog className="h-4 w-4 text-primary" /> Windows แยกตามเวอร์ชัน</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-2.5">
+            {fleet.windowsVersions.length === 0 ? (
+              <p className="text-sm text-muted-foreground">ยังไม่มีเครื่องที่รายงาน OS เข้ามา</p>
+            ) : (
+              fleet.windowsVersions.map((g) => {
+                return (
+                  <StatDetailDialog key={g.osName} title={g.osName} items={toStatItems(g.devices)} footerHref="/agent-computers/devices" footerLabel="ดูรายการเครื่องทั้งหมด">
+                    <div className="rounded-xl border border-border p-3 transition-colors hover:border-primary/40 hover:bg-muted/20">
+                      <div className="mb-1.5 flex items-center justify-between gap-2 text-sm">
+                        <span className="min-w-0 truncate font-medium text-foreground">{g.osName}</span>
+                        <span className="shrink-0 font-semibold tabular-nums text-foreground">{g.count}</span>
+                      </div>
+                      <div className="h-2 overflow-hidden rounded-full bg-muted/40">
+                        <div className="h-full rounded-full bg-primary" style={{ width: `${(g.count / maxWindowsCount) * 100}%` }} />
+                      </div>
+                      <div className="mt-1 flex items-center gap-3 text-2xs text-muted-foreground">
+                        <span className="flex items-center gap-1"><span className="h-1.5 w-1.5 rounded-full bg-primary" /> ออนไลน์ {g.online}</span>
+                        <span className="flex items-center gap-1"><span className="h-1.5 w-1.5 rounded-full bg-muted-foreground" /> ออฟไลน์ {g.offline}</span>
+                      </div>
+                    </div>
+                  </StatDetailDialog>
+                );
+              })
+            )}
+            {fleet.unknownOsCount > 0 && (
+              <p className="pt-1 text-2xs text-muted-foreground">อีก {fleet.unknownOsCount} เครื่องยังไม่มีข้อมูล OS (รอ full scan ครั้งแรก)</p>
+            )}
+          </CardContent>
+        </Card>
 
         <div>
           <h2 className="mb-3 text-sm font-semibold text-muted-foreground">ต้องดำเนินการ</h2>

@@ -52,6 +52,20 @@ scheduled task heartbeats every ~20min and full-scans daily, year-round, indepen
 round (feeds warranty/EDR/offline alerts, BOM auto-sync, and — see **PM Auto-Check Rule** below —
 PM checklists). Annual PM is one *consumer* of this ongoing telemetry, not its reason for being.
 
+**Online** (Agent Computers): an `AgentDevice` whose last heartbeat was within `ONLINE_THRESHOLD_MINUTES`
+(45 min — roughly 2x heartbeat cadence). Binary — everything else is "offline," no matter how long.
+_Avoid_: treating "offline" as one severity — see **Offline Tier** below for how long-offline is
+distinguished from just-powered-off.
+
+**Offline Tier** _(added 2569-08-29, `/agent-computers` fleet dashboard)_: a coarser severity split
+of "offline" into how *long* a device has been silent — under 24h, 24-48h, 48-72h, or over 72h —
+answering "how worried should this be," not just "is it up right now." Distinct from **Stale
+Offline** (`STALE_OFFLINE_DAYS` = 3 days), which is a single yes/no cutoff used only for the
+daily digest/alert (a device either is or isn't worth paging someone about); Offline Tier exists
+purely for the fleet dashboard's at-a-glance breakdown and has no alerting behavior of its own.
+_Avoid_: conflating the two — a device can be "offline 24-48h" (Offline Tier) without yet being
+"stale" (still under the 3-day alert cutoff).
+
 **PM Auto-Check Rule** _(designed 2569-08-29, not yet implemented)_:
 A `PmChecklistItem` may carry a stable `ruleKey` (e.g. `disk_free_space`) distinct from its
 Thai display label, binding it to a threshold an admin sets on a settings page — scoped per PM
