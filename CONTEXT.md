@@ -358,3 +358,31 @@ The wall-boundary polygon of a Floor. Absent = the Floor is a full rectangle.
 **Shape** (building preset):
 A named 3D massing model for a Site — `tower | block | long | L | U | T | house` — that generates the building's footprint in the campus view. Scaled by the Site's width×depth.
 _Avoid_: Model, Type (those are overloaded elsewhere).
+
+### System Portal
+
+**System Portal**:
+The public landing screen at `/` whose only job is to let a person choose which of two separate
+systems to enter for the day. Not a dashboard, not a menu, and not part of either system's
+navigation — nothing can be read or done here except choose.
+_Avoid_: Home, Landing page, Dashboard (the Inventory system has its own dashboard behind login).
+
+**Daily Check** (ตรวจระบบ IT ประจำวัน):
+The daily-inspection system — server room, database, backup, approval rounds. **A separate
+application, deployed separately, that this codebase does not contain.** The System Portal reaches it
+by URL only (`NEXT_PUBLIC_INSPECTION_URL`); it shares no database, no login session, and no code with
+this system. Nothing here can read its data or know whether it is actually up.
+_Avoid_: treating it as a module, route, or future feature of this system — it is a sibling product.
+
+**Central Hub** (ระบบคลังทรัพย์สิน IT):
+The name the System Portal uses for *this* system — assets, stock, repairs, budget. Only the portal
+screen uses this label; everywhere inside, the system is just "the system".
+_Avoid_: Hub, Inventory (too easily confused with the stock module specifically).
+
+**System Portal visual identity** (จงใจไม่ตามธีมของระบบ):
+The portal screen deliberately does **not** use the Verdant Console theme that the rest of this system
+uses. It has its own dark indigo/emerald palette and its own typefaces, because it is a doorway that
+belongs to *both* systems equally rather than to either one — each half wears the colours of the system
+it opens, and the badge bridging them wears both. Anyone "fixing" this page to match the app theme
+would destroy the one thing the screen is for: telling two systems apart at a glance.
+_Avoid_: treating a mismatch with the app theme here as a bug.

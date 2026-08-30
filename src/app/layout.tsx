@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Noto_Sans_Thai, Anuphan, Orbitron, Chakra_Petch, IBM_Plex_Mono } from "next/font/google";
+import { Noto_Sans_Thai, Anuphan, IBM_Plex_Mono } from "next/font/google";
 import "./globals.css";
 import { ThemeProvider } from "@/components/theme-provider";
 
@@ -10,9 +10,9 @@ const notoThai = Noto_Sans_Thai({ variable: "--font-noto-thai", subsets: ["thai"
 const anuphan = Anuphan({ variable: "--font-anuphan", subsets: ["thai", "latin"], weight: ["400", "500", "600", "700"] });
 // mono คู่ตระกูลกับ Noto Sans Thai — หลายหน้าอ้าง "IBM Plex Mono" อยู่แล้วแต่ไม่เคยโหลด
 const plexMono = IBM_Plex_Mono({ variable: "--font-plex-mono", subsets: ["latin"], weight: ["400", "500", "600"] });
-// ฟอนต์สำหรับฉาก 3D HUD (Campus 3D)
-const orbitron = Orbitron({ variable: "--font-orbitron", subsets: ["latin"], weight: ["500", "700", "900"] });
-const chakra = Chakra_Petch({ variable: "--font-chakra", subsets: ["latin", "thai"], weight: ["400", "500", "600", "700"] });
+// ฟอนต์ฉาก 3D HUD (Orbitron / Chakra Petch) ย้ายไป src/lib/fonts-display.ts แล้ว
+// ประกาศไว้ตรงนี้ = ทุกหน้าต้อง preload รวมถึงหน้า System Portal สาธารณะที่ไม่ได้ใช้มันเลย
+// (วัดได้ 2569-08-30: หน้านั้น preload 18 ไฟล์ ใช้จริง 3 ตระกูล) — ดูเหตุผลเต็มในไฟล์นั้น
 
 export const metadata: Metadata = {
   title: "SEMed IT Inventory",
@@ -38,7 +38,7 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="th" suppressHydrationWarning>
-      <body className={`${notoThai.variable} ${anuphan.variable} ${plexMono.variable} ${orbitron.variable} ${chakra.variable} antialiased`}>
+      <body className={`${notoThai.variable} ${anuphan.variable} ${plexMono.variable} antialiased`}>
         <ThemeProvider attribute="class" defaultTheme="dark" enableSystem disableTransitionOnChange>
           {children}
         </ThemeProvider>

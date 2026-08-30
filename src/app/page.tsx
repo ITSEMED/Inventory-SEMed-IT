@@ -1,188 +1,764 @@
+import type { Viewport } from "next";
 import Link from "next/link";
+import { Space_Grotesk, JetBrains_Mono } from "next/font/google";
+import { PortalSpotlight } from "./portal-spotlight";
+
+/**
+ * หน้า Landing / System Portal — ให้ผู้ใช้เลือกเข้าระบบใดระบบหนึ่งใน 2 ระบบ
+ * สร้างตาม design handoff "SEMed Inteligent System — Landing / System Portal" ทิศทาง 2a
+ * (split-screen สองซีก ซ้าย = Daily อินดิโก/ไซแอน, ขวา = Inventory เขียวมรกต)
+ * โทนสีของแต่ละซีก = สีจริงของระบบปลายทางที่มันเปิด — ตั้งใจให้ตรงกัน ห้ามสลับ
+ *
+ * ต่างจาก handoff ต้นฉบับ 3 เรื่อง (ตั้งใจ ไม่ใช่ทำตกหล่น):
+ * 1) ตัด meteors ออกทั้งหมด และเลิกใช้ ambient loop ที่วิ่งตลอดเวลา — เหลือวงแสงหมุนรอบป้ายกลางจอ
+ *    อันเดียว ส่วน ripple/shimmer ย้ายไปเล่นตอนชี้เมาส์/โฟกัสแทน (เกณฑ์ UX: อนิเมชันวนไม่จบควรใช้กับ
+ *    ตัวบอกสถานะโหลดเท่านั้น ไม่ใช่ของประดับ และไม่ควรมีของขยับพร้อมกันเกิน 1-2 ชิ้นต่อหน้าจอ)
+ * 2) ทั้งซีกเป็นลิงก์ ไม่ใช่แค่ปุ่ม CTA — หน้านี้มีหน้าที่เดียวคือ "เลือก 1 ใน 2" เป้ากดจึงควรเต็มซีก
+ *    ปุ่ม CTA ข้างในเป็น <span> ที่หน้าตาเหมือนปุ่ม (ห้ามซ้อนลิงก์ในลิงก์)
+ * 3) เนื้อหาจัดกลางแนวตั้ง แทนการดันปุ่มไปติดขอบล่างด้วย margin-top:auto ซึ่งทิ้งช่องว่างกลางซีก
+ */
+
+// ประกาศฟอนต์ในไฟล์นี้ ไม่ใช่ layout.tsx — ใช้แค่หน้านี้หน้าเดียว ไม่ต้องให้ทุกหน้าในระบบโหลดตาม
+const display = Space_Grotesk({ subsets: ["latin"], weight: ["500", "600", "700"], variable: "--portal-display" });
+const mono = JetBrains_Mono({ subsets: ["latin"], weight: ["400", "500", "700"], variable: "--portal-mono" });
 
 export const metadata = {
-  title: "SEMed IT — เลือกระบบ",
+  title: "SEMed Inteligent System — เลือกระบบ",
   description: "เลือกเข้าใช้งาน: ระบบตรวจอุปกรณ์ IT ประจำวัน หรือ ระบบคลังทรัพย์สิน IT",
 };
 
-const INSPECTION_URL = process.env.NEXT_PUBLIC_INSPECTION_URL ?? "https://semed-it-daily-check.vercel.app/";
-
-const MONO = "var(--font-plex-mono), ui-monospace, Menlo, monospace";
-const SANS = "var(--font-noto-thai), system-ui, sans-serif";
-
-const STYLE = `
-@keyframes portalGlow{0%,100%{opacity:.55}50%{opacity:.9}}
-@keyframes portalFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
-@keyframes portalSpin{to{transform:rotate(360deg)}}
-@keyframes portalTwinkle{0%,100%{opacity:.15;transform:scale(.7)}50%{opacity:.9;transform:scale(1)}}
-@keyframes portalPulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(2.4);opacity:0}}
-@keyframes portalSheen{0%{transform:translateX(-120%) skewX(-18deg)}100%{transform:translateX(320%) skewX(-18deg)}}
-.portal-card{transition:transform .5s cubic-bezier(.22,.61,.36,1),box-shadow .5s cubic-bezier(.22,.61,.36,1),border-color .5s cubic-bezier(.22,.61,.36,1)}
-.portal-card:hover{transform:translateY(-6px)}
-.portal-card:focus-visible{outline:2px solid rgba(124,140,255,.7);outline-offset:3px}
-.portal-card .cta-arrow{transition:transform .4s cubic-bezier(.22,.61,.36,1)}
-.portal-card:hover .cta-arrow{transform:translateX(6px)}
-.portal-card .glow-ring{transition:opacity .5s ease}
-.portal-card:hover .glow-ring{opacity:1 !important}
-.portal-card .sheen{opacity:0;transition:opacity .3s ease}
-.portal-card:hover .sheen{opacity:1;animation:portalSheen 1.1s cubic-bezier(.22,.61,.36,1)}
-.portal-card .corner{opacity:.35;transition:opacity .5s ease}
-.portal-card:hover .corner{opacity:1}
-.portal-card .card-icon{transition:transform .5s cubic-bezier(.22,.61,.36,1)}
-.portal-card:hover .card-icon{transform:translateY(-2px) scale(1.05)}
-@media (max-width:860px){.portal-grid{grid-template-columns:1fr !important}}
-`;
-
-type Card = {
-  href: string;
-  external: boolean;
-  accent: string;
-  tint: (a: number) => string;
-  glow: (a: number) => string;
-  icon: React.ReactNode;
-  tag: string;
-  title: string;
-  desc: string;
-  features: string[];
-  status: string;
-  cta: string;
+/**
+ * หน้านี้เป็นสีเข้มเสมอ ไม่ตามธีมของระบบ — ต้องทับ themeColor ของ layout.tsx (ซึ่งเป็นสีธีม
+ * Verdant Console สว่าง/มืด) ไม่งั้นผู้ใช้ที่เลือกธีมสว่างจะเห็นแถบ URL บนมือถือเป็นสีขาว
+ * คร่อมหน้าจอดำสนิท ฟิลด์อื่น (viewportFit/initialScale) สืบทอดจาก layout.tsx ตามเดิม
+ */
+export const viewport: Viewport = {
+  themeColor: "#04060a",
 };
 
-const STAR_POS: [number, number, number, number][] = [
-  [8, 20, 2.4, 0], [18, 68, 1.8, 1.3], [30, 14, 2, 2.1], [42, 80, 1.6, 0.6],
-  [62, 22, 2.2, 1.8], [74, 72, 1.8, 0.9], [86, 30, 2.4, 2.6], [92, 60, 1.6, 1.1],
-  [54, 10, 1.8, 3.2], [68, 88, 2, 0.4], [12, 46, 1.6, 2.4], [88, 84, 2.2, 1.5],
-];
+const INSPECTION_URL = process.env.NEXT_PUBLIC_INSPECTION_URL ?? "https://semed-it-daily-check.vercel.app/";
+const INVENTORY_URL = "/dashboard";
 
-const emTint = (a: number) => `rgba(52,211,153,${a})`;
-const emGlow = (a: number) => `rgba(16,185,129,${a})`;
-const inTint = (a: number) => `rgba(124,140,255,${a})`;
-const inGlow = (a: number) => `rgba(79,110,255,${a})`;
 
-const CLIPBOARD = (
-  <svg viewBox="0 0 24 24" width="26" height="26" fill="none"><rect x="5" y="4" width="14" height="17" rx="2.4" stroke="currentColor" strokeWidth="1.7" /><path d="M9 4.5h6a1 1 0 0 1 1 1V7a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V5.5a1 1 0 0 1 1-1Z" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" /><path d="m8.6 13.4 1.8 1.8 3.6-3.8" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+const CSS = `
+/* หน้านี้เป็นสีเข้มเสมอไม่ว่าผู้ใช้จะเลือกธีมไหน — ต้องบอก UA ด้วย ไม่งั้นคนที่เลือกธีมสว่างจะได้
+   แถบเลื่อน/ตัวควบคุมของเบราว์เซอร์เป็นสีอ่อนคร่อมพื้นดำ
+   ต้องใช้ !important เพราะ next-themes เขียน style="color-scheme: light" ลง <html> แบบ inline
+   ซึ่งชนะทุก selector — มีแต่ประกาศ !important ของ author เท่านั้นที่ทับ inline style ปกติได้ */
+:root:has(.portal){color-scheme:dark !important}
+
+.portal{
+  --font-display:var(--portal-display),var(--font-anuphan),system-ui,sans-serif;
+  --font-mono:var(--portal-mono),var(--font-plex-mono),ui-monospace,monospace;
+  --font-body:var(--font-anuphan),var(--font-noto-thai),system-ui,sans-serif;
+  /* ขอบนอกกว้างกว่าขอบใน เพื่อดันก้อนข้อความสองฝั่งเข้าหากลางจอ
+     (ของเดิมขอบนอก 56px แต่ช่องกลาง 388px = 1:7 สายตาต้องวิ่งไกลเกินไป ตอนนี้ ~1:2.3)
+     ขอบในยังต้องมี ไม่งั้นข้อความไปนั่งทับเสาแสงกลางจอ */
+  /* ที่ 1440px ตั้งใจให้ออกมาเป็น 90 | 545 | 220 | 495 | 90
+     ขอบในสองฝั่งไม่เท่ากันโดยตั้งใจ เพราะคอลัมน์สองฝั่งกว้างไม่เท่ากัน (ดู --col-*)
+     ซึ่งเป็นวิธีหักความเป็นกระจกเงาแบบที่ไม่ต้องขยับแนวตั้ง — ปุ่มสองฝั่งจึงยังอยู่ระดับเดียวกัน */
+  --pad-out:clamp(24px,6.25vw,90px);
+  --pad-in-d:clamp(20px,5.9vw,85px);
+  --pad-in-i:clamp(20px,9.4vw,135px);
+  /* สีตรงรอยต่อพอดี — ครึ่งทางระหว่างอินดิโก #6366f1 กับเขียวมรกต #10b981 ทั้งสองซีกต้องใช้ค่านี้
+     ค่าเดียวกัน ไม่งั้นจะเห็นเป็นเส้นเปลี่ยนสีตรงกลางแทนที่จะกลืนกัน */
+  --seam-glow:rgba(70,170,200,.34);
+  position:relative;display:flex;min-height:100dvh;width:100%;overflow-x:hidden;
+  /* isolation จำเป็น — กัน mix-blend-mode ของเสาแสงไปผสมกับอะไรที่อยู่นอกหน้านี้ */
+  background:#04060a;font-family:var(--font-body);isolation:isolate;
+}
+
+/* ---- ซีก (เป็นลิงก์ทั้งซีก) ---- */
+.half{
+  position:relative;min-width:0;overflow:hidden;display:flex;flex-direction:column;
+  text-decoration:none;
+  /* flex-basis ต้องเป็น 50% + border-box ไม่ใช่ basis 0 — basis 0 จะกระจายพื้นที่ "หลังหัก padding"
+     พอขอบในสองฝั่งไม่เท่ากัน (85 vs 135) แผงสีเลยกว้างไม่เท่ากันจริง ๆ (วัดได้ 695 vs 745) */
+  box-sizing:border-box;flex:1 1 50%;
+  /* ช่องบนต้องพ้นตัวหนังสือของป้ายพอร์ทัลเสมอ (~135px) จอเตี้ยจึงตั้งพื้นไว้ที่ 152px
+     layout.tsx ตั้ง viewportFit:"cover" ไว้ = env(safe-area-inset-*) มีค่าจริงบนเครื่องที่มีรอยบาก
+     ต้องบวกเข้าไปเอง ไม่งั้นเนื้อหามุดใต้รอยบาก/แถบล่างตอนถือแนวนอน */
+  padding-block:calc(clamp(152px,17vh,168px) + env(safe-area-inset-top)) calc(clamp(40px,6vh,64px) + env(safe-area-inset-bottom));
+  transition:filter .4s ease;
+}
+.half:focus-visible{outline:none}
+.half-daily{padding-left:calc(var(--pad-out) + env(safe-area-inset-left));padding-right:var(--pad-in-d);
+  background:#080c17}
+.half-inv{padding-left:var(--pad-in-i);padding-right:calc(var(--pad-out) + env(safe-area-inset-right));
+  background:#040b08;align-items:flex-end;text-align:right}
+
+/* พื้นหลังไล่สีอยู่บนเลเยอร์แยก ไม่ใช่บนตัวซีกเอง — เพราะบนจอกว้างตัวซีกเป็นเลเยอร์เต็มจอ (1440)
+   ถ้าเอา radial ไว้บนนั้น เปอร์เซ็นต์จะคำนวณจาก 1440 แทน 720 สีตรงรอยต่อจะไม่บรรจบกัน
+   เห็นเป็นเส้นแข็งกลางจอ (เจอจริงตอนเปลี่ยนมาใช้ clip-path) — เลเยอร์นี้ตรึงกว้าง 50vw เท่าเดิมเสมอ
+   ส่วนแถบที่โผล่เพิ่มตอนขยายจะเป็นสีพื้นเรียบของซีกนั้น ซึ่งมีเสาแสงพาดอยู่พอดี */
+.art{position:absolute;inset:0;pointer-events:none}
+.half-daily .art{background:radial-gradient(90% 80% at 30% 20%,rgba(99,102,241,.28),transparent 60%),linear-gradient(160deg,#0b1022,#070912)}
+.bg-daily .art{background:radial-gradient(69% 80% at 23% 20%,rgba(99,102,241,.28),transparent 60%),linear-gradient(160deg,#0b1022,#070912)}
+.half-inv .art{background:radial-gradient(90% 80% at 70% 25%,rgba(16,185,129,.24),transparent 60%),linear-gradient(200deg,#05130d,#040a08)}
+.bg-inv .art{background:radial-gradient(69% 80% at 77% 25%,rgba(16,185,129,.24),transparent 60%),linear-gradient(200deg,#05130d,#040a08)}
+/* กรอบโฟกัสคีย์บอร์ด — วาดเป็นเส้นในขอบซีก เพราะ outline ปกติจะถูก overflow:hidden กินไป */
+.focus-frame{position:absolute;inset:0;z-index:5;pointer-events:none;opacity:0;border:2px solid;border-radius:2px}
+.half:focus-visible .focus-frame{opacity:1}
+.half-daily .focus-frame{border-color:#c7d2fe}
+.half-inv .focus-frame{border-color:#a7f3d0}
+
+/* ---- เสาแสงกลางจอ ----
+   ไม่มีเส้นคั่นแล้ว สองซีกกลืนกันด้วยแสงแทน แต่ละซีกวาดครึ่งของตัวเองที่ขอบด้านใน
+   แล้วไปบรรจบกันที่สีเดียวกัน (--seam-glow เขียวอมฟ้า = ครึ่งทางของม่วงกับเขียว)
+   ผลคือไล่ ม่วง → เขียวอมฟ้า → เขียว ต่อเนื่องข้ามรอยต่อ โดยไม่มีขอบตัด
+   mix-blend-mode:screen เพื่อให้เป็น "แสง" จริง ๆ (บวกความสว่างเข้ากับพื้นหลัง ไม่ใช่แผ่นสีทับ)
+   หน้ากากแนวตั้ง: จางช่วงบน (ปล่อยให้ป้ายพอร์ทัลอ่านออก) สว่างสุดกลางจอ แล้วจางลงล่าง */
+.bleed{position:absolute;top:0;bottom:0;width:clamp(150px,21vw,300px);pointer-events:none;
+  mix-blend-mode:screen;
+  -webkit-mask-image:linear-gradient(180deg,transparent 0,rgba(0,0,0,.28) 15%,#000 42%,#000 60%,rgba(0,0,0,.3) 88%,transparent 100%);
+  mask-image:linear-gradient(180deg,transparent 0,rgba(0,0,0,.28) 15%,#000 42%,#000 60%,rgba(0,0,0,.3) 88%,transparent 100%)}
+.half-daily .bleed{right:0;background:linear-gradient(90deg,transparent,rgba(99,102,241,.20) 46%,var(--seam-glow) 100%)}
+.half-inv .bleed{left:0;background:linear-gradient(270deg,transparent,rgba(16,185,129,.18) 46%,var(--seam-glow) 100%)}
+
+/* ---- พื้นผิว ---- */
+/* ลายจุด (MagicUI Dot Pattern) — คนละชนิดกับลายวงจรฝั่งขวาโดยตั้งใจ ช่วยหักความเป็นกระจกเงา */
+.dot-tex{position:absolute;inset:0;pointer-events:none;
+  background-image:radial-gradient(rgba(129,140,248,.42) 1.1px,transparent 1.1px);
+  background-size:24px 24px;
+  -webkit-mask-image:radial-gradient(80% 70% at 30% 20%,#000,transparent 75%);
+  mask-image:radial-gradient(80% 70% at 30% 20%,#000,transparent 75%)}
+/* opacity .5 ทำให้จุดโหนด (#34d399 ทึบ) สว่างพอ ๆ กับตัวหนังสือที่ทับอยู่ วัดได้ 3.09:1 ตกเกณฑ์
+   ลดเหลือ .38 คู่กับการเปลี่ยนสี eyebrow ให้อ่อนลง (ดู INVENTORY.eyebrowColor) */
+.circuit{position:absolute;inset:0;width:100%;height:100%;opacity:.38;pointer-events:none;
+  -webkit-mask-image:radial-gradient(85% 75% at 70% 30%,#000,transparent 78%);
+  mask-image:radial-gradient(85% 75% at 70% 30%,#000,transparent 78%)}
+/* เงาเข้มด้านล่างของแต่ละซีก — ดันสายตาขึ้นไปที่เนื้อหาและกันพื้นผิวลอยแข่งกับตัวหนังสือ */
+.vignette{position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(180deg,transparent 45%,rgba(2,4,8,.55) 100%)}
+
+/* ไฟส่องตามเมาส์ — ตัวแปร --mx/--my เขียนโดย <PortalSpotlight> (client component)
+   ค่าเริ่มต้นอยู่กลางซีก เผื่อ JS ยังไม่ทำงาน/ถูกปิด จะได้ไม่กระพริบไปมุมซ้ายบน */
+.spot{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .4s ease;
+  background:radial-gradient(340px circle at var(--mx,50%) var(--my,50%),var(--spot),transparent 72%)}
+.half:hover .spot{opacity:1}
+.portal:has(.half:hover) .stage .spot{opacity:1}
+.half-daily .spot,.portal:has(.half-daily:hover) .stage .spot{--spot:rgba(150,160,255,.15)}
+.half-inv .spot,.portal:has(.half-inv:hover) .stage .spot{--spot:rgba(80,235,180,.13)}
+/* เครื่องจอสัมผัสไม่มีตัวชี้ให้ตาม แถม :hover ค้างได้หลังแตะ — ปิดไปเลย */
+@media (hover:none){.spot{display:none}}
+
+/* เนื้อฟิล์ม — gradient ล้วนดูเป็นพลาสติกเรียบเกินไป noise บาง ๆ ทำให้มีเนื้อ
+   วางบนสุดแบบ fixed (เม็ดเกรนต้องไม่เลื่อนตามหน้า) วัดคอนทราสต์หลังใส่แล้วยังผ่านทุกจุด */
+.grain{position:fixed;inset:0;z-index:6;pointer-events:none;opacity:.05;
+  background-size:200px 200px;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+
+.bracket{position:absolute;width:26px;height:26px;opacity:.7;pointer-events:none;
+  transition:transform .45s cubic-bezier(.22,.61,.36,1),opacity .45s ease}
+.bracket-tl{top:24px;left:24px;border-top:2px solid #38bdf8;border-left:2px solid #38bdf8;transform-origin:top left}
+.bracket-br{bottom:24px;right:24px;border-bottom:2px solid #34d399;border-right:2px solid #34d399;transform-origin:bottom right}
+.half:hover .bracket{transform:scale(1.7);opacity:1}
+
+/* ---- เนื้อหาในซีก ---- */
+/* margin:auto ไม่ใช่ justify-content:center — ถ้าเนื้อหาสูงเกินกล่อง margin auto จะยุบเป็น 0
+   (เนื้อหาเริ่มที่ขอบ padding พอดี) ส่วน center จะล้นขึ้นไปทับป้ายพอร์ทัลด้านบน */
+.body{position:relative;z-index:1;display:flex;flex-direction:column;width:100%;margin-block:auto}
+/* คอลัมน์สองฝั่งกว้างไม่เท่ากัน (545 / 495 ที่ 1440px) — หักสมมาตรโดยไม่ขยับแนวตั้ง */
+.half-daily .body{max-width:545px}
+.half-inv .body{max-width:495px;align-items:flex-end}
+
+.eyebrow{display:flex;align-items:center;gap:10px;font:400 13px/1 var(--font-mono);letter-spacing:.24em}
+.caret{width:9px;height:14px;flex:none}
+
+.tile-wrap{position:relative;margin-top:40px;width:82px;height:82px;flex:none}
+.ripple{position:absolute;top:50%;left:50%;width:82px;height:82px;border-radius:24px;
+  transform:translate(-50%,-50%) scale(.55);opacity:0}
+.half:hover .ripple,.half:focus-visible .ripple{animation:ripple 3.4s ease-out infinite}
+
+/* เคยมีเลข 01/02 ตัวโตข้างไอคอน — ตัดออกแล้ว: ฝั่งซ้ายถูกคอลัมน์ตัดจนอ่านไม่ออกว่าเป็นเลข
+   ฝั่งขวาจมอยู่หลังไอคอนกับลายวงจรจนกลายเป็นสัญญาณรบกวน ตั้งใจให้เป็นชั้นความลึกแต่ได้ความกำกวมแทน
+   และหน้านี้ไม่ได้แบนแล้ว (มีเกรน เสาแสง พื้นผิวสองแบบ รอยต่อละลาย) จึงไม่ต้องพึ่งมัน */
+
+.tile{position:relative;width:82px;height:82px;border-radius:22px;display:grid;place-items:center;
+  transition:transform .45s cubic-bezier(.22,.61,.36,1)}
+/* เอียงนิดตอนชี้ — ของแข็งที่ไม่ขยับเลยคือสิ่งที่ทำให้หน้าดูตาย */
+.half:hover .tile{transform:translateY(-4px) rotate(-2.5deg)}
+/* inset ด้านบนสว่าง + ด้านล่างมืด = มีแสงตกจากบน มีมวล ไม่ใช่แผ่นสีแบน */
+.tile-daily{background:linear-gradient(150deg,#818cf8,#6366f1 60%,#4f46e5);
+  box-shadow:0 14px 46px rgba(79,70,229,.5),inset 0 1.5px 0 rgba(255,255,255,.4),inset 0 -14px 26px rgba(23,16,74,.35)}
+.tile-inv{background:rgba(16,185,129,.12);border:1px solid rgba(16,185,129,.4);
+  box-shadow:0 0 40px rgba(16,185,129,.35),inset 0 1.5px 0 rgba(190,255,228,.16),inset 0 -14px 26px rgba(2,26,18,.4)}
+
+.pill{align-self:flex-start;margin-top:32px;font:700 12px/1 var(--font-mono);letter-spacing:.16em;border-radius:999px;padding:8px 15px}
+.half-inv .pill{align-self:flex-end}
+
+/* หัวข้อสองบรรทัดคนละน้ำหนัก — ก้อนตัน 700 ขาวล้วนสองบรรทัดคือสิ่งที่ทำให้ดูแข็ง
+   และสองซีก "สลับ" กัน (ซ้ายหนักบรรทัดบน ขวาหนักบรรทัดล่าง) เพื่อไม่ให้เป็นกระจกเงากันเป๊ะ */
+.title{display:flex;flex-direction:column;margin:24px 0 16px;
+  font-family:var(--font-display);font-size:clamp(32px,4vw,50px);line-height:1.12;letter-spacing:-.015em}
+.t-strong{font-weight:700;color:#f8fafc}
+.t-soft{font-weight:500;letter-spacing:.004em}
+.half-daily .t-soft{color:#aeb8e0}
+.half-inv .t-soft{color:#93c3ae}
+
+/* keep-all: ตัดบรรทัดเฉพาะตรงเว้นวรรคที่คนเขียนตั้งใจเว้นไว้เท่านั้น
+   ค่าปกติปล่อยให้เบราว์เซอร์เดาขอบเขตคำไทยเอง ซึ่งพลาดกับคำทับศัพท์ที่ไม่มีในพจนานุกรม
+   (เจอจริง: "แบบเรียลไทม์" ถูกตัดเป็น "แบบเรี | ยลไทม์" บนมือถือ) */
+.lede{margin:0;font-size:17.5px;line-height:1.8;max-width:460px;text-wrap:pretty;word-break:keep-all}
+.specs{margin-top:30px;font:400 11.5px/1.9 var(--font-mono);letter-spacing:.14em;text-transform:uppercase;max-width:460px}
+/* เดิมมีเส้นคั่น 132px ลอยอยู่เหนือปุ่ม ทั้งที่ช่องว่างด้านบนทำหน้าที่นั้นอยู่แล้ว = ของตกแต่งที่
+   แกล้งทำเป็นโครงสร้าง ตัดทิ้งแล้วเพิ่มช่องว่างแทน */
+.foot{margin-top:52px}
+/* ปุ่มเคยเป็นพิลล์มน radius 14 + เงาเรืองแสงฟุ้ง ซึ่งเป็นภาษา SaaS คนละชุดกับหน้าที่เป็นมอโนสเปซ
+   วงเล็บมุม เส้นคม — เปลี่ยนเป็นขอบคมขึ้น มีเส้นขอบจริง แสงขอบบน และเงาสั้นแทนเงาฟุ้ง */
+.cta{position:relative;overflow:hidden;display:inline-flex;align-items:center;gap:12px;
+  font-family:var(--font-body);font-size:17px;padding:16px 28px;border-radius:8px;
+  transition:transform .3s cubic-bezier(.22,.61,.36,1),box-shadow .3s cubic-bezier(.22,.61,.36,1)}
+.half:hover .cta{transform:translateY(-2px)}
+.cta-daily{background:linear-gradient(120deg,#5b5ef0,#818cf8);color:#fff;font-weight:600;
+  border:1px solid rgba(199,210,254,.5);
+  box-shadow:0 6px 18px rgba(23,20,74,.55),inset 0 1px 0 rgba(255,255,255,.3)}
+.half-daily:hover .cta{box-shadow:0 10px 26px rgba(23,20,74,.7),inset 0 1px 0 rgba(255,255,255,.42)}
+.cta-inv{background:linear-gradient(120deg,#059669,#34d399);color:#04120c;font-weight:700;
+  border:1px solid rgba(167,243,208,.55);
+  box-shadow:0 6px 18px rgba(2,32,22,.6),inset 0 1px 0 rgba(255,255,255,.3)}
+.half-inv:hover .cta{box-shadow:0 10px 26px rgba(2,32,22,.75),inset 0 1px 0 rgba(255,255,255,.45)}
+/* กวาดแสงครั้งเดียวตอนชี้เมาส์ ไม่ใช่วิ่งวนตลอดเวลา */
+.shimmer{position:absolute;top:0;left:0;width:55%;height:100%;pointer-events:none;
+  transform:translateX(-140%) skewX(-20deg)}
+.half:hover .shimmer,.half:focus-visible .shimmer{animation:shimmerSweep 1.15s cubic-bezier(.4,0,.2,1)}
+.cta-label{position:relative;display:inline-flex;align-items:center;gap:11px}
+.cta-arrow{transition:transform .3s cubic-bezier(.22,.61,.36,1)}
+.half:hover .cta-arrow{transform:translateX(5px)}
+
+.status{margin-top:18px;font:400 12px/1 var(--font-mono);display:flex;align-items:center;gap:8px}
+.half-inv .status{justify-content:flex-end}
+.status svg{flex:none}
+
+/* ---- ป้ายพอร์ทัลกลางจอ ---- */
+.badge{position:absolute;top:0;left:50%;transform:translateX(-50%);z-index:4;
+  display:flex;flex-direction:column;align-items:center;gap:11px;padding:24px 84px 30px;
+  /* ไม่ต้องมีแผ่นมืดรองแล้ว — เสาแสงกลางจอถูกทำให้จางช่วงบนไว้ ป้ายจึงอยู่บนพื้นมืดอยู่แล้ว */
+  text-align:center;pointer-events:none}
+.badge-tile{position:relative;width:54px;height:54px}
+/* ambient loop เดียวที่เหลือทั้งหน้า */
+.beam{position:absolute;inset:-3px;border-radius:19px;animation:spin 3.6s linear infinite;
+  background:conic-gradient(from 0deg,transparent 0 62%,#fff 78%,#a5b4fc 88%,transparent 100%)}
+.badge-face{position:absolute;inset:0;border-radius:16px;display:grid;place-items:center;
+  background:linear-gradient(150deg,#818cf8,#10b981);box-shadow:0 8px 30px rgba(16,185,129,.3),0 8px 30px rgba(99,102,241,.3)}
+.badge-text{display:flex;flex-direction:column;align-items:center;gap:8px}
+.wordmark{margin:0;font-family:var(--font-display);font-size:18px;font-weight:700;color:#f1f5f9;letter-spacing:.01em}
+.sublabel{font:400 10.5px/1 var(--font-mono);letter-spacing:.3em;text-transform:uppercase;color:#7c8aa3}
+.sub-narrow{display:none}
+
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes shimmerSweep{from{transform:translateX(-140%) skewX(-20deg)}to{transform:translateX(320%) skewX(-20deg)}}
+@keyframes ripple{0%{transform:translate(-50%,-50%) scale(.55);opacity:.55}100%{transform:translate(-50%,-50%) scale(2.6);opacity:0}}
+@keyframes riseIn{from{opacity:0;filter:blur(7px);transform:translateY(var(--rise,14px))}
+  to{opacity:1;filter:blur(0);transform:none}}
+/* ป้ายกลางจอต้องมี keyframe ของตัวเอง — มันจัดกึ่งกลางด้วย transform:translateX(-50%)
+   ถ้าใช้ riseIn ร่วมกัน keyframe จะเขียนทับ transform ทั้งตัว ป้ายเลยกระโดดไปขวาครึ่งความกว้าง
+   ตัวเอง (~194px) ตลอดที่อนิเมชันเล่น แล้วเด้งกลับมากลางตอนจบ (บั๊กที่ผู้ใช้เห็นตอน refresh) */
+@keyframes badgeIn{from{opacity:0;filter:blur(7px);transform:translate(-50%,var(--rise,-14px))}
+  to{opacity:1;filter:blur(0);transform:translateX(-50%)}}
+
+/* เข้าหน้าครั้งเดียว — ของหนักขยับไกล ของเบาขยับสั้น และจังหวะหน่วงไม่เท่ากันทุกช่อง
+   (เดิมทุกชิ้นขยับ 16px หน่วงห่าง .06s เป๊ะ = อ่านออกว่าเป็นเครื่องจักร) */
+.body>*{animation:riseIn .68s cubic-bezier(.16,.84,.34,1) backwards}
+.badge{--rise:-14px;animation:badgeIn .68s cubic-bezier(.16,.84,.34,1) .04s backwards}
+.body>*:nth-child(1){--rise:10px;animation-delay:.14s}  /* eyebrow */
+.body>*:nth-child(2){--rise:28px;animation-delay:.20s}  /* ไอคอน — หนักสุด ตกไกลสุด */
+.body>*:nth-child(3){--rise:14px;animation-delay:.32s}  /* pill */
+.body>*:nth-child(4){--rise:20px;animation-delay:.37s}  /* หัวข้อ */
+.body>*:nth-child(5){--rise:12px;animation-delay:.44s}  /* คำอธิบาย */
+.body>*:nth-child(6){--rise:10px;animation-delay:.50s}  /* บรรทัดสเปก */
+.body>*:nth-child(7){--rise:16px;animation-delay:.60s}  /* ปุ่ม */
+/* ซีกขวาตามหลังเล็กน้อย ตาจึงกวาดซ้าย→ขวา ไม่ใช่เห็นโผล่พร้อมกันสองข้าง */
+.half-inv .body>*{animation-delay:calc(var(--d,0s) + .09s)}
+.half-inv .body>*:nth-child(1){--d:.14s}
+.half-inv .body>*:nth-child(2){--d:.20s}
+.half-inv .body>*:nth-child(3){--d:.32s}
+.half-inv .body>*:nth-child(4){--d:.37s}
+.half-inv .body>*:nth-child(5){--d:.44s}
+.half-inv .body>*:nth-child(6){--d:.50s}
+.half-inv .body>*:nth-child(7){--d:.60s}
+
+/* จอกว้างมาก: ให้ก้อนข้อความเกาะ "ขอบใน" แทนขอบนอก แล้วให้ --pad-in เป็นตัวคุมช่องกลาง
+   ผลคือช่องกลางคงที่ ~270px ทุกความกว้าง ส่วนที่เกินไปกองอยู่ขอบนอก
+   (ถ้าเกาะขอบนอกอย่างเดียว ช่องกลางจะโตไม่มีเพดาน — วัดได้ 1:17.5 ที่ 3440px) */
+/* จอกว้างมาก (>=1600px): คอลัมน์ข้อความ+ตัวหนังสือโตขึ้นตามจอจริง ไม่ใช่ล็อกขนาดตายตัว
+   เดิมทั้งคอลัมน์ (545/495px) และหัวข้อ (50px) ล็อกตายตัวมาตั้งแต่จอ 1440 — ที่ 1440 พอดีเป๊ะ
+   (90+545+220+495+90=1440) แต่พ้นจากนั้นไปช่องว่างขอบนอกบวมไม่มีเพดาน วัดได้จริง:
+   1920 = 310px/ข้าง, 2560 = 630px/ข้าง ในขณะที่ตัวหนังสือนิ่งอยู่ 50px เท่าเดิม — อ่านว่า
+   "ตัวหนังสือเล็กไม่เต็มหน้า" ทั้งที่ column กว้างคงที่จริง
+   สูตร: 545px ที่ 1600 (ต่อเนื่องกับกฎฐาน ไม่กระตุก) ไล่ขึ้นถึงเพดานที่ ~2200px แล้วหยุดโต
+   (เพดานกันไม่ให้ตัวหนังสือใหญ่เทอะทะบนจอ ultra-wide 2560/3440) */
+@media (min-width:1600px){
+  .portal{--pad-in-d:105px;--pad-in-i:115px}
+  .half-daily .body{margin-left:auto;max-width:clamp(545px,calc(545px + (100vw - 1600px) * .22),660px)}
+  .half-inv .body{margin-right:auto;max-width:clamp(495px,calc(495px + (100vw - 1600px) * .22),610px)}
+  .title{font-size:clamp(50px,calc(50px + (100vw - 1600px) * .0234),64px)}
+  .lede{font-size:clamp(17.5px,calc(17.5px + (100vw - 1600px) * .00625),21px)}
+  .tile-wrap{width:clamp(82px,calc(82px + (100vw - 1600px) * .04),106px);height:clamp(82px,calc(82px + (100vw - 1600px) * .04),106px)}
+  .tile,.ripple{width:clamp(82px,calc(82px + (100vw - 1600px) * .04),106px);height:clamp(82px,calc(82px + (100vw - 1600px) * .04),106px)}
+}
+
+
+/* ---- ชี้ซีกไหน ซีกนั้นขยายมาบังอีกซีก (จอกว้างเท่านั้น) ----
+   สองซีกไม่ได้วางข้างกันแบบ flex แล้ว แต่เป็น "เลเยอร์เต็มจอสองชั้นซ้อนกัน" ที่ถูกตัดด้วย clip-path
+   ให้เห็นคนละฝั่ง เวลาขยายก็แค่ขยับเส้นตัด — ทำแบบนี้เพราะ:
+     - ตำแหน่งเนื้อหาไม่เปลี่ยนเลย (ซ้ายเกาะขอบซ้าย ขวาเกาะขอบขวา อยู่แล้ว) จึงไม่ตัดบรรทัดใหม่
+       = ไม่เกิด layout สักเฟรม ต่างจาก flex-grow ที่วัดได้ 66 ครั้งต่อการ hover 2 ที
+     - ซีกที่ถูกบังไม่ต้องบีบข้อความให้เละ แค่จางหายไปใต้ม่าน
+   ใช้หน่วย vw ทั้งเส้นตัดและเสาแสง เพื่อให้สองอย่างอ้างอิงฐานเดียวกันเสมอ
+   ไม่มีอาการสั่นกลับไปกลับมา เพราะเส้นตัดวิ่ง "หนี" เคอร์เซอร์เสมอ (ชี้ซ้าย เส้นไป 65vw ซึ่งอยู่ขวามือ
+   ของเคอร์เซอร์เสมอ) ช่วง 35-65vw จึงเป็น hysteresis ที่ซีกเดิมถือสิทธิ์ไว้ */
+@media (min-width:901px){
+  /* ทั้งรอยต่อ (mask), เสาแสง (transform) และขอบเขตการกด (clip-path) ต้องใช้จังหวะเดียวกันเป๊ะ
+     ไม่งั้นจะเห็นสามอย่างวิ่งไม่พร้อมกัน — โค้งนี้ชะลอตัวยาว ๆ ตอนท้าย ไม่ใช่วิ่งเรียบ ๆ แบบเครื่องจักร */
+  .portal{--split:50vw;--split-ease:.72s cubic-bezier(.16,.84,.34,1)}
+  .half{position:absolute;inset:0;width:100%;flex:none;
+    transition:clip-path var(--split-ease),filter .45s ease}
+  /* ตัวซีกกว้างเต็มจอแล้ว ขอบในเดิมจึงไม่สร้างช่องกลางอีกต่อไป (ที่ 1024 คอลัมน์สองฝั่งทับกัน
+     ที่ 2560 เนื้อหากระเด็นไปคนละที่) — ต้องดันขอบในให้ถึงกึ่งกลางจอก่อน แล้วค่อยบวกช่องกลางเดิม
+     ผลลัพธ์: กล่องเนื้อหาได้ขนาดเท่าเดิมเป๊ะทุกความกว้าง เหมือนตอนที่ซีกยังกว้าง 50% */
+  .half-daily{padding-right:calc(50vw + var(--pad-in-d))}
+  .half-inv{padding-left:calc(50vw + var(--pad-in-i))}
+  /* ตัวลิงก์ยังตัดด้วย clip-path เพื่อคุม "กดตรงไหนได้ระบบไหน" เท่านั้น — มองไม่เห็นแล้ว
+     เพราะพื้นหลังย้ายไปเวทีที่ละลายเข้าหากัน และเนื้อหาไม่เคยเข้าใกล้รอยต่อ */
+  .half-daily{clip-path:inset(0 calc(100% - var(--split)) 0 0);background:transparent}
+  .half-inv{clip-path:inset(0 0 0 var(--split));background:transparent}
+  /* ของตกแต่งชุดในตัวลิงก์ใช้เฉพาะจอแคบ จอกว้างใช้ชุดบนเวทีแทน */
+  .half > .art,.half > .dot-tex,.half > .circuit,.half > .vignette,.half > .bleed,.half > .spot{display:none}
+
+  .stage{position:absolute;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+  .bg{position:absolute;inset:0}
+  /* 65vw = ความกว้างสูงสุดที่แผงขยายได้ ถ้าตรึงไว้ 50vw แถบที่โผล่ตอน hover จะเป็นสีพื้นเรียบ
+     ไม่มีลายเลย (วัดได้ 288px ที่จอ 1920) อ่านเป็น "ครึ่งที่ยังไม่ได้ทำ" */
+  .art,.dot-tex,.circuit{width:65vw}
+  .bg-daily .art,.bg-daily .dot-tex{left:0;right:auto}
+  .bg-inv .art,.bg-inv .circuit{left:auto;right:0}
+  .bg-daily .dot-tex{
+    -webkit-mask-image:radial-gradient(62% 70% at 23% 20%,#000,transparent 75%);
+    mask-image:radial-gradient(62% 70% at 23% 20%,#000,transparent 75%)}
+  .bg-inv .circuit{
+    -webkit-mask-image:radial-gradient(65% 75% at 77% 30%,#000,transparent 78%);
+    mask-image:radial-gradient(65% 75% at 77% 30%,#000,transparent 78%)}
+
+  /* หัวใจของการแก้ "เส้นตรงเลื่อนดูแข็ง": ซีกขวาไม่ได้ถูกตัด แต่ถูก mask ให้ค่อย ๆ ปรากฏ
+     ข้ามแถบกว้าง 130px จึงเป็นการละลายเข้าหากัน ไม่มีเส้นให้เห็น
+     ใช้ mask-position (ซึ่ง transition ได้) ไม่ใช่ mask-image (ซึ่ง interpolate ไม่ได้) —
+     ภาพ mask กว้าง 100vw วางเลื่อนไปมา แทนที่จะแก้ตำแหน่ง color stop ข้างใน */
+  /* ฝั่งซ้ายต้องจางออกคู่กับฝั่งขวาที่จางเข้า ไม่งั้นมันจบแบบตัดตรงที่ 50vw แล้วเหลือรอยจาง ๆ
+     (วัดได้ 27/765 ต่อพิกเซลที่ x=719) — ต้องใช้ mask สองชั้นบวกกัน เพราะชั้นเดียววางตำแหน่งได้
+     แค่ "จากตรงนี้ไปทางขวา" ไม่มีทางทำให้ทึบทางซ้ายของตำแหน่งนั้นได้
+       ชั้น A = แผ่นทึบคลุมทุกอย่างทางซ้ายของแถบ   ชั้น B = แถบไล่จาง 130px */
+  .bg-daily{
+    -webkit-mask-image:linear-gradient(#000,#000),linear-gradient(90deg,#000 0,transparent 130px);
+    mask-image:linear-gradient(#000,#000),linear-gradient(90deg,#000 0,transparent 130px);
+    -webkit-mask-size:100vw 100%,130px 100%;mask-size:100vw 100%,130px 100%;
+    -webkit-mask-repeat:no-repeat,no-repeat;mask-repeat:no-repeat,no-repeat;
+    -webkit-mask-position:calc(var(--split) - 65px - 100vw) 0,calc(var(--split) - 65px) 0;
+    mask-position:calc(var(--split) - 65px - 100vw) 0,calc(var(--split) - 65px) 0;
+    -webkit-mask-composite:source-over;mask-composite:add;
+    transition:-webkit-mask-position var(--split-ease),mask-position var(--split-ease);
+  }
+  .bg-inv{
+    -webkit-mask-image:linear-gradient(90deg,transparent 0,#000 130px);
+    mask-image:linear-gradient(90deg,transparent 0,#000 130px);
+    -webkit-mask-size:100vw 100%;mask-size:100vw 100%;
+    -webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;
+    -webkit-mask-position:calc(var(--split) - 65px) 0;mask-position:calc(var(--split) - 65px) 0;
+    transition:-webkit-mask-position var(--split-ease),mask-position var(--split-ease);
+  }
+
+  /* เสาแสงรวมเป็นชิ้นเดียวคร่อมรอยต่อ (เดิมเป็นครึ่งซ้าย+ครึ่งขวาคนละชิ้น) ขยับด้วย transform ล้วน
+     ตอนกำลังเลื่อนจะสว่างขึ้นเพื่อกลบขอบและทำให้รู้สึกว่า "แสงพาไป" ไม่ใช่ "เส้นลาก" */
+  .seam-glow{position:absolute;top:0;bottom:0;left:0;width:clamp(300px,42vw,600px);
+    mix-blend-mode:screen;
+    background:linear-gradient(90deg,transparent 0,rgba(99,102,241,.20) 23%,var(--seam-glow) 50%,rgba(16,185,129,.18) 77%,transparent 100%);
+    -webkit-mask-image:linear-gradient(180deg,transparent 0,rgba(0,0,0,.28) 15%,#000 42%,#000 60%,rgba(0,0,0,.3) 88%,transparent 100%);
+    mask-image:linear-gradient(180deg,transparent 0,rgba(0,0,0,.28) 15%,#000 42%,#000 60%,rgba(0,0,0,.3) 88%,transparent 100%);
+    transform:translateX(calc(var(--split) - 50%));
+    transition:transform var(--split-ease),opacity .45s ease}
+  .portal:has(.half:hover) .seam-glow,.portal:has(.half:focus-visible) .seam-glow{opacity:.92}
+  .seam-glow{opacity:.34}
+
+  .stage .spot{position:absolute;inset:0;opacity:0;transition:opacity .4s ease;
+    background:radial-gradient(340px circle at var(--mx,50%) var(--my,50%),var(--spot,transparent),transparent 72%)}
+
+  .body{transition:opacity .45s ease,transform .55s cubic-bezier(.4,0,.2,1)}
+}
+
+@media (min-width:901px) and (hover:hover){
+  .portal:has(.half-daily:hover),.portal:has(.half-daily:focus-visible){--split:65vw}
+  .portal:has(.half-inv:hover),.portal:has(.half-inv:focus-visible){--split:35vw}
+  .half:hover,.half:focus-visible{filter:brightness(1.06)}
+  /* ซีกที่ถูกบัง: หรี่ลง + เนื้อหาจางหายพร้อมเลื่อนออกทางขอบนอกของตัวเอง */
+  .portal:has(.half:hover) .half:not(:hover),
+  .portal:has(.half:focus-visible) .half:not(:focus-visible){filter:brightness(.7) saturate(.8)}
+  .portal:has(.half-inv:hover) .half-daily .body,
+  .portal:has(.half-inv:focus-visible) .half-daily .body{opacity:.1;transform:translateX(-46px)}
+  .portal:has(.half-daily:hover) .half-inv .body,
+  .portal:has(.half-daily:focus-visible) .half-inv .body{opacity:.1;transform:translateX(46px)}
+  /* ซีกที่ชนะเลื่อนเข้าหากลาง = ผลักกันจริง ๆ ไม่ใช่ฝั่งหนึ่งหายไปเฉย ๆ (transform ล้วน ไม่แตะ layout) */
+  .portal:has(.half-daily:hover) .half-daily .body,
+  .portal:has(.half-daily:focus-visible) .half-daily .body{transform:translateX(58px)}
+  .portal:has(.half-inv:hover) .half-inv .body,
+  .portal:has(.half-inv:focus-visible) .half-inv .body{transform:translateX(-58px)}
+}
+
+/* คอลัมน์สองฝั่งกว้างไม่เท่ากัน + ข้อความคนละความยาว = ตัดบรรทัดคนละจำนวน = ปุ่มสองฝั่งไม่ตรงกัน
+   จองความสูงของสองบล็อกที่ยืดหดได้ ให้ทั้งสองฝั่งกินที่เท่ากันเสมอ ปุ่มจึงอยู่ระดับเดียวกันทุกความกว้าง
+   (ตัวเลขมาจากการวัดจริง ไม่ได้กะเอา — ดูคอมเมนต์ผลวัดในสรุปงาน) */
+/* จองความสูงคำอธิบายเท่าที่ "จำเป็นจริง" เท่านั้น — วัดแล้วพบว่าสองฝั่งตัดบรรทัดไม่เท่ากัน
+   เฉพาะจอแคบกว่า 1120px (ซ้าย 2 / ขวา 3) ส่วนตั้งแต่ 1120px ขึ้นไปเป็น 2 บรรทัดเท่ากันทั้งคู่
+   ของเดิมจอง 3 บรรทัดทุกความกว้าง = เปิดรูเปล่า ๆ 33px บนจอใหญ่ทั้งที่ไม่มีอะไรจะไปเติม */
+@media (min-width:901px){
+  .lede{min-height:calc(2.05 * 1.8em)}
+}
+@media (min-width:901px) and (max-width:1119px){
+  .lede{min-height:calc(3.05 * 1.8em)}
+}
+
+/* จอเตี้ย (โน้ตบุ๊ก 1366x768 ฯลฯ) — ตัวอักษรที่โตขึ้นทำให้ต้องเลื่อนหน้า ย่อลงเฉพาะที่นี่ */
+@media (min-width:901px) and (max-height:820px){
+  .half{padding-block:calc(120px + env(safe-area-inset-top)) calc(32px + env(safe-area-inset-bottom))}
+  .badge{padding:16px 84px 22px;gap:9px}
+  .badge-tile{width:46px;height:46px}
+  .badge-face{border-radius:14px}
+  .beam{border-radius:17px}
+  .wordmark{font-size:17px}
+  .tile-wrap{margin-top:26px;width:70px;height:70px}
+  .tile,.ripple{width:70px;height:70px}
+  .pill{margin-top:22px}
+  .title{font-size:clamp(30px,3vw,38px);margin:18px 0 12px}
+  .lede{font-size:16px;line-height:1.7}
+  .specs{margin-top:24px}
+  .foot{margin-top:38px}
+  .cta{font-size:16px;padding:14px 26px}
+}
+
+/* จอแคบ: วางซ้อนกันแนวตั้ง ป้ายพอร์ทัลยังปักอยู่บนสุด */
+@media (max-width:900px){
+  .portal{flex-direction:column}
+  .stage{display:none}
+  /* flex-basis:0 + overflow:hidden ในแนวตั้งจะบีบซีกละ 50dvh แล้วตัดเนื้อหาทิ้ง — ต้องสูงตามเนื้อหา */
+  .half{flex:0 0 auto;min-height:auto;
+    padding:38px calc(24px + env(safe-area-inset-right)) 36px calc(24px + env(safe-area-inset-left))}
+  .half-daily{padding-top:calc(104px + env(safe-area-inset-top))}
+  .half-inv{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
+  .half-inv{align-items:flex-start;text-align:left}
+  /* เสาแสงหมุน 90° กลายเป็นแถบแสงแนวนอนคร่อมรอยต่อ (ซีกบนวาดครึ่งล่าง ซีกล่างวาดครึ่งบน) */
+  .bleed{top:auto;bottom:0;left:0;right:0;width:auto;height:130px;
+    -webkit-mask-image:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent);
+    mask-image:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent)}
+  .half-daily .bleed{background:linear-gradient(180deg,transparent,rgba(99,102,241,.18) 46%,var(--seam-glow) 100%)}
+  .half-inv .bleed{top:0;bottom:auto;background:linear-gradient(0deg,transparent,rgba(16,185,129,.16) 46%,var(--seam-glow) 100%)}
+  .half-daily .body,.half-inv .body{max-width:none}
+  .half-inv .body{align-items:flex-start}
+  .half-inv .pill{align-self:flex-start}
+  /* ตัวอักษรโตขึ้นแล้วบนเดสก์ท็อป แต่บนมือถือถ้าเว้นระยะเท่ากันหน้าจะยาวเกินจำเป็น — บีบระยะลง
+     โดยไม่ลดขนาดตัวอักษร (คำอธิบายยังคง 17.5px อ่านสบายบนมือถือ) */
+  /* บีบทุกระยะเพื่อให้ "ตัวเลือกที่ 2" โผล่พ้นขอบจอ — วัดก่อนแก้: ซีกแรกสูง 761px ทำให้ซีกที่ 2
+     เริ่มที่ y=761 ซึ่งบน iPhone SE (จอ 720) มองไม่เห็นเลยแม้แต่พิกเซลเดียว
+     ผู้ใช้จึงสรุปได้ว่าหน้านี้มีระบบเดียว ซึ่งขัดกับหน้าที่เดียวของหน้านี้ */
+  .tile-wrap{margin-top:20px;width:60px;height:60px}
+  .tile,.ripple{width:60px;height:60px}
+  .tile svg{width:30px;height:30px}
+  .pill{margin-top:16px}
+  .title{font-size:30px;margin:12px 0 10px}
+  .lede{font-size:16.5px;line-height:1.65}
+  .foot{margin-top:20px}
+  .status{margin-top:14px}
+  .cta{font-size:16px;padding:14px 26px}
+  /* chips + เส้นคั่น = 90px ที่จำเป็นต้องแลกไป เป็นข้อมูลเสริม (แท็กฟีเจอร์) ไม่ใช่สิ่งที่ใช้ตัดสินใจ
+     ส่วนคำอธิบายใต้หัวข้อเก็บไว้ เพราะบอกว่าระบบนั้นทำอะไร ซึ่งจำเป็นต่อการเลือก */
+  .specs{display:none}
+  .sub-wide{display:none}
+  .sub-narrow{display:inline;font-family:var(--font-body);font-size:11.5px;letter-spacing:.02em;text-transform:none}
+  .half-inv .status{justify-content:flex-start}
+  .vignette{display:none}
+  /* ป้ายพอร์ทัลกลายเป็นแถบแนวนอน — แนวตั้งจะสูงจนทับ eyebrow ของซีกบน */
+  .badge{flex-direction:row;align-items:center;gap:14px;padding:calc(16px + env(safe-area-inset-top)) 26px 30px;text-align:left;
+    background:radial-gradient(80% 100% at 50% 0%,rgba(4,6,10,.95) 0%,rgba(4,6,10,.6) 58%,transparent 100%)}
+  .badge-tile{width:44px;height:44px;flex:none}
+  .badge-face{border-radius:13px}
+  .beam{border-radius:16px}
+  .badge-text{align-items:flex-start;gap:5px}
+  .wordmark{font-size:16.5px;white-space:nowrap}
+}
+
+@media (prefers-reduced-motion:reduce){
+  .portal *,.portal *::before,.portal *::after{animation:none !important;transition:none !important}
+  /* ปิดการขยายซีกไปเลย ไม่ใช่แค่ตัด transition — ไม่งั้นจะกลายเป็นกระโดดทันที ซึ่งแย่กว่าเลื่อนนุ่ม ๆ
+     สำหรับคนที่ขอลดการเคลื่อนไหว เหลือแค่หรี่/สว่างซึ่งไม่ใช่การเคลื่อนที่ */
+  .portal:has(.half:hover),.portal:has(.half:focus-visible){--split:50vw !important}
+  .body{opacity:1 !important;transform:none !important}
+  .ripple,.shimmer{display:none}
+}
+`;
+
+type Side = {
+  key: "daily" | "inv";
+  href: string;
+  external: boolean;
+  eyebrow: string;
+  caret: boolean;
+  pill: string;
+  title: React.ReactNode;
+  /** ชื่อระบบแบบข้อความล้วน สำหรับ aria-label ของลิงก์ทั้งซีก */
+  label: string;
+  lede: string;
+  chips: string[];
+  cta: string;
+  /**
+   * บอกว่ากดแล้วจะเจออะไร — **ไม่ใช่สถานะระบบ**
+   * เดิมเขียนว่า "ALL SYSTEMS OK · UPTIME 99.98%" / "ONLINE" พร้อมจุดเขียวกะพริบ ทั้งที่เป็น
+   * สตริงตายตัวในโค้ด ไม่ได้ต่อ health check อะไรเลย และระบบนี้ไม่มีทางรู้ว่า Daily Check
+   * (คนละแอป คนละ deployment) ขึ้นอยู่จริงไหม — ทีม IT ที่เปิดหน้านี้ทุกเช้าแล้วเห็น
+   * "ALL SYSTEMS OK" ตอนแอปปลายทางล่ม คือข้อมูลผิดที่อันตรายกว่าไม่มีข้อมูล
+   * ถ้าจะเอาสถานะสดจริง ๆ ต้องต่อ health endpoint ก่อน แล้วค่อยเปลี่ยนช่องนี้เป็นค่าที่คำนวณได้
+   */
+  note: string;
+  noteIcon: React.ReactNode;
+  eyebrowColor: string;
+  pillStyle: React.CSSProperties;
+  ledeColor: string;
+  /** สีบรรทัดสเปกใต้คำอธิบาย */
+  specColor: string;
+  /** สีข้อความบรรทัดล่าง — สว่างกว่าสเปกเดิม (#64748b/#5b8a77) ที่วัดแล้วไม่ผ่าน WCAG AA บนพื้นเข้ม */
+  statusColor: string;
+  rippleBorder: string;
+};
+
+const DAILY: Side = {
+  key: "daily",
+  href: INSPECTION_URL,
+  external: true,
+  eyebrow: "SEMED-IT // DAILY CHECK",
+  caret: true,
+  pill: "DAILY · SEMed IT",
+  title: (<><span className="t-strong">ตรวจระบบ IT</span><span className="t-soft">ประจำวัน</span></>),
+  label: "เข้าสู่ระบบตรวจระบบ IT ประจำวัน",
+  lede: "เช็คลิสต์อุปกรณ์ ห้องเซิร์ฟเวอร์ ฐานข้อมูล และงานสำรองข้อมูล ครบทุกโมดูลในที่เดียว",
+  chips: ["Server Room", "Database", "Backup", "Approval"],
+  cta: "เข้าสู่ระบบตรวจ",
+  // ไม่โชว์โดเมนดิบ — ผู้ใช้หน้านี้คือพยาบาล/ธุรการทั้งโรงพยาบาล คำว่า ".vercel.app" ไม่สื่ออะไร
+  // และดูเหมือนลิงก์แปลกปลอมด้วยซ้ำ ปลายทางจริงยังเห็นได้ที่แถบสถานะเบราว์เซอร์ตอนชี้เมาส์
+  note: "ระบบภายนอก · ออกจากหน้านี้",
+  noteIcon: (
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+      <path d="M15 3h6v6M10 14 21 3" />
+    </svg>
+  ),
+  // ฟ้าอ่อนขึ้นจาก #38bdf8 เดิม — พอเนื้อหาสั้นลงจากการเก็บกวาด eyebrow ถูกจัดกลางใหม่แล้วเลื่อนลง
+  // ไปอยู่ในโซนที่แสงพื้นหลังสว่างกว่า วัดได้ 3.82:1 ตกเกณฑ์ (สีเดิมยังใช้กับวงเล็บมุมที่ขอบจอตามเดิม)
+  // ทำแบบเดียวกับฝั่งขวาที่เปลี่ยนเป็นมิ้นต์อ่อนไปแล้วด้วยเหตุผลเดียวกัน
+  eyebrowColor: "#7dd3fc",
+  pillStyle: { color: "#a5b4fc", background: "rgba(129,140,248,.10)", border: "1px solid rgba(129,140,248,.30)" },
+  ledeColor: "#9aa3bd",
+  specColor: "#aab5e4",
+  statusColor: "#8a97b0",
+  rippleBorder: "1px solid rgba(129,140,248,.5)",
+};
+
+const INVENTORY: Side = {
+  key: "inv",
+  href: INVENTORY_URL,
+  external: false,
+  eyebrow: "SEMED // CENTRAL HUB",
+  caret: false,
+  pill: "INVENTORY · CENTRAL HUB",
+  title: (<><span className="t-soft">ระบบคลัง</span><span className="t-strong">ทรัพย์สิน IT</span></>),
+  label: "เข้าสู่ระบบคลังทรัพย์สิน IT",
+  lede: "Smart Inventory Asset Management จัดการทรัพย์สิน สต๊อก งานซ่อม และงบประมาณ แบบเรียลไทม์",
+  chips: ["Stock", "Ticket", "Hardware", "Budget"],
+  cta: "เข้าสู่ระบบคลัง",
+  // จริงตามที่ตรวจแล้ว: ขอ /dashboard โดยไม่ล็อกอินได้ 307 เด้งไป /login
+  note: "ระบบภายใน · ต้องเข้าสู่ระบบก่อน",
+  noteIcon: (
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <rect x="4" y="10.5" width="16" height="10.5" rx="2" />
+      <path d="M8 10.5V7a4 4 0 0 1 8 0v3.5" />
+    </svg>
+  ),
+  // มิ้นต์อ่อน ไม่ใช่ #34d399 เดิม — สีเดิมตรงกับจุดโหนดบนลายวงจรที่อยู่ข้างหลังพอดี ตัวหนังสือเลยจม
+  // แถมยังทำให้ซีกนี้เป็นเขียวเฉดเดียวทั้งซีก เพิ่มเฉดอ่อนเข้ามาช่วยให้มีชั้นเชิงขึ้นด้วย
+  eyebrowColor: "#9df0cd",
+  pillStyle: { color: "#34d399", background: "rgba(16,185,129,.10)", border: "1px solid rgba(16,185,129,.30)" },
+  ledeColor: "#8fb0a2",
+  specColor: "#93cbb2",
+  statusColor: "#7ba694",
+  rippleBorder: "1px solid rgba(52,211,153,.5)",
+};
+
+const ARROW = (
+  <svg className="cta-arrow" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <line x1="5" y1="12" x2="19" y2="12" />
+    <polyline points="12 5 19 12 12 19" />
+  </svg>
 );
-const BOX = (
-  <svg viewBox="0 0 24 24" width="26" height="26" fill="none"><path d="M12 3.2 19.5 7v10L12 20.8 4.5 17V7L12 3.2Z" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" /><path d="M12 12 19.5 8M12 12v8.8M12 12 4.5 8" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" /><path d="M8.2 5.1 15.8 9" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" /></svg>
+
+const DAILY_ICON = (
+  <svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#eef2ff" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <rect x="8" y="2" width="8" height="4" rx="1" />
+    <path d="M9 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-3" />
+    <path d="m9 14 2 2 4-4" />
+  </svg>
 );
 
-const CARDS: Card[] = [
-  {
-    href: INSPECTION_URL, external: true, accent: "#34d399", tint: emTint, glow: emGlow, icon: CLIPBOARD,
-    tag: "Daily", title: "ตรวจระบบ IT ประจำวัน",
-    desc: "ตรวจเช็คอุปกรณ์ / ระบบสารสนเทศ ประจำวัน (Daily Inspection)",
-    features: ["เช็คลิสต์อุปกรณ์รายวัน", "บันทึกสถานะระบบสารสนเทศ", "แจ้งเตือนรายการผิดปกติ", "สรุปรายงานประจำวัน"],
-    status: "ONLINE · พร้อมใช้งาน", cta: "เข้าสู่ระบบตรวจ",
-  },
-  {
-    href: "/dashboard", external: false, accent: "#7c8cff", tint: inTint, glow: inGlow, icon: BOX,
-    tag: "Inventory", title: "ระบบคลังทรัพย์สิน IT",
-    desc: "จัดการทรัพย์สิน · สต๊อก · ซ่อม · งบประมาณ · Ticket (Inventory)",
-    features: ["จัดการทรัพย์สิน & สต๊อก", "ระบบแจ้งซ่อม / Ticket", "ติดตามงบประมาณ", "รายงานคงคลังแบบเรียลไทม์"],
-    status: "ONLINE · พร้อมใช้งาน", cta: "เข้าสู่ระบบคลัง",
-  },
-];
+const INVENTORY_ICON = (
+  <svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#34d399" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <path d="M21 8V16a2 2 0 0 1-1 1.73l-7 4a2 2 0 0 1-2 0l-7-4A2 2 0 0 1 3 16V8a2 2 0 0 1 1-1.73l7-4a2 2 0 0 1 2 0l7 4A2 2 0 0 1 21 8z" />
+    <path d="m3.3 7 8.7 5 8.7-5" />
+    <path d="M12 22V12" />
+  </svg>
+);
 
-function PortalCard({ c }: { c: Card }) {
-  const inner = (
-    <>
-      <div className="glow-ring" style={{ position: "absolute", inset: 0, borderRadius: 24, pointerEvents: "none", opacity: 0, border: `1px solid ${c.tint(0.5)}`, boxShadow: `0 0 0 1px ${c.tint(0.25)},0 24px 60px ${c.glow(0.28)},inset 0 0 60px ${c.glow(0.08)}` }} />
-      <div className="sheen" style={{ position: "absolute", top: 0, left: 0, width: "34%", height: "100%", background: "linear-gradient(90deg,transparent,rgba(255,255,255,0.09),transparent)", pointerEvents: "none", zIndex: 2 }} />
-      <div className="corner" style={{ position: "absolute", top: 16, left: 16, width: 26, height: 26, borderTop: `2px solid ${c.tint(0.55)}`, borderLeft: `2px solid ${c.tint(0.55)}`, borderTopLeftRadius: 10, pointerEvents: "none", zIndex: 2 }} />
-      <div className="corner" style={{ position: "absolute", bottom: 16, right: 16, width: 26, height: 26, borderBottom: `2px solid ${c.tint(0.55)}`, borderRight: `2px solid ${c.tint(0.55)}`, borderBottomRightRadius: 10, pointerEvents: "none", zIndex: 2 }} />
-      <div style={{ position: "relative", zIndex: 1, display: "flex", flexDirection: "column", height: "100%" }}>
-        <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 16 }}>
-          <div className="card-icon" style={{ width: 56, height: 56, borderRadius: 16, display: "grid", placeItems: "center", background: c.tint(0.12), border: `1px solid ${c.tint(0.22)}`, boxShadow: `inset 0 1px 0 rgba(255,255,255,0.08),0 0 22px ${c.glow(0.18)}`, color: c.accent }}>
-            {c.icon}
-          </div>
-          <span style={{ font: `600 11px ${MONO}`, letterSpacing: "0.14em", textTransform: "uppercase", color: c.accent, padding: "7px 12px", borderRadius: 20, background: c.tint(0.1), border: `1px solid ${c.tint(0.22)}` }}>{c.tag}</span>
-        </div>
+/** เนื้อหาในซีก — ลูกโดยตรงของ .body ทุกตัวคือหนึ่งจังหวะของอนิเมชันตอนเข้าหน้า (ดู nth-child ใน CSS) */
+function SideBody({ side, icon }: { side: Side; icon: React.ReactNode }) {
+  return (
+    <div className="body">
+      <div className="eyebrow" translate="no" style={{ color: side.eyebrowColor }}>
+        {side.eyebrow}
+        {side.caret && <span className="caret" aria-hidden style={{ background: side.eyebrowColor }} />}
+      </div>
 
-        <h2 style={{ margin: "22px 0 0", font: `700 24px ${SANS}`, color: "#f3f6fc", letterSpacing: "-0.01em" }}>{c.title}</h2>
-        <p style={{ margin: "9px 0 0", font: `400 14px ${SANS}`, color: "rgba(226,234,250,0.55)", lineHeight: 1.5 }}>{c.desc}</p>
+      <div className="tile-wrap">
+        <span className="ripple" aria-hidden style={{ border: side.rippleBorder }} />
+        <span className="ripple" aria-hidden style={{ border: side.rippleBorder, animationDelay: "1.7s" }} />
+        <div className={`tile tile-${side.key}`}>{icon}</div>
+      </div>
 
-        <div style={{ height: 1, margin: "22px 0", background: `linear-gradient(90deg,${c.tint(0.28)},transparent)` }} />
+      <span className="pill" translate="no" style={side.pillStyle}>{side.pill}</span>
+      <h2 className="title">{side.title}</h2>
+      <p className="lede" style={{ color: side.ledeColor }}>{side.lede}</p>
 
-        <div style={{ display: "flex", flexDirection: "column", gap: 13, flex: 1 }}>
-          {c.features.map((f) => (
-            <div key={f} style={{ display: "flex", alignItems: "center", gap: 12 }}>
-              <span style={{ flex: "none", width: 24, height: 24, borderRadius: 8, display: "grid", placeItems: "center", background: c.tint(0.1), border: `1px solid ${c.tint(0.2)}` }}>
-                <svg width="12" height="12" viewBox="0 0 14 14" fill="none"><path d="M2 7.5 5.5 11 12 3.5" stroke={c.accent} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg>
-              </span>
-              <span style={{ font: `500 14.5px ${SANS}`, color: "rgba(232,239,252,0.82)" }}>{f}</span>
-            </div>
-          ))}
-        </div>
+      {/* บรรทัดเดียวแบบสเปก ไม่ใช่ 4 กล่องขนาดเท่ากันเรียงกัน — กล่องทั้งสี่ไม่มีลำดับความสำคัญ
+          ระหว่างกันเลย เลยอ่านเป็นแท็กที่ไม่มีหน้าที่ พอเป็นบรรทัดมอโนคั่นจุดมันเข้าชุดกับ eyebrow
+          และบรรทัดล่างสุด กลายเป็นภาษาเดียวกันทั้งซีก */}
+      <div className="specs" style={{ color: side.specColor }}>{side.chips.join("  ·  ")}</div>
 
-        <div style={{ display: "flex", alignItems: "center", gap: 14, marginTop: 28, paddingTop: 20, borderTop: "1px solid rgba(150,170,220,0.1)" }}>
-          <div style={{ flex: 1, display: "flex", alignItems: "center", gap: 9 }}>
-            <span style={{ position: "relative", width: 8, height: 8, flex: "none" }}>
-              <span style={{ position: "absolute", inset: 0, borderRadius: "50%", background: c.accent, boxShadow: `0 0 10px ${c.accent}` }} />
-              <span style={{ position: "absolute", inset: 0, borderRadius: "50%", background: c.accent, animation: "portalPulse 2.2s ease-out infinite" }} />
-            </span>
-            <span style={{ font: `500 12.5px ${MONO}`, letterSpacing: "0.02em", color: "rgba(210,220,245,0.5)" }}>{c.status}</span>
-          </div>
-          <span style={{ display: "inline-flex", alignItems: "center", gap: 9, font: `600 14.5px ${SANS}`, color: c.accent }}>
-            {c.cta}
-            <span className="cta-arrow" style={{ display: "inline-flex" }}>
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M5 12h14M13 6l6 6-6 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
-            </span>
-          </span>
+      <div className="foot">
+        {/* เป็น span ไม่ใช่ปุ่ม/ลิงก์ — ตัวลิงก์จริงคือทั้งซีก ห้ามซ้อน interactive ในลิงก์ */}
+        <span className={`cta cta-${side.key}`}>
+          <span
+            className="shimmer"
+            aria-hidden
+            style={{ background: `linear-gradient(90deg,transparent,rgba(255,255,255,${side.key === "daily" ? 0.55 : 0.6}),transparent)` }}
+          />
+          <span className="cta-label">{side.cta}{ARROW}</span>
+        </span>
+        <div className="status" style={{ color: side.statusColor }}>
+          {side.noteIcon}
+          {side.note}
         </div>
       </div>
-    </>
+    </div>
   );
-
-  const cardStyle: React.CSSProperties = {
-    position: "relative", overflow: "hidden", display: "block", padding: 32, borderRadius: 24, minHeight: 440,
-    border: `1px solid ${c.tint(0.16)}`,
-    background: `linear-gradient(160deg,${c.tint(0.07)} 0%,rgba(10,13,22,0.6) 55%,rgba(8,10,17,0.75) 100%)`,
-    boxShadow: "0 20px 50px rgba(0,0,0,0.42),inset 0 1px 0 rgba(255,255,255,0.05)",
-  };
-
-  return c.external
-    ? <a href={c.href} className="portal-card" style={cardStyle} aria-label={c.title}>{inner}</a>
-    : <Link href={c.href} className="portal-card" style={cardStyle} aria-label={c.title}>{inner}</Link>;
 }
 
 export default function Portal() {
   return (
-    <div style={{ position: "relative", minHeight: "100vh", width: "100%", overflow: "hidden", fontFamily: SANS, background: "radial-gradient(1100px 760px at 15% 0%, rgba(12,40,34,0.55), transparent 58%),radial-gradient(1100px 820px at 100% 100%, rgba(22,30,80,0.6), transparent 56%),#05070d" }}>
-      <style dangerouslySetInnerHTML={{ __html: STYLE }} />
+    <main className={`portal ${display.variable} ${mono.variable}`}>
+      <style dangerouslySetInnerHTML={{ __html: CSS }} />
 
-      {/* ambient glows */}
-      <div style={{ position: "absolute", top: -180, left: -140, width: 560, height: 560, borderRadius: "50%", background: "radial-gradient(circle,rgba(16,185,129,0.16),transparent 66%)", filter: "blur(50px)", pointerEvents: "none", animation: "portalGlow 12s ease-in-out infinite" }} />
-      <div style={{ position: "absolute", bottom: -200, right: -160, width: 620, height: 620, borderRadius: "50%", background: "radial-gradient(circle,rgba(79,110,255,0.18),transparent 66%)", filter: "blur(56px)", pointerEvents: "none", animation: "portalGlow 15s ease-in-out infinite" }} />
-      {/* masked grid */}
-      <div style={{ position: "absolute", inset: 0, pointerEvents: "none", opacity: 0.5, backgroundImage: "linear-gradient(rgba(120,150,220,0.05) 1px,transparent 1px),linear-gradient(90deg,rgba(120,150,220,0.05) 1px,transparent 1px)", backgroundSize: "52px 52px", maskImage: "radial-gradient(circle at 50% 42%,#000 0%,transparent 72%)", WebkitMaskImage: "radial-gradient(circle at 50% 42%,#000 0%,transparent 72%)" }} />
-      {/* twinkling stars */}
-      {STAR_POS.map(([t, l, r, d], i) => (
-        <div key={i} style={{ position: "absolute", top: `${t}%`, left: `${l}%`, width: r, height: r, borderRadius: "50%", background: "rgba(210,225,255,0.9)", boxShadow: "0 0 6px rgba(180,205,255,0.8)", pointerEvents: "none", animation: `portalTwinkle ${3 + d}s ease-in-out infinite ${d}s` }} />
-      ))}
-
-      <div style={{ position: "relative", zIndex: 1, width: "100%", maxWidth: 1040, margin: "0 auto", padding: "64px 32px 40px", display: "flex", flexDirection: "column", alignItems: "center", minHeight: "100vh" }}>
-        {/* header */}
-        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center", marginBottom: 52 }}>
-          <div style={{ position: "relative", animation: "portalFloat 6s ease-in-out infinite" }}>
-            <div style={{ position: "absolute", inset: -14, borderRadius: 24, background: "radial-gradient(circle,rgba(99,110,241,0.5),transparent 70%)", filter: "blur(16px)" }} />
-            <div style={{ position: "absolute", inset: -24, borderRadius: "50%", background: "conic-gradient(from 0deg,transparent 0deg,rgba(124,140,255,0.55) 60deg,transparent 130deg,transparent 200deg,rgba(52,211,153,0.5) 260deg,transparent 330deg)", filter: "blur(9px)", animation: "portalSpin 8s linear infinite", pointerEvents: "none" }} />
-            <div style={{ position: "relative", width: 74, height: 74, borderRadius: 22, display: "grid", placeItems: "center", background: "linear-gradient(155deg,#4f6bff,#7c8cff)", boxShadow: "0 12px 30px rgba(79,110,255,0.45),inset 0 1px 0 rgba(255,255,255,0.35)" }}>
-              <svg width="34" height="34" viewBox="0 0 24 24" fill="none"><rect x="6" y="6" width="12" height="12" rx="2.4" stroke="#fff" strokeWidth="1.7" /><rect x="9.2" y="9.2" width="5.6" height="5.6" rx="1.2" fill="#fff" opacity="0.9" /><path d="M9 3v2.4M15 3v2.4M9 18.6V21M15 18.6V21M3 9h2.4M3 15h2.4M18.6 9H21M18.6 15H21" stroke="#fff" strokeWidth="1.7" strokeLinecap="round" /></svg>
-            </div>
+      {/* ---------- ป้ายพอร์ทัลกลางจอ (คร่อมทั้งสองซีก) ----------
+          วางเป็นก้อนแรกใน DOM เพราะ h1 ต้องมาก่อน h2 ของแต่ละซีก
+          ตำแหน่งบนจอไม่ขึ้นกับลำดับนี้ (position:absolute) */}
+      <div className="badge">
+        <div className="badge-tile">
+          <span className="beam" aria-hidden />
+          <div className="badge-face">
+            <svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="#04060a" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <rect x="6" y="6" width="12" height="12" rx="2" />
+              <path d="M9 9h6v6H9z" />
+              <path d="M9 1v3M15 1v3M9 20v3M15 20v3M1 9h3M1 15h3M20 9h3M20 15h3" />
+            </svg>
           </div>
-          <div style={{ marginTop: 22, font: `600 12px ${MONO}`, letterSpacing: "0.42em", textTransform: "uppercase", color: "#7c8cff" }}>System Portal</div>
-          <h1 style={{ margin: "10px 0 0", font: `700 46px ${SANS}`, letterSpacing: "-0.01em", color: "#f3f6fc", lineHeight: 1.05 }}>SEMed Inteligent System</h1>
-          <p style={{ margin: "14px 0 0", font: `400 16px ${SANS}`, color: "rgba(226,234,250,0.58)", maxWidth: 440, lineHeight: 1.5 }}>เลือกระบบที่ต้องการเข้าใช้งาน · โรงพยาบาลซีเมดลีฟวิ่งแคร์</p>
         </div>
-
-        {/* cards */}
-        <div className="portal-grid" style={{ width: "100%", display: "grid", gridTemplateColumns: "1fr 1fr", gap: 26 }}>
-          {CARDS.map((c) => <PortalCard key={c.tag} c={c} />)}
+        <div className="badge-text">
+          {/* สะกด "Inteligent" ตามแบรนด์เดิมของลูกค้า — ตั้งใจไม่แก้เป็น Intelligent */}
+          <h1 className="wordmark" translate="no">SEMed Inteligent System</h1>
+          <div className="sublabel">
+            <span className="sub-wide">Select System</span>
+            {/* บนมือถือซีกที่ 2 อยู่ใต้ขอบจอ ต้องบอกตรง ๆ ว่ามีกี่ตัวเลือก ไม่งั้นผู้ใช้สรุปว่ามีระบบเดียว */}
+            <span className="sub-narrow">เลือก 1 จาก 2 ระบบ · เลื่อนลง</span>
+          </div>
         </div>
-
-        <div style={{ flex: 1 }} />
-        <div style={{ marginTop: 44, font: `400 12.5px ${SANS}`, color: "#FFFFFFD1", letterSpacing: "0.01em" }}>© โรงพยาบาลซีเมดลีฟวิ่งแคร์ · IT Department</div>
       </div>
-    </div>
+
+      {/* ---------- เวทีพื้นหลัง (เฉพาะจอกว้าง) ----------
+          พื้นหลังของสองซีกอยู่ที่นี่ ไม่ได้อยู่ในตัวลิงก์ เพราะรอยต่อต้องเป็น "สองภาพละลายเข้าหากัน"
+          ไม่ใช่ "ม่านตัด" — clip-path ให้ขอบคมเป๊ะ 100% เลยเห็นเป็นเส้นตรงเลื่อน ส่วนตัวลิงก์ยังใช้
+          clip-path ต่อไปเพื่อคุมว่ากดตรงไหนได้ระบบไหน (มองไม่เห็นเพราะเนื้อหาไม่เคยเข้าใกล้รอยต่อ) */}
+      <div className="stage" aria-hidden>
+        <div className="bg bg-daily">
+          <div className="art" />
+          <div className="dot-tex" />
+        </div>
+        <div className="bg bg-inv">
+          <div className="art" />
+          <svg className="circuit" viewBox="0 0 720 900" fill="none" preserveAspectRatio="xMidYMid slice">
+            <g stroke="#10b981" strokeWidth="1" opacity="0.55">
+              <path d="M720 140 H520 V320 H340 V120 H120 V300" />
+              <path d="M720 460 H600 V680 H380 V520 H200 V720 H60" />
+              <path d="M520 320 V680" /><path d="M340 120 V520" /><path d="M600 460 V240 H720" />
+            </g>
+            <g fill="#34d399">
+              <circle cx="520" cy="140" r="3.5" /><circle cx="340" cy="320" r="3.5" /><circle cx="120" cy="300" r="3" />
+              <circle cx="600" cy="460" r="3.5" /><circle cx="380" cy="680" r="3" /><circle cx="200" cy="520" r="3" />
+              <circle cx="520" cy="320" r="4.5" /><circle cx="600" cy="240" r="4" />
+            </g>
+          </svg>
+        </div>
+        {/* เงาล่างชั้นเดียวคลุมทั้งเวที — ถ้าใส่ไว้ในทั้งสอง bg มันจะซ้อนกันในฝั่งที่ bg-inv ทับอยู่
+            ทำให้มุมล่างขวาเข้มกว่ามุมล่างซ้ายทั้งที่ควรเท่ากัน */}
+        <div className="vignette" />
+        <div className="seam-glow" />
+        <div className="spot" />
+      </div>
+
+      {/* ---------- ซีกซ้าย: ระบบตรวจ IT ประจำวัน (ลิงก์ทั้งซีก) ---------- */}
+      <a className="half half-daily" href={DAILY.href} aria-label={DAILY.label}>
+        <div className="art" aria-hidden />
+        <div className="dot-tex" aria-hidden />
+        <div className="vignette" aria-hidden />
+        <div className="spot" aria-hidden />
+        <div className="bleed" aria-hidden />
+        <div className="bracket bracket-tl" aria-hidden />
+        <SideBody side={DAILY} icon={DAILY_ICON} />
+        <span className="focus-frame" aria-hidden />
+      </a>
+
+      {/* ---------- ซีกขวา: ระบบคลังทรัพย์สิน IT (ลิงก์ทั้งซีก) ---------- */}
+      <Link className="half half-inv" href={INVENTORY.href} aria-label={INVENTORY.label}>
+        <div className="art" aria-hidden />
+        <svg className="circuit" viewBox="0 0 720 900" fill="none" preserveAspectRatio="xMidYMid slice" aria-hidden>
+          <g stroke="#10b981" strokeWidth="1" opacity="0.55">
+            <path d="M720 140 H520 V320 H340 V120 H120 V300" />
+            <path d="M720 460 H600 V680 H380 V520 H200 V720 H60" />
+            <path d="M520 320 V680" />
+            <path d="M340 120 V520" />
+            <path d="M600 460 V240 H720" />
+          </g>
+          <g fill="#34d399">
+            <circle cx="520" cy="140" r="3.5" />
+            <circle cx="340" cy="320" r="3.5" />
+            <circle cx="120" cy="300" r="3" />
+            <circle cx="600" cy="460" r="3.5" />
+            <circle cx="380" cy="680" r="3" />
+            <circle cx="200" cy="520" r="3" />
+            <circle cx="520" cy="320" r="4.5" />
+            <circle cx="600" cy="240" r="4" />
+          </g>
+        </svg>
+        <div className="vignette" aria-hidden />
+        <div className="spot" aria-hidden />
+        <div className="bleed" aria-hidden />
+        <div className="bracket bracket-br" aria-hidden />
+        <SideBody side={INVENTORY} icon={INVENTORY_ICON} />
+        <span className="focus-frame" aria-hidden />
+      </Link>
+      <div className="grain" aria-hidden />
+      <PortalSpotlight />
+    </main>
   );
 }

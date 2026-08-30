@@ -6,6 +6,7 @@ import { Search, Pencil, ExternalLink, Building2, Layers, Tag, Tags, ArrowLeft }
 import type { BuildingDTO } from "@/app/(main)/network/floorplan/page";
 import { toSceneBuildings, TYPES, STATUS_COLOR, type SceneBuilding, type SceneDevice } from "./scene-data";
 import { CampusScene, type SceneSnapshot, type HoverPayload, type QualitySetting, type QualityTier } from "./campus-scene";
+import { displayFontVars } from "@/lib/fonts-display";
 
 const QKEY = "campus3d_quality";
 const QUALITY_OPTS: { v: QualitySetting; label: string }[] = [
@@ -112,7 +113,7 @@ export default function Campus3DMap({
   const view = snap?.view ?? "campus";
 
   return (
-    <div className={`relative min-h-[calc(100vh-9rem)] overflow-hidden bg-[radial-gradient(1200px_820px_at_68%_8%,#0b1140_0%,#070a1a_46%,#03040e_100%)] text-[#dbe6ff] ${CHK}`}>
+    <div className={`relative min-h-[calc(100vh-9rem)] overflow-hidden bg-[radial-gradient(1200px_820px_at_68%_8%,#0b1140_0%,#070a1a_46%,#03040e_100%)] text-[#dbe6ff] ${displayFontVars} ${CHK}`}>
       {/* WebGL canvas mount */}
       <div ref={contRef} className="absolute inset-0" aria-label="แผนผังเครือข่าย 3 มิติ (WebGL) — ใช้แผงด้านซ้ายเพื่อนำทางด้วยคีย์บอร์ด" role="img" />
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_62%,transparent_42%,rgba(4,8,22,0.55)_100%)]" />
