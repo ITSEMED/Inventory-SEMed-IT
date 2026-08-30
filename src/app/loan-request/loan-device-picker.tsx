@@ -1,6 +1,6 @@
 "use client";
 
-import { Laptop, Monitor, Tablet, Tv, Printer, Smartphone, Package, type LucideIcon } from "lucide-react";
+import { Laptop, Monitor, Tablet, Tv, Printer, Smartphone, Package, Check, type LucideIcon } from "lucide-react";
 import { formatDate, cn } from "@/lib/utils";
 import type { LoanDeviceIconKey } from "@/lib/utils/loan-device-label";
 
@@ -43,7 +43,9 @@ export function LoanDevicePicker({
   }
 
   return (
-    <div role="group" aria-label="อุปกรณ์ที่ต้องการยืม (เลือกได้มากกว่า 1 ชิ้น)" className="grid grid-cols-2 gap-2.5">
+    /* base grid-cols-1 ต้องมีเสมอ — เดิมมีแต่ grid-cols-2 ตายตัว ที่ 412px การ์ดเหลือ ~160px
+       ชื่ออุปกรณ์ห่อ 3-4 บรรทัด (DESIGN.md §5 "grid ที่ไม่มี base") */
+    <div role="group" aria-label="อุปกรณ์ที่ต้องการยืม (เลือกได้มากกว่า 1 ชิ้น)" className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
       {assets.map((a) => {
         const Icon = ICON[a.iconKey];
         const selected = value.has(a.id);
@@ -70,7 +72,22 @@ export function LoanDevicePicker({
                 <Icon className="h-6 w-6 text-muted-foreground" aria-hidden="true" />
               )}
             </span>
-            <span className="text-sm font-bold leading-tight text-foreground">{a.label}</span>
+            {/* กล่องติ๊กที่มองเห็นจริง — input จริงเป็น sr-only (คงไว้เพื่อ keyboard/AT) เดิมสถานะ "เลือกแล้ว"
+                สื่อด้วยสีขอบ/พื้นอย่างเดียว ซึ่งแทบมองไม่ออกในโหมดมืดและผิดกฎ "ห้ามสื่อสถานะด้วยสีอย่างเดียว"
+                แพตเทิร์นเดียวกับ access-request-form.tsx (rounded-[5px] ตายตัว ไม่ใช้ --radius ที่กลมจน
+                ดูเป็น radio) */}
+            <span className="mb-1 flex items-center gap-2">
+              <span
+                aria-hidden="true"
+                className={cn(
+                  "flex h-5 w-5 shrink-0 items-center justify-center rounded-[5px] border transition-colors",
+                  selected ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background/60"
+                )}
+              >
+                {selected && <Check className="h-3.5 w-3.5" />}
+              </span>
+              <span className="min-w-0 flex-1 text-sm font-bold text-foreground">{a.label}</span>
+            </span>
             {a.sublabel && <span className="mt-0.5 text-xs text-muted-foreground">{a.sublabel}</span>}
             <span className="mt-1.5 flex flex-wrap items-center gap-1.5">
               {a.bookedUntil ? (

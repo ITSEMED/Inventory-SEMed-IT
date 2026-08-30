@@ -46,7 +46,7 @@ export interface ButtonProps
 }
 
 const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
-  ({ className, variant, size, asChild = false, loading = false, disabled, children, ...props }, ref) => {
+  ({ className, variant, size, asChild = false, loading = false, disabled, children, type, ...props }, ref) => {
     const Comp = asChild ? Slot : "button";
     // asChild ใช้ Slot ที่รับลูกเดียว — ไม่แทรก spinner (เลี่ยง error); ปุ่มปกติแทรก spinner ได้
     return (
@@ -55,6 +55,19 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         ref={ref}
         disabled={disabled || loading}
         aria-busy={loading || undefined}
+        /**
+         * ดีฟอลต์เป็น "button" ไม่ใช่ปล่อยว่าง — <button> ที่ไม่ระบุ type คือ type="submit" ตามสเปก HTML
+         * ปุ่มธรรมดาที่บังเอิญไปอยู่ใน <form> จึงกดแล้ว submit ฟอร์มทั้งใบโดยไม่มีใครตั้งใจ
+         * เจอของจริงมาแล้ว: ปุ่ม "เปลี่ยน" (เลือกเครื่องใหม่) ใน open-repair-dialog.tsx กดแล้วเปิด
+         * ใบซ่อมให้เครื่องเก่าที่กำลังจะทิ้ง เพราะ setState ถูกคิวไว้แต่ submit ยิงในจังหวะเดียวกัน
+         * (ผู้ใช้แจ้งทางอ้อมตอนรีวิวมือถือ 2569-08-30 — ตัวนั้นเป็น <button> ดิบ ตัวนี้คือปิดทั้งตระกูล)
+         *
+         * ตรวจแล้วว่าปลอดภัย: ทุกไฟล์ที่มี <form> คู่กับ <Button> ระบุ type="submit" ให้ปุ่มส่งฟอร์ม
+         * ไว้ชัดเจนอยู่แล้วทุกจุด (79 แห่ง) ไม่มีที่ไหนพึ่ง implicit submit เลย
+         *
+         * ยกเว้น asChild — Slot ส่ง prop ต่อให้ลูกที่อาจเป็น <Link>/<a> ซึ่งไม่มี attribute type
+         */
+        type={asChild ? type : (type ?? "button")}
         {...props}
       >
         {asChild ? (

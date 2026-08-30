@@ -41,7 +41,9 @@ export function StatTile({ label, value, sub, icon: Icon, accent }: {
     <div className="surface relative overflow-hidden p-5">
       <div className={cn("absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent to-transparent", accent.beam)} />
       <div className="relative z-10 flex items-start justify-between">
-        <div className="flex-1">
+        {/* min-w-0 — ไม่งั้นคอลัมน์ข้อความ (min-width:auto) ดันแถวให้กว้างกว่าการ์ด แล้วโดน
+            overflow-hidden ของการ์ดตัดหายแทนที่จะหดให้พอดี */}
+        <div className="min-w-0 flex-1">
           <p className="mb-2 text-xs font-medium tracking-tight text-muted-foreground">{label}</p>
           <p className={cn("kpi-value font-manrope tabular-nums", accent.text)} style={{ textShadow: `0 0 22px ${accent.glow}` }}><AnimatedValue value={value} /></p>
           <p className="mt-1.5 text-xs tracking-tight text-muted-foreground">{sub}</p>

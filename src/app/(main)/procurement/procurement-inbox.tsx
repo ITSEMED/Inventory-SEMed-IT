@@ -227,7 +227,7 @@ export function ProcurementInbox({
           </a>
           <div className="flex w-full items-center gap-0.5 rounded-xl border border-border-strong p-0.5 sm:w-auto" role="group" aria-label="รูปแบบการแสดงผล">
             {([["board", LayoutGrid, "บอร์ด"], ["list", List, "รายการ"]] as const).map(([v, Icon, label]) => (
-              <button key={v} onClick={() => switchView(v)} aria-pressed={view === v}
+              <button key={v} type="button" onClick={() => switchView(v)} aria-pressed={view === v}
                 className={cn("flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 sm:min-h-0 sm:flex-none",
                   view === v ? "bg-primary/15 text-primary" : "text-muted-foreground hover:text-foreground")}>
                 <Icon className="h-3.5 w-3.5" /> {label}
@@ -243,9 +243,9 @@ export function ProcurementInbox({
           <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="ค้นหา เลขที่/ผู้ขอ/แผนก/อุปกรณ์…" aria-label="ค้นหาคำขอ" className="w-56 pl-8" />
         </div>
         {view === "board" && (<>
-          <button onClick={() => setStatusFilter("all")} className={cn("rounded-full border px-2.5 py-1 text-xs", statusFilter === "all" ? "neb-pill-active" : "neb-pill")}>ทั้งหมด ({optimisticRows.length})</button>
+          <button type="button" onClick={() => setStatusFilter("all")} className={cn("rounded-full border px-2.5 py-1 text-xs", statusFilter === "all" ? "neb-pill-active" : "neb-pill")}>ทั้งหมด ({optimisticRows.length})</button>
           {(Object.keys(statusCounts) as ProcurementStatus[]).map((s) => (
-            <button key={s} onClick={() => setStatusFilter((cur) => (cur === s ? "all" : s))}
+            <button key={s} type="button" onClick={() => setStatusFilter((cur) => (cur === s ? "all" : s))}
               className={cn("rounded-full border px-2.5 py-1 text-xs", statusFilter === s ? "neb-pill-active" : "neb-pill")}>
               {PROC_STATUS_TH[s]} ({statusCounts[s]})
             </button>
@@ -273,7 +273,7 @@ export function ProcurementInbox({
             <DialogDescription>IT คีย์คำขอแทนพนักงาน — ขอหลายอย่างในใบเดียวได้</DialogDescription>
           </DialogHeader>
           <form onSubmit={submitCreate} className="contents">
-          <div className="grid max-h-[70vh] gap-3 overflow-y-auto pr-1">
+          <div className="grid max-h-[70dvh] gap-3 overflow-y-auto pr-1">
             <div className="grid grid-cols-2 gap-3">
               <Field label="ชื่อผู้ขอ *">
                 <EmployeeCombobox value={cEmp} onChange={(e) => { setCEmp(e); if (e?.department) { const d = departments.find((x) => x.name === e.department); if (d) setCDept(String(d.id)); } }} allowCustom={false} />

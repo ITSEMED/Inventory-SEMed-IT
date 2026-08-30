@@ -27,7 +27,10 @@ export function BarcodeCaptureField({ value, onChange, id }: { value: string; on
   const [open, setOpen] = useState(false);
   return (
     <div className="flex gap-1.5">
-      <Input id={id} value={value} onChange={(e) => onChange(e.target.value)} placeholder="เลขบาร์โค้ดบนกล่อง" className="font-mono" />
+      {/* min-w-0 — <input> เป็น flex item ที่มี min-width:auto ตามค่าเริ่มต้น จึงไม่ยอมหดต่ำกว่าความ
+          กว้างธรรมชาติของตัวเอง พอวางในคอลัมน์แคบ (กริด 2 คอลัมน์บนมือถือ) ช่องจะดันปุ่มสแกนล้นออก
+          นอกคอลัมน์ และ placeholder ถูกตัดเหลือ "เลขบาร์" (ผู้ใช้แจ้ง 2569-08-30) */}
+      <Input id={id} value={value} onChange={(e) => onChange(e.target.value)} placeholder="เลขบาร์โค้ดบนกล่อง" className="min-w-0 font-mono" />
       <Button type="button" variant="outline" size="icon" className="h-11 w-11 shrink-0 sm:h-9 sm:w-9" title="สแกนด้วยกล้อง" aria-label="สแกนบาร์โค้ดด้วยกล้อง" onClick={() => setOpen(true)}>
         <ScanLine className="h-4 w-4" />
       </Button>

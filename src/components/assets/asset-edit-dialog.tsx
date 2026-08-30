@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
 } from "@/components/ui/dialog";
@@ -61,7 +62,11 @@ function toDateInput(v: string | null): string {
   return isNaN(d.getTime()) ? "" : d.toISOString().slice(0, 10);
 }
 
-export function AssetEditDialog({ init }: { init: Init }) {
+export function AssetEditDialog({ init, triggerClassName }: {
+  init: Init;
+  /** คลาสเพิ่มให้ปุ่ม "แก้ไข" — ผู้เรียกใช้จัดลำดับปุ่มในแถวของตัวเองได้ (เช่น order-* บนมือถือ) */
+  triggerClassName?: string;
+}) {
   const [open, setOpen] = useState(false);
   const [pending, start] = useTransition();
   const initialForm: AssetFormState = useMemo(() => ({
@@ -275,11 +280,11 @@ export function AssetEditDialog({ init }: { init: Init }) {
 
   return (
     <>
-      <Button variant="outline" size="sm" className="gap-1.5 text-xs" onClick={() => setOpen(true)}>
+      <Button variant="outline" size="sm" className={cn("gap-1.5 text-xs", triggerClassName)} onClick={() => setOpen(true)}>
         <Pencil className="h-3.5 w-3.5" /> แก้ไข
       </Button>
       <Dialog open={open} onOpenChange={(v) => { if (!pending) guardClose(v, setOpen); }}>
-        <DialogContent className="max-h-[85vh] max-w-2xl overflow-y-auto">
+        <DialogContent className="max-h-[85dvh] max-w-2xl overflow-y-auto">
           <DialogHeader><DialogTitle>แก้ไขข้อมูลอุปกรณ์</DialogTitle></DialogHeader>
           <form onSubmit={submit} className="contents">
           <AssetForm

@@ -45,7 +45,7 @@ function Tabs({ tabs, active, onChange }: { tabs: { k: string; l: string }[]; ac
     // scroll-fade-x บอกใบ้ด้วยภาพว่ายังเลื่อนต่อได้ (เดิมล้นขอบเงียบ ๆ ไม่มีสัญญาณอะไรเลย)
     <div className="flex gap-1.5 overflow-x-auto border-b border-border scroll-fade-x" role="tablist" aria-label="แท็บตั้งค่าระบบ" tabIndex={0}>
       {tabs.map((t) => (
-        <button key={t.k} role="tab" aria-selected={active === t.k} onClick={() => onChange(t.k)}
+        <button key={t.k} type="button" role="tab" aria-selected={active === t.k} onClick={() => onChange(t.k)}
           className={`flex min-h-11 shrink-0 items-center whitespace-nowrap px-4 py-2 text-sm transition-all ${active === t.k ? "neb-tab-active" : "neb-tab"}`}>
           {t.l}
         </button>

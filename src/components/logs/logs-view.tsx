@@ -239,7 +239,8 @@ export function LogsView({ logs, nowMs, monthsBack = 3, initialAction = "all", i
                 <button
                   key={p.key}
                   onClick={() => setPreset(p.key)}
-                  className={cn("rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-all",
+                  // ชิปช่วงเวลา — สูง 44px บนมือถือตาม DESIGN.md §6 (เดิม 37px) sm: ขึ้นไปเท่าเดิม
+                  className={cn("inline-flex min-h-11 touch-manipulation items-center rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-all sm:min-h-0",
                     preset === p.key ? "neb-pill-active" : "neb-pill")}
                 >
                   {p.label}

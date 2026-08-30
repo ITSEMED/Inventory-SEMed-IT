@@ -185,7 +185,7 @@ export function SoftwareFormDialog({
         </Button>
       )}
       <Dialog open={open} onOpenChange={(v) => { if (!pending) guardClose(v, setOpen); }}>
-        <DialogContent className="max-h-[85vh] max-w-2xl overflow-y-auto">
+        <DialogContent className="max-h-[85dvh] max-w-2xl overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex flex-wrap items-center gap-2">
               {editing ? "แก้ไขซอฟต์แวร์" : "เพิ่มซอฟต์แวร์"}

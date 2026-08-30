@@ -116,11 +116,17 @@ export function VisitFields({
           <Combobox value={value.technicianName} onChange={(v) => set("technicianName", v)} options={technicianNames} placeholder="เลือก/พิมพ์ชื่อช่าง" />
         </Field>
         {value.signature ? (
-          <div className="flex flex-wrap items-center gap-3 rounded-xl border border-primary/30 bg-primary/5 px-3 py-2">
+          <div className="flex items-center gap-3 rounded-xl border border-primary/30 bg-primary/5 px-3 py-2">
+            {/* .signature-surface ไม่ใช่ bg-card — หมึกลายเซ็นเป็นสีเข้มคงที่บนพื้นโปร่ง ถ้าวางบนการ์ด
+                โหมดมืดคอนทราสต์เหลือ ~1.03:1 คือมองไม่เห็นเลย ผู้ใช้แจ้งว่า "เซ็นแล้วกดบันทึกลายเซ็นหาย"
+                (2569-08-30) ที่จริงบันทึกติดปกติ แค่มองไม่เห็น — จุดพรีวิวลายเซ็นที่อื่นใช้พื้นขาวอยู่แล้ว
+                ตรงนี้กับ loan-custody-dialog หลุดไป 2 จุด */}
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={value.signature} alt="ลายเซ็น" className="h-12 w-28 rounded-lg border border-border bg-card object-contain" />
-            <span className="min-w-0 flex-1 text-xs text-primary">เซ็นแล้ว — พร้อมบันทึก</span>
-            <button type="button" onClick={() => set("signature", null)} className="text-xs text-muted-foreground hover:text-foreground">เซ็นใหม่</button>
+            <img src={value.signature} alt="ลายเซ็น" className="signature-surface h-12 w-28 shrink-0 rounded-lg border border-border object-contain" />
+            <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-3 gap-y-1">
+              <span className="text-xs text-primary">เซ็นแล้ว — พร้อมบันทึก</span>
+              <button type="button" onClick={() => set("signature", null)} className="min-h-[44px] shrink-0 touch-manipulation text-xs text-muted-foreground hover:text-foreground sm:min-h-0">เซ็นใหม่</button>
+            </div>
           </div>
         ) : (
           <SignaturePad onSave={(dataUrl) => set("signature", dataUrl)} />

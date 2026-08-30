@@ -70,7 +70,7 @@ export function LoanRequestForm({ assets, departments, employees }: { assets: Lo
     assetIds.size > 0 || !!borrowerName.trim() || !!borrowerPhone.trim() ||
     !!departmentId || !!purpose.trim() || !!endDate || signature !== null
   );
-  useUnsavedChangesGuard(dirty);
+  const guardDialog = useUnsavedChangesGuard(dirty);
 
   // เดิมเช็คทีละเงื่อนไขแล้ว toast ทีละอัน — ผู้แจ้งแก้ได้ทีละจุด ส่งใหม่แล้วเจอ error ถัดไปเรื่อยๆ
   // รวบรวม error ทั้งหมดครั้งเดียวเหมือนฟอร์ม report-issue/procurement-request ให้เห็นครบตั้งแต่รอบแรก
@@ -208,6 +208,7 @@ export function LoanRequestForm({ assets, departments, employees }: { assets: Lo
       </div>
 
       <Button type="submit" variant="primary" loading={submitting} className="mt-1">ส่งคำขอยืม</Button>
+      {guardDialog}
     </form>
   );
 }

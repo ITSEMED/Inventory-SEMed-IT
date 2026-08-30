@@ -160,17 +160,18 @@ export default async function RepairsPage() {
               <p className="text-xs text-muted-foreground">ติดตามสถานะการซ่อม · เก็บใบเสร็จ/หลักฐานครบสำหรับ Audit</p>
             </div>
           </div>
+          {/* ลิงก์รายงานหัวหน้า — สูง 44px บนมือถือตาม DESIGN.md §6 (เดิม 41px) sm: ขึ้นไปเท่าเดิม */}
           <div className="flex flex-wrap items-center gap-2">
-            <Link href="/repairs/device-report" className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-card/70 px-3.5 py-2 text-xs font-medium text-muted-foreground backdrop-blur transition-colors hover:text-foreground">
+            <Link href="/repairs/device-report" className="inline-flex min-h-11 touch-manipulation items-center gap-1.5 rounded-xl border border-border bg-card/70 px-3.5 py-2 text-xs font-medium text-muted-foreground backdrop-blur transition-colors hover:text-foreground sm:min-h-0">
               <MonitorCheck className="h-3.5 w-3.5" /> รายงานรายเครื่อง
             </Link>
-            <Link href="/repairs/report" className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-card/70 px-3.5 py-2 text-xs font-medium text-muted-foreground backdrop-blur transition-colors hover:text-foreground">
+            <Link href="/repairs/report" className="inline-flex min-h-11 touch-manipulation items-center gap-1.5 rounded-xl border border-border bg-card/70 px-3.5 py-2 text-xs font-medium text-muted-foreground backdrop-blur transition-colors hover:text-foreground sm:min-h-0">
               <FileBarChart className="h-3.5 w-3.5" /> รายงาน PDF
             </Link>
-            <Link href="/repairs/component-report" className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-card/70 px-3.5 py-2 text-xs font-medium text-muted-foreground backdrop-blur transition-colors hover:text-foreground">
+            <Link href="/repairs/component-report" className="inline-flex min-h-11 touch-manipulation items-center gap-1.5 rounded-xl border border-border bg-card/70 px-3.5 py-2 text-xs font-medium text-muted-foreground backdrop-blur transition-colors hover:text-foreground sm:min-h-0">
               <Cpu className="h-3.5 w-3.5" /> รายงานอัพเกรด/เปลี่ยนชิ้นส่วน
             </Link>
-            <Link href="/repairs/calendar" className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-card/70 px-3.5 py-2 text-xs font-medium text-muted-foreground backdrop-blur transition-colors hover:text-foreground">
+            <Link href="/repairs/calendar" className="inline-flex min-h-11 touch-manipulation items-center gap-1.5 rounded-xl border border-border bg-card/70 px-3.5 py-2 text-xs font-medium text-muted-foreground backdrop-blur transition-colors hover:text-foreground sm:min-h-0">
               <CalendarDays className="h-3.5 w-3.5" /> ปฏิทินนัดซ่อม
             </Link>
             <OpenRepairDialog categories={categories} vendorNames={vendorNames} vendors={vendors} departments={departments} />

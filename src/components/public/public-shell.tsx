@@ -22,7 +22,7 @@ export function PublicShell({
   children: React.ReactNode;
 }) {
   return (
-    <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-background px-4 py-10">
+    <div className="relative flex min-h-screen min-h-dvh items-center justify-center overflow-hidden bg-background px-4 py-10">
       <NebulaAmbient />
       {/* วิเนตต์กลบวงจรตรงคอลัมน์เนื้อหา — หัวข้อ/ท้ายหน้าเป็นข้อความล้วนไม่มีการ์ดรองพื้น
           (ต่างจากปุ่มบริการที่มี surface-opaque ของตัวเอง) ถ้าไม่กลบ แพดวงจรจะทะลุทับตัวอักษรพอดี

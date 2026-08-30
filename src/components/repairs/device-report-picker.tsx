@@ -61,12 +61,20 @@ export function DeviceReportPicker({ current, pdfSpec, pdfName }: { current?: { 
     <div className="no-print rounded-xl border border-border bg-card/50 p-3">
       {current && !open ? (
         <div className="flex flex-wrap items-center gap-2">
-          <span className="flex items-center gap-2 text-sm">
-            <Monitor className="h-4 w-4 text-primary" />
+          {/* min-w-0: ก้อนนี้เป็น flex item ที่มี min-width:auto ตามดีฟอลต์ หดตามจอไม่ได้ พอชื่อเครื่องยาว
+              (deviceName+ยี่ห้อ+รุ่น เช่น "เครื่องสำรองไฟ CHUPHOTIC Venus…") เลยล้นขอบขวาจอ 412px ~63px
+              แล้วโดน overflow-x-hidden ของ (main)/layout.tsx ตัดทิ้ง อ่านชื่อเครื่องไม่ครบ
+              (ผู้ใช้แจ้ง 2569-08-30) — ชื่อเครื่องต้องอ่านได้ครบ ไม่ตัดด้วย truncate แต่ให้ตกบรรทัดแทน
+              ภาษาไทยไม่มีเว้นวรรคให้ตัดคำ เลยต้อง overflow-wrap:anywhere ด้วย; จอกว้างพอหน้าตาเหมือนเดิม */}
+          <span className="flex min-w-0 items-center gap-2 text-sm">
+            <Monitor className="h-4 w-4 shrink-0 text-primary" />
             <span className="font-mono text-primary">{current.assetId}</span>
-            <span className="text-muted-foreground">{current.label} · {current.category}</span>
+            <span className="min-w-0 text-muted-foreground [overflow-wrap:anywhere]">{current.label} · {current.category}</span>
           </span>
-          <div className="ml-auto flex items-center gap-2">
+          {/* flex-wrap ด้วยเหตุผลเดียวกับแถบปุ่มออกรายงานหน้าอื่น — สวิตช์สี/ประหยัดหมึก + เปลี่ยนเครื่อง +
+              พิมพ์ + ดาวน์โหลด PDF รวมกันกว้างเกินจอมือถือ (แถวนี้โผล่เฉพาะตอนเลือกเครื่องแล้ว สแกน
+              อัตโนมัติจึงไม่เจอ แต่พังแบบเดียวกัน) */}
+          <div className="ml-auto flex flex-wrap items-center gap-2">
             {pdfSpec && <InkSaverToggle value={inkSaver} onChange={setInkSaver} />}
             <button onClick={() => { setOpen(true); setQuery(""); }}
               className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground">

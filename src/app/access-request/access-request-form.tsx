@@ -63,7 +63,7 @@ export function AccessRequestForm({ departments, systemOptions, jobTitleOptions 
   }, []);
 
   const dirty = !trackToken && (!!firstName.trim() || !!lastName.trim() || !!departmentId || systemIds.size > 0 || !!signature);
-  useUnsavedChangesGuard(dirty);
+  const guardDialog = useUnsavedChangesGuard(dirty);
 
   useEffect(() => {
     if (requestNo) return;
@@ -398,6 +398,7 @@ export function AccessRequestForm({ departments, systemOptions, jobTitleOptions 
       <button type="submit" disabled={loading} className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary py-3.5 text-base font-semibold tracking-tight text-primary-foreground transition-[filter] hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60 glow-primary">
         {loading && <Loader2 className="h-4 w-4 animate-spin" />}{loading ? "กำลังส่ง…" : "ส่งคำขอ"}
       </button>
+      {guardDialog}
     </form>
   );
 }

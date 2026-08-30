@@ -94,7 +94,7 @@ export function ReportForm({ departments, sites, fields, maxFiles, priorityLabel
   // เตือนก่อนออกถ้ากรอก/แนบรูปไว้แล้วแต่ยังไม่ส่ง — ปุ่ม "กลับหน้าบริการ" ที่เพิ่งเพิ่มทำให้ออกจากหน้านี้ได้ง่ายขึ้น
   // จนเสี่ยงข้อมูลหายโดยไม่รู้ตัว ปิดเงื่อนไขทันทีที่ส่งสำเร็จ (มี trackToken) ไม่งั้นกดลิงก์ในการ์ดผลลัพธ์จะโดนถามซ้ำ
   const dirty = !trackToken && (files.length > 0 || Object.values(values).some((v) => (Array.isArray(v) ? v.length > 0 : !!v)));
-  useUnsavedChangesGuard(dirty);
+  const guardDialog = useUnsavedChangesGuard(dirty);
 
   const getStr = (k: string) => (typeof values[k] === "string" ? (values[k] as string) : "");
   const getArr = (k: string) => (Array.isArray(values[k]) ? (values[k] as string[]) : []);
@@ -155,7 +155,14 @@ export function ReportForm({ departments, sites, fields, maxFiles, priorityLabel
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     const v = validate(); setErrors(v);
-    if (Object.keys(v).length > 0) { const first = document.getElementById(`f-${Object.keys(v)[0]}`); first?.scrollIntoView({ behavior: "smooth", block: "center" }); return; }
+    // focus ด้วย ไม่ใช่แค่ scrollIntoView — บนมือถือการเลื่อนจออย่างเดียวไม่บอกว่า "ช่องไหนผิด"
+    // และ screen reader ไม่ประกาศอะไรเลย (preventScroll กัน scroll ซ้อนกับ smooth scroll ด้านบน)
+    if (Object.keys(v).length > 0) {
+      const first = document.getElementById(`f-${Object.keys(v)[0]}`);
+      first?.scrollIntoView({ behavior: "smooth", block: "center" });
+      first?.focus?.({ preventScroll: true });
+      return;
+    }
     setLoading(true); setSubmitError("");
 
     // แยก core (mapsTo) กับ custom (→ extra)
@@ -396,6 +403,7 @@ export function ReportForm({ departments, sites, fields, maxFiles, priorityLabel
       <button type="submit" disabled={loading || uploading} className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary py-3.5 text-base font-semibold tracking-tight text-primary-foreground transition-[filter] hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60 glow-primary">
         {loading && <Loader2 className="h-4 w-4 animate-spin" />}{loading ? "กำลังส่ง…" : "ส่งคำร้อง"}
       </button>
+      {guardDialog}
     </form>
   );
 }
@@ -420,7 +428,13 @@ function FieldWrap({ id, label, required, error, group, children }: { id: string
   const errorEl = error && <p id={fieldErrorId(id)} role="alert" className="text-sm text-destructive">{error}</p>;
   if (group) {
     return (
-      <fieldset className="space-y-1.5">
+      // id + tabIndex=-1 — เดิม fieldset ของกลุ่ม checkbox/radio ไม่มี id เลย พอ submit แล้ว error ตกที่
+      // ช่องกลุ่ม (เช่น "ประเภทปัญหา" ที่แอดมินตั้งเป็นบังคับได้) document.getElementById(`f-${key}`)
+      // จึงคืน null เงียบ ๆ → ไม่เลื่อนจอ ไม่โฟกัส ไม่มี toast อะไรเลย ผู้ใช้กด "ส่งคำร้อง" แล้วหน้านิ่งสนิท
+      // ทั้งที่ error โผล่อยู่เหนือจอไปหนึ่งถึงสองหน้า (เจอตอนรีวิวมือถือ 2569-08-30)
+      // บั๊กเดียวกันนี้แก้ที่ access-request-form.tsx ไปแล้วตั้งแต่ 2569-08-26 แต่ไม่ได้ย้อนมาแก้ที่นี่
+      // tabIndex=-1 ทำให้ fieldset โฟกัสได้แม้ยังไม่มีตัวเลือกไหนถูกติ๊ก
+      <fieldset id={id} tabIndex={-1} className="space-y-1.5 rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-destructive/40 focus-visible:ring-offset-2 focus-visible:ring-offset-background">
         <legend className="text-sm font-medium tracking-tight text-foreground">{label} {required && <span className="text-destructive">*</span>}</legend>
         {children}
         {errorEl}

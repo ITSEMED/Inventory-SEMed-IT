@@ -81,7 +81,30 @@ export function Combobox({
     return out;
   }, [canCreate, list, query, baseId]);
 
+  /**
+   * เปิดแบบ modal เฉพาะตอนที่ combobox อยู่ใน Dialog — แก้บั๊ก "รายการเลื่อนไม่ได้บนมือถือ"
+   * (ผู้ใช้แจ้ง 2569-08-30: เปิดรายการร้าน/บริษัทในกล่อง "บันทึกการเข้าซ่อม" แล้วนิ้วปัดไม่ขึ้นเลย)
+   *
+   * สาเหตุ: Radix Dialog เป็น modal เสมอ ข้างในห่อด้วย react-remove-scroll ซึ่งดัก `touchmove` ที่ระดับ
+   * document แล้ว preventDefault ทุกอีเวนต์ที่ "ไม่ได้อยู่ใน shard" — shard มีแค่ DialogContent ตัวเดียว
+   * แต่แผงของ combobox portal ออกไปอยู่ที่ document.body (นอก DialogContent) ระบบเลยตีเป็นการเลื่อน
+   * พื้นหลังแล้วบล็อกทิ้ง ทั้งที่ `max-h-64 overflow-y-auto` ด้านล่างถูกต้องอยู่แล้ว (กดเลือกยังได้ปกติ
+   * เพราะ click ไม่ถูกบล็อก — ตรงกับอาการที่เจอ)
+   *
+   * ใส่ `modal` ให้ Popover ก็จะ mount react-remove-scroll ของตัวเองทับเข้า lockStack เป็นตัวบนสุด
+   * ตัวของ Dialog จะ bail ออกทันที (เช็ก `lockStack[last] !== Style`) แล้วตัวของ Popover ซึ่งมี shard
+   * เป็นแผงตัวเองจะยอมให้เลื่อนในแผงได้จริง
+   *
+   * ทำไมไม่ใส่ `modal` ตลอด: react-remove-scroll จะถอด scrollbar ของหน้าแล้วชดเชยด้วย padding-right
+   * — ถ้า combobox อยู่บนหน้าธรรมดา (ไม่ใช่ใน dialog) หน้าจะกระตุกทุกครั้งที่เปิดแผงบนเดสก์ท็อป
+   * ส่วนตอนอยู่ใน dialog นั้น scrollbar ถูกถอดไปแล้วโดย Dialog จึงไม่ขยับซ้ำ
+   */
+  // ref วางที่ <div> ครอบ ไม่ใช่ที่ปุ่ม — ปุ่มเป็น RP.Trigger asChild ซึ่ง Radix ต้องใช้ ref ตัวนั้นเอง
+  const anchorRef = React.useRef<HTMLDivElement>(null);
+  const [modal, setModal] = React.useState(false);
+
   function onOpenChange(next: boolean) {
+    if (next) setModal(!!anchorRef.current?.closest('[role="dialog"]'));
     setOpen(next);
     if (!next) setQuery("");
   }
@@ -109,10 +132,10 @@ export function Combobox({
   const showClear = clearable && !!value && !disabled;
 
   return (
-    <RP.Root open={open} onOpenChange={onOpenChange}>
+    <RP.Root open={open} onOpenChange={onOpenChange} modal={modal}>
       {/* ปุ่มหลัก + ปุ่ม "✕ ล้างค่า" อยู่ในกรอบ relative เดียวกัน — X วางลอย (absolute) ไม่ใช่ flex sibling
           กันปุ่มหลักถูกบีบแคบกว่ากล่อง Select/Input ข้างๆ ตอนมีค่า (ผู้ใช้แจ้ง 2569-08-28) */}
-      <div className="relative w-full">
+      <div ref={anchorRef} className="relative w-full">
         <RP.Trigger asChild>
           <button
             type="button"
@@ -156,6 +179,7 @@ export function Combobox({
           align="start"
           sideOffset={4}
           avoidCollisions={openDirection === "auto"}
+          collisionPadding={8}
           onOpenAutoFocus={(e) => { e.preventDefault(); inputRef.current?.focus(); }}
           style={{ width: "var(--radix-popover-trigger-width)" }}
           className={cn(
@@ -180,7 +204,11 @@ export function Combobox({
               className="h-9 w-full bg-transparent text-base sm:text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
             />
           </div>
-          <div id={listboxId} role="listbox" className="max-h-64 overflow-y-auto overscroll-contain p-1">
+          {/* เพดานความสูง = min(16rem, ที่ว่างจริงที่ Radix วัดให้) — เดิมตรึงไว้ 16rem เฉย ๆ พอ trigger
+              อยู่ค่อนล่างของจอมือถือ รายการจะยื่นพ้นขอบล่างไป 60-135px แล้วเลื่อนลงไปดูตัวเลือกท้าย ๆ
+              ไม่ได้เลย (สแกน 2569-08-30 เจอที่ /access-requests/new, /loan-request, /today)
+              ลบ 8px เผื่อ collisionPadding ที่ตั้งไว้ด้านบน */}
+          <div id={listboxId} role="listbox" className="max-h-[min(16rem,calc(var(--radix-popover-content-available-height)-3rem))] overflow-y-auto overscroll-contain p-1">
             {rows.length === 0 && (
               <div role="status" aria-live="polite" className="px-3 py-3 text-xs text-muted-foreground">
                 ไม่พบตัวเลือกที่ตรงกับ &ldquo;{query}&rdquo;

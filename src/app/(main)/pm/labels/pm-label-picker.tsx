@@ -23,8 +23,10 @@ const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "";
 /** งานที่กำลังทำอยู่ — rowId มีค่าเมื่อกดปุ่มท้ายแถว (ใช้เลือกว่าจะหมุน spinner ที่ปุ่มไหน) */
 type Busy = { kind: "download" | "print" | "preview"; rowId?: number };
 
+// ปุ่มไอคอนล้วนท้ายแถว — มือถือขยายเป็น 44px ตาม DESIGN.md §6 (เดิม 34px รวมขอบ)
+// sm: ขึ้นไปคง 32px เท่าเดิม เดสก์ท็อปหน้าตาไม่เปลี่ยน
 const ICON_BTN =
-  "inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-50";
+  "inline-flex h-11 w-11 touch-manipulation items-center justify-center sm:h-8 sm:w-8 rounded-lg border border-border text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-50";
 
 export function PmLabelPicker({ rows }: { rows: PmLabelAssetRow[] }) {
   const router = useRouter();

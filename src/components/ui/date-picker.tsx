@@ -12,7 +12,15 @@ const TH_MONTHS = ["มกราคม", "กุมภาพันธ์", "ม�
 const TH_MONTHS_SHORT = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
 const TH_WD = ["อา", "จ", "อ", "พ", "พฤ", "ศ", "ส"];
 
-const PANEL_W = 292;
+/**
+ * 320 ไม่ใช่ 292 — ช่องวันบนมือถือเป็น `h-10 w-10` (40px ตามกฎเป้ากด ≥44px โดยประมาณ) ตารางจึงกว้าง
+ * 7×40 = 280px ส่วนแผงกว้าง 292 หัก p-3 (24) + เส้นขอบ (2) เหลือที่ว่างจริงแค่ 266px — <table> หดต่ำกว่า
+ * min-content ไม่ได้ คอลัมน์ "ส" (เสาร์) จึงล้นออกนอกแผง ~14px และเพราะ `left` ถูกหนีบให้ชิดขอบขวาจอ
+ * อยู่แล้ว (บรรทัด place()) ส่วนที่ล้นจึงตกออกนอกจอไปเลย — ผู้ใช้แจ้ง 2569-08-30
+ * วัดจริงจากสวีป 2569-08-30: ตารางล้นกรอบเดิม 19px (= ตารางกว้าง ~285px ไม่ใช่ 280 เป๊ะ เพราะเส้น
+ * ขอบ/ระยะในเซลล์) — 328 หัก 26 เหลือ 302 เผื่อไว้ 17px และ 328+8+8 = 344 ยังพอดีจอแคบสุดที่รองรับ (375px)
+ */
+const PANEL_W = 328;
 const PANEL_H = 366;
 
 function toISO(d: Date): string {
@@ -95,8 +103,14 @@ export function DatePicker({ value, onChange, min, max, placeholder = "เลื
     if (!el) return;
     const r = el.getBoundingClientRect();
     const below = window.innerHeight - r.bottom;
-    const flip = below < PANEL_H + 12 && r.top > below;
-    const top = flip ? Math.max(8, r.top - PANEL_H - 6) : Math.min(r.bottom + 6, window.innerHeight - PANEL_H - 8);
+    // พลิกขึ้นบน "เมื่อบนมีที่พอจริง" ไม่ใช่ "เมื่อบนกว้างกว่าล่าง" — เงื่อนไขเดิม (r.top > below) มีช่องโหว่:
+    // ถ้าล่างไม่พอแต่บนก็ไม่กว้างกว่าล่าง จะไม่พลิก แล้วตกไปเข้าเงื่อนไข Math.min(...) ซึ่งหนีบ top ให้
+    // เท่ากับ innerHeight - PANEL_H - 8 — บนจอสูงราว 660px (Chrome Android แถบ URL โผล่) ค่านั้น ≈ 286
+    // ช่องกรอกไหนที่ขอบล่างเลย ~280px ลงไป แผงจะถูกวางทับตัวช่องกรอกเอง (ผู้ใช้แจ้ง 2569-08-30)
+    const flip = below < PANEL_H + 12 && r.top > PANEL_H + 12;
+    const top = flip
+      ? Math.max(8, r.top - PANEL_H - 6)
+      : Math.max(8, Math.min(r.bottom + 6, window.innerHeight - PANEL_H - 8));
     const left = Math.min(Math.max(8, r.left), Math.max(8, window.innerWidth - PANEL_W - 8));
     setPos({ top, left });
   }, []);

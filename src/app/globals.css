@@ -558,8 +558,21 @@
   /* ตัวเลข KPI ของหน้าแดชบอร์ด/สรุป (DESIGN.md §0.5) — 32px คงที่จุดเดียว ไม่ผูกกับ text-2xl/3xl
      ของ Tailwind ที่แต่ละหน้าเลือกไม่ตรงกัน (เคยเจอ 24px/30px ปนกันในการ์ด KPI คนละหน้า)
      ใช้เฉพาะตัวเลขสรุปบนหน้า dashboard/หน้าสรุปเท่านั้น — ห้ามใช้ในหน้าตาราง/ฟอร์ม */
+  /* พื้นสำหรับ "หมึกบนกระดาษ" — ลายเซ็นถูกวาดเป็น PNG พื้นโปร่งหมึกสีเข้มคงที่ (#0f172a) เพราะต้อง
+     พิมพ์ลงกระดาษจริงได้ พื้นรองจึงต้องขาวเสมอไม่ว่าธีมไหน ไม่ใช่ token ที่พลิกตามโหมดมืด
+     (เคยใช้ bg-card ที่ 2 จุด ผลคือหมึกเข้มบนการ์ดเข้ม คอนทราสต์ 1.03:1 = ผู้ใช้เห็นเป็น "ลายเซ็นหาย"
+     — แจ้งเข้ามา 2569-08-30) แยกเป็นคลาสที่มีความหมายแทน bg-white ตรง ๆ เพื่อไม่ให้ดูเหมือนหลุด
+     ระบบสีของธีม และให้จุดอื่นที่ต้องการพื้นกระดาษใช้ซ้ำได้ */
+  .signature-surface {
+    background: #fff;
+  }
+
   .kpi-value {
-    font-size: 32px;
+    /* clamp ไม่ใช่ 32px ตายตัว — การ์ด KPI ส่วนใหญ่เป็นกริด 2 คอลัมน์บนมือถือ เหลือเนื้อที่จริงราว
+       150px ต่อการ์ด ตัวเลขอย่าง "฿228,690" ที่ 32px หนา กว้างเกินนั้นและไม่มีจุดตัดบรรทัดให้ขึ้น
+       บรรทัดใหม่ ผลคือถูก overflow-hidden ของการ์ดตัดกลางตัวอักษร (ผู้ใช้แจ้ง 2569-08-30)
+       ที่ ≥572px ค่านี้ยังเท่ากับ 32px เป๊ะ — จอโน้ตบุ๊ก/เดสก์ท็อปทุกจุดจึงไม่เปลี่ยนเลย */
+    font-size: clamp(20px, 5.6vw, 32px);
     line-height: 1.2;
     font-weight: 700;
     letter-spacing: -0.01em;
@@ -656,18 +669,28 @@
 
   /* ขอบจางบอกว่าเลื่อนแนวนอนได้ — ใช้กับกล่อง overflow-x-auto ที่เนื้อหายาวกว่ากล่อง (แถบหมวดอุปกรณ์,
      ตารางเดือนของปฏิทิน ฯลฯ) ไม่งั้นชิป/คอลัมน์สุดท้ายดูเหมือนถูกตัดหายไปเฉย ๆ ไม่มีคำใบ้ว่าเลื่อนดูได้
-     (audit มือถือ 2569-08-22) เฟดถาวรไม่ตรวจ scroll position จริง — คุ้มกว่า JS listener ต่อจุด
-     เพราะยังบอกใบ้ถูกทางแม้เนื้อหาไม่ล้นจริง (แค่จางมุมเบา ๆ ไม่ใช่บั๊ก) */
+     (audit มือถือ 2569-08-22)
+
+     ⚠️ ความกว้างเฟดคุมด้วยตัวแปร --scroll-fade-l / --scroll-fade-r **ห้ามเขียนเลข 14px ลงใน
+     gradient ตรง ๆ อีก** เพราะบล็อก @supports ท้ายไฟล์ (ค้นหา "scroll-fade-x-left") ขับตัวแปรสองตัวนี้
+     ตาม scroll position จริงด้วย scroll-driven animation ล้วน ๆ ไม่มี JS เลย
+     ค่าที่เขียนไว้ตรงนี้คือ **ค่า fallback ของเบราว์เซอร์ที่ยังไม่รองรับ** (= เฟดถาวรแบบเดิม)
+     ทำไมต้องแก้: เฟดถาวรจางทับ 14px สุดท้ายเสมอ ที่ text-xs เท่ากับสระ/พยัญชนะไทยราวหนึ่งตัว
+     คนอ่านเลยเห็นเป็น "ความคืบห…" แล้วนึกว่าหน้าพัง ไม่ได้นึกว่า "ปัดดูต่อได้" (ผู้ใช้แจ้งมาจริง
+     บน Chrome/Android) แถมฝั่งซ้ายก็จางทั้งที่ scroll อยู่ตำแหน่ง 0 ยังไม่มีอะไรถูกซ่อนสักนิด */
   .scroll-fade-x {
-    -webkit-mask-image: linear-gradient(to right, transparent, black 14px, black calc(100% - 14px), transparent);
-    mask-image: linear-gradient(to right, transparent, black 14px, black calc(100% - 14px), transparent);
+    --scroll-fade-l: 14px;
+    --scroll-fade-r: 14px;
+    -webkit-mask-image: linear-gradient(to right, transparent, black var(--scroll-fade-l), black calc(100% - var(--scroll-fade-r)), transparent);
+    mask-image: linear-gradient(to right, transparent, black var(--scroll-fade-l), black calc(100% - var(--scroll-fade-r)), transparent);
   }
 
   /* เหมือน .scroll-fade-x แต่เฟดขอบขวาอย่างเดียว — ใช้กับตารางที่มีคอลัมน์ซ้าย sticky (เช่น Gantt)
      เพราะคอลัมน์ซ้ายไม่เคยเลื่อนหาย เฟดฝั่งซ้ายด้วยจะจางทับคอลัมน์ที่ค้างอยู่กับที่แบบผิดความหมาย */
   .scroll-fade-x-right {
-    -webkit-mask-image: linear-gradient(to right, black calc(100% - 14px), transparent);
-    mask-image: linear-gradient(to right, black calc(100% - 14px), transparent);
+    --scroll-fade-r: 14px;
+    -webkit-mask-image: linear-gradient(to right, black calc(100% - var(--scroll-fade-r)), transparent);
+    mask-image: linear-gradient(to right, black calc(100% - var(--scroll-fade-r)), transparent);
   }
 
   /* แถบแจ้งเตือนด่วนเลื่อนอัตโนมัติ — เนื้อหาซ้ำกับส่วน "ต้องดำเนินการ" ด้านล่างได้ตั้งใจ
@@ -1066,4 +1089,89 @@ summary {
 @media (prefers-reduced-motion: reduce) {
   .loan-connector-active { animation: none; }
   .loan-step-pulse { animation: none; }
+}
+
+/* ── เฟดขอบ "ตามตำแหน่ง scroll จริง" ของ .scroll-fade-x / .scroll-fade-x-right ────────────
+   (ดูนิยามคลาสหลักใน @layer components ด้านบน — ที่นั่นเก็บแค่ค่า fallback)
+
+   ปัญหาเดิม: mask เป็นเฟดถาวร จางขอบซ้าย-ขวาข้างละ 14px ตลอดเวลา ไม่สนว่ามีอะไรถูกซ่อนอยู่จริงไหม
+   ผลคือ (1) ชิป/แท็บตัวสุดท้ายโดนจางท้ายคำเสมอ ที่ text-xs กินพื้นที่ราวหนึ่งอักขระไทย อ่านได้เป็น
+   "ความคืบห…" ซึ่งสื่อว่า "ข้อความถูกตัด/หน้าพัง" ไม่ใช่ "ปัดดูต่อได้" และ (2) ขอบซ้ายจางตั้งแต่
+   scroll = 0 ทั้งที่ยังไม่มีอะไรถูกเลื่อนหายไปทางซ้ายเลย เป็นการลดคอนทราสต์ฟรี ๆ
+
+   วิธีแก้: ใช้ scroll-driven animation ของ CSS ล้วน (animation-timeline: scroll(x self))
+   ขับความกว้างเฟดสองฝั่งแยกกันด้วย animation-range ทำให้เฟดโผล่เฉพาะฝั่งที่ "มีของซ่อนอยู่จริง"
+   — ไม่ใช้ JS เพราะคลาสนี้ถูกใช้ซ้ำ 9 จุดทั่วแอป (subnav, ปฏิทิน, DataTable, แถบแท็บ ฯลฯ)
+   การผูก scroll listener + ResizeObserver ต่อจุดแพงและพลาดง่ายกว่า อีกทั้งเวอร์ชันนี้ทำงานบน
+   compositor/สไตล์ของเบราว์เซอร์เอง ไม่มี re-render ของ React เข้ามาเกี่ยวเลย
+
+   ต้อง @property ทั้งสองตัว ไม่งั้นเบราว์เซอร์มองค่าเป็นสตริงแล้ว interpolate ไม่ได้
+   (เฟดจะกระโดดกลางทางแทนที่จะไล่ลื่น ๆ) — เหตุผลเดียวกับ --beam-angle หัวไฟล์
+
+   กรณีที่ "เลื่อนไม่ได้เลย" (เนื้อหาสั้นกว่ากล่อง): scroll timeline จะ inactive → animation ไม่ถูก
+   ใช้เลย → ตกกลับมาที่ค่า base ในบล็อกนี้ซึ่งตั้งเป็น 0px ทั้งคู่ = ไม่มีเฟดเลย ตรงตามที่ควรเป็น
+   (ค่า 14px ที่ประกาศไว้ใน @layer components เป็นของเบราว์เซอร์เก่าที่ไม่เข้าบล็อกนี้เท่านั้น)
+
+   ไม่ต้องมี prefers-reduced-motion: นี่ไม่ใช่ animation ที่เล่นเอง (autoplay) แต่ขับด้วย input
+   ของผู้ใช้ 1:1 เหมือน scrollbar และไม่มี transition/การเคลื่อนที่ของ layout ใด ๆ ให้ลดทอน
+
+   ⚠️ ห้ามใช้ shorthand `animation:` ตรงนี้ เพราะ shorthand จะรีเซ็ต animation-timeline/
+   animation-range กลับเป็นค่าเริ่มต้นทับที่ตั้งไว้ (ต่อให้เขียนบรรทัดถัดไปก็ต้องคอยระวังลำดับ)
+   ใช้ longhand ทั้งหมดชัดเจนกว่า และต้องมี animation-duration: auto ให้ timeline คุมความคืบเอง
+
+   รองรับจริง: Chrome/Edge 115+, Chrome Android 115+ (เบราว์เซอร์ที่ผู้ใช้แจ้งบั๊กมา), Safari 26+,
+   Firefox 144+ — ตัวที่เก่ากว่านั้นตกไปใช้เฟดถาวรแบบเดิมเป๊ะ ๆ ไม่พังและไม่แย่ลงกว่าเดิม */
+@property --scroll-fade-l {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --scroll-fade-r {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+/* ซ้าย: 0 → 14px ในช่วง 14px แรกของการเลื่อน (พอเริ่มเลื่อนก็เริ่มมีของซ่อนทางซ้ายทันที)
+   ขวา: 14px → 0 ในช่วง 14px สุดท้าย (พอถึงสุดขวาแล้วไม่มีอะไรซ่อนอีก เฟดต้องหายไปให้อ่านคำสุดท้ายครบ) */
+@keyframes scroll-fade-x-left {
+  from { --scroll-fade-l: 0px; }
+  to { --scroll-fade-l: 14px; }
+}
+@keyframes scroll-fade-x-right {
+  from { --scroll-fade-r: 14px; }
+  to { --scroll-fade-r: 0px; }
+}
+
+/* ⚠️ สองเรื่องที่ทำให้ selector ข้างล่างหน้าตาแปลก อย่า "จัดให้สวย" โดยไม่อ่านตรงนี้ก่อน:
+   1. เขียนชื่อคลาสซ้ำสองครั้ง (`.a.a` = specificity 0,2,0) เพราะ Tailwind ปล่อย utility ชั้น
+      `@tailwind utilities` ออกมา "ท้ายไฟล์" ซึ่งอยู่หลังบล็อกนี้ ถ้าใช้ 0,1,0 เท่ากัน ตัวที่มาทีหลัง
+      จะชนะแล้วค่า 14px แบบเฟดถาวรกลับมาทับ
+   2. ต้องระบุ `.lg\:scroll-fade-x` แยกอีกตัว เพราะ event-calendar.tsx ใช้ variant `lg:` (ชื่อคลาส
+      คนละชื่อกันจริง ๆ ไม่ใช่ `.scroll-fade-x` ที่มี media query ครอบ) — ต่ำกว่า lg ตัวนั้นไม่มี
+      overflow-x-auto อยู่แล้ว timeline จึง inactive ไม่มีเฟด ตรงกับเจตนาเดิมของไฟล์นั้นพอดี
+      ถ้ามีที่ไหนเพิ่ม variant breakpoint อื่นของคลาสนี้ ต้องมาเติมในรายการนี้ด้วย */
+@supports (animation-timeline: scroll(x self)) {
+  .scroll-fade-x.scroll-fade-x,
+  .lg\:scroll-fade-x.lg\:scroll-fade-x {
+    --scroll-fade-l: 0px;
+    --scroll-fade-r: 0px;
+    animation-name: scroll-fade-x-left, scroll-fade-x-right;
+    animation-duration: auto;
+    animation-timing-function: linear;
+    animation-fill-mode: both;
+    animation-timeline: scroll(x self);
+    animation-range: 0px 14px, calc(100% - 14px) 100%;
+  }
+
+  /* ตัวนี้มีคอลัมน์ซ้าย sticky อยู่แล้ว เฟดฝั่งขวาอย่างเดียวตามเดิม แค่ให้มันหายตอนเลื่อนสุดขวา */
+  .scroll-fade-x-right.scroll-fade-x-right {
+    --scroll-fade-r: 0px;
+    animation-name: scroll-fade-x-right;
+    animation-duration: auto;
+    animation-timing-function: linear;
+    animation-fill-mode: both;
+    animation-timeline: scroll(x self);
+    animation-range: calc(100% - 14px) 100%;
+  }
 }

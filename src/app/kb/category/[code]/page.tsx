@@ -27,7 +27,7 @@ export default async function KbCategoryPage({ params }: { params: Promise<{ cod
     : [];
 
   return (
-    <div className="relative flex min-h-screen justify-center overflow-hidden bg-background px-4 py-10">
+    <div className="relative flex min-h-screen min-h-dvh justify-center overflow-hidden bg-background px-4 py-10">
       <NebulaAmbient />
       <div className="relative z-10 w-full max-w-2xl">
         <div className="mb-6 flex flex-col items-center gap-3 text-center">

@@ -8,7 +8,7 @@ import { FileQuestion, Home } from "lucide-react";
  */
 export default function NotFound() {
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-background p-6 text-center">
+    <div className="flex min-h-screen min-h-dvh flex-col items-center justify-center gap-4 bg-background p-6 text-center">
       <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-primary/30 bg-primary/10">
         <FileQuestion className="h-7 w-7 text-primary" />
       </div>

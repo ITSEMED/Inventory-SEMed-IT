@@ -136,9 +136,9 @@ export function PlanningClient({ year, status, categories, lines }: { year: numb
       {/* filter + add */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap gap-1.5">
-          <button onClick={() => setCatFilter("all")} className={cn("rounded-lg border px-2.5 py-1 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40", catFilter === "all" ? "border-primary/40 bg-primary/10 text-primary" : "border-border text-muted-foreground hover:text-foreground")}>ทั้งหมด</button>
+          <button type="button" onClick={() => setCatFilter("all")} className={cn("rounded-lg border px-2.5 py-1 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40", catFilter === "all" ? "border-primary/40 bg-primary/10 text-primary" : "border-border text-muted-foreground hover:text-foreground")}>ทั้งหมด</button>
           {categories.map((c) => (
-            <button key={c.id} onClick={() => setCatFilter(c.id)} className={cn("flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40", catFilter === c.id ? "border-primary/40 bg-primary/10 text-primary" : "border-border text-muted-foreground hover:text-foreground")}>
+            <button key={c.id} type="button" onClick={() => setCatFilter(c.id)} className={cn("flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40", catFilter === c.id ? "border-primary/40 bg-primary/10 text-primary" : "border-border text-muted-foreground hover:text-foreground")}>
               <span className="h-2 w-2 rounded-full" style={{ background: c.color }} /> {c.nameTh}
             </button>
           ))}

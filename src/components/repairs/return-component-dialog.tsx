@@ -112,7 +112,7 @@ export function ReturnComponentDialog({
   return (
     <>
       <Dialog open={open} onOpenChange={(v) => { if (!pending) guardClose(v, onOpenChange); }}>
-        <DialogContent className="max-h-[85vh] max-w-lg overflow-y-auto">
+        <DialogContent className="max-h-[85dvh] max-w-lg overflow-y-auto">
           <DialogHeader><DialogTitle>รับคืนชิ้นส่วน — {label}</DialogTitle></DialogHeader>
           <form onSubmit={submit} className="contents">
             <div className="grid gap-3">

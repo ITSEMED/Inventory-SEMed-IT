@@ -352,7 +352,10 @@ export function AccessRequestDetailView({ req, stepViews, canIssueLink, canProvi
                 ทุกโมดูล (ผู้ใช้แจ้ง 2569-08-26) — เผื่อผู้ขอทำรหัสหาย หรือ IT อยากส่งลิงก์ให้เอง */}
             {req.trackToken && <CopyTrackLinkButton token={req.trackToken} basePath="/track-access" />}
           </div>
-          <div className="flex gap-2">
+          {/* flex-wrap — กลุ่มนี้มีปุ่มได้ถึง 5 ตัว ทุกตัว whitespace-nowrap หดไม่ได้ ถ้าไม่ให้ขึ้นบรรทัด
+              ใหม่จะล้นออกนอกการ์ดแล้วโดน overflow-hidden ตัดหาย (แถวพี่น้องข้างบนมี flex-wrap อยู่แล้ว
+              ตกหล่นเฉพาะแถวนี้ — ผู้ใช้แจ้ง 2569-08-30) */}
+          <div className="flex flex-wrap gap-2">
             <Button variant="outline" size="sm" asChild>
               <Link href={`/access-requests/print/${req.id}`}><Printer className="h-3.5 w-3.5" /> พิมพ์ฟอร์ม</Link>
             </Button>

@@ -194,14 +194,20 @@ export function AssetPicker({
                     role="option"
                     aria-selected={v.index === activeIndex}
                     onClick={() => onPick(r)}
-                    style={shouldVirtualize ? { position: "absolute", top: 0, left: 0, width: "100%", height: ROW_HEIGHT, transform: `translateY(${v.start}px)` } : undefined}
+                    // ล็อกความสูงเท่า ROW_HEIGHT ทั้งสองโหมด (ไม่ใช่เฉพาะตอน virtualize) — โหมด virtualize
+                    // วางแถวแบบ absolute ตามช่องสูง ROW_HEIGHT ตายตัว ถ้าเนื้อหาสูงกว่าจะวาดทับแถวถัดไป
+                    // (บนจอ ~330px ในไดอะล็อก assetId+label ห่อเป็น 2-3 บรรทัดได้ง่ายมาก) คุมด้วย truncate
+                    // ทั้งสองบรรทัด + overflow-hidden แทนการปล่อยให้ห่อ
+                    style={shouldVirtualize
+                      ? { position: "absolute", top: 0, left: 0, width: "100%", height: ROW_HEIGHT, transform: `translateY(${v.start}px)` }
+                      : { height: ROW_HEIGHT }}
                     className={cn(
-                      "flex w-full flex-col items-start gap-0.5 border-b border-border px-3 py-2 text-left last:border-0",
+                      "flex w-full flex-col items-start justify-center gap-0.5 overflow-hidden border-b border-border px-3 text-left last:border-0",
                       v.index === activeIndex ? "bg-foreground/[0.06]" : "hover:bg-foreground/[0.04]"
                     )}
                   >
-                    <span><span className="font-mono text-xs text-primary">{r.assetId}</span> <span className="text-xs text-muted-foreground">{r.label}</span></span>
-                    <span className="text-2xs text-muted-foreground">
+                    <span className="w-full min-w-0 truncate"><span className="font-mono text-xs text-primary">{r.assetId}</span> <span className="text-xs text-muted-foreground">{r.label}</span></span>
+                    <span className="w-full min-w-0 truncate text-2xs text-muted-foreground">
                       {renderMeta ? renderMeta(r) : <>{r.category}{r.user ? ` · ${r.user}` : ""}</>}
                     </span>
                   </button>

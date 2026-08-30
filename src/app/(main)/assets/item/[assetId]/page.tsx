@@ -552,8 +552,20 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
             <BackButton />
             <Breadcrumb items={[{ label: asset.category.nameTh, href: assetCategoryHref(asset.category.code) }, { label: asset.assetId }]} />
           </div>
+          {/* ลำดับความสำคัญของปุ่มบนมือถือ (<640px) — เดิมแถวนี้มีตัวควบคุมถึง 9 ตัวใน 2 แถวที่ wrap
+              กันเองคนละที ตกบรรทัดมั่วจนหาปุ่มที่ต้องการไม่เจอ (ไม่ได้ล้นจอ แต่อ่านไม่รู้เรื่อง)
+              คนที่เปิดหน้านี้บนมือถือคือช่างที่ยืนอยู่หน้าเครื่องจริง (สแกนบาร์โค้ดมา) งานที่ทำคือ
+              จ่าย/รับคืน · ส่งซ่อม · แจ้งชำรุด — ทั้งหมดอยู่ใน AssetActions อยู่แล้ว จอเล็กจึงเหลือ
+              แค่ 3 อย่าง: ป้ายสถานะ (ข้อมูล ไม่ใช่ปุ่ม) · ปุ่มหลักตาม planAssetActions + เมนู "…" ·
+              "แก้ไข" (order-1 ดันไปท้ายแถวเฉพาะจอเล็ก เพื่อไม่ให้แทรกหน้าปุ่มหลัก — ลำดับ DOM
+              ต้องคงเดิมไว้ให้จอใหญ่)
+              "คัดลอก" (สร้างรายการใหม่จากเครื่องนี้) กับ "ลบ" ซ่อนที่จอเล็ก: ทั้งคู่เป็นงานแก้ทะเบียน
+              ที่โต๊ะ ไม่ใช่งานหน้าเครื่อง และ "ลบ" ยังเป็นงานทำลายข้อมูล (gate ด้วย cap asset:delete
+              = แอดมิน ใช้เฉพาะรายการที่คีย์ผิด/ซ้ำ) ไม่ควรอยู่ติดปุ่มงานประจำวันบนจอที่กดพลาดง่าย
+              — ทั้งสองปุ่มยังใช้ได้ครบเหมือนเดิมที่ >=640px */}
           <div className="flex flex-wrap items-center gap-2">
             <StatusBadge status={asset.status} />
+            <div className="hidden sm:contents">
             <CopyAssetButton categoryCode={asset.category.code} data={{
               itemType: asset.itemType ?? "", brand: asset.brand ?? "", series: asset.series ?? "",
               manufacturerBarcode: asset.manufacturerBarcode ?? "",
@@ -566,7 +578,8 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
               monitorInfo: spec?.monitorInfo ?? "", osLicenseType: spec?.osLicenseType ?? "",
               edrInstalled: spec?.edrInstalled ?? false,
             }} />
-            <AssetEditDialog init={{
+            </div>
+            <AssetEditDialog triggerClassName="order-1 sm:order-none" init={{
               id: asset.id, categoryCode: asset.category.code,
               deviceName: asset.deviceName, brand: asset.brand, series: asset.series, serialNo: asset.serialNo,
               manufacturerBarcode: asset.manufacturerBarcode,
@@ -621,16 +634,22 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
               receiverNames={receiverNames}
               locations={assetLocations}
               needsDisposal={isComputer}
+              compact="mobile"
             />
             {canDelete && (
-              <DeleteAssetButton assetId={asset.id} assetIdCode={asset.assetId} categoryHref={assetCategoryHref(asset.category.code)} />
+              <div className="hidden sm:contents">
+                <DeleteAssetButton assetId={asset.id} assetIdCode={asset.assetId} categoryHref={assetCategoryHref(asset.category.code)} />
+              </div>
             )}
           </div>
         </div>
 
         {/* ไปยังส่วนต่างๆ — sticky ใต้ TopBar (h-16) เกาะขอบเนื้อหาที่มี padding อยู่แล้ว (-mx ชดเชย)
             ให้กระโดดข้ามได้แทนต้องเลื่อนอ่านทั้งหน้า (ดูคอมเมนต์ jumpSections ด้านบน) */}
-        <nav aria-label="ไปยังส่วนต่างๆ ของหน้า" className="sticky top-16 z-10 -mx-4 overflow-x-auto whitespace-nowrap border-b border-border bg-background/95 px-4 py-2 backdrop-blur-sm md:-mx-6 md:px-6">
+        {/* scroll-fade-x + tabIndex เหมือน PageSubnav — แถบนี้เลื่อนได้อยู่แล้วแต่ไม่มีสัญญาณบอกเลยว่า
+            เลื่อนได้ บนมือถือจึงดูเหมือนถูกตัดขาดทั้งสองข้าง (ผู้ใช้แจ้ง 2569-08-30) และไม่มี tabIndex
+            ทำให้คีย์บอร์ดเข้าถึงพื้นที่เลื่อนนี้ไม่ได้ (axe: scrollable-region-focusable) */}
+        <nav aria-label="ไปยังส่วนต่างๆ ของหน้า — เลื่อนดูหัวข้ออื่นได้" tabIndex={0} className="scroll-fade-x sticky top-16 z-10 -mx-4 overflow-x-auto whitespace-nowrap border-b border-border bg-background/95 px-4 py-2 backdrop-blur-sm md:-mx-6 md:px-6">
           <div className="flex items-center gap-1.5">
             {jumpSections.map((s) => (
               <a

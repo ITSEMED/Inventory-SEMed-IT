@@ -20,7 +20,11 @@ import { discoverRoutes } from "./routes";
 import { renderReport, type PageResult } from "./report";
 
 const BASE_URL = process.env.AUDIT_BASE_URL;
-const AUTH_STATE = path.join(process.cwd(), ".auth", "state.json");
+// AUDIT_AUTH_STATE ให้ชี้ไฟล์ session อื่นได้ — cookie ผูกกับ origin จึงใช้ไฟล์ของ production
+// กับ dev server (localhost:3000) ร่วมกันไม่ได้ ต้องแยกไฟล์กัน (เช่น .auth/local.json)
+const AUTH_STATE = process.env.AUDIT_AUTH_STATE
+  ? path.resolve(process.env.AUDIT_AUTH_STATE)
+  : path.join(process.cwd(), ".auth", "state.json");
 const OUT_DIR = path.join(process.cwd(), "audit", "out");
 const SCREENSHOT_DIR = path.join(OUT_DIR, "screenshots");
 
@@ -29,6 +33,10 @@ const SCREENSHOT_DIR = path.join(OUT_DIR, "screenshots");
 // ขอบขวา 84-235px ทุกหน้าอุปกรณ์จึงไม่เคยถูกจับ ทั้งที่ผู้ใช้เห็นของขาดทุกวัน
 const VIEWPORTS = [
   { name: "375", width: 375, height: 800 },
+  // 412 = ความกว้าง viewport จริงของมือถือ Android เรือธงส่วนใหญ่ที่ทีมใช้งานจริง (vivo X300 Pro,
+  // Pixel, Galaxy S ฯลฯ บน Chrome Android) — 375 เป็นขนาด iPhone SE ซึ่งแคบกว่า บั๊กบางอย่างโผล่
+  // เฉพาะช่วง 390-430 (เช่น grid ที่ยุบเป็น 1 คอลัมน์ที่ <390 แต่ยัง 2 คอลัมน์แล้วล้นที่ 412)
+  { name: "412", width: 412, height: 915 },
   { name: "768", width: 768, height: 1024 },
   { name: "1024", width: 1024, height: 800 },
   { name: "1280", width: 1280, height: 800 },
@@ -63,6 +71,7 @@ async function checkPage(page: Page, url: string, viewport: (typeof VIEWPORTS)[n
   let hOverflow = false;
   /** px ที่กว้างเกินกล่องซึ่ง overflow-x:hidden แล้วถูกตัดหายไปเลย (เลื่อนไปดูไม่ได้) */
   let clippedPx = 0;
+  let clippedEls: string[] = [];
   let overflowingEls: string[] = [];
   let touchTargetViolations: string[] = [];
 
@@ -73,27 +82,83 @@ async function checkPage(page: Page, url: string, viewport: (typeof VIEWPORTS)[n
     // ตัวชี้วัดจริงคือ scrollWidth ของกล่องที่ overflow-x ไม่ใช่ visible (hidden = ตัดหาย, auto = ต้องเลื่อน)
     hOverflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1);
 
-    clippedPx = await page.evaluate(() => {
-      let worst = 0;
+    const clipped = await page.evaluate(() => {
+      const out: { px: number; desc: string }[] = [];
       for (const el of Array.from(document.querySelectorAll("main, main *"))) {
-        const ox = getComputedStyle(el).overflowX;
-        if (ox !== "hidden" && ox !== "clip") continue;
-        worst = Math.max(worst, el.scrollWidth - el.clientWidth);
+        const cs = getComputedStyle(el);
+        if (cs.overflowX !== "hidden" && cs.overflowX !== "clip") continue;
+        if (el.scrollWidth - el.clientWidth <= 1) continue;
+
+        // .truncate (text-overflow:ellipsis) ตัดข้อความโดยตั้งใจและมี … บอกผู้ใช้อยู่แล้ว — ไม่ใช่บั๊ก
+        // ถ้าไม่กรองออก ทุก element ที่ใช้ truncate จะถูกรายงานว่า "เนื้อหาโดนตัดหาย" ทั้งแอป
+        if (cs.textOverflow === "ellipsis") continue;
+        // แถบข่าววิ่ง (marquee) กว้างเกินกรอบโดยตั้งใจ เป็นกลไกของอนิเมชัน
+        const ownCls = el.getAttribute("class") ?? "";
+        if (ownCls.includes("marquee")) continue;
+
+        // วัดจาก "ลูกที่เป็นเนื้อหาจริง" เท่านั้น ไม่ใช่ scrollWidth รวม — .lumen-blob เป็นก้อนแสงตกแต่ง
+        // (aria-hidden, position:absolute, max-width:140%) ที่ตั้งใจให้ถูก overflow-hidden ตัด ถ้านับด้วย
+        // main ของ *ทุกหน้า* จะรายงานว่าตัดหาย 272px เท่ากันหมด จนบั๊กจริงจมหาย (สแกน 2569-08-30)
+        const box = el.getBoundingClientRect();
+        let worst = 0;
+        let culprit = "";
+        for (const child of Array.from(el.querySelectorAll("*"))) {
+          const ccls = child.getAttribute("class") ?? "";
+          if (ccls.includes("lumen-") || ccls.includes("neb-") || ccls.includes("marquee")) continue;
+          if (child.getAttribute("aria-hidden") === "true") continue;
+          const ccs = getComputedStyle(child);
+          if (ccs.position === "absolute" || ccs.position === "fixed") continue; // ชั้นตกแต่ง/overlay
+
+          // ข้ามถ้าระหว่างลูกกับกล่องนี้มีชั้นที่เลื่อนแนวนอนได้จริง หรือเป็นแถบข่าววิ่ง/ฉากหลัง
+          // — ตารางที่ตั้งใจให้ปัดดู (min-w-[760px] ใน overflow-x-auto) และลิงก์ในแถบแท็บที่เลื่อนได้
+          // ไม่ใช่ "เนื้อหาโดนตัดหาย" แต่เดิมถูกนับเป็นบั๊กทุกหน้า (สแกนยืนยันผล 2569-08-30)
+          let reachable = false;
+          for (let p = child.parentElement; p && p !== el; p = p.parentElement) {
+            const pcls = p.getAttribute("class") ?? "";
+            if (pcls.includes("marquee") || pcls.includes("lumen-") || pcls.includes("neb-")) { reachable = true; break; }
+            const pox = getComputedStyle(p).overflowX;
+            if ((pox === "auto" || pox === "scroll") && p.scrollWidth > p.clientWidth + 1) { reachable = true; break; }
+          }
+          if (reachable) continue;
+
+          const r = child.getBoundingClientRect();
+          if (r.width === 0 && r.height === 0) continue;
+          const over = Math.round(r.right - box.right);
+          if (over > worst) { worst = over; culprit = `${child.tagName.toLowerCase()}${ccls ? "." + ccls.split(" ").slice(0, 3).join(".") : ""} "${(child.textContent ?? "").trim().slice(0, 25)}"`; }
+        }
+        if (worst <= 1) continue;
+        const tag = el.tagName.toLowerCase();
+        out.push({ px: worst, desc: `${tag}${ownCls ? "." + ownCls.split(" ").slice(0, 3).join(".") : ""} ← ${culprit}` });
       }
-      return worst;
+      return out.sort((a, b) => b.px - a.px).slice(0, 6);
     });
+    clippedPx = clipped[0]?.px ?? 0;
+    clippedEls = clipped.map((c) => `${c.desc} (ตัดหาย ${c.px}px)`);
 
     overflowingEls = await page.evaluate(() => {
       const vw = window.innerWidth;
       const bad: string[] = [];
+      // ⚠️ ห้ามประกาศ "ฟังก์ชันที่มีชื่อ" (const f = () => {} / function f(){}) ในบล็อกที่ส่งเข้า
+      // page.evaluate — esbuild ของ tsx จะห่อด้วย helper `__name` ซึ่งไม่มีอยู่ในหน้าเว็บจริง
+      // ทำให้พังเป็น "ReferenceError: __name is not defined" (เจอจริงตอนสแกน 2569-08-30)
       for (const el of Array.from(document.querySelectorAll("body *"))) {
-        // ฉากหลัง nebula (neb-orb/neb-band) ล้นจอโดยตั้งใจ และรูปทรงใน <svg> ถูก clip ด้วย viewBox
-        // อยู่แล้ว — เดิมสองอย่างนี้ท่วมรายงานจนบั๊กจริงจมหาย (ดูบันทึกรอบ ส.ค. 2569)
+        // ฉากหลัง nebula (neb-orb/neb-band) + แสงเรือง lumen-blob ล้นจอโดยตั้งใจ และรูปทรงใน <svg>
+        // ถูก clip ด้วย viewBox อยู่แล้ว — สามอย่างนี้เคยท่วมรายงานจนบั๊กจริงจมหาย
         const cls = el.getAttribute("class") ?? "";
-        if (cls.includes("neb-") || cls.includes("no-print") || el.closest("svg")) continue;
+        if (cls.includes("neb-") || cls.includes("lumen-") || cls.includes("no-print") || el.closest("svg")) continue;
+        if (el.getAttribute("aria-hidden") === "true") continue;
         const r = el.getBoundingClientRect();
         if (r.width === 0 && r.height === 0) continue;
-        if (r.right > vw + 1) {
+        // ถ้ามี ancestor ที่เลื่อนแนวนอนได้จริง (overflow-x auto/scroll และ scrollWidth > clientWidth)
+        // แปลว่าเนื้อหาที่ยื่นออกไป "เลื่อนไปดูได้" ไม่ใช่บั๊ก — เป็นแถบแท็บ/ตารางที่ตั้งใจให้ปัดดู
+        // เดิมไม่กรองข้อนี้ ลิงก์ทุกอันในแถบ PageSubnav ของทุกหน้าจึงถูกรายงานว่าล้นจอ (~200 จุด)
+        // จนบั๊กจริงจมหายหมด
+        let scrollable = false;
+        for (let p = el.parentElement; p; p = p.parentElement) {
+          const pox = getComputedStyle(p).overflowX;
+          if ((pox === "auto" || pox === "scroll") && p.scrollWidth > p.clientWidth + 1) { scrollable = true; break; }
+        }
+        if (r.right > vw + 1 && !scrollable) {
           const tag = el.tagName.toLowerCase();
           const label = (el.getAttribute("aria-label") ?? el.textContent ?? "").trim().slice(0, 30);
           bad.push(`${tag}${cls ? "." + cls.split(" ").slice(0, 2).join(".") : ""} "${label}" (เกิน ${Math.round(r.right - vw)}px)`);
@@ -107,7 +172,12 @@ async function checkPage(page: Page, url: string, viewport: (typeof VIEWPORTS)[n
       touchTargetViolations = await page.evaluate((sel) => {
         const bad: string[] = [];
         for (const el of Array.from(document.querySelectorAll(sel))) {
-          const r = (el as HTMLElement).getBoundingClientRect();
+          // checkbox/radio เปล่า ๆ มักถูกห่อด้วย <label> ที่กว้าง 44px แล้ว (กดที่ label ก็ติด) —
+          // ต้องวัดพื้นที่กดจริงคือ label ไม่ใช่กล่องของ <input> เอง ไม่งั้นทุกหน้าที่ใช้ DataTable
+          // จะถูกรายงานว่า checkbox 13×13px ทั้งที่พื้นที่กดถูกต้องอยู่แล้ว (สแกน 2569-08-30)
+          const tagName = el.tagName.toLowerCase();
+          const hit = tagName === "input" ? (el.closest("label") ?? el) : el;
+          const r = (hit as HTMLElement).getBoundingClientRect();
           if (r.width === 0 && r.height === 0) continue; // ซ่อนอยู่ (hidden md:block ฯลฯ) ไม่นับ
           if (r.width < 44 || r.height < 44) {
             const label = (el as HTMLElement).getAttribute("aria-label") ?? el.textContent?.trim().slice(0, 20) ?? "";
@@ -145,7 +215,7 @@ async function checkPage(page: Page, url: string, viewport: (typeof VIEWPORTS)[n
   page.off("pageerror", onPageError);
 
   return {
-    navError, hOverflow, clippedPx, overflowingEls, touchTargetViolations, axeViolations,
+    navError, hOverflow, clippedPx, clippedEls, overflowingEls, touchTargetViolations, axeViolations,
     consoleErrors: consoleErrors.slice(0, 10),
   };
 }
@@ -210,6 +280,10 @@ async function main() {
     console.log(`[${doneCount}/${staticRoutes.length}] ${route.urlPath}`);
   }
 
+  // เซฟ session กลับลงไฟล์เดิม — Supabase หมุน refresh token ทุกครั้งที่ต่ออายุ (ตัวเก่าใช้ได้ครั้งเดียว)
+  // ถ้าไม่เขียนกลับ ไฟล์จะค้างอยู่ที่ token รอบแรกตลอด แล้วหมดอายุใน ~1 ชม. ต้องให้คนล็อกอินใหม่ทุกรอบ
+  // (เจอจริงตอนสแกน 2569-08-30 — ต้องขอให้ผู้ใช้ล็อกอินใหม่ 4 รอบใน 1 เซสชัน)
+  await context.storageState({ path: AUTH_STATE }).catch(() => {});
   await browser.close();
 
   const reportPath = path.join(OUT_DIR, "report.html");

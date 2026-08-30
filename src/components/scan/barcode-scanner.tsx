@@ -57,7 +57,10 @@ export function ScannerControls({
           value={cameraId ?? ""}
           onChange={(e) => onCameraChange(e.target.value || null)}
           aria-label="เลือกกล้อง/เลนส์"
-          className="h-8 rounded-lg border border-border bg-card px-2 text-xs"
+          // h-11 บนมือถือ (44px) — เดิม h-8 ตายตัวทั้งจอ เป็น native <select> ที่ไม่ได้ผ่าน Input/Button
+          // กลาง จึงหลุดกฎเป้ากด ≥44px ไป ทั้งที่เป็นตัวเลือกเลนส์ที่สำคัญที่สุดบนหน้าจอที่ใช้มือถือ
+          // ล้วน ๆ (มือถือกล้องหลังหลายตัวต้องสลับ ultra-wide/normal เพื่อโฟกัสบาร์โค้ดใกล้ ๆ ได้)
+          className="h-11 rounded-lg border border-border bg-card px-2 text-sm sm:h-8 sm:text-xs"
         >
           <option value="">กล้องอัตโนมัติ</option>
           {cameras.map((c, i) => (
@@ -81,7 +84,10 @@ export function ScannerControls({
             value={zoom.value}
             onChange={(e) => onZoomChange(Number(e.target.value))}
             aria-label="ซูมกล้อง"
-            className="w-20 accent-primary"
+            // w-32 บนมือถือ — เดิม w-20 (80px) ให้พื้นที่ปรับละเอียดต่อขั้นซูมแค่ ~8px ต่อนิ้ว
+            // [&::-webkit-slider-thumb] ขยายปุ่มเลื่อนเองด้วย เพราะ range ไม่มี track/thumb แยกให้ปรับ
+            // ผ่าน h-*/w-* ตรง ๆ (ต้องอาศัย vendor pseudo-element)
+            className="w-32 accent-primary [&::-webkit-slider-thumb]:h-6 [&::-webkit-slider-thumb]:w-6 sm:w-20 sm:[&::-webkit-slider-thumb]:h-4 sm:[&::-webkit-slider-thumb]:w-4"
           />
         </label>
       )}

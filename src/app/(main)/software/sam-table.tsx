@@ -352,7 +352,7 @@ export function SamTable({ licenses, departments, computers, licenseTypes }: { l
 
       {/* Drill-down: รายชื่อผู้ใช้ seat */}
       <Dialog open={!!drill} onOpenChange={(o) => !o && setDrill(null)}>
-        <DialogContent className="max-h-[80vh] max-w-md overflow-y-auto">
+        <DialogContent className="max-h-[80dvh] max-w-md overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-base">
               {drill?.seatConsumers[0]?.kind === "computer" ? <Monitor className="h-4 w-4 text-primary" /> : <Users className="h-4 w-4 text-primary" />}

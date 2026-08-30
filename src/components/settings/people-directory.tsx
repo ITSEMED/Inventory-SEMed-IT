@@ -308,8 +308,9 @@ export function PeopleDirectory({ kind, people, departments, jobTitles }: { kind
                 <button
                   key={k}
                   onClick={() => setStatus(k)}
+                  // ชิปกรองสถานะ — สูง 44px บนมือถือตาม DESIGN.md §6 (เดิม ~36px) sm: ขึ้นไปเท่าเดิม
                   className={cn(
-                    "rounded-lg px-[13px] py-[7px] text-xs font-semibold transition-colors",
+                    "inline-flex min-h-11 touch-manipulation items-center rounded-lg px-[13px] py-[7px] text-xs font-semibold transition-colors sm:min-h-0",
                     active ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"
                   )}
                 >
@@ -926,7 +927,7 @@ function MergeEmployeeDialog({ from, people, onClose, onDone }: { from: Person; 
 
   return (
     <div onClick={onClose} className="fixed inset-0 z-[80] flex items-center justify-center bg-background/70 p-5 backdrop-blur-[3px]" style={{ animation: "fadeIn .18s ease" }}>
-      <div onClick={(e) => e.stopPropagation()} className="max-h-[90vh] w-[460px] max-w-full overflow-y-auto overscroll-contain rounded-[20px] border border-violet/30 bg-card p-[26px] shadow-2xl" style={{ animation: "popIn .22s cubic-bezier(.2,.8,.3,1)" }}>
+      <div onClick={(e) => e.stopPropagation()} className="max-h-[90dvh] w-[460px] max-w-full overflow-y-auto overscroll-contain rounded-[20px] border border-violet/30 bg-card p-[26px] shadow-2xl" style={{ animation: "popIn .22s cubic-bezier(.2,.8,.3,1)" }}>
         <h3 className="m-0 mb-1.5 text-lg font-bold text-foreground">รวมโปรไฟล์ซ้ำ</h3>
         <p className="m-0 mb-4 text-[12.5px] leading-relaxed text-muted-foreground">
           รวม <b className="text-violet">{from.name}</b>{from.code ? <span className="font-mono text-[11px] font-semibold text-violet/80"> ({from.code})</span> : null} — ถือครอง <b className="text-foreground">{from.deviceCount} อุปกรณ์</b> — เข้ากับอีกโปรไฟล์ อุปกรณ์และประวัติทั้งหมดจะย้ายไปคนปลายทาง แล้ว<b className="text-destructive">ลบโปรไฟล์นี้ถาวร</b>
@@ -1004,7 +1005,7 @@ function AddDialog({ kind, departments, jobTitles, onClose, onDone }: { kind: "e
   return (
     <div className="fixed inset-0 z-[70] flex items-center justify-center bg-background/70 p-5 backdrop-blur-[3px]" style={{ animation: "fadeIn .18s ease" }}>
       {/* ไม่ปิดเมื่อคลิกนอกกรอบ — กันข้อมูลที่กรอกหาย (ปิดได้ด้วยปุ่มยกเลิก/ESC) */}
-      <div className="max-h-[90vh] w-[440px] max-w-full overflow-y-auto overscroll-contain rounded-[20px] border border-primary/20 bg-card p-[26px] shadow-2xl" style={{ animation: "popIn .22s cubic-bezier(.2,.8,.3,1)" }}>
+      <div className="max-h-[90dvh] w-[440px] max-w-full overflow-y-auto overscroll-contain rounded-[20px] border border-primary/20 bg-card p-[26px] shadow-2xl" style={{ animation: "popIn .22s cubic-bezier(.2,.8,.3,1)" }}>
         <h3 className="m-0 mb-[18px] text-lg font-bold text-foreground">{kind === "employee" ? "เพิ่มพนักงานใหม่" : "เพิ่มผู้ใช้ใหม่"}</h3>
 
         {/* photo picker */}

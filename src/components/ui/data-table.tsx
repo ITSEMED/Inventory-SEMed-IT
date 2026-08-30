@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo, useEffect, useCallback, Suspense, type ReactNode } from "react";
+import { useState, useMemo, useEffect, useCallback, useRef, Suspense, type ReactNode } from "react";
 import { Card } from "@/components/ui/card";
 import { Search, ChevronUp, ChevronDown, ChevronsUpDown, Inbox, SlidersHorizontal, Columns3, Download, Table2, ArrowDownWideNarrow } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -132,6 +132,39 @@ export function DataTable<T>({
   const [showColMenu, setShowColMenu] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
   const [colFilters, setColFilters] = useState<Record<string, string>>({});
+
+  /**
+   * เมนูเรียง/คอลัมน์วางด้วย position:fixed คำนวณตำแหน่งจริงจากปุ่มเสมอ (ไม่ใช่ absolute left-0/right-0
+   * แบบเดิม) — ทั้งแนวตั้งและแนวนอน มีบั๊ก 2 ชั้นที่เจอจากการสแกนจริง:
+   *
+   * 1) แนวตั้ง (สแกน 2569-08-30 เจอ 32 หน้า): บนมือถือแถบเครื่องมือมักอยู่ค่อนล่างของหน้า เมนูสูง 288px
+   *    จึงยื่นพ้นขอบล่างจอไป 91-111px แล้ว "เลื่อนลงไปดูไม่ได้" ด้วย เพราะตัวดักคลิกนอกเมนู
+   *    (fixed inset-0) กินการปัดจอ พอปัดเพื่อเลื่อนหน้าเมนูก็ปิดทันที
+   *
+   * 2) แนวนอน (สแกน 2569-08-30 รอบ 2 เจอ 13 จุดในตารางที่มีคอลัมน์เยอะ เช่น agent-computers/devices):
+   *    absolute left-0 ยึดกับขอบซ้ายของปุ่มเอง ไม่ใช่ขอบจอ — พอแถบเครื่องมือ flex-wrap แล้วปุ่มไปตกอยู่
+   *    ค่อนขวาของแถว (เช่นหลังปุ่ม "เรียง" ที่ยาว) เมนูกว้าง 208px ที่กางจากจุดนั้นจะยื่นเกินขอบขวาจอไป
+   *    เพราะ absolute ผูกกับ "ตำแหน่งของปุ่มในหน้า" ไม่ใช่ "พื้นที่ว่างที่เหลือจริง" — ต้องวัดจริงเหมือนกัน
+   */
+  const sortWrapRef = useRef<HTMLDivElement>(null);
+  const colWrapRef = useRef<HTMLDivElement>(null);
+  const [sortPos, setSortPos] = useState<{ top: number; left: number; width: number } | null>(null);
+  const [colPos, setColPos] = useState<{ top: number; left: number; width: number } | null>(null);
+  const MENU_MAX_H = 288; // = max-h-72
+  const SORT_MENU_W = 192; // = w-48 (12rem)
+  const COL_MENU_W = 208; // = w-52 (13rem)
+  function placeMenu(el: HTMLElement | null, wantedWidthPx: number): { top: number; left: number; width: number } {
+    if (!el) return { top: 8, left: 8, width: wantedWidthPx };
+    const r = el.getBoundingClientRect();
+    // หนีบความกว้างไม่ให้เกินจอแคบสุด (375px) เหมือน w-[min(...,calc(100vw-2rem))] เดิม
+    const width = Math.min(wantedWidthPx, window.innerWidth - 16);
+    // พลิกขึ้นเฉพาะตอน "ล่างไม่พอ และ บนพอจริง" — ไม่งั้นพลิกไปแล้วโดนขอบบนแทน
+    const dropUp = window.innerHeight - r.bottom < MENU_MAX_H + 16 && r.top > MENU_MAX_H + 16;
+    const top = dropUp ? r.top - MENU_MAX_H - 4 : r.bottom + 4;
+    // หนีบซ้าย-ขวาให้อยู่ในจอเสมอ ไม่ผูกกับขอบปุ่มตรง ๆ เหมือน DatePicker (ui/date-picker.tsx)
+    const left = Math.min(Math.max(8, r.left), Math.max(8, window.innerWidth - width - 8));
+    return { top: Math.max(8, top), left, width };
+  }
 
   // เมนูเรียง/คอลัมน์ เดิมปิดได้แค่คลิกนอกเมนู (fixed inset-0 click-catcher) — กด Escape ไม่มีผล
   useEffect(() => {
@@ -369,18 +402,23 @@ export function DataTable<T>({
           ) : null}
           {/* ปุ่มเรียง — เฉพาะมุมมอง view (ตารางเรียงจากหัวคอลัมน์อยู่แล้ว) */}
           {views && viewMode !== "table" && sortableColumns.length > 0 && (
-            <div className="relative">
-              <button onClick={() => setShowSortMenu((s) => !s)}
+            <div ref={sortWrapRef} className="relative">
+              <button onClick={() => { setSortPos(placeMenu(sortWrapRef.current, SORT_MENU_W)); setShowSortMenu((s) => !s); }}
                 aria-haspopup="menu" aria-expanded={showSortMenu}
                 className="neb-toolbar-btn flex h-11 items-center gap-1.5 rounded-xl border px-3 text-xs transition-colors sm:h-9">
                 <ArrowDownWideNarrow className="h-3.5 w-3.5" />
                 เรียง: {sortKey ? (columns.find((c) => c.key === sortKey)?.label ?? "—") : "รหัสอุปกรณ์"}
                 {sortKey && (sortDir === "asc" ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />)}
               </button>
-              {showSortMenu && (
+              {showSortMenu && sortPos && (
                 <>
                   <div className="fixed inset-0 z-40" onClick={() => setShowSortMenu(false)} />
-                  <div className="surface-menu absolute right-0 z-50 mt-1 max-h-72 w-48 overflow-y-auto rounded-xl p-1.5 shadow-xl">
+                  {/* position:fixed คำนวณจริงจาก placeMenu() — ดูคอมเมนต์เต็มที่ประกาศฟังก์ชันด้านบน
+                      ว่าทำไมเลิกใช้ absolute left-0/right-0 (ยึดกับตำแหน่งปุ่มในหน้า ไม่ใช่พื้นที่ว่างจริง) */}
+                  <div
+                    style={{ top: sortPos.top, left: sortPos.left, width: sortPos.width }}
+                    className="surface-menu fixed z-50 max-h-72 overflow-y-auto rounded-xl p-1.5 shadow-xl"
+                  >
                     {sortableColumns.map((c) => (
                       <button key={c.key} onClick={() => { toggleSort(c.key); setShowSortMenu(false); }}
                         className={cn("flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-xs hover:bg-foreground/[0.05]",
@@ -394,18 +432,22 @@ export function DataTable<T>({
               )}
             </div>
           )}
-          <div className="relative">
+          <div ref={colWrapRef} className="relative">
             <button
-              onClick={() => setShowColMenu((s) => !s)}
+              onClick={() => { setColPos(placeMenu(colWrapRef.current, COL_MENU_W)); setShowColMenu((s) => !s); }}
               aria-haspopup="menu" aria-expanded={showColMenu}
               className="neb-toolbar-btn flex h-11 items-center gap-1.5 rounded-xl border px-3 text-xs transition-colors sm:h-9"
             >
               <Columns3 className="h-3.5 w-3.5" /> คอลัมน์
             </button>
-            {showColMenu && (
+            {showColMenu && colPos && (
               <>
                 <div className="fixed inset-0 z-40" onClick={() => setShowColMenu(false)} />
-                <div className="surface-menu absolute right-0 z-50 mt-1 max-h-72 w-52 overflow-y-auto rounded-xl p-1.5 shadow-xl">
+                {/* position:fixed คำนวณจริงจาก placeMenu() — ดูคอมเมนต์เต็มที่ประกาศฟังก์ชันด้านบน */}
+                <div
+                  style={{ top: colPos.top, left: colPos.left, width: colPos.width }}
+                  className="surface-menu fixed z-50 max-h-72 overflow-y-auto rounded-xl p-1.5 shadow-xl"
+                >
                   {columns.filter((c) => !c.fixed && c.label).map((c) => (
                     <label key={c.key} className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-xs hover:bg-foreground/[0.05]">
                       <input type="checkbox" checked={!hidden.has(c.key)} onChange={() => toggleCol(c.key)} />

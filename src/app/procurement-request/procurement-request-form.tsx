@@ -82,7 +82,7 @@ export function ProcurementRequestForm({ departments, stockItems, employees }: {
   const dirty = !trackToken && (
     !!reporterName.trim() || !!departmentId || !!neededByDate || !!reason.trim() || items.some(isItemTouched)
   );
-  useUnsavedChangesGuard(dirty);
+  const guardDialog = useUnsavedChangesGuard(dirty);
 
   // เซฟ draft ทุกครั้งที่ข้อความเปลี่ยน — ล้างทิ้งถ้าฟอร์มว่างหรือส่งสำเร็จแล้ว
   useEffect(() => {
@@ -269,6 +269,7 @@ export function ProcurementRequestForm({ departments, stockItems, employees }: {
       <button type="submit" disabled={loading} className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary py-3.5 text-base font-semibold tracking-tight text-primary-foreground transition-[filter] hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60 glow-primary">
         {loading && <Loader2 className="h-4 w-4 animate-spin" />}{loading ? "กำลังส่ง…" : "ส่งคำร้อง"}
       </button>
+      {guardDialog}
     </form>
   );
 }

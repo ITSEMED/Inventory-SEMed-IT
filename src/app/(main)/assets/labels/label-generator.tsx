@@ -516,13 +516,15 @@ export function LabelGenerator({ rows, categories }: Props) {
                     <label
                       key={r.assetId}
                       className={cn(
-                        "flex cursor-pointer items-center gap-2.5 border-b border-border/50 px-2.5 py-2 text-xs last:border-b-0 hover:bg-muted/50",
+                        // ทั้งแถว label เป็นพื้นที่แตะ — บังคับสูง 44px บนมือถือตาม DESIGN.md §6
+                        // (sm: ขึ้นไปคืนความหนาแน่นเดิม เดสก์ท็อปไม่เปลี่ยน)
+                        "flex min-h-11 cursor-pointer touch-manipulation items-center gap-2.5 border-b border-border/50 px-2.5 py-2 text-xs last:border-b-0 hover:bg-muted/50 sm:min-h-0",
                         checked && "bg-primary/10"
                       )}
                     >
                       <input
                         type="checkbox"
-                        className="h-3.5 w-3.5 accent-primary"
+                        className="h-5 w-5 shrink-0 accent-primary sm:h-3.5 sm:w-3.5"
                         checked={checked}
                         onChange={() => toggleRow(r.assetId)}
                       />
@@ -682,11 +684,12 @@ export function LabelGenerator({ rows, categories }: Props) {
                   return (
                     <label
                       key={f.key}
-                      className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-xs text-foreground hover:bg-muted/50"
+                      // ทั้ง label เป็นพื้นที่แตะ 44px บนมือถือตาม DESIGN.md §6 (sm: ขึ้นไปเท่าเดิม)
+                      className="flex min-h-11 cursor-pointer touch-manipulation items-center gap-2 rounded-lg px-2 py-1.5 text-xs text-foreground hover:bg-muted/50 sm:min-h-0"
                     >
                       <input
                         type="checkbox"
-                        className="h-3.5 w-3.5 accent-primary"
+                        className="h-5 w-5 shrink-0 accent-primary sm:h-3.5 sm:w-3.5"
                         checked={checked}
                         onChange={() => toggleField(f.key)}
                       />
@@ -697,10 +700,11 @@ export function LabelGenerator({ rows, categories }: Props) {
               </div>
             </div>
 
-            <label className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-xs text-foreground hover:bg-muted/50">
+            {/* พื้นที่แตะ 44px บนมือถือตาม DESIGN.md §6 — sm: ขึ้นไปคืนขนาดเดิม */}
+            <label className="flex min-h-11 cursor-pointer touch-manipulation items-center gap-2 rounded-lg px-2 py-1.5 text-xs text-foreground hover:bg-muted/50 sm:min-h-0">
               <input
                 type="checkbox"
-                className="h-3.5 w-3.5 accent-primary"
+                className="h-5 w-5 shrink-0 accent-primary sm:h-3.5 sm:w-3.5"
                 checked={includeLogo}
                 onChange={(e) => setIncludeLogo(e.target.checked)}
               />

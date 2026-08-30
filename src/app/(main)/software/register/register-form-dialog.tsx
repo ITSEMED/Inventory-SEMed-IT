@@ -131,7 +131,7 @@ export function RegisterFormDialog({
       <Button type="button" variant="default" size={trigger === "add" ? "default" : triggerContent ? "sm" : "icon"} onClick={() => setOpen(true)}>
         {triggerContent ?? (trigger === "add" ? <><Plus className="mr-1 h-4 w-4" />เพิ่มรายการ</> : <Pencil className="h-4 w-4" />)}
       </Button>
-      <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
+      <DialogContent className="max-w-2xl">
         <DialogHeader>
           <DialogTitle>{editing ? `แก้ไข ${init!.registrationNo}` : "เพิ่มรายการทะเบียนซอฟต์แวร์"}</DialogTitle>
         </DialogHeader>

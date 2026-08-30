@@ -69,7 +69,7 @@ export function EditLoanDialog({
   return (
     <Dialog open={open} onOpenChange={(v) => { if (!pending) guardClose(v, setOpen); }}>
       <DialogTrigger asChild>
-        <button className="inline-flex items-center gap-1 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
+        <button type="button" className="inline-flex items-center gap-1 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
           <Pencil className="h-3.5 w-3.5" aria-hidden="true" /> แก้ไขข้อมูลผู้ยืม
         </button>
       </DialogTrigger>

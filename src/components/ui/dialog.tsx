@@ -45,7 +45,10 @@ const DialogContent = React.forwardRef<
       {...props}
     >
       {children}
-      <DialogPrimitive.Close className="absolute right-4 top-4 rounded-lg p-1 text-muted-foreground opacity-70 transition-opacity hover:bg-foreground/[0.06] hover:opacity-100 focus-visible:outline-none focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-primary/40">
+      {/* พื้นที่กด 44px บนมือถือ (p-3 + ไอคอน 16px = 40 ยังไม่พอ จึงใส่ min-h/min-w ตรง ๆ)
+          เดิม p-1 = 24×24px ทั้งที่เป็นปุ่มที่มีอยู่ในทุก dialog ของแอป — จอใหญ่คงเดิมที่ p-1
+          วางเป็น inline-flex + items-center เพื่อให้ไอคอนอยู่กลางกรอบที่ใหญ่ขึ้น ไม่เลื่อนตำแหน่ง */}
+      <DialogPrimitive.Close className="absolute right-4 top-4 -mr-2.5 -mt-2.5 inline-flex min-h-[44px] min-w-[44px] touch-manipulation items-center justify-center rounded-lg p-1 text-muted-foreground opacity-70 sm:mr-0 sm:mt-0 transition-opacity hover:bg-foreground/[0.06] hover:opacity-100 focus-visible:outline-none focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-primary/40 sm:min-h-0 sm:min-w-0">
         <X className="h-4 w-4" />
         <span className="sr-only">ปิด</span>
       </DialogPrimitive.Close>

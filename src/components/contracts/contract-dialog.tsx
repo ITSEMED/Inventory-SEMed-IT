@@ -206,7 +206,7 @@ export function ContractDialog({
         {isEdit ? triggerLabel ?? "แก้ไข" : <><Plus className="h-3.5 w-3.5" /> {triggerLabel ?? "เพิ่มสัญญา"}</>}
       </Button>
       <Dialog open={open} onOpenChange={(o) => { if (!pending) guardClose(o, applyOpen); }}>
-        <DialogContent className="max-h-[88vh] max-w-xl overflow-y-auto">
+        <DialogContent className="max-h-[88dvh] max-w-xl overflow-y-auto">
           <DialogHeader><DialogTitle>{isEdit ? `แก้ไขสัญญา ${contract!.contractNo}` : "เพิ่มสัญญาใหม่"}</DialogTitle></DialogHeader>
           <form onSubmit={submit} className="contents">
           <div className="grid gap-3">

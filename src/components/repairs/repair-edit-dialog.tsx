@@ -329,7 +329,7 @@ export function RepairEditDialog({ init }: { init: RepairEditInit }) {
 
       {addOpen && (
         <Dialog open onOpenChange={(v) => !addPending && !v && setAddOpen(false)}>
-          <DialogContent className="max-h-[85vh] max-w-2xl overflow-y-auto">
+          <DialogContent className="max-h-[85dvh] max-w-2xl overflow-y-auto">
             <DialogHeader><DialogTitle>เพิ่มชิ้นส่วนใหม่ + ผูกกับใบซ่อมนี้</DialogTitle></DialogHeader>
             <form onSubmit={submitNewComponent} className="contents">
               <div className="grid gap-3">

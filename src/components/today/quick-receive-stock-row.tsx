@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import Link from "next/link";
 import { PackagePlus } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { receiveStock } from "@/lib/actions/stock";
 import { sessionErrorToast } from "@/lib/session-error";
@@ -35,18 +36,22 @@ export function QuickReceiveStockRow({ item }: { item: StockAlertItem }) {
       <Link href={item.href} className="min-w-0 flex-1 truncate text-xs text-foreground hover:underline">{item.name}</Link>
       <span className="shrink-0 whitespace-nowrap text-right text-xs tabular-nums text-muted-foreground">{item.sub}</span>
       <div className="flex shrink-0 items-center gap-1.5">
+        {/* ไม่ทับความสูง/ขนาดตัวอักษรของ <Input> — ค่าดีฟอลต์ h-11 sm:h-9 + text-base sm:text-sm ตั้งใจไว้
+            เพื่อเป้ากด 44px และกัน iOS/Android ซูมตอนโฟกัส (ดูคอมเมนต์ใน input.tsx) เดิม h-8 text-xs ล้มทั้งสองข้อ */}
         <Input
           type="number" min={1} value={qty} onChange={(e) => setQty(e.target.value)}
-          placeholder="จำนวน" className="h-8 w-20 text-xs"
+          placeholder="จำนวน" className="w-20"
           aria-label={`จำนวนที่รับเข้า ${item.name}`}
         />
-        <button
-          type="button" onClick={receive} disabled={pending || !qty}
+        {/* loading = spinner + aria-busy + กันกดซ้ำระหว่างรอ receiveStock (เดิม disabled เฉยๆ ไม่มีสัญญาณ) */}
+        <Button
+          type="button" variant="outline" size="sm" onClick={receive}
+          disabled={!qty} loading={pending}
           aria-label={`รับเข้า ${item.name}`}
-          className="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg border border-primary/30 bg-primary/10 px-2.5 text-xs font-medium text-primary transition-colors hover:bg-primary/15 disabled:opacity-50"
+          className="shrink-0 border-primary/30 bg-primary/10 text-primary hover:bg-primary/15"
         >
-          <PackagePlus className="h-3.5 w-3.5" aria-hidden="true" /> รับเข้า
-        </button>
+          {!pending && <PackagePlus className="h-3.5 w-3.5" aria-hidden="true" />} รับเข้า
+        </Button>
       </div>
     </div>
   );

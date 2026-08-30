@@ -88,14 +88,21 @@ function TodayCard({ m, items, cardIndex, dense }: { m: (typeof MODULES)[number]
                 key={`${it.href}-${i}`}
                 href={it.href}
                 className={cn(
-                  "group/row flex items-center gap-3 rounded-lg px-2 py-2 transition-colors hover:bg-foreground/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+                  // min-h-11 = 44px เฉพาะมือถือ (แถวพวกนี้คือเป้ากดหลักของหน้านี้) แล้วคืนความสูงตามเนื้อหาที่ sm:
+                  "group/row flex min-h-11 items-center gap-3 rounded-lg px-2 py-2 transition-colors hover:bg-foreground/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 sm:min-h-0",
                   stale && "bg-destructive/[0.06]"
                 )}
               >
                 <span className="hidden shrink-0 font-mono text-[10px] tabular-nums text-muted-foreground sm:inline">{String(i + 1).padStart(2, "0")}</span>
-                <span className={cn("min-w-0 flex-1 truncate text-xs", stale ? "font-semibold text-destructive" : "text-foreground")}>{it.name}</span>
-                <span className={cn("shrink-0 whitespace-nowrap text-right text-xs tabular-nums", stale ? "text-destructive" : "text-muted-foreground")}>
-                  {stale ? `${it.sub} · ค้าง ${(it as PendingRequestAlertItem).ageDays} วัน` : it.sub}
+                {/* มือถือ: ชื่อ (เลขใบ+ผู้แจ้ง = ตัวระบุงาน) อยู่บรรทัดบน sub ตกลงบรรทัดล่าง — เดิม sub เป็น
+                    shrink-0 whitespace-nowrap ยึดความกว้างทั้งแถวจน name เหลือ 2-3 ตัวอักษร (sub เป็น free text
+                    เช่น location ที่คนพิมพ์เอง หรือ UNTRACEABLE_ASSET_REASON 48 ตัวอักษร) · sm: ขึ้นไปกลับเป็น
+                    แถวเดียวเหมือนเดิม แต่ sub ถูกจำกัดส่วนแบ่งและ truncate ได้แล้ว ไม่ดันชื่อออกอีก */}
+                <span className="flex min-w-0 flex-1 flex-col gap-0.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+                  <span className={cn("min-w-0 truncate text-xs sm:flex-1", stale ? "font-semibold text-destructive" : "text-foreground")}>{it.name}</span>
+                  <span className={cn("min-w-0 truncate text-xs tabular-nums sm:max-w-[45%] sm:text-right", stale ? "text-destructive" : "text-muted-foreground")}>
+                    {stale ? `${it.sub} · ค้าง ${(it as PendingRequestAlertItem).ageDays} วัน` : it.sub}
+                  </span>
                 </span>
                 <ChevronRight className="h-3.5 w-3.5 shrink-0 -translate-x-1 text-muted-foreground/0 transition-[transform,color] group-hover/row:translate-x-0 group-hover/row:text-muted-foreground" aria-hidden="true" />
               </Link>

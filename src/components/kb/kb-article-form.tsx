@@ -103,7 +103,7 @@ export function KbArticleForm({
     || tags.length !== initial.tags.length || tags.some((t, i) => t !== initial.tags[i])
     || pendingFiles.length > 0;
 
-  useUnsavedChangesGuard(dirty);
+  const guardDialog = useUnsavedChangesGuard(dirty);
 
   // ร่างกันหาย — เนื้อหา markdown มักยาว รีเฟรชพลาด/idle-logout หลุดแล้วพิมพ์ใหม่ทั้งใบไม่คุ้ม
   const draftKey = isEdit ? `kb-draft:${article!.id}` : "kb-draft:new";
@@ -414,6 +414,7 @@ export function KbArticleForm({
 
       {cropFile && <CropDialog file={cropFile} aspect={4 / 3} onCancel={onCropCancel} onDone={onCropDone} />}
       {dialog}
+      {guardDialog}
     </div>
   );
 }

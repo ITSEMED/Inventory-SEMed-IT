@@ -9,6 +9,8 @@ export type PageResult = {
     hOverflow: boolean;
     /** px ที่เนื้อหากว้างเกินกล่อง overflow-x:hidden แล้วถูกตัดหายไป (ผู้ใช้เลื่อนไปดูไม่ได้) */
     clippedPx: number;
+    /** กล่องที่ตัดเนื้อหาหาย เรียงจากหนักสุด — ไว้ชี้เป้าว่าต้องไปแก้ที่คอมโพเนนต์ไหน */
+    clippedEls: string[];
     overflowingEls: string[];
     touchTargetViolations: string[];
     axeViolations: { id: string; impact: string; help: string; nodes: number }[];
@@ -34,7 +36,7 @@ export function renderReport(results: PageResult[], dynamicRoutes: DiscoveredRou
       const details: string[] = [];
       if (v.navError) details.push(`โหลดไม่สำเร็จ: ${esc(v.navError)}`);
       if (v.hOverflow) details.push("มี horizontal scroll");
-      if (v.clippedPx > 1) details.push(`<b>เนื้อหาโดนตัดหาย ${v.clippedPx}px</b> (กว้างเกินกล่องที่ overflow-x:hidden — เลื่อนไปดูไม่ได้)`);
+      if (v.clippedPx > 1) details.push(`<b>เนื้อหาโดนตัดหาย ${v.clippedPx}px</b> (กว้างเกินกล่องที่ overflow-x:hidden — เลื่อนไปดูไม่ได้)<br>${(v.clippedEls ?? []).map(esc).join("<br>")}`);
       if (v.overflowingEls.length) details.push(`element ล้นจอ ${v.overflowingEls.length} จุด: ${v.overflowingEls.slice(0, 5).map(esc).join(" · ")}`);
       if (v.touchTargetViolations.length) details.push(`ปุ่มเล็กกว่า 44px ${v.touchTargetViolations.length} จุด: ${v.touchTargetViolations.slice(0, 5).map(esc).join(" · ")}`);
       const critAxe = v.axeViolations.filter((a) => a.impact === "critical" || a.impact === "serious");
@@ -77,7 +79,7 @@ export function renderReport(results: PageResult[], dynamicRoutes: DiscoveredRou
   <h1>UI Audit Report</h1>
   <p class="meta">Base URL: ${esc(baseUrl)} · สร้างเมื่อ ${new Date().toLocaleString("th-TH")} · ${results.length} หน้า</p>
   <table>
-    <thead><tr><th>หน้า</th><th>375px</th><th>768px</th><th>1024px</th><th>1440px</th></tr></thead>
+    <thead><tr><th>หน้า</th>${(results[0]?.viewports ?? []).map((v) => `<th>${esc(v.viewport)}px</th>`).join("")}</tr></thead>
     <tbody>${rows}</tbody>
   </table>
   <div class="dynamic-note">

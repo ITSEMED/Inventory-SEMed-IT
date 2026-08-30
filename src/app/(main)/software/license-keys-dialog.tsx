@@ -83,7 +83,7 @@ export function LicenseKeysDialog({
       </Button>
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-h-[85vh] max-w-lg overflow-y-auto">
+        <DialogContent className="max-h-[85dvh] max-w-lg overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2"><KeyRound className="h-4 w-4 text-primary" /> คลังคีย์ — {softwareName ?? "-"}</DialogTitle>
           </DialogHeader>

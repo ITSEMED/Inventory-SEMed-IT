@@ -108,9 +108,9 @@ export function ProjectsClient({ year, departments, rows: initial, nowMs }: { ye
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap gap-1.5">
-          <button onClick={() => setFilter("all")} className={cn("rounded-lg border px-2.5 py-1 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40", filter === "all" ? "border-primary/40 bg-primary/10 text-primary" : "border-border text-muted-foreground hover:text-foreground")}>ทั้งหมด</button>
+          <button type="button" onClick={() => setFilter("all")} className={cn("rounded-lg border px-2.5 py-1 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40", filter === "all" ? "border-primary/40 bg-primary/10 text-primary" : "border-border text-muted-foreground hover:text-foreground")}>ทั้งหมด</button>
           {(Object.keys(STATUS) as BudgetProjectStatus[]).map((s) => (
-            <button key={s} onClick={() => setFilter(s)} className={cn("rounded-lg border px-2.5 py-1 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40", filter === s ? "border-primary/40 bg-primary/10 text-primary" : "border-border text-muted-foreground hover:text-foreground")}>{STATUS[s].label}</button>
+            <button key={s} type="button" onClick={() => setFilter(s)} className={cn("rounded-lg border px-2.5 py-1 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40", filter === s ? "border-primary/40 bg-primary/10 text-primary" : "border-border text-muted-foreground hover:text-foreground")}>{STATUS[s].label}</button>
           ))}
         </div>
         <Button size="sm" onClick={() => setEdit("new")}><Plus className="h-4 w-4" /> เพิ่มโครงการ</Button>

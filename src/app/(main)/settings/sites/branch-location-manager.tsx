@@ -69,7 +69,7 @@ export function BranchLocationManager({ branchId, branchName }: { branchId: numb
           <MapPinPlus className="h-3.5 w-3.5" /> จัดการสถานที่
         </button>
       </DialogTrigger>
-      <DialogContent className="max-h-[85vh] max-w-lg overflow-y-auto">
+      <DialogContent className="max-h-[85dvh] max-w-lg overflow-y-auto">
         <DialogHeader><DialogTitle>สถานที่ของ {branchName}</DialogTitle></DialogHeader>
 
         <form onSubmit={submitAdd} className="flex items-end gap-2">

@@ -193,7 +193,7 @@ export function IssueItemDialog({ item, stock, departments, sites, categories, v
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[85vh] overflow-y-auto">
+      <DialogContent className="max-h-[85dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>จ่ายรายการ #{item.lineNo}</DialogTitle>
           <DialogDescription>

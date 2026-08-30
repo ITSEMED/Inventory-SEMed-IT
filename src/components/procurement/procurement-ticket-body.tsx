@@ -132,7 +132,7 @@ export function ProcurementTicketBody({
 
   return (
     <>
-      <div className={cn("grid gap-4", onClose && "max-h-[68vh] overflow-y-auto pr-1")}>
+      <div className={cn("grid gap-4", onClose && "max-h-[68dvh] overflow-y-auto pr-1")}>
         {/* ในหน้าเต็ม ข้อมูลคำขอถูกยกไปไว้ใต้เลข PR แล้ว (ดู hideRequestInfo) — ที่นี่เหลือไว้สำหรับ dialog */}
         {!hideRequestInfo && <RequestInfo row={row} />}
 

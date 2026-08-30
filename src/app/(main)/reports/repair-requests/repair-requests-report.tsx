@@ -403,7 +403,11 @@ export function RepairRequestsReport({ requests, departments, statusLabels, prio
             <DatePicker value={dateTo} onChange={setDateTo} placeholder="ถึงวันที่" className="text-xs" />
           </div>
 
-          <div className="ml-auto flex items-center gap-2">
+          {/* ไม่มี flex-wrap เดิม — สวิตช์สี/ประหยัดหมึก + CSV + Excel + "ดาวน์โหลด PDF" รวมกันกว้าง
+              เกินจอ 412px ล้นขอบขวา ~39px แล้วโดน overflow-x-hidden ของ (main)/layout.tsx ตัดทิ้ง
+              กดปุ่ม PDF ไม่ได้เลยบนมือถือ (ผู้ใช้แจ้ง 2569-08-30) — ปุ่มมี whitespace-nowrap หดไม่ได้
+              ทางแก้เดียวคือให้ตกบรรทัด; จอ ≥640px ยังเรียงแถวเดียวเหมือนเดิมทุกพิกเซล */}
+          <div className="ml-auto flex flex-wrap items-center gap-2">
             <InkSaverToggle value={inkSaver} onChange={setInkSaver} />
             <button onClick={exportCsv} className="flex h-11 items-center gap-1.5 rounded-lg border border-border bg-muted/40 px-3 text-xs font-medium transition-colors hover:bg-muted/70 sm:h-9">
               <Download className="h-3.5 w-3.5" /> CSV

@@ -88,7 +88,7 @@ export function CreateExpenseFromVisitButton({ ctx, prefill }: { ctx: ExpenseCre
         <Receipt className="h-3.5 w-3.5" aria-hidden="true" /> สร้างใบเบิกจ่ายจาก visit นี้
       </Button>
       <Dialog open={open} onOpenChange={(o) => { if (!pending) { setOpen(o); if (!o) reset(); } }}>
-        <DialogContent className="max-h-[85vh] overflow-y-auto">
+        <DialogContent className="max-h-[85dvh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>สร้างใบเบิกจ่ายจาก visit นี้</DialogTitle>
             <DialogDescription>เติมข้อมูลจาก visit มาให้แล้ว — ตรวจทาน/เลือกหมวดงบก่อนบันทึก</DialogDescription>

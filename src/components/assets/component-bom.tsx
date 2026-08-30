@@ -416,6 +416,7 @@ export function ComponentBom({
           {removed.length > 0 && (
             <div className="border-t border-border">
               <button
+                type="button"
                 className="w-full px-3 py-2 text-left text-xs text-muted-foreground hover:text-foreground"
                 onClick={() => setShowHistory((s) => !s)}
               >
@@ -438,7 +439,7 @@ export function ComponentBom({
       )}
 
       <Dialog open={open} onOpenChange={(v) => { if (!pending) guardClose(v, setOpen); }}>
-        <DialogContent className="max-h-[85vh] max-w-2xl overflow-y-auto">
+        <DialogContent className="max-h-[85dvh] max-w-2xl overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{form.id != null ? "แก้ไขชิ้นส่วน" : "เพิ่มชิ้นส่วนคอมพิวเตอร์"}</DialogTitle>
           </DialogHeader>

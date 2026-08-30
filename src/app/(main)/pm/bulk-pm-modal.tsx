@@ -166,7 +166,7 @@ export function BulkPmModal({
   return (
     <>
     <Dialog open={open} onOpenChange={(v) => { if (!submitting) guardClose(v, applyOpen); }}>
-      <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto">
+      <DialogContent className="max-w-3xl">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2"><Layers className="h-4 w-4 text-primary" /> สร้างรอบ PM (โปรเจค)</DialogTitle>
           <DialogDescription>1 รอบ = วันที่/แผนก/ผู้รับผิดชอบเดียวกัน + list เครื่องที่จะ PM · จบงานแต่ละเครื่องจะบันทึกการตรวจประจำปีให้อัตโนมัติ</DialogDescription>

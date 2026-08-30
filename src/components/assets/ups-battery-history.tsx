@@ -103,8 +103,8 @@ function BatteryUnitRow({
           <DatePicker value={warrantyEnd} onChange={setWarrantyEnd} />
           <div className="flex items-center gap-1">
             <Input type="number" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="ราคา" aria-label="ราคา" className="h-7 px-2 text-xs" />
-            <button onClick={save} disabled={pending} aria-label="บันทึก" className="shrink-0 rounded p-1 text-primary hover:bg-primary/10 disabled:opacity-50"><Check className="h-3.5 w-3.5" /></button>
-            <button onClick={() => setEditing(false)} disabled={pending} aria-label="ยกเลิกแก้ไข" className="shrink-0 rounded p-1 text-muted-foreground hover:bg-foreground/10"><X className="h-3.5 w-3.5" /></button>
+            <button type="button" onClick={save} disabled={pending} aria-label="บันทึก" className="shrink-0 rounded p-1 text-primary hover:bg-primary/10 disabled:opacity-50"><Check className="h-3.5 w-3.5" /></button>
+            <button type="button" onClick={() => setEditing(false)} disabled={pending} aria-label="ยกเลิกแก้ไข" className="shrink-0 rounded p-1 text-muted-foreground hover:bg-foreground/10"><X className="h-3.5 w-3.5" /></button>
           </div>
         </li>
       </>
@@ -123,8 +123,10 @@ function BatteryUnitRow({
           {battery.price != null && <span className="ml-2 tabular-nums">{formatCurrency(battery.price)}</span>}
         </span>
         <span className="flex shrink-0 items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100">
-          <button onClick={() => setEditing(true)} aria-label={`แก้ไขแบตก้อน ${index + 1}`} className="rounded p-1 hover:bg-foreground/10 hover:text-foreground"><Pencil className="h-3 w-3" /></button>
-          <button onClick={remove} disabled={pending} aria-label={`ลบแบตก้อน ${index + 1}`} className="rounded p-1 hover:bg-destructive/10 hover:text-destructive disabled:opacity-50"><Trash2 className="h-3 w-3" /></button>
+          <button type="button" onClick={() => setEditing(true)} aria-label={`แก้ไขแบตก้อน ${index + 1}`} className="rounded p-1 hover:bg-foreground/10 hover:text-foreground"><Pencil className="h-3 w-3" /></button>
+          {/* type="button" ห้ามตกหล่นที่ปุ่มลบ — <button> ไม่ระบุ type คือ submit ตามสเปก HTML
+              ถ้าถูกย้ายเข้าฟอร์มเมื่อไหร่ คลิกเดียวจะทั้งลบและ submit ฟอร์มพร้อมกัน */}
+          <button type="button" onClick={remove} disabled={pending} aria-label={`ลบแบตก้อน ${index + 1}`} className="rounded p-1 hover:bg-destructive/10 hover:text-destructive disabled:opacity-50"><Trash2 className="h-3 w-3" /></button>
         </span>
       </li>
     </>
@@ -179,6 +181,7 @@ function AddForgottenBatteryButton({
   return (
     <>
       <button
+        type="button"
         onClick={() => setOpen(true)}
         className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary"
         title="เพิ่มแบตที่ลืมใส่"
@@ -464,13 +467,17 @@ export function UpsBatteryHistory({
                       onAdded={() => router.refresh()}
                     />
                     <button
+                      type="button"
                       onClick={() => startEdit(h)}
                       className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground"
                       title="แก้ไขรายการนี้"
                     >
                       <Pencil className="h-3.5 w-3.5" />
                     </button>
+                    {/* type="button" ห้ามตกหล่นที่ปุ่มลบ — ไฟล์นี้มีฟอร์มบันทึกการเปลี่ยนแบตอยู่ด้วย
+                        ปุ่มลบที่ไม่ระบุ type จะกลายเป็น submit ทันทีถ้าถูกย้ายเข้าไปในฟอร์มนั้น */}
                     <button
+                      type="button"
                       disabled={pending}
                       onClick={() => remove(h.id)}
                       className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive disabled:opacity-50"

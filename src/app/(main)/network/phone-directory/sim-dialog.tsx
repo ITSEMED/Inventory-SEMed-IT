@@ -103,7 +103,7 @@ export function SimDialog({
 
   return (
     <Dialog open={open} onOpenChange={(v) => { if (!pending) guardClose(v, onOpenChange); }}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto">
+      <DialogContent>
         <DialogHeader><DialogTitle>{initial ? "แก้ไขซิม" : "เพิ่มซิม"}</DialogTitle></DialogHeader>
         <form onSubmit={submit} className="contents">
         <div className="grid gap-3">

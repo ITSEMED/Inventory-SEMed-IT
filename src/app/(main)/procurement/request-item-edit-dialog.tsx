@@ -87,7 +87,7 @@ export function RequestItemEditDialog({ item, stockPick, categories, onClose, on
   return (
     <>
     <Dialog open onOpenChange={(o) => { if (!pending) guardClose(o, applyOpen); }}>
-      <DialogContent className="max-h-[85vh] overflow-y-auto">
+      <DialogContent className="max-h-[85dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>แก้รายการ #{item.lineNo}</DialogTitle>
           <DialogDescription>แก้ได้จนกว่าจะจ่ายรายการนี้ — จ่ายไปแล้วแก้ไม่ได้</DialogDescription>

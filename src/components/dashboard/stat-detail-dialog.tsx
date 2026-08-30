@@ -35,11 +35,11 @@ export function StatDetailDialog({
         {children}
       </button>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-h-[80vh] max-w-lg overflow-hidden">
+        <DialogContent className="max-h-[80dvh] max-w-lg overflow-hidden">
           <DialogHeader>
             <DialogTitle>{title} · {items.length}</DialogTitle>
           </DialogHeader>
-          <div className="-mx-1 max-h-[58vh] space-y-1 overflow-y-auto px-1">
+          <div className="-mx-1 max-h-[58dvh] space-y-1 overflow-y-auto px-1">
             {items.length === 0 && <p className="py-10 text-center text-sm text-muted-foreground">{empty}</p>}
             {items.map((it) => {
               const inner = (

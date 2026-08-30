@@ -99,9 +99,11 @@ function StepEditor({ kind, template, capabilities, appUsers, employees }: {
           <div className="flex items-center gap-2">
             <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">{i + 1}</span>
             <input value={s.label} onChange={(e) => update(i, { label: e.target.value })} placeholder="ชื่อขั้น เช่น ผู้บังคับบัญชา" className={inputCls()} />
-            <button type="button" onClick={() => moveStep(i, -1)} disabled={i === 0} aria-label="เลื่อนขึ้น" className="text-muted-foreground hover:text-foreground disabled:opacity-30"><ArrowUp className="h-4 w-4" /></button>
-            <button type="button" onClick={() => moveStep(i, 1)} disabled={i === steps.length - 1} aria-label="เลื่อนลง" className="text-muted-foreground hover:text-foreground disabled:opacity-30"><ArrowDown className="h-4 w-4" /></button>
-            <button type="button" onClick={() => removeStep(i)} aria-label="ลบขั้นนี้" className="text-muted-foreground hover:text-destructive"><Trash2 className="h-4 w-4" /></button>
+            {/* ปุ่มไอคอนล้วน 3 ตัวนี้เดิมกดโดนแค่ ~17px บนมือถือ (เท่าขนาดไอคอน) — ขยายพื้นที่แตะเป็น 44px
+                เฉพาะจอเล็กตาม DESIGN.md §6 ส่วน sm: ขึ้นไปคืนค่าเดิม (auto) เดสก์ท็อปหน้าตาไม่เปลี่ยน */}
+            <button type="button" onClick={() => moveStep(i, -1)} disabled={i === 0} aria-label="เลื่อนขึ้น" className="inline-flex h-11 w-11 shrink-0 touch-manipulation items-center justify-center text-muted-foreground hover:text-foreground disabled:opacity-30 sm:h-auto sm:w-auto"><ArrowUp className="h-4 w-4" /></button>
+            <button type="button" onClick={() => moveStep(i, 1)} disabled={i === steps.length - 1} aria-label="เลื่อนลง" className="inline-flex h-11 w-11 shrink-0 touch-manipulation items-center justify-center text-muted-foreground hover:text-foreground disabled:opacity-30 sm:h-auto sm:w-auto"><ArrowDown className="h-4 w-4" /></button>
+            <button type="button" onClick={() => removeStep(i)} aria-label="ลบขั้นนี้" className="inline-flex h-11 w-11 shrink-0 touch-manipulation items-center justify-center text-muted-foreground hover:text-destructive sm:h-auto sm:w-auto"><Trash2 className="h-4 w-4" /></button>
           </div>
 
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -446,13 +448,21 @@ export function AccessApprovalClient({ templates, systemOptions, taskTemplates, 
 
   return (
     <div className="space-y-5">
-      <div className="flex gap-2 border-b border-border pb-2">
+      {/* 6 แท็บรวมกันกว้างเกินจอ 412px — "ผูกบัญชี LINE"/"แบบฟอร์ม PDF" ล้นขอบขวา 57/150px แล้วโดน
+          overflow-x-hidden ของ (main)/layout.tsx ตัดทิ้ง กดเข้า 2 แท็บท้ายไม่ได้เลยบนมือถือ
+          (ผู้ใช้แจ้ง 2569-08-30) — ทำเป็นแถบเลื่อนแนวนอนแบบเดียวกับ PageSubnav แทนการตกบรรทัด
+          (tabIndex+scroll-fade-x: เลื่อนได้ต้องกดคีย์บอร์ดได้ตาม axe scrollable-region-focusable
+          และต้องมีคำใบ้ว่ายังมีแท็บต่อ) จอกว้างพอยังเรียงแถวเดียวเหมือนเดิมทุกพิกเซล */}
+      <div
+        className="flex max-w-full items-center gap-2 overflow-x-auto border-b border-border pb-2 scroll-fade-x"
+        tabIndex={0}
+      >
         {TABS.map((t) => {
           const Icon = t.icon;
           return (
             <button
               key={t.key} type="button" onClick={() => setTab(t.key)}
-              className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${tab === t.key ? "bg-primary/10 text-primary" : "text-muted-foreground hover:text-foreground"}`}
+              className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${tab === t.key ? "bg-primary/10 text-primary" : "text-muted-foreground hover:text-foreground"}`}
             >
               <Icon className="h-4 w-4" /> {t.label}
             </button>

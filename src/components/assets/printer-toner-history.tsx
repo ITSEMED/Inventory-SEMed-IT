@@ -175,7 +175,10 @@ export function PrinterTonerHistory({
                 </p>
                 {h.notes && <p className="text-xs text-muted-foreground">หมายเหตุ: {h.notes}</p>}
               </div>
-              <button disabled={pending} onClick={() => remove(h.id)} title="ลบประวัตินี้"
+              {/* type="button" ห้ามตกหล่น — ปุ่มลบที่ไม่ระบุ type คือ submit ตามสเปก HTML ถ้าวันหนึ่ง
+                  ถูกย้ายเข้าไปในฟอร์มเพิ่มประวัติข้างล่าง จะทั้งลบและบันทึกฟอร์มพร้อมกันในคลิกเดียว
+                  (บั๊กจริงแบบเดียวกันเคยสร้างใบซ่อมผิดเครื่องมาแล้วที่ open-repair-dialog.tsx) */}
+              <button type="button" disabled={pending} onClick={() => remove(h.id)} title="ลบประวัตินี้"
                 className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive disabled:opacity-50">
                 <Trash2 className="h-3.5 w-3.5" />
               </button>

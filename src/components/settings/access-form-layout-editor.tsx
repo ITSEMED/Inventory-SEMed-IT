@@ -259,7 +259,7 @@ function AccessFormLayoutEditor({ formCode, formLabel, onDirtyChange }: { formCo
       >
         {/* กรอบนี้เท่านั้นที่ scroll ตอนซูมเข้า — เดิมผู้ใช้ต้องซูมทั้งหน้าเบราว์เซอร์ทำให้แผงคุณสมบัติ/
             ปุ่มต่างๆ ข้างๆ ใหญ่ตามไปด้วยจนวางตำแหน่งไม่ถนัด (2569-08-26) */}
-        <div className="max-h-[75vh] max-w-full overflow-auto rounded-lg border border-border">
+        <div className="max-h-[75dvh] max-w-full overflow-auto rounded-lg border border-border">
           <div
             ref={canvasRef}
             className="relative shrink-0 bg-card shadow-sm"

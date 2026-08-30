@@ -602,6 +602,54 @@ test("คู่สีที่เป็นตัวหนังสือบน�
   assert.deepEqual(bad, [], "คู่สีต่อไปนี้ตกเกณฑ์ WCAG AA (4.5:1):\n  " + bad.join("\n  "));
 });
 
+/**
+ * ไฟล์ที่ยกเว้นจากกฎ "<button> ในไฟล์ที่มี <form> ต้องระบุ type" — ตอนนี้ว่าง เพราะกวาดครบแล้ว
+ * (ส.ค. 2569) ห้ามใส่ชื่อไฟล์ใหม่เข้ามาพักโดยไม่มีเหตุผลกำกับ: ถ้าปุ่มนั้นเป็นปุ่ม submit จริง
+ * ให้เขียน type="submit" ตรง ๆ ไปเลย เทสต์ก็ผ่านเองโดยไม่ต้องยกเว้น
+ */
+const BUTTON_TYPE_PENDING = new Set<string>([]);
+
+test("<button> ดิบในไฟล์ที่มี <form> ต้องระบุ type เสมอ (บั๊กจริง ส.ค. 2569: ปุ่ม \"เปลี่ยน\" ใน open-repair-dialog เปิดใบซ่อมผิดเครื่อง)", () => {
+  // ตามสเปก HTML <button> ที่ไม่ระบุ type คือ type="submit" — ปุ่มธรรมดาที่บังเอิญอยู่ในฟอร์ม
+  // จึง submit ฟอร์มไปด้วยในคลิกเดียว โดย handler ของ onSubmit ยัง closure ค่า state "ก่อนกด" อยู่
+  // เจอจริง: ปุ่ม "เปลี่ยน" (ล้างอุปกรณ์ที่เลือก) ใน open-repair-dialog.tsx ทำให้ระบบสร้างใบซ่อม
+  // ผูกกับเครื่องที่ผู้ใช้กำลังจะทิ้งทันที — เป็นข้อมูลจริงในฐานข้อมูล ไม่ใช่แค่ UI เพี้ยน
+  //
+  // ⚠️ ข้อจำกัดของเทสต์นี้ (อ่านก่อนจะด่าว่ามันหลอน): regex พิสูจน์ "อยู่ในฟอร์มจริงไหม" ไม่ได้
+  // ไฟล์เดียวอาจมีหลาย component และ <form> อยู่คนละตัวกับปุ่ม เทสต์จึงตรวจแบบ "ทั้งไฟล์" —
+  // เข้มเกินจริงบ้าง (false positive) แต่ไม่มี false negative ในไฟล์ที่มีฟอร์ม และการเติม
+  // type="button" ให้ปุ่มที่ไม่ได้อยู่ในฟอร์มก็ไม่เสียหายอะไร ได้ความชัดเจนเพิ่มด้วยซ้ำ
+  // (ตรวจเฉพาะ <button> ดิบ — <Button> จาก ui/button.tsx ส่ง type ผ่าน props ได้ ไม่ได้อยู่ในขอบเขตนี้)
+  const bad: string[] = [];
+  for (const f of FILES) {
+    if (!f.endsWith(".tsx")) continue;
+    if (BUTTON_TYPE_PENDING.has(f)) continue;
+    const src = code(f); // ตัดคอมเมนต์ออกแล้ว — ตัวอย่าง <button> ในคอมเมนต์ไม่นับเป็นการละเมิด
+    if (!/<form\b/.test(src)) continue;
+    const re = /<button(?=[\s>])/g;
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(src))) {
+      // อ่านแท็กเปิดให้จบ: ข้าม ">" ที่อยู่ในวงเล็บปีกกา (arrow function / template literal) ไปก่อน
+      let depth = 0;
+      let i = m.index + "<button".length;
+      for (; i < src.length; i++) {
+        const c = src[i];
+        if (c === "{") depth++;
+        else if (c === "}") depth--;
+        else if (c === ">" && depth === 0) break;
+      }
+      if (i >= src.length) continue; // อ่านแท็กไม่จบ (ไฟล์เพี้ยน) — ปล่อยผ่าน ดีกว่าเตือนมั่ว
+      if (/\stype\s*=/.test(src.slice(m.index, i + 1))) continue;
+      bad.push(`${f}:${src.slice(0, m.index).split("\n").length}`);
+    }
+  }
+  assert.deepEqual(bad, [],
+    "เติม type=\"button\" (หรือ type=\"submit\" ถ้าตั้งใจให้ส่งฟอร์มจริง) ที่ <button> เหล่านี้ — " +
+    "เลขบรรทัดอ้างอิงจากซอร์สที่ตัดคอมเมนต์ออกแล้ว อาจคลาดเคลื่อนจากไฟล์จริงเล็กน้อย " +
+    "ถ้าตรวจแล้วว่าปุ่มไม่ได้อยู่ในฟอร์มจริงและมีเหตุผลไม่เติม ให้ใส่ชื่อไฟล์ใน BUTTON_TYPE_PENDING พร้อมคอมเมนต์:\n  " +
+    bad.join("\n  "));
+});
+
 test("ห้าม export ตัวนับ login failure — client โกหกได้ว่า 'ล็อกอินพลาด' แล้วล็อกคนอื่นออกจากระบบ", () => {
   // ช่องโหว่จริง: recordLoginFailure เคย export จากไฟล์ "use server" = เป็น RPC endpoint
   // ใครรู้อีเมลพนักงานยิง 8 ครั้งก็ล็อกคนนั้นออก 15 นาทีได้ (checkLoginGuard นับตาม byEmail)

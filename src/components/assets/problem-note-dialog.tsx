@@ -107,6 +107,7 @@ export function ProblemNotesCard({ assetId, assetIdStr, notes }: { assetId: numb
                 </div>
                 {n.kind === "problem" && (
                   <button
+                    type="button"
                     onClick={() => toggleResolved(n.id, !n.resolved)}
                     disabled={pending}
                     className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-2xs font-medium transition-colors ${

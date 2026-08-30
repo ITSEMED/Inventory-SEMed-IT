@@ -237,7 +237,9 @@ export function AssetForm({
           {isLegacyLocation && <option value={value.location}>{value.location} (ค่าเดิม — ไม่อยู่ในลิสต์ปัจจุบัน)</option>}
           {branchLocations.map((bl) => <option key={bl.id} value={bl.label}>{bl.label}</option>)}
         </Select>
-        {!value.siteId && <p className="text-2xs text-muted-foreground">เลือกสาขาก่อนถึงจะเลือกสถานที่ได้</p>}
+        {/* [overflow-wrap:anywhere] — ข้อความไทยไม่มีช่องว่างระหว่างคำ จึงไม่มีจุดตัดบรรทัดตามธรรมชาติ
+            min-content ของมันคือความยาวทั้งประโยค ล้นออกนอกคอลัมน์ในกริดแคบ ๆ ได้ (ผู้ใช้แจ้ง 2569-08-30) */}
+        {!value.siteId && <p className="text-2xs text-muted-foreground [overflow-wrap:anywhere]">เลือกสาขาก่อนถึงจะเลือกสถานที่ได้</p>}
       </div>
     ) },
     { key: "dateAdded", defaultLabel: "วันที่เพิ่ม", gate: true, node: (l) => field(l, "dateAdded", "date") },
@@ -275,7 +277,7 @@ export function AssetForm({
 
   return (
     <>
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {mode === "add" && (
           <div className="grid gap-1.5">
             <Label>Asset ID *</Label>
@@ -306,8 +308,8 @@ export function AssetForm({
 
       {isComputer && (
         <>
-          <div className="mt-1 grid grid-cols-2 gap-3 border-t border-border pt-3">
-            <p className="col-span-2 text-xs font-semibold text-muted-foreground">สเปคเครื่อง</p>
+          <div className="mt-1 grid grid-cols-1 gap-3 sm:grid-cols-2 border-t border-border pt-3">
+            <p className="col-span-full text-xs font-semibold text-muted-foreground">สเปคเครื่อง</p>
             <div className="grid gap-1.5">
               <Label>ชนิด (PC/Notebook/...)</Label>
               <Select value={value.deviceType ?? ""} onChange={(e) => set("deviceType", e.target.value)}>
@@ -334,14 +336,14 @@ export function AssetForm({
                 {value.osLicenseType && !OS_LICENSE.some((o) => o.v === value.osLicenseType) && <option value={value.osLicenseType}>{value.osLicenseType}</option>}
               </Select>
             </div>
-            <div className="col-span-2 flex items-center gap-2">
+            <div className="col-span-full flex items-center gap-2">
               <input id="edr" type="checkbox" checked={!!value.edrInstalled} onChange={(e) => set("edrInstalled", e.target.checked)} />
               <Label>ติดตั้ง EDR แล้ว</Label>
             </div>
           </div>
 
-          <div className="mt-1 grid grid-cols-2 gap-3 border-t border-border pt-3">
-            <p className="col-span-2 text-xs font-semibold text-muted-foreground">
+          <div className="mt-1 grid grid-cols-1 gap-3 sm:grid-cols-2 border-t border-border pt-3">
+            <p className="col-span-full text-xs font-semibold text-muted-foreground">
               ลิขสิทธิ์ / รหัสเข้าถึง <span className="font-normal text-muted-foreground">(เข้ารหัสในฐานข้อมูล)</span>
             </p>
             {secretField("Windows Product Key", "osProductKey", secretFlags?.hasOsProductKey)}
@@ -356,8 +358,8 @@ export function AssetForm({
       )}
 
       {isMobile && (
-        <div className="mt-1 grid grid-cols-2 gap-3 border-t border-border pt-3">
-          <p className="col-span-2 text-xs font-semibold text-muted-foreground">ซิม / เบอร์</p>
+        <div className="mt-1 grid grid-cols-1 gap-3 sm:grid-cols-2 border-t border-border pt-3">
+          <p className="col-span-full text-xs font-semibold text-muted-foreground">ซิม / เบอร์</p>
           {field("หมายเลข (NO)", "numberLabel")}
           {field("เบอร์โทรศัพท์", "phoneNumber")}
           {field("IMEI", "imei")}
@@ -375,8 +377,8 @@ export function AssetForm({
       )}
 
       {hasNetSection && (
-        <div className="mt-1 grid grid-cols-2 gap-3 border-t border-border pt-3">
-          <p className="col-span-2 text-xs font-semibold text-muted-foreground">เครือข่าย</p>
+        <div className="mt-1 grid grid-cols-1 gap-3 sm:grid-cols-2 border-t border-border pt-3">
+          <p className="col-span-full text-xs font-semibold text-muted-foreground">เครือข่าย</p>
           {categoryCode === "10" && field("Label (เช่น ประตูที่ติดตั้ง)", "label")}
           {showIp && field("IP Address", "ipAddress")}
           {showIp && field("MAC Address", "macAddress")}
@@ -402,8 +404,8 @@ export function AssetForm({
       )}
 
       {isRouter && (
-        <div className="mt-1 grid grid-cols-2 gap-3 border-t border-border pt-3">
-          <p className="col-span-2 text-xs font-semibold text-muted-foreground">อินเทอร์เน็ต / ISP (สำหรับ Router)</p>
+        <div className="mt-1 grid grid-cols-1 gap-3 sm:grid-cols-2 border-t border-border pt-3">
+          <p className="col-span-full text-xs font-semibold text-muted-foreground">อินเทอร์เน็ต / ISP (สำหรับ Router)</p>
           {field("Public IP", "publicIp")}
           {field("DHCP Range", "dhcpRange")}
           {combo("ผู้ให้บริการ (ค่าย)", "ispProvider", opts.ispProviders)}
@@ -417,8 +419,8 @@ export function AssetForm({
       )}
 
       {categoryCode === "14" && (
-        <div className="mt-1 grid grid-cols-2 gap-3 border-t border-border pt-3">
-          <p className="col-span-2 text-xs font-semibold text-muted-foreground">เครื่องพิมพ์</p>
+        <div className="mt-1 grid grid-cols-1 gap-3 sm:grid-cols-2 border-t border-border pt-3">
+          <p className="col-span-full text-xs font-semibold text-muted-foreground">เครื่องพิมพ์</p>
           {field("รุ่นตลับหมึกที่ใช้อยู่", "tonerCartridges")}
         </div>
       )}
@@ -429,8 +431,8 @@ export function AssetForm({
       </div>
 
       {customFields && customFields.length > 0 && (
-        <div className="mt-1 grid grid-cols-2 gap-3 border-t border-border pt-3">
-          <p className="col-span-2 text-xs font-semibold text-muted-foreground">ข้อมูลเพิ่มเติม</p>
+        <div className="mt-1 grid grid-cols-1 gap-3 sm:grid-cols-2 border-t border-border pt-3">
+          <p className="col-span-full text-xs font-semibold text-muted-foreground">ข้อมูลเพิ่มเติม</p>
           {customFields.map((cf) => {
             const v = value.customData?.[cf.key] ?? "";
             const setV = (nv: string) => set("customData", { ...value.customData, [cf.key]: nv });

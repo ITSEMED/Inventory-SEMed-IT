@@ -85,7 +85,7 @@ export function ReportDefectDialog({ categories }: { categories: Category[] }) {
         <AlertTriangle className="h-3.5 w-3.5" /> แจ้งอุปกรณ์ชำรุด / สูญหาย
       </Button>
       <Dialog open={open} onOpenChange={(o) => { if (!pending) guardClose(o, (v) => { setOpen(v); if (!v) reset(); }); }}>
-        <DialogContent className="max-h-[85vh] overflow-y-auto">
+        <DialogContent className="max-h-[85dvh] overflow-y-auto">
           <DialogHeader><DialogTitle>แจ้งอุปกรณ์ชำรุด / สูญหาย</DialogTitle></DialogHeader>
           <form onSubmit={submit} className="contents">
           <div className="grid gap-3">

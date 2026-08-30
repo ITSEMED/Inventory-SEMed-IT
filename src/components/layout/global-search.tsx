@@ -69,7 +69,7 @@ function ResultList({
   onPick: (h: SearchHit) => void; onHover: (i: number) => void;
 }) {
   return (
-    <div role="listbox" id={listId} aria-label="ผลการค้นหา" className="max-h-[60vh] overflow-y-auto">
+    <div role="listbox" id={listId} aria-label="ผลการค้นหา" className="max-h-[60dvh] overflow-y-auto">
       {group(hits).map((g) => {
         const Icon = TYPE_META[g.type].icon;
         return (

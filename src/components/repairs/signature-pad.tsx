@@ -148,7 +148,10 @@ function strokesToDataUrl(strokes: Stroke[], width = 1000, height = 400): string
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
   ctx.strokeStyle = INK;
-  ctx.lineWidth = strokeWidthFor(width, height);
+  // ขั้นต่ำ 6px (ไม่ใช่ 3.2 ที่ strokeWidthFor คืนให้ที่ 1000×400) — ภาพนี้ถูกย่อไปโชว์ในกล่องพรีวิว
+  // กว้างราว 112px ด้วย object-contain เส้น 3.2px จึงเหลือ ~0.36 CSS px คือจางจนแทบมองไม่เห็น
+  // (ส่วนหนึ่งของอาการ "เซ็นแล้วลายเซ็นหาย" ที่ผู้ใช้แจ้ง 2569-08-30 — อีกส่วนคือพื้นหลังการ์ดสีเข้ม)
+  ctx.lineWidth = Math.max(6, strokeWidthFor(width, height));
   for (const stroke of strokes) {
     if (stroke.length === 0) continue;
     ctx.beginPath();
@@ -219,6 +222,17 @@ export function SignaturePad({ onSave, className }: SignaturePadProps) {
 
   const actions = (
     <div className="flex flex-wrap items-center gap-2">
+      {/* ย้ายมาจากมุมขวาบนของกรอบวาด (absolute ทับ canvas) — เดิมกินพื้นที่ราวหนึ่งในสี่ของกรอบสูง
+          160px มุมขวาบน ซึ่งเป็นจุดที่คนถนัดขวาเริ่มลากเส้นลายเซ็นพอดี นิ้วจึงไปโดนปุ่มแทนวาดเส้น
+          (พบตอนรีวิวมือถือ 2569-08-30) ย้ายมาไว้แถวปุ่มด้านล่างแทน ไม่ทับพื้นที่วาดอีกต่อไป */}
+      <button
+        type="button"
+        onClick={() => setFullscreen(true)}
+        className="flex min-h-[44px] sm:min-h-[36px] touch-manipulation items-center gap-1.5 rounded-xl border border-border bg-background/60 px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+      >
+        <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
+        เซ็นเต็มจอ
+      </button>
       <button
         type="button"
         onClick={undo}
@@ -258,14 +272,6 @@ export function SignaturePad({ onSave, className }: SignaturePadProps) {
             เซ็นชื่อในกรอบนี้ หรือกด “เซ็นเต็มจอ” เพื่อให้พื้นที่กว้างขึ้น
           </p>
         )}
-        <button
-          type="button"
-          onClick={() => setFullscreen(true)}
-          className="absolute right-2 top-2 flex min-h-[44px] sm:min-h-[36px] touch-manipulation items-center gap-1.5 rounded-xl border border-slate-300 bg-white/90 px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-sm transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-        >
-          <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
-          เซ็นเต็มจอ
-        </button>
       </div>
       {actions}
 

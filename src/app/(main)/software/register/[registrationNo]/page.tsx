@@ -112,9 +112,12 @@ export default async function SoftwareRegisterEntryPage({ params }: { params: Pr
 
   return (
     <PageShell title={entry.name} subtitle={entry.registrationNo}>
-      <div className="flex items-center justify-between">
+      {/* flex-wrap + gap ทั้งสองชั้น — ปุ่มทุกตัวเป็น whitespace-nowrap จึงหดไม่ได้เลย ถ้าไม่ให้ขึ้น
+          บรรทัดใหม่ แถวจะยื่นเกินคอลัมน์แล้วโดน overflow-x-hidden ของ (main)/layout ตัดหายเงียบ ๆ
+          ปุ่ม "แก้ไขรายการ" จึงกดไม่ได้เลยบนมือถือ (ผู้ใช้แจ้ง 2569-08-30) */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <BackLink href="/software/register" label="กลับทะเบียนซอฟต์แวร์" />
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <RegisterSinglePrintButton row={row} />
           <RegisterFormDialog departments={departments} licenses={licenseOptions} licenseTypes={licenseTypes} init={row} trigger="edit" triggerContent="แก้ไขรายการ" />
         </div>

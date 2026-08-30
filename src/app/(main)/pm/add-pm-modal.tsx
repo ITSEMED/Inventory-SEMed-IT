@@ -156,7 +156,7 @@ export function AddPmModal({
       open={open}
       onOpenChange={(v) => { if (!submitting) guardClose(v, applyOpen); }}
     >
-      <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
+      <DialogContent className="max-w-2xl">
         <DialogHeader>
           <DialogTitle>เพิ่มแผน PM</DialogTitle>
           <DialogDescription>กำหนดตารางบำรุงรักษาเชิงป้องกันสำหรับอุปกรณ์</DialogDescription>

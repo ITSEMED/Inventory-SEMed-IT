@@ -24,8 +24,26 @@ AUDIT_BASE_URL=https://<your-deployment>.vercel.app npx tsx audit/run.ts
 จำกัดเฉพาะบางหน้า (ระหว่างไล่แก้ทีละหน้า ไม่ต้องรอสวีปทั้งหมด):
 
 ```
-AUDIT_BASE_URL=https://... npx tsx audit/run.ts --routes=/dashboard,/assets/computers
+MSYS_NO_PATHCONV=1 AUDIT_BASE_URL=https://... npx tsx audit/run.ts --routes=/dashboard,/assets/computers
 ```
+
+> **บน Git Bash / Windows ต้องมี `MSYS_NO_PATHCONV=1` เสมอเวลาส่ง `--routes=`** ไม่งั้น MSYS จะแปลง
+> `/assets/computers` เป็น path ของ Windows (`C:/Program Files/Git/assets/computers`) ให้เงียบ ๆ
+> แล้วตัวกรองจะไม่ match อะไรเลย — สวีปจะขึ้นว่า "ตรวจ 0 หน้า" โดยไม่มี error บอก (เจอจริง 2569-08-30)
+
+## สวีปชั้นที่ 2 — ของที่ต้องกดเปิดก่อน (dialog / dropdown / เมนู / ปฏิทิน)
+
+`run.ts` ไม่เคยกดอะไรเลย จึงมองไม่เห็นบั๊กใน overlay ทั้งหมด (ปฏิทินล้นขอบ, เมนูคอลัมน์เปิดออกนอกจอ,
+dropdown เลื่อนไม่ได้) และข้ามหน้า dynamic route ทิ้งทั้งหมด — ใช้ `interactive.ts` เพิ่ม:
+
+```
+AUDIT_BASE_URL=https://... npx tsx audit/interactive.ts
+```
+
+หา id จริงของหน้า `[param]` มายิงเองจากหน้ารายการ แล้วกดเฉพาะปุ่มใน allowlist (เปิดของมาดูอย่างเดียว)
+วัดขนาดแผงที่เปิดออกมา แล้วกด Escape ปิด — **ไม่กดอะไรข้างในแผงเลย** และมี denylist กันปุ่มที่เปลี่ยน
+ข้อมูล (ลบ/บันทึก/ยืนยัน/อนุมัติ/เบิก/คืน) ผลลัพธ์อยู่ที่ `audit/out/interactive.json`
+อ่านคำเตือนหัวไฟล์ก่อนเพิ่มคำใน allowlist ทุกครั้ง — สคริปต์นี้รันบนข้อมูลจริง
 
 ผลลัพธ์อยู่ที่ `audit/out/report.html` (เปิดในเบราว์เซอร์ได้เลย) + screenshot ทุกหน้าทุกขนาดจอใน
 `audit/out/screenshots/` — ทั้งโฟลเดอร์ `audit/out/` ถูก gitignore ไว้ (เป็นผลลัพธ์การรัน ไม่ใช่โค้ด)

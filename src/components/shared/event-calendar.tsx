@@ -116,6 +116,10 @@ function EventCalendarInner({ events, kindMeta, maxPerDay = 3 }: { events: Calen
   const hiddenKinds = useMemo(() => new Set((params.get("hide") ?? "").split(",").filter(Boolean)), [params]);
   const [expandedDay, setExpandedDay] = useState<number | null>(null);
   const [openEvent, setOpenEvent] = useState<CalendarEvent | null>(null);
+  /* วันที่ถูกกดในตารางเดือนแบบย่อ (จอ < lg) — ช่องกว้าง ~50px ใส่ชื่องานไม่ได้เลย
+     จึงเก็บแค่ "จุด" ไว้ในช่อง แล้วให้กดเปิดรายการของวันนั้นเต็ม ๆ ในกล่องแทน
+     (บน lg ขึ้นไปช่องกว้างพอโชว์ชื่ออยู่แล้ว ปุ่มนี้จึงไม่มีตัวตน — ใช้ expandedDay เหมือนเดิม) */
+  const [daySheet, setDaySheet] = useState<number | null>(null);
   /* จอแคบตั้งต้นเป็น "รายการ" — ตารางเดือนที่ min-w 760px บังคับให้เลื่อนแนวนอน ซึ่งใช้งานไม่ได้จริง
      อ่านครั้งเดียวตอน mount (ไม่ผูก resize) พอสำหรับการเลือกค่าตั้งต้น และผู้ใช้สลับเองได้ตลอด
 
@@ -123,10 +127,18 @@ function EventCalendarInner({ events, kindMeta, maxPerDay = 3 }: { events: Calen
      แต่ฝั่ง client จอแคบได้ "list" → โครง HTML คนละแบบ = hydration mismatch (React error #418)
      เจอจริงบน prod ที่ 768px ทั้ง /repairs/calendar, /loans/calendar, /today/calendar
      ต้องเริ่มด้วยค่าเดียวกับ server ก่อน แล้วค่อยสลับหลัง mount */
-  const [view, setView] = useState<"month" | "list">("month");
+  /* เก็บมุมมองที่ผู้ใช้เลือกเองไว้ใน URL (?view=) — เดิมเก็บใน state ล้วน กดเลือก "รายการ" แล้ว
+     รีเฟรช/กด Back ทีเดียวเด้งกลับเป็นตารางเดือนที่ใช้งานบนมือถือไม่ได้ทุกครั้ง (ผู้ใช้แจ้ง 2569-08-30)
+     ถ้ามีค่าใน URL แล้ว server กับ client จะเรนเดอร์ตรงกันตั้งแต่แรก ไม่ต้องรอ effect สลับให้ด้วย */
+  const urlView = params.get("view");
+  const [view, setView] = useState<"month" | "list">(urlView === "list" || urlView === "month" ? urlView : "month");
   useEffect(() => {
-    if (window.innerWidth < 900) setView("list");
-  }, []);
+    if (!urlView && window.innerWidth < 900) setView("list");
+  }, [urlView]);
+  function changeView(v: "month" | "list") {
+    setView(v);
+    set({ view: v }, "replace");
+  }
   const year = cursor.getFullYear();
   const month = cursor.getMonth();
 
@@ -229,7 +241,7 @@ function EventCalendarInner({ events, kindMeta, maxPerDay = 3 }: { events: Calen
             <button
               key={v}
               type="button"
-              onClick={() => setView(v)}
+              onClick={() => changeView(v)}
               aria-pressed={view === v}
               className={cn(
                 "flex min-h-11 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium transition-colors sm:min-h-0",
@@ -245,11 +257,18 @@ function EventCalendarInner({ events, kindMeta, maxPerDay = 3 }: { events: Calen
       {view === "list" ? (
         <AgendaList agenda={agenda} kindMeta={kindMeta} year={year} month={month} onOpen={setOpenEvent} />
       ) : (
-      <div className="overflow-x-auto scroll-fade-x" tabIndex={0} aria-label="ตารางเดือน — เลื่อนดูวันอื่นได้">
+      /* เลื่อนแนวนอน + เฟดขอบ เปิดเฉพาะ lg ขึ้นไป — ต่ำกว่านั้นตารางย่อให้พอดีจอแล้ว (ดูหมายเหตุ min-w ข้างล่าง)
+         ไม่งั้น scroll-fade-x จะจางคอลัมน์ อา./ส. ทิ้งทั้งที่ไม่มีอะไรให้เลื่อนเลย */
+      <div className="lg:scroll-fade-x lg:overflow-x-auto" tabIndex={0} aria-label="ตารางเดือน — จอกว้างเลื่อนแนวนอนดูวันอื่นได้">
         {/* เส้นแบ่งวันต้องเป็นตารางจริง ไม่ใช่การ์ดลอย ๆ ที่มี gap คั่น
             ของเดิมใช้ gap-2 + border-border/60 จาง ๆ ทำให้กวาดสายตาหาขอบเขตของแต่ละวันไม่เจอ
-            เทคนิค: กรอบซ้าย-บนอยู่ที่ตัวตาราง ส่วนแต่ละช่องวาดขวา-ล่าง → ได้เส้นเดียวทุกจุด ไม่ซ้อนกัน */}
-        <div className="min-w-[760px] overflow-hidden rounded-xl border-l border-t border-border">
+            เทคนิค: กรอบซ้าย-บนอยู่ที่ตัวตาราง ส่วนแต่ละช่องวาดขวา-ล่าง → ได้เส้นเดียวทุกจุด ไม่ซ้อนกัน
+
+            min-w 760px ย้ายไปอยู่ใต้ lg: — เดิมบังคับทุกจอ ทำให้ที่ 412px เห็นแค่ ~3 จาก 7 คอลัมน์
+            ต้องเลื่อนซ้ายขวาถึงจะรู้ว่าวันนี้อยู่ตรงไหนของเดือน ซึ่งทำลายเหตุผลเดียวที่มุมมองเดือนมีอยู่
+            (ผู้ใช้แจ้ง "ปฏิทินนัดก็ดูยาก" 2569-08-30) ต่ำกว่า lg จึงปล่อยให้ 7 คอลัมน์หดพอดีจอ
+            แล้วเปลี่ยนเนื้อในช่องเป็น "เลขวัน + จุดสี" แทนข้อความ (ดูในลูป cells ข้างล่าง) */}
+        <div className="overflow-hidden rounded-xl border-l border-t border-border lg:min-w-[760px]">
           <div className="grid grid-cols-7">
             {WEEKDAYS.map((w, i) => (
               <div
@@ -268,30 +287,71 @@ function EventCalendarInner({ events, kindMeta, maxPerDay = 3 }: { events: Calen
               const weekend = col === 0 || col === 6;
               if (day === null) {
                 // ช่องนอกเดือน — ต้องยังมีเส้น ไม่งั้นตารางขาดมุม แต่พื้นหลังหม่นลงให้รู้ว่าไม่ใช่ของเดือนนี้
-                return <div key={idx} className="min-h-[112px] border-b border-r border-border bg-foreground/[0.025] lg:min-h-[136px]" />;
+                return <div key={idx} className="min-h-[56px] border-b border-r border-border bg-foreground/[0.025] lg:min-h-[136px]" />;
               }
               const items = byDay.get(day) ?? [];
               const isToday = day === today.getDate() && month === today.getMonth() && year === today.getFullYear();
               const isExpanded = expandedDay === day;
               const shown = isExpanded ? items : items.slice(0, maxPerDay);
+              const dayHasOverdue = items.some((e) => eventTiming(e, today) === "overdue");
+              /* ป้ายเสียงสำหรับช่องวันบนมือถือ — จุดสีบอกชนิดงานได้เฉพาะคนที่เห็นสี
+                 จึงต้องอ่านออกเป็นคำครบทั้ง "วันไหน กี่รายการ ชนิดอะไรอย่างละกี่อัน เลยกำหนดไหม" (DESIGN.md §6) */
+              const kindCounts = new Map<string, number>();
+              for (const e of items) kindCounts.set(e.kind, (kindCounts.get(e.kind) ?? 0) + 1);
+              const dayAriaLabel = `${day} ${THAI_MONTHS[month]} — ${items.length} รายการ: `
+                + [...kindCounts].map(([k, n]) => `${kindMeta[k]?.legendLabel ?? k} ${n}`).join(", ")
+                + (dayHasOverdue ? " (มีงานเลยกำหนด)" : "");
+              const dayNumber = (
+                <span className={cn(
+                  "flex h-5 w-5 items-center justify-center rounded-full text-xs",
+                  isToday ? "bg-primary font-semibold text-primary-foreground" : "text-foreground/75"
+                )}>
+                  {day}
+                </span>
+              );
               return (
                 <div
                   key={idx}
                   className={cn(
-                    "min-h-[112px] border-b border-r border-border p-1.5 lg:min-h-[136px]",
+                    // มือถือ 56px (เนื้อที่กดจริง 44px หลังหัก p-1.5) — 112px แบบเดิมทำให้ตารางยาวเกินจอ
+                    // ทั้งที่ช่องไม่มีข้อความให้อ่านแล้ว · lg ขึ้นไปคงเดิมเป๊ะ (136px)
+                    "min-h-[56px] border-b border-r border-border p-1.5 lg:min-h-[136px]",
                     weekend && !isToday && "bg-foreground/[0.015]",
                     // วันนี้เน้นด้วยพื้นหลัง + ขอบใน ไม่ใช่แค่เปลี่ยนสีเส้นซึ่งมองไม่เห็นในตารางที่มีเส้นทุกช่อง
                     isToday && "bg-primary/[0.06] ring-1 ring-inset ring-primary/50",
                   )}
                 >
-                  <p className="mb-1 flex justify-end">
-                    <span className={cn(
-                      "flex h-5 w-5 items-center justify-center rounded-full text-xs",
-                      isToday ? "bg-primary font-semibold text-primary-foreground" : "text-foreground/75"
-                    )}>
-                      {day}
-                    </span>
-                  </p>
+                  {/* ── มือถือ/แท็บเล็ต (< lg): เลขวัน + จุดสี กดทั้งช่องเพื่อเปิดรายการของวันนั้น ──
+                      ช่องกว้าง ~50px ใส่ข้อความไม่ได้เลย แต่ "งานกองอยู่ต้นเดือนหรือปลายเดือน" ยังต้องเห็น
+                      ซึ่งเป็นคำถามที่มุมมองรายการตอบไม่ได้ — วันที่ว่างจึงไม่ทำเป็นปุ่ม (กดแล้วเจอกล่องเปล่าคือทางตัน) */}
+                  <div className="lg:hidden">
+                    {items.length === 0 ? (
+                      <div className="flex min-h-[44px] justify-center pt-0.5">{dayNumber}</div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setDaySheet(day)}
+                        aria-label={dayAriaLabel}
+                        className="flex min-h-[44px] w-full touch-manipulation flex-col items-center gap-1 rounded pt-0.5 transition-colors hover:bg-foreground/[0.06]"
+                      >
+                        {dayNumber}
+                        <span className="flex flex-wrap items-center justify-center gap-0.5" aria-hidden="true">
+                          {items.slice(0, 3).map((e, i) => (
+                            <span key={`${e.key}-${i}`} className={cn("h-1.5 w-1.5 rounded-full", kindMeta[e.kind]?.dotCls ?? "bg-muted-foreground")} />
+                          ))}
+                          {/* เลยกำหนด = ไอคอน ไม่ใช่แค่จุดสีแดง (จุดแดงชนกับสีของ kind ที่อาจแดงอยู่แล้ว) */}
+                          {dayHasOverdue && <AlertTriangle className="h-2.5 w-2.5 shrink-0 text-destructive" />}
+                        </span>
+                        {items.length > 3 && (
+                          <span className="text-2xs leading-none tabular-nums text-muted-foreground" aria-hidden="true">+{items.length - 3}</span>
+                        )}
+                      </button>
+                    )}
+                  </div>
+
+                  {/* ── lg ขึ้นไป: ของเดิมทั้งดุ้น ไม่แตะ ── */}
+                  <div className="hidden lg:block">
+                  <p className="mb-1 flex justify-end">{dayNumber}</p>
                   <div className="space-y-1">
                     {shown.map((e, i) => {
                       const meta = kindMeta[e.kind];
@@ -341,6 +401,7 @@ function EventCalendarInner({ events, kindMeta, maxPerDay = 3 }: { events: Calen
                       </button>
                     )}
                   </div>
+                  </div>
                 </div>
               );
             })}
@@ -349,8 +410,89 @@ function EventCalendarInner({ events, kindMeta, maxPerDay = 3 }: { events: Calen
       </div>
       )}
 
+      {/* กล่องรายการรายวัน — เปิดจากช่องวันในตารางเดือนแบบย่อเท่านั้น
+          กดรายการในนี้แล้วปิดกล่องนี้ก่อนเปิด popup รายละเอียด (ห้ามซ้อน Dialog สองชั้น กับดักโฟกัสจะชนกัน) */}
+      <DayEventsDialog
+        day={daySheet}
+        items={daySheet == null ? [] : byDay.get(daySheet) ?? []}
+        kindMeta={kindMeta}
+        today={today}
+        year={year}
+        month={month}
+        onClose={() => setDaySheet(null)}
+        onOpen={(e) => { setDaySheet(null); setOpenEvent(e); }}
+      />
+
       <EventDetailDialog event={openEvent} kindMeta={kindMeta} today={today} onClose={() => setOpenEvent(null)} />
     </Card>
+  );
+}
+
+/**
+ * รายการงานของ "วันเดียว" — คู่กับตารางเดือนแบบย่อบนจอแคบ
+ * ตารางแบบย่อตอบได้แค่ "วันไหนมีงาน/งานกองตรงไหนของเดือน" ส่วน "งานอะไรบ้าง" ต้องมาอ่านที่นี่
+ * ตั้งใจไม่ใช้ AgendaList ซ้ำ เพราะอันนั้นรับข้อมูลทั้งเดือนที่ผ่าน buildAgenda มาแล้ว (คนละรูปทรงข้อมูล)
+ */
+function DayEventsDialog({
+  day, items, kindMeta, today, year, month, onClose, onOpen,
+}: {
+  day: number | null;
+  items: CalendarEvent[];
+  kindMeta: Record<string, CalendarKindMeta>;
+  today: Date;
+  year: number;
+  month: number;
+  onClose: () => void;
+  onOpen: (e: CalendarEvent) => void;
+}) {
+  if (day == null) return null;
+  return (
+    <Dialog open onOpenChange={(v) => { if (!v) onClose(); }}>
+      <DialogContent className="max-h-[80dvh] max-w-sm overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="text-base">
+            {formatDate(new Date(year, month, day))} · {items.length} รายการ
+          </DialogTitle>
+        </DialogHeader>
+        <ol className="space-y-1">
+          {items.map((e, i) => {
+            const meta = kindMeta[e.kind];
+            const Icon = meta?.icon ? KIND_ICON[meta.icon] : Circle;
+            const tm = TIMING_META[eventTiming(e, today)];
+            const TIcon = tm.icon;
+            return (
+              <li key={`${e.key}-${i}`}>
+                <button
+                  type="button"
+                  onClick={() => onOpen(e)}
+                  aria-label={`ดูรายละเอียด ${e.label} (${tm.label})`}
+                  className={cn(
+                    "flex min-h-11 w-full touch-manipulation items-start gap-2 rounded-lg px-2 py-2 text-left text-sm transition-colors hover:bg-foreground/[0.06]",
+                    meta?.cls,
+                  )}
+                >
+                  <Icon className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span className="min-w-0 flex-1">
+                    {/* ชื่อเต็ม ไม่ตัดคำ — เหตุผลเดียวที่กล่องนี้มีอยู่ */}
+                    {e.label}
+                    {/* ชนิดงาน + สถานะเวลาเป็นคำเสมอ เพราะในช่องตารางมีแต่จุดสีให้ดู */}
+                    <span className="mt-0.5 flex flex-wrap items-center gap-2 text-2xs text-muted-foreground">
+                      <span>{meta?.legendLabel ?? e.kind}</span>
+                      <span className={cn("inline-flex items-center gap-1 font-semibold", tm.cls)}>
+                        <TIcon className="h-3 w-3" aria-hidden="true" /> {tm.label}
+                      </span>
+                    </span>
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+        <DialogFooter>
+          <Button variant="ghost" onClick={onClose}>ปิด</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -419,7 +561,7 @@ function EventDetailDialog({
 
   return (
     <Dialog open onOpenChange={(v) => { if (!v) onClose(); }}>
-      <DialogContent className="max-h-[85vh] max-w-md overflow-y-auto">
+      <DialogContent className="max-h-[85dvh] max-w-md overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-start gap-2 text-base">
             <span className={cn("mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border", meta?.cls)}>

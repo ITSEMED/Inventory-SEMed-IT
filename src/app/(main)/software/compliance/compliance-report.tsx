@@ -211,11 +211,15 @@ export function ComplianceReport({
       </div>
 
       {/* Export toolbar */}
-      <div className="flex items-center justify-between gap-2 print:hidden">
+      {/* ทั้งแถวนอกและกลุ่มปุ่มไม่มี flex-wrap เดิม — สวิตช์สี/ประหยัดหมึก + พิมพ์ + CSV + ดาวน์โหลด PDF
+          รวมกันล้นขอบขวาจอ 412px ถึง ~104px แล้วโดน overflow-x-hidden ของ (main)/layout.tsx ตัดทิ้ง
+          กดปุ่มออกรายงานไม่ได้เลยบนมือถือ (ผู้ใช้แจ้ง 2569-08-30) — ปุ่ม <Button> มี whitespace-nowrap
+          หดไม่ได้ ต้องให้ตกบรรทัดอย่างเดียว; จอ ≥640px ยังเป็นแถวเดียวชิดซ้าย-ขวาเหมือนเดิม */}
+      <div className="flex flex-wrap items-center justify-between gap-2 print:hidden">
         <p className="text-sm text-muted-foreground">
           ออกรายงาน ณ วันที่ {printDate}
         </p>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <InkSaverToggle value={inkSaver} onChange={setInkSaver} />
           <Button variant="outline" size="sm" onClick={handlePrintPdf} disabled={pdfLoading}>
             <Printer /> พิมพ์

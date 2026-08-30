@@ -216,9 +216,10 @@ export function LoanCustodyDialog({
                 <div className="flex items-center gap-3 rounded-xl border border-primary/30 bg-primary/5 px-3 py-2">
                   {/* ลายเซ็นเป็น data URL จาก canvas — next/image ทำอะไรกับมันไม่ได้ */}
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={signature} alt="ลายเซ็น" className="h-12 w-28 rounded-lg border border-border bg-card object-contain" />
-                  <span className="flex-1 text-xs text-primary">เซ็นแล้ว</span>
-                  <button type="button" onClick={() => setSignature(null)} className="text-xs text-muted-foreground hover:text-foreground">เซ็นใหม่</button>
+                  {/* .signature-surface ไม่ใช่ bg-card — หมึกสีเข้มบนพื้นโปร่ง วางบนการ์ดโหมดมืดแล้วมองไม่เห็นเลย */}
+                  <img src={signature} alt="ลายเซ็น" className="signature-surface h-12 w-28 shrink-0 rounded-lg border border-border object-contain" />
+                  <span className="min-w-0 flex-1 text-xs text-primary">เซ็นแล้ว</span>
+                  <button type="button" onClick={() => setSignature(null)} className="min-h-[44px] shrink-0 touch-manipulation text-xs text-muted-foreground hover:text-foreground sm:min-h-0">เซ็นใหม่</button>
                 </div>
               ) : (
                 <SignaturePad onSave={setSignature} />

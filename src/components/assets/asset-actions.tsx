@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { ArrowRightLeft, Undo2, PackageCheck, AlertTriangle, RotateCcw, Plus, MoreHorizontal, Paperclip, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import {
   DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem,
 } from "@/components/ui/dropdown-menu";
@@ -65,8 +66,12 @@ export function AssetActions({
    * ~300px อยู่ใน track สุดท้ายของ grid ในมุมมองแถว ซึ่งกว้างไม่พอ ปุ่มจึงล้นออกนอกขอบขวาแล้วโดน
    * `overflow-x-hidden` ที่ (main)/layout.tsx ตัดทิ้ง — วัดจริงบน prod: ล้น 84-235px ทุกหน้าอุปกรณ์
    * ตั้งแต่จอ 1280 ถึง 1920 และไม่มีแถบเลื่อนให้เลื่อนไปกดด้วย (hidden ไม่ใช่ auto)
+   *
+   * `"mobile"` = กระชับเฉพาะจอ <640px แล้วกลับเป็นปุ่มครบชุดที่ `sm:` ขึ้นไป — ใช้ที่หน้า
+   * รายละเอียดอุปกรณ์ ซึ่งจอกว้างมีที่พอสำหรับปุ่มครบชุด แต่จอมือถือไม่มี (ดูคอมเมนต์ที่
+   * `assets/item/[assetId]/page.tsx`)
    */
-  compact?: boolean;
+  compact?: boolean | "mobile";
 }) {
   const [open, setOpen] = useState<null | "issue" | "return" | "receive" | "lost" | "retire">(null);
   const [repairOpen, setRepairOpen] = useState(false);
@@ -215,18 +220,29 @@ export function AssetActions({
   };
 
   const plan = planAssetActions(status, hasUser);
-  const leadKey = compact ? plan.lead : null;
-  const restKeys = compact ? plan.rest : [...(plan.lead ? [plan.lead] : []), ...plan.rest];
   const assetName = assetIdStr ?? assetLabel ?? String(assetId);
   const hasRepairAction = plan.lead === "repair" || plan.rest.includes("repair");
 
-  return (
-    <>
-      {/* flex-wrap — โหมดเต็ม (compact=false) ที่นี่ไม่ได้อยู่ใน grid แคบเหมือนหน้ารายการ (ดูคอมเมนต์
-          compact ด้านบน) แต่บนจอมือถือความกว้างจำกัดกว่าจำนวนปุ่มเต็มชุดอยู่ดี (คืน/โอนให้คนอื่น/
-          ส่งซ่อม/แจ้งชำรุด/สูญหาย) ไม่ wrap แล้วโดน overflow-x-hidden ที่ (main)/layout.tsx ตัดทิ้งเงียบๆ
-          ปุ่มท้ายแถวกดไม่ได้เลยแม้จะยังมองเห็นบางส่วน (ผู้ใช้แจ้ง 2569-08-28 ที่หน้า /assets/item/[id]) */}
-      <div className="flex flex-wrap items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+  /**
+   * แถวปุ่ม 1 แถว — เขียนเป็นฟังก์ชันธรรมดา (ไม่ใช่คอมโพเนนต์ย่อย จะได้ไม่ remount ทุก render)
+   * เพราะโหมด `compact="mobile"` ต้องเรนเดอร์ 2 แถวแล้วสลับกันด้วย CSS
+   *
+   * **เรนเดอร์ซ้ำได้ปลอดภัย** เพราะทุกอย่างที่ซ้ำไม่ได้อยู่นอกฟังก์ชันนี้หมด: state ของฟอร์ม
+   * (useState ชุดเดียว), Dialog ทุกใบ + OpenRepairDialog, และ `<datalist id={receiverListId}>`
+   * ซึ่งเป็น id จริงใน DOM (ซ้ำไม่ได้เด็ดขาด) — ที่นี่มีแต่ปุ่มที่ไม่มี id และเมนู "…" ที่โผล่
+   * เฉพาะแถวโหมดกระชับแถวเดียว ปุ่มของแถวที่ถูกซ่อนเป็น display:none จึงไม่โผล่ให้ screen reader
+   * อ่านซ้ำและกดไม่โดนด้วย
+   */
+  function actionRow(mode: "compact" | "full", className: string) {
+    const isCompact = mode === "compact";
+    const leadKey = isCompact ? plan.lead : null;
+    const restKeys = isCompact ? plan.rest : [...(plan.lead ? [plan.lead] : []), ...plan.rest];
+    return (
+      // flex-wrap — โหมดเต็มที่นี่ไม่ได้อยู่ใน grid แคบเหมือนหน้ารายการ (ดูคอมเมนต์ compact ด้านบน)
+      // แต่บนจอมือถือความกว้างจำกัดกว่าจำนวนปุ่มเต็มชุดอยู่ดี (คืน/โอนให้คนอื่น/ส่งซ่อม/แจ้งชำรุด/
+      // สูญหาย) ไม่ wrap แล้วโดน overflow-x-hidden ที่ (main)/layout.tsx ตัดทิ้งเงียบๆ ปุ่มท้ายแถว
+      // กดไม่ได้เลยแม้จะยังมองเห็นบางส่วน (ผู้ใช้แจ้ง 2569-08-28 ที่หน้า /assets/item/[id])
+      <div className={cn("flex-wrap items-center gap-1.5", className)} onClick={(e) => e.stopPropagation()}>
         {leadKey && (() => {
           const a = META[leadKey];
           return (
@@ -235,7 +251,7 @@ export function AssetActions({
             </Button>
           );
         })()}
-        {compact
+        {isCompact
           ? restKeys.length > 0 && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -288,6 +304,17 @@ export function AssetActions({
             );
           })}
       </div>
+    );
+  }
+
+  return (
+    <>
+      {compact === "mobile" ? (
+        <>
+          {actionRow("compact", "flex sm:hidden")}
+          {actionRow("full", "hidden sm:flex")}
+        </>
+      ) : actionRow(compact ? "compact" : "full", "flex")}
 
       {/* render เฉพาะแถวที่มี action ส่งซ่อมจริง — หน้ารายการมีเป็นร้อยแถว ไม่ต้องแบก dialog ที่กดไม่ได้ */}
       {hasRepairAction && (
@@ -442,7 +469,7 @@ export function AssetActions({
       {/* แจ้งชำรุด — ฟอร์มเดียวกับ report-defect-dialog.tsx (หน้า /defects) เพื่อให้กรอกจากหน้าเครื่องได้ตรง
           ไม่ต้องอ้อมไปค้นหาเครื่องซ้ำอีกรอบ */}
       <Dialog open={open === "retire"} onOpenChange={(o) => { if (!pending) guardClose(o, (v) => setOpen(v ? "retire" : null)); }}>
-        <DialogContent className="max-h-[85vh] overflow-y-auto">
+        <DialogContent className="max-h-[85dvh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-destructive"><AlertTriangle className="h-4 w-4" /> แจ้งอุปกรณ์ชำรุด / ปลดระวาง</DialogTitle>
             <DialogDescription>อุปกรณ์จะเปลี่ยนเป็นสถานะ “ชำรุด” ปลดผู้ใช้งาน และบันทึกในรายงานชำรุด/สูญหาย</DialogDescription>

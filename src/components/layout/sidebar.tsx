@@ -22,12 +22,20 @@ const GROUPS_KEY = "sidebar-collapsed-groups";
 const RAIL_W = "4.5rem";
 const FULL_W = "16rem";
 
-/** ปุ่มลัดล่างจอ (<md) — ทางลัดที่ใช้บ่อยที่สุดโดยไม่ต้องเปิด drawer ทั้งหมดทุกครั้ง */
+/**
+ * ปุ่มลัดล่างจอ (<md) — ทางลัดที่ใช้บ่อยที่สุดโดยไม่ต้องเปิด drawer ทั้งหมดทุกครั้ง
+ *
+ * เดิมช่องแรกคือ "หน้าหลัก" /dashboard ซึ่งเนื้อหาซ้ำกับ "วันนี้" /today เกือบทั้งหมด (ทั้งคู่ดึงจาก
+ * getCachedAlerts() เหมือนกัน) ส่วนคิวจริงที่ช่างมือถือถูกเรียกไปรับงาน (คำร้องแจ้งปัญหา /repairs/requests)
+ * กลับไม่มีทางลัดในแถบล่างเลย ต้องกดแฮมเบอร์เกอร์ → กลุ่ม → ลิงก์ทุกครั้ง (รีวิวมือถือ 2569-08-30)
+ * เปลี่ยนช่องนี้เป็น "คำร้อง" /repairs/requests แทน — /dashboard ยังเข้าได้ปกติผ่าน PINNED_TOP ด้านล่าง
+ * (หัวสุดของ drawer กดถึงได้เสมอโดยไม่ต้องกางกลุ่มไหนก่อน) ไม่ได้ตัดทางเข้าออก แค่ย้ายช่องที่ใช้บ่อยกว่า
+ */
 const BOTTOM_NAV = [
-  { href: "/dashboard", label: "หน้าหลัก", icon: LayoutDashboard },
-  { href: "/scan",      label: "สแกน",     icon: ScanLine },
-  { href: "/today",     label: "วันนี้",    icon: ListTodo },
-  { href: "/repairs",   label: "ซ่อม",      icon: Wrench },
+  { href: "/repairs/requests", label: "คำร้อง",  icon: Inbox },
+  { href: "/scan",             label: "สแกน",    icon: ScanLine },
+  { href: "/today",            label: "วันนี้",   icon: ListTodo },
+  { href: "/repairs",          label: "ซ่อม",     icon: Wrench },
 ];
 
 /** ปักไว้เหนือกลุ่มพับ-กางทั้งหมด — จุดเริ่มต้นที่กดถึงได้เสมอโดยไม่ต้องกางกลุ่มใด ๆ ก่อน */
@@ -251,11 +259,19 @@ export function Sidebar({ role, email, name, jobTitle, photoUrl }: { role?: User
       aria-modal={open ? true : undefined}
       aria-label={open ? "เมนูนำทาง" : undefined}
       tabIndex={-1}
-      className={cn(
-      "no-print fixed left-0 top-0 z-40 flex h-screen w-64 flex-col border-r border-border bg-card transition-transform duration-200 focus:outline-none md:translate-x-0 md:bg-card/70 md:backdrop-blur-xl",
-      rail && "md:w-[4.5rem]",
-      open ? "translate-x-0" : "-translate-x-full"
-    )} style={{ transitionProperty: "transform, width" }}>
+      // h-screen + h-dvh คู่กันเหมือน (main)/layout.tsx — 100vh บน Chrome/Android นับรวมพื้นที่ใต้แถบ URL
+      // ที่มองไม่เห็นด้วย ลิ้นชักจึงสูงเกินจอจริงจนบล็อกท้าย (ตั้งค่า / SEMed IT Services / ProfileMenu ซึ่ง
+      // เป็นทางออกจากระบบทางเดียว) ถูกดันตกขอบล่าง และ <aside> เองไม่ได้เลื่อน (มีแต่ <nav> ข้างในที่
+      // overflow-y-auto) จึงเลื่อนลงไปกดไม่ได้เลย · เบราว์เซอร์เก่าที่ไม่รู้จัก dvh เมิน h-dvh ทิ้ง เหลือ
+      // h-screen ทำงานต่อ · ต่อ "h-dvh" ไว้นอก cn() เพราะ twMerge ถือว่า h-screen/h-dvh เป็นกลุ่มเดียวกัน
+      // แล้วตัดตัวแรกทิ้ง (fallback หาย) — นอก cn() ทั้งสองคลาสอยู่ครบ ให้ CSS ตัดสินกันเองตามลำดับ
+      className={
+        cn(
+          "no-print fixed left-0 top-0 z-40 flex h-screen w-64 flex-col border-r border-border bg-card transition-transform duration-200 focus:outline-none md:translate-x-0 md:bg-card/70 md:backdrop-blur-xl",
+          rail && "md:w-[4.5rem]",
+          open ? "translate-x-0" : "-translate-x-full"
+        ) + " h-dvh"
+      } style={{ transitionProperty: "transform, width" }}>
       {/* Top accent beam */}
       <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-primary/50 to-transparent" />
       {/* Right edge subtle glow */}

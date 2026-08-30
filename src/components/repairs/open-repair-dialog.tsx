@@ -226,7 +226,7 @@ export function OpenRepairDialog({
         </Button>
       )}
       <Dialog open={open} onOpenChange={(o) => { if (!pending) guardClose(o, applyOpen); }}>
-        <DialogContent className="max-h-[85vh] overflow-y-auto">
+        <DialogContent className="max-h-[85dvh] overflow-y-auto">
           <DialogHeader><DialogTitle>เปิดใบงานซ่อม / เคลม / บันทึกช่างเข้าซ่อม</DialogTitle></DialogHeader>
           <form onSubmit={submit} className="contents">
           <div className="grid gap-3">
@@ -277,7 +277,13 @@ export function OpenRepairDialog({
                       </p>
                     )}
                   </div>
-                  <button onClick={() => setPicked(null)} className="shrink-0 text-xs text-muted-foreground hover:text-foreground">เปลี่ยน</button>
+                  {/* type="button" สำคัญมาก — ปุ่มนี้อยู่ใน <form onSubmit={submit}> ถ้าไม่ระบุ type
+                      เบราว์เซอร์ถือเป็น submit: กดแล้ว setPicked(null) ถูกคิวไว้ แต่ submit ยิงในจังหวะ
+                      เดียวกันโดยยังปิดทับ picked ตัวเก่าอยู่ → เปิดใบซ่อมให้ "เครื่องที่กำลังจะเปลี่ยนทิ้ง"
+                      จริง ๆ (ลำดับที่คนทำกันคือ เลือกเครื่อง → พิมพ์อาการ → เพิ่งรู้ว่าเลือกผิด → กดเปลี่ยน
+                      ซึ่งตอนนั้นข้อมูลครบพอให้ผ่าน validation แล้ว) — เจอตอนรีวิวมือถือ 2569-08-30
+                      เพิ่มพื้นที่กดเป็น 44px ด้วย ปุ่มนี้เดิมสูงราว 19px อยู่มุมขวาบนพอดีที่นิ้วโป้งลง */}
+                  <button type="button" onClick={() => setPicked(null)} className="-mr-2 inline-flex min-h-[44px] shrink-0 touch-manipulation items-center px-2 text-xs text-muted-foreground hover:text-foreground sm:mr-0 sm:min-h-0 sm:px-0">เปลี่ยน</button>
                 </div>
                 {/* เตือนก่อนเปิดใบซ่อมทั้งเครื่อง — ถ้าจริงๆ แล้วปัญหามาจากชิ้นส่วนเดียว (SSD/RAM/...) ควรเปิดจาก
                     การ์ด "ชิ้นส่วนคอมพิวเตอร์ (BOM)" ที่หน้าอุปกรณ์แทน เพราะจะได้ผูก S/N เก่า→ใหม่ + ประวัติเคลม

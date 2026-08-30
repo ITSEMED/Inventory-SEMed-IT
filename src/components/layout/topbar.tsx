@@ -17,16 +17,20 @@ export function TopBar({ title, subtitle }: TopBarProps) {
 
       {/* มือถือ: ชื่อหน้าตัดเหลือ "D…" เพราะปุ่มขวากินที่หมด — ให้ชื่อกินพื้นที่ที่เหลือ (flex-1)
           แล้วซ่อนคำบรรยายรอง ปล่อยให้ชื่อขึ้นได้ 2 บรรทัดแทนการตัดทิ้ง */}
-      <div className="min-w-0 flex-1 pl-14 md:pl-0">
+      {/* pl-[3.25rem] (52px) ไม่ใช่ pl-14 (56px) — ปุ่มแฮมเบอร์เกอร์ลอยอยู่ที่ left-2 กว้าง 44px
+          กินจริงแค่ 46px ที่เหลือคือระยะเผื่อ ตัดมาให้ชื่อหน้าอีก 4px */}
+      <div className="min-w-0 flex-1 pl-[3.25rem] md:pl-0">
         <h1 className="text-gradient line-clamp-2 font-manrope text-sm font-semibold leading-tight tracking-tight md:truncate md:text-base md:leading-normal">{title}</h1>
         {subtitle && <p className="hidden truncate text-xs tracking-tight text-muted-foreground md:block">{subtitle}</p>}
       </div>
 
-      <div className="flex shrink-0 items-center gap-2">
+      <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
         <GlobalSearch />
 
-        {/* มือถือ: ปุ่มสี่เหลี่ยม 44px ตามเกณฑ์ touch target · จอใหญ่ค่อยมีข้อความกำกับ */}
-        <Link href="/scan" className="flex h-11 w-11 items-center justify-center gap-1.5 rounded-xl border border-primary/30 bg-gradient-to-r from-primary/20 to-violet/10 text-xs font-medium text-primary transition-all hover:from-primary/30 hover:shadow-[0_0_18px_-6px_hsl(var(--primary)/0.7)] sm:h-8 sm:w-auto sm:px-3" title="สแกนบาร์โค้ด" aria-label="สแกนบาร์โค้ด">
+        {/* มือถือซ่อนปุ่มนี้ (hidden sm:flex) — แถบล่างมีเมนู "สแกน" อยู่แล้ว ปุ่มนี้จึงซ้ำซ้อน แต่กิน
+            พื้นที่ 44+8px จากชื่อหน้าซึ่งเหลือแค่ ~124px จนหัวเรื่องยาว ๆ ถูกตัดเป็น 2 บรรทัดแล้วยัง
+            ต่อท้ายด้วย … (ผู้ใช้แจ้ง 2569-08-30) · จอใหญ่ค่อยมีข้อความกำกับ */}
+        <Link href="/scan" className="hidden h-11 w-11 items-center justify-center gap-1.5 rounded-xl border border-primary/30 bg-gradient-to-r from-primary/20 to-violet/10 text-xs font-medium text-primary transition-all hover:from-primary/30 hover:shadow-[0_0_18px_-6px_hsl(var(--primary)/0.7)] sm:flex sm:h-8 sm:w-auto sm:px-3" title="สแกนบาร์โค้ด" aria-label="สแกนบาร์โค้ด">
           <ScanLine className="h-3.5 w-3.5" /> <span className="hidden sm:inline">สแกน</span>
         </Link>
 

@@ -26,8 +26,17 @@ export function usePanelWheel(ref: React.RefObject<HTMLElement | null>, active: 
     if (!active) return;
     const el = ref.current;
     if (!el) return;
-    const stop = (e: WheelEvent) => e.stopPropagation();
+    const stop = (e: Event) => e.stopPropagation();
     el.addEventListener("wheel", stop, { passive: false });
-    return () => el.removeEventListener("wheel", stop);
+    // `touchmove` ด้วย ไม่ใช่แค่ `wheel` — บนมือถือไม่มีลูกกลิ้งเมาส์ ตัวที่ถูกบล็อกคือการปัดนิ้ว
+    // react-remove-scroll ดัก touchmove ที่ document ด้วยกลไกเดียวกันเป๊ะ ผลคือแผงเลือก "ปี" ของ
+    // DatePicker ที่เปิดในกล่อง Dialog ปัดเลื่อนไม่ได้เลย (บั๊กตระกูลเดียวกับ dropdown ร้าน/บริษัท
+    // ที่ผู้ใช้แจ้ง 2569-08-30 — ฝั่ง Combobox แก้ด้วยการเปิด Radix Popover เป็น modal ส่วนตัวนี้
+    // portal เองไม่มี layer ของ Radix ให้พึ่ง จึงต้องหยุด event เองตรงนี้)
+    el.addEventListener("touchmove", stop, { passive: false });
+    return () => {
+      el.removeEventListener("wheel", stop);
+      el.removeEventListener("touchmove", stop);
+    };
   }, [ref, active]);
 }

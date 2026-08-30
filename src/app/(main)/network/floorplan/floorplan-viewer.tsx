@@ -558,7 +558,7 @@ export function FloorPlanViewer({
                   <input value={pickQuery} onChange={(e) => setPickQuery(e.target.value)} placeholder="ค้นหา เลข/ชื่อ/IP..."
                     className="w-full rounded-md border border-border bg-muted/50 py-1.5 pl-8 pr-2 text-xs text-foreground placeholder:text-muted-foreground focus:border-[hsl(var(--rk-hud-accent)/0.6)] focus:outline-none" />
                 </div>
-                <div className="max-h-[52vh] space-y-1 overflow-y-auto pr-1">
+                <div className="max-h-[52dvh] space-y-1 overflow-y-auto pr-1">
                   {filteredPick.map((a) => {
                     const s = styleOf(a.categoryCode);
                     const isPicked = pickAsset?.id === a.id;
@@ -604,7 +604,7 @@ export function FloorPlanViewer({
                 {(focusFloor?.placements.length ?? 0) > 0 && (
                   <div className="rounded-xl border border-border bg-[hsl(var(--rk-hud-bg))] p-3">
                     <p className="mb-2 flex items-center gap-1.5 px-1 text-xs font-semibold text-muted-foreground"><List className="h-3.5 w-3.5 text-[hsl(var(--rk-hud-accent))]" /> อุปกรณ์บนชั้นนี้ ({focusFloor?.placements.length})</p>
-                    <div className="max-h-[40vh] space-y-1 overflow-y-auto pr-1">
+                    <div className="max-h-[40dvh] space-y-1 overflow-y-auto pr-1">
                       {focusFloor?.placements.map((p) => {
                         const s = styleOf(p.asset.categoryCode);
                         const name = nameOf(p);

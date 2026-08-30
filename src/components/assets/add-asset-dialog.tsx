@@ -350,7 +350,7 @@ export function AddAssetDialog({ categoryCode, departments }: { categoryCode: st
         <Plus className="h-3.5 w-3.5" /> เพิ่มอุปกรณ์
       </Button>
       <Dialog open={open} onOpenChange={(o) => { if (!pending) guardClose(o, (v) => { if (!v) cancelDialog(); }); }}>
-        <DialogContent className="max-h-[85vh] max-w-2xl overflow-y-auto">
+        <DialogContent className="max-h-[85dvh] max-w-2xl overflow-y-auto">
           <DialogHeader><DialogTitle>เพิ่มอุปกรณ์ใหม่</DialogTitle></DialogHeader>
           <form onSubmit={(e) => { e.preventDefault(); if (quantity > 1) submitBulk(); else submit("close"); }} className="contents">
 
