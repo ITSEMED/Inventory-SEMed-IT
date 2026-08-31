@@ -607,7 +607,7 @@ const SPARE_PARTS_CATEGORY_CODE = "16";
  * ค่าเริ่มต้นกรองเฉพาะหมวด "อะไหล่" (16) เท่านั้น — ส่ง allCategories:true เพื่อค้นข้ามหมวดทั้งระบบ (ปุ่ม
  * "ค้นหาทุกหมวด" แยกต่างหากใน UI กันเผลอเบิกของนอกหมวดแบบไม่รู้ตัว) */
 export async function searchStockItems(query: string, opts?: { allCategories?: boolean }): Promise<
-  { id: number; name: string; sku: string | null; onHand: number; unit: string; unitPrice: number | null }[]
+  { id: number; name: string; sku: string | null; onHand: number; unit: string; unitPrice: number | null; warrantyEnd: string | null }[]
 > {
   await requireAuth();
   const rows = await prisma.stockItem.findMany({
@@ -626,5 +626,9 @@ export async function searchStockItems(query: string, opts?: { allCategories?: b
     orderBy: { name: "asc" },
     take: 25,
   });
-  return rows.map((r) => ({ id: r.id, name: r.name, sku: r.sku, onHand: r.onHand, unit: r.unit, unitPrice: r.unitPrice != null ? Number(r.unitPrice) : null }));
+  return rows.map((r) => ({
+    id: r.id, name: r.name, sku: r.sku, onHand: r.onHand, unit: r.unit,
+    unitPrice: r.unitPrice != null ? Number(r.unitPrice) : null,
+    warrantyEnd: r.warrantyEnd ? r.warrantyEnd.toISOString().slice(0, 10) : null,
+  }));
 }

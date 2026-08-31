@@ -272,6 +272,9 @@ export async function receiveStock(input: {
   stockItemId: number; quantity: number; documentNo?: string | null; note?: string | null; vendorName?: string | null;
   /** ราคา/หน่วยของครั้งนี้ — ผูกกับ "ครั้งที่ซื้อ" (เก็บประวัติราคา+ร้านต่อรอบ) และอัปเดต StockItem.unitPrice เป็นราคาล่าสุดให้อัตโนมัติ */
   unitPrice?: number | null;
+  /** วันหมดประกันของล็อตที่รับเข้าครั้งนี้ — ไม่บังคับ ผูกกับ "ครั้งที่ซื้อ" เหมือน unitPrice และอัปเดต
+   *  StockItem.warrantyEnd เป็นค่าล่าสุดให้อัตโนมัติ ใช้เติมค่าเริ่มต้นตอนเบิกออก (แปลงเป็น Asset / เข้าใบซ่อม) */
+  warrantyEnd?: string | null;
   /** รายการในคำขอเบิกที่ทำให้เกิดการรับเข้านี้ — ไม่บังคับ (รับเข้าทั่วไปไม่ผูกคำขอ) */
   procurementRequestItemId?: number | null;
 }): Promise<ActionResult> {
@@ -281,6 +284,7 @@ export async function receiveStock(input: {
     documentNo: input.documentNo, note: input.note, vendorId,
     txnType: "receive", delta: Math.abs(input.quantity),
     unitPrice: input.unitPrice ?? null,
+    warrantyEnd: input.warrantyEnd ?? null,
     procurementRequestItemId: input.procurementRequestItemId ?? null,
   });
 }
@@ -591,6 +595,8 @@ async function moveStock(input: {
   employeeId?: number | null; recipientName?: string | null; departmentId?: number | null;
   documentNo?: string | null; txnDate?: string | null; note?: string | null; vendorId?: number | null;
   unitPrice?: number | null;
+  /** วันหมดประกันของล็อตที่รับเข้าครั้งนี้ — มีความหมายเฉพาะตอน txnType="receive" (pattern เดียวกับ unitPrice) */
+  warrantyEnd?: string | null;
   repairTicketId?: number | null;
   /** วันหมดประกันของอะไหล่ล็อตนี้ — มีความหมายเฉพาะตอน repairTicketId ไม่ null */
   partWarrantyEnd?: string | null;
@@ -616,8 +622,13 @@ async function moveStock(input: {
         newOnHand = item.onHand + input.delta;
         await tx.stockItem.update({
           where: { id: item.id },
-          // ราคาล่าสุดที่รับเข้า = ราคาปัจจุบันของสินค้า (ผูกกับครั้งที่ซื้อ ไม่ใช่ค่าคงที่ตายตัว)
-          data: { onHand: newOnHand, ...(input.unitPrice != null ? { unitPrice: input.unitPrice } : {}) },
+          // ราคา/วันหมดประกันล่าสุด = ค่าปัจจุบันของสินค้า (ผูกกับครั้งที่ซื้อ ไม่ใช่ค่าคงที่ตายตัว) — warrantyEnd
+          // อัปเดตเฉพาะตอน receive จริง (คืนของ/return ไม่มีความหมายเรื่องประกัน จึงไม่แตะฟิลด์นี้)
+          data: {
+            onHand: newOnHand,
+            ...(input.unitPrice != null ? { unitPrice: input.unitPrice } : {}),
+            ...(input.txnType === "receive" && input.warrantyEnd != null ? { warrantyEnd: parseDateInput(input.warrantyEnd) } : {}),
+          },
         });
       }
       // ทางที่รับเข้าแบบเร็ว (/today, รับของตามคำขอจัดซื้อ) ไม่ได้ถามราคา → แถวธุรกรรมเคยได้ unitPrice = null
@@ -641,6 +652,7 @@ async function moveStock(input: {
           note: input.note ?? null,
           vendorId: input.vendorId ?? null,
           unitPrice: txnUnitPrice,
+          warrantyEnd: input.txnType === "receive" && input.warrantyEnd ? parseDateInput(input.warrantyEnd) : null,
           repairTicketId: input.repairTicketId ?? null,
           partWarrantyEnd: input.partWarrantyEnd ? parseDateInput(input.partWarrantyEnd) : null,
           procurementRequestItemId: input.procurementRequestItemId ?? null,
