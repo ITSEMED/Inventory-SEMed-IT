@@ -174,6 +174,21 @@ function Get-DeviceUid {
 }
 
 function Get-FirstIPv4 {
+  # Prefer the adapter that actually owns the default route (0.0.0.0/0) - this is the interface the
+  # machine really uses to reach the network/internet, and virtual switch adapters (Hyper-V
+  # "vEthernet (Default Switch)", VMware, WSL NAT, ...) normally do not have a default route, only
+  # the real uplink does. Filtering by adapter name/description is fragile (every vendor names its
+  # virtual adapters differently) - the default route is a much more reliable signal.
+  try {
+    $route = Get-NetRoute -DestinationPrefix "0.0.0.0/0" -AddressFamily IPv4 -ErrorAction Stop |
+      Sort-Object -Property RouteMetric | Select-Object -First 1
+    if ($route) {
+      $ip = Get-NetIPAddress -InterfaceIndex $route.InterfaceIndex -AddressFamily IPv4 -ErrorAction Stop |
+        Where-Object { $_.IPAddress -notlike "127.*" } | Select-Object -First 1 -ExpandProperty IPAddress
+      if ($ip) { return $ip }
+    }
+  } catch {}
+  # Fallback (no default route found - unusual, e.g. isolated/offline network): old best-effort logic.
   try {
     $ip = Get-NetIPAddress -AddressFamily IPv4 -ErrorAction Stop |
       Where-Object { $_.IPAddress -notlike "127.*" -and $_.PrefixOrigin -ne "WellKnown" } |

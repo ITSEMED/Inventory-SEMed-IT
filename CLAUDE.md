@@ -525,6 +525,18 @@ temp ข้อ 1 ที่ลืม bump ตอนแรก + shortcut นี้
 ที่จดทะเบียนไว้แล้ว) จึงเพิ่มฟังก์ชัน `Repair-ScheduledTaskSettings` เรียกจาก dispatcher หลักทุกรอบ (idempotent
 เช็คก่อนเขียนทับ) เพื่อซ่อม task เดิมให้อัตโนมัติที่รอบรันถัดไปหลัง self-update
 
+**7) แก้บั๊ก Agent รายงาน IP ผิด (หยิบ IP ของ virtual adapter แทน IP วงแลนจริง)** — ผู้ใช้เจอเองว่าเครื่องที่
+เปิด Hyper-V ไว้ (มี "vEthernet (Default Switch)") Agent รายงาน IP เป็น `172.30.64.1` (ของ virtual switch)
+แทนที่จะเป็น `192.168.1.72` (ของ Ethernet จริง) — `Get-FirstIPv4` เดิมกรองแค่ loopback (127.x) กับ APIPA
+ออก ไม่ได้กรอง virtual adapter เลย พอ `Get-NetIPAddress` คืนหลาย IP มาไม่เรียงลำดับที่แน่นอน ตัวไหนมาก่อนก็
+หยิบไปเลย แก้โดยเปลี่ยนวิธีเลือกเป็น **หา adapter ที่ถือ default route (0.0.0.0/0) จริง** ก่อนเสมอ (adapter
+เสมือนอย่าง Hyper-V/VMware/WSL ปกติไม่มี default route ของตัวเอง มีแต่ uplink จริงเท่านั้น) — เชื่อถือได้กว่า
+การกรองด้วยชื่อ/คำอธิบาย adapter เพราะแต่ละ virtualization software ตั้งชื่อ adapter ไม่เหมือนกัน มี fallback
+เป็น logic เดิมถ้าหา default route ไม่เจอ (เช่นเครื่องอยู่ในวงแลนแยกไม่มี internet) กระทบทั้ง `ipAddress`
+หลักที่ส่งเข้า heartbeat/full-scan และ `isPrimary` ของ `Get-NetworkAdapters` (ใช้ `Get-FirstIPv4` ตัวเดียวกัน
+เทียบ ค่าแก้จุดเดียวได้ผลทั้งคู่) เครื่องเก่าจะได้ IP ที่ถูกต้องอัตโนมัติหลัง self-update รับโค้ดใหม่ไปแล้วส่ง
+heartbeat/full-scan รอบถัดไป ไม่ต้องทำอะไรเพิ่ม
+
 **ค้างอยู่ ต้องทำต่อก่อนถือว่าจบงาน**:
 - **`npx prisma generate` ติด `EPERM` lock ที่เครื่องนี้มาตลอดทั้งเซสชัน** — น่าจะมาจาก dev server ของอีก
   session ที่เปิดค้างอยู่บน repo เดียวกัน (เช็ค `ListAgents` ก่อนฆ่า process ใดๆ) ต้องปิดตัวที่ล็อกไฟล์ก่อน
