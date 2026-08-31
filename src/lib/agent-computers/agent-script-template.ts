@@ -852,6 +852,26 @@ function Install-FullScanShortcut {
   }
 }
 
+# Machines enrolled before StartWhenAvailable was added to Install-Agent still have their two
+# Scheduled Tasks registered with the old default (StartWhenAvailable=false) - self-update only
+# overwrites the .ps1 file, it does not touch already-registered tasks. Repair them here so a
+# missed 3:00 AM full-scan actually catches up next boot instead of silently waiting for tomorrow.
+# Idempotent - only calls Set-ScheduledTask when the setting is not already correct.
+function Repair-ScheduledTaskSettings {
+  try {
+    foreach ($taskName in @("AgentComputers-Heartbeat", "AgentComputers-FullScan")) {
+      $task = Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
+      if ($task -and -not $task.Settings.StartWhenAvailable) {
+        $fixed = New-ScheduledTaskSettingsSet -StartWhenAvailable
+        Set-ScheduledTask -TaskName $taskName -Settings $fixed | Out-Null
+        Write-AgentLog "repaired StartWhenAvailable on $taskName"
+      }
+    }
+  } catch {
+    Write-AgentLog "Repair-ScheduledTaskSettings failed: $($_.Exception.Message)"
+  }
+}
+
 function Add-UninstallEntry {
   New-Item -Path $UninstallKey -Force | Out-Null
   Set-ItemProperty $UninstallKey -Name DisplayName     -Value "SEMed IT - Agent Computers"
@@ -873,18 +893,24 @@ function Install-Agent {
   if (-not (Test-Path $DataDir)) { New-Item -ItemType Directory -Path $DataDir -Force | Out-Null }
   Copy-Item -Path $PSCommandPath -Destination $ScriptPath -Force
 
+  # StartWhenAvailable: office PCs are routinely off at 3:00 AM - without this, Task Scheduler's
+  # default behavior is to silently skip a missed trigger and wait for the *next* scheduled
+  # occurrence (tomorrow's 3:00 AM, also likely missed) instead of running it once the machine is
+  # next on. With this set, a missed full-scan runs as soon as the machine boots up instead.
+  $taskSettings = New-ScheduledTaskSettingsSet -StartWhenAvailable
+
   $heartbeatArgs = "-NoProfile -ExecutionPolicy Bypass -File ""$ScriptPath"" -Mode heartbeat"
   $actionHeartbeat = New-ScheduledTaskAction -Execute "powershell.exe" -Argument $heartbeatArgs
   # Do NOT pass -RepetitionDuration ([TimeSpan]::MaxValue): it serializes to P99999999DT23H59M59S,
   # which Task Scheduler rejects ("task XML contains a value which is incorrectly formatted or out of range").
   # Omitting it emits no <Duration> element, which the schema defines as "repeat indefinitely".
   $triggerHeartbeat = New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes 20)
-  Register-ScheduledTask -TaskName "AgentComputers-Heartbeat" -Action $actionHeartbeat -Trigger $triggerHeartbeat -User "SYSTEM" -RunLevel Highest -Force | Out-Null
+  Register-ScheduledTask -TaskName "AgentComputers-Heartbeat" -Action $actionHeartbeat -Trigger $triggerHeartbeat -Settings $taskSettings -User "SYSTEM" -RunLevel Highest -Force | Out-Null
 
   $fullScanArgs = "-NoProfile -ExecutionPolicy Bypass -File ""$ScriptPath"" -Mode fullscan"
   $actionFullScan = New-ScheduledTaskAction -Execute "powershell.exe" -Argument $fullScanArgs
   $triggerFullScan = New-ScheduledTaskTrigger -Daily -At "03:00AM"
-  Register-ScheduledTask -TaskName "AgentComputers-FullScan" -Action $actionFullScan -Trigger $triggerFullScan -User "SYSTEM" -RunLevel Highest -Force | Out-Null
+  Register-ScheduledTask -TaskName "AgentComputers-FullScan" -Action $actionFullScan -Trigger $triggerFullScan -Settings $taskSettings -User "SYSTEM" -RunLevel Highest -Force | Out-Null
 
   Add-UninstallEntry
   Install-FullScanShortcut
@@ -938,6 +964,7 @@ try {
   # Machines enrolled before this shortcut existed get it added here on their next run after
   # self-update picks up this code - Install-FullScanShortcut already checks Test-Path itself.
   Install-FullScanShortcut
+  Repair-ScheduledTaskSettings
   if ($Mode -eq "fullscan") {
     Write-VersionFile "fullscan"
     Send-FullScan
