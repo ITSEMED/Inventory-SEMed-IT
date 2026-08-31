@@ -12,7 +12,7 @@ import { cn, formatDateTime, formatDate, formatCurrency } from "@/lib/utils";
 import { searchStockItems } from "@/lib/actions/lookups";
 import { issueStock, deleteStockTransaction } from "@/lib/actions/stock";
 
-type StockOption = { id: number; name: string; sku: string | null; onHand: number; unit: string; unitPrice: number | null };
+type StockOption = { id: number; name: string; sku: string | null; onHand: number; unit: string; unitPrice: number | null; warrantyEnd: string | null };
 export type PendingPart = { stockItemId: number; name: string; unit: string; quantity: number; note: string | null; warrantyEnd: string | null; unitPrice: number | null };
 export type IssuedPart = { id: number; stockItemName: string; quantity: number; unit: string; note: string | null; createdAt: string; warrantyEnd: string | null; unitPrice: number | null };
 
@@ -116,7 +116,8 @@ export function RepairPartsCard(
   const [note, setNote] = useState("");
   const [warrantyEnd, setWarrantyEnd] = useState("");
 
-  function pick(item: StockOption) { setStaged(item); setQty("1"); setNote(""); setWarrantyEnd(""); }
+  // เติมวันหมดประกันล่าสุดที่รับเข้าให้อัตโนมัติ (ยังแก้ไขในช่องได้ตามปกติ) แทนบังคับพิมพ์มือใหม่ทุกครั้ง
+  function pick(item: StockOption) { setStaged(item); setQty("1"); setNote(""); setWarrantyEnd(item.warrantyEnd ?? ""); }
   function cancelStaged() { setStaged(null); setQty("1"); setNote(""); setWarrantyEnd(""); }
 
   function confirmStaged() {
