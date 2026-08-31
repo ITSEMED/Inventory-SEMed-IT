@@ -83,6 +83,11 @@
     "ws": "^8.21.0",
     "xlsx": "^0.18.5"
   },
+  "//overrides": "react-popover ดึง react-focus-scope/react-dismissable-layer เวอร์ชันใหม่กว่าที่ react-dialog ใช้ npm จึงติดตั้งซ้อนเป็นสำเนาที่ 2 ใต้ react-popover/node_modules — ทั้งสองแพ็กเกจเก็บ stack ไว้เป็น module-level singleton (focusScopesStack) สำเนาคนละชุดจึงมองไม่เห็นกัน ผลคือ FocusScope ของ Popover ไม่สามารถ pause ของ Dialog ได้ Dialog เลยดึงโฟกัสกลับตลอด = พิมพ์ใน Combobox ที่อยู่ในกล่อง Dialog ไม่ได้เลย (ผู้ใช้แจ้ง 2569-08-31) บังคับให้เหลือสำเนาเดียว ห้ามลบ override นี้",
+  "overrides": {
+    "@radix-ui/react-focus-scope": "1.1.13",
+    "@radix-ui/react-dismissable-layer": "1.1.16"
+  },
   "devDependencies": {
     "@axe-core/playwright": "^4.12.1",
     "@playwright/test": "^1.62.1",

@@ -101,10 +101,30 @@ export function Combobox({
    */
   // ref วางที่ <div> ครอบ ไม่ใช่ที่ปุ่ม — ปุ่มเป็น RP.Trigger asChild ซึ่ง Radix ต้องใช้ ref ตัวนั้นเอง
   const anchorRef = React.useRef<HTMLDivElement>(null);
+  /**
+   * ตัดสินตั้งแต่ตอน mount ว่าอยู่ใน Dialog ไหม — **ห้ามย้ายไปคำนวณใน onOpenChange**
+   * (ผู้ใช้แจ้ง 2569-08-31: ช่อง "สี/ตัวเลือก" ในกล่องเพิ่ม/แก้ไขรายการสต๊อก พิมพ์ไม่ได้เลย)
+   *
+   * ของเดิมตั้ง `setModal(...)` ในจังหวะเดียวกับ `setOpen(true)` React จึง batch ทั้งคู่เป็นเรนเดอร์เดียว
+   * แต่ Radix เลือก PopoverContentModal vs PopoverContentNonModal จาก `context.modal` ตอนเรนเดอร์นั้น
+   * และ `onOpenAutoFocus` (ที่เราใช้โฟกัสช่องค้นหา) ยิงครั้งเดียวตอน mount ของแผง — แผงจึง mount แบบ
+   * non-modal (`trapFocus: false`) ไปแล้วก่อนที่ modal จะมีผล
+   *
+   * ผลคือ FocusScope ของ Dialog (trapped อยู่) ดึงโฟกัสกลับไปที่ปุ่ม trigger ทันทีทุกครั้ง เพราะแผง
+   * portal ออกไปอยู่นอก DialogContent = "นอกกรง" ในสายตา focus trap → กดแล้วแผงเปิด เลือกจากรายการได้
+   * (pointer-events ถูกแก้ไปแล้วรอบก่อน) แต่ **พิมพ์ไม่ได้เลย** เพราะ input ไม่เคยได้โฟกัสจริง
+   * — ร้ายแรงเป็นพิเศษตอนรายการตัวเลือกยังว่าง เพราะ "พิมพ์เพื่อสร้างใหม่" เป็นทางเดียวที่ใช้ได้
+   *
+   * ตั้งค่าตอน mount แทน = ค่านิ่งก่อนเปิดแผงเสมอ แผงจึง mount เป็น PopoverContentModal ตั้งแต่ครั้งแรก
+   * (trapFocus: true) FocusScope ของแผงเข้าคิวทับของ Dialog ตามกลไก stack ของ Radix เอง โฟกัสจึงอยู่ที่
+   * ช่องค้นหาได้จริง
+   */
   const [modal, setModal] = React.useState(false);
+  React.useEffect(() => {
+    setModal(!!anchorRef.current?.closest('[role="dialog"]'));
+  }, []);
 
   function onOpenChange(next: boolean) {
-    if (next) setModal(!!anchorRef.current?.closest('[role="dialog"]'));
     setOpen(next);
     if (!next) setQuery("");
   }
