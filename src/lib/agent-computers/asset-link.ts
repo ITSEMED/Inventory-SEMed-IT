@@ -269,10 +269,15 @@ export async function syncBomFromAgent(
     serialNo: r.serialNo, brand: r.manufacturer, model: r.partNumber,
     spec: [r.capacityMb ? `${Math.round(r.capacityMb / 1024)}GB` : null, r.speedMhz ? `${r.speedMhz}MHz` : null].filter(Boolean).join(" ") || null,
   }));
-  const diskDrafts: ComponentDraft[] = agent.disks.map((d) => ({
-    serialNo: d.serialNo, brand: null, model: d.model,
-    spec: [d.sizeGb ? `${d.sizeGb}GB` : null, d.interfaceType ?? d.mediaType].filter(Boolean).join(" ") || null,
-  }));
+  // ตัด disk ที่ต่อผ่าน USB ออก (แฟลชไดร์ฟ/external HDD-SSD) - ไม่ใช่ชิ้นส่วนติดตั้งถาวรในเครื่อง แค่เสียบ
+  // ทิ้งไว้ตอนสแกนพอดี ถ้าเอาเข้า BOM ไปจะกลายเป็นชิ้นส่วนค้างถาวร (ระบบไม่ลบอัตโนมัติ - ดูคอมเมนต์ด้านบน)
+  // และไปปนกับยอดรวม "สเปคเครื่อง" (Storage) ให้เพี้ยนด้วย (ดู syncComponentSpec ใน actions/asset-components.ts)
+  const diskDrafts: ComponentDraft[] = agent.disks
+    .filter((d) => d.interfaceType !== "USB")
+    .map((d) => ({
+      serialNo: d.serialNo, brand: null, model: d.model,
+      spec: [d.sizeGb ? `${d.sizeGb}GB` : null, d.interfaceType ?? d.mediaType].filter(Boolean).join(" ") || null,
+    }));
   const gpuDrafts: ComponentDraft[] = agent.gpus.filter((g) => g.name).map((g) => ({ serialNo: null, brand: g.brand, model: g.name, spec: g.name }));
   const cpuDrafts: ComponentDraft[] = agent.cpuModel ? [{ serialNo: null, brand: null, model: agent.cpuModel, spec: agent.cpuModel }] : [];
 
