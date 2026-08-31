@@ -10,7 +10,7 @@ import { StockRowActions } from "@/components/stock/stock-row-actions";
 import { EditStockItem } from "@/components/stock/edit-stock-item";
 import { StockItemImage } from "@/components/stock/stock-item-image";
 import { StockLedger, type LedgerTxn } from "@/components/stock/stock-ledger";
-import { formatCurrency } from "@/lib/utils";
+import { formatCurrency, formatDate } from "@/lib/utils";
 import { getSignedUrl } from "@/lib/media";
 import { getStockBrands, getStockUnits, getStockLocations, getStockVariantLabels } from "@/lib/lookups";
 
@@ -142,6 +142,7 @@ export default async function StockItemPage({ params }: { params: Promise<{ id: 
     approverName: t.approver?.fullName ?? null,
     createdAssetId: t.createdAsset?.assetId ?? null,
     repairTicketNo: t.repairTicket?.ticketNo ?? null,
+    warrantyEnd: t.warrantyEnd,
     partWarrantyEnd: t.partWarrantyEnd,
     documentNo: t.documentNo,
     note: t.note,
@@ -191,6 +192,8 @@ export default async function StockItemPage({ params }: { params: Promise<{ id: 
     { label: "จุดสั่งซื้อ", value: item.reorderLevel > 0 ? `${item.reorderLevel} ${item.unit}` : "ไม่ได้ตั้งไว้" },
     { label: "บาร์โค้ด", value: item.barcode ?? "-" },
   ];
+  // โชว์เฉพาะเมื่อมีค่าจริง — ไม่ใช่ของทุกชิ้นที่มีประกัน ต่างจาก chip อื่นด้านบนที่โชว์ "-" เสมอ
+  if (item.warrantyEnd) specChips.push({ label: "วันหมดประกัน (ล่าสุด)", value: formatDate(item.warrantyEnd) });
 
   // แยกออกมาเป็นตัวแปรเพื่อใช้ซ้ำ 2 จุด (มือถือในคอลัมน์เดียว + เดสก์ท็อปใน rail) — เดิมอยู่แค่ใน
   // <aside className="hidden lg:block"> ทำให้ฟีเจอร์เด่นของรอบนี้ (ดูสีอื่นที่มีในสต็อก) มองไม่เห็น

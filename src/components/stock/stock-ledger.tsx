@@ -23,6 +23,9 @@ export type LedgerTxn = {
   approverName: string | null;
   createdAssetId: string | null;
   repairTicketNo: string | null;
+  /** วันหมดประกันของล็อตที่รับเข้าครั้งนี้ (เฉพาะแถว txnType=receive) */
+  warrantyEnd: string | Date | null;
+  /** วันหมดประกันของอะไหล่ที่เบิกครั้งนี้ (เฉพาะแถว txnType=issue ที่ผูกใบซ่อม) */
   partWarrantyEnd: string | Date | null;
   documentNo: string | null;
   note: string | null;
@@ -127,6 +130,7 @@ export function StockLedger({ transactions }: { transactions: LedgerTxn[] }) {
                   const docSub = [
                     t.txnType === "receive" ? [t.vendorName, t.unitPrice != null ? formatCurrency(t.unitPrice) : null].filter(Boolean).join(" · ") : null,
                     t.note,
+                    (t.warrantyEnd || t.partWarrantyEnd) ? `รับประกันถึง ${formatDate(t.warrantyEnd ?? t.partWarrantyEnd)}` : null,
                   ].filter(Boolean).join(" · ");
                   return (
                     <tr key={t.id} className="hover:bg-foreground/[0.02]">
@@ -166,7 +170,7 @@ export function StockLedger({ transactions }: { transactions: LedgerTxn[] }) {
               const docSub = [
                 t.txnType === "receive" ? [t.vendorName, t.unitPrice != null ? formatCurrency(t.unitPrice) : null].filter(Boolean).join(" · ") : null,
                 t.note,
-                t.partWarrantyEnd ? `รับประกันถึง ${formatDate(t.partWarrantyEnd)}` : null,
+                (t.warrantyEnd || t.partWarrantyEnd) ? `รับประกันถึง ${formatDate(t.warrantyEnd ?? t.partWarrantyEnd)}` : null,
               ].filter(Boolean).join(" · ");
               return (
                 <div key={t.id} className="space-y-1.5 rounded-xl border border-border p-3">

@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Field } from "@/components/ui/field";
 import { Textarea } from "@/components/ui/textarea";
 import { Combobox } from "@/components/ui/combobox";
+import { DatePicker } from "@/components/ui/date-picker";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 import { receiveStock } from "@/lib/actions/stock";
@@ -27,12 +28,13 @@ export function ReceiveStockDialog({ open, onOpenChange, stockItemId, unit, onHa
   const [note, setNote] = useState("");
   const [receiveVendor, setReceiveVendor] = useState("");
   const [receiveUnitPrice, setReceiveUnitPrice] = useState("");
+  const [receiveWarrantyEnd, setReceiveWarrantyEnd] = useState("");
 
   function reset() {
-    setQty(""); setDocumentNo(""); setNote(""); setReceiveVendor(""); setReceiveUnitPrice("");
+    setQty(""); setDocumentNo(""); setNote(""); setReceiveVendor(""); setReceiveUnitPrice(""); setReceiveWarrantyEnd("");
   }
 
-  const isDirty = open && (qty !== "" || documentNo !== "" || note !== "" || receiveVendor !== "" || receiveUnitPrice !== "");
+  const isDirty = open && (qty !== "" || documentNo !== "" || note !== "" || receiveVendor !== "" || receiveUnitPrice !== "" || receiveWarrantyEnd !== "");
   const { confirm, dialog: confirmDialog } = useConfirm();
   const guardClose = useUnsavedChangesGuard(isDirty, confirm);
 
@@ -43,6 +45,7 @@ export function ReceiveStockDialog({ open, onOpenChange, stockItemId, unit, onHa
         stockItemId, quantity: Number(qty), documentNo: documentNo || null, note: note || null,
         vendorName: receiveVendor || null,
         unitPrice: receiveUnitPrice ? Number(receiveUnitPrice) : null,
+        warrantyEnd: receiveWarrantyEnd || null,
       });
       if (res.ok) {
         toast.success("รับของเข้าคลังเรียบร้อย");
@@ -75,6 +78,9 @@ export function ReceiveStockDialog({ open, onOpenChange, stockItemId, unit, onHa
           </div>
           <Field label="ราคา/หน่วย (ไม่บังคับ — เว้นว่างถ้าราคาเท่าเดิม)">
             <Input type="number" min={0} value={receiveUnitPrice} onChange={(e) => setReceiveUnitPrice(e.target.value)} placeholder="เช่น 90" />
+          </Field>
+          <Field label="วันหมดประกัน (ไม่บังคับ)">
+            <DatePicker value={receiveWarrantyEnd} onChange={setReceiveWarrantyEnd} placeholder="วันหมดประกันของล็อตนี้" />
           </Field>
           <Field label="เลขที่เอกสาร">
             <Input value={documentNo} onChange={(e) => setDocumentNo(e.target.value)} />
