@@ -2609,8 +2609,11 @@ model StockItem {
   reorderLevel      Int      @default(0) @map("reorder_level")
   location          String?  @db.VarChar(100)
   siteId            Int?     @map("site_id")
-  unitPrice         Decimal? @map("unit_price") @db.Decimal(12, 2)
-  isActive          Boolean  @default(true) @map("is_active")
+  unitPrice         Decimal?  @map("unit_price") @db.Decimal(12, 2)
+  /// วันหมดประกันล่าสุดที่รับเข้า (pattern เดียวกับ unitPrice) — ใช้เป็นค่าเริ่มต้นตอนเบิกออกเท่านั้น
+  /// ไม่ใช่ per-lot เป๊ะ ถ้ารับเข้าหลายรอบแล้วประกันไม่เท่ากัน ค่านี้จะเป็นของรอบล่าสุดที่กรอกมา
+  warrantyEnd       DateTime? @map("warranty_end") @db.Date
+  isActive          Boolean   @default(true) @map("is_active")
   canConvertToAsset Boolean  @default(false) @map("can_convert_to_asset") // เช่น แฟลชไดร์ฟ — เบิกใช้ในองค์กรได้กลายเป็น Asset
   imageUrl          String?  @map("image_url")
   remark            String?
@@ -2658,6 +2661,9 @@ model StockTransaction {
   /// ราคา/หน่วย ณ ครั้งที่ทำรายการนี้ (เฉพาะ txnType=receive) — ผูกกับ "ครั้งที่ซื้อ" ไม่ใช่กับสินค้า
   /// เพื่อเก็บประวัติราคาที่แท้จริงต่อร้าน/ต่อรอบ ราคาปัจจุบันของ StockItem.unitPrice อัปเดตตามค่าล่าสุดนี้
   unitPrice                Decimal?        @map("unit_price") @db.Decimal(12, 2)
+  /// วันหมดประกันของ "ล็อตที่รับเข้า" ครั้งนี้ (เฉพาะ txnType=receive) — เก็บไว้เป็นประวัติ เหมือน unitPrice
+  /// คนละฟิลด์กับ partWarrantyEnd ด้านล่าง (partWarrantyEnd = ตอนเบิกอะไหล่เข้าใบซ่อม, ฟิลด์นี้ = ตอนรับเข้า)
+  warrantyEnd              DateTime?       @map("warranty_end") @db.Date
   /// อะไหล่ที่เบิกให้ใบซ่อมนี้โดยตรง — ไม่บังคับ (การเบิกทั่วไปไม่ผูกกับใบซ่อม)
   repairTicketId           Int?            @map("repair_ticket_id")
   /// วันหมดประกันของอะไหล่ล็อตนี้ — ไม่บังคับ, มีความหมายเฉพาะตอนเบิกเข้าใบซ่อม (repairTicketId ไม่ null)
