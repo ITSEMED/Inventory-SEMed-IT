@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition, type ReactNode } from "react";
+import { useState, useTransition, useMemo, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { ArrowDownToLine, ArrowUpFromLine, Undo2, SlidersHorizontal, Trash2, EyeOff, MoreVertical, MoreHorizontal } from "lucide-react";
@@ -14,7 +14,7 @@ import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guar
 import { Input } from "@/components/ui/input";
 import { Field } from "@/components/ui/field";
 import { Textarea } from "@/components/ui/textarea";
-import { buildIssuePayload } from "@/components/procurement/issue-asset-extras";
+import { buildIssuePayload, emptyIssueExtras } from "@/components/procurement/issue-asset-extras";
 import { IssueStockForm, EMPTY_ISSUE_FORM, validateIssueForm, type IssueFormValue } from "./issue-stock-form";
 import { ReceiveStockDialog } from "./receive-stock-dialog";
 import { ReturnStockDialog } from "./return-stock-dialog";
@@ -33,6 +33,9 @@ export function StockRowActions({
   sites = [],
   vendorNames = [],
   itemName,
+  /** วันหมดประกันล่าสุดที่รับเข้า (yyyy-mm-dd) — เติมค่าเริ่มต้นให้ช่อง "วันหมดประกัน" ตอนเบิกแปลงเป็น Asset
+   *  แก้ไขในฟอร์มได้ตามปกติ ไม่ใช่ read-only (docs/superpowers/specs/2026-08-31-stock-warranty-tracking-design.md) */
+  warrantyEnd = null,
   variant = "compact",
   extraMenuItems,
 }: {
@@ -46,6 +49,7 @@ export function StockRowActions({
   vendorNames?: string[];
   /** ชื่อรายการ — ใส่เมื่ออยากให้มีเมนู "ลบ" (ต้องเอ่ยชื่อในกล่องยืนยัน ไม่งั้นผู้ใช้ไม่รู้ว่ากำลังลบแถวไหน) */
   itemName?: string;
+  warrantyEnd?: string | null;
   /** compact = แถวปุ่มเล็กในตาราง/แถบล่างมือถือ (ของเดิม) · grid = การ์ดปุ่มใหญ่ 2x2 สำหรับ "การจัดการด่วน" หน้ารายละเอียด */
   variant?: "compact" | "grid";
   /**
@@ -61,12 +65,16 @@ export function StockRowActions({
   const [pending, startTransition] = useTransition();
   const [newOnHand, setNewOnHand] = useState("");
   const [note, setNote] = useState("");
-  // ฟอร์มเบิก (ใช้ร่วมกับ procurement)
-  const [issueForm, setIssueForm] = useState<IssueFormValue>(EMPTY_ISSUE_FORM);
+  // ฟอร์มเบิก (ใช้ร่วมกับ procurement) — เติมวันหมดประกันล่าสุดที่รับเข้าให้ตั้งแต่แรก แทนช่องว่างเปล่าเดิม
+  const emptyIssueForm = useMemo<IssueFormValue>(
+    () => ({ ...EMPTY_ISSUE_FORM, extras: emptyIssueExtras("new", warrantyEnd ?? "") }),
+    [warrantyEnd]
+  );
+  const [issueForm, setIssueForm] = useState<IssueFormValue>(emptyIssueForm);
 
   function reset() {
     setNewOnHand(""); setNote("");
-    setIssueForm(EMPTY_ISSUE_FORM);
+    setIssueForm(emptyIssueForm);
   }
 
   function run(fn: () => Promise<{ ok: boolean; error?: string; createdAssetId?: string }>, msg: string) {
@@ -80,7 +88,7 @@ export function StockRowActions({
     });
   }
 
-  const isDirtyIssue = open === "issue" && JSON.stringify(issueForm) !== JSON.stringify(EMPTY_ISSUE_FORM);
+  const isDirtyIssue = open === "issue" && JSON.stringify(issueForm) !== JSON.stringify(emptyIssueForm);
   const guardCloseIssue = useUnsavedChangesGuard(isDirtyIssue, confirm);
   const isDirtyAdjust = open === "adjust" && (newOnHand !== String(onHand) || note !== "");
   const guardCloseAdjust = useUnsavedChangesGuard(isDirtyAdjust, confirm);

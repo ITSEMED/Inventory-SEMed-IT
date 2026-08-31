@@ -175,6 +175,7 @@ export default async function StockItemPage({ params }: { params: Promise<{ id: 
     employees: employees.map((e) => ({ id: e.id, fullName: e.fullName, department: e.department?.name ?? null })),
     sites,
     itemName: item.name,
+    warrantyEnd: item.warrantyEnd ? item.warrantyEnd.toISOString().slice(0, 10) : null,
   };
   // แถบล่างมือถือ = แถวปุ่มเล็ก (compact, ของเดิม) · การ์ด "การจัดการด่วน" บนเดสก์ท็อป = ปุ่มใหญ่ 2x2 ตามดีไซน์
   const rowActionsCompact = <StockRowActions {...rowActionsBase} variant="compact" />;

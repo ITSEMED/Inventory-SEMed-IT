@@ -105,6 +105,7 @@ export default async function StockPage() {
     reorderLevel: i.reorderLevel,
     location: i.location,
     unitPrice: i.unitPrice ? Number(i.unitPrice) : null,
+    warrantyEnd: i.warrantyEnd ? i.warrantyEnd.toISOString().slice(0, 10) : null,
     canConvertToAsset: i.canConvertToAsset,
     latestVendor: latestVendorByItem.get(i.id) ?? null,
     siblingCount: (groupSize.get(productKey(i)) ?? 1) - 1,

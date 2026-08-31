@@ -24,6 +24,8 @@ export type StockRow = {
   reorderLevel: number;
   location: string | null;
   unitPrice: number | null;
+  /** วันหมดประกันล่าสุดที่รับเข้า (yyyy-mm-dd) — ใช้เติมค่าเริ่มต้นให้ฟอร์มเบิกแปลงเป็น Asset */
+  warrantyEnd: string | null;
   canConvertToAsset: boolean;
   /** ร้านที่ซื้อครั้งล่าสุด (จากประวัติ receive) — ไม่ใช่ผู้ขายคงที่ของสินค้า อาจเปลี่ยนร้านได้ทุกครั้งที่ซื้อ */
   latestVendor: string | null;
@@ -216,6 +218,7 @@ export function StockTable({
             sites={sites}
             vendorNames={vendorNames}
             itemName={r.name}
+            warrantyEnd={r.warrantyEnd}
             // "แก้ไข" ย้ายเข้าเมนู "⋮ เพิ่มเติม" แทนไอคอนดินสอแยกท้ายแถว (ตัวที่ 6) — แถวปุ่มเดิมยาว
             // เกินไปจนแยกไอคอนยาก โดยเฉพาะ "รับเข้า/คืนของ" ที่หน้าตาคล้ายกัน (ผู้ใช้แจ้ง 2569-08-27)
             extraMenuItems={

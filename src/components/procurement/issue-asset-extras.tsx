@@ -21,9 +21,9 @@ export type IssueExtrasValue = {
   oldAsset: OldAssetHit | null;
 };
 
-export const emptyIssueExtras = (mode: IssueMode = "new"): IssueExtrasValue => ({
+export const emptyIssueExtras = (mode: IssueMode = "new", warrantyEnd: string = ""): IssueExtrasValue => ({
   vendorName: "",
-  warrantyEnd: "",
+  warrantyEnd,
   pieces: [{ label: "", serialNo: "", warrantyAdvice: "" }],
   mode,
   oldAsset: null,
