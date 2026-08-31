@@ -130,7 +130,7 @@ export function StockLedger({ transactions }: { transactions: LedgerTxn[] }) {
                   const docSub = [
                     t.txnType === "receive" ? [t.vendorName, t.unitPrice != null ? formatCurrency(t.unitPrice) : null].filter(Boolean).join(" · ") : null,
                     t.note,
-                    (t.warrantyEnd || t.partWarrantyEnd) ? `รับประกันถึง ${formatDate(t.warrantyEnd ?? t.partWarrantyEnd)}` : null,
+                    (t.warrantyEnd || t.partWarrantyEnd) ? `รับประกันถึง ${formatDate(t.warrantyEnd || t.partWarrantyEnd)}` : null,
                   ].filter(Boolean).join(" · ");
                   return (
                     <tr key={t.id} className="hover:bg-foreground/[0.02]">
@@ -170,7 +170,7 @@ export function StockLedger({ transactions }: { transactions: LedgerTxn[] }) {
               const docSub = [
                 t.txnType === "receive" ? [t.vendorName, t.unitPrice != null ? formatCurrency(t.unitPrice) : null].filter(Boolean).join(" · ") : null,
                 t.note,
-                (t.warrantyEnd || t.partWarrantyEnd) ? `รับประกันถึง ${formatDate(t.warrantyEnd ?? t.partWarrantyEnd)}` : null,
+                (t.warrantyEnd || t.partWarrantyEnd) ? `รับประกันถึง ${formatDate(t.warrantyEnd || t.partWarrantyEnd)}` : null,
               ].filter(Boolean).join(" · ");
               return (
                 <div key={t.id} className="space-y-1.5 rounded-xl border border-border p-3">

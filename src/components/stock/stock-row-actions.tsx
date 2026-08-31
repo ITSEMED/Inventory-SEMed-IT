@@ -197,7 +197,7 @@ export function StockRowActions({
     <div onClick={(e) => e.stopPropagation()}>
       {variant === "grid" ? (
         <div className="grid grid-cols-2 gap-2">
-          <button type="button" onClick={() => setOpen("issue")}
+          <button type="button" onClick={() => { setIssueForm(emptyIssueForm); setOpen("issue"); }}
             className="flex flex-col items-start gap-0.5 rounded-xl bg-gradient-to-br from-primary to-violet p-3 text-left text-primary-foreground shadow-sm">
             <span className="flex items-center gap-1.5 text-sm font-semibold"><ArrowUpFromLine className="h-4 w-4" aria-hidden="true" /> เบิก</span>
             <span className="text-2xs opacity-85">จ่ายออกจากคลัง</span>
@@ -221,7 +221,7 @@ export function StockRowActions({
         </div>
       ) : (
         <div className="flex items-center justify-end gap-1.5">
-          <Button variant="primary" size="sm" className="gap-1 text-xs" onClick={() => setOpen("issue")}>
+          <Button variant="primary" size="sm" className="gap-1 text-xs" onClick={() => { setIssueForm(emptyIssueForm); setOpen("issue"); }}>
             <ArrowUpFromLine className="h-3.5 w-3.5" /> เบิก
           </Button>
           {/* รับเข้า/คืนของ เดิมเป็นไอคอนล้วน (ลูกศรลง vs ลูกศรย้อน) วางติดกันแยกยากด้วยสายตาไวๆ —
