@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { ImagePlus, Trash2, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { uploadStockItemImage, removeStockItemImage } from "@/lib/actions/stock";
 
@@ -17,6 +18,7 @@ export function StockItemImage({ id, name, imageUrl }: { id: number; name: strin
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragOver, setDragOver] = useState(false);
   const [pending, start] = useTransition();
+  const [lightboxOpen, setLightboxOpen] = useState(false);
 
   function upload(file: File) {
     if (!IMAGE_TYPES.includes(file.type)) { toast.error("รองรับเฉพาะรูปภาพ (PNG/JPG/WebP/SVG)"); return; }
@@ -39,7 +41,7 @@ export function StockItemImage({ id, name, imageUrl }: { id: number; name: strin
       role="group"
       aria-label={`รูปอุปกรณ์ ${name} — ลากรูปมาวาง วางจากคลิปบอร์ด หรือคลิกเลือกไฟล์`}
       className={cn(
-        "group relative flex h-32 w-32 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-dashed transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 sm:h-36 sm:w-36",
+        "group relative flex h-40 w-40 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-dashed transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 sm:h-48 sm:w-48",
         dragOver ? "border-primary/70 bg-primary/[0.08]" : "border-border bg-muted/30 hover:border-primary/35"
       )}
     >
@@ -47,8 +49,15 @@ export function StockItemImage({ id, name, imageUrl }: { id: number; name: strin
         onChange={(e) => { const f = e.target.files?.[0]; if (f) upload(f); e.target.value = ""; }} />
 
       {imageUrl ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={imageUrl} alt={`รูป ${name}`} className="h-full w-full object-contain p-2" />
+        <button
+          type="button"
+          onClick={() => setLightboxOpen(true)}
+          className="h-full w-full cursor-zoom-in"
+          aria-label={`ดูรูป ${name} ขนาดใหญ่`}
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={imageUrl} alt={`รูป ${name}`} className="h-full w-full object-contain p-2" />
+        </button>
       ) : (
         <button type="button" onClick={() => inputRef.current?.click()}
           className="flex h-full w-full flex-col items-center justify-center gap-1.5 text-muted-foreground">
@@ -73,6 +82,16 @@ export function StockItemImage({ id, name, imageUrl }: { id: number; name: strin
             <Trash2 className="h-3.5 w-3.5" />
           </Button>
         </div>
+      )}
+
+      {imageUrl && (
+        <Dialog open={lightboxOpen} onOpenChange={setLightboxOpen}>
+          <DialogContent className="flex max-h-[90dvh] w-[calc(100%-2rem)] max-w-3xl items-center justify-center p-4">
+            <DialogTitle className="sr-only">รูป {name}</DialogTitle>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={imageUrl} alt={`รูป ${name}`} className="max-h-[80dvh] w-full object-contain" />
+          </DialogContent>
+        </Dialog>
       )}
     </div>
   );
