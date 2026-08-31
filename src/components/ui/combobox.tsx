@@ -184,7 +184,10 @@ export function Combobox({
           style={{ width: "var(--radix-popover-trigger-width)" }}
           className={cn(
             // ทึบ (bg-popover) ไม่ใช้ .surface ที่โปร่ง 70% — กันเมนูใสเห็นทะลุฟอร์มด้านหลัง
-            "z-[120] overflow-hidden rounded-xl border border-border bg-popover p-0 shadow-[0_28px_70px_-18px_rgba(0,0,0,0.55)]"
+            // pointer-events-auto: แผงนี้ portal ไป document.body — Radix Dialog (modal) ตั้ง
+            // pointer-events:none ทั้ง body แล้วเปิดคืนเฉพาะใน DialogContent เท่านั้น ไม่งั้นคลิก/พิมพ์
+            // ในแผงนี้ไม่ได้เลยเมื่อ Combobox อยู่ใน dialog (ดู date-picker.tsx บั๊กเดียวกัน)
+            "pointer-events-auto z-[120] overflow-hidden rounded-xl border border-border bg-popover p-0 shadow-[0_28px_70px_-18px_rgba(0,0,0,0.55)]"
           )}
         >
           <div className="border-b border-border px-3">
