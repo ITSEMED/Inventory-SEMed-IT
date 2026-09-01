@@ -18,7 +18,7 @@ export default async function EmployeeDepartmentDashboardPage() {
       where: { deletedAt: null },
       select: {
         id: true, fullName: true, nickname: true, jobTitle: true, employeeCode: true,
-        photoPath: true, isActive: true, departmentId: true,
+        photoPath: true, isActive: true, departmentId: true, hireDate: true, resignDate: true,
       },
       orderBy: { fullName: "asc" },
     }),
@@ -50,6 +50,8 @@ export default async function EmployeeDepartmentDashboardPage() {
       employeeCode: e.employeeCode,
       isActive: e.isActive,
       photoUrl: e.photoPath ? signed[e.photoPath] ?? null : null,
+      hireDate: e.hireDate ? e.hireDate.toISOString().slice(0, 10) : null,
+      resignDate: e.resignDate ? e.resignDate.toISOString().slice(0, 10) : null,
     });
   }
 

@@ -21,6 +21,7 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Combobox } from "@/components/ui/combobox";
 import { Field } from "@/components/ui/field";
+import { DatePicker } from "@/components/ui/date-picker";
 import { useConfirm } from "@/components/ui/use-confirm";
 import {
   createEmployee, updateEmployee, deleteEmployee, setEmployeeActive, getEmployeeHistory, mergeEmployees,
@@ -28,7 +29,7 @@ import {
 import { createUser, updateUser, deleteUser, setUserActive, setUserRole, resetUserPassword, grantUserFromEmployee } from "@/lib/actions/users";
 import { uploadEmployeePhoto, uploadUserPhoto, removeUserPhoto } from "@/lib/actions/media";
 import { returnAsset } from "@/lib/actions/assets";
-import { employeeDisplayName } from "@/lib/utils";
+import { employeeDisplayName, todayISOInThailand } from "@/lib/utils";
 import dynamic from "next/dynamic";
 // react-easy-crop หนักและใช้เฉพาะตอนผู้ใช้เลือกรูปจริง — โหลดตอนเปิดกล่องครอปเท่านั้น
 const CropDialog = dynamic(() => import("@/components/ui/crop-dialog").then((m) => m.CropDialog), { ssr: false });
@@ -61,6 +62,9 @@ export type Person = {
   currentSystems?: string[];
   team?: string | null;       // เฉพาะ kind=user — ใช้โชว์ในหน้ามอบหมายงาน/Dispatch Board
   level?: string | null;
+  /** เฉพาะ kind=employee — วันที่เริ่มงาน/พ้นสภาพ (yyyy-mm-dd) ใช้ทำกราฟคนเข้า-ออกที่ /settings/employees/dashboard */
+  hireDate?: string | null;
+  resignDate?: string | null;
 };
 
 type HistoryItem = { action: string; item: string; date: string };
@@ -87,6 +91,40 @@ function Ic({ d, className, w = 14, sw = 1.8 }: { d: string; className?: string;
 function initials(name: string): string {
   const parts = name.trim().split(/\s+/);
   return ((parts[0]?.[0] ?? "") + (parts[1]?.[0] ?? "")).toUpperCase() || "?";
+}
+
+/**
+ * วันเริ่มงานที่เก่าที่สุดที่เลือกได้ใน DatePicker
+ *
+ * จำเป็นต้องส่ง `min` เข้าไปเสมอ เพราะ `yearRange()` ใน date-picker.tsx ตั้งค่าเริ่มต้นไว้แค่
+ * "ปีนี้ ±15 ปี" เมื่อไม่มี min/max — และ DatePicker ตัวนี้ไม่มีช่องพิมพ์วันที่เอง เลือกได้จาก
+ * dropdown ปีเท่านั้น ถ้าไม่ส่ง min พนักงานที่อายุงานเกิน 15 ปีจะกรอกวันเริ่มงานจริงไม่ได้เลย
+ * ทั้งที่ฟีเจอร์นี้ตั้งใจให้กรอกย้อนหลังทีละคนตั้งแต่แรก
+ */
+const MIN_HIRE_DATE = "1970-01-01";
+
+/** yyyy-mm-dd → "12 ม.ค. 2569" — วันที่เริ่มงาน/พ้นสภาพในโปรไฟล์พนักงาน (ปี พ.ศ. ตามธรรมเนียมระบบนี้) */
+function formatDateTH(iso: string): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  if (!y || !m || !d) return iso;
+  const MONTHS = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
+  return `${d} ${MONTHS[m - 1]} ${y + 543}`;
+}
+
+/** อายุงานจาก hireDate ถึงวันนี้ — "2 ปี 3 เดือน" / "8 เดือน" / "วันนี้" คืน null ถ้ายังไม่ระบุวันเริ่มงาน */
+function formatTenure(hireDateIso: string | null | undefined): string | null {
+  if (!hireDateIso) return null;
+  const [y, m, d] = hireDateIso.split("-").map(Number);
+  if (!y || !m || !d) return null;
+  const start = new Date(y, m - 1, d);
+  const now = new Date();
+  let months = (now.getFullYear() - start.getFullYear()) * 12 + (now.getMonth() - start.getMonth());
+  if (now.getDate() < start.getDate()) months--;
+  if (months < 0) return null; // hireDate อยู่ในอนาคต — ข้อมูลกรอกผิด ไม่แสดงอายุงานที่ติดลบ
+  const years = Math.floor(months / 12);
+  const restMonths = months % 12;
+  if (years === 0 && restMonths === 0) return "เพิ่งเริ่มงาน";
+  return [years > 0 ? `${years} ปี` : null, restMonths > 0 ? `${restMonths} เดือน` : null].filter(Boolean).join(" ");
 }
 
 function Photo({ photo, name, fit }: { photo?: string | null; name: string; fit: "cover" | "contain" }) {
@@ -166,6 +204,7 @@ export function PeopleDirectory({ kind, people, departments, jobTitles }: { kind
   const [addOpen, setAddOpen] = useState(false);
   const [pending, setPending] = useState<Person | null>(null); // delete-with-devices warning
   const [mergeFrom, setMergeFrom] = useState<Person | null>(null); // รวมโปรไฟล์ซ้ำ (employee)
+  const [resignFor, setResignFor] = useState<Person | null>(null); // ถามวันที่พ้นสภาพก่อนปิดใช้งาน (employee)
 
   const deptNames = useMemo(() => Array.from(new Set(people.map((p) => p.dept).filter(Boolean))), [people]);
   // ทีมงาน/ระดับ ที่เคยกรอกไว้จริง — ใช้ทำ Combobox กันพิมพ์ซ้ำ (ตำแหน่งงานมาจาก master list "Position" แทน ดู jobTitles prop)
@@ -207,10 +246,24 @@ export function PeopleDirectory({ kind, people, departments, jobTitles }: { kind
     });
   };
   const requestRemove = (m: Person) => { if (kind === "employee" && m.deviceCount > 0) setPending(m); else doDelete(m); };
-  const toggleActive = (m: Person) => startTx(async () => {
-    const r = kind === "employee" ? await setEmployeeActive(m.id, !m.isActive) : await setUserActive({ id: m.id, isActive: !m.isActive });
-    if (r.ok) router.refresh(); else toast.error(r.error ?? "ผิดพลาด");
-  });
+  // ปิดใช้งานพนักงาน (isActive → false) ต้องถามวันที่พ้นสภาพก่อนเสมอ — เปิด dialog ก่อนแล้วค่อย
+  // startTransition ตอนกดยืนยัน (เปิด dialog จากใน transition ทำให้ปุ่มค้างเงียบๆ บน React 19)
+  const toggleActive = (m: Person) => {
+    if (kind === "employee" && m.isActive) { setResignFor(m); return; }
+    startTx(async () => {
+      const r = kind === "employee" ? await setEmployeeActive(m.id, true) : await setUserActive({ id: m.id, isActive: !m.isActive });
+      if (r.ok) router.refresh(); else toast.error(r.error ?? "ผิดพลาด");
+    });
+  };
+  const confirmResign = (resignDate: string) => {
+    const m = resignFor;
+    setResignFor(null);
+    if (!m) return;
+    startTx(async () => {
+      const r = await setEmployeeActive(m.id, false, resignDate);
+      if (r.ok) { toast.success(`ปิดใช้งาน ${m.name} แล้ว`); router.refresh(); } else toast.error(r.error ?? "ผิดพลาด");
+    });
+  };
 
   return (
     <div>
@@ -365,6 +418,9 @@ export function PeopleDirectory({ kind, people, departments, jobTitles }: { kind
       {/* Merge duplicate profiles (employee) */}
       {mergeFrom && <MergeEmployeeDialog from={mergeFrom} people={people} onClose={() => setMergeFrom(null)} onDone={() => { setMergeFrom(null); router.refresh(); }} />}
 
+      {/* ถามวันที่พ้นสภาพก่อนปิดใช้งาน (employee) */}
+      {resignFor && <ResignDateDialog person={resignFor} onClose={() => setResignFor(null)} onConfirm={confirmResign} />}
+
       {/* Delete-with-devices warning (employee) */}
       {pending && (
         <div onClick={() => setPending(null)} className="fixed inset-0 z-[70] flex items-center justify-center bg-background/70 p-5 backdrop-blur-[3px]" style={{ animation: "fadeIn .18s ease" }}>
@@ -515,13 +571,29 @@ function ProfileDrawer({ m, kind, departments, editMode, jobTitles, teamOptions,
   const s = statusStyle(m.isActive);
 
   // edit form
-  const [f, setF] = useState({
+  const seedForm = () => ({
     firstName: m.firstName ?? "", lastName: m.lastName ?? "", name: m.name, role: m.role,
     code: m.employeeCode ?? "", nickname: m.nickname ?? "", m365Plan: m.m365Plan ?? "",
     email: m.email, phone: m.phone, departmentId: m.departmentId ? String(m.departmentId) : "",
     userRole: (m.userRole ?? "staff") as UserRole,
     team: m.team ?? "", level: m.level ?? "",
+    hireDate: m.hireDate ?? "", resignDate: m.resignDate ?? "",
   });
+  const [f, setF] = useState(seedForm);
+
+  /**
+   * seed ฟอร์มใหม่ทุกครั้งที่ "เข้าโหมดแก้ไข" — ไม่ใช่แค่ตอน mount
+   *
+   * ลิ้นชักถูก key ด้วย id เท่านั้น (people-directory.tsx ~บรรทัด 396) จึงไม่ remount เวลา
+   * router.refresh() เอาข้อมูลใหม่มา — ถ้า seed แค่ครั้งเดียวตอน mount ค่าใน f จะค้างเป็นของเก่า
+   * เคสจริงที่พัง: เปิดลิ้นชักค้างไว้ → กด "ปิดใช้งาน" (ระบบบันทึกวันพ้นสภาพให้) → กดแก้ไข → กดบันทึก
+   * → f.resignDate ยังเป็น "" ของตอน mount → ล้างวันพ้นสภาพที่เพิ่งบันทึกทิ้ง
+   * ไม่ sync ตลอดเวลาโดยตั้งใจ — ถ้า refresh เด้งมากลางที่กำลังพิมพ์อยู่ ค่าที่พิมพ์ค้างต้องไม่หาย
+   */
+  useEffect(() => {
+    if (editMode) setF(seedForm());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editMode]);
 
   useEffect(() => {
     if (kind !== "employee") { setHistory([]); return; }
@@ -585,7 +657,7 @@ function ProfileDrawer({ m, kind, departments, editMode, jobTitles, teamOptions,
     setSaving(true);
     startTx(async () => {
       const r = kind === "employee"
-        ? await updateEmployee({ id: m.id, fullName: f.name.trim(), employeeCode: f.code.trim() || null, email: f.email || null, phone: f.phone || null, jobTitle: f.role || null, departmentId: f.departmentId ? Number(f.departmentId) : null, nickname: f.nickname.trim() || null, m365Plan: f.m365Plan || null })
+        ? await updateEmployee({ id: m.id, fullName: f.name.trim(), employeeCode: f.code.trim() || null, email: f.email || null, phone: f.phone || null, jobTitle: f.role || null, departmentId: f.departmentId ? Number(f.departmentId) : null, nickname: f.nickname.trim() || null, m365Plan: f.m365Plan || null, hireDate: f.hireDate || null, resignDate: m.isActive ? null : (f.resignDate || null) })
         : await updateUser({ id: m.id, firstName: f.firstName || undefined, lastName: f.lastName || undefined, jobTitle: f.role || undefined, phone: f.phone || undefined, role: f.userRole, employeeCode: f.code, team: f.team, level: f.level });
       setSaving(false);
       if (r.ok) { toast.success("บันทึกแล้ว"); onSaved(); } else toast.error(r.error ?? "ผิดพลาด");
@@ -715,6 +787,12 @@ function ProfileDrawer({ m, kind, departments, editMode, jobTitles, teamOptions,
                   <p className="m-0 text-[10.5px] text-muted-foreground">ทีมงาน / ระดับ</p>
                   <p className="mt-[5px] text-[13px] text-foreground">{[m.team, m.level].filter(Boolean).join(" · ")}</p>
                 </div>
+              )}
+              {kind === "employee" && (m.hireDate || m.resignDate) && (
+                <>
+                  <div className={INFO_CARD}><p className="m-0 text-[10.5px] text-muted-foreground">วันที่เริ่มงาน</p><p className="mt-[5px] text-[13px] text-foreground">{m.hireDate ? formatDateTH(m.hireDate) : "ยังไม่ระบุ"}</p></div>
+                  <div className={INFO_CARD}><p className="m-0 text-[10.5px] text-muted-foreground">{m.isActive ? "อายุงาน" : "วันที่พ้นสภาพ"}</p><p className="mt-[5px] text-[13px] text-foreground">{m.isActive ? (formatTenure(m.hireDate) ?? "-") : (m.resignDate ? formatDateTH(m.resignDate) : "-")}</p></div>
+                </>
               )}
             </div>
 
@@ -869,6 +947,16 @@ function ProfileDrawer({ m, kind, departments, editMode, jobTitles, teamOptions,
                       <option value="standard">Microsoft 365 Standard</option>
                     </Select>
                   </Field>
+                  <div className={cn("grid gap-3", m.isActive ? "grid-cols-1" : "grid-cols-2")}>
+                    <Field label="วันที่เริ่มงาน" hint="ปล่อยว่างได้ถ้ายังไม่ทราบ — ใช้คำนวณกราฟคนเข้า-ออก">
+                      <DatePicker value={f.hireDate} onChange={(v) => setF({ ...f, hireDate: v })} min={MIN_HIRE_DATE} />
+                    </Field>
+                    {!m.isActive && (
+                      <Field label="วันที่พ้นสภาพ">
+                        <DatePicker value={f.resignDate} onChange={(v) => setF({ ...f, resignDate: v })} min={f.hireDate || MIN_HIRE_DATE} />
+                      </Field>
+                    )}
+                  </div>
                 </>
               ) : (
                 <>
@@ -964,11 +1052,32 @@ function MergeEmployeeDialog({ from, people, onClose, onDone }: { from: Person; 
   );
 }
 
+/* ---------------- ถามวันที่พ้นสภาพก่อนปิดใช้งาน ------------------ */
+function ResignDateDialog({ person, onClose, onConfirm }: { person: Person; onClose: () => void; onConfirm: (resignDate: string) => void }) {
+  const [date, setDate] = useState(todayISOInThailand);
+  return (
+    <div onClick={onClose} className="fixed inset-0 z-[80] flex items-center justify-center bg-background/70 p-5 backdrop-blur-[3px]" style={{ animation: "fadeIn .18s ease" }}>
+      <div onClick={(e) => e.stopPropagation()} className="w-[380px] max-w-full rounded-[20px] border border-border bg-card p-[26px] shadow-2xl" style={{ animation: "popIn .22s cubic-bezier(.2,.8,.3,1)" }}>
+        <h3 className="m-0 mb-1.5 text-lg font-bold text-foreground">ปิดใช้งาน {person.name}</h3>
+        <p className="m-0 mb-4 text-[12.5px] leading-relaxed text-muted-foreground">
+          ระบุวันที่พ้นสภาพ — ใช้คำนวณกราฟคนเข้า-ออกที่หน้าภาพรวมพนักงาน แก้ไขภายหลังได้ที่โปรไฟล์
+        </p>
+        <label className={LBL}>วันที่พ้นสภาพ</label>
+        <DatePicker value={date} onChange={setDate} clearable={false} className="mb-5" />
+        <div className="flex gap-2.5">
+          <Button variant="outline" onClick={onClose} className="flex-1">ยกเลิก</Button>
+          <Button variant="destructive" onClick={() => onConfirm(date)} disabled={!date} className="flex-1">ยืนยันปิดใช้งาน</Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /* ------------------------- Add dialog --------------------------- */
 function AddDialog({ kind, departments, jobTitles, onClose, onDone }: { kind: "employee" | "user"; departments: Dept[]; jobTitles: string[]; onClose: () => void; onDone: () => void }) {
   const [, startTx] = useTransition();
   const [saving, setSaving] = useState(false);
-  const [f, setF] = useState({ name: "", nickname: "", firstName: "", lastName: "", code: "", email: "", phone: "", jobTitle: "", departmentId: "", password: "", role: "staff" as UserRole, m365Plan: "" });
+  const [f, setF] = useState({ name: "", nickname: "", firstName: "", lastName: "", code: "", email: "", phone: "", jobTitle: "", departmentId: "", password: "", role: "staff" as UserRole, m365Plan: "", hireDate: "" });
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const [cropFile, setCropFile] = useState<File | null>(null);
@@ -987,7 +1096,7 @@ function AddDialog({ kind, departments, jobTitles, onClose, onDone }: { kind: "e
     setSaving(true);
     startTx(async () => {
       const r = kind === "employee"
-        ? await createEmployee({ fullName: f.name.trim(), employeeCode: f.code || null, email: f.email || null, phone: f.phone || null, jobTitle: f.jobTitle || null, departmentId: f.departmentId ? Number(f.departmentId) : null, nickname: f.nickname.trim() || null, m365Plan: f.m365Plan || null })
+        ? await createEmployee({ fullName: f.name.trim(), employeeCode: f.code || null, email: f.email || null, phone: f.phone || null, jobTitle: f.jobTitle || null, departmentId: f.departmentId ? Number(f.departmentId) : null, nickname: f.nickname.trim() || null, m365Plan: f.m365Plan || null, hireDate: f.hireDate || null })
         : await createUser({ email: f.email.trim(), password: f.password, firstName: f.firstName || undefined, lastName: f.lastName || undefined, jobTitle: f.jobTitle || undefined, phone: f.phone || undefined, role: f.role });
       if (r.ok) {
         // อัปโหลดรูปที่แนบมา (ถ้ามี) ทันทีหลังสร้าง
@@ -1039,12 +1148,17 @@ function AddDialog({ kind, departments, jobTitles, onClose, onDone }: { kind: "e
               </div>
               <Field label="อีเมล"><Input value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></Field>
               <Field label="ตำแหน่งงาน"><Combobox value={f.jobTitle} onChange={(v) => setF({ ...f, jobTitle: v })} options={jobTitles} allowCreate={false} placeholder="เลือกตำแหน่งงาน" /></Field>
-              <Field label="แผนก">
-                <Select aria-label="แผนก" value={f.departmentId} onChange={(e) => setF({ ...f, departmentId: e.target.value })}>
-                  <option value="">— เลือกแผนก —</option>
-                  {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-                </Select>
-              </Field>
+              <div className="grid grid-cols-2 gap-3">
+                <Field label="แผนก">
+                  <Select aria-label="แผนก" value={f.departmentId} onChange={(e) => setF({ ...f, departmentId: e.target.value })}>
+                    <option value="">— เลือกแผนก —</option>
+                    {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+                  </Select>
+                </Field>
+                <Field label="วันที่เริ่มงาน" hint="ปล่อยว่างได้ถ้ายังไม่ทราบ">
+                  <DatePicker value={f.hireDate} onChange={(v) => setF({ ...f, hireDate: v })} min={MIN_HIRE_DATE} />
+                </Field>
+              </div>
               <Field label="Microsoft 365 License" hint="ปล่อยเป็น “ยังไม่ระบุ” ได้ถ้ายังไม่รู้ — กลับมาตั้งทีหลังได้">
                 <Select aria-label="Microsoft 365 License" value={f.m365Plan} onChange={(e) => setF({ ...f, m365Plan: e.target.value })}>
                   <option value="">— ยังไม่ระบุ —</option>

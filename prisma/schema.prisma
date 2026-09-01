@@ -357,6 +357,13 @@ model Employee {
   /// "ผู้อนุมัติเฉพาะกิจ") ผูกครั้งเดียวผ่านรหัส 6 หลักที่ IT สร้างให้ (LineLinkCode) ไม่ใช้ LINE Login
   lineUserId                String?                   @unique @map("line_user_id") @db.VarChar(50)
   isActive                  Boolean                   @default(true) @map("is_active")
+  /// วันที่เริ่มงานจริง — ห้ามใช้ createdAt แทน (นั่นคือวันที่บันทึกเข้าระบบ ซึ่งข้อมูลชุดแรก import
+  /// จาก HR มาเป็นก้อนวันเดียวกันหมด) null = "ยังไม่ได้ระบุ" ไม่ใช่ "ไม่มี" — กราฟคนเข้า-ออกที่
+  /// /settings/employees/dashboard จะไม่นับคนนี้เป็น "เข้าใหม่" แต่ยังนับเป็นหัวคนที่มีอยู่ก่อนช่วง
+  hireDate                  DateTime?                 @map("hire_date") @db.Date
+  /// วันที่พ้นสภาพ — กรอกตอนกด "ปิดใช้งาน" ในหน้า /settings?tab=emp (ดีฟอลต์วันนี้ แก้ได้)
+  /// กด "เปิดใช้งาน" คืนเมื่อไหร่จะถูกล้างเป็น null เสมอ (รับกลับเข้าทำงาน / กดผิดแล้วกดคืน)
+  resignDate                DateTime?                 @map("resign_date") @db.Date
   deletedAt                 DateTime?                 @map("deleted_at") // soft-delete
   createdAt                 DateTime                  @default(now()) @map("created_at")
   updatedAt                 DateTime                  @updatedAt @map("updated_at")

@@ -35,6 +35,7 @@ export type EmpCard = {
   id: number; empId: string; name: string; nickname: string | null; code: string | null; email: string | null; phone: string | null;
   jobTitle: string | null; m365Plan: string | null; currentSystems: string[]; departmentId: number | null; departmentName: string | null;
   photoUrl: string | null; isActive: boolean; assetCount: number; issueCount: number;
+  hireDate: string | null; resignDate: string | null;
   assets: { id: number; tag: string; type: string; model: string; serial: string }[];
 };
 type NamedItem = { id: number; name: string; sub?: string; code?: string; assetCount?: number; employeeCount?: number };
@@ -73,6 +74,9 @@ function empToPerson(e: EmpCard): Person {
     email: e.email ?? "", phone: e.phone ?? "", permLabel: "พนักงาน", isAdmin: false, isActive: e.isActive,
     deviceCount: e.assetCount, disbursed: e.issueCount, photoUrl: e.photoUrl, assets: e.assets,
     firstName: null, lastName: null, m365Plan: e.m365Plan, currentSystems: e.currentSystems,
+    // ⚠️ ต้องส่งต่อเสมอ — ถ้าตกหล่น ฟอร์มแก้ไขจะ seed ด้วย "" แล้ว save ทับเป็น null ทุกครั้งที่กดบันทึก
+    // (วันเริ่มงาน/พ้นสภาพหายเงียบ ๆ) TypeScript จับไม่ได้เพราะ empCards ส่งมาเป็นตัวแปร ไม่ใช่ object literal
+    hireDate: e.hireDate, resignDate: e.resignDate,
   };
 }
 

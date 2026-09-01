@@ -7,7 +7,7 @@ import { logAudit } from "./audit";
 import { purgeMedia } from "@/lib/storage-cleanup";
 import { unassignAndSoftDeleteEmployee } from "@/lib/employees/unassign";
 import { LOOKUP_TAGS } from "@/lib/lookups";
-import { TH_TIME_ZONE } from "@/lib/utils";
+import { TH_TIME_ZONE, parseDateInput, todayISOInThailand } from "@/lib/utils";
 
 type ActionResult = { ok: boolean; error?: string };
 
@@ -79,12 +79,25 @@ export async function mergeEmployees(input: { fromId: number; toId: number }): P
   } catch (e) { return { ok: false, error: (e as Error).message }; }
 }
 
+/** เช็คว่าวันที่พ้นสภาพต้องไม่มาก่อนวันที่เริ่มงาน — ใช้ทั้ง createEmployee/updateEmployee */
+function validateHireResignOrder(hireDate: Date | null, resignDate: Date | null): string | null {
+  if (hireDate && resignDate && resignDate.getTime() < hireDate.getTime()) {
+    return "วันที่พ้นสภาพต้องไม่ก่อนวันที่เริ่มงาน";
+  }
+  return null;
+}
+
 export async function createEmployee(input: {
   fullName: string; employeeCode?: string | null; email?: string | null; departmentId?: number | null; phone?: string | null; jobTitle?: string | null; nickname?: string | null; m365Plan?: string | null;
+  hireDate?: string | null; resignDate?: string | null;
 }): Promise<ActionResult & { id?: number }> {
   try {
     await requireCap("masterdata:write");
     if (!input.fullName.trim()) return { ok: false, error: "ต้องระบุชื่อ" };
+    const hireDate = parseDateInput(input.hireDate);
+    const resignDate = parseDateInput(input.resignDate);
+    const orderError = validateHireResignOrder(hireDate, resignDate);
+    if (orderError) return { ok: false, error: orderError };
     const row = await prisma.employee.create({
       data: {
         fullName: input.fullName.trim(),
@@ -96,6 +109,7 @@ export async function createEmployee(input: {
         nickname: input.nickname?.trim() || null,
         // "" = ยังไม่ระบุ → null · "none" = ยืนยันแล้วว่าไม่มี → เก็บสตริงไว้ (คนละความหมายกัน)
         m365Plan: input.m365Plan || null,
+        hireDate, resignDate,
       },
     });
     revalidatePath("/settings"); revalidateLookups();
@@ -106,9 +120,20 @@ export async function createEmployee(input: {
 
 export async function updateEmployee(input: {
   id: number; fullName: string; employeeCode?: string | null; email?: string | null; departmentId?: number | null; isActive?: boolean; phone?: string | null; jobTitle?: string | null; nickname?: string | null; m365Plan?: string | null;
+  hireDate?: string | null; resignDate?: string | null;
 }): Promise<ActionResult> {
   try {
     await requireCap("masterdata:write");
+    let hireDate: Date | null | undefined;
+    let resignDate: Date | null | undefined;
+    if (input.hireDate !== undefined || input.resignDate !== undefined) {
+      // ต้องเทียบกับค่าที่มีอยู่แล้วถ้าฝั่ง caller ส่งมาแค่ฟิลด์เดียว (ไม่งั้นเทียบกับ undefined เพี้ยน)
+      const current = await prisma.employee.findUnique({ where: { id: input.id }, select: { hireDate: true, resignDate: true } });
+      hireDate = input.hireDate !== undefined ? parseDateInput(input.hireDate) : current?.hireDate ?? null;
+      resignDate = input.resignDate !== undefined ? parseDateInput(input.resignDate) : current?.resignDate ?? null;
+      const orderError = validateHireResignOrder(hireDate, resignDate);
+      if (orderError) return { ok: false, error: orderError };
+    }
     await prisma.employee.update({
       where: { id: input.id },
       data: {
@@ -121,6 +146,8 @@ export async function updateEmployee(input: {
         ...(input.nickname !== undefined ? { nickname: input.nickname?.trim() || null } : {}),
         ...(input.m365Plan !== undefined ? { m365Plan: input.m365Plan || null } : {}),
         ...(input.isActive != null ? { isActive: input.isActive } : {}),
+        ...(input.hireDate !== undefined ? { hireDate } : {}),
+        ...(input.resignDate !== undefined ? { resignDate } : {}),
       },
     });
     // ซิงก์ชื่อ/ตำแหน่ง/เบอร์กลับไปยังผู้ใช้ที่ผูกกัน (กันข้อมูล drift)
@@ -166,10 +193,30 @@ export async function getEmployeeHistory(employeeId: number): Promise<{ action: 
   } catch { return []; }
 }
 
-export async function setEmployeeActive(id: number, isActive: boolean): Promise<ActionResult> {
+/**
+ * เปิด/ปิดใช้งานพนักงาน — ปิด (isActive=false) ต้องมาพร้อมวันที่พ้นสภาพเสมอ (ดีฟอลต์วันนี้ ตั้งจากฝั่ง UI
+ * ที่ถามผู้ใช้ก่อนเรียก ไม่ใช่ default เงียบ ๆ ที่นี่) เปิดคืนจะล้าง resignDate ทิ้งเสมอ (รับกลับเข้าทำงาน)
+ */
+export async function setEmployeeActive(id: number, isActive: boolean, resignDate?: string | null): Promise<ActionResult> {
   try {
-    await requireCap("masterdata:write");
-    await prisma.employee.update({ where: { id }, data: { isActive } });
+    const { email } = await requireCap("masterdata:write");
+    // fallback ต้องเป็น "วันนี้ตามเวลาไทย" ไม่ใช่ new Date() ดิบ — Vercel รัน UTC ช่วง 17:00-24:00 น.
+    // เวลาไทยจะได้วันย้อนหลังไป 1 วัน (ดู memory `vercel-utc-timezone`)
+    const parsedResignDate = isActive ? null : (parseDateInput(resignDate) ?? parseDateInput(todayISOInThailand()));
+    if (!isActive) {
+      const current = await prisma.employee.findUnique({ where: { id }, select: { hireDate: true } });
+      const orderError = validateHireResignOrder(current?.hireDate ?? null, parsedResignDate);
+      if (orderError) return { ok: false, error: orderError };
+    }
+    const emp = await prisma.employee.update({
+      where: { id },
+      data: { isActive, resignDate: parsedResignDate },
+      select: { fullName: true },
+    });
+    await logAudit({
+      entity: "employee", entityId: id, entityRef: emp.fullName, action: "update", byEmail: email,
+      summary: isActive ? "เปิดใช้งาน" : `ปิดใช้งาน (พ้นสภาพ ${parsedResignDate?.toISOString().slice(0, 10)})`,
+    });
     revalidatePath("/settings"); revalidateLookups();
     return { ok: true };
   } catch (e) { return { ok: false, error: (e as Error).message }; }

@@ -101,6 +101,8 @@ export default async function SettingsPage() {
     departmentName: e.department?.name ?? null,
     photoUrl: (() => { const p = e.photoPath ?? userByEmpId.get(e.id)?.photoPath ?? null; return p ? signed[p] ?? null : null; })(),
     isActive: e.isActive,
+    hireDate: e.hireDate ? e.hireDate.toISOString().slice(0, 10) : null,
+    resignDate: e.resignDate ? e.resignDate.toISOString().slice(0, 10) : null,
     assetCount: e._count.assignedAssets,
     issueCount: e._count.stockTransactions,
     assets: e.assignedAssets.map((a) => ({

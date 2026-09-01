@@ -16,6 +16,18 @@ export function cn(...inputs: ClassValue[]) {
  */
 export const TH_TIME_ZONE = "Asia/Bangkok";
 
+/**
+ * "วันนี้" ตามเวลาไทย ในรูป yyyy-mm-dd — ใช้เป็นค่าเริ่มต้นของช่องวันที่ทุกจุด
+ *
+ * ห้ามใช้ `new Date().toISOString().slice(0, 10)` แทน: นั่นคือวันที่ตาม **UTC**
+ *   - บนเบราว์เซอร์ผู้ใช้ (UTC+7) ช่วงเที่ยงคืน–07:00 น. จะได้วันที่ย้อนหลังไป 1 วัน
+ *   - บน Vercel (รัน UTC ดู memory `vercel-utc-timezone`) ช่วง 17:00–24:00 น. เวลาไทยจะได้วันก่อนหน้า
+ * en-CA คือ locale ที่ให้รูปแบบ yyyy-mm-dd ตรงกับที่ DatePicker/parseDateInput รับพอดี
+ */
+export function todayISOInThailand(now: Date = new Date()): string {
+  return now.toLocaleDateString("en-CA", { timeZone: TH_TIME_ZONE });
+}
+
 export function formatDate(date: Date | string | null | undefined): string {
   if (!date) return "-";
   const d = typeof date === "string" ? new Date(date) : date;
