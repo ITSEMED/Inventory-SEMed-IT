@@ -99,7 +99,11 @@ function findNodeImportsReachableFromClient(): string[] {
     return null;
   };
   const importsOf = (f: string): string[] => {
-    const src = fs.readFileSync(f, "utf8");
+    // "import type { ... } from ..." ทั้งประโยคถูกคอมไพเลอร์ (SWC/tsc) ลบทิ้งหมดตอน build จริง
+    // ไม่มีทางหลุดเข้า bundle ฝั่ง client ได้ ต่างจาก named import ปนกันแบบ `import { type X, y }`
+    // ที่ยังมี `y` เป็นค่าจริงเหลืออยู่ — ตัดเฉพาะรูปแบบ "ทั้งประโยคเป็น type" ออกก่อนสแกน
+    const src = fs.readFileSync(f, "utf8")
+      .replace(/import\s+type\s*\{[^}]*\}\s*from\s*["'][^"']+["'];?/g, "");
     const out: string[] = [];
     const re = /from\s*["']([^"']+)["']/g;
     let m: RegExpExecArray | null;
