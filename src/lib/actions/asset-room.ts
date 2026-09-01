@@ -15,14 +15,16 @@ export type RoomOption = {
 };
 
 /**
- * ห้องทั้งหมดที่ผูกอุปกรณ์ได้ — เฉพาะ kind = "room"
- * (stair/lift/open/void/label เป็นแค่รูปวาดบนแปลน ไม่ใช่ห้องที่มีของตั้งอยู่)
+ * ห้องทั้งหมดที่ผูกอุปกรณ์ได้ — เฉพาะ kind = "room" และ assignable = true
+ * (stair/lift/open/void/label เป็นแค่รูปวาดบนแปลน ไม่ใช่ห้องที่มีของตั้งอยู่ · assignable=false คือ
+ * ห้องที่มีอยู่จริงแต่ตั้งใจไม่ให้เลือกเป็นที่เก็บอุปกรณ์ เช่น ห้องน้ำ — ดู FloorRoom.assignable)
  */
 export async function listRoomOptions(siteId?: number | null): Promise<RoomOption[]> {
   await requireCap("asset:write");
   const rooms = await prisma.floorRoom.findMany({
     where: {
       kind: "room",
+      assignable: true,
       ...(siteId != null ? { floorPlan: { siteId } } : {}),
     },
     select: {
@@ -121,4 +123,43 @@ export async function setAssetRoom(assetId: number, floorRoomId: number | null):
   } catch (e) {
     return { success: false, error: (e as Error).message };
   }
+}
+
+export type BuildingFloorTree = {
+  siteId: number;
+  code: string;
+  name: string;
+  floors: { id: number; floorNo: number; name: string; rooms: { id: number; label: string | null }[] }[];
+}[];
+
+/**
+ * อาคาร/สถานที่ → ชั้น → ห้อง (เฉพาะที่เก็บอุปกรณ์ได้) ทั้งหมด — ใช้เติม dropdown "อาคาร → ชั้น → ห้อง"
+ * แบบ cascading ในฟอร์มเพิ่ม/แก้ไขอุปกรณ์ (asset-form.tsx) คนละมิติกับ Asset.siteId (สาขา) เพราะ
+ * อาคาร 111/115/123/PERFECT ไม่ใช่ "สาขา" ให้เลือกอีกต่อไปตั้งแต่ 24 ส.ค. 2569 (ดู sites.ts) —
+ * ที่นี่ไม่กรองด้วย SiteKind เลย ใช้ "มีชั้นจริงไหม" แทน เผื่อสาขาไหนเพิ่มห้องเองผ่าน Settings ทีหลัง
+ */
+export async function listBuildingFloorRoomTree(): Promise<BuildingFloorTree> {
+  await requireCap("asset:write");
+  const sites = await prisma.site.findMany({
+    where: { floorPlans: { some: {} } },
+    orderBy: { code: "asc" },
+    include: {
+      floorPlans: {
+        orderBy: { floorNo: "asc" },
+        include: {
+          rooms: {
+            where: { kind: "room", assignable: true },
+            orderBy: { sortOrder: "asc" },
+            select: { id: true, label: true },
+          },
+        },
+      },
+    },
+  });
+  return sites.map((s) => ({
+    siteId: s.id,
+    code: s.code,
+    name: s.name,
+    floors: s.floorPlans.map((f) => ({ id: f.id, floorNo: f.floorNo, name: f.name, rooms: f.rooms })),
+  }));
 }

@@ -42,6 +42,7 @@ export async function createRoomForSite(input: {
   label: string;
   kind?: string | null;
   accent?: string | null;
+  assignable?: boolean;
 }): Promise<ActionResult> {
   try {
     await requireCap("network:write");
@@ -65,7 +66,7 @@ export async function createRoomForSite(input: {
     if (dup) return { success: false, error: `มีห้องชื่อ "${dup.label}" อยู่แล้วในชั้นนี้` };
 
     const pos = nextGridPosition(existing.length);
-    const res = await createRoom(floorPlanId, { ...pos, label, kind: input.kind ?? "room", accent: input.accent ?? null });
+    const res = await createRoom(floorPlanId, { ...pos, label, kind: input.kind ?? "room", accent: input.accent ?? null, assignable: input.assignable ?? true });
     revalidatePath("/settings/sites");
     return res;
   } catch (e) {

@@ -431,6 +431,9 @@ export type AssetCreateData = {
    *  (ดูคอมเมนต์เต็มที่ schema.prisma → Asset.manufacturerBarcode) */
   manufacturerBarcode?: string | null;
   location?: string | null; departmentId?: number | null;
+  /** ห้องบนผังอาคาร (FloorRoom.id) — คนละมิติกับ location/siteId เพราะอาคาร 111/115/123/PERFECT
+   *  ไม่ใช่ "สาขา" อีกต่อไปตั้งแต่ 24 ส.ค. 2569 (ดู listBuildingFloorRoomTree ใน asset-room.ts) */
+  floorRoomId?: number | null;
   dateAdded?: string | null; warrantyEnd?: string | null; purchasePrice?: number | null;
   vendorName?: string | null; status?: "active" | "spare" | "repair" | "retired" | "lost"; remark?: string | null;
   /** เลข Advice/เคลมประกันของร้าน — บางร้านออกเลขอ้างอิงประกันของตัวเอง แยกจาก S/N */
@@ -488,6 +491,7 @@ async function insertAssetTx(
       manufacturerBarcode: d.manufacturerBarcode || null,
       location: d.location || null,
       departmentId: d.departmentId ?? null,
+      floorRoomId: d.floorRoomId ?? null,
       dateAdded: parseDateInput(d.dateAdded),
       warrantyEnd: parseDateInput(d.warrantyEnd),
       warrantyAdvice: d.warrantyAdvice || null,
@@ -793,6 +797,8 @@ export async function updateAsset(input: {
     manufacturerBarcode?: string | null;
     itemType?: string | null;
     location?: string | null;
+    /** ห้องบนผังอาคาร (FloorRoom.id) — คนละมิติกับ location/siteId (ดู AssetCreateData ด้านบน) */
+    floorRoomId?: number | null;
     dateAdded?: string | null;      // ISO
     warrantyEnd?: string | null;    // ISO
     warrantyAdvice?: string | null;
@@ -871,6 +877,7 @@ export async function updateAsset(input: {
           manufacturerBarcode: d.manufacturerBarcode,
           itemType: d.itemType,
           location: d.location,
+          floorRoomId: d.floorRoomId,
           dateAdded: d.dateAdded ? parseDateInput(d.dateAdded) : d.dateAdded === "" ? null : undefined,
           warrantyEnd: d.warrantyEnd ? parseDateInput(d.warrantyEnd) : d.warrantyEnd === "" ? null : undefined,
           warrantyAdvice: d.warrantyAdvice,

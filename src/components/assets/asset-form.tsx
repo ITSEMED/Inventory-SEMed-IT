@@ -9,6 +9,7 @@ import { Combobox } from "@/components/ui/combobox";
 import { BarcodeCaptureField } from "@/components/stock/barcode-capture-field";
 import { assetFieldFlags } from "./asset-field-flags";
 import { listBranchLocations } from "@/lib/actions/branch-locations";
+import { listBuildingFloorRoomTree, type BuildingFloorTree } from "@/lib/actions/asset-room";
 import { listActiveComponentSpecFields } from "@/lib/actions/asset-components";
 import type { ResolvedFieldConfig } from "@/lib/actions/field-defs";
 
@@ -50,6 +51,9 @@ export type AssetFormState = {
   assetId: string; itemType: string; deviceName: string; brand: string; series: string; serialNo: string;
   manufacturerBarcode: string;
   location: string; departmentId: string; siteId: string; dateAdded: string; warrantyEnd: string; purchasePrice: string;
+  /** ห้องบนผังอาคาร (FloorRoom.id) — คนละมิติกับ location/siteId เพราะอาคาร 111/115/123/PERFECT
+   *  ไม่ใช่ "สาขา" อีกต่อไป (ดู listBuildingFloorRoomTree) ว่าง = ไม่ระบุห้อง */
+  floorRoomId: string;
   vendorName: string; status: string; remark: string; screenSize: string; acquisitionSource: string;
   color: string; labelAttached: boolean;
   /** เลข Advice/เคลมประกันของร้าน (แยกจาก S/N) — บางร้านออกเลขอ้างอิงประกันของตัวเอง */
@@ -98,6 +102,7 @@ export const BLANK_ASSET_FORM: AssetFormState = {
   assetId: "", itemType: "", deviceName: "", brand: "", series: "", serialNo: "",
   manufacturerBarcode: "",
   location: "", departmentId: "", siteId: "", dateAdded: "", warrantyEnd: "", purchasePrice: "",
+  floorRoomId: "",
   vendorName: "", status: "spare", remark: "", screenSize: "", acquisitionSource: "purchase",
   warrantyAdvice: "",
   color: "", labelAttached: false,
@@ -166,6 +171,34 @@ export function AssetForm({
     listBranchLocations(siteIdNum).then((rows) => { if (active) setBranchLocations(rows); });
     return () => { active = false; };
   }, [value.siteId]);
+
+  // "ห้อง (ผังอาคาร)" — คนละมิติกับ "สถานที่"/สาขาด้านบน (ดู floorRoomId ใน AssetFormState) โหลดครั้งเดียว
+  // ตอนเปิดฟอร์ม ไม่ผูกกับ siteId เพราะอาคาร 111/115/123/PERFECT ไม่ใช่สาขาที่เลือกได้อีกต่อไป
+  const [buildingTree, setBuildingTree] = React.useState<BuildingFloorTree>([]);
+  React.useEffect(() => { listBuildingFloorRoomTree().then(setBuildingTree).catch(() => {}); }, []);
+  const [buildingSiteId, setBuildingSiteId] = React.useState("");
+  const [floorId, setFloorId] = React.useState("");
+  // โหมดแก้ไข: มี floorRoomId ติดมาจาก init อยู่แล้ว — หา building/floor ที่ห้องนั้นสังกัดจาก tree
+  // มา pre-select ให้ 2 ช่องแรกอัตโนมัติ (ทำครั้งเดียวตอน tree โหลดเสร็จ ไม่ใช่ทุกครั้งที่ value เปลี่ยน
+  // ไม่งั้นผู้ใช้เปลี่ยนอาคาร/ชั้นเองไม่ได้เพราะโดน effect นี้ดึงกลับไปที่ห้องเดิมตลอด)
+  const didInitRoomPick = React.useRef(false);
+  React.useEffect(() => {
+    if (didInitRoomPick.current || !value.floorRoomId || buildingTree.length === 0) return;
+    didInitRoomPick.current = true;
+    for (const b of buildingTree) {
+      for (const f of b.floors) {
+        if (f.rooms.some((r) => String(r.id) === value.floorRoomId)) {
+          setBuildingSiteId(String(b.siteId)); setFloorId(String(f.id));
+          return;
+        }
+      }
+    }
+  }, [buildingTree, value.floorRoomId]);
+  const selectedBuilding = buildingTree.find((b) => String(b.siteId) === buildingSiteId);
+  const selectedFloor = selectedBuilding?.floors.find((f) => String(f.id) === floorId);
+  // ห้องปัจจุบันของ asset อาจถูกปิด "เก็บอุปกรณ์ได้" ไปทีหลัง จนไม่อยู่ใน tree ที่โหลดมาแล้ว —
+  // เติมเป็นตัวเลือกพิเศษกันช่องโชว์ว่างทั้งที่จริงมีค่าอยู่ (ไม่ทำอะไรถ้าห้องนั้นยังอยู่ในลิสต์ปกติ)
+  const currentRoomMissing = value.floorRoomId && !selectedFloor?.rooms.some((r) => String(r.id) === value.floorRoomId);
   const isLegacyLocation = value.location && !branchLocations.some((l) => l.label === value.location);
 
   // ยี่ห้อ/รุ่น กรองตาม "ประเภท" ที่เลือกไว้ — เอาเฉพาะยี่ห้อ/รุ่นที่เคยบันทึกไว้จริงกับประเภทนี้ในหมวด
@@ -240,6 +273,28 @@ export function AssetForm({
         {/* [overflow-wrap:anywhere] — ข้อความไทยไม่มีช่องว่างระหว่างคำ จึงไม่มีจุดตัดบรรทัดตามธรรมชาติ
             min-content ของมันคือความยาวทั้งประโยค ล้นออกนอกคอลัมน์ในกริดแคบ ๆ ได้ (ผู้ใช้แจ้ง 2569-08-30) */}
         {!value.siteId && <p className="text-2xs text-muted-foreground [overflow-wrap:anywhere]">เลือกสาขาก่อนถึงจะเลือกสถานที่ได้</p>}
+      </div>
+    ) },
+    // ห้อง (ผังอาคาร) — คนละมิติกับ "สถานที่" ด้านบน (ไม่ผูกกับสาขาที่เลือกไว้เลย) ไม่บังคับกรอก เพราะ
+    // อุปกรณ์จำนวนมาก (access point/กล้อง/software license ฯลฯ) ไม่จำเป็นต้องมีห้อง
+    { key: "floorRoomId", defaultLabel: "ห้อง (ผังอาคาร)", gate: true, node: (l) => (
+      <div className="grid gap-1.5">
+        <Label>{l}</Label>
+        <div className="grid grid-cols-3 gap-1.5">
+          <Select aria-label="อาคาร" value={buildingSiteId} onChange={(e) => { setBuildingSiteId(e.target.value); setFloorId(""); set("floorRoomId", ""); }}>
+            <option value="">อาคาร</option>
+            {buildingTree.map((b) => <option key={b.siteId} value={b.siteId}>{b.name}</option>)}
+          </Select>
+          <Select aria-label="ชั้น" value={floorId} onChange={(e) => { setFloorId(e.target.value); set("floorRoomId", ""); }} disabled={!selectedBuilding}>
+            <option value="">ชั้น</option>
+            {selectedBuilding?.floors.map((f) => <option key={f.id} value={f.id}>ชั้น {f.floorNo} · {f.name}</option>)}
+          </Select>
+          <Select aria-label="ห้อง" value={value.floorRoomId} onChange={(e) => set("floorRoomId", e.target.value)} disabled={!selectedFloor}>
+            <option value="">— ไม่ระบุห้อง —</option>
+            {currentRoomMissing && <option value={value.floorRoomId}>ห้องเดิม (ปิดใช้งานแล้ว)</option>}
+            {selectedFloor?.rooms.map((r) => <option key={r.id} value={r.id}>{r.label ?? "(ไม่ตั้งชื่อ)"}</option>)}
+          </Select>
+        </div>
       </div>
     ) },
     { key: "dateAdded", defaultLabel: "วันที่เพิ่ม", gate: true, node: (l) => field(l, "dateAdded", "date") },

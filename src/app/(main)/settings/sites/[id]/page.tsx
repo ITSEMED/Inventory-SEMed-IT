@@ -38,7 +38,7 @@ export default async function SiteDetailPage({ params }: { params: Promise<{ id:
     id: f.id,
     floorNo: f.floorNo,
     name: f.name,
-    rooms: f.rooms.map((r) => ({ id: r.id, label: r.label, kind: r.kind, accent: r.accent, assetCount: r._count.assets })),
+    rooms: f.rooms.map((r) => ({ id: r.id, label: r.label, kind: r.kind, accent: r.accent, assignable: r.assignable, assetCount: r._count.assets })),
   }));
   const photos = site.photos.map((path) => ({ path, url: photoUrls[path] ?? null }));
 

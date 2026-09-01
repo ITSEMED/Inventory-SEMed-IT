@@ -584,6 +584,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
               deviceName: asset.deviceName, brand: asset.brand, series: asset.series, serialNo: asset.serialNo,
               manufacturerBarcode: asset.manufacturerBarcode,
               itemType: asset.itemType, location: asset.location,
+              floorRoomId: asset.floorRoomId,
               dateAdded: asset.dateAdded ? asset.dateAdded.toISOString() : null,
               warrantyEnd: asset.warrantyEnd ? asset.warrantyEnd.toISOString() : null,
               purchasePrice: asset.purchasePrice ? Number(asset.purchasePrice) : null,

@@ -13,7 +13,7 @@ import { createRoomForSite } from "@/lib/actions/site-rooms";
 import { createFloor, updateRoom, deleteRoom } from "@/lib/actions/floorplan";
 import { ROOM_KIND_OPTIONS, ROOM_ACCENT_OPTIONS } from "@/app/(main)/network/floorplan/floor-config";
 
-export type RoomManagerRoom = { id: number; label: string | null; kind: string | null; accent: string | null; assetCount: number };
+export type RoomManagerRoom = { id: number; label: string | null; kind: string | null; accent: string | null; assignable: boolean; assetCount: number };
 export type RoomManagerFloor = { id: number; floorNo: number; name: string; rooms: RoomManagerRoom[] };
 
 const NEW_FLOOR = "__new__";
@@ -33,6 +33,7 @@ export function RoomManager({ siteId, floors }: { siteId: number; floors: RoomMa
   const [label, setLabel] = useState("");
   const [kind, setKind] = useState("room");
   const [accent, setAccent] = useState("");
+  const [assignable, setAssignable] = useState(true);
   const [floorId, setFloorId] = useState(floors[0] ? String(floors[0].id) : "");
   const [newFloorName, setNewFloorName] = useState("");
 
@@ -51,7 +52,7 @@ export function RoomManager({ siteId, floors }: { siteId: number; floors: RoomMa
         if (!f.success || !f.id) { toast.error(f.error ?? "สร้างชั้นไม่สำเร็จ"); return; }
         targetFloorId = f.id;
       }
-      const r = await createRoomForSite({ siteId, floorId: targetFloorId, label, kind, accent: accent || null });
+      const r = await createRoomForSite({ siteId, floorId: targetFloorId, label, kind, accent: accent || null, assignable });
       if (!r.success) { toast.error(r.error ?? "เพิ่มห้องไม่สำเร็จ"); return; }
       toast.success(`เพิ่มห้อง "${label.trim()}" แล้ว`);
       setLabel(""); setNewFloorName("");
@@ -66,7 +67,7 @@ export function RoomManager({ siteId, floors }: { siteId: number; floors: RoomMa
       if (!r.success) toast.error(r.error ?? "แก้ไขไม่สำเร็จ"); else router.refresh();
     });
   }
-  function changeRoom(id: number, patch: { kind?: string; accent?: string }) {
+  function changeRoom(id: number, patch: { kind?: string; accent?: string; assignable?: boolean }) {
     start(async () => {
       const r = await updateRoom(id, patch);
       if (!r.success) toast.error(r.error ?? "แก้ไขไม่สำเร็จ"); else router.refresh();
@@ -142,6 +143,10 @@ export function RoomManager({ siteId, floors }: { siteId: number; floors: RoomMa
             {ROOM_ACCENT_OPTIONS.map((a) => <option key={a.v} value={a.v}>{a.l}</option>)}
           </Select>
         </Field>
+        <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+          <input type="checkbox" checked={assignable} onChange={(e) => setAssignable(e.target.checked)} />
+          เก็บอุปกรณ์ได้
+        </label>
         <Button type="submit" size="sm" loading={pending} className="gap-1.5"><Plus className="h-3.5 w-3.5" /> เพิ่มห้อง</Button>
       </form>
 
@@ -154,7 +159,7 @@ function RoomRow({ room, pending, onRename, onChange, onDelete }: {
   room: RoomManagerRoom;
   pending: boolean;
   onRename: (next: string) => void;
-  onChange: (patch: { kind?: string; accent?: string }) => void;
+  onChange: (patch: { kind?: string; accent?: string; assignable?: boolean }) => void;
   onDelete: () => void;
 }) {
   const [label, setLabel] = useState(room.label ?? "");
@@ -171,6 +176,10 @@ function RoomRow({ room, pending, onRename, onChange, onDelete }: {
       <Select value={room.accent ?? ""} aria-label="สีห้อง" onChange={(e) => onChange({ accent: e.target.value })} className="h-8 w-28 text-xs">
         {ROOM_ACCENT_OPTIONS.map((a) => <option key={a.v} value={a.v}>{a.l}</option>)}
       </Select>
+      <label className="flex shrink-0 items-center gap-1 text-2xs text-muted-foreground">
+        <input type="checkbox" checked={room.assignable} onChange={(e) => onChange({ assignable: e.target.checked })} />
+        เก็บอุปกรณ์ได้
+      </label>
       <span className="shrink-0 text-2xs text-muted-foreground">{room.assetCount} อุปกรณ์</span>
       <button type="button" onClick={onDelete} disabled={pending} aria-label={`ลบห้อง ${room.label ?? ""}`} title="ลบห้องนี้"
         className="shrink-0 rounded-md p-1.5 text-destructive hover:bg-destructive/10 disabled:opacity-50">

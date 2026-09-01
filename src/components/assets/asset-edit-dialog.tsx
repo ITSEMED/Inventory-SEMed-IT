@@ -21,6 +21,7 @@ type Init = {
   deviceName: string | null; brand: string | null; series: string | null; serialNo: string | null;
   manufacturerBarcode?: string | null;
   itemType: string | null; location: string | null;
+  floorRoomId?: number | null;
   dateAdded: string | null; warrantyEnd: string | null; purchasePrice: number | null;
   vendorName: string | null; status: string; remark: string | null; acquisitionSource?: string | null;
   siteId?: number | null;
@@ -78,6 +79,7 @@ export function AssetEditDialog({ init, triggerClassName }: {
     serialNo: init.serialNo ?? "",
     manufacturerBarcode: init.manufacturerBarcode ?? "",
     location: init.location ?? "",
+    floorRoomId: init.floorRoomId != null ? String(init.floorRoomId) : "",
     dateAdded: toDateInput(init.dateAdded),
     warrantyEnd: toDateInput(init.warrantyEnd),
     purchasePrice: init.purchasePrice != null ? String(init.purchasePrice) : "",
@@ -196,6 +198,7 @@ export function AssetEditDialog({ init, triggerClassName }: {
           deviceName: f.deviceName || null, brand: f.brand || null, series: f.series || null,
           serialNo: f.serialNo || null, manufacturerBarcode: f.manufacturerBarcode || null,
           itemType: f.itemType || null, location: f.location || null,
+          floorRoomId: f.floorRoomId ? Number(f.floorRoomId) : null,
           dateAdded: f.dateAdded || "", warrantyEnd: f.warrantyEnd || "",
           warrantyAdvice: f.warrantyAdvice || null,
           purchasePrice: num(f.purchasePrice),

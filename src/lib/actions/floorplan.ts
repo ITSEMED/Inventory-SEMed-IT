@@ -88,6 +88,8 @@ export async function removePlacement(id: number): Promise<ActionResult> {
 export type RoomInput = {
   x: number; y: number; w: number; h: number;
   label?: string | null; kind?: string | null; accent?: string | null;
+  /** เก็บอุปกรณ์ได้ไหม (default true ตอนสร้าง) — ปิดไว้สำหรับห้องน้ำ/บันไดที่ไม่ควรมีของ */
+  assignable?: boolean;
 };
 
 /** เพิ่มชั้นใหม่ให้อาคาร (auto floorNo ถัดไป) */
@@ -148,6 +150,7 @@ export async function createRoom(floorPlanId: number, r: RoomInput): Promise<Act
         floorPlanId,
         x: clamp01(r.x), y: clamp01(r.y), w: clamp01(r.w), h: clamp01(r.h),
         label: r.label?.trim() || null, kind: r.kind || null, accent: r.accent || null,
+        assignable: r.assignable ?? true,
         sortOrder: (last?.sortOrder ?? 0) + 1,
       },
     });
@@ -199,6 +202,7 @@ export async function updateRoom(id: number, r: Partial<RoomInput>): Promise<Act
         label: r.label !== undefined ? (r.label?.trim() || null) : undefined,
         kind: r.kind !== undefined ? (r.kind || null) : undefined,
         accent: r.accent !== undefined ? (r.accent || null) : undefined,
+        assignable: r.assignable,
       },
     });
     revalidatePath("/network/floorplan");

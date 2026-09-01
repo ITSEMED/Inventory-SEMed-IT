@@ -356,7 +356,7 @@ export function FloorEditor({ buildings, onClose }: { buildings: BuildingDTO[]; 
 
 function RoomRowEditor({ r, selected, onSelect, onChange, onDelete, pending }: {
   r: RoomRow; selected: boolean; onSelect: () => void;
-  onChange: (p: { label?: string; kind?: string; accent?: string }) => void;
+  onChange: (p: { label?: string; kind?: string; accent?: string; assignable?: boolean }) => void;
   onDelete: () => void; pending: boolean;
 }) {
   const [label, setLabel] = useState(r.label ?? "");
@@ -381,6 +381,10 @@ function RoomRowEditor({ r, selected, onSelect, onChange, onDelete, pending }: {
           {ACCENTS.map((a) => <option key={a.v} value={a.v}>{a.l}</option>)}
         </Select>
       </div>
+      <label className="mt-1.5 flex items-center gap-1.5 text-2xs text-muted-foreground">
+        <input type="checkbox" checked={r.assignable} onChange={(e) => onChange({ assignable: e.target.checked })} />
+        เก็บอุปกรณ์ได้
+      </label>
     </div>
   );
 }

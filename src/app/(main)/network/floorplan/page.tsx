@@ -42,6 +42,7 @@ export type RoomRow = {
   label: string | null;
   kind: string | null;
   accent: string | null;
+  assignable: boolean;
 };
 
 export type FloorDTO = {
@@ -166,7 +167,7 @@ async function getData() {
     const bW = site.buildingW ?? BUILDING.w;
     const bH = site.buildingH ?? BUILDING.h;
     const floors: FloorDTO[] = site.floorPlans.map((f) => {
-      const roomsRaw: RoomRow[] = f.rooms.map((r) => ({ id: r.id, x: r.x, y: r.y, w: r.w, h: r.h, label: r.label, kind: r.kind, accent: r.accent }));
+      const roomsRaw: RoomRow[] = f.rooms.map((r) => ({ id: r.id, x: r.x, y: r.y, w: r.w, h: r.h, label: r.label, kind: r.kind, accent: r.accent, assignable: r.assignable }));
       let rooms: Room[];
       if (roomsRaw.length > 0) {
         // ห้องที่วาดเอง (normalized) → เมตร ตามระบบพิกัดของ renderer เดิม (BUILDING 26×15)

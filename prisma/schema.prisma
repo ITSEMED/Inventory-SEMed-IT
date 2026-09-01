@@ -2822,6 +2822,9 @@ model FloorRoom {
   kind        String?  @db.VarChar(20) // room | stair | lift | open | void | label
   accent      String?  @db.VarChar(20) // server | it | cctv | control | meeting | net
   sortOrder   Int      @default(0) @map("sort_order")
+  /// ห้องนี้เอาไปผูกกับอุปกรณ์ได้ไหม (default true) — ปิดไว้สำหรับห้องที่ไม่ควรมีอุปกรณ์ IT อยู่ เช่น
+  /// ห้องน้ำ/บันได จะได้ไม่โผล่ปนใน dropdown เลือกห้องตอนเพิ่ม/แก้ไขอุปกรณ์ (listRoomOptions กรองด้วยค่านี้)
+  assignable  Boolean  @default(true)
   createdAt   DateTime @default(now()) @map("created_at")
 
   floorPlan FloorPlan @relation(fields: [floorPlanId], references: [id], onDelete: Cascade)
