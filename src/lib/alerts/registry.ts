@@ -31,7 +31,7 @@ export type AlertSeverity = "critical" | "warning" | "info";
 export type AlertKind = "countdown" | "state";
 
 /** entity ที่ alert ชี้ไป — เฟส 2 ใช้ประกอบรหัสสังเคราะห์ของ ack (`<category>:<entity>:<pk>`) */
-export type AlertEntity = "asset" | "component" | "ticket" | "request" | "pm" | "stock" | "contract" | "loan" | "software" | "access_request" | "agent_device";
+export type AlertEntity = "asset" | "component" | "ticket" | "request" | "pm" | "stock" | "contract" | "loan" | "software" | "access_request" | "agent_device" | "employee";
 
 /**
  * กระดิ่งสองชั้น — เลขแดงต้องหมายถึง "ต้องลงมือวันนี้" เท่านั้น
@@ -50,7 +50,8 @@ export type AlertCategoryKey =
   | "warranty" | "warrantyExpired" | "upsBattery" | "sim" | "software" | "softwareRegister" | "componentWarranty"
   | "ispContract" | "contractExpiring" | "lowStock" | "outOfStock" | "noOwner"
   | "overdueRepair" | "dueTodayRepair" | "pendingRequests" | "pmOverdue" | "pmDueToday" | "overdueLoan"
-  | "pendingAccessRequests" | "agentOffline" | "agentEdrMissing" | "agentCriticalChange";
+  | "pendingAccessRequests" | "agentOffline" | "agentEdrMissing" | "agentCriticalChange"
+  | "m365OrphanLicense";
 
 export type AlertCategoryMeta = {
   key: AlertCategoryKey;
@@ -110,6 +111,7 @@ export const ALERT_CATEGORIES: AlertCategoryMeta[] = [
   { key: "agentOffline", title: "เครื่อง Agent เงียบหายนาน", digestLabel: "🖥️ Agent เงียบหายเกิน 3 วัน", icon: WifiOff, severity: "warning", empty: "ไม่มีเครื่องที่เงียบหายผิดปกติ", href: "/agent-computers/devices", surfaces: ["today", ...QUIET], kind: "state", entity: "agent_device", redRule: "never" },
   { key: "agentEdrMissing", title: "เครื่องไม่มี EDR", digestLabel: "🛡️ เครื่องไม่พบ EDR", icon: ShieldX, severity: "warning", empty: "ทุกเครื่องมี EDR", href: "/agent-computers/devices", surfaces: QUIET, kind: "state", entity: "agent_device", redRule: "never" },
   { key: "agentCriticalChange", title: "เครื่องมีการเปลี่ยนแปลงสำคัญ", digestLabel: "⚠️ Agent พบการเปลี่ยนแปลงสำคัญ", icon: History, severity: "critical", empty: "ไม่มีการเปลี่ยนแปลงสำคัญ", href: "/agent-computers/changes", surfaces: ALL, kind: "state", entity: "agent_device", redRule: "always" },
+  { key: "m365OrphanLicense", title: "พ้นสภาพแล้วแต่ยังมี M365 license", digestLabel: "💸 M365 license ค้างพนักงานพ้นสภาพ", icon: UserX, severity: "warning", empty: "ไม่มี license ค้างพนักงานพ้นสภาพ", href: "/settings/m365-sync", surfaces: QUIET, kind: "state", entity: "employee", redRule: "never" },
 ];
 
 export const ALERT_CATEGORY_BY_KEY: Record<AlertCategoryKey, AlertCategoryMeta> =
