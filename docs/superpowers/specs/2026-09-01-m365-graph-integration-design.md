@@ -39,14 +39,19 @@ SharePoint ตามแผนก) ในระบบ Inventory-SEMed-IT ช่�
 - **บัญชี M365 ที่หาคนตรงกันในระบบเราไม่เจอ** (unmatched) และ **พนักงานพ้นสภาพแต่ยังมี license ค้าง**
   (orphan) → เก็บเป็นรายการให้ IT ดูเองที่หน้า `/settings/m365-sync` — orphan ยังผูกเข้าระบบ Alerts
   เต็มรูปแบบด้วย (หมวดใหม่ `m365OrphanLicense`) เพราะเป็นค่าใช้จ่ายที่ไม่จำเป็นถ้าปล่อยไว้นาน
-- **Auto-provisioning จากใบขอสิทธิ์**: ปุ่มใหม่ในแผง "เช็คลิสต์งาน IT" ของใบคำขอที่อนุมัติแล้วและมีระบบ
-  M365 อยู่ในรายการที่ขอ — กดแล้วสร้างบัญชี+ตั้งรหัสผ่านสุ่ม+บังคับเปลี่ยนครั้งแรก+assign license ให้เอง
-  ผ่าน Graph, เขียนกลับ `AccessRequestAccount`/ติ๊ก provision task ที่ผูกกับ `employee.email`/
-  `employee.m365Plan` ให้อัตโนมัติ (ใช้กลไก writeback เดิมที่มีอยู่แล้ว ไม่สร้างใหม่)
-- **รหัสผ่านที่สุ่มได้: โชว์ครั้งเดียวในหน้าจอ ไม่บันทึกลง DB เด็ดขาด** — ตรงกับการตัดสินใจเดิมของระบบ
-  เมื่อ 2569-08-23 ที่เลิกเก็บรหัสผ่านใน `AccessRequestAccount.passwordEnc` แล้ว (ดูคอมเมนต์ใน
-  `provisioning-panel.tsx`) IT คัดลอกไปส่งทาง LINE เองเหมือนเดิม ระบบตัดแค่ขั้นตอนสร้าง/ตั้งรหัส/เลือก
-  แพ็กเกจให้
+- **Auto-provisioning จากใบขอสิทธิ์: ทำงานเองทันทีที่อนุมัติครบ ไม่ต้องรอ IT กดปุ่ม** — ผู้ใช้ยืนยันแล้ว
+  ว่าอยากได้แบบอัตโนมัติเต็มที่ (ผู้บริหารกดอนุมัติผ่าน LINE ตอนไหนก็ได้ ระบบสร้างบัญชีให้เลย) ต่อเข้ากับ
+  `applyStepDecision()` (`src/lib/access-request-decide.ts`) ที่ทุกวันนี้สร้าง `Employee` + เช็คลิสต์งาน IT
+  ให้อัตโนมัติอยู่แล้วตอนสถานะเปลี่ยนเป็น approved — เพิ่มขั้นสร้างบัญชี M365 ต่อท้ายจุดเดียวกัน
+  ทำงานเมื่อครบทุกข้อ: `kind="grant"` · มีระบบ `option.code === "m365"` ในรายการที่ขอ · ตั้งค่า Azure
+  ครบแล้ว · ยังไม่เคยมีบัญชีนี้ใน tenant
+- **รหัสผ่าน: แยกออกจากขั้นสร้างบัญชีโดยสิ้นเชิง — สร้างบัญชีด้วยรหัสสุ่มที่ทิ้งทันที ไม่มีใครเห็น**
+  แล้ว IT ค่อยกดปุ่ม "ออกรหัสผ่านผ่านใหม่" ในหน้าใบคำขอตอนพร้อมส่งมอบจริง → Graph ตั้งรหัสใหม่ให้
+  (`forceChangePasswordNextSignIn: true`) แล้วโชว์ครั้งเดียวบนหน้าจอพร้อมปุ่มคัดลอก
+  **เหตุผลที่ต้องแยก**: ระบบตัดสินใจไปแล้วเมื่อ 2569-08-23 ว่าไม่เก็บรหัสผ่านลง DB (ดูคอมเมนต์ใน
+  `provisioning-panel.tsx`) ถ้าสร้างบัญชีตอนตี 3 ที่ผู้บริหารกดอนุมัติ รหัสที่สุ่มได้จะไม่มีที่ไป —
+  ไม่มีใครเห็น ไม่มีใครเก็บ การแยกขั้น "ออกรหัส" ออกมาจึงได้ทั้งความอัตโนมัติและการไม่เก็บรหัสใน DB
+  (รหัสสุ่มตัวแรกที่ใช้ตอนสร้างไม่เคยถูกแสดงที่ไหนเลย = ไม่มีใครใช้ล็อกอินได้ ปลอดภัยโดยตัวมันเอง)
 - Username ชนกัน (คนอื่นใช้ไปแล้ว) → ต่อเลขท้ายอัตโนมัติแล้วลองสร้างใหม่
 - ถ้าขั้นตอนไหนพังกลางทาง (เช่น สร้างบัญชีสำเร็จแต่ assign license ไม่ผ่านเพราะ seat หมด) ติ๊กเฉพาะงาน
   ที่สำเร็จจริง ที่เหลือค้างให้ IT ทำต่อมือ พร้อม error message บอกจุดที่ค้างชัดเจน — ห้ามดูเหมือนเสร็จ
@@ -59,6 +64,9 @@ SharePoint ตามแผนก) ในระบบ Inventory-SEMed-IT ช่�
 - ไม่ auto-ปิด/ถอด license ของพนักงานพ้นสภาพ (แค่เตือน — ปิดบัญชีจริงยังต้องเป็นการตัดสินใจของคน)
 - ไม่ทำ SSO/login ใหม่ (มี Azure AD SSO ผ่าน Supabase อยู่แล้วที่ `src/app/auth/sso/route.ts` คนละเรื่อง
   กันเลย — งานนี้ไม่แตะ)
+- ไม่ส่งรหัสผ่านให้พนักงานเองทาง LINE (พนักงานใหม่ยังไม่มี `Employee.lineUserId` ผูกไว้ตอนนั้น และ
+  การส่งรหัสผ่านผ่านแชทอัตโนมัติเสี่ยงกว่าคนคัดลอกส่งเอง) — IT คัดลอกส่งเองเหมือนเดิม
+- ไม่ assign license อัตโนมัติตอนอนุมัติ (ฟอร์มสาธารณะไม่มีข้อมูลแพ็กเกจ — ดูดีไซน์ 2 จังหวะด้านล่าง)
 
 ## Data Model
 
@@ -104,6 +112,11 @@ Fetch-based ล้วน ไม่ใช้ SDK (ตามแบบ `src/lib/gem
   ให้ caller แยกเคส "username ชนกัน" (409/`Request_BadRequest` พร้อมข้อความเฉพาะ) ออกจาก error อื่น
 - `assignGraphLicense(userId, skuId)` — `POST /v1.0/users/{id}/assignLicense`
   (`{ addLicenses: [{ skuId }], removeLicenses: [] }`)
+- `resetGraphUserPassword(userId)` — `PATCH /v1.0/users/{id}` ตั้ง `passwordProfile` ใหม่พร้อม
+  `forceChangePasswordNextSignIn: true` คืนรหัสที่สุ่มได้กลับไปให้ caller แสดงครั้งเดียว
+  (ใช้ทั้งตอน IT กด "ออกรหัสผ่านใหม่" ครั้งแรก และตอนทำรหัสหายแล้วออกใหม่)
+- `generateTempPassword()` — สุ่มรหัสที่ผ่านนโยบายรหัสผ่านของ Azure AD (ความยาว + ผสมพิมพ์เล็ก/ใหญ่/
+  ตัวเลข/อักขระพิเศษ) ใช้ `crypto.randomInt` ไม่ใช่ `Math.random`
 
 ## Sync engine — `src/lib/m365-sync.ts`
 
@@ -140,23 +153,59 @@ Vercel แผนฟรี (Hobby) ซึ่งจำกัด cron ไว้แ�
 "✍️ กรอกเอง" ถ้า `manualOverride=true`) มีปุ่ม "แก้ไขเอง" กดแล้วค่อยเปิด dropdown แก้ (ตั้ง
 `manualOverride=true` ทันทีตอนบันทึก)
 
-**`/access-requests/[id]` (`provisioning-panel.tsx`)**: ปุ่มใหม่ "สร้างบัญชี M365 อัตโนมัติ" โผล่เมื่อ
-`kind=grant`, สถานะ approved/provisioning, และ `systems` มีตัวเลือกที่ `option.code === "m365"`
-(โค้ดเดียวกับที่ `WRITEBACK_SYSTEM_CODE` ใช้อยู่แล้ว) กดแล้วเรียก server action ใหม่
-`autoProvisionM365Account({ requestId })`:
-1. ดึง username ที่ขอไว้ (`accounts.find(a => a.phase === "requested")`) และแพ็กเกจที่เลือก
-   (`systems.find(s => s.option.code === "m365")?.variantLabel?.toLowerCase()`)
-2. `createGraphUser()` — ชนกันแล้วต่อเลขท้ายลองใหม่ (สูงสุด 5 ครั้งกันวนไม่รู้จบ — เกินนี้คืน error ให้
-   IT ตั้ง username เองแทน)
-3. `assignGraphLicense()` ตามแพ็กเกจ (map ผ่าน mapping settings แบบย้อนกลับ: basic/standard → skuId)
-4. บันทึก `AccessRequestAccount` (phase="issued", username จริง) — **ไม่บันทึกรหัสผ่าน**
-5. เรียก `toggleProvisionTask()` เดิมให้เอง สำหรับ task ที่ `writesBackTo` ตรงกับ `employee.email`/
-   `employee.m365Plan` (เขียนค่าจริงที่ Graph ยืนยัน ไม่ใช่ค่าที่ขอไว้เฉยๆ)
-6. คืนรหัสผ่านที่สุ่มได้กลับไปแสดงในหน้าจอ (client component เก็บใน local state เท่านั้น, ปุ่มคัดลอก,
-   คำเตือน "ปิดหน้าต่างนี้แล้วหาย — คัดลอกส่งพนักงานทาง LINE ตอนนี้เลย")
+## Auto-provisioning — แบ่ง 2 จังหวะ
 
-ขั้นตอนไหนพังกลางทาง (เช่น 2 สำเร็จแต่ 3 ไม่ผ่าน) → คืน error พร้อมบอกว่าทำถึงขั้นไหนแล้ว, ยัง tick
-เฉพาะ task ที่สำเร็จจริง, ไม่ throw ทิ้งทุกอย่างเงียบๆ
+ฟอร์มสาธารณะ **ไม่มีช่องให้เลือก Basic/Standard** (ดูหัวข้อ "บั๊กที่ต้องแก้" ด้านล่าง) ใบที่ยื่นมาทาง
+นั้นจึงไม่มีทางรู้แพ็กเกจตั้งแต่แรก — ถ้ารวบสร้างบัญชี+assign license รวดเดียวจะต้องเดาแพ็กเกจ ซึ่งเดา
+ผิดแล้วเสียเงินค่า license จริง จึงแยกเป็น 2 จังหวะ:
+
+### จังหวะที่ 1 — อัตโนมัติทันทีที่อนุมัติครบ (ไม่มีคนกด)
+
+ต่อท้าย `applyStepDecision()` (`src/lib/access-request-decide.ts`) **หลัง transaction commit แล้ว
+เท่านั้น** — วางข้าง ๆ `autoSendLineForActiveStep()` ที่ทำแบบเดียวกันอยู่แล้ว ⚠️ **ห้ามเรียก Graph
+เข้าไปใน `prisma.$transaction`** เพราะจะถือ transaction ค้างไว้ระหว่างรอ HTTP ภายนอก
+
+เงื่อนไขครบทุกข้อถึงทำ: `kind="grant"` · มีระบบ `option.code === "m365"` · ตั้ง env Azure ครบ ·
+ยังไม่มีบัญชีนี้ใน tenant (เช็คก่อนเสมอ กันสร้างซ้ำถ้า `applyStepDecision` ถูกรันซ้ำ)
+
+1. `createGraphUser()` ด้วย username ที่ขอไว้ (`accounts.find(a => a.phase === "requested")`)
+   — ชนกันแล้วต่อเลขท้ายลองใหม่สูงสุด 5 ครั้ง เกินนั้นหยุดแล้วบันทึก error
+   รหัสผ่านตอนสร้าง = สุ่มแล้วทิ้งทันที **ไม่แสดง ไม่เก็บ ไม่ส่งกลับไปไหนทั้งสิ้น**
+2. **ไม่ assign license ในจังหวะนี้** — ยังไม่รู้แพ็กเกจ
+3. บันทึก `AccessRequestAccount` (phase="issued", username จริงที่ Graph ยืนยัน)
+4. ติ๊ก provision task ที่ `writesBackTo === "employee.email"` ให้เอง (ผ่าน `toggleProvisionTask()`
+   เดิม เขียนค่าจริงจาก Graph ไม่ใช่ค่าที่ขอไว้เฉย ๆ) — task ของ `employee.m365Plan` **ยังค้างไว้**
+   เพราะเป็นงานของจังหวะที่ 2
+
+**ล้มเหลวต้องไม่ทำให้การอนุมัติเป็นโมฆะ** — ห่อ try/catch ของตัวเอง ถ้าพังให้บันทึกข้อความ error ไว้ใน
+`AccessProvisionTask.note` ของงานที่เกี่ยวข้อง (ให้ IT เห็นบนหน้าใบว่าพังเพราะอะไร) แล้วปล่อยให้ task
+ค้างเป็น manual ตามเดิม ห้าม throw ออกไปทำให้ `applyStepDecision` ล้มทั้งก้อน
+
+### จังหวะที่ 2 — IT กดเองในหน้าใบคำขอ (`provisioning-panel.tsx`)
+
+เมื่อใบมีบัญชี issued แล้ว แผงจะโชว์ 2 ปุ่ม:
+
+- **เลือกแพ็กเกจ (Basic/Standard) → "ผูก license"** — `assignGraphLicense()` (map ผ่าน mapping
+  settings แบบย้อนกลับ: basic/standard → skuId) สำเร็จแล้วติ๊ก task `employee.m365Plan` ให้เอง
+- **"ออกรหัสผ่านใหม่"** — `resetGraphUserPassword()` ตั้งรหัสสุ่มใหม่พร้อม
+  `forceChangePasswordNextSignIn: true` แล้วคืนกลับมาโชว์ **ครั้งเดียว** ใน local state ของ client
+  component พร้อมปุ่มคัดลอก + คำเตือน "ปิดหน้าต่างนี้แล้วหาย — คัดลอกส่งพนักงานทาง LINE ตอนนี้เลย"
+  กดซ้ำได้เสมอถ้าทำรหัสหาย (ออกรหัสใหม่ทับ ไม่ใช่ดูรหัสเดิม)
+
+## บั๊กที่ต้องแก้ไปพร้อมกัน — ฟอร์มสาธารณะติ๊ก M365 แล้วส่งไม่ผ่าน
+
+`createAccessRequestCore` (`src/lib/access-request-create.ts:109-116`) บังคับว่าระบบที่มี variant
+ต้องส่ง variant มาด้วยเสมอ ไม่งั้นคืน error `กรุณาเลือกตัวเลือกย่อยของ "..." ด้วย` — แต่ฟอร์มสาธารณะ
+(`src/app/access-request/access-request-form.tsx:132`) ส่งมาแค่ `systemOptionIds` และ
+`api/access-request/route.ts` ก็ไม่มีฟิลด์ `systemVariants` ใน `interface Body` เลย
+
+ผลคือ **พนักงานที่ติ๊ก Microsoft 365 ในฟอร์มสาธารณะจะส่งใบไม่ผ่าน** เจอ error ที่หน้าจอไม่มีช่องให้แก้
+(ฟอร์มภายในที่ IT กรอกเองไม่เป็น เพราะมี dropdown variant ให้ที่บรรทัด 331-339)
+
+**วิธีแก้ (ยืนยันกับผู้ใช้แล้ว)**: ผ่อนกฎให้ variant เป็น optional เมื่อ `source="public"` — พนักงาน
+ไม่รู้อยู่แล้วว่าตัวเองควรได้ Basic หรือ Standard (เป็นเรื่องงบประมาณที่ IT ตัดสิน) เก็บ `variantLabel`
+เป็น null ไว้ก่อน แล้ว IT มาเลือกทีหลังในจังหวะที่ 2 · ฟอร์มภายในยังบังคับเลือกเหมือนเดิม (IT รู้อยู่แล้ว
+ตอนกรอก) — ส่ง flag ผ่าน `options.source` ที่ `createAccessRequestCore` รับอยู่แล้ว ไม่ต้องเพิ่มพารามิเตอร์
 
 ## Alerts integration
 
@@ -194,6 +243,9 @@ Unit test เฉพาะส่วนคำนวณล้วน (ไม่แ�
 - ตัวจับคู่ email ↔ M365 user (case-insensitive, employee ไม่มี email, ไม่มี M365 user ตรงกัน)
 - ตัวสร้าง unmatched/orphan list
 - username collision-suffix logic (ชนกันครั้งเดียว, ชนกันหลายครั้งติด, เกิน 5 ครั้งคืน error)
+- `generateTempPassword()` ผ่านนโยบายรหัสผ่าน Azure AD ทุกครั้งที่สุ่ม (วนทดสอบหลายรอบ)
+- กติกา variant optional: `source="public"` ไม่ส่ง variant → ผ่าน (variantLabel = null) ·
+  `source="internal"` ไม่ส่ง variant → ยังต้องคืน error เหมือนเดิม (regression test ของบั๊กข้างบน)
 
 ## Verification
 
@@ -201,7 +253,16 @@ Unit test เฉพาะส่วนคำนวณล้วน (ไม่แ�
 2. `npx tsc --noEmit` + `npm test` สะอาด
 3. ทดสอบ sync จริงกับ M365 tenant ทดสอบ (หรือ tenant จริงถ้าไม่มี sandbox) — ยืนยันว่าจับคู่อีเมลถูก,
    mapping SKU ทำงานถูก, unmatched/orphan list ตรงกับที่คาด
-4. ทดสอบ auto-provisioning จากใบขอสิทธิ์จริง 1 ใบ — สร้างบัญชีได้จริงใน M365, license ถูก assign,
-   provision task ติ๊กให้เอง, รหัสผ่านโชว์ครั้งเดียวแล้วหายหลังปิดหน้าต่าง, DB ไม่มีรหัสผ่านหลงเหลือ
-5. ทดสอบ username ชนกัน (สร้างซ้ำโดยตั้งใจ) — ยืนยันว่าต่อเลขท้ายแล้วสร้างสำเร็จ ไม่ค้าง/ไม่ throw ทิ้ง
-6. เช็คว่า `/alerts`, กระดิ่ง, และ digest Discord โชว์หมวด `m365OrphanLicense` ถูกต้องเมื่อมีข้อมูลจริง
+4. **ยื่นใบจากฟอร์มสาธารณะจริงโดยติ๊ก Microsoft 365** — ต้องส่งผ่าน (ยืนยันว่าบั๊ก variant แก้แล้ว)
+5. เดินใบนั้นผ่านสายอนุมัติจนครบ แล้วเช็คว่า **บัญชี M365 ถูกสร้างเองโดยไม่มีใครกดอะไร** พร้อม
+   `AccessRequestAccount` phase=issued และ task `employee.email` ติ๊กให้แล้ว ส่วน task
+   `employee.m365Plan` ยังค้างอยู่ (ถูกต้องตามดีไซน์ 2 จังหวะ)
+6. ในหน้าใบคำขอ: เลือก Basic/Standard → "ผูก license" → เช็คว่า license ขึ้นจริงใน M365 admin center
+   และ task `employee.m365Plan` ติ๊กให้เอง
+7. กด "ออกรหัสผ่านใหม่" → รหัสโชว์ครั้งเดียว, ปิดหน้าต่างแล้วหาย, กดซ้ำได้รหัสใหม่ (ไม่ใช่รหัสเดิม),
+   ยืนยันว่าล็อกอิน M365 ด้วยรหัสนั้นได้จริงและถูกบังคับเปลี่ยนรหัสตอนเข้าครั้งแรก
+8. ยืนยันว่า **ไม่มีรหัสผ่านหลงเหลือใน DB เลย** (query `AccessRequestAccount.passwordEnc` ต้องเป็น null)
+9. ทดสอบ username ชนกัน (สร้างซ้ำโดยตั้งใจ) — ยืนยันว่าต่อเลขท้ายแล้วสร้างสำเร็จ ไม่ค้าง/ไม่ throw ทิ้ง
+10. **ทดสอบกรณี Graph ล่ม** (ใส่ `AZURE_CLIENT_SECRET` ผิดชั่วคราว) แล้วอนุมัติใบ — การอนุมัติต้องยัง
+    สำเร็จตามปกติ, ใบเปลี่ยนเป็น provisioning, task ค้างเป็น manual พร้อมข้อความ error ใน note
+11. เช็คว่า `/alerts`, กระดิ่ง, และ digest Discord โชว์หมวด `m365OrphanLicense` ถูกต้องเมื่อมีข้อมูลจริง
