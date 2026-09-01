@@ -124,9 +124,15 @@ export async function createGraphUser(input: {
   const j = await r.json().catch(() => ({}));
   if (r.ok) return { ok: true, id: j.id, userPrincipalName: j.userPrincipalName };
   const message: string = j.error?.message ?? `สร้างบัญชีไม่สำเร็จ (HTTP ${r.status})`;
+  // ต้องเช็คทั้ง "already exists/already in use" คู่กับชื่อ property (userPrincipalName/proxyAddress)
+  // พร้อมกัน ห้ามใช้แค่ตัวใดตัวหนึ่งแบบ || เฉยๆ — Graph คืน 400 ที่มีคำว่า userPrincipalName ได้จาก
+  // สาเหตุอื่นด้วย (เช่น "Invalid value specified for property 'userPrincipalName'" ตอน domain ผิด/
+  // มีอักขระต้องห้าม) ถ้าตีความผิดว่าชื่อซ้ำ caller (ที่เรียกฟังก์ชันนี้) จะเข้าใจผิดว่าต้องลองชื่อถัดไป
+  // (somchai1@, somchai2@, ...) เปลืองโควตา retry ทั้ง 5 ครั้งไปกับการสร้างที่ไม่มีทางสำเร็จเลย
+  // แล้ว error ตัวจริงก็ไม่มีวันโผล่ให้เห็น
   const usernameTaken =
     r.status === 409 ||
-    /userPrincipalName|already exists|proxyAddress/i.test(message);
+    (/already exists|already in use/i.test(message) && /userPrincipalName|proxyAddress/i.test(message));
   return { ok: false, error: message, usernameTaken };
 }
 
