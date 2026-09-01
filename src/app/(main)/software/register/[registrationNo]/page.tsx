@@ -4,7 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ScrollText, KeyRound } from "lucide-react";
 import { prisma } from "@/lib/prisma";
-import { getSignedUrl } from "@/lib/media";
+import { getSignedUrl, getSignedUrls } from "@/lib/media";
 import { PageShell } from "@/components/layout/page-shell";
 import { BackLink } from "@/components/ui/back-link";
 import { Card } from "@/components/ui/card";
@@ -17,6 +17,7 @@ import { RegisterStatusBadge } from "../register-status-badge";
 import { RegisterDetailHeader } from "../register-detail-header";
 import { RegisterQr } from "../register-qr";
 import { RegisterSinglePrintButton } from "../register-single-print";
+import { RegisterAttachmentsPanel } from "../register-attachments-panel";
 import { getDepartments } from "@/lib/lookups";
 
 /** action นี้เขียนแค่ create/update เท่านั้น (ยกเลิก/เปิดใช้งานอีกครั้งก็ log เป็น update พร้อม summary
@@ -42,6 +43,7 @@ export default async function SoftwareRegisterEntryPage({ params }: { params: Pr
       include: {
         departments: { include: { department: { select: { id: true, name: true } } } },
         softwareLicense: { select: { id: true, softwareName: true, totalSeats: true, expiryDate: true, _count: { select: { installations: true } } } },
+        attachments: { orderBy: { createdAt: "desc" } },
       },
     }),
     getDepartments(),
@@ -57,12 +59,13 @@ export default async function SoftwareRegisterEntryPage({ params }: { params: Pr
   const licenseTypes = Array.from(new Set(distinctLicenseTypes.map((e) => e.licenseType).filter((v): v is string => !!v))).sort();
 
   // logoUrl กับ auditLog ไม่ขึ้นต่อกันเลย (auditLog ใช้แค่ registrationNo จาก params) — ยิงคู่ขนานแทน
-  const [logoUrl, auditLog] = await Promise.all([
+  const [logoUrl, auditLog, attachmentUrls] = await Promise.all([
     entry.logoUrl ? getSignedUrl(entry.logoUrl) : Promise.resolve(null),
     prisma.auditLog.findMany({
       where: { entity: "software_register_entry", entityRef: registrationNo },
       orderBy: { createdAt: "desc" },
     }),
+    getSignedUrls(entry.attachments.map((a) => a.filePath)),
   ]);
 
   const licenseOptions = licenses.map((l) => ({
@@ -95,6 +98,7 @@ export default async function SoftwareRegisterEntryPage({ params }: { params: Pr
     notes: entry.notes,
     renewalRequested: entry.renewalRequested,
     logoUrl,
+    attachmentCount: entry.attachments.length,
     softwareLicenseId: entry.softwareLicenseId,
     softwareLicenseName: entry.softwareLicense?.softwareName ?? null,
     departmentIds: entry.departments.map((d) => d.department.id),
@@ -123,7 +127,7 @@ export default async function SoftwareRegisterEntryPage({ params }: { params: Pr
         </div>
       </div>
 
-      <RegisterDetailHeader registrationNo={entry.registrationNo} logoUrl={logoUrl} status={derivedStatus} type={entry.type} category={entry.category} />
+      <RegisterDetailHeader name={entry.name} registrationNo={entry.registrationNo} logoUrl={logoUrl} status={derivedStatus} type={entry.type} category={entry.category} />
 
       {/* สองคอลัมน์ตาม design handoff (3b): ซ้าย = ข้อมูลทะเบียน/License/หมายเหตุ/ประวัติ, ขวา = countdown+แผนก
           (ไม่ทำ renewal timeline/แนบไฟล์ตามต้นแบบ — ไม่มีข้อมูลรองรับในระบบ ยุบเป็น 1 คอลัมน์ต่ำกว่า lg) */}
@@ -177,6 +181,11 @@ export default async function SoftwareRegisterEntryPage({ params }: { params: Pr
               <p className="whitespace-pre-wrap text-sm text-foreground">{entry.notes}</p>
             </Card>
           )}
+
+          <RegisterAttachmentsPanel
+            entryId={entry.id}
+            attachments={entry.attachments.map((a) => ({ id: a.id, fileName: a.fileName, contentType: a.contentType, url: attachmentUrls[a.filePath] ?? null }))}
+          />
 
           <Card className="p-4">
             <h2 className="mb-3 flex items-center gap-1.5 font-manrope text-sm font-semibold text-foreground">

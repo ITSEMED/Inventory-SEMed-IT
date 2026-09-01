@@ -3,7 +3,7 @@
 import { useCallback, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { FileWarning } from "lucide-react";
+import { FileWarning, Paperclip } from "lucide-react";
 import { DataTable, type Column } from "@/components/ui/data-table";
 import { formatDate } from "@/lib/utils";
 import { RegisterFormDialog } from "./register-form-dialog";
@@ -33,6 +33,7 @@ export type RegisterRow = {
   notes: string | null;
   renewalRequested: boolean;
   logoUrl: string | null;
+  attachmentCount: number;
   softwareLicenseId: number | null;
   softwareLicenseName: string | null;
   departmentIds: number[];
@@ -92,6 +93,11 @@ export function RegisterTable({
               : <span className="text-xs font-semibold text-muted-foreground">{r.name.slice(0, 2).toUpperCase()}</span>}
           </div>
           <span className="block min-w-0 truncate">{r.name}</span>
+          {r.attachmentCount > 0 && (
+            <span title={`มีไฟล์แนบ ${r.attachmentCount} รายการ`} className="flex shrink-0 items-center gap-0.5 text-2xs text-muted-foreground">
+              <Paperclip className="h-3 w-3" />{r.attachmentCount}
+            </span>
+          )}
         </div>
       ),
     },

@@ -3323,10 +3323,28 @@ model SoftwareRegisterEntry {
 
   softwareLicense SoftwareLicense?             @relation(fields: [softwareLicenseId], references: [id])
   departments     SoftwareRegisterDepartment[]
+  attachments     SoftwareRegisterAttachment[]
 
   @@index([type, category])
   @@index([status])
   @@map("software_register_entries")
+}
+
+/// ไฟล์แนบต่อรายการทะเบียน (เช่น สแกนเอกสารอนุมัติเดิมที่ยังไม่มีลายเซ็นในระบบ e-approval)
+/// — รองรับหลายไฟล์ต่อรายการ (mirror RepairAttachment) ต่างจาก logoUrl ที่เป็น field เดี่ยว
+model SoftwareRegisterAttachment {
+  id              Int      @id @default(autoincrement())
+  entryId         Int      @map("entry_id")
+  filePath        String   @map("file_path")
+  fileName        String?  @map("file_name") @db.VarChar(200)
+  contentType     String?  @map("content_type") @db.VarChar(100)
+  uploadedByEmail String?  @map("uploaded_by_email") @db.VarChar(120)
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  entry SoftwareRegisterEntry @relation(fields: [entryId], references: [id], onDelete: Cascade)
+
+  @@index([entryId])
+  @@map("software_register_attachments")
 }
 
 model SoftwareRegisterDepartment {

@@ -19,7 +19,11 @@ export default async function SoftwareRegisterPage() {
   const now = new Date();
   const [entries, departments, licenses, distinctLicenseTypes] = await Promise.all([
     prisma.softwareRegisterEntry.findMany({
-      include: { departments: { include: { department: { select: { id: true, name: true } } } }, softwareLicense: { select: { id: true, softwareName: true, totalSeats: true, expiryDate: true } } },
+      include: {
+        departments: { include: { department: { select: { id: true, name: true } } } },
+        softwareLicense: { select: { id: true, softwareName: true, totalSeats: true, expiryDate: true } },
+        _count: { select: { attachments: true } },
+      },
       orderBy: { registrationNo: "asc" },
     }),
     getDepartments(),
@@ -66,6 +70,7 @@ export default async function SoftwareRegisterPage() {
     notes: e.notes,
     renewalRequested: e.renewalRequested,
     logoUrl: e.logoUrl ? signedLogos[e.logoUrl] ?? null : null,
+    attachmentCount: e._count.attachments,
     softwareLicenseId: e.softwareLicenseId,
     softwareLicenseName: e.softwareLicense?.softwareName ?? null,
     departmentIds: e.departments.map((d) => d.department.id),
