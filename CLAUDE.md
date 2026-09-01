@@ -798,6 +798,81 @@ Power Automate ฟรี เดี่ยว ๆ) → ไม่กิน seat · 
 
 ---
 
+## Handoff 2569-09-01 — เชื่อม Microsoft 365 (Graph API): sync license + สร้างบัญชีอัตโนมัติจากใบขอสิทธิ์
+
+> เขียนไว้ให้ session ใหม่ (เครื่องไหนก็ได้) อ่านแล้วรู้ทันทีว่างานนี้ทำอะไรไปแล้ว ไม่ต้องไล่ diff เอง
+> ออกแบบผ่าน `/brainstorming` เต็มรูปแบบก่อนเขียนโค้ด (ดู
+> `docs/superpowers/specs/2026-09-01-m365-graph-integration-design.md`) แล้ว implement ผ่าน
+> subagent-driven-development ครบ 10 tasks + final whole-branch review อีก 3 รอบ (ดู
+> `docs/superpowers/plans/2026-09-01-m365-graph-integration.md`) **merge เข้า `main` แล้วจริง
+> (commit `b3174fa`) และ push ขึ้น `origin/main` แล้วจริง** migration ทั้งหมด (`20260901120000_
+> employee_m365_sync`) apply เข้า DB production แล้วจริง `npx tsc --noEmit` สะอาด `npm test`
+> 928 เทสต์ ผ่าน 923 (5 ที่ fail เป็นของเดิมไม่เกี่ยวกับงานนี้ — ดูรายชื่อท้ายไฟล์นี้ที่หัวข้ออื่น)
+
+**ฟีเจอร์ยัง "ปิดเงียบ" อยู่จนกว่าจะตั้งค่า 3 ตัวแปรแวดล้อมใหม่** — `AZURE_TENANT_ID`/
+`AZURE_CLIENT_ID`/`AZURE_CLIENT_SECRET` (ดูรายละเอียดใน § Environment Variables ด้านล่าง) ทุกจุดที่
+เรียก Graph เช็ค `isGraphConfigured()` ก่อนเสมอ ไม่ตั้งค่า = โค้ดทั้งหมดที่เพิ่มมา no-op เงียบ ไม่กระทบ
+ใครที่ยังไม่เปิดใช้ **ต้องสร้าง App Registration ใน Azure AD เอง** (Application permission
+`User.ReadWrite.All` + `Organization.Read.All`, grant admin consent) แล้วเข้า `/settings/m365-sync`
+ไปจับคู่ SKU → Basic/Standard ก่อนอันดับแรก (มีแบนเนอร์เตือนถ้ายังไม่จับคู่ — ดูเหตุผลข้อ 1 ด้านล่าง)
+
+**1) Sync license กลับมาแทน dropdown กรอกมือ** — `src/lib/m365-sync.ts` (`syncM365Licenses`/
+`loadM365Dashboard`) ดึงจาก Microsoft Graph มาเขียนทับ `Employee.m365Plan` จับคู่ด้วยอีเมล เขียนทับ
+เฉพาะคนที่ `m365PlanManualOverride=false` (แก้เองผ่าน dropdown ในหน้าทะเบียนพนักงานจะตั้ง flag นี้เป็น
+`true` ทันที กัน sync ทับตลอดไป — เว้นแต่แก้ผ่าน auto-provisioning/assign license ที่ยังปล่อยเป็น
+`false` เพราะเป็นความจริงจาก M365 เหมือนกัน) เกาะ cron `notify` เดิม (ไม่สร้าง cron ตัวที่ 3 — Vercel
+แผนฟรีจำกัด cron 2 ตัว/โปรเจกต์ ใช้เต็มโควตาอยู่แล้ว) **บั๊ก Critical ที่เจอตอน final review และแก้แล้ว:**
+mapping ว่างเปล่า (tenant ที่เพิ่งตั้งค่าเสร็จ ยังไม่จับคู่ SKU) ถ้าปล่อยให้ sync เขียนจริงจะได้ `plan=null`
+ทับทุกคนที่จับคู่อีเมลได้ — ล้างข้อมูล 115 seat ที่เพิ่งกู้คืนจาก CSV เมื่อวันเดียวกัน (ดูหัวข้อ "เติม M365
+seat ที่หายไป" ด้านบน) ทิ้งหมดโดยไม่มีคำเตือน แก้ด้วย `isMappingConfigured()` กันการเขียนทั้งก้อนจนกว่า
+จะมี SKU จับคู่จริงอย่างน้อย 1 ตัว (`src/lib/m365-plan.ts`)
+
+**2) สร้างบัญชี M365 อัตโนมัติจากใบขอสิทธิ์ที่อนุมัติครบ** — แบ่ง 2 จังหวะตามที่คุยกันไว้ (ฟอร์ม
+สาธารณะไม่มีช่องเลือก Basic/Standard ให้ผู้ขอ): **จังหวะ 1 อัตโนมัติทันทีที่อนุมัติครบ** (เกาะเข้า
+`applyStepDecision()` ใน `src/lib/access-request-decide.ts`, เรียก Graph นอก `$transaction` เสมอ)
+สร้างบัญชี+username จริงเท่านั้น **ยังไม่ผูก license** — **จังหวะ 2 IT กดเองในหน้าใบคำขอ** เลือก
+Basic/Standard → ผูก license → กด "ออกรหัสผ่านใหม่" → คัดลอกส่ง LINE เอง (`src/lib/m365-provision.ts`
++ `src/lib/actions/m365.ts` 2 actions ใหม่ + `M365AccountCard` ใน `provisioning-panel.tsx`)
+**รหัสผ่านไม่เก็บลง DB เด็ดขาดทุกกรณี** ตรงกับที่ตัดสินใจไว้แล้วเมื่อ 2569-08-23
+
+**บั๊กที่แก้ไปพร้อมกัน (ไม่เกี่ยว Graph แต่เจอระหว่างทาง)**: ฟอร์มสาธารณะ `/access-request` ติ๊ก
+Microsoft 365 แล้ว**ส่งไม่ผ่านมาตลอด** เพราะ `createAccessRequestCore` บังคับเลือก variant เสมอ ทั้ง
+ที่ฟอร์มสาธารณะไม่มี UI ให้เลือก — แก้ด้วย `resolveSystemVariants()` ผ่อนกฎเฉพาะ `source="public"`
+(`src/lib/access-request-create.ts`)
+
+**3) Alert หมวดใหม่ `m365OrphanLicense`** — พนักงานพ้นสภาพแต่ยังถือ license ค้าง (เสียค่า seat เปล่า)
+ครบทั้ง 4 จุดที่ต้องแก้พร้อมกันตามที่ handoff 2569-08-28 เตือนไว้ (`registry.ts`/`alerts.ts`/
+`alerts-board.tsx`/`alerts/page.tsx`) โชว์ที่ `/alerts`, กระดิ่ง, digest Discord และลิงก์กลับมาที่หน้า
+`/settings/m365-sync`
+
+**4) การแก้ 3 รอบตอน final review ที่ควรรู้ (สำหรับใครแก้ต่อในไฟล์เหล่านี้)** —
+`src/lib/m365-provision.ts` ผ่านการแก้ 2 รอบซ้อนกัน: รอบแรกแยก transaction สร้างบัญชี M365 ออกจากการ
+เขียน `Employee.email` (กัน unique constraint ชนแล้ว rollback บัญชีจริงที่สร้างไปแล้วทิ้ง) แต่การแยกนั้น
+เอง**สร้างบั๊กใหม่ 2 ตัว** ที่ review รอบสองถึงเจอ: (ก) ผู้แพ้ race ของการเรียกซ้อนกัน (concurrent
+double-invocation) เขียนอีเมลพนักงานทับด้วยบัญชีที่ 2 ที่ไม่มีใครเห็นในแอป (ข) outer catch รายงาน
+"สร้างบัญชีไม่สำเร็จ" ผิดพลาดทั้งที่จริงสร้างสำเร็จแล้วแค่บันทึกลงระบบพัง — **บทเรียน: การแยก
+transaction เพื่อแก้บั๊กหนึ่ง อาจเปิดช่องบั๊กใหม่ที่มองไม่เห็นจนกว่าจะรีวิวรอบสอง** ถ้าจะแก้ไฟล์นี้ต่อ
+อ่านคอมเมนต์ในไฟล์ให้ครบก่อน โดยเฉพาะเรื่อง `createdRow` boolean ที่บอกว่า transaction สร้างแถวจริง
+หรือแพ้ race ไป
+
+**ความเสี่ยงที่ยอมรับไว้แล้ว ไม่ใช่ของที่ลืมแก้** — race แบบ concurrent double-invocation ของ
+`autoProvisionM365Account` ยังสามารถสร้างบัญชี M365 ซ้ำ 2 บัญชีจริงใน Graph ได้ในทางทฤษฎี (คุยกับ
+ผู้ใช้ตรงๆ แล้วเลือกทางแก้แบบจำกัดวง — กันไม่ให้ DB มี 2 แถวซ้ำ + log ไว้ให้ตามเจอ แทนการทำ distributed
+lock เต็มรูปแบบก่อนเรียก Graph ซึ่งเกินสโคป) ดูรายละเอียดเต็มใน commit message ของ `db36de3`/`00aab1a`
+
+**เจอระหว่างทำงาน: มี session คู่ขนานหลายตัวใช้ working directory เดียวกันจริง** (ยืนยันผ่าน
+`git reflog` — commit แปลกปลอม 2 ตัวที่ไม่เกี่ยวกับ M365 โผล่ขึ้นมาบน branch `feature/m365-graph`
+ระหว่างทำงาน ทั้งคู่เป็นแค่ CLAUDE.md ของอีก session) และเจอไฟล์แก้ค้าง (uncommitted) ของ session อื่น
+2 รอบตอนจะ merge — ดู memory `concurrent-sessions-same-repo` เรื่องนี้มีอยู่แล้ว ไม่ต้องสร้างใหม่
+
+**ยังไม่ได้ทำ / ทดสอบจริงกับ tenant จริง** — ทุกอย่างข้างบน implement+review ผ่านโค้ดล้วน ไม่เคยเรียก
+Graph API จริงเลยสักครั้ง (ไม่มี credential ให้ทดสอบตอน implement) **ต้องทดสอบจริงกับ M365 tenant ก่อน
+ถือว่าใช้งานได้จริง** — โดยเฉพาะ: จับคู่อีเมล employee↔M365 ได้ถูกจริงไหม, สร้างบัญชี+รหัสผ่านผ่าน Graph
+ได้จริงไหม, license assign ได้จริงไหม ดูขั้นตอน manual verification เต็มใน
+`docs/superpowers/plans/2026-09-01-m365-graph-integration.md` ท้ายไฟล์
+
+---
+
 ## Tech Stack
 
 | Layer | Tool | หมายเหตุ |
