@@ -112,7 +112,12 @@ export async function autoProvisionM365Account(requestId: number): Promise<void>
     // ที่มีอยู่จริงใน Graph แต่ไม่มีใครในแอปเห็น (M365AccountCard โชว์แค่แถว issued ของผู้ชนะเท่านั้น)
     // ต้องหยุดแค่นี้ ห้าม logAudit/เขียนอีเมลพนักงาน/ติ๊กงานด้วยค่าของบัญชีที่ถูกทิ้งนี้ ไม่งั้นทะเบียน
     // พนักงานจะชี้ไปที่บัญชีที่ไม่มีใครรู้จัก — ปล่อยให้ผู้ชนะเป็นคนจบงานที่เหลือแทน
-    if (!createdRow) return;
+    // log ไว้ที่นี่เท่านั้น (ไม่เขียน note ผ่าน noteOnEmailTask — จะไปแข่งกับงานที่ผู้ชนะเพิ่งติ๊กเสร็จ)
+    // ไม่งั้นบัญชีนี้จะหาไม่เจอที่ไหนเลยแม้แต่ในล็อก กลายเป็นบัญชีส่วนเกินที่ไม่มีทางสืบไปเจอ
+    if (!createdRow) {
+      console.error(`[m365-provision] requestId=${requestId} แพ้ race — บัญชี ${created.userPrincipalName} ที่สร้างไว้กลายเป็นบัญชีส่วนเกินใน Graph ไม่มีแถวในระบบ ต้องตามลบ/จับคู่เอง`);
+      return;
+    }
 
     await logAudit({
       entity: "access_request", entityId: requestId, action: "update",
