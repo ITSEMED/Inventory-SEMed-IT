@@ -120,34 +120,41 @@ export function RoomManager({ siteId, floors }: { siteId: number; floors: RoomMa
         </div>
       )}
 
-      <form onSubmit={submitAdd} className="grid gap-2 rounded-xl border border-dashed border-border p-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">
-        <Field label="ชื่อห้อง"><Input value={label} onChange={(e) => setLabel(e.target.value)} placeholder="เช่น ห้องเซิร์ฟเวอร์" /></Field>
-        {floors.length > 0 && (
-          <Field label="ชั้น">
-            <Select value={floorId} onChange={(e) => setFloorId(e.target.value)}>
-              {floors.map((f) => <option key={f.id} value={f.id}>ชั้น {f.floorNo} · {f.name}</option>)}
-              <option value={NEW_FLOOR}>+ เพิ่มชั้นใหม่…</option>
+      {/* จำนวนช่องในแถวแปรผัน (ชั้น/ชื่อชั้นใหม่โผล่แค่บางเงื่อนไข) — ใช้ grid แบบ auto-fit แทน column
+          template ตายตัว กันช่อง checkbox/ปุ่มกระเด็นไปอยู่แถวใหม่แบบเยื้องไม่ตรงคอลัมน์เดิม (บั๊กที่เจอ
+          ตอนรีวิว UI 2569-09-01: template 5 คอลัมน์ แต่บางทีมีถึง 6-7 ช่อง) */}
+      <form onSubmit={submitAdd} className="space-y-2 rounded-xl border border-dashed border-border p-3">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          <Field label="ชื่อห้อง"><Input value={label} onChange={(e) => setLabel(e.target.value)} placeholder="เช่น ห้องเซิร์ฟเวอร์" /></Field>
+          {floors.length > 0 && (
+            <Field label="ชั้น">
+              <Select value={floorId} onChange={(e) => setFloorId(e.target.value)}>
+                {floors.map((f) => <option key={f.id} value={f.id}>ชั้น {f.floorNo} · {f.name}</option>)}
+                <option value={NEW_FLOOR}>+ เพิ่มชั้นใหม่…</option>
+              </Select>
+            </Field>
+          )}
+          {floorId === NEW_FLOOR && floors.length > 0 && (
+            <Field label="ชื่อชั้นใหม่"><Input value={newFloorName} onChange={(e) => setNewFloorName(e.target.value)} placeholder="เช่น ชั้น 3" /></Field>
+          )}
+          <Field label="ชนิด">
+            <Select value={kind} onChange={(e) => setKind(e.target.value)}>
+              {ROOM_KIND_OPTIONS.map((k) => <option key={k.v} value={k.v}>{k.l}</option>)}
             </Select>
           </Field>
-        )}
-        {floorId === NEW_FLOOR && floors.length > 0 && (
-          <Field label="ชื่อชั้นใหม่"><Input value={newFloorName} onChange={(e) => setNewFloorName(e.target.value)} placeholder="เช่น ชั้น 3" /></Field>
-        )}
-        <Field label="ชนิด">
-          <Select value={kind} onChange={(e) => setKind(e.target.value)}>
-            {ROOM_KIND_OPTIONS.map((k) => <option key={k.v} value={k.v}>{k.l}</option>)}
-          </Select>
-        </Field>
-        <Field label="สี/ป้าย">
-          <Select value={accent} onChange={(e) => setAccent(e.target.value)}>
-            {ROOM_ACCENT_OPTIONS.map((a) => <option key={a.v} value={a.v}>{a.l}</option>)}
-          </Select>
-        </Field>
-        <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
-          <input type="checkbox" checked={assignable} onChange={(e) => setAssignable(e.target.checked)} />
-          เก็บอุปกรณ์ได้
-        </label>
-        <Button type="submit" size="sm" loading={pending} className="gap-1.5"><Plus className="h-3.5 w-3.5" /> เพิ่มห้อง</Button>
+          <Field label="สี/ป้าย">
+            <Select value={accent} onChange={(e) => setAccent(e.target.value)}>
+              {ROOM_ACCENT_OPTIONS.map((a) => <option key={a.v} value={a.v}>{a.l}</option>)}
+            </Select>
+          </Field>
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-2">
+          <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <input type="checkbox" checked={assignable} onChange={(e) => setAssignable(e.target.checked)} />
+            เก็บอุปกรณ์ได้
+          </label>
+          <Button type="submit" size="sm" loading={pending} className="gap-1.5"><Plus className="h-3.5 w-3.5" /> เพิ่มห้อง</Button>
+        </div>
       </form>
 
       {confirmDialog}

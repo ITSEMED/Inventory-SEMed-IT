@@ -278,9 +278,11 @@ export function AssetForm({
     // ห้อง (ผังอาคาร) — คนละมิติกับ "สถานที่" ด้านบน (ไม่ผูกกับสาขาที่เลือกไว้เลย) ไม่บังคับกรอก เพราะ
     // อุปกรณ์จำนวนมาก (access point/กล้อง/software license ฯลฯ) ไม่จำเป็นต้องมีห้อง
     { key: "floorRoomId", defaultLabel: "ห้อง (ผังอาคาร)", gate: true, node: (l) => (
-      <div className="grid gap-1.5">
+      // sm:col-span-2 — กินเต็มแถวตั้งแต่ sm+ แทนที่จะแบ่งครึ่งคอลัมน์เหมือนช่องเดี่ยวอื่น ๆ เพราะข้างในมี
+      // 3 dropdown ซ้อนกัน ถ้าไปอยู่ในคอลัมน์ครึ่งเดียวจะแคบเกินไปจนตัวเลือก/ชื่อห้องภาษาไทยถูกตัด
+      <div className="grid gap-1.5 sm:col-span-2">
         <Label>{l}</Label>
-        <div className="grid grid-cols-3 gap-1.5">
+        <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-3">
           <Select aria-label="อาคาร" value={buildingSiteId} onChange={(e) => { setBuildingSiteId(e.target.value); setFloorId(""); set("floorRoomId", ""); }}>
             <option value="">อาคาร</option>
             {buildingTree.map((b) => <option key={b.siteId} value={b.siteId}>{b.name}</option>)}
