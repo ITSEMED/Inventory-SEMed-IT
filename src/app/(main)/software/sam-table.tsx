@@ -34,6 +34,8 @@ export interface SamLicenseRow {
   purchasePrice: number | null;
   pricePerSeat: number | null;
   seatSource: string | null;
+  /** ชี้ไปที่ลิขสิทธิ์ "แม่" ถ้าแถวนี้เป็นแผนย่อยของซับสคริปชันเดียวกัน (เช่น M365 Standard ใต้ Basic) */
+  parentLicenseId: number | null;
   billingCycle: string | null;
   cancelledAt: string | null;
   notes: string | null;
@@ -54,7 +56,7 @@ function toFormInit(r: SamLicenseRow): SoftwareFormInit {
     licenseType: r.licenseType, hasLicenseKey: r.hasLicenseKey, totalSeats: r.totalSeats,
     vendorName: r.vendorName, vendorContact: r.vendorContact, departmentId: r.departmentId,
     purchaseDate: r.purchaseDate, expiryDate: r.expiryDate, purchasePrice: r.purchasePrice,
-    pricePerSeat: r.pricePerSeat, seatSource: r.seatSource, billingCycle: r.billingCycle,
+    pricePerSeat: r.pricePerSeat, seatSource: r.seatSource, parentLicenseId: r.parentLicenseId, billingCycle: r.billingCycle,
     notes: r.notes, logoUrl: r.logoUrl,
   };
 }
@@ -163,6 +165,15 @@ function daysSinceLabel(days: number | null): string | null {
 
 export function SamTable({ licenses, departments, computers, licenseTypes }: { licenses: SamLicenseRow[]; departments: { id: number; name: string }[]; computers: Computer[]; licenseTypes: string[] }) {
   const router = useRouter();
+  // ตัวเลือก "แผนแม่" สำหรับฟอร์ม — เฉพาะรายการ top-level (ไม่ใช่แผนย่อยของใครอยู่แล้ว)
+  const topLevel = useMemo(() => licenses.filter((l) => l.parentLicenseId == null), [licenses]);
+  // รายการที่มีแผนย่อยของตัวเองอยู่แล้วเลือกเป็นแม่ไม่ได้ (กันวนเป็นวง/ลึกเกิน 1 ชั้น — ดู
+  // validateParentLicense ใน lib/actions/software.ts) และตัวเองก็เลือกตัวเองไม่ได้
+  const hasChildren = useMemo(() => new Set(licenses.filter((l) => l.parentLicenseId != null).map((l) => l.parentLicenseId)), [licenses]);
+  const parentOptionsFor = (selfId?: number) =>
+    selfId != null && hasChildren.has(selfId)
+      ? []
+      : topLevel.filter((l) => l.id !== selfId && !hasChildren.has(l.id)).map((l) => ({ id: l.id, label: `${l.softwareName ?? "#" + l.id}${l.version ? ` (${l.version})` : ""}` }));
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<FilterMode>("all");
   const [drill, setDrill] = useState<SamLicenseRow | null>(null);
@@ -181,11 +192,28 @@ export function SamTable({ licenses, departments, computers, licenseTypes }: { l
     return rows;
   }, [licenses, search, filter]);
 
+  /**
+   * เรียงให้ "แผนย่อย" ไปต่อท้ายแม่ทันที แล้วติดธง child ไว้ให้ UI ย่อหน้า — ลิขสิทธิ์ที่ซื้อหลายแผน
+   * (M365 Basic + Standard) จะได้ดูเป็นรายการเดียวแทนที่จะเหมือนรายการซ้ำสองอัน
+   * ถ้าแม่ถูกกรองออกไปแต่ลูกยังอยู่ ลูกจะขึ้นเป็นรายการเดี่ยวตามปกติ ไม่หายไปจากตาราง
+   */
+  const ordered = useMemo(() => {
+    const present = new Set(filtered.map((r) => r.id));
+    const out: { row: SamLicenseRow; child: boolean; tier: boolean }[] = [];
+    for (const r of filtered) {
+      if (r.parentLicenseId != null && present.has(r.parentLicenseId)) continue; // ไปโผล่ใต้แม่แทน
+      const kids = filtered.filter((c) => c.parentLicenseId === r.id);
+      out.push({ row: r, child: false, tier: kids.length > 0 });
+      for (const k of kids) out.push({ row: k, child: true, tier: true });
+    }
+    return out;
+  }, [filtered]);
+
   return (
     <div className="flex flex-col gap-6 p-6">
       <div className="flex items-center justify-between">
         <h2 className="font-manrope text-base font-semibold">แดชบอร์ดค่าใช้จ่ายซอฟต์แวร์</h2>
-        <SoftwareFormDialog departments={departments} licenseTypes={licenseTypes} />
+        <SoftwareFormDialog departments={departments} licenseTypes={licenseTypes} parentOptions={parentOptionsFor()} />
       </div>
 
       <SoftwareDashboard licenses={licenses} filter={filter} onFilter={setFilter} />
@@ -220,10 +248,10 @@ export function SamTable({ licenses, departments, computers, licenseTypes }: { l
               </tr>
             </thead>
             <tbody>
-              {filtered.length === 0 ? (
+              {ordered.length === 0 ? (
                 <tr><td colSpan={9} className="px-4 py-10 text-center text-muted-foreground">ไม่พบข้อมูล</td></tr>
               ) : (
-                filtered.map((row) => {
+                ordered.map(({ row, child, tier }) => {
                   const cancelled = row.cancelledAt != null;
                   const perSeat = row.pricePerSeat ?? (row.purchasePrice != null && row.totalSeats ? row.purchasePrice / row.totalSeats : null);
                   const sinceLbl = daysSinceLabel(row.daysSincePurchase);
@@ -235,35 +263,43 @@ export function SamTable({ licenses, departments, computers, licenseTypes }: { l
                         if ((e.target as HTMLElement).closest("button,a,input,select,textarea,label,[role=dialog]")) return;
                         router.push(`/software/${row.id}`);
                       }}
-                      className={cn("cursor-pointer border-b border-border/50 transition-colors transition-colors hover:bg-primary/[0.06] hover:shadow-[inset_2px_0_0_0_hsl(var(--primary)/0.55)]", cancelled && "opacity-55")}>
-                      <td className="px-4 py-3">
+                      className={cn("cursor-pointer border-b transition-colors hover:bg-primary/[0.06] hover:shadow-[inset_2px_0_0_0_hsl(var(--primary)/0.55)]",
+                        // แถวแม่ที่มีแผนย่อยไม่ตีเส้นคั่น ให้ดูติดกันเป็นก้อนเดียวกับลูก
+                        tier && !child ? "border-transparent" : "border-border/50", cancelled && "opacity-55")}>
+                      <td className={cn("px-4 py-3", child && "pl-10")}>
                         <div className="flex items-center gap-2.5">
-                          <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-muted">
-                            {row.logoUrl
-                              // eslint-disable-next-line @next/next/no-img-element
-                              ? <img src={row.logoUrl} alt="" className="h-full w-full object-contain" />
-                              : <span className="text-xs font-semibold text-muted-foreground">{(row.softwareName ?? "?").slice(0, 2).toUpperCase()}</span>}
-                          </div>
+                          {child ? (
+                            <span className="w-9 shrink-0 text-center text-sm text-muted-foreground" aria-hidden="true">└</span>
+                          ) : (
+                            <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-muted">
+                              {row.logoUrl
+                                // eslint-disable-next-line @next/next/no-img-element
+                                ? <img src={row.logoUrl} alt="" className="h-full w-full object-contain" />
+                                : <span className="text-xs font-semibold text-muted-foreground">{(row.softwareName ?? "?").slice(0, 2).toUpperCase()}</span>}
+                            </div>
+                          )}
                           <div>
-                            {/* ชื่อเป็นลิงก์จริง — คลิกทั้งแถวเป็นทางลัดของเมาส์ ส่วนคีย์บอร์ดต้องมีทางเข้าที่ Tab ถึงได้ */}
-                            <Link href={`/software/${row.id}`} className="font-medium text-foreground hover:text-primary hover:underline">
-                              {row.softwareName ?? "—"}
+                            {/* ชื่อเป็นลิงก์จริง — คลิกทั้งแถวเป็นทางลัดของเมาส์ ส่วนคีย์บอร์ดต้องมีทางเข้าที่ Tab ถึงได้
+                                แถวลูกโชว์ "ชื่อแผน" แทนชื่อซอฟต์แวร์ (ซ้ำกับแม่ที่อยู่บรรทัดบน) */}
+                            <Link href={`/software/${row.id}`} className={cn("hover:text-primary hover:underline", child ? "text-sm text-foreground" : "font-medium text-foreground")}>
+                              {child ? (row.version ?? row.softwareName ?? "—") : (row.softwareName ?? "—")}
                             </Link>
-                            {row.version && <div className="text-xs text-muted-foreground">v{row.version}</div>}
+                            {!child && row.version && <div className="text-xs text-muted-foreground">{tier ? `แผน ${row.version}` : `v${row.version}`}</div>}
                             {sinceLbl && <div className="text-2xs text-muted-foreground">{sinceLbl}</div>}
                           </div>
                         </div>
                       </td>
-                      <td className="px-4 py-3 text-muted-foreground">{row.publisher ?? "—"}</td>
+                      {/* แถวลูกอยู่ในซับสคริปชันเดียวกับแม่ — ผู้ผลิต/ผู้ขาย/ประเภทซ้ำกันทั้งกลุ่ม ไม่พิมพ์ซ้ำ */}
+                      <td className="px-4 py-3 text-muted-foreground">{child ? "" : row.publisher ?? "—"}</td>
                       <td className="px-4 py-3">
-                        {row.vendorName ? (
+                        {child ? null : row.vendorName ? (
                           <div>
                             <div className="flex items-center gap-1 text-xs text-foreground"><Building2 className="h-3 w-3 text-muted-foreground" />{row.vendorName}</div>
                             {row.vendorContact && <div className="flex items-center gap-1 text-xs text-muted-foreground"><Phone className="h-2.5 w-2.5" />{row.vendorContact}</div>}
                           </div>
                         ) : <span className="text-muted-foreground">—</span>}
                       </td>
-                      <td className="px-4 py-3 text-muted-foreground">{row.licenseType ?? "—"}</td>
+                      <td className="px-4 py-3 text-muted-foreground">{child ? "" : row.licenseType ?? "—"}</td>
                       <td className="px-4 py-3">
                         <div className="flex flex-col gap-1">
                           <SeatBar used={row.usedSeats} total={row.totalSeats} clickable={!!row.seatSource} onClick={() => setDrill(row)} />
@@ -284,7 +320,7 @@ export function SamTable({ licenses, departments, computers, licenseTypes }: { l
                       <td className="px-4 py-3">
                         <div className="flex items-center justify-end gap-1">
                           <LicenseKeysDialog licenseId={row.id} softwareName={row.softwareName} keys={row.keys} computers={computers} />
-                          <SoftwareFormDialog init={toFormInit(row)} departments={departments} licenseTypes={licenseTypes} trigger="edit" />
+                          <SoftwareFormDialog init={toFormInit(row)} departments={departments} licenseTypes={licenseTypes} parentOptions={parentOptionsFor(row.id)} trigger="edit" />
                           <CancelSoftwareButton id={row.id} cancelled={cancelled} />
                           <DeleteSoftwareButton id={row.id} name={row.softwareName} />
                         </div>
@@ -299,29 +335,35 @@ export function SamTable({ licenses, departments, computers, licenseTypes }: { l
 
         {/* การ์ด (<lg) — ข้อมูลชุดเดียวกับตาราง */}
         <div className="space-y-2 p-3 lg:hidden">
-          {filtered.length === 0 ? (
+          {ordered.length === 0 ? (
             <p className="py-10 text-center text-sm text-muted-foreground">ไม่พบข้อมูล</p>
           ) : (
-            filtered.map((row) => {
+            ordered.map(({ row, child }) => {
               const cancelled = row.cancelledAt != null;
               const perSeat = row.pricePerSeat ?? (row.purchasePrice != null && row.totalSeats ? row.purchasePrice / row.totalSeats : null);
               return (
-                <div key={row.id} className={cn("relative space-y-2 rounded-xl border border-border p-3.5", cancelled && "opacity-55")}>
+                // แผนย่อยเยื้องเข้าไปพร้อมเส้นซ้าย ให้เห็นว่าอยู่ใต้ซับสคริปชันของการ์ดบน
+                <div key={row.id} className={cn("relative space-y-2 rounded-xl border border-border p-3.5",
+                  child && "ml-4 border-l-2 border-l-primary/40", cancelled && "opacity-55")}>
                   {/* ปุ่มโปร่งใสทับทั้งการ์ด = คลิกที่ไหนก็เปิดหน้ารายละเอียด, Tab เข้าถึงได้
                       (แพตเทิร์นเดียวกับ asset-row-view) — ปุ่มจริงในการ์ดต้องมี relative z-10 */}
                   <Link href={`/software/${row.id}`} aria-label={`เปิดรายละเอียด ${row.softwareName ?? "ซอฟต์แวร์"}`}
                     className="absolute inset-0 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/45" />
                   <div className="relative flex items-start justify-between gap-2">
                     <div className="flex min-w-0 items-center gap-2.5">
-                      <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-muted">
-                        {row.logoUrl
-                          // eslint-disable-next-line @next/next/no-img-element
-                          ? <img src={row.logoUrl} alt="" className="h-full w-full object-contain" />
-                          : <span className="text-xs font-semibold text-muted-foreground">{(row.softwareName ?? "?").slice(0, 2).toUpperCase()}</span>}
-                      </div>
+                      {child ? (
+                        <span className="w-9 shrink-0 text-center text-sm text-muted-foreground" aria-hidden="true">└</span>
+                      ) : (
+                        <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-muted">
+                          {row.logoUrl
+                            // eslint-disable-next-line @next/next/no-img-element
+                            ? <img src={row.logoUrl} alt="" className="h-full w-full object-contain" />
+                            : <span className="text-xs font-semibold text-muted-foreground">{(row.softwareName ?? "?").slice(0, 2).toUpperCase()}</span>}
+                        </div>
+                      )}
                       <div className="min-w-0">
-                        <p className="truncate text-sm font-medium text-foreground">{row.softwareName ?? "—"}</p>
-                        <p className="text-2xs text-muted-foreground">{row.publisher ?? "—"}{row.version ? ` · v${row.version}` : ""}</p>
+                        <p className="truncate text-sm font-medium text-foreground">{child ? `แผน ${row.version ?? row.softwareName ?? "—"}` : row.softwareName ?? "—"}</p>
+                        <p className="text-2xs text-muted-foreground">{child ? `${row.usedSeats} seat` : `${row.publisher ?? "—"}${row.version ? ` · แผน ${row.version}` : ""}`}</p>
                       </div>
                     </div>
                     <StatusBadge days={row.daysToExpiry} cancelled={cancelled} />
@@ -339,7 +381,7 @@ export function SamTable({ licenses, departments, computers, licenseTypes }: { l
                   </div>
                   <div className="relative z-10 flex items-center justify-end gap-1">
                     <LicenseKeysDialog licenseId={row.id} softwareName={row.softwareName} keys={row.keys} computers={computers} />
-                    <SoftwareFormDialog init={toFormInit(row)} departments={departments} licenseTypes={licenseTypes} trigger="edit" />
+                    <SoftwareFormDialog init={toFormInit(row)} departments={departments} licenseTypes={licenseTypes} parentOptions={parentOptionsFor(row.id)} trigger="edit" />
                     <CancelSoftwareButton id={row.id} cancelled={cancelled} />
                     <DeleteSoftwareButton id={row.id} name={row.softwareName} />
                   </div>

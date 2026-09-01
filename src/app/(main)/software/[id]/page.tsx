@@ -15,6 +15,7 @@ import { getSignedUrls } from "@/lib/media";
 import { cn, formatDate } from "@/lib/utils";
 import { annualCost, costBase, BILLING_CYCLE_TH } from "@/lib/software/annual-cost";
 import { loadSeatConsumers } from "@/lib/software/seat-usage";
+import { ManualSeats } from "./manual-seats";
 import { SEAT_SOURCE_LABEL } from "@/lib/software/seat-source";
 import { SoftwareFormDialog } from "../software-form-dialog";
 import { LicenseKeysDialog } from "../license-keys-dialog";
@@ -44,6 +45,7 @@ export default async function SoftwareDetailPage({ params }: { params: Promise<{
       include: {
         department: true,
         keys: { include: { asset: { select: { assetId: true, deviceName: true } } }, orderBy: { id: "asc" } },
+        manualSeats: { orderBy: { label: "asc" } },
         registerEntry: { select: { registrationNo: true, name: true, status: true } },
       },
     }),
@@ -59,10 +61,30 @@ export default async function SoftwareDetailPage({ params }: { params: Promise<{
   if (!license || license.deletedAt) notFound();
 
   // licenseTypeRows กับ signedLogo ไม่ขึ้นต่อกันเลย — เดิมรอทีละตัว ยิงคู่ขนานแทน
-  const [licenseTypeRows, signedLogo] = await Promise.all([
+  // แผนทั้งหมดในซับสคริปชันเดียวกัน (เช่น M365 Basic + Standard) — แม่คือ parentLicenseId ถ้ามี
+  // ไม่งั้นตัวเองเป็นแม่ โชว์เฉพาะตอนที่มีมากกว่า 1 แผนจริง ๆ
+  const rootLicenseId = license.parentLicenseId ?? license.id;
+  const [licenseTypeRows, signedLogo, groupPlans] = await Promise.all([
     prisma.softwareLicense.findMany({ where: { deletedAt: null }, select: { licenseType: true } }),
     license.logoUrl ? getSignedUrls([license.logoUrl]) : Promise.resolve({} as Record<string, string>),
+    prisma.softwareLicense.findMany({
+      where: { deletedAt: null, OR: [{ id: rootLicenseId }, { parentLicenseId: rootLicenseId }] },
+      select: { id: true, softwareName: true, version: true, totalSeats: true, seatSource: true },
+      orderBy: { id: "asc" },
+    }),
   ]);
+
+  // ตัวเลือก "แผนแม่" ในฟอร์มแก้ไข — เฉพาะรายการ top-level อื่น ๆ ที่ไม่ใช่ตัวเอง และตัวเองต้องยัง
+  // ไม่มีแผนย่อยของตัวเอง (กันวนเป็นวง/ลึกเกิน 1 ชั้น — ดู validateParentLicense ใน lib/actions/software.ts)
+  const hasOwnChildren = groupPlans.some((p) => p.id !== license.id) && license.parentLicenseId == null;
+  const parentCandidates = license.parentLicenseId == null && !hasOwnChildren
+    ? await prisma.softwareLicense.findMany({
+        where: { deletedAt: null, parentLicenseId: null, id: { not: license.id } },
+        select: { id: true, softwareName: true, version: true },
+        orderBy: { softwareName: "asc" },
+      })
+    : [];
+  const parentOptions = parentCandidates.map((p) => ({ id: p.id, label: `${p.softwareName ?? "#" + p.id}${p.version ? ` (${p.version})` : ""}` }));
   const licenseTypes = Array.from(new Set(licenseTypeRows.map((l) => l.licenseType).filter((v): v is string => !!v))).sort();
   const logo = license.logoUrl ? signedLogo[license.logoUrl] ?? null : null;
 
@@ -78,8 +100,8 @@ export default async function SoftwareDetailPage({ params }: { params: Promise<{
   const daysToExpiry = dayDiff(license.expiryDate);
   const daysSincePurchase = license.purchaseDate ? Math.max(0, -(dayDiff(license.purchaseDate) ?? 0)) : null;
 
-  const seatConsumers = consumersFor(license.seatSource);
-  const usedSeats = license.seatSource ? seatConsumers.length : 0;
+  const seatConsumers = consumersFor(license.id, license.seatSource);
+  const usedSeats = seatConsumers.length;
   const overQuota = license.totalSeats != null && usedSeats > license.totalSeats;
   const cancelled = license.cancelledAt != null;
 
@@ -112,11 +134,12 @@ export default async function SoftwareDetailPage({ params }: { params: Promise<{
               purchaseDate: license.purchaseDate ? license.purchaseDate.toISOString() : null,
               expiryDate: license.expiryDate ? license.expiryDate.toISOString() : null,
               purchasePrice: costInput.purchasePrice, pricePerSeat: costInput.pricePerSeat,
-              seatSource: license.seatSource, billingCycle: license.billingCycle,
+              seatSource: license.seatSource, parentLicenseId: license.parentLicenseId, billingCycle: license.billingCycle,
               notes: license.notes, logoUrl: logo,
             }}
             departments={departments}
             licenseTypes={licenseTypes}
+            parentOptions={parentOptions}
             trigger="edit"
           />
         </div>
@@ -188,6 +211,30 @@ export default async function SoftwareDetailPage({ params }: { params: Promise<{
                   style={{ width: `${Math.min((usedSeats / license.totalSeats) * 100, 100)}%` }} />
               </div>
             ) : null}
+            {groupPlans.length > 1 && (
+              <div className="space-y-1 rounded-xl border border-border/60 bg-muted/30 p-2.5">
+                <p className="text-2xs font-semibold text-muted-foreground">แผนในซับสคริปชันนี้</p>
+                {groupPlans.map((p) => {
+                  const used = consumersFor(p.id, p.seatSource).length;
+                  const over = p.totalSeats != null && used > p.totalSeats;
+                  const self = p.id === license.id;
+                  return (
+                    <div key={p.id} className="flex items-center justify-between gap-2 text-xs">
+                      {self ? (
+                        <span className="font-medium text-foreground">{p.version ?? p.softwareName ?? "—"} (แผนนี้)</span>
+                      ) : (
+                        <Link href={`/software/${p.id}`} className="text-foreground hover:text-primary hover:underline">
+                          {p.version ?? p.softwareName ?? "—"}
+                        </Link>
+                      )}
+                      <span className={cn("shrink-0 tabular-nums", over ? "font-semibold text-destructive" : "text-muted-foreground")}>
+                        {used} / {p.totalSeats ?? "—"}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
             <p className="text-2xs text-muted-foreground">
               {license.seatSource
                 ? SEAT_SOURCE_LABEL[license.seatSource] ?? license.seatSource
@@ -203,6 +250,10 @@ export default async function SoftwareDetailPage({ params }: { params: Promise<{
                 ))}
               </div>
             )}
+            <ManualSeats
+              licenseId={license.id}
+              seats={license.manualSeats.map((m) => ({ id: m.id, label: m.label, note: m.note }))}
+            />
           </Card>
 
           {/* คลังคีย์ — จัดการผ่าน dialog ตัวเดียวกับหน้ารายการ ไม่เขียน logic ซ้ำสองชุด */}

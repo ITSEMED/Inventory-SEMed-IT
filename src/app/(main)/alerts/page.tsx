@@ -34,6 +34,7 @@ export default async function AlertsPage() {
           agentOffline: a.agentOffline,
           agentEdrMissing: a.agentEdrMissing,
           agentCriticalChange: a.agentCriticalChange,
+          m365OrphanLicense: a.m365OrphanLicense,
           notInspected: a.notInspected,
           suppressed: a.suppressed,
         }}

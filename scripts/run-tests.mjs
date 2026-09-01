@@ -35,9 +35,18 @@ if (files.length === 0) {
 
 console.log(`พบ ${files.length} test files`);
 
-const result = spawnSync(process.execPath, ["--import", "tsx", "--test", ...files], {
-  stdio: "inherit",
-  cwd: rootDir,
-});
+const result = spawnSync(
+  process.execPath,
+  // "--conditions=react-server" ต้องมี ไม่งั้นไฟล์ไหนก็ตามที่ import "server-only" (ตรงหรือทาง
+  // อ้อม) จะ throw ทันทีตอนโหลดโมดูล — แพ็กเกจจริงของ "server-only" ประกาศ exports สองทาง
+  // (`react-server` → ไฟล์เปล่า, `default` → throw Error) แล้วปกติ Next.js bundler resolve เข้า
+  // เงื่อนไข "react-server" ให้เองเวลา build จริง แต่ plain `node`/tsx ไม่รู้จักเงื่อนไขนี้เลยถ้าไม่สั่ง
+  // ชัดเจน ทำให้เทสต์ไฟล์ไหนก็ตามที่ import chain ไปเจอไฟล์ "server-only" ล้มทั้งไฟล์ตั้งแต่ตอนโหลด
+  ["--conditions=react-server", "--import", "tsx", "--test", ...files],
+  {
+    stdio: "inherit",
+    cwd: rootDir,
+  },
+);
 
 process.exit(result.status ?? 1);

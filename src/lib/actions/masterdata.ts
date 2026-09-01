@@ -126,13 +126,26 @@ export async function updateEmployee(input: {
     await requireCap("masterdata:write");
     let hireDate: Date | null | undefined;
     let resignDate: Date | null | undefined;
+    let current: { hireDate: Date | null; resignDate: Date | null; m365Plan: string | null } | null = null;
     if (input.hireDate !== undefined || input.resignDate !== undefined) {
       // ต้องเทียบกับค่าที่มีอยู่แล้วถ้าฝั่ง caller ส่งมาแค่ฟิลด์เดียว (ไม่งั้นเทียบกับ undefined เพี้ยน)
-      const current = await prisma.employee.findUnique({ where: { id: input.id }, select: { hireDate: true, resignDate: true } });
+      current = await prisma.employee.findUnique({ where: { id: input.id }, select: { hireDate: true, resignDate: true, m365Plan: true } });
       hireDate = input.hireDate !== undefined ? parseDateInput(input.hireDate) : current?.hireDate ?? null;
       resignDate = input.resignDate !== undefined ? parseDateInput(input.resignDate) : current?.resignDate ?? null;
       const orderError = validateHireResignOrder(hireDate, resignDate);
       if (orderError) return { ok: false, error: orderError };
+    }
+    // ฟอร์มแก้โปรไฟล์ (people-directory.tsx) ส่ง m365Plan มาด้วยทุกครั้งที่กด Save เสมอ (prefill จาก
+    // ค่าปัจจุบัน) ไม่ใช่แค่ตอนแอดมินตั้งใจแก้ช่องนี้จริงๆ — ถ้าตั้ง manualOverride แค่เพราะ "มีค่าส่งมา"
+    // (input.m365Plan !== undefined) จะกลายเป็นว่าแก้เบอร์โทร/ตำแหน่งเฉยๆ ก็ทำให้ syncM365Licenses()
+    // หยุด sync ให้คนนั้นถาวรโดยไม่ตั้งใจ (มัน skip ทุกคนที่ manualOverride=true) ต้องเทียบกับค่าที่เก็บ
+    // ไว้จริงในฐานข้อมูลก่อน ตั้ง override เฉพาะตอนค่าต่างจริงเท่านั้น
+    let m365PlanManualOverride = false;
+    if (input.m365Plan !== undefined) {
+      if (!current) {
+        current = await prisma.employee.findUnique({ where: { id: input.id }, select: { hireDate: true, resignDate: true, m365Plan: true } });
+      }
+      m365PlanManualOverride = (input.m365Plan || null) !== (current?.m365Plan ?? null);
     }
     await prisma.employee.update({
       where: { id: input.id },
@@ -144,7 +157,11 @@ export async function updateEmployee(input: {
         ...(input.phone !== undefined ? { phone: input.phone?.trim() || null } : {}),
         ...(input.jobTitle !== undefined ? { jobTitle: input.jobTitle?.trim() || null } : {}),
         ...(input.nickname !== undefined ? { nickname: input.nickname?.trim() || null } : {}),
-        ...(input.m365Plan !== undefined ? { m365Plan: input.m365Plan || null } : {}),
+        // แก้ผ่านฟอร์มนี้ = คนตั้งใจกรอกเอง → กัน sync จาก M365 มาเขียนทับตลอดไป
+        // (การเขียนกลับจาก Graph เองใช้ path อื่นและตั้ง manualOverride=false ไว้แล้ว)
+        // ตั้ง manualOverride=true เฉพาะตอนค่าที่ส่งมาต่างจากค่าเดิมจริง (ดูคอมเมนต์ด้านบน) — ถ้าค่าเท่าเดิม
+        // (กรณีปกติ: แก้ช่องอื่นแล้วฟอร์มแนบ m365Plan เดิมมาด้วย) เขียน m365Plan ทับตัวเอง (no-op) แต่ไม่แตะ flag
+        ...(input.m365Plan !== undefined ? { m365Plan: input.m365Plan || null, ...(m365PlanManualOverride ? { m365PlanManualOverride: true } : {}) } : {}),
         ...(input.isActive != null ? { isActive: input.isActive } : {}),
         ...(input.hireDate !== undefined ? { hireDate } : {}),
         ...(input.resignDate !== undefined ? { resignDate } : {}),

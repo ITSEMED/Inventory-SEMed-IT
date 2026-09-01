@@ -348,6 +348,14 @@ model Employee {
   clipPosterPath            String?                   @map("clip_poster_path")
   departmentId              Int?                      @map("department_id")
   m365Plan                  String?                   @map("m365_plan") @db.VarChar(20) // null | "basic" | "standard" — นับ seat license M365
+  /// true = IT แก้แพ็กเกจเองผ่าน dropdown ในหน้าทะเบียนพนักงาน — sync จาก M365 จะข้ามคนนี้ตลอดไป
+  /// (แนวคิดเดียวกับ PmChecklistItem.manualOverride) การเขียนกลับจาก Graph เอง (sync/provisioning)
+  /// ไม่นับเป็น "มือ" — ยังคงเป็น false เพราะมาจากความจริงฝั่ง M365 เหมือนกัน
+  m365PlanManualOverride    Boolean                   @default(false) @map("m365_plan_manual_override")
+  /// mail/userPrincipalName จริงจาก Graph ที่จับคู่ได้ล่าสุด — ไว้ตรวจว่า sync จับคู่ใครกับใคร
+  m365Mail                  String?                   @map("m365_mail")
+  /// เวลาที่ sync ล่าสุด "เจอ" คนนี้ใน M365 — แยก "ยังไม่เคย sync" ออกจาก "sync แล้วไม่เจอ"
+  m365LastSyncAt            DateTime?                 @map("m365_last_sync_at")
   /// เลขบัตรประชาชน เข้ารหัส AES-GCM เหมือน AccessRequest.nationalIdEnc (2569-08-23 ย้ายมาเก็บ "ต้นทาง"
   /// ที่ทะเบียนพนักงานด้วย — ใบขอ/แก้ไข/ยกเลิกสิทธิ์ครั้งถัดไปของคนเดิมจะดึงมาเติมให้อัตโนมัติแทนต้องพิมพ์ซ้ำ
   /// ใบ AccessRequest เองยังเก็บ snapshot ของตัวเองไว้เหมือนเดิม อันนี้เป็นแค่ "ค่าล่าสุดที่รู้" ของคน ๆ นั้น
@@ -2543,16 +2551,24 @@ model SoftwareLicense {
   /// ใช้คิดค่าใช้จ่ายต่อปีได้: monthly ×12 · annual ×1 · perpetual = จ่ายครั้งเดียว ไม่นับเป็นค่าใช้จ่ายประจำ
   billingCycle  String?                @map("billing_cycle") @db.VarChar(20)
   cancelledAt   DateTime?              @map("cancelled_at") // ยกเลิกการใช้งาน (ยังอยู่ในรายการ ต่างจาก deletedAt)
+  /// แผนย่อยของซับสคริปชันเดียวกัน — ชี้ไปที่ลิขสิทธิ์ "แม่" เพื่อให้หน้า /software จัดกลุ่มโชว์เป็น
+  /// รายการเดียว (เช่น Microsoft 365 ที่มีทั้ง Business Basic และ Business Standard คนละโควต้า
+  /// คนละราคา คนละ seatSource) เป็นเรื่องการแสดงผลล้วน ๆ — รายงาน/ค่าใช้จ่าย/คลังคีย์ยังอ่านทีละแถว
+  parentLicenseId Int?                 @map("parent_license_id")
   notes         String?
   deletedAt     DateTime?              @map("deleted_at") // soft-delete
   createdAt     DateTime               @default(now()) @map("created_at")
   updatedAt     DateTime               @updatedAt @map("updated_at")
   department    Department?            @relation(fields: [departmentId], references: [id])
+  parent        SoftwareLicense?       @relation("LicenseTier", fields: [parentLicenseId], references: [id], onDelete: SetNull)
+  children      SoftwareLicense[]      @relation("LicenseTier")
   installations LicenseInstallation[]
+  manualSeats   LicenseManualSeat[]
   keys          LicenseKey[]
   registerEntry SoftwareRegisterEntry?
 
   @@index([departmentId])
+  @@index([parentLicenseId])
   @@map("software_licenses")
 }
 
@@ -2595,6 +2611,26 @@ model LicenseInstallation {
 
   @@unique([licenseId, assetDbId])
   @@map("license_installations")
+}
+
+// ที่นั่ง (seat) ที่ไม่ใช่พนักงานและไม่ใช่เครื่องคอม — เช่น mailbox ส่วนกลางของแผนกใน Microsoft 365
+// (hr@ / purchase@ / xray@ ...) ซึ่งกิน license จริงแต่ไม่มีวันเป็นแถวใน Employee หรือ Asset
+//
+// ใช้ LicenseInstallation แทนไม่ได้เพราะตารางนั้น assetDbId เป็น required FK ไปที่ Asset เสมอ
+// รายการที่บันทึกตรงนี้จะถูก "บวกเพิ่ม" จากจำนวนที่ seatSource นับได้ ไม่ใช่แทนที่ — ดู
+// loadSeatConsumers() ใน src/lib/software/seat-usage.ts (สูตรนับ seat อยู่ที่นั่นแหล่งเดียว)
+model LicenseManualSeat {
+  id        Int      @id @default(autoincrement())
+  licenseId Int      @map("license_id")
+  label     String   @db.VarChar(160) // ชื่อ/อีเมลที่ถือ seat นี้
+  note      String?  @db.VarChar(200) // ใช้ทำอะไร / แผนกไหนดูแล
+  createdAt DateTime @default(now()) @map("created_at")
+
+  license SoftwareLicense @relation(fields: [licenseId], references: [id], onDelete: Cascade)
+
+  @@unique([licenseId, label]) // กันบันทึกซ้ำแล้ว seat พองโดยไม่รู้ตัว
+  @@index([licenseId])
+  @@map("license_manual_seats")
 }
 
 // ─── STOCK (quantity-based consumables) ──────────────────────────────────────
@@ -3287,10 +3323,28 @@ model SoftwareRegisterEntry {
 
   softwareLicense SoftwareLicense?             @relation(fields: [softwareLicenseId], references: [id])
   departments     SoftwareRegisterDepartment[]
+  attachments     SoftwareRegisterAttachment[]
 
   @@index([type, category])
   @@index([status])
   @@map("software_register_entries")
+}
+
+/// ไฟล์แนบต่อรายการทะเบียน (เช่น สแกนเอกสารอนุมัติเดิมที่ยังไม่มีลายเซ็นในระบบ e-approval)
+/// — รองรับหลายไฟล์ต่อรายการ (mirror RepairAttachment) ต่างจาก logoUrl ที่เป็น field เดี่ยว
+model SoftwareRegisterAttachment {
+  id              Int      @id @default(autoincrement())
+  entryId         Int      @map("entry_id")
+  filePath        String   @map("file_path")
+  fileName        String?  @map("file_name") @db.VarChar(200)
+  contentType     String?  @map("content_type") @db.VarChar(100)
+  uploadedByEmail String?  @map("uploaded_by_email") @db.VarChar(120)
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  entry SoftwareRegisterEntry @relation(fields: [entryId], references: [id], onDelete: Cascade)
+
+  @@index([entryId])
+  @@map("software_register_attachments")
 }
 
 model SoftwareRegisterDepartment {

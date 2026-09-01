@@ -65,6 +65,9 @@ export type Person = {
   /** เฉพาะ kind=employee — วันที่เริ่มงาน/พ้นสภาพ (yyyy-mm-dd) ใช้ทำกราฟคนเข้า-ออกที่ /settings/employees/dashboard */
   hireDate?: string | null;
   resignDate?: string | null;
+  /** เฉพาะ kind=employee — ที่มาของค่า m365Plan (sync จาก M365 หรือ IT กรอกเอง) */
+  m365PlanManualOverride?: boolean;
+  m365LastSyncAt?: string | null;
 };
 
 type HistoryItem = { action: string; item: string; date: string };
@@ -768,6 +771,15 @@ function ProfileDrawer({ m, kind, departments, editMode, jobTitles, teamOptions,
                       <span className={cn("h-[7px] w-[7px] shrink-0 rounded-full", g.dot)} />
                       {g.label}
                       {m.m365Plan == null && <span className="text-[11px] text-muted-foreground">— กด “แก้ไขข้อมูล” เพื่อระบุ</span>}
+                      {m.m365Plan != null && (
+                        <span className="text-[11px] text-muted-foreground">
+                          {m.m365PlanManualOverride
+                            ? "· ✍️ กรอกเอง (ระบบจะไม่ sync ทับ)"
+                            : m.m365LastSyncAt
+                              ? "· 🔄 sync จาก Microsoft 365"
+                              : ""}
+                        </span>
+                      )}
                     </p>
                   </div>
                 );

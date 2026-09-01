@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getAlerts, ALERT_QUERY_CAP } from "@/lib/alerts";
 import { postDiscord, postTelegram, formatAlertsDigest, formatAlertsDigestText } from "@/lib/notify";
 import { cleanupAgentComputersRetention } from "@/lib/agent-computers/retention";
+import { syncM365Licenses } from "@/lib/m365-sync";
 import { prisma } from "@/lib/prisma";
 import { ALERT_CATEGORIES } from "@/lib/alerts/registry";
 import { planReap, listsFromAlerts } from "@/lib/alerts/reaper";
@@ -41,6 +42,15 @@ export async function GET(request: NextRequest) {
   // housekeeping ไม่ควรทำให้การแจ้งเตือน Discord/Telegram รายวันพังไปด้วยถ้าลบไม่สำเร็จ
   try {
     await cleanupAgentComputersRetention();
+  } catch {
+    // เงียบไว้ — ลองใหม่พรุ่งนี้ ไม่ใช่เรื่องเร่งด่วน
+  }
+
+  // sync license จาก Microsoft 365 — เกาะ cron ตัวนี้เพราะ Vercel แผนฟรีจำกัด cron ไว้ 2 ตัว/โปรเจกต์
+  // และใช้เต็มโควตาแล้ว (backup + notify) แยก try/catch เองเหมือน housekeeping ตัวอื่น: sync พังต้องไม่
+  // ทำให้ digest รายวันไม่ส่ง
+  try {
+    await syncM365Licenses();
   } catch {
     // เงียบไว้ — ลองใหม่พรุ่งนี้ ไม่ใช่เรื่องเร่งด่วน
   }

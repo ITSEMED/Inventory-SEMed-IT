@@ -4,6 +4,7 @@ import type { AccessRequestKind, AccessRequestStatus, AccessRequestStep } from "
 import { accessStepStamp, computeRequestStatus, type StepActorStamp } from "@/lib/access-request-flow";
 import { logAudit } from "@/lib/actions/audit";
 import { autoSendLineForActiveStep } from "@/lib/access-request-line";
+import { autoProvisionM365Account } from "@/lib/m365-provision";
 
 /**
  * ทรานแซกชันตัดสินใจขั้นหนึ่ง — ใช้ร่วมกันระหว่าง decideAccessStep() (ทาง app, ล็อกอิน) และ
@@ -116,4 +117,17 @@ export async function applyStepDecision(input: {
 
   // ขั้นถัดไปอาจเป็นขั้นที่ผูก LINE ไว้แล้ว — ส่งการ์ดอนุมัติอัตโนมัติทันที (no-op เงียบ ๆ ถ้าไม่เข้าเงื่อนไข)
   await autoSendLineForActiveStep(input.requestId);
+
+  // อนุมัติครบแล้ว → สร้างบัญชี M365 ให้เลย ไม่ต้องรอ IT กดปุ่ม
+  // อยู่นอก $transaction ข้างบนโดยตั้งใจ — เรียก Graph ในทรานแซกชันจะถือ connection ค้างระหว่างรอเน็ต
+  // ตัวมันเองไม่ throw ทุกกรณี (ล้มเหลว = งานในเช็คลิสต์ค้างเป็น manual พร้อมโน้ตบอกเหตุผล)
+  if (input.approve) {
+    const after = await prisma.accessRequest.findUnique({
+      where: { id: input.requestId },
+      select: { status: true },
+    });
+    if (after?.status === "provisioning" || after?.status === "approved") {
+      await autoProvisionM365Account(input.requestId);
+    }
+  }
 }

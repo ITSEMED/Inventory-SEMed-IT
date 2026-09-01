@@ -39,8 +39,10 @@ export default async function SoftwarePage() {
   const signed = await getSignedUrls(logoPaths);
 
   const rows: SamLicenseRow[] = licenses.map((lic) => {
-    const seatConsumers = consumersFor(lic.seatSource);
-    const usedSeats = lic.seatSource ? seatConsumers.length : lic.installations.length;
+    const seatConsumers = consumersFor(lic.id, lic.seatSource);
+    // consumersFor รวม LicenseManualSeat (mailbox ส่วนกลาง ฯลฯ) มาให้แล้วทุก seatSource รวมทั้ง null
+    // — ลิขสิทธิ์ที่ยังไม่ตั้งแหล่งนับจึงเป็น "เครื่องที่บันทึกติดตั้ง + ที่นั่งที่บันทึกมือ"
+    const usedSeats = (lic.seatSource ? 0 : lic.installations.length) + seatConsumers.length;
 
     let daysToExpiry: number | null = null;
     if (lic.expiryDate) {
@@ -74,6 +76,7 @@ export default async function SoftwarePage() {
       purchasePrice: lic.purchasePrice != null ? Number(lic.purchasePrice) : null,
       pricePerSeat: lic.pricePerSeat != null ? Number(lic.pricePerSeat) : null,
       seatSource: lic.seatSource,
+      parentLicenseId: lic.parentLicenseId,
       billingCycle: lic.billingCycle,
       cancelledAt: lic.cancelledAt ? lic.cancelledAt.toISOString() : null,
       notes: lic.notes,

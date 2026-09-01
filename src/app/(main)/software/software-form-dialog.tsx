@@ -38,6 +38,8 @@ export type SoftwareFormInit = {
   purchasePrice: number | null;
   pricePerSeat: number | null;
   seatSource: string | null;
+  /** แผนแม่ (ถ้าเป็นแผนย่อยของซับสคริปชันเดียวกัน) — null = ไม่ใช่แผนย่อยของใคร */
+  parentLicenseId: number | null;
   billingCycle: string | null;
   notes: string | null;
   logoUrl?: string | null;
@@ -59,7 +61,7 @@ function toDateInput(v: string | null): string {
 const EMPTY: SoftwareFormInit = {
   softwareName: "", publisher: "", version: "", licenseType: "", hasLicenseKey: false, totalSeats: null,
   vendorName: "", vendorContact: "", departmentId: null, purchaseDate: "", expiryDate: "", purchasePrice: null,
-  pricePerSeat: null, seatSource: "", billingCycle: "", notes: "",
+  pricePerSeat: null, seatSource: "", parentLicenseId: null, billingCycle: "", notes: "",
 };
 
 export function SoftwareFormDialog({
@@ -67,11 +69,14 @@ export function SoftwareFormDialog({
   departments,
   licenseTypes = [],
   trigger,
+  parentOptions = [],
 }: {
   init?: SoftwareFormInit;
   departments: { id: number; name: string }[];
   licenseTypes?: string[];
   trigger?: "add" | "edit";
+  /** ลิขสิทธิ์ที่เลือกเป็น "แผนแม่" ได้ — เฉพาะรายการที่ไม่ใช่แผนย่อยของใครอยู่แล้ว และไม่ใช่ตัวเอง */
+  parentOptions?: { id: number; label: string }[];
 }) {
   const router = useRouter();
   const editing = !!init?.id;
@@ -126,6 +131,7 @@ export function SoftwareFormDialog({
       departmentId: f.departmentId ? Number(f.departmentId) : null,
       purchaseDate: f.purchaseDate || null, expiryDate: f.expiryDate || null,
       purchasePrice: num(f.purchasePrice), pricePerSeat: num(f.pricePerSeat), seatSource: f.seatSource || null,
+      parentLicenseId: f.parentLicenseId ? Number(f.parentLicenseId) : null,
       billingCycle: f.billingCycle || null,
       notes: f.notes,
     };
@@ -274,6 +280,17 @@ export function SoftwareFormDialog({
               </Select>
               <p className="text-2xs text-muted-foreground">EDR = นับเครื่องคอมพ์ที่ติ๊ก &quot;ติดตั้ง EDR&quot; · M365 = นับพนักงานที่ตั้งค่า Microsoft 365 ในหน้าพนักงาน</p>
             </div>
+
+            {parentOptions.length > 0 && (
+              <div className="col-span-2 grid gap-1.5">
+                <Label>เป็นแผนย่อยของ</Label>
+                <Select value={f.parentLicenseId ?? ""} onChange={(e) => set("parentLicenseId", e.target.value ? Number(e.target.value) : null)}>
+                  <option value="">— ไม่ใช่แผนย่อยของใคร —</option>
+                  {parentOptions.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
+                </Select>
+                <p className="text-2xs text-muted-foreground">สำหรับซับสคริปชันที่ซื้อหลายแผน เช่น Microsoft 365 Basic + Standard — เลือกแล้วหน้ารายการจะจัดกลุ่มให้อยู่ใต้แผนแม่</p>
+              </div>
+            )}
 
             {/* ช่วงสัญญา — คนละเรื่องกับ "ประเภทลิขสิทธิ์" ข้างบน
                 ประเภทลิขสิทธิ์ = ได้สิทธิ์มายังไง (OEM / Volume / Subscription)

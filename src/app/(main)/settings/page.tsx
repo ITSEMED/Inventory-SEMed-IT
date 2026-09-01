@@ -96,6 +96,8 @@ export default async function SettingsPage() {
     phone: e.phone,
     jobTitle: e.jobTitle,
     m365Plan: e.m365Plan,
+    m365PlanManualOverride: e.m365PlanManualOverride,
+    m365LastSyncAt: e.m365LastSyncAt ? e.m365LastSyncAt.toISOString() : null,
     currentSystems: currentSystemsByEmployeeId.get(e.id) ?? [],
     departmentId: e.departmentId,
     departmentName: e.department?.name ?? null,
