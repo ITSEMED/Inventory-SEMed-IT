@@ -522,7 +522,11 @@ export async function applyBulkImport(input: { assets: ParsedAssetRow[]; employe
       }
 
       return { assetsCreated, assetsUpdated, employeesCreated: c.empCreates.length, employeesUpdated: c.empUpdates.length, employeesDeleted: c.empDeletes.length };
-    });
+    // ทั้งก้อนนี้เขียนทีละแถวแบบ sequential (พนักงาน + อุปกรณ์ + movement ของอุปกรณ์ที่ถูกคืน
+    // ตอนลบพนักงาน) ไฟล์จริงขนาด ~170 แถวยิงคำสั่งไปกว่าร้อยครั้ง พอบวก latency ของ Supabase
+    // pooler ต่อครั้งแล้วชน default timeout ของ Prisma ที่ 5 วิพอดี (เจอจริง: 5043ms) แล้ว
+    // rollback ทั้งไฟล์ — ตั้งให้ยาวพอสำหรับไฟล์เต็มทะเบียน เท่ากับ stocktake.ts ที่หนักพอกัน
+    }, { timeout: 60_000, maxWait: 15_000 });
 
     revalidatePath("/assets");
     revalidatePath("/settings");
