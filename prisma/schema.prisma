@@ -348,6 +348,14 @@ model Employee {
   clipPosterPath            String?                   @map("clip_poster_path")
   departmentId              Int?                      @map("department_id")
   m365Plan                  String?                   @map("m365_plan") @db.VarChar(20) // null | "basic" | "standard" — นับ seat license M365
+  /// true = IT แก้แพ็กเกจเองผ่าน dropdown ในหน้าทะเบียนพนักงาน — sync จาก M365 จะข้ามคนนี้ตลอดไป
+  /// (แนวคิดเดียวกับ PmChecklistItem.manualOverride) การเขียนกลับจาก Graph เอง (sync/provisioning)
+  /// ไม่นับเป็น "มือ" — ยังคงเป็น false เพราะมาจากความจริงฝั่ง M365 เหมือนกัน
+  m365PlanManualOverride    Boolean                   @default(false) @map("m365_plan_manual_override")
+  /// mail/userPrincipalName จริงจาก Graph ที่จับคู่ได้ล่าสุด — ไว้ตรวจว่า sync จับคู่ใครกับใคร
+  m365Mail                  String?                   @map("m365_mail")
+  /// เวลาที่ sync ล่าสุด "เจอ" คนนี้ใน M365 — แยก "ยังไม่เคย sync" ออกจาก "sync แล้วไม่เจอ"
+  m365LastSyncAt            DateTime?                 @map("m365_last_sync_at")
   /// เลขบัตรประชาชน เข้ารหัส AES-GCM เหมือน AccessRequest.nationalIdEnc (2569-08-23 ย้ายมาเก็บ "ต้นทาง"
   /// ที่ทะเบียนพนักงานด้วย — ใบขอ/แก้ไข/ยกเลิกสิทธิ์ครั้งถัดไปของคนเดิมจะดึงมาเติมให้อัตโนมัติแทนต้องพิมพ์ซ้ำ
   /// ใบ AccessRequest เองยังเก็บ snapshot ของตัวเองไว้เหมือนเดิม อันนี้เป็นแค่ "ค่าล่าสุดที่รู้" ของคน ๆ นั้น
