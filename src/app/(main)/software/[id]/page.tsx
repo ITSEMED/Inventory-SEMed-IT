@@ -69,7 +69,7 @@ export default async function SoftwareDetailPage({ params }: { params: Promise<{
     license.logoUrl ? getSignedUrls([license.logoUrl]) : Promise.resolve({} as Record<string, string>),
     prisma.softwareLicense.findMany({
       where: { deletedAt: null, OR: [{ id: rootLicenseId }, { parentLicenseId: rootLicenseId }] },
-      select: { id: true, softwareName: true, version: true, totalSeats: true, seatSource: true },
+      select: { id: true, softwareName: true, version: true, totalSeats: true, seatSource: true, pricePerSeat: true, purchasePrice: true, billingCycle: true },
       orderBy: { id: "asc" },
     }),
   ]);
@@ -117,6 +117,40 @@ export default async function SoftwareDetailPage({ params }: { params: Promise<{
     ?? (costInput.purchasePrice != null && license.totalSeats ? costInput.purchasePrice / license.totalSeats : null);
 
   const availableKeys = license.keys.filter((k) => k.status === "available").length;
+
+  // สรุปรวมทั้งซับสคริปชัน (ทุกแผน) — ใช้เฉพาะตอนมีมากกว่า 1 แผนจริง ๆ (เช่น M365 Basic + Standard)
+  const isGrouped = groupPlans.length > 1;
+  const planBreakdown = isGrouped
+    ? groupPlans.map((p) => {
+        const consumers = consumersFor(p.id, p.seatSource);
+        const pCostInput = {
+          pricePerSeat: p.pricePerSeat != null ? Number(p.pricePerSeat) : null,
+          totalSeats: p.totalSeats,
+          purchasePrice: p.purchasePrice != null ? Number(p.purchasePrice) : null,
+          billingCycle: p.billingCycle,
+        };
+        return {
+          id: p.id,
+          label: p.version ?? p.softwareName ?? "—",
+          self: p.id === license.id,
+          totalSeats: p.totalSeats,
+          used: consumers.length,
+          consumers,
+          purchasePrice: pCostInput.purchasePrice,
+          yearly: annualCost(pCostInput),
+        };
+      })
+    : [];
+  const groupTotalSeats = isGrouped && planBreakdown.every((p) => p.totalSeats != null)
+    ? planBreakdown.reduce((sum, p) => sum + (p.totalSeats ?? 0), 0)
+    : null;
+  const groupUsedSeats = isGrouped ? planBreakdown.reduce((sum, p) => sum + p.used, 0) : null;
+  const groupPurchasePrice = isGrouped && planBreakdown.every((p) => p.purchasePrice != null)
+    ? planBreakdown.reduce((sum, p) => sum + (p.purchasePrice ?? 0), 0)
+    : null;
+  const groupYearly = isGrouped && planBreakdown.every((p) => p.yearly != null)
+    ? planBreakdown.reduce((sum, p) => sum + (p.yearly ?? 0), 0)
+    : null;
 
   return (
     <PageShell title={license.softwareName ?? "ลิขสิทธิ์ซอฟต์แวร์"} subtitle={license.publisher ?? undefined}>
@@ -198,57 +232,85 @@ export default async function SoftwareDetailPage({ params }: { params: Promise<{
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="flex items-center gap-1.5 font-manrope text-sm font-semibold">
                 {seatConsumers[0]?.kind === "computer" ? <Monitor className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> : <Users className="h-4 w-4 text-muted-foreground" aria-hidden="true" />}
-                การใช้ seat
+                {isGrouped ? "การใช้ seat รวมทุกแผน" : "การใช้ seat"}
               </h3>
-              <span className={cn("text-sm tabular-nums", overQuota ? "font-semibold text-destructive" : "text-foreground")}>
-                {usedSeats} / {license.totalSeats ?? "—"}
-              </span>
+              {isGrouped ? (
+                <span className="text-sm tabular-nums text-foreground">
+                  {groupUsedSeats} / {groupTotalSeats ?? "—"}
+                </span>
+              ) : (
+                <span className={cn("text-sm tabular-nums", overQuota ? "font-semibold text-destructive" : "text-foreground")}>
+                  {usedSeats} / {license.totalSeats ?? "—"}
+                </span>
+              )}
             </div>
-            {license.totalSeats ? (
+            {isGrouped && groupTotalSeats ? (
+              <div className="h-2 rounded-full bg-muted">
+                <div className={cn("h-2 rounded-full transition-all",
+                  (groupUsedSeats ?? 0) >= groupTotalSeats ? "bg-destructive" : ((groupUsedSeats ?? 0) / groupTotalSeats) * 100 >= 80 ? "bg-warm" : "bg-primary")}
+                  style={{ width: `${Math.min(((groupUsedSeats ?? 0) / groupTotalSeats) * 100, 100)}%` }} />
+              </div>
+            ) : !isGrouped && license.totalSeats ? (
               <div className="h-2 rounded-full bg-muted">
                 <div className={cn("h-2 rounded-full transition-all",
                   usedSeats >= license.totalSeats ? "bg-destructive" : (usedSeats / license.totalSeats) * 100 >= 80 ? "bg-warm" : "bg-primary")}
                   style={{ width: `${Math.min((usedSeats / license.totalSeats) * 100, 100)}%` }} />
               </div>
             ) : null}
-            {groupPlans.length > 1 && (
-              <div className="space-y-1 rounded-xl border border-border/60 bg-muted/30 p-2.5">
-                <p className="text-2xs font-semibold text-muted-foreground">แผนในซับสคริปชันนี้</p>
-                {groupPlans.map((p) => {
-                  const used = consumersFor(p.id, p.seatSource).length;
-                  const over = p.totalSeats != null && used > p.totalSeats;
-                  const self = p.id === license.id;
+
+            {isGrouped ? (
+              // แยกแต่ละแผน (เช่น Basic/Standard) — โชว์จำนวน/ราคา/รายชื่อคนใช้ของแต่ละแผนแยกกันชัดเจน
+              // แทนที่จะโชว์แค่ตัวเลขรวมเฉย ๆ (ผู้ใช้ขอ 2569-09-01 — ดู M365 Basic+Standard)
+              <div className="space-y-3">
+                {planBreakdown.map((p) => {
+                  const over = p.totalSeats != null && p.used > p.totalSeats;
                   return (
-                    <div key={p.id} className="flex items-center justify-between gap-2 text-xs">
-                      {self ? (
-                        <span className="font-medium text-foreground">{p.version ?? p.softwareName ?? "—"} (แผนนี้)</span>
-                      ) : (
-                        <Link href={`/software/${p.id}`} className="text-foreground hover:text-primary hover:underline">
-                          {p.version ?? p.softwareName ?? "—"}
-                        </Link>
+                    <div key={p.id} className="space-y-1.5 rounded-xl border border-border/60 bg-muted/20 p-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        {p.self ? (
+                          <span className="text-sm font-semibold text-foreground">{p.label} <span className="font-normal text-muted-foreground">(แผนนี้)</span></span>
+                        ) : (
+                          <Link href={`/software/${p.id}`} className="text-sm font-semibold text-foreground hover:text-primary hover:underline">
+                            {p.label}
+                          </Link>
+                        )}
+                        <span className={cn("shrink-0 text-xs tabular-nums", over ? "font-semibold text-destructive" : "text-muted-foreground")}>
+                          {p.used} / {p.totalSeats ?? "—"} seat
+                          {p.purchasePrice != null && <span className="ml-1.5 text-foreground">· {money(p.purchasePrice)}</span>}
+                        </span>
+                      </div>
+                      {p.consumers.length > 0 && (
+                        <div className="max-h-60 space-y-1 overflow-y-auto">
+                          {p.consumers.map((c, i) => (
+                            <div key={i} className="flex items-center justify-between gap-2 rounded-lg border border-border/50 bg-card px-3 py-1.5 text-xs">
+                              <span className="min-w-0 truncate text-foreground">{c.label}</span>
+                              {c.sub && <span className="shrink-0 text-2xs text-muted-foreground">{c.sub}</span>}
+                            </div>
+                          ))}
+                        </div>
                       )}
-                      <span className={cn("shrink-0 tabular-nums", over ? "font-semibold text-destructive" : "text-muted-foreground")}>
-                        {used} / {p.totalSeats ?? "—"}
-                      </span>
                     </div>
                   );
                 })}
               </div>
-            )}
-            <p className="text-2xs text-muted-foreground">
-              {license.seatSource
-                ? SEAT_SOURCE_LABEL[license.seatSource] ?? license.seatSource
-                : "ยังไม่ได้ตั้งค่าแหล่งนับ seat — แก้ไขลิขสิทธิ์เพื่อเลือกว่าจะนับจากอะไร"}
-            </p>
-            {seatConsumers.length > 0 && (
-              <div className="max-h-80 space-y-1 overflow-y-auto">
-                {seatConsumers.map((c, i) => (
-                  <div key={i} className="flex items-center justify-between gap-2 rounded-lg border border-border/60 px-3 py-1.5 text-xs">
-                    <span className="min-w-0 truncate text-foreground">{c.label}</span>
-                    {c.sub && <span className="shrink-0 text-2xs text-muted-foreground">{c.sub}</span>}
+            ) : (
+              <>
+                <p className="text-2xs text-muted-foreground">
+                  {license.seatSource
+                    ? SEAT_SOURCE_LABEL[license.seatSource] ?? license.seatSource
+                    : "ยังไม่ได้ตั้งค่าแหล่งนับ seat — แก้ไขลิขสิทธิ์เพื่อเลือกว่าจะนับจากอะไร"}
+                </p>
+                {seatConsumers.length > 0 && (
+                  <div className="max-h-80 space-y-1 overflow-y-auto">
+                    {seatConsumers.map((c, i) => (
+                      <div key={i} className="flex items-center justify-between gap-2 rounded-lg border border-border/60 px-3 py-1.5 text-xs">
+                        <span className="min-w-0 truncate text-foreground">{c.label}</span>
+                        {c.sub && <span className="shrink-0 text-2xs text-muted-foreground">{c.sub}</span>}
+                      </div>
+                    ))}
                   </div>
-                ))}
-              </div>
+                )}
+              </>
             )}
             <ManualSeats
               licenseId={license.id}
@@ -317,18 +379,33 @@ export default async function SoftwareDetailPage({ params }: { params: Promise<{
         <div className="space-y-4">
           {/* ค่าใช้จ่าย */}
           <Card className="space-y-3 p-5">
-            <h3 className="flex items-center gap-1.5 font-manrope text-sm font-semibold"><Wallet className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> ค่าใช้จ่าย</h3>
-            <dl className="space-y-3">
-              <Fact label="ยอดรวม" value={costInput.purchasePrice != null ? money(costInput.purchasePrice) : null} />
-              <Fact label="ราคาต่อ seat" value={perSeat != null ? money(perSeat) : null} />
-              {/* ตัวเลขนี้เคยคำนวณอยู่ในฟอร์มกรอกเท่านั้น กรอกเสร็จก็หายไป ไม่มีที่ไหนแสดงอีก */}
-              <Fact label="ค่าใช้จ่ายต่อปี (ประมาณ)" value={yearly != null ? (
-                <span className="font-semibold text-primary">{money(yearly)}{license.billingCycle === "monthly" && <span className="ml-1 text-2xs font-normal text-muted-foreground">(รายเดือน × 12)</span>}</span>
-              ) : null} />
-              <Fact label="จ่ายครั้งเดียว" value={oneTime != null ? (
-                <span>{money(oneTime)} <span className="text-2xs text-muted-foreground">— ซื้อขาด ไม่นับเป็นค่าใช้จ่ายประจำปี</span></span>
-              ) : null} />
-            </dl>
+            <h3 className="flex items-center gap-1.5 font-manrope text-sm font-semibold"><Wallet className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> {isGrouped ? "ค่าใช้จ่ายรวมทุกแผน" : "ค่าใช้จ่าย"}</h3>
+            {isGrouped ? (
+              <dl className="space-y-3">
+                <Fact label="ยอดรวม (ทุกแผน)" value={groupPurchasePrice != null ? <span className="font-semibold text-foreground">{money(groupPurchasePrice)}</span> : null} />
+                <Fact label="ค่าใช้จ่ายต่อปีรวม (ประมาณ)" value={groupYearly != null ? <span className="font-semibold text-primary">{money(groupYearly)}</span> : null} />
+                <div className="space-y-1 border-t border-border/60 pt-3">
+                  {planBreakdown.map((p) => (
+                    <div key={p.id} className="flex items-center justify-between gap-2 text-xs">
+                      <span className="text-muted-foreground">{p.label} ({p.totalSeats ?? "—"} seat)</span>
+                      <span className="tabular-nums text-foreground">{p.purchasePrice != null ? money(p.purchasePrice) : "—"}</span>
+                    </div>
+                  ))}
+                </div>
+              </dl>
+            ) : (
+              <dl className="space-y-3">
+                <Fact label="ยอดรวม" value={costInput.purchasePrice != null ? money(costInput.purchasePrice) : null} />
+                <Fact label="ราคาต่อ seat" value={perSeat != null ? money(perSeat) : null} />
+                {/* ตัวเลขนี้เคยคำนวณอยู่ในฟอร์มกรอกเท่านั้น กรอกเสร็จก็หายไป ไม่มีที่ไหนแสดงอีก */}
+                <Fact label="ค่าใช้จ่ายต่อปี (ประมาณ)" value={yearly != null ? (
+                  <span className="font-semibold text-primary">{money(yearly)}{license.billingCycle === "monthly" && <span className="ml-1 text-2xs font-normal text-muted-foreground">(รายเดือน × 12)</span>}</span>
+                ) : null} />
+                <Fact label="จ่ายครั้งเดียว" value={oneTime != null ? (
+                  <span>{money(oneTime)} <span className="text-2xs text-muted-foreground">— ซื้อขาด ไม่นับเป็นค่าใช้จ่ายประจำปี</span></span>
+                ) : null} />
+              </dl>
+            )}
           </Card>
 
           {/* วันที่ */}
