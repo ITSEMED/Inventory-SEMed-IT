@@ -74,6 +74,16 @@ export async function autoProvisionM365Account(requestId: number): Promise<void>
     }
 
     await prisma.$transaction(async (tx) => {
+      // เช็คซ้ำอีกครั้งในทรานแซกชันนี้เอง — เผื่อมีการเรียกฟังก์ชันนี้ซ้อนกันพร้อมกัน (เช่น
+      // applyStepDecision ถูกเรียกซ้ำ) แล้วทั้งสองรอบผ่านเช็คแรกไปแล้วก่อนจะมาถึงจุดนี้ ระหว่างนั้น
+      // อาจมีบัญชี M365 ถูกสร้างซ้ำที่ Graph ไปแล้วจริง (แก้ตรงนั้นไม่ได้แล้ว ต้องมี distributed lock
+      // ก่อนเรียก Graph ถึงจะปิดช่องได้เต็มที่ ซึ่งเกินสโคปตอนนี้) แต่อย่างน้อยกันไม่ให้ DB มี 2 แถวซ้ำ
+      const already = await tx.accessRequestAccount.findFirst({
+        where: { requestId, phase: "issued" },
+        select: { id: true },
+      });
+      if (already) return;
+
       await tx.accessRequestAccount.create({
         data: {
           requestId,
