@@ -144,7 +144,9 @@ export async function updateEmployee(input: {
         ...(input.phone !== undefined ? { phone: input.phone?.trim() || null } : {}),
         ...(input.jobTitle !== undefined ? { jobTitle: input.jobTitle?.trim() || null } : {}),
         ...(input.nickname !== undefined ? { nickname: input.nickname?.trim() || null } : {}),
-        ...(input.m365Plan !== undefined ? { m365Plan: input.m365Plan || null } : {}),
+        // แก้ผ่านฟอร์มนี้ = คนตั้งใจกรอกเอง → กัน sync จาก M365 มาเขียนทับตลอดไป
+        // (การเขียนกลับจาก Graph เองใช้ path อื่นและตั้ง manualOverride=false ไว้แล้ว)
+        ...(input.m365Plan !== undefined ? { m365Plan: input.m365Plan || null, m365PlanManualOverride: true } : {}),
         ...(input.isActive != null ? { isActive: input.isActive } : {}),
         ...(input.hireDate !== undefined ? { hireDate } : {}),
         ...(input.resignDate !== undefined ? { resignDate } : {}),
