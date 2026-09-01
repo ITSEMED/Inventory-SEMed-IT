@@ -69,14 +69,19 @@ export async function assignM365License(input: {
     if (!r.ok) return { ok: false, error: r.error };
 
     const req = await prisma.accessRequest.findUnique({ where: { id: input.requestId }, select: { employeeId: true } });
+    // ผูก license ใน M365 สำเร็จไปแล้ว (เรียก Graph ไปแล้วด้านบน) แต่ถ้าใบนี้ไม่ผูกกับพนักงาน
+    // ไม่มีที่ให้เขียน m365Plan ลง — ห้ามติ๊กงาน "employee.m365Plan" ว่าเสร็จทั้งที่ไม่มีการเขียนจริง
+    // (เลียนแบบกติกาเดียวกับ toggleProvisionTask ใน access-requests.ts ที่ doneAt ต้องคู่กับ field เขียนจริงเสมอ)
+    if (!req?.employeeId) {
+      return { ok: false, error: "ผูก license ใน Microsoft 365 สำเร็จแล้ว แต่ใบคำขอนี้ยังไม่ได้ผูกกับพนักงานในทะเบียน — ผูกพนักงานก่อนแล้วค่อยลองใหม่" };
+    }
+    const employeeId = req.employeeId;
     await prisma.$transaction(async (tx) => {
-      if (req?.employeeId) {
-        await tx.employee.update({
-          where: { id: req.employeeId },
-          // มาจาก Graph จริง ไม่ใช่คนพิมพ์ → manualOverride คง false ให้ sync ดูแลต่อได้
-          data: { m365Plan: input.plan, m365PlanManualOverride: false },
-        });
-      }
+      await tx.employee.update({
+        where: { id: employeeId },
+        // มาจาก Graph จริง ไม่ใช่คนพิมพ์ → manualOverride คง false ให้ sync ดูแลต่อได้
+        data: { m365Plan: input.plan, m365PlanManualOverride: false },
+      });
       await tx.accessProvisionTask.updateMany({
         where: { requestId: input.requestId, writesBackTo: "employee.m365Plan", doneAt: null },
         data: { doneAt: new Date(), doneByEmail: op.email },
