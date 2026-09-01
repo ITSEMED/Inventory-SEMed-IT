@@ -43,6 +43,42 @@ export type AccessRequestCreateInput = {
 
 type CreateResult = { ok: boolean; error?: string; id?: number; requestNo?: string; trackToken?: string };
 
+export type SystemVariantInput = {
+  id: number;
+  nameTh: string;
+  variants: { code: string; label: string }[];
+};
+
+/**
+ * เลือก variant ของแต่ละระบบ (เช่น M365 → Basic/Standard)
+ *
+ * ฟอร์มสาธารณะ (`source="public"`) **ไม่มีช่องให้เลือก variant** — ผู้ขอไม่รู้อยู่แล้วว่าตัวเองควรได้
+ * Basic หรือ Standard เพราะเป็นเรื่องงบประมาณที่ IT ตัดสิน เดิมบังคับทุก source ทำให้พนักงานที่ติ๊ก
+ * M365 ในฟอร์มสาธารณะส่งใบไม่ผ่านเลย (เจอ error ที่หน้าจอไม่มีช่องให้แก้) — ปล่อยเป็น null ไว้ก่อน
+ * แล้ว IT มาเลือกทีหลังตอน provisioning ส่วนฟอร์มภายในยังบังคับเหมือนเดิม (IT รู้อยู่แล้วตอนกรอก)
+ *
+ * ค่า variant ที่ส่งมาแต่ไม่มีอยู่จริงถือเป็น error เสมอทั้งสอง source — กันค่าปลอมจาก client
+ */
+export function resolveSystemVariants(
+  systems: SystemVariantInput[],
+  chosen: Record<number, string> | undefined,
+  source: "internal" | "public",
+): { ok: true; variantBySystemId: Map<number, string> } | { ok: false; error: string } {
+  const variantBySystemId = new Map<number, string>();
+  for (const s of systems) {
+    if (s.variants.length === 0) continue;
+    const chosenCode = chosen?.[s.id];
+    if (chosenCode == null || chosenCode === "") {
+      if (source === "public") continue;
+      return { ok: false, error: `กรุณาเลือกตัวเลือกย่อยของ "${s.nameTh}" ด้วย` };
+    }
+    const variant = s.variants.find((v) => v.code === chosenCode);
+    if (!variant) return { ok: false, error: `กรุณาเลือกตัวเลือกย่อยของ "${s.nameTh}" ด้วย` };
+    variantBySystemId.set(s.id, variant.label);
+  }
+  return { ok: true, variantBySystemId };
+}
+
 async function auditReq(id: number, summary: string, byEmail: string | null) {
   const r = await prisma.accessRequest.findUnique({ where: { id }, select: { requestNo: true } });
   await logAudit({ entity: "access_request", entityId: id, entityRef: r?.requestNo ?? null, action: "create", summary, byEmail });
@@ -106,15 +142,9 @@ export async function createAccessRequestCore(
   });
   if (systems.length !== input.systemOptionIds.length) return { ok: false, error: "มีรายการระบบที่เลือกไม่ถูกต้อง" };
 
-  // ระบบที่มีตัวเลือกย่อย (เช่น M365 → Basic/Standard) บังคับต้องเลือก variant มาด้วยเสมอ
-  const variantBySystemId = new Map<number, string>();
-  for (const s of systems) {
-    if (s.variants.length === 0) continue;
-    const chosenCode = input.systemVariants?.[s.id];
-    const variant = s.variants.find((v) => v.code === chosenCode);
-    if (!variant) return { ok: false, error: `กรุณาเลือกตัวเลือกย่อยของ "${s.nameTh}" ด้วย` };
-    variantBySystemId.set(s.id, variant.label);
-  }
+  const variantResult = resolveSystemVariants(systems, input.systemVariants, ctx.source);
+  if (!variantResult.ok) return { ok: false, error: variantResult.error };
+  const variantBySystemId = variantResult.variantBySystemId;
 
   const nationalIdEnc = input.nationalId?.trim() ? encrypt(input.nationalId.trim()) : null;
   const nationalIdLast4 = input.nationalId?.trim() ? input.nationalId.trim().slice(-4) : null;
