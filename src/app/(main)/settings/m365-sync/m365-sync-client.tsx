@@ -62,6 +62,15 @@ export function M365SyncClient({ data }: { data: M365DashboardData }) {
         <span className="text-xs text-muted-foreground">sync ล่าสุด: {fmt(data.lastSyncAt)}</span>
       </div>
 
+      {!data.mappingConfigured && (
+        <div className="flex items-start gap-2.5 rounded-xl border border-warm/30 bg-warm/10 px-3.5 py-2.5 text-xs text-warm">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          <p className="m-0 leading-relaxed">
+            ยังไม่ได้จับคู่ license เลย — ระบบจะยังไม่เขียนทับข้อมูล m365Plan ของพนักงานจนกว่าจะจับคู่อย่างน้อย 1 รายการเป็น Basic หรือ Standard ด้านล่าง
+          </p>
+        </div>
+      )}
+
       {data.syncError && (
         <div className="flex items-start gap-2.5 rounded-xl border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-xs text-destructive">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />

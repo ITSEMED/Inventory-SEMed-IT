@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   parseSkuMapping, resolvePlanFromLicenses, graphUserEmail, matchEmployees,
-  findOrphanLicenses, nextUsernameCandidate, generateTempPassword,
+  findOrphanLicenses, nextUsernameCandidate, generateTempPassword, isMappingConfigured,
   type SkuMapping, type GraphUserLike, type EmployeeLike,
 } from "./m365-plan";
 
@@ -82,6 +82,16 @@ test("findOrphanLicenses: พ้นสภาพแล้วแต่ยังถ
   ]);
   assert.equal(r.length, 1);
   assert.equal(r[0].employeeId, 1);
+});
+
+test("isMappingConfigured: ว่างเปล่า หรือมีแต่ ignore → false (ห้าม sync เขียนทับใครเลย)", () => {
+  assert.equal(isMappingConfigured({}), false);
+  assert.equal(isMappingConfigured({ "sku-visio": "ignore" }), false);
+});
+
+test("isMappingConfigured: จับคู่เป็น basic หรือ standard อย่างน้อย 1 ตัว → true", () => {
+  assert.equal(isMappingConfigured({ "sku-basic": "basic" }), true);
+  assert.equal(isMappingConfigured({ "sku-visio": "ignore", "sku-std": "standard" }), true);
 });
 
 test("nextUsernameCandidate: ครั้งแรกใช้ชื่อเดิม ครั้งถัดไปต่อเลขก่อน @", () => {

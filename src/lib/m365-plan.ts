@@ -13,6 +13,15 @@ export const M365_LAST_SYNC_KEY = "m365_last_sync_at";
 export type M365PlanValue = "basic" | "standard" | "ignore";
 export type SkuMapping = Record<string, M365PlanValue>;
 
+/**
+ * mapping ว่างเปล่า (หรือมีแต่ "ignore") = ยังไม่รู้วิธีตีความ license เลยสักตัว ไม่ใช่ "ไม่มีใครมี license"
+ * ต้องแยกจาก "มี mapping จริงแต่ไม่ match อะไรเลย" เพราะ mapping ว่างคือ tenant ที่เพิ่งตั้งค่าเสร็จใหม่ ๆ
+ * (ก่อนแอดมินมีโอกาสมาจับคู่ SKU เลยด้วยซ้ำ) เขียนทับ m365Plan ทุกคนตอนนี้ = ล้างข้อมูลที่พิมพ์มือไว้ทิ้งหมด
+ */
+export function isMappingConfigured(mapping: SkuMapping): boolean {
+  return Object.values(mapping).some((plan) => plan === "basic" || plan === "standard");
+}
+
 const PLAN_VALUES: readonly string[] = ["basic", "standard", "ignore"];
 
 /** ค่าที่อ่านมาจาก DB อาจเป็นอะไรก็ได้ — พังแล้วต้องคืน mapping เปล่า ไม่ใช่ throw ทำหน้าพัง */

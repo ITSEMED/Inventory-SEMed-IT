@@ -2,7 +2,7 @@ import "server-only";
 import { prisma } from "@/lib/prisma";
 import {
   M365_SKU_MAPPING_KEY, M365_LAST_SYNC_KEY, parseSkuMapping,
-  matchEmployees, findOrphanLicenses, type SkuMapping,
+  matchEmployees, findOrphanLicenses, isMappingConfigured, type SkuMapping,
 } from "@/lib/m365-plan";
 import { isGraphConfigured, listGraphUsers, listGraphSkus } from "@/lib/microsoft-graph";
 
@@ -67,6 +67,12 @@ async function runSync(opts: { writeIfDue: boolean; force: boolean }): Promise<{
   const due = opts.force || !last || Date.now() - new Date(last).getTime() >= SYNC_DEBOUNCE_MS;
   if (!opts.writeIfDue || !due) return { updated: 0, skipped: true, unmatched };
 
+  // mapping ว่าง (หรือมีแต่ "ignore") = แอดมินยังไม่เคยจับคู่ SKU เลยสักตัว — เขียนตอนนี้จะได้ plan=null
+  // ทับทุกคนที่ match อีเมลได้ รวมถึงคนที่เคยกรอกมือไว้แล้ว (manualOverride=false โดยดีไซน์) ห้ามเขียน
+  // ไม่นับเป็น "sync แล้ว" ด้วย (ไม่เลื่อน debounce) เพื่อให้ sync จริงเกิดขึ้นทันทีที่แอดมินจับคู่เสร็จ
+  // แทนที่จะต้องรอ 24 ชม.ถัดไป
+  if (!isMappingConfigured(mapping)) return { updated: 0, skipped: true, unmatched };
+
   const now = new Date();
   // เขียนทีละคนแทน updateMany เพราะค่าที่เขียนต่างกันรายคน — ข้อมูลระดับร้อยแถว ไม่ใช่คอขวด
   // แต่ละแถวมี data (plan/mail) ไม่เหมือนกัน updateMany ตัวเดียวส่ง payload ต่างกันต่อแถวไม่ได้
@@ -98,6 +104,8 @@ export type M365DashboardData = {
   configured: boolean;
   lastSyncAt: string | null;
   mapping: SkuMapping;
+  /** true เมื่อจับคู่ SKU เป็น basic/standard ไว้แล้วอย่างน้อย 1 ตัว — false = sync ยังไม่เขียน m365Plan ให้ใครเลย */
+  mappingConfigured: boolean;
   skus: { skuId: string; skuPartNumber: string; enabled: number; consumed: number }[];
   skuError: string | null;
   syncError: string | null;
@@ -112,7 +120,7 @@ export type M365DashboardData = {
 export async function loadM365Dashboard(): Promise<M365DashboardData> {
   const configured = isGraphConfigured();
   if (!configured) {
-    return { configured: false, lastSyncAt: null, mapping: {}, skus: [], skuError: null, syncError: null, unmatched: [], orphans: [] };
+    return { configured: false, lastSyncAt: null, mapping: {}, mappingConfigured: false, skus: [], skuError: null, syncError: null, unmatched: [], orphans: [] };
   }
 
   // sync ให้เองถ้าถึงรอบ แต่ลิสต์ unmatched คำนวณสดทุกครั้งไม่ว่าจะถึงรอบหรือไม่
@@ -134,5 +142,5 @@ export async function loadM365Dashboard(): Promise<M365DashboardData> {
   let skuError: string | null = null;
   try { skus = await listGraphSkus(); } catch (e) { skuError = (e as Error).message; }
 
-  return { configured: true, lastSyncAt, mapping, skus, skuError, syncError, unmatched, orphans };
+  return { configured: true, lastSyncAt, mapping, mappingConfigured: isMappingConfigured(mapping), skus, skuError, syncError, unmatched, orphans };
 }
