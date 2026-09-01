@@ -7,6 +7,8 @@ import { KeyRound, ShieldCheck } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { toggleProvisionTask, issueOutcomeNotice } from "@/lib/actions/access-requests";
+import { assignM365License, issueM365Password } from "@/lib/actions/m365";
+import { Select } from "@/components/ui/select";
 import { TH_TIME_ZONE } from "@/lib/utils";
 import type { AccessProvisionTask, AccessRequestAccount, AccessRequestSystem, AccessSystemOption } from "@prisma/client";
 
@@ -90,6 +92,72 @@ function AccountRow({ account }: { account: AccessRequestAccount }) {
   );
 }
 
+/** แผงจัดการบัญชี M365 ที่ระบบสร้างให้อัตโนมัติตอนอนุมัติครบ — ผูก license + ออกรหัสผ่าน */
+function M365AccountCard({ requestId, upn, canProvision }: { requestId: number; upn: string; canProvision: boolean }) {
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const [plan, setPlan] = useState<"basic" | "standard">("basic");
+  const [password, setPassword] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  function doAssign() {
+    start(async () => {
+      const r = await assignM365License({ requestId, plan });
+      if (r.ok) { toast.success(`ผูก Microsoft 365 ${plan} แล้ว`); router.refresh(); }
+      else toast.error(r.error ?? "ผูก license ไม่สำเร็จ");
+    });
+  }
+
+  function doIssuePassword() {
+    start(async () => {
+      const r = await issueM365Password({ requestId });
+      if (r.ok && r.password) { setPassword(r.password); setCopied(false); }
+      else toast.error(r.error ?? "ออกรหัสผ่านไม่สำเร็จ");
+    });
+  }
+
+  return (
+    <Card className="space-y-3 p-5">
+      <h2 className="flex items-center gap-2 font-manrope text-sm font-semibold">
+        <ShieldCheck className="h-4 w-4" /> บัญชี Microsoft 365
+      </h2>
+      <p className="m-0 font-mono text-sm text-foreground">{upn}</p>
+      <p className="m-0 text-2xs text-muted-foreground">ระบบสร้างให้อัตโนมัติตอนอนุมัติครบ — เลือกแพ็กเกจแล้วออกรหัสผ่านให้พนักงาน</p>
+
+      {canProvision && (
+        <>
+          <div className="flex flex-wrap items-center gap-2">
+            <Select aria-label="แพ็กเกจ Microsoft 365" value={plan} onChange={(e) => setPlan(e.target.value as "basic" | "standard")} className="w-40">
+              <option value="basic">Microsoft 365 Basic</option>
+              <option value="standard">Microsoft 365 Standard</option>
+            </Select>
+            <Button size="sm" onClick={doAssign} loading={pending}>ผูก license</Button>
+            <Button size="sm" variant="outline" onClick={doIssuePassword} disabled={pending}>ออกรหัสผ่านใหม่</Button>
+          </div>
+
+          {password && (
+            <div className="space-y-2 rounded-xl border border-warm/30 bg-warm/10 p-3">
+              <p className="m-0 text-2xs font-semibold text-warm">
+                รหัสผ่านนี้แสดงครั้งเดียว — ปิดหน้านี้แล้วดูซ้ำไม่ได้ คัดลอกส่งพนักงานทาง LINE ตอนนี้เลย
+              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                <code className="select-all rounded-lg border border-border bg-background/60 px-3 py-1.5 font-mono text-sm text-foreground">{password}</code>
+                <Button
+                  size="sm" variant="outline"
+                  onClick={() => { navigator.clipboard.writeText(password); setCopied(true); }}
+                >
+                  {copied ? "คัดลอกแล้ว" : "คัดลอก"}
+                </Button>
+              </div>
+              <p className="m-0 text-2xs text-muted-foreground">พนักงานจะถูกบังคับเปลี่ยนรหัสผ่านตอนล็อกอินครั้งแรก</p>
+            </div>
+          )}
+        </>
+      )}
+    </Card>
+  );
+}
+
 export function ProvisioningPanel({
   requestId, status, tasks, accounts, systems, canProvision,
 }: {
@@ -103,6 +171,7 @@ export function ProvisioningPanel({
   const allDone = tasks.length > 0 && tasks.every((t) => t.doneAt);
   const canClose = canProvision && (status === "provisioning" || status === "approved") && (tasks.length === 0 || allDone);
   const requestedUsername = accounts.find((a) => a.phase === "requested")?.username ?? null;
+  const issuedUpn = accounts.find((a) => a.phase === "issued")?.username ?? null;
 
   function handleClose() {
     start(async () => {
@@ -115,6 +184,8 @@ export function ProvisioningPanel({
 
   return (
     <>
+      {issuedUpn && <M365AccountCard requestId={requestId} upn={issuedUpn} canProvision={canProvision} />}
+
       {tasks.length > 0 && (
         <Card className="space-y-3 p-5">
           <h2 className="flex items-center gap-2 font-manrope text-sm font-semibold"><KeyRound className="h-4 w-4" /> เช็คลิสต์งาน IT</h2>

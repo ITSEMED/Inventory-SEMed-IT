@@ -1,9 +1,11 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireAdmin } from "./_session";
-import { syncM365Licenses } from "@/lib/m365-sync";
-import { M365_SKU_MAPPING_KEY, type SkuMapping } from "@/lib/m365-plan";
+import { requireAdmin, requireCap } from "./_session";
+import { syncM365Licenses, getM365SkuMapping } from "@/lib/m365-sync";
+import { M365_SKU_MAPPING_KEY, type SkuMapping, generateTempPassword } from "@/lib/m365-plan";
+import { assignGraphLicense, resetGraphUserPassword, findGraphUserByUpn } from "@/lib/microsoft-graph";
+import { logAudit } from "./audit";
 import { prisma } from "@/lib/prisma";
 
 type ActionResult = { ok: boolean; error?: string };
@@ -29,6 +31,93 @@ export async function saveM365SkuMapping(mapping: SkuMapping): Promise<ActionRes
     });
     revalidatePath("/settings/m365-sync");
     return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+/** หา userPrincipalName ที่ระบบสร้างไว้ให้ใบนี้ (phase="issued") */
+async function issuedUpnFor(requestId: number): Promise<string | null> {
+  const row = await prisma.accessRequestAccount.findFirst({
+    where: { requestId, phase: "issued" },
+    select: { username: true },
+  });
+  return row?.username ?? null;
+}
+
+/**
+ * ผูก license ตามแพ็กเกจที่ IT เลือก — แยกจากขั้นสร้างบัญชีเพราะฟอร์มสาธารณะไม่มีช่องให้ผู้ขอ
+ * เลือก Basic/Standard (เป็นเรื่องงบประมาณที่ IT ตัดสิน) สำเร็จแล้วติ๊กงาน m365Plan ให้เอง
+ */
+export async function assignM365License(input: {
+  requestId: number;
+  plan: "basic" | "standard";
+}): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const op = await requireCap("access:provision");
+    const upn = await issuedUpnFor(input.requestId);
+    if (!upn) return { ok: false, error: "ใบนี้ยังไม่มีบัญชี M365 ที่ระบบสร้างไว้" };
+
+    const mapping = await getM365SkuMapping();
+    const skuId = Object.entries(mapping).find(([, plan]) => plan === input.plan)?.[0];
+    if (!skuId) return { ok: false, error: `ยังไม่ได้ตั้งค่าว่า license ตัวไหนคือ "${input.plan}" — ตั้งที่ ตั้งค่า › เชื่อม Microsoft 365` };
+
+    const user = await findGraphUserByUpn(upn);
+    if (!user) return { ok: false, error: `ไม่พบบัญชี ${upn} ใน Microsoft 365` };
+
+    const r = await assignGraphLicense(user.id, skuId);
+    if (!r.ok) return { ok: false, error: r.error };
+
+    const req = await prisma.accessRequest.findUnique({ where: { id: input.requestId }, select: { employeeId: true } });
+    await prisma.$transaction(async (tx) => {
+      if (req?.employeeId) {
+        await tx.employee.update({
+          where: { id: req.employeeId },
+          // มาจาก Graph จริง ไม่ใช่คนพิมพ์ → manualOverride คง false ให้ sync ดูแลต่อได้
+          data: { m365Plan: input.plan, m365PlanManualOverride: false },
+        });
+      }
+      await tx.accessProvisionTask.updateMany({
+        where: { requestId: input.requestId, writesBackTo: "employee.m365Plan", doneAt: null },
+        data: { doneAt: new Date(), doneByEmail: op.email },
+      });
+    });
+
+    await logAudit({
+      entity: "access_request", entityId: input.requestId, action: "update",
+      summary: `ผูก Microsoft 365 ${input.plan} ให้ ${upn}`, byEmail: op.email,
+    });
+    revalidatePath(`/access-requests/${input.requestId}`);
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+/**
+ * ออกรหัสผ่านใหม่แล้วคืนกลับไปโชว์ครั้งเดียว — **ไม่บันทึกลง DB ทุกกรณี**
+ * กดซ้ำได้เสมอถ้าทำรหัสหาย (ได้รหัสใหม่ทับ ไม่ใช่ดูรหัสเดิม ซึ่งระบบไม่มีทางรู้อยู่แล้ว)
+ */
+export async function issueM365Password(input: {
+  requestId: number;
+}): Promise<{ ok: boolean; error?: string; password?: string }> {
+  try {
+    const op = await requireCap("access:provision");
+    const upn = await issuedUpnFor(input.requestId);
+    if (!upn) return { ok: false, error: "ใบนี้ยังไม่มีบัญชี M365 ที่ระบบสร้างไว้" };
+
+    const user = await findGraphUserByUpn(upn);
+    if (!user) return { ok: false, error: `ไม่พบบัญชี ${upn} ใน Microsoft 365` };
+
+    const password = generateTempPassword();
+    const r = await resetGraphUserPassword(user.id, password);
+    if (!r.ok) return { ok: false, error: r.error };
+
+    await logAudit({
+      entity: "access_request", entityId: input.requestId, action: "update",
+      summary: `ออกรหัสผ่านใหม่ให้ ${upn}`, byEmail: op.email,
+    });
+    return { ok: true, password };
   } catch (e) {
     return { ok: false, error: (e as Error).message };
   }
