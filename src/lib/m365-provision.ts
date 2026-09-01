@@ -47,6 +47,7 @@ export async function autoProvisionM365Account(requestId: number): Promise<void>
 
     const requested = req.accounts.find((a) => a.phase === "requested")?.username?.trim();
     if (!requested) {
+      console.error(`[m365-provision] requestId=${requestId} ไม่มีชื่อผู้ใช้ที่ต้องการ (phase=requested)`);
       await noteOnEmailTask(requestId, "ระบบสร้างบัญชีอัตโนมัติไม่ได้: ใบนี้ไม่ได้ระบุชื่อผู้ใช้ที่ต้องการ");
       return;
     }
@@ -69,10 +70,16 @@ export async function autoProvisionM365Account(requestId: number): Promise<void>
     }
 
     if (!created) {
-      await noteOnEmailTask(requestId, `ระบบสร้างบัญชี M365 อัตโนมัติไม่สำเร็จ: ${lastError} — กรุณาสร้างเองแล้วติ๊กรายการนี้`);
+      const message = `ระบบสร้างบัญชี M365 อัตโนมัติไม่สำเร็จ: ${lastError} — กรุณาสร้างเองแล้วติ๊กรายการนี้`;
+      console.error(`[m365-provision] requestId=${requestId} สร้างบัญชีไม่สำเร็จ: ${lastError}`);
+      await noteOnEmailTask(requestId, message);
       return;
     }
 
+    // ขั้นตอนนี้ตัวบัญชี M365 มีอยู่จริงใน Graph แล้ว — แถว accessRequestAccount ที่พิสูจน์ว่ามันมีอยู่
+    // ต้อง commit เดี่ยว ๆ ห้ามอยู่ทรานแซกชันเดียวกับงานเก็บกวาดอื่นที่ล้มได้ (เช่น employee.email ชน
+    // unique constraint) เพราะถ้าล้มแล้วทั้งก้อน rollback บัญชีจริงจะกลายเป็น "มีอยู่ใน Graph แต่ระบบ
+    // ไม่รู้จัก" — ไม่มีทาง assign license/ออกรหัสผ่านจากในแอปได้อีกเลย แถมเรียกซ้ำจะไปสร้างบัญชีที่ 2 จริง
     await prisma.$transaction(async (tx) => {
       // เช็คซ้ำอีกครั้งในทรานแซกชันนี้เอง — เผื่อมีการเรียกฟังก์ชันนี้ซ้อนกันพร้อมกัน (เช่น
       // applyStepDecision ถูกเรียกซ้ำ) แล้วทั้งสองรอบผ่านเช็คแรกไปแล้วก่อนจะมาถึงจุดนี้ ระหว่างนั้น
@@ -95,23 +102,47 @@ export async function autoProvisionM365Account(requestId: number): Promise<void>
           mustChangeOnFirstLogin: true,
         },
       });
-      if (req.employeeId) {
-        await tx.employee.update({ where: { id: req.employeeId }, data: { email: created!.userPrincipalName } });
-      }
-      // ติ๊กงาน "อีเมล" ให้เอง — เขียนตรงผ่าน Prisma ไม่ผ่าน toggleProvisionTask() เพราะฟังก์ชันนั้น
-      // ต้องมี session ที่มี cap access:provision ซึ่งเส้นทางอัตโนมัตินี้ไม่มี (อนุมัติผ่านลิงก์ LINE)
-      await tx.accessProvisionTask.updateMany({
-        where: { requestId, writesBackTo: "employee.email", doneAt: null },
-        data: { doneAt: new Date(), doneByEmail: null, note: "ระบบสร้างบัญชีให้อัตโนมัติ" },
-      });
     });
 
     await logAudit({
       entity: "access_request", entityId: requestId, action: "update",
       summary: `สร้างบัญชี Microsoft 365 อัตโนมัติ: ${created.userPrincipalName}`,
     });
+
+    // ติ๊กงาน "อีเมล" ให้เอง — เขียนตรงผ่าน Prisma ไม่ผ่าน toggleProvisionTask() เพราะฟังก์ชันนั้นต้องมี
+    // session ที่มี cap access:provision ซึ่งเส้นทางอัตโนมัตินี้ไม่มี (อนุมัติผ่านลิงก์ LINE)
+    //
+    // แยกเป็นขั้นตอน best-effort หลัง transaction สร้างบัญชีข้างบนเสร็จแล้วเท่านั้น — Employee.email
+    // เป็น @unique ระดับ DB และมีเคสจริงที่ค่าซ้ำได้ (แถวพนักงานที่ soft-delete ไปแล้วยังจองอีเมลเดิม
+    // ค้างไว้) ถ้าเขียนล้มตรงนี้ บัญชี M365 ที่สร้างไปแล้วด้านบนต้องยังอยู่ครบ ไม่ rollback ตามไปด้วย —
+    // แค่ปล่อยให้งานในเช็คลิสต์ค้างเป็น manual (ไม่ติ๊กว่าเสร็จ) พร้อม note อธิบายให้ IT ตั้งอีเมลเอง
+    // ถ้าไม่มี employeeId เลย (ใบนี้ไม่ได้ผูกกับพนักงาน) ไม่มีอะไรให้เขียน ถือว่างานนี้จบแค่สร้างบัญชี
+    if (!req.employeeId) {
+      await prisma.accessProvisionTask.updateMany({
+        where: { requestId, writesBackTo: "employee.email", doneAt: null },
+        data: { doneAt: new Date(), doneByEmail: null, note: "ระบบสร้างบัญชีให้อัตโนมัติ (ใบนี้ไม่ได้ผูกกับพนักงานในทะเบียน จึงไม่มีอีเมลให้เขียน)" },
+      });
+    } else {
+      try {
+        await prisma.employee.update({ where: { id: req.employeeId }, data: { email: created.userPrincipalName } });
+        await prisma.accessProvisionTask.updateMany({
+          where: { requestId, writesBackTo: "employee.email", doneAt: null },
+          data: { doneAt: new Date(), doneByEmail: null, note: "ระบบสร้างบัญชีให้อัตโนมัติ" },
+        });
+      } catch (e) {
+        const message = (e as Error).message;
+        console.error(`[m365-provision] requestId=${requestId} สร้างบัญชี M365 สำเร็จ (${created.userPrincipalName}) แต่อัปเดตอีเมลพนักงานไม่สำเร็จ: ${message}`);
+        // ไม่ติ๊กงานว่าเสร็จ (doneAt ยังคง null) — ปล่อยให้ IT เห็นในเช็คลิสต์แล้วไปตั้งอีเมลเอง/ติ๊กเอง
+        await noteOnEmailTask(
+          requestId,
+          `ระบบสร้างบัญชี M365 สำเร็จแล้ว (${created.userPrincipalName}) แต่อัปเดตอีเมลในทะเบียนพนักงานอัตโนมัติไม่สำเร็จ: ${message} — กรุณาตั้งอีเมลพนักงานเอง`,
+        ).catch(() => {});
+      }
+    }
   } catch (e) {
     // ห้ามให้หลุดออกไปทำให้ applyStepDecision ล้ม — การอนุมัติ commit ไปแล้ว
-    await noteOnEmailTask(requestId, `ระบบสร้างบัญชี M365 อัตโนมัติไม่สำเร็จ: ${(e as Error).message}`).catch(() => {});
+    const message = (e as Error).message;
+    console.error(`[m365-provision] requestId=${requestId} ล้มเหลวนอกเหนือจุดที่คาดไว้: ${message}`);
+    await noteOnEmailTask(requestId, `ระบบสร้างบัญชี M365 อัตโนมัติไม่สำเร็จ: ${message}`).catch(() => {});
   }
 }
