@@ -2557,6 +2557,7 @@ model SoftwareLicense {
   updatedAt     DateTime               @updatedAt @map("updated_at")
   department    Department?            @relation(fields: [departmentId], references: [id])
   installations LicenseInstallation[]
+  manualSeats   LicenseManualSeat[]
   keys          LicenseKey[]
   registerEntry SoftwareRegisterEntry?
 
@@ -2603,6 +2604,26 @@ model LicenseInstallation {
 
   @@unique([licenseId, assetDbId])
   @@map("license_installations")
+}
+
+// ที่นั่ง (seat) ที่ไม่ใช่พนักงานและไม่ใช่เครื่องคอม — เช่น mailbox ส่วนกลางของแผนกใน Microsoft 365
+// (hr@ / purchase@ / xray@ ...) ซึ่งกิน license จริงแต่ไม่มีวันเป็นแถวใน Employee หรือ Asset
+//
+// ใช้ LicenseInstallation แทนไม่ได้เพราะตารางนั้น assetDbId เป็น required FK ไปที่ Asset เสมอ
+// รายการที่บันทึกตรงนี้จะถูก "บวกเพิ่ม" จากจำนวนที่ seatSource นับได้ ไม่ใช่แทนที่ — ดู
+// loadSeatConsumers() ใน src/lib/software/seat-usage.ts (สูตรนับ seat อยู่ที่นั่นแหล่งเดียว)
+model LicenseManualSeat {
+  id        Int      @id @default(autoincrement())
+  licenseId Int      @map("license_id")
+  label     String   @db.VarChar(160) // ชื่อ/อีเมลที่ถือ seat นี้
+  note      String?  @db.VarChar(200) // ใช้ทำอะไร / แผนกไหนดูแล
+  createdAt DateTime @default(now()) @map("created_at")
+
+  license SoftwareLicense @relation(fields: [licenseId], references: [id], onDelete: Cascade)
+
+  @@unique([licenseId, label]) // กันบันทึกซ้ำแล้ว seat พองโดยไม่รู้ตัว
+  @@index([licenseId])
+  @@map("license_manual_seats")
 }
 
 // ─── STOCK (quantity-based consumables) ──────────────────────────────────────

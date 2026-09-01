@@ -15,6 +15,7 @@ import { getSignedUrls } from "@/lib/media";
 import { cn, formatDate } from "@/lib/utils";
 import { annualCost, costBase, BILLING_CYCLE_TH } from "@/lib/software/annual-cost";
 import { loadSeatConsumers } from "@/lib/software/seat-usage";
+import { ManualSeats } from "./manual-seats";
 import { SEAT_SOURCE_LABEL } from "@/lib/software/seat-source";
 import { SoftwareFormDialog } from "../software-form-dialog";
 import { LicenseKeysDialog } from "../license-keys-dialog";
@@ -44,6 +45,7 @@ export default async function SoftwareDetailPage({ params }: { params: Promise<{
       include: {
         department: true,
         keys: { include: { asset: { select: { assetId: true, deviceName: true } } }, orderBy: { id: "asc" } },
+        manualSeats: { orderBy: { label: "asc" } },
         registerEntry: { select: { registrationNo: true, name: true, status: true } },
       },
     }),
@@ -78,8 +80,8 @@ export default async function SoftwareDetailPage({ params }: { params: Promise<{
   const daysToExpiry = dayDiff(license.expiryDate);
   const daysSincePurchase = license.purchaseDate ? Math.max(0, -(dayDiff(license.purchaseDate) ?? 0)) : null;
 
-  const seatConsumers = consumersFor(license.seatSource);
-  const usedSeats = license.seatSource ? seatConsumers.length : 0;
+  const seatConsumers = consumersFor(license.id, license.seatSource);
+  const usedSeats = seatConsumers.length;
   const overQuota = license.totalSeats != null && usedSeats > license.totalSeats;
   const cancelled = license.cancelledAt != null;
 
@@ -203,6 +205,10 @@ export default async function SoftwareDetailPage({ params }: { params: Promise<{
                 ))}
               </div>
             )}
+            <ManualSeats
+              licenseId={license.id}
+              seats={license.manualSeats.map((m) => ({ id: m.id, label: m.label, note: m.note }))}
+            />
           </Card>
 
           {/* คลังคีย์ — จัดการผ่าน dialog ตัวเดียวกับหน้ารายการ ไม่เขียน logic ซ้ำสองชุด */}

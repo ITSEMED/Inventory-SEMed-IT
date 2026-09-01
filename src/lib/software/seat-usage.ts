@@ -11,14 +11,19 @@ import type { SeatConsumer } from "./seat-source";
  *   "m365_basic"    → พนักงานที่ใช้ M365 Basic
  *   "m365_standard" → พนักงานที่ใช้ M365 Standard
  *
+ * บวกด้วย LicenseManualSeat ของลิขสิทธิ์นั้นเสมอ (ทุก seatSource รวมทั้ง null) — ที่นั่งที่ไม่ใช่
+ * พนักงานและไม่ใช่เครื่องคอม เช่น mailbox ส่วนกลางของแผนกใน M365 ซึ่งกิน license จริงแต่ไม่มีวัน
+ * เป็นแถวใน Employee/Asset จึงนับจาก seatSource ไม่ได้เลย (ไฟล์ export 2569-09-01: 138 บัญชีที่กิน
+ * seat เป็นเมลกลาง/เมลแผนกถึง 18 บัญชี — ตัวเลขบนหน้าเว็บเลยต่ำกว่าความจริงถาวรถ้าไม่นับส่วนนี้)
+ *
  * แยกออกมาเป็นโมดูลกลางเพราะเดิม /software กับ /software/compliance คิดคนละสูตร
  * (หน้าหลักใช้ seatSource ส่วน compliance ใช้ installations.length อย่างเดียว) แล้วรายงานไม่ตรงกัน
  */
-export type SeatConsumerIndex = (seatSource: string | null) => SeatConsumer[];
+export type SeatConsumerIndex = (licenseId: number, seatSource: string | null) => SeatConsumer[];
 
-/** ดึงรายชื่อผู้ใช้ seat ทุกแหล่งครั้งเดียว แล้วคืนตัวช่วยหยิบตาม seatSource */
+/** ดึงรายชื่อผู้ใช้ seat ทุกแหล่งครั้งเดียว แล้วคืนตัวช่วยหยิบตามลิขสิทธิ์ */
 export async function loadSeatConsumers(): Promise<SeatConsumerIndex> {
-  const [edrComputers, m365Emps] = await Promise.all([
+  const [edrComputers, m365Emps, manualSeats] = await Promise.all([
     prisma.asset.findMany({
       where: { computerSpecs: { edrInstalled: true }, status: { notIn: ["retired", "lost"] } },
       select: { assetId: true, deviceName: true, assignedEmployee: { select: { fullName: true } } },
@@ -29,6 +34,7 @@ export async function loadSeatConsumers(): Promise<SeatConsumerIndex> {
       select: { id: true, fullName: true, nickname: true, m365Plan: true, department: { select: { name: true } } },
       orderBy: { fullName: "asc" },
     }),
+    prisma.licenseManualSeat.findMany({ orderBy: { label: "asc" } }),
   ]);
 
   const edr: SeatConsumer[] = edrComputers.map((c) => ({
@@ -44,9 +50,19 @@ export async function loadSeatConsumers(): Promise<SeatConsumerIndex> {
   const basic = m365Emps.filter((e) => e.m365Plan === "basic").map(emp);
   const standard = m365Emps.filter((e) => e.m365Plan === "standard").map(emp);
 
-  return (seatSource) =>
-    seatSource === "edr" ? edr
-      : seatSource === "m365_basic" ? basic
-        : seatSource === "m365_standard" ? standard
-          : [];
+  const manualByLicense = new Map<number, SeatConsumer[]>();
+  for (const s of manualSeats) {
+    const list = manualByLicense.get(s.licenseId) ?? [];
+    list.push({ kind: "manual", label: s.label, sub: s.note });
+    manualByLicense.set(s.licenseId, list);
+  }
+
+  return (licenseId, seatSource) => {
+    const fromSource =
+      seatSource === "edr" ? edr
+        : seatSource === "m365_basic" ? basic
+          : seatSource === "m365_standard" ? standard
+            : [];
+    return [...fromSource, ...(manualByLicense.get(licenseId) ?? [])];
+  };
 }

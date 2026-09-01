@@ -191,3 +191,45 @@ export async function removeSoftwareLogo(id: number): Promise<ActionResult> {
     return { ok: false, error: (e as Error).message };
   }
 }
+
+/* ── ที่นั่งที่บันทึกมือ (LicenseManualSeat) ────────────────────────────────────
+ * สำหรับ seat ที่ไม่ใช่พนักงานและไม่ใช่เครื่องคอม — เช่น mailbox ส่วนกลางของแผนกใน M365
+ * (hr@ / purchase@ / xray@ ...) ซึ่งกิน license จริงแต่ไม่มีวันเป็นแถวใน Employee/Asset
+ * รายการพวกนี้ถูก "บวกเพิ่ม" จากที่ seatSource นับได้ ดู lib/software/seat-usage.ts
+ */
+
+export async function addLicenseManualSeat(licenseId: number, label: string, note?: string | null): Promise<ActionResult> {
+  try {
+    await requireCap("software:write");
+    const clean = label.trim();
+    if (!clean) return { ok: false, error: "กรุณาระบุชื่อหรืออีเมลที่ถือ seat นี้" };
+    const lic = await prisma.softwareLicense.findUnique({ where: { id: licenseId }, select: { softwareName: true, deletedAt: true } });
+    if (!lic || lic.deletedAt) return { ok: false, error: "ไม่พบลิขสิทธิ์" };
+    // unique [licenseId, label] กันซ้ำที่ระดับ DB อยู่แล้ว — เช็คก่อนเพื่อคืนข้อความไทยแทน P2002
+    const dup = await prisma.licenseManualSeat.findFirst({ where: { licenseId, label: clean }, select: { id: true } });
+    if (dup) return { ok: false, error: `"${clean}" ถูกบันทึกไว้ในลิขสิทธิ์นี้แล้ว` };
+
+    const row = await prisma.licenseManualSeat.create({ data: { licenseId, label: clean, note: note?.trim() || null } });
+    await logAudit({ entity: "software", entityId: licenseId, action: "update", entityRef: lic.softwareName ?? `#${licenseId}`, summary: `เพิ่มที่นั่งที่บันทึกมือ: ${clean}` });
+    revalidatePath("/software");
+    revalidatePath(`/software/${licenseId}`);
+    return { ok: true, id: row.id };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+export async function deleteLicenseManualSeat(id: number): Promise<ActionResult> {
+  try {
+    await requireCap("software:write");
+    const row = await prisma.licenseManualSeat.findUnique({ where: { id }, select: { licenseId: true, label: true, license: { select: { softwareName: true } } } });
+    if (!row) return { ok: false, error: "ไม่พบรายการ" };
+    await prisma.licenseManualSeat.delete({ where: { id } });
+    await logAudit({ entity: "software", entityId: row.licenseId, action: "update", entityRef: row.license.softwareName ?? `#${row.licenseId}`, summary: `ลบที่นั่งที่บันทึกมือ: ${row.label}` });
+    revalidatePath("/software");
+    revalidatePath(`/software/${row.licenseId}`);
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
