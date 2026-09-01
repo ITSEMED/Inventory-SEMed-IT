@@ -30,6 +30,7 @@ export type SoftwareInput = {
   purchasePrice?: number | null; // ยอดรวม (fallback ถ้าไม่กรอกราคา/seat)
   pricePerSeat?: number | null;
   seatSource?: string | null;    // null=กรอกเอง | "edr" | "m365_basic" | "m365_standard"
+  parentLicenseId?: number | null; // แผนแม่ (ถ้าเป็นแผนย่อยของซับสคริปชันเดียวกัน) — null = เป็นแม่ตัวเอง
   billingCycle?: string | null;  // null=ยังไม่ระบุ | "perpetual" | "annual" | "monthly"
   notes?: string | null;
 };
@@ -53,6 +54,7 @@ function toData(input: SoftwareInput) {
     purchasePrice: total,
     pricePerSeat: perSeat,
     seatSource: input.seatSource?.trim() || null,
+    parentLicenseId: input.parentLicenseId ?? null,
     billingCycle: input.billingCycle?.trim() || null,
     notes: input.notes?.trim() || null,
   };
@@ -67,10 +69,23 @@ function licenseKeyPatch(input: SoftwareInput): { licenseKey?: string | null } {
   return { licenseKey: input.licenseKey?.trim() ? encrypt(input.licenseKey.trim()) : null };
 }
 
+/** กันวนเป็นวงหรือลึกเกิน 1 ชั้น — แผนย่อยต้องชี้ไปที่ลิขสิทธิ์ที่เป็น "แม่" อยู่แล้วเท่านั้น
+ * (ไม่มีแม่ของตัวเอง) และห้ามชี้กลับมาที่ตัวเอง โมเดลนี้ตั้งใจให้ลึกแค่ชั้นเดียว (แม่-ลูก) พอ */
+async function validateParentLicense(selfId: number | null, parentLicenseId: number | null | undefined): Promise<string | null> {
+  if (parentLicenseId == null) return null;
+  if (parentLicenseId === selfId) return "ตั้งเป็นแผนย่อยของตัวเองไม่ได้";
+  const parent = await prisma.softwareLicense.findUnique({ where: { id: parentLicenseId }, select: { parentLicenseId: true, deletedAt: true } });
+  if (!parent || parent.deletedAt) return "ไม่พบลิขสิทธิ์แม่ที่เลือก";
+  if (parent.parentLicenseId != null) return "ลิขสิทธิ์ที่เลือกเป็นแผนย่อยอยู่แล้ว เลือกแผนแม่ของมันแทน";
+  return null;
+}
+
 export async function createSoftware(input: SoftwareInput): Promise<ActionResult> {
   try {
     await requireCap("software:write");
     if (!input.softwareName?.trim()) return { ok: false, error: "กรุณาระบุชื่อซอฟต์แวร์" };
+    const parentErr = await validateParentLicense(null, input.parentLicenseId);
+    if (parentErr) return { ok: false, error: parentErr };
     const dup = await prisma.softwareLicense.findFirst({
       where: {
         deletedAt: null,
@@ -94,6 +109,13 @@ export async function updateSoftware(id: number, input: SoftwareInput): Promise<
   try {
     await requireCap("software:write");
     if (!input.softwareName?.trim()) return { ok: false, error: "กรุณาระบุชื่อซอฟต์แวร์" };
+    const parentErr = await validateParentLicense(id, input.parentLicenseId);
+    if (parentErr) return { ok: false, error: parentErr };
+    // ถ้าตัวเองมีลูกอยู่แล้ว ห้ามตั้งตัวเองเป็นแผนย่อยของใครอีก (กันวนเป็นวง/ลึกเกิน 1 ชั้น)
+    if (input.parentLicenseId != null) {
+      const ownChild = await prisma.softwareLicense.findFirst({ where: { parentLicenseId: id, deletedAt: null }, select: { id: true } });
+      if (ownChild) return { ok: false, error: "ลิขสิทธิ์นี้มีแผนย่อยของตัวเองอยู่แล้ว ตั้งเป็นแผนย่อยของอันอื่นไม่ได้" };
+    }
     const lic = await prisma.softwareLicense.update({ where: { id }, data: { ...toData(input), ...licenseKeyPatch(input) } });
     await logAudit({ action: "update", entity: "software", entityRef: lic.softwareName ?? `#${lic.id}`, summary: `แก้ไขซอฟต์แวร์ ${lic.softwareName ?? ""}` });
     revalidatePath("/software");
