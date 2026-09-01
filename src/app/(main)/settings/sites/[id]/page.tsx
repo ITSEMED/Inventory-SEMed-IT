@@ -14,6 +14,8 @@ import { SiteDetailMap } from "./site-detail-map";
 import { SiteDetailForm } from "./site-detail-form";
 import { SitePhotoGallery } from "./site-photo-gallery";
 import { BranchLocationManager } from "../branch-location-manager";
+import { RoomManager } from "./room-manager";
+import { listSiteFloorsWithRooms } from "@/lib/actions/site-rooms";
 
 const KIND_LABEL: Record<string, string> = { branch: "สาขา", building: "อาคาร" };
 
@@ -25,12 +27,19 @@ export default async function SiteDetailPage({ params }: { params: Promise<{ id:
   const site = await prisma.site.findUnique({ where: { id: siteId } });
   if (!site) notFound();
 
-  const [photoUrls, assetSummary] = await Promise.all([
+  const [photoUrls, assetSummary, floorRows] = await Promise.all([
     getSignedUrls(site.photos),
     site.kind === "branch"
       ? prisma.asset.groupBy({ by: ["categoryId", "status"], where: { siteId: site.id }, _count: { _all: true } })
       : Promise.resolve(null),
+    listSiteFloorsWithRooms(site.id),
   ]);
+  const floors = floorRows.map((f) => ({
+    id: f.id,
+    floorNo: f.floorNo,
+    name: f.name,
+    rooms: f.rooms.map((r) => ({ id: r.id, label: r.label, kind: r.kind, accent: r.accent, assetCount: r._count.assets })),
+  }));
   const photos = site.photos.map((path) => ({ path, url: photoUrls[path] ?? null }));
 
   let categorySummary: { code: string; nameTh: string; count: number }[] = [];
@@ -77,6 +86,13 @@ export default async function SiteDetailPage({ params }: { params: Promise<{ id:
           <CardHeader><CardTitle className="text-sm">รูปสถานที่</CardTitle></CardHeader>
           <CardContent>
             <SitePhotoGallery siteId={site.id} siteName={site.name} photos={photos} />
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader><CardTitle className="text-sm">จัดการห้อง</CardTitle></CardHeader>
+          <CardContent>
+            <RoomManager siteId={site.id} floors={floors} />
           </CardContent>
         </Card>
 

@@ -193,21 +193,34 @@ export function SamTable({ licenses, departments, computers, licenseTypes }: { l
   }, [licenses, search, filter]);
 
   /**
-   * เรียงให้ "แผนย่อย" ไปต่อท้ายแม่ทันที แล้วติดธง child ไว้ให้ UI ย่อหน้า — ลิขสิทธิ์ที่ซื้อหลายแผน
-   * (M365 Basic + Standard) จะได้ดูเป็นรายการเดียวแทนที่จะเหมือนรายการซ้ำสองอัน
+   * ลิขสิทธิ์ที่ซื้อหลายแผน (M365 Basic + Standard) รวมเป็นแถวเดียวในตาราง — ยุบแผนย่อยเข้ากับแม่
+   * (บวก totalSeats/usedSeats/purchasePrice รวมกัน) แทนที่จะโชว์แยกเป็นแถวลูกอย่างเดิม เพราะผู้ใช้
+   * มองว่ามันคือ "ซอฟต์แวร์เดียวกัน" ไม่อยากเห็นแยก 2 บรรทัด (2569-09-01) — รายละเอียดแยกตามแผน
+   * (ใครใช้ Basic/Standard บ้าง ราคาต่อแผน) ยังดูได้เต็ม ๆ ที่หน้า /software/[id] ของแม่เหมือนเดิม
    * ถ้าแม่ถูกกรองออกไปแต่ลูกยังอยู่ ลูกจะขึ้นเป็นรายการเดี่ยวตามปกติ ไม่หายไปจากตาราง
    */
   const ordered = useMemo(() => {
     const present = new Set(filtered.map((r) => r.id));
-    const out: { row: SamLicenseRow; child: boolean; tier: boolean }[] = [];
+    const out: { row: SamLicenseRow; merged: boolean }[] = [];
     for (const r of filtered) {
-      if (r.parentLicenseId != null && present.has(r.parentLicenseId)) continue; // ไปโผล่ใต้แม่แทน
-      const kids = filtered.filter((c) => c.parentLicenseId === r.id);
-      out.push({ row: r, child: false, tier: kids.length > 0 });
-      for (const k of kids) out.push({ row: k, child: true, tier: true });
+      if (r.parentLicenseId != null && present.has(r.parentLicenseId)) continue; // รวมเข้าแม่แล้ว ไม่โผล่แยก
+      const kids = licenses.filter((c) => c.parentLicenseId === r.id);
+      if (kids.length === 0) { out.push({ row: r, merged: false }); continue; }
+      const allSeatsKnown = r.totalSeats != null && kids.every((k) => k.totalSeats != null);
+      const allPriceKnown = r.purchasePrice != null && kids.every((k) => k.purchasePrice != null);
+      out.push({
+        row: {
+          ...r,
+          totalSeats: allSeatsKnown ? kids.reduce((sum, k) => sum + (k.totalSeats ?? 0), r.totalSeats ?? 0) : r.totalSeats,
+          usedSeats: kids.reduce((sum, k) => sum + k.usedSeats, r.usedSeats),
+          purchasePrice: allPriceKnown ? kids.reduce((sum, k) => sum + (k.purchasePrice ?? 0), r.purchasePrice ?? 0) : r.purchasePrice,
+          seatConsumers: kids.reduce((all, k) => [...all, ...k.seatConsumers], r.seatConsumers),
+        },
+        merged: true,
+      });
     }
     return out;
-  }, [filtered]);
+  }, [filtered, licenses]);
 
   return (
     <div className="flex flex-col gap-6 p-6">
@@ -251,7 +264,7 @@ export function SamTable({ licenses, departments, computers, licenseTypes }: { l
               {ordered.length === 0 ? (
                 <tr><td colSpan={9} className="px-4 py-10 text-center text-muted-foreground">ไม่พบข้อมูล</td></tr>
               ) : (
-                ordered.map(({ row, child, tier }) => {
+                ordered.map(({ row, merged }) => {
                   const cancelled = row.cancelledAt != null;
                   const perSeat = row.pricePerSeat ?? (row.purchasePrice != null && row.totalSeats ? row.purchasePrice / row.totalSeats : null);
                   const sinceLbl = daysSinceLabel(row.daysSincePurchase);
@@ -263,43 +276,36 @@ export function SamTable({ licenses, departments, computers, licenseTypes }: { l
                         if ((e.target as HTMLElement).closest("button,a,input,select,textarea,label,[role=dialog]")) return;
                         router.push(`/software/${row.id}`);
                       }}
-                      className={cn("cursor-pointer border-b transition-colors hover:bg-primary/[0.06] hover:shadow-[inset_2px_0_0_0_hsl(var(--primary)/0.55)]",
-                        // แถวแม่ที่มีแผนย่อยไม่ตีเส้นคั่น ให้ดูติดกันเป็นก้อนเดียวกับลูก
-                        tier && !child ? "border-transparent" : "border-border/50", cancelled && "opacity-55")}>
-                      <td className={cn("px-4 py-3", child && "pl-10")}>
+                      className={cn("cursor-pointer border-b border-border/50 transition-colors hover:bg-primary/[0.06] hover:shadow-[inset_2px_0_0_0_hsl(var(--primary)/0.55)]", cancelled && "opacity-55")}>
+                      <td className="px-4 py-3">
                         <div className="flex items-center gap-2.5">
-                          {child ? (
-                            <span className="w-9 shrink-0 text-center text-sm text-muted-foreground" aria-hidden="true">└</span>
-                          ) : (
-                            <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-muted">
-                              {row.logoUrl
-                                // eslint-disable-next-line @next/next/no-img-element
-                                ? <img src={row.logoUrl} alt="" className="h-full w-full object-contain" />
-                                : <span className="text-xs font-semibold text-muted-foreground">{(row.softwareName ?? "?").slice(0, 2).toUpperCase()}</span>}
-                            </div>
-                          )}
+                          <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-muted">
+                            {row.logoUrl
+                              // eslint-disable-next-line @next/next/no-img-element
+                              ? <img src={row.logoUrl} alt="" className="h-full w-full object-contain" />
+                              : <span className="text-xs font-semibold text-muted-foreground">{(row.softwareName ?? "?").slice(0, 2).toUpperCase()}</span>}
+                          </div>
                           <div>
-                            {/* ชื่อเป็นลิงก์จริง — คลิกทั้งแถวเป็นทางลัดของเมาส์ ส่วนคีย์บอร์ดต้องมีทางเข้าที่ Tab ถึงได้
-                                แถวลูกโชว์ "ชื่อแผน" แทนชื่อซอฟต์แวร์ (ซ้ำกับแม่ที่อยู่บรรทัดบน) */}
-                            <Link href={`/software/${row.id}`} className={cn("hover:text-primary hover:underline", child ? "text-sm text-foreground" : "font-medium text-foreground")}>
-                              {child ? (row.version ?? row.softwareName ?? "—") : (row.softwareName ?? "—")}
+                            <Link href={`/software/${row.id}`} className="font-medium text-foreground hover:text-primary hover:underline">
+                              {row.softwareName ?? "—"}
                             </Link>
-                            {!child && row.version && <div className="text-xs text-muted-foreground">{tier ? `แผน ${row.version}` : `v${row.version}`}</div>}
+                            {/* รวมหลายแผน (เช่น M365 Basic+Standard) เป็นแถวเดียว — บอกไว้กันงงว่าทำไมตัวเลข seat ไม่ตรงกับที่ตั้งไว้แผนเดียว */}
+                            {merged ? <div className="text-xs text-muted-foreground">รวมทุกแผนในซับสคริปชัน</div>
+                              : row.version && <div className="text-xs text-muted-foreground">v{row.version}</div>}
                             {sinceLbl && <div className="text-2xs text-muted-foreground">{sinceLbl}</div>}
                           </div>
                         </div>
                       </td>
-                      {/* แถวลูกอยู่ในซับสคริปชันเดียวกับแม่ — ผู้ผลิต/ผู้ขาย/ประเภทซ้ำกันทั้งกลุ่ม ไม่พิมพ์ซ้ำ */}
-                      <td className="px-4 py-3 text-muted-foreground">{child ? "" : row.publisher ?? "—"}</td>
+                      <td className="px-4 py-3 text-muted-foreground">{row.publisher ?? "—"}</td>
                       <td className="px-4 py-3">
-                        {child ? null : row.vendorName ? (
+                        {row.vendorName ? (
                           <div>
                             <div className="flex items-center gap-1 text-xs text-foreground"><Building2 className="h-3 w-3 text-muted-foreground" />{row.vendorName}</div>
                             {row.vendorContact && <div className="flex items-center gap-1 text-xs text-muted-foreground"><Phone className="h-2.5 w-2.5" />{row.vendorContact}</div>}
                           </div>
                         ) : <span className="text-muted-foreground">—</span>}
                       </td>
-                      <td className="px-4 py-3 text-muted-foreground">{child ? "" : row.licenseType ?? "—"}</td>
+                      <td className="px-4 py-3 text-muted-foreground">{row.licenseType ?? "—"}</td>
                       <td className="px-4 py-3">
                         <div className="flex flex-col gap-1">
                           <SeatBar used={row.usedSeats} total={row.totalSeats} clickable={!!row.seatSource} onClick={() => setDrill(row)} />
@@ -338,32 +344,26 @@ export function SamTable({ licenses, departments, computers, licenseTypes }: { l
           {ordered.length === 0 ? (
             <p className="py-10 text-center text-sm text-muted-foreground">ไม่พบข้อมูล</p>
           ) : (
-            ordered.map(({ row, child }) => {
+            ordered.map(({ row, merged }) => {
               const cancelled = row.cancelledAt != null;
               const perSeat = row.pricePerSeat ?? (row.purchasePrice != null && row.totalSeats ? row.purchasePrice / row.totalSeats : null);
               return (
-                // แผนย่อยเยื้องเข้าไปพร้อมเส้นซ้าย ให้เห็นว่าอยู่ใต้ซับสคริปชันของการ์ดบน
-                <div key={row.id} className={cn("relative space-y-2 rounded-xl border border-border p-3.5",
-                  child && "ml-4 border-l-2 border-l-primary/40", cancelled && "opacity-55")}>
+                <div key={row.id} className={cn("relative space-y-2 rounded-xl border border-border p-3.5", cancelled && "opacity-55")}>
                   {/* ปุ่มโปร่งใสทับทั้งการ์ด = คลิกที่ไหนก็เปิดหน้ารายละเอียด, Tab เข้าถึงได้
                       (แพตเทิร์นเดียวกับ asset-row-view) — ปุ่มจริงในการ์ดต้องมี relative z-10 */}
                   <Link href={`/software/${row.id}`} aria-label={`เปิดรายละเอียด ${row.softwareName ?? "ซอฟต์แวร์"}`}
                     className="absolute inset-0 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/45" />
                   <div className="relative flex items-start justify-between gap-2">
                     <div className="flex min-w-0 items-center gap-2.5">
-                      {child ? (
-                        <span className="w-9 shrink-0 text-center text-sm text-muted-foreground" aria-hidden="true">└</span>
-                      ) : (
-                        <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-muted">
-                          {row.logoUrl
-                            // eslint-disable-next-line @next/next/no-img-element
-                            ? <img src={row.logoUrl} alt="" className="h-full w-full object-contain" />
-                            : <span className="text-xs font-semibold text-muted-foreground">{(row.softwareName ?? "?").slice(0, 2).toUpperCase()}</span>}
-                        </div>
-                      )}
+                      <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-muted">
+                        {row.logoUrl
+                          // eslint-disable-next-line @next/next/no-img-element
+                          ? <img src={row.logoUrl} alt="" className="h-full w-full object-contain" />
+                          : <span className="text-xs font-semibold text-muted-foreground">{(row.softwareName ?? "?").slice(0, 2).toUpperCase()}</span>}
+                      </div>
                       <div className="min-w-0">
-                        <p className="truncate text-sm font-medium text-foreground">{child ? `แผน ${row.version ?? row.softwareName ?? "—"}` : row.softwareName ?? "—"}</p>
-                        <p className="text-2xs text-muted-foreground">{child ? `${row.usedSeats} seat` : `${row.publisher ?? "—"}${row.version ? ` · แผน ${row.version}` : ""}`}</p>
+                        <p className="truncate text-sm font-medium text-foreground">{row.softwareName ?? "—"}</p>
+                        <p className="text-2xs text-muted-foreground">{merged ? "รวมทุกแผนในซับสคริปชัน" : `${row.publisher ?? "—"}${row.version ? ` · v${row.version}` : ""}`}</p>
                       </div>
                     </div>
                     <StatusBadge days={row.daysToExpiry} cancelled={cancelled} />

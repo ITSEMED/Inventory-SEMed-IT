@@ -49,6 +49,26 @@ export const ROOM_ACCENT_SWATCH: Record<RoomAccent, typeof CAT_SWATCH[keyof type
   net: CAT_SWATCH.switch,
 };
 
+/** ตัวเลือกชนิด/สีห้องสำหรับ dropdown — ใช้ร่วมกันทั้งตัวแก้ผังกราฟิก (floor-editor.tsx)
+ *  และหน้าจัดการห้องใน Settings (room-manager.tsx) กันไม่ให้ literal ชุดนี้ซ้ำหลายที่ */
+export const ROOM_KIND_OPTIONS: { v: RoomKind; l: string }[] = [
+  { v: "room", l: "ห้อง" },
+  { v: "open", l: "พื้นที่เปิด" },
+  { v: "stair", l: "บันได" },
+  { v: "lift", l: "ลิฟท์" },
+  { v: "void", l: "โถงโล่ง" },
+  { v: "label", l: "ป้ายข้อความ" },
+];
+export const ROOM_ACCENT_OPTIONS: { v: RoomAccent | ""; l: string }[] = [
+  { v: "", l: "ปกติ" },
+  { v: "server", l: "Server" },
+  { v: "it", l: "IT" },
+  { v: "cctv", l: "CCTV" },
+  { v: "control", l: "Control" },
+  { v: "meeting", l: "ประชุม" },
+  { v: "net", l: "Network" },
+];
+
 // โซนซ้าย (แกนบริการ) — เหมือนกันทุกชั้น
 const CORE: Room[] = [
   { x: 0.4, y: 0.4, w: 5.4, h: 2.5, label: "ห้องน้ำชาย" },

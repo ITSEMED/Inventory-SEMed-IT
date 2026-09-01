@@ -9,29 +9,19 @@ import {
   createFloor, updateFloor, deleteFloor,
   createRoom, updateRoom, deleteRoom, updateBuildingShape, createBuilding, seedFloorRoomsFromConfig,
 } from "@/lib/actions/floorplan";
-import { ROOM_ACCENT, roomsForFloor, BUILDING } from "./floor-config";
+import { ROOM_ACCENT, ROOM_KIND_OPTIONS, ROOM_ACCENT_OPTIONS, roomsForFloor, BUILDING } from "./floor-config";
 import { SHAPES } from "@/components/network/campus-3d/building-presets";
 import { Select } from "@/components/ui/select";
 import type { BuildingDTO, RoomRow } from "./page";
 import { Plus, Trash2, Pencil, Check, Building2, Ruler, MousePointer2, X } from "lucide-react";
 
-const KINDS = [
-  { v: "room", l: "ห้อง" },
-  { v: "open", l: "พื้นที่เปิด" },
-  { v: "stair", l: "บันได" },
-  { v: "lift", l: "ลิฟท์" },
-  { v: "void", l: "โถงโล่ง" },
-  { v: "label", l: "ป้ายข้อความ" },
-];
-const ACCENTS = [
-  { v: "", l: "ปกติ", c: "hsl(var(--rk-hud-line))" },
-  { v: "server", l: "Server", c: ROOM_ACCENT.server },
-  { v: "it", l: "IT", c: ROOM_ACCENT.it },
-  { v: "cctv", l: "CCTV", c: ROOM_ACCENT.cctv },
-  { v: "control", l: "Control", c: ROOM_ACCENT.control },
-  { v: "meeting", l: "ประชุม", c: ROOM_ACCENT.meeting },
-  { v: "net", l: "Network", c: ROOM_ACCENT.net },
-];
+const KINDS = ROOM_KIND_OPTIONS;
+// เติมสีสำหรับพรีวิว swatch ในตัวแก้ผัง — ค่า label/value มาจาก floor-config.ts ที่เดียว (room-manager.tsx
+// ในหน้า Settings ก็ใช้ ROOM_ACCENT_OPTIONS ชุดเดียวกันนี้ ไม่มีสี เพราะไม่ได้ทำ swatch พรีวิว)
+const ACCENTS = ROOM_ACCENT_OPTIONS.map((a) => ({
+  ...a,
+  c: a.v ? ROOM_ACCENT[a.v] : "hsl(var(--rk-hud-line))",
+}));
 const clamp01 = (n: number) => Math.max(0, Math.min(1, n));
 const colorOf = (r: RoomRow) => (r.accent && ROOM_ACCENT[r.accent as keyof typeof ROOM_ACCENT]) || "hsl(var(--rk-hud-line))";
 
