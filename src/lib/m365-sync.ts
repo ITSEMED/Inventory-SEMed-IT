@@ -69,12 +69,17 @@ async function runSync(opts: { writeIfDue: boolean; force: boolean }): Promise<{
 
   const now = new Date();
   // เขียนทีละคนแทน updateMany เพราะค่าที่เขียนต่างกันรายคน — ข้อมูลระดับร้อยแถว ไม่ใช่คอขวด
-  for (const u of updates) {
-    await prisma.employee.update({
-      where: { id: u.employeeId },
-      data: { m365Plan: u.plan, m365Mail: u.mail, m365LastSyncAt: now },
-    });
-  }
+  // แต่ละแถวมี data (plan/mail) ไม่เหมือนกัน updateMany ตัวเดียวส่ง payload ต่างกันต่อแถวไม่ได้
+  // ใช้ Promise.all ยิง update พร้อมกันแทน for-loop แบบ sequential เพื่อลด latency ตอนถูกเรียก
+  // จาก request path จริง (ไม่ใช่แค่ cron background)
+  await Promise.all(
+    updates.map((u) =>
+      prisma.employee.update({
+        where: { id: u.employeeId },
+        data: { m365Plan: u.plan, m365Mail: u.mail, m365LastSyncAt: now },
+      })
+    )
+  );
   await writeSetting(M365_LAST_SYNC_KEY, now.toISOString());
   return { updated: updates.length, skipped: false, unmatched };
 }
