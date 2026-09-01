@@ -28,6 +28,10 @@ async function noteOnEmailTask(requestId: number, message: string): Promise<void
  * ปล่อยให้งานในเช็คลิสต์ค้างเป็น manual ตามเดิม พร้อมข้อความบอกเหตุผล
  */
 export async function autoProvisionM365Account(requestId: number): Promise<void> {
+  // ประกาศไว้นอก try ชั้นในให้ catch ชั้นนอกมองเห็นได้ — ถ้า throw เกิดขึ้นหลังสร้างบัญชีใน Graph
+  // สำเร็จแล้วจริง (เช่น transaction ข้างล่างล้มเพราะ DB connection/pool timeout) catch ชั้นนอก
+  // ต้องรู้ว่า "บัญชีมีอยู่จริงแล้ว" เพื่อไม่เขียนข้อความหลอกว่าสร้างไม่สำเร็จ (ดูจุดใช้งานท้ายไฟล์)
+  let created: { id: string; userPrincipalName: string } | null = null;
   try {
     if (!isGraphConfigured()) return;
 
@@ -53,7 +57,6 @@ export async function autoProvisionM365Account(requestId: number): Promise<void>
     }
 
     const displayName = `${req.firstName} ${req.lastName}`.trim();
-    let created: { id: string; userPrincipalName: string } | null = null;
     let lastError = "";
 
     for (let attempt = 0; attempt < MAX_USERNAME_ATTEMPTS; attempt++) {
@@ -80,7 +83,7 @@ export async function autoProvisionM365Account(requestId: number): Promise<void>
     // ต้อง commit เดี่ยว ๆ ห้ามอยู่ทรานแซกชันเดียวกับงานเก็บกวาดอื่นที่ล้มได้ (เช่น employee.email ชน
     // unique constraint) เพราะถ้าล้มแล้วทั้งก้อน rollback บัญชีจริงจะกลายเป็น "มีอยู่ใน Graph แต่ระบบ
     // ไม่รู้จัก" — ไม่มีทาง assign license/ออกรหัสผ่านจากในแอปได้อีกเลย แถมเรียกซ้ำจะไปสร้างบัญชีที่ 2 จริง
-    await prisma.$transaction(async (tx) => {
+    const createdRow = await prisma.$transaction(async (tx) => {
       // เช็คซ้ำอีกครั้งในทรานแซกชันนี้เอง — เผื่อมีการเรียกฟังก์ชันนี้ซ้อนกันพร้อมกัน (เช่น
       // applyStepDecision ถูกเรียกซ้ำ) แล้วทั้งสองรอบผ่านเช็คแรกไปแล้วก่อนจะมาถึงจุดนี้ ระหว่างนั้น
       // อาจมีบัญชี M365 ถูกสร้างซ้ำที่ Graph ไปแล้วจริง (แก้ตรงนั้นไม่ได้แล้ว ต้องมี distributed lock
@@ -89,7 +92,7 @@ export async function autoProvisionM365Account(requestId: number): Promise<void>
         where: { requestId, phase: "issued" },
         select: { id: true },
       });
-      if (already) return;
+      if (already) return false;
 
       await tx.accessRequestAccount.create({
         data: {
@@ -102,7 +105,14 @@ export async function autoProvisionM365Account(requestId: number): Promise<void>
           mustChangeOnFirstLogin: true,
         },
       });
+      return true;
     });
+
+    // เราแพ้ให้อีก invocation หนึ่งที่สร้างแถว "issued" ไปก่อนแล้ว — บัญชี created ของเราคือบัญชีที่ 2
+    // ที่มีอยู่จริงใน Graph แต่ไม่มีใครในแอปเห็น (M365AccountCard โชว์แค่แถว issued ของผู้ชนะเท่านั้น)
+    // ต้องหยุดแค่นี้ ห้าม logAudit/เขียนอีเมลพนักงาน/ติ๊กงานด้วยค่าของบัญชีที่ถูกทิ้งนี้ ไม่งั้นทะเบียน
+    // พนักงานจะชี้ไปที่บัญชีที่ไม่มีใครรู้จัก — ปล่อยให้ผู้ชนะเป็นคนจบงานที่เหลือแทน
+    if (!createdRow) return;
 
     await logAudit({
       entity: "access_request", entityId: requestId, action: "update",
@@ -142,7 +152,20 @@ export async function autoProvisionM365Account(requestId: number): Promise<void>
   } catch (e) {
     // ห้ามให้หลุดออกไปทำให้ applyStepDecision ล้ม — การอนุมัติ commit ไปแล้ว
     const message = (e as Error).message;
-    console.error(`[m365-provision] requestId=${requestId} ล้มเหลวนอกเหนือจุดที่คาดไว้: ${message}`);
-    await noteOnEmailTask(requestId, `ระบบสร้างบัญชี M365 อัตโนมัติไม่สำเร็จ: ${message}`).catch(() => {});
+    if (created) {
+      // สร้างบัญชีใน Graph สำเร็จแล้วจริง (created ไม่เป็น null) แต่ throw เกิดขึ้นหลังจากนั้น
+      // (เช่น transaction บันทึกแถว accessRequestAccount ล้มเพราะ DB connection/pool timeout หรือ
+      // ชน @@unique([requestId, phase, lineNo]) จากการเรียกซ้อนกันจริง) — ข้อความ "สร้างไม่สำเร็จ"
+      // แบบเดิมจะเป็นเท็จ ต้องบอก IT ว่าบัญชีมีอยู่จริงแล้วพร้อม UPN เพื่อให้ตามไป reconcile ได้
+      // และห้ามสั่งสร้างซ้ำ ไม่งั้น nextUsernameCandidate จะไปสร้างบัญชีที่ 2 ซ้อนอีกบัญชี
+      console.error(`[m365-provision] requestId=${requestId} สร้างบัญชี M365 สำเร็จแล้ว (${created.userPrincipalName}) แต่บันทึกลงระบบล้มเหลว: ${message}`);
+      await noteOnEmailTask(
+        requestId,
+        `ระบบสร้างบัญชี M365 สำเร็จแล้ว (${created.userPrincipalName}) แต่บันทึกผลลงระบบไม่สำเร็จ: ${message} — ห้ามสั่งสร้างบัญชีซ้ำ กรุณาตรวจสอบและจับคู่บัญชีที่มีอยู่แล้วด้วยตนเอง`,
+      ).catch(() => {});
+    } else {
+      console.error(`[m365-provision] requestId=${requestId} ล้มเหลวนอกเหนือจุดที่คาดไว้: ${message}`);
+      await noteOnEmailTask(requestId, `ระบบสร้างบัญชี M365 อัตโนมัติไม่สำเร็จ: ${message}`).catch(() => {});
+    }
   }
 }
