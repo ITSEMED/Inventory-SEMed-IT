@@ -108,8 +108,12 @@ Fetch-based ล้วน ไม่ใช้ SDK (ตามแบบ `src/lib/gem
 ## Sync engine — `src/lib/m365-sync.ts`
 
 `syncM365Licenses()` — เรียกจากทั้งหน้า `/settings/m365-sync` (server component, เช็ค debounce
-24 ชม. ก่อน) และ cron รายวันใหม่ (`src/app/api/cron/m365-sync/route.ts`, guard ด้วย `CRON_SECRET`
-เหมือน cron อื่นที่มีอยู่แล้ว):
+24 ชม. ก่อน) และ cron รายวันที่**มีอยู่แล้ว** (`src/app/api/cron/notify/route.ts`) — โปรเจกต์นี้ใช้
+Vercel แผนฟรี (Hobby) ซึ่งจำกัด cron ไว้แค่ 2 ตัว/โปรเจกต์ และตอนนี้ใช้เต็มโควตาอยู่แล้ว (`backup` +
+`notify`) จึง **ไม่สร้าง cron ตัวที่ 3** แต่เพิ่มเรียก `syncM365Licenses()` ต่อท้ายในไฟล์ `notify`
+เดิม (แยก `try/catch` ของตัวเอง เหมือนที่ `cleanupAgentComputersRetention()`/`reapAlertAcks()` ทำอยู่
+แล้วในไฟล์นี้ — sync พังไม่ทำให้ Discord digest รายวันไม่ส่ง และในทางกลับกัน) ไม่ต้องแก้ `vercel.json`
+เลย
 
 1. โหลด mapping จาก `AppSetting` + ดึง `listGraphUsers()`
 2. จับคู่ `Employee.email` (ที่ไม่ null) ↔ `mail`/`userPrincipalName` case-insensitive
@@ -177,16 +181,10 @@ AZURE_TENANT_ID=
 AZURE_CLIENT_ID=
 AZURE_CLIENT_SECRET=
 ```
-`vercel.json` เพิ่ม cron ตัวที่ 3 (ปัจจุบันมี `backup` 18:00 ไทย + `notify` 08:00 ไทย อยู่แล้ว — ตัวใหม่
-ตั้งเวลาไม่ชนกัน):
-```json
-{ "path": "/api/cron/m365-sync", "schedule": "0 2 * * *" }
-```
-⚠️ **ต้องเช็คก่อนเริ่มทำ**: Vercel แผน Hobby (ฟรี) จำกัดจำนวน/ความถี่ cron jobs ต่อโปรเจกต์ไว้ต่ำกว่าแผน
-Pro — ถ้าโปรเจกต์นี้ยังอยู่แผน Hobby การเพิ่ม cron ตัวที่ 3 อาจติดเพดานหรือรันไม่ตรงเวลาที่ตั้ง ถ้าเจอ
-ปัญหานี้ให้ใช้ทางเลือกสำรอง: sync ผ่าน "เปิดหน้าก็ sync เอง" (debounce 24 ชม.) เพียงอย่างเดียวไปก่อน
-โดยไม่ต้องมี cron ตัวที่ 3 เลย — ระบบยัง sync ได้ทุกวันตราบใดที่มีคนเปิดหน้า `/settings/m365-sync` หรือ
-หน้าที่แสดงผล M365 อย่างน้อยวันละครั้ง
+**ไม่แก้ `vercel.json`** — โปรเจกต์นี้ใช้ Vercel แผนฟรี (Hobby) ซึ่งจำกัด cron ไว้แค่ 2 ตัว/โปรเจกต์
+และใช้เต็มโควตาอยู่แล้ว (`backup` + `notify`) M365 sync ไปเกาะกับ cron `notify` ที่มีอยู่แล้วแทน (ดู
+หัวข้อ "Sync engine" ด้านบน) — ยังคง Discord/Telegram digest, การกวาด alert-ack, และการล้างข้อมูล
+Agent Computers ไว้ครบทุกอย่างเหมือนเดิม ไม่เสียอะไรไป
 
 ## Testing
 
