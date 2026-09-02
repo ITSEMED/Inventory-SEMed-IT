@@ -51,9 +51,11 @@ export default async function KpiMetricPage({
     lockedAt: p.lockedAt,
     note: p.note
       ? {
+          reasonNotMet: p.note.reasonNotMet,
           rootCause: p.note.rootCause,
           correctiveAction: p.note.correctiveAction,
           owner: p.note.owner,
+          remark: p.note.remark,
           fixStatus: p.note.fixStatus,
         }
       : null,

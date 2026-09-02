@@ -18,11 +18,13 @@ export type ExportPeriod = {
   effective: boolean;
   note: {
     verifierName: string | null;
+    reasonNotMet: string | null;
     rootCause: string | null;
     correctiveAction: string | null;
     owner: string | null;
     dueDate: string | null;
     fixStatus: string | null;
+    remark: string | null;
   } | null;
 };
 
@@ -58,7 +60,7 @@ export function buildKpiSheet(input: {
 
   const rows: (string | number | null)[][] = [];
   const merges: XlsxAoaSheet["merges"] = [];
-  const totalCols = 1 + inputCount + 6;
+  const totalCols = 1 + inputCount + 8;
 
   const pushMerged = (text: string, cols: number) => {
     const r = rows.length;
@@ -89,9 +91,11 @@ export function buildKpiSheet(input: {
     "ค่า KPI",
     "ชื่อผู้ตรวจสอบ/รับรอง",
     "สาเหตุ KPI ไม่ถึงเป้าหมาย",
+    "สาเหตุราก",
     "การปรับปรุงแก้ไข",
     "ผู้รับผิดชอบ",
     "สถานะการแก้ไข",
+    "หมายเหตุ",
   ]);
   if (inputCount > 1) {
     merges.push({ s: { r: headerRowIndex, c: 1 }, e: { r: headerRowIndex, c: inputCount } });
@@ -105,10 +109,12 @@ export function buildKpiSheet(input: {
       ...metric.inputs.map((i) => p.inputs[i.key] ?? null),
       p.value == null ? null : formatKpiValue(p.value, metric.unit),
       p.note?.verifierName ?? null,
+      p.note?.reasonNotMet ?? null,
       p.note?.rootCause ?? null,
       p.note?.correctiveAction ?? null,
       p.note?.owner ?? null,
       p.note?.fixStatus ?? null,
+      p.note?.remark ?? null,
     ]);
   }
 
@@ -151,6 +157,6 @@ export function buildKpiSheet(input: {
     name: metric.name,
     rows,
     merges,
-    widths: [16, ...metric.inputs.map(() => 14), 12, 18, 34, 28, 14, 16],
+    widths: [16, ...metric.inputs.map(() => 14), 12, 18, 28, 28, 28, 14, 16, 20],
   };
 }

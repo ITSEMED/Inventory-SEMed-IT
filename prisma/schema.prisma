@@ -3899,6 +3899,10 @@ model KpiPeriodNote {
   periodYear       Int       @map("period_year")
   periodMonth      Int       @map("period_month")
   verifierName     String?   @map("verifier_name") @db.VarChar(120)
+  /// "สาเหตุ KPI ไม่ถึงเป้าหมาย" บนกระดาษ — ช่องกว้างแยกต่างหาก อยู่ก่อนตารางวิเคราะห์ 5 คอลัมน์
+  /// คนละอย่างกับ rootCause ("สาเหตุราก" คอลัมน์แรกในตารางวิเคราะห์) — เดิมสับสนสองอย่างนี้เป็นช่องเดียว
+  /// จนกระทั่งเทียบกับแม่แบบ PDF จริงแล้วเห็นว่าเป็นคนละคอลัมน์ (2569-09-02)
+  reasonNotMet     String?   @map("reason_not_met")
   rootCause        String?   @map("root_cause")
   correctiveAction String?   @map("corrective_action")
   owner            String?   @db.VarChar(120)

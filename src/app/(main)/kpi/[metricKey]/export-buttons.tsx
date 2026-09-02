@@ -34,7 +34,7 @@ export function KpiExportButtons({ metricKey, year }: { metricKey: string; year:
       if (kind === "csv") {
         // CSV เป็นข้อมูลดิบสำหรับเอาไปวิเคราะห์ต่อ — ช่องค่าดิบต่างกันไปตาม KPI จึงยุบเป็น
         // คอลัมน์ "ช่อง/ค่า" แทนการกางเป็นคอลัมน์ละช่อง (ไม่งั้นไฟล์เดียวจะมีคอลัมน์ปนกันหลายชุด)
-        const headers = ["ตัวชี้วัด", "ปี", "งวด", "ช่องข้อมูล", "ค่า", "ค่า KPI", "สาเหตุ", "การแก้ไข", "ผู้รับผิดชอบ"];
+        const headers = ["ตัวชี้วัด", "ปี", "งวด", "ช่องข้อมูล", "ค่า", "ค่า KPI", "สาเหตุ KPI ไม่ถึงเป้าหมาย", "สาเหตุราก", "การแก้ไข", "ผู้รับผิดชอบ", "หมายเหตุ"];
         const rows: (string | number | null)[][] = [];
         for (const m of metrics) {
           for (const p of m.periods) {
@@ -47,9 +47,11 @@ export function KpiExportButtons({ metricKey, year }: { metricKey: string; year:
                 i.label,
                 p.inputs[i.key] ?? "",
                 p.value ?? "",
+                p.note?.reasonNotMet ?? "",
                 p.note?.rootCause ?? "",
                 p.note?.correctiveAction ?? "",
                 p.note?.owner ?? "",
+                p.note?.remark ?? "",
               ]);
             }
           }

@@ -57,6 +57,7 @@ export type KpiPeriodView = KpiPeriodResult & {
   lockedBy: string | null;
   note: {
     verifierName: string | null;
+    reasonNotMet: string | null;
     rootCause: string | null;
     correctiveAction: string | null;
     owner: string | null;
@@ -278,6 +279,7 @@ export async function loadKpiYear(year: number, opts?: { metricKey?: string }): 
         note: note
           ? {
               verifierName: note.verifierName,
+              reasonNotMet: note.reasonNotMet,
               rootCause: note.rootCause,
               correctiveAction: note.correctiveAction,
               owner: note.owner,

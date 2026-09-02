@@ -33,10 +33,12 @@ export type PeriodRow = {
   locked: boolean;
   lockedAt: string | null;
   note: {
+    reasonNotMet: string | null;
     rootCause: string | null;
     correctiveAction: string | null;
     owner: string | null;
     fixStatus: string | null;
+    remark: string | null;
   } | null;
 };
 
@@ -260,11 +262,11 @@ export function KpiEntryTable({
                         className="h-7 px-2 text-2xs"
                         onClick={() => setOpenNote(openNote === row.month ? null : row.month)}
                       >
-                        {row.note?.rootCause ? "แก้คำอธิบาย" : "เขียนคำอธิบาย"}
+                        {row.note?.reasonNotMet || row.note?.rootCause ? "แก้คำอธิบาย" : "เขียนคำอธิบาย"}
                       </Button>
                     )}
-                    {row.note?.rootCause && (
-                      <p className="mt-0.5 line-clamp-2 text-2xs text-muted-foreground">{row.note.rootCause}</p>
+                    {(row.note?.reasonNotMet || row.note?.rootCause) && (
+                      <p className="mt-0.5 line-clamp-2 text-2xs text-muted-foreground">{row.note?.reasonNotMet || row.note?.rootCause}</p>
                     )}
                   </td>
                 </tr>
@@ -334,10 +336,12 @@ function NoteEditor({
   disabled: boolean;
   onClose: () => void;
 }) {
+  const [reasonNotMet, setReasonNotMet] = React.useState(initial?.reasonNotMet ?? "");
   const [rootCause, setRootCause] = React.useState(initial?.rootCause ?? "");
   const [correctiveAction, setCorrectiveAction] = React.useState(initial?.correctiveAction ?? "");
   const [owner, setOwner] = React.useState(initial?.owner ?? "");
   const [fixStatus, setFixStatus] = React.useState(initial?.fixStatus ?? "");
+  const [remark, setRemark] = React.useState(initial?.remark ?? "");
   const [saving, setSaving] = React.useState(false);
   const [error, setError] = React.useState("");
 
@@ -346,9 +350,15 @@ function NoteEditor({
       <h3 className="text-sm font-semibold">
         คำอธิบายของ{periodLabel({ year, month }, cadence)} {year + 543}
       </h3>
+      {/* ช่องแรกตรงกับคอลัมน์ "สาเหตุ KPI ไม่ถึงเป้าหมาย" บนกระดาษ (สรุปเหตุผลกว้างๆ) — ต่างจาก
+          "สาเหตุราก" ในตารางวิเคราะห์ด้านล่างที่เจาะลึกกว่า (ทั้งสองช่องแยกกันบนฟอร์ม ISO จริง) */}
+      <label className="block text-xs font-medium">
+        สาเหตุ KPI ไม่ถึงเป้าหมาย
+        <Textarea rows={2} value={reasonNotMet} disabled={disabled} onChange={(e) => setReasonNotMet(e.target.value)} className="mt-1" />
+      </label>
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         <label className="block text-xs font-medium">
-          สาเหตุที่ KPI ไม่ถึงเป้าหมาย
+          สาเหตุราก
           <Textarea rows={3} value={rootCause} disabled={disabled} onChange={(e) => setRootCause(e.target.value)} className="mt-1" />
         </label>
         <label className="block text-xs font-medium">
@@ -373,6 +383,15 @@ function NoteEditor({
             onChange={(e) => setFixStatus(e.target.value)}
           />
         </label>
+        <label className="block text-xs font-medium md:col-span-2">
+          หมายเหตุ
+          <input
+            className="mt-1 h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+            value={remark}
+            disabled={disabled}
+            onChange={(e) => setRemark(e.target.value)}
+          />
+        </label>
       </div>
       {error && <p className="text-xs text-destructive">{error}</p>}
       <div className="flex flex-wrap gap-2">
@@ -387,10 +406,12 @@ function NoteEditor({
               metricId,
               periodYear: year,
               periodMonth: month,
+              reasonNotMet,
               rootCause,
               correctiveAction,
               owner,
               fixStatus,
+              remark,
             });
             setSaving(false);
             if (res.success) onClose();

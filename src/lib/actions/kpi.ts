@@ -86,6 +86,7 @@ export async function saveKpiNote(input: {
   periodYear: number;
   periodMonth: number;
   verifierName?: string | null;
+  reasonNotMet?: string | null;
   rootCause?: string | null;
   correctiveAction?: string | null;
   owner?: string | null;
@@ -98,6 +99,7 @@ export async function saveKpiNote(input: {
     await assertUnlocked(input.metricId, input.periodYear, input.periodMonth);
     const data = {
       verifierName: input.verifierName?.trim() || null,
+      reasonNotMet: input.reasonNotMet?.trim() || null,
       rootCause: input.rootCause?.trim() || null,
       correctiveAction: input.correctiveAction?.trim() || null,
       owner: input.owner?.trim() || null,
