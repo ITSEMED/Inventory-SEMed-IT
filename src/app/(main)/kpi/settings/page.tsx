@@ -1,0 +1,60 @@
+import { PageShell } from "@/components/layout/page-shell";
+import { BackLink } from "@/components/ui/back-link";
+import { requireAuth, hasCap } from "@/lib/actions/_session";
+import { prisma } from "@/lib/prisma";
+import { KpiSettingsView, type MetricSettingRow } from "./kpi-settings-view";
+
+export const dynamic = "force-dynamic";
+
+const CADENCE_LABEL = { monthly: "รายเดือน", quarterly: "รายไตรมาส", yearly: "รายปี" } as const;
+
+export default async function KpiSettingsPage() {
+  await requireAuth();
+  const canAdmin = await hasCap("kpi:admin");
+
+  const rows = await prisma.kpiMetric.findMany({
+    where: { deletedAt: null },
+    orderBy: [{ sortOrder: "asc" }],
+  });
+
+  const metrics: MetricSettingRow[] = rows.map((m) => ({
+    id: m.id,
+    key: m.key,
+    name: m.name,
+    cadenceLabel: CADENCE_LABEL[m.cadence],
+    autoSourceKey: m.autoSourceKey,
+    objective: m.objective,
+    indicator: m.indicator,
+    formula: m.formula,
+    targetText: m.targetText,
+    targetValue: m.targetValue != null ? Number(m.targetValue) : null,
+    unit: m.unit,
+    verifierName: m.verifierName,
+    approverName: m.approverName,
+    approverTitle: m.approverTitle,
+    effectiveFromYear: m.effectiveFromYear,
+    effectiveFromMonth: m.effectiveFromMonth,
+    effectiveToYear: m.effectiveToYear,
+    effectiveToMonth: m.effectiveToMonth,
+    isHistorical: m.effectiveToYear != null && (m.effectiveToYear * 100 + (m.effectiveToMonth ?? 12)) < historicalCutoff(),
+  }));
+
+  return (
+    <PageShell title="ตั้งค่า KPI แผนก IT" subtitle="แก้เป้าหมาย/ข้อความหัวใบ ISO/ช่วงที่บังคับใช้ — ไม่ต้องแก้โค้ด">
+      <BackLink href="/kpi" label="กลับหน้าภาพรวม KPI" className="w-fit" />
+      {!canAdmin ? (
+        <p className="mt-3 text-sm text-muted-foreground">
+          หน้านี้เฉพาะผู้ดูแลระบบ (สิทธิ์ <code>kpi:admin</code>) เท่านั้น
+        </p>
+      ) : (
+        <KpiSettingsView metrics={metrics} />
+      )}
+    </PageShell>
+  );
+}
+
+/** ปี+เดือน (ตัวเลขเดียว yyyymm) ของ "ตอนนี้" ตามปฏิทินไทย — ใช้แยก KPI ประวัติศาสตร์ที่หมดผลไปแล้ว */
+function historicalCutoff(): number {
+  const now = new Date(Date.now() + 7 * 60 * 60 * 1000);
+  return now.getUTCFullYear() * 100 + (now.getUTCMonth() + 1);
+}
