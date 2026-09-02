@@ -48,11 +48,19 @@ export async function renderKpiFormOverlay(metricKey: string, year: number): Pro
   const page = pdfDoc.getPages()[0];
   const pageHeight = template.pageHeight;
 
+  const dataColumnField = template.fields.find((x) => x.fieldKey === "col_input_values");
+
   for (const f of template.fields) {
-    if (f.rowCount > 1) {
+    // เช็ค fieldKey นี้ก่อน rowCount>1 เสมอ — กันพังถ้าแอดมินเผลอตั้ง rowCount ผิดให้ช่องหัวตาราง
+    // (ควรมีแค่กล่องเดียว ครั้งเดียว ไม่ควรซ้ำเป็นแถวเหมือนช่องอื่นในกลุ่ม "row")
+    if (f.fieldKey === "col_input_values_header") {
+      drawDynamicSplitHeader(page, font, pageHeight, f, entry.metric.inputs, dataColumnField);
+    } else if (f.rowCount > 1) {
       drawRepeatingRow(page, font, pageHeight, f, entry);
     } else if (f.fieldKey === "total_input_values") {
-      drawDynamicSplitColumn(page, font, pageHeight, f, entry.metric.inputs, entry.summary.inputs);
+      // แถวรวม/เฉลี่ยโชว์แค่ตัวเลข (ป้ายชื่อคอลัมน์อยู่ที่หัวตารางด้านบนแล้ว) แต่ยังมีเส้นแบ่งสั้นๆ
+      // ของตัวเองเพราะแยกกล่อง/ตำแหน่งกันคนละอันกับตารางเดือน (ตกลงกับผู้ใช้ 2569-09-02 ผ่าน /grilling)
+      drawDynamicSplitValues(page, font, pageHeight, f, entry.metric.inputs, entry.summary.inputs, { localDivider: true });
     } else if (f.fieldKey === "total_kpi_value") {
       drawOverlayText(page, font, pageHeight, entry.summary.value == null ? "" : formatKpiValue(entry.summary.value, entry.metric.unit), f);
     } else {
@@ -113,7 +121,9 @@ function drawRepeatingRow(
     const rowPlacement: OverlayPlacement = { ...f, y: f.y + (row - 1) * f.rowHeight };
 
     if (DYNAMIC_SPLIT_FIELD_KEYS.has(f.fieldKey)) {
-      drawDynamicSplitColumn(page, font, pageHeight, rowPlacement, entry.metric.inputs, period.inputs);
+      // แถวเดือนโชว์แค่ตัวเลข ไม่มีป้ายชื่อ/เส้นแบ่งของตัวเอง — ป้ายชื่อ+เส้นแบ่งยาวมาจาก
+      // col_input_values_header ที่วาดครั้งเดียวด้านบนตารางแทน (ตกลงกับผู้ใช้ 2569-09-02 ผ่าน /grilling)
+      drawDynamicSplitValues(page, font, pageHeight, rowPlacement, entry.metric.inputs, period.inputs);
       continue;
     }
 
@@ -138,32 +148,67 @@ function drawRepeatingRow(
 /**
  * คอลัมน์กว้าง "ค่าข้อมูลที่ใช้คำนวณ" ไม่มีเส้นแบ่งย่อยพิมพ์ไว้บนกระดาษ (ตั้งใจ — ใบเดียวใช้ได้ทุก KPI
  * ที่มีจำนวนช่องย่อยไม่เท่ากัน 2-3 ช่อง) แบ่งพื้นที่เท่าๆ กันตามจำนวน KpiMetricInput ของ KPI ข้อนั้น
- * วาดเส้นแบ่ง + ป้ายชื่อช่องเล็กๆ ด้านบน + ค่าด้านล่างในแต่ละช่องย่อย
+ *
+ * เดิมฟังก์ชันเดียววาดทั้งป้ายชื่อ+ค่า+เส้นแบ่งซ้ำทุกแถว (12 เดือน + แถวรวม) ทำให้ป้ายชื่อคอลัมน์
+ * ("สำรองข้อมูลทั้งหมด"/"สำรองข้อมูลที่สำเร็จ" ฯลฯ) พิมพ์ซ้ำรกทุกแถว — ตกลงกับผู้ใช้ 2569-09-02 ผ่าน
+ * /grilling ให้แยกเป็น 2 หน้าที่ชัดเจน: `drawDynamicSplitHeader` วาดป้ายชื่อ+เส้นแบ่งยาวครั้งเดียว
+ * เหนือแถวมกราคม ส่วน `drawDynamicSplitValues` วาดแค่ตัวเลขในแต่ละแถว (เดือน/รวม) ไม่มีป้ายชื่อซ้ำ
  */
-function drawDynamicSplitColumn(
+
+/**
+ * วาดป้ายชื่อคอลัมน์ย่อยครั้งเดียว (หัวตาราง) + เส้นแบ่งเข้มยาวต่อเนื่องลงไปจนถึงขอบล่างของแถวธันวาคม —
+ * คำนวณจุดสิ้นสุดเส้นจาก placement ของ col_input_values (dataCol) ที่วางไว้แยกต่างหาก ถ้ายังไม่ได้วาง
+ * คอลัมน์ข้อมูลรายเดือนเลย (dataCol เป็น undefined) จะวาดแค่ป้ายชื่อ ไม่มีเส้น กันพังตอนตั้งค่าไม่ครบ
+ * — **ไม่ลากเส้นทะลุเข้าแถว "รวม/เฉลี่ย"** เพราะแยกกล่อง/ตำแหน่งกันคนละอันบนกระดาษ (มีเส้นแบ่งสั้นๆ
+ * ของตัวเองใน drawDynamicSplitValues แทน ดู { localDivider: true })
+ */
+function drawDynamicSplitHeader(
   page: Parameters<typeof drawOverlayText>[0],
   font: Parameters<typeof drawOverlayText>[1],
   pageHeight: number,
   p: OverlayPlacement,
   inputs: { key: string; label: string }[],
-  values: Record<string, number | null>
+  dataCol: (OverlayPlacement & { rowCount: number; rowHeight: number }) | undefined
 ): void {
   const n = inputs.length;
   if (n === 0) return;
   const colWidth = p.width / n;
-  const labelHeight = p.height * 0.4;
-  const valueHeight = p.height - labelHeight;
+  const lineTop = p.y + p.height;
+  const lineBottom = dataCol ? dataCol.y + Math.max(0, dataCol.rowCount - 1) * dataCol.rowHeight + dataCol.height : lineTop;
+  for (let i = 0; i < n; i++) {
+    const subX = p.x + i * colWidth;
+    drawOverlayText(page, font, pageHeight, inputs[i].label, {
+      x: subX + 2, y: p.y, width: colWidth - 4, height: p.height,
+      fontSize: Math.max(6, p.fontSize * 0.75), align: "center",
+    });
+    if (i > 0 && lineBottom > lineTop) drawVerticalLine(page, pageHeight, subX, lineTop, lineBottom - lineTop);
+  }
+}
+
+/**
+ * วาดแค่ตัวเลขของแต่ละช่องย่อย ไม่มีป้ายชื่อ (ป้ายชื่ออยู่ที่หัวตารางแล้ว — drawDynamicSplitHeader) ·
+ * `localDivider: true` = วาดเส้นแบ่งสั้นๆ ของแถวนี้เอง (ใช้เฉพาะแถว "รวม/เฉลี่ย" ที่แยกกล่องออกมาต่างหาก
+ * ไม่ต่อเนื่องกับเส้นยาวของตารางเดือนด้านบน) แถวเดือนปกติไม่ต้องส่ง option นี้ (เส้นยาวคลุมอยู่แล้ว)
+ */
+function drawDynamicSplitValues(
+  page: Parameters<typeof drawOverlayText>[0],
+  font: Parameters<typeof drawOverlayText>[1],
+  pageHeight: number,
+  p: OverlayPlacement,
+  inputs: { key: string; label: string }[],
+  values: Record<string, number | null>,
+  opts?: { localDivider?: boolean }
+): void {
+  const n = inputs.length;
+  if (n === 0) return;
+  const colWidth = p.width / n;
   for (let i = 0; i < n; i++) {
     const subX = p.x + i * colWidth;
     const val = values[inputs[i].key];
-    drawOverlayText(page, font, pageHeight, inputs[i].label, {
-      x: subX + 2, y: p.y, width: colWidth - 4, height: labelHeight,
-      fontSize: Math.max(5, p.fontSize * 0.6), align: "center",
-    });
     drawOverlayText(page, font, pageHeight, val == null ? "—" : String(val), {
-      x: subX + 2, y: p.y + labelHeight, width: colWidth - 4, height: valueHeight,
+      x: subX + 2, y: p.y, width: colWidth - 4, height: p.height,
       fontSize: p.fontSize, align: "center",
     });
-    if (i > 0) drawVerticalLine(page, pageHeight, subX, p.y, p.height);
+    if (i > 0 && opts?.localDivider) drawVerticalLine(page, pageHeight, subX, p.y, p.height);
   }
 }

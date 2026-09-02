@@ -52,13 +52,15 @@ export function drawOverlayText(page: PDFPage, font: PDFFont, pageHeight: number
   }
 }
 
-/** วาดเส้นแนวตั้งบาง — ใช้แบ่งคอลัมน์ย่อยของ "ค่าข้อมูลที่ใช้คำนวณ" ที่ไม่มีเส้นพิมพ์ไว้บนกระดาษ */
+/** วาดเส้นแนวตั้งเข้ม — ใช้แบ่งคอลัมน์ย่อยของ "ค่าข้อมูลที่ใช้คำนวณ" ที่ไม่มีเส้นพิมพ์ไว้บนกระดาษ
+ * ใช้เฉพาะจุดนี้จุดเดียวในระบบ (ไม่ถูกฟอร์ม FM-IT เรียกใช้) — สีดำ/หนา 0.75pt ตามที่ตกลงกับผู้ใช้
+ * 2569-09-02 ให้เห็นชัดเจนเหมือนเส้นคั่นคอลัมน์จริงบนกระดาษ ไม่ใช่เส้นบางจางแบบเดิม */
 export function drawVerticalLine(page: PDFPage, pageHeight: number, x: number, yTop: number, height: number): void {
   const yPdf = pageHeight - yTop;
   page.drawLine({
     start: { x, y: yPdf },
     end: { x, y: yPdf - height },
-    thickness: 0.5,
-    color: rgb(0.6, 0.6, 0.6),
+    thickness: 0.75,
+    color: rgb(0.1, 0.1, 0.1),
   });
 }
