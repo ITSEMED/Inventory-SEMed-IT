@@ -15,6 +15,8 @@ import noWarrantyInfo from "./rules/no-warranty-info";
 import requiredFieldsUnfilled from "./rules/required-fields-unfilled";
 import openTicketStatusMismatch from "./rules/open-ticket-status-mismatch";
 import accessNotRevoked from "./rules/access-not-revoked";
+import missingHireDate from "./rules/missing-hiredate";
+import kpiUnfilled from "./rules/kpi-unfilled";
 
 /** กฎทั้งหมด เรียงตามความรุนแรง (critical → warning → info) */
 export const RULES: Rule[] = [
@@ -34,4 +36,6 @@ export const RULES: Rule[] = [
   noImage,
   unlinkedUps,
   noWarrantyInfo,
+  missingHireDate,
+  kpiUnfilled,
 ];

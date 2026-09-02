@@ -11,17 +11,38 @@ import type { VendorScorecardRow } from "@/lib/utils/vendor-scorecard";
  * เพราะระบบนี้ไม่ได้เก็บข้อมูลที่จะคำนวณมันได้จริง (ไม่มีวันที่ของมาถึง ไม่มีคะแนนคุณภาพรายชิ้น
  * ไม่มีการวัด SLA) — ตัวเลขที่ปั้นขึ้นมาเองจะถูกเอาไปใช้ตัดสินใจต่อสัญญาจริง จึงยอมโชว์น้อยแต่จริง
  */
-export function VendorScorecardCard({ scorecard, avgTurnaroundAllVendors }: {
+export function VendorScorecardCard({ scorecard, avgTurnaroundAllVendors, incidentWaitStats }: {
   scorecard: VendorScorecardRow | null;
   /** ค่าเฉลี่ยเวลาซ่อมของทุกร้าน — ใช้บอกว่าร้านนี้เร็ว/ช้ากว่าค่ากลางเท่าไร (null = เทียบไม่ได้) */
   avgTurnaroundAllVendors: number | null;
+  /** เวลารอผู้ให้บริการเฉลี่ยตอนเกิดเหตุขัดข้องระบบ — คนละเรื่องกับใบซ่อมปกติ (ดู KPI M3) */
+  incidentWaitStats?: { count: number; avgMinutes: number | null };
 }) {
+  const waitBlock = incidentWaitStats && incidentWaitStats.count > 0 ? (
+    <div className="rounded-xl border border-border bg-card/60 px-3.5 py-3">
+      <div className="flex items-end justify-between gap-2">
+        <span className="text-xs text-muted-foreground">เวลารอผู้ให้บริการเฉลี่ย (เหตุขัดข้อง)</span>
+        <span className="font-manrope text-lg font-bold tabular-nums text-foreground">
+          {incidentWaitStats.avgMinutes != null
+            ? incidentWaitStats.avgMinutes >= 60
+              ? `${(incidentWaitStats.avgMinutes / 60).toFixed(1)} ชม.`
+              : `${Math.round(incidentWaitStats.avgMinutes)} นาที`
+            : "—"}
+        </span>
+      </div>
+      <p className="mt-1 text-xs text-muted-foreground">
+        จากเหตุขัดข้องระบบที่ผูกกับร้านนี้ {incidentWaitStats.count.toLocaleString("th-TH")} ครั้ง — ใช้ต่อรอง SLA/เปลี่ยนผู้ให้บริการได้
+      </p>
+    </div>
+  ) : null;
+
   if (!scorecard || scorecard.ticketCount === 0) {
     return (
-      <SectionCard title="คะแนนร้านซ่อม" icon={<Gauge className="h-4 w-4 text-muted-foreground" />}>
+      <SectionCard title="คะแนนร้านซ่อม" icon={<Gauge className="h-4 w-4 text-muted-foreground" />} contentClassName="space-y-4">
         <p className="py-4 text-center text-xs text-muted-foreground">
           ยังไม่เคยส่งซ่อมกับร้านนี้ — คะแนนจะคำนวณเมื่อมีใบซ่อมที่ปิดงานแล้ว
         </p>
+        {waitBlock}
       </SectionCard>
     );
   }
@@ -92,6 +113,8 @@ export function VendorScorecardCard({ scorecard, avgTurnaroundAllVendors }: {
           </>
         )}
       </div>
+
+      {waitBlock}
     </SectionCard>
   );
 }

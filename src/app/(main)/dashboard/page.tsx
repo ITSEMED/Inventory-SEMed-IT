@@ -19,6 +19,8 @@ import { OPEN_TICKET_WHERE } from "@/lib/repair-status";
 import { getCachedDataQuality } from "@/lib/data-quality/run";
 import { scoreBand } from "@/lib/data-quality/score";
 import { STAT_TILE_ACCENTS } from "@/components/ui/stat-tile";
+import { getCachedKpiMonthSummary } from "@/lib/kpi/dashboard-summary";
+import { Target } from "lucide-react";
 
 // ตัวเลขรวม (สถานะ/หมวด/ticket) — เปลี่ยนช้า cache 120 วิ (คืนเฉพาะตัวเลข ไม่มี Date เพื่อ cache ปลอดภัย)
 const getDashboardCounts = unstable_cache(async () => {
@@ -98,8 +100,15 @@ function HoverGlow({ tone }: { tone: ActionTone }) {
 export default async function DashboardPage() {
   // getCachedDataQuality กัน .catch(null) แยกจากอีก 3 ตัว — เดิมถ้า query สุขภาพข้อมูลพัง ทั้งหน้า 500
   // ทั้งที่มันเป็นแค่การ์ดเสริม ไม่ควรทำให้ "ต้องดำเนินการ"/สถิติ/กราฟที่เหลือใช้งานไม่ได้ไปด้วย
-  const [{ statusMap, categoryData, warrantyAlerts, recentMovements, total, reportedTotal, reportedDone, reportedOpen, openRepairs }, alerts, op, dq] =
-    await Promise.all([getDashboardData(), getCachedAlerts(), getOperator(), getCachedDataQuality().catch(() => null)]);
+  const [{ statusMap, categoryData, warrantyAlerts, recentMovements, total, reportedTotal, reportedDone, reportedOpen, openRepairs }, alerts, op, dq, kpiMonth] =
+    await Promise.all([
+      getDashboardData(),
+      getCachedAlerts(),
+      getOperator(),
+      getCachedDataQuality().catch(() => null),
+      // การ์ด KPI เป็นแค่ตัวเลขสรุปเสริม — พังไม่ควรทำให้ทั้งหน้าแรก 500 เหมือน dq ด้านบน
+      getCachedKpiMonthSummary().catch(() => null),
+    ]);
   const dqBand = dq ? scoreBand(dq.score) : null;
 
   // การ์ด "ต้องดำเนินการ" ที่โผล่เฉพาะตอนมีของค้างจริง — การ์ดค่า 0 ถาวรจะกลายเป็น noise
@@ -123,6 +132,16 @@ export default async function DashboardPage() {
       : []),
     ...(expiringSoon.length > 0
       ? [{ href: "/alerts", icon: ShieldAlert, label: `ประกัน / แบต UPS / SIM ใกล้หมด (≤${RED_TIER_DAYS} วัน)`, count: expiringSoon.length, tone: "sky" as ActionTone }]
+      : []),
+    ...(kpiMonth && (kpiMonth.empty > 0 || kpiMonth.fail > 0)
+      ? [{
+          href: "/kpi",
+          icon: Target,
+          label: kpiMonth.empty > 0 ? "KPI เดือนนี้ยังไม่ได้กรอก" : "KPI เดือนนี้ยังไม่ถึงเป้า",
+          count: kpiMonth.empty > 0 ? kpiMonth.empty : kpiMonth.fail,
+          sub: `ผ่าน ${kpiMonth.pass} · ไม่ผ่าน ${kpiMonth.fail}${kpiMonth.empty > 0 ? ` · ยังไม่กรอก ${kpiMonth.empty}` : ""}`,
+          tone: (kpiMonth.fail > 0 ? "red" : "amber") as ActionTone,
+        }]
       : []),
     // "ดำเนินการแล้ว" ไม่ใช่การ์ดแยกในกลุ่มนี้แล้ว (เดิมปนอยู่ในกลุ่ม "ต้องดำเนินการ" ทั้งที่ความหมายตรงข้าม
     // — สถานะดี ไม่ใช่เรื่องด่วน) ยุบเป็นบรรทัด sub บนการ์ด "รอดำเนินการ" แทน เลขเดิมยังอยู่ครบ

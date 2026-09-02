@@ -191,7 +191,7 @@ function VendorEditDialog({ vendor }: { vendor: VendorProfile }) {
 
 export function VendorDetailView({
   vendor, contacts, contracts, vendorAssets, purchasedAssets, purchaseSummary, procurements, scorecard, claims,
-  allAssets, vendorOptions, sites, nowMs, avgTurnaroundAllVendors,
+  allAssets, vendorOptions, sites, nowMs, avgTurnaroundAllVendors, incidentWaitStats,
 }: {
   vendor: VendorProfile;
   contacts: VendorContactRow[];
@@ -205,6 +205,8 @@ export function VendorDetailView({
   allAssets: AssetOption[]; vendorOptions: VendorOption[]; sites: SiteOption[];
   nowMs: number;
   avgTurnaroundAllVendors: number | null;
+  /** เวลารอผู้ให้บริการเฉลี่ยตอนเกิดเหตุขัดข้องระบบ (KPI M3) — count = จำนวนเหตุที่ผูกกับร้านนี้ */
+  incidentWaitStats?: { count: number; avgMinutes: number | null };
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -424,7 +426,7 @@ export function VendorDetailView({
 
         {/* ซ่อม/เคลม — คะแนนร้านซ่อม (ภาพรวมคุณภาพ) คู่กับประวัติเคลมจริง (รายละเอียดรายใบ) */}
         <TabsContent value="repairs" className="space-y-5">
-          <VendorScorecardCard scorecard={scorecard} avgTurnaroundAllVendors={avgTurnaroundAllVendors} />
+          <VendorScorecardCard scorecard={scorecard} avgTurnaroundAllVendors={avgTurnaroundAllVendors} incidentWaitStats={incidentWaitStats} />
           <VendorClaimsCard claims={claims} />
         </TabsContent>
       </Tabs>

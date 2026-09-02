@@ -23,7 +23,7 @@ export default async function VendorDetailPage({ params }: { params: Promise<{ v
   // ทุก query ด้านล่างเป็นอิสระต่อกันและกรองด้วย vendorId ตัวเดียว — ยิงพร้อมกันกัน request waterfall
   // (ยกเว้น allAssetTickets ที่ต้องรู้ assetId จาก repairTickets ก่อน จึงต้องรอ — ดูด้านล่าง)
   // avgTurnaroundRow ก็อิสระเหมือนกัน (ไม่ผูกกับ vendorId เลย) — เดิมแยกไปรอสุดท้ายเดี่ยว ๆ นอก Promise.all
-  const [vendor, allAssets, sites, purchasedAssets, purchaseAgg, stockReceipts, stockAgg, spendByYear, procurements, repairTickets, avgTurnaroundRows] = await Promise.all([
+  const [vendor, allAssets, sites, purchasedAssets, purchaseAgg, stockReceipts, stockAgg, spendByYear, procurements, repairTickets, avgTurnaroundRows, vendorIncidents] = await Promise.all([
     prisma.vendor.findUnique({
       where: { id },
       include: {
@@ -94,6 +94,11 @@ export default async function VendorDetailPage({ params }: { params: Promise<{ v
       FROM repair_tickets
       WHERE status::text = 'returned' AND deleted_at IS NULL AND sent_date IS NOT NULL AND returned_date IS NOT NULL
     `,
+    // เหตุขัดข้องระบบที่ผูกกับผู้ให้บริการรายนี้ — ใช้ทำ "เวลารอผู้ให้บริการเฉลี่ย" (ดู KPI M3)
+    prisma.systemIncident.findMany({
+      where: { vendorId: id, deletedAt: null },
+      select: { detectedAt: true, actionStartedAt: true, restoredAt: true },
+    }),
   ]);
   if (!vendor) notFound();
 
@@ -153,6 +158,17 @@ export default async function VendorDetailPage({ params }: { params: Promise<{ v
   const avgTurnaroundRaw = avgTurnaroundRows[0]?.avgDays;
   const avgTurnaroundAllVendors = avgTurnaroundRaw != null ? Number(avgTurnaroundRaw) : null;
 
+  // เวลารอผู้ให้บริการเฉลี่ย (เหตุขัดข้อง) — ช่วงจาก "เริ่มดำเนินการ/แจ้งผู้ให้บริการ" ถึง "กู้คืนได้"
+  // คนละช่วงกับ KPI M3 (ซึ่งวัดแค่ "รู้เหตุ → เริ่มลงมือ" ที่ IT คุมได้) — ตัวนี้คือช่วงที่ IT คุมไม่ได้
+  // สะสมไว้เป็นหลักฐานต่อรอง SLA/เปลี่ยนผู้ให้บริการ (ดู CLAUDE.md หัวข้อ M3)
+  const waitMinutesList = vendorIncidents
+    .filter((i) => i.actionStartedAt && i.restoredAt)
+    .map((i) => Math.max(0, (i.restoredAt!.getTime() - i.actionStartedAt!.getTime()) / 60000));
+  const incidentWaitStats = {
+    count: vendorIncidents.length,
+    avgMinutes: waitMinutesList.length ? waitMinutesList.reduce((a, b) => a + b, 0) / waitMinutesList.length : null,
+  };
+
   return (
     <PageShell title={vendor.name} subtitle={`V-${vendor.id} · ${vendor.serviceType ?? `${vendor.contracts.length} สัญญา`}`}>
       <VendorDetailView
@@ -201,6 +217,7 @@ export default async function VendorDetailPage({ params }: { params: Promise<{ v
         // ส่งเวลาจากฝั่ง server — ห้ามเรียก Date.now() ตอน render ฝั่ง client (hydration mismatch)
         nowMs={nowMs}
         avgTurnaroundAllVendors={avgTurnaroundAllVendors}
+        incidentWaitStats={incidentWaitStats}
       />
     </PageShell>
   );

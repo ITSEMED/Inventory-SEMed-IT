@@ -19,7 +19,7 @@ export default async function RequestDetailPage({ params }: { params: Promise<{ 
   if (!Number.isFinite(id)) notFound();
 
   // cfg ไม่ได้ใช้กรอง query ไหนเลย (แค่ label ตอน render) — เดิมรอ sequential ก่อน ยิงคู่ขนานแทน
-  const [cfg, request, staff, vendors, operator, bh] = await Promise.all([
+  const [cfg, request, staff, vendors, operator, bh, existingIncident] = await Promise.all([
     getTicketConfig(),
     prisma.repairRequest.findUnique({
       where: { id },
@@ -33,6 +33,8 @@ export default async function RequestDetailPage({ params }: { params: Promise<{ 
     prisma.vendor.findMany({ select: { name: true }, orderBy: { name: "asc" } }),
     getOperator(),
     loadBusinessHours(),
+    // ใบนี้เคยถูกยกระดับเป็นเหตุขัดข้องระบบไปแล้วหรือยัง (KPI M3) — กันยกระดับซ้ำ
+    prisma.systemIncident.findFirst({ where: { repairRequestId: id, deletedAt: null }, select: { id: true } }),
   ]);
   if (!request || request.deletedAt) notFound();
 
@@ -61,7 +63,7 @@ export default async function RequestDetailPage({ params }: { params: Promise<{ 
           vendorNames={vendors.map((v) => v.name)}
           comments={comments}
           currentEmail={operator.email}
-          
+          existingIncidentId={existingIncident?.id ?? null}
         />
         </BusinessHoursProvider>
       </div>

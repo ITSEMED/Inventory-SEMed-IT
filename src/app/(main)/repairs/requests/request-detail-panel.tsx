@@ -25,16 +25,21 @@ import { AssetPicker, type AssetHit } from "@/components/assets/asset-picker";
 import { RepairComments, type RepairCommentItem } from "@/components/repairs/repair-comments";
 import { RepairPartsCard, type PendingPart } from "@/components/repairs/repair-parts-card";
 import { SignaturePad } from "@/components/repairs/signature-pad";
-import { Settings2, Trash2, Wrench, RotateCcw, Phone, MapPin, CalendarDays, Building2, Link2, Check, Timer, UserRound } from "lucide-react";
-import type { RequestPriority } from "@prisma/client";
+import { Settings2, Trash2, Wrench, RotateCcw, Phone, MapPin, CalendarDays, Building2, Link2, Check, Timer, UserRound, Radio } from "lucide-react";
+import type { RequestPriority, IncidentCategory } from "@prisma/client";
 import { EDITABLE_STATUSES, PRIORITY_META, REPAIR_STATUS, STATUS_META, fmtDue, isOpenish, type EditableStatus, type Row, type Staff } from "./shared";
 import { RequestTracker } from "@/components/repairs/request-tracker";
 import { useTicketLabels } from "./ticket-labels";
 import { SlaBar } from "./sla-bar";
 import { formatTrackToken } from "@/lib/track-token";
+import { escalateRequestToIncident } from "@/lib/actions/incidents";
 
-export function RequestDetailPanel({ request, staff, vendorNames, comments, currentEmail, onCommentsChanged }: {
+const KPI_MONTH_FMT = new Intl.DateTimeFormat("th-TH", { month: "long", year: "numeric" });
+
+export function RequestDetailPanel({ request, staff, vendorNames, comments, currentEmail, existingIncidentId, onCommentsChanged }: {
   request: Row; staff: Staff[]; vendorNames: string[]; comments: RepairCommentItem[]; currentEmail: string | null;
+  /** เคยถูกยกระดับเป็นเหตุขัดข้องระบบ (KPI M3) ไปแล้วหรือยัง — null = ยังไม่เคย */
+  existingIncidentId?: number | null;
   // เดิมมี prop variant: "panel" | "full" — พาเนลขวาถูกตัดออกไปแล้ว เหลือแต่หน้าเต็ม
   // สาขา "panel" จึงกลายเป็นโค้ดตายทั้งชุด (ตรวจแล้วไม่มีใครเรียก) ตัดทิ้งพร้อม prop
   /** "panel" เท่านั้น: comments เป็น client state ใน RequestList — เรียกเพื่อ refetch หลังเพิ่ม/ลบความคิดเห็น */
@@ -45,6 +50,15 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
   const [note, setNote] = useState(request.resolutionNote ?? "");
   const [confirmDel, setConfirmDel] = useState(false);
   const [linkCopied, setLinkCopied] = useState(false);
+  const [escalateCategory, setEscalateCategory] = useState<IncidentCategory>("network");
+
+  function onEscalate() {
+    start(async () => {
+      const r = await escalateRequestToIncident({ requestId: request.id, category: escalateCategory });
+      if (r.success) { toast.success("ยกระดับเป็นเหตุขัดข้องระบบแล้ว — แก้เวลา/สาเหตุต่อได้ที่ /incidents"); router.refresh(); }
+      else toast.error(r.error ?? "ยกระดับไม่สำเร็จ");
+    });
+  }
 
   async function copyTrackLink() {
     if (!request.trackToken) return;
@@ -304,7 +318,48 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
                     closed={!isOpenish(request.status)} label={`SLA แก้ไขเสร็จของคำร้อง ${request.requestNo}`} />
                 )}
               </div>
+
+              {/* ป้ายบอกว่าใบนี้ตกในงวด KPI เดือนไหน + ผลตัดสินเบื้องต้นตามกฎ 3 กองของ M2
+                  (ประมาณจาก closedAt/dueDate ตรงนี้ — ตัวเลขจริงที่รายงานคำนวณที่ compute.ts เท่านั้น) */}
+              <div className="rounded-lg border border-border bg-muted/20 px-3 py-2">
+                <p className="text-2xs text-muted-foreground">
+                  นับใน KPI เดือน {KPI_MONTH_FMT.format(new Date(request.createdAt))}
+                  {" · "}
+                  {request.closedAt ? (
+                    new Date(request.closedAt).getTime() <= new Date(request.dueDate).getTime()
+                      ? <span className="font-medium text-primary">ปิดภายใน SLA</span>
+                      : <span className="font-medium text-destructive">ปิดเกิน SLA</span>
+                  ) : request.overdue ? (
+                    <span className="font-medium text-destructive">เกิน SLA แล้ว (ยังไม่ปิด)</span>
+                  ) : (
+                    <span className="font-medium text-warm">รอผล — ยังไม่เลย SLA</span>
+                  )}
+                </p>
+              </div>
             </div>
+          </Card>
+
+          <Card className="space-y-3 p-5">
+            <CardTitle className="flex items-center gap-1.5 text-sm"><Radio className="h-3.5 w-3.5 text-destructive" /> เหตุขัดข้องระบบ</CardTitle>
+            {existingIncidentId ? (
+              <Link href="/incidents" className="block rounded-lg border border-border bg-muted/30 px-3 py-2 text-xs text-muted-foreground hover:bg-foreground/[0.04]">
+                ยกระดับเป็นเหตุขัดข้องระบบแล้ว (นับใน KPI M3) — ดู/แก้เวลาที่ /incidents
+              </Link>
+            ) : (
+              <>
+                <p className="text-2xs text-muted-foreground">
+                  ถ้าใบนี้คือเน็ต/เซิร์ฟเวอร์/ระบบส่วนกลางล่ม (ไม่ใช่เครื่องคนเดียวเสีย) ยกระดับเป็นเหตุขัดข้องเพื่อนับใน KPI M3
+                </p>
+                <div className="flex items-center gap-2">
+                  <Select value={escalateCategory} onChange={(e) => setEscalateCategory(e.target.value as IncidentCategory)} className="flex-1">
+                    <option value="network">Network</option>
+                    <option value="server">Server</option>
+                    <option value="cloud">Cloud</option>
+                  </Select>
+                  <Button variant="outline" size="sm" loading={pending} onClick={onEscalate}>ยกระดับ</Button>
+                </div>
+              </>
+            )}
           </Card>
 
           <Card className="space-y-3 p-5">

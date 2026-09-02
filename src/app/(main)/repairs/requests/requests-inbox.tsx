@@ -24,6 +24,19 @@ const SEARCH_DEBOUNCE_MS = 300;
 
 type Patch = { id: number; status?: string; assignedToEmail?: string | null };
 
+/**
+ * ตรงกับกฎ 3 กองของ KPI M2 (compute.ts) แบบประมาณ — ใช้ closedAt/dueDate ที่มีอยู่ในแถวอยู่แล้ว
+ * ไม่ยิง query ซ้ำ ตัวเลขที่รายงานจริงยังคำนวณที่ compute.ts เท่านั้น อันนี้แค่ให้กรองดูตรงกันคร่าวๆ
+ */
+function isKpiSlaBreachThisMonth(r: Row, nowMs: number): boolean {
+  const created = new Date(r.createdAt);
+  const now = new Date(nowMs);
+  if (created.getUTCFullYear() !== now.getUTCFullYear() || created.getUTCMonth() !== now.getUTCMonth()) return false;
+  const due = new Date(r.dueDate).getTime();
+  if (r.closedAt) return new Date(r.closedAt).getTime() > due;
+  return nowMs > due;
+}
+
 export function RequestsInbox({ requests, staff, serverNow, labels, vendorNames, currentEmail }: {
   requests: Row[]; staff: Staff[]; serverNow: number; labels: TicketLabels; vendorNames: string[]; currentEmail: string | null;
 }) {
@@ -41,6 +54,7 @@ export function RequestsInbox({ requests, staff, serverNow, labels, vendorNames,
   const lastPushedQuery = useRef(urlQuery);
   const [overdueOnly, setOverdueOnly] = useState(false);
   const [unassignedOnly, setUnassignedOnly] = useState(false);
+  const [kpiSlaBreachOnly, setKpiSlaBreachOnly] = useState(false);
   // มุมมองอ่านจาก URL ก่อน (ลิงก์ที่แชร์กันชนะ) ถ้าไม่มีค่อยใช้ค่าที่จำไว้ใน localStorage
   const urlView = params.get("view");
   const [viewPref, setViewPref] = useState<"board" | "list">("board");
@@ -199,8 +213,12 @@ export function RequestsInbox({ requests, staff, serverNow, labels, vendorNames,
 
   // + ตัวกรองของบอร์ด แต่ยังไม่กรองตามคอลัมน์ — ใช้คำนวณ colCounts ให้ตัวเลขบนชิปนิ่ง
   const baseFiltered = useMemo(
-    () => baseSearched.filter((r) => (!overdueOnly || r.overdue) && (!unassignedOnly || !r.assignedToEmail)),
-    [baseSearched, overdueOnly, unassignedOnly]
+    () => baseSearched.filter((r) =>
+      (!overdueOnly || r.overdue) &&
+      (!unassignedOnly || !r.assignedToEmail) &&
+      (!kpiSlaBreachOnly || isKpiSlaBreachThisMonth(r, nowMs))
+    ),
+    [baseSearched, overdueOnly, unassignedOnly, kpiSlaBreachOnly, nowMs]
   );
 
   const filtered = useMemo(() => {
@@ -214,6 +232,7 @@ export function RequestsInbox({ requests, staff, serverNow, labels, vendorNames,
     return c;
   }, [baseFiltered]);
   const overdueCount = useMemo(() => live.filter((r) => r.overdue).length, [live]);
+  const kpiSlaBreachCount = useMemo(() => live.filter((r) => isKpiSlaBreachThisMonth(r, nowMs)).length, [live, nowMs]);
 
   // คอลัมน์ที่ผูกกับสถานะใช้ป้ายที่ตั้งค่าได้; "repairing" เป็น pseudo-status ไม่มีใน labels → ใช้ default
   const colLabel = (c: KanbanColumn<ColumnKey>) => labels.status[c.key] ?? c.label;
@@ -254,8 +273,9 @@ export function RequestsInbox({ requests, staff, serverNow, labels, vendorNames,
           <BoardFilters
             overdueOnly={overdueOnly} onOverdueOnly={setOverdueOnly}
             unassignedOnly={unassignedOnly} onUnassignedOnly={setUnassignedOnly}
+            kpiSlaBreachOnly={kpiSlaBreachOnly} onKpiSlaBreachOnly={setKpiSlaBreachOnly}
             columnFilter={columnFilter} onColumnFilter={setColumnFilter}
-            colCounts={colCounts} overdueCount={overdueCount}
+            colCounts={colCounts} overdueCount={overdueCount} kpiSlaBreachCount={kpiSlaBreachCount}
           />
         )}
       </div>

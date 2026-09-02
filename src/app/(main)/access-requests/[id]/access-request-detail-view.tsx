@@ -85,9 +85,12 @@ const KIND_ACCENT: Record<AccessRequestKind, { bar: string; badge: string; avata
   revoke: { bar: "before:bg-warm", badge: "bg-warm/12 text-warm", avatar: "border-warm/25 bg-warm/10 text-warm", icon: UserMinus },
 };
 
-export function AccessRequestDetailView({ req, stepViews, canIssueLink, canProvision, canRevealSecret, approvalLinks, systemOptions }: {
+/** ป้าย KPI M1 — คำนวณไว้แล้วฝั่ง server (page.tsx) ส่งลงมาเป็นข้อมูลสำเร็จรูป */
+export type M1Badge = { approvedAt: string | null; completedAt: string | null; dueAt: string | null; ontime: boolean | null } | null;
+
+export function AccessRequestDetailView({ req, stepViews, canIssueLink, canProvision, canRevealSecret, approvalLinks, systemOptions, m1 }: {
   req: Req; stepViews: StepView[]; canIssueLink: boolean; canProvision: boolean; canRevealSecret: boolean;
-  approvalLinks: ApprovalTokenSummary[]; systemOptions: SystemOptionWithVariants[];
+  approvalLinks: ApprovalTokenSummary[]; systemOptions: SystemOptionWithVariants[]; m1?: M1Badge;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -452,6 +455,21 @@ export function AccessRequestDetailView({ req, stepViews, canIssueLink, canProvi
             ) : undefined}
           />
         </div>
+
+        {/* ป้าย KPI M1 — เฉพาะใบขอสิทธิ์ (grant) ที่อนุมัติครบทุกขั้นแล้ว */}
+        {m1?.approvedAt && (
+          <div className={`rounded-lg border px-3 py-2 text-2xs ${
+            m1.ontime === true ? "border-primary/30 bg-primary/10 text-primary"
+              : m1.ontime === false ? "border-destructive/30 bg-destructive/10 text-destructive"
+              : "border-warm/30 bg-warm/10 text-warm"
+          }`}>
+            {m1.ontime === true && `เปิดสิทธิ์ทันเวลา ✓ (นับใน KPI M1) — เสร็จ ${fmtIso(m1.completedAt)}`}
+            {m1.ontime === false && (m1.completedAt
+              ? `เปิดสิทธิ์เกิน 1 วันทำการ (นับใน KPI M1) — เสร็จ ${fmtIso(m1.completedAt)} กำหนด ${fmtIso(m1.dueAt)}`
+              : `เกิน 1 วันทำการแล้วและยังไม่เปิดสิทธิ์ครบ (นับใน KPI M1) — กำหนด ${fmtIso(m1.dueAt)}`)}
+            {m1.ontime === null && `อยู่ในกรอบเวลา 1 วันทำการ — กำหนด ${fmtIso(m1.dueAt)}`}
+          </div>
+        )}
 
         {/* ผูกคำขอกับพนักงานจริงในทะเบียน — พนักงานใหม่มักยังไม่มีแถวในทะเบียนตอนยื่นคำขอ ต้องมาผูกทีหลัง
             (ดูคอมเมนต์ linkAccessRequestEmployee) ไม่ผูกแล้วรายงาน "คนออกแล้วสิทธิ์ยังไม่ปิด" ใช้ไม่ได้ */}

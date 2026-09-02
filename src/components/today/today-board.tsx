@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Wrench, CalendarClock, Inbox, PackageX, Boxes, UserX, CheckCircle2, ChevronRight, ChevronDown, Flame, Sun, Layers, KeyRound } from "lucide-react";
+import { Wrench, CalendarClock, Inbox, PackageX, Boxes, UserX, CheckCircle2, ChevronRight, ChevronDown, Flame, Sun, Layers, KeyRound, Target } from "lucide-react";
 import type { AlertItem, NoOwnerAlertItem, StockAlertItem, PendingRequestAlertItem, PendingAccessRequestAlertItem } from "@/lib/alerts";
 import { AssignOwnerRow } from "@/components/today/assign-owner-row";
 import { QuickReceiveStockRow } from "@/components/today/quick-receive-stock-row";
@@ -19,6 +19,7 @@ export type TodayData = {
   outOfStock: StockAlertItem[];
   lowStock: StockAlertItem[];
   noOwner: NoOwnerAlertItem[];
+  kpiPending: AlertItem[];
 };
 
 type Key = keyof TodayData;
@@ -34,6 +35,7 @@ const MODULES: { key: Key; title: string; icon: typeof Wrench; urgency: Urgency;
   { key: "noOwner", title: "ใช้งานอยู่แต่ไม่มีผู้ถือครอง", icon: UserX, urgency: "backlog", empty: "ทุกเครื่องที่ใช้งานมีผู้ถือครอง" },
   { key: "outOfStock", title: "ของสิ้นเปลืองหมด (0)", icon: PackageX, urgency: "backlog", empty: "ไม่มีของที่หมด" },
   { key: "lowStock", title: "ของสิ้นเปลืองใกล้หมด", icon: Boxes, urgency: "backlog", empty: "สต๊อกเพียงพอ" },
+  { key: "kpiPending", title: "งวด KPI ยังไม่ได้กรอก", icon: Target, urgency: "backlog", empty: "กรอก KPI ครบทุกงวดแล้ว" },
 ];
 
 // สีอิงภาษาคัดแยกอาการฉุกเฉินของ รพ. (แดง/เหลือง/เขียว) แทนฟ้าที่ไม่มีความหมายเชิงคัดแยกในบริบทนี้ —

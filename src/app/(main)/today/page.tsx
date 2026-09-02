@@ -14,7 +14,8 @@ export default async function TodayPage() {
   const a = await getCachedAlerts();
   const total =
     a.overdueRepair.length + a.dueTodayRepair.length + a.pendingRequests.length + a.pendingAccessRequests.length +
-    a.pmOverdue.length + a.pmDueToday.length + a.outOfStock.length + a.lowStock.length + a.noOwner.length;
+    a.pmOverdue.length + a.pmDueToday.length + a.outOfStock.length + a.lowStock.length + a.noOwner.length +
+    a.kpiPending.length;
   return (
     <PageShell subnav={<TodaySubnav />} title="งานประจำวัน" subtitle={total > 0 ? `${total} รายการที่ทีมต้องลงมือทำ` : "ไม่มีงานค้าง"}>
       <div className="flex justify-end">
@@ -33,6 +34,7 @@ export default async function TodayPage() {
           outOfStock: a.outOfStock,
           lowStock: a.lowStock,
           noOwner: a.noOwner,
+          kpiPending: a.kpiPending,
         }}
       />
     </PageShell>
