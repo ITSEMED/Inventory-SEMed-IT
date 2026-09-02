@@ -156,9 +156,11 @@ function drawRepeatingRow(
  */
 
 /**
- * วาดป้ายชื่อคอลัมน์ย่อยครั้งเดียว (หัวตาราง) + เส้นแบ่งเข้มยาวต่อเนื่องลงไปจนถึงขอบล่างของแถวธันวาคม —
- * คำนวณจุดสิ้นสุดเส้นจาก placement ของ col_input_values (dataCol) ที่วางไว้แยกต่างหาก ถ้ายังไม่ได้วาง
- * คอลัมน์ข้อมูลรายเดือนเลย (dataCol เป็น undefined) จะวาดแค่ป้ายชื่อ ไม่มีเส้น กันพังตอนตั้งค่าไม่ครบ
+ * วาดป้ายชื่อคอลัมน์ย่อยครั้งเดียว (หัวตาราง) + เส้นแบ่งเข้มยาวต่อเนื่องตั้งแต่ขอบบนของกล่องหัวตาราง
+ * เอง (คั่นป้ายชื่อคอลัมน์ย่อยด้วย ไม่ใช่แค่คั่นแถวข้อมูลด้านล่าง — ผู้ใช้ยืนยัน 2569-09-02 ว่าเส้นต้อง
+ * ขึ้นไปคั่นหัวตารางด้วย ไม่ใช่เริ่มจากใต้หัวตาราง) ลงไปจนถึงขอบล่างของแถวธันวาคม — คำนวณจุดสิ้นสุด
+ * เส้นจาก placement ของ col_input_values (dataCol) ที่วางไว้แยกต่างหาก ถ้ายังไม่ได้วางคอลัมน์ข้อมูล
+ * รายเดือนเลย (dataCol เป็น undefined) จะวาดแค่ป้ายชื่อ ไม่มีเส้น กันพังตอนตั้งค่าไม่ครบ
  * — **ไม่ลากเส้นทะลุเข้าแถว "รวม/เฉลี่ย"** เพราะแยกกล่อง/ตำแหน่งกันคนละอันบนกระดาษ (มีเส้นแบ่งสั้นๆ
  * ของตัวเองใน drawDynamicSplitValues แทน ดู { localDivider: true })
  */
@@ -173,8 +175,8 @@ function drawDynamicSplitHeader(
   const n = inputs.length;
   if (n === 0) return;
   const colWidth = p.width / n;
-  const lineTop = p.y + p.height;
-  const lineBottom = dataCol ? dataCol.y + Math.max(0, dataCol.rowCount - 1) * dataCol.rowHeight + dataCol.height : lineTop;
+  const lineTop = p.y;
+  const lineBottom = dataCol ? dataCol.y + Math.max(0, dataCol.rowCount - 1) * dataCol.rowHeight + dataCol.height : p.y + p.height;
   for (let i = 0; i < n; i++) {
     const subX = p.x + i * colWidth;
     drawOverlayText(page, font, pageHeight, inputs[i].label, {
