@@ -14,7 +14,6 @@ import { DatePicker } from "@/components/ui/date-picker";
 import { Textarea } from "@/components/ui/textarea";
 import { Field } from "@/components/ui/field";
 import { Card, CardTitle } from "@/components/ui/card";
-import { SectionCard } from "@/components/ui/section-card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { cn, formatDate } from "@/lib/utils";
 import {
@@ -25,7 +24,7 @@ import { AssetPicker, type AssetHit } from "@/components/assets/asset-picker";
 import { RepairComments, type RepairCommentItem } from "@/components/repairs/repair-comments";
 import { RepairPartsCard, type PendingPart } from "@/components/repairs/repair-parts-card";
 import { SignaturePad } from "@/components/repairs/signature-pad";
-import { Settings2, Trash2, Wrench, RotateCcw, Phone, MapPin, CalendarDays, Building2, Link2, Check, Timer, UserRound, Radio } from "lucide-react";
+import { Settings2, Trash2, Wrench, RotateCcw, Phone, MapPin, CalendarDays, Building2, Link2, Check, Timer, Radio } from "lucide-react";
 import type { RequestPriority, IncidentCategory } from "@prisma/client";
 import { EDITABLE_STATUSES, PRIORITY_META, REPAIR_STATUS, STATUS_META, fmtDue, isOpenish, type EditableStatus, type Row, type Staff } from "./shared";
 import { RequestTracker } from "@/components/repairs/request-tracker";
@@ -95,7 +94,6 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
   const prioLabel = (k: string) => prioLabels[k] ?? PRIORITY_META[k]?.short ?? k;
   const attachments = request.attachments.filter(Boolean) as string[];
   const extras = request.extraData ? Object.entries(request.extraData) : [];
-  const nameOf = (email: string | null) => (email ? staff.find((s) => s.email === email)?.fullName ?? email : null);
 
   function apply(fn: () => Promise<{ success: boolean; error?: string }>, ok?: string) {
     start(async () => { const r = await fn(); if (r.success) { if (ok) toast.success(ok); router.refresh(); } else toast.error(r.error ?? "ผิดพลาด"); });
@@ -176,15 +174,23 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
         {/* ── ซ้าย ── */}
         <div className="space-y-5">
-          {/* ข้อมูลผู้แจ้ง/งาน มาก่อน stepper โดยตั้งใจ — คนเปิดหน้านี้ต้องรู้ว่าใครแจ้ง ที่ไหน
-              ใครรับผิดชอบ ก่อนจะสนใจว่าตอนนี้อยู่ขั้นไหนของกระบวนการ
-              ผู้แจ้งมาก่อนข้อมูลงาน — h2 ด้านบนบอก "ปัญหาอะไร" แล้ว ต่อเนื่องด้วย "ใครแจ้ง" ก่อน
-              "ใครรับผิดชอบ/จัดสรรงาน" (ตกลงกับผู้ใช้ 2569-09-02 — เดิมสลับกัน) */}
+          {/* ข้อมูลผู้แจ้งมาก่อน stepper โดยตั้งใจ — คนเปิดหน้านี้ต้องรู้ว่าใครแจ้ง ที่ไหน ก่อนจะสนใจ
+              ว่าตอนนี้อยู่ขั้นไหนของกระบวนการ (h2 ด้านบนบอก "ปัญหาอะไร" แล้ว การ์ดนี้ต่อเนื่องด้วย
+              "ใครแจ้ง/แผนกไหน/ที่ไหน/เมื่อไร")
+
+              รวมการ์ด "ข้อมูลงาน" (แผนก/สถานที่) เข้ามาในนี้แล้ว — ทั้งสองเป็นข้อมูลฝั่งผู้แจ้ง/จุด
+              เกิดเหตุเหมือนกัน ไม่ใช่ข้อมูลปฏิบัติการของ IT (ตกลงกับผู้ใช้ 2569-09-02) ส่วน
+              "ผู้รับผิดชอบงาน"/"ความสำคัญ" ที่เคยอยู่ในการ์ดเดิม **ตัดออกจากตรงนี้ไปเลย** ไม่ใช่ลืม —
+              สองค่านี้เป็นข้อมูลฝั่งปฏิบัติการ IT (คนละบทบาทกับผู้แจ้ง) และตอนนี้เห็นค่าปัจจุบันชัดอยู่
+              แล้วในกล่อง dropdown ของการ์ด "สถานะ & มอบหมาย" ที่ย้ายขึ้นไปอยู่บนสุดของคอลัมน์ขวา
+              โชว์ซ้ำอีกรอบทางนี้จะกลายเป็นข้อมูลเดียวกันปรากฏ 2 จุดโดยไม่จำเป็น */}
           <Card className="space-y-3 p-5">
             <CardTitle className="text-sm">ข้อมูลผู้แจ้ง</CardTitle>
             <div className="grid grid-cols-1 gap-x-4 gap-y-1.5 text-sm sm:grid-cols-2">
               <Info icon={<Building2 className="h-3.5 w-3.5" />} label="ผู้แจ้ง" value={request.reporterName} />
               {request.reporterPhone && <Info icon={<Phone className="h-3.5 w-3.5" />} label="เบอร์ติดต่อ" value={request.reporterPhone} />}
+              <Info icon={<Building2 className="h-3.5 w-3.5" />} label="แผนก" value={request.departmentName ?? "ไม่ระบุแผนก"} />
+              <Info icon={<MapPin className="h-3.5 w-3.5" />} label="สถานที่" value={request.location || "ไม่ระบุสถานที่"} />
               <Info icon={<CalendarDays className="h-3.5 w-3.5" />} label="แจ้งเมื่อ" value={formatDate(request.createdAt)} />
               {request.incidentDate && <Info icon={<CalendarDays className="h-3.5 w-3.5" />} label="เริ่มมีปัญหา" value={formatDate(request.incidentDate)} />}
             </div>
@@ -206,13 +212,6 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
               </div>
             )}
           </Card>
-
-          <SectionCard title="ข้อมูลงาน" contentClassName="grid grid-cols-2 gap-2.5">
-            <InfoBox icon={<Building2 className="h-3.5 w-3.5" />} label="แผนก" value={request.departmentName ?? "ไม่ระบุแผนก"} />
-            <InfoBox icon={<MapPin className="h-3.5 w-3.5" />} label="สถานที่" value={request.location} />
-            <InfoBox icon={<UserRound className="h-3.5 w-3.5" />} label="ผู้รับผิดชอบงาน" value={nameOf(request.assignedToEmail) ?? "ยังไม่มอบหมาย"} />
-            <InfoBox icon={<Timer className="h-3.5 w-3.5" />} label="ความสำคัญ" value={prioLabel(request.priority)} />
-          </SectionCard>
 
           {/* stepper กลางตัวเดียวกับใบยืม/คำขอเบิก/ใบซ่อม — เดิมหน้านี้เขียน stepper ของตัวเอง */}
           <RequestTracker
@@ -437,17 +436,5 @@ function Info({ icon, label, value }: { icon: React.ReactNode; label: string; va
       <span className="text-muted-foreground">{label}:</span>
       <span className="min-w-0 flex-1 text-foreground">{value}</span>
     </p>
-  );
-}
-
-function InfoBox({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
-  return (
-    <div className="flex items-start gap-2 rounded-xl border border-border bg-foreground/[0.015] px-3 py-2.5">
-      <span className="mt-0.5 shrink-0 text-primary/75">{icon}</span>
-      <div className="min-w-0">
-        <p className="text-2xs font-semibold uppercase tracking-wide text-muted-foreground">{label}</p>
-        <p className="truncate text-sm font-semibold text-foreground">{value}</p>
-      </div>
-    </div>
   );
 }
