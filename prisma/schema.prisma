@@ -3942,6 +3942,50 @@ model KpiPeriodLock {
   @@map("kpi_period_locks")
 }
 
+/// แม่แบบ PDF ว่างของฟอร์ม FM-MR-16-1 — ใบเดียวใช้ได้ทุก KPI (ต่างจาก AccessFormTemplate ที่แยกไฟล์
+/// ต่อ formCode เพราะ FM-IT-01/09/10 หน้าตาต่างกันจริง แต่ KPI ทุกข้อใช้กระดาษแบบเดียวกัน) กลไกเดียวกับ
+/// AccessFormTemplate/AccessFormFieldPlacement (`renderAccessFormOverlay` แนว Crystal Reports) — ดู
+/// `src/lib/kpi-form-render.ts` ตอนเรนเดอร์จริง
+model KpiFormTemplate {
+  id             Int      @id @default(autoincrement())
+  pdfPath        String   @map("pdf_path") // path ใน Supabase Storage (MEDIA_BUCKET)
+  pageWidth      Float    @map("page_width") // หน่วย pt จากหน้าแรกของ PDF ที่อัปโหลด
+  pageHeight     Float    @map("page_height")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+  updatedByEmail String?  @map("updated_by_email") @db.VarChar(120)
+
+  fields KpiFormFieldPlacement[]
+
+  @@map("kpi_form_templates")
+}
+
+/// ตำแหน่งช่องหนึ่งช่องบนแม่แบบ — พิกัด x/y นับจากมุมบนซ้าย หน่วย pt (แปลงเป็นระบบของ pdf-lib ตอน
+/// render เท่านั้น) ต่างจาก AccessFormFieldPlacement ตรงมี rowCount/rowHeight สำหรับ "แถวซ้ำ": ตาราง
+/// KPI มี 12 แถวเดือนที่ตำแหน่งคอลัมน์เดียวกันซ้ำกันทุกแถว วางแค่ตำแหน่งแถวแรก (rowCount=1 = เริ่มนับ)
+/// แล้วระบบคำนวณแถวถัดไปเองด้วย rowHeight (rowCount > 1 = จำนวนแถวทั้งหมดที่ให้วนซ้ำ, rowHeight = ระยะ
+/// ห่างแต่ละแถวหน่วย pt) — fieldKey "col_input_values"/"total_input_values" คือคอลัมน์กว้าง
+/// "ค่าข้อมูลที่ใช้คำนวณ" ที่ไม่มีเส้นแบ่งย่อยพิมพ์ไว้บนกระดาษ ระบบแบ่งเส้น+ป้ายชื่อคอลัมน์ให้เองตอนพิมพ์
+/// ตามจำนวน KpiMetricInput ของ KPI ข้อนั้น (2-3 ช่อง ต่างกันไปทีละข้อ) ดูรายละเอียดใน kpi-form-render.ts
+model KpiFormFieldPlacement {
+  id         Int    @id @default(autoincrement())
+  templateId Int    @map("template_id")
+  /// รหัสช่อง — อ้างอิงกับ registry คงที่ใน kpi-form-fields.ts (ไม่ใช่ FK เพราะเป็นชุดคงที่ในโค้ด)
+  fieldKey   String @map("field_key") @db.VarChar(60)
+  x          Float
+  y          Float
+  width      Float
+  height     Float
+  fontSize   Float  @default(10) @map("font_size")
+  align      String @default("left") @db.VarChar(10) // left | center | right
+  rowCount   Int    @default(1) @map("row_count")
+  rowHeight  Float  @default(0) @map("row_height")
+
+  template KpiFormTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+
+  @@unique([templateId, fieldKey])
+  @@map("kpi_form_field_placements")
+}
+
 /// ประเภทเหตุขัดข้องระบบ — ตรงกับ 3 คอลัมน์ค่าดิบบนฟอร์มเดิม (Network / Server / Cloud)
 enum IncidentCategory {
   network

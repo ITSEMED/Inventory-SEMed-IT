@@ -1,8 +1,10 @@
 import { PageShell } from "@/components/layout/page-shell";
 import { BackLink } from "@/components/ui/back-link";
+import { SectionCard } from "@/components/ui/section-card";
 import { requireAuth, hasCap } from "@/lib/actions/_session";
 import { prisma } from "@/lib/prisma";
 import { KpiSettingsView, type MetricSettingRow } from "./kpi-settings-view";
+import { KpiFormLayoutEditor } from "@/components/settings/kpi-form-layout-editor";
 
 export const dynamic = "force-dynamic";
 
@@ -47,7 +49,15 @@ export default async function KpiSettingsPage() {
           หน้านี้เฉพาะผู้ดูแลระบบ (สิทธิ์ <code>kpi:admin</code>) เท่านั้น
         </p>
       ) : (
-        <KpiSettingsView metrics={metrics} />
+        <>
+          <KpiSettingsView metrics={metrics} />
+          <SectionCard title="แม่แบบพิมพ์ PDF (FM-MR-16-1)" className="mt-6" contentClassName="space-y-3">
+            <p className="text-xs text-muted-foreground">
+              อัปโหลดไฟล์ PDF ต้นฉบับว่างที่ QMR อนุมัติแล้ว แล้ววางตำแหน่งช่องที่จะพิมพ์ทับ — ใบเดียวใช้ได้ทุก KPI
+            </p>
+            <KpiFormLayoutEditor />
+          </SectionCard>
+        </>
       )}
     </PageShell>
   );

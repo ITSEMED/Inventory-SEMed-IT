@@ -1,9 +1,11 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
+import { Printer } from "lucide-react";
 import { PageShell } from "@/components/layout/page-shell";
 import { BackLink } from "@/components/ui/back-link";
 import { SectionCard } from "@/components/ui/section-card";
 import { requireAuth, hasCap } from "@/lib/actions/_session";
+import { prisma } from "@/lib/prisma";
 import { loadKpiYear, listKpiYears } from "@/lib/kpi/load";
 import { findAutoSource } from "@/lib/kpi/definitions";
 import { KpiEntryTable, type PeriodRow } from "./kpi-entry-table";
@@ -27,10 +29,12 @@ export default async function KpiMetricPage({
   const years = await listKpiYears();
   const year = Number(sp.year) || years[0];
 
-  const [data, canWrite, canAdmin] = await Promise.all([
+  const [data, canWrite, canAdmin, pdfTemplate] = await Promise.all([
     loadKpiYear(year, { metricKey }),
     hasCap("kpi:write"),
     hasCap("kpi:admin"),
+    // มีแม่แบบ FM-MR-16-1 วางตำแหน่งช่องไว้แล้วหรือยัง — โผล่ปุ่ม "พิมพ์ PDF" เฉพาะตอนพร้อมใช้จริง
+    prisma.kpiFormTemplate.findFirst({ where: { fields: { some: {} } }, select: { id: true } }),
   ]);
   const entry = data.metrics[0];
   if (!entry) notFound();
@@ -65,7 +69,18 @@ export default async function KpiMetricPage({
     <PageShell title={metric.name} subtitle={`ใบบันทึก KPI ปี ${year + 543} · ${CADENCE_LABEL[metric.cadence]}`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <BackLink href={`/kpi?year=${year}`} label="กลับหน้าตัวชี้วัด" className="w-fit" />
-        <KpiExportButtons metricKey={metric.key} year={year} />
+        <div className="flex flex-wrap items-center gap-2">
+          {pdfTemplate && (
+            <a
+              href={`/api/kpi/${metric.key}/overlay-pdf?year=${year}`}
+              target="_blank" rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground hover:bg-foreground/[0.04]"
+            >
+              <Printer className="h-3.5 w-3.5" /> พิมพ์ PDF (ทับแม่แบบ)
+            </a>
+          )}
+          <KpiExportButtons metricKey={metric.key} year={year} />
+        </div>
       </div>
 
       {/* หัวใบตามฟอร์ม ISO — เรียงลำดับช่องเหมือนกระดาษเพื่อให้เทียบกับใบจริงได้ทันที */}

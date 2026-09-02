@@ -1,11 +1,9 @@
 import "server-only";
-import { readFileSync } from "fs";
-import path from "path";
-import { PDFDocument, rgb } from "pdf-lib";
-import fontkit from "@pdf-lib/fontkit";
+import { PDFDocument } from "pdf-lib";
 import { prisma } from "@/lib/prisma";
 import { createAdminClient, MEDIA_BUCKET } from "@/lib/supabase/admin";
 import { resolveAccessFormFieldValue, type AccessFormCode, type OverlayRequest } from "@/lib/access-form-fields";
+import { drawOverlayText, embedOverlayFont } from "@/lib/pdf-overlay";
 
 /**
  * พิมพ์แบบวางค่าทับไฟล์ PDF ต้นฉบับที่สแกน/อนุมัติแล้วจริงตรง ๆ (แนว Crystal Reports) — ไม่วาดฟอร์ม
@@ -22,35 +20,12 @@ export async function renderAccessFormOverlay(formCode: AccessFormCode, req: Ove
   if (error || !data) return null;
 
   const pdfDoc = await PDFDocument.load(await data.arrayBuffer());
-  pdfDoc.registerFontkit(fontkit);
-  const fontBytes = readFileSync(path.join(process.cwd(), "public/fonts/Sarabun-Regular.ttf"));
-  const font = await pdfDoc.embedFont(fontBytes, { subset: true });
-
+  const font = await embedOverlayFont(pdfDoc);
   const page = pdfDoc.getPages()[0];
-  const LINE_HEIGHT_RATIO = 1.35;
 
   for (const f of template.fields) {
     const raw = resolveAccessFormFieldValue(f.fieldKey, req);
-    if (!raw) continue;
-    const lines = raw.split("\n").filter((l) => l.length > 0);
-    const lineHeight = f.fontSize * LINE_HEIGHT_RATIO;
-    // เก็บ x/y ในตัวแก้ไขเป็นพิกัดมุมบนซ้าย (เหมือนหน้าเว็บทั่วไป) — pdf-lib วัดจากมุมล่างซ้าย แปลงตรงนี้ที่เดียว
-    let lineTop = template.pageHeight - f.y;
-    for (const line of lines) {
-      if (lineTop - lineHeight < template.pageHeight - f.y - f.height - lineHeight) break; // เกินกรอบที่วางไว้ ตัดบรรทัดส่วนเกิน
-      const textWidth = font.widthOfTextAtSize(line, f.fontSize);
-      let drawX = f.x;
-      if (f.align === "center") drawX = f.x + (f.width - textWidth) / 2;
-      else if (f.align === "right") drawX = f.x + f.width - textWidth;
-      page.drawText(line, {
-        x: drawX,
-        y: lineTop - f.fontSize,
-        size: f.fontSize,
-        font,
-        color: rgb(0.05, 0.05, 0.08),
-      });
-      lineTop -= lineHeight;
-    }
+    drawOverlayText(page, font, template.pageHeight, raw, f);
   }
 
   return pdfDoc.save();
