@@ -9,10 +9,12 @@ import { prisma } from "@/lib/prisma";
 import { getSignedUrls } from "@/lib/media";
 import { formatDateTime } from "@/lib/utils";
 import { loadKpiYear, listKpiYears } from "@/lib/kpi/load";
-import { findAutoSource } from "@/lib/kpi/definitions";
+import { findAutoSource, periodLabel } from "@/lib/kpi/definitions";
 import { KpiEntryTable, type PeriodRow } from "./kpi-entry-table";
 import { KpiExportButtons } from "./export-buttons";
 import { OnboardingWindowEditor } from "./onboarding-window-editor";
+import { KpiTrendChart } from "@/components/kpi/lazy-charts";
+import type { TrendPoint } from "@/components/kpi/kpi-trend-chart";
 
 export const dynamic = "force-dynamic";
 
@@ -51,6 +53,17 @@ export default async function KpiMetricPage({
   });
   const archiveUrls = await getSignedUrls(printArchives.map((a) => a.filePath));
   const source = findAutoSource(metric.autoSourceKey);
+
+  // กราฟแนวโน้ม — เฉพาะงวดที่บังคับใช้จริง ตัดงวดอนาคต/ไม่บังคับใช้ทิ้งไปตั้งแต่ต้น (ไม่ใช่แค่ซ่อนด้วย CSS)
+  const trendPoints: TrendPoint[] = periods
+    .filter((p) => p.effective)
+    .map((p) => ({
+      month: p.period.month,
+      label: periodLabel(p.period, metric.cadence, { short: true }),
+      value: p.value,
+      status: p.status,
+      effective: p.effective,
+    }));
 
   const rows: PeriodRow[] = periods.map((p) => ({
     month: p.period.month,
@@ -122,6 +135,13 @@ export default async function KpiMetricPage({
           </div>
         )}
       </SectionCard>
+
+      {/* กราฟแนวโน้ม — ข้ามถ้ามีข้อมูลไม่พอ (KPI รายปีมีแค่งวดเดียว วาดเส้นแนวโน้มไม่มีความหมาย) */}
+      {metric.cadence !== "yearly" && trendPoints.filter((p) => p.value != null).length > 1 && (
+        <SectionCard title="แนวโน้ม">
+          <KpiTrendChart points={trendPoints} unit={metric.unit} targetValue={metric.targetValue} />
+        </SectionCard>
+      )}
 
       <SectionCard
         title={`ผลรายงวด ปี ${year + 543}`}
