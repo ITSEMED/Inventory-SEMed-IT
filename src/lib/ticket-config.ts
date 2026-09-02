@@ -52,8 +52,25 @@ export const TICKET_DEFAULTS: TicketConfig = {
   repairApprovalThreshold: 5000,
 };
 
-const PRIORITY_KEYS: PriorityKey[] = ["low", "medium", "high"];
+/** ค่าตายตัวของช่อง "ความเร่งด่วน" — export ไว้ให้ route.ts (validation) และ ticket-fields.ts
+ *  (ล็อก options) import จากที่เดียวกัน กันไม่ให้มีค่าซ้ำสองแหล่งเหมือนที่เคยเป็นสาเหตุบั๊กจริง
+ *  (TicketField.options ถูกแก้เป็นข้อความไทยตรงๆ ผ่านหน้า /settings/ticket-form จนไม่ตรงกับที่
+ *  API เช็ค → ผู้แจ้งเลือกความเร่งด่วนแล้วแต่โดนเด้ง "กรุณาเลือกความเร่งด่วน" อยู่ดี) */
+export const PRIORITY_KEYS: PriorityKey[] = ["low", "medium", "high"];
 const STATUS_KEYS: StatusKey[] = ["new", "reviewing", "waiting_parts", "converted", "closed"];
+
+/**
+ * บาง TicketField (ตอนนี้มีแค่ priority) ผูก "ค่า" ไว้ตายตัวกับ enum ฝั่ง server (VALID_PRIORITIES ใน
+ * api/report-issue/route.ts) — ต่างจากฟิลด์ทั่วไปที่ options เป็นข้อความอิสระ (เช่น problemTypes)
+ * ถ้าแอดมินแก้ "ตัวเลือก" ของฟิลด์นี้เป็นข้อความอื่น ค่าที่ผู้แจ้งเลือกจะไม่ตรง enum และฟอร์มจะส่งไม่ผ่าน
+ * แบบเงียบๆ (error message เดิมทำให้เข้าใจผิดว่ายังไม่ได้เลือก) จึงล็อก options ของฟิลด์กลุ่มนี้ไว้ที่นี่
+ * เสมอ ไม่สนใจค่าที่ส่งมาจากฟอร์มแก้ไข — ป้ายที่โชว์ผู้ใช้จริงแก้ได้ที่ /settings/ticket-system
+ * (priorityLabels) แยกต่างหาก ไม่เกี่ยวกับ options ตรงนี้เลย
+ */
+export function lockedTicketFieldOptions(mapsTo: string | null): string[] | null {
+  if (mapsTo === "priority") return [...PRIORITY_KEYS];
+  return null; // null = ไม่ล็อก ใช้ options ที่แอดมินกรอกตามปกติ
+}
 
 /** รายชื่อ key ทั้งหมดใน AppSetting ที่หน้านี้ใช้ */
 export const TICKET_CONFIG_KEYS: string[] = [

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireCap, requireStaff } from "./_session";
 import type { TicketFieldType } from "@prisma/client";
+import { lockedTicketFieldOptions } from "@/lib/ticket-config";
 
 type ActionResult = { ok: boolean; error?: string };
 
@@ -34,6 +35,10 @@ export async function upsertTicketField(input: FieldInput): Promise<ActionResult
     if (input.id) {
       const existing = await prisma.ticketField.findUnique({ where: { id: input.id } });
       if (!existing) return { ok: false, error: "ไม่พบฟิลด์นี้" };
+      // บาง mapsTo (ตอนนี้มีแค่ priority) ผูกค่าตายตัวกับ enum ฝั่ง server — ล็อก options ไว้เสมอ
+      // ไม่สนใจค่าที่ฟอร์มส่งมา กันแอดมินพิมพ์ข้อความอื่นทับจนค่าที่ผู้แจ้งเลือกไม่ตรงกับที่ server รับ
+      // (เคยเกิดจริง: options ถูกแก้เป็นภาษาไทยตรงๆ แล้วฟอร์มส่งไม่ผ่านแบบเงียบๆ)
+      const locked = lockedTicketFieldOptions(existing.mapsTo);
       // system: ไม่ให้เปลี่ยน type; source-driven (department/site) ไม่แก้ options
       await prisma.ticketField.update({
         where: { id: input.id },
@@ -43,7 +48,7 @@ export async function upsertTicketField(input: FieldInput): Promise<ActionResult
           required: input.required ?? existing.required,
           active: input.active ?? existing.active,
           ...(existing.system ? {} : { type: input.type }),
-          ...(existing.source ? {} : { options: choice ? options : [] }),
+          ...(existing.source ? {} : { options: locked ?? (choice ? options : []) }),
         },
       });
       revalidatePath("/settings/ticket-form");

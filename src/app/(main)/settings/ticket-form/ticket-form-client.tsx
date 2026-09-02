@@ -16,6 +16,7 @@ import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guar
 import { cn } from "@/lib/utils";
 import { upsertTicketField, deleteTicketField, setTicketFieldActive, reorderTicketFields } from "@/lib/actions/ticket-fields";
 import { setAppSettings } from "@/lib/actions/app-settings";
+import { lockedTicketFieldOptions } from "@/lib/ticket-config";
 import type { TicketFieldType } from "@prisma/client";
 
 type Row = { id: number; key: string; label: string; type: TicketFieldType; placeholder: string | null; options: string[]; source: string | null; mapsTo: string | null; required: boolean; active: boolean; system: boolean };
@@ -167,6 +168,9 @@ function FieldDialog({ row, onClose, onSaved }: { row: Row | null; onClose: () =
   const [saving, setSaving] = useState(false);
   const isSystem = !!row?.system;
   const sourceDriven = row?.source === "department" || row?.source === "site";
+  // priority (และในอนาคตอาจมีตัวอื่น) ผูกค่าตายตัวกับ enum ฝั่ง server — แก้ "ตัวเลือก" ตรงนี้ไม่ได้
+  // เพราะแก้แล้วค่าที่ผู้แจ้งเลือกจะไม่ตรงกับที่ API รับ ทำให้ฟอร์มส่งไม่ผ่านแบบเงียบๆ (เคยเกิดจริง)
+  const valueLocked = !!lockedTicketFieldOptions(row?.mapsTo ?? null);
   const choice = type === "select" || type === "checkbox" || type === "radio";
   const { confirm, dialog: confirmDialog } = useConfirm();
   const isDirty = label !== (row?.label ?? "") || type !== (row?.type ?? "text") || placeholder !== (row?.placeholder ?? "")
@@ -198,12 +202,18 @@ function FieldDialog({ row, onClose, onSaved }: { row: Row | null; onClose: () =
               {Object.entries(TYPE_LABEL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
             </Select>
           </Field>
-          {!sourceDriven && choice && (
+          {!sourceDriven && !valueLocked && choice && (
             <Field label="ตัวเลือก (บรรทัดละ 1 รายการ)">
               <Textarea value={optionsText} onChange={(e) => setOptionsText(e.target.value)} rows={4} placeholder={"Hardware\nSoftware\nอื่นๆ"} />
             </Field>
           )}
           {sourceDriven && <p className="rounded-lg border border-border bg-muted/30 px-3 py-2 text-xs text-muted-foreground">ตัวเลือกดึงจากตาราง{row?.source === "department" ? "แผนก" : "สถานที่"}อัตโนมัติ (จัดการที่หน้าตั้งค่า)</p>}
+          {valueLocked && (
+            <p className="rounded-lg border border-border bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
+              ค่าของตัวเลือกผูกไว้ตายตัวกับระบบ แก้ตรงนี้ไม่ได้ — จะแก้ <strong>ข้อความที่ผู้แจ้งเห็น</strong> ให้ไปที่{" "}
+              <a href="/settings/ticket-system" className="text-primary underline">ตั้งค่าระบบ Ticket</a> แทน
+            </p>
+          )}
           {(type === "text" || type === "textarea" || type === "tel") && (
             <Field label="ข้อความตัวอย่าง (placeholder)"><Input value={placeholder} onChange={(e) => setPlaceholder(e.target.value)} /></Field>
           )}

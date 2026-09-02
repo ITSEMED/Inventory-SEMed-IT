@@ -3,12 +3,14 @@ import { prisma } from "@/lib/prisma";
 import { postDiscord } from "@/lib/notify";
 import { Prisma } from "@prisma/client";
 import { generateTrackToken } from "@/lib/track-token-server";
-import { getTicketConfig } from "@/lib/ticket-config";
+import { getTicketConfig, PRIORITY_KEYS } from "@/lib/ticket-config";
 import { parseDateInput } from "@/lib/utils";
 
 export const runtime = "nodejs";
 
-const VALID_PRIORITIES = ["low", "medium", "high"] as const;
+// อิงจาก ticket-config.ts แหล่งเดียว — TicketField.options ของฟิลด์ priority ถูกล็อกให้ตรงกับ
+// รายการนี้เสมอ (ดู lockedTicketFieldOptions) กันค่าที่ผู้แจ้งเลือกไม่ตรงกับที่นี่แล้วโดนเด้งผิดๆ
+const VALID_PRIORITIES = PRIORITY_KEYS;
 
 interface ReportIssueBody {
   reporterName?: string;
