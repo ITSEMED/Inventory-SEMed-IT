@@ -945,6 +945,64 @@ Graph API จริงเลยสักครั้ง (ไม่มี credent
 
 ---
 
+## Handoff 2569-09-02 — ตรวจจับบัญชี M365 ที่ถูกลบทั้งบัญชี (Vanished Account Detection) — วางแผนเสร็จ ยังไม่ได้เขียนโค้ด
+
+> เขียนไว้ให้ session ใหม่ (เครื่องไหนก็ได้) อ่านแล้วรู้ทันทีว่างานนี้ทำถึงไหนแล้ว **สถานะ: ผ่าน
+> `/brainstorming` (ถาม-ตอบทีละคำถาม) + grill เพิ่มอีก 5 รอบ (skill `grilling`) จนได้แผนที่ยืนยันกับ
+> ผู้ใช้ครบทุกจุดแล้ว แต่ยังไม่ได้ลงมือเขียนโค้ดแม้แต่บรรทัดเดียว** แผนเต็มอยู่ที่
+> `C:\Users\IT\.claude\plans\agile-meandering-plum.md` (เป็น local plan file ของเครื่องนี้ ไม่ใช่ไฟล์
+> ในโปรเจกต์ — ถ้าเปลี่ยนเครื่องต้องขอแผนจาก session เดิมหรือให้ผู้ใช้เล่าซ้ำ) **ยังไม่ได้แตก branch ใหม่
+> ด้วย** — คำถามค้างอยู่ว่าจะทำบน `main` ตรงๆ หรือแตก `feature/m365-vanished-detection` (รอบก่อนหน้า
+> ทำ M365 บน feature branch เพราะงานใหญ่ รอบนี้เล็กกว่ามาก ยังไม่ได้ถามผู้ใช้ให้จบว่าจะเอาแบบไหน)
+
+**ปัญหาที่แก้**: sync M365 ที่ทำเสร็จไปแล้ว (merge `b3174fa`) จับคู่แล้วเขียนเฉพาะคนที่**ยังอยู่**ใน
+Graph user list เท่านั้น (`matchEmployees()` ใน `src/lib/m365-plan.ts`) แต่พฤติกรรมจริงของผู้ใช้ตอน
+พนักงานลาออกคือ**ลบบัญชีที่ M365 admin center ก่อน** ไม่ใช่ปิด license เฉยๆ — พอบัญชีหายไปทั้งบัญชี จะ
+ไม่มีใครหายไปจาก Graph list ที่ sync มาเลย ทำให้ `isActive` ค้าง `true` ตลอดไป, `m365Plan` ค้างเป็น
+Basic/Standard ทั้งที่ไม่มีจริง (ทำให้ `/software` นับ seat เกิน), และ alert เดิม `m365OrphanLicense`
+ก็ไม่ทำงาน (เงื่อนไขต้อง `isActive=false` ก่อน)
+
+**สรุปแผนที่ยืนยันแล้ว** (อ่านแผนเต็มเพื่อโค้ดจริงเป๊ะๆ อันนี้แค่สรุปเหตุผล):
+1. เงื่อนไข "หายไปจริง": `isActive=true` + มี `m365Mail` (เคย sync เจอมาก่อน) + ไม่เจอใน Graph list
+   ปัจจุบัน (case-insensitive) — หายครั้งเดียวก็ flag ทันที ไม่รอ 2 รอบติด (ยอมรับความเสี่ยง false
+   positive ชั่วคราวจาก Graph lag แล้ว เพราะ `listGraphUsers()` throw ทันทีถ้าดึงไม่ครบ ไม่มีทาง
+   คืนรายชื่อครึ่งๆ กลางๆ ออกมาให้ใช้ผิดพลาดได้ — เช็คโค้ดจริงยืนยันแล้วตอน grill)
+2. **สองจังหวะแยกกันชัดเจน** (จุดสำคัญที่สุดของแผน) — คำนวณ+บันทึกเตือนลง `AppSetting`
+   (`m365_vanished_employee_ids`) ทำ**ทันที**ทุกครั้งที่ sync ดึง Graph สำเร็จ (ไม่รอ debounce เพราะ
+   เป็นแค่ filter ในหน่วยความจำ) แต่การ**เคลียร์ `Employee.m365Plan` เป็น `null` จริง**ต้องรอ debounce
+   วันละครั้งเหมือนจุดเขียนอื่นทั้งหมดในระบบนี้ (ตกลงกันตอน grill — กัน concurrent write ชนกัน)
+3. เคลียร์ `m365Plan` ให้แม้ `m365PlanManualOverride=true` (คนละหลักการกับ sync license ปกติที่เคารพ
+   flag นี้เสมอ — ตัดสินใจตอน grill ว่า "บัญชีหายไปแล้วจริง" เป็นข้อเท็จจริง verified ไม่ใช่การเดา) แต่
+   **ไม่เคลียร์ `m365Mail`** (เก็บไว้เป็นหลักฐาน+เป็นตัวเช็คเงื่อนไขข้อ 1 เอง)
+4. Alert หมวดใหม่ `m365VanishedAccount` เข้าระบบเต็ม 4 จุด (ตามแพทเทิร์น `m365OrphanLicense`) แต่ใช้
+   `severity: "critical"` (สูงกว่า warning เพราะเป็นข้อมูล `isActive` ผิดค้างจริง ไม่ใช่แค่เสียเงิน) —
+   `redRule: "never"` เหมือนเดิม (กองงานสะสม ไม่ขึ้นเลขแดงกระดิ่ง)
+5. เพิ่มลิสต์ที่ 3 ในหน้า `/settings/m365-sync` สี `destructive` (เด่นกว่า orphans ที่เป็น `warm`)
+6. ไม่ auto-deactivate พนักงาน — แค่ตรวจจับ+เตือน ให้ IT ไปกดปิดเองผ่าน flow เดิม
+
+**ไฟล์ที่ต้องแก้** (10 ไฟล์ ตามแผนเต็ม): `src/lib/m365-plan.ts` (+`findVanishedAccounts`,
+`M365_VANISHED_KEY`), `src/lib/m365-plan.test.ts`, `src/lib/m365-sync.ts` (จุดซับซ้อนสุด — สองจังหวะ
+แยกกันตามข้อ 2 ด้านบน), `src/lib/alerts/registry.ts` + `registry.test.ts` (เลข `23→24`),
+`src/lib/alerts.ts` (⚠️ `Promise.all` เป็น positional destructuring ต่อท้ายเป็นตัวสุดท้ายเท่านั้น),
+`src/components/alerts/alerts-board.tsx`, `src/app/(main)/alerts/page.tsx`,
+`src/app/(main)/settings/m365-sync/m365-sync-client.tsx` (ไม่ต้องแก้ `page.tsx` เพราะเป็น wrapper บาง)
+
+**ไม่มี migration ใหม่** — ใช้ฟิลด์ `Employee.m365Mail`/`m365Plan`/`isActive` ที่มีอยู่แล้ว + `AppSetting`
+key-value เดิม ไม่สร้างตาราง/คอลัมน์ใหม่
+
+**ค้างอยู่ก่อนเริ่มโค้ดจริง**:
+- ถามผู้ใช้ให้จบว่าจะทำบน `main` ตรงๆ หรือแตก branch (คำถามที่ถามไปตอนจบเทิร์นก่อน compact ยังไม่ได้
+  คำตอบ)
+- ยังไม่ได้เริ่ม implement เลยสักไฟล์ — ควรใช้ `subagent-driven-development` เหมือนงาน M365 หลักตัวก่อน
+  (ดู handoff "เชื่อม Microsoft 365 (Graph API)" ด้านบนในไฟล์นี้สำหรับบทเรียนเรื่อง final review ที่เจอ
+  บั๊ก Critical ตอน whole-branch review — งานรอบนี้เล็กกว่าแต่ยังมีจุดเสี่ยง (positional
+  destructuring ใน `alerts.ts`, สองจังหวะเขียนที่ต้องไม่ชนกัน) ที่ควรผ่าน review ก่อน merge เหมือนกัน
+- ทำงานพร้อมกับ session อื่นในเครื่องเดียวกันหลายตัว (KPI module, business hours, repairs dispatch —
+  ดู memory `concurrent-sessions-same-repo`) ตอนเริ่ม implement ต้องเช็ค `git status` ก่อนเสมอ ห้าม
+  `git add -A`/commit รวมไฟล์ของ session อื่นเข้ามาโดยไม่ตั้งใจ
+
+---
+
 ## Tech Stack
 
 | Layer | Tool | หมายเหตุ |
