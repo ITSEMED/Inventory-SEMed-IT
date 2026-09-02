@@ -2,6 +2,7 @@ import "server-only";
 import { prisma } from "@/lib/prisma";
 import { fiscalYearRange, isSensitiveViewSummary, sensitiveFieldLabel } from "./fiscal";
 import { DATA_BEARING_COMPONENT_TYPES, WIPE_EVIDENCE_TRACKING_START } from "@/lib/wipe-method";
+import { getKpiCompleteness, type KpiCompleteness } from "@/lib/kpi/completeness";
 import type { AssetStatus, ComponentType } from "@prisma/client";
 
 export type InspectionCoverage = {
@@ -28,6 +29,9 @@ export type ComplianceReport = {
   sensitiveTruncated: boolean;
   change: ChangeAccountability;
   wipeEvidence: WipeEvidenceCoverage;
+  /** ความครบถ้วนบันทึก KPI — นับตามปีปฏิทิน (ไม่ใช่ปีงบ) จึงคืนเป็นรายการ 1-2 ปีปฏิทินที่คาบเกี่ยว
+   * ปีงบนี้ (ปีงบไทยเริ่ม 1 ต.ค. จึงคาบเกี่ยวเสมอ 2 ปีปฏิทิน) — ดูคอมเมนต์ใน kpi/completeness.ts */
+  kpiCompleteness: KpiCompleteness[];
   ok: boolean; error?: string;
 };
 
@@ -68,6 +72,11 @@ export async function getComplianceReport(fyBE: number): Promise<ComplianceRepor
         _count: { _all: true },
       }),
     ]);
+
+    // ความครบถ้วนบันทึก KPI — ปีงบไทย (1 ต.ค.–30 ก.ย.) คาบเกี่ยวปีปฏิทิน 2 ปีเสมอ นับแยกทีละปีปฏิทิน
+    // (ปีปฏิทินที่ยังไม่เริ่มเลย เช่น ปีงบยังไม่ถึงเดือน ม.ค. ของปีปฏิทินหลัง จะได้ due=0 → กรองทิ้งใน UI)
+    const kpiYears = [...new Set([start.getFullYear(), endExclusive.getFullYear() - 1])].sort((a, b) => a - b);
+    const kpiCompleteness = await Promise.all(kpiYears.map((y) => getKpiCompleteness(y)));
 
     const coveragePct = total > 0 ? Math.round((inspectedRows / total) * 100) : 0;
 
@@ -161,13 +170,14 @@ export async function getComplianceReport(fyBE: number): Promise<ComplianceRepor
       };
     }
 
-    return { fyBE, inspection, sensitive, sensitiveTruncated, change, wipeEvidence, ok: true };
+    return { fyBE, inspection, sensitive, sensitiveTruncated, change, wipeEvidence, kpiCompleteness, ok: true };
   } catch (e) {
     return {
       fyBE,
       inspection: { total: 0, inspected: 0, coveragePct: 0, notInspected: [], notInspectedTotal: 0 },
       sensitive: [], sensitiveTruncated: false, change: { byAction: [], topUsers: [] },
       wipeEvidence: { asset: { total: 0, withEvidence: 0, coveragePct: 0, missing: [] }, component: { total: 0, withEvidence: 0, coveragePct: 0, missing: [] }, beforeTracking: false },
+      kpiCompleteness: [],
       ok: false, error: (e as Error).message,
     };
   }

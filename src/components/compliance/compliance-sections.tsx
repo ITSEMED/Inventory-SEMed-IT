@@ -1,9 +1,11 @@
 "use client";
 
 import { Card } from "@/components/ui/card";
-import { Download, ExternalLink, ShieldCheck, Trash2 } from "lucide-react";
+import { Download, ExternalLink, ShieldCheck, Trash2, ClipboardList } from "lucide-react";
 import { downloadCsv } from "@/lib/export/csv";
 import type { ComplianceReport } from "@/lib/compliance/report";
+
+const KPI_CADENCE_LABEL = { monthly: "ทุกเดือน", quarterly: "ทุกไตรมาส", yearly: "ทุกสิ้นปี" } as const;
 
 const ACTION_TH: Record<string, string> = { create: "เพิ่ม", update: "แก้ไข", delete: "ลบ" };
 const fmtTs = (iso: string) => new Intl.DateTimeFormat("th-TH", { dateStyle: "medium", timeStyle: "short" }).format(new Date(iso));
@@ -233,6 +235,74 @@ export function ComplianceSections({ report }: { report: ComplianceReport }) {
               coveragePct={report.wipeEvidence.component.coveragePct} missing={report.wipeEvidence.component.missing.map((m) => ({ label: m.label, href: m.href }))}
               onExport={exportWipeComponent}
             />
+          </div>
+        )}
+      </section>
+
+      {/* 5 — KPI record completeness — นับตามปีปฏิทิน คนละแกนเวลากับปีงบของหน้านี้ทั้งหมด จึงติดป้าย
+          ปี พ.ศ. ปฏิทินกำกับทุกการ์ดชัดเจน กันผู้ตรวจ ISO สับสนกับปีงบด้านบน */}
+      <section className="space-y-3">
+        <h2 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+          <ClipboardList className="h-3.5 w-3.5" aria-hidden /> ความครบถ้วนบันทึก KPI (KPI Record Completeness)
+        </h2>
+        <p className="text-2xs text-muted-foreground">
+          นับตามปีปฏิทิน (ไม่ใช่ปีงบด้านบน) — ปีงบไทยคาบเกี่ยว 2 ปีปฏิทินเสมอ จึงแสดงแยกเป็น 2 การ์ด
+          · นับเฉพาะ KPI ที่กรอกมือ ข้อที่ระบบคำนวณให้อัตโนมัติไม่นับ (ไม่มีอะไรให้คนกรอก)
+        </p>
+        {report.kpiCompleteness.length === 0 ? (
+          <Card className="p-5 text-sm text-muted-foreground">ยังไม่มี KPI ที่ต้องกรอกในช่วงนี้</Card>
+        ) : (
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            {report.kpiCompleteness.map((kc) => {
+              const b = band(kc.coveragePct);
+              const missingRows = kc.rows.flatMap((r) =>
+                r.missing.map((m) => ({ key: `${r.metricId}-${m.month}`, label: `${r.metricName} · ${m.label}`, href: `/kpi/${r.metricKey}?year=${kc.year}` }))
+              );
+              return (
+                <Card key={kc.year} className="p-5">
+                  <div className="mb-2 flex items-center justify-between">
+                    <p className="text-sm font-medium text-foreground">ปีปฏิทิน {kc.year + 543}</p>
+                    {missingRows.length > 0 && (
+                      <button
+                        onClick={() => downloadCsv(`kpi-completeness-${kc.year}`, ["ตัวชี้วัด", "งวดที่ยังไม่กรอก"], kc.rows.flatMap((r) => r.missing.map((m) => [r.metricName, m.label])))}
+                        className="surface surface-interactive flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-2xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                      >
+                        <Download className="h-3 w-3" aria-hidden /> CSV
+                      </button>
+                    )}
+                  </div>
+                  {kc.totalDue === 0 ? (
+                    <p className="text-sm text-muted-foreground">ยังไม่มีงวดที่ถึงกำหนดในปีนี้</p>
+                  ) : (
+                    <>
+                      <div className="mb-2 flex items-center gap-2">
+                        <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-2xs font-semibold ${b.cls}`}>{kc.coveragePct}% · {b.label}</span>
+                        <span className="text-2xs text-muted-foreground tabular-nums">{kc.totalFilled}/{kc.totalDue} งวดกรอกแล้ว</span>
+                      </div>
+                      {missingRows.length === 0 ? (
+                        <p className="text-sm text-primary">กรอกครบทุกงวดแล้ว 🎉</p>
+                      ) : (
+                        <div className="max-h-48 overflow-auto">
+                          <table className="w-full text-sm">
+                            <tbody>
+                              {missingRows.map((r) => (
+                                <tr key={r.key} className="border-b border-border/50">
+                                  <td className="py-1.5 pr-3 text-foreground">{r.label}</td>
+                                  <td className="py-1.5 text-right"><a href={r.href} className="inline-flex items-center gap-1 text-primary hover:underline">กรอก <ExternalLink className="h-3 w-3" aria-hidden /></a></td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      )}
+                      <p className="mt-2 text-2xs text-muted-foreground">
+                        {kc.rows.map((r) => `${r.metricName} (${KPI_CADENCE_LABEL[r.cadence]})`).join(" · ")}
+                      </p>
+                    </>
+                  )}
+                </Card>
+              );
+            })}
           </div>
         )}
       </section>
