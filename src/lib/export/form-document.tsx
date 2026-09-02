@@ -21,6 +21,10 @@ export type FormTableRow = Record<string, FormTableCell>;
 export type FormSection =
   | { type: "fields"; heading?: string; fields: FormField[]; pageBreakBefore?: boolean }
   | { type: "box"; label: string; height?: number; pageBreakBefore?: boolean }
+  // ย่อหน้าข้อความจริงที่มีอยู่แล้ว (ต่างจาก "box" ที่เป็นกรอบเปล่ารอเขียนมือ) — ใช้กับฟิลด์ยาว
+  // เช่นรายละเอียดปัญหาที่ผู้แจ้งพิมพ์มา ซึ่ง FieldsGrid (type: "fields") ออกแบบมาสำหรับคู่
+  // label:value สั้น ๆ ต่อแถว ไม่เหมาะกับพารากราฟยาวหลายบรรทัด
+  | { type: "text"; heading: string; value: string; minHeight?: number; pageBreakBefore?: boolean }
   | { type: "terms"; heading: string; items: string[]; pageBreakBefore?: boolean }
   | { type: "table"; heading?: string; columns: FormTableColumn[]; rows: FormTableRow[]; pageBreakBefore?: boolean };
 /** ฟิลด์เดิม (role/nameValue/lines) ยังใช้ได้ตามเดิม — ใบ FM-IT-19/20 ไม่ต้องแก้อะไรเลย
@@ -88,6 +92,9 @@ function buildStyles(inkSaver?: boolean, accent?: FormAccentPalette | null) {
   blank: { color: MUTED },
 
   box: { borderWidth: 1, borderColor: LINE, borderTopWidth: 0, borderBottomLeftRadius: radius, borderBottomRightRadius: radius, marginBottom: 12 },
+  // เหมือน box ทุกประการ แต่มีระยะขอบในสำหรับใส่ข้อความจริง (box เปล่าไม่ต้อง padding เพราะไม่มีเนื้อหา)
+  textBox: { borderWidth: 1, borderColor: LINE, borderTopWidth: 0, borderBottomLeftRadius: radius, borderBottomRightRadius: radius, marginBottom: 12, paddingVertical: 8, paddingHorizontal: 9 },
+  textValue: { fontSize: 10.5, lineHeight: 1.5 },
   boxLabel: { backgroundColor: LABEL_BG, borderBottomWidth: 1, borderBottomColor: LINE, paddingVertical: 3, paddingHorizontal: 5, fontWeight: "bold", fontSize: 9 },
 
   termsWrap: { borderWidth: 1, borderColor: LINE, borderTopWidth: 0, borderBottomLeftRadius: radius, borderBottomRightRadius: radius, backgroundColor: LABEL_BG, paddingVertical: 7, paddingHorizontal: 8, marginBottom: 14 },
@@ -230,6 +237,16 @@ function FormDoc({ spec }: { spec: FormSpec }) {
                 <View key={i}>
                   <Text style={[st.sectionHead, { borderBottomWidth: 0 }]}>{safeText(sec.label)}</Text>
                   <View style={[st.box, { minHeight: sec.height ?? 60 }]} />
+                </View>
+              );
+            }
+            if (sec.type === "text") {
+              return (
+                <View key={i}>
+                  <Text style={[st.sectionHead, { borderBottomWidth: 0 }]}>{safeText(sec.heading)}</Text>
+                  <View style={[st.textBox, { minHeight: sec.minHeight ?? 60 }]}>
+                    <Text style={st.textValue}>{safeText(sec.value || "-")}</Text>
+                  </View>
                 </View>
               );
             }

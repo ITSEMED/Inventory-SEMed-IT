@@ -93,7 +93,7 @@ test("listSort ไม่แก้ array เดิม", () => {
 });
 
 test("fmtRelDue: ปิดงานแล้ว", () => {
-  assert.deepEqual(fmtRelDue("2026-07-02T00:00:00.000Z", 0, true), { text: "ปิดแล้ว", overdue: false });
+  assert.deepEqual(fmtRelDue("2026-07-02T00:00:00.000Z", 0, true), { text: "ปิดแล้ว", overdue: false, outsideHours: false });
 });
 
 /**
@@ -109,15 +109,18 @@ test("fmtRelDue: หน่วยนาที / ชั่วโมง / วัน
   assert.deepEqual(fmtRelDue(new Date(due).toISOString(), thTime(2026, 7, 2, 14, 30), false), {
     text: "เหลือ 30 นาที",
     overdue: false,
+    outsideHours: false,
   });
   assert.deepEqual(fmtRelDue(new Date(due).toISOString(), thTime(2026, 7, 2, 11, 0), false), {
     text: "เหลือ 4 ชม.",
     overdue: false,
+    outsideHours: false,
   });
   // ย้อนไป 3 วันทำการ = จันทร์ 29 มิ.ย. 15:00 (อาทิตย์ไม่นับ)
   assert.deepEqual(fmtRelDue(new Date(due).toISOString(), thTime(2026, 6, 29, 15, 0), false), {
     text: "เหลือ 3 วันทำการ",
     overdue: false,
+    outsideHours: false,
   });
 });
 
@@ -128,6 +131,7 @@ test("fmtRelDue: ข้ามคืนไม่นับเวลานอกเ
   assert.deepEqual(fmtRelDue(new Date(due).toISOString(), thTime(2026, 7, 1, 16, 0), false), {
     text: "เหลือ 3 ชม.",
     overdue: false,
+    outsideHours: false,
   });
 });
 
@@ -136,6 +140,7 @@ test("fmtRelDue: เกินกำหนด", () => {
   assert.deepEqual(fmtRelDue(new Date(due).toISOString(), thTime(2026, 7, 2, 14, 0), false), {
     text: "เกิน 4 ชม.",
     overdue: true,
+    outsideHours: false,
   });
 });
 
@@ -145,6 +150,7 @@ test("fmtRelDue: วันอาทิตย์นาฬิกาไม่เด
   assert.deepEqual(fmtRelDue(new Date(due).toISOString(), thTime(2026, 7, 5, 12, 0), false), {
     text: "เกิน 1 ชม.",
     overdue: true,
+    outsideHours: true,
   });
 });
 

@@ -62,11 +62,15 @@ export default async function RequestReceiptPrintPage({ params }: { params: Prom
     formCode: docNo,
     date: formatDate(request.createdAt),
     logo: true,
-    accent: "#B91C1C",
+    // เดิม #B91C1C (แดง) ต่างจากเอกสารพี่น้อง 3 ใบที่เหลือซึ่งใช้เขียวองค์กรเดียวกันหมด (ใบยืม-คืน
+    // #7A4DBF / ใบเบิก #1E8A4C / ใบซ่อม #C2410C — แดงเป็นสีที่ระบบใช้สื่อ "อันตราย/ผิดพลาด" ทุกจุดอื่น
+    // ทำให้ใบนี้ดูเป็นเอกสารคนละชุดทั้งที่โครงสร้าง FormSpec เหมือนกันทุกประการ — เปลี่ยนให้ตรงชุดสี
+    // องค์กร (เขียว ใบเดียวกับใบเบิกอุปกรณ์) ตามที่ผู้ใช้ยืนยัน (2569-09-02)
+    accent: "#1E8A4C",
     sections: [
       { type: "fields", heading: "รายละเอียดคำร้อง", fields: detailFields },
       ...(extraFields.length ? [{ type: "fields" as const, heading: "ข้อมูลเพิ่มเติม", fields: extraFields }] : []),
-      { type: "box", label: "รายละเอียดปัญหาที่แจ้ง", height: 70 },
+      { type: "text", heading: "รายละเอียดปัญหาที่แจ้ง", value: request.description, minHeight: 70 },
     ],
     signatures: [
       { role: "ผู้แจ้ง", nameValue: reporterName },

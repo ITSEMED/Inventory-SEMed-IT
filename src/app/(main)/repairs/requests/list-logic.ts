@@ -2,6 +2,7 @@ import {
   type BusinessHoursConfig,
   DEFAULT_BUSINESS_HOURS,
   businessMinutesBetween,
+  nextBusinessStart,
 } from "@/lib/business-hours";
 import { ACCENT, COLUMNS, columnOf, triageSort, type ColumnKey, type Row } from "./shared";
 
@@ -41,6 +42,20 @@ export function listSort(rows: Row[], sort: SortKey): Row[] {
 }
 
 /**
+ * ตอนนี้อยู่นอกเวลาทำการไหม — ใช้บอกผู้ใช้ว่า "ทำไมนาฬิกา SLA ไม่ขยับ" (ผู้ใช้แจ้ง 2569-09-02:
+ * แจ้งปัญหาตอนใกล้เลิกงาน แถบ SLA ค้างตัวเลขเดิมข้ามคืน ดูเหมือนพัง ทั้งที่คำนวณถูกอยู่แล้ว —
+ * `businessMinutesBetween` ไม่นับนาทีนอกเวลาทำการ นาฬิกาจึงหยุดจริง ๆ ไม่ใช่บั๊ก)
+ *
+ * ใช้ `nextBusinessStart` ตัวเดียวกับที่ `businessMinutesBetween`/`fmtRelDue` พึ่งอยู่แล้วแทนการ
+ * เขียนตรรกะ workday/holiday ซ้ำเอง — ตามคำอธิบายในไฟล์ `business-hours.ts`: "อยู่ในเวลาทำการ
+ * อยู่แล้ว → คืนค่าเดิม" ดังนั้นถ้าค่าที่ได้ต่างจาก `now` (คือเลื่อนไปข้างหน้า) แปลว่าตอนนี้อยู่
+ * นอกเวลาทำการ
+ */
+export function isOutsideBusinessHours(nowMs: number, cfg: BusinessHoursConfig = DEFAULT_BUSINESS_HOURS): boolean {
+  return nextBusinessStart(new Date(nowMs), cfg).getTime() > nowMs;
+}
+
+/**
  * กำหนดส่งแบบสัมพัทธ์ — "เหลือ 3 ชม. 40 น." / "เกิน 4 วัน" / "ปิดแล้ว"
  * ช่วงชั่วโมงบอกนาทีต่อท้ายด้วย เพราะ SLA ด่วนสูงมีแค่ 4 ชม. — "เหลือ 3 ชม." เฉย ๆ
  * กินความต่างระหว่าง 3 ชม. 59 น. กับ 3 ชม. 01 น. ซึ่งเป็นคนละเรื่องกันสำหรับคนที่ต้องรีบ
@@ -54,8 +69,8 @@ export function fmtRelDue(
   nowMs: number,
   closed: boolean,
   cfg: BusinessHoursConfig = DEFAULT_BUSINESS_HOURS
-): { text: string; overdue: boolean } {
-  if (closed) return { text: "ปิดแล้ว", overdue: false };
+): { text: string; overdue: boolean; outsideHours: boolean } {
+  if (closed) return { text: "ปิดแล้ว", overdue: false, outsideHours: false };
   const due = new Date(dueIso);
   const now = new Date(nowMs);
   const overdue = due.getTime() < nowMs;
@@ -69,7 +84,7 @@ export function fmtRelDue(
     const rest = mins % 60;
     unit = rest === 0 ? `${Math.floor(mins / 60)} ชม.` : `${Math.floor(mins / 60)} ชม. ${rest} น.`;
   } else unit = `${Math.floor(mins / perDay)} วันทำการ`;
-  return { text: `${overdue ? "เกิน" : "เหลือ"} ${unit}`, overdue };
+  return { text: `${overdue ? "เกิน" : "เหลือ"} ${unit}`, overdue, outsideHours: isOutsideBusinessHours(nowMs, cfg) };
 }
 
 /**

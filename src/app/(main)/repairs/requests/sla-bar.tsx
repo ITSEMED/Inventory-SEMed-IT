@@ -3,6 +3,7 @@
 import { cn } from "@/lib/utils";
 import { useBusinessHours } from "@/components/business-hours-provider";
 import { fmtRelDue, slaProgress } from "./list-logic";
+import { PauseCircle } from "lucide-react";
 
 /**
  * แถบ SLA คงเหลือ — ใช้ทั้งในแถวตาราง (request-row) และการ์ด SLA ในพาเนลขวา (request-detail-panel)
@@ -28,6 +29,9 @@ export function SlaBar({ startIso, dueIso, nowMs, closed, label, className }: {
   const bh = useBusinessHours();
   const due = fmtRelDue(dueIso, nowMs, closed, bh);
   const pct = closed ? 1 : slaProgress(startIso, dueIso, nowMs, bh);
+  // ผู้ใช้แจ้งว่าแถบดูเหมือน "ค้าง"/"ไม่ real time" ตอนแจ้งปัญหาใกล้เลิกงาน (2569-09-02) — เวลาที่
+  // เหลือไม่ได้ผิด แค่ไม่มีอะไรบอกว่านาฬิกาหยุดเดินอยู่จริง ๆ เพราะนอกเวลาทำการ ป้ายนี้ปิดช่องว่างนั้น
+  const showPause = !closed && due.outsideHours;
 
   // สีสื่อความเร่งด่วนซ้ำกับข้อความเสมอ ไม่ใช่สื่อด้วยสีอย่างเดียว (ข้อความ due.text อยู่ใต้แถบ)
   const tone = closed
@@ -51,7 +55,16 @@ export function SlaBar({ startIso, dueIso, nowMs, closed, label, className }: {
       >
         <div className={cn("h-full rounded-full transition-[width] duration-500", tone.bar)} style={{ width: `${pct * 100}%` }} />
       </div>
-      <p className={cn("mt-1 truncate whitespace-nowrap text-2xs font-semibold tabular-nums", tone.text)}>{due.text}</p>
+      <p className={cn("mt-1 flex items-center gap-1 truncate whitespace-nowrap text-2xs font-semibold tabular-nums", tone.text)}>
+        {due.text}
+        {showPause && (
+          <span className="inline-flex items-center gap-0.5 font-normal text-muted-foreground" title="นอกเวลาทำการ นาฬิกา SLA ไม่เดิน — นับต่อเมื่อถึงเวลาทำการรอบถัดไป">
+            <PauseCircle className="h-3 w-3" aria-hidden="true" />
+            <span className="sr-only"> — นอกเวลาทำการ นาฬิกา SLA ไม่เดินอยู่ตอนนี้</span>
+            <span aria-hidden="true">นอกเวลาทำการ</span>
+          </span>
+        )}
+      </p>
     </div>
   );
 }
