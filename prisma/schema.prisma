@@ -3848,10 +3848,11 @@ model KpiMetric {
   createdAt DateTime  @default(now()) @map("created_at")
   updatedAt DateTime  @updatedAt @map("updated_at")
 
-  inputs  KpiMetricInput[]
-  entries KpiEntry[]
-  notes   KpiPeriodNote[]
-  locks   KpiPeriodLock[]
+  inputs        KpiMetricInput[]
+  entries       KpiEntry[]
+  notes         KpiPeriodNote[]
+  locks         KpiPeriodLock[]
+  printArchives KpiPrintArchive[]
 
   @@map("kpi_metrics")
 }
@@ -3984,6 +3985,22 @@ model KpiFormFieldPlacement {
 
   @@unique([templateId, fieldKey])
   @@map("kpi_form_field_placements")
+}
+
+/// สำเนา PDF ทุกครั้งที่กดพิมพ์ใบ KPI — เก็บทุกครั้งไม่ทับของเดิม (พิมพ์ซ้ำหลังแก้ตัวเลข = คนละฉบับ
+/// ต้องดูย้อนหลังได้ว่าฉบับที่ส่ง QMR ไปตอนนั้นหน้าตาเป็นยังไง) ไฟล์เก็บใน Supabase Storage (MEDIA_BUCKET)
+model KpiPrintArchive {
+  id             Int      @id @default(autoincrement())
+  metricId       Int      @map("metric_id")
+  periodYear     Int      @map("period_year")
+  filePath       String   @map("file_path")
+  printedAt      DateTime @default(now()) @map("printed_at")
+  printedByEmail String?  @map("printed_by_email") @db.VarChar(120)
+
+  metric KpiMetric @relation(fields: [metricId], references: [id], onDelete: Cascade)
+
+  @@index([metricId, periodYear])
+  @@map("kpi_print_archives")
 }
 
 /// ประเภทเหตุขัดข้องระบบ — ตรงกับ 3 คอลัมน์ค่าดิบบนฟอร์มเดิม (Network / Server / Cloud)

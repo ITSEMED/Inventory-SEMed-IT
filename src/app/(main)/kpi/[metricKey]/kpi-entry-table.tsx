@@ -1,11 +1,14 @@
 "use client";
 
 import * as React from "react";
-import { Check, Loader2, Lock, TriangleAlert } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import { Check, Loader2, Lock, LockOpen, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { useConfirm, usePrompt } from "@/components/ui/use-confirm";
 import { KPI_STATUS_META } from "@/components/kpi/kpi-status";
-import { saveKpiEntry, saveKpiNote } from "@/lib/actions/kpi";
+import { saveKpiEntry, saveKpiNote, lockKpiPeriod, unlockKpiPeriod } from "@/lib/actions/kpi";
 import { formatKpiValue, type KpiStatus } from "@/lib/kpi/compute";
 import { periodLabel, type KpiCadence, type KpiUnit } from "@/lib/kpi/definitions";
 import { cn } from "@/lib/utils";
@@ -53,6 +56,7 @@ export function KpiEntryTable({
   rows,
   summary,
   canWrite,
+  canAdmin,
 }: {
   metricId: number;
   year: number;
@@ -62,12 +66,51 @@ export function KpiEntryTable({
   rows: PeriodRow[];
   summary: { inputs: Record<string, number | null>; value: number | null };
   canWrite: boolean;
+  canAdmin: boolean;
 }) {
+  const router = useRouter();
+  const { confirm, dialog: confirmDialog } = useConfirm();
+  const { prompt, dialog: promptDialog } = usePrompt();
+  const [lockBusy, setLockBusy] = React.useState<number | null>(null);
   // ค่าที่กำลังพิมพ์ (ยังไม่บันทึก) — เก็บเป็นข้อความเพื่อให้พิมพ์ "-" หรือค่าว่างระหว่างทางได้
   const [draft, setDraft] = React.useState<Record<string, string>>({});
   const [state, setState] = React.useState<Record<string, SaveState>>({});
   const [errors, setErrors] = React.useState<Record<string, string>>({});
   const [openNote, setOpenNote] = React.useState<number | null>(null);
+
+  /** ล็อกงวด = "ส่งรายงานแล้ว" — snapshot ค่าที่เห็นบนจอตอนกดจริง ไม่คำนวณซ้ำฝั่ง server
+   *  (กันค่าที่ล็อกขยับตามข้อมูลที่เปลี่ยนทีหลัง ต่างจากตอนคนกดเห็นบนจอ) */
+  async function handleLock(row: PeriodRow) {
+    const ok = await confirm({
+      title: `ล็อกงวด ${periodLabel({ year, month: row.month }, cadence)} ${year + 543}?`,
+      description: `บันทึกค่าที่เห็นตอนนี้เป็น "ค่าที่รายงานจริง" (ค่า KPI = ${formatKpiValue(row.value, unit)}) — แก้ไขต่อไม่ได้จนกว่าแอดมินจะปลดล็อก`,
+      confirmLabel: "ล็อก",
+    });
+    if (!ok) return;
+    setLockBusy(row.month);
+    const res = await lockKpiPeriod({
+      metricId, periodYear: year, periodMonth: row.month,
+      snapshot: { inputs: row.inputs, value: row.value },
+    });
+    setLockBusy(null);
+    if (res.success) { toast.success("ล็อกงวดแล้ว"); router.refresh(); }
+    else toast.error(res.error ?? "ล็อกไม่สำเร็จ");
+  }
+
+  async function handleUnlock(row: PeriodRow) {
+    const reason = await prompt({
+      title: `ปลดล็อกงวด ${periodLabel({ year, month: row.month }, cadence)} ${year + 543}`,
+      description: "ต้องระบุเหตุผล — บันทึกลง audit log เพราะเป็นการเปิดแก้บันทึกที่ส่ง QMR ไปแล้ว",
+      label: "เหตุผลที่ปลดล็อก",
+    });
+    if (reason == null) return;
+    if (!reason.trim()) { toast.error("ต้องกรอกเหตุผลที่ปลดล็อก"); return; }
+    setLockBusy(row.month);
+    const res = await unlockKpiPeriod({ metricId, periodYear: year, periodMonth: row.month, reason });
+    setLockBusy(null);
+    if (res.success) { toast.success("ปลดล็อกแล้ว"); router.refresh(); }
+    else toast.error(res.error ?? "ปลดล็อกไม่สำเร็จ");
+  }
 
   const cellId = (month: number, key: string) => `${month}:${key}`;
 
@@ -159,6 +202,9 @@ export function KpiEntryTable({
               </th>
               <th scope="col" className="px-3 py-2 text-left text-xs font-semibold text-muted-foreground">
                 สาเหตุ / การแก้ไข
+              </th>
+              <th scope="col" className="px-3 py-2 text-left text-xs font-semibold text-muted-foreground">
+                ล็อก
               </th>
             </tr>
           </thead>
@@ -269,6 +315,28 @@ export function KpiEntryTable({
                       <p className="mt-0.5 line-clamp-2 text-2xs text-muted-foreground">{row.note?.reasonNotMet || row.note?.rootCause}</p>
                     )}
                   </td>
+
+                  <td className="px-3 py-1.5">
+                    {row.locked ? (
+                      canAdmin && (
+                        <Button
+                          type="button" variant="ghost" size="sm" className="h-7 gap-1 px-2 text-2xs text-violet"
+                          loading={lockBusy === row.month} onClick={() => handleUnlock(row)}
+                        >
+                          <LockOpen className="h-3 w-3" /> ปลดล็อก
+                        </Button>
+                      )
+                    ) : (
+                      canWrite && row.effective && row.status !== "future" && (
+                        <Button
+                          type="button" variant="ghost" size="sm" className="h-7 gap-1 px-2 text-2xs"
+                          loading={lockBusy === row.month} onClick={() => handleLock(row)}
+                        >
+                          <Lock className="h-3 w-3" /> ล็อก
+                        </Button>
+                      )
+                    )}
+                  </td>
                 </tr>
               );
             })}
@@ -284,6 +352,7 @@ export function KpiEntryTable({
                 </td>
               ))}
               <td className="px-3 py-2 text-right tabular-nums">{formatKpiValue(summary.value, unit)}</td>
+              <td className="px-3 py-2" />
               <td className="px-3 py-2" />
               <td className="px-3 py-2" />
             </tr>
@@ -311,6 +380,8 @@ export function KpiEntryTable({
           onClose={() => setOpenNote(null)}
         />
       )}
+      {confirmDialog}
+      {promptDialog}
     </div>
   );
 }

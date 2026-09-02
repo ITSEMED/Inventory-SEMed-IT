@@ -13,6 +13,24 @@ import type { KpiCadence } from "@/lib/kpi/definitions";
  * ใบเดียวใช้ได้ทุก KPI — ไม่มีแม่แบบต่อข้อ เพราะกระดาษของทุก KPI หน้าตาเดียวกันเป๊ะ
  * คืน null ถ้ายังไม่ได้อัปโหลด/วางตำแหน่งช่องไว้ ให้ผู้เรียก fallback ไปใช้ Excel export แทน
  */
+/**
+ * เก็บสำเนา PDF ทุกครั้งที่พิมพ์ — ไม่ทับของเดิม (พิมพ์ซ้ำหลังแก้ตัวเลข = คนละฉบับ ต้องดูย้อนหลังได้ว่า
+ * ฉบับที่ส่ง QMR ไปตอนนั้นหน้าตาเป็นยังไง) ล้มเหลวเงียบๆ ได้ — การเก็บสำเนาไม่ควรทำให้พิมพ์ไม่ได้เลย
+ */
+export async function archiveKpiPrintPdf(metricKey: string, year: number, bytes: Uint8Array, printedByEmail: string | null): Promise<void> {
+  try {
+    const metric = await prisma.kpiMetric.findUnique({ where: { key: metricKey }, select: { id: true } });
+    if (!metric) return;
+    const admin = createAdminClient();
+    const path = `kpi-print-archives/${metricKey}/${year}/${Date.now()}.pdf`;
+    const { error } = await admin.storage.from(MEDIA_BUCKET).upload(path, Buffer.from(bytes), { contentType: "application/pdf" });
+    if (error) return;
+    await prisma.kpiPrintArchive.create({ data: { metricId: metric.id, periodYear: year, filePath: path, printedByEmail } });
+  } catch {
+    // เก็บสำเนาไม่สำเร็จ — ไม่ throw กัน route ที่เรียกใช้ตอบ error ทั้งที่พิมพ์ได้จริง
+  }
+}
+
 export async function renderKpiFormOverlay(metricKey: string, year: number): Promise<Uint8Array | null> {
   const template = await prisma.kpiFormTemplate.findFirst({ include: { fields: true } });
   if (!template || template.fields.length === 0) return null;

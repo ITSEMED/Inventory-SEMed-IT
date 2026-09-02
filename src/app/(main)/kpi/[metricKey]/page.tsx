@@ -1,11 +1,13 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { Printer } from "lucide-react";
+import { Printer, FileDown } from "lucide-react";
 import { PageShell } from "@/components/layout/page-shell";
 import { BackLink } from "@/components/ui/back-link";
 import { SectionCard } from "@/components/ui/section-card";
 import { requireAuth, hasCap } from "@/lib/actions/_session";
 import { prisma } from "@/lib/prisma";
+import { getSignedUrls } from "@/lib/media";
+import { formatDateTime } from "@/lib/utils";
 import { loadKpiYear, listKpiYears } from "@/lib/kpi/load";
 import { findAutoSource } from "@/lib/kpi/definitions";
 import { KpiEntryTable, type PeriodRow } from "./kpi-entry-table";
@@ -40,6 +42,14 @@ export default async function KpiMetricPage({
   if (!entry) notFound();
 
   const { metric, periods, summary } = entry;
+
+  // ประวัติการพิมพ์ PDF ของปีนี้ — สำเนาทุกครั้งที่กดพิมพ์ (archiveKpiPrintPdf ใน overlay-pdf route)
+  const printArchives = await prisma.kpiPrintArchive.findMany({
+    where: { metricId: metric.id, periodYear: year },
+    orderBy: { printedAt: "desc" },
+    take: 20,
+  });
+  const archiveUrls = await getSignedUrls(printArchives.map((a) => a.filePath));
   const source = findAutoSource(metric.autoSourceKey);
 
   const rows: PeriodRow[] = periods.map((p) => ({
@@ -135,8 +145,33 @@ export default async function KpiMetricPage({
           rows={rows}
           summary={summary}
           canWrite={canWrite}
+          canAdmin={canAdmin}
         />
       </SectionCard>
+
+      {printArchives.length > 0 && (
+        <SectionCard title="ประวัติการพิมพ์ PDF">
+          <ul className="divide-y divide-border text-xs">
+            {printArchives.map((a) => {
+              const url = archiveUrls[a.filePath];
+              return (
+                <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 py-1.5">
+                  <span className="text-muted-foreground">
+                    {formatDateTime(a.printedAt)} {a.printedByEmail ? `· ${a.printedByEmail}` : ""}
+                  </span>
+                  {url ? (
+                    <a href={url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-primary hover:underline">
+                      <FileDown className="h-3.5 w-3.5" /> เปิดไฟล์
+                    </a>
+                  ) : (
+                    <span className="text-muted-foreground/50">ไฟล์ไม่พร้อมใช้งาน</span>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </SectionCard>
+      )}
     </PageShell>
   );
 }
