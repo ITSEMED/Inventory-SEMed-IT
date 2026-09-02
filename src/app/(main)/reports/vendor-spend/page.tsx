@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { PageShell } from "@/components/layout/page-shell";
 import { BackLink } from "@/components/ui/back-link";
 import { resolveRange } from "@/lib/report-range";
+import { getOperator } from "@/lib/actions/_session";
 import { VendorSpendReport, type OverviewRow, type ItemRow } from "./vendor-spend-report";
 
 export const dynamic = "force-dynamic";
@@ -24,7 +25,7 @@ export default async function VendorSpendReportPage({
   const range = resolveRange({ ...sp, period: sp.period ?? "year" });
   const vendorId = sp.vendor ? Number(sp.vendor) : null;
 
-  const [assets, stockTxns, vendors, selectedVendor] = await Promise.all([
+  const [assets, stockTxns, vendors, selectedVendor, operator] = await Promise.all([
     prisma.asset.findMany({
       where: {
         vendorId: vendorId != null ? vendorId : { not: null },
@@ -52,6 +53,7 @@ export default async function VendorSpendReportPage({
     }),
     prisma.vendor.findMany({ where: { status: "active" }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
     vendorId != null ? prisma.vendor.findUnique({ where: { id: vendorId }, select: { id: true, name: true } }) : Promise.resolve(null),
+    getOperator(),
   ]);
 
   // แถวรายชิ้นรวมสองแหล่ง — asset นับ 1 ชิ้นต่อแถวเสมอ (ครุภัณฑ์ทะเบียนเดี่ยว) ส่วนคลังมี quantity จริง
@@ -113,6 +115,7 @@ export default async function VendorSpendReportPage({
         from={sp.from}
         to={sp.to}
         rangeLabel={range.label}
+        preparedBy={operator.name ? { name: operator.name, jobTitle: operator.jobTitle } : undefined}
       />
     </PageShell>
   );

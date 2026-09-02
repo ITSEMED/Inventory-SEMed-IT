@@ -23,7 +23,7 @@ const KIND_LABEL: Record<ItemRow["kind"], string> = { asset: "ครุภัณ
 const KIND_TONE: Record<ItemRow["kind"], string> = { asset: "bg-primary/10 text-primary", stock: "bg-warm/10 text-warm" };
 
 export function VendorSpendReport({
-  vendors, selectedVendorId, selectedVendorName, overviewRows, itemRows, period, from, to, rangeLabel,
+  vendors, selectedVendorId, selectedVendorName, overviewRows, itemRows, period, from, to, rangeLabel, preparedBy,
 }: {
   vendors: { id: number; name: string }[];
   selectedVendorId: number | null;
@@ -31,6 +31,7 @@ export function VendorSpendReport({
   overviewRows: OverviewRow[];
   itemRows: ItemRow[];
   period: string; from?: string; to?: string; rangeLabel: string;
+  preparedBy?: { name: string; jobTitle?: string | null };
 }) {
   const router = useRouter();
   const basePath = "/reports/vendor-spend";
@@ -74,6 +75,7 @@ export function VendorSpendReport({
       ],
       logo: true,
       appendix: true,
+      preparedBy,
       table: {
         heading: `ค่าใช้จ่ายแยกตามร้านค้า (${overviewRows.length})`,
         columns: pdfCols,
@@ -186,6 +188,7 @@ export function VendorSpendReport({
     ],
     logo: true,
     appendix: true,
+    preparedBy,
     table: {
       heading: `รายการซื้อจาก ${selectedVendorName ?? ""} (${exportRows.length})`,
       columns: pdfCols,
