@@ -446,7 +446,7 @@ export async function searchAll(query: string): Promise<SearchHit[]> {
   const like = { contains: q, mode: "insensitive" as const };
   const TAKE = 8;
 
-  const [assets, components, tickets, requests, procurements, loans, employees, articles, contracts, accessRequests] = await Promise.all([
+  const [assets, components, tickets, requests, procurements, loans, employees, articles, contracts, accessRequests, incidents, kpiMetrics] = await Promise.all([
     prisma.asset.findMany({
       where: {
         OR: [
@@ -465,12 +465,12 @@ export async function searchAll(query: string): Promise<SearchHit[]> {
     }),
     prisma.repairTicket.findMany({
       where: { deletedAt: null, OR: [{ ticketNo: like }, { symptom: like }, { vendorName: like }, { asset: { assetId: like } }] },
-      select: { id: true, ticketNo: true, symptom: true, createdAt: true, asset: { select: { assetId: true, deviceName: true } } },
+      select: { id: true, ticketNo: true, symptom: true, vendorName: true, createdAt: true, asset: { select: { assetId: true, deviceName: true } } },
       take: TAKE,
     }),
     prisma.repairRequest.findMany({
       where: { deletedAt: null, OR: [{ requestNo: like }, { reporterName: like }, { description: like }, { location: like }] },
-      select: { id: true, requestNo: true, reporterName: true, location: true, createdAt: true },
+      select: { id: true, requestNo: true, reporterName: true, description: true, location: true, createdAt: true },
       take: TAKE,
     }),
     prisma.procurementRequest.findMany({
@@ -480,7 +480,7 @@ export async function searchAll(query: string): Promise<SearchHit[]> {
     }),
     prisma.assetLoan.findMany({
       where: { OR: [{ loanNo: like }, { borrowerName: like }, { borrowerSurname: like }, { purpose: like }] },
-      select: { loanNo: true, borrowerName: true, borrowerSurname: true, createdAt: true, asset: { select: { assetId: true } } },
+      select: { loanNo: true, borrowerName: true, borrowerSurname: true, purpose: true, createdAt: true, asset: { select: { assetId: true } } },
       take: TAKE,
     }),
     prisma.employee.findMany({
@@ -488,7 +488,7 @@ export async function searchAll(query: string): Promise<SearchHit[]> {
         deletedAt: null,
         OR: [{ fullName: like }, { nickname: like }, { email: like }, { employeeCode: like }, { phone: like }],
       },
-      select: { id: true, fullName: true, nickname: true, jobTitle: true, employeeCode: true, email: true, department: { select: { name: true } } },
+      select: { id: true, fullName: true, nickname: true, jobTitle: true, employeeCode: true, email: true, phone: true, department: { select: { name: true } } },
       take: TAKE,
     }),
     prisma.kbArticle.findMany({
@@ -498,12 +498,22 @@ export async function searchAll(query: string): Promise<SearchHit[]> {
     }),
     prisma.contract.findMany({
       where: { deletedAt: null, OR: [{ contractNo: like }, { title: like }, { vendorName: like }] },
-      select: { id: true, contractNo: true, title: true, createdAt: true, vendorId: true },
+      select: { id: true, contractNo: true, title: true, vendorName: true, createdAt: true, vendorId: true },
       take: TAKE,
     }),
     prisma.accessRequest.findMany({
       where: { deletedAt: null, OR: [{ requestNo: like }, { firstName: like }, { lastName: like }, { employeeCode: like }] },
-      select: { id: true, requestNo: true, kind: true, firstName: true, lastName: true, createdAt: true },
+      select: { id: true, requestNo: true, kind: true, firstName: true, lastName: true, employeeCode: true, createdAt: true },
+      take: TAKE,
+    }),
+    prisma.systemIncident.findMany({
+      where: { deletedAt: null, OR: [{ title: like }, { cause: like }] },
+      select: { id: true, category: true, title: true, detectedAt: true, cause: true },
+      take: TAKE,
+    }),
+    prisma.kpiMetric.findMany({
+      where: { deletedAt: null, OR: [{ name: like }, { key: like }, { indicator: like }] },
+      select: { key: true, name: true, role: true, cadence: true, indicator: true },
       take: TAKE,
     }),
   ]);
@@ -531,7 +541,7 @@ export async function searchAll(query: string): Promise<SearchHit[]> {
       href: `/repairs/${t.ticketNo}`,
       title: t.ticketNo,
       sub: [t.asset?.assetId, t.asset?.deviceName, t.symptom].filter(Boolean).join(" · "),
-      score: scoreHit(q, [t.ticketNo, t.symptom, t.asset?.assetId]),
+      score: scoreHit(q, [t.ticketNo, t.symptom, t.vendorName, t.asset?.assetId]),
       recency: t.createdAt.getTime(),
     })),
     ...requests.map((r) => ({
@@ -539,7 +549,7 @@ export async function searchAll(query: string): Promise<SearchHit[]> {
       href: `/repairs/requests/${r.id}`,
       title: r.requestNo,
       sub: [r.reporterName, r.location].filter(Boolean).join(" · "),
-      score: scoreHit(q, [r.requestNo, r.reporterName, r.location]),
+      score: scoreHit(q, [r.requestNo, r.reporterName, r.description, r.location]),
       recency: r.createdAt.getTime(),
     })),
     ...procurements.map((r) => ({
@@ -555,7 +565,7 @@ export async function searchAll(query: string): Promise<SearchHit[]> {
       href: `/loans/${l.loanNo}`,
       title: l.loanNo,
       sub: [[l.borrowerName, l.borrowerSurname].filter(Boolean).join(" "), l.asset?.assetId].filter(Boolean).join(" · "),
-      score: scoreHit(q, [l.loanNo, l.borrowerName, l.borrowerSurname]),
+      score: scoreHit(q, [l.loanNo, l.borrowerName, l.borrowerSurname, l.purpose]),
       recency: l.createdAt.getTime(),
     })),
     ...employees.map((e) => ({
@@ -564,7 +574,7 @@ export async function searchAll(query: string): Promise<SearchHit[]> {
       href: `/settings?tab=employees&q=${encodeURIComponent(e.fullName)}`,
       title: e.fullName,
       sub: [e.nickname, e.jobTitle, e.department?.name].filter(Boolean).join(" · "),
-      score: scoreHit(q, [e.fullName, e.nickname, e.email, e.employeeCode]),
+      score: scoreHit(q, [e.fullName, e.nickname, e.email, e.employeeCode, e.phone]),
       recency: 0,
     })),
     ...articles.map((a) => ({
@@ -583,7 +593,7 @@ export async function searchAll(query: string): Promise<SearchHit[]> {
       href: c.vendorId != null ? `/vendors/${c.vendorId}` : "/vendors",
       title: c.contractNo,
       sub: c.title,
-      score: scoreHit(q, [c.contractNo, c.title]),
+      score: scoreHit(q, [c.contractNo, c.title, c.vendorName]),
       recency: c.createdAt.getTime(),
     })),
     ...accessRequests.map((r) => ({
@@ -591,8 +601,27 @@ export async function searchAll(query: string): Promise<SearchHit[]> {
       href: `/access-requests/${r.id}`,
       title: r.requestNo,
       sub: [accessRequestKindLabel(r.kind), [r.firstName, r.lastName].filter(Boolean).join(" ")].filter(Boolean).join(" · "),
-      score: scoreHit(q, [r.requestNo, r.firstName, r.lastName]),
+      score: scoreHit(q, [r.requestNo, r.firstName, r.lastName, r.employeeCode]),
       recency: r.createdAt.getTime(),
+    })),
+    ...incidents.map((i) => ({
+      type: "incident" as const,
+      // ยังไม่มีหน้ารายเหตุขัดข้อง — พาไปหน้าทะเบียนทั้งหมด (แก้ไข/ดูรายละเอียดในตารางที่นั่น)
+      href: "/incidents",
+      title: i.title,
+      sub: [{ network: "Network", server: "Server", cloud: "Cloud" }[i.category], i.detectedAt.toLocaleDateString("th-TH")].filter(Boolean).join(" · "),
+      score: scoreHit(q, [i.title, i.cause]),
+      recency: i.detectedAt.getTime(),
+    })),
+    ...kpiMetrics.map((m) => ({
+      type: "kpi" as const,
+      href: `/kpi/${m.key}`,
+      title: m.name,
+      sub: { monthly: "รายเดือน", quarterly: "รายไตรมาส", yearly: "รายปี" }[m.cadence],
+      // ต้องรวม indicator ในการให้คะแนนด้วย ไม่งั้นแถวที่แมตช์ผ่าน OR ข้างบนเพราะ indicator ล้วน
+      // (ไม่ตรงทั้ง name/key เลย) จะได้คะแนน 0 แล้วโดน .filter(score > 0) กรองทิ้งเงียบๆ
+      score: scoreHit(q, [m.name, m.key, m.indicator]),
+      recency: 0,
     })),
   ].filter((h) => h.score > 0);
 

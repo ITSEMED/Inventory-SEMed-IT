@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef, useId } from "react";
 import { useRouter } from "next/navigation";
 import {
-  Search, Loader2, Laptop, Cpu, Wrench, Inbox, ShoppingCart, CalendarRange, User, BookOpen, FileText, KeyRound,
+  Search, Loader2, Laptop, Cpu, Wrench, Inbox, ShoppingCart, CalendarRange, User, BookOpen, FileText, KeyRound, Radio, Target,
 } from "lucide-react";
 import { searchAll } from "@/lib/actions/lookups";
 import { shouldJumpDirectly, EXACT_SCORE, type SearchHit, type SearchHitType } from "@/lib/search-score";
@@ -20,9 +20,11 @@ const TYPE_META: Record<SearchHitType, { label: string; icon: typeof Laptop }> =
   kb: { label: "คลังความรู้", icon: BookOpen },
   contract: { label: "สัญญา", icon: FileText },
   access_request: { label: "คำขอสิทธิ์ระบบ", icon: KeyRound },
+  incident: { label: "เหตุขัดข้องระบบ", icon: Radio },
+  kpi: { label: "ตัวชี้วัด KPI", icon: Target },
 };
 /** ลำดับกลุ่มในดรอปดาวน์ — เรียงตามความถี่ที่คนค้นจริงในระบบทะเบียนทรัพย์สิน */
-const TYPE_ORDER: SearchHitType[] = ["asset", "component", "repair", "request", "procurement", "loan", "access_request", "employee", "kb", "contract"];
+const TYPE_ORDER: SearchHitType[] = ["asset", "component", "repair", "request", "procurement", "loan", "access_request", "employee", "kb", "contract", "incident", "kpi"];
 
 /** ผลค้นหาที่จัดกลุ่มแล้ว พร้อมดัชนีต่อเนื่องสำหรับเดินด้วยลูกศร */
 function group(hits: SearchHit[]): { type: SearchHitType; items: { hit: SearchHit; index: number }[] }[] {

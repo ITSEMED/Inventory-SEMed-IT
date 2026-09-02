@@ -12,7 +12,8 @@ const CONTAINS_SCORE = 30;
 const ASSET_BONUS = 10;
 
 export type SearchHitType =
-  | "asset" | "component" | "repair" | "request" | "procurement" | "loan" | "employee" | "kb" | "contract" | "access_request";
+  | "asset" | "component" | "repair" | "request" | "procurement" | "loan" | "employee" | "kb" | "contract" | "access_request"
+  | "incident" | "kpi";
 
 export type SearchHit = {
   type: SearchHitType;
