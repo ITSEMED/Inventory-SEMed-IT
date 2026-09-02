@@ -945,15 +945,15 @@ Graph API จริงเลยสักครั้ง (ไม่มี credent
 
 ---
 
-## Handoff 2569-09-02 — ตรวจจับบัญชี M365 ที่ถูกลบทั้งบัญชี (Vanished Account Detection) — วางแผนเสร็จ ยังไม่ได้เขียนโค้ด
+## Handoff 2569-09-02 — ตรวจจับบัญชี M365 ที่ถูกลบทั้งบัญชี (Vanished Account Detection) — DONE
 
-> เขียนไว้ให้ session ใหม่ (เครื่องไหนก็ได้) อ่านแล้วรู้ทันทีว่างานนี้ทำถึงไหนแล้ว **สถานะ: ผ่าน
-> `/brainstorming` (ถาม-ตอบทีละคำถาม) + grill เพิ่มอีก 5 รอบ (skill `grilling`) จนได้แผนที่ยืนยันกับ
-> ผู้ใช้ครบทุกจุดแล้ว แต่ยังไม่ได้ลงมือเขียนโค้ดแม้แต่บรรทัดเดียว** แผนเต็มอยู่ที่
-> `C:\Users\IT\.claude\plans\agile-meandering-plum.md` (เป็น local plan file ของเครื่องนี้ ไม่ใช่ไฟล์
-> ในโปรเจกต์ — ถ้าเปลี่ยนเครื่องต้องขอแผนจาก session เดิมหรือให้ผู้ใช้เล่าซ้ำ) **ยังไม่ได้แตก branch ใหม่
-> ด้วย** — คำถามค้างอยู่ว่าจะทำบน `main` ตรงๆ หรือแตก `feature/m365-vanished-detection` (รอบก่อนหน้า
-> ทำ M365 บน feature branch เพราะงานใหญ่ รอบนี้เล็กกว่ามาก ยังไม่ได้ถามผู้ใช้ให้จบว่าจะเอาแบบไหน)
+> เขียนไว้ให้ session ใหม่ (เครื่องไหนก็ได้) อ่านแล้วรู้ทันทีว่างานนี้เสร็จแล้ว **สถานะ: ผ่าน
+> `/brainstorming` + grill 5 รอบ (skill `grilling`) จนได้แผนที่ยืนยันกับผู้ใช้ครบทุกจุด แล้ว implement
+> เสร็จตามแผนทั้ง 9 ไฟล์ (แผนเดิมนับ 10 แต่ `page.tsx` เป็น wrapper บาง ไม่ต้องแก้จริง) commit ตรงบน
+> `main` แล้ว (ผู้ใช้สั่ง "ทำบน main เลย" ไม่ต้องแตก branch) — `npx tsc --noEmit` สะอาด, `npm test`
+> 983/990 ผ่าน (7 ที่ fail เป็นของ session คู่ขนานอื่นทั้งหมด ไม่เกี่ยวกับรอบนี้ — KPI module/
+> asset-components/repairs dispatch) แผนเต็มยังอยู่ที่ `C:\Users\IT\.claude\plans\agile-meandering-plum.md`
+> ถ้าต้องย้อนดูเหตุผลการตัดสินใจแต่ละข้อ
 
 **ปัญหาที่แก้**: sync M365 ที่ทำเสร็จไปแล้ว (merge `b3174fa`) จับคู่แล้วเขียนเฉพาะคนที่**ยังอยู่**ใน
 Graph user list เท่านั้น (`matchEmployees()` ใน `src/lib/m365-plan.ts`) แต่พฤติกรรมจริงของผู้ใช้ตอน
@@ -990,16 +990,30 @@ Basic/Standard ทั้งที่ไม่มีจริง (ทำให้
 **ไม่มี migration ใหม่** — ใช้ฟิลด์ `Employee.m365Mail`/`m365Plan`/`isActive` ที่มีอยู่แล้ว + `AppSetting`
 key-value เดิม ไม่สร้างตาราง/คอลัมน์ใหม่
 
-**ค้างอยู่ก่อนเริ่มโค้ดจริง**:
-- ถามผู้ใช้ให้จบว่าจะทำบน `main` ตรงๆ หรือแตก branch (คำถามที่ถามไปตอนจบเทิร์นก่อน compact ยังไม่ได้
-  คำตอบ)
-- ยังไม่ได้เริ่ม implement เลยสักไฟล์ — ควรใช้ `subagent-driven-development` เหมือนงาน M365 หลักตัวก่อน
-  (ดู handoff "เชื่อม Microsoft 365 (Graph API)" ด้านบนในไฟล์นี้สำหรับบทเรียนเรื่อง final review ที่เจอ
-  บั๊ก Critical ตอน whole-branch review — งานรอบนี้เล็กกว่าแต่ยังมีจุดเสี่ยง (positional
-  destructuring ใน `alerts.ts`, สองจังหวะเขียนที่ต้องไม่ชนกัน) ที่ควรผ่าน review ก่อน merge เหมือนกัน
-- ทำงานพร้อมกับ session อื่นในเครื่องเดียวกันหลายตัว (KPI module, business hours, repairs dispatch —
-  ดู memory `concurrent-sessions-same-repo`) ตอนเริ่ม implement ต้องเช็ค `git status` ก่อนเสมอ ห้าม
-  `git add -A`/commit รวมไฟล์ของ session อื่นเข้ามาโดยไม่ตั้งใจ
+**คอมมิต**: `c759b48` บน `main` — เลือกเฉพาะ 9 ไฟล์ของรอบนี้ตอน `git add` (working tree ตอนนั้นมีของ
+session คู่ขนานหลายตัวปนอยู่ด้วยตามที่คาดไว้ — KPI module ทั้งโมดูล, business-hours, repairs
+dispatch/requests ฯลฯ — ไม่แตะเลย ปล่อยให้เจ้าของ commit เอง)
+
+**สิ่งที่ implement ไปตามแผนทุกจุด** (ไม่มีจุดที่เบี่ยงจากแผนที่ grill ไว้): `findVanishedAccounts()` +
+`M365_VANISHED_KEY` ใน `m365-plan.ts`, เทสต์ 6 ตัวใหม่ใน `m365-plan.test.ts` (รวม 22 ผ่านหมด),
+สองจังหวะแยกกันใน `runSync()`/`m365-sync.ts` (`AppSetting` เขียนทันที vs `m365Plan` เคลียร์รอ debounce
+ในก้อน `Promise.all` เดียวกับ `updates.map(...)` เดิม), `getM365VanishedAccounts()` re-filter
+`isActive` สดตอนอ่าน, alert หมวดใหม่ `m365VanishedAccount` (severity critical, redRule never) ครบ 4
+จุดตามแพทเทิร์นเดิม (`registry.ts`+`registry.test.ts` เลข `23→24`, `alerts.ts` ระวัง positional
+destructuring ต่อท้ายเป็นตัวสุดท้ายตามแผน, `alerts-board.tsx`, `alerts/page.tsx`), การ์ดที่ 3 สี
+`destructive` ใน `/settings/m365-sync`
+
+**ค้างอยู่ (ไม่ใช่บั๊ก เป็นเรื่องรอทดสอบจริง)**:
+- **ยังไม่เคยทดสอบกับ M365 tenant จริงเลย** เหมือนฟีเจอร์ M365 หลักตัวก่อน (ไม่มี credential ตอน
+  implement) — ก่อนเชื่อว่าใช้งานได้จริง ควรทำตาม checklist verification ในแผน
+  (`agile-meandering-plum.md` หัวข้อ Verification 7 ข้อ) โดยเฉพาะ: mock `listGraphUsers()` เช็คสอง
+  จังหวะแยกกันจริงไหม (การ์ด+`AppSetting`ขึ้นทันที แต่ `m365Plan` ยังไม่เปลี่ยนจนกว่าจะถึง debounce),
+  เช็คว่า `manualPlanOverride=true` ก็ยังโดนเคลียร์เหมือนกัน, เช็คว่าปิดใช้งานพนักงานผ่านหน้าโปรไฟล์ปกติ
+  แล้วหายจากทั้ง `/alerts` และ `/settings/m365-sync` ทันทีโดยไม่ต้องรอ sync รอบใหม่
+- ไม่ได้ผ่าน `subagent-driven-development`/whole-branch review เหมือนฟีเจอร์ M365 หลัก (งานเล็กกว่ามาก
+  ทำเองในเซสชันเดียว) — ถ้าจะเพิ่มความมั่นใจก่อนขึ้น production จริง ลอง `/code-review` ดูจุดเสี่ยงหลัก 2
+  จุดที่แผนเตือนไว้: positional destructuring ใน `alerts.ts`, และสองจังหวะเขียนใน `m365-sync.ts` ที่ต้อง
+  ไม่ชนกัน
 
 ---
 
