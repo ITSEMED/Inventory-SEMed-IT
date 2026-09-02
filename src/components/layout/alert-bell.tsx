@@ -1,15 +1,15 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
 import { Bell, ChevronRight, Inbox, Wrench, CalendarClock, CalendarRange, Clock, PackageX, ShieldAlert, ShieldOff, UserX, Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { AnimatedList } from "@/components/ui/animated-list";
 import { usePathname } from "next/navigation";
-import { getAlertPulse, getAlertSummary, type AlertGroup, type AlertTone } from "@/lib/actions/alerts";
+import { getAlertSummary, type AlertGroup, type AlertTone } from "@/lib/actions/alerts";
+import { useAlertPulse } from "@/components/layout/alert-pulse-provider";
 
-const POLL_MS = 60_000;
 const HOVER_DELAY = 120;
 
 const TONE: Record<AlertTone, { dot: string; text: string; ring: string }> = {
@@ -27,7 +27,9 @@ const ICON: Record<string, typeof Inbox> = {
 
 export function AlertBell() {
   const pathname = usePathname();
-  const [pulse, setPulse] = useState({ newRequests: 0, redCount: 0 });
+  // ชีพจรย้ายไป poll ที่ <AlertPulseProvider> ตัวเดียวแล้ว (2569-09-02) — เดิมกระดิ่ง poll เองที่นี่
+  // แต่พอเมนูข้างต้องใช้เลขเดียวกันทำจุดแดง การ poll สองที่จะยิง query ซ้ำเป็นสองเท่าและเลขไม่ตรงกัน
+  const pulse = useAlertPulse();
   const [groups, setGroups] = useState<AlertGroup[] | null>(null); // null = ยังไม่เคยโหลด
   const [loadingGroups, setLoadingGroups] = useState(false);
   const [open, setOpen] = useState(false);
@@ -36,32 +38,23 @@ export function AlertBell() {
   const hoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
 
-  // poll เบา — count 2 ตัว ไม่ใช่ getAlerts() 14 queries
-  const tick = useCallback(async () => {
-    try {
-      const p = await getAlertPulse();
-      setPulse(p);
-      // มีคำร้องใหม่เข้ามาระหว่างเปิดหน้าอยู่ → สั่น + toast (ไม่เตือนรอบแรก)
-      if (prevNew.current !== null && p.newRequests > prevNew.current) {
-        const diff = p.newRequests - prevNew.current;
-        setRing(true);
-        setTimeout(() => setRing(false), 2500);
-        toast.info(`มีคำร้องแจ้งปัญหาใหม่ ${diff} รายการ`, {
-          action: { label: "ดูคำร้อง", onClick: () => { window.location.href = "/repairs/requests"; } },
-        });
-        setGroups(null); // ข้อมูลใน popover เก่าแล้ว บังคับโหลดใหม่ตอนเปิดครั้งหน้า
-      }
-      prevNew.current = p.newRequests;
-    } catch { /* เงียบไว้ — กระดิ่งไม่ควรทำให้หน้าพัง */ }
-  }, []);
-
+  // มีคำร้องใหม่เข้ามาระหว่างเปิดหน้าอยู่ → สั่นกระดิ่ง + toast (ไม่เตือนรอบแรกที่โหลด)
+  // เดิม logic นี้อยู่ในตัว poll เอง ตอนนี้ poll ย้ายไป provider แล้ว จึงเฝ้าค่าที่ context ส่งมาแทน
   useEffect(() => {
-    tick();
-    const id = setInterval(() => { if (!document.hidden) tick(); }, POLL_MS);
-    const onVis = () => { if (!document.hidden) tick(); };
-    document.addEventListener("visibilitychange", onVis);
-    return () => { clearInterval(id); document.removeEventListener("visibilitychange", onVis); };
-  }, [tick]);
+    const n = pulse.newRequests;
+    if (prevNew.current !== null && n > prevNew.current) {
+      const diff = n - prevNew.current;
+      setRing(true);
+      const t = setTimeout(() => setRing(false), 2500);
+      toast.info(`มีคำร้องแจ้งปัญหาใหม่ ${diff} รายการ`, {
+        action: { label: "ดูคำร้อง", onClick: () => { window.location.href = "/repairs/requests"; } },
+      });
+      setGroups(null); // ข้อมูลใน popover เก่าแล้ว บังคับโหลดใหม่ตอนเปิดครั้งหน้า
+      prevNew.current = n;
+      return () => clearTimeout(t);
+    }
+    prevNew.current = n;
+  }, [pulse.newRequests]);
 
   // โหลดรายละเอียด 6 กลุ่มเฉพาะตอนผู้ใช้เปิด popover จริง ๆ
   useEffect(() => {

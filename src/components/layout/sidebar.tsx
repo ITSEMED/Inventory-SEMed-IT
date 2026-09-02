@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { ASSET_CATEGORY_ROUTES } from "@/lib/asset-category-routes";
 import type { UserRole } from "@prisma/client";
 import { ProfileMenu } from "@/components/layout/profile-menu";
+import { useAlertPulse } from "@/components/layout/alert-pulse-provider";
 import {
   LayoutDashboard, Cpu, Phone, Settings,
   Boxes, History, Wrench, HardHat, BarChart3, ClipboardCheck, BellRing, Menu, X,
@@ -146,8 +147,44 @@ function findActiveHref(pathname: string): string | null {
   return best;
 }
 
+/**
+ * href ของเมนูที่ต้องติดจุดแดงเมื่อมีคำร้องแจ้งปัญหาค้างอยู่ และชื่อกลุ่มที่เมนูนั้นสังกัด
+ * (ผู้ใช้ขอ 2569-09-02) — ประกาศเป็นค่าคงที่แทนการเช็ค label เพราะ label เปลี่ยนคำได้
+ * แต่ href เป็นสัญญากับ router ที่เปลี่ยนไม่ได้เงียบ ๆ
+ */
+const ALERT_DOT_HREF = "/repairs/requests";
+const ALERT_DOT_GROUP = "SERVICE DESK";
+
+/**
+ * จุดแดง "มีคำร้องค้างอยู่"
+ *
+ * ความหมาย = จำนวนคำร้องสถานะ `new` > 0 (ค่าเดียวกับที่กระดิ่งและเลขบน title แท็บใช้ ดู
+ * `getAlertPulse`) จึงหายเองเมื่อมีคนกดรับงานครบทุกใบ ไม่ใช่ "หายเมื่อเปิดดู" — ตั้งใจให้เป็น
+ * ตัวบอกว่ายังมีของค้างในคิว ไม่ใช่ตัวบอกว่ามีของเข้ามาใหม่ตั้งแต่ครั้งล่าสุดที่เปิด
+ *
+ * a11y: ตัวจุดเป็น aria-hidden เพราะสีอย่างเดียวสื่อความหมายกับคนที่แยกสีไม่ออกไม่ได้ (WCAG 1.4.1)
+ * — ข้อความจริงอยู่ใน <span className="sr-only"> ที่บอกจำนวนเป็นคำพูด และตัวลิงก์มี title กำกับด้วย
+ */
+function AlertDot({ count, className }: { count: number; className?: string }) {
+  if (count <= 0) return null;
+  return (
+    <>
+      <span
+        aria-hidden="true"
+        className={cn(
+          "h-2 w-2 shrink-0 rounded-full bg-destructive shadow-[0_0_8px_-1px_hsl(var(--destructive))]",
+          "motion-safe:animate-pulse",
+          className
+        )}
+      />
+      <span className="sr-only">{"มีคำร้องแจ้งปัญหารอดำเนินการ " + count + " รายการ"}</span>
+    </>
+  );
+}
+
 export function Sidebar({ role, email, name, jobTitle, photoUrl }: { role?: UserRole | null; email?: string | null; name?: string | null; jobTitle?: string | null; photoUrl?: string | null }) {
   const pathname = usePathname();
+  const { newRequests } = useAlertPulse();
   const [open, setOpen] = useState(false);
   useEffect(() => { setOpen(false); }, [pathname]); // close drawer on navigate
 
@@ -362,7 +399,13 @@ export function Sidebar({ role, email, name, jobTitle, photoUrl }: { role?: User
                 )}
               >
                 <span>{group.label}</span>
+                <span className="flex items-center gap-1.5">
+                  {/* โชว์เฉพาะตอนกลุ่มถูกพับ — ถ้ากางอยู่ จุดที่ตัวเมนูลูกก็เห็นแล้ว มี 2 จุดพร้อมกันรก */}
+                  {group.label === ALERT_DOT_GROUP && isCollapsed && (
+                    <AlertDot count={newRequests} />
+                  )}
                 <ChevronDown className={cn("h-3 w-3 shrink-0 transition-transform duration-200", isCollapsed && "-rotate-90")} />
+                </span>
               </button>
               {(rail || !isCollapsed) && group.items.map((item) => {
                 const active = item.href === activeHref;
@@ -393,11 +436,19 @@ export function Sidebar({ role, email, name, jobTitle, photoUrl }: { role?: User
                     )}>
                       <item.icon className="h-3.5 w-3.5" />
                     </span>
+                    {/* rail ซ่อนชื่อเมนู จุดแดงท้ายแถวจึงมองไม่เห็น — ย้ายไปเกาะมุมขวาบนของไอคอนแทน
+                        (absolute อยู่ใน .group ที่ relative อยู่แล้ว) */}
+                    {rail && item.href === ALERT_DOT_HREF && (
+                      <AlertDot count={newRequests} className="absolute right-3 top-1.5 hidden md:block" />
+                    )}
                     {/* md:sr-only ไม่ใช่ md:hidden — ดูเหตุผลที่ PINNED_TOP ด้านบน */}
                     {/* เดิมมีป้ายตัวเลขจำนวนอุปกรณ์ต่อหมวดตรงนี้ — เป็นเลข hard-code จาก CLAUDE.md ไม่ใช่
                         ยอดจริงจาก DB เอาออกพร้อมกับการยุบ 14 หมวดลงไปเป็นชิปบนหน้า (จำนวนจริงนับสด
                         อยู่ในหัวเรื่องของแต่ละหน้าอยู่แล้ว) */}
                     <span className={cn("flex-1 truncate font-medium tracking-tight", rail && "md:sr-only")}>{item.label}</span>
+                    {item.href === ALERT_DOT_HREF && (
+                      <AlertDot count={newRequests} className={cn("mr-1", rail && "md:hidden")} />
+                    )}
                   </Link>
                 );
               })}
@@ -486,7 +537,12 @@ export function Sidebar({ role, email, name, jobTitle, photoUrl }: { role?: User
               active ? "text-primary" : "text-muted-foreground"
             )}
           >
-            <item.icon className="h-5 w-5" aria-hidden="true" />
+            <span className="relative">
+              <item.icon className="h-5 w-5" aria-hidden="true" />
+              {item.href === ALERT_DOT_HREF && (
+                <AlertDot count={newRequests} className="absolute -right-1.5 -top-0.5" />
+              )}
+            </span>
             {item.label}
           </Link>
         );
