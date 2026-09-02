@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   parseSkuMapping, resolvePlanFromLicenses, graphUserEmail, matchEmployees,
-  findOrphanLicenses, nextUsernameCandidate, generateTempPassword, isMappingConfigured,
+  findOrphanLicenses, findVanishedAccounts, nextUsernameCandidate, generateTempPassword, isMappingConfigured,
   type SkuMapping, type GraphUserLike, type EmployeeLike,
 } from "./m365-plan";
 
@@ -14,7 +14,7 @@ const gUser = (over: Partial<GraphUserLike> = {}): GraphUserLike => ({
 });
 const emp = (over: Partial<EmployeeLike> = {}): EmployeeLike => ({
   id: 1, email: "somchai@semed.co.th", isActive: true, m365Plan: null,
-  m365PlanManualOverride: false, fullName: "สมชาย ใจดี", ...over,
+  m365PlanManualOverride: false, fullName: "สมชาย ใจดี", m365Mail: "somchai@semed.co.th", ...over,
 });
 
 test("parseSkuMapping: ค่าว่าง/พังต้องคืน object เปล่า ไม่ throw", () => {
@@ -82,6 +82,38 @@ test("findOrphanLicenses: พ้นสภาพแล้วแต่ยังถ
   ]);
   assert.equal(r.length, 1);
   assert.equal(r[0].employeeId, 1);
+});
+
+test("findVanishedAccounts: flag คนที่ active+เคย sync มาก่อน แต่ไม่อยู่ใน graphUsers ปัจจุบัน", () => {
+  const r = findVanishedAccounts([emp()], [gUser({ mail: "someoneelse@semed.co.th", userPrincipalName: "someoneelse@semed.co.th" })]);
+  assert.equal(r.length, 1);
+  assert.equal(r[0].employeeId, 1);
+  assert.equal(r[0].m365Mail, "somchai@semed.co.th");
+});
+
+test("findVanishedAccounts: ไม่ flag ถ้า m365Mail เป็น null (ไม่เคย sync มาก่อน)", () => {
+  const r = findVanishedAccounts([emp({ m365Mail: null })], []);
+  assert.equal(r.length, 0);
+});
+
+test("findVanishedAccounts: ไม่ flag ถ้า isActive=false อยู่แล้ว", () => {
+  const r = findVanishedAccounts([emp({ isActive: false })], []);
+  assert.equal(r.length, 0);
+});
+
+test("findVanishedAccounts: ไม่ flag ถ้าอีเมลยังอยู่ใน graphUsers (ไม่สนตัวพิมพ์ใหญ่เล็ก)", () => {
+  const r = findVanishedAccounts([emp({ m365Mail: "SomChai@Semed.co.th" })], [gUser()]);
+  assert.equal(r.length, 0);
+});
+
+test("findVanishedAccounts: graphUsers ที่ไม่มีอีเมลให้อ่านเลยต้องไม่ throw/false-match", () => {
+  const r = findVanishedAccounts([emp()], [gUser({ mail: null, userPrincipalName: "" })]);
+  assert.equal(r.length, 1);
+});
+
+test("findVanishedAccounts: flag คนที่ manualPlanOverride=true ด้วยเหมือนกัน (ไม่กรองทิ้งเหมือน matchEmployees)", () => {
+  const r = findVanishedAccounts([emp({ m365PlanManualOverride: true })], []);
+  assert.equal(r.length, 1);
 });
 
 test("isMappingConfigured: ว่างเปล่า หรือมีแต่ ignore → false (ห้าม sync เขียนทับใครเลย)", () => {

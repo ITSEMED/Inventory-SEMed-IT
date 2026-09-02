@@ -1,7 +1,7 @@
 import {
   ShieldAlert, ShieldOff, BatteryWarning, Signal, Boxes, PackageX, AppWindow,
   UserX, Wrench, Inbox, CalendarClock, Wifi, Cpu, FileText, Clock, CalendarRange, KeyRound,
-  WifiOff, ShieldX, History,
+  WifiOff, ShieldX, History, UserMinus,
 } from "lucide-react";
 import { isRedTier } from "@/lib/utils/alert-throttle";
 
@@ -51,7 +51,8 @@ export type AlertCategoryKey =
   | "ispContract" | "contractExpiring" | "lowStock" | "outOfStock" | "noOwner"
   | "overdueRepair" | "dueTodayRepair" | "pendingRequests" | "pmOverdue" | "pmDueToday" | "overdueLoan"
   | "pendingAccessRequests" | "agentOffline" | "agentEdrMissing" | "agentCriticalChange"
-  | "m365OrphanLicense";
+  | "m365OrphanLicense"
+  | "m365VanishedAccount";
 
 export type AlertCategoryMeta = {
   key: AlertCategoryKey;
@@ -112,6 +113,7 @@ export const ALERT_CATEGORIES: AlertCategoryMeta[] = [
   { key: "agentEdrMissing", title: "เครื่องไม่มี EDR", digestLabel: "🛡️ เครื่องไม่พบ EDR", icon: ShieldX, severity: "warning", empty: "ทุกเครื่องมี EDR", href: "/agent-computers/devices", surfaces: QUIET, kind: "state", entity: "agent_device", redRule: "never" },
   { key: "agentCriticalChange", title: "เครื่องมีการเปลี่ยนแปลงสำคัญ", digestLabel: "⚠️ Agent พบการเปลี่ยนแปลงสำคัญ", icon: History, severity: "critical", empty: "ไม่มีการเปลี่ยนแปลงสำคัญ", href: "/agent-computers/changes", surfaces: ALL, kind: "state", entity: "agent_device", redRule: "always" },
   { key: "m365OrphanLicense", title: "พ้นสภาพแล้วแต่ยังมี M365 license", digestLabel: "💸 M365 license ค้างพนักงานพ้นสภาพ", icon: UserX, severity: "warning", empty: "ไม่มี license ค้างพนักงานพ้นสภาพ", href: "/settings/m365-sync", surfaces: QUIET, kind: "state", entity: "employee", redRule: "never" },
+  { key: "m365VanishedAccount", title: "บัญชี M365 ถูกลบแล้วแต่ยังตั้งว่าใช้งานอยู่", digestLabel: "🗑️ บัญชี M365 หายไป พนักงานยังตั้ง active", icon: UserMinus, severity: "critical", empty: "ไม่มีบัญชี M365 ที่หายผิดปกติ", href: "/settings/m365-sync", surfaces: QUIET, kind: "state", entity: "employee", redRule: "never" },
 ];
 
 export const ALERT_CATEGORY_BY_KEY: Record<AlertCategoryKey, AlertCategoryMeta> =

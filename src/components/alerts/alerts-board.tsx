@@ -37,6 +37,7 @@ export type AlertsData = {
   agentEdrMissing: AlertItem[];
   agentCriticalChange: AlertItem[];
   m365OrphanLicense: AlertItem[];
+  m365VanishedAccount: AlertItem[];
   notInspected: number;
   suppressed: SuppressedAlert[];
 };

@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { toast } from "sonner";
-import { RefreshCw, AlertTriangle, UserX } from "lucide-react";
+import { RefreshCw, AlertTriangle, UserX, UserMinus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { SectionCard } from "@/components/ui/section-card";
@@ -159,6 +159,30 @@ export function M365SyncClient({ data }: { data: M365DashboardData }) {
                 <li key={o.employeeId} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-warm/30 bg-warm/10 px-3 py-1.5 text-xs">
                   <span className="text-foreground">{o.fullName}</span>
                   <span className="text-warm">{o.plan}</span>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </SectionCard>
+
+      <SectionCard
+        title={`บัญชี M365 ถูกลบแล้วแต่ยัง active ในระบบ (${data.vanished.length})`}
+        icon={<UserMinus className="h-4 w-4 text-destructive" aria-hidden="true" />}
+      >
+        {data.vanished.length === 0 ? (
+          <p className="text-xs text-muted-foreground">ไม่มีบัญชี M365 ที่หายผิดปกติ</p>
+        ) : (
+          <>
+            <p className="mb-2 text-2xs text-muted-foreground">
+              บัญชีนี้หายไปจากรายชื่อผู้ใช้ Microsoft 365 แล้ว (ถูกลบที่ admin center) แต่พนักงานยังตั้งว่า
+              &quot;ใช้งานอยู่&quot; ในระบบ — ไปปิดใช้งานพนักงานคนนี้ที่ทะเบียนพนักงาน
+            </p>
+            <ul className="space-y-1">
+              {data.vanished.map((v) => (
+                <li key={v.employeeId} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-1.5 text-xs">
+                  <span className="text-foreground">{v.fullName}</span>
+                  <span className="font-mono text-destructive">{v.m365Mail}</span>
                 </li>
               ))}
             </ul>

@@ -2,9 +2,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ALERT_CATEGORIES, ALERT_CATEGORY_BY_KEY, categoriesFor, countRedTier } from "./registry";
 
-test("registry: ครบ 23 หมวดและ key ไม่ซ้ำ", () => {
-  assert.equal(ALERT_CATEGORIES.length, 23);
-  assert.equal(new Set(ALERT_CATEGORIES.map((c) => c.key)).size, 23);
+test("registry: ครบ 24 หมวดและ key ไม่ซ้ำ", () => {
+  assert.equal(ALERT_CATEGORIES.length, 24);
+  assert.equal(new Set(ALERT_CATEGORIES.map((c) => c.key)).size, 24);
 });
 
 test("registry: ทุกหมวดมีข้อความครบ ไม่มีช่องว่างหลุด", () => {
@@ -18,11 +18,11 @@ test("registry: ทุกหมวดมีข้อความครบ ไม
 });
 
 test("registry: ทุกหมวดต้องอยู่บนกระดาน /alerts — กระดานคือที่รวมที่ครบที่สุด", () => {
-  assert.equal(categoriesFor("board").length, 23);
+  assert.equal(categoriesFor("board").length, 24);
 });
 
 test("registry: ทุกหมวดต้องเข้า digest — ไม่งั้นจะมีเรื่องที่ไม่มีใครรู้เลย", () => {
-  assert.equal(categoriesFor("digest").length, 23);
+  assert.equal(categoriesFor("digest").length, 24);
 });
 
 test("registry: countdown ทุกตัวต้อง throttle digest ส่วน state ต้องไม่ throttle", () => {
@@ -40,7 +40,7 @@ test("registry: countdown ต้องใช้ redRule byDays — ถ้า alw
 
 test("registry: กองงานสะสมไม่ขึ้นหน้าแรกและไม่บวกเลขแดง", () => {
   const chronic = ALERT_CATEGORIES.filter((c) => c.redRule === "never").map((c) => c.key);
-  assert.deepEqual(chronic.sort(), ["agentEdrMissing", "agentOffline", "lowStock", "m365OrphanLicense", "noOwner", "warrantyExpired"]);
+  assert.deepEqual(chronic.sort(), ["agentEdrMissing", "agentOffline", "lowStock", "m365OrphanLicense", "m365VanishedAccount", "noOwner", "warrantyExpired"]);
   for (const k of chronic) {
     assert.ok(!ALERT_CATEGORY_BY_KEY[k as keyof typeof ALERT_CATEGORY_BY_KEY].surfaces.includes("dashboard"), `${k} ไม่ควรอยู่หน้าแรก`);
   }

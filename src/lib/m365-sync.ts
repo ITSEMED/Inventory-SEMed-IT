@@ -1,8 +1,8 @@
 import "server-only";
 import { prisma } from "@/lib/prisma";
 import {
-  M365_SKU_MAPPING_KEY, M365_LAST_SYNC_KEY, parseSkuMapping,
-  matchEmployees, findOrphanLicenses, isMappingConfigured, type SkuMapping,
+  M365_SKU_MAPPING_KEY, M365_LAST_SYNC_KEY, M365_VANISHED_KEY, parseSkuMapping,
+  matchEmployees, findOrphanLicenses, findVanishedAccounts, isMappingConfigured, type SkuMapping,
 } from "@/lib/m365-plan";
 import { isGraphConfigured, listGraphUsers, listGraphSkus } from "@/lib/microsoft-graph";
 
@@ -58,12 +58,19 @@ async function runSync(opts: { writeIfDue: boolean; force: boolean }): Promise<{
     listGraphUsers(),
     prisma.employee.findMany({
       where: { deletedAt: null },
-      select: { id: true, email: true, isActive: true, m365Plan: true, m365PlanManualOverride: true, fullName: true },
+      select: { id: true, email: true, isActive: true, m365Plan: true, m365PlanManualOverride: true, fullName: true, m365Mail: true },
     }),
     readSetting(M365_LAST_SYNC_KEY),
   ]);
 
   const { updates, unmatched } = matchEmployees(employees, graphUsers, mapping);
+
+  // เช็ค+เขียนแจ้งเตือนทันทีทุกครั้งที่ดึง Graph สำเร็จ ไม่รอ debounce — graphUsers อยู่ในมือแล้ว
+  // นี่แค่ filter ในหน่วยความจำ + เขียน AppSetting แถวเดียว ไม่มีเหตุผลต้องรอรอบ sync
+  // (การเขียนแก้ Employee.m365Plan จริงแยกไปทำในบล็อกเขียนด้านล่าง ซึ่งรอ debounce เหมือนจุดเขียนอื่น)
+  const vanished = findVanishedAccounts(employees, graphUsers);
+  await writeSetting(M365_VANISHED_KEY, JSON.stringify(vanished.map((v) => v.employeeId)));
+
   const due = opts.force || !last || Date.now() - new Date(last).getTime() >= SYNC_DEBOUNCE_MS;
   if (!opts.writeIfDue || !due) return { updated: 0, skipped: true, unmatched };
 
@@ -77,15 +84,26 @@ async function runSync(opts: { writeIfDue: boolean; force: boolean }): Promise<{
   // เขียนทีละคนแทน updateMany เพราะค่าที่เขียนต่างกันรายคน — ข้อมูลระดับร้อยแถว ไม่ใช่คอขวด
   // แต่ละแถวมี data (plan/mail) ไม่เหมือนกัน updateMany ตัวเดียวส่ง payload ต่างกันต่อแถวไม่ได้
   // ใช้ Promise.all ยิง update พร้อมกันแทน for-loop แบบ sequential เพื่อลด latency ตอนถูกเรียก
-  // จาก request path จริง (ไม่ใช่แค่ cron background)
-  await Promise.all(
-    updates.map((u) =>
+  // จาก request path จริง (ไม่ใช่แค่ cron background) — รวม updates กับ vanished เป็นก้อนเดียวกัน
+  // (ไม่แยก Promise.all คนละก้อน) กันสองก้อนแข่งกันเขียนพร้อมกันโดยไม่จำเป็น
+  await Promise.all([
+    ...updates.map((u) =>
       prisma.employee.update({
         where: { id: u.employeeId },
         data: { m365Plan: u.plan, m365Mail: u.mail, m365LastSyncAt: now },
       })
-    )
-  );
+    ),
+    // เคลียร์ m365Plan ให้คนที่บัญชีหายไปแล้ว — เคลียร์แม้ manualPlanOverride=true (ต่างจาก updates
+    // ด้านบนที่ matchEmployees กรอง manualOverride ออกไปแล้วตั้งแต่ต้น) เพราะ "หายไปแล้วจริง" เป็น
+    // ข้อเท็จจริงที่ verified จาก Graph ไม่ใช่การเดา — ไม่แตะ m365Mail (เก็บไว้เป็นหลักฐาน+ใช้เช็คเงื่อนไข
+    // "เคย sync เจอมาก่อน" ของ findVanishedAccounts เอง)
+    ...vanished.map((v) =>
+      prisma.employee.update({
+        where: { id: v.employeeId },
+        data: { m365Plan: null, m365LastSyncAt: now },
+      })
+    ),
+  ]);
   await writeSetting(M365_LAST_SYNC_KEY, now.toISOString());
   return { updated: updates.length, skipped: false, unmatched };
 }
@@ -94,10 +112,31 @@ async function runSync(opts: { writeIfDue: boolean; force: boolean }): Promise<{
 export async function getM365OrphanLicenses(): Promise<{ employeeId: number; fullName: string; plan: string }[]> {
   const employees = await prisma.employee.findMany({
     where: { deletedAt: null, isActive: false, m365Plan: { in: ["basic", "standard"] } },
-    select: { id: true, email: true, isActive: true, m365Plan: true, m365PlanManualOverride: true, fullName: true },
+    select: { id: true, email: true, isActive: true, m365Plan: true, m365PlanManualOverride: true, fullName: true, m365Mail: true },
     orderBy: { fullName: "asc" },
   });
   return findOrphanLicenses(employees);
+}
+
+/**
+ * อ่านรายชื่อ "บัญชี M365 หายไปแล้ว" ที่บันทึกไว้ล่าสุด — re-filter isActive สดจาก DB ตอนอ่านเสมอ
+ * (ไม่ใช่แค่ตอนคำนวณ) เพื่อให้พอ IT ไปปิดใช้งานพนักงานคนนั้นผ่านหน้าโปรไฟล์ปกติแล้ว หลุดจากเตือนทันที
+ * โดยไม่ต้องรอ sync รอบใหม่มาเขียน AppSetting ทับ
+ */
+export async function getM365VanishedAccounts(): Promise<{ employeeId: number; fullName: string; m365Mail: string }[]> {
+  const raw = await readSetting(M365_VANISHED_KEY);
+  let ids: number[] = [];
+  try {
+    const parsed = JSON.parse(raw ?? "[]");
+    if (Array.isArray(parsed)) ids = parsed.filter((n): n is number => typeof n === "number");
+  } catch { /* ค่าเก่า/พัง — คืนลิสต์ว่าง ไม่ throw ทำหน้าพัง */ }
+  if (ids.length === 0) return [];
+  const employees = await prisma.employee.findMany({
+    where: { id: { in: ids }, deletedAt: null, isActive: true },
+    select: { id: true, fullName: true, m365Mail: true },
+    orderBy: { fullName: "asc" },
+  });
+  return employees.map((e) => ({ employeeId: e.id, fullName: e.fullName, m365Mail: e.m365Mail ?? "" }));
 }
 
 export type M365DashboardData = {
@@ -111,6 +150,7 @@ export type M365DashboardData = {
   syncError: string | null;
   unmatched: { mail: string; plan: string }[];
   orphans: { employeeId: number; fullName: string; plan: string }[];
+  vanished: { employeeId: number; fullName: string; m365Mail: string }[];
 };
 
 /**
@@ -120,7 +160,7 @@ export type M365DashboardData = {
 export async function loadM365Dashboard(): Promise<M365DashboardData> {
   const configured = isGraphConfigured();
   if (!configured) {
-    return { configured: false, lastSyncAt: null, mapping: {}, mappingConfigured: false, skus: [], skuError: null, syncError: null, unmatched: [], orphans: [] };
+    return { configured: false, lastSyncAt: null, mapping: {}, mappingConfigured: false, skus: [], skuError: null, syncError: null, unmatched: [], orphans: [], vanished: [] };
   }
 
   // sync ให้เองถ้าถึงรอบ แต่ลิสต์ unmatched คำนวณสดทุกครั้งไม่ว่าจะถึงรอบหรือไม่
@@ -132,15 +172,16 @@ export async function loadM365Dashboard(): Promise<M365DashboardData> {
     syncError = (e as Error).message;
   }
 
-  const [lastSyncAt, mapping, orphans] = await Promise.all([
+  const [lastSyncAt, mapping, orphans, vanished] = await Promise.all([
     readSetting(M365_LAST_SYNC_KEY),
     getM365SkuMapping(),
     getM365OrphanLicenses(),
+    getM365VanishedAccounts(),
   ]);
 
   let skus: M365DashboardData["skus"] = [];
   let skuError: string | null = null;
   try { skus = await listGraphSkus(); } catch (e) { skuError = (e as Error).message; }
 
-  return { configured: true, lastSyncAt, mapping, mappingConfigured: isMappingConfigured(mapping), skus, skuError, syncError, unmatched, orphans };
+  return { configured: true, lastSyncAt, mapping, mappingConfigured: isMappingConfigured(mapping), skus, skuError, syncError, unmatched, orphans, vanished };
 }

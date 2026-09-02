@@ -9,6 +9,8 @@ import { randomInt } from "node:crypto";
 export const M365_SKU_MAPPING_KEY = "m365_sku_mapping";
 /** key ใน AppSetting — เวลา sync ล่าสุดของทั้งระบบ (คนละอันกับ Employee.m365LastSyncAt รายคน) */
 export const M365_LAST_SYNC_KEY = "m365_last_sync_at";
+/** key ใน AppSetting — id พนักงานที่บัญชี M365 หายไปจาก Graph ทั้งที่เคย sync สำเร็จมาก่อน (isActive=true) */
+export const M365_VANISHED_KEY = "m365_vanished_employee_ids";
 
 export type M365PlanValue = "basic" | "standard" | "ignore";
 export type SkuMapping = Record<string, M365PlanValue>;
@@ -76,6 +78,7 @@ export type EmployeeLike = {
   m365Plan: string | null;
   m365PlanManualOverride: boolean;
   fullName: string;
+  m365Mail: string | null;
 };
 
 /**
@@ -123,6 +126,27 @@ export function findOrphanLicenses(
   return employees
     .filter((e) => !e.isActive && (e.m365Plan === "basic" || e.m365Plan === "standard"))
     .map((e) => ({ employeeId: e.id, fullName: e.fullName, plan: e.m365Plan as string }));
+}
+
+/**
+ * บัญชี M365 หายไปจาก Graph ทั้งที่เคย sync จับคู่ได้มาก่อน (m365Mail ไม่ว่าง) และยังตั้ง isActive=true
+ * อยู่ — เคสทั่วไปคือ IT ไปลบบัญชีตรงที่ M365 admin center ก่อน แล้วลืม/ยังไม่ได้มาปิดใช้งานในระบบนี้
+ * เกณฑ์: หายแค่ครั้งเดียวก็ flag ทันที ไม่มีบัฟเฟอร์รอ 2 ครั้งติด (ตัดสินใจแล้วว่ารับความเสี่ยง false-positive
+ * ชั่วคราวจาก Graph API แผลบเดียว ดีกว่าปล่อยให้ isActive ผิดค้างไว้นานขึ้น — และ listGraphUsers() throw
+ * ทันทีถ้าดึงไม่ครบทุกหน้า ไม่มีทางคืนรายชื่อครึ่งๆ กลางๆ มาให้ใช้ผิดพลาดได้)
+ * ตั้งใจไม่กรอง m365PlanManualOverride ออก (ต่างจาก matchEmployees) — "บัญชีหายไปแล้วจริง" เป็นข้อเท็จจริง
+ * ที่ verified จาก Graph แล้ว ไม่ใช่การเดาแบบ sync license ปกติ จึงเคลียร์ให้แม้ IT เคยพิมพ์ค่าเองไว้
+ */
+export function findVanishedAccounts(
+  employees: EmployeeLike[],
+  graphUsers: GraphUserLike[],
+): { employeeId: number; fullName: string; m365Mail: string }[] {
+  const graphEmails = new Set(
+    graphUsers.map(graphUserEmail).filter((e): e is string => e !== null),
+  );
+  return employees
+    .filter((e) => e.isActive && e.m365Mail && !graphEmails.has(e.m365Mail.trim().toLowerCase()))
+    .map((e) => ({ employeeId: e.id, fullName: e.fullName, m365Mail: e.m365Mail as string }));
 }
 
 /** ชื่อผู้ใช้ที่จะลองครั้งถัดไปเมื่อชนกับคนที่มีอยู่แล้ว — ต่อเลขก่อน @ ไม่ใช่ท้ายสุด */

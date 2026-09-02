@@ -11,7 +11,7 @@ import { OPEN_TICKET_WHERE } from "@/lib/repair-status";
 import { CONTRACT_EXPIRY_WINDOW_DAYS } from "@/lib/utils/alert-throttle";
 import { accessRequestKindLabel } from "@/lib/access-request-flow";
 import { getStaleOfflineDevices, getEdrMissingDevices, getRecentCriticalChanges, STALE_OFFLINE_DAYS } from "@/lib/agent-computers-query";
-import { getM365OrphanLicenses } from "@/lib/m365-sync";
+import { getM365OrphanLicenses, getM365VanishedAccounts } from "@/lib/m365-sync";
 
 export type AlertItem = {
   assetId?: string; name: string; sub: string; href: string; days?: number | null;
@@ -63,6 +63,7 @@ export type Alerts = {
   agentEdrMissing: AlertItem[]; // เครื่องที่ไม่พบ EDR
   agentCriticalChange: AlertItem[]; // การเปลี่ยนแปลงระดับ critical ใน 24 ชม.ล่าสุด
   m365OrphanLicense: AlertItem[]; // พนักงานพ้นสภาพแต่ยังถือ M365 license (เสียค่า seat เปล่า)
+  m365VanishedAccount: AlertItem[]; // บัญชี M365 ถูกลบทั้งบัญชีแล้ว แต่พนักงานยังตั้ง active ในระบบ
   notInspected: number;       // ยังไม่ตรวจ PM ปีปัจจุบัน (นับ)
   urgentCount: number;        // สำหรับกระดิ่ง (≤30 วัน + ของหมด)
   suppressed: SuppressedAlert[]; // ที่ถูกรับทราบ/พักไว้ (ถูกตัดออกจาก 17 หมวดข้างบนแล้ว)
@@ -135,7 +136,7 @@ export async function getAlerts(): Promise<Alerts> {
   const todayEnd = new Date(); todayEnd.setHours(23, 59, 59, 999);
   const in60 = new Date(Date.now() + CONTRACT_EXPIRY_WINDOW_DAYS * 86400000);
 
-  const [warrantyRows, warrantyExpiredRows, upsRows, simRows, netSimRows, softwareRows, stockRows, noOwnerRows, overdueRepairRows, dueTodayRepairRows, pendingRequestRows, pmOverdueRows, pmDueTodayRows, ispRows, componentWarrantyRows, contractRows, activeCount, inspectedCount, overdueLoanRows, softwareRegisterRows, pendingAccessRequestRows, agentOfflineRows, agentEdrMissingRows, agentCriticalChangeRows, m365OrphanRows] = await Promise.all([
+  const [warrantyRows, warrantyExpiredRows, upsRows, simRows, netSimRows, softwareRows, stockRows, noOwnerRows, overdueRepairRows, dueTodayRepairRows, pendingRequestRows, pmOverdueRows, pmDueTodayRows, ispRows, componentWarrantyRows, contractRows, activeCount, inspectedCount, overdueLoanRows, softwareRegisterRows, pendingAccessRequestRows, agentOfflineRows, agentEdrMissingRows, agentCriticalChangeRows, m365OrphanRows, m365VanishedRows] = await Promise.all([
     prisma.asset.findMany({
       where: { warrantyEnd: { gte: now, lte: in90 }, status: { in: ["active", "spare"] } },
       include: { category: { select: { nameTh: true } } },
@@ -259,6 +260,7 @@ export async function getAlerts(): Promise<Alerts> {
     getEdrMissingDevices(),
     getRecentCriticalChanges(),
     getM365OrphanLicenses(),
+    getM365VanishedAccounts(),
   ]);
 
   const warranty: AlertItem[] = warrantyRows.map((a) => ({
@@ -403,13 +405,18 @@ export async function getAlerts(): Promise<Alerts> {
     name: o.fullName, sub: `ยังถือ Microsoft 365 ${o.plan} อยู่ทั้งที่พ้นสภาพแล้ว`,
     href: "/settings/m365-sync", days: null,
   }));
+  const m365VanishedAccount: AlertItem[] = m365VanishedRows.map((v) => ({
+    entityId: v.employeeId, conditionParts: v.m365Mail,
+    name: v.fullName, sub: `บัญชี M365 (${v.m365Mail}) ถูกลบไปแล้ว แต่พนักงานยังตั้งว่าใช้งานอยู่ในระบบ`,
+    href: "/settings/m365-sync", days: null,
+  }));
 
   // ตัดรายการที่ถูกรับทราบ/พักไว้ออกก่อนนับและก่อนส่งต่อทุก surface
   const { visible, suppressed } = await applyAcks({
     warranty, warrantyExpired, upsBattery, sim, software, softwareRegister, componentWarranty,
     ispContract, contractExpiring, lowStock, outOfStock, noOwner,
     overdueRepair, dueTodayRepair, pendingRequests, pendingAccessRequests, pmOverdue, pmDueToday, overdueLoan,
-    agentOffline, agentEdrMissing, agentCriticalChange, m365OrphanLicense,
+    agentOffline, agentEdrMissing, agentCriticalChange, m365OrphanLicense, m365VanishedAccount,
   }, now);
 
   // เลขแดงบนกระดิ่ง = "ต้องลงมือวันนี้" เท่านั้น — กฎว่าหมวดไหนนับ/ไม่นับอยู่ที่ registry ที่เดียว
