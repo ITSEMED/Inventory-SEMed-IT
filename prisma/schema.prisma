@@ -3832,6 +3832,12 @@ model KpiMetric {
   /// null = KPI แบบกรอกมือ — **เพิ่มสูตรใหม่จากหน้าเว็บไม่ได้ ต้องเพิ่มในโค้ดก่อน** (ข้อจำกัดที่ตกลงกันแล้ว)
   autoSourceKey String? @map("auto_source_key") @db.VarChar(60)
 
+  /// เกณฑ์ "ทันเวลา" ของ M1 (onboarding_ontime) เป็นวันทำการ — null = ค่าเริ่มต้น 1 วันทำการ
+  /// แก้ได้เองผ่านหน้า /kpi/[metricKey] (kpi:admin) โดยไม่ต้องแก้โค้ด — ผู้ใช้ขอ 2569-09-02 เพราะ
+  /// ผู้บริหารบางรายอาจไม่ว่างอนุมัติภายใน 1 วันทำการเสมอไป ไม่เกี่ยวกับ autoSourceKey อื่นเลย
+  /// (M2 ใช้ slaHours จาก getTicketConfig() อยู่แล้ว, M3 ใช้ targetValue ตรงๆ)
+  onboardingWindowDays Int? @map("onboarding_window_days")
+
   // ── บล็อกลงชื่อบนฟอร์ม ──
   verifierName  String? @map("verifier_name") @db.VarChar(120)
   approverName  String? @map("approver_name") @db.VarChar(120)

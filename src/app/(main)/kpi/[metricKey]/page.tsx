@@ -8,6 +8,7 @@ import { loadKpiYear, listKpiYears } from "@/lib/kpi/load";
 import { findAutoSource } from "@/lib/kpi/definitions";
 import { KpiEntryTable, type PeriodRow } from "./kpi-entry-table";
 import { KpiExportButtons } from "./export-buttons";
+import { OnboardingWindowEditor } from "./onboarding-window-editor";
 
 export const dynamic = "force-dynamic";
 
@@ -26,9 +27,10 @@ export default async function KpiMetricPage({
   const years = await listKpiYears();
   const year = Number(sp.year) || years[0];
 
-  const [data, canWrite] = await Promise.all([
+  const [data, canWrite, canAdmin] = await Promise.all([
     loadKpiYear(year, { metricKey }),
     hasCap("kpi:write"),
+    hasCap("kpi:admin"),
   ]);
   const entry = data.metrics[0];
   if (!entry) notFound();
@@ -80,9 +82,17 @@ export default async function KpiMetricPage({
           <Fact label="ผู้อนุมัติ" value={[metric.approverName, metric.approverTitle].filter(Boolean).join(" · ") || null} />
         </dl>
         {source && (
-          <p className="mt-3 rounded-md border border-border bg-muted/40 p-3 text-xs text-muted-foreground">
-            <span className="font-semibold text-foreground">🤖 ระบบคำนวณให้อัตโนมัติ</span> — {source.description}
-          </p>
+          <div className="mt-3 rounded-md border border-border bg-muted/40 p-3 text-xs text-muted-foreground">
+            <p><span className="font-semibold text-foreground">🤖 ระบบคำนวณให้อัตโนมัติ</span> — {source.description}</p>
+            {/* เกณฑ์วันทำการของ M1 hardcode ไว้ในโค้ดมาก่อน ผู้ใช้ขอให้แก้เองได้ (2569-09-02) —
+                เฉพาะ onboarding_ontime เท่านั้นที่มีเกณฑ์นี้ (M2 ใช้ SLA จาก /settings/ticket-system,
+                M3 ใช้ targetValue ของ KPI ข้อนั้นตรงๆ อยู่แล้ว ไม่ต้องมีตัวแก้แยก) */}
+            {source.key === "onboarding_ontime" && (
+              canAdmin
+                ? <OnboardingWindowEditor metricId={metric.id} currentDays={metric.onboardingWindowDays} />
+                : <p className="mt-2 text-2xs">เกณฑ์ทันเวลาปัจจุบัน: {metric.onboardingWindowDays ?? 1} วันทำการ (แก้ได้เฉพาะแอดมิน)</p>
+            )}
+          </div>
         )}
       </SectionCard>
 

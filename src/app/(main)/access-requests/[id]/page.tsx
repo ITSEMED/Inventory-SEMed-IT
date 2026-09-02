@@ -86,12 +86,17 @@ export default async function AccessRequestDetailPage({ params }: { params: Prom
   const employeeNameById = new Map(approverEmployees.map((e) => [e.id, e.fullName]));
   const appUserNameById = new Map(approverAppUsers.map((u) => [u.id, u.fullName ?? u.email]));
 
-  // ป้าย KPI M1 (เปิดสิทธิ์พนักงานใหม่ทันภายใน 1 วันทำการ) — คำนวณเองที่นี่เพื่อไม่ต้องดึง
+  // ป้าย KPI M1 (เปิดสิทธิ์พนักงานใหม่ทันภายในเกณฑ์วันทำการ) — คำนวณเองที่นี่เพื่อไม่ต้องดึง
   // BusinessHoursProvider เข้ามาที่ client view แค่สำหรับบรรทัดเดียว ตรรกะเดียวกับ kpi/load.ts
-  // (computeOnboardingOntime) แต่ตัดมาเฉพาะใบนี้ใบเดียว
+  // (computeOnboardingOntime) แต่ตัดมาเฉพาะใบนี้ใบเดียว — เกณฑ์วันทำการอ่านจาก KpiMetric.onboardingWindowDays
+  // ตัวเดียวกับที่ /kpi/onboarding_ontime ใช้ (แก้ที่นั่นมีผลกับป้ายนี้ทันที ไม่ hardcode ซ้ำ)
   let m1: { approvedAt: string | null; completedAt: string | null; dueAt: string | null; ontime: boolean | null } | null = null;
   if (req.kind === "grant") {
-    const bh = await loadBusinessHours();
+    const [bh, onboardingMetric] = await Promise.all([
+      loadBusinessHours(),
+      prisma.kpiMetric.findFirst({ where: { autoSourceKey: "onboarding_ontime" }, select: { onboardingWindowDays: true } }),
+    ]);
+    const windowDays = onboardingMetric?.onboardingWindowDays ?? 1;
     const decidedSteps = req.steps.filter((s) => s.decidedAt && s.decision === "approved").map((s) => s.decidedAt!);
     const stepsPending = req.steps.some((s) => !s.decidedAt);
     const approvedAt = !stepsPending && decidedSteps.length === req.steps.length && decidedSteps.length > 0
@@ -102,7 +107,7 @@ export default async function AccessRequestDetailPage({ params }: { params: Prom
       ? new Date(Math.max(...doneAts.map((d) => d!.getTime())))
       : null;
     if (approvedAt) {
-      const dueAt = addBusinessDays(approvedAt, 1, bh.config);
+      const dueAt = addBusinessDays(approvedAt, windowDays, bh.config);
       const ontime = completedAt ? completedAt.getTime() <= dueAt.getTime() : (currentTimeMs() > dueAt.getTime() ? false : null);
       m1 = { approvedAt: approvedAt.toISOString(), completedAt: completedAt?.toISOString() ?? null, dueAt: dueAt.toISOString(), ontime };
     }

@@ -45,6 +45,8 @@ export type KpiMetricView = MetricSpec & {
   effectiveToYear: number | null;
   effectiveToMonth: number | null;
   sortOrder: number;
+  /** เกณฑ์ "ทันเวลา" ของ M1 (onboarding_ontime) เป็นวันทำการ — null = ค่าเริ่มต้น 1 วัน (ไม่มีผลกับ auto source อื่น) */
+  onboardingWindowDays: number | null;
 };
 
 export type KpiPeriodView = KpiPeriodResult & {
@@ -220,6 +222,7 @@ export async function loadKpiYear(year: number, opts?: { metricKey?: string }): 
       effectiveToYear: m.effectiveToYear,
       effectiveToMonth: m.effectiveToMonth,
       sortOrder: m.sortOrder,
+      onboardingWindowDays: m.onboardingWindowDays,
     };
 
     const periods: KpiPeriodView[] = periodsOfYear(year, m.cadence).map((period) => {
@@ -238,6 +241,7 @@ export async function loadKpiYear(year: number, opts?: { metricKey?: string }): 
             tickets: source.tickets,
             onboardings: source.onboardings,
             incidents: source.incidents,
+            onboardingWindowDays: m.onboardingWindowDays,
             now,
           }
         : undefined;

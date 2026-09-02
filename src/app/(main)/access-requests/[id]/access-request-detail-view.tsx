@@ -465,9 +465,9 @@ export function AccessRequestDetailView({ req, stepViews, canIssueLink, canProvi
           }`}>
             {m1.ontime === true && `เปิดสิทธิ์ทันเวลา ✓ (นับใน KPI M1) — เสร็จ ${fmtIso(m1.completedAt)}`}
             {m1.ontime === false && (m1.completedAt
-              ? `เปิดสิทธิ์เกิน 1 วันทำการ (นับใน KPI M1) — เสร็จ ${fmtIso(m1.completedAt)} กำหนด ${fmtIso(m1.dueAt)}`
-              : `เกิน 1 วันทำการแล้วและยังไม่เปิดสิทธิ์ครบ (นับใน KPI M1) — กำหนด ${fmtIso(m1.dueAt)}`)}
-            {m1.ontime === null && `อยู่ในกรอบเวลา 1 วันทำการ — กำหนด ${fmtIso(m1.dueAt)}`}
+              ? `เปิดสิทธิ์เกินเกณฑ์ (นับใน KPI M1) — เสร็จ ${fmtIso(m1.completedAt)} กำหนด ${fmtIso(m1.dueAt)}`
+              : `เกินเกณฑ์แล้วและยังไม่เปิดสิทธิ์ครบ (นับใน KPI M1) — กำหนด ${fmtIso(m1.dueAt)}`)}
+            {m1.ontime === null && `อยู่ในกรอบเวลาที่กำหนด — กำหนด ${fmtIso(m1.dueAt)}`}
           </div>
         )}
 

@@ -229,8 +229,13 @@ export async function updateKpiMetric(input: {
   effectiveFromMonth?: number | null;
   effectiveToYear?: number | null;
   effectiveToMonth?: number | null;
+  /** เกณฑ์ "ทันเวลา" ของ M1 เป็นวันทำการ — null = กลับไปใช้ค่าเริ่มต้น 1 วันทำการ */
+  onboardingWindowDays?: number | null;
 }): Promise<ActionResult> {
   const op = await requireCap("kpi:admin");
+  if (input.onboardingWindowDays != null && (!Number.isInteger(input.onboardingWindowDays) || input.onboardingWindowDays < 1)) {
+    return { success: false, error: "เกณฑ์วันทำการต้องเป็นจำนวนเต็มตั้งแต่ 1 ขึ้นไป" };
+  }
   try {
     const { id, ...data } = input;
     await prisma.kpiMetric.update({ where: { id }, data });

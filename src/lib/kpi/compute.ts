@@ -184,6 +184,9 @@ export type AutoInput = {
   tickets?: TicketInput[];
   onboardings?: OnboardingInput[];
   incidents?: IncidentInput[];
+  /** เกณฑ์ "ทันเวลา" ของ M1 เป็นวันทำการ — มาจาก KpiMetric.onboardingWindowDays แก้ได้เองที่หน้า
+   *  /kpi/[metricKey] (kpi:admin) ไม่ส่งมา/null = ค่าเริ่มต้น 1 วันทำการ */
+  onboardingWindowDays?: number | null;
   /** เวลาปัจจุบัน — รับเข้ามาเพื่อให้เทสต์กำหนดได้ และให้ server/client ได้ค่าเดียวกัน */
   now: Date;
 };
@@ -197,7 +200,8 @@ export type AutoResult = {
 };
 
 /**
- * M1 — เปิดสิทธิ์พนักงานใหม่ทันภายใน 1 วันทำการ
+ * M1 — เปิดสิทธิ์พนักงานใหม่ทันภายในเกณฑ์วันทำการที่ตั้งไว้ (ค่าเริ่มต้น 1 วันทำการ แก้ได้ที่หน้า
+ * /kpi/onboarding_ontime — เพิ่มเผื่อกรณีผู้บริหารไม่ว่างอนุมัติทันตามเกณฑ์เดิม)
  * เริ่มจับเวลาที่ "อนุมัติครบทุกขั้น" ไม่ใช่วันเริ่มงาน เพราะถ้า HR ส่งเรื่องช้าหรือหัวหน้าอนุมัติช้า
  * ฝ่าย IT ต้องไม่รับผิดแทน (หลักเดียวกับที่ตัด KPI เรื่อง UPS ทิ้ง — ห้ามวัดสิ่งที่คนอื่นกำหนดผล)
  */
@@ -207,10 +211,11 @@ function computeOnboardingOntime(input: AutoInput): AutoResult {
   if (inScope.length === 0) return { inputs: { ontime: null, total: null } };
 
   const missing = inScope.filter((r) => !r.completedAt).length;
+  const windowDays = input.onboardingWindowDays ?? 1;
   let ontime = 0;
   for (const r of inScope) {
     if (!r.approvedAt || !r.completedAt) continue;
-    const due = addBusinessDays(r.approvedAt, 1, input.businessHours);
+    const due = addBusinessDays(r.approvedAt, windowDays, input.businessHours);
     if (r.completedAt.getTime() <= due.getTime()) ontime++;
   }
   return {
