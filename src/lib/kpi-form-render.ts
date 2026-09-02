@@ -62,8 +62,9 @@ function resolveStaticFieldValue(fieldKey: string, metric: KpiMetricYear["metric
     case "cadence_other_text": return "";
     case "approver_name": return metric.approverName ?? "";
     case "approver_title": return metric.approverTitle ?? "";
-    // คงที่เหมือน export-sheet.ts (Excel) — ผู้รายงานเป็น จนท.ไอทีคนไหนก็ได้ ไม่ผูกกับ KpiMetric
-    case "reporter_position": return "ตำแหน่ง จนท.เทคโนโลยีสารสนเทศ";
+    // ผู้รายงานเป็น จนท.ไอทีคนไหนก็ได้ ไม่ผูกกับ KpiMetric — คำว่า "ตำแหน่ง" ไม่ใส่ซ้ำเพราะกระดาษพิมพ์
+    // คำนี้ไว้ก่อนแล้ว (ต่างจาก export-sheet.ts/Excel ที่ไม่มีข้อความพิมพ์ไว้ล่วงหน้า จึงต้องมีคำเต็ม)
+    case "reporter_position": return "จนท.เทคโนโลยีสารสนเทศ";
     default: return "";
   }
 }
