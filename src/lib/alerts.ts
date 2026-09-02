@@ -1,6 +1,7 @@
 import "server-only";
 import { unstable_cache } from "next/cache";
 import { prisma } from "@/lib/prisma";
+import { listPendingKpiPeriods } from "@/lib/kpi/pending";
 import { currentFiscalYearBE } from "@/lib/utils";
 import { pendingRequestAgeDays } from "@/lib/utils/pending-request-age";
 import { UNTRACEABLE_ASSET_WHERE, UNTRACEABLE_ASSET_REASON } from "@/lib/untraceable-asset";
@@ -64,6 +65,7 @@ export type Alerts = {
   agentCriticalChange: AlertItem[]; // การเปลี่ยนแปลงระดับ critical ใน 24 ชม.ล่าสุด
   m365OrphanLicense: AlertItem[]; // พนักงานพ้นสภาพแต่ยังถือ M365 license (เสียค่า seat เปล่า)
   m365VanishedAccount: AlertItem[]; // บัญชี M365 ถูกลบทั้งบัญชีแล้ว แต่พนักงานยังตั้ง active ในระบบ
+  kpiPending: AlertItem[];    // งวด KPI ที่ถึงกำหนดแล้วแต่ยังไม่ได้กรอก (เฉพาะข้อที่กรอกมือ)
   notInspected: number;       // ยังไม่ตรวจ PM ปีปัจจุบัน (นับ)
   urgentCount: number;        // สำหรับกระดิ่ง (≤30 วัน + ของหมด)
   suppressed: SuppressedAlert[]; // ที่ถูกรับทราบ/พักไว้ (ถูกตัดออกจาก 17 หมวดข้างบนแล้ว)
@@ -411,12 +413,21 @@ export async function getAlerts(): Promise<Alerts> {
     href: "/settings/m365-sync", days: null,
   }));
 
+  // งวด KPI ที่ค้างกรอก — query แยกเบา ๆ (ดู kpi/pending.ts ว่าทำไมไม่เรียก loadKpiYear ที่นี่)
+  const kpiPendingRows = await listPendingKpiPeriods(now);
+  const kpiPending: AlertItem[] = kpiPendingRows.map((k) => ({
+    entityId: k.metricId, conditionParts: `${k.year}-${k.month}`,
+    name: k.metricName, sub: `ยังไม่ได้กรอกผลของ${k.periodLabel} ${k.year + 543}`,
+    href: `/kpi/${k.metricKey}?year=${k.year}`, days: null,
+  }));
+
   // ตัดรายการที่ถูกรับทราบ/พักไว้ออกก่อนนับและก่อนส่งต่อทุก surface
   const { visible, suppressed } = await applyAcks({
     warranty, warrantyExpired, upsBattery, sim, software, softwareRegister, componentWarranty,
     ispContract, contractExpiring, lowStock, outOfStock, noOwner,
     overdueRepair, dueTodayRepair, pendingRequests, pendingAccessRequests, pmOverdue, pmDueToday, overdueLoan,
     agentOffline, agentEdrMissing, agentCriticalChange, m365OrphanLicense, m365VanishedAccount,
+    kpiPending,
   }, now);
 
   // เลขแดงบนกระดิ่ง = "ต้องลงมือวันนี้" เท่านั้น — กฎว่าหมวดไหนนับ/ไม่นับอยู่ที่ registry ที่เดียว

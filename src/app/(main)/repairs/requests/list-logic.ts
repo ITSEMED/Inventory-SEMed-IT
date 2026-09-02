@@ -1,3 +1,8 @@
+import {
+  type BusinessHoursConfig,
+  DEFAULT_BUSINESS_HOURS,
+  businessMinutesBetween,
+} from "@/lib/business-hours";
 import { ACCENT, COLUMNS, columnOf, triageSort, type ColumnKey, type Row } from "./shared";
 
 export type ListTabKey = "all" | "overdue" | "unassigned" | ColumnKey;
@@ -39,18 +44,31 @@ export function listSort(rows: Row[], sort: SortKey): Row[] {
  * กำหนดส่งแบบสัมพัทธ์ — "เหลือ 3 ชม. 40 น." / "เกิน 4 วัน" / "ปิดแล้ว"
  * ช่วงชั่วโมงบอกนาทีต่อท้ายด้วย เพราะ SLA ด่วนสูงมีแค่ 4 ชม. — "เหลือ 3 ชม." เฉย ๆ
  * กินความต่างระหว่าง 3 ชม. 59 น. กับ 3 ชม. 01 น. ซึ่งเป็นคนละเรื่องกันสำหรับคนที่ต้องรีบ
+ *
+ * ⚠️ **นับเฉพาะเวลาทำการ** (ตั้งแต่ 2569-09-02) — ตอน 18:00 ต้องไม่บอกว่า "เหลือ 30 นาที"
+ * ทั้งที่นาฬิกาจะเดินต่อ 08:00 วันรุ่งขึ้น · "วัน" ที่แสดงคือ **วันทำการ** ไม่ใช่วันปฏิทิน
+ * ไม่ส่ง cfg มา = ใช้ค่าเริ่มต้น (จ.-ส. 08:00-17:00 ไม่รวมวันหยุดองค์กร)
  */
-export function fmtRelDue(dueIso: string, nowMs: number, closed: boolean): { text: string; overdue: boolean } {
+export function fmtRelDue(
+  dueIso: string,
+  nowMs: number,
+  closed: boolean,
+  cfg: BusinessHoursConfig = DEFAULT_BUSINESS_HOURS
+): { text: string; overdue: boolean } {
   if (closed) return { text: "ปิดแล้ว", overdue: false };
-  const diff = new Date(dueIso).getTime() - nowMs;
-  const overdue = diff < 0;
-  const mins = Math.floor(Math.abs(diff) / 60000);
+  const due = new Date(dueIso);
+  const now = new Date(nowMs);
+  const overdue = due.getTime() < nowMs;
+  const mins = Math.floor(
+    overdue ? businessMinutesBetween(due, now, cfg) : businessMinutesBetween(now, due, cfg)
+  );
+  const perDay = Math.max(1, cfg.endMinute - cfg.startMinute);
   let unit: string;
   if (mins < 60) unit = `${mins} นาที`;
-  else if (mins < 1440) {
+  else if (mins < perDay) {
     const rest = mins % 60;
     unit = rest === 0 ? `${Math.floor(mins / 60)} ชม.` : `${Math.floor(mins / 60)} ชม. ${rest} น.`;
-  } else unit = `${Math.floor(mins / 1440)} วัน`;
+  } else unit = `${Math.floor(mins / perDay)} วันทำการ`;
   return { text: `${overdue ? "เกิน" : "เหลือ"} ${unit}`, overdue };
 }
 
@@ -58,12 +76,22 @@ export function fmtRelDue(dueIso: string, nowMs: number, closed: boolean): { tex
  * สัดส่วนเวลา SLA ที่ใช้ไปแล้ว 0..1 (เกินกำหนด = 1 เต็มเสมอ)
  * คิดจาก createdAt → dueDate ที่ row-mapper คำนวณมาให้แล้ว ไม่ต้องรู้ว่า SLA กี่ชั่วโมง
  * รับ nowMs เข้ามาแทนเรียก Date.now() เอง — ค่าเดียวกับที่ server render กัน hydration mismatch
+ *
+ * นับเป็น "นาทีทำการ" เช่นเดียวกับ fmtRelDue — ไม่งั้นแถบจะไหลต่อทั้งคืนแล้วเช้ามาเต็มบาร์
+ * ทั้งที่ยังไม่มีใครได้ทำงานสักนาที
  */
-export function slaProgress(startIso: string, dueIso: string, nowMs: number): number {
-  const start = new Date(startIso).getTime();
-  const total = new Date(dueIso).getTime() - start;
+export function slaProgress(
+  startIso: string,
+  dueIso: string,
+  nowMs: number,
+  cfg: BusinessHoursConfig = DEFAULT_BUSINESS_HOURS
+): number {
+  const start = new Date(startIso);
+  const due = new Date(dueIso);
+  const total = businessMinutesBetween(start, due, cfg);
   if (!(total > 0)) return 1; // เส้นตายเท่ากับ/ก่อนเวลาเริ่ม — ถือว่าหมดเวลาแล้ว ดีกว่าหาร 0
-  return Math.min(1, Math.max(0, (nowMs - start) / total));
+  const used = businessMinutesBetween(start, new Date(nowMs), cfg);
+  return Math.min(1, Math.max(0, used / total));
 }
 
 /** ตัวอักษรแรกของชื่อ (รองรับอักขระไทย/emoji ผ่าน spread) */

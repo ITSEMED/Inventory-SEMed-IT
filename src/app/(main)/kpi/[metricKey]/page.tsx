@@ -1,0 +1,137 @@
+import { notFound } from "next/navigation";
+import Link from "next/link";
+import { PageShell } from "@/components/layout/page-shell";
+import { BackLink } from "@/components/ui/back-link";
+import { SectionCard } from "@/components/ui/section-card";
+import { requireAuth, hasCap } from "@/lib/actions/_session";
+import { loadKpiYear, listKpiYears } from "@/lib/kpi/load";
+import { findAutoSource } from "@/lib/kpi/definitions";
+import { KpiEntryTable, type PeriodRow } from "./kpi-entry-table";
+import { KpiExportButtons } from "./export-buttons";
+
+export const dynamic = "force-dynamic";
+
+const CADENCE_LABEL = { monthly: "ทุกเดือน", quarterly: "ทุกไตรมาส", yearly: "ทุกสิ้นปี" } as const;
+
+export default async function KpiMetricPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ metricKey: string }>;
+  searchParams: Promise<{ year?: string }>;
+}) {
+  await requireAuth();
+  const { metricKey } = await params;
+  const sp = await searchParams;
+  const years = await listKpiYears();
+  const year = Number(sp.year) || years[0];
+
+  const [data, canWrite] = await Promise.all([
+    loadKpiYear(year, { metricKey }),
+    hasCap("kpi:write"),
+  ]);
+  const entry = data.metrics[0];
+  if (!entry) notFound();
+
+  const { metric, periods, summary } = entry;
+  const source = findAutoSource(metric.autoSourceKey);
+
+  const rows: PeriodRow[] = periods.map((p) => ({
+    month: p.period.month,
+    inputs: p.inputs,
+    value: p.value,
+    status: p.status,
+    reason: p.reason,
+    autoKeys: p.autoKeys,
+    extras: p.extras,
+    effective: p.effective,
+    locked: p.locked,
+    lockedAt: p.lockedAt,
+    note: p.note
+      ? {
+          rootCause: p.note.rootCause,
+          correctiveAction: p.note.correctiveAction,
+          owner: p.note.owner,
+          fixStatus: p.note.fixStatus,
+        }
+      : null,
+  }));
+
+  return (
+    <PageShell title={metric.name} subtitle={`ใบบันทึก KPI ปี ${year + 543} · ${CADENCE_LABEL[metric.cadence]}`}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <BackLink href={`/kpi?year=${year}`} label="กลับหน้าตัวชี้วัด" className="w-fit" />
+        <KpiExportButtons metricKey={metric.key} year={year} />
+      </div>
+
+      {/* หัวใบตามฟอร์ม ISO — เรียงลำดับช่องเหมือนกระดาษเพื่อให้เทียบกับใบจริงได้ทันที */}
+      <SectionCard title="หัวใบ (ตามแบบฟอร์ม FM-MR-16-1)">
+        <dl className="grid grid-cols-1 gap-x-6 gap-y-2 text-sm md:grid-cols-2">
+          <Fact label="วัตถุประสงค์" value={metric.objective} />
+          <Fact label="ดัชนีชี้วัด (KPI)" value={metric.indicator} />
+          <Fact label="ค่าเป้าหมาย KPI" value={metric.targetText} />
+          <Fact label="วิธีคำนวณ" value={metric.formula} />
+          <Fact label="การรายงาน" value={CADENCE_LABEL[metric.cadence]} />
+          <Fact label="ผู้ตรวจสอบ/รับรอง" value={metric.verifierName} />
+          <Fact
+            label="ช่วงที่บังคับใช้"
+            value={effectiveText(metric)}
+          />
+          <Fact label="ผู้อนุมัติ" value={[metric.approverName, metric.approverTitle].filter(Boolean).join(" · ") || null} />
+        </dl>
+        {source && (
+          <p className="mt-3 rounded-md border border-border bg-muted/40 p-3 text-xs text-muted-foreground">
+            <span className="font-semibold text-foreground">🤖 ระบบคำนวณให้อัตโนมัติ</span> — {source.description}
+          </p>
+        )}
+      </SectionCard>
+
+      <SectionCard
+        title={`ผลรายงวด ปี ${year + 543}`}
+        actions={
+          <Link href={`/kpi?year=${year}`} className="text-xs text-primary underline-offset-4 hover:underline">
+            ดูภาพรวมทุกตัวชี้วัด →
+          </Link>
+        }
+      >
+        {!canWrite && (
+          <p className="mb-2 text-xs text-muted-foreground">
+            บัญชีของคุณไม่มีสิทธิ์กรอกผล KPI (ต้องมีสิทธิ์ <code>kpi:write</code>) — ดูได้อย่างเดียว
+          </p>
+        )}
+        <KpiEntryTable
+          metricId={metric.id}
+          year={year}
+          cadence={metric.cadence}
+          unit={metric.unit}
+          inputs={metric.inputs}
+          rows={rows}
+          summary={summary}
+          canWrite={canWrite}
+        />
+      </SectionCard>
+    </PageShell>
+  );
+}
+
+function Fact({ label, value }: { label: string; value: string | null }) {
+  return (
+    <div className="min-w-0">
+      <dt className="text-xs text-muted-foreground">{label}</dt>
+      <dd className="whitespace-pre-wrap break-words">{value?.trim() ? value : "—"}</dd>
+    </div>
+  );
+}
+
+function effectiveText(m: {
+  effectiveFromYear: number | null;
+  effectiveFromMonth: number | null;
+  effectiveToYear: number | null;
+  effectiveToMonth: number | null;
+}): string {
+  const from = m.effectiveFromYear ? `${m.effectiveFromMonth ?? 1}/${m.effectiveFromYear + 543}` : null;
+  const to = m.effectiveToYear ? `${m.effectiveToMonth ?? 12}/${m.effectiveToYear + 543}` : null;
+  if (!from && !to) return "ทุกงวด";
+  if (from && to) return `${from} – ${to}`;
+  return from ? `ตั้งแต่ ${from}` : `ถึง ${to}`;
+}

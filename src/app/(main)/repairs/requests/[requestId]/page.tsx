@@ -3,6 +3,9 @@ import { prisma } from "@/lib/prisma";
 import { TopBar } from "@/components/layout/topbar";
 import { getSignedUrls } from "@/lib/media";
 import { getTicketConfig } from "@/lib/ticket-config";
+import { loadBusinessHours } from "@/lib/business-hours-server";
+import { toBusinessHoursDto } from "@/lib/business-hours";
+import { BusinessHoursProvider } from "@/components/business-hours-provider";
 import { getOperator } from "@/lib/actions/_session";
 import { toRow } from "../row-mapper";
 import { RequestDetailPanel } from "../request-detail-panel";
@@ -16,7 +19,7 @@ export default async function RequestDetailPage({ params }: { params: Promise<{ 
   if (!Number.isFinite(id)) notFound();
 
   // cfg ไม่ได้ใช้กรอง query ไหนเลย (แค่ label ตอน render) — เดิมรอ sequential ก่อน ยิงคู่ขนานแทน
-  const [cfg, request, staff, vendors, operator] = await Promise.all([
+  const [cfg, request, staff, vendors, operator, bh] = await Promise.all([
     getTicketConfig(),
     prisma.repairRequest.findUnique({
       where: { id },
@@ -29,12 +32,13 @@ export default async function RequestDetailPage({ params }: { params: Promise<{ 
     prisma.appUser.findMany({ where: { isActive: true }, orderBy: { fullName: "asc" }, select: { email: true, fullName: true, team: true, level: true } }),
     prisma.vendor.findMany({ select: { name: true }, orderBy: { name: "asc" } }),
     getOperator(),
+    loadBusinessHours(),
   ]);
   if (!request || request.deletedAt) notFound();
 
   const now = Date.now();
   const signed = await getSignedUrls(request.attachments ?? []);
-  const row = toRow(request, cfg, now, signed);
+  const row = toRow(request, cfg, now, signed, bh.config);
 
   const comments = request.comments.map((c) => ({ id: c.id, body: c.body, authorEmail: c.authorEmail, createdAt: c.createdAt.toISOString(), internal: c.internal }));
 
@@ -50,6 +54,7 @@ export default async function RequestDetailPage({ params }: { params: Promise<{ 
       {/* ปุ่มกลับอยู่ใน RequestDetailPanel แล้ว (ดู BackLink ในไฟล์นั้น)
           อย่าเพิ่มที่นี่อีก — จะกลายเป็นสองปุ่มซ้อนกัน */}
       <div className="flex-1 p-6">
+        <BusinessHoursProvider value={toBusinessHoursDto(bh.config)}>
         <RequestDetailPanel
           request={row}
           staff={staff}
@@ -58,6 +63,7 @@ export default async function RequestDetailPage({ params }: { params: Promise<{ 
           currentEmail={operator.email}
           
         />
+        </BusinessHoursProvider>
       </div>
     </div>
   );

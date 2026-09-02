@@ -36,6 +36,7 @@ export default async function AlertsPage() {
           agentCriticalChange: a.agentCriticalChange,
           m365OrphanLicense: a.m365OrphanLicense,
           m365VanishedAccount: a.m365VanishedAccount,
+          kpiPending: a.kpiPending,
           notInspected: a.notInspected,
           suppressed: a.suppressed,
         }}

@@ -1,0 +1,585 @@
+/**
+ * ทะเบียนนิยาม KPI — ชนิดข้อมูล + รายการสูตรอัตโนมัติ + ชุดค่าเริ่มต้นสำหรับ seed
+ *
+ * ⚠️ **นิยาม KPI ตัวจริงอยู่ในฐานข้อมูล (ตาราง `KpiMetric`) ไม่ใช่ในไฟล์นี้**
+ * ไฟล์นี้ทำ 2 หน้าที่เท่านั้น:
+ *   1. ประกาศ `AUTO_SOURCES` — รายการสูตรคำนวณอัตโนมัติที่ "มีอยู่ในโค้ด" ให้หน้าตั้งค่าเลือกผ่าน
+ *      dropdown (เพิ่มสูตรใหม่จากหน้าเว็บไม่ได้ ต้องมาเพิ่มที่นี่ + compute.ts ก่อน — ข้อจำกัดที่
+ *      ตกลงกับผู้ใช้แล้ว 2569-09-02)
+ *   2. เก็บชุด seed ตั้งต้น (KPI ชุดเก่า 9 ข้อ + ชุดใหม่ 6 ข้อ) ใช้ครั้งเดียวตอนติดตั้ง
+ *      หลังจากนั้นผู้ใช้แก้/เพิ่ม/ปิดเองได้จาก /kpi/settings โดยไม่ต้องแตะไฟล์นี้อีก
+ */
+
+export type KpiCadence = "monthly" | "quarterly" | "yearly";
+export type KpiDirection = "higher" | "lower";
+/** หน่วยของ "ค่า KPI" ที่คำนวณได้ — คุมการจัดรูปแบบตัวเลขให้เหมือนกันทุกหน้า */
+export type KpiUnit = "percent" | "count" | "minutes" | "hours";
+
+/**
+ * วิธีแปลง "ค่าดิบ" เป็น "ค่า KPI"
+ *  ratio = (ตัวตั้ง ÷ ตัวหาร) × 100 · sum = ผลรวมทุกช่อง · input = ใช้ช่องเดียว · auto = สูตรอัตโนมัติกำหนดเอง
+ * ต้องระบุชัด เดาจากลำดับคอลัมน์ไม่ได้ — ลำดับบนกระดาษไม่ตรงกับบทบาทในสูตร (เช่น sheet
+ * "การสำรองข้อมูล" วาง "สำรองข้อมูลทั้งหมด" ไว้ก่อน "ที่สำเร็จ" ซึ่งกลับด้านกับสูตร)
+ * ตัวตั้ง/ตัวหารรับหลายช่องได้ด้วยการคั่นด้วย "+" เช่น "pc_required+nb_required"
+ */
+export type KpiValueMode = "ratio" | "sum" | "input" | "auto";
+
+/** รหัสสูตรอัตโนมัติ — ต้องมี case รองรับใน AUTO_SOURCES และใน compute.ts เสมอ */
+export type AutoSourceKey = "onboarding_ontime" | "ticket_sla_closed" | "incident_response_time";
+
+export type AutoSource = {
+  key: AutoSourceKey;
+  label: string;
+  /** อธิบายให้คนตั้งค่าเข้าใจว่าตัวเลขมาจากไหน — โชว์ใต้ dropdown ในหน้าตั้งค่า */
+  description: string;
+  /** ช่องค่าดิบที่สูตรนี้ผลิตให้ — หน้าตั้งค่าใช้สร้าง KpiMetricInput ให้อัตโนมัติ */
+  inputs: { key: string; label: string }[];
+  unit: KpiUnit;
+  direction: KpiDirection;
+  /** เดือนแรกสุดที่สูตรนี้ให้ผลที่เชื่อถือได้ (ก่อนหน้านั้นข้อมูลต้นทางยังไม่มีในระบบ) */
+  dataFrom?: { year: number; month: number };
+  /** เหตุผลที่ข้อมูลก่อน dataFrom ใช้ไม่ได้ — แสดงบนหน้าจอแทนการโชว์ 0% ที่ทำให้เข้าใจผิด */
+  dataFromNote?: string;
+};
+
+/**
+ * สูตรคำนวณอัตโนมัติทั้งหมดที่ระบบมี
+ * เพิ่มตัวใหม่ต้องแก้ 2 ที่คู่กันเสมอ: ที่นี่ (metadata) และ `AUTO_CALCULATORS` ใน compute.ts
+ */
+export const AUTO_SOURCES: readonly AutoSource[] = [
+  {
+    key: "onboarding_ontime",
+    label: "เปิดสิทธิ์พนักงานใหม่ทันภายในกำหนด",
+    description:
+      "นับจากใบขอสิทธิ์ที่อนุมัติครบทุกขั้นในเดือนนั้น เทียบกับเวลาที่ทำรายการเปิดสิทธิ์ครบทุกข้อ " +
+      "— เริ่มจับเวลาที่ 'วันอนุมัติครบ' ไม่ใช่วันเริ่มงาน เพื่อไม่ให้ IT รับผิดแทนความล่าช้าของต้นน้ำ",
+    inputs: [
+      { key: "ontime", label: "ทันเวลา" },
+      { key: "total", label: "พนักงานใหม่ทั้งหมด" },
+    ],
+    unit: "percent",
+    direction: "higher",
+  },
+  {
+    key: "ticket_sla_closed",
+    label: "แก้ปัญหาเสร็จภายใน SLA",
+    description:
+      "นับคำร้องที่ 'แจ้งเข้ามาในเดือนนั้น' (ตรงกับคอลัมน์ 'เรื่องที่แจ้งทั้งหมด' บนฟอร์มเดิม) " +
+      "เทียบกับ SLA ที่ตั้งไว้ที่ /settings/ticket-system โดยนาฬิกาเดินเฉพาะเวลาทำการ " +
+      "และหยุดเดินระหว่างส่งซ่อมนอก · งานที่ยังไม่ปิดและยังไม่เลย SLA จะไม่ถูกนับทั้งตัวเศษและตัวหาร",
+    inputs: [
+      { key: "ontime", label: "เสร็จภายใน SLA" },
+      { key: "total", label: "เรื่องที่แจ้งทั้งหมด" },
+    ],
+    unit: "percent",
+    direction: "higher",
+    dataFrom: { year: 2026, month: 9 },
+    dataFromNote:
+      "ก่อน ก.ย. 2569 งานแจ้งซ่อมยังบันทึกใน Google Sheet ไม่ได้อยู่ในระบบ จึงคำนวณย้อนหลังไม่ได้",
+  },
+  {
+    key: "incident_response_time",
+    label: "เวลาเริ่มดำเนินการเมื่อเกิดเหตุขัดข้อง",
+    description:
+      "ค่าเฉลี่ยของช่วง 'รู้เหตุ → เริ่มลงมือ/แจ้งผู้ให้บริการ' จากทะเบียนเหตุขัดข้อง (/incidents) " +
+      "— ตั้งใจไม่ใช้เวลากู้คืนทั้งหมด (MTTR) เพราะรวมเวลารอผู้ให้บริการซึ่ง IT ควบคุมไม่ได้",
+    inputs: [
+      { key: "network", label: "ปัญหาด้าน Network" },
+      { key: "server", label: "ปัญหาด้าน Server" },
+      { key: "cloud", label: "ปัญหาด้าน Cloud" },
+    ],
+    unit: "minutes",
+    direction: "lower",
+  },
+] as const;
+
+export function findAutoSource(key: string | null | undefined): AutoSource | null {
+  return AUTO_SOURCES.find((s) => s.key === key) ?? null;
+}
+
+// ── ช่วงเวลา ────────────────────────────────────────────────────────────────
+
+/** งวดหนึ่งของ KPI — `month` คือ 1-12 (รายเดือน) · 1-4 (รายไตรมาส) · 0 (รายปี) */
+export type KpiPeriod = { year: number; month: number };
+
+/** จำนวนงวดต่อปีตามรอบรายงาน */
+export function periodsPerYear(cadence: KpiCadence): number {
+  return cadence === "monthly" ? 12 : cadence === "quarterly" ? 4 : 1;
+}
+
+/** รายการงวดทั้งหมดของปีหนึ่ง เรียงตามลำดับ */
+export function periodsOfYear(year: number, cadence: KpiCadence): KpiPeriod[] {
+  if (cadence === "yearly") return [{ year, month: 0 }];
+  return Array.from({ length: periodsPerYear(cadence) }, (_, i) => ({ year, month: i + 1 }));
+}
+
+const TH_MONTHS = [
+  "มกราคม", "กุมภาพันธ์", "มีนาคม", "เมษายน", "พฤษภาคม", "มิถุนายน",
+  "กรกฎาคม", "สิงหาคม", "กันยายน", "ตุลาคม", "พฤศจิกายน", "ธันวาคม",
+];
+const TH_MONTHS_SHORT = [
+  "ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.",
+  "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค.",
+];
+
+/** ป้ายกำกับงวด — ใช้ทั้งบนตาราง หน้าจอ และไฟล์ที่ส่งออก (แหล่งเดียว) */
+export function periodLabel(p: KpiPeriod, cadence: KpiCadence, opts?: { short?: boolean }): string {
+  if (cadence === "yearly") return `ปี ${p.year + 543}`;
+  if (cadence === "quarterly") return `ไตรมาส ${p.month}`;
+  return opts?.short ? TH_MONTHS_SHORT[p.month - 1] : TH_MONTHS[p.month - 1];
+}
+
+/**
+ * งวดของ KPI ครอบคลุมเดือนปฏิทินไหนบ้าง (1-12)
+ * ใช้ตอนคำนวณอัตโนมัติ — สูตรทุกตัวทำงานระดับ "ช่วงวันที่" จึงต้องแปลงงวดเป็นเดือนก่อน
+ */
+export function calendarMonthsOf(p: KpiPeriod, cadence: KpiCadence): number[] {
+  if (cadence === "yearly") return [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+  if (cadence === "quarterly") {
+    const start = (p.month - 1) * 3 + 1;
+    return [start, start + 1, start + 2];
+  }
+  return [p.month];
+}
+
+/** เปรียบเทียบงวดแบบเรียงลำดับได้ (ปี*100 + เดือน) */
+export function periodOrder(p: KpiPeriod): number {
+  return p.year * 100 + p.month;
+}
+
+export type EffectiveRange = {
+  effectiveFromYear: number | null;
+  effectiveFromMonth: number | null;
+  effectiveToYear: number | null;
+  effectiveToMonth: number | null;
+};
+
+/**
+ * KPI ข้อนี้มีผลบังคับใช้ในงวดนั้นไหม
+ * จำเป็นเพราะปี 2569 มี KPI สองชุดในปีเดียวกัน — ชุดเก่าถึง ส.ค. · ชุดใหม่ตั้งแต่ ก.ย.
+ * ถ้าใช้แค่ธงเปิด/ปิด การปิดชุดเก่าจะทำให้เดือน ม.ค.-ส.ค. ที่ยังต้องกรอกย้อนหลังหายไปด้วย
+ */
+export function isEffectiveIn(m: EffectiveRange, p: KpiPeriod): boolean {
+  const at = periodOrder(p);
+  if (m.effectiveFromYear != null) {
+    const from = m.effectiveFromYear * 100 + (m.effectiveFromMonth ?? 1);
+    if (at < from) return false;
+  }
+  if (m.effectiveToYear != null) {
+    const to = m.effectiveToYear * 100 + (m.effectiveToMonth ?? 12);
+    if (at > to) return false;
+  }
+  return true;
+}
+
+/** งวดนั้นเลยมาแล้วหรือยัง (งวดอนาคตกรอกไม่ได้ — กันพิมพ์ผิดช่องในตารางกว้าง) */
+export function isPeriodInFuture(p: KpiPeriod, cadence: KpiCadence, now: Date): boolean {
+  // ใช้ปฏิทินไทยเสมอ (Vercel รัน UTC) — ช่วง 00:00-07:00 น. ไทยยังเป็นเมื่อวานในเวลา UTC
+  const th = new Date(now.getTime() + 7 * 60 * 60 * 1000);
+  const y = th.getUTCFullYear();
+  const m = th.getUTCMonth() + 1;
+  if (p.year > y) return true;
+  if (p.year < y) return false;
+  if (cadence === "yearly") return false;
+  if (cadence === "quarterly") return p.month > Math.ceil(m / 3);
+  return p.month > m;
+}
+
+// ── ชุดค่าเริ่มต้นสำหรับ seed ───────────────────────────────────────────────
+
+export type KpiSeed = {
+  key: string;
+  name: string;
+  role: string;
+  cadence: KpiCadence;
+  objective: string | null;
+  indicator: string | null;
+  formula: string | null;
+  targetText: string | null;
+  targetValue: number | null;
+  direction: KpiDirection;
+  unit: KpiUnit;
+  valueMode: KpiValueMode;
+  numeratorKey: string | null;
+  denominatorKey: string | null;
+  valueKey: string | null;
+  autoSourceKey: AutoSourceKey | null;
+  verifierName: string | null;
+  approverName: string | null;
+  approverTitle: string | null;
+  effectiveFromYear: number | null;
+  effectiveFromMonth: number | null;
+  effectiveToYear: number | null;
+  effectiveToMonth: number | null;
+  sortOrder: number;
+  inputs: { key: string; label: string }[];
+};
+
+const APPROVER = { approverName: "นายพันธุ์สิทธิ์ ขลิบทอง", approverTitle: "กรรมการผู้จัดการ/ QMR" };
+const VERIFIER = "หัวหน้าฝ่าย";
+
+/**
+ * ชุดเดิม 9 ข้อ — คัดจากไฟล์ FM-MR-16-1 ตามที่ประกาศใช้จริง (ไม่ได้แก้ถ้อยคำ)
+ * มีผลถึง **ส.ค. 2569** เท่านั้น เก็บไว้ให้กรอกย้อนหลังได้ครบทั้งปีในระบบเดียว
+ * ทุกข้อเป็นแบบกรอกมือล้วน — ไม่ผูกสูตรอัตโนมัติ เพราะเป็นบันทึกตามเกณฑ์เดิมที่ประกาศใช้ ณ ตอนนั้น
+ *
+ * หมายเหตุ: บาง sheet มีคอลัมน์ค่าดิบมากกว่า 3 ช่อง (เช่น Antivirus มี 5) — เก็บได้ตามจริง
+ * ข้อจำกัด "ไม่เกิน 3 ช่อง" มีผลเฉพาะแม่แบบพิมพ์ทับ PDF ของชุดใหม่เท่านั้น ชุดเก่าใช้ส่งออก Excel
+ */
+const LEGACY_END = { effectiveToYear: 2026, effectiveToMonth: 8 };
+
+export const LEGACY_KPI_SEEDS: KpiSeed[] = [
+  {
+    key: "legacy_onboarding",
+    name: "แนะนำการใช้ระบบ",
+    objective: "เพื่อให้พนักงานที่เข้ามาใหม่ สามารถใช้งานระบบได้อย่างถูกต้อง",
+    indicator: "พนักงานใหม่ทุกคนสามารถใช้งานระบบได้อย่างถูกต้อง",
+    formula: null,
+    targetText: "1",
+    targetValue: 100,
+    inputs: [
+      { key: "guided", label: "พนักงานที่ได้รับการแนะนำ" },
+      { key: "total", label: "พนักงานใหม่ทั้งหมด" },
+    ],
+    sortOrder: 10,
+    ...legacyDefaults({ numeratorKey: "guided", denominatorKey: "total" }),
+  },
+  {
+    key: "legacy_first_fix",
+    name: "การแก้ปัญหาเบื้องต้น",
+    objective: "เพื่อให้เจ้าหน้าที่ในองค์กรสามารถใช้งานคอมพิวเตอร์ หรือระบบข้อมูลได้อย่างต่อเนื่อง",
+    indicator: "แก้ปัญหาเบื้องต้นทั้ง Hardware, Software และ Network ให้แล้วเสร็จภายใน 1 วัน",
+    formula: null,
+    targetText: "1",
+    targetValue: 100,
+    inputs: [
+      { key: "done", label: "เรื่องที่แจ้งดำเนินการ" },
+      { key: "total", label: "เรื่องที่แจ้งทั้งหมด" },
+    ],
+    sortOrder: 20,
+    ...legacyDefaults({ numeratorKey: "done", denominatorKey: "total" }),
+  },
+  {
+    key: "legacy_system_incidents",
+    name: "การเกิดปัญหาของระบบ",
+    objective: "เพื่อให้ระบบการทำงานมีความพร้อมอยู่เสมอ",
+    indicator: "ปัญหาในการใช้งานด้าน Network, server และ cloud ของเจ้าหน้าที่ในองค์กรเป็นศูนย์",
+    formula: "จำนวนปัญหาในการใช้งานระบบด้าน Network, server และ cloud",
+    targetText: "0 เรื่อง",
+    targetValue: 0,
+    inputs: [
+      { key: "network", label: "ปัญหาด้าน Network" },
+      { key: "server", label: "ปัญหาด้าน Server" },
+      { key: "cloud", label: "ปัญหาด้าน Cloud" },
+    ],
+    sortOrder: 30,
+    ...legacyDefaults({ unit: "count", direction: "lower", valueMode: "sum" }),
+  },
+  {
+    key: "legacy_problem_report",
+    name: "การรายงานปัญหา",
+    objective: "เพื่อให้รู้ถึงปัญหา และสามารถหาแนวทางจัดการได้อย่างเหมาะสม",
+    indicator: "มีการรายงานปัญหาก่อนเกิดผลกระทบต่อองค์กร",
+    formula: null,
+    targetText: "1",
+    // ไม่ตั้งเป้าเชิงตัวเลข — ตัวหารของ KPI ข้อนี้คือ "ปัญหาที่ไม่ได้รายงาน" ซึ่งนับไม่ได้โดยนิยาม
+    // (เป็นเหตุผลที่ข้อนี้ถูกยกเลิกตั้งแต่ ก.ย. 2569) บนกระดาษช่องค่า KPI จึงว่างมาตลอด
+    // ถ้าใส่เป้า 100 ระบบจะขึ้น "ไม่ผ่าน" ทุกเดือน ซึ่งไม่ตรงกับบันทึกจริงที่ส่ง QMR ไปแล้ว
+    targetValue: null,
+    inputs: [
+      { key: "reported", label: "ปัญหาที่รายงาน" },
+      { key: "unreported", label: "ปัญหาที่ไม่ได้รายงาน" },
+    ],
+    sortOrder: 40,
+    ...legacyDefaults({ unit: "count", valueMode: "input", valueKey: "reported" }),
+  },
+  {
+    key: "legacy_improvement_project",
+    name: "โครงการปรับปรุงพัฒนางาน",
+    objective:
+      "เพื่อให้พนักงานมีส่วนร่วมในการพัฒนาองค์กร และกระตุ้นให้เกิดกระบวนการคิดสร้างสรรค์ " +
+      "สร้างนวัตกรรมใหม่ๆ และลงมือปฏิบัติปรับปรุง/พัฒนาในส่วนงานที่ตนสังกัดอยู่อย่างต่อเนื่อง",
+    indicator: "โครงการปรับปรุงพัฒนาหรือนวัตกรรมใหม่ ที่ผ่านการอนุมัติ",
+    formula: "จำนวนโครงการที่ผ่านการอนุมัติในแต่ละไตรมาส",
+    targetText: "อย่างน้อย 1 เรื่อง/ปี",
+    targetValue: 1,
+    inputs: [
+      { key: "proposed", label: "นำเสนอ" },
+      { key: "approved", label: "ผ่านอนุมัติ" },
+    ],
+    sortOrder: 50,
+    ...legacyDefaults({ unit: "count", valueMode: "input", valueKey: "approved" }),
+  },
+  {
+    key: "legacy_backup",
+    name: "การสำรองข้อมูล",
+    objective:
+      "เพื่อเตรียมความพร้อมสำหรับการเกิดปัญหาจากทั้งภายในและการถูกโจมตีทางภายนอก " +
+      "จึงจำเป็นต้องมีข้อมูลสำรองพร้อมกู้คืนกลับมาตลอดเวลา",
+    indicator: "ต้องมีข้อมูลสำรองที่พร้อมสำหรับการกู้คืนตลอดเวลา",
+    formula: null,
+    targetText: "การสำรองข้อมูลที่สำเร็จ 100%",
+    targetValue: 100,
+    inputs: [
+      { key: "total", label: "สำรองข้อมูลทั้งหมด" },
+      { key: "success", label: "สำรองข้อมูลที่สำเร็จ" },
+    ],
+    sortOrder: 60,
+    ...legacyDefaults({ numeratorKey: "success", denominatorKey: "total" }),
+  },
+  {
+    key: "legacy_internal_risk",
+    name: "การป้องกันความเสี่ยงภายใน",
+    objective: "เพื่อป้องกันความเสี่ยงที่อาจเกิดต่อระบบทั้งจากภายในจากไฟตก",
+    indicator:
+      "อุปกรณ์ป้องกันไฟตก (เครื่องสำรองไฟ, UPS) ติดตั้งครบถ้วนตามจำนวนคอมพิวเตอร์ตั้งโต๊ะในองค์กรมี",
+    formula: null,
+    targetText: "อุปกรณ์มีครบถ้วนตามจำนวนคอมพิวเตอร์ในองค์กรมี ครบ 100%",
+    targetValue: 100,
+    inputs: [
+      { key: "ups", label: "จำนวน UPS" },
+      { key: "computers", label: "จำนวนเครื่องคอมพิวเตอร์" },
+    ],
+    sortOrder: 70,
+    ...legacyDefaults({ numeratorKey: "ups", denominatorKey: "computers" }),
+  },
+  {
+    key: "legacy_external_risk",
+    name: "การป้องกันความเสี่ยงจากภายนอก",
+    objective: "เพื่อป้องกันความเสี่ยงภัยคุกคามจากภายนอก ได้แก่ ไวรัส , มัลแวร์",
+    indicator: "ซอฟแวร์ Antivirus ติดตั้งครบถ้วนตามจำนวนคอมพิวเตอร์และโน๊ตบุ๊คในองค์กรมี",
+    formula: null,
+    targetText: "จำนวนคอมพิวเตอร์และโน๊ตบุ๊คในองค์กรที่สามารถติดตั้งระบบแอนตี้ไวรัสได้ ต้องติดตั้งครบ 100%",
+    targetValue: 100,
+    inputs: [
+      { key: "pc_required", label: "จำนวนคอมพิวเตอร์ ที่ต้องติดตั้ง" },
+      { key: "pc_installed", label: "จำนวนคอมพิวเตอร์ที่ติดตั้งแล้ว" },
+      { key: "nb_required", label: "จำนวณโน็ตบุ๊ค ที่ต้องติดตั้ง" },
+      { key: "nb_installed", label: "จำนวณโน็ตบุ๊ค ที่ติดตั้งแล้ว" },
+      { key: "installed_total", label: "จำนวนเครื่องที่ติดตั้ง Anti Virus" },
+    ],
+    sortOrder: 80,
+    ...legacyDefaults({ numeratorKey: "installed_total", denominatorKey: "pc_required+nb_required" }),
+  },
+  {
+    key: "legacy_threat_defense",
+    name: "การตรวจจับและป้องกัน",
+    objective: "เพื่อตรวจจับและป้องกันเครือข่ายองค์กรให้มีความปลอดภัยไม่ให้โดนจารกรรมข้อมูล",
+    indicator: "สามารถตรวจจับและป้องกันภัยคุกคามได้ 100 %",
+    formula: null,
+    targetText: "การตรวจจับและป้องกันได้ 100%",
+    targetValue: 100,
+    inputs: [
+      { key: "detected", label: "ภัยคุกคามที่ตรวจพบ" },
+      { key: "blocked", label: "จำนวนที่สามารถป้องกันได้" },
+    ],
+    sortOrder: 90,
+    ...legacyDefaults({ numeratorKey: "blocked", denominatorKey: "detected" }),
+  },
+];
+
+function legacyDefaults(o?: {
+  unit?: KpiUnit;
+  direction?: KpiDirection;
+  valueMode?: KpiValueMode;
+  numeratorKey?: string;
+  denominatorKey?: string;
+  valueKey?: string;
+}) {
+  return {
+    valueMode: o?.valueMode ?? ("ratio" as KpiValueMode),
+    numeratorKey: o?.numeratorKey ?? null,
+    denominatorKey: o?.denominatorKey ?? null,
+    valueKey: o?.valueKey ?? null,
+    role: "support",
+    cadence: "monthly" as KpiCadence,
+    direction: o?.direction ?? ("higher" as KpiDirection),
+    unit: o?.unit ?? ("percent" as KpiUnit),
+    autoSourceKey: null,
+    verifierName: VERIFIER,
+    ...APPROVER,
+    effectiveFromYear: null,
+    effectiveFromMonth: null,
+    ...LEGACY_END,
+  };
+}
+
+/**
+ * ชุดใหม่ 6 ข้อ — เริ่มใช้ **ก.ย. 2569** หลัง QMR อนุมัติเอกสารขอปรับปรุง KPI
+ * เหตุผลที่ตัด/แก้แต่ละข้อบันทึกไว้ที่ docs/kpi/ และ CLAUDE.md (สรุปจากการซัก 13 รอบกับผู้ใช้)
+ */
+const NEW_START = { effectiveFromYear: 2026, effectiveFromMonth: 9, effectiveToYear: null, effectiveToMonth: null };
+
+export const CURRENT_KPI_SEEDS: KpiSeed[] = [
+  {
+    key: "m1_onboarding_ontime",
+    name: "พนักงานใหม่เข้าระบบทันเวลา",
+    role: "support",
+    cadence: "monthly",
+    objective: "เพื่อให้พนักงานที่เข้ามาใหม่ใช้งานระบบได้ตั้งแต่วันแรก โดยไม่ต้องรอสิทธิ์",
+    indicator: "เปิดสิทธิ์และแนะนำการใช้ระบบให้พนักงานใหม่เสร็จภายใน 1 วันทำการ",
+    formula:
+      "(จำนวนที่ทำเสร็จภายใน 1 วันทำการ ÷ จำนวนพนักงานใหม่ทั้งหมดในเดือน) × 100 " +
+      "— เริ่มนับจากวันที่ใบขอสิทธิ์อนุมัติครบทุกขั้น นับเฉพาะเวลาทำการ",
+    targetText: "ไม่น้อยกว่า 95%",
+    targetValue: 95,
+    direction: "higher",
+    unit: "percent",
+    valueMode: "ratio",
+    numeratorKey: "ontime",
+    denominatorKey: "total",
+    valueKey: null,
+    autoSourceKey: "onboarding_ontime",
+    verifierName: VERIFIER,
+    ...APPROVER,
+    ...NEW_START,
+    sortOrder: 110,
+    inputs: [
+      { key: "ontime", label: "ทันเวลา" },
+      { key: "total", label: "พนักงานใหม่ทั้งหมด" },
+    ],
+  },
+  {
+    key: "m2_ticket_sla",
+    name: "แก้ปัญหาเสร็จภายใน SLA",
+    role: "support",
+    cadence: "monthly",
+    objective: "เพื่อให้เจ้าหน้าที่ในองค์กรใช้งานคอมพิวเตอร์และระบบข้อมูลได้อย่างต่อเนื่อง",
+    indicator: "คำร้องแจ้งปัญหาได้รับการแก้ไขเสร็จภายในเวลาตาม SLA ที่กำหนด",
+    formula:
+      "(จำนวนที่เสร็จภายใน SLA ÷ จำนวนเรื่องที่แจ้งเข้ามาทั้งหมดในเดือน) × 100 " +
+      "— SLA แยกตามระดับความด่วน นาฬิกาเดินเฉพาะเวลาทำการและหยุดระหว่างส่งซ่อมนอก",
+    targetText: "ไม่น้อยกว่า 90%",
+    targetValue: 90,
+    direction: "higher",
+    unit: "percent",
+    valueMode: "ratio",
+    numeratorKey: "ontime",
+    denominatorKey: "total",
+    valueKey: null,
+    autoSourceKey: "ticket_sla_closed",
+    verifierName: VERIFIER,
+    ...APPROVER,
+    ...NEW_START,
+    sortOrder: 120,
+    inputs: [
+      { key: "ontime", label: "เสร็จภายใน SLA" },
+      { key: "total", label: "เรื่องที่แจ้งทั้งหมด" },
+    ],
+  },
+  {
+    key: "m3_incident_response",
+    name: "การรับมือเหตุขัดข้องของระบบ",
+    role: "support",
+    cadence: "monthly",
+    objective: "เพื่อให้ระบบส่วนกลางกลับมาใช้งานได้เร็วที่สุดเมื่อเกิดเหตุขัดข้อง",
+    indicator: "เวลาเฉลี่ยตั้งแต่รู้เหตุจนเริ่มดำเนินการแก้ไข/แจ้งผู้ให้บริการ",
+    formula:
+      "ผลรวมเวลา (รู้เหตุ → เริ่มดำเนินการ) ÷ จำนวนเหตุขัดข้องในเดือน " +
+      "— ไม่รวมเวลารอผู้ให้บริการภายนอกซึ่งอยู่นอกการควบคุมของฝ่าย IT",
+    targetText: "ไม่เกิน 30 นาที",
+    targetValue: 30,
+    direction: "lower",
+    unit: "minutes",
+    valueMode: "auto",
+    numeratorKey: null,
+    denominatorKey: null,
+    valueKey: null,
+    autoSourceKey: "incident_response_time",
+    verifierName: VERIFIER,
+    ...APPROVER,
+    ...NEW_START,
+    sortOrder: 130,
+    inputs: [
+      { key: "network", label: "ปัญหาด้าน Network" },
+      { key: "server", label: "ปัญหาด้าน Server" },
+      { key: "cloud", label: "ปัญหาด้าน Cloud" },
+    ],
+  },
+  {
+    key: "m4_malware_handled",
+    name: "การจัดการมัลแวร์ที่ตรวจพบ",
+    role: "support",
+    cadence: "monthly",
+    objective: "เพื่อป้องกันความเสี่ยงภัยคุกคามจากภายนอก ได้แก่ ไวรัส มัลแวร์",
+    indicator: "มัลแวร์ที่ตรวจพบได้รับการจัดการครบทุกรายการ",
+    formula:
+      "(จำนวนที่จัดการได้ ÷ จำนวนที่ตรวจพบ) × 100 — ตัวเลขจากรายงาน Endpoint Security ของ Sangfor " +
+      "โดยตั้งช่วงรายงานเป็นเดือนปฏิทิน (วันที่ 1 ถึงสิ้นเดือน)",
+    targetText: "100%",
+    targetValue: 100,
+    direction: "higher",
+    unit: "percent",
+    valueMode: "ratio",
+    numeratorKey: "handled",
+    denominatorKey: "detected",
+    valueKey: null,
+    autoSourceKey: null,
+    verifierName: VERIFIER,
+    ...APPROVER,
+    ...NEW_START,
+    sortOrder: 140,
+    inputs: [
+      { key: "detected", label: "มัลแวร์ที่ตรวจพบ" },
+      { key: "handled", label: "จัดการได้" },
+    ],
+  },
+  {
+    key: "q1_backup",
+    name: "การสำรองข้อมูล",
+    role: "support",
+    cadence: "quarterly",
+    objective:
+      "เพื่อเตรียมความพร้อมสำหรับการเกิดปัญหาจากทั้งภายในและการถูกโจมตีทางภายนอก " +
+      "จึงจำเป็นต้องมีข้อมูลสำรองพร้อมกู้คืนกลับมาตลอดเวลา",
+    indicator: "ต้องมีข้อมูลสำรองที่พร้อมสำหรับการกู้คืนตลอดเวลา",
+    formula: "(จำนวนรอบที่สำรองสำเร็จ ÷ จำนวนรอบที่ต้องสำรองทั้งหมด) × 100",
+    targetText: "การสำรองข้อมูลที่สำเร็จ 100%",
+    targetValue: 100,
+    direction: "higher",
+    unit: "percent",
+    valueMode: "ratio",
+    numeratorKey: "success",
+    denominatorKey: "total",
+    valueKey: null,
+    autoSourceKey: null,
+    verifierName: VERIFIER,
+    ...APPROVER,
+    ...NEW_START,
+    sortOrder: 150,
+    inputs: [
+      { key: "total", label: "สำรองข้อมูลทั้งหมด" },
+      { key: "success", label: "สำรองข้อมูลที่สำเร็จ" },
+    ],
+  },
+  {
+    key: "y1_improvement_project",
+    name: "โครงการปรับปรุงพัฒนางาน",
+    role: "support",
+    cadence: "yearly",
+    objective:
+      "เพื่อให้พนักงานมีส่วนร่วมในการพัฒนาองค์กร และกระตุ้นให้เกิดกระบวนการคิดสร้างสรรค์ " +
+      "สร้างนวัตกรรมใหม่ๆ และลงมือปฏิบัติปรับปรุง/พัฒนาในส่วนงานที่ตนสังกัดอยู่อย่างต่อเนื่อง",
+    indicator: "โครงการปรับปรุงพัฒนาหรือนวัตกรรมใหม่ ที่ผ่านการอนุมัติ",
+    formula: "จำนวนโครงการที่ผ่านการอนุมัติในรอบปี",
+    targetText: "อย่างน้อย 4 เรื่อง/ปี",
+    targetValue: 4,
+    direction: "higher",
+    unit: "count",
+    valueMode: "input",
+    numeratorKey: null,
+    denominatorKey: null,
+    valueKey: "approved",
+    autoSourceKey: null,
+    verifierName: VERIFIER,
+    ...APPROVER,
+    ...NEW_START,
+    sortOrder: 160,
+    inputs: [
+      { key: "proposed", label: "นำเสนอ" },
+      { key: "approved", label: "ผ่านอนุมัติ" },
+    ],
+  },
+];
+
+export const ALL_KPI_SEEDS: KpiSeed[] = [...LEGACY_KPI_SEEDS, ...CURRENT_KPI_SEEDS];

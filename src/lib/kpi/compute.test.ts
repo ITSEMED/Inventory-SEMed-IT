@@ -1,0 +1,446 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { DEFAULT_BUSINESS_HOURS, makeBusinessHours } from "@/lib/business-hours";
+import {
+  type AutoInput,
+  type MetricSpec,
+  computePeriod,
+  formatKpiValue,
+  judge,
+  summarizeYear,
+  valueFromInputs,
+} from "./compute";
+
+const th = (y: number, m: number, d: number, hh = 0, mm = 0) =>
+  new Date(Date.UTC(y, m - 1, d, hh, mm) - 7 * 60 * 60 * 1000);
+
+/** ก.ย. 2569 (2026) — เดือนแรกที่ชุด KPI ใหม่มีผล */
+const SEP = { from: th(2026, 9, 1, 0, 0), to: th(2026, 9, 30, 23, 59) };
+const PERIOD = { year: 2026, month: 9 };
+
+function metric(over: Partial<MetricSpec> = {}): MetricSpec {
+  return {
+    key: "m2",
+    cadence: "monthly",
+    unit: "percent",
+    direction: "higher",
+    targetValue: 90,
+    valueMode: "ratio",
+    numeratorKey: "ontime",
+    denominatorKey: "total",
+    valueKey: null,
+    autoSourceKey: null,
+    inputs: [
+      { key: "ontime", label: "เสร็จภายใน SLA" },
+      { key: "total", label: "เรื่องที่แจ้งทั้งหมด" },
+    ],
+    ...over,
+  };
+}
+
+function autoInput(over: Partial<AutoInput> = {}): AutoInput {
+  return {
+    range: SEP,
+    businessHours: DEFAULT_BUSINESS_HOURS,
+    slaHours: { high: 4, medium: 24, low: 72 },
+    slaDefault: 24,
+    now: th(2026, 10, 1, 9, 0),
+    ...over,
+  };
+}
+
+// ── สูตรพื้นฐาน ─────────────────────────────────────────────────────────────
+
+test("ratio คำนวณเป็นเปอร์เซ็นต์", () => {
+  assert.equal(valueFromInputs(metric(), { ontime: 9, total: 10 }), 90);
+});
+
+test("ตัวหารเป็นศูนย์ → null ไม่ใช่ 0% (เลี่ยง #DIV/0! แบบไฟล์ Excel เดิม)", () => {
+  assert.equal(valueFromInputs(metric(), { ontime: 0, total: 0 }), null);
+});
+
+test("กรอกไม่ครบ → null", () => {
+  assert.equal(valueFromInputs(metric(), { ontime: 5, total: null }), null);
+});
+
+test("ตัวหารรวมหลายช่องด้วย + ได้ (เคส Antivirus ของฟอร์มเดิม)", () => {
+  const m = metric({
+    numeratorKey: "installed_total",
+    denominatorKey: "pc_required+nb_required",
+    inputs: [
+      { key: "installed_total", label: "ติดตั้งแล้ว" },
+      { key: "pc_required", label: "พีซีที่ต้องติดตั้ง" },
+      { key: "nb_required", label: "โน้ตบุ๊กที่ต้องติดตั้ง" },
+    ],
+  });
+  // ตัวเลขจริงจากฟอร์มปี 2569: 100 ÷ (90+27) = 85.47%
+  const v = valueFromInputs(m, { installed_total: 100, pc_required: 90, nb_required: 27 });
+  assert.equal(Math.round((v ?? 0) * 100) / 100, 85.47);
+});
+
+test("valueMode sum และ input", () => {
+  const sum = metric({ valueMode: "sum", unit: "count", inputs: [
+    { key: "network", label: "n" }, { key: "server", label: "s" }, { key: "cloud", label: "c" },
+  ] });
+  assert.equal(valueFromInputs(sum, { network: 1, server: 2, cloud: 0 }), 3);
+  const one = metric({ valueMode: "input", valueKey: "approved", unit: "count", inputs: [
+    { key: "proposed", label: "p" }, { key: "approved", label: "a" },
+  ] });
+  assert.equal(valueFromInputs(one, { proposed: 5, approved: 4 }), 4);
+});
+
+test("judge ตัดสินตามทิศทางที่ตั้งไว้", () => {
+  assert.equal(judge(metric(), 90), "pass");
+  assert.equal(judge(metric(), 89.9), "fail");
+  const lower = metric({ direction: "lower", targetValue: 30, unit: "minutes" });
+  assert.equal(judge(lower, 30), "pass");
+  assert.equal(judge(lower, 31), "fail");
+  assert.equal(judge(metric({ targetValue: null }), 50), "no_target");
+  assert.equal(judge(metric(), null), "empty");
+});
+
+test("formatKpiValue คงรูปแบบเดียวกันทุกหน่วย", () => {
+  assert.equal(formatKpiValue(null, "percent"), "—");
+  assert.equal(formatKpiValue(85.466, "percent"), "85.47%");
+  assert.equal(formatKpiValue(45, "minutes"), "45 นาที");
+  assert.equal(formatKpiValue(90, "minutes"), "1.5 ชม.");
+  assert.equal(formatKpiValue(4, "count"), "4");
+});
+
+// ── M2: กฎ 3 กอง ────────────────────────────────────────────────────────────
+
+const M2 = metric({ autoSourceKey: "ticket_sla_closed" });
+
+test("M2 นับตามเดือนที่แจ้ง ไม่ใช่เดือนที่ปิด", () => {
+  const r = computePeriod({
+    metric: M2,
+    period: PERIOD,
+    stored: {},
+    now: th(2026, 10, 1, 9, 0),
+    auto: autoInput({
+      tickets: [
+        // แจ้ง ก.ย. ปิด ต.ค. — ต้องนับอยู่ในเดือน ก.ย.
+        { createdAt: th(2026, 9, 30, 9, 0), priority: "medium", closedAt: th(2026, 10, 1, 9, 0) },
+        // แจ้ง ส.ค. — นอกงวด ไม่นับ
+        { createdAt: th(2026, 8, 30, 9, 0), priority: "medium", closedAt: th(2026, 9, 1, 9, 0) },
+      ],
+    }),
+  });
+  assert.equal(r.inputs.total, 1);
+});
+
+test("M2 กองที่ 3: ยังไม่ปิดและยังไม่เลย SLA → ตัดออกจากทั้งตัวเศษและตัวหาร", () => {
+  const r = computePeriod({
+    metric: M2,
+    period: PERIOD,
+    stored: {},
+    // ตัดยอดตอน 30 ก.ย. 10:00 — งานที่แจ้ง 30 ก.ย. 09:00 (SLA 24 ชม.ทำการ) ยังไม่ครบกำหนด
+    now: th(2026, 9, 30, 10, 0),
+    auto: autoInput({
+      now: th(2026, 9, 30, 10, 0),
+      tickets: [
+        { createdAt: th(2026, 9, 1, 9, 0), priority: "medium", closedAt: th(2026, 9, 1, 12, 0) },
+        { createdAt: th(2026, 9, 30, 9, 0), priority: "medium", closedAt: null },
+      ],
+    }),
+  });
+  assert.equal(r.inputs.ontime, 1);
+  assert.equal(r.inputs.total, 1, "งานที่ยังไม่ถึงกำหนดต้องไม่อยู่ในตัวหาร");
+  assert.equal(r.value, 100);
+  assert.deepEqual(
+    r.extras?.map((e) => [e.key, e.value]),
+    [["waiting", 1]],
+    "ต้องแสดง 'รอผล' แยกให้เห็น ไม่ใช่ซ่อนหายไป"
+  );
+});
+
+test("M2 ยังไม่ปิดแต่เลย SLA ไปแล้ว → นับเป็นไม่ผ่าน", () => {
+  const r = computePeriod({
+    metric: M2,
+    period: PERIOD,
+    stored: {},
+    now: th(2026, 10, 1, 9, 0),
+    auto: autoInput({
+      tickets: [{ createdAt: th(2026, 9, 1, 9, 0), priority: "high", closedAt: null }],
+    }),
+  });
+  assert.equal(r.inputs.ontime, 0);
+  assert.equal(r.inputs.total, 1);
+  assert.equal(r.value, 0);
+  assert.equal(r.status, "fail");
+});
+
+test("M2 นาฬิกาหยุดตอนส่งซ่อมนอก (handedOffAt)", () => {
+  const r = computePeriod({
+    metric: M2,
+    period: PERIOD,
+    stored: {},
+    now: th(2026, 10, 1, 9, 0),
+    auto: autoInput({
+      tickets: [
+        // ส่งซ่อมนอกภายใน SLA แล้วเครื่องกลับมาอีก 2 สัปดาห์ — ต้องนับว่าทัน
+        { createdAt: th(2026, 9, 1, 9, 0), priority: "medium", closedAt: th(2026, 9, 20, 9, 0), handedOffAt: th(2026, 9, 1, 14, 0) },
+      ],
+    }),
+  });
+  assert.equal(r.value, 100);
+});
+
+test("M2 SLA นับเวลาทำการ: แจ้งบ่ายเสาร์ ปิดเช้าจันทร์ = ทัน (วันอาทิตย์ไม่นับ)", () => {
+  const r = computePeriod({
+    metric: M2,
+    period: PERIOD,
+    stored: {},
+    now: th(2026, 10, 1, 9, 0),
+    auto: autoInput({
+      tickets: [
+        // 12 ก.ย. 2026 = เสาร์ · SLA ด่วนสูง 4 ชม.ทำการ → หมดเวลา 10:00 จันทร์ 14 ก.ย.
+        { createdAt: th(2026, 9, 12, 15, 0), priority: "high", closedAt: th(2026, 9, 14, 9, 30) },
+      ],
+    }),
+  });
+  assert.equal(r.value, 100, "ถ้านับ 24 ชม. เคสนี้จะกลายเป็นเกิน SLA ทั้งที่ไม่มีใครทำงานวันอาทิตย์");
+});
+
+test("M2 วันหยุดองค์กรยืดเส้นตายออกไป (งานที่เดิมเกิน กลายเป็นทัน)", () => {
+  // เสาร์ 12 ก.ย. 15:00 · SLA ด่วนสูง 4 ชม.ทำการ
+  //   ไม่มีวันหยุด → เหลือ 2 ชม.ของเสาร์ + 2 ชม.เช้าจันทร์ = ครบ 10:00 จันทร์
+  //   จันทร์เป็นวันหยุด → เลื่อนไปครบ 10:00 อังคาร
+  const ticket = { createdAt: th(2026, 9, 12, 15, 0), priority: "high", closedAt: th(2026, 9, 15, 9, 30) };
+  const normal = computePeriod({
+    metric: M2, period: PERIOD, stored: {}, now: th(2026, 10, 1, 9, 0),
+    auto: autoInput({ tickets: [ticket] }),
+  });
+  assert.equal(normal.value, 0, "ไม่มีวันหยุด: ปิดเช้าอังคารถือว่าเกินเส้นตายเช้าจันทร์");
+
+  const withHoliday = computePeriod({
+    metric: M2, period: PERIOD, stored: {}, now: th(2026, 10, 1, 9, 0),
+    auto: autoInput({ businessHours: makeBusinessHours({ holidays: ["2026-09-14"] }), tickets: [ticket] }),
+  });
+  assert.equal(withHoliday.value, 100, "จันทร์เป็นวันหยุด เส้นตายเลื่อนเป็นอังคาร 10:00 จึงทัน");
+});
+
+test("M2 ปิดงานในวันหยุดยังนับว่าปิดจริง (นาฬิกาไม่เดิน แต่การปิดเกิดขึ้นแล้ว)", () => {
+  const r = computePeriod({
+    metric: M2, period: PERIOD, stored: {}, now: th(2026, 10, 1, 9, 0),
+    auto: autoInput({
+      businessHours: makeBusinessHours({ holidays: ["2026-09-14"] }),
+      tickets: [{ createdAt: th(2026, 9, 12, 15, 0), priority: "high", closedAt: th(2026, 9, 14, 9, 30) }],
+    }),
+  });
+  assert.equal(r.value, 100);
+});
+
+test("M2 เดือนที่ไม่มีคำร้องเลย → ว่าง ไม่ใช่ 0%", () => {
+  const r = computePeriod({
+    metric: M2,
+    period: PERIOD,
+    stored: {},
+    now: th(2026, 10, 1, 9, 0),
+    auto: autoInput({ tickets: [] }),
+  });
+  assert.equal(r.value, null);
+  assert.equal(r.status, "empty");
+});
+
+test("M2 งวดก่อน ก.ย. 2569 → บอกว่าไม่มีข้อมูลต้นทาง ไม่ใช่ 0%", () => {
+  const r = computePeriod({
+    metric: M2,
+    period: { year: 2026, month: 5 },
+    stored: {},
+    now: th(2026, 10, 1, 9, 0),
+    auto: autoInput({ tickets: [] }),
+  });
+  assert.equal(r.status, "unavailable");
+  assert.match(r.reason ?? "", /Google Sheet/);
+});
+
+// ── M1: onboarding ──────────────────────────────────────────────────────────
+
+const M1 = metric({
+  key: "m1",
+  targetValue: 95,
+  autoSourceKey: "onboarding_ontime",
+  numeratorKey: "ontime",
+  denominatorKey: "total",
+  inputs: [
+    { key: "ontime", label: "ทันเวลา" },
+    { key: "total", label: "พนักงานใหม่ทั้งหมด" },
+  ],
+});
+
+test("M1 นับ 1 วันทำการจากวันอนุมัติครบ ไม่ใช่วันเริ่มงาน", () => {
+  const r = computePeriod({
+    metric: M1,
+    period: PERIOD,
+    stored: {},
+    now: th(2026, 10, 1, 9, 0),
+    auto: autoInput({
+      onboardings: [
+        // อนุมัติครบ ศุกร์ 14:00 → ครบกำหนด เสาร์ 14:00 · ทำเสร็จ เสาร์ 10:00 = ทัน
+        { approvedAt: th(2026, 9, 11, 14, 0), completedAt: th(2026, 9, 12, 10, 0) },
+        // อนุมัติครบ ศุกร์ 14:00 → ทำเสร็จ จันทร์ 09:00 = เกิน
+        { approvedAt: th(2026, 9, 11, 14, 0), completedAt: th(2026, 9, 14, 9, 0) },
+      ],
+    }),
+  });
+  assert.equal(r.inputs.ontime, 1);
+  assert.equal(r.inputs.total, 2);
+  assert.equal(r.value, 50);
+});
+
+test("M1 คนที่ยังทำรายการไม่ครบ นับเป็นไม่ทัน และแสดงแยกให้เห็น", () => {
+  const r = computePeriod({
+    metric: M1,
+    period: PERIOD,
+    stored: {},
+    now: th(2026, 10, 1, 9, 0),
+    auto: autoInput({
+      onboardings: [
+        { approvedAt: th(2026, 9, 1, 9, 0), completedAt: th(2026, 9, 1, 10, 0) },
+        { approvedAt: th(2026, 9, 2, 9, 0), completedAt: null },
+      ],
+    }),
+  });
+  assert.equal(r.inputs.ontime, 1);
+  assert.equal(r.inputs.total, 2);
+  assert.deepEqual(r.extras?.map((e) => e.key), ["incomplete"]);
+});
+
+test("M1 ใบที่ยังไม่อนุมัติครบ ไม่นับเข้าเดือนไหนเลย (คอขวดอยู่ต้นน้ำ)", () => {
+  const r = computePeriod({
+    metric: M1,
+    period: PERIOD,
+    stored: {},
+    now: th(2026, 10, 1, 9, 0),
+    auto: autoInput({ onboardings: [{ approvedAt: null, completedAt: null }] }),
+  });
+  assert.equal(r.status, "empty");
+});
+
+// ── M3: incident response ───────────────────────────────────────────────────
+
+const M3 = metric({
+  key: "m3",
+  unit: "minutes",
+  direction: "lower",
+  targetValue: 30,
+  valueMode: "auto",
+  numeratorKey: null,
+  denominatorKey: null,
+  autoSourceKey: "incident_response_time",
+  inputs: [
+    { key: "network", label: "Network" },
+    { key: "server", label: "Server" },
+    { key: "cloud", label: "Cloud" },
+  ],
+});
+
+test("M3 ค่า KPI = เวลาเริ่มดำเนินการเฉลี่ย · ค่าดิบ = จำนวนเหตุแยกประเภท", () => {
+  const r = computePeriod({
+    metric: M3,
+    period: PERIOD,
+    stored: {},
+    now: th(2026, 10, 1, 9, 0),
+    auto: autoInput({
+      incidents: [
+        { category: "network", detectedAt: th(2026, 9, 5, 9, 0), actionStartedAt: th(2026, 9, 5, 9, 10) },
+        { category: "server", detectedAt: th(2026, 9, 6, 9, 0), actionStartedAt: th(2026, 9, 6, 9, 30) },
+      ],
+    }),
+  });
+  assert.equal(r.inputs.network, 1);
+  assert.equal(r.inputs.server, 1);
+  assert.equal(r.inputs.cloud, 0);
+  assert.equal(r.value, 20);
+  assert.equal(r.status, "pass");
+});
+
+test("M3 เหตุที่ยังไม่บันทึกเวลาเริ่มดำเนินการ ไม่ถ่วงค่าเฉลี่ย แต่ต้องเตือน", () => {
+  const r = computePeriod({
+    metric: M3,
+    period: PERIOD,
+    stored: {},
+    now: th(2026, 10, 1, 9, 0),
+    auto: autoInput({
+      incidents: [
+        { category: "network", detectedAt: th(2026, 9, 5, 9, 0), actionStartedAt: th(2026, 9, 5, 9, 10) },
+        { category: "cloud", detectedAt: th(2026, 9, 7, 9, 0), actionStartedAt: null },
+      ],
+    }),
+  });
+  assert.equal(r.value, 10);
+  assert.deepEqual(r.extras?.map((e) => e.key), ["no_action_time"]);
+});
+
+test("M3 fiber ขาดข้ามวัน: เวลารอผู้ให้บริการไม่ถูกนับเข้า KPI", () => {
+  const r = computePeriod({
+    metric: M3,
+    period: PERIOD,
+    stored: {},
+    now: th(2026, 10, 1, 9, 0),
+    auto: autoInput({
+      incidents: [
+        // รู้เหตุ 16:00 แจ้งผู้ให้บริการ 16:10 ช่างมาแก้เสร็จบ่ายวันถัดไป
+        { category: "network", detectedAt: th(2026, 9, 8, 16, 0), actionStartedAt: th(2026, 9, 8, 16, 10) },
+      ],
+    }),
+  });
+  assert.equal(r.value, 10, "ถ้าวัด MTTR เต็มเวลาจะได้ ~1,400 นาที ทั้งที่ IT ทำครบใน 10 นาที");
+  assert.equal(r.status, "pass");
+});
+
+// ── ค่าที่ล็อกไว้ ───────────────────────────────────────────────────────────
+
+test("ค่าที่ล็อกไว้ชนะค่าคำนวณสดเสมอ (ตัวเลขที่เซ็นส่ง QMR ต้องไม่เปลี่ยน)", () => {
+  const r = computePeriod({
+    metric: M2,
+    period: PERIOD,
+    stored: {},
+    locked: { inputs: { ontime: 8, total: 10 }, value: 80 },
+    now: th(2026, 10, 1, 9, 0),
+    auto: autoInput({
+      tickets: [{ createdAt: th(2026, 9, 1, 9, 0), priority: "medium", closedAt: th(2026, 9, 1, 10, 0) }],
+    }),
+  });
+  assert.equal(r.value, 80);
+  assert.equal(r.inputs.total, 10);
+  assert.equal(r.status, "fail");
+});
+
+// ── กรอกมือ ─────────────────────────────────────────────────────────────────
+
+test("KPI กรอกมือใช้ค่าที่กรอก และตัดสินผ่าน/ไม่ผ่านได้ตามปกติ", () => {
+  const m4 = metric({
+    key: "m4",
+    targetValue: 100,
+    numeratorKey: "handled",
+    denominatorKey: "detected",
+    inputs: [
+      { key: "detected", label: "ตรวจพบ" },
+      { key: "handled", label: "จัดการได้" },
+    ],
+  });
+  const r = computePeriod({ metric: m4, period: PERIOD, stored: { detected: 1, handled: 1 }, now: th(2026, 10, 1) });
+  assert.equal(r.value, 100);
+  assert.equal(r.status, "pass");
+});
+
+test("กรอกค่าดิบไม่ครบ → unavailable พร้อมเหตุผล ไม่ใช่ปล่อยว่างเงียบ ๆ", () => {
+  const r = computePeriod({ metric: metric(), period: PERIOD, stored: { ontime: 5 }, now: th(2026, 10, 1) });
+  assert.equal(r.status, "unavailable");
+  assert.match(r.reason ?? "", /ตัวหาร|ไม่ครบ/);
+});
+
+// ── สรุปทั้งปี ──────────────────────────────────────────────────────────────
+
+test("สรุปทั้งปีคิดจากผลรวมค่าดิบ ไม่ใช่เฉลี่ยของเปอร์เซ็นต์รายเดือน", () => {
+  const results = [
+    { period: { year: 2026, month: 1 }, inputs: { ontime: 2, total: 2 }, value: 100, status: "pass" as const },
+    { period: { year: 2026, month: 2 }, inputs: { ontime: 100, total: 200 }, value: 50, status: "fail" as const },
+  ];
+  const s = summarizeYear(metric(), results);
+  assert.equal(s.inputs.total, 202);
+  // เฉลี่ยของ % จะได้ 75% ซึ่งบิดเบือน — เดือนที่มีงาน 2 ชิ้นไม่ควรมีน้ำหนักเท่าเดือนที่มี 200 ชิ้น
+  assert.equal(Math.round((s.value ?? 0) * 100) / 100, 50.5);
+});

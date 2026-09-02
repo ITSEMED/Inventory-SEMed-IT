@@ -1,0 +1,408 @@
+"use client";
+
+import * as React from "react";
+import { Check, Loader2, Lock, TriangleAlert } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { KPI_STATUS_META } from "@/components/kpi/kpi-status";
+import { saveKpiEntry, saveKpiNote } from "@/lib/actions/kpi";
+import { formatKpiValue, type KpiStatus } from "@/lib/kpi/compute";
+import { periodLabel, type KpiCadence, type KpiUnit } from "@/lib/kpi/definitions";
+import { cn } from "@/lib/utils";
+
+/**
+ * ตารางกรอกผล KPI รายงวด — โครงเดียวกับ sheet ในไฟล์ FM-MR-16-1
+ *
+ * กติกา UX ที่ตกลงกับผู้ใช้ (2569-09-02) และเหตุผล:
+ *  - **กรอกในตารางตรง ๆ ไม่เปิด dialog ทีละงวด** — เปิด dialog 12 ครั้งต่อ KPI คือสิ่งที่ทำให้
+ *    คนเลิกกรอกตั้งแต่ไฟล์ Excel เดิม (กรอกจริงแค่ 3 เดือนแล้วหยุด)
+ *  - **บันทึกอัตโนมัติเมื่อออกจากช่อง** ไม่มีปุ่มบันทึกก้อนเดียวท้ายหน้าที่พลาดแล้วเสียทั้งตาราง
+ *  - **วางจาก Excel ได้** (หลายเซลล์/หลายแถว) เพราะปีแรกต้องย้ายข้อมูลเดิมเข้าระบบ
+ *  - ช่องที่ระบบคำนวณให้ = อ่านอย่างเดียว + ป้ายกำกับ ไม่ให้แก้มือทับจนตัวเลขสองแหล่งขัดกัน
+ */
+
+export type PeriodRow = {
+  month: number;
+  inputs: Record<string, number | null>;
+  value: number | null;
+  status: KpiStatus;
+  reason?: string;
+  autoKeys?: string[];
+  extras?: { key: string; label: string; value: number; hint?: string }[];
+  effective: boolean;
+  locked: boolean;
+  lockedAt: string | null;
+  note: {
+    rootCause: string | null;
+    correctiveAction: string | null;
+    owner: string | null;
+    fixStatus: string | null;
+  } | null;
+};
+
+type SaveState = "idle" | "saving" | "saved" | "error";
+
+export function KpiEntryTable({
+  metricId,
+  year,
+  cadence,
+  unit,
+  inputs,
+  rows,
+  summary,
+  canWrite,
+}: {
+  metricId: number;
+  year: number;
+  cadence: KpiCadence;
+  unit: KpiUnit;
+  inputs: { key: string; label: string }[];
+  rows: PeriodRow[];
+  summary: { inputs: Record<string, number | null>; value: number | null };
+  canWrite: boolean;
+}) {
+  // ค่าที่กำลังพิมพ์ (ยังไม่บันทึก) — เก็บเป็นข้อความเพื่อให้พิมพ์ "-" หรือค่าว่างระหว่างทางได้
+  const [draft, setDraft] = React.useState<Record<string, string>>({});
+  const [state, setState] = React.useState<Record<string, SaveState>>({});
+  const [errors, setErrors] = React.useState<Record<string, string>>({});
+  const [openNote, setOpenNote] = React.useState<number | null>(null);
+
+  const cellId = (month: number, key: string) => `${month}:${key}`;
+
+  async function commit(month: number, key: string, raw: string) {
+    const id = cellId(month, key);
+    const trimmed = raw.trim();
+    const value = trimmed === "" ? null : Number(trimmed);
+    if (value !== null && !Number.isFinite(value)) {
+      setErrors((e) => ({ ...e, [id]: "ต้องเป็นตัวเลข" }));
+      setState((s) => ({ ...s, [id]: "error" }));
+      return;
+    }
+    setErrors((e) => ({ ...e, [id]: "" }));
+    setState((s) => ({ ...s, [id]: "saving" }));
+    const res = await saveKpiEntry({ metricId, periodYear: year, periodMonth: month, inputKey: key, value });
+    if (res.success) {
+      setState((s) => ({ ...s, [id]: "saved" }));
+      // ล้าง draft เพื่อให้แถวกลับไปอ่านค่าจาก server หลัง revalidate — กันค่าค้างที่ไม่ตรงฐานข้อมูล
+      setDraft((d) => {
+        const next = { ...d };
+        delete next[id];
+        return next;
+      });
+    } else {
+      setState((s) => ({ ...s, [id]: "error" }));
+      setErrors((e) => ({ ...e, [id]: res.error ?? "บันทึกไม่สำเร็จ" }));
+    }
+  }
+
+  /**
+   * วางจาก Excel — รองรับทั้งวางหลายคอลัมน์ (แท็บคั่น) และหลายแถว (ขึ้นบรรทัดใหม่)
+   * เริ่มเติมจากช่องที่วางลงไป แล้วไล่ขวา/ลงตามข้อมูลที่วางมา
+   */
+  function handlePaste(e: React.ClipboardEvent<HTMLInputElement>, month: number, key: string) {
+    const text = e.clipboardData.getData("text/plain");
+    if (!text.includes("\t") && !text.includes("\n")) return; // เซลล์เดียว ปล่อยให้วางตามปกติ
+    e.preventDefault();
+
+    const grid = text.replace(/\r/g, "").split("\n").filter((l) => l !== "").map((l) => l.split("\t"));
+    const startCol = inputs.findIndex((i) => i.key === key);
+    const startRow = rows.findIndex((r) => r.month === month);
+    if (startCol < 0 || startRow < 0) return;
+
+    const patch: Record<string, string> = {};
+    grid.forEach((line, r) => {
+      const row = rows[startRow + r];
+      if (!row || !row.effective || row.locked) return;
+      line.forEach((cell, c) => {
+        const col = inputs[startCol + c];
+        if (!col) return;
+        if (row.autoKeys?.includes(col.key)) return; // ช่องที่ระบบคำนวณให้ ห้ามทับ
+        patch[cellId(row.month, col.key)] = cell.trim();
+      });
+    });
+    setDraft((d) => ({ ...d, ...patch }));
+    // บันทึกทีละช่องตามลำดับ — ปริมาณสูงสุดคือ 12 งวด × 3 ช่อง ไม่คุ้มกับการทำ bulk endpoint แยก
+    void (async () => {
+      for (const [id, v] of Object.entries(patch)) {
+        const [m, k] = id.split(":");
+        await commit(Number(m), k, v);
+      }
+    })();
+  }
+
+  const summaryLabel = cadence === "yearly" ? "ค่าทั้งปี" : "รวม / เฉลี่ย";
+
+  return (
+    <div className="space-y-3">
+      {/* ตาราง 12 แถว × (1 + ช่องค่าดิบ + ค่า KPI + สถานะ + บันทึก) — เลื่อนแนวนอนบนมือถือ
+          และตรึงคอลัมน์งวดไว้ซ้าย ไม่งั้นเลื่อนไปกรอกช่องขวาแล้วไม่รู้ว่าอยู่เดือนไหน */}
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[44rem] border-collapse text-sm">
+          <caption className="sr-only">ตารางกรอกผล KPI รายงวดของปี {year + 543}</caption>
+          <thead>
+            <tr className="border-b border-border-strong">
+              <th scope="col" className="sticky left-0 z-10 bg-card px-3 py-2 text-left text-xs font-semibold text-muted-foreground">
+                งวด
+              </th>
+              {inputs.map((i) => (
+                <th key={i.key} scope="col" className="px-2 py-2 text-right text-xs font-semibold text-muted-foreground">
+                  {i.label}
+                </th>
+              ))}
+              <th scope="col" className="px-3 py-2 text-right text-xs font-semibold text-muted-foreground">
+                ค่า KPI
+              </th>
+              <th scope="col" className="px-3 py-2 text-left text-xs font-semibold text-muted-foreground">
+                สถานะ
+              </th>
+              <th scope="col" className="px-3 py-2 text-left text-xs font-semibold text-muted-foreground">
+                สาเหตุ / การแก้ไข
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => {
+              const meta = KPI_STATUS_META[row.status];
+              const disabled = !canWrite || row.locked || !row.effective || row.status === "future";
+              return (
+                <tr
+                  key={row.month}
+                  className={cn(
+                    "border-b border-border",
+                    !row.effective && "opacity-45",
+                    row.status === "empty" && row.effective && "bg-warm/5"
+                  )}
+                >
+                  <th scope="row" className="sticky left-0 z-10 whitespace-nowrap bg-card px-3 py-1.5 text-left font-medium">
+                    {periodLabel({ year, month: row.month }, cadence)}
+                    {row.locked && (
+                      <span className="ml-1.5 inline-flex items-center gap-0.5 text-2xs font-normal text-violet">
+                        <Lock className="h-3 w-3" aria-hidden />
+                        ส่งแล้ว
+                      </span>
+                    )}
+                  </th>
+
+                  {inputs.map((col) => {
+                    const id = cellId(row.month, col.key);
+                    const isAuto = row.autoKeys?.includes(col.key) ?? false;
+                    const stored = row.inputs[col.key];
+                    const shown = draft[id] ?? (stored == null ? "" : String(stored));
+                    const st = state[id];
+                    return (
+                      <td key={col.key} className="px-2 py-1.5 text-right">
+                        {isAuto ? (
+                          <span
+                            className="inline-flex items-center gap-1 tabular-nums text-muted-foreground"
+                            title="ระบบคำนวณให้จากข้อมูลในระบบ — แก้มือไม่ได้"
+                          >
+                            <span aria-hidden>🤖</span>
+                            {stored == null ? "—" : stored}
+                            <span className="sr-only">(ระบบคำนวณให้)</span>
+                          </span>
+                        ) : !row.effective ? (
+                          <span className="text-muted-foreground/50">—</span>
+                        ) : (
+                          <span className="relative inline-flex items-center">
+                            <input
+                              type="text"
+                              inputMode="decimal"
+                              className={cn(
+                                "h-8 w-20 rounded-md border bg-transparent px-2 text-right tabular-nums",
+                                "border-input focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary",
+                                st === "error" && "border-destructive",
+                                disabled && "cursor-not-allowed opacity-60"
+                              )}
+                              aria-label={`${col.label} ของ${periodLabel({ year, month: row.month }, cadence)}`}
+                              aria-invalid={st === "error" || undefined}
+                              disabled={disabled}
+                              value={shown}
+                              onChange={(e) => setDraft((d) => ({ ...d, [id]: e.target.value }))}
+                              onPaste={(e) => handlePaste(e, row.month, col.key)}
+                              onBlur={(e) => {
+                                const current = stored == null ? "" : String(stored);
+                                if (e.target.value.trim() === current) return; // ไม่เปลี่ยน ไม่ต้องยิง
+                                void commit(row.month, col.key, e.target.value);
+                              }}
+                            />
+                            {st === "saving" && <Loader2 className="ml-1 h-3 w-3 animate-spin text-muted-foreground" aria-label="กำลังบันทึก" />}
+                            {st === "saved" && <Check className="ml-1 h-3 w-3 text-primary" aria-label="บันทึกแล้ว" />}
+                            {st === "error" && <TriangleAlert className="ml-1 h-3 w-3 text-destructive" aria-label="บันทึกไม่สำเร็จ" />}
+                          </span>
+                        )}
+                      </td>
+                    );
+                  })}
+
+                  <td className="px-3 py-1.5 text-right font-semibold tabular-nums">
+                    {formatKpiValue(row.value, unit)}
+                  </td>
+
+                  <td className="px-3 py-1.5">
+                    <span className={cn("inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-2xs font-semibold", meta.className)}>
+                      <span className={cn("h-1.5 w-1.5 rounded-full", meta.dot)} aria-hidden />
+                      {meta.label}
+                    </span>
+                    {row.reason && <p className="mt-0.5 text-2xs text-muted-foreground">{row.reason}</p>}
+                    {row.extras?.map((x) => (
+                      <p key={x.key} className="mt-0.5 text-2xs text-muted-foreground" title={x.hint}>
+                        {x.label} {x.value}
+                      </p>
+                    ))}
+                  </td>
+
+                  <td className="px-3 py-1.5">
+                    {row.effective && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="h-7 px-2 text-2xs"
+                        onClick={() => setOpenNote(openNote === row.month ? null : row.month)}
+                      >
+                        {row.note?.rootCause ? "แก้คำอธิบาย" : "เขียนคำอธิบาย"}
+                      </Button>
+                    )}
+                    {row.note?.rootCause && (
+                      <p className="mt-0.5 line-clamp-2 text-2xs text-muted-foreground">{row.note.rootCause}</p>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+          <tfoot>
+            <tr className="border-t-2 border-border-strong font-semibold">
+              <th scope="row" className="sticky left-0 z-10 bg-card px-3 py-2 text-left">
+                {summaryLabel}
+              </th>
+              {inputs.map((i) => (
+                <td key={i.key} className="px-2 py-2 text-right tabular-nums">
+                  {summary.inputs[i.key] ?? "—"}
+                </td>
+              ))}
+              <td className="px-3 py-2 text-right tabular-nums">{formatKpiValue(summary.value, unit)}</td>
+              <td className="px-3 py-2" />
+              <td className="px-3 py-2" />
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+
+      {Object.values(errors).some(Boolean) && (
+        <p className="text-xs text-destructive">
+          {Object.entries(errors)
+            .filter(([, v]) => v)
+            .map(([k, v]) => `${k}: ${v}`)
+            .join(" · ")}
+        </p>
+      )}
+
+      {openNote !== null && (
+        <NoteEditor
+          metricId={metricId}
+          year={year}
+          month={openNote}
+          cadence={cadence}
+          initial={rows.find((r) => r.month === openNote)?.note ?? null}
+          disabled={!canWrite || (rows.find((r) => r.month === openNote)?.locked ?? false)}
+          onClose={() => setOpenNote(null)}
+        />
+      )}
+    </div>
+  );
+}
+
+/**
+ * ช่อง "สาเหตุ/การวิเคราะห์/การแก้ไข" ที่ฟอร์ม ISO บังคับกรอกเมื่อ KPI ไม่ถึงเป้า
+ * เปิดใต้ตารางแทน dialog เพื่อให้เห็นตัวเลขของงวดนั้นไปพร้อมกับที่กำลังเขียนคำอธิบาย
+ */
+function NoteEditor({
+  metricId,
+  year,
+  month,
+  cadence,
+  initial,
+  disabled,
+  onClose,
+}: {
+  metricId: number;
+  year: number;
+  month: number;
+  cadence: KpiCadence;
+  initial: PeriodRow["note"];
+  disabled: boolean;
+  onClose: () => void;
+}) {
+  const [rootCause, setRootCause] = React.useState(initial?.rootCause ?? "");
+  const [correctiveAction, setCorrectiveAction] = React.useState(initial?.correctiveAction ?? "");
+  const [owner, setOwner] = React.useState(initial?.owner ?? "");
+  const [fixStatus, setFixStatus] = React.useState(initial?.fixStatus ?? "");
+  const [saving, setSaving] = React.useState(false);
+  const [error, setError] = React.useState("");
+
+  return (
+    <div className="surface space-y-3 p-4">
+      <h3 className="text-sm font-semibold">
+        คำอธิบายของ{periodLabel({ year, month }, cadence)} {year + 543}
+      </h3>
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+        <label className="block text-xs font-medium">
+          สาเหตุที่ KPI ไม่ถึงเป้าหมาย
+          <Textarea rows={3} value={rootCause} disabled={disabled} onChange={(e) => setRootCause(e.target.value)} className="mt-1" />
+        </label>
+        <label className="block text-xs font-medium">
+          การปรับปรุงแก้ไข
+          <Textarea rows={3} value={correctiveAction} disabled={disabled} onChange={(e) => setCorrectiveAction(e.target.value)} className="mt-1" />
+        </label>
+        <label className="block text-xs font-medium">
+          ผู้รับผิดชอบ
+          <input
+            className="mt-1 h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+            value={owner}
+            disabled={disabled}
+            onChange={(e) => setOwner(e.target.value)}
+          />
+        </label>
+        <label className="block text-xs font-medium">
+          สถานะการแก้ไข
+          <input
+            className="mt-1 h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+            value={fixStatus}
+            disabled={disabled}
+            onChange={(e) => setFixStatus(e.target.value)}
+          />
+        </label>
+      </div>
+      {error && <p className="text-xs text-destructive">{error}</p>}
+      <div className="flex flex-wrap gap-2">
+        <Button
+          type="button"
+          size="sm"
+          disabled={disabled || saving}
+          onClick={async () => {
+            setSaving(true);
+            setError("");
+            const res = await saveKpiNote({
+              metricId,
+              periodYear: year,
+              periodMonth: month,
+              rootCause,
+              correctiveAction,
+              owner,
+              fixStatus,
+            });
+            setSaving(false);
+            if (res.success) onClose();
+            else setError(res.error ?? "บันทึกไม่สำเร็จ");
+          }}
+        >
+          {saving ? "กำลังบันทึก…" : "บันทึกคำอธิบาย"}
+        </Button>
+        <Button type="button" size="sm" variant="ghost" onClick={onClose}>
+          ปิด
+        </Button>
+      </div>
+    </div>
+  );
+}

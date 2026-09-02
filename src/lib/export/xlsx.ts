@@ -42,3 +42,34 @@ export async function downloadXlsx(filename: string, sheets: XlsxSheet[]) {
 export function downloadXlsxSingle(filename: string, sheetName: string, rows: Record<string, unknown>[], widths?: number[]) {
   return downloadXlsx(filename, [{ name: sheetName, rows, widths }]);
 }
+
+/**
+ * ชีตแบบ "วางเซลล์เอง" (array of arrays) — ใช้เมื่อต้องทำหน้าตาให้เหมือนแบบฟอร์มกระดาษ
+ *
+ * `downloadXlsx()` ข้างบนใช้ `json_to_sheet` ซึ่งบังคับว่าแถวแรกคือหัวตารางที่มาจาก key ของ object
+ * ทำหัวใบหลายบรรทัด เซลล์ผสาน หรือบล็อกลงชื่อท้ายใบไม่ได้เลย — ใบบันทึก KPI (FM-MR-16-1)
+ * ต้องการทั้งสามอย่าง จึงต้องมีรุ่นนี้คู่กัน (ไม่ได้แทนที่ตัวเดิม หน้าอื่นยังใช้ตัวเดิมตามปกติ)
+ */
+export type XlsxAoaSheet = {
+  name: string;
+  /** ตารางเซลล์ตรง ๆ — null/undefined = เซลล์ว่าง */
+  rows: (string | number | null | undefined)[][];
+  /** ช่วงเซลล์ที่ผสาน (0-based) */
+  merges?: { s: { r: number; c: number }; e: { r: number; c: number } }[];
+  /** ความกว้างคอลัมน์ (จำนวนตัวอักษร) */
+  widths?: number[];
+};
+
+export async function downloadXlsxAoa(filename: string, sheets: XlsxAoaSheet[]) {
+  const XLSX = await import("xlsx");
+  const wb = XLSX.utils.book_new();
+  for (const sh of sheets) {
+    const ws = XLSX.utils.aoa_to_sheet(sh.rows.map((r) => r.map((c) => (c === undefined ? null : c))));
+    if (sh.merges?.length) ws["!merges"] = sh.merges;
+    if (sh.widths?.length) ws["!cols"] = sh.widths.map((w) => ({ wch: w }));
+    // ชื่อชีตใน Excel ห้ามเกิน 31 ตัวอักษรและห้ามมี : \ / ? * [ ]
+    const safe = sh.name.replace(/[:\/?*[\]]/g, "-").slice(0, 31);
+    XLSX.utils.book_append_sheet(wb, ws, safe);
+  }
+  XLSX.writeFile(wb, filename.endsWith(".xlsx") ? filename : `${filename}.xlsx`);
+}

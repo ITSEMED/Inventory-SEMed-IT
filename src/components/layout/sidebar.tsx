@@ -15,6 +15,7 @@ import {
   Wallet, ShoppingCart,
   Store, ListChecks, BookOpen, CalendarRange, Server, DoorOpen,
   MonitorCog, PanelLeftClose, PanelLeftOpen, ScanLine, ListTodo, QrCode,
+  Target, Radio,
 } from "lucide-react";
 
 const RAIL_KEY = "sidebar-rail-collapsed";
@@ -79,6 +80,7 @@ const navGroups = [
       // ประวัติ/ปฏิทิน/รายงานซ่อม/รายงานรายเครื่อง/อัพเกรดชิ้นส่วน → แท็บในหน้า /repairs
       { href: "/repairs",     label: "งานซ่อม / เคลม",           icon: Wrench },
       { href: "/defects",     label: "อุปกรณ์ชำรุด / เสีย",       icon: TrendingDown },
+      { href: "/incidents",   label: "เหตุขัดข้องของระบบ",        icon: Radio },
       { href: "/maintenance", label: "ช่างเข้าซ่อมบำรุง (on-site)", icon: HardHat },
       // พิมพ์สติ๊กเกอร์ QR (/pm/labels) → ปุ่มในหน้า /pm
       { href: "/pm",          label: "แผนงานบำรุงรักษา (PM)",     icon: ClipboardCheck },
@@ -124,6 +126,8 @@ const navGroups = [
   {
     label: "รายงาน",
     items: [
+      // ใบ KPI รายตัว (/kpi/[metricKey]) → กดจากตารางในหน้านี้ ไม่ใช่ลิงก์แยกในเมนู
+      { href: "/kpi", label: "ตัวชี้วัด KPI", icon: Target },
       { href: "/reports", label: "ศูนย์รายงาน", icon: BarChart3 },
     ],
   },

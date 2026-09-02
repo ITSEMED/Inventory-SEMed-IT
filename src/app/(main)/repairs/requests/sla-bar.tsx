@@ -1,6 +1,7 @@
 "use client";
 
 import { cn } from "@/lib/utils";
+import { useBusinessHours } from "@/components/business-hours-provider";
 import { fmtRelDue, slaProgress } from "./list-logic";
 
 /**
@@ -22,8 +23,11 @@ export function SlaBar({ startIso, dueIso, nowMs, closed, label, className }: {
   label: string;
   className?: string;
 }) {
-  const due = fmtRelDue(dueIso, nowMs, closed);
-  const pct = closed ? 1 : slaProgress(startIso, dueIso, nowMs);
+  // เวลาทำการมาจาก provider ที่ครอบหน้าอยู่ — ต้องเป็นค่าชุดเดียวกับที่ server ใช้คิดเส้นตาย
+  // ไม่งั้นแถบจะบอก "เหลือ 30 นาที" ตอน 18:00 ทั้งที่นาฬิกาจะเดินต่อ 08:00 วันรุ่งขึ้น
+  const bh = useBusinessHours();
+  const due = fmtRelDue(dueIso, nowMs, closed, bh);
+  const pct = closed ? 1 : slaProgress(startIso, dueIso, nowMs, bh);
 
   // สีสื่อความเร่งด่วนซ้ำกับข้อความเสมอ ไม่ใช่สื่อด้วยสีอย่างเดียว (ข้อความ due.text อยู่ใต้แถบ)
   const tone = closed

@@ -1,0 +1,431 @@
+/**
+ * ตัวคำนวณ KPI — สูตรทั้งหมดอยู่ที่นี่ที่เดียว
+ *
+ * ⚠️ **ห้ามใส่ `"use server"` ในไฟล์นี้เด็ดขาด** — บทเรียนจาก `repair-parts-cost.ts`:
+ * ฟังก์ชันที่ export จากไฟล์ `"use server"` จะกลายเป็น RPC endpoint ที่เบราว์เซอร์เรียกตรงได้
+ * โดยไม่ผ่าน auth ไฟล์นี้จึงเป็น library ธรรมดาที่รับข้อมูลที่ authorize มาแล้วเข้ามา
+ *
+ * หลักที่ยึด: ทุกตัวเลขที่โผล่บนหน้าจอ/รายงาน/ไฟล์ส่งออก ต้องมาจากฟังก์ชันในไฟล์นี้
+ * ถ้าหน้าไหนคำนวณเองซ้ำ วันหนึ่งตัวเลขจะไม่ตรงกันแล้วหาสาเหตุไม่เจอ
+ */
+
+import {
+  type BusinessHoursConfig,
+  DEFAULT_BUSINESS_HOURS,
+  addBusinessDays,
+  addBusinessHours,
+  businessMinutesBetween,
+} from "@/lib/business-hours";
+import {
+  type AutoSourceKey,
+  type KpiCadence,
+  type KpiDirection,
+  type KpiPeriod,
+  type KpiUnit,
+  type KpiValueMode,
+  findAutoSource,
+} from "./definitions";
+
+// ── ชนิดข้อมูลที่ตัวคำนวณต้องการ ─────────────────────────────────────────────
+
+/** นิยาม KPI เท่าที่การคำนวณต้องรู้ (subset ของ KpiMetric ในฐานข้อมูล) */
+export type MetricSpec = {
+  key: string;
+  cadence: KpiCadence;
+  unit: KpiUnit;
+  direction: KpiDirection;
+  targetValue: number | null;
+  valueMode: KpiValueMode;
+  numeratorKey: string | null;
+  denominatorKey: string | null;
+  valueKey: string | null;
+  autoSourceKey: string | null;
+  inputs: { key: string; label: string }[];
+};
+
+/** สถานะของงวดหนึ่ง — แยก "ยังไม่ถึงเกณฑ์ตัดสิน" ออกจาก "ตก" อย่างชัดเจน */
+export type KpiStatus =
+  | "pass" // ถึงเป้า
+  | "fail" // ไม่ถึงเป้า
+  | "no_target" // ไม่ได้ตั้งเป้าเชิงตัวเลข — บันทึกไว้เฉย ๆ
+  | "empty" // ยังไม่มีข้อมูล (ยังไม่กรอก)
+  | "unavailable" // คำนวณไม่ได้ (ข้อมูลต้นทางไม่พอ) — ต้องแสดงเหตุผล ห้ามแสดง 0%
+  | "future" // งวดอนาคต ยังไม่ถึงเวลา
+  /** KPI ข้อนี้ยังไม่บังคับใช้ (หรือเลิกใช้แล้ว) ในงวดนี้ — ปี 2569 มี KPI สองชุดในปีเดียว
+   *  ต่างจาก "คำนวณไม่ได้" คนละเรื่อง: อันนั้นคือถึงงวดแล้วแต่ข้อมูลไม่พอ */
+  | "not_effective";
+
+export type KpiPeriodResult = {
+  period: KpiPeriod;
+  /** ค่าดิบต่อช่อง — null = ยังไม่มีค่า (ต่างจาก 0 ที่แปลว่ามีค่าและเป็นศูนย์จริง) */
+  inputs: Record<string, number | null>;
+  value: number | null;
+  status: KpiStatus;
+  /** เหตุผลเมื่อ unavailable — แสดงบนหน้าจอแทนตัวเลขที่ทำให้เข้าใจผิด */
+  reason?: string;
+  /** ค่าดิบช่องไหนมาจากการคำนวณอัตโนมัติ (โชว์ป้าย "ระบบคำนวณ" + ห้ามแก้มือ) */
+  autoKeys?: string[];
+  /** ข้อมูลประกอบที่ไม่ใช่ค่า KPI แต่ต้องเห็นคู่กัน เช่น "รอผล N เรื่อง" */
+  extras?: { key: string; label: string; value: number; hint?: string }[];
+};
+
+// ── สูตรกลาง: ค่าดิบ → ค่า KPI ───────────────────────────────────────────────
+
+/** อ่านช่องเดียวหรือหลายช่องที่คั่นด้วย "+" แล้วรวมกัน — คืน null ถ้าไม่มีค่าเลยสักช่อง */
+function readKeys(inputs: Record<string, number | null>, spec: string | null): number | null {
+  if (!spec) return null;
+  const keys = spec.split("+").map((k) => k.trim()).filter(Boolean);
+  let sum = 0;
+  let seen = false;
+  for (const k of keys) {
+    const v = inputs[k];
+    if (v == null) continue;
+    sum += v;
+    seen = true;
+  }
+  return seen ? sum : null;
+}
+
+/**
+ * แปลงค่าดิบเป็นค่า KPI ตาม valueMode
+ * คืน null เมื่อคำนวณไม่ได้ — โดยเฉพาะ **ตัวหารเป็น 0 ต้องได้ null ไม่ใช่ 0%**
+ * (ไฟล์ Excel เดิมโชว์ `#DIV/0!` ทั้งปี ซึ่งอ่านไม่รู้เรื่องและถูกก๊อปต่อไปเรื่อย ๆ)
+ */
+export function valueFromInputs(metric: MetricSpec, inputs: Record<string, number | null>): number | null {
+  switch (metric.valueMode) {
+    case "ratio": {
+      const num = readKeys(inputs, metric.numeratorKey);
+      const den = readKeys(inputs, metric.denominatorKey);
+      if (num == null || den == null) return null;
+      if (den === 0) return null; // ไม่มีงานในงวดนั้น = ไม่มีอะไรให้วัด ไม่ใช่ "ทำได้ 0%"
+      return (num / den) * 100;
+    }
+    case "sum": {
+      const vals = metric.inputs.map((i) => inputs[i.key]).filter((v): v is number => v != null);
+      return vals.length ? vals.reduce((a, b) => a + b, 0) : null;
+    }
+    case "input":
+      return readKeys(inputs, metric.valueKey);
+    case "auto":
+      return null; // ค่ามาจากสูตรอัตโนมัติโดยตรง ไม่ได้คำนวณจากช่องค่าดิบ
+    default:
+      return null;
+  }
+}
+
+/** ค่าถึงเป้าไหม — จุดเดียวที่ตัดสินผ่าน/ไม่ผ่านทั้งระบบ */
+export function judge(metric: MetricSpec, value: number | null): KpiStatus {
+  if (value == null) return "empty";
+  if (metric.targetValue == null) return "no_target";
+  return metric.direction === "higher"
+    ? value >= metric.targetValue
+      ? "pass"
+      : "fail"
+    : value <= metric.targetValue
+      ? "pass"
+      : "fail";
+}
+
+/** จัดรูปแบบค่า KPI ให้เหมือนกันทุกหน้า (จอ · PDF · Excel) */
+export function formatKpiValue(value: number | null, unit: KpiUnit): string {
+  if (value == null) return "—";
+  switch (unit) {
+    case "percent":
+      return `${round2(value)}%`;
+    case "minutes":
+      return value >= 60 ? `${round2(value / 60)} ชม.` : `${round2(value)} นาที`;
+    case "hours":
+      return `${round2(value)} ชม.`;
+    default:
+      return String(round2(value));
+  }
+}
+
+function round2(v: number): number {
+  return Math.round(v * 100) / 100;
+}
+
+// ── สูตรอัตโนมัติ ────────────────────────────────────────────────────────────
+
+/** ช่วงวันของงวด (ตามปฏิทินไทย) — ผู้เรียกใช้ query ข้อมูลต้นทาง */
+export type PeriodRange = { from: Date; to: Date };
+
+/** คำร้องแจ้งปัญหาเท่าที่สูตร M2 ต้องรู้ */
+export type TicketInput = {
+  createdAt: Date;
+  priority: string;
+  /** null = ยังไม่ปิด */
+  closedAt: Date | null;
+  /** เวลาที่ออกจากมือ IT ไปอยู่ที่ร้าน (สถานะ converted) — นาฬิกา SLA หยุดตั้งแต่จุดนี้ */
+  handedOffAt?: Date | null;
+};
+
+/** ใบขอสิทธิ์พนักงานใหม่เท่าที่สูตร M1 ต้องรู้ */
+export type OnboardingInput = {
+  /** เวลาที่อนุมัติครบทุกขั้น — จุดเริ่มจับเวลา (ไม่ใช่วันเริ่มงาน) */
+  approvedAt: Date | null;
+  /** เวลาที่ทำรายการเปิดสิทธิ์ครบทุกข้อ — null = ยังทำไม่ครบ */
+  completedAt: Date | null;
+};
+
+/** เหตุขัดข้องเท่าที่สูตร M3 ต้องรู้ */
+export type IncidentInput = {
+  category: "network" | "server" | "cloud";
+  detectedAt: Date;
+  actionStartedAt: Date | null;
+};
+
+export type AutoInput = {
+  range: PeriodRange;
+  businessHours: BusinessHoursConfig;
+  /** ชั่วโมง SLA ต่อระดับความด่วน + ค่าเริ่มต้น (จาก getTicketConfig()) */
+  slaHours?: Record<string, number>;
+  slaDefault?: number;
+  tickets?: TicketInput[];
+  onboardings?: OnboardingInput[];
+  incidents?: IncidentInput[];
+  /** เวลาปัจจุบัน — รับเข้ามาเพื่อให้เทสต์กำหนดได้ และให้ server/client ได้ค่าเดียวกัน */
+  now: Date;
+};
+
+export type AutoResult = {
+  inputs: Record<string, number | null>;
+  /** ใส่เมื่อสูตรกำหนดค่า KPI เอง (valueMode = auto) */
+  value?: number | null;
+  reason?: string;
+  extras?: KpiPeriodResult["extras"];
+};
+
+/**
+ * M1 — เปิดสิทธิ์พนักงานใหม่ทันภายใน 1 วันทำการ
+ * เริ่มจับเวลาที่ "อนุมัติครบทุกขั้น" ไม่ใช่วันเริ่มงาน เพราะถ้า HR ส่งเรื่องช้าหรือหัวหน้าอนุมัติช้า
+ * ฝ่าย IT ต้องไม่รับผิดแทน (หลักเดียวกับที่ตัด KPI เรื่อง UPS ทิ้ง — ห้ามวัดสิ่งที่คนอื่นกำหนดผล)
+ */
+function computeOnboardingOntime(input: AutoInput): AutoResult {
+  const rows = input.onboardings ?? [];
+  const inScope = rows.filter((r) => r.approvedAt && within(r.approvedAt, input.range));
+  if (inScope.length === 0) return { inputs: { ontime: null, total: null } };
+
+  const missing = inScope.filter((r) => !r.completedAt).length;
+  let ontime = 0;
+  for (const r of inScope) {
+    if (!r.approvedAt || !r.completedAt) continue;
+    const due = addBusinessDays(r.approvedAt, 1, input.businessHours);
+    if (r.completedAt.getTime() <= due.getTime()) ontime++;
+  }
+  return {
+    inputs: { ontime, total: inScope.length },
+    extras: missing
+      ? [{ key: "incomplete", label: "ยังทำรายการไม่ครบ", value: missing, hint: "นับเป็นไม่ทันเวลา" }]
+      : undefined,
+  };
+}
+
+/**
+ * M2 — แก้ปัญหาเสร็จภายใน SLA
+ *
+ * ฐาน = คำร้องที่ **แจ้งเข้ามาในงวดนั้น** (ตรงกับคอลัมน์ "เรื่องที่แจ้งทั้งหมด" บนฟอร์ม FM-MR-16-1)
+ * ไม่ใช่คำร้องที่ปิดในงวดนั้น — ผู้ใช้ยืนยันว่ารายงานแบบนี้มาตลอด และคอลัมน์บนกระดาษก็เขียนไว้ชัด
+ *
+ * กฎ 3 กอง (ตกลงกับผู้ใช้ 2569-09-02):
+ *   1. ปิดแล้วภายใน SLA            → ผ่าน (ตัวเศษ)
+ *   2. ปิดแล้วเกิน SLA / ยังไม่ปิดแต่เลย SLA แล้ว → ไม่ผ่าน
+ *   3. ยังไม่ปิด และยังไม่เลย SLA  → **ตัดออกจากทั้งตัวเศษและตัวหาร** แสดงแยกว่า "รอผล N เรื่อง"
+ * เหตุผลของกองที่ 3: งานที่แจ้ง 16:45 น. วันสุดท้ายของเดือนและยังอยู่ในเวลาที่ตกลงกันไว้
+ * การนับว่าไม่ผ่านคือการลงโทษสำหรับงานที่ยังไม่ถึงกำหนดด้วยซ้ำ
+ */
+function computeTicketSla(input: AutoInput): AutoResult {
+  const rows = (input.tickets ?? []).filter((t) => within(t.createdAt, input.range));
+  if (rows.length === 0) return { inputs: { ontime: null, total: null } };
+
+  const slaHours = input.slaHours ?? {};
+  const slaDefault = input.slaDefault ?? 24;
+
+  let ontime = 0;
+  let late = 0;
+  let waiting = 0;
+  for (const t of rows) {
+    const hours = slaHours[t.priority] ?? slaDefault;
+    const due = addBusinessHours(t.createdAt, hours, input.businessHours);
+    // นาฬิกาหยุดตอนส่งซ่อมนอก — ใช้กติกาเดียวกับแถบ SLA บนบอร์ด (OPENISH_STATUSES)
+    // handedOffAt มาก่อน closedAt เสมอ: เมื่อเครื่องออกจากมือ IT ไปอยู่ที่ร้าน นาฬิกาหยุดตรงนั้น
+    // ถ้าใช้ closedAt เป็นหลัก งานที่ IT ทำครบใน 5 ชม. แต่ร้านคืนเครื่องอีก 2 สัปดาห์จะกลายเป็นเกิน SLA
+    const finished = t.handedOffAt ?? t.closedAt ?? null;
+    if (finished) {
+      if (finished.getTime() <= due.getTime()) ontime++;
+      else late++;
+    } else if (input.now.getTime() > due.getTime()) {
+      late++;
+    } else {
+      waiting++;
+    }
+  }
+  const total = ontime + late;
+  return {
+    inputs: { ontime, total },
+    extras: waiting
+      ? [
+          {
+            key: "waiting",
+            label: "รอผล",
+            value: waiting,
+            hint: "ยังไม่ปิดและยังไม่เลย SLA — ไม่นับทั้งตัวเศษและตัวหาร",
+          },
+        ]
+      : undefined,
+  };
+}
+
+/**
+ * M3 — เวลาเริ่มดำเนินการเมื่อเกิดเหตุขัดข้อง
+ * ค่า KPI = ค่าเฉลี่ยของช่วง "รู้เหตุ → เริ่มลงมือ/แจ้งผู้ให้บริการ" เป็นนาที (เวลาจริง ไม่ใช่เวลาทำการ
+ * เพราะเหตุขัดข้องเกิดนอกเวลาทำการก็ต้องรับมือ) · ค่าดิบ = จำนวนเหตุแยกตามประเภท ตามฟอร์มเดิม
+ * ตั้งใจไม่ใช้ MTTR เต็มเวลา เพราะรวมช่วงรอผู้ให้บริการภายนอกซึ่งฝ่าย IT ควบคุมไม่ได้
+ */
+function computeIncidentResponse(input: AutoInput): AutoResult {
+  const rows = (input.incidents ?? []).filter((i) => within(i.detectedAt, input.range));
+  const counts = { network: 0, server: 0, cloud: 0 };
+  const durations: number[] = [];
+  let unanswered = 0;
+  for (const i of rows) {
+    counts[i.category] += 1;
+    if (i.actionStartedAt) {
+      durations.push(Math.max(0, (i.actionStartedAt.getTime() - i.detectedAt.getTime()) / 60000));
+    } else {
+      unanswered++;
+    }
+  }
+  const inputs = {
+    network: rows.length ? counts.network : null,
+    server: rows.length ? counts.server : null,
+    cloud: rows.length ? counts.cloud : null,
+  };
+  if (rows.length === 0) return { inputs };
+  if (durations.length === 0) {
+    return { inputs, value: null, reason: "มีเหตุขัดข้องแต่ยังไม่ได้บันทึกเวลาที่เริ่มดำเนินการ" };
+  }
+  const avg = durations.reduce((a, b) => a + b, 0) / durations.length;
+  return {
+    inputs,
+    value: avg,
+    extras: unanswered
+      ? [{ key: "no_action_time", label: "ยังไม่บันทึกเวลาเริ่มดำเนินการ", value: unanswered }]
+      : undefined,
+  };
+}
+
+/** ทะเบียนสูตรอัตโนมัติ — ต้องมีคู่กับ `AUTO_SOURCES` ใน definitions.ts เสมอ */
+export const AUTO_CALCULATORS: Record<AutoSourceKey, (input: AutoInput) => AutoResult> = {
+  onboarding_ontime: computeOnboardingOntime,
+  ticket_sla_closed: computeTicketSla,
+  incident_response_time: computeIncidentResponse,
+};
+
+function within(d: Date, r: PeriodRange): boolean {
+  const t = d.getTime();
+  return t >= r.from.getTime() && t <= r.to.getTime();
+}
+
+// ── ประกอบร่าง ──────────────────────────────────────────────────────────────
+
+export type ComputeArgs = {
+  metric: MetricSpec;
+  period: KpiPeriod;
+  /** ค่าที่คนกรอกไว้ (มีเฉพาะช่องที่กรอกแล้ว) */
+  stored: Record<string, number | null>;
+  /** ข้อมูลสำหรับสูตรอัตโนมัติ — ไม่ส่งมา = คิดจากค่าที่กรอกอย่างเดียว */
+  auto?: AutoInput;
+  /** ค่าที่ล็อกไว้ตอนส่งรายงาน — ถ้ามี ให้ใช้ค่านี้เป็นค่าที่รายงานจริงเสมอ */
+  locked?: { inputs: Record<string, number | null>; value: number | null } | null;
+  now: Date;
+};
+
+/**
+ * คำนวณผลของ KPI หนึ่งข้อในงวดหนึ่ง — จุดเดียวที่ทุกหน้าจอ/รายงานเรียกใช้
+ *
+ * ลำดับความสำคัญของค่า: **ค่าที่ล็อกไว้ > สูตรอัตโนมัติ > ค่าที่กรอกมือ**
+ * ล็อกมาก่อนเพราะเป็นตัวเลขที่เซ็นส่ง QMR ไปแล้ว ต้องไม่เปลี่ยนตามข้อมูลที่ขยับทีหลัง
+ */
+export function computePeriod(args: ComputeArgs): KpiPeriodResult {
+  const { metric, period, stored, locked } = args;
+
+  if (locked) {
+    return {
+      period,
+      inputs: { ...locked.inputs },
+      value: locked.value,
+      status: judge(metric, locked.value),
+    };
+  }
+
+  const inputs: Record<string, number | null> = {};
+  for (const i of metric.inputs) inputs[i.key] = stored[i.key] ?? null;
+
+  let value: number | null = null;
+  let reason: string | undefined;
+  let extras: KpiPeriodResult["extras"];
+  let autoKeys: string[] | undefined;
+
+  const source = findAutoSource(metric.autoSourceKey);
+  if (source && args.auto) {
+    if (source.dataFrom && isBefore(period, source.dataFrom)) {
+      // ข้อมูลต้นทางยังไม่มีในระบบช่วงนั้น — บอกเหตุผลตรง ๆ ห้ามแสดง 0% ที่ทำให้เข้าใจผิด
+      return {
+        period,
+        inputs,
+        value: null,
+        status: "unavailable",
+        reason: source.dataFromNote ?? "ยังไม่มีข้อมูลต้นทางในระบบสำหรับงวดนี้",
+      };
+    }
+    const calc = AUTO_CALCULATORS[source.key];
+    const res = calc(args.auto);
+    autoKeys = Object.keys(res.inputs);
+    for (const [k, v] of Object.entries(res.inputs)) inputs[k] = v;
+    if (res.value !== undefined) value = res.value;
+    reason = res.reason;
+    extras = res.extras;
+  }
+
+  if (metric.valueMode !== "auto") value = valueFromInputs(metric, inputs);
+
+  const hasAnyInput = metric.inputs.some((i) => inputs[i.key] != null);
+  let status: KpiStatus = judge(metric, value);
+  if (value == null) {
+    if (reason) status = "unavailable";
+    else if (!hasAnyInput) status = "empty";
+    else if (metric.valueMode === "ratio") {
+      // มีค่าดิบแต่คำนวณไม่ได้ = ตัวหารเป็น 0 หรือกรอกไม่ครบ — ต้องบอกให้รู้ ไม่ใช่ปล่อยว่าง
+      status = "unavailable";
+      reason = "ตัวหารเป็นศูนย์หรือกรอกค่าดิบไม่ครบ";
+    }
+  }
+
+  return { period, inputs, value, status, reason, autoKeys, extras };
+}
+
+function isBefore(p: KpiPeriod, at: { year: number; month: number }): boolean {
+  return p.year * 100 + p.month < at.year * 100 + at.month;
+}
+
+/** สรุปทั้งปี (แถว "รวม / เฉลี่ย" ท้ายตารางในฟอร์ม ISO) */
+export function summarizeYear(
+  metric: MetricSpec,
+  results: KpiPeriodResult[]
+): { inputs: Record<string, number | null>; value: number | null } {
+  const inputs: Record<string, number | null> = {};
+  for (const i of metric.inputs) {
+    const vals = results.map((r) => r.inputs[i.key]).filter((v): v is number => v != null);
+    inputs[i.key] = vals.length ? vals.reduce((a, b) => a + b, 0) : null;
+  }
+  // % ทั้งปีต้องคิดจากผลรวมค่าดิบ ไม่ใช่เฉลี่ยของ % รายเดือน
+  // (เฉลี่ยของ % ให้น้ำหนักเดือนที่มีงาน 2 ชิ้นเท่ากับเดือนที่มีงาน 200 ชิ้น ซึ่งบิดเบือนความจริง)
+  if (metric.valueMode === "ratio") return { inputs, value: valueFromInputs(metric, inputs) };
+  if (metric.valueMode === "sum" || metric.valueMode === "input") {
+    return { inputs, value: valueFromInputs(metric, inputs) };
+  }
+  const vals = results.map((r) => r.value).filter((v): v is number => v != null);
+  return { inputs, value: vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null };
+}
+
+export { DEFAULT_BUSINESS_HOURS, businessMinutesBetween };

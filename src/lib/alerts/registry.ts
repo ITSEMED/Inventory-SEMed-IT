@@ -6,7 +6,7 @@ import {
 import { isRedTier } from "@/lib/utils/alert-throttle";
 
 /**
- * นิยามของ alert ทั้ง 17 หมวด — **แหล่งเดียว**
+ * นิยามของ alert ทุกหมวด — **แหล่งเดียว**
  *
  * เดิมข้อมูลชุดนี้กระจายอยู่ 5 ที่ที่ไม่ตรงกัน: LIST_MODULES ใน alerts-board.tsx,
  * รายการที่ /today เลือกแสดง, การ์ดบน dashboard, กลุ่มในกระดิ่ง, และ DIGEST_SECTIONS ใน notify.ts
@@ -31,7 +31,7 @@ export type AlertSeverity = "critical" | "warning" | "info";
 export type AlertKind = "countdown" | "state";
 
 /** entity ที่ alert ชี้ไป — เฟส 2 ใช้ประกอบรหัสสังเคราะห์ของ ack (`<category>:<entity>:<pk>`) */
-export type AlertEntity = "asset" | "component" | "ticket" | "request" | "pm" | "stock" | "contract" | "loan" | "software" | "access_request" | "agent_device" | "employee";
+export type AlertEntity = "asset" | "component" | "ticket" | "request" | "pm" | "stock" | "contract" | "loan" | "software" | "access_request" | "agent_device" | "employee" | "kpi";
 
 /**
  * กระดิ่งสองชั้น — เลขแดงต้องหมายถึง "ต้องลงมือวันนี้" เท่านั้น
@@ -52,7 +52,8 @@ export type AlertCategoryKey =
   | "overdueRepair" | "dueTodayRepair" | "pendingRequests" | "pmOverdue" | "pmDueToday" | "overdueLoan"
   | "pendingAccessRequests" | "agentOffline" | "agentEdrMissing" | "agentCriticalChange"
   | "m365OrphanLicense"
-  | "m365VanishedAccount";
+  | "m365VanishedAccount"
+  | "kpiPending";
 
 export type AlertCategoryMeta = {
   key: AlertCategoryKey;
@@ -113,6 +114,10 @@ export const ALERT_CATEGORIES: AlertCategoryMeta[] = [
   { key: "agentEdrMissing", title: "เครื่องไม่มี EDR", digestLabel: "🛡️ เครื่องไม่พบ EDR", icon: ShieldX, severity: "warning", empty: "ทุกเครื่องมี EDR", href: "/agent-computers/devices", surfaces: QUIET, kind: "state", entity: "agent_device", redRule: "never" },
   { key: "agentCriticalChange", title: "เครื่องมีการเปลี่ยนแปลงสำคัญ", digestLabel: "⚠️ Agent พบการเปลี่ยนแปลงสำคัญ", icon: History, severity: "critical", empty: "ไม่มีการเปลี่ยนแปลงสำคัญ", href: "/agent-computers/changes", surfaces: ALL, kind: "state", entity: "agent_device", redRule: "always" },
   { key: "m365OrphanLicense", title: "พ้นสภาพแล้วแต่ยังมี M365 license", digestLabel: "💸 M365 license ค้างพนักงานพ้นสภาพ", icon: UserX, severity: "warning", empty: "ไม่มี license ค้างพนักงานพ้นสภาพ", href: "/settings/m365-sync", surfaces: QUIET, kind: "state", entity: "employee", redRule: "never" },
+  // งวด KPI ที่ถึงกำหนดแล้วแต่ยังไม่กรอก — ไล่ทุกงวดที่ค้างตั้งแต่ต้นปี ไม่ใช่แค่งวดล่าสุด
+  // (ผู้ใช้บอกว่างานหนักจนลืมกรอกสะสมได้หลายเดือน) · redRule=never เพราะเป็นงานเอกสารรายเดือน
+  // ไม่ใช่เหตุที่ต้องลงมือวันนี้ — ไม่ควรไปดันเลขแดงบนกระดิ่งให้เฝือ
+  { key: "kpiPending", title: "KPI ที่ยังไม่ได้กรอก", digestLabel: "📋 KPI ค้างกรอก", icon: FileText, severity: "warning", empty: "กรอก KPI ครบทุกงวดแล้ว", href: "/kpi", surfaces: ["today", ...QUIET], kind: "state", entity: "kpi", redRule: "never" },
   { key: "m365VanishedAccount", title: "บัญชี M365 ถูกลบแล้วแต่ยังตั้งว่าใช้งานอยู่", digestLabel: "🗑️ บัญชี M365 หายไป พนักงานยังตั้ง active", icon: UserMinus, severity: "critical", empty: "ไม่มีบัญชี M365 ที่หายผิดปกติ", href: "/settings/m365-sync", surfaces: QUIET, kind: "state", entity: "employee", redRule: "never" },
 ];
 

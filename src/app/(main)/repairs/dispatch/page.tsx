@@ -2,6 +2,9 @@ import { prisma } from "@/lib/prisma";
 import { getSignedUrls } from "@/lib/media";
 import { PageShell } from "@/components/layout/page-shell";
 import { getTicketConfig } from "@/lib/ticket-config";
+import { loadBusinessHours } from "@/lib/business-hours-server";
+import { toBusinessHoursDto } from "@/lib/business-hours";
+import { BusinessHoursProvider } from "@/components/business-hours-provider";
 import { toRow } from "../requests/row-mapper";
 import { DispatchBoardView } from "@/components/repairs/dispatch-board-view";
 
@@ -10,7 +13,7 @@ export const dynamic = "force-dynamic";
 export default async function DispatchBoardPage() {
   // cfg ไม่ได้ใช้กรอง query ไหนเลยในนี้ (แค่ label priority/status ตอน render) — เดิมรอ sequential
   // ก่อน Promise.all ทั้งที่เป็นอิสระต่อกัน ยิงคู่ขนานแทน
-  const [cfg, requests, staff, departments] = await Promise.all([
+  const [cfg, requests, staff, departments, bh] = await Promise.all([
     getTicketConfig(),
     prisma.repairRequest.findMany({
       where: { deletedAt: null, status: { in: ["new", "reviewing", "waiting_parts"] } },
@@ -19,15 +22,18 @@ export default async function DispatchBoardPage() {
     }),
     prisma.appUser.findMany({ where: { isActive: true }, orderBy: { fullName: "asc" }, select: { email: true, fullName: true, team: true, level: true } }),
     prisma.department.findMany({ where: { deletedAt: null }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
+    loadBusinessHours(),
   ]);
 
   const now = Date.now();
   const signed = await getSignedUrls(requests.flatMap((r) => r.attachments ?? []));
-  const rows = requests.map((r) => toRow(r, cfg, now, signed));
+  const rows = requests.map((r) => toRow(r, cfg, now, signed, bh.config));
 
   return (
     <PageShell title="กระดานมอบหมายงาน" subtitle="จ่ายงานคำร้องที่ยังไม่มีคนรับผิดชอบ · ดูภาระงานรายคน">
-      <DispatchBoardView rows={rows} staff={staff} departments={departments} labels={{ priority: cfg.priorityLabels, status: cfg.statusLabels }} />
+      <BusinessHoursProvider value={toBusinessHoursDto(bh.config)}>
+        <DispatchBoardView rows={rows} staff={staff} departments={departments} labels={{ priority: cfg.priorityLabels, status: cfg.statusLabels }} />
+      </BusinessHoursProvider>
     </PageShell>
   );
 }

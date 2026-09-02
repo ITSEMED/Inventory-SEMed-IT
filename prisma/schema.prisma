@@ -442,6 +442,7 @@ model Vendor {
   stockTransactions        StockTransaction[]
   contracts                Contract[]
   maintenanceVisits        MaintenanceVisit[]
+  systemIncidents          SystemIncident[]
   procurementRequests      ProcurementRequest[]
 
   @@map("vendors")
@@ -1481,6 +1482,7 @@ model Contract {
   site        Site?                @relation(fields: [siteId], references: [id])
   assets      ContractAsset[]
   attachments ContractAttachment[]
+  licenses    SoftwareLicense[]
 
   @@index([siteId])
   @@index([endDate])
@@ -1878,6 +1880,7 @@ model RepairTicket {
   batteryReplacements  UpsBatteryReplacement[]
   tonerReplacements    PrinterTonerReplacement[]
   stockTransactions    StockTransaction[]
+  systemIncidents      SystemIncident[]
 
   @@index([assetId])
   @@index([status])
@@ -2116,6 +2119,7 @@ model RepairRequest {
   department      Department?     @relation(fields: [departmentId], references: [id])
   convertedTicket RepairTicket?   @relation(fields: [convertedTicketId], references: [id])
   comments        RepairComment[]
+  systemIncidents SystemIncident[]
 
   @@index([status])
   @@index([createdAt])
@@ -2555,6 +2559,9 @@ model SoftwareLicense {
   /// รายการเดียว (เช่น Microsoft 365 ที่มีทั้ง Business Basic และ Business Standard คนละโควต้า
   /// คนละราคา คนละ seatSource) เป็นเรื่องการแสดงผลล้วน ๆ — รายงาน/ค่าใช้จ่าย/คลังคีย์ยังอ่านทีละแถว
   parentLicenseId Int?                 @map("parent_license_id")
+  /// ผูกกับสัญญา/ใบสั่งซื้อของ vendor (Contract) ถ้ามี — ให้หน้า /software/[id] ลิงก์ไปดูเอกสารแนบ
+  /// (ใบเสนอราคา/ใบส่งของ/ใบกำกับภาษี/เอกสาร license) ที่แนบไว้ที่สัญญาแทน ไม่มีระบบแนบไฟล์แยกของตัวเอง
+  contractId      Int?                   @map("contract_id")
   notes         String?
   deletedAt     DateTime?              @map("deleted_at") // soft-delete
   createdAt     DateTime               @default(now()) @map("created_at")
@@ -2562,6 +2569,7 @@ model SoftwareLicense {
   department    Department?            @relation(fields: [departmentId], references: [id])
   parent        SoftwareLicense?       @relation("LicenseTier", fields: [parentLicenseId], references: [id], onDelete: SetNull)
   children      SoftwareLicense[]      @relation("LicenseTier")
+  contract        Contract?              @relation(fields: [contractId], references: [id], onDelete: SetNull)
   installations LicenseInstallation[]
   manualSeats   LicenseManualSeat[]
   keys          LicenseKey[]
@@ -2569,6 +2577,7 @@ model SoftwareLicense {
 
   @@index([departmentId])
   @@index([parentLicenseId])
+  @@index([contractId])
   @@map("software_licenses")
 }
 
@@ -3763,4 +3772,219 @@ model AccessFormFieldPlacement {
 
   @@unique([templateId, fieldKey])
   @@map("access_form_field_placements")
+}
+
+// ─── KPI (ใบบันทึก KPI ตามฟอร์ม ISO FM-MR-16-1) ─────────────────────────────
+// ออกแบบร่วมกับผู้ใช้ 2569-09-02 — ดูเหตุผลรายข้อใน docs/kpi/ และ CLAUDE.md
+// หลักสำคัญ: **นิยาม KPI เป็นข้อมูล ไม่ใช่โค้ด** เพิ่ม/แก้เองได้จากหน้าเว็บโดยไม่ต้อง deploy
+
+/// รอบการรายงานของ KPI — ตรงกับช่องติ๊กบนหัวฟอร์ม ("ทุกเดือน / ทุกไตรมาส / ทุกสิ้นปี")
+enum KpiCadence {
+  monthly
+  quarterly
+  yearly
+}
+
+/// ทิศทางที่ถือว่าดี — ใช้ตัดสินผ่าน/ไม่ผ่านโดยไม่ต้องเขียนเงื่อนไขซ้ำทุกที่
+enum KpiDirection {
+  higher // ยิ่งมากยิ่งดี (เช่น % ปิดงานทัน SLA)
+  lower // ยิ่งน้อยยิ่งดี (เช่น เวลาเริ่มดำเนินการเฉลี่ย)
+}
+
+/// นิยาม KPI หนึ่งข้อ = หนึ่ง sheet ในไฟล์ FM-MR-16-1
+/// ปี 2569 มี KPI สองชุดในปีเดียวกัน (ชุดเก่าถึง ส.ค. · ชุดใหม่ตั้งแต่ ก.ย. หลัง QMR อนุมัติ)
+/// จึงต้องมี "ช่วงที่มีผลบังคับใช้" ระดับเดือน ไม่ใช่แค่ธงเปิด/ปิด — ไม่งั้นปิดข้อเก่าแล้วเดือน
+/// ม.ค.-ส.ค. ที่ยังต้องกรอกย้อนหลังจะหายไปด้วย
+model KpiMetric {
+  id      Int        @id @default(autoincrement())
+  key     String     @unique @db.VarChar(60)
+  name    String     @db.VarChar(200)
+  /// ตำแหน่งที่รับผิดชอบ — รองรับไว้ให้เฟสถัดไปเพิ่ม KPI ของ programmer/graphic ได้โดยไม่ต้องแก้โค้ด
+  role    String     @default("support") @db.VarChar(30)
+  cadence KpiCadence @default(monthly)
+
+  /// เดือนแรก/เดือนสุดท้ายที่ KPI ข้อนี้มีผลบังคับใช้ (null = ไม่จำกัดด้านนั้น)
+  effectiveFromYear  Int? @map("effective_from_year")
+  effectiveFromMonth Int? @map("effective_from_month")
+  effectiveToYear    Int? @map("effective_to_year")
+  effectiveToMonth   Int? @map("effective_to_month")
+
+  // ── ข้อความบนหัวใบ ISO (พิมพ์ทับลงแม่แบบตอน export/print) ──
+  objective   String? // วัตถุประสงค์
+  indicator   String? // ดัชนีชี้วัด (KPI)
+  formula     String? // วิธีคำนวณ
+  targetText  String?      @map("target_text") // ค่าเป้าหมายแบบข้อความตามที่เขียนบนกระดาษ
+  /// ค่าเป้าหมายเชิงตัวเลขสำหรับตัดสินผ่าน/ไม่ผ่าน (null = ไม่ตัดสินอัตโนมัติ แค่บันทึกไว้)
+  targetValue Decimal?     @map("target_value") @db.Decimal(12, 2)
+  direction   KpiDirection @default(higher)
+  /// หน่วยของค่า KPI: "percent" | "count" | "minutes" | "hours"
+  unit        String       @default("percent") @db.VarChar(20)
+  /// วิธีแปลงค่าดิบเป็นค่า KPI — ratio | sum | input | auto
+  /// ต้องระบุชัด เดาจากลำดับคอลัมน์ไม่ได้ เพราะลำดับบนกระดาษไม่ตรงกับบทบาทในสูตร
+  /// (sheet "การสำรองข้อมูล" วาง "สำรองข้อมูลทั้งหมด" ไว้ก่อน "ที่สำเร็จ" ซึ่งกลับด้านกับสูตร)
+  valueMode      String  @default("ratio") @map("value_mode") @db.VarChar(10)
+  numeratorKey   String? @map("numerator_key") @db.VarChar(40)
+  denominatorKey String? @map("denominator_key") @db.VarChar(40)
+  /// ใช้กับ valueMode = input (ค่า KPI มาจากช่องเดียว เช่น จำนวนโครงการที่ผ่านอนุมัติ)
+  valueKey       String? @map("value_key") @db.VarChar(40)
+
+  /// เลือกสูตรคำนวณอัตโนมัติจากที่มีในโค้ด (AUTO_SOURCES ใน src/lib/kpi/compute.ts)
+  /// null = KPI แบบกรอกมือ — **เพิ่มสูตรใหม่จากหน้าเว็บไม่ได้ ต้องเพิ่มในโค้ดก่อน** (ข้อจำกัดที่ตกลงกันแล้ว)
+  autoSourceKey String? @map("auto_source_key") @db.VarChar(60)
+
+  // ── บล็อกลงชื่อบนฟอร์ม ──
+  verifierName  String? @map("verifier_name") @db.VarChar(120)
+  approverName  String? @map("approver_name") @db.VarChar(120)
+  approverTitle String? @map("approver_title") @db.VarChar(120)
+
+  sortOrder Int       @default(0) @map("sort_order")
+  deletedAt DateTime? @map("deleted_at") // soft-delete — ข้อมูลปีเก่าต้องเปิดดู/พิมพ์ได้เสมอ
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+
+  inputs  KpiMetricInput[]
+  entries KpiEntry[]
+  notes   KpiPeriodNote[]
+  locks   KpiPeriodLock[]
+
+  @@map("kpi_metrics")
+}
+
+/// คอลัมน์ย่อยใต้หัว "ค่าข้อมูลที่ใช้คำนวณ" บนฟอร์ม — สูงสุด 3 ช่องต่อ KPI
+/// (ทุก KPI ในชุดที่ตกลงกันเข้าโครงนี้หมด ทำให้ใช้แม่แบบพิมพ์เปล่าใบเดียวได้)
+model KpiMetricInput {
+  id        Int    @id @default(autoincrement())
+  metricId  Int    @map("metric_id")
+  key       String @db.VarChar(40)
+  label     String @db.VarChar(120)
+  sortOrder Int    @default(0) @map("sort_order")
+
+  metric KpiMetric @relation(fields: [metricId], references: [id], onDelete: Cascade)
+
+  @@unique([metricId, key])
+  @@map("kpi_metric_inputs")
+}
+
+/// ค่าดิบหนึ่งช่องของหนึ่งเดือน — ผูกกับ (ปี, เดือน) ที่ผู้ใช้เลือก ไม่ใช่วันที่กรอก
+/// จึงกรอกย้อนหลังได้ไม่จำกัดโดยธรรมชาติ (ผู้ใช้ขอไว้ชัดเจน — งานหนักจนลืมกรอกบ่อย)
+/// periodMonth: 1-12 สำหรับรายเดือน · 1-4 สำหรับรายไตรมาส · 0 สำหรับรายปี
+model KpiEntry {
+  id             Int      @id @default(autoincrement())
+  metricId       Int      @map("metric_id")
+  periodYear     Int      @map("period_year")
+  periodMonth    Int      @map("period_month")
+  inputKey       String   @map("input_key") @db.VarChar(40)
+  valueNum       Decimal  @map("value_num") @db.Decimal(14, 2)
+  updatedByEmail String?  @map("updated_by_email") @db.VarChar(120)
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  metric KpiMetric @relation(fields: [metricId], references: [id], onDelete: Cascade)
+
+  @@unique([metricId, periodYear, periodMonth, inputKey])
+  @@index([periodYear, periodMonth])
+  @@map("kpi_entries")
+}
+
+/// ช่องฝั่งขวาของฟอร์มที่ ISO บังคับกรอกเมื่อ KPI ไม่ถึงเป้า
+/// เก็บในระบบเพื่อให้ปีหน้าย้อนดูได้ว่าเคยวิเคราะห์/แก้อะไรไป (เดิมอยู่แต่ในไฟล์ Excel รายปี)
+model KpiPeriodNote {
+  id               Int       @id @default(autoincrement())
+  metricId         Int       @map("metric_id")
+  periodYear       Int       @map("period_year")
+  periodMonth      Int       @map("period_month")
+  verifierName     String?   @map("verifier_name") @db.VarChar(120)
+  rootCause        String?   @map("root_cause")
+  correctiveAction String?   @map("corrective_action")
+  owner            String?   @db.VarChar(120)
+  dueDate          DateTime? @map("due_date") @db.Date
+  fixStatus        String?   @map("fix_status") @db.VarChar(60)
+  remark           String?
+  updatedByEmail   String?   @map("updated_by_email") @db.VarChar(120)
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+
+  metric KpiMetric @relation(fields: [metricId], references: [id], onDelete: Cascade)
+
+  @@unique([metricId, periodYear, periodMonth])
+  @@map("kpi_period_notes")
+}
+
+/// ล็อกรอบเมื่อ "ส่งรายงานแล้ว" พร้อม snapshot ค่าที่รายงานจริง ณ วินาทีนั้น
+/// จำเป็นเพราะฐานของ KPI คือ "คำร้องที่แจ้งเข้ามาในเดือนนั้น" — งานที่ยังไม่ปิดตอนกรอกอาจปิดทีหลัง
+/// ทำให้ค่าคำนวณสดเปลี่ยนไปจากใบที่เซ็นส่ง QMR ไปแล้ว ถ้าไม่ snapshot ผู้ตรวจ ISO เปิดดูทีหลังจะเจอ
+/// เลขไม่ตรงกับกระดาษ · ปลดล็อกได้เฉพาะสิทธิ์ kpi:admin และต้องกรอกเหตุผล (บันทึกลง AuditLog ด้วย)
+model KpiPeriodLock {
+  id              Int       @id @default(autoincrement())
+  metricId        Int       @map("metric_id")
+  periodYear      Int       @map("period_year")
+  periodMonth     Int       @map("period_month")
+  /// ค่าที่รายงานจริง { inputs: {key: number}, value: number|null } — เก็บเป็น JSON เพราะจำนวนช่อง
+  /// ต่างกันไปตาม KPI และต้องคงรูปเดิมไว้แม้นิยาม KPI จะถูกแก้ทีหลัง
+  snapshotJson    Json      @map("snapshot_json")
+  lockedAt        DateTime  @default(now()) @map("locked_at")
+  lockedByEmail   String?   @map("locked_by_email") @db.VarChar(120)
+  unlockedAt      DateTime? @map("unlocked_at")
+  unlockedByEmail String?   @map("unlocked_by_email") @db.VarChar(120)
+  unlockReason    String?   @map("unlock_reason")
+
+  metric KpiMetric @relation(fields: [metricId], references: [id], onDelete: Cascade)
+
+  @@unique([metricId, periodYear, periodMonth])
+  @@map("kpi_period_locks")
+}
+
+/// ประเภทเหตุขัดข้องระบบ — ตรงกับ 3 คอลัมน์ค่าดิบบนฟอร์มเดิม (Network / Server / Cloud)
+enum IncidentCategory {
+  network
+  server
+  cloud
+}
+
+/// ทะเบียนเหตุขัดข้องระบบส่วนกลาง — ต้นทางของ KPI M3 และเป็นประวัติ downtime ขององค์กรในตัวเอง
+///
+/// เก็บ 3 เวลาแยกกันโดยเจตนา เพื่อ**แยกช่วงที่ IT ควบคุมได้ ออกจากช่วงที่รอภายนอก**:
+///   detectedAt ──▶ actionStartedAt ──▶ restoredAt
+///                └ ค่า KPI ────┘└──── เวลารอผู้ให้บริการ (ข้อมูลประกอบ) ────┘
+/// เหตุผล: fiber ขาด แจ้งผู้ให้บริการใน 10 นาที แต่ช่างมาบ่ายวันถัดไป — ถ้าวัด MTTR เต็มเวลา
+/// KPI จะตกด้วยเรื่องที่ IT ทำอะไรไม่ได้เลย (หลักเดียวกับที่ตัด KPI เรื่อง UPS ทิ้ง)
+/// ตัวเลข "เวลารอผู้ให้บริการ" ที่สะสมไว้ใช้เป็นหลักฐานต่อรอง SLA / เปลี่ยนผู้ให้บริการได้จริง
+///
+/// นับเฉพาะ "ระบบส่วนกลางใช้งานไม่ได้" — เครื่องผู้ใช้รายคนเสียไม่นับ เพราะไปนับใน KPI M2 แล้ว
+/// (ห้ามนับซ้ำสองข้อ) · **กรอกย้อนหลังเป็นเรื่องปกติ** เพราะตอนเน็ตดับจะเปิดระบบนี้ไม่ได้เลย
+model SystemIncident {
+  id              Int              @id @default(autoincrement())
+  category        IncidentCategory
+  detectedAt      DateTime         @map("detected_at")
+  actionStartedAt DateTime?        @map("action_started_at")
+  restoredAt      DateTime?        @map("restored_at")
+  title           String           @db.VarChar(200)
+  cause           String?
+  note            String?
+  vendorId        Int?             @map("vendor_id")
+  repairRequestId Int?             @map("repair_request_id")
+  repairTicketId  Int?             @map("repair_ticket_id")
+  createdByEmail  String?          @map("created_by_email") @db.VarChar(120)
+  deletedAt       DateTime?        @map("deleted_at")
+  createdAt       DateTime         @default(now()) @map("created_at")
+  updatedAt       DateTime         @updatedAt @map("updated_at")
+
+  vendor        Vendor?        @relation(fields: [vendorId], references: [id], onDelete: SetNull)
+  repairRequest RepairRequest? @relation(fields: [repairRequestId], references: [id], onDelete: SetNull)
+  repairTicket  RepairTicket?  @relation(fields: [repairTicketId], references: [id], onDelete: SetNull)
+
+  @@index([detectedAt])
+  @@index([vendorId])
+  @@map("system_incidents")
+}
+
+/// วันหยุดขององค์กร — **ใช้ทั้งระบบ ไม่ใช่เฉพาะ KPI**
+/// องค์กรนี้เลื่อนวันหยุดเองได้ ไม่ตรงปฏิทินราชการเสมอไป (ยืน 13 วัน/ปี ตามกฎหมาย) จึงต้องกรอกเอง
+/// ห้ามฝังรายการวันหยุดไว้ในโค้ด · ใช้กับนาฬิกาเวลาทำการใน src/lib/business-hours.ts
+model OrgHoliday {
+  id        Int      @id @default(autoincrement())
+  /// วันที่ตามปฏิทินไทย เก็บเป็น date ล้วน (ไม่มีเวลา) — จับคู่กับ thDateKey()
+  date      DateTime @unique @db.Date
+  name      String   @db.VarChar(120)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("org_holidays")
 }

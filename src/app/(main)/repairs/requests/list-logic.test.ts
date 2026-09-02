@@ -96,16 +96,56 @@ test("fmtRelDue: ปิดงานแล้ว", () => {
   assert.deepEqual(fmtRelDue("2026-07-02T00:00:00.000Z", 0, true), { text: "ปิดแล้ว", overdue: false });
 });
 
-test("fmtRelDue: หน่วยนาที / ชั่วโมง / วัน", () => {
-  const due = new Date("2026-07-02T00:00:00.000Z").getTime();
-  assert.deepEqual(fmtRelDue(new Date(due).toISOString(), due - 30 * 60000, false), { text: "เหลือ 30 นาที", overdue: false });
-  assert.deepEqual(fmtRelDue(new Date(due).toISOString(), due - 4 * 3600000, false), { text: "เหลือ 4 ชม.", overdue: false });
-  assert.deepEqual(fmtRelDue(new Date(due).toISOString(), due - 3 * 86400000, false), { text: "เหลือ 3 วัน", overdue: false });
+/**
+ * fmtRelDue นับ "เวลาทำการ" ไม่ใช่นาฬิกา 24 ชม. (เปลี่ยนเมื่อ 2569-09-02)
+ * เคสทดสอบจึงต้องตั้งเวลาให้อยู่ในเวลาทำการจริง — ค่าเริ่มต้นคือ จ.-ส. 08:00-17:00 (9 ชม./วัน)
+ * 2 ก.ค. 2026 = วันพฤหัส · เขียนเป็นเวลาไทยเพื่อให้อ่านรู้เรื่องและไม่ผูกกับ TZ ของเครื่องที่รัน
+ */
+const thTime = (y: number, m: number, d: number, hh: number, mm = 0) =>
+  new Date(Date.UTC(y, m - 1, d, hh, mm) - 7 * 60 * 60 * 1000).getTime();
+
+test("fmtRelDue: หน่วยนาที / ชั่วโมง / วันทำการ", () => {
+  const due = thTime(2026, 7, 2, 15, 0); // พฤหัส 15:00
+  assert.deepEqual(fmtRelDue(new Date(due).toISOString(), thTime(2026, 7, 2, 14, 30), false), {
+    text: "เหลือ 30 นาที",
+    overdue: false,
+  });
+  assert.deepEqual(fmtRelDue(new Date(due).toISOString(), thTime(2026, 7, 2, 11, 0), false), {
+    text: "เหลือ 4 ชม.",
+    overdue: false,
+  });
+  // ย้อนไป 3 วันทำการ = จันทร์ 29 มิ.ย. 15:00 (อาทิตย์ไม่นับ)
+  assert.deepEqual(fmtRelDue(new Date(due).toISOString(), thTime(2026, 6, 29, 15, 0), false), {
+    text: "เหลือ 3 วันทำการ",
+    overdue: false,
+  });
+});
+
+test("fmtRelDue: ข้ามคืนไม่นับเวลานอกเวลาทำการ", () => {
+  // เส้นตายพฤหัส 10:00 · ตอนนี้พุธ 16:00 → เหลือ 1 ชม.ของพุธ + 2 ชม.เช้าพฤหัส = 3 ชม.
+  // (ถ้ายังนับ 24 ชม. จะได้ "เหลือ 18 ชม." ซึ่งทำให้คนวางแผนงานผิด)
+  const due = thTime(2026, 7, 2, 10, 0);
+  assert.deepEqual(fmtRelDue(new Date(due).toISOString(), thTime(2026, 7, 1, 16, 0), false), {
+    text: "เหลือ 3 ชม.",
+    overdue: false,
+  });
 });
 
 test("fmtRelDue: เกินกำหนด", () => {
-  const due = new Date("2026-07-02T00:00:00.000Z").getTime();
-  assert.deepEqual(fmtRelDue(new Date(due).toISOString(), due + 4 * 3600000, false), { text: "เกิน 4 ชม.", overdue: true });
+  const due = thTime(2026, 7, 2, 10, 0);
+  assert.deepEqual(fmtRelDue(new Date(due).toISOString(), thTime(2026, 7, 2, 14, 0), false), {
+    text: "เกิน 4 ชม.",
+    overdue: true,
+  });
+});
+
+test("fmtRelDue: วันอาทิตย์นาฬิกาไม่เดิน", () => {
+  // เส้นตายเสาร์ 4 ก.ค. 16:00 · ตอนนี้อาทิตย์ 5 ก.ค. 12:00 → เกินแค่ 1 ชม. (ของเสาร์) ไม่ใช่ 20 ชม.
+  const due = thTime(2026, 7, 4, 16, 0);
+  assert.deepEqual(fmtRelDue(new Date(due).toISOString(), thTime(2026, 7, 5, 12, 0), false), {
+    text: "เกิน 1 ชม.",
+    overdue: true,
+  });
 });
 
 test("initials: ตัวอักษรแรกของชื่อ / ไม่มีชื่อ = +", () => {

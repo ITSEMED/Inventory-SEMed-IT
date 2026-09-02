@@ -1,0 +1,214 @@
+import Link from "next/link";
+import { AlertTriangle, CalendarClock, ClipboardList, Lock, Target } from "lucide-react";
+import { PageShell } from "@/components/layout/page-shell";
+import { SectionCard } from "@/components/ui/section-card";
+import { StatTile, STAT_TILE_ACCENTS } from "@/components/ui/stat-tile";
+import { EmptyState } from "@/components/ui/empty-state";
+import { requireAuth } from "@/lib/actions/_session";
+import { formatKpiValue } from "@/lib/kpi/compute";
+import { periodLabel, periodsOfYear } from "@/lib/kpi/definitions";
+import { countPendingPeriods, listKpiYears, loadKpiYear } from "@/lib/kpi/load";
+import { KPI_STATUS_META } from "@/components/kpi/kpi-status";
+import { KpiYearPicker } from "./year-picker";
+import { cn } from "@/lib/utils";
+
+export const dynamic = "force-dynamic";
+
+export default async function KpiOverviewPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ year?: string }>;
+}) {
+  await requireAuth();
+  const sp = await searchParams;
+  const years = await listKpiYears();
+  const year = Number(sp.year) || years[0];
+  const data = await loadKpiYear(year);
+  const pending = countPendingPeriods(data);
+
+  const all = data.metrics.flatMap((m) => m.periods.filter((p) => p.effective));
+  const pass = all.filter((p) => p.status === "pass").length;
+  const fail = all.filter((p) => p.status === "fail").length;
+  const empty = all.filter((p) => p.status === "empty").length;
+  const locked = all.filter((p) => p.locked).length;
+
+  const monthly = data.metrics.filter((m) => m.metric.cadence === "monthly");
+  const others = data.metrics.filter((m) => m.metric.cadence !== "monthly");
+  const months = periodsOfYear(year, "monthly");
+
+  return (
+    <PageShell
+      title="ตัวชี้วัด KPI"
+      subtitle={`ใบบันทึก KPI (FM-MR-16-1) · ปีงบ ${year + 543} · กรอก คำนวณ และส่งออกที่เดียว`}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <KpiYearPicker years={years} current={year} />
+        <Link href="/settings/holidays" className="text-xs font-medium text-primary underline-offset-4 hover:underline">
+          ตั้งเวลาทำการ / วันหยุดองค์กร
+        </Link>
+      </div>
+
+      {/* เตือนก่อนที่ตัวเลขจะผิดโดยไม่มีใครรู้ — ไม่คำนวณเงียบ ๆ แล้วให้ค่าที่เชื่อไม่ได้ */}
+      {!data.holidaysConfigured && (
+        <div className="surface flex items-start gap-2.5 border-warm/40 p-4 text-sm">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warm" aria-hidden />
+          <p className="min-w-0">
+            <span className="font-semibold text-warm">ยังไม่ได้ตั้งวันหยุดของปี {year + 543}</span> — ตัวเลขที่คำนวณ
+            จากเวลาทำการ (เช่น การแก้ปัญหาภายใน SLA) จะยังไม่หักวันหยุดนักขัตฤกษ์ออก{" "}
+            <Link href="/settings/holidays" className="font-medium text-primary underline-offset-4 hover:underline">
+              ตั้งวันหยุดที่นี่
+            </Link>
+          </p>
+        </div>
+      )}
+
+      {pending.length > 0 && (
+        <div className="surface flex items-start gap-2.5 p-4 text-sm">
+          <CalendarClock className="mt-0.5 h-4 w-4 shrink-0 text-warm" aria-hidden />
+          <div className="min-w-0">
+            <p className="font-semibold">ยังไม่ได้กรอก {pending.reduce((n, p) => n + p.metrics.length, 0)} รายการ</p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              {pending
+                .map((p) => `${periodLabel({ year, month: p.month }, p.cadence, { short: true })} (${p.metrics.length})`)
+                .join(" · ")}
+            </p>
+          </div>
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <StatTile label="ถึงเป้า" value={String(pass)} sub="งวดที่ผ่านเกณฑ์" icon={Target} accent={STAT_TILE_ACCENTS.primary} />
+        <StatTile label="ไม่ถึงเป้า" value={String(fail)} sub="ต้องมีคำอธิบายในใบ" icon={AlertTriangle} accent={STAT_TILE_ACCENTS.red} />
+        <StatTile label="ยังไม่กรอก" value={String(empty)} sub="งวดที่ถึงกำหนดแล้ว" icon={ClipboardList} accent={STAT_TILE_ACCENTS.amber} />
+        <StatTile label="ส่งรายงานแล้ว" value={String(locked)} sub="ล็อกค่าที่รายงานไว้" icon={Lock} accent={STAT_TILE_ACCENTS.violet} />
+      </div>
+
+      <SectionCard title={`ภาพรวมรายเดือน ปี ${year + 543}`}>
+        {monthly.length === 0 ? (
+          <EmptyState title="ยังไม่มี KPI รายเดือน" description="เพิ่มได้ที่หน้าตั้งค่า KPI" />
+        ) : (
+          /* ตารางกว้าง 13 คอลัมน์ — ต้องเลื่อนแนวนอนบนมือถือ และตรึงคอลัมน์ชื่อไว้ซ้าย
+             ไม่งั้นเลื่อนไปดูเดือน ธ.ค. แล้วไม่รู้ว่าแถวไหนคือ KPI อะไร */
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[52rem] border-collapse text-sm">
+              <caption className="sr-only">สถานะ KPI รายเดือนของปี {year + 543}</caption>
+              <thead>
+                <tr>
+                  <th scope="col" className="sticky left-0 z-10 bg-card px-3 py-2 text-left text-xs font-semibold text-muted-foreground">
+                    ตัวชี้วัด
+                  </th>
+                  {months.map((p) => (
+                    <th key={p.month} scope="col" className="px-1 py-2 text-center text-2xs font-semibold text-muted-foreground">
+                      {periodLabel(p, "monthly", { short: true })}
+                    </th>
+                  ))}
+                  <th scope="col" className="px-3 py-2 text-right text-xs font-semibold text-muted-foreground">
+                    รวมทั้งปี
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {monthly.map((m) => (
+                  <tr key={m.metric.id} className="border-t border-border">
+                    <th scope="row" className="sticky left-0 z-10 max-w-[15rem] bg-card px-3 py-2 text-left font-medium">
+                      <Link
+                        href={`/kpi/${m.metric.key}?year=${year}`}
+                        className="block truncate text-primary underline-offset-4 hover:underline"
+                      >
+                        {m.metric.name}
+                      </Link>
+                      {m.metric.targetText && (
+                        <span className="block truncate text-2xs font-normal text-muted-foreground">
+                          เป้า {m.metric.targetText}
+                        </span>
+                      )}
+                    </th>
+                    {m.periods.map((p) => {
+                      const meta = KPI_STATUS_META[p.status];
+                      return (
+                        <td key={p.period.month} className="px-1 py-2 text-center">
+                          {p.effective ? (
+                            <span
+                              className={cn(
+                                "mx-auto flex h-7 w-7 items-center justify-center rounded-md border text-2xs font-semibold",
+                                meta.className
+                              )}
+                              title={`${periodLabel(p.period, "monthly")}: ${meta.label}${
+                                p.value != null ? ` (${formatKpiValue(p.value, m.metric.unit)})` : ""
+                              }`}
+                            >
+                              <span className="sr-only">
+                                {periodLabel(p.period, "monthly")}: {meta.label}
+                              </span>
+                              <span aria-hidden>{p.locked ? "🔒" : meta.glyph}</span>
+                            </span>
+                          ) : (
+                            // นอกช่วงที่ KPI ข้อนี้บังคับใช้ (ปี 2569 มี KPI สองชุด — เก่าถึง ส.ค. ใหม่ตั้งแต่ ก.ย.)
+                            <span className="text-muted-foreground/40" title="ไม่ได้บังคับใช้ในงวดนี้">
+                              ·
+                            </span>
+                          )}
+                        </td>
+                      );
+                    })}
+                    <td className="px-3 py-2 text-right font-semibold tabular-nums">
+                      {formatKpiValue(m.summary.value, m.metric.unit)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <div className="mt-3 flex flex-wrap gap-3 text-2xs text-muted-foreground">
+          {(["pass", "fail", "empty", "unavailable", "future"] as const).map((s) => (
+            <span key={s} className="inline-flex items-center gap-1.5">
+              <span className={cn("h-2.5 w-2.5 rounded-sm", KPI_STATUS_META[s].dot)} aria-hidden />
+              {KPI_STATUS_META[s].label}
+            </span>
+          ))}
+          <span className="inline-flex items-center gap-1.5">🔒 ส่งรายงานแล้ว</span>
+        </div>
+      </SectionCard>
+
+      {others.length > 0 && (
+        <SectionCard title="รายไตรมาส / รายปี">
+          <ul className="divide-y divide-border">
+            {others.map((m) => (
+              <li key={m.metric.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
+                <div className="min-w-0">
+                  <Link
+                    href={`/kpi/${m.metric.key}?year=${year}`}
+                    className="block truncate font-medium text-primary underline-offset-4 hover:underline"
+                  >
+                    {m.metric.name}
+                  </Link>
+                  <span className="text-2xs text-muted-foreground">
+                    {m.metric.cadence === "quarterly" ? "รายไตรมาส" : "รายปี"}
+                    {m.metric.targetText ? ` · เป้า ${m.metric.targetText}` : ""}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2">
+                  {m.periods
+                    .filter((p) => p.effective)
+                    .map((p) => (
+                      <span
+                        key={p.period.month}
+                        className={cn(
+                          "rounded-md border px-2 py-0.5 text-2xs font-semibold",
+                          KPI_STATUS_META[p.status].className
+                        )}
+                      >
+                        {periodLabel(p.period, m.metric.cadence, { short: true })}:{" "}
+                        {formatKpiValue(p.value, m.metric.unit)}
+                      </span>
+                    ))}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </SectionCard>
+      )}
+    </PageShell>
+  );
+}

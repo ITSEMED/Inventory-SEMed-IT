@@ -2,6 +2,9 @@ import { prisma } from "@/lib/prisma";
 import { getSignedUrls } from "@/lib/media";
 import { PageShell } from "@/components/layout/page-shell";
 import { getTicketConfig } from "@/lib/ticket-config";
+import { loadBusinessHours } from "@/lib/business-hours-server";
+import { toBusinessHoursDto } from "@/lib/business-hours";
+import { BusinessHoursProvider } from "@/components/business-hours-provider";
 import { getOperator } from "@/lib/actions/_session";
 import { RequestsInbox } from "./requests-inbox";
 import { toRow } from "./row-mapper";
@@ -11,11 +14,12 @@ export const dynamic = "force-dynamic";
 export default async function RepairRequestsPage() {
   // cfg.retentionDays เป็นตัวเดียวที่ query requests ต้องใช้จริง (ทำ closedCutoff) — staff/vendors/
   // operator ไม่ผูกกับ cfg เลย เดิมรอ cfg คนเดียวก่อนทั้งที่ยิงคู่ขนานกับ cfg ได้ตั้งแต่แรก
-  const [cfg, staff, vendors, operator] = await Promise.all([
+  const [cfg, staff, vendors, operator, bh] = await Promise.all([
     getTicketConfig(),
     prisma.appUser.findMany({ where: { isActive: true }, orderBy: { fullName: "asc" }, select: { email: true, fullName: true, team: true, level: true } }),
     prisma.vendor.findMany({ select: { name: true }, orderBy: { name: "asc" } }),
     getOperator(),
+    loadBusinessHours(),
   ]);
 
   // งานที่ยังค้าง = เอาหมด · งานที่จบแล้ว = เอาแค่ N วันล่าสุด (ตั้งค่าได้ที่ /settings/ticket-system)
@@ -43,12 +47,15 @@ export default async function RepairRequestsPage() {
   // sign รูปแนบทั้งหน้าในครั้งเดียว — เดิมยิง Supabase Storage 1 ครั้งต่อ 1 รูป
   const signed = await getSignedUrls(requests.flatMap((r) => r.attachments ?? []));
 
-  const rows = requests.map((r) => toRow(r, cfg, now, signed));
+  // เส้นตาย SLA คิดด้วยนาฬิกาเวลาทำการชุดเดียวกับที่ KPI ใช้ (loadBusinessHours)
+  const rows = requests.map((r) => toRow(r, cfg, now, signed, bh.config));
 
   return (
     <PageShell title="คำร้องแจ้งปัญหา (แจ้งเข้ามาใหม่)" subtitle="รายการที่พนักงานแจ้งผ่านฟอร์ม · Ticket Support">
-      <RequestsInbox requests={rows} staff={staff} serverNow={now} labels={{ priority: cfg.priorityLabels, status: cfg.statusLabels }}
-        vendorNames={vendors.map((v) => v.name)} currentEmail={operator.email} />
+      <BusinessHoursProvider value={toBusinessHoursDto(bh.config)}>
+        <RequestsInbox requests={rows} staff={staff} serverNow={now} labels={{ priority: cfg.priorityLabels, status: cfg.statusLabels }}
+          vendorNames={vendors.map((v) => v.name)} currentEmail={operator.email} />
+      </BusinessHoursProvider>
     </PageShell>
   );
 }

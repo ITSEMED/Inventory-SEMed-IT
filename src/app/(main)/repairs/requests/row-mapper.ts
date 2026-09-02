@@ -1,5 +1,6 @@
 import type { RepairRequest, RepairStatus } from "@prisma/client";
 import type { TicketConfig } from "@/lib/ticket-config";
+import { type BusinessHoursConfig, DEFAULT_BUSINESS_HOURS, addBusinessHours } from "@/lib/business-hours";
 import { OPENISH_STATUSES, type Row } from "./shared";
 
 // นาฬิกา SLA เดินเฉพาะตอนที่งานยังอยู่ในมือ IT — ดู isOpenish ใน shared.ts ว่าทำไม converted ไม่นับ
@@ -13,16 +14,25 @@ export type RequestWithRelations = RepairRequest & {
 /**
  * แปลงแถว RepairRequest ดิบ → Row พร้อมคำนวณ SLA ทั้งคู่ (ตอบรับ + แก้ไขเสร็จ)
  * ใช้ร่วมกันทั้งหน้ารายการ, หน้ารายละเอียด, และ Dispatch Board — กันคำนวณ SLA เพี้ยนไม่ตรงกันระหว่างหน้า
+ *
+ * ⚠️ **นาฬิกา SLA เดินเฉพาะเวลาทำการ** (จ.-ส. 08:00-17:00 ตั้งค่าได้ที่ /settings/holidays)
+ * เปลี่ยนจากการนับ 24 ชม. เดิมเมื่อ 2569-09-02 เพราะ SLA ด่วนสูง 4 ชม. ทำให้คำร้องที่แจ้ง 16:30
+ * วันเสาร์ "เกิน SLA" ตอนตี 4 วันอาทิตย์ทั้งที่ไม่มีใครอยู่ทำงาน
+ *
+ * ค่านี้ต้องเป็นชุดเดียวกับที่ KPI ใช้เสมอ (`loadBusinessHours()` ฝั่ง server) — ถ้าแยกกันคำนวณ
+ * ตัวเลขบนบอร์ดกับบนรายงาน KPI จะไม่ตรงกัน · ไม่ส่ง `businessHours` มา = ใช้ค่าเริ่มต้น (ไม่รวมวันหยุด)
  */
 export function toRow(
   r: RequestWithRelations,
   cfg: Pick<TicketConfig, "slaHours" | "slaDefault" | "slaResponseHours">,
   now: number,
-  signed: Record<string, string | null>
+  signed: Record<string, string | null>,
+  businessHours: BusinessHoursConfig = DEFAULT_BUSINESS_HOURS
 ): Row {
-  const resolveDueMs = r.createdAt.getTime() + (cfg.slaHours[r.priority as keyof typeof cfg.slaHours] ?? cfg.slaDefault) * 3600_000;
+  const resolveHours = cfg.slaHours[r.priority as keyof typeof cfg.slaHours] ?? cfg.slaDefault;
+  const resolveDueMs = addBusinessHours(r.createdAt, resolveHours, businessHours).getTime();
   const responseHours = cfg.slaResponseHours[r.priority as keyof typeof cfg.slaResponseHours] ?? cfg.slaHours[r.priority as keyof typeof cfg.slaHours] ?? cfg.slaDefault;
-  const responseDueMs = r.createdAt.getTime() + responseHours * 3600_000;
+  const responseDueMs = addBusinessHours(r.createdAt, responseHours, businessHours).getTime();
   const open = OPEN.has(r.status);
 
   return {
