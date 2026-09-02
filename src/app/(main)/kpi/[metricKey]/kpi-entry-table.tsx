@@ -3,12 +3,13 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Check, Loader2, Lock, LockOpen, TriangleAlert } from "lucide-react";
+import { Check, Loader2, Lock, LockOpen, Sparkles, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useConfirm, usePrompt } from "@/components/ui/use-confirm";
 import { KPI_STATUS_META } from "@/components/kpi/kpi-status";
 import { saveKpiEntry, saveKpiNote, lockKpiPeriod, unlockKpiPeriod } from "@/lib/actions/kpi";
+import { generateKpiNoteDraft } from "@/lib/actions/kpi-ai";
 import { formatKpiValue, type KpiStatus } from "@/lib/kpi/compute";
 import { periodLabel, type KpiCadence, type KpiUnit } from "@/lib/kpi/definitions";
 import { cn } from "@/lib/utils";
@@ -49,6 +50,8 @@ type SaveState = "idle" | "saving" | "saved" | "error";
 
 export function KpiEntryTable({
   metricId,
+  metricName,
+  metricInfo,
   year,
   cadence,
   unit,
@@ -57,8 +60,11 @@ export function KpiEntryTable({
   summary,
   canWrite,
   canAdmin,
+  aiEnabled,
 }: {
   metricId: number;
+  metricName: string;
+  metricInfo: { indicator: string | null; targetText: string | null; targetValue: number | null; direction: "higher" | "lower" };
   year: number;
   cadence: KpiCadence;
   unit: KpiUnit;
@@ -67,6 +73,8 @@ export function KpiEntryTable({
   summary: { inputs: Record<string, number | null>; value: number | null };
   canWrite: boolean;
   canAdmin: boolean;
+  /** ปุ่ม "ร่างด้วย AI" ควรโผล่ไหม — false เมื่อไม่ได้ตั้งค่า GEMINI_API_KEY (ไม่ใช่กดแล้ว error) */
+  aiEnabled: boolean;
 }) {
   const router = useRouter();
   const { confirm, dialog: confirmDialog } = useConfirm();
@@ -372,11 +380,17 @@ export function KpiEntryTable({
       {openNote !== null && (
         <NoteEditor
           metricId={metricId}
+          metricName={metricName}
+          metricInfo={metricInfo}
+          unit={unit}
+          inputs={inputs}
           year={year}
           month={openNote}
           cadence={cadence}
           initial={rows.find((r) => r.month === openNote)?.note ?? null}
+          row={rows.find((r) => r.month === openNote) ?? null}
           disabled={!canWrite || (rows.find((r) => r.month === openNote)?.locked ?? false)}
+          aiEnabled={aiEnabled}
           onClose={() => setOpenNote(null)}
         />
       )}
@@ -392,19 +406,31 @@ export function KpiEntryTable({
  */
 function NoteEditor({
   metricId,
+  metricName,
+  metricInfo,
+  unit,
+  inputs,
   year,
   month,
   cadence,
   initial,
+  row,
   disabled,
+  aiEnabled,
   onClose,
 }: {
   metricId: number;
+  metricName: string;
+  metricInfo: { indicator: string | null; targetText: string | null; targetValue: number | null; direction: "higher" | "lower" };
+  unit: KpiUnit;
+  inputs: { key: string; label: string }[];
   year: number;
   month: number;
   cadence: KpiCadence;
   initial: PeriodRow["note"];
+  row: PeriodRow | null;
   disabled: boolean;
+  aiEnabled: boolean;
   onClose: () => void;
 }) {
   const [reasonNotMet, setReasonNotMet] = React.useState(initial?.reasonNotMet ?? "");
@@ -414,13 +440,53 @@ function NoteEditor({
   const [fixStatus, setFixStatus] = React.useState(initial?.fixStatus ?? "");
   const [remark, setRemark] = React.useState(initial?.remark ?? "");
   const [saving, setSaving] = React.useState(false);
+  const [drafting, setDrafting] = React.useState(false);
   const [error, setError] = React.useState("");
+
+  const handleAiDraft = async () => {
+    if (!row) return;
+    setDrafting(true);
+    setError("");
+    const inputSummary = inputs.map((i) => `${i.label}: ${row.inputs[i.key] ?? "—"}`).join(" · ") || "—";
+    const res = await generateKpiNoteDraft({
+      metricName,
+      indicator: metricInfo.indicator,
+      periodLabel: `${periodLabel({ year, month }, cadence)} ${year + 543}`,
+      unit,
+      targetText: metricInfo.targetText,
+      targetValue: metricInfo.targetValue,
+      value: row.value,
+      inputSummary,
+      direction: metricInfo.direction,
+    });
+    setDrafting(false);
+    if (!res.success) {
+      setError(res.error);
+      return;
+    }
+    setReasonNotMet(res.draft.reasonNotMet);
+    setRootCause(res.draft.rootCause);
+    setCorrectiveAction(res.draft.correctiveAction);
+  };
 
   return (
     <div className="surface space-y-3 p-4">
-      <h3 className="text-sm font-semibold">
-        คำอธิบายของ{periodLabel({ year, month }, cadence)} {year + 543}
-      </h3>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-sm font-semibold">
+          คำอธิบายของ{periodLabel({ year, month }, cadence)} {year + 543}
+        </h3>
+        {aiEnabled && !disabled && (
+          <Button type="button" size="sm" variant="outline" disabled={drafting} onClick={handleAiDraft}>
+            {drafting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
+            {drafting ? "กำลังร่าง…" : "ร่างด้วย AI"}
+          </Button>
+        )}
+      </div>
+      {aiEnabled && (
+        <p className="text-2xs text-muted-foreground">
+          AI ร่างจากตัวเลขที่คำนวณได้เท่านั้น ไม่รู้สาเหตุจริงในโลกจริง — ต้องอ่านและเติมสาเหตุจริงเองก่อนบันทึกเสมอ
+        </p>
+      )}
       {/* ช่องแรกตรงกับคอลัมน์ "สาเหตุ KPI ไม่ถึงเป้าหมาย" บนกระดาษ (สรุปเหตุผลกว้างๆ) — ต่างจาก
           "สาเหตุราก" ในตารางวิเคราะห์ด้านล่างที่เจาะลึกกว่า (ทั้งสองช่องแยกกันบนฟอร์ม ISO จริง) */}
       <label className="block text-xs font-medium">

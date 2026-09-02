@@ -15,6 +15,7 @@ import { KpiExportButtons } from "./export-buttons";
 import { OnboardingWindowEditor } from "./onboarding-window-editor";
 import { KpiTrendChart } from "@/components/kpi/lazy-charts";
 import type { TrendPoint } from "@/components/kpi/kpi-trend-chart";
+import { isKpiAiEnabled } from "@/lib/actions/kpi-ai";
 
 export const dynamic = "force-dynamic";
 
@@ -33,12 +34,13 @@ export default async function KpiMetricPage({
   const years = await listKpiYears();
   const year = Number(sp.year) || years[0];
 
-  const [data, canWrite, canAdmin, pdfTemplate] = await Promise.all([
+  const [data, canWrite, canAdmin, pdfTemplate, aiEnabled] = await Promise.all([
     loadKpiYear(year, { metricKey }),
     hasCap("kpi:write"),
     hasCap("kpi:admin"),
     // มีแม่แบบ FM-MR-16-1 วางตำแหน่งช่องไว้แล้วหรือยัง — โผล่ปุ่ม "พิมพ์ PDF" เฉพาะตอนพร้อมใช้จริง
     prisma.kpiFormTemplate.findFirst({ where: { fields: { some: {} } }, select: { id: true } }),
+    isKpiAiEnabled(),
   ]);
   const entry = data.metrics[0];
   if (!entry) notFound();
@@ -158,6 +160,13 @@ export default async function KpiMetricPage({
         )}
         <KpiEntryTable
           metricId={metric.id}
+          metricName={metric.name}
+          metricInfo={{
+            indicator: metric.indicator,
+            targetText: metric.targetText,
+            targetValue: metric.targetValue,
+            direction: metric.direction,
+          }}
           year={year}
           cadence={metric.cadence}
           unit={metric.unit}
@@ -166,6 +175,7 @@ export default async function KpiMetricPage({
           summary={summary}
           canWrite={canWrite}
           canAdmin={canAdmin}
+          aiEnabled={aiEnabled}
         />
       </SectionCard>
 
