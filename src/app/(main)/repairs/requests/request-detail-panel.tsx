@@ -155,7 +155,12 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
             {request.problemTypes.join(" · ") || "ไม่ระบุประเภทปัญหา"}
           </span>
         </div>
-        <h2 className="font-manrope text-xl font-bold leading-snug tracking-tight text-foreground">
+        {/* ป้ายกำกับเล็กบอกว่าข้อความด้านล่างคือ "สิ่งที่ผู้แจ้งพิมพ์มา" ไม่ใช่หัวข้อของระบบ — จำเป็น
+            เมื่ออาการยาว เพราะ h2 ตัวใหญ่+หนาเพียงอย่างเดียวอาจดูเหมือนพาดหัวที่ระบบตั้งเอง
+            (ตกลงกับผู้ใช้ 2569-09-02) จำกัด 2 บรรทัดกันข้อความยาวดันหน้า — เนื้อความเต็มไม่ตัดอยู่ใน
+            การ์ด "รายละเอียด / อาการ" ด้านล่างอยู่แล้ว (มีป้ายชื่อชัดเจน คนละบทบาทกับพาดหัวนี้) */}
+        <p className="text-2xs font-medium uppercase tracking-wide text-muted-foreground">อาการที่แจ้ง</p>
+        <h2 className="line-clamp-2 font-manrope text-xl font-bold leading-snug tracking-tight text-foreground">
           {request.description || "ไม่ได้ระบุอาการ"}
         </h2>
         <div className="flex flex-wrap items-center gap-1.5">
@@ -171,15 +176,10 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
         {/* ── ซ้าย ── */}
         <div className="space-y-5">
-          {/* ข้อมูลงาน/ผู้แจ้ง มาก่อน stepper โดยตั้งใจ — คนเปิดหน้านี้ต้องรู้ว่าใครแจ้ง ที่ไหน
-              ใครรับผิดชอบ ก่อนจะสนใจว่าตอนนี้อยู่ขั้นไหนของกระบวนการ */}
-          <SectionCard title="ข้อมูลงาน" contentClassName="grid grid-cols-2 gap-2.5">
-            <InfoBox icon={<Building2 className="h-3.5 w-3.5" />} label="แผนก" value={request.departmentName ?? "ไม่ระบุแผนก"} />
-            <InfoBox icon={<MapPin className="h-3.5 w-3.5" />} label="สถานที่" value={request.location} />
-            <InfoBox icon={<UserRound className="h-3.5 w-3.5" />} label="ผู้รับผิดชอบงาน" value={nameOf(request.assignedToEmail) ?? "ยังไม่มอบหมาย"} />
-            <InfoBox icon={<Timer className="h-3.5 w-3.5" />} label="ความสำคัญ" value={prioLabel(request.priority)} />
-          </SectionCard>
-
+          {/* ข้อมูลผู้แจ้ง/งาน มาก่อน stepper โดยตั้งใจ — คนเปิดหน้านี้ต้องรู้ว่าใครแจ้ง ที่ไหน
+              ใครรับผิดชอบ ก่อนจะสนใจว่าตอนนี้อยู่ขั้นไหนของกระบวนการ
+              ผู้แจ้งมาก่อนข้อมูลงาน — h2 ด้านบนบอก "ปัญหาอะไร" แล้ว ต่อเนื่องด้วย "ใครแจ้ง" ก่อน
+              "ใครรับผิดชอบ/จัดสรรงาน" (ตกลงกับผู้ใช้ 2569-09-02 — เดิมสลับกัน) */}
           <Card className="space-y-3 p-5">
             <CardTitle className="text-sm">ข้อมูลผู้แจ้ง</CardTitle>
             <div className="grid grid-cols-1 gap-x-4 gap-y-1.5 text-sm sm:grid-cols-2">
@@ -206,6 +206,13 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
               </div>
             )}
           </Card>
+
+          <SectionCard title="ข้อมูลงาน" contentClassName="grid grid-cols-2 gap-2.5">
+            <InfoBox icon={<Building2 className="h-3.5 w-3.5" />} label="แผนก" value={request.departmentName ?? "ไม่ระบุแผนก"} />
+            <InfoBox icon={<MapPin className="h-3.5 w-3.5" />} label="สถานที่" value={request.location} />
+            <InfoBox icon={<UserRound className="h-3.5 w-3.5" />} label="ผู้รับผิดชอบงาน" value={nameOf(request.assignedToEmail) ?? "ยังไม่มอบหมาย"} />
+            <InfoBox icon={<Timer className="h-3.5 w-3.5" />} label="ความสำคัญ" value={prioLabel(request.priority)} />
+          </SectionCard>
 
           {/* stepper กลางตัวเดียวกับใบยืม/คำขอเบิก/ใบซ่อม — เดิมหน้านี้เขียน stepper ของตัวเอง */}
           <RequestTracker
@@ -290,6 +297,38 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
 
         {/* ── ขวา ── */}
         <div className="space-y-5">
+          {/* ตัวควบคุมสถานะ/มอบหมายจริง (ต่างจาก badge อ่านอย่างเดียวที่หัวเรื่องด้านบน) ย้ายมาไว้
+              การ์ดแรกของคอลัมน์ขวา — เดิมอยู่ล่างสุด บนมือถือต้องเลื่อนเกือบทั้งหน้าถึงจะเจอปุ่ม
+              เปลี่ยนสถานะ (ตกลงกับผู้ใช้ 2569-09-02 — ตามแพทเทิร์นเดียวกับหน้าใบซ่อม [ticketNo] ที่
+              เอาตัวควบคุม RepairActions ไว้ในแถบหัวเรื่องเลย ไม่ฝังไว้ล่างสุด) */}
+          <Card className="space-y-3 p-5">
+            <CardTitle className="text-sm">สถานะ &amp; มอบหมาย</CardTitle>
+            <Field label="สถานะ">
+              {request.status === "closed" ? (
+                <Button variant="outline" size="sm" className="w-full" loading={pending} onClick={() => apply(() => reopenRequest(request.id), "เปิดเคสใหม่แล้ว")}><RotateCcw className="h-3.5 w-3.5" /> เปิดเคสใหม่</Button>
+              ) : request.status === "converted" ? (
+                <p className="rounded-lg border border-border bg-muted/30 px-3 py-2 text-xs text-muted-foreground">ส่งซ่อมอยู่ — จัดการจากใบซ่อม ระบบจะปิดคำร้องให้เองเมื่อได้เครื่องคืน</p>
+              ) : (
+                <Select defaultValue={request.status} onChange={(e) => apply(() => updateRequestStatus(request.id, e.target.value as EditableStatus), "อัปเดตสถานะแล้ว")}>
+                  {EDITABLE_STATUSES.map((k) => <option key={k} value={k}>{statusLabel(k)}</option>)}
+                </Select>
+              )}
+            </Field>
+            <Field label="ความเร่งด่วน">
+              <Select defaultValue={request.priority} onChange={(e) => apply(() => setRequestPriority(request.id, e.target.value as RequestPriority), "อัปเดตความเร่งด่วนแล้ว")}>
+                <option value="low">{prioLabel("low")}</option><option value="medium">{prioLabel("medium")}</option><option value="high">{prioLabel("high")}</option>
+              </Select>
+            </Field>
+            <Field label="มอบหมายผู้รับผิดชอบ">
+              <Select defaultValue={request.assignedToEmail ?? ""} onChange={(e) => apply(() => assignRequest(request.id, e.target.value || null), "มอบหมายแล้ว")}>
+                <option value="">— ไม่ระบุ —</option>
+                {staff.map((s) => s.email && (
+                  <option key={s.email} value={s.email}>{s.fullName ?? s.email}{(s.team || s.level) ? ` · ${[s.team, s.level].filter(Boolean).join(" ")}` : ""}</option>
+                ))}
+              </Select>
+            </Field>
+          </Card>
+
           <Card className="space-y-3 p-5">
             <CardTitle className="flex items-center gap-1.5 text-sm"><Timer className="h-3.5 w-3.5 text-primary" /> SLA</CardTitle>
             <div className="space-y-3.5 text-xs">
@@ -360,34 +399,6 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
                 </div>
               </>
             )}
-          </Card>
-
-          <Card className="space-y-3 p-5">
-            <CardTitle className="text-sm">สถานะ &amp; มอบหมาย</CardTitle>
-            <Field label="สถานะ">
-              {request.status === "closed" ? (
-                <Button variant="outline" size="sm" className="w-full" loading={pending} onClick={() => apply(() => reopenRequest(request.id), "เปิดเคสใหม่แล้ว")}><RotateCcw className="h-3.5 w-3.5" /> เปิดเคสใหม่</Button>
-              ) : request.status === "converted" ? (
-                <p className="rounded-lg border border-border bg-muted/30 px-3 py-2 text-xs text-muted-foreground">ส่งซ่อมอยู่ — จัดการจากใบซ่อม ระบบจะปิดคำร้องให้เองเมื่อได้เครื่องคืน</p>
-              ) : (
-                <Select defaultValue={request.status} onChange={(e) => apply(() => updateRequestStatus(request.id, e.target.value as EditableStatus), "อัปเดตสถานะแล้ว")}>
-                  {EDITABLE_STATUSES.map((k) => <option key={k} value={k}>{statusLabel(k)}</option>)}
-                </Select>
-              )}
-            </Field>
-            <Field label="ความเร่งด่วน">
-              <Select defaultValue={request.priority} onChange={(e) => apply(() => setRequestPriority(request.id, e.target.value as RequestPriority), "อัปเดตความเร่งด่วนแล้ว")}>
-                <option value="low">{prioLabel("low")}</option><option value="medium">{prioLabel("medium")}</option><option value="high">{prioLabel("high")}</option>
-              </Select>
-            </Field>
-            <Field label="มอบหมายผู้รับผิดชอบ">
-              <Select defaultValue={request.assignedToEmail ?? ""} onChange={(e) => apply(() => assignRequest(request.id, e.target.value || null), "มอบหมายแล้ว")}>
-                <option value="">— ไม่ระบุ —</option>
-                {staff.map((s) => s.email && (
-                  <option key={s.email} value={s.email}>{s.fullName ?? s.email}{(s.team || s.level) ? ` · ${[s.team, s.level].filter(Boolean).join(" ")}` : ""}</option>
-                ))}
-              </Select>
-            </Field>
           </Card>
 
           <Card className="space-y-2 p-5">
