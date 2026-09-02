@@ -282,20 +282,35 @@ export function AssetForm({
       // 3 dropdown ซ้อนกัน ถ้าไปอยู่ในคอลัมน์ครึ่งเดียวจะแคบเกินไปจนตัวเลือก/ชื่อห้องภาษาไทยถูกตัด
       <div className="grid gap-1.5 sm:col-span-2">
         <Label>{l}</Label>
-        <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-3">
-          <Select aria-label="อาคาร" value={buildingSiteId} onChange={(e) => { setBuildingSiteId(e.target.value); setFloorId(""); set("floorRoomId", ""); }}>
-            <option value="">อาคาร</option>
-            {buildingTree.map((b) => <option key={b.siteId} value={b.siteId}>{b.name}</option>)}
-          </Select>
-          <Select aria-label="ชั้น" value={floorId} onChange={(e) => { setFloorId(e.target.value); set("floorRoomId", ""); }} disabled={!selectedBuilding}>
-            <option value="">ชั้น</option>
-            {selectedBuilding?.floors.map((f) => <option key={f.id} value={f.id}>ชั้น {f.floorNo} · {f.name}</option>)}
-          </Select>
-          <Select aria-label="ห้อง" value={value.floorRoomId} onChange={(e) => set("floorRoomId", e.target.value)} disabled={!selectedFloor}>
-            <option value="">— ไม่ระบุห้อง —</option>
-            {currentRoomMissing && <option value={value.floorRoomId}>ห้องเดิม (ปิดใช้งานแล้ว)</option>}
-            {selectedFloor?.rooms.map((r) => <option key={r.id} value={r.id}>{r.label ?? "(ไม่ตั้งชื่อ)"}</option>)}
-          </Select>
+        <p className="text-2xs text-muted-foreground [overflow-wrap:anywhere]">
+          คนละช่องกับ &quot;สถานที่&quot; ด้านบน — ใช้ระบุตำแหน่งในผังอาคารถ้ามี ไม่บังคับกรอก
+        </p>
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+          <div className="grid gap-1">
+            <Label className="text-2xs font-normal text-muted-foreground">อาคาร</Label>
+            <Select aria-label="อาคาร" value={buildingSiteId} onChange={(e) => { setBuildingSiteId(e.target.value); setFloorId(""); set("floorRoomId", ""); }}>
+              <option value="">— เลือกอาคาร —</option>
+              {buildingTree.map((b) => <option key={b.siteId} value={b.siteId}>{b.name}</option>)}
+            </Select>
+          </div>
+          <div className="grid gap-1">
+            <Label className="text-2xs font-normal text-muted-foreground">ชั้น</Label>
+            <Select aria-label="ชั้น" value={floorId} onChange={(e) => { setFloorId(e.target.value); set("floorRoomId", ""); }} disabled={!selectedBuilding}>
+              <option value="">{selectedBuilding ? "— เลือกชั้น —" : "เลือกอาคารก่อน"}</option>
+              {selectedBuilding?.floors.map((f) => <option key={f.id} value={f.id}>ชั้น {f.floorNo} · {f.name}</option>)}
+            </Select>
+          </div>
+          <div className="grid gap-1">
+            <Label className="text-2xs font-normal text-muted-foreground">ห้อง</Label>
+            <Select aria-label="ห้อง" value={value.floorRoomId} onChange={(e) => set("floorRoomId", e.target.value)} disabled={!selectedFloor}>
+              <option value="">— ไม่ระบุห้อง —</option>
+              {currentRoomMissing && <option value={value.floorRoomId}>ห้องเดิม (ปิดใช้งานแล้ว)</option>}
+              {selectedFloor?.rooms.map((r) => <option key={r.id} value={r.id}>{r.label ?? "(ไม่ตั้งชื่อ)"}</option>)}
+              {selectedFloor && selectedFloor.rooms.length === 0 && !currentRoomMissing && (
+                <option value="" disabled>ชั้นนี้ยังไม่มีห้อง — เพิ่มได้ที่ตั้งค่า &gt; สถานที่</option>
+              )}
+            </Select>
+          </div>
         </div>
       </div>
     ) },

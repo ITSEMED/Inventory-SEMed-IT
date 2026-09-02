@@ -3,7 +3,7 @@
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Plus, Trash2 } from "lucide-react";
+import { Plus, Trash2, Settings2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -36,6 +36,10 @@ export function RoomManager({ siteId, floors }: { siteId: number; floors: RoomMa
   const [assignable, setAssignable] = useState(true);
   const [floorId, setFloorId] = useState(floors[0] ? String(floors[0].id) : "");
   const [newFloorName, setNewFloorName] = useState("");
+  // ชนิด/สี มีผลแค่กับตัวแก้ผังกราฟิกที่ /network/floorplan (หน้าตา/ไอคอนบนแผนที่) ไม่เกี่ยวกับตอนเลือก
+  // ห้องในฟอร์มอุปกรณ์เลย — ซ่อนไว้เป็นค่าเริ่มต้นกันช่องที่ไม่เกี่ยวข้องกับ 90% ของการใช้งานจริงมาถ่วง
+  // เวลาเพิ่มห้องทีละหลายห้อง (ผู้ใช้แจ้งว่าฟีเจอร์นี้ใช้งานยาก 2569-09-02)
+  const [showGraphics, setShowGraphics] = useState(false);
 
   useEffect(() => {
     if (floors.length && !floors.some((f) => String(f.id) === floorId)) setFloorId(String(floors[0].id));
@@ -108,7 +112,7 @@ export function RoomManager({ siteId, floors }: { siteId: number; floors: RoomMa
               ) : (
                 <div className="space-y-1">
                   {floor.rooms.map((room) => (
-                    <RoomRow key={room.id} room={room} pending={pending}
+                    <RoomRow key={room.id} room={room} pending={pending} showGraphics={showGraphics}
                       onRename={(next) => renameRoom(room.id, next, room.label)}
                       onChange={(patch) => changeRoom(room.id, patch)}
                       onDelete={() => removeRoom(room)} />
@@ -124,6 +128,9 @@ export function RoomManager({ siteId, floors }: { siteId: number; floors: RoomMa
           template ตายตัว กันช่อง checkbox/ปุ่มกระเด็นไปอยู่แถวใหม่แบบเยื้องไม่ตรงคอลัมน์เดิม (บั๊กที่เจอ
           ตอนรีวิว UI 2569-09-01: template 5 คอลัมน์ แต่บางทีมีถึง 6-7 ช่อง) */}
       <form onSubmit={submitAdd} className="space-y-2 rounded-xl border border-dashed border-border p-3">
+        <p className="text-2xs text-muted-foreground">
+          พิมพ์ชื่อห้องแล้วกด &quot;เพิ่มห้อง&quot; ได้เลย — ห้องที่เพิ่มจะไปโผล่เป็นตัวเลือกในฟอร์มเพิ่ม/แก้ไขอุปกรณ์ทันที
+        </p>
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
           <Field label="ชื่อห้อง"><Input value={label} onChange={(e) => setLabel(e.target.value)} placeholder="เช่น ห้องเซิร์ฟเวอร์" /></Field>
           {floors.length > 0 && (
@@ -137,22 +144,37 @@ export function RoomManager({ siteId, floors }: { siteId: number; floors: RoomMa
           {floorId === NEW_FLOOR && floors.length > 0 && (
             <Field label="ชื่อชั้นใหม่"><Input value={newFloorName} onChange={(e) => setNewFloorName(e.target.value)} placeholder="เช่น ชั้น 3" /></Field>
           )}
-          <Field label="ชนิด">
-            <Select value={kind} onChange={(e) => setKind(e.target.value)}>
-              {ROOM_KIND_OPTIONS.map((k) => <option key={k.v} value={k.v}>{k.l}</option>)}
-            </Select>
-          </Field>
-          <Field label="สี/ป้าย">
-            <Select value={accent} onChange={(e) => setAccent(e.target.value)}>
-              {ROOM_ACCENT_OPTIONS.map((a) => <option key={a.v} value={a.v}>{a.l}</option>)}
-            </Select>
-          </Field>
         </div>
+
+        {/* ชนิด/สี มีผลแค่กับหน้าตาบนตัวแก้ผังกราฟิก (/network/floorplan) ซ่อนไว้เป็นค่าเริ่มต้นเพื่อไม่ให้
+            ช่องที่ไม่เกี่ยวกับการเลือกห้องในฟอร์มอุปกรณ์มาถ่วงเวลาตอนเพิ่มห้องทีละหลายห้อง */}
+        {showGraphics && (
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            <Field label="ชนิด (ผังกราฟิก)">
+              <Select value={kind} onChange={(e) => setKind(e.target.value)}>
+                {ROOM_KIND_OPTIONS.map((k) => <option key={k.v} value={k.v}>{k.l}</option>)}
+              </Select>
+            </Field>
+            <Field label="สี/ป้าย (ผังกราฟิก)">
+              <Select value={accent} onChange={(e) => setAccent(e.target.value)}>
+                {ROOM_ACCENT_OPTIONS.map((a) => <option key={a.v} value={a.v}>{a.l}</option>)}
+              </Select>
+            </Field>
+          </div>
+        )}
+
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-2">
-          <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <input type="checkbox" checked={assignable} onChange={(e) => setAssignable(e.target.checked)} />
-            เก็บอุปกรณ์ได้
-          </label>
+          <div className="flex flex-wrap items-center gap-3">
+            <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <input type="checkbox" checked={assignable} onChange={(e) => setAssignable(e.target.checked)} />
+              เก็บอุปกรณ์ได้
+            </label>
+            <button type="button" onClick={() => setShowGraphics((v) => !v)}
+              className="flex items-center gap-1 text-2xs text-muted-foreground underline decoration-dotted underline-offset-2 hover:text-foreground">
+              <Settings2 className="h-3 w-3" />
+              {showGraphics ? "ซ่อนตัวเลือกผังกราฟิก" : "ตัวเลือกผังกราฟิก (ไม่บังคับ)"}
+            </button>
+          </div>
           <Button type="submit" size="sm" loading={pending} className="gap-1.5"><Plus className="h-3.5 w-3.5" /> เพิ่มห้อง</Button>
         </div>
       </form>
@@ -162,9 +184,10 @@ export function RoomManager({ siteId, floors }: { siteId: number; floors: RoomMa
   );
 }
 
-function RoomRow({ room, pending, onRename, onChange, onDelete }: {
+function RoomRow({ room, pending, showGraphics, onRename, onChange, onDelete }: {
   room: RoomManagerRoom;
   pending: boolean;
+  showGraphics: boolean;
   onRename: (next: string) => void;
   onChange: (patch: { kind?: string; accent?: string; assignable?: boolean }) => void;
   onDelete: () => void;
@@ -177,12 +200,16 @@ function RoomRow({ room, pending, onRename, onChange, onDelete }: {
       <Input value={label} aria-label="ชื่อห้อง" onChange={(e) => setLabel(e.target.value)}
         onBlur={() => onRename(label)} onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
         className="h-8 min-w-0 flex-1 text-xs" />
-      <Select value={room.kind ?? "room"} aria-label="ชนิดห้อง" onChange={(e) => onChange({ kind: e.target.value })} className="h-8 w-32 text-xs">
-        {ROOM_KIND_OPTIONS.map((k) => <option key={k.v} value={k.v}>{k.l}</option>)}
-      </Select>
-      <Select value={room.accent ?? ""} aria-label="สีห้อง" onChange={(e) => onChange({ accent: e.target.value })} className="h-8 w-28 text-xs">
-        {ROOM_ACCENT_OPTIONS.map((a) => <option key={a.v} value={a.v}>{a.l}</option>)}
-      </Select>
+      {showGraphics && (
+        <>
+          <Select value={room.kind ?? "room"} aria-label="ชนิดห้อง" onChange={(e) => onChange({ kind: e.target.value })} className="h-8 w-32 text-xs">
+            {ROOM_KIND_OPTIONS.map((k) => <option key={k.v} value={k.v}>{k.l}</option>)}
+          </Select>
+          <Select value={room.accent ?? ""} aria-label="สีห้อง" onChange={(e) => onChange({ accent: e.target.value })} className="h-8 w-28 text-xs">
+            {ROOM_ACCENT_OPTIONS.map((a) => <option key={a.v} value={a.v}>{a.l}</option>)}
+          </Select>
+        </>
+      )}
       <label className="flex shrink-0 items-center gap-1 text-2xs text-muted-foreground">
         <input type="checkbox" checked={room.assignable} onChange={(e) => onChange({ assignable: e.target.checked })} />
         เก็บอุปกรณ์ได้

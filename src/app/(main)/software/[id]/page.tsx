@@ -23,6 +23,14 @@ import { RevealLicenseKey } from "../reveal-license-key";
 
 const money = (n: number) => `฿${n.toLocaleString("th-TH", { maximumFractionDigits: 0 })}`;
 
+/** สีประจำแผนย่อย (Basic/Standard ฯลฯ) วนตามลำดับ — แค่ทำให้แยกแผนด้วยสายตาได้เร็วกว่าไล่อ่านชื่อ
+ * ทุกครั้ง (ผู้ใช้ถามตอนรีวิว UI 2569-09-02) ใช้ Badge variant ที่มีอยู่แล้วของธีม ไม่สร้างสีใหม่ */
+const PLAN_ACCENTS = [
+  { badge: "active" as const, border: "border-l-primary/60", dot: "bg-primary" },
+  { badge: "spare" as const, border: "border-l-violet/60", dot: "bg-violet" },
+  { badge: "repair" as const, border: "border-l-warm/60", dot: "bg-warm" },
+];
+
 /** ป้ายบอก field ที่ไม่มีค่า — ตัดทั้งแถวทิ้งดีกว่าโชว์ "-" เปล่า ๆ เต็มหน้า */
 function Fact({ label, value }: { label: string; value: React.ReactNode }) {
   if (value == null || value === "") return null;
@@ -262,18 +270,23 @@ export default async function SoftwareDetailPage({ params }: { params: Promise<{
               // แยกแต่ละแผน (เช่น Basic/Standard) — โชว์จำนวน/ราคา/รายชื่อคนใช้ของแต่ละแผนแยกกันชัดเจน
               // แทนที่จะโชว์แค่ตัวเลขรวมเฉย ๆ (ผู้ใช้ขอ 2569-09-01 — ดู M365 Basic+Standard)
               <div className="space-y-3">
-                {planBreakdown.map((p) => {
+                {planBreakdown.map((p, i) => {
                   const over = p.totalSeats != null && p.used > p.totalSeats;
+                  const accent = PLAN_ACCENTS[i % PLAN_ACCENTS.length];
                   return (
-                    <div key={p.id} className="space-y-1.5 rounded-xl border border-border/60 bg-muted/20 p-3">
+                    // เส้นสีซ้าย + Badge ชื่อแผน = จุดสังเกตด้วยสายตาแรกสุดก่อนอ่านตัวหนังสือเลย —
+                    // แต่ละแผนสีไม่ซ้ำกัน (วนจาก PLAN_ACCENTS) ต่างจากเดิมที่ทุกแผนหน้าตาเหมือนกันหมด
+                    <div key={p.id} className={cn("space-y-1.5 rounded-xl border border-l-4 border-border/60 bg-muted/20 p-3", accent.border)}>
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        {p.self ? (
-                          <span className="text-sm font-semibold text-foreground">{p.label} <span className="font-normal text-muted-foreground">(แผนนี้)</span></span>
-                        ) : (
-                          <Link href={`/software/${p.id}`} className="text-sm font-semibold text-foreground hover:text-primary hover:underline">
-                            {p.label}
-                          </Link>
-                        )}
+                        <div className="flex min-w-0 items-center gap-2">
+                          <Badge variant={accent.badge} className="shrink-0">{p.label}</Badge>
+                          {p.self && <span className="text-2xs text-muted-foreground">(แผนนี้)</span>}
+                          {!p.self && (
+                            <Link href={`/software/${p.id}`} className="text-2xs text-primary hover:underline">
+                              ดูรายละเอียด
+                            </Link>
+                          )}
+                        </div>
                         <span className={cn("shrink-0 text-xs tabular-nums", over ? "font-semibold text-destructive" : "text-muted-foreground")}>
                           {p.used} / {p.totalSeats ?? "—"} seat
                           {p.purchasePrice != null && <span className="ml-1.5 text-foreground">· {money(p.purchasePrice)}</span>}
@@ -281,8 +294,8 @@ export default async function SoftwareDetailPage({ params }: { params: Promise<{
                       </div>
                       {p.consumers.length > 0 && (
                         <div className="max-h-60 space-y-1 overflow-y-auto">
-                          {p.consumers.map((c, i) => (
-                            <div key={i} className="flex items-center justify-between gap-2 rounded-lg border border-border/50 bg-card px-3 py-1.5 text-xs">
+                          {p.consumers.map((c, ci) => (
+                            <div key={ci} className="flex items-center justify-between gap-2 rounded-lg border border-border/50 bg-card px-3 py-1.5 text-xs">
                               <span className="min-w-0 truncate text-foreground">{c.label}</span>
                               {c.sub && <span className="shrink-0 text-2xs text-muted-foreground">{c.sub}</span>}
                             </div>
@@ -385,9 +398,14 @@ export default async function SoftwareDetailPage({ params }: { params: Promise<{
                 <Fact label="ยอดรวม (ทุกแผน)" value={groupPurchasePrice != null ? <span className="font-semibold text-foreground">{money(groupPurchasePrice)}</span> : null} />
                 <Fact label="ค่าใช้จ่ายต่อปีรวม (ประมาณ)" value={groupYearly != null ? <span className="font-semibold text-primary">{money(groupYearly)}</span> : null} />
                 <div className="space-y-1 border-t border-border/60 pt-3">
-                  {planBreakdown.map((p) => (
+                  {/* จุดสีเดียวกับ Badge ในการ์ด "การใช้ seat" ด้านซ้าย — จับคู่แผนข้ามการ์ดได้ด้วยสายตา
+                      โดยไม่ต้องอ่านชื่อซ้ำ */}
+                  {planBreakdown.map((p, i) => (
                     <div key={p.id} className="flex items-center justify-between gap-2 text-xs">
-                      <span className="text-muted-foreground">{p.label} ({p.totalSeats ?? "—"} seat)</span>
+                      <span className="flex items-center gap-1.5 text-muted-foreground">
+                        <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", PLAN_ACCENTS[i % PLAN_ACCENTS.length].dot)} aria-hidden="true" />
+                        {p.label} ({p.totalSeats ?? "—"} seat)
+                      </span>
                       <span className="tabular-nums text-foreground">{p.purchasePrice != null ? money(p.purchasePrice) : "—"}</span>
                     </div>
                   ))}
