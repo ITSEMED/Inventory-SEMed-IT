@@ -32,48 +32,64 @@
        คัดลอกตรงจาก DESIGN.md §0.1 ทุกตัวเลข — ค่าอื่นที่ไม่ได้ระบุไว้ในตารางนั้น (secondary/accent/
        popover/input/ring/shadow-soft ฯลฯ) แปลงตามหลักการเดียวกัน (ตัดเขียวออกจาก neutral, ย้าย
        accent จาก hue 128→160) แล้วปรับ --border-strong ใหม่ให้วัดคอนทราสต์กับ --card ใหม่จริงแล้ว
-       ผ่าน 3:1 (ดูเทสต์ ui-conventions.test.ts) — ห้ามลอกสูตรระยะห่างเดิมเพราะ --card เปลี่ยนไปมาก */
-    --background: 220 14% 96%;
-    --foreground: 220 20% 10%;
+       ผ่าน 3:1 (ดูเทสต์ ui-conventions.test.ts) — ห้ามลอกสูตรระยะห่างเดิมเพราะ --card เปลี่ยนไปมาก
 
-    --card: 220 14% 98.5%;
-    --card-foreground: 220 20% 10%;
-    --popover: 220 14% 98.5%;
-    --popover-foreground: 220 20% 10%;
+       ⚠️ ปรับโทนฝั่งสว่างรอบที่สอง 2569-09-02 — ค่าที่นี่ "ไม่ตรงกับตาราง DESIGN.md §0.1 แล้ว" โดยตั้งใจ
+       (ตัวเลขในเอกสารคือชุดแรก ไม่ใช่ของจริงอีกต่อไป) แก้ 4 เรื่อง ทุกจุด scope เฉพาะโหมดสว่าง
+       ไม่แตะบล็อก .dark เลยแม้แต่ค่าเดียว:
+         1. --background 96%→93% + --card 98.5%→99.5% — เดิมการ์ดกับพื้นห่างกันแค่ 1.04:1 พอคูณ
+            --surface-alpha 0.7 แล้วแทบมองไม่เห็นขอบเขตการ์ด (โหมดมืดไม่เจอปัญหานี้เพราะมีเงาหนัก
+            + glow ช่วย โหมดสว่างไม่มีอะไรเลย) ตอนนี้ได้ 1.12:1
+         2. --shadow-soft/--shadow-pop เลิกใช้ rgba(20,40,20) — เป็นดำอมเขียวที่ค้างมาจากธีม Verdant
+            Console (hue 128) ขัดกับ neutral เทาเย็น hue 220 ที่ประกาศไว้ข้างบนเอง เปลี่ยนเป็น
+            rgba(15,23,42) ดำอมน้ำเงินให้เข้าชุด (ฝั่ง .dark ใช้ rgba(0,0,0) สะอาดอยู่แล้ว ไม่ต้องแตะ)
+         3. บีบช่วงคอนทราสต์ของสีสถานะจาก 4.79–7.54 เหลือ 5.37–6.75 (warm/violet/sky/destructive/
+            primary) เดิมม่วงหนักกว่าเขียวชัดเจนเวลาวาง badge เรียงกันบนกระดาน repairs ทั้งที่ควรเป็น
+            ระดับเดียวกัน — และ --warm เดิม 4.79:1 เฉียดตก AA มาก ตอนนี้ 6.02:1
+         4. --secondary/--muted/--accent เลื่อนลงตาม --background ใหม่ (เดิม 95-96% ซึ่งจะกลาย
+            เป็น "สว่างกว่าพื้น" หลังลดพื้นเป็น 93% = กลับด้านความหมายของ chip แบบจม)
+       ดูค่าที่วัดได้ทั้งชุดในเทสต์ ui-conventions.test.ts (ผ่านทั้ง 4.5:1 ของตัวหนังสือและ 3:1 ของขอบ) */
+    --background: 220 18% 93%;
+    --foreground: 220 22% 11%;
 
-    --primary: 160 84% 26%;
+    --card: 220 40% 99.5%;
+    --card-foreground: 220 22% 11%;
+    --popover: 220 40% 99.5%;
+    --popover-foreground: 220 22% 11%;
+
+    --primary: 160 84% 25%;
     --primary-foreground: 0 0% 100%; /* #0b7a55 บนขาว = 5.49:1 ผ่าน AA (คำนวณแล้ว ต่างจากปุ่ม gradient ของหน้า login) */
-    --primary-bright: 160 84% 34%; /* DESIGN.md: กราฟเท่านั้น ห้ามใช้กับตัวอักษร (3.25:1 ตก AA) */
+    --primary-bright: 160 80% 33%; /* DESIGN.md: กราฟเท่านั้น ห้ามใช้กับตัวอักษร (3.25:1 ตก AA) */
     --primary-soft: 160 62% 21.2%;
-    --warm: 32 92% 34%;
+    --warm: 28 90% 31%;
     /* secondary accent (ม่วง/คราม) — เดิมอยู่ hue 162 ซึ่งใกล้เขียวมรกตใหม่ (hue 160) เกินไปจนแยกไม่ออก
        (เคยเป็น hue 162 ตอนที่ --primary ยังอยู่ hue 128 ห่างกันมาก ตอนนี้ต้องย้ายจริง ไม่ใช่แค่ hue swap)
        ย้ายไปม่วงคราม (hue 262) ให้ตัดกับทั้งเขียวมรกตและฟ้าชัดเจน ยังต้องใช้แยกสถานะ 5 อย่างบนกระดาน
        repairs/requests อยู่ (ดู ui-conventions.test.ts/shared.ts) */
-    --violet: 262 55% 45%;
-    --sky: 217 85% 38%;
+    --violet: 262 52% 48%;
+    --sky: 214 82% 40%;
 
-    --secondary: 220 14% 95%;
-    --secondary-foreground: 220 20% 10%;
-    --muted: 220 14% 95%;
-    --muted-foreground: 220 8% 38%;
-    --accent: 220 14% 96%;
+    --secondary: 220 16% 90.5%;
+    --secondary-foreground: 220 22% 11%;
+    --muted: 220 16% 90.5%;
+    --muted-foreground: 220 9% 36%;
+    --accent: 220 18% 91.5%;
     --accent-foreground: 160 62% 21.2%;
-    --destructive: 3 63% 41%;
+    --destructive: 2 62% 40%;
     --destructive-foreground: 0 0% 100%;
 
-    --border: 220 10% 70%;
-    --border-strong: 220 10% 50%;
-    --input: 220 10% 50%;
-    --ring: 160 84% 26%;
+    --border: 220 13% 70%;
+    --border-strong: 220 12% 48%;
+    --input: 220 12% 48%;
+    --ring: 160 84% 25%;
     --radius: 1rem;
 
     /* surfaces & effects — Lumen Console: การ์ดกลับมาโปร่งแสง (ย้อนกฎ "ทึบเสมอ" ของ Verdant Console
        ดู DESIGN.md §0.3/§3) .surface ใช้ hsl(var(--card) / var(--surface-alpha)) อยู่แล้ว แค่ปลดล็อกค่า
        ที่เคยล็อกไว้ที่ 1 กลับไปที่ 0.7 ตามสูตร .card-raised */
     --surface-alpha: 0.7;
-    --shadow-soft: 0 20px 40px -10px rgba(20, 40, 20, 0.14), 0 0 0 1px rgba(0, 0, 0, 0.05);
-    --shadow-pop: 0 24px 48px -16px rgba(20, 40, 20, 0.2), 0 0 0 1px rgba(0, 0, 0, 0.06);
+    --shadow-soft: 0 20px 40px -10px rgba(15, 23, 42, 0.12), 0 0 0 1px rgba(0, 0, 0, 0.05);
+    --shadow-pop: 0 24px 48px -16px rgba(15, 23, 42, 0.18), 0 0 0 1px rgba(0, 0, 0, 0.06);
     --glow-strength: 0.16;
     --grid-line: 160 30% 30%;
     --grid-alpha: 0.04;
@@ -491,6 +507,13 @@
   .dark .lumen-blob {
     opacity: 0.13;
   }
+  /* โหมดสว่าง: ก้อนแสงขาว (#fff @0.06) วางบนพื้นสว่างแทบไม่เห็นอะไรเลย — เป็นเลเยอร์ paint เปล่า ๆ
+     บรรยากาศฝั่งสว่างต้องมาจาก "สีจม" ไม่ใช่แสงขาว จึงย้อมด้วย --primary จาง ๆ แทน
+     (2569-09-02 — scope ไว้ที่ :root:not(.dark) เท่านั้น ไม่แตะค่าฐานที่ .dark สืบทอดอยู่) */
+  :root:not(.dark) .lumen-blob {
+    background: hsl(var(--primary));
+    opacity: 0.05;
+  }
   /* ชั้น 3b — ลำแสงสาดจากขอบบนลงล่าง */
   .lumen-shaft {
     position: absolute;
@@ -526,6 +549,14 @@
     background: #10b981;
     box-shadow: 0 0 15px #10b981;
     opacity: 0.4;
+  }
+  /* #10b981 ที่ hardcode ไว้ด้านบนคือ --primary ของ "โหมดมืด" — ฝั่งสว่าง --primary เข้มกว่ามาก
+     (160 84% 25%) ปล่อยไว้จะได้เขียว 2 เฉดบนจอเดียวกัน ผูกกับ token จริงเฉพาะโหมดสว่างแทน
+     (2569-09-02 — ค่าฐานคงเดิมทุกตัว โหมดมืดจึงไม่ขยับ) */
+  :root:not(.dark) .lumen-edge {
+    background: hsl(var(--primary));
+    box-shadow: 0 0 15px hsl(var(--primary) / 0.7);
+    opacity: 0.55;
   }
   /* หน้าสำหรับพิมพ์ห้ามได้ธีมนี้เลย (DESIGN.md §0.5/§3/§8) — ทั้ง 6 หน้าพิมพ์และคอมโพเนนต์พิมพ์แบบ
      inline ห่อด้วย `.print-root` อยู่แล้วทุกจุด ใช้ :has() เช็คแทนการเช็ค pathname ให้ครอบคลุมทั้ง

@@ -55,6 +55,7 @@ export default async function SoftwareDetailPage({ params }: { params: Promise<{
         keys: { include: { asset: { select: { assetId: true, deviceName: true } } }, orderBy: { id: "asc" } },
         manualSeats: { orderBy: { label: "asc" } },
         registerEntry: { select: { registrationNo: true, name: true, status: true } },
+        contract: { select: { id: true, contractNo: true, title: true, vendorId: true } },
       },
     }),
     prisma.department.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
@@ -232,6 +233,14 @@ export default async function SoftwareDetailPage({ params }: { params: Promise<{
                 </a>
               )} />
               <Fact label="License Key" value={license.licenseKey ? <RevealLicenseKey licenseId={license.id} /> : null} />
+              {/* เอกสารซื้อ (ใบเสนอราคา/ใบส่งของ/ใบกำกับภาษี/เอกสาร license) แนบไว้ที่สัญญา ไม่ใช่ที่นี่
+                  โดยตั้งใจ — กันแนบไฟล์ซ้ำ 2 ที่ (ดู SoftwareLicense.contractId ใน schema.prisma) */}
+              <Fact label="สัญญา/เอกสารซื้อ" value={license.contract && (
+                <Link href={`/vendors/${license.contract.vendorId}?tab=contracts`} className="inline-flex items-center gap-1 hover:underline">
+                  <ScrollText className="h-3 w-3 text-muted-foreground" aria-hidden="true" />
+                  {license.contract.contractNo}
+                </Link>
+              )} />
             </dl>
           </Card>
 

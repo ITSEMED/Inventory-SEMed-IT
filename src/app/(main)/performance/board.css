@@ -9,14 +9,14 @@
   /* ---------- LIGHT (ค่าเริ่มต้น): กระดาษไข หมึกเขียวเข้ม ----------
      เดิมหมึกน้ำตาล/verdigris (โทน "Field Dossier" ต้นฉบับ) — ผู้ใช้ขอให้เปลี่ยนเป็นเขียวของธีม
      (2569-08-20) คงโครงสร้าง/เอฟเฟกต์ทั้งหมดไว้ (grain, grid, ตรายาง, รอยปรุ) เปลี่ยนแค่เฉดสี */
-  --pb-bg-h: 220 14% 96%;
-  --pb-card-h: 220 14% 98.5%;
-  --pb-fg-h: 220 20% 10%;
-  --pb-muted-h: 220 8% 38%;
-  --pb-destructive-h: 3 63% 41%;
+  --pb-bg-h: 220 18% 93%;
+  --pb-card-h: 220 40% 99.5%;
+  --pb-fg-h: 220 22% 11%;
+  --pb-muted-h: 220 9% 36%;
+  --pb-destructive-h: 2 62% 40%;
 
-  --pb-acc-h: 160 84% 26%;
-  --pb-acc2-h: 160 50% 32%;
+  --pb-acc-h: 160 84% 25%;
+  --pb-acc2-h: 160 52% 31%;
 
   --pb-bg: hsl(var(--pb-bg-h));
   --pb-bg2: hsl(var(--pb-card-h));
@@ -32,7 +32,7 @@
   --pb-radius: 3px;
   --pb-blur: none;
   /* เงาอ้าง --pb-shadow-h เพื่อให้โหมดสว่างได้เงาเทาอ่อน ไม่ใช่เงาดำสนิทแบบโหมดมืด */
-  --pb-shadow-h: 222 30% 55%;
+  --pb-shadow-h: 222 40% 44%;
   --pb-glow: 0 0 0 1px hsl(var(--pb-acc-h) / 0.14), 0 18px 40px hsl(var(--pb-shadow-h) / 0.25);
   --pb-fdisp: var(--font-chakra), sans-serif;
   --pb-fbody: var(--font-noto-thai), system-ui, sans-serif;
