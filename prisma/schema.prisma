@@ -2082,6 +2082,41 @@ model RolePermission {
 
 // ─── PUBLIC REPAIR REQUESTS (no-login intake form) ───────────────────────────
 
+/// ประเภทคำร้องที่เข้าฟอร์มสาธารณะ (`/report-issue`) — แอดมินเพิ่ม/แก้เองได้ ไม่ใช่ enum ในโค้ด
+/// เพราะจะมีระบบใหม่เพิ่มเรื่อยๆ (HR แทน Humansoft, เชื่อม PEAK ฯลฯ) seed ตั้งต้นด้วย id ตายตัว:
+/// 1 = it_support (ของเดิม ทุกแถวที่มีอยู่ก่อน migration นี้ backfill มาที่นี่) · 2 = his · 3 = crm
+/// `code` ห้ามแก้หลังสร้าง — KpiMetric.streamCodes ผูกกับ code นี้ตรงๆ เปลี่ยนแล้วจะหลุดการเชื่อม
+model RequestStream {
+  id     Int    @id @default(autoincrement())
+  code   String @unique @db.VarChar(30)
+  name   String @db.VarChar(100)
+  /// ตัวนำหน้าเลขที่คำร้อง (RQ/HIS/CRM) — แยกลำดับเลขต่อ stream ไม่ให้ปนกัน
+  prefix String @db.VarChar(6)
+  /// คีย์ของ ACCENT ใน src/app/(main)/repairs/requests/shared.ts — ห้ามเก็บ hex ตรงๆ (ค่าโหมดสว่าง
+  /// จะค้างอยู่ในโหมดมืด) ใช้คู่กับข้อความเสมอ ห้ามสื่อด้วยสีอย่างเดียว
+  accent                String  @default("neutral") @db.VarChar(20)
+  defaultAssigneeEmail  String? @map("default_assignee_email") @db.VarChar(120)
+  /// SLA ต่อ stream หน่วย "นาที" (ไม่ใช่ชั่วโมงเหมือนค่ากลางใน AppSetting) เพราะ P1 ของโปรแกรมเมอร์
+  /// ต้องตั้งได้ละเอียดถึงระดับ 30 นาที ซึ่งค่ากลาง ticket_sla_response_* (หน่วยชั่วโมง ขั้นต่ำ 1)
+  /// ทำไม่ได้ — null ทั้งก้อน = สืบทอดค่ากลางทั้งหมด (แปลงชั่วโมง→นาทีให้ที่ mergeStreamSla())
+  slaResolveMinutes Json? @map("sla_resolve_minutes")
+  slaRespondMinutes Json? @map("sla_respond_minutes")
+  slaDefaultMinutes Int?  @map("sla_default_minutes")
+  /// ปิดได้ต่อ stream — HIS/CRM/กราฟิกอาจไม่ต้องการให้ผู้ขอให้คะแนนความพึงพอใจ
+  collectRating Boolean   @default(true) @map("collect_rating")
+  active        Boolean   @default(true)
+  /// stream ระบบ (it_support) ลบไม่ได้ — ทุกอย่างในระบบอ้างถึง id=1 เป็นค่าเริ่มต้นเสมอ
+  isSystem      Boolean   @default(false) @map("is_system")
+  sortOrder     Int       @default(0) @map("sort_order")
+  deletedAt     DateTime? @map("deleted_at")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+
+  requests RepairRequest[]
+
+  @@map("request_streams")
+}
+
 model RepairRequest {
   id                Int             @id @default(autoincrement())
   requestNo         String          @unique @map("request_no") @db.VarChar(30)
@@ -2091,6 +2126,10 @@ model RepairRequest {
   reporterName      String          @map("reporter_name") @db.VarChar(100)
   reporterSurname   String?         @map("reporter_surname") @db.VarChar(100)
   reporterPhone     String?         @map("reporter_phone") @db.VarChar(30)
+  /// ประเภทคำร้อง (IT support เดิม / HIS / CRM / ...) — NOT NULL DEFAULT 1 ตั้งแต่ backfill ใน DDL
+  /// เอง ไม่ผ่าน UPDATE ของ Prisma (จะเด้ง updatedAt ของทุกแถวซึ่งเป็นตัวแปรที่ SLA ใช้คำนวณ handedOffAt
+  /// — ดูคอมเมนต์ที่ src/lib/kpi/load.ts) ดู migration 20260904_request_streams สำหรับรายละเอียด
+  streamId          Int             @default(1) @map("stream_id")
   departmentId      Int?            @map("department_id")
   problemTypes      String[]        @map("problem_types")
   description       String
@@ -2117,6 +2156,7 @@ model RepairRequest {
   updatedAt         DateTime        @updatedAt @map("updated_at")
 
   department      Department?     @relation(fields: [departmentId], references: [id])
+  stream          RequestStream   @relation(fields: [streamId], references: [id])
   convertedTicket RepairTicket?   @relation(fields: [convertedTicketId], references: [id])
   comments        RepairComment[]
   systemIncidents SystemIncident[]
@@ -2127,6 +2167,7 @@ model RepairRequest {
   /// index นี้มีอยู่ใน DB จริงมาตลอดแต่ไม่เคยประกาศใน schema — ทำให้ migrate diff พ่น DROP INDEX ทุกครั้ง
   @@index([deletedAt])
   @@index([ipAddress])
+  @@index([streamId])
   @@map("repair_requests")
 }
 
@@ -2293,6 +2334,9 @@ model TicketField {
   options     String[]        @default([]) // สำหรับ select/checkbox/radio
   source      String?         @db.VarChar(20) // "department" | "site" | null (ใช้ options)
   mapsTo      String?         @db.VarChar(40) // คอลัมน์ RepairRequest ที่ผูก (null = custom → extra_data)
+  /// จำกัดให้ฟิลด์นี้โผล่เฉพาะตอนเลือก stream นี้ในฟอร์มสาธารณะ — null = โผล่ทุก stream (แถวเดิมทั้งหมด
+  /// ก่อน migration นี้เป็น null พฤติกรรมไม่เปลี่ยน) อ้างด้วย RequestStream.code ไม่ใช่ id
+  streamCode  String?         @map("stream_code") @db.VarChar(30)
   required    Boolean         @default(false)
   active      Boolean         @default(true)
   system      Boolean         @default(false) // ฟิลด์แกน — แก้ได้บางส่วน ห้ามลบ
@@ -3026,6 +3070,10 @@ model BudgetProject {
   endDate         DateTime            @map("end_date") @db.Date
   progress        Int                 @default(0)
   status          BudgetProjectStatus @default(pending)
+  /// เวลาที่ปิดจบจริง (status='done') — ใช้นับ KPI Y1 "โครงการพัฒนาสำเร็จ" ตามปีปฏิทิน ไม่ใช่ปีงบ
+  /// (fiscalYearBE คนละแกนเวลากับ KPI ที่บังคับปีปฏิทินเสมอ) แถวเก่าก่อน migration นี้ backfill เป็น
+  /// updatedAt ของตอนนั้น — เป็นค่าประมาณ ไม่ใช่เวลาปิดจริงเป๊ะ (ระบบไม่เคยเก็บ timestamp นี้มาก่อน)
+  completedAt     DateTime?           @map("completed_at")
   /// สถานะเอกสาร — ใช้ enum เดียวกับแผนงบรายปี (BudgetPlan) เพื่อให้ stepper/ภาษาตรงกันทั้งโมดูล
   /// อนุมัติแล้ว = แผนถูกล็อก ต้องยื่นคำขอแก้ไขก่อน (ดู BudgetProjectChangeRequest)
   docStatus       BudgetDocStatus     @default(draft) @map("doc_status")
@@ -3831,6 +3879,12 @@ model KpiMetric {
   /// เลือกสูตรคำนวณอัตโนมัติจากที่มีในโค้ด (AUTO_SOURCES ใน src/lib/kpi/compute.ts)
   /// null = KPI แบบกรอกมือ — **เพิ่มสูตรใหม่จากหน้าเว็บไม่ได้ ต้องเพิ่มในโค้ดก่อน** (ข้อจำกัดที่ตกลงกันแล้ว)
   autoSourceKey String? @map("auto_source_key") @db.VarChar(60)
+
+  /// จำกัดสูตรอัตโนมัติให้อ่านเฉพาะคำร้องของ RequestStream.code เหล่านี้ — `[]` = ทุก stream (ค่าเดิม
+  /// ของ metric ที่มีอยู่ก่อนหน้า ไม่เปลี่ยนพฤติกรรม) auto source ที่ประกาศ scope:"stream" ใน
+  /// AUTO_SOURCES (src/lib/kpi/definitions.ts) บังคับให้ค่านี้ไม่ว่าง — ว่างแล้วคืน unavailable แทนที่
+  /// จะนับทุก stream ปนกัน (กันแอดมินเผลอล้างค่าจนคำร้อง HIS/CRM ไหลเข้า M2 ของ IT support)
+  streamCodes String[] @default([]) @map("stream_codes")
 
   /// เกณฑ์ "ทันเวลา" ของ M1 (onboarding_ontime) เป็นวันทำการ — null = ค่าเริ่มต้น 1 วันทำการ
   /// แก้ได้เองผ่านหน้า /kpi/[metricKey] (kpi:admin) โดยไม่ต้องแก้โค้ด — ผู้ใช้ขอ 2569-09-02 เพราะ

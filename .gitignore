@@ -75,3 +75,7 @@ audit/out/
 
 # โฟลเดอร์ที่เกิดจากสคริปต์ส่ง path ว่าง (เช่น screenshot ที่ระบุปลายทางไม่ครบ) — ไม่ใช่ของโปรเจกต์
 undefined/
+
+# ตัวเลข M2 "ทอง" ที่เก็บไว้ก่อน migrate (scripts/capture-m2-golden.ts) — ใช้ diff ยืนยันว่าไม่เพี้ยน
+# หลัง migrate ไม่ใช่ข้อมูลของโปรเจกต์ ไม่ต้อง commit
+scripts/kpi-golden-*.json
