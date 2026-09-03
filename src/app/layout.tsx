@@ -16,7 +16,7 @@ const plexMono = IBM_Plex_Mono({ variable: "--font-plex-mono", subsets: ["latin"
 
 export const metadata: Metadata = {
   title: "SEMed Nexus",
-  description: "ศูนย์กลางบริหารจัดการสินทรัพย์และโครงสร้างพื้นฐาน IT — โรงพยาบาลซีเมดลีฟวิ่งแคร์",
+  description: "แพลตฟอร์มศูนย์รวมโครงสร้างพื้นฐานและการจัดการสินทรัพย์อัจฉริยะ — โรงพยาบาลซีเมดลีฟวิ่งแคร์",
 };
 
 /**

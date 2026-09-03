@@ -31,7 +31,7 @@ const IDLE_TIMEOUT_LABEL = IDLE_TIMEOUT_MS % (60 * 60 * 1000) === 0
  *   5. ปุ่มสลับธีมผูกกับ next-themes ของแอป ไม่ใช่ localStorage แยกของหน้านี้
  */
 
-const YEAR_LABEL = "SEMED-IT-INVENTORY · v2.4 · SEMED LIVING CARE HOSPITAL";
+const YEAR_LABEL = "SEMED NEXUS · v2.4 · SEMED LIVING CARE HOSPITAL";
 
 /** เนื้อหาโลโก้ (ไอคอน + ชื่อแบรนด์) ใช้ร่วมกัน 2 จุด: `.lgc-logo` (จอกว้าง ลอยปักหมุดมุมจอ)
  *  กับ `.lgc-mob-logo` (มือถือ อยู่ในเนื้อหาที่เลื่อนได้ของแผงฟอร์ม ไม่ลอยค้างอีกต่อไป) */
@@ -46,8 +46,8 @@ function LogoMark() {
         </svg>
       </div>
       <div className="lgc-brandtext">
-        <div className="lgc-name">SEMed</div>
-        <div className="lgc-sub">SMART INVENTORY ASSET MANAGEMENT</div>
+        <div className="lgc-name">SEMed Nexus</div>
+        <div className="lgc-sub">UNIFIED INFRASTRUCTURE &amp; ASSET INTELLIGENCE PLATFORM</div>
       </div>
     </>
   );
@@ -165,8 +165,8 @@ export default function LoginClient() {
 
       {/* คำโปรยฝั่งซ้าย (ซ่อนบนมือถือ) */}
       <div className="lgc-hero">
-        <div className="lgc-eyebrow">Intelligent Inventory</div>
-        <p className="lgc-hero-h">SEMed Central Hub Information Technology System</p>
+        <div className="lgc-eyebrow">Unified Infrastructure &amp; Asset Intelligence Platform</div>
+        <p className="lgc-hero-h">SEMed Nexus</p>
         <div className="lgc-chips">
           <ChipIcons />
         </div>
@@ -222,7 +222,7 @@ export default function LoginClient() {
 
         {/* บล็อกโปรยเฉพาะมือถือ */}
         <div className="lgc-mobhero">
-          <div className="lgc-eyebrow">Intelligent Inventory</div>
+          <div className="lgc-eyebrow">Unified Infrastructure &amp; Asset Intelligence Platform</div>
           <div className="lgc-chips">
             <ChipIcons />
           </div>

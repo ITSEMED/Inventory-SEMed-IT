@@ -182,7 +182,7 @@ html.light .lgc-spot {
   justify-content: center;
   box-shadow: 0 0 20px -6px var(--green);
 }
-/* ข้อความยาวขึ้น ("SMART INVENTORY ASSET MANAGEMENT") ต้องคุมความกว้างไว้ ไม่งั้นดันจน
+/* ข้อความยาว ("UNIFIED INFRASTRUCTURE & ASSET INTELLIGENCE PLATFORM") ต้องคุมความกว้างไว้ ไม่งั้นดันจน
    ล้นไปทับคำโปรยฝั่งซ้าย/แผงฟอร์ม — ให้ขึ้นบรรทัดใหม่แทนแทนที่จะยืดแนวนอน */
 .lgc-brandtext {
   max-width: 168px;
