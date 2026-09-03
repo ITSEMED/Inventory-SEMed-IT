@@ -91,11 +91,18 @@ export async function reopenRequest(id: number): Promise<ActionResult> {
 export async function convertRequestToTicket(input: {
   requestId: number;
   assetId: number;
-  type?: "repair" | "claim";
+  // เดิมพิมพ์แค่ "repair" | "claim" ทั้งที่ RepairType จริงมี "internal" (ซ่อมภายใน) ด้วย —
+  // ผู้ใช้แจ้ง 2569-09-03 ว่าเลือก "ซ่อมเอง" จากหน้าคำร้องแล้วออกมาเป็น "ซ่อมภายนอก" เสมอ เพราะฟอร์ม
+  // ไม่มีตัวเลือก internal ให้เลือกเลย (บังคับตกไปที่ "repair" ซึ่งหมายถึงส่งซ่อมภายนอกในระบบทั้งหมด)
+  // openRepair() ที่เรียกต่อรองรับ "internal" อยู่แล้ว จุดที่ขาดคือ 2 ชั้นบนนี้เท่านั้น
+  type?: "repair" | "claim" | "internal";
   symptom?: string | null;
   expectedReturn?: string | null;
   vendorName?: string | null;
   estimatedCost?: number | null;
+  /** ผู้ซ่อมจริง — สำคัญตอน type="internal" (ทีม IT ซ่อมเอง) เพื่อรู้ว่าใครทำ (เดิมฟอร์มนี้ไม่มีช่อง
+   *  นี้เลย ทั้งที่ openRepair() รองรับอยู่แล้ว — เพิ่มพร้อมกันตอนแก้บั๊ก internal ด้านบน) */
+  technicianName?: string | null;
   /** ลายเซ็นผู้ส่งซ่อม (data URL PNG) — ออปชัน จับตอนแปลงเพราะตอนนั้น IT ถือเครื่องจริงอยู่ตรงหน้าแล้ว
    *  (ตอนแจ้งออนไลน์ไม่มีเครื่อง/ไม่มี IT อยู่ด้วย เซ็นตอนนั้นไม่ได้) ชื่อ/แผนกผู้ส่งดึงจากคำร้องเองอัตโนมัติ ไม่ต้องกรอกซ้ำ */
   signatureDataUrl?: string | null;
@@ -110,6 +117,7 @@ export async function convertRequestToTicket(input: {
       assetId: input.assetId, type: input.type ?? "repair",
       symptom, expectedReturn: input.expectedReturn ?? null,
       vendorName: input.vendorName ?? null, estimatedCost: input.estimatedCost ?? null,
+      technicianName: input.technicianName ?? null,
       // ผู้แจ้งออนไลน์ไม่ผูกกับ Employee จริง (ไม่ login) — ใช้ชื่อ+แผนกจาก request ตรงๆ ไม่มี handedOverByEmployeeId
       handedOverByName: [req.reporterName, req.reporterSurname].filter(Boolean).join(" ") || null,
       handedOverDepartmentId: req.departmentId,
@@ -137,16 +145,18 @@ export async function convertRequestToTicket(input: {
 export async function convertRequestAndIssueParts(input: {
   requestId: number;
   assetId: number;
-  type?: "repair" | "claim";
+  type?: "repair" | "claim" | "internal";
   expectedReturn?: string | null;
   vendorName?: string | null;
   estimatedCost?: number | null;
+  technicianName?: string | null;
   signatureDataUrl?: string | null;
   parts: { stockItemId: number; quantity: number; note?: string | null; warrantyEnd?: string | null }[];
 }): Promise<ActionResult & { ticketNo?: string }> {
   const converted = await convertRequestToTicket({
     requestId: input.requestId, assetId: input.assetId, type: input.type,
     expectedReturn: input.expectedReturn, vendorName: input.vendorName, estimatedCost: input.estimatedCost,
+    technicianName: input.technicianName,
     signatureDataUrl: input.signatureDataUrl,
   });
   if (!converted.success || !converted.ticketNo) return converted;

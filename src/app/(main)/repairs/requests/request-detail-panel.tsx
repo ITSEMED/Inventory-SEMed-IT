@@ -15,7 +15,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Field } from "@/components/ui/field";
 import { Card, CardTitle } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { cn, formatDate } from "@/lib/utils";
+import { cn, formatDate, formatDateTime } from "@/lib/utils";
 import {
   updateRequestStatus, setRequestPriority, assignRequest, setRequestResolution,
   convertRequestToTicket, convertRequestAndIssueParts, deleteRequest, reopenRequest,
@@ -27,6 +27,22 @@ import { SignaturePad } from "@/components/repairs/signature-pad";
 import { Settings2, Trash2, Wrench, RotateCcw, Phone, MapPin, CalendarDays, Building2, Link2, Check, Timer, Radio } from "lucide-react";
 import type { RequestPriority, IncidentCategory } from "@prisma/client";
 import { EDITABLE_STATUSES, PRIORITY_META, REPAIR_STATUS, STATUS_META, fmtDue, isOpenish, type EditableStatus, type Row, type Staff } from "./shared";
+
+/** "รวมใช้เวลา" ตั้งแต่แจ้ง (createdAt) ถึงปิดคำร้อง (closedAt) — closedAt เก็บอยู่แล้วในฐานข้อมูล
+ *  (ใช้ตัดสิน "ปิดภายใน/เกิน SLA" ด้านล่างอยู่แล้ว) แค่ยังไม่เคยแปลงเป็นระยะเวลาที่อ่านง่ายให้เห็นตรงนี้
+ *  (ผู้ใช้ถาม 2569-09-03) ไม่ปัดเป็นวันอย่างเดียวเพราะคำร้องส่วนใหญ่ปิดวันเดียวกัน ต้องละเอียดถึงชั่วโมง/นาที */
+function formatDurationTH(fromIso: string, toIso: string): string {
+  const ms = new Date(toIso).getTime() - new Date(fromIso).getTime();
+  const totalMinutes = Math.max(0, Math.round(ms / 60000));
+  const days = Math.floor(totalMinutes / 1440);
+  const hours = Math.floor((totalMinutes % 1440) / 60);
+  const minutes = totalMinutes % 60;
+  const parts: string[] = [];
+  if (days > 0) parts.push(`${days} วัน`);
+  if (hours > 0) parts.push(`${hours} ชม.`);
+  if (days === 0 && minutes > 0) parts.push(`${minutes} นาที`);
+  return parts.length ? parts.join(" ") : "ไม่ถึง 1 นาที";
+}
 import { RequestTracker } from "@/components/repairs/request-tracker";
 import { useTicketLabels } from "./ticket-labels";
 import { SlaBar } from "./sla-bar";
@@ -70,7 +86,8 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
 
   // convert-to-ticket
   const [picked, setPicked] = useState<AssetHit | null>(null);
-  const [rtype, setRtype] = useState<"repair" | "claim">("repair");
+  const [rtype, setRtype] = useState<"repair" | "claim" | "internal">("repair");
+  const [cvTechnician, setCvTechnician] = useState("");
   const [expected, setExpected] = useState("");
   const [cvVendor, setCvVendor] = useState("");
   const [cvCost, setCvCost] = useState("");
@@ -102,7 +119,12 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
     if (!picked) return;
     // ชื่อ/แผนกผู้ส่งซ่อมดึงจากคำร้องเองอัตโนมัติฝั่ง action (ไม่ต้องกรอกซ้ำ) — ส่งแค่ลายเซ็นออปชัน
     // จับตอนนี้เพราะ IT ถือเครื่องจริงอยู่ตรงหน้าแล้ว (ตอนแจ้งออนไลน์ไม่มีเครื่อง/ไม่มี IT อยู่ด้วย เซ็นตอนนั้นไม่ได้)
-    const base = { requestId: request.id, assetId: picked.id, type: rtype, expectedReturn: expected || null, vendorName: cvVendor || null, estimatedCost: cvCost ? Number(cvCost) : null, signatureDataUrl: intakeSignature };
+    const base = {
+      requestId: request.id, assetId: picked.id, type: rtype, expectedReturn: expected || null,
+      vendorName: rtype === "internal" ? null : cvVendor || null,
+      technicianName: rtype === "internal" ? cvTechnician || null : null,
+      estimatedCost: cvCost ? Number(cvCost) : null, signatureDataUrl: intakeSignature,
+    };
     start(async () => {
       const r = pendingParts.length > 0
         ? await convertRequestAndIssueParts({ ...base, parts: pendingParts.map((p) => ({ stockItemId: p.stockItemId, quantity: p.quantity, note: p.note, warrantyEnd: p.warrantyEnd })) })
@@ -256,14 +278,28 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
                   <AssetPicker placeholder="ค้นหาอุปกรณ์ที่จะซ่อม: Asset ID/ชื่อ/SN… (≥2 ตัว)" onPick={setPicked} />
                 )}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  <Select value={rtype} onChange={(e) => setRtype(e.target.value as "repair" | "claim")}><option value="repair">ซ่อม</option><option value="claim">เคลมประกัน</option></Select>
+                  {/* เดิมมีแค่ 2 ตัวเลือก (repair/claim) ไม่มี "ซ่อมภายใน" ทำให้เลือก "ซ่อมเอง" แล้ว
+                      ออกมาเป็น "ส่งซ่อมภายนอก" เสมอ เพราะ value="repair" หมายถึงซ่อมนอกในระบบ
+                      (ผู้ใช้แจ้ง 2569-09-03) — เรียงลำดับ/ป้ายชื่อให้ตรงกับ open-repair-dialog.tsx เป๊ะ */}
+                  <Select value={rtype} onChange={(e) => setRtype(e.target.value as "repair" | "claim" | "internal")}>
+                    <option value="internal">ซ่อมภายใน (ทีม IT ทำเอง)</option>
+                    <option value="repair">ส่งซ่อมภายนอก</option>
+                    <option value="claim">เคลมประกัน</option>
+                  </Select>
                   <DatePicker value={expected} onChange={setExpected} title="คาดว่าจะได้คืน" placeholder="คาดว่าจะได้คืน" />
                 </div>
                 <div className="grid grid-cols-2 gap-2">
-                  <div className="grid gap-1">
-                    <label className="text-xs text-muted-foreground">ร้าน / ศูนย์ซ่อม</label>
-                    <Combobox value={cvVendor} onChange={setCvVendor} options={vendorNames} allowCreate />
-                  </div>
+                  {rtype === "internal" ? (
+                    <div className="grid gap-1">
+                      <label className="text-xs text-muted-foreground">ผู้ซ่อม (IT)</label>
+                      <Combobox value={cvTechnician} onChange={setCvTechnician} options={staff.map((s) => s.fullName ?? s.email ?? "").filter(Boolean)} allowCreate placeholder="เลือก/พิมพ์ชื่อผู้ซ่อม" />
+                    </div>
+                  ) : (
+                    <div className="grid gap-1">
+                      <label className="text-xs text-muted-foreground">ร้าน / ศูนย์ซ่อม</label>
+                      <Combobox value={cvVendor} onChange={setCvVendor} options={vendorNames} allowCreate />
+                    </div>
+                  )}
                   <div className="grid gap-1">
                     <label className="text-xs text-muted-foreground">ค่าซ่อม (ประมาณ)</label>
                     <Input type="number" value={cvCost} onChange={(e) => setCvCost(e.target.value)} />
@@ -335,7 +371,7 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
                 <div className="flex items-center justify-between gap-2">
                   <span className="shrink-0 text-muted-foreground">กำหนดตอบรับ</span>
                   {request.respondedAt ? (
-                    <span className="truncate text-primary">ตอบรับแล้ว · {formatDate(request.respondedAt)}</span>
+                    <span className="truncate text-primary">ตอบรับแล้ว · {formatDateTime(request.respondedAt)}</span>
                   ) : (
                     <span className={cn("truncate", request.responseOverdue ? "font-semibold text-warm" : "text-foreground")}>{fmtDue(request.responseDueDate)}</span>
                   )}
@@ -373,6 +409,13 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
                     <span className="font-medium text-warm">รอผล — ยังไม่เลย SLA</span>
                   )}
                 </p>
+                {/* รวมใช้เวลาตั้งแต่แจ้งจนปิดจริง — คนละตัวเลขกับ "ปิดภายใน/เกิน SLA" ด้านบน (นั่นคือ
+                    เทียบกับกำหนด ไม่ใช่ระยะเวลาจริง) */}
+                {request.closedAt && (
+                  <p className="mt-1 text-2xs text-muted-foreground">
+                    รวมใช้เวลา <span className="font-medium text-foreground">{formatDurationTH(request.createdAt, request.closedAt)}</span>
+                  </p>
+                )}
               </div>
             </div>
           </Card>
