@@ -24,7 +24,7 @@ export function StorageUsageView({ usage }: { usage: StorageUsage }) {
       <Card className="p-6">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-primary/30 bg-gradient-to-br from-primary/25 to-violet/5 text-primary shadow-[0_0_16px_-4px_hsl(var(--primary)/0.5)]">
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-primary/30 bg-primary/10 text-primary dark:bg-transparent dark:bg-gradient-to-br dark:from-primary/25 dark:to-violet/5 dark:shadow-[0_0_16px_-4px_hsl(var(--primary)/0.5)]">
               <HardDrive className="h-5 w-5" />
             </div>
             <div>

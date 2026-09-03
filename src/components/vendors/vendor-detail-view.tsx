@@ -165,7 +165,7 @@ function VendorEditDialog({ vendor }: { vendor: VendorProfile }) {
               </div>
             </div>
           </div>
-          <div className="grid gap-3">
+          <div className="grid min-w-0 gap-3">
             <Field label="ชื่อผู้ให้บริการ"><Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
             <Field label="ประเภทบริการ" hint="ไม่บังคับ"><Combobox value={form.serviceType} onChange={(v) => setForm({ ...form, serviceType: v })} options={serviceTypes} placeholder="เลือก/พิมพ์ เช่น เช่าและซ่อมเครื่องพิมพ์" /></Field>
             <div className="grid grid-cols-2 gap-3">

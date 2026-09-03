@@ -168,7 +168,7 @@ export function KanbanCard({
 
   const cardClass = cn(
     "group relative overflow-hidden text-left transition-all kanban-card",
-    "hover:border-primary/40 hover:shadow-[0_0_24px_-10px_hsl(var(--primary)/0.7)]",
+    "hover:border-primary/40 dark:hover:shadow-[0_0_24px_-10px_hsl(var(--primary)/0.7)]",
     overdue ? "border-destructive/35" : "",
     dimmed && "opacity-[0.82] hover:opacity-100",
     canDrag && "lg:cursor-grab lg:active:cursor-grabbing",

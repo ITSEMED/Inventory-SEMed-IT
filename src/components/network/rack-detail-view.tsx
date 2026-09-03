@@ -43,7 +43,7 @@ export function RackDetailView({
             />
           ) : (
             <div className="flex flex-col items-center justify-center gap-3 rounded-lg border p-16 text-center shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]" style={{ borderColor: "hsl(var(--rk-edge))", backgroundImage: "linear-gradient(180deg, hsl(var(--rk-chassis-1)), hsl(var(--rk-chassis-2)))" }}>
-              <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-primary/30 bg-primary/10 shadow-[0_0_18px_-2px_hsl(var(--primary)/0.35)]">
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-primary/30 bg-primary/10 dark:shadow-[0_0_18px_-2px_hsl(var(--primary)/0.35)]">
                 <Server className="h-6 w-6 text-primary" />
               </div>
               <p className="font-manrope text-sm font-semibold text-foreground">ยังไม่มีอุปกรณ์ในตู้นี้</p>

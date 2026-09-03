@@ -252,7 +252,7 @@ export function ReportForm({ departments, sites, fields, maxFiles, priorityLabel
 
           {/* รหัสติดตาม — กุญแจสำหรับเปิดดูสถานะ */}
           {trackToken && (
-            <div className="flex items-center justify-between gap-2 rounded-xl border border-primary/30 bg-primary/[0.06] px-4 py-2.5 shadow-[0_0_24px_-8px_hsl(var(--primary)/0.6)]">
+            <div className="flex items-center justify-between gap-2 rounded-xl border border-primary/30 bg-primary/[0.06] px-4 py-2.5 dark:shadow-[0_0_24px_-8px_hsl(var(--primary)/0.6)]">
               <span className="text-sm text-muted-foreground">รหัสติดตาม</span>
               <span className="flex items-center gap-1.5">
                 <span className="font-mono text-base font-bold tracking-widest text-primary">{formatTrackToken(trackToken)}</span>

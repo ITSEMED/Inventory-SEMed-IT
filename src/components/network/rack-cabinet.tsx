@@ -153,7 +153,7 @@ export function RackAisleEmpty() {
   return (
     <div className="relative overflow-hidden rounded-2xl border border-border p-16" style={{ background: ROOM_BG }}>
       <div className="relative z-10 flex flex-col items-center justify-center gap-3 text-center">
-        <div className="flex h-12 w-12 items-center justify-center rounded-2xl border shadow-[0_0_18px_-2px_hsl(var(--primary)/0.35)]" style={{ borderColor: "hsl(var(--primary) / 0.3)", backgroundColor: "hsl(var(--primary) / 0.1)" }}>
+        <div className="flex h-12 w-12 items-center justify-center rounded-2xl border dark:shadow-[0_0_18px_-2px_hsl(var(--primary)/0.35)]" style={{ borderColor: "hsl(var(--primary) / 0.3)", backgroundColor: "hsl(var(--primary) / 0.1)" }}>
           <Server className="h-6 w-6" style={{ color: "hsl(var(--primary))" }} />
         </div>
         <p className="font-manrope text-sm font-semibold text-foreground">ยังไม่มีตู้ Rack</p>

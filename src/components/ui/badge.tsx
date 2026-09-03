@@ -20,20 +20,24 @@ const badgeVariants = cva(
       variant: {
         default:     "border-border bg-secondary text-secondary-foreground",
         secondary:   "border-border bg-muted text-muted-foreground",
-        destructive: "border-destructive/25 bg-gradient-to-b from-destructive/15 to-destructive/5 text-destructive shadow-[0_0_10px_-3px_hsl(var(--destructive)/0.6)]",
+        // 2569-09-03 — minimal modern pass (ฝั่งสว่างเท่านั้น): ทุก variant สถานะเดิมมีไล่เฉด
+        // + เรืองแสงเป็นค่าเริ่มต้นเสมอ (ไม่ใช่แค่ hover) เข้ากับพื้นดำสนิทของโหมดมืดดี แต่บนพื้นสว่าง
+        // ป้ายสถานะที่เรืองแสงเต็มตารางดูจัด/รกเกินไป โหมดสว่างจึงเปลี่ยนเป็นพื้นทึบสีเดียวจาง (bg-X/10)
+        // ไม่มีเรืองแสง — ไล่เฉด+เรืองแสงเดิมย้ายไปอยู่หลัง dark: ทั้งหมด โหมดมืดจึงเหมือนเดิมทุกพิกเซล
+        destructive: "border-destructive/25 bg-destructive/10 text-destructive dark:bg-transparent dark:bg-gradient-to-b dark:from-destructive/15 dark:to-destructive/5 dark:shadow-[0_0_10px_-3px_hsl(var(--destructive)/0.6)]",
         outline:     "border-border text-foreground",
-        active:      "border-primary/30 bg-gradient-to-b from-primary/18 to-primary/5 text-primary shadow-[0_0_10px_-3px_hsl(var(--primary)/0.55)]",
-        spare:       "border-violet/30 bg-gradient-to-b from-violet/18 to-violet/5 text-violet shadow-[0_0_10px_-3px_hsl(var(--violet)/0.55)]",
-        repair:      "border-warm/30 bg-gradient-to-b from-warm/18 to-warm/5 text-warm shadow-[0_0_10px_-3px_hsl(var(--warm)/0.5)]",
+        active:      "border-primary/30 bg-primary/10 text-primary dark:bg-transparent dark:bg-gradient-to-b dark:from-primary/18 dark:to-primary/5 dark:shadow-[0_0_10px_-3px_hsl(var(--primary)/0.55)]",
+        spare:       "border-violet/30 bg-violet/10 text-violet dark:bg-transparent dark:bg-gradient-to-b dark:from-violet/18 dark:to-violet/5 dark:shadow-[0_0_10px_-3px_hsl(var(--violet)/0.55)]",
+        repair:      "border-warm/30 bg-warm/10 text-warm dark:bg-transparent dark:bg-gradient-to-b dark:from-warm/18 dark:to-warm/5 dark:shadow-[0_0_10px_-3px_hsl(var(--warm)/0.5)]",
         retired:     "border-border-strong/60 bg-gradient-to-b from-muted-foreground/12 to-transparent text-muted-foreground border-dashed",
-        lost:        "border-destructive/30 bg-gradient-to-b from-destructive/18 to-destructive/5 text-destructive shadow-[0_0_10px_-3px_hsl(var(--destructive)/0.6)]",
-        nearExpiry:     "border-warm/30 bg-gradient-to-b from-warm/18 to-warm/5 text-warm shadow-[0_0_10px_-3px_hsl(var(--warm)/0.5)]",
-        pendingRenewal: "border-violet/30 bg-gradient-to-b from-violet/18 to-violet/5 text-violet shadow-[0_0_10px_-3px_hsl(var(--violet)/0.55)]",
-        expired:        "border-destructive/30 bg-gradient-to-b from-destructive/18 to-destructive/5 text-destructive shadow-[0_0_10px_-3px_hsl(var(--destructive)/0.6)]",
+        lost:        "border-destructive/30 bg-destructive/10 text-destructive dark:bg-transparent dark:bg-gradient-to-b dark:from-destructive/18 dark:to-destructive/5 dark:shadow-[0_0_10px_-3px_hsl(var(--destructive)/0.6)]",
+        nearExpiry:     "border-warm/30 bg-warm/10 text-warm dark:bg-transparent dark:bg-gradient-to-b dark:from-warm/18 dark:to-warm/5 dark:shadow-[0_0_10px_-3px_hsl(var(--warm)/0.5)]",
+        pendingRenewal: "border-violet/30 bg-violet/10 text-violet dark:bg-transparent dark:bg-gradient-to-b dark:from-violet/18 dark:to-violet/5 dark:shadow-[0_0_10px_-3px_hsl(var(--violet)/0.55)]",
+        expired:        "border-destructive/30 bg-destructive/10 text-destructive dark:bg-transparent dark:bg-gradient-to-b dark:from-destructive/18 dark:to-destructive/5 dark:shadow-[0_0_10px_-3px_hsl(var(--destructive)/0.6)]",
         cancelled:      "border-border-strong/60 bg-gradient-to-b from-muted-foreground/12 to-transparent text-muted-foreground border-dashed",
         // "ต้องตรวจสอบ" ทั่วไป (เช่น ข้อมูลซ้ำ) — เจตนาแยกจาก "repair" (สถานะซ่อมอุปกรณ์) แม้สีเดียวกัน
         // เพื่อไม่ให้ป้ายเตือนข้อมูลถูกอ่านผิดว่าอุปกรณ์เสีย
-        duplicate:      "border-warm/30 bg-gradient-to-b from-warm/18 to-warm/5 text-warm shadow-[0_0_10px_-3px_hsl(var(--warm)/0.5)]",
+        duplicate:      "border-warm/30 bg-warm/10 text-warm dark:bg-transparent dark:bg-gradient-to-b dark:from-warm/18 dark:to-warm/5 dark:shadow-[0_0_10px_-3px_hsl(var(--warm)/0.5)]",
       },
     },
     defaultVariants: { variant: "default" },

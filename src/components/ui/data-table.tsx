@@ -737,8 +737,10 @@ export function Pagination({
           <button
             key={p}
             onClick={() => onPage(p)}
+            // 2569-09-03 — minimal modern pass (ฝั่งสว่างเท่านั้น): ปุ่มหน้าปัจจุบันเปลี่ยนจากไล่เฉด
+            // +เรืองแสงเป็นพื้นทึบจาง+ring บอกตำแหน่งชัดพอโดยไม่ต้องเรืองแสง — dark: คงของเดิมทุกจุด
             className={cn(btn, page === p
-              ? "bg-gradient-to-r from-primary/25 to-violet/15 text-primary ring-1 ring-primary/40 shadow-[0_0_14px_-4px_hsl(var(--primary)/0.7)]"
+              ? "bg-primary/15 text-primary ring-1 ring-primary/40 dark:bg-transparent dark:bg-gradient-to-r dark:from-primary/25 dark:to-violet/15 dark:shadow-[0_0_14px_-4px_hsl(var(--primary)/0.7)]"
               : "text-muted-foreground hover:bg-foreground/[0.06]")}
           >
             {p}

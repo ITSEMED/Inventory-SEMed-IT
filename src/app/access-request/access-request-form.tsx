@@ -433,7 +433,7 @@ function FormSection({ title, icon: Icon, delayMs = 0, children }: {
  */
 function skyAccent(hasError: boolean) {
   return cn(
-    "focus:ring-sky/20 focus:shadow-[0_0_20px_-6px_hsl(var(--sky)/0.55)]",
+    "focus:ring-sky/20 dark:focus:shadow-[0_0_20px_-6px_hsl(var(--sky)/0.55)]",
     hasError ? "border-destructive/50 focus:border-destructive/60" : "focus:border-sky/40"
   );
 }

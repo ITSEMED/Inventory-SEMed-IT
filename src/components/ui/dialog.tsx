@@ -39,7 +39,17 @@ const DialogContent = React.forwardRef<
       className={cn(
         // w-full เดิม = เต็มวิวพอร์ตพอดี (fixed ไม่มี container คุมความกว้าง) ชนขอบจอทั้งสองข้าง
         // บนมือถือ ไม่มีระยะหายใจก่อนถึง p-6 ข้างใน — คงระยะขอบ 1rem ไว้เสมอไม่ว่าจอขนาดไหน
-        "surface fixed left-1/2 top-1/2 z-[90] grid max-h-[90dvh] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto overscroll-contain rounded-2xl p-6 shadow-[0_40px_110px_-24px_rgba(0,0,0,0.7),0_0_80px_-20px_hsl(var(--primary)/0.3)] duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95",
+        // 2569-09-03 — minimal modern pass (ฝั่งสว่างเท่านั้น): เดิม shadow-[...] ทับ box-shadow ของ
+        // .surface (var(--shadow-pop) ที่ปรับให้แบน/นุ่มไปแล้ว) เพราะ Tailwind utility ชนะ @layer
+        // components เสมอ ทำให้โหมดสว่างได้เงาลอยดำสนิท+เรืองเขียวหนักอยู่ดี ไม่ว่าจะปรับ token ยังไง
+        // ย้ายเป็น dark: เท่านั้น โหมดสว่างจึงกลับไปใช้ var(--shadow-pop) ของ .surface ตามปกติ
+        // overflow-x-hidden: บั๊กจริง (ผู้ใช้แจ้ง 2569-09-03) — dialog "แก้ไขข้อมูลผู้ให้บริการ" ยืดกว้าง
+        // เกินจอเวลาช่อง Combobox (ประเภทบริการ) มีค่ายาวมาก แม้ span ค่าจะมี truncate+min-w-0 ครบแล้ว
+        // (grid item ตาม chain: DialogContent(grid) → form(display:contents) → div.grid → Field(grid)
+        // → Combobox wrapper ก็ยัง min-width:auto ได้เป็นทอด ๆ จนกว่าจะเจอ overflow ที่แท้จริง) กันเป็น
+        // เกราะสุดท้ายที่นี่ที่เดียว — ไม่ว่าจุดไหนในเนื้อหา dialog ลืม min-w-0/truncate ก็ยังโดนตัด
+        // ไม่ยืดจอแทนที่จะปล่อยให้ทั้งหน้าเลื่อนแนวนอน (ต่างจาก overflow-y ที่ยังต้องเลื่อนได้ตามปกติ)
+        "surface fixed left-1/2 top-1/2 z-[90] grid max-h-[90dvh] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto overflow-x-hidden overscroll-contain rounded-2xl p-6 dark:shadow-[0_40px_110px_-24px_rgba(0,0,0,0.7),0_0_80px_-20px_hsl(var(--primary)/0.3)] duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95",
         className
       )}
       {...props}

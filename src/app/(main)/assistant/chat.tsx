@@ -193,7 +193,9 @@ export function AssistantChat() {
       {/* Input — prompt box พรีเมียม (ขอบเรืองเขียวโทนเว็บ) */}
       <div className="relative z-[1] px-4 pb-4 pt-2 md:px-6">
         <div className="mx-auto max-w-3xl">
-          <div className="rounded-[20px] bg-gradient-to-br from-primary/50 via-primary/10 to-primary/45 p-px shadow-[0_0_30px_-10px_hsl(var(--primary)/.55)] transition-shadow duration-300 focus-within:shadow-[0_0_36px_-4px_hsl(var(--primary)/.85)]">
+          {/* 2569-09-03 — minimal modern pass (ฝั่งสว่างเท่านั้น): กรอบไล่เฉด+เรืองแสงหนักเข้ากับพื้นดำ
+              สนิทของโหมดมืด บนพื้นสว่างเปลี่ยนเป็นขอบเรียบสีเดียว ไม่มีเรืองแสง — โหมดมืดเหมือนเดิมทุกจุด */}
+          <div className="rounded-[20px] bg-border p-px shadow-none transition-shadow duration-300 focus-within:shadow-none dark:bg-transparent dark:bg-gradient-to-br dark:from-primary/50 dark:via-primary/10 dark:to-primary/45 dark:shadow-[0_0_30px_-10px_hsl(var(--primary)/.55)] dark:focus-within:shadow-[0_0_36px_-4px_hsl(var(--primary)/.85)]">
             <div className="rounded-[19px] bg-card/90 backdrop-blur-xl">
               <textarea
                 ref={textareaRef}
@@ -240,7 +242,7 @@ export function AssistantChat() {
                     onClick={() => send(input)}
                     disabled={loading || !input.trim()}
                     title="ส่ง"
-                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-primary-foreground shadow-[0_0_16px_-4px_hsl(var(--primary)/.8)] transition-all hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none"
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-primary-foreground shadow-sm dark:shadow-[0_0_16px_-4px_hsl(var(--primary)/.8)] transition-all hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none"
                     style={{ background: "linear-gradient(135deg, hsl(var(--primary-soft)), hsl(var(--primary)))" }}
                   >
                     <Send className="h-4 w-4" />

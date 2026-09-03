@@ -107,7 +107,7 @@ export function AlertBell() {
         {count > 0 && (
           <span className={cn(
             "absolute -right-1.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-2xs font-bold leading-none text-destructive-foreground",
-            pulse.newRequests > 0 && "shadow-[0_0_12px_-1px_hsl(var(--destructive))]"
+            pulse.newRequests > 0 && "dark:shadow-[0_0_12px_-1px_hsl(var(--destructive))]"
           )}>
             {count > 99 ? "99+" : count}
           </span>
@@ -121,7 +121,7 @@ export function AlertBell() {
           aria-label="สรุปการแจ้งเตือน"
           // w-[21rem] (≈357px) คงที่ล้นจอ 375px แน่ ๆ เมื่อรวม padding ของ topbar (px-4) เข้าไปด้วย —
           // min() หดความกว้างลงตามจอจริง ไม่เกินระยะขอบ 1rem ทั้งสองข้างเมื่อจอแคบกว่า 21rem+2rem
-          className="surface-menu absolute right-0 top-full z-50 mt-2 w-[min(21rem,calc(100vw_-_2rem))] rounded-2xl border border-border/80 p-2 shadow-[0_28px_70px_-18px_rgba(0,0,0,0.7),0_0_44px_-16px_hsl(var(--primary)/0.4)] animate-in fade-in-0 zoom-in-95 duration-150"
+          className="surface-menu absolute right-0 top-full z-50 mt-2 w-[min(21rem,calc(100vw_-_2rem))] rounded-2xl border border-border/80 p-2 dark:shadow-[0_28px_70px_-18px_rgba(0,0,0,0.7),0_0_44px_-16px_hsl(var(--primary)/0.4)] animate-in fade-in-0 zoom-in-95 duration-150"
         >
           <div className="flex items-center justify-between px-2 pb-2 pt-1">
             <p className="font-manrope text-sm font-semibold tracking-tight text-foreground">การแจ้งเตือน</p>

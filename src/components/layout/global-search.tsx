@@ -168,11 +168,11 @@ export function GlobalSearch() {
           {...inputProps}
           onFocus={() => ordered.length && setOpen(true)}
           aria-label="ค้นหาทั้งระบบ"
-          className="h-9 w-72 rounded-xl border border-border bg-card/60 pl-9 pr-8 text-xs text-foreground placeholder:text-muted-foreground backdrop-blur-sm transition-all focus:border-primary/40 focus:outline-none focus:ring-2 focus:ring-primary/15 focus:shadow-[0_0_20px_-6px_hsl(var(--primary)/0.55)]"
+          className="h-9 w-72 rounded-xl border border-border bg-card/60 pl-9 pr-8 text-xs text-foreground placeholder:text-muted-foreground backdrop-blur-sm transition-all focus:border-primary/40 focus:outline-none focus:ring-2 focus:ring-primary/15 dark:focus:shadow-[0_0_20px_-6px_hsl(var(--primary)/0.55)]"
         />
         {loading && <Loader2 className="absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 animate-spin text-muted-foreground" aria-hidden="true" />}
         {open && ordered.length > 0 && (
-          <div className="surface-menu absolute z-50 mt-1 w-96 overflow-hidden rounded-xl shadow-[0_20px_60px_-16px_rgba(0,0,0,0.7),0_0_36px_-14px_hsl(var(--primary)/0.4)]">
+          <div className="surface-menu absolute z-50 mt-1 w-96 overflow-hidden rounded-xl dark:shadow-[0_20px_60px_-16px_rgba(0,0,0,0.7),0_0_36px_-14px_hsl(var(--primary)/0.4)]">
             <ResultList hits={results} active={active} listId={listId} onPick={go} onHover={setActive} />
           </div>
         )}

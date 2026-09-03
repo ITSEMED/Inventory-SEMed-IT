@@ -50,7 +50,11 @@ export function Field({
   const describedBy = error ? `${id}-error` : hint ? `${id}-hint` : undefined;
   return (
     <FieldContext value={{ controlId: id, describedBy, hasLabel: label != null }}>
-      <div className={cn("grid gap-1.5", className)}>
+      {/* min-w-0: Field เป็น grid item ของฟอร์มที่ครอบมันเสมอ (เช่น <div className="grid gap-3">
+          ในกล่องแก้ไขข้อมูลผู้ให้บริการ) grid/flex item มี min-width:auto โดยปริยาย ถ้า control ข้างใน
+          (เช่น Combobox) มีค่ายาวมากจะดันให้ Field นี้ (และ dialog ทั้งกล่อง) กว้างเกินจอได้ทั้งที่ control
+          เองมี truncate อยู่แล้ว (ผู้ใช้แจ้ง 2569-09-03 ที่ /vendors/12 ช่อง "ประเภทบริการ") */}
+      <div className={cn("grid min-w-0 gap-1.5", className)}>
         {label != null && <Label htmlFor={id}>{label}</Label>}
         {children}
         {error != null ? (

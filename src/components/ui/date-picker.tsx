@@ -161,7 +161,7 @@ export function DatePicker({ value, onChange, min, max, placeholder = "เลื
         ["--rdp-accent-color" as string]: "hsl(var(--primary))",
         ["--rdp-accent-background-color" as string]: "hsl(var(--primary) / 0.15)",
       }}
-      className="surface-menu pointer-events-auto fixed z-[120] rounded-2xl border border-border/80 p-3 shadow-[0_28px_70px_-18px_rgba(0,0,0,0.75),0_0_44px_-16px_hsl(var(--primary)/0.45)] animate-in fade-in-0 zoom-in-95 duration-150"
+      className="surface-menu pointer-events-auto fixed z-[120] rounded-2xl border border-border/80 p-3 dark:shadow-[0_28px_70px_-18px_rgba(0,0,0,0.75),0_0_44px_-16px_hsl(var(--primary)/0.45)] animate-in fade-in-0 zoom-in-95 duration-150"
     >
       {/* caption: ปุ่มเดือน / ปี แยกกัน — กดแล้วสลับเป็นตารางเลือกในตัวปฏิทินเอง
           (ไม่ใช้ <Select> เพราะมัน portal ด้วย z-100 จะไปโผล่ใต้ panel นี้ที่ z-120) */}
@@ -245,8 +245,10 @@ export function DatePicker({ value, onChange, min, max, placeholder = "เลื
               day_button:
                 "flex h-10 w-10 sm:h-9 sm:w-9 items-center justify-center rounded-xl text-xs tabular-nums text-foreground transition-colors hover:bg-foreground/[0.07] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
               today: "[&_button]:font-bold [&_button]:text-primary [&_button]:ring-1 [&_button]:ring-inset [&_button]:ring-primary/40",
+              // 2569-09-03 — minimal modern pass (ฝั่งสว่างเท่านั้น): พื้นทึบ --primary + ตัวหนังสือขาว
+              // บ่งบอก "วันที่เลือก" ชัดเจนอยู่แล้วโดยไม่ต้องมีเรืองแสง 18px รอบวงกลม — เหลือแค่ dark:
               selected:
-                "[&_button]:bg-primary [&_button]:font-semibold [&_button]:text-primary-foreground [&_button]:shadow-[0_0_18px_-6px_hsl(var(--primary))] [&_button]:hover:bg-primary [&_button]:ring-0",
+                "[&_button]:bg-primary [&_button]:font-semibold [&_button]:text-primary-foreground dark:[&_button]:shadow-[0_0_18px_-6px_hsl(var(--primary))] [&_button]:hover:bg-primary [&_button]:ring-0",
               outside: "[&_button]:text-muted-foreground/35",
               disabled: "[&_button]:pointer-events-none [&_button]:text-muted-foreground/25",
               hidden: "invisible",
@@ -291,7 +293,7 @@ export function DatePicker({ value, onChange, min, max, placeholder = "เลื
         onClick={() => setOpen((o) => !o)}
         className={cn(
           "flex h-11 sm:h-9 w-full items-center gap-2 rounded-xl border border-input bg-card/60 px-3 py-2 text-left text-sm shadow-sm backdrop-blur-sm transition-[color,box-shadow,border-color]",
-          "focus:border-primary/40 focus:outline-none focus:ring-2 focus:ring-primary/15 focus:shadow-[0_0_20px_-6px_hsl(var(--primary)/0.55)]",
+          "focus:border-primary/40 focus:outline-none focus:ring-2 focus:ring-primary/15 dark:focus:shadow-[0_0_20px_-6px_hsl(var(--primary)/0.55)]",
           open && "border-primary/40 ring-2 ring-primary/15",
           "disabled:cursor-not-allowed disabled:opacity-50",
           className

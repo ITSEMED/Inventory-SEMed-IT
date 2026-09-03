@@ -46,8 +46,11 @@ export default async function MainLayout({ children }: { children: React.ReactNo
         closeButton
         toastOptions={{
           classNames: {
+            // 2569-09-03 — minimal modern pass (ฝั่งสว่างเท่านั้น): เดิมเงาลอยดำสนิท+เรืองเขียวเข้ากับ
+            // พื้นดำสนิทของโหมดมืด บนพื้นสว่างขึ้นทุกครั้งที่มี toast ดูจัดเกินไป โหมดสว่างใช้เงายกลอย
+            // ที่ปรับ minimal ไปแล้ว (var(--shadow-pop)) แทน — dark: คงของเดิมทุกจุด
             toast:
-              "!rounded-xl !border !border-primary/20 !bg-card/85 !backdrop-blur-xl !text-foreground !shadow-[0_18px_46px_-12px_rgba(0,0,0,0.6),0_0_34px_-10px_hsl(var(--primary)/0.5)]",
+              "!rounded-xl !border !border-primary/20 !bg-card/85 !backdrop-blur-xl !text-foreground !shadow-[var(--shadow-pop)] dark:!shadow-[0_18px_46px_-12px_rgba(0,0,0,0.6),0_0_34px_-10px_hsl(var(--primary)/0.5)]",
             title: "!text-foreground !font-semibold",
             description: "!text-muted-foreground",
             closeButton: "!bg-card/70 !border-border !text-muted-foreground hover:!text-foreground",

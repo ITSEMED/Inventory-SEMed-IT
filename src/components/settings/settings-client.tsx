@@ -403,7 +403,7 @@ function SystemTab() {
                   {...(l.external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
                   className="surface surface-interactive group flex items-start gap-3 rounded-2xl p-4"
                 >
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-primary/30 bg-gradient-to-br from-primary/25 to-violet/5 text-primary shadow-[0_0_16px_-4px_hsl(var(--primary)/0.5)]">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-primary/30 bg-primary/10 text-primary dark:bg-transparent dark:bg-gradient-to-br dark:from-primary/25 dark:to-violet/5 dark:shadow-[0_0_16px_-4px_hsl(var(--primary)/0.5)]">
                     <l.icon className="h-5 w-5" />
                   </div>
                   <div className="min-w-0">

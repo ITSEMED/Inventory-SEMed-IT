@@ -198,7 +198,7 @@ export function TopologyBoard({ buildings, onOpen }: { buildings: BuildingDTO[];
             {/* core node */}
             <div className="absolute -translate-x-1/2 -translate-y-1/2" style={{ left: `${CORE.x}%`, top: `${CORE.y}%` }}>
               <div className="flex flex-col items-center gap-1">
-                <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-primary/50 bg-[hsl(var(--rk-hud-bg))] shadow-[0_0_30px_-4px_hsl(var(--primary)/0.7)]">
+                <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-primary/50 bg-[hsl(var(--rk-hud-bg))] dark:shadow-[0_0_30px_-4px_hsl(var(--primary)/0.7)]">
                   <Cloud className="h-6 w-6 text-primary" />
                 </div>
                 <div className="rounded-md border border-primary/30 bg-[hsl(var(--rk-hud-bg)/0.9)] px-2 py-0.5 text-center backdrop-blur">

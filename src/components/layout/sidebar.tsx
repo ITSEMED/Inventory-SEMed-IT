@@ -172,7 +172,7 @@ function AlertDot({ count, className }: { count: number; className?: string }) {
       <span
         aria-hidden="true"
         className={cn(
-          "h-2 w-2 shrink-0 rounded-full bg-destructive shadow-[0_0_8px_-1px_hsl(var(--destructive))]",
+          "h-2 w-2 shrink-0 rounded-full bg-destructive dark:shadow-[0_0_8px_-1px_hsl(var(--destructive))]",
           "motion-safe:animate-pulse",
           className
         )}
@@ -332,10 +332,12 @@ export function Sidebar({ role, email, name, jobTitle, photoUrl }: { role?: User
       {/* Logo */}
       <div className={cn("flex h-16 items-center gap-3 border-b border-border px-5", rail && "md:justify-center md:px-0")}>
         <div className="relative shrink-0">
-          {/* layered glow */}
-          <div className="pointer-events-none absolute -inset-1.5 rounded-2xl bg-gradient-to-br from-primary/40 via-violet/25 to-transparent opacity-70 blur-md" aria-hidden />
-          <div className="relative flex h-10 w-10 items-center justify-center rounded-2xl border border-primary/35 bg-gradient-to-br from-primary/30 via-primary/12 to-violet/12 shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_6px_18px_-8px_hsl(var(--primary)/0.7)]">
-            <Cpu className="relative z-10 h-[19px] w-[19px] text-primary drop-shadow-[0_0_6px_hsl(var(--primary)/0.6)]" />
+          {/* layered glow — 2569-09-03 minimal modern pass (ฝั่งสว่างเท่านั้น): ก้อนเรืองแสงเบลอ +
+              เงาสีอินเซ็ตเข้ากับพื้นดำสนิทของโหมดมืด บนพื้นสว่างโลโก้เล็ก 40px ที่เรืองรอบตัวขนาดนี้ดูจัด
+              เกินไป โหมดสว่างจึงเหลือแค่กล่องพื้นทึบเรียบง่าย — dark: คงของเดิมทุกจุด */}
+          <div className="pointer-events-none absolute -inset-1.5 hidden rounded-2xl bg-gradient-to-br from-primary/40 via-violet/25 to-transparent opacity-70 blur-md dark:block" aria-hidden />
+          <div className="relative flex h-10 w-10 items-center justify-center rounded-2xl border border-primary/35 bg-primary/10 dark:bg-transparent dark:bg-gradient-to-br dark:from-primary/30 dark:via-primary/12 dark:to-violet/12 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_6px_18px_-8px_hsl(var(--primary)/0.7)]">
+            <Cpu className="relative z-10 h-[19px] w-[19px] text-primary dark:drop-shadow-[0_0_6px_hsl(var(--primary)/0.6)]" />
           </div>
           {/* online status dot */}
           <span className="absolute -right-0.5 -top-0.5 flex h-2.5 w-2.5" aria-hidden>
@@ -356,19 +358,21 @@ export function Sidebar({ role, email, name, jobTitle, photoUrl }: { role?: User
         <div className="mb-5">
           <Link
             href={PINNED_TOP.href}
+            // ปิด prefetch อัตโนมัติ — เหตุผลเดียวกับลิงก์กลุ่มด้านล่าง (ดูคอมเมนต์ยาวที่นั่น)
+            prefetch={false}
             aria-current={PINNED_TOP.href === activeHref ? "page" : undefined}
             title={rail ? PINNED_TOP.label : undefined}
             className={cn(
               "group relative mb-0.5 flex min-h-[44px] items-center gap-2.5 rounded-xl px-2 py-2 text-sm transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 md:min-h-0",
               rail && "md:justify-center md:px-0",
               PINNED_TOP.href === activeHref
-                ? "bg-gradient-to-r from-primary/25 via-violet/12 to-transparent text-primary shadow-[0_0_20px_-6px_hsl(var(--primary)/0.7)]"
+                ? "bg-primary/10 text-primary shadow-none dark:bg-transparent dark:bg-gradient-to-r dark:from-primary/25 dark:via-violet/12 dark:to-transparent dark:shadow-[0_0_20px_-6px_hsl(var(--primary)/0.7)]"
                 : "text-muted-foreground hover:bg-foreground/[0.04] hover:text-foreground"
             )}
           >
             {PINNED_TOP.href === activeHref && (
               <>
-                <span className={cn("absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-full bg-gradient-to-b from-primary to-violet glow-primary-sm", rail && "md:hidden")} />
+                <span className={cn("absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-full bg-primary dark:bg-gradient-to-b dark:from-primary dark:to-violet glow-primary-sm", rail && "md:hidden")} />
                 <span className="pointer-events-none absolute inset-0 rounded-xl ring-1 ring-inset ring-primary/20" />
               </>
             )}
@@ -414,6 +418,17 @@ export function Sidebar({ role, email, name, jobTitle, photoUrl }: { role?: User
                   <Link
                     key={item.href}
                     href={item.href}
+                    // 2569-09-03 — บั๊กจริง (ผู้ใช้แจ้ง: login/สลับหน้าช้า): เมนูข้างมีลิงก์เป็นสิบๆ อัน
+                    // และแทบทุกหน้าเป็น force-dynamic ที่มี loading.tsx (ตั้งใจใส่ไว้เพื่อ UX ที่ดี) —
+                    // ผลข้างเคียงที่ไม่มีใครรู้ตัว: ค่าเริ่มต้นของ <Link> คือ prefetch ทุกลิงก์ที่โผล่ใน
+                    // viewport ทันที "หน้าเดียวโหลดมา ยิง prefetch ไปพร้อมกัน 8+ หน้า" (วัดจริงด้วย
+                    // Playwright trace ตอน login — เห็น RSC fetch ของ /settings /scan /alerts /kpi
+                    // /repairs/requests /health /repairs /stock ยิงพร้อมกันหมดทันทีที่ dashboard render)
+                    // แต่ละอันคือ server invocation จริงที่แย่ง queue เดียวกับหน้าปัจจุบันเอง (รวมถึง
+                    // popup ต้อนรับที่ผู้ใช้ทักว่าขึ้นช้า) ปิด prefetch อัตโนมัติที่นี่ — คลิกจริงยังทำงาน
+                    // ปกติ แค่รอ server ตอนคลิกแทนที่จะรอ prefetch ล่วงหน้าที่ไม่มีใครใช้ประโยชน์จริง
+                    // (ลิงก์ส่วนใหญ่ในเมนูไม่เคยถูกกดในเซสชันเดียวกันอยู่แล้ว)
+                    prefetch={false}
                     aria-current={active ? "page" : undefined}
                     title={rail ? item.label : undefined}
                     className={cn(
@@ -421,13 +436,13 @@ export function Sidebar({ role, email, name, jobTitle, photoUrl }: { role?: User
                       "group relative mb-0.5 flex min-h-[44px] items-center gap-2.5 rounded-xl px-2 py-2 text-sm transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 md:min-h-0",
                       rail && "md:justify-center md:px-0",
                       active
-                        ? "bg-gradient-to-r from-primary/25 via-violet/12 to-transparent text-primary shadow-[0_0_20px_-6px_hsl(var(--primary)/0.7)]"
+                        ? "bg-primary/10 text-primary shadow-none dark:bg-transparent dark:bg-gradient-to-r dark:from-primary/25 dark:via-violet/12 dark:to-transparent dark:shadow-[0_0_20px_-6px_hsl(var(--primary)/0.7)]"
                         : "text-muted-foreground hover:bg-foreground/[0.04] hover:text-foreground"
                     )}
                   >
                     {active && (
                       <>
-                        <span className={cn("absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-full bg-gradient-to-b from-primary to-violet glow-primary-sm", rail && "md:hidden")} />
+                        <span className={cn("absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-full bg-primary dark:bg-gradient-to-b dark:from-primary dark:to-violet glow-primary-sm", rail && "md:hidden")} />
                         <span className="pointer-events-none absolute inset-0 rounded-xl ring-1 ring-inset ring-primary/20" />
                       </>
                     )}
@@ -467,6 +482,7 @@ export function Sidebar({ role, email, name, jobTitle, photoUrl }: { role?: User
         {(role === "admin" || role == null) && (
           <Link
             href="/settings"
+            prefetch={false}
             title={rail ? "ตั้งค่า" : undefined}
             // เกณฑ์เดียวกับ nav item ด้านบน (DESIGN.md §6 มือถือ ≥44px) — ลิงก์นี้หลุด pattern เดิมไป
             className={cn("flex min-h-[44px] items-center gap-2.5 rounded-xl px-2 py-2 text-sm font-medium text-muted-foreground transition-all duration-200 hover:bg-foreground/[0.04] hover:text-foreground md:min-h-0", rail && "md:justify-center md:px-0")}

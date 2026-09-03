@@ -9,13 +9,18 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: "bg-gradient-to-br from-primary to-violet text-primary-foreground shadow-sm hover:brightness-110 glow-primary-sm",
-        destructive: "bg-destructive text-destructive-foreground shadow-sm hover:brightness-110 shadow-[0_0_18px_-6px_hsl(var(--destructive)/0.7)]",
-        outline: "border border-input bg-card/50 backdrop-blur-sm hover:border-primary/40 hover:bg-foreground/[0.04] hover:shadow-[0_0_18px_-8px_hsl(var(--primary)/0.6)]",
+        // 2569-09-03 — minimal modern pass (ฝั่งสว่างเท่านั้น): ปุ่มหลัก/destructive/outline เดิมมี
+        // ไล่เฉด/เรืองแสงเป็นค่าเริ่มต้นเสมอ เข้ากับพื้นดำสนิทของโหมดมืด แต่บนพื้นสว่างดูจัดเกินความจำเป็น
+        // โหมดสว่างเปลี่ยนเป็นพื้นทึบสีเดียว ไม่มีเรืองแสง (text-primary-foreground เป็นสีขาวที่วัด
+        // คอนทราสต์ไว้แล้วสำหรับบน --primary ทึบโดยเฉพาะ — ดูคอมเมนต์ที่ globals.css) ไล่เฉด/เรืองแสง
+        // เดิมย้ายไปหลัง dark: ทั้งหมด โหมดมืดจึงเหมือนเดิมทุกพิกเซล
+        default: "bg-primary text-primary-foreground shadow-sm hover:brightness-110 dark:bg-gradient-to-br dark:from-primary dark:to-violet glow-primary-sm",
+        destructive: "bg-destructive text-destructive-foreground shadow-sm hover:brightness-110 dark:shadow-[0_0_18px_-6px_hsl(var(--destructive)/0.7)]",
+        outline: "border border-input bg-card/50 backdrop-blur-sm hover:border-primary/40 hover:bg-foreground/[0.04] dark:hover:shadow-[0_0_18px_-8px_hsl(var(--primary)/0.6)]",
         secondary: "bg-secondary text-secondary-foreground hover:bg-muted",
         ghost: "hover:bg-foreground/[0.06] hover:text-foreground",
         link: "text-primary underline-offset-4 hover:underline",
-        primary: "bg-gradient-to-br from-primary to-violet text-primary-foreground font-semibold shadow-sm hover:brightness-110 glow-primary-sm",
+        primary: "bg-primary text-primary-foreground font-semibold shadow-sm hover:brightness-110 dark:bg-gradient-to-br dark:from-primary dark:to-violet glow-primary-sm",
       },
       /**
        * ขนาดเป็น mobile-first: จอเล็กได้เป้ากด ≥44px ตามเกณฑ์ แล้วหดลงที่ `sm:` (≥640px)
