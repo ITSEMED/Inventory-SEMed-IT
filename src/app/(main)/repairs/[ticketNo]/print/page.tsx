@@ -91,7 +91,7 @@ export default async function RepairPrintPage({ params }: { params: Promise<{ ti
       approverSig,
       { role: "ผู้รับคืน", nameValue: ticket.receivedBy ?? undefined, signatureImageUrl: receivedSigUrl ?? undefined },
     ],
-    footer: `${docNo} · โรงพยาบาลซีเมดลีฟวิ่งแคร์ · ฝ่าย IT · พิมพ์จากระบบ SEMed IT Inventory · ออกเมื่อ ${formatDateTime(new Date())}`,
+    footer: `${docNo} · โรงพยาบาลซีเมดลีฟวิ่งแคร์ · ฝ่าย IT · พิมพ์จากระบบ SEMed Nexus · ออกเมื่อ ${formatDateTime(new Date())}`,
   };
 
   return (

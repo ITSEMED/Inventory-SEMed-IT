@@ -65,7 +65,7 @@ export default async function DeliveryPrintPage({ params }: { params: Promise<{ 
       { role: "ผู้ส่งมอบ (IT Department)", lines: [{ label: "ตำแหน่ง" }] },
       { role: "ผู้รับมอบ", nameValue: asset.assignedEmployee?.fullName, lines: [{ label: "แผนก", value: asset.department?.name }] },
     ],
-    footer: "FM-IT-19 · โรงพยาบาลซีเมดลีฟวิ่งแคร์ · ฝ่าย IT · พิมพ์จากระบบ SEMed IT Inventory",
+    footer: "FM-IT-19 · โรงพยาบาลซีเมดลีฟวิ่งแคร์ · ฝ่าย IT · พิมพ์จากระบบ SEMed Nexus",
   };
 
   return (

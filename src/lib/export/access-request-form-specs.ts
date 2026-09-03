@@ -24,7 +24,7 @@ function formatEffectiveDateTH(iso: string): string {
 }
 
 function footerWithEffectiveDate(formCode: string, effectiveDate: string): string {
-  return `${formCode} · ประกาศใช้ ${formatEffectiveDateTH(effectiveDate)} · โรงพยาบาลซีเมดลีฟวิ่งแคร์ · ฝ่าย IT · พิมพ์จากระบบ SEMed IT Inventory`;
+  return `${formCode} · ประกาศใช้ ${formatEffectiveDateTH(effectiveDate)} · โรงพยาบาลซีเมดลีฟวิ่งแคร์ · ฝ่าย IT · พิมพ์จากระบบ SEMed Nexus`;
 }
 
 function systemRows(req: LoadedRequest): FormTableRow[] {

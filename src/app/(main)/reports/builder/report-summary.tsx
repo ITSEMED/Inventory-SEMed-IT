@@ -55,7 +55,7 @@ export function ReportSummary({ rows, groupBy, agg, onGroupByChange, onAggChange
           <div className="mb-3 flex items-start justify-between border-b-2 border-primary/50 pb-2">
             <div>
               <p className="font-manrope text-base font-bold">รายงานทรัพย์สินสารสนเทศ (IT)</p>
-              <p className="text-xs text-muted-foreground">โรงพยาบาลซีเมดลีฟวิ่งแคร์ · SEMed IT Inventory</p>
+              <p className="text-xs text-muted-foreground">โรงพยาบาลซีเมดลีฟวิ่งแคร์ · SEMed Nexus</p>
             </div>
             <div className="text-right text-2xs text-muted-foreground">
               <p className="text-xs font-semibold text-foreground">สรุปตาม{COLUMN_DEFS[groupBy]}</p>

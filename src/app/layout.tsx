@@ -15,8 +15,8 @@ const plexMono = IBM_Plex_Mono({ variable: "--font-plex-mono", subsets: ["latin"
 // (วัดได้ 2569-08-30: หน้านั้น preload 18 ไฟล์ ใช้จริง 3 ตระกูล) — ดูเหตุผลเต็มในไฟล์นั้น
 
 export const metadata: Metadata = {
-  title: "SEMed IT Inventory",
-  description: "ระบบจัดการทรัพย์สิน IT — โรงพยาบาลซีเมดลีฟวิ่งแคร์",
+  title: "SEMed Nexus",
+  description: "ศูนย์กลางบริหารจัดการสินทรัพย์และโครงสร้างพื้นฐาน IT — โรงพยาบาลซีเมดลีฟวิ่งแคร์",
 };
 
 /**

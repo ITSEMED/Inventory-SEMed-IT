@@ -57,7 +57,7 @@ export default function ResetPasswordPage() {
           </span>
           <div>
             <h1 style={{ margin: 0, fontSize: 17, fontWeight: 700, color: "#eafff2" }}>ตั้งรหัสผ่านใหม่</h1>
-            <p style={{ margin: "2px 0 0", fontSize: 12, color: "rgba(165,195,255,.6)" }}>SEMed IT · Inventory</p>
+            <p style={{ margin: "2px 0 0", fontSize: 12, color: "rgba(165,195,255,.6)" }}>SEMed Nexus</p>
           </div>
         </div>
 

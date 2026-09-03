@@ -150,7 +150,7 @@ export default async function ProcurementPrintPage({ params }: { params: Promise
       approverSig,
       ...(issuedItems.length === 0 ? [{ role: "ผู้รับของ" }] : singleRecipientName ? [{ role: "ผู้รับของ", nameValue: singleRecipientName }] : []),
     ],
-    footer: `${docNo} · โรงพยาบาลซีเมดลีฟวิ่งแคร์ · ฝ่าย IT · พิมพ์จากระบบ SEMed IT Inventory · ออกเมื่อ ${formatDateTime(new Date())}`,
+    footer: `${docNo} · โรงพยาบาลซีเมดลีฟวิ่งแคร์ · ฝ่าย IT · พิมพ์จากระบบ SEMed Nexus · ออกเมื่อ ${formatDateTime(new Date())}`,
   };
 
   return (

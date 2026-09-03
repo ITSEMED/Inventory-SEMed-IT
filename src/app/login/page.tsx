@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import LoginClient from "./login-client";
 
 export const metadata: Metadata = {
-  title: "เข้าสู่ระบบ · SEMed IT Inventory",
+  title: "เข้าสู่ระบบ · SEMed Nexus",
 };
 
 /**

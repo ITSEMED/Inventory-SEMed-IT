@@ -344,8 +344,8 @@ export function Sidebar({ role, email, name, jobTitle, photoUrl }: { role?: User
           </span>
         </div>
         <div className={cn("min-w-0", rail && "md:hidden")}>
-          <p className="text-gradient font-manrope text-base font-bold leading-tight tracking-tight">SEMed IT</p>
-          <p className="text-xs font-medium uppercase tracking-[0.14em] text-muted-foreground">Inventory System</p>
+          <p className="text-gradient font-manrope text-base font-bold leading-tight tracking-tight">SEMed Nexus</p>
+          <p className="text-xs font-medium uppercase tracking-[0.14em] text-muted-foreground">Asset Intelligence Platform</p>
         </div>
       </div>
 

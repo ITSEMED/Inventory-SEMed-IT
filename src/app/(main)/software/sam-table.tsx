@@ -1,20 +1,17 @@
 "use client";
 
-import { useState, useMemo, useTransition } from "react";
+import { useState, useMemo } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { toast } from "sonner";
 import { cn, formatDate } from "@/lib/utils";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { useConfirm } from "@/components/ui/use-confirm";
-import { Search, Trash2, Phone, Building2, Ban, RotateCcw, Users, Monitor } from "lucide-react";
+import { Search, Phone, Building2, Users, Monitor } from "lucide-react";
 import { SoftwareDashboard } from "./software-dashboard";
 import { SoftwareFormDialog, type SoftwareFormInit } from "./software-form-dialog";
 import { LicenseKeysDialog, type KeyLite } from "./license-keys-dialog";
-import { deleteSoftware, setSoftwareCancelled } from "@/lib/actions/software";
+import { DeleteSoftwareButton, CancelSoftwareButton } from "./software-row-actions";
 import { SEAT_SOURCE_LABEL, type SeatConsumer } from "@/lib/software/seat-source";
 
 export interface SamLicenseRow {
@@ -62,46 +59,6 @@ function toFormInit(r: SamLicenseRow): SoftwareFormInit {
 }
 
 const money = (n: number) => `฿${n.toLocaleString("th-TH", { maximumFractionDigits: 0 })}`;
-
-function DeleteSoftwareButton({ id, name }: { id: number; name: string | null }) {
-  const router = useRouter();
-  const [pending, start] = useTransition();
-  const { confirm, dialog } = useConfirm();
-  return (
-    <>
-      {dialog}
-      <Button
-        variant="ghost" size="sm" className="gap-1 text-xs text-destructive" disabled={pending} title="ลบ (ถังขยะ)"
-        onClick={async () => {
-          if (!(await confirm({ title: `ลบซอฟต์แวร์ "${name ?? ""}"?`, description: "กู้คืนได้จากถังขยะ", tone: "destructive" }))) return;
-          start(async () => {
-            const r = await deleteSoftware(id);
-            if (r.ok) { toast.success("ลบแล้ว"); router.refresh(); } else toast.error(r.error ?? "ผิดพลาด");
-          });
-        }}
-      >
-        <Trash2 className="h-3.5 w-3.5" />
-      </Button>
-    </>
-  );
-}
-
-function CancelSoftwareButton({ id, cancelled }: { id: number; cancelled: boolean }) {
-  const router = useRouter();
-  const [pending, start] = useTransition();
-  return (
-    <Button
-      variant="ghost" size="sm" className={cn("gap-1 text-xs", cancelled ? "text-primary" : "text-muted-foreground hover:text-warm")}
-      disabled={pending} title={cancelled ? "เปิดใช้งานอีกครั้ง" : "ยกเลิกการใช้งาน"}
-      onClick={() => start(async () => {
-        const r = await setSoftwareCancelled(id, !cancelled);
-        if (r.ok) { toast.success(cancelled ? "เปิดใช้งานแล้ว" : "ยกเลิกการใช้งานแล้ว"); router.refresh(); } else toast.error(r.error ?? "ผิดพลาด");
-      })}
-    >
-      {cancelled ? <RotateCcw className="h-3.5 w-3.5" /> : <Ban className="h-3.5 w-3.5" />}
-    </Button>
-  );
-}
 
 /** "expired" เพิ่มมาเพื่อให้การ์ด "หมดอายุแล้ว" กดกรองได้ตรงความหมาย (expiring รวมของที่ยังไม่หมดด้วย) */
 export type FilterMode = "all" | "expiring" | "expired" | "over" | "cancelled";

@@ -23,14 +23,23 @@ export const metadata = {
 };
 
 export default async function ReportIssuePage() {
-  const [departments, sites, fields, texts, cfg] = await Promise.all([
+  const [departments, sites, fields, texts, cfg, employeeRows] = await Promise.all([
     getDepartments(),
     prisma.site.findMany({ orderBy: { code: "asc" } }),
     prisma.ticketField.findMany({ where: { active: true }, orderBy: { sortOrder: "asc" } }),
     getAppSettings(["form_title", "form_subtitle", "form_footer"]),
     getTicketConfig(),
+    // ส่งเฉพาะ ชื่อ+แผนก (ไม่เผยข้อมูลอื่น) ให้ Combobox ค้นหา/เลือกชื่อผู้แจ้งแล้วดึงแผนกอัตโนมัติ
+    // เหมือน procurement-request/loan-request (ผู้ใช้ขอ 2569-09-02) — allowCreate ยังเปิดอยู่ (ต่างจาก
+    // procurement-request ที่ปิด) เพราะหน้านี้เปิดให้ใครก็แจ้งได้ ไม่ใช่แค่พนักงานในทะเบียน
+    prisma.employee.findMany({
+      where: { deletedAt: null, isActive: true },
+      orderBy: { fullName: "asc" },
+      select: { id: true, fullName: true, department: { select: { name: true } } },
+    }),
   ]);
   const t = { ...DEFAULTS, ...Object.fromEntries(Object.entries(texts).filter(([, v]) => v)) };
+  const employees = employeeRows.map((e) => ({ id: e.id, fullName: e.fullName, department: e.department?.name ?? null }));
 
   const fieldDTO = fields.map((f) => ({
     key: f.key, label: f.label, type: f.type, placeholder: f.placeholder,
@@ -64,7 +73,7 @@ export default async function ReportIssuePage() {
         <div className="pointer-events-none absolute -top-16 -right-16 h-40 w-40 rounded-full bg-primary/10 blur-3xl" />
         <div className="pointer-events-none absolute top-0 left-0 h-px w-1/2 bg-gradient-to-r from-transparent via-primary to-transparent animate-beam-x" />
 
-        <ReportForm departments={departments} sites={sites} fields={fieldDTO} maxFiles={cfg.maxFiles} priorityLabels={cfg.priorityLabels} slaResponseHours={cfg.slaResponseHours} />
+        <ReportForm departments={departments} sites={sites} fields={fieldDTO} maxFiles={cfg.maxFiles} priorityLabels={cfg.priorityLabels} slaResponseHours={cfg.slaResponseHours} employees={employees} />
       </div>
 
       {/* Footer */}

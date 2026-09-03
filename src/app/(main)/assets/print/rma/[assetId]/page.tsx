@@ -66,7 +66,7 @@ export default async function RmaPrintPage({ params }: { params: Promise<{ asset
       { role: "ผู้รับเรื่อง (IT)" },
       { role: "ผู้รับอุปกรณ์คืน" },
     ],
-    footer: "FM-IT-20 · โรงพยาบาลซีเมดลีฟวิ่งแคร์ · ฝ่าย IT · พิมพ์จากระบบ SEMed IT Inventory",
+    footer: "FM-IT-20 · โรงพยาบาลซีเมดลีฟวิ่งแคร์ · ฝ่าย IT · พิมพ์จากระบบ SEMed Nexus",
   };
 
   return (

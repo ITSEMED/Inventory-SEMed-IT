@@ -17,9 +17,10 @@ import { annualCost, costBase, BILLING_CYCLE_TH } from "@/lib/software/annual-co
 import { loadSeatConsumers } from "@/lib/software/seat-usage";
 import { ManualSeats } from "./manual-seats";
 import { SEAT_SOURCE_LABEL } from "@/lib/software/seat-source";
-import { SoftwareFormDialog } from "../software-form-dialog";
+import { SoftwareFormDialog, type SoftwareFormInit } from "../software-form-dialog";
 import { LicenseKeysDialog } from "../license-keys-dialog";
 import { RevealLicenseKey } from "../reveal-license-key";
+import { DeleteSoftwareButton } from "../software-row-actions";
 
 const money = (n: number) => `฿${n.toLocaleString("th-TH", { maximumFractionDigits: 0 })}`;
 
@@ -78,7 +79,15 @@ export default async function SoftwareDetailPage({ params }: { params: Promise<{
     license.logoUrl ? getSignedUrls([license.logoUrl]) : Promise.resolve({} as Record<string, string>),
     prisma.softwareLicense.findMany({
       where: { deletedAt: null, OR: [{ id: rootLicenseId }, { parentLicenseId: rootLicenseId }] },
-      select: { id: true, softwareName: true, version: true, totalSeats: true, seatSource: true, pricePerSeat: true, purchasePrice: true, billingCycle: true },
+      // ครบทุกฟิลด์ที่ SoftwareFormDialog ต้องใช้ (ไม่ใช่แค่ที่การ์ดนี้โชว์) — แต่ละแผนแก้ไข/ลบเองได้
+      // จากการ์ดนี้โดยตรง ไม่ต้องกดลิงก์ "ดูรายละเอียด" ไปหน้าของแผนนั้นก่อนเหมือนแต่ก่อน (ผู้ใช้แจ้ง
+      // 2569-09-02 ว่าแก้ไขแผน Standard จากหน้า Basic ไม่ได้เลย)
+      select: {
+        id: true, softwareName: true, publisher: true, version: true, licenseType: true, licenseKey: true,
+        totalSeats: true, vendorName: true, vendorContact: true, departmentId: true,
+        purchaseDate: true, expiryDate: true, purchasePrice: true, pricePerSeat: true,
+        seatSource: true, parentLicenseId: true, billingCycle: true, notes: true, logoUrl: true,
+      },
       orderBy: { id: "asc" },
     }),
   ]);
@@ -138,6 +147,16 @@ export default async function SoftwareDetailPage({ params }: { params: Promise<{
           purchasePrice: p.purchasePrice != null ? Number(p.purchasePrice) : null,
           billingCycle: p.billingCycle,
         };
+        const formInit: SoftwareFormInit = {
+          id: p.id, softwareName: p.softwareName, publisher: p.publisher, version: p.version,
+          licenseType: p.licenseType, hasLicenseKey: !!p.licenseKey, totalSeats: p.totalSeats,
+          vendorName: p.vendorName, vendorContact: p.vendorContact, departmentId: p.departmentId,
+          purchaseDate: p.purchaseDate ? p.purchaseDate.toISOString() : null,
+          expiryDate: p.expiryDate ? p.expiryDate.toISOString() : null,
+          purchasePrice: pCostInput.purchasePrice, pricePerSeat: pCostInput.pricePerSeat,
+          seatSource: p.seatSource, parentLicenseId: p.parentLicenseId, billingCycle: p.billingCycle,
+          notes: p.notes, logoUrl: p.logoUrl,
+        };
         return {
           id: p.id,
           label: p.version ?? p.softwareName ?? "—",
@@ -147,9 +166,25 @@ export default async function SoftwareDetailPage({ params }: { params: Promise<{
           consumers,
           purchasePrice: pCostInput.purchasePrice,
           yearly: annualCost(pCostInput),
+          formInit,
         };
       })
     : [];
+  // ให้แก้ไข/ลบแต่ละแผนได้ตรง ๆ จากการ์ดนี้เลย ไม่ต้องกดลิงก์ "ดูรายละเอียด" ไปหน้าของแผนนั้นก่อน
+  // (ผู้ใช้แจ้ง 2569-09-02 ว่าหน้า Basic แก้ไขแผน Standard ไม่ได้ — ตารางหลัก /software ยุบแผนย่อย
+  // เป็นแถวเดียวไปแล้วตั้งแต่ 2569-09-01 เลยไม่มีที่ไหนให้แก้/ลบแผนย่อยได้อีกนอกจากตรงนี้)
+  const rootPlan = groupPlans.find((p) => p.id === rootLicenseId);
+  const groupParentOptions = rootPlan
+    ? [{ id: rootPlan.id, label: `${rootPlan.softwareName ?? "#" + rootPlan.id}${rootPlan.version ? ` (${rootPlan.version})` : ""}` }]
+    : [];
+  const newPlanInit: SoftwareFormInit = {
+    softwareName: rootPlan?.softwareName ?? license.softwareName, publisher: rootPlan?.publisher ?? license.publisher,
+    version: null, licenseType: rootPlan?.licenseType ?? license.licenseType, hasLicenseKey: false, totalSeats: null,
+    vendorName: rootPlan?.vendorName ?? license.vendorName, vendorContact: rootPlan?.vendorContact ?? license.vendorContact,
+    departmentId: rootPlan?.departmentId ?? license.departmentId, purchaseDate: null, expiryDate: null,
+    purchasePrice: null, pricePerSeat: null, seatSource: null, parentLicenseId: rootLicenseId,
+    billingCycle: rootPlan?.billingCycle ?? license.billingCycle, notes: null, logoUrl: null,
+  };
   const groupTotalSeats = isGrouped && planBreakdown.every((p) => p.totalSeats != null)
     ? planBreakdown.reduce((sum, p) => sum + (p.totalSeats ?? 0), 0)
     : null;
@@ -296,10 +331,18 @@ export default async function SoftwareDetailPage({ params }: { params: Promise<{
                             </Link>
                           )}
                         </div>
-                        <span className={cn("shrink-0 text-xs tabular-nums", over ? "font-semibold text-destructive" : "text-muted-foreground")}>
-                          {p.used} / {p.totalSeats ?? "—"} seat
-                          {p.purchasePrice != null && <span className="ml-1.5 text-foreground">· {money(p.purchasePrice)}</span>}
-                        </span>
+                        <div className="flex shrink-0 items-center gap-2">
+                          <span className={cn("text-xs tabular-nums", over ? "font-semibold text-destructive" : "text-muted-foreground")}>
+                            {p.used} / {p.totalSeats ?? "—"} seat
+                            {p.purchasePrice != null && <span className="ml-1.5 text-foreground">· {money(p.purchasePrice)}</span>}
+                          </span>
+                          {/* แก้ไข/ลบแผนนี้ตรงนี้เลย — ไม่ต้องกด "ดูรายละเอียด" ไปหน้าอื่นก่อนเหมือนแต่ก่อน */}
+                          <div className="flex items-center gap-0.5">
+                            <SoftwareFormDialog init={p.formInit} departments={departments} licenseTypes={licenseTypes}
+                              parentOptions={groupParentOptions.filter((o) => o.id !== p.id)} trigger="edit" />
+                            <DeleteSoftwareButton id={p.id} name={p.label} />
+                          </div>
+                        </div>
                       </div>
                       {p.consumers.length > 0 && (
                         <div className="max-h-60 space-y-1 overflow-y-auto">
@@ -314,6 +357,10 @@ export default async function SoftwareDetailPage({ params }: { params: Promise<{
                     </div>
                   );
                 })}
+                {/* เพิ่มแผนใหม่ในซับสคริปชันเดียวกัน (เช่น เพิ่ม Business Premium อีกแผน) — พรีฟิลด์
+                    ผู้ขาย/แผนก/ประเภทลิขสิทธิ์ตามแผนแม่ และล็อก "เป็นแผนย่อยของ" ไว้ล่วงหน้าแล้ว */}
+                <SoftwareFormDialog init={newPlanInit} departments={departments} licenseTypes={licenseTypes}
+                  parentOptions={groupParentOptions} trigger="add" />
               </div>
             ) : (
               <>
@@ -332,6 +379,10 @@ export default async function SoftwareDetailPage({ params }: { params: Promise<{
                     ))}
                   </div>
                 )}
+                {/* ซื้อเพิ่มอีกแผนในซับสคริปชันเดียวกันทีหลังได้ (เช่น เริ่มจาก M365 Basic แผนเดียว
+                    แล้วค่อยเพิ่ม Standard) — กดแล้วหน้านี้จะกลายเป็นแบบแยกแผนด้านบนทันที */}
+                <SoftwareFormDialog init={newPlanInit} departments={departments} licenseTypes={licenseTypes}
+                  parentOptions={groupParentOptions} trigger="add" />
               </>
             )}
             <ManualSeats

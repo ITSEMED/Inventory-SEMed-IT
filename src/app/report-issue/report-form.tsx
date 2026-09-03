@@ -5,10 +5,11 @@ import type { Site, TicketFieldType } from "@prisma/client";
 import { AlertCircle, CheckCircle2, Loader2, Copy, Check, ImagePlus, X, Camera } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Select } from "@/components/ui/select";
+import { Combobox } from "@/components/ui/combobox";
 import { DatePicker } from "@/components/ui/date-picker";
 import { formatTrackToken } from "@/lib/track-token";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
-import { departmentLabel, DEPARTMENT_PLACEHOLDER, type DepartmentOption } from "@/lib/public-form-options";
+import { departmentLabel, departmentIdForEmployee, DEPARTMENT_PLACEHOLDER, type DepartmentOption, type EmployeeOption } from "@/lib/public-form-options";
 
 type FieldDTO = {
   key: string; label: string; type: TicketFieldType; placeholder: string | null;
@@ -19,6 +20,10 @@ interface ReportFormProps {
   priorityLabels: Record<string, string>;
   /** SLA "ตอบรับ" ต่อระดับ (ชม.) — ใช้เป็นคำอธิบายจริงใต้ตัวเลือกความเร่งด่วน แทนคำอธิบายที่แต่งขึ้นเอง */
   slaResponseHours: Record<string, number>;
+  /** พิมพ์ค้นหา/เลือกชื่อผู้แจ้งจากทะเบียนพนักงาน แล้วดึงแผนกให้อัตโนมัติ (เหมือน procurement-request) —
+   *  ยังพิมพ์ชื่อเองได้เสมอถ้าไม่เจอในลิสต์ (คนละกรณีกับฟอร์มขอเบิกที่บังคับเลือกจากลิสต์เท่านั้น เพราะ
+   *  หน้านี้เปิดให้ใครก็แจ้งปัญหาได้ ไม่จำกัดแค่พนักงานในทะเบียน) */
+  employees: EmployeeOption[];
 }
 
 const OTHER = "__OTHER__";
@@ -47,7 +52,7 @@ function todayISO(): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
-export function ReportForm({ departments, sites, fields, maxFiles, priorityLabels, slaResponseHours }: ReportFormProps) {
+export function ReportForm({ departments, sites, fields, maxFiles, priorityLabels, slaResponseHours, employees }: ReportFormProps) {
   const MAX_FILES = maxFiles;
   const [values, setValues] = useState<Record<string, string | string[]>>({});
   const [others, setOthers] = useState<Record<string, string>>({}); // ค่า "อื่นๆ" ต่อ field
@@ -100,6 +105,18 @@ export function ReportForm({ departments, sites, fields, maxFiles, priorityLabel
   const getArr = (k: string) => (Array.isArray(values[k]) ? (values[k] as string[]) : []);
   const setStr = (k: string, v: string) => setValues((p) => ({ ...p, [k]: v }));
   const toggleArr = (k: string, v: string) => setValues((p) => { const cur = Array.isArray(p[k]) ? (p[k] as string[]) : []; return { ...p, [k]: cur.includes(v) ? cur.filter((x) => x !== v) : [...cur, v] }; });
+
+  // เลือกชื่อจาก Combobox แล้วดึงแผนกอัตโนมัติ — เหมือน procurement-request/loan-request (ผู้ใช้ขอ
+  // 2569-09-02) หา field แผนกจาก mapsTo แทน hardcode key เพราะ admin ตั้งชื่อ key เองได้จาก /settings
+  const employeeNames = employees.map((e) => e.fullName);
+  const departmentFieldKey = fields.find((f) => f.mapsTo === "departmentId")?.key;
+  function pickReporterName(nameKey: string, v: string) {
+    setStr(nameKey, v);
+    if (!departmentFieldKey) return;
+    const emp = employees.find((e) => e.fullName === v);
+    const deptId = departmentIdForEmployee(emp, departments);
+    if (deptId) setStr(departmentFieldKey, deptId);
+  }
 
   function optionsFor(f: FieldDTO): { value: string; label: string }[] {
     if (f.source === "department") return departments.map((d) => ({ value: String(d.id), label: departmentLabel(d) }));
@@ -283,7 +300,12 @@ export function ReportForm({ departments, sites, fields, maxFiles, priorityLabel
           </h2>
         )}
         <FieldWrap id={`f-${f.key}`} label={f.label} required={f.required} error={errors[f.key]} group={f.type === "checkbox" || f.type === "radio"}>
-          {(f.type === "text" || f.type === "tel") && (
+          {f.type === "text" && f.mapsTo === "reporterName" ? (
+            // พิมพ์ค้นหา/เลือกจากทะเบียนพนักงานได้ (เลือกแล้วดึงแผนกให้อัตโนมัติ) แต่ยังพิมพ์ชื่อเองได้เสมอ
+            // ถ้าหาไม่เจอในลิสต์ — allowCreate เปิดไว้ ต่างจาก procurement-request ที่บังคับเลือกจากลิสต์
+            <Combobox id={`f-${f.key}`} value={getStr(f.key)} onChange={(v) => pickReporterName(f.key, v)}
+              options={employeeNames} placeholder={f.placeholder || "พิมพ์ค้นหา หรือเลือกชื่อ…"} openDirection="down" />
+          ) : (f.type === "text" || f.type === "tel") && (
             <input id={`f-${f.key}`} type={f.type === "tel" ? "tel" : "text"} inputMode={f.type === "tel" ? "tel" : undefined}
               aria-invalid={hasError} aria-describedby={describedBy}
               value={getStr(f.key)} onChange={(e) => setStr(f.key, e.target.value)} placeholder={f.placeholder ?? ""} className={inputClass(hasError)} />
