@@ -74,6 +74,14 @@ export function CorrectMovementDialog({
   const { confirm, dialog: confirmDialog } = useConfirm();
   const guardClose = useUnsavedChangesGuard(isDirty, confirm);
 
+  // เลือกพนักงานแล้วดึงแผนกมาเติมให้อัตโนมัติ (ผู้ใช้แจ้ง 2569-09-03 ว่าช่องนี้ไม่เคยตามชื่อที่เลือกเลย
+  // ทุกจุดในระบบ) — departmentId เว้นว่าง = "ไม่เปลี่ยน" ตามเดิม เติมให้เฉพาะตอนหาแผนกของพนักงานที่เลือกเจอจริง
+  function pickEmp(e: Emp | null) {
+    setEmp(e);
+    const dept = e?.department ? departments.find((d) => d.name === e.department) : undefined;
+    if (dept) setDepartmentId(String(dept.id));
+  }
+
   function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!movement) return;
@@ -125,7 +133,7 @@ export function CorrectMovementDialog({
             </Field>
 
             <Field label="ผู้ถือครอง / ผู้เบิก" hint="เว้นว่างได้ถ้ารายการนี้ไม่มีเจ้าของเป็นคน">
-              <EmployeeCombobox value={emp} onChange={setEmp} />
+              <EmployeeCombobox value={emp} onChange={pickEmp} />
             </Field>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">

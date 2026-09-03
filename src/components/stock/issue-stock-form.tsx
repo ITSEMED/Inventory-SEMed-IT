@@ -63,6 +63,12 @@ interface Props {
 
 export function IssueStockForm({ value, onChange, departments, sites = [], vendorNames = [], onHand, unit, allowModeToggle = true, showQty = true, showReceiveQty = false, canConvertToAsset = true }: Props) {
   const set = <K extends keyof IssueFormValue>(k: K, val: IssueFormValue[K]) => onChange({ ...value, [k]: val });
+  // เลือกพนักงานแล้วดึงแผนกมาเติมให้อัตโนมัติ (เหมือนฟอร์มสาธารณะ procurement-request/loan-request) —
+  // เดิมช่อง emp กับ deptId เป็นอิสระต่อกันโดยสิ้นเชิง ต้องเลือกแผนกเองซ้ำทุกครั้ง (ผู้ใช้แจ้ง 2569-09-03)
+  function pickEmp(e: Emp | null) {
+    const dept = e?.department ? departments.find((d) => d.name === e.department) : undefined;
+    onChange({ ...value, emp: e, deptId: dept ? String(dept.id) : value.deptId });
+  }
 
   return (
     <div className="grid gap-3">
@@ -118,7 +124,7 @@ export function IssueStockForm({ value, onChange, departments, sites = [], vendo
           </Field>
           <div className="grid grid-cols-2 gap-3">
             <Field label="ผู้ดำเนินการส่งมอบ">
-              <EmployeeCombobox value={value.emp} onChange={(e) => set("emp", e)} allowCustom={false} />
+              <EmployeeCombobox value={value.emp} onChange={pickEmp} allowCustom={false} />
             </Field>
             <Field label="แผนกผู้เบิก">
               <Select value={value.deptId} onChange={(e) => set("deptId", e.target.value)}>
@@ -152,7 +158,7 @@ export function IssueStockForm({ value, onChange, departments, sites = [], vendo
             </p>
           )}
           <Field label="ผู้เบิก *">
-            <EmployeeCombobox value={value.emp} onChange={(e) => set("emp", e)} allowCustom={false} />
+            <EmployeeCombobox value={value.emp} onChange={pickEmp} allowCustom={false} />
           </Field>
           <div className="grid grid-cols-2 gap-3">
             <Field label="แผนก">

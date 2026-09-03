@@ -130,6 +130,13 @@ export function RepairActions({
   const [returnedDate, setReturnedDate] = useState(todayISO());
   const [recipient, setRecipient] = useState<Emp | null>(null);
   const [deptId, setDeptId] = useState("");
+  // เลือกผู้รับคืนแล้วดึงแผนกมาเติมให้อัตโนมัติจริง — คอมเมนต์เดิมข้างช่องนี้บอกว่าทำแล้ว ("auto resolve
+  // แผนก") แต่ onChange ไม่เคยเชื่อมจริง (ผู้ใช้แจ้ง 2569-09-03 ว่าไม่มีจุดไหนในระบบดึงแผนกอัตโนมัติเลย)
+  function pickRecipient(e: Emp | null) {
+    setRecipient(e);
+    const dept = e?.department ? departments.find((d) => d.name === e.department) : undefined;
+    if (dept) setDeptId(String(dept.id));
+  }
   const [receiptName, setReceiptName] = useState("");
   const [batteries, setBatteries] = useState<BatteryRow[]>([]);
   const [toners, setToners] = useState<TonerRow[]>([]);
@@ -273,7 +280,7 @@ export function RepairActions({
                 <Label>ผู้รับคืน</Label>
                 {/* เลือกพนักงานจริงจากระบบได้ (auto resolve แผนก) หรือพิมพ์ชื่อเอง (dual-mode ไม่บังคับ) —
                     เดิมเป็นแค่ input+datalist พิมพ์ชื่ออิสระ ไม่ผูกกับพนักงาน/แผนกจริง */}
-                <EmployeeCombobox value={recipient} onChange={setRecipient} placeholder="เลือกหรือพิมพ์ชื่อผู้รับคืน..." />
+                <EmployeeCombobox value={recipient} onChange={pickRecipient} placeholder="เลือกหรือพิมพ์ชื่อผู้รับคืน..." />
               </div>
               {departments.length > 0 && (
                 <div className="grid gap-1.5">

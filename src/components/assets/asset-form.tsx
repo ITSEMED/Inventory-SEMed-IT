@@ -302,14 +302,17 @@ export function AssetForm({
           </div>
           <div className="grid gap-1">
             <Label className="text-2xs font-normal text-muted-foreground">ห้อง</Label>
+            {/* ห้ามมี <option value=""> ซ้ำสองอัน — Select (Radix) map ค่าว่างเข้า sentinel เดียวกันเสมอ
+                (ดู EMPTY ใน components/ui/select.tsx) สอง Item ค่าเดียวกันทำให้ Radix พังตอนเลือก (บั๊กจริง
+                2569-09-03: เลือกชั้นที่ยังไม่มีห้องแล้วหน้าเด้ง error) ข้อความ "ยังไม่มีห้อง" ต้องอยู่นอก <Select> */}
             <Select aria-label="ห้อง" value={value.floorRoomId} onChange={(e) => set("floorRoomId", e.target.value)} disabled={!selectedFloor}>
               <option value="">— ไม่ระบุห้อง —</option>
               {currentRoomMissing && <option value={value.floorRoomId}>ห้องเดิม (ปิดใช้งานแล้ว)</option>}
               {selectedFloor?.rooms.map((r) => <option key={r.id} value={r.id}>{r.label ?? "(ไม่ตั้งชื่อ)"}</option>)}
-              {selectedFloor && selectedFloor.rooms.length === 0 && !currentRoomMissing && (
-                <option value="" disabled>ชั้นนี้ยังไม่มีห้อง — เพิ่มได้ที่ตั้งค่า &gt; สถานที่</option>
-              )}
             </Select>
+            {selectedFloor && selectedFloor.rooms.length === 0 && !currentRoomMissing && (
+              <p className="text-2xs text-muted-foreground [overflow-wrap:anywhere]">ชั้นนี้ยังไม่มีห้อง — เพิ่มได้ที่ตั้งค่า &gt; สถานที่</p>
+            )}
           </div>
         </div>
       </div>

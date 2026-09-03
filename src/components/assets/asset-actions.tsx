@@ -80,6 +80,12 @@ export function AssetActions({
   // issue form state
   const [emp, setEmp] = useState<Emp | null>(null);
   const [deptId, setDeptId] = useState("");
+  // เลือกผู้เบิกแล้วดึงแผนกมาเติมให้อัตโนมัติ (ผู้ใช้แจ้ง 2569-09-03 ว่าช่องนี้ไม่เคยตามชื่อที่เลือกเลย)
+  function pickEmp(e: Emp | null) {
+    setEmp(e);
+    const dept = e?.department ? departments.find((d) => d.name === e.department) : undefined;
+    if (dept) setDeptId(String(dept.id));
+  }
   const [location, setLocation] = useState("");
   const [documentNo, setDocumentNo] = useState("");
   const [date, setDate] = useState("");
@@ -337,7 +343,7 @@ export function AssetActions({
           <form onSubmit={submitIssue} className="contents">
           <div className="grid gap-3">
             <Field label="ผู้เบิก">
-              <EmployeeCombobox value={emp} onChange={setEmp} />
+              <EmployeeCombobox value={emp} onChange={pickEmp} />
             </Field>
             <Field label="แผนก">
               <Select value={deptId} onChange={(e) => setDeptId(e.target.value)}>

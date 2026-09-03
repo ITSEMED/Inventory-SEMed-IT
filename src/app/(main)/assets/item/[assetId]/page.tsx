@@ -570,8 +570,15 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
               itemType: asset.itemType ?? "", brand: asset.brand ?? "", series: asset.series ?? "",
               manufacturerBarcode: asset.manufacturerBarcode ?? "",
               location: asset.location ?? "", departmentId: asset.departmentId ? String(asset.departmentId) : "",
+              siteId: asset.siteId != null ? String(asset.siteId) : "",
               vendorName: asset.vendor?.name ?? "", status: asset.status,
               acquisitionSource: asset.acquisitionSource ?? "purchase", screenSize: asset.screenSize ?? "",
+              // ซื้อล็อตเดียวกันมักราคา/วันที่/ประกัน/สีเดียวกันหมด — carry over ให้ ผู้ใช้แก้เฉพาะช่องที่ต่างเองได้
+              // (ผู้ใช้แจ้ง 2569-09-03 ว่าปุ่ม "คัดลอก" ไม่ดึง 5 ช่องนี้มาด้วย ทั้งที่ควรจะดึง)
+              dateAdded: asset.dateAdded ? asset.dateAdded.toISOString().slice(0, 10) : "",
+              warrantyEnd: asset.warrantyEnd ? asset.warrantyEnd.toISOString().slice(0, 10) : "",
+              purchasePrice: asset.purchasePrice != null ? String(Number(asset.purchasePrice)) : "",
+              color: asset.color ?? "",
               deviceType: spec?.deviceType ?? "", cpu: spec?.cpu ?? "", ram: spec?.ram ?? "", vga: spec?.vga ?? "",
               storage: spec?.storage ?? "", motherboard: spec?.motherboard ?? "", psu: spec?.psu ?? "",
               caseChassis: spec?.caseChassis ?? "", cooler: spec?.cooler ?? "", otherSpec: spec?.otherSpec ?? "",

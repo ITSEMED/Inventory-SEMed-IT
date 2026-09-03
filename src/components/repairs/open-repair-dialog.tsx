@@ -115,6 +115,13 @@ export function OpenRepairDialog({
       .map((n) => ({ id: null, fullName: n, department: null, custom: true }));
     return [...emps, ...historyMatches];
   }
+  // เลือกผู้ส่งซ่อมแล้วดึงแผนกมาเติมให้อัตโนมัติ (ผู้ใช้แจ้ง 2569-09-03 ว่าช่องนี้ไม่เคยตามชื่อที่เลือกเลยทุกจุด
+  // ในระบบ) — ผู้ส่งซ่อม custom/free-text (ญาติผู้ป่วย ฯลฯ) ไม่มีแผนกอยู่แล้ว ปล่อยว่างตามเดิม ไม่ต้องเช็คแยก
+  function pickHandedOverBy(e: Emp | null) {
+    setHandedOverBy(e);
+    const dept = e?.department ? departments.find((d) => d.name === e.department) : undefined;
+    if (dept) setHandedOverDeptId(String(dept.id));
+  }
   const [intakeSignature, setIntakeSignature] = useState<string | null>(null);
   const [visitForm, setVisitForm] = useState<VisitForm>(emptyVisitForm);
   const [photos, setPhotos] = useState<File[]>([]);
@@ -348,7 +355,7 @@ export function OpenRepairDialog({
                     {/* หลักฐาน ISO ว่าใครส่งเครื่องมาซ่อม/แผนกไหน — ทั้งหมดออปชัน ไม่บังคับ กันบล็อกงานด่วน */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <Field label="ผู้ส่งซ่อม (ถ้ามี)">
-                        <EmployeeCombobox value={handedOverBy} onChange={setHandedOverBy} placeholder="เลือกหรือพิมพ์ชื่อผู้ส่งซ่อม..." search={searchHandedOverBy} />
+                        <EmployeeCombobox value={handedOverBy} onChange={pickHandedOverBy} placeholder="เลือกหรือพิมพ์ชื่อผู้ส่งซ่อม..." search={searchHandedOverBy} />
                       </Field>
                       {departments.length > 0 && (
                         <Field label="แผนก (ถ้ามี)">

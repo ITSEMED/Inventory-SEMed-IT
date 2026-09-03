@@ -106,11 +106,11 @@ export async function proxy(request: NextRequest) {
   // ถ้า login แล้วแต่อยู่ที่ /login → redirect ไป /dashboard (พร้อมรีเซ็ตนาฬิกา idle)
   if (authed && request.nextUrl.pathname.startsWith("/login")) {
     const res = NextResponse.redirect(new URL("/dashboard", request.url));
-    res.cookies.set("last_activity", String(Date.now()), { path: "/", sameSite: "lax", maxAge: 60 * 60 });
+    res.cookies.set("last_activity", String(Date.now()), { path: "/", sameSite: "lax", maxAge: Math.ceil(IDLE_TIMEOUT_MS / 1000) * 2 });
     return applyCookies(res);
   }
 
-  // ── Idle timeout 15 นาที (backstop ฝั่ง server) ──
+  // ── Idle timeout (ดูค่าจริงที่ IDLE_TIMEOUT_MS — backstop ฝั่ง server) ──
   // client IdleLogout จะอัปเดต cookie last_activity ระหว่างมีการใช้งาน
   if (authed && !isPublicRoute && !request.nextUrl.pathname.startsWith("/login")) {
     const la = request.cookies.get("last_activity")?.value;
@@ -124,8 +124,12 @@ export async function proxy(request: NextRequest) {
     }
     // ต่ออายุ timestamp เมื่อมี navigation — หน่วงไว้เหมือนฝั่ง client กันเขียน Set-Cookie ใหม่
     // ทุก request (รวม RSC prefetch/server action ที่ยิงถี่มาก ไม่ใช่แค่ตอน user คลิกจริง)
+    // maxAge ของคุกกี้ต้องยาวกว่า IDLE_TIMEOUT_MS เสมอ — เดิม hardcode 60*60 (1 ชม.) ไว้แยกจากค่า
+    // idle timeout จริง ตอนนั้นไม่มีปัญหาเพราะ timeout ตั้งไว้แค่ 15 นาที (สั้นกว่ามาก) แต่ถ้า timeout
+    // ยาวกว่าอายุคุกกี้เมื่อไร คุกกี้จะหายก่อนครบเวลา แล้วโค้ดด้านบน (Number.isNaN(last)) จะตีความว่า
+    // "ยังไม่เคยมี activity" แล้วรีเซ็ตนาฬิกาใหม่เงียบๆ แทนที่จะเด้งออกจริงตามเวลาที่ตั้งไว้
     if (Number.isNaN(last) || now - last > COOKIE_WRITE_THROTTLE_MS) {
-      pendingCookies.push({ name: "last_activity", value: String(now), options: { path: "/", sameSite: "lax", maxAge: 60 * 60 } });
+      pendingCookies.push({ name: "last_activity", value: String(now), options: { path: "/", sameSite: "lax", maxAge: Math.ceil(IDLE_TIMEOUT_MS / 1000) * 2 } });
     }
   }
 

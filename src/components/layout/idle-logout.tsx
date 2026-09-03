@@ -6,8 +6,13 @@ import { IDLE_TIMEOUT_MS as IDLE_MS } from "@/lib/session-config";
 
 const WARN_MS = 60 * 1000;          // เตือนล่วงหน้า 60 วินาทีก่อนเด้งออก
 const COOKIE_THROTTLE = 20 * 1000;  // เขียน cookie อย่างมากทุก 20 วิ
+// อายุคุกกี้ต้องยาวกว่า IDLE_MS เสมอ (เหมือน proxy.ts ที่เช็คฝั่งเซิร์ฟเวอร์) — ไม่งั้นถ้าปิดแท็บไปแล้ว
+// เปิดใหม่หลังคุกกี้หมดอายุแต่ยังไม่ถึงเวลา idle จริง proxy.ts จะเห็นคุกกี้หายแล้วตีความว่า "เพิ่งเข้าใหม่"
+// แทนที่จะบังคับออกจากระบบตามเวลาที่ตั้งไว้จริง (ตัว setTimeout ในไฟล์นี้บังคับ logout ได้เองถ้าแท็บยังเปิด
+// ค้างอยู่ แต่ถ้าปิดแท็บไปแล้ว มีแค่คุกกี้นี้เท่านั้นที่ยังบอกได้ว่าห่างจาก activity ล่าสุดไปเท่าไร)
+const COOKIE_MAX_AGE_SEC = Math.ceil(IDLE_MS / 1000) * 2;
 
-/** ออกจากระบบอัตโนมัติเมื่อไม่มีการใช้งานเกิน 15 นาที — เตือนล่วงหน้า 60 วิ ให้กด "อยู่ต่อ" ได้ */
+/** ออกจากระบบอัตโนมัติเมื่อไม่มีการใช้งานเกินเวลาที่ตั้งไว้ (ดู IDLE_TIMEOUT_MS) — เตือนล่วงหน้า 60 วิ ให้กด "อยู่ต่อ" ได้ */
 export function IdleLogout() {
   const warnTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const countdown = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -57,7 +62,7 @@ export function IdleLogout() {
       const now = Date.now();
       if (now - lastCookie.current > COOKIE_THROTTLE) {
         lastCookie.current = now;
-        document.cookie = `last_activity=${now}; path=/; max-age=3600; samesite=lax`;
+        document.cookie = `last_activity=${now}; path=/; max-age=${COOKIE_MAX_AGE_SEC}; samesite=lax`;
       }
     };
     resetRef.current = reset;

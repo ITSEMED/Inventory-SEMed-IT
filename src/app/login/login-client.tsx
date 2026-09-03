@@ -7,8 +7,15 @@ import { useTheme } from "next-themes";
 import { Loader2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { signIn } from "@/lib/actions/login-guard";
+import { IDLE_TIMEOUT_MS } from "@/lib/session-config";
 import CircuitScene from "@/components/auth/circuit-scene";
 import "./login-circuit.css";
+
+// ข้อความแจ้งเตือนต้องตรงกับ IDLE_TIMEOUT_MS จริงเสมอ — เดิม hardcode "15 นาที" ไว้ตรงๆ แล้วหลุด sync
+// ตอนแก้ค่า timeout (เจอจริง 2569-09-03 ตอนปรับเป็น 2 ชม.) คำนวณจากค่าคงที่แทนเพื่อไม่ให้เพี้ยนอีก
+const IDLE_TIMEOUT_LABEL = IDLE_TIMEOUT_MS % (60 * 60 * 1000) === 0
+  ? `${IDLE_TIMEOUT_MS / (60 * 60 * 1000)} ชั่วโมง`
+  : `${Math.round(IDLE_TIMEOUT_MS / (60 * 1000))} นาที`;
 
 /**
  * หน้า /login — ทิศทาง CIRCUIT รีสกินตาม Lumen Console (DESIGN.md §0, อนุมัติ 2569-08-20)
@@ -88,7 +95,7 @@ export default function LoginClient() {
 
   const urlNotice =
     params.get("timeout") === "1"
-      ? "เซสชันหมดเวลา (ไม่มีการใช้งานเกิน 15 นาที) กรุณาเข้าสู่ระบบใหม่"
+      ? `เซสชันหมดเวลา (ไม่มีการใช้งานเกิน ${IDLE_TIMEOUT_LABEL}) กรุณาเข้าสู่ระบบใหม่`
       : params.get("reset") === "1"
         ? "ตั้งรหัสผ่านใหม่แล้ว เข้าสู่ระบบด้วยรหัสใหม่ได้เลย"
         : "";

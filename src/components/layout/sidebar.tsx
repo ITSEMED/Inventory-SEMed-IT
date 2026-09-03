@@ -344,8 +344,9 @@ export function Sidebar({ role, email, name, jobTitle, photoUrl }: { role?: User
           </span>
         </div>
         <div className={cn("min-w-0", rail && "md:hidden")}>
+          {/* เดิมมีบรรทัดรอง "Asset Intelligence Platform" ต่อท้าย — ยาวเกินไปจนอึดอัดใน sidebar
+              (ผู้ใช้แจ้ง 2569-09-03) เหลือแค่ชื่อระบบบรรทัดเดียว */}
           <p className="text-gradient font-manrope text-base font-bold leading-tight tracking-tight">SEMed Nexus</p>
-          <p className="text-xs font-medium uppercase tracking-[0.14em] text-muted-foreground">Asset Intelligence Platform</p>
         </div>
       </div>
 
