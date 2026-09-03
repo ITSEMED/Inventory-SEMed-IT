@@ -88,7 +88,6 @@ const OFF_MENU_OK = [
   /^\/styleguide$/,              // หน้าอ้างอิงดีไซน์ สำหรับคนพัฒนา ไม่ใช่เมนูผู้ใช้
   /^\/settings\/employees$/,     // stub ที่ redirect ไป /settings (ของเดิมย้ายไปเป็นแท็บแล้ว)
   /^\/profile$/,                 // อยู่ในเมนูโปรไฟล์ (ProfileMenu ใช้ router ไม่ใช่ <Link href>)
-  /^\/settings\/m365-sync$/,     // เข้าจากลิงก์ในหมวดแจ้งเตือน M365 (/alerts) เท่านั้น ไม่ใช่เมนูหลัก
 ];
 
 test("ไม่มีหน้าหาย: ทุกหน้าใน (main) เข้าถึงได้จากเมนู", () => {
