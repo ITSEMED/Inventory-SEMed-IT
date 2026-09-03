@@ -58,6 +58,15 @@ export type XlsxAoaSheet = {
   merges?: { s: { r: number; c: number }; e: { r: number; c: number } }[];
   /** ความกว้างคอลัมน์ (จำนวนตัวอักษร) */
   widths?: number[];
+  /** เลขแถว (0-based) ที่ต้องแรเงาพื้นหลัง+ตัวหนา (หัวตาราง) — ใช้กับ downloadXlsxAoaStyled()
+   * เท่านั้น (downloadXlsxAoa() ธรรมดาใช้ SheetJS Community ที่เขียนสไตล์เซลล์ไม่ได้เลย ไม่ใช่บั๊ก
+   * แต่เป็นข้อจำกัดของไลบรารีรุ่นฟรี — ดูคอมเมนต์ที่ xlsx-styled.ts) */
+  headerFillRows?: number[];
+  /** เลขแถว (0-based) ที่ต้องแรเงาพื้นหลังโทนต่าง (แถวรวม/เฉลี่ย) — ใช้กับ downloadXlsxAoaStyled() เท่านั้น */
+  totalFillRows?: number[];
+  /** ช่วงแถว (0-based, inclusive) ที่ต้องมีกรอบเส้นบางรอบทุกเซลล์ (ตารางข้อมูลจริง ไม่รวมแถวหัวใบ/
+   * บล็อกลงชื่อท้ายใบ) — ใช้กับ downloadXlsxAoaStyled() เท่านั้น */
+  borderRows?: { start: number; end: number };
 };
 
 export async function downloadXlsxAoa(filename: string, sheets: XlsxAoaSheet[]) {

@@ -118,6 +118,7 @@ export function buildKpiSheet(input: {
     ]);
   }
 
+  const totalsRowIndex = rows.length;
   rows.push([
     "รวม / เฉลี่ย",
     ...metric.inputs.map((i) => summary.inputs[i.key] ?? null),
@@ -158,5 +159,10 @@ export function buildKpiSheet(input: {
     rows,
     merges,
     widths: [16, ...metric.inputs.map(() => 14), 12, 18, 28, 28, 28, 14, 16, 20],
+    // สีอ้างอิงจากไฟล์ต้นฉบับจริง — ดูคอมเมนต์เต็มที่ xlsx-styled.ts (ใช้กับ downloadXlsxAoaStyled()
+    // เท่านั้น ไม่มีผลกับ downloadXlsxAoa() ธรรมดา)
+    headerFillRows: [headerRowIndex, headerRowIndex + 1],
+    totalFillRows: [totalsRowIndex],
+    borderRows: { start: headerRowIndex, end: totalsRowIndex },
   };
 }

@@ -3,7 +3,7 @@
 import * as React from "react";
 import { Download, FileSpreadsheet } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { downloadXlsxAoa } from "@/lib/export/xlsx";
+import { downloadXlsxAoaStyled } from "@/lib/export/xlsx-styled";
 import { downloadCsv } from "@/lib/export/csv";
 import { getKpiExportData } from "@/lib/actions/kpi-export";
 import { buildKpiSheet } from "@/lib/kpi/export-sheet";
@@ -67,7 +67,7 @@ export function KpiExportButtons({ metricKey, year }: { metricKey: string; year:
         kind === "all"
           ? `FM-MR-16-1 ใบบันทึก KPI เทคโนโลยีสารสนเทศ ${year + 543}.xlsx`
           : `FM-MR-16-1 ${metrics[0]?.metric.name ?? "KPI"} ${year + 543}.xlsx`;
-      await downloadXlsxAoa(filename, sheets);
+      await downloadXlsxAoaStyled(filename, sheets);
     } catch (e) {
       setError(e instanceof Error ? e.message : "ส่งออกไม่สำเร็จ");
     } finally {
