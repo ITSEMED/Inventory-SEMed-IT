@@ -96,8 +96,8 @@
        + เงาสองชั้นบาง แทนเงาลอยหนา 40px เดียว) ค่าฐาน (background/foreground/border/สีสถานะ) ที่ผ่าน
        คอนทราสต์ AA แล้วทั้งหมดไม่ถูกแตะเลย — ปรับเฉพาะกลุ่มมิติ/เอฟเฟกต์ */
     --surface-alpha: 0.92;
-    --shadow-soft: 0 1px 2px rgba(15, 23, 42, 0.04), 0 10px 24px -12px rgba(15, 23, 42, 0.10), 0 0 0 1px rgba(15, 23, 42, 0.04);
-    --shadow-pop: 0 2px 4px rgba(15, 23, 42, 0.05), 0 16px 32px -14px rgba(15, 23, 42, 0.14), 0 0 0 1px rgba(15, 23, 42, 0.05);
+    --shadow-soft: 0 1px 2px rgba(15, 23, 42, 0.05), 0 14px 28px -12px rgba(15, 23, 42, 0.14), 0 0 0 1px rgba(15, 23, 42, 0.04);
+    --shadow-pop: 0 3px 6px rgba(15, 23, 42, 0.06), 0 22px 40px -14px rgba(15, 23, 42, 0.18), 0 0 0 1px rgba(15, 23, 42, 0.05);
     --glow-strength: 0.09;
     --grid-line: 160 30% 30%;
     --grid-alpha: 0.025;
@@ -242,6 +242,17 @@
     -webkit-backdrop-filter: blur(10px);
     transition: box-shadow 0.4s cubic-bezier(0.22, 0.61, 0.36, 1),
       border-color 0.4s ease, transform 0.4s cubic-bezier(0.22, 0.61, 0.36, 1);
+  }
+  /* 2569-09-03 — minimal modern pass (ฝั่งสว่างเท่านั้น): 1px solid --border-strong เต็มความเข้ม
+     บนพื้นสว่างอ่านเป็น "เส้นขอบดำ" หนัก ๆ รอบการ์ด (ยิ่งตอนนี้การ์ดเกือบทึบ 0.92 ยิ่งเห็นเส้นชัด)
+     ทำให้ดูเหมือนกล่องมีกรอบ ไม่ใช่การ์ดที่ "ลอยขึ้นมา" ⚠️ ห้ามลดสี/เติม alpha ของ --border-strong
+     (จะหลุด WCAG 1.4.11 3:1 ตามที่คอมเมนต์ด้านบนเตือนไว้ — เคยพังมาแล้วรอบก่อน) ลดแค่ "ความหนา" ของเส้น
+     แทน (0.5px ยังคงสี solid เดิม คอนทราสต์ไม่เปลี่ยนเพราะไม่เกี่ยวกับความกว้างเส้น) แล้วให้ shadow-soft/
+     shadow-pop ที่เพิ่งเพิ่มความลึกไปด้านบนเป็นตัวสื่อ "ยกลอย" แทนเส้นขอบหนา — โหมดมืดยังคง 1px เท่าเดิม
+     (ของเดิมแก้ปัญหาการ์ดกลืนพื้นหลังในโหมดมืดไปแล้วตั้งแต่ critique 2569-08-22 ไม่ต้องแตะ) */
+  :root:not(.dark) .surface,
+  :root:not(.dark) .kanban-card {
+    border-width: 0.5px;
   }
   /* เส้นไฮไลต์บาง ๆ บนขอบบนการ์ด */
   .surface::before {
@@ -656,6 +667,25 @@
     -webkit-background-clip: text;
     background-clip: text;
     -webkit-text-fill-color: transparent;
+  }
+  /* 2569-09-03 — minimal modern pass (ฝั่งสว่างเท่านั้น): ตัวอักษรไล่เฉด (gradient-clip text) เป็น
+     ลายเซ็นที่เข้ากับพื้นดำสนิท+สปอตไลต์ของโหมดมืด แต่บนพื้นสว่างที่ตัดเงา/แสงลงแล้วมันดูเหมือน
+     "เอฟเฟกต์" ที่ไม่มีเหตุผลรองรับ (จุดเน้นควรมาจากน้ำหนัก/ขนาดตัวอักษร ไม่ใช่ไล่เฉดสี) เปลี่ยนเป็นสีทึบ
+     เดี่ยวสำหรับโหมดสว่างเท่านั้น — โหมดมืดยังไล่เฉดเหมือนเดิมทุกจุด ไม่ถูกแตะ */
+  :root:not(.dark) .text-display,
+  :root:not(.dark) .text-gradient {
+    background: none;
+    -webkit-background-clip: unset;
+    background-clip: unset;
+    -webkit-text-fill-color: unset;
+    color: hsl(var(--foreground));
+  }
+  :root:not(.dark) .text-gradient-primary {
+    background: none;
+    -webkit-background-clip: unset;
+    background-clip: unset;
+    -webkit-text-fill-color: unset;
+    color: hsl(var(--primary));
   }
 
   /* Accent glow */
