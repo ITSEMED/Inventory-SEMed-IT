@@ -8,7 +8,9 @@ import { requireAuth } from "@/lib/actions/_session";
 import { formatKpiValue } from "@/lib/kpi/compute";
 import { periodLabel, periodsOfYear } from "@/lib/kpi/definitions";
 import { countPendingPeriods, listKpiYears, loadKpiYear } from "@/lib/kpi/load";
+import { getConcerningMetrics, getPortfolioPassRateTrend } from "@/lib/kpi/portfolio";
 import { KPI_STATUS_META } from "@/components/kpi/kpi-status";
+import { KpiPortfolioTrendChart, KpiStatusDonut } from "@/components/kpi/lazy-charts";
 import { KpiYearPicker } from "./year-picker";
 import { cn } from "@/lib/utils";
 
@@ -35,6 +37,10 @@ export default async function KpiOverviewPage({
   const monthly = data.metrics.filter((m) => m.metric.cadence === "monthly");
   const others = data.metrics.filter((m) => m.metric.cadence !== "monthly");
   const months = periodsOfYear(year, "monthly");
+
+  // เพิ่มตามที่ผู้ใช้เลือกผ่าน /grilling 2569-09-03 — ดูกติกาการนับเต็มที่ src/lib/kpi/portfolio.ts
+  const trendPoints = getPortfolioPassRateTrend(data);
+  const concerning = getConcerningMetrics(data);
 
   return (
     <PageShell
@@ -82,6 +88,34 @@ export default async function KpiOverviewPage({
         <StatTile label="ยังไม่กรอก" value={String(empty)} sub="งวดที่ถึงกำหนดแล้ว" icon={ClipboardList} accent={STAT_TILE_ACCENTS.amber} />
         <StatTile label="ส่งรายงานแล้ว" value={String(locked)} sub="ล็อกค่าที่รายงานไว้" icon={Lock} accent={STAT_TILE_ACCENTS.violet} />
       </div>
+
+      {/* กราฟวิเคราะห์ — เสริม stat tile เดิม ไม่ได้แทนที่ (ตกลงกับผู้ใช้ 2569-09-03 ผ่าน /grilling) */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+        <SectionCard title="แนวโน้ม % ผ่านเกณฑ์รวม (รายเดือน)">
+          <KpiPortfolioTrendChart points={trendPoints} />
+        </SectionCard>
+        <SectionCard title="สัดส่วนสถานะทั้งปี">
+          <KpiStatusDonut pass={pass} fail={fail} empty={empty} />
+        </SectionCard>
+      </div>
+
+      {concerning.length > 0 && (
+        <SectionCard title="จุดที่น่าเป็นห่วง">
+          <p className="mb-3 text-xs text-muted-foreground">ตัวชี้วัดที่ไม่ถึงเป้าติดต่อกันตั้งแต่ 2 เดือนขึ้นไป (นับเฉพาะ KPI รายเดือน)</p>
+          <ul className="space-y-2">
+            {concerning.map((c) => (
+              <li key={c.metricId} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/25 bg-destructive/[0.04] px-3 py-2">
+                <Link href={`/kpi/${c.metricKey}?year=${year}`} className="min-w-0 truncate font-medium text-primary underline-offset-4 hover:underline">
+                  {c.metricName}
+                </Link>
+                <span className="shrink-0 text-2xs font-semibold text-destructive">
+                  ไม่ถึงเป้า {c.months.length} เดือนติดกัน ({c.months.map((m) => m.label).join(", ")})
+                </span>
+              </li>
+            ))}
+          </ul>
+        </SectionCard>
+      )}
 
       <SectionCard title={`ภาพรวมรายเดือน ปี ${year + 543}`}>
         {monthly.length === 0 ? (
