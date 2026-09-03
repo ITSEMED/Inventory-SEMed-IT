@@ -43,7 +43,10 @@ export default async function KpiSettingsPage() {
 
   return (
     <PageShell title="ตั้งค่า KPI แผนก IT" subtitle="แก้เป้าหมาย/ข้อความหัวใบ ISO/ช่วงที่บังคับใช้ — ไม่ต้องแก้โค้ด">
-      <BackLink href="/kpi" label="กลับหน้าภาพรวม KPI" className="w-fit" />
+      {/* หน้านี้เข้าถึงจาก Settings → แท็บ "ระบบ" (SYSTEM_LINKS ใน settings-client.tsx) เสมอ ไม่ใช่จาก
+          /kpi — ปุ่มย้อนกลับต้องพากลับไปแท็บเดิม ไม่ใช่ /settings เฉยๆ (ดีฟอลต์เด้งไปแท็บ "ผู้ใช้งาน"
+          แทน เสียบริบทที่มาเดิม) ผู้ใช้แจ้ง 2569-09-03 */}
+      <BackLink href="/settings?tab=system" label="กลับหน้าตั้งค่า" className="w-fit" />
       {!canAdmin ? (
         <p className="mt-3 text-sm text-muted-foreground">
           หน้านี้เฉพาะผู้ดูแลระบบ (สิทธิ์ <code>kpi:admin</code>) เท่านั้น
