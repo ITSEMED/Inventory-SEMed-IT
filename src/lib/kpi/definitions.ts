@@ -94,10 +94,10 @@ export const AUTO_SOURCES: readonly AutoSource[] = [
     label: "เวลาเริ่มดำเนินการเมื่อเกิดเหตุขัดข้อง",
     description:
       "ค่าเฉลี่ยของช่วง 'รู้เหตุ → เริ่มลงมือ/แจ้งผู้ให้บริการ' จากทะเบียนเหตุขัดข้อง (/incidents) " +
+      "เฉพาะหมวด Network และ Cloud (ตัดหมวด Server ออกตั้งแต่ ก.ย. 2569) " +
       "— ตั้งใจไม่ใช้เวลากู้คืนทั้งหมด (MTTR) เพราะรวมเวลารอผู้ให้บริการซึ่ง IT ควบคุมไม่ได้",
     inputs: [
       { key: "network", label: "ปัญหาด้าน Network" },
-      { key: "server", label: "ปัญหาด้าน Server" },
       { key: "cloud", label: "ปัญหาด้าน Cloud" },
     ],
     unit: "minutes",
@@ -516,6 +516,11 @@ export const CURRENT_KPI_SEEDS: KpiSeed[] = [
     verifierName: VERIFIER,
     ...APPROVER,
     ...NEW_START,
+    // ตัดออกจากชุดที่ยื่นจริง (ตกลงกับผู้ใช้ 2569-09-04) — effectiveTo ก่อน effectiveFrom ของตัวเอง
+    // ทำให้ isEffectiveIn() คืน false ทุกงวดเสมอ (ดูคอมเมนต์ isEffectiveIn) แถวยังอยู่ในฐานข้อมูล
+    // เผื่อย้อนดูเหตุผล ไม่ลบทิ้งตามกติกาเดิมของโมดูลนี้ (ห้ามลบนิยาม KPI)
+    effectiveToYear: 2026,
+    effectiveToMonth: 8,
     sortOrder: 110,
     inputs: [
       { key: "ontime", label: "ทันเวลา" },
@@ -555,11 +560,11 @@ export const CURRENT_KPI_SEEDS: KpiSeed[] = [
     name: "การรับมือเหตุขัดข้องของระบบ",
     role: "support",
     cadence: "monthly",
-    objective: "เพื่อให้ระบบส่วนกลางกลับมาใช้งานได้เร็วที่สุดเมื่อเกิดเหตุขัดข้อง",
-    indicator: "เวลาเฉลี่ยตั้งแต่รู้เหตุจนเริ่มดำเนินการแก้ไข/แจ้งผู้ให้บริการ",
+    objective: "เพื่อให้ระบบเครือข่ายและระบบคลาวด์ส่วนกลางกลับมาใช้งานได้เร็วที่สุดเมื่อเกิดเหตุขัดข้อง",
+    indicator: "เวลาเฉลี่ยตั้งแต่รู้เหตุจนเริ่มดำเนินการแก้ไข/แจ้งผู้ให้บริการ เฉพาะเหตุขัดข้องด้าน Network และ Cloud",
     formula:
-      "ผลรวมเวลา (รู้เหตุ → เริ่มดำเนินการ) ÷ จำนวนเหตุขัดข้องในเดือน " +
-      "— ไม่รวมเวลารอผู้ให้บริการภายนอกซึ่งอยู่นอกการควบคุมของฝ่าย IT",
+      "ผลรวมเวลา (รู้เหตุ → เริ่มดำเนินการ) ÷ จำนวนเหตุขัดข้องด้าน Network + Cloud ในเดือน " +
+      "— ไม่รวมเวลารอผู้ให้บริการภายนอกซึ่งอยู่นอกการควบคุมของฝ่าย IT ไม่นับเหตุขัดข้องประเภท Server",
     targetText: "ไม่เกิน 30 นาที",
     targetValue: 30,
     direction: "lower",
@@ -575,7 +580,6 @@ export const CURRENT_KPI_SEEDS: KpiSeed[] = [
     sortOrder: 130,
     inputs: [
       { key: "network", label: "ปัญหาด้าน Network" },
-      { key: "server", label: "ปัญหาด้าน Server" },
       { key: "cloud", label: "ปัญหาด้าน Cloud" },
     ],
   },

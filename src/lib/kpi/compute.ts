@@ -334,8 +334,12 @@ function computeTicketSla(input: AutoInput): AutoResult {
  * ตั้งใจไม่ใช้ MTTR เต็มเวลา เพราะรวมช่วงรอผู้ให้บริการภายนอกซึ่งฝ่าย IT ควบคุมไม่ได้
  */
 function computeIncidentResponse(input: AutoInput): AutoResult {
-  const rows = (input.incidents ?? []).filter((i) => within(i.detectedAt, input.range));
-  const counts = { network: 0, server: 0, cloud: 0 };
+  // ตัดหมวด "server" ออกตั้งแต่ ก.ย. 2569 (ตกลงกับผู้ใช้) — เหตุขัดข้องระดับเซิร์ฟเวอร์ยังบันทึกใน
+  // ทะเบียน /incidents ได้ตามปกติ แค่ไม่ถูกนับเข้าตัวชี้วัดนี้อีกต่อไป (ทั้งจำนวนครั้งและเวลาตอบสนอง)
+  const rows = (input.incidents ?? []).filter(
+    (i): i is IncidentInput & { category: "network" | "cloud" } => i.category !== "server" && within(i.detectedAt, input.range)
+  );
+  const counts = { network: 0, cloud: 0 };
   const durations: number[] = [];
   let unanswered = 0;
   for (const i of rows) {
@@ -348,7 +352,6 @@ function computeIncidentResponse(input: AutoInput): AutoResult {
   }
   const inputs = {
     network: rows.length ? counts.network : null,
-    server: rows.length ? counts.server : null,
     cloud: rows.length ? counts.cloud : null,
   };
   if (rows.length === 0) return { inputs };

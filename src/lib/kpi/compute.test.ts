@@ -488,12 +488,11 @@ const M3 = metric({
   autoSourceKey: "incident_response_time",
   inputs: [
     { key: "network", label: "Network" },
-    { key: "server", label: "Server" },
     { key: "cloud", label: "Cloud" },
   ],
 });
 
-test("M3 ค่า KPI = เวลาเริ่มดำเนินการเฉลี่ย · ค่าดิบ = จำนวนเหตุแยกประเภท", () => {
+test("M3 ค่า KPI = เวลาเริ่มดำเนินการเฉลี่ย · ค่าดิบ = จำนวนเหตุแยกประเภท (Network/Cloud เท่านั้น)", () => {
   const r = computePeriod({
     metric: M3,
     period: PERIOD,
@@ -507,9 +506,10 @@ test("M3 ค่า KPI = เวลาเริ่มดำเนินการ�
     }),
   });
   assert.equal(r.inputs.network, 1);
-  assert.equal(r.inputs.server, 1);
+  assert.equal(r.inputs.server, undefined); // ตัดหมวด server ออกตั้งแต่ ก.ย. 2569 — ไม่ใช่ช่องค่าดิบของ M3 อีกต่อไป
   assert.equal(r.inputs.cloud, 0);
-  assert.equal(r.value, 20);
+  // ค่าเฉลี่ยต้องมาจาก network เพียงอย่างเดียว (10 นาที) — เหตุ server (30 นาที) ต้องไม่ถ่วงค่าเฉลี่ย
+  assert.equal(r.value, 10);
   assert.equal(r.status, "pass");
 });
 
