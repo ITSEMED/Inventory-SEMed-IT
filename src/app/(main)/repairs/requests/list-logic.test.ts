@@ -19,6 +19,7 @@ function row(p: Partial<Row> & { id: number }): Row {
     resolutionNote: null, extraData: null, attachments: [],
     closedAt: p.closedAt ?? null,
     convertedTicketId: null, convertedTicket: p.convertedTicket ?? null,
+    streamCode: p.streamCode ?? "it_support", streamName: p.streamName ?? "IT support",
   };
 }
 

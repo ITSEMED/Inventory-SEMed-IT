@@ -55,6 +55,9 @@ export function RequestsInbox({ requests, staff, serverNow, labels, vendorNames,
   const [overdueOnly, setOverdueOnly] = useState(false);
   const [unassignedOnly, setUnassignedOnly] = useState(false);
   const [kpiSlaBreachOnly, setKpiSlaBreachOnly] = useState(false);
+  // ตัวกรองประเภทคำร้อง — ยังไม่มีค่าเริ่มต้นเป็นของใครคนใดคนหนึ่ง (ทุกคนเห็นทุก stream เท่ากันเสมอ
+  // ตามที่ตกลงไว้ในแผน "ค่าเริ่มต้นเป็นตัวกรอง ไม่ใช่สิทธิ์") โผล่เป็นตัวเลือกก็ต่อเมื่อบอร์ดมีมากกว่า 1 stream จริง
+  const [streamFilter, setStreamFilter] = useState<string | null>(null);
   // มุมมองอ่านจาก URL ก่อน (ลิงก์ที่แชร์กันชนะ) ถ้าไม่มีค่อยใช้ค่าที่จำไว้ใน localStorage
   const urlView = params.get("view");
   const [viewPref, setViewPref] = useState<"board" | "list">("board");
@@ -211,14 +214,26 @@ export function RequestsInbox({ requests, staff, serverNow, labels, vendorNames,
     );
   }, [live, search]);
 
+  // stream ที่ปนกันอยู่จริงในบอร์ด — โผล่เป็นตัวเลือกกรองก็ต่อเมื่อมีมากกว่า 1 ประเภท (เฟส 2: HIS/CRM)
+  const streamOptions = useMemo(() => {
+    const byCode = new Map<string, { code: string; name: string; count: number }>();
+    for (const r of live) {
+      const cur = byCode.get(r.streamCode);
+      if (cur) cur.count++;
+      else byCode.set(r.streamCode, { code: r.streamCode, name: r.streamName, count: 1 });
+    }
+    return [...byCode.values()];
+  }, [live]);
+
   // + ตัวกรองของบอร์ด แต่ยังไม่กรองตามคอลัมน์ — ใช้คำนวณ colCounts ให้ตัวเลขบนชิปนิ่ง
   const baseFiltered = useMemo(
     () => baseSearched.filter((r) =>
       (!overdueOnly || r.overdue) &&
       (!unassignedOnly || !r.assignedToEmail) &&
-      (!kpiSlaBreachOnly || isKpiSlaBreachThisMonth(r, nowMs))
+      (!kpiSlaBreachOnly || isKpiSlaBreachThisMonth(r, nowMs)) &&
+      (!streamFilter || r.streamCode === streamFilter)
     ),
-    [baseSearched, overdueOnly, unassignedOnly, kpiSlaBreachOnly, nowMs]
+    [baseSearched, overdueOnly, unassignedOnly, kpiSlaBreachOnly, nowMs, streamFilter]
   );
 
   const filtered = useMemo(() => {
@@ -276,6 +291,7 @@ export function RequestsInbox({ requests, staff, serverNow, labels, vendorNames,
             kpiSlaBreachOnly={kpiSlaBreachOnly} onKpiSlaBreachOnly={setKpiSlaBreachOnly}
             columnFilter={columnFilter} onColumnFilter={setColumnFilter}
             colCounts={colCounts} overdueCount={overdueCount} kpiSlaBreachCount={kpiSlaBreachCount}
+            streamOptions={streamOptions} streamFilter={streamFilter} onStreamFilter={setStreamFilter}
           />
         )}
       </div>

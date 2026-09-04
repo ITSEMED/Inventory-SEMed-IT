@@ -16,6 +16,8 @@ export type Row = {
   responseDueDate: string; respondedAt: string | null; responseOverdue: boolean;
   assignedToEmail: string | null; resolutionNote: string | null;
   extraData: Extra | null; attachments: (string | null)[]; convertedTicketId?: number | null; convertedTicket: { ticketNo: string; status: RepairStatus } | null;
+  /** ประเภทคำร้อง (RequestStream) — ตอนนี้ทุกใบยังเป็น it_support หมด (เฟส 2 ของแผนเปิดใช้ HIS/CRM) */
+  streamCode: string; streamName: string;
 };
 export type Staff = { email: string | null; fullName: string | null; team: string | null; level: string | null };
 

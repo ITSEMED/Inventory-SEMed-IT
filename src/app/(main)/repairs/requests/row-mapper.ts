@@ -9,6 +9,7 @@ const OPEN = new Set(OPENISH_STATUSES as readonly string[]);
 export type RequestWithRelations = RepairRequest & {
   department: { name: string } | null;
   convertedTicket: { ticketNo: string; status: RepairStatus } | null;
+  stream: { code: string; name: string };
 };
 
 /**
@@ -62,5 +63,7 @@ export function toRow(
     attachments: (r.attachments ?? []).map((p) => signed[p] ?? null),
     convertedTicketId: r.convertedTicketId,
     convertedTicket: r.convertedTicket ? { ticketNo: r.convertedTicket.ticketNo, status: r.convertedTicket.status } : null,
+    streamCode: r.stream.code,
+    streamName: r.stream.name,
   };
 }
