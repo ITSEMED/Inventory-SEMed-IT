@@ -6,8 +6,8 @@ import { StatTile, STAT_TILE_ACCENTS } from "@/components/ui/stat-tile";
 import { EmptyState } from "@/components/ui/empty-state";
 import { requireAuth } from "@/lib/actions/_session";
 import { formatKpiValue } from "@/lib/kpi/compute";
-import { periodLabel, periodsOfYear } from "@/lib/kpi/definitions";
-import { countPendingPeriods, listKpiYears, loadKpiYear } from "@/lib/kpi/load";
+import { KPI_ROLE_ORDER, kpiRoleLabel, periodLabel, periodsOfYear } from "@/lib/kpi/definitions";
+import { countPendingPeriods, listKpiYears, loadKpiYear, type KpiMetricYear } from "@/lib/kpi/load";
 import { getConcerningMetrics, getPortfolioPassRateTrend } from "@/lib/kpi/portfolio";
 import { KPI_STATUS_META } from "@/components/kpi/kpi-status";
 import { KpiPortfolioTrendChart, KpiStatusDonut } from "@/components/kpi/lazy-charts";
@@ -34,9 +34,11 @@ export default async function KpiOverviewPage({
   const empty = all.filter((p) => p.status === "empty").length;
   const locked = all.filter((p) => p.locked).length;
 
-  const monthly = data.metrics.filter((m) => m.metric.cadence === "monthly");
-  const others = data.metrics.filter((m) => m.metric.cadence !== "monthly");
   const months = periodsOfYear(year, "monthly");
+  // จัดกลุ่มตาม KpiMetric.role — เดิมทุกข้อเป็น role="support" ก้อนเดียว ตอนนี้มี "programmer" (P1)
+  // เพิ่มมาจากเฟส 2b ของโมดูล "งานสั่งทำ" (จะมี "graphic" ต่อในเฟส 3) ต้องแยกให้เห็นชัดว่าใครเป็นเจ้าของ
+  // ตัวชี้วัดไหน ไม่งั้น KPI ของโปรแกรมเมอร์จะไปปนอยู่ในตารางเดียวกับของฝ่ายสนับสนุน IT
+  const roleGroups = groupByRole(data.metrics);
 
   // เพิ่มตามที่ผู้ใช้เลือกผ่าน /grilling 2569-09-03 — ดูกติกาการนับเต็มที่ src/lib/kpi/portfolio.ts
   const trendPoints = getPortfolioPassRateTrend(data);
@@ -117,132 +119,159 @@ export default async function KpiOverviewPage({
         </SectionCard>
       )}
 
-      <SectionCard title={`ภาพรวมรายเดือน ปี ${year + 543}`}>
-        {monthly.length === 0 ? (
-          <EmptyState title="ยังไม่มี KPI รายเดือน" description="เพิ่มได้ที่หน้าตั้งค่า KPI" />
-        ) : (
-          /* ตารางกว้าง 13 คอลัมน์ — ต้องเลื่อนแนวนอนบนมือถือ และตรึงคอลัมน์ชื่อไว้ซ้าย
-             ไม่งั้นเลื่อนไปดูเดือน ธ.ค. แล้วไม่รู้ว่าแถวไหนคือ KPI อะไร */
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[52rem] border-collapse text-sm">
-              <caption className="sr-only">สถานะ KPI รายเดือนของปี {year + 543}</caption>
-              <thead>
-                <tr>
-                  <th scope="col" className="sticky left-0 z-10 bg-card px-3 py-2 text-left text-xs font-semibold text-muted-foreground">
-                    ตัวชี้วัด
-                  </th>
-                  {months.map((p) => (
-                    <th key={p.month} scope="col" className="px-1 py-2 text-center text-2xs font-semibold text-muted-foreground">
-                      {periodLabel(p, "monthly", { short: true })}
-                    </th>
-                  ))}
-                  <th scope="col" className="px-3 py-2 text-right text-xs font-semibold text-muted-foreground">
-                    รวมทั้งปี
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {monthly.map((m) => (
-                  <tr key={m.metric.id} className="border-t border-border">
-                    <th scope="row" className="sticky left-0 z-10 max-w-[15rem] bg-card px-3 py-2 text-left font-medium">
-                      <Link
-                        href={`/kpi/${m.metric.key}?year=${year}`}
-                        className="block truncate text-primary underline-offset-4 hover:underline"
-                      >
-                        {m.metric.name}
-                      </Link>
-                      {m.metric.targetText && (
-                        <span className="block truncate text-2xs font-normal text-muted-foreground">
-                          เป้า {m.metric.targetText}
-                        </span>
-                      )}
-                    </th>
-                    {m.periods.map((p) => {
-                      const meta = KPI_STATUS_META[p.status];
-                      return (
-                        <td key={p.period.month} className="px-1 py-2 text-center">
-                          {p.effective ? (
-                            <span
-                              className={cn(
-                                "mx-auto flex h-7 w-7 items-center justify-center rounded-md border text-2xs font-semibold",
-                                meta.className
-                              )}
-                              title={`${periodLabel(p.period, "monthly")}: ${meta.label}${
-                                p.value != null ? ` (${formatKpiValue(p.value, m.metric.unit)})` : ""
-                              }`}
-                            >
-                              <span className="sr-only">
-                                {periodLabel(p.period, "monthly")}: {meta.label}
-                              </span>
-                              <span aria-hidden>{p.locked ? "🔒" : meta.glyph}</span>
-                            </span>
-                          ) : (
-                            // นอกช่วงที่ KPI ข้อนี้บังคับใช้ (ปี 2569 มี KPI สองชุด — เก่าถึง ส.ค. ใหม่ตั้งแต่ ก.ย.)
-                            <span className="text-muted-foreground/40" title="ไม่ได้บังคับใช้ในงวดนี้">
-                              ·
-                            </span>
-                          )}
-                        </td>
-                      );
-                    })}
-                    <td className="px-3 py-2 text-right font-semibold tabular-nums">
-                      {formatKpiValue(m.summary.value, m.metric.unit)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-        <div className="mt-3 flex flex-wrap gap-3 text-2xs text-muted-foreground">
-          {(["pass", "fail", "empty", "unavailable", "future"] as const).map((s) => (
-            <span key={s} className="inline-flex items-center gap-1.5">
-              <span className={cn("h-2.5 w-2.5 rounded-sm", KPI_STATUS_META[s].dot)} aria-hidden />
-              {KPI_STATUS_META[s].label}
-            </span>
-          ))}
-          <span className="inline-flex items-center gap-1.5">🔒 ส่งรายงานแล้ว</span>
-        </div>
-      </SectionCard>
+      {roleGroups.map(([role, roleMetrics]) => {
+        const monthly = roleMetrics.filter((m) => m.metric.cadence === "monthly");
+        const others = roleMetrics.filter((m) => m.metric.cadence !== "monthly");
+        return (
+          <div key={role} className="space-y-4">
+            {/* หัวข้อกลุ่มแยกตามบทบาท — โผล่เฉพาะตอนมีมากกว่า 1 กลุ่มจริง (ตอนนี้เห็นเฉพาะกลุ่มที่มี
+                ตัวชี้วัดอย่างน้อย 1 ข้อ ไม่โชว์กลุ่มว่างเปล่าให้สับสน) */}
+            {roleGroups.length > 1 && (
+              <h2 className="font-manrope text-sm font-semibold tracking-tight text-foreground">{kpiRoleLabel(role)}</h2>
+            )}
 
-      {others.length > 0 && (
-        <SectionCard title="รายไตรมาส / รายปี">
-          <ul className="divide-y divide-border">
-            {others.map((m) => (
-              <li key={m.metric.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
-                <div className="min-w-0">
-                  <Link
-                    href={`/kpi/${m.metric.key}?year=${year}`}
-                    className="block truncate font-medium text-primary underline-offset-4 hover:underline"
-                  >
-                    {m.metric.name}
-                  </Link>
-                  <span className="text-2xs text-muted-foreground">
-                    {m.metric.cadence === "quarterly" ? "รายไตรมาส" : "รายปี"}
-                    {m.metric.targetText ? ` · เป้า ${m.metric.targetText}` : ""}
+            <SectionCard title={`ภาพรวมรายเดือน ปี ${year + 543}`}>
+              {monthly.length === 0 ? (
+                <EmptyState title="ยังไม่มี KPI รายเดือน" description="เพิ่มได้ที่หน้าตั้งค่า KPI" />
+              ) : (
+                /* ตารางกว้าง 13 คอลัมน์ — ต้องเลื่อนแนวนอนบนมือถือ และตรึงคอลัมน์ชื่อไว้ซ้าย
+                   ไม่งั้นเลื่อนไปดูเดือน ธ.ค. แล้วไม่รู้ว่าแถวไหนคือ KPI อะไร */
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[52rem] border-collapse text-sm">
+                    <caption className="sr-only">สถานะ KPI รายเดือนของปี {year + 543} — {kpiRoleLabel(role)}</caption>
+                    <thead>
+                      <tr>
+                        <th scope="col" className="sticky left-0 z-10 bg-card px-3 py-2 text-left text-xs font-semibold text-muted-foreground">
+                          ตัวชี้วัด
+                        </th>
+                        {months.map((p) => (
+                          <th key={p.month} scope="col" className="px-1 py-2 text-center text-2xs font-semibold text-muted-foreground">
+                            {periodLabel(p, "monthly", { short: true })}
+                          </th>
+                        ))}
+                        <th scope="col" className="px-3 py-2 text-right text-xs font-semibold text-muted-foreground">
+                          รวมทั้งปี
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {monthly.map((m) => (
+                        <tr key={m.metric.id} className="border-t border-border">
+                          <th scope="row" className="sticky left-0 z-10 max-w-[15rem] bg-card px-3 py-2 text-left font-medium">
+                            <Link
+                              href={`/kpi/${m.metric.key}?year=${year}`}
+                              className="block truncate text-primary underline-offset-4 hover:underline"
+                            >
+                              {m.metric.name}
+                            </Link>
+                            {m.metric.targetText && (
+                              <span className="block truncate text-2xs font-normal text-muted-foreground">
+                                เป้า {m.metric.targetText}
+                              </span>
+                            )}
+                          </th>
+                          {m.periods.map((p) => {
+                            const meta = KPI_STATUS_META[p.status];
+                            return (
+                              <td key={p.period.month} className="px-1 py-2 text-center">
+                                {p.effective ? (
+                                  <span
+                                    className={cn(
+                                      "mx-auto flex h-7 w-7 items-center justify-center rounded-md border text-2xs font-semibold",
+                                      meta.className
+                                    )}
+                                    title={`${periodLabel(p.period, "monthly")}: ${meta.label}${
+                                      p.value != null ? ` (${formatKpiValue(p.value, m.metric.unit)})` : ""
+                                    }`}
+                                  >
+                                    <span className="sr-only">
+                                      {periodLabel(p.period, "monthly")}: {meta.label}
+                                    </span>
+                                    <span aria-hidden>{p.locked ? "🔒" : meta.glyph}</span>
+                                  </span>
+                                ) : (
+                                  // นอกช่วงที่ KPI ข้อนี้บังคับใช้ (ปี 2569 มี KPI สองชุด — เก่าถึง ส.ค. ใหม่ตั้งแต่ ก.ย.)
+                                  <span className="text-muted-foreground/40" title="ไม่ได้บังคับใช้ในงวดนี้">
+                                    ·
+                                  </span>
+                                )}
+                              </td>
+                            );
+                          })}
+                          <td className="px-3 py-2 text-right font-semibold tabular-nums">
+                            {formatKpiValue(m.summary.value, m.metric.unit)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+              <div className="mt-3 flex flex-wrap gap-3 text-2xs text-muted-foreground">
+                {(["pass", "fail", "empty", "unavailable", "future"] as const).map((s) => (
+                  <span key={s} className="inline-flex items-center gap-1.5">
+                    <span className={cn("h-2.5 w-2.5 rounded-sm", KPI_STATUS_META[s].dot)} aria-hidden />
+                    {KPI_STATUS_META[s].label}
                   </span>
-                </div>
-                <div className="flex items-center gap-2">
-                  {m.periods
-                    .filter((p) => p.effective)
-                    .map((p) => (
-                      <span
-                        key={p.period.month}
-                        className={cn(
-                          "rounded-md border px-2 py-0.5 text-2xs font-semibold",
-                          KPI_STATUS_META[p.status].className
-                        )}
-                      >
-                        {periodLabel(p.period, m.metric.cadence, { short: true })}:{" "}
-                        {formatKpiValue(p.value, m.metric.unit)}
-                      </span>
-                    ))}
-                </div>
-              </li>
-            ))}
-          </ul>
-        </SectionCard>
-      )}
+                ))}
+                <span className="inline-flex items-center gap-1.5">🔒 ส่งรายงานแล้ว</span>
+              </div>
+            </SectionCard>
+
+            {others.length > 0 && (
+              <SectionCard title="รายไตรมาส / รายปี">
+                <ul className="divide-y divide-border">
+                  {others.map((m) => (
+                    <li key={m.metric.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
+                      <div className="min-w-0">
+                        <Link
+                          href={`/kpi/${m.metric.key}?year=${year}`}
+                          className="block truncate font-medium text-primary underline-offset-4 hover:underline"
+                        >
+                          {m.metric.name}
+                        </Link>
+                        <span className="text-2xs text-muted-foreground">
+                          {m.metric.cadence === "quarterly" ? "รายไตรมาส" : "รายปี"}
+                          {m.metric.targetText ? ` · เป้า ${m.metric.targetText}` : ""}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        {m.periods
+                          .filter((p) => p.effective)
+                          .map((p) => (
+                            <span
+                              key={p.period.month}
+                              className={cn(
+                                "rounded-md border px-2 py-0.5 text-2xs font-semibold",
+                                KPI_STATUS_META[p.status].className
+                              )}
+                            >
+                              {periodLabel(p.period, m.metric.cadence, { short: true })}:{" "}
+                              {formatKpiValue(p.value, m.metric.unit)}
+                            </span>
+                          ))}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </SectionCard>
+            )}
+          </div>
+        );
+      })}
     </PageShell>
   );
+}
+
+/** จัดกลุ่มตาม role ตามลำดับ KPI_ROLE_ORDER — role ที่ไม่มีตัวชี้วัดเลยไม่ต้องแสดง (ไม่โชว์กลุ่มว่าง) */
+function groupByRole(metrics: KpiMetricYear[]): [string, KpiMetricYear[]][] {
+  const byRole = new Map<string, KpiMetricYear[]>();
+  for (const m of metrics) {
+    const list = byRole.get(m.metric.role) ?? [];
+    list.push(m);
+    byRole.set(m.metric.role, list);
+  }
+  const known = KPI_ROLE_ORDER.filter((r) => byRole.has(r)).map((r): [string, KpiMetricYear[]] => [r, byRole.get(r)!]);
+  const unknown = [...byRole.keys()].filter((r) => !KPI_ROLE_ORDER.includes(r)).map((r): [string, KpiMetricYear[]] => [r, byRole.get(r)!]);
+  return [...known, ...unknown];
 }

@@ -11,11 +11,13 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { updateKpiMetric } from "@/lib/actions/kpi";
+import { KPI_ROLE_ORDER, kpiRoleLabel } from "@/lib/kpi/definitions";
 
 export type MetricSettingRow = {
   id: number;
   key: string;
   name: string;
+  role: string;
   cadenceLabel: string;
   autoSourceKey: string | null;
   objective: string | null;
@@ -37,15 +39,37 @@ export type MetricSettingRow = {
 
 const UNIT_LABEL: Record<string, string> = { percent: "%", count: "ครั้ง/เรื่อง", minutes: "นาที", hours: "ชั่วโมง" };
 
+/** จัดกลุ่มตาม role ตามลำดับ KPI_ROLE_ORDER — เดิมทุกข้อเป็น role="support" ก้อนเดียว ตอนนี้มี
+ *  "programmer" (P1) เพิ่มมาจากเฟส 2b (จะมี "graphic" ต่อในเฟส 3) role ที่ไม่มีตัวชี้วัดเลยไม่ต้องแสดง */
+function groupByRole(rows: MetricSettingRow[]): [string, MetricSettingRow[]][] {
+  const byRole = new Map<string, MetricSettingRow[]>();
+  for (const m of rows) {
+    const list = byRole.get(m.role) ?? [];
+    list.push(m);
+    byRole.set(m.role, list);
+  }
+  const known = KPI_ROLE_ORDER.filter((r) => byRole.has(r)).map((r): [string, MetricSettingRow[]] => [r, byRole.get(r)!]);
+  const unknown = [...byRole.keys()].filter((r) => !KPI_ROLE_ORDER.includes(r)).map((r): [string, MetricSettingRow[]] => [r, byRole.get(r)!]);
+  return [...known, ...unknown];
+}
+
 export function KpiSettingsView({ metrics }: { metrics: MetricSettingRow[] }) {
   const current = metrics.filter((m) => !m.isHistorical);
   const historical = metrics.filter((m) => m.isHistorical);
   const [showHistorical, setShowHistorical] = React.useState(false);
+  const currentByRole = groupByRole(current);
 
   return (
-    <div className="mt-4 space-y-3">
-      {current.map((m) => (
-        <MetricCard key={m.id} metric={m} />
+    <div className="mt-4 space-y-6">
+      {currentByRole.map(([role, rows]) => (
+        <div key={role} className="space-y-3">
+          {currentByRole.length > 1 && (
+            <h2 className="font-manrope text-sm font-semibold tracking-tight text-foreground">{kpiRoleLabel(role)}</h2>
+          )}
+          {rows.map((m) => (
+            <MetricCard key={m.id} metric={m} />
+          ))}
+        </div>
       ))}
 
       {historical.length > 0 && (

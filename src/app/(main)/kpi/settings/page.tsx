@@ -32,6 +32,7 @@ export default async function KpiSettingsPage() {
     id: m.id,
     key: m.key,
     name: m.name,
+    role: m.role,
     cadenceLabel: CADENCE_LABEL[m.cadence],
     autoSourceKey: m.autoSourceKey,
     objective: m.objective,

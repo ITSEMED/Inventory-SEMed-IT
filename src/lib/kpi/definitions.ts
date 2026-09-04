@@ -133,6 +133,24 @@ export function findAutoSource(key: string | null | undefined): AutoSource | nul
   return AUTO_SOURCES.find((s) => s.key === key) ?? null;
 }
 
+/**
+ * ป้ายไทยของ `KpiMetric.role` — ใช้จัดกลุ่มแสดงผลใน `/kpi` และ `/kpi/settings`
+ * `role` เป็น string อิสระในฐานข้อมูล (ไม่ใช่ enum) เผื่อเพิ่มบทบาทใหม่ได้โดยไม่ต้อง migrate —
+ * role ที่ไม่รู้จัก (พิมพ์เองผ่าน seed ใหม่ในอนาคต) ใช้ค่า role ดิบเป็นป้ายแทน (ดู `kpiRoleLabel()`)
+ */
+export const KPI_ROLE_LABEL: Record<string, string> = {
+  support: "ฝ่ายสนับสนุน IT (IT Support)",
+  programmer: "โปรแกรมเมอร์ (HIS/CRM)",
+  graphic: "กราฟิก",
+};
+
+/** ลำดับการแสดงกลุ่ม — เดิม (support) ก่อนเสมอ ตามด้วยตำแหน่งที่เพิ่มทีหลัง */
+export const KPI_ROLE_ORDER: readonly string[] = ["support", "programmer", "graphic"];
+
+export function kpiRoleLabel(role: string): string {
+  return KPI_ROLE_LABEL[role] ?? role;
+}
+
 // ── ช่วงเวลา ────────────────────────────────────────────────────────────────
 
 /** งวดหนึ่งของ KPI — `month` คือ 1-12 (รายเดือน) · 1-4 (รายไตรมาส) · 0 (รายปี) */
