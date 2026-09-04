@@ -6,6 +6,7 @@ import { ChevronRight, ChevronDown, GanttChartSquare, ListChecks, TrendingUp, Al
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { StatTile, STAT_TILE_ACCENTS } from "@/components/ui/stat-tile";
+import { FullscreenPortal } from "@/components/ui/fullscreen-portal";
 import { cn } from "@/lib/utils";
 import { MONTHS_TH, SLOTS_PER_YEAR, currentSlot, slotLabel, planSlots } from "@/lib/utils/project-weeks";
 import { projectProgress, portfolioProgress, varianceLabel, type ProjectProgress } from "@/lib/budget-project-progress";
@@ -108,9 +109,15 @@ export function ProjectsGanttClient({ projects, yearCe, nowMs }: { projects: Gan
         />
       </div>
 
+      <FullscreenPortal active={full}>
       <Card className={cn("space-y-3 p-4", full && "fixed inset-0 z-40 flex flex-col overflow-hidden rounded-none bg-background")}>
         {/* z-40 ไม่ใช่ z-50 โดยตั้งใจ — เหตุผลเดียวกับ ProjectWeekGrid: ต้องต่ำกว่า Dialog (z-50)
             แบบตายตัวด้วยกฎ ไม่ใช่ชนะแค่เพราะ mount ทีหลัง
+
+            ต้องห่อด้วย <FullscreenPortal> ด้วย (ดูคอมเมนต์ในไฟล์นั้น) — ไม่งั้นต่อให้ z-index สูง
+            แค่ไหน sidebar (z-40 เหมือนกัน แต่ผูกกับ stacking context อื่น) ก็ยังทับอยู่ครึ่งจอเสมอ
+            เพราะ (main)/layout.tsx ห่อเนื้อหาทุกหน้าด้วย div ที่มี position:relative + z-index ซึ่ง
+            สร้าง stacking context ใหม่ ทำให้ fixed ข้างในสู้กับ sidebar นอกทรีไม่ได้เลยไม่ว่า z เท่าไร
             bg-background: Card ใช้คลาส .surface ซึ่งโปร่งแสงตั้งใจ (การ์ดทั่วไปวางซ้อนพื้นหลังได้)
             แต่พอกลายเป็น fixed inset-0 เต็มจอ ความโปร่งนั้นทำให้เนื้อหาข้างหลัง (topbar/sidebar/
             การ์ดสรุป) แสดงทะลุปนกันยุ่งเหยิงมองไม่ออกว่าอันไหนคืออันไหน — ของเดิมไม่เคยใส่จุดนี้เลย
@@ -240,6 +247,7 @@ export function ProjectsGanttClient({ projects, yearCe, nowMs }: { projects: Gan
           เส้นแดง = วันนี้ · % = สัปดาห์ที่ทำจริง ÷ สัปดาห์ตามแผน
         </p>
       </Card>
+      </FullscreenPortal>
     </div>
   );
 }

@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { MONTHS_TH, WEEKS_PER_MONTH, SLOTS_PER_YEAR, slotLabel, currentSlot } from "@/lib/utils/project-weeks";
 import { projectProgress, type ActivityInput } from "@/lib/budget-project-progress";
 import { toggleActivityWeek, moveProjectActivity } from "@/lib/actions/budget-projects";
+import { FullscreenPortal } from "@/components/ui/fullscreen-portal";
 
 /**
  * ตารางติดตามรายสัปดาห์ W1–W4 × 12 เดือน (48 ช่อง) — หัวใจของหน้าติดตามโครงการ
@@ -145,10 +146,17 @@ export function ProjectWeekGrid({
   }
 
   return (
+    <FullscreenPortal active={full}>
     <div className={cn(
       "space-y-3",
-      // เต็มจอด้วย CSS ล้วน ไม่ใช้ Fullscreen API — ตารางนี้อยู่ในหน้าที่มี dialog/toast อยู่แล้ว
-      // ถ้าใช้ requestFullscreen ตัว overlay ที่ portal ไป body จะไปโผล่นอก element ที่เต็มจอ (มองไม่เห็น)
+      // เต็มจอด้วย CSS ล้วน ไม่ใช้ browser Fullscreen API (requestFullscreen) — คนละเรื่องกับ
+      // FullscreenPortal ด้านบน (React portal ไป document.body ธรรมดา ไม่ใช่ browser fullscreen)
+      //
+      // ต้องห่อด้วย <FullscreenPortal> เพราะ (main)/layout.tsx ห่อทุกหน้าด้วย div ที่มี
+      // position:relative + z-index (เพื่อให้เนื้อหาลอยเหนือเอฟเฟกต์แสงพื้นหลัง) ซึ่งสร้าง
+      // stacking context ใหม่ — fixed inset-0 ข้างในทรีนั้นจึงสู้กับ <Sidebar> (z-40, อยู่นอกทรีนี้)
+      // ไม่ได้เลยไม่ว่า z-index จะสูงแค่ไหน (ยืนยันด้วยภาพจริง: กดเต็มจอแล้ว sidebar ยังทับอยู่
+      // ครึ่งจอ) ดูเหตุผลเต็มใน fullscreen-portal.tsx
       //
       // z-40 ไม่ใช่ z-50 โดยตั้งใจ — ต้องต่ำกว่า Dialog (z-50 เสมอ ดู dialog.tsx) แบบตายตัวด้วยกฎ
       // ไม่ใช่แค่ "ชนะเพราะ mount ทีหลัง" (เดิมใช้ z-50 เท่ากัน ใช้ได้เพราะ Dialog mount ทีหลังโดยบังเอิญ
@@ -378,6 +386,7 @@ export function ProjectWeekGrid({
         <Legend className="bg-destructive/10" label="สัปดาห์ปัจจุบัน" />
       </div>
     </div>
+    </FullscreenPortal>
   );
 }
 
