@@ -7,7 +7,8 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { cn } from "@/lib/utils";
-import { Timer, Paperclip, Archive, Bell, Tags, Save, ShieldCheck } from "lucide-react";
+import Link from "next/link";
+import { Timer, Paperclip, Archive, Bell, Tags, Save, ShieldCheck, Layers } from "lucide-react";
 import { saveTicketConfig } from "@/lib/actions/app-settings";
 import { TICKET_DEFAULTS, type TicketConfig } from "@/lib/ticket-config";
 
@@ -81,6 +82,19 @@ export function TicketSystemClient({ config }: { config: TicketConfig }) {
       {/* ---------- SLA ---------- */}
       <Section icon={<Timer className="h-4 w-4" />} title="SLA — เวลาที่ต้องดำเนินการ"
         desc="นับจากเวลาที่ผู้แจ้งส่งคำร้อง ถ้าเกินกำหนดจะขึ้นธง “เกินกำหนด” บนบอร์ดคำร้อง">
+        {/* คนตั้งค่าเจอ SLA อยู่ 2 หน้า (ที่นี่ + /settings/request-streams) แล้วงงว่าต้องตั้งตรงไหนกันแน่ —
+            บอกความสัมพันธ์ตรงๆ ในหน้าแรกที่เจอ (เดิมอธิบายไว้แค่ฝั่ง request-streams หน้าเดียว) */}
+        <div className="mb-3 flex items-start gap-2 rounded-lg border border-primary/25 bg-primary/[0.04] px-3 py-2 text-xs text-muted-foreground">
+          <Layers className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" aria-hidden />
+          <p>
+            ค่าตรงนี้คือ <b>ค่ากลาง</b> ของทุกประเภทคำร้อง — เป็นค่า SLA จริงของ &ldquo;แจ้งปัญหา IT&rdquo;
+            ด้วย (ยังไม่ได้ตั้งค่าเฉพาะทับไว้) ถ้าจะตั้ง SLA แยกสำหรับ HIS/CRM หรือประเภทอื่น ไปที่{" "}
+            <Link href="/settings/request-streams" className="font-medium text-primary underline-offset-2 hover:underline">
+              ตั้งค่า → ประเภทคำร้อง
+            </Link>{" "}
+            แทน (เว้นว่างช่องไหนที่นั่น = สืบทอดค่ากลางจากหน้านี้อัตโนมัติ)
+          </p>
+        </div>
         <p className="mb-1.5 text-xs font-medium text-muted-foreground">กำหนดตอบรับ (First Response) — นับถึงตอนเปลี่ยนสถานะออกจาก “ใหม่” ครั้งแรก</p>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           {PRIORITY_ORDER.map((k) => (
