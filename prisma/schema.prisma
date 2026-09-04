@@ -318,6 +318,7 @@ model Department {
   phoneDirectoryEntries       PhoneDirectoryEntry[]
   accessRequests              AccessRequest[]
   accessBundles               AccessBundle[]
+  designRequests              DesignRequest[]
 
   @@map("departments")
 }
@@ -2169,6 +2170,97 @@ model RepairRequest {
   @@index([ipAddress])
   @@index([streamId])
   @@map("repair_requests")
+}
+
+// ─── DESIGN REQUESTS (งานกราฟิก — ป้าย/infographic/สื่อสิ่งพิมพ์ ผ่านฟอร์มสาธารณะ /design-request) ──
+
+/// สถานะงานกราฟิก — enum ใหม่แยกจาก RequestStatus โดยตั้งใจ ห้ามใช้ตัวเดิมซ้ำ เพราะจะลากค่า
+/// converted/waiting_parts/on_hold ที่ไม่มีความหมายกับงานกราฟิกเข้ามาด้วย
+enum DesignRequestStatus {
+  new
+  accepted
+  in_progress
+  waiting_info // นาฬิกา SLA หยุดเดินระหว่างสถานะนี้ (ดู DesignRequestPause + CLAUDE.md § กลไกหยุดนาฬิกา)
+  review
+  delivered
+  cancelled
+}
+
+/// คำของานกราฟิก (ป้ายไวนิล/infographic/เสื้อ/กล่องขนม/สติกเกอร์/โปสเตอร์/ตัดต่อคลิป ฯลฯ)
+/// เข้าทางฟอร์มสาธารณะ /design-request แยกจาก RepairRequest เพราะ workflow ต่างกันมาก (มีขั้นตอน
+/// "ยืนยันวันส่งงาน" + กลไกหยุดนาฬิการะหว่างรอข้อมูลจากผู้ขอ ที่งานซ่อมไม่มี)
+model DesignRequest {
+  id         Int     @id @default(autoincrement())
+  requestNo  String  @unique @map("request_no") @db.VarChar(30) // DG-YYYYMMDD-NNNN
+  trackToken String? @unique @map("track_token") @db.VarChar(8)
+
+  requesterName  String  @map("requester_name") @db.VarChar(100)
+  requesterPhone String? @map("requester_phone") @db.VarChar(30)
+  departmentId   Int?    @map("department_id")
+
+  workType    String  @map("work_type") @db.VarChar(50)
+  title       String  @db.VarChar(200)
+  description String
+  sizeSpec    String? @map("size_spec") @db.VarChar(200)
+  quantity    Int?
+  channel     String? @db.VarChar(50)
+
+  /// วันที่ต้องใช้งานที่ผู้ขอต้องการ — คนละค่ากับ committedDueDate
+  requestedDueDate DateTime  @map("requested_due_date") @db.Date
+  /// วันที่กราฟิกยืนยันว่าส่งได้จริง — G1 (KPI ส่งงานตรงกำหนด) วัดกับตัวนี้ ไม่ใช่ requestedDueDate
+  /// แก้ย้อนหลังได้เฉพาะงวดที่ยังไม่ล็อก (เหมือนกติกาของ KpiPeriodLock)
+  committedDueDate DateTime? @map("committed_due_date") @db.Date
+
+  status          DesignRequestStatus @default(new)
+  assignedToEmail String?             @map("assigned_to_email") @db.VarChar(120)
+
+  acceptedAt  DateTime? @map("accepted_at")
+  deliveredAt DateTime? @map("delivered_at")
+  closedAt    DateTime? @map("closed_at")
+
+  attachments  String[] @default([]) // ไฟล์อ้างอิงจากผู้ขอ (prefix design/ ใน Supabase Storage)
+  deliverables String[] @default([]) // ไฟล์งานที่กราฟิกส่งมอบ (prefix design/)
+  extraData    Json?    @map("extra_data")
+
+  rating        Int?
+  ratingComment String?   @map("rating_comment")
+  ratedAt       DateTime? @map("rated_at")
+  ipAddress     String?   @map("ip_address") @db.VarChar(45)
+
+  /// soft-delete — กู้คืนได้ที่ถังขยะ เหมือน RepairRequest
+  deletedAt DateTime? @map("deleted_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+
+  department Department?          @relation(fields: [departmentId], references: [id])
+  pauses     DesignRequestPause[]
+
+  @@index([status])
+  @@index([committedDueDate])
+  @@index([deliveredAt])
+  @@index([deletedAt])
+  @@index([assignedToEmail])
+  @@map("design_requests")
+}
+
+/// ช่วงเวลาที่นาฬิกา SLA หยุดเดิน (สถานะ waiting_info) — เก็บเป็น "interval" ไม่ใช่ยอดสะสม เพื่อให้
+/// ตอบได้ว่า "หยุดครั้งไหน นานเท่าไร รออะไร" (ยอดสะสมเป็นแหล่งความจริงที่สองของค่าที่คำนวณได้ ผิดกฎ
+/// โปรเจกต์ที่ยึดว่าตัวเลขทุกตัวต้องคำนวณจากจุดเดียว — ดู CLAUDE.md § กลไกหยุดนาฬิกา)
+model DesignRequestPause {
+  id        Int       @id @default(autoincrement())
+  requestId Int       @map("request_id")
+  startedAt DateTime  @map("started_at")
+  /// null = กำลังหยุดอยู่ตอนนี้ (ยังไม่กดกลับมาทำต่อ)
+  endedAt   DateTime? @map("ended_at")
+  reason    String    @db.VarChar(60)
+  note      String
+  byEmail   String    @map("by_email") @db.VarChar(120)
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  request DesignRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+
+  @@index([requestId, startedAt])
+  @@map("design_request_pauses")
 }
 
 // ─── PROCUREMENT REQUESTS (ขอของใหม่/ทดแทน → ตรวจ → อนุมัติ → PO → รับเข้า → เบิก) ──

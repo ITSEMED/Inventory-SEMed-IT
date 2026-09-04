@@ -50,7 +50,15 @@ if (!fileArg && !bucketFileArg) {
  */
 const INSERT_ORDER = [
   "sites", "vendors", "assetCategories", "notifyLogs", "appSettings", "ticketFields", "rolePermissions", "budgetCategories",
-  "departments", "categoryCustomFields", "categoryFieldDefs", "employees", "appUsers", "budgetPlans", "budgetProjects",
+  "departments",
+  // ⚠️ ตารางที่เพิ่มเข้ามาทีหลัง (โมดูล KPI 2569-09-02 + งานสั่งทำ HIS/CRM/กราฟิก 2569-09-04) —
+  // ก่อนหน้านี้มีอยู่ใน src/lib/backup.ts (createBackup ดั๊มพ์ไปแล้ว) แต่ไม่เคยถูกเพิ่มที่นี่ ทำให้
+  // restore จาก backup จริงจะข้ามตารางเหล่านี้เงียบๆ (แค่เตือนใน console ผ่าน missingKeys ด้านล่าง
+  // ไม่ throw) — requestStreams ต้องมาก่อน repairRequests เพราะ repair_requests.stream_id อ้างถึง
+  // FK นี้ (NOT NULL) ส่วน kpi* ไม่มี FK ไปที่ตารางไหนนอกกลุ่มตัวเอง วางไว้ตรงนี้เพื่อกลุ่มให้อ่านง่าย
+  "requestStreams", "kpiMetrics", "kpiMetricInputs", "kpiEntries", "kpiPeriodNotes", "kpiPeriodLocks",
+  "kpiFormTemplates", "kpiFormFieldPlacements", "kpiPrintArchives", "orgHolidays",
+  "categoryCustomFields", "categoryFieldDefs", "employees", "appUsers", "budgetPlans", "budgetProjects",
   "assets", "assetComputerSpecs", "assetUpsDetails", "assetMobileDetails", "assetNetworkDetails", "assetPhoneDetails",
   "assetTvDetails", "assetPrinterDetails", "assetComponents", "assetMovements", "movementAttachments",
   "repairTickets", "repairComments", "repairAttachments", "upsBatteryReplacements", "upsBatteries", "printerTonerReplacements",
@@ -63,6 +71,8 @@ const INSERT_ORDER = [
   "accessProvisionTaskTemplates", "accessBundles", "accessBundleItems", "accessRequests",
   "accessRequestSystems", "accessRequestAccounts", "accessRequestSteps", "accessApprovalTokens",
   "accessProvisionTasks", "lineLinkCodes", "accessFormTemplates", "accessFormFieldPlacements",
+  // ต้องมาหลัง repairRequests/repairTickets/vendors (FK) และ departments (FK ของ designRequests)
+  "systemIncidents", "designRequests", "designRequestPauses",
 ] as const;
 
 type Key = (typeof INSERT_ORDER)[number];
@@ -80,6 +90,16 @@ const MODELS: Record<Key, { delegate: any; table: string; hasSeq: boolean }> = {
   rolePermissions: { delegate: prisma.rolePermission, table: "role_permissions", hasSeq: false },
   budgetCategories: { delegate: prisma.budgetCategory, table: "budget_categories", hasSeq: true },
   departments: { delegate: prisma.department, table: "departments", hasSeq: true },
+  requestStreams: { delegate: prisma.requestStream, table: "request_streams", hasSeq: true },
+  kpiMetrics: { delegate: prisma.kpiMetric, table: "kpi_metrics", hasSeq: true },
+  kpiMetricInputs: { delegate: prisma.kpiMetricInput, table: "kpi_metric_inputs", hasSeq: true },
+  kpiEntries: { delegate: prisma.kpiEntry, table: "kpi_entries", hasSeq: true },
+  kpiPeriodNotes: { delegate: prisma.kpiPeriodNote, table: "kpi_period_notes", hasSeq: true },
+  kpiPeriodLocks: { delegate: prisma.kpiPeriodLock, table: "kpi_period_locks", hasSeq: true },
+  kpiFormTemplates: { delegate: prisma.kpiFormTemplate, table: "kpi_form_templates", hasSeq: true },
+  kpiFormFieldPlacements: { delegate: prisma.kpiFormFieldPlacement, table: "kpi_form_field_placements", hasSeq: true },
+  kpiPrintArchives: { delegate: prisma.kpiPrintArchive, table: "kpi_print_archives", hasSeq: true },
+  orgHolidays: { delegate: prisma.orgHoliday, table: "org_holidays", hasSeq: true },
   categoryCustomFields: { delegate: prisma.categoryCustomField, table: "category_custom_fields", hasSeq: true },
   categoryFieldDefs: { delegate: prisma.categoryFieldDef, table: "category_field_defs", hasSeq: true },
   employees: { delegate: prisma.employee, table: "employees", hasSeq: true },
@@ -146,6 +166,9 @@ const MODELS: Record<Key, { delegate: any; table: string; hasSeq: boolean }> = {
   lineLinkCodes: { delegate: prisma.lineLinkCode, table: "line_link_codes", hasSeq: true },
   accessFormTemplates: { delegate: prisma.accessFormTemplate, table: "access_form_templates", hasSeq: true },
   accessFormFieldPlacements: { delegate: prisma.accessFormFieldPlacement, table: "access_form_field_placements", hasSeq: true },
+  systemIncidents: { delegate: prisma.systemIncident, table: "system_incidents", hasSeq: true },
+  designRequests: { delegate: prisma.designRequest, table: "design_requests", hasSeq: true },
+  designRequestPauses: { delegate: prisma.designRequestPause, table: "design_request_pauses", hasSeq: true },
 };
 
 async function safetySnapshot() {
@@ -286,6 +309,11 @@ function modelProp(key: Key): string {
     accessRequestSteps: "accessRequestStep", accessApprovalTokens: "accessApprovalToken",
     accessProvisionTasks: "accessProvisionTask", lineLinkCodes: "lineLinkCode",
     accessFormTemplates: "accessFormTemplate", accessFormFieldPlacements: "accessFormFieldPlacement",
+    requestStreams: "requestStream", kpiMetrics: "kpiMetric", kpiMetricInputs: "kpiMetricInput",
+    kpiEntries: "kpiEntry", kpiPeriodNotes: "kpiPeriodNote", kpiPeriodLocks: "kpiPeriodLock",
+    kpiFormTemplates: "kpiFormTemplate", kpiFormFieldPlacements: "kpiFormFieldPlacement",
+    kpiPrintArchives: "kpiPrintArchive", orgHolidays: "orgHoliday",
+    systemIncidents: "systemIncident", designRequests: "designRequest", designRequestPauses: "designRequestPause",
   };
   return map[key];
 }

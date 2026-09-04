@@ -41,6 +41,7 @@ export const EXPECTED_BACKUP_TABLE_KEYS = [
   "accessProvisionTasks", "lineLinkCodes", "accessFormTemplates", "accessFormFieldPlacements",
   "requestStreams", "kpiMetrics", "kpiMetricInputs", "kpiEntries", "kpiPeriodNotes", "kpiPeriodLocks",
   "kpiFormTemplates", "kpiFormFieldPlacements", "kpiPrintArchives", "systemIncidents", "orgHolidays",
+  "designRequests", "designRequestPauses",
 ] as const;
 
 // Backups issue ~24 sequential queries. The pooled DATABASE_URL (pgbouncer
@@ -147,6 +148,8 @@ async function collectAllTables() {
   const kpiPrintArchives = await backupPrisma.kpiPrintArchive.findMany();
   const systemIncidents = await backupPrisma.systemIncident.findMany();
   const orgHolidays = await backupPrisma.orgHoliday.findMany();
+  const designRequests = await backupPrisma.designRequest.findMany();
+  const designRequestPauses = await backupPrisma.designRequestPause.findMany();
 
   return {
     sites, vendors, assetCategories, notifyLogs, appSettings, ticketFields, rolePermissions, budgetCategories,
@@ -165,6 +168,7 @@ async function collectAllTables() {
     accessFormTemplates, accessFormFieldPlacements,
     requestStreams, kpiMetrics, kpiMetricInputs, kpiEntries, kpiPeriodNotes, kpiPeriodLocks,
     kpiFormTemplates, kpiFormFieldPlacements, kpiPrintArchives, systemIncidents, orgHolidays,
+    designRequests, designRequestPauses,
   };
 }
 
