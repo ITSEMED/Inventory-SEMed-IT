@@ -1,0 +1,151 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { prisma } from "@/lib/prisma";
+import { postDiscord } from "@/lib/notify";
+import { Prisma } from "@prisma/client";
+import { generateTrackToken } from "@/lib/track-token-server";
+import { getTicketConfig } from "@/lib/ticket-config";
+import { parseDateInput } from "@/lib/utils";
+
+export const runtime = "nodejs";
+
+interface DesignRequestBody {
+  requesterName?: string;
+  requesterPhone?: string;
+  departmentId?: number;
+  workType?: string;
+  title?: string;
+  description?: string;
+  sizeSpec?: string;
+  quantity?: number;
+  channel?: string;
+  requestedDueDate?: string;
+  attachments?: string[];
+  website?: string; // honeypot
+}
+
+/** ดู clientIp() ใน api/design-request/upload/route.ts — เหตุผลเดียวกัน (x-real-ip ก่อน แล้ว fallback
+ *  ไปตัวขวาสุดของ x-forwarded-for ที่ผู้เรียกปลอมเองไม่ได้) */
+function getClientIp(request: NextRequest): string {
+  const real = request.headers.get("x-real-ip");
+  if (real) return real.trim();
+  const forwarded = request.headers.get("x-forwarded-for");
+  if (forwarded) {
+    const parts = forwarded.split(",").map((s) => s.trim()).filter(Boolean);
+    if (parts.length > 0) return parts[parts.length - 1];
+  }
+  return "unknown";
+}
+
+/** prefix ของวันนี้: DG-YYYYMMDD- (เดินคนละสายกับ RepairRequest.requestNo — ตาราง/ลำดับคนละชุด) */
+function dailyPrefix(now = new Date()): string {
+  const dateStr = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, "0")}${String(now.getDate()).padStart(2, "0")}`;
+  return `DG-${dateStr}-`;
+}
+async function nextSeq(prefix: string): Promise<number> {
+  const last = await prisma.designRequest.findFirst({
+    where: { requestNo: { startsWith: prefix } },
+    orderBy: { requestNo: "desc" },
+    select: { requestNo: true },
+  });
+  const n = last ? parseInt(last.requestNo.slice(prefix.length), 10) : 0;
+  return (Number.isFinite(n) ? n : 0) + 1;
+}
+
+export async function POST(request: NextRequest) {
+  let body: DesignRequestBody;
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ success: false, error: "ข้อมูลที่ส่งมาไม่ถูกต้อง" }, { status: 400 });
+  }
+
+  // Honeypot: silently "succeed" without writing to DB
+  if (body.website && body.website.trim() !== "") {
+    return NextResponse.json({ success: true, requestNo: "FAKE-000" });
+  }
+
+  const ip = getClientIp(request);
+
+  try {
+    // Rate limit: 5 ใบ/10 นาทีต่อ IP — ตัวนับแยกตารางของตัวเอง (design_requests) จึงไม่ปนกับ
+    // ตัวนับของ report-issue (repair_requests) อยู่แล้วโดยธรรมชาติ ไม่ต้องแยก stream เหมือนที่นั่น
+    const recentCount = await prisma.designRequest.count({
+      where: { ipAddress: ip, createdAt: { gte: new Date(Date.now() - 10 * 60 * 1000) } },
+    });
+    if (recentCount >= 5) {
+      return NextResponse.json({ success: false, error: "ส่งคำร้องบ่อยเกินไป กรุณาลองใหม่ภายหลัง" }, { status: 429 });
+    }
+
+    const errors: string[] = [];
+    if (!body.requesterName || !body.requesterName.trim()) errors.push("กรุณากรอกชื่อ-นามสกุลผู้ขอ");
+    if (!body.workType || !body.workType.trim()) errors.push("กรุณาเลือกลักษณะงาน");
+    if (!body.title || !body.title.trim()) errors.push("กรุณากรอกชื่องาน");
+    if (!body.description || !body.description.trim()) errors.push("กรุณากรอกรายละเอียดงาน");
+    const requestedDueDate = parseDateInput(body.requestedDueDate);
+    if (!requestedDueDate) errors.push("กรุณาระบุวันที่ต้องการใช้งาน");
+    if (errors.length > 0) {
+      return NextResponse.json({ success: false, error: errors.join(", ") }, { status: 400 });
+    }
+
+    // เก็บเฉพาะ path ที่อยู่ใน design/ (กันยัด path มั่ว — คนละ prefix กับ tickets/ ของ report-issue โดยตั้งใจ)
+    const MAX_FILES = 5;
+    const attachments = Array.isArray(body.attachments)
+      ? body.attachments.filter((p) => typeof p === "string" && p.startsWith("design/")).slice(0, MAX_FILES)
+      : [];
+
+    const quantity = typeof body.quantity === "number" && Number.isFinite(body.quantity) && body.quantity > 0 ? Math.round(body.quantity) : null;
+
+    const data: Omit<Prisma.DesignRequestCreateInput, "requestNo"> = {
+      requesterName: body.requesterName!.trim(),
+      requesterPhone: body.requesterPhone?.trim() || null,
+      workType: body.workType!.trim(),
+      title: body.title!.trim(),
+      description: body.description!.trim(),
+      sizeSpec: body.sizeSpec?.trim() || null,
+      quantity,
+      channel: body.channel?.trim() || null,
+      requestedDueDate: requestedDueDate!,
+      attachments,
+      ipAddress: ip,
+      ...(body.departmentId ? { department: { connect: { id: body.departmentId } } } : {}),
+    };
+
+    // ออกเลขลำดับรายวัน + รหัสติดตาม พร้อม retry กันชนตอน race (unique constraint P2002)
+    const prefix = dailyPrefix();
+    let requestNo = "";
+    let trackToken = "";
+    let created = false;
+    for (let attempt = 0; attempt < 6 && !created; attempt++) {
+      const seq = await nextSeq(prefix);
+      requestNo = `${prefix}${String(seq).padStart(4, "0")}`;
+      trackToken = generateTrackToken();
+      try {
+        await prisma.designRequest.create({ data: { ...data, requestNo, trackToken } });
+        created = true;
+      } catch (e) {
+        if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") continue; // ชน → คำนวณใหม่
+        throw e;
+      }
+    }
+    if (!created) {
+      return NextResponse.json({ success: false, error: "ออกเลขคำร้องไม่สำเร็จ กรุณาลองใหม่" }, { status: 503 });
+    }
+
+    // แจ้งเตือน Discord — ใช้สวิตช์ discordEnabled เดียวกับ report-issue (ตั้งไว้ที่หน้าเดียวกัน
+    // /settings/ticket-system) จงใจไม่ใส่ trackToken เหตุผลเดียวกับ report-issue/route.ts
+    const cfg = await getTicketConfig();
+    if (cfg.discordEnabled) {
+      postDiscord({
+        content: `🎨 **งานสั่งทำกราฟิกใหม่** ${requestNo}\n👤 ${body.requesterName}${body.requesterPhone ? ` · ☎️ ${body.requesterPhone}` : ""}\n🏷️ ${body.workType} · 📌 ${body.title}\n📅 ต้องการภายใน ${body.requestedDueDate ?? "-"}`,
+      }).catch(() => {});
+    }
+
+    return NextResponse.json({ success: true, requestNo, trackToken });
+  } catch (e) {
+    console.error("design-request submission failed", e);
+    return NextResponse.json(
+      { success: false, error: "เกิดข้อผิดพลาดในการบันทึกข้อมูล กรุณาลองใหม่อีกครั้ง" },
+      { status: 500 }
+    );
+  }
+}

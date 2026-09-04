@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Wrench, ShoppingCart, Laptop, ShieldCheck, ChevronRight, Search, KeyRound, type LucideIcon } from "lucide-react";
+import { Wrench, ShoppingCart, Laptop, ShieldCheck, ChevronRight, Search, KeyRound, Palette, type LucideIcon } from "lucide-react";
 import { PublicShell } from "@/components/public/public-shell";
 import { PublicFooter } from "@/components/public/public-footer";
 import { CombinedTrackLookup } from "./combined-track-lookup";
@@ -23,6 +23,7 @@ const SERVICES: { href: string; icon: LucideIcon; title: string; desc: string; a
   { href: "/procurement-request", icon: ShoppingCart, title: "ขอเบิกอุปกรณ์", desc: "ขอเบิกของสิ้นเปลืองหรืออุปกรณ์ IT ใหม่", accent: "violet" },
   { href: "/loan-request", icon: Laptop, title: "ขอยืมอุปกรณ์", desc: "ยืมโน้ตบุ๊ก แท็บเล็ต หรืออุปกรณ์สำรองชั่วคราว", accent: "emerald" },
   { href: "/access-request", icon: KeyRound, title: "ขอสิทธิ์ใช้งานระบบ", desc: "ขอสิทธิ์เข้าใช้งานระบบสารสนเทศ/แอปพลิเคชัน (FM-IT-01)", accent: "sky" },
+  { href: "/design-request", icon: Palette, title: "แจ้งงานสั่งทำกราฟิก", desc: "ป้ายไวนิล อินโฟกราฟิก สื่อประชาสัมพันธ์ และสิ่งพิมพ์อื่นๆ", accent: "violet" },
 ];
 
 const ACCENT: Record<string, string> = {

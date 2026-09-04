@@ -1816,6 +1816,57 @@ category `kb_alert`, **ไม่ตั้ง `adminDefault`**) — ตรวจ�
 
 ---
 
+## Handoff 2569-09-04 (ต่อ 7) — เฟส 3 ข้อ 3+4 เสร็จ: เทสต์กลไกหยุดนาฬิกา + ฟอร์มสาธารณะ `/design-request`
+
+> ต่อจากหัวข้อ "ต่อ 6" ด้านบน — commit + push แล้วบน `main` (2 commit: `c83ad9aa` เทสต์, ตามด้วยฟอร์ม
+> สาธารณะ) `npx tsc --noEmit` สะอาด `npm test` 1024/1024 - 5 = baseline เดิมไม่เพิ่ม (1019 ผ่าน)
+
+**ข้อ 3 — เทสต์กลไกหยุดนาฬิกา**: แยกตรรกะล้วนออกจาก `design-requests.ts` ไปที่ไฟล์ใหม่
+`src/lib/actions/design-requests.pure.ts` (`intervalsOverlap`/`findOverlappingPause`/
+`validatePauseWindow`/`isTerminalDesignStatus`/`assessGenericStatusChange`/`assessStartPause`) แล้วให้
+`design-requests.ts` เรียกใช้แทนตรรกะที่เขียนซ้ำในตัว — เทสต์ 19 เคสใน
+`design-requests.pure.test.ts` ครอบคลุมเคสขอบตามแผน (คาบเกี่ยว/ไม่คาบเกี่ยวของ interval ที่ยังเปิดอยู่,
+กติกาแก้ย้อนหลัง, ทุกทางเปลี่ยนสถานะที่อนุญาต/ไม่อนุญาต) **ยังไม่มีเทสต์แบบ integration ที่แตะ DB จริง**
+(ไม่ใช่แพทเทิร์นของโปรเจกต์นี้ — ดู `repair-requests.test.ts` ที่ทดสอบเฉพาะ `.pure.ts` เหมือนกัน)
+
+**ข้อ 4 — ฟอร์มสาธารณะ + API route**:
+- `src/app/design-request/{page,design-request-form}.tsx` — หน้าใหม่ ไม่ใช้ `TicketField` แบบ
+  RepairRequest (DesignRequest ไม่มีตารางฟิลด์ตั้งค่าได้) ฟิลด์ตายตัว: ชื่อผู้ขอ (Combobox ดึงแผนก
+  อัตโนมัติเหมือน report-issue) / เบอร์โทร / แผนก / ลักษณะงาน (dropdown ตายตัว) / ชื่องาน / รายละเอียด /
+  ขนาด-สเปค / จำนวน / ช่องทางที่ใช้ / วันที่ต้องการใช้งาน (`min=วันนี้`) / แนบไฟล์อ้างอิงสูงสุด 5 รูป
+- `src/lib/design/work-types.ts` (ใหม่) — `DESIGN_WORK_TYPES` ค่าคงที่ 8 ตัวเลือก **แยกไฟล์จาก
+  `api/design-request/route.ts` โดยตั้งใจ** — ตอนแรกประกาศไว้ใน route.ts แล้วให้ client form import ตรง
+  ทำให้ `client-boundary.test.ts` แดง (route.ts import โมดูล Node ผ่าน prisma/track-token-server ที่จะ
+  ถูกดึงลง client bundle ไปด้วย) — ย้ายมาไฟล์เปล่าที่ไม่ import อะไรเลยแทน
+- `src/app/api/design-request/route.ts` — เลขที่ใบรูปแบบ `DG-YYYYMMDD-NNNN` (คนละสาย/คนละตารางกับ
+  `RepairRequest.requestNo` โดยธรรมชาติ ไม่ต้องแยก stream เหมือน report-issue) rate limit 5 ใบ/10 นาที
+  ต่อ IP (นับจาก `design_requests` เอง แยกจาก `repair_requests` โดยธรรมชาติ) แจ้งเตือน Discord ใช้สวิตช์
+  `discordEnabled` ตัวเดียวกับ report-issue (ตั้งที่ `/settings/ticket-system`)
+- `src/app/api/design-request/upload/route.ts` — เขียนลง prefix **`design/`** (ไม่ใช่ `tickets/`) บีบภาพ
+  ใหญ่กว่า report-issue เล็กน้อย (1600px/q75 แทน 1200px/q70 — ภาพอ้างอิงงานกราฟิกต้องการรายละเอียดกว่า
+  ภาพถ่ายจุดเสีย) ตัวนับ rate-limit แยก entity (`design_upload`) จาก `ticket_upload` โดยสิ้นเชิง
+- **การ์ดใน `/service`** — เพิ่ม `{ href: "/design-request", ... }` ในหน้าฮับบริการสาธารณะ (จุดเดียวกับที่
+  report-issue/loan-request/procurement-request/access-request ลิงก์อยู่)
+- **`nav-coverage.test.ts`** — เพิ่ม `design-request` เข้า regex `OFF_MENU_OK` เดิมของฟอร์มสาธารณะ (หน้า
+  พวกนี้เข้าจาก `/service` ซึ่งไม่ใช่ไฟล์ที่ `NAV_SOURCES` สแกน — ตามแพทเทิร์นเดิมของ 4 ฟอร์มที่มีอยู่แล้ว
+  ไม่ใช่ข้อยกเว้นใหม่)
+
+**ยังไม่ได้ทำ**:
+- **`design:write` ยังทดสอบ end-to-end จริงไม่ได้** — ฟอร์มสร้างคำร้องได้แล้ว แต่ยังไม่มีกระดาน `/design`
+  (ข้อ 5) ให้เจ้าหน้าที่กราฟิกกดรับ/หยุด/ส่งงานจริงผ่าน UI เลย ต้องทดสอบผ่านการเรียก action ตรงๆ ไปก่อน
+- **ยังไม่ได้ทดสอบฟอร์มบนเบราว์เซอร์จริงสักครั้ง** — เขียนตามแพทเทิร์นของ `report-form.tsx` เป๊ะ (โครง
+  เดียวกัน แค่ฟิลด์ไม่ dynamic) แต่ไม่มี dev session ว่างให้เปิดทดสอบระหว่างเขียนรอบนี้
+- ข้อ 5 (กระดาน `/design`), ข้อ 6 (จุดเชื่อม track/trash/searchAll/sidebar/backup.ts/health), เฟส 3b
+  (สูตร G1/G3 + `lib/design/pause.ts` ที่ยังไม่มี) — ตามลำดับเดิม
+
+**ไฟล์ที่แก้/เพิ่มรอบนี้**: `src/lib/actions/design-requests.ts` (แก้ไข refactor), `src/lib/actions/
+design-requests.pure.ts` (ใหม่), `src/lib/actions/design-requests.pure.test.ts` (ใหม่), `src/app/
+design-request/{page,design-request-form}.tsx` (ใหม่), `src/app/api/design-request/route.ts` (ใหม่),
+`src/app/api/design-request/upload/route.ts` (ใหม่), `src/lib/design/work-types.ts` (ใหม่), `src/app/
+service/page.tsx`, `src/lib/nav-coverage.test.ts`
+
+---
+
 ## Tech Stack
 
 | Layer | Tool | หมายเหตุ |
