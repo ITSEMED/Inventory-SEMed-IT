@@ -1558,6 +1558,77 @@ hardcode "15 นาที" ตรงๆ (กันหลุด sync กันอ
 
 ---
 
+## Handoff 2569-09-04 (ต่อ) — เฟส 2: กลไกรับงาน HIS/CRM (intake + rate-limit + guard) เสร็จแล้ว — ยัง**ไม่เปิดใช้**
+
+> ต่อจากหัวข้อด้านบน (เฟส 1+1b) — ทำตามแผน `C:\Users\IT\.claude\plans\kpi-it-peaceful-duckling.md`
+> หัวข้อ "เฟส 2" ยังไม่ commit ตอนเขียนบรรทัดนี้ (20 ไฟล์ ตรงกับที่ตั้งใจแก้เป๊ะ — `git status` ตรวจแล้ว)
+> `npx tsc --noEmit` สะอาด · `npm test` 994/999 ผ่าน (5 fail เดิม เหมือนเดิมทุกตัว ไม่เพิ่ม) —
+> **ยังไม่ได้ทดสอบบนเบราว์เซอร์จริงเลยสักจุด** (ไม่มี dev session ว่างให้ทดสอบตอนทำ)
+
+**สิ่งที่ทำเสร็จ**:
+
+1. **ฟอร์มสาธารณะ `/report-issue` รับ `?stream=<code>`** — เลือก stream ที่ active จริงเท่านั้น
+   fallback เป็น `it_support` เสมอถ้าไม่ส่ง/ไม่ตรง/ปิดอยู่ (`page.tsx`) มี dropdown เลือกเองก็ต่อเมื่อมี
+   stream active มากกว่า 1 ตัว (`report-form.tsx` — เปลี่ยนแล้ว `window.location.href` ทั้งหน้าใหม่ ไม่ใช่
+   swap state เพราะ fields/SLA ผูกกับ stream คนละชุด) ฟิลด์ของฟอร์มดึงจาก `TicketField` ที่
+   `streamCode=null` (ใช้ร่วมทุก stream) หรือของ stream นั้นตรงๆ — **ยังไม่มีใครไปตั้ง `streamCode`
+   ให้ฟิลด์ไหนเลย** (คอลัมน์มีตั้งแต่เฟส 1 แต่หน้า `/settings/ticket-form` ยังไม่มี UI ให้เลือก — ถ้าจะให้
+   HIS/CRM มีฟอร์มคนละแบบจาก IT ต้องทำ UI ตรงนี้เพิ่มก่อน ไม่งั้นทุก stream ใช้ฟิลด์ชุดเดียวกันหมด)
+2. **`api/report-issue/route.ts`** — หา stream จาก `streamCode` ที่ส่งมา (`getRequestStreamByCode`)
+   `rate limit` (5 ใบ/10 นาที) แยกนับต่อ `streamId` แล้ว (§F ในแผน — HIS ถูกยิงถล่มจะไม่บล็อกไม่ให้แจ้ง
+   ซ่อม IT ด่วน) เลขที่ใบ (`requestNo`) เดินแยก prefix ตาม `stream.prefix` (RQ/HIS/CRM คนละชุด ไม่ชนกัน)
+   validation ฝั่ง server เปลี่ยนจาก hardcode 5 ฟิลด์ → อ่าน `TicketField.required` จริงของ stream นั้น
+   (เพิ่ม `departmentId` เข้าไปด้วยเพราะ client เช็คอยู่แล้วแต่ server ไม่เคยเช็ค — ปิดช่องโหว่เดิม)
+3. **`api/report-issue/upload/route.ts`** — ตัวนับ rate-limit (15 ครั้ง/10 นาที) แยกต่อ `ip:streamCode`
+   เช่นกัน (ส่ง `streamCode` มาใน FormData จาก client แล้ว ไม่ validate ว่ามีจริง เพราะแค่ใช้แยกตัวนับ)
+4. **บอร์ด `/repairs/requests`** — `Row` มี `streamCode`/`streamName` แล้ว (`row-mapper.ts` ต้องมี
+   `stream: { select }` ใน query ทุกจุดที่เรียก `toRow()` — แก้ครบ 3 caller: `page.tsx`,
+   `[requestId]/page.tsx`, `dispatch/page.tsx`) มีชิปกรอง stream ใน `BoardFilters` **โผล่เฉพาะตอนบอร์ด
+   มีมากกว่า 1 stream ปนกันจริง** (คำนวณจากข้อมูลบนบอร์ดเอง ไม่ต้อง query เพิ่ม) ไม่มีตัวกรองเริ่มต้นเป็น
+   ของใครคนใดคนหนึ่ง — ทุกคนเห็นทุกใบเท่ากันเสมอตามที่ตกลงในแผน (§ "ค่าเริ่มต้นเป็นตัวกรอง ไม่ใช่สิทธิ์"
+   — **ยังไม่ได้ทำส่วน "ค่าเริ่มต้นกรองเฉพาะของตัวเอง" ตาม defaultAssigneeEmail** ที่แผนพูดถึง เพราะ
+   Row ไม่มีข้อมูลนั้น ถ้าจะทำต้องส่ง stream list พร้อม defaultAssigneeEmail ลงมาจาก page.tsx เพิ่ม)
+5. **Action guard กันคำร้อง non-IT หลุดเข้า flow เฉพาะของ IT** (`repair-requests.ts`/`incidents.ts`) —
+   `convertRequestToTicket` reject ถ้า `req.streamId !== IT_SUPPORT_STREAM_ID` (ใบซ่อมมีความหมายเฉพาะ
+   อุปกรณ์ IT), `updateRequestStatus`/`bulkUpdateRequestStatus` reject สถานะ `waiting_parts` สำหรับคำร้อง
+   non-IT, `escalateRequestToIncident` reject เช่นกัน (กัน M3 ของ IT ปนงาน HIS/CRM) —
+   `convertRequestAndIssueParts` เรียก `convertRequestToTicket` อยู่แล้วจึงโดน guard ไปด้วยอัตโนมัติ
+6. **จุดที่ M2/alert/dashboard ต้องกรองเฉพาะ IT support ไม่ให้ปนกับ HIS/CRM** (§B/§G ในแผน) — เพิ่ม
+   ค่าคงที่ `IT_SUPPORT_STREAM_ID = 1` ใน `stream-config.ts` (ผูกกับ seed id ตายตัวจากเฟส 1) ใช้กรองใน:
+   `lib/alerts.ts` (`pendingRequests` — กองงาน IT ต้องไม่ปนคำร้อง HIS/CRM), `actions/alerts.ts`
+   (`getAlertPulse` — จุดแดง sidebar/`/today`), `dashboard/page.tsx` (การ์ด "แจ้งซ่อมทั้งหมด/เสร็จแล้ว"),
+   `repairs/requests/history/page.tsx` (ทั้งหน้า — `avgRating` ที่นี่คือ "ความพึงพอใจของ IT" โดยนิยาม
+   กรองทั้ง query แทนที่จะแยกค่าเฉลี่ยหลาย stream ในหน้าเดียว — ง่ายกว่าและตรงกับที่ใช้งานจริงตอนนี้ที่
+   ยังมีแค่ it_support), `reports/repair-requests/page.tsx` (รายงาน ISO ของ IT)
+7. **`api/track/[token]/rate/route.ts`** — เช็ค `stream.collectRating` ก่อนรับคะแนน (stream ที่ปิดไว้จะ
+   ปฏิเสธ 400 แทนที่จะรับคะแนนเงียบๆ ที่ไม่มีใครดู)
+
+**ยังไม่ได้ทำ (เทียบกับรายการเต็มในแผนหัวข้อ "เฟส 2")**:
+- **`/settings/ticket-form` ยังไม่มี UI เลือก `streamCode` ต่อฟิลด์** — ทุก stream ใช้ฟิลด์ชุดเดียวกัน
+  ทั้งหมดตอนนี้ (fallback `streamCode=null`) ถ้าจะให้ HIS/CRM มีฟอร์มคนละแบบต้องทำ UI นี้ก่อน
+- **`lookups.ts` `searchAll`** — ยังไม่ใส่ป้าย stream ในผลค้นหา (แผนบอกว่าไม่งั้นช่าง IT เจอ noise ของ
+  HIS ปนในผลค้นหา — ยังไม่กระทบอะไรตอนนี้เพราะมีแค่ it_support stream เดียวที่มีข้อมูลจริง)
+- **`requests/page.tsx` `retentionDays`** — ยังเป็นค่าเดียวทั้งระบบ (หนี้ที่แผนยอมรับไว้แล้ว ไม่ใช่
+  ของที่ลืม — งาน HIS ค้างเกิน retentionDays จะหายจากกระดานหลักถ้าเปิดใช้จริง)
+- **`requests/[requestId]/print/page.tsx`** — หัวเอกสารยังเขียน "ใบรับแจ้งปัญหา IT" ตรงๆ ไม่ได้ดึงชื่อ
+  stream มาใส่ (ยังไม่กระทบเพราะมีแค่ it_support ที่ active)
+- **"ค่าเริ่มต้นกรองเฉพาะของตัวเอง" ของชิป stream บนบอร์ด** — ดูข้อ 4 ด้านบน ยังไม่ได้ทำ
+- **⚠️ ยังไม่ได้เปิด `active=true` ให้ his/crm ที่ `/settings/request-streams`** และไม่ควรเปิดจนกว่าจะ
+  ทดสอบ end-to-end บนเบราว์เซอร์จริงก่อน (ฟอร์ม → กระดาน → ปุ่มแปลงใบซ่อมถูกซ่อน+reject จริง → ยิงฟอร์ม
+  HIS 5 ใบรวดแล้วยังแจ้งซ่อม IT ได้จริง — เช็คลิสต์เต็มอยู่ในแผนหัวข้อ "การตรวจสอบ")
+- **เฟส 2b (สูตร P1), เฟส 3/3b (โมดูลกราฟิก), เฟส 4 (รายงานแยกรายคน)** — ยังไม่เริ่มเลย
+
+**ไฟล์ที่แก้รอบนี้** (20 ไฟล์ ทั้งหมดแก้ ไม่มีไฟล์ใหม่): `src/lib/stream-config.ts` (เพิ่ม
+`IT_SUPPORT_STREAM_ID`), `src/app/report-issue/{page,report-form}.tsx`,
+`src/app/api/report-issue/{route,upload/route}.ts`, `src/app/api/track/[token]/rate/route.ts`,
+`src/app/(main)/repairs/requests/{page,row-mapper,shared,board-filters,requests-inbox,
+list-logic.test}.tsx|ts`, `src/app/(main)/repairs/requests/[requestId]/page.tsx`,
+`src/app/(main)/repairs/dispatch/page.tsx`, `src/app/(main)/repairs/requests/history/page.tsx`,
+`src/app/(main)/reports/repair-requests/page.tsx`, `src/app/(main)/dashboard/page.tsx`,
+`src/lib/alerts.ts`, `src/lib/actions/{alerts,repair-requests,incidents}.ts`
+
+---
+
 ## Tech Stack
 
 | Layer | Tool | หมายเหตุ |
