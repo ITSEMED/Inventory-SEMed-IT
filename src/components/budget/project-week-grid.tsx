@@ -153,10 +153,19 @@ export function ProjectWeekGrid({
       // z-40 ไม่ใช่ z-50 โดยตั้งใจ — ต้องต่ำกว่า Dialog (z-50 เสมอ ดู dialog.tsx) แบบตายตัวด้วยกฎ
       // ไม่ใช่แค่ "ชนะเพราะ mount ทีหลัง" (เดิมใช้ z-50 เท่ากัน ใช้ได้เพราะ Dialog mount ทีหลังโดยบังเอิญ
       // — ถ้าสลับลำดับ mount เมื่อไหร่ปุ่มแก้ไข/ลบกิจกรรมในตารางนี้จะเปิด Dialog แล้วโดนตารางบังแทน)
-      full && "fixed inset-0 z-40 overflow-auto bg-background p-4",
+      //
+      // flex flex-col overflow-hidden (แทน overflow-auto เดิม): เดิม div นี้ scroll เองทั้งก้อน
+      // ในขณะที่ตารางอยู่ใน <div overflow-x-auto> อีกชั้นข้างล่าง — ตามสเปก CSS การตั้ง overflow-x
+      // เป็นค่าอื่นที่ไม่ใช่ visible บังคับ overflow-y ของ div นั้นเป็น "auto" ไปด้วยเสมอ ทำให้ div ลูก
+      // กลายเป็น scroll container ของตัวเอง thead ที่ sticky top-0 จึงอ้างอิงกับ div ลูก (ที่ไม่เคย
+      // scroll จริงเพราะไม่ได้จำกัดความสูงไว้) แทนที่จะอ้างอิงกับ div นอกที่ scroll จริง — หัวตารางเลย
+      // ไม่ปักหมุด เลื่อนหายไปพร้อมเนื้อหาทันทีที่ scroll ลง (ยืนยันด้วย repro ภายนอกแล้ว เจอบั๊กเดียวกัน
+      // ใน Gantt รวม /budget/projects/gantt — แก้พร้อมกันในคอมมิตนี้) แก้โดยให้ div overflow-x-auto
+      // ของตาราง (บรรทัดล่าง) เป็นตัว scroll จริงเองแทน (flex-1 min-h-0 overflow-y-auto)
+      full && "fixed inset-0 z-40 flex flex-col overflow-hidden bg-background p-4",
     )}>
       {flagged.length > 0 && (
-        <p className="flex items-start gap-2 rounded-lg border border-warm/40 bg-warm/10 px-3 py-2 text-xs text-warm">
+        <p className={cn("flex items-start gap-2 rounded-lg border border-warm/40 bg-warm/10 px-3 py-2 text-xs text-warm", full && "shrink-0")}>
           <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
           <span>
             มี <strong className="tabular-nums">{flagged.length}</strong> จาก {rows.length} กิจกรรมที่ชื่อเป็นสีส้ม —
@@ -165,13 +174,13 @@ export function ProjectWeekGrid({
         </p>
       )}
 
-      <p className="rounded-lg border border-border bg-muted/30 px-3 py-2 text-2xs leading-relaxed text-muted-foreground">
+      <p className={cn("rounded-lg border border-border bg-muted/30 px-3 py-2 text-2xs leading-relaxed text-muted-foreground", full && "shrink-0")}>
         แถบ <span className="font-semibold text-foreground">Plan</span> สร้างจากวันที่ Start / Target ของกิจกรรม —
         คลิกแก้ตรง ๆ ไม่ได้ ให้กดปุ่มแก้ไขของกิจกรรมนั้นแล้วแถบจะขยับตามให้เอง ·
         แถบ <span className="font-semibold text-foreground">Actual</span> คลิกที่ช่องเพื่อบันทึกผลจริงได้เลย
       </p>
 
-      <div className={cn("flex justify-end", full && "fixed right-4 top-4 z-40")}>
+      <div className={cn("flex justify-end", full && "shrink-0 fixed right-4 top-4 z-40")}>
         <button
           type="button"
           onClick={() => setFull((v) => !v)}
@@ -191,7 +200,7 @@ export function ProjectWeekGrid({
         </button>
       </div>
 
-      <div className="overflow-x-auto rounded-xl border border-border">
+      <div className={cn("overflow-x-auto rounded-xl border border-border", full && "min-h-0 flex-1 overflow-y-auto")}>
         {/* border-separate ไม่ใช่ border-collapse — เมื่อ collapse เส้นขอบเป็นของ "ตาราง" ไม่ใช่ของเซลล์
             คอลัมน์ชื่อที่ sticky จึงลอยทับโดยเส้นคั่นไม่ติดมาด้วย เห็นแถบสัปดาห์เลื่อนลอดใต้ชื่อกิจกรรม */}
         <table className="w-max border-separate border-spacing-0 text-2xs">
@@ -358,11 +367,11 @@ export function ProjectWeekGrid({
           </tfoot>
         </table>
       </div>
-      <p className="text-2xs text-muted-foreground">
+      <p className={cn("text-2xs text-muted-foreground", full && "shrink-0")}>
         แถวบน = แผนสะสมถึงสิ้นเดือนนั้น · แถวล่าง (สีเขียว) = ผลจริงสะสม — ทั้งคู่หารด้วยสัปดาห์ตามแผนรวมทั้งหมดชุดเดียวกัน
       </p>
 
-      <div className="flex flex-wrap items-center gap-3 text-2xs text-muted-foreground">
+      <div className={cn("flex flex-wrap items-center gap-3 text-2xs text-muted-foreground", full && "shrink-0")}>
         <Legend className="bg-primary" label="Plan (คำนวณจากวันที่)" />
         <Legend className="bg-primary/45" label="Actual (คลิกกรอก)" />
         <Legend className="bg-warm" label="Actual นอกช่วงแผน" />

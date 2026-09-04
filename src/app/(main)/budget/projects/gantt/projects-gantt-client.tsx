@@ -108,15 +108,26 @@ export function ProjectsGanttClient({ projects, yearCe, nowMs }: { projects: Gan
         />
       </div>
 
-      <Card className={cn("space-y-3 p-4", full && "fixed inset-0 z-40 overflow-auto rounded-none bg-background")}>
+      <Card className={cn("space-y-3 p-4", full && "fixed inset-0 z-40 flex flex-col overflow-hidden rounded-none bg-background")}>
         {/* z-40 ไม่ใช่ z-50 โดยตั้งใจ — เหตุผลเดียวกับ ProjectWeekGrid: ต้องต่ำกว่า Dialog (z-50)
             แบบตายตัวด้วยกฎ ไม่ใช่ชนะแค่เพราะ mount ทีหลัง
             bg-background: Card ใช้คลาส .surface ซึ่งโปร่งแสงตั้งใจ (การ์ดทั่วไปวางซ้อนพื้นหลังได้)
             แต่พอกลายเป็น fixed inset-0 เต็มจอ ความโปร่งนั้นทำให้เนื้อหาข้างหลัง (topbar/sidebar/
             การ์ดสรุป) แสดงทะลุปนกันยุ่งเหยิงมองไม่ออกว่าอันไหนคืออันไหน — ของเดิมไม่เคยใส่จุดนี้เลย
             (ProjectWeekGrid ใส่ไว้ตั้งแต่แรกจึงไม่เจอปัญหาเดียวกัน) ผู้ใช้แจ้งว่าตาราง "โชว์ได้ไม่สุด"
-            ตอนกดเต็มจอ — นี่คือสาเหตุจริง ไม่ใช่แค่ตารางกว้างเกิน */}
-        <div className="flex flex-wrap items-center justify-between gap-2">
+            ตอนกดเต็มจอ — นี่คือสาเหตุจริง ไม่ใช่แค่ตารางกว้างเกิน
+
+            flex flex-col overflow-hidden (แทน overflow-auto เดิม): บั๊กจริงรอบสอง — Card เดิม scroll
+            เองทั้งก้อน (overflow-auto) ในขณะที่ตารางอยู่ในลูก <div overflow-x-auto> อีกชั้น ตาม
+            สเปก CSS ถ้า overflow-x ไม่ใช่ visible เบราว์เซอร์จะบังคับ overflow-y ของ div นั้นเป็น
+            "auto" ไปด้วยเสมอ (แม้ไม่ได้ตั้งเอง) ทำให้ div ลูกกลายเป็น scroll container ของตัวเอง —
+            thead ที่ sticky top-0 จึงอ้างอิงกับ div ลูกนั้น (ซึ่งไม่เคย scroll จริงเพราะไม่ได้จำกัด
+            ความสูงไว้) แทนที่จะอ้างอิงกับ Card ที่ scroll จริง ผลคือหัวตารางไม่ปักหมุดเลย เลื่อนหายไป
+            พร้อมเนื้อหาทันทีที่ scroll ลง (ยืนยันด้วย repro ภายนอกแล้วว่า pattern นี้ทำให้ sticky ใช้
+            งานไม่ได้จริง) แก้โดยให้ div ลูก (บรรทัดล่าง) เป็นตัว scroll จริงเองแทน (flex-1 min-h-0
+            overflow-y-auto คู่กับ overflow-x-auto เดิม) ส่วน Card แค่ประกอบเป็นกรอบเต็มจอ (flex-col)
+            ไม่ scroll เอง — แถบหัว/ท้ายด้านนอกเลย shrink-0 ไม่ให้ยุบเมื่อพื้นที่ไม่พอ */}
+        <div className={cn("flex flex-wrap items-center justify-between gap-2", full && "shrink-0")}>
           <h3 className="text-sm font-semibold text-foreground">Gantt Chart — โครงการและกิจกรรม ปี {yearCe + 543}</h3>
           {projects.length > 0 && (
             <div className="flex flex-wrap items-center gap-2">
@@ -160,7 +171,7 @@ export function ProjectsGanttClient({ projects, yearCe, nowMs }: { projects: Gan
         {projects.length === 0 ? (
           <p className="py-10 text-center text-xs text-muted-foreground">ยังไม่มีโครงการในปีงบนี้</p>
         ) : (
-          <div className="overflow-x-auto rounded-xl border border-border scroll-fade-x-right">
+          <div className={cn("overflow-x-auto rounded-xl border border-border scroll-fade-x-right", full && "min-h-0 flex-1 overflow-y-auto")}>
             {/* scroll-fade-x-right: บอกใบ้ว่าเลื่อนขวาดูต่อได้ — เหลือไว้เป็นเซฟตี้เน็ตสำหรับจอแคบมาก
                 (มือถือ) เท่านั้น ปกติคอลัมน์ไทม์ไลน์ยืดเต็มพื้นที่ที่เหลือแล้วไม่ต้องเลื่อนอีกต่อไป
                 (เดิมตารางกว้างตายตัว 48 ช่อง × 14px ≈ 970px+ บังคับเลื่อนแนวนอนแทบทุกจอ ผู้ใช้แจ้งว่า
@@ -209,7 +220,7 @@ export function ProjectsGanttClient({ projects, yearCe, nowMs }: { projects: Gan
           </div>
         )}
 
-        <p className="text-2xs text-muted-foreground">
+        <p className={cn("text-2xs text-muted-foreground", full && "shrink-0")}>
           {perPage !== "all" && rows.length > perPage && (
             <span className="mr-2 inline-flex items-center gap-1.5 align-middle">
               {/* ขนาด/aria-label ตามมาตรฐานปุ่มเพจของ <Pagination> ใน data-table.tsx (h-7 min-w-7) —
