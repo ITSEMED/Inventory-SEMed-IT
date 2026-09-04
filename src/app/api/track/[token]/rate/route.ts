@@ -36,11 +36,16 @@ export async function POST(
   try {
     const existing = await prisma.repairRequest.findUnique({
       where: { trackToken: normalized },
-      include: { convertedTicket: true },
+      include: { convertedTicket: true, stream: { select: { collectRating: true } } },
     });
 
     if (!existing) {
       return NextResponse.json({ success: false, error: "ไม่พบคำร้องนี้" }, { status: 404 });
+    }
+
+    // stream บางประเภทปิดการเก็บคะแนนไว้ (ตั้งค่าที่ /settings/request-streams) — เคารพค่านั้น
+    if (existing.stream && !existing.stream.collectRating) {
+      return NextResponse.json({ success: false, error: "คำร้องประเภทนี้ไม่เปิดให้คะแนน" }, { status: 400 });
     }
 
     if (existing.rating != null) {

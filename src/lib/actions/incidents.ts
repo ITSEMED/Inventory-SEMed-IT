@@ -5,6 +5,7 @@ import type { IncidentCategory } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireCap } from "./_session";
 import { logAudit } from "./audit";
+import { IT_SUPPORT_STREAM_ID } from "@/lib/stream-config";
 
 type ActionResult = { success: boolean; error?: string; id?: number };
 
@@ -117,9 +118,12 @@ export async function escalateRequestToIncident(input: {
   try {
     const req = await prisma.repairRequest.findUnique({
       where: { id: input.requestId },
-      select: { id: true, requestNo: true, description: true, createdAt: true, respondedAt: true },
+      select: { id: true, requestNo: true, description: true, createdAt: true, respondedAt: true, streamId: true },
     });
     if (!req) return { success: false, error: "ไม่พบคำร้องนี้" };
+    // ทะเบียนเหตุขัดข้องนี้เป็นต้นทางของ KPI M3 ของฝ่าย IT support — คำร้อง HIS/CRM ที่ยกระดับเข้ามาจะ
+    // ทำให้ M3 ปนงานคนละประเภท (เฟส 2 ของแผน — ตอนนี้ทุกใบยังเป็น it_support หมด กันไว้ก่อนเปิด stream อื่น)
+    if (req.streamId !== IT_SUPPORT_STREAM_ID) return { success: false, error: "ยกระดับเป็นเหตุขัดข้องได้เฉพาะคำร้องของฝ่าย IT support เท่านั้น" };
 
     const existing = await prisma.systemIncident.findFirst({
       where: { repairRequestId: req.id, deletedAt: null },

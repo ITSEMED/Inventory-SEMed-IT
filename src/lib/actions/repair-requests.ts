@@ -10,6 +10,7 @@ import { issueStock } from "./stock";
 import { pickBulkTargets } from "./repair-requests.pure";
 import type { RequestPriority, RequestStatus } from "@prisma/client";
 import { STATUS_META } from "@/app/(main)/repairs/requests/shared";
+import { IT_SUPPORT_STREAM_ID } from "@/lib/stream-config";
 
 type ActionResult = { success: boolean; error?: string };
 
@@ -54,7 +55,12 @@ export async function getRequestDetail(id: number): Promise<{ success: true; com
 export async function updateRequestStatus(id: number, status: RequestStatusValue): Promise<ActionResult> {
   try {
     const op = await requireCap("repair:write");
-    const before = await prisma.repairRequest.findUnique({ where: { id }, select: { status: true, respondedAt: true } });
+    const before = await prisma.repairRequest.findUnique({ where: { id }, select: { status: true, respondedAt: true, streamId: true } });
+    // "รออะไหล่" มีความหมายเฉพาะงานที่ต้องสั่งของ (ใบซ่อม IT) — คำร้อง HIS/CRM ไม่มีทางเข้าสถานะนี้ได้
+    // (เฟส 2 ของแผน — ตอนนี้ทุกใบยังเป็น it_support หมด เช็คนี้เตรียมไว้ก่อนเปิด stream อื่นใช้งานจริง)
+    if (status === "waiting_parts" && before?.streamId !== IT_SUPPORT_STREAM_ID) {
+      return { success: false, error: "สถานะ \"รออะไหล่\" ใช้ได้เฉพาะคำร้องของฝ่าย IT support เท่านั้น" };
+    }
     // บันทึกเวลาปิดงานเพื่อ KPI (เวลาแก้เฉลี่ย/ปิดต่อเดือน) · reopen (ไปสถานะใดก็ตามที่ไม่ใช่ closed) → เคลียร์เสมอ
     // ⚠️ converted ไม่ปิดงานแล้ว — "ส่งซ่อมอยู่" คือกำลังทำ ไม่ใช่จบ คำร้องจะปิดตอนใบซ่อมคืนของ
     // เดิม waiting_parts ไม่เคลียร์ closedAt (คิดว่า "คงค่าเดิม") แต่ทำให้เปิดเคสที่ปิดแล้วกลับไป
@@ -112,6 +118,9 @@ export async function convertRequestToTicket(input: {
     const req = await prisma.repairRequest.findUnique({ where: { id: input.requestId } });
     if (!req) return { success: false, error: "ไม่พบคำร้อง" };
     if (req.convertedTicketId) return { success: false, error: "คำร้องนี้แปลงเป็นใบซ่อมแล้ว" };
+    // "ใบซ่อม" (RepairTicket) มีความหมายเฉพาะอุปกรณ์ IT — คำร้อง HIS/CRM ไม่มีอุปกรณ์ให้ส่งซ่อม
+    // (เฟส 2 ของแผน — เช็คนี้เตรียมไว้ก่อนเปิด stream อื่นใช้งานจริง ตอนนี้ทุกใบยังเป็น it_support หมด)
+    if (req.streamId !== IT_SUPPORT_STREAM_ID) return { success: false, error: "แปลงเป็นใบซ่อมได้เฉพาะคำร้องของฝ่าย IT support เท่านั้น" };
     const symptom = input.symptom?.trim() || [req.problemTypes.join(", "), req.description].filter(Boolean).join(" — ").slice(0, 500);
     const r = await openRepair({
       assetId: input.assetId, type: input.type ?? "repair",
@@ -241,9 +250,14 @@ export async function bulkUpdateRequestStatus(ids: number[], status: Exclude<Req
 
     const rows = await prisma.repairRequest.findMany({
       where: { id: { in: ids }, deletedAt: null },
-      select: { id: true, status: true, requestNo: true, respondedAt: true },
+      select: { id: true, status: true, requestNo: true, respondedAt: true, streamId: true },
     });
-    const targets = new Set(pickBulkTargets(rows, "status"));
+    let targets = new Set(pickBulkTargets(rows, "status"));
+    // เหมือนกับ updateRequestStatus เดี่ยว — "รออะไหล่" ใช้ได้เฉพาะคำร้อง IT support
+    if (status === "waiting_parts") {
+      const nonIt = new Set(rows.filter((r) => r.streamId !== IT_SUPPORT_STREAM_ID).map((r) => r.id));
+      targets = new Set([...targets].filter((id) => !nonIt.has(id)));
+    }
 
     // ตรรกะ closedAt ต้องตรงกับ updateRequestStatus เป๊ะ (ใช้คิด KPI เวลาปิดงาน) — เคลียร์เสมอเมื่อไม่ใช่ closed
     const closedAt = status === "closed" ? new Date() : null;
