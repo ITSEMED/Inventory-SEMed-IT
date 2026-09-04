@@ -248,7 +248,10 @@ export function PeopleDirectory({ kind, people, departments, jobTitles }: { kind
       else toast.error(r.error ?? "ลบไม่สำเร็จ");
     });
   };
-  const requestRemove = (m: Person) => { if (kind === "employee" && m.deviceCount > 0) setPending(m); else doDelete(m); };
+  // ถามยืนยันก่อนลบเสมอ ไม่ว่าจะถือครองอุปกรณ์อยู่หรือไม่ — เดิมกด "ลบ" ตอนไม่มีอุปกรณ์แล้วลบทันที
+  // ไม่มีป๊อปอัปเตือนเลย (เขียนเงื่อนไขไว้ให้ผ่านเฉพาะเคสมีอุปกรณ์เท่านั้น) กดพลาดแล้วกู้คืนจากถังขยะ
+  // ได้ก็จริง แต่ไม่ควรให้ปุ่มเดียวลบข้อมูลคนได้ทันทีโดยไม่ถามเลยสักครั้ง
+  const requestRemove = (m: Person) => setPending(m);
   // ปิดใช้งานพนักงาน (isActive → false) ต้องถามวันที่พ้นสภาพก่อนเสมอ — เปิด dialog ก่อนแล้วค่อย
   // startTransition ตอนกดยืนยัน (เปิด dialog จากใน transition ทำให้ปุ่มค้างเงียบๆ บน React 19)
   const toggleActive = (m: Person) => {
@@ -424,20 +427,31 @@ export function PeopleDirectory({ kind, people, departments, jobTitles }: { kind
       {/* ถามวันที่พ้นสภาพก่อนปิดใช้งาน (employee) */}
       {resignFor && <ResignDateDialog person={resignFor} onClose={() => setResignFor(null)} onConfirm={confirmResign} />}
 
-      {/* Delete-with-devices warning (employee) */}
+      {/* ยืนยันก่อนลบเสมอ (employee/user) — ข้อความเปลี่ยนตามว่าถือครองอุปกรณ์อยู่หรือไม่ */}
       {pending && (
         <div onClick={() => setPending(null)} className="fixed inset-0 z-[70] flex items-center justify-center bg-background/70 p-5 backdrop-blur-[3px]" style={{ animation: "fadeIn .18s ease" }}>
           <div onClick={(e) => e.stopPropagation()} className="w-[400px] max-w-full rounded-[20px] border border-destructive/30 bg-card p-[26px] shadow-2xl" style={{ animation: "popIn .22s cubic-bezier(.2,.8,.3,1)" }}>
             <div className="mb-4 flex h-[52px] w-[52px] items-center justify-center rounded-2xl border border-destructive/30 bg-destructive/10">
               <Ic d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" className="text-destructive" w={26} sw={1.8} />
             </div>
-            <h3 className="m-0 text-lg font-bold text-foreground">ยังถือครองอุปกรณ์อยู่</h3>
-            <p className="mt-2.5 text-[13px] leading-relaxed text-muted-foreground">
-              <b className="text-foreground">{pending.name}</b> ยังถือครอง <b className="text-destructive">{pending.deviceCount} อุปกรณ์</b> — ระบบจะคืนอุปกรณ์ทั้งหมดเข้าคลังอัตโนมัติก่อนลบ
-            </p>
+            {pending.deviceCount > 0 ? (
+              <>
+                <h3 className="m-0 text-lg font-bold text-foreground">ยังถือครองอุปกรณ์อยู่</h3>
+                <p className="mt-2.5 text-[13px] leading-relaxed text-muted-foreground">
+                  <b className="text-foreground">{pending.name}</b> ยังถือครอง <b className="text-destructive">{pending.deviceCount} อุปกรณ์</b> — ระบบจะคืนอุปกรณ์ทั้งหมดเข้าคลังอัตโนมัติก่อนลบ
+                </p>
+              </>
+            ) : (
+              <>
+                <h3 className="m-0 text-lg font-bold text-foreground">ยืนยันการลบ</h3>
+                <p className="mt-2.5 text-[13px] leading-relaxed text-muted-foreground">
+                  ต้องการลบ <b className="text-foreground">{pending.name}</b> ใช่ไหม — กู้คืนได้ภายหลังที่ถังขยะ (Settings &gt; ถังขยะ)
+                </p>
+              </>
+            )}
             <div className="mt-[22px] flex gap-2.5">
               <Button variant="outline" onClick={() => setPending(null)} className="flex-1">ยกเลิก</Button>
-              <Button variant="destructive" onClick={() => doDelete(pending)} className="flex-1">คืนอุปกรณ์แล้วลบ</Button>
+              <Button variant="destructive" onClick={() => doDelete(pending)} className="flex-1">{pending.deviceCount > 0 ? "คืนอุปกรณ์แล้วลบ" : "ลบ"}</Button>
             </div>
           </div>
         </div>
