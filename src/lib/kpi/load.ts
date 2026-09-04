@@ -90,7 +90,7 @@ type SourceData = {
   tickets: { createdAt: Date; priority: string; closedAt: Date | null; handedOffAt: Date | null; streamCode: string; respondedAt: Date | null }[];
   onboardings: { approvedAt: Date | null; completedAt: Date | null }[];
   incidents: { category: "network" | "server" | "cloud"; detectedAt: Date; actionStartedAt: Date | null }[];
-  projects: { completedAt: Date | null; departmentId: number | null }[];
+  projects: { completedAt: Date | null; departmentId: number | null; docStatus: "draft" | "submitted" | "reviewing" | "approved" }[];
   designRequests: DesignRequestInput[];
 };
 
@@ -124,8 +124,11 @@ async function loadSourceData(year: number): Promise<SourceData> {
     // Y1 นับตามปีปฏิทินที่ปิดจบจริง ไม่ใช่ปีงบ (fiscalYearBE) — กรองตรงที่ completedAt เท่านั้น
     // ไม่กรองด้วย fiscalYearBE เพราะโครงการที่เริ่มปีงบหนึ่งอาจปิดจบข้ามปีปฏิทินได้
     prisma.budgetProject.findMany({
-      where: { completedAt: { gte: from, lte: to } },
-      select: { completedAt: true, departmentId: true },
+      // deletedAt: null — โครงการที่ถูกลบเข้าถังขยะไปแล้วต้องไม่ถูกนับเป็นผลงาน KPI Y1 (พบตอน audit
+      // โมดูลนี้ 2569-09-05) · docStatus ดึงมาด้วยเพื่อกรองในสูตร (Y1 ต้องอนุมัติแล้วด้วยถึงนับ —
+      // ไม่ใช่แค่ status=done — กันตัวเลขที่ยื่น QMR นับโครงการที่ยังไม่เซ็นครบ)
+      where: { completedAt: { gte: from, lte: to }, deletedAt: null },
+      select: { completedAt: true, departmentId: true, docStatus: true },
     }),
     // G1/G3 นับจากวันที่ยืนยันส่ง (committedDueDate) / ส่งจริง (deliveredAt) / ที่ผู้ขอต้องการเบื้องต้น
     // (requestedDueDate สำหรับงานที่ยังไม่ยืนยัน) — ดึงแบบ OR ครอบทั้ง 3 แกนเวลา ไม่ใช้ createdAt
@@ -176,7 +179,7 @@ async function loadSourceData(year: number): Promise<SourceData> {
       detectedAt: i.detectedAt,
       actionStartedAt: i.actionStartedAt,
     })),
-    projects: projects.map((p) => ({ completedAt: p.completedAt, departmentId: p.departmentId })),
+    projects: projects.map((p) => ({ completedAt: p.completedAt, departmentId: p.departmentId, docStatus: p.docStatus })),
     designRequests: designRequests.map((d) => ({
       createdAt: d.createdAt,
       requestedDueDate: d.requestedDueDate,

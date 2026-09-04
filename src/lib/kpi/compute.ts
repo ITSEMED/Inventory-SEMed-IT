@@ -186,6 +186,10 @@ export type ProjectInput = {
   /** เวลาที่ปิดจบจริง (status='done') — null = ยังไม่ปิด ไม่นับ */
   completedAt: Date | null;
   departmentId: number | null;
+  /** สถานะเอกสาร — Y1 นับเฉพาะ "approved" เท่านั้น (ตกลงกับผู้ใช้ 2569-09-05: เสร็จงานอย่างเดียวไม่พอ
+   * ต้องเซ็นครบด้วยถึงจะอธิบายกับ QMR ได้ว่าเป็นผลงานจริง) ใช้ string ธรรมดาแทน BudgetDocStatus ของ
+   * Prisma เพื่อไม่ดึง @prisma/client เข้าไฟล์นี้ (ต้อง pure/เทสต์ได้โดยไม่มี DB) */
+  docStatus: "draft" | "submitted" | "reviewing" | "approved";
 };
 
 /** งานกราฟิก (DesignRequest) เท่าที่สูตร G1/G3 ต้องรู้ */
@@ -369,8 +373,11 @@ function computeIncidentResponse(input: AutoInput): AutoResult {
 }
 
 /**
- * Y1 — โครงการพัฒนาที่ปิดจบสำเร็จในปีปฏิทิน (ไม่ว่าจะใช้งบหรือไม่)
- * นับจาก BudgetProject.completedAt ที่ตกในงวด และ departmentId อยู่ในรายการแผนก IT ที่ตั้งไว้
+ * Y1 — โครงการพัฒนาที่ปิดจบสำเร็จ**และอนุมัติเอกสารครบแล้ว**ในปีปฏิทิน (ไม่ว่าจะใช้งบหรือไม่)
+ * นับจาก BudgetProject.completedAt ที่ตกในงวด, departmentId อยู่ในรายการแผนก IT ที่ตั้งไว้,
+ * และ docStatus === "approved" — ตกลงกับผู้ใช้ 2569-09-05: status=done เฉยๆ ไม่พอ เพราะกดสถานะ
+ * งานได้อิสระไม่มี guard ใดๆ แต่การนับเป็น KPI ที่ยื่น QMR ต้องอธิบายได้ว่าเป็นผลงานที่เซ็นรับรองแล้ว
+ * จริง ไม่ใช่แค่คนคีย์ dropdown เฉยๆ (ดูกฎ /health ใหม่ที่เตือน "เสร็จแล้วแต่เอกสารยังไม่เซ็น")
  * ไม่ตั้งค่าแผนก = คำนวณไม่ได้ ห้ามเดา (หลักเดียวกับ M1 ที่ห้ามเดาวันจากวันสร้างแถว)
  */
 function computeProjectCompletedCount(input: AutoInput): AutoResult {
@@ -383,7 +390,12 @@ function computeProjectCompletedCount(input: AutoInput): AutoResult {
     };
   }
   const rows = (input.projects ?? []).filter(
-    (p) => p.completedAt && p.departmentId != null && deptIds.includes(p.departmentId) && within(p.completedAt, input.range)
+    (p) =>
+      p.completedAt &&
+      p.departmentId != null &&
+      deptIds.includes(p.departmentId) &&
+      within(p.completedAt, input.range) &&
+      p.docStatus === "approved"
   );
   return { inputs: { approved: rows.length } };
 }

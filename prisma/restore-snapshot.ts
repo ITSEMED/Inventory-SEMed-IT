@@ -59,6 +59,11 @@ const INSERT_ORDER = [
   "requestStreams", "kpiMetrics", "kpiMetricInputs", "kpiEntries", "kpiPeriodNotes", "kpiPeriodLocks",
   "kpiFormTemplates", "kpiFormFieldPlacements", "kpiPrintArchives", "orgHolidays",
   "categoryCustomFields", "categoryFieldDefs", "employees", "appUsers", "budgetPlans", "budgetProjects",
+  // ตารางลูกของโครงการงบประมาณ — เดิมมีแค่ budgetProjects (ตัวแม่) ตัวลูกทั้ง 4 ไม่เคยอยู่ในนี้เลย
+  // (พบตอน audit โมดูลนี้ 2569-09-05) budgetProjectActivities ต้องมาก่อน budgetProjectWeeks เพราะ
+  // budget_project_weeks.activity_id อ้างถึง FK นี้ (NOT NULL) — issues/changeRequests ผูกกับ
+  // budgetProjects ตรง ไม่ต้องเรียงกับกันเอง
+  "budgetProjectActivities", "budgetProjectWeeks", "budgetProjectIssues", "budgetProjectChangeRequests",
   "assets", "assetComputerSpecs", "assetUpsDetails", "assetMobileDetails", "assetNetworkDetails", "assetPhoneDetails",
   "assetTvDetails", "assetPrinterDetails", "assetComponents", "assetMovements", "movementAttachments",
   "repairTickets", "repairComments", "repairAttachments", "upsBatteryReplacements", "upsBatteries", "printerTonerReplacements",
@@ -106,6 +111,10 @@ const MODELS: Record<Key, { delegate: any; table: string; hasSeq: boolean }> = {
   appUsers: { delegate: prisma.appUser, table: "app_users", hasSeq: true },
   budgetPlans: { delegate: prisma.budgetPlan, table: "budget_plans", hasSeq: true },
   budgetProjects: { delegate: prisma.budgetProject, table: "budget_projects", hasSeq: true },
+  budgetProjectActivities: { delegate: prisma.budgetProjectActivity, table: "budget_project_activities", hasSeq: true },
+  budgetProjectWeeks: { delegate: prisma.budgetProjectWeek, table: "budget_project_weeks", hasSeq: true },
+  budgetProjectIssues: { delegate: prisma.budgetProjectIssue, table: "budget_project_issues", hasSeq: true },
+  budgetProjectChangeRequests: { delegate: prisma.budgetProjectChangeRequest, table: "budget_project_change_requests", hasSeq: true },
   assets: { delegate: prisma.asset, table: "assets", hasSeq: true },
   assetComputerSpecs: { delegate: prisma.assetComputerSpec, table: "asset_computer_specs", hasSeq: false },
   assetUpsDetails: { delegate: prisma.assetUpsDetail, table: "asset_ups_details", hasSeq: false },
@@ -283,6 +292,8 @@ function modelProp(key: Key): string {
     budgetCategories: "budgetCategory", departments: "department", categoryCustomFields: "categoryCustomField",
     categoryFieldDefs: "categoryFieldDef", employees: "employee", appUsers: "appUser",
     budgetPlans: "budgetPlan", budgetProjects: "budgetProject",
+    budgetProjectActivities: "budgetProjectActivity", budgetProjectWeeks: "budgetProjectWeek",
+    budgetProjectIssues: "budgetProjectIssue", budgetProjectChangeRequests: "budgetProjectChangeRequest",
     assets: "asset", assetComputerSpecs: "assetComputerSpec", assetUpsDetails: "assetUpsDetail",
     assetMobileDetails: "assetMobileDetail", assetNetworkDetails: "assetNetworkDetail",
     assetPhoneDetails: "assetPhoneDetail", assetTvDetails: "assetTvDetail", assetPrinterDetails: "assetPrinterDetail",

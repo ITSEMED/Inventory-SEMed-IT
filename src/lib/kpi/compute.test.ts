@@ -595,10 +595,30 @@ test("Y1 นับเฉพาะโครงการของแผนกท�
       streamCodes: [],
       itDepartmentIds: [50],
       projects: [
-        { completedAt: th(2026, 3, 1), departmentId: 50 }, // ปิดในแผนก IT ปีนี้ — นับ
-        { completedAt: th(2026, 6, 1), departmentId: 99 }, // ปิดแต่คนละแผนก — ไม่นับ
-        { completedAt: th(2025, 12, 1), departmentId: 50 }, // ปิดปีก่อน — ไม่นับ
-        { completedAt: null, departmentId: 50 }, // ยังไม่ปิด — ไม่นับ
+        { completedAt: th(2026, 3, 1), departmentId: 50, docStatus: "approved" }, // ปิดในแผนก IT ปีนี้ + อนุมัติแล้ว — นับ
+        { completedAt: th(2026, 6, 1), departmentId: 99, docStatus: "approved" }, // ปิดแต่คนละแผนก — ไม่นับ
+        { completedAt: th(2025, 12, 1), departmentId: 50, docStatus: "approved" }, // ปิดปีก่อน — ไม่นับ
+        { completedAt: null, departmentId: 50, docStatus: "approved" }, // ยังไม่ปิด — ไม่นับ
+      ],
+    }),
+  });
+  assert.equal(r.inputs.approved, 1);
+});
+
+test("Y1 เสร็จงานแล้วแต่เอกสารยังไม่อนุมัติ (draft/reviewing) → ยังไม่นับ", () => {
+  const r = computePeriod({
+    metric: Y1,
+    period: YEAR_PERIOD,
+    stored: {},
+    now: th(2026, 12, 31, 23, 0),
+    auto: autoInput({
+      range: { from: th(2026, 1, 1), to: th(2026, 12, 31, 23, 59) },
+      streamCodes: [],
+      itDepartmentIds: [50],
+      projects: [
+        { completedAt: th(2026, 3, 1), departmentId: 50, docStatus: "draft" },
+        { completedAt: th(2026, 4, 1), departmentId: 50, docStatus: "reviewing" },
+        { completedAt: th(2026, 5, 1), departmentId: 50, docStatus: "approved" }, // ตัวเดียวที่นับ
       ],
     }),
   });
@@ -614,7 +634,7 @@ test("Y1 ไม่ตั้งค่าแผนก IT → unavailable ห้า
     auto: autoInput({
       streamCodes: [],
       itDepartmentIds: [],
-      projects: [{ completedAt: th(2026, 3, 1), departmentId: 50 }],
+      projects: [{ completedAt: th(2026, 3, 1), departmentId: 50, docStatus: "approved" }],
     }),
   });
   assert.equal(r.status, "unavailable");

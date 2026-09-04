@@ -16,7 +16,7 @@ export default async function BudgetProjectsGanttPage({ searchParams }: { search
 
   const [projects, op] = await Promise.all([
     prisma.budgetProject.findMany({
-      where: { fiscalYearBE: year },
+      where: { fiscalYearBE: year, deletedAt: null },
       orderBy: [{ startDate: "asc" }, { id: "asc" }],
       include: {
         activities: { orderBy: [{ sortOrder: "asc" }, { id: "asc" }], include: { weeks: { select: { slot: true } } } },

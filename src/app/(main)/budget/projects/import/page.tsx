@@ -12,14 +12,14 @@ export default async function BudgetProjectsImportPage({ searchParams }: { searc
 
   const [projects, existingActivities] = await Promise.all([
     prisma.budgetProject.findMany({
-      where: { fiscalYearBE: year },
+      where: { fiscalYearBE: year, deletedAt: null },
       orderBy: { name: "asc" },
       select: { id: true, name: true, docStatus: true },
     }),
     // ส่งไปให้พรีวิวฝั่ง client ตรวจซ้ำด้วยกฎเดียวกับ server — ไม่งั้นพรีวิวบอก "พร้อมนำเข้า"
     // แต่ server ข้ามแถวเพราะซ้ำ ผู้ใช้จะงงว่าทำไมตัวเลขไม่ตรงกัน
     prisma.budgetProjectActivity.findMany({
-      where: { project: { fiscalYearBE: year } },
+      where: { project: { fiscalYearBE: year, deletedAt: null } },
       select: { projectId: true, name: true },
     }),
   ]);

@@ -19,7 +19,7 @@ export default async function BudgetProjectDetailPage({ params }: { params: Prom
   if (!Number.isFinite(projectId)) notFound();
 
   const project = await prisma.budgetProject.findUnique({
-    where: { id: projectId },
+    where: { id: projectId, deletedAt: null },
     include: {
       department: { select: { name: true } },
       activities: {

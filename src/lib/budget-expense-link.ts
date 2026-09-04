@@ -17,7 +17,7 @@ import { prisma } from "@/lib/prisma";
  */
 export async function checkExpenseProjectLink(projectId: number, expenseFiscalYearBE: number): Promise<string | null> {
   const project = await prisma.budgetProject.findUnique({
-    where: { id: projectId },
+    where: { id: projectId, deletedAt: null },
     select: { name: true, fiscalYearBE: true },
   });
   if (!project) return "ไม่พบโครงการที่ระบุ";

@@ -6,6 +6,7 @@ import { requireCap, requireStaff } from "./_session";
 import { logAudit } from "./audit";
 import { parseDateInput } from "@/lib/utils";
 import { checkExpenseProjectLink } from "@/lib/budget-expense-link";
+import { isProjectLocked } from "@/lib/budget-project-flow";
 import type { BudgetCapex, BudgetDocStatus, ExpenseDocType, ExpenseStatus, PaymentChannel, BudgetProjectStatus, Prisma } from "@prisma/client";
 
 type ActionResult = { ok: boolean; error?: string };
@@ -276,8 +277,13 @@ export async function upsertBudgetProject(input: ProjectInput): Promise<ActionRe
     // เดียวกับ closedAt ใน updateRequestStatus (repair-requests.ts): "คงค่าเดิมไว้" ตอน reopen เคย
     // ทำให้เคสที่เปิดใหม่ยังถูกนับเป็นปิดแล้วอยู่ในรายงาน
     const existing = input.id
-      ? await prisma.budgetProject.findUnique({ where: { id: input.id }, select: { status: true, completedAt: true } })
+      ? await prisma.budgetProject.findUnique({ where: { id: input.id }, select: { status: true, completedAt: true, docStatus: true, deletedAt: true } })
       : null;
+    if (existing?.deletedAt) return { ok: false, error: "โครงการนี้ถูกลบไปแล้ว — กู้คืนจากถังขยะก่อนแก้ไข" };
+    // หัวโครงการ (ชื่อ/งบ/วันที่/สถานะ/PIC) ต้องล็อกเหมือนกิจกรรม/ผลงานรายสัปดาห์เมื่ออนุมัติแล้ว —
+    // เดิมช่องนี้ไม่เช็คเลย ทำให้ budget:write ธรรมดายังแก้/ลบโครงการที่อนุมัติแล้วได้ ทั้งที่กิจกรรม
+    // ถูกล็อกไว้แล้ว (assertProjectEditable ใน budget-projects.ts) — ต้องยื่นคำขอแก้ไขก่อนเหมือนกัน
+    if (existing && isProjectLocked(existing.docStatus)) await requireCap("budget:approve");
     const completedAt =
       input.status === "done" ? (existing?.status === "done" ? existing.completedAt : new Date()) : null;
 
@@ -311,9 +317,17 @@ export async function upsertBudgetProject(input: ProjectInput): Promise<ActionRe
 export async function deleteBudgetProject(id: number): Promise<ActionResult> {
   try {
     const op = await requireCap("budget:write");
-    const existing = await prisma.budgetProject.findUnique({ where: { id }, select: { name: true } });
-    await prisma.budgetProject.delete({ where: { id } });
-    await logAudit({ entity: "budget_project", entityId: id, action: "delete", byEmail: op.email, summary: `ลบโครงการ "${existing?.name ?? id}"` });
+    const existing = await prisma.budgetProject.findUnique({ where: { id }, select: { name: true, docStatus: true, deletedAt: true } });
+    if (!existing || existing.deletedAt) return { ok: false, error: "ไม่พบโครงการนี้" };
+    // อนุมัติแล้ว = ลบไม่ได้เลย (ไม่ใช่แค่ต้องมี budget:approve เหมือนแก้ไข) — โครงการที่เซ็นครบแล้ว
+    // เป็นหลักฐาน ISO ต้องตีกลับเป็นร่างก่อนถึงจะลบได้ กันการลบทิ้งเงียบๆ ทับประวัติที่อนุมัติไปแล้ว
+    if (isProjectLocked(existing.docStatus)) {
+      return { ok: false, error: "โครงการที่อนุมัติแล้วลบไม่ได้ — ต้องตีกลับเป็นร่างก่อน" };
+    }
+    // soft delete — เดิมเป็น prisma.delete จริง (hard) cascade ลบกิจกรรม/ผลงานรายสัปดาห์ทั้งปี/
+    // ปัญหา/คำขอแก้ไขไปพร้อมกันแบบกู้คืนไม่ได้เลย (พบตอน audit 2569-09-05)
+    await prisma.budgetProject.update({ where: { id }, data: { deletedAt: new Date() } });
+    await logAudit({ entity: "budget_project", entityId: id, action: "delete", byEmail: op.email, summary: `ลบโครงการ "${existing.name}" (ย้ายเข้าถังขยะ)` });
     revalidatePath("/budget", "layout");
     return { ok: true };
   } catch (e) { return { ok: false, error: (e as Error).message }; }

@@ -59,7 +59,7 @@ export default async function BudgetDashboardPage({ searchParams }: { searchPara
   const [sum, projects] = await Promise.all([
     getBudgetSummary(year),
     prisma.budgetProject.findMany({
-      where: { fiscalYearBE: year },
+      where: { fiscalYearBE: year, deletedAt: null },
       orderBy: [{ startDate: "asc" }, { id: "asc" }],
       select: {
         id: true, name: true, budget: true, progress: true, status: true, startDate: true, endDate: true,

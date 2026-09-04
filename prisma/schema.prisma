@@ -3177,6 +3177,10 @@ model BudgetProject {
   approvedAt      DateTime?           @map("approved_at")
   fiscalYearBE    Int                 @map("fiscal_year_be")
   note            String?
+  /// soft delete — deleteBudgetProject เดิมเป็น prisma.delete จริง (hard) ไม่มีถังขยะ กดลบครั้งเดียว
+  /// โครงการ+กิจกรรม+ผลงานรายสัปดาห์ทั้งปี+ปัญหา+คำขอแก้ไข หายพร้อมกันหมด (cascade) กู้คืนไม่ได้เลย
+  /// (พบตอน audit โมดูลนี้ 2569-09-05) — ทุก query ที่อ่านโครงการต้องกรอง deletedAt: null เสมอ
+  deletedAt       DateTime?           @map("deleted_at")
   createdAt       DateTime            @default(now()) @map("created_at")
   updatedAt       DateTime            @updatedAt @map("updated_at")
   department      Department?         @relation(fields: [departmentId], references: [id])
@@ -3187,6 +3191,7 @@ model BudgetProject {
   expenses       Expense[]
 
   @@index([fiscalYearBE])
+  @@index([deletedAt])
   @@map("budget_projects")
 }
 

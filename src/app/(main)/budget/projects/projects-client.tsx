@@ -201,7 +201,7 @@ export function ProjectsClient({ year, departments, rows: initial, nowMs }: { ye
 
       <Dialog open={!!confirmDel} onOpenChange={(v) => !v && setConfirmDel(null)}>
         <DialogContent className="max-w-sm">
-          <DialogHeader><DialogTitle className="flex items-center gap-2 text-destructive"><Trash2 className="h-4 w-4" /> ลบโครงการ</DialogTitle><DialogDescription>ลบ “{confirmDel?.name}”? กู้คืนไม่ได้</DialogDescription></DialogHeader>
+          <DialogHeader><DialogTitle className="flex items-center gap-2 text-destructive"><Trash2 className="h-4 w-4" /> ลบโครงการ</DialogTitle><DialogDescription>“{confirmDel?.name}” จะถูกย้ายไปถังขยะ (กู้คืนได้จาก /settings/trash) — โครงการที่อนุมัติแล้วลบไม่ได้ ต้องตีกลับเป็นร่างก่อน</DialogDescription></DialogHeader>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setConfirmDel(null)} disabled={pending}>ยกเลิก</Button>
             <Button variant="destructive" loading={pending} onClick={() => confirmDel && doDelete(confirmDel)}>ลบ</Button>

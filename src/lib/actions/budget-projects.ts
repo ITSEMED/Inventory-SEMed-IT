@@ -25,7 +25,7 @@ async function assertProjectEditable(docStatus: BudgetDocStatus) {
 
 async function loadProjectForEdit(projectId: number) {
   const project = await prisma.budgetProject.findUnique({
-    where: { id: projectId },
+    where: { id: projectId, deletedAt: null },
     select: { id: true, name: true, docStatus: true, fiscalYearBE: true },
   });
   if (!project) throw new Error("ไม่พบโครงการ");
@@ -179,7 +179,7 @@ export async function setProjectDocStatus(projectId: number, next: BudgetDocStat
   try {
     const op = next === "approved" ? await requireCap("budget:approve") : await requireCap("budget:write");
     const project = await prisma.budgetProject.findUnique({
-      where: { id: projectId },
+      where: { id: projectId, deletedAt: null },
       select: { name: true, docStatus: true, preparedAt: true, reviewedAt: true, approvedAt: true },
     });
     if (!project) return { ok: false, error: "ไม่พบโครงการ" };
@@ -245,8 +245,18 @@ export async function upsertProjectIssue(input: {
 export async function deleteProjectIssue(id: number): Promise<ActionResult> {
   try {
     const op = await requireCap("budget:write");
+    // เดิมไม่โหลดแถวจริงมาดูก่อนเลย (ต่างจาก upsertProjectIssue ที่มี regression test คุมการ
+    // เทียบ projectId อยู่แล้ว) — ลบแถวที่ไม่มีอยู่จริงจะโยน Prisma error ดิบใส่ผู้ใช้ และลบปัญหาของ
+    // โครงการที่ถูกลบเข้าถังขยะไปแล้วก็ยังทำได้เงียบๆ ทั้งที่ควรผ่านการกู้คืนโครงการก่อน
+    // (ปัญหา/มาตรการแก้ไม่ถูกล็อกตามสถานะเอกสารโดยตั้งใจ — เหมือน upsertProjectIssue ด้านบน)
+    const existing = await prisma.budgetProjectIssue.findUnique({
+      where: { id },
+      select: { problem: true, project: { select: { name: true, deletedAt: true } } },
+    });
+    if (!existing) return { ok: false, error: "ไม่พบรายการปัญหา" };
+    if (existing.project.deletedAt) return { ok: false, error: "โครงการนี้ถูกลบไปแล้ว — กู้คืนก่อนจึงจะแก้ไขปัญหาได้" };
     await prisma.budgetProjectIssue.delete({ where: { id } });
-    await logAudit({ entity: "budget_project_issue", entityId: id, action: "delete", byEmail: op.email, summary: `ลบปัญหา #${id}` });
+    await logAudit({ entity: "budget_project_issue", entityId: id, action: "delete", byEmail: op.email, summary: `ลบปัญหา "${existing.problem}" ในโครงการ "${existing.project.name}"` });
     revalidatePath("/budget", "layout");
     return { ok: true };
   } catch (e) { return { ok: false, error: (e as Error).message }; }
@@ -318,7 +328,7 @@ export async function importProjectActivities(fiscalYearBE: number, rows: RawRow
     if (rows.length > 2000) return { ok: false, error: "ไฟล์ใหญ่เกินไป (สูงสุด 2000 แถวต่อครั้ง)" };
 
     const projects = await prisma.budgetProject.findMany({
-      where: { fiscalYearBE },
+      where: { fiscalYearBE, deletedAt: null },
       select: { id: true, name: true, docStatus: true },
     });
     // ดึงกิจกรรมที่มีอยู่แล้วมากันซ้ำ — คนที่แก้ 2 แถวเสียแล้วอัปโหลด "ทั้งไฟล์" ใหม่ ไม่ควรได้ของซ้ำทั้งชุด

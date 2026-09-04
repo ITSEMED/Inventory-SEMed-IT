@@ -42,6 +42,10 @@ export const EXPECTED_BACKUP_TABLE_KEYS = [
   "requestStreams", "kpiMetrics", "kpiMetricInputs", "kpiEntries", "kpiPeriodNotes", "kpiPeriodLocks",
   "kpiFormTemplates", "kpiFormFieldPlacements", "kpiPrintArchives", "systemIncidents", "orgHolidays",
   "designRequests", "designRequestPauses",
+  // เดิมมีแค่ budgetProjects (ตัวแม่) — ตารางลูก 4 ตัวนี้ไม่เคยอยู่ใน backup เลยตั้งแต่สร้างโมดูล
+  // โครงการงบประมาณ (feat(budget) 8a5b72e7) restore แล้วได้โครงการเปล่า กิจกรรม/ผลงานรายสัปดาห์
+  // ทั้งปี/ปัญหา/คำขอแก้ไข หายเกลี้ยง — พบตอน audit โมดูลนี้ 2569-09-05
+  "budgetProjectActivities", "budgetProjectWeeks", "budgetProjectIssues", "budgetProjectChangeRequests",
 ] as const;
 
 // Backups issue ~24 sequential queries. The pooled DATABASE_URL (pgbouncer
@@ -150,6 +154,10 @@ async function collectAllTables() {
   const orgHolidays = await backupPrisma.orgHoliday.findMany();
   const designRequests = await backupPrisma.designRequest.findMany();
   const designRequestPauses = await backupPrisma.designRequestPause.findMany();
+  const budgetProjectActivities = await backupPrisma.budgetProjectActivity.findMany();
+  const budgetProjectWeeks = await backupPrisma.budgetProjectWeek.findMany();
+  const budgetProjectIssues = await backupPrisma.budgetProjectIssue.findMany();
+  const budgetProjectChangeRequests = await backupPrisma.budgetProjectChangeRequest.findMany();
 
   return {
     sites, vendors, assetCategories, notifyLogs, appSettings, ticketFields, rolePermissions, budgetCategories,
@@ -169,6 +177,7 @@ async function collectAllTables() {
     requestStreams, kpiMetrics, kpiMetricInputs, kpiEntries, kpiPeriodNotes, kpiPeriodLocks,
     kpiFormTemplates, kpiFormFieldPlacements, kpiPrintArchives, systemIncidents, orgHolidays,
     designRequests, designRequestPauses,
+    budgetProjectActivities, budgetProjectWeeks, budgetProjectIssues, budgetProjectChangeRequests,
   };
 }
 

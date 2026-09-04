@@ -15,7 +15,7 @@ export default async function BudgetProjectsPage({ searchParams }: { searchParam
 
   const [projects, departments, op] = await Promise.all([
     prisma.budgetProject.findMany({
-      where: { fiscalYearBE: year },
+      where: { fiscalYearBE: year, deletedAt: null },
       include: {
         department: { select: { name: true } },
         // เฉพาะสิ่งที่จำเป็นสำหรับคำนวณ %Result/%Plan ในรายงาน PDF — ไม่ดึงรายละเอียด/ปัญหา
