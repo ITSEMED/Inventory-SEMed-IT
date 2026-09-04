@@ -2227,6 +2227,109 @@ projects/[id]/page,projects/gantt/page,projects/import/page}.tsx`
 
 ---
 
+## Handoff 2569-09-05 (ต่อ) — เฟส 2 ข้อ 8-9 เสร็จ + เฟส 3 ครบทั้ง 4 อย่าง — โมดูลโครงการงบประมาณจบครบทุกเฟสแล้ว
+
+> ต่อจากหัวข้อด้านบน (เฟส 1-2 ข้อ 6-7) — **commit + push แล้วบน `main`** (`3a65a80c` เฟส 2 ข้อ 8-9,
+> `46be0e77` เฟส 3) `npx tsc --noEmit` สะอาดทุกรอบที่เช็ค, `npm test` 1041/1046 (baseline 5 fail เดิม
+> ไม่เพิ่ม) **migration ที่เกี่ยวข้องกับเฟส 3 (`20260905120000_budget_project_phase3`) apply เข้า
+> production แล้วจริง** ผ่าน `prisma migrate deploy` + `prisma generate` รันแล้ว
+> **⚠️ ยังไม่มีใครทดสอบทั้งหมดนี้บนเบราว์เซอร์จริงเลยสักจุด** — session ล็อกอิน (`.auth/state.json`)
+> หมดอายุมาตั้งแต่รอบก่อนหน้าและยังไม่ได้ล็อกอินใหม่ตลอดรอบนี้ด้วย
+
+### เฟส 2 ข้อ 8-9 (commit `3a65a80c`)
+
+- **กฎ `/health` ใหม่** `project-done-not-approved.ts` (severity warning) — เตือนโครงการ
+  `status=done` แต่ `docStatus≠approved` ("เสร็จแล้วแต่เอกสารยังไม่เซ็น จึงยังไม่ถูกนับใน KPI Y1")
+- **ลิงก์โมดูลเข้า `/reports`** (ศูนย์รายงาน) — ไม่เคยมีลิงก์เลยสักจุดมาก่อน
+- **แก้ลิงก์ Audit Log ของโมดูล** (`budget-subnav.tsx`) — เดิมกรอง `entity=budget_project` ตรงๆ
+  มองไม่เห็น event ของกิจกรรม/ผลงานรายสัปดาห์/ปัญหา/คำขอแก้ไข (คนละ entity string กันหมด) แก้โดยเพิ่ม
+  **การกรองแบบ prefix ให้ `LogsView`** — entity ที่ส่งมาท้ายด้วย `"*"` (เช่น `"budget_project*"`) จะ
+  จับคู่แบบ `startsWith` แทน exact match (`logs-view.tsx` เช็ค `entity.endsWith("*")`) ครอบคลุมทั้ง 5
+  entity string ของโมดูลนี้ในคำสั่งเดียว — ยังไม่มีจุดอื่นในระบบใช้ syntax นี้ ถ้าจะเพิ่มลิงก์กรองแบบ
+  กลุ่มที่โมดูลอื่นในอนาคต ใช้ pattern เดียวกันได้เลย
+- **แสดง `project.note`** บนหน้ารายละเอียด (ดึงมาแล้วแต่ไม่เคยแสดงเลยตั้งแต่สร้างโมดูล)
+- **ปุ่ม "แก้ไขโครงการ"** บนหน้ารายละเอียด — reuse `ProjectDialog` เดิมจากหน้ารายการ (export ออกมา
+  จาก `projects-client.tsx` พร้อม type `Dept`/`Row`) เดิมแก้ได้แค่จากหน้ารายการเท่านั้น
+- **ลบ `listProjectActivities`** ที่ไม่มีคนเรียกออกจาก `budget-projects.ts` (พร้อม import `requireStaff`
+  ที่เหลือค้างไว้เฉยๆ)
+
+### เฟส 3 — ความสามารถใหม่ทั้ง 4 อย่าง (commit `46be0e77`)
+
+**Migration 2** (`20260905120000_budget_project_phase3`) — ตาราง `BudgetProjectAttachment` ใหม่
+(mirror `SoftwareRegisterAttachment` เป๊ะ) + คอลัมน์ปิดโครงการบน `BudgetProject`
+(`closureSummary`/`closureIssues`/`closureNextStep`/`closedByEmail`/`closedAt`) + `isMilestone`/
+`dependsOnActivityId` (self-relation, `onDelete: SetNull`) บน `BudgetProjectActivity` — ทุกคอลัมน์
+nullable/default ไม่แตะข้อมูลเดิม
+
+1. **ไฟล์แนบโครงการ** — `uploadBudgetProjectAttachment`/`removeBudgetProjectAttachment` ใน
+   `src/lib/actions/media.ts` (มิเรอร์คู่ software-register เป๊ะ รวม `object-contain` ไม่ใช่
+   `object-cover`) + `ProjectAttachmentsPanel` ใหม่ (`components/budget/project-attachments-panel.tsx`)
+   storage prefix `budget-projects/` · **เพิ่มเข้า `backup.ts`/`restore-snapshot.ts` แล้ว** พร้อมกัน
+   ในคอมมิตเดียว (ไม่ซ้ำรอยที่ backup ตกหล่นตอนสร้างโมดูลครั้งแรก) · `purgeItem("budget_project")` ใน
+   `trash.ts` เรียก `purgeMedia()` ล้างไฟล์จริงใน storage ก่อนลบถาวรแล้ว (เดิม cascade ลบแค่แถวในตาราง
+   ไม่ลบไฟล์จริง)
+2. **โชว์ว่าใครติ๊กผลงาน** — `doneByEmail`/`doneAt` ถูกดึงเข้า select ของ `[id]/page.tsx` แล้วส่งเป็น
+   `weekMeta: Record<slot, {doneByEmail, doneAt}>` ให้ `GridActivity` — โชว์ใน `title`/`aria-label` ของ
+   ปุ่มช่อง Actual ที่ติ๊กแล้วเท่านั้น (ช่องที่เพิ่งกดสดในตารางจะยังไม่มี tooltip ผู้ติ๊กจนกว่าจะ
+   `router.refresh()` — เขียนคอมเมนต์กำกับไว้ในโค้ดแล้ว)
+3. **ปิดโครงการ + บทเรียนที่ได้** — การ์ดใหม่บนหน้ารายละเอียด (`project-board.tsx`) โผล่เฉพาะ
+   `status=done` ปุ่ม "บันทึกสรุปปิดโครงการ" เปิด `ClosureDialog` (3 ช่องบังคับ: สรุปผล/ปัญหาอุปสรรค/
+   ข้อเสนอแนะ) เขียนผ่าน action ใหม่ `closeProject()` ใน `budget-projects.ts` (เขียนได้เสมอที่
+   `budget:write` ไม่ผูกกับ `isProjectLocked` เพราะเป็นข้อมูลปิดงาน ไม่ใช่แผน) — **Gate จริงอยู่ที่
+   `setProjectDocStatus()`**: ย้ายไป `approved` ขณะ `status=done` แต่ 3 ช่องยังไม่ครบ → reject ก่อนเขียน
+   DB เลย (ไม่ใช่แค่เตือนใน UI)
+4. **จัดลำดับ + Milestone + Dependency (เตือนอย่างเดียว ไม่ขยับวันอัตโนมัติ)**
+   - ปุ่มขึ้น/ลง (`ChevronUp`/`ChevronDown`) ในตาราง `project-week-grid.tsx` เรียก action ใหม่
+     `moveProjectActivity(id, "up"|"down")` — สลับ `sortOrder` กับกิจกรรมข้างเคียงในธุรกรรมเดียว (คอลัมน์
+     `sortOrder` มีอยู่แล้วตั้งแต่แรก ไม่เคยมี UI มาก่อน)
+   - Milestone: checkbox ใน `ActivityDialog` → ไอคอน `Flag` สีม่วงหน้าชื่อกิจกรรม + หมุดเล็กบนแถบ Plan
+     ที่ช่องสุดท้ายของแผน (`project-week-grid.tsx`) **ยังไม่ได้วาดใน Gantt รวม
+     (`projects-gantt-client.tsx`) — ตัดสโคปเพราะไฟล์นั้นเพิ่ง redesign ใหม่ทั้งยกเมื่อ 2569-09-05 เอง
+     (ดูหัวข้อ Gantt redesign ด้านบน) ยังไม่อยากแตะซ้ำในรอบเดียวกัน**
+   - Dependency: dropdown "กิจกรรมที่ต้องทำก่อน" ใน `ActivityDialog` (เลือกได้แค่กิจกรรมพี่น้องใน
+     โครงการเดียวกัน) validate ฝั่ง server ใน `upsertProjectActivity`: ห้ามพึ่งพาตัวเอง, ห้ามข้าม
+     โครงการ, ห้ามวนลูป (`wouldCreateDependencyCycle()` เดินสายโซ่จริงก่อนบันทึก)
+   - **กลไกเตือนอยู่ที่ `budget-project-progress.ts` `projectProgress()`** (ไม่ใช่ `activityProgress()`
+     ที่ทำงานทีละกิจกรรมเดียวไม่เห็นพี่น้อง) — กิจกรรมที่มี `actualCount > 0` ทั้งที่กิจกรรมที่ต้องทำ
+     ก่อนยังไม่ `complete` จะโดนผนวกเหตุผลเข้า `reviewReason`/`needsReview` เดิม (ใช้กลไกเดียวกับที่
+     ตารางมีอยู่แล้ว ไม่สร้างกลไกที่สองตามที่แผนเตือนไว้) **ต้องย้าย `ProjectWeekGrid` จาก
+     `activityProgress()` รายตัวมาเป็น `projectProgress()` ทั้งก้อนถึงจะเห็นคำเตือนนี้จริงในตาราง** —
+     ถ้าจะแก้ไฟล์นี้ต่อ อย่าย้อนกลับไปใช้ `activityProgress()` ต่อกิจกรรมเดี่ยวๆ เพราะคำเตือนจะหายไป
+     เงียบๆ (ไม่ error แค่ไม่เตือน)
+   - ⛔ **ไม่มีจุดไหนขยับ `startDate`/`targetDate` อัตโนมัติเลย** ตามกฎเดิมของโมดูลนี้ ("แถบ Plan
+     คำนวณสดจากวันที่ที่คนกรอกเท่านั้น") — dependency เป็นแค่ธงเตือน ไม่ใช่ constraint บังคับ
+
+**สิ่งที่ตัดสโคปโดยตั้งใจ**: Milestone ยังไม่โผล่ใน Gantt รวม (ดูข้างบน) · ยังไม่มีปุ่ม "ลาก-วาง" จัดลำดับ
+(ใช้ปุ่มขึ้น/ลงแทน ตรงกับแพทเทิร์นเดิมของโมดูลนี้ที่เลี่ยง drag-and-drop มาตลอด — ดู `/design` ที่ตัดสโคป
+คล้ายกันในเฟส 3 ของแผนก่อนหน้า)
+
+**ยังไม่ได้ทำ / ต้องทดสอบก่อนถือว่าจบงานจริง**:
+- **ยังไม่มีใครทดสอบทั้งเฟส 2 ข้อ 8-9 และเฟส 3 บนเบราว์เซอร์จริงเลยสักจุด** — โดยเฉพาะ: อัปโหลด/ลบไฟล์
+  แนบจริง (เช็คว่า signed URL ใช้งานได้), ปุ่มขึ้น/ลงจัดลำดับ (เช็คว่าตารางรีเฟรชแล้วลำดับตรง), checkbox
+  Milestone + หมุดบนตาราง, dropdown dependency + คำเตือนที่ต้องโผล่จริงในชื่อกิจกรรมสีส้ม, gate ปิดโครงการ
+  (ลองกดอนุมัติโครงการ `status=done` ที่ยังไม่กรอกสรุปปิด ต้องโดน reject), ลิงก์ Audit Log แบบ prefix
+  ใหม่ที่หน้าโครงการ (เช็คว่าเห็น event ของกิจกรรม/ปัญหาด้วยจริง ไม่ใช่แค่ของตัวโครงการ)
+- login ใหม่ผ่าน `npx playwright open --save-storage=.auth/state.json` ก่อนเริ่มทดสอบ (`.auth/`
+  ต้องอยู่ใน repo ไม่ใช่ `C:\Users\IT\.auth\` — ดูบทเรียนที่เคยพลาดใน handoff เฟส "งานสั่งทำ" ต่อ 4)
+
+**ไฟล์ที่แก้/เพิ่มเฟส 2 ข้อ 8-9**: `src/lib/data-quality/rules/project-done-not-approved.ts` (ใหม่),
+`src/lib/data-quality/registry.ts`, `src/lib/report-hub.ts`, `src/app/(main)/reports/page.tsx`,
+`src/components/budget/budget-subnav.tsx`, `src/components/logs/logs-view.tsx`,
+`src/app/(main)/budget/projects/[id]/{page,project-board}.tsx`,
+`src/app/(main)/budget/projects/projects-client.tsx`, `src/lib/actions/budget-projects.ts`
+
+**ไฟล์ที่แก้/เพิ่มเฟส 3**: `prisma/{schema.prisma,restore-snapshot.ts}`,
+`prisma/migrations/20260905120000_budget_project_phase3/`, `src/lib/backup.ts`,
+`src/lib/actions/{budget-projects,media,trash}.ts`, `src/lib/budget-project-progress.ts`,
+`src/components/budget/{project-week-grid,project-attachments-panel}.tsx` (ไฟล์หลังใหม่),
+`src/app/(main)/budget/projects/[id]/{page,project-board}.tsx`
+
+**นี่คือจุดที่แผน "อุดช่องโหว่ + เติมโมดูลโครงการงบประมาณ" (`kpi-it-peaceful-duckling.md`) ครบทุกเฟส
+ตามที่ audit เจอไว้แล้ว** (เฟส 1, เฟส 2, เฟส 3) เหลือแต่การทดสอบจริงบนเบราว์เซอร์ทั้งหมดที่ยังไม่เคย
+ทำเลยตลอดทั้งรอบนี้
+
+---
+
 ## Tech Stack
 
 | Layer | Tool | หมายเหตุ |
