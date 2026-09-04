@@ -100,6 +100,12 @@ test("assessGenericStatusChange: ทางที่เปลี่ยนได�
   assert.equal(assessGenericStatusChange("in_progress", "review"), null);
 });
 
+test("assessGenericStatusChange: ออกจาก waiting_info ผ่านเส้นทางทั่วไปไม่ได้ (ต้องกด \"ทำงานต่อ\" ปิด pause ก่อน)", () => {
+  assert.match(assessGenericStatusChange("waiting_info", "in_progress") ?? "", /ทำงานต่อ/);
+  assert.match(assessGenericStatusChange("waiting_info", "review") ?? "", /ทำงานต่อ/);
+  assert.match(assessGenericStatusChange("waiting_info", "cancelled") ?? "", /ทำงานต่อ/);
+});
+
 test("assessStartPause: ยังไม่รับงาน (ไม่มี committedDueDate) → reject", () => {
   const err = assessStartPause({ hasCommittedDueDate: false, status: "new", hasOpenPause: false });
   assert.match(err ?? "", /ต้องรับงาน/);

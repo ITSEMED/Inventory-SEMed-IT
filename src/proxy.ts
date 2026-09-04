@@ -89,6 +89,11 @@ export async function proxy(request: NextRequest) {
     /^\/pm\/[0-9A-HJKMNP-TV-Z]{8}$/.test(request.nextUrl.pathname) ||
     request.nextUrl.pathname.startsWith("/loan-request") ||
     request.nextUrl.pathname.startsWith("/api/loan-request") ||
+    // ฟอร์มขอสิทธิ์งานกราฟิกสาธารณะ (เฟส 3) — เดิมลืมเพิ่มเข้า allowlist นี้เลย ทำให้หน้า/api ทั้งชุด
+    // redirect ไป /login เสมอ ไม่มีทางส่งคำร้องได้จริงจากภายนอก (พบระหว่างทดสอบเบราว์เซอร์จริงครั้งแรก
+    // 2569-09-04 — ก่อนหน้านี้ทดสอบผ่านแค่เรียก action ตรง ๆ ไม่เคยเปิดหน้าเว็บแบบไม่ล็อกอิน)
+    request.nextUrl.pathname.startsWith("/design-request") ||
+    request.nextUrl.pathname.startsWith("/api/design-request") ||
 
     request.nextUrl.pathname.startsWith("/api/health") ||
     request.nextUrl.pathname.startsWith("/api/cron/") ||

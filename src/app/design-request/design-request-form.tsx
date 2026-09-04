@@ -217,8 +217,11 @@ export function DesignRequestForm({ departments, employees }: DesignRequestFormP
           </span>
         </div>
 
+        {/* /track/[token] คือของคำร้องแจ้งซ่อม IT (repairRequest) เท่านั้น — งานกราฟิกต้องไป
+            /track-design/[token] (เดิมก็อปมาจาก report-form.tsx เป๊ะแต่ลืมแก้ path นี้จุดเดียว
+            ทำให้ลิงก์ "ติดตามสถานะคำร้อง" หน้าสำเร็จพังทุกใบ ขึ้น "ไม่พบคำร้องนี้" เสมอ) */}
         {trackToken && (
-          <a href={`/track/${trackToken}`} target="_blank" rel="noopener noreferrer" className="mt-1 flex items-center gap-1.5 rounded-xl border border-primary/30 bg-primary/10 px-4 py-2.5 text-sm font-medium text-primary transition-colors hover:bg-primary/15">ติดตามสถานะคำร้อง</a>
+          <a href={`/track-design/${trackToken}`} target="_blank" rel="noopener noreferrer" className="mt-1 flex items-center gap-1.5 rounded-xl border border-primary/30 bg-primary/10 px-4 py-2.5 text-sm font-medium text-primary transition-colors hover:bg-primary/15">ติดตามสถานะคำร้อง</a>
         )}
 
         <button type="button" onClick={resetForm} className="mt-1 text-sm font-medium text-muted-foreground underline-offset-2 transition-colors hover:text-foreground hover:underline">

@@ -11,7 +11,7 @@ import {
   summarizeYear,
   valueFromInputs,
 } from "./compute";
-import { AUTO_SOURCES } from "./definitions";
+import { AUTO_SOURCES, isEffectiveIn } from "./definitions";
 
 const th = (y: number, m: number, d: number, hh = 0, mm = 0) =>
   new Date(Date.UTC(y, m - 1, d, hh, mm) - 7 * 60 * 60 * 1000);
@@ -829,4 +829,18 @@ test("G3: นับเฉพาะงานที่ deliveredAt ตกในง
     })
   );
   assert.equal(r.inputs.delivered, 2);
+});
+
+test("isEffectiveIn: งวดรายปี (month=0) ต้องเทียบแค่ปี ไม่ใช่แค่เดือน (บั๊กจริงที่เจอกับ Y1)", () => {
+  // Y1 จริง: effectiveFromYear=2026, effectiveFromMonth=9, effectiveTo ว่าง — ถ้าเทียบแบบเดือน
+  // year*100+0 (งวดรายปี) จะ < year*100+9 (เกณฑ์เริ่ม) เสมอ กลายเป็น not_effective ตลอดกาล
+  const y1Range = { effectiveFromYear: 2026, effectiveFromMonth: 9, effectiveToYear: null, effectiveToMonth: null };
+  assert.equal(isEffectiveIn(y1Range, { year: 2026, month: 0 }), true);
+  assert.equal(isEffectiveIn(y1Range, { year: 2025, month: 0 }), false);
+  assert.equal(isEffectiveIn(y1Range, { year: 2027, month: 0 }), true);
+
+  // ตัวชี้วัดรายปีที่ตัดออกทั้งปี (effectiveToYear < ปีที่เช็ค) ต้อง not_effective — งวดรายปี
+  // เทียบได้แค่ระดับปี ไม่มีความละเอียดพอจะ "ตัดกลางปี" แบบตัวชี้วัดรายเดือน (เช่น M1)
+  const stoppedRange = { effectiveFromYear: 2026, effectiveFromMonth: 9, effectiveToYear: 2025, effectiveToMonth: 12 };
+  assert.equal(isEffectiveIn(stoppedRange, { year: 2026, month: 0 }), false);
 });

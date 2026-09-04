@@ -241,6 +241,16 @@ export type EffectiveRange = {
  * ถ้าใช้แค่ธงเปิด/ปิด การปิดชุดเก่าจะทำให้เดือน ม.ค.-ส.ค. ที่ยังต้องกรอกย้อนหลังหายไปด้วย
  */
 export function isEffectiveIn(m: EffectiveRange, p: KpiPeriod): boolean {
+  // งวดรายปี (p.month = 0 เสมอ ดู periodsOfYear) ต้องเทียบแค่ปี ไม่เทียบเดือน — เทียบแบบ
+  // periodOrder ตรงๆ จะได้ at = year*100+0 ซึ่ง < effectiveFromYear*100+เดือนใดๆ ที่ >= 1 เสมอ
+  // ทำให้ตัวชี้วัดรายปีที่ตั้ง effectiveFromMonth ไว้ (เช่น Y1 ที่เริ่มมีผล ก.ย. 2569) กลาย
+  // เป็น not_effective ทุกปีตลอดกาล — บั๊กจริงที่เจอตอนทดสอบ Y1 ผ่านเบราว์เซอร์จริง 2569-09-04
+  // (เห็นค่าคำนวณอัตโนมัติมาถูกต้อง แต่สถานะขึ้น "ไม่ได้บังคับใช้" อยู่ดี)
+  if (p.month === 0) {
+    if (m.effectiveFromYear != null && p.year < m.effectiveFromYear) return false;
+    if (m.effectiveToYear != null && p.year > m.effectiveToYear) return false;
+    return true;
+  }
   const at = periodOrder(p);
   if (m.effectiveFromYear != null) {
     const from = m.effectiveFromYear * 100 + (m.effectiveFromMonth ?? 1);
@@ -657,7 +667,10 @@ export const CURRENT_KPI_SEEDS: KpiSeed[] = [
     numeratorKey: null,
     denominatorKey: null,
     valueKey: "approved",
-    autoSourceKey: null,
+    // ตั้งเป็น "project_completed_count" ตรงกับ production DB จริง (ตั้งผ่าน SQL UPDATE ตอนเฟส 1b
+    // ไม่ใช่ผ่าน seed เพราะ seed-kpi.ts ข้ามคีย์ที่มีอยู่แล้วเสมอ) — literal นี้เคยเขียนไว้ผิดเป็น null
+    // ก่อนหน้านี้ ถ้าไม่แก้ วันไหนต้องกู้ระบบจาก seed ใหม่บน DB ว่างเปล่า Y1 จะกลับไปเป็นกรอกมือเงียบๆ
+    autoSourceKey: "project_completed_count",
     verifierName: VERIFIER,
     ...APPROVER,
     ...NEW_START,
