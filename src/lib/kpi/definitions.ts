@@ -30,7 +30,9 @@ export type AutoSourceKey =
   | "ticket_sla_closed"
   | "incident_response_time"
   | "project_completed_count"
-  | "request_ack_sla";
+  | "request_ack_sla"
+  | "design_ontime"
+  | "design_delivered_count";
 
 export type AutoSource = {
   key: AutoSourceKey;
@@ -126,6 +128,31 @@ export const AUTO_SOURCES: readonly AutoSource[] = [
     unit: "percent",
     direction: "higher",
     scope: "stream",
+  },
+  {
+    key: "design_ontime",
+    label: "ส่งงานกราฟิกตรงกำหนดที่ยืนยันไว้",
+    description:
+      "นับงานที่ 'ยืนยันวันส่ง' (committedDueDate) ตกในเดือนนั้น เทียบกับที่ส่งงานจริงทันเวลาหรือไม่ " +
+      "เส้นตาย = เวลาเลิกงานของวันที่ยืนยัน บวกเวลาที่หยุดนาฬิการะหว่างทาง (จำกัดเพดานต่อครั้ง) " +
+      "งานที่ยังไม่ยืนยันวันส่งไม่นับทั้งตัวเศษและตัวหาร แต่แสดงจำนวนแยกไว้เสมอ (unconfirmed)",
+    inputs: [
+      { key: "ontime", label: "ส่งตรงกำหนด" },
+      { key: "due_total", label: "งานที่ครบกำหนดในเดือนนี้" },
+      { key: "unconfirmed", label: "ยังไม่ยืนยันวันส่ง" },
+      { key: "paused_hours", label: "ชั่วโมงที่หยุดนาฬิกา (ในงวดนี้)" },
+      { key: "date_negotiated", label: "งานที่ต้องเลื่อนวันส่งจากที่ขอมา" },
+    ],
+    unit: "percent",
+    direction: "higher",
+  },
+  {
+    key: "design_delivered_count",
+    label: "จำนวนชิ้นงานกราฟิกที่ส่งมอบ",
+    description: "นับจำนวนงานกราฟิกที่ส่งมอบแล้ว (deliveredAt) ในเดือนนั้น — ยังไม่ตั้งเป้าตัวเลข รอสะสมข้อมูล 2-3 เดือนก่อน",
+    inputs: [{ key: "delivered", label: "ชิ้นงานที่ส่งมอบ" }],
+    unit: "count",
+    direction: "higher",
   },
 ] as const;
 
@@ -675,4 +702,67 @@ export const PROGRAMMER_KPI_SEEDS: KpiSeed[] = [
   },
 ];
 
-export const ALL_KPI_SEEDS: KpiSeed[] = [...LEGACY_KPI_SEEDS, ...CURRENT_KPI_SEEDS, ...PROGRAMMER_KPI_SEEDS];
+/**
+ * ชุด KPI ของกราฟิก (G1/G3) — เฟส 3b ของแผน "งานสั่งทำ" HIS/CRM/กราฟิก
+ * G1 วัดได้จริงก็ต่อเมื่อมีงานที่ผ่าน acceptDesignRequest (มี committedDueDate) แล้วเท่านั้น —
+ * ช่วงแรกที่ยังไม่มีงานเข้าจะขึ้น "ยังไม่มีข้อมูล" ตามปกติ ไม่ใช่ error
+ */
+export const GRAPHIC_KPI_SEEDS: KpiSeed[] = [
+  {
+    key: "g1_design_ontime",
+    name: "ส่งงานตรงกำหนดที่ยืนยันไว้",
+    role: "graphic",
+    cadence: "monthly",
+    objective: "เพื่อให้ผู้ขอวางแผนใช้งานสื่อ/สิ่งพิมพ์ได้ตรงเวลาตามที่ตกลงกันไว้",
+    indicator: "งานกราฟิกที่ยืนยันวันส่งแล้ว ถูกส่งมอบภายในกำหนด",
+    formula:
+      "(จำนวนที่ส่งตรงกำหนด ÷ จำนวนงานที่ครบกำหนดในเดือนนี้) × 100 " +
+      "— เส้นตาย = เวลาเลิกงานของวันที่ยืนยันส่ง บวกเวลาที่หยุดนาฬิการะหว่างรอข้อมูล (จำกัดเพดานต่อครั้ง)",
+    targetText: "ไม่น้อยกว่า 90%",
+    targetValue: 90,
+    direction: "higher",
+    unit: "percent",
+    valueMode: "ratio",
+    numeratorKey: "ontime",
+    denominatorKey: "due_total",
+    valueKey: null,
+    autoSourceKey: "design_ontime",
+    verifierName: VERIFIER,
+    ...APPROVER,
+    ...NEW_START,
+    sortOrder: 180,
+    inputs: [
+      { key: "ontime", label: "ส่งตรงกำหนด" },
+      { key: "due_total", label: "งานที่ครบกำหนดในเดือนนี้" },
+      { key: "unconfirmed", label: "ยังไม่ยืนยันวันส่ง" },
+      { key: "paused_hours", label: "ชั่วโมงที่หยุดนาฬิกา (ในงวดนี้)" },
+      { key: "date_negotiated", label: "งานที่ต้องเลื่อนวันส่งจากที่ขอมา" },
+    ],
+  },
+  {
+    key: "g3_design_delivered_count",
+    name: "จำนวนชิ้นงานที่ผลิต",
+    role: "graphic",
+    cadence: "monthly",
+    objective: "เพื่อติดตามปริมาณงานที่ฝ่ายกราฟิกผลิตจริง เป็นข้อมูลพื้นฐานก่อนตั้งเป้าที่เหมาะสม",
+    indicator: "จำนวนชิ้นงานกราฟิกที่ส่งมอบสำเร็จในเดือนนั้น",
+    formula: "นับจำนวนงานที่ส่งมอบ (deliveredAt) ในเดือนนั้น",
+    targetText: null,
+    // ยังไม่ตั้งเป้าตัวเลข — รอสะสมข้อมูลจริง 2-3 เดือนก่อนค่อยตั้ง (ตกลงกับผู้ใช้ไว้ในแผน)
+    targetValue: null,
+    direction: "higher",
+    unit: "count",
+    valueMode: "input",
+    numeratorKey: null,
+    denominatorKey: null,
+    valueKey: "delivered",
+    autoSourceKey: "design_delivered_count",
+    verifierName: VERIFIER,
+    ...APPROVER,
+    ...NEW_START,
+    sortOrder: 190,
+    inputs: [{ key: "delivered", label: "ชิ้นงานที่ส่งมอบ" }],
+  },
+];
+
+export const ALL_KPI_SEEDS: KpiSeed[] = [...LEGACY_KPI_SEEDS, ...CURRENT_KPI_SEEDS, ...PROGRAMMER_KPI_SEEDS, ...GRAPHIC_KPI_SEEDS];

@@ -17,6 +17,7 @@ import {
   addBusinessMinutes,
   businessMinutesBetween,
 } from "@/lib/business-hours";
+import { computeEffectiveDueDate, computePausedBusinessMinutes, DEFAULT_PAUSE_CAP_BUSINESS_DAYS, type PauseIntervalInput } from "@/lib/design/pause";
 import {
   type AutoSourceKey,
   type KpiCadence,
@@ -187,6 +188,19 @@ export type ProjectInput = {
   departmentId: number | null;
 };
 
+/** งานกราฟิก (DesignRequest) เท่าที่สูตร G1/G3 ต้องรู้ */
+export type DesignRequestInput = {
+  createdAt: Date;
+  /** วันที่ผู้ขอต้องการ (เบื้องต้น ก่อนยืนยัน) — ใช้ระบุงวดของงานที่ "ยังไม่ยืนยันวันส่ง" เท่านั้น */
+  requestedDueDate: Date;
+  /** วันที่กราฟิกยืนยันส่ง — null = ยังไม่รับงาน/ยังไม่ยืนยัน (ไม่นับใน G1 ทั้งตัวเศษ/ตัวหาร) */
+  committedDueDate: Date | null;
+  /** null = ยังไม่ส่งงาน */
+  deliveredAt: Date | null;
+  status: string;
+  pauses: PauseIntervalInput[];
+};
+
 export type AutoInput = {
   range: PeriodRange;
   businessHours: BusinessHoursConfig;
@@ -210,6 +224,10 @@ export type AutoInput = {
   /** เกณฑ์ "ทันเวลา" ของ M1 เป็นวันทำการ — มาจาก KpiMetric.onboardingWindowDays แก้ได้เองที่หน้า
    *  /kpi/[metricKey] (kpi:admin) ไม่ส่งมา/null = ค่าเริ่มต้น 1 วันทำการ */
   onboardingWindowDays?: number | null;
+  designRequests?: DesignRequestInput[];
+  /** เพดานหยุดนาฬิกาต่อครั้ง (วันทำการ) ของ G1 — AppSetting `design_pause_cap_business_days`
+   *  ไม่ส่งมา = ค่าเริ่มต้น DEFAULT_PAUSE_CAP_BUSINESS_DAYS (10) */
+  designPauseCapBusinessDays?: number | null;
   /** เวลาปัจจุบัน — รับเข้ามาเพื่อให้เทสต์กำหนดได้ และให้ server/client ได้ค่าเดียวกัน */
   now: Date;
 };
@@ -408,6 +426,96 @@ function computeRequestAckSla(input: AutoInput): AutoResult {
   };
 }
 
+/**
+ * G1 — ส่งงานกราฟิกตรงกำหนดที่ยืนยันไว้
+ *
+ * ฐาน = งานที่ **committedDueDate ตกในงวดนั้น** (หลักเดียวกับ M2 — ตัวหารคืองานที่ครบกำหนด ไม่ใช่งาน
+ * ที่ส่งจริง) งานที่ยังไม่ยืนยันวันส่ง (committedDueDate=null) ไม่มีทางรู้งวดจากตัวมันเอง จึงจัดกลุ่ม
+ * ด้วย requestedDueDate แทน (วันที่ผู้ขอต้องการเบื้องต้น) เพื่อให้ยังนับรวมอยู่ใน "unconfirmed" ของ
+ * งวดที่ควรจะได้รับผลกระทบ ไม่ใช่หายไปเงียบๆ
+ *
+ * กฎ 4 ทาง (ต่างจากกฎ 3 กองของ M2/P1 ตรงที่เพิ่มทางที่ 4 — ส่งช้าแล้ว ไม่ใช่แค่ยังไม่ส่งแล้วเลยกำหนด):
+ *   1. ส่งแล้วภายในเส้นตาย                  → ผ่าน (ตัวเศษ)
+ *   2. ส่งแล้วเกินเส้นตาย                    → ไม่ผ่าน (ตัวหารอย่างเดียว)
+ *   3. ยังไม่ส่ง และเลยเส้นตายแล้ว           → ไม่ผ่าน (ตัวหารอย่างเดียว)
+ *   4. ยังไม่ส่ง และยังไม่เลยเส้นตาย         → ตัดออกทั้งคู่ (extras "รอผล")
+ * เส้นตาย = เวลาเลิกงานของวัน committedDueDate บวกเวลาที่หยุดนาฬิการะหว่างทาง (เพดานต่อครั้ง — ดู
+ * design/pause.ts) — ต่างจาก M2/P1 ตรงที่ใช้ "วันที่" ไม่ใช่ "ชั่วโมงนับจาก createdAt"
+ */
+function computeDesignOntime(input: AutoInput): AutoResult {
+  const rows = input.designRequests ?? [];
+  const cfg = input.businessHours;
+  const capDays = input.designPauseCapBusinessDays ?? DEFAULT_PAUSE_CAP_BUSINESS_DAYS;
+
+  const dueRows = rows.filter((r) => r.committedDueDate && within(r.committedDueDate, input.range));
+  const unconfirmedRows = rows.filter(
+    (r) => !r.committedDueDate && r.status !== "cancelled" && within(r.requestedDueDate, input.range)
+  );
+
+  if (dueRows.length === 0 && unconfirmedRows.length === 0) {
+    return { inputs: { ontime: null, due_total: null, unconfirmed: null, paused_hours: null, date_negotiated: null } };
+  }
+
+  let ontime = 0;
+  let late = 0;
+  let waiting = 0;
+  let dateNegotiated = 0;
+  let pausedMinutesInPeriod = 0;
+  for (const r of dueRows) {
+    const hardStop = r.deliveredAt ?? input.now;
+    const pausedMin = computePausedBusinessMinutes(r.pauses, { hardStop, cfg, capBusinessDays: capDays });
+    const effectiveDue = computeEffectiveDueDate(r.committedDueDate!, pausedMin, cfg);
+    if (r.deliveredAt) {
+      if (r.deliveredAt.getTime() <= effectiveDue.getTime()) ontime++;
+      else late++;
+    } else if (input.now.getTime() > effectiveDue.getTime()) {
+      late++;
+    } else {
+      waiting++;
+    }
+    if (r.committedDueDate!.getTime() > r.requestedDueDate.getTime()) dateNegotiated++;
+    // paused_hours (ตัวเลขที่แสดงบนหน้าจอ) ตัดเฉพาะส่วนที่ทับซ้อนกับงวดนี้ — คนละค่ากับ pausedMin
+    // ด้านบนที่ใช้ขยายเส้นตายจริง (นับเต็มไม่ตัดงวด) ตั้งใจให้ต่างกัน ดู design/pause.ts
+    pausedMinutesInPeriod += clipPausedMinutesToRange(r.pauses, hardStop, input.range);
+  }
+
+  const total = ontime + late;
+  return {
+    inputs: {
+      ontime,
+      due_total: total,
+      unconfirmed: unconfirmedRows.length,
+      paused_hours: Math.round((pausedMinutesInPeriod / 60) * 100) / 100,
+      date_negotiated: dateNegotiated,
+    },
+    extras: waiting
+      ? [{ key: "waiting", label: "รอผล", value: waiting, hint: "ยังไม่ส่งงานและยังไม่เลยกำหนด — ไม่นับทั้งตัวเศษและตัวหาร" }]
+      : undefined,
+  };
+}
+
+/** นาทีที่หยุดนาฬิกาซึ่งทับซ้อนกับช่วงงวดที่รายงาน (wall-clock ตรงไปตรงมา ไม่ใช่นาทีทำการ — ตัวเลขนี้
+ *  ใช้แค่ให้คนอ่านเข้าใจภาพรวม ไม่ใช่ตัวขับเคลื่อนผ่าน/ไม่ผ่าน) */
+function clipPausedMinutesToRange(pauses: PauseIntervalInput[], hardStop: Date, range: PeriodRange): number {
+  let total = 0;
+  for (const p of pauses) {
+    const end = p.endedAt ?? hardStop;
+    const from = Math.max(p.startedAt.getTime(), range.from.getTime());
+    const to = Math.min(end.getTime(), range.to.getTime());
+    if (to > from) total += (to - from) / 60000;
+  }
+  return total;
+}
+
+/** G3 — จำนวนชิ้นงานกราฟิกที่ส่งมอบในงวดนั้น (นับจาก deliveredAt) — ยังไม่ตั้งเป้าตัวเลข รอสะสมข้อมูล
+ *  ก่อน (ดู seed g3_design_delivered_count) ศูนย์เป็นค่าจริงที่มีความหมาย จึงคืนตัวเลขเสมอ ไม่คืน null
+ *  ทั้งที่แบบแผนสูตรอื่นในไฟล์นี้คืน null เมื่อไม่มีแถว — ตั้งใจต่างกันสำหรับ metric แบบนับ (ดูคอมเมนต์
+ *  ในแผน "ศูนย์จริงต้องอ่านว่า 0 ไม่ใช่ช่องว่าง") */
+function computeDesignDeliveredCount(input: AutoInput): AutoResult {
+  const rows = (input.designRequests ?? []).filter((r) => r.deliveredAt && within(r.deliveredAt, input.range));
+  return { inputs: { delivered: rows.length } };
+}
+
 /** ทะเบียนสูตรอัตโนมัติ — ต้องมีคู่กับ `AUTO_SOURCES` ใน definitions.ts เสมอ */
 export const AUTO_CALCULATORS: Record<AutoSourceKey, (input: AutoInput) => AutoResult> = {
   onboarding_ontime: computeOnboardingOntime,
@@ -415,6 +523,8 @@ export const AUTO_CALCULATORS: Record<AutoSourceKey, (input: AutoInput) => AutoR
   incident_response_time: computeIncidentResponse,
   project_completed_count: computeProjectCompletedCount,
   request_ack_sla: computeRequestAckSla,
+  design_ontime: computeDesignOntime,
+  design_delivered_count: computeDesignDeliveredCount,
 };
 
 function within(d: Date, r: PeriodRange): boolean {

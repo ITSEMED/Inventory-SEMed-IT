@@ -1973,6 +1973,82 @@ design-list-client}.tsx` (ใหม่), `src/app/(main)/design/[id]/{page,desig
 
 ---
 
+## Handoff 2569-09-04 (ต่อ 10) — เฟส 3b เสร็จ: สูตร G1/G3 ของโมดูลกราฟิก — โมดูล "งานสั่งทำ" ครบทุกเฟสแล้ว
+
+> ต่อจากหัวข้อ "ต่อ 9" — commit + push แล้วบน `main` `npx tsc --noEmit` สะอาด `npm test` 1040/1040 - 5 =
+> baseline เดิมไม่เพิ่ม (1035 ผ่าน, 16 เทสต์ใหม่ทั้งหมดผ่าน — 7 ใน `pause.test.ts` + 9 ใน
+> `compute.test.ts`) **seed metric `g1_design_ontime`/`g3_design_delivered_count` apply เข้า production
+> แล้วจริง** (`npx tsx prisma/seed-kpi.ts --apply` — สร้าง 2 แถวใหม่ ข้ามอีก 16 แถวเดิมตามที่ควร) —
+> **ไม่มี migration ใหม่** (ใช้ตาราง KPI ที่มีอยู่แล้วทั้งหมด)
+
+**สิ่งที่ทำเสร็จ**:
+
+1. **`business-hours.ts`** — export `minutesPerDay()` (เดิม private) และเพิ่ม `endOfBusinessDayTH()`
+   ใหม่ (แปลง "วันที่" ล้วนๆ เช่น `DesignRequest.committedDueDate` เป็นเวลาเลิกงานของวันนั้นตามปฏิทินไทย)
+   — อยู่ในไฟล์นี้ตามที่แผนกำหนด ไม่ใช่ `design/pause.ts` เพราะต้องเรียก `thParts`/`instantOf` ที่เป็น
+   private helper ของไฟล์นี้เอง
+2. **`src/lib/design/pause.ts`** (ใหม่ — TS ธรรมดา ไม่มี `"use client"`/`"server-only"` ตามบทเรียนจาก
+   `business-hours.ts`) — `computePausedBusinessMinutes()` (นาทีทำการที่หยุดจริง รวมทุกช่วง แต่ละช่วงมี
+   เพดานของตัวเอง ไม่ใช่เพดานรวม — กันงานหยุดค้างไม่มีกำหนดเลื่อนเส้นตายไม่จำกัด) กับ
+   `computeEffectiveDueDate()` (เส้นตายจริง = เวลาเลิกงานของวัน committedDueDate บวกเวลาที่หยุดไป —
+   **ต้อง early-return เมื่อ `pausedMinutes <= 0`** ไม่งั้นงานที่ไม่เคยหยุดเลยแล้วส่งพอดี 17:00 ของวัน due
+   จะกลายเป็นเกินกำหนดไปวันถัดไป เพราะ `addBusinessMinutes(x, 0)` เลื่อนไปจุดเริ่มเวลาทำการถัดไปเสมอ —
+   เคสขอบที่รีวิวแผนจับได้ก่อนเริ่มทำ มีเทสต์คุมโดยเฉพาะ) `DEFAULT_PAUSE_CAP_BUSINESS_DAYS = 10`
+   เทสต์ 7 เคสใน `pause.test.ts`
+3. **`kpi/definitions.ts`** — `AutoSourceKey` เพิ่ม `"design_ontime"`/`"design_delivered_count"` +
+   `AUTO_SOURCES` 2 รายการใหม่ + `GRAPHIC_KPI_SEEDS` (seed `g1_design_ontime` role `"graphic"` เป้า
+   ≥90%, `g3_design_delivered_count` **`targetValue: null`** ตามที่แผนตกลงไว้ — ยังไม่ตั้งเป้าตัวเลข
+   รอสะสมข้อมูล 2-3 เดือนก่อน จึงได้สถานะ `no_target` เสมอจนกว่าจะมีคนไปตั้งเป้าที่ `/kpi/[metricKey]`)
+4. **`kpi/compute.ts`** — `DesignRequestInput` type ใหม่ + `AutoInput.designRequests`/
+   `designPauseCapBusinessDays` + `computeDesignOntime()`/`computeDesignDeliveredCount()`:
+   - **G1 กฎ 4 ทาง** (ต่างจากกฎ 3 กองของ M2/P1 ตรงที่แยก "ส่งช้าแล้ว" ออกจาก "ยังไม่ส่งแล้วเลยกำหนด"
+     อย่างชัดเจน): ส่งภายในเส้นตาย→ผ่าน · ส่งเกินเส้นตาย→ตก · ยังไม่ส่งและเลยเส้นตายแล้ว→ตก · ยังไม่ส่ง
+     และยังไม่เลยเส้นตาย→ตัดออกทั้งคู่ (extras "รอผล")
+   - ฐาน = งานที่ **committedDueDate ตกในงวด** (หลักเดียวกับ M2 — ตัวหารคืองานที่ครบกำหนด ไม่ใช่งานที่
+     ส่งจริง) งานที่ยังไม่ยืนยันวันส่ง (`committedDueDate=null`) จัดกลุ่มด้วย `requestedDueDate` แทน
+     เพื่อนับเข้า `unconfirmed` ของงวดที่ควรได้รับผลกระทบ ไม่ใช่หายไปเงียบๆ — **inputs ทั้ง 5 ช่องเป็น
+     `KpiMetricInput` จริง ไม่ใช่ extras** (`ontime`/`due_total`/`unconfirmed`/`paused_hours`/
+     `date_negotiated`) ตามที่แผนกำหนด เพื่อให้รอดทั้งตอนล็อกงวดและสรุปรายปี
+   - `paused_hours` (ตัวเลขที่แสดงบนจอ) **ตัดเฉพาะส่วนที่ทับซ้อนกับงวดนั้น** (wall-clock ตรงไปตรงมา) —
+     คนละค่ากับ `pausedMin` ที่ใช้ขยายเส้นตายจริง (นับเต็มไม่ตัดงวด ผ่าน `computePausedBusinessMinutes`)
+     ตั้งใจให้ต่างกันตามที่แผนเตือนไว้ (ไม่งั้นยอดรายเดือนบวกไม่ลงตัว)
+   - G3 **คืนตัวเลขจริงเสมอ ไม่คืน `null` เมื่อไม่มีแถว** (ต่างจากทุกสูตรอื่นในไฟล์นี้โดยตั้งใจ) — ศูนย์
+     งานที่ส่งมอบเป็นข้อมูลจริงที่มีความหมายสำหรับ metric แบบนับ ตามที่แผนเตือนไว้ชัดเจน
+   - เทสต์ใหม่ 9 เคสใน `compute.test.ts` ครอบคลุมเคสขอบทั้งสองที่แผนเน้นย้ำเป็นพิเศษ: งานที่ไม่เคยหยุด
+     เลยส่งพอดี 17:00 ของวัน due ต้องผ่าน (ไม่ใช่เกินไปวันถัดไป), งานหยุดค้างเกินเพดานแล้วไม่ส่งต้องตก
+     (ไม่ใช่หายไปจากตัวหาร) — plus unconfirmed/date_negotiated/G3 zero-is-real/computePeriod เต็มเส้นทาง
+5. **`kpi/load.ts`** — `loadSourceData()` query `designRequest.findMany` เพิ่ม (กรองแบบ OR ครอบทั้ง 3
+   แกนเวลา — committedDueDate/deliveredAt/requestedDueDate-เมื่อยังไม่ยืนยัน — ไม่ใช้ createdAt เป็น
+   ตัวกรองหลักเหมือนตารางอื่น เพราะงานที่แจ้งปีก่อนแต่ยืนยัน/ส่งงานปีนี้ต้องนับปีนี้) + อ่าน AppSetting
+   `design_pause_cap_business_days` (ยังไม่มี UI ให้ตั้งค่า — ไม่ตั้ง = ใช้ค่าเริ่มต้น 10 วันทำการใน
+   `design/pause.ts` โดยอัตโนมัติ) ส่งเข้า `AutoInput` ในลูป `metrics.map` เดียวกับฟิลด์อื่น
+6. **ยืนยันด้วยสคริปต์ throwaway จริงกับ production** (ลบทิ้งหลังใช้แล้ว ตามธรรมเนียมของ session นี้) —
+   ประกอบ `AutoInput` เองจาก prisma ตรงๆ (แพทเทิร์นเดียวกับ `capture-m2-golden.ts` — เลี่ยง `"server-only"`
+   ที่ throw นอก Next) เรียก `computePeriod` จริงกับ metric ที่ seed แล้ว: **G1 ขึ้น `empty` (ถูกต้อง —
+   `design_requests` มี 0 แถวจริงในตอนนี้), G3 ขึ้น `no_target` ค่า `0` จริง (ไม่ใช่ null/empty — ตรงตาม
+   ที่ออกแบบไว้)** ยืนยันว่า pipeline ทั้งสายทำงานถูกต้องกับ schema จริงโดยไม่ error
+
+**ยังไม่ได้ทำ**:
+- **ไม่มี UI ตั้งค่า `design_pause_cap_business_days`** ที่ `/kpi/settings` (ตั้งใจตัดสโคป — ใช้ค่า
+  เริ่มต้น 10 วันทำการไปก่อน เหมือนหลายค่าตั้งในระบบนี้ที่เริ่มจาก default แล้วค่อยเพิ่ม UI ทีหลัง)
+- **G1/G3 ยังวัดไม่ได้จริงจนกว่าจะมีงานกราฟิกไหลเข้าระบบจริง** (`design_requests` ยังว่างอยู่ — ทุกอย่าง
+  ผ่านการทดสอบด้วยข้อมูลจำลองเท่านั้น) เมื่อมีข้อมูลจริงแล้วควรตรวจอีกรอบว่าตัวเลขสมเหตุสมผล
+- **ยังไม่มีใครทดสอบบนเบราว์เซอร์จริงเลยทั้งโมดูล** ตั้งแต่เริ่มเฟส 3 (ฟอร์ม → กระดาน → track → ถังขยะ →
+  ค้นหา → health → ตอนนี้รวม `/kpi`/`/kpi/settings` ที่ควรเห็นกลุ่ม "กราฟิก" โผล่ขึ้นมาแล้วด้วย) — ควรไล่
+  ทดสอบให้ครบก่อนถือว่าโมดูล "งานสั่งทำ" (HIS/CRM/กราฟิก) จบงานจริงทั้งหมด
+- rating widget ของ `/track-design` (บันทึกไว้จากหัวข้อ "ต่อ 9")
+- เอกสารเสนอ QMR ยังไม่ได้อัปเดต — ชุด KPI ของกราฟิก (G1/G3) และโปรแกรมเมอร์ (P1) ยังไม่เคยเข้าเอกสารที่
+  ส่งจริง (หนี้เดิมที่บันทึกไว้ตั้งแต่ "Handoff 2569-09-04" หัวข้อแรกของแผนนี้)
+
+**นี่คือจุดที่แผน "งานสั่งทำ HIS/CRM/กราฟิก" (`kpi-it-peaceful-duckling.md`) ครบทุกเฟสตามที่ออกแบบไว้แล้ว**
+(เฟส 1, 1b, 2, 2b, 3, 3b) เหลือแต่งานทดสอบจริง + เอกสาร QMR + การตัดสินใจที่ค้างไว้ (แผนกไหนคือ IT
+สำหรับ Y1, เป้า Y1 ควรขยับไหม, เปิด `active=true` ให้ his/crm เมื่อไหร่)
+
+**ไฟล์ที่แก้/เพิ่มรอบนี้**: `src/lib/business-hours.ts`, `src/lib/design/pause.ts` (ใหม่),
+`src/lib/design/pause.test.ts` (ใหม่), `src/lib/kpi/{definitions,compute,compute.test,load}.ts`
+
+---
+
 ## Tech Stack
 
 | Layer | Tool | หมายเหตุ |

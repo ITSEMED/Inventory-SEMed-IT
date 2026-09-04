@@ -17,6 +17,7 @@ import {
 } from "./definitions";
 import {
   type AutoInput,
+  type DesignRequestInput,
   type KpiPeriodResult,
   type MetricSpec,
   computePeriod,
@@ -90,6 +91,7 @@ type SourceData = {
   onboardings: { approvedAt: Date | null; completedAt: Date | null }[];
   incidents: { category: "network" | "server" | "cloud"; detectedAt: Date; actionStartedAt: Date | null }[];
   projects: { completedAt: Date | null; departmentId: number | null }[];
+  designRequests: DesignRequestInput[];
 };
 
 /** ดึงข้อมูลต้นทางของสูตรอัตโนมัติทั้งปีในครั้งเดียว */
@@ -97,7 +99,7 @@ async function loadSourceData(year: number): Promise<SourceData> {
   const from = new Date(Date.UTC(year, 0, 1) - TH_OFFSET_MS);
   const to = new Date(Date.UTC(year + 1, 0, 1, 0, 0, 0, -1) - TH_OFFSET_MS);
 
-  const [requests, accessRequests, incidents, projects] = await Promise.all([
+  const [requests, accessRequests, incidents, projects, designRequests] = await Promise.all([
     prisma.repairRequest.findMany({
       where: { deletedAt: null, createdAt: { gte: from, lte: to } },
       select: {
@@ -124,6 +126,23 @@ async function loadSourceData(year: number): Promise<SourceData> {
     prisma.budgetProject.findMany({
       where: { completedAt: { gte: from, lte: to } },
       select: { completedAt: true, departmentId: true },
+    }),
+    // G1/G3 นับจากวันที่ยืนยันส่ง (committedDueDate) / ส่งจริง (deliveredAt) / ที่ผู้ขอต้องการเบื้องต้น
+    // (requestedDueDate สำหรับงานที่ยังไม่ยืนยัน) — ดึงแบบ OR ครอบทั้ง 3 แกนเวลา ไม่ใช้ createdAt
+    // เป็นตัวกรองหลักเหมือนตารางอื่น เพราะงานที่แจ้งปีก่อนแต่ยืนยัน/ส่งงานปีนี้ต้องนับปีนี้
+    prisma.designRequest.findMany({
+      where: {
+        deletedAt: null,
+        OR: [
+          { committedDueDate: { gte: from, lte: to } },
+          { deliveredAt: { gte: from, lte: to } },
+          { committedDueDate: null, requestedDueDate: { gte: from, lte: to } },
+        ],
+      },
+      select: {
+        createdAt: true, requestedDueDate: true, committedDueDate: true, deliveredAt: true, status: true,
+        pauses: { select: { startedAt: true, endedAt: true } },
+      },
     }),
   ]);
 
@@ -158,6 +177,14 @@ async function loadSourceData(year: number): Promise<SourceData> {
       actionStartedAt: i.actionStartedAt,
     })),
     projects: projects.map((p) => ({ completedAt: p.completedAt, departmentId: p.departmentId })),
+    designRequests: designRequests.map((d) => ({
+      createdAt: d.createdAt,
+      requestedDueDate: d.requestedDueDate,
+      committedDueDate: d.committedDueDate,
+      deliveredAt: d.deliveredAt,
+      status: d.status,
+      pauses: d.pauses,
+    })),
   };
 }
 
@@ -200,7 +227,7 @@ export type KpiYearData = {
 
 export async function loadKpiYear(year: number, opts?: { metricKey?: string }): Promise<KpiYearData> {
   const now = new Date();
-  const [metrics, entries, notes, locks, cfg, bh, source, projectDeptSetting] = await Promise.all([
+  const [metrics, entries, notes, locks, cfg, bh, source, projectDeptSetting, pauseCapSetting] = await Promise.all([
     prisma.kpiMetric.findMany({
       where: { deletedAt: null, ...(opts?.metricKey ? { key: opts.metricKey } : {}) },
       include: { inputs: { orderBy: { sortOrder: "asc" } } },
@@ -215,11 +242,16 @@ export async function loadKpiYear(year: number, opts?: { metricKey?: string }): 
     // ตั้งค่าที่ /kpi/settings ว่าแผนกไหนคือ IT (Y1) — เก็บเป็น comma-separated id ผ่าน AppSetting
     // เดียวกับค่าตั้งอื่นๆ ของโมดูล KPI ไม่ต้องสร้างตารางแยก
     prisma.appSetting.findUnique({ where: { key: "kpi_project_department_ids" } }),
+    // เพดานหยุดนาฬิกาต่อครั้งของ G1 (วันทำการ) — ยังไม่มีหน้าตั้งค่าให้แก้เอง ไม่ตั้งค่า =
+    // DEFAULT_PAUSE_CAP_BUSINESS_DAYS ใน design/pause.ts
+    prisma.appSetting.findUnique({ where: { key: "design_pause_cap_business_days" } }),
   ]);
   const itDepartmentIds = (projectDeptSetting?.value ?? "")
     .split(",")
     .map((s) => Number(s.trim()))
     .filter((n) => Number.isInteger(n) && n > 0);
+  const parsedPauseCap = Number(pauseCapSetting?.value ?? "");
+  const designPauseCapBusinessDays = Number.isFinite(parsedPauseCap) && parsedPauseCap > 0 ? parsedPauseCap : null;
 
   // SLA ตอบรับต่อ stream (นาที) สำหรับ P1 — ต้อง await หลัง cfg พร้อมแล้ว (mergeStreamSla ใช้ cfg
   // เป็นค่ากลางที่สืบทอด) ไม่รวมเข้า Promise.all ด้านบนเพราะพึ่ง cfg เป็น input
@@ -271,6 +303,8 @@ export async function loadKpiYear(year: number, opts?: { metricKey?: string }): 
             onboardings: source.onboardings,
             incidents: source.incidents,
             projects: source.projects,
+            designRequests: source.designRequests,
+            designPauseCapBusinessDays,
             itDepartmentIds,
             onboardingWindowDays: m.onboardingWindowDays,
             // scope:"stream" ของ AUTO_SOURCES (เช่น m2_ticket_sla) ใช้ค่านี้กรอง — ต่อ metric ไม่ใช่

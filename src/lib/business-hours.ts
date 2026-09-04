@@ -42,8 +42,8 @@ export const DEFAULT_BUSINESS_HOURS: BusinessHoursConfig = {
   holidays: new Set<string>(),
 };
 
-/** นาทีทำการต่อวัน (เท่ากันทุกวันทำงาน) */
-function minutesPerDay(cfg: BusinessHoursConfig): number {
+/** นาทีทำการต่อวัน (เท่ากันทุกวันทำงาน) — export ไว้ให้ตัวคำนวณเพดานหยุดนาฬิกาของ G1 ใช้ (design/pause.ts) */
+export function minutesPerDay(cfg: BusinessHoursConfig = DEFAULT_BUSINESS_HOURS): number {
   return Math.max(0, cfg.endMinute - cfg.startMinute);
 }
 
@@ -206,6 +206,17 @@ export function formatHhMm(minute: number): string {
 /** วันที่ตามปฏิทินไทยของ instant หนึ่ง เป็น "YYYY-MM-DD" (ใช้จับคู่กับตารางวันหยุด) */
 export function thDateKey(d: Date): string {
   return thParts(d).key;
+}
+
+/**
+ * เวลาเลิกงานของ "วันที่" หนึ่ง (ไม่สนเวลาในค่า Date ที่ส่งมา เอาแค่วันตามปฏิทินไทย) — ใช้แปลง
+ * `DesignRequest.committedDueDate` (คอลัมน์ @db.Date ไม่มีเวลา) เป็นเส้นตายจริงของ G1
+ * (kpi/definitions.ts "เฟส 3b") อยู่ในไฟล์นี้ไม่ใช่ design/pause.ts ตามที่แผนกำหนด เพราะต้องเรียก
+ * thParts/instantOf ที่เป็น private helper ของไฟล์นี้
+ */
+export function endOfBusinessDayTH(dateOnly: Date, cfg: BusinessHoursConfig = DEFAULT_BUSINESS_HOURS): Date {
+  const { dayIndex } = thParts(dateOnly);
+  return instantOf(dayIndex, cfg.endMinute);
 }
 
 /**

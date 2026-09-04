@@ -657,3 +657,176 @@ test("สรุปทั้งปีคิดจากผลรวมค่า�
   // เฉลี่ยของ % จะได้ 75% ซึ่งบิดเบือน — เดือนที่มีงาน 2 ชิ้นไม่ควรมีน้ำหนักเท่าเดือนที่มี 200 ชิ้น
   assert.equal(Math.round((s.value ?? 0) * 100) / 100, 50.5);
 });
+
+// ── G1: design_ontime (ส่งงานกราฟิกตรงกำหนดที่ยืนยันไว้) ──────────────────────
+
+const G1 = metric({
+  key: "g1",
+  autoSourceKey: "design_ontime",
+  numeratorKey: "ontime",
+  denominatorKey: "due_total",
+  inputs: [
+    { key: "ontime", label: "ส่งตรงกำหนด" },
+    { key: "due_total", label: "งานที่ครบกำหนดในเดือนนี้" },
+    { key: "unconfirmed", label: "ยังไม่ยืนยันวันส่ง" },
+    { key: "paused_hours", label: "ชั่วโมงที่หยุดนาฬิกา" },
+    { key: "date_negotiated", label: "เลื่อนวันส่งจากที่ขอมา" },
+  ],
+});
+
+test("G1: งานที่ไม่เคยหยุดนาฬิกาเลย ส่งพอดี 17:00 ของวัน due → ต้องผ่าน (ไม่ใช่เกินไปวันถัดไป)", () => {
+  const r = AUTO_CALCULATORS.design_ontime(
+    autoInput({
+      streamCodes: [],
+      designRequests: [
+        {
+          createdAt: th(2026, 9, 1),
+          requestedDueDate: th(2026, 9, 30),
+          committedDueDate: th(2026, 9, 30),
+          deliveredAt: th(2026, 9, 30, 17, 0), // ส่งพอดีเวลาเลิกงาน
+          status: "delivered",
+          pauses: [],
+        },
+      ],
+    })
+  );
+  assert.equal(r.inputs.ontime, 1);
+  assert.equal(r.inputs.due_total, 1);
+});
+
+test("G1: หยุดนาฬิกาค้างเกินเพดาน แล้วไม่เคยส่งงาน → ต้องตก ไม่ใช่หายไปจากตัวหาร", () => {
+  const r = AUTO_CALCULATORS.design_ontime(
+    autoInput({
+      streamCodes: [],
+      now: th(2026, 12, 1), // นานหลังกำหนดส่งมาก
+      designPauseCapBusinessDays: 1, // เพดานแคบๆ กันเทสต์ยาวไป
+      designRequests: [
+        {
+          createdAt: th(2026, 9, 1),
+          requestedDueDate: th(2026, 9, 30),
+          committedDueDate: th(2026, 9, 30),
+          deliveredAt: null, // ยังไม่ส่งเลย
+          status: "waiting_info",
+          pauses: [{ startedAt: th(2026, 9, 10), endedAt: null }], // หยุดค้างไม่เคยต่อ
+        },
+      ],
+    })
+  );
+  assert.equal(r.inputs.ontime, 0);
+  assert.equal(r.inputs.due_total, 1); // ยังอยู่ในตัวหาร ไม่ใช่หายไปเงียบๆ
+});
+
+test("G1: ยังไม่ส่งงานและยังไม่เลยกำหนด → ตัดออกทั้งตัวเศษและตัวหาร แสดงเป็น extras", () => {
+  const r = AUTO_CALCULATORS.design_ontime(
+    autoInput({
+      streamCodes: [],
+      now: th(2026, 9, 15), // ก่อนกำหนดส่งมาก
+      designRequests: [
+        {
+          createdAt: th(2026, 9, 1),
+          requestedDueDate: th(2026, 9, 30),
+          committedDueDate: th(2026, 9, 30),
+          deliveredAt: null,
+          status: "in_progress",
+          pauses: [],
+        },
+      ],
+    })
+  );
+  assert.equal(r.inputs.due_total, 0);
+  assert.equal(r.extras?.[0]?.key, "waiting");
+  assert.equal(r.extras?.[0]?.value, 1);
+});
+
+test("G1: งานที่ยังไม่ยืนยันวันส่ง ไม่เข้าตัวเศษ/ตัวหาร แต่นับใน unconfirmed ตามงวดของ requestedDueDate", () => {
+  const r = AUTO_CALCULATORS.design_ontime(
+    autoInput({
+      streamCodes: [],
+      designRequests: [
+        {
+          createdAt: th(2026, 9, 1),
+          requestedDueDate: th(2026, 9, 20), // อยู่ในงวด ก.ย.
+          committedDueDate: null, // ยังไม่รับงาน/ยังไม่ยืนยัน
+          deliveredAt: null,
+          status: "new",
+          pauses: [],
+        },
+      ],
+    })
+  );
+  assert.equal(r.inputs.due_total, 0);
+  assert.equal(r.inputs.unconfirmed, 1);
+});
+
+test("G1: นับ date_negotiated เมื่อ committedDueDate ถูกเลื่อนช้ากว่า requestedDueDate", () => {
+  const r = AUTO_CALCULATORS.design_ontime(
+    autoInput({
+      streamCodes: [],
+      designRequests: [
+        {
+          createdAt: th(2026, 9, 1),
+          requestedDueDate: th(2026, 9, 20),
+          committedDueDate: th(2026, 9, 25), // เลื่อนช้ากว่าที่ขอ
+          deliveredAt: th(2026, 9, 25, 17, 0),
+          status: "delivered",
+          pauses: [],
+        },
+        {
+          createdAt: th(2026, 9, 1),
+          requestedDueDate: th(2026, 9, 20),
+          committedDueDate: th(2026, 9, 20), // ยืนยันตามที่ขอเป๊ะ ไม่นับ
+          deliveredAt: th(2026, 9, 20, 17, 0),
+          status: "delivered",
+          pauses: [],
+        },
+      ],
+    })
+  );
+  assert.equal(r.inputs.date_negotiated, 1);
+});
+
+test("G1: ไม่มีงานเลยในงวด → null ทุกช่อง (empty ไม่ใช่ unavailable)", () => {
+  const r = AUTO_CALCULATORS.design_ontime(autoInput({ streamCodes: [], designRequests: [] }));
+  assert.equal(r.inputs.ontime, null);
+  assert.equal(r.inputs.due_total, null);
+});
+
+test("G1: ผ่าน computePeriod เต็มเส้นทาง ได้ % และสถานะถูกต้อง", () => {
+  const r = computePeriod({
+    metric: G1,
+    period: PERIOD,
+    stored: {},
+    now: th(2026, 10, 1, 9, 0),
+    auto: autoInput({
+      streamCodes: [],
+      designRequests: [
+        { createdAt: th(2026, 9, 1), requestedDueDate: th(2026, 9, 10), committedDueDate: th(2026, 9, 10), deliveredAt: th(2026, 9, 10, 17, 0), status: "delivered", pauses: [] },
+        { createdAt: th(2026, 9, 1), requestedDueDate: th(2026, 9, 15), committedDueDate: th(2026, 9, 15), deliveredAt: th(2026, 9, 16, 9, 0), status: "delivered", pauses: [] },
+      ],
+    }),
+  });
+  assert.equal(r.value, 50);
+  assert.equal(r.status, "fail");
+});
+
+// ── G3: design_delivered_count (จำนวนชิ้นงานที่ส่งมอบ) ────────────────────────
+
+test("G3: ไม่มีงานส่งมอบเลยในงวด → 0 จริง ไม่ใช่ null (ศูนย์มีความหมาย ต่างจากสูตรอื่น)", () => {
+  const r = AUTO_CALCULATORS.design_delivered_count(autoInput({ streamCodes: [], designRequests: [] }));
+  assert.equal(r.inputs.delivered, 0);
+});
+
+test("G3: นับเฉพาะงานที่ deliveredAt ตกในงวด", () => {
+  const r = AUTO_CALCULATORS.design_delivered_count(
+    autoInput({
+      streamCodes: [],
+      designRequests: [
+        { createdAt: th(2026, 9, 1), requestedDueDate: th(2026, 9, 10), committedDueDate: th(2026, 9, 10), deliveredAt: th(2026, 9, 10, 17, 0), status: "delivered", pauses: [] },
+        { createdAt: th(2026, 9, 1), requestedDueDate: th(2026, 9, 20), committedDueDate: th(2026, 9, 20), deliveredAt: th(2026, 9, 25, 9, 0), status: "delivered", pauses: [] },
+        { createdAt: th(2026, 9, 1), requestedDueDate: th(2026, 9, 10), committedDueDate: th(2026, 9, 10), deliveredAt: th(2026, 8, 31, 17, 0), status: "delivered", pauses: [] }, // ส่งเดือนก่อน — ไม่นับ
+        { createdAt: th(2026, 9, 1), requestedDueDate: th(2026, 9, 10), committedDueDate: th(2026, 9, 10), deliveredAt: null, status: "in_progress", pauses: [] }, // ยังไม่ส่ง — ไม่นับ
+      ],
+    })
+  );
+  assert.equal(r.inputs.delivered, 2);
+});
