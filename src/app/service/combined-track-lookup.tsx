@@ -11,6 +11,7 @@ const ROUTE_PREFIX: Record<TrackKind, string> = {
   procurement: "/track-request",
   loan: "/track-loan",
   access: "/track-access",
+  design: "/track-design",
 };
 
 /**

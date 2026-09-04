@@ -13,7 +13,7 @@ const ASSET_BONUS = 10;
 
 export type SearchHitType =
   | "asset" | "component" | "repair" | "request" | "procurement" | "loan" | "employee" | "kb" | "contract" | "access_request"
-  | "incident" | "kpi";
+  | "incident" | "kpi" | "design_request";
 
 export type SearchHit = {
   type: SearchHitType;

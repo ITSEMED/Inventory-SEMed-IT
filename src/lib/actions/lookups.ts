@@ -446,7 +446,7 @@ export async function searchAll(query: string): Promise<SearchHit[]> {
   const like = { contains: q, mode: "insensitive" as const };
   const TAKE = 8;
 
-  const [assets, components, tickets, requests, procurements, loans, employees, articles, contracts, accessRequests, incidents, kpiMetrics] = await Promise.all([
+  const [assets, components, tickets, requests, procurements, loans, employees, articles, contracts, accessRequests, incidents, kpiMetrics, designRequests] = await Promise.all([
     prisma.asset.findMany({
       where: {
         OR: [
@@ -514,6 +514,11 @@ export async function searchAll(query: string): Promise<SearchHit[]> {
     prisma.kpiMetric.findMany({
       where: { deletedAt: null, OR: [{ name: like }, { key: like }, { indicator: like }] },
       select: { key: true, name: true, role: true, cadence: true, indicator: true },
+      take: TAKE,
+    }),
+    prisma.designRequest.findMany({
+      where: { deletedAt: null, OR: [{ requestNo: like }, { requesterName: like }, { title: like }, { workType: like }] },
+      select: { id: true, requestNo: true, requesterName: true, title: true, workType: true, createdAt: true },
       take: TAKE,
     }),
   ]);
@@ -622,6 +627,14 @@ export async function searchAll(query: string): Promise<SearchHit[]> {
       // (ไม่ตรงทั้ง name/key เลย) จะได้คะแนน 0 แล้วโดน .filter(score > 0) กรองทิ้งเงียบๆ
       score: scoreHit(q, [m.name, m.key, m.indicator]),
       recency: 0,
+    })),
+    ...designRequests.map((r) => ({
+      type: "design_request" as const,
+      href: `/design/${r.id}`,
+      title: r.requestNo,
+      sub: [r.requesterName, r.title].filter(Boolean).join(" · "),
+      score: scoreHit(q, [r.requestNo, r.requesterName, r.title, r.workType]),
+      recency: r.createdAt.getTime(),
     })),
   ].filter((h) => h.score > 0);
 

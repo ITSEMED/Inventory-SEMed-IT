@@ -6,12 +6,12 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { DataTable, type Column } from "@/components/ui/data-table";
-import { RotateCcw, Trash2, Users, Building2, AppWindow, Inbox, ShoppingCart, Package, KeyRound } from "lucide-react";
+import { RotateCcw, Trash2, Users, Building2, AppWindow, Inbox, ShoppingCart, Package, KeyRound, Palette } from "lucide-react";
 import { restoreItem, purgeItem, type TrashKind } from "@/lib/actions/trash";
 import { TH_TIME_ZONE } from "@/lib/utils";
 
 export type TrashItem = { id: number; label: string; sub: string; deletedAt: string };
-export type TrashData = { employees: TrashItem[]; departments: TrashItem[]; software: TrashItem[]; requests: TrashItem[]; procurements: TrashItem[]; assets: TrashItem[]; accessRequests: TrashItem[] };
+export type TrashData = { employees: TrashItem[]; departments: TrashItem[]; software: TrashItem[]; requests: TrashItem[]; procurements: TrashItem[]; assets: TrashItem[]; accessRequests: TrashItem[]; designRequests: TrashItem[] };
 
 const SECTIONS: { kind: TrashKind; title: string; icon: typeof Users; key: keyof TrashData }[] = [
   { kind: "employee", title: "พนักงาน", icon: Users, key: "employees" },
@@ -21,6 +21,7 @@ const SECTIONS: { kind: TrashKind; title: string; icon: typeof Users; key: keyof
   { kind: "procurement", title: "คำขอเบิกอุปกรณ์", icon: ShoppingCart, key: "procurements" },
   { kind: "asset", title: "อุปกรณ์ (คีย์ผิด/ซ้ำ)", icon: Package, key: "assets" },
   { kind: "access_request", title: "คำขอสิทธิ์ใช้งานระบบ", icon: KeyRound, key: "accessRequests" },
+  { kind: "design_request", title: "งานสั่งทำกราฟิก", icon: Palette, key: "designRequests" },
 ];
 const SECTION_BY_KIND = new Map(SECTIONS.map((s) => [s.kind, s]));
 

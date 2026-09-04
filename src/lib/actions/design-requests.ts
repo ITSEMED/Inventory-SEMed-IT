@@ -305,3 +305,18 @@ export async function updateDesignRequestDetails(
     return { ok: true };
   } catch (e) { return { ok: false, error: (e as Error).message }; }
 }
+
+/** ลบ (soft) คำร้องที่คีย์ผิด/ทดสอบ — เหมือน `deleteRequest` ของ RepairRequest ไฟล์แนบยังอยู่จนกว่าจะ
+ *  ลบถาวรจากถังขยะ (ดู `trash.ts`) เพื่อให้กู้คืนแล้วรูปยังอยู่ */
+export async function deleteDesignRequest(id: number): Promise<ActionResult> {
+  try {
+    const op = await requireCap("design:write");
+    const req = await prisma.designRequest.findUnique({ where: { id } });
+    if (!req || req.deletedAt) return { ok: false, error: "ไม่พบคำร้องนี้" };
+    await prisma.designRequest.update({ where: { id }, data: { deletedAt: new Date() } });
+    await logAudit({ entity: "design_request", entityId: id, entityRef: req.requestNo, action: "delete", summary: `ลบคำร้อง "${req.title}" (ย้ายเข้าถังขยะ)`, byEmail: op.email });
+    revalidateDesign(id);
+    revalidatePath("/settings/trash");
+    return { ok: true };
+  } catch (e) { return { ok: false, error: (e as Error).message }; }
+}

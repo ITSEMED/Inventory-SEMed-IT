@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type { DesignRequestStatus } from "@prisma/client";
-import { Pencil, Pause, Play, Send, Ban, UserCog, CalendarClock } from "lucide-react";
+import { Pencil, Pause, Play, Send, Ban, UserCog, CalendarClock, Trash2 } from "lucide-react";
 import { SectionCard } from "@/components/ui/section-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -12,12 +12,13 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select } from "@/components/ui/select";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Dialog, DialogContent, DialogHeader, DialogFooter, DialogTitle } from "@/components/ui/dialog";
-import { usePrompt } from "@/components/ui/use-confirm";
+import { useConfirm, usePrompt } from "@/components/ui/use-confirm";
 import { formatDate, formatDateTime } from "@/lib/utils";
 import { DESIGN_STATUS_META } from "@/lib/design/status";
 import {
   acceptDesignRequest, assignDesignRequest, updateDesignRequestStatus, cancelDesignRequest,
   startDesignPause, resumeDesignRequest, deliverDesignRequest, editDesignPause, updateCommittedDueDate,
+  deleteDesignRequest,
 } from "@/lib/actions/design-requests";
 
 type Attachment = { path: string; url: string | null };
@@ -54,6 +55,7 @@ export function DesignDetailClient({ request, currentEmail, staff }: { request: 
   const [pending, start] = useTransition();
   const [error, setError] = useState("");
   const { prompt, dialog: promptDialog } = usePrompt();
+  const { confirm, dialog: confirmDialog } = useConfirm();
 
   const [acceptOpen, setAcceptOpen] = useState(false);
   const [pauseOpen, setPauseOpen] = useState(false);
@@ -79,6 +81,21 @@ export function DesignDetailClient({ request, currentEmail, staff }: { request: 
     const reason = await prompt({ title: "ยกเลิกงาน", label: "เหตุผลที่ยกเลิก", placeholder: "เช่น ผู้ขอยกเลิกเอง" });
     if (reason == null) return;
     run(() => cancelDesignRequest(request.id, reason));
+  }
+
+  async function onDelete() {
+    const ok = await confirm({
+      title: "ลบคำร้องนี้?",
+      description: `"${request.title}" จะถูกย้ายไปถังขยะ (กู้คืนได้จาก /settings/trash) — ใช้สำหรับคำร้องที่คีย์ผิด/ทดสอบระบบเท่านั้น`,
+      confirmLabel: "ลบ", tone: "destructive",
+    });
+    if (!ok) return;
+    setError("");
+    start(async () => {
+      const res = await deleteDesignRequest(request.id);
+      if (!res.ok) { setError(res.error ?? "เกิดข้อผิดพลาด"); return; }
+      router.push("/design");
+    });
   }
 
   return (
@@ -118,6 +135,7 @@ export function DesignDetailClient({ request, currentEmail, staff }: { request: 
             {!terminal && (
               <Button size="sm" variant="ghost" className="text-destructive" disabled={pending} onClick={onCancel}><Ban className="h-3.5 w-3.5" />ยกเลิกงาน</Button>
             )}
+            <Button size="sm" variant="ghost" className="text-destructive" disabled={pending} onClick={onDelete}><Trash2 className="h-3.5 w-3.5" />ลบ (คีย์ผิด/ทดสอบ)</Button>
           </div>
 
           <Field label="ผู้รับผิดชอบ" className="pt-2">
@@ -255,6 +273,7 @@ export function DesignDetailClient({ request, currentEmail, staff }: { request: 
       </Dialog>
 
       {promptDialog}
+      {confirmDialog}
     </div>
   );
 }

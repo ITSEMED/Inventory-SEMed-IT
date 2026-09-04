@@ -81,7 +81,7 @@ const OFF_MENU_OK = [
   /^\/$/,                        // landing portal
   /^\/(login|reset-password)$/,  // ยังไม่ล็อกอิน
   /^\/(report-issue|loan-request|procurement-request|access-request|design-request)$/, // ฟอร์มสาธารณะ เข้าจาก QR/ลิงก์ที่แชร์ (การ์ดใน /service)
-  /^\/(track|track-request|track-loan)$/,                // หน้าติดตามสถานะแบบมี token
+  /^\/(track|track-request|track-loan|track-design)$/,   // หน้าติดตามสถานะแบบมี token
   /^\/print(\/|$)|\/print$/,     // หน้าสำหรับพิมพ์ เปิดจากปุ่มพิมพ์ในหน้าแม่
   /^\/kb\/(category|grill-with-docs|new)/, // เข้าจากในหน้า /kb เอง (ปุ่ม "เพิ่มเอกสาร")
   /^\/repairs\/requests\/history$/, // เข้าจากในหน้า /repairs/requests เอง (ลิงก์ "ประวัติคำร้องปิดแล้วทั้งหมด") — หน้านี้ไม่มี subnav

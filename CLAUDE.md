@@ -1916,6 +1916,63 @@ design-list-client}.tsx` (ใหม่), `src/app/(main)/design/[id]/{page,desig
 
 ---
 
+## Handoff 2569-09-04 (ต่อ 9) — เฟส 3 ข้อ 6 เสร็จ: จุดเชื่อม track/trash/searchAll/health (backup.ts เจอว่าทำไว้แล้ว)
+
+> ต่อจากหัวข้อ "ต่อ 8" — ยังไม่ commit ตอนเขียนบรรทัดนี้ `npx tsc --noEmit` สะอาด `npm test` 1024/1024
+> - 5 = baseline เดิมไม่เพิ่ม
+
+**พบว่าไม่ต้องทำ**: `backup.ts` + `EXPECTED_BACKUP_TABLE_KEYS` **มี `designRequests`/
+`designRequestPauses` ครบอยู่แล้วจริง** (ทั้ง key ในลิสต์และ `collectAllTables()` ที่ query+return จริง)
+— ตรวจ `git log` แล้วพบว่า commit `f64802f0` (ตอนสร้าง schema เฟส 3) ใส่ไว้ครบทั้งคู่ตั้งแต่แรก
+**หมายเหตุ "ต่อ 5" ที่บอกว่ายังไม่ได้เพิ่มใน backup.ts เป็นข้อมูลเก่าที่ผิด (เขียนไว้ก่อนตรวจจริง)** —
+ไม่ใช่ gap จริง ไม่ต้องแก้อะไรเพิ่ม
+
+**สิ่งที่ทำจริงรอบนี้**:
+1. **`track-lookup.ts`** — เพิ่ม `"design"` เข้า `TrackKind` + query `designRequest.findUnique` ใน
+   `resolveTrackToken()` · **`combined-track-lookup.tsx`** เพิ่ม `design: "/track-design"` ใน
+   `ROUTE_PREFIX`
+2. **`/track-design/`** (ใหม่ทั้งหมด) — `page.tsx` (หน้าค้นหารหัสตรง, มิเรอร์ `/track-request/page.tsx`),
+   `track-design-lookup.tsx` (ฟอร์มค้นหา), `[token]/page.tsx` (สถานะแบบอ่านอย่างเดียว — 4 ขั้น: แจ้งงาน/
+   รับงานแล้ว/กำลังทำ/ส่งงานแล้ว ใช้ `StepTracker` ที่มีอยู่แล้ว, สถานะ `cancelled` แยกออกจากเส้นความคืบหน้า)
+   **⚠️ ตัดสโคป: ไม่มี rating widget** ทั้งที่ schema `DesignRequest.rating`/`ratingComment`/`ratedAt`
+   มีอยู่แล้ว — `/api/track/[token]/rate/route.ts` เดิม hardcode เฉพาะ `repairRequest` เท่านั้น จะเพิ่ม
+   design ต้องรู้ก่อนว่า token เป็นของ kind ไหน (ไม่มี kind ในพารามิเตอร์ URL) เป็นงานที่ควรทำแยกทีหลัง
+   ถ้าต้องการฟีเจอร์นี้จริง ไม่ใช่ในเฟสนี้
+3. **`nav-coverage.test.ts`** — เพิ่ม `track-design` เข้า regex เดิมของหน้าติดตาม (ไม่ใส่ `track-access`
+   เพิ่มด้วยทั้งที่ก็ไม่มี landing page — เช็คแล้วว่าไม่จำเป็น เทสต์ไม่เคยฟ้องเรื่องนั้นมาก่อน)
+4. **`deleteDesignRequest(id)`** (ใหม่ใน `design-requests.ts`) — soft-delete แบบเดียวกับ
+   `deleteRequest` ของ RepairRequest (ไฟล์แนบยังอยู่จนกว่าจะลบถาวรจากถังขยะ) เพิ่มปุ่ม "ลบ (คีย์ผิด/
+   ทดสอบ)" ในหน้ารายละเอียด ใช้ `useConfirm` ตามกติกา (ห้าม `window.confirm`)
+5. **`trash.ts`** — เพิ่ม `"design_request"` เข้า `TrashKind`, query ใน `listTrash()`, branch ใน
+   `restoreItem()`/`purgeItem()` (purge เฉพาะ `attachments` — `deliverables` เป็นข้อความอิสระที่กราฟิก
+   พิมพ์เอง ไม่ใช่ path ใน storage เสมอไป ไม่ purge) · **`trash-view.tsx`** เพิ่ม section ในตาราง ·
+   `/settings/trash/page.tsx` รวมยอดรวมให้ครบ
+6. **`lookups.ts` `searchAll`** — เพิ่มสาขา `designRequest` (ค้นจาก requestNo/requesterName/title/
+   workType) · **`search-score.ts`** เพิ่ม `"design_request"` เข้า `SearchHitType` · **`global-search.tsx`**
+   เพิ่ม entry ใน `TYPE_META` (บังคับโดย TypeScript exhaustiveness check ของ `Record<SearchHitType,...>`
+   — ลืมจะขึ้น error ทันที ไม่ใช่ล้มเหลวเงียบๆ) + `TYPE_ORDER`
+7. **`loading.tsx`** — เพิ่มทั้ง `/design` (StatRowSkeleton + TableSkeleton) และ `/design/[id]`
+   (โครงการ์ด skeleton คร่าวๆ ตามผัง 2 คอลัมน์ของหน้าจริง)
+8. **กฎ `/health` ใหม่** — `src/lib/data-quality/rules/design-missing-due-date.ts` (severity warning)
+   ตรวจงานที่พ้นสถานะ "รอรับงาน" แล้วแต่ `committedDueDate` เป็น null — **ตามโค้ดปัจจุบันไม่ควรเกิดได้เลย**
+   (`acceptDesignRequest` ตั้งค่านี้เสมอ) แต่เป็น invariant ที่สูตร G1 (เฟส 3b) จะพึ่งพาโดยตรง เก็บไว้ดัก
+   ล่วงหน้าเผื่อมีทางแก้ข้อมูลอื่นทำให้ค่านี้หลุดว่างในอนาคต ลงทะเบียนใน `registry.ts` แล้ว
+
+**ยังไม่ได้ทำ**: rating widget ของ `/track-design` (ดูข้อ 2), เฟส 3b (สูตร G1/G3 +
+`lib/design/pause.ts`), และยังไม่มีใครทดสอบทั้งโมดูลบนเบราว์เซอร์จริงเลยสักจุด (ฟอร์ม → กระดาน → track →
+ถังขยะ → ค้นหา → health) — ควรไล่ทดสอบให้ครบก่อนถือว่าเฟส 3 (ไม่รวม 3b) จบงานจริง
+
+**ไฟล์ที่แก้/เพิ่มรอบนี้**: `src/lib/actions/{track-lookup,trash,design-requests}.ts`,
+`src/app/service/combined-track-lookup.tsx`, `src/app/track-design/{page,track-design-lookup}.tsx`
+(ใหม่), `src/app/track-design/[token]/page.tsx` (ใหม่), `src/lib/nav-coverage.test.ts`,
+`src/components/settings/trash-view.tsx`, `src/app/(main)/settings/trash/page.tsx`,
+`src/lib/search-score.ts`, `src/components/layout/global-search.tsx`, `src/lib/actions/lookups.ts`,
+`src/app/(main)/design/loading.tsx` (ใหม่), `src/app/(main)/design/[id]/loading.tsx` (ใหม่),
+`src/app/(main)/design/[id]/design-detail-client.tsx`,
+`src/lib/data-quality/rules/design-missing-due-date.ts` (ใหม่), `src/lib/data-quality/registry.ts`
+
+---
+
 ## Tech Stack
 
 | Layer | Tool | หมายเหตุ |
