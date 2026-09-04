@@ -37,6 +37,8 @@ export default async function AlertsPage() {
           m365OrphanLicense: a.m365OrphanLicense,
           m365VanishedAccount: a.m365VanishedAccount,
           kpiPending: a.kpiPending,
+          projectOverdue: a.projectOverdue,
+          projectChangeRequestPending: a.projectChangeRequestPending,
           notInspected: a.notInspected,
           suppressed: a.suppressed,
         }}

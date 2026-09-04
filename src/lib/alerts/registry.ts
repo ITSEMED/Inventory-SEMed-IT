@@ -1,7 +1,7 @@
 import {
   ShieldAlert, ShieldOff, BatteryWarning, Signal, Boxes, PackageX, AppWindow,
   UserX, Wrench, Inbox, CalendarClock, Wifi, Cpu, FileText, Clock, CalendarRange, KeyRound,
-  WifiOff, ShieldX, History, UserMinus,
+  WifiOff, ShieldX, History, UserMinus, GanttChartSquare, FileClock,
 } from "lucide-react";
 import { isRedTier } from "@/lib/utils/alert-throttle";
 
@@ -31,7 +31,7 @@ export type AlertSeverity = "critical" | "warning" | "info";
 export type AlertKind = "countdown" | "state";
 
 /** entity ที่ alert ชี้ไป — เฟส 2 ใช้ประกอบรหัสสังเคราะห์ของ ack (`<category>:<entity>:<pk>`) */
-export type AlertEntity = "asset" | "component" | "ticket" | "request" | "pm" | "stock" | "contract" | "loan" | "software" | "access_request" | "agent_device" | "employee" | "kpi";
+export type AlertEntity = "asset" | "component" | "ticket" | "request" | "pm" | "stock" | "contract" | "loan" | "software" | "access_request" | "agent_device" | "employee" | "kpi" | "budget_project";
 
 /**
  * กระดิ่งสองชั้น — เลขแดงต้องหมายถึง "ต้องลงมือวันนี้" เท่านั้น
@@ -53,7 +53,9 @@ export type AlertCategoryKey =
   | "pendingAccessRequests" | "agentOffline" | "agentEdrMissing" | "agentCriticalChange"
   | "m365OrphanLicense"
   | "m365VanishedAccount"
-  | "kpiPending";
+  | "kpiPending"
+  | "projectOverdue"
+  | "projectChangeRequestPending";
 
 export type AlertCategoryMeta = {
   key: AlertCategoryKey;
@@ -119,6 +121,11 @@ export const ALERT_CATEGORIES: AlertCategoryMeta[] = [
   // ไม่ใช่เหตุที่ต้องลงมือวันนี้ — ไม่ควรไปดันเลขแดงบนกระดิ่งให้เฝือ
   { key: "kpiPending", title: "KPI ที่ยังไม่ได้กรอก", digestLabel: "📋 KPI ค้างกรอก", icon: FileText, severity: "warning", empty: "กรอก KPI ครบทุกงวดแล้ว", href: "/kpi", surfaces: ["today", ...QUIET], kind: "state", entity: "kpi", redRule: "never" },
   { key: "m365VanishedAccount", title: "บัญชี M365 ถูกลบแล้วแต่ยังตั้งว่าใช้งานอยู่", digestLabel: "🗑️ บัญชี M365 หายไป พนักงานยังตั้ง active", icon: UserMinus, severity: "critical", empty: "ไม่มีบัญชี M365 ที่หายผิดปกติ", href: "/settings/m365-sync", surfaces: QUIET, kind: "state", entity: "employee", redRule: "never" },
+  // เลยกำหนด (endDate) แต่ยังไม่เสร็จ — redRule=never เหมือน kpiPending: งานระดับเดือน ไม่ใช่เหตุด่วน
+  // วันนี้ (ตกลงกับผู้ใช้ 2569-09-05 ตอน audit โมดูลนี้ — เดิมไม่มีหมวดแจ้งเตือนของโครงการเลยสักหมวด
+  // ไม่โผล่ digest/dashboard/today/health เลย ถ้าไม่เปิดหน้านี้เองจะไม่รู้ว่ามีอะไรค้าง)
+  { key: "projectOverdue", title: "โครงการเลยกำหนดแต่ยังไม่เสร็จ", digestLabel: "📅 โครงการเลยกำหนด", icon: GanttChartSquare, severity: "warning", empty: "ไม่มีโครงการเลยกำหนด", href: "/budget/projects", surfaces: ["today", ...QUIET], kind: "state", entity: "budget_project", redRule: "never" },
+  { key: "projectChangeRequestPending", title: "คำขอแก้ไขโครงการรออนุมัติ", digestLabel: "📝 คำขอแก้ไขโครงการรออนุมัติ", icon: FileClock, severity: "info", empty: "ไม่มีคำขอแก้ไขโครงการค้าง", href: "/budget/projects/change-requests", surfaces: ["today", ...QUIET], kind: "state", entity: "budget_project", redRule: "never" },
 ];
 
 export const ALERT_CATEGORY_BY_KEY: Record<AlertCategoryKey, AlertCategoryMeta> =

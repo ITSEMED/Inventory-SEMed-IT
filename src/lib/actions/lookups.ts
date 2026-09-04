@@ -446,7 +446,7 @@ export async function searchAll(query: string): Promise<SearchHit[]> {
   const like = { contains: q, mode: "insensitive" as const };
   const TAKE = 8;
 
-  const [assets, components, tickets, requests, procurements, loans, employees, articles, contracts, accessRequests, incidents, kpiMetrics, designRequests] = await Promise.all([
+  const [assets, components, tickets, requests, procurements, loans, employees, articles, contracts, accessRequests, incidents, kpiMetrics, designRequests, budgetProjects] = await Promise.all([
     prisma.asset.findMany({
       where: {
         OR: [
@@ -519,6 +519,11 @@ export async function searchAll(query: string): Promise<SearchHit[]> {
     prisma.designRequest.findMany({
       where: { deletedAt: null, OR: [{ requestNo: like }, { requesterName: like }, { title: like }, { workType: like }] },
       select: { id: true, requestNo: true, requesterName: true, title: true, workType: true, createdAt: true },
+      take: TAKE,
+    }),
+    prisma.budgetProject.findMany({
+      where: { deletedAt: null, OR: [{ name: like }, { team: like }, { picEmail: like }] },
+      select: { id: true, name: true, team: true, picEmail: true, createdAt: true },
       take: TAKE,
     }),
   ]);
@@ -635,6 +640,14 @@ export async function searchAll(query: string): Promise<SearchHit[]> {
       sub: [r.requesterName, r.title].filter(Boolean).join(" · "),
       score: scoreHit(q, [r.requestNo, r.requesterName, r.title, r.workType]),
       recency: r.createdAt.getTime(),
+    })),
+    ...budgetProjects.map((p) => ({
+      type: "budget_project" as const,
+      href: `/budget/projects/${p.id}`,
+      title: p.name,
+      sub: [p.team, p.picEmail].filter(Boolean).join(" · "),
+      score: scoreHit(q, [p.name, p.team, p.picEmail]),
+      recency: p.createdAt.getTime(),
     })),
   ].filter((h) => h.score > 0);
 
