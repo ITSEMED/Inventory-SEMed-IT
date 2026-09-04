@@ -616,3 +616,37 @@ export async function removeSoftwareRegisterAttachment(id: number): Promise<Acti
     return { ok: false, error: (e as Error).message };
   }
 }
+
+// ─── ไฟล์แนบโครงการงบประมาณ (mirror ไฟล์แนบทะเบียนซอฟต์แวร์ด้านบนเป๊ะ) ──────────────
+export async function uploadBudgetProjectAttachment(projectId: number, formData: FormData): Promise<ActionResult> {
+  try {
+    const file = formData.get("file") as File | null;
+    if (!file || file.size === 0) return { ok: false, error: "ไม่พบไฟล์" };
+    if (!DOC_TYPES.includes(file.type)) return { ok: false, error: "รองรับรูปภาพหรือ PDF เท่านั้น" };
+    if (file.size > 10 * MB) return { ok: false, error: "ไฟล์ต้องไม่เกิน 10MB" };
+    const { email } = await requireCap("budget:write");
+    const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(-60);
+    const path = `budget-projects/${projectId}/attachments/${Date.now()}-${safeName}`;
+    await uploadObject(path, file, "doc");
+    await prisma.budgetProjectAttachment.create({
+      data: { projectId, filePath: path, fileName: file.name.slice(0, 200), contentType: file.type || null, uploadedByEmail: email },
+    });
+    revalidatePath("/budget/projects");
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+export async function removeBudgetProjectAttachment(id: number): Promise<ActionResult> {
+  try {
+    await requireCap("budget:write");
+    const att = await prisma.budgetProjectAttachment.findUniqueOrThrow({ where: { id } });
+    await removeObjects([att.filePath]).catch(() => {});
+    await prisma.budgetProjectAttachment.delete({ where: { id } });
+    revalidatePath("/budget/projects");
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}

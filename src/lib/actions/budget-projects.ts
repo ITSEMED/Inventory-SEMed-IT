@@ -34,6 +34,23 @@ async function loadProjectForEdit(projectId: number) {
 
 // ─── กิจกรรมย่อย ─────────────────────────────────────────────────────────────
 
+/** เดินสายโซ่ dependsOnActivityId จาก startId ว่าจะย้อนมาเจอ targetId เอง (วนลูป) ไหม
+    ใช้ตอนจะตั้ง targetId เป็นกิจกรรมที่ startId ต้องทำก่อน — ถ้าเจอ = ห้ามตั้ง */
+async function wouldCreateDependencyCycle(startId: number, targetId: number): Promise<boolean> {
+  let cur: number | null = startId;
+  const seen = new Set<number>();
+  while (cur != null) {
+    if (cur === targetId) return true;
+    if (seen.has(cur)) return false; // กันวนลูปไม่รู้จบถ้าข้อมูลเดิมเสียอยู่แล้ว
+    seen.add(cur);
+    const row: { dependsOnActivityId: number | null } | null = await prisma.budgetProjectActivity.findUnique({
+      where: { id: cur }, select: { dependsOnActivityId: true },
+    });
+    cur = row?.dependsOnActivityId ?? null;
+  }
+  return false;
+}
+
 export async function upsertProjectActivity(input: {
   id?: number;
   projectId: number;
@@ -42,6 +59,8 @@ export async function upsertProjectActivity(input: {
   picEmail?: string | null;
   startDate: string;
   targetDate: string;
+  isMilestone?: boolean;
+  dependsOnActivityId?: number | null;
 }): Promise<ActionResult & { id?: number }> {
   try {
     const op = await requireCap("budget:write");
@@ -55,6 +74,23 @@ export async function upsertProjectActivity(input: {
     const project = await loadProjectForEdit(input.projectId);
     await assertProjectEditable(project.docStatus);
 
+    let dependsOnActivityId: number | null = null;
+    if (input.dependsOnActivityId != null) {
+      if (input.id != null && input.dependsOnActivityId === input.id) {
+        return { ok: false, error: "กิจกรรมพึ่งพาตัวเองไม่ได้" };
+      }
+      const dep = await prisma.budgetProjectActivity.findUnique({
+        where: { id: input.dependsOnActivityId }, select: { projectId: true },
+      });
+      if (!dep || dep.projectId !== input.projectId) {
+        return { ok: false, error: "กิจกรรมที่ต้องทำก่อนต้องอยู่โครงการเดียวกัน" };
+      }
+      if (input.id != null && await wouldCreateDependencyCycle(input.dependsOnActivityId, input.id)) {
+        return { ok: false, error: "ตั้งค่านี้จะทำให้เกิดการพึ่งพากันเป็นวงกลม" };
+      }
+      dependsOnActivityId = input.dependsOnActivityId;
+    }
+
     // ฟิลด์เนื้อหาล้วน — **ไม่มี projectId** โดยตั้งใจ ดูเหตุผลที่ path แก้ไขด้านล่าง
     const data = {
       name: input.name.trim(),
@@ -62,6 +98,8 @@ export async function upsertProjectActivity(input: {
       picEmail: input.picEmail?.trim() || null,
       startDate: start,
       targetDate: target,
+      isMilestone: input.isMilestone ?? false,
+      dependsOnActivityId,
     };
 
     if (input.id) {
@@ -102,6 +140,39 @@ export async function deleteProjectActivity(id: number): Promise<ActionResult> {
     // ช่องผลจริงถูกลบตามด้วย onDelete: Cascade — ตั้งใจ เพราะผลรายสัปดาห์ไม่มีความหมายถ้าไม่มีกิจกรรม
     await prisma.budgetProjectActivity.delete({ where: { id } });
     await logAudit({ entity: "budget_project_activity", entityId: id, action: "delete", byEmail: op.email, summary: `ลบกิจกรรม "${activity.name}" จากโครงการ "${activity.project.name}"` });
+    revalidatePath("/budget", "layout");
+    return { ok: true };
+  } catch (e) { return { ok: false, error: (e as Error).message }; }
+}
+
+/** ขึ้น/ลงลำดับกิจกรรมในตาราง — สลับ sortOrder กับกิจกรรมข้างเคียง (เรียงตาม sortOrder,id เดียวกับ
+    ที่ทุกหน้าจอใช้อ่าน) ไม่กระทบวันที่/แผนใดๆ เป็นแค่ลำดับแสดงผล */
+export async function moveProjectActivity(id: number, direction: "up" | "down"): Promise<ActionResult> {
+  try {
+    const op = await requireCap("budget:write");
+    const activity = await prisma.budgetProjectActivity.findUnique({
+      where: { id },
+      select: { projectId: true, sortOrder: true, project: { select: { name: true, docStatus: true } } },
+    });
+    if (!activity) return { ok: false, error: "ไม่พบกิจกรรม" };
+    await assertProjectEditable(activity.project.docStatus);
+
+    const siblings = await prisma.budgetProjectActivity.findMany({
+      where: { projectId: activity.projectId },
+      orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
+      select: { id: true, sortOrder: true },
+    });
+    const idx = siblings.findIndex((s) => s.id === id);
+    const swapIdx = direction === "up" ? idx - 1 : idx + 1;
+    if (idx < 0 || swapIdx < 0 || swapIdx >= siblings.length) return { ok: true }; // อยู่หัว/ท้ายอยู่แล้ว เงียบๆ ไม่ error
+
+    const a = siblings[idx];
+    const b = siblings[swapIdx];
+    await prisma.$transaction([
+      prisma.budgetProjectActivity.update({ where: { id: a.id }, data: { sortOrder: b.sortOrder } }),
+      prisma.budgetProjectActivity.update({ where: { id: b.id }, data: { sortOrder: a.sortOrder } }),
+    ]);
+    await logAudit({ entity: "budget_project_activity", entityId: id, action: "update", byEmail: op.email, summary: `ย้ายลำดับกิจกรรมในโครงการ "${activity.project.name}"` });
     revalidatePath("/budget", "layout");
     return { ok: true };
   } catch (e) { return { ok: false, error: (e as Error).message }; }
@@ -171,7 +242,10 @@ export async function setProjectDocStatus(projectId: number, next: BudgetDocStat
     const op = next === "approved" ? await requireCap("budget:approve") : await requireCap("budget:write");
     const project = await prisma.budgetProject.findUnique({
       where: { id: projectId, deletedAt: null },
-      select: { name: true, docStatus: true, preparedAt: true, reviewedAt: true, approvedAt: true },
+      select: {
+        name: true, docStatus: true, preparedAt: true, reviewedAt: true, approvedAt: true, status: true,
+        closureSummary: true, closureIssues: true, closureNextStep: true,
+      },
     });
     if (!project) return { ok: false, error: "ไม่พบโครงการ" };
     // ถอยออกจากสถานะอนุมัติ (ตีกลับ) ก็ต้องมีสิทธิ์อนุมัติ — ไม่งั้น staff ธรรมดาปลดล็อกเอกสารเองได้
@@ -179,12 +253,42 @@ export async function setProjectDocStatus(projectId: number, next: BudgetDocStat
     if (!canTransitionTo(project.docStatus, next)) {
       return { ok: false, error: "ข้ามขั้นไม่ได้ — ต้องเดินทีละขั้นตามลำดับเอกสาร" };
     }
+    // โครงการที่ status=done คือตัวที่จะถูกนับ KPI Y1 — บังคับกรอกสรุปปิดโครงการครบทั้ง 3 ช่อง
+    // ก่อนอนุมัติเอกสารเท่านั้น (โครงการที่ยังไม่เสร็จ/ถูกยกเลิก อนุมัติได้ตามปกติ ไม่บังคับ)
+    if (next === "approved" && project.status === "done") {
+      if (!project.closureSummary?.trim() || !project.closureIssues?.trim() || !project.closureNextStep?.trim()) {
+        return { ok: false, error: "โครงการนี้เสร็จแล้ว ต้องบันทึกสรุปปิดโครงการ+บทเรียนที่ได้ให้ครบก่อนอนุมัติ" };
+      }
+    }
 
     await prisma.budgetProject.update({
       where: { id: projectId },
       data: { docStatus: next, ...projectStamp(next, project, new Date(), op.email) },
     });
     await logAudit({ entity: "budget_project", entityId: projectId, action: "update", byEmail: op.email, summary: `เปลี่ยนสถานะเอกสารโครงการ "${project.name}" → ${next}` });
+    revalidatePath("/budget", "layout");
+    return { ok: true };
+  } catch (e) { return { ok: false, error: (e as Error).message }; }
+}
+
+/** บันทึก/แก้ไขสรุปปิดโครงการ + บทเรียนที่ได้ (PDCA) — เขียนได้เสมอที่ budget:write ไม่ผูกกับ
+    isProjectLocked เพราะเป็นข้อมูลปิดงาน ไม่ใช่แผน ต้องแก้ย้อนหลังได้แม้เอกสารอนุมัติไปแล้ว */
+export async function closeProject(
+  projectId: number,
+  input: { summary: string; issues: string; nextStep: string },
+): Promise<ActionResult> {
+  try {
+    const op = await requireCap("budget:write");
+    const project = await prisma.budgetProject.findUnique({ where: { id: projectId, deletedAt: null }, select: { name: true } });
+    if (!project) return { ok: false, error: "ไม่พบโครงการ" };
+    await prisma.budgetProject.update({
+      where: { id: projectId },
+      data: {
+        closureSummary: input.summary.trim(), closureIssues: input.issues.trim(), closureNextStep: input.nextStep.trim(),
+        closedByEmail: op.email, closedAt: new Date(),
+      },
+    });
+    await logAudit({ entity: "budget_project", entityId: projectId, action: "update", byEmail: op.email, summary: `บันทึกสรุปปิดโครงการ "${project.name}"` });
     revalidatePath("/budget", "layout");
     return { ok: true };
   } catch (e) { return { ok: false, error: (e as Error).message }; }

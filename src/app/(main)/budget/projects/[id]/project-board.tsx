@@ -8,6 +8,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { Select } from "@/components/ui/select";
 import { Field } from "@/components/ui/field";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
@@ -19,8 +20,9 @@ import { ProjectIssuesCard, type IssueRow } from "@/components/budget/project-is
 import { projectProgress, varianceLabel, monthlyTrend } from "@/lib/budget-project-progress";
 import { ProjectTrendLine } from "@/components/budget/budget-charts-lazy";
 import { buildProjectDocSteps, isProjectLocked, canMarkActual as canMarkActualRule } from "@/lib/budget-project-flow";
-import { upsertProjectActivity, deleteProjectActivity, setProjectDocStatus, requestProjectChange } from "@/lib/actions/budget-projects";
+import { upsertProjectActivity, deleteProjectActivity, setProjectDocStatus, requestProjectChange, closeProject } from "@/lib/actions/budget-projects";
 import { ProjectDialog, type Dept } from "../projects-client";
+import { ProjectAttachmentsPanel, type ProjectAttachmentItem } from "@/components/budget/project-attachments-panel";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 import type { BudgetDocStatus, BudgetProjectStatus, ProjectChangeRequestStatus } from "@prisma/client";
@@ -33,6 +35,8 @@ type ProjectRow = {
   reviewedByEmail: string | null; reviewedAt: string | null;
   approvedByEmail: string | null; approvedAt: string | null;
   note: string | null;
+  closureSummary: string | null; closureIssues: string | null; closureNextStep: string | null;
+  closedByEmail: string | null; closedAt: string | null;
 };
 
 type ChangeRow = { id: number; reason: string; status: ProjectChangeRequestStatus; requestedByEmail: string; requestedAt: string; decisionNote: string | null };
@@ -40,12 +44,13 @@ type ChangeRow = { id: number; reason: string; status: ProjectChangeRequestStatu
 const accents = STAT_TILE_ACCENTS;
 
 export function ProjectBoard({
-  project, activities, issues, changeRequests, spend, yearCe, nowMs, canWrite, canApprove, operatorEmail, departments,
+  project, activities, issues, changeRequests, attachments, spend, yearCe, nowMs, canWrite, canApprove, operatorEmail, departments,
 }: {
   project: ProjectRow;
   activities: GridActivity[];
   issues: IssueRow[];
   changeRequests: ChangeRow[];
+  attachments: ProjectAttachmentItem[];
   spend: { budget: number; committed: number; paid: number };
   yearCe: number;
   nowMs: number;
@@ -59,6 +64,7 @@ export function ProjectBoard({
   const [confirmDel, setConfirmDel] = useState<GridActivity | null>(null);
   const [changeOpen, setChangeOpen] = useState(false);
   const [editingProject, setEditingProject] = useState(false);
+  const [closureOpen, setClosureOpen] = useState(false);
   const [pending, startTransition] = useTransition();
 
   const locked = isProjectLocked(project.docStatus);
@@ -68,7 +74,7 @@ export function ProjectBoard({
     startDate: project.startDate,
     endDate: project.endDate,
     manualProgress: project.progress,
-    activities: activities.map((a) => ({ id: a.id, name: a.name, startDate: a.startDate, targetDate: a.targetDate, actualSlots: a.actualSlots })),
+    activities: activities.map((a) => ({ id: a.id, name: a.name, startDate: a.startDate, targetDate: a.targetDate, actualSlots: a.actualSlots, dependsOnActivityId: a.dependsOnActivityId })),
     yearCe,
     now: new Date(nowMs),
   }), [project, activities, yearCe, nowMs]);
@@ -286,12 +292,44 @@ export function ProjectBoard({
         </Card>
       )}
 
+      <ProjectAttachmentsPanel projectId={project.id} attachments={attachments} canWrite={canWrite} />
+
       <ProjectIssuesCard projectId={project.id} issues={issues} canWrite={canWrite} isDelayed={progress.tone === "behind"} />
+
+      {/* ปิดโครงการ + บทเรียนที่ได้ — โผล่เฉพาะ status=done (โครงการที่ทำเสร็จแล้วจริง) บังคับกรอก
+          ครบ 3 ช่องเฉพาะตอนจะย้าย docStatus → approved (ดู setProjectDocStatus) ไม่บังคับตอนอื่น */}
+      {project.status === "done" && (
+        <Card className="space-y-3 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-sm font-semibold text-foreground">ปิดโครงการ + บทเรียนที่ได้</h3>
+            {canWrite && (
+              <Button size="sm" variant="outline" onClick={() => setClosureOpen(true)} disabled={pending}>
+                {project.closedAt ? "แก้ไขสรุปปิดโครงการ" : "บันทึกสรุปปิดโครงการ"}
+              </Button>
+            )}
+          </div>
+          {project.closedAt ? (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <ClosureField label="สรุปผล" value={project.closureSummary} />
+              <ClosureField label="ปัญหา/อุปสรรค" value={project.closureIssues} />
+              <ClosureField label="ข้อเสนอแนะครั้งต่อไป" value={project.closureNextStep} />
+            </div>
+          ) : (
+            <p className="text-xs text-muted-foreground">
+              ยังไม่ได้บันทึกสรุปปิดโครงการ — ต้องกรอกให้ครบก่อนกดอนุมัติเอกสาร (KPI Y1 นับเฉพาะโครงการที่เสร็จแล้ว + เอกสารอนุมัติแล้ว)
+            </p>
+          )}
+          {project.closedAt && (
+            <p className="text-2xs text-muted-foreground">บันทึกโดย {project.closedByEmail ?? "—"} · {formatDate(project.closedAt)}</p>
+          )}
+        </Card>
+      )}
 
       {editing && (
         <ActivityDialog
           projectId={project.id}
           activity={editing === "new" ? null : editing}
+          siblings={activities}
           onClose={() => setEditing(null)}
           onSaved={() => { setEditing(null); router.refresh(); }}
         />
@@ -328,6 +366,15 @@ export function ProjectBoard({
           }}
           onClose={() => setEditingProject(false)}
           onSaved={() => { setEditingProject(false); router.refresh(); }}
+        />
+      )}
+
+      {closureOpen && (
+        <ClosureDialog
+          projectId={project.id}
+          initial={{ summary: project.closureSummary, issues: project.closureIssues, nextStep: project.closureNextStep }}
+          onClose={() => setClosureOpen(false)}
+          onSaved={() => { setClosureOpen(false); router.refresh(); }}
         />
       )}
     </div>
@@ -402,14 +449,16 @@ function pctOf(n: number, d: number): number {
   return d > 0 ? Math.round((n / d) * 100) : 0;
 }
 
-function ActivityDialog({ projectId, activity, onClose, onSaved }: {
-  projectId: number; activity: GridActivity | null; onClose: () => void; onSaved: () => void;
+function ActivityDialog({ projectId, activity, siblings, onClose, onSaved }: {
+  projectId: number; activity: GridActivity | null; siblings: GridActivity[]; onClose: () => void; onSaved: () => void;
 }) {
   const [name, setName] = useState(activity?.name ?? "");
   const [detail, setDetail] = useState(activity?.detail ?? "");
   const [picEmail, setPicEmail] = useState(activity?.picEmail ?? "");
   const [startDate, setStartDate] = useState(activity?.startDate.slice(0, 10) ?? "");
   const [targetDate, setTargetDate] = useState(activity?.targetDate.slice(0, 10) ?? "");
+  const [isMilestone, setIsMilestone] = useState(activity?.isMilestone ?? false);
+  const [dependsOnActivityId, setDependsOnActivityId] = useState(String(activity?.dependsOnActivityId ?? ""));
   const [saving, setSaving] = useState(false);
 
   const isDirty =
@@ -417,9 +466,14 @@ function ActivityDialog({ projectId, activity, onClose, onSaved }: {
     detail !== (activity?.detail ?? "") ||
     picEmail !== (activity?.picEmail ?? "") ||
     startDate !== (activity?.startDate.slice(0, 10) ?? "") ||
-    targetDate !== (activity?.targetDate.slice(0, 10) ?? "");
+    targetDate !== (activity?.targetDate.slice(0, 10) ?? "") ||
+    isMilestone !== (activity?.isMilestone ?? false) ||
+    dependsOnActivityId !== String(activity?.dependsOnActivityId ?? "");
   const { confirm, dialog: confirmDialog } = useConfirm();
   const guardClose = useUnsavedChangesGuard(isDirty, confirm);
+
+  // เลือก "กิจกรรมที่ต้องทำก่อน" ได้จากกิจกรรมอื่นในโครงการเดียวกันเท่านั้น (ห้ามพึ่งพาตัวเอง)
+  const depOptions = siblings.filter((s) => s.id !== activity?.id);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -429,6 +483,7 @@ function ActivityDialog({ projectId, activity, onClose, onSaved }: {
     const res = await upsertProjectActivity({
       id: activity?.id, projectId, name: name.trim(), detail: detail.trim() || null,
       picEmail: picEmail.trim() || null, startDate, targetDate,
+      isMilestone, dependsOnActivityId: dependsOnActivityId ? Number(dependsOnActivityId) : null,
     });
     setSaving(false);
     if (res.ok) { toast.success(activity ? "บันทึกแล้ว" : "เพิ่มกิจกรรมแล้ว"); onSaved(); }
@@ -454,6 +509,16 @@ function ActivityDialog({ projectId, activity, onClose, onSaved }: {
             <Field label="วันเริ่ม"><DatePicker value={startDate} onChange={setStartDate} /></Field>
             <Field label="วันเป้าหมาย"><DatePicker value={targetDate} onChange={setTargetDate} /></Field>
           </div>
+          <Field label="กิจกรรมที่ต้องทำก่อน (ไม่บังคับ)" hint="เตือนอย่างเดียวถ้าเริ่มก่อนกิจกรรมนี้เสร็จ — ไม่ขยับวันให้อัตโนมัติ">
+            <Select value={dependsOnActivityId} onChange={(e) => setDependsOnActivityId(e.target.value)}>
+              <option value="">— ไม่มี —</option>
+              {depOptions.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+            </Select>
+          </Field>
+          <label className="flex items-center gap-2 text-xs text-foreground">
+            <input type="checkbox" checked={isMilestone} onChange={(e) => setIsMilestone(e.target.checked)} className="h-4 w-4 rounded border-border" />
+            เป็น Milestone (หมุดสำคัญบนตาราง/Gantt รวม)
+          </label>
         </div>
         <DialogFooter>
           <Button type="button" variant="ghost" onClick={() => guardClose(false, (o) => !o && onClose())} disabled={saving}>ยกเลิก</Button>
@@ -501,6 +566,64 @@ function ChangeRequestDialog({ projectId, onClose, onSaved }: {
         <DialogFooter>
           <Button type="button" variant="ghost" onClick={() => guardClose(false, (o) => !o && onClose())} disabled={saving}>ยกเลิก</Button>
           <Button type="submit" variant="primary" loading={saving} disabled={!reason.trim()}>ส่งคำขอ</Button>
+        </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+    {confirmDialog}
+    </>
+  );
+}
+
+function ClosureField({ label, value }: { label: string; value: string | null }) {
+  return (
+    <div className="rounded-lg border border-border px-3 py-2">
+      <p className="text-2xs font-medium text-muted-foreground">{label}</p>
+      <p className="mt-0.5 whitespace-pre-wrap text-xs text-foreground">{value || "—"}</p>
+    </div>
+  );
+}
+
+function ClosureDialog({ projectId, initial, onClose, onSaved }: {
+  projectId: number;
+  initial: { summary: string | null; issues: string | null; nextStep: string | null };
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const [summary, setSummary] = useState(initial.summary ?? "");
+  const [issues, setIssues] = useState(initial.issues ?? "");
+  const [nextStep, setNextStep] = useState(initial.nextStep ?? "");
+  const [saving, setSaving] = useState(false);
+  const isDirty = summary !== (initial.summary ?? "") || issues !== (initial.issues ?? "") || nextStep !== (initial.nextStep ?? "");
+  const { confirm, dialog: confirmDialog } = useConfirm();
+  const guardClose = useUnsavedChangesGuard(isDirty, confirm);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!summary.trim() || !issues.trim() || !nextStep.trim()) { toast.error("กรุณากรอกให้ครบทั้ง 3 ช่อง"); return; }
+    setSaving(true);
+    const res = await closeProject(projectId, { summary: summary.trim(), issues: issues.trim(), nextStep: nextStep.trim() });
+    setSaving(false);
+    if (res.ok) { toast.success("บันทึกสรุปปิดโครงการแล้ว"); onSaved(); } else toast.error(res.error ?? "บันทึกไม่สำเร็จ");
+  }
+
+  return (
+    <>
+    <Dialog open onOpenChange={(v) => guardClose(v, (o) => !o && onClose())}>
+      <DialogContent className="max-w-lg">
+        <DialogHeader>
+          <DialogTitle>สรุปปิดโครงการ + บทเรียนที่ได้</DialogTitle>
+          <DialogDescription>ต้องกรอกครบทั้ง 3 ช่องก่อนกดอนุมัติเอกสารของโครงการที่เสร็จแล้ว (นับ KPI Y1)</DialogDescription>
+        </DialogHeader>
+        <form onSubmit={submit} className="contents">
+        <div className="grid gap-3">
+          <Field label="สรุปผลโครงการ"><Textarea value={summary} onChange={(e) => setSummary(e.target.value)} rows={2} placeholder="สิ่งที่ทำได้ตามเป้าหมาย" /></Field>
+          <Field label="ปัญหา/อุปสรรคที่พบ"><Textarea value={issues} onChange={(e) => setIssues(e.target.value)} rows={2} /></Field>
+          <Field label="ข้อเสนอแนะสำหรับครั้งต่อไป"><Textarea value={nextStep} onChange={(e) => setNextStep(e.target.value)} rows={2} /></Field>
+        </div>
+        <DialogFooter>
+          <Button type="button" variant="ghost" onClick={() => guardClose(false, (o) => !o && onClose())} disabled={saving}>ยกเลิก</Button>
+          <Button type="submit" variant="primary" loading={saving} disabled={!summary.trim() || !issues.trim() || !nextStep.trim()}>บันทึก</Button>
         </DialogFooter>
         </form>
       </DialogContent>

@@ -11,6 +11,7 @@ import { buildBudgetProjectSpec } from "@/lib/export/budget-project-report-specs
 import { activityProgress } from "@/lib/budget-project-progress";
 import { PdfExportButton } from "@/components/reports/pdf-export-button";
 import { ProjectCsvExportButton } from "@/components/budget/project-csv-export-button";
+import { getSignedUrls } from "@/lib/media";
 import { ProjectBoard } from "./project-board";
 
 export default async function BudgetProjectDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -24,20 +25,22 @@ export default async function BudgetProjectDetailPage({ params }: { params: Prom
       department: { select: { name: true } },
       activities: {
         orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
-        include: { weeks: { select: { slot: true } } },
+        include: { weeks: { select: { slot: true, doneByEmail: true, doneAt: true } } },
       },
       issues: { orderBy: [{ status: "asc" }, { id: "desc" }] },
       changeRequests: { orderBy: { id: "desc" }, take: 5 },
       expenses: { select: { id: true, status: true, baseAmount: true, vatAmount: true, whtAmount: true } },
+      attachments: { orderBy: { createdAt: "desc" } },
     },
   });
   if (!project) notFound();
 
-  const [canWrite, canApprove, op, departments] = await Promise.all([
+  const [canWrite, canApprove, op, departments, signedAttachments] = await Promise.all([
     hasCap("budget:write"),
     hasCap("budget:approve"),
     getOperator(),
     prisma.department.findMany({ where: { deletedAt: null }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
+    getSignedUrls(project.attachments.map((a) => a.filePath)),
   ]);
 
   // net = base + vat − wht (สูตรเดียวกับที่ budget-aggregate.ts ใช้ — อย่าคำนวณต่างกันคนละหน้า)
@@ -120,7 +123,15 @@ export default async function BudgetProjectDetailPage({ params }: { params: Prom
           approvedByEmail: project.approvedByEmail,
           approvedAt: project.approvedAt?.toISOString() ?? null,
           note: project.note,
+          closureSummary: project.closureSummary,
+          closureIssues: project.closureIssues,
+          closureNextStep: project.closureNextStep,
+          closedByEmail: project.closedByEmail,
+          closedAt: project.closedAt?.toISOString() ?? null,
         }}
+        attachments={project.attachments.map((a) => ({
+          id: a.id, fileName: a.fileName, contentType: a.contentType, url: signedAttachments[a.filePath] ?? null,
+        }))}
         activities={project.activities.map((a) => ({
           id: a.id,
           name: a.name,
@@ -129,6 +140,9 @@ export default async function BudgetProjectDetailPage({ params }: { params: Prom
           startDate: a.startDate.toISOString(),
           targetDate: a.targetDate.toISOString(),
           actualSlots: a.weeks.map((w) => w.slot),
+          weekMeta: Object.fromEntries(a.weeks.map((w) => [w.slot, { doneByEmail: w.doneByEmail, doneAt: w.doneAt.toISOString() }])),
+          isMilestone: a.isMilestone,
+          dependsOnActivityId: a.dependsOnActivityId,
         }))}
         issues={project.issues.map((i) => ({
           id: i.id,

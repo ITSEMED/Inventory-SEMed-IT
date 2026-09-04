@@ -29,6 +29,8 @@ export type ActivityInput = {
   targetDate: string | null;
   /** ช่องสัปดาห์ที่บันทึกผลจริงไว้ (จาก BudgetProjectWeek.slot) */
   actualSlots: number[];
+  /** กิจกรรมที่ต้องทำก่อน — ใช้แค่ "เตือน" ใน projectProgress() ห้ามใช้ขยับวันอัตโนมัติ */
+  dependsOnActivityId?: number | null;
 };
 
 export type ActivityProgress = {
@@ -203,7 +205,22 @@ export function projectProgress(input: {
     };
   }
 
-  const rows = activities.map((a) => activityProgress(a, yearCe, now));
+  const rawRows = activities.map((a) => activityProgress(a, yearCe, now));
+  // เตือน (ไม่บล็อก/ไม่ขยับวันใดๆ) กิจกรรมที่เริ่มทำจริงแล้ว ทั้งที่กิจกรรมที่ต้องทำก่อนยังไม่เสร็จ —
+  // ต้องทำที่ระดับนี้ (ไม่ใช่ใน activityProgress) เพราะต้องมองเห็นกิจกรรมพี่น้องทั้งหมดในโครงการ
+  const byId = new Map(rawRows.map((r) => [r.id, r]));
+  const nameById = new Map(activities.map((a) => [a.id, a.name]));
+  const rows = activities.map((a, i) => {
+    const r = rawRows[i];
+    const dep = a.dependsOnActivityId != null ? byId.get(a.dependsOnActivityId) : null;
+    if (!dep || dep.complete || r.actualCount === 0) return r;
+    const reason = `เริ่มทำก่อนกิจกรรม "${nameById.get(a.dependsOnActivityId!) ?? "?"}" ที่ต้องทำก่อนจะเสร็จ`;
+    return {
+      ...r,
+      needsReview: true,
+      reviewReason: r.reviewReason ? `${r.reviewReason} · ${reason}` : reason,
+    };
+  });
   const plannedCount = rows.reduce((s, r) => s + r.plannedCount, 0);
   const actualCount = rows.reduce((s, r) => s + r.actualCount, 0);
   const plannedElapsedCount = rows.reduce((s, r) => s + r.plannedElapsedCount, 0);

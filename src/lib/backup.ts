@@ -46,6 +46,7 @@ export const EXPECTED_BACKUP_TABLE_KEYS = [
   // โครงการงบประมาณ (feat(budget) 8a5b72e7) restore แล้วได้โครงการเปล่า กิจกรรม/ผลงานรายสัปดาห์
   // ทั้งปี/ปัญหา/คำขอแก้ไข หายเกลี้ยง — พบตอน audit โมดูลนี้ 2569-09-05
   "budgetProjectActivities", "budgetProjectWeeks", "budgetProjectIssues", "budgetProjectChangeRequests",
+  "budgetProjectAttachments",
 ] as const;
 
 // Backups issue ~24 sequential queries. The pooled DATABASE_URL (pgbouncer
@@ -158,6 +159,7 @@ async function collectAllTables() {
   const budgetProjectWeeks = await backupPrisma.budgetProjectWeek.findMany();
   const budgetProjectIssues = await backupPrisma.budgetProjectIssue.findMany();
   const budgetProjectChangeRequests = await backupPrisma.budgetProjectChangeRequest.findMany();
+  const budgetProjectAttachments = await backupPrisma.budgetProjectAttachment.findMany();
 
   return {
     sites, vendors, assetCategories, notifyLogs, appSettings, ticketFields, rolePermissions, budgetCategories,
@@ -178,6 +180,7 @@ async function collectAllTables() {
     kpiFormTemplates, kpiFormFieldPlacements, kpiPrintArchives, systemIncidents, orgHolidays,
     designRequests, designRequestPauses,
     budgetProjectActivities, budgetProjectWeeks, budgetProjectIssues, budgetProjectChangeRequests,
+    budgetProjectAttachments,
   };
 }
 

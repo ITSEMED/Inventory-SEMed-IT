@@ -64,6 +64,7 @@ const INSERT_ORDER = [
   // budget_project_weeks.activity_id อ้างถึง FK นี้ (NOT NULL) — issues/changeRequests ผูกกับ
   // budgetProjects ตรง ไม่ต้องเรียงกับกันเอง
   "budgetProjectActivities", "budgetProjectWeeks", "budgetProjectIssues", "budgetProjectChangeRequests",
+  "budgetProjectAttachments",
   "assets", "assetComputerSpecs", "assetUpsDetails", "assetMobileDetails", "assetNetworkDetails", "assetPhoneDetails",
   "assetTvDetails", "assetPrinterDetails", "assetComponents", "assetMovements", "movementAttachments",
   "repairTickets", "repairComments", "repairAttachments", "upsBatteryReplacements", "upsBatteries", "printerTonerReplacements",
@@ -115,6 +116,7 @@ const MODELS: Record<Key, { delegate: any; table: string; hasSeq: boolean }> = {
   budgetProjectWeeks: { delegate: prisma.budgetProjectWeek, table: "budget_project_weeks", hasSeq: true },
   budgetProjectIssues: { delegate: prisma.budgetProjectIssue, table: "budget_project_issues", hasSeq: true },
   budgetProjectChangeRequests: { delegate: prisma.budgetProjectChangeRequest, table: "budget_project_change_requests", hasSeq: true },
+  budgetProjectAttachments: { delegate: prisma.budgetProjectAttachment, table: "budget_project_attachments", hasSeq: true },
   assets: { delegate: prisma.asset, table: "assets", hasSeq: true },
   assetComputerSpecs: { delegate: prisma.assetComputerSpec, table: "asset_computer_specs", hasSeq: false },
   assetUpsDetails: { delegate: prisma.assetUpsDetail, table: "asset_ups_details", hasSeq: false },
@@ -294,6 +296,7 @@ function modelProp(key: Key): string {
     budgetPlans: "budgetPlan", budgetProjects: "budgetProject",
     budgetProjectActivities: "budgetProjectActivity", budgetProjectWeeks: "budgetProjectWeek",
     budgetProjectIssues: "budgetProjectIssue", budgetProjectChangeRequests: "budgetProjectChangeRequest",
+    budgetProjectAttachments: "budgetProjectAttachment",
     assets: "asset", assetComputerSpecs: "assetComputerSpec", assetUpsDetails: "assetUpsDetail",
     assetMobileDetails: "assetMobileDetail", assetNetworkDetails: "assetNetworkDetail",
     assetPhoneDetails: "assetPhoneDetail", assetTvDetails: "assetTvDetail", assetPrinterDetails: "assetPrinterDetail",

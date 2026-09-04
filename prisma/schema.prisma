@@ -3181,6 +3181,13 @@ model BudgetProject {
   /// โครงการ+กิจกรรม+ผลงานรายสัปดาห์ทั้งปี+ปัญหา+คำขอแก้ไข หายพร้อมกันหมด (cascade) กู้คืนไม่ได้เลย
   /// (พบตอน audit โมดูลนี้ 2569-09-05) — ทุก query ที่อ่านโครงการต้องกรอง deletedAt: null เสมอ
   deletedAt       DateTime?           @map("deleted_at")
+  /// ปิดโครงการ + บทเรียนที่ได้ (PDCA) — บังคับกรอกครบทั้ง 3 ช่องเฉพาะตอนย้าย docStatus → approved
+  /// ขณะ status=done (คือโครงการที่จะถูกนับ KPI Y1 จริง) โครงการอื่นกรอกไม่กรอกก็ได้ ดู setProjectDocStatus
+  closureSummary  String?             @map("closure_summary")
+  closureIssues   String?             @map("closure_issues")
+  closureNextStep String?             @map("closure_next_step")
+  closedByEmail   String?             @map("closed_by_email") @db.VarChar(120)
+  closedAt        DateTime?           @map("closed_at")
   createdAt       DateTime            @default(now()) @map("created_at")
   updatedAt       DateTime            @updatedAt @map("updated_at")
   department      Department?         @relation(fields: [departmentId], references: [id])
@@ -3189,10 +3196,27 @@ model BudgetProject {
   issues         BudgetProjectIssue[]
   changeRequests BudgetProjectChangeRequest[]
   expenses       Expense[]
+  attachments    BudgetProjectAttachment[]
 
   @@index([fiscalYearBE])
   @@index([deletedAt])
   @@map("budget_projects")
+}
+
+/// ไฟล์แนบโครงการ (ใบเสนอราคา/เอกสารประกอบ/ภาพหน้างาน ฯลฯ) — mirror SoftwareRegisterAttachment เป๊ะ
+model BudgetProjectAttachment {
+  id              Int      @id @default(autoincrement())
+  projectId       Int      @map("project_id")
+  filePath        String   @map("file_path")
+  fileName        String?  @map("file_name") @db.VarChar(200)
+  contentType     String?  @map("content_type") @db.VarChar(100)
+  uploadedByEmail String?  @map("uploaded_by_email") @db.VarChar(120)
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  project BudgetProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId])
+  @@map("budget_project_attachments")
 }
 
 /// กิจกรรมย่อยของโครงการ — หนึ่งแถวในตารางติดตามรายสัปดาห์
@@ -3209,13 +3233,22 @@ model BudgetProjectActivity {
   startDate  DateTime @map("start_date") @db.Date
   targetDate DateTime @map("target_date") @db.Date
   sortOrder  Int      @default(0) @map("sort_order")
+  /// หมุด Milestone บนตาราง/Gantt รวม — ไม่มีผลต่อการคำนวณ % ใดๆ เป็นแค่จุดเด่นให้มองเห็นง่าย
+  isMilestone Boolean @default(false) @map("is_milestone")
+  /// กิจกรรมที่ต้องทำก่อน — ใช้แค่ "เตือน" (needsReview/reviewReason) ห้ามใช้ขยับ start/targetDate
+  /// อัตโนมัติเด็ดขาด (กฎเดิมของโมดูลนี้: แถบ Plan มาจากวันที่ที่คนกรอกเท่านั้น) self-relation ต้อง
+  /// อยู่โครงการเดียวกันและห้ามวนลูป — validate ฝั่ง server ใน upsertProjectActivity
+  dependsOnActivityId Int? @map("depends_on_activity_id")
   createdAt  DateTime @default(now()) @map("created_at")
   updatedAt  DateTime @updatedAt @map("updated_at")
 
-  project BudgetProject       @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  weeks   BudgetProjectWeek[]
+  project     BudgetProject          @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  weeks       BudgetProjectWeek[]
+  dependsOn   BudgetProjectActivity? @relation("ActivityDependency", fields: [dependsOnActivityId], references: [id], onDelete: SetNull)
+  dependents  BudgetProjectActivity[] @relation("ActivityDependency")
 
   @@index([projectId])
+  @@index([dependsOnActivityId])
   @@map("budget_project_activities")
 }
 

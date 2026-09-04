@@ -279,9 +279,13 @@ export async function purgeItem(kind: TrashKind, id: number): Promise<ActionResu
       await prisma.designRequest.delete({ where: { id } }); // cascade ลบ design_request_pauses (onDelete: Cascade)
       await purgeMedia(req?.attachments ?? []); // deliverables เป็นข้อความอิสระ ไม่ใช่ path ใน storage เสมอไป ไม่ purge
     }
-    // cascade ลบกิจกรรม/ผลงานรายสัปดาห์/ปัญหา/คำขอแก้ไข (onDelete: Cascade ทั้ง 4 ตารางลูก) — ยังไม่มี
-    // ไฟล์แนบของโครงการในเฟสนี้ (จะมาพร้อมฟีเจอร์ไฟล์แนบ) จึงไม่ต้อง purgeMedia
-    else if (kind === "budget_project") await prisma.budgetProject.delete({ where: { id } });
+    // cascade ลบกิจกรรม/ผลงานรายสัปดาห์/ปัญหา/คำขอแก้ไข/ไฟล์แนบ (onDelete: Cascade ทุกตารางลูก)
+    // — ไฟล์แนบยังต้อง purgeMedia เองเพราะ cascade ลบแค่แถวในตาราง ไม่ลบไฟล์จริงใน storage
+    else if (kind === "budget_project") {
+      const proj = await prisma.budgetProject.findUnique({ where: { id }, select: { attachments: { select: { filePath: true } } } });
+      await prisma.budgetProject.delete({ where: { id } });
+      await purgeMedia(proj?.attachments.map((a) => a.filePath) ?? []);
+    }
     else await prisma.softwareLicense.delete({ where: { id } });
     await logAudit({ entity: kind, entityId: id, action: "delete", byEmail: email, summary: "ลบถาวรจากถังขยะ" });
     revalidatePath("/settings/trash");

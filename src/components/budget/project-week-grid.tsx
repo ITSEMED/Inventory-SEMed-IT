@@ -2,11 +2,11 @@
 
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { toast } from "sonner";
-import { AlertTriangle, Pencil, Trash2, Check, CircleDot, Circle, Maximize2, Minimize2 } from "lucide-react";
+import { AlertTriangle, Pencil, Trash2, Check, CircleDot, Circle, Maximize2, Minimize2, Flag, ChevronUp, ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { MONTHS_TH, WEEKS_PER_MONTH, SLOTS_PER_YEAR, slotLabel, currentSlot } from "@/lib/utils/project-weeks";
-import { activityProgress, type ActivityInput } from "@/lib/budget-project-progress";
-import { toggleActivityWeek } from "@/lib/actions/budget-projects";
+import { projectProgress, type ActivityInput } from "@/lib/budget-project-progress";
+import { toggleActivityWeek, moveProjectActivity } from "@/lib/actions/budget-projects";
 
 /**
  * ตารางติดตามรายสัปดาห์ W1–W4 × 12 เดือน (48 ช่อง) — หัวใจของหน้าติดตามโครงการ
@@ -28,6 +28,12 @@ export type GridActivity = {
   startDate: string;
   targetDate: string;
   actualSlots: number[];
+  /** ใครติ๊กผลจริงช่องไหนไว้เมื่อไร — key = slot (0-47) เก็บไว้แยกจาก actualSlots เพราะ optimistic
+      toggle ในตารางนี้แก้ actualSlots สดได้ แต่ผู้ติ๊ก/เวลาต้องมาจากเซิร์ฟเวอร์เท่านั้น (ยังไม่แสดง
+      ค่าจากการติ๊กสด — ช่องที่เพิ่งกดจะไม่มี tooltip ผู้ติ๊กจนกว่าจะ router.refresh) */
+  weekMeta?: Record<number, { doneByEmail: string | null; doneAt: string }>;
+  isMilestone?: boolean;
+  dependsOnActivityId?: number | null;
 };
 
 const CELL = "w-6 min-w-[1.5rem] border-l border-border/40";
@@ -62,13 +68,17 @@ export function ProjectWeekGrid({
     setLocalActual(Object.fromEntries(activities.map((a) => [a.id, a.actualSlots])));
   }, [activities]);
 
-  const rows = useMemo(() => activities.map((a) => {
-    const input: ActivityInput = {
+  // ใช้ projectProgress() แทน activityProgress() รายตัว — ต้องมองเห็นกิจกรรมพี่น้องทั้งหมดถึงจะเติม
+  // คำเตือน dependsOnActivityId ให้แต่ละแถวได้ (ดูคอมเมนต์ใน budget-project-progress.ts)
+  const rows = useMemo(() => {
+    const inputs: ActivityInput[] = activities.map((a) => ({
       id: a.id, name: a.name, startDate: a.startDate, targetDate: a.targetDate,
       actualSlots: localActual[a.id] ?? a.actualSlots,
-    };
-    return { activity: a, progress: activityProgress(input, yearCe, now) };
-  }), [activities, localActual, yearCe, now]);
+      dependsOnActivityId: a.dependsOnActivityId,
+    }));
+    const progress = projectProgress({ startDate: null, endDate: null, manualProgress: 0, activities: inputs, yearCe, now });
+    return activities.map((a, i) => ({ activity: a, progress: progress.activities[i] }));
+  }, [activities, localActual, yearCe, now]);
 
   const flagged = rows.filter((r) => r.progress.needsReview);
 
@@ -115,6 +125,15 @@ export function ProjectWeekGrid({
       if (typeof res.done === "boolean" && res.done !== optimistic) setSlot(activityId, slot, res.done);
       startTransition(() => onChanged());
     })();
+  }
+
+  function move(id: number, direction: "up" | "down") {
+    startTransition(() => {
+      void (async () => {
+        const res = await moveProjectActivity(id, direction);
+        if (res.ok) onChanged(); else toast.error(res.error ?? "ย้ายลำดับไม่สำเร็จ");
+      })();
+    });
   }
 
   if (activities.length === 0) {
@@ -204,7 +223,7 @@ export function ProjectWeekGrid({
           </thead>
           {/* หนึ่ง <tbody> ต่อหนึ่งกิจกรรม (ถูกต้องตามสเปก HTML) — จับคู่แถว Plan/Actual ให้อยู่ด้วยกัน
               และได้เส้นคั่นระหว่างกิจกรรมโดยไม่ต้องคำนวณ border รายแถวเอง */}
-          {rows.map(({ activity: a, progress: p }) => {
+          {rows.map(({ activity: a, progress: p }, rowIndex) => {
             const actual = new Set(p.actualSlots);
             const plan = new Set(p.planSlots);
             return (
@@ -216,6 +235,7 @@ export function ProjectWeekGrid({
                           <p className={cn("truncate text-xs font-semibold", p.needsReview ? "text-warm" : "text-foreground")}
                             title={p.reviewReason ?? a.detail ?? undefined}>
                             {p.needsReview && <AlertTriangle className="mr-1 inline h-3 w-3" aria-hidden />}
+                            {a.isMilestone && <Flag className="mr-1 inline h-3 w-3 text-violet" aria-hidden />}
                             {a.name}
                           </p>
                           {a.detail && <p className="truncate text-2xs text-muted-foreground" title={a.detail}>{a.detail}</p>}
@@ -223,6 +243,14 @@ export function ProjectWeekGrid({
                         </div>
                         {canEdit && (
                           <span className="flex shrink-0 gap-0.5">
+                            <button type="button" aria-label={`ย้ายกิจกรรม ${a.name} ขึ้น`} title="ย้ายขึ้น" disabled={rowIndex === 0} onClick={() => move(a.id, "up")}
+                              className="rounded p-1 text-muted-foreground hover:bg-foreground/5 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-30">
+                              <ChevronUp className="h-3 w-3" aria-hidden />
+                            </button>
+                            <button type="button" aria-label={`ย้ายกิจกรรม ${a.name} ลง`} title="ย้ายลง" disabled={rowIndex === rows.length - 1} onClick={() => move(a.id, "down")}
+                              className="rounded p-1 text-muted-foreground hover:bg-foreground/5 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-30">
+                              <ChevronDown className="h-3 w-3" aria-hidden />
+                            </button>
                             <button type="button" aria-label={`แก้ไขกิจกรรม ${a.name}`} title="แก้ไข" onClick={() => onEdit(a)}
                               className="rounded p-1 text-muted-foreground hover:bg-foreground/5 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
                               <Pencil className="h-3 w-3" aria-hidden />
@@ -249,16 +277,24 @@ export function ProjectWeekGrid({
                       <StatusDot complete={p.complete} started={p.actualCount > 0} />
                     </td>
                     <th scope="row" className="sr-only">แผน (Plan) — {a.name}</th>
-                    {Array.from({ length: SLOTS_PER_YEAR }, (_, s) => (
-                      <td key={s} className={cn(CELL, "h-6 p-0", s === nowSlot && "bg-destructive/10")}>
-                        {plan.has(s) && (
-                          <span className="block h-5 w-full bg-primary" title={`แผน · ${slotLabel(s)}`}>
-                            {/* แถบ Plan เป็นกราฟิกล้วน — ถ้าไม่มีข้อความ screen reader จะอ่านได้แค่ช่องว่าง 48 ช่องติดกัน */}
-                            <span className="sr-only">วางแผนไว้ {slotLabel(s)}</span>
-                          </span>
-                        )}
-                      </td>
-                    ))}
+                    {Array.from({ length: SLOTS_PER_YEAR }, (_, s) => {
+                      const isMilestoneSlot = a.isMilestone && plan.size > 0 && s === Math.max(...plan);
+                      return (
+                        <td key={s} className={cn(CELL, "relative h-6 p-0", s === nowSlot && "bg-destructive/10")}>
+                          {plan.has(s) && (
+                            <span className="block h-5 w-full bg-primary" title={`แผน · ${slotLabel(s)}`}>
+                              {/* แถบ Plan เป็นกราฟิกล้วน — ถ้าไม่มีข้อความ screen reader จะอ่านได้แค่ช่องว่าง 48 ช่องติดกัน */}
+                              <span className="sr-only">วางแผนไว้ {slotLabel(s)}</span>
+                            </span>
+                          )}
+                          {isMilestoneSlot && (
+                            <span className="pointer-events-none absolute -top-0.5 right-0" title={`Milestone · ${slotLabel(s)}`}>
+                              <Flag className="h-3 w-3 text-violet" aria-hidden />
+                            </span>
+                          )}
+                        </td>
+                      );
+                    })}
                   </tr>
                   <tr>
                     <th scope="row" className="sr-only">ผลจริง (Actual) — {a.name}</th>
@@ -266,6 +302,8 @@ export function ProjectWeekGrid({
                       const on = actual.has(s);
                       const offPlan = on && !plan.has(s);
                       const editable = !!canMarkByActivity[a.id];
+                      const meta = a.weekMeta?.[s];
+                      const whoLabel = on && meta ? `${meta.doneByEmail ?? "ไม่ทราบผู้ติ๊ก"} · ${fmtShort(meta.doneAt)}` : null;
                       return (
                         <td key={s} className={cn(CELL, "h-6 p-0", s === nowSlot && "bg-destructive/10")}>
                           <button
@@ -273,8 +311,8 @@ export function ProjectWeekGrid({
                             disabled={!editable}
                             onClick={() => toggle(a.id, s)}
                             aria-pressed={on}
-                            aria-label={`ผลจริง ${slotLabel(s)} — ${a.name}${on ? " (บันทึกแล้ว)" : " (ยังไม่บันทึก)"}`}
-                            title={`ผลจริง · ${slotLabel(s)}${offPlan ? " (นอกช่วงแผน)" : ""}`}
+                            aria-label={`ผลจริง ${slotLabel(s)} — ${a.name}${on ? ` (บันทึกแล้ว${whoLabel ? ` โดย ${whoLabel}` : ""})` : " (ยังไม่บันทึก)"}`}
+                            title={`ผลจริง · ${slotLabel(s)}${offPlan ? " (นอกช่วงแผน)" : ""}${whoLabel ? ` · ติ๊กโดย ${whoLabel}` : ""}`}
                             className={cn(
                               "block h-6 w-full transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary/60",
                               on ? (offPlan ? "bg-warm" : "bg-primary/45") : editable ? "hover:bg-primary/15" : "",
