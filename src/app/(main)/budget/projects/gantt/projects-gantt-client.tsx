@@ -7,7 +7,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { StatTile, STAT_TILE_ACCENTS } from "@/components/ui/stat-tile";
 import { cn } from "@/lib/utils";
-import { MONTHS_TH, WEEKS_PER_MONTH, SLOTS_PER_YEAR, currentSlot, slotLabel, planSlots } from "@/lib/utils/project-weeks";
+import { MONTHS_TH, SLOTS_PER_YEAR, currentSlot, slotLabel, planSlots } from "@/lib/utils/project-weeks";
 import { projectProgress, portfolioProgress, varianceLabel, type ProjectProgress } from "@/lib/budget-project-progress";
 import type { BudgetDocStatus, BudgetProjectStatus } from "@prisma/client";
 
@@ -27,7 +27,23 @@ type GanttProject = {
 };
 
 const accents = STAT_TILE_ACCENTS;
-const CELL = "w-[14px] min-w-[14px]";
+
+/** ช่วงต่อเนื่อง [start,end] (รวมปลายทั้งสองข้าง) ของช่องที่ติดกัน — ใช้วาดเป็นแท่งเดียวแทนช่องย่อยทีละอัน */
+type Run = { start: number; end: number };
+
+/**
+ * รวมช่องสัปดาห์ที่ไม่เรียงติดกัน (เช่นติ๊กผลจริงไว้ไม่ต่อเนื่อง) ให้เป็นช่วงต่อเนื่องน้อยที่สุดเท่าที่จะทำได้
+ * รับ array ที่เรียงจากน้อยไปมากอยู่แล้ว (สัญญาจาก budget-project-progress.ts)
+ */
+function groupRuns(slots: number[]): Run[] {
+  const runs: Run[] = [];
+  for (const s of slots) {
+    const last = runs[runs.length - 1];
+    if (last && s === last.end + 1) last.end = s;
+    else runs.push({ start: s, end: s });
+  }
+  return runs;
+}
 
 export function ProjectsGanttClient({ projects, yearCe, nowMs }: { projects: GanttProject[]; yearCe: number; nowMs: number }) {
   const now = useMemo(() => new Date(nowMs), [nowMs]);
@@ -92,9 +108,14 @@ export function ProjectsGanttClient({ projects, yearCe, nowMs }: { projects: Gan
         />
       </div>
 
-      <Card className={cn("space-y-3 p-4", full && "fixed inset-0 z-40 overflow-auto rounded-none")}>
+      <Card className={cn("space-y-3 p-4", full && "fixed inset-0 z-40 overflow-auto rounded-none bg-background")}>
         {/* z-40 ไม่ใช่ z-50 โดยตั้งใจ — เหตุผลเดียวกับ ProjectWeekGrid: ต้องต่ำกว่า Dialog (z-50)
-            แบบตายตัวด้วยกฎ ไม่ใช่ชนะแค่เพราะ mount ทีหลัง */}
+            แบบตายตัวด้วยกฎ ไม่ใช่ชนะแค่เพราะ mount ทีหลัง
+            bg-background: Card ใช้คลาส .surface ซึ่งโปร่งแสงตั้งใจ (การ์ดทั่วไปวางซ้อนพื้นหลังได้)
+            แต่พอกลายเป็น fixed inset-0 เต็มจอ ความโปร่งนั้นทำให้เนื้อหาข้างหลัง (topbar/sidebar/
+            การ์ดสรุป) แสดงทะลุปนกันยุ่งเหยิงมองไม่ออกว่าอันไหนคืออันไหน — ของเดิมไม่เคยใส่จุดนี้เลย
+            (ProjectWeekGrid ใส่ไว้ตั้งแต่แรกจึงไม่เจอปัญหาเดียวกัน) ผู้ใช้แจ้งว่าตาราง "โชว์ได้ไม่สุด"
+            ตอนกดเต็มจอ — นี่คือสาเหตุจริง ไม่ใช่แค่ตารางกว้างเกิน */}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-sm font-semibold text-foreground">Gantt Chart — โครงการและกิจกรรม ปี {yearCe + 543}</h3>
           {projects.length > 0 && (
@@ -140,22 +161,35 @@ export function ProjectsGanttClient({ projects, yearCe, nowMs }: { projects: Gan
           <p className="py-10 text-center text-xs text-muted-foreground">ยังไม่มีโครงการในปีงบนี้</p>
         ) : (
           <div className="overflow-x-auto rounded-xl border border-border scroll-fade-x-right">
-            {/* scroll-fade-x-right: บอกใบ้ว่าเลื่อนขวาดูเดือนอื่นได้ (เดิมล้นขอบเงียบ ๆ ไม่มีสัญญาณ —
-                ใช้ตัวเฟดขอบเดียวเพราะคอลัมน์ "โครงการ / กิจกรรม" ซ้ายสุด sticky ค้างอยู่กับที่เสมอ) */}
+            {/* scroll-fade-x-right: บอกใบ้ว่าเลื่อนขวาดูต่อได้ — เหลือไว้เป็นเซฟตี้เน็ตสำหรับจอแคบมาก
+                (มือถือ) เท่านั้น ปกติคอลัมน์ไทม์ไลน์ยืดเต็มพื้นที่ที่เหลือแล้วไม่ต้องเลื่อนอีกต่อไป
+                (เดิมตารางกว้างตายตัว 48 ช่อง × 14px ≈ 970px+ บังคับเลื่อนแนวนอนแทบทุกจอ ผู้ใช้แจ้งว่า
+                "โชว์ได้ไม่สุด" — สาเหตุจริงคือความกว้างคงที่ ไม่ใช่ตารางพัง) */}
             {/* border-separate เพื่อให้เส้นขอบติดไปกับคอลัมน์ชื่อที่ sticky (ดูเหตุผลใน project-week-grid.tsx) */}
-            <table className="w-max border-separate border-spacing-0 text-2xs">
+            <table className="w-full min-w-[640px] border-separate border-spacing-0 text-2xs">
               <thead className={cn(full && "sticky top-0 z-30")}>
                 <tr className={cn("bg-foreground/[0.03]", full && "bg-card")}>
-                  <th scope="col" className="sticky left-0 z-20 w-[260px] min-w-[260px] border-b border-r border-border bg-card px-3 py-2 text-left font-semibold text-foreground">
+                  <th scope="col" className="sticky left-0 z-20 w-[220px] min-w-[220px] border-b border-r border-border bg-card px-3 py-2 text-left font-semibold text-foreground">
                     โครงการ / กิจกรรม
                   </th>
-                  <th scope="col" className={cn("border-b border-r border-border px-2 py-2 text-center font-medium text-muted-foreground", full && "bg-card")}>%</th>
-                  {MONTHS_TH.map((m, i) => (
-                    <th key={m} colSpan={WEEKS_PER_MONTH} scope="colgroup"
-                      className={cn("border-b border-l border-border px-1 py-2 text-center font-medium text-muted-foreground", i % 2 === 1 && "bg-foreground/[0.02]", full && "bg-card")}>
-                      {m}
-                    </th>
-                  ))}
+                  <th scope="col" className={cn("w-14 border-b border-r border-border px-2 py-2 text-center font-medium text-muted-foreground", full && "bg-card")}>%</th>
+                  <th scope="col" className={cn("border-b border-border px-3 py-2 font-medium text-muted-foreground", full && "bg-card")}>
+                    <div className="relative">
+                      <div className="grid grid-cols-12">
+                        {MONTHS_TH.map((m, i) => (
+                          <span key={m} className={cn("text-center", i > 0 && "border-l border-border/25")}>{m}</span>
+                        ))}
+                      </div>
+                      {nowSlot != null && (
+                        <span
+                          className="pointer-events-none absolute -top-1.5 -translate-x-1/2 whitespace-nowrap rounded-full bg-destructive/15 px-1.5 py-px text-[9px] font-semibold text-destructive"
+                          style={{ left: `${((nowSlot + 0.5) / SLOTS_PER_YEAR) * 100}%` }}
+                        >
+                          วันนี้
+                        </span>
+                      )}
+                    </div>
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -191,8 +225,8 @@ export function ProjectsGanttClient({ projects, yearCe, nowMs }: { projects: Gan
               ·
             </span>
           )}
-          ทั้งหมด {projects.length} โครงการ · {activityCount} กิจกรรม · แถบเข้ม = แผน · แถบอ่อน = ผลจริง ·
-          คอลัมน์แดง = สัปดาห์ปัจจุบัน · % = สัปดาห์ที่ทำจริง ÷ สัปดาห์ตามแผน
+          ทั้งหมด {projects.length} โครงการ · {activityCount} กิจกรรม · แท่งบน = แผน · แท่งล่าง = ผลจริง ·
+          เส้นแดง = วันนี้ · % = สัปดาห์ที่ทำจริง ÷ สัปดาห์ตามแผน
         </p>
       </Card>
     </div>
@@ -235,11 +269,14 @@ function GanttRows({ project: p, progress, expanded, nowSlot, yearCe, onToggle }
           <span className="block text-2xs text-muted-foreground">แผน {progress.planPct}%</span>
         </td>
         {/* โครงการที่ยังไม่มีกิจกรรม (usesManual) ไม่มี planSlots ให้วาด — ถ้าปล่อยว่างจะเห็นเป็นแถวเปล่า
-            48 ช่อง ซึ่งอ่านเหมือนระบบพัง ทั้งที่ตัวโครงการมีวันเริ่ม-สิ้นสุดของตัวเองอยู่ วาดจากช่วงนั้นแทน */}
-        <BarCells
-          planSet={new Set(progress.usesManual ? projectOwnSlots : progress.activities.flatMap((a) => a.planSlots))}
-          actualSet={new Set(progress.usesManual ? [] : progress.activities.flatMap((a) => a.actualSlots))}
-          nowSlot={nowSlot} strong muted={progress.usesManual} />
+            ซึ่งอ่านเหมือนระบบพัง ทั้งที่ตัวโครงการมีวันเริ่ม-สิ้นสุดของตัวเองอยู่ วาดจากช่วงนั้นแทน */}
+        <td className="px-3 py-2 align-middle">
+          <TimelineTrack
+            planRuns={groupRuns(progress.usesManual ? projectOwnSlots : [...new Set(progress.activities.flatMap((a) => a.planSlots))].sort((x, y) => x - y))}
+            actualRuns={groupRuns(progress.usesManual ? [] : [...new Set(progress.activities.flatMap((a) => a.actualSlots))].sort((x, y) => x - y))}
+            nowSlot={nowSlot} strong muted={progress.usesManual}
+          />
+        </td>
       </tr>
       {expanded && p.activities.map((a) => {
         const ap = progress.activities.find((x) => x.id === a.id);
@@ -252,7 +289,9 @@ function GanttRows({ project: p, progress, expanded, nowSlot, yearCe, onToggle }
               </p>
             </th>
             <td className="border-r border-border px-2 py-1.5 text-center align-top tabular-nums text-muted-foreground">{ap?.resultPct ?? 0}%</td>
-            <BarCells planSet={new Set(ap?.planSlots ?? [])} actualSet={new Set(ap?.actualSlots ?? [])} nowSlot={nowSlot} />
+            <td className="px-3 py-1.5 align-middle">
+              <TimelineTrack planRuns={groupRuns(ap?.planSlots ?? [])} actualRuns={groupRuns(ap?.actualSlots ?? [])} nowSlot={nowSlot} dense />
+            </td>
           </tr>
         );
       })}
@@ -260,32 +299,55 @@ function GanttRows({ project: p, progress, expanded, nowSlot, yearCe, onToggle }
   );
 }
 
-function BarCells({ planSet, actualSet, nowSlot, strong, muted }: {
-  planSet: Set<number>; actualSet: Set<number>; nowSlot: number | null; strong?: boolean;
+/**
+ * แถบเวลาต่อเนื่อง (แทนที่ตาราง 48 ช่องเดิม) — แผน/ผลจริงวางด้วยตำแหน่ง % ตามสัดส่วน 48 สัปดาห์
+ * แทนที่จะเป็นตารางที่กว้างคงที่ ทำให้ยืดตามพื้นที่ที่มีจริงและไม่ต้องเลื่อนแนวนอนอีกต่อไปในจอทั่วไป
+ * (ต้นเหตุจริงของ "ตารางโชว์ได้ไม่สุด" คือความกว้างคงที่ 48×14px ของช่องเดิม ไม่ใช่บั๊กการคำนวณ)
+ */
+function TimelineTrack({ planRuns, actualRuns, nowSlot, strong, muted, dense }: {
+  planRuns: Run[]; actualRuns: Run[]; nowSlot: number | null; strong?: boolean;
   /** แถบจางสำหรับโครงการที่ยังไม่มีกิจกรรม — บอกช่วงเวลาได้ แต่ไม่ให้ดูเท่ากับแผนที่วางไว้จริง */
   muted?: boolean;
+  /** แถวกิจกรรมย่อย — บางกว่าแถวโครงการหลัก */
+  dense?: boolean;
 }) {
+  const pctOf = (start: number, endExclusive: number) => ({
+    left: `${(start / SLOTS_PER_YEAR) * 100}%`,
+    width: `${((endExclusive - start) / SLOTS_PER_YEAR) * 100}%`,
+  });
+  const trackH = dense ? "h-5" : "h-7";
+  const barH = dense ? "h-1.5" : "h-2";
+  const planTop = dense ? "top-0" : "top-0.5";
+  const actualTop = dense ? "top-3" : "top-4";
   return (
-    <>
-      {Array.from({ length: SLOTS_PER_YEAR }, (_, s) => {
-        const plan = planSet.has(s);
-        const actual = actualSet.has(s);
-        return (
-          // aria-hidden: อ่านอย่างเดียว/ตกแต่งสำหรับ screen reader — ตัวเลขที่มีความหมายจริง (%Result/
-          // %Plan) มีคอลัมน์ "%" ข้าง ๆ เป็นข้อความอ่านได้อยู่แล้ว (ต่างจากตารางรายสัปดาห์ของ
-          // ProjectWeekGrid ที่ปุ่มแต่ละช่องกดจริงจึงต้องมี aria-label เต็ม) — เดิมไม่ทำเครื่องหมาย
-          // อะไรเลย screen reader จะเจอ 48 เซลล์ที่มีแค่ title (เมาส์อย่างเดียว) ไม่มีข้อความให้อ่าน
-          // (audit เชิง a11y 2569-08-22)
-          <td key={s} aria-hidden="true" className={cn(CELL, "border-l border-border/30 p-0", s === nowSlot && "bg-destructive/10")}>
-            {(plan || actual) && (
-              <span className="flex h-full flex-col justify-center gap-px py-1" title={slotLabel(s)}>
-                <span className={cn("block h-1.5 rounded-sm", plan ? (muted ? "bg-muted-foreground/40" : strong ? "bg-primary" : "bg-primary/80") : "bg-transparent")} />
-                <span className={cn("block h-1.5 rounded-sm", actual ? (plan ? "bg-primary/40" : "bg-warm") : "bg-transparent")} />
-              </span>
-            )}
-          </td>
-        );
-      })}
-    </>
+    // aria-hidden: อ่านอย่างเดียว/ตกแต่งสำหรับ screen reader — ตัวเลขที่มีความหมายจริง (%Result/%Plan)
+    // มีคอลัมน์ "%" ข้าง ๆ เป็นข้อความอ่านได้อยู่แล้ว (audit เชิง a11y 2569-08-22 — ข้อสรุปเดิมยังใช้ได้)
+    <div aria-hidden="true" className={cn("relative w-full", trackH)}>
+      {/* เส้นแบ่งเดือน 12 ช่อง เป็นพื้นหลังอ้างอิงตำแหน่งเท่านั้น ไม่ผูกกับข้อมูล */}
+      <div className="pointer-events-none absolute inset-0 grid grid-cols-12">
+        {Array.from({ length: 12 }, (_, i) => (
+          <div key={i} className={cn(i > 0 && "border-l border-border/15")} />
+        ))}
+      </div>
+      {nowSlot != null && (
+        <div className="pointer-events-none absolute inset-y-0 w-px bg-destructive/50" style={{ left: `${((nowSlot + 0.5) / SLOTS_PER_YEAR) * 100}%` }} />
+      )}
+      {planRuns.map((r, i) => (
+        <div
+          key={`p${i}`}
+          title={`แผน: ${slotLabel(r.start)} – ${slotLabel(r.end)}`}
+          className={cn("absolute rounded-full", planTop, barH, muted ? "bg-muted-foreground/35" : strong ? "bg-primary/45" : "bg-primary/35")}
+          style={pctOf(r.start, r.end + 1)}
+        />
+      ))}
+      {actualRuns.map((r, i) => (
+        <div
+          key={`a${i}`}
+          title={`ผลจริง: ${slotLabel(r.start)} – ${slotLabel(r.end)}`}
+          className={cn("absolute rounded-full", actualTop, barH, strong ? "bg-primary" : "bg-warm")}
+          style={pctOf(r.start, r.end + 1)}
+        />
+      ))}
+    </div>
   );
 }
