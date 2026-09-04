@@ -6,6 +6,7 @@ import type { DesignRequestStatus, Prisma } from "@prisma/client";
 import { requireCap } from "./_session";
 import { logAudit } from "./audit";
 import { thDateKey } from "@/lib/business-hours";
+import { assessGenericStatusChange, assessStartPause, findOverlappingPause, isTerminalDesignStatus, validatePauseWindow } from "./design-requests.pure";
 
 /**
  * โมดูลกราฟิก (เฟส 3 ของแผน "งานสั่งทำ" HIS/CRM/กราฟิก) — CRUD + กลไกหยุดนาฬิกา
@@ -45,7 +46,7 @@ async function openPauseOf(tx: Prisma.TransactionClient, requestId: number) {
   return tx.designRequestPause.findFirst({ where: { requestId, endedAt: null } });
 }
 
-/** เคสขอบ: ห้าม interval คาบเกี่ยวกัน — เช็คใน transaction เดียวกับที่จะเขียนเสมอ */
+/** เคสขอบ: ห้าม interval คาบเกี่ยวกัน — เช็คใน transaction เดียวกับที่จะเขียนเสมอ (ตรรกะล้วนอยู่ใน .pure.ts) */
 async function assertNoOverlap(
   tx: Prisma.TransactionClient,
   requestId: number,
@@ -56,12 +57,8 @@ async function assertNoOverlap(
   const others = await tx.designRequestPause.findMany({
     where: { requestId, ...(excludePauseId ? { id: { not: excludePauseId } } : {}) },
   });
-  const newEnd = end ?? new Date(8640000000000000); // ช่วงเปิด = ยาวไปจนสุดเวลาที่ระบบแทนได้
-  for (const o of others) {
-    const oEnd = o.endedAt ?? new Date(8640000000000000);
-    const overlap = o.startedAt.getTime() < newEnd.getTime() && start.getTime() < oEnd.getTime();
-    if (overlap) throw new Error("ช่วงเวลาที่ระบุคาบเกี่ยวกับช่วงหยุดอื่นของคำร้องนี้");
-  }
+  const hit = findOverlappingPause(others, { startedAt: start, endedAt: end }, excludePauseId);
+  if (hit != null) throw new Error("ช่วงเวลาที่ระบุคาบเกี่ยวกับช่วงหยุดอื่นของคำร้องนี้");
 }
 
 /** งวด G1 (ปี/เดือนตามปฏิทินไทยของ committedDueDate) ถูกล็อกไปแล้วหรือยัง — metric ยังไม่มีก็ถือว่าไม่ล็อก */
@@ -128,19 +125,12 @@ export async function assignDesignRequest(id: number, assignedToEmail: string | 
 /** เปลี่ยนสถานะทั่วไป — ใช้กับ in_progress / review เท่านั้น waiting_info/delivered ต้องผ่านฟังก์ชันเฉพาะ
  *  เพราะมีผลข้างเคียงกับ interval หยุดนาฬิกาที่ต้องอยู่ transaction เดียวกัน */
 export async function updateDesignRequestStatus(id: number, status: DesignRequestStatus): Promise<ActionResult> {
-  if (status === "waiting_info" || status === "delivered") {
-    return { ok: false, error: "สถานะนี้ต้องเปลี่ยนผ่านปุ่มเฉพาะ (หยุดงาน/ส่งงาน) เท่านั้น" };
-  }
   try {
     const op = await requireCap("design:write");
     const req = await prisma.designRequest.findUnique({ where: { id } });
     if (!req || req.deletedAt) return { ok: false, error: "ไม่พบคำร้องนี้" };
-    if (req.status === "new" && status !== "cancelled") {
-      return { ok: false, error: "ต้องรับงาน (ยืนยันวันส่ง) ก่อนเปลี่ยนสถานะอื่น" };
-    }
-    if (req.status === "delivered" || req.status === "cancelled") {
-      return { ok: false, error: "งานนี้จบแล้ว เปลี่ยนสถานะเพิ่มไม่ได้" };
-    }
+    const problem = assessGenericStatusChange(req.status, status);
+    if (problem) return { ok: false, error: problem };
     const closedAt = status === "cancelled" ? new Date() : null;
     await prisma.designRequest.update({
       where: { id },
@@ -158,7 +148,7 @@ export async function cancelDesignRequest(id: number, reason: string): Promise<A
     const op = await requireCap("design:write");
     const req = await prisma.designRequest.findUnique({ where: { id } });
     if (!req || req.deletedAt) return { ok: false, error: "ไม่พบคำร้องนี้" };
-    if (req.status === "delivered" || req.status === "cancelled") return { ok: false, error: "งานนี้จบแล้ว ยกเลิกไม่ได้" };
+    if (isTerminalDesignStatus(req.status)) return { ok: false, error: "งานนี้จบแล้ว ยกเลิกไม่ได้" };
     const trimmed = reason.trim();
     if (!trimmed) return { ok: false, error: "ต้องระบุเหตุผลที่ยกเลิก" };
     await prisma.$transaction(async (tx) => {
@@ -181,13 +171,12 @@ export async function startDesignPause(id: number, input: { reason: string; note
     if (!reason || !note) return { ok: false, error: "ต้องระบุเหตุผลและรายละเอียดที่หยุดงาน" };
     const req = await prisma.designRequest.findUnique({ where: { id } });
     if (!req || req.deletedAt) return { ok: false, error: "ไม่พบคำร้องนี้" };
-    if (!req.committedDueDate) return { ok: false, error: "ต้องรับงาน (ยืนยันวันส่ง) ก่อนถึงจะหยุดนาฬิกาได้" };
-    if (req.status === "delivered" || req.status === "cancelled") return { ok: false, error: "งานนี้จบแล้ว หยุดนาฬิกาไม่ได้" };
     if (!op.email) return { ok: false, error: "ไม่พบอีเมลผู้ใช้งานปัจจุบัน" };
     const byEmail = op.email;
     await prisma.$transaction(async (tx) => {
       const open = await openPauseOf(tx, id);
-      if (open) throw new Error("มีช่วงหยุดที่ยังไม่ปิดอยู่แล้ว กด \"ทำงานต่อ\" ก่อนหยุดรอบใหม่");
+      const problem = assessStartPause({ hasCommittedDueDate: !!req.committedDueDate, status: req.status, hasOpenPause: !!open });
+      if (problem) throw new Error(problem);
       const now = new Date();
       await tx.designRequestPause.create({ data: { requestId: id, startedAt: now, reason, note, byEmail } });
       await tx.designRequest.update({ where: { id }, data: { status: "waiting_info" } });
@@ -225,7 +214,7 @@ export async function deliverDesignRequest(id: number, deliverables: string[]): 
     const req = await prisma.designRequest.findUnique({ where: { id } });
     if (!req || req.deletedAt) return { ok: false, error: "ไม่พบคำร้องนี้" };
     if (req.status === "new") return { ok: false, error: "ต้องรับงานก่อนถึงจะส่งงานได้" };
-    if (req.status === "delivered" || req.status === "cancelled") return { ok: false, error: "งานนี้จบแล้ว" };
+    if (isTerminalDesignStatus(req.status)) return { ok: false, error: "งานนี้จบแล้ว" };
     const deliveredAt = new Date();
     await prisma.$transaction(async (tx) => {
       const open = await openPauseOf(tx, id);
@@ -254,19 +243,10 @@ export async function editDesignPause(
     const note = input.note.trim();
     if (!note) return { ok: false, error: "ต้องระบุรายละเอียดการแก้ไข" };
     const startedAt = new Date(input.startedAt);
-    if (Number.isNaN(startedAt.getTime())) return { ok: false, error: "เวลาเริ่มหยุดไม่ถูกต้อง" };
-    if (startedAt.getTime() < pause.request.createdAt.getTime()) {
-      return { ok: false, error: "เวลาเริ่มหยุดต้องไม่ก่อนวันที่สร้างคำร้อง" };
-    }
+    const endedAt: Date | null = input.endedAt ? new Date(input.endedAt) : null;
     const now = new Date();
-    let endedAt: Date | null = null;
-    if (input.endedAt) {
-      endedAt = new Date(input.endedAt);
-      if (Number.isNaN(endedAt.getTime())) return { ok: false, error: "เวลาสิ้นสุดไม่ถูกต้อง" };
-      if (endedAt.getTime() > now.getTime()) return { ok: false, error: "เวลาสิ้นสุดต้องไม่อยู่ในอนาคต" };
-      if (endedAt.getTime() <= startedAt.getTime()) return { ok: false, error: "เวลาสิ้นสุดต้องอยู่หลังเวลาเริ่ม" };
-    }
-    if (startedAt.getTime() > now.getTime()) return { ok: false, error: "เวลาเริ่มหยุดต้องไม่อยู่ในอนาคต" };
+    const problem = validatePauseWindow({ startedAt, endedAt, requestCreatedAt: pause.request.createdAt, now });
+    if (problem) return { ok: false, error: problem };
     await prisma.$transaction(async (tx) => {
       await assertNoOverlap(tx, pause.requestId, startedAt, endedAt, pauseId);
       await tx.designRequestPause.update({ where: { id: pauseId }, data: { startedAt, endedAt, note } });
