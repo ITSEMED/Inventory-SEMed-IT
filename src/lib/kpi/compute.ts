@@ -14,6 +14,7 @@ import {
   DEFAULT_BUSINESS_HOURS,
   addBusinessDays,
   addBusinessHours,
+  addBusinessMinutes,
   businessMinutesBetween,
 } from "@/lib/business-hours";
 import {
@@ -150,7 +151,7 @@ function round2(v: number): number {
 /** ช่วงวันของงวด (ตามปฏิทินไทย) — ผู้เรียกใช้ query ข้อมูลต้นทาง */
 export type PeriodRange = { from: Date; to: Date };
 
-/** คำร้องแจ้งปัญหาเท่าที่สูตร M2 ต้องรู้ */
+/** คำร้องแจ้งปัญหาเท่าที่สูตร M2/P1 ต้องรู้ */
 export type TicketInput = {
   createdAt: Date;
   priority: string;
@@ -160,6 +161,8 @@ export type TicketInput = {
   handedOffAt?: Date | null;
   /** RequestStream.code ของคำร้องนี้ — ใช้กรองสูตรที่ scope:"stream" (เช่น M2 นับเฉพาะ it_support) */
   streamCode?: string;
+  /** เวลาตอบรับ (สถานะออกจาก "ใหม่" ครั้งแรก) — null = ยังไม่ตอบรับ ใช้กับ P1 (request_ack_sla) */
+  respondedAt?: Date | null;
 };
 
 /** ใบขอสิทธิ์พนักงานใหม่เท่าที่สูตร M1 ต้องรู้ */
@@ -200,6 +203,10 @@ export type AutoInput = {
   /** RequestStream.code ที่สูตรนี้นับ (มาจาก KpiMetric.streamCodes) — `[]`/undefined = ทุก stream
    *  (metric ที่ไม่ใช่ scope:"stream" ไม่ต้องสนใจค่านี้เลย) */
   streamCodes?: string[];
+  /** SLA "ตอบรับ" ต่อ stream ต่อระดับความด่วน หน่วยนาที — mergeStreamSla().respondMinutes ของแต่ละ
+   *  stream (streamCode -> priority -> นาที) ใช้กับ P1 (request_ack_sla) เท่านั้น ค่ากลาง
+   *  slaHours/slaDefault ด้านบนเป็นหน่วยชั่วโมงและใช้กับ M2 — คนละหน่วยกันโดยเจตนา (ดู stream-config.ts) */
+  streamRespondMinutes?: Record<string, Record<string, number>>;
   /** เกณฑ์ "ทันเวลา" ของ M1 เป็นวันทำการ — มาจาก KpiMetric.onboardingWindowDays แก้ได้เองที่หน้า
    *  /kpi/[metricKey] (kpi:admin) ไม่ส่งมา/null = ค่าเริ่มต้น 1 วันทำการ */
   onboardingWindowDays?: number | null;
@@ -360,12 +367,54 @@ function computeProjectCompletedCount(input: AutoInput): AutoResult {
   return { inputs: { approved: rows.length } };
 }
 
+/**
+ * P1 — ตอบรับคำขอ/บั๊กภายใน SLA (โปรแกรมเมอร์ HIS/CRM)
+ *
+ * โครงสร้างเดียวกับ M2 (กฎ 3 กอง) แต่วัดที่ "ตอบรับ" (respondedAt) แทน "แก้เสร็จ" และเส้นตายมา
+ * จาก SLA ตอบรับต่อ stream (นาที) แทนค่ากลางชั่วโมงของ M2 — ดู streamRespondMinutes ใน AutoInput
+ */
+function computeRequestAckSla(input: AutoInput): AutoResult {
+  const streamCodes = input.streamCodes ?? [];
+  const rows = (input.tickets ?? []).filter(
+    (t) => within(t.createdAt, input.range) && (streamCodes.length === 0 || (t.streamCode != null && streamCodes.includes(t.streamCode)))
+  );
+  if (rows.length === 0) return { inputs: { ontime: null, total: null } };
+
+  const streamMinutes = input.streamRespondMinutes ?? {};
+  let ontime = 0;
+  let late = 0;
+  let waiting = 0;
+  for (const t of rows) {
+    const minutesByPriority = t.streamCode ? streamMinutes[t.streamCode] : undefined;
+    // ไม่มีค่า SLA ตั้งไว้สำหรับ stream/ระดับนี้เลย — ตกไปนับเป็น "ยังไม่มี SLA อ้างอิง" ไม่ได้
+    // ดังนั้น fallback 24 ชม. (1440 นาที) เป็นค่ากลางที่กว้างพอไม่ให้ตัดสินผิดพลาดรุนแรง
+    const minutes = (minutesByPriority && minutesByPriority[t.priority]) ?? 1440;
+    const due = addBusinessMinutes(t.createdAt, minutes, input.businessHours);
+    if (t.respondedAt) {
+      if (t.respondedAt.getTime() <= due.getTime()) ontime++;
+      else late++;
+    } else if (input.now.getTime() > due.getTime()) {
+      late++;
+    } else {
+      waiting++;
+    }
+  }
+  const total = ontime + late;
+  return {
+    inputs: { ontime, total },
+    extras: waiting
+      ? [{ key: "waiting", label: "รอผล", value: waiting, hint: "ยังไม่ตอบรับและยังไม่เลย SLA — ไม่นับทั้งตัวเศษและตัวหาร" }]
+      : undefined,
+  };
+}
+
 /** ทะเบียนสูตรอัตโนมัติ — ต้องมีคู่กับ `AUTO_SOURCES` ใน definitions.ts เสมอ */
 export const AUTO_CALCULATORS: Record<AutoSourceKey, (input: AutoInput) => AutoResult> = {
   onboarding_ontime: computeOnboardingOntime,
   ticket_sla_closed: computeTicketSla,
   incident_response_time: computeIncidentResponse,
   project_completed_count: computeProjectCompletedCount,
+  request_ack_sla: computeRequestAckSla,
 };
 
 function within(d: Date, r: PeriodRange): boolean {

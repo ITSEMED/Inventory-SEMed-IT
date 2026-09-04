@@ -25,7 +25,12 @@ export type KpiUnit = "percent" | "count" | "minutes" | "hours";
 export type KpiValueMode = "ratio" | "sum" | "input" | "auto";
 
 /** รหัสสูตรอัตโนมัติ — ต้องมี case รองรับใน AUTO_SOURCES และใน compute.ts เสมอ */
-export type AutoSourceKey = "onboarding_ontime" | "ticket_sla_closed" | "incident_response_time" | "project_completed_count";
+export type AutoSourceKey =
+  | "onboarding_ontime"
+  | "ticket_sla_closed"
+  | "incident_response_time"
+  | "project_completed_count"
+  | "request_ack_sla";
 
 export type AutoSource = {
   key: AutoSourceKey;
@@ -106,6 +111,21 @@ export const AUTO_SOURCES: readonly AutoSource[] = [
     inputs: [{ key: "approved", label: "โครงการที่ปิดจบสำเร็จ" }],
     unit: "count",
     direction: "higher",
+  },
+  {
+    key: "request_ack_sla",
+    label: "ตอบรับคำขอ/บั๊กภายใน SLA (โปรแกรมเมอร์)",
+    description:
+      "นับคำร้องที่ 'แจ้งเข้ามาในเดือนนั้น' จาก stream ที่ตั้งไว้ (เช่น his/crm) เทียบกับ SLA " +
+      "การตอบรับที่ตั้งไว้ต่อ stream นั้น (นาที) — 'ตอบรับ' คือสถานะออกจาก 'ใหม่' ครั้งแรก " +
+      "(เหมือนสูตรของ M2 แต่วัดที่ 'ตอบรับ' ไม่ใช่ 'แก้เสร็จ')",
+    inputs: [
+      { key: "ontime", label: "ตอบรับทันเวลา" },
+      { key: "total", label: "เรื่องที่แจ้งทั้งหมด" },
+    ],
+    unit: "percent",
+    direction: "higher",
+    scope: "stream",
   },
 ] as const;
 
@@ -229,6 +249,8 @@ export type KpiSeed = {
   effectiveToMonth: number | null;
   sortOrder: number;
   inputs: { key: string; label: string }[];
+  /** streamCodes ที่สูตร scope:"stream" ต้องนับ (เช่น P1 นับเฉพาะ his/crm) — ว่าง/ไม่ระบุ = ทุก stream */
+  streamCodes?: string[];
 };
 
 const APPROVER = { approverName: "นายพันธุ์สิทธิ์ ขลิบทอง", approverTitle: "กรรมการผู้จัดการ/ QMR" };
@@ -598,4 +620,41 @@ export const CURRENT_KPI_SEEDS: KpiSeed[] = [
   },
 ];
 
-export const ALL_KPI_SEEDS: KpiSeed[] = [...LEGACY_KPI_SEEDS, ...CURRENT_KPI_SEEDS];
+/**
+ * ชุด KPI ของโปรแกรมเมอร์ (P1) — ผูกกับช่องรับงาน HIS/CRM (เฟส 2 ของแผน "งานสั่งทำ")
+ * **ยังคำนวณไม่ได้จริง** จนกว่าจะเปิด `active=true` ให้ stream his/crm ที่ /settings/request-streams
+ * (ตอนนี้ยังปิดอยู่ตามที่แผนกำหนด — seed ไว้ก่อนเพื่อให้แอดมินตั้งค่า SLA/เป้าหมายรอได้)
+ */
+export const PROGRAMMER_KPI_SEEDS: KpiSeed[] = [
+  {
+    key: "p1_ack_sla",
+    name: "ตอบรับคำขอ/บั๊กภายใน SLA",
+    role: "programmer",
+    cadence: "monthly",
+    objective: "เพื่อให้ผู้ขอ (HIS/CRM) รู้ว่ามีคนรับเรื่องแล้วภายในเวลาที่เหมาะสม",
+    indicator: "คำขอ/บั๊กที่แจ้งเข้ามาได้รับการตอบรับ (เปลี่ยนสถานะออกจาก 'ใหม่') ภายใน SLA ที่ตั้งไว้",
+    formula:
+      "(จำนวนที่ตอบรับทันเวลา ÷ จำนวนเรื่องที่แจ้งเข้ามาทั้งหมดในเดือน) × 100 " +
+      "— SLA ตอบรับตั้งแยกตาม stream (his/crm) ที่หน้า /settings/request-streams",
+    targetText: "ไม่น้อยกว่า 90%",
+    targetValue: 90,
+    direction: "higher",
+    unit: "percent",
+    valueMode: "ratio",
+    numeratorKey: "ontime",
+    denominatorKey: "total",
+    valueKey: null,
+    autoSourceKey: "request_ack_sla",
+    verifierName: VERIFIER,
+    ...APPROVER,
+    ...NEW_START,
+    sortOrder: 170,
+    inputs: [
+      { key: "ontime", label: "ตอบรับทันเวลา" },
+      { key: "total", label: "เรื่องที่แจ้งทั้งหมด" },
+    ],
+    streamCodes: ["his", "crm"],
+  },
+];
+
+export const ALL_KPI_SEEDS: KpiSeed[] = [...LEGACY_KPI_SEEDS, ...CURRENT_KPI_SEEDS, ...PROGRAMMER_KPI_SEEDS];

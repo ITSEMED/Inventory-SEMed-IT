@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { getTicketConfig } from "@/lib/ticket-config";
 import { loadBusinessHours } from "@/lib/business-hours-server";
 import type { BusinessHoursConfig } from "@/lib/business-hours";
+import { getRequestStreams } from "@/lib/stream-config";
 import {
   type KpiCadence,
   type KpiDirection,
@@ -85,7 +86,7 @@ function monthRange(year: number, months: number[]): { from: Date; to: Date } {
 }
 
 type SourceData = {
-  tickets: { createdAt: Date; priority: string; closedAt: Date | null; handedOffAt: Date | null; streamCode: string }[];
+  tickets: { createdAt: Date; priority: string; closedAt: Date | null; handedOffAt: Date | null; streamCode: string; respondedAt: Date | null }[];
   onboardings: { approvedAt: Date | null; completedAt: Date | null }[];
   incidents: { category: "network" | "server" | "cloud"; detectedAt: Date; actionStartedAt: Date | null }[];
   projects: { completedAt: Date | null; departmentId: number | null }[];
@@ -101,6 +102,7 @@ async function loadSourceData(year: number): Promise<SourceData> {
       where: { deletedAt: null, createdAt: { gte: from, lte: to } },
       select: {
         createdAt: true, priority: true, closedAt: true, status: true, convertedTicketId: true, updatedAt: true,
+        respondedAt: true,
         stream: { select: { code: true } },
       },
     }),
@@ -135,6 +137,7 @@ async function loadSourceData(year: number): Promise<SourceData> {
       // เป็นค่าประมาณที่ใกล้ที่สุดเท่าที่มี (ถ้าภายหลังเพิ่มคอลัมน์ convertedAt ให้เปลี่ยนมาใช้ตัวนั้น)
       handedOffAt: r.status === "converted" && r.convertedTicketId ? r.updatedAt : null,
       streamCode: r.stream.code,
+      respondedAt: r.respondedAt,
     })),
     onboardings: accessRequests.map((a) => {
       const decided = a.steps.filter((s) => s.decidedAt && s.decision === "approved").map((s) => s.decidedAt!);
@@ -218,6 +221,12 @@ export async function loadKpiYear(year: number, opts?: { metricKey?: string }): 
     .map((s) => Number(s.trim()))
     .filter((n) => Number.isInteger(n) && n > 0);
 
+  // SLA ตอบรับต่อ stream (นาที) สำหรับ P1 — ต้อง await หลัง cfg พร้อมแล้ว (mergeStreamSla ใช้ cfg
+  // เป็นค่ากลางที่สืบทอด) ไม่รวมเข้า Promise.all ด้านบนเพราะพึ่ง cfg เป็น input
+  const streamsWithSla = await getRequestStreams(cfg);
+  const streamRespondMinutes: Record<string, Record<string, number>> = {};
+  for (const s of streamsWithSla) streamRespondMinutes[s.code] = s.sla.respondMinutes;
+
   const entryMap = new Map<string, number>();
   for (const e of entries) entryMap.set(`${e.metricId}:${e.periodMonth}:${e.inputKey}`, Number(e.valueNum));
   const noteMap = new Map(notes.map((n) => [`${n.metricId}:${n.periodMonth}`, n]));
@@ -267,6 +276,7 @@ export async function loadKpiYear(year: number, opts?: { metricKey?: string }): 
             // scope:"stream" ของ AUTO_SOURCES (เช่น m2_ticket_sla) ใช้ค่านี้กรอง — ต่อ metric ไม่ใช่
             // ต่อปี จึงต้องอยู่ในนี้ (ในลูป metrics.map) ไม่ใช่ใน loadSourceData ที่ query ทั้งปีครั้งเดียว
             streamCodes: m.streamCodes,
+            streamRespondMinutes,
             now,
           }
         : undefined;

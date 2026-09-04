@@ -1629,6 +1629,36 @@ list-logic.test}.tsx|ts`, `src/app/(main)/repairs/requests/[requestId]/page.tsx`
 
 ---
 
+## Handoff 2569-09-04 (ต่อ 2) — เฟส 2b: สูตร P1 (ตอบรับคำขอ/บั๊กภายใน SLA) เสร็จแล้ว — ยัง**วัดไม่ได้จริง**
+
+> ต่อจากเฟส 2 ด้านบน — commit + push แล้วบน `main` · `npx tsc --noEmit` สะอาด · `npm test` 1000/1005
+> (baseline 5 fail เดิม ไม่เพิ่ม + 6 เทสต์ใหม่ผ่านหมด) · **seed metric `p1_ack_sla` apply เข้า production
+> แล้วจริง** (`npx tsx prisma/seed-kpi.ts --apply` — สร้าง id=46 ยืนยันแล้วว่า `streamCodes:["his","crm"]`
+> ติดมาถูกต้อง) — **ไม่มี migration ใหม่** (ใช้คอลัมน์ `streamCodes` ที่มีอยู่แล้วจากเฟส 1)
+
+**สิ่งที่ทำเสร็จ**: `AutoSourceKey` ใหม่ `request_ack_sla` — โครงสร้างเดียวกับ M2 (กฎ 3 กอง: ตอบรับทันเวลา/
+เกิน SLA/รอผล) แต่วัดที่ `respondedAt` (ตอบรับ) แทน `closedAt`/`handedOffAt` (แก้เสร็จ) และเส้นตายมาจาก
+SLA ตอบรับ**ต่อ stream**เป็นนาที (`AutoInput.streamRespondMinutes: Record<streamCode, Record<priority,
+minutes>>`) ไม่ใช่ค่ากลางชั่วโมงของ M2 — `load.ts` ดึงผ่าน `getRequestStreams(cfg)` (มีจากเฟส 1 อยู่แล้ว)
+แล้วสร้างแมปนี้ให้ทุก metric ที่มี `autoSourceKey` ไม่ต้องเรียกซ้ำ · เพิ่ม `respondedAt` เข้า `TicketInput`
++ query ของ `loadSourceData` · seed metric `p1_ack_sla` (`role:"programmer"`, `streamCodes:["his","crm"]`,
+เป้า ≥90%, เริ่มมีผล ก.ย. 2569 เหมือนชุดใหม่อื่น) · เทสต์ใหม่ 6 ตัวใน `compute.test.ts` (ผ่าน SLA/เกิน SLA/
+รอผล/กรอง stream ถูก/fallback 24 ชม. เมื่อไม่มี SLA ตั้งไว้/guard scope:"stream" ผ่าน `computePeriod`)
+
+**⚠️ ยังวัดไม่ได้จริงจนกว่าจะเปิด HIS/CRM ใช้งาน** — ตอนนี้ `repairRequest` ที่ `stream.code` เป็น
+`his`/`crm` มี **0 แถว** (ยืนยันแล้วด้วย query ตรง) เพราะยังไม่เปิด `active=true` ให้ 2 stream นี้ตามที่
+เฟส 2 เตือนไว้ — metric นี้จะขึ้นสถานะ `empty` (ไม่ใช่ error/crash — ตรวจแล้วว่าปลอดภัย) จนกว่าจะมีข้อมูลจริง
+
+**ยังไม่ได้ทำ (ตามที่แผนหัวข้อ "เฟส 2b" ระบุไว้)**:
+- **หน้า `/kpi` และ `/kpi/settings` ยังไม่จัดกลุ่มตาม `KpiMetric.role`** — P1 (role="programmer") จะไป
+  ปนอยู่ในตารางเดียวกับ M1-M4/Q1/Y1 (role="support") ทั้งที่ควรแยกส่วนกัน (`role` field มีอยู่แล้วในตาราง
+  ตั้งแต่ก่อนเฟสนี้ — คอมเมนต์ใน schema บอกว่าเตรียมไว้เพื่อจุดนี้พอดี) เป็นงาน UI ล้วน ไม่ต้องแก้ schema
+- **P2b ในความหมายที่แผนพูดถึง (G1/G3 กราฟิก)** — ยังไม่ทำเลย (เฟส 3/3b)
+
+**ไฟล์ที่แก้รอบนี้**: `src/lib/kpi/{definitions,compute,compute.test,load}.ts`
+
+---
+
 ## Tech Stack
 
 | Layer | Tool | หมายเหตุ |

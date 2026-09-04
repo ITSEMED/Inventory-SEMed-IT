@@ -319,6 +319,99 @@ test("ทุก AutoSourceKey ต้องมีทั้งใน AUTO_SOURCES 
   assert.deepEqual(sourceKeys, calcKeys, "ลืมลงทะเบียนฝั่งใดฝั่งหนึ่ง = metric กลับไปเป็นกรอกมือเงียบ ๆ โดยไม่มี type error");
 });
 
+// ── P1: request_ack_sla (ตอบรับคำขอ/บั๊กภายใน SLA) ────────────────────────────
+
+const P1 = metric({
+  key: "p1",
+  autoSourceKey: "request_ack_sla",
+  inputs: [
+    { key: "ontime", label: "ตอบรับทันเวลา" },
+    { key: "total", label: "เรื่องที่แจ้งทั้งหมด" },
+  ],
+});
+
+test("P1: ตอบรับภายใน SLA ของ stream นั้น → ผ่าน", () => {
+  const r = AUTO_CALCULATORS.request_ack_sla(
+    autoInput({
+      streamCodes: ["his", "crm"],
+      streamRespondMinutes: { his: { high: 30, medium: 120, low: 480 } },
+      tickets: [
+        { createdAt: th(2026, 9, 1, 9, 0), priority: "high", streamCode: "his", respondedAt: th(2026, 9, 1, 9, 20), closedAt: null },
+      ],
+    })
+  );
+  assert.equal(r.inputs.ontime, 1);
+  assert.equal(r.inputs.total, 1);
+});
+
+test("P1: ตอบรับเกิน SLA → ไม่ผ่าน", () => {
+  const r = AUTO_CALCULATORS.request_ack_sla(
+    autoInput({
+      streamCodes: ["his", "crm"],
+      streamRespondMinutes: { his: { high: 30, medium: 120, low: 480 } },
+      tickets: [
+        { createdAt: th(2026, 9, 1, 9, 0), priority: "high", streamCode: "his", respondedAt: th(2026, 9, 1, 10, 0), closedAt: null },
+      ],
+    })
+  );
+  assert.equal(r.inputs.ontime, 0);
+  assert.equal(r.inputs.total, 1);
+});
+
+test("P1: ยังไม่ตอบรับและยังไม่เลย SLA → ตัดออกทั้งคู่ ขึ้น extras \"รอผล\"", () => {
+  const r = AUTO_CALCULATORS.request_ack_sla(
+    autoInput({
+      streamCodes: ["his", "crm"],
+      streamRespondMinutes: { his: { high: 30, medium: 120, low: 480 } },
+      now: th(2026, 9, 1, 9, 10),
+      tickets: [
+        { createdAt: th(2026, 9, 1, 9, 0), priority: "high", streamCode: "his", respondedAt: null, closedAt: null },
+      ],
+    })
+  );
+  assert.equal(r.inputs.ontime, 0);
+  assert.equal(r.inputs.total, 0);
+  assert.equal(r.extras?.[0]?.value, 1);
+});
+
+test("P1: กรองเฉพาะ stream ที่ตั้งไว้ (his/crm) ไม่ปนคำร้อง it_support", () => {
+  const r = AUTO_CALCULATORS.request_ack_sla(
+    autoInput({
+      streamCodes: ["his", "crm"],
+      streamRespondMinutes: { his: { high: 30, medium: 120, low: 480 } },
+      tickets: [
+        { createdAt: th(2026, 9, 1, 9, 0), priority: "high", streamCode: "his", respondedAt: th(2026, 9, 1, 9, 20), closedAt: null },
+        { createdAt: th(2026, 9, 1, 9, 0), priority: "high", streamCode: "it_support", respondedAt: th(2026, 9, 1, 9, 20), closedAt: null },
+      ],
+    })
+  );
+  assert.equal(r.inputs.total, 1, "ต้องนับแค่ใบ his ไม่ใช่ทั้ง 2 ใบ");
+});
+
+test("P1: ไม่มี SLA ตั้งไว้สำหรับ stream/ระดับนั้นเลย → fallback 24 ชม. ไม่ throw", () => {
+  const r = AUTO_CALCULATORS.request_ack_sla(
+    autoInput({
+      streamCodes: ["his", "crm"],
+      streamRespondMinutes: {},
+      tickets: [
+        { createdAt: th(2026, 9, 1, 9, 0), priority: "high", streamCode: "his", respondedAt: th(2026, 9, 1, 10, 0), closedAt: null },
+      ],
+    })
+  );
+  assert.equal(r.inputs.ontime, 1, "ตอบใน 1 ชม. < fallback 24 ชม. ต้องผ่าน");
+});
+
+test("P1 ผ่าน computePeriod: streamCodes ว่าง → unavailable (guard scope:\"stream\" เดียวกับ M2)", () => {
+  const r = computePeriod({
+    metric: P1,
+    period: PERIOD,
+    stored: {},
+    now: th(2026, 10, 1, 9, 0),
+    auto: autoInput({ streamCodes: [], tickets: [] }),
+  });
+  assert.equal(r.status, "unavailable");
+});
+
 // ── M1: onboarding ──────────────────────────────────────────────────────────
 
 const M1 = metric({
