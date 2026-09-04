@@ -88,6 +88,7 @@ type SourceData = {
   tickets: { createdAt: Date; priority: string; closedAt: Date | null; handedOffAt: Date | null; streamCode: string }[];
   onboardings: { approvedAt: Date | null; completedAt: Date | null }[];
   incidents: { category: "network" | "server" | "cloud"; detectedAt: Date; actionStartedAt: Date | null }[];
+  projects: { completedAt: Date | null; departmentId: number | null }[];
 };
 
 /** ดึงข้อมูลต้นทางของสูตรอัตโนมัติทั้งปีในครั้งเดียว */
@@ -95,7 +96,7 @@ async function loadSourceData(year: number): Promise<SourceData> {
   const from = new Date(Date.UTC(year, 0, 1) - TH_OFFSET_MS);
   const to = new Date(Date.UTC(year + 1, 0, 1, 0, 0, 0, -1) - TH_OFFSET_MS);
 
-  const [requests, accessRequests, incidents] = await Promise.all([
+  const [requests, accessRequests, incidents, projects] = await Promise.all([
     prisma.repairRequest.findMany({
       where: { deletedAt: null, createdAt: { gte: from, lte: to } },
       select: {
@@ -115,6 +116,12 @@ async function loadSourceData(year: number): Promise<SourceData> {
     prisma.systemIncident.findMany({
       where: { deletedAt: null, detectedAt: { gte: from, lte: to } },
       select: { category: true, detectedAt: true, actionStartedAt: true },
+    }),
+    // Y1 นับตามปีปฏิทินที่ปิดจบจริง ไม่ใช่ปีงบ (fiscalYearBE) — กรองตรงที่ completedAt เท่านั้น
+    // ไม่กรองด้วย fiscalYearBE เพราะโครงการที่เริ่มปีงบหนึ่งอาจปิดจบข้ามปีปฏิทินได้
+    prisma.budgetProject.findMany({
+      where: { completedAt: { gte: from, lte: to } },
+      select: { completedAt: true, departmentId: true },
     }),
   ]);
 
@@ -147,6 +154,7 @@ async function loadSourceData(year: number): Promise<SourceData> {
       detectedAt: i.detectedAt,
       actionStartedAt: i.actionStartedAt,
     })),
+    projects: projects.map((p) => ({ completedAt: p.completedAt, departmentId: p.departmentId })),
   };
 }
 
@@ -189,7 +197,7 @@ export type KpiYearData = {
 
 export async function loadKpiYear(year: number, opts?: { metricKey?: string }): Promise<KpiYearData> {
   const now = new Date();
-  const [metrics, entries, notes, locks, cfg, bh, source] = await Promise.all([
+  const [metrics, entries, notes, locks, cfg, bh, source, projectDeptSetting] = await Promise.all([
     prisma.kpiMetric.findMany({
       where: { deletedAt: null, ...(opts?.metricKey ? { key: opts.metricKey } : {}) },
       include: { inputs: { orderBy: { sortOrder: "asc" } } },
@@ -201,7 +209,14 @@ export async function loadKpiYear(year: number, opts?: { metricKey?: string }): 
     getTicketConfig(),
     loadBusinessHours([year]),
     loadSourceData(year),
+    // ตั้งค่าที่ /kpi/settings ว่าแผนกไหนคือ IT (Y1) — เก็บเป็น comma-separated id ผ่าน AppSetting
+    // เดียวกับค่าตั้งอื่นๆ ของโมดูล KPI ไม่ต้องสร้างตารางแยก
+    prisma.appSetting.findUnique({ where: { key: "kpi_project_department_ids" } }),
   ]);
+  const itDepartmentIds = (projectDeptSetting?.value ?? "")
+    .split(",")
+    .map((s) => Number(s.trim()))
+    .filter((n) => Number.isInteger(n) && n > 0);
 
   const entryMap = new Map<string, number>();
   for (const e of entries) entryMap.set(`${e.metricId}:${e.periodMonth}:${e.inputKey}`, Number(e.valueNum));
@@ -246,6 +261,8 @@ export async function loadKpiYear(year: number, opts?: { metricKey?: string }): 
             tickets: source.tickets,
             onboardings: source.onboardings,
             incidents: source.incidents,
+            projects: source.projects,
+            itDepartmentIds,
             onboardingWindowDays: m.onboardingWindowDays,
             // scope:"stream" ของ AUTO_SOURCES (เช่น m2_ticket_sla) ใช้ค่านี้กรอง — ต่อ metric ไม่ใช่
             // ต่อปี จึงต้องอยู่ในนี้ (ในลูป metrics.map) ไม่ใช่ใน loadSourceData ที่ query ทั้งปีครั้งเดียว

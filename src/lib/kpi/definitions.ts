@@ -25,7 +25,7 @@ export type KpiUnit = "percent" | "count" | "minutes" | "hours";
 export type KpiValueMode = "ratio" | "sum" | "input" | "auto";
 
 /** รหัสสูตรอัตโนมัติ — ต้องมี case รองรับใน AUTO_SOURCES และใน compute.ts เสมอ */
-export type AutoSourceKey = "onboarding_ontime" | "ticket_sla_closed" | "incident_response_time";
+export type AutoSourceKey = "onboarding_ontime" | "ticket_sla_closed" | "incident_response_time" | "project_completed_count";
 
 export type AutoSource = {
   key: AutoSourceKey;
@@ -95,6 +95,17 @@ export const AUTO_SOURCES: readonly AutoSource[] = [
     ],
     unit: "minutes",
     direction: "lower",
+  },
+  {
+    key: "project_completed_count",
+    label: "โครงการพัฒนาที่ปิดจบสำเร็จ (ปีปฏิทิน)",
+    description:
+      "นับจำนวนโครงการใน /budget/projects ของแผนกที่ตั้งไว้ (ตั้งค่าที่หน้า /kpi/settings) ที่ " +
+      "status เปลี่ยนเป็น 'เสร็จแล้ว' ภายในปีปฏิทินนั้น — ไม่ว่าจะใช้งบหรือไม่ก็ตาม (โครงการพัฒนา " +
+      "ระบบภายในที่ไม่เสียเงินก็นับเป็นโครงการพัฒนาเหมือนกัน) นับรวมทุกทีมในแผนก ไม่แยกรายบุคคล",
+    inputs: [{ key: "approved", label: "โครงการที่ปิดจบสำเร็จ" }],
+    unit: "count",
+    direction: "higher",
   },
 ] as const;
 

@@ -5,6 +5,7 @@ import { requireAuth, hasCap } from "@/lib/actions/_session";
 import { prisma } from "@/lib/prisma";
 import { KpiSettingsView, type MetricSettingRow } from "./kpi-settings-view";
 import { KpiFormLayoutEditor } from "@/components/settings/kpi-form-layout-editor";
+import { Y1DepartmentPicker } from "./y1-department-picker";
 
 export const dynamic = "force-dynamic";
 
@@ -14,10 +15,18 @@ export default async function KpiSettingsPage() {
   await requireAuth();
   const canAdmin = await hasCap("kpi:admin");
 
-  const rows = await prisma.kpiMetric.findMany({
-    where: { deletedAt: null },
-    orderBy: [{ sortOrder: "asc" }],
-  });
+  const [rows, departments, projectDeptSetting] = await Promise.all([
+    prisma.kpiMetric.findMany({
+      where: { deletedAt: null },
+      orderBy: [{ sortOrder: "asc" }],
+    }),
+    prisma.department.findMany({ where: { deletedAt: null }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
+    prisma.appSetting.findUnique({ where: { key: "kpi_project_department_ids" } }),
+  ]);
+  const y1DepartmentIds = (projectDeptSetting?.value ?? "")
+    .split(",")
+    .map((s) => Number(s.trim()))
+    .filter((n) => Number.isInteger(n) && n > 0);
 
   const metrics: MetricSettingRow[] = rows.map((m) => ({
     id: m.id,
@@ -54,6 +63,13 @@ export default async function KpiSettingsPage() {
       ) : (
         <>
           <KpiSettingsView metrics={metrics} />
+          <SectionCard title="แผนก IT (สำหรับ KPI Y1 — โครงการพัฒนาที่ปิดจบสำเร็จ)" className="mt-6" contentClassName="space-y-3">
+            <p className="text-xs text-muted-foreground">
+              Y1 นับโครงการใน /budget/projects ที่ปิดจบ (สถานะ &ldquo;เสร็จแล้ว&rdquo;) เฉพาะของแผนกที่เลือกไว้นี้เท่านั้น —
+              เลือกได้มากกว่า 1 แผนก ไม่ตั้งค่าเลย = KPI ข้อนี้แสดง &ldquo;คำนวณไม่ได้&rdquo;เสมอ
+            </p>
+            <Y1DepartmentPicker departments={departments} selectedIds={y1DepartmentIds} />
+          </SectionCard>
           <SectionCard title="แม่แบบพิมพ์ PDF (FM-MR-16-1)" className="mt-6" contentClassName="space-y-3">
             <p className="text-xs text-muted-foreground">
               อัปโหลดไฟล์ PDF ต้นฉบับว่างที่ QMR อนุมัติแล้ว แล้ววางตำแหน่งช่องที่จะพิมพ์ทับ — ใบเดียวใช้ได้ทุก KPI

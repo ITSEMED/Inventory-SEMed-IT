@@ -177,6 +177,13 @@ export type IncidentInput = {
   actionStartedAt: Date | null;
 };
 
+/** โครงการพัฒนา (BudgetProject) เท่าที่สูตร Y1 ต้องรู้ */
+export type ProjectInput = {
+  /** เวลาที่ปิดจบจริง (status='done') — null = ยังไม่ปิด ไม่นับ */
+  completedAt: Date | null;
+  departmentId: number | null;
+};
+
 export type AutoInput = {
   range: PeriodRange;
   businessHours: BusinessHoursConfig;
@@ -186,6 +193,10 @@ export type AutoInput = {
   tickets?: TicketInput[];
   onboardings?: OnboardingInput[];
   incidents?: IncidentInput[];
+  projects?: ProjectInput[];
+  /** Department.id ที่ถือว่าเป็น "แผนก IT" สำหรับนับ Y1 — ตั้งค่าที่ /kpi/settings (AppSetting
+   *  key: kpi_project_department_ids) ว่าง/ไม่ตั้ง = คำนวณไม่ได้ (ห้ามเดาแผนก) */
+  itDepartmentIds?: number[];
   /** RequestStream.code ที่สูตรนี้นับ (มาจาก KpiMetric.streamCodes) — `[]`/undefined = ทุก stream
    *  (metric ที่ไม่ใช่ scope:"stream" ไม่ต้องสนใจค่านี้เลย) */
   streamCodes?: string[];
@@ -329,11 +340,32 @@ function computeIncidentResponse(input: AutoInput): AutoResult {
   };
 }
 
+/**
+ * Y1 — โครงการพัฒนาที่ปิดจบสำเร็จในปีปฏิทิน (ไม่ว่าจะใช้งบหรือไม่)
+ * นับจาก BudgetProject.completedAt ที่ตกในงวด และ departmentId อยู่ในรายการแผนก IT ที่ตั้งไว้
+ * ไม่ตั้งค่าแผนก = คำนวณไม่ได้ ห้ามเดา (หลักเดียวกับ M1 ที่ห้ามเดาวันจากวันสร้างแถว)
+ */
+function computeProjectCompletedCount(input: AutoInput): AutoResult {
+  const deptIds = input.itDepartmentIds ?? [];
+  if (deptIds.length === 0) {
+    return {
+      inputs: { approved: null },
+      value: null,
+      reason: "ยังไม่ได้ตั้งค่าว่าแผนกไหนคือแผนก IT ที่หน้า /kpi/settings",
+    };
+  }
+  const rows = (input.projects ?? []).filter(
+    (p) => p.completedAt && p.departmentId != null && deptIds.includes(p.departmentId) && within(p.completedAt, input.range)
+  );
+  return { inputs: { approved: rows.length } };
+}
+
 /** ทะเบียนสูตรอัตโนมัติ — ต้องมีคู่กับ `AUTO_SOURCES` ใน definitions.ts เสมอ */
 export const AUTO_CALCULATORS: Record<AutoSourceKey, (input: AutoInput) => AutoResult> = {
   onboarding_ontime: computeOnboardingOntime,
   ticket_sla_closed: computeTicketSla,
   incident_response_time: computeIncidentResponse,
+  project_completed_count: computeProjectCompletedCount,
 };
 
 function within(d: Date, r: PeriodRange): boolean {

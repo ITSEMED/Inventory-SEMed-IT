@@ -42,7 +42,7 @@ const projectCode = (year: number, id: number) => `PRJ-${year}-${String(id).padS
 
 type Dept = { id: number; name: string };
 type RowActivity = { id: number; name: string; startDate: string; targetDate: string; actualSlots: number[] };
-type Row = { id: number; name: string; team: string | null; departmentId: number | null; departmentName: string | null; budget: number; startDate: string; endDate: string; progress: number; status: BudgetProjectStatus; docStatus: BudgetDocStatus; note: string | null; activities: RowActivity[] };
+type Row = { id: number; name: string; team: string | null; picEmail: string | null; departmentId: number | null; departmentName: string | null; budget: number; startDate: string; endDate: string; progress: number; status: BudgetProjectStatus; docStatus: BudgetDocStatus; note: string | null; activities: RowActivity[] };
 
 // การ์ดสถิติใช้ <StatTile> กลางจาก components/ui — เดิมไฟล์นี้ประกาศเวอร์ชันของตัวเองซ้อนไว้
 // ทั้งที่ stat-tile.tsx เขียนกำกับไว้ชัดว่าห้ามสร้างตารางสี/การ์ดคู่ขนานที่อื่น
@@ -215,6 +215,7 @@ export function ProjectsClient({ year, departments, rows: initial, nowMs }: { ye
 function ProjectDialog({ year, departments, row, onClose, onSaved }: { year: number; departments: Dept[]; row: Row | null; onClose: () => void; onSaved: () => void }) {
   const [name, setName] = useState(row?.name ?? "");
   const [team, setTeam] = useState(row?.team ?? "");
+  const [picEmail, setPicEmail] = useState(row?.picEmail ?? "");
   const [departmentId, setDepartmentId] = useState(String(row?.departmentId ?? ""));
   const [budget, setBudget] = useState(String(row?.budget ?? ""));
   const [startDate, setStartDate] = useState(row?.startDate ? row.startDate.slice(0, 10) : "");
@@ -227,6 +228,7 @@ function ProjectDialog({ year, departments, row, onClose, onSaved }: { year: num
   const isDirty =
     name !== (row?.name ?? "") ||
     team !== (row?.team ?? "") ||
+    picEmail !== (row?.picEmail ?? "") ||
     departmentId !== String(row?.departmentId ?? "") ||
     budget !== String(row?.budget ?? "") ||
     startDate !== (row?.startDate ? row.startDate.slice(0, 10) : "") ||
@@ -243,7 +245,7 @@ function ProjectDialog({ year, departments, row, onClose, onSaved }: { year: num
     if (!startDate || !endDate) { toast.error("กรุณาระบุช่วงเวลา"); return; }
     setSaving(true);
     const res = await upsertBudgetProject({
-      id: row?.id, name: name.trim(), team: team.trim() || null, departmentId: departmentId ? Number(departmentId) : null,
+      id: row?.id, name: name.trim(), team: team.trim() || null, picEmail: picEmail.trim() || null, departmentId: departmentId ? Number(departmentId) : null,
       budget: Number(budget.replace(/,/g, "")) || 0, startDate, endDate, progress: Number(progress) || 0, status, fiscalYearBE: year, note: note.trim() || null,
     });
     setSaving(false);
@@ -267,6 +269,11 @@ function ProjectDialog({ year, departments, row, onClose, onSaved }: { year: num
               </Select>
             </Field>
           </div>
+          {/* ผู้รับผิดชอบหลัก (อีเมล) — ใช้จับคู่รายงานแยกรายคน/KPI Y1 (โครงการพัฒนาสำเร็จ) แยกจาก
+              "ทีม/ผู้ดูแล" ด้านบนซึ่งเป็นข้อความอิสระไม่ผูกกับทะเบียนพนักงาน */}
+          <Field label="ผู้รับผิดชอบหลัก (อีเมล — ไม่บังคับ)">
+            <Input type="email" value={picEmail} onChange={(e) => setPicEmail(e.target.value)} placeholder="เช่น porameth.panruengrit@semed.co.th" />
+          </Field>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Field label="วันเริ่ม"><DatePicker value={startDate} onChange={setStartDate} /></Field>
             <Field label="วันสิ้นสุด"><DatePicker value={endDate} onChange={setEndDate} /></Field>

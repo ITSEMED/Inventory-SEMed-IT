@@ -472,6 +472,62 @@ test("ค่าที่ล็อกไว้ชนะค่าคำนวณ�
   assert.equal(r.status, "fail");
 });
 
+// ── Y1: โครงการพัฒนาที่ปิดจบสำเร็จ (ปีปฏิทิน) ─────────────────────────────────
+
+const Y1 = metric({
+  key: "y1",
+  cadence: "yearly",
+  targetValue: 4,
+  unit: "count",
+  valueMode: "input",
+  numeratorKey: null,
+  denominatorKey: null,
+  valueKey: "approved",
+  autoSourceKey: "project_completed_count",
+  inputs: [
+    { key: "proposed", label: "นำเสนอ" },
+    { key: "approved", label: "ผ่านอนุมัติ" },
+  ],
+});
+const YEAR_PERIOD = { year: 2026, month: 0 };
+
+test("Y1 นับเฉพาะโครงการของแผนกที่ตั้งไว้ ปิดจบในปีปฏิทินนั้น", () => {
+  const r = computePeriod({
+    metric: Y1,
+    period: YEAR_PERIOD,
+    stored: {},
+    now: th(2026, 12, 31, 23, 0),
+    auto: autoInput({
+      range: { from: th(2026, 1, 1), to: th(2026, 12, 31, 23, 59) },
+      streamCodes: [],
+      itDepartmentIds: [50],
+      projects: [
+        { completedAt: th(2026, 3, 1), departmentId: 50 }, // ปิดในแผนก IT ปีนี้ — นับ
+        { completedAt: th(2026, 6, 1), departmentId: 99 }, // ปิดแต่คนละแผนก — ไม่นับ
+        { completedAt: th(2025, 12, 1), departmentId: 50 }, // ปิดปีก่อน — ไม่นับ
+        { completedAt: null, departmentId: 50 }, // ยังไม่ปิด — ไม่นับ
+      ],
+    }),
+  });
+  assert.equal(r.inputs.approved, 1);
+});
+
+test("Y1 ไม่ตั้งค่าแผนก IT → unavailable ห้ามเดา", () => {
+  const r = computePeriod({
+    metric: Y1,
+    period: YEAR_PERIOD,
+    stored: {},
+    now: th(2026, 12, 31, 23, 0),
+    auto: autoInput({
+      streamCodes: [],
+      itDepartmentIds: [],
+      projects: [{ completedAt: th(2026, 3, 1), departmentId: 50 }],
+    }),
+  });
+  assert.equal(r.status, "unavailable");
+  assert.match(r.reason ?? "", /แผนก IT/);
+});
+
 // ── กรอกมือ ─────────────────────────────────────────────────────────────────
 
 test("KPI กรอกมือใช้ค่าที่กรอก และตัดสินผ่าน/ไม่ผ่านได้ตามปกติ", () => {

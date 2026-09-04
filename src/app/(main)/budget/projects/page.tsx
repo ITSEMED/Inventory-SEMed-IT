@@ -49,6 +49,7 @@ export default async function BudgetProjectsPage({ searchParams }: { searchParam
     id: p.id,
     name: p.name,
     team: p.team,
+    picEmail: p.picEmail,
     departmentId: p.departmentId,
     departmentName: p.department?.name ?? null,
     budget: Number(p.budget),

@@ -248,6 +248,9 @@ type ProjectInput = {
   id?: number;
   name: string;
   team?: string | null;
+  /// ผู้รับผิดชอบหลัก — คอลัมน์นี้มีอยู่ใน schema มาตั้งแต่แรกแต่ไม่เคยตั้งได้จากฟอร์มมาก่อน (บั๊ก
+  /// ที่เจอตอนต่อ KPI Y1 กับรายงานแยกรายคน — picEmail เป็น null ทุกแถวเพราะไม่มีช่องให้กรอกเลย)
+  picEmail?: string | null;
   departmentId?: number | null;
   budget: number;
   startDate: string;
@@ -266,15 +269,29 @@ export async function upsertBudgetProject(input: ProjectInput): Promise<ActionRe
     const start = parseDateInput(input.startDate)!;
     const end = parseDateInput(input.endDate)!;
     if (end < start) return { ok: false, error: "วันที่สิ้นสุดต้องไม่มาก่อนวันที่เริ่มต้น" };
+
+    // completedAt ใช้นับ KPI Y1 ตามปีปฏิทินที่ "ปิดจบจริง" — ตั้งเฉพาะตอน status เปลี่ยน "เข้า" done
+    // เท่านั้น (ไม่ใช่ทุกครั้งที่บันทึกฟอร์มขณะสถานะยังเป็น done อยู่ ไม่งั้นแก้ชื่อ/งบ/note เฉยๆ
+    // ก็จะเลื่อนวันที่ปิดจบไปเรื่อยๆ) และเคลียร์เป็น null ทันทีที่ออกจาก done (สถานะใดก็ตาม) — บทเรียน
+    // เดียวกับ closedAt ใน updateRequestStatus (repair-requests.ts): "คงค่าเดิมไว้" ตอน reopen เคย
+    // ทำให้เคสที่เปิดใหม่ยังถูกนับเป็นปิดแล้วอยู่ในรายงาน
+    const existing = input.id
+      ? await prisma.budgetProject.findUnique({ where: { id: input.id }, select: { status: true, completedAt: true } })
+      : null;
+    const completedAt =
+      input.status === "done" ? (existing?.status === "done" ? existing.completedAt : new Date()) : null;
+
     const data = {
       name: input.name.trim(),
       team: input.team?.trim() || null,
+      picEmail: input.picEmail?.trim() || null,
       departmentId: input.departmentId ?? null,
       budget: input.budget,
       startDate: start,
       endDate: end,
       progress: Math.max(0, Math.min(100, Math.round(input.progress))),
       status: input.status,
+      completedAt,
       fiscalYearBE: input.fiscalYearBE,
       note: input.note?.trim() || null,
     } satisfies Prisma.BudgetProjectUncheckedCreateInput;

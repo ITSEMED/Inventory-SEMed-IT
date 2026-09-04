@@ -44,9 +44,15 @@ export async function saveKpiEntry(input: {
   try {
     const metric = await prisma.kpiMetric.findUnique({
       where: { id: input.metricId },
-      select: { cadence: true, deletedAt: true },
+      select: { cadence: true, deletedAt: true, autoSourceKey: true },
     });
     if (!metric || metric.deletedAt) return { success: false, error: "ไม่พบ KPI นี้" };
+    // KPI ที่คำนวณอัตโนมัติ ห้ามกรอกมือทับ — computePeriod จะเมินค่าที่กรอกไว้อยู่ดี (ชนะโดยสูตร
+    // อัตโนมัติเสมอสำหรับงวดที่ไม่ได้ล็อก) การปล่อยให้กรอกได้จะทำให้กด "บันทึกสำเร็จ" แต่ตัวเลขที่
+    // เห็นจริงไม่เปลี่ยนตาม ซึ่งสร้างความสับสนโดยไม่จำเป็น
+    if (metric.autoSourceKey) {
+      return { success: false, error: "KPI ข้อนี้คำนวณอัตโนมัติจากระบบ กรอกมือทับไม่ได้" };
+    }
     assertNotFuture(metric.cadence, input.periodYear, input.periodMonth);
     await assertUnlocked(input.metricId, input.periodYear, input.periodMonth);
 
@@ -249,6 +255,34 @@ export async function updateKpiMetric(input: {
       byEmail: op.email,
     });
     revalidatePath("/kpi");
+    return { success: true };
+  } catch (e) {
+    return { success: false, error: e instanceof Error ? e.message : "บันทึกไม่สำเร็จ" };
+  }
+}
+
+/**
+ * แผนกที่ถือว่าเป็น "แผนก IT" สำหรับนับ KPI Y1 (โครงการพัฒนาที่ปิดจบสำเร็จ) — เก็บใน AppSetting
+ * เป็น comma-separated department id (`kpi_project_department_ids`) ไม่ตั้งค่า = สูตร Y1 คืน
+ * unavailable เสมอ ไม่เดา (ระบบมีทั้งแผนก "สารสนเทศ" และ "เทคโนโลยีสารสนเทศ" ที่ชื่อคล้ายกัน)
+ */
+export async function saveKpiProjectDepartments(departmentIds: number[]): Promise<ActionResult> {
+  const op = await requireCap("kpi:admin");
+  try {
+    const value = departmentIds.filter((n) => Number.isInteger(n) && n > 0).join(",");
+    await prisma.appSetting.upsert({
+      where: { key: "kpi_project_department_ids" },
+      update: { value: value || null },
+      create: { key: "kpi_project_department_ids", value: value || null },
+    });
+    await logAudit({
+      entity: "kpi",
+      action: "update",
+      summary: `ตั้งค่าแผนก IT สำหรับ KPI Y1: ${value || "(ล้างค่า)"}`,
+      byEmail: op.email,
+    });
+    revalidatePath("/kpi");
+    revalidatePath("/kpi/settings");
     return { success: true };
   } catch (e) {
     return { success: false, error: e instanceof Error ? e.message : "บันทึกไม่สำเร็จ" };
