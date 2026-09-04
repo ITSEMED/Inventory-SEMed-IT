@@ -13,6 +13,7 @@ import { CONTRACT_EXPIRY_WINDOW_DAYS } from "@/lib/utils/alert-throttle";
 import { accessRequestKindLabel } from "@/lib/access-request-flow";
 import { getStaleOfflineDevices, getEdrMissingDevices, getRecentCriticalChanges, STALE_OFFLINE_DAYS } from "@/lib/agent-computers-query";
 import { getM365OrphanLicenses, getM365VanishedAccounts } from "@/lib/m365-sync";
+import { IT_SUPPORT_STREAM_ID } from "@/lib/stream-config";
 
 export type AlertItem = {
   assetId?: string; name: string; sub: string; href: string; days?: number | null;
@@ -190,8 +191,10 @@ export async function getAlerts(): Promise<Alerts> {
       orderBy: { expectedReturn: "asc" },
     }),
     // ใบแจ้งซ่อมรอรับเข้า (ยังไม่แปลงเป็นใบงาน)
+    // "ใบแจ้งซ่อมรอรับเข้า" คือกองงานของ IT support โดยเฉพาะ — คำร้อง HIS/CRM (เฟส 2) มีคนดูแลแยก
+    // ไม่ควรมาปนในกองงานที่ IT ต้องลงมือ (ตอนนี้ยังมีแค่ it_support ที่ active อยู่ กรองไว้ก่อนล่วงหน้า)
     prisma.repairRequest.findMany({
-      where: { status: "new", deletedAt: null },
+      where: { status: "new", deletedAt: null, streamId: IT_SUPPORT_STREAM_ID },
       select: { id: true, requestNo: true, reporterName: true, location: true, priority: true, createdAt: true },
       orderBy: { createdAt: "desc" }, take: ALERT_QUERY_CAP.pendingRequests,
     }),

@@ -21,6 +21,7 @@ import { scoreBand } from "@/lib/data-quality/score";
 import { STAT_TILE_ACCENTS } from "@/components/ui/stat-tile";
 import { getCachedKpiMonthSummary } from "@/lib/kpi/dashboard-summary";
 import { Target } from "lucide-react";
+import { IT_SUPPORT_STREAM_ID } from "@/lib/stream-config";
 
 // ตัวเลขรวม (สถานะ/หมวด/ticket) — เปลี่ยนช้า cache 120 วิ (คืนเฉพาะตัวเลข ไม่มี Date เพื่อ cache ปลอดภัย)
 const getDashboardCounts = unstable_cache(async () => {
@@ -28,9 +29,10 @@ const getDashboardCounts = unstable_cache(async () => {
     prisma.asset.groupBy({ by: ["status"], _count: { status: true } }),
     prisma.asset.groupBy({ by: ["categoryId"], _count: { categoryId: true }, orderBy: { _count: { categoryId: "desc" } } }),
     prisma.assetCategory.findMany(),
-    prisma.repairRequest.count({ where: { deletedAt: null } }),
+    // การ์ด "แจ้งซ่อมทั้งหมด/เสร็จแล้ว" คือของ IT support โดยเฉพาะ — กันปนกับ HIS/CRM (เฟส 2 ของแผน)
+    prisma.repairRequest.count({ where: { deletedAt: null, streamId: IT_SUPPORT_STREAM_ID } }),
     // converted = "ส่งซ่อมอยู่" ยังไม่จบ — คำร้องจะเป็น closed เองเมื่อใบซ่อมคืนของ (ดู syncRequestFromTicket)
-    prisma.repairRequest.count({ where: { deletedAt: null, status: "closed" } }),
+    prisma.repairRequest.count({ where: { deletedAt: null, status: "closed", streamId: IT_SUPPORT_STREAM_ID } }),
     // การ์ด "กำลังซ่อม/เคลม" ต้องนับ **ใบซ่อมที่เปิดอยู่** ไม่ใช่ Asset.status === "repair"
     // เดิมนับสถานะเครื่อง ซึ่งไม่ตรงกับหน้า /repairs ที่การ์ดลิงก์ไป — ผู้ใช้กดการ์ดที่ขึ้น 0
     // แล้วเข้าไปเจอ 1 รายการ (ซ่อมเฉพาะอะไหล่จงใจไม่แตะสถานะเครื่อง + สถานะเครื่องหลุดจากใบได้)

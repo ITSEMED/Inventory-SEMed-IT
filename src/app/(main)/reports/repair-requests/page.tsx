@@ -2,14 +2,16 @@ import { prisma } from "@/lib/prisma";
 import { PageShell } from "@/components/layout/page-shell";
 import { BackLink } from "@/components/ui/back-link";
 import { getTicketConfig } from "@/lib/ticket-config";
+import { IT_SUPPORT_STREAM_ID } from "@/lib/stream-config";
 import { RepairRequestsReport } from "./repair-requests-report";
 
 export const dynamic = "force-dynamic";
 
 export default async function RepairRequestsReportPage() {
   const [requests, departments, cfg] = await Promise.all([
+    // รายงาน ISO ของฝ่าย IT support โดยเฉพาะ — คำร้อง HIS/CRM (เฟส 2) จะปนตัวเลขถ้าไม่กรอง
     prisma.repairRequest.findMany({
-      where: { deletedAt: null },
+      where: { deletedAt: null, streamId: IT_SUPPORT_STREAM_ID },
       include: { department: true, convertedTicket: { select: { outcome: true } } },
       orderBy: { createdAt: "desc" },
       // รายงานนี้ตั้งใจให้เห็นคำร้องทั้งหมดเพื่อกรอง/วิเคราะห์เอง (ไม่มีตัวกรองช่วงเวลาบังคับ) แต่เดิม

@@ -7,6 +7,7 @@ import type { Prisma } from "@prisma/client";
 import { requireAuth } from "./_session";
 import { RED_TIER_DAYS, isRedTier } from "@/lib/utils/alert-throttle";
 import { OPEN_TICKET_WHERE } from "@/lib/repair-status";
+import { IT_SUPPORT_STREAM_ID } from "@/lib/stream-config";
 
 /**
  * ตัวเลขสำหรับกระดิ่ง — ตัวนี้ถูก poll ทุก 60 วิ จึงต้องเบาที่สุด
@@ -34,7 +35,8 @@ export async function getAlertPulse(): Promise<{ newRequests: number; redCount: 
 
     const [newRequests, overdueRepairs, dueTodayRepairs, pmOverdue, pmDueToday, outOfStock, overdueLoan, warrantySoon, upsSoon, simSoon, pendingAccessRequests] =
       await Promise.all([
-        prisma.repairRequest.count({ where: { status: "new", deletedAt: null } }),
+        // เฉพาะ IT support — จุดแดงบน sidebar/หน้า /today ต้องไม่ปนกองงาน HIS/CRM (เฟส 2 ของแผน)
+        prisma.repairRequest.count({ where: { status: "new", deletedAt: null, streamId: IT_SUPPORT_STREAM_ID } }),
         prisma.repairTicket.count({ where: { ...openTicket, expectedReturn: { lt: todayStart } } }),
         prisma.repairTicket.count({ where: { ...openTicket, expectedReturn: { gte: todayStart, lte: todayEnd } } }),
         prisma.pmSchedule.count({ where: { status: { not: "done" }, dueDate: { lt: todayStart } } }),

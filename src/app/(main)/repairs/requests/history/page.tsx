@@ -7,6 +7,7 @@ import { StatDetailDialog, type StatItem } from "@/components/dashboard/stat-det
 import { RepairRequestHistoryTable, type RepairRequestHistoryRow } from "@/components/repairs/repair-request-history-table";
 import { getTicketConfig } from "@/lib/ticket-config";
 import { formatDate, formatDateTime } from "@/lib/utils";
+import { IT_SUPPORT_STREAM_ID } from "@/lib/stream-config";
 
 export const dynamic = "force-dynamic";
 
@@ -19,8 +20,9 @@ export default async function RepairRequestsHistoryPage() {
   // cfg ไม่ได้ใช้กรอง query นี้เลย (แค่ priorityLabel ตอน render) — ยิงคู่ขนานแทนรอ sequential
   const [cfg, requests] = await Promise.all([
     getTicketConfig(),
+    // เฉพาะ IT support — avgRating ด้านล่างคือ "ความพึงพอใจของ IT" ต้องไม่ปนคะแนนงาน HIS/CRM (เฟส 2)
     prisma.repairRequest.findMany({
-      where: { deletedAt: null, status: "closed" },
+      where: { deletedAt: null, status: "closed", streamId: IT_SUPPORT_STREAM_ID },
       include: { department: { select: { name: true } }, convertedTicket: { select: { ticketNo: true } } },
       orderBy: [{ closedAt: { sort: "desc", nulls: "last" } }, { id: "desc" }],
       take: 500,
