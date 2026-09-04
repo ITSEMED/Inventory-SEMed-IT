@@ -4,12 +4,14 @@ import { DEFAULT_BUSINESS_HOURS, makeBusinessHours } from "@/lib/business-hours"
 import {
   type AutoInput,
   type MetricSpec,
+  AUTO_CALCULATORS,
   computePeriod,
   formatKpiValue,
   judge,
   summarizeYear,
   valueFromInputs,
 } from "./compute";
+import { AUTO_SOURCES } from "./definitions";
 
 const th = (y: number, m: number, d: number, hh = 0, mm = 0) =>
   new Date(Date.UTC(y, m - 1, d, hh, mm) - 7 * 60 * 60 * 1000);
@@ -45,6 +47,9 @@ function autoInput(over: Partial<AutoInput> = {}): AutoInput {
     slaHours: { high: 4, medium: 24, low: 72 },
     slaDefault: 24,
     now: th(2026, 10, 1, 9, 0),
+    // M2 (ticket_sla_closed) เป็น scope:"stream" — ค่าเริ่มต้นของ fixture ต้องไม่ว่าง ไม่งั้น
+    // computePeriod จะคืน unavailable ตามกติกาจริง (ดูเทสต์ท้ายไฟล์ที่ทดสอบเคสว่างโดยตรง)
+    streamCodes: ["it_support"],
     ...over,
   };
 }
@@ -120,9 +125,9 @@ test("M2 นับตามเดือนที่แจ้ง ไม่ใช�
     auto: autoInput({
       tickets: [
         // แจ้ง ก.ย. ปิด ต.ค. — ต้องนับอยู่ในเดือน ก.ย.
-        { createdAt: th(2026, 9, 30, 9, 0), priority: "medium", closedAt: th(2026, 10, 1, 9, 0) },
+        { createdAt: th(2026, 9, 30, 9, 0), priority: "medium", streamCode: "it_support", closedAt: th(2026, 10, 1, 9, 0) },
         // แจ้ง ส.ค. — นอกงวด ไม่นับ
-        { createdAt: th(2026, 8, 30, 9, 0), priority: "medium", closedAt: th(2026, 9, 1, 9, 0) },
+        { createdAt: th(2026, 8, 30, 9, 0), priority: "medium", streamCode: "it_support", closedAt: th(2026, 9, 1, 9, 0) },
       ],
     }),
   });
@@ -139,8 +144,8 @@ test("M2 กองที่ 3: ยังไม่ปิดและยังไ�
     auto: autoInput({
       now: th(2026, 9, 30, 10, 0),
       tickets: [
-        { createdAt: th(2026, 9, 1, 9, 0), priority: "medium", closedAt: th(2026, 9, 1, 12, 0) },
-        { createdAt: th(2026, 9, 30, 9, 0), priority: "medium", closedAt: null },
+        { createdAt: th(2026, 9, 1, 9, 0), priority: "medium", streamCode: "it_support", closedAt: th(2026, 9, 1, 12, 0) },
+        { createdAt: th(2026, 9, 30, 9, 0), priority: "medium", streamCode: "it_support", closedAt: null },
       ],
     }),
   });
@@ -161,7 +166,7 @@ test("M2 ยังไม่ปิดแต่เลย SLA ไปแล้ว �
     stored: {},
     now: th(2026, 10, 1, 9, 0),
     auto: autoInput({
-      tickets: [{ createdAt: th(2026, 9, 1, 9, 0), priority: "high", closedAt: null }],
+      tickets: [{ createdAt: th(2026, 9, 1, 9, 0), priority: "high", streamCode: "it_support", closedAt: null }],
     }),
   });
   assert.equal(r.inputs.ontime, 0);
@@ -179,7 +184,7 @@ test("M2 นาฬิกาหยุดตอนส่งซ่อมนอก (
     auto: autoInput({
       tickets: [
         // ส่งซ่อมนอกภายใน SLA แล้วเครื่องกลับมาอีก 2 สัปดาห์ — ต้องนับว่าทัน
-        { createdAt: th(2026, 9, 1, 9, 0), priority: "medium", closedAt: th(2026, 9, 20, 9, 0), handedOffAt: th(2026, 9, 1, 14, 0) },
+        { createdAt: th(2026, 9, 1, 9, 0), priority: "medium", streamCode: "it_support", closedAt: th(2026, 9, 20, 9, 0), handedOffAt: th(2026, 9, 1, 14, 0) },
       ],
     }),
   });
@@ -195,7 +200,7 @@ test("M2 SLA นับเวลาทำการ: แจ้งบ่ายเ�
     auto: autoInput({
       tickets: [
         // 12 ก.ย. 2026 = เสาร์ · SLA ด่วนสูง 4 ชม.ทำการ → หมดเวลา 10:00 จันทร์ 14 ก.ย.
-        { createdAt: th(2026, 9, 12, 15, 0), priority: "high", closedAt: th(2026, 9, 14, 9, 30) },
+        { createdAt: th(2026, 9, 12, 15, 0), priority: "high", streamCode: "it_support", closedAt: th(2026, 9, 14, 9, 30) },
       ],
     }),
   });
@@ -206,7 +211,7 @@ test("M2 วันหยุดองค์กรยืดเส้นตาย�
   // เสาร์ 12 ก.ย. 15:00 · SLA ด่วนสูง 4 ชม.ทำการ
   //   ไม่มีวันหยุด → เหลือ 2 ชม.ของเสาร์ + 2 ชม.เช้าจันทร์ = ครบ 10:00 จันทร์
   //   จันทร์เป็นวันหยุด → เลื่อนไปครบ 10:00 อังคาร
-  const ticket = { createdAt: th(2026, 9, 12, 15, 0), priority: "high", closedAt: th(2026, 9, 15, 9, 30) };
+  const ticket = { createdAt: th(2026, 9, 12, 15, 0), priority: "high", streamCode: "it_support", closedAt: th(2026, 9, 15, 9, 30) };
   const normal = computePeriod({
     metric: M2, period: PERIOD, stored: {}, now: th(2026, 10, 1, 9, 0),
     auto: autoInput({ tickets: [ticket] }),
@@ -225,7 +230,7 @@ test("M2 ปิดงานในวันหยุดยังนับว่�
     metric: M2, period: PERIOD, stored: {}, now: th(2026, 10, 1, 9, 0),
     auto: autoInput({
       businessHours: makeBusinessHours({ holidays: ["2026-09-14"] }),
-      tickets: [{ createdAt: th(2026, 9, 12, 15, 0), priority: "high", closedAt: th(2026, 9, 14, 9, 30) }],
+      tickets: [{ createdAt: th(2026, 9, 12, 15, 0), priority: "high", streamCode: "it_support", closedAt: th(2026, 9, 14, 9, 30) }],
     }),
   });
   assert.equal(r.value, 100);
@@ -253,6 +258,65 @@ test("M2 งวดก่อน ก.ย. 2569 → บอกว่าไม่ม�
   });
   assert.equal(r.status, "unavailable");
   assert.match(r.reason ?? "", /Google Sheet/);
+});
+
+// ── M2: กรอง stream (เพิ่มพร้อม RequestStream — กันคำร้อง HIS/CRM ปนเข้า KPI ของ IT support) ──
+
+test("M2 นับเฉพาะ stream ที่กำหนด — คำร้อง HIS/CRM ต้องไม่ถูกนับปนเข้ามา", () => {
+  const r = computePeriod({
+    metric: M2,
+    period: PERIOD,
+    stored: {},
+    now: th(2026, 10, 1, 9, 0),
+    auto: autoInput({
+      streamCodes: ["it_support"],
+      tickets: [
+        { createdAt: th(2026, 9, 1, 9, 0), priority: "medium", streamCode: "it_support", closedAt: th(2026, 9, 1, 10, 0) },
+        { createdAt: th(2026, 9, 2, 9, 0), priority: "medium", streamCode: "his", closedAt: th(2026, 9, 2, 10, 0) },
+        { createdAt: th(2026, 9, 3, 9, 0), priority: "medium", streamCode: "crm", closedAt: th(2026, 9, 3, 10, 0) },
+      ],
+    }),
+  });
+  assert.equal(r.inputs.total, 1, "ต้องนับแค่ใบของ it_support ไม่ใช่ทั้ง 3 ใบ");
+});
+
+test("fixture เดิม streamCodes ว่าง บน metric ที่ไม่ใช่ scope:\"stream\" ยังนับทุก stream เหมือนเดิม (เข้ากันได้ย้อนหลัง)", () => {
+  // จำลอง metric สมมติที่ autoSourceKey ชี้ไปที่ ticket_sla_closed เหมือนกันแต่ไม่ผ่าน computePeriod
+  // (เรียก calculator ตรง ๆ) เพื่อพิสูจน์ว่าตัวกรองใน computeTicketSla เอง default เป็น "นับทุก
+  // stream" เมื่อไม่ได้ระบุ streamCodes มา — คนละชั้นกับ guard ที่ computePeriod ซึ่งบังคับเฉพาะ
+  // source ที่ประกาศ scope:"stream" เท่านั้น (ticket_sla_closed ประกาศไว้ จึงต้อง route ผ่าน guard
+  // เสมอในการใช้งานจริง — เทสต์นี้ตรวจแค่ default ของฟังก์ชันคำนวณเอง)
+  const result = AUTO_CALCULATORS.ticket_sla_closed(
+    autoInput({
+      streamCodes: undefined,
+      tickets: [
+        { createdAt: th(2026, 9, 1, 9, 0), priority: "medium", streamCode: "it_support", closedAt: th(2026, 9, 1, 10, 0) },
+        { createdAt: th(2026, 9, 2, 9, 0), priority: "medium", streamCode: "his", closedAt: th(2026, 9, 2, 10, 0) },
+      ],
+    })
+  );
+  assert.equal(result.inputs.total, 2, "streamCodes ไม่ได้ส่งมา = ไม่กรอง นับทุก stream");
+});
+
+test("source scope:\"stream\" ที่ streamCodes ว่าง → unavailable ไม่ใช่นับทุก stream ปนกัน", () => {
+  const r = computePeriod({
+    metric: M2,
+    period: PERIOD,
+    stored: {},
+    now: th(2026, 10, 1, 9, 0),
+    auto: autoInput({
+      streamCodes: [],
+      tickets: [{ createdAt: th(2026, 9, 1, 9, 0), priority: "medium", streamCode: "it_support", closedAt: th(2026, 9, 1, 10, 0) }],
+    }),
+  });
+  assert.equal(r.status, "unavailable");
+  assert.match(r.reason ?? "", /ประเภทคำร้อง/);
+});
+
+test("ทุก AutoSourceKey ต้องมีทั้งใน AUTO_SOURCES และ AUTO_CALCULATORS (กันความล้มเหลวเงียบ)", () => {
+  const sourceKeys = AUTO_SOURCES.map((s) => s.key).sort();
+  const calcKeys = Object.keys(AUTO_CALCULATORS).sort();
+  assert.deepEqual(sourceKeys, calcKeys, "ลืมลงทะเบียนฝั่งใดฝั่งหนึ่ง = metric กลับไปเป็นกรอกมือเงียบ ๆ โดยไม่มี type error");
 });
 
 // ── M1: onboarding ──────────────────────────────────────────────────────────
@@ -400,7 +464,7 @@ test("ค่าที่ล็อกไว้ชนะค่าคำนวณ�
     locked: { inputs: { ontime: 8, total: 10 }, value: 80 },
     now: th(2026, 10, 1, 9, 0),
     auto: autoInput({
-      tickets: [{ createdAt: th(2026, 9, 1, 9, 0), priority: "medium", closedAt: th(2026, 9, 1, 10, 0) }],
+      tickets: [{ createdAt: th(2026, 9, 1, 9, 0), priority: "medium", streamCode: "it_support", closedAt: th(2026, 9, 1, 10, 0) }],
     }),
   });
   assert.equal(r.value, 80);

@@ -158,6 +158,8 @@ export type TicketInput = {
   closedAt: Date | null;
   /** เวลาที่ออกจากมือ IT ไปอยู่ที่ร้าน (สถานะ converted) — นาฬิกา SLA หยุดตั้งแต่จุดนี้ */
   handedOffAt?: Date | null;
+  /** RequestStream.code ของคำร้องนี้ — ใช้กรองสูตรที่ scope:"stream" (เช่น M2 นับเฉพาะ it_support) */
+  streamCode?: string;
 };
 
 /** ใบขอสิทธิ์พนักงานใหม่เท่าที่สูตร M1 ต้องรู้ */
@@ -184,6 +186,9 @@ export type AutoInput = {
   tickets?: TicketInput[];
   onboardings?: OnboardingInput[];
   incidents?: IncidentInput[];
+  /** RequestStream.code ที่สูตรนี้นับ (มาจาก KpiMetric.streamCodes) — `[]`/undefined = ทุก stream
+   *  (metric ที่ไม่ใช่ scope:"stream" ไม่ต้องสนใจค่านี้เลย) */
+  streamCodes?: string[];
   /** เกณฑ์ "ทันเวลา" ของ M1 เป็นวันทำการ — มาจาก KpiMetric.onboardingWindowDays แก้ได้เองที่หน้า
    *  /kpi/[metricKey] (kpi:admin) ไม่ส่งมา/null = ค่าเริ่มต้น 1 วันทำการ */
   onboardingWindowDays?: number | null;
@@ -240,7 +245,12 @@ function computeOnboardingOntime(input: AutoInput): AutoResult {
  * การนับว่าไม่ผ่านคือการลงโทษสำหรับงานที่ยังไม่ถึงกำหนดด้วยซ้ำ
  */
 function computeTicketSla(input: AutoInput): AutoResult {
-  const rows = (input.tickets ?? []).filter((t) => within(t.createdAt, input.range));
+  // scope:"stream" บังคับให้ computePeriod เรียกมาถึงตรงนี้ได้ก็ต่อเมื่อ streamCodes ไม่ว่างแล้วเท่านั้น
+  // (เช็คไว้ที่ computePeriod) กรองซ้ำที่นี่อีกชั้นเผื่อมีผู้เรียกอื่นในอนาคตไม่ผ่านทางนั้น
+  const streamCodes = input.streamCodes ?? [];
+  const rows = (input.tickets ?? []).filter(
+    (t) => within(t.createdAt, input.range) && (streamCodes.length === 0 || (t.streamCode != null && streamCodes.includes(t.streamCode)))
+  );
   if (rows.length === 0) return { inputs: { ontime: null, total: null } };
 
   const slaHours = input.slaHours ?? {};
@@ -373,6 +383,17 @@ export function computePeriod(args: ComputeArgs): KpiPeriodResult {
 
   const source = findAutoSource(metric.autoSourceKey);
   if (source && args.auto) {
+    if (source.scope === "stream" && (args.auto.streamCodes ?? []).length === 0) {
+      // KPI ข้อนี้ต้องระบุว่านับเฉพาะ RequestStream ไหน (เช่น M2 = it_support เท่านั้น) — ถ้าแอดมิน
+      // เผลอล้างค่าจนว่าง ต้องหยุดตรงนี้แล้วบอกเหตุผล ห้ามปล่อยให้ตกไปนับทุก stream ปนกันเงียบๆ
+      return {
+        period,
+        inputs,
+        value: null,
+        status: "unavailable",
+        reason: "ยังไม่ได้กำหนดว่า KPI นี้นับจากประเภทคำร้องไหน — ไปตั้งค่าที่หน้า /kpi/settings ก่อน",
+      };
+    }
     if (source.dataFrom && isBefore(period, source.dataFrom)) {
       // ข้อมูลต้นทางยังไม่มีในระบบช่วงนั้น — บอกเหตุผลตรง ๆ ห้ามแสดง 0% ที่ทำให้เข้าใจผิด
       return {

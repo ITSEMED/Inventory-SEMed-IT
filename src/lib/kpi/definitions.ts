@@ -40,6 +40,10 @@ export type AutoSource = {
   dataFrom?: { year: number; month: number };
   /** เหตุผลที่ข้อมูลก่อน dataFrom ใช้ไม่ได้ — แสดงบนหน้าจอแทนการโชว์ 0% ที่ทำให้เข้าใจผิด */
   dataFromNote?: string;
+  /** สูตรนี้ต้องระบุ KpiMetric.streamCodes ไม่ว่าง (เช่น m2 ต้องบอกว่านับเฉพาะ it_support) —
+   *  ถ้าแอดมินเผลอล้างค่าจนว่าง computePeriod จะคืน unavailable แทนการนับทุก stream ปนกัน
+   *  (กันคำร้อง HIS/CRM ที่จะเพิ่มทีหลังไหลเข้า KPI ของ IT support โดยไม่ตั้งใจ) */
+  scope?: "stream";
 };
 
 /**
@@ -76,6 +80,7 @@ export const AUTO_SOURCES: readonly AutoSource[] = [
     dataFrom: { year: 2026, month: 9 },
     dataFromNote:
       "ก่อน ก.ย. 2569 งานแจ้งซ่อมยังบันทึกใน Google Sheet ไม่ได้อยู่ในระบบ จึงคำนวณย้อนหลังไม่ได้",
+    scope: "stream",
   },
   {
     key: "incident_response_time",

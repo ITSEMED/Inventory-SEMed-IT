@@ -85,7 +85,7 @@ function monthRange(year: number, months: number[]): { from: Date; to: Date } {
 }
 
 type SourceData = {
-  tickets: { createdAt: Date; priority: string; closedAt: Date | null; handedOffAt: Date | null }[];
+  tickets: { createdAt: Date; priority: string; closedAt: Date | null; handedOffAt: Date | null; streamCode: string }[];
   onboardings: { approvedAt: Date | null; completedAt: Date | null }[];
   incidents: { category: "network" | "server" | "cloud"; detectedAt: Date; actionStartedAt: Date | null }[];
 };
@@ -98,7 +98,10 @@ async function loadSourceData(year: number): Promise<SourceData> {
   const [requests, accessRequests, incidents] = await Promise.all([
     prisma.repairRequest.findMany({
       where: { deletedAt: null, createdAt: { gte: from, lte: to } },
-      select: { createdAt: true, priority: true, closedAt: true, status: true, convertedTicketId: true, updatedAt: true },
+      select: {
+        createdAt: true, priority: true, closedAt: true, status: true, convertedTicketId: true, updatedAt: true,
+        stream: { select: { code: true } },
+      },
     }),
     // ใบขอสิทธิ์ที่อนุมัติครบแล้ว + งานเปิดสิทธิ์ที่ต้องทำ
     prisma.accessRequest.findMany({
@@ -124,6 +127,7 @@ async function loadSourceData(year: number): Promise<SourceData> {
       // ระบบไม่ได้เก็บ "เวลาที่แปลงเป็นใบซ่อม" แยกไว้ — ใช้ updatedAt ของตอนที่สถานะเป็น converted
       // เป็นค่าประมาณที่ใกล้ที่สุดเท่าที่มี (ถ้าภายหลังเพิ่มคอลัมน์ convertedAt ให้เปลี่ยนมาใช้ตัวนั้น)
       handedOffAt: r.status === "converted" && r.convertedTicketId ? r.updatedAt : null,
+      streamCode: r.stream.code,
     })),
     onboardings: accessRequests.map((a) => {
       const decided = a.steps.filter((s) => s.decidedAt && s.decision === "approved").map((s) => s.decidedAt!);
@@ -243,6 +247,9 @@ export async function loadKpiYear(year: number, opts?: { metricKey?: string }): 
             onboardings: source.onboardings,
             incidents: source.incidents,
             onboardingWindowDays: m.onboardingWindowDays,
+            // scope:"stream" ของ AUTO_SOURCES (เช่น m2_ticket_sla) ใช้ค่านี้กรอง — ต่อ metric ไม่ใช่
+            // ต่อปี จึงต้องอยู่ในนี้ (ในลูป metrics.map) ไม่ใช่ใน loadSourceData ที่ query ทั้งปีครั้งเดียว
+            streamCodes: m.streamCodes,
             now,
           }
         : undefined;

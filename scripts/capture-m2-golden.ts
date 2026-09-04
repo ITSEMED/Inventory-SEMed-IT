@@ -112,7 +112,10 @@ async function main() {
           lte: new Date(Date.UTC(YEAR + 1, 0, 1, 0, 0, 0, -1) - TH_OFFSET_MS),
         },
       },
-      select: { createdAt: true, priority: true, closedAt: true, status: true, convertedTicketId: true, updatedAt: true },
+      select: {
+        createdAt: true, priority: true, closedAt: true, status: true, convertedTicketId: true, updatedAt: true,
+        stream: { select: { code: true } },
+      },
     }),
   ]);
 
@@ -129,6 +132,7 @@ async function main() {
     priority: r.priority,
     closedAt: r.closedAt,
     handedOffAt: r.status === "converted" && r.convertedTicketId ? r.updatedAt : null,
+    streamCode: r.stream.code,
   }));
 
   const spec: MetricSpec = {
@@ -166,6 +170,7 @@ async function main() {
           onboardings: [],
           incidents: [],
           onboardingWindowDays: metric.onboardingWindowDays,
+          streamCodes: metric.streamCodes,
           now,
         }
       : undefined;

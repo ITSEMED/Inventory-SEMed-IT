@@ -39,6 +39,8 @@ export const EXPECTED_BACKUP_TABLE_KEYS = [
   "accessProvisionTaskTemplates", "accessBundles", "accessBundleItems", "accessRequests",
   "accessRequestSystems", "accessRequestAccounts", "accessRequestSteps", "accessApprovalTokens",
   "accessProvisionTasks", "lineLinkCodes", "accessFormTemplates", "accessFormFieldPlacements",
+  "requestStreams", "kpiMetrics", "kpiMetricInputs", "kpiEntries", "kpiPeriodNotes", "kpiPeriodLocks",
+  "kpiFormTemplates", "kpiFormFieldPlacements", "kpiPrintArchives", "systemIncidents", "orgHolidays",
 ] as const;
 
 // Backups issue ~24 sequential queries. The pooled DATABASE_URL (pgbouncer
@@ -132,6 +134,19 @@ async function collectAllTables() {
   const lineLinkCodes = await backupPrisma.lineLinkCode.findMany();
   const accessFormTemplates = await backupPrisma.accessFormTemplate.findMany();
   const accessFormFieldPlacements = await backupPrisma.accessFormFieldPlacement.findMany();
+  // ตารางที่เพิ่มเข้ามาทีหลังแล้วไม่เคยถูก backup มาก่อน (ช่องโหว่เดิม เจอตอนต่อโมดูล RequestStream
+  // 2569-09-04) — กู้คืนก่อนหน้านี้จะเสียตัวเลข KPI/เหตุขัดข้อง/วันหยุดองค์กรทั้งหมดเงียบๆ
+  const requestStreams = await backupPrisma.requestStream.findMany();
+  const kpiMetrics = await backupPrisma.kpiMetric.findMany();
+  const kpiMetricInputs = await backupPrisma.kpiMetricInput.findMany();
+  const kpiEntries = await backupPrisma.kpiEntry.findMany();
+  const kpiPeriodNotes = await backupPrisma.kpiPeriodNote.findMany();
+  const kpiPeriodLocks = await backupPrisma.kpiPeriodLock.findMany();
+  const kpiFormTemplates = await backupPrisma.kpiFormTemplate.findMany();
+  const kpiFormFieldPlacements = await backupPrisma.kpiFormFieldPlacement.findMany();
+  const kpiPrintArchives = await backupPrisma.kpiPrintArchive.findMany();
+  const systemIncidents = await backupPrisma.systemIncident.findMany();
+  const orgHolidays = await backupPrisma.orgHoliday.findMany();
 
   return {
     sites, vendors, assetCategories, notifyLogs, appSettings, ticketFields, rolePermissions, budgetCategories,
@@ -148,6 +163,8 @@ async function collectAllTables() {
     accessBundles, accessBundleItems, accessRequests, accessRequestSystems, accessRequestAccounts,
     accessRequestSteps, accessApprovalTokens, accessProvisionTasks, lineLinkCodes,
     accessFormTemplates, accessFormFieldPlacements,
+    requestStreams, kpiMetrics, kpiMetricInputs, kpiEntries, kpiPeriodNotes, kpiPeriodLocks,
+    kpiFormTemplates, kpiFormFieldPlacements, kpiPrintArchives, systemIncidents, orgHolidays,
   };
 }
 
