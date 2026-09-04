@@ -16,7 +16,7 @@ import {
   Wallet, ShoppingCart,
   Store, ListChecks, BookOpen, CalendarRange, Server, DoorOpen,
   MonitorCog, PanelLeftClose, PanelLeftOpen, ScanLine, ListTodo, QrCode,
-  Target, Radio,
+  Target, Radio, Palette,
 } from "lucide-react";
 
 const RAIL_KEY = "sidebar-rail-collapsed";
@@ -71,6 +71,7 @@ const navGroups = [
     items: [
       { href: "/repairs/requests", label: "คำร้องแจ้งปัญหา", icon: Inbox },
       { href: "/repairs/dispatch", label: "กระดานมอบหมายงาน", icon: Users },
+      { href: "/design",           label: "งานสั่งทำกราฟิก", icon: Palette },
       { href: "/access-requests",  label: "ขอ/ยกเลิกสิทธิ์ใช้งานระบบ", icon: KeyRound },
       { href: "/kb",               label: "คลังความรู้ (KEDB)", icon: BookOpen },
     ],

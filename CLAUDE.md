@@ -1867,6 +1867,55 @@ service/page.tsx`, `src/lib/nav-coverage.test.ts`
 
 ---
 
+## Handoff 2569-09-04 (ต่อ 8) — เฟส 3 ข้อ 5 เสร็จ: กระดาน `/design` (list + หน้ารายละเอียด + ปุ่มสั่งการครบ)
+
+> ต่อจากหัวข้อ "ต่อ 7" — ยังไม่ commit ตอนเขียนบรรทัดนี้ `npx tsc --noEmit` สะอาด `npm test` 1024/1024
+> - 5 = baseline เดิมไม่เพิ่ม (แก้บั๊กจริง 2 จุดระหว่างทาง: `Palette` icon import หายในตอนเพิ่มเมนู,
+> `toLocaleDateString` ไม่มี `timeZone: TH_TIME_ZONE` ที่ stat tile — `ui-conventions.test.ts` จับให้)
+
+**สิ่งที่ทำ**:
+- **`src/lib/design/status.ts`** (ใหม่) — `DESIGN_STATUS_META`/`DESIGN_STATUS_ORDER` แหล่งเดียวของ
+  ป้าย+โทน badge ทั้ง 7 สถานะ (ตามกติกาเดียวกับ `STAT_TILE_ACCENTS`/badge variant ที่มีอยู่แล้ว ห้ามมี
+  ตารางสีคู่ขนาน)
+- **`src/app/(main)/design/page.tsx`** — `requireCap("design:write")` ที่หัวหน้า (ทั้งโมดูลนี้มีแค่
+  capability เดียว ยังไม่แยก read/write) การ์ดสรุป 4 ตัว (รอรับงาน/กำลังทำ/หยุดรอข้อมูล/ส่งงานแล้ว
+  เดือนนี้) + `DesignListClient`
+- **`design-list-client.tsx`** — `DataTable` พร้อม `statusFilters`/`urlState`/`tableId` (**ไม่ใช้ Kanban
+  แบบลาก-วางจริงเหมือน `procurement-board.tsx`** — ตัดสินใจใช้ DataTable+ตัวกรองสถานะแทนเพื่อคุมสโคป
+  ทั้งที่แผนพูดถึง `KanbanColumnTabs` ไว้ด้วย เป็นการลดสโคปที่ตั้งใจ ไม่ใช่ทำไม่ครบ — ถ้าจะทำ drag-and-drop
+  ทีหลังค่อยเพิ่ม) คลิกแถวไปหน้ารายละเอียด
+- **`[id]/page.tsx` + `design-detail-client.tsx`** — หน้ารายละเอียดพร้อมปุ่มสั่งการครบทุกฟังก์ชันใน
+  `design-requests.ts`: รับงาน (dialog เลือกวันยืนยันส่ง+ผู้รับผิดชอบ) → เริ่มทำงาน → ส่งตรวจ/กลับไปทำต่อ →
+  หยุดนาฬิกา (dialog เหตุผล+รายละเอียด) → ทำงานต่อ → ส่งงาน (dialog รายการไฟล์ส่งมอบ ไม่บังคับ) → ยกเลิก
+  (usePrompt ถามเหตุผล) รวมถึงมอบหมายผู้รับผิดชอบ, แก้วันที่ยืนยันส่งย้อนหลัง, แก้ไขช่วงหยุดย้อนหลัง
+  (dialog datetime-local คู่ + เหตุผล) — ทุกปุ่มเรียก action จริงผ่าน `useTransition` + `router.refresh()`
+  (แพทเทิร์นเดียวกับ `repair-actions.tsx`)
+- แสดงไฟล์แนบ (thumbnail จาก signed URL, `getSignedUrls` เรียกครั้งเดียวที่ page.tsx) + ประวัติหยุด/
+  ต่อนาฬิกาเต็มรายการ
+- **เมนู**: เพิ่ม `/design` เข้ากลุ่ม "Service Desk" ใน `sidebar.tsx` (ข้าง `/repairs/requests`/
+  `/repairs/dispatch`) — `/design/[id]` ไม่ต้องเพิ่มเพราะ `nav-coverage.test.ts` ยกเว้นหน้าที่มี `[id]`
+  ในชื่อไฟล์อัตโนมัติอยู่แล้ว
+
+**บั๊กที่เจอ+แก้ระหว่างทาง** (ไม่ใช่ปัญหาของเฟสนี้โดยตรง แต่เจอตอนต่อ): ลืม import ไอคอน `Palette`
+ตอนเพิ่มเมนู (`tsc` จับได้ทันที), และ stat tile "ส่งงานแล้วเดือนนี้" เรียก `toLocaleDateString` โดยไม่ใส่
+`timeZone: TH_TIME_ZONE` — `ui-conventions.test.ts` จับให้ (ดู memory `vercel-utc-timezone`) แก้แล้วทั้งคู่
+
+**ยังไม่ได้ทำ / รู้ตัวว่าจงใจตัดสโคป**:
+- **ไม่มี drag-and-drop Kanban จริง** (ดูด้านบน) — ใช้ DataTable + filter แทน
+- **`updateDesignRequestDetails`** (แก้ชื่องาน/รายละเอียด/ลักษณะงาน/ขนาด/จำนวน/ช่องทาง) **ยังไม่มีปุ่มใน
+  UI เลย** — action มีอยู่ตั้งแต่ "ต่อ 6" แต่หน้ารายละเอียดตอนนี้แสดงอย่างเดียว ยังแก้ไม่ได้ผ่านหน้าจอ
+- **ยังไม่ได้ทดสอบบนเบราว์เซอร์จริงสักจุด** — ทั้งฟอร์มสาธารณะ (ต่อ 7) และกระดานนี้ ไม่มี dev session
+  ว่างให้เปิดทดสอบระหว่างเขียน ควรไล่ทดสอบ end-to-end เต็มวงจรก่อนถือว่าโมดูลนี้ใช้งานได้จริง: ส่งฟอร์ม
+  สาธารณะ → เห็นในกระดาน → รับงาน → หยุด/ต่อนาฬิกา → ส่งงาน → ดูประวัติหยุดถูกต้อง
+- ข้อ 6 (จุดเชื่อม track/trash/searchAll/backup.ts/health), เฟส 3b (สูตร G1/G3 + `lib/design/pause.ts`)
+  — ยังไม่เริ่ม
+
+**ไฟล์ที่แก้/เพิ่มรอบนี้**: `src/lib/design/status.ts` (ใหม่), `src/app/(main)/design/{page,
+design-list-client}.tsx` (ใหม่), `src/app/(main)/design/[id]/{page,design-detail-client}.tsx` (ใหม่),
+`src/components/layout/sidebar.tsx`
+
+---
+
 ## Tech Stack
 
 | Layer | Tool | หมายเหตุ |
