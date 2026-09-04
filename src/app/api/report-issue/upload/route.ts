@@ -36,14 +36,18 @@ function isImage(buf: Buffer): boolean {
 
 export async function POST(request: NextRequest) {
   try {
-    // rate-limit: กันสแปมอัปโหลด (นับ request ล่าสุด 10 นาทีต่อ IP ผ่าน audit_logs)
+    const form = await request.formData();
+    // stream แค่ใช้แยกตัวนับ rate-limit (§F ในแผน) — HIS/CRM ที่ถูกยิงถล่มต้องไม่บล็อกการอัปโหลดของ IT
+    // ไม่ validate ว่า stream มีจริง/active เพราะฟอร์มยังไม่ได้สร้าง RepairRequest ตอนนี้ (แค่พักไฟล์ไว้)
+    const streamTag = (String(form.get("streamCode") ?? "it_support")).slice(0, 20);
+    // rate-limit: กันสแปมอัปโหลด (นับ request ล่าสุด 10 นาทีต่อ IP+stream ผ่าน audit_logs)
     const ip = clientIp(request);
+    const entityRef = `${ip}:${streamTag}`.slice(0, 60);
     const recent = await prisma.auditLog.count({
-      where: { entity: "ticket_upload", entityRef: ip.slice(0, 60), createdAt: { gte: new Date(Date.now() - 10 * 60 * 1000) } },
+      where: { entity: "ticket_upload", entityRef, createdAt: { gte: new Date(Date.now() - 10 * 60 * 1000) } },
     });
     if (recent >= 15) return NextResponse.json({ error: "อัปโหลดบ่อยเกินไป กรุณาลองใหม่ภายหลัง" }, { status: 429 });
 
-    const form = await request.formData();
     const file = form.get("file") as File | null;
     if (!file || file.size === 0) return NextResponse.json({ error: "ไม่พบไฟล์" }, { status: 400 });
     if (file.size > MAX_INPUT) return NextResponse.json({ error: "รูปต้องไม่เกิน 6MB" }, { status: 400 });
@@ -67,7 +71,7 @@ export async function POST(request: NextRequest) {
 
     // ตัวนับ rate-limit อิงแถวนี้ — ถ้าเขียนไม่สำเร็จแล้วเงียบ cap ด้านบนจะไม่ทำงานอีกเลย (นับเป็น 0 ตลอด)
     // จึงต้อง log ไว้อย่างน้อยให้เห็นใน server log แม้จะไม่บล็อกการตอบกลับผู้ใช้
-    await prisma.auditLog.create({ data: { entity: "ticket_upload", entityRef: ip.slice(0, 60), action: "create", summary: "อัปโหลดรูปแนบ ticket" } })
+    await prisma.auditLog.create({ data: { entity: "ticket_upload", entityRef, action: "create", summary: "อัปโหลดรูปแนบ ticket" } })
       .catch((e) => console.error("ticket_upload audit log failed (rate-limit counter degraded):", (e as Error).message));
     return NextResponse.json({ path, sizeKB: Math.round(out.length / 1024) });
   } catch {

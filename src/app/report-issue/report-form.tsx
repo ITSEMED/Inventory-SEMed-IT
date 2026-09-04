@@ -24,6 +24,10 @@ interface ReportFormProps {
    *  ยังพิมพ์ชื่อเองได้เสมอถ้าไม่เจอในลิสต์ (คนละกรณีกับฟอร์มขอเบิกที่บังคับเลือกจากลิสต์เท่านั้น เพราะ
    *  หน้านี้เปิดให้ใครก็แจ้งปัญหาได้ ไม่จำกัดแค่พนักงานในทะเบียน) */
   employees: EmployeeOption[];
+  /** ประเภทคำร้องปลายทาง (RequestStream.code) — เลือกจาก ?stream= หรือ default "it_support" ที่หน้า page.tsx */
+  streamCode: string;
+  /** มีให้เลือกเองก็ต่อเมื่อมี stream active มากกว่า 1 (ตอนนี้ยังมีแค่ it_support) */
+  streamOptions?: { code: string; name: string }[];
 }
 
 const OTHER = "__OTHER__";
@@ -52,8 +56,11 @@ function todayISO(): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
-export function ReportForm({ departments, sites, fields, maxFiles, priorityLabels, slaResponseHours, employees }: ReportFormProps) {
+export function ReportForm({ departments, sites, fields, maxFiles, priorityLabels, slaResponseHours, employees, streamCode, streamOptions }: ReportFormProps) {
   const MAX_FILES = maxFiles;
+  // เปลี่ยน stream แล้วรีโหลดทั้งหน้า (แทนสลับ state) — เพราะ fields/แม้แต่ SLA ผูกกับ stream ต่างกัน
+  // ที่ page.tsx ดึงมาให้ตรงกันแล้วตอน request ครั้งนี้ สลับ client-side เองจะไม่ sync กับ props ที่เหลือ
+  const [pendingStream, setPendingStream] = useState(streamCode);
   const [values, setValues] = useState<Record<string, string | string[]>>({});
   const [others, setOthers] = useState<Record<string, string>>({}); // ค่า "อื่นๆ" ต่อ field
   const [files, setFiles] = useState<{ path: string; sizeKB: number; preview: string }[]>([]);
@@ -149,7 +156,7 @@ export function ReportForm({ departments, sites, fields, maxFiles, priorityLabel
     const uploadOne = async (file: File) => {
       const preview = URL.createObjectURL(file); // thumbnail จริง (ฝั่ง client)
       try {
-        const fd = new FormData(); fd.append("file", file);
+        const fd = new FormData(); fd.append("file", file); fd.append("streamCode", streamCode);
         const res = await fetch("/api/report-issue/upload", { method: "POST", body: fd });
         const data = await res.json();
         if (res.ok && data.path) return { path: data.path as string, sizeKB: data.sizeKB as number, preview };
@@ -208,6 +215,7 @@ export function ReportForm({ departments, sites, fields, maxFiles, priorityLabel
           extraData: Object.keys(extra).length ? extra : undefined,
           attachments: files.map((f) => f.path),
           website: honeypot,
+          streamCode,
         }),
       });
       const data = await res.json();
@@ -285,6 +293,17 @@ export function ReportForm({ departments, sites, fields, maxFiles, priorityLabel
   return (
     <form onSubmit={handleSubmit} className="space-y-5" noValidate>
       <input type="text" name="website" value={honeypot} onChange={(e) => setHoneypot(e.target.value)} className="absolute -left-[9999px] h-0 w-0 opacity-0" tabIndex={-1} autoComplete="off" aria-hidden />
+
+      {/* เลือกประเภทคำร้อง — โผล่เฉพาะตอนมี stream เปิดใช้งานมากกว่า 1 ตัว (ตอนนี้ยังมีแค่ it_support) */}
+      {streamOptions && streamOptions.length > 1 && (
+        <FieldWrap id="f-stream" label="ประเภทคำร้อง" required>
+          <Select id="f-stream" aria-label="ประเภทคำร้อง" value={pendingStream}
+            onChange={(e) => { setPendingStream(e.target.value); window.location.href = `/report-issue?stream=${e.target.value}`; }}
+            className={inputClass(false)}>
+            {streamOptions.map((s) => <option key={s.code} value={s.code}>{s.name}</option>)}
+          </Select>
+        </FieldWrap>
+      )}
 
       {fields.map((f, i) => {
         const hasError = !!errors[f.key];

@@ -3,6 +3,7 @@ import { Cpu } from "lucide-react";
 import { ReportForm } from "./report-form";
 import { getAppSettings } from "@/lib/actions/app-settings";
 import { getTicketConfig } from "@/lib/ticket-config";
+import { getRequestStreams } from "@/lib/stream-config";
 import { getDepartments } from "@/lib/lookups";
 import { PublicShell } from "@/components/public/public-shell";
 import { PublicFooter } from "@/components/public/public-footer";
@@ -22,11 +23,11 @@ export const metadata = {
   description: "ระบบแจ้งปัญหา / ขอซ่อมอุปกรณ์ IT สำหรับพนักงาน (ไม่ต้องเข้าสู่ระบบ)",
 };
 
-export default async function ReportIssuePage() {
-  const [departments, sites, fields, texts, cfg, employeeRows] = await Promise.all([
+export default async function ReportIssuePage({ searchParams }: { searchParams: Promise<{ stream?: string }> }) {
+  const sp = await searchParams;
+  const [departments, sites, texts, cfg, employeeRows] = await Promise.all([
     getDepartments(),
     prisma.site.findMany({ orderBy: { code: "asc" } }),
-    prisma.ticketField.findMany({ where: { active: true }, orderBy: { sortOrder: "asc" } }),
     getAppSettings(["form_title", "form_subtitle", "form_footer"]),
     getTicketConfig(),
     // ส่งเฉพาะ ชื่อ+แผนก (ไม่เผยข้อมูลอื่น) ให้ Combobox ค้นหา/เลือกชื่อผู้แจ้งแล้วดึงแผนกอัตโนมัติ
@@ -38,6 +39,26 @@ export default async function ReportIssuePage() {
       select: { id: true, fullName: true, department: { select: { name: true } } },
     }),
   ]);
+
+  // เลือก stream ปลายทาง — จาก ?stream=<code> ถ้ามีและเปิดใช้งานอยู่จริง ไม่งั้น fallback เป็น IT
+  // support เสมอ (ค่าเริ่มต้นของทั้งระบบ ก่อนเฟส 2 จะมีแค่ it_support ที่ active=true อยู่แล้ว)
+  const streams = await getRequestStreams(cfg);
+  const activeStreams = streams.filter((s) => s.active);
+  const stream =
+    activeStreams.find((s) => s.code === sp.stream) ??
+    activeStreams.find((s) => s.code === "it_support") ??
+    activeStreams[0];
+  if (!stream) {
+    // ไม่ควรเกิดจริง (it_support เป็น isSystem ลบไม่ได้) — กันพังเงียบถ้าฐานข้อมูลถูกแก้มือผิดปกติ
+    throw new Error("ไม่พบประเภทคำร้องที่เปิดใช้งานอยู่");
+  }
+
+  // ฟิลด์ของฟอร์ม: streamCode=null (ใช้ร่วมทุก stream) หรือของ stream นี้โดยตรง
+  const fields = await prisma.ticketField.findMany({
+    where: { active: true, OR: [{ streamCode: null }, { streamCode: stream.code }] },
+    orderBy: { sortOrder: "asc" },
+  });
+
   const t = { ...DEFAULTS, ...Object.fromEntries(Object.entries(texts).filter(([, v]) => v)) };
   const employees = employeeRows.map((e) => ({ id: e.id, fullName: e.fullName, department: e.department?.name ?? null }));
 
@@ -73,7 +94,12 @@ export default async function ReportIssuePage() {
         <div className="pointer-events-none absolute -top-16 -right-16 h-40 w-40 rounded-full bg-primary/10 blur-3xl" />
         <div className="pointer-events-none absolute top-0 left-0 h-px w-1/2 bg-gradient-to-r from-transparent via-primary to-transparent animate-beam-x" />
 
-        <ReportForm departments={departments} sites={sites} fields={fieldDTO} maxFiles={cfg.maxFiles} priorityLabels={cfg.priorityLabels} slaResponseHours={cfg.slaResponseHours} employees={employees} />
+        <ReportForm
+          departments={departments} sites={sites} fields={fieldDTO} maxFiles={cfg.maxFiles}
+          priorityLabels={cfg.priorityLabels} slaResponseHours={cfg.slaResponseHours} employees={employees}
+          streamCode={stream.code}
+          streamOptions={activeStreams.length > 1 ? activeStreams.map((s) => ({ code: s.code, name: s.name })) : undefined}
+        />
       </div>
 
       {/* Footer */}

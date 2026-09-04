@@ -4,6 +4,7 @@ import { postDiscord } from "@/lib/notify";
 import { Prisma } from "@prisma/client";
 import { generateTrackToken } from "@/lib/track-token-server";
 import { getTicketConfig, PRIORITY_KEYS } from "@/lib/ticket-config";
+import { getRequestStreamByCode } from "@/lib/stream-config";
 import { parseDateInput } from "@/lib/utils";
 
 export const runtime = "nodejs";
@@ -25,6 +26,8 @@ interface ReportIssueBody {
   extraData?: Record<string, unknown>;
   attachments?: string[];
   website?: string; // honeypot
+  /** RequestStream.code ปลายทาง — ไม่ส่งมา/ไม่ตรงกับ stream ที่ active = fallback "it_support" */
+  streamCode?: string;
 }
 
 /** ดู clientIp() ใน api/report-issue/upload/route.ts — เหตุผลเดียวกัน: x-real-ip ก่อน แล้วค่อย fallback
@@ -40,10 +43,10 @@ function getClientIp(request: NextRequest): string {
   return "unknown";
 }
 
-/** prefix ของวันนี้: RQ-YYYYMMDD- */
-function dailyPrefix(now = new Date()): string {
+/** prefix ของวันนี้: <STREAM_PREFIX>-YYYYMMDD- — เลขที่ใบแยกสายกันตาม stream (RQ/HIS/CRM) เดินคนละชุด */
+function dailyPrefix(streamPrefix: string, now = new Date()): string {
   const dateStr = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, "0")}${String(now.getDate()).padStart(2, "0")}`;
-  return `RQ-${dateStr}-`;
+  return `${streamPrefix}-${dateStr}-`;
 }
 /** เลขลำดับถัดไปของวันนี้ (อิงเลขสูงสุดที่มี กันช่องว่าง) — suffix 4 หลัก zero-pad → เรียง string = เรียงตัวเลข */
 async function nextSeq(prefix: string): Promise<number> {
@@ -72,11 +75,20 @@ export async function POST(request: NextRequest) {
   const ip = getClientIp(request);
   const cfg = await getTicketConfig();
 
+  // stream ปลายทาง — ไม่ส่ง/ไม่ตรง/ปิดใช้งานอยู่ → fallback it_support (ค่าเริ่มต้นที่ active เสมอ)
+  const requestedStream = body.streamCode ? await getRequestStreamByCode(body.streamCode) : null;
+  const stream = requestedStream?.active ? requestedStream : await getRequestStreamByCode("it_support");
+  if (!stream) {
+    return NextResponse.json({ success: false, error: "ไม่พบประเภทคำร้องปลายทาง" }, { status: 500 });
+  }
+
   try {
-    // Basic rate limiting: max 5 submissions per IP in the last 10 minutes
+    // Basic rate limiting: max 5 submissions per IP+stream in the last 10 minutes — แยกตัวนับต่อ stream
+    // กันบั๊ก HIS/CRM ที่มีคนแจ้งรัวๆ บล็อกไม่ให้ IP เดียวกัน (ทั้งแผนกอยู่หลัง NAT เดียวกัน) แจ้งซ่อม IT ด่วนได้
     const recentCount = await prisma.repairRequest.count({
       where: {
         ipAddress: ip,
+        streamId: stream.id,
         createdAt: { gte: new Date(Date.now() - 10 * 60 * 1000) },
       },
     });
@@ -87,7 +99,8 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Server-side validation
+    // Server-side validation — ข้อบังคับพื้นฐาน (ทุก stream) + เพิ่มตามฟิลด์ที่ตั้งไว้จริงของ stream นี้
+    // (TicketField.required ที่ streamCode=null หรือของ stream นี้โดยตรง) กันฟอร์มถูกยิงตรงข้าม client
     const errors: string[] = [];
     if (!body.reporterName || !body.reporterName.trim()) errors.push("กรุณากรอกชื่อ-นามสกุล");
     if (!body.problemTypes || body.problemTypes.length === 0) errors.push("กรุณาเลือกประเภทปัญหาอย่างน้อย 1 รายการ");
@@ -95,6 +108,20 @@ export async function POST(request: NextRequest) {
     if (!body.location || !body.location.trim()) errors.push("กรุณาระบุสถานที่ใช้งาน");
     if (!body.priority || !VALID_PRIORITIES.includes(body.priority as (typeof VALID_PRIORITIES)[number])) {
       errors.push("กรุณาเลือกความเร่งด่วน");
+    }
+    const streamFields = await prisma.ticketField.findMany({
+      where: { active: true, required: true, OR: [{ streamCode: null }, { streamCode: stream.code }] },
+      select: { mapsTo: true, label: true },
+    });
+    const CORE_CHECK: Record<string, (b: ReportIssueBody) => boolean> = {
+      departmentId: (b) => b.departmentId == null,
+      incidentDate: (b) => !b.incidentDate,
+      reporterSurname: (b) => !b.reporterSurname?.trim(),
+      reporterPhone: (b) => !b.reporterPhone?.trim(),
+    };
+    for (const f of streamFields) {
+      if (!f.mapsTo || !CORE_CHECK[f.mapsTo]) continue; // 5 ฟิลด์หลักเช็คไปแล้วด้านบน คงพฤติกรรมเดิมของ it_support เป๊ะ
+      if (CORE_CHECK[f.mapsTo](body)) errors.push(`กรุณากรอก${f.label}`);
     }
 
     if (errors.length > 0) {
@@ -118,12 +145,14 @@ export async function POST(request: NextRequest) {
       extraData: body.extraData && typeof body.extraData === "object" ? (body.extraData as Prisma.InputJsonValue) : undefined,
       attachments,
       ipAddress: ip,
+      stream: { connect: { id: stream.id } },
       ...(body.departmentId ? { department: { connect: { id: body.departmentId } } } : {}),
     };
 
     // ออกเลขลำดับรายวัน + รหัสติดตาม พร้อม retry กันชนตอน race (unique constraint P2002)
     // NB: P2002 อาจมาจาก requestNo หรือ trackToken ก็ได้ — สุ่มใหม่ทั้งคู่ในรอบถัดไป
-    const prefix = dailyPrefix();
+    // เลขที่ใบเดินแยกสายกันตาม stream.prefix (RQ/HIS/CRM) — nextSeq หาเลขสูงสุดของ prefix นั้นเท่านั้น
+    const prefix = dailyPrefix(stream.prefix);
     let requestNo = "";
     let trackToken = "";
     let created = false;
@@ -148,8 +177,9 @@ export async function POST(request: NextRequest) {
     // การใส่ไว้ใน log ของแชทถาวรจะขยายวงคนที่ถือรหัสนี้โดยไม่จำเป็น — เจ้าหน้าที่ IT ให้คัดลอกลิงก์ติดตามจากปุ่มในหน้าแอดมิน (ที่ต้อง login) แทน
     if (cfg.discordEnabled) {
       const fullName = [body.reporterName, body.reporterSurname].filter(Boolean).join(" ").trim();
+      const streamTag = stream.code === "it_support" ? "" : ` [${stream.name}]`;
       postDiscord({
-        content: `🎫 **คำร้องแจ้งปัญหาใหม่** ${requestNo}\n👤 ${fullName || "-"}${body.reporterPhone ? ` · ☎️ ${body.reporterPhone}` : ""}\n🏷️ ${(body.problemTypes ?? []).join(", ") || "-"} · ⚡ ${body.priority ?? "-"}\n📝 ${(body.description ?? "").slice(0, 300)}`,
+        content: `🎫 **คำร้องแจ้งปัญหาใหม่${streamTag}** ${requestNo}\n👤 ${fullName || "-"}${body.reporterPhone ? ` · ☎️ ${body.reporterPhone}` : ""}\n🏷️ ${(body.problemTypes ?? []).join(", ") || "-"} · ⚡ ${body.priority ?? "-"}\n📝 ${(body.description ?? "").slice(0, 300)}`,
       }).catch(() => {});
     }
 

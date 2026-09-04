@@ -16,6 +16,11 @@ import type { TicketConfig } from "@/lib/ticket-config";
 
 export type Priority = "high" | "medium" | "low";
 
+/** id ของ stream ระบบ "it_support" — seed ด้วย id ตายตัวใน migration 20260904090000 (ลบไม่ได้ isSystem)
+ *  ใช้เป็นค่าคงที่ตรงๆ ในจุดที่ต้องกรอง "เฉพาะงาน IT" แบบเบา (alert pulse/dashboard count) แทนการ
+ *  query หา code="it_support" ทุกครั้ง — ห้ามใช้เลขอื่นแทน ผูกกับ DEFAULT 1 ของ repair_requests.stream_id */
+export const IT_SUPPORT_STREAM_ID = 1;
+
 export type StreamSla = {
   /** เส้นตาย "แก้ไขเสร็จ" ต่อความเร่งด่วน หน่วยนาที */
   resolveMinutes: Record<Priority, number>;
