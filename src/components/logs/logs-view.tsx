@@ -131,10 +131,17 @@ export function LogsView({ logs, nowMs, monthsBack = 3, initialAction = "all", i
     return { from: localDay(start.toISOString()), to: end };
   }, [preset, from, to, nowMs]);
 
+  // entity ลงท้ายด้วย "*" = กรองแบบ prefix (ใช้ตอน deep-link จากโมดูลที่มี entity ย่อยหลายแบบ
+  // เช่น "budget_project*" ครอบทั้ง budget_project/_activity/_week/_issue/_change_request)
+  const entityIsPrefix = entity.endsWith("*");
+  const entityPrefix = entityIsPrefix ? entity.slice(0, -1) : entity;
+
   const filtered = useMemo(() => {
     return logs.filter((l) => {
       if (action !== "all" && l.action !== action) return false;
-      if (entity !== "all" && l.entity !== entity) return false;
+      if (entity !== "all") {
+        if (entityIsPrefix ? !l.entity.startsWith(entityPrefix) : l.entity !== entity) return false;
+      }
       if (activeRange.from || activeRange.to) {
         const day = localDay(l.createdAt);
         if (activeRange.from && day < activeRange.from) return false;
@@ -142,7 +149,7 @@ export function LogsView({ logs, nowMs, monthsBack = 3, initialAction = "all", i
       }
       return true;
     });
-  }, [logs, action, entity, activeRange]);
+  }, [logs, action, entity, entityIsPrefix, entityPrefix, activeRange]);
 
   const hasFilter = action !== "all" || entity !== "all" || preset !== "all";
   const clearAll = () => { setAction("all"); setEntity("all"); setPreset("all"); setFrom(""); setTo(""); };
@@ -288,6 +295,7 @@ export function LogsView({ logs, nowMs, monthsBack = 3, initialAction = "all", i
             <span className="text-xs font-medium text-muted-foreground">ประเภท</span>
             <Select aria-label="กรองตามประเภท" value={entity} onChange={(e) => setEntity(e.target.value)} className={selCls}>
               <option value="all">ทั้งหมด</option>
+              {entityIsPrefix && <option value={entity}>{entityMeta(entityPrefix).label} (ทุกส่วน)</option>}
               {entityOptions.map((e) => <option key={e} value={e}>{entityMeta(e).label}</option>)}
             </Select>
           </div>

@@ -33,10 +33,11 @@ export default async function BudgetProjectDetailPage({ params }: { params: Prom
   });
   if (!project) notFound();
 
-  const [canWrite, canApprove, op] = await Promise.all([
+  const [canWrite, canApprove, op, departments] = await Promise.all([
     hasCap("budget:write"),
     hasCap("budget:approve"),
     getOperator(),
+    prisma.department.findMany({ where: { deletedAt: null }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
   ]);
 
   // net = base + vat − wht (สูตรเดียวกับที่ budget-aggregate.ts ใช้ — อย่าคำนวณต่างกันคนละหน้า)
@@ -97,12 +98,15 @@ export default async function BudgetProjectDetailPage({ params }: { params: Prom
         canWrite={canWrite}
         canApprove={canApprove}
         operatorEmail={op.email}
+        departments={departments}
         project={{
           id: project.id,
           name: project.name,
           team: project.team,
           picEmail: project.picEmail,
+          departmentId: project.departmentId,
           departmentName: project.department?.name ?? null,
+          fiscalYearBE: project.fiscalYearBE,
           budget: Number(project.budget),
           startDate: project.startDate.toISOString(),
           endDate: project.endDate.toISOString(),

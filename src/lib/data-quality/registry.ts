@@ -18,6 +18,7 @@ import accessNotRevoked from "./rules/access-not-revoked";
 import missingHireDate from "./rules/missing-hiredate";
 import kpiUnfilled from "./rules/kpi-unfilled";
 import designMissingDueDate from "./rules/design-missing-due-date";
+import projectDoneNotApproved from "./rules/project-done-not-approved";
 
 /** กฎทั้งหมด เรียงตามความรุนแรง (critical → warning → info) */
 export const RULES: Rule[] = [
@@ -40,4 +41,5 @@ export const RULES: Rule[] = [
   missingHireDate,
   kpiUnfilled,
   designMissingDueDate,
+  projectDoneNotApproved,
 ];

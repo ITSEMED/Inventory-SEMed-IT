@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { requireCap, requireStaff, requireAuth, hasCap } from "./_session";
+import { requireCap, requireAuth, hasCap } from "./_session";
 import { logAudit } from "./audit";
 import { parseDateInput } from "@/lib/utils";
 import { SLOTS_PER_YEAR, slotLabel } from "@/lib/utils/project-weeks";
@@ -33,15 +33,6 @@ async function loadProjectForEdit(projectId: number) {
 }
 
 // ─── กิจกรรมย่อย ─────────────────────────────────────────────────────────────
-
-export async function listProjectActivities(projectId: number) {
-  await requireStaff();
-  return prisma.budgetProjectActivity.findMany({
-    where: { projectId },
-    orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
-    include: { weeks: { select: { slot: true } } },
-  });
-}
 
 export async function upsertProjectActivity(input: {
   id?: number;

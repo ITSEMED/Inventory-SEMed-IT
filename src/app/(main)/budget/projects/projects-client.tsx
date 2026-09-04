@@ -40,9 +40,9 @@ const DOC_STATUS: Record<BudgetDocStatus, { label: string; badge: string }> = {
 /** รหัสโครงการที่โชว์ให้ผู้ใช้ — คำนวณสด ไม่ใช่ฟิลด์ในฐานข้อมูล (ไม่มีคอลัมน์รหัสจริงใน schema) */
 const projectCode = (year: number, id: number) => `PRJ-${year}-${String(id).padStart(2, "0")}`;
 
-type Dept = { id: number; name: string };
+export type Dept = { id: number; name: string };
 type RowActivity = { id: number; name: string; startDate: string; targetDate: string; actualSlots: number[] };
-type Row = { id: number; name: string; team: string | null; picEmail: string | null; departmentId: number | null; departmentName: string | null; budget: number; startDate: string; endDate: string; progress: number; status: BudgetProjectStatus; docStatus: BudgetDocStatus; note: string | null; activities: RowActivity[] };
+export type Row = { id: number; name: string; team: string | null; picEmail: string | null; departmentId: number | null; departmentName: string | null; budget: number; startDate: string; endDate: string; progress: number; status: BudgetProjectStatus; docStatus: BudgetDocStatus; note: string | null; activities: RowActivity[] };
 
 // การ์ดสถิติใช้ <StatTile> กลางจาก components/ui — เดิมไฟล์นี้ประกาศเวอร์ชันของตัวเองซ้อนไว้
 // ทั้งที่ stat-tile.tsx เขียนกำกับไว้ชัดว่าห้ามสร้างตารางสี/การ์ดคู่ขนานที่อื่น
@@ -212,7 +212,7 @@ export function ProjectsClient({ year, departments, rows: initial, nowMs }: { ye
   );
 }
 
-function ProjectDialog({ year, departments, row, onClose, onSaved }: { year: number; departments: Dept[]; row: Row | null; onClose: () => void; onSaved: () => void }) {
+export function ProjectDialog({ year, departments, row, onClose, onSaved }: { year: number; departments: Dept[]; row: Row | null; onClose: () => void; onSaved: () => void }) {
   const [name, setName] = useState(row?.name ?? "");
   const [team, setTeam] = useState(row?.team ?? "");
   const [picEmail, setPicEmail] = useState(row?.picEmail ?? "");

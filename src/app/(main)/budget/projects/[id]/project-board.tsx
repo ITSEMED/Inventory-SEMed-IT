@@ -3,7 +3,7 @@
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Plus, TrendingUp, Target, AlertTriangle, ListChecks, Wallet, Check, Undo2, Lock, FilePenLine } from "lucide-react";
+import { Plus, TrendingUp, Target, AlertTriangle, ListChecks, Wallet, Check, Undo2, Lock, FilePenLine, Pencil } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,14 +20,15 @@ import { projectProgress, varianceLabel, monthlyTrend } from "@/lib/budget-proje
 import { ProjectTrendLine } from "@/components/budget/budget-charts-lazy";
 import { buildProjectDocSteps, isProjectLocked, canMarkActual as canMarkActualRule } from "@/lib/budget-project-flow";
 import { upsertProjectActivity, deleteProjectActivity, setProjectDocStatus, requestProjectChange } from "@/lib/actions/budget-projects";
+import { ProjectDialog, type Dept } from "../projects-client";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 import type { BudgetDocStatus, BudgetProjectStatus, ProjectChangeRequestStatus } from "@prisma/client";
 
 type ProjectRow = {
-  id: number; name: string; team: string | null; picEmail: string | null; departmentName: string | null;
+  id: number; name: string; team: string | null; picEmail: string | null; departmentId: number | null; departmentName: string | null;
   budget: number; startDate: string; endDate: string; progress: number; status: BudgetProjectStatus;
-  docStatus: BudgetDocStatus;
+  docStatus: BudgetDocStatus; fiscalYearBE: number;
   preparedByEmail: string | null; preparedAt: string | null;
   reviewedByEmail: string | null; reviewedAt: string | null;
   approvedByEmail: string | null; approvedAt: string | null;
@@ -39,7 +40,7 @@ type ChangeRow = { id: number; reason: string; status: ProjectChangeRequestStatu
 const accents = STAT_TILE_ACCENTS;
 
 export function ProjectBoard({
-  project, activities, issues, changeRequests, spend, yearCe, nowMs, canWrite, canApprove, operatorEmail,
+  project, activities, issues, changeRequests, spend, yearCe, nowMs, canWrite, canApprove, operatorEmail, departments,
 }: {
   project: ProjectRow;
   activities: GridActivity[];
@@ -51,11 +52,13 @@ export function ProjectBoard({
   canWrite: boolean;
   canApprove: boolean;
   operatorEmail: string | null;
+  departments: Dept[];
 }) {
   const router = useRouter();
   const [editing, setEditing] = useState<GridActivity | "new" | null>(null);
   const [confirmDel, setConfirmDel] = useState<GridActivity | null>(null);
   const [changeOpen, setChangeOpen] = useState(false);
+  const [editingProject, setEditingProject] = useState(false);
   const [pending, startTransition] = useTransition();
 
   const locked = isProjectLocked(project.docStatus);
@@ -125,8 +128,16 @@ export function ProjectBoard({
             <p className="text-xs text-muted-foreground">
               {formatDate(project.startDate)} – {formatDate(project.endDate)} · งบ {formatCurrency(spend.budget)}
             </p>
+            {project.note && <p className="text-xs text-muted-foreground">หมายเหตุ: {project.note}</p>}
           </div>
-          <DocStatusStepper docStatus={project.docStatus} />
+          <div className="flex shrink-0 items-start gap-2">
+            {canEditPlan && (
+              <Button size="sm" variant="outline" onClick={() => setEditingProject(true)} disabled={pending}>
+                <Pencil className="h-3.5 w-3.5" aria-hidden /> แก้ไขโครงการ
+              </Button>
+            )}
+            <DocStatusStepper docStatus={project.docStatus} />
+          </div>
         </div>
 
         <div className="grid grid-cols-1 gap-3 border-t border-border pt-3 sm:grid-cols-2">
@@ -302,6 +313,22 @@ export function ProjectBoard({
       {/* mount เฉพาะตอนเปิด — เดิม mount ค้างไว้ตลอด ทำให้ข้อความที่พิมพ์ค้างแล้วกดยกเลิก ยังอยู่ตอนเปิดใหม่ */}
       {changeOpen && (
         <ChangeRequestDialog projectId={project.id} onClose={() => setChangeOpen(false)} onSaved={() => { setChangeOpen(false); router.refresh(); }} />
+      )}
+
+      {editingProject && (
+        <ProjectDialog
+          year={project.fiscalYearBE}
+          departments={departments}
+          row={{
+            id: project.id, name: project.name, team: project.team, picEmail: project.picEmail,
+            departmentId: project.departmentId, departmentName: project.departmentName,
+            budget: project.budget, startDate: project.startDate, endDate: project.endDate,
+            progress: project.progress, status: project.status, docStatus: project.docStatus,
+            note: project.note, activities: [],
+          }}
+          onClose={() => setEditingProject(false)}
+          onSaved={() => { setEditingProject(false); router.refresh(); }}
+        />
       )}
     </div>
   );

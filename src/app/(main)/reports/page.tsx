@@ -4,6 +4,7 @@ import { SectionCard } from "@/components/ui/section-card";
 import {
   BarChart3, Building2, Coins, FileBarChart, ClipboardCheck, PackagePlus, ShieldCheck,
   Timer, TrendingDown, Store, HeartPulse, Radar, Boxes, CalendarRange, KeyRound, Target,
+  GanttChartSquare,
 } from "lucide-react";
 import { REPORT_SECTIONS } from "@/lib/report-hub";
 
@@ -12,6 +13,7 @@ export const dynamic = "force-static";
 const ICONS = {
   BarChart3, Building2, Coins, FileBarChart, ClipboardCheck, PackagePlus, ShieldCheck,
   Timer, TrendingDown, Store, HeartPulse, Radar, Boxes, CalendarRange, KeyRound, Target,
+  GanttChartSquare,
 } as const;
 
 /**
