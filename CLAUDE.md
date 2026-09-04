@@ -1703,6 +1703,59 @@ warning (`<div>` ซ้อนใน `<p>`) จาก `RepairComments`/`Badge` �
 `src/app/(main)/settings/ticket-form/{page,ticket-form-client}.tsx` — `npx tsc --noEmit` สะอาด,
 `npm test` 1000/1005 (baseline เดิม)
 
+**เพิ่มคำอธิบายเชื่อม SLA สองหน้า** (คอมมิต `ffcac938`) — ผู้ใช้ทักว่าเจอ SLA ทั้ง `/settings/
+ticket-system` และ `/settings/request-streams` แล้วงงว่าตั้งตรงไหน เพิ่มกล่องอธิบาย+ลิงก์ที่หัวข้อ
+SLA ของ ticket-system (จุดที่มักเจอก่อน) บอกว่าเป็นค่ากลาง+ลิงก์ไปตั้งเฉพาะต่อ stream ได้ที่ไหน —
+ตัดสินใจ**ไม่รวมเป็นหน้าเดียว** (ticket-system มีของไม่เกี่ยวอีกเยอะ, request-streams เป็นข้อมูล
+คนละระดับ — ค่ากลาง vs ค่าตั้งทับ) แค่ต้องเชื่อมโยงให้ชัดพอ
+
+---
+
+## Handoff 2569-09-04 (ต่อ 5) — เฟส 3 (โมดูลกราฟิก) เริ่มแล้ว: เฉพาะ schema/migration/backup เสร็จ
+
+> คอมมิต `f64802f0` บน `main` — **เพิ่งเริ่มเฟส 3 แค่ชั้นฐานราก** ยังไม่มี server actions/ฟอร์ม/กระดาน/
+> สูตร G1-G3 เลยสักบรรทัด แผนเต็มอยู่ที่ `C:\Users\IT\.claude\plans\kpi-it-peaceful-duckling.md`
+> หัวข้อ "เฟส 3" / "เฟส 3b" / "กลไกหยุดนาฬิกา" — **ต้องอ่านหัวข้อเหล่านั้นก่อนทำต่อ** มีกติกา/กับดัก
+> เยอะมาก โดยเฉพาะกลไกหยุดนาฬิกา (ตารางเคสขอบ 6 ข้อ) ที่ยังไม่ได้ implement เลย
+
+**ทำเสร็จแล้ว**:
+- `DesignRequest` + `DesignRequestPause` + enum `DesignRequestStatus` ใน `schema.prisma` — migration
+  `20260904200000_design_requests` apply เข้า production แล้วจริง (ตารางใหม่ล้วน ไม่แตะของเดิม)
+- **เจอ+แก้ gap เดิมที่ไม่เกี่ยวกับเฟส 3 โดยตรง**: `prisma/restore-snapshot.ts` (สคริปต์กู้คืนจาก backup
+  จริง) ไม่เคยอัปเดตตามตอนเฟส 1 เพิ่มตาราง KPI เข้า `backup.ts` — ตอนนี้ `INSERT_ORDER`/`MODELS`/
+  `modelProp` ครบทั้ง KPI 9 ตาราง + design 2 ตารางใหม่แล้ว ทดสอบ dry-run กับไฟล์ backup จริงบน
+  production (`backup-2026-09-03T11-05-29-965Z.json`) ยืนยันว่าไม่ crash และเตือน gap ถูกต้อง
+
+**ยังไม่ได้ทำ (ตามลำดับที่ควรทำต่อ)**:
+1. **`lib/actions/design-requests.ts`** — CRUD + กลไกหยุดนาฬิกา (`"use server"` + `requireCap` +
+   `logAudit` ทุก export) — ต้องเพิ่ม capability `design:write` ใน `src/lib/permissions.ts` ก่อน
+   (ตรวจแล้ว: `role_permissions` มี **0 แถว** ตอนนี้ = ระบบยังใช้ `DEFAULT_ROLE_CAPS` อยู่ทั้งหมด
+   เพิ่ม `design:write` แบบไม่ตั้ง `adminDefault` แล้ว staff จะได้สิทธิ์อัตโนมัติทันที **ไม่ต้อง
+   migration seed** — ต่างจากที่แผนเดิมกังวลไว้ใน §E เพราะตรวจแล้วว่าตารางยังว่างจริง แต่ถ้าวันไหน
+   แอดมินไปกดบันทึกหน้า `/settings/permissions` role_permissions จะถูก populate แล้วกลไกนี้จะหยุด
+   ทำงาน — ให้ระวังจุดนี้ถ้าเกิดขึ้นก่อนจะ deploy โค้ดที่ใช้ `design:write`)
+2. **`lib/design/pause.ts`** — ต้องเป็น TS ธรรมดา ไม่มี `"use client"`/`server-only` (บทเรียนจาก
+   `business-hours.ts`) ใช้ `businessMinutesBetween`/`addBusinessMinutes` ตัวเดียวกับ M2
+3. **กลไกหยุดนาฬิกา** — อ่านตารางเคสขอบ 6 ข้อในแผนหัวข้อ "กลไกหยุดนาฬิกา" ให้ครบก่อนเขียน โดยเฉพาะ:
+   ปิด pause อัตโนมัติตอนส่งงาน (transaction เดียว), ห้ามคาบเกี่ยว interval อื่น (`NOT EXISTS` ใน
+   transaction), เพดาน N วันทำการต่อครั้ง (`design_pause_cap_business_days` AppSetting ค่าเริ่มต้น 10)
+4. ฟอร์มสาธารณะ `/design-request` + `api/design-request/route.ts` + `api/design-request/upload/
+   route.ts` (เขียนลง prefix `design/` แยกตัวนับ rate-limit ของตัวเอง — **อย่าใช้ prefix `tickets/`
+   ของ report-issue ซ้ำ**)
+5. กระดาน `/design` — ใช้ `KanbanColumnTabs`/`DataTable`/`SectionCard`/`StatTile` ซ้ำของเดิม
+6. **จุดเชื่อมที่แผนไล่จาก RepairRequest เป็นแม่แบบแล้วบอกว่าห้ามลืม**: `app/track/` + `track-lookup.ts`,
+   `trash.ts`, `lookups.ts searchAll`, `sidebar.tsx`+`module-subnavs.tsx`+`report-hub.ts` (⚠️
+   `nav-coverage.test.ts` จะแดงทันทีถ้าไม่ลง), `backup.ts`+`EXPECTED_BACKUP_TABLE_KEYS` (**design_requests
+   สองตารางยังไม่ได้เพิ่มใน `collectAllTables()`/`EXPECTED_BACKUP_TABLE_KEYS` เลย** — เพิ่มแค่ใน
+   `restore-snapshot.ts` เผื่ออนาคตตอนนี้ ยังไม่ได้เพิ่มฝั่ง backup.ts จริง เพราะยังไม่มีข้อมูลให้ backup),
+   `loading.tsx`, กฎใน `/health` (`data-quality/rules/` — เช็ค `committedDueDate` ที่หายไป)
+7. **ห้ามเพิ่มหมวดแจ้งเตือนในเฟสนี้** — commit แยกทีหลังเสมอ (เคยทำ `/alerts` พังมาแล้ว 2 ครั้ง)
+8. เฟส 3b (สูตร G1/G3) — รอเฟส 3 มีข้อมูลจริงก่อน
+
+**ไฟล์ที่แก้รอบนี้**: `prisma/schema.prisma`,
+`prisma/migrations/20260904200000_design_requests/migration.sql` (ใหม่), `src/lib/backup.ts`,
+`prisma/restore-snapshot.ts`
+
 ---
 
 ## Tech Stack
