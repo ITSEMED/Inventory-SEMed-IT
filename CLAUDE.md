@@ -1758,6 +1758,64 @@ SLA ของ ticket-system (จุดที่มักเจอก่อน) �
 
 ---
 
+## Handoff 2569-09-04 (ต่อ 6) — เฟส 3 ข้อ 1 เสร็จแล้ว: `design:write` capability + `design-requests.ts` (CRUD + กลไกหยุดนาฬิกา)
+
+> ต่อจากหัวข้อด้านบน — **ยังไม่ commit** ตอนเขียนบรรทัดนี้ `npx tsc --noEmit` สะอาด (ต้องรัน
+> `npx prisma generate` ก่อน — client ที่ค้างจาก session ก่อนหน้ายังไม่มี `designRequest`/
+> `designRequestPause` แม้ migration จะ apply ไปแล้วจริง) `npm test` 1000/1005 (baseline 5 fail เดิม
+> ไม่เพิ่ม — ยังไม่ได้เพิ่มเทสต์ใหม่ให้ไฟล์นี้เลย ดูหัวข้อ "ค้างอยู่")
+
+**เพิ่ม `design:write`** ใน `src/lib/permissions.ts` (`Capability` union + `CAPABILITIES` array,
+category `kb_alert`, **ไม่ตั้ง `adminDefault`**) — ตรวจแล้วว่า `role_permissions` มี 0 แถวจริงตอนนี้
+(ดูหัวข้อก่อนหน้า) จึง staff ได้สิทธิ์นี้อัตโนมัติทันทีผ่าน `DEFAULT_ROLE_CAPS` โดยไม่ต้อง migration seed
+— **ยังเปราะบางเหมือนที่เตือนไว้**: ถ้าแอดมินไปกดบันทึกหน้า `/settings/permissions` ก่อนจะมีใครใช้
+`design:write` จริง staff จะไม่ได้สิทธิ์นี้อัตโนมัติอีกต่อไป (ต้องไปติ๊กเพิ่มเอง)
+
+**`src/lib/actions/design-requests.ts` (ไฟล์ใหม่)** — ทุก export มี `requireCap("design:write")` +
+`logAudit` ครบตามกติกา:
+
+- `listDesignRequests()` / `getDesignRequest(id)` — ดึงพร้อม `department` + `pauses` (เรียง `startedAt`)
+- `acceptDesignRequest(id, {committedDueDate, assignedToEmail?})` — `new → accepted` เท่านั้น ตั้ง
+  `acceptedAt`/`committedDueDate` ครั้งแรก
+- `assignDesignRequest` / `updateDesignRequestDetails` — แก้ข้อมูลทั่วไป ไม่กระทบสถานะ/นาฬิกา
+- `updateDesignRequestStatus(id, status)` — ใช้ได้เฉพาะ `in_progress`/`review`/`cancelled` **ปฏิเสธ
+  `waiting_info`/`delivered` เสมอ** (ต้องผ่านฟังก์ชันเฉพาะด้านล่างเพราะมีผลข้างเคียงกับ interval)
+- `cancelDesignRequest(id, reason)` — ปิด pause ที่ค้างอยู่ (ถ้ามี) + ตั้ง `cancelled`/`closedAt` ใน
+  transaction เดียว
+- `startDesignPause` / `resumeDesignRequest` — หยุด/ต่อนาฬิกา — **เคสขอบที่ implement แล้ว**: reject
+  ถ้ายังไม่มี `committedDueDate` (ยังไม่รับงาน), reject ถ้ามี pause เปิดค้างอยู่แล้ว (กันเปิดซ้อน),
+  `resumeDesignRequest` throw ถ้าไม่พบ pause ที่เปิดค้าง (invariant ควรเป็นไปไม่ได้เพราะ transaction
+  เดียวกันเสมอ แต่ไม่เชื่อฝั่งเดียวเงียบๆ ตามที่แผนเตือนไว้)
+- `deliverDesignRequest(id, deliverables)` — **ปิด pause ที่เปิดค้างอยู่ในธุรกรรมเดียวกับการตั้ง
+  `delivered`เสมอ** (เคสขอบข้อ 1 ในแผน — สถานะกับ interval ห้ามขัดกัน)
+- `editDesignPause(pauseId, {startedAt, endedAt?, note})` — แก้ย้อนหลัง validate ครบ: `startedAt >=
+  request.createdAt`, `endedAt <= now`, `endedAt > startedAt`, **ห้ามคาบเกี่ยว interval อื่นของคำร้อง
+  เดียวกัน** (`assertNoOverlap` เช็คใน transaction เดียวกับ update เสมอ)
+- `updateCommittedDueDate(id, next)` — เรียก `assertDesignPeriodUnlocked` ทั้งค่าเดิมและค่าใหม่ (กันย้าย
+  งานเข้า/ออกงวดที่ล็อกแล้ว) — ค้นหา `KpiMetric` key `design_ontime` ก่อนเช็คล็อก **ถ้ายังไม่มี metric
+  (ยังไม่ทำเฟส 3b) ถือว่าไม่ล็อกเสมอ** ไม่ error
+
+**สิ่งที่ตั้งใจไม่ทำในรอบนี้ (เก็บไว้ให้เฟสถัดไป)**:
+- **ไม่มี `createDesignRequest`** — ตามแผน การสร้างคำร้องทำผ่านฟอร์มสาธารณะเท่านั้น (ข้อ 4 ที่ยังไม่ทำ)
+  เขียนตรงด้วย Prisma ใน API route แบบเดียวกับ `report-issue/route.ts` ไม่ใช่เรียกผ่าน action นี้ —
+  **แปลว่า `design-requests.ts` ทั้งไฟล์ยังทดสอบ end-to-end จริงไม่ได้จนกว่าจะมีข้อมูลจากข้อ 4**
+- **ไม่ได้สร้าง `lib/design/pause.ts` แยก** — ตัวช่วยที่แผนพูดถึง (`endOfBusinessDayTH`, สูตรรวม
+  `pausedMin` พร้อมเพดาน N วันทำการต่อครั้งสำหรับ G1) เป็นของเฟส 3b (คำนวณ KPI) คนละเรื่องกับ
+  `assertNoOverlap`/validation ของ CRUD ที่เขียนตรงใน `design-requests.ts` — **เพดาน N วันทำการต่อครั้ง
+  (`design_pause_cap_business_days` AppSetting) ยังไม่ได้ใช้ที่ไหนเลย** เพราะแผนออกแบบให้เป็นเพดานตอน
+  คำนวณ G1 (compute-time) ไม่ใช่ hard-reject ตอนสร้าง/แก้ pause
+- **ยังไม่มีเทสต์ใหม่** สำหรับไฟล์นี้เลย (ทั้งการเปลี่ยนสถานะและ `assertNoOverlap`) — ควรเพิ่มก่อนต่อเฟส
+- **ยังไม่มี UI** เรียกใช้ฟังก์ชันเหล่านี้เลยสักจุด (กระดาน `/design` เป็นข้อ 5 ที่ยังไม่ทำ)
+
+**ลำดับที่ควรทำต่อ** (เดิมจากหัวข้อก่อนหน้า ตอนนี้เหลือ): ข้อ 3 (เขียนเทสต์กลไกหยุดนาฬิกา) → ข้อ 4
+(ฟอร์มสาธารณะ + API route ของ `/design-request`, เขียนลง prefix `design/` แยกตัวนับ rate-limit) →
+ข้อ 5 (กระดาน `/design`) → ข้อ 6 (จุดเชื่อม track/trash/searchAll/sidebar/backup.ts/health) → ห้ามเพิ่ม
+หมวดแจ้งเตือนระหว่างทาง → เฟส 3b (สูตร G1/G3 ใช้ `lib/design/pause.ts` ที่ยังไม่ได้สร้าง)
+
+**ไฟล์ที่แก้/เพิ่มรอบนี้**: `src/lib/permissions.ts`, `src/lib/actions/design-requests.ts` (ใหม่)
+
+---
+
 ## Tech Stack
 
 | Layer | Tool | หมายเหตุ |

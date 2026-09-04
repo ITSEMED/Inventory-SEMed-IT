@@ -1,0 +1,327 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { prisma } from "@/lib/prisma";
+import type { DesignRequestStatus, Prisma } from "@prisma/client";
+import { requireCap } from "./_session";
+import { logAudit } from "./audit";
+import { thDateKey } from "@/lib/business-hours";
+
+/**
+ * โมดูลกราฟิก (เฟส 3 ของแผน "งานสั่งทำ" HIS/CRM/กราฟิก) — CRUD + กลไกหยุดนาฬิกา
+ *
+ * ทุก export ในไฟล์นี้เป็น RPC endpoint ที่เบราว์เซอร์เรียกตรงได้ (ไฟล์ "use server") — ทุกฟังก์ชัน
+ * ต้องมี requireCap("design:write") ก่อนแตะข้อมูลเสมอ และทุก mutation ต้อง logAudit (กติกาเดียวกับ
+ * request-streams.ts / repairs)
+ *
+ * นาฬิกาหยุด-เดินใช้ตาราง `design_request_pauses` เป็น **interval log** ไม่ใช่ยอดสะสม — ยอดสะสม
+ * เป็นแหล่งความจริงที่สอง (ผิดกฎโปรเจกต์) และกู้ประวัติไม่ได้ ดูตารางเคสขอบใน CLAUDE.md /
+ * C:\Users\IT\.claude\plans\kpi-it-peaceful-duckling.md หัวข้อ "กลไกหยุดนาฬิกา" ก่อนแก้ไฟล์นี้
+ */
+
+type ActionResult = { ok: boolean; error?: string };
+
+const DESIGN_LIST_INCLUDE = {
+  department: { select: { id: true, name: true } },
+  pauses: { orderBy: { startedAt: "asc" as const } },
+} satisfies Prisma.DesignRequestInclude;
+
+export async function listDesignRequests(opts?: { includeDeleted?: boolean }) {
+  await requireCap("design:write");
+  return prisma.designRequest.findMany({
+    where: opts?.includeDeleted ? {} : { deletedAt: null },
+    include: DESIGN_LIST_INCLUDE,
+    orderBy: { createdAt: "desc" },
+  });
+}
+
+export async function getDesignRequest(id: number) {
+  await requireCap("design:write");
+  return prisma.designRequest.findUnique({ where: { id }, include: DESIGN_LIST_INCLUDE });
+}
+
+/** หา pause ที่ยังเปิดอยู่ (endedAt = null) ของคำร้องนี้ — ควรมีได้ไม่เกิน 1 แถวเสมอ */
+async function openPauseOf(tx: Prisma.TransactionClient, requestId: number) {
+  return tx.designRequestPause.findFirst({ where: { requestId, endedAt: null } });
+}
+
+/** เคสขอบ: ห้าม interval คาบเกี่ยวกัน — เช็คใน transaction เดียวกับที่จะเขียนเสมอ */
+async function assertNoOverlap(
+  tx: Prisma.TransactionClient,
+  requestId: number,
+  start: Date,
+  end: Date | null,
+  excludePauseId?: number
+) {
+  const others = await tx.designRequestPause.findMany({
+    where: { requestId, ...(excludePauseId ? { id: { not: excludePauseId } } : {}) },
+  });
+  const newEnd = end ?? new Date(8640000000000000); // ช่วงเปิด = ยาวไปจนสุดเวลาที่ระบบแทนได้
+  for (const o of others) {
+    const oEnd = o.endedAt ?? new Date(8640000000000000);
+    const overlap = o.startedAt.getTime() < newEnd.getTime() && start.getTime() < oEnd.getTime();
+    if (overlap) throw new Error("ช่วงเวลาที่ระบุคาบเกี่ยวกับช่วงหยุดอื่นของคำร้องนี้");
+  }
+}
+
+/** งวด G1 (ปี/เดือนตามปฏิทินไทยของ committedDueDate) ถูกล็อกไปแล้วหรือยัง — metric ยังไม่มีก็ถือว่าไม่ล็อก */
+async function assertDesignPeriodUnlocked(dueDate: Date | null) {
+  if (!dueDate) return;
+  const metric = await prisma.kpiMetric.findUnique({ where: { key: "design_ontime" }, select: { id: true } });
+  if (!metric) return; // ยังไม่ทำเฟส 3b — ไม่มี metric ให้ล็อก
+  const key = thDateKey(dueDate); // "YYYY-MM-DD"
+  const periodYear = Number(key.slice(0, 4));
+  const periodMonth = Number(key.slice(5, 7));
+  const lock = await prisma.kpiPeriodLock.findUnique({
+    where: { metricId_periodYear_periodMonth: { metricId: metric.id, periodYear, periodMonth } },
+  });
+  if (lock && !lock.unlockedAt) {
+    throw new Error("งวดของกำหนดส่งนี้ถูกล็อกรายงาน KPI แล้ว — ให้แอดมินปลดล็อกก่อนจึงจะแก้ได้");
+  }
+}
+
+function revalidateDesign(id?: number) {
+  revalidatePath("/design");
+  if (id) revalidatePath(`/design/${id}`);
+}
+
+/** ตอบรับงาน — สร้างเส้นตายจริง (committedDueDate) ครั้งแรก เปลี่ยนสถานะจาก new → accepted เท่านั้น */
+export async function acceptDesignRequest(
+  id: number,
+  input: { committedDueDate: string; assignedToEmail?: string | null }
+): Promise<ActionResult> {
+  try {
+    const op = await requireCap("design:write");
+    const req = await prisma.designRequest.findUnique({ where: { id } });
+    if (!req || req.deletedAt) return { ok: false, error: "ไม่พบคำร้องนี้" };
+    if (req.status !== "new") return { ok: false, error: "รับงานได้เฉพาะคำร้องที่ยังไม่มีใครรับเท่านั้น" };
+    const committedDueDate = new Date(input.committedDueDate);
+    if (Number.isNaN(committedDueDate.getTime())) return { ok: false, error: "วันที่ยืนยันส่งงานไม่ถูกต้อง" };
+    await prisma.designRequest.update({
+      where: { id },
+      data: {
+        status: "accepted",
+        acceptedAt: new Date(),
+        committedDueDate,
+        assignedToEmail: input.assignedToEmail?.trim() || op.email,
+      },
+    });
+    await logAudit({ entity: "design_request", entityId: id, entityRef: req.requestNo, action: "update", summary: `รับงาน "${req.title}" ยืนยันส่ง ${input.committedDueDate}`, byEmail: op.email });
+    revalidateDesign(id);
+    return { ok: true };
+  } catch (e) { return { ok: false, error: (e as Error).message }; }
+}
+
+/** มอบหมายผู้รับผิดชอบ (แก้ทีหลังได้ตลอดอายุงาน ไม่ผูกกับสถานะ) */
+export async function assignDesignRequest(id: number, assignedToEmail: string | null): Promise<ActionResult> {
+  try {
+    const op = await requireCap("design:write");
+    const req = await prisma.designRequest.findUnique({ where: { id } });
+    if (!req || req.deletedAt) return { ok: false, error: "ไม่พบคำร้องนี้" };
+    await prisma.designRequest.update({ where: { id }, data: { assignedToEmail: assignedToEmail?.trim() || null } });
+    await logAudit({ entity: "design_request", entityId: id, entityRef: req.requestNo, action: "update", summary: `มอบหมายงาน "${req.title}" ให้ ${assignedToEmail || "-"}`, byEmail: op.email });
+    revalidateDesign(id);
+    return { ok: true };
+  } catch (e) { return { ok: false, error: (e as Error).message }; }
+}
+
+/** เปลี่ยนสถานะทั่วไป — ใช้กับ in_progress / review เท่านั้น waiting_info/delivered ต้องผ่านฟังก์ชันเฉพาะ
+ *  เพราะมีผลข้างเคียงกับ interval หยุดนาฬิกาที่ต้องอยู่ transaction เดียวกัน */
+export async function updateDesignRequestStatus(id: number, status: DesignRequestStatus): Promise<ActionResult> {
+  if (status === "waiting_info" || status === "delivered") {
+    return { ok: false, error: "สถานะนี้ต้องเปลี่ยนผ่านปุ่มเฉพาะ (หยุดงาน/ส่งงาน) เท่านั้น" };
+  }
+  try {
+    const op = await requireCap("design:write");
+    const req = await prisma.designRequest.findUnique({ where: { id } });
+    if (!req || req.deletedAt) return { ok: false, error: "ไม่พบคำร้องนี้" };
+    if (req.status === "new" && status !== "cancelled") {
+      return { ok: false, error: "ต้องรับงาน (ยืนยันวันส่ง) ก่อนเปลี่ยนสถานะอื่น" };
+    }
+    if (req.status === "delivered" || req.status === "cancelled") {
+      return { ok: false, error: "งานนี้จบแล้ว เปลี่ยนสถานะเพิ่มไม่ได้" };
+    }
+    const closedAt = status === "cancelled" ? new Date() : null;
+    await prisma.designRequest.update({
+      where: { id },
+      data: { status, ...(closedAt !== null ? { closedAt } : {}) },
+    });
+    await logAudit({ entity: "design_request", entityId: id, entityRef: req.requestNo, action: "update", summary: `เปลี่ยนสถานะ "${req.title}" เป็น ${status}`, byEmail: op.email });
+    revalidateDesign(id);
+    return { ok: true };
+  } catch (e) { return { ok: false, error: (e as Error).message }; }
+}
+
+/** ยกเลิกงาน พร้อมเหตุผล */
+export async function cancelDesignRequest(id: number, reason: string): Promise<ActionResult> {
+  try {
+    const op = await requireCap("design:write");
+    const req = await prisma.designRequest.findUnique({ where: { id } });
+    if (!req || req.deletedAt) return { ok: false, error: "ไม่พบคำร้องนี้" };
+    if (req.status === "delivered" || req.status === "cancelled") return { ok: false, error: "งานนี้จบแล้ว ยกเลิกไม่ได้" };
+    const trimmed = reason.trim();
+    if (!trimmed) return { ok: false, error: "ต้องระบุเหตุผลที่ยกเลิก" };
+    await prisma.$transaction(async (tx) => {
+      const open = await openPauseOf(tx, id);
+      if (open) await tx.designRequestPause.update({ where: { id: open.id }, data: { endedAt: new Date() } });
+      await tx.designRequest.update({ where: { id }, data: { status: "cancelled", closedAt: new Date() } });
+    });
+    await logAudit({ entity: "design_request", entityId: id, entityRef: req.requestNo, action: "update", summary: `ยกเลิกงาน "${req.title}" — ${trimmed}`, byEmail: op.email });
+    revalidateDesign(id);
+    return { ok: true };
+  } catch (e) { return { ok: false, error: (e as Error).message }; }
+}
+
+/** หยุดนาฬิกา — ต้องรับงานแล้ว (มี committedDueDate) และยังไม่มีช่วงหยุดค้างอยู่ */
+export async function startDesignPause(id: number, input: { reason: string; note: string }): Promise<ActionResult> {
+  try {
+    const op = await requireCap("design:write");
+    const reason = input.reason.trim();
+    const note = input.note.trim();
+    if (!reason || !note) return { ok: false, error: "ต้องระบุเหตุผลและรายละเอียดที่หยุดงาน" };
+    const req = await prisma.designRequest.findUnique({ where: { id } });
+    if (!req || req.deletedAt) return { ok: false, error: "ไม่พบคำร้องนี้" };
+    if (!req.committedDueDate) return { ok: false, error: "ต้องรับงาน (ยืนยันวันส่ง) ก่อนถึงจะหยุดนาฬิกาได้" };
+    if (req.status === "delivered" || req.status === "cancelled") return { ok: false, error: "งานนี้จบแล้ว หยุดนาฬิกาไม่ได้" };
+    if (!op.email) return { ok: false, error: "ไม่พบอีเมลผู้ใช้งานปัจจุบัน" };
+    const byEmail = op.email;
+    await prisma.$transaction(async (tx) => {
+      const open = await openPauseOf(tx, id);
+      if (open) throw new Error("มีช่วงหยุดที่ยังไม่ปิดอยู่แล้ว กด \"ทำงานต่อ\" ก่อนหยุดรอบใหม่");
+      const now = new Date();
+      await tx.designRequestPause.create({ data: { requestId: id, startedAt: now, reason, note, byEmail } });
+      await tx.designRequest.update({ where: { id }, data: { status: "waiting_info" } });
+    });
+    await logAudit({ entity: "design_request", entityId: id, entityRef: req.requestNo, action: "update", summary: `หยุดนาฬิกา "${req.title}" — ${reason}`, byEmail: op.email });
+    revalidateDesign(id);
+    return { ok: true };
+  } catch (e) { return { ok: false, error: (e as Error).message }; }
+}
+
+/** ทำงานต่อ — ปิดช่วงหยุดที่เปิดค้างไว้ กลับไปสถานะ in_progress */
+export async function resumeDesignRequest(id: number): Promise<ActionResult> {
+  try {
+    const op = await requireCap("design:write");
+    const req = await prisma.designRequest.findUnique({ where: { id } });
+    if (!req || req.deletedAt) return { ok: false, error: "ไม่พบคำร้องนี้" };
+    if (req.status !== "waiting_info") return { ok: false, error: "งานนี้ไม่ได้อยู่ในสถานะหยุดรอข้อมูล" };
+    await prisma.$transaction(async (tx) => {
+      const open = await openPauseOf(tx, id);
+      if (!open) throw new Error("ไม่พบช่วงหยุดที่เปิดค้างอยู่ (ข้อมูลไม่สอดคล้องกัน — แจ้งผู้ดูแลระบบ)");
+      await tx.designRequestPause.update({ where: { id: open.id }, data: { endedAt: new Date() } });
+      await tx.designRequest.update({ where: { id }, data: { status: "in_progress" } });
+    });
+    await logAudit({ entity: "design_request", entityId: id, entityRef: req.requestNo, action: "update", summary: `ทำงานต่อ "${req.title}"`, byEmail: op.email });
+    revalidateDesign(id);
+    return { ok: true };
+  } catch (e) { return { ok: false, error: (e as Error).message }; }
+}
+
+/** ส่งงาน — ปิดช่วงหยุดที่ค้างอยู่ (ถ้ามี) ในธุรกรรมเดียวกับการตั้งสถานะ delivered เสมอ
+ *  (เคสขอบข้อ 1 ใน CLAUDE.md — สถานะกับ interval ห้ามขัดกัน) */
+export async function deliverDesignRequest(id: number, deliverables: string[]): Promise<ActionResult> {
+  try {
+    const op = await requireCap("design:write");
+    const req = await prisma.designRequest.findUnique({ where: { id } });
+    if (!req || req.deletedAt) return { ok: false, error: "ไม่พบคำร้องนี้" };
+    if (req.status === "new") return { ok: false, error: "ต้องรับงานก่อนถึงจะส่งงานได้" };
+    if (req.status === "delivered" || req.status === "cancelled") return { ok: false, error: "งานนี้จบแล้ว" };
+    const deliveredAt = new Date();
+    await prisma.$transaction(async (tx) => {
+      const open = await openPauseOf(tx, id);
+      if (open) await tx.designRequestPause.update({ where: { id: open.id }, data: { endedAt: deliveredAt } });
+      await tx.designRequest.update({
+        where: { id },
+        data: { status: "delivered", deliveredAt, closedAt: deliveredAt, deliverables },
+      });
+    });
+    await logAudit({ entity: "design_request", entityId: id, entityRef: req.requestNo, action: "update", summary: `ส่งงาน "${req.title}"`, byEmail: op.email });
+    revalidateDesign(id);
+    return { ok: true };
+  } catch (e) { return { ok: false, error: (e as Error).message }; }
+}
+
+/** แก้ไขช่วงหยุดย้อนหลัง — ห้ามคาบเกี่ยว interval อื่น, startedAt ต้อง >= createdAt ของคำร้อง,
+ *  endedAt (ถ้ามี) ต้อง <= ตอนนี้ — validate ฝั่ง server เสมอ ไม่พึ่ง UI */
+export async function editDesignPause(
+  pauseId: number,
+  input: { startedAt: string; endedAt?: string | null; note: string }
+): Promise<ActionResult> {
+  try {
+    const op = await requireCap("design:write");
+    const pause = await prisma.designRequestPause.findUnique({ where: { id: pauseId }, include: { request: true } });
+    if (!pause) return { ok: false, error: "ไม่พบช่วงหยุดนี้" };
+    const note = input.note.trim();
+    if (!note) return { ok: false, error: "ต้องระบุรายละเอียดการแก้ไข" };
+    const startedAt = new Date(input.startedAt);
+    if (Number.isNaN(startedAt.getTime())) return { ok: false, error: "เวลาเริ่มหยุดไม่ถูกต้อง" };
+    if (startedAt.getTime() < pause.request.createdAt.getTime()) {
+      return { ok: false, error: "เวลาเริ่มหยุดต้องไม่ก่อนวันที่สร้างคำร้อง" };
+    }
+    const now = new Date();
+    let endedAt: Date | null = null;
+    if (input.endedAt) {
+      endedAt = new Date(input.endedAt);
+      if (Number.isNaN(endedAt.getTime())) return { ok: false, error: "เวลาสิ้นสุดไม่ถูกต้อง" };
+      if (endedAt.getTime() > now.getTime()) return { ok: false, error: "เวลาสิ้นสุดต้องไม่อยู่ในอนาคต" };
+      if (endedAt.getTime() <= startedAt.getTime()) return { ok: false, error: "เวลาสิ้นสุดต้องอยู่หลังเวลาเริ่ม" };
+    }
+    if (startedAt.getTime() > now.getTime()) return { ok: false, error: "เวลาเริ่มหยุดต้องไม่อยู่ในอนาคต" };
+    await prisma.$transaction(async (tx) => {
+      await assertNoOverlap(tx, pause.requestId, startedAt, endedAt, pauseId);
+      await tx.designRequestPause.update({ where: { id: pauseId }, data: { startedAt, endedAt, note } });
+    });
+    await logAudit({ entity: "design_request", entityId: pause.requestId, entityRef: pause.request.requestNo, action: "update", summary: `แก้ไขช่วงหยุดย้อนหลัง #${pauseId}: ${note}`, byEmail: op.email });
+    revalidateDesign(pause.requestId);
+    return { ok: true };
+  } catch (e) { return { ok: false, error: (e as Error).message }; }
+}
+
+/** แก้ไขวันที่ยืนยันส่งงานย้อนหลัง — ห้ามแก้ถ้างวด G1 (เดือน/ปีของค่าเดิม) ถูกล็อกรายงานแล้ว */
+export async function updateCommittedDueDate(id: number, committedDueDate: string): Promise<ActionResult> {
+  try {
+    const op = await requireCap("design:write");
+    const req = await prisma.designRequest.findUnique({ where: { id } });
+    if (!req || req.deletedAt) return { ok: false, error: "ไม่พบคำร้องนี้" };
+    if (req.status === "new") return { ok: false, error: "ยังไม่รับงาน ยังไม่มีวันส่งที่ยืนยันไว้ให้แก้" };
+    const next = new Date(committedDueDate);
+    if (Number.isNaN(next.getTime())) return { ok: false, error: "วันที่ไม่ถูกต้อง" };
+    await assertDesignPeriodUnlocked(req.committedDueDate);
+    await assertDesignPeriodUnlocked(next);
+    await prisma.designRequest.update({ where: { id }, data: { committedDueDate: next } });
+    await logAudit({ entity: "design_request", entityId: id, entityRef: req.requestNo, action: "update", summary: `แก้วันส่งงาน "${req.title}" → ${committedDueDate}`, byEmail: op.email });
+    revalidateDesign(id);
+    return { ok: true };
+  } catch (e) { return { ok: false, error: (e as Error).message }; }
+}
+
+/** แก้รายละเอียดงานทั่วไป (ไม่กระทบสถานะ/นาฬิกา) */
+export async function updateDesignRequestDetails(
+  id: number,
+  input: { title?: string; description?: string; workType?: string; sizeSpec?: string | null; quantity?: number | null; channel?: string | null }
+): Promise<ActionResult> {
+  try {
+    const op = await requireCap("design:write");
+    const req = await prisma.designRequest.findUnique({ where: { id } });
+    if (!req || req.deletedAt) return { ok: false, error: "ไม่พบคำร้องนี้" };
+    const title = input.title?.trim();
+    const description = input.description?.trim();
+    const workType = input.workType?.trim();
+    if (input.title !== undefined && !title) return { ok: false, error: "ต้องระบุชื่องาน" };
+    if (input.description !== undefined && !description) return { ok: false, error: "ต้องระบุรายละเอียดงาน" };
+    await prisma.designRequest.update({
+      where: { id },
+      data: {
+        ...(title !== undefined ? { title } : {}),
+        ...(description !== undefined ? { description } : {}),
+        ...(workType !== undefined ? { workType } : {}),
+        ...(input.sizeSpec !== undefined ? { sizeSpec: input.sizeSpec?.trim() || null } : {}),
+        ...(input.quantity !== undefined ? { quantity: input.quantity } : {}),
+        ...(input.channel !== undefined ? { channel: input.channel?.trim() || null } : {}),
+      },
+    });
+    await logAudit({ entity: "design_request", entityId: id, entityRef: req.requestNo, action: "update", summary: `แก้ไขรายละเอียดงาน "${req.title}"`, byEmail: op.email });
+    revalidateDesign(id);
+    return { ok: true };
+  } catch (e) { return { ok: false, error: (e as Error).message }; }
+}

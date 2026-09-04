@@ -32,6 +32,7 @@ export type Capability =
   | "alert:ack"
   | "kpi:write"
   | "kpi:admin"
+  | "design:write"
   | "access:write"
   | "access:approve:it"
   | "access:approve:hr"
@@ -96,6 +97,8 @@ export const CAPABILITIES: { key: Capability; label: string; category: Capabilit
   // และการปลดล็อกรอบที่ส่งรายงานไปแล้ว เป็นการแก้บันทึก ISO ที่ต้องตามรอยได้ว่าใครทำ
   { key: "kpi:write", label: "กรอกผล KPI รายงวด + บันทึกเหตุขัดข้องระบบ", category: "kb_alert" },
   { key: "kpi:admin", label: "ตั้งค่านิยาม/เป้าหมาย KPI · ล็อก-ปลดล็อกรอบรายงาน · วันหยุดองค์กร", category: "kb_alert", adminDefault: true },
+  // ไม่ตั้ง adminDefault — staff (โปรแกรมเมอร์/กราฟิก) ต้องจัดการงานสั่งทำของตัวเองได้เหมือน repair:write
+  { key: "design:write", label: "จัดการงานสั่งทำกราฟิก (รับงาน/อัปเดตสถานะ/หยุด-ต่อนาฬิกา)", category: "kb_alert" },
   { key: "access:write", label: "จัดการคำขอสิทธิ์ใช้งานระบบ (รับคำขอ/ออกลิงก์อนุมัติ)", category: "access" },
   // แยก :it กับ :hr โดยตั้งใจ — กระดาษ FM-IT-01/FM-IT-10 มีสองช่องตรวจสอบอิสระ ถ้ารวมเป็น cap
   // เดียวคน IT คนเดียวเซ็นได้ทั้งสองช่อง ซึ่งคือสิ่งที่ฟอร์มนี้มีไว้เพื่อป้องกันพอดี
