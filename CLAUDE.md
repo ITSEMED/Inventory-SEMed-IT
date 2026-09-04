@@ -1452,6 +1452,112 @@ hardcode "15 นาที" ตรงๆ (กันหลุด sync กันอ
 
 ---
 
+## Handoff 2569-09-04 — เริ่มโมดูล "งานสั่งทำ" HIS/CRM/กราฟิก: เฟส 1 (RequestStream) + เฟส 1b (Y1) เสร็จแล้ว
+
+> เขียนไว้ให้ session ใหม่ (เครื่องไหนก็ได้) อ่านแล้วรู้ทันทีว่ารอบนี้ทำอะไรไปแล้ว ไม่ต้องไล่ diff เอง
+> **ทุกอย่างด้านล่าง commit + push ขึ้น `main` แล้วจริง** (4 commit แยกทีละก้อน: `cb17cde2` `da11e7ab`
+> `728b5cb4` `2fd1c36a`) **migration ทั้ง 2 ตัว apply เข้า production แล้วจริง** · `npx tsc --noEmit`
+> สะอาดทุกรอบที่เช็ค · `npm test` 994/999 (baseline 5 fail เดิม ไม่เกี่ยวกับรอบนี้ + 6 เทสต์ใหม่ผ่านหมด)
+> แผนเต็ม (มีเหตุผลรายจุด + เฟสที่เหลือ) อยู่ที่ `C:\Users\IT\.claude\plans\kpi-it-peaceful-duckling.md`
+> (ฉบับที่ 2 — ผ่านรีวิว 2 ด้านจนแก้ BLOCKER 8 จุดก่อนเริ่มทำจริง)
+
+### จุดเริ่มต้น: เปิดช่องรับงาน HIS/CRM/กราฟิก + KPI อัตโนมัติของ 3 คนที่ไม่เคยมีข้อมูล
+
+โปรแกรมเมอร์ 2 คน (ณภัทร ดู HIS · ปรเมศวร์ ดู CRM) และกราฟิก 1 คน (วุฒินันท์) ไม่เคยมีช่องทางรับงาน
+เป็นระบบเลย — งานเข้ามาแบบพูดปากเปล่า คุยกับผู้ใช้ผ่าน `/grilling` หลายรอบจนได้ชุด KPI สุดท้าย: **P1**
+(โปรแกรมเมอร์ ตอบรับคำขอ/บั๊กภายใน SLA ≥90%) · **G1** (กราฟิก ส่งงานตรงกำหนดที่ยืนยันไว้ ≥90%) · **G3**
+(กราฟิก ปริมาณงานที่ผลิต) · **Y1** (ทั้งแผนก IT รวมกัน โครงการพัฒนาสำเร็จ ≥4/ปี — ของเดิมที่มีอยู่แล้ว
+เปลี่ยนจากกรอกมือเป็นอัตโนมัติ) — รายละเอียดนิยามที่ตกลงแล้ว ห้ามตีความใหม่ อยู่ในแผนเต็ม
+
+**รีวิวก่อนเริ่มทำเจอ BLOCKER 8 จุด** (2 ด้าน: ความถูกต้องของสูตร + ความครบถ้วนของการเชื่อมระบบ)
+ที่สำคัญที่สุด: `addBusinessMinutes` คลาดไป 1 วันทำการเมื่อ paused=0 (ต้องมี early-return) · SLA ตอบรับ
+30 นาทีตั้งไม่ได้เพราะค่ากลางเป็นหน่วยชั่วโมงขั้นต่ำ 1 · `design:write` จะไปไม่ถึงใครถ้าไม่ seed
+`role_permissions` เอง (เพราะ `grantedCapsFor` ใช้ default เฉพาะตอนตารางว่างเปล่า) · rate limit ของ
+`/report-issue` ใช้ร่วมกันทั้งตาราง (ส่งบั๊ก HIS 5 ใบบล็อกไม่ให้แจ้งซ่อม IT ด่วนได้เลย) · `avgRating`/
+`getAlertPulse()` จะปนข้อมูล stream อื่นเข้า "ความพึงพอใจ IT"/จุดแดงกระดิ่ง ถ้าไม่กรอง — **จุดพวกนี้
+ยังไม่ได้แก้** เพราะอยู่ในเฟส 2 (ยังไม่ได้ทำ ดูหัวข้อ "ค้างอยู่" ท้ายนี้)
+
+### เฟส 1 — RequestStream infra + อุดรูรั่ว M2 + ซ่อม backup (`cb17cde2` schema, `da11e7ab` โค้ด,
+### `728b5cb4` settings UI) — **เสร็จสมบูรณ์**
+
+- **ตาราง `RequestStream` ใหม่** (`prisma/schema.prisma` + migration `20260904090000_request_streams`)
+  — ประเภทคำร้อง แอดมินเพิ่มเองได้ ไม่ใช่ enum ในโค้ด seed ด้วย id ตายตัว `1=it_support` (ระบบ ลบไม่ได้)
+  `2=his` `3=crm` (ยังปิดใช้งานอยู่ — เปิดตอนเฟส 2) แต่ละ stream ตั้ง SLA เองได้เป็น**นาที** (ไม่ใช่ชั่วโมง
+  เหมือนค่ากลาง) ผ่าน `slaResolveMinutes`/`slaRespondMinutes` (JSON) — null = สืบทอดค่ากลาง
+- **`RepairRequest.streamId`** NOT NULL DEFAULT 1 — backfill ผ่าน DDL DEFAULT เท่านั้น **ไม่ใช่ UPDATE**
+  (กันไม่ให้ `updated_at` เด้ง ซึ่งเป็นตัวแปรที่ `handedOffAt`/นาฬิกา SLA ของ M2 คำนวณสดจากมัน — ยืนยัน
+  ด้วย SQL หลัง migrate ว่า `max(updated_at)` ไม่ใช่เวลาที่รัน migration จริง)
+- **`KpiMetric.streamCodes text[]`** + กลไก `AutoSource.scope:"stream"` ใหม่ใน `kpi/definitions.ts` —
+  แหล่งสูตรที่ประกาศ `scope:"stream"` (ตอนนี้มีแค่ `ticket_sla_closed`/M2) **บังคับ** ให้ `streamCodes`
+  ไม่ว่าง ไม่งั้น `computePeriod` คืน `unavailable` ทันที **แทนการนับทุก stream ปนกัน** — นี่คือจุดที่ปิด
+  รูรั่วจริง: ก่อนหน้านี้ M2 (`kpi/compute.ts` `computeTicketSla`) ไม่กรอง stream เลย ถ้าเปิด HIS/CRM
+  โดยไม่มีเช็คนี้ ตัวเลขที่ส่ง QMR ไปแล้วจะเพี้ยนเงียบๆ ทันทีที่มีคำร้อง HIS/CRM ใบแรกเข้ามา
+  - **verify แล้วด้วย golden-number diff**: `scripts/capture-m2-golden.ts` เก็บตัวเลข M2 ปี 2569
+    ก่อน/หลัง migrate — เหมือนเดิมทุกตัว (ก.ย. 2569 = pass/100% ทั้งก่อนและหลัง)
+  - unit test ใหม่ 4 ตัวใน `kpi/compute.test.ts` คุมเรื่องนี้โดยเฉพาะ (กรองข้าม stream ได้จริง, ค่า
+    เริ่มต้น `streamCodes:[]` เข้ากันได้ย้อนหลังสำหรับ source ที่ไม่ใช่ scope:"stream", ว่าง = unavailable,
+    ทุก `AutoSourceKey` ลงทะเบียนครบทั้ง `AUTO_SOURCES`/`AUTO_CALCULATORS`)
+- **`src/lib/stream-config.ts`** (ใหม่) — `mergeStreamSla()` pure function (null=สืบทอด, แปลง ชม.→นาที)
+  ยังไม่ได้เอาไปใช้จริงใน `row-mapper.ts`/กระดาน (ตั้งใจเลื่อนไปเฟส 2 เพราะยังไม่มี stream ไหน active
+  จริง ทำตอนนี้จะเป็นโค้ดที่ทดสอบผลจริงไม่ได้)
+- **`src/lib/actions/request-streams.ts`** (ใหม่) — CRUD ประเภทคำร้อง กัน `masterdata:write` ทุก export
+  + `logAudit` ทุก mutation · `code` แก้ไม่ได้หลังสร้าง (ผูกกับ `KpiMetric.streamCodes` ตรงๆ)
+- **หน้า `/settings/request-streams`** (ใหม่) — สร้าง/แก้ไข/ปิดใช้งาน stream ลงทะเบียนในเมนู `/settings`
+  (หมวด "Ticket และบริการ IT") แล้ว — `nav-coverage.test.ts` ผ่านทั้ง 2 เทสต์
+- **`src/lib/backup.ts` ซ่อมช่องโหว่เดิม** — เพิ่ม 11 ตารางที่ไม่เคยอยู่ใน backup เลยตั้งแต่สร้างโมดูล KPI
+  ครั้งก่อน (`requestStreams` + ทั้งโมดูล KPI 8 ตาราง + `systemIncidents`/`orgHolidays`) — ก่อนหน้านี้
+  กู้คืนข้อมูลวันไหนก็ตาม ตัวเลข KPI ที่กรอกมาทั้งหมดจะหายเงียบๆ ไม่ใช่บั๊กของรอบนี้ แต่เจอระหว่างตรวจ
+
+### เฟส 1b — Y1 คำนวณอัตโนมัติจาก BudgetProject (`2fd1c36a`) — **เสร็จสมบูรณ์**
+
+- **`BudgetProject.completedAt`** ใหม่ — ตั้ง/เคลียร์เฉพาะตอน `status` **เปลี่ยนเข้า/ออก** `done` เท่านั้น
+  (ไม่ใช่ทุกครั้งที่บันทึกฟอร์มขณะสถานะยังเป็น `done` อยู่ — บทเรียนเดียวกับ `closedAt` ใน
+  `updateRequestStatus` เรื่อง reopen ต้องเคลียร์ค่าเสมอ) backfill ตอน migrate เป็นค่าประมาณจาก
+  `updated_at` ของแถวที่ `status='done'` อยู่แล้วตอนนั้น (มีคอมเมนต์กำกับไว้ใน schema)
+- **`ProjectInput.picEmail`** เพิ่มเข้าฟอร์ม `/budget/projects` แล้ว — คอลัมน์นี้มีอยู่ใน DB มานานแต่ไม่เคย
+  ตั้งจากหน้าจอได้เลยตั้งแต่แรก (บั๊กเดิมที่เจอตอนต่องานนี้ ไม่เกี่ยวกับ RequestStream โดยตรง)
+- **auto source ใหม่ `project_completed_count`** — นับโครงการที่ `completedAt` ตกในปีปฏิทินนั้น เฉพาะ
+  แผนกที่ตั้งไว้ผ่าน `AppSetting` ใหม่ `kpi_project_department_ids` (comma-separated department id)
+  **ไม่ตั้งค่า = `unavailable` เสมอ ห้ามเดา** (ระบบมีทั้งแผนก "สารสนเทศ" 10xx และ "เทคโนโลยีสารสนเทศ" 50xx
+  ชื่อคล้ายกัน ผู้ใช้ยังไม่ตัดสินใจว่าเลือกอันไหน) — ตั้งค่าได้ที่การ์ดใหม่ในหน้า `/kpi/settings`
+  (`y1-department-picker.tsx`, checkbox หลายแผนกได้)
+- migration `20260904100000_y1_project_auto_source` — `UPDATE kpi_metrics SET auto_source_key=...`
+  ตามที่ผู้ใช้ยืนยันให้คำนวณย้อนหลังทั้งปี 2569 — **apply เข้า production แล้วจริง** verify แล้วว่า Y1
+  ขึ้น "คำนวณไม่ได้" ตามที่ออกแบบไว้ (ยังไม่มีใครเลือกแผนก IT ที่หน้าตั้งค่า)
+- `saveKpiEntry` (`actions/kpi.ts`) เพิ่ม guard: metric ที่มี `autoSourceKey` แล้ว **reject การกรอกมือทับ**
+  (เดิมกดบันทึกได้เฉยๆ ขึ้น "สำเร็จ" แต่ตัวเลขที่เห็นจริงไม่เปลี่ยนตามเพราะ `computePeriod` ให้ auto
+  source ชนะเสมอสำหรับงวดที่ไม่ได้ล็อก — สร้างความสับสนโดยไม่จำเป็น)
+- ตรวจแล้วว่า `pending.ts`/`completeness.ts` **ไม่ต้องแก้เพิ่ม** — ทั้งคู่กรอง `autoSourceKey:null` ที่ระดับ
+  query อยู่แล้ว ตัด Y1 ออกจากการเตือนต้นเดือน/รายงานความครบถ้วน ISO ให้อัตโนมัติทันทีที่ auto source ติด
+
+### ⚠️ ค้างอยู่ — เฟสที่ยังไม่ได้ทำ (ตามแผนเต็ม)
+
+- **เฟส 2 (รับงาน HIS/CRM + แยกกระดาน)** — ยังไม่แตะเลย: ฟอร์มสาธารณะยังไม่มีตัวเลือก stream, rate
+  limit ยังนับรวมทุก stream (ต้องเพิ่ม `streamId` เข้า `where` ก่อนเปิด his/crm ใช้งานจริง ไม่งั้นส่งบั๊ก
+  HIS รัวๆ จะบล็อกไม่ให้แจ้งซ่อม IT ด่วนได้), `avgRating`/`getAlertPulse()`/`dashboard` การ์ด "แจ้งซ่อม
+  ทั้งหมด" ยังไม่กรอง stream, `convertRequestToTicket`/`convertRequestAndIssueParts`/
+  `escalateRequestToIncident` ยังไม่กันสำหรับ stream ที่ไม่ใช่ IT — **ห้ามเปิด `active=true` ให้ his/crm
+  ใน `/settings/request-streams` จนกว่าจะทำเฟส 2 ให้ครบ** ไม่งั้นข้อมูลจะปนกันทั่วระบบ (รายการเต็มอยู่ใน
+  แผนหัวข้อ "เฟส 2")
+- **เฟส 2b (สูตร P1)** — ยังไม่ทำ (ต้องรอเฟส 2 มีข้อมูลจริงก่อน)
+- **เฟส 3/3b (โมดูลกราฟิก + กลไกหยุดนาฬิกา + สูตร G1/G3)** — ยังไม่ทำเลย ตารางใหม่ (`DesignRequest`/
+  `DesignRequestPause`) ยังไม่ได้สร้าง
+- **เฟส 4 (รายงานแยกรายคน)** — ยังไม่ทำ
+- ยังไม่ได้ทดสอบอะไรบนเบราว์เซอร์จริงเลยสักจุดในรอบนี้ (ทำตอนไม่มี dev session ว่างให้ทดสอบ) — โดยเฉพาะ
+  หน้า `/settings/request-streams` และการ์ดเลือกแผนกใน `/kpi/settings` ควรเปิดดูจริงก่อนถือว่าใช้งานได้
+
+**ไฟล์ที่แก้/เพิ่มรอบนี้ทั้งหมด**: `prisma/schema.prisma`,
+`prisma/migrations/{20260904090000_request_streams,20260904100000_y1_project_auto_source}/`,
+`src/lib/stream-config.ts` (ใหม่), `src/lib/actions/request-streams.ts` (ใหม่),
+`src/app/(main)/settings/request-streams/{page,request-stream-manager}.tsx` (ใหม่),
+`src/components/settings/settings-client.tsx`, `src/lib/backup.ts`,
+`src/lib/kpi/{compute,compute.test,definitions,load}.ts`, `src/lib/actions/{budget,kpi}.ts`,
+`src/app/(main)/budget/projects/{page,projects-client}.tsx`,
+`src/app/(main)/kpi/settings/{page,y1-department-picker}.tsx` (ไฟล์หลังใหม่),
+`scripts/capture-m2-golden.ts` (ใหม่ — เก็บ gitignore ไว้แล้ว `scripts/kpi-golden-*.json`)
+
+---
+
 ## Tech Stack
 
 | Layer | Tool | หมายเหตุ |
