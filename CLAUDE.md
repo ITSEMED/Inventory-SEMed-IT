@@ -1659,8 +1659,49 @@ minutes>>`) ไม่ใช่ค่ากลางชั่วโมงขอ�
 `KPI_ROLE_LABEL`/`KPI_ROLE_ORDER`/`kpiRoleLabel()` ใหม่ใน `definitions.ts` — หัวข้อกลุ่มโผล่เฉพาะตอนมี
 มากกว่า 1 กลุ่มจริง (role ที่ยังไม่มีตัวชี้วัดเลย เช่น `graphic` ตอนนี้ ไม่แสดงกลุ่มว่างเปล่า) ไฟล์ที่แก้เพิ่ม:
 `src/app/(main)/kpi/page.tsx`, `src/app/(main)/kpi/settings/{page,kpi-settings-view}.tsx` — `npx tsc
---noEmit` สะอาด, `npm test` 1000/1005 (baseline เดิม ไม่เพิ่ม) **ยังไม่ได้ทดสอบบนเบราว์เซอร์จริง**
-(dev-server lock ของ repo ถูกถือโดย session คู่ขนานอื่นตลอดรอบนี้ — ดู "ค้างอยู่" ด้านล่าง)
+--noEmit` สะอาด, `npm test` 1000/1005 (baseline เดิม ไม่เพิ่ม)
+
+**✅ อัปเดต 2569-09-04 (ต่อ 4) — ทดสอบบนเบราว์เซอร์จริงครบแล้ว + แก้บั๊ก location/problemTypes บังคับ
+กรอกแม้ HIS/CRM + เพิ่ม UI จำกัดฟิลด์ต่อ stream** — ผู้ใช้ล็อกอินเองผ่าน `npx playwright open
+--save-storage=.auth/state.json` (ไฟล์หลุดไปสร้างที่ `C:\Users\IT\.auth\state.json` แทนที่ `.auth/` ใน
+repo เพราะรันจากโฟลเดอร์ผิด — ก็อปมาวางที่ถูกที่แล้วใช้งานได้) ยืนยันด้วยภาพจริงว่า `/kpi`, `/kpi/settings`
+จัดกลุ่ม role ถูกต้อง, บอร์ด `/repairs/requests` ไม่มี stream chip โผล่มา (ถูกต้อง มีแค่ it_support ที่มี
+ข้อมูล), `/settings/request-streams` โชว์ 3 stream ครบ **เจอ 1 จุดที่ไม่เกี่ยวกับรอบนี้**: hydration
+warning (`<div>` ซ้อนใน `<p>`) จาก `RepairComments`/`Badge` ที่หน้า `/repairs/requests/[id]` — บั๊กเดิม
+ไม่ได้แตะไฟล์นั้นเลย ยังไม่แก้ (บันทึกไว้เผื่อทำต่อ)
+
+ระหว่างทดสอบ ผู้ใช้ทักจุดจริงจากหน้าคำร้อง 2 เรื่อง:
+
+1. **HIS/CRM ไม่ควรมีช่อง "สถานที่"/"ประเภทปัญหา" (Hardware/Software/Network)** — เป็นงานซอฟต์แวร์
+   ออนไลน์ ไม่ผูกกับสถานที่จริง ผู้ใช้ยืนยันให้เก็บแค่ ชื่อ/แผนก/รายละเอียด + **คงช่อง "ความเร่งด่วน" ไว้**
+   (P1 อ่านค่านี้คำนวณ SLA) และ **คง "วันที่เริ่มมีปัญหา" ไว้แบบไม่บังคับ**
+   - เพิ่ม UI ที่ `/settings/ticket-form` ให้เลือกได้ว่าฟิลด์ไหน "ใช้กับประเภทคำร้อง" ไหน (ใช้คอลัมน์
+     `TicketField.streamCode` ที่มีอยู่แล้วตั้งแต่เฟส 1 แต่ไม่เคยมี UI มาก่อน) — `actions/ticket-fields.ts`
+     รับ/บันทึก `streamCode` แล้ว, หน้ารายการโชว์ป้าย "เฉพาะ <ชื่อ stream>" ต่อท้ายแถว
+   - ตั้ง `streamCode="it_support"` ให้ฟิลด์ `location` (id=6) และ `problemTypes` (id=5) ตรงในฐานข้อมูล
+     จริงแล้ว (ผ่านสคริปต์ครั้งเดียว ไม่ใช่ migration — เป็นการตั้งค่าข้อมูล ไม่ใช่เปลี่ยนโครงสร้าง) ยืนยันด้วย
+     query ตรงว่า his/crm เห็นฟิลด์แค่ `reporterName/department/description/incidentDate/priority` จริง
+   - **⚠️ พบ+แก้บั๊กสำคัญระหว่างทาง**: `api/report-issue/route.ts` เดิมมี hardcode required-check
+     `location`/`problemTypes` แบบ**ไม่สนใจ stream เลย** (มาจากโค้ดเฟส 2 เดิมที่เขียนคอมเมนต์ไว้ว่า
+     "5 ฟิลด์หลักคงพฤติกรรมเดิมของ it_support" แต่ดันเขียนไว้แบบ apply ทุก stream) ถ้าไม่แก้ ต่อให้ซ่อนฟิลด์
+     ในฟอร์มแล้ว server ก็จะ reject คำร้อง HIS/CRM ด้วย "กรุณาระบุสถานที่ใช้งาน" อยู่ดี — ย้าย 2 เช็คนี้ไปอยู่
+     ใน `CORE_CHECK` แบบ dynamic (กรองตาม `TicketField` ที่ scope ตาม stream จริง) เหมือนฟิลด์อื่น + แก้
+     `data` object ให้ `location`/`problemTypes` default เป็น `""`/`[]` แทนการ `!`-assert (คอลัมน์ DB ยัง
+     `NOT NULL` อยู่ ไม่ได้ migrate ให้ nullable เพราะ it_support ยังใช้จริง — ค่าว่างคือค่าที่ถูกต้องตาม
+     ชนิดข้อมูลสำหรับ stream ที่ไม่เก็บสถานที่)
+2. **เช็คว่า SLA ที่ `/settings/ticket-system` ซ้ำกับ `/settings/request-streams` ไหม** — ตรวจแล้ว
+   **ไม่ซ้ำ** เป็นค่ากลาง (ticket-system, หน่วยชั่วโมง) + ค่าตั้งทับต่อ stream (request-streams, หน่วยนาที,
+   เว้นว่าง = สืบทอดค่ากลาง) ตามที่ออกแบบไว้ตั้งแต่เฟส 1 (`mergeStreamSla()`) หน้า request-streams มีข้อความ
+   อธิบายกลไกนี้ชัดอยู่แล้ว (บรรทัด "เว้นว่างช่องไหน = สืบทอดค่ากลางจากหน้านั้นโดยอัตโนมัติ") — ไม่ต้องแก้อะไร
+
+**⚠️ เหตุการณ์ระหว่างทดสอบ (แก้แล้ว)**: พบว่า stream `his` มี `active=true` อยู่จริงบน production
+ระหว่างตรวจสอบ (ไม่ใช่คนเขียนโค้ดเปิดเอง — คาดว่าผู้ใช้กดติ๊กพลาดตอนสำรวจหน้า `/settings/request-streams`)
+สอบถามผู้ใช้แล้วสั่งให้ปิดกลับ — ตั้ง `active=false` คืนแล้ว ยืนยันด้วยภาพจริงว่า stream picker หายไปจาก
+`/report-issue` ตามที่ควรเป็น **HIS/CRM ทั้งคู่ปิดอยู่จนถึงตอนนี้** เหมือนเดิม
+
+**ไฟล์ที่แก้รอบนี้**: `src/app/api/report-issue/route.ts`, `src/lib/actions/ticket-fields.ts`,
+`src/app/(main)/settings/ticket-form/{page,ticket-form-client}.tsx` — `npx tsc --noEmit` สะอาด,
+`npm test` 1000/1005 (baseline เดิม)
 
 ---
 

@@ -19,11 +19,12 @@ import { setAppSettings } from "@/lib/actions/app-settings";
 import { lockedTicketFieldOptions } from "@/lib/ticket-config";
 import type { TicketFieldType } from "@prisma/client";
 
-type Row = { id: number; key: string; label: string; type: TicketFieldType; placeholder: string | null; options: string[]; source: string | null; mapsTo: string | null; required: boolean; active: boolean; system: boolean };
+type Row = { id: number; key: string; label: string; type: TicketFieldType; placeholder: string | null; options: string[]; source: string | null; mapsTo: string | null; required: boolean; active: boolean; system: boolean; streamCode: string | null };
+type StreamOption = { code: string; name: string };
 
 const TYPE_LABEL: Record<TicketFieldType, string> = { text: "ข้อความสั้น", textarea: "ข้อความยาว", tel: "เบอร์โทร", select: "ดรอปดาวน์", checkbox: "เลือกหลายข้อ", radio: "เลือกข้อเดียว", date: "วันที่" };
 
-export function TicketFormClient({ publicUrl, fields, texts }: { publicUrl: string; fields: Row[]; texts: Record<string, string> }) {
+export function TicketFormClient({ publicUrl, fields, texts, streams }: { publicUrl: string; fields: Row[]; texts: Record<string, string>; streams: StreamOption[] }) {
   const router = useRouter();
   const [rows, setRows] = useState<Row[]>(fields);
   const [edit, setEdit] = useState<Row | "new" | null>(null);
@@ -90,6 +91,7 @@ export function TicketFormClient({ publicUrl, fields, texts }: { publicUrl: stri
                   {r.source === "department" && " · จากตารางแผนก"}
                   {r.source === "site" && " · จากตารางสถานที่"}
                   {r.options.length > 0 && !r.source && ` · ตัวเลือก: ${r.options.join(", ")}`}
+                  {r.streamCode && ` · เฉพาะ ${streams.find((s) => s.code === r.streamCode)?.name ?? r.streamCode}`}
                 </p>
               </div>
               <button type="button" aria-label={r.active ? "ปิดใช้งาน" : "เปิดใช้งาน"} title={r.active ? "ปิดใช้งาน" : "เปิดใช้งาน"} onClick={() => toggleActive(r)} className="rounded-lg p-1.5 text-muted-foreground hover:bg-foreground/5 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">{r.active ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}</button>
@@ -100,7 +102,7 @@ export function TicketFormClient({ publicUrl, fields, texts }: { publicUrl: stri
         </ul>
       </Card>
 
-      {edit && <FieldDialog row={edit === "new" ? null : edit} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); refresh(); }} />}
+      {edit && <FieldDialog row={edit === "new" ? null : edit} streams={streams} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); refresh(); }} />}
 
       <Dialog open={!!confirmDel} onOpenChange={(v) => !v && setConfirmDel(null)}>
         <DialogContent className="max-w-sm">
@@ -159,12 +161,13 @@ function TextsCard({ texts }: { texts: Record<string, string> }) {
   );
 }
 
-function FieldDialog({ row, onClose, onSaved }: { row: Row | null; onClose: () => void; onSaved: () => void }) {
+function FieldDialog({ row, streams, onClose, onSaved }: { row: Row | null; streams: StreamOption[]; onClose: () => void; onSaved: () => void }) {
   const [label, setLabel] = useState(row?.label ?? "");
   const [type, setType] = useState<TicketFieldType>(row?.type ?? "text");
   const [placeholder, setPlaceholder] = useState(row?.placeholder ?? "");
   const [optionsText, setOptionsText] = useState((row?.options ?? []).join("\n"));
   const [required, setRequired] = useState(row?.required ?? false);
+  const [streamCode, setStreamCode] = useState(row?.streamCode ?? "");
   const [saving, setSaving] = useState(false);
   const isSystem = !!row?.system;
   const sourceDriven = row?.source === "department" || row?.source === "site";
@@ -174,7 +177,7 @@ function FieldDialog({ row, onClose, onSaved }: { row: Row | null; onClose: () =
   const choice = type === "select" || type === "checkbox" || type === "radio";
   const { confirm, dialog: confirmDialog } = useConfirm();
   const isDirty = label !== (row?.label ?? "") || type !== (row?.type ?? "text") || placeholder !== (row?.placeholder ?? "")
-    || optionsText !== (row?.options ?? []).join("\n") || required !== (row?.required ?? false);
+    || optionsText !== (row?.options ?? []).join("\n") || required !== (row?.required ?? false) || streamCode !== (row?.streamCode ?? "");
   const guardClose = useUnsavedChangesGuard(isDirty, confirm);
 
   async function submit(e: React.FormEvent) {
@@ -184,6 +187,7 @@ function FieldDialog({ row, onClose, onSaved }: { row: Row | null; onClose: () =
     const res = await upsertTicketField({
       id: row?.id, label: label.trim(), type, placeholder: placeholder.trim() || null, required,
       options: choice ? optionsText.split("\n").map((s) => s.trim()).filter(Boolean) : [],
+      streamCode: streamCode || null,
     });
     setSaving(false);
     if (res.ok) { toast.success(row ? "บันทึกแล้ว" : "เพิ่มหัวข้อแล้ว"); onSaved(); } else toast.error(res.error ?? "บันทึกไม่สำเร็จ");
@@ -220,6 +224,14 @@ function FieldDialog({ row, onClose, onSaved }: { row: Row | null; onClose: () =
           <label className="flex cursor-pointer items-center gap-2 text-sm text-foreground">
             <input type="checkbox" checked={required} onChange={(e) => setRequired(e.target.checked)} className="h-4 w-4 accent-primary" /> บังคับกรอก
           </label>
+          {/* จำกัดให้โผล่เฉพาะ stream นี้ — เช่น "สถานที่"/"ประเภทปัญหา" ใช้เฉพาะ IT support เพราะ HIS/CRM
+              เป็นงานซอฟต์แวร์ออนไลน์ ไม่มีสถานที่จริงให้ระบุ (ผู้ใช้ยืนยัน 2569-09-04) เว้นว่าง = โผล่ทุก stream */}
+          <Field label="ใช้กับประเภทคำร้อง" hint="เว้นว่าง = โผล่ในทุกประเภทคำร้อง (ค่าเริ่มต้น)">
+            <Select value={streamCode} onChange={(e) => setStreamCode(e.target.value)}>
+              <option value="">ทุกประเภทคำร้อง</option>
+              {streams.map((s) => <option key={s.code} value={s.code}>{s.name}</option>)}
+            </Select>
+          </Field>
         </div>
         <DialogFooter>
           <Button type="button" variant="ghost" onClick={() => guardClose(false, (o) => !o && onClose())} disabled={saving}>ยกเลิก</Button>

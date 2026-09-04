@@ -99,13 +99,13 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Server-side validation — ข้อบังคับพื้นฐาน (ทุก stream) + เพิ่มตามฟิลด์ที่ตั้งไว้จริงของ stream นี้
-    // (TicketField.required ที่ streamCode=null หรือของ stream นี้โดยตรง) กันฟอร์มถูกยิงตรงข้าม client
+    // Server-side validation — ข้อบังคับพื้นฐานที่ทุก stream ใช้ร่วมกันจริง (reporterName/description/
+    // priority เป็นฟิลด์ streamCode=null เสมอ ทุก stream เห็นเหมือนกันหมด) ส่วน location/problemTypes
+    // **ไม่ใช่ข้อบังคับสากลอีกต่อไป** — HIS/CRM ไม่มีสถานที่/ประเภท Hardware ให้เลือก (งานซอฟต์แวร์ออนไลน์
+    // ไม่ผูกกับสถานที่จริง) ต้องเช็คผ่านตาราง TicketField ที่กรองตาม stream ด้านล่างแทน ไม่ใช่ hardcode ที่นี่
     const errors: string[] = [];
     if (!body.reporterName || !body.reporterName.trim()) errors.push("กรุณากรอกชื่อ-นามสกุล");
-    if (!body.problemTypes || body.problemTypes.length === 0) errors.push("กรุณาเลือกประเภทปัญหาอย่างน้อย 1 รายการ");
     if (!body.description || !body.description.trim()) errors.push("กรุณากรอกรายละเอียดปัญหา");
-    if (!body.location || !body.location.trim()) errors.push("กรุณาระบุสถานที่ใช้งาน");
     if (!body.priority || !VALID_PRIORITIES.includes(body.priority as (typeof VALID_PRIORITIES)[number])) {
       errors.push("กรุณาเลือกความเร่งด่วน");
     }
@@ -118,9 +118,11 @@ export async function POST(request: NextRequest) {
       incidentDate: (b) => !b.incidentDate,
       reporterSurname: (b) => !b.reporterSurname?.trim(),
       reporterPhone: (b) => !b.reporterPhone?.trim(),
+      location: (b) => !b.location?.trim(),
+      problemTypes: (b) => !b.problemTypes || b.problemTypes.length === 0,
     };
     for (const f of streamFields) {
-      if (!f.mapsTo || !CORE_CHECK[f.mapsTo]) continue; // 5 ฟิลด์หลักเช็คไปแล้วด้านบน คงพฤติกรรมเดิมของ it_support เป๊ะ
+      if (!f.mapsTo || !CORE_CHECK[f.mapsTo]) continue; // reporterName/description/priority เช็คไปแล้วด้านบน (สากลทุก stream)
       if (CORE_CHECK[f.mapsTo](body)) errors.push(`กรุณากรอก${f.label}`);
     }
 
@@ -137,10 +139,13 @@ export async function POST(request: NextRequest) {
       reporterName: body.reporterName!.trim(),
       reporterSurname: body.reporterSurname?.trim() || null,
       reporterPhone: body.reporterPhone?.trim() || null,
-      problemTypes: body.problemTypes!,
+      // location/problemTypes ไม่บังคับกรอกอีกต่อไปสำหรับ stream ที่ไม่ได้ตั้งเป็น required (เช่น HIS/CRM
+      // ไม่มีสถานที่จริงให้ระบุ — งานซอฟต์แวร์ออนไลน์) แต่คอลัมน์ในฐานข้อมูลยัง NOT NULL อยู่ (ไม่ได้ migrate
+      // ให้ nullable เพราะ it_support ยังใช้อยู่จริง) ค่าว่าง "" / [] จึงเป็นค่าที่ถูกต้องตามชนิดข้อมูลเสมอ
+      problemTypes: body.problemTypes ?? [],
       description: body.description!.trim(),
       incidentDate: parseDateInput(body.incidentDate),
-      location: body.location!.trim(),
+      location: (body.location ?? "").trim(),
       priority: body.priority as (typeof VALID_PRIORITIES)[number],
       extraData: body.extraData && typeof body.extraData === "object" ? (body.extraData as Prisma.InputJsonValue) : undefined,
       attachments,

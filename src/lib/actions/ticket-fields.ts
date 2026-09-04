@@ -21,6 +21,8 @@ type FieldInput = {
   options?: string[];
   required?: boolean;
   active?: boolean;
+  /** จำกัดให้โผล่เฉพาะ stream นี้ (RequestStream.code) — null/ไม่ส่งมา = โผล่ทุก stream */
+  streamCode?: string | null;
 };
 
 /** เพิ่ม/แก้ไขฟิลด์ — ฟิลด์ระบบ (system) แก้ได้แค่ label/placeholder/options/required/active */
@@ -47,6 +49,7 @@ export async function upsertTicketField(input: FieldInput): Promise<ActionResult
           placeholder: input.placeholder?.trim() || null,
           required: input.required ?? existing.required,
           active: input.active ?? existing.active,
+          streamCode: input.streamCode?.trim() || null,
           ...(existing.system ? {} : { type: input.type }),
           ...(existing.source ? {} : { options: locked ?? (choice ? options : []) }),
         },
@@ -63,6 +66,7 @@ export async function upsertTicketField(input: FieldInput): Promise<ActionResult
       data: {
         key, label: input.label.trim(), type: input.type, placeholder: input.placeholder?.trim() || null,
         options: choice ? options : [], source: null, mapsTo: null, required: input.required ?? false, active: input.active ?? true, system: false,
+        streamCode: input.streamCode?.trim() || null,
         sortOrder: (maxOrder._max.sortOrder ?? 0) + 1,
       },
     });
