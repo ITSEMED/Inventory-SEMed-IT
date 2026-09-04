@@ -2102,6 +2102,131 @@ IT Support เหลือ **4 ข้อ** (M2/M3/M4/Q1 — ตัด M1 ออ�
 
 ---
 
+## Handoff 2569-09-05 — Audit + อุดช่องโหว่โมดูลโครงการงบประมาณ (`/budget/projects`) — เฟส 1-2 เสร็จ เฟส 3 ค้าง
+
+> ผู้ใช้ถามว่าโมดูลโครงการ "ครบหรือยัง" — audit ด้วย 3 agent พร้อมกัน (data model / หน้าจอ /
+> จุดเชื่อมระบบ) พบว่าฟีเจอร์ครบดี (แผนรายสัปดาห์ 48 ช่อง, sign-off 4 ขั้น, คำขอแก้ไข, Gantt,
+> นำเข้า Excel) **แต่การเชื่อมเข้าระบบกลางขาดไป 6/11 จุด** (RepairRequest ได้ 10/11, DesignRequest
+> 8/11) และมีช่องโหว่ที่ทำให้ข้อมูลหายถาวรได้จริง — คุยแผนผ่าน `/grilling` เต็มรูปแบบก่อนเริ่ม
+> แผนเต็มอยู่ที่ `C:\Users\IT\.claude\plans\kpi-it-peaceful-duckling.md` (เขียนทับแผนเดิมเรื่อง
+> งานสั่งทำ HIS/CRM/กราฟิก ซึ่งจบไปแล้วทุกเฟส — อ่านหัวข้อ "ต่อ 1-11" ด้านบนสำหรับเรื่องนั้น)
+> **เฟส 1 commit `78dddc8b`, เฟส 2 (แค่ข้อ 6-7) commit `17cc45de`** ทั้งคู่ push ขึ้น `main` แล้ว —
+> `npx tsc --noEmit` สะอาด, `npm test` 1041/1046 (baseline 5 fail เดิม ไม่เพิ่ม) ทุกรอบที่เช็ค
+
+### การตัดสินใจที่ยืนยันกับผู้ใช้แล้ว (ห้ามตีความใหม่ถ้าทำต่อ)
+
+| # | ประเด็น | ข้อสรุป |
+|---|---|---|
+| 1 | ลำดับงาน | อุดรูข้อมูลหายก่อน (เฟส 1) แล้วค่อยไล่เก็บให้ครบทุกระดับ (เฟส 2-3) |
+| 2 | ล็อกหลังอนุมัติ | หัวโครงการล็อกเหมือนกิจกรรม — `budget:approve` เท่านั้นถึงแก้ได้ · **อนุมัติแล้วลบไม่ได้เลย** ต้องตีกลับเป็นร่างก่อน |
+| 3 | เกณฑ์นับ KPI Y1 | นับเฉพาะ `status=done` **และ** `docStatus=approved` · สถานะงานยังกดได้อิสระ (ไม่บล็อก) |
+| 4 | หมวดแจ้งเตือน | เอา 2 หมวด: **เลยกำหนดแต่ยังไม่เสร็จ** + **คำขอแก้ไขรออนุมัติ** (ไม่เอา "เงียบ N สัปดาห์"/"%Delay เกินเกณฑ์") |
+| 5 | ความสามารถใหม่ (เฟส 3) | เอาครบทั้ง 4: ไฟล์แนบ · โชว์ผู้ติ๊กผลงาน · ปิดโครงการ+บทเรียน · จัดลำดับ+Milestone+dependency |
+| 6 | Dependency | **เตือนอย่างเดียว ห้ามขยับวันอัตโนมัติ** — รักษากฎเดิม "แถบ Plan คำนวณสดจากวันที่ ห้ามขยับเอง" |
+| 7 | บังคับกรอกบทเรียน | บังคับเฉพาะโครงการที่ `status=done` ตอนจะกด `approved` (= ตัวที่จะถูกนับเป็น KPI) |
+
+### เฟส 1 — อุดรูข้อมูลหาย (เสร็จสมบูรณ์ — commit `78dddc8b`)
+
+Migration `20260905090000_budget_project_soft_delete` apply เข้า production แล้วจริง (เพิ่ม
+`budget_projects.deleted_at` — nullable ล้วน ไม่แตะ `updated_at`)
+
+1. **Backup/restore ไม่ครอบตารางลูก** (ความเสี่ยงสูงสุด พบว่า `src/lib/backup.ts` มีแค่
+   `budgetProjects` ตัวแม่ ไม่มี activities/weeks/issues/changeRequests เลยตั้งแต่สร้างโมดูล —
+   ยืนยันด้วยข้อมูลจริงว่ามี 4 กิจกรรม/20 ผลงานรายสัปดาห์/1 ปัญหาที่เคยหายได้) — เพิ่มครบทั้ง
+   `backup.ts` (`EXPECTED_BACKUP_TABLE_KEYS` + `collectAllTables()`) และ `prisma/restore-snapshot.ts`
+   (`INSERT_ORDER`/`MODELS`/`modelProp`) แล้ว
+2. **`deleteBudgetProject` เป็น soft delete แล้ว** (เดิม `prisma.delete` ตรงๆ ไม่มีถังขยะ) — เดินสาย
+   เข้าถังขยะเต็มรูปแบบ (`trash.ts` restoreItem/purgeItem, `trash-view.tsx`, `settings/trash/page.tsx`)
+   ตามแพทเทิร์นเดียวกับ `design_request` · **ทุก query ที่อ่านโครงการเติม `deletedAt: null` ครบ 16 จุด**
+   (list/detail/gantt/dashboard/import/expenses/expense-link/KPI load — ไล่ด้วย
+   `grep -rn "budgetProject\.\(findMany\|findUnique\|findFirst\|count\)"` ถ้าจะเพิ่ม query ใหม่)
+3. **หัวโครงการล็อกแล้ว** — `upsertBudgetProject`/`deleteBudgetProject` ใน `budget.ts` เช็ค
+   `isProjectLocked(docStatus)` (import จาก `budget-project-flow.ts`) ก่อนแก้/ลบ — อนุมัติแล้ว
+   ต้องมี `budget:approve` ถึงแก้ได้ ลบไม่ได้เลยไม่ว่าสิทธิ์ไหน (ต้องตีกลับเป็นร่างก่อน)
+4. **`deleteProjectIssue` โหลดแถวเช็คก่อนลบแล้ว** (เดิมไม่เช็คอะไรเลย ต่างจาก `upsertProjectIssue`
+   ที่มี regression test คุมอยู่) — เช็คว่าโครงการแม่ไม่ถูกลบไปแล้วด้วย
+5. **KPI Y1 นับเฉพาะ `done`+`approved`** — `compute.ts` `computeProjectCompletedCount()` เพิ่มเงื่อนไข
+   `docStatus==="approved"` · `ProjectInput` type เพิ่มฟิลด์ `docStatus` · ข้อความ KPI ใน DB จริง
+   ("ที่ผ่านการอนุมัติ") **อยู่ถูกต้องอยู่แล้วตั้งแต่แรก ไม่ต้องแก้** (บั๊กเดิมคือโค้ดไม่เคยบังคับใช้จริง
+   ตามที่ข้อความบอกไว้)
+
+เพิ่มเทสต์คุม 8 ตัวใน `budget-project-ownership.test.ts` (อ่านซอร์สแบบ regression guard เดิม) +
+`compute.test.ts` (Y1 fixture-based) — ยืนยันด้วยสคริปต์ตรงกับ production DB จริงว่า
+soft-delete/restore/purge และเกณฑ์ Y1 ทำงานถูกต้องทุกจุด (สคริปต์ throwaway ลบทิ้งหลังใช้แล้ว)
+
+### เฟส 2 — เชื่อมเข้าระบบกลาง (ทำแล้วแค่ข้อ 6-7 — commit `17cc45de`)
+
+6. **หมวดแจ้งเตือนใหม่ 2 หมวด** — `projectOverdue` (endDate ผ่านแล้วแต่ `status≠done`) และ
+   `projectChangeRequestPending` (`BudgetProjectChangeRequest.status="pending"`) ทั้งคู่
+   `redRule:"never"` (เหมือน `kpiPending` — งานระดับเดือน ไม่ใช่เหตุด่วนวันนี้) `surfaces:["today",
+   ...QUIET]` แก้ครบทุกจุดตามกติกาเดิม: `alerts/registry.ts` (+`registry.test.ts` เลข 25→27) ·
+   `alerts.ts` (query ต่อท้าย `Promise.all` เป็นตัวสุดท้ายเสมอ — positional destructuring) ·
+   `alerts-board.tsx` · `alerts/page.tsx` · **`today-board.tsx`/`today/page.tsx` ก็ต้องแก้ด้วย**
+   (หน้านี้ไม่ได้ generic จาก `categoriesFor("today")` แต่เป็นลิสต์คัดมือแยกต่างหาก — เจอจุดนี้ระหว่าง
+   ทำ ไม่ได้อยู่ในแผนเดิมที่เขียนไว้ตอน grilling) · `getAlertPulse()` (จุดแดงบนกระดิ่ง) **ไม่ต้องแก้**
+   เพราะ `redRule:"never"` ถูก exclude โดยอัตโนมัติอยู่แล้ว · digest cron **ไม่ต้องแก้** เพราะ
+   `categoriesFor("digest")`/`ALERT_CATEGORIES` generic อยู่แล้ว
+7. **ค้นหาโครงการเจอใน global search แล้ว** — `lookups.ts` (`searchAll`), `search-score.ts`
+   (`SearchHitType`), `global-search.tsx` (`TYPE_META`/`TYPE_ORDER`)
+
+### ⚠️ ค้างอยู่ — เฟส 2 ข้อ 8-9 + เฟส 3 ทั้งหมด (ยังไม่ได้เริ่ม)
+
+**เฟส 2 ที่เหลือ**:
+- **ข้อ 8 — กฎ `/health` ใหม่**: `src/lib/data-quality/rules/project-done-not-approved.ts`
+  (severity warning) เตือน `status=done` + `docStatus≠approved` → "เสร็จแล้วแต่เอกสารยังไม่เซ็น จึง
+  ยังไม่ถูกนับใน KPI Y1" ลงทะเบียนใน `data-quality/registry.ts` — ยังไม่มีไฟล์นี้เลย
+- **ข้อ 9 — จุดจุกจิก**: ลิงก์โมดูลใน `src/lib/report-hub.ts` (ตอนนี้ไม่มีเลยสักลิงก์) · ลิงก์ audit
+  log ใน `budget-subnav.tsx:40` กรองแค่ `entity=budget_project` (มองไม่เห็น event ของกิจกรรม/ผลงาน/
+  ปัญหา/คำขอแก้ไขซึ่งเป็นส่วนใหญ่ — ต้องเช็คก่อนว่า `/logs` รับหลาย entity พร้อมกันไหม) · แสดง
+  `project.note` บนหน้า detail (ดึงมาแล้วแต่ไม่เคยแสดงเลย) · เพิ่มปุ่มแก้ไขโครงการบนหน้า detail (ใช้
+  `ProjectDialog` เดิมซ้ำ — ตอนนี้แก้ได้แค่จากหน้ารายการ) · ลบ `listProjectActivities` ที่ไม่มีคนเรียก
+  (export ทิ้งไว้เฉยๆ ใน `budget-projects.ts`)
+
+**เฟส 3 — ความสามารถใหม่ทั้ง 4 อย่าง (ผู้ใช้ยืนยันเอาครบแล้ว แต่ยังไม่ได้เริ่มโค้ดเลย)**:
+ต้องมี **Migration 2** ใหม่ — `BudgetProjectAttachment` (ตารางใหม่ มิเรอร์
+`SoftwareRegisterAttachment` ที่ `schema.prisma:3487` เป๊ะ — ระวัง `object-contain` ไม่ใช่
+`object-cover` ตอนทำ UI แสดงรูป บั๊กจริงที่เคยเจอมาก่อน) + คอลัมน์ปิดโครงการบน `budget_projects`
+(`closureSummary`/`closureIssues`/`closureNextStep`/`closedByEmail`/`closedAt`) + `is_milestone`/
+`depends_on_activity_id` บน `budget_project_activities` (self-relation ห้ามวนลูป)
+- **ไฟล์แนบโครงการ** — action ใน `src/lib/actions/media.ts` (`uploadBudgetProjectAttachment`/
+  `removeBudgetProjectAttachment`) UI ลอก `register-attachments-panel.tsx` · storage prefix
+  `budget-projects/` · ⚠️ ตารางใหม่ต้องเข้า `backup.ts`+`restore-snapshot.ts`+purge ในถังขยะ
+  **พร้อมกันในคอมมิตเดียว** (อย่าให้ซ้ำรอยเฟส 1 ที่ backup ตกหล่นตอนสร้างโมดูล)
+- **โชว์ว่าใครติ๊กผลงาน** — `doneByEmail`/`doneAt` เก็บอยู่แล้วทุกครั้งแต่ไม่เคยแสดง เพิ่มลง select +
+  `title`/`aria-label` ของช่องใน `project-week-grid.tsx` (ต้นทุนต่ำสุดในเฟส 3 ไม่มี migration)
+- **ปิดโครงการ + บทเรียน** — การ์ดใหม่บนหน้า detail โผล่เมื่อ `status=done` · **Gate**:
+  `setProjectDocStatus` → `approved` ขณะ `status=done` ต้องมีครบ 3 ช่อง ไม่งั้น reject (ข้อสรุป #7)
+  · เพิ่มลงใบ PDF (`buildBudgetProjectSpec`)
+- **จัดลำดับ+Milestone+Dependency** — ปุ่มขึ้น/ลงเขียน `sortOrder` (คอลัมน์มีอยู่แล้วตั้งแต่แรก ไม่เคย
+  มี UI) · Milestone วาดเป็นหมุดใน `project-week-grid.tsx`+Gantt รวม · **เตือนอย่างเดียวไม่ขยับวัน**
+  (ข้อสรุป #6) ผ่านกลไก `needsReview`/`reviewReason` เดิมใน `budget-project-progress.ts` (เพิ่ม
+  เหตุผลใหม่ ไม่สร้างกลไกที่สอง) · ⛔ ห้ามขยับ `startDate`/`targetDate` อัตโนมัติเด็ดขาด
+
+### ⚠️ ข้อจำกัดระหว่างเซสชันนี้ (ไม่ใช่บั๊ก แต่ต้องรู้ก่อนทำต่อ)
+
+**session ล็อกอินเบราว์เซอร์ (`.auth/state.json`) หมดอายุกลางเซสชัน ไม่มีรหัสผ่านให้ล็อกอินใหม่** —
+ทั้งเฟส 1 และเฟส 2 (ข้อ 6-7) จึง**ยังไม่เคยทดสอบผ่านหน้าเว็บจริงเลยสักจุด** ตรวจสอบผ่านสคริปต์คุย
+Prisma ตรงกับ production DB แทน (เขียน logic เดียวกับ query จริงในโค้ด ยืนยันผลถูกต้อง แล้วลบสคริปต์
+ทิ้ง) ก่อนเชื่อว่าใช้งานได้จริงทุกจุด ควร: login ใหม่ผ่าน `npx playwright open
+--save-storage=.auth/state.json` แล้วเปิดดูจริงที่ `/budget/projects` (ลบ/กู้คืน/ล็อกหลังอนุมัติ),
+`/alerts` + `/today` (2 หมวดใหม่โผล่ถูกต้อง), ช่องค้นหาบน topbar (พิมพ์ชื่อโครงการเจอไหม)
+
+**ไฟล์ที่แก้เฟส 1**: `prisma/{schema.prisma,restore-snapshot.ts}`,
+`prisma/migrations/20260905090000_budget_project_soft_delete/`, `src/lib/backup.ts`,
+`src/lib/actions/{budget,budget-projects,trash}.ts`, `src/lib/budget-expense-link.ts`,
+`src/lib/budget-project-ownership.test.ts`, `src/lib/kpi/{compute,compute.test,load}.ts`,
+`src/lib/queries/expense-context.ts`, `src/components/settings/trash-view.tsx`,
+`src/app/(main)/settings/trash/page.tsx`,
+`src/app/(main)/budget/{page,expenses/page,projects/page,projects/projects-client,
+projects/[id]/page,projects/gantt/page,projects/import/page}.tsx`
+
+**ไฟล์ที่แก้เฟส 2 (ข้อ 6-7)**: `src/lib/alerts.ts`, `src/lib/alerts/{registry,registry.test}.ts`,
+`src/lib/actions/lookups.ts`, `src/lib/search-score.ts`, `src/components/alerts/alerts-board.tsx`,
+`src/components/layout/global-search.tsx`, `src/components/today/today-board.tsx`,
+`src/app/(main)/{alerts/page,today/page}.tsx`
+
+---
+
 ## Tech Stack
 
 | Layer | Tool | หมายเหตุ |
