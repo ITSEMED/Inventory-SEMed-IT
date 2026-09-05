@@ -5,12 +5,14 @@ import { SectionCard } from "@/components/ui/section-card";
 import { StatTile, STAT_TILE_ACCENTS } from "@/components/ui/stat-tile";
 import { EmptyState } from "@/components/ui/empty-state";
 import { requireAuth } from "@/lib/actions/_session";
-import { formatKpiValue, judgeYearSummary } from "@/lib/kpi/compute";
+import { formatKpiValue, judge, judgeYearSummary } from "@/lib/kpi/compute";
 import { KPI_ROLE_ORDER, kpiRoleLabel, periodLabel, periodsOfYear } from "@/lib/kpi/definitions";
 import { countPendingPeriods, listKpiYears, loadKpiYear, type KpiMetricYear } from "@/lib/kpi/load";
 import { getConcerningMetrics, getPortfolioPassRateTrend } from "@/lib/kpi/portfolio";
 import { KPI_STATUS_META, KpiStatusBadge } from "@/components/kpi/kpi-status";
 import { KpiPortfolioTrendChart, KpiStatusDonut } from "@/components/kpi/lazy-charts";
+import { buildKpiOverviewSpec } from "@/lib/export/report-specs";
+import { PdfExportButton } from "@/components/reports/pdf-export-button";
 import { KpiYearPicker } from "./year-picker";
 import { cn } from "@/lib/utils";
 
@@ -21,7 +23,7 @@ export default async function KpiOverviewPage({
 }: {
   searchParams: Promise<{ year?: string }>;
 }) {
-  await requireAuth();
+  const operator = await requireAuth();
   const sp = await searchParams;
   const years = await listKpiYears();
   const year = Number(sp.year) || years[0];
@@ -44,6 +46,34 @@ export default async function KpiOverviewPage({
   const trendPoints = getPortfolioPassRateTrend(data);
   const concerning = getConcerningMetrics(data);
 
+  // สรุป 1 แถวต่อตัวชี้วัด สำหรับปุ่ม "ส่งออก PDF ภาพรวม" — ผลรวมทั้งปี (m.summary.value) ตัดสิน
+  // ผ่าน/ไม่ผ่านแบบเดียวกันหมดทุก cadence (judge ตรงๆ ไม่สนใจ targetScope) เพราะเป็นภาพรวม "ทั้งปี
+  // ทำได้แค่ไหน" คนละความหมายกับสถานะรายงวดที่ตารางบนจอใช้ตัดสิน — ตัวเลขเดียวกับคอลัมน์ "รวมทั้งปี"
+  // ที่แสดงอยู่แล้ว แค่แปลงเป็นผ่าน/ไม่ผ่านเพื่อสรุปในเอกสารหน้าเดียว
+  const pdfSpec = buildKpiOverviewSpec({
+    year,
+    counts: { pass, fail, empty, locked },
+    trend: trendPoints.filter((t): t is typeof t & { passRate: number } => t.passRate != null).map((t) => ({ label: t.label, passRate: t.passRate })),
+    concerning: concerning.map((c) => ({
+      name: c.metricName,
+      detail: `ไม่ถึงเป้า ${c.months.length} เดือนติดกัน (${c.months.map((m) => m.label).join(", ")})`,
+    })),
+    rows: data.metrics.map((m) => {
+      const status = judge({ targetValue: m.metric.targetValue, direction: m.metric.direction }, m.summary.value);
+      const meta = KPI_STATUS_META[status];
+      return {
+        role: kpiRoleLabel(m.metric.role),
+        name: m.metric.name,
+        target: m.metric.targetText ?? "—",
+        total: formatKpiValue(m.summary.value, m.metric.unit),
+        statusLabel: meta.label,
+        tone: status === "pass" ? "ok" : status === "fail" ? "critical" : status === "empty" ? "warn" : undefined,
+      };
+    }),
+    generatedAt: new Intl.DateTimeFormat("th-TH", { dateStyle: "medium", timeStyle: "short" }).format(new Date()),
+    preparedBy: operator.name ? { name: operator.name, jobTitle: operator.jobTitle } : undefined,
+  });
+
   return (
     <PageShell
       title="ตัวชี้วัด KPI"
@@ -51,9 +81,12 @@ export default async function KpiOverviewPage({
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <KpiYearPicker years={years} current={year} />
-        <Link href="/settings/holidays" className="text-xs font-medium text-primary underline-offset-4 hover:underline">
-          ตั้งเวลาทำการ / วันหยุดองค์กร
-        </Link>
+        <div className="flex items-center gap-3">
+          <PdfExportButton spec={pdfSpec} name={`kpi-overview-${year}`} label="ส่งออก PDF ภาพรวม" />
+          <Link href="/settings/holidays" className="text-xs font-medium text-primary underline-offset-4 hover:underline">
+            ตั้งเวลาทำการ / วันหยุดองค์กร
+          </Link>
+        </div>
       </div>
 
       {/* เตือนก่อนที่ตัวเลขจะผิดโดยไม่มีใครรู้ — ไม่คำนวณเงียบ ๆ แล้วให้ค่าที่เชื่อไม่ได้ */}

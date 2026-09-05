@@ -1,7 +1,8 @@
-import type { ReportSpec } from "./report-document";
+import type { ReportSpec, TableBlock } from "./report-document";
 import type { LifecycleReport } from "@/lib/lifecycle/report";
 import type { ComplianceReport } from "@/lib/compliance/report";
 import type { MttrReport } from "@/lib/utils/mttr";
+import type { Tone } from "./pdf-theme";
 import { ORG } from "./pdf-theme";
 import { scoreThresholdInsight, pendingShareInsight, topOutlierInsight, meanMedianSkewInsight } from "./report-insights";
 
@@ -250,5 +251,59 @@ export function buildMttrSpec(input: MttrSpecInput): ReportSpec {
       },
     ],
     appendix: true,
+  };
+}
+
+/**
+ * ภาพรวมทั้งปีของโมดูล KPI (/kpi) — เอกสารหน้าเดียว "ดูรวดเดียวจบ" ต่างจากตารางบนจอที่กางเต็ม
+ * 12 เดือน×ทุกตัวชี้วัด (ยาวเกินไปสำหรับ PDF สรุป — ดูรายละเอียดรายเดือนได้จาก /kpi/[metricKey] แทน)
+ * จึงใช้ 1 แถวต่อตัวชี้วัด = ผลรวมทั้งปี (เหมือนคอลัมน์ "รวมทั้งปี" บนจอ) ไม่ใช่ตารางเต็ม
+ *
+ * ไฟล์นี้ไม่ import อะไรจาก src/lib/kpi/ เลยโดยตั้งใจ (เหมือน builder อื่นในไฟล์นี้ทุกตัว) — caller
+ * (kpi/page.tsx) คำนวณ label/สถานะ/โทนสีด้วยฟังก์ชันของโมดูล KPI เองแล้วส่งเป็นค่าสำเร็จรูปมาที่นี่
+ */
+export type KpiOverviewSpecInput = {
+  year: number;
+  counts: { pass: number; fail: number; empty: number; locked: number };
+  /** แนวโน้ม % ผ่านเกณฑ์รายเดือน — เดือนที่ไม่มีงวดถึงกำหนดเลย (passRate เป็น null) ถูกกรองออกไปแล้ว
+   *  ก่อนส่งมา กันกราฟแสดงเป็น 0% ซึ่งจะสื่อผิดว่า "เดือนนั้นทำได้ 0%" ทั้งที่จริงไม่มีอะไรให้วัดเลย */
+  trend: { label: string; passRate: number }[];
+  concerning: { name: string; detail: string }[];
+  rows: { role: string; name: string; target: string; total: string; statusLabel: string; tone?: Tone }[];
+  generatedAt?: string;
+  preparedBy?: PreparedBy;
+};
+
+export function buildKpiOverviewSpec(input: KpiOverviewSpecInput): ReportSpec {
+  const { pass, fail, empty, locked } = input.counts;
+  const byRole = new Map<string, KpiOverviewSpecInput["rows"]>();
+  for (const r of input.rows) {
+    const list = byRole.get(r.role) ?? [];
+    list.push(r);
+    byRole.set(r.role, list);
+  }
+  const tables: TableBlock[] = [...byRole.entries()].map(([role, rows]) => ({
+    heading: role,
+    columns: ["ตัวชี้วัด", "เป้าหมาย", "ผลรวมทั้งปี", "สถานะ"],
+    colFlex: [3, 2, 1.5, 1.5],
+    rows: rows.map((r) => [r.name, r.target, r.total, r.statusLabel]),
+  }));
+
+  return {
+    title: `ภาพรวมตัวชี้วัด KPI ปี ${input.year + 543}`,
+    org: ORG,
+    generatedAt: input.generatedAt,
+    docSlug: "kpi-overview",
+    preparedBy: input.preparedBy,
+    logo: true,
+    kpis: [
+      { label: "ถึงเป้า", value: num(pass), tone: "ok" },
+      { label: "ไม่ถึงเป้า", value: num(fail), tone: fail > 0 ? "critical" : "ok" },
+      { label: "ยังไม่กรอก", value: num(empty), tone: empty > 0 ? "warn" : "ok" },
+      { label: "ส่งรายงานแล้ว", value: num(locked) },
+    ],
+    callouts: input.concerning.map((c) => ({ tone: "warn" as const, text: `${c.name}: ${c.detail}` })),
+    charts: input.trend.length > 0 ? [{ type: "column", heading: "แนวโน้ม % ผ่านเกณฑ์รวม (รายเดือน)", items: input.trend.map((t) => ({ name: t.label, count: Math.round(t.passRate) })) }] : [],
+    tables,
   };
 }
