@@ -7,6 +7,7 @@ import { Clock, Paperclip, MapPin, UserCircle2, ChevronRight, Wrench, PauseCircl
 import { KanbanCard } from "@/components/kanban/kanban-board";
 import { EDITABLE_STATUSES, PRIORITY_META, REPAIR_STATUS, STATUS_META, fmtDue, isOpenish, type EditableStatus, type Row, type Staff } from "./shared";
 import { useTicketLabels } from "./ticket-labels";
+import { StreamBadge } from "./stream-badge";
 
 interface Props {
   row: Row;
@@ -68,6 +69,7 @@ export function RequestCard({ row: r, staff, nameOf, busy, onOpen, onStatus, onA
     >
       <div className="flex items-start gap-2">
         <span className="font-mono text-2xs text-primary">{r.requestNo}</span>
+        <StreamBadge code={r.streamCode} accent={r.streamAccent} />
         <Badge className={cn("shrink-0", pm.className)}>{prioLabel}</Badge>
         {wide && <Badge variant={sm.variant}>{statusLabel(r.status)}</Badge>}
         <ChevronRight className="ml-auto h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-primary" />
@@ -93,7 +95,7 @@ export function RequestCard({ row: r, staff, nameOf, busy, onOpen, onStatus, onA
       <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-2xs text-muted-foreground">
         <span className="font-medium text-foreground">{r.reporterName}</span>
         {r.departmentName && <span>{r.departmentName}</span>}
-        <span className="flex items-center gap-0.5"><MapPin className="h-3 w-3" />{r.location}</span>
+        {r.location && <span className="flex items-center gap-0.5"><MapPin className="h-3 w-3" />{r.location}</span>}
         <span>แจ้ง {formatDate(r.createdAt)}</span>
       </div>
 

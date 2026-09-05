@@ -16,8 +16,10 @@ export type Row = {
   responseDueDate: string; respondedAt: string | null; responseOverdue: boolean;
   assignedToEmail: string | null; resolutionNote: string | null;
   extraData: Extra | null; attachments: (string | null)[]; convertedTicketId?: number | null; convertedTicket: { ticketNo: string; status: RepairStatus } | null;
-  /** ประเภทคำร้อง (RequestStream) — ตอนนี้ทุกใบยังเป็น it_support หมด (เฟส 2 ของแผนเปิดใช้ HIS/CRM) */
+  /** ประเภทคำร้อง (RequestStream) — it_support/his/crm ปนกันได้แล้วตั้งแต่เปิดใช้ HIS/CRM (2569-09-05) */
   streamCode: string; streamName: string;
+  /** คีย์สี ACCENT ของ stream (ตั้งได้ที่ /settings/request-streams) — it_support ไม่แสดงป้ายเลยตามที่ตกลงไว้ */
+  streamAccent: string;
 };
 export type Staff = { email: string | null; fullName: string | null; team: string | null; level: string | null };
 

@@ -26,6 +26,11 @@ interface Props {
   onBulkStatus: (ids: number[], s: EditableStatus) => void;
   onBulkAssign: (ids: number[], email: string | null) => void;
   onDelete: (r: Row) => void;
+  /** ตัวกรองประเภทคำร้อง (HIS/CRM) — ยกสถานะขึ้นไปที่ RequestsInbox ให้ใช้ค่าเดียวกับโหมดบอร์ด
+   *  เดิมโหมดนี้ไม่มีตัวกรองนี้เลย เห็นทุก stream ปนกันตลอดไม่มีทางแยก (เจอตอน mockup ทดสอบ 2569-09-05) */
+  streamOptions?: { code: string; name: string; count: number }[];
+  streamFilter?: string | null;
+  onStreamFilter?: (code: string | null) => void;
 }
 
 // ช่องสุดท้ายเว้นว่างไว้ให้ปุ่มลบ — หัวคอลัมน์ไม่ต้องมีคำ เพราะปุ่มมี aria-label เจาะจงอยู่แล้ว
@@ -49,9 +54,18 @@ const CARD_TABS: { key: ListTabKey; accent: string }[] = [
   { key: "overdue", accent: "text-destructive" },
 ];
 
-export function RequestList({ rows, staff, nameOf, nowMs, busyIds, onOpen, onStatus, onAssign, onBulkStatus, onBulkAssign, onDelete }: Props) {
+export function RequestList({
+  rows, staff, nameOf, nowMs, busyIds, onOpen, onStatus, onAssign, onBulkStatus, onBulkAssign, onDelete,
+  streamOptions, streamFilter, onStreamFilter,
+}: Props) {
   const { status: statusLabels } = useTicketLabels();
   const { params, set: setUrl } = useUrlState();
+
+  // กรองตาม stream ก่อนเข้า tab/สถิติ/pagination ทั้งหมด — ให้การ์ดสถิติ/ชิปสถานะนับตรงกับที่กรองไว้จริง
+  const streamed = useMemo(
+    () => (streamFilter ? rows.filter((r) => r.streamCode === streamFilter) : rows),
+    [rows, streamFilter]
+  );
 
   // แท็บ/หน้า/คำร้องที่เปิดอยู่ อ่านจาก URL — ค่าที่ไม่รู้จักตกกลับเป็นค่าตั้งต้น ไม่เชื่อ query string ดิบ
   const rawTab = params.get("tab");
@@ -70,8 +84,8 @@ export function RequestList({ rows, staff, nameOf, nowMs, busyIds, onOpen, onSta
   const [sort, setSort] = useState<SortKey>("prio");
   const [selected, setSelected] = useState<ReadonlySet<number>>(new Set());
 
-  const counts = useMemo(() => tabCounts(rows), [rows]);
-  const visible = useMemo(() => listSort(rows.filter((r) => matchTab(r, tab)), sort), [rows, tab, sort]);
+  const counts = useMemo(() => tabCounts(streamed), [streamed]);
+  const visible = useMemo(() => listSort(streamed.filter((r) => matchTab(r, tab)), sort), [streamed, tab, sort]);
 
   const tabLabel = (t: (typeof LIST_TABS)[number]) =>
     t.label ?? statusLabels[t.key] ?? COLUMN_BY_KEY[t.key as ColumnKey]?.label ?? t.key;
@@ -79,7 +93,7 @@ export function RequestList({ rows, staff, nameOf, nowMs, busyIds, onOpen, onSta
   // เปลี่ยนแท็บหรือคำค้น → ล้างการเลือก กันสั่งงานใส่แถวที่มองไม่เห็นอยู่
   // ใช้ id ทุกแถวต่อกันเป็น key แทนแค่ "จำนวนแถว" — ถ้าค้นแล้วได้ผลลัพธ์คนละชุดแต่จำนวนเท่าเดิม (เช่น 3 แถว
   // สลับเป็นอีก 3 แถว) จำนวนอย่างเดียวจะจับการเปลี่ยนแปลงไม่ได้ แถวที่เลือกค้างอยู่จะกลายเป็น "ไม่พบ" ผิดๆ
-  const rowsKey = useMemo(() => rows.map((r) => r.id).join(","), [rows]);
+  const rowsKey = useMemo(() => streamed.map((r) => r.id).join(","), [streamed]);
   useEffect(() => { setSelected(new Set()); }, [tab, rowsKey]);
 
   const { items: pageItems, totalPages, page: clampedPage } = useMemo(() => paginate(visible, page, PAGE_SIZE), [visible, page]);
@@ -102,6 +116,20 @@ export function RequestList({ rows, staff, nameOf, nowMs, busyIds, onOpen, onSta
 
   return (
     <div className="space-y-3">
+      {/* ---------- ตัวกรองประเภทคำร้อง — โผล่เฉพาะมีมากกว่า 1 stream ปนกันจริง เหมือนโหมดบอร์ด
+          (เดิมโหมดรายการไม่มีตัวกรองนี้เลย ทั้งที่โหมดบอร์ดมีอยู่แล้ว — เจอตอน mockup ทดสอบ 2569-09-05) ---------- */}
+      {streamOptions && streamOptions.length > 1 && onStreamFilter && (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-2xs text-muted-foreground">ประเภทคำร้อง:</span>
+          {streamOptions.map((s) => (
+            <button key={s.code} type="button" onClick={() => onStreamFilter(streamFilter === s.code ? null : s.code)} aria-pressed={streamFilter === s.code}
+              className={cn("flex h-11 items-center gap-1.5 rounded-xl border px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 sm:h-8", streamFilter === s.code ? "neb-pill-active" : "neb-pill")}>
+              {s.name} <span className="tabular-nums">({s.count})</span>
+            </button>
+          ))}
+        </div>
+      )}
+
       {/* ---------- การ์ดสถิติ (คลิกกรอง — ใช้ LIST_TABS/tab/counts เดิม แค่เปลี่ยนหน้าตา) ----------
           ป้ายของสถานะมาจาก useTicketLabels() ที่แอดมินแก้เองได้ ยาวแค่ไหนก็ได้ → ต้อง truncate ทุกใบ */}
       {/* เรียงเดียวเริ่มที่ 1600px ไม่ใช่ xl(1280) — media query วัดจากความกว้างจอ แต่พื้นที่จริง

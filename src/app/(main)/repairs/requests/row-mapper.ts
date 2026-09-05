@@ -9,7 +9,7 @@ const OPEN = new Set(OPENISH_STATUSES as readonly string[]);
 export type RequestWithRelations = RepairRequest & {
   department: { name: string } | null;
   convertedTicket: { ticketNo: string; status: RepairStatus } | null;
-  stream: { code: string; name: string };
+  stream: { code: string; name: string; accent: string };
 };
 
 /**
@@ -65,5 +65,6 @@ export function toRow(
     convertedTicket: r.convertedTicket ? { ticketNo: r.convertedTicket.ticketNo, status: r.convertedTicket.status } : null,
     streamCode: r.stream.code,
     streamName: r.stream.name,
+    streamAccent: r.stream.accent,
   };
 }

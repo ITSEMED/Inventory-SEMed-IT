@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Wrench, CalendarClock, Inbox, PackageX, Boxes, UserX, CheckCircle2, ChevronRight, ChevronDown, Flame, Sun, Layers, KeyRound, Target, GanttChartSquare, FileClock } from "lucide-react";
+import { Wrench, CalendarClock, Inbox, PackageX, Boxes, UserX, CheckCircle2, ChevronRight, ChevronDown, Flame, Sun, Layers, KeyRound, Target, GanttChartSquare, FileClock, Palette, AlarmClock } from "lucide-react";
 import type { AlertItem, NoOwnerAlertItem, StockAlertItem, PendingRequestAlertItem, PendingAccessRequestAlertItem } from "@/lib/alerts";
 import { AssignOwnerRow } from "@/components/today/assign-owner-row";
 import { QuickReceiveStockRow } from "@/components/today/quick-receive-stock-row";
@@ -13,7 +13,10 @@ export type TodayData = {
   overdueRepair: AlertItem[];
   dueTodayRepair: AlertItem[];
   pendingRequests: PendingRequestAlertItem[];
+  programmerPendingRequests: AlertItem[];
   pendingAccessRequests: PendingAccessRequestAlertItem[];
+  designPendingRequests: AlertItem[];
+  designOverdue: AlertItem[];
   pmOverdue: AlertItem[];
   pmDueToday: AlertItem[];
   outOfStock: StockAlertItem[];
@@ -33,7 +36,10 @@ const MODULES: { key: Key; title: string; icon: typeof Wrench; urgency: Urgency;
   { key: "dueTodayRepair", title: "ส่งซ่อมครบกำหนดคืนวันนี้", icon: Wrench, urgency: "today", empty: "ไม่มีงานซ่อมครบกำหนดวันนี้" },
   { key: "pmDueToday", title: "PM ครบกำหนดวันนี้", icon: CalendarClock, urgency: "today", empty: "ไม่มี PM ครบกำหนดวันนี้" },
   { key: "pendingRequests", title: "ใบแจ้งซ่อมรอรับเข้า", icon: Inbox, urgency: "backlog", empty: "ไม่มีใบแจ้งซ่อมค้าง" },
+  { key: "programmerPendingRequests", title: "คำร้อง HIS/CRM รอรับเข้า", icon: Inbox, urgency: "backlog", empty: "ไม่มีคำร้อง HIS/CRM ค้าง" },
   { key: "pendingAccessRequests", title: "คำขอสิทธิ์รออนุมัติ", icon: KeyRound, urgency: "backlog", empty: "ไม่มีคำขอสิทธิ์รออนุมัติ" },
+  { key: "designPendingRequests", title: "งานกราฟิกรอรับงาน", icon: Palette, urgency: "backlog", empty: "ไม่มีงานกราฟิกรอรับ" },
+  { key: "designOverdue", title: "งานกราฟิกเลยกำหนดส่ง", icon: AlarmClock, urgency: "overdue", empty: "ไม่มีงานกราฟิกเลยกำหนด" },
   { key: "noOwner", title: "ใช้งานอยู่แต่ไม่มีผู้ถือครอง", icon: UserX, urgency: "backlog", empty: "ทุกเครื่องที่ใช้งานมีผู้ถือครอง" },
   { key: "outOfStock", title: "ของสิ้นเปลืองหมด (0)", icon: PackageX, urgency: "backlog", empty: "ไม่มีของที่หมด" },
   { key: "lowStock", title: "ของสิ้นเปลืองใกล้หมด", icon: Boxes, urgency: "backlog", empty: "สต๊อกเพียงพอ" },

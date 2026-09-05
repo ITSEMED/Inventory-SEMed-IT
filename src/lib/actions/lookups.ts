@@ -470,7 +470,7 @@ export async function searchAll(query: string): Promise<SearchHit[]> {
     }),
     prisma.repairRequest.findMany({
       where: { deletedAt: null, OR: [{ requestNo: like }, { reporterName: like }, { description: like }, { location: like }] },
-      select: { id: true, requestNo: true, reporterName: true, description: true, location: true, createdAt: true },
+      select: { id: true, requestNo: true, reporterName: true, description: true, location: true, createdAt: true, stream: { select: { code: true, name: true } } },
       take: TAKE,
     }),
     prisma.procurementRequest.findMany({
@@ -558,7 +558,8 @@ export async function searchAll(query: string): Promise<SearchHit[]> {
       type: "request" as const,
       href: `/repairs/requests/${r.id}`,
       title: r.requestNo,
-      sub: [r.reporterName, r.location].filter(Boolean).join(" · "),
+      // ติดป้าย stream ให้ HIS/CRM แยกจากคำร้อง IT ทั่วไป (it_support ไม่มีป้ายเลย — ตรงกับ badge บนบอร์ด)
+      sub: [r.stream.code !== "it_support" ? r.stream.name : null, r.reporterName, r.location].filter(Boolean).join(" · "),
       score: scoreHit(q, [r.requestNo, r.reporterName, r.description, r.location]),
       recency: r.createdAt.getTime(),
     })),

@@ -1,5 +1,6 @@
 "use client";
 
+import { useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { DataTable, type Column, type StatusFilter } from "@/components/ui/data-table";
 import { Badge } from "@/components/ui/badge";
@@ -66,10 +67,16 @@ const COLUMNS: Column<DesignListRow>[] = [
   },
 ];
 
-const STATUS_FILTERS: StatusFilter[] = DESIGN_STATUS_ORDER.map((s) => ({ key: s, label: DESIGN_STATUS_META[s].label, count: 0 }));
+/** นับตามข้อมูลจริงเสมอ — ก่อนหน้านี้ตั้ง count: 0 ตายตัวระดับโมดูล ทำให้ชิปกรองสถานะโชว์ 0 ทุกอัน
+ *  แม้ตารางจะมีแถวจริงอยู่ (บั๊กที่เจอตอน mockup ทดสอบ 2569-09-05 — ทุกหน้าอื่นในระบบใช้แพทเทิร์นนี้
+ *  อยู่แล้ว เช่น buildStatusFilters ของ asset-table-shared.tsx) */
+function buildStatusFilters(rows: DesignListRow[]): StatusFilter[] {
+  return DESIGN_STATUS_ORDER.map((s) => ({ key: s, label: DESIGN_STATUS_META[s].label, count: rows.filter((r) => r.status === s).length }));
+}
 
 export function DesignListClient({ rows }: { rows: DesignListRow[] }) {
   const router = useRouter();
+  const statusFilters = useMemo(() => buildStatusFilters(rows), [rows]);
 
   return (
     <SectionCard title="รายการงาน" icon={<Palette className="h-4 w-4" />}>
@@ -80,7 +87,7 @@ export function DesignListClient({ rows }: { rows: DesignListRow[] }) {
         searchText={(r) => `${r.requestNo} ${r.title} ${r.workType} ${r.requesterName} ${r.department ?? ""} ${r.assignedToEmail ?? ""}`}
         searchPlaceholder="ค้นหาเลขที่/ชื่องาน/ผู้ขอ…"
         statusOf={(r) => r.status}
-        statusFilters={STATUS_FILTERS}
+        statusFilters={statusFilters}
         onRowClick={(r) => router.push(`/design/${r.id}`)}
         emptyText="ยังไม่มีคำร้องงานกราฟิก"
         tableId="design-requests"

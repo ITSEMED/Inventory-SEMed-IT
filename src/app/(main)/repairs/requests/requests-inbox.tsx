@@ -312,7 +312,8 @@ export function RequestsInbox({ requests, staff, serverNow, labels, vendorNames,
       ) : (
         <RequestList rows={baseSearched} staff={staff} nameOf={nameOf} nowMs={nowMs} busyIds={busyIds}
           onOpen={openDetail} onStatus={onStatus} onAssign={onAssign}
-          onBulkStatus={onBulkStatus} onBulkAssign={onBulkAssign} onDelete={setToDelete} />
+          onBulkStatus={onBulkStatus} onBulkAssign={onBulkAssign} onDelete={setToDelete}
+          streamOptions={streamOptions} streamFilter={streamFilter} onStreamFilter={setStreamFilter} />
       )}
 
       <ConfirmDialog

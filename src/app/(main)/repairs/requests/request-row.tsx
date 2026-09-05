@@ -8,6 +8,7 @@ import { PRIORITY_META, REPAIR_STATUS, isOpenish, type EditableStatus, type Row,
 import { useTicketLabels } from "./ticket-labels";
 import { StatusPill, AssigneePill } from "./row-selects";
 import { SlaBar } from "./sla-bar";
+import { StreamBadge } from "./stream-badge";
 
 /**
  * หัวตารางกับแถวต้องใช้ template เดียวกันเสมอ — export ไว้ใช้ร่วม
@@ -73,7 +74,10 @@ function RequestRowInner({ row: r, staff, nameOf, nowMs, busy, selected, onToggl
 
       {/* 2. เลขที่คำร้อง */}
       <div className="pointer-events-none relative min-w-0">
-        <div className="truncate font-mono text-2xs text-primary" translate="no">{r.requestNo}</div>
+        <div className="flex min-w-0 items-center gap-1.5">
+          <span className="truncate font-mono text-2xs text-primary" translate="no">{r.requestNo}</span>
+          <StreamBadge code={r.streamCode} accent={r.streamAccent} />
+        </div>
         <div className="mt-0.5 truncate text-2xs tabular-nums text-muted-foreground">{fmtReported(r.createdAt)}</div>
       </div>
 

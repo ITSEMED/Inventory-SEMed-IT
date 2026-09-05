@@ -27,6 +27,7 @@ import { SignaturePad } from "@/components/repairs/signature-pad";
 import { Settings2, Trash2, Wrench, RotateCcw, Phone, MapPin, CalendarDays, Building2, Link2, Check, Timer, Radio } from "lucide-react";
 import type { RequestPriority, IncidentCategory } from "@prisma/client";
 import { EDITABLE_STATUSES, PRIORITY_META, REPAIR_STATUS, STATUS_META, fmtDue, isOpenish, type EditableStatus, type Row, type Staff } from "./shared";
+import { StreamBadge } from "./stream-badge";
 
 /** "รวมใช้เวลา" ตั้งแต่แจ้ง (createdAt) ถึงปิดคำร้อง (closedAt) — closedAt เก็บอยู่แล้วในฐานข้อมูล
  *  (ใช้ตัดสิน "ปิดภายใน/เกิน SLA" ด้านล่างอยู่แล้ว) แค่ยังไม่เคยแปลงเป็นระยะเวลาที่อ่านง่ายให้เห็นตรงนี้
@@ -171,6 +172,7 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
         <div className="flex flex-wrap items-center gap-2">
           <Settings2 className="h-4 w-4 shrink-0 text-primary" />
           <span className="font-mono text-sm text-primary" translate="no">{request.requestNo}</span>
+          <StreamBadge code={request.streamCode} accent={request.streamAccent} />
           <span className="min-w-0 truncate text-xs text-muted-foreground">
             {request.problemTypes.join(" · ") || "ไม่ระบุประเภทปัญหา"}
           </span>
@@ -262,6 +264,10 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
             </Card>
           )}
 
+          {/* แปลงเป็นใบซ่อมมีความหมายเฉพาะอุปกรณ์ IT เท่านั้น — server (convertRequestToTicket) reject
+              คำร้อง non-IT stream มาตั้งแต่เฟส 2 ของ 2569-09-04 แล้ว แต่การ์ดนี้ยังโผล่ให้กดจนเจอ error
+              อยู่ก่อนหน้านี้ ซ่อนไปเลยแทน (เผื่อกรณี legacy ที่ถูกแปลงไปแล้วก่อนมี guard ยังต้องเห็นสถานะได้) */}
+          {(request.streamCode === "it_support" || request.convertedTicket) && (
           <Card className="space-y-3 p-5">
             <CardTitle className="flex items-center gap-1.5 text-sm"><Wrench className="h-3.5 w-3.5 text-primary" /> แปลงเป็นใบซ่อม</CardTitle>
             {request.convertedTicket ? (
@@ -323,6 +329,7 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
               </div>
             )}
           </Card>
+          )}
 
           <Card className="space-y-3 p-5">
             <CardTitle className="text-sm">ความคิดเห็น</CardTitle>

@@ -36,7 +36,7 @@ export default async function RepairRequestsPage() {
         { status: "closed", createdAt: { gte: closedCutoff } },
       ],
     },
-    include: { department: { select: { name: true } }, convertedTicket: { select: { ticketNo: true, status: true } }, stream: { select: { code: true, name: true } } },
+    include: { department: { select: { name: true } }, convertedTicket: { select: { ticketNo: true, status: true } }, stream: { select: { code: true, name: true, accent: true } } },
     orderBy: { createdAt: "desc" },
   });
 

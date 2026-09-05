@@ -17,7 +17,7 @@ export default async function DispatchBoardPage() {
     getTicketConfig(),
     prisma.repairRequest.findMany({
       where: { deletedAt: null, status: { in: ["new", "reviewing", "waiting_parts"] } },
-      include: { department: { select: { name: true } }, convertedTicket: { select: { ticketNo: true, status: true } }, stream: { select: { code: true, name: true } } },
+      include: { department: { select: { name: true } }, convertedTicket: { select: { ticketNo: true, status: true } }, stream: { select: { code: true, name: true, accent: true } } },
       orderBy: { createdAt: "desc" },
     }),
     prisma.appUser.findMany({ where: { isActive: true }, orderBy: { fullName: "asc" }, select: { email: true, fullName: true, team: true, level: true } }),

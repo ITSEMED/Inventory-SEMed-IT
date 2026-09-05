@@ -2444,6 +2444,231 @@ license, auto-provision, vanished-account detection, SKU mapping) — เป็�
 
 ---
 
+## Handoff 2569-09-05 (ต่อ 3) — การ์ดสรุป+กราฟต้นทุนซ่อม (แบบ SmartCMMS) บนหน้าใบซ่อม/หน้าอุปกรณ์ + ช่างซ่อม IT — เสร็จ ผ่านรีวิว 2 รอบ ทดสอบเบราว์เซอร์ครบ **ยังไม่ commit**
+
+> ผู้ใช้เอารูปหน้าจอ SmartCMMS (CMMS คู่แข่ง) มาขอให้ทำแบบเดียวกัน — ผ่านสกิล `grilling` ซักละเอียด
+> ก่อนเขียนโค้ด (เขียนแผนไว้ที่ `C:\Users\IT\.claude\plans\https-inventory-se-med-it-vercel-app-re-jiggly-sky.md`
+> ฉบับที่ 2 หลังรีวิว 2 ด้านพร้อมกันแล้วแก้ตามที่เจอ) **โค้ดเขียนเสร็จ ทดสอบเบราว์เซอร์จริงครบทุกจุด
+> รีวิวซ้ำอีกรอบแล้วแก้บั๊กที่เจอ 2 จุด — แต่ยังไม่ได้ `git add`/commit เลยสักไฟล์**
+
+### สรุปสิ่งที่ทำ
+
+1. **หน้าอุปกรณ์** (`/assets/item/[assetId]`) — แถวการ์ดสรุป 4 ใบใหม่ใต้ jump-nav: งานซ่อมสะสม /
+   ค่าซ่อมสะสม / MTTR (เวลาซ่อมเฉลี่ย) / ต้นทุนรวม (TCO) ใช้ `StatTile`/`STAT_TILE_ACCENTS` เดิม +
+   การ์ดกราฟ "แนวโน้มงานซ่อมและค่าใช้จ่าย" 12 เดือน (แท่ง=จำนวนครั้ง เส้น=ค่าใช้จ่าย) ก่อนส่วน
+   "ตรวจเช็คประจำปี+งานซ่อม" · ยุบชิป "ภาพรวมด่วน" เดิมเหลือ 2 (อายุใช้งาน/เหลือประกัน — NBV/TCO ย้ายไป
+   การ์ดบนแล้ว) · **ไม่มี Downtime/Health Score ในระบบเลย** (รูป SmartCMMS มี 5 ใบ ตัดออก 2 ใบที่ไม่มี
+   ข้อมูลรองรับ)
+2. **หน้าใบซ่อม** (`/repairs/[ticketNo]`) — การ์ด "ต้นทุนงานซ่อม" ใหม่ในแท็บ "รายละเอียด" (ค่าประมาณการ /
+   ค่าอะไหล่ที่เบิก / ค่าใช้จ่ายจริง + ส่วนต่างเทียบประมาณการมีข้อความกำกับเสมอ ไม่ใช่สีอย่างเดียว) แทนแถว
+   "ค่าซ่อม" เดิมที่ลบออกจาก `FactGrid` · **แท็บใหม่ที่ 6 "ประวัติเครื่องนี้"** — กราฟตัวเดียวกับหน้า
+   อุปกรณ์ + ตารางใบซ่อมอื่นของเครื่องเดียวกัน (`DataTable`, มีป้าย "ใบนี้" กำกับแถวปัจจุบัน กดข้ามใบได้)
+3. **ช่างซ่อม IT ตอนเลือก "ซ่อมภายใน"** — action ใหม่ `searchItTechnicians` (`src/lib/actions/lookups.ts`)
+   กรอง **ทั้งสามชั้นพร้อมกัน**: แผนก IT (10xx/50xx) + มีบัญชีล็อกอิน (`AppUser.isActive`) + ยังไม่พ้นสภาพ
+   (`Employee.isActive`) แทนช่องพิมพ์ชื่ออิสระเดิม (`listTechnicianNames()` = ทุกชื่อที่เคยมีคนพิมพ์ ปน
+   ช่างร้านนอก+คำพิมพ์ผิดสะสม) — เปลี่ยน 3 จุดให้ใช้ตัวเดียวกันหมด (`allowCustom={false}` เลือกจากรายชื่อ
+   เท่านั้น พิมพ์ชื่อเองไม่ได้อีก): `open-repair-dialog.tsx`, `repair-edit-dialog.tsx` (ต้อง prefill
+   ค่าเดิมเป็น custom `Emp` object กันชื่อช่างเดิมหายตอนเปิดแก้ไข), `request-detail-panel.tsx`
+   (ตอนแปลงคำร้องเป็นใบซ่อมแบบ "ซ่อมภายใน")
+
+### จุดสำคัญที่รีวิวก่อนเขียนโค้ดจับได้ (ฉบับที่ 2 ของแผน แก้ไว้แล้วในโค้ด)
+
+- **แหล่งข้อมูลกลางตัวเดียว** `getAssetRepairHistoryRows()` (`src/lib/queries/asset-repair-cost.ts`,
+  ใหม่) — where-clause ชุดเดียวกับ `getAssetRepairAggregates()` เป๊ะ (คอมเมนต์กำกับไว้ว่าต้องแก้คู่กัน
+  เสมอ) ใช้ทั้งหน้าอุปกรณ์และหน้าใบซ่อม กันตัวเลขกราฟกับการ์ดสรุปไม่ตรงกัน (เคสจริงที่จะพังเงียบๆ: เครื่อง
+  ที่เคยมีใบซ่อมถูกลบ/visit ถูกยกเลิก)
+- **กราฟต้อง `.screen-only` เสมอ** — `RepairDetailTabs` (`repair-detail-tabs.tsx`) เรนเดอร์ content
+  ของ**ทุกแท็บพร้อมกันเสมอ** (แค่สลับ `hidden`/`print:block`) ถ้าไม่กันไว้ กราฟ Recharts จะติดไปบน
+  กระดาษตอนสั่งพิมพ์ (หน้าใบซ่อมทั้งหน้าอยู่ใน `.print-root`, ปุ่ม "พิมพ์ใบซ่อม" คือ `window.print()`
+  บน DOM จริง) — แก้ด้วยแบบเดียวกับ `/reports/executive` (ที่เดียวในระบบที่มีทั้งกราฟและพิมพ์): กราฟ
+  `.screen-only` + ตาราง 12 เดือน (`asset-repair-trend-table.tsx`, server component ธรรมดา) เป็น
+  `.print-only` แทน `<ChartDataToggle>` (คอมโพเนนต์นั้นทำตาราง "สัดส่วน %" ไม่เหมาะกับกราฟ 2 หน่วย)
+- **บั๊ก 0-width ของกราฟในแท็บที่ซ่อนอยู่** — เพราะทุกแท็บ mount พร้อมกัน กราฟในแท็บ 6 จะวัดความกว้างได้
+  0px ตอนโหลดหน้าครั้งแรก (`ResponsiveContainer` วัดตอน mount ขณะยัง `display:none`) — แก้ด้วย
+  IntersectionObserver gate ใน `asset-repair-history-tab.tsx` (`useMountedOnceVisible` hook) รอให้กล่อง
+  "เคยโผล่จริง" ก่อนค่อย mount กราฟ **ทดสอบแล้วว่าจำเป็นจริง** (ถ้าไม่มี gate นี้เสี่ยงกราฟว่างตอนคลิก
+  แท็บครั้งแรก)
+- `SectionCard` **ไม่มี prop `id`** (แผนฉบับแรกเขียนผิด คอมไพล์ไม่ผ่าน) — ห่อ `<div id className="scroll-mt-28">`
+  แทนตามแพทเทิร์นเดิมของหน้าอุปกรณ์
+- `getTechnicianNames()`/`listTechnicianNames()` **ยังใช้อยู่จริงอีก 3 จุด** (ไม่เกี่ยวกับงานนี้ —
+  `visit-fields.tsx`/`visit-rounds.tsx` ของช่างนอก, `repairs/page.tsx` ตัวกรอง) **ไม่ได้ลบทิ้ง**
+
+### บั๊กที่เจอตอนรีวิวซ้ำรอบสอง (หลังทดสอบเบราว์เซอร์ครบแล้ว) — แก้แล้วทั้งคู่
+
+1. **Query ซ้ำซ้อนที่หน้าอุปกรณ์** — เดิมเรียกทั้ง `getAssetRepairAggregate()` (query แยก) และ
+   `getAssetRepairHistoryRows()` (query ใหม่) ยิง ticket/visit/แบต/หมึก ชุดเดียวกันซ้ำ 2 รอบทุกครั้งที่
+   เปิดหน้า — แก้เป็นเรียก `getAssetRepairHistoryRows()` ตัวเดียว แล้วคำนวณ `repairAgg` จากแถวดิบผ่าน
+   `mergeRepairAggregate()` (ตรวจแล้วว่า `openTicket` field ที่ตัดออกไปไม่มีใครใช้ในหน้านี้ — banner
+   "กำลังส่งซ่อม" ใช้ `openWholeMachineTicket` จากตัวแปรอื่นแยกต่างหาก) **ยืนยันด้วยสคริปต์กับข้อมูลจริง
+   ว่าตัวเลขเหมือนเดิมทุกประการ (5 asset)**
+2. **ช่องโหว่จริง: คนลาออกแล้วอาจยังเลือกเป็นช่างซ่อมได้** — `searchItTechnicians` รุ่นแรกเช็คแค่
+   `AppUser.isActive` (บัญชีล็อกอิน) ไม่ได้เช็ค `Employee.isActive` (ธงคนละตัว = สถานะจ้างงาน "พ้นสภาพ"
+   ตั้งแยกได้จากหน้า `/settings?tab=emp`) — ถ้า HR ปิด Employee ก่อนแต่ยังไม่ทันปิดบัญชีล็อกอิน คนนั้น
+   จะยังโผล่ในรายชื่อช่างซ่อมได้ — เพิ่ม `isActive: true` เข้าเงื่อนไขแล้ว
+
+### ทดสอบแล้ว (เบราว์เซอร์จริงผ่าน Playwright, ล็อกอินจาก `.auth/state.json`)
+
+หน้าอุปกรณ์ (การ์ด 4 ใบ + กราฟ ทั้งมีข้อมูลจริงและไม่มีเลย/EmptyState), หน้าใบซ่อม (การ์ดต้นทุน + แท็บ 6
+กราฟ mount ถูกต้องตอนคลิกครั้งแรก + ตาราง + ป้าย "ใบนี้"), Print Preview ทั้ง 2 หน้า (ยืนยันด้วยโค้ดว่า
+**0 recharts SVG** โผล่ตอนพิมพ์ ตารางขึ้นแทนถูกต้อง), มือถือ 375px (ไม่มี horizontal overflow ทั้งคู่),
+flow เลือกช่างซ่อม 2 ใน 3 จุด (`open-repair-dialog`/`repair-edit-dialog` — เห็นเฉพาะคน IT ที่ยังทำงาน
+อยู่จริง 4 คน ตรงกับชื่อในทะเบียนจริง, พิมพ์ชื่อมั่วเพิ่มไม่ได้, เปิดแก้ไขใบเก่าแล้วชื่อเดิมยังอยู่ถูกต้อง),
+`tsc --noEmit`/`npm run lint`/`npm test` สะอาด (baseline **1049/1054 ผ่าน 5 fail เดิม ไม่เพิ่ม** — เทสต์
+ใหม่ 8 ตัวใน `asset-repair-trend.test.ts` ผ่านหมด รวมเทียบผลกับ `mergeRepairAggregate()` ตรงกันเป๊ะ)
+
+### ยังไม่ได้ทำ / ยังไม่ได้ทดสอบ
+
+- **`request-detail-panel.tsx` (จุดที่ 3 ของช่างซ่อม IT) ยังไม่ได้คลิกทดสอบจริงในเบราว์เซอร์** — ไม่มี
+  คำร้อง (`RepairRequest`) ที่ยังเปิดอยู่ในฐานข้อมูล ณ ตอนทดสอบให้ลองแปลงเป็นใบซ่อมได้ ใช้แพทเทิร์นเดียว
+  กับอีก 2 จุดที่ทดสอบผ่านแล้วเป๊ะ (`tsc`/lint ผ่าน) แต่ยังไม่เห็นภาพจริง — ควรทดสอบเมื่อมีคำร้องเปิดอยู่
+- **ยังไม่ commit เลยสักไฟล์** — ไฟล์ที่แก้/เพิ่มรอบนี้ทั้งหมด (สำหรับตอน commit):
+  `src/lib/queries/asset-repair-cost.ts` (เพิ่ม `getAssetRepairHistoryRows`), `src/lib/asset-repair-trend.ts`
+  (ใหม่), `src/lib/asset-repair-trend.test.ts` (ใหม่), `src/components/assets/asset-repair-trend-chart.tsx`
+  (ใหม่), `src/components/assets/asset-repair-trend-table.tsx` (ใหม่), `src/components/assets/lazy-charts.tsx`
+  (ใหม่), `src/components/repairs/asset-repair-history-tab.tsx` (ใหม่), `src/lib/actions/lookups.ts`
+  (เพิ่ม `searchItTechnicians`), `src/app/(main)/assets/item/[assetId]/page.tsx`,
+  `src/app/(main)/repairs/[ticketNo]/page.tsx`, `src/app/(main)/repairs/requests/request-detail-panel.tsx`,
+  `src/components/repairs/open-repair-dialog.tsx`, `src/components/repairs/repair-edit-dialog.tsx`
+  — **ห้าม `git add -A`** working tree มีไฟล์ที่ไม่ใช่ของรอบนี้ปน (`scripts/_tmp_av_final.mjs`,
+  ไฟล์ PDF/CSV ที่ root — ไม่ใช่ของงานนี้ อย่าเอาไปด้วย)
+- **มี dev server ทดสอบเปิดค้างอยู่บน localhost:3000** (เปิดเองระหว่างทดสอบ เพราะของ session คู่ขนาน
+  หายไปกลางทาง) — เช็ค `ListAgents` ก่อนปิด เผื่อ session อื่นใช้อยู่ต่อ
+
+---
+
+## Handoff 2569-09-05 (ต่อ 4) — แยก HIS/CRM/กราฟิกให้ดูง่ายบนกระดาน + แจ้งเตือนครบ + เปิดใช้งานจริงแล้ว — เสร็จ ทดสอบ end-to-end จริงครบ commit แล้ว
+
+> ผู้ใช้ขอให้ตรวจโมดูล "งานสั่งทำ" (HIS/CRM/กราฟิก) แบบ mockup ข้อมูลทดสอบดูจริง — เจอว่าทำงานได้ถูกต้อง
+> ด้าน KPI/คำนวณ แต่ **UI แยกไม่ออกว่าใบไหนเป็น stream ไหน** และ **ไม่มีระบบไหนแจ้งเตือนคำร้อง HIS/CRM/
+> งานกราฟิกเลย** ทั้งที่ทำเสร็จมาตั้งแต่ 2569-09-04 — ผ่านสกิล `grilling` ซักทีละข้อจนได้ข้อสรุปครบก่อนลงมือ
+> (ผู้ใช้ยืนยันแผนแล้วบอก "ตรงครับ" ก่อนให้ทำ + "หลังจากลงมือเสร็จก็ลองทดสอบการทำงานจริงอีกรอบ" แล้วตอบ
+> "ทั้งสองอย่าง" ตอนถามว่า "ทำต่อเลยไหม" หมายถึงทั้งจุดที่เหลือ 2 จุดและ commit) **โค้ดเขียนเสร็จ + ทดสอบ
+> end-to-end จริงผ่านเบราว์เซอร์ครบทุกจุดรวมถึงส่งฟอร์มสาธารณะจริง 1 ใบ + commit แล้วบน `main`**
+
+### การตัดสินใจที่ยืนยันกับผู้ใช้แล้ว (grilling ทีละข้อ — ห้ามตีความใหม่)
+
+| # | ประเด็น | ข้อสรุป |
+|---|---|---|
+| 1 | กระดาน | รวมกระดานเดียว (`/repairs/requests`) ไม่แยกกระดาน — ใช้ป้ายแยกแทน |
+| 2 | รูปแบบป้าย | Badge สี เฉพาะ HIS/CRM (IT ไม่มีป้ายเลย — คือ default ของบอร์ดอยู่แล้ว) |
+| 3 | สี badge | ให้ผมเลือกเองตอนเห็นของจริง — ใช้ `RequestStream.accent` ที่มีอยู่แล้ว (ตั้งได้ที่
+    `/settings/request-streams`) ไม่ hardcode สีใหม่ |
+| 4 | ตัวกรองโหมดรายการ | เพิ่มชิปกรอง stream เหมือนโหมดบอร์ด (เดิมมีแค่โหมดบอร์ด) |
+| 5 | สิทธิ์ผู้ใช้ | ณภัทร (HIS) + วุฒินันท์ (กราฟิก) เปลี่ยนจาก `viewer`→`staff` ทันที (เดิม `viewer` ไม่มี
+    capability อะไรเลย เปิด `/design` ไม่ได้ด้วยซ้ำ) |
+| 6 | มอบหมายอัตโนมัติ | ตั้ง `RequestStream.defaultAssigneeEmail`: HIS→ณภัทร, CRM→ปรเมศวร์ (แค่เติมชื่อ
+    ช่องผู้รับผิดชอบ **ไม่ได้แปลว่ารับทราบงาน** — SLA ตอบรับยังต้องกดเปลี่ยนสถานะเองเหมือนเดิม) |
+| 7 | SLA HIS/CRM | คงค่ากลางเดียวกับ IT ไปก่อน (ไม่ตั้งแยก) |
+| 8 | ระดับเตือน | คำร้อง HIS/CRM รอรับ + งานกราฟิกรอรับงาน + งานกราฟิกเลยกำหนดส่ง **ทั้ง 3 หมวดขึ้นกระดิ่ง
+    แดง** (`redRule: "always"`) เหมือนคำร้อง IT ไม่ใช่ขึ้นเงียบๆ แบบ KPI/โครงการ |
+| 9 | เปิดใช้งานจริง | แก้ครบ + tsc/test ผ่านสะอาดแล้วเปิด `active=true` ให้ HIS/CRM ทันที ไม่รอรอบหน้า |
+
+### บั๊กจริงที่เจอตอน mockup ทดสอบ (แก้แล้วทั้งคู่ ก่อนเริ่ม grilling)
+
+1. **หน้า `/design` ชิปกรองสถานะโชว์ `0` ทุกอันเสมอ** ทั้งที่ตารางมีแถวจริง — `design-list-client.tsx`
+   เดิมตั้ง `STATUS_FILTERS` เป็นค่าคงที่ระดับโมดูล `count: 0` ตายตัว ไม่เคยนับจากข้อมูลจริงเลย (ทุกหน้าอื่น
+   ในระบบใช้แพทเทิร์น `buildStatusFilters(data)` คำนวณสดอยู่แล้ว เช่น `asset-table-shared.tsx`) —
+   แก้เป็นฟังก์ชันคำนวณจาก `rows` จริงผ่าน `useMemo`
+2. **การ์ดคำร้อง HIS/CRM มีไอคอนหมุดสถานที่ (`MapPin`) ลอยเปล่าๆ ไม่มีข้อความ** — `request-card.tsx`
+   เดิมแสดง `<MapPin/>{r.location}` แบบไม่มีเงื่อนไข ทั้งที่ HIS/CRM ไม่เก็บฟิลด์สถานที่ (ค่าเป็น `""`
+   เสมอ) — แถวในโหมดรายการ (`request-row.tsx`) เช็ค `r.location &&` ไว้ถูกแล้วอยู่ก่อนแล้ว ตกหล่นแค่การ์ด
+
+### สิ่งที่ทำ
+
+1. **`RequestStream.accent`** — เดิมมี field นี้อยู่แล้ว (ตั้งค่าได้ที่ `/settings/request-streams`
+   ใช้ชุดคีย์เดียวกับ `ACCENT` ใน `requests/shared.ts`: neutral/amber/violet/sky/emerald/rose) แต่
+   **ไม่เคยถูกใช้แสดงผลที่ไหนเลยนอกจากหน้าตั้งค่าเอง** — ตรวจพบว่า HIS ตั้งไว้เป็น `violet` ซึ่งชนกับสี
+   badge ความเร่งด่วน "ปานกลาง" ที่อยู่บนการ์ดเดียวกันพอดี (ทั้งคู่ `border-violet/25 bg-violet/10
+   text-violet`) แก้เป็น `sky` แทน (IT เองก็ตั้งเป็น sky อยู่แล้วแต่ไม่ชนกันเพราะ IT ไม่แสดง badge เลย)
+   CRM คงเดิมเป็น `amber`
+2. **`StreamBadge`** (`src/app/(main)/repairs/requests/stream-badge.tsx`, ใหม่) — คอมโพเนนต์เดียวใช้ร่วม
+   3 จุด (การ์ด/แถวรายการ/หน้ารายละเอียด) คืน `null` ทันทีถ้า `code === "it_support"` ตามข้อสรุป #2 สีมา
+   จาก `ACCENT[accent]` ผ่าน `RequestStream.accent` ที่ query เพิ่ม (ต้องเพิ่ม `select: { accent: true }`
+   ที่ **3 จุด**: `repairs/requests/page.tsx`, `repairs/dispatch/page.tsx`,
+   `repairs/requests/[requestId]/page.tsx` — เพิ่ม `streamAccent` เข้า `Row` type ใน `shared.ts` +
+   `row-mapper.ts`)
+3. **โหมด "รายการ" มีตัวกรอง stream แล้ว** — `RequestList` รับ `streamOptions`/`streamFilter`/
+   `onStreamFilter` (ยกสถานะจาก `RequestsInbox` มาใช้ตัวเดียวกับโหมดบอร์ด ไม่แยก state) กรองก่อนเข้า
+   tab/สถิติ/pagination ทั้งหมด (`streamed` useMemo) ชิปโผล่เฉพาะมีมากกว่า 1 stream ปนกันจริง
+4. **สิทธิ์ผู้ใช้ + มอบหมายอัตโนมัติ** (แก้ข้อมูลจริงบน production ตรงๆ ผ่านสคริปต์ ไม่ใช่โค้ด) —
+   `napat.yamboo@semed.co.th` (ณภัทร) และ `wuttinan.chinathet@semed.co.th` (วุฒินันท์)
+   `role: viewer → staff` · `RequestStream.defaultAssigneeEmail`: `his`→`napat.yamboo@semed.co.th`,
+   `crm`→`porameth.panruengrit@semed.co.th` **⚠️ เจอบั๊กระหว่างทำ**: พิมพ์อีเมลผิดรอบแรกเป็น
+   `napat.yaemboo@semed.co.th` (อีเมลจากทะเบียนพนักงาน/`Employee.email`) ซึ่งเป็นคนละอีเมลกับบัญชี
+   ล็อกอินจริง (`AppUser.email` = `napat.yamboo@semed.co.th` สะกดต่างกัน "yamboo" vs "yaemboo") —
+   `assignedToEmail`/`defaultAssigneeEmail` ต้องอ้างอิง **`AppUser.email` เท่านั้น** (คือ list `staff`
+   ที่ทุก dropdown มอบหมายทั้งระบบดึงมาใช้) ไม่ใช่ email ของ Employee ถ้าสองตารางนี้สะกดอีเมลไม่ตรงกันจะ
+   เจอบั๊กนี้ซ้ำได้อีก แก้ไขให้ถูกแล้วในรอบนี้
+5. **แจ้งเตือนใหม่ 3 หมวด** (`redRule: "always"` ทั้งหมดตามข้อสรุป #8) — ต้องแก้ **5 จุดพร้อมกัน** ตาม
+   กติกาเดิม: `alerts/registry.ts` (+`registry.test.ts` เลข `27→30`), `alerts.ts` (query ใหม่ 3 ตัวต่อท้าย
+   `Promise.all`/destructuring เป็นตัวสุดท้ายเสมอตามกติกา positional), `alerts-board.tsx`,
+   `alerts/page.tsx`, **และ `today-board.tsx`/`today/page.tsx` ด้วย** (คนละกลไกจาก `categoriesFor()`
+   generic — เป็นลิสต์คัดมือแยกต่างหาก ตามที่ handoff เดิมของโมดูลโครงการงบประมาณเคยเตือนไว้แล้ว):
+   - `programmerPendingRequests` — คำร้อง HIS/CRM สถานะ `new` (`streamId != IT_SUPPORT_STREAM_ID`) คนละ
+     กองกับ `pendingRequests` เดิมที่กรองเฉพาะ it_support อยู่แล้ว (comment เดิมในโค้ดบอกไว้ตั้งแต่
+     2569-09-04 ว่า "คำร้อง HIS/CRM มีคนดูแลแยก ไม่ควรมาปน" — ตอนนั้นยังไม่มีหมวดแยกให้จริงๆ)
+   - `designPendingRequests` — งานกราฟิกสถานะ `new`
+   - `designOverdue` — งานกราฟิกที่ `committedDueDate < วันนี้` และสถานะยังไม่ใช่ `delivered`/`cancelled`
+     (`accepted`/`in_progress`/`waiting_info`/`review`) **ไม่ได้หัก pause แบบสูตร G1 จริง** (ใช้
+     `computeEffectiveDueDate` ที่หัก pause แล้วในเฟส 3b ของ KPI) — อันนี้เตือนคร่าวๆ ให้รู้ตัวเร็ว
+     ไม่ใช่ตัวเลขที่ยึดถือ ถ้าจะเอาแม่นเป๊ะต้องดึง `lib/design/pause.ts` มาคำนวณซ้ำ (ยังไม่ทำ — ตั้งใจเก็บ
+     ง่ายไว้ก่อนสำหรับ alert เตือน ไม่ใช่ KPI)
+6. **เปิดใช้งานจริง** — `RequestStream.active`: `his`/`crm` → `true` (แก้ข้อมูลจริงตรงๆ หลัง tsc/test
+   ผ่านสะอาด ตามข้อสรุป #9)
+
+### ทดสอบแล้ว (mockup ข้อมูลจริงบน production ผ่านเบราว์เซอร์ทั้งหมด แล้วล้างออกครบ)
+
+Seed คำร้อง HIS/CRM + งานกราฟิก (รวมเคส "เลยกำหนดส่ง") ผ่านสคริปต์ Prisma ตรง ยืนยันด้วยภาพจริง:
+badge สี HIS(ฟ้า)/CRM(เหลืองอำพัน) ไม่ชนกับ badge ความเร่งด่วนบนการ์ดเดียวกัน, โหมดรายการมีชิปกรอง
+stream ทำงานถูกต้อง, หน้า `/design` ชิปสถานะนับถูกแล้ว, หน้ารายละเอียดคำร้อง HIS แสดง badge ถูกต้อง,
+`/today` และ `/alerts` ขึ้นครบทั้ง 3 หมวดใหม่พร้อมตัวเลข/เนื้อหาถูกต้อง — **ทดสอบเพิ่มอีกขั้น: ส่งฟอร์ม
+สาธารณะ `/report-issue?stream=his` จริงจนจบ** (ฟอร์มโชว์เฉพาะ ชื่อ/แผนก/รายละเอียด/วันที่/ความเร่งด่วน
+ไม่มีสถานที่/ประเภทปัญหา ตรงตามที่ scope ไว้ตั้งแต่ 2569-09-04 ต่อ 4) ได้เลขที่คำร้อง `HIS-...` จริง
+ยืนยัน pipeline ทั้งสายทำงานถูกต้องตั้งแต่ฟอร์ม→API route→validation→DB→track token — ลบข้อมูลทดสอบ
+ทั้งหมดออกจาก production หลังทดสอบเสร็จ (ยืนยันด้วย query: เหลือคำร้อง IT เดิม 14 ใบ, งานกราฟิก 0 ใบ)
+
+`npx tsc --noEmit` สะอาด, `npm test` 1049/1054 ผ่าน (baseline 5 fail เดิมเป๊ะ ไม่เพิ่ม — เห็นรายชื่อ
+เดียวกับที่ handoff อื่นบันทึกไว้: restoreAssetSnapshot mapping, asset-prefill.test.ts, Recharts Tooltip
+cursor, use-server guard, palette token)
+
+### เพิ่มเติมหลังผู้ใช้ตอบ "ทำต่อเลยไหม" → "ทั้งสองอย่าง" (ซ่อนปุ่มแปลงเป็นใบซ่อม + ติดป้าย stream ใน global search แล้ว commit)
+
+1. **ซ่อนการ์ด "แปลงเป็นใบซ่อม" สำหรับ HIS/CRM** (`request-detail-panel.tsx`) — เดิมโผล่ให้กดได้ทั้งที่
+   server (`convertRequestToTicket`) reject เงียบๆ มาตั้งแต่เฟส 2 ของ 2569-09-04 อยู่แล้ว ตอนนี้ทั้งการ์ด
+   แสดงเฉพาะ `streamCode === "it_support"` **หรือ** มี `convertedTicket` อยู่แล้ว (เผื่อเคส legacy ที่
+   แปลงไปก่อนมี guard ยังต้องเห็นสถานะ "แปลงแล้ว → ...") ทดสอบเบราว์เซอร์จริงยืนยันแล้วว่าการ์ดหายไปจาก
+   หน้าคำร้อง HIS จริง (คงเหลือแค่ ข้อมูลผู้แจ้ง → stepper → รายละเอียด/อาการ → ความคิดเห็น)
+2. **Global search ติดป้าย stream ให้ผลลัพธ์คำร้อง HIS/CRM แล้ว** — `searchAll` (`lookups.ts`) เพิ่ม
+   `select: { stream: { select: { code, name } } }` ใน query `repairRequest` แล้ว prepend
+   `stream.name` เข้า `sub` เฉพาะเมื่อไม่ใช่ `it_support` (ตรงกับกติกา "IT ไม่มีป้าย" ของ badge บนบอร์ด)
+   ทดสอบจริง: พิมพ์ `HIS-...` ในช่องค้นหา (topbar) แล้วกด ArrowDown เพื่อเปิด dropdown (เจอ **UX quirk
+   เดิมที่ไม่เกี่ยวกับรอบนี้**: dropdown ไม่เปิดอัตโนมัติตอนพิมพ์ครั้งแรกถ้ายังไม่เคย focus ตอนมีผลลัพธ์อยู่
+   ก่อน ต้องกด ArrowDown/Enter ครั้งแรกก่อน — เป็นพฤติกรรมเดิมของ `global-search.tsx` ไม่ใช่บั๊กที่รอบนี้
+   สร้าง ไม่ได้แก้เพราะนอก scope) ผลลัพธ์ขึ้น "ระบบ HIS · ทดสอบ HIS ปิดท้าย" ถูกต้อง
+3. **Commit แล้ว** — ทั้งหมดในหัวข้อนี้รวมกับ "ต่อ 4" ด้านบน commit เป็นก้อนเดียวบน `main`
+
+### ยังไม่ได้ทำ / ทราบแล้วว่าไม่ใช่ของรอบนี้
+
+- **`programmerPendingRequests`/`designPendingRequests`/`designOverdue` ยังไม่เคยมีข้อมูลจริงเกิดขึ้นเอง
+  เลย** (ทดสอบด้วย mockup ทั้งหมด แล้วลบออก) ต้องรอมีคำร้อง/งานจริงไหลเข้าถึงจะเห็นพฤติกรรมจริงบน
+  production
+- **Commit แล้วบน `main`** (ผู้ใช้สั่ง "ทำต่อเลย" ครอบคลุมทั้งงานที่เหลือและ commit) — ไฟล์ที่แก้/เพิ่ม
+  ทั้งหมดของหัวข้อนี้รวม "ต่อ 4": `src/app/(main)/repairs/requests/stream-badge.tsx` (ใหม่),
+  `src/app/(main)/repairs/requests/{shared,row-mapper,request-card,request-row,
+  request-detail-panel,request-list,requests-inbox,page}.tsx|ts`,
+  `src/app/(main)/repairs/requests/list-logic.test.ts`, `src/app/(main)/repairs/requests/[requestId]/page.tsx`,
+  `src/app/(main)/repairs/dispatch/page.tsx`, `src/app/(main)/design/design-list-client.tsx`,
+  `src/lib/alerts.ts`, `src/lib/alerts/{registry,registry.test}.ts`,
+  `src/components/alerts/alerts-board.tsx`, `src/app/(main)/alerts/page.tsx`,
+  `src/components/today/today-board.tsx`, `src/app/(main)/today/page.tsx`, `src/lib/actions/lookups.ts`
+  — เลือกเฉพาะไฟล์เหล่านี้ตอน `git add` (working tree มีไฟล์ของ session คู่ขนานปนอยู่มาก ดูหัวข้อ
+  "ต่อ 3" ด้านบน — SmartCMMS/ช่างซ่อม IT คนละเรื่องกันเลย คนละไฟล์ส่วนใหญ่ ยกเว้น
+  `request-detail-panel.tsx`/`lookups.ts` ที่ทั้งสองรอบแก้คนละจุดในไฟล์เดียวกัน ไม่ชนกัน)
+- ข้อมูลจริงบน production ที่แก้ไปแล้ว (role/defaultAssigneeEmail/accent/active) เป็นคนละส่วนจากโค้ด
+  ทำไปตั้งแต่ก่อน commit แล้ว ไม่ต้องทำซ้ำ
+
+---
+
 ## Tech Stack
 
 | Layer | Tool | หมายเหตุ |

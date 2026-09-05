@@ -15,7 +15,8 @@ export default async function TodayPage() {
   const total =
     a.overdueRepair.length + a.dueTodayRepair.length + a.pendingRequests.length + a.pendingAccessRequests.length +
     a.pmOverdue.length + a.pmDueToday.length + a.outOfStock.length + a.lowStock.length + a.noOwner.length +
-    a.kpiPending.length + a.projectOverdue.length + a.projectChangeRequestPending.length;
+    a.kpiPending.length + a.projectOverdue.length + a.projectChangeRequestPending.length +
+    a.programmerPendingRequests.length + a.designPendingRequests.length + a.designOverdue.length;
   return (
     <PageShell subnav={<TodaySubnav />} title="งานประจำวัน" subtitle={total > 0 ? `${total} รายการที่ทีมต้องลงมือทำ` : "ไม่มีงานค้าง"}>
       <div className="flex justify-end">
@@ -28,7 +29,10 @@ export default async function TodayPage() {
           overdueRepair: a.overdueRepair,
           dueTodayRepair: a.dueTodayRepair,
           pendingRequests: a.pendingRequests,
+          programmerPendingRequests: a.programmerPendingRequests,
           pendingAccessRequests: a.pendingAccessRequests,
+          designPendingRequests: a.designPendingRequests,
+          designOverdue: a.designOverdue,
           pmOverdue: a.pmOverdue,
           pmDueToday: a.pmDueToday,
           outOfStock: a.outOfStock,

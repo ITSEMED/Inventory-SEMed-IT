@@ -1,7 +1,7 @@
 import {
   ShieldAlert, ShieldOff, BatteryWarning, Signal, Boxes, PackageX, AppWindow,
   UserX, Wrench, Inbox, CalendarClock, Wifi, Cpu, FileText, Clock, CalendarRange, KeyRound,
-  WifiOff, ShieldX, History, UserMinus, GanttChartSquare, FileClock,
+  WifiOff, ShieldX, History, UserMinus, GanttChartSquare, FileClock, Palette, AlarmClock,
 } from "lucide-react";
 import { isRedTier } from "@/lib/utils/alert-throttle";
 
@@ -31,7 +31,7 @@ export type AlertSeverity = "critical" | "warning" | "info";
 export type AlertKind = "countdown" | "state";
 
 /** entity ที่ alert ชี้ไป — เฟส 2 ใช้ประกอบรหัสสังเคราะห์ของ ack (`<category>:<entity>:<pk>`) */
-export type AlertEntity = "asset" | "component" | "ticket" | "request" | "pm" | "stock" | "contract" | "loan" | "software" | "access_request" | "agent_device" | "employee" | "kpi" | "budget_project";
+export type AlertEntity = "asset" | "component" | "ticket" | "request" | "pm" | "stock" | "contract" | "loan" | "software" | "access_request" | "agent_device" | "employee" | "kpi" | "budget_project" | "design_request";
 
 /**
  * กระดิ่งสองชั้น — เลขแดงต้องหมายถึง "ต้องลงมือวันนี้" เท่านั้น
@@ -55,7 +55,10 @@ export type AlertCategoryKey =
   | "m365VanishedAccount"
   | "kpiPending"
   | "projectOverdue"
-  | "projectChangeRequestPending";
+  | "projectChangeRequestPending"
+  | "programmerPendingRequests"
+  | "designPendingRequests"
+  | "designOverdue";
 
 export type AlertCategoryMeta = {
   key: AlertCategoryKey;
@@ -90,7 +93,14 @@ export const ALERT_CATEGORIES: AlertCategoryMeta[] = [
   { key: "dueTodayRepair", title: "ส่งซ่อมครบกำหนดคืนวันนี้", digestLabel: "⏰ ส่งซ่อมครบกำหนดคืนวันนี้", icon: Clock, severity: "warning", empty: "ไม่มีงานซ่อมครบกำหนดวันนี้", href: "/repairs", surfaces: ALL, kind: "state", entity: "ticket", redRule: "always" },
   { key: "pmDueToday", title: "PM ครบกำหนดวันนี้", digestLabel: "⏰ PM ครบกำหนดวันนี้", icon: Clock, severity: "warning", empty: "ไม่มี PM ครบกำหนดวันนี้", href: "/pm", surfaces: ALL, kind: "state", entity: "pm", redRule: "always" },
   { key: "pendingRequests", title: "ใบแจ้งซ่อมรอรับเข้า", digestLabel: "📥 ใบแจ้งซ่อมรอรับเข้า", icon: Inbox, severity: "info", empty: "ไม่มีใบแจ้งซ่อมค้าง", href: "/repairs/requests", surfaces: ALL, kind: "state", entity: "request", redRule: "always" },
+  // คำร้อง HIS/CRM (โปรแกรมเมอร์ดูแล) — แยกกองจาก pendingRequests ข้างบนซึ่งกรองเฉพาะ it_support
+  // ไว้แล้ว (ดูคอมเมนต์ alerts.ts) ตั้งใจให้ขึ้นกระดิ่งแดงเหมือนกัน (ตกลงกับผู้ใช้ 2569-09-05 grilling —
+  // ก่อนหน้านี้คำร้อง HIS/CRM ไม่ขึ้นแจ้งเตือนที่ไหนเลย ต้องเปิดหน้าเข้าไปดูเองทุกครั้ง)
+  { key: "programmerPendingRequests", title: "คำร้อง HIS/CRM รอรับเข้า", digestLabel: "📥 คำร้อง HIS/CRM รอรับเข้า", icon: Inbox, severity: "info", empty: "ไม่มีคำร้อง HIS/CRM ค้าง", href: "/repairs/requests", surfaces: ALL, kind: "state", entity: "request", redRule: "always" },
   { key: "pendingAccessRequests", title: "คำขอสิทธิ์รออนุมัติ", digestLabel: "🔑 คำขอสิทธิ์รออนุมัติ", icon: KeyRound, severity: "info", empty: "ไม่มีคำขอสิทธิ์รออนุมัติ", href: "/access-requests", surfaces: ALL, kind: "state", entity: "access_request", redRule: "always" },
+  // งานกราฟิก — คนละกองกับคำร้อง (RepairRequest) เพราะเป็นคนละตาราง (DesignRequest) เอง
+  { key: "designPendingRequests", title: "งานกราฟิกรอรับงาน", digestLabel: "🎨 งานกราฟิกรอรับงาน", icon: Palette, severity: "info", empty: "ไม่มีงานกราฟิกรอรับ", href: "/design", surfaces: ALL, kind: "state", entity: "design_request", redRule: "always" },
+  { key: "designOverdue", title: "งานกราฟิกเลยกำหนดส่ง", digestLabel: "⏰ งานกราฟิกเลยกำหนดส่ง", icon: AlarmClock, severity: "warning", empty: "ไม่มีงานกราฟิกเลยกำหนด", href: "/design", surfaces: ALL, kind: "state", entity: "design_request", redRule: "always" },
 
   // ── นับถอยหลัง — แดงเมื่อ ≤30 วัน ที่เหลือแสดงได้แต่ไม่บวกเลข ──
   { key: "upsBattery", title: "UPS ต้องเปลี่ยนแบต (30 วัน)", digestLabel: "🔋 UPS เปลี่ยนแบต (30 วัน)", icon: BatteryWarning, severity: "critical", empty: "ยังไม่มี UPS ที่ต้องเปลี่ยนแบต", href: "/alerts", surfaces: ALL, kind: "countdown", entity: "asset", redRule: "byDays", throttleDigest: true },
