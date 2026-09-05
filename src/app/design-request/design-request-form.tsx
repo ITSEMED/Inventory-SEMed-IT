@@ -9,11 +9,12 @@ import { DatePicker } from "@/components/ui/date-picker";
 import { formatTrackToken } from "@/lib/track-token";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { departmentLabel, departmentIdForEmployee, DEPARTMENT_PLACEHOLDER, type DepartmentOption, type EmployeeOption } from "@/lib/public-form-options";
-import { DESIGN_WORK_TYPES } from "@/lib/design/work-types";
 
 interface DesignRequestFormProps {
   departments: DepartmentOption[];
   employees: EmployeeOption[];
+  /** ตัวเลือก "ลักษณะงาน" ที่แอดมินตั้งไว้ที่ /settings/design-work-types (ส่งมาจาก server) */
+  workTypes: string[];
 }
 
 const MAX_FILES = 5;
@@ -43,7 +44,7 @@ const EMPTY: FormState = {
   description: "", sizeSpec: "", quantity: "", channel: "", requestedDueDate: "",
 };
 
-export function DesignRequestForm({ departments, employees }: DesignRequestFormProps) {
+export function DesignRequestForm({ departments, employees, workTypes }: DesignRequestFormProps) {
   const [v, setV] = useState<FormState>(EMPTY);
   const [files, setFiles] = useState<{ path: string; sizeKB: number; preview: string }[]>([]);
   const [uploading, setUploading] = useState(false);
@@ -240,21 +241,21 @@ export function DesignRequestForm({ departments, employees }: DesignRequestFormP
         <Combobox id="f-requesterName" value={v.requesterName} onChange={pickRequesterName}
           options={employeeNames} placeholder="พิมพ์ค้นหา หรือเลือกชื่อ…" openDirection="down" />
       </FieldWrap>
-      <FieldWrap id="f-requesterPhone" label="เบอร์ติดต่อ">
-        <input id="f-requesterPhone" type="tel" inputMode="tel" value={v.requesterPhone} onChange={(e) => set("requesterPhone", e.target.value)} className={inputClass(false)} />
-      </FieldWrap>
       <FieldWrap id="f-departmentId" label="แผนก">
         <Select id="f-departmentId" aria-label="แผนก" value={v.departmentId} onChange={(e) => set("departmentId", e.target.value)} className={inputClass(false)}>
           <option value="">{DEPARTMENT_PLACEHOLDER}</option>
           {departments.map((d) => <option key={d.id} value={d.id}>{departmentLabel(d)}</option>)}
         </Select>
       </FieldWrap>
+      <FieldWrap id="f-requesterPhone" label="เบอร์ติดต่อ">
+        <input id="f-requesterPhone" type="tel" inputMode="tel" value={v.requesterPhone} onChange={(e) => set("requesterPhone", e.target.value)} className={inputClass(false)} />
+      </FieldWrap>
 
       <h2 className="pt-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">รายละเอียดงาน</h2>
       <FieldWrap id="f-workType" label="ลักษณะงาน" required error={errors.workType}>
         <Select id="f-workType" aria-label="ลักษณะงาน" aria-invalid={!!errors.workType} value={v.workType} onChange={(e) => set("workType", e.target.value)} className={inputClass(!!errors.workType)}>
           <option value="">— เลือก —</option>
-          {DESIGN_WORK_TYPES.map((w) => <option key={w} value={w}>{w}</option>)}
+          {workTypes.map((w) => <option key={w} value={w}>{w}</option>)}
         </Select>
       </FieldWrap>
       <FieldWrap id="f-title" label="ชื่องาน" required error={errors.title}>
