@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { CheckCircle2 } from "lucide-react";
+import { ServiceSuccessIcon } from "@/components/public/service-success-panel";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -118,9 +118,7 @@ export function LoanRequestForm({ assets, departments, employees }: { assets: Lo
   if (result) {
     return (
       <div role="status" aria-live="polite" className="flex flex-col items-center gap-4 py-6 text-center">
-        <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-primary/25 bg-primary/10">
-          <CheckCircle2 className="h-8 w-8 text-primary" />
-        </div>
+        <ServiceSuccessIcon service="loan" />
         <div>
           <h2 ref={successHeadingRef} tabIndex={-1} className="font-manrope text-lg font-semibold text-foreground outline-none">
             ส่งคำขอยืมแล้ว {result.created.length} เครื่อง

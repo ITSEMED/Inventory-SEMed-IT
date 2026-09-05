@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { AlertCircle, CheckCircle2, Loader2, Copy, Check, Camera, UserRound, ListChecks, PenLine } from "lucide-react";
+import { AlertCircle, Loader2, Copy, Check, Camera, UserRound, ListChecks, PenLine } from "lucide-react";
+import { ServiceSuccessIcon } from "@/components/public/service-success-panel";
 import { cn } from "@/lib/utils";
 import { Select } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
@@ -172,9 +173,7 @@ export function AccessRequestForm({ departments, systemOptions, jobTitleOptions 
   if (requestNo) {
     return (
       <div role="status" aria-live="polite" className="flex flex-col items-center gap-5 py-6 text-center">
-        <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-sky/25 bg-sky/10">
-          <CheckCircle2 className="h-8 w-8 text-sky" />
-        </div>
+        <ServiceSuccessIcon service="access" />
         <div>
           <h2 ref={successHeadingRef} tabIndex={-1} className="font-manrope text-lg font-semibold text-foreground outline-none">ส่งคำขอเรียบร้อยแล้ว</h2>
           <p className="mt-1 text-sm text-muted-foreground">ฝ่าย IT จะตรวจสอบและดำเนินสายอนุมัติต่อไป</p>

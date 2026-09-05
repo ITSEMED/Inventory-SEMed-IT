@@ -1,5 +1,4 @@
 import { prisma } from "@/lib/prisma";
-import { Cpu } from "lucide-react";
 import { ReportForm } from "./report-form";
 import { getAppSettings } from "@/lib/actions/app-settings";
 import { getTicketConfig } from "@/lib/ticket-config";
@@ -7,8 +6,9 @@ import { getRequestStreams } from "@/lib/stream-config";
 import { getDepartments } from "@/lib/lookups";
 import { PublicShell } from "@/components/public/public-shell";
 import { PublicFooter } from "@/components/public/public-footer";
-import { TrackPill } from "@/components/public/track-pill";
-import { BackLink } from "@/components/ui/back-link";
+import { ServiceHero } from "@/components/public/service-hero";
+import { ServicePanel } from "@/components/public/service-panel";
+import { PUBLIC_SERVICES } from "@/lib/public-services";
 
 export const dynamic = "force-dynamic";
 
@@ -22,6 +22,8 @@ export const metadata = {
   title: "แจ้งปัญหา IT — โรงพยาบาลซีเมดลีฟวิ่งแคร์",
   description: "ระบบแจ้งปัญหา / ขอซ่อมอุปกรณ์ IT สำหรับพนักงาน (ไม่ต้องเข้าสู่ระบบ)",
 };
+
+const SERVICE = PUBLIC_SERVICES.repair;
 
 export default async function ReportIssuePage({ searchParams }: { searchParams: Promise<{ stream?: string }> }) {
   const sp = await searchParams;
@@ -68,43 +70,20 @@ export default async function ReportIssuePage({ searchParams }: { searchParams: 
   }));
 
   return (
-    <PublicShell width="2xl">
-      {/* ทางออกกลับพอร์ทัล — คนที่สแกน QR แล้วกดผิดการ์ดต้องกลับได้โดยไม่ต้องสแกนใหม่ */}
-      <div className="mb-4">
-        <BackLink href="/service" label="กลับหน้าบริการ" />
-      </div>
+    <PublicShell width="2xl" accentVar={SERVICE.skin.varRef}>
+      <ServiceHero service="repair" variant="form" title={t.form_title} subtitle={t.form_subtitle} />
 
-      {/* Logo / header */}
-      <div className="mb-8 flex flex-col items-center gap-4">
-        <div className="relative flex h-16 w-16 items-center justify-center rounded-2xl border border-primary/25 bg-primary/10">
-          <div className="absolute inset-0 rounded-2xl bg-primary/15 blur-md" />
-          <Cpu className="relative z-10 h-8 w-8 text-primary" />
-        </div>
-        <div className="text-center">
-          <h1 className="font-manrope text-2xl font-bold tracking-tight text-display">{t.form_title}</h1>
-          <p className="mt-1 text-sm tracking-wide text-muted-foreground">{t.form_subtitle}</p>
-        </div>
-
-        {/* ทางเข้าเช็คคำร้องเดิม — ชี้ /service ที่ค้นหาได้ทั้งซ่อม/เบิก/ยืมในช่องเดียว ผู้แจ้งไม่ต้องรู้ว่าเรื่องตัวเองประเภทไหน */}
-        <TrackPill label="มีรหัสติดตามอยู่แล้ว? ติดตามสถานะที่นี่" />
-      </div>
-
-      {/* Form card */}
-      <div className="surface hairline-top relative overflow-hidden rounded-2xl p-6 sm:p-8">
-        <div className="pointer-events-none absolute -top-16 -right-16 h-40 w-40 rounded-full bg-primary/10 blur-3xl" />
-        <div className="pointer-events-none absolute top-0 left-0 h-px w-1/2 bg-gradient-to-r from-transparent via-primary to-transparent animate-beam-x" />
-
+      <ServicePanel service="repair">
         <ReportForm
           departments={departments} sites={sites} fields={fieldDTO} maxFiles={cfg.maxFiles}
           priorityLabels={cfg.priorityLabels} slaResponseHours={cfg.slaResponseHours} employees={employees}
           streamCode={stream.code}
           streamOptions={activeStreams.length > 1 ? activeStreams.map((s) => ({ code: s.code, name: s.name })) : undefined}
         />
-      </div>
+      </ServicePanel>
 
-      {/* Footer */}
       <PublicFooter note={t.form_footer}>
-        <a href="/service" className="mt-1 inline-flex min-h-[44px] items-center text-primary underline-offset-2 hover:underline sm:min-h-0">ติดตามสถานะด้วยรหัสติดตาม →</a>
+        <a href="/service" className={`mt-1 inline-flex min-h-[44px] items-center underline-offset-2 hover:underline sm:min-h-0 ${SERVICE.skin.text}`}>ติดตามสถานะด้วยรหัสติดตาม →</a>
       </PublicFooter>
     </PublicShell>
   );

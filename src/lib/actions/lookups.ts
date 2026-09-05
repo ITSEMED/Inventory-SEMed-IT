@@ -73,6 +73,46 @@ export async function searchItStaff(query: string): Promise<
 }
 
 /**
+ * ช่างซ่อม IT ตอนเลือก "ซ่อมภายใน" — ต้องเข้าเงื่อนไข**ทั้งสอง**อย่างพร้อมกัน: อยู่แผนก IT (10xx/50xx)
+ * และมีบัญชีล็อกอิน (AppUser) ที่ active คนละนิยามกับ searchItStaff (มีบัญชี ไม่กรองแผนก — บัญชี/HR/
+ * ผู้บริหารที่มีบัญชีจะหลุดเข้ามาด้วย) และ searchItDeptEmployees (กรองแผนก ไม่ดูบัญชี) ด้านล่าง
+ */
+export async function searchItTechnicians(query: string): Promise<
+  { id: number; fullName: string; nickname: string | null; department: string | null }[]
+> {
+  await requireAuth();
+  const rows = await prisma.employee.findMany({
+    where: {
+      deletedAt: null,
+      // Employee.isActive=false = "พ้นสภาพ" (ปิดใช้งานที่ /settings?tab=emp) — คนละธงกับ
+      // appUser.isActive (สิทธิ์ล็อกอิน) เจอจริงว่ามีคนพ้นสภาพแล้วบัญชียังไม่ถูกปิดตาม ถ้าไม่กรองตรงนี้
+      // จะเลือกคนที่ลาออกไปแล้วมาเป็นช่างซ่อมได้ (ดู resignDate ใน schema.prisma)
+      isActive: true,
+      appUser: { isActive: true },
+      department: { OR: [{ code: { startsWith: "10" } }, { code: { startsWith: "50" } }] },
+      ...(query
+        ? {
+            OR: [
+              { fullName: { contains: query, mode: "insensitive" } },
+              { nickname: { contains: query, mode: "insensitive" } },
+              { employeeCode: { contains: query, mode: "insensitive" } },
+            ],
+          }
+        : {}),
+    },
+    include: { department: true },
+    orderBy: { fullName: "asc" },
+    take: 25,
+  });
+  return rows.map((e) => ({
+    id: e.id,
+    fullName: e.fullName,
+    nickname: e.nickname,
+    department: e.department?.name ?? null,
+  }));
+}
+
+/**
  * เจ้าหน้าที่ IT ตามแผนก (10xx/50xx) แบบค้นหาได้ — ต่างจาก searchItStaff ที่กรองด้วย appUser.isActive
  * (คนละนิยาม "IT staff": อันนี้กรองแผนกในทะเบียนพนักงานเหมือน getItEmployees ใน src/lib/lookups.ts)
  */

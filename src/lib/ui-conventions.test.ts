@@ -593,6 +593,9 @@ test("คู่สีที่เป็นตัวหนังสือบน�
       ["foreground", "card", "ตัวหนังสือหลักบนการ์ด"],
       ["muted-foreground", "card", "ตัวหนังสือรองบนการ์ด"],
       ["primary-foreground", "primary", "ตัวหนังสือบนปุ่มหลัก"],
+      // --magenta เป็นสีบริการงานสั่งทำกราฟิกบนหน้าสาธารณะ (2569-09-05) — ไม่มีเทสต์ตัวไหนคุมคอนทราสต์
+      // ให้อัตโนมัติเหมือน token อื่น เพิ่มคู่นี้เองกันสีที่อ่านไม่ออกหลุดผ่าน CI ไปเงียบ ๆ
+      ["magenta", "card", "สีประจำบริการงานกราฟิกบนการ์ด"],
     ];
     for (const [fg, bg, desc] of pairs) {
       const r = ratio(hslToRgb(...pickIn(block, fg)), hslToRgb(...pickIn(block, bg)));

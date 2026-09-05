@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import type { RepairType, RepairStatus } from "@prisma/client";
 import { mergeRepairAggregate, type RepairAggregate } from "@/lib/utils/maintenance-cost";
 import { isOpenRepairStatus } from "@/lib/repair-status";
 
@@ -79,4 +80,82 @@ export async function getAssetRepairAggregates(
 export async function getAssetRepairAggregate(assetId: number): Promise<AssetRepairInfo> {
   const map = await getAssetRepairAggregates([assetId]);
   return map.get(assetId) ?? { totalCost: 0, repairCost: 0, consumableCost: 0, correctiveCount: 0, repairCount: 0, openTicket: null };
+}
+
+/**
+ * แถวดิบของประวัติซ่อม/บำรุง/เปลี่ยนวัสดุสิ้นเปลืองของอุปกรณ์ชิ้นเดียว — ใช้ป้อนกราฟ "แนวโน้มงานซ่อม
+ * และค่าใช้จ่าย" (asset-repair-trend.ts) ที่หน้าอุปกรณ์และหน้าใบซ่อม
+ *
+ * ⚠️ where-clause ต้องตรงกับ `getAssetRepairAggregates()` ด้านบนเป๊ะ (คัดลอกมาจงใจ ไม่ import ร่วม
+ * เพราะอันนั้นรับ assetIds หลายตัวแล้วคืนค่ารวม ส่วนอันนี้คืนแถวดิบของเครื่องเดียว) — ถ้าจะแก้เงื่อนไข
+ * กรองข้อมูล (เช่น เพิ่ม/ตัดสถานะ) ต้องแก้ทั้งสองฟังก์ชันพร้อมกัน ไม่งั้นการ์ดสรุปกับกราฟจะไม่ตรงกัน
+ */
+export type AssetRepairHistoryRows = {
+  tickets: {
+    id: number;
+    ticketNo: string;
+    type: RepairType;
+    status: RepairStatus;
+    createdAt: Date;
+    returnedDate: Date | null;
+    cost: number | null;
+    vendorName: string | null;
+    symptom: string | null;
+  }[];
+  visits: {
+    id: number;
+    visitDate: Date;
+    kind: "corrective" | "preventive";
+    totalCost: number | null;
+    technicianName: string | null;
+  }[];
+  consumables: { replacedDate: Date; price: number | null }[];
+};
+
+export async function getAssetRepairHistoryRows(assetId: number): Promise<AssetRepairHistoryRows> {
+  const [tickets, visits, batteries, toners] = await Promise.all([
+    prisma.repairTicket.findMany({
+      where: { assetId, status: { not: "cancelled" }, deletedAt: null },
+      select: {
+        id: true,
+        ticketNo: true,
+        type: true,
+        status: true,
+        createdAt: true,
+        returnedDate: true,
+        cost: true,
+        vendorName: true,
+        symptom: true,
+      },
+      orderBy: { createdAt: "desc" },
+    }),
+    prisma.maintenanceVisit.findMany({
+      where: { assetId, deletedAt: null, status: { not: "cancelled" } },
+      select: { id: true, visitDate: true, kind: true, totalCost: true, technicianName: true },
+      orderBy: { visitDate: "desc" },
+    }),
+    prisma.upsBatteryReplacement.findMany({
+      where: { assetId, repairTicketId: null },
+      select: { replacedDate: true, price: true },
+    }),
+    prisma.printerTonerReplacement.findMany({
+      where: { assetId, repairTicketId: null },
+      select: { replacedDate: true, price: true },
+    }),
+  ]);
+
+  return {
+    tickets: tickets.map((t) => ({
+      ...t,
+      cost: t.cost != null ? Number(t.cost) : null,
+    })),
+    visits: visits.map((v) => ({
+      ...v,
+      totalCost: v.totalCost != null ? Number(v.totalCost) : null,
+    })),
+    consumables: [...batteries, ...toners].map((c) => ({
+      replacedDate: c.replacedDate,
+      price: c.price != null ? Number(c.price) : null,
+    })),
+  };
 }

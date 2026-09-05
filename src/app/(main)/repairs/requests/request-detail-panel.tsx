@@ -49,6 +49,8 @@ import { useTicketLabels } from "./ticket-labels";
 import { SlaBar } from "./sla-bar";
 import { formatTrackToken } from "@/lib/track-token";
 import { escalateRequestToIncident } from "@/lib/actions/incidents";
+import { EmployeeCombobox, type Emp } from "@/components/assets/employee-combobox";
+import { searchItTechnicians } from "@/lib/actions/lookups";
 
 const KPI_MONTH_FMT = new Intl.DateTimeFormat("th-TH", { month: "long", year: "numeric" });
 
@@ -88,7 +90,9 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
   // convert-to-ticket
   const [picked, setPicked] = useState<AssetHit | null>(null);
   const [rtype, setRtype] = useState<"repair" | "claim" | "internal">("repair");
-  const [cvTechnician, setCvTechnician] = useState("");
+  // ผู้ซ่อม (IT) — เดิมใช้ prop `staff` (ทุก AppUser ที่ active ไม่กรองแผนก) เปลี่ยนเป็น
+  // searchItTechnicians (แผนก IT + มีบัญชีล็อกอิน) ให้ตรงกับ open-repair-dialog.tsx/repair-edit-dialog.tsx
+  const [cvTechnicianEmp, setCvTechnicianEmp] = useState<Emp | null>(null);
   const [expected, setExpected] = useState("");
   const [cvVendor, setCvVendor] = useState("");
   const [cvCost, setCvCost] = useState("");
@@ -123,7 +127,7 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
     const base = {
       requestId: request.id, assetId: picked.id, type: rtype, expectedReturn: expected || null,
       vendorName: rtype === "internal" ? null : cvVendor || null,
-      technicianName: rtype === "internal" ? cvTechnician || null : null,
+      technicianName: rtype === "internal" ? cvTechnicianEmp?.fullName || null : null,
       estimatedCost: cvCost ? Number(cvCost) : null, signatureDataUrl: intakeSignature,
     };
     start(async () => {
@@ -298,7 +302,7 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
                   {rtype === "internal" ? (
                     <div className="grid gap-1">
                       <label className="text-xs text-muted-foreground">ผู้ซ่อม (IT)</label>
-                      <Combobox value={cvTechnician} onChange={setCvTechnician} options={staff.map((s) => s.fullName ?? s.email ?? "").filter(Boolean)} allowCreate placeholder="เลือก/พิมพ์ชื่อผู้ซ่อม" />
+                      <EmployeeCombobox value={cvTechnicianEmp} onChange={setCvTechnicianEmp} search={searchItTechnicians} allowCustom={false} placeholder="เลือกเจ้าหน้าที่ IT..." />
                     </div>
                   ) : (
                     <div className="grid gap-1">

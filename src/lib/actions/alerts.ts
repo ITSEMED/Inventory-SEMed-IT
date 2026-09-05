@@ -33,7 +33,7 @@ export async function getAlertPulse(): Promise<{ newRequests: number; redCount: 
     const redWindow = new Date(Date.now() + RED_TIER_DAYS * 86400000);
     const openTicket = OPEN_TICKET_WHERE satisfies Prisma.RepairTicketWhereInput;
 
-    const [newRequests, overdueRepairs, dueTodayRepairs, pmOverdue, pmDueToday, outOfStock, overdueLoan, warrantySoon, upsSoon, simSoon, pendingAccessRequests] =
+    const [newRequests, overdueRepairs, dueTodayRepairs, pmOverdue, pmDueToday, outOfStock, overdueLoan, warrantySoon, upsSoon, simSoon, pendingAccessRequests, programmerPendingRequests, designPendingRequests, designOverdue] =
       await Promise.all([
         // เฉพาะ IT support — จุดแดงบน sidebar/หน้า /today ต้องไม่ปนกองงาน HIS/CRM (เฟส 2 ของแผน)
         prisma.repairRequest.count({ where: { status: "new", deletedAt: null, streamId: IT_SUPPORT_STREAM_ID } }),
@@ -47,11 +47,17 @@ export async function getAlertPulse(): Promise<{ newRequests: number; redCount: 
         prisma.assetUpsDetail.count({ where: { nextBatteryChangeDate: { gte: now, lte: redWindow } } }),
         prisma.assetMobileDetail.count({ where: { simExpiry: { gte: now, lte: redWindow } } }),
         prisma.accessRequest.count({ where: { status: "pending", deletedAt: null } }),
+        // คำร้อง HIS/CRM รอรับเข้า + งานกราฟิกรอรับ/เลยกำหนดส่ง — ตกลงกับผู้ใช้ตอน grilling 2569-09-05
+        // ว่าทั้ง 3 หมวดนี้ขึ้นกระดิ่งแดงเหมือนคำร้อง IT (redRule:"always" ใน registry.ts)
+        prisma.repairRequest.count({ where: { status: "new", deletedAt: null, streamId: { not: IT_SUPPORT_STREAM_ID } } }),
+        prisma.designRequest.count({ where: { status: "new", deletedAt: null } }),
+        prisma.designRequest.count({ where: { deletedAt: null, status: { in: ["accepted", "in_progress", "waiting_info", "review"] }, committedDueDate: { lt: todayStart } } }),
       ]);
 
     const redCount =
       newRequests + overdueRepairs + dueTodayRepairs + pmOverdue + pmDueToday +
-      outOfStock + overdueLoan + warrantySoon + upsSoon + simSoon + pendingAccessRequests;
+      outOfStock + overdueLoan + warrantySoon + upsSoon + simSoon + pendingAccessRequests +
+      programmerPendingRequests + designPendingRequests + designOverdue;
 
     return { newRequests, redCount };
   } catch {
@@ -92,7 +98,10 @@ export async function getAlertSummary(): Promise<AlertSummary> {
     const raw: (AlertGroup | null)[] = [
       // ── ต้องลงมือวันนี้ (ตรงกับเลขแดงบนกระดิ่ง) ──
       g("requests", "คำร้องใหม่รอรับเข้า", "red", "today", "/repairs/requests", a.pendingRequests),
+      g("programmerRequests", "คำร้อง HIS/CRM รอรับเข้า", "red", "today", "/repairs/requests", a.programmerPendingRequests),
       g("accessRequests", "คำขอสิทธิ์รออนุมัติ", "red", "today", "/access-requests", a.pendingAccessRequests),
+      g("designPending", "งานกราฟิกรอรับงาน", "red", "today", "/design", a.designPendingRequests),
+      g("designOverdue", "งานกราฟิกเลยกำหนดส่ง", "red", "today", "/design", a.designOverdue),
       g("repair", "ส่งซ่อมเกินกำหนดคืน", "red", "today", "/repairs", a.overdueRepair),
       g("repairToday", "ส่งซ่อมครบกำหนดคืนวันนี้", "amber", "today", "/repairs", a.dueTodayRepair),
       g("loan", "ยืมอุปกรณ์เกินกำหนดคืน", "red", "today", "/loans", a.overdueLoan),

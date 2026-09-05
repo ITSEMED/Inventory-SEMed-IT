@@ -68,6 +68,10 @@
        repairs/requests อยู่ (ดู ui-conventions.test.ts/shared.ts) */
     --violet: 262 52% 48%;
     --sky: 214 82% 40%;
+    /* สีบริการ 'งานสั่งทำกราฟิก' บนหน้าสาธารณะ (/service, /design-request, /track-design)
+       ตั้งใจแยกจาก --destructive (แดง = ผิดพลาดเท่านั้น) — ขอบเขตตอนนี้จำกัดแค่หน้าสาธารณะ
+       ยังไม่เพิ่มเข้า KanbanAccent/ACCENT_OPTIONS/STAT_TILE_ACCENTS (2569-09-05) */
+    --magenta: 330 62% 40%;
 
     --secondary: 220 16% 90.5%;
     --secondary-foreground: 220 22% 11%;
@@ -126,6 +130,7 @@
     /* ย้ายจาก hue 162 → 262 (ม่วงคราม) ด้วยเหตุผลเดียวกับฝั่ง light ด้านบน */
     --violet: 262 55% 68%;
     --sky: 217 91% 60%;
+    --magenta: 330 80% 68%;
 
     --secondary: 0 0% 6%;
     --secondary-foreground: 214 32% 91.4%;
@@ -254,14 +259,15 @@
   :root:not(.dark) .kanban-card {
     border-width: 0.5px;
   }
-  /* เส้นไฮไลต์บาง ๆ บนขอบบนการ์ด */
+  /* เส้นไฮไลต์บาง ๆ บนขอบบนการ์ด — ใช้ --svc-soft ถ้าการ์ด/หน้านั้นตั้งสีบริการไว้ (หน้าสาธารณะ
+     /service เป็นต้น) fallback --primary-soft เดิมทุกที่อื่นในแอปที่ไม่ได้ตั้ง --svc-soft */
   .surface::before {
     content: "";
     position: absolute;
     inset: 0 0 auto;
     height: 1px;
     border-radius: 16px 16px 0 0;
-    background: linear-gradient(90deg, transparent, hsl(var(--primary-soft) / 0.35), transparent);
+    background: linear-gradient(90deg, transparent, hsl(var(--svc-soft, var(--primary-soft)) / 0.35), transparent);
     pointer-events: none;
   }
   /* ต่อท้าย .surface เมื่อการ์ดนั้นต้องการทึบปกติ (ไม่โปร่งแสง/ไม่เบลอ) — เช่นการ์ดเมนูบนพื้นหลังที่มี
@@ -448,19 +454,24 @@
     border-color: hsl(var(--border));
   }
 
-  /* hover → เรืองแสงโทนเขียวของธีมเอง (แทนฟ้า-ม่วงของ Nebula เดิม) ทุกการ์ด */
+  /* hover → เรืองแสงโทนเขียวของธีมเอง (แทนฟ้า-ม่วงของ Nebula เดิม) ทุกการ์ด
+     ใช้ --svc/--svc-soft ถ้าตั้งไว้ (หน้าสาธารณะ /service ตั้งต่อการ์ดให้เรืองตามสีบริการ) —
+     fallback เป็น --primary/--primary-soft เดิมทุกที่อื่นในแอปที่ไม่ได้ตั้งค่าตัวแปรนี้
+     ⚠️ ต้องส่ง varRef เต็ม ๆ (เช่น "var(--warm)") เข้า --svc เสมอ ห้ามประกอบ var(--${key}) จากสตริง
+     เพราะ key ที่ไม่มี CSS variable จริงจะทำให้ --svc เป็นค่า invalid แล้วเงา/ขอบหายไปเงียบ ๆ
+     ไม่ fallback เป็นเขียว (ดู public-services.ts) */
   .surface:hover {
-    border-color: hsl(var(--primary) / 0.4);
+    border-color: hsl(var(--svc, var(--primary)) / 0.4);
     box-shadow:
       0 20px 48px -8px rgba(0, 0, 0, 0.5),
-      inset 0 1px 0 hsl(var(--primary-soft) / 0.14),
-      0 0 28px hsl(var(--primary) / 0.16);
+      inset 0 1px 0 hsl(var(--svc-soft, var(--primary-soft)) / 0.14),
+      0 0 28px hsl(var(--svc, var(--primary)) / 0.16);
   }
   :root:not(.dark) .surface:hover {
     box-shadow:
       var(--shadow-pop),
-      0 0 0 1px hsl(var(--primary) / 0.18),
-      0 12px 48px -14px hsl(var(--primary) / 0.28);
+      0 0 0 1px hsl(var(--svc, var(--primary)) / 0.18),
+      0 12px 48px -14px hsl(var(--svc, var(--primary)) / 0.28);
   }
   .surface-interactive {
     /* scale() ขยายจากจุดกึ่งกลางโดย default — การ์ดที่สูงมาก (เช่นลิสต์ยาวไม่มีเพดาน) จะขยับขอบบนขึ้น
@@ -471,18 +482,18 @@
       box-shadow 0.4s ease, border-color 0.4s ease, background-color 0.4s ease;
   }
   .surface-interactive:hover {
-    border-color: hsl(var(--primary) / 0.45);
+    border-color: hsl(var(--svc, var(--primary)) / 0.45);
     box-shadow:
       0 20px 48px -8px rgba(0, 0, 0, 0.5),
-      inset 0 1px 0 hsl(var(--primary-soft) / 0.16),
-      0 0 28px hsl(var(--primary) / 0.18);
+      inset 0 1px 0 hsl(var(--svc-soft, var(--primary-soft)) / 0.16),
+      0 0 28px hsl(var(--svc, var(--primary)) / 0.18);
     transform: translateY(-4px) scale(1.01);
   }
   :root:not(.dark) .surface-interactive:hover {
     box-shadow:
       var(--shadow-pop),
-      0 0 0 1px hsl(var(--primary) / 0.2),
-      0 16px 52px -14px hsl(var(--primary) / 0.3);
+      0 0 0 1px hsl(var(--svc, var(--primary)) / 0.2),
+      0 16px 52px -14px hsl(var(--svc, var(--primary)) / 0.3);
   }
 
   /* ═══ Lumen Console — สปอตไลต์สามชั้นของ page shell (DESIGN.md §0.2) ═══
@@ -598,6 +609,9 @@
     display: none;
   }
   /* Hairline gradient on top edge of a card */
+  /* RISK-1 (2569-09-05): นี่คือเส้นที่ตาเห็นจริงบนขอบบนของการ์ดฟอร์มสาธารณะ (surface hairline-top)
+     ทับ .surface::before อยู่ (ประกาศทีหลัง specificity เท่ากัน) — ต้องใช้ --svc เหมือนกันทุกจุด
+     ไม่งั้นหน้าฟอร์มที่ตั้งสีบริการไว้จะยังเห็นเส้นเขียวเดิม ทั้งที่แก้ .surface::before ไปแล้ว */
   .hairline-top::before {
     content: "";
     position: absolute;
@@ -608,7 +622,7 @@
     background: linear-gradient(
       90deg,
       transparent,
-      hsl(var(--primary) / 0.55),
+      hsl(var(--svc, var(--primary)) / 0.55),
       transparent
     );
     pointer-events: none;

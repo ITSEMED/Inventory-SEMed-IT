@@ -1,7 +1,9 @@
 import Link from "next/link";
-import { Wrench, ShoppingCart, Laptop, ShieldCheck, ChevronRight, Search, KeyRound, Palette, type LucideIcon } from "lucide-react";
+import { ShieldCheck, ChevronRight, Search } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { PublicShell } from "@/components/public/public-shell";
 import { PublicFooter } from "@/components/public/public-footer";
+import { PUBLIC_SERVICES, SERVICE_ORDER, serviceCssVars } from "@/lib/public-services";
 import { CombinedTrackLookup } from "./combined-track-lookup";
 
 export const metadata = {
@@ -17,24 +19,13 @@ export const metadata = {
  * การ์ด "ติดตามสถานะ" เดิมมี 3 อันแยกตามประเภท (ซ่อม/เบิก/ยืม) ผู้แจ้งต้องรู้ก่อนว่าเรื่องของตัวเองเป็น
  * ประเภทไหนถึงจะกดถูกการ์ด ทั้งที่รหัสหน้าตาเหมือนกันหมด — รวมเป็นช่องค้นหาเดียว (CombinedTrackLookup)
  * ให้ resolveTrackToken() เดาประเภทให้แทน ดูรายละเอียดที่ src/lib/actions/track-lookup.ts
+ *
+ * สีการ์ด (2569-09-05) — เดิมลงสีแค่ไอคอนชิป 48px กดเข้าไปแล้วทุกหน้ากลับเป็นเขียว primary เหมือนกัน
+ * หมด (ยกเว้น access-request) ผู้ใช้เจอว่ากดแล้วรู้สึกเหมือนเป็นหน้าเดียวกันหมด — ตอนนี้ดึงสี/ไอคอน
+ * จาก src/lib/public-services.ts จุดเดียว (ใช้ร่วมกับหน้าฟอร์ม/หน้าติดตามปลายทางของบริการนั้นเป๊ะ) และ
+ * เสริมแถบสีเต็มความสูงชิดขอบซ้าย + ตั้ง --svc ต่อการ์ดให้ hover เรืองเป็นสีตัวเอง (ดู
+ * .surface-interactive:hover ใน globals.css) — สีบนการ์ดคือ "คำสัญญา" ว่าปลายทางหน้าตาเป็นแบบนั้นจริง
  */
-const SERVICES: { href: string; icon: LucideIcon; title: string; desc: string; accent: string }[] = [
-  { href: "/report-issue", icon: Wrench, title: "แจ้งปัญหาทั่วไป, HIS, CRM / แจ้งซ่อม", desc: "อุปกรณ์ IT เสีย ใช้งานไม่ได้ หรือปัญหาระบบ HIS/CRM ให้ช่าง/ผู้ดูแลระบบเข้าตรวจ", accent: "amber" },
-  { href: "/design-request", icon: Palette, title: "แจ้งออกแบบสั่งทำงานกราฟิก", desc: "ป้ายไวนิล อินโฟกราฟิก สื่อประชาสัมพันธ์ และสิ่งพิมพ์อื่นๆ", accent: "rose" },
-  { href: "/procurement-request", icon: ShoppingCart, title: "ขอเบิกอุปกรณ์", desc: "ขอเบิกของสิ้นเปลืองหรืออุปกรณ์ IT ใหม่", accent: "violet" },
-  { href: "/loan-request", icon: Laptop, title: "ขอยืมอุปกรณ์", desc: "ยืมโน้ตบุ๊ก แท็บเล็ต หรืออุปกรณ์สำรองชั่วคราว", accent: "emerald" },
-  { href: "/access-request", icon: KeyRound, title: "ขอสิทธิ์การใช้งานระบบสารสนเทศ", desc: "ขอสิทธิ์เข้าใช้งานระบบสารสนเทศ/แอปพลิเคชัน", accent: "sky" },
-];
-
-const ACCENT: Record<string, string> = {
-  amber: "border-warm/25 bg-warm/10 text-warm",
-  violet: "border-violet/25 bg-violet/10 text-violet",
-  emerald: "border-primary/25 bg-primary/10 text-primary",
-  primary: "border-primary/25 bg-primary/10 text-primary",
-  sky: "border-sky/25 bg-sky/10 text-sky",
-  rose: "border-destructive/25 bg-destructive/10 text-destructive",
-};
-
 export default function ServicePortalPage() {
   return (
     <PublicShell width="md">
@@ -50,32 +41,37 @@ export default function ServicePortalPage() {
       </div>
 
       <div className="space-y-3">
-        {SERVICES.map((s, i) => {
+        {SERVICE_ORDER.map((key, i) => {
+          const s = PUBLIC_SERVICES[key];
           const Icon = s.icon;
           return (
             <Link
-              key={s.href}
+              key={s.key}
               href={s.href}
-              className="surface surface-interactive surface-opaque flex min-h-[76px] animate-in fade-in slide-in-from-bottom-2 items-center gap-4 rounded-2xl p-4 duration-500"
-              style={{ animationDelay: `${i * 80}ms`, animationFillMode: "both" }}
+              className="surface surface-interactive surface-opaque relative flex min-h-[76px] animate-in fade-in slide-in-from-bottom-2 items-center gap-4 overflow-hidden rounded-2xl p-4 pl-5 duration-500"
+              style={{ animationDelay: `${i * 80}ms`, animationFillMode: "both", ...serviceCssVars(key) }}
             >
-              <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border ${ACCENT[s.accent]}`}>
+              {/* แถบสีเต็มความสูงชิดขอบซ้าย — เห็นสีทั้ง 5 บริการเรียงกันตั้งแต่แวบแรก ก่อนอ่านหัวข้อ */}
+              <span className={cn("absolute inset-y-0 left-0 w-1", s.skin.rail)} aria-hidden="true" />
+              <span className={cn("flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border", s.skin.chip)}>
                 <Icon className="h-5 w-5" aria-hidden="true" />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block font-manrope text-sm font-semibold text-foreground">{s.title}</span>
-                <span className="block text-sm text-muted-foreground">{s.desc}</span>
+                <span className="block font-manrope text-sm font-semibold text-foreground">{s.hubTitle}</span>
+                <span className="block text-sm text-muted-foreground">{s.hubDesc}</span>
               </span>
-              <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+              <ChevronRight className={cn("h-4 w-4 shrink-0", s.skin.text)} aria-hidden="true" />
             </Link>
           );
         })}
       </div>
 
+      {/* การ์ด "ติดตามสถานะ" คงเขียว primary เสมอ — เป็นบริการกลางที่ค้นข้ามได้ทุกประเภท ไม่ใช่ของ
+          บริการใดบริการหนึ่งโดยเฉพาะ จึงไม่ใช้สีของบริการไหน */}
       <div className="surface surface-opaque mt-4 animate-in fade-in slide-in-from-bottom-2 rounded-2xl p-5 duration-500"
-        style={{ animationDelay: `${SERVICES.length * 80}ms`, animationFillMode: "both" }}>
+        style={{ animationDelay: `${SERVICE_ORDER.length * 80}ms`, animationFillMode: "both" }}>
         <div className="mb-3 flex items-center gap-2">
-          <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${ACCENT.primary}`}>
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-primary/25 bg-primary/10 text-primary">
             <Search className="h-4 w-4" aria-hidden="true" />
           </span>
           <div>

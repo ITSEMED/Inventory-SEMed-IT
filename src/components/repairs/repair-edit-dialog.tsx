@@ -13,7 +13,7 @@ import { Combobox } from "@/components/ui/combobox";
 import { Textarea } from "@/components/ui/textarea";
 import { DatePicker } from "@/components/ui/date-picker";
 import { updateRepair } from "@/lib/actions/repairs";
-import { listVendors, listTechnicianNames } from "@/lib/actions/lookups";
+import { listVendors, searchItTechnicians } from "@/lib/actions/lookups";
 import { listActiveComponents } from "@/lib/actions/asset-components";
 import { linkTicketToComponent, addComponentAndLinkTicket } from "@/lib/actions/component-repair";
 import { REPAIR_TYPE_LABEL } from "@/lib/repair-type";
@@ -22,6 +22,7 @@ import { useConfirm } from "@/components/ui/use-confirm";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 import { ComponentFormFields, emptyComponentForm, type ComponentFormState, type VendorOpt } from "@/components/assets/component-form-fields";
 import { CLAIM_OUTCOME_LABEL } from "@/lib/claim-outcome";
+import { EmployeeCombobox, type Emp } from "@/components/assets/employee-combobox";
 import type { RepairType, RepairStatus, ClaimOutcome } from "@prisma/client";
 
 /** 3 ค่านี้เท่านั้น — "visit" ที่เห็นใน open-repair-dialog เป็นตัวเลือกฝั่งสร้างใบที่จริง ๆ ไปสร้าง
@@ -75,7 +76,12 @@ export function RepairEditDialog({ init }: { init: RepairEditInit }) {
   const [type, setType] = useState<RepairType>(init.type);
   const isClaim = type === "claim";
   const [vendorName, setVendorName] = useState(init.vendorName ?? "");
-  const [technicianName, setTechnicianName] = useState(init.technicianName ?? "");
+  // ผู้ซ่อม (IT) — เปลี่ยนจากช่องพิมพ์อิสระเป็นเลือกจากทะเบียนพนักงานแผนก IT ที่มีบัญชีล็อกอิน
+  // (searchItTechnicians) ตามคำขอผู้ใช้ 2569-09-05 · ชื่อเดิมในฐานข้อมูลอาจไม่ตรงกับรายชื่อปัจจุบัน
+  // (คนลาออก/ยังไม่ได้ผูกบัญชี) ต้อง prefill เป็นค่า custom (id: null) ไม่งั้นชื่อเดิมหายเงียบๆ ตอนเปิดแก้ไข
+  const [technicianEmp, setTechnicianEmp] = useState<Emp | null>(
+    init.technicianName ? { id: null, fullName: init.technicianName, department: null } : null,
+  );
   const [symptom, setSymptom] = useState(init.symptom ?? "");
   const [resolution, setResolution] = useState(init.resolution ?? "");
   const isReturned = init.status === "returned";
@@ -89,11 +95,9 @@ export function RepairEditDialog({ init }: { init: RepairEditInit }) {
   // ผ่านหน้ารายละเอียดใบซ่อม
   const [vendorNames, setVendorNames] = useState<string[]>([]);
   const [vendors, setVendors] = useState<VendorOpt[]>([]);
-  const [technicianNames, setTechnicianNames] = useState<string[]>([]);
   useEffect(() => {
     if (!open) return;
     listVendors().then((vs) => { setVendorNames(vs.map((v) => v.name)); setVendors(vs); }).catch(() => {});
-    listTechnicianNames().then(setTechnicianNames).catch(() => {});
   }, [open]);
 
   // ผูกใบซ่อม "ทั้งเครื่อง" เข้ากับชิ้นส่วนใดชิ้นหนึ่งย้อนหลัง — เฉพาะเครื่องคอมพิวเตอร์ที่มี BOM
@@ -148,7 +152,7 @@ export function RepairEditDialog({ init }: { init: RepairEditInit }) {
   const isDirty = open && (
     type !== init.type ||
     vendorName !== (init.vendorName ?? "") ||
-    technicianName !== (init.technicianName ?? "") ||
+    (technicianEmp?.fullName ?? "") !== (init.technicianName ?? "") ||
     symptom !== (init.symptom ?? "") ||
     resolution !== (init.resolution ?? "") ||
     estimatedCost !== (init.estimatedCost != null ? String(init.estimatedCost) : "") ||
@@ -170,7 +174,7 @@ export function RepairEditDialog({ init }: { init: RepairEditInit }) {
         data: {
           type: type !== init.type ? type : undefined,
           vendorName: vendorName.trim() || null,
-          technicianName: technicianName.trim() || null,
+          technicianName: technicianEmp?.fullName?.trim() || null,
           symptom: symptom.trim() || null,
           resolution: resolution.trim() || null,
           estimatedCost: estimatedCost ? Number(estimatedCost) : null,
@@ -257,7 +261,7 @@ export function RepairEditDialog({ init }: { init: RepairEditInit }) {
               {type === "internal" && (
                 <div className="grid gap-1.5">
                   <Label>ผู้ซ่อม (IT)</Label>
-                  <Combobox value={technicianName} onChange={setTechnicianName} options={technicianNames} placeholder="เลือก/พิมพ์ชื่อผู้ซ่อม" />
+                  <EmployeeCombobox value={technicianEmp} onChange={setTechnicianEmp} search={searchItTechnicians} allowCustom={false} placeholder="เลือกเจ้าหน้าที่ IT..." />
                 </div>
               )}
               <div className="grid gap-1.5">

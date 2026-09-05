@@ -1,7 +1,9 @@
-import { Palette } from "lucide-react";
 import { TrackDesignLookup } from "./track-design-lookup";
 import { PublicShell } from "@/components/public/public-shell";
 import { PublicFooter } from "@/components/public/public-footer";
+import { ServiceHero } from "@/components/public/service-hero";
+import { ServicePanel } from "@/components/public/service-panel";
+import { PUBLIC_SERVICES } from "@/lib/public-services";
 
 export const dynamic = "force-dynamic";
 
@@ -10,26 +12,24 @@ export const metadata = {
   description: "กรอกรหัสติดตามเพื่อดูสถานะงานสั่งทำกราฟิก (ไม่ต้องเข้าสู่ระบบ)",
 };
 
+const SERVICE = PUBLIC_SERVICES.design;
+
 export default function TrackDesignLandingPage() {
   return (
-    <PublicShell width="md">
-      <div className="mb-8 flex flex-col items-center gap-4">
-        <div className="relative flex h-16 w-16 items-center justify-center rounded-2xl border border-primary/25 bg-primary/10">
-          <div className="absolute inset-0 rounded-2xl bg-primary/15 blur-md" />
-          <Palette className="relative z-10 h-8 w-8 text-primary" />
-        </div>
-        <div className="text-center">
-          <h1 className="font-manrope text-2xl font-bold tracking-tight text-display">ติดตามงานสั่งทำกราฟิก</h1>
-          <p className="mt-1 text-xs tracking-wide text-muted-foreground">ตรวจสอบสถานะงานกราฟิกด้วยรหัสติดตาม 8 ตัว</p>
-        </div>
-      </div>
+    <PublicShell width="md" accentVar={SERVICE.skin.varRef}>
+      <ServiceHero
+        service="design"
+        variant="landing"
+        title="ติดตามงานสั่งทำกราฟิก"
+        subtitle="ตรวจสอบสถานะงานกราฟิกด้วยรหัสติดตาม 8 ตัว"
+      />
 
-      <div className="surface hairline-top relative overflow-hidden rounded-2xl p-6 sm:p-8">
+      <ServicePanel service="design">
         <TrackDesignLookup />
-      </div>
+      </ServicePanel>
 
       <PublicFooter>
-        <a href="/design-request" className="mt-1 inline-flex min-h-[44px] items-center text-primary underline-offset-2 hover:underline sm:min-h-0">แจ้งงานสั่งทำกราฟิกใหม่ →</a>
+        <a href="/design-request" className={`mt-1 inline-flex min-h-[44px] items-center underline-offset-2 hover:underline sm:min-h-0 ${SERVICE.skin.text}`}>แจ้งงานสั่งทำกราฟิกใหม่ →</a>
       </PublicFooter>
     </PublicShell>
   );

@@ -47,7 +47,15 @@ import { RepairDetailDialog, type RepairTicketFull } from "@/components/repairs/
 import { CreateVisitDialog } from "@/components/maintenance/create-visit-dialog";
 import { VisitDetailDialog, type VisitDetailFull } from "@/components/maintenance/visit-detail-dialog";
 import { getSignedUrls } from "@/lib/media";
-import { getAssetRepairAggregate } from "@/lib/queries/asset-repair-cost";
+import { getAssetRepairHistoryRows } from "@/lib/queries/asset-repair-cost";
+import { mergeRepairAggregate } from "@/lib/utils/maintenance-cost";
+import { buildAssetRepairTrend } from "@/lib/asset-repair-trend";
+import { buildMttrReport } from "@/lib/utils/mttr";
+import { AssetRepairTrendChart } from "@/components/assets/lazy-charts";
+import { AssetRepairTrendTable } from "@/components/assets/asset-repair-trend-table";
+import { SectionCard } from "@/components/ui/section-card";
+import { StatTile, STAT_TILE_ACCENTS } from "@/components/ui/stat-tile";
+import { Receipt, Timer, TrendingUp } from "lucide-react";
 import { formatDate, formatDateTime, formatCurrency, currentFiscalYearBE, cn, employeeDisplayName } from "@/lib/utils";
 import { timeAgo } from "@/lib/utils/time-ago";
 import { formatAge } from "@/lib/age-format";
@@ -347,13 +355,22 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
     ...asset.maintenanceVisits.flatMap((v) => roundSignaturePaths(v.rounds)),
     ...asset.maintenanceVisits.flatMap((v) => v.attachments.map((a) => a.filePath)),
   ];
-  const [allSigned, repairAgg, nameMap, agentDevice] = await Promise.all([
+  const [allSigned, repairHistoryRows, nameMap, agentDevice] = await Promise.all([
     getSignedUrls(allMediaPaths),
-    getAssetRepairAggregate(asset.id),
+    // แถวดิบสำหรับทั้งการ์ดสรุป (งานซ่อมสะสม/ค่าซ่อมสะสม) และกราฟ "แนวโน้มงานซ่อมและค่าใช้จ่าย"
+    // — เดิมเรียก getAssetRepairAggregate() แยกอีกตัว ยิง query ซ้ำ (ticket/visit/battery/toner ชุด
+    // เดียวกัน where-clause เดียวกัน) มาคำนวณเฉพาะยอดรวม ทั้งที่ mergeRepairAggregate() คำนวณจาก
+    // แถวดิบชุดนี้ได้ตรงๆ อยู่แล้ว (เทสต์ยืนยันว่าค่าเท่ากันเป๊ะ) ตัดเหลือ query เดียวจบ
+    getAssetRepairHistoryRows(asset.id),
     getNameMap([...asset.repairTickets.map((t) => t.createdByEmail), ...asset.maintenanceVisits.map((v) => v.createdByEmail)]),
     // มีสิทธิ์ดูและมี Agent ผูกอยู่ไหม — ถ้าไม่เข้าเงื่อนไข ไม่ query เลย (asset ส่วนใหญ่ไม่มี Agent ผูก)
     canViewAgent && asset.agentDevice ? getAgentDevice(asset.agentDevice.id) : Promise.resolve(null),
   ]);
+  const repairAgg = mergeRepairAggregate(
+    repairHistoryRows.tickets.map((t) => t.cost),
+    repairHistoryRows.visits.map((v) => ({ kind: v.kind, totalCost: v.totalCost })),
+    repairHistoryRows.consumables.map((c) => c.price),
+  );
   const photoUrl = asset.imageUrl ? (allSigned[asset.imageUrl] ?? null) : null;
   const empPhotoUrl = asset.assignedEmployee?.photoPath ? (allSigned[asset.assignedEmployee.photoPath] ?? null) : null;
   const signed = allSigned;
@@ -379,6 +396,15 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
   const warrantyDays = asset.warrantyEnd
     ? Math.round((new Date(new Date(asset.warrantyEnd).toDateString()).getTime() - new Date(new Date().toDateString()).getTime()) / 86400000)
     : null;
+
+  // ── แนวโน้มงานซ่อมและค่าใช้จ่าย (การ์ดสรุป 4 ใบ + กราฟ 12 เดือน) ──
+  const repairTrendPoints = buildAssetRepairTrend(repairHistoryRows, nowMs);
+  // groupKey/groupLabel เป็นค่าคงที่เดียวกันทุกแถว — หน้านี้เป็นเครื่องเดียว ไม่ต้องแยกกลุ่ม
+  const mttrReport = buildMttrReport(
+    repairHistoryRows.tickets.map((t) => ({
+      groupKey: "asset", groupLabel: asset.assetId, createdAt: t.createdAt, returnedDate: t.returnedDate,
+    })),
+  );
 
   // ── ข้อมูลใบซ่อมแบบเต็ม (สำหรับปุ่มรับคืน/ดูรายละเอียด/ลบ ในหน้าอุปกรณ์) ──
   const repairSigned = allSigned;
@@ -528,6 +554,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
     { id: "spec", label: "สเปคเครื่อง", show: isComputer && !!spec },
     { id: "usage", label: "ผู้เคยใช้งาน", show: true },
     { id: "movements", label: "ประวัติเคลื่อนไหว", show: true },
+    { id: "repair-trend", label: "แนวโน้มงานซ่อม", show: true },
     { id: "inspection", label: "ตรวจเช็คประจำปี", show: true },
     { id: "repairs", label: "งานซ่อม / เคลม", show: true },
     { id: "problem-notes", label: "สาเหตุที่แท้จริง", show: true },
@@ -671,6 +698,32 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
           </div>
         </nav>
 
+        {/* การ์ดสรุป 4 ใบ — งานซ่อมสะสม / ค่าซ่อมสะสม / MTTR / TCO (repairAgg คำนวณขนานด้านบนแล้ว) */}
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <StatTile
+            label="งานซ่อมสะสม" value={String(repairAgg.repairCount)}
+            sub="ตลอดอายุการใช้งาน" icon={Wrench} accent={STAT_TILE_ACCENTS.primary}
+          />
+          <StatTile
+            label="ค่าซ่อมสะสม" value={formatCurrency(repairAgg.totalCost)}
+            sub={asset.purchasePrice && Number(asset.purchasePrice) > 0
+              ? `${((repairAgg.totalCost / Number(asset.purchasePrice)) * 100).toFixed(0)}% ของราคาซื้อ`
+              : "รวมใบซ่อม + ช่างนอก + วัสดุสิ้นเปลือง"}
+            icon={Receipt} accent={STAT_TILE_ACCENTS.violet}
+          />
+          <StatTile
+            label="MTTR (เวลาซ่อมเฉลี่ย)"
+            value={mttrReport.overall.count > 0 ? `${mttrReport.overall.mean!.toFixed(1)} วัน` : "—"}
+            sub={mttrReport.overall.count > 0 ? `จากใบที่ปิดแล้ว ${mttrReport.overall.count} ใบ` : "ยังไม่มีใบซ่อมที่ปิดงาน"}
+            icon={Timer} accent={STAT_TILE_ACCENTS.amber}
+          />
+          <StatTile
+            label="ต้นทุนรวม (TCO)" value={formatCurrency(tco)}
+            sub={dep ? `มูลค่าคงเหลือ (NBV) ${formatCurrency(dep.nbv)}` : "ราคาซื้อ + ค่าซ่อมสะสม"}
+            icon={TrendingUp} accent={STAT_TILE_ACCENTS.emerald}
+          />
+        </div>
+
         {/* แถบ "กำลังส่งซ่อม" — อนุมานจากใบซ่อมที่เปิดอยู่ ไม่ใช่ asset.status
             มีเคสจริงที่เครื่องถูกตีกลับเป็น spare ทั้งที่ใบยังเปิด แล้วไม่มีที่ไหนบอกว่าเครื่องอยู่ที่ร้าน */}
         {openWholeMachineTicket && (() => {
@@ -752,17 +805,15 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
             </div>
             )}
 
-            {/* ภาพรวมด่วน — อายุ / ประกัน / ค่าเสื่อม / ต้นทุน */}
-            {(ageLabel != null || warrantyDays != null || dep || tco > 0) && (
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {/* ภาพรวมด่วน — อายุ / ประกัน (NBV/TCO ย้ายไปการ์ดสรุปด้านบนแล้ว ดูแถว StatTile ก่อน jump-nav) */}
+            {(ageLabel != null || warrantyDays != null) && (
+              <div className="grid grid-cols-2 gap-2">
                 {ageLabel != null && (
                   <Chip label="อายุใช้งาน" value={ageLabel} tone={dep?.status === "refresh" ? "bad" : dep?.status === "warn" ? "warn" : "neutral"} />
                 )}
                 {warrantyDays != null && (
                   <Chip label="เหลือประกัน" value={warrantyDays < 0 ? "หมดแล้ว" : `${warrantyDays} วัน`} tone={warrantyDays < 0 ? "bad" : warrantyDays < 90 ? "warn" : "good"} />
                 )}
-                {dep && <Chip label="มูลค่าคงเหลือ (NBV)" value={formatCurrency(dep.nbv)} />}
-                {tco > 0 && <Chip label="ต้นทุนรวม (TCO)" value={formatCurrency(tco)} />}
               </div>
             )}
 
@@ -979,6 +1030,21 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
             )}
             <AssetDocuments assetId={asset.id} docs={assetDocs} />
           </div>
+        </div>
+
+        {/* แนวโน้มงานซ่อมและค่าใช้จ่าย — กราฟ 12 เดือน (จอ) + ตารางเดียวกัน (สั่งพิมพ์หน้านี้)
+            ⚠️ กราฟต้องเป็น .screen-only เสมอ (ไม่ว่าหน้านี้จะมีปุ่ม "พิมพ์" เองหรือไม่ ผู้ใช้ยังกด
+            Ctrl+P เบราว์เซอร์ได้อยู่ดี) — Recharts ที่ไม่มีความกว้างจริงตอนพิมพ์จะวาดว่าง/ผิดสัดส่วน
+            (แบบอย่างเดียวกันที่ /reports/executive) */}
+        <div id="repair-trend" className="scroll-mt-28">
+          <SectionCard title="แนวโน้มงานซ่อมและค่าใช้จ่าย" contentClassName="space-y-3">
+            <div className="screen-only">
+              <AssetRepairTrendChart points={repairTrendPoints} />
+            </div>
+            <div className="print-only">
+              <AssetRepairTrendTable points={repairTrendPoints} />
+            </div>
+          </SectionCard>
         </div>
 
         {/* ตรวจเช็คประจำปี + งานซ่อม */}

@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { AlertCircle, CheckCircle2, Loader2, Copy, Check, Camera } from "lucide-react";
+import { AlertCircle, Loader2, Copy, Check, Camera } from "lucide-react";
+import { ServiceSuccessIcon } from "@/components/public/service-success-panel";
 import { cn } from "@/lib/utils";
 import { Select } from "@/components/ui/select";
 import { Combobox } from "@/components/ui/combobox";
@@ -168,9 +169,7 @@ export function ProcurementRequestForm({ departments, stockItems, employees }: {
   if (requestNo) {
     return (
       <div role="status" aria-live="polite" className="flex flex-col items-center gap-5 py-6 text-center">
-        <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-primary/25 bg-primary/10">
-          <CheckCircle2 className="h-8 w-8 text-primary" />
-        </div>
+        <ServiceSuccessIcon service="procurement" />
         <div>
           <h2 ref={successHeadingRef} tabIndex={-1} className="font-manrope text-lg font-semibold text-foreground outline-none">ส่งคำร้องเรียบร้อยแล้ว</h2>
           <p className="mt-1 text-sm text-muted-foreground">ฝ่าย IT จะตรวจสอบและดำเนินการต่อไป</p>

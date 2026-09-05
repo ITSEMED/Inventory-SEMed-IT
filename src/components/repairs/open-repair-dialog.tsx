@@ -13,7 +13,7 @@ import { DatePicker } from "@/components/ui/date-picker";
 import { Select } from "@/components/ui/select";
 import { Field } from "@/components/ui/field";
 import { Textarea } from "@/components/ui/textarea";
-import { listCategories, listVendors, listTechnicianNames, listHandedOverByNames, searchEmployees, getRepairAssetExtras } from "@/lib/actions/lookups";
+import { listCategories, listVendors, listHandedOverByNames, searchEmployees, searchItTechnicians, getRepairAssetExtras } from "@/lib/actions/lookups";
 import { AssetPicker, type AssetHit } from "@/components/assets/asset-picker";
 import { openRepair } from "@/lib/actions/repairs";
 import { VisitFields, emptyVisitForm, validateVisitForm, submitVisitForm, type VisitForm, type VendorOption } from "@/components/maintenance/visit-fields";
@@ -87,13 +87,10 @@ export function OpenRepairDialog({
   const [picked, setPicked] = useState<Found | null>(prefillAsset ?? null);
   const [type, setType] = useState<WorkType>(defaultType ?? "repair");
   const [vendorName, setVendorName] = useState("");
-  const [technicianName, setTechnicianName] = useState("");
-  const [technicianNames, setTechnicianNames] = useState<string[]>([]);
-  // เดิม deps ว่าง [] ไม่เช็ค open เลย — component นี้ mount ต่อแถวที่มี action ส่งซ่อม (เป็นสิบ/ร้อยแถว
-  // ในหน้ารายการ) ทุกแถวเลยยิง listTechnicianNames() ทันทีตอน mount ทั้งที่ dialog ยังไม่เปิดเลยสักแถว
-  // — ทำให้หน้ารายการอุปกรณ์ยิง server action หลักสิบครั้งพร้อมกันทุกครั้งที่โหลดหน้า (ต่างจาก lookup
-  // อื่นในไฟล์นี้ที่เช็ค `if (!open ...) return` ถูกต้องอยู่แล้ว บรรทัดบน)
-  useEffect(() => { if (!open) return; listTechnicianNames().then(setTechnicianNames).catch(() => {}); }, [open]);
+  // ผู้ซ่อม (IT) ตอน "ซ่อมภายใน" — เดิมเป็นช่องพิมพ์อิสระผูกกับรายชื่อที่เคยมีคนพิมพ์มาก่อน (ปนช่างร้าน
+  // นอกจาก MaintenanceVisit + คำพิมพ์ผิดสะสม) เปลี่ยนเป็นเลือกจากทะเบียนพนักงานแผนก IT ที่มีบัญชี
+  // ล็อกอินเท่านั้น (searchItTechnicians) ตามคำขอผู้ใช้ 2569-09-05 — เลือกได้อย่างเดียว พิมพ์เองไม่ได้
+  const [technicianEmp, setTechnicianEmp] = useState<Emp | null>(null);
   const [cost, setCost] = useState("");
   const [expected, setExpected] = useState("");
   const [symptom, setSymptom] = useState("");
@@ -103,7 +100,8 @@ export function OpenRepairDialog({
   const [handedOverBy, setHandedOverBy] = useState<Emp | null>(null);
   const [handedOverDeptId, setHandedOverDeptId] = useState("");
   const [handedOverByNames, setHandedOverByNames] = useState<string[]>([]);
-  // เดียวกับ technicianNames ด้านบน — เดิม deps ว่างไม่เช็ค open เลย
+  // เช็ค open ก่อนยิง — component นี้ mount ต่อแถวที่มี action ส่งซ่อม (เป็นสิบ/ร้อยแถวในหน้ารายการ)
+  // ยิงตอน mount เฉยๆ (deps ว่าง) จะทำให้ทุกแถวยิง server action พร้อมกันทั้งที่ dialog ยังไม่เปิดเลย
   useEffect(() => { if (!open) return; listHandedOverByNames().then(setHandedOverByNames).catch(() => {}); }, [open]);
   // "ผู้ส่งซ่อม" มักไม่ใช่พนักงานในระบบ (เช่น ญาติผู้ป่วย/บุคคลภายนอก) — searchEmployees อย่างเดียวหาไม่เจอ
   // ต้องรวมชื่อ free-text ที่เคยพิมพ์เองไว้ก่อนเข้าด้วย ไม่งั้นพิมพ์ชื่อเดิมซ้ำทุกใบซ่อม
@@ -153,7 +151,7 @@ export function OpenRepairDialog({
 
   function reset() {
     setCat(""); setPicked(prefillAsset ?? null); setType(defaultType ?? "repair");
-    setVendorName(""); setTechnicianName(""); setCost(""); setExpected(""); setSymptom("");
+    setVendorName(""); setTechnicianEmp(null); setCost(""); setExpected(""); setSymptom("");
     setClaimRef(""); setClaimOutcome("pending"); setReplacementSerial("");
     setHandedOverBy(null); setHandedOverDeptId(""); setIntakeSignature(null);
     setVisitForm(emptyVisitForm());
@@ -164,7 +162,7 @@ export function OpenRepairDialog({
     picked !== (prefillAsset ?? null) ||
     type !== (defaultType ?? "repair") ||
     vendorName !== "" ||
-    technicianName !== "" ||
+    technicianEmp !== null ||
     cost !== "" ||
     expected !== "" ||
     symptom !== "" ||
@@ -201,7 +199,7 @@ export function OpenRepairDialog({
         return;
       }
       const r = await openRepair({
-        assetId: picked.id, type, vendorName: vendorName || null, technicianName: technicianName || null, symptom: symptom || null,
+        assetId: picked.id, type, vendorName: vendorName || null, technicianName: technicianEmp?.fullName || null, symptom: symptom || null,
         estimatedCost: cost ? Number(cost) : null, expectedReturn: expected || null,
         ...(type === "claim" ? { claimRef: claimRef || null, claimOutcome, replacementSerial: replacementSerial || null } : {}),
         handedOverByEmployeeId: handedOverBy?.id ?? null,
@@ -313,7 +311,9 @@ export function OpenRepairDialog({
                       <Field label="ร้าน / ศูนย์ซ่อม"><Combobox value={vendorName} onChange={setVendorName} options={vendorNames} allowCreate /></Field>
                     )}
                     {type === "internal" && (
-                      <Field label="ผู้ซ่อม (IT)"><Combobox value={technicianName} onChange={setTechnicianName} options={technicianNames} allowCreate placeholder="เลือก/พิมพ์ชื่อผู้ซ่อม" /></Field>
+                      <Field label="ผู้ซ่อม (IT)">
+                        <EmployeeCombobox value={technicianEmp} onChange={setTechnicianEmp} search={searchItTechnicians} allowCustom={false} placeholder="เลือกเจ้าหน้าที่ IT..." />
+                      </Field>
                     )}
                     <Field label="ค่าซ่อม / ค่าอะไหล่ (ประมาณ)"><Input type="number" value={cost} onChange={(e) => setCost(e.target.value)} /></Field>
                     {type !== "internal" && (

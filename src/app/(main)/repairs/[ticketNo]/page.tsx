@@ -27,6 +27,9 @@ import { getOperator, hasCap } from "@/lib/actions/_session";
 import { getRepairApprovalThreshold, needsRepairApproval } from "@/lib/repair-approval";
 import { getNameMap } from "@/lib/user-names.server";
 import { resolveName } from "@/lib/user-names";
+import { getAssetRepairHistoryRows } from "@/lib/queries/asset-repair-cost";
+import { buildAssetRepairTrend } from "@/lib/asset-repair-trend";
+import { AssetRepairHistoryTab } from "@/components/repairs/asset-repair-history-tab";
 
 export const dynamic = "force-dynamic";
 
@@ -93,7 +96,7 @@ export default async function RepairTicketPage({ params }: { params: Promise<{ t
   // ใบที่ถูก soft-delete ต้องเปิดไม่ได้ (เหมือน maintenance/procurement) — เดิมยังเปิดดูได้ด้วย URL
   if (!ticket || ticket.deletedAt) notFound();
 
-  const [signed, auditLog, employees, operator, canApprove, canEdit, threshold, nameMap, departments] = await Promise.all([
+  const [signed, auditLog, employees, operator, canApprove, canEdit, threshold, nameMap, departments, repairHistoryRows] = await Promise.all([
     // ลายเซ็นผู้รับคืนอยู่ใน bucket เดียวกับไฟล์แนบ — เซ็นครั้งเดียวพร้อมกันไม่ต้องยิงเพิ่ม
     getSignedUrls([...ticket.attachments.map((a) => a.filePath), ...(ticket.signaturePath ? [ticket.signaturePath] : [])]),
     prisma.auditLog.findMany({ where: { entity: "repair", entityRef: ticketNo }, orderBy: { createdAt: "desc" } }),
@@ -109,6 +112,9 @@ export default async function RepairTicketPage({ params }: { params: Promise<{ t
     getNameMap([ticket.createdByEmail]),
     // ให้เลือก "แผนก" เฉยๆ ตอนรับคืนจากซ่อมได้ — ของกลางที่ไม่สังกัดใครสักคน (เช่น ปริ้นเตอร์ใช้ร่วมกัน)
     prisma.department.findMany({ where: { deletedAt: null }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
+    // ประวัติซ่อม/บำรุงของเครื่องนี้ (รวมใบนี้เอง) — ป้อนแท็บ "ประวัติเครื่องนี้" ด้านล่าง
+    // where-clause เดียวกับที่หน้าอุปกรณ์ใช้ (asset-repair-cost.ts) กันตัวเลขไม่ตรงกัน
+    getAssetRepairHistoryRows(ticket.asset.id),
   ]);
 
   const full: RepairTicketFull = {
@@ -138,6 +144,9 @@ export default async function RepairTicketPage({ params }: { params: Promise<{ t
   const partsTotal = ticket.stockTransactions.reduce((sum, t) => sum + (t.unitPrice != null ? Number(t.unitPrice) : 0) * t.quantity, 0);
   const needsApproval = isOverThreshold && !ticket.approvedAt;
   const receiverNames = Array.from(new Set(employees.map((e) => e.fullName))).sort();
+  const repairTrendPoints = buildAssetRepairTrend(repairHistoryRows, Date.now());
+  // ส่วนต่างค่าใช้จ่ายจริงเทียบประมาณการ — แสดงเฉพาะตอนปิดงานแล้วและมีทั้งสองค่า
+  const costDelta = cost != null && estimatedCost != null ? cost - estimatedCost : null;
 
   return (
     <PageShell title={`ใบซ่อม ${ticket.ticketNo}`} subtitle={full.assetName}>
@@ -277,7 +286,6 @@ export default async function RepairTicketPage({ params }: { params: Promise<{ t
                         }
                       />
                     )}
-                    <Fact Icon={Receipt} label="ค่าซ่อม" value={cost != null ? formatCurrency(cost) : "-"} emphasize />
                     <Fact Icon={ShieldCheck} label="เลขเคลม/RMA" value={ticket.claimRef} />
                     <Fact Icon={User2} label="ช่างซ่อม" value={ticket.technicianName} />
                     {/* ฟิลด์เคลม: กรอกตอนเปิดใบมาตลอดแต่ไม่เคยแสดงที่ไหน — ใบเคลมจึงไม่บอกผลเคลม
@@ -299,6 +307,36 @@ export default async function RepairTicketPage({ params }: { params: Promise<{ t
                       } />
                     )}
                   </FactGrid>
+
+                  {/* ต้นทุนงานซ่อม — ประมาณการ / ค่าอะไหล่ที่เบิก / ค่าใช้จ่ายจริง (แทนแถว "ค่าซ่อม"
+                      เดิมใน FactGrid ที่โชว์แค่ตัวเลขเดียวไม่บอกว่ายังไม่ปิดงานหรือมีค่าอะไหล่เท่าไร) */}
+                  <div className="rounded-2xl border border-border bg-card p-4">
+                    <h3 className="mb-3 flex items-center gap-1.5 font-manrope text-sm font-semibold text-foreground">
+                      <Receipt className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> ต้นทุนงานซ่อม
+                    </h3>
+                    <dl className="grid grid-cols-1 gap-x-6 gap-y-3 text-xs sm:grid-cols-3">
+                      <div>
+                        <dt className="text-2xs text-muted-foreground">ค่าประมาณการ</dt>
+                        <dd className="mt-0.5 tabular-nums text-foreground">{estimatedCost != null ? formatCurrency(estimatedCost) : "ยังไม่ประมาณการ"}</dd>
+                      </div>
+                      <div>
+                        <dt className="text-2xs text-muted-foreground">ค่าอะไหล่ที่เบิก</dt>
+                        <dd className="mt-0.5 tabular-nums text-foreground">{partsTotal > 0 ? formatCurrency(partsTotal) : "ยังไม่เบิกอะไหล่"}</dd>
+                      </div>
+                      <div className="sm:col-span-1">
+                        <dt className="text-2xs text-muted-foreground">ค่าใช้จ่ายจริง</dt>
+                        <dd className="mt-0.5 font-manrope text-base font-bold tabular-nums text-foreground">
+                          {cost != null ? formatCurrency(cost) : "ยังไม่ปิดงาน"}
+                        </dd>
+                        {/* ห้ามสื่อด้วยสีอย่างเดียว — มีข้อความ "สูงกว่า/ต่ำกว่า" กำกับเสมอ */}
+                        {costDelta != null && costDelta !== 0 && (
+                          <p className={`mt-0.5 text-2xs font-medium ${costDelta > 0 ? "text-destructive" : "text-primary"}`}>
+                            {costDelta > 0 ? "สูงกว่า" : "ต่ำกว่า"}ประมาณการ {formatCurrency(Math.abs(costDelta))}
+                          </p>
+                        )}
+                      </div>
+                    </dl>
+                  </div>
 
                   {/* บันทึกการดำเนินการ — ฟิลด์พวกนี้มีข้อมูลอยู่แล้วแต่ไม่เคยแสดงที่ไหนเลย
                       (โรคเดียวกับหน้าจัดซื้อที่รักษาไปแล้ว ดู procurement/[requestNo]/page.tsx) */}
@@ -394,6 +432,16 @@ export default async function RepairTicketPage({ params }: { params: Promise<{ t
                     </li>
                   ))}
                 </ol>
+              ),
+            },
+            {
+              key: "asset-history", label: "ประวัติเครื่องนี้", count: repairHistoryRows.tickets.length,
+              content: (
+                <AssetRepairHistoryTab
+                  points={repairTrendPoints}
+                  tickets={repairHistoryRows.tickets}
+                  currentTicketId={ticket.id}
+                />
               ),
             },
           ]}

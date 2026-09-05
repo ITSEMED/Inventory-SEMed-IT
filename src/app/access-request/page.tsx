@@ -1,9 +1,9 @@
 import { prisma } from "@/lib/prisma";
-import { KeyRound } from "lucide-react";
 import { PublicShell } from "@/components/public/public-shell";
 import { PublicFooter } from "@/components/public/public-footer";
-import { TrackPill } from "@/components/public/track-pill";
-import { BackLink } from "@/components/ui/back-link";
+import { ServiceHero } from "@/components/public/service-hero";
+import { ServicePanel } from "@/components/public/service-panel";
+import { PUBLIC_SERVICES } from "@/lib/public-services";
 import { AccessRequestForm } from "./access-request-form";
 import { getDepartments } from "@/lib/lookups";
 
@@ -13,6 +13,8 @@ export const metadata = {
   title: "ขอ/แก้ไขสิทธิ์ใช้งานระบบ — โรงพยาบาลซีเมดลีฟวิ่งแคร์",
   description: "แบบฟอร์มขอสิทธิ์ (FM-IT-01) หรือแก้ไขสิทธิ์ (FM-IT-09) การใช้งานระบบสารสนเทศและแอปพลิเคชัน — ไม่ต้องเข้าสู่ระบบ",
 };
+
+const SERVICE = PUBLIC_SERVICES.access;
 
 export default async function AccessRequestPage() {
   const [departments, systemOptions, positions] = await Promise.all([
@@ -28,28 +30,17 @@ export default async function AccessRequestPage() {
   ]);
 
   return (
-    <PublicShell width="2xl">
-      <div className="mb-4">
-        <BackLink href="/service" label="กลับหน้าบริการ" />
-      </div>
+    <PublicShell width="2xl" accentVar={SERVICE.skin.varRef}>
+      <ServiceHero
+        service="access"
+        variant="form"
+        title="แบบฟอร์มขอ/แก้ไขสิทธิ์การใช้งานระบบสารสนเทศ"
+        subtitle="FM-IT-01 / FM-IT-09 · ส่งให้ฝ่าย IT ตรวจสอบและดำเนินสายอนุมัติต่อ"
+      />
 
-      <div className="mb-8 flex flex-col items-center gap-4">
-        <div className="relative flex h-16 w-16 items-center justify-center rounded-2xl border border-sky/25 bg-sky/10">
-          <div className="absolute inset-0 rounded-2xl bg-sky/15 blur-md" />
-          <KeyRound className="relative z-10 h-8 w-8 text-sky" />
-        </div>
-        <div className="text-center">
-          <h1 className="font-manrope text-2xl font-bold tracking-tight text-display">แบบฟอร์มขอ/แก้ไขสิทธิ์การใช้งานระบบสารสนเทศ</h1>
-          <p className="mt-1 text-xs tracking-wide text-muted-foreground">FM-IT-01 / FM-IT-09 · ส่งให้ฝ่าย IT ตรวจสอบและดำเนินสายอนุมัติต่อ</p>
-        </div>
-
-        <TrackPill label="มีรหัสติดตามอยู่แล้ว? ติดตามสถานะที่นี่" />
-      </div>
-
-      <div className="surface hairline-top relative overflow-hidden rounded-2xl p-6 sm:p-8">
-        <div className="pointer-events-none absolute -top-16 -right-16 h-40 w-40 rounded-full bg-sky/10 blur-3xl" />
+      <ServicePanel service="access">
         <AccessRequestForm departments={departments} systemOptions={systemOptions} jobTitleOptions={positions.map((p) => p.name)} />
-      </div>
+      </ServicePanel>
 
       <PublicFooter note="ระบบนี้ไม่ต้องเข้าสู่ระบบ ข้อมูลจะถูกส่งตรงถึงฝ่าย IT" />
     </PublicShell>

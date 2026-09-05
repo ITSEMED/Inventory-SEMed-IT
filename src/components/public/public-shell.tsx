@@ -7,6 +7,11 @@ import { NebulaAmbient } from "@/components/layout/nebula-ambient";
  *
  * width ต่างกันตามเนื้อหา: md = หน้าเลือกเมนู/ช่องค้นหา, lg = ผลติดตามที่มีรายการ, 2xl = ฟอร์มเต็ม
  * (เขียน class เต็มๆ ไม่ประกอบสตริง เพราะ Tailwind สแกนหาชื่อคลาสแบบ static เท่านั้น)
+ *
+ * accentVar ออปชัน (2569-09-05) — หน้าฟอร์มที่มีสีประจำบริการส่ง service.skin.varRef (เช่น
+ * "var(--warm)") มาผสมสีจาง ๆ ลงในวิเนตต์กลางจอ ให้บรรยากาศพื้นหลังเปลี่ยนโทนตามบริการแบบเบามาก
+ * ไม่ส่ง = วิเนตต์เดิมทุกประการ (ค่านี้เป็น inline style ไม่ใช่ Tailwind class จึงไม่ติดข้อจำกัด
+ * การสแกน static ของ Tailwind — ประกอบสตริงในนี้ได้ตามปกติ)
  */
 const MAX_W = {
   md: "max-w-md",
@@ -16,9 +21,11 @@ const MAX_W = {
 
 export function PublicShell({
   width,
+  accentVar,
   children,
 }: {
   width: keyof typeof MAX_W;
+  accentVar?: string;
   children: React.ReactNode;
 }) {
   return (
@@ -35,6 +42,15 @@ export function PublicShell({
             "radial-gradient(ellipse 62% 72% at 50% 50%, hsl(var(--background) / 0.94) 0%, hsl(var(--background) / 0.6) 55%, transparent 82%)",
         }}
       />
+      {accentVar && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-[1]"
+          style={{
+            background: `radial-gradient(ellipse 70% 55% at 50% 8%, hsl(${accentVar} / 0.05) 0%, transparent 70%)`,
+          }}
+        />
+      )}
       <div className={`relative z-10 w-full ${MAX_W[width]}`}>{children}</div>
     </div>
   );

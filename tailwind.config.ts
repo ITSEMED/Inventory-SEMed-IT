@@ -54,6 +54,9 @@ const config: Config = {
         /** accent สีฟ้าแท้ — เพิ่มเพราะ --violet (เขียวอมฟ้า) ใกล้ --primary เกินไปจะใช้แยกสถานะ
             5 อย่างบนกระดาน repairs/requests ไม่พอ (ดู globals.css) */
         sky: "hsl(var(--sky))",
+        /** สีบริการงานสั่งทำกราฟิกบนหน้าสาธารณะ (/service, /design-request, /track-design)
+            แยกจาก destructive (แดง=ผิดพลาดเท่านั้น) — ขอบเขตจำกัดหน้าสาธารณะ ดู globals.css */
+        magenta: "hsl(var(--magenta))",
         border: "hsl(var(--border))",
         /** ขอบของที่กดได้/กล่องบรรจุ — ผ่าน 3:1 (WCAG 1.4.11) ใช้กับปุ่ม/การ์ด ไม่ใช้กับเส้นแบ่ง */
         "border-strong": "hsl(var(--border-strong))",
