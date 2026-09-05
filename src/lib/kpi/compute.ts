@@ -18,6 +18,7 @@ import {
   businessMinutesBetween,
 } from "@/lib/business-hours";
 import { computeEffectiveDueDate, computePausedBusinessMinutes, DEFAULT_PAUSE_CAP_BUSINESS_DAYS, type PauseIntervalInput } from "@/lib/design/pause";
+import { TH_TIME_ZONE } from "@/lib/utils";
 import {
   type AutoSourceKey,
   type KpiCadence,
@@ -77,7 +78,14 @@ export type KpiPeriodResult = {
   autoKeys?: string[];
   /** ข้อมูลประกอบที่ไม่ใช่ค่า KPI แต่ต้องเห็นคู่กัน เช่น "รอผล N เรื่อง" */
   extras?: { key: string; label: string; value: number; hint?: string }[];
+  /** รายการที่ทำให้ "ไม่ถึงเป้า" ในงวดนี้ (ใบ/เรื่องที่ตกหล่น) — เฉพาะ 4 สูตรที่มีกฎ 3-4 กองเท่านั้น
+   *  (M2/M3/P1/G1) ไม่ใช่ทุก autoSourceKey — ใช้ตอบคำถาม "ไม่ถึงเป้าเพราะใบไหน" บนหน้าจอ */
+  offenders?: KpiOffender[];
 };
+
+/** รายการเดี่ยวที่ทำให้ KPI ไม่ถึงเป้าในงวดนั้น — `href` ไม่มี = ไม่มีหน้ารายละเอียดให้ลิงก์ไป (M3
+ *  ไม่มี route [id] ให้ SystemIncident เลย ต่างจาก RepairRequest/DesignRequest ที่มี) */
+export type KpiOffender = { id: number; label: string; detail: string; href?: string };
 
 // ── สูตรกลาง: ค่าดิบ → ค่า KPI ───────────────────────────────────────────────
 
@@ -182,6 +190,10 @@ export type TicketInput = {
   streamCode?: string;
   /** เวลาตอบรับ (สถานะออกจาก "ใหม่" ครั้งแรก) — null = ยังไม่ตอบรับ ใช้กับ P1 (request_ack_sla) */
   respondedAt?: Date | null;
+  /** id/เลขที่คำร้อง — optional กันไม่ให้ fixture เดิมของ compute.test.ts พังตอน compile (ไม่ส่งมา =
+   *  ไม่มี offenders ระบุตัวตนได้ แต่ตัวเลข %/count คำนวณเหมือนเดิมทุกกรณี) ใช้สร้าง KpiOffender เท่านั้น */
+  id?: number;
+  requestNo?: string;
 };
 
 /** ใบขอสิทธิ์พนักงานใหม่เท่าที่สูตร M1 ต้องรู้ */
@@ -197,6 +209,9 @@ export type IncidentInput = {
   category: "network" | "server" | "cloud";
   detectedAt: Date;
   actionStartedAt: Date | null;
+  /** id ของ SystemIncident — optional (เหตุผลเดียวกับ TicketInput.id) ไม่มี requestNo เพราะทะเบียน
+   *  เหตุขัดข้องไม่มีเลขที่แบบมนุษย์อ่าน และ /incidents ไม่มีหน้ารายละเอียดรายตัวให้ลิงก์ไปด้วย */
+  id?: number;
 };
 
 /** โครงการพัฒนา (BudgetProject) เท่าที่สูตร Y1 ต้องรู้ */
@@ -221,6 +236,9 @@ export type DesignRequestInput = {
   deliveredAt: Date | null;
   status: string;
   pauses: PauseIntervalInput[];
+  /** id/เลขที่คำร้อง — optional (เหตุผลเดียวกับ TicketInput.id) */
+  id?: number;
+  requestNo?: string;
 };
 
 export type AutoInput = {
@@ -260,6 +278,7 @@ export type AutoResult = {
   value?: number | null;
   reason?: string;
   extras?: KpiPeriodResult["extras"];
+  offenders?: KpiOffender[];
 };
 
 /**
@@ -317,6 +336,7 @@ function computeTicketSla(input: AutoInput): AutoResult {
   let ontime = 0;
   let late = 0;
   let waiting = 0;
+  const offenders: KpiOffender[] = [];
   for (const t of rows) {
     const hours = slaHours[t.priority] ?? slaDefault;
     const due = addBusinessHours(t.createdAt, hours, input.businessHours);
@@ -326,9 +346,21 @@ function computeTicketSla(input: AutoInput): AutoResult {
     const finished = t.handedOffAt ?? t.closedAt ?? null;
     if (finished) {
       if (finished.getTime() <= due.getTime()) ontime++;
-      else late++;
+      else {
+        late++;
+        if (t.id != null) offenders.push({
+          id: t.id, label: t.requestNo ?? `#${t.id}`,
+          detail: `ปิดงานเมื่อ ${fmtOffenderDate(finished)} — เกิน SLA (กำหนด ${fmtOffenderDate(due)})`,
+          href: `/repairs/requests/${t.id}`,
+        });
+      }
     } else if (input.now.getTime() > due.getTime()) {
       late++;
+      if (t.id != null) offenders.push({
+        id: t.id, label: t.requestNo ?? `#${t.id}`,
+        detail: `ยังไม่ปิด — เกิน SLA มาแล้ว (กำหนด ${fmtOffenderDate(due)})`,
+        href: `/repairs/requests/${t.id}`,
+      });
     } else {
       waiting++;
     }
@@ -346,6 +378,7 @@ function computeTicketSla(input: AutoInput): AutoResult {
           },
         ]
       : undefined,
+    offenders: offenders.length ? offenders : undefined,
   };
 }
 
@@ -364,10 +397,16 @@ function computeIncidentResponse(input: AutoInput): AutoResult {
   const counts = { network: 0, cloud: 0 };
   const durations: number[] = [];
   let unanswered = 0;
+  // offender ของ M3 ไม่ใช่ "ไม่ถึงเป้า" แบบนับ (ค่า KPI เป็นค่าเฉลี่ย ไม่มีกฎ 3/4 กองแบบ M2/P1/G1)
+  // จึงใช้ "เหตุที่ดึงค่าเฉลี่ยขึ้นมากที่สุด" (ใช้เวลาเริ่มดำเนินการนานที่สุด) + เหตุที่ยังไม่บันทึกเวลา
+  // เริ่มดำเนินการเลย (unanswered) แทน — ไม่มี href เพราะ /incidents ไม่มีหน้ารายละเอียดรายตัว
+  const withDuration: { i: IncidentInput & { category: "network" | "cloud" }; minutes: number }[] = [];
   for (const i of rows) {
     counts[i.category] += 1;
     if (i.actionStartedAt) {
-      durations.push(Math.max(0, (i.actionStartedAt.getTime() - i.detectedAt.getTime()) / 60000));
+      const minutes = Math.max(0, (i.actionStartedAt.getTime() - i.detectedAt.getTime()) / 60000);
+      durations.push(minutes);
+      withDuration.push({ i, minutes });
     } else {
       unanswered++;
     }
@@ -377,16 +416,32 @@ function computeIncidentResponse(input: AutoInput): AutoResult {
     cloud: rows.length ? counts.cloud : null,
   };
   if (rows.length === 0) return { inputs };
+
+  const unansweredOffenders: KpiOffender[] = rows
+    .filter((i) => !i.actionStartedAt && i.id != null)
+    .map((i) => ({ id: i.id!, label: `${i.category === "network" ? "Network" : "Cloud"} #${i.id}`, detail: `ยังไม่บันทึกเวลาเริ่มดำเนินการ — เกิดเมื่อ ${fmtOffenderDate(i.detectedAt)}` }));
+
   if (durations.length === 0) {
-    return { inputs, value: null, reason: "มีเหตุขัดข้องแต่ยังไม่ได้บันทึกเวลาที่เริ่มดำเนินการ" };
+    return { inputs, value: null, reason: "มีเหตุขัดข้องแต่ยังไม่ได้บันทึกเวลาที่เริ่มดำเนินการ", offenders: unansweredOffenders.length ? unansweredOffenders : undefined };
   }
   const avg = durations.reduce((a, b) => a + b, 0) / durations.length;
+  const TOP_N = 5;
+  const slowest: KpiOffender[] = withDuration
+    .filter(({ i }) => i.id != null)
+    .sort((a, b) => b.minutes - a.minutes)
+    .slice(0, TOP_N)
+    .map(({ i, minutes }) => ({
+      id: i.id!, label: `${i.category === "network" ? "Network" : "Cloud"} #${i.id}`,
+      detail: `เริ่มดำเนินการหลังจากเกิดเหตุ ${Math.round(minutes)} นาที (เกิดเมื่อ ${fmtOffenderDate(i.detectedAt)})`,
+    }));
+  const offenders = [...unansweredOffenders, ...slowest];
   return {
     inputs,
     value: avg,
     extras: unanswered
       ? [{ key: "no_action_time", label: "ยังไม่บันทึกเวลาเริ่มดำเนินการ", value: unanswered }]
       : undefined,
+    offenders: offenders.length ? offenders : undefined,
   };
 }
 
@@ -435,6 +490,7 @@ function computeRequestAckSla(input: AutoInput): AutoResult {
   let ontime = 0;
   let late = 0;
   let waiting = 0;
+  const offenders: KpiOffender[] = [];
   for (const t of rows) {
     const minutesByPriority = t.streamCode ? streamMinutes[t.streamCode] : undefined;
     // ไม่มีค่า SLA ตั้งไว้สำหรับ stream/ระดับนี้เลย — ตกไปนับเป็น "ยังไม่มี SLA อ้างอิง" ไม่ได้
@@ -443,9 +499,21 @@ function computeRequestAckSla(input: AutoInput): AutoResult {
     const due = addBusinessMinutes(t.createdAt, minutes, input.businessHours);
     if (t.respondedAt) {
       if (t.respondedAt.getTime() <= due.getTime()) ontime++;
-      else late++;
+      else {
+        late++;
+        if (t.id != null) offenders.push({
+          id: t.id, label: t.requestNo ?? `#${t.id}`,
+          detail: `ตอบรับเมื่อ ${fmtOffenderDate(t.respondedAt)} — เกิน SLA (กำหนด ${fmtOffenderDate(due)})`,
+          href: `/repairs/requests/${t.id}`,
+        });
+      }
     } else if (input.now.getTime() > due.getTime()) {
       late++;
+      if (t.id != null) offenders.push({
+        id: t.id, label: t.requestNo ?? `#${t.id}`,
+        detail: `ยังไม่ตอบรับ — เกิน SLA มาแล้ว (กำหนด ${fmtOffenderDate(due)})`,
+        href: `/repairs/requests/${t.id}`,
+      });
     } else {
       waiting++;
     }
@@ -456,6 +524,7 @@ function computeRequestAckSla(input: AutoInput): AutoResult {
     extras: waiting
       ? [{ key: "waiting", label: "รอผล", value: waiting, hint: "ยังไม่ตอบรับและยังไม่เลย SLA — ไม่นับทั้งตัวเศษและตัวหาร" }]
       : undefined,
+    offenders: offenders.length ? offenders : undefined,
   };
 }
 
@@ -494,15 +563,28 @@ function computeDesignOntime(input: AutoInput): AutoResult {
   let waiting = 0;
   let dateNegotiated = 0;
   let pausedMinutesInPeriod = 0;
+  const offenders: KpiOffender[] = [];
   for (const r of dueRows) {
     const hardStop = r.deliveredAt ?? input.now;
     const pausedMin = computePausedBusinessMinutes(r.pauses, { hardStop, cfg, capBusinessDays: capDays });
     const effectiveDue = computeEffectiveDueDate(r.committedDueDate!, pausedMin, cfg);
     if (r.deliveredAt) {
       if (r.deliveredAt.getTime() <= effectiveDue.getTime()) ontime++;
-      else late++;
+      else {
+        late++;
+        if (r.id != null) offenders.push({
+          id: r.id, label: r.requestNo ?? `#${r.id}`,
+          detail: `ส่งงานเมื่อ ${fmtOffenderDate(r.deliveredAt)} — เกินกำหนด (กำหนดส่ง ${fmtOffenderDate(effectiveDue)})`,
+          href: `/design/${r.id}`,
+        });
+      }
     } else if (input.now.getTime() > effectiveDue.getTime()) {
       late++;
+      if (r.id != null) offenders.push({
+        id: r.id, label: r.requestNo ?? `#${r.id}`,
+        detail: `ยังไม่ส่งงาน — เกินกำหนดแล้ว (กำหนดส่ง ${fmtOffenderDate(effectiveDue)})`,
+        href: `/design/${r.id}`,
+      });
     } else {
       waiting++;
     }
@@ -524,6 +606,7 @@ function computeDesignOntime(input: AutoInput): AutoResult {
     extras: waiting
       ? [{ key: "waiting", label: "รอผล", value: waiting, hint: "ยังไม่ส่งงานและยังไม่เลยกำหนด — ไม่นับทั้งตัวเศษและตัวหาร" }]
       : undefined,
+    offenders: offenders.length ? offenders : undefined,
   };
 }
 
@@ -559,6 +642,11 @@ export const AUTO_CALCULATORS: Record<AutoSourceKey, (input: AutoInput) => AutoR
   design_ontime: computeDesignOntime,
   design_delivered_count: computeDesignDeliveredCount,
 };
+
+/** วันที่/เวลาแบบสั้นสำหรับข้อความ offender (ใช้ TH_TIME_ZONE เสมอ — เซิร์ฟเวอร์รัน UTC) */
+function fmtOffenderDate(d: Date): string {
+  return new Intl.DateTimeFormat("th-TH", { dateStyle: "short", timeStyle: "short", timeZone: TH_TIME_ZONE }).format(d);
+}
 
 function within(d: Date, r: PeriodRange): boolean {
   const t = d.getTime();
@@ -603,6 +691,7 @@ export function computePeriod(args: ComputeArgs): KpiPeriodResult {
   let value: number | null = null;
   let reason: string | undefined;
   let extras: KpiPeriodResult["extras"];
+  let offenders: KpiOffender[] | undefined;
   let autoKeys: string[] | undefined;
 
   const source = findAutoSource(metric.autoSourceKey);
@@ -635,6 +724,7 @@ export function computePeriod(args: ComputeArgs): KpiPeriodResult {
     if (res.value !== undefined) value = res.value;
     reason = res.reason;
     extras = res.extras;
+    offenders = res.offenders;
   }
 
   if (metric.valueMode !== "auto") value = valueFromInputs(metric, inputs);
@@ -656,7 +746,7 @@ export function computePeriod(args: ComputeArgs): KpiPeriodResult {
     status = "annual_target";
   }
 
-  return { period, inputs, value, status, reason, autoKeys, extras };
+  return { period, inputs, value, status, reason, autoKeys, extras, offenders };
 }
 
 function isBefore(p: KpiPeriod, at: { year: number; month: number }): boolean {

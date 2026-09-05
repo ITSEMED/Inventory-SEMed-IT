@@ -176,6 +176,28 @@ test("M2 ยังไม่ปิดแต่เลย SLA ไปแล้ว �
   assert.equal(r.status, "fail");
 });
 
+test("M2 offenders: เก็บรายการที่เกิน SLA พร้อมลิงก์ไปหน้าใบ (ไม่ปนกับที่ผ่าน/รอผล)", () => {
+  const r = computePeriod({
+    metric: M2,
+    period: PERIOD,
+    stored: {},
+    now: th(2026, 10, 1, 9, 0),
+    auto: autoInput({
+      tickets: [
+        { id: 1, requestNo: "RQ-0001", createdAt: th(2026, 9, 1, 9, 0), priority: "high", streamCode: "it_support", closedAt: th(2026, 9, 5, 9, 0) }, // ปิดเกิน SLA
+        { id: 2, requestNo: "RQ-0002", createdAt: th(2026, 9, 1, 9, 0), priority: "high", streamCode: "it_support", closedAt: null }, // ยังไม่ปิด เกิน SLA
+        { id: 3, requestNo: "RQ-0003", createdAt: th(2026, 9, 1, 9, 0), priority: "high", streamCode: "it_support", closedAt: th(2026, 9, 1, 11, 0) }, // ผ่าน
+      ],
+    }),
+  });
+  assert.equal(r.status, "fail");
+  assert.equal(r.offenders?.length, 2);
+  assert.deepEqual(r.offenders?.map((o) => o.id).sort(), [1, 2]);
+  assert.ok(r.offenders?.every((o) => o.href === `/repairs/requests/${o.id}`));
+  assert.ok(r.offenders?.find((o) => o.id === 1)?.detail.includes("ปิดงานเมื่อ"));
+  assert.ok(r.offenders?.find((o) => o.id === 2)?.detail.includes("ยังไม่ปิด"));
+});
+
 test("M2 นาฬิกาหยุดตอนส่งซ่อมนอก (handedOffAt)", () => {
   const r = computePeriod({
     metric: M2,
@@ -359,6 +381,23 @@ test("P1: ตอบรับเกิน SLA → ไม่ผ่าน", () => {
   assert.equal(r.inputs.total, 1);
 });
 
+test("P1 offenders: เก็บรายการที่เกิน SLA ตอบรับพร้อมลิงก์ไปหน้าใบ", () => {
+  const r = AUTO_CALCULATORS.request_ack_sla(
+    autoInput({
+      streamCodes: ["his", "crm"],
+      streamRespondMinutes: { his: { high: 30, medium: 120, low: 480 } },
+      tickets: [
+        { id: 10, requestNo: "HIS-0001", createdAt: th(2026, 9, 1, 9, 0), priority: "high", streamCode: "his", respondedAt: th(2026, 9, 1, 10, 0), closedAt: null },
+        { id: 11, requestNo: "HIS-0002", createdAt: th(2026, 9, 1, 9, 0), priority: "high", streamCode: "his", respondedAt: th(2026, 9, 1, 9, 10), closedAt: null },
+      ],
+    })
+  );
+  assert.equal(r.offenders?.length, 1);
+  assert.equal(r.offenders?.[0].id, 10);
+  assert.equal(r.offenders?.[0].href, "/repairs/requests/10");
+  assert.ok(r.offenders?.[0].detail.includes("ตอบรับเมื่อ"));
+});
+
 test("P1: ยังไม่ตอบรับและยังไม่เลย SLA → ตัดออกทั้งคู่ ขึ้น extras \"รอผล\"", () => {
   const r = AUTO_CALCULATORS.request_ack_sla(
     autoInput({
@@ -512,6 +551,27 @@ test("M3 ค่า KPI = เวลาเริ่มดำเนินการ�
   // ค่าเฉลี่ยต้องมาจาก network เพียงอย่างเดียว (10 นาที) — เหตุ server (30 นาที) ต้องไม่ถ่วงค่าเฉลี่ย
   assert.equal(r.value, 10);
   assert.equal(r.status, "pass");
+});
+
+test("M3 offenders: เหตุที่ใช้เวลานานที่สุดขึ้นก่อน + เหตุที่ยังไม่บันทึกเวลาเสมอ (ไม่มี href)", () => {
+  const r = computePeriod({
+    metric: M3,
+    period: PERIOD,
+    stored: {},
+    now: th(2026, 10, 1, 9, 0),
+    auto: autoInput({
+      incidents: [
+        { id: 1, category: "network", detectedAt: th(2026, 9, 5, 9, 0), actionStartedAt: th(2026, 9, 5, 9, 10) }, // 10 นาที
+        { id: 2, category: "cloud", detectedAt: th(2026, 9, 6, 9, 0), actionStartedAt: th(2026, 9, 6, 10, 0) }, // 60 นาที — ช้าสุด
+        { id: 3, category: "network", detectedAt: th(2026, 9, 7, 9, 0), actionStartedAt: null }, // ยังไม่บันทึก
+      ],
+    }),
+  });
+  assert.equal(r.offenders?.length, 3);
+  assert.equal(r.offenders?.every((o) => o.href === undefined), true);
+  // เหตุที่ยังไม่บันทึกเวลาต้องอยู่ก่อน แล้วตามด้วยที่ช้าที่สุดก่อน
+  assert.equal(r.offenders?.[0].id, 3);
+  assert.equal(r.offenders?.[1].id, 2);
 });
 
 test("M3 เหตุที่ยังไม่บันทึกเวลาเริ่มดำเนินการ ไม่ถ่วงค่าเฉลี่ย แต่ต้องเตือน", () => {
@@ -735,6 +795,37 @@ test("G1: หยุดนาฬิกาค้างเกินเพดาน 
   );
   assert.equal(r.inputs.ontime, 0);
   assert.equal(r.inputs.due_total, 1); // ยังอยู่ในตัวหาร ไม่ใช่หายไปเงียบๆ
+});
+
+test("G1 offenders: เก็บรายการที่ส่งช้า/เกินกำหนด พร้อมลิงก์ไปหน้างาน", () => {
+  const r = AUTO_CALCULATORS.design_ontime(
+    autoInput({
+      streamCodes: [],
+      now: th(2026, 12, 1),
+      designRequests: [
+        {
+          id: 20, requestNo: "DG-0020",
+          createdAt: th(2026, 9, 1), requestedDueDate: th(2026, 9, 30), committedDueDate: th(2026, 9, 30),
+          deliveredAt: th(2026, 10, 5), status: "delivered", pauses: [], // ส่งช้า
+        },
+        {
+          id: 21, requestNo: "DG-0021",
+          createdAt: th(2026, 9, 1), requestedDueDate: th(2026, 9, 30), committedDueDate: th(2026, 9, 30),
+          deliveredAt: null, status: "in_progress", pauses: [], // ยังไม่ส่ง เลยกำหนดแล้ว
+        },
+        {
+          id: 22, requestNo: "DG-0022",
+          createdAt: th(2026, 9, 1), requestedDueDate: th(2026, 9, 30), committedDueDate: th(2026, 9, 30),
+          deliveredAt: th(2026, 9, 30, 17, 0), status: "delivered", pauses: [], // ส่งทัน
+        },
+      ],
+    })
+  );
+  assert.equal(r.offenders?.length, 2);
+  assert.deepEqual(r.offenders?.map((o) => o.id).sort(), [20, 21]);
+  assert.ok(r.offenders?.every((o) => o.href === `/design/${o.id}`));
+  assert.ok(r.offenders?.find((o) => o.id === 20)?.detail.includes("ส่งงานเมื่อ"));
+  assert.ok(r.offenders?.find((o) => o.id === 21)?.detail.includes("ยังไม่ส่งงาน"));
 });
 
 test("G1: ยังไม่ส่งงานและยังไม่เลยกำหนด → ตัดออกทั้งตัวเศษและตัวหาร แสดงเป็น extras", () => {

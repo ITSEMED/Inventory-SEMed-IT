@@ -87,9 +87,9 @@ function monthRange(year: number, months: number[]): { from: Date; to: Date } {
 }
 
 type SourceData = {
-  tickets: { createdAt: Date; priority: string; closedAt: Date | null; handedOffAt: Date | null; streamCode: string; respondedAt: Date | null }[];
+  tickets: { id: number; requestNo: string; createdAt: Date; priority: string; closedAt: Date | null; handedOffAt: Date | null; streamCode: string; respondedAt: Date | null }[];
   onboardings: { approvedAt: Date | null; completedAt: Date | null }[];
-  incidents: { category: "network" | "server" | "cloud"; detectedAt: Date; actionStartedAt: Date | null }[];
+  incidents: { id: number; category: "network" | "server" | "cloud"; detectedAt: Date; actionStartedAt: Date | null }[];
   projects: { completedAt: Date | null; departmentId: number | null; docStatus: "draft" | "submitted" | "reviewing" | "approved" }[];
   designRequests: DesignRequestInput[];
 };
@@ -103,6 +103,7 @@ async function loadSourceData(year: number): Promise<SourceData> {
     prisma.repairRequest.findMany({
       where: { deletedAt: null, createdAt: { gte: from, lte: to } },
       select: {
+        id: true, requestNo: true,
         createdAt: true, priority: true, closedAt: true, status: true, convertedTicketId: true, updatedAt: true,
         respondedAt: true,
         stream: { select: { code: true } },
@@ -119,7 +120,7 @@ async function loadSourceData(year: number): Promise<SourceData> {
     }),
     prisma.systemIncident.findMany({
       where: { deletedAt: null, detectedAt: { gte: from, lte: to } },
-      select: { category: true, detectedAt: true, actionStartedAt: true },
+      select: { id: true, category: true, detectedAt: true, actionStartedAt: true },
     }),
     // Y1 นับตามปีปฏิทินที่ปิดจบจริง ไม่ใช่ปีงบ (fiscalYearBE) — กรองตรงที่ completedAt เท่านั้น
     // ไม่กรองด้วย fiscalYearBE เพราะโครงการที่เริ่มปีงบหนึ่งอาจปิดจบข้ามปีปฏิทินได้
@@ -143,6 +144,7 @@ async function loadSourceData(year: number): Promise<SourceData> {
         ],
       },
       select: {
+        id: true, requestNo: true,
         createdAt: true, requestedDueDate: true, committedDueDate: true, deliveredAt: true, status: true,
         pauses: { select: { startedAt: true, endedAt: true } },
       },
@@ -151,6 +153,8 @@ async function loadSourceData(year: number): Promise<SourceData> {
 
   return {
     tickets: requests.map((r) => ({
+      id: r.id,
+      requestNo: r.requestNo,
       createdAt: r.createdAt,
       priority: r.priority,
       closedAt: r.closedAt,
@@ -175,12 +179,15 @@ async function loadSourceData(year: number): Promise<SourceData> {
       return { approvedAt, completedAt };
     }),
     incidents: incidents.map((i) => ({
+      id: i.id,
       category: i.category as "network" | "server" | "cloud",
       detectedAt: i.detectedAt,
       actionStartedAt: i.actionStartedAt,
     })),
     projects: projects.map((p) => ({ completedAt: p.completedAt, departmentId: p.departmentId, docStatus: p.docStatus })),
     designRequests: designRequests.map((d) => ({
+      id: d.id,
+      requestNo: d.requestNo,
       createdAt: d.createdAt,
       requestedDueDate: d.requestedDueDate,
       committedDueDate: d.committedDueDate,

@@ -1,9 +1,10 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Check, Loader2, Lock, LockOpen, Sparkles, TriangleAlert } from "lucide-react";
+import { Check, ChevronRight, ExternalLink, Loader2, Lock, LockOpen, Sparkles, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useConfirm, usePrompt } from "@/components/ui/use-confirm";
@@ -33,6 +34,8 @@ export type PeriodRow = {
   reason?: string;
   autoKeys?: string[];
   extras?: { key: string; label: string; value: number; hint?: string }[];
+  /** รายการที่ทำให้ "ไม่ถึงเป้า" ในงวดนี้ — เฉพาะ KPI อัตโนมัติ 4 ตัว (M2/M3/P1/G1) ที่มีกฎ 3-4 กอง */
+  offenders?: { id: number; label: string; detail: string; href?: string }[];
   effective: boolean;
   locked: boolean;
   lockedAt: string | null;
@@ -328,6 +331,12 @@ export function KpiEntryTable({
                         {x.label} {x.value}
                       </p>
                     ))}
+                    {/* เฉพาะงวดที่ "ไม่ถึงเป้า" จริง — ไม่โชว์ตอน pass ถึงจะมี offenders ปนอยู่ (เช่น
+                        9/10 ผ่านเกณฑ์ 90% แต่มี 1 ใบสาย) เพราะคำถามคือ "ทำไมไม่ถึงเป้า" ไม่ใช่ "มีใบไหน
+                        บ้างที่สาย" */}
+                    {row.status === "fail" && row.offenders && row.offenders.length > 0 && (
+                      <OffendersDisclosure offenders={row.offenders} />
+                    )}
                   </td>
 
                   <td className="px-3 py-1.5">
@@ -424,6 +433,36 @@ export function KpiEntryTable({
       {confirmDialog}
       {promptDialog}
     </div>
+  );
+}
+
+/**
+ * รายการที่ทำให้งวดนี้ "ไม่ถึงเป้า" — ตอบคำถาม "ไม่ถึงเป้าเพราะใบไหน/เหตุผลอะไร" ที่ผู้ใช้ทัก
+ * (ก่อนหน้านี้เห็นแค่จำนวน+เปอร์เซ็นต์ ไม่รู้ว่าใบไหนตกหล่นบ้าง) กด "ดูรายการ" ขยายเป็นลิสต์
+ * — M3 (เหตุขัดข้องระบบ) ไม่มี href เพราะ /incidents ไม่มีหน้ารายละเอียดรายตัว
+ */
+function OffendersDisclosure({ offenders }: { offenders: { id: number; label: string; detail: string; href?: string }[] }) {
+  return (
+    <details className="mt-1 group">
+      <summary className="flex cursor-pointer list-none items-center gap-1 text-2xs font-medium text-destructive hover:underline">
+        <ChevronRight className="h-3 w-3 shrink-0 transition-transform group-open:rotate-90" aria-hidden />
+        ดูรายการที่ไม่ถึงเป้า ({offenders.length})
+      </summary>
+      <ul className="mt-1 space-y-1 border-l border-destructive/25 pl-2.5">
+        {offenders.map((o) => (
+          <li key={o.id} className="text-2xs text-muted-foreground">
+            {o.href ? (
+              <Link href={o.href} className="inline-flex items-center gap-1 font-medium text-primary underline-offset-2 hover:underline">
+                {o.label} <ExternalLink className="h-2.5 w-2.5" aria-hidden />
+              </Link>
+            ) : (
+              <span className="font-medium text-foreground">{o.label}</span>
+            )}
+            <span className="block">{o.detail}</span>
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }
 

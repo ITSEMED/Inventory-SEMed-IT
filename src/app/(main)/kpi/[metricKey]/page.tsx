@@ -84,6 +84,7 @@ export default async function KpiMetricPage({
     reason: p.reason,
     autoKeys: p.autoKeys,
     extras: p.extras,
+    offenders: p.offenders,
     effective: p.effective,
     locked: p.locked,
     lockedAt: p.lockedAt,
