@@ -143,8 +143,8 @@ export function DispatchBoardView({ rows, staff, departments, labels }: {
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <Link href={`/repairs/requests/${r.id}`} className={cn("font-mono text-2xs hover:underline", streamNumberTone(r.streamCode, r.streamAccent))}>{r.requestNo}</Link>
-                          <StreamBadge code={r.streamCode} accent={r.streamAccent} />
+                          <Link href={`/repairs/requests/${r.id}`} className={cn("font-mono text-2xs hover:underline", streamNumberTone(r.streamCode))}>{r.requestNo}</Link>
+                          <StreamBadge code={r.streamCode} name={r.streamName} accent={r.streamAccent} />
                         </div>
                         <p className="truncate text-xs font-medium text-foreground">{r.description || "—"}</p>
                         <div className="mt-0.5 flex items-center gap-1.5">

@@ -2948,3 +2948,83 @@ This version has breaking changes — APIs, conventions, and file structure may 
 This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
 <!-- END:nextjs-agent-rules -->
+
+---
+
+## Handoff 2569-09-05 (ต่อ 7) — critique หน้า `/repairs/requests` (3 stream ปนกัน) แล้วแก้ครบทุกข้อ
+
+> ผู้ใช้ถามว่า "หน้านี้ดูยากไหมเมื่อคำร้อง IT/HIS/CRM อยู่ด้วยกัน" → รัน `/impeccable critique` แบบ
+> dual-agent (design review + detector/browser evidence) ได้ 22/40 แล้วผู้ใช้สั่ง "ปรับตามที่แนะนำเลย"
+> **แก้ครบทั้ง 5 priority issues + minor observations ที่เกี่ยวข้อง** · `npx tsc --noEmit` สะอาด ·
+> `npm test` 1058/1063 (baseline 5 fail เดิม ไม่เพิ่ม) · lint ไม่เพิ่ม error จาก baseline ของแต่ละไฟล์ ·
+> detector 0 findings · **ทดสอบเบราว์เซอร์จริงแล้วที่ 1440/375px** (dev server + `.auth/state.json`)
+> **⚠️ ยังไม่ commit**
+
+**คำวินิจฉัยหลัก**: บอร์ดอ่านยากขึ้นจริง แต่ไม่ใช่เพราะป้าย stream (ป้ายทำถูกแล้ว) — รากคือ
+(1) ใบ HIS/CRM เข้ามาแบบ**ไม่มีเจ้าของทุกใบ** (2) ตัวกรอง stream ไม่ถูกจำเลย (3) ไม่มี "งานของฉัน"
+
+### 1) [P0 บั๊กจริง] `defaultAssigneeEmail` ถูกตั้งค่าลง production แต่ไม่มีโค้ดไหนอ่าน
+
+ตั้ง HIS→ณภัทร / CRM→ปรเมศวร์ ไว้ตั้งแต่ 09-05 แต่ `api/report-issue/route.ts` ไม่เคยเขียน
+`assignedToEmail` เลยสักบรรทัด (grep ยืนยัน: ฟิลด์นี้โผล่แค่ในหน้า settings/action/type) ผลคือคำร้อง
+HIS/CRM ไปกองในคอลัมน์ "ใหม่" ปนกับงาน IT ที่ต้องรีบรับ และชิป **"ยังไม่มอบหมาย" ซึ่งเป็นตัวกรอง triage
+หลักของทีม IT นับงานทีมอื่นเข้าไปด้วย** — แก้แล้วโดยเติมตอนสร้างคำร้อง **พร้อมเช็คก่อนเสมอว่าอีเมลนั้นมี
+`AppUser` ที่ `isActive` จริง** (ช่องนี้เป็น free-text และเคยพิมพ์ผิดมาแล้วจริง — `AppUser.email` กับ
+`Employee.email` ของคนเดียวกันสะกดคนละแบบ) อีเมลผีจะทำให้ใบดูเหมือน "มีคนรับแล้ว" ซึ่งแย่กว่าปล่อยว่าง
+
+### 2) [P1] ชิป "งานของฉัน" + [P1] จำตัวกรองประเภทคำร้อง
+
+- `currentEmail` ถูกส่งเข้า `RequestsInbox` มาตั้งแต่ต้นแต่**ไม่เคยถูกใช้เลย** (prop ตาย) — ตอนนี้เป็น
+  ชิป "งานของฉัน (N)" ชิปแรกของแถว ตัวกรองเดิมทั้ง 3 ตัวเป็นมุมของหัวหน้าทีมล้วน ไม่มีของคนทำงาน
+- `streamFilter` เดิมเป็น `useState` ล้วน กดเข้าใบแล้วกลับมาหายทุกครั้ง → ตอนนี้ **URL (`?stream=`,
+  `?mine=1`) + `localStorage` (`requests:stream`) + ค่าเริ่มต้นจาก stream ที่ตัวเองเป็นเจ้าของ**
+  (โปรแกรมเมอร์ HIS เปิดมาเห็นคิว HIS ทันที — ยังเป็น "ตัวกรอง ไม่ใช่สิทธิ์" กดดูประเภทอื่นได้เสมอ
+  และ page.tsx **ข้าม `it_support` เสมอ** เพื่อไม่ให้คนของทีม IT ถูกกรองให้เหลือแค่ของตัวเอง)
+- ⚠️ **state ในเครื่องเป็นค่าจริง URL เป็นกระจกสะท้อน** — หน้านี้ `force-dynamic` ถ้าอ่านตัวกรองจาก
+  `useSearchParams` ตรง ๆ ชิปจะไม่ขยับทันทีที่กดและกดเร็ว ๆ จะสลับผิดด้าน (เจอจริงตอนทดสอบ) ใช้แพทเทิร์น
+  `lastPushedX` ref เหมือนช่องค้นหาที่มีอยู่แล้วในไฟล์เดียวกัน
+
+### 3) [P2] สี stream ชนความหมายของสถานะ + [P2] แถวตัวกรอง 11 ชิประนาบเดียว
+
+- ป้าย stream เดิมทาสีทั้งกรอบด้วย `ACCENT` **ตัวเดียวกับคอลัมน์สถานะ** → `sky` ของ HIS ชนคอลัมน์
+  "ส่งซ่อมอยู่" และ `amber` ของ CRM ชน "รออะไหล่" (การย้าย violet→sky ก่อนหน้านี้เป็นการย้ายจุดชน
+  ไม่ใช่แก้) ตอนนี้ป้ายใช้ **พื้นเทากลาง + ตัวอักษรหนา เป็นภาษาหลัก** เหลือ accent ไว้แค่จุดกลม 6px
+  ไว้แยก HIS ออกจาก CRM — **เขียนกฎ "ACCENT ทั้ง 6 คีย์ถูกจองให้ขั้นของงานแล้ว" ไว้ใน `shared.ts`**
+- **`scope-filters.tsx` (ไฟล์ใหม่)** — แถบ "งานที่ดู:" (งานของฉัน + ประเภทคำร้อง + ชิป "ทั้งหมด")
+  ใช้ร่วมกันทั้งโหมดบอร์ดและโหมดรายการ เดิมตัวกรองประเภทคำร้องมี**สองสำนวนในหน้าเดียว** และนั่งปน
+  ระนาบเดียวกับชิปสถานะที่หน้าตาเหมือนกันเป๊ะ · `BoardFilters` เหลือมิติ "ขั้นของงาน" อย่างเดียว
+- ชิปคอลัมน์ใน `BoardFilters` **ซ่อนต่ำกว่า lg** เพราะ `KanbanColumnTabs` (lg:hidden) แสดงชุดเดียวกัน
+  อยู่แล้วติดกันพอดี — มือถือเคยเห็นชิปคอลัมน์ 5 ตัวสองชุดซ้อนกัน
+
+### 4) จุดอื่นที่แก้ไปด้วย (minor observations จาก critique)
+
+ตัวเลขบนชิปคิดฐานเดียวกันแล้ว (`streamOptions` รายชื่อจาก `live` แต่ตัวเลขจาก `baseSearched`,
+`overdueCount`/`kpiSlaBreachCount` นับจาก `scoped` ไม่ใช่ทั้งกระดาน) · ค้นหาครอบ `streamName` ·
+empty state บอกว่า "กรองอยู่: …" + ปุ่ม "ล้างตัวกรองทั้งหมด" (สำคัญขึ้นมากตั้งแต่ระบบจำตัวกรองข้ามการ
+เปิดหน้า) · `CARD_TABS` สี "ใหม่" เป็น destructive ให้ตรงกับ `rose` บนกระดาน · โหมดรายการบนมือถือ
+**แบ่งหน้าแล้ว** (เดิมเรนเดอร์ทุกใบรวดเดียว) · `StreamBadge` แนบชื่อเต็มที่แอดมินตั้งไว้ใน title/aria-label ·
+พื้นที่กดต่ำกว่า 44px บนมือถือ **เหลือ 0 จาก 7** (`row-selects.tsx` PILL, `request-card.tsx` Select 2 ตัว,
+`KanbanColumnTabs`) · ตัด prop `vendorNames` ที่ตายมาตั้งแต่ต้นทิ้ง (ลด query vendor ไปหนึ่งตัว)
+
+### สิ่งที่ **ไม่ได้** ทำ (จงใจ)
+
+- **ไม่แยก route คิวโปรแกรมเมอร์ออกจาก `/repairs/requests`** — critique เสนอไว้เป็น "ทางเลือกระยะยาว"
+  (แบบเดียวกับที่งานกราฟิกได้ `/design` ของตัวเอง) ยังไม่ทำเพราะของระยะสั้นแก้ความเจ็บได้ ~80% แล้ว
+  **แต่หนี้ยังอยู่**: คอลัมน์ `รออะไหล่`/`ส่งซ่อมอยู่` ไม่มีความหมายกับบั๊กซอฟต์แวร์ และ dropdown สถานะ
+  ยังเสนอ `waiting_parts` ให้โปรแกรมเมอร์เลือกทั้งที่ server reject (guard เฟส 2) — ทบทวนใหม่เมื่อ
+  HIS/CRM แตะ ~30 ใบ/วัน
+- **ไม่แก้ href ของ alert `programmerPendingRequests`** (ยังชี้ `/repairs/requests` เปล่า) — ตอนนี้
+  ทำให้ลิงก์ scoped ได้แล้วผ่าน `?stream=`/`?mine=1` แต่หมวดนี้ครอบทั้ง HIS และ CRM จึงไม่มี stream
+  เดียวให้ชี้ ต้องตัดสินใจก่อนว่าจะแตกเป็น 2 หมวดไหม
+- **ใบ mockup "ทดสอบ HIS"/"ทดสอบ CRM" ยังค้างใน production 2 ใบ** (handoff ก่อนหน้าบันทึกว่าลบแล้ว
+  แต่ตกหล่น) — ไม่ได้ลบให้เพราะเป็นการแก้ข้อมูล prod ที่ควรให้ผู้ใช้ยืนยันก่อน
+- `color-contrast` ที่ axe ตัดสินไม่ได้ (incomplete 85 nodes @1440) ยังไม่มีใครวัดมือ
+
+**ไฟล์ที่แก้/เพิ่ม**: `src/app/(main)/repairs/requests/scope-filters.tsx` (ใหม่),
+`src/app/(main)/repairs/requests/{page,requests-inbox,board-filters,request-list,request-card,
+request-row,request-detail-panel,row-selects,stream-badge,shared}.tsx|ts`,
+`src/app/api/report-issue/route.ts`, `src/components/kanban/kanban-board.tsx`,
+`src/components/repairs/dispatch-board-view.tsx`
+
+**รายงาน critique เต็ม** (heuristic table + persona red flags + คำถามที่ยังไม่ตอบ) อยู่ที่
+`.impeccable/critique/` ตาม slug `src-app-main-repairs-requests-page-tsx`

@@ -7,7 +7,9 @@ import { ACCENT, COLUMN_BY_KEY, EDITABLE_STATUSES, columnOf, type ColumnKey, typ
 import { useTicketLabels } from "./ticket-labels";
 import { avatarTone, initials } from "./list-logic";
 
-const PILL = "flex h-[34px] w-full min-w-0 items-center gap-2 rounded-lg border px-2.5 text-2xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-50";
+// h-11 (44px) บนจอเล็กตามเกณฑ์พื้นที่กดขั้นต่ำ แล้วหดกลับเป็น 34px ตั้งแต่ sm ขึ้นไป — ตารางเดสก์ท็อป
+// เรนเดอร์ที่ >=1280px เท่านั้นจึงได้ความสูงเดิมเป๊ะ ส่วนการ์ดบนมือถือ (ที่ต้องกดด้วยนิ้วจริง) ได้ 44px
+const PILL = "flex h-11 w-full min-w-0 items-center gap-2 rounded-lg border px-2.5 text-2xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-50 sm:h-[34px]";
 
 /** จุดสถานะเรืองแสง — currentColor มาจากคลาสสีข้อความที่ใส่คู่กัน */
 function Dot({ accent }: { accent: { dot: string; text: string } }) {

@@ -135,6 +135,18 @@ export async function POST(request: NextRequest) {
       ? body.attachments.filter((p) => typeof p === "string" && p.startsWith("tickets/")).slice(0, cfg.maxFiles)
       : [];
 
+    // มอบหมายอัตโนมัติตามเจ้าของประเภทคำร้อง (ตั้งที่ /settings/request-streams)
+    // HIS/CRM มีเจ้าของตายตัวคนเดียวต่อระบบอยู่แล้ว ถ้าไม่เติมชื่อให้ตั้งแต่ตอนรับเข้า คำร้องจะไปกอง
+    // ในคอลัมน์ "ใหม่ (ยังไม่มีใครรับ)" ปนกับงาน IT ที่ต้องรีบหาคนรับจริง ๆ และทำให้ชิป "ยังไม่มอบหมาย"
+    // ซึ่งเป็นตัวกรอง triage หลักของทีม IT นับงานของทีมอื่นเข้าไปด้วย (ตัวเลขที่ใช้ประเมินภาระงานผิด)
+    // ⚠️ ต้องยืนยันว่าอีเมลนี้มีบัญชีที่ยังใช้งานอยู่จริงก่อนเขียนเสมอ — ช่องนี้เป็น free-text ในหน้าตั้งค่า
+    // และเคยกรอกผิดมาแล้วจริง (AppUser.email กับ Employee.email ของคนเดียวกันสะกดคนละแบบ) ถ้าปล่อยให้
+    // อีเมลที่ไม่มีเจ้าของหลุดลงไป คำร้องจะดูเหมือน "มีคนรับแล้ว" ทั้งที่ไม่มีใครเห็น = แย่กว่าปล่อยว่าง
+    const autoAssigneeEmail = stream.defaultAssigneeEmail?.trim() || null;
+    const autoAssignee = autoAssigneeEmail
+      ? await prisma.appUser.findFirst({ where: { email: autoAssigneeEmail, isActive: true }, select: { email: true } })
+      : null;
+
     const data: Omit<Prisma.RepairRequestCreateInput, "requestNo"> = {
       reporterName: body.reporterName!.trim(),
       reporterSurname: body.reporterSurname?.trim() || null,
@@ -151,6 +163,7 @@ export async function POST(request: NextRequest) {
       attachments,
       ipAddress: ip,
       stream: { connect: { id: stream.id } },
+      ...(autoAssignee ? { assignedToEmail: autoAssignee.email } : {}),
       ...(body.departmentId ? { department: { connect: { id: body.departmentId } } } : {}),
     };
 

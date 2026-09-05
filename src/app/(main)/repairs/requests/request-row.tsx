@@ -75,8 +75,8 @@ function RequestRowInner({ row: r, staff, nameOf, nowMs, busy, selected, onToggl
       {/* 2. เลขที่คำร้อง */}
       <div className="pointer-events-none relative min-w-0">
         <div className="flex min-w-0 items-center gap-1.5">
-          <span className={cn("truncate font-mono text-2xs", streamNumberTone(r.streamCode, r.streamAccent))} translate="no">{r.requestNo}</span>
-          <StreamBadge code={r.streamCode} accent={r.streamAccent} />
+          <span className={cn("truncate font-mono text-2xs", streamNumberTone(r.streamCode))} translate="no">{r.requestNo}</span>
+          <StreamBadge code={r.streamCode} name={r.streamName} accent={r.streamAccent} />
         </div>
         <div className="mt-0.5 truncate text-2xs tabular-nums text-muted-foreground">{fmtReported(r.createdAt)}</div>
       </div>

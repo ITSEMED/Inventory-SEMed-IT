@@ -17,55 +17,51 @@ interface Props {
   colCounts: Record<ColumnKey, number>;
   overdueCount: number;
   kpiSlaBreachCount: number;
-  /** ตัวกรองประเภทคำร้อง — โผล่เฉพาะตอนบอร์ดมีมากกว่า 1 ประเภทปนกัน (เฟส 2: HIS/CRM) */
-  streamOptions?: { code: string; name: string; count: number }[];
-  streamFilter?: string | null;
-  onStreamFilter?: (code: string | null) => void;
 }
+
+const CHIP = "flex min-h-11 items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 sm:min-h-9";
 
 /**
  * ตัวกรองของโหมดบอร์ด — toggle อิสระ ผสมเงื่อนไขกันได้
  * (โหมดรายการใช้ tab แบบเลือกทีละอันแทน ดู request-list.tsx)
+ *
+ * ⚠️ **ที่นี่มีแต่มิติ "ขั้นของงาน" เท่านั้น** — ตัวกรอง "ใครและหมวดไหน" (งานของฉัน / ประเภทคำร้อง)
+ * ย้ายไป <ScopeFilters> ที่อยู่เหนือขึ้นไปและใช้ร่วมกับโหมดรายการแล้ว ห้ามเอากลับมาปนแถวเดียวกันอีก
+ * เดิมทั้งสองมิติเรียงติดกันเป็นชิปหน้าตาเดียวกันสูงสุด 11 ตัวก่อนถึงการ์ดใบแรก
  */
 export function BoardFilters({
   overdueOnly, onOverdueOnly, unassignedOnly, onUnassignedOnly,
   kpiSlaBreachOnly, onKpiSlaBreachOnly,
   columnFilter, onColumnFilter, colCounts, overdueCount, kpiSlaBreachCount,
-  streamOptions, streamFilter, onStreamFilter,
 }: Props) {
   const { status: statusLabels } = useTicketLabels();
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      {/* ตัวกรองประเภทคำร้อง — โผล่เฉพาะตอนมีมากกว่า 1 ประเภทปนกันในบอร์ด (เฟส 2: HIS/CRM) */}
-      {streamOptions && streamOptions.length > 1 && onStreamFilter && (
-        <>
-          {streamOptions.map((s) => (
-            <button key={s.code} type="button" onClick={() => onStreamFilter(streamFilter === s.code ? null : s.code)} aria-pressed={streamFilter === s.code}
-              className={cn("flex min-h-11 items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 sm:min-h-0", streamFilter === s.code ? "neb-pill-active" : "neb-pill")}>
-              {s.name} <span className="tabular-nums">({s.count})</span>
-            </button>
-          ))}
-        </>
-      )}
+      <span className="text-2xs font-medium text-muted-foreground">ตัวกรองด่วน:</span>
       <button onClick={() => onOverdueOnly(!overdueOnly)} aria-pressed={overdueOnly}
-        className={cn("flex min-h-11 items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 sm:min-h-0", overdueOnly ? "border-destructive/40 bg-destructive/10 text-destructive" : "neb-pill")}>
+        className={cn(CHIP, overdueOnly ? "border-destructive/40 bg-destructive/10 text-destructive" : "neb-pill")}>
         <Clock className="h-3.5 w-3.5" /> เกินกำหนด ({overdueCount})
       </button>
       <button onClick={() => onUnassignedOnly(!unassignedOnly)} aria-pressed={unassignedOnly}
-        className={cn("flex min-h-11 items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 sm:min-h-0", unassignedOnly ? "neb-pill-active" : "neb-pill")}>
+        className={cn(CHIP, unassignedOnly ? "neb-pill-active" : "neb-pill")}>
         <UserPlus className="h-3.5 w-3.5" /> ยังไม่มอบหมาย
       </button>
       {/* ให้ผลตรงกับ KPI M2 เดือนนี้เป๊ะ (ปิดเกิน SLA + ยังไม่ปิดแต่เลย SLA แล้ว) — ใช้ตรวจสอบตัวเลขที่รายงาน */}
       <button onClick={() => onKpiSlaBreachOnly(!kpiSlaBreachOnly)} aria-pressed={kpiSlaBreachOnly}
-        className={cn("flex min-h-11 items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 sm:min-h-0", kpiSlaBreachOnly ? "border-destructive/40 bg-destructive/10 text-destructive" : "neb-pill")}>
+        className={cn(CHIP, kpiSlaBreachOnly ? "border-destructive/40 bg-destructive/10 text-destructive" : "neb-pill")}>
         <Target className="h-3.5 w-3.5" /> เกิน SLA เดือนนี้ (KPI) ({kpiSlaBreachCount})
       </button>
 
-      {/* ชิปนับจำนวนต่อสถานะ — กดเพื่อกรองเฉพาะคอลัมน์นั้น กดซ้ำเพื่อยกเลิก */}
+      {/* ชิปนับจำนวนต่อสถานะ — กดเพื่อกรองเฉพาะคอลัมน์นั้น กดซ้ำเพื่อยกเลิก
+          ซ่อนต่ำกว่า lg เพราะ <KanbanColumnTabs> (lg:hidden) แสดงชิปคอลัมน์ชุดเดียวกันอยู่แล้วอีกชุด
+          ติดกันพอดี — บนมือถือจึงเคยเห็นชิปคอลัมน์ 5 ตัวสองชุดซ้อนกัน และบนบอร์ดจอเล็กที่แสดงทีละ
+          คอลัมน์อยู่แล้ว ตัวกรองคอลัมน์ที่นี่ก็ไม่มีความหมายเพิ่มขึ้นจากแท็บด้านล่างเลย */}
+      <span aria-hidden="true" className="hidden h-5 w-px bg-border lg:block" />
+      <span className="hidden text-2xs font-medium text-muted-foreground lg:inline">ขั้นของงาน:</span>
       {COLUMNS.map((c) => (
         <button key={c.key} type="button" onClick={() => onColumnFilter(columnFilter === c.key ? null : c.key)} aria-pressed={columnFilter === c.key}
-          className={cn("flex min-h-11 items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 sm:min-h-0",
+          className={cn(CHIP, "hidden lg:flex",
             columnFilter === c.key ? cn("border-transparent bg-primary/10 ring-2", ACCENT[c.accent].text, ACCENT[c.accent].ring) : "neb-pill")}>
           <span className={cn("h-1.5 w-1.5 rounded-full", ACCENT[c.accent].dot)} />
           {statusLabels[c.key] ?? c.label} <span className="tabular-nums">({colCounts[c.key]})</span>

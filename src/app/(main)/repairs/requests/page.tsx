@@ -12,15 +12,28 @@ import { toRow } from "./row-mapper";
 export const dynamic = "force-dynamic";
 
 export default async function RepairRequestsPage() {
-  // cfg.retentionDays เป็นตัวเดียวที่ query requests ต้องใช้จริง (ทำ closedCutoff) — staff/vendors/
-  // operator ไม่ผูกกับ cfg เลย เดิมรอ cfg คนเดียวก่อนทั้งที่ยิงคู่ขนานกับ cfg ได้ตั้งแต่แรก
-  const [cfg, staff, vendors, operator, bh] = await Promise.all([
+  // cfg.retentionDays เป็นตัวเดียวที่ query requests ต้องใช้จริง (ทำ closedCutoff) — staff/operator/
+  // streams ไม่ผูกกับ cfg เลย เดิมรอ cfg คนเดียวก่อนทั้งที่ยิงคู่ขนานกับ cfg ได้ตั้งแต่แรก
+  // (เลิก query vendor แล้ว — prop vendorNames ที่ส่งต่อไป RequestsInbox ไม่เคยถูกใช้เลยสักบรรทัด)
+  const [cfg, staff, operator, bh, streams] = await Promise.all([
     getTicketConfig(),
     prisma.appUser.findMany({ where: { isActive: true }, orderBy: { fullName: "asc" }, select: { email: true, fullName: true, team: true, level: true } }),
-    prisma.vendor.findMany({ select: { name: true }, orderBy: { name: "asc" } }),
     getOperator(),
     loadBusinessHours(),
+    prisma.requestStream.findMany({
+      where: { deletedAt: null, active: true },
+      orderBy: { sortOrder: "asc" },
+      select: { code: true, name: true, defaultAssigneeEmail: true },
+    }),
   ]);
+
+  // ประเภทคำร้องที่ผู้ใช้คนนี้เป็นเจ้าของ — ใช้ตั้งตัวกรองเริ่มต้นให้ "ครั้งแรกที่เปิดหน้า" เท่านั้น
+  // (โปรแกรมเมอร์ HIS เปิดมาเห็นคิว HIS ทันที ไม่ต้องรู้มาก่อนว่าต้องกดชิปไหน) ยังเป็นตัวกรอง ไม่ใช่สิทธิ์
+  // ⚠️ ข้าม it_support เสมอ — คนของทีม IT ต้องเห็นทุกประเภทเป็นค่าเริ่มต้น ไม่ใช่ถูกกรองให้เหลือของตัวเอง
+  const myEmail = operator.email?.toLowerCase() ?? null;
+  const defaultStreamCode = myEmail
+    ? streams.find((s) => s.code !== "it_support" && s.defaultAssigneeEmail?.toLowerCase() === myEmail)?.code ?? null
+    : null;
 
   // งานที่ยังค้าง = เอาหมด · งานที่จบแล้ว = เอาแค่ N วันล่าสุด (ตั้งค่าได้ที่ /settings/ticket-system)
   // (ถ้าดึงทุกใบตั้งแต่เปิดระบบ ทั้ง query และการ sign รูปจะโตไม่มีเพดาน)
@@ -51,10 +64,13 @@ export default async function RepairRequestsPage() {
   const rows = requests.map((r) => toRow(r, cfg, now, signed, bh.config));
 
   return (
-    <PageShell title="คำร้องแจ้งปัญหา (แจ้งเข้ามาใหม่)" subtitle="รายการที่พนักงานแจ้งผ่านฟอร์ม · Ticket Support">
+    // หัวเรื่องต้องบอกให้ครบว่ากระดานนี้รับคำร้องประเภทไหนบ้าง — เดิมเขียน "Ticket Support" ตายตัว
+    // ไม่พูดถึง HIS/CRM เลย ทั้งที่ทั้งสองอยู่ในกระดานเดียวกันตั้งแต่ 2569-09-05
+    <PageShell title="คำร้องแจ้งปัญหา (แจ้งเข้ามาใหม่)"
+      subtitle={`รายการที่พนักงานแจ้งผ่านฟอร์ม · ${streams.map((s) => s.name).join(" · ")}`}>
       <BusinessHoursProvider value={toBusinessHoursDto(bh.config)}>
         <RequestsInbox requests={rows} staff={staff} serverNow={now} labels={{ priority: cfg.priorityLabels, status: cfg.statusLabels }}
-          vendorNames={vendors.map((v) => v.name)} currentEmail={operator.email} />
+          currentEmail={operator.email} defaultStreamCode={defaultStreamCode} />
       </BusinessHoursProvider>
     </PageShell>
   );

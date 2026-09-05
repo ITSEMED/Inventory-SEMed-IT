@@ -47,7 +47,7 @@ export function KanbanColumnTabs<K extends string>({
     <div className="flex gap-1.5 overflow-x-auto pb-0.5 lg:hidden">
       {columns.map((c) => (
         <button key={c.key} onClick={() => onChange(c.key)} aria-pressed={value === c.key}
-          className={cn("flex shrink-0 items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+          className={cn("flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
             value === c.key ? "neb-pill-active" : "neb-pill")}>
           <span className={cn("h-1.5 w-1.5 rounded-full", ACCENT[c.accent].dot)} />
           {labelOf ? labelOf(c) : c.label} <span className="tabular-nums">({counts[c.key] ?? 0})</span>

@@ -71,6 +71,18 @@ export const COLUMNS = [
 
 export type ColumnKey = (typeof COLUMNS)[number]["key"];
 
+/**
+ * ⚠️ **ทั้ง 6 คีย์นี้ถูกจองไว้ให้ "ขั้นของงาน" แล้ว** — COLUMNS ใช้ครบ 5 (rose/amber/violet/sky/emerald)
+ * และ PRIORITY_META ใช้ violet/destructive ซ้อนอีกชั้น
+ *
+ * **ห้ามเอาเฉดสีจากตารางนี้ไปสื่อ "หมวดงาน" (RequestStream) บนการ์ดใบเดียวกัน** — บนกระดาน triage
+ * สีคือช่องสัญญาณที่เร็วที่สุด ถ้าสีหนึ่งแปลได้สองอย่าง (หมวดงาน / ขั้นของงาน) ความเร็วนั้นหายทันที
+ * เคสจริงที่เคยเกิด: HIS ตั้ง accent เป็น violet ไปชนกับความเร่งด่วน "ปานกลาง" แล้วย้ายเป็น sky
+ * ซึ่งก็ไปชนคอลัมน์ "ส่งซ่อมอยู่" ต่อ — เป็นการย้ายจุดชน ไม่ใช่แก้
+ *
+ * ป้าย stream จึงใช้ **รูปทรง** เป็นภาษาหลัก (แถบ/กรอบพื้นเทากลาง + ตัวอักษรหนา) แล้วเก็บ accent ไว้
+ * ใช้แค่ "จุดสี" เล็ก ๆ เพื่อแยก HIS ออกจาก CRM เท่านั้น — ดู stream-badge.tsx
+ */
 export const ACCENT: Record<string, { bar: string; dot: string; text: string; ring: string; tint: string }> = {
   neutral: { bar: "bg-muted-foreground", dot: "bg-muted-foreground", text: "text-muted-foreground", ring: "ring-border",     tint: "border-border bg-muted/40" },
   amber:   { bar: "bg-warm",             dot: "bg-warm",             text: "text-warm",              ring: "ring-warm/30",    tint: "border-warm/30 bg-warm/10" },

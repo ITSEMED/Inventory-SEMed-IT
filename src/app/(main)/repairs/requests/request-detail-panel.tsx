@@ -176,7 +176,7 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
         <div className="flex flex-wrap items-center gap-2">
           <Settings2 className="h-4 w-4 shrink-0 text-primary" />
           <span className="font-mono text-sm text-primary" translate="no">{request.requestNo}</span>
-          <StreamBadge code={request.streamCode} accent={request.streamAccent} />
+          <StreamBadge code={request.streamCode} name={request.streamName} accent={request.streamAccent} />
           <span className="min-w-0 truncate text-xs text-muted-foreground">
             {request.problemTypes.join(" · ") || "ไม่ระบุประเภทปัญหา"}
           </span>

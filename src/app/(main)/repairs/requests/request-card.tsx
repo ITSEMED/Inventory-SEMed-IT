@@ -51,7 +51,7 @@ export function RequestCard({ row: r, staff, nameOf, busy, onOpen, onStatus, onA
           disabled={busy || r.status === "converted" || r.status === "closed"}
           onChange={(e) => onStatus(e.target.value as EditableStatus)}
           aria-label={`สถานะคำร้อง ${r.requestNo}`}
-          className="h-8 min-w-0 flex-1 text-xs"
+          className="h-11 min-w-0 flex-1 text-xs sm:h-8"
         >
           {EDITABLE_STATUSES.map((s) => <option key={s} value={s}>{statusLabel(s)}</option>)}
           {r.status === "converted" && <option value="converted">{statusLabel("converted")}</option>}
@@ -61,7 +61,7 @@ export function RequestCard({ row: r, staff, nameOf, busy, onOpen, onStatus, onA
           disabled={busy || r.status === "closed"}
           onChange={(e) => onAssign(e.target.value || null)}
           aria-label={`มอบหมายผู้รับผิดชอบ ${r.requestNo}`}
-          className="h-8 min-w-0 flex-1 text-xs"
+          className="h-11 min-w-0 flex-1 text-xs sm:h-8"
         >
           <option value="">— มอบหมาย —</option>
           {staff.map((s) => s.email && <option key={s.email} value={s.email}>{s.fullName ?? s.email}</option>)}
@@ -75,7 +75,7 @@ export function RequestCard({ row: r, staff, nameOf, busy, onOpen, onStatus, onA
         {/* flex-wrap ไม่ใช่ truncate — เลขที่ใบต้องอ่านได้ครบเสมอ ตัวเลขลำดับท้ายคือส่วนที่ใช้ระบุใบจริง ๆ
             ถ้าตัดด้วย … จะเหลือแต่ส่วนวันที่ซึ่งซ้ำกันทั้งกอง แยกใบไม่ออก · ป้ายตกไปบรรทัดถัดไปแทนได้ */}
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
-          <span className={cn("font-mono text-2xs", streamNumberTone(r.streamCode, r.streamAccent))}>{r.requestNo}</span>
+          <span className={cn("font-mono text-2xs", streamNumberTone(r.streamCode))}>{r.requestNo}</span>
           <Badge className={cn("shrink-0", pm.className)}>{prioLabel}</Badge>
           {wide && <Badge variant={sm.variant} className="shrink-0">{statusLabel(r.status)}</Badge>}
         </div>
