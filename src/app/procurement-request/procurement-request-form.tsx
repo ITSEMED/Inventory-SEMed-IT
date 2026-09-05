@@ -180,19 +180,19 @@ export function ProcurementRequestForm({ departments, stockItems, employees }: {
             <span className="text-xs text-muted-foreground">เลขที่คำร้อง</span>
             <span className="flex items-center gap-1.5">
               <span className="font-mono text-sm font-semibold text-foreground">{requestNo}</span>
-              <button type="button" onClick={() => copy(requestNo, "no")} aria-label="คัดลอกเลขที่คำร้อง" className="flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
-                {copied === "no" ? <Check className="h-3.5 w-3.5 text-primary" /> : <Copy className="h-3.5 w-3.5" />}
+              <button type="button" onClick={() => copy(requestNo, "no")} aria-label="คัดลอกเลขที่คำร้อง" className="flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--svc)/0.4)]">
+                {copied === "no" ? <Check className="h-3.5 w-3.5 text-[hsl(var(--svc))]" /> : <Copy className="h-3.5 w-3.5" />}
               </button>
             </span>
           </div>
 
           {trackToken && (
-            <div className="flex items-center justify-between gap-2 rounded-xl border border-primary/30 bg-primary/[0.06] px-4 py-2.5">
+            <div className="flex items-center justify-between gap-2 rounded-xl border border-[hsl(var(--svc)/0.3)] bg-[hsl(var(--svc)/0.06)] px-4 py-2.5">
               <span className="text-xs text-muted-foreground">รหัสติดตาม</span>
               <span className="flex items-center gap-1.5">
-                <span className="font-mono text-base font-bold tracking-widest text-primary">{formatTrackToken(trackToken)}</span>
-                <button type="button" onClick={() => copy(trackToken, "code")} aria-label="คัดลอกรหัสติดตาม" className="flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
-                  {copied === "code" ? <Check className="h-3.5 w-3.5 text-primary" /> : <Copy className="h-3.5 w-3.5" />}
+                <span className="font-mono text-base font-bold tracking-widest text-[hsl(var(--svc))]">{formatTrackToken(trackToken)}</span>
+                <button type="button" onClick={() => copy(trackToken, "code")} aria-label="คัดลอกรหัสติดตาม" className="flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--svc)/0.4)]">
+                  {copied === "code" ? <Check className="h-3.5 w-3.5 text-[hsl(var(--svc))]" /> : <Copy className="h-3.5 w-3.5" />}
                 </button>
               </span>
             </div>
@@ -205,7 +205,7 @@ export function ProcurementRequestForm({ departments, stockItems, employees }: {
         </div>
 
         {trackToken && (
-          <a href={`/track-request/${trackToken}`} target="_blank" rel="noopener noreferrer" className="mt-1 flex items-center gap-1.5 rounded-xl border border-primary/30 bg-primary/10 px-4 py-2.5 text-sm font-medium text-primary transition-colors hover:bg-primary/15">
+          <a href={`/track-request/${trackToken}`} target="_blank" rel="noopener noreferrer" className="mt-1 flex items-center gap-1.5 rounded-xl border border-[hsl(var(--svc)/0.3)] bg-[hsl(var(--svc)/0.1)] px-4 py-2.5 text-sm font-medium text-[hsl(var(--svc))] transition-colors hover:bg-[hsl(var(--svc)/0.15)]">
             ติดตามสถานะคำร้อง
           </a>
         )}
@@ -250,8 +250,8 @@ export function ProcurementRequestForm({ departments, stockItems, employees }: {
           {(["low", "medium", "high"] as const).map((p) => {
             const on = priority === p;
             return (
-              <label key={p} className={cn("flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-sm transition-colors", on ? "border-primary/40 bg-primary/10 text-foreground" : "border-border bg-background/60 text-muted-foreground hover:bg-muted/40")}>
-                <input type="radio" name="priority" checked={on} onChange={() => setPriority(p)} className="h-4 w-4 accent-primary" />
+              <label key={p} className={cn("flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-sm transition-colors", on ? "border-[hsl(var(--svc)/0.4)] bg-[hsl(var(--svc)/0.1)] text-foreground" : "border-border bg-background/60 text-muted-foreground hover:bg-muted/40")}>
+                <input type="radio" name="priority" checked={on} onChange={() => setPriority(p)} className="h-4 w-4 accent-[hsl(var(--svc))]" />
                 {PRIORITY_LABELS[p]}
               </label>
             );
@@ -265,7 +265,7 @@ export function ProcurementRequestForm({ departments, stockItems, employees }: {
         </div>
       )}
 
-      <button type="submit" disabled={loading} className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary py-3.5 text-base font-semibold tracking-tight text-primary-foreground transition-[filter] hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60 glow-primary">
+      <button type="submit" disabled={loading} className="flex w-full items-center justify-center gap-2 rounded-xl bg-[hsl(var(--svc))] py-3.5 text-base font-semibold tracking-tight text-[hsl(var(--svc-ink))] transition-[filter] hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60 glow-primary">
         {loading && <Loader2 className="h-4 w-4 animate-spin" />}{loading ? "กำลังส่ง…" : "ส่งคำร้อง"}
       </button>
       {guardDialog}
@@ -275,8 +275,8 @@ export function ProcurementRequestForm({ departments, stockItems, employees }: {
 
 function inputClass(hasError: boolean) {
   return cn(
-    "w-full rounded-xl border bg-background/60 px-3.5 py-3 text-base text-foreground placeholder:text-muted-foreground transition-colors focus:outline-none focus:ring-2 focus:ring-primary/20",
-    hasError ? "border-destructive/50 focus:border-destructive/60" : "border-border focus:border-primary/40"
+    "w-full rounded-xl border bg-background/60 px-3.5 py-3 text-base text-foreground placeholder:text-muted-foreground transition-colors focus:outline-none focus:ring-2 focus:ring-[hsl(var(--svc)/0.2)]",
+    hasError ? "border-destructive/50 focus:border-destructive/60" : "border-border focus:border-[hsl(var(--svc)/0.4)]"
   );
 }
 

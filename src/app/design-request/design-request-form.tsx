@@ -196,16 +196,16 @@ export function DesignRequestForm({ departments, employees, workTypes }: DesignR
             <span className="text-sm text-muted-foreground">เลขที่คำร้อง</span>
             <span className="flex items-center gap-1.5">
               <span className="font-mono text-sm font-semibold text-foreground">{requestNo}</span>
-              <button type="button" onClick={() => copy(requestNo, "no")} aria-label="คัดลอกเลขที่คำร้อง" className="flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">{copied === "no" ? <Check className="h-3.5 w-3.5 text-primary" /> : <Copy className="h-3.5 w-3.5" />}</button>
+              <button type="button" onClick={() => copy(requestNo, "no")} aria-label="คัดลอกเลขที่คำร้อง" className="flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--svc)/0.4)]">{copied === "no" ? <Check className="h-3.5 w-3.5 text-[hsl(var(--svc))]" /> : <Copy className="h-3.5 w-3.5" />}</button>
             </span>
           </div>
 
           {trackToken && (
-            <div className="flex items-center justify-between gap-2 rounded-xl border border-primary/30 bg-primary/[0.06] px-4 py-2.5 dark:shadow-[0_0_24px_-8px_hsl(var(--primary)/0.6)]">
+            <div className="flex items-center justify-between gap-2 rounded-xl border border-[hsl(var(--svc)/0.3)] bg-[hsl(var(--svc)/0.06)] px-4 py-2.5 dark:shadow-[0_0_24px_-8px_hsl(var(--svc)/0.6)]">
               <span className="text-sm text-muted-foreground">รหัสติดตาม</span>
               <span className="flex items-center gap-1.5">
-                <span className="font-mono text-base font-bold tracking-widest text-primary">{formatTrackToken(trackToken)}</span>
-                <button type="button" onClick={() => copy(trackToken, "code")} aria-label="คัดลอกรหัสติดตาม" className="flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">{copied === "code" ? <Check className="h-3.5 w-3.5 text-primary" /> : <Copy className="h-3.5 w-3.5" />}</button>
+                <span className="font-mono text-base font-bold tracking-widest text-[hsl(var(--svc))]">{formatTrackToken(trackToken)}</span>
+                <button type="button" onClick={() => copy(trackToken, "code")} aria-label="คัดลอกรหัสติดตาม" className="flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--svc)/0.4)]">{copied === "code" ? <Check className="h-3.5 w-3.5 text-[hsl(var(--svc))]" /> : <Copy className="h-3.5 w-3.5" />}</button>
               </span>
             </div>
           )}
@@ -223,7 +223,7 @@ export function DesignRequestForm({ departments, employees, workTypes }: DesignR
             /track-design/[token] (เดิมก็อปมาจาก report-form.tsx เป๊ะแต่ลืมแก้ path นี้จุดเดียว
             ทำให้ลิงก์ "ติดตามสถานะคำร้อง" หน้าสำเร็จพังทุกใบ ขึ้น "ไม่พบคำร้องนี้" เสมอ) */}
         {trackToken && (
-          <a href={`/track-design/${trackToken}`} target="_blank" rel="noopener noreferrer" className="mt-1 flex items-center gap-1.5 rounded-xl border border-primary/30 bg-primary/10 px-4 py-2.5 text-sm font-medium text-primary transition-colors hover:bg-primary/15">ติดตามสถานะคำร้อง</a>
+          <a href={`/track-design/${trackToken}`} target="_blank" rel="noopener noreferrer" className="mt-1 flex items-center gap-1.5 rounded-xl border border-[hsl(var(--svc)/0.3)] bg-[hsl(var(--svc)/0.1)] px-4 py-2.5 text-sm font-medium text-[hsl(var(--svc))] transition-colors hover:bg-[hsl(var(--svc)/0.15)]">ติดตามสถานะคำร้อง</a>
         )}
 
         <button type="button" onClick={resetForm} className="mt-1 text-sm font-medium text-muted-foreground underline-offset-2 transition-colors hover:text-foreground hover:underline">
@@ -289,13 +289,13 @@ export function DesignRequestForm({ departments, employees, workTypes }: DesignR
           tabIndex={0}
           aria-label="ลากรูปมาวาง หรือวางจากคลิปบอร์ด (Ctrl+V)"
           className={cn(
-            "rounded-2xl border border-dashed transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
-            dragOver ? "border-primary/70 bg-primary/[0.08]" : "border-border hover:border-primary/35"
+            "rounded-2xl border border-dashed transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--svc)/0.4)]",
+            dragOver ? "border-[hsl(var(--svc)/0.7)] bg-[hsl(var(--svc)/0.08)]" : "border-border hover:border-[hsl(var(--svc)/0.35)]"
           )}
         >
           {files.length === 0 ? (
             <label className={cn("flex cursor-pointer flex-col items-center justify-center gap-2 px-4 py-7 text-center", uploading && "pointer-events-none opacity-60")}>
-              <span className="flex h-14 w-14 items-center justify-center rounded-2xl border border-primary/25 bg-primary/10 text-primary">
+              <span className="flex h-14 w-14 items-center justify-center rounded-2xl border border-[hsl(var(--svc)/0.25)] bg-[hsl(var(--svc)/0.1)] text-[hsl(var(--svc))]">
                 {uploading ? <Loader2 className="h-7 w-7 animate-spin" /> : <ImagePlus className="h-7 w-7" />}
               </span>
               <span className="text-sm font-medium text-foreground">{uploading ? "กำลังอัปโหลด…" : "เพิ่มรูปภาพ"}</span>
@@ -306,7 +306,7 @@ export function DesignRequestForm({ departments, employees, workTypes }: DesignR
             <div className="p-3">
               <div className="flex flex-wrap gap-2.5">
                 {files.map((f, i) => (
-                  <div key={f.path} className="group relative h-24 w-24 overflow-hidden rounded-xl border border-primary/25 bg-primary/5">
+                  <div key={f.path} className="group relative h-24 w-24 overflow-hidden rounded-xl border border-[hsl(var(--svc)/0.25)] bg-[hsl(var(--svc)/0.05)]">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={f.preview} alt={`รูปแนบ ${i + 1}`} className="h-full w-full object-cover" />
                     <span className="absolute inset-x-0 bottom-0 bg-black/55 py-0.5 text-center text-2xs tabular-nums text-white">{f.sizeKB}KB</span>
@@ -314,7 +314,7 @@ export function DesignRequestForm({ departments, employees, workTypes }: DesignR
                   </div>
                 ))}
                 {files.length < MAX_FILES && (
-                  <label className={cn("flex h-24 w-24 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-border text-xs text-muted-foreground transition-colors hover:border-primary/45 hover:bg-primary/[0.06] hover:text-primary", uploading && "pointer-events-none opacity-60")}>
+                  <label className={cn("flex h-24 w-24 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-border text-xs text-muted-foreground transition-colors hover:border-[hsl(var(--svc)/0.45)] hover:bg-[hsl(var(--svc)/0.06)] hover:text-[hsl(var(--svc))]", uploading && "pointer-events-none opacity-60")}>
                     {uploading ? <Loader2 className="h-7 w-7 animate-spin" /> : <ImagePlus className="h-7 w-7" />}
                     {uploading ? "กำลังอัป…" : "เพิ่มรูป"}
                     <input type="file" accept="image/*" multiple className="hidden" onChange={(e) => { if (e.target.files) uploadFiles(e.target.files); e.target.value = ""; }} />
@@ -335,7 +335,7 @@ export function DesignRequestForm({ departments, employees, workTypes }: DesignR
         </div>
       )}
 
-      <button type="submit" disabled={loading || uploading} className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary py-3.5 text-base font-semibold tracking-tight text-primary-foreground transition-[filter] hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60 glow-primary">
+      <button type="submit" disabled={loading || uploading} className="flex w-full items-center justify-center gap-2 rounded-xl bg-[hsl(var(--svc))] py-3.5 text-base font-semibold tracking-tight text-[hsl(var(--svc-ink))] transition-[filter] hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60 glow-primary">
         {loading && <Loader2 className="h-4 w-4 animate-spin" />}{loading ? "กำลังส่ง…" : "ส่งคำร้อง"}
       </button>
       {guardDialog}
@@ -345,8 +345,8 @@ export function DesignRequestForm({ departments, employees, workTypes }: DesignR
 
 function inputClass(hasError: boolean) {
   return cn(
-    "w-full rounded-xl border bg-background/60 px-3.5 py-3 text-base text-foreground placeholder:text-muted-foreground transition-colors focus:outline-none focus:ring-2 focus:ring-primary/20",
-    hasError ? "border-destructive/50 focus:border-destructive/60" : "border-border focus:border-primary/40"
+    "w-full rounded-xl border bg-background/60 px-3.5 py-3 text-base text-foreground placeholder:text-muted-foreground transition-colors focus:outline-none focus:ring-2 focus:ring-[hsl(var(--svc)/0.2)]",
+    hasError ? "border-destructive/50 focus:border-destructive/60" : "border-border focus:border-[hsl(var(--svc)/0.4)]"
   );
 }
 

@@ -73,6 +73,25 @@
        ยังไม่เพิ่มเข้า KanbanAccent/ACCENT_OPTIONS/STAT_TILE_ACCENTS (2569-09-05) */
     --magenta: 330 62% 40%;
 
+    /* ค่าเริ่มต้นของ "สีประจำบริการ" — หน้าสาธารณะทับค่าพวกนี้ต่อ subtree ผ่าน inline style ที่
+       <ServicePanel>/<PublicShell> (serviceCssVars ใน src/lib/public-services.ts) ที่เหลือทั้งแอป
+       ได้เขียว primary เหมือนเดิมทุกประการ
+       ⚠️ ต้องประกาศที่ :root แบบนี้เท่านั้น ห้ามไปพึ่ง fallback ในคลาส Tailwind แบบ
+       bg-[hsl(var(--svc,var(--primary)))] — ทดสอบกับ Tailwind v3 ของโปรเจกต์นี้แล้ว **คลาสที่มี
+       comma ในค่า arbitrary ไม่ถูก generate ลง CSS เลย** (เช็คไฟล์ CSS ที่เสิร์ฟจริงหลัง rebuild
+       ยืนยันแล้ว) ผลคือสีหายทั้งหมดแบบเงียบ ๆ ไม่มี error ให้เห็น */
+    --svc: var(--primary);
+    --svc-soft: var(--primary-soft);
+    --svc-ink: var(--primary-foreground);
+    /* หมึกบนพื้นสีบริการ (ปุ่ม "ส่งคำร้อง" ของหน้าสาธารณะที่ลงสีตามบริการ) — โหมดสว่างสีทั้ง 4 เข้มพอ
+       ที่ตัวอักษรขาวจะผ่าน AA สบาย (วัดแล้ว warm 6.40 / violet 7.15 / sky 6.50 / magenta 6.81 : 1)
+       ⚠️ โหมดมืดใช้ขาวไม่ได้เด็ดขาด ดูค่าและเหตุผลที่บล็อก .dark ด้านล่าง
+       เทสต์ "คู่สีที่เป็นตัวหนังสือบนพื้น" ใน ui-conventions.test.ts คุม 4 คู่นี้ไว้แล้ว */
+    --warm-foreground: 0 0% 100%;
+    --violet-foreground: 0 0% 100%;
+    --sky-foreground: 0 0% 100%;
+    --magenta-foreground: 0 0% 100%;
+
     --secondary: 220 16% 90.5%;
     --secondary-foreground: 220 22% 11%;
     --muted: 220 16% 90.5%;
@@ -131,6 +150,13 @@
     --violet: 262 55% 68%;
     --sky: 217 91% 60%;
     --magenta: 330 80% 68%;
+    /* หมึกบนพื้นสีบริการ — โหมดมืดสีทั้ง 4 สว่างมาก ตัวอักษรขาวตก AA ทุกตัว (วัดจริง: warm 2.13 /
+       magenta 2.83 / violet 3.15 / sky 3.64 : 1) จึงใช้หมึกเข้มที่ย้อม hue เดียวกับสีพื้น แบบเดียวกับ
+       --primary-foreground ด้านบนที่เจอปัญหานี้มาก่อนแล้ว (ผลหลังแก้: 7.47 / 6.44 / 5.84 / 5.03 : 1) */
+    --warm-foreground: 38 85% 10%;
+    --violet-foreground: 262 60% 12%;
+    --sky-foreground: 217 85% 10%;
+    --magenta-foreground: 330 75% 10%;
 
     --secondary: 0 0% 6%;
     --secondary-foreground: 214 32% 91.4%;
@@ -703,11 +729,14 @@
   }
 
   /* Accent glow */
+  /* --svc = สีประจำบริการของหน้าสาธารณะ ตั้งผ่าน inline style ที่ <ServicePanel>/<PublicShell>
+     (ดู src/lib/public-services.ts) ไม่ตั้ง = เขียว --primary เหมือนเดิมทุกจุดในแอป — แพทเทิร์น
+     fallback เดียวกับ .surface:hover / .hairline-top::before */
   .glow-primary {
-    box-shadow: 0 0 24px hsl(var(--primary) / var(--glow-strength));
+    box-shadow: 0 0 24px hsl(var(--svc, var(--primary)) / var(--glow-strength));
   }
   .glow-primary-sm {
-    box-shadow: 0 0 14px hsl(var(--primary) / var(--glow-strength));
+    box-shadow: 0 0 14px hsl(var(--svc, var(--primary)) / var(--glow-strength));
   }
 
   /* แสงวิ่งรอบขอบนอกการ์ด สีแดงเตือน — ใช้เฉพาะการ์ดที่ "ต้องลงมือวันนี้จริง" (ของค้าง/เกินกำหนด)

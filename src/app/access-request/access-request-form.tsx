@@ -184,8 +184,8 @@ export function AccessRequestForm({ departments, systemOptions, jobTitleOptions 
             <span className="text-xs text-muted-foreground">เลขที่คำขอ</span>
             <span className="flex items-center gap-1.5">
               <span className="font-mono text-sm font-semibold text-foreground">{requestNo}</span>
-              <button type="button" onClick={() => copy(requestNo, "no")} aria-label="คัดลอกเลขที่คำขอ" className="flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
-                {copied === "no" ? <Check className="h-3.5 w-3.5 text-primary" /> : <Copy className="h-3.5 w-3.5" />}
+              <button type="button" onClick={() => copy(requestNo, "no")} aria-label="คัดลอกเลขที่คำขอ" className="flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--svc)/0.4)]">
+                {copied === "no" ? <Check className="h-3.5 w-3.5 text-[hsl(var(--svc))]" /> : <Copy className="h-3.5 w-3.5" />}
               </button>
             </span>
           </div>
@@ -195,8 +195,8 @@ export function AccessRequestForm({ departments, systemOptions, jobTitleOptions 
               <span className="text-xs text-muted-foreground">รหัสติดตาม</span>
               <span className="flex items-center gap-1.5">
                 <span className="font-mono text-base font-bold tracking-widest text-sky">{formatTrackToken(trackToken)}</span>
-                <button type="button" onClick={() => copy(trackToken, "code")} aria-label="คัดลอกรหัสติดตาม" className="flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
-                  {copied === "code" ? <Check className="h-3.5 w-3.5 text-primary" /> : <Copy className="h-3.5 w-3.5" />}
+                <button type="button" onClick={() => copy(trackToken, "code")} aria-label="คัดลอกรหัสติดตาม" className="flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--svc)/0.4)]">
+                  {copied === "code" ? <Check className="h-3.5 w-3.5 text-[hsl(var(--svc))]" /> : <Copy className="h-3.5 w-3.5" />}
                 </button>
               </span>
             </div>
@@ -318,7 +318,7 @@ export function AccessRequestForm({ departments, systemOptions, jobTitleOptions 
                       // ไปด้วย ใช้ has-[:focus-visible] ส่งมาโผล่ที่ label แทน (input เป็นลูก ไม่ใช่พี่น้อง
                       // ของ label เลยใช้ peer ไม่ได้ ต้อง has() เท่านั้น) ไม่งั้นคนใช้คีย์บอร์ด tab มาแล้วไม่เห็น
                       "has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-sky/50 has-[:focus-visible]:ring-offset-2 has-[:focus-visible]:ring-offset-background",
-                      checked ? "border-primary/40 bg-primary/10 text-foreground" : "border-border bg-background/60 text-muted-foreground hover:bg-muted/40",
+                      checked ? "border-[hsl(var(--svc)/0.4)] bg-[hsl(var(--svc)/0.1)] text-foreground" : "border-border bg-background/60 text-muted-foreground hover:bg-muted/40",
                     )}
                   >
                     <input type="checkbox" checked={checked} onChange={() => toggleSystem(s.id)} className="sr-only" />
@@ -329,7 +329,7 @@ export function AccessRequestForm({ departments, systemOptions, jobTitleOptions 
                       aria-hidden="true"
                       className={cn(
                         "flex h-5 w-5 shrink-0 items-center justify-center rounded-[5px] border transition-colors",
-                        checked ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background/60",
+                        checked ? "border-[hsl(var(--svc))] bg-[hsl(var(--svc))] text-[hsl(var(--svc-ink))]" : "border-border bg-background/60",
                       )}
                     >
                       {checked && <Check className="h-3.5 w-3.5" />}
@@ -366,10 +366,10 @@ export function AccessRequestForm({ departments, systemOptions, jobTitleOptions 
       <FormSection title="ลายเซ็นผู้ขออนุมัติ" icon={PenLine} delayMs={200}>
         <div id="signature" className="space-y-1.5">
           {signature ? (
-            <div className="flex items-center gap-3 rounded-xl border border-primary/30 bg-primary/5 px-3 py-2.5">
+            <div className="flex items-center gap-3 rounded-xl border border-[hsl(var(--svc)/0.3)] bg-[hsl(var(--svc)/0.05)] px-3 py-2.5">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={signature} alt="ลายเซ็นของคุณ" className="h-14 w-32 rounded-lg border border-border bg-white object-contain" />
-              <p className="flex-1 text-xs font-medium text-primary">เซ็นแล้ว</p>
+              <p className="flex-1 text-xs font-medium text-[hsl(var(--svc))]">เซ็นแล้ว</p>
               <button type="button" onClick={() => setSignature(null)} className="text-xs font-medium text-muted-foreground underline-offset-2 hover:text-foreground hover:underline">เซ็นใหม่</button>
             </div>
           ) : (
@@ -377,10 +377,10 @@ export function AccessRequestForm({ departments, systemOptions, jobTitleOptions 
             // (corner brackets) ทำให้กระดาษเหมือน "จุดที่ถูกไฟฉายส่อง" ตั้งใจให้เด่นแทนที่จะรู้สึกเป็นจุดพลาด
             // — ตัว canvas เองยังคง bg-white ไว้เหมือนเดิม (จำเป็นสำหรับความถูกต้องตอนพิมพ์ลงกระดาษจริง)
             <div className="relative">
-              <span aria-hidden="true" className="pointer-events-none absolute -left-1 -top-1 h-4 w-4 border-l-2 border-t-2 border-primary/50" />
-              <span aria-hidden="true" className="pointer-events-none absolute -right-1 -top-1 h-4 w-4 border-r-2 border-t-2 border-primary/50" />
-              <span aria-hidden="true" className="pointer-events-none absolute -bottom-1 -left-1 h-4 w-4 border-b-2 border-l-2 border-primary/50" />
-              <span aria-hidden="true" className="pointer-events-none absolute -bottom-1 -right-1 h-4 w-4 border-b-2 border-r-2 border-primary/50" />
+              <span aria-hidden="true" className="pointer-events-none absolute -left-1 -top-1 h-4 w-4 border-l-2 border-t-2 border-[hsl(var(--svc)/0.5)]" />
+              <span aria-hidden="true" className="pointer-events-none absolute -right-1 -top-1 h-4 w-4 border-r-2 border-t-2 border-[hsl(var(--svc)/0.5)]" />
+              <span aria-hidden="true" className="pointer-events-none absolute -bottom-1 -left-1 h-4 w-4 border-b-2 border-l-2 border-[hsl(var(--svc)/0.5)]" />
+              <span aria-hidden="true" className="pointer-events-none absolute -bottom-1 -right-1 h-4 w-4 border-b-2 border-r-2 border-[hsl(var(--svc)/0.5)]" />
               <SignaturePad onSave={setSignature} />
             </div>
           )}
@@ -394,7 +394,7 @@ export function AccessRequestForm({ departments, systemOptions, jobTitleOptions 
         </div>
       )}
 
-      <button type="submit" disabled={loading} className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary py-3.5 text-base font-semibold tracking-tight text-primary-foreground transition-[filter] hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60 glow-primary">
+      <button type="submit" disabled={loading} className="flex w-full items-center justify-center gap-2 rounded-xl bg-[hsl(var(--svc))] py-3.5 text-base font-semibold tracking-tight text-[hsl(var(--svc-ink))] transition-[filter] hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60 glow-primary">
         {loading && <Loader2 className="h-4 w-4 animate-spin" />}{loading ? "กำลังส่ง…" : "ส่งคำขอ"}
       </button>
       {guardDialog}
@@ -411,7 +411,7 @@ function FormSection({ title, icon: Icon, delayMs = 0, children }: {
   return (
     <div className="reveal-up space-y-4 border-t border-border pt-6 first:border-t-0 first:pt-0" style={{ animationDelay: `${delayMs}ms` }}>
       <h2 className="flex items-center gap-2 font-manrope text-sm font-semibold text-foreground">
-        <span aria-hidden="true" className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-primary/25 bg-primary/10 text-primary">
+        <span aria-hidden="true" className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[hsl(var(--svc)/0.25)] bg-[hsl(var(--svc)/0.1)] text-[hsl(var(--svc))]">
           <Icon className="h-3.5 w-3.5" />
         </span>
         {title}

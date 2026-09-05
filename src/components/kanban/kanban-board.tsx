@@ -145,12 +145,16 @@ export function KanbanBoard<K extends string, R>({
 }
 
 export function KanbanCard({
-  dragId, accentBar, busy, overdue, dimmed, onOpen, ariaLabel, footer, className, children,
+  dragId, accentBar, topBanner, busy, overdue, dimmed, onOpen, ariaLabel, footer, className, children,
 }: {
   /** id ที่ใส่ลง dataTransfer ให้คอลัมน์อ่านตอน drop — undefined = การ์ดนี้ลากไม่ได้ */
   dragId?: number;
   /** class ของแถบซ้ายบอกความเร่งด่วน — undefined = ไม่มีแถบ */
   accentBar?: string;
+  /** แถบหัวการ์ดเต็มความกว้าง (ชิดขอบจริง ไม่ถูก padding ของเนื้อการ์ดกิน) — ใช้บอก "หมวดของงาน"
+   *  ที่เป็นคนละมิติกับความเร่งด่วน (ซึ่งจองแถบซ้าย accentBar ไว้แล้ว) เช่นประเภทคำร้อง HIS/CRM
+   *  บนบอร์ด /repairs/requests · ไม่ส่ง = การ์ดหน้าตาเหมือนเดิมทุกประการ */
+  topBanner?: React.ReactNode;
   busy?: boolean;
   overdue?: boolean;
   dimmed?: boolean;
@@ -193,6 +197,7 @@ export function KanbanCard({
   if (footer) {
     return (
       <div {...dragProps} className={cardClass}>
+        {topBanner}
         <div
           role="button" tabIndex={0} onClick={onOpen}
           onKeyDown={(e) => { if (onOpen && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); onOpen(); } }}
@@ -216,6 +221,9 @@ export function KanbanCard({
       aria-label={ariaLabel}
       className={cn(cardClass, "cursor-pointer space-y-1.5 p-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/45")}
     >
+      {/* โหมดไม่มี footer การ์ดทั้งใบเป็นปุ่มและถือ padding เอง — ถอน padding ด้วย margin ติดลบ
+          ให้แถบหัวชนขอบจริงเหมือนโหมดมี footer */}
+      {topBanner && <div className="-mx-3 -mt-3 mb-1.5">{topBanner}</div>}
       {body}
     </div>
   );

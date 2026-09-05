@@ -7,7 +7,7 @@ import { Clock, Paperclip, MapPin, UserCircle2, ChevronRight, Wrench, PauseCircl
 import { KanbanCard } from "@/components/kanban/kanban-board";
 import { EDITABLE_STATUSES, PRIORITY_META, REPAIR_STATUS, STATUS_META, fmtDue, isOpenish, type EditableStatus, type Row, type Staff } from "./shared";
 import { useTicketLabels } from "./ticket-labels";
-import { StreamBadge } from "./stream-badge";
+import { StreamStrip, streamNumberTone } from "./stream-badge";
 
 interface Props {
   row: Row;
@@ -37,6 +37,7 @@ export function RequestCard({ row: r, staff, nameOf, busy, onOpen, onStatus, onA
     <KanbanCard
       dragId={canDrag ? r.id : undefined}
       accentBar={r.priority === "high" ? "bg-destructive" : r.priority === "medium" ? "bg-violet" : "bg-muted-foreground/60"}
+      topBanner={<StreamStrip code={r.streamCode} name={r.streamName} accent={r.streamAccent} />}
       busy={busy}
       overdue={r.overdue}
       dimmed={!open}
@@ -67,12 +68,18 @@ export function RequestCard({ row: r, staff, nameOf, busy, onOpen, onStatus, onA
         </Select>
       </>}
     >
+      {/* เลขที่ใบต้อง min-w-0+truncate และเป็นตัวกิน flex-1 — ถ้าปล่อยให้ยืดตามเนื้อหา (ของเดิม)
+          มันจะถูกป้าย shrink-0 ที่ตามหลังบีบจนตัดคำแตก 3 บรรทัด แล้วป้ายตัวท้ายยังโดนตัดขาดที่ขอบการ์ด
+          ประเภทคำร้องย้ายไปอยู่แถบหัวการ์ด (topBanner) แล้ว แถวนี้จึงเหลือของน้อยลงหนึ่งชิ้น */}
       <div className="flex items-start gap-2">
-        <span className="font-mono text-2xs text-primary">{r.requestNo}</span>
-        <StreamBadge code={r.streamCode} accent={r.streamAccent} />
-        <Badge className={cn("shrink-0", pm.className)}>{prioLabel}</Badge>
-        {wide && <Badge variant={sm.variant}>{statusLabel(r.status)}</Badge>}
-        <ChevronRight className="ml-auto h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-primary" />
+        {/* flex-wrap ไม่ใช่ truncate — เลขที่ใบต้องอ่านได้ครบเสมอ ตัวเลขลำดับท้ายคือส่วนที่ใช้ระบุใบจริง ๆ
+            ถ้าตัดด้วย … จะเหลือแต่ส่วนวันที่ซึ่งซ้ำกันทั้งกอง แยกใบไม่ออก · ป้ายตกไปบรรทัดถัดไปแทนได้ */}
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
+          <span className={cn("font-mono text-2xs", streamNumberTone(r.streamCode, r.streamAccent))}>{r.requestNo}</span>
+          <Badge className={cn("shrink-0", pm.className)}>{prioLabel}</Badge>
+          {wide && <Badge variant={sm.variant} className="shrink-0">{statusLabel(r.status)}</Badge>}
+        </div>
+        <ChevronRight className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-primary" />
       </div>
 
       <div className="flex flex-wrap items-center gap-1">

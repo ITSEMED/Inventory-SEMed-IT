@@ -25,6 +25,9 @@ export type ServiceKey = "repair" | "design" | "procurement" | "loan" | "access"
 type ServiceSkin = {
   /** ใส่ลง CSS custom property --svc ผ่าน inline style เท่านั้น (เช่น style={{ "--svc": skin.varRef } as React.CSSProperties}) */
   varRef: string;
+  /** หมึกบนพื้นสีบริการ (ปุ่มส่งคำร้อง) — ต้องคู่กับ varRef เสมอ ห้ามใช้ text-white/text-foreground แทน
+   *  โหมดมืดสีบริการทุกตัวสว่างจนตัวอักษรขาวตก WCAG AA (ดูค่าที่วัดไว้ใน globals.css) */
+  inkRef: string;
   /** ไอคอนชิปวงกลม/สี่เหลี่ยมมน */
   chip: string;
   /** สีตัวอักษร/ไอคอนเดี่ยว ๆ */
@@ -66,6 +69,7 @@ export const PUBLIC_SERVICES: Record<ServiceKey, PublicServiceDef> = {
     hubDesc: "อุปกรณ์ IT เสีย ใช้งานไม่ได้ หรือปัญหาระบบ HIS/CRM ให้ช่าง/ผู้ดูแลระบบเข้าตรวจ",
     skin: {
       varRef: "var(--warm)",
+      inkRef: "var(--warm-foreground)",
       chip: "border-warm/25 bg-warm/10 text-warm",
       text: "text-warm",
       heroGlow: "bg-warm/15",
@@ -86,6 +90,7 @@ export const PUBLIC_SERVICES: Record<ServiceKey, PublicServiceDef> = {
     skin: {
       // สีชมพูมาเจนต้า (--magenta) เพิ่มใหม่เฉพาะรอบนี้ — แยกจาก --destructive (แดง=ผิดพลาดเท่านั้น)
       varRef: "var(--magenta)",
+      inkRef: "var(--magenta-foreground)",
       chip: "border-magenta/25 bg-magenta/10 text-magenta",
       text: "text-magenta",
       heroGlow: "bg-magenta/15",
@@ -105,6 +110,7 @@ export const PUBLIC_SERVICES: Record<ServiceKey, PublicServiceDef> = {
     hubDesc: "ขอเบิกของสิ้นเปลืองหรืออุปกรณ์ IT ใหม่",
     skin: {
       varRef: "var(--violet)",
+      inkRef: "var(--violet-foreground)",
       chip: "border-violet/25 bg-violet/10 text-violet",
       text: "text-violet",
       heroGlow: "bg-violet/15",
@@ -124,6 +130,7 @@ export const PUBLIC_SERVICES: Record<ServiceKey, PublicServiceDef> = {
     hubDesc: "ยืมโน้ตบุ๊ก แท็บเล็ต หรืออุปกรณ์สำรองชั่วคราว",
     skin: {
       varRef: "var(--primary)",
+      inkRef: "var(--primary-foreground)",
       chip: "border-primary/25 bg-primary/10 text-primary",
       text: "text-primary",
       heroGlow: "bg-primary/15",
@@ -144,6 +151,7 @@ export const PUBLIC_SERVICES: Record<ServiceKey, PublicServiceDef> = {
     hubDesc: "ขอสิทธิ์เข้าใช้งานระบบสารสนเทศ/แอปพลิเคชัน",
     skin: {
       varRef: "var(--sky)",
+      inkRef: "var(--sky-foreground)",
       chip: "border-sky/25 bg-sky/10 text-sky",
       text: "text-sky",
       heroGlow: "bg-sky/15",
@@ -163,6 +171,6 @@ export const SERVICE_ORDER: ServiceKey[] = ["repair", "design", "procurement", "
  * เสมอ (TS ไม่มี index signature ให้ property ที่ขึ้นต้นด้วย -- โดยกำเนิด) ใช้ค่าเดียวกันทั้งคู่เพราะ
  * ที่ alpha 0.14-0.35 สีอ่อน/เข้มแทบแยกไม่ออกอยู่แล้ว ไม่คุ้มสร้าง token "-soft" ใหม่ 4 ตัว */
 export function serviceCssVars(service: ServiceKey): React.CSSProperties {
-  const varRef = PUBLIC_SERVICES[service].skin.varRef;
-  return { "--svc": varRef, "--svc-soft": varRef } as React.CSSProperties;
+  const { varRef, inkRef } = PUBLIC_SERVICES[service].skin;
+  return { "--svc": varRef, "--svc-soft": varRef, "--svc-ink": inkRef } as React.CSSProperties;
 }

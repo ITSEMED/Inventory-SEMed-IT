@@ -11,7 +11,8 @@ import { StatTile, STAT_TILE_ACCENTS } from "@/components/ui/stat-tile";
 import { cn } from "@/lib/utils";
 import { assignRequest } from "@/lib/actions/repair-requests";
 import { AssigneePill } from "@/app/(main)/repairs/requests/row-selects";
-import { PRIORITY_META, PRIORITY_RANK, fmtDue, isOpenish, type Row, type Staff } from "@/app/(main)/repairs/requests/shared";
+import { ACCENT, PRIORITY_META, PRIORITY_RANK, fmtDue, isOpenish, type Row, type Staff } from "@/app/(main)/repairs/requests/shared";
+import { StreamBadge, streamNumberTone } from "@/app/(main)/repairs/requests/stream-badge";
 import { TicketLabelsProvider, type TicketLabels } from "@/app/(main)/repairs/requests/ticket-labels";
 
 export function DispatchBoardView({ rows, staff, departments, labels }: {
@@ -22,6 +23,7 @@ export function DispatchBoardView({ rows, staff, departments, labels }: {
   const [priority, setPriority] = useState("");
   const [problemType, setProblemType] = useState("");
   const [departmentId, setDepartmentId] = useState("");
+  const [streamCode, setStreamCode] = useState("");
 
   const nameByEmail = useMemo(() => {
     const m: Record<string, string> = {};
@@ -31,12 +33,20 @@ export function DispatchBoardView({ rows, staff, departments, labels }: {
   const nameOf = (email: string | null) => (email ? nameByEmail[email] ?? email : null);
 
   const problemTypes = useMemo(() => Array.from(new Set(rows.flatMap((r) => r.problemTypes))).sort(), [rows]);
+  /* ตัวเลือกประเภทคำร้องคำนวณจากข้อมูลบนกระดานเอง — โผล่เฉพาะตอนมีมากกว่า 1 ประเภทปนกันจริง
+     (บอร์ดที่มีแต่คำร้อง IT เหมือนเดิมจะไม่เห็นช่องนี้เลย ไม่เพิ่มของรกให้เปล่า ๆ) */
+  const streams = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const r of rows) m.set(r.streamCode, r.streamName);
+    return [...m].map(([code, name]) => ({ code, name }));
+  }, [rows]);
 
   const filtered = useMemo(() => rows.filter((r) =>
     (!priority || r.priority === priority) &&
     (!problemType || r.problemTypes.includes(problemType)) &&
-    (!departmentId || String(r.departmentId ?? "") === departmentId)
-  ), [rows, priority, problemType, departmentId]);
+    (!departmentId || String(r.departmentId ?? "") === departmentId) &&
+    (!streamCode || r.streamCode === streamCode)
+  ), [rows, priority, problemType, departmentId, streamCode]);
 
   const unassigned = useMemo(
     () => filtered.filter((r) => !r.assignedToEmail).sort((a, b) => {
@@ -103,6 +113,14 @@ export function DispatchBoardView({ rows, staff, departments, labels }: {
             {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
           </Select>
         </div>
+        {streams.length > 1 && (
+          <div className="w-52">
+            <Select aria-label="ประเภทคำร้อง" value={streamCode} onChange={(e) => setStreamCode(e.target.value)}>
+              <option value="">ทุกประเภทคำร้อง</option>
+              {streams.map((s) => <option key={s.code} value={s.code}>{s.name}</option>)}
+            </Select>
+          </div>
+        )}
       </Card>
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
@@ -115,10 +133,19 @@ export function DispatchBoardView({ rows, staff, departments, labels }: {
               {unassigned.map((r) => {
                 const pm = PRIORITY_META[r.priority] ?? PRIORITY_META.medium;
                 return (
-                  <li key={r.id} className="rounded-lg border border-border px-3 py-2.5">
+                  /* แถบสีซ้าย + ป้ายชื่อระบบ = ตัวบอกว่าใบนี้เป็นงานของทีมไหน (HIS/CRM/IT)
+                     เดิมหน้านี้ไม่มีอะไรบอกเลยนอกจาก prefix ในเลขที่ใบซึ่งเป็นสีเขียวเหมือนกันหมด
+                     ต้องอ่านตัวหนังสือถึงจะรู้ (ผู้ใช้ทัก 2569-09-05) */
+                  <li key={r.id} className="relative overflow-hidden rounded-lg border border-border px-3 py-2.5 pl-3.5">
+                    {r.streamCode !== "it_support" && (
+                      <span className={cn("absolute inset-y-0 left-0 w-1", (ACCENT[r.streamAccent] ?? ACCENT.neutral).bar)} aria-hidden="true" />
+                    )}
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0 flex-1">
-                        <Link href={`/repairs/requests/${r.id}`} className="font-mono text-2xs text-primary hover:underline">{r.requestNo}</Link>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <Link href={`/repairs/requests/${r.id}`} className={cn("font-mono text-2xs hover:underline", streamNumberTone(r.streamCode, r.streamAccent))}>{r.requestNo}</Link>
+                          <StreamBadge code={r.streamCode} accent={r.streamAccent} />
+                        </div>
                         <p className="truncate text-xs font-medium text-foreground">{r.description || "—"}</p>
                         <div className="mt-0.5 flex items-center gap-1.5">
                           <span className={cn("rounded-md border px-1.5 py-0.5 text-2xs font-medium", pm.className)}>{labels.priority[r.priority] ?? pm.short}</span>

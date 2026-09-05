@@ -6,6 +6,13 @@ const config: Config = {
     "./src/pages/**/*.{js,ts,jsx,tsx,mdx}",
     "./src/components/**/*.{js,ts,jsx,tsx,mdx}",
     "./src/app/**/*.{js,ts,jsx,tsx,mdx}",
+    /* src/lib ด้วย — หลายไฟล์ในนั้นเก็บ "ตารางสี" เป็นสตริงชื่อคลาส Tailwind (public-services.ts,
+       kanban-accent.ts, repair-status.ts, loan-status.ts, movement-type.ts ฯลฯ) ถ้าไม่สแกนโฟลเดอร์นี้
+       คลาสที่ "มีอยู่เฉพาะในนั้น" จะไม่ถูก generate ลง CSS จริงเลย
+       เจอของจริง 2569-09-05: --magenta เป็นสีใหม่ที่ใช้เฉพาะใน src/lib/public-services.ts ที่เดียว
+       (อีก 4 สีรอดมาได้เพราะบังเอิญมีไฟล์ใน src/app หรือ src/components ใช้คลาสชื่อเดียวกันอยู่แล้ว)
+       ผลคือการ์ด "แจ้งออกแบบงานกราฟิก" บน /service ไม่มีสีทั้งใบ — ทั้งแถบข้าง ไอคอน และลูกศร */
+    "./src/lib/**/*.{js,ts,jsx,tsx,mdx}",
   ],
   theme: {
     extend: {

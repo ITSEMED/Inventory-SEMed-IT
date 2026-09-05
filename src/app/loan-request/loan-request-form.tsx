@@ -125,7 +125,7 @@ export function LoanRequestForm({ assets, departments, employees }: { assets: Lo
           </h2>
           <ul className="mt-1 space-y-0.5 text-sm text-muted-foreground">
             {result.created.map((c) => (
-              <li key={c.loanNo}><span className="font-mono text-primary">{c.loanNo}</span> · {c.assetLabel}</li>
+              <li key={c.loanNo}><span className="font-mono text-[hsl(var(--svc))]">{c.loanNo}</span> · {c.assetLabel}</li>
             ))}
           </ul>
         </div>
@@ -142,10 +142,10 @@ export function LoanRequestForm({ assets, departments, employees }: { assets: Lo
         )}
 
         {result.requestGroupToken && (
-          <div className="w-full rounded-xl border border-primary/25 bg-primary/[0.06] p-4">
+          <div className="w-full rounded-xl border border-[hsl(var(--svc)/0.25)] bg-[hsl(var(--svc)/0.06)] p-4">
             <p className="text-xs text-muted-foreground">รหัสติดตาม — เก็บไว้ใช้ดูสถานะทุกเครื่องในคำขอนี้</p>
-            <p className="mt-1 font-mono text-2xl font-bold tracking-widest text-primary">{formatTrackToken(result.requestGroupToken)}</p>
-            <a href={`/track-loan/${result.requestGroupToken}`} className="mt-2 inline-block text-xs text-primary underline-offset-2 hover:underline">
+            <p className="mt-1 font-mono text-2xl font-bold tracking-widest text-[hsl(var(--svc))]">{formatTrackToken(result.requestGroupToken)}</p>
+            <a href={`/track-loan/${result.requestGroupToken}`} className="mt-2 inline-block text-xs text-[hsl(var(--svc))] underline-offset-2 hover:underline">
               เปิดหน้าติดตามสถานะ →
             </a>
           </div>
@@ -164,7 +164,7 @@ export function LoanRequestForm({ assets, departments, employees }: { assets: Lo
         <p className="mb-1.5 text-sm font-medium text-foreground">อุปกรณ์ที่ต้องการยืม (เลือกได้มากกว่า 1 ชิ้น)</p>
         <LoanDevicePicker assets={assets} value={assetIds} onToggle={toggleAsset} />
         {assetIds.size > 0 && (
-          <p className="mt-2 text-xs text-primary">
+          <p className="mt-2 text-xs text-[hsl(var(--svc))]">
             เลือกแล้ว {assetIds.size} เครื่อง: {assets.filter((a) => assetIds.has(a.id)).map((a) => a.label).join(", ")}
           </p>
         )}
@@ -194,10 +194,10 @@ export function LoanRequestForm({ assets, departments, employees }: { assets: Lo
       <div className="rounded-xl border border-border bg-foreground/[0.02] p-3">
         <p className="mb-2 text-xs font-semibold text-foreground">ลายเซ็นผู้ยืม (ไม่บังคับ)</p>
         {signature ? (
-          <div className="flex items-center gap-3 rounded-xl border border-primary/30 bg-primary/5 px-3 py-2">
+          <div className="flex items-center gap-3 rounded-xl border border-[hsl(var(--svc)/0.3)] bg-[hsl(var(--svc)/0.05)] px-3 py-2">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={signature} alt="ลายเซ็น" className="h-12 w-28 rounded-lg border border-border bg-white object-contain" />
-            <span className="flex-1 text-xs text-primary">เซ็นแล้ว</span>
+            <span className="flex-1 text-xs text-[hsl(var(--svc))]">เซ็นแล้ว</span>
             <button type="button" onClick={() => setSignature(null)} className="text-xs text-muted-foreground hover:text-foreground">เซ็นใหม่</button>
           </div>
         ) : (
@@ -205,7 +205,10 @@ export function LoanRequestForm({ assets, departments, employees }: { assets: Lo
         )}
       </div>
 
-      <Button type="submit" variant="primary" loading={submitting} className="mt-1">ส่งคำขอยืม</Button>
+      {/* บังคับพื้นเป็นสีบริการแบน ๆ ให้ตรงกับปุ่มส่งของอีก 4 ฟอร์ม — variant="primary" เดิมมี gradient
+          เขียว→ม่วงเฉพาะโหมดมืด ทำให้ฟอร์มนี้หน้าตาไม่เหมือนเพื่อน (dark:bg-none ถอด gradient ทิ้ง) */}
+      <Button type="submit" variant="primary" loading={submitting}
+        className="mt-1 bg-[hsl(var(--svc))] text-[hsl(var(--svc-ink))] dark:bg-none dark:bg-[hsl(var(--svc))]">ส่งคำขอยืม</Button>
       {guardDialog}
     </form>
   );
