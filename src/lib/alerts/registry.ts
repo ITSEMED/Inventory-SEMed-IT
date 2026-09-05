@@ -2,6 +2,7 @@ import {
   ShieldAlert, ShieldOff, BatteryWarning, Signal, Boxes, PackageX, AppWindow,
   UserX, Wrench, Inbox, CalendarClock, Wifi, Cpu, FileText, Clock, CalendarRange, KeyRound,
   WifiOff, ShieldX, History, UserMinus, GanttChartSquare, FileClock, Palette, AlarmClock,
+  ThumbsUp, MessageSquare,
 } from "lucide-react";
 import { isRedTier } from "@/lib/utils/alert-throttle";
 
@@ -59,7 +60,9 @@ export type AlertCategoryKey =
   | "hisPendingRequests"
   | "crmPendingRequests"
   | "designPendingRequests"
-  | "designOverdue";
+  | "designOverdue"
+  | "reporterConfirmed"
+  | "reporterReplied";
 
 export type AlertCategoryMeta = {
   key: AlertCategoryKey;
@@ -99,6 +102,10 @@ export const ALERT_CATEGORIES: AlertCategoryMeta[] = [
   // รวมกองกันแปลว่าแต่ละคนต้องอ่านตัวเลขที่มีงานของอีกคนปนอยู่ทุกครั้ง และกดแล้วไปไม่ถึงคิวของตัวเอง
   { key: "hisPendingRequests", title: "คำร้องระบบ HIS รอรับเข้า", digestLabel: "📥 คำร้องระบบ HIS รอรับเข้า", icon: Inbox, severity: "info", empty: "ไม่มีคำร้อง HIS ค้าง", href: "/his", surfaces: ALL, kind: "state", entity: "request", redRule: "always" },
   { key: "crmPendingRequests", title: "คำร้องระบบ CRM รอรับเข้า", digestLabel: "📥 คำร้องระบบ CRM รอรับเข้า", icon: Inbox, severity: "info", empty: "ไม่มีคำร้อง CRM ค้าง", href: "/crm", surfaces: ALL, kind: "state", entity: "request", redRule: "always" },
+  // สัญญาณจากผู้แจ้งบนหน้าติดตามสาธารณะ (ยืนยันว่าใช้งานได้ / พิมพ์ตอบกลับ) — ทั้งคู่ "ไม่เปลี่ยนสถานะ
+  // เอง" ตามที่ออกแบบไว้ (docs/adr/0011) ถ้าไม่มีหมวดนี้ สัญญาณจะจมอยู่ในใบจนกว่าจะมีคนบังเอิญเปิดเจอ
+  { key: "reporterConfirmed", title: "ผู้แจ้งยืนยันแล้ว รอปิดงาน", digestLabel: "✅ ผู้แจ้งยืนยันแล้ว รอปิดงาน", icon: ThumbsUp, severity: "info", empty: "ไม่มีใบที่ผู้แจ้งยืนยันค้างอยู่", href: "/repairs/requests", surfaces: ALL, kind: "state", entity: "request", redRule: "always" },
+  { key: "reporterReplied", title: "ผู้แจ้งตอบกลับ รอทีมตอบ", digestLabel: "💬 ผู้แจ้งตอบกลับ รอทีมตอบ", icon: MessageSquare, severity: "warning", empty: "ไม่มีข้อความใหม่จากผู้แจ้ง", href: "/repairs/requests", surfaces: ALL, kind: "state", entity: "request", redRule: "always" },
   { key: "pendingAccessRequests", title: "คำขอสิทธิ์รออนุมัติ", digestLabel: "🔑 คำขอสิทธิ์รออนุมัติ", icon: KeyRound, severity: "info", empty: "ไม่มีคำขอสิทธิ์รออนุมัติ", href: "/access-requests", surfaces: ALL, kind: "state", entity: "access_request", redRule: "always" },
   // งานกราฟิก — คนละกองกับคำร้อง (RepairRequest) เพราะเป็นคนละตาราง (DesignRequest) เอง
   { key: "designPendingRequests", title: "งานกราฟิกรอรับงาน", digestLabel: "🎨 งานกราฟิกรอรับงาน", icon: Palette, severity: "info", empty: "ไม่มีงานกราฟิกรอรับ", href: "/design", surfaces: ALL, kind: "state", entity: "design_request", redRule: "always" },

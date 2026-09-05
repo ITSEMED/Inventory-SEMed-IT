@@ -54,6 +54,8 @@ export type Alerts = {
   overdueRepair: AlertItem[]; // ส่งซ่อมเกินกำหนดคืน
   dueTodayRepair: AlertItem[]; // ส่งซ่อมครบกำหนดคืนวันนี้ (ยังไม่เกิน)
   pendingRequests: PendingRequestAlertItem[]; // ใบแจ้งซ่อมรอรับเข้า (เฉพาะ it_support)
+  reporterConfirmed: AlertItem[]; // ผู้แจ้งกดยืนยันว่าใช้งานได้แล้ว รอเจ้าหน้าที่ปิดงาน
+  reporterReplied: AlertItem[]; // ผู้แจ้งพิมพ์ตอบกลับจากหน้าติดตาม รอทีมอ่าน/ตอบ
   hisPendingRequests: AlertItem[]; // คำร้องระบบ HIS รอรับเข้า (ณภัทรดูแล)
   crmPendingRequests: AlertItem[]; // คำร้องระบบ CRM รอรับเข้า (ปรเมศวร์ดูแล)
   pendingAccessRequests: PendingAccessRequestAlertItem[]; // คำขอสิทธิ์ใช้งานระบบรออนุมัติ
@@ -129,6 +131,7 @@ function daysTo(d: Date): number {
 export const ALERT_QUERY_CAP = {
   warrantyExpired: 50, noOwner: 100, pendingRequests: 50, pmOverdue: 50, pmDueToday: 50, overdueLoan: 50,
   pendingAccessRequests: 50, programmerPendingRequests: 50, designPendingRequests: 50, designOverdue: 50,
+  reporterConfirmed: 50, reporterReplied: 50,
   // programmerPendingRequests = เพดานของ query รวม HIS+CRM ที่ยังยิงครั้งเดียวแล้วค่อยแยกกองใน JS
 } as const;
 
@@ -146,7 +149,7 @@ export async function getAlerts(): Promise<Alerts> {
   const todayEnd = new Date(); todayEnd.setHours(23, 59, 59, 999);
   const in60 = new Date(Date.now() + CONTRACT_EXPIRY_WINDOW_DAYS * 86400000);
 
-  const [warrantyRows, warrantyExpiredRows, upsRows, simRows, netSimRows, softwareRows, stockRows, noOwnerRows, overdueRepairRows, dueTodayRepairRows, pendingRequestRows, pmOverdueRows, pmDueTodayRows, ispRows, componentWarrantyRows, contractRows, activeCount, inspectedCount, overdueLoanRows, softwareRegisterRows, pendingAccessRequestRows, agentOfflineRows, agentEdrMissingRows, agentCriticalChangeRows, m365OrphanRows, m365VanishedRows, projectOverdueRows, projectChangeRequestPendingRows, programmerPendingRequestRows, designPendingRequestRows, designOverdueRows] = await Promise.all([
+  const [warrantyRows, warrantyExpiredRows, upsRows, simRows, netSimRows, softwareRows, stockRows, noOwnerRows, overdueRepairRows, dueTodayRepairRows, pendingRequestRows, pmOverdueRows, pmDueTodayRows, ispRows, componentWarrantyRows, contractRows, activeCount, inspectedCount, overdueLoanRows, softwareRegisterRows, pendingAccessRequestRows, agentOfflineRows, agentEdrMissingRows, agentCriticalChangeRows, m365OrphanRows, m365VanishedRows, projectOverdueRows, projectChangeRequestPendingRows, programmerPendingRequestRows, designPendingRequestRows, designOverdueRows, reporterConfirmedRows, reporterRepliedRows] = await Promise.all([
     prisma.asset.findMany({
       where: { warrantyEnd: { gte: now, lte: in90 }, status: { in: ["active", "spare"] } },
       include: { category: { select: { nameTh: true } } },
@@ -307,6 +310,22 @@ export async function getAlerts(): Promise<Alerts> {
       where: { deletedAt: null, status: { in: ["accepted", "in_progress", "waiting_info", "review"] }, committedDueDate: { lt: todayStart } },
       select: { id: true, requestNo: true, title: true, committedDueDate: true },
       orderBy: { committedDueDate: "asc" }, take: ALERT_QUERY_CAP.designOverdue,
+    }),
+    // ผู้แจ้งยืนยันเองว่าใช้งานได้แล้ว (จากหน้าติดตาม) แต่ใบยังไม่ปิด — รอเจ้าหน้าที่กดปิด
+    // ⚠️ ต้องต่อท้ายอาร์เรย์นี้เป็นตัวสุดท้ายเสมอ (destructuring ด้านบนเป็น positional)
+    prisma.repairRequest.findMany({
+      where: { deletedAt: null, reporterConfirmedAt: { not: null }, status: { notIn: ["closed"] } },
+      select: { id: true, requestNo: true, reporterName: true, reporterConfirmedAt: true, stream: { select: { code: true, name: true } } },
+      orderBy: { reporterConfirmedAt: "desc" }, take: ALERT_QUERY_CAP.reporterConfirmed,
+    }),
+    // ผู้แจ้งพิมพ์ตอบกลับล่าสุด (คอมเมนต์ที่ authorEmail = null) บนใบที่ยังไม่ปิด
+    prisma.repairComment.findMany({
+      where: {
+        authorEmail: null,
+        request: { deletedAt: null, status: { notIn: ["closed"] } },
+      },
+      select: { id: true, createdAt: true, body: true, request: { select: { id: true, requestNo: true, reporterName: true, stream: { select: { code: true, name: true } } } } },
+      orderBy: { createdAt: "desc" }, take: ALERT_QUERY_CAP.reporterReplied,
     }),
   ]);
 
@@ -497,6 +516,23 @@ export async function getAlerts(): Promise<Alerts> {
     href: `/design/${d.id}`, days: d.committedDueDate ? daysTo(d.committedDueDate) : 0,
   }));
 
+  // สัญญาณจากผู้แจ้ง — href ชี้กระดานของ stream นั้นจริง ๆ (streamBoardHref) ไม่ใช่ /repairs/requests เปล่า
+  const reporterConfirmed: AlertItem[] = reporterConfirmedRows.map((r) => ({
+    entityId: r.id, conditionParts: ymd(r.reporterConfirmedAt),
+    name: `${r.requestNo} · ${r.reporterName}`, sub: `${r.stream.name} · ผู้แจ้งยืนยันว่าใช้งานได้แล้ว`,
+    href: `/repairs/requests/${r.id}`, days: null,
+  }));
+  // 1 ใบอาจมีหลายข้อความ — เอาเฉพาะข้อความล่าสุดต่อใบ (ไม่งั้นกองเดียวมีใบซ้ำหลายบรรทัด)
+  const seenReplyRequestIds = new Set<number>();
+  const reporterReplied: AlertItem[] = reporterRepliedRows
+    .filter((c) => c.request != null && !seenReplyRequestIds.has(c.request.id) && seenReplyRequestIds.add(c.request.id) !== undefined)
+    .map((c) => ({
+      entityId: c.request!.id, conditionParts: String(c.id),
+      name: `${c.request!.requestNo} · ${c.request!.reporterName}`,
+      sub: `${c.request!.stream.name} · ${c.body.slice(0, 60)}`,
+      href: `/repairs/requests/${c.request!.id}`, days: null,
+    }));
+
   // ตัดรายการที่ถูกรับทราบ/พักไว้ออกก่อนนับและก่อนส่งต่อทุก surface
   const { visible, suppressed } = await applyAcks({
     warranty, warrantyExpired, upsBattery, sim, software, softwareRegister, componentWarranty,
@@ -505,6 +541,7 @@ export async function getAlerts(): Promise<Alerts> {
     agentOffline, agentEdrMissing, agentCriticalChange, m365OrphanLicense, m365VanishedAccount,
     kpiPending, projectOverdue, projectChangeRequestPending,
     hisPendingRequests, crmPendingRequests, designPendingRequests, designOverdue,
+    reporterConfirmed, reporterReplied,
   }, now);
 
   // เลขแดงบนกระดิ่ง = "ต้องลงมือวันนี้" เท่านั้น — กฎว่าหมวดไหนนับ/ไม่นับอยู่ที่ registry ที่เดียว

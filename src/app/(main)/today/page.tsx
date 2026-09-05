@@ -16,7 +16,8 @@ export default async function TodayPage() {
     a.overdueRepair.length + a.dueTodayRepair.length + a.pendingRequests.length + a.pendingAccessRequests.length +
     a.pmOverdue.length + a.pmDueToday.length + a.outOfStock.length + a.lowStock.length + a.noOwner.length +
     a.kpiPending.length + a.projectOverdue.length + a.projectChangeRequestPending.length +
-    a.hisPendingRequests.length + a.crmPendingRequests.length + a.designPendingRequests.length + a.designOverdue.length;
+    a.hisPendingRequests.length + a.crmPendingRequests.length + a.designPendingRequests.length + a.designOverdue.length +
+    a.reporterConfirmed.length + a.reporterReplied.length;
   return (
     <PageShell subnav={<TodaySubnav />} title="งานประจำวัน" subtitle={total > 0 ? `${total} รายการที่ทีมต้องลงมือทำ` : "ไม่มีงานค้าง"}>
       <div className="flex justify-end">
@@ -31,6 +32,8 @@ export default async function TodayPage() {
           pendingRequests: a.pendingRequests,
           hisPendingRequests: a.hisPendingRequests,
           crmPendingRequests: a.crmPendingRequests,
+          reporterConfirmed: a.reporterConfirmed,
+          reporterReplied: a.reporterReplied,
           pendingAccessRequests: a.pendingAccessRequests,
           designPendingRequests: a.designPendingRequests,
           designOverdue: a.designOverdue,
