@@ -16,7 +16,7 @@ import {
   Wallet, ShoppingCart,
   Store, ListChecks, BookOpen, CalendarRange, Server, DoorOpen,
   MonitorCog, PanelLeftClose, PanelLeftOpen, ScanLine, ListTodo, QrCode,
-  Target, Radio, Palette,
+  Target, Radio, Palette, Stethoscope, Contact,
 } from "lucide-react";
 
 const RAIL_KEY = "sidebar-rail-collapsed";
@@ -69,7 +69,12 @@ const navGroups = [
   {
     label: "Service Desk",
     items: [
+      { href: "/service-desk-overview", label: "ภาพรวมงานบริการ", icon: LayoutDashboard },
       { href: "/repairs/requests", label: "คำร้องแจ้งปัญหา", icon: Inbox },
+      // HIS/CRM แยกหน้าเต็มรูปแบบจาก /repairs/requests (2569-09-05) — เจ้าของคนละคนคนละระบบ
+      // ไม่ใช่แค่ตัวกรองในบอร์ดเดียวกันอีกต่อไป (ดู CLAUDE.md "แยกหน้า HIS/CRM")
+      { href: "/his",               label: "คำร้องระบบ HIS", icon: Stethoscope },
+      { href: "/crm",               label: "คำร้องระบบ CRM", icon: Contact },
       { href: "/repairs/dispatch", label: "กระดานมอบหมายงาน", icon: Users },
       { href: "/design",           label: "งานสั่งทำกราฟิก", icon: Palette },
       { href: "/access-requests",  label: "ขอ/ยกเลิกสิทธิ์ใช้งานระบบ", icon: KeyRound },

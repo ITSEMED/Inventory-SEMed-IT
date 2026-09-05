@@ -10,6 +10,8 @@ import { downloadXlsxSingle } from "@/lib/export/xlsx";
 import type { ReportSpec } from "@/lib/export/report-document";
 import { useInkSaver } from "@/lib/export/use-ink-saver";
 import { InkSaverToggle } from "@/components/reports/ink-saver-toggle";
+import { FontSizePicker } from "@/components/reports/font-size-picker";
+import { useReportFontPt } from "@/lib/export/use-report-font-pt";
 
 /** แถบเลือกช่วงเวลา + ปุ่มดาวน์โหลด PDF (react-pdf) / พิมพ์ / Excel (ซ่อนตอนพิมพ์ด้วย .no-print) */
 export function ReportToolbar({ basePath, period, from, to, excelRows, excelName, pdfSpec, pdfName, keepParams }: {
@@ -33,6 +35,7 @@ export function ReportToolbar({ basePath, period, from, to, excelRows, excelName
   const [exporting, setExporting] = useState(false);
   const [pdfLoading, setPdfLoading] = useState(false);
   const [inkSaver, setInkSaver] = useInkSaver();
+  const [fontPt, setFontPt] = useReportFontPt();
   const kept = Object.entries(keepParams ?? {})
     .filter(([, v]) => v)
     .map(([k, v]) => `&${k}=${encodeURIComponent(v as string)}`)
@@ -52,7 +55,7 @@ export function ReportToolbar({ basePath, period, from, to, excelRows, excelName
     setPdfLoading(true);
     try {
       const { downloadReportPdf } = await import("@/lib/export/report-document");
-      await downloadReportPdf({ ...pdfSpec, inkSaver }, `${pdfName ?? excelName ?? "report"}.pdf`);
+      await downloadReportPdf({ ...pdfSpec, inkSaver, page: { ...pdfSpec.page, fontPt } }, `${pdfName ?? excelName ?? "report"}.pdf`);
     } catch (e) {
       console.error("report pdf failed", e);
       toast.error("สร้าง PDF ไม่สำเร็จ: " + (e as Error).message);
@@ -65,7 +68,7 @@ export function ReportToolbar({ basePath, period, from, to, excelRows, excelName
     setPdfLoading(true);
     try {
       const { printReportPdf } = await import("@/lib/export/report-document");
-      await printReportPdf({ ...pdfSpec, inkSaver });
+      await printReportPdf({ ...pdfSpec, inkSaver, page: { ...pdfSpec.page, fontPt } });
     } catch (e) {
       console.error("report pdf failed", e);
       toast.error("พิมพ์ PDF ไม่สำเร็จ: " + (e as Error).message);
@@ -101,6 +104,7 @@ export function ReportToolbar({ basePath, period, from, to, excelRows, excelName
       {/* เช่นเดียวกับกลุ่มช่วงวันที่ด้านบน — ไม่มี flex-wrap เดิม 4 ปุ่ม (ประหยัดหมึก/Excel/PDF/พิมพ์)
           รวมกันกว้างเกินจอ 375px ล้นขอบขวาแน่นอน (audit มือถือ 2569-08-24) */}
       <div className="ml-auto flex flex-wrap items-center gap-2">
+        {pdfSpec && <FontSizePicker value={fontPt} onChange={setFontPt} />}
         {pdfSpec && <InkSaverToggle value={inkSaver} onChange={setInkSaver} />}
         {excelRows && (
           <button onClick={exportExcel} disabled={exporting || !excelRows.length}

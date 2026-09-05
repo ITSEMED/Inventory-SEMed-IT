@@ -19,7 +19,7 @@ export default async function RequestDetailPage({ params }: { params: Promise<{ 
   if (!Number.isFinite(id)) notFound();
 
   // cfg ไม่ได้ใช้กรอง query ไหนเลย (แค่ label ตอน render) — เดิมรอ sequential ก่อน ยิงคู่ขนานแทน
-  const [cfg, request, staff, vendors, operator, bh, existingIncident] = await Promise.all([
+  const [cfg, request, staff, vendors, operator, bh, existingIncident, streams] = await Promise.all([
     getTicketConfig(),
     prisma.repairRequest.findUnique({
       where: { id },
@@ -36,6 +36,10 @@ export default async function RequestDetailPage({ params }: { params: Promise<{ 
     loadBusinessHours(),
     // ใบนี้เคยถูกยกระดับเป็นเหตุขัดข้องระบบไปแล้วหรือยัง (KPI M3) — กันยกระดับซ้ำ
     prisma.systemIncident.findFirst({ where: { repairRequestId: id, deletedAt: null }, select: { id: true } }),
+    // ประเภทคำร้องที่ย้ายไปได้ — ให้ทีมโอนเรื่องข้ามระบบเองได้เมื่อผู้แจ้งเลือกผิดตั้งแต่หน้าฟอร์ม
+    // (เคสจริง: "เข้า HIS ไม่ได้" อาจเป็นเน็ตหลุด = งาน IT หรือ database ค้าง = งานโปรแกรมเมอร์
+    //  ซึ่งพยาบาลแยกไม่ออกและไม่ควรต้องแยก)
+    prisma.requestStream.findMany({ where: { deletedAt: null, active: true }, orderBy: { sortOrder: "asc" }, select: { code: true, name: true } }),
   ]);
   if (!request || request.deletedAt) notFound();
 
@@ -65,6 +69,7 @@ export default async function RequestDetailPage({ params }: { params: Promise<{ 
           comments={comments}
           currentEmail={operator.email}
           existingIncidentId={existingIncident?.id ?? null}
+          streamOptions={streams}
         />
         </BusinessHoursProvider>
       </div>

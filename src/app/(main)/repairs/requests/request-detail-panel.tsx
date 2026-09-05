@@ -18,7 +18,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { cn, formatDate, formatDateTime } from "@/lib/utils";
 import {
   updateRequestStatus, setRequestPriority, assignRequest, setRequestResolution,
-  convertRequestToTicket, convertRequestAndIssueParts, deleteRequest, reopenRequest,
+  convertRequestToTicket, convertRequestAndIssueParts, deleteRequest, reopenRequest, transferRequestStream,
 } from "@/lib/actions/repair-requests";
 import { AssetPicker, type AssetHit } from "@/components/assets/asset-picker";
 import { RepairComments, type RepairCommentItem } from "@/components/repairs/repair-comments";
@@ -27,6 +27,7 @@ import { SignaturePad } from "@/components/repairs/signature-pad";
 import { Settings2, Trash2, Wrench, RotateCcw, Phone, MapPin, CalendarDays, Building2, Link2, Check, Timer, Radio } from "lucide-react";
 import type { RequestPriority, IncidentCategory } from "@prisma/client";
 import { EDITABLE_STATUSES, PRIORITY_META, REPAIR_STATUS, STATUS_META, fmtDue, isOpenish, type EditableStatus, type Row, type Staff } from "./shared";
+import { PROGRAMMER_EDITABLE_STATUSES, isProgrammerStream } from "@/lib/programmer-workflow";
 import { StreamBadge } from "./stream-badge";
 
 /** "รวมใช้เวลา" ตั้งแต่แจ้ง (createdAt) ถึงปิดคำร้อง (closedAt) — closedAt เก็บอยู่แล้วในฐานข้อมูล
@@ -54,10 +55,12 @@ import { searchItTechnicians } from "@/lib/actions/lookups";
 
 const KPI_MONTH_FMT = new Intl.DateTimeFormat("th-TH", { month: "long", year: "numeric" });
 
-export function RequestDetailPanel({ request, staff, vendorNames, comments, currentEmail, existingIncidentId, onCommentsChanged }: {
+export function RequestDetailPanel({ request, staff, vendorNames, comments, currentEmail, existingIncidentId, streamOptions, onCommentsChanged }: {
   request: Row; staff: Staff[]; vendorNames: string[]; comments: RepairCommentItem[]; currentEmail: string | null;
   /** เคยถูกยกระดับเป็นเหตุขัดข้องระบบ (KPI M3) ไปแล้วหรือยัง — null = ยังไม่เคย */
   existingIncidentId?: number | null;
+  /** ประเภทคำร้องที่เปิดใช้งานอยู่ — ใช้ทำเมนู "ย้ายประเภท" (ไม่ส่งมา = ซ่อนปุ่มนั้นทั้งอัน) */
+  streamOptions?: { code: string; name: string }[];
   // เดิมมี prop variant: "panel" | "full" — พาเนลขวาถูกตัดออกไปแล้ว เหลือแต่หน้าเต็ม
   // สาขา "panel" จึงกลายเป็นโค้ดตายทั้งชุด (ตรวจแล้วไม่มีใครเรียก) ตัดทิ้งพร้อม prop
   /** "panel" เท่านั้น: comments เป็น client state ใน RequestList — เรียกเพื่อ refetch หลังเพิ่ม/ลบความคิดเห็น */
@@ -177,9 +180,13 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
           <Settings2 className="h-4 w-4 shrink-0 text-primary" />
           <span className="font-mono text-sm text-primary" translate="no">{request.requestNo}</span>
           <StreamBadge code={request.streamCode} name={request.streamName} accent={request.streamAccent} />
-          <span className="min-w-0 truncate text-xs text-muted-foreground">
-            {request.problemTypes.join(" · ") || "ไม่ระบุประเภทปัญหา"}
-          </span>
+          {/* HIS/CRM ไม่มีฟิลด์ "ประเภทปัญหา"/"สถานที่" ให้กรอกตั้งแต่ในฟอร์มแล้ว (TicketField.streamCode
+              = it_support เท่านั้น) การขึ้นว่า "ไม่ระบุ…" จึงเป็น noise ที่อ่านแล้วเข้าใจผิดว่าผู้แจ้งลืมกรอก */}
+          {(request.problemTypes.length > 0 || !isProgrammerStream(request.streamCode)) && (
+            <span className="min-w-0 truncate text-xs text-muted-foreground">
+              {request.problemTypes.join(" · ") || "ไม่ระบุประเภทปัญหา"}
+            </span>
+          )}
         </div>
         {/* ป้ายกำกับเล็กบอกว่าข้อความด้านล่างคือ "สิ่งที่ผู้แจ้งพิมพ์มา" ไม่ใช่หัวข้อของระบบ — จำเป็น
             เมื่ออาการยาว เพราะ h2 ตัวใหญ่+หนาเพียงอย่างเดียวอาจดูเหมือนพาดหัวที่ระบบตั้งเอง
@@ -218,7 +225,9 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
               <Info icon={<Building2 className="h-3.5 w-3.5" />} label="ผู้แจ้ง" value={request.reporterName} />
               {request.reporterPhone && <Info icon={<Phone className="h-3.5 w-3.5" />} label="เบอร์ติดต่อ" value={request.reporterPhone} />}
               <Info icon={<Building2 className="h-3.5 w-3.5" />} label="แผนก" value={request.departmentName ?? "ไม่ระบุแผนก"} />
-              <Info icon={<MapPin className="h-3.5 w-3.5" />} label="สถานที่" value={request.location || "ไม่ระบุสถานที่"} />
+              {(request.location || !isProgrammerStream(request.streamCode)) && (
+                <Info icon={<MapPin className="h-3.5 w-3.5" />} label="สถานที่" value={request.location || "ไม่ระบุสถานที่"} />
+              )}
               <Info icon={<CalendarDays className="h-3.5 w-3.5" />} label="แจ้งเมื่อ" value={formatDate(request.createdAt)} />
               {request.incidentDate && <Info icon={<CalendarDays className="h-3.5 w-3.5" />} label="เริ่มมีปัญหา" value={formatDate(request.incidentDate)} />}
             </div>
@@ -355,8 +364,13 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
               ) : request.status === "converted" ? (
                 <p className="rounded-lg border border-border bg-muted/30 px-3 py-2 text-xs text-muted-foreground">ส่งซ่อมอยู่ — จัดการจากใบซ่อม ระบบจะปิดคำร้องให้เองเมื่อได้เครื่องคืน</p>
               ) : (
+                /* ชุดสถานะต้องตรงกับ workflow ของ stream นั้น — หน้านี้ใช้ร่วมกันทั้งคำร้อง IT และ HIS/CRM
+                   เดิมใช้ EDITABLE_STATUSES ของ IT กับทุกใบ ทำให้ (ก) คำร้อง HIS ที่อยู่สถานะ "รอทดสอบ"
+                   แสดง dropdown ว่างเปล่า เพราะไม่มี <option> ที่ตรงกับค่าปัจจุบัน และ (ข) เสนอ "รออะไหล่"
+                   ให้คำร้อง HIS/CRM ทั้งที่ server reject ทิ้งเสมอ (เจอตอนทดสอบ mockup จริง 2569-09-05) */
                 <Select defaultValue={request.status} onChange={(e) => apply(() => updateRequestStatus(request.id, e.target.value as EditableStatus), "อัปเดตสถานะแล้ว")}>
-                  {EDITABLE_STATUSES.map((k) => <option key={k} value={k}>{statusLabel(k)}</option>)}
+                  {(isProgrammerStream(request.streamCode) ? PROGRAMMER_EDITABLE_STATUSES : EDITABLE_STATUSES)
+                    .map((k) => <option key={k} value={k}>{statusLabel(k)}</option>)}
                 </Select>
               )}
             </Field>
@@ -373,6 +387,29 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
                 ))}
               </Select>
             </Field>
+
+            {/* ย้ายประเภทคำร้อง (โอนข้ามระบบ IT ↔ HIS ↔ CRM) — ผู้แจ้งเป็นคนเลือกประเภทเองตั้งแต่ฟอร์ม
+                สาธารณะ แต่หลายเคสแยกไม่ออกจริง ๆ ว่าปัญหาเป็นของใคร (เช่น "เข้า HIS ไม่ได้" อาจเป็นเน็ต
+                หลุด = งาน IT) ถ้าไม่มีทางโอน ทีมต้องบอกให้ผู้แจ้งไปเปิดใบใหม่ = เสียประวัติทั้งเส้น
+                ซ่อนเมื่อแปลงเป็นใบซ่อมแล้ว เพราะใบซ่อมผูกกับงาน IT โดยตรง (server ก็ reject เช่นกัน) */}
+            {streamOptions && streamOptions.length > 1 && !request.convertedTicketId && (
+              <Field label="ย้ายประเภทคำร้อง">
+                <Select
+                  value={request.streamCode}
+                  onChange={(e) => {
+                    const code = e.target.value;
+                    if (code === request.streamCode) return;
+                    const to = streamOptions.find((o) => o.code === code)?.name ?? code;
+                    apply(() => transferRequestStream(request.id, code), `ย้ายไป ${to} แล้ว`);
+                  }}
+                >
+                  {streamOptions.map((o) => <option key={o.code} value={o.code}>{o.name}</option>)}
+                </Select>
+                <p className="mt-1 text-2xs text-muted-foreground">
+                  เลขที่ใบเดิมไม่เปลี่ยน (ผู้แจ้งใช้ติดตามอยู่) · ผู้รับผิดชอบและสถานะเฉพาะฝั่งจะถูกตั้งใหม่ให้
+                </p>
+              </Field>
+            )}
           </Card>
 
           <Card className="space-y-3 p-5">

@@ -6,6 +6,7 @@
  * กติกาเดียวกับ table-url-state: ค่า default ไม่เขียนลง URL — ลิงก์เปล่า = สถานะตั้งต้นเสมอ
  */
 
+import { REPORT_FONT_PT_MAX, REPORT_FONT_PT_MIN } from "@/lib/export/report-font";
 import {
   COLUMN_DEFS, DEFAULT_COLUMNS, OPERATORS,
   type ColumnKey, type FilterRow, type MatchMode, type ViewMode, type Agg, type PageOpts,
@@ -21,7 +22,10 @@ export type BuilderUrlState = {
   page: PageOpts;
 };
 
-export const DEFAULT_PAGE_OPTS: PageOpts = { size: "A4", orient: "landscape", fontPt: 9 };
+/** fontPt = ขนาดตัวอักษรเนื้อหาในตารางจริง ๆ (pt) ไม่ใช่ตัวคูณ — ดู BASE_FONT_PT ใน report-document.tsx */
+export const FONT_PT_MIN = REPORT_FONT_PT_MIN;
+export const FONT_PT_MAX = REPORT_FONT_PT_MAX;
+export const DEFAULT_PAGE_OPTS: PageOpts = { size: "A4", orient: "landscape", fontPt: 11 };
 export const DEFAULT_GROUP_BY: ColumnKey = "category";
 
 export const DEFAULT_BUILDER_STATE: BuilderUrlState = {
@@ -73,7 +77,7 @@ function unpackPage(raw: string): PageOpts {
   return {
     size: size === "A5" ? "A5" : "A4",
     orient: orient === "portrait" ? "portrait" : "landscape",
-    fontPt: Number.isFinite(fontPt) ? Math.min(13, Math.max(7, Math.round(fontPt))) : DEFAULT_PAGE_OPTS.fontPt,
+    fontPt: Number.isFinite(fontPt) ? Math.min(FONT_PT_MAX, Math.max(FONT_PT_MIN, Math.round(fontPt))) : DEFAULT_PAGE_OPTS.fontPt,
   };
 }
 

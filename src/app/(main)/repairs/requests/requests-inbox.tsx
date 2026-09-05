@@ -40,12 +40,8 @@ function isKpiSlaBreachThisMonth(r: Row, nowMs: number): boolean {
   return nowMs > due;
 }
 
-export function RequestsInbox({ requests, staff, serverNow, labels, currentEmail, defaultStreamCode }: {
+export function RequestsInbox({ requests, staff, serverNow, labels, currentEmail }: {
   requests: Row[]; staff: Staff[]; serverNow: number; labels: TicketLabels; currentEmail: string | null;
-  /** ประเภทคำร้องที่ผู้ใช้คนนี้เป็นเจ้าของ (RequestStream.defaultAssigneeEmail ตรงกับอีเมลตัวเอง)
-   *  ใช้เป็นค่าเริ่มต้นของตัวกรอง "ครั้งแรกที่เปิดหน้า" เท่านั้น — ยังเป็นตัวกรอง ไม่ใช่สิทธิ์ กดดู
-   *  ประเภทอื่นได้เสมอ และเมื่อเลือกเองแล้วระบบจะจำค่าที่เลือกแทน ไม่ย้อนกลับมาใช้ค่านี้อีก */
-  defaultStreamCode: string | null;
 }) {
   const router = useRouter();
   const { params, set: setUrl } = useUrlState();
@@ -109,13 +105,12 @@ export function RequestsInbox({ requests, staff, serverNow, labels, currentEmail
     const saved = localStorage.getItem(VIEW_KEY);
     if (saved === "board" || saved === "list") setViewPref(saved);
 
-    // ตัวกรองประเภทคำร้อง: ลิงก์ที่แชร์มา (URL) ชนะเสมอ → ค่าที่เคยเลือกไว้เอง → ประเภทที่ตัวเองเป็นเจ้าของ
+    // ตัวกรองประเภทคำร้อง: ลิงก์ที่แชร์มา (URL) ชนะเสมอ → ค่าที่เคยเลือกไว้เอง
+    // (บอร์ดนี้เหลือเฉพาะ it_support แล้วตั้งแต่ 2569-09-05 ชิปตัวกรองประเภทจึงไม่โผล่อีก แต่คงกลไก
+    //  ไว้เผื่อบอร์ดนี้กลับมามีหลาย stream ในอนาคต — ScopeFilters ซ่อนชิปเองเมื่อมี stream เดียว)
     if (urlStream) return;
     const savedStream = localStorage.getItem(STREAM_KEY);
-    if (savedStream !== null) { setStreamPref(savedStream || null); return; }
-    // ยังไม่เคยเลือกเอง → ตั้งให้เฉพาะตอนที่ประเภทนั้นมีงานอยู่บนบอร์ดจริง ไม่งั้นจะเปิดมาเจอกระดาน
-    // ว่างเปล่าโดยที่ชิปตัวกรองอาจไม่โผล่ให้กดออก (ชิปโผล่เมื่อมีมากกว่า 1 ประเภทปนกันเท่านั้น)
-    if (defaultStreamCode && requests.some((r) => r.streamCode === defaultStreamCode)) setStreamPref(defaultStreamCode);
+    if (savedStream !== null) setStreamPref(savedStream || null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

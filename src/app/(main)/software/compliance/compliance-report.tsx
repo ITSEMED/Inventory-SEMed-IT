@@ -11,6 +11,8 @@ import { ShieldCheck, AlertTriangle, Printer, Download, FileText } from "lucide-
 import { downloadCsv } from "@/lib/export/csv";
 import { useInkSaver } from "@/lib/export/use-ink-saver";
 import { InkSaverToggle } from "@/components/reports/ink-saver-toggle";
+import { FontSizePicker } from "@/components/reports/font-size-picker";
+import { useReportFontPt } from "@/lib/export/use-report-font-pt";
 import { scoreThresholdInsight, pendingShareInsight } from "@/lib/export/report-insights";
 
 export interface ComplianceRow {
@@ -118,6 +120,7 @@ export function ComplianceReport({
   const printDate = formatDate(new Date());
   const [pdfLoading, setPdfLoading] = useState(false);
   const [inkSaver, setInkSaver] = useInkSaver();
+  const [fontPt, setFontPt] = useReportFontPt();
 
   const riskRows = rows.filter((r) => r.complianceStatus === "over-deployed" || r.expired);
 
@@ -169,7 +172,7 @@ export function ComplianceReport({
     setPdfLoading(true);
     try {
       const { downloadReportPdf } = await import("@/lib/export/report-document");
-      await downloadReportPdf({ ...complianceSpec(), inkSaver }, `compliance-${stamp()}.pdf`);
+      await downloadReportPdf({ ...complianceSpec(), inkSaver, page: { fontPt } }, `compliance-${stamp()}.pdf`);
     } catch (e) {
       toast.error(`สร้าง PDF ไม่สำเร็จ: ${(e as Error).message}`);
     } finally { setPdfLoading(false); }
@@ -179,7 +182,7 @@ export function ComplianceReport({
     setPdfLoading(true);
     try {
       const { printReportPdf } = await import("@/lib/export/report-document");
-      await printReportPdf({ ...complianceSpec(), inkSaver });
+      await printReportPdf({ ...complianceSpec(), inkSaver, page: { fontPt } });
     } catch (e) {
       toast.error(`สร้าง PDF ไม่สำเร็จ: ${(e as Error).message}`);
     } finally { setPdfLoading(false); }
@@ -220,6 +223,7 @@ export function ComplianceReport({
           ออกรายงาน ณ วันที่ {printDate}
         </p>
         <div className="flex flex-wrap items-center gap-2">
+          <FontSizePicker value={fontPt} onChange={setFontPt} />
           <InkSaverToggle value={inkSaver} onChange={setInkSaver} />
           <Button variant="outline" size="sm" onClick={handlePrintPdf} disabled={pdfLoading}>
             <Printer /> พิมพ์

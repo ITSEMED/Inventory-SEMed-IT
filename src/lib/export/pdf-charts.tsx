@@ -11,7 +11,7 @@ import { safeText } from "./pdf-fonts";
  * ระบบนี้เพิ่งใช้งานราวเดือนเดียว หลายรายงานข้อมูลยังน้อย กราฟที่ไม่มีอะไรจะแสดง
  * "ข้อมูลยังไม่พอแสดงแนวโน้ม" แทนกรอบว่างเปล่า (ดู design doc หลักการข้อ 4)
  *
- * ทุกตัวรับ `scale` (= spec.page.fontPt / 9) เพื่อให้ตัวอักษร/เส้นในกราฟขยายตาม fontPt ของ
+ * ทุกตัวรับ `scale` (= spec.page.fontPt / BASE_FONT_PT) เพื่อให้ตัวอักษร/เส้นในกราฟขยายตาม fontPt ของ
  * ทั้งหน้า — เดิม hardcode เป็น px คงที่ (9/8/7.5/6.5) ทำให้กราฟไม่สัมพันธ์กับฟอนต์ที่เหลือของหน้า
  * เมื่อ spec ตั้ง fontPt เอง (เช่นหน้า builder ที่ผู้ใช้เลือกขนาดฟอนต์เอง)
  */
@@ -162,8 +162,11 @@ export function RankedBars({ heading, items, palette, topN = 10, scale = 1 }: {
           <View style={{ flex: 1, height: fs(8, scale), backgroundColor: palette.zebra, borderRadius: 4, overflow: "hidden" }}>
             <View style={{ height: fs(8, scale), width: `${(it.count / max) * 100}%`, backgroundColor: palette.accent, borderRadius: 4 }} />
           </View>
-          <Text style={{ width: 46, fontSize: fs(8, scale), color: palette.muted, textAlign: "right" }}>
-            {it.count} ({percentOf(it.count, total)}%)
+          {/* กว้างคงที่ 46pt เดิมแคบเกินจริง: ตัวอักษรขยายตาม scale แต่กล่องไม่ขยายตาม พอค่าเป็นหลักแสน
+              ("318,400 (58%)") ข้อความล้นแล้วถูกตัดบรรทัด ซึ่งเมื่อก่อนทำให้ react-pdf แทรกยัติภังค์
+              กลายเป็น "(-12%)" อ่านเป็นค่าติดลบ — ผูกความกว้างเข้ากับ scale และห้ามหดตาม flex */}
+          <Text style={{ width: fs(60, scale), flexShrink: 0, fontSize: fs(8, scale), color: palette.muted, textAlign: "right" }}>
+            {safeText(`${it.count.toLocaleString("th-TH")} (${percentOf(it.count, total)}%)`)}
           </Text>
         </View>
       ))}

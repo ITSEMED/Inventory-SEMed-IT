@@ -35,6 +35,10 @@ export const STATUS_META: Record<string, { label: string; variant: "active" | "s
   reviewing: { label: "กำลังตรวจสอบ", variant: "repair" },
   waiting_parts: { label: "รออะไหล่", variant: "lost" },
   converted: { label: "ส่งซ่อมอยู่", variant: "active" },
+  // เฉพาะคำร้อง his/crm (โปรแกรมเมอร์) — ไม่โผล่ในบอร์ด IT เพราะ EDITABLE_STATUSES/COLUMNS ของ
+  // บอร์ดนี้ไม่มีค่านี้ แต่ยังต้องมีป้ายไว้ให้ statusTh()/audit log ใช้ร่วมกันได้ (ดู
+  // src/lib/programmer-workflow.ts สำหรับคอลัมน์ของบอร์ดโปรแกรมเมอร์จริง)
+  testing: { label: "รอทดสอบ/ยืนยันกับผู้แจ้ง", variant: "repair" },
   closed: { label: "ปิดแล้ว", variant: "retired" },
   // เลิกใช้แล้ว แต่ยังต้องมีป้ายกันแถวเก่าที่หลุดรอดมาแสดงผลเป็นค่าดิบ
   on_hold: { label: "รอข้อมูลผู้แจ้ง (เลิกใช้)", variant: "lost" },
@@ -92,7 +96,10 @@ export const ACCENT: Record<string, { bar: string; dot: string; text: string; ri
   rose:    { bar: "bg-destructive",      dot: "bg-destructive",      text: "text-destructive",       ring: "ring-destructive/30", tint: "border-destructive/30 bg-destructive/10" },
 };
 
-/** คำร้อง → คอลัมน์ (on_hold ที่เลิกใช้แล้วให้ตกไปกอง "กำลังตรวจสอบ" ตามที่ย้ายข้อมูลไป) */
+/** คำร้อง → คอลัมน์ (on_hold ที่เลิกใช้แล้วให้ตกไปกอง "กำลังตรวจสอบ" ตามที่ย้ายข้อมูลไป)
+ *  "testing" ไม่ควรเกิดกับคำร้อง it_support เลย (คุมที่ actions/repair-requests.ts) แต่ถ้าหลุดมาจริง
+ *  ตกไปกอง "ปิดแล้ว" ผ่าน default เหมือนค่าแปลกอื่น ๆ — บอร์ดของโปรแกรมเมอร์ใช้ programmerColumnOf()
+ *  แยกต่างหาก (src/lib/programmer-workflow.ts) ไม่ใช้ฟังก์ชันนี้ */
 export function columnOf(r: Pick<Row, "status" | "convertedTicket">): ColumnKey {
   switch (r.status) {
     case "new": return "new";

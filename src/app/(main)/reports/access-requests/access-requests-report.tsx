@@ -17,6 +17,8 @@ import { downloadCsv } from "@/lib/export/csv";
 import { downloadXlsxSingle } from "@/lib/export/xlsx";
 import { useInkSaver } from "@/lib/export/use-ink-saver";
 import { InkSaverToggle } from "@/components/reports/ink-saver-toggle";
+import { FontSizePicker } from "@/components/reports/font-size-picker";
+import { useReportFontPt } from "@/lib/export/use-report-font-pt";
 import { Download, CalendarRange, Building2, KeyRound, FileSpreadsheet, FileText, Users, Loader2, Printer, Eye } from "lucide-react";
 import { ChartTooltip, CHART_CURSOR } from "@/components/ui/chart-tooltip";
 import { CHART_COLOR } from "@/lib/chart-palette";
@@ -178,6 +180,7 @@ export function AccessRequestsReport({ rows, departments }: Props) {
   const [groupBy, setGroupBy] = useState<GroupBy>("month");
   const [pdfLoading, setPdfLoading] = useState(false);
   const [inkSaver, setInkSaver] = useInkSaver();
+  const [fontPt, setFontPt] = useReportFontPt();
   const [bulkYear, setBulkYear] = useState<string>("all");
   const [bulkPrinting, setBulkPrinting] = useState<AccessRequestKind | null>(null);
 
@@ -364,6 +367,8 @@ export function AccessRequestsReport({ rows, departments }: Props) {
         org: "โรงพยาบาลซีเมดลีฟวิ่งแคร์ · แผนกเทคโนโลยีสารสนเทศ",
         docSlug: "access-requests",
         inkSaver,
+        // ทับเฉพาะขนาดฟอนต์ตามที่ผู้ใช้เลือก — ขนาด/แนวกระดาษยังเป็นของรายงานนี้เอง
+        page: { fontPt },
         logo: true,
         generatedAt: new Intl.DateTimeFormat("th-TH", { dateStyle: "long", timeStyle: "short" }).format(new Date()),
         filterSummary: filterSummary(),
@@ -462,6 +467,7 @@ export function AccessRequestsReport({ rows, departments }: Props) {
                 <Printer className="h-3.5 w-3.5" /> ปริ้นทุกใบของ {personFilter}
               </a>
             )}
+            <FontSizePicker value={fontPt} onChange={setFontPt} />
             <InkSaverToggle value={inkSaver} onChange={setInkSaver} />
             <button onClick={exportCsv} className="flex h-11 items-center gap-1.5 rounded-lg border border-border bg-muted/40 px-3 text-xs font-medium transition-colors hover:bg-muted/70 sm:h-9">
               <Download className="h-3.5 w-3.5" /> CSV

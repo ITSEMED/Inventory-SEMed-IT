@@ -7,6 +7,7 @@ import { toBusinessHoursDto } from "@/lib/business-hours";
 import { BusinessHoursProvider } from "@/components/business-hours-provider";
 import { toRow } from "../requests/row-mapper";
 import { DispatchBoardView } from "@/components/repairs/dispatch-board-view";
+import { IT_SUPPORT_STREAM_ID } from "@/lib/stream-config";
 
 export const dynamic = "force-dynamic";
 
@@ -16,7 +17,9 @@ export default async function DispatchBoardPage() {
   const [cfg, requests, staff, departments, bh] = await Promise.all([
     getTicketConfig(),
     prisma.repairRequest.findMany({
-      where: { deletedAt: null, status: { in: ["new", "reviewing", "waiting_parts"] } },
+      // เฉพาะงาน IT support — กระดานนี้จ่ายงานให้ "ช่าง IT" คำร้อง HIS/CRM มีเจ้าของตายตัวคนเดียว
+      // ต่อระบบอยู่แล้ว (RequestStream.defaultAssigneeEmail) ไม่ต้องจ่ายงาน และมีบอร์ดของตัวเองที่ /his, /crm
+      where: { deletedAt: null, streamId: IT_SUPPORT_STREAM_ID, status: { in: ["new", "reviewing", "waiting_parts"] } },
       include: { department: { select: { name: true } }, convertedTicket: { select: { ticketNo: true, status: true } }, stream: { select: { code: true, name: true, accent: true } } },
       orderBy: { createdAt: "desc" },
     }),

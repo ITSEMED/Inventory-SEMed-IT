@@ -26,7 +26,8 @@ export type AlertsData = {
   overdueRepair: AlertItem[];
   dueTodayRepair: AlertItem[];
   pendingRequests: AlertItem[];
-  programmerPendingRequests: AlertItem[];
+  hisPendingRequests: AlertItem[];
+  crmPendingRequests: AlertItem[];
   pendingAccessRequests: AlertItem[];
   designPendingRequests: AlertItem[];
   designOverdue: AlertItem[];

@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   serializeBuilderState, parseBuilderState, builderStateSignature, DEFAULT_BUILDER_STATE,
+  FONT_PT_MAX, FONT_PT_MIN,
   type BuilderUrlState,
 } from "./report-url-state";
 
@@ -65,7 +66,7 @@ test("filter value containing ':' and '|' round-trips safely (percent-encoded)",
   assert.deepEqual(parseBuilderState(params).filters, state.filters);
 });
 
-test("page fontPt out of [7,13] range is clamped", () => {
-  const params = toParams({ pg: "A4:landscape:99" });
-  assert.equal(parseBuilderState(params).page.fontPt, 13);
+test("page fontPt นอกช่วงที่รองรับถูก clamp (ค่าคือขนาดตัวอักษรในตารางจริง ไม่ใช่ตัวคูณ)", () => {
+  assert.equal(parseBuilderState(toParams({ pg: "A4:landscape:99" })).page.fontPt, FONT_PT_MAX);
+  assert.equal(parseBuilderState(toParams({ pg: "A4:landscape:1" })).page.fontPt, FONT_PT_MIN);
 });

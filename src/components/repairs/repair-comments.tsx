@@ -87,10 +87,14 @@ export function RepairComments({ target, comments, currentEmail, onChanged }: { 
                   </button>
                 )}
               </div>
-              <p className="mt-1 flex items-center gap-1.5 text-2xs text-muted-foreground">
+              {/* ต้องเป็น <div> ไม่ใช่ <p> — <Badge> เรนเดอร์เป็น <div> (ดู components/ui/badge.tsx)
+                  ซึ่งซ้อนใน <p> ไม่ได้ตามสเปก HTML เบราว์เซอร์จะปิด <p> ให้เองก่อนถึง <div> ทำให้ DOM
+                  ฝั่ง client ไม่ตรงกับที่ server ส่งมา → hydration error จริงบนหน้ารายละเอียดคำร้อง
+                  (บั๊กเดิมที่บันทึกไว้ใน handoff 2569-09-04 ว่าเจอแล้วแต่ยังไม่ได้แก้) */}
+              <div className="mt-1 flex items-center gap-1.5 text-2xs text-muted-foreground">
                 {c.authorEmail ?? "ไม่ทราบผู้เขียน"} · {formatDateTime(c.createdAt)}
                 {c.internal && <Badge variant="secondary" className="text-2xs">ภายใน</Badge>}
-              </p>
+              </div>
             </li>
           ))}
         </ol>

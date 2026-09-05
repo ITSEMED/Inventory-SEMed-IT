@@ -3,6 +3,7 @@
 import { Document, Page, Text, View, StyleSheet, pdf } from "@react-pdf/renderer";
 import { triggerDownload, printPdfBlob, withTimeout } from "./csv";
 import { registerPdfFonts, safeText } from "./pdf-fonts";
+import { REPORT_FONT_PT_DEFAULT } from "./report-font";
 import { REPORT_COLOR, resolveReportPalette, resolveTonePalette, ORG, type ReportPalette, type Tone } from "./pdf-theme";
 import { Letterhead, buildDocNo } from "./pdf-letterhead";
 import { DonutChart, ColumnChart, RankedBars, Gauge, StackedBar, Callouts, type Callout, type StackedRow } from "./pdf-charts";
@@ -64,7 +65,18 @@ export type ReportSpec = {
   preparedBy?: { name: string; jobTitle?: string | null };
 };
 
-const BASE_FONT_PT = 9;
+/**
+ * ขนาดตัวอักษร "เนื้อหาในตาราง" (td) เป็นจุดอ้างอิงของทั้งเอกสาร — ค่าที่ผู้ใช้เลือกในหน้า builder
+ * คือขนาดนี้ตรง ๆ ไม่ใช่ตัวคูณลึกลับ (r = fontPt / BASE_FONT_PT แล้ว td = f(10.5) = fontPt พอดี)
+ *
+ * 2569-09-05 เปลี่ยนจาก 9 → 10.5: ของเดิมเลือก 13 แล้วได้ตัวหนังสือในตาราง 15.2pt ผู้ใช้จึงงงว่า
+ * "ตั้ง 13 แต่ไม่ได้ 13" — และตัวเลขเดียวกันนี้ถูกใช้เป็น `font-size: {n}pt` ของการพิมพ์จากหน้าเว็บ
+ * ด้วย (report-builder.tsx) ทำให้ปุ่มเดียวกันให้ขนาดคนละอย่างระหว่างพิมพ์หน้าเว็บกับโหลด PDF
+ *
+ * ตัวเลข f(x) ของสไตล์อื่นไม่ต้องแก้เลย เพราะรายงานที่ไม่ส่ง fontPt มา (ทุกใบยกเว้น builder) ยังได้
+ * r = 1 เท่าเดิมเป๊ะ — เปลี่ยนแค่ "ความหมาย" ของค่าที่ส่งเข้ามา ไม่ได้เปลี่ยนหน้าตาของรายงานเดิม
+ */
+const BASE_FONT_PT = REPORT_FONT_PT_DEFAULT;
 
 /**
  * สไตล์ทั้งชุด พาราเมทไรซ์ด้วยขนาดฟอนต์ฐาน + พาเลตต์สี — ไม่ใส่ fontPt/inkSaver (พฤติกรรมเดิม)
@@ -98,7 +110,9 @@ function buildStyles(fontPt: number = BASE_FONT_PT, palette: ReportPalette = REP
     barName: { width: "45%", fontSize: f(8), lineHeight: 1.35, color: INK, paddingRight: 4 },
     barTrack: { flex: 1, height: 8, backgroundColor: "#eef2f7", borderRadius: 4, overflow: "hidden" },
     barFill: { height: 8, backgroundColor: CY, borderRadius: 4 },
-    barVal: { width: 22, fontSize: f(8), lineHeight: 1.35, color: MUTED, textAlign: "right" },
+    // กว้าง 22pt เดิมพอสำหรับเลข 2-3 หลักเท่านั้น ค่าหลักแสน (เช่นยอดเงินรวม) ล้นแล้วถูกตัดบรรทัด
+    // ซึ่งเมื่อก่อนทำให้ react-pdf แทรกยัติภังค์ต่อท้ายเลข ("318400-") — ผูกความกว้างเข้ากับขนาดฟอนต์
+    barVal: { width: f(34), flexShrink: 0, fontSize: f(8), lineHeight: 1.35, color: MUTED, textAlign: "right" },
     emptyText: { fontSize: f(8), lineHeight: 1.4, color: MUTED },
     chartGrid: { flexDirection: "row", flexWrap: "wrap", marginHorizontal: -6 },
     chartCell: { width: "50%", paddingHorizontal: 6, marginBottom: 10 },
@@ -117,7 +131,11 @@ function buildStyles(fontPt: number = BASE_FONT_PT, palette: ReportPalette = REP
     // ใช้งานจริงแค่ ~535pt หาร 6-7 คอลัมน์เหลือคอลัมน์ละ ~76pt — ทุกเซลล์ตัดบรรทัด 2-3 บรรทัด แถวสูงเกิน
     // จริง) 2569-08-28: ลดลงเหลือ 10.5pt ให้พอดีกับความกว้างคอลัมน์จริง หัวตาราง (th) ปรับสัดส่วนตามให้
     // ยังเด่นกว่าเนื้อหาแถว (เดิม th 11pt < td 14pt กลับด้านกัน ดูแปลก)
-    th: { color: "#ffffff", fontSize: f(9.5), fontWeight: "bold", lineHeight: 1.3, paddingVertical: 6, paddingHorizontal: 5, borderRightWidth: 0.5, borderRightColor: "rgba(255,255,255,0.35)" },
+    // 2569-09-05: ครั้งนั้นแก้ไม่สำเร็จจริง — ยังเหลือ th 9.5 < td 10.5 กลับด้านอยู่เหมือนเดิม (วัดจาก
+    // PDF จริงได้หัวตาราง 13.7pt แต่แถวข้อมูล 15.2pt) ตั้งให้เท่ากับ td แล้ว ความเด่นของหัวตารางมาจาก
+    // ตัวหนา + พื้นสีทึบ + ตัวอักษรขาวอยู่แล้ว ไม่ต้องพึ่งขนาดที่ใหญ่กว่า (และถ้าใหญ่กว่าแถวข้อมูล
+    // หัวตารางจะสูงขึ้นโดยไม่จำเป็นเมื่อคอลัมน์เยอะจนชื่อคอลัมน์ตัดบรรทัด)
+    th: { color: "#ffffff", fontSize: f(10.5), fontWeight: "bold", lineHeight: 1.3, paddingVertical: 6, paddingHorizontal: 5, borderRightWidth: 0.5, borderRightColor: "rgba(255,255,255,0.35)" },
     tRow: { flexDirection: "row", borderTopWidth: 1, borderTopColor: LINE },
     // paddingVertical 3.5→6 + lineHeight 1.45 คือส่วนที่ตอบเรื่อง "ระยะห่างระหว่างบรรทัดในตารางแน่นเกิน
     // อ่านยาก" — ไทยมีสระบน/ล่าง เดิมไม่ตั้ง lineHeight เลยใช้ default ของ react-pdf ที่แน่นไป
@@ -156,7 +174,7 @@ function Bars({ items, styles }: { items: { name: string; count: number }[]; sty
         <View key={i} style={styles.barRow} wrap={false}>
           <Text style={styles.barName}>{safeText(it.name)}</Text>
           <View style={styles.barTrack}><View style={[styles.barFill, { width: `${(it.count / max) * 100}%` }]} /></View>
-          <Text style={styles.barVal}>{safeText(String(it.count))}</Text>
+          <Text style={styles.barVal}>{safeText(it.count.toLocaleString("th-TH"))}</Text>
         </View>
       ))}
     </>

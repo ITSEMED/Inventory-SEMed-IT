@@ -7,6 +7,10 @@ import { Font } from "@react-pdf/renderer";
  */
 let registered = false;
 
+const THAI_CHAR = /[\u0E00-\u0E7F]/;
+/** ZWNBSP — จุดตัดบรรทัดที่มองไม่เห็นและไม่ทำให้เกิดยัติภังค์ (ดูเหตุผลเต็มใน registerPdfFonts) */
+const INVISIBLE_BREAK = "\uFEFF";
+
 export function registerPdfFonts() {
   if (registered) return;
   registered = true;
@@ -22,12 +26,34 @@ export function registerPdfFonts() {
   // กลายเป็น "คำเดียว" ตัดบรรทัดไม่ได้ ล้นออกนอกกล่อง แล้วโดน overflow:hidden ของตารางตัดทิ้งเงียบ ๆ
   // (อาการ "ข้อมูลขาด" ที่ผู้ใช้แจ้ง) — ใช้ Intl.Segmenter ตัดคำไทยจริง พร้อม fallback ตัดทีละอักษร
   // ถ้าเบราว์เซอร์ไม่รองรับ (react-pdf รันฝั่ง client เท่านั้น จึงมี Intl.Segmenter ได้เสมอในเบราว์เซอร์ปัจจุบัน)
+  //
+  // ⚠️ 2569-09-05 — กับดักสำคัญที่ทำให้ต้องเขียนแบบด้านล่าง: **ทุกจุดที่ callback นี้บอกว่า "ตัดได้"
+  // ถ้าบรรทัดไปจบตรงนั้นพอดี react-pdf จะแทรกอักษร `-` ลงไปเสมอ** (ยืนยันจากซอร์สของไลบรารีเอง:
+  // @react-pdf/textkit → `const HYPHEN = 0x002d` แล้ว `insertGlyph(..., HYPHEN, line)`) พฤติกรรมนี้
+  // ออกแบบมาสำหรับภาษาอังกฤษ แต่ผิดสำหรับไทยที่ไม่ใช้ยัติภังค์ตัดคำ ผลคือ PDF ทุกใบในระบบเคยมีขีดกลาง
+  // ปลอมโผล่ทุกครั้งที่ข้อความยาวจนตัดบรรทัด เช่น "เทคโนโลยีสารสนเทศ-" และร้ายที่สุดคือตัวเลขในกราฟ
+  // "65790 (12%)" กลายเป็น "65790 (-12%)" ซึ่งอ่านเป็นค่าติดลบ (ผู้ใช้แจ้งเข้ามาจริง)
+  //
+  // ทางแก้: (1) คำที่ไม่มีอักษรไทยไม่ต้องซอยเลย ให้ตัดที่ช่องว่างตามปกติ — ตัวเลข/อังกฤษจึงไม่มีทาง
+  // โดนขีดกลางแทรกอีก (2) คำไทยยังซอยเหมือนเดิมเพื่อให้ตัดบรรทัดได้ แต่คั่นแต่ละชิ้นด้วย ZWNBSP
+  // (U+FEFF) ซึ่ง `String.trim()` นับเป็นช่องว่าง (ต่างจาก ZWSP U+200B ที่ไม่นับ) — textkit จึงสร้าง
+  // เป็น glue node แทน penalty node แล้วตัดบรรทัดตรงนั้นได้ "โดยไม่แทรกยัติภังค์" และเพราะกว้างศูนย์
+  // จึงไม่มีช่องว่างโผล่บนกระดาษ (ทดสอบเรนเดอร์จริงเทียบ 3 แบบแล้วก่อนเลือกวิธีนี้)
   const segmenter = typeof Intl !== "undefined" && "Segmenter" in Intl
     ? new Intl.Segmenter("th", { granularity: "word" })
     : null;
   Font.registerHyphenationCallback((word) => {
-    if (!segmenter) return word.split(""); // fallback: ตัดได้ทีละอักษร ดีกว่าตัดไม่ได้เลย
-    return Array.from(segmenter.segment(word), (s) => s.segment);
+    if (!THAI_CHAR.test(word)) return [word];
+    const parts = segmenter
+      ? Array.from(segmenter.segment(word), (s) => s.segment)
+      : Array.from(word); // fallback: ตัดได้ทีละอักษร ดีกว่าตัดไม่ได้เลย
+    if (parts.length < 2) return parts;
+    const withBreaks: string[] = [];
+    parts.forEach((part, i) => {
+      withBreaks.push(part);
+      if (i < parts.length - 1) withBreaks.push(INVISIBLE_BREAK);
+    });
+    return withBreaks;
   });
 }
 

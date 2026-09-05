@@ -16,6 +16,16 @@ type ActionResult = { success: boolean; error?: string };
 
 type RequestStatusValue = RequestStatus;
 
+/** เดิมทุกจุด revalidatePath("/repairs/requests") ตายตัว — ตอนนี้คำร้อง HIS/CRM มีบอร์ดแยกที่ /his,
+ *  /crm แล้ว ต้อง revalidate ทั้ง 3 เส้นทางเสมอ (ไม่รู้ล่วงหน้าว่าคำร้องที่แก้เป็นของ stream ไหนในทุกจุด
+ *  เรียก จึง revalidate รวดเดียวทั้งหมด ถูกกว่าเช็ค stream ก่อนทุกครั้ง — เพจทั้ง 3 เป็น force-dynamic
+ *  อยู่แล้วด้วย ต้นทุนจริงคือ router cache ฝั่ง client เท่านั้น) */
+function revalidateRequestPaths() {
+  revalidatePath("/repairs/requests");
+  revalidatePath("/his");
+  revalidatePath("/crm");
+}
+
 /** ป้ายไทยสำหรับ audit log — ดึงจาก STATUS_META ที่เดียว ห้ามพิมพ์ซ้ำ */
 const statusTh = (s: string | null | undefined) => (s ? STATUS_META[s]?.label ?? s : "-");
 const PRIORITY_TH: Record<string, string> = { low: "ต่ำ", medium: "ปานกลาง", high: "สูง" };
@@ -57,9 +67,13 @@ export async function updateRequestStatus(id: number, status: RequestStatusValue
     const op = await requireCap("repair:write");
     const before = await prisma.repairRequest.findUnique({ where: { id }, select: { status: true, respondedAt: true, streamId: true } });
     // "รออะไหล่" มีความหมายเฉพาะงานที่ต้องสั่งของ (ใบซ่อม IT) — คำร้อง HIS/CRM ไม่มีทางเข้าสถานะนี้ได้
-    // (เฟส 2 ของแผน — ตอนนี้ทุกใบยังเป็น it_support หมด เช็คนี้เตรียมไว้ก่อนเปิด stream อื่นใช้งานจริง)
     if (status === "waiting_parts" && before?.streamId !== IT_SUPPORT_STREAM_ID) {
       return { success: false, error: "สถานะ \"รออะไหล่\" ใช้ได้เฉพาะคำร้องของฝ่าย IT support เท่านั้น" };
+    }
+    // กลับกัน — "รอทดสอบ/ยืนยันกับผู้แจ้ง" เป็นขั้นของบอร์ดโปรแกรมเมอร์ (HIS/CRM) เท่านั้น ไม่มีความหมาย
+    // กับงานซ่อมฮาร์ดแวร์ (ดู PROGRAMMER_COLUMNS ใน src/lib/programmer-workflow.ts)
+    if (status === "testing" && before?.streamId === IT_SUPPORT_STREAM_ID) {
+      return { success: false, error: "สถานะ \"รอทดสอบ/ยืนยันกับผู้แจ้ง\" ใช้ได้เฉพาะคำร้อง HIS/CRM เท่านั้น" };
     }
     // บันทึกเวลาปิดงานเพื่อ KPI (เวลาแก้เฉลี่ย/ปิดต่อเดือน) · reopen (ไปสถานะใดก็ตามที่ไม่ใช่ closed) → เคลียร์เสมอ
     // ⚠️ converted ไม่ปิดงานแล้ว — "ส่งซ่อมอยู่" คือกำลังทำ ไม่ใช่จบ คำร้องจะปิดตอนใบซ่อมคืนของ
@@ -73,7 +87,7 @@ export async function updateRequestStatus(id: number, status: RequestStatusValue
       data: { status, ...(closedAt !== undefined ? { closedAt } : {}), ...(respondedAt !== undefined ? { respondedAt } : {}) },
     });
     await auditRequest(id, "update", `เปลี่ยนสถานะ ${statusTh(before?.status)} → ${statusTh(status)}`, op.email);
-    revalidatePath("/repairs/requests");
+    revalidateRequestPaths();
     return { success: true };
   } catch (e) {
     return { success: false, error: (e as Error).message };
@@ -140,7 +154,7 @@ export async function convertRequestToTicket(input: {
       data: { convertedTicketId: r.id, status: "converted", closedAt: null, respondedAt: req.respondedAt ?? new Date() },
     });
     await auditRequest(input.requestId, "update", `แปลงเป็นใบซ่อม ${r.ticketNo}`, op.email);
-    revalidatePath("/repairs/requests");
+    revalidateRequestPaths();
     revalidatePath("/repairs");
     return { success: true, ticketNo: r.ticketNo };
   } catch (e) { return { success: false, error: (e as Error).message }; }
@@ -184,7 +198,7 @@ export async function assignRequest(id: number, email: string | null): Promise<A
     const to = email?.trim() || null;
     await prisma.repairRequest.update({ where: { id }, data: { assignedToEmail: to, status: undefined } });
     await auditRequest(id, "update", to ? `มอบหมายให้ ${to}` : "ยกเลิกการมอบหมาย", op.email);
-    revalidatePath("/repairs/requests");
+    revalidateRequestPaths();
     return { success: true };
   } catch (e) { return { success: false, error: (e as Error).message }; }
 }
@@ -196,7 +210,7 @@ export async function setRequestResolution(id: number, note: string | null): Pro
     await prisma.repairRequest.update({ where: { id }, data: { resolutionNote: text } });
     // เก็บเฉพาะ 120 ตัวแรก — audit log ไว้ดูว่า "แก้อะไรไป" ไม่ใช่เก็บเนื้อหาซ้ำทั้งก้อน
     await auditRequest(id, "update", text ? `บันทึกการแก้ไข: ${text.slice(0, 120)}${text.length > 120 ? "…" : ""}` : "ล้างบันทึกการแก้ไข", op.email);
-    revalidatePath("/repairs/requests");
+    revalidateRequestPaths();
     return { success: true };
   } catch (e) { return { success: false, error: (e as Error).message }; }
 }
@@ -207,7 +221,64 @@ export async function setRequestPriority(id: number, priority: RequestPriority):
     const before = await prisma.repairRequest.findUnique({ where: { id }, select: { priority: true } });
     await prisma.repairRequest.update({ where: { id }, data: { priority } });
     await auditRequest(id, "update", `เปลี่ยนความเร่งด่วน ${PRIORITY_TH[before?.priority ?? ""] ?? before?.priority ?? "-"} → ${PRIORITY_TH[priority] ?? priority}`, op.email);
-    revalidatePath("/repairs/requests");
+    revalidateRequestPaths();
+    return { success: true };
+  } catch (e) { return { success: false, error: (e as Error).message }; }
+}
+
+/**
+ * ย้ายคำร้องไปอีกประเภท (โอนข้ามระบบ IT ↔ HIS ↔ CRM)
+ *
+ * ทำไมต้องมี: ผู้แจ้งเป็นคนเลือกประเภทเองตั้งแต่หน้าฟอร์มสาธารณะ แต่พนักงานหลายเคสแยกไม่ออกจริง ๆ
+ * ว่าปัญหาเป็นของใคร — "เข้า HIS ไม่ได้" อาจเป็นเน็ตหลุด (งาน IT) หรือ database ค้าง (งานโปรแกรมเมอร์)
+ * ก็ได้ ถ้าไม่มีทางโอน ทีมที่รับผิดชอบต้องบอกให้ผู้แจ้งไปเปิดใบใหม่เอง = เสียเวลาและเสียประวัติทั้งเส้น
+ *
+ * ผลข้างเคียงที่ต้องจัดการพร้อมกัน (ไม่งั้นข้อมูลขัดกันเอง):
+ *  1. **เลขที่ใบไม่เปลี่ยน** — เลขเดิมถูกแจกให้ผู้แจ้งไปแล้ว (อยู่ในลิงก์ติดตาม/อีเมล) เปลี่ยนแล้วตามไม่ได้
+ *     ยอมให้ prefix ไม่ตรง stream ปัจจุบัน แลกกับการที่ผู้แจ้งยังตามเรื่องเดิมได้ (audit log บอกที่มา)
+ *  2. **สถานะที่ใช้ได้เฉพาะฝั่ง** ต้องถูกรีเซ็ต — ย้ายจาก IT ที่ค้าง "รออะไหล่" ไป HIS ไม่ได้ (HIS ไม่มี
+ *     ขั้นนั้น) และย้ายจาก HIS ที่ค้าง "รอทดสอบ" ไป IT ก็ไม่ได้เช่นกัน → ตกกลับเป็น "กำลังตรวจสอบ"
+ *  3. **ห้ามย้ายคำร้องที่แปลงเป็นใบซ่อมไปแล้ว** — ใบซ่อมผูกกับงาน IT โดยตรง ย้ายไป HIS/CRM แล้วใบซ่อม
+ *     จะกลายเป็นลูกกำพร้าที่ไม่มีบอร์ดไหนแสดง
+ *  4. **ผู้รับผิดชอบเดิมต้องถูกล้าง** — คนของทีมเดิมไม่ได้ดูแลระบบใหม่ ปล่อยไว้จะกลายเป็นงานที่ดู
+ *     เหมือนมีเจ้าของแล้วแต่เจ้าตัวไม่เคยเห็น (เข้าบอร์ดคนละหน้ากันแล้ว)
+ */
+export async function transferRequestStream(id: number, targetStreamCode: string): Promise<ActionResult> {
+  try {
+    const op = await requireCap("repair:write");
+    const [req, target] = await Promise.all([
+      prisma.repairRequest.findUnique({
+        where: { id, deletedAt: null },
+        select: { status: true, convertedTicketId: true, streamId: true, stream: { select: { code: true, name: true } } },
+      }),
+      prisma.requestStream.findFirst({ where: { code: targetStreamCode, deletedAt: null, active: true }, select: { id: true, code: true, name: true, defaultAssigneeEmail: true } }),
+    ]);
+    if (!req) return { success: false, error: "ไม่พบคำร้อง" };
+    if (!target) return { success: false, error: "ไม่พบประเภทคำร้องปลายทาง (หรือถูกปิดใช้งานอยู่)" };
+    if (req.streamId === target.id) return { success: false, error: "คำร้องอยู่ในประเภทนี้อยู่แล้ว" };
+    if (req.convertedTicketId) {
+      return { success: false, error: "คำร้องที่เปิดใบซ่อมไปแล้วย้ายประเภทไม่ได้ — ต้องยกเลิกใบซ่อมก่อน" };
+    }
+
+    // สถานะที่มีความหมายเฉพาะฝั่งเดิมต้องตกกลับเป็น "กำลังตรวจสอบ" (ดูเหตุผลข้อ 2 ด้านบน)
+    const sideSpecific = ["waiting_parts", "testing"];
+    const status = sideSpecific.includes(req.status) ? "reviewing" as const : undefined;
+
+    // ผู้รับผิดชอบ: ถ้า stream ปลายทางมีเจ้าของตายตัวก็ตั้งให้เลย ไม่งั้นล้างทิ้ง (ข้อ 4)
+    const assignedToEmail = target.defaultAssigneeEmail?.trim()
+      ? (await prisma.appUser.findFirst({ where: { email: target.defaultAssigneeEmail.trim(), isActive: true }, select: { email: true } }))?.email ?? null
+      : null;
+
+    await prisma.repairRequest.update({
+      where: { id },
+      data: { streamId: target.id, assignedToEmail, ...(status ? { status } : {}) },
+    });
+    await auditRequest(
+      id, "update",
+      `ย้ายประเภทคำร้อง ${req.stream.name} → ${target.name}` + (status ? ` (รีเซ็ตสถานะเป็น ${statusTh(status)})` : ""),
+      op.email
+    );
+    revalidateRequestPaths();
     return { success: true };
   } catch (e) { return { success: false, error: (e as Error).message }; }
 }
@@ -229,7 +300,7 @@ export async function deleteRequest(id: number): Promise<ActionResult> {
     }
     await prisma.repairRequest.update({ where: { id }, data: { deletedAt: new Date() } });
     await auditRequest(id, "delete", req?.convertedTicketId ? "ลบคำร้อง + ใบซ่อมที่ผูก (ย้ายคำร้องไปถังขยะ)" : "ลบคำร้อง (ย้ายไปถังขยะ)", op.email);
-    revalidatePath("/repairs/requests");
+    revalidateRequestPaths();
     revalidatePath("/settings/trash");
     revalidatePath("/repairs");
     return { success: true };
@@ -258,6 +329,11 @@ export async function bulkUpdateRequestStatus(ids: number[], status: Exclude<Req
       const nonIt = new Set(rows.filter((r) => r.streamId !== IT_SUPPORT_STREAM_ID).map((r) => r.id));
       targets = new Set([...targets].filter((id) => !nonIt.has(id)));
     }
+    // กลับกัน — "รอทดสอบ" เป็นขั้นของบอร์ดโปรแกรมเมอร์เท่านั้น ไม่ใช้กับ it_support
+    if (status === "testing") {
+      const itSupport = new Set(rows.filter((r) => r.streamId === IT_SUPPORT_STREAM_ID).map((r) => r.id));
+      targets = new Set([...targets].filter((id) => !itSupport.has(id)));
+    }
 
     // ตรรกะ closedAt ต้องตรงกับ updateRequestStatus เป๊ะ (ใช้คิด KPI เวลาปิดงาน) — เคลียร์เสมอเมื่อไม่ใช่ closed
     const closedAt = status === "closed" ? new Date() : null;
@@ -277,7 +353,7 @@ export async function bulkUpdateRequestStatus(ids: number[], status: Exclude<Req
       });
     }
 
-    revalidatePath("/repairs/requests");
+    revalidateRequestPaths();
     return { success: true, done: targets.size, skipped: ids.length - targets.size };
   } catch (e) {
     return { success: false, done: 0, skipped: 0, error: (e as Error).message };
@@ -307,7 +383,7 @@ export async function bulkAssignRequests(ids: number[], email: string | null): P
       });
     }
 
-    revalidatePath("/repairs/requests");
+    revalidateRequestPaths();
     return { success: true, done: targets.size, skipped: ids.length - targets.size };
   } catch (e) {
     return { success: false, done: 0, skipped: 0, error: (e as Error).message };

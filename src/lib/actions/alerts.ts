@@ -98,7 +98,8 @@ export async function getAlertSummary(): Promise<AlertSummary> {
     const raw: (AlertGroup | null)[] = [
       // ── ต้องลงมือวันนี้ (ตรงกับเลขแดงบนกระดิ่ง) ──
       g("requests", "คำร้องใหม่รอรับเข้า", "red", "today", "/repairs/requests", a.pendingRequests),
-      g("programmerRequests", "คำร้อง HIS/CRM รอรับเข้า", "red", "today", "/repairs/requests", a.programmerPendingRequests),
+      g("hisRequests", "คำร้องระบบ HIS รอรับเข้า", "red", "today", "/his", a.hisPendingRequests),
+      g("crmRequests", "คำร้องระบบ CRM รอรับเข้า", "red", "today", "/crm", a.crmPendingRequests),
       g("accessRequests", "คำขอสิทธิ์รออนุมัติ", "red", "today", "/access-requests", a.pendingAccessRequests),
       g("designPending", "งานกราฟิกรอรับงาน", "red", "today", "/design", a.designPendingRequests),
       g("designOverdue", "งานกราฟิกเลยกำหนดส่ง", "red", "today", "/design", a.designOverdue),

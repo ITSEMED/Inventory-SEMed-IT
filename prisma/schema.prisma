@@ -84,8 +84,10 @@ enum RequestPriority {
 enum RequestStatus {
   new
   reviewing
-  waiting_parts // รออะไหล่ — สั่งของแล้วรอของถึง
-  converted // ส่งซ่อมอยู่ — เปิดใบซ่อมแล้ว ยังไม่ได้เครื่องคืน
+  waiting_parts // รออะไหล่ — สั่งของแล้วรอของถึง (เฉพาะคำร้อง it_support เท่านั้น — คุมที่ actions/repair-requests.ts)
+  converted // ส่งซ่อมอยู่ — เปิดใบซ่อมแล้ว ยังไม่ได้เครื่องคืน (เฉพาะ it_support เช่นกัน)
+  testing // รอทดสอบ/ยืนยันกับผู้แจ้ง — เฉพาะคำร้อง his/crm (โปรแกรมเมอร์แก้เสร็จแล้ว รอผู้แจ้งยืนยัน)
+  // ไม่นับเป็นสถานะที่ยังต้องลงมือทำ (เหมือน converted) — ดู OPENISH_STATUSES ใน repairs/requests/shared.ts
   closed
   on_hold // ⛔ เลิกใช้ (เดิม "รอข้อมูลผู้แจ้ง") — ห้ามอ้างในโค้ดใหม่
   // ค้างไว้เพราะ Postgres ลบค่าออกจาก enum ไม่ได้ ต้องสร้าง type ใหม่แล้ว swap ทั้งคอลัมน์

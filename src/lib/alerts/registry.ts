@@ -56,7 +56,8 @@ export type AlertCategoryKey =
   | "kpiPending"
   | "projectOverdue"
   | "projectChangeRequestPending"
-  | "programmerPendingRequests"
+  | "hisPendingRequests"
+  | "crmPendingRequests"
   | "designPendingRequests"
   | "designOverdue";
 
@@ -93,10 +94,11 @@ export const ALERT_CATEGORIES: AlertCategoryMeta[] = [
   { key: "dueTodayRepair", title: "ส่งซ่อมครบกำหนดคืนวันนี้", digestLabel: "⏰ ส่งซ่อมครบกำหนดคืนวันนี้", icon: Clock, severity: "warning", empty: "ไม่มีงานซ่อมครบกำหนดวันนี้", href: "/repairs", surfaces: ALL, kind: "state", entity: "ticket", redRule: "always" },
   { key: "pmDueToday", title: "PM ครบกำหนดวันนี้", digestLabel: "⏰ PM ครบกำหนดวันนี้", icon: Clock, severity: "warning", empty: "ไม่มี PM ครบกำหนดวันนี้", href: "/pm", surfaces: ALL, kind: "state", entity: "pm", redRule: "always" },
   { key: "pendingRequests", title: "ใบแจ้งซ่อมรอรับเข้า", digestLabel: "📥 ใบแจ้งซ่อมรอรับเข้า", icon: Inbox, severity: "info", empty: "ไม่มีใบแจ้งซ่อมค้าง", href: "/repairs/requests", surfaces: ALL, kind: "state", entity: "request", redRule: "always" },
-  // คำร้อง HIS/CRM (โปรแกรมเมอร์ดูแล) — แยกกองจาก pendingRequests ข้างบนซึ่งกรองเฉพาะ it_support
-  // ไว้แล้ว (ดูคอมเมนต์ alerts.ts) ตั้งใจให้ขึ้นกระดิ่งแดงเหมือนกัน (ตกลงกับผู้ใช้ 2569-09-05 grilling —
-  // ก่อนหน้านี้คำร้อง HIS/CRM ไม่ขึ้นแจ้งเตือนที่ไหนเลย ต้องเปิดหน้าเข้าไปดูเองทุกครั้ง)
-  { key: "programmerPendingRequests", title: "คำร้อง HIS/CRM รอรับเข้า", digestLabel: "📥 คำร้อง HIS/CRM รอรับเข้า", icon: Inbox, severity: "info", empty: "ไม่มีคำร้อง HIS/CRM ค้าง", href: "/repairs/requests", surfaces: ALL, kind: "state", entity: "request", redRule: "always" },
+  // คำร้อง HIS / CRM — แยกคนละหมวดตั้งแต่ 2569-09-05 (เดิมรวมเป็น "programmerPendingRequests" กองเดียว
+  // ที่ลิงก์ไป /repairs/requests เปล่า ๆ) เพราะสองระบบนี้มีเจ้าของคนละคน: ณภัทรดู HIS, ปรเมศวร์ดู CRM
+  // รวมกองกันแปลว่าแต่ละคนต้องอ่านตัวเลขที่มีงานของอีกคนปนอยู่ทุกครั้ง และกดแล้วไปไม่ถึงคิวของตัวเอง
+  { key: "hisPendingRequests", title: "คำร้องระบบ HIS รอรับเข้า", digestLabel: "📥 คำร้องระบบ HIS รอรับเข้า", icon: Inbox, severity: "info", empty: "ไม่มีคำร้อง HIS ค้าง", href: "/his", surfaces: ALL, kind: "state", entity: "request", redRule: "always" },
+  { key: "crmPendingRequests", title: "คำร้องระบบ CRM รอรับเข้า", digestLabel: "📥 คำร้องระบบ CRM รอรับเข้า", icon: Inbox, severity: "info", empty: "ไม่มีคำร้อง CRM ค้าง", href: "/crm", surfaces: ALL, kind: "state", entity: "request", redRule: "always" },
   { key: "pendingAccessRequests", title: "คำขอสิทธิ์รออนุมัติ", digestLabel: "🔑 คำขอสิทธิ์รออนุมัติ", icon: KeyRound, severity: "info", empty: "ไม่มีคำขอสิทธิ์รออนุมัติ", href: "/access-requests", surfaces: ALL, kind: "state", entity: "access_request", redRule: "always" },
   // งานกราฟิก — คนละกองกับคำร้อง (RepairRequest) เพราะเป็นคนละตาราง (DesignRequest) เอง
   { key: "designPendingRequests", title: "งานกราฟิกรอรับงาน", digestLabel: "🎨 งานกราฟิกรอรับงาน", icon: Palette, severity: "info", empty: "ไม่มีงานกราฟิกรอรับ", href: "/design", surfaces: ALL, kind: "state", entity: "design_request", redRule: "always" },

@@ -54,7 +54,8 @@ export type Alerts = {
   overdueRepair: AlertItem[]; // ส่งซ่อมเกินกำหนดคืน
   dueTodayRepair: AlertItem[]; // ส่งซ่อมครบกำหนดคืนวันนี้ (ยังไม่เกิน)
   pendingRequests: PendingRequestAlertItem[]; // ใบแจ้งซ่อมรอรับเข้า (เฉพาะ it_support)
-  programmerPendingRequests: AlertItem[]; // คำร้อง HIS/CRM รอรับเข้า (โปรแกรมเมอร์ดูแล)
+  hisPendingRequests: AlertItem[]; // คำร้องระบบ HIS รอรับเข้า (ณภัทรดูแล)
+  crmPendingRequests: AlertItem[]; // คำร้องระบบ CRM รอรับเข้า (ปรเมศวร์ดูแล)
   pendingAccessRequests: PendingAccessRequestAlertItem[]; // คำขอสิทธิ์ใช้งานระบบรออนุมัติ
   designPendingRequests: AlertItem[]; // งานกราฟิกรอรับงาน (สถานะ new)
   designOverdue: AlertItem[]; // งานกราฟิกรับแล้วแต่เลย committedDueDate ยังไม่ส่งมอบ
@@ -128,6 +129,7 @@ function daysTo(d: Date): number {
 export const ALERT_QUERY_CAP = {
   warrantyExpired: 50, noOwner: 100, pendingRequests: 50, pmOverdue: 50, pmDueToday: 50, overdueLoan: 50,
   pendingAccessRequests: 50, programmerPendingRequests: 50, designPendingRequests: 50, designOverdue: 50,
+  // programmerPendingRequests = เพดานของ query รวม HIS+CRM ที่ยังยิงครั้งเดียวแล้วค่อยแยกกองใน JS
 } as const;
 
 /** ส่วนวันที่ของลายนิ้วมือเงื่อนไข — เอาแค่ระดับวัน เพราะฟิลด์พวกนี้เป็น @db.Date */
@@ -289,7 +291,7 @@ export async function getAlerts(): Promise<Alerts> {
     // เพิ่งเปิดใช้งานจริง 2569-09-05 ก่อนหน้านี้คำร้อง HIS/CRM ไม่ขึ้นแจ้งเตือนที่ไหนเลย
     prisma.repairRequest.findMany({
       where: { status: "new", deletedAt: null, streamId: { not: IT_SUPPORT_STREAM_ID } },
-      select: { id: true, requestNo: true, reporterName: true, createdAt: true, stream: { select: { name: true } } },
+      select: { id: true, requestNo: true, reporterName: true, createdAt: true, stream: { select: { code: true, name: true } } },
       orderBy: { createdAt: "desc" }, take: ALERT_QUERY_CAP.programmerPendingRequests,
     }),
     // งานกราฟิกรอรับงาน (สถานะ new)
@@ -475,10 +477,16 @@ export async function getAlerts(): Promise<Alerts> {
     href: "/budget/projects/change-requests", days: null,
   }));
 
-  const programmerPendingRequests: AlertItem[] = programmerPendingRequestRows.map((r) => ({
+  // แยกเป็น 2 กองตาม stream — query เดียวเหมือนเดิม (ไม่เพิ่ม round-trip) แค่แบ่งใน JS
+  // href ต้องชี้บอร์ดของระบบนั้นจริง ๆ ไม่ใช่ /repairs/requests ซึ่งตอนนี้เหลือเฉพาะงาน IT แล้ว
+  const toProgrammerItem = (r: (typeof programmerPendingRequestRows)[number], href: string): AlertItem => ({
     entityId: r.id, conditionParts: "1",
-    name: `${r.requestNo} · ${r.reporterName}`, sub: `${r.stream.name} · รอรับเข้า`, href: "/repairs/requests", days: null,
-  }));
+    name: `${r.requestNo} · ${r.reporterName}`, sub: `${r.stream.name} · รอรับเข้า`, href, days: null,
+  });
+  const hisPendingRequests: AlertItem[] = programmerPendingRequestRows
+    .filter((r) => r.stream.code === "his").map((r) => toProgrammerItem(r, "/his"));
+  const crmPendingRequests: AlertItem[] = programmerPendingRequestRows
+    .filter((r) => r.stream.code === "crm").map((r) => toProgrammerItem(r, "/crm"));
   const designPendingRequests: AlertItem[] = designPendingRequestRows.map((d) => ({
     entityId: d.id, conditionParts: "1",
     name: `${d.requestNo} · ${d.requesterName}`, sub: d.title, href: `/design/${d.id}`, days: null,
@@ -496,7 +504,7 @@ export async function getAlerts(): Promise<Alerts> {
     overdueRepair, dueTodayRepair, pendingRequests, pendingAccessRequests, pmOverdue, pmDueToday, overdueLoan,
     agentOffline, agentEdrMissing, agentCriticalChange, m365OrphanLicense, m365VanishedAccount,
     kpiPending, projectOverdue, projectChangeRequestPending,
-    programmerPendingRequests, designPendingRequests, designOverdue,
+    hisPendingRequests, crmPendingRequests, designPendingRequests, designOverdue,
   }, now);
 
   // เลขแดงบนกระดิ่ง = "ต้องลงมือวันนี้" เท่านั้น — กฎว่าหมวดไหนนับ/ไม่นับอยู่ที่ registry ที่เดียว

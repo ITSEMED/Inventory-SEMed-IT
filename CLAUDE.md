@@ -3028,3 +3028,129 @@ request-row,request-detail-panel,row-selects,stream-badge,shared}.tsx|ts`,
 
 **รายงาน critique เต็ม** (heuristic table + persona red flags + คำถามที่ยังไม่ตอบ) อยู่ที่
 `.impeccable/critique/` ตาม slug `src-app-main-repairs-requests-page-tsx`
+
+---
+
+## Handoff 2569-09-05 (ต่อ 8) — แยกหน้า HIS/CRM ออกจาก `/repairs/requests` เต็มรูปแบบ + หน้ารวม
+
+> ต่อจาก critique `/repairs/requests` และ `/service` ด้านบน — ผู้ใช้ถามว่าควรแยกคำร้อง HIS/CRM
+> ออกมาเป็นเมนูของตัวเองเลยไหม คุยกันจนได้ข้อสรุป 3 ข้อ: **แยก 2 หน้าเต็มรูปแบบ** (`/his`, `/crm`
+> คนละ URL ไม่ใช่ตัวกรองในบอร์ดเดียว) **ต้องมีมุมมองรวม** สำหรับ IT/ผู้จัดการแยกต่างหาก และ
+> **workflow ใหม่** (โปรแกรมเมอร์แก้เองทั้งหมด ไม่มี vendor ภายนอก) migration **apply เข้า production
+> แล้วจริง** (`prisma migrate deploy`) `npx tsc --noEmit` สะอาด, detector 0 findings, `npm test`
+> 1058/1063 (baseline 5 fail เดิม ไม่เพิ่ม) — **⚠️ ยังไม่ commit** และ **ยังไม่ได้ทดสอบเบราว์เซอร์จริง**
+> (`.auth/state.json` ใช้ไม่ได้ — JWT ข้างในหมดอายุแล้ว แก้แค่ cookie metadata ภายนอกไม่พอ ต่างจาก
+> `last_activity` ที่เป็นแค่ timestamp ธรรมดาแก้ไขได้ ต้องล็อกอินใหม่จริงถึงจะทดสอบต่อได้)
+
+### สิ่งที่ทำ
+
+1. **Schema** — เพิ่มค่า `testing` ใน enum `RequestStatus` (migration
+   `20260905150000_request_status_testing`, pure `ALTER TYPE ... ADD VALUE` ไม่กระทบข้อมูลเดิม)
+   = ขั้น "รอทดสอบ/ยืนยันกับผู้แจ้ง" เฉพาะ HIS/CRM **ไม่นับเป็นสถานะเปิด** (เหมือน `converted` ของ IT —
+   งานส่งมอบแล้ว รอฝ่ายอื่นยืนยัน ไม่ใช่ความล่าช้าของโปรแกรมเมอร์อีกต่อไป)
+2. **`src/lib/programmer-workflow.ts`** (ใหม่) — `PROGRAMMER_COLUMNS` 4 ขั้น (ใหม่/กำลังแก้ไข/
+   รอทดสอบ/ปิดแล้ว) **แยกจาก `COLUMNS` ของบอร์ด IT โดยเจตนา** เพราะ `รออะไหล่`/`ส่งซ่อมอยู่` ไม่มี
+   ความหมายกับบั๊กซอฟต์แวร์เลย และในทางกลับกัน `รอทดสอบ` ก็ไม่มีความหมายกับงานซ่อมฮาร์ดแวร์
+3. **`src/lib/actions/repair-requests.ts`** — เพิ่ม guard กลับด้าน: `testing` ใช้ได้เฉพาะคำร้อง
+   non-it_support (เหมือนที่ `waiting_parts` ถูกกันไว้เฉพาะ it_support อยู่แล้ว) ทั้ง
+   `updateRequestStatus`/`bulkUpdateRequestStatus` · รวม `revalidatePath` 3 เส้นทาง
+   (`/repairs/requests`, `/his`, `/crm`) เป็นฟังก์ชันเดียว `revalidateRequestPaths()` แทนเขียนซ้ำ
+   9 จุด (**บั๊กเล็กที่เจอ+แก้เองระหว่างทำ**: ตอน sed แทนที่แบบ blind มันแทนเนื้อในฟังก์ชันตัวเองด้วย
+   จนกลายเป็น infinite recursion — เจอจาก TS diagnostic ทันที ไม่ทันได้รันจริง)
+4. **`src/lib/programmer-requests.ts`** / **`src/lib/service-desk-overview.ts`** (ใหม่) — loader
+   ฝั่ง server แยกจาก `repairs/requests/page.tsx` แต่ reuse `toRow()`/`Row`/`RequestWithRelations`
+   เดิมทุกประการ (SLA/overdue ต้องคำนวณสูตรเดียวกันทั้งระบบเสมอ) เงื่อนไข "ยังไม่จบ" เปลี่ยนจาก
+   whitelist สถานะเปิดทีละตัวเป็น `status notIn [closed, on_hold]` — เพราะ "รอทดสอบ" ก็ยังนับเป็น
+   "ยังไม่จบงาน" (แค่ไม่นับ SLA) ยืดหยุ่นกว่าต้องแก้ whitelist ทุกครั้งที่มีขั้นใหม่
+5. **`src/components/programmer/`** (ใหม่) — `programmer-status-pill.tsx`/`programmer-card.tsx`/
+   `programmer-board.tsx`/`programmer-inbox.tsx` มิเรอร์โครงจาก `repairs/requests/` แต่ตัดส่วนที่ไม่มี
+   ความหมาย (ไม่มี StreamStrip เพราะหน้าเดียวมีแค่ stream เดียวอยู่แล้ว, ไม่มี convertedTicket UI เพราะ
+   HIS/CRM แปลงเป็นใบซ่อมไม่ได้) **reuse ตรงๆ**: `AssigneePill` จาก `row-selects.tsx` (generic อยู่แล้ว
+   ไม่ผูกกับ workflow), `KanbanBoard`/`KanbanCard`/`KanbanColumnTabs` จาก `components/kanban/`,
+   `PRIORITY_META`/`fmtDue`/`Row`/`Staff` type จาก `repairs/requests/shared.ts`
+6. **`/his`, `/crm`** (route ใหม่) — query กรอง stream ตายตัวตั้งแต่ query ไม่มีตัวเลือกสลับ stream ใน
+   หน้าเลย (แยกเต็มรูปแบบตามที่ตกลง) **ตัดสโคปเทียบกับ `/repairs/requests` โดยเจตนา** (ข้อมูลยังเกือบ
+   0 ใบ ไม่คุ้มทำตั้งแต่ตอนนี้): มีแค่โหมดบอร์ด ไม่มีโหมดรายการ/ตาราง/แบ่งหน้า/bulk actions/ลบคำร้อง —
+   เพิ่มทีหลังได้ถ้าปริมาณงานโตจริง หน้ารายละเอียดยังใช้ `/repairs/requests/[id]` ร่วมกัน (ไม่ fork)
+7. **`/service-desk-overview`** (route ใหม่) — มุมมองรวมสำหรับ IT/ผู้จัดการ อ่านอย่างเดียว ไม่ใช่กระดาน
+   ปฏิบัติการ สรุป 3 ตัวเลขต่อ stream (ยังไม่จบ/เกินกำหนด/ยังไม่มอบหมาย) พร้อมลิงก์เข้าบอร์ดจริงของ
+   stream นั้น query เบา (ไม่ `toRow()`/sign รูปแนบ เพราะไม่แสดงการ์ดทีละใบ)
+8. **สิทธิ์เข้าถึง** — เหมือนหน้าอื่นทุกประการ (staff ทุกคนเข้าได้ ไม่มี capability ใหม่) — ยืนยันแล้วว่า
+   `proxy.ts` matcher ครอบทุก route ที่ไม่ได้อยู่ใน `isPublicRoute` โดยอัตโนมัติ ไม่ต้องเพิ่ม guard เอง
+9. **เมนู** — เพิ่ม `/service-desk-overview`, `/his`, `/crm` เข้ากลุ่ม "Service Desk" ใน sidebar
+   (`nav-coverage.test.ts` ผ่านทั้ง 2 เทสต์)
+
+### ที่จงใจไม่ทำ (ตัดสโคป ไม่ใช่ลืม)
+
+- ไม่มีโหมดรายการ/ตาราง/bulk actions/ลบคำร้องใน `/his`, `/crm` (ดูข้อ 6)
+- ไม่มี UI แก้ไขคอลัมน์/SLA ของบอร์ดโปรแกรมเมอร์ (ใช้ค่ากลางเดียวกับ `/repairs/requests` ผ่าน
+  `RequestStream.sla` ที่ตั้งได้ที่ `/settings/request-streams` อยู่แล้วตั้งแต่เฟส 1)
+- ไม่มีปุ่ม "โอนเรื่องข้ามระบบ" (IT↔HIS↔CRM) — คำถามที่ค้างจาก critique `/service` ข้อ 2 ("พยาบาลไม่รู้
+  ว่าปัญหาเป็นของ IT หรือโปรแกรมเมอร์") ยังไม่ได้แก้ ยังต้องเปิดใบใหม่คนละ stream เอง
+- ไม่ได้แก้ href ของ alert `programmerPendingRequests` (ยังชี้ `/repairs/requests` เปล่าๆ ตาม
+  handoff ก่อนหน้า) — ตอนนี้ควรชี้ `/his`/`/crm` ตามจริงแล้ว แต่ยังไม่ได้แก้ในรอบนี้
+
+### ยังไม่ได้ทำ / ต้องทำต่อก่อนถือว่าจบงาน
+
+- **ยังไม่ commit** — working tree ตอนนี้มีไฟล์ของ session คู่ขนานปนอยู่เยอะ (`reports/*`,
+  `pdf-export-button.tsx`, `pdf-fonts.ts`, `report-document.tsx`, `report-font.ts` ฯลฯ — งาน font
+  picker ของ PDF export ที่ไม่เกี่ยวกับรอบนี้เลย) **ห้าม `git add -A`** ไฟล์ของรอบนี้มีแค่: 
+  `prisma/schema.prisma`, `prisma/migrations/20260905150000_request_status_testing/`,
+  `src/app/(main)/repairs/requests/shared.ts`, `src/components/layout/sidebar.tsx`,
+  `src/lib/actions/repair-requests.ts`, `src/app/(main)/{crm,his,service-desk-overview}/`,
+  `src/components/programmer/`, `src/lib/{programmer-requests,programmer-workflow,
+  service-desk-overview}.ts`
+- **ยังไม่ได้ทดสอบเบราว์เซอร์จริงเลยสักจุด** — `.auth/state.json` ใช้ไม่ได้ (JWT ข้างใน token หมดอายุ
+  จริง ลองแก้แค่ค่า `last_activity` cookie ภายนอกแล้วไม่พอ เพราะ Supabase validate ตัว JWT เองอีกชั้น)
+  ต้องล็อกอินใหม่ผ่าน `npx playwright open --save-storage=.auth/state.json` ก่อนทดสอบ: เปิด `/his`,
+  `/crm` ดูว่าเห็นเฉพาะ stream ตัวเอง, ลาก/เปลี่ยนสถานะไปเป็น "รอทดสอบ" ได้จริง, มอบหมายงานทำงาน,
+  `/service-desk-overview` ตัวเลขตรงกับที่เห็นในบอร์ดจริง, เมนู sidebar โผล่ครบ 3 รายการใหม่
+- ปิด dev server ที่เปิดทดสอบไปแล้ว (PID เดิม 1920 ถูกสั่งปิดไปกลางทางเพราะ EPERM lock ของ
+  `prisma generate` — ผู้ใช้ยืนยันให้ปิดได้ — เปิดใหม่ชั่วคราวเพื่อทดสอบ auth แล้วปิดเองหลังจบ)
+
+**ไฟล์ที่แก้/เพิ่มรอบนี้**: ดูรายการในหัวข้อ "ยังไม่ commit" ด้านบน
+
+### รอบทดสอบจริง (mockup) — เจอบั๊ก 3 ตัว แก้ครบ + ทำต่ออีก 3 ข้อ
+
+ผู้ใช้ให้ล็อกอินจริง (`admin@semed.co.th`) แล้วสั่งให้ทดสอบแบบ mockup — ส่งคำร้องผ่านฟอร์มสาธารณะจริง
+ทั้ง HIS/CRM/IT แล้วเดินงานเต็มวงจรบนบอร์ด **ข้อมูลทดสอบลบออกครบแล้วทุกใบ**
+
+**บั๊กที่เจอจากการทดสอบจริง (แก้แล้วทั้งหมด)**:
+1. **หน้ารายละเอียดคำร้องใช้ stepper ของ IT กับทุก stream** — คำร้อง HIS ที่อยู่สถานะ `testing` ถูก
+   `stepIndexOf()` ตีกลับเป็น 0 = แสดงว่ายังเป็น "ใหม่" (ผิดคนละขั้ว) และโชว์ขั้น "รออะไหล่/ส่งซ่อมอยู่"
+   ที่ไม่มีทางเกิดกับงานซอฟต์แวร์ → เพิ่ม `PROGRAMMER_WORKFLOW_STEPS`/`programmerStepIndexOf`/
+   `isProgrammerStream` ใน `programmer-workflow.ts` แล้วให้ `RequestTracker` เลือกชุดตาม streamCode
+2. **dropdown สถานะในหน้ารายละเอียดว่างเปล่า** — `defaultValue="testing"` ไม่มี `<option>` ตรงกัน
+   (มีแต่ `EDITABLE_STATUSES` ของ IT) และยังเสนอ "รออะไหล่" ให้ HIS/CRM ที่ server reject ทิ้งเสมอ →
+   สลับชุดตาม stream เช่นกัน
+3. **Hydration error จริง** (บั๊กเดิมที่ handoff 2569-09-04 บันทึกว่าเจอแล้วแต่ไม่ได้แก้) — ไล่ DOM จน
+   pinpoint: `repair-comments.tsx` วาง `<Badge>` (เรนเดอร์เป็น `<div>`) ไว้ใน `<p>` ผิดสเปก HTML →
+   เปลี่ยนเป็น `<div>` ยืนยันแล้วว่า `<p> ที่มี <div>` เหลือ 0 จุด
+   บวก polish: หน้ารายละเอียด HIS/CRM ไม่โชว์ "ไม่ระบุประเภทปัญหา"/"ไม่ระบุสถานที่" อีก (สอง stream นี้
+   ไม่เก็บฟิลด์พวกนี้ตั้งแต่ในฟอร์มอยู่แล้ว การขึ้นแบบนั้นทำให้เข้าใจผิดว่าผู้แจ้งลืมกรอก)
+
+**แล้วทำต่ออีก 3 ข้อตามที่เสนอไว้**:
+1. **`/repairs/requests` + `/repairs/dispatch` เหลือเฉพาะงาน IT** (`streamId: IT_SUPPORT_STREAM_ID`
+   ตั้งแต่ระดับ query) — ชิปกรองประเภทหายไปเองเพราะเหลือ stream เดียว · ตัด query `requestStream` +
+   prop `defaultStreamCode` ที่ไม่มีความหมายอีกต่อไปทิ้ง · `/repairs/requests/history` กรอง IT อยู่แล้ว
+2. **แยก alert เป็น `hisPendingRequests` / `crmPendingRequests`** (เดิมกองเดียว
+   `programmerPendingRequests` ที่ลิงก์ไป `/repairs/requests` เปล่า ๆ) — ณภัทรกับปรเมศวร์ดูคนละระบบ
+   รวมกองแปลว่าต้องอ่านเลขที่มีงานของอีกคนปนทุกครั้ง ตอนนี้แต่ละหมวดลิงก์ไป `/his`/`/crm` ตรง ๆ
+   **แก้ครบ 6 จุดตามกติกา**: `registry.ts` + `registry.test.ts` (30→31) + `alerts.ts` (query เดิม
+   ยิงครั้งเดียวแล้วแบ่งกองใน JS ไม่เพิ่ม round-trip) + `alerts-board.tsx` + `alerts/page.tsx` +
+   `today-board.tsx`/`today/page.tsx` + `actions/alerts.ts` (getAlertPulse)
+3. **ปุ่มโอนเรื่องข้ามระบบ** — action ใหม่ `transferRequestStream()` + dropdown "ย้ายประเภทคำร้อง" ใน
+   การ์ด "สถานะ & มอบหมาย" ของหน้ารายละเอียด แก้ปัญหาที่ critique `/service` ตั้งคำถามไว้ ("พยาบาลที่
+   เข้า HIS ไม่ได้ อาจเป็นเน็ตหลุด = งาน IT ซึ่งเธอแยกไม่ออกและไม่ควรต้องแยก")
+   **ผลข้างเคียงที่จัดการไว้แล้ว** (อ่านคอมเมนต์เต็มในโค้ดก่อนแก้ต่อ): เลขที่ใบไม่เปลี่ยน (ผู้แจ้งใช้
+   ติดตามอยู่ ยอมให้ prefix ไม่ตรง stream) · สถานะเฉพาะฝั่ง (`waiting_parts`/`testing`) ตกกลับเป็น
+   `reviewing` · ห้ามย้ายใบที่แปลงเป็นใบซ่อมแล้ว (ใบซ่อมจะกลายเป็นลูกกำพร้า) · ผู้รับผิดชอบเดิมถูกล้าง
+   แล้วตั้งเป็นเจ้าของของ stream ปลายทางถ้ามี
+
+**ทดสอบจริงผ่านครบทุกจุด** (ส่งฟอร์มจริง → บอร์ด → โอนข้ามระบบ → ปิดงาน): บอร์ด IT ไม่มี HIS ปนแล้ว ·
+dispatch สะอาด · `/alerts` + `/today` มี 2 หมวดใหม่ลิงก์ถูก · โอน HIS→IT แล้วเลขที่ใบคงเดิม stepper
+สลับเป็นของ IT ใบโผล่บนบอร์ด IT และหายจาก `/his` จริง · drag & drop ทำงาน · ค้นหา/empty state ทำงาน ·
+มือถือ 375px ไม่มี overflow และพื้นที่กดต่ำกว่า 44px = 0 · ไม่มี console error เหลือเลย
+
+⚠️ **หมายเหตุ**: หมวด CRM ไม่โผล่บน `/today` ตอนทดสอบ — **ไม่ใช่บั๊ก** เพราะ `/today` ซ่อนหมวดที่ว่าง
+และ CRM ไม่มีใบสถานะ `new` เลยตอนนั้น (ใบเดียวที่มีอยู่สถานะ `reviewing`)

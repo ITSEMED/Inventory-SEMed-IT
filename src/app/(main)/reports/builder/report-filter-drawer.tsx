@@ -9,6 +9,7 @@ import {
   COLUMN_DEFS, COLUMN_GROUPS, NUMERIC_FIELDS, OPERATORS, STATUS_LABEL,
   type ColumnKey, type FilterRow, type MatchMode, type PageOpts, type ViewMode,
 } from "./report-columns";
+import { REPORT_FONT_PT_MAX as FONT_PT_MAX, REPORT_FONT_PT_MIN as FONT_PT_MIN } from "@/lib/export/report-font";
 
 const inputCls = "h-9 rounded-lg border border-border bg-muted/50 px-3 text-xs focus:border-primary/50 focus:outline-none";
 
@@ -189,8 +190,8 @@ export function ReportFilterDrawer({
               <label className="space-y-1"><span className="text-muted-foreground">แนวกระดาษ</span>
                 <Select className={cn(inputCls, "w-full")} value={page.orient} onChange={(e) => onPageChange({ ...page, orient: e.target.value as PageOpts["orient"] })} aria-label="แนวกระดาษ"><option value="portrait">แนวตั้ง</option><option value="landscape">แนวนอน</option></Select>
               </label>
-              <label className="col-span-2 space-y-1"><span className="text-muted-foreground">ขนาดฟอนต์ {page.fontPt}pt</span>
-                <input type="range" min={7} max={13} value={page.fontPt} onChange={(e) => onPageChange({ ...page, fontPt: Number(e.target.value) })} className="w-full accent-[hsl(var(--primary))]" aria-label="ขนาดฟอนต์" />
+              <label className="col-span-2 space-y-1"><span className="text-muted-foreground">ขนาดตัวอักษรในตาราง {page.fontPt}pt</span>
+                <input type="range" min={FONT_PT_MIN} max={FONT_PT_MAX} value={page.fontPt} onChange={(e) => onPageChange({ ...page, fontPt: Number(e.target.value) })} className="w-full accent-[hsl(var(--primary))]" aria-label="ขนาดตัวอักษรในตาราง" />
               </label>
             </div>
           </div>

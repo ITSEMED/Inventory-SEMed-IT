@@ -15,6 +15,8 @@ import { downloadCsv } from "@/lib/export/csv";
 import { downloadXlsxSingle } from "@/lib/export/xlsx";
 import { useInkSaver } from "@/lib/export/use-ink-saver";
 import { InkSaverToggle } from "@/components/reports/ink-saver-toggle";
+import { FontSizePicker } from "@/components/reports/font-size-picker";
+import { useReportFontPt } from "@/lib/export/use-report-font-pt";
 import { Download, CalendarRange, Building2, Wrench, FileSpreadsheet, FileText, Users, Loader2 } from "lucide-react";
 import { STATUS_META as SHARED_STATUS_META } from "@/app/(main)/repairs/requests/shared";
 import { ChartTooltip, CHART_CURSOR } from "@/components/ui/chart-tooltip";
@@ -119,6 +121,7 @@ export function RepairRequestsReport({ requests, departments, statusLabels, prio
   const [groupBy, setGroupBy] = useState<GroupBy>("month");
   const [pdfLoading, setPdfLoading] = useState(false);
   const [inkSaver, setInkSaver] = useInkSaver();
+  const [fontPt, setFontPt] = useReportFontPt();
 
   // ป้ายข้อความ: ใช้ค่าจากตัวตั้งค่าก่อน แล้ว fallback เป็นค่าเดิม
   const statusLabel = (k: string) => statusLabels[k] ?? STATUS_META[k]?.fallback ?? k;
@@ -287,6 +290,8 @@ export function RepairRequestsReport({ requests, departments, statusLabels, prio
         org: "โรงพยาบาลซีเมดลีฟวิ่งแคร์ · แผนกเทคโนโลยีสารสนเทศ",
         docSlug: "repair-requests",
         inkSaver,
+        // ทับเฉพาะขนาดฟอนต์ตามที่ผู้ใช้เลือก — ขนาด/แนวกระดาษยังเป็นของรายงานนี้เอง
+        page: { fontPt },
         logo: true,
         generatedAt: new Intl.DateTimeFormat("th-TH", { dateStyle: "long", timeStyle: "short" }).format(new Date()),
         filterSummary: filterSummary(),
@@ -408,6 +413,7 @@ export function RepairRequestsReport({ requests, departments, statusLabels, prio
               กดปุ่ม PDF ไม่ได้เลยบนมือถือ (ผู้ใช้แจ้ง 2569-08-30) — ปุ่มมี whitespace-nowrap หดไม่ได้
               ทางแก้เดียวคือให้ตกบรรทัด; จอ ≥640px ยังเรียงแถวเดียวเหมือนเดิมทุกพิกเซล */}
           <div className="ml-auto flex flex-wrap items-center gap-2">
+            <FontSizePicker value={fontPt} onChange={setFontPt} />
             <InkSaverToggle value={inkSaver} onChange={setInkSaver} />
             <button onClick={exportCsv} className="flex h-11 items-center gap-1.5 rounded-lg border border-border bg-muted/40 px-3 text-xs font-medium transition-colors hover:bg-muted/70 sm:h-9">
               <Download className="h-3.5 w-3.5" /> CSV
