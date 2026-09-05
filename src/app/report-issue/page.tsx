@@ -8,7 +8,8 @@ import { PublicShell } from "@/components/public/public-shell";
 import { PublicFooter } from "@/components/public/public-footer";
 import { ServiceHero } from "@/components/public/service-hero";
 import { ServicePanel } from "@/components/public/service-panel";
-import { PUBLIC_SERVICES } from "@/lib/public-services";
+import { PUBLIC_SERVICES, type ServiceKey } from "@/lib/public-services";
+import type { Priority } from "@/lib/stream-config";
 
 export const dynamic = "force-dynamic";
 
@@ -23,7 +24,16 @@ export const metadata = {
   description: "ระบบแจ้งปัญหา / ขอซ่อมอุปกรณ์ IT สำหรับพนักงาน (ไม่ต้องเข้าสู่ระบบ)",
 };
 
-const SERVICE = PUBLIC_SERVICES.repair;
+// stream.code → การ์ด/สี/ไอคอนที่ตรงกันบน /service (ดู public-services.ts) — stream ใหม่ในอนาคตที่ยัง
+// ไม่มีการ์ดของตัวเองจะ fallback เป็น "repair" (สี IT ทั่วไป) แทนที่จะพังทั้งหน้า
+const SERVICE_KEY_BY_STREAM: Record<string, ServiceKey> = { it_support: "repair", his: "his", crm: "crm" };
+
+/** แปลงนาที → ข้อความอ่านง่าย ("30 นาที" / "2 ชม.") — ใช้โชว์ SLA ตอบรับจริงของ stream นั้น
+ *  ไม่ใช่ค่ากลางของ IT เสมอ (บั๊กเดิม: ตั้ง SLA เฉพาะของ HIS ไว้ที่ /settings/request-streams แล้ว
+ *  แต่หน้าสาธารณะยังโชว์เลขของ IT อยู่ดี เพราะเคยส่ง cfg.slaResponseHours ตรงๆ ไม่ใช่ stream.sla) */
+function fmtMinutes(min: number): string {
+  return min < 60 ? `${min} นาที` : `${Math.round(min / 60)} ชม.`;
+}
 
 export default async function ReportIssuePage({ searchParams }: { searchParams: Promise<{ stream?: string }> }) {
   const sp = await searchParams;
@@ -64,6 +74,20 @@ export default async function ReportIssuePage({ searchParams }: { searchParams: 
   const t = { ...DEFAULTS, ...Object.fromEntries(Object.entries(texts).filter(([, v]) => v)) };
   const employees = employeeRows.map((e) => ({ id: e.id, fullName: e.fullName, department: e.department?.name ?? null }));
 
+  // it_support ใช้ข้อความที่แอดมินตั้งเองได้ที่ /settings/ticket-system เหมือนเดิม (t.form_*) —
+  // HIS/CRM คำนวณข้อความของตัวเอง ไม่ยืมคำ "ฝ่าย IT" มาใช้ (เดิมทุก stream ได้หน้าตาเดียวกับ IT ทุก
+  // พิกเซล รวมท้ายหน้าที่เขียนว่า "ข้อมูลจะถูกส่งตรงถึงฝ่าย IT" ซึ่งเป็นเท็จสำหรับ HIS/CRM)
+  const serviceKey: ServiceKey = SERVICE_KEY_BY_STREAM[stream.code] ?? "repair";
+  const isItSupport = stream.code === "it_support";
+  const heroTitle = isItSupport ? t.form_title : `โรงพยาบาลซีเมดลีฟวิ่งแคร์ — ${stream.name}`;
+  const heroSubtitle = isItSupport ? t.form_subtitle : "แจ้งปัญหาการใช้งานระบบ ให้ผู้ดูแลระบบเข้าดำเนินการแก้ไข";
+  const footerNote = isItSupport ? t.form_footer : "ระบบนี้ไม่ต้องเข้าสู่ระบบ ข้อมูลจะถูกส่งตรงถึงผู้ดูแลระบบที่รับผิดชอบระบบนี้";
+  const responderLabel = isItSupport ? "ฝ่าย IT" : "ผู้ดูแลระบบ";
+  const slaNote = `${responderLabel} ตอบรับภายใน ${(["high", "medium", "low"] as Priority[])
+    .map((k) => `${cfg.priorityLabels[k] ?? k} ${fmtMinutes(stream.sla.respondMinutes[k])}`)
+    .join(" · ")}`;
+  const SERVICE = PUBLIC_SERVICES[serviceKey];
+
   const fieldDTO = fields.map((f) => ({
     key: f.key, label: f.label, type: f.type, placeholder: f.placeholder,
     options: f.options, source: f.source, mapsTo: f.mapsTo, required: f.required,
@@ -71,18 +95,18 @@ export default async function ReportIssuePage({ searchParams }: { searchParams: 
 
   return (
     <PublicShell width="2xl" accentVar={SERVICE.skin.varRef}>
-      <ServiceHero service="repair" variant="form" title={t.form_title} subtitle={t.form_subtitle} />
+      <ServiceHero service={serviceKey} variant="form" title={heroTitle} subtitle={heroSubtitle} />
 
-      <ServicePanel service="repair">
+      <ServicePanel service={serviceKey}>
         <ReportForm
           departments={departments} sites={sites} fields={fieldDTO} maxFiles={cfg.maxFiles}
-          priorityLabels={cfg.priorityLabels} slaResponseHours={cfg.slaResponseHours} employees={employees}
+          priorityLabels={cfg.priorityLabels} slaNote={slaNote} employees={employees}
           streamCode={stream.code}
           streamOptions={activeStreams.length > 1 ? activeStreams.map((s) => ({ code: s.code, name: s.name })) : undefined}
         />
       </ServicePanel>
 
-      <PublicFooter note={t.form_footer}>
+      <PublicFooter note={footerNote}>
         <a href="/service" className={`mt-1 inline-flex min-h-[44px] items-center underline-offset-2 hover:underline sm:min-h-0 ${SERVICE.skin.text}`}>ติดตามสถานะด้วยรหัสติดตาม →</a>
       </PublicFooter>
     </PublicShell>

@@ -76,7 +76,9 @@ export default function ServicePortalPage() {
           </span>
           <div>
             <p className="font-manrope text-sm font-semibold text-foreground">ติดตามสถานะ</p>
-            <p className="text-sm text-muted-foreground">ใช้รหัสติดตามเดียวกันได้ทั้งเรื่องแจ้งซ่อม / งานกราฟิก / ขอเบิก / ขอยืม / ขอสิทธิ์ใช้งานระบบ</p>
+            {/* เดิมท่องรายการ 5(+) ประเภทซ้ำกับ hint ใต้ช่องกรอกใน CombinedTrackLookup — รายการเดียวกัน
+                พอ ไม่ต้องพิมพ์ซ้ำสองรอบในบล็อกเดียวกัน (ยิ่งเพิ่มการ์ดใหม่ ยิ่งต้องแก้สองที่ให้ตรงกันเอง) */}
+            <p className="text-sm text-muted-foreground">มีรหัสติดตามอยู่แล้ว? ค้นได้ทุกประเภทในช่องเดียว</p>
           </div>
         </div>
         <CombinedTrackLookup />

@@ -1,6 +1,7 @@
 "use client";
 
 import { Fragment, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import type { Site, TicketFieldType } from "@prisma/client";
 import { AlertCircle, Loader2, Copy, Check, ImagePlus, X, Camera } from "lucide-react";
 import { ServiceSuccessIcon } from "@/components/public/service-success-panel";
@@ -19,8 +20,9 @@ type FieldDTO = {
 interface ReportFormProps {
   departments: DepartmentOption[]; sites: Site[]; fields: FieldDTO[]; maxFiles: number;
   priorityLabels: Record<string, string>;
-  /** SLA "ตอบรับ" ต่อระดับ (ชม.) — ใช้เป็นคำอธิบายจริงใต้ตัวเลือกความเร่งด่วน แทนคำอธิบายที่แต่งขึ้นเอง */
-  slaResponseHours: Record<string, number>;
+  /** ประโยค SLA ตอบรับที่คำนวณจาก stream นี้แล้วโดย page.tsx (ผู้รับผิดชอบ+เวลาต่อระดับความเร่งด่วน) —
+   *  ต้องคำนวณที่ server เพราะ SLA ผูกกับ stream (นาที) ไม่ใช่ค่ากลางของ IT เสมอ (บั๊กเดิม) */
+  slaNote: string;
   /** พิมพ์ค้นหา/เลือกชื่อผู้แจ้งจากทะเบียนพนักงาน แล้วดึงแผนกให้อัตโนมัติ (เหมือน procurement-request) —
    *  ยังพิมพ์ชื่อเองได้เสมอถ้าไม่เจอในลิสต์ (คนละกรณีกับฟอร์มขอเบิกที่บังคับเลือกจากลิสต์เท่านั้น เพราะ
    *  หน้านี้เปิดให้ใครก็แจ้งปัญหาได้ ไม่จำกัดแค่พนักงานในทะเบียน) */
@@ -57,10 +59,16 @@ function todayISO(): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
-export function ReportForm({ departments, sites, fields, maxFiles, priorityLabels, slaResponseHours, employees, streamCode, streamOptions }: ReportFormProps) {
+export function ReportForm({ departments, sites, fields, maxFiles, priorityLabels, slaNote, employees, streamCode, streamOptions }: ReportFormProps) {
   const MAX_FILES = maxFiles;
-  // เปลี่ยน stream แล้วรีโหลดทั้งหน้า (แทนสลับ state) — เพราะ fields/แม้แต่ SLA ผูกกับ stream ต่างกัน
-  // ที่ page.tsx ดึงมาให้ตรงกันแล้วตอน request ครั้งนี้ สลับ client-side เองจะไม่ sync กับ props ที่เหลือ
+  const router = useRouter();
+  // เปลี่ยน stream → router.push ไป searchParams ใหม่ (ไม่ใช่ window.location.href) เพราะ:
+  //  1. fields/SLA ผูกกับ stream ต่างกัน page.tsx (Server Component เดียวกัน) จะ fetch ใหม่ให้เองเมื่อ
+  //     searchParams เปลี่ยน — ไม่ต้องรีโหลดทั้งเอกสารเพื่อ sync props เหมือนที่เข้าใจกันมาก่อน
+  //  2. window.location.href เดิมเป็น hard navigation ชนกับ useUnsavedChangesGuard ที่ผูก beforeunload
+  //     ไว้ (dirty=true ตลอดตอนกำลังกรอก) ทำให้เจอกล่อง native "Leave site?" ที่น่ากลัวของเบราว์เซอร์
+  //     เอง (ไม่ใช่กล่องสวยของแอป) ทั้งที่แค่จะสลับประเภทคำร้อง — router.push เป็น client-side
+  //     transition ไม่ trigger beforeunload เลย ผลพลอยได้: ข้อความ/รูปที่กรอกไว้ก่อนสลับไม่หายด้วย
   const [pendingStream, setPendingStream] = useState(streamCode);
   const [values, setValues] = useState<Record<string, string | string[]>>({});
   const [others, setOthers] = useState<Record<string, string>>({}); // ค่า "อื่นๆ" ต่อ field
@@ -299,7 +307,7 @@ export function ReportForm({ departments, sites, fields, maxFiles, priorityLabel
       {streamOptions && streamOptions.length > 1 && (
         <FieldWrap id="f-stream" label="ประเภทคำร้อง" required>
           <Select id="f-stream" aria-label="ประเภทคำร้อง" value={pendingStream}
-            onChange={(e) => { setPendingStream(e.target.value); window.location.href = `/report-issue?stream=${e.target.value}`; }}
+            onChange={(e) => { setPendingStream(e.target.value); router.push(`/report-issue?stream=${e.target.value}`); }}
             className={inputClass(false)}>
             {streamOptions.map((s) => <option key={s.code} value={s.code}>{s.name}</option>)}
           </Select>
@@ -373,9 +381,7 @@ export function ReportForm({ departments, sites, fields, maxFiles, priorityLabel
               {/* ระดับความเร่งด่วนไม่มีทางรู้ได้เองว่า "ปานกลาง" ต่างจาก "สูง" ยังไง — ใช้ SLA ตอบรับจริง
                   (ค่าเดียวกับที่ทีม IT ผูกพันไว้ใน /settings) แทนคำอธิบายที่แต่งขึ้นเอง จะได้ไม่โกหกผู้แจ้ง */}
               {f.mapsTo === "priority" && (
-                <p className="mt-1.5 text-xs text-muted-foreground">
-                  ฝ่าย IT ตอบรับภายใน {(["high", "medium", "low"] as const).map((k) => `${priorityLabels[k] ?? k} ${slaResponseHours[k] ?? "?"} ชม.`).join(" · ")}
-                </p>
+                <p className="mt-1.5 text-xs text-muted-foreground">{slaNote}</p>
               )}
             </>
           )}

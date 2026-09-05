@@ -1,10 +1,22 @@
-import { Wrench, Palette, ShoppingCart, Laptop, KeyRound, type LucideIcon } from "lucide-react";
+import { Wrench, Stethoscope, Contact, Palette, ShoppingCart, Laptop, KeyRound, type LucideIcon } from "lucide-react";
 
 /**
- * แหล่งความจริงเดียวของ "บริการสาธารณะ" ทั้ง 5 อย่าง (ซ่อม/กราฟิก/เบิก/ยืม/ขอสิทธิ์) — ใช้ร่วมกันโดย
- * หน้าฮับ (/service), หน้าฟอร์มทั้ง 5, และหน้าติดตามสถานะทั้ง 4 เดิมแต่ละหน้า copy ไอคอน/สี/ข้อความ
- * มาเองแล้ว drift กันไปคนละทาง (เช่น /report-issue กับ /loan-request ใช้ไอคอน Cpu ซ้ำกันทั้งที่การ์ด
- * บนฮับเป็นประแจกับโน้ตบุ๊ก) — ดึงมาไว้ที่เดียวแล้วทุกจุด import จากนี่ ไม่มีทางไม่ตรงกันได้อีก
+ * แหล่งความจริงเดียวของ "บริการสาธารณะ" — ใช้ร่วมกันโดยหน้าฮับ (/service), หน้าฟอร์มทั้งหมด, และหน้า
+ * ติดตามสถานะ เดิมแต่ละหน้า copy ไอคอน/สี/ข้อความมาเองแล้ว drift กันไปคนละทาง (เช่น /report-issue กับ
+ * /loan-request ใช้ไอคอน Cpu ซ้ำกันทั้งที่การ์ดบนฮับเป็นประแจกับโน้ตบุ๊ก) — ดึงมาไว้ที่เดียวแล้วทุกจุด
+ * import จากนี่ ไม่มีทางไม่ตรงกันได้อีก
+ *
+ * ⚠️ 2569-09-05 (critique /service): เดิมการ์ด "repair" ยัด 3 stream (IT ทั่วไป/HIS/CRM) ลงหัวข้อ
+ * เดียว ("แจ้งปัญหาทั่วไป, HIS, CRM / แจ้งซ่อม") แล้วให้ dropdown ในฟอร์มถัดไปเป็นคนตัดสินจริง —
+ * ปัญหาคือ dropdown นั้น default เป็น IT เสมอ พลาดกดข้ามไป = เรื่อง HIS/CRM หลุดเข้าคิว IT แบบเงียบ
+ * สนิท (กระทบ KPI P1 ของโปรแกรมเมอร์ด้วย ไม่ใช่แค่ UX) แยกเป็น 3 การ์ด ("repair"/"his"/"crm") แต่ละ
+ * ใบลิงก์ `?stream=` ของตัวเองตรงๆ แทน — dropdown ในฟอร์มเหลือบทบาทเป็น safety net สำหรับคนกดผิด
+ * การ์ดเท่านั้น ซึ่งเป็นบทบาทที่ถูกต้องของมัน
+ *
+ * ทั้ง 3 ใบนี้ใช้สี "warm" ร่วมกัน (ไม่ใช่คนละสี) — เจตนา: เป็นตระกูลเดียวกัน ("แจ้งปัญหาให้คนที่ดูแล
+ * ระบบนั้นเข้าไปแก้") ต่างจาก design/procurement/loan/access ที่เป็นคนละประเภทงานกันจริง สี "warm" จึง
+ * ยังคงความหมาย "คำสัญญาปลายทาง" ไว้ได้ (ทุกใบไปจบที่ /report-issue เหมือนกัน) แยกกันด้วยไอคอน+ชื่อ
+ * แทน ไม่ต้องเพิ่ม hue ใหม่ที่ต้องคำนวณ contrast ทั้งโหมดมืด/สว่างใหม่ทั้งชุด
  *
  * ไฟล์นี้เป็น TS ธรรมดา ไม่มี "use client"/"use server" — ทั้ง server page (app/.../page.tsx) และ
  * client form component (*-form.tsx) import ได้พร้อมกัน (แพทเทิร์นเดียวกับ src/lib/alerts/registry.ts
@@ -20,7 +32,7 @@ import { Wrench, Palette, ShoppingCart, Laptop, KeyRound, type LucideIcon } from
  * static เท่านั้น ประกอบสตริงแล้วคลาสจะไม่ถูก generate เข้าไฟล์ CSS จริง
  */
 
-export type ServiceKey = "repair" | "design" | "procurement" | "loan" | "access";
+export type ServiceKey = "repair" | "his" | "crm" | "design" | "procurement" | "loan" | "access";
 
 type ServiceSkin = {
   /** ใส่ลง CSS custom property --svc ผ่าน inline style เท่านั้น (เช่น style={{ "--svc": skin.varRef } as React.CSSProperties}) */
@@ -59,33 +71,57 @@ export type PublicServiceDef = {
   skin: ServiceSkin;
 };
 
+/** สีตระกูล "แจ้งปัญหา" ใช้ร่วมกันทั้ง repair/his/crm — ดูเหตุผลในคอมเมนต์หัวไฟล์ */
+const PROBLEM_REPORT_SKIN: ServiceSkin = {
+  varRef: "var(--warm)",
+  inkRef: "var(--warm-foreground)",
+  chip: "border-warm/25 bg-warm/10 text-warm",
+  text: "text-warm",
+  heroGlow: "bg-warm/15",
+  blob: "bg-warm/10",
+  beam: "via-warm",
+  rail: "bg-warm",
+  pillBorder: "border-warm/30", pillBg: "bg-warm/[0.07]",
+  pillHoverBorder: "hover:border-warm/50", pillHoverBg: "hover:bg-warm/[0.12]",
+};
+
 export const PUBLIC_SERVICES: Record<ServiceKey, PublicServiceDef> = {
   repair: {
     key: "repair",
-    href: "/report-issue",
+    href: "/report-issue?stream=it_support",
     trackHref: "/track",
     icon: Wrench,
-    hubTitle: "แจ้งปัญหาทั่วไป, HIS, CRM / แจ้งซ่อม",
-    hubDesc: "อุปกรณ์ IT เสีย ใช้งานไม่ได้ หรือปัญหาระบบ HIS/CRM ให้ช่าง/ผู้ดูแลระบบเข้าตรวจ",
-    skin: {
-      varRef: "var(--warm)",
-      inkRef: "var(--warm-foreground)",
-      chip: "border-warm/25 bg-warm/10 text-warm",
-      text: "text-warm",
-      heroGlow: "bg-warm/15",
-      blob: "bg-warm/10",
-      beam: "via-warm",
-      rail: "bg-warm",
-      pillBorder: "border-warm/30", pillBg: "bg-warm/[0.07]",
-      pillHoverBorder: "hover:border-warm/50", pillHoverBg: "hover:bg-warm/[0.12]",
-    },
+    hubTitle: "แจ้งซ่อม / ปัญหาคอมพิวเตอร์",
+    hubDesc: "เครื่องเสีย ปริ้นเตอร์ไม่ทำงาน เน็ตหลุด เข้าโปรแกรมไม่ได้",
+    skin: PROBLEM_REPORT_SKIN,
+  },
+  his: {
+    key: "his",
+    href: "/report-issue?stream=his",
+    // ยังไม่มีหน้าค้นหารหัสแยกของ HIS/CRM — ใช้ช่องติดตามรวมที่ /service แทน (resolveTrackToken
+    // เดาประเภทให้จากรหัสเอง ไม่ต้องรู้ว่าเป็น HIS/CRM/IT — ดู CombinedTrackLookup)
+    trackHref: undefined,
+    icon: Stethoscope,
+    hubTitle: "ปัญหาระบบ HIS",
+    // ใส่คำว่า "โปรแกรมโรงพยาบาล" ไว้ด้วยเสมอ — พนักงานหลายคนเรียกระบบด้วยคำนี้ ไม่ใช่ตัวย่อ HIS
+    hubDesc: "โปรแกรมโรงพยาบาล (HIS) — เข้าไม่ได้ ค้าง บันทึกข้อมูลไม่ได้",
+    skin: PROBLEM_REPORT_SKIN,
+  },
+  crm: {
+    key: "crm",
+    href: "/report-issue?stream=crm",
+    trackHref: undefined,
+    icon: Contact,
+    hubTitle: "ปัญหาระบบ CRM",
+    hubDesc: "ระบบลูกค้าสัมพันธ์ (CRM) — เข้าไม่ได้ ค้าง ข้อมูลผิดพลาด",
+    skin: PROBLEM_REPORT_SKIN,
   },
   design: {
     key: "design",
     href: "/design-request",
     trackHref: "/track-design",
     icon: Palette,
-    hubTitle: "แจ้งออกแบบสั่งทำงานกราฟิก",
+    hubTitle: "ขอออกแบบงานกราฟิก",
     hubDesc: "ป้ายไวนิล อินโฟกราฟิก สื่อประชาสัมพันธ์ และสิ่งพิมพ์อื่นๆ",
     skin: {
       // สีชมพูมาเจนต้า (--magenta) เพิ่มใหม่เฉพาะรอบนี้ — แยกจาก --destructive (แดง=ผิดพลาดเท่านั้น)
@@ -147,8 +183,10 @@ export const PUBLIC_SERVICES: Record<ServiceKey, PublicServiceDef> = {
     // ยังไม่มีหน้าค้นหารหัสแยกของ access (มีแต่ /track-access/[token] รับลิงก์ตรง) — ดู CLAUDE.md
     trackHref: undefined,
     icon: KeyRound,
-    hubTitle: "ขอสิทธิ์การใช้งานระบบสารสนเทศ",
-    hubDesc: "ขอสิทธิ์เข้าใช้งานระบบสารสนเทศ/แอปพลิเคชัน",
+    hubTitle: "ขอสิทธิ์เข้าใช้งานโปรแกรม",
+    // เดิมคำอธิบายพูดซ้ำหัวข้อแบบไม่เพิ่มข้อมูลอะไรเลย ("ขอสิทธิ์การใช้งานระบบสารสนเทศ" → "ขอสิทธิ์
+    // เข้าใช้งานระบบสารสนเทศ/แอปพลิเคชัน") เปลี่ยนเป็นบอกว่า "ขอสิทธิ์" แปลว่าอะไรจริงๆ แทน
+    hubDesc: "ขอ user/รหัสผ่าน หรือขอเพิ่มสิทธิ์ในโปรแกรมที่ใช้ทำงาน",
     skin: {
       varRef: "var(--sky)",
       inkRef: "var(--sky-foreground)",
@@ -164,8 +202,8 @@ export const PUBLIC_SERVICES: Record<ServiceKey, PublicServiceDef> = {
   },
 };
 
-/** ลำดับการ์ดบนหน้า /service */
-export const SERVICE_ORDER: ServiceKey[] = ["repair", "design", "procurement", "loan", "access"];
+/** ลำดับการ์ดบนหน้า /service — repair/his/crm เรียงติดกันเพราะเป็นตระกูล "แจ้งปัญหา" เดียวกัน */
+export const SERVICE_ORDER: ServiceKey[] = ["repair", "his", "crm", "design", "procurement", "loan", "access"];
 
 /** ช่วยตั้ง CSS custom property --svc/--svc-soft ให้ subtree — ต้อง cast เป็น React.CSSProperties
  * เสมอ (TS ไม่มี index signature ให้ property ที่ขึ้นต้นด้วย -- โดยกำเนิด) ใช้ค่าเดียวกันทั้งคู่เพราะ
