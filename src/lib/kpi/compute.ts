@@ -42,6 +42,10 @@ export type MetricSpec = {
   denominatorKey: string | null;
   valueKey: string | null;
   autoSourceKey: string | null;
+  /** เป้าหมายตัดสินที่ระดับไหน — undefined/"period" (ค่าเริ่มต้น ตัดสินทุกงวดแยกกัน เหมือนเดิมทุกตัว)
+   *  หรือ "year" (ตัดสินเฉพาะยอดรวมทั้งปี งวดย่อยแค่เก็บข้อมูล ไม่ตัดสินผ่าน/ไม่ผ่านทีละงวด) — optional
+   *  เพื่อไม่ให้ fixture ของ compute.test.ts ที่สร้าง MetricSpec เต็มโดยไม่มีฟิลด์นี้พังตอน compile */
+  targetScope?: "period" | "year";
   inputs: { key: string; label: string }[];
 };
 
@@ -55,7 +59,11 @@ export type KpiStatus =
   | "future" // งวดอนาคต ยังไม่ถึงเวลา
   /** KPI ข้อนี้ยังไม่บังคับใช้ (หรือเลิกใช้แล้ว) ในงวดนี้ — ปี 2569 มี KPI สองชุดในปีเดียว
    *  ต่างจาก "คำนวณไม่ได้" คนละเรื่อง: อันนั้นคือถึงงวดแล้วแต่ข้อมูลไม่พอ */
-  | "not_effective";
+  | "not_effective"
+  /** metric.targetScope === "year" — งวดนี้มีข้อมูลแล้วแต่ไม่ตัดสินผ่าน/ไม่ผ่านทีละงวด เพราะเป้าจริง
+   *  เป็นรายปี (ดูผลตัดสินที่ยอดรวมท้ายตาราง/`judgeYearSummary`) คนละเรื่องกับ "no_target" ที่ไม่มี
+   *  เป้าเชิงตัวเลขเลยแม้แต่ระดับปี */
+  | "annual_target";
 
 export type KpiPeriodResult = {
   period: KpiPeriod;
@@ -116,7 +124,7 @@ export function valueFromInputs(metric: MetricSpec, inputs: Record<string, numbe
 }
 
 /** ค่าถึงเป้าไหม — จุดเดียวที่ตัดสินผ่าน/ไม่ผ่านทั้งระบบ */
-export function judge(metric: MetricSpec, value: number | null): KpiStatus {
+export function judge(metric: Pick<MetricSpec, "targetValue" | "direction">, value: number | null): KpiStatus {
   if (value == null) return "empty";
   if (metric.targetValue == null) return "no_target";
   return metric.direction === "higher"
@@ -126,6 +134,16 @@ export function judge(metric: MetricSpec, value: number | null): KpiStatus {
     : value <= metric.targetValue
       ? "pass"
       : "fail";
+}
+
+/** ตัดสินยอดรวมทั้งปีของ KPI ที่ `targetScope === "year"` — ใช้ที่แถว "รวม/เฉลี่ย" ท้ายตาราง/heatmap
+ *  แยกชื่อจาก `judge()` เพื่อไม่ให้สับสนกับการตัดสินรายงวด (งวดย่อยของ KPI แบบนี้ไม่ถูกตัดสินเลย —
+ *  ดู `computePeriod()` ด้านล่าง ที่ override เป็น "annual_target" แทน) */
+export function judgeYearSummary(
+  metric: Pick<MetricSpec, "targetValue" | "direction">,
+  value: number | null,
+): KpiStatus {
+  return judge(metric, value);
 }
 
 /** จัดรูปแบบค่า KPI ให้เหมือนกันทุกหน้า (จอ · PDF · Excel) */
@@ -631,6 +649,11 @@ export function computePeriod(args: ComputeArgs): KpiPeriodResult {
       status = "unavailable";
       reason = "ตัวหารเป็นศูนย์หรือกรอกค่าดิบไม่ครบ";
     }
+  } else if (metric.targetScope === "year" && metric.cadence !== "yearly") {
+    // เป้าจริงเป็นรายปี (เช่น "อย่างน้อย 1 เรื่อง/ปี" แต่บันทึกผลรายเดือน) — งวดย่อยมีค่าแล้ว แต่ห้าม
+    // ตัดสินผ่าน/ไม่ผ่านทีละงวด (เดือนที่ทำได้ 0 ไม่ควรขึ้น "ไม่ผ่าน" ทั้งที่ทั้งปีอาจเกินเป้าไปแล้ว)
+    // การตัดสินจริงอยู่ที่ `judgeYearSummary()` กับยอดรวมทั้งปีแทน
+    status = "annual_target";
   }
 
   return { period, inputs, value, status, reason, autoKeys, extras };

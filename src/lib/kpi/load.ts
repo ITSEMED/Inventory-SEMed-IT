@@ -198,6 +198,7 @@ function toSpec(m: {
   unit: string;
   direction: KpiDirection;
   targetValue: unknown;
+  targetScope: string;
   valueMode: string;
   numeratorKey: string | null;
   denominatorKey: string | null;
@@ -211,6 +212,7 @@ function toSpec(m: {
     unit: m.unit as KpiUnit,
     direction: m.direction,
     targetValue: m.targetValue == null ? null : Number(m.targetValue),
+    targetScope: m.targetScope === "year" ? "year" : "period",
     valueMode: m.valueMode as KpiValueMode,
     numeratorKey: m.numeratorKey,
     denominatorKey: m.denominatorKey,

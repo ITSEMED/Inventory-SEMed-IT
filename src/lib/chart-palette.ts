@@ -15,6 +15,7 @@ export const CHART_COLOR = {
   primarySoft: "hsl(var(--primary-soft))",
   violet: "hsl(var(--violet))",
   warm: "hsl(var(--warm))",
+  sky: "hsl(var(--sky))",
   /** ซีรีส์ "ลบ/ออก/เสีย" เช่นคนพ้นสภาพในกราฟ turnover — ใช้ --destructive ตาม DESIGN.md §1 */
   danger: "hsl(var(--destructive))",
   /** เส้นแกน/ตัวเลขกำกับ */

@@ -26,6 +26,7 @@ const DOT_COLOR: Record<KpiStatus, string> = {
   pass: CHART_COLOR.primary,
   fail: CHART_COLOR.danger,
   no_target: CHART_COLOR.violet,
+  annual_target: CHART_COLOR.sky,
   empty: CHART_COLOR.tick,
   unavailable: CHART_COLOR.tick,
   future: CHART_COLOR.tick,

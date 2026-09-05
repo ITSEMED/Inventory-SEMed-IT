@@ -25,10 +25,24 @@ const THIN_BORDER = { style: "thin" as const, color: { argb: "FF000000" } };
 export async function downloadXlsxAoaStyled(filename: string, sheets: XlsxAoaSheet[]) {
   const ExcelJS = await import("exceljs");
   const wb = new ExcelJS.Workbook();
+  // ชื่อ KPI ซ้ำกันได้จริง (เช่น "การสำรองข้อมูล" ของ legacy_backup กับ q1_backup) — ExcelJS throw
+  // "Worksheet name already exists" ทันทีถ้าไม่กันชนเอง (เจอจริงตอนกด "ส่งออกทั้งเล่ม" 2569-09-05)
+  const usedNames = new Set<string>();
 
   for (const sh of sheets) {
     // ชื่อชีตใน Excel ห้ามเกิน 31 ตัวอักษรและห้ามมี : \ / ? * [ ] — กติกาเดียวกับ downloadXlsxAoa()
-    const safe = sh.name.replace(/[:\\/?*[\]]/g, "-").slice(0, 31);
+    let safe = sh.name.replace(/[:\\/?*[\]]/g, "-").slice(0, 31);
+    if (usedNames.has(safe)) {
+      let n = 2;
+      let candidate: string;
+      do {
+        const suffix = ` (${n})`;
+        candidate = safe.slice(0, 31 - suffix.length) + suffix;
+        n++;
+      } while (usedNames.has(candidate));
+      safe = candidate;
+    }
+    usedNames.add(safe);
     const ws = wb.addWorksheet(safe);
 
     sh.rows.forEach((row, rIdx) => {

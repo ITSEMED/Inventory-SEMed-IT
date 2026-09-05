@@ -8,6 +8,7 @@ import {
   computePeriod,
   formatKpiValue,
   judge,
+  judgeYearSummary,
   summarizeYear,
   valueFromInputs,
 } from "./compute";
@@ -863,4 +864,86 @@ test("isEffectiveIn: งวดรายปี (month=0) ต้องเทีย
   // เทียบได้แค่ระดับปี ไม่มีความละเอียดพอจะ "ตัดกลางปี" แบบตัวชี้วัดรายเดือน (เช่น M1)
   const stoppedRange = { effectiveFromYear: 2026, effectiveFromMonth: 9, effectiveToYear: 2025, effectiveToMonth: 12 };
   assert.equal(isEffectiveIn(stoppedRange, { year: 2026, month: 0 }), false);
+});
+
+// ── targetScope: "year" (เช่น legacy_improvement_project — เป้าบนกระดาษเป็นรายปี แต่บันทึกรายเดือน) ──
+
+const YEARLY_TARGET_METRIC = metric({
+  targetScope: "year",
+  targetValue: 1,
+  valueMode: "input",
+  valueKey: "approved",
+  inputs: [
+    { key: "proposed", label: "นำเสนอ" },
+    { key: "approved", label: "ผ่านอนุมัติ" },
+  ],
+});
+
+test("targetScope=year: งวดรายเดือนที่มีค่า 0 ต้องได้ annual_target ไม่ใช่ fail แม้ targetValue ถูกตั้ง", () => {
+  const r = computePeriod({
+    metric: YEARLY_TARGET_METRIC,
+    period: PERIOD,
+    stored: { proposed: 0, approved: 0 },
+    now: th(2026, 10, 1, 9, 0),
+  });
+  assert.equal(r.value, 0);
+  assert.equal(r.status, "annual_target");
+});
+
+test("targetScope=year: งวดรายเดือนที่มีค่ามากกว่า 0 ก็ยังเป็น annual_target เหมือนกัน (ไม่ตัดสินทีละงวด)", () => {
+  const r = computePeriod({
+    metric: YEARLY_TARGET_METRIC,
+    period: PERIOD,
+    stored: { proposed: 3, approved: 3 },
+    now: th(2026, 10, 1, 9, 0),
+  });
+  assert.equal(r.value, 3);
+  assert.equal(r.status, "annual_target");
+});
+
+test("targetScope=year: งวดที่ยังไม่กรอกเลยยังคงเป็น empty ตามปกติ (ไม่ถูก override เป็น annual_target)", () => {
+  const r = computePeriod({
+    metric: YEARLY_TARGET_METRIC,
+    period: PERIOD,
+    stored: {},
+    now: th(2026, 10, 1, 9, 0),
+  });
+  assert.equal(r.value, null);
+  assert.equal(r.status, "empty");
+});
+
+test("judgeYearSummary: ตัดสินยอดรวมทั้งปีตรงตาม targetValue/direction — ผ่านเมื่อ >= เป้า", () => {
+  assert.equal(judgeYearSummary(YEARLY_TARGET_METRIC, 8), "pass");
+  assert.equal(judgeYearSummary(YEARLY_TARGET_METRIC, 1), "pass");
+  assert.equal(judgeYearSummary(YEARLY_TARGET_METRIC, 0), "fail");
+  assert.equal(judgeYearSummary(YEARLY_TARGET_METRIC, null), "empty");
+});
+
+test("targetScope=period (ค่า default) ต้องตัดสินผ่าน/ไม่ผ่านรายงวดเหมือนเดิมทุกประการ — กันไม่ให้ KPI อื่นเปลี่ยนพฤติกรรม", () => {
+  const periodMetric = metric({ targetScope: "period", targetValue: 90 });
+  const pass = computePeriod({
+    metric: periodMetric,
+    period: PERIOD,
+    stored: { ontime: 9, total: 10 },
+    now: th(2026, 10, 1, 9, 0),
+  });
+  assert.equal(pass.status, "pass");
+
+  const fail = computePeriod({
+    metric: periodMetric,
+    period: PERIOD,
+    stored: { ontime: 5, total: 10 },
+    now: th(2026, 10, 1, 9, 0),
+  });
+  assert.equal(fail.status, "fail");
+
+  // ไม่ระบุ targetScope เลย (undefined) ต้องพฤติกรรมเหมือน "period" เป๊ะ — fixture ของเทสต์อื่นทั้งไฟล์
+  // ที่ไม่รู้จัก targetScope มาก่อนต้องไม่พังหรือเปลี่ยนพฤติกรรม
+  const undefinedScope = computePeriod({
+    metric: metric({ targetValue: 90 }),
+    period: PERIOD,
+    stored: { ontime: 9, total: 10 },
+    now: th(2026, 10, 1, 9, 0),
+  });
+  assert.equal(undefinedScope.status, "pass");
 });

@@ -10,6 +10,7 @@ import { getSignedUrls } from "@/lib/media";
 import { formatDateTime } from "@/lib/utils";
 import { loadKpiYear, listKpiYears } from "@/lib/kpi/load";
 import { findAutoSource, periodLabel } from "@/lib/kpi/definitions";
+import { judgeYearSummary } from "@/lib/kpi/compute";
 import { KpiEntryTable, type PeriodRow } from "./kpi-entry-table";
 import { KpiExportButtons } from "./export-buttons";
 import { OnboardingWindowEditor } from "./onboarding-window-editor";
@@ -67,6 +68,14 @@ export default async function KpiMetricPage({
       effective: p.effective,
     }));
 
+  // ตัดสินยอดรวมทั้งปี — เฉพาะ KPI ที่เป้าจริงเป็นรายปี (targetScope: "year") งวดรายเดือนของ metric
+  // แบบนี้ไม่ถูกตัดสินผ่าน/ไม่ผ่านเลย (status = "annual_target" จาก computePeriod()) มีแค่ยอดรวมทั้งปี
+  // ที่ตัดสินจริงตรงนี้ ส่งเป็น prop ให้ KpiEntryTable ไปแสดง badge ที่แถว "รวม/เฉลี่ย" ท้ายตาราง
+  const yearStatus =
+    metric.targetScope === "year"
+      ? judgeYearSummary({ targetValue: metric.targetValue, direction: metric.direction }, summary.value)
+      : null;
+
   const rows: PeriodRow[] = periods.map((p) => ({
     month: p.period.month,
     inputs: p.inputs,
@@ -80,10 +89,12 @@ export default async function KpiMetricPage({
     lockedAt: p.lockedAt,
     note: p.note
       ? {
+          verifierName: p.note.verifierName,
           reasonNotMet: p.note.reasonNotMet,
           rootCause: p.note.rootCause,
           correctiveAction: p.note.correctiveAction,
           owner: p.note.owner,
+          dueDate: p.note.dueDate,
           remark: p.note.remark,
           fixStatus: p.note.fixStatus,
         }
@@ -173,6 +184,7 @@ export default async function KpiMetricPage({
           inputs={metric.inputs}
           rows={rows}
           summary={summary}
+          yearStatus={yearStatus}
           canWrite={canWrite}
           canAdmin={canAdmin}
           aiEnabled={aiEnabled}

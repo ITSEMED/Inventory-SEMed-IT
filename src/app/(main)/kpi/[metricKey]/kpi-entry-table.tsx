@@ -7,7 +7,7 @@ import { Check, Loader2, Lock, LockOpen, Sparkles, TriangleAlert } from "lucide-
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useConfirm, usePrompt } from "@/components/ui/use-confirm";
-import { KPI_STATUS_META } from "@/components/kpi/kpi-status";
+import { KPI_STATUS_META, KpiStatusBadge } from "@/components/kpi/kpi-status";
 import { saveKpiEntry, saveKpiNote, lockKpiPeriod, unlockKpiPeriod } from "@/lib/actions/kpi";
 import { generateKpiNoteDraft } from "@/lib/actions/kpi-ai";
 import { formatKpiValue, type KpiStatus } from "@/lib/kpi/compute";
@@ -37,10 +37,12 @@ export type PeriodRow = {
   locked: boolean;
   lockedAt: string | null;
   note: {
+    verifierName: string | null;
     reasonNotMet: string | null;
     rootCause: string | null;
     correctiveAction: string | null;
     owner: string | null;
+    dueDate: string | null;
     fixStatus: string | null;
     remark: string | null;
   } | null;
@@ -58,6 +60,7 @@ export function KpiEntryTable({
   inputs,
   rows,
   summary,
+  yearStatus,
   canWrite,
   canAdmin,
   aiEnabled,
@@ -71,6 +74,8 @@ export function KpiEntryTable({
   inputs: { key: string; label: string }[];
   rows: PeriodRow[];
   summary: { inputs: Record<string, number | null>; value: number | null };
+  /** ผล judgeYearSummary() ของยอดรวมทั้งปี — ไม่ null เฉพาะ metric ที่ targetScope==="year" เท่านั้น */
+  yearStatus: KpiStatus | null;
   canWrite: boolean;
   canAdmin: boolean;
   /** ปุ่ม "ร่างด้วย AI" ควรโผล่ไหม — false เมื่อไม่ได้ตั้งค่า GEMINI_API_KEY (ไม่ใช่กดแล้ว error) */
@@ -122,14 +127,18 @@ export function KpiEntryTable({
 
   const cellId = (month: number, key: string) => `${month}:${key}`;
 
-  async function commit(month: number, key: string, raw: string) {
+  /**
+   * เขียนช่องเดียวลง DB — ไม่รีเฟรชในนี้เอง (แยกออกมาให้ `handlePaste` เรียกวนหลายเซลล์ได้โดยไม่ยิง
+   * `router.refresh()` ทุกรอบ) คืน `true` ถ้าสำเร็จ ให้ผู้เรียกตัดสินใจเองว่าจะรีเฟรชตอนไหน
+   */
+  async function commitOne(month: number, key: string, raw: string): Promise<boolean> {
     const id = cellId(month, key);
     const trimmed = raw.trim();
     const value = trimmed === "" ? null : Number(trimmed);
     if (value !== null && !Number.isFinite(value)) {
       setErrors((e) => ({ ...e, [id]: "ต้องเป็นตัวเลข" }));
       setState((s) => ({ ...s, [id]: "error" }));
-      return;
+      return false;
     }
     setErrors((e) => ({ ...e, [id]: "" }));
     setState((s) => ({ ...s, [id]: "saving" }));
@@ -142,10 +151,19 @@ export function KpiEntryTable({
         delete next[id];
         return next;
       });
-    } else {
-      setState((s) => ({ ...s, [id]: "error" }));
-      setErrors((e) => ({ ...e, [id]: res.error ?? "บันทึกไม่สำเร็จ" }));
+      return true;
     }
+    setState((s) => ({ ...s, [id]: "error" }));
+    setErrors((e) => ({ ...e, [id]: res.error ?? "บันทึกไม่สำเร็จ" }));
+    return false;
+  }
+
+  /** ใช้กับช่องเดียว (onBlur) — บันทึกลง DB แล้วรีเฟรชทันทีให้ตัวเลข/สถานะ/แถวรวมที่จอตรงกับ DB จริง
+   *  (บั๊กเดิม: บันทึกสำเร็จจริงแต่จอเด้งกลับค่าเก่าเพราะ draft ถูกลบแล้ว input fallback ไปอ่าน props
+   *  เดิมที่ยังไม่รีเฟรช) */
+  async function commit(month: number, key: string, raw: string) {
+    const ok = await commitOne(month, key, raw);
+    if (ok) router.refresh();
   }
 
   /**
@@ -175,11 +193,16 @@ export function KpiEntryTable({
     });
     setDraft((d) => ({ ...d, ...patch }));
     // บันทึกทีละช่องตามลำดับ — ปริมาณสูงสุดคือ 12 งวด × 3 ช่อง ไม่คุ้มกับการทำ bulk endpoint แยก
+    // ใช้ commitOne() ไม่ใช่ commit() ตรงๆ — กัน router.refresh() ยิงซ้ำทุกเซลล์ (สูงสุด 36 รอบติดกัน
+    // ถ้าวางเต็มตาราง) รีเฟรชแค่ครั้งเดียวหลังลูปจบพอ
     void (async () => {
+      let anySuccess = false;
       for (const [id, v] of Object.entries(patch)) {
         const [m, k] = id.split(":");
-        await commit(Number(m), k, v);
+        const ok = await commitOne(Number(m), k, v);
+        if (ok) anySuccess = true;
       }
+      if (anySuccess) router.refresh();
     })();
   }
 
@@ -360,7 +383,11 @@ export function KpiEntryTable({
                 </td>
               ))}
               <td className="px-3 py-2 text-right tabular-nums">{formatKpiValue(summary.value, unit)}</td>
-              <td className="px-3 py-2" />
+              <td className="px-3 py-2">
+                {/* เฉพาะ KPI ที่เป้าจริงเป็นรายปี (targetScope: "year") — งวดรายเดือนไม่เคยถูกตัดสิน
+                    ผ่าน/ไม่ผ่านเลย มีแค่ยอดรวมทั้งปีตรงนี้ที่ต้องมีป้ายผ่าน/ไม่ผ่านกำกับ */}
+                {yearStatus && <KpiStatusBadge status={yearStatus} />}
+              </td>
               <td className="px-3 py-2" />
               <td className="px-3 py-2" />
             </tr>
@@ -433,10 +460,13 @@ function NoteEditor({
   aiEnabled: boolean;
   onClose: () => void;
 }) {
+  const router = useRouter();
+  const [verifierName, setVerifierName] = React.useState(initial?.verifierName ?? "");
   const [reasonNotMet, setReasonNotMet] = React.useState(initial?.reasonNotMet ?? "");
   const [rootCause, setRootCause] = React.useState(initial?.rootCause ?? "");
   const [correctiveAction, setCorrectiveAction] = React.useState(initial?.correctiveAction ?? "");
   const [owner, setOwner] = React.useState(initial?.owner ?? "");
+  const [dueDate, setDueDate] = React.useState(initial?.dueDate ?? "");
   const [fixStatus, setFixStatus] = React.useState(initial?.fixStatus ?? "");
   const [remark, setRemark] = React.useState(initial?.remark ?? "");
   const [saving, setSaving] = React.useState(false);
@@ -520,6 +550,29 @@ function NoteEditor({
             onChange={(e) => setFixStatus(e.target.value)}
           />
         </label>
+        {/* ผู้ตรวจสอบ/รับรอง + กำหนดเสร็จ ของงวดนี้ — คนละช่องกับ "ผู้ตรวจสอบ/รับรอง" ระดับ KPI ทั้งข้อ
+            ที่แสดงในหัวใบ (metric.verifierName เป็นค่าคงที่เดียวของทั้งตัวชี้วัด เช่น "หัวหน้าฝ่าย")
+            อันนี้เป็นการบันทึกจริงต่องวดว่าใครตรวจ/กำหนดแก้ไขเสร็จเมื่อไหร่ — คอลัมน์มีอยู่แล้วในฐานข้อมูล
+            และ action รองรับอยู่แล้ว แค่ไม่เคยมีช่องกรอกมาก่อน */}
+        <label className="block text-xs font-medium">
+          ผู้ตรวจสอบ/รับรอง (งวดนี้)
+          <input
+            className="mt-1 h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+            value={verifierName}
+            disabled={disabled}
+            onChange={(e) => setVerifierName(e.target.value)}
+          />
+        </label>
+        <label className="block text-xs font-medium">
+          กำหนดเสร็จ
+          <input
+            type="date"
+            className="mt-1 h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+            value={dueDate}
+            disabled={disabled}
+            onChange={(e) => setDueDate(e.target.value)}
+          />
+        </label>
         <label className="block text-xs font-medium md:col-span-2">
           หมายเหตุ
           <input
@@ -543,16 +596,24 @@ function NoteEditor({
               metricId,
               periodYear: year,
               periodMonth: month,
+              verifierName,
               reasonNotMet,
               rootCause,
               correctiveAction,
               owner,
+              dueDate: dueDate || null,
               fixStatus,
               remark,
             });
             setSaving(false);
-            if (res.success) onClose();
-            else setError(res.error ?? "บันทึกไม่สำเร็จ");
+            if (res.success) {
+              // บั๊กเดิม: บันทึกลง DB สำเร็จจริงแต่ revalidatePath("/kpi") ชี้ผิดหน้า (หน้าจริงคือ
+              // /kpi/[metricKey]) และไม่มี router.refresh() เลย จอเลยไม่เปลี่ยนจนกว่าจะรีเฟรชเอง
+              router.refresh();
+              onClose();
+            } else {
+              setError(res.error ?? "บันทึกไม่สำเร็จ");
+            }
           }}
         >
           {saving ? "กำลังบันทึก…" : "บันทึกคำอธิบาย"}

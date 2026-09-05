@@ -288,6 +288,9 @@ export type KpiSeed = {
   formula: string | null;
   targetText: string | null;
   targetValue: number | null;
+  /** เป้าหมายตัดสินที่ระดับไหน — ไม่ระบุ = "period" (ค่า default ของ schema, ตัดสินทุกงวดแยกกัน
+   *  เหมือนเดิมทุกตัว) "year" = ตัดสินเฉพาะยอดรวมทั้งปี (ดู compute.ts `computePeriod()`) */
+  targetScope?: "period" | "year";
   direction: KpiDirection;
   unit: KpiUnit;
   valueMode: KpiValueMode;
@@ -395,13 +398,17 @@ export const LEGACY_KPI_SEEDS: KpiSeed[] = [
     indicator: "โครงการปรับปรุงพัฒนาหรือนวัตกรรมใหม่ ที่ผ่านการอนุมัติ",
     formula: "จำนวนโครงการที่ผ่านการอนุมัติในแต่ละไตรมาส",
     targetText: "อย่างน้อย 1 เรื่อง/ปี",
-    // ไม่ตั้งเป้าเชิงตัวเลข — เป้าบนกระดาษเป็น "ต่อปี" แต่ข้อนี้บันทึกผลรายเดือน (cadence: monthly)
-    // ถ้าใส่ 1 ระบบจะตัดสินทีละเดือน เดือนไหนไม่มีโครงการอนุมัติเลยจะขึ้น "ไม่ผ่าน" แล้วไปโผล่ใน
-    // การ์ด "จุดที่น่าเป็นห่วง" ว่าไม่ถึงเป้าติดกันหลายเดือน ทั้งที่ทั้งปีทำได้เกินเป้าไปแล้ว
-    // (เจอจริง 2569-09-05: เม.ย.-มิ.ย. 2569 เป็น 0 ติดกัน 3 เดือน แต่ทั้งปีได้ 8 โครงการ)
-    // ตัวเลขรายเดือนยังบันทึก/แสดงครบเหมือนเดิม แค่ไม่ตัดสินผ่าน/ไม่ผ่านรายเดือน — เกณฑ์รายปี
-    // ของชุดใหม่อยู่ที่ y1_improvement_project (cadence: yearly) ซึ่งตัดสินถูกต้องตามรอบอยู่แล้ว
-    targetValue: null,
+    // เป้าบนกระดาษเป็น "ต่อปี" แต่ข้อนี้บันทึกผลรายเดือน (cadence: monthly) — ถ้าตัดสินทีละเดือนด้วย
+    // targetValue นี้ เดือนไหนไม่มีโครงการอนุมัติเลยจะขึ้น "ไม่ผ่าน" แล้วไปโผล่ในการ์ด "จุดที่น่าเป็นห่วง"
+    // ว่าไม่ถึงเป้าติดกันหลายเดือน ทั้งที่ทั้งปีทำได้เกินเป้าไปแล้ว (เจอจริง 2569-09-05: เม.ย.-มิ.ย. 2569
+    // เป็น 0 ติดกัน 3 เดือน แต่ทั้งปีได้ 8 โครงการ) — แก้ด้วย `targetScope: "year"` (ดู compute.ts
+    // `computePeriod()`): งวดรายเดือนไม่ถูกตัดสินผ่าน/ไม่ผ่านเลย (สถานะ "annual_target" แทน) มีแค่ยอดรวม
+    // ทั้งปีที่ถูกตัดสินจริงผ่าน `judgeYearSummary()` ที่แถว "รวม/เฉลี่ย" ท้ายตาราง — `targetValue: 1`
+    // ด้านล่างนี้ตอนนี้คือ**เป้ารายปี**ไม่ใช่เป้ารายเดือนอีกต่อไป ตัวเลขรายเดือนยังบันทึก/แสดงครบเหมือนเดิม
+    // (คนละกลไกกับ y1_improvement_project ที่เป็น auto-source แยกต่างหาก คำนวณจาก BudgetProject เริ่ม
+    // มีผลตั้งแต่ ก.ย. 2569 — ไม่ครอบคลุมข้อมูล ม.ค.-ส.ค. 2569 ที่กรอกมือไว้ในตัวนี้)
+    targetValue: 1,
+    targetScope: "year",
     inputs: [
       { key: "proposed", label: "นำเสนอ" },
       { key: "approved", label: "ผ่านอนุมัติ" },
@@ -562,6 +569,11 @@ export const CURRENT_KPI_SEEDS: KpiSeed[] = [
     denominatorKey: "total",
     valueKey: null,
     autoSourceKey: "ticket_sla_closed",
+    // นับเฉพาะคำร้อง IT support (ไม่ปนกับ HIS/CRM ที่มี P1 ของตัวเองแยกต่างหาก) — ตั้งตรงใน production
+    // DB มาก่อนแล้วตั้งแต่เปิด stream HIS/CRM (2569-09-04) เพิ่งมาเขียนลง seed ให้ตรงกับ DB จริงทีหลัง
+    // (2569-09-05 ตรวจสอบ) กันปัญหาถ้า reseed จาก DB ว่างใหม่วันไหนแล้ว scope:"stream" จะกลายเป็น
+    // unavailable เพราะ streamCodes ว่าง (ดูคอมเมนต์ AUTO_SOURCES ด้านบน)
+    streamCodes: ["it_support"],
     verifierName: VERIFIER,
     ...APPROVER,
     ...NEW_START,
@@ -681,10 +693,12 @@ export const CURRENT_KPI_SEEDS: KpiSeed[] = [
     ...APPROVER,
     ...NEW_START,
     sortOrder: 160,
-    inputs: [
-      { key: "proposed", label: "นำเสนอ" },
-      { key: "approved", label: "ผ่านอนุมัติ" },
-    ],
+    // เดิมมีช่อง "proposed" (นำเสนอ) ด้วย — ตัดออกแล้ว (2569-09-05, ตรวจสอบพบ): metric นี้มี
+    // autoSourceKey ทำให้ saveKpiEntry บล็อกการกรอกมือทุกช่องรวมถึง proposed และ
+    // computeProjectCompletedCount() เองก็ไม่เคยคำนวณ/คืนค่านี้เลย ช่องนี้จึงว่างตายตัวถาวร ไม่มีทาง
+    // มีค่าได้ไม่ว่าทางไหน — ลบทิ้งทั้งจากที่นี่และแถว KpiMetricInput ใน production DB (ยืนยันแล้วว่า
+    // ไม่มี KpiEntry ผูกกับคีย์นี้เลยก่อนลบ)
+    inputs: [{ key: "approved", label: "ผ่านอนุมัติ" }],
   },
 ];
 

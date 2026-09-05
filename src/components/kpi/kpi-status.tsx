@@ -41,6 +41,13 @@ export const KPI_STATUS_META: Record<
     className: "border-violet/25 bg-violet/10 text-violet",
     dot: "bg-violet",
   },
+  annual_target: {
+    label: "นับเข้าเป้ารายปี",
+    short: "รวมเข้าเป้าปี",
+    glyph: "Σ",
+    className: "border-sky/30 bg-sky/10 text-sky",
+    dot: "bg-sky",
+  },
   empty: {
     label: "ยังไม่กรอก",
     short: "ยังไม่กรอก",

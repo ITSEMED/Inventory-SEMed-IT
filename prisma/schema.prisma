@@ -3995,6 +3995,10 @@ model KpiMetric {
   /// ค่าเป้าหมายเชิงตัวเลขสำหรับตัดสินผ่าน/ไม่ผ่าน (null = ไม่ตัดสินอัตโนมัติ แค่บันทึกไว้)
   targetValue Decimal?     @map("target_value") @db.Decimal(12, 2)
   direction   KpiDirection @default(higher)
+  /// เป้าหมายตัดสินที่ระดับไหน — "period" (ค่าเริ่มต้น ตัดสินทุกงวดแยกกัน) หรือ "year" (ตัดสินเฉพาะ
+  /// ยอดรวมทั้งปี งวดย่อยแค่เก็บข้อมูล ไม่ตัดสินผ่าน/ไม่ผ่านทีละงวด) — ใช้กับ KPI ที่เป้าบนกระดาษเขียน
+  /// เป็น "ต่อปี" แต่ cadence เป็น monthly (เช่น legacy_improvement_project)
+  targetScope String       @default("period") @map("target_scope") @db.VarChar(10)
   /// หน่วยของค่า KPI: "percent" | "count" | "minutes" | "hours"
   unit        String       @default("percent") @db.VarChar(20)
   /// วิธีแปลงค่าดิบเป็นค่า KPI — ratio | sum | input | auto

@@ -5,11 +5,11 @@ import { SectionCard } from "@/components/ui/section-card";
 import { StatTile, STAT_TILE_ACCENTS } from "@/components/ui/stat-tile";
 import { EmptyState } from "@/components/ui/empty-state";
 import { requireAuth } from "@/lib/actions/_session";
-import { formatKpiValue } from "@/lib/kpi/compute";
+import { formatKpiValue, judgeYearSummary } from "@/lib/kpi/compute";
 import { KPI_ROLE_ORDER, kpiRoleLabel, periodLabel, periodsOfYear } from "@/lib/kpi/definitions";
 import { countPendingPeriods, listKpiYears, loadKpiYear, type KpiMetricYear } from "@/lib/kpi/load";
 import { getConcerningMetrics, getPortfolioPassRateTrend } from "@/lib/kpi/portfolio";
-import { KPI_STATUS_META } from "@/components/kpi/kpi-status";
+import { KPI_STATUS_META, KpiStatusBadge } from "@/components/kpi/kpi-status";
 import { KpiPortfolioTrendChart, KpiStatusDonut } from "@/components/kpi/lazy-charts";
 import { KpiYearPicker } from "./year-picker";
 import { cn } from "@/lib/utils";
@@ -199,7 +199,22 @@ export default async function KpiOverviewPage({
                             );
                           })}
                           <td className="px-3 py-2 text-right font-semibold tabular-nums">
-                            {formatKpiValue(m.summary.value, m.metric.unit)}
+                            {/* KPI ที่เป้าจริงเป็นรายปี (targetScope: "year") — งวดรายเดือนไม่เคยถูก
+                                ตัดสินผ่าน/ไม่ผ่าน มีแค่ยอดรวมทั้งปีตรงนี้ที่ตัดสินจริง แสดง badge แทน
+                                ตัวเลขเปล่าให้เห็นผลได้ทันทีโดยไม่ต้องคลิกเข้าไปหน้ารายละเอียด */}
+                            {m.metric.targetScope === "year" ? (
+                              <div className="flex items-center justify-end gap-1.5">
+                                <span>{formatKpiValue(m.summary.value, m.metric.unit)}</span>
+                                <KpiStatusBadge
+                                  status={judgeYearSummary(
+                                    { targetValue: m.metric.targetValue, direction: m.metric.direction },
+                                    m.summary.value,
+                                  )}
+                                />
+                              </div>
+                            ) : (
+                              formatKpiValue(m.summary.value, m.metric.unit)
+                            )}
                           </td>
                         </tr>
                       ))}
@@ -208,7 +223,7 @@ export default async function KpiOverviewPage({
                 </div>
               )}
               <div className="mt-3 flex flex-wrap gap-3 text-2xs text-muted-foreground">
-                {(["pass", "fail", "empty", "unavailable", "future"] as const).map((s) => (
+                {(["pass", "fail", "empty", "annual_target", "unavailable", "future"] as const).map((s) => (
                   <span key={s} className="inline-flex items-center gap-1.5">
                     <span className={cn("h-2.5 w-2.5 rounded-sm", KPI_STATUS_META[s].dot)} aria-hidden />
                     {KPI_STATUS_META[s].label}
