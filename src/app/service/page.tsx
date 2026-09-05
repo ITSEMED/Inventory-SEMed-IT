@@ -6,7 +6,7 @@ import { CombinedTrackLookup } from "./combined-track-lookup";
 
 export const metadata = {
   title: "SEMed IT Services — โรงพยาบาลซีเมดลีฟวิ่งแคร์",
-  description: "แจ้งปัญหา ขอเบิกอุปกรณ์ ขอยืมอุปกรณ์ หรือติดตามสถานะเรื่องที่แจ้งไว้ — ไม่ต้องเข้าสู่ระบบ",
+  description: "แจ้งปัญหา แจ้งงานกราฟิก ขอเบิกอุปกรณ์ ขอยืมอุปกรณ์ ขอสิทธิ์ใช้งานระบบ หรือติดตามสถานะเรื่องที่แจ้งไว้ — ไม่ต้องเข้าสู่ระบบ",
 };
 
 /**
@@ -19,11 +19,11 @@ export const metadata = {
  * ให้ resolveTrackToken() เดาประเภทให้แทน ดูรายละเอียดที่ src/lib/actions/track-lookup.ts
  */
 const SERVICES: { href: string; icon: LucideIcon; title: string; desc: string; accent: string }[] = [
-  { href: "/report-issue", icon: Wrench, title: "แจ้งปัญหา / แจ้งซ่อม", desc: "อุปกรณ์เสีย ใช้งานไม่ได้ หรือต้องการให้ช่าง IT เข้าตรวจ", accent: "amber" },
+  { href: "/report-issue", icon: Wrench, title: "แจ้งปัญหาทั่วไป, HIS, CRM / แจ้งซ่อม", desc: "อุปกรณ์ IT เสีย ใช้งานไม่ได้ หรือปัญหาระบบ HIS/CRM ให้ช่าง/ผู้ดูแลระบบเข้าตรวจ", accent: "amber" },
+  { href: "/design-request", icon: Palette, title: "แจ้งออกแบบสั่งทำงานกราฟิก", desc: "ป้ายไวนิล อินโฟกราฟิก สื่อประชาสัมพันธ์ และสิ่งพิมพ์อื่นๆ", accent: "rose" },
   { href: "/procurement-request", icon: ShoppingCart, title: "ขอเบิกอุปกรณ์", desc: "ขอเบิกของสิ้นเปลืองหรืออุปกรณ์ IT ใหม่", accent: "violet" },
   { href: "/loan-request", icon: Laptop, title: "ขอยืมอุปกรณ์", desc: "ยืมโน้ตบุ๊ก แท็บเล็ต หรืออุปกรณ์สำรองชั่วคราว", accent: "emerald" },
-  { href: "/access-request", icon: KeyRound, title: "ขอสิทธิ์ใช้งานระบบ", desc: "ขอสิทธิ์เข้าใช้งานระบบสารสนเทศ/แอปพลิเคชัน (FM-IT-01)", accent: "sky" },
-  { href: "/design-request", icon: Palette, title: "แจ้งงานสั่งทำกราฟิก", desc: "ป้ายไวนิล อินโฟกราฟิก สื่อประชาสัมพันธ์ และสิ่งพิมพ์อื่นๆ", accent: "violet" },
+  { href: "/access-request", icon: KeyRound, title: "ขอสิทธิ์การใช้งานระบบสารสนเทศ", desc: "ขอสิทธิ์เข้าใช้งานระบบสารสนเทศ/แอปพลิเคชัน", accent: "sky" },
 ];
 
 const ACCENT: Record<string, string> = {
@@ -32,6 +32,7 @@ const ACCENT: Record<string, string> = {
   emerald: "border-primary/25 bg-primary/10 text-primary",
   primary: "border-primary/25 bg-primary/10 text-primary",
   sky: "border-sky/25 bg-sky/10 text-sky",
+  rose: "border-destructive/25 bg-destructive/10 text-destructive",
 };
 
 export default function ServicePortalPage() {
@@ -79,7 +80,7 @@ export default function ServicePortalPage() {
           </span>
           <div>
             <p className="font-manrope text-sm font-semibold text-foreground">ติดตามสถานะ</p>
-            <p className="text-sm text-muted-foreground">ใช้รหัสติดตามเดียวกันได้ทั้งเรื่องแจ้งซ่อม / ขอเบิก / ขอยืม</p>
+            <p className="text-sm text-muted-foreground">ใช้รหัสติดตามเดียวกันได้ทั้งเรื่องแจ้งซ่อม / งานกราฟิก / ขอเบิก / ขอยืม / ขอสิทธิ์ใช้งานระบบ</p>
           </div>
         </div>
         <CombinedTrackLookup />

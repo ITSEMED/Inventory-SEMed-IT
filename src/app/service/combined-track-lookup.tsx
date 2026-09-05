@@ -57,7 +57,7 @@ export function CombinedTrackLookup() {
         />
       </div>
       <p id="track-code-hint" className="text-sm text-muted-foreground">
-        รหัส 8 ตัวที่ได้ตอนแจ้งซ่อม / ขอเบิก / ขอยืม · พิมพ์ตัวเล็กหรือไม่ใส่ขีดก็ได้
+        รหัส 8 ตัวที่ได้ตอนแจ้งซ่อม / แจ้งงานกราฟิก / ขอเบิก / ขอยืม / ขอสิทธิ์ใช้งานระบบ · พิมพ์ตัวเล็กหรือไม่ใส่ขีดก็ได้
         {normalized.length > 0 && !ready && <span className="ml-1 text-warm">(ยังไม่ครบ {TRACK_TOKEN_LENGTH} ตัว)</span>}
         {ready && !notFound && <span className="ml-1 text-primary">→ {formatTrackToken(normalized)}</span>}
       </p>
