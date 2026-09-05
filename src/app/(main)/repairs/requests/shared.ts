@@ -20,6 +20,10 @@ export type Row = {
   streamCode: string; streamName: string;
   /** คีย์สี ACCENT ของ stream (ตั้งได้ที่ /settings/request-streams) — it_support ไม่แสดงป้ายเลยตามที่ตกลงไว้ */
   streamAccent: string;
+  /** ผู้แจ้งกดยืนยันเองจากหน้าติดตามว่าใช้งานได้แล้ว — สัญญาณ ไม่ใช่การปิดใบ (ดู docs/adr/0011) */
+  reporterConfirmedAt: string | null;
+  /** เวลาที่ผู้แจ้งพิมพ์ตอบกลับล่าสุดจากหน้าติดตาม (คอมเมนต์ที่ authorEmail = null) */
+  reporterRepliedAt: string | null;
 };
 export type Staff = { email: string | null; fullName: string | null; team: string | null; level: string | null };
 
@@ -148,14 +152,23 @@ export function fmtDue(iso: string) {
   return new Date(iso).toLocaleString("th-TH", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", timeZone: TH_TIME_ZONE });
 }
 
-/** triage: เกินกำหนด → ด่วนสูง → เก่าสุดขึ้นบน; งานที่จบแล้วเรียงใหม่สุดก่อน */
-export function triageSort(a: Row, b: Row) {
-  if (isOpenish(a.status) !== isOpenish(b.status)) return isOpenish(a.status) ? -1 : 1;
-  if (isOpenish(a.status)) {
-    if (a.overdue !== b.overdue) return a.overdue ? -1 : 1;
-    const pr = (PRIORITY_RANK[b.priority] ?? 0) - (PRIORITY_RANK[a.priority] ?? 0);
-    if (pr !== 0) return pr;
-    return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
-  }
-  return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+/**
+ * triage: เกินกำหนด → ด่วนสูง → เก่าสุดขึ้นบน; งานที่จบแล้วเรียงใหม่สุดก่อน
+ * รับ `openish` เข้ามาเพราะแต่ละกระดานนิยาม "ยังต้องลงมือทำ" ไม่เหมือนกัน (บอร์ดโปรแกรมเมอร์หยุด
+ * นาฬิกาที่ `testing` ส่วนบอร์ด IT หยุดที่ `converted` — ดู workflow.tsx)
+ */
+export function makeTriageSort(openish: (status: string) => boolean) {
+  return function triage(a: Row, b: Row) {
+    if (openish(a.status) !== openish(b.status)) return openish(a.status) ? -1 : 1;
+    if (openish(a.status)) {
+      if (a.overdue !== b.overdue) return a.overdue ? -1 : 1;
+      const pr = (PRIORITY_RANK[b.priority] ?? 0) - (PRIORITY_RANK[a.priority] ?? 0);
+      if (pr !== 0) return pr;
+      return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+    }
+    return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+  };
 }
+
+/** triage ของบอร์ด IT (ค่าเริ่มต้นเดิม) */
+export const triageSort = makeTriageSort(isOpenish);

@@ -3,7 +3,8 @@
 import { Check, ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
-import { ACCENT, COLUMN_BY_KEY, EDITABLE_STATUSES, columnOf, type ColumnKey, type EditableStatus, type Row, type Staff } from "./shared";
+import { ACCENT, type Row, type Staff } from "./shared";
+import { columnByKey, useRequestWorkflow } from "./workflow";
 import { useTicketLabels } from "./ticket-labels";
 import { avatarTone, initials } from "./list-logic";
 
@@ -16,14 +17,16 @@ function Dot({ accent }: { accent: { dot: string; text: string } }) {
   return <span className={cn("h-2 w-2 shrink-0 rounded-full shadow-[0_0_8px_currentColor]", accent.dot, accent.text)} />;
 }
 
-export function StatusPill({ row, disabled, onStatus }: { row: Row; disabled: boolean; onStatus: (s: EditableStatus) => void }) {
+export function StatusPill({ row, disabled, onStatus }: { row: Row; disabled: boolean; onStatus: (s: string) => void }) {
   const { status: labels } = useTicketLabels();
-  const col = columnOf(row);
-  const accent = ACCENT[COLUMN_BY_KEY[col].accent];
-  const label = (k: string) => labels[k] ?? COLUMN_BY_KEY[k as ColumnKey]?.label ?? k;
+  const wf = useRequestWorkflow();
+  const col = wf.columnOf(row);
+  const accent = ACCENT[columnByKey(wf, col)?.accent ?? "neutral"];
+  const label = (k: string) => labels[k] ?? columnByKey(wf, k)?.label ?? k;
+  const locked = wf.lockedStatus;
 
-  // แปลงเป็นใบซ่อมแล้ว → แก้จากที่นี่ไม่ได้ (กติกาเดียวกับ Select ในการ์ด)
-  if (row.status === "converted") {
+  // สถานะที่เกิดเองจากเหตุการณ์อื่น (IT: แปลงเป็นใบซ่อมแล้ว) → แก้จากที่นี่ไม่ได้
+  if (locked && row.status === locked) {
     return (
       <span title="แปลงเป็นใบซ่อมแล้ว — เปลี่ยนสถานะจากหน้ารายละเอียด"
         className={cn(PILL, accent.tint, "cursor-default text-foreground/80")}>
@@ -46,8 +49,8 @@ export function StatusPill({ row, disabled, onStatus }: { row: Row; disabled: bo
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start">
-        {EDITABLE_STATUSES.map((k) => {
-          const a = ACCENT[COLUMN_BY_KEY[k].accent];
+        {wf.editableStatuses.map((k) => {
+          const a = ACCENT[columnByKey(wf, k)?.accent ?? "neutral"];
           return (
             <DropdownMenuItem key={k} onSelect={() => onStatus(k)}>
               <Dot accent={a} />
@@ -58,13 +61,15 @@ export function StatusPill({ row, disabled, onStatus }: { row: Row; disabled: bo
         })}
         {/* "ส่งซ่อมอยู่" ตั้งเองไม่ได้ — ต้องเลือกอุปกรณ์เพื่อเปิดใบซ่อมก่อน
             แต่ต้องเห็นในลิสต์ ไม่งั้นคนจะงงว่าทำไมบอร์ดมีขั้นนี้แต่เมนูไม่มี */}
-        <div className="mt-1 flex items-start gap-2 border-t border-border px-2 pb-1 pt-2 text-2xs text-muted-foreground">
-          <Dot accent={ACCENT[COLUMN_BY_KEY.converted.accent]} />
-          <span className="min-w-0">
-            <span className="text-foreground/70">{label("converted")}</span>
-            <br />ตั้งเองไม่ได้ — เกิดขึ้นเมื่อเปิดใบซ่อม และปิดเองเมื่อรับคืนของ
-          </span>
-        </div>
+        {locked && (
+          <div className="mt-1 flex items-start gap-2 border-t border-border px-2 pb-1 pt-2 text-2xs text-muted-foreground">
+            <Dot accent={ACCENT[columnByKey(wf, locked)?.accent ?? "neutral"]} />
+            <span className="min-w-0">
+              <span className="text-foreground/70">{label(locked)}</span>
+              <br />ตั้งเองไม่ได้ — เกิดขึ้นเมื่อเปิดใบซ่อม และปิดเองเมื่อรับคืนของ
+            </span>
+          </div>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   );

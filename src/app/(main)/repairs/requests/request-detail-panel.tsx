@@ -27,7 +27,7 @@ import { SignaturePad } from "@/components/repairs/signature-pad";
 import { Settings2, Trash2, Wrench, RotateCcw, Phone, MapPin, CalendarDays, Building2, Link2, Check, Timer, Radio } from "lucide-react";
 import type { RequestPriority, IncidentCategory } from "@prisma/client";
 import { EDITABLE_STATUSES, PRIORITY_META, REPAIR_STATUS, STATUS_META, fmtDue, isOpenish, type EditableStatus, type Row, type Staff } from "./shared";
-import { PROGRAMMER_EDITABLE_STATUSES, isProgrammerStream } from "@/lib/programmer-workflow";
+import { PROGRAMMER_EDITABLE_STATUSES, isProgrammerStream, streamBoardHref } from "@/lib/programmer-workflow";
 import { StreamBadge } from "./stream-badge";
 
 /** "รวมใช้เวลา" ตั้งแต่แจ้ง (createdAt) ถึงปิดคำร้อง (closedAt) — closedAt เก็บอยู่แล้วในฐานข้อมูล
@@ -147,7 +147,7 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
   function onDelete() {
     start(async () => {
       const r = await deleteRequest(request.id);
-      if (r.success) { toast.success("ลบแล้ว"); router.push("/repairs/requests"); }
+      if (r.success) { toast.success("ลบแล้ว"); router.push(streamBoardHref(request.streamCode)); }
       else toast.error(r.error ?? "ผิดพลาด");
     });
   }
@@ -159,7 +159,8 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <BackLink href="/repairs/requests" label="กลับ" className="w-fit" />
+        {/* กลับไปกระดานของ stream นั้น ไม่ใช่บอร์ด IT เสมอ (ดู streamBoardHref) */}
+        <BackLink href={streamBoardHref(request.streamCode)} label="กลับ" className="w-fit" />
         {/* ปุ่มลบย้ายขึ้นมาไว้แถบบนขวาให้เหมือนหน้าคำขอเบิก (procurement) — เดิมอยู่ล่างสุดของคอลัมน์ขวา
             หาไม่เจอเพราะต้องเลื่อนจอลงมาสุด */}
         <div className="flex items-center gap-2">
@@ -201,6 +202,11 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
           <Badge className={pm.className}>{prioLabel(request.priority)}</Badge>
           {request.overdue && <Badge className="border-destructive/30 bg-destructive/10 text-destructive">เกินกำหนดแก้ไข</Badge>}
           {request.responseOverdue && <Badge className="border-warm/30 bg-warm/10 text-warm">เกินกำหนดตอบรับ</Badge>}
+          {/* สัญญาณจากผู้แจ้งบนหน้าติดตามสาธารณะ — ไม่เปลี่ยนสถานะเอง (ดู docs/adr/0011)
+              ต้องเห็นตรงนี้ด้วย ไม่ใช่แค่บนกระดาน เพราะคนที่เปิดใบมาจัดการคือคนที่ต้องกดปิดจริง */}
+          {request.reporterConfirmedAt && (
+            <Badge variant="active">ผู้แจ้งยืนยันว่าใช้งานได้แล้ว · {formatDateTime(request.reporterConfirmedAt)}</Badge>
+          )}
         </div>
       </div>
 

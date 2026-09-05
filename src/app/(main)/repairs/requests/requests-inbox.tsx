@@ -15,7 +15,8 @@ import { RequestBoard } from "./request-board";
 import { RequestList } from "./request-list";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { KanbanColumnTabs, type KanbanColumn } from "@/components/kanban/kanban-board";
-import { COLUMNS, columnOf, isOpenish, triageSort, type ColumnKey, type EditableStatus, type Row, type Staff } from "./shared";
+import { makeTriageSort, type EditableStatus, type Row, type Staff } from "./shared";
+import { IT_REQUEST_WORKFLOW, RequestWorkflowProvider, type RequestWorkflow } from "./workflow";
 import { TicketLabelsProvider, type TicketLabels } from "./ticket-labels";
 import { useUrlState } from "./use-url-state";
 
@@ -27,22 +28,18 @@ const SEARCH_DEBOUNCE_MS = 300;
 
 type Patch = { id: number; status?: string; assignedToEmail?: string | null };
 
-/**
- * ตรงกับกฎ 3 กองของ KPI M2 (compute.ts) แบบประมาณ — ใช้ closedAt/dueDate ที่มีอยู่ในแถวอยู่แล้ว
- * ไม่ยิง query ซ้ำ ตัวเลขที่รายงานจริงยังคำนวณที่ compute.ts เท่านั้น อันนี้แค่ให้กรองดูตรงกันคร่าวๆ
- */
-function isKpiSlaBreachThisMonth(r: Row, nowMs: number): boolean {
-  const created = new Date(r.createdAt);
-  const now = new Date(nowMs);
-  if (created.getUTCFullYear() !== now.getUTCFullYear() || created.getUTCMonth() !== now.getUTCMonth()) return false;
-  const due = new Date(r.dueDate).getTime();
-  if (r.closedAt) return new Date(r.closedAt).getTime() > due;
-  return nowMs > due;
-}
-
-export function RequestsInbox({ requests, staff, serverNow, labels, currentEmail }: {
+export function RequestsInbox({ requests, staff, serverNow, labels, currentEmail, workflow = IT_REQUEST_WORKFLOW, historyHref }: {
   requests: Row[]; staff: Staff[]; serverNow: number; labels: TicketLabels; currentEmail: string | null;
+  /**
+   * ชุดขั้นตอนงานของกระดานนี้ (ดู workflow.tsx) — ไม่ส่ง = กระดานของทีม IT support
+   * /his และ /crm ส่ง PROGRAMMER_REQUEST_WORKFLOW เข้ามาแทน แล้วได้หน้าจอชุดเดียวกันทั้งหมด
+   */
+  workflow?: RequestWorkflow;
+  /** ลิงก์หน้าประวัติของบอร์ดนี้ — ไม่ส่ง = ใช้ค่าของ workflow (HIS/CRM ใช้ workflow ร่วมกันจึงต้องส่งเอง) */
+  historyHref?: string | null;
 }) {
+  const wf = workflow;
+  const history = historyHref === undefined ? wf.historyHref : historyHref;
   const router = useRouter();
   const { params, set: setUrl } = useUrlState();
   const [, startRow] = useTransition();
@@ -88,8 +85,8 @@ export function RequestsInbox({ requests, staff, serverNow, labels, currentEmail
   const urlView = params.get("view");
   const [viewPref, setViewPref] = useState<"board" | "list">("board");
   const view: "board" | "list" = urlView === "board" || urlView === "list" ? urlView : viewPref;
-  const [columnFilter, setColumnFilter] = useState<ColumnKey | null>(null);
-  const [mobileColumn, setMobileColumn] = useState<ColumnKey>("new");
+  const [columnFilter, setColumnFilter] = useState<string | null>(null);
+  const [mobileColumn, setMobileColumn] = useState<string>("new");
   const openDetail = (r: Row) => router.push(`/repairs/requests/${r.id}`);
 
   // การ์ด/แถวขยับทันทีที่กด ไม่ต้องรอ server — รับได้ทั้งใบเดียวและหลายใบพร้อมกัน
@@ -182,15 +179,17 @@ export function RequestsInbox({ requests, staff, serverNow, labels, currentEmail
       }
     });
   };
-  const onStatus = (r: Row, status: EditableStatus) =>
-    act({ id: r.id, status }, () => updateRequestStatus(r.id, status), "อัปเดตสถานะแล้ว");
+  const onStatus = (r: Row, status: string) =>
+    act({ id: r.id, status }, () => updateRequestStatus(r.id, status as EditableStatus), "อัปเดตสถานะแล้ว");
   // ลากการ์ดหย่อนลงคอลัมน์ → เปลี่ยนสถานะ (reuse onStatus/optimistic)
-  const onDropCard = (id: number, colKey: ColumnKey) => {
+  const onDropCard = (id: number, colKey: string) => {
     const row = live.find((r) => r.id === id);
-    if (!row || columnOf(row) === colKey) return; // ไม่พบ/คอลัมน์เดิม → ไม่ทำอะไร
-    if (row.status === "converted") { toast.error("คำร้องที่ส่งซ่อมอยู่ ต้องจัดการจากใบซ่อม — ระบบจะปิดคำร้องให้เองเมื่อได้เครื่องคืน"); return; }
-    // "ส่งซ่อมอยู่" ตั้งเองไม่ได้ ต้องเลือกอุปกรณ์เพื่อเปิดใบซ่อมก่อน
-    if (colKey === "converted") { router.push(`/repairs/requests/${id}`); toast.info("เปิดใบซ่อม: เลือกอุปกรณ์ในหน้ารายละเอียด"); return; }
+    if (!row || wf.columnOf(row) === colKey) return; // ไม่พบ/คอลัมน์เดิม → ไม่ทำอะไร
+    // สถานะที่ตั้งเองไม่ได้ (IT: "ส่งซ่อมอยู่") — ทั้งขาเข้าและขาออกต้องผ่านใบซ่อมเท่านั้น
+    if (wf.lockedStatus) {
+      if (row.status === wf.lockedStatus) { toast.error("คำร้องที่ส่งซ่อมอยู่ ต้องจัดการจากใบซ่อม — ระบบจะปิดคำร้องให้เองเมื่อได้เครื่องคืน"); return; }
+      if (colKey === wf.lockedStatus) { router.push(`/repairs/requests/${id}`); toast.info("เปิดใบซ่อม: เลือกอุปกรณ์ในหน้ารายละเอียด"); return; }
+    }
     onStatus(row, colKey);
   };
   const onAssign = (r: Row, email: string | null) =>
@@ -239,18 +238,18 @@ export function RequestsInbox({ requests, staff, serverNow, labels, currentEmail
     });
   };
 
-  const onBulkStatus = (ids: number[], status: EditableStatus) =>
-    actBulk(ids, { status }, () => bulkUpdateRequestStatus(ids, status), "อัปเดตสถานะ");
+  const onBulkStatus = (ids: number[], status: string) =>
+    actBulk(ids, { status }, () => bulkUpdateRequestStatus(ids, status as EditableStatus), "อัปเดตสถานะ");
   const onBulkAssign = (ids: number[], email: string | null) =>
     actBulk(ids, { assignedToEmail: email }, () => bulkAssignRequests(ids, email), email ? "มอบหมาย" : "ยกเลิกการมอบหมาย");
 
   // คิด overdue ใหม่จาก dueDate ที่ส่งมาแล้ว — ไม่ต้องยิง query เพิ่ม
   const live = useMemo(
     () => rows.map((r) => {
-      const od = isOpenish(r.status) && nowMs > new Date(r.dueDate).getTime();
+      const od = wf.isOpenish(r.status) && nowMs > new Date(r.dueDate).getTime();
       return od === r.overdue ? r : { ...r, overdue: od };
     }),
-    [rows, nowMs]
+    [rows, nowMs, wf]
   );
 
   // ผ่านช่องค้นหาอย่างเดียว — โหมดรายการใช้ชุดนี้ (มีแท็บกรองของตัวเอง)
@@ -301,25 +300,26 @@ export function RequestsInbox({ requests, staff, serverNow, labels, currentEmail
     () => scoped.filter((r) =>
       (!overdueOnly || r.overdue) &&
       (!unassignedOnly || !r.assignedToEmail) &&
-      (!kpiSlaBreachOnly || isKpiSlaBreachThisMonth(r, nowMs))
+      (!kpiSlaBreachOnly || wf.kpiFilter.breached(r, nowMs))
     ),
-    [scoped, overdueOnly, unassignedOnly, kpiSlaBreachOnly, nowMs]
+    [scoped, overdueOnly, unassignedOnly, kpiSlaBreachOnly, nowMs, wf]
   );
 
+  const triage = useMemo(() => makeTriageSort(wf.isOpenish), [wf]);
   const filtered = useMemo(() => {
-    const rows = columnFilter === null ? baseFiltered : baseFiltered.filter((r) => columnOf(r) === columnFilter);
-    return [...rows].sort(triageSort);
-  }, [baseFiltered, columnFilter]);
+    const rows = columnFilter === null ? baseFiltered : baseFiltered.filter((r) => wf.columnOf(r) === columnFilter);
+    return [...rows].sort(triage);
+  }, [baseFiltered, columnFilter, wf, triage]);
 
   const colCounts = useMemo(() => {
-    const c = Object.fromEntries(COLUMNS.map((x) => [x.key, 0])) as Record<ColumnKey, number>;
-    for (const r of baseFiltered) c[columnOf(r)]++;
+    const c = Object.fromEntries(wf.columns.map((x) => [x.key, 0])) as Record<string, number>;
+    for (const r of baseFiltered) c[wf.columnOf(r)]++;
     return c;
-  }, [baseFiltered]);
+  }, [baseFiltered, wf]);
   // นับจาก scoped ไม่ใช่ live — ตัวเลขบนชิปต้องตรงกับสิ่งที่จะได้จริงเมื่อกด (เดิมนับทั้งกระดานเสมอ
   // กรอง HIS ไว้แล้วชิป "เกินกำหนด (3)" ยังนับใบของ IT รวมอยู่ด้วย กดแล้วได้ 0 ใบ)
   const overdueCount = useMemo(() => scoped.filter((r) => r.overdue).length, [scoped]);
-  const kpiSlaBreachCount = useMemo(() => scoped.filter((r) => isKpiSlaBreachThisMonth(r, nowMs)).length, [scoped, nowMs]);
+  const kpiSlaBreachCount = useMemo(() => scoped.filter((r) => wf.kpiFilter.breached(r, nowMs)).length, [scoped, nowMs, wf]);
 
   // มีตัวกรองอะไรเปิดอยู่บ้าง — ใช้บอกเหตุผลใน empty state แทนที่จะขึ้นแค่ "ไม่มีรายการที่ตรงเงื่อนไข"
   // (กรองไว้แล้วคิวว่างเคยดูเหมือนกระดานพังทั้งใบ โดยเฉพาะตอนที่ตัวกรองถูกจำไว้ข้ามการเปิดหน้า)
@@ -329,8 +329,8 @@ export function RequestsInbox({ requests, staff, serverNow, labels, currentEmail
     search.trim() ? `ค้นหา "${search.trim()}"` : null,
     overdueOnly ? "เกินกำหนด" : null,
     unassignedOnly ? "ยังไม่มอบหมาย" : null,
-    kpiSlaBreachOnly ? "เกิน SLA เดือนนี้" : null,
-    columnFilter ? labels.status[columnFilter] ?? COLUMNS.find((c) => c.key === columnFilter)?.label ?? null : null,
+    kpiSlaBreachOnly ? wf.kpiFilter.label : null,
+    columnFilter ? labels.status[columnFilter] ?? wf.columns.find((c) => c.key === columnFilter)?.label ?? null : null,
   ].filter(Boolean) as string[];
   const clearAllFilters = () => {
     setSearch("");
@@ -347,9 +347,10 @@ export function RequestsInbox({ requests, staff, serverNow, labels, currentEmail
   };
 
   // คอลัมน์ที่ผูกกับสถานะใช้ป้ายที่ตั้งค่าได้; "repairing" เป็น pseudo-status ไม่มีใน labels → ใช้ default
-  const colLabel = (c: KanbanColumn<ColumnKey>) => labels.status[c.key] ?? c.label;
+  const colLabel = (c: KanbanColumn<string>) => labels.status[c.key] ?? c.label;
 
   return (
+    <RequestWorkflowProvider value={wf}>
     <TicketLabelsProvider value={labels}>
     <div className="space-y-3">
       {/* ---------- toolbar ---------- */}
@@ -364,12 +365,15 @@ export function RequestsInbox({ requests, staff, serverNow, labels, currentEmail
           </div>
 
           {/* หน้านี้โชว์เฉพาะคำร้องปิดแล้วในช่วง retentionDays ล่าสุด (ตั้งค่าที่ /settings/ticket-system) —
-              ลิงก์นี้พาไปดูคำร้องปิดแล้วทั้งหมดแบบไม่จำกัดช่วงเวลา (/repairs/requests/history) */}
-          <Link href="/repairs/requests/history" className="ml-auto flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl border border-border px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground sm:min-h-0">
-            <History className="h-3.5 w-3.5" /> ประวัติคำร้องปิดแล้วทั้งหมด
-          </Link>
+              ลิงก์นี้พาไปดูคำร้องปิดแล้วทั้งหมดแบบไม่จำกัดช่วงเวลา · กระดานที่ยังไม่มีหน้าประวัติของตัวเอง
+              (HIS/CRM) เว้นว่างไว้ ปุ่มสลับมุมมองเลื่อนไปชิดขวาแทนด้วย ml-auto ของตัวเอง */}
+          {history && (
+            <Link href={history} className="ml-auto flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl border border-border px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground sm:min-h-0">
+              <History className="h-3.5 w-3.5" /> ประวัติคำร้องปิดแล้วทั้งหมด
+            </Link>
+          )}
 
-          <div className="flex items-center gap-0.5 rounded-xl border border-border p-0.5" role="group" aria-label="รูปแบบการแสดงผล">
+          <div className={cn("flex items-center gap-0.5 rounded-xl border border-border p-0.5", !history && "ml-auto")} role="group" aria-label="รูปแบบการแสดงผล">
             {([["board", LayoutGrid, "บอร์ด"], ["list", List, "รายการ"]] as const).map(([v, Icon, label]) => (
               <button key={v} onClick={() => switchView(v)} aria-pressed={view === v}
                 className={cn("flex min-h-11 items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 sm:min-h-0",
@@ -402,7 +406,7 @@ export function RequestsInbox({ requests, staff, serverNow, labels, currentEmail
 
       {/* ---------- แท็บคอลัมน์ (เฉพาะจอเล็ก โหมดบอร์ด) ---------- */}
       {view === "board" && (
-        <KanbanColumnTabs columns={COLUMNS} value={mobileColumn} onChange={setMobileColumn} counts={colCounts} labelOf={colLabel} />
+        <KanbanColumnTabs columns={wf.columns} value={mobileColumn} onChange={setMobileColumn} counts={colCounts} labelOf={colLabel} />
       )}
 
       {/* ---------- เนื้อหา ---------- */}
@@ -445,6 +449,7 @@ export function RequestsInbox({ requests, staff, serverNow, labels, currentEmail
       />
     </div>
     </TicketLabelsProvider>
+    </RequestWorkflowProvider>
   );
 }
 

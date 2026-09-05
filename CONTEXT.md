@@ -220,6 +220,37 @@ they aren't left without equipment. Confirmed via `/grill-with-docs` review agai
 practice that this step doesn't exist yet — neither as a system feature nor as a real front-line
 procedure at SEMed today. No design decided yet; flagged for a future session if wanted.
 
+### Service desk (request intake)
+
+**Request Stream**:
+An intake channel with its own owner, workflow stages, SLA and KPI — not a category of problem. A
+Request always belongs to exactly one Stream, fixed at intake and never changed afterwards.
+_Avoid_: Ticket type, Category, Department (a Stream is who *answers*, not who *reported*).
+
+**Request**:
+What a reporter submits through a public form and tracks with a token — the record of "someone is
+waiting for an answer". Distinct from a **Repair Ticket**, which is work performed on a specific
+Asset: only an IT support Request ever becomes one, and Requests on programmer Streams never can.
+_Avoid_: Ticket (reserved for Repair Ticket), Case, Job.
+
+**Awaiting Confirmation** (รอทดสอบ/ยืนยัน):
+The stage where a programmer has delivered a fix and the *reporter* is the one who has to act next.
+It is not "almost closed" — it is a hand-off out of the team's hands, and the SLA clock stops there
+for the same reason it stops when a machine leaves the building for the repair shop.
+_Avoid_: Testing, Pending, Waiting (all read as "the team is still working on it").
+
+**Clock-stopped stage**:
+Any stage where the waiting is no longer attributable to the team that owns the Stream — `converted`
+for IT support (the machine is at the shop), `Awaiting Confirmation` for programmer Streams. A
+Request in such a stage is still open, but never counts as late.
+_Avoid_: Paused, On hold (`on_hold` is a retired status value and means something else).
+
+**Operational board vs Overview**:
+An **operational board** (one per Stream) is where work is claimed, moved and closed; each is scoped
+to a single Stream so that one team never sees another team's queue by default. The **Overview** is a
+read-only roll-up across every Stream for whoever needs the whole picture — it never changes anything.
+_Avoid_: Dashboard for the operational board.
+
 ### Access requests
 
 **ใบขอสิทธิ์ (Access Request — grant, FM-IT-01)**:

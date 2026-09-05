@@ -3,9 +3,10 @@
 import { Badge } from "@/components/ui/badge";
 import { Select } from "@/components/ui/select";
 import { cn, formatDate } from "@/lib/utils";
-import { Clock, Paperclip, MapPin, UserCircle2, ChevronRight, Wrench, PauseCircle } from "lucide-react";
+import { Clock, Paperclip, MapPin, UserCircle2, ChevronRight, Wrench, PauseCircle, ThumbsUp, MessageSquare } from "lucide-react";
 import { KanbanCard } from "@/components/kanban/kanban-board";
-import { EDITABLE_STATUSES, PRIORITY_META, REPAIR_STATUS, STATUS_META, fmtDue, isOpenish, type EditableStatus, type Row, type Staff } from "./shared";
+import { PRIORITY_META, REPAIR_STATUS, STATUS_META, fmtDue, type Row, type Staff } from "./shared";
+import { useRequestWorkflow } from "./workflow";
 import { useTicketLabels } from "./ticket-labels";
 import { StreamStrip, streamNumberTone } from "./stream-badge";
 
@@ -15,7 +16,7 @@ interface Props {
   nameOf: (email: string | null) => string | null;
   busy: boolean;
   onOpen: () => void;
-  onStatus: (status: EditableStatus) => void;
+  onStatus: (status: string) => void;
   onAssign: (email: string | null) => void;
   /** โหมดรายการ: แสดงรายละเอียดมากขึ้น เพราะมีพื้นที่กว้าง */
   wide?: boolean;
@@ -23,21 +24,23 @@ interface Props {
 
 export function RequestCard({ row: r, staff, nameOf, busy, onOpen, onStatus, onAssign, wide }: Props) {
   const { priority: prioLabels, status: statusLabels } = useTicketLabels();
+  const wf = useRequestWorkflow();
   const pm = PRIORITY_META[r.priority] ?? PRIORITY_META.medium;
   const sm = STATUS_META[r.status] ?? STATUS_META.new;
   const prioLabel = prioLabels[r.priority] ?? pm.short;
   const statusLabel = (k: string) => statusLabels[k] ?? STATUS_META[k]?.label ?? k;
   const attachments = r.attachments.filter(Boolean) as string[];
   const assignee = nameOf(r.assignedToEmail);
-  const open = isOpenish(r.status);
-  // ลากได้ทุกการ์ดยกเว้นที่แปลงเป็นใบซ่อมแล้ว (สอดคล้องกับ Select สถานะที่ถูก disable)
-  const canDrag = r.status !== "converted";
+  const open = wf.isOpenish(r.status);
+  // ลากได้ทุกการ์ดยกเว้นสถานะที่ตั้งเองไม่ได้ (IT: แปลงเป็นใบซ่อมแล้ว — สอดคล้องกับ Select ที่ถูก disable)
+  const locked = wf.lockedStatus !== null && r.status === wf.lockedStatus;
+  const canDrag = !locked;
 
   return (
     <KanbanCard
       dragId={canDrag ? r.id : undefined}
       accentBar={r.priority === "high" ? "bg-destructive" : r.priority === "medium" ? "bg-violet" : "bg-muted-foreground/60"}
-      topBanner={<StreamStrip code={r.streamCode} name={r.streamName} accent={r.streamAccent} />}
+      topBanner={wf.singleStream ? undefined : <StreamStrip code={r.streamCode} name={r.streamName} accent={r.streamAccent} />}
       busy={busy}
       overdue={r.overdue}
       dimmed={!open}
@@ -45,16 +48,16 @@ export function RequestCard({ row: r, staff, nameOf, busy, onOpen, onStatus, onA
       ariaLabel={`เปิดรายละเอียดคำร้อง ${r.requestNo}`}
       footer={<>
         <Select
-          value={r.status === "converted" ? "converted" : r.status}
+          value={r.status}
           // ปิด (closed) ด้วย เหมือน Select มอบหมายด้านล่าง — เคสที่ปิดแล้วต้องเปิดใหม่ผ่านหน้ารายละเอียด
           // (ปุ่ม "เปิดเคสใหม่" โดยเฉพาะ) ไม่ใช่เลือกสถานะจากการ์ดตรงๆ กันเลือกพลาดจากมุมมองรายการ/บอร์ด
-          disabled={busy || r.status === "converted" || r.status === "closed"}
-          onChange={(e) => onStatus(e.target.value as EditableStatus)}
+          disabled={busy || locked || r.status === "closed"}
+          onChange={(e) => onStatus(e.target.value)}
           aria-label={`สถานะคำร้อง ${r.requestNo}`}
           className="h-11 min-w-0 flex-1 text-xs sm:h-8"
         >
-          {EDITABLE_STATUSES.map((s) => <option key={s} value={s}>{statusLabel(s)}</option>)}
-          {r.status === "converted" && <option value="converted">{statusLabel("converted")}</option>}
+          {wf.editableStatuses.map((s) => <option key={s} value={s}>{statusLabel(s)}</option>)}
+          {locked && <option value={r.status}>{statusLabel(r.status)}</option>}
         </Select>
         <Select
           value={r.assignedToEmail ?? ""}
@@ -128,6 +131,18 @@ export function RequestCard({ row: r, staff, nameOf, busy, onOpen, onStatus, onA
           )
         )}
         {r.status === "closed" && !r.convertedTicket && <Badge variant="retired">{statusLabel("closed")}</Badge>}
+        {/* สัญญาณจากผู้แจ้งบนหน้าติดตามสาธารณะ — ไม่เปลี่ยนสถานะเอง เจ้าหน้าที่ยังต้องเป็นคนกดปิด/ตอบ
+            (ดู docs/adr/0011) ป้ายจึงต้องมองเห็นบนกระดาน ไม่งั้นไม่มีใครรู้ว่ามีคนรออยู่ */}
+        {open && r.reporterConfirmedAt && (
+          <span className="inline-flex items-center gap-1 rounded-md border border-primary/30 bg-primary/10 px-1.5 py-0.5 text-2xs font-medium text-primary">
+            <ThumbsUp className="h-3 w-3" />ผู้แจ้งยืนยันแล้ว
+          </span>
+        )}
+        {open && r.reporterRepliedAt && (
+          <span className="inline-flex items-center gap-1 rounded-md border border-warm/30 bg-warm/10 px-1.5 py-0.5 text-2xs font-medium text-warm">
+            <MessageSquare className="h-3 w-3" />ผู้แจ้งตอบกลับ
+          </span>
+        )}
         <span className={cn("inline-flex min-w-0 max-w-full items-center gap-1 text-2xs", assignee ? "text-foreground" : "text-muted-foreground")}>
           <UserCircle2 className="h-3 w-3 shrink-0" /><span className="min-w-0 truncate">{assignee ?? "ยังไม่มอบหมาย"}</span>
         </span>

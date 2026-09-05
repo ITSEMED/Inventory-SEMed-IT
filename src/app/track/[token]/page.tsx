@@ -47,6 +47,15 @@ export default async function TrackPage({
             description: true, location: true, problemTypes: true,
             reporterName: true, reporterSurname: true, reporterPhone: true,
             rating: true, ratingComment: true,
+            reporterConfirmedAt: true,
+            // ประเภทคำร้อง — หน้านี้ต้องรู้ว่าจะโชว์ขั้นตอนของงานซ่อมหรืองานซอฟต์แวร์ (ดู status-tracker)
+            stream: { select: { code: true } },
+            // เฉพาะข้อความที่ตั้งใจให้ผู้แจ้งเห็น (internal=false) — โน้ตภายในของเจ้าหน้าที่ห้ามหลุดมาที่นี่
+            comments: {
+              where: { internal: false },
+              orderBy: { createdAt: "asc" },
+              select: { id: true, body: true, createdAt: true, authorEmail: true },
+            },
             assignedToEmail: true, // ใช้หาชื่อผู้ดูแลด้านล่างเท่านั้น ไม่ส่งต่อให้ client
             department: { select: { name: true } },
             // type ต้องเลือกด้วย — ไม่ใช่ข้อมูลภายใน (แค่ "ซ่อมภายนอก/ภายใน/เคลม") แต่จำเป็นเพื่อไม่ให้
@@ -66,8 +75,33 @@ export default async function TrackPage({
     : null;
   const assignedToName = assignee ? ([assignee.firstName, assignee.lastName].filter(Boolean).join(" ").trim() || assignee.fullName || request!.assignedToEmail) : null;
 
-  // ตัด assignedToEmail ออกก่อนส่งให้ client component — ใช้หาชื่อผู้ดูแลข้างบนเสร็จแล้วเท่านั้น
-  const requestView = request ? (({ assignedToEmail: _assignedToEmail, ...rest }) => rest)(request) : null;
+  // ประกอบ object ที่ส่งลง client แบบระบุฟิลด์ทีละตัว (ไม่ใช่ ...rest) — หน้านี้เป็นหน้าสาธารณะ
+  // สิ่งที่หลุดลง RSC payload คือสิ่งที่ใครก็ตามที่ถือลิงก์อ่านได้ · assignedToEmail/authorEmail ของ
+  // เจ้าหน้าที่จึงห้ามส่งต่อ (ใช้หาชื่อผู้ดูแลข้างบนเสร็จแล้ว) และคอมเมนต์แปลงเป็นธง fromReporter แทน
+  const requestView = request
+    ? {
+      requestNo: request.requestNo,
+      trackToken: request.trackToken,
+      status: request.status,
+      createdAt: request.createdAt,
+      updatedAt: request.updatedAt,
+      description: request.description,
+      location: request.location,
+      problemTypes: request.problemTypes,
+      reporterName: request.reporterName,
+      reporterSurname: request.reporterSurname,
+      reporterPhone: request.reporterPhone,
+      rating: request.rating,
+      ratingComment: request.ratingComment,
+      reporterConfirmedAt: request.reporterConfirmedAt,
+      streamCode: request.stream.code,
+      department: request.department,
+      convertedTicket: request.convertedTicket,
+    }
+    : null;
+  const publicComments = (request?.comments ?? []).map((c) => ({
+    id: c.id, body: c.body, createdAt: c.createdAt, fromReporter: c.authorEmail == null,
+  }));
 
   return (
     <PublicShell width="2xl">
@@ -92,7 +126,7 @@ export default async function TrackPage({
         <div className="pointer-events-none absolute top-0 left-0 h-px w-1/2 bg-gradient-to-r from-transparent via-primary to-transparent animate-beam-x" />
 
         {requestView ? (
-          <StatusTracker request={requestView} assignedToName={assignedToName} waitingPartsLabel={ticketCfg.statusLabels.waiting_parts} />
+          <StatusTracker request={requestView} assignedToName={assignedToName} waitingPartsLabel={ticketCfg.statusLabels.waiting_parts} comments={publicComments} />
         ) : (
           <div className="flex flex-col items-center gap-4 py-10 text-center">
             <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-destructive/25 bg-destructive/10">

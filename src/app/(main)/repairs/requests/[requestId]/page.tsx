@@ -27,7 +27,7 @@ export default async function RequestDetailPage({ params }: { params: Promise<{ 
         department: { select: { name: true } },
         convertedTicket: { select: { ticketNo: true, status: true } },
         comments: { orderBy: { createdAt: "asc" } },
-        stream: { select: { code: true, name: true, accent: true } },
+        stream: { select: { code: true, name: true, accent: true, slaResolveMinutes: true, slaRespondMinutes: true, slaDefaultMinutes: true } },
       },
     }),
     prisma.appUser.findMany({ where: { isActive: true }, orderBy: { fullName: "asc" }, select: { email: true, fullName: true, team: true, level: true } }),

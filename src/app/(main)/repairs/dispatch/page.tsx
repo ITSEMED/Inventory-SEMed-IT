@@ -20,7 +20,7 @@ export default async function DispatchBoardPage() {
       // เฉพาะงาน IT support — กระดานนี้จ่ายงานให้ "ช่าง IT" คำร้อง HIS/CRM มีเจ้าของตายตัวคนเดียว
       // ต่อระบบอยู่แล้ว (RequestStream.defaultAssigneeEmail) ไม่ต้องจ่ายงาน และมีบอร์ดของตัวเองที่ /his, /crm
       where: { deletedAt: null, streamId: IT_SUPPORT_STREAM_ID, status: { in: ["new", "reviewing", "waiting_parts"] } },
-      include: { department: { select: { name: true } }, convertedTicket: { select: { ticketNo: true, status: true } }, stream: { select: { code: true, name: true, accent: true } } },
+      include: { department: { select: { name: true } }, convertedTicket: { select: { ticketNo: true, status: true } }, stream: { select: { code: true, name: true, accent: true, slaResolveMinutes: true, slaRespondMinutes: true, slaDefaultMinutes: true } }, comments: { where: { authorEmail: null }, orderBy: { createdAt: "desc" }, take: 1, select: { createdAt: true, authorEmail: true } } },
       orderBy: { createdAt: "desc" },
     }),
     prisma.appUser.findMany({ where: { isActive: true }, orderBy: { fullName: "asc" }, select: { email: true, fullName: true, team: true, level: true } }),

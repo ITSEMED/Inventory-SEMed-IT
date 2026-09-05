@@ -1,53 +1,371 @@
 import Link from "next/link";
-import { ChevronRight, Inbox, Clock, UserPlus } from "lucide-react";
+import {
+  AlarmClock, ArrowRight, Building2, CalendarDays, CheckCircle2, ChevronRight, Gauge, Inbox,
+  Layers, Sparkles, Timer, TrendingUp, UserPlus, Users,
+} from "lucide-react";
 import { PageShell } from "@/components/layout/page-shell";
-import { Card } from "@/components/ui/card";
-import { loadServiceDeskOverview } from "@/lib/service-desk-overview";
+import { SectionCard } from "@/components/ui/section-card";
+import { EmptyState } from "@/components/ui/empty-state";
+import { StatTile, STAT_TILE_ACCENTS } from "@/components/ui/stat-tile";
+import { Badge } from "@/components/ui/badge";
+import { cn } from "@/lib/utils";
+import { fmtBusinessMinutes } from "@/lib/business-minutes-format";
+import { ACCENT, PRIORITY_META } from "@/app/(main)/repairs/requests/shared";
+import {
+  loadServiceDeskOverview,
+  type DepartmentLoad, type IntakePoint, type SlaTrendPoint,
+  type StreamStat, type UrgentRow, type WorkloadRow,
+} from "@/lib/service-desk-overview";
 
 export const dynamic = "force-dynamic";
 
 /**
- * มุมมองรวมสำหรับ IT/ผู้จัดการ — สรุปนับของทั้ง 3 stream (IT ทั่วไป/HIS/CRM) ไว้ที่เดียว
- * (ตกลงกับผู้ใช้ 2569-09-05 ตอนแยก /his, /crm ออกจาก /repairs/requests เต็มรูปแบบ — คิวใครคิวมัน
- * แต่ต้องมีจุดมองภาพรวมทั้งหมดพร้อมกันได้ด้วย) **หน้านี้อ่านอย่างเดียว ไม่ใช่กระดานปฏิบัติการ**
- * กดเข้าไปทำงานจริงต้องไปที่บอร์ดของ stream นั้นโดยตรง (ลิงก์ในแต่ละการ์ด)
+ * แดชบอร์ดรวมงานบริการทั้ง 3 ประเภท (IT support / HIS / CRM) — **อ่านอย่างเดียว ไม่ใช่กระดาน
+ * ปฏิบัติการ** (ตกลงกับผู้ใช้ 2569-09-05 ตอนแยก /his, /crm ออกจาก /repairs/requests: คิวใครคิวมัน
+ * แต่หัวหน้าทีมต้องมีจุดที่มองเห็นทั้งหมดพร้อมกันได้) ทุกตัวเลขบนหน้านี้กดลงไปถึงงานจริงได้เสมอ
+ *
+ * ลำดับการอ่านที่ตั้งใจไว้: "ตอนนี้หนักแค่ไหน" (แถวสถิติ) → "หนักที่ทีมไหน" (การ์ดต่อประเภท) →
+ * "ต้องหยิบใบไหนก่อน / งานไหลเข้าเท่าไร" → "ทำได้ตามเกณฑ์ไหม ใครรับไหว แผนกไหนแจ้งเยอะ"
+ *
+ * ไม่ใช้ Recharts เลยโดยตั้งใจ — กราฟบนหน้านี้เป็นแท่งเดียว/สัดส่วนเดียว วาดด้วย CSS ได้ตรง ๆ
+ * ไม่ต้องแลกด้วย client bundle + ปัญหาโหมดพิมพ์ที่เคยเจอกับกราฟในแท็บที่ซ่อนอยู่
  */
 export default async function ServiceDeskOverviewPage() {
-  const stats = await loadServiceDeskOverview();
+  const { streams, totals, urgent, workload, intake, intakeMax, slaTrend, speed, topDepartments } =
+    await loadServiceDeskOverview();
+  const intakeTotal = intake.reduce((s, d) => s + d.total, 0);
 
   return (
-    <PageShell title="ภาพรวมงานบริการ" subtitle="สรุปคำร้องที่ยังไม่จบทั้ง 3 ประเภท — กดเข้าไปทำงานจริงที่บอร์ดของแต่ละประเภท">
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {stats.map((s) => (
-          <Link key={s.code} href={s.href}
-            className="surface surface-interactive group relative flex flex-col gap-4 p-5 transition-colors hover:border-primary/40">
-            <div className="flex items-center justify-between">
-              <h2 className="font-manrope text-base font-semibold text-foreground">{s.name}</h2>
-              <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
-            </div>
-            <div className="grid grid-cols-3 gap-2">
-              <Stat icon={Inbox} label="ยังไม่จบ" value={s.open} tone="text-foreground" />
-              <Stat icon={Clock} label="เกินกำหนด" value={s.overdue} tone={s.overdue > 0 ? "text-destructive" : "text-foreground"} />
-              <Stat icon={UserPlus} label="ยังไม่มอบหมาย" value={s.unassigned} tone={s.unassigned > 0 ? "text-warm" : "text-foreground"} />
-            </div>
-          </Link>
-        ))}
-        {stats.length === 0 && (
-          <Card className="p-8 text-center text-sm text-muted-foreground sm:col-span-2 lg:col-span-3">
-            ไม่มีประเภทคำร้องที่เปิดใช้งานอยู่
-          </Card>
+    <PageShell
+      title="ภาพรวมงานบริการ"
+      subtitle="สรุปคำร้องที่ยังไม่จบทั้ง 3 ประเภท — กดตัวเลขหรือใบงานเพื่อไปทำงานจริงที่บอร์ดของประเภทนั้น"
+    >
+      <div className="space-y-4">
+        {/* ---------- 1. ตอนนี้หนักแค่ไหน ---------- */}
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <StatTile label="งานค้างทั้งหมด" value={`${totals.open}`} sub={`แจ้งเข้ามาวันนี้ ${totals.newToday} ใบ`} icon={Inbox} accent={STAT_TILE_ACCENTS.primary} />
+          <StatTile label="เกินกำหนด SLA" value={`${totals.overdue}`} sub={totals.overdue > 0 ? "ต้องจัดการก่อนงานอื่น" : "ไม่มีใบที่เลยกำหนด"} icon={AlarmClock} accent={totals.overdue > 0 ? STAT_TILE_ACCENTS.red : STAT_TILE_ACCENTS.emerald} />
+          <StatTile label="ยังไม่มอบหมาย" value={`${totals.unassigned}`} sub={totals.unassigned > 0 ? "ยังไม่มีเจ้าของงาน" : "มีเจ้าของครบทุกใบ"} icon={UserPlus} accent={totals.unassigned > 0 ? STAT_TILE_ACCENTS.amber : STAT_TILE_ACCENTS.emerald} />
+          <StatTile label="ปิดงาน 7 วันล่าสุด" value={`${totals.closed7d}`} sub={`รับเข้ามา ${intakeTotal} ใบใน 14 วัน`} icon={CheckCircle2} accent={STAT_TILE_ACCENTS.violet} />
+        </div>
+
+        {/* ---------- 2. หนักที่ทีมไหน ---------- */}
+        {streams.length === 0 ? (
+          <EmptyState
+            icon={<Layers className="h-6 w-6" />}
+            title="ยังไม่มีประเภทคำร้องที่เปิดใช้งาน"
+            description="เปิดใช้งานประเภทคำร้องได้ที่ ตั้งค่า → ประเภทคำร้อง"
+            action={<Link href="/settings/request-streams" className="text-xs font-medium text-primary hover:underline">ไปที่หน้าตั้งค่า</Link>}
+          />
+        ) : (
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+            {streams.map((s) => <StreamCard key={s.code} stat={s} />)}
+          </div>
         )}
+
+        {/* ---------- 3. ต้องหยิบใบไหนก่อน + งานไหลเข้าเท่าไร ---------- */}
+        <div className="grid grid-cols-1 gap-3 xl:grid-cols-3">
+          <SectionCard
+            className="xl:col-span-2"
+            title="ต้องหยิบก่อน"
+            icon={<Sparkles className="h-4 w-4 text-warm" />}
+            actions={<span className="text-2xs text-muted-foreground">เกินกำหนด → ด่วนสูง → ค้างนานสุด</span>}
+            contentClassName="space-y-1.5"
+          >
+            {urgent.length === 0 ? (
+              <EmptyState icon={<CheckCircle2 className="h-6 w-6 text-primary" />} title="ไม่มีงานค้างเลย" description="ทุกคำร้องถูกปิดหรือส่งต่อไปแล้ว" className="py-8" />
+            ) : (
+              urgent.map((r) => <UrgentItem key={r.id} row={r} />)
+            )}
+          </SectionCard>
+
+          <div className="space-y-3">
+            <SectionCard title="งานที่แจ้งเข้ามา 14 วันล่าสุด" icon={<TrendingUp className="h-4 w-4 text-primary" />}>
+              <IntakeChart intake={intake} max={intakeMax} total={intakeTotal} />
+            </SectionCard>
+
+            <SectionCard
+              title="ความเร็วในการทำงาน"
+              icon={<Timer className="h-4 w-4 text-warm" />}
+              actions={<span className="text-2xs text-muted-foreground">30 วันล่าสุด</span>}
+              contentClassName="grid grid-cols-2 gap-3"
+            >
+              <SpeedCell label="ตอบรับเฉลี่ย" value={speed.respondMinutes} prev={speed.prevRespondMinutes} sample={speed.respondSample} />
+              <SpeedCell label="ปิดงานเฉลี่ย" value={speed.resolveMinutes} prev={speed.prevResolveMinutes} sample={speed.resolveSample} />
+            </SectionCard>
+          </div>
+        </div>
+
+        {/* ---------- 4. ทำได้ตามเกณฑ์ไหม / ใครรับไหว / แผนกไหนแจ้งเยอะ ---------- */}
+        <div className="grid grid-cols-1 gap-3 xl:grid-cols-3">
+          <SectionCard
+            className="xl:col-span-2"
+            title="ทันตามกำหนด SLA รายเดือน"
+            icon={<Gauge className="h-4 w-4 text-primary" />}
+            actions={<span className="text-2xs text-muted-foreground">นับจากใบที่ปิดในเดือนนั้น · 6 เดือนล่าสุด</span>}
+          >
+            <SlaTrend points={slaTrend} />
+          </SectionCard>
+
+          <div className="space-y-3">
+            <SectionCard
+              title="ภาระงานที่ถืออยู่"
+              icon={<Users className="h-4 w-4 text-violet" />}
+              actions={<span className="text-2xs text-muted-foreground">เฉพาะงานที่ยังไม่จบ</span>}
+              contentClassName="space-y-2.5"
+            >
+              {workload.length === 0 ? (
+                <p className="py-2 text-xs text-muted-foreground">ยังไม่มีใบไหนถูกมอบหมาย</p>
+              ) : (
+                workload.map((w) => <WorkloadBar key={w.email} row={w} max={Math.max(...workload.map((x) => x.open))} />)
+              )}
+            </SectionCard>
+
+            <SectionCard
+              title="แผนกที่แจ้งมากที่สุด"
+              icon={<Building2 className="h-4 w-4 text-primary" />}
+              actions={<span className="text-2xs text-muted-foreground">30 วันล่าสุด</span>}
+              contentClassName="space-y-2.5"
+            >
+              {topDepartments.length === 0 ? (
+                <p className="py-2 text-xs text-muted-foreground">ยังไม่มีคำร้องในช่วง 30 วันล่าสุด</p>
+              ) : (
+                topDepartments.map((d) => <DepartmentBar key={d.name} row={d} max={topDepartments[0].count} />)
+              )}
+            </SectionCard>
+          </div>
+        </div>
       </div>
     </PageShell>
   );
 }
 
-function Stat({ icon: Icon, label, value, tone }: { icon: React.ComponentType<{ className?: string }>; label: string; value: number; tone: string }) {
+/* ------------------------------------------------------------------ */
+
+/** อายุงานแบบสั้น — เกิน 48 ชม. อ่านเป็นวันง่ายกว่า */
+function fmtAge(hours: number): string {
+  if (hours < 1) return "< 1 ชม.";
+  if (hours < 48) return `${Math.floor(hours)} ชม.`;
+  return `${Math.floor(hours / 24)} วัน`;
+}
+
+/**
+ * การ์ดสรุปต่อประเภทคำร้อง — กดทั้งใบเพื่อไปบอร์ดจริง
+ * แถบสัดส่วนบอก "งานค้างกองอยู่ขั้นไหน" ซึ่งเป็นคำถามที่ตัวเลขรวมตัวเดียวตอบไม่ได้
+ * (ค้าง 12 ใบที่ยังไม่มีใครแตะ ต่างจากค้าง 12 ใบที่ส่งซ่อมไปแล้วโดยสิ้นเชิง)
+ */
+function StreamCard({ stat: s }: { stat: StreamStat }) {
   return (
-    <div className="flex flex-col items-center gap-1 rounded-xl border border-border bg-background/40 py-3">
-      <Icon className={`h-3.5 w-3.5 ${tone}`} />
-      <span className={`font-manrope text-lg font-bold tabular-nums ${tone}`}>{value}</span>
-      <span className="text-2xs text-muted-foreground">{label}</span>
+    <Link
+      href={s.href}
+      aria-label={`เปิดบอร์ด${s.name} (ค้าง ${s.open} ใบ)`}
+      className="surface surface-interactive group relative flex flex-col gap-3.5 p-5 transition-colors hover:border-primary/40"
+    >
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <h2 className="truncate font-manrope text-base font-semibold text-foreground">{s.name}</h2>
+          <p className="mt-0.5 text-2xs text-muted-foreground">
+            แจ้งเข้าวันนี้ {s.newToday} · ปิดไป 7 วัน {s.closed7d}
+          </p>
+        </div>
+        <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-primary" />
+      </div>
+
+      <div className="flex items-end gap-2">
+        <span className="font-manrope text-3xl font-bold leading-none tabular-nums text-foreground">{s.open}</span>
+        <span className="pb-0.5 text-xs text-muted-foreground">ใบที่ยังไม่จบ</span>
+      </div>
+
+      {/* แถบสัดส่วนขั้นของงาน — สีอย่างเดียวไม่พอ จึงมีป้ายชื่อ+ตัวเลขกำกับใต้แถบเสมอ */}
+      {s.open > 0 ? (
+        <div className="space-y-2">
+          <div className="flex h-2 w-full overflow-hidden rounded-full bg-muted" role="img"
+            aria-label={s.byStatus.map((x) => `${x.label} ${x.count}`).join(", ")}>
+            {s.byStatus.map((x) => (
+              <span key={x.key} className={cn("h-full", (ACCENT[x.accent] ?? ACCENT.neutral).bar)} style={{ width: `${(x.count / s.open) * 100}%` }} />
+            ))}
+          </div>
+          <div className="flex flex-wrap gap-x-3 gap-y-1">
+            {s.byStatus.map((x) => (
+              <span key={x.key} className="flex min-w-0 items-center gap-1 text-2xs text-muted-foreground">
+                <span aria-hidden className={cn("h-1.5 w-1.5 shrink-0 rounded-full", (ACCENT[x.accent] ?? ACCENT.neutral).dot)} />
+                <span className="truncate">{x.label}</span>
+                <span className="font-semibold tabular-nums text-foreground">{x.count}</span>
+              </span>
+            ))}
+          </div>
+        </div>
+      ) : (
+        <p className="rounded-xl border border-dashed border-border px-3 py-2.5 text-2xs text-muted-foreground">คิวว่าง — ไม่มีงานค้างในประเภทนี้</p>
+      )}
+
+      <div className="mt-auto grid grid-cols-3 gap-2 border-t border-border pt-3">
+        <MiniStat label="เกินกำหนด" value={`${s.overdue}`} tone={s.overdue > 0 ? "text-destructive" : "text-muted-foreground"} />
+        <MiniStat label="ยังไม่มอบหมาย" value={`${s.unassigned}`} tone={s.unassigned > 0 ? "text-warm" : "text-muted-foreground"} />
+        <MiniStat label="ค้างนานสุด" value={s.oldestOpenHours === null ? "—" : fmtAge(s.oldestOpenHours)} tone="text-foreground" />
+      </div>
+    </Link>
+  );
+}
+
+function MiniStat({ label, value, tone }: { label: string; value: string; tone: string }) {
+  return (
+    <div className="min-w-0">
+      <p className="truncate text-2xs text-muted-foreground">{label}</p>
+      <p className={cn("truncate font-manrope text-sm font-bold tabular-nums", tone)}>{value}</p>
+    </div>
+  );
+}
+
+/** หนึ่งใบในคิว "ต้องหยิบก่อน" — กดแล้วไปหน้ารายละเอียดคำร้องใบนั้นตรง ๆ */
+function UrgentItem({ row: r }: { row: UrgentRow }) {
+  const pm = PRIORITY_META[r.priority] ?? PRIORITY_META.medium;
+  const accent = ACCENT[r.streamAccent] ?? ACCENT.neutral;
+  return (
+    <Link
+      href={`/repairs/requests/${r.id}`}
+      className="group/item flex items-center gap-3 rounded-xl border border-transparent px-2.5 py-2.5 transition-colors hover:border-border hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+    >
+      <span aria-hidden className={cn("h-8 w-1 shrink-0 rounded-full", r.overdue ? "bg-destructive" : accent.bar)} />
+      <div className="min-w-0 flex-1">
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+          <span className="font-mono text-2xs text-foreground" translate="no">{r.requestNo}</span>
+          <Badge className={cn("shrink-0", pm.className)}>{pm.short}</Badge>
+          {r.overdue && (
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-destructive/30 bg-destructive/10 px-1.5 py-0.5 text-2xs font-medium text-destructive">
+              <AlarmClock className="h-3 w-3" />เกินกำหนด
+            </span>
+          )}
+        </div>
+        <p className="mt-0.5 truncate text-xs text-foreground">{r.description || "—"}</p>
+        <p className="mt-0.5 truncate text-2xs text-muted-foreground">
+          {r.streamName} · {r.reporterName}
+          {r.departmentName ? ` · ${r.departmentName}` : ""} · {r.statusLabel} · ค้าง {fmtAge(r.ageHours)}
+          {r.assigneeName ? ` · ${r.assigneeName}` : " · ยังไม่มอบหมาย"}
+        </p>
+      </div>
+      <ArrowRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform group-hover/item:translate-x-0.5 group-hover/item:text-primary" />
+    </Link>
+  );
+}
+
+/**
+ * กราฟแท่งงานเข้ารายวัน — CSS ล้วน ไม่มี Recharts
+ * ป้ายวันที่โชว์แค่หัว-ท้าย (14 ป้ายในคอลัมน์แคบอ่านไม่ออก) แต่ทุกแท่งมี title/aria-label เต็ม
+ */
+function IntakeChart({ intake, max, total }: { intake: IntakePoint[]; max: number; total: number }) {
+  const avg = total / Math.max(1, intake.length);
+  return (
+    <div className="space-y-2.5">
+      <div className="flex items-baseline gap-2">
+        <span className="font-manrope text-2xl font-bold leading-none tabular-nums text-foreground">{total}</span>
+        <span className="text-2xs text-muted-foreground">ใบ · เฉลี่ย {avg.toFixed(1)} ใบ/วัน</span>
+      </div>
+      <div className="flex h-24 items-end gap-1" role="img" aria-label={`งานที่แจ้งเข้ามารายวัน ${intake.length} วันล่าสุด`}>
+        {intake.map((d) => (
+          <div key={d.day} className="flex h-full min-w-0 flex-1 flex-col justify-end"
+            title={`${d.label}: ${d.total} ใบ`} aria-label={`${d.label} ${d.total} ใบ`}>
+            <span
+              className={cn("w-full rounded-t-sm", d.total > 0 ? "bg-primary/70" : "bg-muted")}
+              style={{ height: d.total > 0 ? `${Math.max(6, (d.total / max) * 100)}%` : "2px" }}
+            />
+          </div>
+        ))}
+      </div>
+      <div className="flex items-center justify-between text-2xs text-muted-foreground">
+        <span className="flex items-center gap-1"><CalendarDays className="h-3 w-3" />{intake[0]?.label}</span>
+        <span>{intake[intake.length - 1]?.label}</span>
+      </div>
+    </div>
+  );
+}
+
+/** เวลาเฉลี่ยหนึ่งค่า + ทิศทางเทียบกับ 30 วันก่อนหน้า — เร็วขึ้น (ตัวเลขลดลง) = ดี */
+function SpeedCell({ label, value, prev, sample }: { label: string; value: number | null; prev: number | null; sample: number }) {
+  const delta = value !== null && prev !== null && prev > 0 ? ((value - prev) / prev) * 100 : null;
+  return (
+    <div className="min-w-0 rounded-xl border border-border bg-background/40 p-3">
+      <p className="truncate text-2xs text-muted-foreground">{label}</p>
+      <p className="mt-1 truncate font-manrope text-lg font-bold leading-none tabular-nums text-foreground">
+        {value === null ? "—" : fmtBusinessMinutes(value)}
+      </p>
+      <p className="mt-1.5 text-2xs text-muted-foreground">
+        {sample === 0 ? "ไม่มีข้อมูลในช่วงนี้" : delta === null ? `จาก ${sample} ใบ` : (
+          <span className={cn(Math.abs(delta) < 1 ? "text-muted-foreground" : delta < 0 ? "text-primary" : "text-destructive")}>
+            {Math.abs(delta) < 1 ? "เท่าเดิม" : delta < 0 ? `เร็วขึ้น ${Math.abs(Math.round(delta))}%` : `ช้าลง ${Math.round(delta)}%`}
+            <span className="text-muted-foreground"> · จาก {sample} ใบ</span>
+          </span>
+        )}
+      </p>
+    </div>
+  );
+}
+
+/**
+ * แนวโน้ม % ทันกำหนดรายเดือน — แท่งแนวตั้ง CSS ล้วน
+ * เดือนที่ไม่มีใบปิดเลยต้องขึ้น "—" ไม่ใช่ 0% (คนละเรื่องกัน: ไม่มีข้อมูล vs ทำไม่ทันทุกใบ)
+ */
+function SlaTrend({ points }: { points: SlaTrendPoint[] }) {
+  const latest = [...points].reverse().find((p) => p.pct !== null);
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-baseline gap-2">
+        <span className="font-manrope text-2xl font-bold leading-none tabular-nums text-foreground">
+          {latest?.pct != null ? `${latest.pct}%` : "—"}
+        </span>
+        <span className="text-2xs text-muted-foreground">
+          {latest ? `${latest.label} · ปิดทันกำหนด ${latest.onTime} จาก ${latest.closed} ใบ` : "ยังไม่มีใบที่ปิดในช่วงนี้"}
+        </span>
+      </div>
+      <div className="flex h-28 items-end gap-2">
+        {points.map((p) => (
+          <div key={p.month} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1"
+            title={p.pct === null ? `${p.label}: ไม่มีใบที่ปิด` : `${p.label}: ทันกำหนด ${p.onTime}/${p.closed} ใบ (${p.pct}%)`}>
+            <span className="text-2xs tabular-nums text-muted-foreground">{p.pct === null ? "—" : `${p.pct}%`}</span>
+            <span
+              aria-hidden
+              className={cn("w-full rounded-t-md", p.pct === null ? "bg-muted" : p.pct >= 90 ? "bg-primary/70" : p.pct >= 70 ? "bg-warm/70" : "bg-destructive/70")}
+              style={{ height: p.pct === null ? "3px" : `${Math.max(4, p.pct)}%` }}
+            />
+            <span className="w-full truncate text-center text-2xs text-muted-foreground">{p.label}</span>
+          </div>
+        ))}
+      </div>
+      <p className="text-2xs text-muted-foreground">เกณฑ์อ่านเร็ว: เขียว ≥ 90% · เหลือง 70–89% · แดงต่ำกว่า 70%</p>
+    </div>
+  );
+}
+
+/** ภาระงานรายคน — แท่งบอกสัดส่วนเทียบกับคนที่ถืองานมากที่สุด */
+function WorkloadBar({ row: w, max }: { row: WorkloadRow; max: number }) {
+  return (
+    <div className="min-w-0">
+      <div className="flex min-w-0 items-baseline justify-between gap-2">
+        <span className="min-w-0 truncate text-xs text-foreground">{w.name}</span>
+        <span className="shrink-0 text-2xs tabular-nums text-muted-foreground">
+          {w.overdue > 0 && <span className="font-semibold text-destructive">เกินกำหนด {w.overdue} · </span>}
+          {w.open} ใบ
+        </span>
+      </div>
+      <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-muted">
+        <span className={cn("block h-full rounded-full", w.overdue > 0 ? "bg-destructive/70" : "bg-primary/70")}
+          style={{ width: `${(w.open / Math.max(1, max)) * 100}%` }} />
+      </div>
+    </div>
+  );
+}
+
+/** แผนกที่แจ้งเข้ามามากที่สุด — แท่งเทียบกับแผนกอันดับหนึ่ง */
+function DepartmentBar({ row: d, max }: { row: DepartmentLoad; max: number }) {
+  return (
+    <div className="min-w-0">
+      <div className="flex min-w-0 items-baseline justify-between gap-2">
+        <span className="min-w-0 truncate text-xs text-foreground">{d.name}</span>
+        <span className="shrink-0 text-2xs tabular-nums text-muted-foreground">{d.count} ใบ</span>
+      </div>
+      <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-muted">
+        <span className="block h-full rounded-full bg-violet/70" style={{ width: `${(d.count / Math.max(1, max)) * 100}%` }} />
+      </div>
     </div>
   );
 }

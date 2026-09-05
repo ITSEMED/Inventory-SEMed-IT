@@ -4,6 +4,7 @@ import { DocumentPreview } from "@/components/assets/document-preview";
 import { buildDocNo } from "@/lib/export/pdf-letterhead";
 import { formatDate, formatDateTime } from "@/lib/utils";
 import { PRIORITY_META, STATUS_META } from "../../shared";
+import { isProgrammerStream } from "@/lib/programmer-workflow";
 import type { FormSpec, FormField } from "@/lib/export/form-document";
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "";
@@ -22,11 +23,17 @@ export default async function RequestReceiptPrintPage({ params }: { params: Prom
 
   const request = await prisma.repairRequest.findUnique({
     where: { id },
-    include: { department: { select: { name: true } } },
+    include: { department: { select: { name: true } }, stream: { select: { code: true, name: true } } },
   });
   if (!request || request.deletedAt) notFound();
 
   const docNo = buildDocNo("REQ", request.createdAt);
+  // หัวกระดาษต้องบอกว่าเป็นใบของระบบไหน — เดิม hardcode "ใบรับแจ้งปัญหา IT" ทุก stream ทำให้ใบของ
+  // HIS/CRM พิมพ์ออกมาแล้วอ้างฝ่ายผิด (ผู้แจ้งเอาไปยื่นให้โปรแกรมเมอร์ แต่กระดาษเขียนว่าฝ่าย IT)
+  const programmerStream = isProgrammerStream(request.stream.code);
+  const docTitle = programmerStream ? `ใบรับแจ้งปัญหา${request.stream.name.replace(/^แจ้งปัญหา/, "")}` : "ใบรับแจ้งปัญหา IT";
+  const receiverRole = programmerStream ? "ผู้รับแจ้ง (ผู้ดูแลระบบ)" : "ผู้รับแจ้ง (IT)";
+  const ownerLine = programmerStream ? request.stream.name : "ฝ่าย IT";
   const trackUrl = SITE_URL && request.trackToken ? `${SITE_URL}/track/${request.trackToken}` : null;
   const reporterName = [request.reporterName, request.reporterSurname].filter(Boolean).join(" ");
   const extras = request.extraData && typeof request.extraData === "object"
@@ -43,9 +50,14 @@ export default async function RequestReceiptPrintPage({ params }: { params: Prom
     { label: "ผู้แจ้ง", value: reporterName },
     { label: "เบอร์ติดต่อ", value: request.reporterPhone ?? "-" },
     { label: "แผนก", value: request.department?.name ?? "-" },
-    { label: "สถานที่เกิดเหตุ", value: request.location },
+    // HIS/CRM ไม่เก็บสถานที่/ประเภทปัญหาตั้งแต่ในฟอร์มแล้ว (TicketField.streamCode) — ไม่ต้องพิมพ์ช่องว่าง
+    ...(programmerStream ? [] : [
+      { label: "สถานที่เกิดเหตุ", value: request.location },
+    ]),
     { label: "วันที่เกิดปัญหา", value: request.incidentDate ? formatDate(request.incidentDate) : "-" },
-    { label: "ประเภทปัญหา", value: request.problemTypes.map((t) => PROBLEM_TYPE_LABELS[t] ?? t).join(", ") || "-" },
+    ...(programmerStream ? [] : [
+      { label: "ประเภทปัญหา", value: request.problemTypes.map((t) => PROBLEM_TYPE_LABELS[t] ?? t).join(", ") || "-" },
+    ]),
     { label: "ความเร่งด่วน", value: PRIORITY_META[request.priority]?.label ?? request.priority },
     { label: "สถานะปัจจุบัน", value: STATUS_META[request.status]?.label ?? request.status },
     { label: "รูปแนบ", value: request.attachments.length ? `${request.attachments.length} รูป (ดูในระบบ)` : "ไม่มี" },
@@ -58,7 +70,7 @@ export default async function RequestReceiptPrintPage({ params }: { params: Prom
   const pdfSpec: FormSpec = {
     org: "โรงพยาบาลซีเมดลีฟวิ่งแคร์",
     subOrg: "ฝ่ายเทคโนโลยีสารสนเทศ",
-    title: "ใบรับแจ้งปัญหา IT",
+    title: docTitle,
     formCode: docNo,
     date: formatDate(request.createdAt),
     logo: true,
@@ -74,17 +86,17 @@ export default async function RequestReceiptPrintPage({ params }: { params: Prom
     ],
     signatures: [
       { role: "ผู้แจ้ง", nameValue: reporterName },
-      { role: "ผู้รับแจ้ง (IT)", nameValue: request.assignedToEmail ?? undefined, qrDataUrl, docNo, mode: qrDataUrl ? "receipt" : undefined,
+      { role: receiverRole, nameValue: request.assignedToEmail ?? undefined, qrDataUrl, docNo, mode: qrDataUrl ? "receipt" : undefined,
         signedAt: formatDateTime(request.createdAt) },
     ],
-    footer: `${docNo} · โรงพยาบาลซีเมดลีฟวิ่งแคร์ · ฝ่าย IT · เอกสารนี้ยืนยันว่ามีการแจ้งปัญหาเข้าระบบจริง · พิมพ์เมื่อ ${formatDateTime(new Date())}`,
+    footer: `${docNo} · โรงพยาบาลซีเมดลีฟวิ่งแคร์ · ${ownerLine} · เอกสารนี้ยืนยันว่ามีการแจ้งปัญหาเข้าระบบจริง · พิมพ์เมื่อ ${formatDateTime(new Date())}`,
   };
 
   return (
     <DocumentPreview
       spec={pdfSpec}
       filename={`request-${request.requestNo}`}
-      title="ใบรับแจ้งปัญหา IT"
+      title={docTitle}
       subtitle={request.requestNo}
       backFallback={`/repairs/requests/${request.id}`}
     />

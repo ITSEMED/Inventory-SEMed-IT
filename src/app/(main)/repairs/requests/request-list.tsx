@@ -5,9 +5,10 @@ import { ArrowDownWideNarrow, ChevronDown } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
-import { COLUMN_BY_KEY, EDITABLE_STATUSES, type ColumnKey, type EditableStatus, type Row, type Staff } from "./shared";
+import { makeTriageSort, type Row, type Staff } from "./shared";
+import { columnByKey, useRequestWorkflow } from "./workflow";
 import { useTicketLabels } from "./ticket-labels";
-import { LIST_TABS, matchTab, tabCounts, listSort, paginate, type ListTabKey, type SortKey } from "./list-logic";
+import { buildListTabs, matchTab, tabCounts, listSort, paginate, type ListTab, type ListTabKey, type SortKey } from "./list-logic";
 import { RequestRow, ROW_GRID } from "./request-row";
 import { RequestCard } from "./request-card";
 import { useUrlState } from "./use-url-state";
@@ -21,9 +22,9 @@ interface Props {
   nowMs: number;
   busyIds: ReadonlySet<number>;
   onOpen: (r: Row) => void;
-  onStatus: (r: Row, s: EditableStatus) => void;
+  onStatus: (r: Row, s: string) => void;
   onAssign: (r: Row, email: string | null) => void;
-  onBulkStatus: (ids: number[], s: EditableStatus) => void;
+  onBulkStatus: (ids: number[], s: string) => void;
   onBulkAssign: (ids: number[], email: string | null) => void;
   onDelete: (r: Row) => void;
 }
@@ -37,25 +38,24 @@ const HEAD = ["เลขที่คำร้อง", "อาการ / รา�
  * (เดิมขาดขั้น "พักไว้" — คำร้องที่รออะไหล่จึงตกจากสายตา เข้าถึงได้แค่ทางแถบชิปด้านล่าง)
  * ตัวที่ยังไม่ขึ้นการ์ดคือ "ยังไม่มอบหมาย" ซึ่งเป็นมุมมองไขว้ ไม่ใช่ขั้นของงาน
  */
-const TAB_BY_KEY = Object.fromEntries(LIST_TABS.map((t) => [t.key, t])) as Record<ListTabKey, (typeof LIST_TABS)[number]>;
-
-/** สีตัวเลขต้องตรงกับ accent ของคอลัมน์เดียวกันบนกระดาน (COLUMNS ใน shared.ts) —
- *  เดิม "ใหม่" เป็น violet ที่นี่แต่เป็น rose บนกระดาน สถานะเดียวกันจึงคนละสีข้ามสองโหมด */
-const CARD_TABS: { key: ListTabKey; accent: string }[] = [
-  { key: "all", accent: "text-foreground" },
-  { key: "new", accent: "text-destructive" },
-  { key: "reviewing", accent: "text-warm" },
-  { key: "waiting_parts", accent: "text-violet" },
-  { key: "converted", accent: "text-violet" },
-  { key: "closed", accent: "text-primary" },
-  { key: "overdue", accent: "text-destructive" },
-];
+/** จำนวนคอลัมน์ของแถวการ์ดสถิติ — Tailwind ต้องเห็นคลาสเป็น literal จึงต้องแจกแจงทีละค่า */
+const STAT_GRID: Record<number, string> = {
+  6: "min-[1600px]:grid-cols-6",
+  7: "min-[1600px]:grid-cols-7",
+};
 
 export function RequestList({
   rows, staff, nameOf, nowMs, busyIds, onOpen, onStatus, onAssign, onBulkStatus, onBulkAssign, onDelete,
 }: Props) {
   const { status: statusLabels } = useTicketLabels();
   const { params, set: setUrl } = useUrlState();
+  const wf = useRequestWorkflow();
+  const listTabs = useMemo(() => buildListTabs(wf), [wf]);
+  const tabByKey = useMemo(
+    () => Object.fromEntries(listTabs.map((t) => [t.key, t])) as Record<ListTabKey, ListTab>,
+    [listTabs]
+  );
+  const triage = useMemo(() => makeTriageSort(wf.isOpenish), [wf]);
 
   // `rows` ที่ส่งเข้ามาผ่านตัวกรองขอบเขต (งานของฉัน / ประเภทคำร้อง) จาก RequestsInbox มาแล้ว —
   // ที่นี่จึงเหลือแค่มิติ "ขั้นของงาน" อย่างเดียว เดิมโหมดนี้กรอง stream ซ้ำเองอีกชุดหนึ่ง
@@ -63,7 +63,7 @@ export function RequestList({
 
   // แท็บ/หน้า/คำร้องที่เปิดอยู่ อ่านจาก URL — ค่าที่ไม่รู้จักตกกลับเป็นค่าตั้งต้น ไม่เชื่อ query string ดิบ
   const rawTab = params.get("tab");
-  const tab: ListTabKey = LIST_TABS.some((t) => t.key === rawTab) ? (rawTab as ListTabKey) : "all";
+  const tab: ListTabKey = listTabs.some((t) => t.key === rawTab) ? (rawTab as ListTabKey) : "all";
   const page = Math.max(1, Number(params.get("page")) || 1);
 
   const setTab = (t: ListTabKey) => setUrl({ tab: t === "all" ? null : t, page: null, id: null });
@@ -78,11 +78,13 @@ export function RequestList({
   const [sort, setSort] = useState<SortKey>("prio");
   const [selected, setSelected] = useState<ReadonlySet<number>>(new Set());
 
-  const counts = useMemo(() => tabCounts(rows), [rows]);
-  const visible = useMemo(() => listSort(rows.filter((r) => matchTab(r, tab)), sort), [rows, tab, sort]);
+  const counts = useMemo(() => tabCounts(rows, listTabs, wf.columnOf), [rows, listTabs, wf]);
+  const visible = useMemo(
+    () => listSort(rows.filter((r) => matchTab(r, tab, wf.columnOf)), sort, triage),
+    [rows, tab, sort, wf, triage]
+  );
 
-  const tabLabel = (t: (typeof LIST_TABS)[number]) =>
-    t.label ?? statusLabels[t.key] ?? COLUMN_BY_KEY[t.key as ColumnKey]?.label ?? t.key;
+  const tabLabel = (t: ListTab) => t.label ?? statusLabels[t.key] ?? columnByKey(wf, t.key)?.label ?? t.key;
 
   // เปลี่ยนแท็บหรือคำค้น → ล้างการเลือก กันสั่งงานใส่แถวที่มองไม่เห็นอยู่
   // ใช้ id ทุกแถวต่อกันเป็น key แทนแค่ "จำนวนแถว" — ถ้าค้นแล้วได้ผลลัพธ์คนละชุดแต่จำนวนเท่าเดิม (เช่น 3 แถว
@@ -115,9 +117,10 @@ export function RequestList({
       {/* เรียงเดียวเริ่มที่ 1600px ไม่ใช่ xl(1280) — media query วัดจากความกว้างจอ แต่พื้นที่จริง
           ถูกหักด้วย sidebar 16rem ไปแล้ว ที่จอ 1280 การ์ดจะเหลือใบละ ~155px ซึ่งป้ายยาว ๆ อยู่ไม่ได้
           จำนวนคอลัมน์ต้องเท่ากับจำนวนการ์ดจริง ไม่งั้นใบสุดท้ายจะตกลงไปอยู่แถวล่างคนเดียว */}
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 min-[1600px]:grid-cols-7">
-        {CARD_TABS.map(({ key, accent }) => {
-          const t = TAB_BY_KEY[key];
+      <div className={cn("grid grid-cols-2 gap-2.5 sm:grid-cols-4", STAT_GRID[wf.cardTabs.length] ?? STAT_GRID[7])}>
+        {wf.cardTabs.map(({ key: rawKey, accent }) => {
+          const key = rawKey as ListTabKey;
+          const t = tabByKey[key];
           if (!t) return null;
           const active = tab === key;
           return (
@@ -139,7 +142,7 @@ export function RequestList({
       {/* ---------- ชิปกรอง — ครบทั้ง 8 ตัว รวมที่ไม่ได้ขึ้นการ์ด (ยังไม่มอบหมาย / รอข้อมูลผู้แจ้ง) ---------- */}
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-2xs font-medium text-muted-foreground">ขั้นของงาน:</span>
-        {LIST_TABS.map((t) => {
+        {listTabs.map((t) => {
           const active = tab === t.key;
           return (
             <button key={t.key} type="button" onClick={() => setTab(t.key)} aria-pressed={active}
@@ -192,9 +195,9 @@ export function RequestList({
               </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start">
-              {EDITABLE_STATUSES.map((k) => (
+              {wf.editableStatuses.map((k) => (
                 <DropdownMenuItem key={k} onSelect={() => { onBulkStatus(selectedIds, k); clearSelection(); }}>
-                  {statusLabels[k] ?? COLUMN_BY_KEY[k].label}
+                  {statusLabels[k] ?? columnByKey(wf, k)?.label ?? k}
                 </DropdownMenuItem>
               ))}
             </DropdownMenuContent>

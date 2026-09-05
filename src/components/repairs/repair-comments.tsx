@@ -17,7 +17,13 @@ export type RepairCommentTarget = { repairTicketId: number; repairRequestId?: ne
 export function RepairComments({ target, comments, currentEmail, onChanged }: { target: RepairCommentTarget; comments: RepairCommentItem[]; currentEmail: string | null; onChanged?: () => void }) {
   const router = useRouter();
   const [body, setBody] = useState("");
-  const [internal, setInternal] = useState(false);
+  /**
+   * ⚠️ ค่าเริ่มต้นคือ "บันทึกภายใน" (ผู้แจ้งไม่เห็น) ตั้งแต่ 2569-09-06 — กลับด้านจากเดิม
+   * ตั้งแต่หน้าติดตามของผู้แจ้งโชว์คอมเมนต์ที่ internal=false ได้จริง ทิศทางที่พลาดแล้วเสียหายน้อยกว่า
+   * คือ "ผู้แจ้งไม่เห็นทั้งที่อยากให้เห็น" (พิมพ์ซ้ำได้) ไม่ใช่ "ผู้แจ้งเห็นทั้งที่ไม่ควรเห็น" (เรียกคืนไม่ได้)
+   * ติ๊กช่อง = ตั้งใจคุยกับผู้แจ้ง
+   */
+  const [replyToReporter, setReplyToReporter] = useState(false);
   const [pending, start] = useTransition();
   const { confirm, dialog: confirmDialog } = useConfirm();
 
@@ -25,7 +31,7 @@ export function RepairComments({ target, comments, currentEmail, onChanged }: { 
     const text = body.trim();
     if (!text) return;
     start(async () => {
-      const r = await addRepairComment({ ...target, body: text, internal });
+      const r = await addRepairComment({ ...target, body: text, internal: !replyToReporter });
       // มี onChanged (เช่น panel รายการ) แล้ว = ผู้เรียก refetch เองอยู่แล้ว ไม่ต้อง router.refresh() ซ้ำ
       if (r.ok) { setBody(""); if (onChanged) onChanged(); else router.refresh(); }
       else toast.error(r.error ?? "บันทึกความคิดเห็นไม่สำเร็จ");
@@ -54,13 +60,13 @@ export function RepairComments({ target, comments, currentEmail, onChanged }: { 
           value={body}
           onChange={(e) => setBody(e.target.value)}
           onKeyDown={onKeyDown}
-          placeholder="เขียนความคิดเห็น/บันทึกความคืบหน้า… (Enter เพื่อส่ง, Shift+Enter ขึ้นบรรทัดใหม่)"
+          placeholder="บันทึกภายใน… (Enter เพื่อส่ง, Shift+Enter ขึ้นบรรทัดใหม่) — ติ๊ก “ตอบผู้แจ้ง” ถ้าต้องการให้ผู้แจ้งเห็น"
           className="min-h-[44px]"
         />
         <div className="flex items-center justify-between gap-2">
           <label className="flex cursor-pointer items-center gap-1.5 text-2xs text-muted-foreground">
-            <input type="checkbox" className="h-3.5 w-3.5 accent-[hsl(var(--primary))]" checked={internal} onChange={(e) => setInternal(e.target.checked)} />
-            บันทึกภายใน (ผู้แจ้งไม่เห็น)
+            <input type="checkbox" className="h-3.5 w-3.5 accent-[hsl(var(--primary))]" checked={replyToReporter} onChange={(e) => setReplyToReporter(e.target.checked)} />
+            ตอบผู้แจ้ง (ผู้แจ้งเห็นข้อความนี้ในหน้าติดตาม)
           </label>
           <Button size="sm" className="gap-1.5" disabled={pending || !body.trim()} onClick={submit}>
             <Send className="h-3.5 w-3.5" aria-hidden="true" /> ส่ง
@@ -74,7 +80,7 @@ export function RepairComments({ target, comments, currentEmail, onChanged }: { 
       ) : (
         <ol className="space-y-2">
           {comments.map((c) => (
-            <li key={c.id} className={cn("group rounded-lg border px-3 py-2 text-xs", c.internal ? "border-warm/25 bg-warm/[0.05]" : "border-border")}>
+            <li key={c.id} className={cn("group rounded-lg border px-3 py-2 text-xs", c.internal ? "border-border" : "border-primary/25 bg-primary/[0.05]")}>
               <div className="flex items-start justify-between gap-2">
                 <p className="whitespace-pre-wrap text-foreground">{c.body}</p>
                 {c.authorEmail === currentEmail && (
@@ -93,7 +99,9 @@ export function RepairComments({ target, comments, currentEmail, onChanged }: { 
                   (บั๊กเดิมที่บันทึกไว้ใน handoff 2569-09-04 ว่าเจอแล้วแต่ยังไม่ได้แก้) */}
               <div className="mt-1 flex items-center gap-1.5 text-2xs text-muted-foreground">
                 {c.authorEmail ?? "ไม่ทราบผู้เขียน"} · {formatDateTime(c.createdAt)}
-                {c.internal && <Badge variant="secondary" className="text-2xs">ภายใน</Badge>}
+                {c.internal
+                  ? <Badge variant="secondary" className="text-2xs">ภายใน</Badge>
+                  : <Badge variant="active" className="text-2xs">ผู้แจ้งเห็นได้</Badge>}
               </div>
             </li>
           ))}

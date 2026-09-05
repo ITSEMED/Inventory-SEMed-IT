@@ -2151,6 +2151,10 @@ model RepairRequest {
   rating            Int?
   ratingComment     String?         @map("rating_comment")
   ratedAt           DateTime?       @map("rated_at")
+  /// ผู้แจ้งกดยืนยันเองจากหน้าติดตาม (/track/<token>) ว่าใช้งานได้แล้ว — **เป็นสัญญาณ ไม่ใช่การปิดใบ**
+  /// เจ้าหน้าที่ยังเป็นคนเดียวที่ปิดงานได้ (ดู docs/adr/0011) · เคลียร์ทุกครั้งที่ใบออกจากสถานะ
+  /// "รอทดสอบ/ยืนยัน" เพราะตีกลับไปแก้แล้วส่งใหม่ต้องรอยืนยันรอบใหม่ (กติกาเดียวกับ closedAt ตอน reopen)
+  reporterConfirmedAt DateTime?     @map("reporter_confirmed_at")
   closedAt          DateTime?       @map("closed_at") // เวลาปิดงาน (closed/converted) — สำหรับ KPI เวลาแก้/ปิดต่อเดือน
   /// soft-delete — เดิมลบถาวรทันทีทำให้เรื่องร้องเรียนหายโดยตอบไม่ได้ว่าใครลบ
   /// ลบแล้วไปอยู่ถังขยะ กู้คืนได้ ลบถาวรได้เฉพาะ admin

@@ -44,6 +44,16 @@ const ACCENT_OPTIONS: { key: string; label: string; dot: string }[] = [
 
 const PRIORITY_LABELS: Record<Priority, string> = { high: "ด่วนสูง", medium: "ปกติ", low: "ต่ำ" };
 
+/**
+ * เส้นตายที่ "มีผลจริง" หลังรวมค่าตั้งทับต่อ stream กับค่ากลางแล้ว — คำนวณฝั่ง server แล้วส่งมาเป็น
+ * ข้อความสำเร็จรูป (ดู page.tsx) เพราะเป็นตัวเลขชุดเดียวกับที่ตัดสิน KPI จริง ๆ
+ *
+ * ทำไมต้องโชว์: ก่อนหน้านี้หน้านี้บอกได้แค่ "เว้นว่าง = สืบทอดค่ากลาง" ทำให้ไม่มีใครรู้ว่าสุดท้าย KPI
+ * กำลังตัดสินด้วยกี่นาทีกันแน่ — ต้องไปเปิดอีกหน้าแล้วคูณ 60 เอาเอง (พบตอนตรวจ KPI 2569-09-06 ว่า
+ * P1 กำลังวัดด้วยค่ากลางของ IT อยู่โดยไม่มีใครรู้ตัว)
+ */
+type SlaSummary = { respond: string; resolve: string };
+
 function emptyForm(): RequestStreamInput {
   return {
     code: "",
@@ -59,7 +69,7 @@ function emptyForm(): RequestStreamInput {
   };
 }
 
-export function RequestStreamManager({ streams }: { streams: Stream[] }) {
+export function RequestStreamManager({ streams, slaSummary }: { streams: Stream[]; slaSummary: Record<number, SlaSummary> }) {
   const { confirm, dialog } = useConfirm();
   const [creating, setCreating] = React.useState(false);
   const [form, setForm] = React.useState<RequestStreamInput>(emptyForm());
@@ -124,6 +134,7 @@ export function RequestStreamManager({ streams }: { streams: Stream[] }) {
             <StreamRow
               key={s.id}
               stream={s}
+              sla={slaSummary[s.id]}
               editing={editingId === s.id}
               onStartEdit={() => setEditingId(s.id)}
               onCancelEdit={() => setEditingId(null)}
@@ -235,6 +246,7 @@ function StreamFieldsBody({
 
 function StreamRow({
   stream,
+  sla,
   editing,
   onStartEdit,
   onCancelEdit,
@@ -242,6 +254,7 @@ function StreamRow({
   onDelete,
 }: {
   stream: Stream;
+  sla?: SlaSummary;
   editing: boolean;
   onStartEdit: () => void;
   onCancelEdit: () => void;
@@ -267,11 +280,19 @@ function StreamRow({
   if (!editing) {
     return (
       <li className="flex items-center justify-between gap-2 py-2.5">
-        <span className="flex min-w-0 items-center gap-2">
-          <span className={cn("h-2.5 w-2.5 shrink-0 rounded-full", accent.dot)} aria-hidden />
-          <span className="min-w-0 truncate text-sm font-medium">{stream.name}</span>
-          <span className="shrink-0 text-xs text-muted-foreground">({stream.code})</span>
-          {!stream.active && <span className="shrink-0 text-xs text-muted-foreground">— ปิดใช้งาน</span>}
+        <span className="flex min-w-0 flex-col gap-0.5">
+          <span className="flex min-w-0 items-center gap-2">
+            <span className={cn("h-2.5 w-2.5 shrink-0 rounded-full", accent.dot)} aria-hidden />
+            <span className="min-w-0 truncate text-sm font-medium">{stream.name}</span>
+            <span className="shrink-0 text-xs text-muted-foreground">({stream.code})</span>
+            {!stream.active && <span className="shrink-0 text-xs text-muted-foreground">— ปิดใช้งาน</span>}
+          </span>
+          {/* เส้นตายที่มีผลจริง — ตัวเลขชุดเดียวกับที่กระดานติดธง "เกินกำหนด" และที่ KPI ใช้ตัดสิน */}
+          {sla && (
+            <span className="pl-[18px] text-2xs text-muted-foreground">
+              ตอบรับ {sla.respond} · แก้เสร็จ {sla.resolve}
+            </span>
+          )}
         </span>
         <span className="flex shrink-0 items-center gap-1">
           <Button type="button" variant="ghost" size="sm" onClick={onStartEdit}>

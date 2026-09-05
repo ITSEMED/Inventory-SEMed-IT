@@ -82,9 +82,18 @@ export async function updateRequestStatus(id: number, status: RequestStatusValue
     const closedAt = status === "closed" ? new Date() : null;
     // ตอบรับครั้งแรก = สถานะเปลี่ยนออกจาก "new" — ใช้เทียบ SLA ตอบรับ (ตั้งครั้งเดียว ไม่ทับค่าเดิม)
     const respondedAt = status !== "new" && before?.respondedAt == null ? new Date() : undefined;
+    // ผู้แจ้งยืนยันแล้ว = ยืนยันกับ "รอบนี้" เท่านั้น — ออกจากสถานะรอทดสอบเมื่อไร (ตีกลับไปแก้/ปิดงาน/
+    // เปิดเคสใหม่) ต้องล้างธงเสมอ ไม่งั้นรอบถัดไปจะขึ้นว่ายืนยันแล้วทั้งที่ยังไม่มีใครยืนยัน
+    // (กติกาเดียวกับ closedAt ตอน reopen — ดู docs/adr/0011)
+    const reporterConfirmedAt = status === "testing" ? undefined : null;
     await prisma.repairRequest.update({
       where: { id },
-      data: { status, ...(closedAt !== undefined ? { closedAt } : {}), ...(respondedAt !== undefined ? { respondedAt } : {}) },
+      data: {
+        status,
+        ...(closedAt !== undefined ? { closedAt } : {}),
+        ...(respondedAt !== undefined ? { respondedAt } : {}),
+        ...(reporterConfirmedAt !== undefined ? { reporterConfirmedAt } : {}),
+      },
     });
     await auditRequest(id, "update", `เปลี่ยนสถานะ ${statusTh(before?.status)} → ${statusTh(status)}`, op.email);
     revalidateRequestPaths();
@@ -341,9 +350,16 @@ export async function bulkUpdateRequestStatus(ids: number[], status: Exclude<Req
     for (const r of rows) {
       if (!targets.has(r.id)) continue;
       const respondedAt = status !== "new" && r.respondedAt == null ? new Date() : undefined;
+      // ล้างธง "ผู้แจ้งยืนยันแล้ว" เหมือน updateRequestStatus เดี่ยว (ดูเหตุผลที่นั่น)
+      const reporterConfirmedAt = status === "testing" ? undefined : null;
       await prisma.repairRequest.update({
         where: { id: r.id },
-        data: { status, ...(closedAt !== undefined ? { closedAt } : {}), ...(respondedAt !== undefined ? { respondedAt } : {}) },
+        data: {
+          status,
+          ...(closedAt !== undefined ? { closedAt } : {}),
+          ...(respondedAt !== undefined ? { respondedAt } : {}),
+          ...(reporterConfirmedAt !== undefined ? { reporterConfirmedAt } : {}),
+        },
       });
       // logAudit ต่อ 1 คำร้อง — updateMany จะข้ามตรงนี้ ทำให้ตอบผู้ตรวจไม่ได้ว่าใครปิดเรื่องไหน
       await logAudit({

@@ -11,7 +11,7 @@ import type { Row } from "@/app/(main)/repairs/requests/shared";
  * repairs/requests/page.tsx มาเจาะจงทีละ stream (คนละหน้าเต็มรูปแบบตามที่ตกลงไว้ ไม่ใช่ตัวกรอง)
  * ใช้ toRow()/Row เดียวกับบอร์ด IT ทุกประการ — SLA/overdue ต้องคำนวณสูตรเดียวกันทั้งระบบเสมอ
  */
-export async function loadProgrammerRequests(streamCode: "his" | "crm"): Promise<{ rows: Row[]; now: number }> {
+export async function loadProgrammerRequests(streamCode: "his" | "crm") {
   const [cfg, bh] = await Promise.all([getTicketConfig(), loadBusinessHours()]);
   const closedCutoff = new Date(Date.now() - cfg.retentionDays * 86400000);
 
@@ -30,13 +30,15 @@ export async function loadProgrammerRequests(streamCode: "his" | "crm"): Promise
     include: {
       department: { select: { name: true } },
       convertedTicket: { select: { ticketNo: true, status: true } },
-      stream: { select: { code: true, name: true, accent: true } },
+      stream: { select: { code: true, name: true, accent: true, slaResolveMinutes: true, slaRespondMinutes: true, slaDefaultMinutes: true } }, comments: { where: { authorEmail: null }, orderBy: { createdAt: "desc" }, take: 1, select: { createdAt: true, authorEmail: true } },
     },
     orderBy: { createdAt: "desc" },
   });
 
   const now = Date.now();
   const signed = await getSignedUrls(requests.flatMap((r) => r.attachments ?? []));
-  const rows = requests.map((r) => toRow(r as RequestWithRelations, cfg, now, signed, bh.config));
-  return { rows, now };
+  const rows: Row[] = requests.map((r) => toRow(r as RequestWithRelations, cfg, now, signed, bh.config));
+  // คืน cfg/bh ออกไปด้วย — หน้ากระดาน (RequestsInbox) ต้องใช้ป้ายที่แอดมินตั้งเอง + นาฬิกาเวลาทำการ
+  // ชุดเดียวกับบอร์ด IT ไม่ใช่ค่า default ของโค้ด
+  return { rows, now, cfg, bh };
 }

@@ -1,6 +1,7 @@
 import type { RepairRequest, RepairStatus } from "@prisma/client";
 import type { TicketConfig } from "@/lib/ticket-config";
-import { type BusinessHoursConfig, DEFAULT_BUSINESS_HOURS, addBusinessHours } from "@/lib/business-hours";
+import { type BusinessHoursConfig, DEFAULT_BUSINESS_HOURS, addBusinessMinutes } from "@/lib/business-hours";
+import { mergeStreamSla, slaMinutesFor } from "@/lib/stream-sla";
 import { OPENISH_STATUSES, type Row } from "./shared";
 
 // นาฬิกา SLA เดินเฉพาะตอนที่งานยังอยู่ในมือ IT — ดู isOpenish ใน shared.ts ว่าทำไม converted ไม่นับ
@@ -9,7 +10,20 @@ const OPEN = new Set(OPENISH_STATUSES as readonly string[]);
 export type RequestWithRelations = RepairRequest & {
   department: { name: string } | null;
   convertedTicket: { ticketNo: string; status: RepairStatus } | null;
-  stream: { code: string; name: string; accent: string };
+  /**
+   * SLA ต่อ stream ต้อง select มาด้วยทุกจุดที่เรียก toRow() — เป็นค่าที่ตัดสิน "เกินกำหนด" บนกระดาน
+   * ให้ตรงกับที่รายงาน KPI ใช้ (ดูคอมเมนต์ในตัวฟังก์ชัน)
+   */
+  stream: {
+    code: string; name: string; accent: string;
+    slaResolveMinutes: unknown; slaRespondMinutes: unknown; slaDefaultMinutes: number | null;
+  };
+  /**
+   * คอมเมนต์ของคำร้อง — ใช้หา "ผู้แจ้งตอบกลับล่าสุด" (แถวที่ `authorEmail` เป็น null คือข้อความที่ผู้แจ้ง
+   * พิมพ์เองจากหน้าติดตาม) กระดานส่งมาแค่แถวเดียวที่กรอง+เรียงมาแล้ว (take: 1) ส่วนหน้ารายละเอียดส่ง
+   * ทั้งเธรดมา — ที่นี่จึงกรอง `authorEmail == null` เองเสมอ ไม่เชื่อว่าผู้เรียกกรองมาให้แล้ว
+   */
+  comments?: { createdAt: Date; authorEmail: string | null }[];
 };
 
 /**
@@ -22,6 +36,11 @@ export type RequestWithRelations = RepairRequest & {
  *
  * ค่านี้ต้องเป็นชุดเดียวกับที่ KPI ใช้เสมอ (`loadBusinessHours()` ฝั่ง server) — ถ้าแยกกันคำนวณ
  * ตัวเลขบนบอร์ดกับบนรายงาน KPI จะไม่ตรงกัน · ไม่ส่ง `businessHours` มา = ใช้ค่าเริ่มต้น (ไม่รวมวันหยุด)
+ *
+ * ⚠️ **เส้นตายมาจาก `mergeStreamSla()` เท่านั้น** (ค่าตั้งทับต่อ stream หน่วยนาที ทับค่ากลางหน่วยชั่วโมง
+ * จาก /settings/ticket-system) — ตัวเดียวกับที่ `kpi/compute.ts` ใช้ตัดสิน M2/P1 · เดิมที่นี่อ่านค่ากลาง
+ * อย่างเดียว พอมีใครตั้ง SLA ตอบรับของ HIS/CRM เป็นนาที ธง "เกินกำหนด" บนกระดานกับตัวเลขในรายงาน KPI
+ * จะแยกจากกันเงียบ ๆ ทันที (แก้ 2569-09-06) — ห้ามกลับไปคำนวณจาก cfg ตรง ๆ อีก
  */
 export function toRow(
   r: RequestWithRelations,
@@ -30,11 +49,14 @@ export function toRow(
   signed: Record<string, string | null>,
   businessHours: BusinessHoursConfig = DEFAULT_BUSINESS_HOURS
 ): Row {
-  const resolveHours = cfg.slaHours[r.priority as keyof typeof cfg.slaHours] ?? cfg.slaDefault;
-  const resolveDueMs = addBusinessHours(r.createdAt, resolveHours, businessHours).getTime();
-  const responseHours = cfg.slaResponseHours[r.priority as keyof typeof cfg.slaResponseHours] ?? cfg.slaHours[r.priority as keyof typeof cfg.slaHours] ?? cfg.slaDefault;
-  const responseDueMs = addBusinessHours(r.createdAt, responseHours, businessHours).getTime();
+  const sla = mergeStreamSla(r.stream, cfg);
+  const resolveDueMs = addBusinessMinutes(r.createdAt, slaMinutesFor(sla.resolveMinutes, r.priority, sla.defaultMinutes), businessHours).getTime();
+  const responseDueMs = addBusinessMinutes(r.createdAt, slaMinutesFor(sla.respondMinutes, r.priority, sla.defaultMinutes), businessHours).getTime();
   const open = OPEN.has(r.status);
+  // ข้อความล่าสุดที่ผู้แจ้งพิมพ์เองจากหน้าติดตาม (authorEmail = null) — ใช้ติดป้ายบนกระดาน
+  const reporterRepliedAt = (r.comments ?? [])
+    .filter((c) => c.authorEmail == null)
+    .reduce<Date | null>((latest, c) => (latest && latest > c.createdAt ? latest : c.createdAt), null);
 
   return {
     id: r.id,
@@ -66,5 +88,7 @@ export function toRow(
     streamCode: r.stream.code,
     streamName: r.stream.name,
     streamAccent: r.stream.accent,
+    reporterConfirmedAt: r.reporterConfirmedAt ? r.reporterConfirmedAt.toISOString() : null,
+    reporterRepliedAt: reporterRepliedAt ? reporterRepliedAt.toISOString() : null,
   };
 }

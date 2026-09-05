@@ -5,8 +5,10 @@ import {
   nextBusinessStart,
 } from "@/lib/business-hours";
 import { ACCENT, COLUMNS, columnOf, triageSort, type ColumnKey, type Row } from "./shared";
+import type { RequestWorkflow } from "./workflow";
 
-export type ListTabKey = "all" | "overdue" | "unassigned" | ColumnKey;
+/** "testing" เป็นคอลัมน์ของกระดานโปรแกรมเมอร์ (HIS/CRM) ไม่ใช่ของบอร์ด IT — ดู workflow.tsx */
+export type ListTabKey = "all" | "overdue" | "unassigned" | ColumnKey | "testing";
 export type SortKey = "prio" | "recent";
 
 /**
@@ -20,24 +22,40 @@ export const LIST_TABS: readonly { key: ListTabKey; label: string | null; dot: s
   ...COLUMNS.map((c) => ({ key: c.key as ListTabKey, label: null, dot: ACCENT[c.accent].dot })),
 ];
 
-export function matchTab(r: Row, tab: ListTabKey): boolean {
+export type ListTab = { key: ListTabKey; label: string | null; dot: string | null };
+
+/** แท็บของโหมดรายการตามชุดขั้นตอนงานของกระดานนั้น (IT / โปรแกรมเมอร์) — ดู workflow.tsx */
+export function buildListTabs(wf: RequestWorkflow): ListTab[] {
+  return [
+    { key: "all", label: "ทั้งหมด", dot: null },
+    { key: "overdue", label: "เกินกำหนด", dot: "bg-destructive" },
+    { key: "unassigned", label: "ยังไม่มอบหมาย", dot: "bg-muted-foreground" },
+    ...wf.columns.map((c) => ({ key: c.key as ListTabKey, label: null, dot: ACCENT[c.accent].dot })),
+  ];
+}
+
+export function matchTab(r: Row, tab: ListTabKey, colOf: (r: Row) => string = columnOf): boolean {
   if (tab === "all") return true;
   if (tab === "overdue") return r.overdue;
   if (tab === "unassigned") return !r.assignedToEmail;
-  return columnOf(r) === tab;
+  return colOf(r) === tab;
 }
 
-export function tabCounts(rows: Row[]): Record<ListTabKey, number> {
-  const c = Object.fromEntries(LIST_TABS.map((t) => [t.key, 0])) as Record<ListTabKey, number>;
-  for (const r of rows) for (const t of LIST_TABS) if (matchTab(r, t.key)) c[t.key]++;
+export function tabCounts(
+  rows: Row[],
+  tabs: readonly ListTab[] = LIST_TABS,
+  colOf: (r: Row) => string = columnOf
+): Record<ListTabKey, number> {
+  const c = Object.fromEntries(tabs.map((t) => [t.key, 0])) as Record<ListTabKey, number>;
+  for (const r of rows) for (const t of tabs) if (matchTab(r, t.key, colOf)) c[t.key]++;
   return c;
 }
 
 /** เรียงใหม่โดยไม่แตะ array เดิม (rows มาจาก useMemo ของผู้เรียก) */
-export function listSort(rows: Row[], sort: SortKey): Row[] {
+export function listSort(rows: Row[], sort: SortKey, triage: (a: Row, b: Row) => number = triageSort): Row[] {
   const copy = [...rows];
   return sort === "prio"
-    ? copy.sort(triageSort)
+    ? copy.sort(triage)
     : copy.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 }
 

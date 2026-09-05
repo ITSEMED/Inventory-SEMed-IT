@@ -47,6 +47,20 @@ export const isProgrammerOpenish = (status: string) => PROGRAMMER_OPENISH_STATUS
 export const PROGRAMMER_STREAM_CODES: readonly string[] = ["his", "crm"];
 export const isProgrammerStream = (streamCode: string) => PROGRAMMER_STREAM_CODES.includes(streamCode);
 
+/**
+ * กระดานปฏิบัติการของ stream หนึ่ง ๆ — **แหล่งเดียวของทั้งระบบ** (ปุ่ม "กลับ" ในหน้ารายละเอียดคำร้อง,
+ * การ์ดบน /service-desk-overview, ลิงก์ในแจ้งเตือน) เดิมปุ่ม "กลับ" hardcode `/repairs/requests` ไว้
+ * ทุกกรณี — โปรแกรมเมอร์เปิดใบ HIS จาก /his แล้วกดกลับจะหลุดไปโผล่บอร์ดของทีม IT ทุกครั้ง
+ *
+ * stream ที่ไม่รู้จัก (เพิ่มใหม่ทีหลังแต่ยังไม่มีหน้าของตัวเอง) ตกไปที่บอร์ด IT เหมือนเดิม
+ */
+const STREAM_BOARD_HREF: Record<string, string> = {
+  it_support: "/repairs/requests",
+  his: "/his",
+  crm: "/crm",
+};
+export const streamBoardHref = (streamCode: string) => STREAM_BOARD_HREF[streamCode] ?? "/repairs/requests";
+
 /** ขั้นตอน (stepper) ในหน้ารายละเอียดคำร้องของ HIS/CRM — คู่ขนานกับ WORKFLOW_STEPS ของบอร์ด IT
  *  เดิมหน้ารายละเอียดใช้ WORKFLOW_STEPS ของ IT กับทุก stream ทำให้คำร้อง HIS ที่อยู่สถานะ "รอทดสอบ"
  *  ถูก stepIndexOf() ตีกลับเป็น 0 = โชว์ว่ายังเป็น "ใหม่" (ผิด) แถมโชว์ขั้น "รออะไหล่/ส่งซ่อมอยู่"

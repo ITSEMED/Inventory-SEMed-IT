@@ -2,7 +2,8 @@
 
 import { Clock, UserPlus, Target } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { ACCENT, COLUMNS, type ColumnKey } from "./shared";
+import { ACCENT } from "./shared";
+import { useRequestWorkflow } from "./workflow";
 import { useTicketLabels } from "./ticket-labels";
 
 interface Props {
@@ -12,9 +13,9 @@ interface Props {
   onUnassignedOnly: (v: boolean) => void;
   kpiSlaBreachOnly: boolean;
   onKpiSlaBreachOnly: (v: boolean) => void;
-  columnFilter: ColumnKey | null;
-  onColumnFilter: (k: ColumnKey | null) => void;
-  colCounts: Record<ColumnKey, number>;
+  columnFilter: string | null;
+  onColumnFilter: (k: string | null) => void;
+  colCounts: Record<string, number>;
   overdueCount: number;
   kpiSlaBreachCount: number;
 }
@@ -35,6 +36,7 @@ export function BoardFilters({
   columnFilter, onColumnFilter, colCounts, overdueCount, kpiSlaBreachCount,
 }: Props) {
   const { status: statusLabels } = useTicketLabels();
+  const wf = useRequestWorkflow();
 
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -47,10 +49,10 @@ export function BoardFilters({
         className={cn(CHIP, unassignedOnly ? "neb-pill-active" : "neb-pill")}>
         <UserPlus className="h-3.5 w-3.5" /> ยังไม่มอบหมาย
       </button>
-      {/* ให้ผลตรงกับ KPI M2 เดือนนี้เป๊ะ (ปิดเกิน SLA + ยังไม่ปิดแต่เลย SLA แล้ว) — ใช้ตรวจสอบตัวเลขที่รายงาน */}
+      {/* ให้ผลตรงกับ KPI ของทีมนั้นเป๊ะ — IT = M2 (แก้ไขเสร็จ), โปรแกรมเมอร์ = P1 (ตอบรับ) ดู workflow.tsx */}
       <button onClick={() => onKpiSlaBreachOnly(!kpiSlaBreachOnly)} aria-pressed={kpiSlaBreachOnly}
         className={cn(CHIP, kpiSlaBreachOnly ? "border-destructive/40 bg-destructive/10 text-destructive" : "neb-pill")}>
-        <Target className="h-3.5 w-3.5" /> เกิน SLA เดือนนี้ (KPI) ({kpiSlaBreachCount})
+        <Target className="h-3.5 w-3.5" /> {wf.kpiFilter.label} ({kpiSlaBreachCount})
       </button>
 
       {/* ชิปนับจำนวนต่อสถานะ — กดเพื่อกรองเฉพาะคอลัมน์นั้น กดซ้ำเพื่อยกเลิก
@@ -59,7 +61,7 @@ export function BoardFilters({
           คอลัมน์อยู่แล้ว ตัวกรองคอลัมน์ที่นี่ก็ไม่มีความหมายเพิ่มขึ้นจากแท็บด้านล่างเลย */}
       <span aria-hidden="true" className="hidden h-5 w-px bg-border lg:block" />
       <span className="hidden text-2xs font-medium text-muted-foreground lg:inline">ขั้นของงาน:</span>
-      {COLUMNS.map((c) => (
+      {wf.columns.map((c) => (
         <button key={c.key} type="button" onClick={() => onColumnFilter(columnFilter === c.key ? null : c.key)} aria-pressed={columnFilter === c.key}
           className={cn(CHIP, "hidden lg:flex",
             columnFilter === c.key ? cn("border-transparent bg-primary/10 ring-2", ACCENT[c.accent].text, ACCENT[c.accent].ring) : "neb-pill")}>

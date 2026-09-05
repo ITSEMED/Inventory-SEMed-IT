@@ -3,8 +3,9 @@
 import { memo } from "react";
 import { Badge } from "@/components/ui/badge";
 import { cn, TH_TIME_ZONE } from "@/lib/utils";
-import { Paperclip, MapPin, Wrench, Trash2, PauseCircle } from "lucide-react";
-import { PRIORITY_META, REPAIR_STATUS, isOpenish, type EditableStatus, type Row, type Staff } from "./shared";
+import { Paperclip, MapPin, Wrench, Trash2, PauseCircle, ThumbsUp, MessageSquare } from "lucide-react";
+import { PRIORITY_META, REPAIR_STATUS, type Row, type Staff } from "./shared";
+import { useRequestWorkflow } from "./workflow";
 import { useTicketLabels } from "./ticket-labels";
 import { StatusPill, AssigneePill } from "./row-selects";
 import { SlaBar } from "./sla-bar";
@@ -34,7 +35,7 @@ interface Props {
   selected: boolean;
   onToggle: () => void;
   onOpen: () => void;
-  onStatus: (s: EditableStatus) => void;
+  onStatus: (s: string) => void;
   onAssign: (email: string | null) => void;
   onDelete: () => void;
 }
@@ -46,9 +47,10 @@ function fmtReported(iso: string) {
 
 function RequestRowInner({ row: r, staff, nameOf, nowMs, busy, selected, onToggle, onOpen, onStatus, onAssign, onDelete }: Props) {
   const { priority: prioLabels } = useTicketLabels();
+  const wf = useRequestWorkflow();
   const pm = PRIORITY_META[r.priority] ?? PRIORITY_META.medium;
   const attachments = r.attachments.filter(Boolean).length;
-  const closed = !isOpenish(r.status);
+  const closed = !wf.isOpenish(r.status);
   const types = r.problemTypes;
 
   return (
@@ -76,7 +78,7 @@ function RequestRowInner({ row: r, staff, nameOf, nowMs, busy, selected, onToggl
       <div className="pointer-events-none relative min-w-0">
         <div className="flex min-w-0 items-center gap-1.5">
           <span className={cn("truncate font-mono text-2xs", streamNumberTone(r.streamCode))} translate="no">{r.requestNo}</span>
-          <StreamBadge code={r.streamCode} name={r.streamName} accent={r.streamAccent} />
+          {!wf.singleStream && <StreamBadge code={r.streamCode} name={r.streamName} accent={r.streamAccent} />}
         </div>
         <div className="mt-0.5 truncate text-2xs tabular-nums text-muted-foreground">{fmtReported(r.createdAt)}</div>
       </div>
@@ -90,6 +92,17 @@ function RequestRowInner({ row: r, staff, nameOf, nowMs, busy, selected, onToggl
           )}
           {attachments > 0 && (
             <span className="inline-flex shrink-0 items-center gap-0.5"><Paperclip className="h-3 w-3" />{attachments}</span>
+          )}
+          {/* สัญญาณจากผู้แจ้ง (ดู request-card.tsx) — สีอย่างเดียวไม่พอ จึงมีไอคอน+title กำกับ */}
+          {!closed && r.reporterConfirmedAt && (
+            <span title="ผู้แจ้งยืนยันว่าใช้งานได้แล้ว" className="inline-flex shrink-0 items-center gap-0.5 font-medium text-primary">
+              <ThumbsUp className="h-3 w-3" />ยืนยันแล้ว
+            </span>
+          )}
+          {!closed && r.reporterRepliedAt && (
+            <span title="ผู้แจ้งพิมพ์ตอบกลับจากหน้าติดตาม" className="inline-flex shrink-0 items-center gap-0.5 font-medium text-warm">
+              <MessageSquare className="h-3 w-3" />ตอบกลับ
+            </span>
           )}
           {r.convertedTicket && (
             // สีเดียวกับ request-card.tsx — รออะไหล่ต้องเด่นแยกจาก "กำลังซ่อมอยู่จริง" ให้สแกนแถวยาวๆ เจอ

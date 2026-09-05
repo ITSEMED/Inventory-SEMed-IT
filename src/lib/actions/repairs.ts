@@ -544,7 +544,10 @@ export async function addRepairComment(input: { repairTicketId?: number; repairR
     }
 
     await prisma.repairComment.create({
-      data: { repairTicketId: input.repairTicketId ?? null, repairRequestId: input.repairRequestId ?? null, body, authorEmail: email, internal: input.internal ?? false },
+      // ค่าเริ่มต้น = บันทึกภายใน (ผู้แจ้งไม่เห็น) ตั้งแต่ 2569-09-06 — กลับด้านจาก ?? false เดิม
+      // ตั้งแต่ /track/[token] โชว์คอมเมนต์ที่ internal=false ให้ผู้แจ้งเห็นได้จริง โน้ตที่พิมพ์เร็ว ๆ
+      // โดยไม่ติ๊กอะไรต้องไม่กลายเป็นข้อความส่งถึงผู้แจ้งโดยไม่ตั้งใจ (ข้อความที่เห็นแล้วเรียกคืนไม่ได้)
+      data: { repairTicketId: input.repairTicketId ?? null, repairRequestId: input.repairRequestId ?? null, body, authorEmail: email, internal: input.internal ?? true },
     });
     // ผูก audit ไว้กับใบซ่อม/คำร้อง (ไม่ใช่ entity "repair_comment" แยก) ให้ตามรอยได้จากไทม์ไลน์เดียวกับ
     // การแก้ไขอื่น ๆ ของใบนั้น — เป็นหลักฐาน ISO เหมือน action อื่นในไฟล์นี้ที่มี logAudit ครบ

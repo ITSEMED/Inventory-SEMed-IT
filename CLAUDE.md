@@ -2888,6 +2888,150 @@ StockItem onHand ตรงจำนวน (16/1/1), หน้า `/assets/periph
 
 ---
 
+## Handoff 2569-09-05 (ต่อ 8) — /his, /crm ใช้หน้าจอชุดเดียวกับบอร์ด IT ทั้งดุ้น + แดชบอร์ด /service-desk-overview ใหม่ + หน้าประวัติของ HIS/CRM
+
+> ผู้ใช้สั่งตรง ๆ: "หน้าของ HIS กับ CRM ทำให้เหมือนกับหน้า ticket ของไอทีเป๊ะ ๆ ส่วน dashboard ให้
+> ออกแบบให้ดูดีสมกับเป็น dashboard รวม ticket" แล้วตอบคำถามเพิ่มอีก 3 ข้อระหว่างทำ (ทำหน้าประวัติ
+> แยกของ HIS/CRM ด้วย · ชิป KPI บนบอร์ดโปรแกรมเมอร์ให้ตรงกับ P1 ไม่ใช่ M2 · แดชบอร์ดเพิ่ม % ทัน SLA
+> รายเดือน + เวลาเฉลี่ยตอบรับ/ปิดงาน + แผนกที่แจ้งมากที่สุด)
+> **ยังไม่ commit** · `npx tsc --noEmit` สะอาด · `npm test` 1058/1063 (baseline 5 fail เดิม ไม่เพิ่ม) ·
+> `eslint` ของไฟล์ที่แตะไม่เพิ่ม error จาก baseline · **ทดสอบบนเบราว์เซอร์จริงแล้ว** (dev server +
+> `.auth/state.json` ที่ 1440/375px — ไม่มี console/page error, ไม่มี horizontal overflow) · ไม่มี
+> migration ใหม่ ไม่ได้แก้ข้อมูลใน production เลยสักแถว
+
+### 1) ⚠️ เลิกมีคอมโพเนนต์ของ /his, /crm แยกอีกชุดแล้ว — ใช้ `RequestsInbox` ตัวเดียวกับ IT
+
+เดิม `src/components/programmer/*` (ProgrammerInbox/Board/Card/StatusPill) เป็นหน้าจอชุดที่สองที่ตัด
+สโคปเหลือแค่บอร์ด+ช่องค้นหา ทุกครั้งที่แก้บอร์ด IT ต้องไล่แก้อีกฝั่งเอง ซึ่งไม่เคยเกิดขึ้นจริง —
+**ลบทั้ง 4 ไฟล์ทิ้งแล้ว** ตอนนี้ทั้ง 3 บอร์ดใช้ `RequestsInbox` (`repairs/requests/requests-inbox.tsx`)
+ตัวเดียวกัน ต่างกันแค่ **RequestWorkflow** ที่ส่งเข้าไป:
+
+**`src/app/(main)/repairs/requests/workflow.tsx` (ไฟล์ใหม่ — แหล่งเดียวของ "ขั้นตอนงานต่อกระดาน")**
+เก็บ `columns` / `columnOf` / `isOpenish` / `editableStatuses` / `lockedStatus` / `singleStream` /
+`historyHref` / `cardTabs` / `collapseColumns` / `kpiFilter` — มี 2 ตัว: `IT_REQUEST_WORKFLOW` (ค่า
+เริ่มต้น) และ `PROGRAMMER_REQUEST_WORKFLOW` ส่งลงลูกทุกชั้นผ่าน React context (`useRequestWorkflow()`)
+**⚠️ ห้าม import `COLUMNS`/`EDITABLE_STATUSES`/`columnOf`/`isOpenish` จาก `shared.ts` ตรง ๆ ใน
+คอมโพเนนต์ที่ใช้ร่วมกันอีก** (จะกลายเป็นบอร์ด IT เสมอโดยไม่รู้ตัว) — ไฟล์ที่แปลงเป็น workflow-driven
+แล้ว: `requests-inbox` · `request-board` · `request-card` · `request-row` · `row-selects` (StatusPill) ·
+`board-filters` · `request-list` · `list-logic` (`buildListTabs`/`matchTab`/`tabCounts`/`listSort` รับ
+พารามิเตอร์เพิ่ม ค่าเริ่มต้นยังเป็นของ IT เดิมทุกตัว เทสต์เดิม 27 เคสผ่านโดยไม่ต้องแก้)
+
+`shared.ts` เพิ่ม `makeTriageSort(openish)` — `triageSort` เดิมกลายเป็น `makeTriageSort(isOpenish)`
+(บอร์ดโปรแกรมเมอร์หยุดนาฬิกาที่ `testing` ส่วน IT หยุดที่ `converted` จึงเรียงลำดับ triage คนละชุด)
+
+**สิ่งที่ /his, /crm ได้เพิ่มมาทันทีจากการรวมครั้งนี้**: สลับบอร์ด/รายการ · ตารางเดสก์ท็อป 8 คอลัมน์ +
+แถบ SLA · การ์ดสถิติ 6 ใบ + ชิปกรองขั้นของงาน · ชิป "งานของฉัน" · ตัวกรองด่วน (เกินกำหนด/ยังไม่มอบหมาย/
+เกิน SLA) · เลือกหลายใบแล้วสั่งงานพร้อมกัน · แบ่งหน้า · ลบคำร้อง · จำมุมมอง/ตัวกรองลง URL+localStorage ·
+empty state ที่บอกว่ากรองอะไรอยู่ · ป้าย priority/status ที่แอดมินตั้งเอง (`TicketLabelsProvider`) ·
+นาฬิกาเวลาทำการ (`BusinessHoursProvider` — เดิม /his, /crm ไม่มี provider นี้เลย แถบ SLA จึงใช้ค่า
+default ไม่ใช่วันหยุดจริงขององค์กร)
+
+`src/components/programmer/programmer-request-board.tsx` (ใหม่) = เปลือก server component ที่ /his และ
+/crm เรียกร่วมกัน (query ผ่าน `loadProgrammerRequests()` เดิมที่ตอนนี้คืน `cfg`/`bh` ออกมาด้วย)
+
+### 2) ชิป "เกิน SLA เดือนนี้ (KPI)" บนบอร์ดโปรแกรมเมอร์วัด P1 ไม่ใช่ M2
+
+`workflow.kpiFilter` — IT ใช้ `breachedResolveSla` (เส้นตายแก้ไขเสร็จ = KPI M2) · HIS/CRM ใช้
+`breachedRespondSla` (เส้นตาย **ตอบรับ** จาก `responseDueDate`/`respondedAt` = KPI P1) ป้ายบนชิป
+เปลี่ยนตามด้วย ("เกิน SLA ตอบรับเดือนนี้ (KPI)") — ตัวเลขที่รายงานจริงยังคำนวณที่ `src/lib/kpi/compute.ts`
+ที่เดียวเหมือนเดิม ชิปนี้เป็นแค่ตัวกรองให้ดูตรงกันคร่าว ๆ
+
+### 3) หน้าประวัติของ HIS/CRM (ใหม่) — `/his/history`, `/crm/history`
+
+แยกจาก `/repairs/requests/history` เพราะหน้านั้นกรอง `streamId = IT_SUPPORT_STREAM_ID` ไว้ (คะแนน
+ความพึงพอใจ/เวลาตอบรับในนั้นคือของ IT โดยนิยาม) · การ์ดสรุป: ปิดแล้วทั้งหมด / ปิดเดือนนี้ + % ตอบรับทัน
+SLA (P1) / เวลาตอบรับเฉลี่ย / คะแนนเฉลี่ย (โผล่เฉพาะ stream ที่เปิด `collectRating`) ไม่งั้นเป็นเวลาปิดงาน
+เฉลี่ยแทน · ตารางเป็น `DataTable` คนละชุดกับของ IT (`programmer-request-history-table.tsx`) — ไม่มี
+คอลัมน์ "สถานที่"/"ใบซ่อมที่เปิด" ที่ไม่มีความหมายกับงานซอฟต์แวร์ แต่มี "ตอบรับใน" + "ใช้เวลารวม"
+(นาทีทำการ) แทน · เวลาทั้งหมดคิดด้วย `businessMinutesBetween` ชุดเดียวกับ KPI
+**⚠️ เส้นตาย "ตอบรับ" ที่นี่ใช้ค่ากลางจาก /settings/ticket-system เท่านั้น ยังไม่รวมค่าตั้งทับต่อ stream**
+(`mergeStreamSla` ยังไม่ถูกเดินสายเข้า `row-mapper.ts` ตั้งแต่เฟส 1) — วันไหนเดินสายต้องแก้ทั้ง 2 ที่พร้อมกัน
+· `src/lib/business-minutes-format.ts` (ใหม่) เป็น TS ธรรมดา ไม่มี "use client"/"server-only" เพราะใช้ทั้ง
+สองฝั่ง (บทเรียนเดิมเรื่อง `toBusinessHoursDto`) · `nav-coverage.test.ts` ขยาย regex เดิมเป็น
+`/^\/(repairs\/requests|his|crm)\/history$/`
+
+### 4) แดชบอร์ด `/service-desk-overview` ใหม่ทั้งหน้า (เดิมมีแค่การ์ดนับ 3 ตัวเลขต่อ stream)
+
+ลำดับการอ่านที่ตั้งใจ: **หนักแค่ไหน → หนักที่ทีมไหน → หยิบใบไหนก่อน/งานไหลเข้าเท่าไร → ทำได้ตามเกณฑ์ไหม
+ใครรับไหว แผนกไหนแจ้งเยอะ**
+
+1. StatTile 4 ใบ (งานค้าง / เกินกำหนด SLA / ยังไม่มอบหมาย / ปิดงาน 7 วัน) — สีเปลี่ยนตามว่ามีปัญหาไหม
+2. การ์ดต่อ stream: ตัวเลขงานค้างตัวใหญ่ + **แถบสัดส่วนขั้นของงาน** (ค้าง 12 ใบที่ยังไม่มีใครแตะ ต่างจาก
+   ค้าง 12 ใบที่ส่งซ่อมไปแล้วโดยสิ้นเชิง) + เกินกำหนด/ยังไม่มอบหมาย/ค้างนานสุด · กดทั้งใบไปบอร์ดจริง
+3. "ต้องหยิบก่อน" 8 ใบรวมทุก stream (เกินกำหนด → ด่วนสูง → ค้างนานสุด ตามกติกา `triageSort`) กดไป
+   หน้ารายละเอียดใบนั้นตรง ๆ · กราฟงานเข้ารายวัน 14 วัน · การ์ด "ความเร็วในการทำงาน" (เวลาตอบรับ/ปิดงาน
+   เฉลี่ย 30 วัน + เทียบ 30 วันก่อนหน้าว่าเร็วขึ้น/ช้าลงกี่ %)
+4. "ทันตามกำหนด SLA รายเดือน" 6 เดือน (เขียว ≥90% / เหลือง 70-89% / แดง <70% — **เดือนที่ไม่มีใบปิดเลย
+   ขึ้น "—" ไม่ใช่ 0%**) · ภาระงานรายคน · แผนกที่แจ้งมากที่สุด 30 วัน
+
+**ไม่ใช้ Recharts เลยโดยตั้งใจ** — กราฟทุกตัวเป็นแท่ง/สัดส่วนเดียว วาดด้วย CSS ได้ตรง ๆ ไม่ต้องแลกด้วย
+client bundle + ปัญหาโหมดพิมพ์ที่เคยเจอกับกราฟในแท็บที่ซ่อนอยู่ · `src/lib/service-desk-overview.ts`
+เขียนใหม่ทั้งไฟล์ (4 query คู่ขนาน ดึงเฉพาะฟิลด์ที่ใช้นับ ไม่ `toRow()`/ไม่ sign รูปแนบ)
+
+### ไฟล์ที่แก้/เพิ่มรอบนี้
+
+**ใหม่**: `src/app/(main)/repairs/requests/workflow.tsx` · `src/lib/business-minutes-format.ts` ·
+`src/components/programmer/{programmer-request-board,programmer-request-history,programmer-request-history-table}.tsx` ·
+`src/app/(main)/{his,crm}/history/page.tsx`
+**ลบ**: `src/components/programmer/{programmer-inbox,programmer-board,programmer-card,programmer-status-pill}.tsx`
+**แก้**: `src/app/(main)/repairs/requests/{requests-inbox,request-board,request-card,request-row,row-selects,board-filters,request-list,list-logic,shared}.tsx|ts` ·
+`src/app/(main)/{his,crm}/page.tsx` · `src/app/(main)/service-desk-overview/page.tsx` ·
+`src/lib/{service-desk-overview,programmer-requests,nav-coverage.test}.ts`
+
+### ค้างอยู่
+
+- ยังไม่ commit
+- ยังไม่มีข้อมูลจริงของ HIS/CRM มากพอจะดูว่าตัวเลขบนแดชบอร์ด/หน้าประวัติสมเหตุผลไหม (ตอนทดสอบมีแค่ใบ
+  mockup "ทดสอบ HIS"/"ทดสอบ CRM" 2 ใบที่ค้างใน production มาจาก handoff ก่อนหน้า — **ยังไม่ได้ลบให้**
+  เพราะเป็นข้อมูล prod ที่ควรให้ผู้ใช้ยืนยันก่อน)
+- ปุ่มลากการ์ดข้ามคอลัมน์บนบอร์ด HIS/CRM ยังไม่ได้ทดสอบด้วยมือจริง (โค้ดใช้เส้นทางเดียวกับ IT ที่
+  ทดสอบแล้ว แต่ `lockedStatus: null` ทำให้ข้ามด่านพิเศษของ IT ไปเลย)
+
+---
+
+### เพิ่มเติม 2569-09-06 — เดินสาย SLA ต่อ stream เข้ากระดาน + ตั้ง SLA ตอบรับของ HIS/CRM (ให้ KPI ถูกต้อง)
+
+> ต่อจากหัวข้อด้านบน ผ่าน `/grill-with-docs` แล้วผู้ใช้ตัดสโคปเหลือ "ขอแค่ให้เก็บ KPI ได้ตรงถูกต้องก็พอ"
+> `npx tsc --noEmit` สะอาด · `npm test` 1058/1063 (baseline 5 fail เดิม) · **แก้ข้อมูล production 2 แถว**
+
+**สิ่งที่เจอตอนไล่ตรวจ (ไม่ใช่บั๊กสูตร — สูตรถูกหมด)**: `RequestStream.slaRespondMinutes` มีคนอ่านที่เดียว
+คือ KPI P1 (`kpi/load.ts`) ส่วน `slaResolveMinutes` **ไม่มีใครอ่านเลย** — กระดาน/แถบ SLA/ธงเกินกำหนด/
+หน้าประวัติ อ่านค่ากลางจาก `/settings/ticket-system` ผ่าน `row-mapper.ts` ทั้งหมด แปลว่าวินาทีที่ใครตั้ง
+SLA ต่อ stream ตัวเลขบนจอกับตัวเลขในรายงาน KPI จะแยกจากกันเงียบ ๆ · และค่ากลางจริงตอนนั้นคือ
+**ตอบรับ = แก้เสร็จ = 1/4/8 ชม. เท่ากันทุกช่อง** (มีคนแก้ SLA แก้เสร็จลงมาเท่าค่าตั้งต้นของ SLA ตอบรับ)
+ทำให้ P1 ไม่ได้วัดความเร็วการรับเรื่องอีกต่อไป มันวัดสิ่งเดียวกับ M2
+
+**สิ่งที่แก้**
+1. **`src/lib/stream-sla.ts` (ใหม่)** — ย้าย `mergeStreamSla`/`slaMinutesFor`/`Priority`/`StreamSla` ออกจาก
+   `stream-config.ts` (ที่มี `import "server-only"` เพราะคุย prisma) มาเป็นไฟล์บริสุทธิ์ เพื่อให้
+   `row-mapper.ts` ใช้ได้โดยไม่ลาก server-only เข้า client bundle · `stream-config.ts` re-export ให้ผู้เรียกเดิม
+2. **`row-mapper.ts` คิดเส้นตายจาก `mergeStreamSla()` แล้ว** (ทั้ง resolve และ respond, หน่วยนาที ผ่าน
+   `addBusinessMinutes`) — ต้องเพิ่ม `slaResolveMinutes/slaRespondMinutes/slaDefaultMinutes` เข้า
+   `stream: { select }` ที่ **4 จุดที่เรียก `toRow()`** (requests/page, requests/[requestId]/page,
+   dispatch/page, lib/programmer-requests) · หน้าประวัติ HIS/CRM ใช้สูตรเดียวกันแล้วเช่นกัน
+   **⚠️ ห้ามคำนวณเส้นตายจาก `cfg` ตรง ๆ ที่ไหนอีก**
+3. **ตั้ง SLA ตอบรับ production**: `his`/`crm` → `{high:30, medium:60, low:120}` นาทีทำการ
+   (ผู้ใช้เลือกเอง) · `slaResolveMinutes` ยังเป็น `null` = สืบทอดค่ากลาง ตั้งใจ
+4. **`/settings/request-streams` โชว์เส้นตายที่มีผลจริงต่อ stream แล้ว** ("ตอบรับ 30 น. / 1 ชม. / 2 ชม. ·
+   แก้เสร็จ …") คำนวณด้วย `mergeStreamSla` ตัวเดียวกับ KPI — เดิมบอกได้แค่ "เว้นว่าง = สืบทอดค่ากลาง"
+   จึงไม่มีใครรู้ว่า KPI ตัดสินด้วยกี่นาทีกันแน่
+
+**ยืนยันด้วยข้อมูลจริง (สคริปต์ throwaway ลบทิ้งแล้ว)**
+- เทียบสูตรเก่า/ใหม่ทุกใบ: **เส้นตายแก้เสร็จเปลี่ยน 0 ใบ** (M2 ของ IT ไม่ขยับเลย) · เส้นตายตอบรับเปลี่ยน
+  เฉพาะ 2 ใบของ HIS/CRM ตามที่ตั้งใจ
+- รัน `computePeriod` ของ `p1_ack_sla` จริง: SLA ที่ KPI ใช้ = it_support 60/240/480 น. · his/crm 30/60/120 น.
+  ก.ย. 2569 ได้ `ontime 1 / total 2 = 50%` (fail เทียบเป้า 90%) พร้อม offender ชี้ใบที่ยังไม่ตอบรับ
+
+**⚠️ ค้างอยู่**
+- **ใบ mockup "ทดสอบ HIS"/"ทดสอบ CRM" 2 ใบยังอยู่ใน production และตอนนี้ถูกนับเข้า KPI P1 เดือน ก.ย. 2569
+  จริง** (คือ total=2 ข้างบนทั้งคู่) — ถ้าจะยื่น QMR ต้องลบก่อน ยังไม่ลบให้เพราะเป็นข้อมูล prod
+- ยังไม่ commit · **ยังไม่ได้ทดสอบบนเบราว์เซอร์** รอบนี้ (`.auth/state.json` หมดอายุกลางทาง ไม่มีรหัสผ่าน
+  ล็อกอินใหม่) — จุดที่ควรเปิดดูจริงก่อนปิดงาน: `/settings/request-streams` (บรรทัดเส้นตายใต้ชื่อ stream),
+  `/his` (ชิป "เกิน SLA ตอบรับเดือนนี้"), `/kpi/p1_ack_sla`
+- ข้อเสนออีก 5 ข้อที่ grill ไว้แล้วแต่ยังไม่ทำ (ปุ่มกลับ/หัวกระดาษพิมพ์ของใบ HIS/CRM · stepper +
+  ปุ่มยืนยันของผู้แจ้ง · คอมเมนต์ default internal · หมวดแจ้งเตือน · CONTEXT.md+ADR) — ตัดสโคปออกตามที่
+  ผู้ใช้สั่งว่าเอาแค่ KPI ก่อน
+
 ## Tech Stack
 
 | Layer | Tool | หมายเหตุ |
@@ -3031,126 +3175,123 @@ request-row,request-detail-panel,row-selects,stream-badge,shared}.tsx|ts`,
 
 ---
 
-## Handoff 2569-09-05 (ต่อ 8) — แยกหน้า HIS/CRM ออกจาก `/repairs/requests` เต็มรูปแบบ + หน้ารวม
+## Handoff 2569-09-05 (ต่อ 8) — แยกคำร้อง HIS/CRM ออกเป็นหน้าของตัวเอง + หน้ารวม + โอนเรื่องข้ามระบบ
 
-> ต่อจาก critique `/repairs/requests` และ `/service` ด้านบน — ผู้ใช้ถามว่าควรแยกคำร้อง HIS/CRM
-> ออกมาเป็นเมนูของตัวเองเลยไหม คุยกันจนได้ข้อสรุป 3 ข้อ: **แยก 2 หน้าเต็มรูปแบบ** (`/his`, `/crm`
-> คนละ URL ไม่ใช่ตัวกรองในบอร์ดเดียว) **ต้องมีมุมมองรวม** สำหรับ IT/ผู้จัดการแยกต่างหาก และ
-> **workflow ใหม่** (โปรแกรมเมอร์แก้เองทั้งหมด ไม่มี vendor ภายนอก) migration **apply เข้า production
-> แล้วจริง** (`prisma migrate deploy`) `npx tsc --noEmit` สะอาด, detector 0 findings, `npm test`
-> 1058/1063 (baseline 5 fail เดิม ไม่เพิ่ม) — **⚠️ ยังไม่ commit** และ **ยังไม่ได้ทดสอบเบราว์เซอร์จริง**
-> (`.auth/state.json` ใช้ไม่ได้ — JWT ข้างในหมดอายุแล้ว แก้แค่ cookie metadata ภายนอกไม่พอ ต่างจาก
-> `last_activity` ที่เป็นแค่ timestamp ธรรมดาแก้ไขได้ ต้องล็อกอินใหม่จริงถึงจะทดสอบต่อได้)
+> เขียนไว้ให้ session ใหม่ (เครื่องไหนก็ได้) อ่านแล้วรู้ทันทีว่ารอบนี้ทำอะไรไปแล้ว ไม่ต้องไล่ diff เอง
+> **สถานะ: เสร็จสมบูรณ์ · ทดสอบจริงบนเบราว์เซอร์ครบทุกจุดแล้ว · commit แล้ว** (auto-commit `61228b3a`
+> ข้อความว่า `"1"` ตามกลไกเดิมของ session — ⚠️ commit นั้น**สวมงานของ session คู่ขนานติดไปด้วย**
+> คืองาน PDF font picker: `reports/*`, `pdf-export-button.tsx`, `report-toolbar.tsx`,
+> `font-size-picker.tsx` ฯลฯ ซึ่งไม่เกี่ยวกับรอบนี้เลย ถ้าจะย้อนดู diff ของงาน HIS/CRM ให้กรองไฟล์เอง)
+> · migration **apply เข้า production แล้วจริง** · `npx tsc --noEmit` สะอาด · detector 0 findings ·
+> lint เท่า baseline ทุกไฟล์ (ตรวจด้วยการ stash เทียบ) · `npm test` 1058/1063 (baseline 5 fail เดิม)
+
+### จุดเริ่มต้น: critique 2 หน้าแล้วพบว่าโครงสร้างผิดตั้งแต่ระดับ IA
+
+รัน `/impeccable critique` แบบ dual-agent 2 รอบ — `/repairs/requests` ได้ **22/40** และ `/service`
+ได้ **20/40** (รายงานเต็มอยู่ที่ `.impeccable/critique/`) ทั้งสองรายงานชี้ปัญหาเดียวกันคนละมุม:
+คำร้อง 3 ประเภท (IT/HIS/CRM) ที่มีเจ้าของคนละคน ถูกยัดรวมในบอร์ดเดียว/การ์ดเดียว แล้วให้ผู้ใช้กรองเอง
+
+**ข้อสรุปที่คุยกับผู้ใช้แล้ว ห้ามตีความใหม่**: แยก **2 หน้าเต็มรูปแบบ** (`/his`, `/crm` คนละ URL
+ไม่ใช่ตัวกรอง) · **ต้องมีมุมมองรวม**แยกต่างหากสำหรับ IT/ผู้จัดการ · **workflow ของโปรแกรมเมอร์คนละชุด**
+(แก้เองทั้งหมด ไม่มี vendor ภายนอก) · **สิทธิ์เข้าถึงเหมือนหน้าอื่น** (staff ทุกคนเข้าได้ ไม่ล็อกเฉพาะเจ้าของ)
 
 ### สิ่งที่ทำ
 
 1. **Schema** — เพิ่มค่า `testing` ใน enum `RequestStatus` (migration
-   `20260905150000_request_status_testing`, pure `ALTER TYPE ... ADD VALUE` ไม่กระทบข้อมูลเดิม)
-   = ขั้น "รอทดสอบ/ยืนยันกับผู้แจ้ง" เฉพาะ HIS/CRM **ไม่นับเป็นสถานะเปิด** (เหมือน `converted` ของ IT —
-   งานส่งมอบแล้ว รอฝ่ายอื่นยืนยัน ไม่ใช่ความล่าช้าของโปรแกรมเมอร์อีกต่อไป)
-2. **`src/lib/programmer-workflow.ts`** (ใหม่) — `PROGRAMMER_COLUMNS` 4 ขั้น (ใหม่/กำลังแก้ไข/
-   รอทดสอบ/ปิดแล้ว) **แยกจาก `COLUMNS` ของบอร์ด IT โดยเจตนา** เพราะ `รออะไหล่`/`ส่งซ่อมอยู่` ไม่มี
-   ความหมายกับบั๊กซอฟต์แวร์เลย และในทางกลับกัน `รอทดสอบ` ก็ไม่มีความหมายกับงานซ่อมฮาร์ดแวร์
-3. **`src/lib/actions/repair-requests.ts`** — เพิ่ม guard กลับด้าน: `testing` ใช้ได้เฉพาะคำร้อง
-   non-it_support (เหมือนที่ `waiting_parts` ถูกกันไว้เฉพาะ it_support อยู่แล้ว) ทั้ง
-   `updateRequestStatus`/`bulkUpdateRequestStatus` · รวม `revalidatePath` 3 เส้นทาง
-   (`/repairs/requests`, `/his`, `/crm`) เป็นฟังก์ชันเดียว `revalidateRequestPaths()` แทนเขียนซ้ำ
-   9 จุด (**บั๊กเล็กที่เจอ+แก้เองระหว่างทำ**: ตอน sed แทนที่แบบ blind มันแทนเนื้อในฟังก์ชันตัวเองด้วย
-   จนกลายเป็น infinite recursion — เจอจาก TS diagnostic ทันที ไม่ทันได้รันจริง)
+   `20260905150000_request_status_testing` — pure `ALTER TYPE ... ADD VALUE` ไม่กระทบข้อมูลเดิม)
+   = ขั้น "รอทดสอบ/ยืนยันกับผู้แจ้ง" ของ HIS/CRM · **ไม่นับเป็นสถานะที่ยังต้องลงมือ** (หลักการเดียวกับ
+   `converted` ของ IT — งานส่งมอบแล้ว รอฝ่ายอื่นยืนยัน ไม่ใช่ความล่าช้าของคนทำอีกต่อไป) ผลคือ
+   `OPENISH_STATUSES` เดิมไม่ต้องแก้เลย เพราะมันเช็คแบบ whitelist อยู่แล้ว
+2. **`src/lib/programmer-workflow.ts`** (ใหม่ — แหล่งเดียวของ workflow ฝั่งโปรแกรมเมอร์) —
+   `PROGRAMMER_COLUMNS` 4 ขั้น (ใหม่/กำลังแก้ไข/รอทดสอบ/ปิดแล้ว) · `PROGRAMMER_WORKFLOW_STEPS` +
+   `programmerStepIndexOf()` (stepper หน้ารายละเอียด) · `isProgrammerStream()` +
+   `PROGRAMMER_STREAM_CODES` ⚠️ **ห้าม hardcode "his"/"crm" ที่อื่นอีก เพิ่ม stream ใหม่ให้เติมที่นี่ที่เดียว**
+3. **`src/lib/actions/repair-requests.ts`** —
+   - guard กลับด้าน: `testing` ใช้ได้เฉพาะ non-it_support (คู่กับ `waiting_parts` ที่กันไว้เฉพาะ
+     it_support อยู่แล้ว) ทั้งเดี่ยวและ bulk
+   - `revalidateRequestPaths()` รวม 3 เส้นทาง (`/repairs/requests`, `/his`, `/crm`) แทนเขียนซ้ำ 9 จุด
+   - **`transferRequestStream()` (ใหม่) — โอนเรื่องข้ามระบบ** อ่านคอมเมนต์เต็มในโค้ดก่อนแก้ต่อ
+     ผลข้างเคียง 4 อย่างที่จัดการไว้แล้ว: **เลขที่ใบไม่เปลี่ยน** (ผู้แจ้งใช้ติดตามอยู่ ยอมให้ prefix ไม่ตรง
+     stream ปัจจุบัน) · สถานะเฉพาะฝั่ง (`waiting_parts`/`testing`) ตกกลับเป็น `reviewing` ·
+     **ห้ามย้ายใบที่แปลงเป็นใบซ่อมแล้ว** (ใบซ่อมผูกกับงาน IT จะกลายเป็นลูกกำพร้า) · ล้างผู้รับผิดชอบเดิม
+     แล้วตั้งเป็นเจ้าของของ stream ปลายทางถ้ามี (`defaultAssigneeEmail` + เช็คว่าบัญชียัง active)
 4. **`src/lib/programmer-requests.ts`** / **`src/lib/service-desk-overview.ts`** (ใหม่) — loader
-   ฝั่ง server แยกจาก `repairs/requests/page.tsx` แต่ reuse `toRow()`/`Row`/`RequestWithRelations`
-   เดิมทุกประการ (SLA/overdue ต้องคำนวณสูตรเดียวกันทั้งระบบเสมอ) เงื่อนไข "ยังไม่จบ" เปลี่ยนจาก
-   whitelist สถานะเปิดทีละตัวเป็น `status notIn [closed, on_hold]` — เพราะ "รอทดสอบ" ก็ยังนับเป็น
-   "ยังไม่จบงาน" (แค่ไม่นับ SLA) ยืดหยุ่นกว่าต้องแก้ whitelist ทุกครั้งที่มีขั้นใหม่
-5. **`src/components/programmer/`** (ใหม่) — `programmer-status-pill.tsx`/`programmer-card.tsx`/
-   `programmer-board.tsx`/`programmer-inbox.tsx` มิเรอร์โครงจาก `repairs/requests/` แต่ตัดส่วนที่ไม่มี
-   ความหมาย (ไม่มี StreamStrip เพราะหน้าเดียวมีแค่ stream เดียวอยู่แล้ว, ไม่มี convertedTicket UI เพราะ
-   HIS/CRM แปลงเป็นใบซ่อมไม่ได้) **reuse ตรงๆ**: `AssigneePill` จาก `row-selects.tsx` (generic อยู่แล้ว
-   ไม่ผูกกับ workflow), `KanbanBoard`/`KanbanCard`/`KanbanColumnTabs` จาก `components/kanban/`,
-   `PRIORITY_META`/`fmtDue`/`Row`/`Staff` type จาก `repairs/requests/shared.ts`
-6. **`/his`, `/crm`** (route ใหม่) — query กรอง stream ตายตัวตั้งแต่ query ไม่มีตัวเลือกสลับ stream ใน
-   หน้าเลย (แยกเต็มรูปแบบตามที่ตกลง) **ตัดสโคปเทียบกับ `/repairs/requests` โดยเจตนา** (ข้อมูลยังเกือบ
-   0 ใบ ไม่คุ้มทำตั้งแต่ตอนนี้): มีแค่โหมดบอร์ด ไม่มีโหมดรายการ/ตาราง/แบ่งหน้า/bulk actions/ลบคำร้อง —
-   เพิ่มทีหลังได้ถ้าปริมาณงานโตจริง หน้ารายละเอียดยังใช้ `/repairs/requests/[id]` ร่วมกัน (ไม่ fork)
-7. **`/service-desk-overview`** (route ใหม่) — มุมมองรวมสำหรับ IT/ผู้จัดการ อ่านอย่างเดียว ไม่ใช่กระดาน
-   ปฏิบัติการ สรุป 3 ตัวเลขต่อ stream (ยังไม่จบ/เกินกำหนด/ยังไม่มอบหมาย) พร้อมลิงก์เข้าบอร์ดจริงของ
-   stream นั้น query เบา (ไม่ `toRow()`/sign รูปแนบ เพราะไม่แสดงการ์ดทีละใบ)
-8. **สิทธิ์เข้าถึง** — เหมือนหน้าอื่นทุกประการ (staff ทุกคนเข้าได้ ไม่มี capability ใหม่) — ยืนยันแล้วว่า
-   `proxy.ts` matcher ครอบทุก route ที่ไม่ได้อยู่ใน `isPublicRoute` โดยอัตโนมัติ ไม่ต้องเพิ่ม guard เอง
-9. **เมนู** — เพิ่ม `/service-desk-overview`, `/his`, `/crm` เข้ากลุ่ม "Service Desk" ใน sidebar
-   (`nav-coverage.test.ts` ผ่านทั้ง 2 เทสต์)
+   ฝั่ง server แต่ **reuse `toRow()`/`Row` เดิมทุกประการ** (SLA/overdue ต้องคำนวณสูตรเดียวกันทั้งระบบ)
+   เงื่อนไข "ยังไม่จบ" ใช้ `status notIn [closed, on_hold]` แทน whitelist ทีละสถานะ — ยืดหยุ่นกว่าเวลามี
+   ขั้นใหม่ · overview ตั้งใจ query เบา (ไม่ `toRow()`/ไม่ sign รูปแนบ เพราะไม่แสดงการ์ดทีละใบ)
+5. **`src/components/programmer/`** (ใหม่ 4 ไฟล์) — มิเรอร์โครงจาก `repairs/requests/` แต่ตัดของที่ไม่มี
+   ความหมาย (ไม่มี StreamStrip เพราะหน้าเดียว = stream เดียว, ไม่มี convertedTicket UI)
+   **reuse ตรง ๆ**: `AssigneePill` (`row-selects.tsx` — generic ไม่ผูก workflow), `KanbanBoard`/
+   `KanbanCard`/`KanbanColumnTabs`, `PRIORITY_META`/`fmtDue`/`Row`/`Staff` จาก `requests/shared.ts`
+6. **`/his`, `/crm`** (route ใหม่) — กรอง stream ตายตัวตั้งแต่ query ไม่มีตัวเลือกสลับในหน้าเลย ·
+   หน้ารายละเอียดยังใช้ `/repairs/requests/[id]` ร่วมกัน (ไม่ fork) · **ตัดสโคปโดยเจตนา**: มีแค่โหมด
+   บอร์ด ไม่มีโหมดรายการ/ตาราง/แบ่งหน้า/bulk actions/ลบคำร้อง — เพิ่มทีหลังได้ถ้าปริมาณงานโตจริง
+7. **`/service-desk-overview`** (route ใหม่) — มุมมองรวม อ่านอย่างเดียว ไม่ใช่กระดานปฏิบัติการ
+   3 ตัวเลขต่อ stream (ยังไม่จบ/เกินกำหนด/ยังไม่มอบหมาย) + ลิงก์เข้าบอร์ดจริง
+8. **`/repairs/requests` + `/repairs/dispatch` เหลือเฉพาะงาน IT** — กรอง `streamId:
+   IT_SUPPORT_STREAM_ID` ตั้งแต่ระดับ query (ไม่ใช่ซ่อนใน UI) ชิปกรองประเภทหายไปเองเพราะเหลือ stream
+   เดียว · ตัด query `requestStream` + prop `defaultStreamCode` ที่หมดความหมายทิ้ง ·
+   `/repairs/requests/history` กรอง IT อยู่แล้วตั้งแต่เดิม
+9. **แยก alert เป็น `hisPendingRequests` / `crmPendingRequests`** (เดิมกองรวม
+   `programmerPendingRequests` ที่ลิงก์ไป `/repairs/requests` เปล่า ๆ) — ณภัทรดู HIS / ปรเมศวร์ดู CRM
+   รวมกองแปลว่าแต่ละคนต้องอ่านเลขที่มีงานของอีกคนปนทุกครั้ง **แก้ครบ 7 จุดตามกติกา**: `registry.ts` +
+   `registry.test.ts` (30→31) + `alerts.ts` + `alerts-board.tsx` + `alerts/page.tsx` +
+   `today-board.tsx`/`today/page.tsx` + `actions/alerts.ts` (`getAlertPulse`)
+   · query ยังยิงครั้งเดียวเหมือนเดิม แค่แบ่งกองใน JS ไม่เพิ่ม round-trip
+10. **เมนู** — เพิ่ม `/service-desk-overview`, `/his`, `/crm` เข้ากลุ่ม "Service Desk"
 
-### ที่จงใจไม่ทำ (ตัดสโคป ไม่ใช่ลืม)
+### บั๊กที่เจอจากการทดสอบจริง (แก้ครบแล้วทั้งหมด)
 
-- ไม่มีโหมดรายการ/ตาราง/bulk actions/ลบคำร้องใน `/his`, `/crm` (ดูข้อ 6)
-- ไม่มี UI แก้ไขคอลัมน์/SLA ของบอร์ดโปรแกรมเมอร์ (ใช้ค่ากลางเดียวกับ `/repairs/requests` ผ่าน
-  `RequestStream.sla` ที่ตั้งได้ที่ `/settings/request-streams` อยู่แล้วตั้งแต่เฟส 1)
-- ไม่มีปุ่ม "โอนเรื่องข้ามระบบ" (IT↔HIS↔CRM) — คำถามที่ค้างจาก critique `/service` ข้อ 2 ("พยาบาลไม่รู้
-  ว่าปัญหาเป็นของ IT หรือโปรแกรมเมอร์") ยังไม่ได้แก้ ยังต้องเปิดใบใหม่คนละ stream เอง
-- ไม่ได้แก้ href ของ alert `programmerPendingRequests` (ยังชี้ `/repairs/requests` เปล่าๆ ตาม
-  handoff ก่อนหน้า) — ตอนนี้ควรชี้ `/his`/`/crm` ตามจริงแล้ว แต่ยังไม่ได้แก้ในรอบนี้
+ผู้ใช้ให้ล็อกอินจริง (`admin@semed.co.th`) แล้วสั่งทดสอบแบบ mockup — ส่งคำร้องผ่าน**ฟอร์มสาธารณะจริง**
+ทั้ง HIS/CRM/IT แล้วเดินงานเต็มวงจร **ข้อมูลทดสอบลบออกครบแล้วทุกใบ**
 
-### ยังไม่ได้ทำ / ต้องทำต่อก่อนถือว่าจบงาน
-
-- **ยังไม่ commit** — working tree ตอนนี้มีไฟล์ของ session คู่ขนานปนอยู่เยอะ (`reports/*`,
-  `pdf-export-button.tsx`, `pdf-fonts.ts`, `report-document.tsx`, `report-font.ts` ฯลฯ — งาน font
-  picker ของ PDF export ที่ไม่เกี่ยวกับรอบนี้เลย) **ห้าม `git add -A`** ไฟล์ของรอบนี้มีแค่: 
-  `prisma/schema.prisma`, `prisma/migrations/20260905150000_request_status_testing/`,
-  `src/app/(main)/repairs/requests/shared.ts`, `src/components/layout/sidebar.tsx`,
-  `src/lib/actions/repair-requests.ts`, `src/app/(main)/{crm,his,service-desk-overview}/`,
-  `src/components/programmer/`, `src/lib/{programmer-requests,programmer-workflow,
-  service-desk-overview}.ts`
-- **ยังไม่ได้ทดสอบเบราว์เซอร์จริงเลยสักจุด** — `.auth/state.json` ใช้ไม่ได้ (JWT ข้างใน token หมดอายุ
-  จริง ลองแก้แค่ค่า `last_activity` cookie ภายนอกแล้วไม่พอ เพราะ Supabase validate ตัว JWT เองอีกชั้น)
-  ต้องล็อกอินใหม่ผ่าน `npx playwright open --save-storage=.auth/state.json` ก่อนทดสอบ: เปิด `/his`,
-  `/crm` ดูว่าเห็นเฉพาะ stream ตัวเอง, ลาก/เปลี่ยนสถานะไปเป็น "รอทดสอบ" ได้จริง, มอบหมายงานทำงาน,
-  `/service-desk-overview` ตัวเลขตรงกับที่เห็นในบอร์ดจริง, เมนู sidebar โผล่ครบ 3 รายการใหม่
-- ปิด dev server ที่เปิดทดสอบไปแล้ว (PID เดิม 1920 ถูกสั่งปิดไปกลางทางเพราะ EPERM lock ของ
-  `prisma generate` — ผู้ใช้ยืนยันให้ปิดได้ — เปิดใหม่ชั่วคราวเพื่อทดสอบ auth แล้วปิดเองหลังจบ)
-
-**ไฟล์ที่แก้/เพิ่มรอบนี้**: ดูรายการในหัวข้อ "ยังไม่ commit" ด้านบน
-
-### รอบทดสอบจริง (mockup) — เจอบั๊ก 3 ตัว แก้ครบ + ทำต่ออีก 3 ข้อ
-
-ผู้ใช้ให้ล็อกอินจริง (`admin@semed.co.th`) แล้วสั่งให้ทดสอบแบบ mockup — ส่งคำร้องผ่านฟอร์มสาธารณะจริง
-ทั้ง HIS/CRM/IT แล้วเดินงานเต็มวงจรบนบอร์ด **ข้อมูลทดสอบลบออกครบแล้วทุกใบ**
-
-**บั๊กที่เจอจากการทดสอบจริง (แก้แล้วทั้งหมด)**:
-1. **หน้ารายละเอียดคำร้องใช้ stepper ของ IT กับทุก stream** — คำร้อง HIS ที่อยู่สถานะ `testing` ถูก
+1. **หน้ารายละเอียดใช้ stepper ของ IT กับทุก stream** — คำร้อง HIS ที่อยู่สถานะ `testing` ถูก
    `stepIndexOf()` ตีกลับเป็น 0 = แสดงว่ายังเป็น "ใหม่" (ผิดคนละขั้ว) และโชว์ขั้น "รออะไหล่/ส่งซ่อมอยู่"
-   ที่ไม่มีทางเกิดกับงานซอฟต์แวร์ → เพิ่ม `PROGRAMMER_WORKFLOW_STEPS`/`programmerStepIndexOf`/
-   `isProgrammerStream` ใน `programmer-workflow.ts` แล้วให้ `RequestTracker` เลือกชุดตาม streamCode
+   ที่ไม่มีทางเกิดกับงานซอฟต์แวร์ → `RequestTracker` รับ `streamCode` แล้วเลือกชุดขั้นตอน/พาดหัวตาม stream
 2. **dropdown สถานะในหน้ารายละเอียดว่างเปล่า** — `defaultValue="testing"` ไม่มี `<option>` ตรงกัน
-   (มีแต่ `EDITABLE_STATUSES` ของ IT) และยังเสนอ "รออะไหล่" ให้ HIS/CRM ที่ server reject ทิ้งเสมอ →
-   สลับชุดตาม stream เช่นกัน
-3. **Hydration error จริง** (บั๊กเดิมที่ handoff 2569-09-04 บันทึกว่าเจอแล้วแต่ไม่ได้แก้) — ไล่ DOM จน
-   pinpoint: `repair-comments.tsx` วาง `<Badge>` (เรนเดอร์เป็น `<div>`) ไว้ใน `<p>` ผิดสเปก HTML →
-   เปลี่ยนเป็น `<div>` ยืนยันแล้วว่า `<p> ที่มี <div>` เหลือ 0 จุด
-   บวก polish: หน้ารายละเอียด HIS/CRM ไม่โชว์ "ไม่ระบุประเภทปัญหา"/"ไม่ระบุสถานที่" อีก (สอง stream นี้
-   ไม่เก็บฟิลด์พวกนี้ตั้งแต่ในฟอร์มอยู่แล้ว การขึ้นแบบนั้นทำให้เข้าใจผิดว่าผู้แจ้งลืมกรอก)
+   (มีแต่ `EDITABLE_STATUSES` ของ IT) แถมเสนอ "รออะไหล่" ให้ HIS/CRM ที่ server reject ทิ้งเสมอ →
+   สลับชุดสถานะตาม stream เช่นกัน
+3. **Hydration error จริงบนหน้ารายละเอียด** (บั๊กเดิมที่ handoff 2569-09-04 บันทึกว่าเจอแล้วแต่ไม่ได้แก้)
+   — ไล่ DOM จน pinpoint ได้: `repair-comments.tsx` วาง `<Badge>` (เรนเดอร์เป็น `<div>`) ไว้ใน `<p>`
+   ผิดสเปก HTML เบราว์เซอร์ปิด `<p>` ให้เองก่อนถึง `<div>` → DOM ฝั่ง client ไม่ตรงกับ server
+   แก้เป็น `<div>` ยืนยันแล้วว่าเหลือ 0 จุด **ถ้าจะใส่ `<Badge>` ที่ไหนอีก อย่าใส่ใน `<p>`**
+4. (polish) หน้ารายละเอียด HIS/CRM ไม่โชว์ "ไม่ระบุประเภทปัญหา"/"ไม่ระบุสถานที่" อีก — สอง stream นี้
+   ไม่เก็บฟิลด์พวกนี้ตั้งแต่ในฟอร์มอยู่แล้ว (`TicketField.streamCode`) การขึ้นแบบนั้นทำให้เข้าใจผิดว่า
+   ผู้แจ้งลืมกรอก · ของ IT ยังแสดงเหมือนเดิม (ตรวจแล้วไม่ regression)
 
-**แล้วทำต่ออีก 3 ข้อตามที่เสนอไว้**:
-1. **`/repairs/requests` + `/repairs/dispatch` เหลือเฉพาะงาน IT** (`streamId: IT_SUPPORT_STREAM_ID`
-   ตั้งแต่ระดับ query) — ชิปกรองประเภทหายไปเองเพราะเหลือ stream เดียว · ตัด query `requestStream` +
-   prop `defaultStreamCode` ที่ไม่มีความหมายอีกต่อไปทิ้ง · `/repairs/requests/history` กรอง IT อยู่แล้ว
-2. **แยก alert เป็น `hisPendingRequests` / `crmPendingRequests`** (เดิมกองเดียว
-   `programmerPendingRequests` ที่ลิงก์ไป `/repairs/requests` เปล่า ๆ) — ณภัทรกับปรเมศวร์ดูคนละระบบ
-   รวมกองแปลว่าต้องอ่านเลขที่มีงานของอีกคนปนทุกครั้ง ตอนนี้แต่ละหมวดลิงก์ไป `/his`/`/crm` ตรง ๆ
-   **แก้ครบ 6 จุดตามกติกา**: `registry.ts` + `registry.test.ts` (30→31) + `alerts.ts` (query เดิม
-   ยิงครั้งเดียวแล้วแบ่งกองใน JS ไม่เพิ่ม round-trip) + `alerts-board.tsx` + `alerts/page.tsx` +
-   `today-board.tsx`/`today/page.tsx` + `actions/alerts.ts` (getAlertPulse)
-3. **ปุ่มโอนเรื่องข้ามระบบ** — action ใหม่ `transferRequestStream()` + dropdown "ย้ายประเภทคำร้อง" ใน
-   การ์ด "สถานะ & มอบหมาย" ของหน้ารายละเอียด แก้ปัญหาที่ critique `/service` ตั้งคำถามไว้ ("พยาบาลที่
-   เข้า HIS ไม่ได้ อาจเป็นเน็ตหลุด = งาน IT ซึ่งเธอแยกไม่ออกและไม่ควรต้องแยก")
-   **ผลข้างเคียงที่จัดการไว้แล้ว** (อ่านคอมเมนต์เต็มในโค้ดก่อนแก้ต่อ): เลขที่ใบไม่เปลี่ยน (ผู้แจ้งใช้
-   ติดตามอยู่ ยอมให้ prefix ไม่ตรง stream) · สถานะเฉพาะฝั่ง (`waiting_parts`/`testing`) ตกกลับเป็น
-   `reviewing` · ห้ามย้ายใบที่แปลงเป็นใบซ่อมแล้ว (ใบซ่อมจะกลายเป็นลูกกำพร้า) · ผู้รับผิดชอบเดิมถูกล้าง
-   แล้วตั้งเป็นเจ้าของของ stream ปลายทางถ้ามี
+### ผลทดสอบจริง (ผ่านครบ)
 
-**ทดสอบจริงผ่านครบทุกจุด** (ส่งฟอร์มจริง → บอร์ด → โอนข้ามระบบ → ปิดงาน): บอร์ด IT ไม่มี HIS ปนแล้ว ·
-dispatch สะอาด · `/alerts` + `/today` มี 2 หมวดใหม่ลิงก์ถูก · โอน HIS→IT แล้วเลขที่ใบคงเดิม stepper
-สลับเป็นของ IT ใบโผล่บนบอร์ด IT และหายจาก `/his` จริง · drag & drop ทำงาน · ค้นหา/empty state ทำงาน ·
-มือถือ 375px ไม่มี overflow และพื้นที่กดต่ำกว่า 44px = 0 · ไม่มี console error เหลือเลย
+ส่งฟอร์มจริง → บอร์ด → โอนข้ามระบบ → ปิดงาน · บอร์ด IT ไม่มี HIS ปนแล้ว · dispatch สะอาด ·
+`/alerts` + `/today` มี 2 หมวดใหม่ลิงก์ถูก · โอน HIS→IT แล้ว **เลขที่ใบคงเดิม** stepper สลับเป็นของ IT
+ใบโผล่บนบอร์ด IT และหายจาก `/his` จริง · drag & drop ทำงาน · ค้นหา/empty state ทำงาน · ปิดงานแล้ว
+dropdown ถูก disable · มือถือ 375px ไม่มี overflow และพื้นที่กดต่ำกว่า 44px = **0** · ไม่มี console error
 
-⚠️ **หมายเหตุ**: หมวด CRM ไม่โผล่บน `/today` ตอนทดสอบ — **ไม่ใช่บั๊ก** เพราะ `/today` ซ่อนหมวดที่ว่าง
-และ CRM ไม่มีใบสถานะ `new` เลยตอนนั้น (ใบเดียวที่มีอยู่สถานะ `reviewing`)
+⚠️ **จุดที่ดูเหมือนบั๊กแต่ไม่ใช่**: หมวด CRM ไม่โผล่บน `/today` ตอนทดสอบ เพราะหน้านั้นซ่อนหมวดที่ว่าง
+และตอนนั้น CRM ไม่มีใบสถานะ `new` เลย (ใบเดียวที่มีอยู่เป็น `reviewing`) — ยืนยันด้วย query ตรงแล้ว
+
+### ที่ยังไม่ได้ทำ (ตัดสโคป/รอตัดสินใจ — ไม่ใช่ของที่ลืม)
+
+- **`/his`, `/crm` ไม่มีโหมดรายการ/ตาราง/แบ่งหน้า/bulk actions/ลบคำร้อง** (มีแค่บอร์ด) — ตัดสโคปเพราะ
+  ข้อมูลจริงยังเกือบ 0 ใบ ถ้าปริมาณงานโตค่อยเพิ่ม โดย reuse `RequestList` ของบอร์ด IT ได้แต่ต้อง
+  parameterize ชุดสถานะก่อน (ตอนนี้ผูกกับ `LIST_TABS`/`EDITABLE_STATUSES` ของ IT ตายตัว)
+- ไม่มี UI ตั้งค่าคอลัมน์/SLA เฉพาะบอร์ดโปรแกรมเมอร์ (ใช้ค่าจาก `/settings/request-streams` ที่มีอยู่แล้ว)
+- **ใบ mockup เก่า 2 ใบยังค้างใน production**: `HIS-20260905-0001` / `CRM-20260905-0001`
+  (ผู้แจ้ง "รัชชานนท์ เสือสิงห์" รายละเอียด "ทดสอบ HIS"/"ทดสอบ CRM") — เป็นของรอบทดสอบก่อนหน้า
+  ไม่ได้ลบให้เพราะไม่ใช่ของรอบนี้ ลบได้เลยถ้าต้องการ
+- `.auth/state.json` ตอนนี้เป็น session สดที่ล็อกอินไว้แล้ว (หมดอายุตามปกติของระบบ = 2 ชม.
+  ของ `IDLE_TIMEOUT_MS`) ถ้าหมดอีกให้ล็อกอินใหม่ด้วยสคริปต์ Playwright ที่ fill `#lgc-email` /
+  `#lgc-password` แล้ว `ctx.storageState({ path: ".auth/state.json" })` — **แก้ค่า cookie
+  `last_activity` เองไม่พอ** เพราะ Supabase validate JWT ข้างใน token อีกชั้น
+
+### กับดักที่เจอระหว่างทำ (สำหรับคนแก้ต่อ)
+
+- **`prisma generate` ติด `EPERM`** เพราะ dev server ถือ lock ไฟล์ `query_engine-windows.dll.node`
+  ต้องปิด process ที่ฟัง port 3000 ก่อน (เช็ค `ListAgents` ก่อนฆ่าเสมอ — มี session คู่ขนานใช้ repo นี้อยู่จริง)
+- **TS diagnostic ใน editor ค้างเป็นของเก่าหลัง `prisma generate`** — ฟ้องว่า `"testing"` ไม่มีใน
+  enum ทั้งที่มีแล้ว **ให้เชื่อ `npx tsc --noEmit` เท่านั้น** อย่าไล่แก้ตาม diagnostic
+- **อย่าใช้ sed/replace แบบ blind กับชื่อฟังก์ชันที่ตัวเองกำลังสร้าง** — ตอนรวม `revalidatePath` เป็น
+  `revalidateRequestPaths()` การ replace ทับเนื้อในฟังก์ชันตัวเองจนเป็น infinite recursion (จับได้ทัน)
+- **Playwright: `getByText()` ชนกับ SVG ตกแต่งพื้นหลัง** — คำอย่าง "Hardware" มีอยู่ในวงจรพื้นหลังของ
+  หน้าสาธารณะด้วย ต้อง scope ด้วย `form ...` หรือ selector เจาะจงเสมอ · ช่องชื่อผู้แจ้งเป็น Radix
+  Popover + `input[role=combobox]` ข้างใน (ไม่ใช่ input ตรง ๆ) · radio ความเร่งด่วนไม่มี `value`
+  attribute ต้องคลิกที่ `<label>`

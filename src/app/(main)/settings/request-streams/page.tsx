@@ -5,6 +5,8 @@ import { BackLink } from "@/components/ui/back-link";
 import { prisma } from "@/lib/prisma";
 import { requireCap } from "@/lib/actions/_session";
 import { getTicketConfig } from "@/lib/ticket-config";
+import { mergeStreamSla, type Priority } from "@/lib/stream-sla";
+import { fmtBusinessMinutes } from "@/lib/business-minutes-format";
 import { RequestStreamManager } from "./request-stream-manager";
 
 export const dynamic = "force-dynamic";
@@ -16,6 +18,18 @@ export default async function RequestStreamsSettingsPage() {
     prisma.requestStream.findMany({ where: { deletedAt: null }, orderBy: { sortOrder: "asc" } }),
     getTicketConfig(),
   ]);
+
+  // เส้นตายที่มีผลจริงต่อ stream (หลังรวมค่าตั้งทับกับค่ากลางแล้ว) — ตัวเลขชุดเดียวกับที่ row-mapper
+  // ใช้ติดธง "เกินกำหนด" บนกระดาน และที่ kpi/compute.ts ใช้ตัดสิน M2/P1 · คำนวณที่นี่เพราะ
+  // mergeStreamSla ต้องการค่ากลางจาก getTicketConfig() ซึ่งอ่านได้เฉพาะฝั่ง server
+  const order: Priority[] = ["high", "medium", "low"];
+  const slaSummary = Object.fromEntries(
+    streams.map((s) => {
+      const sla = mergeStreamSla(s, cfg);
+      const line = (m: Record<Priority, number>) => order.map((p) => fmtBusinessMinutes(m[p])).join(" / ");
+      return [s.id, { respond: line(sla.respondMinutes), resolve: line(sla.resolveMinutes) }];
+    })
+  );
 
   return (
     <PageShell
@@ -60,6 +74,7 @@ export default async function RequestStreamsSettingsPage() {
           isSystem: s.isSystem,
           sortOrder: s.sortOrder,
         }))}
+        slaSummary={slaSummary}
       />
     </PageShell>
   );
