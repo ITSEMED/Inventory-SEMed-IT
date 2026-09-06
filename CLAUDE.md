@@ -3359,3 +3359,17 @@ dropdown ถูก disable · มือถือ 375px ไม่มี overflow 
   หน้าสาธารณะด้วย ต้อง scope ด้วย `form ...` หรือ selector เจาะจงเสมอ · ช่องชื่อผู้แจ้งเป็น Radix
   Popover + `input[role=combobox]` ข้างใน (ไม่ใช่ input ตรง ๆ) · radio ความเร่งด่วนไม่มี `value`
   attribute ต้องคลิกที่ `<label>`
+
+## Agent skills
+
+### Issue tracker
+
+Issues live in GitHub Issues for `Ratchanon-ransomware/Inventory-SEMed-IT`, using the `gh` CLI. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Default five-role vocabulary (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`) used verbatim. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: root `CONTEXT.md` + `docs/adr/`. See `docs/agents/domain.md`.
