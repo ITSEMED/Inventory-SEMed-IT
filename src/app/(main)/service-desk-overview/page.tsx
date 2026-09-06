@@ -1,7 +1,7 @@
 import Link from "next/link";
 import {
   AlarmClock, ArrowRight, Building2, CalendarDays, CheckCircle2, ChevronRight, Gauge, Inbox,
-  Layers, Sparkles, Timer, TrendingUp, UserPlus, Users,
+  Layers, Palette, Sparkles, Timer, TrendingUp, UserPlus, Users,
 } from "lucide-react";
 import { PageShell } from "@/components/layout/page-shell";
 import { SectionCard } from "@/components/ui/section-card";
@@ -11,9 +11,10 @@ import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { fmtBusinessMinutes } from "@/lib/business-minutes-format";
 import { ACCENT, PRIORITY_META } from "@/app/(main)/repairs/requests/shared";
+import { requireAuth } from "@/lib/actions/_session";
 import {
   loadServiceDeskOverview,
-  type DepartmentLoad, type IntakePoint, type SlaTrendPoint,
+  type DepartmentLoad, type DesignStat, type IntakePoint, type SlaTrendPoint,
   type StreamStat, type UrgentRow, type WorkloadRow,
 } from "@/lib/service-desk-overview";
 
@@ -31,14 +32,15 @@ export const dynamic = "force-dynamic";
  * ไม่ต้องแลกด้วย client bundle + ปัญหาโหมดพิมพ์ที่เคยเจอกับกราฟในแท็บที่ซ่อนอยู่
  */
 export default async function ServiceDeskOverviewPage() {
-  const { streams, totals, urgent, workload, intake, intakeMax, slaTrend, speed, topDepartments } =
+  await requireAuth();
+  const { streams, design, totals, urgent, workload, intake, intakeMax, slaTrend, speed, topDepartments } =
     await loadServiceDeskOverview();
   const intakeTotal = intake.reduce((s, d) => s + d.total, 0);
 
   return (
     <PageShell
       title="ภาพรวมงานบริการ"
-      subtitle="สรุปคำร้องที่ยังไม่จบทั้ง 3 ประเภท — กดตัวเลขหรือใบงานเพื่อไปทำงานจริงที่บอร์ดของประเภทนั้น"
+      subtitle="สรุปงานที่ยังไม่จบทุกช่องรับงาน — กดตัวเลขหรือใบงานเพื่อไปทำงานจริงที่บอร์ดของประเภทนั้น"
     >
       <div className="space-y-4">
         {/* ---------- 1. ตอนนี้หนักแค่ไหน ---------- */}
@@ -58,8 +60,9 @@ export default async function ServiceDeskOverviewPage() {
             action={<Link href="/settings/request-streams" className="text-xs font-medium text-primary hover:underline">ไปที่หน้าตั้งค่า</Link>}
           />
         ) : (
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-2 2xl:grid-cols-4">
             {streams.map((s) => <StreamCard key={s.code} stat={s} />)}
+            <DesignCard stat={design} />
           </div>
         )}
 
@@ -105,6 +108,12 @@ export default async function ServiceDeskOverviewPage() {
             actions={<span className="text-2xs text-muted-foreground">นับจากใบที่ปิดในเดือนนั้น · 6 เดือนล่าสุด</span>}
           >
             <SlaTrend points={slaTrend} />
+            {/* ตัวเลขนี้ดูแนวโน้มการทำงาน ไม่ใช่ตัวเลข KPI ที่ส่ง QMR (รวมทุก stream ปนกัน ใช้
+                closedAt/convertedTicket ไม่ใช่ handedOffAt ผ่าน judge()/เป้า/การล็อกงวดของ KPI จริง) */}
+            <p className="mt-2 text-2xs text-muted-foreground">
+              ตัวเลขนี้ดูแนวโน้มการทำงาน ไม่ใช่ตัวเลข KPI ที่ส่ง QMR — ดูตัวเลขทางการที่{" "}
+              <Link href="/kpi" className="text-primary underline-offset-4 hover:underline">ตัวชี้วัด KPI</Link>
+            </p>
           </SectionCard>
 
           <div className="space-y-3">
@@ -115,7 +124,7 @@ export default async function ServiceDeskOverviewPage() {
               contentClassName="space-y-2.5"
             >
               {workload.length === 0 ? (
-                <p className="py-2 text-xs text-muted-foreground">ยังไม่มีใบไหนถูกมอบหมาย</p>
+                <EmptyState icon={<Users className="h-6 w-6" />} title="ยังไม่มีใบไหนถูกมอบหมาย" className="py-6" />
               ) : (
                 workload.map((w) => <WorkloadBar key={w.email} row={w} max={Math.max(...workload.map((x) => x.open))} />)
               )}
@@ -128,7 +137,7 @@ export default async function ServiceDeskOverviewPage() {
               contentClassName="space-y-2.5"
             >
               {topDepartments.length === 0 ? (
-                <p className="py-2 text-xs text-muted-foreground">ยังไม่มีคำร้องในช่วง 30 วันล่าสุด</p>
+                <EmptyState icon={<Building2 className="h-6 w-6" />} title="ยังไม่มีคำร้องในช่วง 30 วันล่าสุด" className="py-6" />
               ) : (
                 topDepartments.map((d) => <DepartmentBar key={d.name} row={d} max={topDepartments[0].count} />)
               )}
@@ -202,6 +211,63 @@ function StreamCard({ stat: s }: { stat: StreamStat }) {
       <div className="mt-auto grid grid-cols-3 gap-2 border-t border-border pt-3">
         <MiniStat label="เกินกำหนด" value={`${s.overdue}`} tone={s.overdue > 0 ? "text-destructive" : "text-muted-foreground"} />
         <MiniStat label="ยังไม่มอบหมาย" value={`${s.unassigned}`} tone={s.unassigned > 0 ? "text-warm" : "text-muted-foreground"} />
+        <MiniStat label="ค้างนานสุด" value={s.oldestOpenHours === null ? "—" : fmtAge(s.oldestOpenHours)} tone="text-foreground" />
+      </div>
+    </Link>
+  );
+}
+
+/** การ์ดงานกราฟิก (DesignRequest) — คนละชนิดจาก StreamCard โดยตั้งใจ (byStatus/ป้ายมาจาก
+ *  DESIGN_STATUS_META คนละชุดจากกระดานซ่อม, MiniStat ช่องที่ 3 เป็น "ยังไม่ยืนยันวันส่ง" แทน
+ *  "ยังไม่มอบหมาย" — ทีมกราฟิกตอนนี้มีคนเดียว มอบหมายไม่ใช่คอขวดจริง) */
+function DesignCard({ stat: s }: { stat: DesignStat }) {
+  return (
+    <Link
+      href={s.href}
+      aria-label={`เปิดกระดานงานกราฟิก (ค้าง ${s.open} ใบ)`}
+      className="surface surface-interactive group relative flex flex-col gap-3.5 p-5 transition-colors hover:border-primary/40"
+    >
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <h2 className="flex items-center gap-1.5 truncate font-manrope text-base font-semibold text-foreground">
+            <Palette className="h-4 w-4 shrink-0 text-violet" aria-hidden />
+            งานกราฟิก
+          </h2>
+          <p className="mt-0.5 text-2xs text-muted-foreground">แจ้งเข้าวันนี้ {s.newToday} ใบ</p>
+        </div>
+        <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-primary" />
+      </div>
+
+      <div className="flex items-end gap-2">
+        <span className="font-manrope text-3xl font-bold leading-none tabular-nums text-foreground">{s.open}</span>
+        <span className="pb-0.5 text-xs text-muted-foreground">ใบที่ยังไม่จบ</span>
+      </div>
+
+      {s.open > 0 ? (
+        <div className="space-y-2">
+          <div className="flex h-2 w-full overflow-hidden rounded-full bg-muted" role="img"
+            aria-label={s.byStatus.map((x) => `${x.label} ${x.count}`).join(", ")}>
+            {s.byStatus.map((x) => (
+              <span key={x.key} className={cn("h-full", (ACCENT[x.accent] ?? ACCENT.neutral).bar)} style={{ width: `${(x.count / s.open) * 100}%` }} />
+            ))}
+          </div>
+          <div className="flex flex-wrap gap-x-3 gap-y-1">
+            {s.byStatus.map((x) => (
+              <span key={x.key} className="flex min-w-0 items-center gap-1 text-2xs text-muted-foreground">
+                <span aria-hidden className={cn("h-1.5 w-1.5 shrink-0 rounded-full", (ACCENT[x.accent] ?? ACCENT.neutral).dot)} />
+                <span className="truncate">{x.label}</span>
+                <span className="font-semibold tabular-nums text-foreground">{x.count}</span>
+              </span>
+            ))}
+          </div>
+        </div>
+      ) : (
+        <p className="rounded-xl border border-dashed border-border px-3 py-2.5 text-2xs text-muted-foreground">คิวว่าง — ไม่มีงานค้าง</p>
+      )}
+
+      <div className="mt-auto grid grid-cols-3 gap-2 border-t border-border pt-3">
+        <MiniStat label="เกินกำหนด" value={`${s.overdue}`} tone={s.overdue > 0 ? "text-destructive" : "text-muted-foreground"} />
+        <MiniStat label="ยังไม่ยืนยันวันส่ง" value={`${s.unconfirmed}`} tone={s.unconfirmed > 0 ? "text-warm" : "text-muted-foreground"} />
         <MiniStat label="ค้างนานสุด" value={s.oldestOpenHours === null ? "—" : fmtAge(s.oldestOpenHours)} tone="text-foreground" />
       </div>
     </Link>
@@ -317,7 +383,8 @@ function SlaTrend({ points }: { points: SlaTrendPoint[] }) {
           {latest ? `${latest.label} · ปิดทันกำหนด ${latest.onTime} จาก ${latest.closed} ใบ` : "ยังไม่มีใบที่ปิดในช่วงนี้"}
         </span>
       </div>
-      <div className="flex h-28 items-end gap-2">
+      <div className="flex h-28 items-end gap-2" role="img"
+        aria-label={`แนวโน้มทันกำหนด SLA รายเดือน: ${points.map((p) => `${p.label} ${p.pct === null ? "ไม่มีใบที่ปิด" : `${p.pct}%`}`).join(", ")}`}>
         {points.map((p) => (
           <div key={p.month} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1"
             title={p.pct === null ? `${p.label}: ไม่มีใบที่ปิด` : `${p.label}: ทันกำหนด ${p.onTime}/${p.closed} ใบ (${p.pct}%)`}>
