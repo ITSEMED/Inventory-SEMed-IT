@@ -212,6 +212,28 @@ export async function assignRequest(id: number, email: string | null): Promise<A
   } catch (e) { return { success: false, error: (e as Error).message }; }
 }
 
+/**
+ * ประมาณ+ยืนยันวันแก้เสร็จเอง — เฉพาะคำร้อง non-it_support (HIS/CRM) เท่านั้น เพราะบั๊กมีตั้งแต่เล็ก
+ * (นาทีเดียวจบ) ถึงใหญ่ (ต้องรอแพตช์เป็นวัน) ไม่มีทางรู้ล่วงหน้าตั้งแต่ตอนแจ้ง — คนละตัวกับ SLA ตอบรับ/
+ * แก้เสร็จที่ตั้งไว้ล่วงหน้าต่อ stream (มิเรอร์ DesignRequest.committedDueDate — ดู docs/adr/0012)
+ * ผู้แจ้งเห็นค่านี้ในหน้าติดตาม (/track) แก้ย้อนหลังได้เสมอ (ไม่มีกลไกล็อกงวดแบบ KPI เหมือนงานกราฟิก
+ * เพราะยังไม่มี KPI ตัวไหนผูกกับค่านี้)
+ */
+export async function setRequestCommittedDueDate(id: number, date: string | null): Promise<ActionResult> {
+  try {
+    const op = await requireCap("repair:write");
+    const before = await prisma.repairRequest.findUnique({ where: { id }, select: { streamId: true, requestNo: true } });
+    if (!before) return { success: false, error: "ไม่พบคำร้องนี้" };
+    if (before.streamId === IT_SUPPORT_STREAM_ID) {
+      return { success: false, error: "กำหนดส่งคืนแบบประเมินเองใช้ได้เฉพาะคำร้อง HIS/CRM เท่านั้น" };
+    }
+    await prisma.repairRequest.update({ where: { id }, data: { committedDueDate: date ? new Date(date) : null } });
+    await auditRequest(id, "update", date ? `ประเมินกำหนดส่งคืน ${date}` : "ยกเลิกกำหนดส่งคืนที่ประเมินไว้", op.email);
+    revalidateRequestPaths();
+    return { success: true };
+  } catch (e) { return { success: false, error: (e as Error).message }; }
+}
+
 export async function setRequestResolution(id: number, note: string | null): Promise<ActionResult> {
   try {
     const op = await requireCap("repair:write");

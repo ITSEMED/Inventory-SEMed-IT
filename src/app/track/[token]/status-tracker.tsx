@@ -30,6 +30,8 @@ type RequestWithRelations = {
   streamCode: string;
   /** ผู้แจ้งกดยืนยันเองแล้วหรือยัง (มีความหมายเฉพาะขั้น "รอทดสอบ/ยืนยัน") */
   reporterConfirmedAt: Date | null;
+  /** วันที่โปรแกรมเมอร์ประเมิน+ยืนยันเองว่าจะแก้เสร็จ — มีความหมายเฉพาะ stream non-it_support */
+  committedDueDate: Date | null;
   department: { name: string } | null;
   convertedTicket: { status: RepairStatus; type: RepairType; sentDate: Date | null; returnedDate: Date | null; createdAt: Date } | null;
 };
@@ -138,6 +140,10 @@ function buildProgrammerSteps(request: RequestWithRelations, assignedToName: str
     {
       key: "working", title: "กำลังแก้ไข", icon: Wrench, reached: working,
       timestamp: working ? request.updatedAt : null,
+      // แสดงเฉพาะตอนยังไม่ถึงขั้นสุดท้าย — พอเข้าขั้น "รอคุณยืนยัน" แล้วให้ subtitle ของขั้นนั้นพูดแทน
+      subtitle: working && !awaiting && request.committedDueDate
+        ? `คาดว่าจะแก้เสร็จ: ${formatDate(request.committedDueDate)}`
+        : undefined,
     },
     {
       key: "awaiting", title: "รอคุณยืนยัน", icon: CheckCircle2, reached: awaiting,
@@ -190,6 +196,13 @@ export function StatusTracker({ request, assignedToName, waitingPartsLabel, comm
         </div>
         {request.status === "waiting_parts" && (
           <p className="rounded-lg border border-warm/25 bg-warm/10 px-3 py-2 text-xs text-warm">⏸ สถานะ: {waitingPartsLabel} — เจ้าหน้าที่จะอัปเดตความคืบหน้าให้ทราบ</p>
+        )}
+        {/* กำหนดส่งคืนที่โปรแกรมเมอร์ประเมินเอง — โชว์ตลอดตราบใดที่ยังไม่ปิดงาน ไม่ผูกกับขั้นไหนขั้นหนึ่ง
+            เพราะประเมินได้ตั้งแต่ยังไม่ทันกดรับเรื่องเป็นทางการก็ได้ (ดู docs/adr/0012) */}
+        {programmer && !completed && request.committedDueDate && (
+          <p className="rounded-lg border border-primary/25 bg-primary/10 px-3 py-2 text-xs text-primary">
+            📅 คาดว่าจะแก้เสร็จ: {formatDate(request.committedDueDate)}
+          </p>
         )}
         <div className="flex flex-wrap gap-1.5">
           {request.problemTypes.map((pt) => (

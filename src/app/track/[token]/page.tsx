@@ -48,6 +48,7 @@ export default async function TrackPage({
             reporterName: true, reporterSurname: true, reporterPhone: true,
             rating: true, ratingComment: true,
             reporterConfirmedAt: true,
+            committedDueDate: true,
             // ประเภทคำร้อง — หน้านี้ต้องรู้ว่าจะโชว์ขั้นตอนของงานซ่อมหรืองานซอฟต์แวร์ (ดู status-tracker)
             stream: { select: { code: true } },
             // เฉพาะข้อความที่ตั้งใจให้ผู้แจ้งเห็น (internal=false) — โน้ตภายในของเจ้าหน้าที่ห้ามหลุดมาที่นี่
@@ -94,6 +95,7 @@ export default async function TrackPage({
       rating: request.rating,
       ratingComment: request.ratingComment,
       reporterConfirmedAt: request.reporterConfirmedAt,
+      committedDueDate: request.committedDueDate,
       streamCode: request.stream.code,
       department: request.department,
       convertedTicket: request.convertedTicket,

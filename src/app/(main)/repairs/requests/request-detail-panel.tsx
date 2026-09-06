@@ -19,6 +19,7 @@ import { cn, formatDate, formatDateTime } from "@/lib/utils";
 import {
   updateRequestStatus, setRequestPriority, assignRequest, setRequestResolution,
   convertRequestToTicket, convertRequestAndIssueParts, deleteRequest, reopenRequest, transferRequestStream,
+  setRequestCommittedDueDate,
 } from "@/lib/actions/repair-requests";
 import { AssetPicker, type AssetHit } from "@/components/assets/asset-picker";
 import { RepairComments, type RepairCommentItem } from "@/components/repairs/repair-comments";
@@ -398,6 +399,19 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
                 สาธารณะ แต่หลายเคสแยกไม่ออกจริง ๆ ว่าปัญหาเป็นของใคร (เช่น "เข้า HIS ไม่ได้" อาจเป็นเน็ต
                 หลุด = งาน IT) ถ้าไม่มีทางโอน ทีมต้องบอกให้ผู้แจ้งไปเปิดใบใหม่ = เสียประวัติทั้งเส้น
                 ซ่อนเมื่อแปลงเป็นใบซ่อมแล้ว เพราะใบซ่อมผูกกับงาน IT โดยตรง (server ก็ reject เช่นกัน) */}
+            {/* กำหนดส่งคืนแบบประเมินเอง — เฉพาะ HIS/CRM (ดู docs/adr/0012) ผู้แจ้งเห็นค่านี้ที่หน้าติดตาม
+                ตั้งใจไม่บังคับกรอก: บั๊กเล็กบางอันจบใน 10 นาที ไม่มีประโยชน์ต้องกดประเมินก่อนทุกครั้ง */}
+            {isProgrammerStream(request.streamCode) && (
+              <Field label="กำหนดส่งคืน (ประเมินเอง — ผู้แจ้งเห็นค่านี้)">
+                <div className="flex items-center gap-2">
+                  <DatePicker
+                    value={request.committedDueDate ? request.committedDueDate.slice(0, 10) : ""}
+                    onChange={(v) => apply(() => setRequestCommittedDueDate(request.id, v || null), v ? "บันทึกกำหนดส่งคืนแล้ว" : "ยกเลิกกำหนดส่งคืนแล้ว")}
+                  />
+                </div>
+              </Field>
+            )}
+
             {streamOptions && streamOptions.length > 1 && !request.convertedTicketId && (
               <Field label="ย้ายประเภทคำร้อง">
                 <Select

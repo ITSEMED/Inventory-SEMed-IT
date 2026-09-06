@@ -3,7 +3,7 @@
 import { Badge } from "@/components/ui/badge";
 import { Select } from "@/components/ui/select";
 import { cn, formatDate } from "@/lib/utils";
-import { Clock, Paperclip, MapPin, UserCircle2, ChevronRight, Wrench, PauseCircle, ThumbsUp, MessageSquare } from "lucide-react";
+import { Clock, Paperclip, MapPin, UserCircle2, ChevronRight, Wrench, PauseCircle, ThumbsUp, MessageSquare, CalendarClock } from "lucide-react";
 import { KanbanCard } from "@/components/kanban/kanban-board";
 import { PRIORITY_META, REPAIR_STATUS, STATUS_META, fmtDue, type Row, type Staff } from "./shared";
 import { useRequestWorkflow } from "./workflow";
@@ -107,6 +107,11 @@ export function RequestCard({ row: r, staff, nameOf, busy, onOpen, onStatus, onA
         {r.departmentName && <span>{r.departmentName}</span>}
         {r.location && <span className="flex items-center gap-0.5"><MapPin className="h-3 w-3" />{r.location}</span>}
         <span>แจ้ง {formatDate(r.createdAt)}</span>
+        {/* กำหนดส่งคืนที่โปรแกรมเมอร์ประเมินเอง (docs/adr/0012) — คนละตัวกับ SLA แก้เสร็จของ IT
+            ที่มีธง "เกินกำหนด" อยู่แล้วด้านล่าง */}
+        {r.committedDueDate && open && (
+          <span className="flex items-center gap-0.5"><CalendarClock className="h-3 w-3" />ประเมินส่ง {formatDate(r.committedDueDate)}</span>
+        )}
       </div>
 
       <div className="flex flex-wrap items-center gap-2 pt-0.5">

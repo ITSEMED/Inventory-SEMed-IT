@@ -90,5 +90,6 @@ export function toRow(
     streamAccent: r.stream.accent,
     reporterConfirmedAt: r.reporterConfirmedAt ? r.reporterConfirmedAt.toISOString() : null,
     reporterRepliedAt: reporterRepliedAt ? reporterRepliedAt.toISOString() : null,
+    committedDueDate: r.committedDueDate ? r.committedDueDate.toISOString() : null,
   };
 }

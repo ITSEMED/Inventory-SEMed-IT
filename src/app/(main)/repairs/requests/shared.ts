@@ -24,6 +24,8 @@ export type Row = {
   reporterConfirmedAt: string | null;
   /** เวลาที่ผู้แจ้งพิมพ์ตอบกลับล่าสุดจากหน้าติดตาม (คอมเมนต์ที่ authorEmail = null) */
   reporterRepliedAt: string | null;
+  /** วันที่โปรแกรมเมอร์ประเมิน+ยืนยันเองว่าจะแก้เสร็จ — มีความหมายเฉพาะ stream non-it_support (docs/adr/0012) */
+  committedDueDate: string | null;
 };
 export type Staff = { email: string | null; fullName: string | null; team: string | null; level: string | null };
 
