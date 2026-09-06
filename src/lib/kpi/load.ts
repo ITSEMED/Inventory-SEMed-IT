@@ -87,7 +87,7 @@ function monthRange(year: number, months: number[]): { from: Date; to: Date } {
 }
 
 type SourceData = {
-  tickets: { id: number; requestNo: string; createdAt: Date; priority: string; closedAt: Date | null; handedOffAt: Date | null; streamCode: string; respondedAt: Date | null }[];
+  tickets: { id: number; requestNo: string; createdAt: Date; priority: string; closedAt: Date | null; handedOffAt: Date | null; pauses: { startedAt: Date; endedAt: Date | null }[]; streamCode: string; respondedAt: Date | null }[];
   onboardings: { approvedAt: Date | null; completedAt: Date | null }[];
   incidents: { id: number; category: "network" | "server" | "cloud"; detectedAt: Date; actionStartedAt: Date | null }[];
   projects: { completedAt: Date | null; departmentId: number | null; docStatus: "draft" | "submitted" | "reviewing" | "approved" }[];
@@ -107,6 +107,10 @@ async function loadSourceData(year: number): Promise<SourceData> {
         createdAt: true, priority: true, closedAt: true, status: true, convertedTicketId: true, updatedAt: true,
         respondedAt: true,
         stream: { select: { code: true } },
+        // เวลาที่แปลงเป็นใบซ่อมจริง = createdAt ของใบซ่อมที่ผูกอยู่ (ดูคอมเมนต์ที่ handedOffAt ด้านล่าง)
+        convertedTicket: { select: { createdAt: true } },
+        // ช่วง "รออะไหล่" ที่นาฬิกาหยุด — ต้องใช้ชุดเดียวกับกระดาน (row-mapper.ts) เสมอ
+        pauses: { select: { startedAt: true, endedAt: true }, orderBy: { startedAt: "asc" } },
       },
     }),
     // ใบขอสิทธิ์ที่อนุมัติครบแล้ว + งานเปิดสิทธิ์ที่ต้องทำ
@@ -158,10 +162,19 @@ async function loadSourceData(year: number): Promise<SourceData> {
       createdAt: r.createdAt,
       priority: r.priority,
       closedAt: r.closedAt,
-      // นาฬิกา SLA หยุดตอนงานออกจากมือ IT ไปอยู่ที่ร้าน (สถานะ converted)
-      // ระบบไม่ได้เก็บ "เวลาที่แปลงเป็นใบซ่อม" แยกไว้ — ใช้ updatedAt ของตอนที่สถานะเป็น converted
-      // เป็นค่าประมาณที่ใกล้ที่สุดเท่าที่มี (ถ้าภายหลังเพิ่มคอลัมน์ convertedAt ให้เปลี่ยนมาใช้ตัวนั้น)
-      handedOffAt: r.status === "converted" && r.convertedTicketId ? r.updatedAt : null,
+      // นาฬิกา SLA หยุดถาวรตอนงานออกจากมือ IT ไปอยู่ที่ร้าน/รออะไหล่ผ่านใบซ่อม
+      //
+      // ⚠️ ห้ามผูกกับ "สถานะปัจจุบันเป็น converted" อีก (บั๊กจริงที่เจอ 2569-09-06 กับ RQ-20260903-0003):
+      // เดิมใช้ `status === "converted" ? updatedAt : null` ซึ่งแปลว่านาฬิกาหยุดเฉพาะ**ตอนที่ใบยังค้าง
+      // อยู่ในสถานะนั้น** พอช่างรับของกลับมาแล้วปิดคำร้อง สถานะเปลี่ยนเป็น closed → handedOffAt กลายเป็น
+      // null → สูตรตกกลับไปใช้ closedAt (เวลาที่ปิดจริง อีก 2 วันถัดมา) → งานที่ส่งต่อทันเวลากลายเป็น
+      // "เกิน SLA" ย้อนหลังทันทีที่ปิดงาน คือยิ่งปิดงานให้เรียบร้อยยิ่งโดนลงโทษ ตรงข้ามกับที่ตั้งใจ
+      //
+      // ใช้ createdAt ของใบซ่อมที่ผูกอยู่แทน = เวลาที่กด "แปลงเป็นใบซ่อม" จริงเป๊ะ (ไม่ใช่ค่าประมาณจาก
+      // updatedAt อีกต่อไป) และไม่หายไปเมื่อสถานะเปลี่ยน · ถ้าใบซ่อมถูกลบ/ตีกลับ ระบบล้าง
+      // convertedTicketId เป็น null ให้เอง (repairs.ts) นาฬิกาจึงกลับมาเดินต่อตามที่ควร
+      handedOffAt: r.convertedTicketId && r.convertedTicket ? r.convertedTicket.createdAt : null,
+      pauses: r.pauses,
       streamCode: r.stream.code,
       respondedAt: r.respondedAt,
     })),
