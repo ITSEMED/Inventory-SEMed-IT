@@ -31,6 +31,7 @@ export type RequestStreamRow = {
   prefix: string;
   accent: string;
   defaultAssigneeEmail: string | null;
+  backupAssigneeEmail: string | null;
   collectRating: boolean;
   active: boolean;
   isSystem: boolean;
@@ -52,6 +53,7 @@ export async function getRequestStreams(base: Pick<TicketConfig, "slaHours" | "s
     prefix: r.prefix,
     accent: r.accent,
     defaultAssigneeEmail: r.defaultAssigneeEmail,
+    backupAssigneeEmail: r.backupAssigneeEmail,
     collectRating: r.collectRating,
     active: r.active,
     isSystem: r.isSystem,
@@ -71,6 +73,7 @@ export async function getRequestStreamByCode(code: string): Promise<RequestStrea
     prefix: r.prefix,
     accent: r.accent,
     defaultAssigneeEmail: r.defaultAssigneeEmail,
+    backupAssigneeEmail: r.backupAssigneeEmail,
     collectRating: r.collectRating,
     active: r.active,
     isSystem: r.isSystem,

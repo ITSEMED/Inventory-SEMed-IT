@@ -14,6 +14,10 @@ import { accessRequestKindLabel } from "@/lib/access-request-flow";
 import { getStaleOfflineDevices, getEdrMissingDevices, getRecentCriticalChanges, STALE_OFFLINE_DAYS } from "@/lib/agent-computers-query";
 import { getM365OrphanLicenses, getM365VanishedAccounts } from "@/lib/m365-sync";
 import { IT_SUPPORT_STREAM_ID } from "@/lib/stream-config";
+import { mergeStreamSla, slaMinutesFor } from "@/lib/stream-sla";
+import { getTicketConfig } from "@/lib/ticket-config";
+import { loadBusinessHours } from "@/lib/business-hours-server";
+import { addBusinessMinutes } from "@/lib/business-hours";
 
 export type AlertItem = {
   assetId?: string; name: string; sub: string; href: string; days?: number | null;
@@ -54,6 +58,7 @@ export type Alerts = {
   overdueRepair: AlertItem[]; // ส่งซ่อมเกินกำหนดคืน
   dueTodayRepair: AlertItem[]; // ส่งซ่อมครบกำหนดคืนวันนี้ (ยังไม่เกิน)
   pendingRequests: PendingRequestAlertItem[]; // ใบแจ้งซ่อมรอรับเข้า (เฉพาะ it_support)
+  ackOverdue: AlertItem[]; // เลย SLA ตอบรับแล้วยังไม่มีใครกดรับเรื่อง (สัญญาณว่าเจ้าของ stream ไม่อยู่/ไม่เห็น)
   reporterConfirmed: AlertItem[]; // ผู้แจ้งกดยืนยันว่าใช้งานได้แล้ว รอเจ้าหน้าที่ปิดงาน
   reporterReplied: AlertItem[]; // ผู้แจ้งพิมพ์ตอบกลับจากหน้าติดตาม รอทีมอ่าน/ตอบ
   hisPendingRequests: AlertItem[]; // คำร้องระบบ HIS รอรับเข้า (ณภัทรดูแล)
@@ -131,7 +136,7 @@ function daysTo(d: Date): number {
 export const ALERT_QUERY_CAP = {
   warrantyExpired: 50, noOwner: 100, pendingRequests: 50, pmOverdue: 50, pmDueToday: 50, overdueLoan: 50,
   pendingAccessRequests: 50, programmerPendingRequests: 50, designPendingRequests: 50, designOverdue: 50,
-  reporterConfirmed: 50, reporterReplied: 50,
+  reporterConfirmed: 50, reporterReplied: 50, ackOverdue: 50,
   // programmerPendingRequests = เพดานของ query รวม HIS+CRM ที่ยังยิงครั้งเดียวแล้วค่อยแยกกองใน JS
 } as const;
 
@@ -149,7 +154,7 @@ export async function getAlerts(): Promise<Alerts> {
   const todayEnd = new Date(); todayEnd.setHours(23, 59, 59, 999);
   const in60 = new Date(Date.now() + CONTRACT_EXPIRY_WINDOW_DAYS * 86400000);
 
-  const [warrantyRows, warrantyExpiredRows, upsRows, simRows, netSimRows, softwareRows, stockRows, noOwnerRows, overdueRepairRows, dueTodayRepairRows, pendingRequestRows, pmOverdueRows, pmDueTodayRows, ispRows, componentWarrantyRows, contractRows, activeCount, inspectedCount, overdueLoanRows, softwareRegisterRows, pendingAccessRequestRows, agentOfflineRows, agentEdrMissingRows, agentCriticalChangeRows, m365OrphanRows, m365VanishedRows, projectOverdueRows, projectChangeRequestPendingRows, programmerPendingRequestRows, designPendingRequestRows, designOverdueRows, reporterConfirmedRows, reporterRepliedRows] = await Promise.all([
+  const [warrantyRows, warrantyExpiredRows, upsRows, simRows, netSimRows, softwareRows, stockRows, noOwnerRows, overdueRepairRows, dueTodayRepairRows, pendingRequestRows, pmOverdueRows, pmDueTodayRows, ispRows, componentWarrantyRows, contractRows, activeCount, inspectedCount, overdueLoanRows, softwareRegisterRows, pendingAccessRequestRows, agentOfflineRows, agentEdrMissingRows, agentCriticalChangeRows, m365OrphanRows, m365VanishedRows, projectOverdueRows, projectChangeRequestPendingRows, programmerPendingRequestRows, designPendingRequestRows, designOverdueRows, reporterConfirmedRows, reporterRepliedRows, unacknowledgedRows] = await Promise.all([
     prisma.asset.findMany({
       where: { warrantyEnd: { gte: now, lte: in90 }, status: { in: ["active", "spare"] } },
       include: { category: { select: { nameTh: true } } },
@@ -326,6 +331,17 @@ export async function getAlerts(): Promise<Alerts> {
       },
       select: { id: true, createdAt: true, body: true, request: { select: { id: true, requestNo: true, reporterName: true, stream: { select: { code: true, name: true } } } } },
       orderBy: { createdAt: "desc" }, take: ALERT_QUERY_CAP.reporterReplied,
+    }),
+    // ใบที่ยังไม่มีใครกดรับเรื่องเลย (respondedAt = null) และยังไม่จบ — กรองว่า "เกิน SLA ตอบรับ"
+    // ต่อในหน่วยความจำ เพราะเส้นตายคิดจากเวลาทำการ + SLA ต่อ stream (SQL ทำไม่ได้)
+    // ⚠️ ต่อท้ายอาร์เรย์นี้เป็นตัวสุดท้ายเสมอ (destructuring ด้านบนเป็น positional)
+    prisma.repairRequest.findMany({
+      where: { deletedAt: null, respondedAt: null, status: { notIn: ["closed", "on_hold"] } },
+      select: {
+        id: true, requestNo: true, reporterName: true, priority: true, createdAt: true,
+        stream: { select: { code: true, name: true, backupAssigneeEmail: true, slaResolveMinutes: true, slaRespondMinutes: true, slaDefaultMinutes: true } },
+      },
+      orderBy: { createdAt: "asc" }, take: ALERT_QUERY_CAP.ackOverdue,
     }),
   ]);
 
@@ -516,6 +532,24 @@ export async function getAlerts(): Promise<Alerts> {
     href: `/design/${d.id}`, days: d.committedDueDate ? daysTo(d.committedDueDate) : 0,
   }));
 
+  // เกิน SLA ตอบรับแล้วยังไม่มีใครกดรับ — เส้นตายคิดด้วย mergeStreamSla() + นาฬิกาเวลาทำการ ชุดเดียว
+  // กับกระดานและ KPI P1 (ห้ามคำนวณเองซ้ำ ไม่งั้นกระดิ่งจะเตือนคนละเวลากับที่บอร์ดติดธง)
+  const ackCfg = await getTicketConfig();
+  const ackBh = await loadBusinessHours();
+  const ackOverdue: AlertItem[] = unacknowledgedRows
+    .map((r) => {
+      const sla = mergeStreamSla(r.stream, ackCfg);
+      const dueMs = addBusinessMinutes(r.createdAt, slaMinutesFor(sla.respondMinutes, r.priority, sla.defaultMinutes), ackBh.config).getTime();
+      return { r, dueMs };
+    })
+    .filter((x) => now.getTime() > x.dueMs)
+    .map(({ r, dueMs }) => ({
+      entityId: r.id, conditionParts: ymd(new Date(dueMs)),
+      name: `${r.requestNo} · ${r.reporterName}`,
+      sub: `${r.stream.name} · เลยเวลาตอบรับแล้ว${r.stream.backupAssigneeEmail ? ` · ผู้รับสำรอง: ${r.stream.backupAssigneeEmail}` : ""}`,
+      href: `/repairs/requests/${r.id}`, days: null,
+    }));
+
   // สัญญาณจากผู้แจ้ง — href ชี้กระดานของ stream นั้นจริง ๆ (streamBoardHref) ไม่ใช่ /repairs/requests เปล่า
   const reporterConfirmed: AlertItem[] = reporterConfirmedRows.map((r) => ({
     entityId: r.id, conditionParts: ymd(r.reporterConfirmedAt),
@@ -541,7 +575,7 @@ export async function getAlerts(): Promise<Alerts> {
     agentOffline, agentEdrMissing, agentCriticalChange, m365OrphanLicense, m365VanishedAccount,
     kpiPending, projectOverdue, projectChangeRequestPending,
     hisPendingRequests, crmPendingRequests, designPendingRequests, designOverdue,
-    reporterConfirmed, reporterReplied,
+    reporterConfirmed, reporterReplied, ackOverdue,
   }, now);
 
   // เลขแดงบนกระดิ่ง = "ต้องลงมือวันนี้" เท่านั้น — กฎว่าหมวดไหนนับ/ไม่นับอยู่ที่ registry ที่เดียว

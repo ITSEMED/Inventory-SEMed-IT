@@ -28,6 +28,7 @@ export type AlertsData = {
   pendingRequests: AlertItem[];
   hisPendingRequests: AlertItem[];
   crmPendingRequests: AlertItem[];
+  ackOverdue: AlertItem[];
   reporterConfirmed: AlertItem[];
   reporterReplied: AlertItem[];
   pendingAccessRequests: AlertItem[];

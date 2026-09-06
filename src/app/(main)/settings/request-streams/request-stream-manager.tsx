@@ -23,6 +23,7 @@ type Stream = {
   prefix: string;
   accent: string;
   defaultAssigneeEmail: string | null;
+  backupAssigneeEmail: string | null;
   slaResolveMinutes: Partial<Record<Priority, number>> | null;
   slaRespondMinutes: Partial<Record<Priority, number>> | null;
   slaDefaultMinutes: number | null;
@@ -61,6 +62,7 @@ function emptyForm(): RequestStreamInput {
     prefix: "",
     accent: "neutral",
     defaultAssigneeEmail: "",
+    backupAssigneeEmail: "",
     slaResolveMinutes: {},
     slaRespondMinutes: {},
     slaDefaultMinutes: null,
@@ -184,14 +186,26 @@ function StreamFieldsBody({
           ))}
         </div>
       </div>
-      <Field label="อีเมลผู้รับเรื่องเริ่มต้น (ไม่บังคับ)" className="max-w-[18rem]">
-        <Input
-          type="email"
-          value={form.defaultAssigneeEmail ?? ""}
-          onChange={(e) => setForm((f) => ({ ...f, defaultAssigneeEmail: e.target.value }))}
-          placeholder="เช่น napat.yaemboo@semed.co.th"
-        />
-      </Field>
+      <div className="flex flex-wrap gap-3">
+        <Field label="อีเมลผู้รับเรื่องเริ่มต้น (ไม่บังคับ)" className="max-w-[18rem] flex-1">
+          <Input
+            type="email"
+            value={form.defaultAssigneeEmail ?? ""}
+            onChange={(e) => setForm((f) => ({ ...f, defaultAssigneeEmail: e.target.value }))}
+            placeholder="เช่น napat.yamboo@semed.co.th"
+          />
+        </Field>
+        {/* บทบาทคือ "รับเรื่องแทนตอนคนหลักไม่อยู่" ไม่ใช่ "แก้แทน" — ระบบอย่าง HIS มีคนแก้ได้คนเดียวจริง
+            ชื่อนี้จะไปโผล่ในแจ้งเตือน "เกิน SLA ตอบรับ ยังไม่มีใครรับ" ให้รู้ว่าต้องไปสะกิดใคร */}
+        <Field label="ผู้รับเรื่องสำรอง (ไม่บังคับ)" className="max-w-[18rem] flex-1">
+          <Input
+            type="email"
+            value={form.backupAssigneeEmail ?? ""}
+            onChange={(e) => setForm((f) => ({ ...f, backupAssigneeEmail: e.target.value }))}
+            placeholder="คนที่กดรับเรื่องแทนได้ตอนคนหลักลา"
+          />
+        </Field>
+      </div>
       <div>
         <p className="mb-1.5 text-xs font-medium text-muted-foreground">
           SLA แก้ไขเสร็จ (นาที) — เว้นว่าง = สืบทอดค่ากลาง
@@ -267,6 +281,7 @@ function StreamRow({
     prefix: stream.prefix,
     accent: stream.accent,
     defaultAssigneeEmail: stream.defaultAssigneeEmail ?? "",
+    backupAssigneeEmail: stream.backupAssigneeEmail ?? "",
     slaResolveMinutes: stream.slaResolveMinutes ?? {},
     slaRespondMinutes: stream.slaRespondMinutes ?? {},
     slaDefaultMinutes: stream.slaDefaultMinutes,

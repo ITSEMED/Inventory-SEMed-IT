@@ -30,6 +30,8 @@ export type RequestStreamInput = {
   prefix: string;
   accent: string;
   defaultAssigneeEmail?: string | null;
+  /** ผู้รับเรื่องสำรองเมื่อคนหลักไม่อยู่ — บทบาทคือ "รับเรื่อง/บอกผู้แจ้งว่าจะได้เมื่อไหร่" ไม่ใช่คนแก้แทน */
+  backupAssigneeEmail?: string | null;
   slaResolveMinutes?: SlaInput;
   slaRespondMinutes?: SlaInput;
   slaDefaultMinutes?: number | null;
@@ -59,6 +61,7 @@ export async function createRequestStream(input: RequestStreamInput): Promise<Ac
         prefix,
         accent: input.accent || "neutral",
         defaultAssigneeEmail: input.defaultAssigneeEmail?.trim() || null,
+        backupAssigneeEmail: input.backupAssigneeEmail?.trim() || null,
         slaResolveMinutes: toMinuteJson(input.slaResolveMinutes) ?? undefined,
         slaRespondMinutes: toMinuteJson(input.slaRespondMinutes) ?? undefined,
         slaDefaultMinutes: input.slaDefaultMinutes && input.slaDefaultMinutes > 0 ? Math.round(input.slaDefaultMinutes) : null,
@@ -94,6 +97,7 @@ export async function updateRequestStream(id: number, input: Omit<RequestStreamI
         prefix,
         accent: input.accent || "neutral",
         defaultAssigneeEmail: input.defaultAssigneeEmail?.trim() || null,
+        backupAssigneeEmail: input.backupAssigneeEmail?.trim() || null,
         slaResolveMinutes: toMinuteJson(input.slaResolveMinutes) ?? undefined,
         slaRespondMinutes: toMinuteJson(input.slaRespondMinutes) ?? undefined,
         slaDefaultMinutes: input.slaDefaultMinutes && input.slaDefaultMinutes > 0 ? Math.round(input.slaDefaultMinutes) : null,

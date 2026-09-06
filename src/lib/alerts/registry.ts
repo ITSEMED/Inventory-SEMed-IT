@@ -2,7 +2,7 @@ import {
   ShieldAlert, ShieldOff, BatteryWarning, Signal, Boxes, PackageX, AppWindow,
   UserX, Wrench, Inbox, CalendarClock, Wifi, Cpu, FileText, Clock, CalendarRange, KeyRound,
   WifiOff, ShieldX, History, UserMinus, GanttChartSquare, FileClock, Palette, AlarmClock,
-  ThumbsUp, MessageSquare,
+  ThumbsUp, MessageSquare, BellRing,
 } from "lucide-react";
 import { isRedTier } from "@/lib/utils/alert-throttle";
 
@@ -62,7 +62,8 @@ export type AlertCategoryKey =
   | "designPendingRequests"
   | "designOverdue"
   | "reporterConfirmed"
-  | "reporterReplied";
+  | "reporterReplied"
+  | "ackOverdue";
 
 export type AlertCategoryMeta = {
   key: AlertCategoryKey;
@@ -104,6 +105,10 @@ export const ALERT_CATEGORIES: AlertCategoryMeta[] = [
   { key: "crmPendingRequests", title: "คำร้องระบบ CRM รอรับเข้า", digestLabel: "📥 คำร้องระบบ CRM รอรับเข้า", icon: Inbox, severity: "info", empty: "ไม่มีคำร้อง CRM ค้าง", href: "/crm", surfaces: ALL, kind: "state", entity: "request", redRule: "always" },
   // สัญญาณจากผู้แจ้งบนหน้าติดตามสาธารณะ (ยืนยันว่าใช้งานได้ / พิมพ์ตอบกลับ) — ทั้งคู่ "ไม่เปลี่ยนสถานะ
   // เอง" ตามที่ออกแบบไว้ (docs/adr/0011) ถ้าไม่มีหมวดนี้ สัญญาณจะจมอยู่ในใบจนกว่าจะมีคนบังเอิญเปิดเจอ
+  // ใบที่ "ยังไม่มีใครกดรับเรื่อง" และเลยเส้นตาย SLA ตอบรับไปแล้ว — เป็นสัญญาณเดียวที่จับได้ว่า
+  // เจ้าของ stream ไม่อยู่/ไม่เห็น โดยที่ระบบไม่ต้องรู้ว่าใครลา · ข้อความบอกชื่อผู้รับเรื่องสำรอง
+  // (RequestStream.backupAssigneeEmail) ให้รู้ว่าต้องไปสะกิดใคร
+  { key: "ackOverdue", title: "เกิน SLA ตอบรับ ยังไม่มีใครรับ", digestLabel: "🔔 เกิน SLA ตอบรับ ยังไม่มีใครรับ", icon: BellRing, severity: "critical", empty: "ทุกใบถูกกดรับเรื่องในเวลา", href: "/repairs/requests", surfaces: ALL, kind: "state", entity: "request", redRule: "always" },
   { key: "reporterConfirmed", title: "ผู้แจ้งยืนยันแล้ว รอปิดงาน", digestLabel: "✅ ผู้แจ้งยืนยันแล้ว รอปิดงาน", icon: ThumbsUp, severity: "info", empty: "ไม่มีใบที่ผู้แจ้งยืนยันค้างอยู่", href: "/repairs/requests", surfaces: ALL, kind: "state", entity: "request", redRule: "always" },
   { key: "reporterReplied", title: "ผู้แจ้งตอบกลับ รอทีมตอบ", digestLabel: "💬 ผู้แจ้งตอบกลับ รอทีมตอบ", icon: MessageSquare, severity: "warning", empty: "ไม่มีข้อความใหม่จากผู้แจ้ง", href: "/repairs/requests", surfaces: ALL, kind: "state", entity: "request", redRule: "always" },
   { key: "pendingAccessRequests", title: "คำขอสิทธิ์รออนุมัติ", digestLabel: "🔑 คำขอสิทธิ์รออนุมัติ", icon: KeyRound, severity: "info", empty: "ไม่มีคำขอสิทธิ์รออนุมัติ", href: "/access-requests", surfaces: ALL, kind: "state", entity: "access_request", redRule: "always" },

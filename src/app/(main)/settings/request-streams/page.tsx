@@ -66,6 +66,7 @@ export default async function RequestStreamsSettingsPage() {
           prefix: s.prefix,
           accent: s.accent,
           defaultAssigneeEmail: s.defaultAssigneeEmail,
+          backupAssigneeEmail: s.backupAssigneeEmail,
           slaResolveMinutes: s.slaResolveMinutes as Partial<Record<"high" | "medium" | "low", number>> | null,
           slaRespondMinutes: s.slaRespondMinutes as Partial<Record<"high" | "medium" | "low", number>> | null,
           slaDefaultMinutes: s.slaDefaultMinutes,

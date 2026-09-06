@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Wrench, CalendarClock, Inbox, PackageX, Boxes, UserX, CheckCircle2, ChevronRight, ChevronDown, Flame, Sun, Layers, KeyRound, Target, GanttChartSquare, FileClock, Palette, AlarmClock, ThumbsUp, MessageSquare } from "lucide-react";
+import { Wrench, CalendarClock, Inbox, PackageX, Boxes, UserX, CheckCircle2, ChevronRight, ChevronDown, Flame, Sun, Layers, KeyRound, Target, GanttChartSquare, FileClock, Palette, AlarmClock, ThumbsUp, MessageSquare, BellRing } from "lucide-react";
 import type { AlertItem, NoOwnerAlertItem, StockAlertItem, PendingRequestAlertItem, PendingAccessRequestAlertItem } from "@/lib/alerts";
 import { AssignOwnerRow } from "@/components/today/assign-owner-row";
 import { QuickReceiveStockRow } from "@/components/today/quick-receive-stock-row";
@@ -15,6 +15,7 @@ export type TodayData = {
   pendingRequests: PendingRequestAlertItem[];
   hisPendingRequests: AlertItem[];
   crmPendingRequests: AlertItem[];
+  ackOverdue: AlertItem[];
   reporterConfirmed: AlertItem[];
   reporterReplied: AlertItem[];
   pendingAccessRequests: PendingAccessRequestAlertItem[];
@@ -41,6 +42,7 @@ const MODULES: { key: Key; title: string; icon: typeof Wrench; urgency: Urgency;
   { key: "pendingRequests", title: "ใบแจ้งซ่อมรอรับเข้า", icon: Inbox, urgency: "backlog", empty: "ไม่มีใบแจ้งซ่อมค้าง" },
   { key: "hisPendingRequests", title: "คำร้องระบบ HIS รอรับเข้า", icon: Inbox, urgency: "backlog", empty: "ไม่มีคำร้อง HIS ค้าง" },
   { key: "crmPendingRequests", title: "คำร้องระบบ CRM รอรับเข้า", icon: Inbox, urgency: "backlog", empty: "ไม่มีคำร้อง CRM ค้าง" },
+  { key: "ackOverdue", title: "เกิน SLA ตอบรับ ยังไม่มีใครรับ", icon: BellRing, urgency: "overdue", empty: "ทุกใบถูกกดรับเรื่องในเวลา" },
   { key: "reporterConfirmed", title: "ผู้แจ้งยืนยันแล้ว รอปิดงาน", icon: ThumbsUp, urgency: "backlog", empty: "ไม่มีใบที่ผู้แจ้งยืนยันค้างอยู่" },
   { key: "reporterReplied", title: "ผู้แจ้งตอบกลับ รอทีมตอบ", icon: MessageSquare, urgency: "backlog", empty: "ไม่มีข้อความใหม่จากผู้แจ้ง" },
   { key: "pendingAccessRequests", title: "คำขอสิทธิ์รออนุมัติ", icon: KeyRound, urgency: "backlog", empty: "ไม่มีคำขอสิทธิ์รออนุมัติ" },
