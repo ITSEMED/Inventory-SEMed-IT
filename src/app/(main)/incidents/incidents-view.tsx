@@ -95,11 +95,18 @@ export function IncidentsView({
       sortValue: (r) => r.title,
       render: (r) => (
         <div className="min-w-0">
-          <p className="truncate font-medium">{r.title}</p>
+          <Link
+            href={`/incidents/${r.id}`}
+            onClick={(e) => e.stopPropagation()}
+            className="truncate font-medium text-foreground underline-offset-4 hover:text-primary hover:underline"
+          >
+            {r.title}
+          </Link>
           {r.requestNo && r.requestId && (
             <Link
               href={`/repairs/requests/${r.requestId}`}
-              className="text-2xs text-primary underline-offset-4 hover:underline"
+              onClick={(e) => e.stopPropagation()}
+              className="block text-2xs text-primary underline-offset-4 hover:underline"
             >
               จากคำร้อง {r.requestNo}
             </Link>

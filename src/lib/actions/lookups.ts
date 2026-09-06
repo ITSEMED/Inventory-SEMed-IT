@@ -657,8 +657,7 @@ export async function searchAll(query: string): Promise<SearchHit[]> {
     })),
     ...incidents.map((i) => ({
       type: "incident" as const,
-      // ยังไม่มีหน้ารายเหตุขัดข้อง — พาไปหน้าทะเบียนทั้งหมด (แก้ไข/ดูรายละเอียดในตารางที่นั่น)
-      href: "/incidents",
+      href: `/incidents/${i.id}`,
       title: i.title,
       sub: [{ network: "Network", server: "Server", cloud: "Cloud" }[i.category], i.detectedAt.toLocaleDateString("th-TH")].filter(Boolean).join(" · "),
       score: scoreHit(q, [i.title, i.cause]),
