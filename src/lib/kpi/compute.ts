@@ -17,7 +17,8 @@ import {
   addBusinessMinutes,
   businessMinutesBetween,
 } from "@/lib/business-hours";
-import { computeEffectiveDueDate, computePausedBusinessMinutes, DEFAULT_PAUSE_CAP_BUSINESS_DAYS, type PauseIntervalInput } from "@/lib/design/pause";
+import { computeEffectiveDueDate } from "@/lib/design/pause";
+import { computePausedBusinessMinutes, DEFAULT_PAUSE_CAP_BUSINESS_DAYS, type PauseIntervalInput } from "@/lib/work-pause";
 import { TH_TIME_ZONE } from "@/lib/utils";
 import {
   type AutoSourceKey,
@@ -184,8 +185,11 @@ export type TicketInput = {
   priority: string;
   /** null = ยังไม่ปิด */
   closedAt: Date | null;
-  /** เวลาที่ออกจากมือ IT ไปอยู่ที่ร้าน (สถานะ converted) — นาฬิกา SLA หยุดตั้งแต่จุดนี้ */
+  /** เวลาที่ออกจากมือ IT ไปอยู่ที่ร้าน (แปลงเป็นใบซ่อม) — นาฬิกา SLA หยุดถาวรตั้งแต่จุดนี้ */
   handedOffAt?: Date | null;
+  /** ช่วงที่นาฬิกาหยุดชั่วคราวเพราะรอของ (สถานะ "รออะไหล่") — หักออกจากเวลาที่ใช้ ด้วยสูตรเดียวกับ
+   *  ที่กระดานใช้ขยายเส้นตาย (computePausedBusinessMinutes ใน work-pause.ts) */
+  pauses?: PauseIntervalInput[];
   /** RequestStream.code ของคำร้องนี้ — ใช้กรองสูตรที่ scope:"stream" (เช่น M2 นับเฉพาะ it_support) */
   streamCode?: string;
   /** เวลาตอบรับ (สถานะออกจาก "ใหม่" ครั้งแรก) — null = ยังไม่ตอบรับ ใช้กับ P1 (request_ack_sla) */
@@ -346,13 +350,22 @@ function computeTicketSla(input: AutoInput): AutoResult {
   const offenders: KpiOffender[] = [];
   for (const t of rows) {
     const minutesForStream = t.streamCode ? streamMinutes[t.streamCode]?.[t.priority] : undefined;
-    const due = minutesForStream != null
+    const rawDue = minutesForStream != null
       ? addBusinessMinutes(t.createdAt, minutesForStream, input.businessHours)
       : addBusinessHours(t.createdAt, slaHours[t.priority] ?? slaDefault, input.businessHours);
+    // นาฬิกาหยุดชั่วคราวระหว่าง "รออะไหล่" — เวลาที่รอของไม่ใช่ความล่าช้าของทีม IT (สั่งของแล้วรอส่ง)
+    // ต้องใช้สูตร+เพดานเดียวกับที่กระดานใช้ (row-mapper.ts) ไม่งั้นธง "เกินกำหนด" บนจอกับตัวเลขในรายงาน
+    // จะไม่ตรงกัน · hardStop = เวลาที่งานจบจริง (ไม่ใช่ now) กันช่วงที่ยังเปิดค้างลากเลยจุดจบของงาน
+    const finishedAt = t.handedOffAt ?? t.closedAt ?? null;
+    const pausedMinutes = computePausedBusinessMinutes(t.pauses ?? [], {
+      hardStop: finishedAt ?? input.now,
+      cfg: input.businessHours,
+    });
+    const due = pausedMinutes > 0 ? addBusinessMinutes(rawDue, pausedMinutes, input.businessHours) : rawDue;
     // นาฬิกาหยุดตอนส่งซ่อมนอก — ใช้กติกาเดียวกับแถบ SLA บนบอร์ด (OPENISH_STATUSES)
     // handedOffAt มาก่อน closedAt เสมอ: เมื่อเครื่องออกจากมือ IT ไปอยู่ที่ร้าน นาฬิกาหยุดตรงนั้น
     // ถ้าใช้ closedAt เป็นหลัก งานที่ IT ทำครบใน 5 ชม. แต่ร้านคืนเครื่องอีก 2 สัปดาห์จะกลายเป็นเกิน SLA
-    const finished = t.handedOffAt ?? t.closedAt ?? null;
+    const finished = finishedAt;
     if (finished) {
       if (finished.getTime() <= due.getTime()) ontime++;
       else {

@@ -2176,6 +2176,7 @@ model RepairRequest {
   convertedTicket RepairTicket?   @relation(fields: [convertedTicketId], references: [id])
   comments        RepairComment[]
   systemIncidents SystemIncident[]
+  pauses          RepairRequestPause[]
 
   @@index([status])
   @@index([createdAt])
@@ -2185,6 +2186,34 @@ model RepairRequest {
   @@index([ipAddress])
   @@index([streamId])
   @@map("repair_requests")
+}
+
+/// ช่วงเวลาที่ "นาฬิกา SLA ของคำร้องหยุดเดิน" เพราะงานไม่ได้อยู่ในมือ IT แล้ว (ตอนนี้มีเหตุเดียว:
+/// สถานะ "รออะไหล่" = สั่งของแล้วรอของถึง)
+///
+/// ทำไมต้องมี: เดิมสถานะ "รออะไหล่" ไม่หยุดนาฬิกาเลย ช่างจึงต้องเปิด "ใบซ่อม" เพื่อหยุดนาฬิกาแทน
+/// (จุดหยุดถาวรจุดเดียวที่มีอยู่) — งานประจำอย่างเปลี่ยนหมึกปริ้นเตอร์ที่ต้องรอของทุกครั้งจึงกลายเป็น
+/// "ใบซ่อม" ทุกรอบ ทำให้ประวัติ/จำนวนครั้ง/MTTR/ต้นทุนของเครื่องนั้นเพี้ยนสะสม (เจอจริง 2569-09-06
+/// กับเครื่อง 14074 Brother HL-1210W) ตารางนี้ให้ "รอของ" หยุดนาฬิกาได้ตรง ๆ โดยไม่ต้องเปิดใบซ่อม
+///
+/// แถวถูกสร้าง/ปิดอัตโนมัติตามการเปลี่ยนสถานะ (ดู syncRequestPause ใน actions/repair-requests.ts)
+/// ไม่ใช่ปุ่มแยกให้คนกดเอง — ต่างจาก DesignRequestPause ของงานกราฟิกที่กราฟิกกดหยุด/ต่อเอง
+model RepairRequestPause {
+  id        Int       @id @default(autoincrement())
+  requestId Int       @map("request_id")
+  startedAt DateTime  @map("started_at")
+  /// null = กำลังหยุดอยู่ตอนนี้ (ใบยังอยู่สถานะรออะไหล่)
+  endedAt   DateTime? @map("ended_at")
+  /// สถานะที่ทำให้นาฬิกาหยุด — เก็บไว้เผื่อเพิ่มเหตุอื่นในอนาคต ตอนนี้เป็น "waiting_parts" เสมอ
+  reason    String    @default("waiting_parts") @db.VarChar(60)
+  note      String?
+  byEmail   String?   @map("by_email") @db.VarChar(120)
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  request RepairRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+
+  @@index([requestId, startedAt])
+  @@map("repair_request_pauses")
 }
 
 // ─── DESIGN REQUESTS (งานกราฟิก — ป้าย/infographic/สื่อสิ่งพิมพ์ ผ่านฟอร์มสาธารณะ /design-request) ──

@@ -242,6 +242,71 @@ test("M2 นาฬิกาหยุดตอนส่งซ่อมนอก (
   assert.equal(r.value, 100);
 });
 
+test("M2 นาฬิกาหยุดระหว่างรออะไหล่ — เวลารอของไม่นับเข้า SLA", () => {
+  const r = computePeriod({
+    metric: M2,
+    period: PERIOD,
+    stored: {},
+    now: th(2026, 10, 1, 9, 0),
+    auto: autoInput({
+      tickets: [
+        // ค่ากลาง medium = 24 ชม.ทำการ · แจ้ง 1 ก.ย. 09:00 ทำงานได้ 1 ชม. แล้วสั่งของ (หยุดนาฬิกา)
+        // ของมาถึงอีก 2 วันทำการ ปิดงาน 4 ก.ย. 11:00 — เวลาที่ใช้จริงแค่ ~3 ชม.ทำการ ต้องนับว่าทัน
+        {
+          createdAt: th(2026, 9, 1, 9, 0),
+          priority: "medium",
+          streamCode: "it_support",
+          closedAt: th(2026, 9, 4, 11, 0),
+          pauses: [{ startedAt: th(2026, 9, 1, 10, 0), endedAt: th(2026, 9, 4, 9, 0) }],
+        },
+      ],
+    }),
+  });
+  assert.equal(r.value, 100);
+});
+
+test("M2 หยุดนาฬิการอของ ไม่ได้แปลว่ารอดตลอด — ทำงานช้าเองหลังของมาถึงยังตกได้", () => {
+  const r = computePeriod({
+    metric: M2,
+    period: PERIOD,
+    stored: {},
+    now: th(2026, 10, 1, 9, 0),
+    auto: autoInput({
+      tickets: [
+        // ของมาถึง 2 ก.ย. 09:00 แต่ปล่อยทิ้งไว้จนปิด 10 ก.ย. — หักเวลารอของแล้วยังเกิน 24 ชม.ทำการ
+        {
+          createdAt: th(2026, 9, 1, 9, 0),
+          priority: "medium",
+          streamCode: "it_support",
+          closedAt: th(2026, 9, 10, 16, 0),
+          pauses: [{ startedAt: th(2026, 9, 1, 10, 0), endedAt: th(2026, 9, 2, 9, 0) }],
+        },
+      ],
+    }),
+  });
+  assert.equal(r.value, 0);
+});
+
+test("M2 ใบที่ยังรออะไหล่อยู่ (ช่วงยังไม่ปิด) ไม่ถูกตราหน้าว่าเกิน SLA", () => {
+  const r = AUTO_CALCULATORS.ticket_sla_closed(
+    autoInput({
+      now: th(2026, 9, 10, 9, 0),
+      tickets: [
+        {
+          createdAt: th(2026, 9, 1, 9, 0),
+          priority: "medium",
+          streamCode: "it_support",
+          closedAt: null,
+          pauses: [{ startedAt: th(2026, 9, 1, 10, 0), endedAt: null }],
+        },
+      ],
+    })
+  );
+  // ยังไม่ปิดและ (หลังหักเวลาที่รอของ) ยังไม่เลย SLA → ตัดออกจากทั้งตัวเศษและตัวหาร
+  assert.equal(r.inputs.total, 0);
+  assert.equal(r.extras?.[0]?.key, "waiting");
+});
+
 test("M2 SLA นับเวลาทำการ: แจ้งบ่ายเสาร์ ปิดเช้าจันทร์ = ทัน (วันอาทิตย์ไม่นับ)", () => {
   const r = computePeriod({
     metric: M2,

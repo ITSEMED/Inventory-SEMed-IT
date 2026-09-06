@@ -62,6 +62,37 @@ export async function getRequestDetail(id: number): Promise<{ success: true; com
   }
 }
 
+/**
+ * เปิด/ปิดช่วง "หยุดนาฬิกา SLA" ให้ตรงกับสถานะใหม่ของคำร้อง — จุดเดียวที่เขียนตาราง
+ * `RepairRequestPause` (นอกจากสคริปต์ย้ายข้อมูลครั้งเดียว)
+ *
+ * กติกา: สถานะ "รออะไหล่" = สั่งของแล้วรอของถึง เป็นเวลาที่ทีม IT ทำอะไรไม่ได้ จึงไม่ควรนับเข้า SLA
+ * (ก่อน 2569-09-06 ไม่หยุดเลย ช่างเลยต้องเปิด "ใบซ่อม" เพื่อหยุดนาฬิกาแทน ทำให้งานประจำอย่างเปลี่ยน
+ * หมึกปริ้นเตอร์กลายเป็นใบซ่อมทุกรอบ ประวัติเครื่องเพี้ยนสะสม)
+ *
+ * - เข้าสู่ waiting_parts → เปิดช่วงใหม่ (ถ้ายังไม่มีช่วงที่เปิดค้าง)
+ * - ออกจาก waiting_parts ไม่ว่าไปสถานะไหน (รวมปิดงาน/แปลงเป็นใบซ่อม) → ปิดช่วงที่เปิดค้าง
+ *
+ * idempotent เสมอ — เรียกซ้ำด้วยสถานะเดิมไม่สร้างช่วงซ้อน (กันเวลาหยุดถูกนับสองเท่า)
+ */
+async function syncRequestPause(
+  tx: Pick<typeof prisma, "repairRequestPause">,
+  requestId: number,
+  nextStatus: string,
+  byEmail: string | null
+): Promise<void> {
+  const open = await tx.repairRequestPause.findFirst({
+    where: { requestId, endedAt: null },
+    orderBy: { startedAt: "desc" },
+    select: { id: true },
+  });
+  if (nextStatus === "waiting_parts") {
+    if (!open) await tx.repairRequestPause.create({ data: { requestId, startedAt: new Date(), byEmail } });
+    return;
+  }
+  if (open) await tx.repairRequestPause.update({ where: { id: open.id }, data: { endedAt: new Date() } });
+}
+
 export async function updateRequestStatus(id: number, status: RequestStatusValue): Promise<ActionResult> {
   try {
     const op = await requireCap("repair:write");
@@ -95,6 +126,8 @@ export async function updateRequestStatus(id: number, status: RequestStatusValue
         ...(reporterConfirmedAt !== undefined ? { reporterConfirmedAt } : {}),
       },
     });
+    // นาฬิกา SLA หยุด/เดินต่อตามสถานะใหม่ (ดู syncRequestPause)
+    await syncRequestPause(prisma, id, status, op.email);
     await auditRequest(id, "update", `เปลี่ยนสถานะ ${statusTh(before?.status)} → ${statusTh(status)}`, op.email);
     revalidateRequestPaths();
     return { success: true };
@@ -162,6 +195,9 @@ export async function convertRequestToTicket(input: {
       // (ดู syncRequestFromTicket) เดิมปั๊ม closedAt ตรงนี้ ทำให้ KPI นับว่าปิดตั้งแต่วันส่งซ่อม
       data: { convertedTicketId: r.id, status: "converted", closedAt: null, respondedAt: req.respondedAt ?? new Date() },
     });
+    // ปิดช่วงหยุดนาฬิกาที่ค้างอยู่ (ถ้ามี) — ตั้งแต่จุดนี้นาฬิกาหยุดถาวรด้วย handedOffAt อยู่แล้ว
+    // ปล่อยช่วงเปิดค้างไว้จะทำให้เวลาที่หยุดถูกนับซ้ำกับช่วงที่งานอยู่ในมือร้าน
+    await syncRequestPause(prisma, input.requestId, "converted", op.email);
     await auditRequest(input.requestId, "update", `แปลงเป็นใบซ่อม ${r.ticketNo}`, op.email);
     revalidateRequestPaths();
     revalidatePath("/repairs");
@@ -383,6 +419,7 @@ export async function bulkUpdateRequestStatus(ids: number[], status: Exclude<Req
           ...(reporterConfirmedAt !== undefined ? { reporterConfirmedAt } : {}),
         },
       });
+      await syncRequestPause(prisma, r.id, status, op.email);
       // logAudit ต่อ 1 คำร้อง — updateMany จะข้ามตรงนี้ ทำให้ตอบผู้ตรวจไม่ได้ว่าใครปิดเรื่องไหน
       await logAudit({
         entity: "repair_request", entityId: r.id, entityRef: r.requestNo, action: "update",

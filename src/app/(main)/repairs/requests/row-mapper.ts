@@ -2,6 +2,7 @@ import type { RepairRequest, RepairStatus } from "@prisma/client";
 import type { TicketConfig } from "@/lib/ticket-config";
 import { type BusinessHoursConfig, DEFAULT_BUSINESS_HOURS, addBusinessMinutes } from "@/lib/business-hours";
 import { mergeStreamSla, slaMinutesFor } from "@/lib/stream-sla";
+import { computePausedBusinessMinutes } from "@/lib/work-pause";
 import { OPENISH_STATUSES, type Row } from "./shared";
 
 // นาฬิกา SLA เดินเฉพาะตอนที่งานยังอยู่ในมือ IT — ดู isOpenish ใน shared.ts ว่าทำไม converted ไม่นับ
@@ -24,6 +25,11 @@ export type RequestWithRelations = RepairRequest & {
    * ทั้งเธรดมา — ที่นี่จึงกรอง `authorEmail == null` เองเสมอ ไม่เชื่อว่าผู้เรียกกรองมาให้แล้ว
    */
   comments?: { createdAt: Date; authorEmail: string | null }[];
+  /**
+   * ช่วงที่นาฬิกา SLA หยุดเดิน (สถานะ "รออะไหล่") — ต้อง select มาด้วยทุกจุดที่เรียก toRow()
+   * ไม่ส่งมา = ถือว่าไม่เคยหยุดเลย เส้นตายจะสั้นกว่าความจริงและธง "เกินกำหนด" จะไม่ตรงกับรายงาน KPI
+   */
+  pauses?: { startedAt: Date; endedAt: Date | null }[];
 };
 
 /**
@@ -50,7 +56,15 @@ export function toRow(
   businessHours: BusinessHoursConfig = DEFAULT_BUSINESS_HOURS
 ): Row {
   const sla = mergeStreamSla(r.stream, cfg);
-  const resolveDueMs = addBusinessMinutes(r.createdAt, slaMinutesFor(sla.resolveMinutes, r.priority, sla.defaultMinutes), businessHours).getTime();
+  // เวลาที่นาฬิกาหยุดเดิน (รออะไหล่) — เลื่อนเส้นตาย "แก้ไขเสร็จ" ออกไปเท่าที่หยุดจริง
+  // ต้องเป็นสูตรเดียวกับที่ KPI M2 ใช้เสมอ (computePausedBusinessMinutes + addBusinessMinutes)
+  // ไม่เลื่อนเส้นตาย "ตอบรับ" เพราะการรับเรื่องเกิดก่อนจะรู้ว่าต้องสั่งของอยู่แล้ว
+  const pausedMinutes = computePausedBusinessMinutes(r.pauses ?? [], {
+    hardStop: r.closedAt ?? new Date(now),
+    cfg: businessHours,
+  });
+  const rawResolveDue = addBusinessMinutes(r.createdAt, slaMinutesFor(sla.resolveMinutes, r.priority, sla.defaultMinutes), businessHours);
+  const resolveDueMs = (pausedMinutes > 0 ? addBusinessMinutes(rawResolveDue, pausedMinutes, businessHours) : rawResolveDue).getTime();
   const responseDueMs = addBusinessMinutes(r.createdAt, slaMinutesFor(sla.respondMinutes, r.priority, sla.defaultMinutes), businessHours).getTime();
   const open = OPEN.has(r.status);
   // ข้อความล่าสุดที่ผู้แจ้งพิมพ์เองจากหน้าติดตาม (authorEmail = null) — ใช้ติดป้ายบนกระดาน
@@ -79,6 +93,7 @@ export function toRow(
     responseDueDate: new Date(responseDueMs).toISOString(),
     respondedAt: r.respondedAt ? r.respondedAt.toISOString() : null,
     responseOverdue: open && !r.respondedAt && now > responseDueMs,
+    pausedMinutes,
     assignedToEmail: r.assignedToEmail,
     resolutionNote: r.resolutionNote,
     extraData: (r.extraData as Record<string, { label: string; value: unknown }> | null) ?? null,

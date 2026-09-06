@@ -15,6 +15,8 @@ export type Row = {
   /** SLA "ตอบรับ" (ใหม่) — ตอบรับแล้ว = respondedAt ไม่ null */
   responseDueDate: string; respondedAt: string | null; responseOverdue: boolean;
   assignedToEmail: string | null; resolutionNote: string | null;
+  /** นาทีทำการที่นาฬิกา SLA หยุดเดินไป (สถานะ "รออะไหล่") — 0 = ไม่เคยหยุด · เส้นตายใน dueDate รวมค่านี้แล้ว */
+  pausedMinutes?: number;
   extraData: Extra | null; attachments: (string | null)[]; convertedTicketId?: number | null; convertedTicket: { ticketNo: string; status: RepairStatus } | null;
   /** ประเภทคำร้อง (RequestStream) — it_support/his/crm ปนกันได้แล้วตั้งแต่เปิดใช้ HIS/CRM (2569-09-05) */
   streamCode: string; streamName: string;

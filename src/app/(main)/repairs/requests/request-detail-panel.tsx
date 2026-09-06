@@ -25,7 +25,8 @@ import { AssetPicker, type AssetHit } from "@/components/assets/asset-picker";
 import { RepairComments, type RepairCommentItem } from "@/components/repairs/repair-comments";
 import { RepairPartsCard, type PendingPart } from "@/components/repairs/repair-parts-card";
 import { SignaturePad } from "@/components/repairs/signature-pad";
-import { Settings2, Trash2, Wrench, RotateCcw, Phone, MapPin, CalendarDays, Building2, Link2, Check, Timer, Radio } from "lucide-react";
+import { Settings2, Trash2, Wrench, RotateCcw, Phone, MapPin, CalendarDays, Building2, Link2, Check, Timer, Radio, PauseCircle } from "lucide-react";
+import { fmtBusinessMinutes } from "@/lib/business-minutes-format";
 import type { RequestPriority, IncidentCategory } from "@prisma/client";
 import { EDITABLE_STATUSES, PRIORITY_META, REPAIR_STATUS, STATUS_META, fmtDue, isOpenish, type EditableStatus, type Row, type Staff } from "./shared";
 import { PROGRAMMER_EDITABLE_STATUSES, isProgrammerStream, streamBoardHref } from "@/lib/programmer-workflow";
@@ -458,6 +459,15 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
                 {nowMs !== null && (
                   <SlaBar startIso={request.createdAt} dueIso={request.dueDate} nowMs={nowMs}
                     closed={!isOpenish(request.status)} label={`SLA แก้ไขเสร็จของคำร้อง ${request.requestNo}`} />
+                )}
+                {/* เวลาที่นาฬิกาหยุดเพราะรอของ — กำหนดข้างบนรวมค่านี้ไว้แล้ว บอกไว้ให้เห็นว่าทำไมกำหนด
+                    ถึงเลื่อนออกไปจากที่คำนวณตรง ๆ จากเวลาแจ้ง (ไม่งั้นดูเหมือนตัวเลขเพี้ยน) */}
+                {(request.pausedMinutes ?? 0) > 0 && (
+                  <p className="text-2xs text-muted-foreground">
+                    <PauseCircle className="mr-1 inline h-3 w-3 text-violet" aria-hidden />
+                    หยุดนาฬิการอของ <span className="font-medium text-foreground">{fmtBusinessMinutes(request.pausedMinutes ?? 0)}</span>
+                    {" "}(ไม่นับเข้า SLA)
+                  </p>
                 )}
               </div>
 
