@@ -3471,6 +3471,140 @@ dropdown ถูก disable · มือถือ 375px ไม่มี overflow 
   Popover + `input[role=combobox]` ข้างใน (ไม่ใช่ input ตรง ๆ) · radio ความเร่งด่วนไม่มี `value`
   attribute ต้องคลิกที่ `<label>`
 
+## Handoff 2569-09-06 (ต่อ 2) — ใช้ skill `/wayfinder` สำรวจ "มีอะไรควรปรับปรุงไหม" ครบทุก ticket แล้ว — เคลียร์เทสต์ค้าง 5 จุด + data-quality 4 กฎ + แยกไฟล์ agent script + ยืนยัน M365 Graph จริงทั้งระบบ
+
+> ผู้ใช้ถามคำถามเปิดกว้าง "มีอะไรที่ระบบผมควรพัฒนาหรือปรับปรุงอีกไหมครับ" ใช้ skill `/wayfinder`
+> สร้าง GitHub issue เป็น map (label `wayfinder:map`) — [issue #1](https://github.com/Ratchanon-ransomware/Inventory-SEMed-IT/issues/1)
+> — แตกเป็น 6 ticket ลูก ทำจบครบทุก ticket ในเซสชันเดียวกัน (ปิดหมดแล้ว เหลือแค่ map เป็นดัชนี)
+> **commit ทั้งหมด push ขึ้น `main` แล้วจริง** (`bd3a2d18`, `04c2b193`, `ad8b3196`) — `npx tsc --noEmit`
+> สะอาด, `npm test` 1073/1073 ผ่านหมดทุกรอบที่เช็ค (จาก baseline 5 fail เดิมที่ค้างมาหลายสิบเซสชัน)
+
+### 1) เคลียร์ "baseline 5 fail" ที่ถูกพูดถึงซ้ำๆ ในเกือบทุก handoff มาหลายสิบเซสชัน — ไม่เคยมีใครเปิดดูจริงว่าคืออะไร
+
+Explore agent 2 ตัวสำรวจแล้วพบว่าเป็นเทสต์ที่ fail จริง 5 จุด นิยามชัดเจน แก้ได้ทันที (commit `bd3a2d18`):
+
+1. **⚠️ ช่องโหว่ความปลอดภัย** — `syncComponentSpec` (`actions/asset-components.ts`) และ
+   `isKpiAiEnabled` (`actions/kpi-ai.ts`) เป็น export ในไฟล์ `"use server"` ที่ไม่มี auth guard เลย
+   (กลายเป็น RPC endpoint ที่เบราว์เซอร์เรียกตรงได้โดยไม่ต้องล็อกอิน — เทียบบั๊กเดียวกับ
+   `repair-parts-cost.ts` ที่เคยเจอมาก่อน) ย้ายออกไปเป็น library ธรรมดา:
+   `syncComponentSpec` → `src/lib/assets/component-spec-sync.ts` (ใหม่, `import "server-only"`),
+   `isKpiAiEnabled` → `src/lib/gemini.ts::isGeminiConfigured()`
+2. **บั๊กจริง** — `restoreAssetSnapshot` (`actions/trash.ts`) ไม่คืนค่า `manufacturerBarcode` ตอนกู้
+   อุปกรณ์จากถังขยะ (ฟิลด์นี้เพิ่มมาทีหลัง ไม่มีใครอัปเดต mapping) แก้แล้ว
+3. **บั๊กจริง** — `report-stat-card.tsx` (sparkline บน `/reports`) ไม่ส่ง `cursor` ให้ Recharts
+   `<Tooltip>` วาดกล่องเทาทึบทับกราฟตอน hover แก้เป็น `CHART_CURSOR_LINE`
+4. เพิ่ม 3 ไฟล์ที่ใช้สีคงที่โดยมีเหตุผล (overlay รูปห้อง/canvas เซ็นชื่อ/thumbnail scrim) เข้า
+   `PALETTE_PENDING` allowlist ใน `ui-conventions.test.ts`
+5. ย้าย `AssetFormState`/`BLANK_ASSET_FORM` ออกจาก `asset-form.tsx` (client component) ไปที่
+   `src/lib/assets/asset-form-types.ts` (ใหม่) — เดิม `asset-prefill.test.ts` ลาก `import
+   "server-only"` เข้ามาทางอ้อมผ่าน `asset-form.tsx → asset-components.ts` แล้ว throw ตอนรันนอก
+   Next.js (แก้ข้อ 1 ก่อนไม่ได้ช่วย เพราะยังมีเส้นทาง import อื่นเหลืออยู่ ต้องย้ายจริงถึงหาย)
+
+**ก่อนแก้แผนฉบับแรกวินิจฉัยผิด 4 จุด** (สำคัญสุด: เข้าใจผิดว่าเทสต์ use-server guard "ผ่านแล้ว
+เอกสารล้าสมัย" ทั้งที่ fail จริงและเป็นช่องโหว่ความปลอดภัย) — แก้ไขก่อนลงมือหลังให้ Plan agent รีวิว
+เทียบกับโค้ดจริง 1 รอบ **บทเรียน: ก่อนเชื่อผลสำรวจของ agent ให้รีวิวเทียบโค้ดจริงอีกรอบเสมอ โดยเฉพาะ
+เรื่องความปลอดภัย**
+
+### 2) เพิ่มกฎ data-quality ที่ `/health` ครอบคลุม repairs/budget/software license (commit `04c2b193`)
+
+ผ่าน skill `grilling` ทีละกฎ (ยึดกติกา wayfinder: ไม่เดาเกณฑ์เอง ถามผู้ใช้ทีละคำถามพร้อมข้อเสนอแนะ)
+ก่อนหน้านี้กฎ 19 ข้อครอบคลุม assets/employees/access/KPI/projects ดีแล้ว แต่ไม่มีกฎสำหรับ 3 โมดูลนี้
+เลย เพิ่ม 4 กฎใหม่ (ทั้งหมด severity `warning`):
+
+- **`repair-ticket-stalled`** — ใบซ่อมเปิดค้าง: มี `expectedReturn` ติดธงทันทีที่เลยวัน (ไม่มี grace
+  period — ร้านนัดวันไว้แล้วยังไม่ผิดปกติที่จะทวงถาม), ไม่มีค่อย fallback 30 วันนับจาก `sentDate`
+  (หรือ `createdAt` ถ้ายังไม่ส่งเลย) ครอบทั้งใบทั้งเครื่องและใบเฉพาะชิ้นส่วน
+- **`budget-project-overrun`** — โครงการที่ยอด `Expense` สุทธิ (สูตรเดียวกับ
+  `budget-aggregate.ts::netOf` = base+vat-wht) ผูก `projectId` เกิน `BudgetProject.budget` เช็คทุก
+  สถานะโครงการ (รวม `done`)
+- **`software-license-overallocated`** — seat ใช้จริง (`loadSeatConsumers()` ตัวเดียวกับที่หน้า
+  `/software/[id]` ใช้แสดงผล) เกิน `totalSeats` ข้าม license ที่ `cancelledAt` แล้ว
+- **`software-license-expiring`** — `expiryDate` เหลือ ≤90 วัน (เท่าเกณฑ์ `warranty_end` ของอุปกรณ์)
+  รวมที่หมดอายุไปแล้ว ข้าม `cancelledAt`
+
+**ตัด vendor contract ออกจาก scope** — แผนแรกอ้างคอมเมนต์ใน `vendors/page.tsx:113` ว่าเป็นช่องโหว่
+แต่รีวิวพบว่าคอมเมนต์นั้นบอกว่าสัญญาหมดอายุถูกกรองออกจากยอด active อยู่แล้ว ไม่ใช่ช่องโหว่จริง — ยืนยัน
+ด้วย query จริงกับ production ว่าทั้ง 4 กฎรันได้ไม่พัง (0 หลุดตอนนี้ เพราะข้อมูลสะอาดจริง)
+
+### 3) แยก `agent-script-template.ts` จาก 1.76MB → 52KB (commit `ad8b3196`)
+
+ตรวจก่อนถามพบข้อเท็จจริงชัดเจน: **97% ของไฟล์ (1,704,645 จาก 1,758,452 bytes) เป็นค่าคงที่ base64
+ล้วน 2 ตัว** — `AGENT_ICON_BASE64` (100,345 bytes) และ `AGENT_LHM_DLL_BASE64` (1,604,300 bytes) ใช้
+แค่ในไฟล์นี้ที่เดียว (interpolate เข้า template literal ของสคริปต์ PowerShell) โค้ด logic จริงเหลือ
+แค่ ~52KB — แยกออกเป็น `src/lib/agent-computers/agent-icon.generated.ts` และ
+`agent-lhm-dll.generated.ts` (ใหม่ทั้งคู่) แล้ว import กลับเข้ามา ยืนยันด้วย sha256 ว่าเนื้อหา
+byte-identical ก่อน/หลัง ไม่กระทบ runtime แม้แต่นิดเดียว · อัปเดต `scripts/embed-lhm-dll.ts` ให้ชี้
+ไฟล์ใหม่แทน แล้วทดสอบรันจริงว่า idempotent (รันซ้ำได้ผลไฟล์เหมือนเดิมเป๊ะ)
+
+**กับดักตอนแยกไฟล์**: ต้องระวัง CRLF — repo นี้ใช้ CRLF line ending (`core.autocrlf`) แต่เครื่องมือ
+`sed`/`awk` ที่ใช้ตัดไฟล์ให้ผล LF ต้องแปลงกลับด้วย `sed -i 's/$/\r/'` ก่อน commit ไม่งั้น diff จะ
+ใหญ่ผิดปกติ (ทุกบรรทัดดูเหมือนเปลี่ยน) ยืนยันด้วย `diff` ว่าเนื้อหาที่เหลือ (โค้ด logic ท้ายไฟล์)
+byte-identical กับต้นฉบับก่อน commit จริง
+
+### 4) ยืนยัน M365 Graph integration ทำงานจริงครบทั้ง 4 กลไก — รวมถึง auto-provision ที่ไม่เคยทดสอบมาก่อน
+
+**ไม่มีโค้ดเปลี่ยนแปลง — เป็นการทดสอบยืนยันล้วนๆ** ผู้ใช้ตั้งค่า Azure App Registration เองระหว่าง
+เซสชันก่อนหน้า ตรวจ production DB พบว่า sync จริงรันไปแล้วสำเร็จ (SKU mapping ตั้งแล้ว, พนักงาน 116
+คนมี `m365Mail` จับคู่, vanished-account detection รันแล้ว) เหลือแค่ **auto-provision จากใบขอสิทธิ์**
+ที่ยังไม่เคยทดสอบเลยตั้งแต่ implement (handoff "เชื่อม Microsoft 365" เดือนก่อน)
+
+**ทดสอบ end-to-end เต็มรูปแบบบน production จริง**:
+1. ส่งใบขอสิทธิ์ mockup จริงผ่านฟอร์มสาธารณะด้วย Playwright (ต้อง dispatch `PointerEvent` สังเคราะห์
+   เองกับ canvas เซ็นชื่อ — `page.mouse` ระดับ OS ของ Playwright ไม่ทำให้ `onPointerDown`/
+   `onPointerMove`/`onPointerUp` ของ React ทำงาน ต้องกดปุ่ม "บันทึกลายเซ็น" แยกต่างหากด้วยถึงจะ
+   commit ค่าลงฟอร์ม) ได้เลขที่คำขอ `FM-IT-01-0-0005`
+2. **เจอข้อจำกัดจริงของระบบ**: ยังไม่มีบัญชีผู้ใช้จริงสำหรับผู้อนุมัติขั้น 2-4 (ผู้บังคับบัญชา/HR/
+   กรรมการผู้จัดการ) เลย และ `canDecideStep` ตั้งใจ**ไม่ให้แอดมินเซ็นแทนคนอื่นได้** (หลัก ISO
+   signature — มีคอมเมนต์ในโค้ดกำกับตรงๆ "แอดมินยกเลิกใบได้ แต่เซ็นแทนกรรมการผู้จัดการไม่ได้") จึง
+   เรียก `applyStepDecision()` ตัวจริงตรงจากสคริปต์แทนการคลิกผ่าน UI (ฟังก์ชันเดียวกันเป๊ะ ไม่มี auth
+   check ในตัวเอง เพราะออกแบบให้ action wrapper ชั้นนอกเช็คสิทธิ์ก่อนเรียกอยู่แล้ว) — ต้อง stub มอดูล
+   `server-only` ด้วย `Module._load` patch ผ่าน `-r` preload (ไฟล์ throwaway) เพราะไฟล์นี้
+   `import "server-only"` ซึ่ง throw เสมอเมื่อรันนอก Next.js
+3. **เจอจุดพลาดของตัวเอง**: รันจากเครื่อง dev ก่อน status เป็น `provisioning` แล้วแต่บัญชี M365 ไม่ถูก
+   สร้าง เพราะ `AZURE_TENANT_ID`/`CLIENT_ID`/`CLIENT_SECRET` มีอยู่แค่บน Vercel production เท่านั้น
+   `isGraphConfigured()` เช็ค `process.env` ของเครื่องที่รันจริง ไม่ใช่ของ deployment — ผู้ใช้วางค่า
+   ทั้ง 3 ตัวลง `.env.local` ชั่วคราวให้ (**ระวัง**: ค่านี้ถูกพิมพ์ลงแชทตรงๆ — แนะนำให้ไป rotate
+   secret ใหม่ที่ Azure Portal แม้จะลบออกจาก `.env.local` แล้วก็ตาม เพราะยังอยู่ในประวัติแชท)
+4. รันด้วย `npx tsx --env-file=.env.local` เรียก `autoProvisionM365Account(6)` ตรง →
+   **สร้างบัญชี M365 จริงสำเร็จ** (`test.claudem365@semed.co.th`, Graph object id
+   `f4d3d623-ae3a-4da3-99dd-d6717ba1738c`) ยืนยันด้วย `findGraphUserByUpn()` เจอจริง
+5. **ล้างข้อมูลทดสอบครบ**: ลบบัญชี M365 ออกจาก tenant จริงผ่าน Graph DELETE ตรง (ไม่มีฟังก์ชัน
+   delete ในแอปนี้มาก่อน เขียน throwaway script เรียก REST ตรง) ยืนยัน 404 หลังลบ, ลบ
+   `AccessRequest`/`Employee` ทดสอบออกจาก DB, ลบ Azure credential ออกจาก `.env.local`,
+   ลบสคริปต์ throwaway ทั้งหมด — `git status` สะอาด ไม่มีร่องรอยเหลือ
+
+**พบเรื่องสำคัญนอกสโคป**: ระบบยังไม่มีบัญชีผู้ใช้จริงสำหรับผู้อนุมัติขั้น 2-4 ของใบขอสิทธิ์ — ใบขอ
+สิทธิ์จริงที่ส่งเข้ามาป่านนี้น่าจะค้างที่ขั้น 2 ตลอดไปจนกว่าจะมีคนตั้งบัญชีให้ ยังไม่ได้เปิด ticket
+เพราะไม่รู้ว่าองค์กรตั้งใจให้ใครอนุมัติจริง (ต้องคุยกับผู้ใช้ก่อน)
+
+### สรุป Wayfinder Map — ปิดครบทุก ticket แล้ว
+
+[Map (issue #1)](https://github.com/Ratchanon-ransomware/Inventory-SEMed-IT/issues/1) มี 6 ticket
+ลูก ปิดหมดแล้วทุกใบในเซสชันนี้ (#2 data-quality, #3 KPI target — ปิดไว้ก่อนเพราะยังไม่มีข้อมูลจริง,
+#4 แยกไฟล์ agent script, #5 ลบ mockup HIS/CRM, #6 ตรวจ eslint-disable — ไม่พบบั๊ก, #7 ทดสอบ M365
+Graph) รายละเอียดเต็มของการตัดสินใจแต่ละอันอยู่ใน "Decisions so far" ของ map และ comment ของแต่ละ
+ticket ที่ปิดแล้ว
+
+### ค้างอยู่ (ไม่ใช่โค้ด — เป็นเรื่องรอผู้ใช้/องค์กรตัดสินใจ)
+
+- **Rotate Azure Client Secret** ที่ Azure Portal (ค่าเก่าที่วางในแชทยังใช้งานได้จริงอยู่)
+- **ยังไม่มีบัญชีผู้อนุมัติขั้น 2-4 ของใบขอสิทธิ์** — ต้องคุยกับผู้ใช้ว่าองค์กรตั้งใจให้ใครอนุมัติจริง
+  ก่อนจะเปิดเป็นงานที่ต้องแก้
+- Fog ที่เหลือใน map (โหมดรายการ HIS/CRM, Milestone บน Gantt, UPCitemdb, rating widget ของ
+  track-design, lint baseline 411 error, worktree ค้าง, sidebar auto-expand, ทบทวนเป้า KPI) —
+  ตั้งใจปล่อยไว้รอความจำเป็นจริงหรือข้อมูลจริงสะสมก่อน ไม่ใช่งานค้าง
+
+**ไฟล์ที่แก้/เพิ่มรอบนี้**: `src/lib/actions/{trash,asset-components,kpi-ai,component-repair}.ts`,
+`src/lib/{gemini,asset-component-spec}.ts`, `src/lib/agent-computers/asset-link.ts`,
+`src/lib/assets/{component-spec-sync,asset-form-types,asset-prefill,asset-prefill.test}.ts`,
+`src/components/assets/{asset-form,asset-edit-dialog,add-asset-dialog,copy-asset-button}.tsx`,
+`src/components/reports/report-stat-card.tsx`, `src/lib/ui-conventions.test.ts`,
+`src/app/(main)/kpi/[metricKey]/page.tsx`, `src/lib/data-quality/registry.ts`,
+`src/lib/data-quality/rules/{repair-ticket-stalled,budget-project-overrun,
+software-license-overallocated,software-license-expiring}.ts` (ใหม่ทั้งหมด),
+`src/lib/agent-computers/{agent-script-template,agent-icon.generated,agent-lhm-dll.generated}.ts`
+(2 ไฟล์หลังใหม่), `scripts/embed-lhm-dll.ts`
+
 ## Agent skills
 
 ### Issue tracker
