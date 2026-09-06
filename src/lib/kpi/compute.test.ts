@@ -198,6 +198,34 @@ test("M2 offenders: เก็บรายการที่เกิน SLA พ�
   assert.ok(r.offenders?.find((o) => o.id === 2)?.detail.includes("ยังไม่ปิด"));
 });
 
+test("M2 ใช้ SLA แก้ไขเสร็จต่อ stream (นาที) ทับค่ากลาง — ต้องตรงกับที่กระดานติดธง", () => {
+  const r = AUTO_CALCULATORS.ticket_sla_closed(
+    autoInput({
+      // ค่ากลาง medium = 24 ชม. แต่ stream นี้ตั้งไว้ 120 นาที (2 ชม.) → ปิดที่ 3 ชม. ต้องเป็น "ไม่ผ่าน"
+      streamResolveMinutes: { it_support: { high: 30, medium: 120, low: 480 } },
+      tickets: [
+        { createdAt: th(2026, 9, 1, 9, 0), priority: "medium", streamCode: "it_support", closedAt: th(2026, 9, 1, 12, 0) },
+      ],
+    })
+  );
+  assert.equal(r.inputs.ontime, 0);
+  assert.equal(r.inputs.total, 1);
+});
+
+test("M2 ไม่มีค่าต่อ stream → ตกไปใช้ค่ากลาง (ชั่วโมง) เหมือนเดิม", () => {
+  const r = AUTO_CALCULATORS.ticket_sla_closed(
+    autoInput({
+      streamResolveMinutes: {},
+      tickets: [
+        // ค่ากลาง medium = 24 ชม. → ปิดที่ 3 ชม. ต้องผ่าน
+        { createdAt: th(2026, 9, 1, 9, 0), priority: "medium", streamCode: "it_support", closedAt: th(2026, 9, 1, 12, 0) },
+      ],
+    })
+  );
+  assert.equal(r.inputs.ontime, 1);
+  assert.equal(r.inputs.total, 1);
+});
+
 test("M2 นาฬิกาหยุดตอนส่งซ่อมนอก (handedOffAt)", () => {
   const r = computePeriod({
     metric: M2,

@@ -269,7 +269,11 @@ export async function loadKpiYear(year: number, opts?: { metricKey?: string }): 
   // เป็นค่ากลางที่สืบทอด) ไม่รวมเข้า Promise.all ด้านบนเพราะพึ่ง cfg เป็น input
   const streamsWithSla = await getRequestStreams(cfg);
   const streamRespondMinutes: Record<string, Record<string, number>> = {};
-  for (const s of streamsWithSla) streamRespondMinutes[s.code] = s.sla.respondMinutes;
+  const streamResolveMinutes: Record<string, Record<string, number>> = {};
+  for (const s of streamsWithSla) {
+    streamRespondMinutes[s.code] = s.sla.respondMinutes;
+    streamResolveMinutes[s.code] = s.sla.resolveMinutes;
+  }
 
   const entryMap = new Map<string, number>();
   for (const e of entries) entryMap.set(`${e.metricId}:${e.periodMonth}:${e.inputKey}`, Number(e.valueNum));
@@ -323,6 +327,7 @@ export async function loadKpiYear(year: number, opts?: { metricKey?: string }): 
             // ต่อปี จึงต้องอยู่ในนี้ (ในลูป metrics.map) ไม่ใช่ใน loadSourceData ที่ query ทั้งปีครั้งเดียว
             streamCodes: m.streamCodes,
             streamRespondMinutes,
+            streamResolveMinutes,
             now,
           }
         : undefined;

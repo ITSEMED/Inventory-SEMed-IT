@@ -261,6 +261,11 @@ export type AutoInput = {
    *  stream (streamCode -> priority -> นาที) ใช้กับ P1 (request_ack_sla) เท่านั้น ค่ากลาง
    *  slaHours/slaDefault ด้านบนเป็นหน่วยชั่วโมงและใช้กับ M2 — คนละหน่วยกันโดยเจตนา (ดู stream-config.ts) */
   streamRespondMinutes?: Record<string, Record<string, number>>;
+  /** SLA "แก้ไขเสร็จ" ต่อ stream ต่อระดับความด่วน หน่วยนาที — mergeStreamSla().resolveMinutes
+   *  ใช้กับ M2 (ticket_sla_closed) · ไม่มีค่าของ stream นั้น = ตกไปใช้ค่ากลาง slaHours/slaDefault
+   *  ⚠️ ต้องเป็นค่าชุดเดียวกับที่ row-mapper.ts ใช้ติดธง "เกินกำหนด" บนกระดาน ไม่งั้นตัวเลขบนจอกับ
+   *  ในรายงานจะแยกจากกันทันทีที่มีใครตั้ง SLA ต่อ stream (เคยเป็นแบบนั้นจริงกับฝั่ง "ตอบรับ") */
+  streamResolveMinutes?: Record<string, Record<string, number>>;
   /** เกณฑ์ "ทันเวลา" ของ M1 เป็นวันทำการ — มาจาก KpiMetric.onboardingWindowDays แก้ได้เองที่หน้า
    *  /kpi/[metricKey] (kpi:admin) ไม่ส่งมา/null = ค่าเริ่มต้น 1 วันทำการ */
   onboardingWindowDays?: number | null;
@@ -332,14 +337,18 @@ function computeTicketSla(input: AutoInput): AutoResult {
 
   const slaHours = input.slaHours ?? {};
   const slaDefault = input.slaDefault ?? 24;
+  // เส้นตายต่อ stream (นาที) ทับค่ากลาง (ชั่วโมง) — ชุดเดียวกับที่กระดานใช้ผ่าน mergeStreamSla()
+  const streamMinutes = input.streamResolveMinutes ?? {};
 
   let ontime = 0;
   let late = 0;
   let waiting = 0;
   const offenders: KpiOffender[] = [];
   for (const t of rows) {
-    const hours = slaHours[t.priority] ?? slaDefault;
-    const due = addBusinessHours(t.createdAt, hours, input.businessHours);
+    const minutesForStream = t.streamCode ? streamMinutes[t.streamCode]?.[t.priority] : undefined;
+    const due = minutesForStream != null
+      ? addBusinessMinutes(t.createdAt, minutesForStream, input.businessHours)
+      : addBusinessHours(t.createdAt, slaHours[t.priority] ?? slaDefault, input.businessHours);
     // นาฬิกาหยุดตอนส่งซ่อมนอก — ใช้กติกาเดียวกับแถบ SLA บนบอร์ด (OPENISH_STATUSES)
     // handedOffAt มาก่อน closedAt เสมอ: เมื่อเครื่องออกจากมือ IT ไปอยู่ที่ร้าน นาฬิกาหยุดตรงนั้น
     // ถ้าใช้ closedAt เป็นหลัก งานที่ IT ทำครบใน 5 ชม. แต่ร้านคืนเครื่องอีก 2 สัปดาห์จะกลายเป็นเกิน SLA
