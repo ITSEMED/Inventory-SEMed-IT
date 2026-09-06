@@ -1,10 +1,9 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Check, ChevronRight, ExternalLink, Loader2, Lock, LockOpen, Sparkles, TriangleAlert } from "lucide-react";
+import { Check, Loader2, Lock, LockOpen, Sparkles, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useConfirm, usePrompt } from "@/components/ui/use-confirm";
@@ -14,6 +13,7 @@ import { generateKpiNoteDraft } from "@/lib/actions/kpi-ai";
 import { formatKpiValue, type KpiStatus } from "@/lib/kpi/compute";
 import { periodLabel, type KpiCadence, type KpiUnit } from "@/lib/kpi/definitions";
 import { cn } from "@/lib/utils";
+import { KpiRecordsDialog, type KpiRecordsLoaded } from "./kpi-records-dialog";
 
 /**
  * ตารางกรอกผล KPI รายงวด — โครงเดียวกับ sheet ในไฟล์ FM-MR-16-1
@@ -34,8 +34,9 @@ export type PeriodRow = {
   reason?: string;
   autoKeys?: string[];
   extras?: { key: string; label: string; value: number; hint?: string }[];
-  /** รายการที่ทำให้ "ไม่ถึงเป้า" ในงวดนี้ — เฉพาะ KPI อัตโนมัติ 4 ตัว (M2/M3/P1/G1) ที่มีกฎ 3-4 กอง */
-  offenders?: { id: number; label: string; detail: string; href?: string }[];
+  /** จำนวนรายการที่ประกอบเป็นตัวเลขงวดนี้ — เฉพาะ KPI อัตโนมัติ 6 ตัวที่มี recordColumns เท่านั้น
+   *  (M2/M3/P1/G1/G3/Y1) โหลดรายการเต็มแยกทีหลังตอนกด "ดูรายการ" (ดู KpiRecordsDialog) */
+  recordCount?: number;
   effective: boolean;
   locked: boolean;
   lockedAt: string | null;
@@ -55,6 +56,7 @@ type SaveState = "idle" | "saving" | "saved" | "error";
 
 export function KpiEntryTable({
   metricId,
+  metricKey,
   metricName,
   metricInfo,
   year,
@@ -67,8 +69,10 @@ export function KpiEntryTable({
   canWrite,
   canAdmin,
   aiEnabled,
+  recordColumns,
 }: {
   metricId: number;
+  metricKey: string;
   metricName: string;
   metricInfo: { indicator: string | null; targetText: string | null; targetValue: number | null; direction: "higher" | "lower" };
   year: number;
@@ -83,6 +87,8 @@ export function KpiEntryTable({
   canAdmin: boolean;
   /** ปุ่ม "ร่างด้วย AI" ควรโผล่ไหม — false เมื่อไม่ได้ตั้งค่า GEMINI_API_KEY (ไม่ใช่กดแล้ว error) */
   aiEnabled: boolean;
+  /** มี = KPI นี้มีปุ่ม "ดูรายการ" ได้ (source.recordColumns) — ไม่มี = ไม่แสดงปุ่มเลย (กรอกมือ/เลิกใช้) */
+  recordColumns?: string[];
 }) {
   const router = useRouter();
   const { confirm, dialog: confirmDialog } = useConfirm();
@@ -93,6 +99,8 @@ export function KpiEntryTable({
   const [state, setState] = React.useState<Record<string, SaveState>>({});
   const [errors, setErrors] = React.useState<Record<string, string>>({});
   const [openNote, setOpenNote] = React.useState<number | null>(null);
+  // cache รายการของ KpiRecordsDialog ต่อเดือน — ใช้ร่วมกันทุกแถว กันเปิด 12 งวด = โหลดทั้งปี 12 รอบ
+  const [recordsCache, setRecordsCache] = React.useState<Record<number, KpiRecordsLoaded | undefined>>({});
 
   /** ล็อกงวด = "ส่งรายงานแล้ว" — snapshot ค่าที่เห็นบนจอตอนกดจริง ไม่คำนวณซ้ำฝั่ง server
    *  (กันค่าที่ล็อกขยับตามข้อมูลที่เปลี่ยนทีหลัง ต่างจากตอนคนกดเห็นบนจอ) */
@@ -331,11 +339,18 @@ export function KpiEntryTable({
                         {x.label} {x.value}
                       </p>
                     ))}
-                    {/* เฉพาะงวดที่ "ไม่ถึงเป้า" จริง — ไม่โชว์ตอน pass ถึงจะมี offenders ปนอยู่ (เช่น
-                        9/10 ผ่านเกณฑ์ 90% แต่มี 1 ใบสาย) เพราะคำถามคือ "ทำไมไม่ถึงเป้า" ไม่ใช่ "มีใบไหน
-                        บ้างที่สาย" */}
-                    {row.status === "fail" && row.offenders && row.offenders.length > 0 && (
-                      <OffendersDisclosure offenders={row.offenders} />
+                    {/* เดิมโผล่เฉพาะงวดที่ "ไม่ถึงเป้า" เพราะมีแค่รายการที่ตกให้ดู — ตอนนี้มีรายการ
+                        ทุกใบ (ผ่าน/ตก/ตัดออก) จึงโผล่ได้ทุกงวดที่มีข้อมูลจริง ไม่ผูกกับ status อีก */}
+                    {recordColumns && row.effective && (row.recordCount ?? 0) > 0 && (
+                      <KpiRecordsDialog
+                        metricKey={metricKey}
+                        year={year}
+                        month={row.month}
+                        recordCount={row.recordCount ?? 0}
+                        unit={unit}
+                        cache={recordsCache}
+                        setCache={(m, data) => setRecordsCache((prev) => ({ ...prev, [m]: data }))}
+                      />
                     )}
                   </td>
 
@@ -396,6 +411,16 @@ export function KpiEntryTable({
                 {/* เฉพาะ KPI ที่เป้าจริงเป็นรายปี (targetScope: "year") — งวดรายเดือนไม่เคยถูกตัดสิน
                     ผ่าน/ไม่ผ่านเลย มีแค่ยอดรวมทั้งปีตรงนี้ที่ต้องมีป้ายผ่าน/ไม่ผ่านกำกับ */}
                 {yearStatus && <KpiStatusBadge status={yearStatus} />}
+                {/* Y1 (targetScope:"year") ตัดสินผ่าน/ไม่ผ่านจริงที่แถวนี้ ไม่ใช่แถวงวด — ต้องกดดู
+                    รายการรวมทั้งปีได้ตรงนี้ด้วย (หน้ารายงานรวม records ของทุกงวดที่ effective ไว้แล้ว) */}
+                {recordColumns && (
+                  <a
+                    href={`/kpi/${metricKey}/records?year=${year}`}
+                    className="ml-2 text-2xs font-normal text-primary underline-offset-4 hover:underline"
+                  >
+                    ดูรายการทั้งปี →
+                  </a>
+                )}
               </td>
               <td className="px-3 py-2" />
               <td className="px-3 py-2" />
@@ -441,31 +466,6 @@ export function KpiEntryTable({
  * (ก่อนหน้านี้เห็นแค่จำนวน+เปอร์เซ็นต์ ไม่รู้ว่าใบไหนตกหล่นบ้าง) กด "ดูรายการ" ขยายเป็นลิสต์
  * — M3 (เหตุขัดข้องระบบ) ไม่มี href เพราะ /incidents ไม่มีหน้ารายละเอียดรายตัว
  */
-function OffendersDisclosure({ offenders }: { offenders: { id: number; label: string; detail: string; href?: string }[] }) {
-  return (
-    <details className="mt-1 group">
-      <summary className="flex cursor-pointer list-none items-center gap-1 text-2xs font-medium text-destructive hover:underline">
-        <ChevronRight className="h-3 w-3 shrink-0 transition-transform group-open:rotate-90" aria-hidden />
-        ดูรายการที่ไม่ถึงเป้า ({offenders.length})
-      </summary>
-      <ul className="mt-1 space-y-1 border-l border-destructive/25 pl-2.5">
-        {offenders.map((o) => (
-          <li key={o.id} className="text-2xs text-muted-foreground">
-            {o.href ? (
-              <Link href={o.href} className="inline-flex items-center gap-1 font-medium text-primary underline-offset-2 hover:underline">
-                {o.label} <ExternalLink className="h-2.5 w-2.5" aria-hidden />
-              </Link>
-            ) : (
-              <span className="font-medium text-foreground">{o.label}</span>
-            )}
-            <span className="block">{o.detail}</span>
-          </li>
-        ))}
-      </ul>
-    </details>
-  );
-}
-
 /**
  * ช่อง "สาเหตุ/การวิเคราะห์/การแก้ไข" ที่ฟอร์ม ISO บังคับกรอกเมื่อ KPI ไม่ถึงเป้า
  * เปิดใต้ตารางแทน dialog เพื่อให้เห็นตัวเลขของงวดนั้นไปพร้อมกับที่กำลังเขียนคำอธิบาย

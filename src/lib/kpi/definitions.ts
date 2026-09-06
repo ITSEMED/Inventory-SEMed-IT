@@ -51,6 +51,10 @@ export type AutoSource = {
    *  ถ้าแอดมินเผลอล้างค่าจนว่าง computePeriod จะคืน unavailable แทนการนับทุก stream ปนกัน
    *  (กันคำร้อง HIS/CRM ที่จะเพิ่มทีหลังไหลเข้า KPI ของ IT support โดยไม่ตั้งใจ) */
   scope?: "stream";
+  /** หัวคอลัมน์ของตาราง "ดูรายการ" (drill-down) เรียงตามลำดับที่ KpiRecord.cells ใช้ — ไม่มี =
+   *  ไม่มีปุ่ม "ดูรายการ" เลย (เช่น onboarding_ontime ที่เลิกใช้แล้วทุกงวดเป็น not_effective ตลอดไป
+   *  ไม่มีประโยชน์จะมี drill-down) คงที่ต่อ source จึงประกาศตรงนี้ ไม่ใช่ใน AutoResult ที่ส่งซ้ำทุกงวด */
+  recordColumns?: readonly string[];
 };
 
 /**
@@ -88,6 +92,7 @@ export const AUTO_SOURCES: readonly AutoSource[] = [
     dataFromNote:
       "ก่อน ก.ย. 2569 งานแจ้งซ่อมยังบันทึกใน Google Sheet ไม่ได้อยู่ในระบบ จึงคำนวณย้อนหลังไม่ได้",
     scope: "stream",
+    recordColumns: ["ผู้แจ้ง", "แผนก", "เรื่องที่แจ้ง", "ความด่วน", "แจ้งเมื่อ", "กำหนดเสร็จ", "ปิดงาน/ส่งต่อเมื่อ"],
   },
   {
     key: "incident_response_time",
@@ -102,6 +107,7 @@ export const AUTO_SOURCES: readonly AutoSource[] = [
     ],
     unit: "minutes",
     direction: "lower",
+    recordColumns: ["ประเภท", "รู้เหตุเมื่อ", "เริ่มดำเนินการเมื่อ", "ใช้เวลา (นาที)"],
   },
   {
     key: "project_completed_count",
@@ -113,6 +119,7 @@ export const AUTO_SOURCES: readonly AutoSource[] = [
     inputs: [{ key: "approved", label: "โครงการที่ปิดจบสำเร็จ" }],
     unit: "count",
     direction: "higher",
+    recordColumns: ["แผนก", "สถานะเอกสาร", "ปิดจบเมื่อ"],
   },
   {
     key: "request_ack_sla",
@@ -128,6 +135,7 @@ export const AUTO_SOURCES: readonly AutoSource[] = [
     unit: "percent",
     direction: "higher",
     scope: "stream",
+    recordColumns: ["ผู้แจ้ง", "แผนก", "เรื่องที่แจ้ง", "ประเภทคำร้อง", "ความด่วน", "แจ้งเมื่อ", "กำหนดตอบรับ", "ตอบรับเมื่อ"],
   },
   {
     key: "design_ontime",
@@ -145,6 +153,7 @@ export const AUTO_SOURCES: readonly AutoSource[] = [
     ],
     unit: "percent",
     direction: "higher",
+    recordColumns: ["ผู้ขอ", "แผนก", "ชื่องาน", "ประเภทงาน", "วันที่ขอมา", "วันที่ยืนยันส่ง", "กำหนดส่งจริง", "ชั่วโมงที่หยุดนาฬิกา", "ส่งงานเมื่อ"],
   },
   {
     key: "design_delivered_count",
@@ -153,6 +162,7 @@ export const AUTO_SOURCES: readonly AutoSource[] = [
     inputs: [{ key: "delivered", label: "ชิ้นงานที่ส่งมอบ" }],
     unit: "count",
     direction: "higher",
+    recordColumns: ["ผู้ขอ", "แผนก", "ชื่องาน", "ประเภทงาน", "ส่งมอบเมื่อ"],
   },
 ] as const;
 

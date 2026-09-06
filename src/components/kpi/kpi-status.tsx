@@ -1,5 +1,5 @@
 import { cn } from "@/lib/utils";
-import type { KpiStatus } from "@/lib/kpi/compute";
+import type { KpiStatus, KpiRecordOutcome } from "@/lib/kpi/compute";
 
 /**
  * ป้ายสถานะของงวด KPI — **แหล่งเดียวของสี+ข้อความ** ห้ามเขียนตารางสีคู่ขนานที่อื่น
@@ -77,6 +77,23 @@ export const KPI_STATUS_META: Record<
     dot: "bg-muted-foreground/30",
   },
 };
+
+/** ป้ายผลของ record หนึ่งแถวในตาราง "ดูรายการ" — สีเป็นแค่ตัวช่วยจัดกลุ่ม ความจริงเต็มอยู่ที่ outcomeLabel */
+export const KPI_RECORD_OUTCOME_META: Record<KpiRecordOutcome, { label: string; className: string; dot: string }> = {
+  counted: { label: "นับเข้าเป้า", className: "border-primary/30 bg-primary/10 text-primary", dot: "bg-primary" },
+  missed: { label: "ไม่ถึงเป้า", className: "border-destructive/30 bg-destructive/10 text-destructive", dot: "bg-destructive" },
+  excluded: { label: "ตัดออก/รอผล", className: "border-border-strong bg-muted text-muted-foreground", dot: "bg-muted-foreground" },
+};
+
+export function KpiRecordOutcomeBadge({ outcome, label, className }: { outcome: KpiRecordOutcome; label: string; className?: string }) {
+  const meta = KPI_RECORD_OUTCOME_META[outcome];
+  return (
+    <span className={cn("inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2 py-0.5 text-2xs font-semibold", meta.className, className)}>
+      <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", meta.dot)} aria-hidden />
+      {label}
+    </span>
+  );
+}
 
 export function KpiStatusBadge({ status, className }: { status: KpiStatus; className?: string }) {
   const meta = KPI_STATUS_META[status];

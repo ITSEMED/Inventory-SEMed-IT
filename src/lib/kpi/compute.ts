@@ -79,14 +79,39 @@ export type KpiPeriodResult = {
   autoKeys?: string[];
   /** ข้อมูลประกอบที่ไม่ใช่ค่า KPI แต่ต้องเห็นคู่กัน เช่น "รอผล N เรื่อง" */
   extras?: { key: string; label: string; value: number; hint?: string }[];
-  /** รายการที่ทำให้ "ไม่ถึงเป้า" ในงวดนี้ (ใบ/เรื่องที่ตกหล่น) — เฉพาะ 4 สูตรที่มีกฎ 3-4 กองเท่านั้น
-   *  (M2/M3/P1/G1) ไม่ใช่ทุก autoSourceKey — ใช้ตอบคำถาม "ไม่ถึงเป้าเพราะใบไหน" บนหน้าจอ */
-  offenders?: KpiOffender[];
+  /** จำนวนรายการที่ประกอบเป็นตัวเลขงวดนี้ — คำนวณเสมอ (ไม่ต้องเปิด withRecords) ใช้แสดงปุ่ม
+   *  "ดูรายการ (N)" โดยไม่ต้องดึงรายการเต็มมาก่อน — เฉพาะ 6 สูตรที่มี recordColumns เท่านั้น
+   *  (M2/M3/P1/G1/G3/Y1) ไม่ใช่ทุก autoSourceKey */
+  recordCount?: number;
+  /** รายการเต็มที่ประกอบเป็นตัวเลขงวดนี้ — สร้างเฉพาะเมื่อ AutoInput.withRecords===true (ตัวนี้แพง
+   *  เพราะ format วันที่ทุกช่องของทุกใบ) ใช้ตอบคำถาม "ตัวเลขนี้มาจากใบไหนบ้าง" ทั้งกอง counted/missed/
+   *  excluded ไม่ใช่แค่ที่ทำให้ตกเหมือน KpiOffender เดิม */
+  records?: KpiRecord[];
+  /** เฉพาะงวดที่ล็อกแล้ว — ค่าที่คำนวณสดจากข้อมูลปัจจุบัน (ต่างจาก value ที่มาจาก snapshot เสมอ)
+   *  ใช้แค่แสดงแบนเนอร์เทียบเลขใน dialog ห้ามหน้าไหนอื่นอ่านค่านี้ไปใช้แทน value */
+  liveValue?: number | null;
 };
 
-/** รายการเดี่ยวที่ทำให้ KPI ไม่ถึงเป้าในงวดนั้น — `href` ไม่มี = ไม่มีหน้ารายละเอียดให้ลิงก์ไป (M3
- *  ไม่มี route [id] ให้ SystemIncident เลย ต่างจาก RepairRequest/DesignRequest ที่มี) */
-export type KpiOffender = { id: number; label: string; detail: string; href?: string };
+/** ผลของ record หนึ่งแถวต่อ KPI งวดนั้น — ใช้แค่จัดสี/จัดกลุ่มใน UI ความจริงเต็มอยู่ที่ outcomeLabel
+ *  และ countsToward */
+export type KpiRecordOutcome = "counted" | "missed" | "excluded";
+
+/** รายการเดี่ยวที่ประกอบเป็นตัวเลข KPI งวดนั้น — ทั้งที่นับเข้า/ไม่นับเข้า/ตัดออกทั้งคู่
+ *  `href` ไม่มี = ไม่มีหน้ารายละเอียดให้ลิงก์ไป (M3 เดี๋ยวนี้มี /incidents/[id] แล้ว แต่เผื่อ source
+ *  อื่นในอนาคตที่ไม่มีหน้ารายละเอียด) */
+export type KpiRecord = {
+  id: number;
+  label: string;
+  href?: string;
+  outcome: KpiRecordOutcome;
+  /** ความจริงสำหรับคนอ่าน เป็นภาษาไทย — ใช้แสดงในตาราง/CSV */
+  outcomeLabel: string;
+  /** ช่องค่าดิบ (KpiMetricInput.key) ที่แถวนี้ถูกนับเข้า — จุดเดียวที่พิสูจน์ได้ว่ารายการตรงกับตัวเลข
+   *  KPI (ดูเทสต์ "กระทบยอด" ใน compute.test.ts) ว่างเปล่า = ไม่นับเข้าช่องไหนเลย (ตัดออกทั้งคู่) */
+  countsToward: string[];
+  /** ค่าตามลำดับ AutoSource.recordColumns — format วันที่/เวลาไว้แล้วที่นี่ (ห้าม format ในคอมโพเนนต์) */
+  cells: (string | null)[];
+};
 
 // ── สูตรกลาง: ค่าดิบ → ค่า KPI ───────────────────────────────────────────────
 
@@ -195,9 +220,13 @@ export type TicketInput = {
   /** เวลาตอบรับ (สถานะออกจาก "ใหม่" ครั้งแรก) — null = ยังไม่ตอบรับ ใช้กับ P1 (request_ack_sla) */
   respondedAt?: Date | null;
   /** id/เลขที่คำร้อง — optional กันไม่ให้ fixture เดิมของ compute.test.ts พังตอน compile (ไม่ส่งมา =
-   *  ไม่มี offenders ระบุตัวตนได้ แต่ตัวเลข %/count คำนวณเหมือนเดิมทุกกรณี) ใช้สร้าง KpiOffender เท่านั้น */
+   *  ไม่มี record ระบุตัวตนได้ แต่ตัวเลข %/count คำนวณเหมือนเดิมทุกกรณี) ใช้สร้าง KpiRecord เท่านั้น */
   id?: number;
   requestNo?: string;
+  /** ผู้แจ้ง/แผนก/อาการ — optional เช่นกัน ใช้แค่แสดงในตาราง "ดูรายการ" ไม่กระทบตัวเลข */
+  reporterName?: string;
+  departmentName?: string | null;
+  summary?: string;
 };
 
 /** ใบขอสิทธิ์พนักงานใหม่เท่าที่สูตร M1 ต้องรู้ */
@@ -214,12 +243,18 @@ export type IncidentInput = {
   detectedAt: Date;
   actionStartedAt: Date | null;
   /** id ของ SystemIncident — optional (เหตุผลเดียวกับ TicketInput.id) ไม่มี requestNo เพราะทะเบียน
-   *  เหตุขัดข้องไม่มีเลขที่แบบมนุษย์อ่าน และ /incidents ไม่มีหน้ารายละเอียดรายตัวให้ลิงก์ไปด้วย */
+   *  เหตุขัดข้องไม่มีเลขที่แบบมนุษย์อ่าน — แต่มีหน้ารายละเอียด /incidents/[id] แล้ว */
   id?: number;
+  /** ชื่อเหตุ — optional ใช้เป็น label ของ KpiRecord (ไม่มี = fallback "Network #id") */
+  title?: string;
 };
 
 /** โครงการพัฒนา (BudgetProject) เท่าที่สูตร Y1 ต้องรู้ */
 export type ProjectInput = {
+  /** id/ชื่อโครงการ — optional (เหตุผลเดียวกับ TicketInput.id) ใช้สร้าง KpiRecord ของ Y1 เท่านั้น */
+  id?: number;
+  name?: string;
+  departmentName?: string | null;
   /** เวลาที่ปิดจบจริง (status='done') — null = ยังไม่ปิด ไม่นับ */
   completedAt: Date | null;
   departmentId: number | null;
@@ -243,6 +278,10 @@ export type DesignRequestInput = {
   /** id/เลขที่คำร้อง — optional (เหตุผลเดียวกับ TicketInput.id) */
   id?: number;
   requestNo?: string;
+  title?: string;
+  requesterName?: string;
+  workType?: string;
+  departmentName?: string | null;
 };
 
 export type AutoInput = {
@@ -279,6 +318,11 @@ export type AutoInput = {
   designPauseCapBusinessDays?: number | null;
   /** เวลาปัจจุบัน — รับเข้ามาเพื่อให้เทสต์กำหนดได้ และให้ server/client ได้ค่าเดียวกัน */
   now: Date;
+  /** เปิดใช้เมื่อจะสร้าง KpiRecord[] เต็ม (แพง — format วันที่ทุกช่องของทุกใบ) ค่าเริ่มต้น (ไม่ส่งมา/
+   *  false) = สร้างแค่ recordCount (ตัวนับ) เท่านั้น — ผู้เรียก loadKpiYear ส่วนใหญ่ (หน้าภาพรวม,
+   *  dashboard, portfolio, overlay PDF, export Excel) ไม่ต้องการรายการเต็มเลย เปิดเฉพาะตอนกด
+   *  "ดูรายการ" หรือหน้ารายงานทั้งปีเท่านั้น */
+  withRecords?: boolean;
 };
 
 export type AutoResult = {
@@ -287,7 +331,8 @@ export type AutoResult = {
   value?: number | null;
   reason?: string;
   extras?: KpiPeriodResult["extras"];
-  offenders?: KpiOffender[];
+  recordCount?: number;
+  records?: KpiRecord[];
 };
 
 /**
@@ -347,7 +392,7 @@ function computeTicketSla(input: AutoInput): AutoResult {
   let ontime = 0;
   let late = 0;
   let waiting = 0;
-  const offenders: KpiOffender[] = [];
+  const records: KpiRecord[] = [];
   for (const t of rows) {
     const minutesForStream = t.streamCode ? streamMinutes[t.streamCode]?.[t.priority] : undefined;
     const rawDue = minutesForStream != null
@@ -366,25 +411,41 @@ function computeTicketSla(input: AutoInput): AutoResult {
     // handedOffAt มาก่อน closedAt เสมอ: เมื่อเครื่องออกจากมือ IT ไปอยู่ที่ร้าน นาฬิกาหยุดตรงนั้น
     // ถ้าใช้ closedAt เป็นหลัก งานที่ IT ทำครบใน 5 ชม. แต่ร้านคืนเครื่องอีก 2 สัปดาห์จะกลายเป็นเกิน SLA
     const finished = finishedAt;
+    const mkCells = () => [
+      t.reporterName ?? null,
+      t.departmentName ?? null,
+      t.summary ?? null,
+      t.priority,
+      fmtOffenderDate(t.createdAt),
+      fmtOffenderDate(due),
+      finished ? fmtOffenderDate(finished) : null,
+    ];
     if (finished) {
-      if (finished.getTime() <= due.getTime()) ontime++;
-      else {
+      if (finished.getTime() <= due.getTime()) {
+        ontime++;
+        if (input.withRecords && t.id != null) records.push({
+          id: t.id, label: t.requestNo ?? `#${t.id}`, href: `/repairs/requests/${t.id}`,
+          outcome: "counted", outcomeLabel: "เสร็จภายใน SLA", countsToward: ["ontime", "total"], cells: mkCells(),
+        });
+      } else {
         late++;
-        if (t.id != null) offenders.push({
-          id: t.id, label: t.requestNo ?? `#${t.id}`,
-          detail: `ปิดงานเมื่อ ${fmtOffenderDate(finished)} — เกิน SLA (กำหนด ${fmtOffenderDate(due)})`,
-          href: `/repairs/requests/${t.id}`,
+        if (input.withRecords && t.id != null) records.push({
+          id: t.id, label: t.requestNo ?? `#${t.id}`, href: `/repairs/requests/${t.id}`,
+          outcome: "missed", outcomeLabel: "ปิดงานเกิน SLA", countsToward: ["total"], cells: mkCells(),
         });
       }
     } else if (input.now.getTime() > due.getTime()) {
       late++;
-      if (t.id != null) offenders.push({
-        id: t.id, label: t.requestNo ?? `#${t.id}`,
-        detail: `ยังไม่ปิด — เกิน SLA มาแล้ว (กำหนด ${fmtOffenderDate(due)})`,
-        href: `/repairs/requests/${t.id}`,
+      if (input.withRecords && t.id != null) records.push({
+        id: t.id, label: t.requestNo ?? `#${t.id}`, href: `/repairs/requests/${t.id}`,
+        outcome: "missed", outcomeLabel: "ยังไม่ปิด — เกิน SLA แล้ว", countsToward: ["total"], cells: mkCells(),
       });
     } else {
       waiting++;
+      if (input.withRecords && t.id != null) records.push({
+        id: t.id, label: t.requestNo ?? `#${t.id}`, href: `/repairs/requests/${t.id}`,
+        outcome: "excluded", outcomeLabel: "รอผล — ยังไม่ปิดและยังไม่เลย SLA", countsToward: [], cells: mkCells(),
+      });
     }
   }
   const total = ontime + late;
@@ -400,7 +461,8 @@ function computeTicketSla(input: AutoInput): AutoResult {
           },
         ]
       : undefined,
-    offenders: offenders.length ? offenders : undefined,
+    recordCount: rows.length,
+    records: input.withRecords ? records : undefined,
   };
 }
 
@@ -419,10 +481,12 @@ function computeIncidentResponse(input: AutoInput): AutoResult {
   const counts = { network: 0, cloud: 0 };
   const durations: number[] = [];
   let unanswered = 0;
-  // offender ของ M3 ไม่ใช่ "ไม่ถึงเป้า" แบบนับ (ค่า KPI เป็นค่าเฉลี่ย ไม่มีกฎ 3/4 กองแบบ M2/P1/G1)
-  // จึงใช้ "เหตุที่ดึงค่าเฉลี่ยขึ้นมากที่สุด" (ใช้เวลาเริ่มดำเนินการนานที่สุด) + เหตุที่ยังไม่บันทึกเวลา
-  // เริ่มดำเนินการเลย (unanswered) แทน — ไม่มี href เพราะ /incidents ไม่มีหน้ารายละเอียดรายตัว
+  // M3 เป็นค่าเฉลี่ย ไม่ใช่อัตราส่วน จึงไม่มีกอง "missed" แบบ M2/P1/G1 — ตัวคำนวณนี้ไม่มี targetValue
+  // ใน AutoInput และห้ามเพิ่มเข้าไปเพื่อระบายสีแถว (judge() เป็นที่เดียวที่รู้จักเป้า) — มีแค่
+  // counted (นับเข้าค่าเฉลี่ย) กับ excluded (ยังไม่บันทึกเวลาเริ่มดำเนินการ)
+  const label = (i: IncidentInput) => i.title ?? `${i.category === "network" ? "Network" : "Cloud"} #${i.id}`;
   const withDuration: { i: IncidentInput & { category: "network" | "cloud" }; minutes: number }[] = [];
+  const unansweredRows: (IncidentInput & { category: "network" | "cloud" })[] = [];
   for (const i of rows) {
     counts[i.category] += 1;
     if (i.actionStartedAt) {
@@ -431,39 +495,54 @@ function computeIncidentResponse(input: AutoInput): AutoResult {
       withDuration.push({ i, minutes });
     } else {
       unanswered++;
+      unansweredRows.push(i);
     }
   }
   const inputs = {
     network: rows.length ? counts.network : null,
     cloud: rows.length ? counts.cloud : null,
   };
-  if (rows.length === 0) return { inputs };
+  if (rows.length === 0) return { inputs, recordCount: 0 };
 
-  const unansweredOffenders: KpiOffender[] = rows
-    .filter((i) => !i.actionStartedAt && i.id != null)
-    .map((i) => ({ id: i.id!, label: `${i.category === "network" ? "Network" : "Cloud"} #${i.id}`, detail: `ยังไม่บันทึกเวลาเริ่มดำเนินการ — เกิดเมื่อ ${fmtOffenderDate(i.detectedAt)}` }));
+  const catLabel = (c: "network" | "cloud") => (c === "network" ? "Network" : "Cloud");
+  const mkRecord = (i: IncidentInput & { category: "network" | "cloud" }, outcome: KpiRecordOutcome, outcomeLabel: string): KpiRecord | null => {
+    if (i.id == null) return null;
+    return {
+      id: i.id, label: label(i), href: `/incidents/${i.id}`, outcome, outcomeLabel,
+      countsToward: [i.category],
+      cells: [
+        catLabel(i.category), fmtOffenderDate(i.detectedAt),
+        i.actionStartedAt ? fmtOffenderDate(i.actionStartedAt) : null,
+        i.actionStartedAt ? String(Math.round(Math.max(0, (i.actionStartedAt.getTime() - i.detectedAt.getTime()) / 60000))) : null,
+      ],
+    };
+  };
+  // เรียง: ยังไม่บันทึกเวลาขึ้นก่อน แล้วช้าสุด→เร็วสุด (คงเจตนาเดิมของ TOP_N โดยไม่ตัดทิ้ง)
+  const buildRecords = () => [
+    ...unansweredRows.map((i) => mkRecord(i, "excluded", "ยังไม่บันทึกเวลาเริ่มดำเนินการ — ไม่นับเข้าค่าเฉลี่ย")).filter((r): r is KpiRecord => r != null),
+    ...withDuration
+      .slice()
+      .sort((a, b) => b.minutes - a.minutes)
+      .map(({ i }) => mkRecord(i, "counted", "นับเข้าค่าเฉลี่ย"))
+      .filter((r): r is KpiRecord => r != null),
+  ];
+  const recordCount = rows.filter((i) => i.id != null).length;
 
   if (durations.length === 0) {
-    return { inputs, value: null, reason: "มีเหตุขัดข้องแต่ยังไม่ได้บันทึกเวลาที่เริ่มดำเนินการ", offenders: unansweredOffenders.length ? unansweredOffenders : undefined };
+    return {
+      inputs, value: null, reason: "มีเหตุขัดข้องแต่ยังไม่ได้บันทึกเวลาที่เริ่มดำเนินการ",
+      recordCount, records: input.withRecords ? buildRecords() : undefined,
+    };
   }
   const avg = durations.reduce((a, b) => a + b, 0) / durations.length;
-  const TOP_N = 5;
-  const slowest: KpiOffender[] = withDuration
-    .filter(({ i }) => i.id != null)
-    .sort((a, b) => b.minutes - a.minutes)
-    .slice(0, TOP_N)
-    .map(({ i, minutes }) => ({
-      id: i.id!, label: `${i.category === "network" ? "Network" : "Cloud"} #${i.id}`,
-      detail: `เริ่มดำเนินการหลังจากเกิดเหตุ ${Math.round(minutes)} นาที (เกิดเมื่อ ${fmtOffenderDate(i.detectedAt)})`,
-    }));
-  const offenders = [...unansweredOffenders, ...slowest];
   return {
     inputs,
     value: avg,
     extras: unanswered
       ? [{ key: "no_action_time", label: "ยังไม่บันทึกเวลาเริ่มดำเนินการ", value: unanswered }]
       : undefined,
-    offenders: offenders.length ? offenders : undefined,
+    recordCount,
+    records: input.withRecords ? buildRecords() : undefined,
   };
 }
 
@@ -484,15 +563,31 @@ function computeProjectCompletedCount(input: AutoInput): AutoResult {
       reason: "ยังไม่ได้ตั้งค่าว่าแผนกไหนคือแผนก IT ที่หน้า /kpi/settings",
     };
   }
-  const rows = (input.projects ?? []).filter(
-    (p) =>
-      p.completedAt &&
-      p.departmentId != null &&
-      deptIds.includes(p.departmentId) &&
-      within(p.completedAt, input.range) &&
-      p.docStatus === "approved"
+  // ขอบเขต = แผนก IT ที่ตั้งไว้ (ไม่ใช่ outcome) — โครงการแผนกอื่นไม่ใช่เรื่องของ KPI ข้อนี้เลย
+  // ไม่ต้องเอามาเป็น noise ในรายการ ต่างจาก docStatus ที่เป็น outcome จริง (counted/excluded)
+  const scoped = (input.projects ?? []).filter(
+    (p) => p.completedAt && p.departmentId != null && deptIds.includes(p.departmentId) && within(p.completedAt, input.range)
   );
-  return { inputs: { approved: rows.length } };
+  const approved = scoped.filter((p) => p.docStatus === "approved");
+  const records: KpiRecord[] = [];
+  if (input.withRecords) {
+    for (const p of scoped) {
+      if (p.id == null) continue;
+      const isApproved = p.docStatus === "approved";
+      records.push({
+        id: p.id, label: p.name ?? `#${p.id}`, href: `/budget/projects/${p.id}`,
+        outcome: isApproved ? "counted" : "excluded",
+        outcomeLabel: isApproved ? "ปิดจบและอนุมัติเอกสารครบ" : "ปิดจบแล้วแต่เอกสารยังไม่อนุมัติ — ยังไม่นับ",
+        countsToward: isApproved ? ["approved"] : [],
+        cells: [p.departmentName ?? null, p.docStatus, p.completedAt ? fmtOffenderDate(p.completedAt) : null],
+      });
+    }
+  }
+  return {
+    inputs: { approved: approved.length },
+    recordCount: scoped.filter((p) => p.id != null).length,
+    records: input.withRecords ? records : undefined,
+  };
 }
 
 /**
@@ -512,32 +607,49 @@ function computeRequestAckSla(input: AutoInput): AutoResult {
   let ontime = 0;
   let late = 0;
   let waiting = 0;
-  const offenders: KpiOffender[] = [];
+  const records: KpiRecord[] = [];
   for (const t of rows) {
     const minutesByPriority = t.streamCode ? streamMinutes[t.streamCode] : undefined;
     // ไม่มีค่า SLA ตั้งไว้สำหรับ stream/ระดับนี้เลย — ตกไปนับเป็น "ยังไม่มี SLA อ้างอิง" ไม่ได้
     // ดังนั้น fallback 24 ชม. (1440 นาที) เป็นค่ากลางที่กว้างพอไม่ให้ตัดสินผิดพลาดรุนแรง
     const minutes = (minutesByPriority && minutesByPriority[t.priority]) ?? 1440;
     const due = addBusinessMinutes(t.createdAt, minutes, input.businessHours);
+    const mkCells = () => [
+      t.reporterName ?? null,
+      t.departmentName ?? null,
+      t.summary ?? null,
+      t.streamCode ?? null,
+      t.priority,
+      fmtOffenderDate(t.createdAt),
+      fmtOffenderDate(due),
+      t.respondedAt ? fmtOffenderDate(t.respondedAt) : null,
+    ];
     if (t.respondedAt) {
-      if (t.respondedAt.getTime() <= due.getTime()) ontime++;
-      else {
+      if (t.respondedAt.getTime() <= due.getTime()) {
+        ontime++;
+        if (input.withRecords && t.id != null) records.push({
+          id: t.id, label: t.requestNo ?? `#${t.id}`, href: `/repairs/requests/${t.id}`,
+          outcome: "counted", outcomeLabel: "ตอบรับทันเวลา", countsToward: ["ontime", "total"], cells: mkCells(),
+        });
+      } else {
         late++;
-        if (t.id != null) offenders.push({
-          id: t.id, label: t.requestNo ?? `#${t.id}`,
-          detail: `ตอบรับเมื่อ ${fmtOffenderDate(t.respondedAt)} — เกิน SLA (กำหนด ${fmtOffenderDate(due)})`,
-          href: `/repairs/requests/${t.id}`,
+        if (input.withRecords && t.id != null) records.push({
+          id: t.id, label: t.requestNo ?? `#${t.id}`, href: `/repairs/requests/${t.id}`,
+          outcome: "missed", outcomeLabel: "ตอบรับเกิน SLA", countsToward: ["total"], cells: mkCells(),
         });
       }
     } else if (input.now.getTime() > due.getTime()) {
       late++;
-      if (t.id != null) offenders.push({
-        id: t.id, label: t.requestNo ?? `#${t.id}`,
-        detail: `ยังไม่ตอบรับ — เกิน SLA มาแล้ว (กำหนด ${fmtOffenderDate(due)})`,
-        href: `/repairs/requests/${t.id}`,
+      if (input.withRecords && t.id != null) records.push({
+        id: t.id, label: t.requestNo ?? `#${t.id}`, href: `/repairs/requests/${t.id}`,
+        outcome: "missed", outcomeLabel: "ยังไม่ตอบรับ — เกิน SLA แล้ว", countsToward: ["total"], cells: mkCells(),
       });
     } else {
       waiting++;
+      if (input.withRecords && t.id != null) records.push({
+        id: t.id, label: t.requestNo ?? `#${t.id}`, href: `/repairs/requests/${t.id}`,
+        outcome: "excluded", outcomeLabel: "รอผล — ยังไม่ตอบรับและยังไม่เลย SLA", countsToward: [], cells: mkCells(),
+      });
     }
   }
   const total = ontime + late;
@@ -546,7 +658,8 @@ function computeRequestAckSla(input: AutoInput): AutoResult {
     extras: waiting
       ? [{ key: "waiting", label: "รอผล", value: waiting, hint: "ยังไม่ตอบรับและยังไม่เลย SLA — ไม่นับทั้งตัวเศษและตัวหาร" }]
       : undefined,
-    offenders: offenders.length ? offenders : undefined,
+    recordCount: rows.length,
+    records: input.withRecords ? records : undefined,
   };
 }
 
@@ -585,38 +698,72 @@ function computeDesignOntime(input: AutoInput): AutoResult {
   let waiting = 0;
   let dateNegotiated = 0;
   let pausedMinutesInPeriod = 0;
-  const offenders: KpiOffender[] = [];
+  const records: KpiRecord[] = [];
   for (const r of dueRows) {
     const hardStop = r.deliveredAt ?? input.now;
     const pausedMin = computePausedBusinessMinutes(r.pauses, { hardStop, cfg, capBusinessDays: capDays });
     const effectiveDue = computeEffectiveDueDate(r.committedDueDate!, pausedMin, cfg);
+    const negotiated = r.committedDueDate!.getTime() > r.requestedDueDate.getTime();
+    if (negotiated) dateNegotiated++;
+    const countsToward: string[] = negotiated ? ["date_negotiated"] : [];
+    const mkCells = () => [
+      r.requesterName ?? null,
+      r.departmentName ?? null,
+      r.title ?? null,
+      r.workType ?? null,
+      fmtOffenderDateOnly(r.requestedDueDate),
+      fmtOffenderDateOnly(r.committedDueDate!),
+      fmtOffenderDate(effectiveDue),
+      pausedMin > 0 ? String(Math.round((pausedMin / 60) * 100) / 100) : "0",
+      r.deliveredAt ? fmtOffenderDate(r.deliveredAt) : null,
+    ];
     if (r.deliveredAt) {
-      if (r.deliveredAt.getTime() <= effectiveDue.getTime()) ontime++;
-      else {
+      if (r.deliveredAt.getTime() <= effectiveDue.getTime()) {
+        ontime++;
+        if (input.withRecords && r.id != null) records.push({
+          id: r.id, label: r.requestNo ?? `#${r.id}`, href: `/design/${r.id}`,
+          outcome: "counted", outcomeLabel: "ส่งตรงกำหนด", countsToward: [...countsToward, "ontime", "due_total"], cells: mkCells(),
+        });
+      } else {
         late++;
-        if (r.id != null) offenders.push({
-          id: r.id, label: r.requestNo ?? `#${r.id}`,
-          detail: `ส่งงานเมื่อ ${fmtOffenderDate(r.deliveredAt)} — เกินกำหนด (กำหนดส่ง ${fmtOffenderDate(effectiveDue)})`,
-          href: `/design/${r.id}`,
+        if (input.withRecords && r.id != null) records.push({
+          id: r.id, label: r.requestNo ?? `#${r.id}`, href: `/design/${r.id}`,
+          outcome: "missed", outcomeLabel: "ส่งช้ากว่ากำหนด", countsToward: [...countsToward, "due_total"], cells: mkCells(),
         });
       }
     } else if (input.now.getTime() > effectiveDue.getTime()) {
       late++;
-      if (r.id != null) offenders.push({
-        id: r.id, label: r.requestNo ?? `#${r.id}`,
-        detail: `ยังไม่ส่งงาน — เกินกำหนดแล้ว (กำหนดส่ง ${fmtOffenderDate(effectiveDue)})`,
-        href: `/design/${r.id}`,
+      if (input.withRecords && r.id != null) records.push({
+        id: r.id, label: r.requestNo ?? `#${r.id}`, href: `/design/${r.id}`,
+        outcome: "missed", outcomeLabel: "ยังไม่ส่ง — เกินกำหนดแล้ว", countsToward: [...countsToward, "due_total"], cells: mkCells(),
       });
     } else {
       waiting++;
+      if (input.withRecords && r.id != null) records.push({
+        id: r.id, label: r.requestNo ?? `#${r.id}`, href: `/design/${r.id}`,
+        outcome: "excluded", outcomeLabel: "รอผล — ยังไม่ถึงกำหนดส่ง", countsToward: countsToward, cells: mkCells(),
+      });
     }
-    if (r.committedDueDate!.getTime() > r.requestedDueDate.getTime()) dateNegotiated++;
     // paused_hours (ตัวเลขที่แสดงบนหน้าจอ) ตัดเฉพาะส่วนที่ทับซ้อนกับงวดนี้ — คนละค่ากับ pausedMin
     // ด้านบนที่ใช้ขยายเส้นตายจริง (นับเต็มไม่ตัดงวด) ตั้งใจให้ต่างกัน ดู design/pause.ts
     pausedMinutesInPeriod += clipPausedMinutesToRange(r.pauses, hardStop, input.range);
   }
 
+  for (const r of unconfirmedRows) {
+    if (input.withRecords && r.id != null) records.push({
+      id: r.id, label: r.requestNo ?? `#${r.id}`, href: `/design/${r.id}`,
+      outcome: "excluded", outcomeLabel: "ยังไม่ยืนยันวันส่ง — ไม่นับทั้งตัวเศษและตัวหาร",
+      countsToward: ["unconfirmed"],
+      cells: [
+        r.requesterName ?? null, r.departmentName ?? null, r.title ?? null, r.workType ?? null,
+        fmtOffenderDateOnly(r.requestedDueDate), null, null, "0",
+        r.deliveredAt ? fmtOffenderDate(r.deliveredAt) : null,
+      ],
+    });
+  }
+
   const total = ontime + late;
+  const recordCount = dueRows.filter((r) => r.id != null).length + unconfirmedRows.filter((r) => r.id != null).length;
   return {
     inputs: {
       ontime,
@@ -628,7 +775,8 @@ function computeDesignOntime(input: AutoInput): AutoResult {
     extras: waiting
       ? [{ key: "waiting", label: "รอผล", value: waiting, hint: "ยังไม่ส่งงานและยังไม่เลยกำหนด — ไม่นับทั้งตัวเศษและตัวหาร" }]
       : undefined,
-    offenders: offenders.length ? offenders : undefined,
+    recordCount,
+    records: input.withRecords ? records : undefined,
   };
 }
 
@@ -651,7 +799,18 @@ function clipPausedMinutesToRange(pauses: PauseIntervalInput[], hardStop: Date, 
  *  ในแผน "ศูนย์จริงต้องอ่านว่า 0 ไม่ใช่ช่องว่าง") */
 function computeDesignDeliveredCount(input: AutoInput): AutoResult {
   const rows = (input.designRequests ?? []).filter((r) => r.deliveredAt && within(r.deliveredAt, input.range));
-  return { inputs: { delivered: rows.length } };
+  const records: KpiRecord[] = input.withRecords
+    ? rows.filter((r) => r.id != null).map((r) => ({
+        id: r.id!, label: r.requestNo ?? `#${r.id}`, href: `/design/${r.id}`,
+        outcome: "counted", outcomeLabel: "ส่งมอบแล้ว", countsToward: ["delivered"],
+        cells: [r.requesterName ?? null, r.departmentName ?? null, r.title ?? null, r.workType ?? null, fmtOffenderDate(r.deliveredAt!)],
+      }))
+    : [];
+  return {
+    inputs: { delivered: rows.length },
+    recordCount: rows.filter((r) => r.id != null).length,
+    records: input.withRecords ? records : undefined,
+  };
 }
 
 /** ทะเบียนสูตรอัตโนมัติ — ต้องมีคู่กับ `AUTO_SOURCES` ใน definitions.ts เสมอ */
@@ -665,9 +824,17 @@ export const AUTO_CALCULATORS: Record<AutoSourceKey, (input: AutoInput) => AutoR
   design_delivered_count: computeDesignDeliveredCount,
 };
 
-/** วันที่/เวลาแบบสั้นสำหรับข้อความ offender (ใช้ TH_TIME_ZONE เสมอ — เซิร์ฟเวอร์รัน UTC) */
+/** วันที่/เวลาแบบสั้นสำหรับข้อความ/เซลล์ของ record (ใช้ TH_TIME_ZONE เสมอ — เซิร์ฟเวอร์รัน UTC)
+ *  formatter สร้างครั้งเดียวระดับโมดูล — ก่อนมี records เต็มรูปแบบเรียกไม่กี่ครั้ง/งวด แต่ตอนนี้
+ *  เรียกต่อแถวของทุกใบทั้งปี สร้างใหม่ทุกครั้งจะช้าโดยไม่จำเป็น */
+const TH_DATETIME_FMT = new Intl.DateTimeFormat("th-TH", { dateStyle: "short", timeStyle: "short", timeZone: TH_TIME_ZONE });
 function fmtOffenderDate(d: Date): string {
-  return new Intl.DateTimeFormat("th-TH", { dateStyle: "short", timeStyle: "short", timeZone: TH_TIME_ZONE }).format(d);
+  return TH_DATETIME_FMT.format(d);
+}
+/** วันที่ล้วน (ไม่มีเวลา) — ใช้กับฟิลด์ที่เป็น @db.Date เช่น committedDueDate/requestedDueDate */
+const TH_DATE_FMT = new Intl.DateTimeFormat("th-TH", { dateStyle: "short", timeZone: TH_TIME_ZONE });
+function fmtOffenderDateOnly(d: Date): string {
+  return TH_DATE_FMT.format(d);
 }
 
 function within(d: Date, r: PeriodRange): boolean {
@@ -699,11 +866,27 @@ export function computePeriod(args: ComputeArgs): KpiPeriodResult {
   const { metric, period, stored, locked } = args;
 
   if (locked) {
-    return {
+    const base: KpiPeriodResult = {
       period,
       inputs: { ...locked.inputs },
       value: locked.value,
       status: judge(metric, locked.value),
+    };
+    // ⚠️ สาขานี้คือตัวเลขที่เซ็นส่ง QMR ไปแล้ว — ห้าม spread res.inputs หรือ res.value เข้ามาเด็ดขาด
+    // รันตัวคำนวณตรงนี้เพื่อดึง "รายการ" กับ "ค่าที่คำนวณสดตอนนี้" มาเทียบให้ดูเท่านั้น และต้องผ่าน
+    // guard ชุดเดียวกับสาขาปกติก่อนเสมอ (scope/dataFrom/ต้องมี auto) ไม่งั้นงวดเก่าที่ล็อกไว้ (เช่น
+    // ม.ค.-ส.ค. 2569 ของ M2 ที่อยู่ก่อน dataFrom) จะได้รายการจากข้อมูลที่สูตรบอกเองว่านับไม่ได้
+    if (!args.auto?.withRecords) return base;
+    const source = findAutoSource(metric.autoSourceKey);
+    if (!source || !args.auto) return base;
+    if (source.scope === "stream" && (args.auto.streamCodes ?? []).length === 0) return base;
+    if (source.dataFrom && isBefore(period, source.dataFrom)) return base;
+    const res = AUTO_CALCULATORS[source.key]({ ...args.auto, withRecords: true });
+    return {
+      ...base,
+      recordCount: res.recordCount,
+      records: res.records,
+      liveValue: res.value !== undefined ? res.value : valueFromInputs(metric, res.inputs),
     };
   }
 
@@ -713,7 +896,8 @@ export function computePeriod(args: ComputeArgs): KpiPeriodResult {
   let value: number | null = null;
   let reason: string | undefined;
   let extras: KpiPeriodResult["extras"];
-  let offenders: KpiOffender[] | undefined;
+  let recordCount: number | undefined;
+  let records: KpiRecord[] | undefined;
   let autoKeys: string[] | undefined;
 
   const source = findAutoSource(metric.autoSourceKey);
@@ -746,7 +930,8 @@ export function computePeriod(args: ComputeArgs): KpiPeriodResult {
     if (res.value !== undefined) value = res.value;
     reason = res.reason;
     extras = res.extras;
-    offenders = res.offenders;
+    recordCount = res.recordCount;
+    records = res.records;
   }
 
   if (metric.valueMode !== "auto") value = valueFromInputs(metric, inputs);
@@ -768,7 +953,7 @@ export function computePeriod(args: ComputeArgs): KpiPeriodResult {
     status = "annual_target";
   }
 
-  return { period, inputs, value, status, reason, autoKeys, extras, offenders };
+  return { period, inputs, value, status, reason, autoKeys, extras, recordCount, records };
 }
 
 function isBefore(p: KpiPeriod, at: { year: number; month: number }): boolean {

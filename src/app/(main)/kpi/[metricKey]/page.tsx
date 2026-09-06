@@ -84,7 +84,7 @@ export default async function KpiMetricPage({
     reason: p.reason,
     autoKeys: p.autoKeys,
     extras: p.extras,
-    offenders: p.offenders,
+    recordCount: p.recordCount ?? 0,
     effective: p.effective,
     locked: p.locked,
     lockedAt: p.lockedAt,
@@ -172,6 +172,7 @@ export default async function KpiMetricPage({
         )}
         <KpiEntryTable
           metricId={metric.id}
+          metricKey={metric.key}
           metricName={metric.name}
           metricInfo={{
             indicator: metric.indicator,
@@ -189,7 +190,17 @@ export default async function KpiMetricPage({
           canWrite={canWrite}
           canAdmin={canAdmin}
           aiEnabled={aiEnabled}
+          recordColumns={source?.recordColumns ? [...source.recordColumns] : undefined}
         />
+        {/* ข้อความอธิบายเมื่อ KPI ข้อนี้ไม่มีปุ่ม "ดูรายการ" เลย — 2 กรณีที่หน้าตาต่างกันโดยตั้งใจ
+            (ห้ามเงียบทั้งคู่): ไม่มี source เลย = กรอกมือ · มี source แต่ไม่มี recordColumns = เลิกใช้แล้ว
+            (M1 onboarding_ontime — ทุกงวดเป็น not_effective ตลอดไป ไม่มีประโยชน์จะมี drill-down) */}
+        {!source && (
+          <p className="mt-2 text-xs text-muted-foreground">ตัวเลขนี้กรอกมือ ไม่มีรายการอ้างอิงในระบบ</p>
+        )}
+        {source && !source.recordColumns && (
+          <p className="mt-2 text-xs text-muted-foreground">ตัวชี้วัดนี้ไม่ได้บังคับใช้แล้ว จึงไม่มีรายการให้ดู</p>
+        )}
       </SectionCard>
 
       {printArchives.length > 0 && (

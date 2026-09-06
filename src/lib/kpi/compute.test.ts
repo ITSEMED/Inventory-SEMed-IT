@@ -176,13 +176,14 @@ test("M2 ยังไม่ปิดแต่เลย SLA ไปแล้ว �
   assert.equal(r.status, "fail");
 });
 
-test("M2 offenders: เก็บรายการที่เกิน SLA พร้อมลิงก์ไปหน้าใบ (ไม่ปนกับที่ผ่าน/รอผล)", () => {
+test("M2 records: เก็บรายการทุกใบ (ผ่าน+ตก+รอผล) พร้อมลิงก์ไปหน้าใบ — recordCount ไม่ต้องเปิด withRecords", () => {
   const r = computePeriod({
     metric: M2,
     period: PERIOD,
     stored: {},
     now: th(2026, 10, 1, 9, 0),
     auto: autoInput({
+      withRecords: true,
       tickets: [
         { id: 1, requestNo: "RQ-0001", createdAt: th(2026, 9, 1, 9, 0), priority: "high", streamCode: "it_support", closedAt: th(2026, 9, 5, 9, 0) }, // ปิดเกิน SLA
         { id: 2, requestNo: "RQ-0002", createdAt: th(2026, 9, 1, 9, 0), priority: "high", streamCode: "it_support", closedAt: null }, // ยังไม่ปิด เกิน SLA
@@ -191,11 +192,31 @@ test("M2 offenders: เก็บรายการที่เกิน SLA พ�
     }),
   });
   assert.equal(r.status, "fail");
-  assert.equal(r.offenders?.length, 2);
-  assert.deepEqual(r.offenders?.map((o) => o.id).sort(), [1, 2]);
-  assert.ok(r.offenders?.every((o) => o.href === `/repairs/requests/${o.id}`));
-  assert.ok(r.offenders?.find((o) => o.id === 1)?.detail.includes("ปิดงานเมื่อ"));
-  assert.ok(r.offenders?.find((o) => o.id === 2)?.detail.includes("ยังไม่ปิด"));
+  assert.equal(r.recordCount, 3);
+  assert.equal(r.records?.length, 3, "ต้องเห็นทั้งใบที่ผ่านด้วย ไม่ใช่แค่ที่ตก");
+  assert.deepEqual(r.records?.map((o) => o.id).sort(), [1, 2, 3]);
+  assert.ok(r.records?.every((o) => o.href === `/repairs/requests/${o.id}`));
+  assert.equal(r.records?.find((o) => o.id === 1)?.outcome, "missed");
+  assert.equal(r.records?.find((o) => o.id === 2)?.outcome, "missed");
+  assert.equal(r.records?.find((o) => o.id === 3)?.outcome, "counted");
+  assert.deepEqual(r.records?.find((o) => o.id === 3)?.countsToward.sort(), ["ontime", "total"]);
+  assert.deepEqual(r.records?.find((o) => o.id === 1)?.countsToward, ["total"]);
+});
+
+test("M2 withRecords ไม่เปิด → records undefined แต่ recordCount ยังตรง (กันสร้าง array โดยไม่จำเป็น)", () => {
+  const r = computePeriod({
+    metric: M2,
+    period: PERIOD,
+    stored: {},
+    now: th(2026, 10, 1, 9, 0),
+    auto: autoInput({
+      tickets: [
+        { id: 1, requestNo: "RQ-0001", createdAt: th(2026, 9, 1, 9, 0), priority: "high", streamCode: "it_support", closedAt: th(2026, 9, 5, 9, 0) },
+      ],
+    }),
+  });
+  assert.equal(r.records, undefined);
+  assert.equal(r.recordCount, 1);
 });
 
 test("M2 ใช้ SLA แก้ไขเสร็จต่อ stream (นาที) ทับค่ากลาง — ต้องตรงกับที่กระดานติดธง", () => {
@@ -435,6 +456,16 @@ test("ทุก AutoSourceKey ต้องมีทั้งใน AUTO_SOURCES 
   assert.deepEqual(sourceKeys, calcKeys, "ลืมลงทะเบียนฝั่งใดฝั่งหนึ่ง = metric กลับไปเป็นกรอกมือเงียบ ๆ โดยไม่มี type error");
 });
 
+test("ทุก AutoSourceKey ยกเว้น onboarding_ontime ต้องมี recordColumns (มีปุ่ม \"ดูรายการ\") — onboarding_ontime ต้องไม่มี (เลิกใช้แล้ว)", () => {
+  for (const s of AUTO_SOURCES) {
+    if (s.key === "onboarding_ontime") {
+      assert.equal(s.recordColumns, undefined, "onboarding_ontime เลิกใช้แล้ว (ทุกงวดเป็น not_effective ตลอดไป) ไม่ควรมี recordColumns");
+    } else {
+      assert.ok(s.recordColumns && s.recordColumns.length > 0, `${s.key} ต้องมี recordColumns ให้หน้า drill-down ใช้`);
+    }
+  }
+});
+
 // ── P1: request_ack_sla (ตอบรับคำขอ/บั๊กภายใน SLA) ────────────────────────────
 
 const P1 = metric({
@@ -474,9 +505,10 @@ test("P1: ตอบรับเกิน SLA → ไม่ผ่าน", () => {
   assert.equal(r.inputs.total, 1);
 });
 
-test("P1 offenders: เก็บรายการที่เกิน SLA ตอบรับพร้อมลิงก์ไปหน้าใบ", () => {
+test("P1 records: เก็บรายการทั้งที่ตอบรับทันเวลาและเกิน SLA พร้อมลิงก์ไปหน้าใบ", () => {
   const r = AUTO_CALCULATORS.request_ack_sla(
     autoInput({
+      withRecords: true,
       streamCodes: ["his", "crm"],
       streamRespondMinutes: { his: { high: 30, medium: 120, low: 480 } },
       tickets: [
@@ -485,10 +517,15 @@ test("P1 offenders: เก็บรายการที่เกิน SLA ต�
       ],
     })
   );
-  assert.equal(r.offenders?.length, 1);
-  assert.equal(r.offenders?.[0].id, 10);
-  assert.equal(r.offenders?.[0].href, "/repairs/requests/10");
-  assert.ok(r.offenders?.[0].detail.includes("ตอบรับเมื่อ"));
+  assert.equal(r.recordCount, 2);
+  assert.equal(r.records?.length, 2);
+  const late = r.records?.find((o) => o.id === 10);
+  const ontime = r.records?.find((o) => o.id === 11);
+  assert.equal(late?.outcome, "missed");
+  assert.equal(late?.href, "/repairs/requests/10");
+  assert.equal(late?.outcomeLabel, "ตอบรับเกิน SLA");
+  assert.equal(ontime?.outcome, "counted");
+  assert.deepEqual(ontime?.countsToward.sort(), ["ontime", "total"]);
 });
 
 test("P1: ยังไม่ตอบรับและยังไม่เลย SLA → ตัดออกทั้งคู่ ขึ้น extras \"รอผล\"", () => {
@@ -646,13 +683,14 @@ test("M3 ค่า KPI = เวลาเริ่มดำเนินการ�
   assert.equal(r.status, "pass");
 });
 
-test("M3 offenders: เหตุที่ใช้เวลานานที่สุดขึ้นก่อน + เหตุที่ยังไม่บันทึกเวลาเสมอ (ไม่มี href)", () => {
+test("M3 records: เหตุที่ยังไม่บันทึกเวลาขึ้นก่อน แล้วช้าสุด→เร็วสุด ทุกแถวมี href ไป /incidents/[id]", () => {
   const r = computePeriod({
     metric: M3,
     period: PERIOD,
     stored: {},
     now: th(2026, 10, 1, 9, 0),
     auto: autoInput({
+      withRecords: true,
       incidents: [
         { id: 1, category: "network", detectedAt: th(2026, 9, 5, 9, 0), actionStartedAt: th(2026, 9, 5, 9, 10) }, // 10 นาที
         { id: 2, category: "cloud", detectedAt: th(2026, 9, 6, 9, 0), actionStartedAt: th(2026, 9, 6, 10, 0) }, // 60 นาที — ช้าสุด
@@ -660,11 +698,15 @@ test("M3 offenders: เหตุที่ใช้เวลานานที่
       ],
     }),
   });
-  assert.equal(r.offenders?.length, 3);
-  assert.equal(r.offenders?.every((o) => o.href === undefined), true);
+  assert.equal(r.recordCount, 3);
+  assert.equal(r.records?.length, 3);
+  assert.equal(r.records?.every((o) => o.href === `/incidents/${o.id}`), true);
   // เหตุที่ยังไม่บันทึกเวลาต้องอยู่ก่อน แล้วตามด้วยที่ช้าที่สุดก่อน
-  assert.equal(r.offenders?.[0].id, 3);
-  assert.equal(r.offenders?.[1].id, 2);
+  assert.equal(r.records?.[0].id, 3);
+  assert.equal(r.records?.[0].outcome, "excluded");
+  assert.equal(r.records?.[1].id, 2);
+  assert.equal(r.records?.[1].outcome, "counted");
+  assert.equal(r.records?.[2].id, 1);
 });
 
 test("M3 เหตุที่ยังไม่บันทึกเวลาเริ่มดำเนินการ ไม่ถ่วงค่าเฉลี่ย แต่ต้องเตือน", () => {
@@ -717,6 +759,67 @@ test("ค่าที่ล็อกไว้ชนะค่าคำนวณ�
   assert.equal(r.value, 80);
   assert.equal(r.inputs.total, 10);
   assert.equal(r.status, "fail");
+});
+
+test("งวดล็อก + withRecords: inputs/value เท่า snapshot เป๊ะ แต่มี records สดให้กด และ liveValue ต่างจาก value", () => {
+  const r = computePeriod({
+    metric: M2,
+    period: PERIOD,
+    stored: {},
+    locked: { inputs: { ontime: 8, total: 10 }, value: 80 },
+    now: th(2026, 10, 1, 9, 0),
+    auto: autoInput({
+      withRecords: true,
+      tickets: [
+        { id: 1, requestNo: "RQ-1", createdAt: th(2026, 9, 1, 9, 0), priority: "medium", streamCode: "it_support", closedAt: th(2026, 9, 1, 10, 0) },
+      ],
+    }),
+  });
+  assert.equal(r.value, 80, "value ต้องมาจาก snapshot เป๊ะ ไม่ใช่ผลคำนวณสด");
+  assert.deepEqual(r.inputs, { ontime: 8, total: 10 }, "inputs ต้องมาจาก snapshot เป๊ะ");
+  assert.equal(r.status, "fail", "status ต้องตัดสินจาก snapshot.value เหมือนเดิม");
+  assert.ok(r.records && r.records.length > 0, "ต้องมีรายการสดให้กดดูแม้ค่าตัดสินมาจาก snapshot");
+  assert.equal(r.liveValue, 100, "liveValue คือค่าคำนวณสด (ต่างจาก value ที่ล็อกไว้ 80)");
+});
+
+test("งวดล็อกของ metric scope:\"stream\" ที่ streamCodes ว่าง → ไม่คืน records เลย (สูตรบอกเองว่านับไม่ได้)", () => {
+  const streamMetric = metric({ ...M2, autoSourceKey: "ticket_sla_closed" });
+  const r = computePeriod({
+    metric: streamMetric,
+    period: PERIOD,
+    stored: {},
+    locked: { inputs: { ontime: 8, total: 10 }, value: 80 },
+    now: th(2026, 10, 1, 9, 0),
+    auto: autoInput({ withRecords: true, streamCodes: [] }),
+  });
+  assert.equal(r.records, undefined);
+  assert.equal(r.value, 80, "แต่ value/inputs ยังมาจาก snapshot ตามปกติ");
+});
+
+test("งวดล็อกที่อยู่ก่อน dataFrom ของ M2 (เช่น ม.ค.-ส.ค. 2569 ที่นำเข้าย้อนหลัง) → ไม่คืน records", () => {
+  const r = computePeriod({
+    metric: M2,
+    period: { year: 2026, month: 3 },
+    stored: {},
+    locked: { inputs: { ontime: 5, total: 6 }, value: 83.33 },
+    now: th(2026, 10, 1, 9, 0),
+    auto: autoInput({ withRecords: true, range: { from: th(2026, 3, 1), to: th(2026, 3, 31, 23, 59) } }),
+  });
+  assert.equal(r.records, undefined, "ก่อน dataFrom ของ M2 (ก.ย. 2569) — สูตรบอกเองว่านับไม่ได้ ห้ามโชว์รายการจากข้อมูลที่ไม่น่าเชื่อถือ");
+  assert.equal(r.value, 83.33);
+});
+
+test("งวดล็อกของ KPI กรอกมือ (ไม่มี auto เลย) → ไม่ throw ไม่มี records", () => {
+  const manual = metric({ autoSourceKey: null });
+  const r = computePeriod({
+    metric: manual,
+    period: PERIOD,
+    stored: {},
+    locked: { inputs: { ontime: 8, total: 10 }, value: 80 },
+    now: th(2026, 10, 1, 9, 0),
+  });
+  assert.equal(r.records, undefined);
+  assert.equal(r.value, 80);
 });
 
 // ── Y1: โครงการพัฒนาที่ปิดจบสำเร็จ (ปีปฏิทิน) ─────────────────────────────────
@@ -777,6 +880,35 @@ test("Y1 เสร็จงานแล้วแต่เอกสารยั�
     }),
   });
   assert.equal(r.inputs.approved, 1);
+});
+
+test("Y1 records: โครงการที่ยังไม่อนุมัติขึ้นเป็น excluded ไม่นับเข้า approved · โครงการนอกแผนก IT ไม่โผล่เลย", () => {
+  const r = computePeriod({
+    metric: Y1,
+    period: YEAR_PERIOD,
+    stored: {},
+    now: th(2026, 12, 31, 23, 0),
+    auto: autoInput({
+      withRecords: true,
+      range: { from: th(2026, 1, 1), to: th(2026, 12, 31, 23, 59) },
+      streamCodes: [],
+      itDepartmentIds: [50],
+      projects: [
+        { id: 1, name: "โครงการ A", completedAt: th(2026, 3, 1), departmentId: 50, docStatus: "draft" },
+        { id: 2, name: "โครงการ B", completedAt: th(2026, 5, 1), departmentId: 50, docStatus: "approved" },
+        { id: 3, name: "โครงการนอกแผนก", completedAt: th(2026, 6, 1), departmentId: 99, docStatus: "approved" },
+      ],
+    }),
+  });
+  assert.equal(r.recordCount, 2, "นับเฉพาะแผนก IT ที่ตั้งไว้ — โครงการแผนกอื่นไม่ใช่ขอบเขตของ record เลย");
+  assert.equal(r.records?.length, 2);
+  assert.deepEqual(r.records?.map((x) => x.id).sort(), [1, 2]);
+  const draft = r.records?.find((x) => x.id === 1);
+  const approved = r.records?.find((x) => x.id === 2);
+  assert.equal(draft?.outcome, "excluded");
+  assert.deepEqual(draft?.countsToward, []);
+  assert.equal(approved?.outcome, "counted");
+  assert.deepEqual(approved?.countsToward, ["approved"]);
 });
 
 test("Y1 ไม่ตั้งค่าแผนก IT → unavailable ห้ามเดา", () => {
@@ -890,9 +1022,10 @@ test("G1: หยุดนาฬิกาค้างเกินเพดาน 
   assert.equal(r.inputs.due_total, 1); // ยังอยู่ในตัวหาร ไม่ใช่หายไปเงียบๆ
 });
 
-test("G1 offenders: เก็บรายการที่ส่งช้า/เกินกำหนด พร้อมลิงก์ไปหน้างาน", () => {
+test("G1 records: เก็บรายการทั้งที่ส่งตรง/ส่งช้า/เกินกำหนด พร้อมลิงก์ไปหน้างาน", () => {
   const r = AUTO_CALCULATORS.design_ontime(
     autoInput({
+      withRecords: true,
       streamCodes: [],
       now: th(2026, 12, 1),
       designRequests: [
@@ -914,11 +1047,14 @@ test("G1 offenders: เก็บรายการที่ส่งช้า/�
       ],
     })
   );
-  assert.equal(r.offenders?.length, 2);
-  assert.deepEqual(r.offenders?.map((o) => o.id).sort(), [20, 21]);
-  assert.ok(r.offenders?.every((o) => o.href === `/design/${o.id}`));
-  assert.ok(r.offenders?.find((o) => o.id === 20)?.detail.includes("ส่งงานเมื่อ"));
-  assert.ok(r.offenders?.find((o) => o.id === 21)?.detail.includes("ยังไม่ส่งงาน"));
+  assert.equal(r.recordCount, 3);
+  assert.equal(r.records?.length, 3);
+  assert.deepEqual(r.records?.map((o) => o.id).sort(), [20, 21, 22]);
+  assert.ok(r.records?.every((o) => o.href === `/design/${o.id}`));
+  assert.equal(r.records?.find((o) => o.id === 20)?.outcome, "missed");
+  assert.equal(r.records?.find((o) => o.id === 21)?.outcome, "missed");
+  assert.equal(r.records?.find((o) => o.id === 22)?.outcome, "counted");
+  assert.deepEqual(r.records?.find((o) => o.id === 22)?.countsToward.sort(), ["due_total", "ontime"]);
 });
 
 test("G1: ยังไม่ส่งงานและยังไม่เลยกำหนด → ตัดออกทั้งตัวเศษและตัวหาร แสดงเป็น extras", () => {
@@ -1130,4 +1266,119 @@ test("targetScope=period (ค่า default) ต้องตัดสินผ�
     now: th(2026, 10, 1, 9, 0),
   });
   assert.equal(undefinedScope.status, "pass");
+});
+
+// ── กระทบยอด: records ต้องตรงกับ inputs เสมอ ทุก source (drill-down "ดูรายการ") ────────────────
+
+test("กระทบยอด: records.filter(countsToward.includes(k)).length === inputs[k] ทุก source ที่มี recordColumns", () => {
+  const cases: { key: string; res: { inputs: Record<string, number | null>; records?: { countsToward: string[] }[] } }[] = [
+    {
+      key: "ticket_sla_closed",
+      res: AUTO_CALCULATORS.ticket_sla_closed(
+        autoInput({
+          withRecords: true,
+          tickets: [
+            { id: 1, requestNo: "RQ-1", createdAt: th(2026, 9, 1, 9, 0), priority: "high", streamCode: "it_support", closedAt: th(2026, 9, 1, 10, 0) }, // counted
+            { id: 2, requestNo: "RQ-2", createdAt: th(2026, 9, 1, 9, 0), priority: "high", streamCode: "it_support", closedAt: th(2026, 9, 5, 9, 0) }, // missed
+            { id: 3, requestNo: "RQ-3", createdAt: th(2026, 9, 29, 9, 0), priority: "low", streamCode: "it_support", closedAt: null }, // waiting/excluded
+          ],
+        })
+      ),
+    },
+    {
+      key: "request_ack_sla",
+      res: AUTO_CALCULATORS.request_ack_sla(
+        autoInput({
+          withRecords: true,
+          streamCodes: ["his"],
+          streamRespondMinutes: { his: { high: 30, medium: 120, low: 480 } },
+          tickets: [
+            { id: 10, requestNo: "HIS-1", createdAt: th(2026, 9, 1, 9, 0), priority: "high", streamCode: "his", respondedAt: th(2026, 9, 1, 9, 10), closedAt: null }, // counted
+            { id: 11, requestNo: "HIS-2", createdAt: th(2026, 9, 1, 9, 0), priority: "high", streamCode: "his", respondedAt: th(2026, 9, 1, 10, 0), closedAt: null }, // missed
+            { id: 12, requestNo: "HIS-3", createdAt: th(2026, 9, 29, 9, 0), priority: "low", streamCode: "his", respondedAt: null, closedAt: null }, // excluded
+          ],
+        })
+      ),
+    },
+    {
+      key: "incident_response_time",
+      res: AUTO_CALCULATORS.incident_response_time(
+        autoInput({
+          withRecords: true,
+          incidents: [
+            { id: 1, category: "network", detectedAt: th(2026, 9, 5, 9, 0), actionStartedAt: th(2026, 9, 5, 9, 10) }, // counted network
+            { id: 2, category: "cloud", detectedAt: th(2026, 9, 6, 9, 0), actionStartedAt: th(2026, 9, 6, 10, 0) }, // counted cloud
+            { id: 3, category: "network", detectedAt: th(2026, 9, 7, 9, 0), actionStartedAt: null }, // excluded network
+          ],
+        })
+      ),
+    },
+    {
+      key: "design_ontime",
+      res: AUTO_CALCULATORS.design_ontime(
+        autoInput({
+          withRecords: true,
+          streamCodes: [],
+          now: th(2026, 12, 1),
+          designRequests: [
+            { id: 20, requestNo: "DG-20", createdAt: th(2026, 9, 1), requestedDueDate: th(2026, 9, 30), committedDueDate: th(2026, 9, 30), deliveredAt: th(2026, 9, 30, 17, 0), status: "delivered", pauses: [] }, // ontime
+            { id: 21, requestNo: "DG-21", createdAt: th(2026, 9, 1), requestedDueDate: th(2026, 9, 30), committedDueDate: th(2026, 9, 30), deliveredAt: th(2026, 10, 5), status: "delivered", pauses: [] }, // missed
+            { id: 22, requestNo: "DG-22", createdAt: th(2026, 9, 1), requestedDueDate: th(2026, 9, 30), committedDueDate: null, deliveredAt: null, status: "in_progress", pauses: [] }, // unconfirmed
+          ],
+        })
+      ),
+    },
+    {
+      key: "design_delivered_count",
+      res: AUTO_CALCULATORS.design_delivered_count(
+        autoInput({
+          withRecords: true,
+          designRequests: [
+            { id: 30, requestNo: "DG-30", createdAt: th(2026, 9, 1), requestedDueDate: th(2026, 9, 30), committedDueDate: th(2026, 9, 15), deliveredAt: th(2026, 9, 20), status: "delivered", pauses: [] },
+          ],
+        })
+      ),
+    },
+    {
+      key: "project_completed_count",
+      res: AUTO_CALCULATORS.project_completed_count(
+        autoInput({
+          withRecords: true,
+          range: { from: th(2026, 1, 1), to: th(2026, 12, 31, 23, 59) },
+          itDepartmentIds: [50],
+          projects: [
+            { id: 1, name: "A", completedAt: th(2026, 3, 1), departmentId: 50, docStatus: "approved" },
+            { id: 2, name: "B", completedAt: th(2026, 4, 1), departmentId: 50, docStatus: "draft" },
+          ],
+        })
+      ),
+    },
+  ];
+
+  const coveredKeys = cases.map((c) => c.key).sort();
+  const expectedKeys = AUTO_SOURCES.filter((s) => s.key !== "onboarding_ontime").map((s) => s.key).sort();
+  assert.deepEqual(coveredKeys, expectedKeys, "เพิ่ม auto source ใหม่ต้องเพิ่ม fixture ที่นี่ด้วย — เทสต์นี้ตั้งใจ exhaustive");
+
+  const WHITELIST_NON_COUNT = new Set(["paused_hours"]);
+  for (const { key, res } of cases) {
+    const records = res.records ?? [];
+    for (const [k, v] of Object.entries(res.inputs)) {
+      if (WHITELIST_NON_COUNT.has(k) || v == null) continue;
+      const counted = records.filter((r) => r.countsToward.includes(k)).length;
+      assert.equal(counted, v, `${key}: records ที่ countsToward รวม "${k}" (${counted}) ต้องเท่ากับ inputs.${k} (${v})`);
+    }
+  }
+});
+
+test("จำนวนคอลัมน์: ทุก record.cells.length ต้องเท่ากับ recordColumns.length ของ source นั้น", () => {
+  const r = AUTO_CALCULATORS.ticket_sla_closed(
+    autoInput({
+      withRecords: true,
+      tickets: [{ id: 1, requestNo: "RQ-1", createdAt: th(2026, 9, 1, 9, 0), priority: "high", streamCode: "it_support", closedAt: th(2026, 9, 1, 10, 0) }],
+    })
+  );
+  const source = AUTO_SOURCES.find((s) => s.key === "ticket_sla_closed")!;
+  for (const rec of r.records ?? []) {
+    assert.equal(rec.cells.length, source.recordColumns?.length, `record ${rec.id} มี cells ไม่ตรงกับ recordColumns ของ ${source.key}`);
+  }
 });

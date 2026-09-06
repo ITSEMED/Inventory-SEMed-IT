@@ -87,10 +87,10 @@ function monthRange(year: number, months: number[]): { from: Date; to: Date } {
 }
 
 type SourceData = {
-  tickets: { id: number; requestNo: string; createdAt: Date; priority: string; closedAt: Date | null; handedOffAt: Date | null; pauses: { startedAt: Date; endedAt: Date | null }[]; streamCode: string; respondedAt: Date | null }[];
+  tickets: { id: number; requestNo: string; createdAt: Date; priority: string; closedAt: Date | null; handedOffAt: Date | null; pauses: { startedAt: Date; endedAt: Date | null }[]; streamCode: string; respondedAt: Date | null; reporterName: string; departmentName: string | null; summary: string }[];
   onboardings: { approvedAt: Date | null; completedAt: Date | null }[];
-  incidents: { id: number; category: "network" | "server" | "cloud"; detectedAt: Date; actionStartedAt: Date | null }[];
-  projects: { completedAt: Date | null; departmentId: number | null; docStatus: "draft" | "submitted" | "reviewing" | "approved" }[];
+  incidents: { id: number; category: "network" | "server" | "cloud"; detectedAt: Date; actionStartedAt: Date | null; title: string }[];
+  projects: { id: number; name: string; departmentName: string | null; completedAt: Date | null; departmentId: number | null; docStatus: "draft" | "submitted" | "reviewing" | "approved" }[];
   designRequests: DesignRequestInput[];
 };
 
@@ -111,6 +111,9 @@ async function loadSourceData(year: number): Promise<SourceData> {
         convertedTicket: { select: { createdAt: true } },
         // ช่วง "รออะไหล่" ที่นาฬิกาหยุด — ต้องใช้ชุดเดียวกับกระดาน (row-mapper.ts) เสมอ
         pauses: { select: { startedAt: true, endedAt: true }, orderBy: { startedAt: "asc" } },
+        // ใช้แค่แสดงในตาราง "ดูรายการ" ของ drill-down KPI — ไม่กระทบตัวเลขคำนวณเลย
+        reporterName: true, reporterSurname: true, description: true,
+        department: { select: { name: true } },
       },
     }),
     // ใบขอสิทธิ์ที่อนุมัติครบแล้ว + งานเปิดสิทธิ์ที่ต้องทำ
@@ -124,7 +127,7 @@ async function loadSourceData(year: number): Promise<SourceData> {
     }),
     prisma.systemIncident.findMany({
       where: { deletedAt: null, detectedAt: { gte: from, lte: to } },
-      select: { id: true, category: true, detectedAt: true, actionStartedAt: true },
+      select: { id: true, category: true, detectedAt: true, actionStartedAt: true, title: true },
     }),
     // Y1 นับตามปีปฏิทินที่ปิดจบจริง ไม่ใช่ปีงบ (fiscalYearBE) — กรองตรงที่ completedAt เท่านั้น
     // ไม่กรองด้วย fiscalYearBE เพราะโครงการที่เริ่มปีงบหนึ่งอาจปิดจบข้ามปีปฏิทินได้
@@ -133,7 +136,7 @@ async function loadSourceData(year: number): Promise<SourceData> {
       // โมดูลนี้ 2569-09-05) · docStatus ดึงมาด้วยเพื่อกรองในสูตร (Y1 ต้องอนุมัติแล้วด้วยถึงนับ —
       // ไม่ใช่แค่ status=done — กันตัวเลขที่ยื่น QMR นับโครงการที่ยังไม่เซ็นครบ)
       where: { completedAt: { gte: from, lte: to }, deletedAt: null },
-      select: { completedAt: true, departmentId: true, docStatus: true },
+      select: { id: true, name: true, completedAt: true, departmentId: true, docStatus: true, department: { select: { name: true } } },
     }),
     // G1/G3 นับจากวันที่ยืนยันส่ง (committedDueDate) / ส่งจริง (deliveredAt) / ที่ผู้ขอต้องการเบื้องต้น
     // (requestedDueDate สำหรับงานที่ยังไม่ยืนยัน) — ดึงแบบ OR ครอบทั้ง 3 แกนเวลา ไม่ใช้ createdAt
@@ -151,6 +154,8 @@ async function loadSourceData(year: number): Promise<SourceData> {
         id: true, requestNo: true,
         createdAt: true, requestedDueDate: true, committedDueDate: true, deliveredAt: true, status: true,
         pauses: { select: { startedAt: true, endedAt: true } },
+        title: true, requesterName: true, workType: true,
+        department: { select: { name: true } },
       },
     }),
   ]);
@@ -177,6 +182,11 @@ async function loadSourceData(year: number): Promise<SourceData> {
       pauses: r.pauses,
       streamCode: r.stream.code,
       respondedAt: r.respondedAt,
+      reporterName: [r.reporterName, r.reporterSurname].filter(Boolean).join(" "),
+      departmentName: r.department?.name ?? null,
+      // ตัดที่ 160 ตัวอักษรตั้งแต่ต้นทาง — description เป็น free text ไม่จำกัดความยาว ถ้าไม่ตัดที่นี่
+      // payload ของ action/หน้าพิมพ์ทั้งปีจะบวมได้ไม่จำกัด
+      summary: r.description.slice(0, 160),
     })),
     onboardings: accessRequests.map((a) => {
       const decided = a.steps.filter((s) => s.decidedAt && s.decision === "approved").map((s) => s.decidedAt!);
@@ -196,8 +206,12 @@ async function loadSourceData(year: number): Promise<SourceData> {
       category: i.category as "network" | "server" | "cloud",
       detectedAt: i.detectedAt,
       actionStartedAt: i.actionStartedAt,
+      title: i.title,
     })),
-    projects: projects.map((p) => ({ completedAt: p.completedAt, departmentId: p.departmentId, docStatus: p.docStatus })),
+    projects: projects.map((p) => ({
+      id: p.id, name: p.name, departmentName: p.department?.name ?? null,
+      completedAt: p.completedAt, departmentId: p.departmentId, docStatus: p.docStatus,
+    })),
     designRequests: designRequests.map((d) => ({
       id: d.id,
       requestNo: d.requestNo,
@@ -207,6 +221,10 @@ async function loadSourceData(year: number): Promise<SourceData> {
       deliveredAt: d.deliveredAt,
       status: d.status,
       pauses: d.pauses,
+      title: d.title,
+      requesterName: d.requesterName,
+      workType: d.workType,
+      departmentName: d.department?.name ?? null,
     })),
   };
 }
@@ -250,7 +268,7 @@ export type KpiYearData = {
   now: Date;
 };
 
-export async function loadKpiYear(year: number, opts?: { metricKey?: string }): Promise<KpiYearData> {
+export async function loadKpiYear(year: number, opts?: { metricKey?: string; withRecords?: boolean }): Promise<KpiYearData> {
   const now = new Date();
   const [metrics, entries, notes, locks, cfg, bh, source, projectDeptSetting, pauseCapSetting] = await Promise.all([
     prisma.kpiMetric.findMany({
@@ -342,6 +360,7 @@ export async function loadKpiYear(year: number, opts?: { metricKey?: string }): 
             streamRespondMinutes,
             streamResolveMinutes,
             now,
+            withRecords: opts?.withRecords ?? false,
           }
         : undefined;
 
