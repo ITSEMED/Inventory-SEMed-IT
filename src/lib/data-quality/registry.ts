@@ -19,6 +19,10 @@ import missingHireDate from "./rules/missing-hiredate";
 import kpiUnfilled from "./rules/kpi-unfilled";
 import designMissingDueDate from "./rules/design-missing-due-date";
 import projectDoneNotApproved from "./rules/project-done-not-approved";
+import repairTicketStalled from "./rules/repair-ticket-stalled";
+import budgetProjectOverrun from "./rules/budget-project-overrun";
+import softwareLicenseOverallocated from "./rules/software-license-overallocated";
+import softwareLicenseExpiring from "./rules/software-license-expiring";
 
 /** กฎทั้งหมด เรียงตามความรุนแรง (critical → warning → info) */
 export const RULES: Rule[] = [
@@ -42,4 +46,8 @@ export const RULES: Rule[] = [
   kpiUnfilled,
   designMissingDueDate,
   projectDoneNotApproved,
+  repairTicketStalled,
+  budgetProjectOverrun,
+  softwareLicenseOverallocated,
+  softwareLicenseExpiring,
 ];
