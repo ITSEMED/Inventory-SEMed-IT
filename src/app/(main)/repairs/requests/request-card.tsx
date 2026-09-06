@@ -133,12 +133,15 @@ export function RequestCard({ row: r, staff, nameOf, busy, onOpen, onStatus, onA
         {r.status === "closed" && !r.convertedTicket && <Badge variant="retired">{statusLabel("closed")}</Badge>}
         {/* สัญญาณจากผู้แจ้งบนหน้าติดตามสาธารณะ — ไม่เปลี่ยนสถานะเอง เจ้าหน้าที่ยังต้องเป็นคนกดปิด/ตอบ
             (ดู docs/adr/0011) ป้ายจึงต้องมองเห็นบนกระดาน ไม่งั้นไม่มีใครรู้ว่ามีคนรออยู่ */}
-        {open && r.reporterConfirmedAt && (
+        {/* ⚠️ เช็คด้วย status !== "closed" ไม่ใช่ `open` — "ผู้แจ้งยืนยันแล้ว" เกิดได้เฉพาะตอนอยู่ขั้น
+            "รอทดสอบ/ยืนยัน" ซึ่งเป็นขั้นที่ isOpenish คืน false อยู่แล้ว (นาฬิกา SLA หยุด) ถ้ากรองด้วย
+            `open` ป้ายนี้จะไม่มีวันโผล่เลยสักครั้ง */}
+        {r.status !== "closed" && r.reporterConfirmedAt && (
           <span className="inline-flex items-center gap-1 rounded-md border border-primary/30 bg-primary/10 px-1.5 py-0.5 text-2xs font-medium text-primary">
             <ThumbsUp className="h-3 w-3" />ผู้แจ้งยืนยันแล้ว
           </span>
         )}
-        {open && r.reporterRepliedAt && (
+        {r.status !== "closed" && r.reporterRepliedAt && (
           <span className="inline-flex items-center gap-1 rounded-md border border-warm/30 bg-warm/10 px-1.5 py-0.5 text-2xs font-medium text-warm">
             <MessageSquare className="h-3 w-3" />ผู้แจ้งตอบกลับ
           </span>

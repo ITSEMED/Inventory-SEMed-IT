@@ -93,13 +93,13 @@ function RequestRowInner({ row: r, staff, nameOf, nowMs, busy, selected, onToggl
           {attachments > 0 && (
             <span className="inline-flex shrink-0 items-center gap-0.5"><Paperclip className="h-3 w-3" />{attachments}</span>
           )}
-          {/* สัญญาณจากผู้แจ้ง (ดู request-card.tsx) — สีอย่างเดียวไม่พอ จึงมีไอคอน+title กำกับ */}
-          {!closed && r.reporterConfirmedAt && (
+          {/* สัญญาณจากผู้แจ้ง (ดู request-card.tsx ว่าทำไมเช็ค status ไม่ใช่ closed/openish) */}
+          {r.status !== "closed" && r.reporterConfirmedAt && (
             <span title="ผู้แจ้งยืนยันว่าใช้งานได้แล้ว" className="inline-flex shrink-0 items-center gap-0.5 font-medium text-primary">
               <ThumbsUp className="h-3 w-3" />ยืนยันแล้ว
             </span>
           )}
-          {!closed && r.reporterRepliedAt && (
+          {r.status !== "closed" && r.reporterRepliedAt && (
             <span title="ผู้แจ้งพิมพ์ตอบกลับจากหน้าติดตาม" className="inline-flex shrink-0 items-center gap-0.5 font-medium text-warm">
               <MessageSquare className="h-3 w-3" />ตอบกลับ
             </span>
