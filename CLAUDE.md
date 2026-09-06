@@ -3605,6 +3605,98 @@ software-license-overallocated,software-license-expiring}.ts` (ใหม่ท�
 `src/lib/agent-computers/{agent-script-template,agent-icon.generated,agent-lhm-dll.generated}.ts`
 (2 ไฟล์หลังใหม่), `scripts/embed-lhm-dll.ts`
 
+---
+
+## Handoff 2569-09-06 (ต่อ 3) — กดดูรายการที่ประกอบเป็นตัวเลข KPI ได้ทุกงวด + ซ่อม `/service-desk-overview`
+
+> ผู้ใช้ถามว่าอยากกดดูว่าตัวเลข KPI แต่ละเดือน (เช่น "แก้ปัญหาเสร็จภายใน SLA" เดือน ก.ย.) ประกอบจากใบ
+> ไหนบ้าง — ผ่านสกิล `/grill-with-docs` เต็มรูปแบบ (ยืนยันขอบเขต/กติกาทีละข้อ) แล้ววางแผนผ่าน
+> Explore+Plan agent คู่ขนาน รีวิวแผน 2 ด้าน (ความถูกต้องของ reference / ความครบถ้วน) ก่อนเริ่มโค้ด
+> **commit ครบ 3 ก้อนแล้วบน `main`** (`9222231a` incidents detail, `e2367ae8` KPI drill-down หลัก,
+> `98c30361` ซ่อม service-desk-overview) `npx tsc --noEmit` สะอาด, `npm test` 1087/1087 ผ่าน
+> (baseline 1073 + เทสต์ใหม่ 14 ตัว), eslint สะอาดทุกไฟล์ที่แตะ — **ยังไม่ได้ทดสอบบนเบราว์เซอร์จริงเลย
+> สักจุด** (ไม่มี dev session ว่างให้ทดสอบระหว่างเขียนรอบนี้)
+
+### 1) `/incidents/[id]` หน้ารายละเอียดเหตุขัดข้องใหม่ (อ่านอย่างเดียว)
+
+M3 (KPI การรับมือเหตุขัดข้อง) เดิมไม่มีหน้ารายละเอียดให้ลิงก์ไปเลย (ต่างจาก M2/P1/G1 ที่กดไปหน้าใบ
+ได้) — สร้างหน้าใหม่ที่กดจาก drill-down ได้ + เดินสายทางเข้า global search
+(`src/lib/actions/lookups.ts` เดิมชี้ `/incidents` เฉยๆ ทั้งที่มี id ในมือ) + ตารางหลัก `/incidents`
+(ชื่อเรื่องกดเข้าหน้ารายละเอียดได้แล้ว, `stopPropagation` กันชนกับ `onRowClick` เดิมที่เปิด dialog แก้ไข)
+แก้ไขยังทำที่ dialog เดิมในตาราง `/incidents` เหมือนเดิม ไม่ได้ย้ายอะไร
+
+### 2) drill-down "ดูรายการ" ของ KPI อัตโนมัติทั้ง 6 ตัว (M2/P1/M3/G1/G3/Y1)
+
+เดิมมีแค่ accordion "ดูรายการที่ไม่ถึงเป้า (N)" โผล่เฉพาะงวดที่ไม่ผ่านและเก็บเฉพาะใบที่เกิน SLA
+(`KpiOffender`) — **แทนที่ด้วยรายการเต็มทุกใบ** (นับเข้า/ไม่นับ/ตัดออก) กดได้ทุกงวดที่มีข้อมูลจริง
+
+- **`src/lib/kpi/compute.ts`**: `KpiRecord` (แทน `KpiOffender`) มี `countsToward: string[]` เป็น
+  จุดเดียวที่พิสูจน์ว่ารายการตรงกับ `inputs` — มีเทสต์กระทบยอดครอบทุก source แบบ exhaustive
+  (`compute.test.ts` เทสต์ "กระทบยอด") · `AutoInput.withRecords` เปิดเฉพาะตอนกด "ดูรายการ"/หน้า
+  รายงาน — ผู้เรียก `loadKpiYear` อื่น (`/kpi` ภาพรวม, `/dashboard`, portfolio, overlay PDF, export
+  Excel) **ไม่ต้องจ่ายต้นทุนสร้างรายการเต็มเลย** (ได้แค่ `recordCount` ฟรี)
+- **งวดที่ล็อกแล้ว** รัน calculator เพื่อดึง `records`/`liveValue` มาเทียบเท่านั้น — `inputs`/`value`/
+  `status` ยังมาจาก snapshot เป๊ะ ผ่าน guard 4 ชั้นเดียวกับสาขาปกติ (ดู `docs/adr/0013-*.md` สำหรับ
+  เหตุผลเต็ม + guard ที่ต้องคงไว้เสมอ ถ้าจะแก้ไฟล์นี้ต่อ **อ่าน ADR นี้ก่อน**)
+- **`src/lib/kpi/load.ts`**: เพิ่ม select ผู้แจ้ง/แผนก/อาการ (`repairRequest`), ชื่อเหตุ
+  (`systemIncident`), ชื่องาน/ผู้ขอ/ประเภทงาน (`designRequest`), id/ชื่อโครงการ/แผนก
+  (`budgetProject` — เดิมไม่มี `id` เลย) — ตัด `description` ที่ 160 ตัวอักษรตั้งแต่ต้นทาง
+- **UI**: `KpiRecordsDialog` (ปุ่ม "ดูรายการ (N)" ต่อแถว, cache ตาม month ที่ `KpiEntryTable` กันโหลด
+  ซ้ำเปิด 12 งวด) + `KpiRecordsTable` (ตัวเรนเดอร์เดียวใช้ทั้ง dialog และหน้าพิมพ์ ผ่าน `printMode`
+  — ห้ามใส่ `overflow-x-auto` ตอน printMode เพราะ DESIGN.md §8 ห้ามเพิ่ม scroll container ใหม่ใน
+  `.print-root`) + หน้าใหม่ `/kpi/[metricKey]/records` (รายงานทั้งปี แบ่งหัวข้อรายงวด แนวนอน
+  `@page{size:A4 landscape}` พิมพ์ได้ + ปุ่ม CSV ผ่าน `downloadCsv()` เดิม)
+- **G1/G3 ซ่อนลิงก์ไป `/design/[id]`** ให้ผู้ใช้ที่ไม่มี `design:write` (เช็คผ่าน `hasCap` ใน action
+  ใหม่ `getKpiPeriodRecords`) กัน Forbidden — ปุ่มโผล่ทุกแถวทุกงวดแล้ว ไม่ใช่แค่แถวที่ตกเหมือนเดิม
+  จึงชนสิทธิ์บ่อยกว่าเดิมมาก **ไม่ได้แก้สิทธิ์ของ `/design/[id]`** (นอกสโคป)
+- **แถวรวมทั้งปี** (`tfoot`) มีลิงก์ "ดูรายการทั้งปี" ด้วย — สำคัญสำหรับ Y1 (`targetScope:"year"`) ที่
+  ตัดสินผ่าน/ไม่ผ่านจริงที่แถวนี้ ไม่ใช่แถวงวด
+- ลำดับ commit **ต้องเป็นก้อนเดียวกับข้อ 1** (เทสต์ M3 assert ว่า record มี href ไป `/incidents/[id]`)
+  และ **compute/load+UI ต้องอยู่ก้อนเดียวกัน** (ลบ `KpiPeriodResult.offenders` แล้ว
+  `kpi-entry-table.tsx` จะ tsc ไม่ผ่านทันทีถ้าแยก)
+
+### 3) ซ่อม `/service-desk-overview` (คนละไฟล์ แต่เป็นบั๊กเดียวกัน — "ตัวเลขคำนวณคนละที่ไม่ตรงกัน")
+
+`row-mapper.ts` เขียนคำเตือนไว้ตรงๆ ว่า *"เส้นตายมาจาก `mergeStreamSla()` เท่านั้น … ห้ามกลับไป
+คำนวณจาก cfg ตรงๆ อีก (แก้ 2569-09-06)"* — แต่ `service-desk-overview.ts` ยังทำอยู่ 2 จุด (ธงเกิน
+กำหนด, แนวโน้ม % ทันกำหนด) คือจุดที่หลุดตอนแก้รอบนั้น แก้ครบแล้ว:
+
+- ใช้ `mergeStreamSla()`+`slaMinutesFor()` แทน `cfg.slaHours[...]` ตรงๆ · หักเวลาหยุดนาฬิกาด้วย
+  `computePausedBusinessMinutes()` · HIS/CRM วัดที่เส้นตายตอบรับ (P1) ผ่าน `isProgrammerStream()`
+  แทนแก้เสร็จ (M2) — มีเทสต์สแกนซอร์ส `service-desk-overview-guard.test.ts` กัน regression
+- **นิยาม "งานค้าง"** ตัด `converted`/`testing` ออกจาก `open` (แยกเป็น `handedOff` ต่างหาก — ไม่งั้น
+  แถบสัดส่วนขั้นของงานรวมเกิน 100%) และนับงานที่จบให้ตรง KPI M2
+  (`finishedAt = convertedTicket.createdAt ?? closedAt` ไม่ใช่แค่ `status="closed"`)
+- **เพิ่มงานกราฟิก (`DesignRequest`) เข้าแดชบอร์ด** — การ์ดใหม่ `DesignStat` (คนละชนิดจาก
+  `StreamStat` โดยตั้งใจ) เกินกำหนดคิดจาก `computeEffectiveDueDate()` เหมือน KPI G1
+- เพิ่มคำเตือน+ลิงก์ `/kpi` ที่การ์ด "ทันตามกำหนด SLA รายเดือน" (คนละตัวเลขจาก KPI ที่ส่ง QMR) ·
+  `requireAuth()` ในหน้า (defense-in-depth) · `loading.tsx` · แก้ `trendSince` ให้ครอบเต็มเดือน
+- **⚠️ ตัวเลขบนหน้านี้เปลี่ยนจากเดิม** (เกินกำหนด/งานค้างทั้งหมด/ปิดงาน 7 วัน) — ตั้งใจ เป็นการแก้ให้
+  ตรงความจริง **ต้องบอกผู้ใช้ก่อน** ว่าทำไมตัวเลขขยับ ไม่งั้นจะเข้าใจว่าหน้าเพี้ยน
+
+### ยังไม่ได้ทำ / ต้องทดสอบก่อนถือว่าจบงาน
+
+- **ยังไม่มีใครทดสอบบนเบราว์เซอร์จริงเลยสักจุด** ทั้ง 3 commit — ควรไล่: `/kpi/m2_ticket_sla` กด
+  "ดูรายการ" เทียบตัวเลขกระทบยอด, กดชื่อใบไปถูกหน้าจริงไหม, งวดล็อก+งวดก่อน `dataFrom` (ปุ่มต้อง
+  ไม่โผล่/โผล่ถูกกรณี), หน้า `/records` พิมพ์แนวนอนจริงไหม, CSV เปิด Excel ไทยไม่เพี้ยน, ทดสอบด้วย
+  บัญชีไม่มี `design:write` ว่า G1/G3 ไม่ Forbidden, `/service-desk-overview` เทียบเลขเกินกำหนดกับ
+  บอร์ดจริง (`/repairs/requests`, `/his`, `/crm`) ให้ตรงกัน, การ์ดงานกราฟิกเทียบกับ `/design`
+- เอกสาร: เพิ่ม `### KPI` ใน `CONTEXT.md` (Contributing record, Counted/Missed/Excluded, Certified
+  vs live value, Trend number vs KPI number) + `docs/adr/0013-kpi-locked-period-shows-live-records.md`
+  แล้ว — ไม่มีอะไรค้างด้านเอกสาร
+
+**ไฟล์ที่แก้/เพิ่มรอบนี้**: `src/app/(main)/incidents/[id]/{page,loading}.tsx` (ใหม่),
+`src/app/(main)/incidents/incidents-view.tsx`, `src/lib/actions/lookups.ts`,
+`src/lib/kpi/{compute,compute.test,definitions,load}.ts`, `src/lib/kpi/load-record-fields.test.ts`
+(ใหม่), `src/lib/actions/kpi-records.ts` (ใหม่), `src/components/kpi/kpi-status.tsx`,
+`src/app/(main)/kpi/[metricKey]/{page,kpi-entry-table,kpi-records-dialog,kpi-records-table}.tsx`
+(2 ไฟล์หลังใหม่), `src/app/(main)/kpi/[metricKey]/records/{page,records-toolbar,loading}.tsx`
+(ใหม่ทั้งหมด), `src/lib/service-desk-overview.ts`,
+`src/app/(main)/service-desk-overview/{page,loading}.tsx` (ไฟล์หลังใหม่),
+`src/lib/service-desk-overview-guard.test.ts` (ใหม่), `CONTEXT.md`, `docs/adr/0013-*.md` (ใหม่)
+
+---
+
 ## Agent skills
 
 ### Issue tracker

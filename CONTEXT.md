@@ -417,3 +417,37 @@ belongs to *both* systems equally rather than to either one — each half wears 
 it opens, and the badge bridging them wears both. Anyone "fixing" this page to match the app theme
 would destroy the one thing the screen is for: telling two systems apart at a glance.
 _Avoid_: treating a mismatch with the app theme here as a bug.
+
+### KPI
+
+**Contributing record** (รายการที่ประกอบเป็นตัวเลข):
+One real underlying item (a repair request, an incident, a design job, a project) that an automatic
+KPI's formula picked up while computing one period. Only KPI metrics with an automatic source
+(`autoSourceKey`) have these — a manually-typed KPI has no underlying records at all, just the number
+someone entered.
+
+**Counted / Missed / Excluded** (นับเข้า / ไม่นับเข้า / ตัดออก):
+The three ways a contributing record can relate to a period's number — counted (added to the
+numerator), missed (in the denominator but not the numerator), or excluded (dropped from both,
+because the record hasn't reached a decidable point yet — e.g. still waiting and not yet past
+deadline). Some metrics (M3, G1) need a record's exact input key (`countsToward`) rather than this
+label alone, because one metric can have more than one kind of "excluded".
+_Avoid_: treating this the same as `KpiStatus` (`pass`/`fail`/...) — that's the verdict for a whole
+period; this is the verdict for one record inside it.
+
+**Certified value vs live value**:
+The certified value is the number a locked period's snapshot holds — the one already signed and sent
+to QMR, which must never change no matter what happens to the underlying data afterward. The live
+value is what the same formula computes right now from current data. A locked period always shows its
+certified value as the number of record, but its drill-down list is computed live, so the two can
+disagree — the UI must show both when they do, never just one.
+_Avoid_: recomputing a locked period's certified inputs/value from live data — only the live value and
+its record list are allowed to be live.
+
+**Trend number vs KPI number**:
+A trend number (e.g. the service-desk overview's monthly on-time %) exists to show how work is going
+right now — wide scope, recomputed live, no target, no lock, no QMR submission. A KPI number is the
+official one — has a target, gets locked per period, and is the number reported to QMR. The two can
+look identical and still measure different things (different scope, different clock); never treat one
+as a stand-in for the other.
+_Avoid_: assuming a dashboard's percentage is "the KPI" just because it resembles one.
