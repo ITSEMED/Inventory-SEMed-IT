@@ -227,8 +227,17 @@ export async function loadServiceDeskOverview(): Promise<ServiceDeskOverview> {
     }),
     prisma.appUser.findMany({ where: { isActive: true }, select: { email: true, fullName: true } }),
     // งานกราฟิก — ช่องรับงานอีกช่องที่หน้านี้เคยไม่ครอบเลย (มี /design, KPI G1/G3, alert แยกอยู่แล้ว)
+    // ดึงทั้งงานที่ยังไม่จบ **และ** งานที่ส่งมอบไปใน 7 วันล่าสุด — การ์ด "ปิดงาน 7 วันล่าสุด" ที่หัวหน้า
+    // นับทุกช่องรับงาน (open/overdue/newToday ก็รวมงานกราฟิกแล้ว) ถ้าไม่ดึงงานที่ส่งมอบมาด้วย ตัวเลข
+    // นั้นจะนับเฉพาะคำร้องอย่างเดียวโดยไม่มีใครรู้ (เจอตอนทดสอบจริง 2569-09-06)
     prisma.designRequest.findMany({
-      where: { deletedAt: null, status: { notIn: ["delivered", "cancelled"] } },
+      where: {
+        deletedAt: null,
+        OR: [
+          { status: { notIn: ["delivered", "cancelled"] } },
+          { deliveredAt: { gte: week } },
+        ],
+      },
       select: {
         id: true, status: true, createdAt: true, requestedDueDate: true, committedDueDate: true, deliveredAt: true,
         pauses: { select: { startedAt: true, endedAt: true } },
@@ -342,6 +351,12 @@ export async function loadServiceDeskOverview(): Promise<ServiceDeskOverview> {
   const designBucket = new Map<string, number>();
   const design: DesignStat = { href: "/design", open: 0, overdue: 0, unconfirmed: 0, newToday: 0, closed7d: 0, oldestOpenHours: null, byStatus: [] };
   for (const d of designRows) {
+    // งานที่ส่งมอบ/ยกเลิกไปแล้วเข้ามาใน query นี้เฉพาะเพื่อนับ closed7d — ไม่ใช่งานค้าง ห้ามนับเข้า
+    // open/byStatus/overdue/oldestOpenHours (ไม่งั้นแถบสัดส่วนจะรวมเกิน open เหมือนบั๊กของฝั่งคำร้อง)
+    if (d.status === "delivered" || d.status === "cancelled") {
+      if (d.deliveredAt && d.deliveredAt >= week) design.closed7d++;
+      continue;
+    }
     design.open++;
     designBucket.set(d.status, (designBucket.get(d.status) ?? 0) + 1);
     if (dayKey(d.createdAt) === today) design.newToday++;
@@ -453,7 +468,7 @@ export async function loadServiceDeskOverview(): Promise<ServiceDeskOverview> {
       overdue: streamList.reduce((s, x) => s + x.overdue, 0) + design.overdue,
       unassigned: streamList.reduce((s, x) => s + x.unassigned, 0),
       newToday: streamList.reduce((s, x) => s + x.newToday, 0) + design.newToday,
-      closed7d: streamList.reduce((s, x) => s + x.closed7d, 0),
+      closed7d: streamList.reduce((s, x) => s + x.closed7d, 0) + design.closed7d,
     },
     urgent: urgent.sort((a, b) => b.rank - a.rank).slice(0, URGENT_LIMIT),
     workload: [...workload.values()].sort((a, b) => b.overdue - a.overdue || b.open - a.open).slice(0, WORKLOAD_LIMIT),

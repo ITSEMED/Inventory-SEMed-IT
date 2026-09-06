@@ -876,12 +876,16 @@ export function computePeriod(args: ComputeArgs): KpiPeriodResult {
     // รันตัวคำนวณตรงนี้เพื่อดึง "รายการ" กับ "ค่าที่คำนวณสดตอนนี้" มาเทียบให้ดูเท่านั้น และต้องผ่าน
     // guard ชุดเดียวกับสาขาปกติก่อนเสมอ (scope/dataFrom/ต้องมี auto) ไม่งั้นงวดเก่าที่ล็อกไว้ (เช่น
     // ม.ค.-ส.ค. 2569 ของ M2 ที่อยู่ก่อน dataFrom) จะได้รายการจากข้อมูลที่สูตรบอกเองว่านับไม่ได้
-    if (!args.auto?.withRecords) return base;
+    //
+    // ⚠️ **ห้าม gate ทั้งบล็อกด้วย withRecords** — `recordCount` ต้องคำนวณเสมอเหมือนสาขาปกติ ไม่งั้น
+    // งวดที่ล็อกแล้วจะไม่มีปุ่ม "ดูรายการ" เลย (หน้า /kpi/[metricKey] เรียก loadKpiYear โดยไม่เปิด
+    // withRecords) ซึ่งเป็นงวดที่ต้องตรวจสอบย้อนหลังบ่อยที่สุด — บั๊กจริงที่เจอตอนทดสอบ 2569-09-06
+    // ตัว `records` (array ที่แพง) ยังถูก gate อยู่ในตัว calculator เองผ่าน input.withRecords ตามเดิม
     const source = findAutoSource(metric.autoSourceKey);
     if (!source || !args.auto) return base;
     if (source.scope === "stream" && (args.auto.streamCodes ?? []).length === 0) return base;
     if (source.dataFrom && isBefore(period, source.dataFrom)) return base;
-    const res = AUTO_CALCULATORS[source.key]({ ...args.auto, withRecords: true });
+    const res = AUTO_CALCULATORS[source.key](args.auto);
     return {
       ...base,
       recordCount: res.recordCount,

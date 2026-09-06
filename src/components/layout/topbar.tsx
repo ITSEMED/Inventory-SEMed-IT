@@ -24,7 +24,12 @@ export function TopBar({ title, subtitle }: TopBarProps) {
         {subtitle && <p className="hidden truncate text-xs tracking-tight text-muted-foreground md:block">{subtitle}</p>}
       </div>
 
-      <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+      {/* no-print: ปุ่มทั้งแถบนี้เป็น chrome ของแอปล้วน (ค้นหา/สแกน/สลับธีม/กระดิ่ง/ป้าย IT) ไม่มี
+          ความหมายบนกระดาษ — เดิมไม่ได้กันไว้ ทุกหน้าที่ใช้ PageShell จึงพิมพ์ติดปุ่มสลับธีมกับกระดิ่ง
+          แจ้งเตือนไปด้วย (เจอตอนทดสอบพิมพ์หน้ารายงาน KPI 2569-09-06 · /defects ก็เป็นมาก่อนแล้ว)
+          ตั้งใจไม่ใส่ที่ <header> ทั้งก้อน เพราะชื่อหน้า (h1) ควรพิมพ์ติดไปด้วยสำหรับหน้าที่ไม่มี
+          หัวรายงานของตัวเอง */}
+      <div className="no-print flex shrink-0 items-center gap-1.5 sm:gap-2">
         <GlobalSearch />
 
         {/* มือถือซ่อนปุ่มนี้ (hidden sm:flex) — แถบล่างมีเมนู "สแกน" อยู่แล้ว ปุ่มนี้จึงซ้ำซ้อน แต่กิน

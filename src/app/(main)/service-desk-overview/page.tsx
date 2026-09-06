@@ -233,7 +233,9 @@ function DesignCard({ stat: s }: { stat: DesignStat }) {
             <Palette className="h-4 w-4 shrink-0 text-violet" aria-hidden />
             งานกราฟิก
           </h2>
-          <p className="mt-0.5 text-2xs text-muted-foreground">แจ้งเข้าวันนี้ {s.newToday} ใบ</p>
+          <p className="mt-0.5 text-2xs text-muted-foreground">
+            แจ้งเข้าวันนี้ {s.newToday} · ส่งมอบไป 7 วัน {s.closed7d}
+          </p>
         </div>
         <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-primary" />
       </div>

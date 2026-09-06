@@ -782,6 +782,29 @@ test("งวดล็อก + withRecords: inputs/value เท่า snapshot �
   assert.equal(r.liveValue, 100, "liveValue คือค่าคำนวณสด (ต่างจาก value ที่ล็อกไว้ 80)");
 });
 
+test("งวดล็อกที่ไม่เปิด withRecords ต้องยังได้ recordCount (ไม่งั้นปุ่ม \"ดูรายการ\" หายทั้งงวด)", () => {
+  // บั๊กจริงที่เจอตอนทดสอบบนเบราว์เซอร์ 2569-09-06: สาขาล็อกเคย gate ทั้งบล็อกด้วย withRecords
+  // ทำให้งวดที่ล็อกแล้วไม่มี recordCount → ปุ่มหายไปทั้งแถว ทั้งที่เป็นงวดที่ต้องตรวจย้อนหลังบ่อยที่สุด
+  const r = computePeriod({
+    metric: M2,
+    period: PERIOD,
+    stored: {},
+    locked: { inputs: { ontime: 8, total: 10 }, value: 80 },
+    now: th(2026, 10, 1, 9, 0),
+    auto: autoInput({
+      // ไม่ตั้ง withRecords — เหมือนที่หน้า /kpi/[metricKey] เรียก loadKpiYear จริง
+      tickets: [
+        { id: 1, requestNo: "RQ-1", createdAt: th(2026, 9, 1, 9, 0), priority: "medium", streamCode: "it_support", closedAt: th(2026, 9, 1, 10, 0) },
+        { id: 2, requestNo: "RQ-2", createdAt: th(2026, 9, 2, 9, 0), priority: "medium", streamCode: "it_support", closedAt: th(2026, 9, 2, 10, 0) },
+      ],
+    }),
+  });
+  assert.equal(r.recordCount, 2, "recordCount ต้องคำนวณเสมอแม้ไม่เปิด withRecords");
+  assert.equal(r.records, undefined, "แต่ array รายการเต็ม (ที่แพง) ต้องยังไม่ถูกสร้าง");
+  assert.equal(r.value, 80, "ค่าที่รับรองไว้ต้องไม่เปลี่ยน");
+  assert.deepEqual(r.inputs, { ontime: 8, total: 10 });
+});
+
 test("งวดล็อกของ metric scope:\"stream\" ที่ streamCodes ว่าง → ไม่คืน records เลย (สูตรบอกเองว่านับไม่ได้)", () => {
   const streamMetric = metric({ ...M2, autoSourceKey: "ticket_sla_closed" });
   const r = computePeriod({
