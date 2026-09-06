@@ -9,7 +9,7 @@ import { sumPartsCost } from "@/lib/repair-parts-cost";
 import { syncRequestFromTicket } from "@/lib/request-sync";
 import { parseDateInput } from "@/lib/utils";
 import { OPEN_TICKET_WHERE, isOpenRepairStatus } from "@/lib/repair-status";
-import { syncComponentSpec } from "./asset-components";
+import { syncComponentSpec } from "@/lib/assets/component-spec-sync";
 import { getRepairApprovalThreshold, needsRepairApproval } from "@/lib/repair-approval";
 import { DATA_BEARING_COMPONENT_TYPES } from "@/lib/wipe-method";
 import { isClaimOutcomeUnresolved } from "@/lib/claim-outcome";

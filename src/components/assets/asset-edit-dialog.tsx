@@ -11,7 +11,8 @@ import {
 import { updateAsset, updateComputerSpec, updateMobileDetail, updateNetworkDetail, updatePhoneDetail, updatePrinterDetail, getEditAssetFormData } from "@/lib/actions/assets";
 import type { ResolvedFieldConfig } from "@/lib/actions/field-defs";
 import { assetFieldFlags } from "./asset-field-flags";
-import { AssetForm, BLANK_ASSET_FORM, type AssetFormState, type FieldOptions, type CustomFieldDef } from "./asset-form";
+import { AssetForm, type FieldOptions, type CustomFieldDef } from "./asset-form";
+import { BLANK_ASSET_FORM, type AssetFormState } from "@/lib/assets/asset-form-types";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 

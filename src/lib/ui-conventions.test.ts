@@ -513,6 +513,12 @@ const PALETTE_PENDING = new Set<string>([
   "src/app/(main)/network/floorplan/floor-editor.tsx",
   "src/app/(main)/network/floorplan/floorplan-viewer.tsx",
   "src/app/(main)/repairs/[ticketNo]/page.tsx",
+  // hover overlay บนรูปจริงของห้อง — สีต้องคงที่ไม่ขึ้นกับธีม เหมือนเหตุผลของ document-preview.tsx
+  "src/app/(main)/settings/sites/[id]/site-photo-gallery.tsx",
+  // พื้นสีขาวของ canvas เซ็นชื่อ — ต้องคงที่เสมอ (เหตุผลเดียวกับ signature-pad.tsx)
+  "src/app/access-request/access-request-form.tsx",
+  // scrim ทับ thumbnail รูปแนบ — สีต้องคงที่ไม่ขึ้นกับธีม เหมือน document-preview.tsx
+  "src/app/design-request/design-request-form.tsx",
   "src/app/loan-request/loan-request-form.tsx",
   // login/page.tsx ออกจากรายการแล้ว — เขียนใหม่เป็นทิศทาง CIRCUIT ไม่มี Tailwind palette utility เหลือ
   // (ชุดสีของหน้านั้นอยู่ใน src/app/login/login-circuit.css เป็นตัวแปร CSS ของตัวเอง ไม่ใช่ utility)

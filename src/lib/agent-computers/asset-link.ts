@@ -207,7 +207,7 @@ async function syncSerialedComponents(
   }
 
   if (touchedAny) {
-    const { syncComponentSpec } = await import("@/lib/actions/asset-components");
+    const { syncComponentSpec } = await import("@/lib/assets/component-spec-sync");
     await syncComponentSpec(db, assetId, componentType);
   }
   return notes;
@@ -238,7 +238,7 @@ async function syncUnserialedSingleton(
       });
       notes.push({ kind: CHANGE_KIND_BY_COMPONENT[componentType], severity: "info", detail: `พบ${COMPONENT_LABEL_TH[componentType]}ใหม่ เพิ่มลง BOM อัตโนมัติ: ${item.model}` });
     }
-    const { syncComponentSpec } = await import("@/lib/actions/asset-components");
+    const { syncComponentSpec } = await import("@/lib/assets/component-spec-sync");
     await syncComponentSpec(db, assetId, componentType);
     return notes;
   }

@@ -1,0 +1,74 @@
+/**
+ * Type/ค่าเริ่มต้นของฟอร์มอุปกรณ์ — แยกออกมาจาก components/assets/asset-form.tsx (ซึ่งเป็น
+ * "use client" และ import server action หลายตัวที่ลาก "server-only" เข้ามาทางอ้อม) เพื่อให้ไฟล์ที่
+ * ต้องการแค่ type/ค่าคงที่ (เช่น asset-prefill.ts และเทสต์ของมัน) ไม่ต้องลากทั้งต้นไม้ของฟอร์มมาด้วย
+ */
+
+/** superset ของทุกช่องในฟอร์มอุปกรณ์ — ค่าทั้งหมดเก็บเป็น string (ตัวเลขแปลงตอน submit) ยกเว้น edrInstalled */
+export type AssetFormState = {
+  // base
+  assetId: string; itemType: string; deviceName: string; brand: string; series: string; serialNo: string;
+  manufacturerBarcode: string;
+  location: string; departmentId: string; siteId: string; dateAdded: string; warrantyEnd: string; purchasePrice: string;
+  /** ห้องบนผังอาคาร (FloorRoom.id) — คนละมิติกับ location/siteId เพราะอาคาร 111/115/123/PERFECT
+   *  ไม่ใช่ "สาขา" อีกต่อไป (ดู listBuildingFloorRoomTree) ว่าง = ไม่ระบุห้อง */
+  floorRoomId: string;
+  vendorName: string; status: string; remark: string; screenSize: string; acquisitionSource: string;
+  color: string; labelAttached: boolean;
+  /** เลข Advice/เคลมประกันของร้าน (แยกจาก S/N) — บางร้านออกเลขอ้างอิงประกันของตัวเอง */
+  warrantyAdvice: string;
+  // network / credentials (top-level ที่ dialog ใช้)
+  ipAddress: string; loginUser: string; loginPass: string; hikconnectPass: string;
+  macAddress: string; firmwareVersion: string; port: string; deviceNumber: string;
+  // ป้ายอุปกรณ์ควบคุมการเข้าออก (10) — เช่น "ประตูหน้าตึก A"
+  label: string;
+  // desk phone (06)
+  deskPhone: string;
+  // mobile (07/09)
+  phoneNumber: string; imei: string; simPackage: string; simPackagePrice: string; simBillingCycle: string;
+  numberLabel: string;
+  // เครื่องพิมพ์ (14) — รุ่นตลับหมึกที่ใช้อยู่ (คนละอันกับประวัติเปลี่ยนหมึก)
+  tonerCartridges: string;
+  // computer spec — cpu/ram/vga/storage/motherboard/psu/caseChassis/cooler/otherSpec sync จาก BOM
+  // อัตโนมัติทันทีที่มี AssetComponent active ของประเภทนั้น (ดู docs/adr/0007-bom-owns-spec-once-tracked.md)
+  // — field()/readOnlyField ใน asset-form.tsx เช็ค existingComponentTypes ตัดสินว่าช่องไหนแก้เองได้
+  cpu: string; ram: string; vga: string; storage: string; motherboard: string; psu: string;
+  caseChassis: string; cooler: string; otherSpec: string;
+  deviceType: string; monitorInfo: string; osLicenseType: string;
+  anyDeskId: string; edrInstalled: boolean;
+  // computer secrets (write-only)
+  osProductKey: string; msProductKey: string; anyDeskPass: string; ubuntuPass: string; omId: string; omPass: string;
+  // ISP (router)
+  publicIp: string; dhcpRange: string; ispProvider: string; ispPackage: string; ispMonthlyPrice: string;
+  ispContractMonths: string; ispContractEnd: string; ispSpeedDown: string; ispSpeedUp: string;
+  // เบอร์ซิม (network/access-point/access-control ที่มีซิมในตัว)
+  simNumber: string; simRenewalDate: string;
+  // custom fields (per category, config ใน Settings)
+  customData: Record<string, string>;
+};
+
+/** ค่าเริ่มต้นว่าง — ใช้เป็นฐานทั้ง add (ทั้งก้อน) และ edit (map ทับด้วย init) */
+export const BLANK_ASSET_FORM: AssetFormState = {
+  assetId: "", itemType: "", deviceName: "", brand: "", series: "", serialNo: "",
+  manufacturerBarcode: "",
+  location: "", departmentId: "", siteId: "", dateAdded: "", warrantyEnd: "", purchasePrice: "",
+  floorRoomId: "",
+  vendorName: "", status: "spare", remark: "", screenSize: "", acquisitionSource: "purchase",
+  warrantyAdvice: "",
+  color: "", labelAttached: false,
+  ipAddress: "", loginUser: "", loginPass: "", hikconnectPass: "",
+  macAddress: "", firmwareVersion: "", port: "", deviceNumber: "",
+  label: "",
+  deskPhone: "",
+  phoneNumber: "", imei: "", simPackage: "", simPackagePrice: "", simBillingCycle: "",
+  numberLabel: "",
+  tonerCartridges: "",
+  cpu: "", ram: "", vga: "", storage: "", motherboard: "", psu: "", caseChassis: "", cooler: "", otherSpec: "",
+  deviceType: "", monitorInfo: "", osLicenseType: "",
+  anyDeskId: "", edrInstalled: false,
+  osProductKey: "", msProductKey: "", anyDeskPass: "", ubuntuPass: "", omId: "", omPass: "",
+  publicIp: "", dhcpRange: "", ispProvider: "", ispPackage: "", ispMonthlyPrice: "",
+  ispContractMonths: "", ispContractEnd: "", ispSpeedDown: "", ispSpeedUp: "",
+  simNumber: "", simRenewalDate: "",
+  customData: {},
+};

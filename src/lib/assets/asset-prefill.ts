@@ -1,4 +1,4 @@
-import type { AssetFormState } from "@/components/assets/asset-form";
+import type { AssetFormState } from "@/lib/assets/asset-form-types";
 
 /**
  * ช่องที่เป็น "เอกลักษณ์ของชิ้นนั้น" — ต้องล้างทุกครั้งที่คัดลอกฟอร์มไปทำชิ้นถัดไป

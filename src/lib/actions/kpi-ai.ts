@@ -46,8 +46,3 @@ export async function generateKpiNoteDraft(ctx: KpiNoteDraftContext): Promise<Kp
     },
   };
 }
-
-/** ปุ่ม "ร่างด้วย AI" ควรโผล่ไหม — ไม่มี GEMINI_API_KEY = ปุ่มไม่โผล่เลย ไม่ใช่กดแล้ว error */
-export async function isKpiAiEnabled(): Promise<boolean> {
-  return Boolean(process.env.GEMINI_API_KEY);
-}

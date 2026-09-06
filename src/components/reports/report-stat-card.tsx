@@ -3,7 +3,7 @@
 import { useId } from "react";
 import { AreaChart, Area, ResponsiveContainer, Tooltip } from "recharts";
 import { cn } from "@/lib/utils";
-import { ChartTooltip } from "@/components/ui/chart-tooltip";
+import { ChartTooltip, CHART_CURSOR_LINE } from "@/components/ui/chart-tooltip";
 
 export type ReportStatTrendPoint = { key: string; label: string; value: number };
 /** ทิศทางที่ตีความว่า "ดี" ของ metric นี้ — กำหนด badge ▲/▼ ให้เป็นเขียว/แดง
@@ -64,7 +64,7 @@ export function ReportStatCard({
                   <stop offset="100%" stopColor={accent} stopOpacity={0} />
                 </linearGradient>
               </defs>
-              <Tooltip content={<ChartTooltip formatter={(e) => [String(e.value), (e.payload?.label as string) ?? ""]} />} />
+              <Tooltip cursor={CHART_CURSOR_LINE} content={<ChartTooltip formatter={(e) => [String(e.value), (e.payload?.label as string) ?? ""]} />} />
               <Area type="monotone" dataKey="value" stroke={accent} strokeWidth={1.5} fill={`url(#${gradId})`} isAnimationActive={false} dot={false} />
             </AreaChart>
           </ResponsiveContainer>

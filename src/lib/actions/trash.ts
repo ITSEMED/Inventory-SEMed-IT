@@ -169,6 +169,7 @@ async function restoreAssetSnapshot(snapshotId: number, email: string | null): P
         brand: (a.brand as string | null) ?? null,
         series: (a.series as string | null) ?? null,
         serialNo: (a.serialNo as string | null) ?? null,
+        manufacturerBarcode: (a.manufacturerBarcode as string | null) ?? null,
         departmentId: dept?.id ?? null,
         location: (a.location as string | null) ?? null,
         siteId: site?.id ?? null,

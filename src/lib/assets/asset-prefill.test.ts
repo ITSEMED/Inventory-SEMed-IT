@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { carryOverFields, IDENTITY_KEYS, writePrefill, readPrefill } from "./asset-prefill";
-import { BLANK_ASSET_FORM, type AssetFormState } from "@/components/assets/asset-form";
+import { BLANK_ASSET_FORM, type AssetFormState } from "@/lib/assets/asset-form-types";
 
 function sample(): AssetFormState {
   return {

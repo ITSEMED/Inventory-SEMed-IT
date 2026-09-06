@@ -5,7 +5,7 @@ import { Copy } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { assetCategoryHref } from "@/lib/asset-category-routes";
 import { writePrefill, carryOverFields } from "@/lib/assets/asset-prefill";
-import { BLANK_ASSET_FORM, type AssetFormState } from "./asset-form";
+import { BLANK_ASSET_FORM, type AssetFormState } from "@/lib/assets/asset-form-types";
 
 /**
  * "คัดลอก" — เผื่อกรณีเพิ่มอุปกรณ์ซ้ำๆ กันหลายชิ้น (เช่น barcode scanner 4 ตัวรุ่นเดียวกัน)

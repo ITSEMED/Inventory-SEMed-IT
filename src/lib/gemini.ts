@@ -7,6 +7,13 @@ import "server-only";
 const MODELS = ["gemini-flash-latest", "gemini-2.5-flash", "gemini-2.0-flash-lite"];
 const ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models";
 
+/** ตั้งค่า Gemini ไว้แล้วหรือยัง — ใช้ตัดสินว่าปุ่มที่พึ่ง AI ควรโผล่ไหม (ไม่มีคีย์ = ปุ่มไม่โผล่เลย
+ * ไม่ใช่กดแล้ว error) อยู่ไฟล์นี้ไม่ใช่ actions/kpi-ai.ts เพราะทุก export ในไฟล์ `"use server"`
+ * กลายเป็น RPC endpoint ที่เบราว์เซอร์เรียกตรงได้ และค่านี้ไม่มี guard ของตัวเอง */
+export function isGeminiConfigured(): boolean {
+  return Boolean(process.env.GEMINI_API_KEY);
+}
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type GeminiPart = any;
 export type GeminiContent = { role: "user" | "model"; parts: GeminiPart[] };
