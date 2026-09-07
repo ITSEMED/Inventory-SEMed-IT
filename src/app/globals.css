@@ -72,6 +72,13 @@
        ตั้งใจแยกจาก --destructive (แดง = ผิดพลาดเท่านั้น) — ขอบเขตตอนนี้จำกัดแค่หน้าสาธารณะ
        ยังไม่เพิ่มเข้า KanbanAccent/ACCENT_OPTIONS/STAT_TILE_ACCENTS (2569-09-05) */
     --magenta: 330 62% 40%;
+    /* สีบริการ "ปัญหาระบบ HIS/CRM" บนหน้าสาธารณะ (/service) — เดิมทั้ง 3 การ์ดแจ้งปัญหา (IT ทั่วไป/
+       HIS/CRM) ใช้ --warm ร่วมกันหมด (ตั้งใจตอนแรกให้เป็น "ตระกูลเดียวกัน") แต่ผู้ใช้เจอว่าเรียงกัน 3 ใบ
+       สีเดียวกันดูเหมือนการ์ดซ้ำ (2569-09-07) — แยกให้ HIS/CRM คนละสี เหลือ IT ทั่วไปไว้ที่ warm เดิม
+       (เป็นบริการที่ใช้บ่อยที่สุด) --teal=HIS, --lime=CRM เลือกจากช่องว่างของ hue wheel ที่กว้างที่สุด
+       (28°=warm ถึง 160°=primary) ให้ไม่ชนสีอื่นที่มีอยู่แล้ว */
+    --teal: 185 75% 26%;
+    --lime: 95 60% 26%;
 
     /* ค่าเริ่มต้นของ "สีประจำบริการ" — หน้าสาธารณะทับค่าพวกนี้ต่อ subtree ผ่าน inline style ที่
        <ServicePanel>/<PublicShell> (serviceCssVars ใน src/lib/public-services.ts) ที่เหลือทั้งแอป
@@ -91,6 +98,8 @@
     --violet-foreground: 0 0% 100%;
     --sky-foreground: 0 0% 100%;
     --magenta-foreground: 0 0% 100%;
+    --teal-foreground: 0 0% 100%;
+    --lime-foreground: 0 0% 100%;
 
     --secondary: 220 16% 90.5%;
     --secondary-foreground: 220 22% 11%;
@@ -150,6 +159,9 @@
     --violet: 262 55% 68%;
     --sky: 217 91% 60%;
     --magenta: 330 80% 68%;
+    /* --teal/--lime (HIS/CRM — ดูเหตุผลที่บล็อก :root ด้านบน) */
+    --teal: 185 70% 48%;
+    --lime: 95 55% 50%;
     /* หมึกบนพื้นสีบริการ — โหมดมืดสีทั้ง 4 สว่างมาก ตัวอักษรขาวตก AA ทุกตัว (วัดจริง: warm 2.13 /
        magenta 2.83 / violet 3.15 / sky 3.64 : 1) จึงใช้หมึกเข้มที่ย้อม hue เดียวกับสีพื้น แบบเดียวกับ
        --primary-foreground ด้านบนที่เจอปัญหานี้มาก่อนแล้ว (ผลหลังแก้: 7.47 / 6.44 / 5.84 / 5.03 : 1) */
@@ -157,6 +169,8 @@
     --violet-foreground: 262 60% 12%;
     --sky-foreground: 217 85% 10%;
     --magenta-foreground: 330 75% 10%;
+    --teal-foreground: 185 85% 10%;
+    --lime-foreground: 95 85% 10%;
 
     --secondary: 0 0% 6%;
     --secondary-foreground: 214 32% 91.4%;

@@ -13,10 +13,10 @@ import { Wrench, Stethoscope, Contact, Palette, ShoppingCart, Laptop, KeyRound, 
  * ใบลิงก์ `?stream=` ของตัวเองตรงๆ แทน — dropdown ในฟอร์มเหลือบทบาทเป็น safety net สำหรับคนกดผิด
  * การ์ดเท่านั้น ซึ่งเป็นบทบาทที่ถูกต้องของมัน
  *
- * ทั้ง 3 ใบนี้ใช้สี "warm" ร่วมกัน (ไม่ใช่คนละสี) — เจตนา: เป็นตระกูลเดียวกัน ("แจ้งปัญหาให้คนที่ดูแล
- * ระบบนั้นเข้าไปแก้") ต่างจาก design/procurement/loan/access ที่เป็นคนละประเภทงานกันจริง สี "warm" จึง
- * ยังคงความหมาย "คำสัญญาปลายทาง" ไว้ได้ (ทุกใบไปจบที่ /report-issue เหมือนกัน) แยกกันด้วยไอคอน+ชื่อ
- * แทน ไม่ต้องเพิ่ม hue ใหม่ที่ต้องคำนวณ contrast ทั้งโหมดมืด/สว่างใหม่ทั้งชุด
+ * ⚠️ 2569-09-07: เดิมทั้ง 3 ใบนี้ใช้สี "warm" ร่วมกันทั้งหมด (ตั้งใจให้เป็น "ตระกูลเดียวกัน" — ทุกใบไป
+ * จบที่ /report-issue เหมือนกัน) แต่ผู้ใช้เจอว่าเรียงกัน 3 การ์ดสีเดียวกันเป๊ะดูเหมือนการ์ดซ้ำ — แยกให้
+ * HIS/CRM คนละสี (--teal/--lime ใหม่ ดู globals.css) เหลือ "repair" (IT ทั่วไป) ไว้ที่ warm เดิมเพราะ
+ * เป็นบริการที่ใช้บ่อยที่สุด/เป็นค่าเริ่มต้นของ dropdown ในฟอร์มถัดไป ยังคงไอคอนแยกกันของแต่ละใบไว้ด้วย
  *
  * ไฟล์นี้เป็น TS ธรรมดา ไม่มี "use client"/"use server" — ทั้ง server page (app/.../page.tsx) และ
  * client form component (*-form.tsx) import ได้พร้อมกัน (แพทเทิร์นเดียวกับ src/lib/alerts/registry.ts
@@ -71,8 +71,8 @@ export type PublicServiceDef = {
   skin: ServiceSkin;
 };
 
-/** สีตระกูล "แจ้งปัญหา" ใช้ร่วมกันทั้ง repair/his/crm — ดูเหตุผลในคอมเมนต์หัวไฟล์ */
-const PROBLEM_REPORT_SKIN: ServiceSkin = {
+/** IT ทั่วไป — สีเดิม (warm) ดูเหตุผลในคอมเมนต์หัวไฟล์ */
+const REPAIR_SKIN: ServiceSkin = {
   varRef: "var(--warm)",
   inkRef: "var(--warm-foreground)",
   chip: "border-warm/25 bg-warm/10 text-warm",
@@ -85,6 +85,34 @@ const PROBLEM_REPORT_SKIN: ServiceSkin = {
   pillHoverBorder: "hover:border-warm/50", pillHoverBg: "hover:bg-warm/[0.12]",
 };
 
+/** ปัญหาระบบ HIS — สีเขียวอมฟ้า (teal) แยกจาก repair/crm ดูเหตุผลในคอมเมนต์หัวไฟล์ */
+const HIS_SKIN: ServiceSkin = {
+  varRef: "var(--teal)",
+  inkRef: "var(--teal-foreground)",
+  chip: "border-teal/25 bg-teal/10 text-teal",
+  text: "text-teal",
+  heroGlow: "bg-teal/15",
+  blob: "bg-teal/10",
+  beam: "via-teal",
+  rail: "bg-teal",
+  pillBorder: "border-teal/30", pillBg: "bg-teal/[0.07]",
+  pillHoverBorder: "hover:border-teal/50", pillHoverBg: "hover:bg-teal/[0.12]",
+};
+
+/** ปัญหาระบบ CRM — สีเขียวมะนาว (lime) แยกจาก repair/his ดูเหตุผลในคอมเมนต์หัวไฟล์ */
+const CRM_SKIN: ServiceSkin = {
+  varRef: "var(--lime)",
+  inkRef: "var(--lime-foreground)",
+  chip: "border-lime/25 bg-lime/10 text-lime",
+  text: "text-lime",
+  heroGlow: "bg-lime/15",
+  blob: "bg-lime/10",
+  beam: "via-lime",
+  rail: "bg-lime",
+  pillBorder: "border-lime/30", pillBg: "bg-lime/[0.07]",
+  pillHoverBorder: "hover:border-lime/50", pillHoverBg: "hover:bg-lime/[0.12]",
+};
+
 export const PUBLIC_SERVICES: Record<ServiceKey, PublicServiceDef> = {
   repair: {
     key: "repair",
@@ -93,7 +121,7 @@ export const PUBLIC_SERVICES: Record<ServiceKey, PublicServiceDef> = {
     icon: Wrench,
     hubTitle: "แจ้งซ่อม / ปัญหาคอมพิวเตอร์",
     hubDesc: "เครื่องเสีย ปริ้นเตอร์ไม่ทำงาน เน็ตหลุด เข้าโปรแกรมไม่ได้",
-    skin: PROBLEM_REPORT_SKIN,
+    skin: REPAIR_SKIN,
   },
   his: {
     key: "his",
@@ -105,7 +133,7 @@ export const PUBLIC_SERVICES: Record<ServiceKey, PublicServiceDef> = {
     hubTitle: "ปัญหาระบบ HIS",
     // ใส่คำว่า "โปรแกรมโรงพยาบาล" ไว้ด้วยเสมอ — พนักงานหลายคนเรียกระบบด้วยคำนี้ ไม่ใช่ตัวย่อ HIS
     hubDesc: "โปรแกรมโรงพยาบาล (HIS) — เข้าไม่ได้ ค้าง บันทึกข้อมูลไม่ได้",
-    skin: PROBLEM_REPORT_SKIN,
+    skin: HIS_SKIN,
   },
   crm: {
     key: "crm",
@@ -114,7 +142,7 @@ export const PUBLIC_SERVICES: Record<ServiceKey, PublicServiceDef> = {
     icon: Contact,
     hubTitle: "ปัญหาระบบ CRM",
     hubDesc: "ระบบลูกค้าสัมพันธ์ (CRM) — เข้าไม่ได้ ค้าง ข้อมูลผิดพลาด",
-    skin: PROBLEM_REPORT_SKIN,
+    skin: CRM_SKIN,
   },
   design: {
     key: "design",

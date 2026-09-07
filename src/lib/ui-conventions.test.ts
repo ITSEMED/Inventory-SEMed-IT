@@ -547,8 +547,11 @@ const PALETTE_PENDING = new Set<string>([
  * `text-violet`/`border-violet/30`/`text-sky`/`border-sky/30` จึงเป็น token ที่ถูกต้องแล้ว ส่วน
  * `violet-500`/`sky-500` ฯลฯ ยังเป็นสีตายตัวจากพาเลตของ Tailwind ต้องห้ามเหมือนเดิม
  */
+// "teal"/"lime" ก็เป็น token ธีมของเราเองแล้ว (2569-09-07, ดู globals.css/tailwind.config.ts — สีบริการ
+// HIS/CRM) เหมือน violet/sky — ต้องมีเลขต่อท้ายเสมอถึงจะถือว่าเป็นสี Tailwind ดิบตายตัว (bare "text-teal"
+// ไม่ใช่สีดิบ แต่ "text-teal-500" คือสีดิบของ Tailwind ที่ต้องห้าม)
 const ANY_PALETTE_RE =
-  /\b(?:text|bg|border|from|via|to|ring|fill|stroke|shadow|divide|outline|decoration|accent|caret|placeholder)-(?:(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|blue|indigo|purple|fuchsia|pink|rose|white|black)(?:-\d{2,3})?|(?:violet|sky)-\d{2,3})\b/;
+  /\b(?:text|bg|border|from|via|to|ring|fill|stroke|shadow|divide|outline|decoration|accent|caret|placeholder)-(?:(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|green|emerald|cyan|blue|indigo|purple|fuchsia|pink|rose|white|black)(?:-\d{2,3})?|(?:violet|sky|teal|lime)-\d{2,3})\b/;
 
 test("ห้ามใช้ Tailwind palette utility ตายตัวนอก PALETTE_PENDING (ธีม Verdant Console — ต้องใช้ token)", () => {
   const bad = FILES.filter((f) =>
@@ -602,12 +605,18 @@ test("คู่สีที่เป็นตัวหนังสือบน�
       // --magenta เป็นสีบริการงานสั่งทำกราฟิกบนหน้าสาธารณะ (2569-09-05) — ไม่มีเทสต์ตัวไหนคุมคอนทราสต์
       // ให้อัตโนมัติเหมือน token อื่น เพิ่มคู่นี้เองกันสีที่อ่านไม่ออกหลุดผ่าน CI ไปเงียบ ๆ
       ["magenta", "card", "สีประจำบริการงานกราฟิกบนการ์ด"],
+      // --teal/--lime แยกสี HIS/CRM ออกจากกัน (2569-09-07 — เดิมทั้งคู่ใช้ --warm ร่วมกับ "repair"
+      // แล้วดูเหมือนการ์ดซ้ำ) คุมคอนทราสต์เหมือน magenta ด้านบน
+      ["teal", "card", "สีประจำบริการปัญหาระบบ HIS บนการ์ด"],
+      ["lime", "card", "สีประจำบริการปัญหาระบบ CRM บนการ์ด"],
       // ปุ่ม "ส่งคำร้อง" ของหน้าสาธารณะลงสีตามบริการแล้ว (--svc/--svc-ink ดู src/lib/public-services.ts)
       // โหมดมืดสีบริการทุกตัวสว่างมากจนตัวอักษรขาวตก AA ทุกตัว — คุมไว้ที่นี่ กันใครเผลอเปลี่ยนกลับเป็นขาว
       ["warm-foreground", "warm", "ตัวหนังสือบนปุ่มสีบริการ (แจ้งซ่อม)"],
       ["violet-foreground", "violet", "ตัวหนังสือบนปุ่มสีบริการ (ขอเบิก)"],
       ["sky-foreground", "sky", "ตัวหนังสือบนปุ่มสีบริการ (ขอสิทธิ์)"],
       ["magenta-foreground", "magenta", "ตัวหนังสือบนปุ่มสีบริการ (งานกราฟิก)"],
+      ["teal-foreground", "teal", "ตัวหนังสือบนปุ่มสีบริการ (ปัญหาระบบ HIS)"],
+      ["lime-foreground", "lime", "ตัวหนังสือบนปุ่มสีบริการ (ปัญหาระบบ CRM)"],
     ];
     for (const [fg, bg, desc] of pairs) {
       const r = ratio(hslToRgb(...pickIn(block, fg)), hslToRgb(...pickIn(block, bg)));

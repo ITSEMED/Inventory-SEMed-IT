@@ -64,6 +64,11 @@ const config: Config = {
         /** สีบริการงานสั่งทำกราฟิกบนหน้าสาธารณะ (/service, /design-request, /track-design)
             แยกจาก destructive (แดง=ผิดพลาดเท่านั้น) — ขอบเขตจำกัดหน้าสาธารณะ ดู globals.css */
         magenta: "hsl(var(--magenta))",
+        /** สีบริการ "ปัญหาระบบ HIS" บนหน้าสาธารณะ (/service) — แยกจาก warm/magenta เดิม (2569-09-07,
+            ดู globals.css) */
+        teal: "hsl(var(--teal))",
+        /** สีบริการ "ปัญหาระบบ CRM" บนหน้าสาธารณะ (/service) — คู่กับ teal ด้านบน */
+        lime: "hsl(var(--lime))",
         border: "hsl(var(--border))",
         /** ขอบของที่กดได้/กล่องบรรจุ — ผ่าน 3:1 (WCAG 1.4.11) ใช้กับปุ่ม/การ์ด ไม่ใช้กับเส้นแบ่ง */
         "border-strong": "hsl(var(--border-strong))",
