@@ -4,7 +4,11 @@ import { cn } from "@/lib/utils";
 import { PublicShell } from "@/components/public/public-shell";
 import { PublicFooter } from "@/components/public/public-footer";
 import { PUBLIC_SERVICES, SERVICE_ORDER, serviceCssVars } from "@/lib/public-services";
+import { applyServiceHubOverride } from "@/lib/public-service-overrides";
+import { getServiceHubOverrides } from "@/lib/public-service-overrides-server";
 import { CombinedTrackLookup } from "./combined-track-lookup";
+
+export const dynamic = "force-dynamic";
 
 export const metadata = {
   title: "SEMed IT Services — โรงพยาบาลซีเมดลีฟวิ่งแคร์",
@@ -26,7 +30,11 @@ export const metadata = {
  * เสริมแถบสีเต็มความสูงชิดขอบซ้าย + ตั้ง --svc ต่อการ์ดให้ hover เรืองเป็นสีตัวเอง (ดู
  * .surface-interactive:hover ใน globals.css) — สีบนการ์ดคือ "คำสัญญา" ว่าปลายทางหน้าตาเป็นแบบนั้นจริง
  */
-export default function ServicePortalPage() {
+export default async function ServicePortalPage() {
+  // ข้อความ (ชื่อ/คำอธิบาย) การ์ดแก้เองได้ที่ /settings/service-hub โดยไม่ต้อง deploy — ค่าที่ยังไม่มี
+  // ใครแก้ (override) ยังเป็นค่าเริ่มต้นใน public-services.ts เป๊ะ (ดูเหตุผลใน public-service-overrides.ts)
+  const overrides = await getServiceHubOverrides();
+
   return (
     <PublicShell width="md">
       <div className="mb-8 flex flex-col items-center gap-4 text-center">
@@ -42,7 +50,7 @@ export default function ServicePortalPage() {
 
       <div className="space-y-3">
         {SERVICE_ORDER.map((key, i) => {
-          const s = PUBLIC_SERVICES[key];
+          const s = applyServiceHubOverride(PUBLIC_SERVICES[key], overrides[key]);
           const Icon = s.icon;
           return (
             <Link

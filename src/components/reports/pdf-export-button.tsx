@@ -27,13 +27,17 @@ export function PdfExportButton({ spec, name, label }: { spec: ReportSpec; name:
     }
   }
   return (
-    <div className="inline-flex items-center gap-2">
+    // shrink-0 บน 3 ตัวลูก (FontSizePicker/InkSaverToggle/ปุ่มดาวน์โหลด) กันแต่ละอันถูกบีบจน
+    // ตัวหนังสือข้างในตกบรรทัดเป็นก้อนเบี้ยว (บั๊กจริงที่ /kpi 2569-09-07) — ส่วน flex-wrap ตรงนี้กัน
+    // ก้อนรวมทั้งหมดล้นจอแนวนอนตอนพื้นที่แคบมาก (มือถือ) แทน: ให้ทั้ง 3 ตัวจัดแถวใหม่เป็น 2 บรรทัดได้
+    // โดยแต่ละตัวยังคงทรงเดิมสมบูรณ์ ไม่ใช่ยอมให้ตัวใดตัวหนึ่งบีบตัวเองจนพัง
+    <div className="inline-flex flex-wrap items-center gap-2 sm:flex-nowrap sm:shrink-0">
       <FontSizePicker value={fontPt} onChange={setFontPt} />
       <InkSaverToggle value={inkSaver} onChange={setInkSaver} />
       <button
         onClick={onExport}
         disabled={loading}
-        className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground transition-[filter] hover:brightness-110 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+        className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground transition-[filter] hover:brightness-110 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
       >
         <FileText className="h-3.5 w-3.5" aria-hidden /> {loading ? "กำลังสร้าง…" : (label ?? "ดาวน์โหลด PDF")}
       </button>

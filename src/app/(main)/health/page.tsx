@@ -81,7 +81,10 @@ export default async function HealthPage() {
     <PageShell title="สุขภาพข้อมูล" subtitle="ตรวจความถูกต้องและความครบถ้วนของข้อมูลทรัพย์สิน"
       // ระยะห่างเดิมของหน้านี้ต่างจากมาตรฐาน (space-y-4) — คงไว้ก่อนเพื่อไม่ให้หน้าตาเปลี่ยนพร้อมการกวาด
       className="space-y-7 p-4 md:p-6">
-        <div className="flex items-start justify-between gap-3">
+        {/* flex-wrap: บั๊กเดิม (ไม่เกี่ยวกับที่เจอที่ /kpi แต่รากเดียวกัน) — จอแคบ HealthSummary
+            (flex-1 min-w-0) กับปุ่ม PDF แย่งพื้นที่กันจนการ์ดสรุปคะแนนบีบซ้อนทับกัน เพราะแถวนี้ไม่มี
+            ทางตกบรรทัดใหม่เลย ให้ปุ่ม PDF ตกไปอยู่บรรทัดล่างแทนตอนจอแคบ */}
+        <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0 flex-1"><HealthSummary score={report.score} band={band} counts={report.counts} /></div>
           <PdfExportButton spec={pdfSpec} name={`health-report`} />
         </div>
