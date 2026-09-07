@@ -13,6 +13,23 @@ type ActionResult = { ok: boolean; error?: string };
 
 const MONTH_KEYS = ["m01","m02","m03","m04","m05","m06","m07","m08","m09","m10","m11","m12"] as const;
 export type MonthKey = (typeof MONTH_KEYS)[number];
+const MONTH_LABEL: Record<MonthKey, string> = {
+  m01: "ม.ค.", m02: "ก.พ.", m03: "มี.ค.", m04: "เม.ย.", m05: "พ.ค.", m06: "มิ.ย.",
+  m07: "ก.ค.", m08: "ส.ค.", m09: "ก.ย.", m10: "ต.ค.", m11: "พ.ย.", m12: "ธ.ค.",
+};
+
+/** เพดานของคอลัมน์เงินทุกตัวในโมดูลนี้ — Decimal(12,2) ใน schema (สูงสุด 10 หลักก่อนจุด + 2 หลังจุด)
+ *  เกินนี้ Postgres จะโยน "numeric field overflow" ดิบใส่ผู้ใช้ — เช็คก่อนคืนข้อความไทยที่อ่านออก
+ *  (wayfinder ticket #12 — createExpense/updateExpense/upsertBudgetLine ไม่เคย validate ตัวเลข
+ *  ฝั่ง server มาก่อนเลย) */
+const MAX_MONEY_AMOUNT = 9_999_999_999.99;
+
+function validateMoneyAmount(label: string, value: number): string | null {
+  if (!Number.isFinite(value)) return `${label}ต้องเป็นตัวเลข`;
+  if (value < 0) return `${label}ต้องไม่ติดลบ`;
+  if (value > MAX_MONEY_AMOUNT) return `${label}เกินเพดานที่ระบบรองรับ (สูงสุด ${MAX_MONEY_AMOUNT.toLocaleString("th-TH")} บาท)`;
+  return null;
+}
 
 // ─── Categories ──────────────────────────────────────────────────────────────
 export async function listBudgetCategories() {
@@ -44,6 +61,10 @@ export async function upsertBudgetLine(input: {
   try {
     const op = await requireCap("budget:write");
     if (!input.name?.trim()) return { ok: false, error: "กรุณาระบุชื่อรายการ" };
+    for (const k of MONTH_KEYS) {
+      const err = validateMoneyAmount(`ยอดเดือน ${MONTH_LABEL[k]}`, input.months[k] ?? 0);
+      if (err) return { ok: false, error: err };
+    }
     const plan = await getOrCreatePlanInternal(input.fiscalYearBE);
     await assertPlanEditable(plan);
     const monthData = Object.fromEntries(MONTH_KEYS.map((k) => [k, input.months[k] ?? 0]));
@@ -144,6 +165,10 @@ export async function createExpense(input: ExpenseInput): Promise<ActionResult &
     const op = await requireCap("budget:write");
     if (!input.title?.trim()) return { ok: false, error: "กรุณาระบุรายการ" };
     if (!input.date) return { ok: false, error: "กรุณาระบุวันที่" };
+    for (const [label, v] of [["ยอดฐาน", input.baseAmount], ["VAT", input.vatAmount ?? 0], ["ภาษีหัก ณ ที่จ่าย", input.whtAmount ?? 0]] as const) {
+      const err = validateMoneyAmount(label, v);
+      if (err) return { ok: false, error: err };
+    }
     if (input.projectId != null) {
       const err = await checkExpenseProjectLink(input.projectId, input.fiscalYearBE);
       if (err) return { ok: false, error: err };
@@ -198,6 +223,10 @@ export async function updateExpense(input: ExpenseInput & { id: number }): Promi
     const op = await requireCap("budget:write");
     if (!input.title?.trim()) return { ok: false, error: "กรุณาระบุรายการ" };
     if (!input.date) return { ok: false, error: "กรุณาระบุวันที่" };
+    for (const [label, v] of [["ยอดฐาน", input.baseAmount], ["VAT", input.vatAmount ?? 0], ["ภาษีหัก ณ ที่จ่าย", input.whtAmount ?? 0]] as const) {
+      const err = validateMoneyAmount(label, v);
+      if (err) return { ok: false, error: err };
+    }
     if (input.projectId != null) {
       const err = await checkExpenseProjectLink(input.projectId, input.fiscalYearBE);
       if (err) return { ok: false, error: err };
