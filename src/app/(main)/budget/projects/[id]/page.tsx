@@ -7,6 +7,7 @@ import { BudgetSubnav } from "@/components/budget/budget-subnav";
 import { hasCap, requireStaff } from "@/lib/actions/_session";
 import { getOperator } from "@/lib/actions/_session";
 import { beToCe } from "@/lib/utils/project-weeks";
+import { expenseNet, isCommittedExpense, isPaidExpense } from "@/lib/budget-expense-totals";
 import { buildBudgetProjectSpec } from "@/lib/export/budget-project-report-specs";
 import { activityProgress } from "@/lib/budget-project-progress";
 import { PdfExportButton } from "@/components/reports/pdf-export-button";
@@ -44,11 +45,11 @@ export default async function BudgetProjectDetailPage({ params }: { params: Prom
     getSignedUrls(project.attachments.map((a) => a.filePath)),
   ]);
 
-  // net = base + vat − wht (สูตรเดียวกับที่ budget-aggregate.ts ใช้ — อย่าคำนวณต่างกันคนละหน้า)
-  const net = (e: { baseAmount: unknown; vatAmount: unknown; whtAmount: unknown }) =>
-    Number(e.baseAmount) + Number(e.vatAmount) - Number(e.whtAmount);
-  const committed = project.expenses.filter((e) => e.status === "committed").reduce((s, e) => s + net(e), 0);
-  const paid = project.expenses.filter((e) => e.status === "paid").reduce((s, e) => s + net(e), 0);
+  // สูตร net + นิยาม committed/paid มาจาก src/lib/budget-expense-totals.ts ที่เดียวกับ
+  // budget-aggregate.ts เสมอ (รวมสูตรแล้วตาม wayfinder ticket #14 — ก่อนหน้านี้ไฟล์นี้กับ
+  // budget-aggregate.ts มีนิยาม "committed" ต่างกัน ตอนนี้ตรงกันแล้ว: committed = เฉพาะยังไม่จ่าย)
+  const committed = project.expenses.filter(isCommittedExpense).reduce((s, e) => s + expenseNet(e), 0);
+  const paid = project.expenses.filter(isPaidExpense).reduce((s, e) => s + expenseNet(e), 0);
 
   const now = new Date();
   const pdfSpec = buildBudgetProjectSpec({

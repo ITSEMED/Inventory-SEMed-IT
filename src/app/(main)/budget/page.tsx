@@ -96,10 +96,13 @@ export default async function BudgetDashboardPage({ searchParams }: { searchPara
     .map((s, i) => ({ name: PROJECT_STATUS_LABEL[s], value: projStatusCount(s), color: PROJECT_STATUS_COLOR[i] }))
     .filter((d) => d.value > 0);
 
-  const remaining = sum.totals.plan - sum.totals.committed;
-  const usedPct = sum.totals.plan ? Math.round((sum.totals.committed / sum.totals.plan) * 100) : 0;
+  // sum.totals.committed = เฉพาะยอดยังไม่จ่าย (ไม่รวม paid — ดู budget-expense-totals.ts) ตั้งแต่
+  // ticket #14 แล้ว "คงเหลือ"/"% ใช้"/เกินงบ ต้องเทียบกับ obligated (committed+paid) ไม่ใช่ committed เดี่ยว ๆ
+  const remaining = sum.totals.plan - sum.totals.obligated;
+  const usedPct = sum.totals.plan ? Math.round((sum.totals.obligated / sum.totals.plan) * 100) : 0;
+  const committedPct = sum.totals.plan ? Math.round((sum.totals.committed / sum.totals.plan) * 100) : 0;
   const paidPct = sum.totals.plan ? Math.round((sum.totals.paid / sum.totals.plan) * 100) : 0;
-  const overBudget = sum.categories.filter((c) => c.plan > 0 && c.committed > c.plan);
+  const overBudget = sum.categories.filter((c) => c.plan > 0 && c.obligated > c.plan);
   const monthData = sum.planByMonth.map((plan, i) => ({ plan, actual: sum.paidByMonth[i] }));
   const donut = sum.categories.map((c) => ({ name: c.nameTh, value: c.plan, color: c.color }));
 
@@ -109,9 +112,9 @@ export default async function BudgetDashboardPage({ searchParams }: { searchPara
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <StatTile label={`งบตามแผน (${STATUS_LABEL[sum.planStatus ?? "draft"]})`} value={formatCurrency(sum.totals.plan)} sub={`ปีงบ ${year}`} icon={Wallet} tone="bg-primary/10 text-primary" />
-          <StatTile label="จองแล้ว (Commitment)" value={formatCurrency(sum.totals.committed)} sub={`${usedPct}% ของงบ`} icon={CircleCheck} tone="bg-violet/10 text-violet" />
+          <StatTile label="จองแล้ว (ยังไม่จ่าย)" value={formatCurrency(sum.totals.committed)} sub={`${committedPct}% ของงบ`} icon={CircleCheck} tone="bg-violet/10 text-violet" />
           <StatTile label="จ่ายจริง" value={formatCurrency(sum.totals.paid)} sub={`${paidPct}% ของงบ`} icon={TrendingUp} tone="bg-primary/10 text-primary" />
-          <StatTile label="คงเหลือ" value={formatCurrency(remaining)} sub="หลังหักยอดจอง" icon={Clock} tone="bg-warm/10 text-warm" negative={remaining < 0} />
+          <StatTile label="คงเหลือ" value={formatCurrency(remaining)} sub={`ใช้ไปแล้ว ${usedPct}% ของงบ`} icon={Clock} tone="bg-warm/10 text-warm" negative={remaining < 0} />
         </div>
 
         {/* ── โครงการ ── แยกจากยอดงบด้านบน (กันนับซ้ำ; ค่าใช้จ่ายจริงนับจากเบิกจ่าย)
@@ -243,7 +246,7 @@ export default async function BudgetDashboardPage({ searchParams }: { searchPara
               </thead>
               <tbody>
                 {sum.categories.map((c) => {
-                  const rem = c.plan - c.committed; const p = c.plan ? Math.round((c.committed / c.plan) * 100) : 0;
+                  const rem = c.plan - c.obligated; const p = c.plan ? Math.round((c.obligated / c.plan) * 100) : 0;
                   return (
                     <tr key={c.id} className="border-b border-border/50 last:border-0">
                       <td className="px-4 py-2"><span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full" style={{ background: c.color }} />{c.nameTh}</span></td>
@@ -262,7 +265,7 @@ export default async function BudgetDashboardPage({ searchParams }: { searchPara
             {/* การ์ด (<sm) */}
             <div className="space-y-2 p-3 sm:hidden">
               {sum.categories.map((c) => {
-                const rem = c.plan - c.committed; const p = c.plan ? Math.round((c.committed / c.plan) * 100) : 0;
+                const rem = c.plan - c.obligated; const p = c.plan ? Math.round((c.obligated / c.plan) * 100) : 0;
                 return (
                   <div key={c.id} className="space-y-1.5 rounded-xl border border-border p-3 text-xs">
                     <div className="flex items-center justify-between">
@@ -292,8 +295,8 @@ export default async function BudgetDashboardPage({ searchParams }: { searchPara
                   <Link key={c.id} href={`/budget/expenses?y=${year}`} className="flex items-start gap-2 rounded-xl border border-warm/25 bg-warm/[0.06] px-3 py-2.5 text-xs transition-colors hover:bg-warm/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
                     <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warm" aria-hidden />
                     <span>
-                      <span className="font-semibold text-foreground">หมวด {c.nameTh} จองเกินงบ</span>
-                      <span className="block text-muted-foreground">จอง {formatCurrency(c.committed)} / งบ {formatCurrency(c.plan)} ({Math.round((c.committed / c.plan) * 100)}%)</span>
+                      <span className="font-semibold text-foreground">หมวด {c.nameTh} ใช้เกินงบ</span>
+                      <span className="block text-muted-foreground">ใช้ไปแล้ว {formatCurrency(c.obligated)} / งบ {formatCurrency(c.plan)} ({Math.round((c.obligated / c.plan) * 100)}%)</span>
                     </span>
                   </Link>
                 ))}

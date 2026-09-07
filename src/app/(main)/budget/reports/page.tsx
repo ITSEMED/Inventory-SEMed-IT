@@ -8,11 +8,11 @@ import { BudgetSubnav } from "@/components/budget/budget-subnav";
 import { Card } from "@/components/ui/card";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { getBudgetSummary } from "@/lib/budget-aggregate";
+import { expenseNet } from "@/lib/budget-expense-totals";
 import { BudgetExport } from "@/components/budget/budget-export";
 
 const MK = ["m01","m02","m03","m04","m05","m06","m07","m08","m09","m10","m11","m12"] as const;
 const CHANNEL: Record<string, string> = { transfer: "เงินโอน", cash: "เงินสด", cheque: "เช็ค", credit: "บัตรเครดิต" };
-const net = (e: { baseAmount: number; vatAmount: number; whtAmount: number }) => e.baseAmount + e.vatAmount - e.whtAmount;
 
 export default async function BudgetReportsPage({ searchParams }: { searchParams: Promise<{ y?: string }> }) {
   await requireStaff();
@@ -25,12 +25,12 @@ export default async function BudgetReportsPage({ searchParams }: { searchParams
     prisma.expense.findMany({ where: { fiscalYearBE: year }, include: { category: { select: { nameTh: true } }, vendor: { select: { name: true } } }, orderBy: [{ date: "asc" }] }),
   ]);
 
-  const grand = { plan: sum.totals.plan, committed: sum.totals.committed, paid: sum.totals.paid };
+  const grand = { plan: sum.totals.plan, committed: sum.totals.committed, paid: sum.totals.paid, obligated: sum.totals.obligated };
 
   // datasets for export
   const catSheet = sum.categories.map((c) => ({
-    หมวด: c.nameTh, งบ: c.plan, จองแล้ว: c.committed, จ่ายจริง: c.paid, คงเหลือ: c.plan - c.committed,
-    "% ใช้": c.plan ? Math.round((c.committed / c.plan) * 100) : 0,
+    หมวด: c.nameTh, งบ: c.plan, จองแล้ว: c.committed, จ่ายจริง: c.paid, คงเหลือ: c.plan - c.obligated,
+    "% ใช้": c.plan ? Math.round((c.obligated / c.plan) * 100) : 0,
   }));
   const planLines = (plan?.lines ?? []).map((l) => ({
     รายการ: l.name, หมวด: l.category.nameTh, ประเภท: l.capex.toUpperCase(),
@@ -39,7 +39,7 @@ export default async function BudgetReportsPage({ searchParams }: { searchParams
   const expenseSheet = expenses.map((e) => ({
     เลขที่: e.docNo, วันที่: formatDate(e.date), รายการ: e.title, หมวด: e.category.nameTh,
     ผู้ขาย: e.vendorName ?? e.vendor?.name ?? "", ฐาน: Number(e.baseAmount), VAT: Number(e.vatAmount),
-    "หัก ณ ที่จ่าย": Number(e.whtAmount), สุทธิ: net({ baseAmount: Number(e.baseAmount), vatAmount: Number(e.vatAmount), whtAmount: Number(e.whtAmount) }),
+    "หัก ณ ที่จ่าย": Number(e.whtAmount), สุทธิ: expenseNet({ baseAmount: Number(e.baseAmount), vatAmount: Number(e.vatAmount), whtAmount: Number(e.whtAmount) }),
     ช่องทาง: CHANNEL[e.paymentChannel], สถานะ: e.status === "paid" ? "จ่ายแล้ว" : "จองงบ",
   }));
 
@@ -72,7 +72,7 @@ export default async function BudgetReportsPage({ searchParams }: { searchParams
               </thead>
               <tbody>
                 {sum.categories.map((c) => {
-                  const rem = c.plan - c.committed; const p = c.plan ? Math.round((c.committed / c.plan) * 100) : 0;
+                  const rem = c.plan - c.obligated; const p = c.plan ? Math.round((c.obligated / c.plan) * 100) : 0;
                   return (
                     <tr key={c.id} className="border-b border-border/50 last:border-0">
                       <td className="px-4 py-2.5"><span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full" style={{ background: c.color }} />{c.nameTh}</span></td>
@@ -89,8 +89,8 @@ export default async function BudgetReportsPage({ searchParams }: { searchParams
                   <td className="px-4 py-3 text-right tabular-nums">{formatCurrency(grand.plan)}</td>
                   <td className="px-4 py-3 text-right tabular-nums">{formatCurrency(grand.committed)}</td>
                   <td className="px-4 py-3 text-right tabular-nums">{formatCurrency(grand.paid)}</td>
-                  <td className="px-4 py-3 text-right tabular-nums text-primary">{formatCurrency(grand.plan - grand.committed)}</td>
-                  <td className="px-4 py-3 text-right tabular-nums">{grand.plan ? Math.round((grand.committed / grand.plan) * 100) : 0}%</td>
+                  <td className="px-4 py-3 text-right tabular-nums text-primary">{formatCurrency(grand.plan - grand.obligated)}</td>
+                  <td className="px-4 py-3 text-right tabular-nums">{grand.plan ? Math.round((grand.obligated / grand.plan) * 100) : 0}%</td>
                 </tr>
               </tbody>
             </table>
@@ -99,7 +99,7 @@ export default async function BudgetReportsPage({ searchParams }: { searchParams
           {/* การ์ด (<sm) */}
           <div className="space-y-2 p-3 sm:hidden">
             {sum.categories.map((c) => {
-              const rem = c.plan - c.committed; const p = c.plan ? Math.round((c.committed / c.plan) * 100) : 0;
+              const rem = c.plan - c.obligated; const p = c.plan ? Math.round((c.obligated / c.plan) * 100) : 0;
               return (
                 <div key={c.id} className="space-y-1.5 rounded-xl border border-border p-3 text-xs">
                   <div className="flex items-center justify-between">
@@ -118,11 +118,11 @@ export default async function BudgetReportsPage({ searchParams }: { searchParams
             <div className="rounded-xl border border-primary/25 bg-primary/[0.06] p-3 text-xs">
               <div className="flex items-center justify-between font-bold text-foreground">
                 <span>รวม</span>
-                <span className="tabular-nums text-primary">{formatCurrency(grand.plan - grand.committed)}</span>
+                <span className="tabular-nums text-primary">{formatCurrency(grand.plan - grand.obligated)}</span>
               </div>
               <div className="mt-1.5 grid grid-cols-2 gap-2 text-2xs">
                 <div><p className="text-muted-foreground">งบอนุมัติ</p><p className="tabular-nums text-foreground">{formatCurrency(grand.plan)}</p></div>
-                <div><p className="text-muted-foreground">% ใช้</p><p className="tabular-nums text-foreground">{grand.plan ? Math.round((grand.committed / grand.plan) * 100) : 0}%</p></div>
+                <div><p className="text-muted-foreground">% ใช้</p><p className="tabular-nums text-foreground">{grand.plan ? Math.round((grand.obligated / grand.plan) * 100) : 0}%</p></div>
                 <div><p className="text-muted-foreground">จองแล้ว</p><p className="tabular-nums text-foreground">{formatCurrency(grand.committed)}</p></div>
                 <div><p className="text-muted-foreground">จ่ายจริง</p><p className="tabular-nums text-foreground">{formatCurrency(grand.paid)}</p></div>
               </div>
