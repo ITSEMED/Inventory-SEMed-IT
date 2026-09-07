@@ -4,12 +4,13 @@ import { prisma } from "@/lib/prisma";
 import { PageShell } from "@/components/layout/page-shell";
 import { BudgetSubnav } from "@/components/budget/budget-subnav";
 import { currentFiscalYearBE } from "@/lib/utils";
-import { getOperator } from "@/lib/actions/_session";
+import { getOperator, requireStaff } from "@/lib/actions/_session";
 import { buildBudgetProjectListSpec } from "@/lib/export/budget-project-report-specs";
 import { PdfExportButton } from "@/components/reports/pdf-export-button";
 import { ProjectsClient } from "./projects-client";
 
 export default async function BudgetProjectsPage({ searchParams }: { searchParams: Promise<{ y?: string }> }) {
+  await requireStaff();
   const { y } = await searchParams;
   const year = Number(y) || currentFiscalYearBE();
 

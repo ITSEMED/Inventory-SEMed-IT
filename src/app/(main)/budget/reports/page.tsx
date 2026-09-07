@@ -1,6 +1,7 @@
 export const dynamic = "force-dynamic";
 
 import { prisma } from "@/lib/prisma";
+import { requireStaff } from "@/lib/actions/_session";
 import { PageShell } from "@/components/layout/page-shell";
 import { BudgetSubnav } from "@/components/budget/budget-subnav";
 import { Card } from "@/components/ui/card";
@@ -13,6 +14,7 @@ const CHANNEL: Record<string, string> = { transfer: "เงินโอน", cas
 const net = (e: { baseAmount: number; vatAmount: number; whtAmount: number }) => e.baseAmount + e.vatAmount - e.whtAmount;
 
 export default async function BudgetReportsPage({ searchParams }: { searchParams: Promise<{ y?: string }> }) {
+  await requireStaff();
   const { y } = await searchParams;
   const year = Number(y) || currentFiscalYearBE();
 

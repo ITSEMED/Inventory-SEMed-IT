@@ -1,12 +1,14 @@
 export const dynamic = "force-dynamic";
 
 import { prisma } from "@/lib/prisma";
+import { requireStaff } from "@/lib/actions/_session";
 import { PageShell } from "@/components/layout/page-shell";
 import { BudgetSubnav } from "@/components/budget/budget-subnav";
 import { currentFiscalYearBE } from "@/lib/utils";
 import { ImportClient } from "./import-client";
 
 export default async function BudgetProjectsImportPage({ searchParams }: { searchParams: Promise<{ y?: string }> }) {
+  await requireStaff();
   const { y } = await searchParams;
   const year = Number(y) || currentFiscalYearBE();
 

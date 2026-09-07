@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { PageShell } from "@/components/layout/page-shell";
 import { BudgetSubnav } from "@/components/budget/budget-subnav";
 import { currentFiscalYearBE } from "@/lib/utils";
-import { hasCap } from "@/lib/actions/_session";
+import { hasCap, requireStaff } from "@/lib/actions/_session";
 import { ChangeRequestsClient } from "./change-requests-client";
 
 /**
@@ -12,6 +12,7 @@ import { ChangeRequestsClient } from "./change-requests-client";
  * ต้องเดาว่าโครงการไหนมีคำขอค้างแล้วเข้าไปดูทีละโครงการ ซึ่งจริง ๆ คือไม่มีใครเห็นเลย
  */
 export default async function BudgetProjectChangeRequestsPage({ searchParams }: { searchParams: Promise<{ y?: string }> }) {
+  await requireStaff();
   const { y } = await searchParams;
   const year = Number(y) || currentFiscalYearBE();
 

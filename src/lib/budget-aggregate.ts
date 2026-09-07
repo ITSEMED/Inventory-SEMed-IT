@@ -1,5 +1,6 @@
 import "server-only";
 import { prisma } from "@/lib/prisma";
+import { requireStaff } from "@/lib/actions/_session";
 
 const MK = ["m01","m02","m03","m04","m05","m06","m07","m08","m09","m10","m11","m12"] as const;
 const netOf = (e: { baseAmount: unknown; vatAmount: unknown; whtAmount: unknown }) =>
@@ -15,8 +16,11 @@ export type BudgetSummary = {
   totals: { plan: number; committed: number; paid: number };
 };
 
-/** สรุปแผน vs จ่ายจริง ของปีงบหนึ่ง (เดือน = ปฏิทิน ม.ค.–ธ.ค.) */
+/** สรุปแผน vs จ่ายจริง ของปีงบหนึ่ง (เดือน = ปฏิทิน ม.ค.–ธ.ค.)
+ *  requireStaff() ป้องกันชั้นที่ 2 (defense-in-depth) — เผื่อมีจุดเรียกใหม่ในอนาคตที่ลืม guard
+ *  ที่ระดับ page.tsx (ดู wayfinder ticket #9) */
 export async function getBudgetSummary(year: number): Promise<BudgetSummary> {
+  await requireStaff();
   const [cats, plan, expenses] = await Promise.all([
     prisma.budgetCategory.findMany({ orderBy: { sortOrder: "asc" } }),
     prisma.budgetPlan.findUnique({ where: { fiscalYearBE: year }, include: { lines: true } }),
@@ -55,6 +59,7 @@ export async function getBudgetSummary(year: number): Promise<BudgetSummary> {
 
 /** งบรวมตามแผนย้อนหลัง N ปี (สำหรับกราฟรายปี) */
 export async function getYearlyPlanTotals(year: number, back = 4): Promise<{ year: number; plan: number }[]> {
+  await requireStaff();
   const years = Array.from({ length: back }, (_, i) => year - (back - 1) + i);
   const plans = await prisma.budgetPlan.findMany({ where: { fiscalYearBE: { in: years } }, include: { lines: true } });
   const byYear = new Map(plans.map((p) => [p.fiscalYearBE, p.lines.reduce((s, l) => s + MK.reduce((a, k) => a + Number(l[k]), 0), 0)]));
