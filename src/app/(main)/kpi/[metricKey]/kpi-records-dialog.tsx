@@ -79,7 +79,11 @@ export function KpiRecordsDialog({
         {!loading && error && <p className="py-4 text-center text-xs text-destructive">{error}</p>}
 
         {!loading && data && (
-          <div className="space-y-3">
+          // min-w-0: DialogContent เป็น grid (dialog.tsx) — grid item ค่าเริ่มต้น min-width:auto จะยอม
+          // ให้ตารางกว้าง (9 คอลัมน์ของ M2) ดันความกว้างของ div นี้เกิน DialogContent จริง ๆ (แม้กรอบ
+          // dialog เองความกว้างคงที่แล้วก็ตาม) แล้วโดน overflow-x-hidden ของ DialogContent ตัดทิ้งเงียบๆ
+          // แทนที่จะให้ scroll แนวนอน ภายใน div ของ KpiRecordsTable ทำงาน (บั๊กจริงที่ผู้ใช้แจ้ง 2569-09-07)
+          <div className="min-w-0 space-y-3">
             {data.locked && (
               <div className="flex items-start gap-2 rounded-lg border border-warm/30 bg-warm/10 p-3 text-xs text-warm">
                 <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />

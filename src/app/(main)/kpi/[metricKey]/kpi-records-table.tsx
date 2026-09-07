@@ -71,5 +71,7 @@ export function KpiRecordsTable({
   );
 
   if (printMode) return table;
-  return <div className="overflow-x-auto rounded-lg border border-border">{table}</div>;
+  // scroll-fade-x-right: บอกใบ้ว่าเลื่อนขวาดูคอลัมน์ที่เหลือได้ (ตารางนี้มักกว้างกว่ากล่อง dialog เสมอ
+  // เพราะจำนวนคอลัมน์ผันตาม KPI แต่ละตัว — ไม่มีทางกำหนดความกว้างตายตัวที่พอดีทุกกรณี)
+  return <div className="scroll-fade-x-right overflow-x-auto rounded-lg border border-border">{table}</div>;
 }

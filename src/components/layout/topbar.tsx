@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ScanLine } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { GlobalSearch } from "./global-search";
 import { AlertBell } from "./alert-bell";
@@ -7,12 +8,22 @@ import { AlertBell } from "./alert-bell";
 interface TopBarProps {
   title: string;
   subtitle?: string;
+  /** true = หน้านี้พิมพ์หัวรายงานของตัวเองแล้ว (มี .print-only block เอง) — ซ่อนแถบนี้ทั้งแถบตอนพิมพ์
+   *  กันหัวรายงานซ้ำ 2 ชุด (บั๊กจริงที่ /kpi/[metricKey]/records เจอ 2569-09-07 — ค่าเริ่มต้น false
+   *  เพราะหน้าที่ไม่มีหัวรายงานเอง (เช่น /repairs/[ticketNo]) ยังต้องพึ่ง h1/subtitle นี้เป็นหัวกระดาษ
+   *  ตอนพิมพ์อยู่ — ดูคอมเมนต์เดิมข้างล่างว่าทำไมเดิมไม่ซ่อนทั้งก้อน) */
+  printOwnHeader?: boolean;
 }
 
-export function TopBar({ title, subtitle }: TopBarProps) {
+export function TopBar({ title, subtitle, printOwnHeader }: TopBarProps) {
   // มือถือ: พื้นทึบ + ไม่ใช้ backdrop-blur — blur บนแถบ sticky ทำให้ต้องวาดใหม่ทุกเฟรมตอนเลื่อนจอ
   return (
-    <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-border bg-background px-4 md:bg-background/70 md:px-6 md:backdrop-blur-xl">
+    <header
+      className={cn(
+        "sticky top-0 z-20 flex h-16 items-center justify-between border-b border-border bg-background px-4 md:bg-background/70 md:px-6 md:backdrop-blur-xl",
+        printOwnHeader && "no-print"
+      )}
+    >
       <div className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-primary/25 to-transparent" />
 
       {/* มือถือ: ชื่อหน้าตัดเหลือ "D…" เพราะปุ่มขวากินที่หมด — ให้ชื่อกินพื้นที่ที่เหลือ (flex-1)

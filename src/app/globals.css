@@ -1168,8 +1168,13 @@ summary {
   .no-print { display: none !important; }
   .screen-only { display: none !important; }
   .print-only { display: block !important; }
-  /* คลาย constraint ความสูง/ระยะขอบของ layout เพื่อให้เนื้อหาไหลข้ามหน้าได้ */
-  .app-root, .print-content, .print-content > main { height: auto !important; max-height: none !important; overflow: visible !important; margin-left: 0 !important; }
+  /* คลาย constraint ความสูง/ระยะขอบของ layout เพื่อให้เนื้อหาไหลข้ามหน้าได้
+     ⚠️ บั๊กจริงที่เจอ 2569-09-07: .app-root มี bg-background (โหมดมืด = เกือบดำสนิท) ทาไว้เต็มจอ
+     (h-dvh) เดิม reset แค่ความสูง/overflow ไม่เคยแตะพื้นหลัง — html/body ด้านล่างที่บังคับขาวไว้แล้ว
+     (บรรทัดบน) เลยไม่มีวันโผล่ให้เห็นเลย เพราะ .app-root ทาทับเต็มจอสนิทอยู่ก่อนแล้ว ผลคือพิมพ์/เซฟ
+     PDF ได้พื้นหลังดำ (ตรวจด้วยการอ่านค่าพิกเซลจริงจากภาพที่ export ไม่ใช่แค่ getComputedStyle
+     ของ body เพราะค่านั้นรายงานขาวถูกต้องอยู่แล้ว — ปัญหาอยู่ที่ชั้นทับ ไม่ใช่ตัว body เอง) */
+  .app-root, .print-content, .print-content > main { height: auto !important; max-height: none !important; overflow: visible !important; margin-left: 0 !important; background: transparent !important; }
   .print-root { position: static !important; width: 100% !important; padding: 0 !important; }
 
   /* กันตัดกลางแถว/บล็อก
