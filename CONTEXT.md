@@ -451,3 +451,52 @@ official one — has a target, gets locked per period, and is the number reporte
 look identical and still measure different things (different scope, different clock); never treat one
 as a stand-in for the other.
 _Avoid_: assuming a dashboard's percentage is "the KPI" just because it resembles one.
+
+### Budget
+
+**Fiscal year (`fiscalYearBE`)**:
+Despite the field name, every budget table (`BudgetPlan`, `BudgetProject`, `Expense`) keys on the
+**calendar year** (Jan–Dec, in Thai Buddhist Era), not the government fiscal year (Oct–Sep) that
+`currentFiscalYearBE()` elsewhere in the system computes. This was a deliberate choice confirmed
+against Thai law — the Oct–Sep fiscal year is a legal requirement only for government agencies (พ.ร.บ.
+วิธีการงบประมาณ 2561 มาตรา 4); a private hospital picks its own accounting period. See
+`docs/adr/0014-budget-module-calendar-year.md` and `currentBudgetYearBE()`.
+_Avoid_: reusing `currentFiscalYearBE()` (Oct-cutover) as a default anywhere under `/budget/**` —
+that was the exact bug ADR 0014 fixed.
+
+**Committed vs Paid vs Obligated** (จองแล้ว / จ่ายจริง / ยอดใช้จ่ายรวม):
+An `Expense` is either `committed` (encumbered — a PO or contract signed, cash not yet out the door)
+or `paid` (cash already sent). **Committed never includes paid** — the two are mutually exclusive
+buckets by `Expense.status`, following standard encumbrance accounting. **Obligated** is the sum of
+both (`committed + paid`) and is the number that actually belongs on the other side of a budget
+ceiling comparison ("remaining", "% used", "over budget") — committed alone understates real spend.
+_Avoid_: comparing a category's `plan` against `committed` alone; always use `obligated`. See
+`src/lib/budget-expense-totals.ts` for the one place these are computed.
+
+**Budget (ceiling) vs Plan (document) vs Committed (encumbered)**:
+Three different numbers that all sound like "the budget". The **plan** is the `BudgetPlan` document
+for a year — an approval workflow wrapper around a set of `BudgetLine` rows. Each line's 12-month
+total, summed, is the **budget ceiling** for that category/year. A `BudgetProject.budget` is a
+narrower ceiling for one project, unrelated to the annual plan's line items (nothing enforces that
+project budgets sum to a plan line). **Committed** (above) is actual encumbered spend, not a ceiling.
+_Avoid_: saying "the budget" without specifying which of the three; they can and do disagree.
+
+**`docStatus` vs `status`** (สถานะเอกสาร / สถานะความคืบหน้า):
+`BudgetProject` carries two independent state machines that both get called "status" in conversation.
+`docStatus` (`draft → submitted → reviewing → approved`, `BudgetDocStatus`) tracks the approval
+document — who signed off, and whether the numbers are locked. `status` (`pending/in_progress/done/
+delayed`) tracks whether the work itself is progressing. A project can be `docStatus=approved` (locked,
+fully signed) while `status=delayed` (behind schedule) — that's normal, not a contradiction.
+`BudgetPlan` has only the document axis (`status: BudgetDocStatus` — same enum, no separate progress
+axis since a plan isn't "work").
+_Avoid_: assuming "อนุมัติแล้ว" (approved) means the project is finished — that's `status=done`, a
+completely separate field.
+
+**Locked document** (เอกสารที่ล็อกแล้ว):
+A `BudgetPlan` or `BudgetProject` whose `docStatus`/`status` is `approved`. Direct edits are blocked
+for everyone except `budget:approve` holders; anyone else must go through a **change request**
+(`BudgetPlanChangeRequest` / `BudgetProjectChangeRequest`) — a reason submitted for approval, which
+when approved unlocks the document back to `reviewing` (not all the way to `draft`) so the numbers can
+be revised without losing the fact that it was once approved.
+_Avoid_: assuming a change request "edits" anything itself — it only unlocks; the actual edit still
+goes through the normal update path afterward.
