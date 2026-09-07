@@ -61,7 +61,7 @@ export default async function VendorDetailPage({ params }: { params: Promise<{ v
     // ยอดเบิกจ่ายต่อปีงบ — groupBy ไม่ใช่ findMany เพราะต้องการแค่ยอดรวมต่อปี ไม่ใช่รายการทั้งหมด
     prisma.expense.groupBy({
       by: ["fiscalYearBE"],
-      where: { vendorId: id },
+      where: { vendorId: id, deletedAt: null },
       _sum: { baseAmount: true, vatAmount: true, whtAmount: true },
       _count: true,
       orderBy: { fiscalYearBE: "desc" },

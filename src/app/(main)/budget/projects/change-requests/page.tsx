@@ -5,45 +5,69 @@ import { currentBudgetYearBE } from "@/lib/utils/project-weeks";
 import { PageShell } from "@/components/layout/page-shell";
 import { BudgetSubnav } from "@/components/budget/budget-subnav";
 import { hasCap, requireStaff } from "@/lib/actions/_session";
-import { ChangeRequestsClient } from "./change-requests-client";
+import { ChangeRequestsClient, type ChangeRequestRow } from "./change-requests-client";
 
 /**
- * กล่องรวมคำขอแก้ไขโครงการ — ก่อนหน้านี้คำขอถูกยื่นได้แต่ไม่มีที่ให้ผู้อนุมัติเห็นรวมกัน
- * ต้องเดาว่าโครงการไหนมีคำขอค้างแล้วเข้าไปดูทีละโครงการ ซึ่งจริง ๆ คือไม่มีใครเห็นเลย
+ * กล่องรวมคำขอแก้ไขงบประมาณที่ล็อกแล้ว — ทั้งโครงการและแผนงบรายปี (wayfinder ticket #13 เพิ่ม
+ * แผนงบเข้ามารวมในหน้าเดียวกัน — เดิมมีแค่โครงการ) ก่อนหน้านี้คำขอถูกยื่นได้แต่ไม่มีที่ให้ผู้อนุมัติ
+ * เห็นรวมกัน ต้องเดาว่าโครงการ/แผนไหนมีคำขอค้างแล้วเข้าไปดูทีละอัน ซึ่งจริง ๆ คือไม่มีใครเห็นเลย
  */
 export default async function BudgetProjectChangeRequestsPage({ searchParams }: { searchParams: Promise<{ y?: string }> }) {
   await requireStaff();
   const { y } = await searchParams;
   const year = Number(y) || currentBudgetYearBE();
 
-  const [requests, canApprove] = await Promise.all([
+  const [projectRequests, planRequests, canApprove] = await Promise.all([
     prisma.budgetProjectChangeRequest.findMany({
       where: { project: { fiscalYearBE: year } },
       orderBy: [{ status: "asc" }, { requestedAt: "desc" }],
       include: { project: { select: { id: true, name: true, docStatus: true } } },
     }),
+    prisma.budgetPlanChangeRequest.findMany({
+      where: { plan: { fiscalYearBE: year } },
+      orderBy: [{ status: "asc" }, { requestedAt: "desc" }],
+      include: { plan: { select: { fiscalYearBE: true, status: true } } },
+    }),
     hasCap("budget:approve"),
   ]);
 
+  const rows: ChangeRequestRow[] = [
+    ...projectRequests.map((r): ChangeRequestRow => ({
+      id: r.id,
+      kind: "project",
+      targetId: r.project.id,
+      targetLabel: r.project.name,
+      targetHref: `/budget/projects/${r.project.id}`,
+      docStatus: r.project.docStatus,
+      reason: r.reason,
+      status: r.status,
+      requestedByEmail: r.requestedByEmail,
+      requestedAt: r.requestedAt.toISOString(),
+      decidedByEmail: r.decidedByEmail,
+      decidedAt: r.decidedAt?.toISOString() ?? null,
+      decisionNote: r.decisionNote,
+    })),
+    ...planRequests.map((r): ChangeRequestRow => ({
+      id: r.id,
+      kind: "plan",
+      targetId: r.plan.fiscalYearBE,
+      targetLabel: `แผนงบปีงบ ${r.plan.fiscalYearBE}`,
+      targetHref: `/budget/planning?y=${r.plan.fiscalYearBE}`,
+      docStatus: r.plan.status,
+      reason: r.reason,
+      status: r.status,
+      requestedByEmail: r.requestedByEmail,
+      requestedAt: r.requestedAt.toISOString(),
+      decidedByEmail: r.decidedByEmail,
+      decidedAt: r.decidedAt?.toISOString() ?? null,
+      decisionNote: r.decisionNote,
+    })),
+  ].sort((a, b) => (a.status === b.status ? +new Date(b.requestedAt) - +new Date(a.requestedAt) : a.status === "pending" ? -1 : 1));
+
   return (
-    <PageShell title="คำขอแก้ไขโครงการ" subtitle={`รออนุมัติเปิดแก้แผนที่ล็อกแล้ว · ปีงบ ${year}`}>
+    <PageShell title="คำขอแก้ไข" subtitle={`รออนุมัติเปิดแก้เอกสารที่ล็อกแล้ว (โครงการ/แผนงบ) · ปีงบ ${year}`}>
       <BudgetSubnav year={year} />
-      <ChangeRequestsClient
-        canApprove={canApprove}
-        rows={requests.map((r) => ({
-          id: r.id,
-          projectId: r.project.id,
-          projectName: r.project.name,
-          projectDocStatus: r.project.docStatus,
-          reason: r.reason,
-          status: r.status,
-          requestedByEmail: r.requestedByEmail,
-          requestedAt: r.requestedAt.toISOString(),
-          decidedByEmail: r.decidedByEmail,
-          decidedAt: r.decidedAt?.toISOString() ?? null,
-          decisionNote: r.decisionNote,
-        }))}
-      />
+      <ChangeRequestsClient canApprove={canApprove} rows={rows} />
     </PageShell>
   );
 }

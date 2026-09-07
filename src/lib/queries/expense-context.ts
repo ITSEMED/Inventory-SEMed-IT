@@ -12,7 +12,7 @@ export async function getExpenseCreateContext(visitId: number, referenceDateIso:
     prisma.budgetCategory.findMany({ orderBy: { sortOrder: "asc" }, select: { id: true, nameTh: true } }),
     prisma.vendor.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }),
     prisma.budgetProject.findMany({ where: { fiscalYearBE, deletedAt: null }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
-    prisma.expense.findFirst({ where: { visitId }, orderBy: { createdAt: "desc" }, select: { docNo: true } }),
+    prisma.expense.findFirst({ where: { visitId, deletedAt: null }, orderBy: { createdAt: "desc" }, select: { docNo: true } }),
   ]);
   return { categories, vendors, projects, fiscalYearBE, existingExpense };
 }

@@ -3,17 +3,18 @@
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Plus, Trash2, Copy, Check } from "lucide-react";
+import { Plus, Trash2, Copy, Check, FilePenLine, Lock } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Field } from "@/components/ui/field";
+import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
-import { cn, formatCurrency } from "@/lib/utils";
-import { upsertBudgetLine, deleteBudgetLine, setBudgetPlanStatus } from "@/lib/actions/budget";
+import { cn, formatCurrency, formatDate } from "@/lib/utils";
+import { upsertBudgetLine, deleteBudgetLine, setBudgetPlanStatus, requestPlanChange } from "@/lib/actions/budget";
 import type { BudgetCapex, BudgetDocStatus } from "@prisma/client";
 
 const MK = ["m01","m02","m03","m04","m05","m06","m07","m08","m09","m10","m11","m12"] as const;
@@ -29,8 +30,11 @@ const STATUS_STEPS: { key: BudgetDocStatus; label: string }[] = [
 
 type Cat = { id: number; code: string; nameTh: string; color: string; sortOrder: number };
 type Row = { id: number; categoryId: number; name: string; capex: BudgetCapex; months: Record<MonthKey, number> };
+type PendingChange = { reason: string; requestedByEmail: string; requestedAt: string };
 
-export function PlanningClient({ year, status, categories, lines }: { year: number; status: BudgetDocStatus; categories: Cat[]; lines: Row[] }) {
+export function PlanningClient({ year, status, canApprove, pendingChange, categories, lines }: {
+  year: number; status: BudgetDocStatus; canApprove: boolean; pendingChange: PendingChange | null; categories: Cat[]; lines: Row[];
+}) {
   const router = useRouter();
   const [rows, setRows] = useState<Row[]>(lines);
   useEffect(() => setRows(lines), [lines]); // sync หลัง router.refresh
@@ -39,6 +43,7 @@ export function PlanningClient({ year, status, categories, lines }: { year: numb
   const [addOpen, setAddOpen] = useState(false);
   const [confirmDel, setConfirmDel] = useState<Row | null>(null);
   const [confirmFill, setConfirmFill] = useState<Row | null>(null);
+  const [changeOpen, setChangeOpen] = useState(false);
 
   const catById = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
   const rowTotal = (r: Row) => MK.reduce((s, k) => s + (r.months[k] || 0), 0);
@@ -96,30 +101,51 @@ export function PlanningClient({ year, status, categories, lines }: { year: numb
 
   return (
     <div className="space-y-4">
-      {locked && (
+      {locked && !canApprove && (
         <div className="rounded-lg border border-warm/30 bg-warm/10 px-3 py-2 text-xs text-warm">
-          แผนงบปีนี้อนุมัติแล้ว — แก้ไขรายการได้เฉพาะผู้มีสิทธิ์อนุมัติงบ (ต้องเปลี่ยนสถานะกลับก่อนแก้)
+          แผนงบปีนี้อนุมัติแล้ว — แก้ไขรายการได้เฉพาะผู้มีสิทธิ์อนุมัติงบ ถ้าต้องแก้ ให้ยื่นคำขอแก้ไขด้านล่าง
         </div>
       )}
       {/* header: status + totals */}
       <div className="grid grid-cols-1 gap-3 md:grid-cols-[minmax(0,1fr)_auto]">
         <Card className="flex flex-wrap items-center gap-2 p-4">
-          <span className="text-xs text-muted-foreground">สถานะเอกสาร:</span>
-          {STATUS_STEPS.map((s, i) => (
-            <button
-              key={s.key}
-              type="button"
-              disabled={pending}
-              onClick={() => changeStatus(s.key)}
-              aria-current={s.key === status ? "step" : undefined}
-              className={cn(
-                "flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
-                i <= statusIdx ? "border-primary/30 bg-primary/10 text-primary" : "border-border text-muted-foreground hover:text-foreground"
+          {locked && !canApprove ? (
+            // ล็อกแล้วและไม่มีสิทธิ์อนุมัติ — ปุ่มขั้นเดิมกดแล้วก็โดน server ปฏิเสธอยู่ดี ซ่อนไปเลย
+            // ให้เห็นแค่สถานะ + ทางออกจริง (ยื่นคำขอแก้ไข) แทน (wayfinder ticket #13)
+            <>
+              <span className="inline-flex items-center gap-1.5 rounded-lg border border-primary/30 bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary">
+                <Lock className="h-3.5 w-3.5" aria-hidden /> อนุมัติแล้ว — แผนถูกล็อก
+              </span>
+              {pendingChange ? (
+                <span className="inline-flex items-center gap-1.5 rounded-lg border border-warm/30 bg-warm/10 px-2.5 py-1 text-xs text-warm">
+                  <FilePenLine className="h-3.5 w-3.5" aria-hidden /> มีคำขอแก้ไขรอพิจารณา
+                </span>
+              ) : (
+                <Button size="sm" variant="outline" onClick={() => setChangeOpen(true)} disabled={pending}>
+                  <FilePenLine className="h-3.5 w-3.5" aria-hidden /> ขอแก้ไขแผนงบ
+                </Button>
               )}
-            >
-              {i <= statusIdx && <Check className="h-3 w-3" aria-hidden />} {s.label}
-            </button>
-          ))}
+            </>
+          ) : (
+            <>
+              <span className="text-xs text-muted-foreground">สถานะเอกสาร:</span>
+              {STATUS_STEPS.map((s, i) => (
+                <button
+                  key={s.key}
+                  type="button"
+                  disabled={pending}
+                  onClick={() => changeStatus(s.key)}
+                  aria-current={s.key === status ? "step" : undefined}
+                  className={cn(
+                    "flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+                    i <= statusIdx ? "border-primary/30 bg-primary/10 text-primary" : "border-border text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  {i <= statusIdx && <Check className="h-3 w-3" aria-hidden />} {s.label}
+                </button>
+              ))}
+            </>
+          )}
         </Card>
         <Card className="flex items-center gap-4 p-4">
           <div>
@@ -133,6 +159,14 @@ export function PlanningClient({ year, status, categories, lines }: { year: numb
         </Card>
       </div>
 
+      {pendingChange && (
+        <div className="rounded-lg border border-warm/30 bg-warm/[0.06] px-3 py-2 text-xs">
+          <p className="font-medium text-warm">คำขอแก้ไขที่รอพิจารณา</p>
+          <p className="mt-0.5 text-muted-foreground">{pendingChange.reason}</p>
+          <p className="mt-0.5 text-2xs text-muted-foreground">โดย {pendingChange.requestedByEmail} · {formatDate(pendingChange.requestedAt)}</p>
+        </div>
+      )}
+
       {/* filter + add */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap gap-1.5">
@@ -143,7 +177,7 @@ export function PlanningClient({ year, status, categories, lines }: { year: numb
             </button>
           ))}
         </div>
-        <Button size="sm" onClick={() => setAddOpen(true)} disabled={locked} title={locked ? "แผนอนุมัติแล้ว — เปลี่ยนสถานะกลับก่อนถึงจะเพิ่มรายการได้" : undefined}><Plus className="h-4 w-4" /> เพิ่มรายการ</Button>
+        <Button size="sm" onClick={() => setAddOpen(true)} disabled={locked && !canApprove} title={locked && !canApprove ? "แผนอนุมัติแล้ว — ต้องยื่นคำขอแก้ไขก่อนถึงจะเพิ่มรายการได้" : undefined}><Plus className="h-4 w-4" /> เพิ่มรายการ</Button>
       </div>
 
       {/* grid */}
@@ -179,7 +213,7 @@ export function PlanningClient({ year, status, categories, lines }: { year: numb
                           value={r.name}
                           onChange={(e) => editName(r.id, e.target.value)}
                           onBlur={() => saveRow(r)}
-                          disabled={locked}
+                          disabled={locked && !canApprove}
                           aria-label="ชื่อรายการ"
                           className="w-full min-w-[180px] rounded bg-transparent px-1 py-0.5 text-left text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-60"
                         />
@@ -194,7 +228,7 @@ export function PlanningClient({ year, status, categories, lines }: { year: numb
                             value={r.months[k] ? r.months[k].toLocaleString() : ""}
                             onChange={(e) => editCell(r.id, k, e.target.value)}
                             onBlur={() => saveRow(r)}
-                            disabled={locked}
+                            disabled={locked && !canApprove}
                             placeholder="–"
                             aria-label={`${r.name} เดือน ${MONTH_LABELS[MK.indexOf(k)]}`}
                             className="w-16 rounded bg-transparent px-1 py-0.5 text-right tabular-nums text-foreground placeholder:text-muted-foreground/40 hover:bg-foreground/[0.04] focus:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-60"
@@ -204,8 +238,8 @@ export function PlanningClient({ year, status, categories, lines }: { year: numb
                       <td className="px-3 py-1.5 font-semibold tabular-nums text-foreground">{formatCurrency(rowTotal(r))}</td>
                       <td className="px-2 py-1.5">
                         <div className="flex items-center justify-center gap-0.5">
-                          <button type="button" disabled={locked} aria-label="เติมค่าเท่ากันทุกเดือน" title="เติมค่าแรกลงทุกเดือน" onClick={() => setConfirmFill(r)} className="rounded p-1 text-muted-foreground hover:bg-foreground/5 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:pointer-events-none disabled:opacity-40"><Copy className="h-3.5 w-3.5" /></button>
-                          <button type="button" disabled={locked} aria-label={`ลบรายการ ${r.name}`} title="ลบ" onClick={() => setConfirmDel(r)} className="rounded p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive/40 disabled:pointer-events-none disabled:opacity-40"><Trash2 className="h-3.5 w-3.5" /></button>
+                          <button type="button" disabled={locked && !canApprove} aria-label="เติมค่าเท่ากันทุกเดือน" title="เติมค่าแรกลงทุกเดือน" onClick={() => setConfirmFill(r)} className="rounded p-1 text-muted-foreground hover:bg-foreground/5 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:pointer-events-none disabled:opacity-40"><Copy className="h-3.5 w-3.5" /></button>
+                          <button type="button" disabled={locked && !canApprove} aria-label={`ลบรายการ ${r.name}`} title="ลบ" onClick={() => setConfirmDel(r)} className="rounded p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive/40 disabled:pointer-events-none disabled:opacity-40"><Trash2 className="h-3.5 w-3.5" /></button>
                         </div>
                       </td>
                     </tr>
@@ -258,7 +292,50 @@ export function PlanningClient({ year, status, categories, lines }: { year: numb
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {changeOpen && (
+        <RequestChangeDialog year={year} onClose={() => setChangeOpen(false)} onSaved={() => { setChangeOpen(false); router.refresh(); }} />
+      )}
     </div>
+  );
+}
+
+function RequestChangeDialog({ year, onClose, onSaved }: { year: number; onClose: () => void; onSaved: () => void }) {
+  const [reason, setReason] = useState("");
+  const [saving, startSaving] = useTransition();
+  const { confirm, dialog: confirmDialog } = useConfirm();
+  const guardClose = useUnsavedChangesGuard(reason !== "", confirm);
+  const applyClose = (o: boolean) => { if (!o) onClose(); };
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!reason.trim()) return;
+    startSaving(async () => {
+      const res = await requestPlanChange(year, reason.trim());
+      if (res.ok) { toast.success("ส่งคำขอแก้ไขแล้ว"); onSaved(); }
+      else toast.error(res.error ?? "ส่งคำขอไม่สำเร็จ");
+    });
+  }
+
+  return (
+    <Dialog open onOpenChange={(v) => { if (!saving) guardClose(v, applyClose); }}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle>ขอแก้ไขแผนงบปีงบ {year}</DialogTitle>
+          <DialogDescription>ผู้มีสิทธิ์อนุมัติงบจะเห็นคำขอนี้ที่หน้า “คำขอแก้ไข”</DialogDescription>
+        </DialogHeader>
+        <form onSubmit={submit} className="contents">
+          <Field label="เหตุผลที่ต้องแก้ไข">
+            <Textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={3} placeholder="เช่น ต้องเพิ่มงบหมวดเครือข่ายอีก 50,000 บาท" autoFocus />
+          </Field>
+          <DialogFooter>
+            <Button type="button" variant="ghost" onClick={() => guardClose(false, applyClose)} disabled={saving}>ยกเลิก</Button>
+            <Button type="submit" variant="primary" loading={saving} disabled={!reason.trim()}>ส่งคำขอ</Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+      {confirmDialog}
+    </Dialog>
   );
 }
 

@@ -58,7 +58,10 @@ const INSERT_ORDER = [
   // FK นี้ (NOT NULL) ส่วน kpi* ไม่มี FK ไปที่ตารางไหนนอกกลุ่มตัวเอง วางไว้ตรงนี้เพื่อกลุ่มให้อ่านง่าย
   "requestStreams", "kpiMetrics", "kpiMetricInputs", "kpiEntries", "kpiPeriodNotes", "kpiPeriodLocks",
   "kpiFormTemplates", "kpiFormFieldPlacements", "kpiPrintArchives", "orgHolidays",
-  "categoryCustomFields", "categoryFieldDefs", "employees", "appUsers", "budgetPlans", "budgetProjects",
+  "categoryCustomFields", "categoryFieldDefs", "employees", "appUsers", "budgetPlans",
+  // ต้องมาหลัง budgetPlans (FK plan_id) — เพิ่มพร้อม preparedBy/reviewedBy ของ BudgetPlan
+  // (wayfinder ticket #13, เอกสารการเงินหลังอนุมัติ)
+  "budgetPlanChangeRequests", "budgetProjects",
   // ตารางลูกของโครงการงบประมาณ — เดิมมีแค่ budgetProjects (ตัวแม่) ตัวลูกทั้ง 4 ไม่เคยอยู่ในนี้เลย
   // (พบตอน audit โมดูลนี้ 2569-09-05) budgetProjectActivities ต้องมาก่อน budgetProjectWeeks เพราะ
   // budget_project_weeks.activity_id อ้างถึง FK นี้ (NOT NULL) — issues/changeRequests ผูกกับ
@@ -111,6 +114,7 @@ const MODELS: Record<Key, { delegate: any; table: string; hasSeq: boolean }> = {
   employees: { delegate: prisma.employee, table: "employees", hasSeq: true },
   appUsers: { delegate: prisma.appUser, table: "app_users", hasSeq: true },
   budgetPlans: { delegate: prisma.budgetPlan, table: "budget_plans", hasSeq: true },
+  budgetPlanChangeRequests: { delegate: prisma.budgetPlanChangeRequest, table: "budget_plan_change_requests", hasSeq: true },
   budgetProjects: { delegate: prisma.budgetProject, table: "budget_projects", hasSeq: true },
   budgetProjectActivities: { delegate: prisma.budgetProjectActivity, table: "budget_project_activities", hasSeq: true },
   budgetProjectWeeks: { delegate: prisma.budgetProjectWeek, table: "budget_project_weeks", hasSeq: true },
@@ -293,7 +297,7 @@ function modelProp(key: Key): string {
     appSettings: "appSetting", ticketFields: "ticketField", rolePermissions: "rolePermission",
     budgetCategories: "budgetCategory", departments: "department", categoryCustomFields: "categoryCustomField",
     categoryFieldDefs: "categoryFieldDef", employees: "employee", appUsers: "appUser",
-    budgetPlans: "budgetPlan", budgetProjects: "budgetProject",
+    budgetPlans: "budgetPlan", budgetPlanChangeRequests: "budgetPlanChangeRequest", budgetProjects: "budgetProject",
     budgetProjectActivities: "budgetProjectActivity", budgetProjectWeeks: "budgetProjectWeek",
     budgetProjectIssues: "budgetProjectIssue", budgetProjectChangeRequests: "budgetProjectChangeRequest",
     budgetProjectAttachments: "budgetProjectAttachment",

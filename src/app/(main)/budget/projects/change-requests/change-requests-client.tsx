@@ -14,11 +14,21 @@ import { useConfirm } from "@/components/ui/use-confirm";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 import { cn, formatDate } from "@/lib/utils";
 import { decideProjectChange } from "@/lib/actions/budget-projects";
+import { decidePlanChange } from "@/lib/actions/budget";
 import type { BudgetDocStatus, ProjectChangeRequestStatus } from "@prisma/client";
 
+/**
+ * รวม 2 แหล่ง (คำขอแก้ไขโครงการ + คำขอแก้ไขแผนงบรายปี) ในหน้าเดียว — คนละ Prisma model/action
+ * แต่ workflow เดียวกันเป๊ะ (wayfinder ticket #13 — แผนงบเพิ่งได้เส้นทางขอแก้ไข มิเรอร์โครงการ)
+ * แยกด้วย `kind` แทนที่จะทำหน้าคู่ขนาน 2 หน้า
+ */
 export type ChangeRequestRow = {
   id: number;
-  projectId: number; projectName: string; projectDocStatus: BudgetDocStatus;
+  kind: "project" | "plan";
+  targetId: number; // projectId หรือ fiscalYearBE แล้วแต่ kind
+  targetLabel: string;
+  targetHref: string;
+  docStatus: BudgetDocStatus;
   reason: string;
   status: ProjectChangeRequestStatus;
   requestedByEmail: string; requestedAt: string;
@@ -30,6 +40,8 @@ const STATUS_META: Record<ProjectChangeRequestStatus, { label: string; badge: st
   approved: { label: "อนุมัติให้แก้", badge: "border-primary/25 bg-primary/10 text-primary" },
   rejected: { label: "ไม่อนุมัติ", badge: "border-destructive/25 bg-destructive/10 text-destructive" },
 };
+
+const KIND_LABEL: Record<ChangeRequestRow["kind"], string> = { project: "โครงการ", plan: "แผนงบ" };
 
 export function ChangeRequestsClient({ rows, canApprove }: { rows: ChangeRequestRow[]; canApprove: boolean }) {
   const router = useRouter();
@@ -54,13 +66,13 @@ export function ChangeRequestsClient({ rows, canApprove }: { rows: ChangeRequest
 
       <Section title="รอพิจารณา" count={pending.length} empty="ไม่มีคำขอค้าง">
         {pending.map((r) => (
-          <RequestRow key={r.id} row={r} canApprove={canApprove} onDecide={(approve) => setDecide({ row: r, approve })} />
+          <RequestRow key={`${r.kind}-${r.id}`} row={r} canApprove={canApprove} onDecide={(approve) => setDecide({ row: r, approve })} />
         ))}
       </Section>
 
       {decided.length > 0 && (
         <Section title="พิจารณาแล้ว" count={decided.length} empty="">
-          {decided.map((r) => <RequestRow key={r.id} row={r} canApprove={false} onDecide={() => {}} />)}
+          {decided.map((r) => <RequestRow key={`${r.kind}-${r.id}`} row={r} canApprove={false} onDecide={() => {}} />)}
         </Section>
       )}
 
@@ -108,11 +120,12 @@ function RequestRow({ row, canApprove, onDecide }: { row: ChangeRequestRow; canA
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <Link href={`/budget/projects/${row.projectId}`} className="truncate text-xs font-semibold text-foreground hover:text-primary hover:underline">
-              {row.projectName}
+            <span className="whitespace-nowrap rounded-md border border-border bg-muted px-1.5 py-0.5 text-2xs font-medium text-muted-foreground">{KIND_LABEL[row.kind]}</span>
+            <Link href={row.targetHref} className="truncate text-xs font-semibold text-foreground hover:text-primary hover:underline">
+              {row.targetLabel}
             </Link>
             <span className={cn("whitespace-nowrap rounded-md border px-1.5 py-0.5 text-2xs font-medium", meta.badge)}>{meta.label}</span>
-            {row.projectDocStatus === "approved" && (
+            {row.docStatus === "approved" && (
               <span className="inline-flex items-center gap-1 text-2xs text-muted-foreground">
                 <Lock className="h-3 w-3" aria-hidden /> แผนยังล็อกอยู่
               </span>
@@ -154,8 +167,10 @@ function DecideDialog({ row, approve, onClose, onSaved }: {
   function submit(e: React.FormEvent) {
     e.preventDefault();
     startSaving(async () => {
-      const res = await decideProjectChange(row.id, approve, note.trim() || null);
-      if (res.ok) { toast.success(approve ? "อนุมัติให้แก้แล้ว — โครงการถูกปลดล็อกกลับไปสถานะตรวจสอบ" : "บันทึกการไม่อนุมัติแล้ว"); onSaved(); }
+      const res = row.kind === "project"
+        ? await decideProjectChange(row.id, approve, note.trim() || null)
+        : await decidePlanChange(row.id, approve, note.trim() || null);
+      if (res.ok) { toast.success(approve ? `อนุมัติให้แก้แล้ว — ${KIND_LABEL[row.kind]}ถูกปลดล็อกกลับไปสถานะตรวจสอบ` : "บันทึกการไม่อนุมัติแล้ว"); onSaved(); }
       else toast.error(res.error ?? "ไม่สำเร็จ");
     });
   }
@@ -164,11 +179,11 @@ function DecideDialog({ row, approve, onClose, onSaved }: {
     <Dialog open onOpenChange={(v) => { if (!saving) guardClose(v, applyClose); }}>
       <DialogContent className="max-w-md">
         <DialogHeader>
-          <DialogTitle>{approve ? "อนุมัติให้แก้ไขโครงการ" : "ไม่อนุมัติคำขอแก้ไข"}</DialogTitle>
+          <DialogTitle>{approve ? `อนุมัติให้แก้ไข${KIND_LABEL[row.kind]}` : "ไม่อนุมัติคำขอแก้ไข"}</DialogTitle>
           <DialogDescription>
             {approve
-              ? `“${row.projectName}” จะถูกปลดล็อกกลับไปสถานะ “ตรวจสอบ” เพื่อให้แก้แผนได้`
-              : `“${row.projectName}” จะยังคงล็อกอยู่ตามเดิม`}
+              ? `"${row.targetLabel}" จะถูกปลดล็อกกลับไปสถานะ "ตรวจสอบ" เพื่อให้แก้ได้`
+              : `"${row.targetLabel}" จะยังคงล็อกอยู่ตามเดิม`}
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="contents">

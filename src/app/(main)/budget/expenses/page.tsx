@@ -16,7 +16,7 @@ export default async function BudgetExpensesPage({ searchParams }: { searchParam
     prisma.budgetCategory.findMany({ orderBy: { sortOrder: "asc" } }),
     prisma.vendor.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }),
     prisma.expense.findMany({
-      where: { fiscalYearBE: year },
+      where: { fiscalYearBE: year, deletedAt: null },
       include: { category: { select: { nameTh: true, color: true } }, vendor: { select: { name: true } }, project: { select: { name: true } } },
       orderBy: [{ date: "desc" }, { id: "desc" }],
     }),

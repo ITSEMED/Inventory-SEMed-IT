@@ -3109,12 +3109,19 @@ model BudgetPlan {
   id              Int             @id @default(autoincrement())
   fiscalYearBE    Int             @unique @map("fiscal_year_be")
   status          BudgetDocStatus @default(draft)
+  /// เพิ่มพร้อมกับ preparedBy/reviewedBy (wayfinder ticket #13) ให้ workflow 4 ขั้นเหมือน
+  /// BudgetProject ทุกประการ — เดิมมีแค่ approvedByEmail/At ตัวเดียว ทั้งที่ UI มี 4 สถานะ
+  preparedByEmail String?         @map("prepared_by_email") @db.VarChar(120)
+  preparedAt      DateTime?       @map("prepared_at")
+  reviewedByEmail String?         @map("reviewed_by_email") @db.VarChar(120)
+  reviewedAt      DateTime?       @map("reviewed_at")
   approvedByEmail String?         @map("approved_by_email") @db.VarChar(120)
   approvedAt      DateTime?       @map("approved_at")
   note            String?
   createdAt       DateTime        @default(now()) @map("created_at")
   updatedAt       DateTime        @updatedAt @map("updated_at")
   lines           BudgetLine[]
+  changeRequests  BudgetPlanChangeRequest[]
 
   @@map("budget_plans")
 }
@@ -3141,6 +3148,9 @@ model BudgetLine {
   m12        Decimal        @default(0) @db.Decimal(12, 2)
   createdAt  DateTime       @default(now()) @map("created_at")
   updatedAt  DateTime       @updatedAt @map("updated_at")
+  /// soft delete — deleteBudgetLine เดิมเป็น prisma.delete จริง (hard) ไม่มีถังขยะ กดลบครั้งเดียว
+  /// ยอด 12 เดือนหายถาวร (พบตอน audit โมดูลงบ 2569-09-07, wayfinder ticket #13)
+  deletedAt  DateTime?      @map("deleted_at")
   plan       BudgetPlan     @relation(fields: [planId], references: [id], onDelete: Cascade)
   category   BudgetCategory @relation(fields: [categoryId], references: [id])
 
@@ -3175,6 +3185,10 @@ model Expense {
   note           String?
   createdAt      DateTime       @default(now()) @map("created_at")
   updatedAt      DateTime       @updatedAt @map("updated_at")
+  /// soft delete — deleteExpense เดิมเป็น prisma.delete จริง (hard) ไม่มีถังขยะ เอกสารการเงินหาย
+  /// ถาวร (พบตอน audit โมดูลงบ 2569-09-07, wayfinder ticket #13) — audit log เดิมเก็บแค่ชื่อรายการ
+  /// ไม่เก็บยอดเงิน กู้คืนแล้วยังตรวจสอบยอดเดิมได้ผ่านถังขยะเท่านั้น
+  deletedAt      DateTime?         @map("deleted_at")
   vendor         Vendor?           @relation(fields: [vendorId], references: [id])
   category       BudgetCategory    @relation(fields: [categoryId], references: [id])
   asset          Asset?            @relation(fields: [assetId], references: [id])
@@ -3346,6 +3360,26 @@ model BudgetProjectChangeRequest {
 
   @@index([projectId, status])
   @@map("budget_project_change_requests")
+}
+
+/// คำขอแก้ไขแผนงบประมาณรายปีที่อนุมัติแล้ว — มิเรอร์ BudgetProjectChangeRequest ทุกประการ
+/// (wayfinder ticket #13 — แต่ก่อนหน้านี้แผนงบไม่มีเส้นทางขอแก้เลย คนมี budget:approve แก้เงียบ ๆ
+/// ได้ตรง ๆ ไม่มี trail ว่าทำไมถึงแก้)
+model BudgetPlanChangeRequest {
+  id               Int                        @id @default(autoincrement())
+  planId           Int                        @map("plan_id")
+  reason           String
+  status           ProjectChangeRequestStatus @default(pending)
+  requestedByEmail String                     @map("requested_by_email") @db.VarChar(120)
+  requestedAt      DateTime                   @default(now()) @map("requested_at")
+  decidedByEmail   String?                    @map("decided_by_email") @db.VarChar(120)
+  decidedAt        DateTime?                  @map("decided_at")
+  decisionNote     String?                    @map("decision_note")
+
+  plan BudgetPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+
+  @@index([planId, status])
+  @@map("budget_plan_change_requests")
 }
 
 // ─── IT Performance Board ────────────────────────────────────────────────────

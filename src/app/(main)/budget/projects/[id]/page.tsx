@@ -31,7 +31,7 @@ export default async function BudgetProjectDetailPage({ params }: { params: Prom
       },
       issues: { orderBy: [{ status: "asc" }, { id: "desc" }] },
       changeRequests: { orderBy: { id: "desc" }, take: 5 },
-      expenses: { select: { id: true, status: true, baseAmount: true, vatAmount: true, whtAmount: true } },
+      expenses: { where: { deletedAt: null }, select: { id: true, status: true, baseAmount: true, vatAmount: true, whtAmount: true } },
       attachments: { orderBy: { createdAt: "desc" } },
     },
   });

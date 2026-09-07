@@ -6,7 +6,9 @@ import { requireCap, requireStaff } from "./_session";
 import { logAudit } from "./audit";
 import { parseDateInput } from "@/lib/utils";
 import { checkExpenseProjectLink } from "@/lib/budget-expense-link";
+import { expenseNet } from "@/lib/budget-expense-totals";
 import { isProjectLocked } from "@/lib/budget-project-flow";
+import { isPlanLocked, canTransitionTo, planStamp } from "@/lib/budget-plan-flow";
 import type { BudgetCapex, BudgetDocStatus, ExpenseDocType, ExpenseStatus, PaymentChannel, BudgetProjectStatus, Prisma } from "@prisma/client";
 
 type ActionResult = { ok: boolean; error?: string };
@@ -69,11 +71,17 @@ export async function upsertBudgetLine(input: {
     await assertPlanEditable(plan);
     const monthData = Object.fromEntries(MONTH_KEYS.map((k) => [k, input.months[k] ?? 0]));
     if (input.id) {
+      // ยอดรวมเดิมก่อนแก้ — เก็บลง audit log เทียบเดิม/ใหม่ (wayfinder ticket #13)
+      const before = await prisma.budgetLine.findUnique({ where: { id: input.id, deletedAt: null }, select: { m01: true, m02: true, m03: true, m04: true, m05: true, m06: true, m07: true, m08: true, m09: true, m10: true, m11: true, m12: true } });
+      if (!before) return { ok: false, error: "ไม่พบรายการ" };
+      const oldTotal = MONTH_KEYS.reduce((s, k) => s + Number(before[k]), 0);
+      const newTotal = MONTH_KEYS.reduce((s, k) => s + (input.months[k] ?? 0), 0);
       await prisma.budgetLine.update({
-        where: { id: input.id },
+        where: { id: input.id, deletedAt: null },
         data: { categoryId: input.categoryId, name: input.name.trim(), capex: input.capex, ...monthData },
       });
-      await logAudit({ entity: "budget_line", entityId: input.id, action: "update", byEmail: op.email, summary: `แก้ไขรายการงบ "${input.name.trim()}" ปีงบ ${input.fiscalYearBE}` });
+      const amountNote = oldTotal !== newTotal ? ` — ยอดรวมทั้งปี ${oldTotal.toLocaleString("th-TH")} → ${newTotal.toLocaleString("th-TH")} บาท` : "";
+      await logAudit({ entity: "budget_line", entityId: input.id, action: "update", byEmail: op.email, summary: `แก้ไขรายการงบ "${input.name.trim()}" ปีงบ ${input.fiscalYearBE}${amountNote}` });
       revalidatePath("/budget", "layout");
       return { ok: true, id: input.id };
     }
@@ -93,14 +101,20 @@ async function getOrCreatePlanInternal(fiscalYearBE: number) {
   return prisma.budgetPlan.upsert({ where: { fiscalYearBE }, update: {}, create: { fiscalYearBE } });
 }
 
+/** soft delete — เข้าถังขยะ กู้คืนได้จาก /settings/trash (wayfinder ticket #13 — เดิม hard delete
+ *  ยอด 12 เดือนหายถาวร ไม่มีทางกู้คืน) ยอดรวมทั้งปีของแถวที่ลบบันทึกไว้ใน audit log ด้วย */
 export async function deleteBudgetLine(id: number): Promise<ActionResult> {
   try {
     const op = await requireCap("budget:write");
-    const line = await prisma.budgetLine.findUnique({ where: { id }, select: { name: true, plan: { select: { status: true, fiscalYearBE: true } } } });
+    const line = await prisma.budgetLine.findUnique({
+      where: { id, deletedAt: null },
+      select: { name: true, plan: { select: { status: true, fiscalYearBE: true } }, m01: true, m02: true, m03: true, m04: true, m05: true, m06: true, m07: true, m08: true, m09: true, m10: true, m11: true, m12: true },
+    });
     if (!line) return { ok: false, error: "ไม่พบรายการ" };
     await assertPlanEditable(line.plan);
-    await prisma.budgetLine.delete({ where: { id } });
-    await logAudit({ entity: "budget_line", entityId: id, action: "delete", byEmail: op.email, summary: `ลบรายการงบ "${line.name}" ปีงบ ${line.plan.fiscalYearBE}` });
+    const total = MONTH_KEYS.reduce((s, k) => s + Number(line[k]), 0);
+    await prisma.budgetLine.update({ where: { id }, data: { deletedAt: new Date() } });
+    await logAudit({ entity: "budget_line", entityId: id, action: "delete", byEmail: op.email, summary: `ลบรายการงบ "${line.name}" ปีงบ ${line.plan.fiscalYearBE} (ยอดรวม ${total.toLocaleString("th-TH")} บาท)` });
     revalidatePath("/budget", "layout");
     return { ok: true };
   } catch (e) { return { ok: false, error: (e as Error).message }; }
@@ -111,18 +125,78 @@ export async function setBudgetPlanStatus(fiscalYearBE: number, status: BudgetDo
   try {
     const op = status === "approved" ? await requireCap("budget:approve") : await requireCap("budget:write");
     const plan = await getOrCreatePlanInternal(fiscalYearBE);
+    // ถอยออกจากสถานะอนุมัติ (ตีกลับ) ก็ต้องมีสิทธิ์อนุมัติ — ไม่งั้น staff ธรรมดาปลดล็อกเอกสารเองได้
+    // (เหมือน setProjectDocStatus ใน budget-projects.ts)
+    if (isPlanLocked(plan.status) && status !== "approved") await requireCap("budget:approve");
+    if (!canTransitionTo(plan.status, status)) {
+      return { ok: false, error: "ข้ามขั้นไม่ได้ — ต้องเดินทีละขั้นตามลำดับเอกสาร" };
+    }
+    // planStamp() ไม่เขียนทับเวลาที่เคยประทับไว้ (แก้บั๊ก S4 — เดิมล้าง approvedByEmail/At เป็น null
+    // ทุกครั้งที่ตีกลับสถานะ ทำให้ประวัติ "ใครอนุมัติ เมื่อไหร่" หายถาวร — wayfinder ticket #13)
     await prisma.budgetPlan.update({
       where: { id: plan.id },
-      data: {
-        status,
-        approvedByEmail: status === "approved" ? op.email : null,
-        approvedAt: status === "approved" ? new Date() : null,
-      },
+      data: { status, ...planStamp(status, plan, new Date(), op.email) },
     });
     await logAudit({ entity: "budget_plan", entityId: plan.id, action: "update", byEmail: op.email, summary: `เปลี่ยนสถานะแผนงบ ${fiscalYearBE} → ${status}` });
     revalidatePath("/budget", "layout");
     return { ok: true };
   } catch (e) { return { ok: false, error: (e as Error).message }; }
+}
+
+// ─── คำขอแก้ไขแผนงบที่อนุมัติแล้ว ────────────────────────────────────────────
+// มิเรอร์ requestProjectChange/decideProjectChange ใน budget-projects.ts ทุกประการ
+// (wayfinder ticket #13 — เดิมแผนงบไม่มีเส้นทางขอแก้เลย คนมี budget:approve แก้เงียบ ๆ ได้ตรง ๆ)
+
+export async function requestPlanChange(fiscalYearBE: number, reason: string): Promise<ActionResult> {
+  try {
+    const op = await requireCap("budget:write");
+    if (!reason?.trim()) return { ok: false, error: "กรุณาระบุเหตุผลที่ต้องแก้ไข" };
+    const plan = await prisma.budgetPlan.findUnique({ where: { fiscalYearBE }, select: { id: true, status: true } });
+    if (!plan) return { ok: false, error: "ไม่พบแผนงบปีนี้" };
+    if (!isPlanLocked(plan.status)) return { ok: false, error: "แผนงบปีนี้ยังไม่ได้อนุมัติ แก้ไขได้โดยตรงอยู่แล้ว" };
+    const pending = await prisma.budgetPlanChangeRequest.findFirst({ where: { planId: plan.id, status: "pending" }, select: { id: true } });
+    if (pending) return { ok: false, error: "มีคำขอแก้ไขที่ยังรอพิจารณาอยู่แล้ว" };
+
+    const row = await prisma.budgetPlanChangeRequest.create({
+      data: { planId: plan.id, reason: reason.trim(), requestedByEmail: op.email ?? "" },
+    });
+    await logAudit({ entity: "budget_plan_change_request", entityId: row.id, action: "create", byEmail: op.email, summary: `ขอแก้ไขแผนงบปีงบ ${fiscalYearBE}` });
+    revalidatePath("/budget", "layout");
+    return { ok: true };
+  } catch (e) { return { ok: false, error: (e as Error).message }; }
+}
+
+/** อนุมัติ/ปฏิเสธคำขอแก้ไขแผนงบ — อนุมัติแล้วปลดล็อกแผนกลับไปสถานะตรวจสอบให้แก้ได้จริง */
+export async function decidePlanChange(id: number, approve: boolean, note?: string | null): Promise<ActionResult> {
+  try {
+    const op = await requireCap("budget:approve");
+    const req = await prisma.budgetPlanChangeRequest.findUnique({
+      where: { id },
+      select: { planId: true, status: true, plan: { select: { fiscalYearBE: true } } },
+    });
+    if (!req) return { ok: false, error: "ไม่พบคำขอ" };
+    if (req.status !== "pending") return { ok: false, error: "คำขอนี้ถูกพิจารณาไปแล้ว" };
+
+    await prisma.$transaction(async (tx) => {
+      await tx.budgetPlanChangeRequest.update({
+        where: { id },
+        data: { status: approve ? "approved" : "rejected", decidedByEmail: op.email, decidedAt: new Date(), decisionNote: note?.trim() || null },
+      });
+      if (approve) await tx.budgetPlan.update({ where: { id: req.planId }, data: { status: "reviewing" } });
+    });
+    await logAudit({ entity: "budget_plan_change_request", entityId: id, action: "update", byEmail: op.email, summary: `${approve ? "อนุมัติ" : "ไม่อนุมัติ"}คำขอแก้ไขแผนงบปีงบ ${req.plan.fiscalYearBE}` });
+    revalidatePath("/budget", "layout");
+    return { ok: true };
+  } catch (e) { return { ok: false, error: (e as Error).message }; }
+}
+
+export async function listPlanChangeRequests(fiscalYearBE?: number) {
+  await requireStaff();
+  return prisma.budgetPlanChangeRequest.findMany({
+    where: fiscalYearBE ? { plan: { fiscalYearBE } } : undefined,
+    orderBy: [{ status: "asc" }, { requestedAt: "desc" }],
+    include: { plan: { select: { id: true, fiscalYearBE: true, status: true } } },
+  });
 }
 
 // ─── Expenses (บันทึกเบิกจ่าย) ───────────────────────────────────────────────
@@ -231,8 +305,14 @@ export async function updateExpense(input: ExpenseInput & { id: number }): Promi
       const err = await checkExpenseProjectLink(input.projectId, input.fiscalYearBE);
       if (err) return { ok: false, error: err };
     }
+    // ยอดเดิมก่อนแก้ — เก็บลง audit log เทียบเดิม/ใหม่ (wayfinder ticket #13: เดิม audit เก็บแค่ชื่อ
+    // รายการ ย้อนดูไม่ได้ว่าใครแก้ตัวเลขจากเท่าไรเป็นเท่าไร)
+    const before = await prisma.expense.findUnique({ where: { id: input.id, deletedAt: null }, select: { baseAmount: true, vatAmount: true, whtAmount: true } });
+    if (!before) return { ok: false, error: "ไม่พบรายการ" };
+    const oldNet = expenseNet(before);
+    const newNet = expenseNet({ baseAmount: input.baseAmount, vatAmount: input.vatAmount ?? 0, whtAmount: input.whtAmount ?? 0 });
     await prisma.expense.update({
-      where: { id: input.id },
+      where: { id: input.id, deletedAt: null },
       data: {
         ...(input.docNo?.trim() ? { docNo: input.docNo.trim() } : {}),
         docType: input.docType,
@@ -253,7 +333,8 @@ export async function updateExpense(input: ExpenseInput & { id: number }): Promi
         note: input.note?.trim() || null,
       },
     });
-    await logAudit({ entity: "expense", entityId: input.id, action: "update", byEmail: op.email, summary: `แก้ไขค่าใช้จ่าย "${input.title.trim()}"` });
+    const amountNote = oldNet !== newNet ? ` — ยอดสุทธิ ${oldNet.toLocaleString("th-TH")} → ${newNet.toLocaleString("th-TH")} บาท` : "";
+    await logAudit({ entity: "expense", entityId: input.id, action: "update", byEmail: op.email, summary: `แก้ไขค่าใช้จ่าย "${input.title.trim()}"${amountNote}` });
     revalidatePath("/budget", "layout");
     return { ok: true };
   } catch (e) {
@@ -262,12 +343,15 @@ export async function updateExpense(input: ExpenseInput & { id: number }): Promi
   }
 }
 
+/** soft delete — เข้าถังขยะ กู้คืนได้จาก /settings/trash (wayfinder ticket #13 — เดิม hard delete
+ *  เอกสารการเงินหายถาวร) ยอดสุทธิของใบที่ลบบันทึกไว้ใน audit log ด้วย */
 export async function deleteExpense(id: number): Promise<ActionResult> {
   try {
     const op = await requireCap("budget:write");
-    const existing = await prisma.expense.findUnique({ where: { id }, select: { title: true } });
-    await prisma.expense.delete({ where: { id } });
-    await logAudit({ entity: "expense", entityId: id, action: "delete", byEmail: op.email, summary: `ลบค่าใช้จ่าย "${existing?.title ?? id}"` });
+    const existing = await prisma.expense.findUnique({ where: { id, deletedAt: null }, select: { title: true, baseAmount: true, vatAmount: true, whtAmount: true } });
+    if (!existing) return { ok: false, error: "ไม่พบรายการ" };
+    await prisma.expense.update({ where: { id }, data: { deletedAt: new Date() } });
+    await logAudit({ entity: "expense", entityId: id, action: "delete", byEmail: op.email, summary: `ลบค่าใช้จ่าย "${existing.title}" (${expenseNet(existing).toLocaleString("th-TH")} บาท)` });
     revalidatePath("/budget", "layout");
     return { ok: true };
   } catch (e) { return { ok: false, error: (e as Error).message }; }

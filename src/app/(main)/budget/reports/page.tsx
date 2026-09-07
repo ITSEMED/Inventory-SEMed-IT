@@ -21,8 +21,8 @@ export default async function BudgetReportsPage({ searchParams }: { searchParams
 
   const [sum, plan, expenses] = await Promise.all([
     getBudgetSummary(year),
-    prisma.budgetPlan.findUnique({ where: { fiscalYearBE: year }, include: { lines: { include: { category: true }, orderBy: [{ category: { sortOrder: "asc" } }, { sortOrder: "asc" }] } } }),
-    prisma.expense.findMany({ where: { fiscalYearBE: year }, include: { category: { select: { nameTh: true } }, vendor: { select: { name: true } } }, orderBy: [{ date: "asc" }] }),
+    prisma.budgetPlan.findUnique({ where: { fiscalYearBE: year }, include: { lines: { where: { deletedAt: null }, include: { category: true }, orderBy: [{ category: { sortOrder: "asc" } }, { sortOrder: "asc" }] } } }),
+    prisma.expense.findMany({ where: { fiscalYearBE: year, deletedAt: null }, include: { category: { select: { nameTh: true } }, vendor: { select: { name: true } } }, orderBy: [{ date: "asc" }] }),
   ]);
 
   const grand = { plan: sum.totals.plan, committed: sum.totals.committed, paid: sum.totals.paid, obligated: sum.totals.obligated };

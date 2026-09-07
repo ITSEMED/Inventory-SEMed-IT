@@ -386,17 +386,21 @@ export async function decideProjectChange(id: number, approve: boolean, note?: s
     const op = await requireCap("budget:approve");
     const req = await prisma.budgetProjectChangeRequest.findUnique({
       where: { id },
-      select: { projectId: true, status: true, project: { select: { name: true } } },
+      select: { projectId: true, status: true, project: { select: { name: true, deletedAt: true } } },
     });
     if (!req) return { ok: false, error: "ไม่พบคำขอ" };
     if (req.status !== "pending") return { ok: false, error: "คำขอนี้ถูกพิจารณาไปแล้ว" };
+    // โครงการถูกลบเข้าถังขยะไปแล้วระหว่างที่คำขอค้างอยู่ — ห้ามปลดล็อกโครงการที่ไม่มีอยู่แล้ว
+    // (พบตอน audit โมดูลงบ 2569-09-07, wayfinder ticket #13 — setProjectDocStatus/closeProject
+    // เช็คจุดนี้อยู่แล้ว แต่ decideProjectChange ตกหล่น)
+    if (approve && req.project.deletedAt) return { ok: false, error: "โครงการนี้ถูกลบไปแล้ว" };
 
     await prisma.$transaction(async (tx) => {
       await tx.budgetProjectChangeRequest.update({
         where: { id },
         data: { status: approve ? "approved" : "rejected", decidedByEmail: op.email, decidedAt: new Date(), decisionNote: note?.trim() || null },
       });
-      if (approve) await tx.budgetProject.update({ where: { id: req.projectId }, data: { docStatus: "reviewing" } });
+      if (approve) await tx.budgetProject.update({ where: { id: req.projectId, deletedAt: null }, data: { docStatus: "reviewing" } });
     });
     await logAudit({ entity: "budget_project_change_request", entityId: id, action: "update", byEmail: op.email, summary: `${approve ? "อนุมัติ" : "ไม่อนุมัติ"}คำขอแก้ไขโครงการ "${req.project.name}"` });
     revalidatePath("/budget", "layout");
@@ -481,7 +485,7 @@ export async function importProjectActivities(fiscalYearBE: number, rows: RawRow
 export async function setExpenseProject(expenseId: number, projectId: number | null): Promise<ActionResult> {
   try {
     const op = await requireCap("budget:write");
-    const expense = await prisma.expense.findUnique({ where: { id: expenseId }, select: { title: true, fiscalYearBE: true } });
+    const expense = await prisma.expense.findUnique({ where: { id: expenseId, deletedAt: null }, select: { title: true, fiscalYearBE: true } });
     if (!expense) return { ok: false, error: "ไม่พบรายการค่าใช้จ่าย" };
     if (projectId != null) {
       const err = await checkExpenseProjectLink(projectId, expense.fiscalYearBE);

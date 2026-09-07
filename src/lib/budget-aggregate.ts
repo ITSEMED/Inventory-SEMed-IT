@@ -24,8 +24,8 @@ export async function getBudgetSummary(year: number): Promise<BudgetSummary> {
   await requireStaff();
   const [cats, plan, expenses] = await Promise.all([
     prisma.budgetCategory.findMany({ orderBy: { sortOrder: "asc" } }),
-    prisma.budgetPlan.findUnique({ where: { fiscalYearBE: year }, include: { lines: true } }),
-    prisma.expense.findMany({ where: { fiscalYearBE: year }, select: { categoryId: true, date: true, baseAmount: true, vatAmount: true, whtAmount: true, status: true } }),
+    prisma.budgetPlan.findUnique({ where: { fiscalYearBE: year }, include: { lines: { where: { deletedAt: null } } } }),
+    prisma.expense.findMany({ where: { fiscalYearBE: year, deletedAt: null }, select: { categoryId: true, date: true, baseAmount: true, vatAmount: true, whtAmount: true, status: true } }),
   ]);
 
   const planByMonth = new Array(12).fill(0);
@@ -64,7 +64,7 @@ export async function getBudgetSummary(year: number): Promise<BudgetSummary> {
 export async function getYearlyPlanTotals(year: number, back = 4): Promise<{ year: number; plan: number }[]> {
   await requireStaff();
   const years = Array.from({ length: back }, (_, i) => year - (back - 1) + i);
-  const plans = await prisma.budgetPlan.findMany({ where: { fiscalYearBE: { in: years } }, include: { lines: true } });
+  const plans = await prisma.budgetPlan.findMany({ where: { fiscalYearBE: { in: years } }, include: { lines: { where: { deletedAt: null } } } });
   const byYear = new Map(plans.map((p) => [p.fiscalYearBE, p.lines.reduce((s, l) => s + MK.reduce((a, k) => a + Number(l[k]), 0), 0)]));
   return years.map((y) => ({ year: y, plan: byYear.get(y) ?? 0 }));
 }

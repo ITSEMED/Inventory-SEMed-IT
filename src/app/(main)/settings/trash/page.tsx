@@ -24,7 +24,7 @@ export default async function TrashPage() {
   // ที่ TrashView โชว์จริงอยู่ดี (2569-08-28) รวมทุกหมวดให้ครบจริงๆ ตรงกับผลรวมใน TrashView
   const total = data.employees.length + data.departments.length + data.software.length + data.requests.length
     + data.procurements.length + data.assets.length + data.accessRequests.length + data.designRequests.length
-    + data.budgetProjects.length;
+    + data.budgetProjects.length + data.expenses.length + data.budgetLines.length;
 
   return (
     <div className="flex flex-col">

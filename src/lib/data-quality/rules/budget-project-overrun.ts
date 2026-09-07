@@ -26,7 +26,7 @@ const rule: Rule = {
         id: true,
         name: true,
         budget: true,
-        expenses: { select: { baseAmount: true, vatAmount: true, whtAmount: true } },
+        expenses: { where: { deletedAt: null }, select: { baseAmount: true, vatAmount: true, whtAmount: true } },
       },
       orderBy: { id: "asc" },
     });
