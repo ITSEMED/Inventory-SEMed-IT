@@ -30,6 +30,23 @@ export function beToCe(yearBE: number): number {
   return yearBE - 543;
 }
 
+/**
+ * ปีปัจจุบัน (พ.ศ.) ตามปีปฏิทิน — สำหรับโมดูลงบประมาณ IT เท่านั้น (wayfinder ticket #15)
+ *
+ * ⚠️ ห้ามสับสนกับ `currentFiscalYearBE()` ใน `src/lib/utils.ts` — ตัวนั้นคือปีงบราชการไทยจริง
+ * (ขึ้นปีใหม่ 1 ต.ค.) ซึ่งถูกใช้จริงตามเจตนาในโมดูลอื่น (lifecycle/PM/employee-turnover/alerts)
+ * แต่โมดูลงบประมาณ (BudgetLine.m01-m12, BudgetProjectWeek.slot) ยึดปีปฏิทิน ม.ค.–ธ.ค. มาตลอด
+ * (ยืนยันแล้วว่าไม่ใช่ข้อบังคับกฎหมาย — ปีงบ ต.ค.–ก.ย. บังคับเฉพาะหน่วยงานรัฐเท่านั้น ตาม
+ * พ.ร.บ.วิธีการงบประมาณ 2561 มาตรา 4 — ดู docs/research/budget-accounting-principles.md)
+ *
+ * ก่อนหน้านี้หน้า /budget/** เผลอใช้ `currentFiscalYearBE()` เป็นค่าเริ่มต้นเมื่อไม่ใส่ ?y= ทำให้
+ * ตั้งแต่ 1 ต.ค. ถึง 31 ธ.ค. ทุกปี เปิดหน้าเจอปีที่ตารางสัปดาห์ยังไม่เริ่มเลยสักช่อง (บั๊กพลิกล่วงหน้า
+ * 3 เดือน) — ฟังก์ชันนี้แก้บั๊กนั้นโดยคืนปีปฏิทินตรง ๆ ไม่มีจุดพลิกกลางปี
+ */
+export function currentBudgetYearBE(now: Date = new Date()): number {
+  return now.getFullYear() + 543;
+}
+
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})/;
 
 type Ymd = { year: number; month: number; day: number };

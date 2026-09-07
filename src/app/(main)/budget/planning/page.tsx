@@ -2,9 +2,9 @@ export const dynamic = "force-dynamic";
 
 import { prisma } from "@/lib/prisma";
 import { requireStaff } from "@/lib/actions/_session";
+import { currentBudgetYearBE } from "@/lib/utils/project-weeks";
 import { PageShell } from "@/components/layout/page-shell";
 import { BudgetSubnav } from "@/components/budget/budget-subnav";
-import { currentFiscalYearBE } from "@/lib/utils";
 import { PlanningClient } from "./planning-client";
 
 const MK = ["m01","m02","m03","m04","m05","m06","m07","m08","m09","m10","m11","m12"] as const;
@@ -12,7 +12,7 @@ const MK = ["m01","m02","m03","m04","m05","m06","m07","m08","m09","m10","m11","m
 export default async function BudgetPlanningPage({ searchParams }: { searchParams: Promise<{ y?: string }> }) {
   await requireStaff();
   const { y } = await searchParams;
-  const year = Number(y) || currentFiscalYearBE();
+  const year = Number(y) || currentBudgetYearBE();
 
   const [categories, plan] = await Promise.all([
     prisma.budgetCategory.findMany({ orderBy: { sortOrder: "asc" } }),

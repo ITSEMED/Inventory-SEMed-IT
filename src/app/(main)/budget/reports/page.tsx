@@ -2,10 +2,11 @@ export const dynamic = "force-dynamic";
 
 import { prisma } from "@/lib/prisma";
 import { requireStaff } from "@/lib/actions/_session";
+import { currentBudgetYearBE } from "@/lib/utils/project-weeks";
 import { PageShell } from "@/components/layout/page-shell";
 import { BudgetSubnav } from "@/components/budget/budget-subnav";
 import { Card } from "@/components/ui/card";
-import { currentFiscalYearBE, formatCurrency, formatDate } from "@/lib/utils";
+import { formatCurrency, formatDate } from "@/lib/utils";
 import { getBudgetSummary } from "@/lib/budget-aggregate";
 import { BudgetExport } from "@/components/budget/budget-export";
 
@@ -16,7 +17,7 @@ const net = (e: { baseAmount: number; vatAmount: number; whtAmount: number }) =>
 export default async function BudgetReportsPage({ searchParams }: { searchParams: Promise<{ y?: string }> }) {
   await requireStaff();
   const { y } = await searchParams;
-  const year = Number(y) || currentFiscalYearBE();
+  const year = Number(y) || currentBudgetYearBE();
 
   const [sum, plan, expenses] = await Promise.all([
     getBudgetSummary(year),

@@ -2,15 +2,15 @@ export const dynamic = "force-dynamic";
 
 import { prisma } from "@/lib/prisma";
 import { requireStaff } from "@/lib/actions/_session";
+import { currentBudgetYearBE } from "@/lib/utils/project-weeks";
 import { PageShell } from "@/components/layout/page-shell";
 import { BudgetSubnav } from "@/components/budget/budget-subnav";
-import { currentFiscalYearBE } from "@/lib/utils";
 import { ExpensesClient } from "./expenses-client";
 
 export default async function BudgetExpensesPage({ searchParams }: { searchParams: Promise<{ y?: string }> }) {
   await requireStaff();
   const { y } = await searchParams;
-  const year = Number(y) || currentFiscalYearBE();
+  const year = Number(y) || currentBudgetYearBE();
 
   const [categories, vendors, expenses, projects] = await Promise.all([
     prisma.budgetCategory.findMany({ orderBy: { sortOrder: "asc" } }),

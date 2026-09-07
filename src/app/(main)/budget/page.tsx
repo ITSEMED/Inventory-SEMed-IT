@@ -7,10 +7,10 @@ import { PageShell } from "@/components/layout/page-shell";
 import { BudgetSubnav } from "@/components/budget/budget-subnav";
 import { Card } from "@/components/ui/card";
 import { Wallet, CircleCheck, TrendingUp, Clock, AlertTriangle, GanttChartSquare, ArrowRight } from "lucide-react";
-import { currentFiscalYearBE, formatCurrency } from "@/lib/utils";
+import { formatCurrency } from "@/lib/utils";
 import { getBudgetSummary } from "@/lib/budget-aggregate";
 import { CumulativeLine, CategoryDonut, ProjectPlanActualBars, ProjectStatusDonut } from "@/components/budget/budget-charts-lazy";
-import { beToCe } from "@/lib/utils/project-weeks";
+import { beToCe, currentBudgetYearBE } from "@/lib/utils/project-weeks";
 import { projectProgress, portfolioProgress, varianceLabel } from "@/lib/budget-project-progress";
 import type { BudgetProjectStatus } from "@prisma/client";
 
@@ -57,7 +57,7 @@ function StatTile({ label, value, sub, icon: Icon, tone, negative }: { label: st
 export default async function BudgetDashboardPage({ searchParams }: { searchParams: Promise<{ y?: string }> }) {
   await requireStaff();
   const { y } = await searchParams;
-  const year = Number(y) || currentFiscalYearBE();
+  const year = Number(y) || currentBudgetYearBE();
   const [sum, projects] = await Promise.all([
     getBudgetSummary(year),
     prisma.budgetProject.findMany({
