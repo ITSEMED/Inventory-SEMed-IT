@@ -334,11 +334,18 @@ export function KpiEntryTable({
                       {meta.label}
                     </span>
                     {row.reason && <p className="mt-0.5 text-2xs text-muted-foreground">{row.reason}</p>}
-                    {row.extras?.map((x) => (
-                      <p key={x.key} className="mt-0.5 text-2xs text-muted-foreground" title={x.hint}>
-                        {x.label} {x.value}
+                    {/* หลายตัว (M2/M3/P1/G1) เคยขึ้นทีละบรรทัด — G1 มีถึง 4 ตัวพร้อมกันทำให้แถวสูงเกินจำเป็น
+                        รวมเป็นบรรทัดเดียวคั่นด้วย "·" แทน ยังคง title ต่อรายการไว้ให้ hover ดูรายละเอียดได้ */}
+                    {row.extras && row.extras.length > 0 && (
+                      <p className="mt-0.5 text-2xs text-muted-foreground">
+                        {row.extras.map((x, i) => (
+                          <span key={x.key} title={x.hint}>
+                            {i > 0 && " · "}
+                            {x.label} {x.value}
+                          </span>
+                        ))}
                       </p>
-                    ))}
+                    )}
                     {/* เดิมโผล่เฉพาะงวดที่ "ไม่ถึงเป้า" เพราะมีแค่รายการที่ตกให้ดู — ตอนนี้มีรายการ
                         ทุกใบ (ผ่าน/ตก/ตัดออก) จึงโผล่ได้ทุกงวดที่มีข้อมูลจริง ไม่ผูกกับ status อีก */}
                     {recordColumns && row.effective && (row.recordCount ?? 0) > 0 && (

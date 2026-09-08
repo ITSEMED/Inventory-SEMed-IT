@@ -359,3 +359,72 @@ export function buildKpiRecordsSpec(input: KpiRecordsSpecInput): ReportSpec {
     page: { orientation: "landscape" },
   };
 }
+
+/**
+ * รายงานสรุปราย KPI (PDF) — "เอกสารประกอบภายใน" คู่ขนานกับปุ่ม "พิมพ์ PDF (ทับแม่แบบ)" ของ
+ * FM-MR-16-1 ที่มีอยู่แล้ว (kpi-form-render.ts) แต่คนละเป้าหมาย:
+ *
+ *   - แม่แบบ FM-MR-16-1 = เอกสาร ISO ตัวจริงที่ยื่น QMR พิมพ์ทับกระดาษต้นฉบับ ช่องตายตัวตามที่กระดาษ
+ *     เจาะไว้ (2 ช่องข้อมูล + ค่า KPI + สาเหตุ/แก้ไข + ลงชื่อ)
+ *   - รายงานนี้ = ไว้ดูประกอบ/เทียบ ไม่ใช่เอกสารที่ยื่น — จึงใส่ข้อมูลที่แม่แบบใส่ไม่ได้ (ตัวเลข
+ *     ประกอบทั้งหมดที่ compute.ts คำนวณให้ เช่น extras ของ G1: ยังไม่ยืนยันวันส่ง/หยุดนาฬิกา/เลื่อนวันส่ง)
+ *     **ไม่มีบล็อกลงชื่อ** และมีข้อความกำกับใน filterSummary ว่าไม่ใช่ FM-MR-16-1 กันผู้ตรวจ ISO
+ *     หยิบผิดใบ (ตกลงกับผู้ใช้ 2569-09-08 ผ่าน /grill-with-docs)
+ *
+ * ฟังก์ชันบริสุทธิ์เหมือน builder อื่นในไฟล์นี้ — ไม่ import จาก src/lib/kpi/ เลย ผู้เรียก
+ * (getKpiSummarySpec ใน actions/kpi-summary.ts) ต้อง format ทุกอย่างเป็นสตริง/ตัวเลขสำเร็จรูปมาให้
+ */
+export type KpiSummarySpecInput = {
+  year: number;
+  metricName: string;
+  cadenceLabel: string;
+  targetText?: string;
+  detailRows: { label: string; value: string }[];
+  yearSummaryValue: string;
+  yearSummaryTone?: Tone;
+  counts: { pass: number; fail: number; empty: number };
+  trend: { label: string; value: number }[];
+  /** ตารางผลรายงวด — คอลัมน์ = งวด/ช่องสูตร.../ค่า KPI/สถานะ/ข้อมูลประกอบ (extras รวมเป็นข้อความเดียว) */
+  periodTable: TableBlock;
+  /** เฉพาะงวดที่ไม่ถึงเป้า — ไม่มี section นี้เลยถ้าไม่มีงวดไหนตก */
+  reasonTable?: TableBlock;
+  /** ภาคผนวก — 1 ตารางต่องวด จาก records (ส่งมาเมื่อเปิดสวิตช์ "แนบรายการทั้งปี" เท่านั้น) */
+  appendixTables?: TableBlock[];
+  generatedAt?: string;
+  preparedBy?: PreparedBy;
+};
+
+export function buildKpiSummarySpec(input: KpiSummarySpecInput): ReportSpec {
+  const { pass, fail, empty } = input.counts;
+  const tables: TableBlock[] = [
+    { heading: "รายละเอียดตัวชี้วัด", columns: ["หัวข้อ", "ค่า"], rows: input.detailRows.map((r) => [r.label, r.value]), colFlex: [1, 2.5] },
+    input.periodTable,
+  ];
+  if (input.reasonTable) tables.push(input.reasonTable);
+  if (input.appendixTables?.length) tables.push(...input.appendixTables);
+
+  return {
+    title: `รายงานสรุปตัวชี้วัด — ${input.metricName}`,
+    org: ORG,
+    generatedAt: input.generatedAt,
+    docSlug: "kpi-summary",
+    preparedBy: input.preparedBy,
+    filterSummary:
+      `ปี ${input.year + 543} · ${input.cadenceLabel}${input.targetText ? ` · เป้า ${input.targetText}` : ""}` +
+      ` — เอกสารประกอบภายในสำหรับดูประกอบ/เทียบ ไม่ใช่แบบฟอร์ม FM-MR-16-1 ที่ใช้ยื่น QMR`,
+    logo: true,
+    kpis: [
+      { label: "ค่ารวมทั้งปี", value: input.yearSummaryValue, tone: input.yearSummaryTone, delta: input.targetText ? `เป้า ${input.targetText}` : undefined },
+      { label: "ผ่านเกณฑ์", value: num(pass), tone: "ok" },
+      { label: "ไม่ผ่านเกณฑ์", value: num(fail), tone: fail > 0 ? "critical" : "ok" },
+      { label: "ยังไม่กรอก", value: num(empty), tone: empty > 0 ? "warn" : "ok" },
+    ],
+    charts: input.trend.length > 0
+      ? [{ type: "column", heading: `ค่า KPI รายเดือน — ${input.metricName}`, items: input.trend.map((t) => ({ name: t.label, count: Math.round(t.value) })) }]
+      : [],
+    tables,
+    appendix: Boolean(input.appendixTables?.length),
+    appendixOrientation: "landscape",
+    page: { orientation: "landscape" },
+  };
+}

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildHealthSpec, buildLifecycleSpec, buildComplianceSpec, buildAcquisitionsSpec } from "./report-specs";
+import { buildHealthSpec, buildLifecycleSpec, buildComplianceSpec, buildAcquisitionsSpec, buildKpiSummarySpec } from "./report-specs";
 
 // buildComplianceSpec ยังไม่อ่าน wipeEvidence เลย (section นี้ยังไม่ทำ PDF export — ดู CONTEXT.md
 // "Wipe Evidence") แต่ type ต้องการฟิลด์นี้ครบ ใส่ก้อนว่างไปกันพังตรงนี้
@@ -94,4 +94,42 @@ test("acquisitions spec: KPIs + table reflects passed rows", () => {
   assert.equal(spec.kpis?.length, 2);
   assert.deepEqual(spec.table?.columns, ["Asset ID", "ชื่อ/รุ่น", "หมวด", "วิธีได้มา", "วันที่รับเข้า", "ราคา"]);
   assert.equal(spec.table?.rows[0][0], "A1");
+});
+
+
+test("kpi summary spec: มีข้อความกำกับไม่ใช่ FM-MR-16-1 + ไม่มีตารางสาเหตุเมื่อไม่มีงวดตก", () => {
+  const spec = buildKpiSummarySpec({
+    year: 2026,
+    metricName: "ส่งงานตรงกำหนดที่ยืนยันไว้",
+    cadenceLabel: "ทุกเดือน",
+    targetText: "ไม่น้อยกว่า 90%",
+    detailRows: [{ label: "วัตถุประสงค์", value: "ทดสอบ" }],
+    yearSummaryValue: "95.0%",
+    yearSummaryTone: "ok",
+    counts: { pass: 4, fail: 0, empty: 8 },
+    trend: [{ label: "ก.ย.", value: 95 }],
+    periodTable: { heading: "ผลรายงวด", columns: ["งวด", "ค่า KPI"], rows: [["ก.ย. 2569", "95.0%"]] },
+  });
+  assert.match(spec.filterSummary ?? "", /ไม่ใช่แบบฟอร์ม FM-MR-16-1/);
+  assert.equal(spec.appendix, false);
+  // ไม่มีบล็อกลงชื่อ — spec ไม่มีฟิลด์ signatures เลย (ต่างจาก FormSpec)
+  assert.ok(!("signatures" in spec));
+  assert.equal(spec.tables?.length, 2); // รายละเอียดตัวชี้วัด + ผลรายงวด เท่านั้น (ไม่มี reasonTable/ภาคผนวก)
+});
+
+test("kpi summary spec: มีตารางสาเหตุเมื่อส่งมา + ภาคผนวกเมื่อส่ง appendixTables มา", () => {
+  const spec = buildKpiSummarySpec({
+    year: 2026,
+    metricName: "แก้ปัญหาเสร็จภายใน SLA",
+    cadenceLabel: "ทุกเดือน",
+    detailRows: [],
+    yearSummaryValue: "60.0%",
+    counts: { pass: 1, fail: 1, empty: 0 },
+    trend: [],
+    periodTable: { heading: "ผลรายงวด", columns: ["งวด"], rows: [] },
+    reasonTable: { heading: "สาเหตุและการแก้ไข (เฉพาะงวดที่ไม่ถึงเป้า)", columns: ["งวด", "สาเหตุ"], rows: [["ก.ย. 2569", "ทดสอบ"]] },
+    appendixTables: [{ heading: "ก.ย. 2569", columns: ["รายการ"], rows: [["RQ-1"]] }],
+  });
+  assert.equal(spec.tables?.length, 4); // รายละเอียด + ผลรายงวด + สาเหตุ + ภาคผนวก 1 ตาราง
+  assert.equal(spec.appendix, true);
 });

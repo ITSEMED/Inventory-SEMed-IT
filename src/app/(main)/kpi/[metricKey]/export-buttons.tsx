@@ -1,11 +1,13 @@
 "use client";
 
 import * as React from "react";
-import { Download, FileSpreadsheet } from "lucide-react";
+import { toast } from "sonner";
+import { Download, FileSpreadsheet, FileText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { downloadXlsxAoaStyled } from "@/lib/export/xlsx-styled";
 import { downloadCsv } from "@/lib/export/csv";
 import { getKpiExportData } from "@/lib/actions/kpi-export";
+import { getKpiSummarySpec } from "@/lib/actions/kpi-summary";
 import { buildKpiSheet } from "@/lib/kpi/export-sheet";
 
 /**
@@ -20,8 +22,10 @@ import { buildKpiSheet } from "@/lib/kpi/export-sheet";
  * ถ้าฝังมากับ HTML ทุกครั้งที่เปิดหน้าจะหนักโดยที่คนส่วนใหญ่ไม่ได้กดส่งออก
  */
 export function KpiExportButtons({ metricKey, year }: { metricKey: string; year: number }) {
-  const [busy, setBusy] = React.useState<"" | "one" | "all" | "csv">("");
+  const [busy, setBusy] = React.useState<"" | "one" | "all" | "csv" | "summary">("");
   const [error, setError] = React.useState("");
+  // สวิตช์ "แนบรายการทั้งปี" ของปุ่ม "รายงานสรุป (PDF)" — ค่าเริ่มต้นเปิด (ตกลงกับผู้ใช้ 2569-09-08)
+  const [withAppendix, setWithAppendix] = React.useState(true);
 
   async function run(kind: "one" | "all" | "csv") {
     setBusy(kind);
@@ -75,6 +79,25 @@ export function KpiExportButtons({ metricKey, year }: { metricKey: string; year:
     }
   }
 
+  /** ปุ่ม "รายงานสรุป (PDF)" — เอกสารประกอบภายใน แยกจากปุ่ม "พิมพ์ PDF (ทับแม่แบบ)" ของ FM-MR-16-1
+   *  ทั้งหมด (2569-09-08) ดูเหตุผลเต็มที่ buildKpiSummarySpec ใน report-specs.ts ใช้ได้กับทุก KPI
+   *  รวมตัวที่กรอกมือ (ไม่มี autoSourceKey — แค่ไม่มีตารางสาเหตุ/ภาคผนวก) */
+  async function runSummaryPdf() {
+    setBusy("summary");
+    setError("");
+    try {
+      const res = await getKpiSummarySpec({ year, metricKey, withAppendix });
+      if (!res.success || !res.spec) throw new Error(res.error ?? "สร้างรายงานไม่สำเร็จ");
+      const { downloadReportPdf } = await import("@/lib/export/report-document");
+      await downloadReportPdf(res.spec, `${res.filename ?? "kpi-summary"}.pdf`);
+    } catch (e) {
+      console.error("kpi summary pdf failed", e);
+      toast.error("สร้างรายงานไม่สำเร็จ: " + (e instanceof Error ? e.message : String(e)));
+    } finally {
+      setBusy("");
+    }
+  }
+
   return (
     <div className="flex flex-wrap items-center gap-2">
       <Button type="button" size="sm" variant="outline" disabled={busy !== ""} onClick={() => run("one")}>
@@ -87,6 +110,20 @@ export function KpiExportButtons({ metricKey, year }: { metricKey: string; year:
       </Button>
       <Button type="button" size="sm" variant="ghost" disabled={busy !== ""} onClick={() => run("csv")}>
         {busy === "csv" ? "กำลังสร้าง…" : "CSV"}
+      </Button>
+      <span className="mx-1 h-4 w-px shrink-0 bg-border" aria-hidden />
+      <label className="flex shrink-0 items-center gap-1.5 whitespace-nowrap text-2xs text-muted-foreground">
+        <input
+          type="checkbox"
+          className="h-3.5 w-3.5 accent-[hsl(var(--primary))]"
+          checked={withAppendix}
+          onChange={(e) => setWithAppendix(e.target.checked)}
+        />
+        แนบรายการทั้งปี
+      </label>
+      <Button type="button" size="sm" variant="outline" disabled={busy !== ""} onClick={runSummaryPdf}>
+        <FileText className="mr-1.5 h-3.5 w-3.5" aria-hidden />
+        {busy === "summary" ? "กำลังสร้าง…" : "รายงานสรุป (PDF)"}
       </Button>
       {error && <span className="text-xs text-destructive">{error}</span>}
     </div>

@@ -678,6 +678,13 @@ function computeRequestAckSla(input: AutoInput): AutoResult {
  *   4. ยังไม่ส่ง และยังไม่เลยเส้นตาย         → ตัดออกทั้งคู่ (extras "รอผล")
  * เส้นตาย = เวลาเลิกงานของวัน committedDueDate บวกเวลาที่หยุดนาฬิการะหว่างทาง (เพดานต่อครั้ง — ดู
  * design/pause.ts) — ต่างจาก M2/P1 ตรงที่ใช้ "วันที่" ไม่ใช่ "ชั่วโมงนับจาก createdAt"
+ *
+ * `inputs` เหลือแค่ 2 ช่อง (ontime/due_total) ที่เข้าสูตรจริง — `unconfirmed`/`paused_hours`/
+ * `date_negotiated` ไม่ใช่ KpiMetricInput อีกต่อไป (แก้ 2569-09-08: เดิม 5 ช่องทำให้ตารางกว้างกว่า
+ * KPI ตัวอื่นเกือบเท่าตัว และช่องบนกระดาษ FM-MR-16-1 แคบเกินอ่านออก) ย้ายไปเป็น `extras` แทน รวมกับ
+ * "รอผล" — ทั้ง 4 ตัวนี้ยังต้องส่งครบเสมอเมื่อมีข้อมูล (0 จริงต้องอ่านออกว่า 0 ไม่ใช่ไม่มีข้อมูล)
+ * `countsToward` ของ records ยังคงคีย์ "unconfirmed"/"date_negotiated" ไว้เหมือนเดิม (ใช้แค่ใน CSV
+ * ของหน้า records ที่ join คีย์ดิบ ไม่ได้ map กับ metric.inputs — ไม่กระทบจากการย้ายนี้)
  */
 function computeDesignOntime(input: AutoInput): AutoResult {
   const rows = input.designRequests ?? [];
@@ -690,7 +697,7 @@ function computeDesignOntime(input: AutoInput): AutoResult {
   );
 
   if (dueRows.length === 0 && unconfirmedRows.length === 0) {
-    return { inputs: { ontime: null, due_total: null, unconfirmed: null, paused_hours: null, date_negotiated: null } };
+    return { inputs: { ontime: null, due_total: null } };
   }
 
   let ontime = 0;
@@ -764,17 +771,17 @@ function computeDesignOntime(input: AutoInput): AutoResult {
 
   const total = ontime + late;
   const recordCount = dueRows.filter((r) => r.id != null).length + unconfirmedRows.filter((r) => r.id != null).length;
+  // 4 ตัวเลขประกอบ — ไม่เข้าสูตร ไม่พิมพ์ลงกระดาษ ISO แสดงเป็น extras ในหน้าเว็บ/รายงานสรุปแทน
+  // (ย้ายออกจาก inputs เมื่อ 2569-09-08 — ดูคอมเมนต์หัวฟังก์ชัน) ส่งครบทุกตัวเสมอ รวม 0 จริง
+  const extras: KpiPeriodResult["extras"] = [
+    { key: "unconfirmed", label: "ยังไม่ยืนยันวันส่ง", value: unconfirmedRows.length },
+    { key: "paused_hours", label: "หยุดนาฬิกา", value: Math.round((pausedMinutesInPeriod / 60) * 100) / 100, hint: "ชั่วโมงที่หยุดนาฬิกาในงวดนี้" },
+    { key: "date_negotiated", label: "เลื่อนวันส่ง", value: dateNegotiated, hint: "งานที่ต้องเลื่อนวันส่งจากที่ผู้ขอต้องการเบื้องต้น" },
+  ];
+  if (waiting) extras.push({ key: "waiting", label: "รอผล", value: waiting, hint: "ยังไม่ส่งงานและยังไม่เลยกำหนด — ไม่นับทั้งตัวเศษและตัวหาร" });
   return {
-    inputs: {
-      ontime,
-      due_total: total,
-      unconfirmed: unconfirmedRows.length,
-      paused_hours: Math.round((pausedMinutesInPeriod / 60) * 100) / 100,
-      date_negotiated: dateNegotiated,
-    },
-    extras: waiting
-      ? [{ key: "waiting", label: "รอผล", value: waiting, hint: "ยังไม่ส่งงานและยังไม่เลยกำหนด — ไม่นับทั้งตัวเศษและตัวหาร" }]
-      : undefined,
+    inputs: { ontime, due_total: total },
+    extras,
     recordCount,
     records: input.withRecords ? records : undefined,
   };

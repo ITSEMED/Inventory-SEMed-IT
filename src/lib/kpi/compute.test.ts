@@ -997,9 +997,6 @@ const G1 = metric({
   inputs: [
     { key: "ontime", label: "ส่งตรงกำหนด" },
     { key: "due_total", label: "งานที่ครบกำหนดในเดือนนี้" },
-    { key: "unconfirmed", label: "ยังไม่ยืนยันวันส่ง" },
-    { key: "paused_hours", label: "ชั่วโมงที่หยุดนาฬิกา" },
-    { key: "date_negotiated", label: "เลื่อนวันส่งจากที่ขอมา" },
   ],
 });
 
@@ -1098,8 +1095,8 @@ test("G1: ยังไม่ส่งงานและยังไม่เล�
     })
   );
   assert.equal(r.inputs.due_total, 0);
-  assert.equal(r.extras?.[0]?.key, "waiting");
-  assert.equal(r.extras?.[0]?.value, 1);
+  const waitingExtra = r.extras?.find((x) => x.key === "waiting");
+  assert.equal(waitingExtra?.value, 1);
 });
 
 test("G1: งานที่ยังไม่ยืนยันวันส่ง ไม่เข้าตัวเศษ/ตัวหาร แต่นับใน unconfirmed ตามงวดของ requestedDueDate", () => {
@@ -1119,7 +1116,7 @@ test("G1: งานที่ยังไม่ยืนยันวันส่�
     })
   );
   assert.equal(r.inputs.due_total, 0);
-  assert.equal(r.inputs.unconfirmed, 1);
+  assert.equal(r.extras?.find((x) => x.key === "unconfirmed")?.value, 1);
 });
 
 test("G1: นับ date_negotiated เมื่อ committedDueDate ถูกเลื่อนช้ากว่า requestedDueDate", () => {
@@ -1146,7 +1143,26 @@ test("G1: นับ date_negotiated เมื่อ committedDueDate ถูก�
       ],
     })
   );
-  assert.equal(r.inputs.date_negotiated, 1);
+  assert.equal(r.extras?.find((x) => x.key === "date_negotiated")?.value, 1);
+});
+
+test("G1: inputs เหลือแค่ 2 ช่องที่เข้าสูตรจริง (ontime/due_total) ไม่มี unconfirmed/paused_hours/date_negotiated อีก", () => {
+  const r = AUTO_CALCULATORS.design_ontime(
+    autoInput({
+      streamCodes: [],
+      designRequests: [
+        {
+          createdAt: th(2026, 9, 1),
+          requestedDueDate: th(2026, 9, 20),
+          committedDueDate: th(2026, 9, 20),
+          deliveredAt: th(2026, 9, 20, 17, 0),
+          status: "delivered",
+          pauses: [],
+        },
+      ],
+    })
+  );
+  assert.deepEqual(Object.keys(r.inputs).sort(), ["due_total", "ontime"]);
 });
 
 test("G1: ไม่มีงานเลยในงวด → null ทุกช่อง (empty ไม่ใช่ unavailable)", () => {
