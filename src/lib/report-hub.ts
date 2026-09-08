@@ -11,7 +11,7 @@ export type ReportLink = {
   icon:
     | "BarChart3" | "Building2" | "Coins" | "FileBarChart" | "ClipboardCheck" | "PackagePlus"
     | "ShieldCheck" | "Timer" | "TrendingDown" | "Store" | "HeartPulse" | "Radar" | "Boxes"
-    | "CalendarRange" | "KeyRound" | "Target" | "GanttChartSquare";
+    | "CalendarRange" | "KeyRound" | "Target" | "GanttChartSquare" | "Wallet";
 };
 
 export const REPORT_SECTIONS: { title: string; desc: string; links: ReportLink[] }[] = [
@@ -24,6 +24,7 @@ export const REPORT_SECTIONS: { title: string; desc: string; links: ReportLink[]
       { href: "/reports/lifecycle", label: "ค่าเสื่อม & เปลี่ยนเครื่อง", desc: "เครื่องที่ถึงรอบเปลี่ยน พร้อมประมาณการงบ", icon: "Coins" },
       { href: "/reports/builder", label: "Custom Report Builder", desc: "เลือกคอลัมน์/เงื่อนไขเอง แล้วส่งออก Excel", icon: "FileBarChart" },
       { href: "/budget/projects", label: "โครงการงบประมาณ", desc: "รายการโครงการพัฒนา สถานะ ความคืบหน้า และ Gantt รวม", icon: "GanttChartSquare" },
+      { href: "/budget/reports", label: "รายงานงบประมาณ IT", desc: "แผน vs จองแล้ว vs จ่ายจริงตามหมวด — PDF ยื่นบอร์ด/ISO + CSV/Excel", icon: "Wallet" },
     ],
   },
   {

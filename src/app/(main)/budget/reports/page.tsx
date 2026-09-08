@@ -1,7 +1,7 @@
 export const dynamic = "force-dynamic";
 
 import { prisma } from "@/lib/prisma";
-import { requireStaff } from "@/lib/actions/_session";
+import { requireStaff, getOperator } from "@/lib/actions/_session";
 import { currentBudgetYearBE } from "@/lib/utils/project-weeks";
 import { PageShell } from "@/components/layout/page-shell";
 import { BudgetSubnav } from "@/components/budget/budget-subnav";
@@ -9,6 +9,8 @@ import { Card } from "@/components/ui/card";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { getBudgetSummary } from "@/lib/budget-aggregate";
 import { expenseNet } from "@/lib/budget-expense-totals";
+import { buildBudgetFinancialSpec } from "@/lib/export/budget-financial-spec";
+import { PdfExportButton } from "@/components/reports/pdf-export-button";
 import { BudgetExport } from "@/components/budget/budget-export";
 
 const MK = ["m01","m02","m03","m04","m05","m06","m07","m08","m09","m10","m11","m12"] as const;
@@ -19,11 +21,19 @@ export default async function BudgetReportsPage({ searchParams }: { searchParams
   const { y } = await searchParams;
   const year = Number(y) || currentBudgetYearBE();
 
-  const [sum, plan, expenses] = await Promise.all([
+  const [sum, plan, expenses, op] = await Promise.all([
     getBudgetSummary(year),
     prisma.budgetPlan.findUnique({ where: { fiscalYearBE: year }, include: { lines: { where: { deletedAt: null }, include: { category: true }, orderBy: [{ category: { sortOrder: "asc" } }, { sortOrder: "asc" }] } } }),
     prisma.expense.findMany({ where: { fiscalYearBE: year, deletedAt: null }, include: { category: { select: { nameTh: true } }, vendor: { select: { name: true } } }, orderBy: [{ date: "asc" }] }),
+    getOperator(),
   ]);
+
+  const now = new Date();
+  const pdfSpec = buildBudgetFinancialSpec({
+    year, summary: sum,
+    generatedAt: new Intl.DateTimeFormat("th-TH", { dateStyle: "medium", timeStyle: "short" }).format(now),
+    preparedBy: op.name ? { name: op.name, jobTitle: op.jobTitle } : undefined,
+  });
 
   const grand = { plan: sum.totals.plan, committed: sum.totals.committed, paid: sum.totals.paid, obligated: sum.totals.obligated };
 
@@ -50,16 +60,19 @@ export default async function BudgetReportsPage({ searchParams }: { searchParams
         <Card className="flex flex-wrap items-center justify-between gap-3 p-4">
           <div>
             <h2 className="font-manrope text-sm font-semibold text-foreground">ส่งออกข้อมูล</h2>
-            <p className="text-xs text-muted-foreground">CSV รองรับภาษาไทย (UTF-8 BOM) · Excel รวมทุกรายงานในไฟล์เดียว 3 ชีต</p>
+            <p className="text-xs text-muted-foreground">PDF สำหรับยื่นบอร์ด/ISO · CSV รองรับภาษาไทย (UTF-8 BOM) · Excel รวมทุกรายงานในไฟล์เดียว 3 ชีต</p>
           </div>
-          <BudgetExport
-            fileBase={`budget-${year}`}
-            sheets={[
-              { name: "หมวด", rows: catSheet },
-              { name: "แผนงบ", rows: planLines },
-              { name: "เบิกจ่าย", rows: expenseSheet },
-            ]}
-          />
+          <div className="flex flex-wrap items-center gap-2">
+            <PdfExportButton spec={pdfSpec} name={`budget-financial-${year}`} label="ดาวน์โหลดรายงาน PDF" />
+            <BudgetExport
+              fileBase={`budget-${year}`}
+              sheets={[
+                { name: "หมวด", rows: catSheet },
+                { name: "แผนงบ", rows: planLines },
+                { name: "เบิกจ่าย", rows: expenseSheet },
+              ]}
+            />
+          </div>
         </Card>
 
         <Card className="overflow-hidden p-0">
