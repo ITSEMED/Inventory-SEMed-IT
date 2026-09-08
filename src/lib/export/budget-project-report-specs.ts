@@ -52,6 +52,10 @@ export type BudgetProjectSpecInput = {
   activities: BudgetProjectSpecActivity[];
   issues: BudgetProjectSpecIssue[];
   spend: { budget: number; committed: number; paid: number };
+  /** สรุปปิดโครงการ + บทเรียนที่ได้ (PDCA) — กรอกครบทั้ง 3 ช่องบังคับก่อนอนุมัติเมื่อ status=done
+   *  (ดู setProjectDocStatus) null เมื่อยังไม่ได้ปิดโครงการ (wayfinder ticket #17 — เดิมกรอกในเว็บ
+   *  อย่างเดียว ไม่เคยขึ้นกระดาษเลย) */
+  closure: { summary: string; issues: string; nextStep: string; closedByEmail: string | null; closedAt: string | null } | null;
   now: Date;
   generatedAt?: string;
   preparedBy?: PreparedBy;
@@ -139,6 +143,18 @@ export function buildBudgetProjectSpec(input: BudgetProjectSpecInput): ReportSpe
           i.responsibleEmail || "-",
         ]),
       }] : []),
+      // PDCA (wayfinder ticket #17) — ตารางเดียวใช้แทน freeform text section ที่ ReportSpec ไม่รองรับ
+      ...(input.closure ? [{
+        heading: `สรุปปิดโครงการ + บทเรียนที่ได้ (PDCA)${input.closure.closedAt ? ` — ปิดเมื่อ ${formatDate(input.closure.closedAt)}` : ""}`,
+        columns: ["หัวข้อ", "รายละเอียด"],
+        colFlex: [1, 4],
+        rows: [
+          ["สรุปผล", input.closure.summary],
+          ["ปัญหาอุปสรรค", input.closure.issues],
+          ["ข้อเสนอแนะ", input.closure.nextStep],
+          ...(input.closure.closedByEmail ? [["ปิดโดย", input.closure.closedByEmail]] : []),
+        ],
+      }] : []),
     ],
     appendix: true,
     appendixOrientation: "landscape",
@@ -182,7 +198,11 @@ export function buildBudgetProjectListSpec(input: {
     kpis: [
       { label: "โครงการทั้งหมด", value: String(input.rows.length) },
       { label: "งบรวม", value: formatCurrency(input.rows.reduce((s, r) => s + r.budget, 0)) },
-      { label: "% Result เฉลี่ย", value: `${portfolio.avgResultPct}%`, delta: varianceLabel(portfolio.tone, portfolio.variancePct), tone: toneOfProgress(portfolio.tone) },
+      // ใช้ weightedResultPct ตัวเดียวกับรายงานภาพรวมพอร์ต (buildBudgetProjectPortfolioSpec) แทน
+      // avgResultPct เดิม — 2 รายงานเคยโชว์สูตร %Result คนละแบบ ตัวเลข "ความคืบหน้ารวม" ไม่ตรงกัน
+      // ข้ามหน้า (wayfinder ticket #17) ถ่วงน้ำหนักตามจำนวนสัปดาห์ถูกต้องกว่าเฉลี่ยเปล่า ๆ (โครงการ
+      // เล็กไม่ควรมีน้ำหนักเท่าโครงการใหญ่)
+      { label: "% Result ถ่วงน้ำหนัก", value: `${portfolio.weightedResultPct}%`, delta: varianceLabel(portfolio.tone, portfolio.variancePct), tone: toneOfProgress(portfolio.tone) },
       { label: "ล่าช้า", value: String(statusCounts.get("delayed") ?? 0), tone: (statusCounts.get("delayed") ?? 0) > 0 ? "warn" : "ok" },
     ],
     charts: [
@@ -214,6 +234,9 @@ export type BudgetPortfolioProject = {
   status: BudgetProjectStatus; budget: number; startDate: string; endDate: string;
   manualProgress: number; issueCount: number;
   activities: { id: number; name: string; startDate: string; targetDate: string; actualSlots: number[] }[];
+  /** จองแล้ว(ยังไม่จ่าย)/จ่ายจริง ของโครงการนี้ — คำนวณผ่าน src/lib/budget-expense-totals.ts ที่ผู้เรียก
+   *  (wayfinder ticket #17 — เดิมพอร์ตไม่มีตัวเลขจ่ายจริงเลย มีแค่งบตามแผน) */
+  spend: { committed: number; paid: number };
 };
 
 export function buildBudgetProjectPortfolioSpec(input: {
@@ -235,6 +258,10 @@ export function buildBudgetProjectPortfolioSpec(input: {
   for (const p of input.projects) statusCounts.set(p.status, (statusCounts.get(p.status) ?? 0) + 1);
 
   const behindProjects = computed.filter((c) => c.progress.tone === "behind");
+  const totalBudget = input.projects.reduce((s, p) => s + p.budget, 0);
+  const totalCommitted = input.projects.reduce((s, p) => s + p.spend.committed, 0);
+  const totalPaid = input.projects.reduce((s, p) => s + p.spend.paid, 0);
+  const totalObligated = totalCommitted + totalPaid;
 
   return {
     title: "รายงานภาพรวมโครงการ IT ทั้งปี",
@@ -249,7 +276,10 @@ export function buildBudgetProjectPortfolioSpec(input: {
       { label: "% Result ถ่วงน้ำหนัก", value: `${portfolio.weightedResultPct}%`, delta: `ทำจริง ${portfolio.totalActual}/${portfolio.totalPlanned} สัปดาห์` },
       { label: "% Plan ณ วันนี้", value: `${portfolio.weightedPlanPct}%`, delta: varianceLabel(portfolio.tone, portfolio.variancePct), tone: toneOfProgress(portfolio.tone) },
       { label: "ต้องตรวจสอบ", value: String(portfolio.needsReviewCount), tone: portfolio.needsReviewCount > 0 ? "warn" : "ok" },
-      { label: "งบรวม", value: formatCurrency(input.projects.reduce((s, p) => s + p.budget, 0)) },
+      { label: "งบรวม", value: formatCurrency(totalBudget) },
+      // จองแล้ว(ยังไม่จ่าย) ตามนิยาม encumbrance accounting (ticket #14) ไม่รวม paid — รวมสองยอด
+      // เข้าด้วยกัน (totalObligated) ถึงจะเทียบกับ totalBudget ได้ถูกต้อง
+      { label: "ใช้จริง (จอง+จ่าย)", value: formatCurrency(totalObligated), delta: totalBudget > 0 ? `${Math.round((totalObligated / totalBudget) * 100)}% ของงบรวม` : undefined, tone: totalObligated > totalBudget ? "critical" : undefined },
       { label: "ปัญหาค้าง", value: String(issueCount), tone: issueCount > 0 ? "warn" : "ok" },
     ],
     callouts: behindProjects.length > 0 ? [
@@ -262,13 +292,13 @@ export function buildBudgetProjectPortfolioSpec(input: {
     ],
     table: {
       heading: "โครงการทั้งหมด",
-      columns: ["โครงการ", "P.I.C / ทีม", "งบ", "ช่วงเวลา", "กิจกรรม", "%Result", "%Plan", "สถานะ", "ปัญหาค้าง"],
-      colFlex: [2.4, 1.6, 1.2, 1.7, 0.7, 0.8, 0.8, 1, 0.9],
+      columns: ["โครงการ", "P.I.C / ทีม", "งบ", "ใช้จริง (จอง+จ่าย)", "ช่วงเวลา", "%Result", "%Plan", "สถานะ", "ปัญหาค้าง"],
+      colFlex: [2.2, 1.4, 1.1, 1.2, 1.6, 0.8, 0.8, 1, 0.8],
       rows: computed.map(({ p, progress }) => [
         p.name, p.team || p.picEmail || "-",
         formatCurrency(p.budget),
+        formatCurrency(p.spend.committed + p.spend.paid),
         `${formatDate(p.startDate)} – ${formatDate(p.endDate)}`,
-        String(p.activities.length),
         `${progress.resultPct}%`, `${progress.planPct}%`,
         STATUS_LABEL[p.status],
         p.issueCount > 0 ? String(p.issueCount) : "-",

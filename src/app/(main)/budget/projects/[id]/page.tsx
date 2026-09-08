@@ -68,6 +68,12 @@ export default async function BudgetProjectDetailPage({ params }: { params: Prom
       responsibleEmail: i.responsibleEmail,
     })),
     spend: { budget: Number(project.budget), committed, paid },
+    // PDCA — ครบทั้ง 3 ช่องบังคับก่อนอนุมัติเมื่อ status=done (setProjectDocStatus) จึงเช็คแค่ summary
+    // ตัวเดียวพอว่ากรอกแล้วหรือยัง (wayfinder ticket #17)
+    closure: project.closureSummary ? {
+      summary: project.closureSummary, issues: project.closureIssues ?? "-", nextStep: project.closureNextStep ?? "-",
+      closedByEmail: project.closedByEmail, closedAt: project.closedAt?.toISOString() ?? null,
+    } : null,
     now,
     generatedAt: new Intl.DateTimeFormat("th-TH", { dateStyle: "medium", timeStyle: "short" }).format(now),
     preparedBy: op.name ? { name: op.name, jobTitle: op.jobTitle } : undefined,

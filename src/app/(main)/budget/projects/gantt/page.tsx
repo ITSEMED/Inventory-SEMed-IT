@@ -6,6 +6,7 @@ import { BudgetSubnav } from "@/components/budget/budget-subnav";
 import { getOperator, requireStaff } from "@/lib/actions/_session";
 import { beToCe, currentBudgetYearBE } from "@/lib/utils/project-weeks";
 import { buildBudgetProjectPortfolioSpec } from "@/lib/export/budget-project-report-specs";
+import { expenseNet, isCommittedExpense, isPaidExpense } from "@/lib/budget-expense-totals";
 import { PdfExportButton } from "@/components/reports/pdf-export-button";
 import { ProjectsGanttClient } from "./projects-gantt-client";
 
@@ -21,6 +22,8 @@ export default async function BudgetProjectsGanttPage({ searchParams }: { search
       include: {
         activities: { orderBy: [{ sortOrder: "asc" }, { id: "asc" }], include: { weeks: { select: { slot: true } } } },
         _count: { select: { issues: true } },
+        // จองแล้ว(ยังไม่จ่าย)/จ่ายจริง ต่อโครงการ — wayfinder ticket #17 (เดิมพอร์ตไม่มีตัวเลขจ่ายจริงเลย)
+        expenses: { where: { deletedAt: null }, select: { status: true, baseAmount: true, vatAmount: true, whtAmount: true } },
       },
     }),
     getOperator(),
@@ -37,6 +40,10 @@ export default async function BudgetProjectsGanttPage({ searchParams }: { search
         id: a.id, name: a.name, startDate: a.startDate.toISOString(), targetDate: a.targetDate.toISOString(),
         actualSlots: a.weeks.map((w) => w.slot),
       })),
+      spend: {
+        committed: p.expenses.filter(isCommittedExpense).reduce((s, e) => s + expenseNet(e), 0),
+        paid: p.expenses.filter(isPaidExpense).reduce((s, e) => s + expenseNet(e), 0),
+      },
     })),
     now,
     generatedAt: new Intl.DateTimeFormat("th-TH", { dateStyle: "medium", timeStyle: "short" }).format(now),
