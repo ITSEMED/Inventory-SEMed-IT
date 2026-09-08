@@ -307,3 +307,55 @@ export function buildKpiOverviewSpec(input: KpiOverviewSpecInput): ReportSpec {
     tables,
   };
 }
+
+/**
+ * "ดูรายการทั้งปี" ของ KPI อัตโนมัติตัวเดียว (/kpi/[metricKey]/records) — 2569-09-07: หน้านี้เดิมมีแต่
+ * ปุ่ม "พิมพ์" ที่เรียก window.print() ของหน้าเว็บตรง ๆ (ไม่ผ่าน ReportSpec เลย) ทำให้หน้าตาไม่ตรงกับ
+ * เทมเพลต PDF ที่ใช้ทั่วทั้งระบบ (ไม่มีโลโก้/เลขที่เอกสาร/เลขหน้า) — ผ่าน /grill-with-docs แล้วย้ายมา
+ * ใช้ ReportSpec เหมือนรายงานอื่น เหมือนเดิมทุกข้อ: ไม่ import อะไรจาก src/lib/kpi/ เข้ามาที่ไฟล์นี้
+ * (ผู้เรียก — records/page.tsx — คำนวณสถานะ/ป้าย/ค่าที่ format แล้วเป็นสตริงสำเร็จรูปมาให้หมด)
+ *
+ * โครง: หน้าสรุป (การ์ดผ่าน/ไม่ผ่าน/ยังไม่กรอก + ค่ารวมทั้งปี + กราฟแนวโน้มรายเดือน) แล้วดัน
+ * ตารางแยกตามเดือนไปเป็นภาคผนวก (แนวนอน — คอลัมน์ของ M2 มี 9 คอลัมน์ กว้างเกิน portrait)
+ */
+export type KpiRecordsSpecInput = {
+  year: number;
+  metricName: string;
+  /** ค่ารวมทั้งปีที่ format เป็นข้อความแล้ว (เช่น "94.2%") — คำนวณ/format ด้วย formatKpiValue ที่ผู้เรียก */
+  yearSummaryValue: string;
+  yearSummaryTone?: Tone;
+  targetText?: string;
+  counts: { pass: number; fail: number; empty: number };
+  /** แนวโน้มค่า KPI รายเดือน — เฉพาะงวดที่มีค่าจริง (null ถูกกรองออกก่อนส่งมาแล้ว) */
+  trend: { label: string; value: number }[];
+  /** ตารางรายการต่องวด (1 ตัวต่อเดือน) — เดือนที่ไม่มีรายการส่ง rows เป็น [] (แสดงแค่หัวตารางเปล่า)
+   *  heading ควรมีชื่อเดือน+สถานะ/ค่า KPI ของเดือนนั้นในตัวเอง (ผู้เรียกประกอบสตริงมาเอง) */
+  periodTables: TableBlock[];
+  generatedAt?: string;
+  preparedBy?: PreparedBy;
+};
+
+export function buildKpiRecordsSpec(input: KpiRecordsSpecInput): ReportSpec {
+  const { pass, fail, empty } = input.counts;
+  return {
+    title: `รายการ — ${input.metricName}`,
+    org: ORG,
+    generatedAt: input.generatedAt,
+    docSlug: "kpi-records",
+    preparedBy: input.preparedBy,
+    filterSummary: `ปี ${input.year + 543}`,
+    logo: true,
+    kpis: [
+      { label: "ถึงเป้า", value: num(pass), tone: "ok" },
+      { label: "ไม่ถึงเป้า", value: num(fail), tone: fail > 0 ? "critical" : "ok" },
+      { label: "ยังไม่กรอก", value: num(empty), tone: empty > 0 ? "warn" : "ok" },
+      { label: "ค่ารวมทั้งปี", value: input.yearSummaryValue, tone: input.yearSummaryTone, delta: input.targetText ? `เป้า ${input.targetText}` : undefined },
+    ],
+    charts: input.trend.length > 0
+      ? [{ type: "column", heading: `แนวโน้มค่า KPI รายเดือน — ${input.metricName}`, items: input.trend.map((t) => ({ name: t.label, count: Math.round(t.value) })) }]
+      : [],
+    tables: input.periodTables,
+    appendix: true,
+    page: { orientation: "landscape" },
+  };
+}
