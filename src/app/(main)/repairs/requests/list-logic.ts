@@ -24,13 +24,20 @@ export const LIST_TABS: readonly { key: ListTabKey; label: string | null; dot: s
 
 export type ListTab = { key: ListTabKey; label: string | null; dot: string | null };
 
-/** แท็บของโหมดรายการตามชุดขั้นตอนงานของกระดานนั้น (IT / โปรแกรมเมอร์) — ดู workflow.tsx */
+/**
+ * แท็บของโหมดรายการตามชุดขั้นตอนงานของกระดานนั้น (IT / โปรแกรมเมอร์) — ดู workflow.tsx
+ * คอลัมน์ spotlight (เช่น "ใหม่") ถูกยกไปเป็นตารางแยกบนสุดของโหมดรายการแล้ว (new-requests-section.tsx)
+ * จึงตัดออกจากแท็บที่นี่ — ไม่งั้นจะเหลือแท็บที่กดแล้วว่างเปล่าตลอดไป (ไม่มีทางมีแถวสถานะนี้หลงเหลือ
+ * อยู่ในตารางล่างอีกเลย)
+ */
 export function buildListTabs(wf: RequestWorkflow): ListTab[] {
   return [
     { key: "all", label: "ทั้งหมด", dot: null },
     { key: "overdue", label: "เกินกำหนด", dot: "bg-destructive" },
     { key: "unassigned", label: "ยังไม่มอบหมาย", dot: "bg-muted-foreground" },
-    ...wf.columns.map((c) => ({ key: c.key as ListTabKey, label: null, dot: ACCENT[c.accent].dot })),
+    ...wf.columns
+      .filter((c) => c.key !== wf.spotlightColumn)
+      .map((c) => ({ key: c.key as ListTabKey, label: null, dot: ACCENT[c.accent].dot })),
   ];
 }
 

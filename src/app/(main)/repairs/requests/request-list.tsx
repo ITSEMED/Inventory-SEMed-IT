@@ -9,8 +9,9 @@ import { makeTriageSort, type Row, type Staff } from "./shared";
 import { columnByKey, useRequestWorkflow } from "./workflow";
 import { useTicketLabels } from "./ticket-labels";
 import { buildListTabs, matchTab, tabCounts, listSort, paginate, type ListTab, type ListTabKey, type SortKey } from "./list-logic";
-import { RequestRow, ROW_GRID } from "./request-row";
+import { RequestRow, ROW_GRID, HEAD } from "./request-row";
 import { RequestCard } from "./request-card";
+import { NewRequestsSection } from "./new-requests-section";
 import { useUrlState } from "./use-url-state";
 
 const PAGE_SIZE = 12;
@@ -29,9 +30,6 @@ interface Props {
   onDelete: (r: Row) => void;
 }
 
-// ช่องสุดท้ายเว้นว่างไว้ให้ปุ่มลบ — หัวคอลัมน์ไม่ต้องมีคำ เพราะปุ่มมี aria-label เจาะจงอยู่แล้ว
-const HEAD = ["เลขที่คำร้อง", "อาการ / รายละเอียด", "ผู้แจ้ง / แผนก", "ความสำคัญ", "ผู้รับผิดชอบ", "สถานะ", "SLA คงเหลือ", ""];
-
 /**
  * การ์ดสถิติ — เลือกจาก LIST_TABS เดิม ไม่แตะ logic การกรอง
  * ต้องครบทุกขั้นของงาน ไม่งั้นจะมีสถานะที่ "มีอยู่จริงแต่ไม่มีการ์ด" แล้วคนหาไม่เจอ
@@ -40,6 +38,7 @@ const HEAD = ["เลขที่คำร้อง", "อาการ / รา�
  */
 /** จำนวนคอลัมน์ของแถวการ์ดสถิติ — Tailwind ต้องเห็นคลาสเป็น literal จึงต้องแจกแจงทีละค่า */
 const STAT_GRID: Record<number, string> = {
+  5: "min-[1600px]:grid-cols-5",
   6: "min-[1600px]:grid-cols-6",
   7: "min-[1600px]:grid-cols-7",
 };
@@ -78,10 +77,21 @@ export function RequestList({
   const [sort, setSort] = useState<SortKey>("prio");
   const [selected, setSelected] = useState<ReadonlySet<number>>(new Set());
 
-  const counts = useMemo(() => tabCounts(rows, listTabs, wf.columnOf), [rows, listTabs, wf]);
+  // คอลัมน์ spotlight ("ใหม่") ถูกยกไปเป็นตารางแยกบนสุด — ตัวกรอง/แท็บ/นับ/แบ่งหน้าที่เหลือของ
+  // ตารางล่างคิดจาก restRows เท่านั้น ไม่งั้นจะเห็นซ้ำสองที่ (ดู workflow.tsx: spotlightColumn)
+  const spotlightRows = useMemo(
+    () => (wf.spotlightColumn ? rows.filter((r) => wf.columnOf(r) === wf.spotlightColumn) : []),
+    [rows, wf]
+  );
+  const restRows = useMemo(
+    () => (wf.spotlightColumn ? rows.filter((r) => wf.columnOf(r) !== wf.spotlightColumn) : rows),
+    [rows, wf]
+  );
+
+  const counts = useMemo(() => tabCounts(restRows, listTabs, wf.columnOf), [restRows, listTabs, wf]);
   const visible = useMemo(
-    () => listSort(rows.filter((r) => matchTab(r, tab, wf.columnOf)), sort, triage),
-    [rows, tab, sort, wf, triage]
+    () => listSort(restRows.filter((r) => matchTab(r, tab, wf.columnOf)), sort, triage),
+    [restRows, tab, sort, wf, triage]
   );
 
   const tabLabel = (t: ListTab) => t.label ?? statusLabels[t.key] ?? columnByKey(wf, t.key)?.label ?? t.key;
@@ -96,22 +106,44 @@ export function RequestList({
   useEffect(() => { if (clampedPage !== page) setPage(clampedPage); }, [clampedPage, page]);
 
   const pageIds = useMemo(() => pageItems.map((r) => r.id), [pageItems]);
-  const selectedIds = useMemo(() => pageIds.filter((id) => selected.has(id)), [pageIds, selected]);
-  const allSelected = pageIds.length > 0 && selectedIds.length === pageIds.length;
+  const pageSelectedIds = useMemo(() => pageIds.filter((id) => selected.has(id)), [pageIds, selected]);
+  const allSelected = pageIds.length > 0 && pageSelectedIds.length === pageIds.length;
+
+  // ตาราง "คำร้องใหม่" ด้านบนเลือกร่วมกับตารางล่างได้ในชุด selected เดียวกัน — แถบสั่งงานหลายรายการ
+  // (selectedIds ด้านล่าง) จึงเป็นผลรวมของทั้งสองตาราง ไม่ใช่แค่หน้าปัจจุบันของตารางล่างอย่างเดียว
+  const spotlightIds = useMemo(() => spotlightRows.map((r) => r.id), [spotlightRows]);
+  const spotlightSelectedIds = useMemo(() => spotlightIds.filter((id) => selected.has(id)), [spotlightIds, selected]);
+  const selectedIds = useMemo(() => [...pageSelectedIds, ...spotlightSelectedIds], [pageSelectedIds, spotlightSelectedIds]);
 
   const toggleRow = (id: number) =>
     setSelected((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
-  const toggleAll = () => setSelected(allSelected ? new Set() : new Set(pageIds));
+  // เลือก/ยกเลิกทั้งชุด — ใช้ร่วมกันทั้ง checkbox หัวตารางล่าง (pageIds) และ checkbox ของตารางคำร้องใหม่
+  // (spotlightIds) แยกกันคนละชุด ไม่ให้กดชุดหนึ่งไปยกเลิกการเลือกของอีกชุด
+  const toggleMany = (ids: number[]) =>
+    setSelected((s) => {
+      const allSel = ids.length > 0 && ids.every((id) => s.has(id));
+      const n = new Set(s);
+      for (const id of ids) { if (allSel) n.delete(id); else n.add(id); }
+      return n;
+    });
+  const toggleAll = () => toggleMany(pageIds);
   const clearSelection = () => setSelected(new Set());
 
   // checkbox หัวตาราง: indeterminate ตั้งผ่าน DOM ได้อย่างเดียว (ไม่มี attribute ใน React)
   const headRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
-    if (headRef.current) headRef.current.indeterminate = selectedIds.length > 0 && !allSelected;
-  }, [selectedIds.length, allSelected]);
+    if (headRef.current) headRef.current.indeterminate = pageSelectedIds.length > 0 && !allSelected;
+  }, [pageSelectedIds.length, allSelected]);
 
   return (
     <div className="space-y-3">
+      {/* ---------- คำร้องใหม่ — ยกออกมาจากตารางล่าง โผล่เฉพาะตอนมีของ ---------- */}
+      <NewRequestsSection
+        rows={spotlightRows} staff={staff} nameOf={nameOf} nowMs={nowMs} busyIds={busyIds}
+        selected={selected} onToggle={toggleRow} onToggleAll={toggleMany}
+        onOpen={onOpen} onStatus={onStatus} onAssign={onAssign} onDelete={onDelete}
+      />
+
       {/* ---------- การ์ดสถิติ (คลิกกรอง — ใช้ LIST_TABS/tab/counts เดิม แค่เปลี่ยนหน้าตา) ----------
           ป้ายของสถานะมาจาก useTicketLabels() ที่แอดมินแก้เองได้ ยาวแค่ไหนก็ได้ → ต้อง truncate ทุกใบ */}
       {/* เรียงเดียวเริ่มที่ 1600px ไม่ใช่ xl(1280) — media query วัดจากความกว้างจอ แต่พื้นที่จริง
@@ -267,7 +299,7 @@ export function RequestList({
         ) : (
           <>
             {pageItems.map((r) => (
-              <RequestCard key={r.id} row={r} staff={staff} nameOf={nameOf} busy={busyIds.has(r.id)} wide
+              <RequestCard key={r.id} row={r} staff={staff} nameOf={nameOf} nowMs={nowMs} busy={busyIds.has(r.id)} wide
                 onOpen={() => onOpen(r)} onStatus={(s) => onStatus(r, s)} onAssign={(e) => onAssign(r, e)} />
             ))}
             {totalPages > 1 && (

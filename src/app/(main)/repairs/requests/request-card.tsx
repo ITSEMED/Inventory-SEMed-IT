@@ -3,17 +3,21 @@
 import { Badge } from "@/components/ui/badge";
 import { Select } from "@/components/ui/select";
 import { cn, formatDate } from "@/lib/utils";
-import { Clock, Paperclip, MapPin, UserCircle2, ChevronRight, Wrench, PauseCircle, ThumbsUp, MessageSquare, CalendarClock } from "lucide-react";
+import { Paperclip, MapPin, UserCircle2, ChevronRight, Wrench, PauseCircle, ThumbsUp, MessageSquare, CalendarClock } from "lucide-react";
 import { KanbanCard } from "@/components/kanban/kanban-board";
-import { PRIORITY_META, REPAIR_STATUS, STATUS_META, fmtDue, type Row, type Staff } from "./shared";
+import { PRIORITY_META, REPAIR_STATUS, STATUS_META, type Row, type Staff } from "./shared";
 import { useRequestWorkflow } from "./workflow";
 import { useTicketLabels } from "./ticket-labels";
 import { StreamStrip, streamNumberTone } from "./stream-badge";
+import { SlaBar } from "./sla-bar";
 
 interface Props {
   row: Row;
   staff: Staff[];
   nameOf: (email: string | null) => string | null;
+  /** นาฬิกาเดินสำหรับหลอด SLA — มาจาก RequestsInbox (เดินทุก 60 วิ) ห้ามเรียก Date.now() เอง กัน
+   *  hydration mismatch (ดูคอมเมนต์ใน sla-bar.tsx) */
+  nowMs: number;
   busy: boolean;
   onOpen: () => void;
   onStatus: (status: string) => void;
@@ -22,7 +26,7 @@ interface Props {
   wide?: boolean;
 }
 
-export function RequestCard({ row: r, staff, nameOf, busy, onOpen, onStatus, onAssign, wide }: Props) {
+export function RequestCard({ row: r, staff, nameOf, nowMs, busy, onOpen, onStatus, onAssign, wide }: Props) {
   const { priority: prioLabels, status: statusLabels } = useTicketLabels();
   const wf = useRequestWorkflow();
   const pm = PRIORITY_META[r.priority] ?? PRIORITY_META.medium;
@@ -114,14 +118,14 @@ export function RequestCard({ row: r, staff, nameOf, busy, onOpen, onStatus, onA
         )}
       </div>
 
+      {/* หลอด SLA — เฉพาะการ์ดที่นาฬิกายังเดิน (isOpenish) เหมือนคอลัมน์ "SLA คงเหลือ" ของตาราง
+          การ์ดที่ปิดแล้ว/ส่งซ่อมอยู่/รอทดสอบ ไม่มีหลอด กัน fmtRelDue เขียน "ปิดแล้ว" บนการ์ดที่ยังไม่ปิดจริง */}
+      {open && (
+        <SlaBar startIso={r.createdAt} dueIso={r.dueDate} nowMs={nowMs} closed={false}
+          label={`SLA แก้ไขเสร็จของคำร้อง ${r.requestNo}`} />
+      )}
+
       <div className="flex flex-wrap items-center gap-2 pt-0.5">
-        {r.overdue ? (
-          <span className="inline-flex items-center gap-1 rounded-md border border-destructive/30 bg-destructive/10 px-1.5 py-0.5 text-2xs font-medium text-destructive">
-            <Clock className="h-3 w-3" />เกินกำหนด
-          </span>
-        ) : open ? (
-          <span className="inline-flex items-center gap-1 text-2xs text-muted-foreground"><Clock className="h-3 w-3" />ครบกำหนด {fmtDue(r.dueDate)}</span>
-        ) : null}
         {r.convertedTicket && (
           // ใบซ่อมรออะไหล่ต้องเด่นแยกจาก "กำลังซ่อมอยู่จริง" — บอร์ดนี้ใช้คัดกรองงาน (triage) ที่คน
           // สแกนดูรวมทีเดียวหลายสิบใบ ถ้าใช้สีเดียวกันหมดจะแยกงานที่ค้างจริงกับงานที่กำลังไปได้ต้องเปิดทีละใบ

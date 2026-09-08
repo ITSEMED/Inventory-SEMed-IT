@@ -26,6 +26,10 @@ import { StreamBadge, streamNumberTone } from "./stream-badge";
 export const ROW_GRID =
   "grid grid-cols-[28px_minmax(124px,1.1fr)_minmax(0,2.1fr)_minmax(0,1.5fr)_minmax(80px,0.7fr)_minmax(100px,1.4fr)_minmax(108px,1.4fr)_minmax(96px,1.1fr)_34px] items-center gap-2.5";
 
+/** หัวคอลัมน์ของ ROW_GRID — ใช้ทั้งตารางหลักและตาราง "คำร้องใหม่" แยกบนสุด (new-requests-section.tsx)
+ *  ต้องเป็น template เดียวกันเสมอ (ช่องสุดท้ายเว้นว่างไว้ให้ปุ่มลบ — มี aria-label เจาะจงอยู่แล้ว) */
+export const HEAD = ["เลขที่คำร้อง", "อาการ / รายละเอียด", "ผู้แจ้ง / แผนก", "ความสำคัญ", "ผู้รับผิดชอบ", "สถานะ", "SLA คงเหลือ", ""];
+
 interface Props {
   row: Row;
   staff: Staff[];

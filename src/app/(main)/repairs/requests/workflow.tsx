@@ -43,6 +43,16 @@ export type RequestWorkflow = {
   historyHref: string | null;
   /** การ์ดสถิติหัวโหมดรายการ: คีย์แท็บ + สีตัวเลข (ต้องตรงกับ accent ของคอลัมน์เดียวกันบนกระดาน) */
   cardTabs: readonly { key: string; accent: string }[];
+  /**
+   * คอลัมน์ที่ **โหมดรายการ** ยกออกมาเป็นตารางแยกบนสุด ("คำร้องใหม่ ยังไม่มีใครรับ")
+   * — งานที่ยังไม่มีใครแตะเลยเคยเป็นแค่แท็บหนึ่งที่ต้องกดก่อนถึงจะเห็น พอเปิดมาที่แท็บ "ทั้งหมด"
+   * มันปนอยู่ในกองเดียวกับงานที่รับไปแล้ว แยกไม่ออกว่ามีอะไรเข้ามาใหม่ (ผู้ใช้แจ้ง 2569-09-08)
+   *
+   * ⚠️ คอลัมน์นี้จะถูก **ตัดออกจากตารางล่าง แท็บ และการ์ดสถิติ** ของโหมดรายการทั้งหมด (กันโชว์ซ้ำสองที่)
+   * แต่ **ไม่มีผลกับโหมดบอร์ด** เลย — บอร์ดยังมีคอลัมน์ครบเหมือนเดิมทุกประการ (ผู้ใช้ยืนยันว่าบอร์ด
+   * อ่านง่ายอยู่แล้ว ไม่ต้องแตะ) · null = กระดานนี้ไม่แยกตาราง
+   */
+  spotlightColumn: string | null;
   /** คอลัมน์ที่ตัดจำนวนแสดง + มีปุ่ม "ดูเพิ่ม" */
   collapseColumns: readonly string[];
   /**
@@ -88,7 +98,6 @@ export const IT_REQUEST_WORKFLOW: RequestWorkflow = {
   historyHref: "/repairs/requests/history",
   cardTabs: [
     { key: "all", accent: "text-foreground" },
-    { key: "new", accent: "text-destructive" },
     { key: "reviewing", accent: "text-warm" },
     { key: "waiting_parts", accent: "text-violet" },
     { key: "converted", accent: "text-violet" },
@@ -97,6 +106,7 @@ export const IT_REQUEST_WORKFLOW: RequestWorkflow = {
   ],
   collapseColumns: ["closed"],
   kpiFilter: { label: "เกิน SLA เดือนนี้ (KPI)", breached: breachedResolveSla },
+  spotlightColumn: "new",
 };
 
 export const PROGRAMMER_REQUEST_WORKFLOW: RequestWorkflow = {
@@ -110,7 +120,6 @@ export const PROGRAMMER_REQUEST_WORKFLOW: RequestWorkflow = {
   historyHref: null,
   cardTabs: [
     { key: "all", accent: "text-foreground" },
-    { key: "new", accent: "text-destructive" },
     { key: "reviewing", accent: "text-warm" },
     { key: "testing", accent: "text-sky" },
     { key: "closed", accent: "text-primary" },
@@ -119,6 +128,7 @@ export const PROGRAMMER_REQUEST_WORKFLOW: RequestWorkflow = {
   collapseColumns: ["closed"],
   // KPI ของโปรแกรมเมอร์คือ P1 (ตอบรับภายใน SLA) ไม่ใช่ M2 ของ IT — ชิปนี้จึงต้องวัดคนละเส้นตาย
   kpiFilter: { label: "เกิน SLA ตอบรับเดือนนี้ (KPI)", breached: breachedRespondSla },
+  spotlightColumn: "new",
 };
 
 const Ctx = createContext<RequestWorkflow>(IT_REQUEST_WORKFLOW);

@@ -414,7 +414,7 @@ export function RequestsInbox({ requests, staff, serverNow, labels, currentEmail
         filtered.length === 0 ? (
           <EmptyBoard filters={activeFilterLabels} onClear={clearAllFilters} />
         ) : (
-          <RequestBoard rows={filtered} staff={staff} nameOf={nameOf} busyIds={busyIds}
+          <RequestBoard rows={filtered} staff={staff} nameOf={nameOf} nowMs={nowMs} busyIds={busyIds}
             onOpen={openDetail} onStatus={onStatus} onAssign={onAssign} onDropCard={onDropCard} mobileColumn={mobileColumn} />
         )
       ) : (

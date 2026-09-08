@@ -10,6 +10,8 @@ interface Props {
   rows: Row[];
   staff: Staff[];
   nameOf: (email: string | null) => string | null;
+  /** นาฬิกาเดินสำหรับหลอด SLA บนการ์ด (ดูคอมเมนต์ใน request-card.tsx/sla-bar.tsx) */
+  nowMs: number;
   busyIds: ReadonlySet<number>;
   onOpen: (r: Row) => void;
   onStatus: (r: Row, status: string) => void;
@@ -20,7 +22,7 @@ interface Props {
   mobileColumn: string;
 }
 
-export function RequestBoard({ rows, staff, nameOf, busyIds, onOpen, onStatus, onAssign, onDropCard, mobileColumn }: Props) {
+export function RequestBoard({ rows, staff, nameOf, nowMs, busyIds, onOpen, onStatus, onAssign, onDropCard, mobileColumn }: Props) {
   const { status: statusLabels } = useTicketLabels();
   const wf = useRequestWorkflow();
   // คอลัมน์บางตัวไม่มีป้ายที่แอดมินตั้งได้ → ใช้ค่า default ของคอลัมน์
@@ -41,6 +43,7 @@ export function RequestBoard({ rows, staff, nameOf, busyIds, onOpen, onStatus, o
           row={r}
           staff={staff}
           nameOf={nameOf}
+          nowMs={nowMs}
           busy={busyIds.has(r.id)}
           onOpen={() => onOpen(r)}
           onStatus={(s) => onStatus(r, s)}
