@@ -269,6 +269,14 @@ export function AssetForm({
         <Label htmlFor="labelAttached">{l}</Label>
       </div>
     ) },
+    // เฉพาะฟอร์มแก้ไข — ตอนเพิ่มใหม่ server ตั้งค่าเริ่มต้นให้เองตามหมวด (defaultPmRequired ใน
+    // pm-types.ts) ไม่ต้องให้เลือกตอนกรอกฟอร์มเพิ่ม กันความสับสนว่าติ๊กแล้วมีผลจริงไหม
+    { key: "pmRequired", defaultLabel: "อยู่ในแผน PM ประจำปี", gate: mode === "edit", node: (l) => (
+      <div className="flex items-center gap-2 pt-6">
+        <input id="pmRequired" type="checkbox" checked={!!value.pmRequired} onChange={(e) => set("pmRequired", e.target.checked)} />
+        <Label htmlFor="pmRequired">{l}</Label>
+      </div>
+    ) },
     { key: "deskPhone", defaultLabel: "เบอร์โต๊ะ", gate: categoryCode === "06", node: (l) => (
       <div className="grid gap-1.5"><Label>{l}</Label><Input value={value.deskPhone ?? ""} onChange={(e) => set("deskPhone", e.target.value)} /></div>
     ) },

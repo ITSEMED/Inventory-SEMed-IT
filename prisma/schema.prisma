@@ -105,6 +105,11 @@ enum PmDeviceType {
   tv
   access_control
   access_point
+  /// เพิ่ม 2569-09-08 ผ่าน /wayfinder (ticket T-G) — แท็บเล็ตอยู่ในขอบเขต PM รอบแรกที่ตกลงกับผู้ใช้
+  /// (คอมพิวเตอร์ + แท็บเล็ต) แต่ไม่เคยมีค่านี้มาก่อน ต้องยัดลง "custom" พิมพ์ checklist เองทุกรอบ
+  /// — ไม่มี Agent telemetry สำหรับแท็บเล็ต (deviceTypeSupportsAgent ใน pm-auto-check.ts ไม่รวมค่านี้)
+  /// checklist จึงเป็น manual ล้วนตลอดไป เหมือน ups/tv/... ที่เหลือ
+  tablet
 }
 
 enum PmStatus {
@@ -559,6 +564,12 @@ model Asset {
   warrantyEnd       DateTime?          @map("warranty_end") @db.Date
   warrantyAdvice    String?            @map("warranty_advice")
   status            AssetStatus        @default(spare)
+  /// อยู่ในแผนบำรุงรักษาเชิงป้องกัน (PM) ประจำปีไหม — ธงต่อเครื่อง ไม่ใช่กฎตามหมวด (ตัดสินใจ 2569-09-08
+  /// ผ่าน /wayfinder: ยืดหยุ่นกว่าเวลามีเครื่องพิเศษที่อยากรวม/ยกเว้นเป็นรายตัว) เป็นตัวหารของ % ที่
+  /// /reports/compliance และ /reports/pm รายงานต่อผู้ตรวจ ISO — backfill ตอน migrate เป็น true ให้
+  /// หมวด 01 (คอมพิวเตอร์ทุกชนิด) + 07 (แท็บเล็ต) สถานะ active/spare (ขอบเขตที่ยืนยันกับผู้ใช้ตอนนั้น)
+  /// เครื่องใหม่ในหมวดเดียวกันได้ค่านี้เป็นค่าเริ่มต้นอัตโนมัติตอนสร้าง (ดู createAsset ใน actions/assets.ts)
+  pmRequired        Boolean            @default(false) @map("pm_required")
   isLoanable        Boolean            @default(false) @map("is_loanable") // ตั้งค่าได้ว่าเครื่องนี้ให้ยืมชั่วคราวได้ไหม (ส่วนใหญ่คือโน้ตบุ๊ก/แท็บเล็ตสำรอง)
   /// ของที่ต้องส่งไปพร้อมเครื่องเวลาให้ยืม (สายชาร์จ/กระเป๋า/เมาส์) — ตั้งตอนเปิด isLoanable
   /// ใช้เป็นค่าตั้งต้นของเช็คลิสต์ตอนส่งมอบ ใบยืมแต่ละใบเก็บสำเนาของตัวเองไว้ แก้เพิ่ม/ลบได้อิสระ ไม่ผูกกลับมาที่นี่
@@ -2579,17 +2590,30 @@ model MovementAttachment {
   @@map("movement_attachments")
 }
 
+/// ที่มาของแถวผลตรวจประจำปี — เพิ่ม 2569-09-08 ผ่าน /wayfinder (ticket T-F) เพราะ AssetInspection
+/// เดิมมี 3 ทางเขียนที่ความหมายไม่เท่ากันแล้ว upsert ทับกันเงียบๆ (ปิดงาน PM ครบ checklist / คนติ๊กเอง
+/// หน้า asset / ปิดรอบตรวจนับที่แค่ยืนยันว่าเครื่องอยู่ตรงนั้น) ตัวเลข "ตรวจแล้ว" ที่รายงาน ISO เห็นจึง
+/// ปนกันทั้ง 3 แบบมาตลอด — `/reports/pm` (อ้างว่าเป็นผลตรวจ PM โดยเฉพาะ) กรองเหลือแค่ source="pm"
+/// ส่วน `/reports/compliance` (การตรวจประจำปีแบบกว้าง) ยังนับทุก source เหมือนเดิม เพราะทั้ง 3 แบบคือ
+/// หลักฐาน "ตรวจสอบเครื่องนี้แล้วในปีนี้" ที่ ISO ต้องการเหมือนกัน แค่คนละความลึก
+enum InspectionSource {
+  pm
+  manual
+  stocktake
+}
+
 model AssetInspection {
-  id             Int       @id @default(autoincrement())
-  assetId        Int       @map("asset_id")
-  fiscalYear     Int       @map("fiscal_year")
-  inspectionDate DateTime? @map("inspection_date") @db.Date
-  inspectedBy    Int?      @map("inspected_by")
-  result         String?   @db.VarChar(20)
+  id             Int              @id @default(autoincrement())
+  assetId        Int              @map("asset_id")
+  fiscalYear     Int              @map("fiscal_year")
+  inspectionDate DateTime?        @map("inspection_date") @db.Date
+  inspectedBy    Int?             @map("inspected_by")
+  result         String?          @db.VarChar(20)
   notes          String?
-  createdAt      DateTime  @default(now()) @map("created_at")
-  asset          Asset     @relation(fields: [assetId], references: [id])
-  inspector      Employee? @relation(fields: [inspectedBy], references: [id])
+  source         InspectionSource @default(manual)
+  createdAt      DateTime         @default(now()) @map("created_at")
+  asset          Asset            @relation(fields: [assetId], references: [id])
+  inspector      Employee?        @relation(fields: [inspectedBy], references: [id])
 
   @@unique([assetId, fiscalYear])
   @@index([fiscalYear])
@@ -2614,6 +2638,11 @@ model PmBatch {
   notes         String?
   createdAt     DateTime     @default(now()) @map("created_at")
   updatedAt     DateTime     @updatedAt @map("updated_at")
+  /// soft delete เพิ่ม 2569-09-08 ผ่าน /wayfinder (ticket T-D) — เดิม deletePmBatch ลบถาวรจริง (hard
+  /// delete + cascade) ไม่มีถังขยะ กู้ไม่ได้เลย ตอนลบ (`deletePmBatch`) จะ set ทั้งแถวนี้และทุก
+  /// PmSchedule ลูกที่ยังไม่ถูกลบเป็นเวลาเดียวกัน — restoreItem("pm_batch") กู้คืนเฉพาะลูกที่ deletedAt
+  /// ตรงกับของแม่พอดี (กันดึงงานที่เคยถูกลบแยกทีละงานก่อนหน้ากลับมาผิดจังหวะ)
+  deletedAt     DateTime?    @map("deleted_at")
 
   department Department?  @relation(fields: [departmentId], references: [id])
   assignedTo Employee?    @relation(fields: [assignedToId], references: [id])
@@ -2640,11 +2669,17 @@ model PmSchedule {
   notes         String?
   createdAt     DateTime     @default(now()) @map("created_at")
   updatedAt     DateTime     @updatedAt @map("updated_at")
+  /// soft delete เพิ่ม 2569-09-08 ผ่าน /wayfinder (ticket T-D) — คู่กับ PmBatch.deletedAt
+  deletedAt     DateTime?    @map("deleted_at")
+  /// อีเมลผู้กดปิดงานจริง (completePmSchedule) — เดิมไม่เก็บเลย มีแต่ assignedToId ที่ตั้งตอนสร้างแผน
+  /// (คนละคนกับที่ลงมือปิดงานจริงได้) ใช้พิมพ์ลงใบบันทึกผล PM (ดู PmFormTemplate/T-E)
+  closedByEmail String?      @map("closed_by_email") @db.VarChar(120)
 
   batch          PmBatch?          @relation(fields: [batchId], references: [id], onDelete: Cascade)
   asset          Asset?            @relation(fields: [assetId], references: [id])
   assignedTo     Employee?         @relation(fields: [assignedToId], references: [id])
   checklistItems PmChecklistItem[]
+  printArchives  PmPrintArchive[]
 
   @@index([status])
   @@index([dueDate])
@@ -2692,6 +2727,60 @@ model PmChecklistItemEvent {
 enum PmCheckSource {
   auto
   manual
+}
+
+// ─── PM FORM TEMPLATE (วางค่าทับ PDF แม่แบบ — เพิ่ม 2569-09-08 ผ่าน /wayfinder ticket T-E) ─────────
+// มิเรอร์ KpiFormTemplate/KpiFormFieldPlacement/KpiPrintArchive ทุกประการ (ดูคอมเมนต์ที่โมเดลนั้นสำหรับ
+// เหตุผลของกลไก rowCount/rowHeight) — ต่างกันแค่ "row" ของ PM คือรายการ checklist ที่ยาวไม่เท่ากันต่อ
+// PmSchedule (ไม่ใช่ 12 เดือนตายตัวแบบ KPI) ดู src/lib/pm-form-fields.ts/pm-form-render.ts
+// ใบเดียวใช้ได้ทุกประเภทงาน PM เหมือน FM-MR-16-1 — ยังไม่มีไฟล์ PDF จริงตอนสร้างโมดูลนี้ ผู้ใช้จะอัปโหลด
+// แม่แบบเองทีหลังผ่าน /pm/settings (ตัดสินใจ 2569-09-08: ไม่ต้องตามหาฟอร์ม ISO ที่มีอยู่ก่อน)
+
+model PmFormTemplate {
+  id             Int      @id @default(autoincrement())
+  pdfPath        String   @map("pdf_path") // path ใน Supabase Storage (MEDIA_BUCKET)
+  pageWidth      Float    @map("page_width")
+  pageHeight     Float    @map("page_height")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+  updatedByEmail String?  @map("updated_by_email") @db.VarChar(120)
+
+  fields PmFormFieldPlacement[]
+
+  @@map("pm_form_templates")
+}
+
+model PmFormFieldPlacement {
+  id         Int    @id @default(autoincrement())
+  templateId Int    @map("template_id")
+  /// รหัสช่อง — อ้างอิงกับ registry คงที่ใน pm-form-fields.ts (ไม่ใช่ FK เพราะเป็นชุดคงที่ในโค้ด)
+  fieldKey   String @map("field_key") @db.VarChar(60)
+  x          Float
+  y          Float
+  width      Float
+  height     Float
+  fontSize   Float  @default(10) @map("font_size")
+  align      String @default("left") @db.VarChar(10) // left | center | right
+  rowCount   Int    @default(1) @map("row_count")
+  rowHeight  Float  @default(0) @map("row_height")
+
+  template PmFormTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+
+  @@unique([templateId, fieldKey])
+  @@map("pm_form_field_placements")
+}
+
+/// สำเนา PDF ทุกครั้งที่กดพิมพ์ใบ PM — เก็บทุกครั้งไม่ทับของเดิม (แบบเดียวกับ KpiPrintArchive)
+model PmPrintArchive {
+  id             Int      @id @default(autoincrement())
+  scheduleId     Int      @map("schedule_id")
+  filePath       String   @map("file_path")
+  printedAt      DateTime @default(now()) @map("printed_at")
+  printedByEmail String?  @map("printed_by_email") @db.VarChar(120)
+
+  schedule PmSchedule @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+
+  @@index([scheduleId])
+  @@map("pm_print_archives")
 }
 
 model AlertNotification {

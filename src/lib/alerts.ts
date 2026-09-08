@@ -215,13 +215,13 @@ export async function getAlerts(): Promise<Alerts> {
     }),
     // PM เกินกำหนด (ยังไม่เสร็จ) — เทียบกับเที่ยงคืนวันนี้ เหตุผลเดียวกับ overdueRepair ด้านบน
     prisma.pmSchedule.findMany({
-      where: { status: { not: "done" }, dueDate: { lt: todayStart } },
+      where: { status: { not: "done" }, dueDate: { lt: todayStart }, deletedAt: null },
       select: { id: true, pmNo: true, deviceName: true, dueDate: true },
       orderBy: { dueDate: "asc" }, take: ALERT_QUERY_CAP.pmOverdue,
     }),
     // PM ครบกำหนดวันนี้ (ยังไม่เกิน)
     prisma.pmSchedule.findMany({
-      where: { status: { not: "done" }, dueDate: { gte: todayStart, lte: todayEnd } },
+      where: { status: { not: "done" }, dueDate: { gte: todayStart, lte: todayEnd }, deletedAt: null },
       select: { id: true, pmNo: true, deviceName: true, dueDate: true },
       orderBy: { dueDate: "asc" }, take: ALERT_QUERY_CAP.pmDueToday,
     }),
@@ -251,9 +251,14 @@ export async function getAlerts(): Promise<Alerts> {
       select: { id: true, contractNo: true, title: true, endDate: true },
       orderBy: { endDate: "asc" },
     }),
-    prisma.asset.count({ where: { status: { in: ["active", "spare"] } } }),
-    // นับเฉพาะการตรวจของเครื่องที่ยัง active/spare (กัน undercount จากเครื่องที่ตรวจแล้วภายหลัง retire)
-    prisma.assetInspection.count({ where: { fiscalYear: currentBE, asset: { status: { in: ["active", "spare"] } } } }),
+    // เพิ่ม 2569-09-08 ผ่าน /wayfinder (ticket T-C/T-H) — เดิมนับอุปกรณ์ active/spare "ทั้งหมด" เป็น
+    // ตัวหาร ทั้งที่ไม่มีที่ไหนบอกว่าเครื่องไหน "ต้องตรวจ PM" จริง กรองเหลือเฉพาะ pmRequired=true แล้ว
+    // (ธงต่อเครื่อง) — ผลคือ "ยังไม่ตรวจ PM ปีนี้" ที่ขึ้น /alerts + digest Discord/Telegram ทุกวันอยู่แล้ว
+    // กลายเป็นตัวเตือนที่ตรงความจริง (แทนการเพิ่มหมวดแจ้งเตือนใหม่ทั้งหมวด — กลไกเดิมนี้ทำหน้าที่
+    // "แค่เตือน ให้คนสร้างเอง" ตามที่ผู้ใช้เลือกไว้แล้ว แค่ตัวหารผิดมาตลอด)
+    prisma.asset.count({ where: { status: { in: ["active", "spare"] }, pmRequired: true } }),
+    // นับเฉพาะการตรวจของเครื่องที่อยู่ในแผน PM และยัง active/spare (กัน undercount จากเครื่องที่ตรวจแล้วภายหลัง retire)
+    prisma.assetInspection.count({ where: { fiscalYear: currentBE, asset: { status: { in: ["active", "spare"] }, pmRequired: true } } }),
     // ยืมอุปกรณ์แล้วเลยกำหนดคืน — เดิมระบบไม่เคยมองตารางนี้เลย ของยืมออกไปแล้วหายเงียบได้
     // เทียบกับเที่ยงคืนวันนี้ (endDate เป็น @db.Date) เหตุผลเดียวกับ overdueRepair ด้านบน
     prisma.assetLoan.findMany({

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { QrCode } from "lucide-react";
+import { QrCode, Settings } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { PageShell } from "@/components/layout/page-shell";
 import { PmDashboard, type PmScheduleRow, type EmployeeOption, type PmAssetOption, type DepartmentOption, type PmBatchRow } from "./pm-dashboard";
@@ -15,7 +15,7 @@ const CLOSED_CUTOFF = new Date(Date.now() - 18 * 30 * 86400000);
 export default async function PmPage() {
   const [schedules, employees, assets, departments, batches, categories] = await Promise.all([
     prisma.pmSchedule.findMany({
-      where: { OR: [{ status: { not: "done" } }, { dueDate: { gte: CLOSED_CUTOFF } }] },
+      where: { deletedAt: null, OR: [{ status: { not: "done" } }, { dueDate: { gte: CLOSED_CUTOFF } }] },
       include: { assignedTo: true, checklistItems: { orderBy: { sortOrder: "asc" } }, asset: true },
       orderBy: { dueDate: "desc" },
     }),
@@ -29,8 +29,8 @@ export default async function PmPage() {
     // PmBatch ไม่มีช่อง status ของตัวเอง (สถานะมาจากงานย่อยข้างใน) — เก็บแบตช์ที่ยังมีงานค้างอย่างน้อย
     // 1 ชิ้นไว้เสมอ (ไม่จำกัดอายุ) + แบตช์ล่าสุด 18 เดือน ตัดเฉพาะแบตช์เก่าที่ทุกงานเสร็จหมดแล้วทิ้ง
     prisma.pmBatch.findMany({
-      where: { OR: [{ scheduledDate: { gte: CLOSED_CUTOFF } }, { tasks: { some: { status: { not: "done" } } } }] },
-      include: { department: { select: { name: true } }, assignedTo: { select: { fullName: true } }, tasks: { select: { status: true } } },
+      where: { deletedAt: null, OR: [{ scheduledDate: { gte: CLOSED_CUTOFF } }, { tasks: { some: { status: { not: "done" }, deletedAt: null } } }] },
+      include: { department: { select: { name: true } }, assignedTo: { select: { fullName: true } }, tasks: { where: { deletedAt: null }, select: { status: true } } },
       orderBy: { scheduledDate: "desc" },
     }),
     // เฉพาะหมวดที่ทำ PM จริง (ดู PM_TYPES) — ชื่อจริงจาก DB ไม่ hardcode ในโค้ด
@@ -119,7 +119,14 @@ export default async function PmPage() {
   return (
     <PageShell title="แผนงานบำรุงรักษา (PM)" subtitle="จัดการและติดตามแผน Preventive Maintenance">
       {/* พิมพ์สติ๊กเกอร์ QR เดิมเป็นลิงก์ระดับบนในเมนูข้าง — เป็นเครื่องมือของโมดูล PM ย้ายมาไว้ที่นี่แทน */}
-      <div className="flex justify-end">
+      <div className="flex flex-wrap justify-end gap-2">
+        <Link
+          href="/pm/settings"
+          className="flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+        >
+          <Settings className="h-3.5 w-3.5 shrink-0" aria-hidden />
+          ตั้งค่าแม่แบบใบบันทึกผล
+        </Link>
         <Link
           href="/pm/labels"
           className="flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"

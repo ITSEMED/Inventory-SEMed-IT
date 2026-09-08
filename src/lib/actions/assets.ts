@@ -17,6 +17,7 @@ import { STATUS_MOVE, clearsOwner, type StatusValue, type MoveType } from "@/lib
 import { blockDeleteReason, type AssetHistoryCounts } from "@/lib/assets/delete-guard";
 import { closeRepair } from "./repairs";
 import { OPEN_TICKET_WHERE } from "@/lib/repair-status";
+import { defaultPmRequired } from "@/lib/pm-types";
 
 type ActionResult = { ok: boolean; error?: string };
 
@@ -500,6 +501,9 @@ async function insertAssetTx(
       screenSize: d.screenSize || null,
       color: d.color || null,
       labelAttached: d.labelAttached ?? false,
+      // ตั้งอัตโนมัติตามหมวด ไม่รับค่าจากฟอร์มเพิ่มอุปกรณ์เลย (ฟอร์มไม่มีช่องนี้ตอนเพิ่ม — เห็นเฉพาะ
+      // ตอนแก้ไข) แก้ทีหลังได้ผ่าน updateAsset ถ้าต้องการยกเว้น/รวมเครื่องพิเศษเป็นรายตัว
+      pmRequired: defaultPmRequired(categoryCode),
       acquisitionSource: d.acquisitionSource ?? "purchase", // default: ซื้อ
       customData,
     },
@@ -809,6 +813,7 @@ export async function updateAsset(input: {
     screenSize?: string | null;
     color?: string | null;
     labelAttached?: boolean;
+    pmRequired?: boolean;
     status?: "active" | "spare" | "repair" | "retired" | "lost";
     acquisitionSource?: "purchase" | "from_stock" | "donation" | "transfer" | null;
     remark?: string | null;
@@ -887,6 +892,7 @@ export async function updateAsset(input: {
           screenSize: d.screenSize,
           color: d.color,
           labelAttached: d.labelAttached,
+          pmRequired: d.pmRequired,
           status: d.status,
           acquisitionSource: d.acquisitionSource ?? undefined,
           remark: d.remark,
@@ -920,7 +926,7 @@ export async function updateAsset(input: {
         dateAdded: before.dateAdded, warrantyEnd: before.warrantyEnd, warrantyAdvice: before.warrantyAdvice,
         purchasePrice: before.purchasePrice != null ? Number(before.purchasePrice) : null,
         vendorName: before.vendor?.name ?? null, status: before.status, remark: before.remark,
-        color: before.color, labelAttached: before.labelAttached,
+        color: before.color, labelAttached: before.labelAttached, pmRequired: before.pmRequired,
       },
       { ...d, dateAdded: d.dateAdded ? parseDateInput(d.dateAdded) : d.dateAdded === "" ? null : undefined,
         warrantyEnd: d.warrantyEnd ? parseDateInput(d.warrantyEnd) : d.warrantyEnd === "" ? null : undefined },
@@ -929,7 +935,7 @@ export async function updateAsset(input: {
         manufacturerBarcode: "บาร์โค้ดผู้ผลิต", itemType: "ชนิด",
         location: "ที่ตั้ง", dateAdded: "วันที่ได้มา", warrantyEnd: "หมดประกัน", warrantyAdvice: "หมายเหตุประกัน",
         purchasePrice: "ราคา", vendorName: "ผู้ขาย", status: "สถานะ", remark: "หมายเหตุ",
-        color: "สี", labelAttached: "ติด Label แล้ว",
+        color: "สี", labelAttached: "ติด Label แล้ว", pmRequired: "อยู่ในแผน PM ประจำปี",
       },
     ) : "";
     await logAudit({ entity: "asset", entityId: input.assetId, entityRef: before?.assetId, action: "update", byEmail: email, summary: changes ? `แก้ไข: ${changes}` : "แก้ไขข้อมูลอุปกรณ์" });

@@ -31,7 +31,7 @@ export const EXPECTED_BACKUP_TABLE_KEYS = [
   "assetMovements", "movementAttachments", "repairTickets", "repairComments", "repairAttachments",
   "upsBatteryReplacements", "upsBatteries", "printerTonerReplacements", "assetDisposals", "assetProblemNotes",
   "maintenanceVisits", "maintenanceVisitRounds", "maintenanceSigners", "maintenanceAttachments", "maintenanceParts", "assetAttachments",
-  "assetInspections", "pmBatches", "pmSchedules", "pmChecklistItems", "stockItems", "stockTransactions",
+  "assetInspections", "pmBatches", "pmSchedules", "pmChecklistItems", "pmChecklistItemEvents", "stockItems", "stockTransactions",
   "alertNotifications", "softwareLicenses", "licenseKeys", "licenseInstallations", "repairRequests",
   "procurementRequests", "procurementRequestItems", "floorPlans", "floorRooms", "devicePlacements",
   "budgetLines", "expenses", "auditLogs",
@@ -111,6 +111,7 @@ async function collectAllTables() {
   const pmBatches = await backupPrisma.pmBatch.findMany();
   const pmSchedules = await backupPrisma.pmSchedule.findMany();
   const pmChecklistItems = await backupPrisma.pmChecklistItem.findMany();
+  const pmChecklistItemEvents = await backupPrisma.pmChecklistItemEvent.findMany();
   const stockItems = await backupPrisma.stockItem.findMany();
   const stockTransactions = await backupPrisma.stockTransaction.findMany();
   const alertNotifications = await backupPrisma.alertNotification.findMany();
@@ -171,7 +172,7 @@ async function collectAllTables() {
     assetTvDetails, assetPrinterDetails, assetComponents, assetMovements, movementAttachments,
     repairTickets, repairComments, repairAttachments, upsBatteryReplacements, upsBatteries, printerTonerReplacements,
     assetDisposals, assetProblemNotes, maintenanceVisits, maintenanceVisitRounds, maintenanceSigners, maintenanceAttachments, maintenanceParts,
-    assetAttachments, assetInspections, pmBatches, pmSchedules, pmChecklistItems,
+    assetAttachments, assetInspections, pmBatches, pmSchedules, pmChecklistItems, pmChecklistItemEvents,
     stockItems, stockTransactions, alertNotifications, softwareLicenses, licenseKeys, licenseInstallations,
     repairRequests, procurementRequests, procurementRequestItems, floorPlans, floorRooms, devicePlacements,
     budgetLines, expenses, auditLogs,

@@ -50,7 +50,7 @@ export default async function TodayCalendarPage() {
       },
     }),
     prisma.pmSchedule.findMany({
-      where: { status: { not: "done" }, dueDate: { gte: from, lte: to } },
+      where: { status: { not: "done" }, dueDate: { gte: from, lte: to }, deletedAt: null },
       select: {
         id: true, pmNo: true, dueDate: true, deviceName: true, status: true, location: true, notes: true,
         // PM ผูกกับ asset แบบ optional (บางรายการเป็นเครื่องนอกทะเบียน) — ดึงเลขครุภัณฑ์มาทำลิงก์

@@ -6,12 +6,12 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { DataTable, type Column } from "@/components/ui/data-table";
-import { RotateCcw, Trash2, Users, Building2, AppWindow, Inbox, ShoppingCart, Package, KeyRound, Palette, GanttChartSquare, Receipt, Table2 } from "lucide-react";
+import { RotateCcw, Trash2, Users, Building2, AppWindow, Inbox, ShoppingCart, Package, KeyRound, Palette, GanttChartSquare, Receipt, Table2, ClipboardCheck } from "lucide-react";
 import { restoreItem, purgeItem, type TrashKind } from "@/lib/actions/trash";
 import { TH_TIME_ZONE } from "@/lib/utils";
 
 export type TrashItem = { id: number; label: string; sub: string; deletedAt: string };
-export type TrashData = { employees: TrashItem[]; departments: TrashItem[]; software: TrashItem[]; requests: TrashItem[]; procurements: TrashItem[]; assets: TrashItem[]; accessRequests: TrashItem[]; designRequests: TrashItem[]; budgetProjects: TrashItem[]; expenses: TrashItem[]; budgetLines: TrashItem[] };
+export type TrashData = { employees: TrashItem[]; departments: TrashItem[]; software: TrashItem[]; requests: TrashItem[]; procurements: TrashItem[]; assets: TrashItem[]; accessRequests: TrashItem[]; designRequests: TrashItem[]; budgetProjects: TrashItem[]; expenses: TrashItem[]; budgetLines: TrashItem[]; pmBatches: TrashItem[]; pmSchedules: TrashItem[] };
 
 const SECTIONS: { kind: TrashKind; title: string; icon: typeof Users; key: keyof TrashData }[] = [
   { kind: "employee", title: "พนักงาน", icon: Users, key: "employees" },
@@ -25,6 +25,8 @@ const SECTIONS: { kind: TrashKind; title: string; icon: typeof Users; key: keyof
   { kind: "budget_project", title: "โครงการงบประมาณ", icon: GanttChartSquare, key: "budgetProjects" },
   { kind: "expense", title: "ค่าใช้จ่าย (งบประมาณ)", icon: Receipt, key: "expenses" },
   { kind: "budget_line", title: "รายการแผนงบ", icon: Table2, key: "budgetLines" },
+  { kind: "pm_batch", title: "รอบ PM", icon: ClipboardCheck, key: "pmBatches" },
+  { kind: "pm_schedule", title: "แผน PM รายเครื่อง", icon: ClipboardCheck, key: "pmSchedules" },
 ];
 const SECTION_BY_KIND = new Map(SECTIONS.map((s) => [s.kind, s]));
 

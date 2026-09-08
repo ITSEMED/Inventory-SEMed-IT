@@ -543,6 +543,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
     ...(["02", "08"].includes(asset.category.code) ? [{ key: "screenSize", label: "ขนาดหน้าจอ", value: asset.screenSize as React.ReactNode, empty: !asset.screenSize }] : []),
     { key: "color", label: "สี", value: asset.color, empty: !asset.color },
     { key: "labelAttached", label: "ติด Label แล้ว", value: asset.labelAttached ? "ติดแล้ว" : "ยังไม่ติด", empty: false },
+    { key: "pmRequired", label: "แผน PM ประจำปี", value: asset.pmRequired ? "อยู่ในแผน" : "ไม่อยู่ในแผน", empty: false },
   ];
 
   // แถบลิงก์ข้ามไปยังส่วนต่างๆ ของหน้า — เดิมหน้านี้เป็นการ์ดเรียงยาว ~13-16 ใบไม่มีทางกระโดดข้ามเลย
@@ -629,6 +630,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
               screenSize: asset.screenSize ?? null,
               color: asset.color ?? null,
               labelAttached: asset.labelAttached,
+              pmRequired: asset.pmRequired,
               cpu: spec?.cpu, ram: spec?.ram, vga: spec?.vga, deviceType: spec?.deviceType, edrInstalled: spec?.edrInstalled,
               storage: spec?.storage, motherboard: spec?.motherboard, psu: spec?.psu,
               caseChassis: spec?.caseChassis, cooler: spec?.cooler, otherSpec: spec?.otherSpec,

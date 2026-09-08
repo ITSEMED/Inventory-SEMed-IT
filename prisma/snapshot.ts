@@ -62,6 +62,7 @@ async function collect() {
     pmBatches: await prisma.pmBatch.findMany(),
     pmSchedules: await prisma.pmSchedule.findMany(),
     pmChecklistItems: await prisma.pmChecklistItem.findMany(),
+    pmChecklistItemEvents: await prisma.pmChecklistItemEvent.findMany(),
     stockItems: await prisma.stockItem.findMany(),
     stockTransactions: await prisma.stockTransaction.findMany(),
     alertNotifications: await prisma.alertNotification.findMany(),

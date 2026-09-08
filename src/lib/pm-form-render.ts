@@ -1,0 +1,114 @@
+import "server-only";
+import { PDFDocument } from "pdf-lib";
+import { prisma } from "@/lib/prisma";
+import { createAdminClient, MEDIA_BUCKET } from "@/lib/supabase/admin";
+import { drawOverlayText, embedOverlayFont, type OverlayPlacement } from "@/lib/pdf-overlay";
+import { formatDate, formatDateTime } from "@/lib/utils";
+import { PM_TYPE_MAP } from "@/lib/pm-types";
+import type { PmDeviceType } from "@prisma/client";
+
+/**
+ * พิมพ์ใบบันทึกผล PM แบบวางค่าทับแม่แบบจริง (แนว Crystal Reports เดียวกับ FM-IT-01/09/10 และ
+ * FM-MR-16-1) — ใบเดียวใช้ได้ทุกประเภทงาน PM มิเรอร์ renderKpiFormOverlay ทุกประการ ต่างกันแค่ไม่มี
+ * dynamic-split column (checklist วาดเป็นแถวซ้ำธรรมดา ไม่ต้องแบ่งคอลัมน์ย่อย)
+ * คืน null ถ้ายังไม่ได้อัปโหลด/วางตำแหน่งช่องไว้ ให้ผู้เรียก fallback เป็นข้อความแจ้งเตือนแทน
+ */
+
+export async function archivePmPrintPdf(scheduleId: number, bytes: Uint8Array, printedByEmail: string | null): Promise<void> {
+  try {
+    const admin = createAdminClient();
+    const path = `pm-print-archives/${scheduleId}/${Date.now()}.pdf`;
+    const { error } = await admin.storage.from(MEDIA_BUCKET).upload(path, Buffer.from(bytes), { contentType: "application/pdf" });
+    if (error) return;
+    await prisma.pmPrintArchive.create({ data: { scheduleId, filePath: path, printedByEmail } });
+  } catch {
+    // เก็บสำเนาไม่สำเร็จ — ไม่ throw กัน route ที่เรียกใช้ตอบ error ทั้งที่พิมพ์ได้จริง
+  }
+}
+
+export async function renderPmFormOverlay(scheduleId: number, printedByEmail: string | null): Promise<Uint8Array | null> {
+  const template = await prisma.pmFormTemplate.findFirst({ include: { fields: true } });
+  if (!template || template.fields.length === 0) return null;
+
+  const task = await prisma.pmSchedule.findUnique({
+    where: { id: scheduleId },
+    include: {
+      checklistItems: { orderBy: { sortOrder: "asc" }, select: { label: true, checked: true } },
+      assignedTo: { select: { fullName: true } },
+      batch: { select: { batchNo: true, fiscalYear: true, department: { select: { name: true } } } },
+    },
+  });
+  if (!task) return null;
+
+  const admin = createAdminClient();
+  const { data: file, error } = await admin.storage.from(MEDIA_BUCKET).download(template.pdfPath);
+  if (error || !file) return null;
+
+  const pdfDoc = await PDFDocument.load(await file.arrayBuffer());
+  const font = await embedOverlayFont(pdfDoc);
+  const page = pdfDoc.getPages()[0];
+  const pageHeight = template.pageHeight;
+
+  const fiscalYear = task.batch?.fiscalYear ?? new Date(task.dueDate).getFullYear() + 543 - (new Date(task.dueDate).getMonth() < 9 ? 1 : 0);
+
+  for (const f of template.fields) {
+    if (f.rowCount > 1 && f.fieldKey === "checklist_row") {
+      drawChecklistRows(page, font, pageHeight, f, task.checklistItems);
+      continue;
+    }
+    const text = resolveStaticFieldValue(f.fieldKey, task, fiscalYear, printedByEmail);
+    drawOverlayText(page, font, pageHeight, text, f);
+  }
+
+  return pdfDoc.save();
+}
+
+type PmScheduleForRender = {
+  pmNo: string; deviceType: PmDeviceType; deviceName: string; location: string | null;
+  dueDate: Date; completedDate: Date | null; notes: string | null; closedByEmail: string | null;
+  assignedTo: { fullName: string } | null;
+  batch: { batchNo: string; department: { name: string } | null } | null;
+};
+
+/** ช่องหัวใบ/บล็อกพิมพ์ — ค่าเดียวต่อใบ ไม่ผูกกับ checklist item ไหน
+ *  หมายเหตุ: "result" ไม่ได้เก็บลง PmSchedule เอง (ผลตรวจจริงถูกเขียนต่อที่ AssetInspection ตอนปิดงาน
+ *  ผ่าน writeInspectionFromPm — ที่นี่แสดงจาก checklist ครบ/ไม่ครบแทนเพื่อไม่ต้อง query เพิ่ม) */
+function resolveStaticFieldValue(fieldKey: string, task: PmScheduleForRender, fiscalYear: number, printedByEmail: string | null): string {
+  switch (fieldKey) {
+    case "pm_no": return task.pmNo;
+    case "batch_no": return task.batch?.batchNo ?? "-";
+    case "device_type_label": return PM_TYPE_MAP[task.deviceType]?.categoryCode ? `${PM_TYPE_MAP[task.deviceType].categoryCode} · ${task.deviceType}` : task.deviceType;
+    case "device_name": return task.deviceName;
+    case "location": return task.location ?? "";
+    case "department_name": return task.batch?.department?.name ?? "";
+    case "assigned_to_name": return task.assignedTo?.fullName ?? "";
+    case "fiscal_year": return String(fiscalYear);
+    case "due_date": return formatDate(task.dueDate);
+    case "completed_date": return task.completedDate ? formatDate(task.completedDate) : "";
+    case "result": return task.completedDate ? "ปิดงานแล้ว" : "";
+    case "notes": return task.notes ?? "";
+    case "closed_by_email": return task.closedByEmail ?? "";
+    case "printed_by_name": return printedByEmail ?? "";
+    case "printed_at": return formatDateTime(new Date());
+    default: return "";
+  }
+}
+
+/** วาดรายการ checklist เป็นแถวซ้ำ — คำนวณตำแหน่ง y ของแต่ละแถวจาก placement แถวแรก (rowCount ที่ 1)
+ *  เหมือน drawRepeatingRow ของ KPI แต่ไม่มี dynamic-split (checklist ไม่ต้องแบ่งคอลัมน์ย่อย)
+ *  ใช้ "[X]"/"[ ]" นำหน้าป้ายชื่อ — ห้ามใช้ตัวอักษร Unicode checkbox/checkmark (ฟอนต์ Sarabun ไม่มีกลีฟ
+ *  นี้ ดูบทเรียนเดียวกับ access-form-fields.ts) */
+function drawChecklistRows(
+  page: Parameters<typeof drawOverlayText>[0],
+  font: Parameters<typeof drawOverlayText>[1],
+  pageHeight: number,
+  f: OverlayPlacement & { rowCount: number; rowHeight: number },
+  items: { label: string; checked: boolean }[]
+): void {
+  const n = Math.min(items.length, f.rowCount);
+  for (let i = 0; i < n; i++) {
+    const item = items[i];
+    const rowPlacement: OverlayPlacement = { ...f, y: f.y + i * f.rowHeight };
+    drawOverlayText(page, font, pageHeight, `${item.checked ? "[X]" : "[ ]"} ${item.label}`, rowPlacement);
+  }
+}

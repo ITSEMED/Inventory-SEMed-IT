@@ -15,6 +15,10 @@ export type AssetFormState = {
   floorRoomId: string;
   vendorName: string; status: string; remark: string; screenSize: string; acquisitionSource: string;
   color: string; labelAttached: boolean;
+  /** อยู่ในแผนบำรุงรักษาเชิงป้องกัน (PM) ประจำปีไหม — โชว์เฉพาะฟอร์มแก้ไข (server ตั้งค่าเริ่มต้นให้
+   *  อัตโนมัติตามหมวดตอนสร้างใหม่ ดู defaultPmRequired ใน pm-types.ts) แก้ทีหลังได้เสมอเพราะเป็นธง
+   *  ต่อเครื่อง ไม่ใช่กฎตายตัวตามหมวด */
+  pmRequired: boolean;
   /** เลข Advice/เคลมประกันของร้าน (แยกจาก S/N) — บางร้านออกเลขอ้างอิงประกันของตัวเอง */
   warrantyAdvice: string;
   // network / credentials (top-level ที่ dialog ใช้)
@@ -55,7 +59,7 @@ export const BLANK_ASSET_FORM: AssetFormState = {
   floorRoomId: "",
   vendorName: "", status: "spare", remark: "", screenSize: "", acquisitionSource: "purchase",
   warrantyAdvice: "",
-  color: "", labelAttached: false,
+  color: "", labelAttached: false, pmRequired: false,
   ipAddress: "", loginUser: "", loginPass: "", hikconnectPass: "",
   macAddress: "", firmwareVersion: "", port: "", deviceNumber: "",
   label: "",

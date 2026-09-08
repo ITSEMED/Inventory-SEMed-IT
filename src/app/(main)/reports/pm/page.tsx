@@ -42,15 +42,20 @@ export default async function PmReportPage({ searchParams }: { searchParams: Pro
 
   const [operator, inspections, activeAssetCount] = await Promise.all([
     getOperator(),
+    // เพิ่ม 2569-09-08 ผ่าน /wayfinder (ticket T-F) — หน้านี้อ้างว่าเป็น "ผลตรวจ PM ประจำปี" โดยเฉพาะ
+    // แต่เดิมนับทุก AssetInspection ปนกันทั้ง 3 ที่มา (ปิดงาน PM / คนติ๊กเองหน้า asset / ปิดรอบตรวจนับ
+    // ที่แค่ยืนยันว่าเครื่องอยู่ตรงนั้น) กรองเหลือเฉพาะ source="pm" ให้ตรงชื่อหน้าจริง
     prisma.assetInspection.findMany({
-      where: { inspectionDate: { gte: range.from, lte: range.to } },
+      where: { inspectionDate: { gte: range.from, lte: range.to }, source: "pm" },
       include: {
         asset: { select: { assetId: true, deviceName: true, department: { select: { name: true } } } },
         inspector: { select: { fullName: true } },
       },
       orderBy: { inspectionDate: "desc" },
     }),
-    prisma.asset.count({ where: { status: "active" } }),
+    // ตัวหาร = เครื่องที่อยู่ในแผน PM จริง (pmRequired) ไม่ใช่ทุกเครื่อง active — เดิมนับ "active" เฉยๆ
+    // ด้วย (ไม่รวม spare) ปรับให้ตรงกับ IN_SERVICE ของ /reports/compliance (T-C)
+    prisma.asset.count({ where: { status: { in: ["active", "spare"] }, pmRequired: true } }),
   ]);
 
   if (inspections.length === 0) {

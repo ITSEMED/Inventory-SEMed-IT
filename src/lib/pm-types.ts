@@ -1,4 +1,4 @@
-import { Monitor, Printer, Network, Camera, Server, FileEdit, BatteryCharging, Tv, DoorOpen, Wifi, type LucideIcon } from "lucide-react";
+import { Monitor, Printer, Network, Camera, Server, FileEdit, BatteryCharging, Tv, DoorOpen, Wifi, Tablet, type LucideIcon } from "lucide-react";
 import type { PmDeviceType } from "@prisma/client";
 
 /**
@@ -32,6 +32,13 @@ export const PM_TYPES: PmTypeDef[] = [
   {
     key: "server", categoryCode: "01", icon: Server,
     checklist: ["ตรวจสอบ Log", "ตรวจสอบพื้นที่จัดเก็บ", "สำรองข้อมูล", "ตรวจสอบอุณหภูมิ/พัดลม", "อัพเดท Security Patch"],
+  },
+  {
+    // เพิ่ม 2569-09-08 ผ่าน /wayfinder (ticket T-G) — แท็บเล็ตอยู่ในขอบเขต PM รอบแรก ไม่มี Agent
+    // telemetry (deviceTypeSupportsAgent ใน pm-auto-check.ts ไม่รวม "tablet") checklist จึงเป็น manual
+    // ล้วน ไม่มี ruleKey ผูกไว้เลยสักข้อ (ดู CHECKLIST_RULE_KEY_BY_LABEL ด้านล่าง)
+    key: "tablet", categoryCode: "07", icon: Tablet,
+    checklist: ["ตรวจสอบแบตเตอรี่/การชาร์จ", "ตรวจสอบหน้าจอ/ทัชสกรีน", "ตรวจสอบพื้นที่จัดเก็บ", "อัพเดทระบบปฏิบัติการ", "ตรวจสอบการลงทะเบียน MDM", "ทำความสะอาดตัวเครื่อง"],
   },
   {
     key: "ups", categoryCode: "05", icon: BatteryCharging,
@@ -91,3 +98,13 @@ export const CHECKLIST_RULE_KEY_BY_LABEL: Record<string, string> = {
 export const CATEGORY_TO_PM_TYPE: Record<string, PmDeviceType> = Object.fromEntries(
   PM_TYPES.filter((t) => t.categoryCode).map((t) => [t.categoryCode as string, t.key])
 );
+
+/** หมวดที่อยู่ในขอบเขต PM ประจำปีรอบแรก (ตกลงกับผู้ใช้ 2569-09-08 ผ่าน /wayfinder) — คอมพิวเตอร์ทุกชนิด
+ *  (01) + แท็บเล็ต (07) ใช้ตัดสิน `Asset.pmRequired` เริ่มต้นตอนสร้างอุปกรณ์ใหม่เท่านั้น (ไม่ผูกกับ
+ *  ฟอร์มเพิ่มอุปกรณ์ — ตั้งอัตโนมัติฝั่ง server แล้วแก้ทีหลังได้จากฟอร์มแก้ไข เพราะเป็นธงต่อเครื่องที่
+ *  ยืดหยุ่นได้ ไม่ใช่กฎตายตัวตามหมวด) */
+export const PM_REQUIRED_DEFAULT_CATEGORY_CODES = new Set(["01", "07"]);
+
+export function defaultPmRequired(categoryCode: string): boolean {
+  return PM_REQUIRED_DEFAULT_CATEGORY_CODES.has(categoryCode);
+}

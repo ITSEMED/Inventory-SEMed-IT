@@ -14,6 +14,7 @@ import {
   Building2,
   User,
   Layers,
+  Printer,
 } from "lucide-react";
 import { PM_TYPES, type PmTypeDef } from "@/lib/pm-types";
 import type { PmDeviceType } from "@prisma/client";
@@ -423,6 +424,20 @@ function TaskTable({
                   </Badge>
                 </td>
                 <td className="px-4 py-3 text-right">
+                  {/* พิมพ์ใบบันทึกผล PM — ใช้งานได้ทุกสถานะ (รวมงานที่ปิดแล้ว ต่างจากคลิกแถวที่เปิดได้
+                      เฉพาะงานยังไม่เสร็จ) คืน 404 ถ้ายังไม่ได้ตั้งค่าแม่แบบที่ /pm/settings — เปิดแท็บ
+                      ใหม่แล้วให้เบราว์เซอร์แสดง error เอง (เหมือนปุ่มพิมพ์ใบ KPI) */}
+                  <a
+                    href={`/api/pm/${s.id}/overlay-pdf`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={(e) => e.stopPropagation()}
+                    aria-label={`พิมพ์ใบบันทึกผล PM ${s.pmNo}`}
+                    title="พิมพ์ใบบันทึกผล PM"
+                    className="inline-flex rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                  >
+                    <Printer className="h-3.5 w-3.5" />
+                  </a>
                   <button
                     type="button"
                     aria-label={`ลบแผน PM ${s.pmNo}`}
@@ -464,15 +479,28 @@ function TaskTable({
                   <span className="block text-2xs text-muted-foreground">{s.location ?? "-"}</span>
                 </span>
               </div>
-              <button
-                type="button"
-                aria-label={`ลบแผน PM ${s.pmNo}`}
-                title="ลบแผน PM"
-                onClick={(e) => { e.stopPropagation(); onDelete(s); }}
-                className="shrink-0 rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive/40"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-              </button>
+              <div className="flex shrink-0 items-center gap-0.5">
+                <a
+                  href={`/api/pm/${s.id}/overlay-pdf`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={(e) => e.stopPropagation()}
+                  aria-label={`พิมพ์ใบบันทึกผล PM ${s.pmNo}`}
+                  title="พิมพ์ใบบันทึกผล PM"
+                  className="inline-flex rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                >
+                  <Printer className="h-3.5 w-3.5" />
+                </a>
+                <button
+                  type="button"
+                  aria-label={`ลบแผน PM ${s.pmNo}`}
+                  title="ลบแผน PM"
+                  onClick={(e) => { e.stopPropagation(); onDelete(s); }}
+                  className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive/40"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              </div>
             </div>
             <p className="font-mono text-2xs text-primary">{s.pmNo}</p>
             <div className="flex flex-wrap items-center gap-2 text-2xs text-muted-foreground">

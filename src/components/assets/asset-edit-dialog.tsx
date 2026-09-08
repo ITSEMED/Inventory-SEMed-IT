@@ -30,6 +30,7 @@ type Init = {
   screenSize?: string | null;   // จอ (02) / ทีวี (08)
   color?: string | null;
   labelAttached?: boolean;
+  pmRequired?: boolean;
   // computer
   cpu?: string | null; ram?: string | null; vga?: string | null; deviceType?: string | null; edrInstalled?: boolean;
   storage?: string | null; motherboard?: string | null; psu?: string | null; caseChassis?: string | null;
@@ -93,6 +94,7 @@ export function AssetEditDialog({ init, triggerClassName }: {
     screenSize: init.screenSize ?? "",
     color: init.color ?? "",
     labelAttached: !!init.labelAttached,
+    pmRequired: !!init.pmRequired,
     ipAddress: init.ipAddress ?? "",
     loginUser: init.loginUser ?? "",
     loginPass: "",
@@ -206,7 +208,7 @@ export function AssetEditDialog({ init, triggerClassName }: {
           vendorName: f.vendorName || null,
           siteId: f.siteId ? Number(f.siteId) : null,
           ...(showScreen ? { screenSize: f.screenSize || null } : {}),
-          color: f.color || null, labelAttached: f.labelAttached,
+          color: f.color || null, labelAttached: f.labelAttached, pmRequired: f.pmRequired,
           status: f.status as "active" | "spare" | "repair" | "retired" | "lost",
           acquisitionSource: (f.acquisitionSource || "purchase") as "purchase" | "from_stock" | "donation" | "transfer",
           remark: f.remark || null,

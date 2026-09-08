@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireCap } from "./_session";
+import { logAudit } from "./audit";
 import { currentFiscalYearBE, parseDateInput } from "@/lib/utils";
 import { Prisma, type PmDeviceType } from "@prisma/client";
 import { PM_TYPE_MAP, CHECKLIST_RULE_KEY_BY_LABEL } from "@/lib/pm-types";
@@ -59,8 +60,8 @@ async function writeInspectionFromPm(
   const inspectionDate = task.completedDate ?? new Date();
   await tx.assetInspection.upsert({
     where: { assetId_fiscalYear: { assetId: task.assetId, fiscalYear } },
-    update: { inspectionDate, result, notes, inspectedBy: task.assignedToId ?? undefined },
-    create: { assetId: task.assetId, fiscalYear, inspectionDate, result, notes, inspectedBy: task.assignedToId },
+    update: { inspectionDate, result, notes, inspectedBy: task.assignedToId ?? undefined, source: "pm" },
+    create: { assetId: task.assetId, fiscalYear, inspectionDate, result, notes, inspectedBy: task.assignedToId, source: "pm" },
   });
 }
 
@@ -77,7 +78,7 @@ export async function createPmSchedule(input: {
   checklistLabels: string[];
 }): Promise<ActionResult> {
   try {
-    await requireCap("pm:write");
+    const { email } = await requireCap("pm:write");
     // ตอนนี้ไม่มี validation ค่า deviceType เลย พึ่ง Postgres enum อย่างเดียว — server action เรียกตรง
     // ได้จากนอก UI ก็ได้ (bypass TS) กันด้วย PM_TYPE_MAP ที่เป็นแหล่งความจริงเดียวกับ dropdown
     if (!PM_TYPE_MAP[input.deviceType]) return { success: false, error: "ประเภทงาน PM ไม่ถูกต้อง" };
@@ -90,7 +91,7 @@ export async function createPmSchedule(input: {
     // (ปนกับตอนปิดงานที่ upsert AssetInspection ตาม (assetId, fiscalYear) ใบหลังจะเขียนทับผลใบแรกด้วย)
     if (input.assetId != null) {
       const existing = await prisma.pmSchedule.findFirst({
-        where: { assetId: input.assetId, status: { not: "done" } },
+        where: { assetId: input.assetId, status: { not: "done" }, deletedAt: null },
         select: { pmNo: true, dueDate: true },
       });
       if (existing) {
@@ -99,9 +100,10 @@ export async function createPmSchedule(input: {
     }
 
     // เลข pmNo ชนกันได้ถ้าสองคนกดพร้อมกัน (@unique) — retry เหมือน nextTicketNo ใน repairs.ts
+    let pmNo = "";
     for (let attempt = 0; ; attempt++) {
       try {
-        const pmNo = pmNoOf((await maxPmSeq()) + 1);
+        pmNo = pmNoOf((await maxPmSeq()) + 1);
         await prisma.pmSchedule.create({
           data: {
             pmNo,
@@ -126,6 +128,8 @@ export async function createPmSchedule(input: {
       }
     }
 
+    // เพิ่ม 2569-09-08 ผ่าน /wayfinder (ticket T-D) — เดิมไม่มี logAudit เลยสักบรรทัดในไฟล์นี้ทั้งไฟล์
+    await logAudit({ entity: "pm_schedule", entityRef: pmNo, action: "create", byEmail: email, summary: `สร้างแผน PM: ${input.deviceName.trim()}` });
     revalidatePath("/pm");
     return { success: true };
   } catch (e) {
@@ -139,10 +143,16 @@ export async function createPmSchedule(input: {
 export async function updatePmChecklistItem(itemId: number, checked: boolean): Promise<ActionResult> {
   try {
     const op = await requireCap("pm:write");
+    const item = await prisma.pmChecklistItem.findUnique({ where: { id: itemId }, select: { label: true, scheduleId: true } });
     await prisma.$transaction([
       prisma.pmChecklistItem.update({ where: { id: itemId }, data: { checked, manualOverride: true } }),
       prisma.pmChecklistItemEvent.create({ data: { itemId, source: "manual", checked, actorEmail: op.email } }),
     ]);
+    // มี PmChecklistItemEvent เก็บ audit ของช่องนี้อยู่แล้ว (source/actorEmail) แต่ไม่โผล่ใน /logs
+    // (ตารางแยก ไม่ใช่ AuditLog) — เพิ่ม logAudit ด้วยให้เห็นในหน้า log กลางเหมือนงาน PM อื่น
+    if (item) {
+      await logAudit({ entity: "pm_schedule", entityId: item.scheduleId, action: "update", byEmail: op.email, summary: `${checked ? "ติ๊ก" : "ยกเลิกติ๊ก"} checklist: ${item.label}` });
+    }
     revalidatePath("/pm");
     return { success: true };
   } catch (e) {
@@ -153,8 +163,8 @@ export async function updatePmChecklistItem(itemId: number, checked: boolean): P
 /** บันทึกความคืบหน้า (ยังไม่ปิดงาน) */
 export async function savePmProgress(scheduleId: number, notes?: string): Promise<ActionResult> {
   try {
-    await requireCap("pm:write");
-    const schedule = await prisma.pmSchedule.findUnique({ where: { id: scheduleId }, select: { status: true } });
+    const { email } = await requireCap("pm:write");
+    const schedule = await prisma.pmSchedule.findUnique({ where: { id: scheduleId }, select: { status: true, pmNo: true } });
     if (!schedule) return { success: false, error: "ไม่พบแผน PM นี้" };
 
     await prisma.pmSchedule.update({
@@ -165,6 +175,7 @@ export async function savePmProgress(scheduleId: number, notes?: string): Promis
       },
     });
 
+    await logAudit({ entity: "pm_schedule", entityId: scheduleId, entityRef: schedule.pmNo, action: "update", byEmail: email, summary: "บันทึกความคืบหน้า PM" });
     revalidatePath("/pm");
     return { success: true };
   } catch (e) {
@@ -176,8 +187,9 @@ export async function savePmProgress(scheduleId: number, notes?: string): Promis
  *  result: ผลตรวจจริงตามที่ช่างเลือกตอนปิดงาน — เดิมฮาร์ดโค้ด "ผ่าน" เสมอแม้เจอปัญหา แก้ให้ตรงกับจริง */
 export async function completePmSchedule(scheduleId: number, notes?: string, result: "ผ่าน" | "ไม่ผ่าน" = "ผ่าน"): Promise<ActionResult> {
   try {
-    await requireCap("pm:write");
+    const { email } = await requireCap("pm:write");
     const completedDate = new Date();
+    let pmNo = "";
     await prisma.$transaction(async (tx) => {
       // ปิดงานเป็น "ผ่าน" ต้องติ๊กเช็คลิสต์ครบทุกรายการ — ไม่งั้นเช็คลิสต์ (จุดประสงค์หลักของ PM) กลายเป็นแค่ของประดับ
       // ที่ไม่มีผลอะไรจริง "ไม่ผ่าน" ปิดได้แม้ติ๊กไม่ครบ (เจอปัญหาระหว่างตรวจแล้วต้องหยุด/ส่งต่อช่างอื่น)
@@ -189,12 +201,16 @@ export async function completePmSchedule(scheduleId: number, notes?: string, res
       }
       const task = await tx.pmSchedule.update({
         where: { id: scheduleId },
-        data: { status: "done", completedDate, notes: notes !== undefined ? notes : undefined },
+        // closedByEmail เพิ่ม 2569-09-08 ผ่าน /wayfinder (T-E) — เดิมไม่เก็บเลยว่าใครกดปิดงานจริง
+        // มีแค่ assignedToId ที่ตั้งตอนสร้างแผน (คนละคนกับที่ลงมือปิดได้) ใช้พิมพ์ลงใบบันทึกผล PM
+        data: { status: "done", completedDate, notes: notes !== undefined ? notes : undefined, closedByEmail: email },
         include: { checklistItems: { select: { label: true, checked: true } }, batch: { select: { fiscalYear: true } } },
       });
+      pmNo = task.pmNo;
       await writeInspectionFromPm(tx, task, result);
     });
 
+    await logAudit({ entity: "pm_schedule", entityId: scheduleId, entityRef: pmNo, action: "update", byEmail: email, summary: `ปิดงาน PM — ผลตรวจ: ${result}` });
     revalidatePath("/pm");
     if (typeof scheduleId === "number") revalidatePath("/assets/item/[assetId]", "page");
     return { success: true };
@@ -217,7 +233,7 @@ export async function createPmBatch(input: {
   assets: { assetId: number; deviceName: string; location?: string | null }[];
 }): Promise<ActionResult & { created?: number }> {
   try {
-    await requireCap("pm:write");
+    const { email } = await requireCap("pm:write");
     if (!PM_TYPE_MAP[input.deviceType]) return { success: false, error: "ประเภทงาน PM ไม่ถูกต้อง" };
     if (!input.title?.trim()) return { success: false, error: "กรุณาระบุชื่อรอบ PM" };
     if (!input.assets?.length) return { success: false, error: "กรุณาเลือกอย่างน้อย 1 เครื่อง" };
@@ -228,7 +244,7 @@ export async function createPmBatch(input: {
     // กันสร้างแผน PM ซ้ำ — เช็คทั้งชุดก่อนเขียนจริง เผื่อเครื่องบางตัวในชุดนี้มีแผน PM ค้างอยู่แล้ว
     // (เช่นสร้างรอบเดิมซ้ำโดยไม่ตั้งใจ หรือเครื่องถูกเพิ่มเข้ารอบอื่นไปแล้วก่อนหน้า)
     const dupSchedules = await prisma.pmSchedule.findMany({
-      where: { assetId: { in: input.assets.map((a) => a.assetId) }, status: { not: "done" } },
+      where: { assetId: { in: input.assets.map((a) => a.assetId) }, status: { not: "done" }, deletedAt: null },
       select: { assetId: true, pmNo: true },
     });
     if (dupSchedules.length > 0) {
@@ -278,6 +294,7 @@ export async function createPmBatch(input: {
       if (checklist.length) await tx.pmChecklistItem.createMany({ data: checklist });
     }, { timeout: 20000 });
 
+    await logAudit({ entity: "pm_batch", entityRef: batchNo, action: "create", byEmail: email, summary: `สร้างรอบ PM: ${input.title.trim()} (${input.assets.length} เครื่อง)` });
     revalidatePath("/pm");
     return { success: true, created: input.assets.length };
   } catch (e) {
@@ -285,11 +302,19 @@ export async function createPmBatch(input: {
   }
 }
 
-/** ลบแผน PM รายเครื่อง (checklist cascade) */
+/**
+ * ลบแผน PM รายเครื่อง — soft delete เพิ่ม 2569-09-08 ผ่าน /wayfinder (ticket T-D) เดิม
+ * `prisma.pmSchedule.delete` ลบถาวรจริง (hard delete + cascade checklist/events) ไม่มีถังขยะ กู้ไม่ได้เลย
+ * ตอนนี้แค่ set deletedAt — checklist/events ยังอยู่ครบ กู้คืนได้จาก /settings/trash
+ */
 export async function deletePmSchedule(id: number): Promise<ActionResult> {
   try {
-    await requireCap("pm:write");
-    await prisma.pmSchedule.delete({ where: { id } });
+    const { email } = await requireCap("pm:write");
+    const task = await prisma.pmSchedule.findUnique({ where: { id }, select: { pmNo: true, deletedAt: true } });
+    if (!task) return { success: false, error: "ไม่พบแผน PM นี้" };
+    if (task.deletedAt) return { success: false, error: "แผนนี้ถูกลบไปแล้ว" };
+    await prisma.pmSchedule.update({ where: { id }, data: { deletedAt: new Date() } });
+    await logAudit({ entity: "pm_schedule", entityId: id, entityRef: task.pmNo, action: "delete", byEmail: email, summary: "ลบแผน PM (ย้ายเข้าถังขยะ)" });
     revalidatePath("/pm");
     return { success: true };
   } catch (e) {
@@ -297,11 +322,23 @@ export async function deletePmSchedule(id: number): Promise<ActionResult> {
   }
 }
 
-/** ลบทั้งรอบ/โปรเจค PM (task + checklist cascade) */
+/**
+ * ลบทั้งรอบ/โปรเจค PM — soft delete ทั้งแถวนี้และทุก PmSchedule ลูกที่ยังไม่ถูกลบเป็นเวลาเดียวกัน
+ * (ให้ restoreItem("pm_batch") กู้คืนเฉพาะลูกที่ deletedAt ตรงกับของแม่พอดี — กันดึงงานที่เคยถูกลบแยก
+ * ทีละงานก่อนหน้ากลับมาผิดจังหวะ) เดิมเป็น hard delete + cascade ไม่มีถังขยะเลย
+ */
 export async function deletePmBatch(id: number): Promise<ActionResult> {
   try {
-    await requireCap("pm:write");
-    await prisma.pmBatch.delete({ where: { id } });
+    const { email } = await requireCap("pm:write");
+    const batch = await prisma.pmBatch.findUnique({ where: { id }, select: { batchNo: true, deletedAt: true } });
+    if (!batch) return { success: false, error: "ไม่พบรอบ PM นี้" };
+    if (batch.deletedAt) return { success: false, error: "รอบนี้ถูกลบไปแล้ว" };
+    const deletedAt = new Date();
+    await prisma.$transaction([
+      prisma.pmBatch.update({ where: { id }, data: { deletedAt } }),
+      prisma.pmSchedule.updateMany({ where: { batchId: id, deletedAt: null }, data: { deletedAt } }),
+    ]);
+    await logAudit({ entity: "pm_batch", entityId: id, entityRef: batch.batchNo, action: "delete", byEmail: email, summary: "ลบรอบ PM ทั้งรอบ (ย้ายเข้าถังขยะ)" });
     revalidatePath("/pm");
     return { success: true };
   } catch (e) {

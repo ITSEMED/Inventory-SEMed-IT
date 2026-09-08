@@ -36,6 +36,10 @@ export type ComplianceReport = {
 };
 
 const IN_SERVICE = { in: ["active", "spare"] as AssetStatus[] };
+// เพิ่ม 2569-09-08 ผ่าน /wayfinder (ticket T-C) — เดิมตัวหารคืออุปกรณ์ active+spare "ทั้งหมด" (893
+// ชิ้น) ทำ PM ครบตามขอบเขตที่ตกลงกับผู้ใช้ (คอม+แท็บเล็ต ~224 ชิ้น) ก็ยังโชว์แค่ ~25% เพราะไม่มีที่ไหน
+// บอกว่าเครื่องไหน "ต้องตรวจ" เลย — ตอนนี้กรองเหลือเฉพาะ Asset.pmRequired=true (ธงต่อเครื่อง)
+const PM_REQUIRED_IN_SERVICE = { status: IN_SERVICE, pmRequired: true };
 const DATA_BEARING_COMPONENT_TYPE_LIST = Array.from(DATA_BEARING_COMPONENT_TYPES) as ComponentType[];
 
 export async function getComplianceReport(fyBE: number): Promise<ComplianceReport> {
@@ -43,16 +47,16 @@ export async function getComplianceReport(fyBE: number): Promise<ComplianceRepor
     const { start, endExclusive } = fiscalYearRange(fyBE);
 
     const [total, inspectedRows, notInspectedRows, notInspectedTotal, viewRows, changeByAction, changeByUser] = await Promise.all([
-      prisma.asset.count({ where: { status: IN_SERVICE } }),
-      // เครื่อง active/spare ที่มี inspection ปีนี้ (นับ)
-      prisma.asset.count({ where: { status: IN_SERVICE, inspections: { some: { fiscalYear: fyBE } } } }),
-      // เครื่อง active/spare ที่ยังไม่ตรวจปีนี้ (list จำกัด)
+      prisma.asset.count({ where: PM_REQUIRED_IN_SERVICE }),
+      // เครื่องที่อยู่ในแผน PM (pmRequired) และมี inspection ปีนี้ (นับ)
+      prisma.asset.count({ where: { ...PM_REQUIRED_IN_SERVICE, inspections: { some: { fiscalYear: fyBE } } } }),
+      // เครื่องที่อยู่ในแผน PM ที่ยังไม่ตรวจปีนี้ (list จำกัด)
       prisma.asset.findMany({
-        where: { status: IN_SERVICE, inspections: { none: { fiscalYear: fyBE } } },
+        where: { ...PM_REQUIRED_IN_SERVICE, inspections: { none: { fiscalYear: fyBE } } },
         select: { assetId: true, deviceName: true, brand: true, category: true },
         orderBy: { assetId: "asc" }, take: 500,
       }),
-      prisma.asset.count({ where: { status: IN_SERVICE, inspections: { none: { fiscalYear: fyBE } } } }),
+      prisma.asset.count({ where: { ...PM_REQUIRED_IN_SERVICE, inspections: { none: { fiscalYear: fyBE } } } }),
       // การเปิดดู (view) ในช่วงปีงบ — กรอง sensitive marker ใน JS
       prisma.auditLog.findMany({
         where: { action: "view", createdAt: { gte: start, lt: endExclusive } },
