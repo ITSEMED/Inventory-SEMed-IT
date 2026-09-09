@@ -21,4 +21,5 @@ export const PAGE_CACHE_TAGS = {
   vendors: "page:vendors",
   phoneDirectory: "page:phone-directory",
   agentComputers: "page:agent-computers",
+  procurement: "page:procurement",
 } as const;

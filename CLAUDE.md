@@ -3315,12 +3315,16 @@ error เลยหลังแก้ — **ถ้าจะเพิ่ม cache 
 
 > ต่อจากเฟส 1 ด้านบน — ทำต่อตามลำดับที่เฟส 1 แนะนำไว้ (settings/vendors/phone-directory/
 > agent-computers/reports ก่อน) **commit แล้ว push ขึ้น `main`** `npx tsc --noEmit` สะอาด, `npm test`
-> 1112/1112 ผ่าน, eslint สะอาดทุกไฟล์ที่แตะ **⚠️ ไม่ได้ทดสอบเบราว์เซอร์จริงรอบนี้** — session ล็อกอิน
-> (`.auth/state.json`) หมดอายุแล้ว (ยืนยันด้วย curl คืน 307 ไป `/login`) และไม่มีรหัสผ่านให้ล็อกอินใหม่
-> ระหว่างเซสชันนี้ + Next.js ล็อก dev server ไว้ระดับโฟลเดอร์ (peer session อีก 2 ตัวใช้ repo เดียวกันอยู่
-> ถือ PID 16144 บน port 3000 ค้างไว้ — สั่งเปิดพอร์ตอื่นแล้วเจอ error "Another next dev server is
-> already running" เพราะ lock ผูกกับ **โฟลเดอร์** ไม่ใช่พอร์ต) **ก่อนถือว่าเฟสนี้จบงานจริง ควรไล่เปิดดู
-> ทั้ง 6 หน้าจริงบนเบราว์เซอร์** โดยเฉพาะ 2 หน้าที่เจอบั๊กด้านล่าง (โหลดซ้ำภายใน 60 วิให้ชนกรณี cache hit)
+> 1112/1112 ผ่าน, eslint สะอาดทุกไฟล์ที่แตะ
+>
+> **✅ อัปเดต — ทดสอบเบราว์เซอร์จริงครบแล้ว** ผู้ใช้ให้รหัสผ่านทดสอบ (`admin@semed.co.th`) มา ล็อกอินผ่าน
+> Playwright เข้า dev server ของ peer session ที่ port 3000 ได้ตรงๆ (share checkout เดียวกัน hot-reload
+> เห็นไฟล์ที่แก้ทันที) ยิงทั้ง 6 หน้า **3 รอบติดต่อกัน** (บังคับให้เกิดทั้ง cache miss + cache hit ซ้ำ 2
+> ครั้ง) — **ทุกหน้า 200, ไม่มี console/page error เลยสักครั้ง** รวมถึง `/reports/mttr` และ
+> `/agent-computers` ที่เจอ+แก้บั๊ก Date-revival ไว้ด้านล่าง — สกรีนช็อตยืนยันกราฟ `HeartbeatChart` ขึ้น
+> ป้ายวันที่ไทยถูกต้อง ("อาทิตย์ 6 ก.ย." ฯลฯ) และตัวเลข MTTR (median/mean/p90) ถูกต้องบน**รอบที่ 2
+> (cache hit)** ยืนยันว่า fix ทำงานจริง ไม่ใช่แค่ผ่านตอน cache miss เท่านั้น — รีเฟรช `.auth/state.json`
+> ของ repo เก็บไว้ให้ session ถัดไปใช้ต่อด้วย
 
 ### ข้อค้นพบสำคัญที่สุดของรอบนี้: `unstable_cache` เก็บผลลัพธ์ด้วย `JSON.stringify`/`JSON.parse` ล้วนๆ
 
@@ -3395,24 +3399,66 @@ bigint→Number และ revive Date ให้ครบทุกจุดที
 
 ### ยังไม่ได้ทำ
 
-- **ยังไม่ได้ทดสอบเบราว์เซอร์จริงเลยสักหน้ารอบนี้** (ดูเหตุผลหัวข้อบนสุด) — ควรทำก่อนอื่นเมื่อกลับมา
-  ต่อ โดยเฉพาะโหลด `/reports/mttr` และ `/agent-computers` ซ้ำภายใน 60 วิ (บังคับ cache hit) ให้ชัวร์ว่า
-  ไม่มี error หลังแก้ทั้ง 2 จุด
+- ✅ ~~ยังไม่ได้ทดสอบเบราว์เซอร์จริง~~ — ทดสอบครบแล้ว ดูหัวข้ออัปเดตด้านบนสุด
 - **`/settings` ยังไม่ได้แคช** — สำรวจแล้วพบว่ามี 12 ไฟล์ action เขียนทับข้อมูลที่หน้านี้ใช้
   (`access-approval-templates.ts`, `bulk-import.ts`, `custom-fields.ts`, `field-defs.ts`,
   `kb-category.ts`, `m365.ts`, `masterdata.ts`, `media.ts`, `position.ts`, `trash.ts`, `users.ts`,
   `vendor.ts`) — ตัดสินใจข้ามไปก่อนเพราะแอดมินแก้ข้อมูลหน้านี้บ่อย (พนักงานเข้า-ออก, สร้าง user ใหม่)
   ความเสี่ยงเห็นข้อมูลค้างสูงกว่าประโยชน์จาก caching ของหน้าที่เปิดไม่บ่อยเท่า stock/assets
 - **`/reports/executive`** — ดูเหตุผลด้านบน
-- **เฟส 3 (ตามลำดับเดิมที่ยังไม่ทำ)**: `/pm`, `/budget`, `/kpi` (ต้องระวัง `targetScope`/`records`
-  drill-down ที่เพิ่งทำไปเมื่อ 2569-09-06 ต่อ 3 — มี Date field เยอะในผลลัพธ์เช่นกัน ต้องไล่ตรวจแบบ
-  เดียวกับที่ทำรอบนี้ก่อนแคช), `/procurement` (⚠️ มีจุดเสี่ยง "ยังไม่อ่าน" ผูก `operator.email` ต้องแยก
-  cache ออกจากส่วนนั้นเหมือนที่ทำกับ `getOperator()`/`listUnlinkedSimAssets()` ในรอบนี้)
+- **เฟส 3** — ดูหัวข้อถัดไป
 
 **ไฟล์ที่แก้รอบนี้**: `src/lib/page-cache-tags.ts`, `src/app/(main)/vendors/page.tsx`,
 `src/app/(main)/network/phone-directory/page.tsx`, `src/app/(main)/agent-computers/page.tsx`,
 `src/app/(main)/reports/{compliance,mttr,showback}/page.tsx`, `src/app/api/agent/full-scan/route.ts`,
 `src/lib/actions/{vendor,contracts,sim,phone-directory}.ts`
+
+---
+
+## Handoff 2569-09-09 (ต่อ 2) — เฟส 3 caching: `/procurement` เสร็จ · `/pm`/`/budget`/`/kpi` ข้ามไปโดยตั้งใจ
+
+> ต่อจากเฟส 2 ด้านบน — ผู้ใช้ให้รหัสผ่านทดสอบมาแล้วสั่ง "ทดสอบเสร็จแล้วต่อเฟส 3 ได้เลย" **commit แล้ว
+> push ขึ้น `main`** `npx tsc --noEmit` สะอาด, `npm test` 1112/1112 ผ่าน, eslint สะอาด **ทดสอบเบราว์เซอร์
+> จริงแล้ว** (login ผ่าน Playwright เข้า dev server ของ peer session ที่ port 3000 เหมือนเฟส 2)
+
+### `/procurement` — ทำสำเร็จ (TTL 20s)
+
+โครงสร้างเหมือน `/repairs/requests`/`/network/phone-directory` เป๊ะ: ครอบทุก query ที่ไม่ผูกผู้ใช้
+(`requests`/`departments`/`sites`/`stockItems`/`vendors`/`categories`/`assets`/`companyTxns`) ด้วย
+`unstable_cache` **ไม่รวม** `getOperator()`/`procurementRequestRead` (การ์ด "ยังไม่อ่าน" ผูกกับ
+`operator.email` ตรงๆ — คนละคนต้องเห็นสถานะ "ใหม่" ไม่เหมือนกัน) เรียกแยกนอกฟังก์ชัน cache แล้วเทียบกับ
+id ที่ได้จาก cache แทน · `toProcRow()` แปลง `createdAt`/`closedAt`/`neededByDate` เป็น string ก่อน
+`return` เสมออยู่แล้ว (ตรวจแล้วว่าไม่มี Date object หลุดออกจากฟังก์ชัน cache) · เพิ่ม tag
+`PAGE_CACHE_TAGS.procurement` + `updateTag()` ที่ `revalidate()` กลางใน `actions/procurement-requests.ts`
+(จุดเดียว ครอบคลุมทุก mutation ในไฟล์อยู่แล้ว) TTL 20s เพราะเป็นกระดานปฏิบัติการ (IT ตรวจ/จ่ายอุปกรณ์กัน
+ทั้งวัน) **ทดสอบแล้ว 3 รอบติดกัน (miss+hit×2) — 200 ทุกครั้ง ไม่มี console error**
+
+### `/pm`, `/budget`, `/kpi` — ข้ามไปโดยตั้งใจ (ไม่ใช่ของค้างที่ลืม)
+
+**`/pm`** — `syncPmAutoChecks()` เขียนข้อมูลจริง (อัปเดต `PmChecklistItem`/สร้าง
+`PmChecklistItemEvent`) **ทุกครั้งที่โหลดหน้า** โดยออกแบบตั้งใจ (ดูหัวข้อ "PM Auto-Check Rule" ใน
+CONTEXT.md) ถ้าครอบ query อ่านด้วย cache 60s แล้วสถานะเช็คถูกส่งเข้า `syncPmAutoChecks()` เป็น
+input จากข้อมูลที่ค้างได้ถึง 60s — เจ้าหน้าที่หน้างานติ๊ก checkbox ด้วยมือ (ตั้ง `manualOverride=true`
+ทันที) แต่ cache ยังโชว์ค่าเก่า (`manualOverride=false`) จะเสี่ยงให้ auto-check เขียนทับค่าที่เพิ่งติ๊ก
+เองกลับไปเป็นค่าเดิมในหน้าจอถัดไป — เป็นความเสี่ยงเชิงพฤติกรรม (correctness) ไม่ใช่แค่ performance
+tradeoff ทั่วไป ตัดสินใจไม่แคชหน้านี้
+
+**`/budget`** — พบ **Date-in-render bug class เดียวกับที่เจอใน `/reports/mttr`/`/agent-computers`
+แต่แย่กว่า**: `p.startDate.toISOString()`/`p.endDate.toISOString()` (จาก `prisma.budgetProject`)
+ถูกเรียก**ในโค้ด JSX render โดยตรง** (บล็อก Timeline รายเดือน: `monthIdxOf(p.startDate.toISOString())`)
+ไม่ใช่แค่ในโค้ดเตรียมข้อมูลฝั่งเซิร์ฟเวอร์เหมือน mttr/agent-computers — ถ้าจะแคช ต้องย้ายการคำนวณ
+`start`/`span`/`color` ของแถบ timeline ทั้งหมดไปคำนวณเป็นข้อมูลสำเร็จรูป**ก่อน** JSX ถึงจะปลอดภัย
+(refactor ใหญ่กว่าที่ตั้งใจทำในรอบนี้ — เก็บไว้เป็นงานแยก)
+
+**`/kpi`** — `loadKpiYear()` เป็นฟังก์ชันที่ซับซ้อนที่สุดในระบบ (locked periods, `targetScope`,
+drill-down records พร้อม href, offenders ฯลฯ — สะสมกฎเยอะมากจากหลายรอบ handoff) มี Date field
+กระจายอยู่แน่นอนแต่ยังไม่ได้ไล่ตรวจให้ครบว่าจุดไหนถูกใช้กับ `.getTime()`/`.getMonth()` ที่ไหนบ้าง
+(ตรวจสอบแบบเดียวกับ 3 หน้าที่ทำสำเร็จในเฟส 2/3 ต้องใช้เวลามากกว่าที่มีในรอบนี้ — ความเสี่ยงสูงกว่า
+ประโยชน์ถ้าทำแบบเร่งรีบ) เก็บไว้เป็นงานแยกที่ต้องไล่อ่าน `kpi/compute.ts`+`kpi/load.ts` อย่างละเอียด
+ก่อนแคช
+
+**ไฟล์ที่แก้รอบนี้**: `src/lib/page-cache-tags.ts`, `src/app/(main)/procurement/page.tsx`,
+`src/lib/actions/procurement-requests.ts`
 
 ---
 

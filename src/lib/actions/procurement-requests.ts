@@ -45,6 +45,7 @@ function revalidate() {
   // การ์ด "ค้างเบิก" บน /stock อ่านสถานะ ProcurementRequestItem (pending/awaiting_stock) ที่ไฟล์นี้
   // แก้อยู่ — /stock ครอบด้วย unstable_cache (PAGE_CACHE_TAGS.stock) ต้อง updateTag คู่กันเสมอ
   updateTag(PAGE_CACHE_TAGS.stock);
+  updateTag(PAGE_CACHE_TAGS.procurement);
 }
 
 /** บันทึก audit ต่อคำร้อง — ใช้ requestNo (PR-…) เป็น entityRef ให้คนอ่านรู้เรื่อง */
