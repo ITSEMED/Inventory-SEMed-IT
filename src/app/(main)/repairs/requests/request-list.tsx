@@ -137,13 +137,6 @@ export function RequestList({
 
   return (
     <div className="space-y-3">
-      {/* ---------- คำร้องใหม่ — ยกออกมาจากตารางล่าง โผล่เฉพาะตอนมีของ ---------- */}
-      <NewRequestsSection
-        rows={spotlightRows} staff={staff} nameOf={nameOf} nowMs={nowMs} busyIds={busyIds}
-        selected={selected} onToggle={toggleRow} onToggleAll={toggleMany}
-        onOpen={onOpen} onStatus={onStatus} onAssign={onAssign} onDelete={onDelete}
-      />
-
       {/* ---------- การ์ดสถิติ (คลิกกรอง — ใช้ LIST_TABS/tab/counts เดิม แค่เปลี่ยนหน้าตา) ----------
           ป้ายของสถานะมาจาก useTicketLabels() ที่แอดมินแก้เองได้ ยาวแค่ไหนก็ได้ → ต้อง truncate ทุกใบ */}
       {/* เรียงเดียวเริ่มที่ 1600px ไม่ใช่ xl(1280) — media query วัดจากความกว้างจอ แต่พื้นที่จริง
@@ -170,6 +163,15 @@ export function RequestList({
           );
         })}
       </div>
+
+      {/* ---------- คำร้องใหม่ — ยกออกมาจากตารางล่าง โผล่เฉพาะตอนมีของ ----------
+          ย้ายมาไว้ใต้การ์ดสถิติแล้ว (เดิมอยู่บนสุดเหนือการ์ด อ่านแล้วดูแปลก — การ์ดสถิติควรเป็นภาพรวม
+          บนสุดเสมอ ตามด้วยจุดที่ต้องลงมือทำ ผู้ใช้ทักจาก /crm 2569-09-09) */}
+      <NewRequestsSection
+        rows={spotlightRows} staff={staff} nameOf={nameOf} nowMs={nowMs} busyIds={busyIds}
+        selected={selected} onToggle={toggleRow} onToggleAll={toggleMany}
+        onOpen={onOpen} onStatus={onStatus} onAssign={onAssign} onDelete={onDelete}
+      />
 
       {/* ---------- ชิปกรอง — ครบทั้ง 8 ตัว รวมที่ไม่ได้ขึ้นการ์ด (ยังไม่มอบหมาย / รอข้อมูลผู้แจ้ง) ---------- */}
       <div className="flex flex-wrap items-center gap-2">
