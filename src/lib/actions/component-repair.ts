@@ -1,6 +1,7 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
+import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
 import { prisma } from "@/lib/prisma";
 import { requireCap } from "./_session";
 import { logAudit } from "./audit";
@@ -417,4 +418,8 @@ function revalidateComponent(assetId: number) {
   revalidatePath("/assets", "layout");
   revalidatePath("/repairs");
   revalidatePath("/alerts");
+  // /assets/* และ /repairs ครอบด้วย unstable_cache — updateTag คู่กับ revalidatePath เสมอ (ดู
+  // revalidateRepairs() ใน actions/repairs.ts สำหรับเหตุผลเต็ม)
+  updateTag(PAGE_CACHE_TAGS.assets);
+  updateTag(PAGE_CACHE_TAGS.repairsDashboard);
 }

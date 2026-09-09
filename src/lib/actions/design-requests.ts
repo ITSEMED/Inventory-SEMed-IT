@@ -1,6 +1,7 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
+import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
 import { prisma } from "@/lib/prisma";
 import type { DesignRequestStatus, Prisma } from "@prisma/client";
 import { requireCap } from "./_session";
@@ -80,6 +81,9 @@ async function assertDesignPeriodUnlocked(dueDate: Date | null) {
 function revalidateDesign(id?: number) {
   revalidatePath("/design");
   if (id) revalidatePath(`/design/${id}`);
+  // /design ครอบด้วย unstable_cache (getCachedDesignRequests ใน design-requests-query.ts) —
+  // updateTag คู่กับ revalidatePath เสมอ
+  updateTag(PAGE_CACHE_TAGS.design);
 }
 
 /** ตอบรับงาน — สร้างเส้นตายจริง (committedDueDate) ครั้งแรก เปลี่ยนสถานะจาก new → accepted เท่านั้น */

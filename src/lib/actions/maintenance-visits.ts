@@ -10,6 +10,7 @@ import { computeLineTotal, computePartsCost, computeVisitTotal } from "@/lib/uti
 import { nextVisitNo, parseVisitRunning } from "@/lib/utils/visit-no";
 import { normalizeTime, validateRound, type HoldReason, type RoundOutcome } from "@/lib/utils/visit-round";
 import { LOOKUP_TAGS } from "@/lib/lookups";
+import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
 
 export type ActionResult = { success: boolean; error?: string; id?: number };
 export type PartInput = { name: string; quantity: number; unitPrice: number; remark?: string | null };
@@ -27,6 +28,9 @@ function revalidateAll(assetId?: number) {
   if (assetId) revalidatePath("/assets/item/[assetId]", "page");
   // เขียน technicianName ได้จากหลายจุดในไฟล์นี้ (create visit / add round / sign round) — เรียกกว้างๆ ที่นี่ที่เดียวง่ายกว่าแทรกทีละจุด
   updateTag(LOOKUP_TAGS.technicianNames);
+  // ยอด "ค่าซ่อมสะสม" บน /repairs รวม MaintenanceVisit.totalCost เข้าไปด้วย (ดู visitCosts aggregate
+  // ใน repairs/page.tsx) — หน้านั้นครอบด้วย unstable_cache ต้อง updateTag คู่กัน
+  updateTag(PAGE_CACHE_TAGS.repairsDashboard);
 }
 
 export async function createMaintenanceVisit(input: {

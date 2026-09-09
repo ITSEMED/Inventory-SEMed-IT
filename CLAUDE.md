@@ -3207,6 +3207,116 @@ DOM/BOM global (`closed`, `name`, `status`, `location`, `top`, `parent`, `origin
 
 ---
 
+## Handoff 2569-09-09 — เพิ่ม caching ให้หน้าที่ query หนัก (stock/assets/repairs/service pages) — เฟส 1 เสร็จ 12 หน้า
+
+> ผู้ใช้ถามว่าระบบมี cache ให้เปิดหน้าเร็วขึ้นไหม → สำรวจทั้ง 163 หน้าใน `(main)/` พบว่า **91% เป็น
+> `force-dynamic` ไม่มี cache เลย** (มีแค่ dashboard/alerts/lookups/permissions ที่ cache อยู่แล้วก่อนหน้านี้)
+> จัดอันดับหน้าที่หนักที่สุด แล้วผู้ใช้สั่งลำดับ **stock > assets > repairs > หน้ากลุ่ม "Service Desk"
+> ทุกอัน > ที่เหลือตามคำแนะนำ** — ทำเสร็จ 12 หน้าแรกในรอบนี้ **ยังไม่ commit** (`git status` มี 24 ไฟล์
+> เปลี่ยน — 22 แก้ไข + 2 ใหม่ ดูรายชื่อท้ายหัวข้อ) `npx tsc --noEmit` สะอาด, `npm test` 1112/1112 ผ่าน,
+> **ทดสอบเบราว์เซอร์จริงครบทุกหน้าแล้ว** (ไม่ใช่แค่ทฤษฎี — เจอบั๊กจริงระหว่างทดสอบ ดูข้อ 3 ด้านล่าง)
+> **⚠️ มี dev server ทดสอบเปิดค้างอยู่จริงบน `localhost:3000` (PID 16144)** — เช็ค `ListAgents` ก่อนปิด
+
+### 1) กลไกที่ใช้ — ไฟล์ใหม่ `src/lib/page-cache-tags.ts`
+
+รวมค่าคงที่ tag ของ `unstable_cache`/`updateTag` ไว้ที่เดียว (คนละชุดจาก `LOOKUP_TAGS` ใน `lookups.ts`
+ที่เป็นแท็กของ "ตารางอ้างอิงย่อย" — อันนี้เป็นแท็กของ "ข้อมูลรวมทั้งหน้า") แพทเทิร์นมาตรฐานที่ใช้ทุกหน้า:
+
+```ts
+const getCachedXxxData = unstable_cache(
+  async () => { /* query หนักทั้งหมด */ return {...}; },
+  ["xxx-cache-key"],
+  { revalidate: 20 หรือ 60, tags: [PAGE_CACHE_TAGS.xxx] }
+);
+```
+
+แล้วไปเพิ่ม `updateTag(PAGE_CACHE_TAGS.xxx)` ที่ฟังก์ชัน `revalidate()`/`revalidateXxx()` กลางของทุก
+action ที่เขียนข้อมูลตารางนั้น (เกือบทุกไฟล์ action มีฟังก์ชันกลางแบบนี้อยู่แล้วเรียกจากทุก mutation
+— เพิ่ม 1 บรรทัดตรงนั้นที่เดียวครอบคลุมหมด ไม่ต้องไล่แก้ทีละ mutation) **`revalidatePath()` เดิม
+ไม่ invalidate unstable_cache ให้เอง — ต้อง `updateTag` คู่กันเสมอ ไม่งั้นข้อมูลค้างจนกว่า TTL หมดอายุ**
+
+TTL: **60 วิ** สำหรับหน้ารายงาน/ทะเบียนที่ไม่มีคนแก้พร้อมกันตลอดเวลา (stock/assets/repairs หลัก/kb),
+**20 วิ** สำหรับกระดานปฏิบัติการที่เจ้าหน้าที่แก้สถานะกันทั้งวัน (repairs/requests, his, crm, dispatch,
+design, access-requests) — สั้นกว่าเพื่อลดความเสี่ยงเห็นสถานะค้าง
+
+### 2) หน้าที่ทำเสร็จ (12 หน้า)
+
+| หน้า | TTL | ไฟล์หลัก |
+|---|---|---|
+| `/stock` | 60s | `stock/page.tsx` + `actions/stock.ts` (`revalidateStock`) + `actions/procurement-requests.ts` (`revalidate` — การ์ด "ค้างเบิก" อ่าน ProcurementRequestItem) |
+| `/assets/*` (ทุกหมวด 17 หน้า) | 60s | `lib/assets-query.ts` (`getCategoryAssets` จุดเดียวใช้ร่วมทุกหมวด) + `actions/assets.ts` (`revalidate`) |
+| `/repairs` (แดชบอร์ดหลัก) | 60s | `repairs/page.tsx` + `actions/repairs.ts`/`component-repair.ts`/`maintenance-visits.ts` |
+| `/repairs/requests`, `/his`, `/crm` | 20s | `repairs/requests/page.tsx`, `lib/programmer-requests.ts` (`loadProgrammerRequests` แยกต่อ stream อัตโนมัติ) + `actions/repair-requests.ts` (`revalidateRequestPaths`) + `api/report-issue/route.ts` (ฟอร์มสาธารณะ ไม่ผ่าน action ต้อง updateTag เอง) |
+| `/repairs/dispatch` | 20s | `repairs/dispatch/page.tsx` |
+| `/design` | 20s | `lib/design-requests-query.ts` (ไฟล์ใหม่ — ดูเหตุผลข้อ 4) + `actions/design-requests.ts` + `api/design-request/route.ts` |
+| `/access-requests` | 20s | `access-requests/page.tsx` + `actions/access-requests.ts` |
+| `/kb` | 60s | `kb/page.tsx` + `actions/kb.ts` |
+
+**ข้ามไปโดยตั้งใจ**: `/service-desk-overview` — `loadServiceDeskOverview()` มีคอมเมนต์กำกับไว้ชัดเจนแล้ว
+ว่าตัวเลข "งานค้างตอนนี้" (open/overdue/unassigned) ต้องเป็นค่าสดเสมอ ไม่ผูกกับตัวกรองช่วงเวลา — ถ้า
+cache ทั้งฟังก์ชันจะขัดกับดีไซน์ที่ตั้งใจไว้ตรงๆ ต้องแยก query ส่วน snapshot ออกจากส่วน range-scoped
+ก่อนถึงจะ cache ได้ปลอดภัย เป็นงานที่ใหญ่กว่าที่ตั้งใจทำรอบนี้ **ยังไม่ทำ**
+
+### 3) บั๊กจริงที่เจอระหว่างทดสอบ (แก้แล้ว) — Set ไม่ผ่าน unstable_cache
+
+`loadBusinessHours()` (`business-hours-server.ts`) คืน `BusinessHoursConfig` ที่มี
+`holidays: ReadonlySet<string>` — **`unstable_cache` (Next Data Cache) serialize Set ไม่ได้** พอ cache
+miss ครั้งแรก (ยังไม่เคยเก็บ) ฟังก์ชันรันสดในหน่วยความจำ Set ยังสมบูรณ์ → หน้าทำงานปกติ แต่พอโหลดซ้ำ
+ภายใน TTL (cache hit) ค่าที่อ่านกลับมาจาก cache store กลายเป็น `{}` ว่างเปล่า →
+`toBusinessHoursDto(bh.config)`/`addBusinessMinutes()` พังทันที **หน้าเด้ง error ทั้งหน้าจริง** —
+จับได้จากการทดสอบเบราว์เซอร์จริง (`tsc`/`test` ผ่านหมดตอนนั้น จับไม่ได้เลย เพราะ `unstable_cache` ไม่มี
+type-check เรื่อง serializability ของ return value)
+
+กระทบ 4 จุดที่ `return { ..., bh }` ตรงๆ จากฟังก์ชันที่ครอบด้วย `unstable_cache`: `repairs/requests/
+page.tsx`, `repairs/dispatch/page.tsx`, `lib/programmer-requests.ts` (ใช้โดย `/his`,`/crm`) — แก้โดย
+แปลงเป็น `toBusinessHoursDto(bh.config)` (array ธรรมดา ไม่มี Set) **ก่อน** คืนค่าออกจากฟังก์ชัน cache
+เสมอ (ยังคง `loadBusinessHours()` เรียกข้างในฟังก์ชัน cache ได้ตามปกติ เพราะ `toRow()` ต้องใช้ตัวเต็ม
+สำหรับคำนวณ SLA — แค่ห้ามคืนตัวเต็มออกมาเป็นส่วนหนึ่งของ payload ที่ถูก cache)
+
+**ทดสอบยืนยันแล้ว**: ยิงทั้ง 4 หน้าซ้ำ 3 รอบต่อหน้า (บังคับให้เกิดทั้ง cache miss และ cache hit) ไม่มี
+error เลยหลังแก้ — **ถ้าจะเพิ่ม cache ให้หน้าใหม่ในอนาคต ต้องเช็คทุกฟิลด์ที่ `return` ออกจากฟังก์ชัน
+`unstable_cache` ว่าไม่มี `Set`/`Map`/class instance ปนอยู่** (`Date` ผ่านได้ปกติ ยืนยันแล้วจาก
+`assets-query.ts`/`kb/page.tsx` ที่คืน Date ตรงๆ โดยไม่มีปัญหา)
+
+### 4) กับดักอื่นที่เจอ+จัดการแล้วระหว่างทำ
+
+- **`/repairs/requests`, `/his`, `/crm` มี `getOperator()` ที่ผูกกับผู้ใช้** — ใช้เป็น `currentEmail`
+  ของตัวกรอง "งานของฉัน" **ห้าม cache ค่านี้ปนกับข้อมูลอื่นเด็ดขาด** (ไม่งั้นผู้ใช้คนที่ 2 เป็นต้นไปจะเห็น
+  "ของฉัน" เป็นอีเมลของคนแรกที่ทำให้ cache ถูกสร้าง) แก้โดยแยก `getOperator()` ไว้นอกฟังก์ชัน cache เสมอ
+  เรียกคู่ขนานกับ `getCachedXxxData()` ที่หน้า page.tsx
+- **`actions/design-requests.ts` เป็นไฟล์ `"use server"` ที่ทุก export กลายเป็น RPC endpoint ที่
+  เบราว์เซอร์เรียกตรงได้เลย** (มีคอมเมนต์เตือนไว้ในไฟล์อยู่แล้ว) — ห้าม export ฟังก์ชันที่ครอบด้วย
+  `unstable_cache` ตรงๆ จากไฟล์นี้ (เสี่ยงชนกลไก compile ของ Server Actions ที่ต้องการ export pattern
+  เป็น async function ธรรมดา) แก้โดยแยก `getCachedDesignRequests` ไปไว้ไฟล์ใหม่ `lib/
+  design-requests-query.ts` (ธรรมดา ไม่ใช่ "use server") ตามแพทเทิร์นเดียวกับ `repair-parts-cost.ts`
+  ที่เคยแก้บั๊กแบบเดียวกันมาก่อน — `design/page.tsx` เรียก `requireCap("design:write")` เองก่อนเสมอ
+  (ด่านตรวจสิทธิ์จริงอยู่ที่ page.tsx ไม่ใช่ในฟังก์ชัน cache)
+- **ฟอร์มสาธารณะ (`api/report-issue/route.ts`, `api/design-request/route.ts`) ไม่ผ่าน server action**
+  — ต้องเรียก `updateTag()` เองตรงจุดสร้างคำร้อง/งานใหม่ ไม่งั้นคำร้องใหม่จะไม่โผล่บนกระดานจนกว่า TTL
+  จะหมดอายุ (20 วิ)
+
+### ยังไม่ได้ทำ / ค้างอยู่
+
+- **เฟส 2 (ตามคำแนะนำเดิม)**: `/settings`, `/vendors`, `/network/phone-directory`, `/agent-computers`,
+  `/reports/compliance`, `/reports/mttr`, `/procurement` (⚠️ มีจุดเสี่ยง — "ยังไม่อ่าน" นับตาม
+  `operator.email` ต้องแยก cache ส่วนนั้นออกจากข้อมูลหลัก อย่ารวม cache เดียวกัน), `/pm`, `/budget`,
+  `/kpi`, `/reports/executive`, `/reports/showback` — ดูอันดับเต็มที่เคยสรุปไว้ในแชท (ไม่ได้บันทึกลง
+  ไฟล์นี้ เพราะเป็นแค่ผลสำรวจ ไม่ใช่การตัดสินใจถาวร — สำรวจซ้ำได้ถ้าจำเป็น)
+- **`/service-desk-overview`** — ต้องแยก query snapshot ออกจาก range-scoped ก่อนถึงจะ cache ได้ (ดูข้อ 2)
+- **ยังไม่ได้ทดสอบ flow "เปลี่ยนสถานะแล้วเห็นผลทันที" บน `/repairs/requests` ด้วยข้อมูลจริง** — ตอนทดสอบ
+  ข้อมูลจริงทุกใบปิดหมดแล้ว (ปุ่มเปลี่ยนสถานะถูก disable สำหรับใบที่ปิดแล้ว) ทดสอบได้แค่ว่าโค้ด
+  `updateTag` ถูกเรียกถูกจุด (ตาม pattern เดียวกับ dashboard ที่ใช้งานจริงมานาน) แนะนำให้ลองเปลี่ยน
+  สถานะคำร้องจริงสักใบดูหลัง deploy เพื่อความชัวร์เต็มร้อย
+- **ยังไม่ commit** — 24 ไฟล์ (22 แก้ไข + 2 ใหม่): `src/lib/page-cache-tags.ts` (ใหม่),
+  `src/lib/design-requests-query.ts` (ใหม่), `src/app/(main)/{stock,design,kb,access-requests}/
+  page.tsx`, `src/app/(main)/repairs/{page,requests/page,dispatch/page}.tsx`,
+  `src/app/api/{report-issue,design-request}/route.ts`,
+  `src/components/programmer/programmer-request-board.tsx`, `src/lib/{assets-query,
+  programmer-requests}.ts`, `src/lib/actions/{stock,assets,repairs,component-repair,
+  maintenance-visits,repair-requests,procurement-requests,design-requests,access-requests,kb}.ts`
+
+---
+
 ## Tech Stack
 
 | Layer | Tool | หมายเหตุ |

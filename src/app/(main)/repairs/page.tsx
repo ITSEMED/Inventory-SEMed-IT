@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { unstable_cache } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { PageShell } from "@/components/layout/page-shell";
 import { RepairSubnav } from "@/components/layout/module-subnavs";
@@ -12,6 +13,7 @@ import { getRepairApprovalThreshold, needsRepairApproval } from "@/lib/repair-ap
 import { REPAIR_STATUS_LABEL, OPEN_TICKET_WHERE } from "@/lib/repair-status";
 import { getNameMap } from "@/lib/user-names.server";
 import { resolveName } from "@/lib/user-names";
+import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
 
 export const dynamic = "force-dynamic";
 
@@ -35,11 +37,15 @@ const TICKET_SELECT = {
   assetComponent: { select: { componentType: true, brand: true, model: true } },
 } as const;
 
-export default async function RepairsPage() {
-  const now = new Date();
-  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+// ครอบ query+aggregate หนักทั้งหมดของหน้านี้ด้วย unstable_cache — ไม่มีการกรองตามผู้ใช้ (ทุกคนเห็นชุด
+// เดียวกัน) revalidate สั้น (60 วิ) + updateTag(PAGE_CACHE_TAGS.repairsDashboard) ที่จุดเขียนใบซ่อมหลัก
+// ใน actions/repairs.ts กันตัวเลข "กำลังซ่อม/ค่าซ่อมสะสม" ค้างนานเกินไปหลังเปิด/ปิดใบซ่อม
+const getCachedRepairsPageData = unstable_cache(
+  async () => {
+    const now = new Date();
+    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
 
-  const [active, returnedThisMonthTickets, costedTickets, totalCostAgg, visitCosts, avgDaysRows] = await Promise.all([
+    const [active, returnedThisMonthTickets, costedTickets, totalCostAgg, visitCosts, avgDaysRows] = await Promise.all([
     prisma.repairTicket.findMany({ where: OPEN_TICKET_WHERE, select: TICKET_SELECT, orderBy: { createdAt: "desc" } }),
     prisma.repairTicket.findMany({
       where: { deletedAt: null, status: "returned", returnedDate: { gte: monthStart } },
@@ -141,8 +147,17 @@ export default async function RepairsPage() {
     createdByName: resolveName(nameMap, t.createdByEmail),
   }));
 
+    return { repairStats, repairLists, activeRows, categories, vendorNames, vendors, departments, receiverNames, totalCost, activeCount: active.length };
+  },
+  ["repairs-dashboard-data"],
+  { revalidate: 60, tags: [PAGE_CACHE_TAGS.repairsDashboard] }
+);
+
+export default async function RepairsPage() {
+  const { repairStats, repairLists, activeRows, categories, vendorNames, vendors, departments, receiverNames, totalCost, activeCount } = await getCachedRepairsPageData();
+
   return (
-    <PageShell subnav={<RepairSubnav />} title="งานซ่อม / เคลม" subtitle={`กำลังซ่อม ${active.length} รายการ · ค่าซ่อมสะสม ${formatCurrency(totalCost)}`}
+    <PageShell subnav={<RepairSubnav />} title="งานซ่อม / เคลม" subtitle={`กำลังซ่อม ${activeCount} รายการ · ค่าซ่อมสะสม ${formatCurrency(totalCost)}`}
       // ระยะห่างเดิมของหน้านี้ต่างจากมาตรฐาน (space-y-4) — คงไว้ก่อนเพื่อไม่ให้หน้าตาเปลี่ยนพร้อมการกวาด
       className="space-y-6 p-4 sm:p-6">
       {/* Hero banner — เทคโนโลยี/ล้ำ */}
@@ -181,7 +196,7 @@ export default async function RepairsPage() {
       <RepairsDashboard stats={repairStats} lists={repairLists} />
       <div>
         <div className="mb-2 flex items-center justify-between">
-          <h2 className="flex items-center gap-2 font-manrope text-sm font-semibold"><Wrench className="h-4 w-4 text-warm" /> กำลังซ่อม / รอส่ง ({active.length})</h2>
+          <h2 className="flex items-center gap-2 font-manrope text-sm font-semibold"><Wrench className="h-4 w-4 text-warm" /> กำลังซ่อม / รอส่ง ({activeCount})</h2>
           <Link href="/repairs/history" className="text-xs text-primary hover:underline">ดูประวัติซ่อม/เคลมทั้งหมด →</Link>
         </div>
         <RepairActiveTable rows={activeRows} receiverNames={receiverNames} departments={departments} />

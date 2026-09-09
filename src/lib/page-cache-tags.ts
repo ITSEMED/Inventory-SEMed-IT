@@ -1,0 +1,21 @@
+/**
+ * แท็ก `unstable_cache`/`updateTag` ของหน้าที่ query หนัก (คนละชุดจาก LOOKUP_TAGS ใน lookups.ts ซึ่ง
+ * เป็นแท็กของ "ตารางอ้างอิง" ย่อยๆ — พวกนี้เป็นแท็กของ "ข้อมูลรวมทั้งหน้า" เช่น /stock, /assets)
+ *
+ * อยู่ไฟล์กลางเพื่อกันพิมพ์ผิด — ผู้เขียน action ที่ทำให้ข้อมูลของหน้าไหนล้าสมัย import ค่าคงที่จากที่นี่
+ * แล้วเรียก updateTag(TAG) แทนพิมพ์ string เอง (revalidatePath ไม่ invalidate unstable_cache/Data Cache
+ * ให้เอง ต้อง updateTag คู่กันเสมอทุกครั้งที่เพิ่มหน้าใหม่เข้าไปในระบบนี้)
+ */
+export const PAGE_CACHE_TAGS = {
+  stock: "page:stock",
+  assets: "page:assets",
+  repairsDashboard: "page:repairs-dashboard",
+  // /repairs/requests, /his, /crm อ่านตาราง RepairRequest ร่วมกัน (คนละ streamId) — ทั้ง 3 ใช้แท็ก
+  // เดียวกันเพราะ action ที่แก้คำร้องไม่รู้ล่วงหน้าว่าใบนั้นเป็นของ stream ไหนโดยไม่ query เพิ่ม
+  // (ดู revalidateRequestPaths() ใน actions/repair-requests.ts) — invalidate รวดเดียวทั้ง 3 ถูกกว่า
+  serviceRequests: "page:service-requests",
+  design: "page:design",
+  serviceDeskOverview: "page:service-desk-overview",
+  kb: "page:kb",
+  accessRequests: "page:access-requests",
+} as const;

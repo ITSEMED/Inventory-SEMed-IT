@@ -8,6 +8,7 @@ import { logAudit } from "./audit";
 import { computeNextAssetId } from "@/lib/asset-id";
 import { parseDateInput } from "@/lib/utils";
 import { LOOKUP_TAGS } from "@/lib/lookups";
+import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
 import { createAdminClient, MEDIA_BUCKET } from "@/lib/supabase/admin";
 import { compressImage } from "@/lib/image-upload";
 
@@ -20,6 +21,10 @@ function revalidateStock(id?: number) {
   revalidatePath("/stock");
   revalidatePath("/movements");
   if (id) revalidatePath(`/stock/${id}`);
+  // /stock ครอบ Prisma query หนักด้วย unstable_cache (PAGE_CACHE_TAGS.stock) — revalidatePath
+  // อย่างเดียวไม่พอ (invalidate แค่ Router/Full Route Cache ไม่แตะ Data Cache ของ unstable_cache) ต้อง
+  // updateTag คู่กันเสมอ ไม่งั้นตัวเลขคงคลังจะค้างจนกว่า TTL หมดอายุ (60 วิ) แม้กด revalidatePath แล้ว
+  updateTag(PAGE_CACHE_TAGS.stock);
 }
 
 /** ตัดสต็อกแบบ atomic — เดิมอ่าน onHand มาคำนวณใน JS แล้วเขียนค่าสัมบูรณ์กลับ (read-then-write) ซึ่งไม่ atomic

@@ -1,6 +1,8 @@
+import { unstable_cache } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { getSignedUrls } from "@/lib/media";
 import { getAssetRepairAggregates } from "@/lib/queries/asset-repair-cost";
+import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
 import type { AssetRow } from "@/components/assets/asset-list-table";
 
 // Prisma ไม่ JOIN relation ที่ซ้อนกัน แต่ยิงเป็น query แยก "หนึ่งอันต่อหนึ่ง relation" แล้วเย็บใน JS
@@ -20,12 +22,21 @@ const NEEDS: Record<string, readonly string[]> = {
 };
 const needs = (rel: keyof typeof NEEDS, code: string) => NEEDS[rel].includes(code);
 
-/** Fetch assets of a category, mapped to the client table row shape, + departments. */
-export async function getCategoryAssets(code: string): Promise<{
-  rows: AssetRow[];
-  departments: { id: number; name: string }[];
-  stats: { total: number; active: number; spare: number; repair: number; retired: number };
-}> {
+/**
+ * Fetch assets of a category, mapped to the client table row shape, + departments.
+ *
+ * ครอบด้วย unstable_cache แยกต่อ category code โดยอัตโนมัติ (Next ใช้ argument จริงตอนเรียกเป็นส่วนหนึ่ง
+ * ของ cache key เสมอ ไม่ต้องใส่ code ซ้ำใน key parts array) — ใช้ร่วมกันทั้ง 17 หน้าหมวดอุปกรณ์ใต้
+ * /assets/* (ไม่มีการกรองตามผู้ใช้ ทุกคนเห็นชุดเดียวกัน จึงแชร์ cache ข้าม request ได้ปลอดภัย)
+ * revalidate สั้น (60 วิ) + updateTag(PAGE_CACHE_TAGS.assets) ที่ทุกจุดเขียน Asset ใน actions/assets.ts
+ * กันตารางค้างเก่าหลังมีคนแก้ไข/เบิก/ปลดระวางอุปกรณ์
+ */
+export const getCategoryAssets = unstable_cache(
+  async (code: string): Promise<{
+    rows: AssetRow[];
+    departments: { id: number; name: string }[];
+    stats: { total: number; active: number; spare: number; repair: number; retired: number };
+  }> => {
   const [assets, departments] = await Promise.all([
     prisma.asset.findMany({
       where: { category: { code } },
@@ -135,5 +146,8 @@ export async function getCategoryAssets(code: string): Promise<{
     retired: rows.filter((r) => r.status === "retired").length,
   };
 
-  return { rows, departments, stats };
-}
+    return { rows, departments, stats };
+  },
+  ["category-assets"],
+  { revalidate: 60, tags: [PAGE_CACHE_TAGS.assets] }
+);

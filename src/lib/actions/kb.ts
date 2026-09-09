@@ -1,6 +1,7 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
+import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireCap } from "./_session";
@@ -21,6 +22,8 @@ export type KbArticleInput = {
 function revalidateAll() {
   revalidatePath("/kb");
   revalidatePath("/kb/article/[id]", "page");
+  // /kb ครอบด้วย unstable_cache — updateTag คู่กับ revalidatePath เสมอ
+  updateTag(PAGE_CACHE_TAGS.kb);
 }
 
 // trim, ตัดความยาว, ตัดซ้ำแบบไม่สนตัวพิมพ์เล็กใหญ่ (เก็บตัวพิมพ์ที่พิมพ์มาก่อน)

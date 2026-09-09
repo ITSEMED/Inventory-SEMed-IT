@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { unstable_cache } from "next/cache";
 import { FileBarChart, Building2 } from "lucide-react";
 import { PageShell } from "@/components/layout/page-shell";
 import { StockSubnav } from "@/components/layout/module-subnavs";
@@ -9,68 +10,85 @@ import { StockScanButton } from "@/components/stock/stock-scan-button";
 import { type RestockItem } from "@/components/stock/restock-banner";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { getStockBrands, getStockUnits, getStockLocations, getStockVariantLabels } from "@/lib/lookups";
+import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
 
 export const dynamic = "force-dynamic";
 
 /** หน่วยนับที่ควรมีให้เลือกเสมอ แม้ยังไม่เคยมีใครกรอกไว้จริงในระบบ — ผสานกับของจริงจาก DB */
 const UNIT_PRESETS = ["ชิ้น", "กล่อง", "ม้วน", "แพ็ค", "ชุด", "ขวด", "หัว", "เมตร", "คู่"];
 
-export default async function StockPage() {
-  const monthStart = new Date();
-  monthStart.setDate(1);
-  monthStart.setHours(0, 0, 0, 0);
+// ครอบ query หนัก 9 ตัวที่ไม่ผูกกับผู้ใช้คนใดคนหนึ่ง (ทุกคนเห็นข้อมูลชุดเดียวกัน) — ไม่รวม
+// getStockBrands/Units/Locations/VariantLabels ที่ cache แยกชั้นของตัวเองอยู่แล้ว (มี tag เฉพาะใน
+// LOOKUP_TAGS) เพราะถ้าห่อซ้อนกัน invalidate ของชั้นในจะไม่ทะลุถึงชั้นนอกจนกว่า TTL ของชั้นนอกจะหมดอายุ
+// revalidate สั้น (60 วิ) + updateTag(PAGE_CACHE_TAGS.stock) ที่ทุกจุดเขียนสต็อกใน actions/stock.ts —
+// กันตัวเลขคงคลังค้างนานเกินไปหลังมีคนเบิก/รับของ
+const getCachedStockData = unstable_cache(
+  async () => {
+    const monthStart = new Date();
+    monthStart.setDate(1);
+    monthStart.setHours(0, 0, 0, 0);
 
-  const [items, departments, categories, employees, sites, issueTxns, monthTxns, vendors, latestReceives, pendingItems, stockBrands, stockUnits, stockLocations, stockVariantLabels] = await Promise.all([
-    prisma.stockItem.findMany({
-      where: { isActive: true },
-      include: { category: { select: { nameTh: true } } },
-      orderBy: { name: "asc" },
-    }),
-    prisma.department.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
-    prisma.assetCategory.findMany({ select: { id: true, code: true, nameTh: true }, orderBy: { code: "asc" } }),
-    prisma.employee.findMany({ where: { isActive: true }, select: { id: true, fullName: true, department: { select: { name: true } } }, orderBy: { fullName: "asc" } }),
-    prisma.site.findMany({ select: { id: true, code: true, name: true }, orderBy: { code: "asc" } }),
-    // ดึงชุดเดียว 100 รายการ — แท็บ "ประวัติเบิกจ่าย" ใช้ทั้งชุด ส่วนการ์ด "การเบิกจ่ายล่าสุด" ตัดเอา 10 แรก
-    // (ประวัติเต็มระบบอยู่ที่ /movements ซึ่งมี pagination อยู่แล้ว ไม่ต้องทำซ้ำที่นี่)
-    prisma.stockTransaction.findMany({
-      where: { txnType: "issue" },
-      orderBy: { createdAt: "desc" },
-      take: 100,
-      include: {
-        stockItem: { select: { name: true, unit: true } },
-        employee: { select: { fullName: true } },
-        department: { select: { name: true } },
-        createdAsset: { select: { assetId: true } },
-      },
-    }),
-    prisma.stockTransaction.findMany({
-      where: { txnType: "issue", createdAt: { gte: monthStart } },
-      select: { issueType: true, quantity: true, stockItem: { select: { name: true, unit: true } } },
-    }),
-    prisma.vendor.findMany({ select: { name: true }, orderBy: { name: "asc" } }),
-    // ร้านที่ซื้อล่าสุดต่อรายการ — ให้ DB คัดแถว receive ล่าสุดของแต่ละ stockItemId มาให้เลย (distinct
-    // + orderBy = "1 แถวต่อกลุ่ม แถวล่าสุดตาม orderBy") เดิมดึง "ทุกแถว receive ทั้งตารางไม่มี take"
-    // มากรองเอาตัวแรกที่เจอฝั่ง JS — โตไม่มีขีดจำกัดตามประวัติที่สะสมไปเรื่อยๆ ต่างจาก issueTxns
-    // ข้างบนที่ตั้งใจ cap ไว้ 100 แถว
-    prisma.stockTransaction.findMany({
-      where: { txnType: "receive", vendorId: { not: null } },
-      distinct: ["stockItemId"],
-      orderBy: { createdAt: "desc" },
-      select: { stockItemId: true, vendor: { select: { name: true } } },
-    }),
-    // ค้างเบิก — ดู "รายชิ้น" (ProcurementRequestItem) ไม่ใช่สถานะใบ จึงครอบคลุมใบที่จ่ายไปแล้วบางชิ้น
-    // กรองใบที่ถูกลบ/ตีกลับ/ยกเลิกออก ไม่งั้นรายการที่ไม่มีใครจะจ่ายแล้วยังค้างเป็นตัวเลขตลอดไป
-    prisma.procurementRequestItem.findMany({
-      where: {
-        status: { in: ["pending", "awaiting_stock"] },
-        request: { deletedAt: null, status: { notIn: ["rejected", "cancelled"] } },
-      },
-      select: {
-        id: true, itemDescription: true, quantity: true, status: true,
-        request: { select: { requestNo: true, reporterName: true, department: { select: { name: true } } } },
-      },
-      orderBy: { id: "desc" },
-    }),
+    const [items, departments, categories, employees, sites, issueTxns, monthTxns, vendors, latestReceives, pendingItems] = await Promise.all([
+      prisma.stockItem.findMany({
+        where: { isActive: true },
+        include: { category: { select: { nameTh: true } } },
+        orderBy: { name: "asc" },
+      }),
+      prisma.department.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
+      prisma.assetCategory.findMany({ select: { id: true, code: true, nameTh: true }, orderBy: { code: "asc" } }),
+      prisma.employee.findMany({ where: { isActive: true }, select: { id: true, fullName: true, department: { select: { name: true } } }, orderBy: { fullName: "asc" } }),
+      prisma.site.findMany({ select: { id: true, code: true, name: true }, orderBy: { code: "asc" } }),
+      // ดึงชุดเดียว 100 รายการ — แท็บ "ประวัติเบิกจ่าย" ใช้ทั้งชุด ส่วนการ์ด "การเบิกจ่ายล่าสุด" ตัดเอา 10 แรก
+      // (ประวัติเต็มระบบอยู่ที่ /movements ซึ่งมี pagination อยู่แล้ว ไม่ต้องทำซ้ำที่นี่)
+      prisma.stockTransaction.findMany({
+        where: { txnType: "issue" },
+        orderBy: { createdAt: "desc" },
+        take: 100,
+        include: {
+          stockItem: { select: { name: true, unit: true } },
+          employee: { select: { fullName: true } },
+          department: { select: { name: true } },
+          createdAsset: { select: { assetId: true } },
+        },
+      }),
+      prisma.stockTransaction.findMany({
+        where: { txnType: "issue", createdAt: { gte: monthStart } },
+        select: { issueType: true, quantity: true, stockItem: { select: { name: true, unit: true } } },
+      }),
+      prisma.vendor.findMany({ select: { name: true }, orderBy: { name: "asc" } }),
+      // ร้านที่ซื้อล่าสุดต่อรายการ — ให้ DB คัดแถว receive ล่าสุดของแต่ละ stockItemId มาให้เลย (distinct
+      // + orderBy = "1 แถวต่อกลุ่ม แถวล่าสุดตาม orderBy") เดิมดึง "ทุกแถว receive ทั้งตารางไม่มี take"
+      // มากรองเอาตัวแรกที่เจอฝั่ง JS — โตไม่มีขีดจำกัดตามประวัติที่สะสมไปเรื่อยๆ ต่างจาก issueTxns
+      // ข้างบนที่ตั้งใจ cap ไว้ 100 แถว
+      prisma.stockTransaction.findMany({
+        where: { txnType: "receive", vendorId: { not: null } },
+        distinct: ["stockItemId"],
+        orderBy: { createdAt: "desc" },
+        select: { stockItemId: true, vendor: { select: { name: true } } },
+      }),
+      // ค้างเบิก — ดู "รายชิ้น" (ProcurementRequestItem) ไม่ใช่สถานะใบ จึงครอบคลุมใบที่จ่ายไปแล้วบางชิ้น
+      // กรองใบที่ถูกลบ/ตีกลับ/ยกเลิกออก ไม่งั้นรายการที่ไม่มีใครจะจ่ายแล้วยังค้างเป็นตัวเลขตลอดไป
+      prisma.procurementRequestItem.findMany({
+        where: {
+          status: { in: ["pending", "awaiting_stock"] },
+          request: { deletedAt: null, status: { notIn: ["rejected", "cancelled"] } },
+        },
+        select: {
+          id: true, itemDescription: true, quantity: true, status: true,
+          request: { select: { requestNo: true, reporterName: true, department: { select: { name: true } } } },
+        },
+        orderBy: { id: "desc" },
+      }),
+    ]);
+    return { items, departments, categories, employees, sites, issueTxns, monthTxns, vendors, latestReceives, pendingItems };
+  },
+  ["stock-page-data"],
+  { revalidate: 60, tags: [PAGE_CACHE_TAGS.stock] }
+);
+
+export default async function StockPage() {
+  const [{ items, departments, categories, employees, sites, issueTxns, monthTxns, vendors, latestReceives, pendingItems }, stockBrands, stockUnits, stockLocations, stockVariantLabels] = await Promise.all([
+    getCachedStockData(),
     getStockBrands(),
     getStockUnits(),
     getStockLocations(),

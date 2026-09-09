@@ -1,7 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { PageShell } from "@/components/layout/page-shell";
 import { BusinessHoursProvider } from "@/components/business-hours-provider";
-import { toBusinessHoursDto } from "@/lib/business-hours";
 import { getOperator } from "@/lib/actions/_session";
 import { loadProgrammerRequests } from "@/lib/programmer-requests";
 import { RequestsInbox } from "@/app/(main)/repairs/requests/requests-inbox";
@@ -22,7 +21,7 @@ export async function ProgrammerRequestBoard({ streamCode, title, subtitle }: {
   // หน้าประวัติของแต่ละ stream (/his/history, /crm/history) — คนละหน้ากับของ IT เพราะตัวเลขสรุป
   // (เวลาตอบรับ/คะแนนความพึงพอใจ) เป็นของทีมนั้นโดยนิยาม
   const historyHref = `/${streamCode}/history`;
-  const [{ rows, now, cfg, bh }, staff, operator] = await Promise.all([
+  const [{ rows, now, cfg, businessHoursDto }, staff, operator] = await Promise.all([
     loadProgrammerRequests(streamCode),
     prisma.appUser.findMany({ where: { isActive: true }, orderBy: { fullName: "asc" }, select: { email: true, fullName: true, team: true, level: true } }),
     getOperator(),
@@ -30,7 +29,7 @@ export async function ProgrammerRequestBoard({ streamCode, title, subtitle }: {
 
   return (
     <PageShell title={title} subtitle={subtitle}>
-      <BusinessHoursProvider value={toBusinessHoursDto(bh.config)}>
+      <BusinessHoursProvider value={businessHoursDto}>
         <RequestsInbox
           requests={rows}
           staff={staff}

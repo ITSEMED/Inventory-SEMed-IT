@@ -1,7 +1,7 @@
 import { Palette, Clock, Hourglass, CheckCircle2 } from "lucide-react";
 import { PageShell } from "@/components/layout/page-shell";
 import { StatTile, STAT_TILE_ACCENTS } from "@/components/ui/stat-tile";
-import { listDesignRequests } from "@/lib/actions/design-requests";
+import { getCachedDesignRequests } from "@/lib/design-requests-query";
 import { requireCap } from "@/lib/actions/_session";
 import { TH_TIME_ZONE } from "@/lib/utils";
 import { DesignListClient } from "./design-list-client";
@@ -9,8 +9,10 @@ import { DesignListClient } from "./design-list-client";
 export const dynamic = "force-dynamic";
 
 export default async function DesignBoardPage() {
+  // requireCap ที่นี่คือด่านตรวจสิทธิ์จริง (ฟังก์ชัน cache ด้านล่างไม่เช็คสิทธิ์เอง — ดูคอมเมนต์ใน
+  // design-requests-query.ts)
   await requireCap("design:write");
-  const requests = await listDesignRequests();
+  const requests = await getCachedDesignRequests();
 
   const openCount = requests.filter((r) => r.status === "new").length;
   const inProgressCount = requests.filter((r) => r.status === "accepted" || r.status === "in_progress" || r.status === "review").length;

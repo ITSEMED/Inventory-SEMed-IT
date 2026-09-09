@@ -1,6 +1,7 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
+import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
 import { headers } from "next/headers";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -20,6 +21,8 @@ type ActionResult = { ok: boolean; error?: string };
 
 function revalidate() {
   revalidatePath("/access-requests", "layout");
+  // /access-requests ครอบด้วย unstable_cache — updateTag คู่กับ revalidatePath เสมอ
+  updateTag(PAGE_CACHE_TAGS.accessRequests);
 }
 
 async function auditReq(id: number, action: "create" | "update" | "delete", summary: string, byEmail?: string | null) {

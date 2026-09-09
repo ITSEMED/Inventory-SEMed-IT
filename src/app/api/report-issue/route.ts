@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { updateTag } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { postDiscord } from "@/lib/notify";
 import { Prisma } from "@prisma/client";
@@ -6,6 +7,7 @@ import { generateTrackToken } from "@/lib/track-token-server";
 import { getTicketConfig, PRIORITY_KEYS } from "@/lib/ticket-config";
 import { getRequestStreamByCode } from "@/lib/stream-config";
 import { parseDateInput } from "@/lib/utils";
+import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
 
 export const runtime = "nodejs";
 
@@ -189,6 +191,10 @@ export async function POST(request: NextRequest) {
     if (!created) {
       return NextResponse.json({ success: false, error: "ออกเลขคำร้องไม่สำเร็จ กรุณาลองใหม่" }, { status: 503 });
     }
+    // /repairs/requests, /his, /crm ครอบด้วย unstable_cache — ไม่ผ่าน server action (route นี้เป็น
+    // public API) จึงไม่มี revalidatePath/updateTag อัตโนมัติ ต้องเรียกเองตรงนี้ ไม่งั้นคำร้องใหม่
+    // จะไม่โผล่บนกระดานจนกว่า TTL 20 วิ จะหมดอายุ
+    updateTag(PAGE_CACHE_TAGS.serviceRequests);
 
     // แจ้งเตือน Discord (ไม่บล็อกการตอบกลับ ถ้าไม่ได้ตั้ง webhook ก็เงียบ)
     // จงใจไม่ใส่รหัสติดตาม (trackToken) หรือลิงก์ติดตามในข้อความ Discord เพราะรหัสนี้เปิดให้เห็นชื่อ/เบอร์โทร/รายละเอียด/รูปของผู้แจ้ง

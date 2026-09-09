@@ -1,17 +1,27 @@
 import "server-only";
+import { unstable_cache } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { getSignedUrls } from "@/lib/media";
 import { getTicketConfig } from "@/lib/ticket-config";
 import { loadBusinessHours } from "@/lib/business-hours-server";
+import { toBusinessHoursDto } from "@/lib/business-hours";
 import { toRow, type RequestWithRelations } from "@/app/(main)/repairs/requests/row-mapper";
 import type { Row } from "@/app/(main)/repairs/requests/shared";
+import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
 
 /**
  * ตัวโหลดข้อมูลของบอร์ดโปรแกรมเมอร์ (/his, /crm) — คัดลอกโครง query จาก
  * repairs/requests/page.tsx มาเจาะจงทีละ stream (คนละหน้าเต็มรูปแบบตามที่ตกลงไว้ ไม่ใช่ตัวกรอง)
  * ใช้ toRow()/Row เดียวกับบอร์ด IT ทุกประการ — SLA/overdue ต้องคำนวณสูตรเดียวกันทั้งระบบเสมอ
+ *
+ * ไม่มีการกรองตามผู้ใช้ (ทุกคนเห็นบอร์ดเดียวกัน) — ครอบด้วย unstable_cache แยกต่อ stream โดยอัตโนมัติ
+ * (Next ใช้ argument จริงเป็นส่วนหนึ่งของ cache key) revalidate สั้น 20 วิ เท่ากับ /repairs/requests
+ * (กระดานปฏิบัติการเหมือนกัน) + updateTag(PAGE_CACHE_TAGS.serviceRequests) จาก revalidateRequestPaths()
+ * ใน actions/repair-requests.ts (แท็กเดียวกับ /repairs/requests เพราะ action ไม่รู้ล่วงหน้าว่าคำร้อง
+ * ที่แก้เป็นของ stream ไหน)
  */
-export async function loadProgrammerRequests(streamCode: "his" | "crm") {
+export const loadProgrammerRequests = unstable_cache(
+  async (streamCode: "his" | "crm") => {
   const [cfg, bh] = await Promise.all([getTicketConfig(), loadBusinessHours()]);
   const closedCutoff = new Date(Date.now() - cfg.retentionDays * 86400000);
 
@@ -38,7 +48,13 @@ export async function loadProgrammerRequests(streamCode: "his" | "crm") {
   const now = Date.now();
   const signed = await getSignedUrls(requests.flatMap((r) => r.attachments ?? []));
   const rows: Row[] = requests.map((r) => toRow(r as RequestWithRelations, cfg, now, signed, bh.config));
-  // คืน cfg/bh ออกไปด้วย — หน้ากระดาน (RequestsInbox) ต้องใช้ป้ายที่แอดมินตั้งเอง + นาฬิกาเวลาทำการ
-  // ชุดเดียวกับบอร์ด IT ไม่ใช่ค่า default ของโค้ด
-  return { rows, now, cfg, bh };
-}
+    // คืน cfg ออกไปด้วย — หน้ากระดาน (RequestsInbox) ต้องใช้ป้ายที่แอดมินตั้งเอง
+    // ⚠️ ห้ามคืน `bh` ตรงๆ — BusinessHoursConfig.holidays เป็น Set<string> ซึ่ง unstable_cache
+    // serialize ไม่ได้ (ค่าที่อ่านกลับมาตอน cache hit จะกลายเป็น {} ว่างเปล่าแล้วพังตอนใช้งาน — พบจริง
+    // ตอนทดสอบ 2569-09-09 กับหน้า /repairs/requests ที่มีบั๊กเดียวกัน) แปลงเป็น DTO ก่อนคืนค่าเสมอ
+    const businessHoursDto = toBusinessHoursDto(bh.config);
+    return { rows, now, cfg, businessHoursDto };
+  },
+  ["programmer-requests"],
+  { revalidate: 20, tags: [PAGE_CACHE_TAGS.serviceRequests] }
+);

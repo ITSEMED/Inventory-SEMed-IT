@@ -13,6 +13,7 @@ import { sumPartsCost } from "@/lib/repair-parts-cost";
 import { syncRequestFromTicket } from "@/lib/request-sync";
 import { purgeMedia } from "@/lib/storage-cleanup";
 import { OPEN_TICKET_WHERE } from "@/lib/repair-status";
+import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
 import { LOOKUP_TAGS } from "@/lib/lookups";
 import { REPAIR_TYPE_LABEL } from "@/lib/repair-type";
 
@@ -44,6 +45,10 @@ function revalidateRepairs() {
   updateTag("dashboard-counts");
   // รายการอุปกรณ์โชว์ชิป "กำลังซ่อม" ที่อนุมานจากใบซ่อม — ต้องอัปเดตตามด้วย
   revalidatePath("/assets", "layout");
+  // /assets/* หมวดต่างๆ (assets-query.ts) และ /repairs (page.tsx) ครอบด้วย unstable_cache — updateTag
+  // คู่กันเสมอ (revalidatePath ไม่แตะ Data Cache ของ unstable_cache) กันชิป "กำลังซ่อม"/ตัวเลขค้างเก่า
+  updateTag(PAGE_CACHE_TAGS.assets);
+  updateTag(PAGE_CACHE_TAGS.repairsDashboard);
 }
 
 /**

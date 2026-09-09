@@ -18,6 +18,7 @@ import { blockDeleteReason, type AssetHistoryCounts } from "@/lib/assets/delete-
 import { closeRepair } from "./repairs";
 import { OPEN_TICKET_WHERE } from "@/lib/repair-status";
 import { defaultPmRequired } from "@/lib/pm-types";
+import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
 
 type ActionResult = { ok: boolean; error?: string };
 
@@ -38,6 +39,11 @@ function revalidate(paths: (string | undefined)[]) {
   // แล้วไม่ล้างแคชของหน้าจริงสักหน้า — ผู้เรียกส่วนใหญ่ส่ง path จริง (/assets/item/11001001)
   // แต่บางที่รู้แค่ id ตัวเลข ส่งได้แค่แพตเทิร์น
   for (const p of paths) if (p) (p.includes("[") ? revalidatePath(p, "page") : revalidatePath(p));
+  // getCategoryAssets() (assets-query.ts) ครอบทุกหมวดด้วย unstable_cache แท็กเดียวกันหมด
+  // (PAGE_CACHE_TAGS.assets) — revalidatePath ข้างบนล้างแค่ Router/Full Route Cache ไม่แตะ Data Cache
+  // ของ unstable_cache ต้อง updateTag คู่กันเสมอ ไม่งั้นตารางหมวดอุปกรณ์จะค้างจนกว่า TTL หมดอายุ (60 วิ)
+  // เรียกจากที่นี่ที่เดียวเพราะทุกจุดที่แก้ไข asset เรียก revalidate([...]) อยู่แล้ว
+  updateTag(PAGE_CACHE_TAGS.assets);
 }
 
 // ─── เบิก (issue → assign) ────────────────────────────────────────────────────
