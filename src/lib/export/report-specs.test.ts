@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildHealthSpec, buildLifecycleSpec, buildComplianceSpec, buildAcquisitionsSpec, buildKpiSummarySpec } from "./report-specs";
+import { buildHealthSpec, buildLifecycleSpec, buildComplianceSpec, buildAcquisitionsSpec, buildKpiSummarySpec, buildProgrammerRequestsSpec } from "./report-specs";
 
 // buildComplianceSpec ยังไม่อ่าน wipeEvidence เลย (section นี้ยังไม่ทำ PDF export — ดู CONTEXT.md
 // "Wipe Evidence") แต่ type ต้องการฟิลด์นี้ครบ ใส่ก้อนว่างไปกันพังตรงนี้
@@ -132,4 +132,27 @@ test("kpi summary spec: มีตารางสาเหตุเมื่อ�
   });
   assert.equal(spec.tables?.length, 4); // รายละเอียด + ผลรายงวด + สาเหตุ + ภาคผนวก 1 ตาราง
   assert.equal(spec.appendix, true);
+});
+
+test("programmer requests spec: KPI tile ใช้ %เฉพาะ stream นี้ + callout ใช้ %รวม HIS+CRM คนละตัว", () => {
+  const spec = buildProgrammerRequestsSpec({
+    streamName: "HIS",
+    intake: 10, finished: 6, openNow: 4,
+    slaPct: 80, slaOntime: 8, slaTotal: 10, slaWaiting: 0,
+    combinedSlaPct: 75, combinedSlaOntime: 15, combinedSlaTotal: 20,
+    avgRespondText: "30 นาที", avgResolveText: "2 ชม.", avgRatingText: null,
+    monthlyTrend: [{ label: "ก.ย. 69", pct: 80 }, { label: "ส.ค. 69", pct: null }],
+    byDepartment: [{ name: "เภสัชกรรม", count: 4 }],
+    rows: [{
+      requestNo: "HIS-1", reporterName: "ก", departmentName: "เภสัชกรรม", description: "ทดสอบ",
+      priorityLabel: "สูง", statusLabel: "ปิดแล้ว", createdAtText: "1 ก.ย. 69", finishedAtText: "2 ก.ย. 69",
+      slaOutcomeLabel: "ตอบรับทันเวลา",
+    }],
+  });
+  assert.equal(spec.title, "รายงานคำร้องระบบ HIS");
+  assert.equal(spec.kpis?.find((k) => k.label.includes("เฉพาะ HIS"))?.value, "80%");
+  assert.match(spec.callouts?.[0]?.text ?? "", /75%/);
+  assert.match(spec.callouts?.[0]?.text ?? "", /15\/20/);
+  assert.equal(spec.table?.rows.length, 1);
+  assert.equal(spec.table?.rows[0][0], "HIS-1");
 });

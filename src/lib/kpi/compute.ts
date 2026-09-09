@@ -157,6 +157,22 @@ export function valueFromInputs(metric: MetricSpec, inputs: Record<string, numbe
   }
 }
 
+/** metric ชั่วคราวไว้ใช้กับ slaPercent() เท่านั้น — ไม่ใช่ KpiMetric จริงในระบบ (ไม่มี key ทับกัน) */
+const SLA_RATIO_METRIC: MetricSpec = {
+  key: "__sla_ratio__", cadence: "monthly", unit: "percent", direction: "higher",
+  targetValue: null, valueMode: "ratio", numeratorKey: "ontime", denominatorKey: "total", valueKey: null,
+  autoSourceKey: null, inputs: [],
+};
+
+/**
+ * ontime/total → % แบบเดียวกับที่ KPI ใช้ (ผ่าน valueFromInputs ตัวเดียวกัน) — ห้ามหาร ontime/total*100
+ * เองที่จุดเรียกใช้ ไม่งั้นจะพลาดกรณี total=null (ยังไม่มีข้อมูล → ต้องเป็น "—" ไม่ใช่ 0%) และ total=0
+ * (ป้องกัน #DIV/0! ที่ไฟล์นี้ตั้งใจกันไว้อยู่แล้ว)
+ */
+export function slaPercent(ontime: number | null, total: number | null): number | null {
+  return valueFromInputs(SLA_RATIO_METRIC, { ontime, total });
+}
+
 /** ค่าถึงเป้าไหม — จุดเดียวที่ตัดสินผ่าน/ไม่ผ่านทั้งระบบ */
 export function judge(metric: Pick<MetricSpec, "targetValue" | "direction">, value: number | null): KpiStatus {
   if (value == null) return "empty";
@@ -375,7 +391,13 @@ function computeOnboardingOntime(input: AutoInput): AutoResult {
  * เหตุผลของกองที่ 3: งานที่แจ้ง 16:45 น. วันสุดท้ายของเดือนและยังอยู่ในเวลาที่ตกลงกันไว้
  * การนับว่าไม่ผ่านคือการลงโทษสำหรับงานที่ยังไม่ถึงกำหนดด้วยซ้ำ
  */
-function computeTicketSla(input: AutoInput): AutoResult {
+/**
+ * M2 — แก้ปัญหาเสร็จภายใน SLA (กฎ 3 กอง: ทัน/ไม่ทัน/รอผล) — export ไว้ให้รายงานนอกไปป์ไลน์ KPI
+ * (เช่น /reports/repair-requests, /service-desk-overview) เรียกใช้ตรง ๆ แทนการเขียนสูตรซ้ำ
+ * ⚠️ `input.streamCodes` ไม่บังคับที่ระดับ type แต่ผู้เรียกนอกไปป์ไลน์ **ต้องส่งมาเสมอ** — ค่าว่าง/ไม่ส่ง
+ * ทำให้ฟังก์ชันนี้นับทุก stream ปนกัน (การ์ดกันเรื่องนี้ปกติอยู่ที่ computePeriod ซึ่งผู้เรียกตรงจะไม่ผ่าน)
+ */
+export function computeTicketSla(input: AutoInput): AutoResult {
   // scope:"stream" บังคับให้ computePeriod เรียกมาถึงตรงนี้ได้ก็ต่อเมื่อ streamCodes ไม่ว่างแล้วเท่านั้น
   // (เช็คไว้ที่ computePeriod) กรองซ้ำที่นี่อีกชั้นเผื่อมีผู้เรียกอื่นในอนาคตไม่ผ่านทางนั้น
   const streamCodes = input.streamCodes ?? [];
@@ -596,7 +618,11 @@ function computeProjectCompletedCount(input: AutoInput): AutoResult {
  * โครงสร้างเดียวกับ M2 (กฎ 3 กอง) แต่วัดที่ "ตอบรับ" (respondedAt) แทน "แก้เสร็จ" และเส้นตายมา
  * จาก SLA ตอบรับต่อ stream (นาที) แทนค่ากลางชั่วโมงของ M2 — ดู streamRespondMinutes ใน AutoInput
  */
-function computeRequestAckSla(input: AutoInput): AutoResult {
+/**
+ * P1 — ตอบรับคำขอ/บั๊กภายใน SLA — export ไว้ให้รายงานนอกไปป์ไลน์ KPI เรียกตรง (ดูคำเตือนเรื่อง
+ * streamCodes ที่ computeTicketSla ด้านบน — กติกาเดียวกัน)
+ */
+export function computeRequestAckSla(input: AutoInput): AutoResult {
   const streamCodes = input.streamCodes ?? [];
   const rows = (input.tickets ?? []).filter(
     (t) => within(t.createdAt, input.range) && (streamCodes.length === 0 || (t.streamCode != null && streamCodes.includes(t.streamCode)))

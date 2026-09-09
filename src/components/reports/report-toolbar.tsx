@@ -14,7 +14,7 @@ import { FontSizePicker } from "@/components/reports/font-size-picker";
 import { useReportFontPt } from "@/lib/export/use-report-font-pt";
 
 /** แถบเลือกช่วงเวลา + ปุ่มดาวน์โหลด PDF (react-pdf) / พิมพ์ / Excel (ซ่อนตอนพิมพ์ด้วย .no-print) */
-export function ReportToolbar({ basePath, period, from, to, excelRows, excelName, pdfSpec, pdfName, keepParams }: {
+export function ReportToolbar({ basePath, period, from, to, excelRows, excelName, pdfSpec, pdfName, keepParams, showPrint = true }: {
   basePath: string; period: string; from?: string; to?: string;
   excelRows?: Record<string, unknown>[]; excelName?: string;
   /** ส่ง spec เพื่อให้มีปุ่ม "ดาวน์โหลด PDF" ดีไซน์มาตรฐาน (react-pdf) */
@@ -28,6 +28,10 @@ export function ReportToolbar({ basePath, period, from, to, excelRows, excelName
    * จากตารางอื่นในหน้าเดียวกันติดไปด้วยโดยไม่ตั้งใจ
    */
   keepParams?: Record<string, string | undefined>;
+  /** ซ่อนปุ่ม "พิมพ์" — ค่าเริ่มต้นแสดงเสมอ แต่ถ้าไม่มี pdfSpec ปุ่มนี้จะพิมพ์หน้าจอดิบผ่าน
+   *  window.print() ซึ่งดูแปลกบนหน้าแดชบอร์ด (การ์ด/กราฟ CSS ไม่ได้ออกแบบมาให้พิมพ์) — หน้าที่ไม่มี
+   *  pdfSpec ให้ส่ง false เพื่อซ่อนปุ่มนี้ไปเลย แทนที่จะปล่อยให้กดแล้วได้ผลลัพธ์ที่ไม่ตั้งใจ */
+  showPrint?: boolean;
 }) {
   const router = useRouter();
   const [cf, setCf] = useState(from ?? "");
@@ -118,10 +122,12 @@ export function ReportToolbar({ basePath, period, from, to, excelRows, excelName
             <FileText className="h-3.5 w-3.5" /> {pdfLoading ? "กำลังสร้าง…" : "ดาวน์โหลด PDF"}
           </button>
         )}
-        <button onClick={printReport} disabled={pdfLoading}
-          className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-border bg-card/50 px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground disabled:opacity-60">
-          <Printer className="h-3.5 w-3.5" /> พิมพ์
-        </button>
+        {showPrint && (
+          <button onClick={printReport} disabled={pdfLoading}
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-border bg-card/50 px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground disabled:opacity-60">
+            <Printer className="h-3.5 w-3.5" /> พิมพ์
+          </button>
+        )}
       </div>
     </div>
   );

@@ -9,6 +9,8 @@ import { addBusinessMinutes, businessMinutesBetween } from "@/lib/business-hours
 import { mergeStreamSla, slaMinutesFor } from "@/lib/stream-sla";
 import { fmtBusinessMinutes } from "@/lib/business-minutes-format";
 import { formatDateTime } from "@/lib/utils";
+import { resolveRange } from "@/lib/report-range";
+import { computeRequestAckSla, slaPercent, type TicketInput } from "@/lib/kpi/compute";
 import { ProgrammerRequestHistoryTable, type ProgrammerHistoryRow } from "./programmer-request-history-table";
 
 const MAX_ROWS = 500;
@@ -71,16 +73,44 @@ export async function ProgrammerRequestHistory({ streamCode, title, backHref, ba
   });
 
   const now = new Date();
-  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
-  const closedThisMonth = rows.filter((r) => r.closedAt && r.closedAt >= monthStart);
+  // เดือนปฏิทินไทยของ "ตอนนี้" — ต้องผ่าน resolveRange()/thaiParts() เสมอ ห้ามใช้
+  // new Date(now.getFullYear(), now.getMonth(), 1) ตรง ๆ (บั๊กเดิม: runtime เป็น UTC บน Vercel ทำให้
+  // "เดือนนี้" คลาดไป 7 ชม. แรกของทุกวันไทยช่วงต้น/ปลายเดือน)
+  const monthRange = resolveRange({ period: "month" }, now);
+  const closedThisMonth = rows.filter((r) => r.closedAt && r.closedAt >= monthRange.from && r.closedAt <= monthRange.to);
   const responded = rows.filter((r) => r.respondMinutes !== null);
-  const onTime = responded.filter((r) => r.respondOnTime === true);
   const resolved = rows.filter((r) => r.resolveMinutes !== null);
   const avg = (list: number[]) => (list.length > 0 ? list.reduce((s, x) => s + x, 0) / list.length : null);
   const avgRespond = avg(responded.map((r) => r.respondMinutes as number));
   const avgResolve = avg(resolved.map((r) => r.resolveMinutes as number));
   const rated = rows.filter((r) => r.rating != null);
   const avgRating = rated.length > 0 ? (rated.reduce((s, r) => s + (r.rating ?? 0), 0) / rated.length).toFixed(1) : null;
+
+  // %ตอบรับทัน SLA "(KPI P1)" — ต้องผ่าน computeRequestAckSla() ตัวเดียวกับ /kpi เท่านั้น ห้ามหาร
+  // onTime/responded ของแถวที่ปิดแล้วเอง (บั๊กเดิม 2569-09-08: หารด้วย "ใบที่กดรับเรื่องแล้ว" เท่านั้น
+  // ใบที่ไม่เคยกดรับและเลยกำหนดจะหายไปจากทั้งเศษและส่วน ทำให้ % สูงกว่าความจริงเสมอ ทั้งที่ป้ายอ้างว่า
+  // ตรงกับ KPI) ต้องดึงคำร้อง "แจ้งเข้าเดือนนี้" ทุกสถานะ (ไม่ใช่แค่ที่ปิดแล้ว) มาป้อนสูตรจริงแยกต่างหาก
+  const monthIntake = stream
+    ? await prisma.repairRequest.findMany({
+      where: { deletedAt: null, streamId: stream.id, createdAt: { gte: monthRange.from, lte: monthRange.to } },
+      select: {
+        id: true, requestNo: true, createdAt: true, priority: true, respondedAt: true,
+        reporterName: true, reporterSurname: true, description: true,
+        department: { select: { name: true } },
+      },
+    })
+    : [];
+  const monthTickets: TicketInput[] = monthIntake.map((r) => ({
+    id: r.id, requestNo: r.requestNo, createdAt: r.createdAt, priority: r.priority,
+    closedAt: null, respondedAt: r.respondedAt, streamCode,
+    reporterName: [r.reporterName, r.reporterSurname].filter(Boolean).join(" "),
+    departmentName: r.department?.name ?? null, summary: r.description.slice(0, 160),
+  }));
+  const p1 = computeRequestAckSla({
+    range: monthRange, businessHours: bh.config, now, tickets: monthTickets, streamCodes: [streamCode],
+    streamRespondMinutes: { [streamCode]: sla.respondMinutes },
+  });
+  const p1Pct = slaPercent(p1.inputs.ontime, p1.inputs.total);
 
   return (
     <PageShell title={title} subtitle="คำร้องที่ปิดแล้วทั้งหมด — ไม่จำกัดช่วงเวลา (บอร์ดหลักโชว์แค่ที่ปิดภายในช่วงที่ตั้งค่าไว้)">
@@ -94,7 +124,7 @@ export async function ProgrammerRequestHistory({ streamCode, title, backHref, ba
         />
         <StatTile
           label="ปิดเดือนนี้" value={String(closedThisMonth.length)}
-          sub={responded.length > 0 ? `ตอบรับทัน SLA ${Math.round((onTime.length / responded.length) * 100)}% (KPI P1)` : "ยังไม่มีใบที่กดรับเรื่อง"}
+          sub={p1Pct != null ? `ตอบรับทัน SLA ${Math.round(p1Pct)}% (KPI P1 — ${p1.inputs.ontime}/${p1.inputs.total} ใบที่แจ้งเข้าเดือนนี้)` : "ยังไม่มีคำร้องแจ้งเข้าเดือนนี้"}
           icon={CalendarDays} accent={STAT_TILE_ACCENTS.primary}
         />
         <StatTile

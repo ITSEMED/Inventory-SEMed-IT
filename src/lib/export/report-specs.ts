@@ -255,6 +255,94 @@ export function buildMttrSpec(input: MttrSpecInput): ReportSpec {
 }
 
 /**
+ * รายงานคำร้อง HIS/CRM (/reports/his, /reports/crm) — ไม่ import อะไรจาก src/lib/kpi/ หรือ
+ * src/lib/service-desk-report.ts เลยเช่นเดียวกับ builder อื่นในไฟล์นี้ทุกตัว: หน้ารายงานคำนวณ
+ * ตัวเลข/% ด้วยฟังก์ชันสูตร KPI จริงแล้วส่งค่าสำเร็จรูปมาที่นี่ — กันไฟล์นี้ (เลเยอร์ presentation ล้วน)
+ * มีทางคำนวณ SLA เองซ้ำสูตรจริงโดยไม่ตั้งใจ
+ *
+ * `combinedSla*` แยกจาก `slaPct/slaOntime/slaTotal` โดยตั้งใจ — %เฉพาะ stream นี้ (his หรือ crm)
+ * กับ %รวม HIS+CRM ที่ตรงกับ KPI P1 (p1_ack_sla) เป๊ะ เป็นคนละตัวเลข ต้องโชว์คู่กันเสมอ (ผู้ใช้
+ * ยืนยัน 2569-09-08 — ดู docs/adr/0015)
+ */
+export type ProgrammerRequestsSpecInput = {
+  streamName: string;
+  intake: number;
+  finished: number;
+  openNow: number;
+  slaPct: number | null;
+  slaOntime: number | null;
+  slaTotal: number | null;
+  slaWaiting: number;
+  combinedSlaPct: number | null;
+  combinedSlaOntime: number | null;
+  combinedSlaTotal: number | null;
+  avgRespondText: string;
+  avgResolveText: string;
+  avgRatingText: string | null;
+  monthlyTrend: { label: string; pct: number | null }[];
+  byDepartment: { name: string; count: number }[];
+  rows: {
+    requestNo: string; reporterName: string; departmentName: string; description: string;
+    priorityLabel: string; statusLabel: string; createdAtText: string; finishedAtText: string; slaOutcomeLabel: string;
+  }[];
+  generatedAt?: string;
+  filterLabel?: string;
+  preparedBy?: PreparedBy;
+};
+
+export function buildProgrammerRequestsSpec(input: ProgrammerRequestsSpecInput): ReportSpec {
+  return {
+    title: `รายงานคำร้องระบบ ${input.streamName}`,
+    org: ORG,
+    generatedAt: input.generatedAt,
+    docSlug: `programmer-requests-${input.streamName}`,
+    preparedBy: input.preparedBy,
+    filterSummary: input.filterLabel,
+    logo: true,
+    kpis: [
+      { label: "รับเข้า", value: num(input.intake) },
+      { label: "จบแล้ว", value: num(input.finished) },
+      { label: "ค้าง (ณ ตอนนี้)", value: num(input.openNow) },
+      {
+        label: `ตอบรับทัน SLA (เฉพาะ ${input.streamName})`,
+        value: input.slaPct != null ? `${Math.round(input.slaPct)}%` : "—",
+        tone: input.slaPct == null ? undefined : input.slaPct >= 90 ? "ok" : input.slaPct >= 70 ? "warn" : "critical",
+      },
+    ],
+    callouts: [
+      {
+        tone: "ok",
+        text: input.combinedSlaPct != null
+          ? `%ตอบรับทัน SLA รวม HIS+CRM เป็นก้อนเดียว (ตรงกับตัวชี้วัด KPI P1): ${Math.round(input.combinedSlaPct)}% (${input.combinedSlaOntime}/${input.combinedSlaTotal} ใบ)`
+          : "ยังไม่มีข้อมูลพอสำหรับ KPI P1 รวม HIS+CRM ในช่วงเวลานี้",
+      },
+    ],
+    // ⚠️ ตัดกราฟที่ไม่มีรายการออกไปเลย ไม่ส่ง items: [] เข้าไป — react-pdf เรนเดอร์สถานะ "ไม่มีข้อมูล"
+    // ของกราฟด้วยฟอนต์ Sarabun ตัวเอียง (pdf-charts.tsx) ซึ่งไม่เคยลงทะเบียนไว้ในระบบเลย (พังจริงตอน
+    // ทดสอบ 2569-09-08 — ยังไม่มีรายงานไหนก่อนหน้านี้ที่ปล่อยให้กราฟว่างเปล่าจริงมาถึงตรงนี้) รายงาน
+    // อื่นในไฟล์นี้ (MTTR/repair-requests) เลี่ยงปัญหานี้ด้วยรูปแบบเดียวกัน
+    charts: [
+      ...(input.monthlyTrend.some((p) => p.pct != null)
+        ? [{ type: "column" as const, heading: "%ตอบรับทัน SLA รายเดือน (เฉพาะ stream นี้)", items: input.monthlyTrend.filter((p) => p.pct != null).map((p) => ({ name: p.label, count: p.pct as number })) }]
+        : []),
+      ...(input.byDepartment.length > 0
+        ? [{ type: "ranked" as const, heading: "แผนกที่แจ้งเข้ามามากที่สุด", items: input.byDepartment.map((d) => ({ name: d.name, count: d.count })) }]
+        : []),
+    ],
+    table: {
+      heading: "รายการคำร้อง",
+      columns: ["เลขที่", "ผู้แจ้ง / แผนก", "เรื่อง", "ความสำคัญ", "สถานะ", "แจ้งเมื่อ", "จบเมื่อ", "ผลตัดสิน SLA"],
+      colFlex: [1.3, 2, 3, 1, 1.2, 1.2, 1.2, 2],
+      rows: input.rows.map((r) => [
+        r.requestNo, `${r.reporterName}${r.departmentName ? " / " + r.departmentName : ""}`, r.description,
+        r.priorityLabel, r.statusLabel, r.createdAtText, r.finishedAtText, r.slaOutcomeLabel,
+      ]),
+    },
+    appendix: true,
+  };
+}
+
+/**
  * ภาพรวมทั้งปีของโมดูล KPI (/kpi) — เอกสารหน้าเดียว "ดูรวดเดียวจบ" ต่างจากตารางบนจอที่กางเต็ม
  * 12 เดือน×ทุกตัวชี้วัด (ยาวเกินไปสำหรับ PDF สรุป — ดูรายละเอียดรายเดือนได้จาก /kpi/[metricKey] แทน)
  * จึงใช้ 1 แถวต่อตัวชี้วัด = ผลรวมทั้งปี (เหมือนคอลัมน์ "รวมทั้งปี" บนจอ) ไม่ใช่ตารางเต็ม

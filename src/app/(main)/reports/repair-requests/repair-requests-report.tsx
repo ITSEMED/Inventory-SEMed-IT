@@ -23,6 +23,10 @@ import { ChartTooltip, CHART_CURSOR } from "@/components/ui/chart-tooltip";
 import { REPAIR_OUTCOME_LABEL } from "@/lib/repair-outcome";
 import { CHART_COLOR } from "@/lib/chart-palette";
 import type { RepairOutcome } from "@prisma/client";
+import { businessMinutesBetween, type BusinessHoursConfig } from "@/lib/business-hours";
+import { fmtBusinessMinutes } from "@/lib/business-minutes-format";
+import { computeTicketSla, slaPercent, type TicketInput } from "@/lib/kpi/compute";
+import type { PreparedBy } from "@/lib/export/report-specs";
 
 export interface RepairRequestRow {
   id: number;
@@ -39,6 +43,10 @@ export interface RepairRequestRow {
   status: string;
   createdAt: string; // ISO
   closedAt: string | null; // ISO — เวลาปิดงาน (closed/converted)
+  /** เวลาที่ออกจากมือ IT ไปอยู่ที่ร้าน (แปลงเป็นใบซ่อม) — นาฬิกา SLA หยุดถาวรตั้งแต่จุดนี้
+   *  (ตัวเดียวกับ handedOffAt ของ kpi/compute.ts) */
+  handedOffAt: string | null;
+  pauses: { startedAt: string; endedAt: string | null }[];
   /** ผลการซ่อมของใบซ่อมที่แปลงมาจากคำร้องนี้ (ถ้ายังไม่แปลง/ยังไม่ปิดงาน = null) */
   outcome: RepairOutcome | null;
 }
@@ -53,6 +61,13 @@ interface Props {
   /** ป้ายสถานะ/ความเร่งด่วนจากตัวตั้งค่าระบบ Ticket (ให้ตรงกับบอร์ด + หน้าตั้งค่า) */
   statusLabels: Record<string, string>;
   priorityLabels: Record<string, string>;
+  /** ทั้ง 4 ตัวนี้ใช้ป้อน computeTicketSla() (kpi/compute.ts) ตัวเดียวกับที่ /kpi (M2) ใช้ — ห้าม
+   *  คำนวณ %SLA เองจากช่อง createdAt/closedAt ตรง ๆ (ดู docs/adr/0015) */
+  businessHoursConfig: BusinessHoursConfig;
+  slaHours: Record<string, number>;
+  slaDefault: number;
+  streamResolveMinutes: Record<string, number>;
+  preparedBy?: PreparedBy;
 }
 
 const PROBLEM_TYPE_LABELS: Record<string, string> = {
@@ -111,7 +126,10 @@ function groupKey(d: Date, groupBy: GroupBy) {
   return monthKey(d);
 }
 
-export function RepairRequestsReport({ requests, departments, statusLabels, priorityLabels }: Props) {
+export function RepairRequestsReport({
+  requests, departments, statusLabels, priorityLabels,
+  businessHoursConfig, slaHours, slaDefault, streamResolveMinutes, preparedBy,
+}: Props) {
   const [deptFilter, setDeptFilter] = useState<string>("all");
   const [typeFilter, setTypeFilter] = useState<string>("all");
   const [statusFilter, setStatusFilter] = useState<string>("all");
@@ -176,17 +194,42 @@ export function RepairRequestsReport({ requests, departments, statusLabels, prio
       .slice(0, 10);
   }, [filtered]);
 
-  // เวลาแก้เฉลี่ย (วัน) จากคำร้องที่ปิดแล้ว (closedAt − createdAt)
+  // เวลาแก้เฉลี่ย (นาทีทำการ) จากคำร้องที่ปิดแล้ว — ต้องนับเฉพาะเวลาทำการเหมือนที่เหลือทั้งระบบ
+  // (แจ้งศุกร์เย็น ปิดจันทร์เช้า = ไม่กี่ชั่วโมงทำการ ไม่ใช่ 3 วันปฏิทิน) ก่อนหน้านี้ไฟล์นี้นับเป็น
+  // "วันปฏิทิน" ตรง ๆ ซึ่งไม่ตรงกับทุกจุดอื่นของระบบเลย (แก้ 2569-09-08 — ดู docs/adr/0015)
   const resolution = useMemo(() => {
     const durs: number[] = [];
     for (const r of filtered) {
-      if (!r.closedAt) continue;
-      const d = (new Date(r.closedAt).getTime() - new Date(r.createdAt).getTime()) / 86400000;
-      if (d >= 0) durs.push(d);
+      const finishedIso = r.handedOffAt ?? r.closedAt;
+      if (!finishedIso) continue;
+      const mins = businessMinutesBetween(new Date(r.createdAt), new Date(finishedIso), businessHoursConfig);
+      if (mins >= 0) durs.push(mins);
     }
-    if (durs.length === 0) return { avg: null as number | null, count: 0 };
-    return { avg: durs.reduce((a, b) => a + b, 0) / durs.length, count: durs.length };
-  }, [filtered]);
+    if (durs.length === 0) return { avgMinutes: null as number | null, count: 0 };
+    return { avgMinutes: durs.reduce((a, b) => a + b, 0) / durs.length, count: durs.length };
+  }, [filtered, businessHoursConfig]);
+
+  // %ทัน SLA (M2) — ต้องผ่าน computeTicketSla() ตัวเดียวกับ /kpi เท่านั้น (ดู docs/adr/0015)
+  // ฐานคือ "แจ้งเข้ามาในช่วงที่กรอง" (filtered ใช้ dateFrom/dateTo อยู่แล้ว) ไม่ใช่ "ปิดในช่วงนั้น"
+  const sla = useMemo(() => {
+    if (filtered.length === 0) return { pct: null as number | null, ontime: null as number | null, total: null as number | null, waiting: 0 };
+    const tickets: TicketInput[] = filtered.map((r) => ({
+      id: r.id, requestNo: r.requestNo, createdAt: new Date(r.createdAt), priority: r.priority,
+      closedAt: r.closedAt ? new Date(r.closedAt) : null,
+      handedOffAt: r.handedOffAt ? new Date(r.handedOffAt) : null,
+      pauses: r.pauses.map((p) => ({ startedAt: new Date(p.startedAt), endedAt: p.endedAt ? new Date(p.endedAt) : null })),
+      streamCode: "it_support",
+    }));
+    // ช่วงกว้างสุดเท่าที่เป็นไปได้ — การกรองช่วงเวลาจริงทำผ่าน `filtered` (ตัวกรองแผนก/ประเภท/สถานะ/
+    // วันที่ของหน้านี้) ไปแล้ว ไม่ต้องให้ computeTicketSla กรองซ้ำอีกชั้น
+    const wideRange = { from: new Date(0), to: new Date(8_640_000_000_000_000) };
+    const result = computeTicketSla({
+      range: wideRange, businessHours: businessHoursConfig, now: new Date(),
+      slaHours, slaDefault, tickets, streamCodes: ["it_support"], streamResolveMinutes: { it_support: streamResolveMinutes },
+    });
+    const waiting = result.extras?.find((e) => e.key === "waiting")?.value ?? 0;
+    return { pct: slaPercent(result.inputs.ontime, result.inputs.total), ontime: result.inputs.ontime, total: result.inputs.total, waiting };
+  }, [filtered, businessHoursConfig, slaHours, slaDefault, streamResolveMinutes]);
 
   // แนวโน้ม: เปิด (createdAt) vs ปิด (closedAt) ต่อช่วงเวลา
   const trendData = useMemo(() => {
@@ -295,6 +338,7 @@ export function RepairRequestsReport({ requests, departments, statusLabels, prio
         logo: true,
         generatedAt: new Intl.DateTimeFormat("th-TH", { dateStyle: "long", timeStyle: "short" }).format(new Date()),
         filterSummary: filterSummary(),
+        preparedBy,
         appendix: true,
         kpis: [
           { label: "ทั้งหมด", value: String(stats.total) },
@@ -305,7 +349,11 @@ export function RepairRequestsReport({ requests, departments, statusLabels, prio
           { label: statusLabel("closed"), value: String(stats.closed) },
           { label: "ความเร่งด่วนสูง", value: String(stats.high) },
           { label: "ผู้แจ้ง (คน)", value: String(stats.reporters) },
-          { label: "เวลาแก้เฉลี่ย", value: resolution.avg == null ? "—" : `${resolution.avg.toFixed(1)} วัน` },
+          {
+            label: "ทันกำหนด SLA (M2)", value: sla.pct == null ? "—" : `${Math.round(sla.pct)}%`,
+            tone: sla.pct == null ? undefined : sla.pct >= 90 ? "ok" : sla.pct >= 70 ? "warn" : "critical",
+          },
+          { label: "เวลาแก้เฉลี่ย", value: resolution.avgMinutes == null ? "—" : fmtBusinessMinutes(resolution.avgMinutes) },
         ],
         charts: [
           ...(byMonthPdf.length ? [{ type: "column" as const, heading: "คำร้องเปิดใหม่รายเดือน", items: byMonthPdf.map((m) => ({ name: m.label, count: m.n })) }] : []),
@@ -440,7 +488,13 @@ export function RepairRequestsReport({ requests, departments, statusLabels, prio
           { label: statusLabel("closed"), value: String(stats.closed), color: "text-muted-foreground" },
           { label: "ความเร่งด่วนสูง", value: String(stats.high), color: "text-destructive" },
           { label: "ผู้แจ้ง (คน)", value: String(stats.reporters), color: "text-primary" },
-          { label: "เวลาแก้เฉลี่ย", value: resolution.avg == null ? "—" : `${resolution.avg.toFixed(1)} วัน`, color: "text-violet", sub: resolution.count > 0 ? `จาก ${resolution.count} คำร้อง` : undefined },
+          {
+            label: "ทันกำหนด SLA (M2)",
+            value: sla.pct == null ? "—" : `${Math.round(sla.pct)}%`,
+            color: sla.pct == null ? "text-muted-foreground" : sla.pct >= 90 ? "text-primary" : sla.pct >= 70 ? "text-warm" : "text-destructive",
+            sub: sla.total != null ? `${sla.ontime}/${sla.total} ใบ${sla.waiting > 0 ? ` · รอผล ${sla.waiting}` : ""}` : undefined,
+          },
+          { label: "เวลาแก้เฉลี่ย", value: resolution.avgMinutes == null ? "—" : fmtBusinessMinutes(resolution.avgMinutes), color: "text-violet", sub: resolution.count > 0 ? `จาก ${resolution.count} คำร้อง` : undefined },
         ].map((s) => (
           <Card key={s.label}>
             <CardContent className="p-4">

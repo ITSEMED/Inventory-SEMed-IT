@@ -249,7 +249,45 @@ _Avoid_: Paused, On hold (`on_hold` is a retired status value and means somethin
 An **operational board** (one per Stream) is where work is claimed, moved and closed; each is scoped
 to a single Stream so that one team never sees another team's queue by default. The **Overview** is a
 read-only roll-up across every Stream for whoever needs the whole picture — it never changes anything.
+As of 2569-09-08 the Overview has two tabs on one route (`?tab=`): "ภาพรวม" (backlog snapshot + trend
+sections) and "คำร้องทั้งหมด" (a flat table of every Request + Design job *received* in the selected
+time range). A time-range filter (`ReportToolbar`/`resolveRange`) controls both tabs; the backlog
+snapshot numbers (open/overdue/unassigned/today) stay live regardless of the filter — see **Intake
+base vs closed-in-period base** below for why.
 _Avoid_: Dashboard for the operational board.
+
+**Intake (รับเข้า)**:
+A Request or Design job whose `createdAt` falls inside a given time range — "how much work arrived",
+regardless of what happened to it since. This is the base every KPI (M2, P1) and every report built
+after 2569-09-08 counts from. _Avoid_: "received count" as a synonym for closed/finished count — they
+answer different questions and are never interchangeable.
+
+**Finished (จบงาน)**:
+`convertedTicket.createdAt ?? closedAt` for a Request (handing a machine to a repair shop counts as
+"finished" the moment the ticket opens, the same rule M2's SLA clock uses — see `docs/adr/0012`), or
+`deliveredAt ?? closedAt` for a Design job. A Finished item may have been created long before or after
+the period being reported — "finished in period" and "created (intake) in period" are independent
+filters, both legitimate, and a summary card must say which one it means.
+
+**Intake base vs closed-in-period base** (see `docs/adr/0015`):
+Two SLA percentages coexist in this system by design and are *not* meant to reconcile:
+KPI (M2/P1) and every report page under `/reports/*` plus the `/service-desk-overview` "คำร้องทั้งหมด"
+tab count on the **intake base** (`createdAt` in range, 3-bucket on-time/late/waiting rule) — this is
+the number that must match `/kpi` exactly (modulo locked periods and `dataFrom`). The
+`/service-desk-overview` "ภาพรวม" tab's monthly SLA trend chart and the equivalent chart on
+`/reports/his`/`/reports/crm` count on the **closed-in-period base** (`closedAt`/`deliveredAt` in
+month) instead, fixed to a trailing 6 months regardless of the page's time filter — it answers "did
+work closed recently meet SLA", a trend question, not the official monthly figure. Never compute SLA
+% by hand from `createdAt`/`closedAt` in a report component — always call `computeTicketSla`/
+`computeRequestAckSla`/`slaPercent` (`src/lib/kpi/compute.ts`) or the `service-desk-report.ts` wrappers
+around them.
+
+**Programmer-combined SLA**:
+`p1_ack_sla` is a single KPI metric scoped to `streamCodes: ["his","crm"]` together — there is no
+separate "P1 for HIS" metric. A per-stream report (`/reports/his`, `/reports/crm`) therefore always
+shows two numbers: its own stream's % (what that team can act on) and the combined HIS+CRM % (what
+actually reconciles with `/kpi/p1_ack_sla`) — never present only the per-stream number labeled "KPI
+P1".
 
 ### Access requests
 
