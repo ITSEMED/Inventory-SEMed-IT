@@ -1,3 +1,4 @@
+import { unstable_cache } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { PageShell } from "@/components/layout/page-shell";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
@@ -6,6 +7,7 @@ import { VendorListView, type VendorListRow, type ExpiringContract } from "@/com
 import { ContractDialog, type ContractDetail } from "@/components/contracts/contract-dialog";
 import { getSignedUrls } from "@/lib/media";
 import { CONTRACT_EXPIRY_WINDOW_DAYS } from "@/lib/utils/alert-throttle";
+import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
 
 export const dynamic = "force-dynamic";
 
@@ -15,7 +17,13 @@ function daysTo(d: Date): number {
   return Math.ceil((d.getTime() - today.getTime()) / 86400000);
 }
 
-export default async function ContractsPage() {
+// ครอบ query หนัก + getSignedUrls (คืนแค่ string ธรรมดา — ผ่าน unstable_cache ได้ตามแพทเทิร์นเดียวกับ
+// assets-query.ts) ไม่ผูกกับผู้ใช้คนใดคนหนึ่ง ทุกคนเห็นชุดเดียวกัน จึงแชร์ cache ข้าม request ได้ปลอดภัย
+// revalidate 60 วิ + updateTag(PAGE_CACHE_TAGS.vendors) ที่ revalidateVendors()/revalidateAll() ใน
+// actions/vendor.ts และ actions/contracts.ts (จุดเขียน Vendor/Contract หลัก — ตารางลูกอื่นที่โยง
+// เข้ามานับ (repairs/assets/stock ฯลฯ) ปล่อยให้ตัวเลขคลาดได้ถึง 60 วิ เหมือนหน้า /assets, /stock)
+const getCachedVendorsData = unstable_cache(
+  async () => {
   // vendors/orphanContracts/allAssets/sites เป็นอิสระต่อกัน — ยิงพร้อมกันกัน request waterfall
   const [vendors, orphanContractsRaw, allAssets, sites, vendorOptions] = await Promise.all([
     prisma.vendor.findMany({
@@ -119,6 +127,15 @@ export default async function ContractsPage() {
   };
 
   const assetOptions = allAssets.map((a) => ({ id: a.id, assetId: a.assetId, label: a.deviceName ?? a.brand ?? "" }));
+
+  return { orphanContracts, rows, stats, expiring, assetOptions, sites, vendorOptions };
+  },
+  ["vendors-page"],
+  { revalidate: 60, tags: [PAGE_CACHE_TAGS.vendors] }
+);
+
+export default async function ContractsPage() {
+  const { orphanContracts, rows, stats, expiring, assetOptions, sites, vendorOptions } = await getCachedVendorsData();
 
   return (
     <PageShell title="สัญญาบริการ / SLA" subtitle="ภาพรวมผู้ให้บริการภายนอกและสัญญาบริการ">

@@ -5,6 +5,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireCap } from "./_session";
 import { nextContractNo, parseContractRunning } from "@/lib/utils/contract-no";
+import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
 
 export type ActionResult = { success: boolean; error?: string; id?: number };
 
@@ -30,6 +31,7 @@ export type ContractInput = {
 
 function revalidateAll(assetIds?: number[]) {
   revalidatePath("/vendors", "layout");
+  updateTag(PAGE_CACHE_TAGS.vendors);
   updateTag("dashboard-alerts"); // getCachedAlerts ใช้โดย /alerts, /today, /dashboard พร้อมกัน
   revalidatePath("/alerts");
   revalidatePath("/today");

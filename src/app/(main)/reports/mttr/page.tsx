@@ -1,3 +1,4 @@
+import { unstable_cache } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { PageShell } from "@/components/layout/page-shell";
 import { Card } from "@/components/ui/card";
@@ -16,6 +17,32 @@ export const dynamic = "force-dynamic";
 
 const fmtDays = (v: number | null) => (v == null ? "—" : `${v.toFixed(1)}`);
 
+// ครอบเฉพาะ query ตั๋วซ่อม (ไม่รวม getOperator ที่ผูกผู้ใช้) แคชแยกต่อช่วงวันที่ที่เลือกจริง — ไม่มี
+// updateTag เชื่อมจาก actions/repairs.ts เพราะเป็นรายงานเปิดดูเป็นครั้งคราว ปล่อยหมดอายุเองที่ 60 วิพอ
+// ⚠️ unstable_cache เก็บผลลัพธ์ด้วย JSON.stringify/parse ล้วนๆ (เช็คจาก source ของ Next เอง) —
+// createdAt/returnedDate ที่ query คืนมาเป็น Date จริงตอน cache miss แต่กลายเป็น **string ธรรมดา**
+// ตอน cache hit (TypeScript ยังคิดว่าเป็น Date เพราะ type อ้างจาก Prisma ตรงๆ ไม่รู้เรื่อง round-trip
+// นี้เลย — เหมือนบั๊ก Set ของ loadBusinessHours ที่ tsc/test จับไม่ได้) buildMttrReport() เรียก
+// `.getTime()` ตรงๆ กับสองฟิลด์นี้ ต้อง revive กลับเป็น Date ทันทีหลังเรียก getCachedMttrTickets()
+// เสมอ (ดูจุด revive ใน MttrReportPage ด้านล่าง) ห้ามลบทิ้งแม้จะดูซ้ำซ้อนตอน cache miss
+const getCachedMttrTickets = unstable_cache(
+  (fromISO: string, toISO: string) =>
+    prisma.repairTicket.findMany({
+      where: {
+        deletedAt: null,
+        status: { not: "cancelled" },
+        createdAt: { gte: new Date(fromISO), lte: new Date(toISO) },
+      },
+      select: {
+        createdAt: true, returnedDate: true,
+        vendorId: true, vendor: { select: { name: true } }, vendorName: true,
+        asset: { select: { category: { select: { code: true, nameTh: true } } } },
+      },
+    }),
+  ["mttr-report-tickets"],
+  { revalidate: 60 }
+);
+
 export default async function MttrReportPage({
   searchParams,
 }: {
@@ -26,22 +53,17 @@ export default async function MttrReportPage({
 
   // operator ไม่ได้ใช้กรอง query tickets เลย (แค่ preparedBy ตอน export PDF) — เดิมรอ sequential ก่อน
   // findMany ทั้งที่เป็นอิสระต่อกัน ยิงคู่ขนานแทน
-  const [operator, tickets] = await Promise.all([
+  const [operator, ticketsRaw] = await Promise.all([
     getOperator(),
     // ตัดใบที่ถูกลบ (soft) และใบที่ยกเลิกออกตั้งแต่ query — ทั้งสองไม่ใช่ "งานซ่อมที่เกิดขึ้นจริง"
-    prisma.repairTicket.findMany({
-      where: {
-        deletedAt: null,
-        status: { not: "cancelled" },
-        createdAt: { gte: range.from, lte: range.to },
-      },
-      select: {
-        createdAt: true, returnedDate: true,
-        vendorId: true, vendor: { select: { name: true } }, vendorName: true,
-        asset: { select: { category: { select: { code: true, nameTh: true } } } },
-      },
-    }),
+    getCachedMttrTickets(range.from.toISOString(), range.to.toISOString()),
   ]);
+  // revive Date เสมอ (ดูคำเตือนเรื่อง JSON round-trip ที่ getCachedMttrTickets ด้านบน)
+  const tickets = ticketsRaw.map((t) => ({
+    ...t,
+    createdAt: new Date(t.createdAt),
+    returnedDate: t.returnedDate ? new Date(t.returnedDate) : null,
+  }));
 
   const byVendor: MttrTicketInput[] = tickets.map((t) => ({
     groupKey: t.vendorId != null ? `v${t.vendorId}` : (t.vendorName?.trim() || "—"),

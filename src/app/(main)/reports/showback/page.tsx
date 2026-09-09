@@ -1,3 +1,4 @@
+import { unstable_cache } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { TopBar } from "@/components/layout/topbar";
 import { Card } from "@/components/ui/card";
@@ -33,47 +34,63 @@ function Stat({ icon: Icon, label, value, sub }: { icon: typeof Wrench; label: s
   );
 }
 
+// เครื่องที่ "ยังเป็นทรัพย์สินขององค์กรอยู่" — รวม repair ด้วย เพราะเครื่องที่กำลังส่งซ่อมยังเป็นของแผนกเดิม
+// (ตัด retired/lost ออกเพราะไม่ใช่ทรัพย์สินที่ถือครองแล้ว) ใช้ filter เดียวกันทั้งฝั่งมูลค่าและฝั่งต้นทุน
+// กันปัญหาเดิม: เครื่อง status=repair ถูกตัดออกจากมูลค่าแต่ค่าซ่อมยังถูกนับ ทำให้ % ต่อแผนกเพี้ยน
+const ownedStatus = ["active", "spare", "repair"] as const;
+
+// ครอบ 6 query หนัก (ไม่รวม getOperator ที่ผูกผู้ใช้ — คอมเมนต์เดียวกับ /reports/mttr) แคชแยกต่อ
+// ช่วงวันที่จริง ไม่มี Date instance หลุดออกจากผลลัพธ์ (เลือกเฉพาะ Decimal/number/string) จึงไม่เจอ
+// ปัญหา Date→string หลัง JSON round-trip เหมือน /reports/executive (ยังไม่แคชเพราะพึ่ง .getTime()/
+// .getMonth() ของ Date จริงหลายจุด) revalidate 60 วิ ไม่มี updateTag (แหล่งข้อมูลกระจายทั่วระบบ
+// เหมือนกับ /reports/compliance)
+const getCachedShowbackData = unstable_cache(
+    (fromISO: string, toISO: string) => {
+      const from = new Date(fromISO), to = new Date(toISO);
+      return Promise.all([
+        // มูลค่าเครื่องที่ถือครองอยู่ตอนนี้ (สแนปช็อตปัจจุบัน — ไม่ผูกช่วงเวลา)
+        prisma.asset.findMany({
+          where: { status: { in: [...ownedStatus] } },
+          select: { departmentId: true, purchasePrice: true, department: { select: { name: true } } },
+        }),
+        // ค่าซ่อมภายนอก — เฉพาะที่เกิดในช่วงเวลาที่เลือก
+        prisma.repairTicket.findMany({
+          where: { status: { not: "cancelled" }, deletedAt: null, createdAt: { gte: from, lte: to }, asset: { status: { in: [...ownedStatus] } } },
+          select: { cost: true, asset: { select: { departmentId: true, department: { select: { name: true } } } } },
+        }),
+        // ค่าช่างเข้าหน้างาน (on-site) — เฉพาะที่เกิดในช่วงเวลาที่เลือก
+        prisma.maintenanceVisit.findMany({
+          where: { deletedAt: null, status: { not: "cancelled" }, visitDate: { gte: from, lte: to }, asset: { status: { in: [...ownedStatus] } } },
+          select: { totalCost: true, asset: { select: { departmentId: true, department: { select: { name: true } } } } },
+        }),
+        // แบต UPS ที่เปลี่ยนในช่วงเวลาที่เลือก — ยกเว้นที่ผูกกับใบซ่อม (นับอยู่ใน RepairTicket.cost แล้ว กันนับซ้ำ)
+        prisma.upsBatteryReplacement.findMany({
+          where: { replacedDate: { gte: from, lte: to }, repairTicketId: null, asset: { status: { in: [...ownedStatus] } } },
+          select: { price: true, asset: { select: { departmentId: true, department: { select: { name: true } } } } },
+        }),
+        // หมึกพิมพ์ที่เปลี่ยนในช่วงเวลาที่เลือก — ยกเว้นที่ผูกกับใบซ่อม (เหตุผลเดียวกับแบต)
+        prisma.printerTonerReplacement.findMany({
+          where: { replacedDate: { gte: from, lte: to }, repairTicketId: null, asset: { status: { in: [...ownedStatus] } } },
+          select: { price: true, asset: { select: { departmentId: true, department: { select: { name: true } } } } },
+        }),
+        // วัสดุสิ้นเปลืองที่เบิกตรงถึงแผนก (ไม่ผูกเครื่องเฉพาะ) ในช่วงเวลาที่เลือก
+        // ยกเว้นรายการที่ถูกแปลงเป็น Asset ใหม่ (createdAssetId) — เครื่องนั้นถูกนับเป็น "มูลค่าเครื่องที่ถือครอง" ไปแล้ว
+        prisma.stockTransaction.findMany({
+          where: { txnType: "issue", txnDate: { gte: from, lte: to }, createdAssetId: null },
+          select: { quantity: true, departmentId: true, department: { select: { name: true } }, stockItem: { select: { unitPrice: true } } },
+        }),
+      ]);
+    },
+    ["showback-report"],
+    { revalidate: 60 }
+  );
+
 export default async function ShowbackReportPage({ searchParams }: { searchParams: Promise<{ period?: string; from?: string; to?: string }> }) {
   const sp = await searchParams;
   const range = resolveRange({ ...sp, period: sp.period ?? "fiscal" });
 
-  // เครื่องที่ "ยังเป็นทรัพย์สินขององค์กรอยู่" — รวม repair ด้วย เพราะเครื่องที่กำลังส่งซ่อมยังเป็นของแผนกเดิม
-  // (ตัด retired/lost ออกเพราะไม่ใช่ทรัพย์สินที่ถือครองแล้ว) ใช้ filter เดียวกันทั้งฝั่งมูลค่าและฝั่งต้นทุน
-  // กันปัญหาเดิม: เครื่อง status=repair ถูกตัดออกจากมูลค่าแต่ค่าซ่อมยังถูกนับ ทำให้ % ต่อแผนกเพี้ยน
-  const ownedStatus = ["active", "spare", "repair"] as const;
-
-  const [assets, tickets, visits, batteries, toners, issues, operator] = await Promise.all([
-    // มูลค่าเครื่องที่ถือครองอยู่ตอนนี้ (สแนปช็อตปัจจุบัน — ไม่ผูกช่วงเวลา)
-    prisma.asset.findMany({
-      where: { status: { in: [...ownedStatus] } },
-      select: { departmentId: true, purchasePrice: true, department: { select: { name: true } } },
-    }),
-    // ค่าซ่อมภายนอก — เฉพาะที่เกิดในช่วงเวลาที่เลือก
-    prisma.repairTicket.findMany({
-      where: { status: { not: "cancelled" }, deletedAt: null, createdAt: { gte: range.from, lte: range.to }, asset: { status: { in: [...ownedStatus] } } },
-      select: { cost: true, asset: { select: { departmentId: true, department: { select: { name: true } } } } },
-    }),
-    // ค่าช่างเข้าหน้างาน (on-site) — เฉพาะที่เกิดในช่วงเวลาที่เลือก
-    prisma.maintenanceVisit.findMany({
-      where: { deletedAt: null, status: { not: "cancelled" }, visitDate: { gte: range.from, lte: range.to }, asset: { status: { in: [...ownedStatus] } } },
-      select: { totalCost: true, asset: { select: { departmentId: true, department: { select: { name: true } } } } },
-    }),
-    // แบต UPS ที่เปลี่ยนในช่วงเวลาที่เลือก — ยกเว้นที่ผูกกับใบซ่อม (นับอยู่ใน RepairTicket.cost แล้ว กันนับซ้ำ)
-    prisma.upsBatteryReplacement.findMany({
-      where: { replacedDate: { gte: range.from, lte: range.to }, repairTicketId: null, asset: { status: { in: [...ownedStatus] } } },
-      select: { price: true, asset: { select: { departmentId: true, department: { select: { name: true } } } } },
-    }),
-    // หมึกพิมพ์ที่เปลี่ยนในช่วงเวลาที่เลือก — ยกเว้นที่ผูกกับใบซ่อม (เหตุผลเดียวกับแบต)
-    prisma.printerTonerReplacement.findMany({
-      where: { replacedDate: { gte: range.from, lte: range.to }, repairTicketId: null, asset: { status: { in: [...ownedStatus] } } },
-      select: { price: true, asset: { select: { departmentId: true, department: { select: { name: true } } } } },
-    }),
-    // วัสดุสิ้นเปลืองที่เบิกตรงถึงแผนก (ไม่ผูกเครื่องเฉพาะ) ในช่วงเวลาที่เลือก
-    // ยกเว้นรายการที่ถูกแปลงเป็น Asset ใหม่ (createdAssetId) — เครื่องนั้นถูกนับเป็น "มูลค่าเครื่องที่ถือครอง" ไปแล้ว
-    prisma.stockTransaction.findMany({
-      where: { txnType: "issue", txnDate: { gte: range.from, lte: range.to }, createdAssetId: null },
-      select: { quantity: true, departmentId: true, department: { select: { name: true } }, stockItem: { select: { unitPrice: true } } },
-    }),
+  const [[assets, tickets, visits, batteries, toners, issues], operator] = await Promise.all([
+    getCachedShowbackData(range.from.toISOString(), range.to.toISOString()),
     getOperator(),
   ]);
 

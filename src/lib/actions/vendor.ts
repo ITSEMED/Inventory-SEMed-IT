@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { requireCap, requireStaff } from "./_session";
 import { logAudit } from "./audit";
 import { LOOKUP_TAGS } from "@/lib/lookups";
+import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
 import { VENDOR_STATUS_LABEL, isVendorStatus, type VendorStatus } from "@/lib/vendor-status";
 import { createAdminClient, MEDIA_BUCKET } from "@/lib/supabase/admin";
 import { compressImage } from "@/lib/image-upload";
@@ -59,6 +60,7 @@ function revalidateVendors() {
   revalidatePath("/repairs");
   revalidatePath("/procurement");
   revalidatePath("/vendors", "layout"); // หน้ารายชื่อ/รายละเอียดผู้จำหน่าย
+  updateTag(PAGE_CACHE_TAGS.vendors);
 }
 
 export async function listVendors() {

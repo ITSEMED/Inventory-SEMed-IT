@@ -1,6 +1,7 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
+import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireCap } from "./_session";
@@ -98,6 +99,7 @@ export async function createSim(input: SimInput): Promise<ActionResult> {
     });
     await logAudit({ entity: "sim", entityId: id, action: "create", byEmail: op.email, summary: `เพิ่มซิม ${input.phoneNumber}` });
     revalidatePath("/network/phone-directory");
+    updateTag(PAGE_CACHE_TAGS.phoneDirectory);
     return { success: true, id };
   } catch (e) {
     if ((e as { code?: string }).code === "P2002") return { success: false, error: "มีเบอร์นี้อยู่แล้วในระบบ" };
@@ -126,6 +128,7 @@ export async function updateSim(id: number, input: SimInput): Promise<ActionResu
     });
     await logAudit({ entity: "sim", entityId: id, action: "update", byEmail: op.email, summary: `แก้ไขซิม ${input.phoneNumber}` });
     revalidatePath("/network/phone-directory");
+    updateTag(PAGE_CACHE_TAGS.phoneDirectory);
     return { success: true };
   } catch (e) {
     if ((e as { code?: string }).code === "P2002") return { success: false, error: "มีเบอร์นี้อยู่แล้วในระบบ" };
@@ -139,6 +142,7 @@ export async function deleteSim(id: number): Promise<ActionResult> {
     const row = await prisma.sim.update({ where: { id }, data: { deletedAt: new Date() } });
     await logAudit({ entity: "sim", entityId: id, action: "delete", byEmail: op.email, summary: `ลบซิม ${row.phoneNumber}` });
     revalidatePath("/network/phone-directory");
+    updateTag(PAGE_CACHE_TAGS.phoneDirectory);
     return { success: true };
   } catch (e) {
     return { success: false, error: (e as Error).message };

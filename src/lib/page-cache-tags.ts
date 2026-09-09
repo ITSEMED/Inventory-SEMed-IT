@@ -18,4 +18,7 @@ export const PAGE_CACHE_TAGS = {
   serviceDeskOverview: "page:service-desk-overview",
   kb: "page:kb",
   accessRequests: "page:access-requests",
+  vendors: "page:vendors",
+  phoneDirectory: "page:phone-directory",
+  agentComputers: "page:agent-computers",
 } as const;

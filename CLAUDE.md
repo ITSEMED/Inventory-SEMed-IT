@@ -3307,13 +3307,112 @@ error เลยหลังแก้ — **ถ้าจะเพิ่ม cache 
   ข้อมูลจริงทุกใบปิดหมดแล้ว (ปุ่มเปลี่ยนสถานะถูก disable สำหรับใบที่ปิดแล้ว) ทดสอบได้แค่ว่าโค้ด
   `updateTag` ถูกเรียกถูกจุด (ตาม pattern เดียวกับ dashboard ที่ใช้งานจริงมานาน) แนะนำให้ลองเปลี่ยน
   สถานะคำร้องจริงสักใบดูหลัง deploy เพื่อความชัวร์เต็มร้อย
-- **ยังไม่ commit** — 24 ไฟล์ (22 แก้ไข + 2 ใหม่): `src/lib/page-cache-tags.ts` (ใหม่),
-  `src/lib/design-requests-query.ts` (ใหม่), `src/app/(main)/{stock,design,kb,access-requests}/
-  page.tsx`, `src/app/(main)/repairs/{page,requests/page,dispatch/page}.tsx`,
-  `src/app/api/{report-issue,design-request}/route.ts`,
-  `src/components/programmer/programmer-request-board.tsx`, `src/lib/{assets-query,
-  programmer-requests}.ts`, `src/lib/actions/{stock,assets,repairs,component-repair,
-  maintenance-visits,repair-requests,procurement-requests,design-requests,access-requests,kb}.ts`
+- ✅ **commit แล้ว** (`f93e2c1b`, push ขึ้น `main` แล้วจริง) — ดูหัวข้อ "เฟส 2" ถัดไปสำหรับงานต่อยอด
+
+---
+
+## Handoff 2569-09-09 (ต่อ) — เฟส 2 caching: vendors/phone-directory/agent-computers/reports (compliance+mttr+showback) — เจอ+แก้บั๊กจริง 2 จุด (คลาสเดียวกับ Set ใน loadBusinessHours)
+
+> ต่อจากเฟส 1 ด้านบน — ทำต่อตามลำดับที่เฟส 1 แนะนำไว้ (settings/vendors/phone-directory/
+> agent-computers/reports ก่อน) **commit แล้ว push ขึ้น `main`** `npx tsc --noEmit` สะอาด, `npm test`
+> 1112/1112 ผ่าน, eslint สะอาดทุกไฟล์ที่แตะ **⚠️ ไม่ได้ทดสอบเบราว์เซอร์จริงรอบนี้** — session ล็อกอิน
+> (`.auth/state.json`) หมดอายุแล้ว (ยืนยันด้วย curl คืน 307 ไป `/login`) และไม่มีรหัสผ่านให้ล็อกอินใหม่
+> ระหว่างเซสชันนี้ + Next.js ล็อก dev server ไว้ระดับโฟลเดอร์ (peer session อีก 2 ตัวใช้ repo เดียวกันอยู่
+> ถือ PID 16144 บน port 3000 ค้างไว้ — สั่งเปิดพอร์ตอื่นแล้วเจอ error "Another next dev server is
+> already running" เพราะ lock ผูกกับ **โฟลเดอร์** ไม่ใช่พอร์ต) **ก่อนถือว่าเฟสนี้จบงานจริง ควรไล่เปิดดู
+> ทั้ง 6 หน้าจริงบนเบราว์เซอร์** โดยเฉพาะ 2 หน้าที่เจอบั๊กด้านล่าง (โหลดซ้ำภายใน 60 วิให้ชนกรณี cache hit)
+
+### ข้อค้นพบสำคัญที่สุดของรอบนี้: `unstable_cache` เก็บผลลัพธ์ด้วย `JSON.stringify`/`JSON.parse` ล้วนๆ
+
+ไล่ดู source จริงของ Next (`node_modules/next/dist/server/web/spec-extension/unstable-cache.js`)
+ยืนยันว่า `cacheNewResult()` เขียน `body: JSON.stringify(result)` และตอนอ่านคืนก็ `JSON.parse(body)`
+ตรงๆ ไม่มี custom serializer ใดๆ — **นี่คือกลไกเดียวกับที่ทำให้ `Set` ของ `loadBusinessHours` พังตอน
+cache hit ที่เจอในเฟส 1** และมันเป็นปัญหากว้างกว่านั้นมาก: **`Date` ก็ตกเป็นเหยื่อเหมือนกัน** — cache
+miss (ครั้งแรก) ฟังก์ชันคืน `Date` object จริง ทุกอย่างทำงานปกติ แต่ cache hit (ครั้งถัดไปภายใน TTL)
+ค่าที่ได้กลับมาเป็น **string ธรรมดา** (จาก `JSON.stringify` แปลง Date เป็น ISO string เสมอ) — TypeScript
+มองไม่เห็นปัญหานี้เลยเพราะ type ของค่าที่คืนมาอ้างอิงจาก Prisma/ฟังก์ชันต้นทางตรงๆ ไม่รู้เรื่อง
+round-trip ผ่าน cache — โค้ดที่เรียก `.getTime()`/`.getMonth()`/`.toLocaleDateString()` กับฟิลด์นั้น
+จะพังทันทีแบบ **runtime TypeError ที่ `tsc`/`npm test`/`eslint` จับไม่ได้เลยสักตัว** (ผ่านหมดตอนแก้ ไม่มี
+ทางรู้จนกว่าจะเปิดหน้าจริงครั้งที่สองภายใน TTL) — **นี่คือกฎที่ต้องท่องก่อนครอบหน้าไหนด้วย
+`unstable_cache` อีกในอนาคต**: เช็คทุกฟิลด์ใน object ที่ `return` ออกจากฟังก์ชัน cache ว่า **ไม่มี
+`Set`/`Map`/`Date`/`bigint`/class instance ที่ถูกใช้งานต่อด้วย method ของมันเองที่ไหนในโค้ด downstream
+เลย** — ถ้ามี ให้เลือกทางใดทางหนึ่ง: (ก) แปลงเป็น string/number **ก่อน** `return` ออกจากฟังก์ชัน cache
+(ทำตอนยังเป็นค่าสดจากคน miss เท่านั้น ไม่กระทบผลลัพธ์) หรือ (ข) `return` ค่าดิบแล้ว **revive กลับเป็น
+Date ทันที** หลังเรียกฟังก์ชัน cache เสร็จ ก่อนโค้ดอื่นแตะมัน (`new Date(x)`)
+
+### บั๊กจริงที่เจอ+แก้แล้ว 2 จุด (คลาสเดียวกับ Set ของ loadBusinessHours ในเฟส 1 เป๊ะ)
+
+1. **`/reports/mttr`** — `getCachedMttrTickets()` คืน `createdAt`/`returnedDate` เป็น `Date` ตรงๆ
+   (query ไว้ให้ `buildMttrReport()` ใช้) แต่ `buildMttrReport()` เรียก
+   `t.returnedDate.getTime() - t.createdAt.getTime()` ตรงๆ — cache hit ครั้งที่สองภายใน 60 วิ
+   จะพังทั้งหน้า แก้โดย revive ทั้งสองฟิลด์เป็น `new Date(...)` ทันทีหลังเรียก
+   `getCachedMttrTickets()` ก่อนส่งเข้า `buildMttrReport()` (ดูตัวแปร `tickets` ที่ map จาก
+   `ticketsRaw` ในไฟล์ — คอมเมนต์กำกับไว้ยาวว่าห้ามลบทิ้ง)
+2. **`/agent-computers`** — `getCachedAgentOverviewData()` คืน `series: HeartbeatHourPoint[]` ที่มี
+   `hour: Date` ตรงๆ แต่ `<HeartbeatChart>` เรียก `p.d.hour.toLocaleDateString(...)` ตรงๆ (ป้ายกำกับ
+   วันบนกราฟ 72 ชม.) — แก้โดย revive `series[].hour` เป็น `new Date(p.hour)` ทันทีหลังเรียกฟังก์ชัน
+   cache เสร็จ ก่อนส่งเข้า `<HeartbeatChart data={series} />`
+
+**หน้าอื่นที่ตรวจแล้วปลอดภัย** (ไล่ทุกจุดที่ผลลัพธ์จากฟังก์ชัน cache ถูกใช้งานต่อด้วย grep หา
+`.getTime()`/`.getMonth()`/`.getFullYear()`/`.toISOString()`/`.toLocaleDateString()` ทุกไฟล์ที่เกี่ยวข้อง):
+- **`/vendors`** — มี `daysTo(c.endDate)`/`.toISOString()` จริง แต่ทั้งหมดถูกเรียก**ภายใน**ฟังก์ชัน
+  cache เอง (คำนวณเป็น `daysLeft`/string เสร็จสรรพก่อน `return` ออกจากฟังก์ชัน) ไม่มี Date object
+  หลุดออกไปให้โค้ดนอก cache แตะเลย
+- **`/network/phone-directory`** — `toSimRow()` แปลง `expiryDate` เป็น `"yyyy-mm-dd"` string
+  ด้วย `.toISOString().slice(0,10)` **ภายใน**ฟังก์ชัน cache เช่นกัน — `sim-section.tsx` รับ string
+  มาตั้งแต่ต้น เรียก `new Date(d).getTime()` เอง (ปลอดภัยไม่ว่าจะมาจาก cache miss/hit)
+- **`/reports/compliance`** — `ComplianceReport` type ทั้งก้อนเป็น string/number ล้วน ไม่มี Date
+  field หลุดออกมาเลย (เช็คจาก type definition ตรงๆ)
+- **`/reports/showback`** — query ที่ถูก cache ไม่ได้ select ฟิลด์ Date ออกมาเลยสักตัว (มีแค่ Decimal/
+  number/string) ส่วน `formatDateTime(new Date())` ที่ใช้จริงในหน้าเรียกจาก `new Date()` สดเสมอ
+  ไม่เกี่ยวกับข้อมูล cache
+
+### เหตุผลที่ข้าม `/reports/executive` ไปโดยตั้งใจ (ยังไม่แคช)
+
+หน้านี้ (475 บรรทัด, 16 query คู่ขนาน) พึ่งพา `.getTime()` ของ `Date` โดยตรงในโค้ด downstream หลายจุด
+มาก (`calcNBV()`/`forecastBudget()` ใน `lib/utils/depreciation.ts` เรียก `dateAdded.getTime()` ตรงๆ,
+`be()` helper ในหน้าเรียก `.getMonth()`/`.getFullYear()` กับ `buyAssets`/`moves`/`stockTx` ที่ผูกกับ
+`range.from`/`range.to`) และมี `$queryRaw` ที่คืน `bigint` (`COUNT(*)`) ซึ่ง **`JSON.stringify` throw
+ทันทีถ้าเจอ bigint ตรงๆ** (ไม่ใช่แค่ silent bug แบบ Date แต่ throw ตั้งแต่ตอนเขียน cache) — ต้องแปลง
+bigint→Number และ revive Date ให้ครบทุกจุดที่ downstream เรียก method ก่อนถึงจะแคชได้อย่างปลอดภัย เป็น
+งานที่เสี่ยงสูงกว่าที่ตั้งใจทำในรอบนี้ (จุด downstream กระจายทั่วทั้งไฟล์ ไม่ได้รวมศูนย์) **ตัดสินใจ
+ข้ามไปก่อน** — ถ้าจะแคชหน้านี้ทีหลัง ต้องไล่ทุกจุด `.getTime()`/`.getMonth()`/`.getFullYear()` ในไฟล์
+นี้ + `depreciation.ts` ให้ครบ แล้วแปลง bigint จาก `$queryRaw` เป็น `Number()` ก่อน `return`
+
+### สรุปหน้าที่ทำ
+
+| หน้า | TTL | หมายเหตุ |
+|---|---|---|
+| `/vendors` | 60s | updateTag จาก `revalidateVendors()` (vendor.ts) + `revalidateAll()` (contracts.ts) |
+| `/network/phone-directory` | 60s | `listUnlinkedSimAssets()` (เรียก `requireCap`→cookies()) อยู่**นอก**ฟังก์ชัน cache เสมอ — unstable_cache ห้ามใช้ dynamic API ข้างใน updateTag จาก sim.ts + phone-directory.ts (เดิมไม่มีฟังก์ชันกลาง เพิ่ม updateTag ต่อท้าย `revalidatePath` ทุกจุด) |
+| `/agent-computers` | 60s | ไม่มี updateTag จาก heartbeat (ยิงถี่เกินไป จะทำให้แทบไม่ cache hit เลย) มีจาก full-scan (เกิดไม่บ่อย) |
+| `/reports/compliance` | 60s | ไม่มี updateTag (แหล่งข้อมูลกระจายทั่วระบบ — PM/audit log/wipe evidence/KPI) |
+| `/reports/mttr` | 60s | ไม่มี updateTag (รายงานเปิดดูเป็นครั้งคราว) |
+| `/reports/showback` | 60s | ไม่มี updateTag (เหตุผลเดียวกับ compliance) |
+| `/reports/executive` | ❌ ข้าม | ดูเหตุผลด้านบน — Date-method + bigint หลายจุดเกินไป |
+
+**tag ใหม่ใน `page-cache-tags.ts`**: `vendors`, `phoneDirectory`, `agentComputers`
+
+### ยังไม่ได้ทำ
+
+- **ยังไม่ได้ทดสอบเบราว์เซอร์จริงเลยสักหน้ารอบนี้** (ดูเหตุผลหัวข้อบนสุด) — ควรทำก่อนอื่นเมื่อกลับมา
+  ต่อ โดยเฉพาะโหลด `/reports/mttr` และ `/agent-computers` ซ้ำภายใน 60 วิ (บังคับ cache hit) ให้ชัวร์ว่า
+  ไม่มี error หลังแก้ทั้ง 2 จุด
+- **`/settings` ยังไม่ได้แคช** — สำรวจแล้วพบว่ามี 12 ไฟล์ action เขียนทับข้อมูลที่หน้านี้ใช้
+  (`access-approval-templates.ts`, `bulk-import.ts`, `custom-fields.ts`, `field-defs.ts`,
+  `kb-category.ts`, `m365.ts`, `masterdata.ts`, `media.ts`, `position.ts`, `trash.ts`, `users.ts`,
+  `vendor.ts`) — ตัดสินใจข้ามไปก่อนเพราะแอดมินแก้ข้อมูลหน้านี้บ่อย (พนักงานเข้า-ออก, สร้าง user ใหม่)
+  ความเสี่ยงเห็นข้อมูลค้างสูงกว่าประโยชน์จาก caching ของหน้าที่เปิดไม่บ่อยเท่า stock/assets
+- **`/reports/executive`** — ดูเหตุผลด้านบน
+- **เฟส 3 (ตามลำดับเดิมที่ยังไม่ทำ)**: `/pm`, `/budget`, `/kpi` (ต้องระวัง `targetScope`/`records`
+  drill-down ที่เพิ่งทำไปเมื่อ 2569-09-06 ต่อ 3 — มี Date field เยอะในผลลัพธ์เช่นกัน ต้องไล่ตรวจแบบ
+  เดียวกับที่ทำรอบนี้ก่อนแคช), `/procurement` (⚠️ มีจุดเสี่ยง "ยังไม่อ่าน" ผูก `operator.email` ต้องแยก
+  cache ออกจากส่วนนั้นเหมือนที่ทำกับ `getOperator()`/`listUnlinkedSimAssets()` ในรอบนี้)
+
+**ไฟล์ที่แก้รอบนี้**: `src/lib/page-cache-tags.ts`, `src/app/(main)/vendors/page.tsx`,
+`src/app/(main)/network/phone-directory/page.tsx`, `src/app/(main)/agent-computers/page.tsx`,
+`src/app/(main)/reports/{compliance,mttr,showback}/page.tsx`, `src/app/api/agent/full-scan/route.ts`,
+`src/lib/actions/{vendor,contracts,sim,phone-directory}.ts`
 
 ---
 

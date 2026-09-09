@@ -1,5 +1,6 @@
 export const dynamic = "force-dynamic";
 import Link from "next/link";
+import { unstable_cache } from "next/cache";
 import { Wifi, WifiOff, ShieldAlert, ShieldX, KeyRound, Clock, History, ArrowRight, Monitor, DownloadCloud, Building2, Layers, Sparkles, MonitorCog } from "lucide-react";
 import { PageShell } from "@/components/layout/page-shell";
 import { AgentSubnav } from "@/components/layout/module-subnavs";
@@ -8,6 +9,26 @@ import { StatDetailDialog, type StatItem } from "@/components/dashboard/stat-det
 import { requireCap } from "@/lib/actions/_session";
 import { getAgentOverviewStats, getHeartbeatSeries72h, getAgentFleetSummary } from "@/lib/agent-computers-query";
 import { HeartbeatChart } from "@/components/agent-computers/heartbeat-chart";
+import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
+
+// ครอบ 3 query หนักของหน้าภาพรวม (ไม่ผูกผู้ใช้ ทุกคนเห็นชุดเดียวกัน) — requireCap อยู่นอกฟังก์ชันนี้
+// เสมอ (อ่าน cookies() ซึ่ง unstable_cache ห้ามใช้ข้างใน) revalidate 60 วิ — **ไม่มี updateTag**
+// ที่จุดรับ heartbeat (api/agent/heartbeat) เพราะยิงถี่มากจากหลายร้อยเครื่องพร้อมกัน จะทำให้แทบไม่เคย
+// cache hit เลย ปล่อยให้ตัวเลขคลาดได้ถึง 60 วิ (heartbeat ทุก ~20 นาทีอยู่แล้ว ไม่กระทบการใช้งานจริง)
+// full-scan (api/agent/full-scan) เขียน updateTag ให้ เพราะเกิดไม่บ่อยและมักตามด้วยคนเปิดหน้าดูทันที
+// ⚠️ unstable_cache เก็บผลลัพธ์ด้วย JSON.stringify/parse ล้วนๆ — series[].hour เป็น Date จริงตอน
+// cache miss แต่กลายเป็น string ธรรมดาตอน cache hit (tsc มองไม่เห็นเพราะ type อ้างจาก
+// HeartbeatHourPoint ตรงๆ ไม่รู้เรื่อง round-trip นี้ — เหมือนบั๊ก Set ของ loadBusinessHours)
+// <HeartbeatChart> เรียก `.toLocaleDateString()` ตรงกับ `hour` ต้อง revive กลับเป็น Date เสมอหลัง
+// เรียกฟังก์ชันนี้ (ดูจุด revive ใน AgentComputersOverviewPage ด้านล่าง)
+const getCachedAgentOverviewData = unstable_cache(
+  async () => {
+    const [stats, series, fleet] = await Promise.all([getAgentOverviewStats(), getHeartbeatSeries72h(), getAgentFleetSummary()]);
+    return { stats, series, fleet };
+  },
+  ["agent-computers-overview"],
+  { revalidate: 60, tags: [PAGE_CACHE_TAGS.agentComputers] }
+);
 
 const OFFLINE_TIER_META = {
   offline_under_24h: { label: "ออฟไลน์ <24 ชม." },
@@ -60,7 +81,9 @@ function ActionCard({ href, icon: Icon, label, hint, count }: { href: string; ic
 
 export default async function AgentComputersOverviewPage() {
   await requireCap("agent:read");
-  const [stats, series, fleet] = await Promise.all([getAgentOverviewStats(), getHeartbeatSeries72h(), getAgentFleetSummary()]);
+  const { stats, series: seriesRaw, fleet } = await getCachedAgentOverviewData();
+  // revive Date เสมอ (ดูคำเตือนเรื่อง JSON round-trip ที่ getCachedAgentOverviewData ด้านบน)
+  const series = seriesRaw.map((p) => ({ ...p, hour: new Date(p.hour) }));
   const maxWindowsCount = Math.max(1, ...fleet.windowsVersions.map((g) => g.count));
 
   const offlineTierKeys: (keyof typeof OFFLINE_TIER_META)[] = ["offline_under_24h", "offline_24_48h", "offline_48_72h", "offline_over_72h"];

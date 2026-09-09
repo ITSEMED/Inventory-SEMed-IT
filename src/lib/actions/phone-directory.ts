@@ -1,6 +1,7 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
+import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
 import { prisma } from "@/lib/prisma";
 import { requireCap } from "./_session";
 import { logAudit } from "./audit";
@@ -40,6 +41,7 @@ export async function createPhoneDirectoryEntry(input: EntryInput): Promise<Acti
     });
     await logAudit({ entity: "phoneDirectoryEntry", entityId: row.id, action: "create", byEmail: op.email, summary: `เพิ่มเบอร์ ${row.number} (${row.label})` });
     revalidatePath("/network/phone-directory");
+    updateTag(PAGE_CACHE_TAGS.phoneDirectory);
     return { success: true, id: row.id };
   } catch (e) {
     return { success: false, error: (e as Error).message };
@@ -60,6 +62,7 @@ export async function updatePhoneDirectoryEntry(id: number, input: EntryInput): 
     });
     await logAudit({ entity: "phoneDirectoryEntry", entityId: row.id, action: "update", byEmail: op.email, summary: `แก้ไขเบอร์ ${row.number} (${row.label})` });
     revalidatePath("/network/phone-directory");
+    updateTag(PAGE_CACHE_TAGS.phoneDirectory);
     return { success: true };
   } catch (e) {
     return { success: false, error: (e as Error).message };
@@ -73,6 +76,7 @@ export async function deletePhoneDirectoryEntry(id: number): Promise<ActionResul
     const row = await prisma.phoneDirectoryEntry.delete({ where: { id } });
     await logAudit({ entity: "phoneDirectoryEntry", entityId: id, action: "delete", byEmail: op.email, summary: `ลบเบอร์ ${row.number} (${row.label})` });
     revalidatePath("/network/phone-directory");
+    updateTag(PAGE_CACHE_TAGS.phoneDirectory);
     return { success: true };
   } catch (e) {
     return { success: false, error: (e as Error).message };
