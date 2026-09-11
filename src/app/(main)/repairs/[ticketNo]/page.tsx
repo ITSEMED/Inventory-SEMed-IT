@@ -23,6 +23,7 @@ import { RepairDetailTabs } from "@/components/repairs/repair-detail-tabs";
 import { RepairApproveButton } from "@/components/repairs/repair-approve-button";
 import { RepairEditDialog } from "@/components/repairs/repair-edit-dialog";
 import { PrintPageButton } from "@/components/ui/print-page-button";
+import { PrintComponentLabelButton } from "@/components/repairs/print-component-label-button";
 import { getOperator, hasCap } from "@/lib/actions/_session";
 import { getRepairApprovalThreshold, needsRepairApproval } from "@/lib/repair-approval";
 import { getNameMap } from "@/lib/user-names.server";
@@ -211,6 +212,15 @@ export default async function RepairTicketPage({ params }: { params: Promise<{ t
               {needsApproval && canApprove && <RepairApproveButton id={ticket.id} approved={false} />}
               {ticket.approvedAt && canApprove && <RepairApproveButton id={ticket.id} approved={true} />}
               <PrintPageButton label="พิมพ์ใบซ่อม" />
+              {ticket.assetComponentId != null && (
+                <PrintComponentLabelButton
+                  ticketNo={ticket.ticketNo}
+                  assetIdStr={ticket.asset.assetId}
+                  componentTypeLabel={ticket.assetComponent ? (COMPONENT_TH[ticket.assetComponent.componentType] ?? ticket.assetComponent.componentType) : "ชิ้นส่วน"}
+                  sentDateLabel={formatDate(ticket.sentDate ?? ticket.createdAt)}
+                  label="พิมพ์ป้ายชิ้นส่วนซ้ำ"
+                />
+              )}
               <Link href={`/repairs/${ticket.ticketNo}/print`} className="inline-flex items-center gap-1 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground hover:bg-foreground/[0.04]">
                 🖨️ ใบซ่อมแบบฟอร์ม (เซ็นได้)
               </Link>

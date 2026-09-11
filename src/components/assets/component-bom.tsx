@@ -35,6 +35,7 @@ import {
 } from "./component-form-fields";
 import { SPEC_FIELD_BY_COMPONENT_TYPE } from "@/lib/asset-component-spec";
 import { ReturnComponentDialog } from "@/components/repairs/return-component-dialog";
+import { PrintComponentLabelButton } from "@/components/repairs/print-component-label-button";
 
 const TYPE_ICON: Record<string, typeof Cpu> = {
   cpu: Cpu,
@@ -230,6 +231,7 @@ function Row({ row, isRemoved, pending, onSendClaim, onReceiveBack, onEdit, onRe
 
 export function ComponentBom({
   assetId,
+  assetIdStr,
   components,
   vendors,
   knownBrands = {},
@@ -475,6 +477,7 @@ export function ComponentBom({
         <SendComponentDialog
           row={sendTarget}
           vendors={vendors}
+          assetIdStr={assetIdStr}
           onClose={() => setSendTarget(null)}
           onDone={() => { setSendTarget(null); router.refresh(); }}
         />
@@ -499,7 +502,7 @@ export function ComponentBom({
 }
 
 /* ---------------- ส่งซ่อม / เคลม เฉพาะชิ้นส่วน ---------------- */
-function SendComponentDialog({ row, vendors, onClose, onDone }: { row: ComponentRow; vendors: VendorOpt[]; onClose: () => void; onDone: () => void }) {
+function SendComponentDialog({ row, vendors, assetIdStr, onClose, onDone }: { row: ComponentRow; vendors: VendorOpt[]; assetIdStr: string; onClose: () => void; onDone: () => void }) {
   const [pending, start] = useTransition();
   const isAlreadyOut = row.status !== "active";
   const [type, setType] = useState<"repair" | "claim" | "internal">("claim");
@@ -507,6 +510,9 @@ function SendComponentDialog({ row, vendors, onClose, onDone }: { row: Component
   const [vendorName, setVendorName] = useState("");
   const [symptom, setSymptom] = useState("");
   const [expectedReturn, setExpectedReturn] = useState("");
+  // เปิดใบสำเร็จแล้ว — สลับไปโชว์ปุ่ม "พิมพ์ป้ายตอนนี้" แทนปิดไดอะล็อกทันที (จังหวะจริง: ถอดอะไหล่
+  // ออก → เปิดใบ → พิมพ์ป้ายแปะทันที กันสับสนว่าชิ้นไหนมาจากเครื่องไหน — ตกลงกับผู้ใช้แล้ว 2569-09-11)
+  const [createdTicketNo, setCreatedTicketNo] = useState<string | null>(null);
   const label = [row.brand, row.model].filter(Boolean).join(" ") || TYPE_LABEL[row.componentType];
   const { confirm, dialog: confirmDialog } = useConfirm();
   const isDirty = type !== "claim" || machineGoesToo || vendorName !== "" || symptom !== "" || expectedReturn !== "";
@@ -516,9 +522,35 @@ function SendComponentDialog({ row, vendors, onClose, onDone }: { row: Component
     e.preventDefault();
     start(async () => {
       const r = await sendComponentToRepair({ componentId: row.id, type, machineGoesToo: isAlreadyOut ? false : machineGoesToo, vendorName: vendorName || null, symptom: symptom || null, expectedReturn: expectedReturn || null });
-      if (r.ok) { toast.success(`เปิดใบ ${r.ticketNo} แล้ว`); onDone(); }
+      if (r.ok) { toast.success(`เปิดใบ ${r.ticketNo} แล้ว`); setCreatedTicketNo(r.ticketNo ?? null); }
       else toast.error(r.error ?? "ผิดพลาด");
     });
+  }
+
+  if (createdTicketNo) {
+    return (
+      <Dialog open onOpenChange={(o) => { if (!o) onDone(); }}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>เปิดใบซ่อมแล้ว — {createdTicketNo}</DialogTitle>
+          </DialogHeader>
+          <p className="text-sm text-muted-foreground">
+            แนะนำให้พิมพ์ป้ายแปะติดชิ้นส่วนที่ถอดออกทันที กันสับสนว่าเป็นของเครื่องไหน/ใบไหน
+          </p>
+          <DialogFooter className="gap-2 sm:gap-2">
+            <Button type="button" variant="ghost" onClick={onDone}>ปิด</Button>
+            <PrintComponentLabelButton
+              ticketNo={createdTicketNo}
+              assetIdStr={assetIdStr}
+              componentTypeLabel={TYPE_LABEL[row.componentType] ?? row.componentType}
+              sentDateLabel={formatDate(new Date())}
+              variant="primary"
+              label="พิมพ์ป้ายตอนนี้"
+            />
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    );
   }
 
   return (
