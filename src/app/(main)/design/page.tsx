@@ -12,7 +12,17 @@ export default async function DesignBoardPage() {
   // requireCap ที่นี่คือด่านตรวจสิทธิ์จริง (ฟังก์ชัน cache ด้านล่างไม่เช็คสิทธิ์เอง — ดูคอมเมนต์ใน
   // design-requests-query.ts)
   await requireCap("design:write");
-  const requests = await getCachedDesignRequests();
+  const cachedRequests = await getCachedDesignRequests();
+  // unstable_cache เก็บผลลัพธ์ผ่าน JSON.stringify/parse — cache hit จะได้ Date กลับมาเป็น string ธรรมดา
+  // (ไม่ใช่ Date object) ต้อง revive ก่อนเรียก .getFullYear()/.getMonth()/.getTime() ตรงๆ ไม่งั้นพัง
+  // ทั้งหน้าเฉพาะตอน cache hit (เจอบั๊กคลาสเดียวกับ /repairs, /reports/mttr, /agent-computers)
+  const requests = cachedRequests.map((r) => ({
+    ...r,
+    requestedDueDate: new Date(r.requestedDueDate),
+    committedDueDate: r.committedDueDate ? new Date(r.committedDueDate) : null,
+    deliveredAt: r.deliveredAt ? new Date(r.deliveredAt) : null,
+    createdAt: new Date(r.createdAt),
+  }));
 
   const openCount = requests.filter((r) => r.status === "new").length;
   const inProgressCount = requests.filter((r) => r.status === "accepted" || r.status === "in_progress" || r.status === "review").length;

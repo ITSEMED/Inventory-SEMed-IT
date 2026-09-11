@@ -154,7 +154,16 @@ const getCachedRepairsPageData = unstable_cache(
 );
 
 export default async function RepairsPage() {
-  const { repairStats, repairLists, activeRows, categories, vendorNames, vendors, departments, receiverNames, totalCost, activeCount } = await getCachedRepairsPageData();
+  const cached = await getCachedRepairsPageData();
+  const { repairStats, repairLists, categories, vendorNames, vendors, departments, receiverNames, totalCost, activeCount } = cached;
+  // unstable_cache เก็บผลลัพธ์ผ่าน JSON.stringify/parse — cache hit จะได้ Date กลับมาเป็น string ธรรมดา
+  // (ไม่ใช่ Date object) ต้อง revive ก่อนส่งเข้า RepairActiveTable/groupVendorHoldings ที่เรียก .getTime()
+  // ตรงๆ ไม่งั้นพังทั้งหน้าเฉพาะตอน cache hit (เจอบั๊กคลาสเดียวกับ /reports/mttr, /agent-computers)
+  const activeRows: RepairActiveRow[] = cached.activeRows.map((r) => ({
+    ...r,
+    sentDate: r.sentDate ? new Date(r.sentDate) : null,
+    expectedReturn: r.expectedReturn ? new Date(r.expectedReturn) : null,
+  }));
 
   return (
     <PageShell subnav={<RepairSubnav />} title="งานซ่อม / เคลม" subtitle={`กำลังซ่อม ${activeCount} รายการ · ค่าซ่อมสะสม ${formatCurrency(totalCost)}`}
