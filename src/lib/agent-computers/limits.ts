@@ -35,6 +35,8 @@ export const AGENT_FIELD_LIMITS = {
   gpuName: 200,
   gpuBrand: 50,
   chassisType: 30,
+  batteryChemistry: 50,
+  batteryStatus: 20,
   macAddress: 20,
   tpmVersion: 30,
   bitlockerStatus: 30,

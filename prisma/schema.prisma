@@ -785,9 +785,20 @@ model AgentDevice {
   // Desktop/Laptop/Server/... จาก Win32_SystemEnclosure.ChassisTypes
   chassisType     String?   @map("chassis_type") @db.VarChar(30)
 
-  // ── แบตเตอรี่ (โน้ตบุ๊กเท่านั้น) ──
-  batteryPresent       Boolean? @map("battery_present")
-  batteryHealthPercent Int?     @map("battery_health_percent") // FullChargedCapacity / DesignedCapacity * 100
+  // ── แบตเตอรี่ (โน้ตบุ๊กเท่านั้น) ── healthPercent + capacity มาจาก powercfg /batteryreport (fallback
+  // root\wmi) ส่วน chemistry/chargePercent/status มาจาก Win32_Battery ตรงๆ (เชื่อถือได้กว่าสำหรับข้อมูล
+  // กลุ่มนี้ ไม่ต้องพึ่ง EC firmware รายงานความจุ) — ดู Get-BatteryInfo ใน agent-script-template.ts
+  batteryPresent            Boolean? @map("battery_present")
+  batteryHealthPercent      Int?     @map("battery_health_percent") // FullChargedCapacity / DesignedCapacity * 100
+  batteryDesignCapacityMwh  Int?     @map("battery_design_capacity_mwh")
+  batteryFullChargeCapacityMwh Int?  @map("battery_full_charge_capacity_mwh")
+  batteryCycleCount         Int?     @map("battery_cycle_count")
+  batteryChemistry          String?  @map("battery_chemistry") @db.VarChar(50)
+  // % แบตปัจจุบัน ณ ขณะสแกน (Win32_Battery.EstimatedChargeRemaining) — ค่าที่เปลี่ยนตลอดเวลา คนละเรื่อง
+  // จาก healthPercent (สุขภาพระยะยาวของก้อนแบต ไม่ขึ้นกับว่าชาร์จอยู่กี่ % ตอนนี้)
+  batteryChargePercent      Int?     @map("battery_charge_percent")
+  // charging | discharging | full | low | critical | unknown — decode จาก Win32_Battery.BatteryStatus
+  batteryStatus             String?  @map("battery_status") @db.VarChar(20)
 
   // ── network adapter หลัก (ตัวเดียวกับที่ใช้หา ipAddress) — คงไว้เพื่อ backward-compat กับ query เดิม
   // รายชื่อ adapter ทั้งหมด (LAN+WiFi+อื่นๆ) อยู่ที่ networkAdapters[] ด้านล่างแทน ──

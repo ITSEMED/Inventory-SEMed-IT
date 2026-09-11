@@ -65,6 +65,12 @@ type FullScanBody = {
   chassisType?: string;
   batteryPresent?: boolean;
   batteryHealthPercent?: number;
+  batteryDesignCapacityMwh?: number;
+  batteryFullChargeCapacityMwh?: number;
+  batteryCycleCount?: number;
+  batteryChemistry?: string;
+  batteryChargePercent?: number;
+  batteryStatus?: string;
   macAddress?: string;
   netSpeedMbps?: number;
   dhcpEnabled?: boolean;
@@ -247,6 +253,12 @@ export async function POST(request: NextRequest) {
       chassisType: clamp(body.chassisType, L.chassisType),
       batteryPresent: body.batteryPresent ?? null,
       batteryHealthPercent: body.batteryHealthPercent ?? null,
+      batteryDesignCapacityMwh: body.batteryDesignCapacityMwh ?? null,
+      batteryFullChargeCapacityMwh: body.batteryFullChargeCapacityMwh ?? null,
+      batteryCycleCount: body.batteryCycleCount ?? null,
+      batteryChemistry: clamp(body.batteryChemistry, L.batteryChemistry),
+      batteryChargePercent: body.batteryChargePercent ?? null,
+      batteryStatus: clamp(body.batteryStatus, L.batteryStatus),
       macAddress: clamp(body.macAddress, L.macAddress),
       netSpeedMbps: body.netSpeedMbps ?? null,
       dhcpEnabled: body.dhcpEnabled ?? null,

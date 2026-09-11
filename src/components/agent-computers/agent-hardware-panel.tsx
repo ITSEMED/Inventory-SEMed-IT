@@ -10,10 +10,12 @@ import { formatDateTime } from "@/lib/utils";
 import type { AgentDeviceDetail } from "@/lib/agent-computers-query";
 
 /** หลอด % ใช้ร่วมกันทั้งไฟล์ (RAM/CPU/แบตเตอรี่/พาร์ทิชัน) — เกณฑ์ "วิกฤต" กลับทิศกันได้ตามชนิดค่า
- *  (ใช้เยอะ = แย่ สำหรับ RAM/CPU/ดิสก์ · ใช้เยอะ = ปกติ สำหรับสุขภาพแบตเตอรี่ที่ยิ่งต่ำยิ่งแย่) */
-function UsageBar({ pct, criticalWhen = "high" }: { pct: number; criticalWhen?: "high" | "low" }) {
+ *  (ใช้เยอะ = แย่ สำหรับ RAM/CPU/ดิสก์ · ใช้เยอะ = ปกติ สำหรับสุขภาพแบตเตอรี่ที่ยิ่งต่ำยิ่งแย่ ·
+ *  "never" = ไม่มีเกณฑ์วิกฤต ใช้กับ % ชาร์จปัจจุบันที่เหลือน้อยเป็นเรื่องปกติของการใช้งานจริง
+ *  ไม่ใช่สัญญาณว่าแบตเสื่อม — สถานะ "วิกฤต"/"เหลือน้อย" มีป้าย badge แยกบอกอยู่แล้วในการ์ดแบตเตอรี่) */
+function UsageBar({ pct, criticalWhen = "high" }: { pct: number; criticalWhen?: "high" | "low" | "never" }) {
   const clamped = Math.max(0, Math.min(100, pct));
-  const critical = criticalWhen === "high" ? clamped >= 90 : clamped <= 50;
+  const critical = criticalWhen === "high" ? clamped >= 90 : criticalWhen === "low" ? clamped <= 50 : false;
   return (
     <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
       <div
@@ -22,6 +24,20 @@ function UsageBar({ pct, criticalWhen = "high" }: { pct: number; criticalWhen?: 
       />
     </div>
   );
+}
+
+/** ป้ายสถานะแบต (Win32_Battery.BatteryStatus ที่ decode เป็น key แล้วตั้งแต่ฝั่ง agent) */
+const BATTERY_STATUS_META: Record<string, { label: string; variant: "active" | "secondary" | "repair" | "destructive" | "outline" }> = {
+  charging: { label: "กำลังชาร์จ", variant: "active" },
+  full: { label: "ชาร์จเต็มแล้ว", variant: "active" },
+  discharging: { label: "ใช้งานจากแบต", variant: "secondary" },
+  low: { label: "แบตเหลือน้อย", variant: "repair" },
+  critical: { label: "แบตวิกฤต", variant: "destructive" },
+  unknown: { label: "ไม่ทราบสถานะ", variant: "outline" },
+};
+
+function mwhToWh(mwh: number | null | undefined): string | null {
+  return mwh != null ? (mwh / 1000).toFixed(1) : null;
 }
 
 /** เนื้อหาแท็บ "ฮาร์ดแวร์" — ใช้ร่วมกันระหว่างหน้า /agent-computers/[deviceId] และแท็บ "ข้อมูลจาก Agent"
@@ -43,12 +59,6 @@ export function AgentHardwarePanel({ device, canWrite }: { device: AgentDeviceDe
             <div className="flex justify-between"><span className="text-muted-foreground">BIOS</span><span>{device.biosManufacturer ? `${device.biosManufacturer} ` : ""}{device.biosVersion ?? "-"} {device.biosDate ? `(${formatDateTime(device.biosDate)})` : ""}</span></div>
             <div className="flex justify-between"><span className="text-muted-foreground">ประเภทเครื่อง</span><span>{device.chassisType ?? "-"}</span></div>
             <div className="flex justify-between"><span className="text-muted-foreground">Serial ตัวเคส</span><SerialValue value={device.chassisSerial} /></div>
-            {device.batteryPresent && (
-              <div className="space-y-1">
-                <div className="flex justify-between"><span className="flex items-center gap-1 text-muted-foreground"><BatteryMedium className="h-3.5 w-3.5" /> สุขภาพแบตเตอรี่</span><span>{device.batteryHealthPercent != null ? `${device.batteryHealthPercent}%` : "ไม่มีข้อมูล"}</span></div>
-                {device.batteryHealthPercent != null && <UsageBar pct={device.batteryHealthPercent} criticalWhen="low" />}
-              </div>
-            )}
             {canWrite && (
               <DeviceSerialForm deviceId={device.id} serialNo={device.serialNo} baseboardSerial={device.baseboardSerial} />
             )}
@@ -79,6 +89,39 @@ export function AgentHardwarePanel({ device, canWrite }: { device: AgentDeviceDe
           </CardContent>
         </Card>
       </div>
+
+      {device.batteryPresent && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center justify-between gap-2 text-sm">
+              <span className="flex items-center gap-2"><BatteryMedium className="h-4 w-4" /> แบตเตอรี่</span>
+              {device.batteryStatus && (
+                <Badge variant={(BATTERY_STATUS_META[device.batteryStatus] ?? BATTERY_STATUS_META.unknown).variant}>
+                  {(BATTERY_STATUS_META[device.batteryStatus] ?? BATTERY_STATUS_META.unknown).label}
+                </Badge>
+              )}
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4 text-sm">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="space-y-1">
+                <div className="flex justify-between"><span className="text-muted-foreground">สุขภาพแบตเตอรี่</span><span>{device.batteryHealthPercent != null ? `${device.batteryHealthPercent}%` : "ไม่มีข้อมูล"}</span></div>
+                {device.batteryHealthPercent != null && <UsageBar pct={device.batteryHealthPercent} criticalWhen="low" />}
+              </div>
+              <div className="space-y-1">
+                <div className="flex justify-between"><span className="text-muted-foreground">ระดับแบตปัจจุบัน</span><span>{device.batteryChargePercent != null ? `${device.batteryChargePercent}%` : "ไม่มีข้อมูล"}</span></div>
+                {device.batteryChargePercent != null && <UsageBar pct={device.batteryChargePercent} criticalWhen="never" />}
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-x-4 gap-y-3 border-t border-border/50 pt-3 sm:grid-cols-4">
+              <div><p className="text-xs text-muted-foreground">รอบชาร์จ (Cycle Count)</p><p>{device.batteryCycleCount ?? "-"}</p></div>
+              <div><p className="text-xs text-muted-foreground">ความจุออกแบบ</p><p>{mwhToWh(device.batteryDesignCapacityMwh) ? `${mwhToWh(device.batteryDesignCapacityMwh)} Wh` : "-"}</p></div>
+              <div><p className="text-xs text-muted-foreground">ความจุปัจจุบัน (เต็ม)</p><p>{mwhToWh(device.batteryFullChargeCapacityMwh) ? `${mwhToWh(device.batteryFullChargeCapacityMwh)} Wh` : "-"}</p></div>
+              <div><p className="text-xs text-muted-foreground">ชนิดแบต</p><p>{device.batteryChemistry ?? "-"}</p></div>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <Card>

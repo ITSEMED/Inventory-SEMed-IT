@@ -10,7 +10,7 @@ export type AgentScriptConfig = {
 
 /** เวอร์ชันปัจจุบันของ agent — ใช้ทั้งตอน generate สคริปต์ใหม่และตอนตอบ heartbeat/full-scan
  *  ว่ามีเวอร์ชันใหม่กว่าไหม (สำหรับ self-update และการ์ด "agent เวอร์ชันเก่า" บน dashboard) */
-export const AGENT_CURRENT_VERSION = "1.7.2";
+export const AGENT_CURRENT_VERSION = "1.7.4";
 
 /** ชื่อไฟล์ .ps1 ที่ install.bat คาดว่าจะอยู่โฟลเดอร์เดียวกัน — ต้อง sync กับชื่อไฟล์ตอน zip */
 export const AGENT_SCRIPT_FILENAME = "agent-computers-install.ps1";
@@ -409,20 +409,112 @@ function Get-ChassisType([int[]]$ChassisTypes) {
   return "Other"
 }
 
-# Battery health via root\wmi (design vs full-charge capacity) - only present on laptops.
-# Not available on all systems even when a battery exists (vendor/driver dependent) - null on failure.
+# Battery info - only present on laptops, and even then not every vendor/driver combo exposes every
+# field (null on failure is expected sometimes, just not for every single laptop in the fleet).
+#
+# healthPercent/designCapacityMwh/fullChargeCapacityMwh/cycleCount: primary source is
+# "powercfg /batteryreport" XML, which reads the same ACPI/EC data Windows itself uses for its own
+# battery-health UI. Fallback for healthPercent only: root\wmi BatteryStaticData /
+# BatteryFullChargedCapacity - found in 2026-09-11 that these root\wmi classes came back empty on
+# every single laptop actually deployed in this fleet (0/4), even though Win32_Battery correctly
+# reported a battery present on all of them - those two classes are known to be unreliable across
+# vendors/EC firmware, unlike the powercfg report which Windows itself depends on.
+#
+# chemistry/chargePercent/status: read straight off Win32_Battery instead - that class is reliably
+# populated for these (unlike its own DesignCapacity/FullChargeCapacity properties, which this agent
+# deliberately does NOT use - same unreliability as the root\wmi fallback above).
+function Get-BatteryChemistryName([int]$code) {
+  $map = @{ 1 = "Other"; 2 = "Unknown"; 3 = "Lead Acid"; 4 = "Nickel Cadmium"
+    5 = "Nickel Metal Hydride"; 6 = "Lithium-ion"; 7 = "Zinc air"; 8 = "Lithium Polymer" }
+  if ($map.ContainsKey($code)) { return $map[$code] }
+  return $null
+}
+
+function Get-BatteryStatusKey([int]$code) {
+  # 1/2/10 = Other/Unknown/Undefined, 3 = Fully Charged, 4 = Low, 5 = Critical,
+  # 6-9 = Charging (plain/high/low/critical), 11 = Partially Charged (on battery, not charging)
+  switch ($code) {
+    3 { return "full" }
+    4 { return "low" }
+    5 { return "critical" }
+    6 { return "charging" }
+    7 { return "charging" }
+    8 { return "charging" }
+    9 { return "charging" }
+    11 { return "discharging" }
+    default { return "unknown" }
+  }
+}
+
 function Get-BatteryInfo {
-  $result = @{ present = $false; healthPercent = $null }
+  $result = @{
+    present = $false; healthPercent = $null
+    designCapacityMwh = $null; fullChargeCapacityMwh = $null; cycleCount = $null
+    chemistry = $null; chargePercent = $null; status = $null
+  }
+  $battery = $null
   try {
     $battery = Get-CimInstance Win32_Battery -ErrorAction Stop | Select-Object -First 1
     if (-not $battery) { return $result }
-    $result.present = $true
-    $design = Get-CimInstance -Namespace "root\\wmi" -ClassName BatteryStaticData -ErrorAction Stop | Select-Object -First 1
-    $full = Get-CimInstance -Namespace "root\\wmi" -ClassName BatteryFullChargedCapacity -ErrorAction Stop | Select-Object -First 1
-    if ($design.DesignedCapacity -and $full.FullChargedCapacity -and $design.DesignedCapacity -gt 0) {
-      $result.healthPercent = [math]::Round(($full.FullChargedCapacity / $design.DesignedCapacity) * 100)
+  } catch {
+    return $result
+  }
+  $result.present = $true
+
+  try {
+    if ($battery.Chemistry) { $result.chemistry = Get-BatteryChemistryName ([int]$battery.Chemistry) }
+    if ($null -ne $battery.EstimatedChargeRemaining) { $result.chargePercent = [int]$battery.EstimatedChargeRemaining }
+    if ($null -ne $battery.BatteryStatus) { $result.status = Get-BatteryStatusKey ([int]$battery.BatteryStatus) }
+  } catch {
+    Write-AgentLog "Get-BatteryInfo (Win32_Battery fields) failed: $($_.Exception.Message)"
+  }
+
+  try {
+    $reportPath = Join-Path $DataDir "battery-report.xml"
+    if (-not (Test-Path $DataDir)) { New-Item -ItemType Directory -Path $DataDir -Force | Out-Null }
+    powercfg /batteryreport /xml /output $reportPath *> $null
+    if (Test-Path $reportPath) {
+      [xml]$xml = Get-Content -Path $reportPath -Raw
+      Remove-Item -Path $reportPath -Force -ErrorAction SilentlyContinue
+      # Namespace/path-agnostic on purpose - the report is XML-schema-versioned by Microsoft and
+      # nesting has shifted across Windows releases in the past, local-name() survives that.
+      $batteryNodes = $xml.SelectNodes("//*[local-name()='Battery']")
+      $designTotal = 0.0
+      $fullTotal = 0.0
+      $firstCycleCount = $null
+      foreach ($node in $batteryNodes) {
+        $designNode = $node.SelectSingleNode("*[local-name()='DesignCapacity']")
+        $fullNode = $node.SelectSingleNode("*[local-name()='FullChargeCapacity']")
+        if ($designNode -and $fullNode) {
+          $designTotal += [double]$designNode.InnerText
+          $fullTotal += [double]$fullNode.InnerText
+        }
+        if ($null -eq $firstCycleCount) {
+          $cycleNode = $node.SelectSingleNode("*[local-name()='CycleCount']")
+          if ($cycleNode -and $cycleNode.InnerText) { $firstCycleCount = [int]$cycleNode.InnerText }
+        }
+      }
+      if ($designTotal -gt 0) {
+        $result.healthPercent = [math]::Round(($fullTotal / $designTotal) * 100)
+        $result.designCapacityMwh = [math]::Round($designTotal)
+        $result.fullChargeCapacityMwh = [math]::Round($fullTotal)
+      }
+      $result.cycleCount = $firstCycleCount
     }
-  } catch {}
+  } catch {
+    Write-AgentLog "Get-BatteryInfo (powercfg) failed: $($_.Exception.Message)"
+  }
+
+  if ($null -eq $result.healthPercent) {
+    try {
+      $design = Get-CimInstance -Namespace "root\\wmi" -ClassName BatteryStaticData -ErrorAction Stop | Select-Object -First 1
+      $full = Get-CimInstance -Namespace "root\\wmi" -ClassName BatteryFullChargedCapacity -ErrorAction Stop | Select-Object -First 1
+      if ($design.DesignedCapacity -and $full.FullChargedCapacity -and $design.DesignedCapacity -gt 0) {
+        $result.healthPercent = [math]::Round(($full.FullChargedCapacity / $design.DesignedCapacity) * 100)
+      }
+    } catch {}
+  }
+
   return $result
 }
 
@@ -852,6 +944,12 @@ function Send-FullScan {
     chassisType         = $chassisType
     batteryPresent      = $battery.present
     batteryHealthPercent = $battery.healthPercent
+    batteryDesignCapacityMwh = $battery.designCapacityMwh
+    batteryFullChargeCapacityMwh = $battery.fullChargeCapacityMwh
+    batteryCycleCount   = $battery.cycleCount
+    batteryChemistry    = $battery.chemistry
+    batteryChargePercent = $battery.chargePercent
+    batteryStatus       = $battery.status
     macAddress          = $netInfo.macAddress
     netSpeedMbps        = $netInfo.speedMbps
     dhcpEnabled         = $netInfo.dhcpEnabled
