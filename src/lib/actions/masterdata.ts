@@ -8,6 +8,9 @@ import { purgeMedia } from "@/lib/storage-cleanup";
 import { unassignAndSoftDeleteEmployee } from "@/lib/employees/unassign";
 import { LOOKUP_TAGS } from "@/lib/lookups";
 import { TH_TIME_ZONE, parseDateInput, todayISOInThailand } from "@/lib/utils";
+import { getM365SkuMapping } from "@/lib/m365-sync";
+import { resolvePlanFromLicenses } from "@/lib/m365-plan";
+import { findGraphUserByUpn } from "@/lib/microsoft-graph";
 
 type ActionResult = { ok: boolean; error?: string };
 
@@ -113,6 +116,58 @@ export async function createEmployee(input: {
       },
     });
     revalidatePath("/settings"); revalidateLookups();
+    revalidatePath("/software"); // m365Plan กระทบการนับ seat ฝั่ง software
+    return { ok: true, id: row.id };
+  } catch (e) { return { ok: false, error: (e as Error).message }; }
+}
+
+/**
+ * สร้างโปรไฟล์พนักงานใหม่จากบัญชี Microsoft 365 ที่หาคนตรงกันในระบบไม่เจอ
+ * (ปุ่ม "สร้างโปรไฟล์พนักงาน" ในลิสต์ unmatched ของหน้า /settings/m365-sync)
+ *
+ * ตั้งใจให้ IT กดยืนยันทีละราย ไม่ auto-create ทั้งก้อนตอน sync — ลิสต์ unmatched มีทั้งคนจริงที่ยัง
+ * ไม่เคยเพิ่มในระบบ และเมลกลาง/mailbox ที่ไม่ใช่คน (เช่น academic2@, securesupport@ ดู CLAUDE.md
+ * หัวข้อ "เติม M365 seat ที่หายไป") ให้แอดมินเห็นชื่อ+อีเมลก่อนกดสร้างจริงทุกครั้ง
+ *
+ * ดึงข้อมูลจาก Graph สดอีกครั้ง (ไม่เชื่อ mail/plan ที่ client ส่งมา) กัน mapping ฝั่ง client
+ * ไม่ตรงกับที่เซิร์ฟเวอร์คำนวณจริง ณ ตอนกด — ถ้า Graph หาไม่เจอ/license ไม่แม็ปแล้ว ก็ไม่ควรสร้าง
+ */
+export async function createEmployeeFromM365Unmatched(mail: string): Promise<ActionResult & { id?: number }> {
+  try {
+    const { email: byEmail } = await requireCap("masterdata:write");
+    const normalized = mail.trim().toLowerCase();
+    if (!normalized) return { ok: false, error: "ไม่มีอีเมลให้สร้างโปรไฟล์" };
+
+    const existing = await prisma.employee.findFirst({
+      where: { deletedAt: null, OR: [{ email: { equals: normalized, mode: "insensitive" } }, { m365Mail: { equals: normalized, mode: "insensitive" } }] },
+      select: { id: true, fullName: true },
+    });
+    if (existing) return { ok: false, error: `มีพนักงาน "${existing.fullName}" ใช้อีเมลนี้อยู่แล้วในระบบ — เช็คว่าเป็นคนเดียวกันไหมที่ทะเบียนพนักงาน` };
+
+    const graphUser = await findGraphUserByUpn(normalized);
+    if (!graphUser) return { ok: false, error: `ไม่พบบัญชี ${normalized} ใน Microsoft 365 แล้ว (อาจถูกลบ/เปลี่ยนอีเมลไปแล้ว) — ลอง sync ใหม่` };
+
+    const mapping = await getM365SkuMapping();
+    const plan = resolvePlanFromLicenses(graphUser.assignedLicenses, mapping);
+
+    const row = await prisma.employee.create({
+      data: {
+        fullName: graphUser.displayName?.trim() || normalized,
+        email: normalized,
+        m365Mail: normalized,
+        m365Plan: plan,
+        m365PlanManualOverride: false, // มาจาก Graph จริง ไม่ใช่คนพิมพ์ → sync ดูแลต่อได้ปกติ
+        m365LastSyncAt: new Date(),
+      },
+    });
+
+    await logAudit({
+      entity: "employee", entityId: row.id, action: "create",
+      summary: `สร้างโปรไฟล์พนักงานจากบัญชี Microsoft 365 ที่หาคนตรงกันไม่เจอ (${normalized})`, byEmail: byEmail,
+    });
+
+    revalidatePath("/settings"); revalidateLookups();
+    revalidatePath("/settings/m365-sync");
     revalidatePath("/software"); // m365Plan กระทบการนับ seat ฝั่ง software
     return { ok: true, id: row.id };
   } catch (e) { return { ok: false, error: (e as Error).message }; }

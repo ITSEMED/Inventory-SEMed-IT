@@ -10,6 +10,7 @@ const MAPPING: SkuMapping = { "sku-basic": "basic", "sku-std": "standard", "sku-
 
 const gUser = (over: Partial<GraphUserLike> = {}): GraphUserLike => ({
   id: "g1", mail: "somchai@semed.co.th", userPrincipalName: "somchai@semed.co.th",
+  displayName: "สมชาย ใจดี",
   accountEnabled: true, assignedLicenses: [{ skuId: "sku-basic" }], ...over,
 });
 const emp = (over: Partial<EmployeeLike> = {}): EmployeeLike => ({
@@ -62,7 +63,7 @@ test("matchEmployees: พนักงานไม่มีอีเมล → �
 
 test("matchEmployees: บัญชี M365 ที่มี license แต่หาคนไม่เจอ → เข้า unmatched", () => {
   const r = matchEmployees([], [gUser({ mail: "newbie@semed.co.th" })], MAPPING);
-  assert.deepEqual(r.unmatched, [{ mail: "newbie@semed.co.th", plan: "basic" }]);
+  assert.deepEqual(r.unmatched, [{ mail: "newbie@semed.co.th", plan: "basic", displayName: "สมชาย ใจดี" }]);
 });
 
 test("matchEmployees: บัญชีที่ปิดอยู่ หรือไม่มี license ที่ map ไว้ ไม่เข้า unmatched (ไม่ใช่ปัญหา)", () => {

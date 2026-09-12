@@ -30,7 +30,7 @@ export async function getM365SkuMapping(): Promise<SkuMapping> {
  */
 export async function syncM365Licenses(
   opts: { force?: boolean } = {},
-): Promise<{ ok: boolean; error?: string; updated?: number; skipped?: boolean; unmatched?: { mail: string; plan: string }[] }> {
+): Promise<{ ok: boolean; error?: string; updated?: number; skipped?: boolean; unmatched?: { mail: string; plan: string; displayName: string | null }[] }> {
   if (!isGraphConfigured()) return { ok: false, error: "ยังไม่ได้ตั้งค่าการเชื่อมต่อ Microsoft 365" };
   try {
     const r = await runSync({ writeIfDue: true, force: opts.force ?? false });
@@ -51,7 +51,7 @@ export async function syncM365Licenses(
 async function runSync(opts: { writeIfDue: boolean; force: boolean }): Promise<{
   updated: number;
   skipped: boolean;
-  unmatched: { mail: string; plan: string }[];
+  unmatched: { mail: string; plan: string; displayName: string | null }[];
 }> {
   const mapping = await getM365SkuMapping();
   const [graphUsers, employees, last] = await Promise.all([
@@ -148,7 +148,7 @@ export type M365DashboardData = {
   skus: { skuId: string; skuPartNumber: string; enabled: number; consumed: number }[];
   skuError: string | null;
   syncError: string | null;
-  unmatched: { mail: string; plan: string }[];
+  unmatched: { mail: string; plan: string; displayName: string | null }[];
   orphans: { employeeId: number; fullName: string; plan: string }[];
   vanished: { employeeId: number; fullName: string; m365Mail: string }[];
 };
@@ -164,7 +164,7 @@ export async function loadM365Dashboard(): Promise<M365DashboardData> {
   }
 
   // sync ให้เองถ้าถึงรอบ แต่ลิสต์ unmatched คำนวณสดทุกครั้งไม่ว่าจะถึงรอบหรือไม่
-  let unmatched: { mail: string; plan: string }[] = [];
+  let unmatched: { mail: string; plan: string; displayName: string | null }[] = [];
   let syncError: string | null = null;
   try {
     unmatched = (await runSync({ writeIfDue: true, force: false })).unmatched;

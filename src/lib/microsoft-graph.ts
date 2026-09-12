@@ -57,7 +57,7 @@ async function graphFetch(path: string, init?: RequestInit): Promise<Response> {
 /** ดึงผู้ใช้ทั้ง tenant — วน paging ตาม @odata.nextLink จนหมด */
 export async function listGraphUsers(): Promise<GraphUserLike[]> {
   const out: GraphUserLike[] = [];
-  let url = "/users?$select=id,mail,userPrincipalName,accountEnabled,assignedLicenses&$top=999";
+  let url = "/users?$select=id,mail,userPrincipalName,displayName,accountEnabled,assignedLicenses&$top=999";
   while (url) {
     const r = await graphFetch(url);
     const j = await r.json();
@@ -67,6 +67,7 @@ export async function listGraphUsers(): Promise<GraphUserLike[]> {
         id: u.id,
         mail: u.mail ?? null,
         userPrincipalName: u.userPrincipalName,
+        displayName: u.displayName ?? null,
         accountEnabled: Boolean(u.accountEnabled),
         assignedLicenses: (u.assignedLicenses ?? []).map((l: { skuId: string }) => ({ skuId: l.skuId })),
       });
@@ -90,12 +91,13 @@ export async function listGraphSkus(): Promise<{ skuId: string; skuPartNumber: s
 }
 
 export async function findGraphUserByUpn(upn: string): Promise<GraphUserLike | null> {
-  const r = await graphFetch(`/users/${encodeURIComponent(upn)}?$select=id,mail,userPrincipalName,accountEnabled,assignedLicenses`);
+  const r = await graphFetch(`/users/${encodeURIComponent(upn)}?$select=id,mail,userPrincipalName,displayName,accountEnabled,assignedLicenses`);
   if (r.status === 404) return null;
   const j = await r.json();
   if (!r.ok) throw new Error(j.error?.message ?? `ค้นหาผู้ใช้ไม่สำเร็จ (HTTP ${r.status})`);
   return {
     id: j.id, mail: j.mail ?? null, userPrincipalName: j.userPrincipalName,
+    displayName: j.displayName ?? null,
     accountEnabled: Boolean(j.accountEnabled),
     assignedLicenses: (j.assignedLicenses ?? []).map((l: { skuId: string }) => ({ skuId: l.skuId })),
   };

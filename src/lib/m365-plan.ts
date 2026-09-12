@@ -43,6 +43,7 @@ export type GraphUserLike = {
   id: string;
   mail: string | null;
   userPrincipalName: string;
+  displayName: string | null;
   accountEnabled: boolean;
   assignedLicenses: { skuId: string }[];
 };
@@ -93,7 +94,7 @@ export function matchEmployees(
   mapping: SkuMapping,
 ): {
   updates: { employeeId: number; plan: "basic" | "standard" | null; mail: string }[];
-  unmatched: { mail: string; plan: "basic" | "standard" }[];
+  unmatched: { mail: string; plan: "basic" | "standard"; displayName: string | null }[];
 } {
   const empByEmail = new Map<string, EmployeeLike>();
   for (const e of employees) {
@@ -102,7 +103,7 @@ export function matchEmployees(
   }
 
   const updates: { employeeId: number; plan: "basic" | "standard" | null; mail: string }[] = [];
-  const unmatched: { mail: string; plan: "basic" | "standard" }[] = [];
+  const unmatched: { mail: string; plan: "basic" | "standard"; displayName: string | null }[] = [];
 
   for (const u of graphUsers) {
     const mail = graphUserEmail(u);
@@ -110,7 +111,7 @@ export function matchEmployees(
     const plan = resolvePlanFromLicenses(u.assignedLicenses, mapping);
     const found = empByEmail.get(mail);
     if (!found) {
-      if (u.accountEnabled && plan) unmatched.push({ mail, plan });
+      if (u.accountEnabled && plan) unmatched.push({ mail, plan, displayName: u.displayName?.trim() || null });
       continue;
     }
     if (found.m365PlanManualOverride) continue;

@@ -10,6 +10,7 @@ import { Select } from "@/components/ui/select";
 import { SectionCard } from "@/components/ui/section-card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { runM365SyncNow, saveM365SkuMapping } from "@/lib/actions/m365";
+import { createEmployeeFromM365Unmatched } from "@/lib/actions/masterdata";
 import type { M365DashboardData } from "@/lib/m365-sync";
 import type { M365PlanValue, SkuMapping } from "@/lib/m365-plan";
 import { TH_TIME_ZONE } from "@/lib/utils";
@@ -24,6 +25,8 @@ export function M365SyncClient({ data }: { data: M365DashboardData }) {
   const [pending, start] = useTransition();
   const [mapping, setMapping] = useState<SkuMapping>(data.mapping);
   const [saving, setSaving] = useState(false);
+  const [creatingMail, setCreatingMail] = useState<string | null>(null);
+  const [createdMails, setCreatedMails] = useState<Set<string>>(new Set());
 
   if (!data.configured) {
     return (
@@ -40,6 +43,21 @@ export function M365SyncClient({ data }: { data: M365DashboardData }) {
       const r = await runM365SyncNow();
       if (r.ok) { toast.success(`sync แล้ว — อัปเดต ${r.updated ?? 0} คน`); router.refresh(); }
       else toast.error(r.error ?? "sync ไม่สำเร็จ");
+    });
+  }
+
+  function createEmployee(mail: string) {
+    setCreatingMail(mail);
+    start(async () => {
+      const r = await createEmployeeFromM365Unmatched(mail);
+      setCreatingMail(null);
+      if (r.ok) {
+        toast.success("สร้างโปรไฟล์พนักงานแล้ว — แก้แผนก/ตำแหน่งเพิ่มได้ที่ทะเบียนพนักงาน");
+        setCreatedMails((prev) => new Set(prev).add(mail));
+        router.refresh();
+      } else {
+        toast.error(r.error ?? "สร้างโปรไฟล์ไม่สำเร็จ");
+      }
     });
   }
 
@@ -129,15 +147,35 @@ export function M365SyncClient({ data }: { data: M365DashboardData }) {
         ) : (
           <>
             <p className="mb-2 text-2xs text-muted-foreground">
-              อาจเป็นพนักงานที่ยังไม่ได้เพิ่มในระบบ หรืออีเมลในทะเบียนพนักงานไม่ตรงกับที่ใช้จริงใน M365
+              อาจเป็นพนักงานที่ยังไม่ได้เพิ่มในระบบ หรืออีเมลในทะเบียนพนักงานไม่ตรงกับที่ใช้จริงใน M365 —
+              กด &quot;สร้างโปรไฟล์พนักงาน&quot; ถ้าเป็นคนจริงที่ยังไม่มีในระบบ (ข้ามได้ถ้าเป็นอีเมลกลาง/ระบบ)
             </p>
             <ul className="space-y-1">
-              {data.unmatched.map((u) => (
-                <li key={u.mail} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card/60 px-3 py-1.5 text-xs">
-                  <span className="font-mono text-foreground">{u.mail}</span>
-                  <span className="text-muted-foreground">{u.plan}</span>
-                </li>
-              ))}
+              {data.unmatched.map((u) => {
+                const created = createdMails.has(u.mail);
+                return (
+                  <li key={u.mail} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card/60 px-3 py-1.5 text-xs">
+                    <div className="min-w-0">
+                      {u.displayName && <div className="font-medium text-foreground">{u.displayName}</div>}
+                      <span className="font-mono text-muted-foreground">{u.mail}</span>
+                      <span className="ml-2 text-muted-foreground">{u.plan}</span>
+                    </div>
+                    {created ? (
+                      <span className="text-2xs font-medium text-primary">สร้างโปรไฟล์แล้ว</span>
+                    ) : (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        loading={pending && creatingMail === u.mail}
+                        disabled={pending && creatingMail !== u.mail}
+                        onClick={() => createEmployee(u.mail)}
+                      >
+                        สร้างโปรไฟล์พนักงาน
+                      </Button>
+                    )}
+                  </li>
+                );
+              })}
             </ul>
           </>
         )}
