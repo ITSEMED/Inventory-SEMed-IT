@@ -2,6 +2,13 @@ import type { Viewport } from "next";
 import Link from "next/link";
 import { Space_Grotesk, JetBrains_Mono } from "next/font/google";
 import { PortalSpotlight } from "./portal-spotlight";
+import {
+  VelarisField,
+  DAILY_PALETTE,
+  INVENTORY_PALETTE,
+  DAILY_MOTION,
+  INVENTORY_MOTION,
+} from "@/components/portal/velaris-field";
 
 /**
  * หน้า Landing / System Portal — ให้ผู้ใช้เลือกเข้าระบบใดระบบหนึ่งใน 2 ระบบ
@@ -38,6 +45,15 @@ export const viewport: Viewport = {
 
 const INSPECTION_URL = process.env.NEXT_PUBLIC_INSPECTION_URL ?? "https://semed-it-daily-check.vercel.app/";
 const INVENTORY_URL = "/dashboard";
+
+/**
+ * ค่าตั้งของชั้นพื้นหลัง Velaris — ค่าเดียวใช้ทั้ง 4 จุดที่วาง canvas (เวทีจอกว้าง 2 + ในตัวลิงก์
+ * สำหรับจอแคบอีก 2) ตัวเลขมาจากการนั่งลากสไลเดอร์เทียบของจริงบนหน้าทดลอง ไม่ได้กะเอา
+ *   speed 0.09 — ช้ากว่านี้ตาจับไม่ได้ว่ามีอะไรขยับ เร็วกว่านี้เริ่มแย่งความสนใจจากตัวหนังสือ
+ *   intensity 1 — วัดคอนทราสต์ใต้บล็อกตัวหนังสือแล้วที่ระดับนี้ (ดูหมายเหตุใน velaris-field.tsx)
+ * grain/vignette ปิดไว้ (ค่าเริ่มต้นของคอมโพเนนต์) เพราะหน้านี้มี .grain กับ .vignette ของตัวเองแล้ว
+ */
+const VELARIS = { speed: 0.09, intensity: 1 } as const;
 
 
 const CSS = `
@@ -92,6 +108,17 @@ const CSS = `
    เห็นเป็นเส้นแข็งกลางจอ (เจอจริงตอนเปลี่ยนมาใช้ clip-path) — เลเยอร์นี้ตรึงกว้าง 50vw เท่าเดิมเสมอ
    ส่วนแถบที่โผล่เพิ่มตอนขยายจะเป็นสีพื้นเรียบของซีกนั้น ซึ่งมีเสาแสงพาดอยู่พอดี */
 .art{position:absolute;inset:0;pointer-events:none}
+/* ชั้น Velaris (WebGL) นั่งอยู่ "ข้างใน" .art ไม่ใช่แทนที่ — .art เป็นตัวที่ถือ width:65vw,
+   การ anchor ซ้าย/ขวา และโดน mask ละลายรอยต่อของ .bg-daily/.bg-inv อยู่แล้ว วางไว้ข้างในจึงได้
+   กลไกทั้งหมดนั้นฟรี ไม่ต้องเขียน layout ซ้ำ
+   **ตั้งใจไม่ถอด background ของ .art ออก** — canvas ทึบแสงจึงบังมันไว้สนิทเวลาทำงานปกติ แต่ถ้า
+   เครื่องไม่รองรับ WebGL / ปิด JS / context หมดโควตา ผู้ใช้จะเห็น gradient เดิมแทนที่จะเห็นจอดำ */
+/* ⚠️ ต้องกำหนด height:100% ตรง ๆ ห้ามพึ่ง top:0;bottom:0 เหมือน element อื่นในหน้านี้
+   <canvas> มี aspect-ratio ในตัวจาก attribute width/height (ค่าเริ่มต้น 300×150 = 2:1) พอ height
+   เป็น auto มันจะคำนวณจากอัตราส่วนนั้นแทนที่จะยืดตามข้อจำกัด top/bottom — ผลคือ canvas สูงแค่
+   ครึ่งหนึ่งของความกว้าง (วัดได้จริง 1440×720 บนจอ 900) เหลือพื้นล่างจอ 180px ที่ Velaris ไม่คลุม
+   กลายเป็นเส้นแนวนอนพาดจอ เจอตอนไล่ตรวจ layout ไม่ใช่จากการมองด้วยตา */
+.velaris{position:absolute;top:0;left:0;width:100%;height:100%;display:block;pointer-events:none}
 .half-daily .art{background:radial-gradient(90% 80% at 30% 20%,rgba(99,102,241,.28),transparent 60%),linear-gradient(160deg,#0b1022,#070912)}
 .bg-daily .art{background:radial-gradient(69% 80% at 23% 20%,rgba(99,102,241,.28),transparent 60%),linear-gradient(160deg,#0b1022,#070912)}
 .half-inv .art{background:radial-gradient(90% 80% at 70% 25%,rgba(16,185,129,.24),transparent 60%),linear-gradient(200deg,#05130d,#040a08)}
@@ -333,6 +360,14 @@ const CSS = `
   .art,.dot-tex,.circuit{width:65vw}
   .bg-daily .art,.bg-daily .dot-tex{left:0;right:auto}
   .bg-inv .art,.bg-inv .circuit{left:auto;right:0}
+  /* canvas ต้องกว้าง "เต็มจอ" ไม่ใช่ 65vw ตาม .art ที่มันอยู่ข้างใน
+     เพราะตอนชี้เมาส์ รอยต่อวิ่งไปได้ถึง 65vw พอดี — ถ้า canvas กว้างแค่ 65vw มันจะหมดขอบตรงจุดนั้น
+     กลายเป็นรอยตัดแข็ง ๆ จาก "ภาพทึบ" เป็น "ไม่มีอะไร" ก่อนที่ mask จะทันไล่จางเสร็จ
+     (ตอนเป็น gradient จาง ๆ ปัญหานี้มองไม่เห็น พอเปลี่ยนเป็นภาพทึบเลยโผล่ชัด)
+     กว้างเต็มจอแล้วให้ mask ของ .bg-* เป็นตัวตัดสินการจางฝ่ายเดียว จึงไม่มีขอบอื่นมาแข่ง
+     ส่วนที่ล้นออกนอก .art ถูก .stage (overflow:hidden) ตัดให้พอดีจออยู่แล้ว */
+  .bg-daily .velaris{left:0;right:auto;width:100vw}
+  .bg-inv .velaris{left:auto;right:0;width:100vw}
   .bg-daily .dot-tex{
     -webkit-mask-image:radial-gradient(62% 70% at 23% 20%,#000,transparent 75%);
     mask-image:radial-gradient(62% 70% at 23% 20%,#000,transparent 75%)}
@@ -348,22 +383,28 @@ const CSS = `
      (วัดได้ 27/765 ต่อพิกเซลที่ x=719) — ต้องใช้ mask สองชั้นบวกกัน เพราะชั้นเดียววางตำแหน่งได้
      แค่ "จากตรงนี้ไปทางขวา" ไม่มีทางทำให้ทึบทางซ้ายของตำแหน่งนั้นได้
        ชั้น A = แผ่นทึบคลุมทุกอย่างทางซ้ายของแถบ   ชั้น B = แถบไล่จาง 130px */
+  /* ความกว้างของแถบไล่จางตรงรอยต่อ — กว้างขึ้นจาก 130px เดิมเป็น 320px ตั้งแต่ใส่ Velaris
+     ของเดิมสองฝั่งเป็น gradient สีใกล้กันมาก 130px ก็พอกลบรอยแล้ว แต่ตอนนี้สองฝั่งเป็นลาย noise
+     คนละชุดกันคนละทิศ (ตั้งใจให้ต่างกัน) การไล่จางสั้น ๆ จะอ่านเป็น "ขอบที่ลายเปลี่ยน" ทันที
+     ต้องใช้ระยะยาวพอให้ตาไม่จับว่ามีเส้น
+     --seam-half มีไว้ให้ mask-position จัดแถบนี้คร่อมรอยต่อพอดีกึ่งกลาง แก้ที่ --seam-fade ที่เดียวพอ */
+  .portal{--seam-fade:320px;--seam-half:160px}
   .bg-daily{
-    -webkit-mask-image:linear-gradient(#000,#000),linear-gradient(90deg,#000 0,transparent 130px);
-    mask-image:linear-gradient(#000,#000),linear-gradient(90deg,#000 0,transparent 130px);
-    -webkit-mask-size:100vw 100%,130px 100%;mask-size:100vw 100%,130px 100%;
+    -webkit-mask-image:linear-gradient(#000,#000),linear-gradient(90deg,#000 0,transparent var(--seam-fade));
+    mask-image:linear-gradient(#000,#000),linear-gradient(90deg,#000 0,transparent var(--seam-fade));
+    -webkit-mask-size:100vw 100%,var(--seam-fade) 100%;mask-size:100vw 100%,var(--seam-fade) 100%;
     -webkit-mask-repeat:no-repeat,no-repeat;mask-repeat:no-repeat,no-repeat;
-    -webkit-mask-position:calc(var(--split) - 65px - 100vw) 0,calc(var(--split) - 65px) 0;
-    mask-position:calc(var(--split) - 65px - 100vw) 0,calc(var(--split) - 65px) 0;
+    -webkit-mask-position:calc(var(--split) - var(--seam-half) - 100vw) 0,calc(var(--split) - var(--seam-half)) 0;
+    mask-position:calc(var(--split) - var(--seam-half) - 100vw) 0,calc(var(--split) - var(--seam-half)) 0;
     -webkit-mask-composite:source-over;mask-composite:add;
     transition:-webkit-mask-position var(--split-ease),mask-position var(--split-ease);
   }
   .bg-inv{
-    -webkit-mask-image:linear-gradient(90deg,transparent 0,#000 130px);
-    mask-image:linear-gradient(90deg,transparent 0,#000 130px);
+    -webkit-mask-image:linear-gradient(90deg,transparent 0,#000 var(--seam-fade));
+    mask-image:linear-gradient(90deg,transparent 0,#000 var(--seam-fade));
     -webkit-mask-size:100vw 100%;mask-size:100vw 100%;
     -webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;
-    -webkit-mask-position:calc(var(--split) - 65px) 0;mask-position:calc(var(--split) - 65px) 0;
+    -webkit-mask-position:calc(var(--split) - var(--seam-half)) 0;mask-position:calc(var(--split) - var(--seam-half)) 0;
     transition:-webkit-mask-position var(--split-ease),mask-position var(--split-ease);
   }
 
@@ -691,11 +732,15 @@ export default function Portal() {
           clip-path ต่อไปเพื่อคุมว่ากดตรงไหนได้ระบบไหน (มองไม่เห็นเพราะเนื้อหาไม่เคยเข้าใกล้รอยต่อ) */}
       <div className="stage" aria-hidden>
         <div className="bg bg-daily">
-          <div className="art" />
+          <div className="art">
+            <VelarisField className="velaris" palette={DAILY_PALETTE} motion={DAILY_MOTION} {...VELARIS} />
+          </div>
           <div className="dot-tex" />
         </div>
         <div className="bg bg-inv">
-          <div className="art" />
+          <div className="art">
+            <VelarisField className="velaris" palette={INVENTORY_PALETTE} motion={INVENTORY_MOTION} {...VELARIS} />
+          </div>
           <svg className="circuit" viewBox="0 0 720 900" fill="none" preserveAspectRatio="xMidYMid slice">
             <g stroke="#10b981" strokeWidth="1" opacity="0.55">
               <path d="M720 140 H520 V320 H340 V120 H120 V300" />
@@ -718,7 +763,9 @@ export default function Portal() {
 
       {/* ---------- ซีกซ้าย: ระบบตรวจ IT ประจำวัน (ลิงก์ทั้งซีก) ---------- */}
       <a className="half half-daily" href={DAILY.href} aria-label={DAILY.label}>
-        <div className="art" aria-hidden />
+        <div className="art" aria-hidden>
+          <VelarisField className="velaris" palette={DAILY_PALETTE} motion={DAILY_MOTION} {...VELARIS} />
+        </div>
         <div className="dot-tex" aria-hidden />
         <div className="vignette" aria-hidden />
         <div className="spot" aria-hidden />
@@ -730,7 +777,9 @@ export default function Portal() {
 
       {/* ---------- ซีกขวา: ระบบคลังทรัพย์สิน IT (ลิงก์ทั้งซีก) ---------- */}
       <Link className="half half-inv" href={INVENTORY.href} aria-label={INVENTORY.label}>
-        <div className="art" aria-hidden />
+        <div className="art" aria-hidden>
+          <VelarisField className="velaris" palette={INVENTORY_PALETTE} motion={INVENTORY_MOTION} {...VELARIS} />
+        </div>
         <svg className="circuit" viewBox="0 0 720 900" fill="none" preserveAspectRatio="xMidYMid slice" aria-hidden>
           <g stroke="#10b981" strokeWidth="1" opacity="0.55">
             <path d="M720 140 H520 V320 H340 V120 H120 V300" />
