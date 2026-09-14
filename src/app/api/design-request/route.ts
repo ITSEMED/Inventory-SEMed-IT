@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { updateTag } from "next/cache";
+import { revalidateTag } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { postDiscord } from "@/lib/notify";
 import { Prisma } from "@prisma/client";
@@ -134,7 +134,7 @@ export async function POST(request: NextRequest) {
     }
     // /design ครอบด้วย unstable_cache — route นี้เป็น public API ไม่ผ่าน server action จึงต้อง
     // updateTag เองตรงนี้ ไม่งั้นงานใหม่จะไม่โผล่บนกระดานจนกว่า TTL 20 วิ จะหมดอายุ
-    updateTag(PAGE_CACHE_TAGS.design);
+    revalidateTag(PAGE_CACHE_TAGS.design, { expire: 0 });
 
     // แจ้งเตือน Discord — ใช้สวิตช์ discordEnabled เดียวกับ report-issue (ตั้งไว้ที่หน้าเดียวกัน
     // /settings/ticket-system) จงใจไม่ใส่ trackToken เหตุผลเดียวกับ report-issue/route.ts

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { updateTag } from "next/cache";
+import { revalidateTag } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
 import { matchBlacklist, matchEdr } from "@/lib/agent-computers/matching";
@@ -553,7 +553,7 @@ export async function POST(request: NextRequest) {
     });
 
     const flaggedCount = blacklistMatches.size + (edrInstalled ? 0 : 1) + (stalePatch ? 1 : 0);
-    updateTag(PAGE_CACHE_TAGS.agentComputers);
+    revalidateTag(PAGE_CACHE_TAGS.agentComputers, { expire: 0 });
     return NextResponse.json({
       success: true,
       flaggedCount,
