@@ -147,7 +147,7 @@ export async function POST(request: NextRequest) {
 
     postDiscord({
       content: `🛒 **คำขอเบิกอุปกรณ์** ${requestNo}\n👤 ${body.reporterName!.trim()}\n${items.map((i) => `📦 ${i.itemDescription} × ${i.quantity}`).join("\n")}\n⚡ ${priority}${body.reason?.trim() ? `\n📝 ${body.reason.trim().slice(0, 300)}` : ""}`,
-    }).catch(() => {});
+    }, "procurement").catch(() => {});
 
     return NextResponse.json({ success: true, requestNo, trackToken });
   } catch (e) {

@@ -3767,6 +3767,49 @@ mount — pattern เดียวกับที่มีอยู่แล้�
 
 ---
 
+## Handoff 2569-09-14 (ต่อ 3) — แยกห้อง Discord แจ้งเตือน ticket ตามทีม (HIS/CRM/กราฟิก/เบิกของ/ยืม/ไอเดีย) **ยังไม่ commit**
+
+> ผู้ใช้ถามว่าทำ Discord แยกห้องตามทีมได้ไหม (คู่กับ LINE ที่ใช้แจ้งอนุมัติสิทธิ์ใช้งานระบบอยู่แล้ว) —
+> ตอบว่า Discord ฟรีสร้างกี่ห้อง/webhook ก็ได้ แล้วลงมือทำ ยังไม่ commit (`npx tsc --noEmit` สะอาด,
+> `npm test` 1128/1128 ผ่าน, eslint สะอาดทุกไฟล์ที่แตะ) **ยังไม่ได้ทดสอบเบราว์เซอร์จริง**
+
+**กลไก**: ไม่มี migration ใหม่ — เพิ่ม AppSetting key `notify_discord_channels` (JSON เข้ารหัสทั้งก้อน
+`Record<category, webhookUrl>`) คู่กับ `notify_discord_webhook` เดิม (ช่องทางกลาง) `category` ไม่มีค่า/
+ไม่ตั้ง = ยิงเข้าช่องทางกลางเหมือนเดิม — `resolveDiscordWebhook(cfg, category)` ใน `notify-config.ts`
+เป็นจุดตัดสินใจเดียว `postDiscord(payload, category?)` (`notify.ts`) รับ category เพิ่มเป็น optional
+arg ที่ 2 (ไม่ส่ง = พฤติกรรมเดิมทุกจุดที่ยังไม่แก้ เช่น digest รายวัน/backup notify)
+
+**Category ที่ใช้ตอนนี้**: `it_support`/`his`/`crm` มาจาก `RequestStream.code` จริง (ดึงสดจาก DB ที่
+`active=true` — ห้องใหม่ที่แอดมินเพิ่ม stream ทีหลังจะโผล่ในหน้าตั้งค่าเองอัตโนมัติ ไม่ต้องแก้โค้ด) +
+4 หมวดคงที่ในโค้ด (`FIXED_DISCORD_CATEGORIES` ใน `actions/notify.ts`): `design`(งานกราฟิก)/
+`procurement`(เบิกของ)/`loan`(ยืม-คืน)/`idea`(ไอเดียปรับปรุง)
+
+**จุดที่ผูก category เข้ากับ `postDiscord()` แล้ว**: `api/report-issue/route.ts` (`stream.code`),
+`api/design-request/route.ts` (`"design"`), `api/improvement-ideas/route.ts` (`"idea"`),
+`api/procurement-request/route.ts` (`"procurement"`), `api/loan-request/route.ts` (`"loan"`),
+`track-reporter-activity.ts` (ผู้แจ้งยืนยัน/ตอบกลับจากหน้า `/track/[token]` — เพิ่ม `streamCode` เข้า
+input + select `stream.code` เพิ่มใน 2 route ที่เรียก: `api/track/[token]/confirm|comment/route.ts`)
+
+**UI**: `/settings/notify-channels` การ์ด Discord เดิมมีบล็อกใหม่ต่อท้าย "แยกห้องตามทีม (ไม่บังคับ)" —
+list แถวต่อ category (ป้าย "ตั้งเฉพาะแล้ว"/"ใช้ช่องทางกลาง" + ช่องกรอก webhook + ปุ่มบันทึก/ทดสอบ)
+action ใหม่ 3 ตัวใน `actions/notify.ts`: `getDiscordChannelStatus()` (ไม่คืนค่า URL จริง แค่บอกว่าตั้ง
+เฉพาะไว้หรือยัง), `saveDiscordChannelWebhook(category, url|null)` (อ่าน-แก้-เขียนทับ JSON ทั้งก้อนเสมอ
+เพราะเข้ารหัสทั้งก้อน ไม่ใช่รายคีย์ — ส่ง `null`/ว่าง = ลบคีย์นั้นออก กลับไปใช้ช่องทางกลาง),
+`sendTestDiscordChannel(category, label)` (ยิง embed ทดสอบเข้าห้องนั้นจริง)
+
+**ตั้งใจไม่แตะ (นอกสโคปคำถามเดิม)**:
+- `discordEnabled` (สวิตช์ตั้งที่ `/settings/ticket-system`) ยังคุมแค่ report-issue/design-request/
+  improvement-ideas เหมือนเดิม — `loan-request`/`procurement-request` ยังไม่เช็คสวิตช์นี้เลย (ยิงเสมอ
+  ตามที่คอมเมนต์เดิมในโค้ดอธิบายไว้ว่าตั้งใจสำหรับ loan-request เพราะงานด่วน — ของ procurement-request
+  ดูเหมือนตกหล่นมากกว่าตั้งใจ แต่ไม่ได้แก้ในรอบนี้เพราะเป็นคนละเรื่องกับที่ถูกถาม)
+- LINE ยังเป็นช่องทางเดียว (ใช้เฉพาะอนุมัติสิทธิ์ใช้งานระบบ) — ยังไม่ได้ทำ LINE แยกห้องตามทีมตามที่
+  คุยไว้ตอนแรกว่าเป็นอีกทางเลือก (ผู้ใช้เลือกลอง Discord ก่อน)
+
+**ค้างอยู่**: ยังไม่ commit · **ยังไม่ได้ทดสอบเบราว์เซอร์จริงเลยสักจุด** (สร้างห้อง Discord จริง +
+webhook จริง แล้วลองตั้งค่า/ทดสอบส่ง/ยิงจริงจากฟอร์มสาธารณะแต่ละประเภท) ควรทำก่อนถือว่าจบงาน
+
+---
+
 ## Tech Stack
 
 | Layer | Tool | หมายเหตุ |

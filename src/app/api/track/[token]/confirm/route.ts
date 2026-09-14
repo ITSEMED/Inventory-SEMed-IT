@@ -25,7 +25,7 @@ export async function POST(_request: NextRequest, { params }: { params: Promise<
   try {
     const existing = await prisma.repairRequest.findUnique({
       where: { trackToken: normalized },
-      select: { id: true, requestNo: true, status: true, deletedAt: true, reporterConfirmedAt: true, assignedToEmail: true },
+      select: { id: true, requestNo: true, status: true, deletedAt: true, reporterConfirmedAt: true, assignedToEmail: true, stream: { select: { code: true } } },
     });
     if (!existing || existing.deletedAt) {
       return NextResponse.json({ success: false, error: "ไม่พบคำร้องนี้" }, { status: 404 });
@@ -49,6 +49,7 @@ export async function POST(_request: NextRequest, { params }: { params: Promise<
       requestNo: existing.requestNo,
       kind: "confirm",
       assignedToEmail: existing.assignedToEmail,
+      streamCode: existing.stream.code,
     });
 
     return NextResponse.json({ success: true });

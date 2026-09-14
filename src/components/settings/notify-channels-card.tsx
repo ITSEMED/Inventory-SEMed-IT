@@ -7,8 +7,8 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Field } from "@/components/ui/field";
-import { saveNotifyConfig, sendTestDigest, sendTestTelegram } from "@/lib/actions/notify";
-import type { NotifyLogRow } from "@/lib/actions/notify";
+import { saveNotifyConfig, sendTestDigest, sendTestTelegram, saveDiscordChannelWebhook, sendTestDiscordChannel } from "@/lib/actions/notify";
+import type { NotifyLogRow, DiscordChannelRow } from "@/lib/actions/notify";
 import { cn, formatDateTime } from "@/lib/utils";
 
 type Status = {
@@ -20,7 +20,7 @@ type Status = {
 /** placeholder ที่ไม่ใช่ค่าจริง — แสดงว่า "ตั้งไว้แล้ว" โดยไม่ส่ง secret กลับมาที่ฝั่ง client เลย */
 const SET_PLACEHOLDER = "••••••••••••••••";
 
-export function NotifyChannelsCard({ status, log }: { status: Status; log: NotifyLogRow[] }) {
+export function NotifyChannelsCard({ status, log, discordChannels }: { status: Status; log: NotifyLogRow[]; discordChannels: DiscordChannelRow[] }) {
   const [pending, start] = useTransition();
   const [discordWebhook, setDiscordWebhook] = useState("");
   const [telegramToken, setTelegramToken] = useState("");
@@ -117,6 +117,20 @@ export function NotifyChannelsCard({ status, log }: { status: Status; log: Notif
         <div className="mt-2 flex justify-end">
           <Button size="sm" className="text-xs" disabled={pending || !discordWebhook.trim()} onClick={saveDiscord}>บันทึก Webhook</Button>
         </div>
+
+        {/* ห้องแยกตามทีม — ไม่ตั้ง = ยิงเข้าช่องทางกลางด้านบนเหมือนเดิม */}
+        {discordChannels.length > 0 && (
+          <div className="mt-4 border-t border-border pt-3">
+            <p className="mb-2 text-2xs font-semibold uppercase tracking-wide text-muted-foreground">
+              แยกห้องตามทีม (ไม่บังคับ) — ไม่ตั้งค่าช่องไหน ช่องนั้นใช้ Webhook ด้านบนร่วมกันเหมือนเดิม
+            </p>
+            <div className="space-y-2">
+              {discordChannels.map((c) => (
+                <DiscordChannelItem key={c.category} row={c} disabled={pending} />
+              ))}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Telegram */}
@@ -214,5 +228,60 @@ export function NotifyChannelsCard({ status, log }: { status: Status; log: Notif
         )}
       </div>
     </Card>
+  );
+}
+
+/** แถวตั้งค่า webhook เฉพาะประเภทงานหนึ่ง (ทีม HIS/CRM/กราฟิก/เบิกของ/ยืม-คืน/ไอเดีย ฯลฯ) */
+function DiscordChannelItem({ row, disabled }: { row: DiscordChannelRow; disabled: boolean }) {
+  const [pending, start] = useTransition();
+  const [value, setValue] = useState("");
+  const [testing, setTesting] = useState(false);
+  const [configured, setConfigured] = useState(row.configured);
+
+  function save() {
+    start(async () => {
+      const trimmed = value.trim();
+      const r = await saveDiscordChannelWebhook(row.category, trimmed || null);
+      if (r.ok) {
+        toast.success(trimmed ? `ตั้งห้อง "${row.label}" แล้ว` : `ยกเลิกห้องเฉพาะของ "${row.label}" แล้ว — กลับไปใช้ช่องทางกลาง`);
+        setConfigured(!!trimmed);
+        setValue("");
+      } else toast.error(r.error ?? "บันทึกไม่สำเร็จ");
+    });
+  }
+  function test() {
+    setTesting(true);
+    start(async () => {
+      const r = await sendTestDiscordChannel(row.category, row.label);
+      if (r.ok) toast.success(`ส่งข้อความทดสอบเข้าห้อง "${row.label}" แล้ว — เช็คห้องแชท`);
+      else toast.error(r.error ?? "ส่งไม่สำเร็จ");
+      setTesting(false);
+    });
+  }
+
+  return (
+    <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border/70 bg-foreground/[0.02] p-2">
+      <div className="flex min-w-[140px] flex-1 items-center gap-1.5 text-xs font-medium text-foreground">
+        {row.label}
+        {configured ? (
+          <span className="rounded-full bg-primary/15 px-1.5 py-0.5 text-2xs font-medium text-primary">ตั้งเฉพาะแล้ว</span>
+        ) : (
+          <span className="rounded-full bg-muted px-1.5 py-0.5 text-2xs text-muted-foreground">ใช้ช่องทางกลาง</span>
+        )}
+      </div>
+      <Input
+        type="password"
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+        placeholder={configured ? SET_PLACEHOLDER : "https://discord.com/api/webhooks/... (เว้นว่าง = ใช้ช่องทางกลาง)"}
+        className="h-8 min-w-[200px] flex-[2] text-xs"
+      />
+      <Button variant="outline" size="sm" className="h-8 gap-1 text-xs" disabled={disabled || pending} onClick={save}>
+        บันทึก
+      </Button>
+      <Button variant="ghost" size="sm" className="h-8 gap-1 text-xs" disabled={disabled || pending} onClick={test}>
+        {testing ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : <Send className="h-3.5 w-3.5" aria-hidden="true" />} ทดสอบ
+      </Button>
+    </div>
   );
 }

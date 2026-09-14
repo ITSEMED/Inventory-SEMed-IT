@@ -19,6 +19,8 @@ export async function notifyReporterActivity(input: {
   assignedToEmail: string | null;
   /** ข้อความที่ผู้แจ้งพิมพ์ (เฉพาะ kind="reply") */
   body?: string;
+  /** stream.code ของคำร้อง (it_support/his/crm/...) — ใช้เลือกห้อง Discord ต่อทีมถ้าตั้งไว้ */
+  streamCode?: string;
 }): Promise<void> {
   try {
     const cfg = await getTicketConfig();
@@ -27,7 +29,7 @@ export async function notifyReporterActivity(input: {
     const content = input.kind === "confirm"
       ? `✅ **ผู้แจ้งยืนยันว่าใช้งานได้แล้ว** ${input.requestNo}\nรอเจ้าหน้าที่กดปิดงาน${who}`
       : `💬 **ผู้แจ้งตอบกลับ** ${input.requestNo}\n📝 ${(input.body ?? "").slice(0, 300)}${who}`;
-    await postDiscord({ content });
+    await postDiscord({ content }, input.streamCode);
   } catch {
     // แจ้งเตือนพังต้องไม่ทำให้การกดยืนยัน/ตอบกลับของผู้แจ้งล้มเหลวตาม
   }

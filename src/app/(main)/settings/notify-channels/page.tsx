@@ -3,7 +3,7 @@ export const dynamic = "force-dynamic";
 import { PageShell } from "@/components/layout/page-shell";
 import { BackButton } from "@/components/assets/back-button";
 import { requireAdmin } from "@/lib/actions/_session";
-import { getNotifyStatus, getRecentNotifyLog } from "@/lib/actions/notify";
+import { getNotifyStatus, getRecentNotifyLog, getDiscordChannelStatus } from "@/lib/actions/notify";
 import { NotifyChannelsCard } from "@/components/settings/notify-channels-card";
 
 // แยกออกมาจาก /settings/backup (2569-08-28) — เดิมฝังการ์ด Discord/Telegram/LINE ไว้ในหน้า backup
@@ -11,15 +11,16 @@ import { NotifyChannelsCard } from "@/components/settings/notify-channels-card";
 // ใช้ส่งสรุปแจ้งเตือนประจำวัน) คนละ workflow กับ backup โดยสิ้นเชิง — ดูรีวิว UX ที่ทำให้แยกหน้านี้
 export default async function NotifyChannelsPage() {
   await requireAdmin();
-  const [notifyStatus, notifyLog] = await Promise.all([
+  const [notifyStatus, notifyLog, discordChannels] = await Promise.all([
     getNotifyStatus(),
     getRecentNotifyLog(),
+    getDiscordChannelStatus(),
   ]);
 
   return (
     <PageShell title="การแจ้งเตือนและเชื่อมต่อ" subtitle="Discord / Telegram / LINE — ช่องทางส่งแจ้งเตือนและอนุมัติสิทธิ์ใช้งานระบบ">
       <BackButton fallback="/settings?tab=system" label="กลับหน้าตั้งค่า" />
-      <NotifyChannelsCard status={notifyStatus} log={notifyLog} />
+      <NotifyChannelsCard status={notifyStatus} log={notifyLog} discordChannels={discordChannels} />
     </PageShell>
   );
 }

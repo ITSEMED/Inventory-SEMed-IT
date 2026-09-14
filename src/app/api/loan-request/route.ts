@@ -179,7 +179,7 @@ export async function POST(request: NextRequest) {
     // เดิมไม่มีการแจ้งเตือน IT เลย คำขอนอนเงียบจนกว่าจะมีคนบังเอิญเปิดหน้า /loans เอง
     postDiscord({
       content: `📋 **คำขอยืมอุปกรณ์ใหม่** ${created.map((c) => c.loanNo).join(", ")}\n👤 ${body.borrowerName!.trim()}${body.borrowerPhone ? ` · ☎️ ${body.borrowerPhone}` : ""}\n📦 ${created.map((c) => c.assetLabel).join(", ")}\n📝 ${body.purpose!.trim().slice(0, 300)}`,
-    }).catch(() => {});
+    }, "loan").catch(() => {});
 
     return NextResponse.json({ success: true, created, skipped, requestGroupToken });
   } catch (e) {

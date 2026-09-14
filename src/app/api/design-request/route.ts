@@ -142,7 +142,7 @@ export async function POST(request: NextRequest) {
     if (cfg.discordEnabled) {
       postDiscord({
         content: `🎨 **งานสั่งทำกราฟิกใหม่** ${requestNo}\n👤 ${body.requesterName}${body.requesterPhone ? ` · ☎️ ${body.requesterPhone}` : ""}\n🏷️ ${body.workType} · 📌 ${body.title}\n📅 ต้องการภายใน ${body.requestedDueDate ?? "-"}`,
-      }).catch(() => {});
+      }, "design").catch(() => {});
     }
 
     return NextResponse.json({ success: true, requestNo, trackToken });

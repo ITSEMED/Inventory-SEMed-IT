@@ -204,7 +204,7 @@ export async function POST(request: NextRequest) {
       const streamTag = stream.code === "it_support" ? "" : ` [${stream.name}]`;
       postDiscord({
         content: `🎫 **คำร้องแจ้งปัญหาใหม่${streamTag}** ${requestNo}\n👤 ${fullName || "-"}${body.reporterPhone ? ` · ☎️ ${body.reporterPhone}` : ""}\n🏷️ ${(body.problemTypes ?? []).join(", ") || "-"} · ⚡ ${body.priority ?? "-"}\n📝 ${(body.description ?? "").slice(0, 300)}`,
-      }).catch(() => {});
+      }, stream.code).catch(() => {});
     }
 
     return NextResponse.json({ success: true, requestNo, trackToken });

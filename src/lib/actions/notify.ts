@@ -8,6 +8,14 @@ import { postDiscord, postTelegram, formatAlertsDigest } from "@/lib/notify";
 import { getNotifyConfig } from "@/lib/notify-config";
 import { encrypt } from "@/lib/crypto";
 
+/** หมวดที่ไม่ผูกกับ RequestStream (ไม่มี stream.code ให้ query) — ชื่อ+ป้ายกำหนดตายตัวในโค้ด */
+const FIXED_DISCORD_CATEGORIES = [
+  { category: "design", label: "งานสั่งทำกราฟิก" },
+  { category: "procurement", label: "เบิกของ / จัดซื้อ" },
+  { category: "loan", label: "ยืม-คืนอุปกรณ์" },
+  { category: "idea", label: "ไอเดียปรับปรุงพัฒนาระบบ" },
+] as const;
+
 /** ทดสอบส่งสรุป alert เข้า Discord ทันที (admin เท่านั้น) */
 export async function sendTestDigest(): Promise<{ ok: boolean; error?: string; sent?: boolean }> {
   try {
@@ -90,6 +98,56 @@ export async function saveNotifyConfig(input: {
     );
     revalidatePath("/settings/notify-channels");
     return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+export type DiscordChannelRow = { category: string; label: string; configured: boolean };
+
+/**
+ * ห้อง Discord แยกต่อทีมที่มีให้ตั้งค่าตอนนี้ — สร้างจาก RequestStream ที่ยังเปิดใช้งาน (IT/HIS/CRM/...
+ * ตามที่แอดมินตั้งไว้ที่ /settings/request-streams) ต่อท้ายด้วยหมวดคงที่ 4 อัน (ยืม/เบิก/กราฟิก/ไอเดีย)
+ * ไม่คืนค่า URL จริง — บอกแค่ว่าตั้งเฉพาะทีมนั้นไว้หรือยัง (ไม่ตั้ง = สืบทอดช่องทางกลาง)
+ */
+export async function getDiscordChannelStatus(): Promise<DiscordChannelRow[]> {
+  await requireAdmin();
+  const [cfg, streams] = await Promise.all([
+    getNotifyConfig(),
+    prisma.requestStream.findMany({ where: { active: true, deletedAt: null }, orderBy: { sortOrder: "asc" }, select: { code: true, name: true } }),
+  ]);
+  const streamRows = streams.map((s) => ({ category: s.code, label: s.name, configured: !!cfg.discordChannels[s.code] }));
+  const fixedRows = FIXED_DISCORD_CATEGORIES.map((c) => ({ category: c.category, label: c.label, configured: !!cfg.discordChannels[c.category] }));
+  return [...streamRows, ...fixedRows];
+}
+
+/** ตั้ง/ลบ webhook เฉพาะประเภทงานหนึ่ง — เก็บรวมเป็น JSON เดียวใน AppSetting (อ่าน-แก้-เขียนทับทั้งก้อนเสมอ
+ *  เพราะเข้ารหัสทั้งก้อน ไม่ใช่รายคีย์) ส่ง webhookUrl=null หรือสตริงว่างเพื่อลบ (กลับไปใช้ช่องทางกลาง) */
+export async function saveDiscordChannelWebhook(category: string, webhookUrl: string | null): Promise<{ ok: boolean; error?: string }> {
+  try {
+    await requireAdmin();
+    if (!category.trim()) return { ok: false, error: "ไม่ระบุประเภทงาน" };
+    const cfg = await getNotifyConfig();
+    const next = { ...cfg.discordChannels };
+    const trimmed = webhookUrl?.trim();
+    if (trimmed) next[category] = trimmed; else delete next[category];
+    const value = Object.keys(next).length > 0 ? encrypt(JSON.stringify(next)) : null;
+    await prisma.appSetting.upsert({ where: { key: "notify_discord_channels" }, update: { value }, create: { key: "notify_discord_channels", value } });
+    revalidatePath("/settings/notify-channels");
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+/** ทดสอบส่งข้อความเข้าห้อง Discord ของประเภทงานหนึ่ง (ยิงเข้าช่องทางกลางถ้าประเภทนั้นยังไม่ได้ตั้งเฉพาะ) */
+export async function sendTestDiscordChannel(category: string, label: string): Promise<{ ok: boolean; error?: string; sent?: boolean }> {
+  try {
+    await requireAdmin();
+    const r = await postDiscord({
+      embeds: [{ title: `🔔 ทดสอบห้อง: ${label}`, description: "ทดสอบการเชื่อมต่อ Discord สำหรับหมวดนี้สำเร็จ", color: 0x22c55e }],
+    }, category);
+    return r.ok ? { ok: true, sent: true } : { ok: false, error: r.error };
   } catch (e) {
     return { ok: false, error: (e as Error).message };
   }

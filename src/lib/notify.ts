@@ -1,7 +1,7 @@
 import "server-only";
 import type { Alerts, AlertItem } from "@/lib/alerts";
 import { prisma } from "@/lib/prisma";
-import { getNotifyConfig } from "@/lib/notify-config";
+import { getNotifyConfig, resolveDiscordWebhook } from "@/lib/notify-config";
 import { throttleSlowAlert } from "@/lib/utils/alert-throttle";
 import { categoriesFor } from "@/lib/alerts/registry";
 
@@ -12,12 +12,18 @@ async function logNotify(channel: "discord" | "telegram" | "line", success: bool
   } catch {}
 }
 
-/** ส่งข้อความเข้า Discord ผ่าน webhook (payload = content หรือ embeds) — อ่าน webhook จากหน้าตั้งค่าก่อน ไม่มีค่อย fallback env */
-export async function postDiscord(payload: { content?: string; embeds?: unknown[] }): Promise<{ ok: boolean; error?: string }> {
+/**
+ * ส่งข้อความเข้า Discord ผ่าน webhook (payload = content หรือ embeds)
+ * @param category ประเภทงาน (เช่น "it_support"/"his"/"crm"/"design"/"idea"/"loan"/"procurement") —
+ *   มีค่าตั้งเฉพาะที่หน้า /settings/notify-channels ยิงเข้าห้องนั้นแทนช่องทางกลาง ไม่ส่ง/ไม่มีค่าตั้ง =
+ *   ใช้ช่องทางกลางเหมือนเดิม (ดู resolveDiscordWebhook ใน notify-config.ts)
+ */
+export async function postDiscord(payload: { content?: string; embeds?: unknown[] }, category?: string): Promise<{ ok: boolean; error?: string }> {
   const cfg = await getNotifyConfig();
-  const url = cfg.discordWebhookUrl;
+  const url = resolveDiscordWebhook(cfg, category);
+  const logPrefix = category ? `[${category}] ` : "";
   if (!url) {
-    await logNotify("discord", false, "ยังไม่ได้ตั้งค่า Discord webhook");
+    await logNotify("discord", false, `${logPrefix}ยังไม่ได้ตั้งค่า Discord webhook`);
     return { ok: false, error: "ยังไม่ได้ตั้งค่า Discord webhook (ตั้งได้ที่หน้าตั้งค่า หรือ env DISCORD_WEBHOOK_URL)" };
   }
   try {
@@ -30,14 +36,14 @@ export async function postDiscord(payload: { content?: string; embeds?: unknown[
     if (!r.ok && r.status !== 204) {
       const t = await r.text().catch(() => "");
       const error = `Discord HTTP ${r.status} ${t.slice(0, 200)}`;
-      await logNotify("discord", false, error);
+      await logNotify("discord", false, `${logPrefix}${error}`);
       return { ok: false, error };
     }
-    await logNotify("discord", true, payload.content ?? "ส่งข้อความ (embed) สำเร็จ");
+    await logNotify("discord", true, `${logPrefix}${payload.content ?? "ส่งข้อความ (embed) สำเร็จ"}`);
     return { ok: true };
   } catch (e) {
     const error = (e as Error).message;
-    await logNotify("discord", false, error);
+    await logNotify("discord", false, `${logPrefix}${error}`);
     return { ok: false, error };
   }
 }
