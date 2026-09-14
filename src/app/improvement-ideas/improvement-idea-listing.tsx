@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ThumbsUp, Search } from "lucide-react";
 import { Combobox } from "@/components/ui/combobox";
@@ -11,11 +11,18 @@ import { cn } from "@/lib/utils";
 import type { EmployeeOption } from "@/lib/public-form-options";
 
 /**
- * ขั้น 0 ของ wizard (Variant C) — "เจอปัญหานี้อยู่แล้วหรือยัง?" โชว์ Top 5 ที่เจอปัญหาเดียวกันมากสุด
+ * ขั้น 0 ของ wizard (Variant C) — "เจอปัญหานี้อยู่แล้วหรือยัง?" โชว์ไอเดีย**ทั้งหมด**เรียงตามจำนวนคนที่เจอปัญหาเดียวกันมากสุดก่อน
  * เป็นค่าเริ่มต้นเสมอ (ผู้ใช้ยืนยันรอบ 2569-09-14 ว่าอยากให้เห็นเลย ไม่ใช่ว่างจนกว่าจะพิมพ์ค้นแบบ
- * ต้นแบบดิบ) ค้นหาไอเดียอื่นนอกเหนือ Top 5 ได้ด้วย แล้วจบด้วยปุ่ม "ไม่เจอที่ตรงใจ เล่าไอเดียใหม่" ที่
+ * ต้นแบบดิบ) ค้นหากรองในลิสต์เดียวกันได้ด้วย แล้วจบด้วยปุ่ม "ไม่เจอที่ตรงใจ เล่าไอเดียใหม่" ที่
  * ให้ parent (ImprovementIdeasClient) เปลี่ยนไปขั้น 1 ของ wizard (ไม่ใช่เลื่อนจอลงไปหาฟอร์มที่โผล่มา
  * ด้านล่างแบบที่เคยทำผิดไปก่อนหน้านี้) — ดูต้นแบบเต็มที่ T-G เปรียบเทียบไว้: artifact 3919374a-...
+ *
+ * เดิมตัดแสดงแค่ Top 5 แล้วให้ค้นหาเอาเองถ้าอยากเห็นไอเดียอื่น — ผู้ใช้ทักว่าดูเหมือน "มีแค่นี้" เพราะไม่มีสัญญาณบอกว่ายังมีอีก
+ * (2569-09-14 ต่อ 4) เปลี่ยนเป็น**ใส่กล่องเลื่อนได้ (scroll box) สูงคงที่แทน** (`LIST_MAX_HEIGHT_PX` ครอบ `<ul>`) โชว์ไอเดีย
+ * ทั้งหมดโดยไม่ตัด แต่ความสูงหน้าเว็บไม่ขยายตามจำนวน — ปุ่ม "เล่าไอเดียใหม่" ท้ายหน้าอยู่ตำแหน่งคงที่เสมอไม่ว่าคลังจะมีกี่ไอเดีย
+ * ความสูงกล่องตั้งใจเผื่อให้การ์ดถัดไปโผล่มา "บางส่วน" (ไม่ใช่พอดีตัดเป๊ะ) คู่กับเงาไล่สี (fade) ที่ขอบล่าง — สัญญาณภาพว่า
+ * "ยังเลื่อนได้อีก" โดยไม่ต้องเขียนคำอธิบาย เงาโผล่เฉพาะตอน scroll ได้จริง (เช็คด้วย scrollHeight/clientHeight ผ่าน ref ไม่
+ * hardcode true เสมอ — คลังที่มีไอเดียน้อยกว่ากล่องพอดีก็ไม่ขึ้นเงาหลอกว่ายังมีอีก)
  *
  * ตัวตนผู้สนับสนุน (T-D) — บังคับเลือกจากทะเบียนพนักงาน แต่ **เลื่อนไปถามตอนกดไลค์ครั้งแรกเท่านั้น**
  * (เดิมมีกล่อง "คุณคือใคร" ลอยอยู่ก่อนเสมอ ทั้งที่ยังไม่ได้ทำอะไร) `identity`/`onIdentityChange` ยกขึ้น
@@ -50,7 +57,8 @@ const STATUS_META: Record<PublicIdeaRow["status"], { label: string; className: s
 
 const SYSTEM_LABEL: Record<PublicIdeaRow["systemTag"], string> = { his: "HIS", crm: "CRM", other: "อื่น ๆ" };
 
-const TOP_N = 5;
+// ความสูงกล่องเลื่อน — เผื่อให้การ์ดถัดไปโผล่มา "บางส่วน" เป็นสัญญาณว่าเลื่อนได้อีก (ไม่ใช่พอดีตัดเป๊ะ)
+const LIST_MAX_HEIGHT_PX = 400;
 
 export function ImprovementIdeaListing({
   ideas, employees, identity, onIdentityChange, onRequestOpenForm,
@@ -72,15 +80,38 @@ export function ImprovementIdeaListing({
   const [detailId, setDetailId] = useState<number | null>(null);
   const detailIdea = ideas.find((i) => i.id === detailId) ?? null;
 
+  // กล่องเลื่อนของลิสต์ — เงาไล่สีที่ขอบล่างโผล่เฉพาะตอนเลื่อนได้จริง เช็คซ้ำทุกครั้งที่รายการที่โชว์เปลี่ยน
+  // (ค้นหา/โหวตทำให้จำนวนแถวเปลี่ยน) และทุกครั้งที่กล่องถูกปรับขนาด (พลิกจอ/ปรับความกว้างเบราว์เซอร์)
+  const listScrollRef = useRef<HTMLDivElement>(null);
+  const [canScrollMore, setCanScrollMore] = useState(false);
+
   const byCount = useMemo(() => {
     const withCount = ideas.map((i) => ({ ...i, count: counts[i.id] ?? i.supporterCount }));
     return [...withCount].sort((a, b) => b.count - a.count);
   }, [ideas, counts]);
 
   const q = search.trim().toLowerCase();
+  // แสดงทั้งหมดเสมอ (ไม่ตัด Top N อีกต่อไป) — ความสูงหน้าเว็บไม่ขยายตามจำนวนเพราะครอบด้วยกล่องเลื่อนสูงคงที่แทน
   const visible = q
     ? byCount.filter((i) => i.title.toLowerCase().includes(q) || i.description.toLowerCase().includes(q))
-    : byCount.slice(0, TOP_N);
+    : byCount;
+
+  useEffect(() => {
+    const el = listScrollRef.current;
+    if (!el) return;
+    function check() {
+      if (!el) return;
+      setCanScrollMore(el.scrollHeight - el.scrollTop - el.clientHeight > 4);
+    }
+    check();
+    el.addEventListener("scroll", check, { passive: true });
+    const ro = new ResizeObserver(check);
+    ro.observe(el);
+    return () => {
+      el.removeEventListener("scroll", check);
+      ro.disconnect();
+    };
+  }, [visible.length]);
 
   async function doSupport(ideaId: number, emp: EmployeeOption) {
     if (supportedIds.has(ideaId) || pending === ideaId) return;
@@ -188,59 +219,84 @@ export function ImprovementIdeaListing({
           {q ? "ไม่เจอไอเดียที่ตรงกับที่ค้น" : "ยังไม่มีไอเดียในคลัง"} — เป็นคนแรกที่เสนอได้เลย
         </p>
       ) : (
-        <ul className="flex flex-col gap-2.5">
-          {visible.map((idea) => {
-            const count = counts[idea.id] ?? idea.supporterCount;
-            const supported = supportedIds.has(idea.id);
-            const status = STATUS_META[idea.status];
-            const pickingForThis = pendingLikeId === idea.id;
-            return (
-              <li key={idea.id} className="rounded-xl border border-border-strong/40 bg-background/50 p-3.5">
-                <div className="flex items-start justify-between gap-3">
-                  {/* ปุ่มเต็มความกว้าง (ไม่ใช่แค่ข้อความ) — เปิดป็อปอัพดูรายละเอียดเต็ม กันข้อความยาว
-                      โดน line-clamp ตัดจนอ่านไม่ครบ (ผู้ใช้เจอจริงบนมือถือ 2569-09-14) */}
-                  <button
-                    type="button"
-                    onClick={() => setDetailId(idea.id)}
-                    className="min-w-0 flex-1 rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-                  >
-                    <p className="break-words text-sm font-semibold text-foreground">{idea.title}</p>
-                  </button>
-                  <button
-                    type="button"
-                    aria-pressed={supported}
-                    disabled={supported || pending === idea.id}
-                    onClick={() => onSupportClick(idea.id)}
-                    aria-label={`สนับสนุนไอเดีย "${idea.title}"`}
-                    className={cn(
-                      "flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold whitespace-nowrap transition-colors",
-                      supported
-                        ? "border-[hsl(var(--svc))] bg-[hsl(var(--svc))] text-[hsl(var(--svc-ink))]"
-                        : "border-[hsl(var(--svc)/0.45)] bg-[hsl(var(--svc)/0.1)] text-[hsl(var(--svc))] hover:bg-[hsl(var(--svc)/0.18)]",
-                      pending === idea.id && "opacity-60",
-                    )}
-                  >
-                    <ThumbsUp className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span className="tabular-nums">{count}</span>
-                  </button>
-                </div>
-                <button type="button" onClick={() => setDetailId(idea.id)} className="mt-1.5 block w-full text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
-                  <p className="line-clamp-2 break-words text-xs text-muted-foreground">{idea.description}</p>
-                  <span className="mt-0.5 inline-block text-[11px] font-semibold text-[hsl(var(--svc))] underline-offset-2 hover:underline">
-                    ดูเพิ่มเติม
-                  </span>
-                </button>
-                <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
-                  {idea.department && <span>🏷 {idea.department}</span>}
-                  <span>· {SYSTEM_LABEL[idea.systemTag]}</span>
-                  <span className={cn("rounded-full border px-2 py-0.5 font-semibold", status.className)}>{status.label}</span>
-                </div>
+        <div className="relative">
+          {/* กล่องเลื่อน — ความสูงคงที่ไม่ว่าคลังจะมีกี่ไอเดีย (ดูคอมเมนต์หัวไฟล์) tabIndex ให้คีย์บอร์ด
+              เลื่อนได้ + role="region" ประกาศว่าเป็นพื้นที่เลื่อนแยกจากหน้า */}
+          <div
+            ref={listScrollRef}
+            role="region"
+            aria-label="รายการไอเดียที่มีอยู่แล้ว เลื่อนดูเพิ่มเติมได้"
+            tabIndex={0}
+            style={{ maxHeight: LIST_MAX_HEIGHT_PX }}
+            className="overflow-y-auto overscroll-contain rounded-xl pr-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+          >
+            <ul className="flex flex-col gap-2.5">
+              {visible.map((idea) => {
+                const count = counts[idea.id] ?? idea.supporterCount;
+                const supported = supportedIds.has(idea.id);
+                const status = STATUS_META[idea.status];
+                const pickingForThis = pendingLikeId === idea.id;
+                return (
+                  <li key={idea.id} className="rounded-xl border border-border-strong/40 bg-background/50 p-3.5">
+                    {/* หัวข้อเต็มความกว้างคนเดียว (ไม่แชร์แถวกับปุ่มโหวตอีกต่อไป — ผู้ใช้ส่งภาพจริงมา
+                        2569-09-14 (ต่อ 4): หัวข้อยาวถูกบีบจนขึ้นหลายบรรทัดเพราะปุ่มโหวตแย่งพื้นที่แนวนอน
+                        กดได้ทั้งปุ่ม เปิดป็อปอัพดูรายละเอียดเต็ม กันข้อความยาวโดน line-clamp ตัดจนอ่านไม่ครบ) */}
+                    <button
+                      type="button"
+                      onClick={() => setDetailId(idea.id)}
+                      className="block w-full rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                    >
+                      <p className="break-words text-sm font-semibold text-foreground">{idea.title}</p>
+                    </button>
+                    <button type="button" onClick={() => setDetailId(idea.id)} className="mt-1.5 block w-full text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
+                      <p className="line-clamp-2 break-words text-xs text-muted-foreground">{idea.description}</p>
+                      <span className="mt-0.5 inline-block text-[11px] font-semibold text-[hsl(var(--svc))] underline-offset-2 hover:underline">
+                        ดูเพิ่มเติม
+                      </span>
+                    </button>
+                    {/* ปุ่มโหวตย้ายมารวมกับแถวป้ายท้ายการ์ดแล้ว (เดิมอยู่มุมขวาบนคู่กับหัวข้อ) — การ์ดไม่สูงขึ้น
+                        เลยไม่ว่าจะมีกี่ไอเดียในคลัง พื้นที่กด 40×72px ยังผ่านเกณฑ์ขั้นต่ำ 44px ของปุ่มกดด้วยนิ้ว
+                        (WCAG 2.5.5 นับพื้นที่รวม ไม่ใช่แค่ความสูง) — ยืนยันแบบนี้กับผู้ใช้แล้วผ่าน mockup */}
+                    <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
+                        {idea.department && <span>🏷 {idea.department}</span>}
+                        <span>· {SYSTEM_LABEL[idea.systemTag]}</span>
+                        <span className={cn("rounded-full border px-2 py-0.5 font-semibold", status.className)}>{status.label}</span>
+                      </div>
+                      <button
+                        type="button"
+                        aria-pressed={supported}
+                        disabled={supported || pending === idea.id}
+                        onClick={() => onSupportClick(idea.id)}
+                        aria-label={`สนับสนุนไอเดีย "${idea.title}"`}
+                        className={cn(
+                          "flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold whitespace-nowrap transition-colors",
+                          supported
+                            ? "border-[hsl(var(--svc))] bg-[hsl(var(--svc))] text-[hsl(var(--svc-ink))]"
+                            : "border-[hsl(var(--svc)/0.45)] bg-[hsl(var(--svc)/0.1)] text-[hsl(var(--svc))] hover:bg-[hsl(var(--svc)/0.18)]",
+                          pending === idea.id && "opacity-60",
+                        )}
+                      >
+                        <ThumbsUp className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span className="tabular-nums">{count}</span>
+                      </button>
+                    </div>
 
-                {pickingForThis && renderNamePicker(() => setPendingLikeId(null))}
-              </li>
-            );
-          })}
-        </ul>
+                    {pickingForThis && renderNamePicker(() => setPendingLikeId(null))}
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+          {/* เงาไล่สีที่ขอบล่าง — สัญญาณภาพว่ากล่องยังเลื่อนได้อีก โผล่เฉพาะตอน canScrollMore จริง
+              (pointer-events-none กันบังการกดการ์ดที่โผล่บางส่วนอยู่ข้างใต้) */}
+          {canScrollMore && (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 bottom-0 h-10 rounded-b-xl bg-gradient-to-t from-background to-transparent"
+            />
+          )}
+        </div>
       )}
 
       <div className="mt-4 text-center">
