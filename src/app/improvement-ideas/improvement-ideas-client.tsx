@@ -1,56 +1,160 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 import type { EmployeeOption } from "@/lib/public-form-options";
 import { loadSavedIdeaIdentity, saveIdeaIdentity } from "./idea-identity-storage";
 import { ImprovementIdeaListing, type PublicIdeaRow } from "./improvement-idea-listing";
-import { ImprovementIdeaForm } from "./improvement-idea-form";
+import { ImprovementIdeaForm, type IdeaFormErrors } from "./improvement-idea-form";
 
 /**
- * ตัวตนผู้ใช้หน้านี้ ("คุณคือใคร"/"ชื่อผู้เสนอ") ยกขึ้นมาไว้ที่นี่ที่เดียว แชร์ให้ทั้ง
- * ImprovementIdeaListing (สนับสนุนไอเดียเดิม) และ ImprovementIdeaForm (เสนอไอเดียใหม่) — เลือกชื่อจาก
- * จุดไหนก็ได้ อีกจุดจะเห็นค่าเดียวกันทันทีโดยไม่ต้องรีเฟรชหน้า (เดิมแยกกันคนละ useState สนิท ผู้ใช้ต้อง
- * พิมพ์/เลือกชื่อตัวเองซ้ำ 2 รอบในหน้าเดียว — ผู้ใช้ทักถามจริง 2569-09-14) ยังแก้ไขเป็นคนอื่นได้จากทั้ง
- * สองจุดตามปกติ ไม่ได้ล็อกค่า
+ * Wizard 4 หน้าจอ (Variant C ของต้นแบบ artifact 3919374a-... — ผู้ใช้ยืนยันรอบ 2569-09-14 ว่าของเดิม
+ * "browse เสมอ + เลื่อนจอลงไปหาฟอร์มที่โผล่มา" ไม่ตรงกับที่ตกลงไว้ ต้องเป็น wizard ทีละขั้นจริง มี
+ * progress bar + ปุ่มกลับ/ถัดไปสลับ "จอ" ทีละจอ ไม่ใช่แค่ scroll ไปหาฟอร์ม):
+ *   ขั้น 0 = ค้นหา/สนับสนุนไอเดียเดิม (ImprovementIdeaListing) — ไม่มี progress bar
+ *   ขั้น 1 = เลือกระบบ + สรุป + รายละเอียด
+ *   ขั้น 2 = เจอบ่อยแค่ไหน/ทำอย่างไรแทน (ไม่บังคับทั้งคู่)
+ *   ขั้น 3 = เลือกตัวตนผู้เสนอ + ส่ง
+ *   result ไม่ null = หน้าสำเร็จ (แสดงแทนทุกขั้น ไม่ว่า step จะเป็นอะไร)
  *
- * ฟอร์มเสนอไอเดียใหม่ **ซ่อนอยู่ก่อนเสมอ** — เปิดผ่านปุ่ม "ไม่เจอที่ตรงใจ เล่าไอเดียใหม่" ใน Listing
- * เท่านั้น (ปรับจาก Variant A เดิมไปทาง Variant C ตามที่ผู้ใช้ขอปรับรอบ 2569-09-14 — ดูคอมเมนต์เต็มใน
- * improvement-idea-listing.tsx)
+ * เจ้าของ field state ของขั้น 1-3 ทั้งหมดอยู่ที่นี่ (ImprovementIdeaForm เป็น presentational ล้วน รับ
+ * ทุกอย่างผ่าน props) เหมือนกับที่ `identity` เคยถูกยกขึ้นมาไว้ที่นี่แล้วก่อนหน้านี้ — เหตุผลเดียวกัน:
+ * ให้มีเจ้าของ state จุดเดียวสำหรับสิ่งที่ต้องอยู่รอดข้ามการสลับขั้น (กลับไปขั้น 1 แล้วค่าที่กรอกไว้ต้อง
+ * ไม่หาย)
  */
+
+type SystemTag = "" | "his" | "crm" | "other";
+
 export function ImprovementIdeasClient({ ideas, employees }: { ideas: PublicIdeaRow[]; employees: EmployeeOption[] }) {
   const [identity, setIdentityState] = useState<EmployeeOption | null>(null);
-  const [formOpen, setFormOpen] = useState(false);
-  const formRef = useRef<HTMLDivElement>(null);
+  const [step, setStep] = useState<0 | 1 | 2 | 3>(0);
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  // ฟิลด์ขั้น 1
+  const [systemTag, setSystemTag] = useState<SystemTag>("");
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  // ฟิลด์ขั้น 2 (ไม่บังคับ)
+  const [frequency, setFrequency] = useState("");
+  const [workaround, setWorkaround] = useState("");
+  // ขั้น 3 ใช้ identity ตรงๆ ไม่มี state แยก
+
+  const [errors, setErrors] = useState<IdeaFormErrors>({});
+  const [submitting, setSubmitting] = useState(false);
+  const [honeypot, setHoneypot] = useState("");
+  const [result, setResult] = useState<{ ideaNo: string; trackToken: string | null } | null>(null);
 
   useEffect(() => {
     setIdentityState(loadSavedIdeaIdentity());
   }, []);
+
+  // เลื่อนขึ้นบนสุดของกล่องทุกครั้งที่เปลี่ยนขั้น (เทียบเท่า window.scrollTo({top:0}) ของต้นแบบตอนสลับจอ)
+  useEffect(() => {
+    containerRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [step]);
 
   function setIdentity(emp: EmployeeOption | null) {
     setIdentityState(emp);
     if (emp) saveIdeaIdentity(emp);
   }
 
-  function openForm() {
-    setFormOpen(true);
-    // formRef ยังไม่ถูก mount ในเฟรมเดียวกับที่ setFormOpen สั่ง (React batch) — เลื่อนออกไปหนึ่ง frame
-    // กันเลื่อนจอไปหาตำแหน่งเก่าก่อนฟอร์มจะโผล่จริง
-    requestAnimationFrame(() => formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  function goNext1() {
+    const next: IdeaFormErrors = {};
+    if (!systemTag) next.systemTag = "กรุณาเลือกระบบที่เกี่ยวข้อง";
+    if (!title.trim()) next.title = "กรุณาสรุปไอเดียของท่าน";
+    if (!description.trim()) next.description = "กรุณาเล่ารายละเอียด";
+    setErrors(next);
+    if (Object.keys(next).length > 0) {
+      const first = document.getElementById(`f-${Object.keys(next)[0]}`);
+      first?.scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
+    }
+    setStep(2);
+  }
+
+  function goNext2() {
+    setErrors({});
+    setStep(3);
+  }
+
+  async function submit() {
+    const reporterName = identity?.fullName ?? "";
+    const reporterEmployeeId = identity?.id ?? null;
+    const next: IdeaFormErrors = {};
+    if (!reporterName.trim() || reporterEmployeeId == null) next.reporterName = "กรุณาเลือกชื่อจากทะเบียนพนักงาน";
+    setErrors(next);
+    if (Object.keys(next).length > 0) {
+      const first = document.getElementById(`f-${Object.keys(next)[0]}`);
+      first?.scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const res = await fetch("/api/improvement-ideas", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          reporterName, reporterEmployeeId, systemTag, title, description,
+          frequency, workaround, website: honeypot,
+        }),
+      });
+      const data = await res.json();
+      if (!data.success) { toast.error(data.error ?? "ส่งไอเดียไม่สำเร็จ"); return; }
+      setResult({ ideaNo: data.ideaNo, trackToken: data.trackToken ?? null });
+    } catch {
+      toast.error("เกิดข้อผิดพลาด กรุณาลองใหม่");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  function reset() {
+    setResult(null);
+    setStep(0);
+    setSystemTag("");
+    setTitle("");
+    setDescription("");
+    setFrequency("");
+    setWorkaround("");
+    setErrors({});
+    setHoneypot("");
+    // identity ตั้งใจไม่ล้าง — ผู้ใช้เพิ่งพิสูจน์ตัวตนไปหมาดๆ ให้เสนอไอเดียถัดไปได้เลยไม่ต้องเลือกซ้ำ
   }
 
   return (
-    <>
-      <ImprovementIdeaListing ideas={ideas} employees={employees} identity={identity} onIdentityChange={setIdentity} onRequestOpenForm={openForm} />
+    <div ref={containerRef}>
+      {step === 0 && !result && (
+        <ImprovementIdeaListing
+          ideas={ideas}
+          employees={employees}
+          identity={identity}
+          onIdentityChange={setIdentity}
+          onRequestOpenForm={() => setStep(1)}
+        />
+      )}
 
-      <div ref={formRef} hidden={!formOpen}>
-        <div className="my-8 flex items-center gap-3 text-xs font-semibold tracking-wide text-muted-foreground">
-          <span className="h-px flex-1 bg-border" />
-          เสนอไอเดียใหม่
-          <span className="h-px flex-1 bg-border" />
-        </div>
-
-        <ImprovementIdeaForm employees={employees} identity={identity} onIdentityChange={setIdentity} />
-      </div>
-    </>
+      {(step > 0 || result) && (
+        <ImprovementIdeaForm
+          step={step}
+          result={result}
+          employees={employees}
+          identity={identity}
+          onIdentityChange={setIdentity}
+          systemTag={systemTag} onSystemTagChange={setSystemTag}
+          title={title} onTitleChange={setTitle}
+          description={description} onDescriptionChange={setDescription}
+          frequency={frequency} onFrequencyChange={setFrequency}
+          workaround={workaround} onWorkaroundChange={setWorkaround}
+          errors={errors}
+          submitting={submitting}
+          honeypot={honeypot} onHoneypotChange={setHoneypot}
+          onBackToStep0={() => setStep(0)}
+          onBack={() => setStep((s) => (s > 1 ? ((s - 1) as 1 | 2 | 3) : s))}
+          onNext={step === 1 ? goNext1 : goNext2}
+          onSubmit={submit}
+          onReset={reset}
+        />
+      )}
+    </div>
   );
 }

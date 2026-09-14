@@ -22,6 +22,9 @@ export type IdeaDetailDto = {
   systemTag: IdeaSystemTag;
   title: string;
   description: string;
+  /** ขั้น 2 ของ wizard สาธารณะ (2569-09-14) — ไม่บังคับ ผู้เสนออาจไม่กรอกทั้งคู่ */
+  frequency: string | null;
+  workaround: string | null;
   status: IdeaStatus;
   rejectionReason: string | null;
   published: boolean;
@@ -169,7 +172,23 @@ export function IdeaDetailClient({ idea }: { idea: IdeaDetailDto }) {
 
       <div className="space-y-4 lg:col-span-2 lg:order-1">
         <SectionCard title="รายละเอียดไอเดีย">
-          <p className="whitespace-pre-wrap text-sm">{idea.description}</p>
+          <p className="whitespace-pre-wrap break-words text-sm">{idea.description}</p>
+          {(idea.frequency || idea.workaround) && (
+            <div className="mt-3 grid grid-cols-1 gap-3 border-t border-border pt-3 sm:grid-cols-2">
+              {idea.frequency && (
+                <div className="min-w-0">
+                  <dt className="text-xs text-muted-foreground">เจอบ่อยแค่ไหน</dt>
+                  <dd className="break-words text-sm">{idea.frequency}</dd>
+                </div>
+              )}
+              {idea.workaround && (
+                <div className="min-w-0">
+                  <dt className="text-xs text-muted-foreground">ตอนนี้ทำอย่างไรแทน</dt>
+                  <dd className="break-words text-sm">{idea.workaround}</dd>
+                </div>
+              )}
+            </div>
+          )}
         </SectionCard>
       </div>
 

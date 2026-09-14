@@ -29,6 +29,8 @@ export default async function IdeaDetailPage({ params }: { params: Promise<{ id:
           systemTag: idea.systemTag,
           title: idea.title,
           description: idea.description,
+          frequency: idea.frequency,
+          workaround: idea.workaround,
           status: idea.status,
           rejectionReason: idea.rejectionReason,
           published: idea.published,

@@ -38,6 +38,7 @@ export default async function TrackIdeaStatusPage({ params }: { params: Promise<
         select: {
           ideaNo: true, status: true, title: true, description: true, systemTag: true,
           createdAt: true, reporterName: true, rejectionReason: true,
+          frequency: true, workaround: true,
           department: { select: { name: true } },
           _count: { select: { supporters: true } },
         },
@@ -84,7 +85,7 @@ export default async function TrackIdeaStatusPage({ params }: { params: Promise<
                 <span>เสนอเมื่อ: {formatDate(idea.createdAt)}</span>
                 <span className="inline-flex items-center gap-1"><Users className="h-3 w-3" aria-hidden="true" /> เจอปัญหาเดียวกัน {idea._count.supporters} คน</span>
               </div>
-              <p className="text-sm text-foreground">{idea.title}</p>
+              <p className="break-words text-sm text-foreground">{idea.title}</p>
             </div>
 
             {idea.status === "parked" && (
@@ -107,7 +108,23 @@ export default async function TrackIdeaStatusPage({ params }: { params: Promise<
 
             <div className="space-y-1 rounded-xl border border-border bg-background/60 p-4">
               <p className="text-xs text-muted-foreground">รายละเอียดที่เสนอ</p>
-              <p className="whitespace-pre-wrap text-sm text-foreground">{idea.description}</p>
+              <p className="whitespace-pre-wrap break-words text-sm text-foreground">{idea.description}</p>
+              {(idea.frequency || idea.workaround) && (
+                <div className="mt-2 grid grid-cols-1 gap-2 border-t border-border pt-2 sm:grid-cols-2">
+                  {idea.frequency && (
+                    <div className="min-w-0">
+                      <p className="text-xs text-muted-foreground">เจอบ่อยแค่ไหน</p>
+                      <p className="break-words text-sm text-foreground">{idea.frequency}</p>
+                    </div>
+                  )}
+                  {idea.workaround && (
+                    <div className="min-w-0">
+                      <p className="text-xs text-muted-foreground">ตอนนี้ทำอย่างไรแทน</p>
+                      <p className="break-words text-sm text-foreground">{idea.workaround}</p>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           </div>
         ) : (

@@ -5,14 +5,16 @@ import { toast } from "sonner";
 import { ThumbsUp, Search } from "lucide-react";
 import { Combobox } from "@/components/ui/combobox";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import type { EmployeeOption } from "@/lib/public-form-options";
 
 /**
- * หน้าคลังไอเดียสาธารณะ — โชว์ "เจอปัญหานี้อยู่แล้วหรือยัง?" ก่อนเสมอ (Top 5 ที่เจอปัญหาเดียวกันมากสุด)
- * แล้วค่อยมีปุ่ม "ไม่เจอที่ตรงใจ เล่าไอเดียใหม่" ให้กดเปิดฟอร์มด้านล่าง (ผ่าน `onRequestOpenForm`) —
- * ปรับจาก Variant A เดิม (T-G) ไปทาง Variant C (ทีละขั้น: ค้นก่อน ไม่เจอค่อยเล่าเป็นขั้นๆ) ตามที่ผู้ใช้
- * ขอปรับรอบ 2569-09-14 — ดูต้นแบบ 3 โครงที่ T-G เปรียบเทียบไว้: artifact 3919374a-...
+ * ขั้น 0 ของ wizard (Variant C) — "เจอปัญหานี้อยู่แล้วหรือยัง?" โชว์ Top 5 ที่เจอปัญหาเดียวกันมากสุด
+ * เป็นค่าเริ่มต้นเสมอ (ผู้ใช้ยืนยันรอบ 2569-09-14 ว่าอยากให้เห็นเลย ไม่ใช่ว่างจนกว่าจะพิมพ์ค้นแบบ
+ * ต้นแบบดิบ) ค้นหาไอเดียอื่นนอกเหนือ Top 5 ได้ด้วย แล้วจบด้วยปุ่ม "ไม่เจอที่ตรงใจ เล่าไอเดียใหม่" ที่
+ * ให้ parent (ImprovementIdeasClient) เปลี่ยนไปขั้น 1 ของ wizard (ไม่ใช่เลื่อนจอลงไปหาฟอร์มที่โผล่มา
+ * ด้านล่างแบบที่เคยทำผิดไปก่อนหน้านี้) — ดูต้นแบบเต็มที่ T-G เปรียบเทียบไว้: artifact 3919374a-...
  *
  * ตัวตนผู้สนับสนุน (T-D) — บังคับเลือกจากทะเบียนพนักงาน แต่ **เลื่อนไปถามตอนกดไลค์ครั้งแรกเท่านั้น**
  * (เดิมมีกล่อง "คุณคือใคร" ลอยอยู่ก่อนเสมอ ทั้งที่ยังไม่ได้ทำอะไร) `identity`/`onIdentityChange` ยกขึ้น
@@ -68,7 +70,9 @@ export function ImprovementIdeaListing({
   }, [ideas, counts]);
 
   const q = search.trim().toLowerCase();
-  const visible = q ? byCount.filter((i) => i.title.toLowerCase().includes(q)) : byCount.slice(0, TOP_N);
+  const visible = q
+    ? byCount.filter((i) => i.title.toLowerCase().includes(q) || i.description.toLowerCase().includes(q))
+    : byCount.slice(0, TOP_N);
 
   async function doSupport(ideaId: number, emp: EmployeeOption) {
     if (supportedIds.has(ideaId) || pending === ideaId) return;
@@ -131,12 +135,15 @@ export function ImprovementIdeaListing({
       )}
 
       <div className="relative mb-4">
-        <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-        <input
+        {/* Input ของระบบ (ไม่ใช่ <input> เขียนเอง) — บังคับ text-base (16px) บนมือถือกันปัญหาจริงที่
+            ผู้ใช้เจอ: iOS Safari ซูมหน้าเข้าอัตโนมัติทุกครั้งที่โฟกัส input ที่ font-size < 16px แล้ว
+            ค้างซูมอยู่อย่างนั้น ทำให้ทุกกล่อง/กรอบดู "เกินขอบหน้า" (2569-09-14) */}
+        <Search className="pointer-events-none absolute left-3.5 top-1/2 z-10 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+        <Input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="ไม่ตรงใจ? ลองค้นดูไอเดียอื่นที่มีอยู่แล้ว…"
-          className="w-full rounded-xl border border-border bg-background/60 py-2.5 pl-10 pr-3.5 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary/40 focus:outline-none focus:ring-2 focus:ring-primary/20"
+          className="pl-10"
         />
       </div>
 
@@ -154,7 +161,7 @@ export function ImprovementIdeaListing({
             return (
               <li key={idea.id} className="rounded-xl border border-border-strong/40 bg-background/50 p-3.5">
                 <div className="flex items-start justify-between gap-3">
-                  <p className="min-w-0 flex-1 text-sm font-semibold text-foreground">{idea.title}</p>
+                  <p className="min-w-0 flex-1 break-words text-sm font-semibold text-foreground">{idea.title}</p>
                   <button
                     type="button"
                     aria-pressed={supported}
@@ -173,7 +180,7 @@ export function ImprovementIdeaListing({
                     <span className="tabular-nums">{count}</span>
                   </button>
                 </div>
-                <p className="mt-1.5 line-clamp-2 text-xs text-muted-foreground">{idea.description}</p>
+                <p className="mt-1.5 line-clamp-2 break-words text-xs text-muted-foreground">{idea.description}</p>
                 <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
                   {idea.department && <span>🏷 {idea.department}</span>}
                   <span>· {SYSTEM_LABEL[idea.systemTag]}</span>

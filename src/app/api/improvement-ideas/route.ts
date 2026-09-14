@@ -15,7 +15,17 @@ interface ImprovementIdeaBody {
   systemTag?: "his" | "crm" | "other";
   title?: string;
   description?: string;
+  /** ขั้น 2 ของ wizard — ไม่บังคับทั้งคู่ */
+  frequency?: string;
+  workaround?: string;
   website?: string; // honeypot
+}
+
+/** ตัดค่าว่างให้เป็น null + จำกัดความยาวตามชนิดคอลัมน์ VarChar(200) — ฟิลด์ไม่บังคับ ไม่เข้า errors[] */
+function optionalText(v: string | undefined): string | null {
+  const trimmed = v?.trim();
+  if (!trimmed) return null;
+  return trimmed.slice(0, 200);
 }
 
 /** เหมือน clientIp() ใน api/design-request/route.ts — x-real-ip ก่อน แล้ว fallback ไปตัวขวาสุดของ
@@ -97,6 +107,8 @@ export async function POST(request: NextRequest) {
       systemTag: body.systemTag!,
       title: body.title!.trim(),
       description: body.description!.trim(),
+      frequency: optionalText(body.frequency),
+      workaround: optionalText(body.workaround),
       ipAddress: ip,
       ...(employee.departmentId ? { department: { connect: { id: employee.departmentId } } } : {}),
     };
@@ -133,7 +145,7 @@ export async function POST(request: NextRequest) {
     if (cfg.discordEnabled) {
       postDiscord({
         content: `💡 **ไอเดียปรับปรุงพัฒนาระบบใหม่** ${ideaNo}\n👤 ${body.reporterName}\n🏷️ ${body.systemTag!.toUpperCase()} · 📌 ${body.title}`,
-      }).catch(() => {});
+      }, "idea").catch(() => {});
     }
 
     return NextResponse.json({ success: true, ideaNo, trackToken });

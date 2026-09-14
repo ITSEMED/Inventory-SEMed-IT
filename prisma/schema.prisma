@@ -2369,8 +2369,13 @@ model ImprovementIdea {
   departmentId       Int? @map("department_id")
 
   systemTag   IdeaSystemTag @map("system_tag")
-  title       String        @db.VarChar(200) // สรุป 1 บรรทัด
-  description String // เล่ารายละเอียด (ปัญหา/เจอบ่อยแค่ไหน/ทำอย่างไรแทน/ใครเจอด้วย — placeholder ในช่องเดียว ไม่แยกขั้น)
+  title       String        @db.VarChar(200) // สรุป 1 บรรทัด (ขั้น 1 ของ wizard)
+  description String // เล่ารายละเอียดปัญหา (ขั้น 1)
+
+  /// ขั้น 2 ของ wizard — ไม่บังคับทั้งคู่ ช่วย IT จัดลำดับความสำคัญ (เดิมเป็นแค่คำใบ้ในช่อง description
+  /// ช่องเดียว พิมพ์ปนกันจนกรอง/อ่านแยกไม่ได้ — 2569-09-14 แยกเป็นคอลัมน์จริง)
+  frequency  String? @map("frequency") @db.VarChar(200)
+  workaround String? @map("workaround") @db.VarChar(200)
 
   status IdeaStatus @default(new)
   /// เห็นได้ที่หน้าติดตามของผู้เสนอเท่านั้น (คนละผู้ชมจากหน้าคลังสาธารณะ) — ไม่บังคับกรอก (T-B)
