@@ -168,9 +168,11 @@ export async function POST(request: NextRequest) {
     }
 
     // ป๊อปอัปกลางจอ/Web Push — คนละสวิตช์จาก Discord โดยตั้งใจ (ดูคอมเมนต์เดียวกันใน report-issue/route.ts)
+    // ส่งแค่ค่าดิบ — ข้อความจริงประกอบจากแม่แบบที่แอดมินตั้งไว้เองที่ /settings/notify-channels
     after(() => sendPopupPush("designPendingRequests", {
-      title: `🎨 งานกราฟิกใหม่ ${requestNo}`,
-      body: `${body.requesterName ?? "ไม่ระบุชื่อ"} · ${(body.title ?? "").trim().slice(0, 120)}`,
+      requestNo,
+      name: body.requesterName ?? "ไม่ระบุชื่อ",
+      detail: (body.title ?? "").trim().slice(0, 120),
     }));
 
     return NextResponse.json({ success: true, requestNo, trackToken });

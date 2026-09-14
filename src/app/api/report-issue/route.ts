@@ -243,9 +243,12 @@ export async function POST(request: NextRequest) {
     const popupCategory = STREAM_CODE_TO_POPUP_CATEGORY[stream.code];
     if (popupCategory) {
       const fullNameForPush = [body.reporterName, body.reporterSurname].filter(Boolean).join(" ").trim();
+      // ส่งแค่ค่าดิบ — ข้อความจริง (title/body) ประกอบจากแม่แบบที่แอดมินตั้งไว้เองที่
+      // /settings/notify-channels (ดูคอมเมนต์ใน send-popup-push.ts)
       after(() => sendPopupPush(popupCategory, {
-        title: `🎫 คำร้อง${stream.code === "it_support" ? "แจ้งปัญหา" : stream.name}ใหม่ ${requestNo}`,
-        body: `${fullNameForPush || "ไม่ระบุชื่อ"} · ${(body.description ?? "").trim().slice(0, 120)}`,
+        requestNo,
+        name: fullNameForPush || "ไม่ระบุชื่อ",
+        detail: (body.description ?? "").trim().slice(0, 120),
       }));
     }
 

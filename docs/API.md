@@ -1,6 +1,6 @@
 # API Documentation — SEMed Nexus
 
-> เอกสารนี้ครอบคลุมเฉพาะ **Route Handler** ภายใต้ `src/app/api/**/route.ts` (27 endpoints)
+> เอกสารนี้ครอบคลุมเฉพาะ **Route Handler** ภายใต้ `src/app/api/**/route.ts` (30 endpoints)
 > ซึ่งเป็นจุดเดียวในระบบที่มี HTTP endpoint แบบ REST จริง ๆ
 >
 > **ส่วนที่เหลือของแอป (เกือบทั้งหมด) ไม่ใช่ REST API** — เป็น **Next.js Server Actions**
@@ -20,12 +20,13 @@
 - ทุก endpoint คืนค่าเป็น JSON ยกเว้นที่ระบุไว้ชัดเจนว่าเป็นไฟล์ (PDF/ZIP/text)
 - **ไม่มี OpenAPI/Swagger spec** — เอกสารนี้เขียนด้วยมือจากการอ่านโค้ดจริง
 
-### รูปแบบการยืนยันตัวตนที่ใช้ (7 แบบ)
+### รูปแบบการยืนยันตัวตนที่ใช้ (8 แบบ)
 
 | แบบ | ใช้กับ | กลไก |
 |---|---|---|
 | **Public — ไม่มี auth** | ฟอร์มสาธารณะ, health check | เปิดให้ทุกคนเรียกได้ มักมี honeypot + rate limit แทน |
 | **Track token** | หน้าติดตามงานสาธารณะ | token สุ่มยาวใน URL path (`[token]`) แทนการล็อกอิน |
+| **External API key** | ระบบภายนอกที่ดึงข้อมูล read-only | `Authorization: Bearer <key>` เทียบแฮชใน DB + ต้องมี scope ที่ endpoint นั้นต้องการ |
 | **`requireAuth()`** | endpoint ที่ผู้ใช้ในระบบ (staff/admin) เรียก | ต้องมี Supabase session + แถว `AppUser` ที่ active |
 | **`requireAuth()` + capability** | endpoint ที่ดึงข้อมูลข้ามทั้งองค์กร | เช็ค `hasCap("...")` เพิ่มเติม (เช่น `access:audit`) |
 | **`requireAdmin()`** | งานที่ sensitive มาก | ต้องเป็น role admin เท่านั้น |
@@ -209,7 +210,38 @@ Cron รายวัน — ส่ง digest alert เข้า Discord/Telegram
 
 ---
 
-## 6) PDF Export (ต้องล็อกอิน)
+## 6) External Data API — ให้ระบบภายนอกดึงข้อมูล (read-only)
+
+**นี่คือ API ตัวเดียวในระบบที่ออกแบบมาให้ระบบอื่นเชื่อมต่อจริงจัง** (ต่างจากฟอร์มสาธารณะที่ออกแบบให้
+คนกรอกผ่านเบราว์เซอร์) — ยืนยันตัวตนด้วย **API key ต่อระบบ** พร้อมจำกัดสิทธิ์ข้อมูล (scope) แยกราย key
+จัดการ key ได้ที่ `/settings/api-keys` (เฉพาะ admin)
+
+- **Auth**: header `Authorization: Bearer <api key>` (key มี prefix `sxk_`) — key เก็บเป็นแฮช sha256 ใน
+  DB เท่านั้น (`ExternalApiKey.keyHash`) โชว์ค่าจริงให้แอดมินเห็นแค่ครั้งเดียวตอนออก key
+- **Scope**: แต่ละ key ระบุได้ว่าดึง resource ไหนได้บ้าง (`employees` / `departments` / `sites`) — เรียก
+  endpoint ที่ไม่อยู่ใน scope ของ key จะได้ `403`
+- **Rate limit**: 60 ครั้ง/นาที/key (in-memory ต่ออินสแตนซ์)
+- **Response ทุกตัว**: `{ data: [...], count: number }` หรือ `{ error: string }` (401/403/429)
+
+### `GET /api/external/v1/employees`
+รายชื่อพนักงาน (ไม่รวมที่ถูกลบ) — scope: `employees`
+- **Query**: `?active=true` กรองเฉพาะคนที่ `isActive=true` (ไม่ใส่ = ส่งทุกคนที่ไม่ถูกลบ)
+- **ฟิลด์ที่คืน**: `id, employeeCode, fullName, email, phone, jobTitle, isActive, department{id,code,name}`
+  — ไม่มีเลขบัตรประชาชน/m365 credential/รูปภาพ
+
+### `GET /api/external/v1/departments`
+รายชื่อแผนก (ไม่รวมที่ถูกลบ) — scope: `departments`
+- **ฟิลด์ที่คืน**: `id, code, name, site{id,code,name}`
+
+### `GET /api/external/v1/sites`
+รายชื่อสาขาจริง — scope: `sites`
+- กรองเฉพาะ `Site.kind === "branch"` (7 สาขาจริงตาม CLAUDE.md § Sites) — **ไม่รวม** รายการ kind
+  `"building"` (111/115/123/PERFECT ที่ใช้แค่ผังชั้น/IPAM/แร็คภายในสาขา HOSPITAL)
+- **ฟิลด์ที่คืน**: `id, code, name, address, contactName, contactPhone`
+
+---
+
+## 7) PDF Export (ต้องล็อกอิน)
 
 ทุกตัวเป็น `GET` คืน `application/pdf` ให้เปิด inline ในเบราว์เซอร์
 

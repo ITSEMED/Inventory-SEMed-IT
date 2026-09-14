@@ -382,6 +382,7 @@ const SYSTEM_LINKS: { href: string; label: string; desc: string; icon: typeof Sh
   // ที่ต้องเข้าไปจับคู่ SKU ให้เสร็จ *ก่อน* ระบบจะสร้างแจ้งเตือนอะไรได้เลย ไม่มี alert = ไม่มีทางเข้า
   // (ผู้ใช้เจอเองตอนตั้งค่า Azure เสร็จแล้วหาหน้านี้ไม่เจอ ต้องพิมพ์ URL เอง — 2569-09-03)
   { href: "/settings/m365-sync", label: "เชื่อม Microsoft 365", desc: "จับคู่ license M365 กับแพ็กเกจในระบบ · ดึงสถานะ seat อัตโนมัติแทนการกรอกมือ", icon: Cloud, category: "notify" },
+  { href: "/settings/api-keys", label: "API Key สำหรับระบบภายนอก", desc: "ออก/เพิกถอน key ให้ระบบอื่นดึงข้อมูลอ่านอย่างเดียว (พนักงาน/แผนก/สาขา)", icon: KeyRound, category: "notify" },
   { href: "/settings/storage", label: "พื้นที่จัดเก็บไฟล์", desc: "การใช้พื้นที่ media + backup (โควตา 1 GB)", icon: HardDrive, category: "data" },
   { href: "/settings/bulk-import", label: "ส่งออก/นำเข้าอุปกรณ์+พนักงาน", desc: "ส่งออกเป็น Excel แก้ไขนอกระบบ แล้วนำเข้ากลับเป็นการอัปเดตของเดิม", icon: FileSpreadsheet, category: "data" },
 

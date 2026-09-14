@@ -101,6 +101,10 @@ export async function proxy(request: NextRequest) {
 
     request.nextUrl.pathname.startsWith("/api/health") ||
     request.nextUrl.pathname.startsWith("/api/cron/") ||
+    // API ให้ระบบภายนอกดึงข้อมูล (พนักงาน/แผนก/สาขา) — ยืนยันตัวตนด้วย api key ของตัวเอง
+    // (verifyExternalApiKey) ไม่ใช่ session cookie เรียนจากบั๊กเดียวกับ /design-request ข้างบน
+    // เพิ่ม allowlist ตั้งแต่ตอนสร้าง endpoint ไม่รอให้เจอ redirect วนไป /login ตอนทดสอบจริงอีกรอบ
+    request.nextUrl.pathname.startsWith("/api/external/") ||
     // Agent Computers — เครื่องพนักงานยิงเข้ามาแบบไม่มี session, gate ด้วย AGENT_REPORT_SECRET ในตัว route เอง
     request.nextUrl.pathname.startsWith("/api/agent/") ||
     // ลิงก์ recovery/SSO ต้องเข้าถึงได้ตอนยังไม่ล็อกอิน (ไม่งั้น code หาย)

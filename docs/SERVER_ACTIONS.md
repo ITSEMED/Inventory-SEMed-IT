@@ -5,7 +5,7 @@
 > logic ในระบบนี้ (มากกว่า REST endpoint หลายเท่า) ไม่มี URL/HTTP method จริงให้เอกสารแบบ REST —
 > ระบุ **ชื่อไฟล์ → ชื่อฟังก์ชัน → guard/permission → หน้าที่ → side effect** แทน
 >
-> สแกนจาก 92 ไฟล์ใต้ `src/lib/actions/` (ไม่รวม `.test.ts`) — 4 ไฟล์ในนั้นเป็น `.pure.ts`
+> สแกนจาก 93 ไฟล์ใต้ `src/lib/actions/` (ไม่รวม `.test.ts`) — 4 ไฟล์ในนั้นเป็น `.pure.ts`
 > (`design-requests.pure.ts`, `improvement-ideas.pure.ts`, `repair-requests.pure.ts`,
 > `stock-count.pure.ts`) ซึ่ง**ไม่ใช่ server action** เป็นแค่ตรรกะล้วนที่แยกออกมาเทสต์ง่าย ไม่รวมใน
 > เอกสารนี้ · `_session.ts` และ `audit.ts` ก็ไม่ใช่ server action เช่นกัน (ไม่มี `"use server"`) แต่
@@ -378,6 +378,12 @@ role admin
 ### `bulk-import.ts` — นำเข้าทะเบียนพนักงาน/อุปกรณ์จาก Excel
 `previewBulkImport` `applyBulkImport` — Guard: `requireCap("import:run")` — `applyBulkImport` ใช้
 transaction ขนาดใหญ่ (timeout 60s ตาม lesson จาก handoff "bulk import 2 บั๊ก")
+
+### `external-api-keys.ts` — จัดการ API key ให้ระบบภายนอกดึงข้อมูล (ดู API.md § 6 "External Data API")
+`listExternalApiKeys` `createExternalApiKey` `revokeExternalApiKey` — Guard: `requireAdmin()` ทั้งหมด
+(มอบสิทธิ์ดึงข้อมูลออกนอกระบบ = งาน sensitive สูงสุดเทียบเท่า backup/notify config) — key เก็บเฉพาะแฮช
+sha256 (`ExternalApiKey.keyHash`), `createExternalApiKey` คืน key จริงให้ครั้งเดียวตอนสร้าง (ไม่มีทาง
+ดูซ้ำ ต้องออกใหม่แทนถ้าทำหาย) `revokeExternalApiKey` ไม่ลบแถวทิ้ง (เก็บเป็นประวัติ)
 
 ---
 

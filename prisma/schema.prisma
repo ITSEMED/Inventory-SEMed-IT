@@ -4561,3 +4561,25 @@ model OrgHoliday {
 
   @@map("org_holidays")
 }
+
+/// API key ให้ระบบภายนอกดึงข้อมูล read-only (เช่น รายชื่อพนักงาน/แผนก/สาขา) ผ่าน /api/external/v1/*
+/// เก็บเฉพาะแฮช (sha256) เหมือน AccessApprovalToken — key จริงโชว์ให้เห็นครั้งเดียวตอนสร้างเท่านั้น
+/// `scopes` ควบคุมว่า key นี้ดึง resource ไหนได้บ้าง (ค่าที่รู้จัก: "employees" | "departments" | "sites")
+/// ออก/เพิกถอนได้ที่ /settings/api-keys (requireAdmin() เท่านั้น — มอบสิทธิ์ดึงข้อมูลออกนอกระบบ)
+model ExternalApiKey {
+  id             Int       @id @default(autoincrement())
+  /// ชื่อระบบ/พาร์ทเนอร์ที่ถือ key นี้ (โชว์ใน UI จัดการ ไม่ใช่ตัวยืนยันตัวตน)
+  name           String    @db.VarChar(80)
+  keyHash        String    @unique @map("key_hash") @db.VarChar(64) // sha256 hex ของ key จริง
+  /// อักษร 8 ตัวแรกของ key (ไม่ลับ) — ช่วยแยก key ในรายการโดยไม่ต้องโชว์ค่าเต็มซ้ำ
+  keyPrefix      String    @map("key_prefix") @db.VarChar(12)
+  scopes         String[]  @default([])
+  isActive       Boolean   @default(true) @map("is_active")
+  createdByEmail String?   @map("created_by_email") @db.VarChar(120)
+  createdAt      DateTime  @default(now()) @map("created_at")
+  lastUsedAt     DateTime? @map("last_used_at")
+  revokedAt      DateTime? @map("revoked_at")
+
+  @@index([isActive])
+  @@map("external_api_keys")
+}
