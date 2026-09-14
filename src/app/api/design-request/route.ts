@@ -7,6 +7,7 @@ import { generateTrackToken } from "@/lib/track-token-server";
 import { getTicketConfig } from "@/lib/ticket-config";
 import { parseDateInput } from "@/lib/utils";
 import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
+import { sendPopupPush } from "@/lib/send-popup-push";
 
 export const runtime = "nodejs";
 
@@ -165,6 +166,12 @@ export async function POST(request: NextRequest) {
         }, "design").catch(() => {});
       });
     }
+
+    // ป๊อปอัปกลางจอ/Web Push — คนละสวิตช์จาก Discord โดยตั้งใจ (ดูคอมเมนต์เดียวกันใน report-issue/route.ts)
+    after(() => sendPopupPush("designPendingRequests", {
+      title: `🎨 งานกราฟิกใหม่ ${requestNo}`,
+      body: `${body.requesterName ?? "ไม่ระบุชื่อ"} · ${(body.title ?? "").trim().slice(0, 120)}`,
+    }));
 
     return NextResponse.json({ success: true, requestNo, trackToken });
   } catch (e) {

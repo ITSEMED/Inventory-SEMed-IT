@@ -3657,6 +3657,41 @@ model AlertAck {
   @@map("alert_acks")
 }
 
+/// สถานะแจ้งเตือนต่อผู้ใช้หนึ่งคน (key ด้วยอีเมล ไม่ใช่ appUserId — ตามธรรมเนียมเดิมของระบบนี้ที่ผูก
+/// assignedToEmail/ackedByEmail ด้วยอีเมลเสมอ) sync ข้ามอุปกรณ์ที่ล็อกอินบัญชีเดียวกันโดยอัตโนมัติ
+/// เพราะอ่าน/เขียนจาก DB ตรง ไม่ใช่ localStorage ต่อเครื่อง
+model NotifyState {
+  id       Int      @id @default(autoincrement())
+  userEmail String  @unique @map("user_email") @db.VarChar(120)
+  /// เวลาที่กด "ล้างการแจ้งเตือน" ล่าสุด — ใช้ตัดสินว่ารายการไหนใน 4 หมวด "คำร้องใหม่" ถือว่า "ใหม่"
+  /// (createdAt ของ record ต้นทาง > เวลานี้) ไม่กระทบข้อมูลจริง แค่รีเซ็ตจุดตัดของ badge/popup/push
+  clearedAt DateTime @default(now()) @map("cleared_at")
+  /// popup+push ที่ผู้ใช้เปิดไว้เอง ("pendingRequests"/"hisPendingRequests"/"crmPendingRequests"/
+  /// "designPendingRequests") — ว่างเปล่า+popupCustomized=false = ยังไม่เคยตั้งเอง ใช้ default อัตโนมัติ
+  /// (คำนวณจาก role + RequestStream.defaultAssigneeEmail/backupAssigneeEmail แทน)
+  popupCategories String[] @default([]) @map("popup_categories")
+  popupCustomized Boolean  @default(false) @map("popup_customized")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("notify_states")
+}
+
+/// Web Push subscription ต่อเบราว์เซอร์/อุปกรณ์ (ผู้ใช้คนเดียวเปิดได้หลายเครื่อง/หลายเบราว์เซอร์ →
+/// หลายแถว) endpoint มาจาก PushManager.subscribe() ฝั่งเบราว์เซอร์ — unique เพราะเบราว์เซอร์คืนค่าเดิม
+/// ถ้า subscribe ซ้ำ (upsert กันซ้ำ) ลบแถวทิ้งอัตโนมัติเมื่อส่ง push แล้วเจอ 404/410 (endpoint หมดอายุ)
+model PushSubscription {
+  id        Int      @id @default(autoincrement())
+  userEmail String   @map("user_email") @db.VarChar(120)
+  endpoint  String   @unique @db.VarChar(500)
+  p256dh    String   @db.VarChar(200)
+  auth      String   @db.VarChar(100)
+  userAgent String?  @map("user_agent") @db.VarChar(300)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([userEmail])
+  @@map("push_subscriptions")
+}
+
 /// ถังขยะของอุปกรณ์ที่ "คีย์ผิด/ซ้ำ" (ลบจริง ไม่ใช่ปลดระวาง) — เก็บ snapshot กู้คืนได้
 /// ไม่ใช้ soft-delete บน Asset เพราะถูกอ่านทั้งตรง (~87 จุด) และผ่าน relation ซ้อน (~68 จุด)
 /// ทั่วระบบ พลาดจุดใดจุดหนึ่งไม่กรอง deletedAt = ของที่ "ลบแล้ว" โผล่กลับมาในรายงาน/แจ้งเตือน

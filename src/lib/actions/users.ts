@@ -227,10 +227,12 @@ export async function setUserActive(input: { id: number; isActive: boolean }): P
   }
 }
 
-/** รีเซ็ตรหัสผ่านผู้ใช้ */
+/** รีเซ็ตรหัสผ่านผู้ใช้ (แอดมินรีเซ็ตแทนคนอื่น) — บันทึก audit เสมอ ไม่ว่าจะสำเร็จหรือพลาด
+ *  เพื่อให้ตามรอยได้ว่าใครเป็นคนสั่งรีเซ็ตรหัสผ่านของใคร (accountability สำหรับ action ที่กระทบ
+ *  ความปลอดภัยบัญชีคนอื่นโดยตรง) */
 export async function resetUserPassword(input: { email: string; password: string }): Promise<ActionResult> {
   try {
-    await requireCap("users:manage");
+    const op = await requireCap("users:manage");
     if (input.password.length < 8) return { ok: false, error: "รหัสผ่านต้อง ≥ 8 ตัว" };
     const admin = createAdminClient();
     const { data } = await admin.auth.admin.listUsers();
@@ -238,6 +240,7 @@ export async function resetUserPassword(input: { email: string; password: string
     if (!user) return { ok: false, error: "ไม่พบผู้ใช้ในระบบ auth" };
     const { error } = await admin.auth.admin.updateUserById(user.id, { password: input.password });
     if (error) return { ok: false, error: error.message };
+    await logAudit({ entity: "user", entityRef: input.email, action: "update", byEmail: op.email, summary: "แอดมินรีเซ็ตรหัสผ่านผู้ใช้" });
     return { ok: true };
   } catch (e) {
     return { ok: false, error: (e as Error).message };

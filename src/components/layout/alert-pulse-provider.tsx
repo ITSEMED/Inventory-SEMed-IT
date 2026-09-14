@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
-import { getAlertPulse } from "@/lib/actions/alerts";
+import { getAlertPulse, type PopupPulseItem } from "@/lib/actions/alerts";
 
 /**
  * แหล่ง poll เดียวของ "ชีพจรแจ้งเตือน" ทั้งแอป
@@ -18,14 +18,16 @@ import { getAlertPulse } from "@/lib/actions/alerts";
  * `topbar.tsx` ที่แต่ละหน้า render ผ่าน PageShell) เป็นคนละสาขาของ tree กัน
  */
 
-export type AlertPulse = { newRequests: number; redCount: number };
+export type AlertPulse = { newRequests: number; redCount: number; popup: PopupPulseItem[] };
+type PulseContextValue = { pulse: AlertPulse; refresh: () => Promise<void> };
 
-const PulseContext = createContext<AlertPulse | null>(null);
+const PulseContext = createContext<PulseContextValue | null>(null);
 
 const POLL_MS = 60_000;
+const EMPTY_PULSE: AlertPulse = { newRequests: 0, redCount: 0, popup: [] };
 
 export function AlertPulseProvider({ children }: { children: React.ReactNode }) {
-  const [pulse, setPulse] = useState<AlertPulse>({ newRequests: 0, redCount: 0 });
+  const [pulse, setPulse] = useState<AlertPulse>(EMPTY_PULSE);
 
   const tick = useCallback(async () => {
     try {
@@ -44,7 +46,7 @@ export function AlertPulseProvider({ children }: { children: React.ReactNode }) 
     return () => { clearInterval(id); document.removeEventListener("visibilitychange", onVis); };
   }, [tick]);
 
-  return <PulseContext.Provider value={pulse}>{children}</PulseContext.Provider>;
+  return <PulseContext.Provider value={{ pulse, refresh: tick }}>{children}</PulseContext.Provider>;
 }
 
 /**
@@ -54,5 +56,11 @@ export function AlertPulseProvider({ children }: { children: React.ReactNode }) 
  * เพื่อให้ component ที่ใช้ร่วมกันสองที่ยัง render ได้ตามปกติ แค่ไม่มีจุดแดง/ตัวเลข
  */
 export function useAlertPulse(): AlertPulse {
-  return useContext(PulseContext) ?? { newRequests: 0, redCount: 0 };
+  return useContext(PulseContext)?.pulse ?? EMPTY_PULSE;
+}
+
+/** poll ใหม่ทันที (ไม่รอรอบ 60 วิ) — ใช้หลังกด "ล้างการแจ้งเตือน" ให้ badge ขยับเห็นผลทันที */
+export function useAlertPulseRefresh(): () => Promise<void> {
+  const ctx = useContext(PulseContext);
+  return ctx?.refresh ?? (async () => {});
 }

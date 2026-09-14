@@ -8,6 +8,8 @@ import { getTicketConfig, PRIORITY_KEYS } from "@/lib/ticket-config";
 import { getRequestStreamByCode } from "@/lib/stream-config";
 import { parseDateInput } from "@/lib/utils";
 import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
+import { sendPopupPush } from "@/lib/send-popup-push";
+import { STREAM_CODE_TO_POPUP_CATEGORY } from "@/lib/notify-popup";
 
 export const runtime = "nodejs";
 
@@ -234,6 +236,17 @@ export async function POST(request: NextRequest) {
           }],
         }, stream.code).catch(() => {});
       });
+    }
+
+    // ป๊อปอัปกลางจอ/Web Push — คนละสวิตช์จาก Discord โดยตั้งใจ (ไม่ผูกกับ cfg.discordEnabled) เพราะ
+    // นี่คือแจ้งเตือนส่วนตัวของแต่ละเจ้าหน้าที่ ไม่ใช่ช่องทางกลางขององค์กร — เงียบเองถ้ายังไม่ได้ตั้ง VAPID
+    const popupCategory = STREAM_CODE_TO_POPUP_CATEGORY[stream.code];
+    if (popupCategory) {
+      const fullNameForPush = [body.reporterName, body.reporterSurname].filter(Boolean).join(" ").trim();
+      after(() => sendPopupPush(popupCategory, {
+        title: `🎫 คำร้อง${stream.code === "it_support" ? "แจ้งปัญหา" : stream.name}ใหม่ ${requestNo}`,
+        body: `${fullNameForPush || "ไม่ระบุชื่อ"} · ${(body.description ?? "").trim().slice(0, 120)}`,
+      }));
     }
 
     return NextResponse.json({ success: true, requestNo, trackToken });

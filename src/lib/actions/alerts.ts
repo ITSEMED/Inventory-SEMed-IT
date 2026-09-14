@@ -8,6 +8,8 @@ import { requireAuth } from "./_session";
 import { RED_TIER_DAYS, isRedTier } from "@/lib/utils/alert-throttle";
 import { OPEN_TICKET_WHERE } from "@/lib/repair-status";
 import { IT_SUPPORT_STREAM_ID } from "@/lib/stream-config";
+import { effectivePopupCategories, getOrCreateNotifyState } from "@/lib/notify-preference";
+import { POPUP_CATEGORY_META, type PopupCategoryKey } from "@/lib/notify-popup";
 
 /**
  * ตัวเลขสำหรับกระดิ่ง — ตัวนี้ถูก poll ทุก 60 วิ จึงต้องเบาที่สุด
@@ -22,9 +24,12 @@ import { IT_SUPPORT_STREAM_ID } from "@/lib/stream-config";
  * หมวดกองงานสะสม (noOwner 92 · ประกันหมดแล้ว 229) ตั้งใจไม่นับ — ทำวันนี้ก็ไม่จบ
  * ถ้านับเข้ามาเลขจะค้างหลักร้อยตลอดจนคนเลิกดู (ดูเหตุผลเต็มใน registry.ts)
  */
-export async function getAlertPulse(): Promise<{ newRequests: number; redCount: number }> {
+export type PopupPulseItem = { key: PopupCategoryKey; label: string; href: string; unreadCount: number };
+export type AlertPulseResult = { newRequests: number; redCount: number; popup: PopupPulseItem[] };
+
+export async function getAlertPulse(): Promise<AlertPulseResult> {
   try {
-    await requireAuth();
+    const op = await requireAuth();
     // เทียบกับเที่ยงคืนวันนี้ ไม่ใช่ now ตรงๆ — expectedReturn/dueDate เป็น @db.Date (เที่ยงคืน UTC)
     // เทียบกับ now ตรงๆ จะนับใบที่ครบกำหนด "วันนี้" เป็นเกินกำหนดไปด้วยทั้งวัน (ดู src/lib/alerts.ts)
     const now = new Date();
@@ -33,8 +38,20 @@ export async function getAlertPulse(): Promise<{ newRequests: number; redCount: 
     const redWindow = new Date(Date.now() + RED_TIER_DAYS * 86400000);
     const openTicket = OPEN_TICKET_WHERE satisfies Prisma.RepairTicketWhereInput;
 
-    const [newRequests, overdueRepairs, dueTodayRepairs, pmOverdue, pmDueToday, outOfStock, overdueLoan, warrantySoon, upsSoon, simSoon, pendingAccessRequests, programmerPendingRequests, designPendingRequests, designOverdue] =
-      await Promise.all([
+    // ป๊อปอัปกลางจอ/Web Push ใช้ baseline "ล้างการแจ้งเตือนล่าสุด" ของผู้ใช้คนนี้ (sync ทุกเครื่อง
+    // ที่ล็อกอินบัญชีเดียวกัน — เก็บใน DB ไม่ใช่ localStorage) แยกจาก redCount โดยสิ้นเชิง: redCount
+    // ยังคงหมายถึง "ต้องลงมือวันนี้" ของจริงเหมือนเดิม กดล้างแล้วไม่หาย ไม่งั้นจะดูเหมือนงานหายไป
+    const [state, subscribed] = await Promise.all([
+      getOrCreateNotifyState(op.email!),
+      effectivePopupCategories(op.email!, op.role),
+    ]);
+    const clearedAt = state.clearedAt;
+
+    const [
+      newRequests, overdueRepairs, dueTodayRepairs, pmOverdue, pmDueToday, outOfStock, overdueLoan,
+      warrantySoon, upsSoon, simSoon, pendingAccessRequests, hisPending, crmPending, designPendingRequests, designOverdue,
+      unreadIt, unreadHis, unreadCrm, unreadDesign,
+    ] = await Promise.all([
         // เฉพาะ IT support — จุดแดงบน sidebar/หน้า /today ต้องไม่ปนกองงาน HIS/CRM (เฟส 2 ของแผน)
         prisma.repairRequest.count({ where: { status: "new", deletedAt: null, streamId: IT_SUPPORT_STREAM_ID } }),
         prisma.repairTicket.count({ where: { ...openTicket, expectedReturn: { lt: todayStart } } }),
@@ -47,21 +64,43 @@ export async function getAlertPulse(): Promise<{ newRequests: number; redCount: 
         prisma.assetUpsDetail.count({ where: { nextBatteryChangeDate: { gte: now, lte: redWindow } } }),
         prisma.assetMobileDetail.count({ where: { simExpiry: { gte: now, lte: redWindow } } }),
         prisma.accessRequest.count({ where: { status: "pending", deletedAt: null } }),
-        // คำร้อง HIS/CRM รอรับเข้า + งานกราฟิกรอรับ/เลยกำหนดส่ง — ตกลงกับผู้ใช้ตอน grilling 2569-09-05
-        // ว่าทั้ง 3 หมวดนี้ขึ้นกระดิ่งแดงเหมือนคำร้อง IT (redRule:"always" ใน registry.ts)
-        prisma.repairRequest.count({ where: { status: "new", deletedAt: null, streamId: { not: IT_SUPPORT_STREAM_ID } } }),
+        // คำร้อง HIS/CRM แยกหมวดกัน (เดิมรวมเป็นก้อนเดียว "programmerPendingRequests" — ตอนนี้ต้องแยก
+        // เพราะป๊อปอัปต้องรู้ว่าใครสมัครหมวดไหนไว้) ผลรวมยังเท่าของเดิมสำหรับ redCount
+        prisma.repairRequest.count({ where: { status: "new", deletedAt: null, streamId: { not: IT_SUPPORT_STREAM_ID }, stream: { code: "his" } } }),
+        prisma.repairRequest.count({ where: { status: "new", deletedAt: null, streamId: { not: IT_SUPPORT_STREAM_ID }, stream: { code: "crm" } } }),
         prisma.designRequest.count({ where: { status: "new", deletedAt: null } }),
         prisma.designRequest.count({ where: { deletedAt: null, status: { in: ["accepted", "in_progress", "waiting_info", "review"] }, committedDueDate: { lt: todayStart } } }),
+        // "ใหม่ตั้งแต่ล้างการแจ้งเตือนล่าสุด" — เฉพาะ 4 หมวดที่เปิดป๊อปอัปได้ ใช้ createdAt (เวลาที่แจ้ง
+        // เข้ามาจริง) ไม่ใช่ updatedAt (จะเด้งซ้ำทุกครั้งที่มีคนแก้ไขใบเดิม)
+        subscribed.includes("pendingRequests")
+          ? prisma.repairRequest.count({ where: { status: "new", deletedAt: null, streamId: IT_SUPPORT_STREAM_ID, createdAt: { gt: clearedAt } } })
+          : Promise.resolve(0),
+        subscribed.includes("hisPendingRequests")
+          ? prisma.repairRequest.count({ where: { status: "new", deletedAt: null, stream: { code: "his" }, createdAt: { gt: clearedAt } } })
+          : Promise.resolve(0),
+        subscribed.includes("crmPendingRequests")
+          ? prisma.repairRequest.count({ where: { status: "new", deletedAt: null, stream: { code: "crm" }, createdAt: { gt: clearedAt } } })
+          : Promise.resolve(0),
+        subscribed.includes("designPendingRequests")
+          ? prisma.designRequest.count({ where: { status: "new", deletedAt: null, createdAt: { gt: clearedAt } } })
+          : Promise.resolve(0),
       ]);
 
     const redCount =
       newRequests + overdueRepairs + dueTodayRepairs + pmOverdue + pmDueToday +
       outOfStock + overdueLoan + warrantySoon + upsSoon + simSoon + pendingAccessRequests +
-      programmerPendingRequests + designPendingRequests + designOverdue;
+      hisPending + crmPending + designPendingRequests + designOverdue;
 
-    return { newRequests, redCount };
+    const counts: Record<PopupCategoryKey, number> = {
+      pendingRequests: unreadIt, hisPendingRequests: unreadHis, crmPendingRequests: unreadCrm, designPendingRequests: unreadDesign,
+    };
+    const popup: PopupPulseItem[] = subscribed.map((key) => ({
+      key, label: POPUP_CATEGORY_META[key].label, href: POPUP_CATEGORY_META[key].href, unreadCount: counts[key],
+    }));
+
+    return { newRequests, redCount, popup };
   } catch {
-    return { newRequests: 0, redCount: 0 };
+    return { newRequests: 0, redCount: 0, popup: [] };
   }
 }
 

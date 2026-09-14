@@ -3837,6 +3837,95 @@ improvement-ideas) ผ่าน public API ตรงๆ แล้วพบว่
 
 ---
 
+## Handoff 2569-09-14 (ต่อ 2) — ป๊อปอัปกลางจอ + ล้างกระดิ่ง (sync ข้ามอุปกรณ์) + Web Push เต็มรูปแบบ — โค้ดเสร็จ ยังไม่ทดสอบเบราว์เซอร์จริง
+
+> ผู้ใช้ขอ 3 อย่างพร้อมกัน: (1) ป๊อปอัปกลางจอตอนมีคำร้อง/งานใหม่เข้ามา กรองตาม "งานของใคร" (HIS เห็น
+> แค่ HIS, กราฟิกเห็นแค่กราฟิก) (2) ปุ่มล้างกระดิ่ง sync ทุกเครื่องที่ล็อกอินบัญชีเดียวกัน (3) แจ้งเตือน
+> นอกเว็บแบบ Windows/Chrome notification เต็มรูปแบบ (ทำงานได้แม้ปิดแท็บ) — ยืนยันสโคปผ่าน `AskUserQuestion`
+> ก่อนเริ่มทั้ง 3 ข้อ **migration apply เข้า production แล้วจริง** `npx tsc --noEmit` สะอาด, `npm test`
+> 1128/1128 ผ่านหมด (ไม่มี baseline fail เหลือแล้ว) **ยังไม่ได้ทดสอบเบราว์เซอร์จริงเลยสักจุด** (ไม่มี
+> session ล็อกอินว่างตอนทำรอบนี้) — ต้องทดสอบก่อนถือว่าใช้งานได้จริง ดูเช็กลิสต์ท้ายหัวข้อ
+
+### กลไกหลัก
+
+- **`NotifyState`** (ตารางใหม่, migration `20260914110000_notify_state_and_push`) — 1 แถวต่ออีเมล เก็บ
+  `clearedAt` (จุดตัด "อะไรถือว่าใหม่" — กดล้างกระดิ่งแล้วรีเซ็ตค่านี้ sync ทุกเครื่องเพราะอ่าน/เขียนจาก
+  DB ตรง ไม่ใช่ localStorage) และ `popupCategories[]`/`popupCustomized` (หมวดที่เปิดป๊อปอัป/push เอง)
+- **`PushSubscription`** (ตารางใหม่) — endpoint/keys ของแต่ละเบราว์เซอร์ที่กด "เปิดแจ้งเตือนนอกเว็บ"
+  ที่ `/profile` ผูกด้วย `userEmail` (ไม่ใช่ FK — ตามธรรมเนียมเดิมของระบบนี้)
+- **4 หมวดที่เปิดป๊อปอัปได้** (`src/lib/notify-popup.ts`, แหล่งเดียว): `pendingRequests`(IT)/
+  `hisPendingRequests`/`crmPendingRequests`/`designPendingRequests` — ตั้งใจจำกัดแค่ "คำร้อง/งานใหม่
+  รอรับเข้า" ไม่รวมหมวดนับถอยหลัง (ประกัน/แบต) ตามที่ผู้ใช้ยืนยัน
+- **ค่าเริ่มต้นอัตโนมัติ** (`src/lib/notify-preference.ts`) — `pendingRequests` เปิดให้ staff/admin
+  ทุกคน · `hisPendingRequests`/`crmPendingRequests` เปิดเฉพาะคนที่เป็น `RequestStream.
+  defaultAssigneeEmail`/`backupAssigneeEmail` ของ stream นั้นจริง · `designPendingRequests`
+  **ไม่มี default อัตโนมัติ** (ไม่มีรายชื่อ "ทีมกราฟิก" เก็บไว้ที่ไหนในระบบเลย — ต้องเปิดเองที่ /profile)
+  ผู้ใช้ที่กด "บันทึก" ที่การ์ดตั้งค่าจะไม่ใช้ default อัตโนมัติอีกต่อไป (`popupCustomized=true`)
+- **`getAlertPulse()`** (poll ทุก 60 วิ อยู่แล้ว) ขยาย return type เพิ่ม `popup: PopupPulseItem[]` —
+  นับ "ใหม่ตั้งแต่ล้างล่าสุด" (`createdAt > clearedAt`) เฉพาะหมวดที่ผู้ใช้คนนั้นเปิดไว้ (query เพิ่ม
+  สูงสุด 4 ตัว ถูก gate ด้วย `subscribed.includes(...)` ก่อนยิง) **`redCount` เดิมไม่กระทบเลย** — ยัง
+  หมายถึง "ต้องลงมือวันนี้" เหมือนเดิมทุกประการ กดล้างกระดิ่งไม่ทำให้งานจริงหายไปจากตัวเลข
+- **`CenterAlertPopupHost`** (`src/components/layout/center-alert-popup.tsx`) mount ใน
+  `(main)/layout.tsx` — เทียบ `pulse.popup[].unreadCount` รอบต่อรอบ เพิ่มขึ้นเมื่อไหร่ค่อยเด้ง (รอบแรก
+  ที่โหลดหน้าไม่เด้ง กันของเก่าเด้งรัว) วางกึ่งกลางจอจริงตามที่ขอ (`fixed inset-0 flex items-center
+  justify-center`, backdrop `pointer-events-none` การ์ดเอง `pointer-events-auto` ไม่บล็อกงานอื่น)
+  auto-dismiss 10 วิ + ปิดเองได้ + ปุ่ม "ไปดู" ลิงก์ตรงไปหน้ากระดานนั้น
+- **Web Push** — `public/sw.js` (SW เปล่า ฟัง `push`/`notificationclick` เท่านั้น ไม่ใช่ PWA offline-cache)
+  · `src/lib/push-vapid.ts` (ครอบ `web-push`, ติดตั้งเป็น dependency ใหม่ + `@types/web-push` dev) ·
+  `src/lib/send-popup-push.ts` (`sendPopupPush(category, {title, body})` — หา recipient ผ่าน
+  `popupRecipientsFor()` แล้วยิง) เรียกจาก `api/report-issue/route.ts` และ `api/design-request/route.ts`
+  ภายใน `after()` เสมอ (บทเรียนจาก handoff ก่อนหน้าเรื่อง Vercel freeze function ถ้า fire-and-forget
+  ตรงๆ) **คนละสวิตช์จาก Discord โดยตั้งใจ** — ไม่ผูกกับ `cfg.discordEnabled` เพราะเป็นแจ้งเตือนส่วนตัว
+  ไม่ใช่ช่องทางกลาง
+- **การ์ดตั้งค่า** `src/components/profile/notification-preferences-card.tsx` (ใหม่ ใน `/profile`) —
+  checkbox 4 หมวด + ปุ่ม "เปิด/ปิดแจ้งเตือนนอกเว็บ" (ขอ `Notification.requestPermission()` →
+  `PushManager.subscribe()` → POST เข้า `subscribePush()`) แสดงจำนวนอุปกรณ์ที่เปิดไว้
+- **ปุ่ม "ล้าง"** ที่กระดิ่ง (`alert-bell.tsx`, ไอคอน Eraser หัว popover) — เรียก `clearNotifications()`
+  แล้ว `refresh()` ทันที (เพิ่ม `useAlertPulseRefresh()` เข้า `alert-pulse-provider.tsx` ให้ poll ใหม่
+  ไม่ต้องรอ 60 วิ) **ไม่ลบ/ไม่ปิดงานอะไรทั้งสิ้น** — กลุ่ม "ต้องทำวันนี้/ค้างสะสม" ใน popover ยังอยู่ครบ
+  เหมือนเดิม (ข้อมูลจริงยังต้องดูที่ /alerts) ปุ่มนี้แค่รีเซ็ตจุดตัด "ใหม่" ของป๊อปอัป/badge เท่านั้น
+
+### ⚠️ ยังไม่ได้ทดสอบบนเบราว์เซอร์จริงเลยสักจุด — ต้องทำก่อนถือว่าจบงาน
+
+ไม่มี session ล็อกอินว่างระหว่างทำรอบนี้ (`.auth/state.json` ไม่ได้ใช้ เพราะไม่ได้เปิด dev server เทียบ)
+เช็คลิสต์ที่ควรไล่ทดสอบ:
+- กดปุ่ม "เปิดแจ้งเตือนนอกเว็บ" ที่ `/profile` → อนุญาต permission → ปิดแท็บ/สลับไปแท็บอื่น → ให้คนอื่น
+  ส่งฟอร์ม `/report-issue` หรือ `/design-request` จริง → ต้องเห็น Windows notification เด้งที่มุมจอ
+  ถึงแม้ปิดแท็บเว็บไปแล้ว (นี่คือจุดพิสูจน์ที่สำคัญที่สุด — โค้ดฝั่ง server เรียก `sendPopupPush` ถูก
+  จุดแล้วตามตรรกะ แต่ยังไม่เคยเห็น OS notification จริงสักครั้ง)
+- เปิดเว็บ 2 เบราว์เซอร์คนละตัว (หรือ incognito) ด้วยบัญชีเดียวกัน → กดล้างกระดิ่งจากอันหนึ่ง → อีกอัน
+  ต้อง sync (badge ป๊อปอัปรีเซ็ตด้วยหลัง refresh/รอบ poll ถัดไป)
+- ล็อกอินเป็น admin (ควรได้ `pendingRequests` default ติ๊กไว้อัตโนมัติ) เทียบกับล็อกอินเป็นคนที่เป็น
+  `RequestStream.defaultAssigneeEmail` ของ HIS (ควรได้ `hisPendingRequests` ติ๊กเพิ่มอัตโนมัติด้วย)
+- ป๊อปอัปกลางจอ: ส่งฟอร์ม HIS จริงขณะเปิดเว็บค้างไว้ → คนที่ดูแล HIS ต้องเห็นป๊อปอัปกลางจอ ส่วนคนอื่นที่
+  ไม่ได้เปิดหมวดนั้นไว้ต้องไม่เห็นอะไรเลย
+- ทดสอบบนมือถือ/หน้าจอแคบว่าป๊อปอัปกลางจอไม่ล้นขอบจอ (375px)
+- ตรวจ CSP ไม่บล็อกอะไร (SW registration เป็น same-origin ไม่น่ามีปัญหา แต่ยังไม่เคยเห็นจริง)
+
+### ยังไม่ได้ทำ (ตัดสโคปเจตนา ไม่ใช่ของลืม)
+
+- **`VAPID_PUBLIC_KEY`/`VAPID_PRIVATE_KEY`/`VAPID_SUBJECT` ยังไม่ได้ตั้งบน Vercel production** — สร้าง
+  ไว้แล้วในเครื่อง dev นี้เท่านั้น (`.env.local`, คู่ใหม่เฉพาะ session นี้ ไม่ใช่ของเดิม) **ต้องเอาไปตั้ง
+  บน Vercel เองก่อนฟีเจอร์นี้จะทำงานบน production จริง** ไม่งั้นการ์ดที่ `/profile` จะขึ้น "ระบบยังไม่ได้
+  เปิดใช้ฟีเจอร์นี้" ตลอดไป (ปิดเงียบ ไม่ error — ตามที่ `isPushConfigured()` ออกแบบไว้)
+- คำร้อง `it_support`/`his`/`crm` เท่านั้นที่เดินสาย push (ผ่าน `report-issue/route.ts`) — `loan-request`/
+  `procurement-request`/`improvement-ideas` ยังไม่มี popup category ให้ (ผู้ใช้ระบุแค่ "คำร้อง services
+  ต่างๆ" ตอนตอบคำถามสโคป ตีความว่าหมายถึง 4 หมวดที่ทำแล้ว — ถ้าต้องการเพิ่มหมวดอื่น ทำตามแพทเทิร์นเดียวกัน
+  ได้: เพิ่มคีย์ใน `POPUP_CATEGORY_KEYS`/`POPUP_CATEGORY_META` แล้วต่อสาย `sendPopupPush` ที่ route นั้น)
+- ปุ่ม "ล้าง" ไม่มี undo — กดแล้วจุดตัด "ใหม่" ขยับไปที่ปัจจุบันทันที (คืนค่าไม่ได้ แต่ไม่กระทบข้อมูลจริง)
+
+**ไฟล์ที่แก้/เพิ่มรอบนี้**: `prisma/schema.prisma`,
+`prisma/migrations/20260914110000_notify_state_and_push/`, `package.json` (+`web-push`,
++`@types/web-push`), `.env.example`, `.env.local` (คีย์ทดสอบเฉพาะเครื่องนี้), `public/sw.js` (ใหม่),
+`src/lib/notify-popup.ts` (ใหม่), `src/lib/notify-preference.ts` (ใหม่), `src/lib/push-vapid.ts` (ใหม่),
+`src/lib/send-popup-push.ts` (ใหม่), `src/lib/actions/notify-popup.ts` (ใหม่),
+`src/lib/actions/push-subscriptions.ts` (ใหม่), `src/lib/actions/alerts.ts`,
+`src/components/layout/{alert-pulse-provider,alert-bell,center-alert-popup,push-sw-register}.tsx`
+(2 ไฟล์หลังใหม่), `src/components/profile/notification-preferences-card.tsx` (ใหม่),
+`src/app/(main)/{layout,profile/page}.tsx`, `src/app/api/{report-issue,design-request}/route.ts`
+
+---
+
 ## Tech Stack
 
 | Layer | Tool | หมายเหตุ |
@@ -3868,6 +3957,9 @@ NEXT_PUBLIC_INSPECTION_URL= # (ออปชัน) URL เว็บ "ตรว�
 AZURE_TENANT_ID=       # (ออปชัน) App Registration สำหรับเชื่อม Microsoft 365 — ไม่ตั้ง = ปิดฟีเจอร์ M365 ทั้งหมด
 AZURE_CLIENT_ID=       # (ออปชัน) คู่กับด้านบน
 AZURE_CLIENT_SECRET=   # (ออปชัน) คู่กับด้านบน — ต้อง grant admin consent ให้ User.ReadWrite.All + Organization.Read.All
+VAPID_PUBLIC_KEY=      # (ออปชัน) Web Push — สร้างด้วย `node -e "console.log(require('web-push').generateVAPIDKeys())"`
+VAPID_PRIVATE_KEY=     # (ออปชัน) คู่กับด้านบน — ไม่ตั้งครบ 3 ตัว = ฟีเจอร์แจ้งเตือนนอกเว็บปิดเงียบ
+VAPID_SUBJECT=         # (ออปชัน) mailto: หรือ https:// ของเจ้าของระบบ
 ```
 
 ### Database Workflow (Prisma Migrate)

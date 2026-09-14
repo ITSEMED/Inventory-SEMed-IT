@@ -3,12 +3,13 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
-import { Bell, ChevronRight, Inbox, Wrench, CalendarClock, CalendarRange, Clock, PackageX, ShieldAlert, ShieldOff, UserX, Check } from "lucide-react";
+import { Bell, ChevronRight, Inbox, Wrench, CalendarClock, CalendarRange, Clock, PackageX, ShieldAlert, ShieldOff, UserX, Check, Eraser } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { AnimatedList } from "@/components/ui/animated-list";
 import { usePathname } from "next/navigation";
 import { getAlertSummary, type AlertGroup, type AlertTone } from "@/lib/actions/alerts";
-import { useAlertPulse } from "@/components/layout/alert-pulse-provider";
+import { clearNotifications } from "@/lib/actions/notify-popup";
+import { useAlertPulse, useAlertPulseRefresh } from "@/components/layout/alert-pulse-provider";
 
 const HOVER_DELAY = 120;
 
@@ -30,10 +31,12 @@ export function AlertBell() {
   // ชีพจรย้ายไป poll ที่ <AlertPulseProvider> ตัวเดียวแล้ว (2569-09-02) — เดิมกระดิ่ง poll เองที่นี่
   // แต่พอเมนูข้างต้องใช้เลขเดียวกันทำจุดแดง การ poll สองที่จะยิง query ซ้ำเป็นสองเท่าและเลขไม่ตรงกัน
   const pulse = useAlertPulse();
+  const refreshPulse = useAlertPulseRefresh();
   const [groups, setGroups] = useState<AlertGroup[] | null>(null); // null = ยังไม่เคยโหลด
   const [loadingGroups, setLoadingGroups] = useState(false);
   const [open, setOpen] = useState(false);
   const [ring, setRing] = useState(false);
+  const [clearing, setClearing] = useState(false);
   const prevNew = useRef<number | null>(null);
   const hoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -86,6 +89,20 @@ export function AlertBell() {
   const hoverOpen = () => { if (hoverTimer.current) clearTimeout(hoverTimer.current); hoverTimer.current = setTimeout(() => setOpen(true), HOVER_DELAY); };
   const hoverClose = () => { if (hoverTimer.current) clearTimeout(hoverTimer.current); hoverTimer.current = setTimeout(() => setOpen(false), 180); };
 
+  // "ล้างการแจ้งเตือน" — sync ทุกเครื่องที่ล็อกอินบัญชีเดียวกัน (เขียนลง DB ไม่ใช่ localStorage)
+  // รีเซ็ตแค่จุดตัด "อะไรถือว่าใหม่" สำหรับป๊อปอัปกลางจอ/Web Push เท่านั้น — รายการค้างจริง (เกินกำหนด/
+  // ของหมด ฯลฯ) ในกลุ่มด้านล่างยังอยู่ครบเหมือนเดิม ไม่ได้ถูกลบ/ปิดงานอะไรทั้งสิ้น
+  const handleClear = async () => {
+    if (clearing) return;
+    setClearing(true);
+    try {
+      await clearNotifications();
+      await refreshPulse();
+    } finally {
+      setClearing(false);
+    }
+  };
+
   // badge = "ต้องลงมือวันนี้" เท่านั้น (ดู getAlertPulse) — กองงานสะสมอย่างของที่ตามหาตัวไม่เจอ
   // หรือประกันที่หมดไปแล้ว ยังเห็นได้ใน popover/กระดาน แต่ไม่บวกเลข ไม่งั้นเลขค้างหลักร้อยจนคนเมิน
   const count = pulse.redCount;
@@ -125,8 +142,19 @@ export function AlertBell() {
         >
           <div className="flex items-center justify-between px-2 pb-2 pt-1">
             <p className="font-manrope text-sm font-semibold tracking-tight text-foreground">การแจ้งเตือน</p>
-            {/* บอกให้ชัดว่าเลขนี้คืออะไร — "N รายการ" ลอย ๆ ทำให้เข้าใจผิดว่าเป็นยอดรวมทุกอย่าง */}
-            {count > 0 && <span className="text-2xs tabular-nums text-muted-foreground">ต้องทำวันนี้ {count}</span>}
+            <div className="flex items-center gap-2">
+              {/* บอกให้ชัดว่าเลขนี้คืออะไร — "N รายการ" ลอย ๆ ทำให้เข้าใจผิดว่าเป็นยอดรวมทุกอย่าง */}
+              {count > 0 && <span className="text-2xs tabular-nums text-muted-foreground">ต้องทำวันนี้ {count}</span>}
+              <button
+                type="button"
+                onClick={handleClear}
+                disabled={clearing}
+                title="ล้างการแจ้งเตือนใหม่ — ไม่ลบ/ไม่ปิดงานที่ยังค้างอยู่ แค่ให้ป๊อปอัป/กระดิ่งเริ่มนับใหม่ (sync ทุกเครื่อง)"
+                className="flex items-center gap-1 rounded-lg px-1.5 py-1 text-2xs text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+              >
+                <Eraser className="h-3 w-3" /> ล้าง
+              </button>
+            </div>
           </div>
 
           {groups === null ? (

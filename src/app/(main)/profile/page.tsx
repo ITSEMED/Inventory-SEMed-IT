@@ -7,6 +7,7 @@ import { Card } from "@/components/ui/card";
 import { Avatar } from "@/components/ui/avatar";
 import { ChangePasswordCard } from "@/components/profile/change-password-card";
 import { SignatureCard } from "@/components/profile/signature-card";
+import { NotificationPreferencesCard } from "@/components/profile/notification-preferences-card";
 import { prisma } from "@/lib/prisma";
 import { getOperator } from "@/lib/actions/_session";
 import { getSignedUrl } from "@/lib/media";
@@ -93,6 +94,8 @@ export default async function ProfilePage() {
               </SignOutForm>
             </div>
           </Card>
+
+          <NotificationPreferencesCard />
 
           <SignatureCard signatureUrl={signatureUrl} showSignatureImage={meta?.showSignatureImage ?? false} />
 
