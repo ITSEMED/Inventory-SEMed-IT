@@ -87,6 +87,7 @@ export async function POST(request: NextRequest) {
     if (typeof body.reporterEmployeeId !== "number") errors.push("กรุณาเลือกชื่อจากทะเบียนพนักงาน");
     if (!body.systemTag || !SYSTEM_TAGS.has(body.systemTag)) errors.push("กรุณาเลือกระบบที่เกี่ยวข้อง");
     if (!body.title || !body.title.trim()) errors.push("กรุณาสรุปไอเดียของท่าน");
+    else if (body.title.trim().length > 200) errors.push("สรุปไอเดียยาวเกินไป (ไม่เกิน 200 ตัวอักษร)");
     if (!body.description || !body.description.trim()) errors.push("กรุณาเล่ารายละเอียด");
     if (errors.length > 0) {
       return NextResponse.json({ success: false, error: errors.join(", ") }, { status: 400 });

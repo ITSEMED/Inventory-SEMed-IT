@@ -140,8 +140,11 @@ export function ImprovementIdeaForm({
           </div>
 
           <div id="f-title">
-            <Field label="อยากให้ระบบทำอะไรเพิ่ม" error={errors.title}>
-              <Input value={title} onChange={(e) => onTitleChange(e.target.value)} placeholder="สรุปสั้น ๆ 1 บรรทัด เช่น อยากให้ HIS แจ้งเตือนยาใกล้หมดสต๊อก" />
+            {/* maxLength=200 กันคนพิมพ์/วางข้อความเกินขนาดคอลัมน์ VarChar(200) — ก่อนหน้านี้ไม่มีการ
+                จำกัดเลยทั้งฝั่งนี้และฝั่ง route.ts พอส่งจริงจะได้ Prisma P2000 ดิบๆ กลับมาเป็นข้อความ
+                "เกิดข้อผิดพลาด" ทั่วไป ผู้ใช้ไม่รู้เลยว่าปัญหาคือความยาว (แก้คู่กับ route.ts) */}
+            <Field label="อยากให้ระบบทำอะไรเพิ่ม" error={errors.title} hint="สูงสุด 200 ตัวอักษร">
+              <Input value={title} onChange={(e) => onTitleChange(e.target.value)} maxLength={200} placeholder="สรุปสั้น ๆ 1 บรรทัด เช่น อยากให้ HIS แจ้งเตือนยาใกล้หมดสต๊อก" />
             </Field>
           </div>
 
