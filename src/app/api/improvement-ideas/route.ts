@@ -1,4 +1,4 @@
-import { NextResponse, type NextRequest } from "next/server";
+import { NextResponse, type NextRequest, after } from "next/server";
 import { revalidateTag } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { postDiscord } from "@/lib/notify";
@@ -143,9 +143,10 @@ export async function POST(request: NextRequest) {
     // แจ้งเตือน Discord — สวิตช์เดียวกับฟอร์มสาธารณะอื่น (/settings/ticket-system) จงใจไม่ใส่ trackToken
     const cfg = await getTicketConfig();
     if (cfg.discordEnabled) {
-      postDiscord({
+      // ต้องผ่าน after() ไม่ใช่ fire-and-forget เฉยๆ — ดูคอมเมนต์เหตุผลใน report-issue/route.ts
+      after(() => postDiscord({
         content: `💡 **ไอเดียปรับปรุงพัฒนาระบบใหม่** ${ideaNo}\n👤 ${body.reporterName}\n🏷️ ${body.systemTag!.toUpperCase()} · 📌 ${body.title}`,
-      }, "idea").catch(() => {});
+      }, "idea").catch(() => {}));
     }
 
     return NextResponse.json({ success: true, ideaNo, trackToken });

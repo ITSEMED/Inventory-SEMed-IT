@@ -1,4 +1,4 @@
-import { NextResponse, type NextRequest } from "next/server";
+import { NextResponse, type NextRequest, after } from "next/server";
 import { revalidateTag } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { postDiscord } from "@/lib/notify";
@@ -202,9 +202,12 @@ export async function POST(request: NextRequest) {
     if (cfg.discordEnabled) {
       const fullName = [body.reporterName, body.reporterSurname].filter(Boolean).join(" ").trim();
       const streamTag = stream.code === "it_support" ? "" : ` [${stream.name}]`;
-      postDiscord({
+      // ยิงหลังตอบกลับ response แล้ว (ไม่บล็อกฟอร์ม) แต่ต้องผ่าน after() ไม่ใช่ fire-and-forget เฉยๆ
+      // — Vercel อาจ freeze function ทิ้งก่อน fetch ไป Discord เสร็จถ้าไม่ผูกกับ waitUntil (เจอจริงจาก
+      // การทดสอบ mockup 2569-09-14: design/loan/idea ที่ยิงแบบ fire-and-forget เดิมหายเงียบบางครั้ง)
+      after(() => postDiscord({
         content: `🎫 **คำร้องแจ้งปัญหาใหม่${streamTag}** ${requestNo}\n👤 ${fullName || "-"}${body.reporterPhone ? ` · ☎️ ${body.reporterPhone}` : ""}\n🏷️ ${(body.problemTypes ?? []).join(", ") || "-"} · ⚡ ${body.priority ?? "-"}\n📝 ${(body.description ?? "").slice(0, 300)}`,
-      }, stream.code).catch(() => {});
+      }, stream.code).catch(() => {}));
     }
 
     return NextResponse.json({ success: true, requestNo, trackToken });

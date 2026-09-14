@@ -1,4 +1,4 @@
-import { NextResponse, type NextRequest } from "next/server";
+import { NextResponse, type NextRequest, after } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { postDiscord } from "@/lib/notify";
 import { Prisma } from "@prisma/client";
@@ -145,9 +145,10 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: "ออกเลขคำร้องไม่สำเร็จ กรุณาลองใหม่" }, { status: 503 });
     }
 
-    postDiscord({
+    // ต้องผ่าน after() ไม่ใช่ fire-and-forget เฉยๆ — ดูคอมเมนต์เหตุผลใน report-issue/route.ts
+    after(() => postDiscord({
       content: `🛒 **คำขอเบิกอุปกรณ์** ${requestNo}\n👤 ${body.reporterName!.trim()}\n${items.map((i) => `📦 ${i.itemDescription} × ${i.quantity}`).join("\n")}\n⚡ ${priority}${body.reason?.trim() ? `\n📝 ${body.reason.trim().slice(0, 300)}` : ""}`,
-    }, "procurement").catch(() => {});
+    }, "procurement").catch(() => {}));
 
     return NextResponse.json({ success: true, requestNo, trackToken });
   } catch (e) {
