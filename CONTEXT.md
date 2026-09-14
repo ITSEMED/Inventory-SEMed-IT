@@ -289,6 +289,48 @@ shows two numbers: its own stream's % (what that team can act on) and the combin
 actually reconciles with `/kpi/p1_ack_sla`) — never present only the per-stream number labeled "KPI
 P1".
 
+### Improvement ideas
+
+**Improvement Idea (ไอเดียปรับปรุงพัฒนาระบบ)**:
+What an employee submits through a public form to say "I wish a system did X" or "we should build
+Y" — a suggestion for IT to evaluate on its own schedule, not a report of something broken. Numbered
+`II-YYYYMMDD-####`. Distinct from a **Request** (`docs/adr/0016`): nobody is waiting on a deadline
+for an Idea, so it carries no SLA clock and feeds no KPI. Any development request for HIS or CRM
+(not just Nexus) also comes through here, not through `/report-issue?stream=his|crm` — that intake
+is for defects with a working-hours SLA, not "add a feature."
+_Avoid_: Request, Ticket, คำร้อง, Feature request (as a synonym mixing English/Thai casually).
+
+**Idea status**:
+Five values: `new` → `reviewing` → one of `parked` / `rejected` / `promoted`. `parked` is *not*
+terminal — it means "IT agrees this is worth doing, no capacity right now," and stays open
+indefinitely for reconsideration. `rejected` and `promoted` are terminal. A rejection may carry a
+reason, visible to the reporter, but a reason is never required to reject.
+_Avoid_: Cancelled, Closed (both read as terminal — `parked` deliberately is not), On hold (that
+term is retired elsewhere in this codebase for `RequestStatus.on_hold`, which means something else).
+
+**Published** (เผยแพร่):
+A separate flag from status — an Idea defaults to hidden from the public listing no matter its
+status, and IT opts each one in explicitly. Only `new`/`reviewing`/`parked`/`promoted` Ideas are
+ever eligible; `rejected` is never publishable and disappears from the public listing outright, no
+badge, no reason shown there (the reporter still sees the reason on their own tracking page — that's
+a different audience). The public listing also shows Department, never the reporter's name.
+_Avoid_: Approved, Visible (says nothing about who decided).
+
+**Promoted**:
+An Idea's terminal status once IT turns it into a real `BudgetProject` — the moment of hand-off, not
+the moment the resulting project finishes. A promoted Idea keeps a link back to the project it
+became so the origin is never lost.
+_Avoid_: Approved (an Idea is never "approved" as a document — only a `BudgetProject`'s `docStatus`
+is).
+
+**Supporter**:
+An employee, picked by name from the employee directory (not free-text, not anonymous), who backs
+an Idea someone else submitted. Identity is required precisely so one person can't back the same
+Idea twice under different names. The count shown publicly reads "เจอปัญหาเดียวกัน N คน" ("N people
+have hit this too") — framed as evidence of need, not as a popularity score.
+_Avoid_: Vote, Like, Upvote (all read as popularity contests; a Supporter count is a headcount of
+people affected, which is what IT actually prioritizes on).
+
 ### Access requests
 
 **ใบขอสิทธิ์ (Access Request — grant, FM-IT-01)**:

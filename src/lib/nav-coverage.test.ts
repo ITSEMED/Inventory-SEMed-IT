@@ -80,7 +80,7 @@ const OFF_MENU_OK = [
   /\[[^\]]+\]/,                 // หน้ารายละเอียด/หน้าที่ต้องมี id — เข้าจากรายการเสมอ
   /^\/$/,                        // landing portal
   /^\/(login|reset-password)$/,  // ยังไม่ล็อกอิน
-  /^\/(report-issue|loan-request|procurement-request|access-request|design-request)$/, // ฟอร์มสาธารณะ เข้าจาก QR/ลิงก์ที่แชร์ (การ์ดใน /service)
+  /^\/(report-issue|loan-request|procurement-request|access-request|design-request|improvement-ideas)$/, // ฟอร์มสาธารณะ เข้าจาก QR/ลิงก์ที่แชร์ (การ์ดใน /service)
   /^\/(track|track-request|track-loan|track-design)$/,   // หน้าติดตามสถานะแบบมี token
   /^\/print(\/|$)|\/print$/,     // หน้าสำหรับพิมพ์ เปิดจากปุ่มพิมพ์ในหน้าแม่
   /^\/kb\/(category|grill-with-docs|new)/, // เข้าจากในหน้า /kb เอง (ปุ่ม "เพิ่มเอกสาร")

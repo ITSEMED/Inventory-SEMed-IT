@@ -69,6 +69,9 @@ const config: Config = {
         teal: "hsl(var(--teal))",
         /** สีบริการ "ปัญหาระบบ CRM" บนหน้าสาธารณะ (/service) — คู่กับ teal ด้านบน */
         lime: "hsl(var(--lime))",
+        /** สีบริการ "เสนอไอเดียปรับปรุงพัฒนาระบบ" บนหน้าสาธารณะ (/service, /improvement-ideas) —
+            เพิ่มใหม่ (T-I, 2569-09-14) ดู globals.css */
+        gold: "hsl(var(--gold))",
         border: "hsl(var(--border))",
         /** ขอบของที่กดได้/กล่องบรรจุ — ผ่าน 3:1 (WCAG 1.4.11) ใช้กับปุ่ม/การ์ด ไม่ใช้กับเส้นแบ่ง */
         "border-strong": "hsl(var(--border-strong))",

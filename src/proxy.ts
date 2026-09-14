@@ -94,6 +94,10 @@ export async function proxy(request: NextRequest) {
     // 2569-09-04 — ก่อนหน้านี้ทดสอบผ่านแค่เรียก action ตรง ๆ ไม่เคยเปิดหน้าเว็บแบบไม่ล็อกอิน)
     request.nextUrl.pathname.startsWith("/design-request") ||
     request.nextUrl.pathname.startsWith("/api/design-request") ||
+    // ฟอร์มสาธารณะคลังไอเดียปรับปรุงพัฒนาระบบ (T-J/#39) — เรียนจากบั๊กเดียวกับ /design-request ข้างบน
+    // เพิ่ม allowlist ตั้งแต่ตอนสร้างฟอร์ม ไม่รอให้เจอ redirect วนไป /login ตอนทดสอบจริง
+    request.nextUrl.pathname.startsWith("/improvement-ideas") ||
+    request.nextUrl.pathname.startsWith("/api/improvement-ideas") ||
 
     request.nextUrl.pathname.startsWith("/api/health") ||
     request.nextUrl.pathname.startsWith("/api/cron/") ||

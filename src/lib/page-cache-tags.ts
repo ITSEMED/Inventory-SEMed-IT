@@ -22,4 +22,8 @@ export const PAGE_CACHE_TAGS = {
   phoneDirectory: "page:phone-directory",
   agentComputers: "page:agent-computers",
   procurement: "page:procurement",
+  // คลังไอเดียปรับปรุงพัฒนาระบบ (T-J/#39) — หน้าสาธารณะ /improvement-ideas เองยังไม่ครอบ
+  // unstable_cache (force-dynamic ธรรมดาเหมือนฟอร์มสาธารณะอื่นทุกใบ) แต่ยังคง updateTag ที่จุดสร้าง
+  // ไอเดีย/กดสนับสนุนไว้ เผื่อกระดาน Nexus (T-K/#40) ครอบ unstable_cache ทีหลัง
+  improvementIdeas: "page:improvement-ideas",
 } as const;

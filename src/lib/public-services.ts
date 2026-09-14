@@ -1,4 +1,4 @@
-import { Wrench, Stethoscope, Contact, Palette, ShoppingCart, Laptop, KeyRound, type LucideIcon } from "lucide-react";
+import { Wrench, Stethoscope, Contact, Palette, ShoppingCart, Laptop, KeyRound, Lightbulb, type LucideIcon } from "lucide-react";
 
 /**
  * แหล่งความจริงเดียวของ "บริการสาธารณะ" — ใช้ร่วมกันโดยหน้าฮับ (/service), หน้าฟอร์มทั้งหมด, และหน้า
@@ -32,7 +32,7 @@ import { Wrench, Stethoscope, Contact, Palette, ShoppingCart, Laptop, KeyRound, 
  * static เท่านั้น ประกอบสตริงแล้วคลาสจะไม่ถูก generate เข้าไฟล์ CSS จริง
  */
 
-export type ServiceKey = "repair" | "his" | "crm" | "design" | "procurement" | "loan" | "access";
+export type ServiceKey = "repair" | "his" | "crm" | "design" | "procurement" | "loan" | "access" | "idea";
 
 type ServiceSkin = {
   /** ใส่ลง CSS custom property --svc ผ่าน inline style เท่านั้น (เช่น style={{ "--svc": skin.varRef } as React.CSSProperties}) */
@@ -228,10 +228,37 @@ export const PUBLIC_SERVICES: Record<ServiceKey, PublicServiceDef> = {
       pillHoverBorder: "hover:border-sky/50", pillHoverBg: "hover:bg-sky/[0.12]",
     },
   },
+  /** เสนอไอเดียปรับปรุงพัฒนาระบบ — สีทองใหม่ (--gold) เพิ่มเข้ามาเฉพาะรอบนี้ (T-I) ตัดสินใจแล้วว่า
+   * ไม่ยืมสีบริการอื่น เพราะช่องสีเดิม 7 สีเต็มหมดแล้ว และ "ทอง/หลอดไฟ" เข้ากับธีมไอเดียโดยไม่ต้อง
+   * แย่งความหมายจากบริการอื่น — ยังไม่มีหน้าติดตามสถานะแยกของตัวเอง (trackHref: undefined เหมือน
+   * his/crm ตอนที่ยังไม่มีหน้าเฉพาะ) ปุ่ม "มีรหัสติดตามอยู่แล้ว" ใน ServiceHero จึงพา ไป /service
+   * แทน — T-K (#40) ต้องเพิ่มหน้า track ของโมดูลนี้ + resolveTrackToken() ให้รู้จัก kind "idea" ด้วย
+   * ถ้าจะให้ค้นหารวมที่ /service เจอ */
+  idea: {
+    key: "idea",
+    href: "/improvement-ideas",
+    trackHref: undefined,
+    icon: Lightbulb,
+    hubTitle: "เสนอไอเดียปรับปรุงพัฒนาระบบ",
+    hubDesc: "อยากให้ระบบไหนทำอะไรเพิ่ม เสนอได้ที่นี่ — เก็บไว้พิจารณา ไม่มีกำหนดตอบ",
+    skin: {
+      varRef: "var(--gold)",
+      inkRef: "var(--gold-foreground)",
+      chip: "border-gold/25 bg-gold/10 text-gold",
+      text: "text-gold",
+      heroGlow: "bg-gold/15",
+      blob: "bg-gold/10",
+      beam: "via-gold",
+      rail: "bg-gold",
+      pillBorder: "border-gold/30", pillBg: "bg-gold/[0.07]",
+      pillHoverBorder: "hover:border-gold/50", pillHoverBg: "hover:bg-gold/[0.12]",
+    },
+  },
 };
 
-/** ลำดับการ์ดบนหน้า /service — repair/his/crm เรียงติดกันเพราะเป็นตระกูล "แจ้งปัญหา" เดียวกัน */
-export const SERVICE_ORDER: ServiceKey[] = ["repair", "his", "crm", "design", "procurement", "loan", "access"];
+/** ลำดับการ์ดบนหน้า /service — repair/his/crm เรียงติดกันเพราะเป็นตระกูล "แจ้งปัญหา" เดียวกัน
+ *  "idea" อยู่ท้ายสุด (การ์ดใบที่ 8, T-I) — เป็นการ "เสนอ" ไม่ใช่ "แจ้ง/ขอ" แบบ 7 ใบข้างหน้า */
+export const SERVICE_ORDER: ServiceKey[] = ["repair", "his", "crm", "design", "procurement", "loan", "access", "idea"];
 
 /** ช่วยตั้ง CSS custom property --svc/--svc-soft ให้ subtree — ต้อง cast เป็น React.CSSProperties
  * เสมอ (TS ไม่มี index signature ให้ property ที่ขึ้นต้นด้วย -- โดยกำเนิด) ใช้ค่าเดียวกันทั้งคู่เพราะ

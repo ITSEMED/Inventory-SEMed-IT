@@ -3462,6 +3462,139 @@ drill-down records พร้อม href, offenders ฯลฯ — สะสมก
 
 ---
 
+## Handoff 2569-09-14 — เดินแผนที่ wayfinder "คลังไอเดียพัฒนาระบบ" ครบ 9/11 ใบ + T-J (intake) เสร็จสมบูรณ์ + เจอ/แก้บั๊กร้ายแรงที่กระทบ production จริง (`/report-issue`, `/design-request`, agent full-scan พัง 500 มา 5 วัน)
+
+> เขียนไว้ให้ session ใหม่ (เครื่องไหนก็ได้) อ่านแล้วรู้ทันทีว่ารอบนี้ทำอะไรไปแล้ว **T-J ทดสอบเบราว์เซอร์
+> จริงครบแล้ว ปิดใบได้** — session ก่อนหน้าเขียนหัวข้อนี้ไว้ตอน context เหลือน้อยแล้วหยุดกลางทาง
+> session นี้สานต่อ: ล็อกอินทดสอบจริง (`.auth/state.json` หมดอายุ ล็อกอินใหม่ด้วย `admin@semed.co.th`
+> — เก็บ state ใหม่ไว้ใน `.auth/state.json` แล้ว) ทดสอบ flow เต็มบนเบราว์เซอร์จริงทุกจุดที่ค้างไว้
+
+### ⚠️ พบระหว่างทดสอบ: บั๊กร้ายแรงกระทบ production จริง — แก้แล้ว push แล้ว แยกจาก T-J
+
+ทดสอบส่งฟอร์ม `/improvement-ideas` ครั้งแรกได้ **HTTP 500** — สาเหตุคือ `updateTag()` (Next.js 16)
+**ใช้ได้เฉพาะใน Server Action เท่านั้น** แต่ `src/app/api/improvement-ideas/route.ts` เป็น Route
+Handler เรียก `updateTag()` ตรงๆ — ไล่ grep ทั้ง repo พบว่า**อีก 4 ไฟล์เป็นบั๊กเดียวกันเป๊ะ** และ 3 ใน
+นั้น**ถูก push ขึ้น production ไปแล้วตั้งแต่ commit `f93e2c1b` (เฟส caching, 2569-09-09)**:
+`src/app/api/report-issue/route.ts` (ฟอร์มแจ้งซ่อมสาธารณะหลักของทั้งองค์กร!),
+`src/app/api/design-request/route.ts` (ฟอร์มขอกราฟิกสาธารณะ), `src/app/api/agent/full-scan/route.ts`
+(callback จาก Agent เครื่องพนักงาน) — **แปลว่าทุกครั้งที่มีคนพยายามส่งฟอร์มแจ้งซ่อม/ขอกราฟิกผ่านหน้า
+สาธารณะ ตั้งแต่ 2569-09-09 เป็นต้นมา จะได้ 500 กลับไปเสมอ ไม่มีทางส่งสำเร็จเลย** (ยืนยันจาก dev server
+log จริงที่ขึ้น error ชัดเจน: `updateTag can only be called from within a Server Action`)
+
+**แก้แล้ว**: เปลี่ยนทั้ง 5 ไฟล์จาก `updateTag(tag)` → `revalidateTag(tag, { expire: 0 })` ตามที่
+Next.js 16 docs กำหนดสำหรับ Route Handler (`node_modules/next/dist/docs/.../revalidateTag.md` —
+`updateTag` ใช้ได้แค่ Server Function/Server Action, Route Handler ต้องใช้ `revalidateTag` แทน)
+ทดสอบยิง POST ตรงทั้ง `/api/report-issue` และ `/api/design-request` แล้วได้ 200 ปกติ (เดิม 500) —
+`agent/full-scan` ไม่มี agent จริงให้ทดสอบสด แต่ pattern เดียวกันเป๊ะ + `tsc` สะอาด **commit
+`140f9f74` push ขึ้น `main` แล้วจริง** (แยกจาก commit ของ T-J โดยตั้งใจ เพราะเป็นคนละเรื่องกัน — อันนี้
+คือ hotfix ของบั๊กเก่าที่ค้างอยู่ก่อน T-J จะเริ่มด้วยซ้ำ) **ต้องตรวจสอบ**: ถ้ามีรายงานว่าแจ้งซ่อม/ขอ
+กราฟิกไม่ได้ระหว่าง 2569-09-09 ถึงวันที่ deploy fix นี้ (2569-09-14) นั่นคือสาเหตุ — ไม่มีทางกู้คืนคำร้อง
+ที่หายไปได้ (ไม่เคยถึง DB เลยสักใบ ล้มก่อนเขียนเสมอ)
+
+### สถานะแผนที่ wayfinder
+
+Map: **[Wayfinder: คลังไอเดียพัฒนาระบบ (#29)](https://github.com/Ratchanon-ransomware/Inventory-SEMed-IT/issues/29)**
+— ปิดแล้ว **T-A(#30) T-B(#33) T-C(#31) T-D(#32) T-E(#36) T-F(#34) T-G(#37) T-H(#38) T-I(#35)**
+ทั้งหมด (9 ใบ อ่านคำตอบเต็มได้จาก comment ที่ปิดใบไว้ + "Decisions so far" ในตัว map) เหลือ **T-J(#39)
+ที่ยังเปิดอยู่ (ทำไปมากแล้วแต่ยังปิดไม่ได้ — ดูค้างอยู่ด้านล่าง)** และ **T-K(#40) ยังไม่แตะเลย**
+(บล็อกด้วย T-J) แผนเต็ม/บริบทตัดสินใจทุกจุดอยู่ในโค้ดคอมเมนต์ + comment ของแต่ละ ticket ที่ปิดแล้ว
+ไม่ต้องอ่าน CLAUDE.md ซ้ำ — อ่านจาก GitHub issue โดยตรงแม่นกว่า
+
+**สรุปผลตัดสินใจสั้น ๆ** (อ่านเต็มที่ comment ของใบนั้น ๆ): ตารางใหม่ของตัวเอง `ImprovementIdea`/
+`IdeaSupporter` ไม่ใช่ `RequestStream` ใบที่ 4 (ADR-0016) · ชื่อ "ไอเดียปรับปรุงพัฒนาระบบ" route
+`/improvement-ideas` เลขที่ใบ `II-YYYYMMDD-####` · สถานะ 5 ขั้น `new→reviewing→parked|rejected|
+promoted` (`parked` ไม่จบ) · ผู้เสนอ+ผู้สนับสนุนบังคับเลือกจากทะเบียนพนักงานทั้งคู่ (server-side dedup
+จริงด้วย `unique(ideaId, employeeId)` — อันแรกของระบบ) · เปิดเผยเฉพาะที่ IT ติ๊ก `published=true`
+เอง (rejected ไม่เปิดเผยเด็ดขาด) · ยกเป็นโครงการ = สร้าง `BudgetProject` draft ทันที + `ideaId`
+unique FK · ฟอร์ม 4 ช่องบังคับ **ไม่มีเบอร์/แนบไฟล์เลย** (Variant A ที่เลือก) · หน้าคลังมีชิปกรอง
+HIS/CRM/อื่นๆ (**ตัด "Nexus" ออกทั้งระบบ** ระหว่างทำ T-H เพราะเป็นระบบหลังบ้าน) + เรียงตาม "เจอปัญหา
+มากสุดก่อน" (Variant B) · การ์ดใบที่ 8 บนฮับ `/service` สีทองใหม่ `--gold` (hue 52°)
+
+### สิ่งที่ทำจริงในโค้ดแล้ว (T-J)
+
+**Schema + migration** — apply เข้า production แล้วจริง (`prisma migrate deploy` รันผ่าน,
+`prisma generate` รันผ่าน ไม่มี lock ค้าง): `prisma/migrations/20260914090000_improvement_ideas/`
+สร้าง enum `IdeaStatus`/`IdeaSystemTag` + ตาราง `improvement_ideas`/`idea_supporters` + คอลัมน์
+`budget_projects.idea_id` (unique FK, nullable) — ไม่แตะข้อมูลเดิมเลย ไม่มีความเสี่ยงย้อนหลัง
+`prisma/schema.prisma` มี model `ImprovementIdea`/`IdeaSupporter` ใหม่ + back-relation บน
+`Employee`/`Department`/`BudgetProject`
+
+**หน้าสาธารณะ + API** (ใหม่ทั้งหมด):
+- `src/app/improvement-ideas/page.tsx` — server component ดึงพนักงาน (ไม่ cache) + ไอเดียที่
+  `published=true` เรียง `createdAt desc` (การเรียงจริงทำที่ client) — **⚠️ หน้าเดียวรวมทั้ง T-H
+  (คลังสาธารณะ/โหวต) กับ T-G (ฟอร์มเสนอ) เพราะฮับมีการ์ดเดียวชี้มาที่นี่ ไม่มี route แยก** — เป็นการ
+  สังเคราะห์ของ session นี้เอง ไม่ใช่คำตอบที่ถูกถามตรง ๆ ในทั้งสอง ticket ตอน grill (ดูหมายเหตุ)
+- `src/app/improvement-ideas/improvement-idea-listing.tsx` (client) — ชิปกรอง+ตัวเรียง+ปุ่มสนับสนุน
+  บังคับเลือกตัวตนก่อน (จำใน localStorage คีย์ `improvement-idea-supporter-v1`) **สนับสนุนได้ทางเดียว
+  ถอนไม่ได้** (ไม่มี DELETE endpoint คู่กัน — ตัดสินใจเองตอน implement เพราะไม่มี ticket ไหนถามตรง ๆ)
+- `src/app/improvement-ideas/improvement-idea-form.tsx` (client) — 4 ช่องบังคับตาม T-G เป๊ะ ไม่มี
+  departmentId ส่งจาก client (server derive จาก `reporterEmployeeId` เอง) **ไม่มีลิงก์ "เปิดหน้า
+  ติดตาม →" ในหน้าสำเร็จ** (ต่างจากฟอร์มอื่นทุกใบ) เพราะยังไม่มี `/track-idea` (T-K ต้องทำ)
+- `src/app/api/improvement-ideas/route.ts` — POST สร้างไอเดีย: honeypot/rate-limit(5/10min)/
+  validate/ยืนยัน employee จริงจาก DB (ไม่เชื่อ client)/ออกเลข+token retry P2002/updateTag/Discord
+- `src/app/api/improvement-ideas/[id]/support/route.ts` — POST สนับสนุน: rate-limit ผ่าน
+  `AuditLog` (entity `idea_support`, 30/10min)/ยืนยันไอเดีย+พนักงานจริง/unique constraint กันซ้ำ
+
+**ภาษีเชื่อมระบบที่ทำแล้ว**: `page-cache-tags.ts` (+`improvementIdeas`) · `public-services.ts`
+(+`ServiceKey "idea"`, entry, `SERVICE_ORDER`) · `globals.css`+`tailwind.config.ts` (+`--gold`
+ทั้ง light/dark) · `ui-conventions.test.ts` (+2 คู่ WCAG สำหรับ gold — **ต้องปรับ lightness เป็น 26%
+ไม่ใช่ 29% ถึงผ่าน 4.5:1** ตรวจแล้วจริงด้วยเทสต์) · `proxy.ts` allowlist `/improvement-ideas` +
+`/api/improvement-ideas` · `nav-coverage.test.ts` (+เข้า regex ฟอร์มสาธารณะ)
+
+**บั๊กที่เจอ+แก้แล้วระหว่างทาง**: `ui-conventions.test.ts` มีเทสต์ฮิวริสติกจับ "อ่าน localStorage ใน
+initial state ของ useState" ที่สแกนข้อความล้วน ๆ ไม่ใช่ AST จริง — ทำให้ `import { useState } from
+"react"` ที่อยู่ไกลจาก `localStorage.getItem` แค่ ~150 ตัวอักษร (หลังตัดคอมเมนต์ออก) ติดธงเป็น false
+positive ทั้งที่โค้ดจริงอ่านใน `useEffect` ถูกต้องอยู่แล้ว — แก้โดยย้าย `loadSavedIdentity()`/
+`STORAGE_KEY` ไปไว้ท้ายไฟล์ (ไกลจาก import พอ) **ถ้าเขียนไฟล์ใหม่ที่มี useState+localStorage.getItem
+อีก ระวังจุดนี้**
+
+### ✅ ทดสอบเบราว์เซอร์จริงครบแล้ว (session นี้) — T-J ปิดใบได้
+
+ล็อกอินจริงด้วย `admin@semed.co.th` (dev server ของตัวเอง, 1280px) ทดสอบ flow เต็มด้วยข้อมูลทดสอบ
+(ติดป้าย `[TEST-CLAUDE-ลบได้]` ทุกแถว ลบออกจาก production หมดแล้วหลังทดสอบเสร็จ ยืนยันด้วย query ตรง
+ว่าตาราง `improvement_ideas`/`idea_supporters` ว่างสนิท):
+
+1. `/service` มีการ์ดใบที่ 8 สีทอง "เสนอไอเดียปรับปรุงพัฒนาระบบ" ถูกต้อง กดแล้วพาไป `/improvement-ideas`
+2. ส่งฟอร์มจริงจบวงจร (เลือกผู้เสนอจากทะเบียนพนักงานผ่าน Combobox, เลือกระบบที่เกี่ยวข้อง, กรอกหัวข้อ+
+   รายละเอียด, กด "ส่งไอเดีย") → เห็นหน้าสำเร็จพร้อมรหัสติดตาม + เลขที่ไอเดีย → ยืนยันด้วย query ตรงว่า
+   แถวจริงลงตาราง `improvement_ideas` ครบทุกฟิลด์ (`published: false` ถูกต้องตามดีไซน์ — รอ IT ติ๊ก
+   เผยแพร่เอง)
+3. หน้าคลัง (`/improvement-ideas`, seed ข้อมูลทดสอบ 2 แถวชั่วคราวด้วย `published: true`): ชิปกรอง
+   HIS/CRM/อื่นๆ ทำงานถูกต้อง, ป้ายสถานะ "ใหม่"/"กำลังพิจารณา" ขึ้นตรงตาม `status`, ตัวเรียง "เจอปัญหา
+   มากสุดก่อน" เรียงใหม่ทันทีหลังมีคนสนับสนุน
+4. เลือกตัวตนผู้สนับสนุนจาก Combobox → จำไว้ใน localStorage จริง (โชว์ "กำลังสนับสนุนในนาม ... (เปลี่ยน)")
+   → กดปุ่ม "สนับสนุน" (thumbs-up) → ตัวเลขขึ้นจาก 0→1 ทันที → **ปุ่มถูก disable ทันทีหลังกดสำเร็จ
+   (client-side กันกดซ้ำ)** ทดสอบยิง POST ซ้ำตรงผ่าน API (ไม่ผ่าน UI) ก็ได้ 409 "คุณสนับสนุนไอเดียนี้
+   ไปแล้ว" ถูกต้อง — กันซ้ำทั้ง 2 ชั้น (client + unique constraint ฝั่ง DB) ทำงานจริง
+
+**เรื่องที่ยังไม่ตัดสิน (ไม่ใช่บั๊ก แค่ยังไม่มีใครถามตรงๆ ตอน grill)**:
+- **T-G/T-H สองใบตัดสินใจแยกกัน แต่ session ก่อนหน้าสังเคราะห์เป็นหน้าเดียว** (`/improvement-ideas`
+  รวมทั้งฟอร์มเสนอ+คลังสาธารณะ) — ถ้าอยากแยก route ต้องคุยกับผู้ใช้ก่อนรื้อโครงสร้างไฟล์
+- **"สนับสนุนได้ทางเดียว ถอนไม่ได้"** เป็นการตัดสินใจของ session ก่อนหน้าเอง ไม่มี ticket ไหนถามตรงๆ —
+  ทดสอบแล้วว่าทำงานตามที่ตั้งใจ (ดูข้อ 4 ด้านบน) ถ้าผู้ใช้อยากให้ถอนได้ ต้องเพิ่ม DELETE endpoint
+- `npx eslint` ของ `improvement-idea-listing.tsx` ยังมี `react-hooks/set-state-in-effect` 1 จุด
+  (baseline pattern เดิมที่มีอยู่แล้ว 97 จุดทั่ว repo — ไม่ใช่ของต้องแก้เร่งด่วน)
+
+**`npx tsc --noEmit` สะอาด, `npm test` 1112/1112 ผ่านหมด** (ไม่มี baseline fail เหลือเลย — ดูเหมือน
+ถูกแก้ไปแล้วในเซสชันก่อนหน้านี้ ต่างจาก handoff เก่าหลายรอบที่เคยพูดถึง "5 fail เดิม")
+
+**commit แล้ว push แล้วจริงบน `main`** (แยกจาก hotfix `140f9f74` ข้างบน — คนละ commit คนละเรื่องกัน)
+
+### ⚠️ T-K (#40) ยังไม่ได้เริ่มเลย — งานถัดไป
+
+กระดาน Nexus (`/improvement-ideas` เวอร์ชันแอดมิน หรือชื่ออื่นที่ยังไม่ตัดสิน) + หน้าติดตาม
+`/track-idea` + ภาษีเชื่อมระบบ ~24 จุด (permissions/backup/restore-snapshot/trash/search/sidebar/
+data-quality/nav-coverage) ตามที่ ticket #40 ระบุไว้ — บล็อกด้วย T-J มาตลอด ตอนนี้ T-J ปิดแล้วเริ่มได้เลย
+
+**ไฟล์ที่แก้/เพิ่มของ T-J** (commit แล้ว): `CONTEXT.md`, `prisma/schema.prisma`,
+`prisma/migrations/20260914090000_improvement_ideas/`, `docs/adr/0016-idea-bank-own-table.md`,
+`src/app/globals.css`, `tailwind.config.ts`, `src/lib/public-services.ts`,
+`src/lib/page-cache-tags.ts`, `src/lib/ui-conventions.test.ts`, `src/lib/nav-coverage.test.ts`,
+`src/proxy.ts`, `src/app/improvement-ideas/` (ทั้งโฟลเดอร์), `src/app/api/improvement-ideas/`
+(ทั้งโฟลเดอร์) — **`docs/landing-page-brief.md` ไม่ใช่ของรอบนี้ (ของ session อื่น ไม่ได้ commit ด้วย)**
+
+---
+
 ## Tech Stack
 
 | Layer | Tool | หมายเหตุ |

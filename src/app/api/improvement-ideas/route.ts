@@ -1,0 +1,147 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { revalidateTag } from "next/cache";
+import { prisma } from "@/lib/prisma";
+import { postDiscord } from "@/lib/notify";
+import { Prisma } from "@prisma/client";
+import { generateTrackToken } from "@/lib/track-token-server";
+import { getTicketConfig } from "@/lib/ticket-config";
+import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
+
+export const runtime = "nodejs";
+
+interface ImprovementIdeaBody {
+  reporterName?: string;
+  reporterEmployeeId?: number;
+  systemTag?: "his" | "crm" | "other";
+  title?: string;
+  description?: string;
+  website?: string; // honeypot
+}
+
+/** เหมือน clientIp() ใน api/design-request/route.ts — x-real-ip ก่อน แล้ว fallback ไปตัวขวาสุดของ
+ *  x-forwarded-for (ผู้เรียกปลอมเองไม่ได้ ตัวซ้ายสุด/กลางปลอมได้) */
+function getClientIp(request: NextRequest): string {
+  const real = request.headers.get("x-real-ip");
+  if (real) return real.trim();
+  const forwarded = request.headers.get("x-forwarded-for");
+  if (forwarded) {
+    const parts = forwarded.split(",").map((s) => s.trim()).filter(Boolean);
+    if (parts.length > 0) return parts[parts.length - 1];
+  }
+  return "unknown";
+}
+
+/** prefix ของวันนี้: II-YYYYMMDD- (เดินคนละสาย/คนละตารางกับ RepairRequest/DesignRequest โดยธรรมชาติ) */
+function dailyPrefix(now = new Date()): string {
+  const dateStr = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, "0")}${String(now.getDate()).padStart(2, "0")}`;
+  return `II-${dateStr}-`;
+}
+async function nextSeq(prefix: string): Promise<number> {
+  const last = await prisma.improvementIdea.findFirst({
+    where: { ideaNo: { startsWith: prefix } },
+    orderBy: { ideaNo: "desc" },
+    select: { ideaNo: true },
+  });
+  const n = last ? parseInt(last.ideaNo.slice(prefix.length), 10) : 0;
+  return (Number.isFinite(n) ? n : 0) + 1;
+}
+
+const SYSTEM_TAGS = new Set(["his", "crm", "other"]);
+
+export async function POST(request: NextRequest) {
+  let body: ImprovementIdeaBody;
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ success: false, error: "ข้อมูลที่ส่งมาไม่ถูกต้อง" }, { status: 400 });
+  }
+
+  // Honeypot: ทำเหมือนสำเร็จเงียบ ๆ ไม่เขียน DB จริง
+  if (body.website && body.website.trim() !== "") {
+    return NextResponse.json({ success: true, ideaNo: "FAKE-000" });
+  }
+
+  const ip = getClientIp(request);
+
+  try {
+    // Rate limit: 5 ใบ/10 นาทีต่อ IP — ตัวนับแยกตารางของตัวเอง (improvement_ideas) เหมือน design_requests
+    const recentCount = await prisma.improvementIdea.count({
+      where: { ipAddress: ip, createdAt: { gte: new Date(Date.now() - 10 * 60 * 1000) } },
+    });
+    if (recentCount >= 5) {
+      return NextResponse.json({ success: false, error: "ส่งไอเดียบ่อยเกินไป กรุณาลองใหม่ภายหลัง" }, { status: 429 });
+    }
+
+    const errors: string[] = [];
+    if (!body.reporterName || !body.reporterName.trim()) errors.push("กรุณากรอกชื่อผู้เสนอ");
+    if (typeof body.reporterEmployeeId !== "number") errors.push("กรุณาเลือกชื่อจากทะเบียนพนักงาน");
+    if (!body.systemTag || !SYSTEM_TAGS.has(body.systemTag)) errors.push("กรุณาเลือกระบบที่เกี่ยวข้อง");
+    if (!body.title || !body.title.trim()) errors.push("กรุณาสรุปไอเดียของท่าน");
+    if (!body.description || !body.description.trim()) errors.push("กรุณาเล่ารายละเอียด");
+    if (errors.length > 0) {
+      return NextResponse.json({ success: false, error: errors.join(", ") }, { status: 400 });
+    }
+
+    // ยืนยันว่า reporterEmployeeId เป็นพนักงานจริงที่ยังทำงานอยู่ (T-D บังคับเลือกจากทะเบียนเท่านั้น —
+    // ไม่ไว้ใจแค่ค่าที่ client ส่งมา, ดึง departmentId มาจากแถวนี้ตรง ไม่รับจาก client)
+    const employee = await prisma.employee.findFirst({
+      where: { id: body.reporterEmployeeId, deletedAt: null, isActive: true },
+      select: { id: true, departmentId: true },
+    });
+    if (!employee) {
+      return NextResponse.json({ success: false, error: "ไม่พบชื่อนี้ในทะเบียนพนักงาน กรุณาเลือกใหม่จากรายชื่อ" }, { status: 400 });
+    }
+
+    const data: Omit<Prisma.ImprovementIdeaCreateInput, "ideaNo" | "reporter"> = {
+      reporterName: body.reporterName!.trim(),
+      systemTag: body.systemTag!,
+      title: body.title!.trim(),
+      description: body.description!.trim(),
+      ipAddress: ip,
+      ...(employee.departmentId ? { department: { connect: { id: employee.departmentId } } } : {}),
+    };
+
+    // ออกเลขลำดับรายวัน + รหัสอ้างอิง พร้อม retry กันชนตอน race (unique constraint P2002)
+    const prefix = dailyPrefix();
+    let ideaNo = "";
+    let trackToken = "";
+    let created = false;
+    for (let attempt = 0; attempt < 6 && !created; attempt++) {
+      const seq = await nextSeq(prefix);
+      ideaNo = `${prefix}${String(seq).padStart(4, "0")}`;
+      trackToken = generateTrackToken();
+      try {
+        await prisma.improvementIdea.create({
+          data: { ...data, ideaNo, trackToken, reporter: { connect: { id: employee.id } } },
+        });
+        created = true;
+      } catch (e) {
+        if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") continue; // ชน → คำนวณใหม่
+        throw e;
+      }
+    }
+    if (!created) {
+      return NextResponse.json({ success: false, error: "ออกเลขไอเดียไม่สำเร็จ กรุณาลองใหม่" }, { status: 503 });
+    }
+
+    // /improvement-ideas เองยังเป็น force-dynamic ธรรมดา (ไม่ครอบ unstable_cache) แต่ยัง updateTag
+    // ไว้เผื่อกระดาน Nexus (T-K) ครอบ cache ทีหลัง
+    revalidateTag(PAGE_CACHE_TAGS.improvementIdeas, { expire: 0 });
+
+    // แจ้งเตือน Discord — สวิตช์เดียวกับฟอร์มสาธารณะอื่น (/settings/ticket-system) จงใจไม่ใส่ trackToken
+    const cfg = await getTicketConfig();
+    if (cfg.discordEnabled) {
+      postDiscord({
+        content: `💡 **ไอเดียปรับปรุงพัฒนาระบบใหม่** ${ideaNo}\n👤 ${body.reporterName}\n🏷️ ${body.systemTag!.toUpperCase()} · 📌 ${body.title}`,
+      }).catch(() => {});
+    }
+
+    return NextResponse.json({ success: true, ideaNo, trackToken });
+  } catch (e) {
+    console.error("improvement-idea submission failed", e);
+    return NextResponse.json(
+      { success: false, error: "เกิดข้อผิดพลาดในการบันทึกข้อมูล กรุณาลองใหม่อีกครั้ง" },
+      { status: 500 }
+    );
+  }
+}

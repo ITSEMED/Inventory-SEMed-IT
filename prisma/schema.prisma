@@ -326,6 +326,7 @@ model Department {
   accessRequests              AccessRequest[]
   accessBundles               AccessBundle[]
   designRequests              DesignRequest[]
+  improvementIdeas            ImprovementIdea[]
 
   @@map("departments")
 }
@@ -413,6 +414,8 @@ model Employee {
   accessSupervisorFor       AccessRequest[]           @relation("AccessRequestSupervisor")
   accessStepDecisions       AccessRequestStep[]       @relation("AccessStepApproverEmployee")
   lineLinkCodes             LineLinkCode[]
+  reportedIdeas             ImprovementIdea[]         @relation("IdeaReporter")
+  ideaSupport               IdeaSupporter[]
 
   @@index([departmentId])
   @@map("employees")
@@ -2329,6 +2332,95 @@ model DesignRequestPause {
   @@map("design_request_pauses")
 }
 
+// ─── IMPROVEMENT IDEA BANK (คลังไอเดียปรับปรุงพัฒนาระบบ) ──────────────────────
+// ออกแบบผ่าน /wayfinder (map #29, ปิดครบ T-A..T-I) — docs/adr/0016-idea-bank-own-table.md อธิบายว่า
+// ทำไมได้ตารางของตัวเอง ไม่ใช่ RequestStream ใบที่ 4: ไม่มี SLA/นาฬิกา/KPI เลย + มี 3 อย่างที่ Request
+// ไม่มีแนวคิดรองรับ (โหวตสนับสนุน, หน้าสาธารณะแบบรายการ, สถานะ "parked" ที่เปิดค้างไม่มีกำหนด)
+// ดู CONTEXT.md § "Improvement ideas" สำหรับคำศัพท์เต็ม
+
+/// สถานะไอเดีย (T-B) — parked ไม่ใช่สถานะจบ ("IT เห็นด้วยว่าน่าทำ แค่ยังไม่มีกำลังตอนนี้") เปิดค้างไว้
+/// รอหยิบขึ้นมาทำได้ไม่จำกัดเวลา · rejected/promoted เป็นสถานะจบ
+enum IdeaStatus {
+  new
+  reviewing
+  parked
+  rejected
+  promoted
+}
+
+/// ป้ายระบบที่ไอเดียเกี่ยวข้อง (T-G ปิดแล้ว, ตัด "nexus" ออกระหว่างทำ T-H — Nexus เป็นระบบหลังบ้านของ IT
+/// เอง พนักงานทั่วไปไม่ได้ใช้ตรง จึงไม่ใช่ตัวเลือกที่มีความหมายสำหรับผู้เสนอ)
+enum IdeaSystemTag {
+  his
+  crm
+  other
+}
+
+/// คลังไอเดียปรับปรุงพัฒนาระบบ — พนักงานเสนอผ่านฟอร์มสาธารณะ /improvement-ideas ไม่มีคนนั่งรอคำตอบตาม
+/// กำหนด จึงไม่มี SLA ไม่มีนาฬิกา ไม่เข้า KPI ใดๆ (ต่างจาก RepairRequest/DesignRequest โดยเจตนา)
+model ImprovementIdea {
+  id         Int     @id @default(autoincrement())
+  ideaNo     String  @unique @map("idea_no") @db.VarChar(30) // II-YYYYMMDD-NNNN
+  trackToken String? @unique @map("track_token") @db.VarChar(8)
+
+  reporterName String @map("reporter_name") @db.VarChar(100)
+  /// บังคับเลือกจากทะเบียนพนักงาน (T-D) — ไม่มีทางเลือกกรอกอิสระ/ไม่ระบุตัว ใช้กันโหวต/เสนอซ้ำ
+  reporterEmployeeId Int  @map("reporter_employee_id")
+  departmentId       Int? @map("department_id")
+
+  systemTag   IdeaSystemTag @map("system_tag")
+  title       String        @db.VarChar(200) // สรุป 1 บรรทัด
+  description String // เล่ารายละเอียด (ปัญหา/เจอบ่อยแค่ไหน/ทำอย่างไรแทน/ใครเจอด้วย — placeholder ในช่องเดียว ไม่แยกขั้น)
+
+  status IdeaStatus @default(new)
+  /// เห็นได้ที่หน้าติดตามของผู้เสนอเท่านั้น (คนละผู้ชมจากหน้าคลังสาธารณะ) — ไม่บังคับกรอก (T-B)
+  rejectionReason String? @map("rejection_reason")
+
+  /// ธงเปิดเผยแยกจาก status โดยตั้งใจ (T-E) — ค่าเริ่มต้นซ่อนเสมอ IT เปิดเผยเองทีละใบ เฉพาะสถานะ
+  /// new/reviewing/parked/promoted เท่านั้นที่เปิดเผยได้ — rejected ห้ามเปิดเผยเด็ดขาด ดู
+  /// CONTEXT.md § "Published"
+  published Boolean @default(false)
+
+  rejectedAt DateTime? @map("rejected_at")
+  /// จังหวะยกเป็น BudgetProject แล้ว (hand-off) — ไม่ใช่ตอนโครงการเสร็จจริง (T-F)
+  promotedAt DateTime? @map("promoted_at")
+
+  ipAddress String? @map("ip_address") @db.VarChar(45)
+
+  /// soft-delete — กู้คืนได้ที่ถังขยะ เหมือน RepairRequest/DesignRequest
+  deletedAt DateTime? @map("deleted_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+
+  department Department?     @relation(fields: [departmentId], references: [id])
+  reporter   Employee        @relation("IdeaReporter", fields: [reporterEmployeeId], references: [id], onDelete: Restrict)
+  supporters IdeaSupporter[]
+  project    BudgetProject?
+
+  @@index([status])
+  @@index([published])
+  @@index([systemTag])
+  @@index([deletedAt])
+  @@map("improvement_ideas")
+}
+
+/// ผู้สนับสนุนไอเดีย (Supporter, T-D) — เลือกชื่อจากทะเบียนพนักงานเหมือนผู้เสนอ กันโหวตซ้ำจริงด้วย
+/// unique(ideaId, employeeId) ฝั่งเซิร์ฟเวอร์ — อันแรกของระบบที่ทำ dedup แบบนี้จริง (ต่างจากปุ่ม
+/// "มีประโยชน์" ของ KB ที่กันซ้ำแค่ localStorage ฝั่ง client) จำนวนผู้สนับสนุนนับสดจาก _count เสมอ
+/// ไม่มีคอลัมน์ตัวนับซ้อน (กันมีแหล่งความจริงที่สอง)
+model IdeaSupporter {
+  id         Int      @id @default(autoincrement())
+  ideaId     Int      @map("idea_id")
+  employeeId Int      @map("employee_id")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  idea     ImprovementIdea @relation(fields: [ideaId], references: [id], onDelete: Cascade)
+  employee Employee        @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@unique([ideaId, employeeId])
+  @@map("idea_supporters")
+}
+
 // ─── PROCUREMENT REQUESTS (ขอของใหม่/ทดแทน → ตรวจ → อนุมัติ → PO → รับเข้า → เบิก) ──
 
 /// สถานะคำร้องขอ/จัดซื้อ — ต้นน้ำก่อนของเข้าคลัง/เบิก (จบด้วยการเรียก stock actions เดิม)
@@ -3346,9 +3438,13 @@ model BudgetProject {
   closureNextStep String?             @map("closure_next_step")
   closedByEmail   String?             @map("closed_by_email") @db.VarChar(120)
   closedAt        DateTime?           @map("closed_at")
+  /// ลิงก์ย้อนกลับไปไอเดียต้นกำเนิด ถ้าโครงการนี้ถูกยกมาจากคลังไอเดีย (T-F) — unique เพราะเวอร์ชันนี้
+  /// เป็นความสัมพันธ์ 1:1 (ไอเดียหลายใบเรื่องเดียวกันต้องเลือกใบเดียวเป็นตัวแทนก่อนกดยก ไม่มีกลไกรวม)
+  ideaId          Int?                @unique @map("idea_id")
   createdAt       DateTime            @default(now()) @map("created_at")
   updatedAt       DateTime            @updatedAt @map("updated_at")
   department      Department?         @relation(fields: [departmentId], references: [id])
+  idea            ImprovementIdea?    @relation(fields: [ideaId], references: [id])
 
   activities     BudgetProjectActivity[]
   issues         BudgetProjectIssue[]
