@@ -149,7 +149,7 @@ export async function POST(request: NextRequest) {
       after(async () => {
         const dept = await departmentName(deptId);
         return postDiscord({
-          content: `💡 **ไอเดียปรับปรุงพัฒนาระบบใหม่** ${ideaNo}\n👤 ${body.reporterName}${dept ? `\n🏢 ${dept}` : ""}\n🏷️ ${body.systemTag!.toUpperCase()} · 📌 ${body.title}`,
+          content: `💡 **ไอเดียปรับปรุงพัฒนาระบบใหม่** ${ideaNo}\n👤 ${body.reporterName}${dept ? `\n🏢 ${dept}` : ""}\n🏷️ ${body.systemTag!.toUpperCase()} · 📌 ${body.title}\n📝 ${(body.description ?? "").trim().slice(0, 300)}${body.frequency?.trim() ? `\n🔁 เจอบ่อยแค่ไหน: ${body.frequency.trim()}` : ""}${body.workaround?.trim() ? `\n🔧 วิธีแก้ชั่วคราวตอนนี้: ${body.workaround.trim()}` : ""}`,
         }, "idea").catch(() => {});
       });
     }

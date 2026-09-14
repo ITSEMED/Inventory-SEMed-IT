@@ -207,10 +207,20 @@ export async function POST(request: NextRequest) {
       // การทดสอบ mockup 2569-09-14: design/loan/idea ที่ยิงแบบ fire-and-forget เดิมหายเงียบบางครั้ง)
       const deptId = body.departmentId;
       const loc = (body.location ?? "").trim();
+      // ฟิลด์ custom ที่แอดมินเพิ่มเองผ่าน /settings/ticket-form (ไม่มี mapsTo) เก็บใน extraData เป็น
+      // { [key]: { label, value } } — ใส่ต่อท้ายทุกรายการที่มีค่าจริง (checkbox/array แสดงคั่น ", ")
+      const extraLines = Object.values(body.extraData ?? {})
+        .filter((e): e is { label?: string; value?: unknown } => !!e && typeof e === "object")
+        .map((e) => {
+          const v = Array.isArray(e.value) ? e.value.join(", ") : String(e.value ?? "").trim();
+          return v ? `🔸 ${e.label ?? "-"}: ${v}` : null;
+        })
+        .filter((line): line is string => !!line)
+        .join("\n");
       after(async () => {
         const dept = await departmentName(deptId);
         return postDiscord({
-          content: `🎫 **คำร้องแจ้งปัญหาใหม่${streamTag}** ${requestNo}\n👤 ${fullName || "-"}${body.reporterPhone ? ` · ☎️ ${body.reporterPhone}` : ""}${dept ? `\n🏢 ${dept}` : ""}${loc ? `\n📍 ${loc}` : ""}\n🏷️ ${(body.problemTypes ?? []).join(", ") || "-"} · ⚡ ${body.priority ?? "-"}\n📝 ${(body.description ?? "").slice(0, 300)}`,
+          content: `🎫 **คำร้องแจ้งปัญหาใหม่${streamTag}** ${requestNo}\n👤 ${fullName || "-"}${body.reporterPhone ? ` · ☎️ ${body.reporterPhone}` : ""}${dept ? `\n🏢 ${dept}` : ""}${loc ? `\n📍 ${loc}` : ""}${body.incidentDate ? `\n📅 เริ่มมีปัญหา: ${body.incidentDate}` : ""}\n🏷️ ${(body.problemTypes ?? []).join(", ") || "-"} · ⚡ ${body.priority ?? "-"}\n📝 ${(body.description ?? "").slice(0, 300)}${extraLines ? `\n${extraLines}` : ""}${attachments.length ? `\n📎 แนบไฟล์ ${attachments.length} รายการ` : ""}`,
         }, stream.code).catch(() => {});
       });
     }

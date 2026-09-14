@@ -182,7 +182,7 @@ export async function POST(request: NextRequest) {
     after(async () => {
       const dept = await departmentName(deptId);
       return postDiscord({
-        content: `📋 **คำขอยืมอุปกรณ์ใหม่** ${created.map((c) => c.loanNo).join(", ")}\n👤 ${body.borrowerName!.trim()}${body.borrowerPhone ? ` · ☎️ ${body.borrowerPhone}` : ""}${dept ? `\n🏢 ${dept}` : ""}\n📦 ${created.map((c) => c.assetLabel).join(", ")}\n📝 ${body.purpose!.trim().slice(0, 300)}`,
+        content: `📋 **คำขอยืมอุปกรณ์ใหม่** ${created.map((c) => c.loanNo).join(", ")}\n👤 ${body.borrowerName!.trim()}${body.borrowerPhone ? ` · ☎️ ${body.borrowerPhone}` : ""}${dept ? `\n🏢 ${dept}` : ""}\n📦 ${created.map((c) => c.assetLabel).join(", ")}\n📅 ${body.startDate} – ${body.endDate}\n📝 ${body.purpose!.trim().slice(0, 300)}`,
       }, "loan").catch(() => {});
     });
 

@@ -145,7 +145,7 @@ export async function POST(request: NextRequest) {
       after(async () => {
         const dept = await departmentName(deptId);
         return postDiscord({
-          content: `🎨 **งานสั่งทำกราฟิกใหม่** ${requestNo}\n👤 ${body.requesterName}${body.requesterPhone ? ` · ☎️ ${body.requesterPhone}` : ""}${dept ? `\n🏢 ${dept}` : ""}\n🏷️ ${body.workType} · 📌 ${body.title}\n📅 ต้องการภายใน ${body.requestedDueDate ?? "-"}`,
+          content: `🎨 **งานสั่งทำกราฟิกใหม่** ${requestNo}\n👤 ${body.requesterName}${body.requesterPhone ? ` · ☎️ ${body.requesterPhone}` : ""}${dept ? `\n🏢 ${dept}` : ""}\n🏷️ ${body.workType} · 📌 ${body.title}\n📝 ${(body.description ?? "").trim().slice(0, 300)}${body.sizeSpec?.trim() ? `\n📐 ขนาด/สเปค: ${body.sizeSpec.trim()}` : ""}${quantity ? `\n🔢 จำนวน: ${quantity}` : ""}${body.channel?.trim() ? `\n📡 ช่องทางที่ใช้: ${body.channel.trim()}` : ""}\n📅 ต้องการภายใน ${body.requestedDueDate ?? "-"}${attachments.length ? `\n📎 แนบไฟล์ ${attachments.length} รายการ` : ""}`,
         }, "design").catch(() => {});
       });
     }

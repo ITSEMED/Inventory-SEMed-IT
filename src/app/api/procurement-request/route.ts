@@ -10,6 +10,7 @@ export const runtime = "nodejs";
 const VALID_PRIORITIES = ["low", "medium", "high"] as const;
 
 const VALID_KINDS = ["new", "replace_broken", "replace_lost"] as const;
+const KIND_LABEL: Record<string, string> = { new: "เบิกใหม่", replace_broken: "ทดแทนของเสีย", replace_lost: "ทดแทนของหาย" };
 
 interface Body {
   reporterName?: string;
@@ -150,7 +151,7 @@ export async function POST(request: NextRequest) {
     after(async () => {
       const dept = await departmentName(deptId);
       return postDiscord({
-        content: `🛒 **คำขอเบิกอุปกรณ์** ${requestNo}\n👤 ${body.reporterName!.trim()}${dept ? `\n🏢 ${dept}` : ""}\n${items.map((i) => `📦 ${i.itemDescription} × ${i.quantity}`).join("\n")}\n⚡ ${priority}${body.reason?.trim() ? `\n📝 ${body.reason.trim().slice(0, 300)}` : ""}`,
+        content: `🛒 **คำขอเบิกอุปกรณ์** ${requestNo}\n👤 ${body.reporterName!.trim()}${dept ? `\n🏢 ${dept}` : ""}\n${items.map((i) => `📦 ${i.itemDescription} × ${i.quantity} (${KIND_LABEL[i.requestKind] ?? i.requestKind})`).join("\n")}\n⚡ ${priority}${neededBy ? `\n📅 ต้องการภายใน: ${body.neededByDate}` : ""}${body.reason?.trim() ? `\n📝 ${body.reason.trim().slice(0, 300)}` : ""}`,
       }, "procurement").catch(() => {});
     });
 
