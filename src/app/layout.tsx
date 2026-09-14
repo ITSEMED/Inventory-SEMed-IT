@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Noto_Sans_Thai, Anuphan, IBM_Plex_Mono } from "next/font/google";
+import { Toaster } from "sonner";
 import "./globals.css";
 import { ThemeProvider } from "@/components/theme-provider";
 
@@ -41,6 +42,32 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className={`${notoThai.variable} ${anuphan.variable} ${plexMono.variable} antialiased`}>
         <ThemeProvider attribute="class" defaultTheme="dark" enableSystem disableTransitionOnChange>
           {children}
+          {/* ย้ายมาจาก (main)/layout.tsx (2569-09-14) — เดิมมีแค่ที่นั่น แปลว่าทุกหน้าสาธารณะ
+              (report-issue/design-request/procurement-request/access-request/loan-request/
+              improvement-ideas ฯลฯ ที่อยู่นอก (main)) เรียก toast.error()/toast.success() แล้ว
+              "เงียบสนิท" ไม่มีอะไรขึ้นบนจอเลย เพราะไม่มี <Toaster> mount อยู่ในต้นไม้ของหน้าเหล่านั้น
+              เลยสักตัว (ยืนยันจริงบน production — กดสนับสนุนไอเดียซ้ำแล้ว fetch 409 ถูกต้อง เรียก
+              toast.error() ถูกต้อง แต่ไม่มี [data-sonner-toaster] อยู่ใน DOM เลย) ย้ายขึ้นมาไว้ที่ root
+              ตัวเดียวให้ทุกหน้าใช้ร่วมกัน — ต้องมีอยู่ที่นี่ที่เดียวเท่านั้น ห้ามใส่ซ้ำใน layout ย่อยอีก
+              (mount 2 ตัวพร้อมกัน = toast เด้งซ้อนกัน 2 ใบทุกครั้งสำหรับหน้าที่อยู่ใต้ทั้งสอง layout) */}
+          <Toaster
+            theme="system"
+            position="top-right"
+            closeButton
+            toastOptions={{
+              classNames: {
+                toast:
+                  "!rounded-xl !border !border-primary/20 !bg-card/85 !backdrop-blur-xl !text-foreground !shadow-[var(--shadow-pop)] dark:!shadow-[0_18px_46px_-12px_rgba(0,0,0,0.6),0_0_34px_-10px_hsl(var(--primary)/0.5)]",
+                title: "!text-foreground !font-semibold",
+                description: "!text-muted-foreground",
+                closeButton: "!bg-card/70 !border-border !text-muted-foreground hover:!text-foreground",
+                success: "!text-primary",
+                error: "!text-destructive",
+                warning: "!text-warm",
+                info: "!text-primary",
+              },
+            }}
+          />
         </ThemeProvider>
       </body>
     </html>

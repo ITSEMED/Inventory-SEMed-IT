@@ -1,10 +1,11 @@
 import { Sidebar } from "@/components/layout/sidebar";
-import { Toaster } from "sonner";
 import { getOperator } from "@/lib/actions/_session";
 import { getCachedSignedUrl } from "@/lib/media";
 import { IdleLogout } from "@/components/layout/idle-logout";
 import { WelcomeToast } from "@/components/layout/welcome-toast";
 import { AlertPulseProvider } from "@/components/layout/alert-pulse-provider";
+import { CenterAlertPopupHost } from "@/components/layout/center-alert-popup";
+import { PushSwRegister } from "@/components/layout/push-sw-register";
 
 export default async function MainLayout({ children }: { children: React.ReactNode }) {
   // layout นี้รันใหม่ทุกครั้งที่เปลี่ยนหน้า (ทุก route ใต้ (main)) ทุก await ตรงนี้จึงคูณด้วย
@@ -40,27 +41,10 @@ export default async function MainLayout({ children }: { children: React.ReactNo
       </div>
       <IdleLogout />
       <WelcomeToast />
-      <Toaster
-        theme="system"
-        position="top-right"
-        closeButton
-        toastOptions={{
-          classNames: {
-            // 2569-09-03 — minimal modern pass (ฝั่งสว่างเท่านั้น): เดิมเงาลอยดำสนิท+เรืองเขียวเข้ากับ
-            // พื้นดำสนิทของโหมดมืด บนพื้นสว่างขึ้นทุกครั้งที่มี toast ดูจัดเกินไป โหมดสว่างใช้เงายกลอย
-            // ที่ปรับ minimal ไปแล้ว (var(--shadow-pop)) แทน — dark: คงของเดิมทุกจุด
-            toast:
-              "!rounded-xl !border !border-primary/20 !bg-card/85 !backdrop-blur-xl !text-foreground !shadow-[var(--shadow-pop)] dark:!shadow-[0_18px_46px_-12px_rgba(0,0,0,0.6),0_0_34px_-10px_hsl(var(--primary)/0.5)]",
-            title: "!text-foreground !font-semibold",
-            description: "!text-muted-foreground",
-            closeButton: "!bg-card/70 !border-border !text-muted-foreground hover:!text-foreground",
-            success: "!text-primary",
-            error: "!text-destructive",
-            warning: "!text-warm",
-            info: "!text-primary",
-          },
-        }}
-      />
+      <CenterAlertPopupHost />
+      <PushSwRegister />
+      {/* Toaster ย้ายขึ้นไปที่ root layout.tsx แล้ว (2569-09-14) ใช้ร่วมกันกับหน้าสาธารณะทั้งหมด
+          ที่อยู่นอก (main) — ห้ามใส่ที่นี่ซ้ำอีก จะได้ toast เด้งซ้อนกัน 2 ใบ */}
     </div>
     </AlertPulseProvider>
   );
