@@ -120,8 +120,17 @@ export function Combobox({
    * ช่องค้นหาได้จริง
    */
   const [modal, setModal] = React.useState(false);
+  // แผงพอร์ทัลไปที่ Dialog ที่ครอบอยู่แทน document.body เมื่ออยู่ใน Dialog (2569-09-14 — ผู้ใช้แจ้ง
+  // จริงบน Vivo X300 Pro/Chrome: เปิดแผงนี้จากในป็อปอัพดูรายละเอียดไอเดียแล้วกล่องเกินขอบขวาจอ) —
+  // นี่คือทางแก้ที่ Radix แนะนำเองสำหรับ Popover ที่ซ้อนอยู่ใน Dialog (นอกจากปัญหา scroll ที่เคยแก้แล้ว
+  // ด้านบน ยังมีรายงานเรื่องตำแหน่งเพี้ยนบนเบราว์เซอร์มือถือบางรุ่นเวลาแผง portal ออกไปนอก DOM subtree
+  // ของ Dialog) ใช้จุด detect เดียวกับ `modal` ข้างบนเลย (พิสูจน์แล้วว่าหา Dialog บรรพบุรุษได้ถูกต้อง)
+  // ไม่ส่งผลกับ Combobox ที่ไม่ได้อยู่ใน Dialog เลย (container เป็น null = Radix portal ไป body ตามเดิม)
+  const [portalContainer, setPortalContainer] = React.useState<HTMLElement | null>(null);
   React.useEffect(() => {
-    setModal(!!anchorRef.current?.closest('[role="dialog"]'));
+    const dialogEl = anchorRef.current?.closest('[role="dialog"]') as HTMLElement | null;
+    setModal(!!dialogEl);
+    setPortalContainer(dialogEl);
   }, []);
 
   function onOpenChange(next: boolean) {
@@ -193,7 +202,7 @@ export function Combobox({
         )}
       </div>
 
-      <RP.Portal>
+      <RP.Portal container={portalContainer ?? undefined}>
         <RP.Content
           side="bottom"
           align="start"
