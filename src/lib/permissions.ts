@@ -33,6 +33,7 @@ export type Capability =
   | "kpi:write"
   | "kpi:admin"
   | "design:write"
+  | "idea:write"
   | "access:write"
   | "access:approve:it"
   | "access:approve:hr"
@@ -99,6 +100,8 @@ export const CAPABILITIES: { key: Capability; label: string; category: Capabilit
   { key: "kpi:admin", label: "ตั้งค่านิยาม/เป้าหมาย KPI · ล็อก-ปลดล็อกรอบรายงาน · วันหยุดองค์กร", category: "kb_alert", adminDefault: true },
   // ไม่ตั้ง adminDefault — staff (โปรแกรมเมอร์/กราฟิก) ต้องจัดการงานสั่งทำของตัวเองได้เหมือน repair:write
   { key: "design:write", label: "จัดการงานสั่งทำกราฟิก (รับงาน/อัปเดตสถานะ/หยุด-ต่อนาฬิกา)", category: "kb_alert" },
+  // ไม่ตั้ง adminDefault — เจตนาให้ staff ทุกคนไล่พิจารณาไอเดียได้ (T-B: "เจ้าของคลัง = staff ทุกคน")
+  { key: "idea:write", label: "จัดการไอเดียปรับปรุงพัฒนาระบบ (พิจารณา/เผยแพร่/ยกเป็นโครงการ)", category: "kb_alert" },
   { key: "access:write", label: "จัดการคำขอสิทธิ์ใช้งานระบบ (รับคำขอ/ออกลิงก์อนุมัติ)", category: "access" },
   // แยก :it กับ :hr โดยตั้งใจ — กระดาษ FM-IT-01/FM-IT-10 มีสองช่องตรวจสอบอิสระ ถ้ารวมเป็น cap
   // เดียวคน IT คนเดียวเซ็นได้ทั้งสองช่อง ซึ่งคือสิ่งที่ฟอร์มนี้มีไว้เพื่อป้องกันพอดี

@@ -23,8 +23,9 @@ import { cn } from "@/lib/utils";
  * "ไอเดียยอดนิยม/ค้นหาก่อนเสนอ" (กันไอเดียซ้ำ, T-E) อยู่ที่ ImprovementIdeaListing เหนือฟอร์มนี้แล้ว
  * — ไม่ทำซ้ำในไฟล์นี้
  *
- * ไม่มีหน้าติดตามสถานะแยกของตัวเองในรอบนี้ (T-K ต้องเพิ่ม /track-idea ทีหลัง) หน้าสำเร็จจึงโชว์แค่โค้ด
- * เก็บไว้ ไม่มีลิงก์ "เปิดหน้าติดตาม →" แบบฟอร์มอื่น (ต่างจาก loan/design/procurement ที่มีหน้านั้นแล้ว)
+ * หน้าติดตาม /track-idea/[token] ทำเสร็จแล้วที่ T-K — ลิงก์ "เปิดหน้าติดตาม →" ในหน้าสำเร็จเดินสาย
+ * ไป /track-idea/{token} เท่านั้น ห้ามก็อปมาจากฟอร์มแจ้งซ่อม IT แล้วเผลอเหลือ /track/{token}
+ * (บั๊กจริงที่เคยเกิดกับ /design-request — ลิงก์พังทุกใบเพราะเหลือ path เดิม ดูคอมเมนต์ในไฟล์นั้น)
  */
 export function ImprovementIdeaForm({ employees }: { employees: EmployeeOption[] }) {
   const [submitting, setSubmitting] = useState(false);
@@ -108,6 +109,10 @@ export function ImprovementIdeaForm({ employees }: { employees: EmployeeOption[]
             <p className="mt-1 font-mono text-2xl font-bold tracking-widest text-[hsl(var(--svc))]">{formatTrackToken(result.trackToken)}</p>
             <p className="mt-2 text-xs text-muted-foreground">เก็บโค้ดนี้ไว้ — เลขที่ไอเดีย {result.ideaNo}</p>
           </div>
+        )}
+
+        {result.trackToken && (
+          <a href={`/track-idea/${result.trackToken}`} target="_blank" rel="noopener noreferrer" className="mt-1 flex items-center gap-1.5 rounded-xl border border-[hsl(var(--svc)/0.3)] bg-[hsl(var(--svc)/0.1)] px-4 py-2.5 text-sm font-medium text-[hsl(var(--svc))] transition-colors hover:bg-[hsl(var(--svc)/0.15)]">เปิดหน้าติดตาม →</a>
         )}
       </div>
     );

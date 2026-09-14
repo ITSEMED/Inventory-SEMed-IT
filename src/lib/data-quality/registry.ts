@@ -23,6 +23,7 @@ import repairTicketStalled from "./rules/repair-ticket-stalled";
 import budgetProjectOverrun from "./rules/budget-project-overrun";
 import softwareLicenseOverallocated from "./rules/software-license-overallocated";
 import softwareLicenseExpiring from "./rules/software-license-expiring";
+import ideaRejectedStillPublished from "./rules/idea-rejected-still-published";
 
 /** กฎทั้งหมด เรียงตามความรุนแรง (critical → warning → info) */
 export const RULES: Rule[] = [
@@ -50,4 +51,5 @@ export const RULES: Rule[] = [
   budgetProjectOverrun,
   softwareLicenseOverallocated,
   softwareLicenseExpiring,
+  ideaRejectedStillPublished,
 ];

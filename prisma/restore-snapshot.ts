@@ -58,7 +58,11 @@ const INSERT_ORDER = [
   // FK นี้ (NOT NULL) ส่วน kpi* ไม่มี FK ไปที่ตารางไหนนอกกลุ่มตัวเอง วางไว้ตรงนี้เพื่อกลุ่มให้อ่านง่าย
   "requestStreams", "kpiMetrics", "kpiMetricInputs", "kpiEntries", "kpiPeriodNotes", "kpiPeriodLocks",
   "kpiFormTemplates", "kpiFormFieldPlacements", "kpiPrintArchives", "orgHolidays",
-  "categoryCustomFields", "categoryFieldDefs", "employees", "appUsers", "budgetPlans",
+  "categoryCustomFields", "categoryFieldDefs", "employees", "appUsers",
+  // คลังไอเดียปรับปรุงพัฒนาระบบ (T-K/#40) — ต้องมาหลัง employees/departments (FK ผู้เสนอ/แผนก) และ
+  // ก่อน budgetProjects เสมอ (budget_projects.idea_id อ้างถึง FK นี้แบบ nullable — ยกเป็นโครงการได้)
+  "improvementIdeas", "ideaSupporters",
+  "budgetPlans",
   // ต้องมาหลัง budgetPlans (FK plan_id) — เพิ่มพร้อม preparedBy/reviewedBy ของ BudgetPlan
   // (wayfinder ticket #13, เอกสารการเงินหลังอนุมัติ)
   "budgetPlanChangeRequests", "budgetProjects",
@@ -113,6 +117,8 @@ const MODELS: Record<Key, { delegate: any; table: string; hasSeq: boolean }> = {
   categoryFieldDefs: { delegate: prisma.categoryFieldDef, table: "category_field_defs", hasSeq: true },
   employees: { delegate: prisma.employee, table: "employees", hasSeq: true },
   appUsers: { delegate: prisma.appUser, table: "app_users", hasSeq: true },
+  improvementIdeas: { delegate: prisma.improvementIdea, table: "improvement_ideas", hasSeq: true },
+  ideaSupporters: { delegate: prisma.ideaSupporter, table: "idea_supporters", hasSeq: true },
   budgetPlans: { delegate: prisma.budgetPlan, table: "budget_plans", hasSeq: true },
   budgetPlanChangeRequests: { delegate: prisma.budgetPlanChangeRequest, table: "budget_plan_change_requests", hasSeq: true },
   budgetProjects: { delegate: prisma.budgetProject, table: "budget_projects", hasSeq: true },
@@ -298,6 +304,7 @@ function modelProp(key: Key): string {
     appSettings: "appSetting", ticketFields: "ticketField", rolePermissions: "rolePermission",
     budgetCategories: "budgetCategory", departments: "department", categoryCustomFields: "categoryCustomField",
     categoryFieldDefs: "categoryFieldDef", employees: "employee", appUsers: "appUser",
+    improvementIdeas: "improvementIdea", ideaSupporters: "ideaSupporter",
     budgetPlans: "budgetPlan", budgetPlanChangeRequests: "budgetPlanChangeRequest", budgetProjects: "budgetProject",
     budgetProjectActivities: "budgetProjectActivity", budgetProjectWeeks: "budgetProjectWeek",
     budgetProjectIssues: "budgetProjectIssue", budgetProjectChangeRequests: "budgetProjectChangeRequest",

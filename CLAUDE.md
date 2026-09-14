@@ -3595,6 +3595,121 @@ data-quality/nav-coverage) ตามที่ ticket #40 ระบุไว้ �
 
 ---
 
+## Handoff 2569-09-14 (ต่อ) — T-K เสร็จสมบูรณ์: กระดานแอดมิน `/ideas` + หน้าติดตาม `/track-idea` + จุดเชื่อมระบบครบทุกจุด — แผนที่ wayfinder "คลังไอเดียพัฒนาระบบ" ปิดครบ 11/11 ใบแล้ว
+
+> ต่อจากหัวข้อ T-J ด้านบน (session เดียวกัน ต่อเนื่องไม่มีการ compact คั่น) มิเรอร์โครงสร้างจาก `/design`
+> module ตามที่ T-A ตัดสินใจไว้ (`ImprovementIdea` ไม่ใช่ `RequestStream` ใบที่ 4) ทดสอบเบราว์เซอร์จริง
+> ครบทุกจุดก่อน commit — ยัง**ไม่ push** (commit อยู่บน `main` local แล้ว รอผู้ใช้สั่ง)
+
+### สิ่งที่ทำ
+
+1. **Capability ใหม่ `idea:write`** (`src/lib/permissions.ts`) — ไม่ตั้ง `adminDefault` (ตาม T-B:
+   "เจ้าของคลัง = staff ทุกคน") ตรวจแล้วว่า `role_permissions` ยังว่าง 0 แถวก่อนเพิ่ม จึง staff ได้สิทธิ์
+   อัตโนมัติทันทีผ่าน `DEFAULT_ROLE_CAPS` — **เปราะบางเหมือน `design:write`**: ถ้าแอดมินไปกดบันทึกหน้า
+   `/settings/permissions` ก่อนมีใครใช้ capability นี้ staff จะไม่ได้สิทธิ์อัตโนมัติอีกต่อไป
+2. **`src/lib/idea/status.ts`** (ใหม่) — `IDEA_STATUS_META`/`IDEA_STATUS_ORDER`/`IDEA_TERMINAL_STATUSES`
+   (`rejected`/`promoted`) + `IDEA_SYSTEM_TAG_LABEL` (รวมจุดเดียว แทนที่ T-J เคยประกาศ `SYSTEM_LABEL`
+   ซ้ำในไฟล์ตัวเอง — **ไม่ได้ย้อนไปแก้ไฟล์ T-J ให้ import จากที่นี่** เพื่อไม่แตะโค้ดที่ทดสอบแล้วโดยไม่จำเป็น)
+3. **`src/lib/actions/improvement-ideas.pure.ts`+`.pure.test.ts`** (16 เทสต์ผ่านหมด) — ตรรกะเปลี่ยน
+   สถานะล้วน มิเรอร์ `design-requests.pure.ts`: `assessIdeaStatusTransition` (new→reviewing→
+   parked|rejected, parked↔reviewing, **บล็อก target="promoted" เสมอ**) แยกจาก
+   `assessPromoteEligibility` (new/reviewing/parked ยกเป็นโครงการได้หมด ไม่บังคับผ่าน reviewing ก่อน) —
+   **จุดที่พลาดแล้วแก้ทันระหว่างเขียน**: ตอนแรกให้ `promoteIdeaToProject()` เรียก
+   `assessIdeaStatusTransition(status, "promoted")` ตรงๆ ซึ่ง block เสมอไม่ว่า status อะไร (เพราะ
+   ฟังก์ชันนั้นออกแบบมาห้าม set "promoted" ผ่านทาง `setIdeaStatus` ทั่วไป) ทำให้ปุ่ม "ยกเป็นโครงการ"
+   ใช้งานไม่ได้เลยสักครั้ง — แยกฟังก์ชันใหม่แก้ไขจุดนี้แล้ว มีเทสต์คุมทั้งคู่แยกกัน
+   `assessPublishChange` (rejected ห้ามเผยแพร่ตาม T-E)
+4. **`src/lib/improvement-ideas-query.ts`** (ใหม่) — `unstable_cache` แยกไฟล์จาก `"use server"` (มิเรอร์
+   `design-requests-query.ts`) revalidate 20s tag `PAGE_CACHE_TAGS.improvementIdeas` (มีอยู่แล้วจาก T-J)
+5. **`src/lib/actions/improvement-ideas.ts`** (ใหม่) — `getIdea`/`setIdeaStatus`/`toggleIdeaPublished`/
+   `promoteIdeaToProject`/`deleteIdea` ทุกฟังก์ชัน `requireCap("idea:write")` + `logAudit` ครบ
+   `promoteIdeaToProject` สร้าง `BudgetProject` (ชื่อ=หัวข้อไอเดีย, งบ 0, เริ่มวันนี้ จบ+90วัน,
+   `fiscalYearBE` จาก `currentFiscalYearBE()`, `note`=รายละเอียดไอเดีย) + ตั้ง idea เป็น `promoted`
+   **ในธุรกรรมเดียว** (`prisma.$transaction`) ตามที่ T-F เตือนไว้ว่าห้ามแยก 2 ขั้น
+6. **กระดานแอดมิน `/ideas`** (ใหม่ — `src/app/(main)/ideas/{page,idea-list-client,loading}.tsx` +
+   `[id]/{page,idea-detail-client,loading}.tsx`) — มิเรอร์ `/design` เป๊ะ: `PageShell` + `StatTile` ×4 +
+   `DataTable` ชิปกรองสถานะนับจากข้อมูลจริง (`buildStatusFilters` ไม่ hardcode `count:0`) หน้ารายละเอียด
+   มีปุ่มตามสถานะ (เริ่มพิจารณา/พักไว้/กลับมาพิจารณา/ยกเป็นโครงการ/ปฏิเสธ/เผยแพร่-ซ่อน/ลบ) ใช้
+   `useConfirm`/`usePrompt` (ห้าม `window.confirm`)
+   - **ตั้งใจไม่ใช้ path `/improvement-ideas` สำหรับกระดานแอดมิน** (ชนกับหน้าสาธารณะของ T-J ที่ครองชื่อ
+     นี้ไปแล้ว) เลือก **`/ideas`** แทน — มิเรอร์แพทเทิร์นเดียวกับ `/design-request` (สาธารณะ) vs
+     `/design` (แอดมิน) เพิ่มเข้าเมนู sidebar กลุ่ม **"งบประมาณ & จัดซื้อ"** โดยตั้งใจ **ไม่ใช่**
+     "Service Desk" (คลังไอเดียไม่มี SLA/นาฬิกา ตรงข้ามกับทุกอย่างในกลุ่มนั้น — ไอเดียที่ผ่านยกเป็น
+     โครงการใน `/budget/projects` โดยตรงจึงอยู่กลุ่มนี้แทน)
+7. **หน้าติดตามสาธารณะ `/track-idea` + `/track-idea/[token]`** (ใหม่) — มิเรอร์ `/track-design`
+   **แต่ StepTracker ต่างจาก design โดยตั้งใจ**: เส้นทาง "บวก" (`new→reviewing→promoted`) แสดงเป็นสเต็ป
+   เรียงลำดับเท่านั้น — `parked`/`rejected` **ไม่ใช่ก้าวถัดไปของเส้นทางนี้** (ไม่ใช่ความล้มเหลว/ไม่ใช่
+   ขั้นระหว่างทาง) จึงแยกเป็นกล่องข้อความต่างหาก (มิเรอร์ที่ track-design แยก "cancelled" ออกจาก step
+   tracker ปกติ) `rejected` โชว์ `rejectionReason` ให้ผู้เสนอเห็นได้ (ตาม T-B "เห็นได้ที่หน้าติดตามของ
+   ผู้เสนอเท่านั้น") **⚠️ ข้อความทั้งหน้าเลี่ยงคำที่สื่อว่ามีกำหนดตอบ/มีกรอบเวลาตามที่ T-K กำชับไว้ตรงๆ**
+   (เช่น "พักไว้พิจารณาต่อ ... ไม่มีกำหนดเวลาที่แน่นอน" ไม่ใช่ "อยู่ระหว่างดำเนินการ")
+8. **เติมลิงก์ "เปิดหน้าติดตาม →" ในฟอร์ม T-J ที่ตั้งใจงดไว้ก่อน** (`improvement-idea-form.tsx`) — เดิม
+   คอมเมนต์บอกว่า "ยังไม่มี /track-idea รอ T-K" ตอนนี้ทำแล้วจึงเติมลิงก์ให้ครบเหมือนฟอร์มอื่นทุกใบ
+   (ระวัง path ให้ตรง `/track-idea/{token}` — คอมเมนต์เตือนบั๊กเดิมของ `/design-request` ที่เคยก็อป
+   path ผิดเป็น `/track/{token}` ทำลิงก์พังทุกใบไว้ในโค้ดด้วย กันคนแก้ต่อพลาดซ้ำ)
+9. **ภาษีเชื่อมระบบครบทุกจุด** (มิเรอร์ checklist ของ `/design`):
+   `page-cache-tags.ts` (reuse tag เดิมจาก T-J ไม่ต้องเพิ่มใหม่) · `backup.ts` (+`EXPECTED_BACKUP_TABLE_KEYS`
+   `improvementIdeas`/`ideaSupporters` — ไม่มีไฟล์แนบให้ purge เพราะ T-G ตัดช่องแนบไฟล์ออก) ·
+   `prisma/restore-snapshot.ts` (`INSERT_ORDER` วางหลัง employees/departments ก่อน budgetProjects —
+   `budget_projects.idea_id` เป็น FK nullable ไปหาตารางนี้) · `trash.ts`+`trash-view.tsx`+
+   `settings/trash/page.tsx` (kind ใหม่ `"idea"`) · `search-score.ts`+`lookups.ts`+`global-search.tsx`
+   (TYPE_META เป็น `Record<SearchHitType,...>` — ลืมใส่จะคอมไพล์ไม่ผ่านทันที) · `sidebar.tsx` ·
+   `data-quality/registry.ts` + กฎใหม่ `idea-rejected-still-published.ts` (severity critical — เช็ค
+   invariant "rejected ห้ามเผยแพร่" ของ T-E ซ้ำอีกชั้น เผื่อมีทางแก้ข้อมูลอื่นทำให้หลุด) ·
+   `nav-coverage.test.ts` (เพิ่ม `track-idea` เข้า regex หน้าติดตาม) · `track-lookup.ts` (`TrackKind`
+   เพิ่ม `"idea"`) · `combined-track-lookup.tsx` (`ROUTE_PREFIX.idea = "/track-idea"`) ·
+   `public-services.ts` (`trackHref: undefined → "/track-idea"` — ปุ่ม "มีรหัสติดตามอยู่แล้ว" ใน
+   ServiceHero ของการ์ดไอเดียพาไปหน้าเฉพาะแล้ว ไม่ใช่ `/service` เฉยๆ เหมือนก่อนหน้านี้)
+
+### ทดสอบเบราว์เซอร์จริงครบทุกจุด (session นี้ ข้อมูลทดสอบลบออกจาก production ครบแล้ว ยืนยันด้วย query)
+
+ล็อกอิน `admin@semed.co.th` ที่ 1440px (บอร์ด/รายละเอียด) และ 375-390px (บอร์ด + หน้าติดตามสาธารณะ —
+`scrollWidth` เท่า viewport พอดี ไม่มี overflow แนวนอน): กระดาน `/ideas` โชว์ข้อมูลจริง+ชิปนับถูกต้อง ·
+`new→reviewing` · เผยแพร่/ซ่อน (toggle กลับไปกลับมา) · **ยกเป็นโครงการ** (ยืนยันด้วย query ตรงว่า
+`BudgetProject` ใหม่สร้างครบทุกฟิลด์ตามค่าเริ่มต้นที่ตกลงไว้ + `idea.status="promoted"` +
+`promotedAt` ตั้งถูกต้อง + ลิงก์ย้อนกลับกดแล้วไป `/budget/projects/[id]` จริงไม่มี error) · ปฏิเสธพร้อม
+เหตุผล (usePrompt) ยืนยันด้วย query ว่า `rejectionReason`/`rejectedAt` บันทึกถูก · ลบ→เห็นในถังขยะ
+(ชิป "ไอเดียปรับปรุงพัฒนาระบบ 1" ขึ้นถูกต้อง)→กู้คืน (ยืนยัน `deletedAt=null` คืนสถานะเดิม) ·
+`/track-idea` หน้า landing + lookup form + สถานะ `promoted` (step tracker 3 ขั้นถูกต้อง) +
+`rejected` (กล่องข้อความ+เหตุผล ไม่มี step tracker) + not-found (`SearchX` state) · ช่องค้นหารวมที่
+`/service` พิมพ์รหัสไอเดียแล้ว resolve ไป `/track-idea/[token]` ถูกต้อง (ยืนยัน `track-lookup.ts` ทำงาน
+จริง) — **ไม่มี console/page error เลยสักจุดตลอดการทดสอบ**
+
+`npx tsc --noEmit` สะอาด · `npm test` **1128/1128 ผ่านหมด** (เพิ่มจาก 1112 — 16 เทสต์ใหม่ของ
+`improvement-ideas.pure.test.ts`) · `npx eslint` เจอ error เดิมที่มีอยู่ก่อนแล้ว 5 จุดใน
+`global-search.tsx`/`sidebar.tsx` (baseline `react-hooks/set-state-in-effect` เดิม 97+ จุดทั่ว repo —
+อยู่คนละบรรทัดจาก diff ที่แก้ ตรวจแล้วไม่ใช่ของใหม่ที่ session นี้สร้าง) + warning `_oldPk` unused
+เดิมใน `trash.ts` (ไม่เกี่ยวกับโค้ดที่เพิ่ม)
+
+### 🎉 แผนที่ wayfinder "คลังไอเดียพัฒนาระบบ" (#29) ปิดครบทุกใบแล้ว — T-A ถึง T-K (11/11)
+
+ทุก ticket ปิดแล้ว: T-A(#30) T-B(#33) T-C(#31) T-D(#32) T-E(#36) T-F(#34) T-G(#37) T-H(#38) T-I(#35)
+T-J(#39) T-K(#40) — ฟีเจอร์ "คลังไอเดียพัฒนาระบบ" ใช้งานได้จริงครบวงจรตาม Destination ที่ตั้งไว้ใน map
+ตั้งแต่ต้น: พนักงานเสนอไอเดียผ่านฟอร์มสาธารณะไม่ต้องล็อกอิน → IT ไล่พิจารณา/จัดลำดับบนกระดาน `/ideas` →
+หน้าสาธารณะโชว์เฉพาะที่เปิดเผย พร้อมให้คนอื่นกดสนับสนุนได้ → ไอเดียที่ผ่านยกไปเป็นโครงการใน
+`/budget/projects` พร้อมอ้างกลับต้นเรื่องได้
+
+**ยังไม่ตัดสิน/ยังไม่ทำ (ไม่ใช่ของค้างของ T-K — เป็น "Not yet specified"/"Out of scope" ที่ระบุไว้ใน map
+ตั้งแต่ต้น)**: ผู้เสนอเงียบหาย (สรุปประจำเดือน?) · เกณฑ์ตัดสิน "ทำได้จริง" นอกเหนือจากกลไกยกเป็นโครงการ ·
+ป้าย/หมวดของไอเดียนอกเหนือจาก his/crm/other · ผู้เสนอแก้/ถอนไอเดียเองได้ไหม · การแจ้งเตือน (ไอเดียค้าง
+ไม่มีใครพิจารณา N วัน — ถ้าต้องทำ เป็นใบแยกคอมมิตแยกตามกติกาเดิม) · หน้ารายงานสรุปสำหรับผู้บริหาร ·
+กวาดคำขอเชิงพัฒนาเก่าที่ค้างใน stream HIS/CRM มาคลังใหม่
+
+**ไฟล์ที่แก้/เพิ่มของ T-K** (พร้อม commit — ยังไม่ push): `src/lib/permissions.ts`,
+`src/lib/idea/status.ts` (ใหม่), `src/lib/actions/improvement-ideas.ts` (ใหม่),
+`src/lib/actions/improvement-ideas.pure.ts` (ใหม่), `src/lib/actions/improvement-ideas.pure.test.ts`
+(ใหม่), `src/lib/improvement-ideas-query.ts` (ใหม่), `src/app/(main)/ideas/` (ใหม่ทั้งโฟลเดอร์),
+`src/app/track-idea/` (ใหม่ทั้งโฟลเดอร์), `src/app/improvement-ideas/improvement-idea-form.tsx`,
+`src/lib/backup.ts`, `prisma/restore-snapshot.ts`, `src/lib/actions/trash.ts`,
+`src/components/settings/trash-view.tsx`, `src/app/(main)/settings/trash/page.tsx`,
+`src/lib/search-score.ts`, `src/lib/actions/lookups.ts`, `src/components/layout/global-search.tsx`,
+`src/components/layout/sidebar.tsx`, `src/lib/data-quality/registry.ts`,
+`src/lib/data-quality/rules/idea-rejected-still-published.ts` (ใหม่), `src/lib/nav-coverage.test.ts`,
+`src/lib/actions/track-lookup.ts`, `src/app/service/combined-track-lookup.tsx`,
+`src/lib/public-services.ts` — **`docs/landing-page-brief.md` ไม่ใช่ของรอบนี้ (ของ session อื่น ไม่ commit)**
+
+---
+
 ## Tech Stack
 
 | Layer | Tool | หมายเหตุ |

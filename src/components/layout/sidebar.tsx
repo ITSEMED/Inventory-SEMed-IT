@@ -16,7 +16,7 @@ import {
   Wallet, ShoppingCart,
   Store, ListChecks, BookOpen, CalendarRange, Server, DoorOpen,
   MonitorCog, PanelLeftClose, PanelLeftOpen, ScanLine, ListTodo, QrCode,
-  Target, Radio, Palette, Stethoscope, Contact,
+  Target, Radio, Palette, Stethoscope, Contact, Lightbulb,
 } from "lucide-react";
 
 const RAIL_KEY = "sidebar-rail-collapsed";
@@ -128,6 +128,9 @@ const navGroups = [
       // โมดูลงบมีแถบย่อย 9 แท็บของตัวเองอยู่แล้ว (budget-subnav) — เมนูนี้เหลือทางเข้าเดียวพอ
       { href: "/budget",  label: "งบประมาณ IT",       icon: Wallet },
       { href: "/vendors", label: "ผู้จำหน่าย / สัญญา", icon: Store },
+      // ตั้งใจไม่ใส่ในกลุ่ม "Service Desk" — คลังไอเดียไม่มี SLA/นาฬิกา (ตรงข้ามกับทุกอย่างในกลุ่มนั้น)
+      // อยู่กลุ่มนี้แทนเพราะไอเดียที่ผ่านจะยกเป็นโครงการใน /budget/projects โดยตรง (T-F)
+      { href: "/ideas",   label: "ไอเดียปรับปรุงพัฒนาระบบ", icon: Lightbulb },
     ],
   },
   {

@@ -49,6 +49,8 @@ export const EXPECTED_BACKUP_TABLE_KEYS = [
   "budgetProjectAttachments",
   // ตารางใหม่จาก wayfinder ticket #13 (เอกสารการเงินหลังอนุมัติ) — คำขอแก้ไขแผนงบรายปี
   "budgetPlanChangeRequests",
+  // คลังไอเดียปรับปรุงพัฒนาระบบ (T-K/#40) — ImprovementIdea ไม่มีไฟล์แนบ (T-G ตัดช่องแนบไฟล์ออก)
+  "improvementIdeas", "ideaSupporters",
 ] as const;
 
 // Backups issue ~24 sequential queries. The pooled DATABASE_URL (pgbouncer
@@ -164,6 +166,8 @@ async function collectAllTables() {
   const budgetProjectChangeRequests = await backupPrisma.budgetProjectChangeRequest.findMany();
   const budgetProjectAttachments = await backupPrisma.budgetProjectAttachment.findMany();
   const budgetPlanChangeRequests = await backupPrisma.budgetPlanChangeRequest.findMany();
+  const improvementIdeas = await backupPrisma.improvementIdea.findMany();
+  const ideaSupporters = await backupPrisma.ideaSupporter.findMany();
 
   return {
     sites, vendors, assetCategories, notifyLogs, appSettings, ticketFields, rolePermissions, budgetCategories,
@@ -185,6 +189,7 @@ async function collectAllTables() {
     designRequests, designRequestPauses,
     budgetProjectActivities, budgetProjectWeeks, budgetProjectIssues, budgetProjectChangeRequests,
     budgetProjectAttachments, budgetPlanChangeRequests,
+    improvementIdeas, ideaSupporters,
   };
 }
 
