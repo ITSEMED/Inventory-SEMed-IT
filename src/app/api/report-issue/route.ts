@@ -209,9 +209,9 @@ export async function POST(request: NextRequest) {
       const loc = (body.location ?? "").trim();
       // ฟิลด์ custom ที่แอดมินเพิ่มเองผ่าน /settings/ticket-form (ไม่มี mapsTo) เก็บใน extraData เป็น
       // { [key]: { label, value } } — ต่อท้ายเป็น field แยกทุกรายการที่มีค่าจริง (checkbox/array คั่น ", ")
-      const extraFields: [string, string | null | undefined, boolean?][] = Object.values(body.extraData ?? {})
+      const extraFields: [string, string | null | undefined][] = Object.values(body.extraData ?? {})
         .filter((e): e is { label?: string; value?: unknown } => !!e && typeof e === "object")
-        .map((e) => [e.label ?? "-", Array.isArray(e.value) ? e.value.join(", ") : String(e.value ?? "").trim(), false]);
+        .map((e) => [e.label ?? "-", Array.isArray(e.value) ? e.value.join(", ") : String(e.value ?? "").trim()]);
       after(async () => {
         const dept = await departmentName(deptId);
         return postDiscord({
@@ -225,10 +225,8 @@ export async function POST(request: NextRequest) {
               ["เบอร์โทร", body.reporterPhone],
               ["แผนก", dept],
               ["สถานที่", loc],
-              ["ประเภท · ความเร่งด่วน", [
-                (body.problemTypes ?? []).join(", ") || null,
-                body.priority ? cfg.priorityLabels[body.priority as keyof typeof cfg.priorityLabels] ?? body.priority : null,
-              ].filter(Boolean).join(" · ") || null],
+              ["ประเภทปัญหา", (body.problemTypes ?? []).join(", ") || null],
+              ["ความเร่งด่วน", body.priority ? cfg.priorityLabels[body.priority as keyof typeof cfg.priorityLabels] ?? body.priority : null],
               ["เริ่มมีปัญหา", body.incidentDate],
               ...extraFields,
               ["ไฟล์แนบ", attachments.length ? `${attachments.length} รายการ` : null],

@@ -162,7 +162,7 @@ export async function POST(request: NextRequest) {
             ["แผนก", dept],
             ["ความเร่งด่วน", PRIORITY_LABEL[priority] ?? priority],
             ["ต้องการภายใน", neededBy ? body.neededByDate : null],
-            ["เหตุผล", body.reason, false],
+            ["เหตุผล", body.reason],
           ]),
         }],
       }, "procurement").catch(() => {});

@@ -160,7 +160,7 @@ export async function POST(request: NextRequest) {
               ["แผนก", dept],
               ["ระบบที่เกี่ยวข้อง", body.systemTag?.toUpperCase()],
               ["เจอบ่อยแค่ไหน", body.frequency],
-              ["วิธีแก้ชั่วคราวตอนนี้", body.workaround, false],
+              ["วิธีแก้ชั่วคราวตอนนี้", body.workaround],
             ]),
           }],
         }, "idea").catch(() => {});

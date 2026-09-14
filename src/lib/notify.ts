@@ -53,13 +53,15 @@ export const DISCORD_CATEGORY_COLOR: Record<string, number> = {
 
 /**
  * สร้าง field array ของ embed จากคู่ [ชื่อ, ค่า, inline?] — ตัดอันที่ค่าว่าง/undefined ทิ้งอัตโนมัติ
- * (ฟิลด์ optional ของฟอร์มสาธารณะที่ผู้แจ้งไม่ได้กรอกไม่ควรโผล่เป็นช่องว่างในการ์ด) ค่าเริ่มต้น inline=true
- * เพราะฟิลด์สั้นๆ (ชื่อ/เบอร์/แผนก/วันที่) เรียงเป็นตารางจะอ่านง่ายกว่าคนละบรรทัด
+ * (ฟิลด์ optional ของฟอร์มสาธารณะที่ผู้แจ้งไม่ได้กรอกไม่ควรโผล่เป็นช่องว่างในการ์ด) ค่าเริ่มต้น inline=false
+ * (เรียงลงมาทีละบรรทัด) — เคยลองจัดเป็นตาราง 3 คอลัมน์ (inline=true) แล้วพบว่าจำนวนฟิลด์ที่มีค่าจริงไม่คงที่
+ * (ฟิลด์ optional บางอันมีบางอันไม่มี) ทำให้แถวสุดท้ายเหลือ 1-2 ช่องค้างเยื้องขวาดูไม่เป็นระเบียบทุกครั้งที่
+ * จำนวนไม่ลงตัวพอดี 3 — เรียงลงมาบรรทัดเดียวยาวกว่าแต่อ่านลำดับได้แน่นอนเสมอ ไม่มีวันเยื้อง
  */
 export function discordFields(pairs: [string, string | null | undefined, boolean?][]): DiscordEmbedField[] {
   return pairs
     .filter((p): p is [string, string, boolean?] => !!p[1]?.trim())
-    .map(([name, value, inline]) => ({ name, value: value.trim().slice(0, 1024), inline: inline ?? true }));
+    .map(([name, value, inline]) => ({ name, value: value.trim().slice(0, 1024), inline: inline ?? false }));
 }
 
 /**
