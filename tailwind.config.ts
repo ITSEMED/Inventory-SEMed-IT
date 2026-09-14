@@ -132,6 +132,7 @@ const config: Config = {
         "sheen":          "sheen 5s ease-in-out infinite",
         "spin-slow":      "spin-slow 22s linear infinite",
         "bell-ring":      "bell-ring 0.6s ease-in-out 4",
+        "toast-shrink":   "toast-shrink 15s linear forwards",
       },
       keyframes: {
         "bell-ring": {
@@ -141,6 +142,12 @@ const config: Config = {
           "45%":           { transform: "rotate(9deg)" },
           "60%":           { transform: "rotate(-6deg)" },
           "75%":           { transform: "rotate(3deg)" },
+        },
+        // แถบนับถอยหลังของ CenterAlertPopupHost — origin-left ตั้งใน className (transform-origin ไม่มี
+        // ใน keyframe เอง) ระยะเวลาต้องตรงกับ AUTO_DISMISS_MS ในโค้ด (15000ms) เสมอ แก้ที่เดียวแล้วลืมอีก
+        // ที่จะทำให้แถบวิ่งไม่ตรงกับเวลาที่การ์ดหายจริง
+        "toast-shrink": {
+          to: { transform: "scaleX(0)" },
         },
         "accordion-down": {
           from: { height: "0" },

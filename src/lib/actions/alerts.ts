@@ -24,7 +24,11 @@ import { POPUP_CATEGORY_META, type PopupCategoryKey } from "@/lib/notify-popup";
  * หมวดกองงานสะสม (noOwner 92 · ประกันหมดแล้ว 229) ตั้งใจไม่นับ — ทำวันนี้ก็ไม่จบ
  * ถ้านับเข้ามาเลขจะค้างหลักร้อยตลอดจนคนเลิกดู (ดูเหตุผลเต็มใน registry.ts)
  */
-export type PopupPulseItem = { key: PopupCategoryKey; label: string; href: string; unreadCount: number };
+export type PopupPulseItem = {
+  key: PopupCategoryKey; label: string; href: string; unreadCount: number;
+  /** รายการล่าสุดที่เข้ามาในหมวดนี้ (ตั้งแต่ล้างการแจ้งเตือนล่าสุด) — undefined ถ้า unreadCount=0 */
+  latest?: { name: string; detail: string };
+};
 export type AlertPulseResult = { newRequests: number; redCount: number; popup: PopupPulseItem[] };
 
 export async function getAlertPulse(): Promise<AlertPulseResult> {
@@ -51,6 +55,7 @@ export async function getAlertPulse(): Promise<AlertPulseResult> {
       newRequests, overdueRepairs, dueTodayRepairs, pmOverdue, pmDueToday, outOfStock, overdueLoan,
       warrantySoon, upsSoon, simSoon, pendingAccessRequests, hisPending, crmPending, designPendingRequests, designOverdue,
       unreadIt, unreadHis, unreadCrm, unreadDesign,
+      latestIt, latestHis, latestCrm, latestDesign,
     ] = await Promise.all([
         // เฉพาะ IT support — จุดแดงบน sidebar/หน้า /today ต้องไม่ปนกองงาน HIS/CRM (เฟส 2 ของแผน)
         prisma.repairRequest.count({ where: { status: "new", deletedAt: null, streamId: IT_SUPPORT_STREAM_ID } }),
@@ -84,6 +89,36 @@ export async function getAlertPulse(): Promise<AlertPulseResult> {
         subscribed.includes("designPendingRequests")
           ? prisma.designRequest.count({ where: { status: "new", deletedAt: null, createdAt: { gt: clearedAt } } })
           : Promise.resolve(0),
+        // รายการล่าสุด (ชื่อผู้แจ้ง+อาการย่อ) ให้ป๊อปอัปกลางจอโชว์ — query เบา (findFirst มี index บน
+        // createdAt อยู่แล้ว) query เฉพาะหมวดที่ subscribe ไว้เท่านั้นเหมือนตัวนับด้านบน
+        subscribed.includes("pendingRequests")
+          ? prisma.repairRequest.findFirst({
+              where: { status: "new", deletedAt: null, streamId: IT_SUPPORT_STREAM_ID, createdAt: { gt: clearedAt } },
+              orderBy: { createdAt: "desc" },
+              select: { reporterName: true, reporterSurname: true, description: true },
+            })
+          : Promise.resolve(null),
+        subscribed.includes("hisPendingRequests")
+          ? prisma.repairRequest.findFirst({
+              where: { status: "new", deletedAt: null, stream: { code: "his" }, createdAt: { gt: clearedAt } },
+              orderBy: { createdAt: "desc" },
+              select: { reporterName: true, reporterSurname: true, description: true },
+            })
+          : Promise.resolve(null),
+        subscribed.includes("crmPendingRequests")
+          ? prisma.repairRequest.findFirst({
+              where: { status: "new", deletedAt: null, stream: { code: "crm" }, createdAt: { gt: clearedAt } },
+              orderBy: { createdAt: "desc" },
+              select: { reporterName: true, reporterSurname: true, description: true },
+            })
+          : Promise.resolve(null),
+        subscribed.includes("designPendingRequests")
+          ? prisma.designRequest.findFirst({
+              where: { status: "new", deletedAt: null, createdAt: { gt: clearedAt } },
+              orderBy: { createdAt: "desc" },
+              select: { requesterName: true, title: true },
+            })
+          : Promise.resolve(null),
       ]);
 
     const redCount =
@@ -94,8 +129,16 @@ export async function getAlertPulse(): Promise<AlertPulseResult> {
     const counts: Record<PopupCategoryKey, number> = {
       pendingRequests: unreadIt, hisPendingRequests: unreadHis, crmPendingRequests: unreadCrm, designPendingRequests: unreadDesign,
     };
+    const fullName = (a?: string | null, b?: string | null) => [a, b].filter(Boolean).join(" ").trim() || "ไม่ระบุชื่อ";
+    const latestByKey: Record<PopupCategoryKey, { name: string; detail: string } | null> = {
+      pendingRequests: latestIt ? { name: fullName(latestIt.reporterName, latestIt.reporterSurname), detail: latestIt.description } : null,
+      hisPendingRequests: latestHis ? { name: fullName(latestHis.reporterName, latestHis.reporterSurname), detail: latestHis.description } : null,
+      crmPendingRequests: latestCrm ? { name: fullName(latestCrm.reporterName, latestCrm.reporterSurname), detail: latestCrm.description } : null,
+      designPendingRequests: latestDesign ? { name: latestDesign.requesterName || "ไม่ระบุชื่อ", detail: latestDesign.title } : null,
+    };
     const popup: PopupPulseItem[] = subscribed.map((key) => ({
       key, label: POPUP_CATEGORY_META[key].label, href: POPUP_CATEGORY_META[key].href, unreadCount: counts[key],
+      latest: latestByKey[key] ?? undefined,
     }));
 
     return { newRequests, redCount, popup };

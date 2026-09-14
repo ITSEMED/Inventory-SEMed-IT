@@ -19,11 +19,15 @@ export function isPopupCategoryKey(v: string): v is PopupCategoryKey {
   return (POPUP_CATEGORY_KEYS as readonly string[]).includes(v);
 }
 
-export const POPUP_CATEGORY_META: Record<PopupCategoryKey, { label: string; href: string; emoji: string }> = {
-  pendingRequests: { label: "คำร้องแจ้งปัญหา IT ใหม่", href: "/repairs/requests", emoji: "🎫" },
-  hisPendingRequests: { label: "คำร้องระบบ HIS ใหม่", href: "/his", emoji: "🏥" },
-  crmPendingRequests: { label: "คำร้องระบบ CRM ใหม่", href: "/crm", emoji: "📇" },
-  designPendingRequests: { label: "งานกราฟิกใหม่", href: "/design", emoji: "🎨" },
+/** accent ใช้ชุดโทนสีเดียวกับ ACCENT ใน repairs/requests/shared.ts (primary/sky/warm/violet) —
+ *  ห้ามประกาศชุดสีคู่ขนานใหม่ ถ้าจะเพิ่ม token สีให้ไปเพิ่มที่ ACCENT แล้วอ้างชื่อเดียวกันมาที่นี่ */
+export type PopupAccent = "primary" | "sky" | "warm" | "violet";
+
+export const POPUP_CATEGORY_META: Record<PopupCategoryKey, { label: string; href: string; emoji: string; accent: PopupAccent }> = {
+  pendingRequests: { label: "คำร้องแจ้งปัญหา IT ใหม่", href: "/repairs/requests", emoji: "🎫", accent: "primary" },
+  hisPendingRequests: { label: "คำร้องระบบ HIS ใหม่", href: "/his", emoji: "🏥", accent: "sky" },
+  crmPendingRequests: { label: "คำร้องระบบ CRM ใหม่", href: "/crm", emoji: "📇", accent: "warm" },
+  designPendingRequests: { label: "งานกราฟิกใหม่", href: "/design", emoji: "🎨", accent: "violet" },
 };
 
 /** RequestStream.code → หมวดป๊อปอัปที่ตรงกัน — ใช้ตอน report-issue/route.ts รับคำร้องใหม่เข้ามา */
