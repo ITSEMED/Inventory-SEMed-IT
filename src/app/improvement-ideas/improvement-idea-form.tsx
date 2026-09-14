@@ -26,20 +26,27 @@ import { cn } from "@/lib/utils";
  * หน้าติดตาม /track-idea/[token] ทำเสร็จแล้วที่ T-K — ลิงก์ "เปิดหน้าติดตาม →" ในหน้าสำเร็จเดินสาย
  * ไป /track-idea/{token} เท่านั้น ห้ามก็อปมาจากฟอร์มแจ้งซ่อม IT แล้วเผลอเหลือ /track/{token}
  * (บั๊กจริงที่เคยเกิดกับ /design-request — ลิงก์พังทุกใบเพราะเหลือ path เดิม ดูคอมเมนต์ในไฟล์นั้น)
+ *
+ * `identity`/`onIdentityChange` ยกขึ้นไปอยู่ที่ ImprovementIdeasClient (parent) — ชื่อผู้เสนอตรงนี้คือ
+ * ตัวตนเดียวกับกล่อง "คุณคือใคร" ของ ImprovementIdeaListing เลือกจุดไหนก็ได้ อีกจุดเห็นค่าเดียวกันทันที
  */
-export function ImprovementIdeaForm({ employees }: { employees: EmployeeOption[] }) {
+export function ImprovementIdeaForm({
+  employees, identity, onIdentityChange,
+}: {
+  employees: EmployeeOption[];
+  identity: EmployeeOption | null; onIdentityChange: (emp: EmployeeOption | null) => void;
+}) {
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState<{ ideaNo: string; trackToken: string | null } | null>(null);
   const [honeypot, setHoneypot] = useState("");
 
-  const [reporterName, setReporterName] = useState("");
   // แผนกไม่ต้องคำนวณ/ส่งจาก client — server derive จาก reporterEmployeeId ตรง (ต้อง query แถวพนักงาน
   // อยู่แล้วเพื่อยืนยันว่ามีจริง จึงอ่าน departmentId จากแถวนั้นได้เลย ไม่ไว้ใจค่าจาก client ซ้อนอีกชั้น)
-  const [reporterEmployeeId, setReporterEmployeeId] = useState<number | null>(null);
+  const reporterName = identity?.fullName ?? "";
+  const reporterEmployeeId = identity?.id ?? null;
   function pickReporter(name: string) {
-    setReporterName(name);
     const emp = employees.find((e) => e.fullName === name);
-    setReporterEmployeeId(emp ? emp.id : null); // allowCreate ปิดไว้แล้ว แต่กันไว้อีกชั้น
+    onIdentityChange(emp ?? null); // allowCreate ปิดไว้แล้ว แต่กันไว้อีกชั้น
   }
 
   const [systemTag, setSystemTag] = useState<"" | "his" | "crm" | "other">("");

@@ -1,5 +1,5 @@
-import { ImprovementIdeaForm } from "./improvement-idea-form";
-import { ImprovementIdeaListing, type PublicIdeaRow } from "./improvement-idea-listing";
+import { ImprovementIdeasClient } from "./improvement-ideas-client";
+import type { PublicIdeaRow } from "./improvement-idea-listing";
 import { prisma } from "@/lib/prisma";
 import { PublicShell } from "@/components/public/public-shell";
 import { PublicFooter } from "@/components/public/public-footer";
@@ -69,15 +69,7 @@ export default async function ImprovementIdeasPage() {
       />
 
       <ServicePanel service="idea">
-        <ImprovementIdeaListing ideas={ideas} employees={employees} />
-
-        <div className="my-8 flex items-center gap-3 text-xs font-semibold tracking-wide text-muted-foreground">
-          <span className="h-px flex-1 bg-border" />
-          หรือเสนอไอเดียใหม่
-          <span className="h-px flex-1 bg-border" />
-        </div>
-
-        <ImprovementIdeaForm employees={employees} />
+        <ImprovementIdeasClient ideas={ideas} employees={employees} />
       </ServicePanel>
 
       <PublicFooter note="ระบบนี้ไม่ต้องเข้าสู่ระบบ — ไอเดียของท่านจะถูกส่งตรงถึงฝ่าย IT">
