@@ -125,6 +125,13 @@ export function ImprovementIdeaListing({
 
   // ใช้ร่วมทั้งการ์ดในลิสต์และในป็อปอัพดูรายละเอียด — ไม่ใช่ component แยก (แค่ฟังก์ชันคืน JSX ตอน
   // render) จึงปิดคลุม pickerValue/employees/confirmPendingLike จาก scope นอกได้ตรงๆ ไม่ต้องส่ง prop วน
+  //
+  // openDirection="auto" (ไม่ใช่ "down" แบบเดิม) — ผู้ใช้ส่งภาพจริงจากมือถือมา 2569-09-14: เปิดจากใน
+  // ป็อปอัพดูรายละเอียด (Dialog สูง เลื่อนได้) แล้วปุ่มเลือกชื่ออยู่ค่อนไปทางล่างของกล่อง รายชื่อที่เปิด
+  // ลงเสมอเลยโดนขอบล่างจอบีบจนเหลือที่โผล่ได้แค่ 1 ชื่อ — "auto" ให้ Radix วัดพื้นที่ว่างจริงจาก
+  // viewport (แผงนี้ portal ไป document.body ไม่ติดปัญหา overflow ของ Dialog ที่ครอบอยู่) แล้วเลือกเปิด
+  // ขึ้นเองถ้าด้านล่างไม่พอ — เดิม "down" ถูกใช้แบบ hardcode ตอนบริบทมีแค่การ์ดในลิสต์ (มักอยู่ค่อนบนจอ
+  // จึงมีที่ว่างด้านล่างเสมอ) ตอนนี้ใช้ร่วมกับบริบทในป็อปอัพด้วยแล้ว ไม่มีเหตุผลให้ปิด collision detection
   function renderNamePicker(onCancel: () => void) {
     return (
       <div className="mt-3 rounded-lg border border-border bg-foreground/[0.02] p-2.5">
@@ -135,7 +142,7 @@ export function ImprovementIdeaListing({
           options={employees.map((e) => e.fullName)}
           allowCreate={false}
           placeholder="พิมพ์ชื่อเพื่อค้นหาในทะเบียนพนักงาน…"
-          openDirection="down"
+          openDirection="auto"
         />
         <button type="button" onClick={onCancel} className="mt-1.5 text-xs text-muted-foreground underline-offset-2 hover:underline">
           ยกเลิก
