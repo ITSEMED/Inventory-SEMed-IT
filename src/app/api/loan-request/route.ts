@@ -191,8 +191,7 @@ export async function POST(request: NextRequest) {
             ["ผู้ยืม", body.borrowerName],
             ["เบอร์โทร", body.borrowerPhone],
             ["แผนก", dept],
-            ["วันที่ยืม", body.startDate],
-            ["วันที่คืน", body.endDate],
+            ["ช่วงเวลาที่ยืม", body.startDate && body.endDate ? `${body.startDate} – ${body.endDate}` : null],
           ]),
         }],
       }, "loan").catch(() => {});

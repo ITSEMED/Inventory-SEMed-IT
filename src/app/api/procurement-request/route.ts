@@ -11,6 +11,7 @@ const VALID_PRIORITIES = ["low", "medium", "high"] as const;
 
 const VALID_KINDS = ["new", "replace_broken", "replace_lost"] as const;
 const KIND_LABEL: Record<string, string> = { new: "เบิกใหม่", replace_broken: "ทดแทนของเสีย", replace_lost: "ทดแทนของหาย" };
+const PRIORITY_LABEL: Record<string, string> = { low: "ต่ำ", medium: "ปานกลาง", high: "สูง" };
 
 interface Body {
   reporterName?: string;
@@ -159,7 +160,7 @@ export async function POST(request: NextRequest) {
           fields: discordFields([
             ["ผู้ขอ", body.reporterName],
             ["แผนก", dept],
-            ["ความเร่งด่วน", priority],
+            ["ความเร่งด่วน", PRIORITY_LABEL[priority] ?? priority],
             ["ต้องการภายใน", neededBy ? body.neededByDate : null],
             ["เหตุผล", body.reason, false],
           ]),

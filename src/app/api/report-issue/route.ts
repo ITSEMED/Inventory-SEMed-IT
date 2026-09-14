@@ -225,8 +225,10 @@ export async function POST(request: NextRequest) {
               ["เบอร์โทร", body.reporterPhone],
               ["แผนก", dept],
               ["สถานที่", loc],
-              ["ประเภทปัญหา", (body.problemTypes ?? []).join(", ") || null],
-              ["ความเร่งด่วน", body.priority],
+              ["ประเภท · ความเร่งด่วน", [
+                (body.problemTypes ?? []).join(", ") || null,
+                body.priority ? cfg.priorityLabels[body.priority as keyof typeof cfg.priorityLabels] ?? body.priority : null,
+              ].filter(Boolean).join(" · ") || null],
               ["เริ่มมีปัญหา", body.incidentDate],
               ...extraFields,
               ["ไฟล์แนบ", attachments.length ? `${attachments.length} รายการ` : null],
