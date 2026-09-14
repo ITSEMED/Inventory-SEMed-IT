@@ -3805,8 +3805,35 @@ action ใหม่ 3 ตัวใน `actions/notify.ts`: `getDiscordChannelSta
 - LINE ยังเป็นช่องทางเดียว (ใช้เฉพาะอนุมัติสิทธิ์ใช้งานระบบ) — ยังไม่ได้ทำ LINE แยกห้องตามทีมตามที่
   คุยไว้ตอนแรกว่าเป็นอีกทางเลือก (ผู้ใช้เลือกลอง Discord ก่อน)
 
-**ค้างอยู่**: ยังไม่ commit · **ยังไม่ได้ทดสอบเบราว์เซอร์จริงเลยสักจุด** (สร้างห้อง Discord จริง +
-webhook จริง แล้วลองตั้งค่า/ทดสอบส่ง/ยิงจริงจากฟอร์มสาธารณะแต่ละประเภท) ควรทำก่อนถือว่าจบงาน
+**อัปเดต 2569-09-14 (ต่อ)** — commit `a8a27ca1` push แล้ว ผู้ใช้สร้างห้อง Discord จริงครบ 7 ห้อง +
+ส่ง webhook URL มาให้ ตั้งค่าเสร็จผ่านหน้าเว็บจริง (ล็อกอิน Playwright เข้า production ตรงๆ กรอก
+ทีละห้อง) ทดสอบยิงจริงสำเร็จครบทั้ง 7 ห้อง (ยืนยันด้วย `NotifyLog` ไม่ใช่แค่ toast — toast ของ sonner
+ที่ยิงติดกันเร็วอ่านผิดแถวได้ ให้เชื่อ DB เป็นหลัก)
+
+**เจอ+แก้บั๊กจริงระหว่างทดสอบ mockup ข้อมูลจริง** (commit `28b6ffff`) — ส่งฟอร์มสาธารณะจริงทั้ง 7
+ประเภท (report-issue×3 stream, design-request, procurement-request, loan-request,
+improvement-ideas) ผ่าน public API ตรงๆ แล้วพบว่า **`design-request`/`loan-request`/
+`improvement-ideas` สร้างคำร้องสำเร็จแต่ Discord ไม่เข้าเลย** ขณะที่ `report-issue`(x3)/
+`procurement-request` รอดปกติ ทั้งที่ทุกไฟล์ใช้ pattern เดียวกันเป๊ะ
+(`postDiscord(...).catch(() => {})` แบบไม่ `await` ก่อน `return NextResponse.json()`) — สาเหตุคือ
+**Vercel serverless function อาจ freeze การทำงานทิ้งทันทีที่ response ถูกส่งออกไป ถ้า promise ที่ยัง
+ค้างอยู่ไม่ได้ผูกกับ `waitUntil`** (เอกสาร Next 16 เอง: `node_modules/next/dist/docs/.../after.md`
+อธิบายตรงๆ ว่านี่คือ use case ที่ `after()` มีไว้แก้) ปรากฏการณ์**สุ่มรอด/ไม่รอด**ต่อ route แม้โค้ด
+เหมือนกัน — แก้โดยเปลี่ยนทั้ง 5 route จาก `postDiscord(...).catch(() => {})` ตรงๆ เป็น
+`after(() => postDiscord(...).catch(() => {}))` (import จาก `next/server`) ผูกกับ Vercel
+`waitUntil` ให้ function รอ fetch เสร็จจริงก่อนถูกเก็บ โดยไม่บล็อก response ที่ตอบฟอร์มกลับไปผู้ใช้
+**⚠️ ถ้าจะเพิ่มจุดยิง Discord/webhook ภายนอกอื่นใน Route Handler อีกในอนาคต ต้องห่อด้วย `after()`
+เสมอ ห้ามยิงแบบ fire-and-forget เปล่าๆ ก่อน return** (จุดที่ยัง `await` ตรงๆ อยู่แล้วอย่าง
+`track-reporter-activity.ts`/`notifyReporterActivity()` ปลอดภัยอยู่แล้วไม่ต้องแก้)
+
+ยืนยันด้วย mockup รอบสอง (เฉพาะ 3 ประเภทที่เคยพัง) หลัง deploy โค้ดแก้แล้ว — เข้า Discord ครบทุกห้อง
+จริง (ยืนยันจาก `NotifyLog`) ลบข้อมูล mockup ทั้งหมดออกจาก production แล้ว (`RepairRequest` 3 แถว,
+`DesignRequest` 2 แถว, `ProcurementRequest` 1 แถว, `AssetLoan` 2 แถว, `ImprovementIdea` 2 แถว,
+`NotifyLog` 7 แถวที่มีข้อความ mockup ปน) ตรวจแล้วว่า `Asset.status` ของเครื่องที่ใช้ทดสอบยืม
+(`id=90`) ไม่ถูกแตะเลยเพราะใบยืมยังเป็นสถานะ `requested` (แค่คำขอ ยังไม่อนุมัติ) — ไม่ต้องคืนค่าอะไร
+
+**ค้างอยู่**: ไม่มี — ฟีเจอร์นี้ใช้งานได้จริงครบทั้ง 7 ห้อง ผ่านการทดสอบยิงจริง 2 รอบ (รอบแรกก่อนแก้
+`after()` เจอบั๊ก 3/7 ห้อง, รอบสองหลังแก้ผ่านครบ 7/7)
 
 ---
 
