@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest, after } from "next/server";
 import { revalidateTag } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { postDiscord } from "@/lib/notify";
+import { postDiscord, departmentName } from "@/lib/notify";
 import { Prisma } from "@prisma/client";
 import { generateTrackToken } from "@/lib/track-token-server";
 import { getTicketConfig } from "@/lib/ticket-config";
@@ -141,9 +141,13 @@ export async function POST(request: NextRequest) {
     const cfg = await getTicketConfig();
     if (cfg.discordEnabled) {
       // ต้องผ่าน after() ไม่ใช่ fire-and-forget เฉยๆ — ดูคอมเมนต์เหตุผลใน report-issue/route.ts
-      after(() => postDiscord({
-        content: `🎨 **งานสั่งทำกราฟิกใหม่** ${requestNo}\n👤 ${body.requesterName}${body.requesterPhone ? ` · ☎️ ${body.requesterPhone}` : ""}\n🏷️ ${body.workType} · 📌 ${body.title}\n📅 ต้องการภายใน ${body.requestedDueDate ?? "-"}`,
-      }, "design").catch(() => {}));
+      const deptId = body.departmentId;
+      after(async () => {
+        const dept = await departmentName(deptId);
+        return postDiscord({
+          content: `🎨 **งานสั่งทำกราฟิกใหม่** ${requestNo}\n👤 ${body.requesterName}${body.requesterPhone ? ` · ☎️ ${body.requesterPhone}` : ""}${dept ? `\n🏢 ${dept}` : ""}\n🏷️ ${body.workType} · 📌 ${body.title}\n📅 ต้องการภายใน ${body.requestedDueDate ?? "-"}`,
+        }, "design").catch(() => {});
+      });
     }
 
     return NextResponse.json({ success: true, requestNo, trackToken });

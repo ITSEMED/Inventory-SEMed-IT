@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest, after } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { postDiscord } from "@/lib/notify";
+import { postDiscord, departmentName } from "@/lib/notify";
 import { Prisma } from "@prisma/client";
 import { generateTrackToken } from "@/lib/track-token-server";
 import { parseDateInput } from "@/lib/utils";
@@ -146,9 +146,13 @@ export async function POST(request: NextRequest) {
     }
 
     // ต้องผ่าน after() ไม่ใช่ fire-and-forget เฉยๆ — ดูคอมเมนต์เหตุผลใน report-issue/route.ts
-    after(() => postDiscord({
-      content: `🛒 **คำขอเบิกอุปกรณ์** ${requestNo}\n👤 ${body.reporterName!.trim()}\n${items.map((i) => `📦 ${i.itemDescription} × ${i.quantity}`).join("\n")}\n⚡ ${priority}${body.reason?.trim() ? `\n📝 ${body.reason.trim().slice(0, 300)}` : ""}`,
-    }, "procurement").catch(() => {}));
+    const deptId = body.departmentId;
+    after(async () => {
+      const dept = await departmentName(deptId);
+      return postDiscord({
+        content: `🛒 **คำขอเบิกอุปกรณ์** ${requestNo}\n👤 ${body.reporterName!.trim()}${dept ? `\n🏢 ${dept}` : ""}\n${items.map((i) => `📦 ${i.itemDescription} × ${i.quantity}`).join("\n")}\n⚡ ${priority}${body.reason?.trim() ? `\n📝 ${body.reason.trim().slice(0, 300)}` : ""}`,
+      }, "procurement").catch(() => {});
+    });
 
     return NextResponse.json({ success: true, requestNo, trackToken });
   } catch (e) {

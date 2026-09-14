@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest, after } from "next/server";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { postDiscord } from "@/lib/notify";
+import { postDiscord, departmentName } from "@/lib/notify";
 import { generateTrackToken } from "@/lib/track-token-server";
 import { nextLoanNo, parseLoanRunning } from "@/lib/utils/loan-no";
 import { assetHasLoanConflict, LOANABLE_ASSET_STATUSES } from "@/lib/queries/loan-conflicts";
@@ -178,9 +178,13 @@ export async function POST(request: NextRequest) {
     // ต่างจาก report-issue ที่ยิง webhook เสมอ — คำขอยืมมีบริบทเวลากดดันกว่า (มักยืมด่วนใช้พรุ่งนี้)
     // เดิมไม่มีการแจ้งเตือน IT เลย คำขอนอนเงียบจนกว่าจะมีคนบังเอิญเปิดหน้า /loans เอง
     // ต้องผ่าน after() ไม่ใช่ fire-and-forget เฉยๆ — ดูคอมเมนต์เหตุผลใน report-issue/route.ts
-    after(() => postDiscord({
-      content: `📋 **คำขอยืมอุปกรณ์ใหม่** ${created.map((c) => c.loanNo).join(", ")}\n👤 ${body.borrowerName!.trim()}${body.borrowerPhone ? ` · ☎️ ${body.borrowerPhone}` : ""}\n📦 ${created.map((c) => c.assetLabel).join(", ")}\n📝 ${body.purpose!.trim().slice(0, 300)}`,
-    }, "loan").catch(() => {}));
+    const deptId = body.departmentId;
+    after(async () => {
+      const dept = await departmentName(deptId);
+      return postDiscord({
+        content: `📋 **คำขอยืมอุปกรณ์ใหม่** ${created.map((c) => c.loanNo).join(", ")}\n👤 ${body.borrowerName!.trim()}${body.borrowerPhone ? ` · ☎️ ${body.borrowerPhone}` : ""}${dept ? `\n🏢 ${dept}` : ""}\n📦 ${created.map((c) => c.assetLabel).join(", ")}\n📝 ${body.purpose!.trim().slice(0, 300)}`,
+      }, "loan").catch(() => {});
+    });
 
     return NextResponse.json({ success: true, created, skipped, requestGroupToken });
   } catch (e) {

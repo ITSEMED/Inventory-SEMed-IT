@@ -5,6 +5,21 @@ import { getNotifyConfig, resolveDiscordWebhook } from "@/lib/notify-config";
 import { throttleSlowAlert } from "@/lib/utils/alert-throttle";
 import { categoriesFor } from "@/lib/alerts/registry";
 
+/**
+ * ชื่อแผนกไว้ใส่ในข้อความ Discord ของฟอร์มสาธารณะ (ฟอร์มเก็บแค่ departmentId ไม่เก็บชื่อ) — คืน null
+ * เงียบๆ ถ้าไม่มี id/หาไม่เจอ (ห้ามให้ query เสริมนี้ทำให้การแจ้งเตือนทั้งก้อนพัง) เรียกจากใน after()
+ * ได้เสมอเพราะไม่ต้องรีบ ไม่กระทบเวลาตอบกลับฟอร์ม
+ */
+export async function departmentName(id: number | null | undefined): Promise<string | null> {
+  if (!id) return null;
+  try {
+    const d = await prisma.department.findUnique({ where: { id }, select: { name: true } });
+    return d?.name ?? null;
+  } catch {
+    return null;
+  }
+}
+
 /** บันทึกทุกครั้งที่ส่ง (ทดสอบหรืออัตโนมัติจาก cron) — ไว้วินิจฉัยว่าทำไมแจ้งเตือนไม่เข้า ไม่ให้ล้มทั้ง flow ถ้าเขียน log ไม่สำเร็จ */
 async function logNotify(channel: "discord" | "telegram" | "line", success: boolean, message: string): Promise<void> {
   try {

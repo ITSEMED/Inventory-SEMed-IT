@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest, after } from "next/server";
 import { revalidateTag } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { postDiscord } from "@/lib/notify";
+import { postDiscord, departmentName } from "@/lib/notify";
 import { Prisma } from "@prisma/client";
 import { generateTrackToken } from "@/lib/track-token-server";
 import { getTicketConfig } from "@/lib/ticket-config";
@@ -144,9 +144,14 @@ export async function POST(request: NextRequest) {
     const cfg = await getTicketConfig();
     if (cfg.discordEnabled) {
       // ต้องผ่าน after() ไม่ใช่ fire-and-forget เฉยๆ — ดูคอมเมนต์เหตุผลใน report-issue/route.ts
-      after(() => postDiscord({
-        content: `💡 **ไอเดียปรับปรุงพัฒนาระบบใหม่** ${ideaNo}\n👤 ${body.reporterName}\n🏷️ ${body.systemTag!.toUpperCase()} · 📌 ${body.title}`,
-      }, "idea").catch(() => {}));
+      // departmentId มาจาก employee ที่ยืนยันแล้วข้างบน (ไม่ใช่ input จาก client) จึงเชื่อได้เลย
+      const deptId = employee.departmentId;
+      after(async () => {
+        const dept = await departmentName(deptId);
+        return postDiscord({
+          content: `💡 **ไอเดียปรับปรุงพัฒนาระบบใหม่** ${ideaNo}\n👤 ${body.reporterName}${dept ? `\n🏢 ${dept}` : ""}\n🏷️ ${body.systemTag!.toUpperCase()} · 📌 ${body.title}`,
+        }, "idea").catch(() => {});
+      });
     }
 
     return NextResponse.json({ success: true, ideaNo, trackToken });

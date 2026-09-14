@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest, after } from "next/server";
 import { revalidateTag } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { postDiscord } from "@/lib/notify";
+import { postDiscord, departmentName } from "@/lib/notify";
 import { Prisma } from "@prisma/client";
 import { generateTrackToken } from "@/lib/track-token-server";
 import { getTicketConfig, PRIORITY_KEYS } from "@/lib/ticket-config";
@@ -205,9 +205,14 @@ export async function POST(request: NextRequest) {
       // ยิงหลังตอบกลับ response แล้ว (ไม่บล็อกฟอร์ม) แต่ต้องผ่าน after() ไม่ใช่ fire-and-forget เฉยๆ
       // — Vercel อาจ freeze function ทิ้งก่อน fetch ไป Discord เสร็จถ้าไม่ผูกกับ waitUntil (เจอจริงจาก
       // การทดสอบ mockup 2569-09-14: design/loan/idea ที่ยิงแบบ fire-and-forget เดิมหายเงียบบางครั้ง)
-      after(() => postDiscord({
-        content: `🎫 **คำร้องแจ้งปัญหาใหม่${streamTag}** ${requestNo}\n👤 ${fullName || "-"}${body.reporterPhone ? ` · ☎️ ${body.reporterPhone}` : ""}\n🏷️ ${(body.problemTypes ?? []).join(", ") || "-"} · ⚡ ${body.priority ?? "-"}\n📝 ${(body.description ?? "").slice(0, 300)}`,
-      }, stream.code).catch(() => {}));
+      const deptId = body.departmentId;
+      const loc = (body.location ?? "").trim();
+      after(async () => {
+        const dept = await departmentName(deptId);
+        return postDiscord({
+          content: `🎫 **คำร้องแจ้งปัญหาใหม่${streamTag}** ${requestNo}\n👤 ${fullName || "-"}${body.reporterPhone ? ` · ☎️ ${body.reporterPhone}` : ""}${dept ? `\n🏢 ${dept}` : ""}${loc ? `\n📍 ${loc}` : ""}\n🏷️ ${(body.problemTypes ?? []).join(", ") || "-"} · ⚡ ${body.priority ?? "-"}\n📝 ${(body.description ?? "").slice(0, 300)}`,
+        }, stream.code).catch(() => {});
+      });
     }
 
     return NextResponse.json({ success: true, requestNo, trackToken });
