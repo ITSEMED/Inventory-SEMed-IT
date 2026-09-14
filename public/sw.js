@@ -16,6 +16,11 @@ self.addEventListener("push", (event) => {
     icon: "/semed-icon.png",
     badge: "/semed-icon.png",
     tag: payload.tag,
+    // ⚠️ ห้ามลบ — ถ้าไม่ตั้งค่านี้ notification ใหม่ที่มี tag เดียวกับอันเก่าที่ยังค้างอยู่บนจอ (เช่น
+    // มีคำร้องหมวดเดียวกันเข้ามา 2 ใบใกล้ ๆ กัน) จะถูกแทนที่แบบเงียบ ๆ ไม่เด้ง/ไม่มีเสียงซ้ำ (พฤติกรรม
+    // เริ่มต้นของสเปก Notification API) — เจอบั๊กนี้จริงตอนทดสอบ (2569-09-14): ยิง push ซ้ำด้วย tag
+    // เดิมหลายรอบ บางรอบไม่เด้งเลยเพราะอันก่อนหน้ายังไม่ถูกปิด
+    renotify: true,
     data: { url: payload.url || "/" },
   };
   event.waitUntil(self.registration.showNotification(title, options));
