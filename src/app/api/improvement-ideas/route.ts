@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest, after } from "next/server";
 import { revalidateTag } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { postDiscord, departmentName } from "@/lib/notify";
+import { postDiscord, departmentName, discordFields, DISCORD_CATEGORY_COLOR } from "@/lib/notify";
 import { Prisma } from "@prisma/client";
 import { generateTrackToken } from "@/lib/track-token-server";
 import { getTicketConfig } from "@/lib/ticket-config";
@@ -150,7 +150,19 @@ export async function POST(request: NextRequest) {
       after(async () => {
         const dept = await departmentName(deptId);
         return postDiscord({
-          content: `💡 **ไอเดียปรับปรุงพัฒนาระบบใหม่** ${ideaNo}\n👤 ${body.reporterName}${dept ? `\n🏢 ${dept}` : ""}\n🏷️ ${body.systemTag!.toUpperCase()} · 📌 ${body.title}\n📝 ${(body.description ?? "").trim().slice(0, 300)}${body.frequency?.trim() ? `\n🔁 เจอบ่อยแค่ไหน: ${body.frequency.trim()}` : ""}${body.workaround?.trim() ? `\n🔧 วิธีแก้ชั่วคราวตอนนี้: ${body.workaround.trim()}` : ""}`,
+          embeds: [{
+            title: `💡 ไอเดียปรับปรุงพัฒนาระบบใหม่ · ${ideaNo}`,
+            description: `**${body.title}**\n${(body.description ?? "").trim()}`.trim().slice(0, 2000),
+            color: DISCORD_CATEGORY_COLOR.idea,
+            timestamp: new Date().toISOString(),
+            fields: discordFields([
+              ["ผู้เสนอ", body.reporterName],
+              ["แผนก", dept],
+              ["ระบบที่เกี่ยวข้อง", body.systemTag?.toUpperCase()],
+              ["เจอบ่อยแค่ไหน", body.frequency],
+              ["วิธีแก้ชั่วคราวตอนนี้", body.workaround, false],
+            ]),
+          }],
         }, "idea").catch(() => {});
       });
     }

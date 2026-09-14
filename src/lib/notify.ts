@@ -27,13 +27,49 @@ async function logNotify(channel: "discord" | "telegram" | "line", success: bool
   } catch {}
 }
 
+export type DiscordEmbedField = { name: string; value: string; inline?: boolean };
+export type DiscordEmbed = {
+  title?: string;
+  description?: string;
+  url?: string;
+  color?: number;
+  fields?: DiscordEmbedField[];
+  timestamp?: string;
+};
+
 /**
- * ส่งข้อความเข้า Discord ผ่าน webhook (payload = content หรือ embeds)
+ * สีเส้นขอบการ์ด embed ต่อประเภทงาน — แยกให้ตากวาดจับได้เร็วว่าข้อความไหนเรื่องอะไร (ถึงจะแยกห้องแล้วก็ตาม
+ * เพราะช่องทางกลางยังใช้ปนกันได้ถ้าไม่ได้ตั้งห้องเฉพาะ) คีย์ตรงกับ category ที่ postDiscord() รับ
+ */
+export const DISCORD_CATEGORY_COLOR: Record<string, number> = {
+  it_support: 0x3b82f6, // blue
+  his: 0x0ea5e9, // sky
+  crm: 0xf59e0b, // amber
+  design: 0xf97316, // orange
+  procurement: 0x10b981, // emerald
+  loan: 0xec4899, // pink
+  idea: 0xeab308, // gold
+};
+
+/**
+ * สร้าง field array ของ embed จากคู่ [ชื่อ, ค่า, inline?] — ตัดอันที่ค่าว่าง/undefined ทิ้งอัตโนมัติ
+ * (ฟิลด์ optional ของฟอร์มสาธารณะที่ผู้แจ้งไม่ได้กรอกไม่ควรโผล่เป็นช่องว่างในการ์ด) ค่าเริ่มต้น inline=true
+ * เพราะฟิลด์สั้นๆ (ชื่อ/เบอร์/แผนก/วันที่) เรียงเป็นตารางจะอ่านง่ายกว่าคนละบรรทัด
+ */
+export function discordFields(pairs: [string, string | null | undefined, boolean?][]): DiscordEmbedField[] {
+  return pairs
+    .filter((p): p is [string, string, boolean?] => !!p[1]?.trim())
+    .map(([name, value, inline]) => ({ name, value: value.trim().slice(0, 1024), inline: inline ?? true }));
+}
+
+/**
+ * ส่งข้อความเข้า Discord ผ่าน webhook (payload = content ธรรมดา หรือ embeds การ์ดมีกรอบ — ฟอร์มสาธารณะ
+ * ทั้งหมดใช้ embeds เพื่อแยกแต่ละข้อความให้เห็นชัดในห้องแชท, digest รายวันยังใช้ content/embeds ของตัวเอง)
  * @param category ประเภทงาน (เช่น "it_support"/"his"/"crm"/"design"/"idea"/"loan"/"procurement") —
  *   มีค่าตั้งเฉพาะที่หน้า /settings/notify-channels ยิงเข้าห้องนั้นแทนช่องทางกลาง ไม่ส่ง/ไม่มีค่าตั้ง =
  *   ใช้ช่องทางกลางเหมือนเดิม (ดู resolveDiscordWebhook ใน notify-config.ts)
  */
-export async function postDiscord(payload: { content?: string; embeds?: unknown[] }, category?: string): Promise<{ ok: boolean; error?: string }> {
+export async function postDiscord(payload: { content?: string; embeds?: DiscordEmbed[] }, category?: string): Promise<{ ok: boolean; error?: string }> {
   const cfg = await getNotifyConfig();
   const url = resolveDiscordWebhook(cfg, category);
   const logPrefix = category ? `[${category}] ` : "";
@@ -54,7 +90,8 @@ export async function postDiscord(payload: { content?: string; embeds?: unknown[
       await logNotify("discord", false, `${logPrefix}${error}`);
       return { ok: false, error };
     }
-    await logNotify("discord", true, `${logPrefix}${payload.content ?? "ส่งข้อความ (embed) สำเร็จ"}`);
+    const logSummary = payload.content ?? payload.embeds?.[0]?.title ?? "ส่งข้อความ (embed) สำเร็จ";
+    await logNotify("discord", true, `${logPrefix}${logSummary}`);
     return { ok: true };
   } catch (e) {
     const error = (e as Error).message;
@@ -178,7 +215,7 @@ function digestTotal(a: Alerts): number {
 }
 
 /** สร้าง embed สรุป alert สำหรับ Discord — คืน null ถ้าไม่มีอะไรต้องเตือน */
-export function formatAlertsDigest(a: Alerts): { embeds: unknown[] } | null {
+export function formatAlertsDigest(a: Alerts): { embeds: DiscordEmbed[] } | null {
   if (digestTotal(a) === 0 && a.notInspected === 0) return null;
   const body = [
     ...DIGEST_SECTIONS.map((s) => section(s.digestLabel, digestSection(a, s))),

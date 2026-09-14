@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest, after } from "next/server";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { postDiscord, departmentName } from "@/lib/notify";
+import { postDiscord, departmentName, discordFields, DISCORD_CATEGORY_COLOR } from "@/lib/notify";
 import { generateTrackToken } from "@/lib/track-token-server";
 import { nextLoanNo, parseLoanRunning } from "@/lib/utils/loan-no";
 import { assetHasLoanConflict, LOANABLE_ASSET_STATUSES } from "@/lib/queries/loan-conflicts";
@@ -182,7 +182,19 @@ export async function POST(request: NextRequest) {
     after(async () => {
       const dept = await departmentName(deptId);
       return postDiscord({
-        content: `📋 **คำขอยืมอุปกรณ์ใหม่** ${created.map((c) => c.loanNo).join(", ")}\n👤 ${body.borrowerName!.trim()}${body.borrowerPhone ? ` · ☎️ ${body.borrowerPhone}` : ""}${dept ? `\n🏢 ${dept}` : ""}\n📦 ${created.map((c) => c.assetLabel).join(", ")}\n📅 ${body.startDate} – ${body.endDate}\n📝 ${body.purpose!.trim().slice(0, 300)}`,
+        embeds: [{
+          title: `📋 คำขอยืมอุปกรณ์ใหม่ · ${created.map((c) => c.loanNo).join(", ")}`,
+          description: `📦 ${created.map((c) => c.assetLabel).join(", ")}\n\n${body.purpose!.trim()}`.slice(0, 2000),
+          color: DISCORD_CATEGORY_COLOR.loan,
+          timestamp: new Date().toISOString(),
+          fields: discordFields([
+            ["ผู้ยืม", body.borrowerName],
+            ["เบอร์โทร", body.borrowerPhone],
+            ["แผนก", dept],
+            ["วันที่ยืม", body.startDate],
+            ["วันที่คืน", body.endDate],
+          ]),
+        }],
       }, "loan").catch(() => {});
     });
 

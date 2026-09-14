@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest, after } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { postDiscord, departmentName } from "@/lib/notify";
+import { postDiscord, departmentName, discordFields, DISCORD_CATEGORY_COLOR } from "@/lib/notify";
 import { Prisma } from "@prisma/client";
 import { generateTrackToken } from "@/lib/track-token-server";
 import { parseDateInput } from "@/lib/utils";
@@ -151,7 +151,19 @@ export async function POST(request: NextRequest) {
     after(async () => {
       const dept = await departmentName(deptId);
       return postDiscord({
-        content: `🛒 **คำขอเบิกอุปกรณ์** ${requestNo}\n👤 ${body.reporterName!.trim()}${dept ? `\n🏢 ${dept}` : ""}\n${items.map((i) => `📦 ${i.itemDescription} × ${i.quantity} (${KIND_LABEL[i.requestKind] ?? i.requestKind})`).join("\n")}\n⚡ ${priority}${neededBy ? `\n📅 ต้องการภายใน: ${body.neededByDate}` : ""}${body.reason?.trim() ? `\n📝 ${body.reason.trim().slice(0, 300)}` : ""}`,
+        embeds: [{
+          title: `🛒 คำขอเบิกอุปกรณ์ · ${requestNo}`,
+          description: items.map((i) => `📦 ${i.itemDescription} × ${i.quantity} (${KIND_LABEL[i.requestKind] ?? i.requestKind})`).join("\n").slice(0, 2000),
+          color: DISCORD_CATEGORY_COLOR.procurement,
+          timestamp: new Date().toISOString(),
+          fields: discordFields([
+            ["ผู้ขอ", body.reporterName],
+            ["แผนก", dept],
+            ["ความเร่งด่วน", priority],
+            ["ต้องการภายใน", neededBy ? body.neededByDate : null],
+            ["เหตุผล", body.reason, false],
+          ]),
+        }],
       }, "procurement").catch(() => {});
     });
 

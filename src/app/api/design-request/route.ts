@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest, after } from "next/server";
 import { revalidateTag } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { postDiscord, departmentName } from "@/lib/notify";
+import { postDiscord, departmentName, discordFields, DISCORD_CATEGORY_COLOR } from "@/lib/notify";
 import { Prisma } from "@prisma/client";
 import { generateTrackToken } from "@/lib/track-token-server";
 import { getTicketConfig } from "@/lib/ticket-config";
@@ -145,7 +145,23 @@ export async function POST(request: NextRequest) {
       after(async () => {
         const dept = await departmentName(deptId);
         return postDiscord({
-          content: `🎨 **งานสั่งทำกราฟิกใหม่** ${requestNo}\n👤 ${body.requesterName}${body.requesterPhone ? ` · ☎️ ${body.requesterPhone}` : ""}${dept ? `\n🏢 ${dept}` : ""}\n🏷️ ${body.workType} · 📌 ${body.title}\n📝 ${(body.description ?? "").trim().slice(0, 300)}${body.sizeSpec?.trim() ? `\n📐 ขนาด/สเปค: ${body.sizeSpec.trim()}` : ""}${quantity ? `\n🔢 จำนวน: ${quantity}` : ""}${body.channel?.trim() ? `\n📡 ช่องทางที่ใช้: ${body.channel.trim()}` : ""}\n📅 ต้องการภายใน ${body.requestedDueDate ?? "-"}${attachments.length ? `\n📎 แนบไฟล์ ${attachments.length} รายการ` : ""}`,
+          embeds: [{
+            title: `🎨 งานสั่งทำกราฟิกใหม่ · ${requestNo}`,
+            description: `**${body.title}**\n${(body.description ?? "").trim()}`.trim().slice(0, 2000),
+            color: DISCORD_CATEGORY_COLOR.design,
+            timestamp: new Date().toISOString(),
+            fields: discordFields([
+              ["ผู้ขอ", body.requesterName],
+              ["เบอร์โทร", body.requesterPhone],
+              ["แผนก", dept],
+              ["ลักษณะงาน", body.workType],
+              ["ขนาด/สเปค", body.sizeSpec],
+              ["จำนวน", quantity ? String(quantity) : null],
+              ["ช่องทางที่ใช้", body.channel],
+              ["ต้องการภายใน", body.requestedDueDate],
+              ["ไฟล์แนบ", attachments.length ? `${attachments.length} รายการ` : null],
+            ]),
+          }],
         }, "design").catch(() => {});
       });
     }

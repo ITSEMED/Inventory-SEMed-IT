@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest, after } from "next/server";
 import { revalidateTag } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { postDiscord, departmentName } from "@/lib/notify";
+import { postDiscord, departmentName, discordFields, DISCORD_CATEGORY_COLOR } from "@/lib/notify";
 import { Prisma } from "@prisma/client";
 import { generateTrackToken } from "@/lib/track-token-server";
 import { getTicketConfig, PRIORITY_KEYS } from "@/lib/ticket-config";
@@ -208,19 +208,30 @@ export async function POST(request: NextRequest) {
       const deptId = body.departmentId;
       const loc = (body.location ?? "").trim();
       // ฟิลด์ custom ที่แอดมินเพิ่มเองผ่าน /settings/ticket-form (ไม่มี mapsTo) เก็บใน extraData เป็น
-      // { [key]: { label, value } } — ใส่ต่อท้ายทุกรายการที่มีค่าจริง (checkbox/array แสดงคั่น ", ")
-      const extraLines = Object.values(body.extraData ?? {})
+      // { [key]: { label, value } } — ต่อท้ายเป็น field แยกทุกรายการที่มีค่าจริง (checkbox/array คั่น ", ")
+      const extraFields: [string, string | null | undefined, boolean?][] = Object.values(body.extraData ?? {})
         .filter((e): e is { label?: string; value?: unknown } => !!e && typeof e === "object")
-        .map((e) => {
-          const v = Array.isArray(e.value) ? e.value.join(", ") : String(e.value ?? "").trim();
-          return v ? `🔸 ${e.label ?? "-"}: ${v}` : null;
-        })
-        .filter((line): line is string => !!line)
-        .join("\n");
+        .map((e) => [e.label ?? "-", Array.isArray(e.value) ? e.value.join(", ") : String(e.value ?? "").trim(), false]);
       after(async () => {
         const dept = await departmentName(deptId);
         return postDiscord({
-          content: `🎫 **คำร้องแจ้งปัญหาใหม่${streamTag}** ${requestNo}\n👤 ${fullName || "-"}${body.reporterPhone ? ` · ☎️ ${body.reporterPhone}` : ""}${dept ? `\n🏢 ${dept}` : ""}${loc ? `\n📍 ${loc}` : ""}${body.incidentDate ? `\n📅 เริ่มมีปัญหา: ${body.incidentDate}` : ""}\n🏷️ ${(body.problemTypes ?? []).join(", ") || "-"} · ⚡ ${body.priority ?? "-"}\n📝 ${(body.description ?? "").slice(0, 300)}${extraLines ? `\n${extraLines}` : ""}${attachments.length ? `\n📎 แนบไฟล์ ${attachments.length} รายการ` : ""}`,
+          embeds: [{
+            title: `🎫 คำร้องแจ้งปัญหาใหม่${streamTag} · ${requestNo}`,
+            description: (body.description ?? "").trim().slice(0, 1024) || undefined,
+            color: DISCORD_CATEGORY_COLOR[stream.code] ?? DISCORD_CATEGORY_COLOR.it_support,
+            timestamp: new Date().toISOString(),
+            fields: discordFields([
+              ["ผู้แจ้ง", fullName || null],
+              ["เบอร์โทร", body.reporterPhone],
+              ["แผนก", dept],
+              ["สถานที่", loc],
+              ["ประเภทปัญหา", (body.problemTypes ?? []).join(", ") || null],
+              ["ความเร่งด่วน", body.priority],
+              ["เริ่มมีปัญหา", body.incidentDate],
+              ...extraFields,
+              ["ไฟล์แนบ", attachments.length ? `${attachments.length} รายการ` : null],
+            ]),
+          }],
         }, stream.code).catch(() => {});
       });
     }
