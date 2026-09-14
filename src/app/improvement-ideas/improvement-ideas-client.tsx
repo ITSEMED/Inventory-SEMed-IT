@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import type { EmployeeOption } from "@/lib/public-form-options";
-import { loadSavedIdeaIdentity, saveIdeaIdentity } from "./idea-identity-storage";
 import { ImprovementIdeaListing, type PublicIdeaRow } from "./improvement-idea-listing";
 import { ImprovementIdeaForm, type IdeaFormErrors } from "./improvement-idea-form";
 
@@ -44,8 +43,17 @@ export function ImprovementIdeasClient({ ideas, employees }: { ideas: PublicIdea
   const [honeypot, setHoneypot] = useState("");
   const [result, setResult] = useState<{ ideaNo: string; trackToken: string | null } | null>(null);
 
+  // ⚠️ ตั้งใจ "ไม่จำตัวตนข้ามการเปิดหน้าเลยสักครั้ง" (แก้ 2569-09-14 หลังผู้ใช้เจอจริงบน production ว่า
+  // เครื่อง/เบราว์เซอร์ที่ใช้ร่วมกันหลายคนเปิดมาแล้วเห็นชื่อคนก่อนหน้าค้างอยู่ — เสี่ยงกดสนับสนุน/เสนอ
+  // ไอเดียในนามคนอื่นโดยไม่ตั้งใจถ้าไม่สังเกต) เดิมมี `idea-identity-storage.ts` จำผ่าน localStorage
+  // ไม่มีวันหมดอายุ ลบไฟล์นั้นทิ้งไปแล้ว เหลือแค่ล้างคีย์เก่าทิ้งครั้งเดียวตรงนี้กันของที่เคยบันทึกไว้ก่อน
+  // หน้านี้แก้ค้างอยู่ในเบราว์เซอร์คนอื่นต่อไปเงียบๆ — ทุกคนต้องเลือกชื่อใหม่ทุกครั้งที่เปิดหน้า
   useEffect(() => {
-    setIdentityState(loadSavedIdeaIdentity());
+    try {
+      localStorage.removeItem("improvement-idea-supporter-v1");
+    } catch {
+      /* localStorage อาจถูกบล็อก (private mode) — ไม่มีอะไรต้องล้างก็ไม่เป็นไร */
+    }
   }, []);
 
   // เลื่อนขึ้นบนสุดของกล่องทุกครั้งที่เปลี่ยนขั้น (เทียบเท่า window.scrollTo({top:0}) ของต้นแบบตอนสลับจอ)
@@ -53,9 +61,10 @@ export function ImprovementIdeasClient({ ideas, employees }: { ideas: PublicIdea
     containerRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }, [step]);
 
+  // ตั้งใจไม่บันทึกลง localStorage อีกต่อไป — identity มีอายุแค่ระหว่างเปิดหน้านี้ครั้งเดียวเท่านั้น
+  // (ยังแชร์ระหว่างขั้น 0/สนับสนุน กับขั้น 3/เสนอไอเดียใหม่ในหน้าเดียวกันได้ตามปกติ แค่ไม่ข้ามการเปิดหน้า)
   function setIdentity(emp: EmployeeOption | null) {
     setIdentityState(emp);
-    if (emp) saveIdeaIdentity(emp);
   }
 
   function goNext1() {
