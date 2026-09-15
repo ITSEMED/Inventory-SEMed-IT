@@ -298,6 +298,10 @@ export async function closeRepair(input: {
   toDepartmentId?: number | null;
   /** ลายเซ็นผู้รับคืน (data URL PNG) — ออปชัน ลงคอลัมน์ signaturePath ที่มีมานานแต่ไม่เคยถูกใช้ */
   signatureDataUrl?: string | null;
+  /** เฉพาะ outcome = "replaced" (ได้ของทดแทน S/N ใหม่ทั้งเครื่อง เช่น เคลม EXT.HDD/อุปกรณ์ทั้งชิ้น
+   * ไม่ใช่แค่ชิ้นส่วนย่อย — กรณีนั้นใช้ returnComponentFromRepair แทน) — เขียนทับ Asset.serialNo เดิม
+   * เดิมไม่มีช่องนี้เลยทั้งที่ label ตัวเลือก "replaced" บอกว่า "(S/N ใหม่)" ตรงๆ (ผู้ใช้แจ้ง 2569-09-15) */
+  newSerialNo?: string | null;
 }): Promise<ActionResult> {
   try {
     const { email } = await requireCap("repair:write");
@@ -348,6 +352,12 @@ export async function closeRepair(input: {
           signaturePath: signaturePath ?? undefined,
         },
       });
+      // ได้ของทดแทนทั้งเครื่อง (ไม่ใช่แค่ชิ้นส่วนย่อย) → S/N เปลี่ยนจริง ต้องอัปเดต Asset.serialNo เอง
+      // ไม่งั้นทะเบียนยังค้าง S/N ตัวเก่าถาวรทั้งที่เครื่องถูกเปลี่ยนไปแล้วจริง (แยกจาก shouldTouchAsset
+      // ด้านล่างเพราะ S/N ต้องอัปเดตไม่ว่าเครื่องจะเคยอยู่สถานะ "repair" หรือไม่ก็ตาม)
+      if (input.outcome === "replaced" && input.newSerialNo?.trim()) {
+        await tx.asset.update({ where: { id: ticket.assetId }, data: { serialNo: input.newSerialNo.trim() } });
+      }
       // ใบซ่อมเฉพาะชิ้นส่วนที่เครื่องไม่ได้ไปด้วย → เครื่องไม่เคยเปลี่ยนสถานะตอนส่ง
       // ตอนรับคืนก็ต้องไม่แตะ ไม่งั้นเครื่องที่ยังใช้งานอยู่จะโดนตีกลับเป็น spare
       // และผู้ถือครองจะถูกล้างทิ้งทั้งที่ของไม่เคยออกจากโต๊ะ

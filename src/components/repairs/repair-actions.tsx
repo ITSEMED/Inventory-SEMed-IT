@@ -124,6 +124,7 @@ export function RepairActions({
   );
   const [resolution, setResolution] = useState("");
   const [outcome, setOutcome] = useState<RepairOutcome | "">("");
+  const [newSerialNo, setNewSerialNo] = useState("");
   const [claimOutcome, setClaimOutcome] = useState<ClaimOutcome | "">(initialClaimOutcome ?? "");
   const needsClaimOutcome = repairType === "claim";
   const [finalCost, setFinalCost] = useState(partsTotal > 0 ? String(partsTotal) : "");
@@ -148,6 +149,7 @@ export function RepairActions({
   const isDirty = open && (
     resolution !== "" ||
     outcome !== "" ||
+    newSerialNo !== "" ||
     claimOutcome !== (initialClaimOutcome ?? "") ||
     finalCost !== (partsTotal > 0 ? String(partsTotal) : "") ||
     returnedDate !== todayISO() ||
@@ -164,6 +166,7 @@ export function RepairActions({
     e.preventDefault();
     if (!outcome) { toast.error("กรุณาเลือกผลการซ่อม"); return; }
     if (needsClaimOutcome && !claimOutcome) { toast.error("กรุณาระบุผลเคลมก่อนปิดงาน"); return; }
+    if (outcome === "replaced" && !newSerialNo.trim()) { toast.error("กรุณากรอก S/N ของตัวที่ได้มาใหม่"); return; }
     start(async () => {
       const r = await closeRepair({
         id, resolution: resolution || null, outcome, cost: finalCost ? Number(finalCost) : null,
@@ -172,6 +175,7 @@ export function RepairActions({
         toDepartmentId: deptId ? Number(deptId) : null,
         signatureDataUrl: signature,
         claimOutcome: needsClaimOutcome && claimOutcome ? claimOutcome : undefined,
+        newSerialNo: outcome === "replaced" ? newSerialNo.trim() : undefined,
       });
       if (!r.ok) { toast.error(r.error ?? "ผิดพลาด"); return; }
       // อัปโหลดใบเสร็จ (ถ้าเลือกไฟล์)
@@ -224,6 +228,7 @@ export function RepairActions({
       });
       setOpen(false);
       setOutcome("");
+      setNewSerialNo("");
       setClaimOutcome(initialClaimOutcome ?? "");
       setRecipient(null);
       setDeptId("");
@@ -308,6 +313,13 @@ export function RepairActions({
                 {REPAIR_OUTCOME_OPTIONS.map((o) => <option key={o} value={o}>{REPAIR_OUTCOME_LABEL[o]}</option>)}
               </Select>
             </div>
+            {outcome === "replaced" && (
+              <div className="grid gap-1.5 rounded-xl border border-primary/25 bg-primary/[0.04] p-3">
+                <Label>S/N ของตัวที่ได้มาใหม่ <span className="text-destructive">*</span></Label>
+                <Input value={newSerialNo} onChange={(e) => setNewSerialNo(e.target.value)} placeholder="S/N บนเครื่อง/อุปกรณ์ตัวที่ได้มาใหม่" />
+                <p className="text-2xs text-muted-foreground">จะเขียนทับ S/N เดิมของทะเบียนอุปกรณ์นี้ — ยี่ห้อ/รุ่นอื่นแก้ทีหลังที่ปุ่มแก้ไขอุปกรณ์ได้</p>
+              </div>
+            )}
             {needsClaimOutcome && (
               <div className="grid gap-1.5">
                 <Label>ผลเคลม (สถานะอนุมัติกับร้าน) <span className="text-destructive">*</span></Label>
