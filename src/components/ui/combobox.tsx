@@ -175,9 +175,10 @@ export function Combobox({
             className={cn(
               // border-input (3.06:1) ไม่ใช่ border-border (1.92:1) — เหมือน input/select/date-picker ตัวอื่น
               "flex h-11 sm:h-9 w-full items-center justify-between gap-2 rounded-xl border border-input bg-card/60 px-3 py-2 text-left text-sm text-foreground shadow-sm backdrop-blur-sm transition-[color,box-shadow,border-color]",
-              "focus:border-primary/40 focus:outline-none focus:ring-2 focus:ring-primary/15",
-              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
-              open && "border-primary/40 ring-2 ring-primary/15",
+              // hsl(var(--svc)) ไม่ใช่ --primary ตรงๆ — เหมือน input.tsx (2569-09-15 ดูคอมเมนต์เต็มที่นั่น)
+              "focus:border-[hsl(var(--svc)/0.4)] focus:outline-none focus:ring-2 focus:ring-[hsl(var(--svc)/0.15)]",
+              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--svc)/0.4)]",
+              open && "border-[hsl(var(--svc)/0.4)] ring-2 ring-[hsl(var(--svc)/0.15)]",
               "disabled:cursor-not-allowed disabled:opacity-50",
               className
             )}
@@ -194,7 +195,7 @@ export function Combobox({
             onClick={() => onChange("")}
             className={cn(
               "absolute right-7 top-1/2 z-10 -translate-y-1/2 rounded p-1 text-muted-foreground hover:text-destructive",
-              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--svc)/0.4)]"
             )}
           >
             <X className="h-3 w-3" />
@@ -261,9 +262,10 @@ export function Combobox({
                   onClick={() => pick(row.value)}
                   className={cn(
                     "flex min-h-[24px] w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm",
-                    row.kind === "create" ? "text-primary" : "text-foreground",
-                    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
-                    active && "bg-primary/10"
+                    // hsl(var(--svc)) ไม่ใช่ --primary ตรงๆ — เหมือน input.tsx (2569-09-15)
+                    row.kind === "create" ? "text-[hsl(var(--svc))]" : "text-foreground",
+                    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--svc)/0.4)]",
+                    active && "bg-[hsl(var(--svc)/0.1)]"
                   )}
                 >
                   {row.kind === "create" ? (
@@ -271,7 +273,7 @@ export function Combobox({
                   ) : (
                     <>
                       <span className="min-w-0 truncate">{row.value}</span>
-                      {selected && <Check className="h-3.5 w-3.5 shrink-0 text-primary" />}
+                      {selected && <Check className="h-3.5 w-3.5 shrink-0 text-[hsl(var(--svc))]" />}
                     </>
                   )}
                 </button>

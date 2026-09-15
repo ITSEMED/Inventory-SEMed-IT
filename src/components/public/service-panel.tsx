@@ -1,3 +1,6 @@
+"use client";
+
+import { useEffect } from "react";
 import { cn } from "@/lib/utils";
 import { PUBLIC_SERVICES, serviceCssVars, type ServiceKey } from "@/lib/public-services";
 
@@ -12,6 +15,15 @@ import { PUBLIC_SERVICES, serviceCssVars, type ServiceKey } from "@/lib/public-s
  * ลงไปหา .surface/.surface-interactive ที่ซ้อนอยู่ข้างในด้วย (ดู globals.css .hairline-top::before,
  * .surface:hover, .surface-interactive:hover) แต่ฟอร์มทั้ง 5 ไม่มี .surface ซ้อนอยู่ข้างในเลย
  * (ตรวจแล้ว) จึงไม่มีผลข้างเคียงที่ไม่ตั้งใจ
+ *
+ * ⚠️ 2569-09-15 — ตั้งซ้ำที่ document.documentElement (:root) ด้วย useEffect ตรงนี้ เพราะ
+ * Select/Combobox/DatePicker (ui/) portal เนื้อหาที่เปิด (dropdown/ปฏิทิน) ไปที่ document.body ตรงๆ
+ * ผ่าน RS.Portal/RP.Portal/createPortal — CSS custom property inherit ตาม DOM tree จริง ไม่ใช่ React
+ * tree จึงหลุดออกนอก subtree ของ <div> ด้านล่างที่ตั้ง --svc ไว้ (เป็น sibling ของ ServicePanel ไม่ใช่
+ * ลูก) ผลคือ dropdown/ปฏิทินที่เปิดขึ้นมาเห็น --svc เป็นค่าเริ่มต้นจาก :root (= เขียว primary เสมอ)
+ * ทั้งที่ตัวกล่อง trigger เองสีตรงแล้ว — ยืนยันด้วยภาพจริงก่อนแก้ (ทดสอบ 2569-09-15) ตั้งที่ :root
+ * ด้วยจึงครอบคลุมโหนดที่ portal ออกไปทุกจุด cleanup ตอน unmount กันสีเก่าค้างข้ามหน้า (Next.js App
+ * Router คง document เดิมไว้ข้าม client-side navigation ไม่ reload ทั้งหน้า)
  */
 export function ServicePanel({
   service,
@@ -23,6 +35,16 @@ export function ServicePanel({
   children: React.ReactNode;
 }) {
   const { skin } = PUBLIC_SERVICES[service];
+
+  useEffect(() => {
+    const root = document.documentElement;
+    const vars = serviceCssVars(service) as Record<string, string>;
+    for (const [k, v] of Object.entries(vars)) root.style.setProperty(k, v);
+    return () => {
+      for (const k of Object.keys(vars)) root.style.removeProperty(k);
+    };
+  }, [service]);
+
   return (
     <div
       className={cn("surface hairline-top relative overflow-hidden rounded-2xl p-6 sm:p-8", className)}

@@ -14,7 +14,8 @@ const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
           // text-base (16px) บนมือถือกัน iOS auto-zoom ตอนโฟกัส input, sm:text-sm บนจอใหญ่
           // 2569-09-03 — minimal modern pass (ฝั่งสว่างเท่านั้น) เหมือน input.tsx: เรืองแสงโฟกัส
           // ตัดออกในโหมดสว่าง (เหลือแค่ dark:) border+ring บอกโฟกัสชัดเจนพออยู่แล้ว
-          "flex min-h-[72px] w-full rounded-xl border border-input bg-card/60 px-3 py-2 text-base sm:text-sm text-foreground shadow-sm backdrop-blur-sm transition-[color,box-shadow,border-color] placeholder:text-muted-foreground focus:border-primary/40 focus:outline-none focus:ring-2 focus:ring-primary/15 dark:focus:shadow-[0_0_20px_-6px_hsl(var(--primary)/0.55)] disabled:cursor-not-allowed disabled:opacity-50",
+          // hsl(var(--svc)) เหมือน input.tsx — ดูคอมเมนต์เต็มที่นั่น (2569-09-15)
+          "flex min-h-[72px] w-full rounded-xl border border-input bg-card/60 px-3 py-2 text-base sm:text-sm text-foreground shadow-sm backdrop-blur-sm transition-[color,box-shadow,border-color] placeholder:text-muted-foreground focus:border-[hsl(var(--svc)/0.4)] focus:outline-none focus:ring-2 focus:ring-[hsl(var(--svc)/0.15)] dark:focus:shadow-[0_0_20px_-6px_hsl(var(--svc)/0.55)] disabled:cursor-not-allowed disabled:opacity-50",
           className
         )}
         onKeyDown={(e) => {

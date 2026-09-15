@@ -158,33 +158,35 @@ export function DatePicker({ value, onChange, min, max, placeholder = "เลื
       onMouseDown={(e) => e.stopPropagation()}
       style={{
         top: pos.top, left: pos.left, width: PANEL_W,
-        ["--rdp-accent-color" as string]: "hsl(var(--primary))",
-        ["--rdp-accent-background-color" as string]: "hsl(var(--primary) / 0.15)",
+        // hsl(var(--svc)) ไม่ใช่ --primary ตรงๆ — เหมือน input.tsx ทั้งไฟล์นี้ (2569-09-15 ดูคอมเมนต์
+        // เต็มที่นั่น) --svc มีค่าเสมอจาก :root (= var(--primary) เป็นค่าเริ่มต้น) ไม่ต้องใส่ fallback เอง
+        ["--rdp-accent-color" as string]: "hsl(var(--svc))",
+        ["--rdp-accent-background-color" as string]: "hsl(var(--svc) / 0.15)",
       }}
-      className="surface-menu pointer-events-auto fixed z-[120] rounded-2xl border border-border/80 p-3 dark:shadow-[0_28px_70px_-18px_rgba(0,0,0,0.75),0_0_44px_-16px_hsl(var(--primary)/0.45)] animate-in fade-in-0 zoom-in-95 duration-150"
+      className="surface-menu pointer-events-auto fixed z-[120] rounded-2xl border border-border/80 p-3 dark:shadow-[0_28px_70px_-18px_rgba(0,0,0,0.75),0_0_44px_-16px_hsl(var(--svc)/0.45)] animate-in fade-in-0 zoom-in-95 duration-150"
     >
       {/* caption: ปุ่มเดือน / ปี แยกกัน — กดแล้วสลับเป็นตารางเลือกในตัวปฏิทินเอง
           (ไม่ใช้ <Select> เพราะมัน portal ด้วย z-100 จะไปโผล่ใต้ panel นี้ที่ z-120) */}
       <div className="mb-1 flex items-center gap-1">
         <button type="button" aria-label="เดือนก่อนหน้า" disabled={outOfRange(month.getFullYear(), month.getMonth() - 1)}
           onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}
-          className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-foreground/[0.07] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-25">‹</button>
+          className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-foreground/[0.07] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--svc)/0.4)] disabled:opacity-25">‹</button>
 
         <button type="button" onClick={() => setView(view === "month" ? "day" : "month")} aria-expanded={view === "month"}
-          className={cn("flex flex-1 items-center justify-center gap-1 rounded-lg px-2 py-1 font-manrope text-sm font-semibold tracking-tight transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
-            view === "month" ? "bg-primary/15 text-primary" : "text-foreground hover:bg-foreground/[0.07]")}>
+          className={cn("flex flex-1 items-center justify-center gap-1 rounded-lg px-2 py-1 font-manrope text-sm font-semibold tracking-tight transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--svc)/0.4)]",
+            view === "month" ? "bg-[hsl(var(--svc)/0.15)] text-[hsl(var(--svc))]" : "text-foreground hover:bg-foreground/[0.07]")}>
           {TH_MONTHS[month.getMonth()]} <ChevronDown className={cn("h-3 w-3 transition-transform", view === "month" && "rotate-180")} />
         </button>
 
         <button type="button" onClick={() => setView(view === "year" ? "day" : "year")} aria-expanded={view === "year"}
-          className={cn("flex items-center justify-center gap-1 rounded-lg px-2 py-1 font-manrope text-sm font-semibold tabular-nums tracking-tight transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
-            view === "year" ? "bg-primary/15 text-primary" : "text-foreground hover:bg-foreground/[0.07]")}>
+          className={cn("flex items-center justify-center gap-1 rounded-lg px-2 py-1 font-manrope text-sm font-semibold tabular-nums tracking-tight transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--svc)/0.4)]",
+            view === "year" ? "bg-[hsl(var(--svc)/0.15)] text-[hsl(var(--svc))]" : "text-foreground hover:bg-foreground/[0.07]")}>
           {month.getFullYear() + 543} <ChevronDown className={cn("h-3 w-3 transition-transform", view === "year" && "rotate-180")} />
         </button>
 
         <button type="button" aria-label="เดือนถัดไป" disabled={outOfRange(month.getFullYear(), month.getMonth() + 1)}
           onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}
-          className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-foreground/[0.07] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-25">›</button>
+          className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-foreground/[0.07] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--svc)/0.4)] disabled:opacity-25">›</button>
       </div>
 
       {/* ความสูงคงที่ทั้ง 3 มุมมอง — ถ้า panel เปลี่ยนความสูง การคำนวณพลิกขึ้น/ลงจะเพี้ยน */}
@@ -196,8 +198,8 @@ export function DatePicker({ value, onChange, min, max, placeholder = "เลื
               return (
                 <button key={name} type="button" disabled={outOfRange(month.getFullYear(), i)}
                   onClick={() => { setMonth(new Date(month.getFullYear(), i, 1)); setView("day"); }}
-                  className={cn("rounded-xl py-2.5 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:pointer-events-none disabled:opacity-25",
-                    isCur ? "bg-primary font-semibold text-primary-foreground" : "text-foreground hover:bg-foreground/[0.07]")}>
+                  className={cn("rounded-xl py-2.5 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--svc)/0.4)] disabled:pointer-events-none disabled:opacity-25",
+                    isCur ? "bg-[hsl(var(--svc))] font-semibold text-[hsl(var(--svc-ink))]" : "text-foreground hover:bg-foreground/[0.07]")}>
                   {TH_MONTHS_SHORT[i]}
                 </button>
               );
@@ -212,8 +214,8 @@ export function DatePicker({ value, onChange, min, max, placeholder = "เลื
               return (
                 <button key={y} type="button" data-current={isCur}
                   onClick={() => { setMonth(new Date(y, month.getMonth(), 1)); setView("day"); }}
-                  className={cn("rounded-xl py-2 text-xs tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
-                    isCur ? "bg-primary font-semibold text-primary-foreground" : "text-foreground hover:bg-foreground/[0.07]")}>
+                  className={cn("rounded-xl py-2 text-xs tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--svc)/0.4)]",
+                    isCur ? "bg-[hsl(var(--svc))] font-semibold text-[hsl(var(--svc-ink))]" : "text-foreground hover:bg-foreground/[0.07]")}>
                   {y + 543}
                 </button>
               );
@@ -243,12 +245,13 @@ export function DatePicker({ value, onChange, min, max, placeholder = "เลื
               weekday: "h-7 w-9 text-2xs font-medium tracking-wide text-muted-foreground",
               day: "p-0",
               day_button:
-                "flex h-10 w-10 sm:h-9 sm:w-9 items-center justify-center rounded-xl text-xs tabular-nums text-foreground transition-colors hover:bg-foreground/[0.07] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
-              today: "[&_button]:font-bold [&_button]:text-primary [&_button]:ring-1 [&_button]:ring-inset [&_button]:ring-primary/40",
-              // 2569-09-03 — minimal modern pass (ฝั่งสว่างเท่านั้น): พื้นทึบ --primary + ตัวหนังสือขาว
+                "flex h-10 w-10 sm:h-9 sm:w-9 items-center justify-center rounded-xl text-xs tabular-nums text-foreground transition-colors hover:bg-foreground/[0.07] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--svc)/0.4)]",
+              today: "[&_button]:font-bold [&_button]:text-[hsl(var(--svc))] [&_button]:ring-1 [&_button]:ring-inset [&_button]:ring-[hsl(var(--svc)/0.4)]",
+              // 2569-09-03 — minimal modern pass (ฝั่งสว่างเท่านั้น): พื้นทึบ --svc + ตัวหนังสือขาว
               // บ่งบอก "วันที่เลือก" ชัดเจนอยู่แล้วโดยไม่ต้องมีเรืองแสง 18px รอบวงกลม — เหลือแค่ dark:
+              // (2569-09-15: --primary → --svc เหมือนทั้งไฟล์นี้ ดูคอมเมนต์เต็มที่หัวไฟล์ input.tsx)
               selected:
-                "[&_button]:bg-primary [&_button]:font-semibold [&_button]:text-primary-foreground dark:[&_button]:shadow-[0_0_18px_-6px_hsl(var(--primary))] [&_button]:hover:bg-primary [&_button]:ring-0",
+                "[&_button]:bg-[hsl(var(--svc))] [&_button]:font-semibold [&_button]:text-[hsl(var(--svc-ink))] dark:[&_button]:shadow-[0_0_18px_-6px_hsl(var(--svc))] [&_button]:hover:bg-[hsl(var(--svc))] [&_button]:ring-0",
               outside: "[&_button]:text-muted-foreground/35",
               disabled: "[&_button]:pointer-events-none [&_button]:text-muted-foreground/25",
               hidden: "invisible",
@@ -263,7 +266,7 @@ export function DatePicker({ value, onChange, min, max, placeholder = "เลื
           const isOutOfRange = (minDate && target < minDate) || (maxDate && target > maxDate);
           return (
             <button key={q.n} type="button" disabled={isOutOfRange} onClick={() => !isOutOfRange && pick(target)}
-              className="flex-1 rounded-lg border border-border-strong px-2 py-1.5 text-2xs font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:pointer-events-none disabled:opacity-25">
+              className="flex-1 rounded-lg border border-border-strong px-2 py-1.5 text-2xs font-medium text-muted-foreground transition-colors hover:border-[hsl(var(--svc)/0.4)] hover:text-[hsl(var(--svc))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--svc)/0.4)] disabled:pointer-events-none disabled:opacity-25">
               {q.l}
             </button>
           );
@@ -293,8 +296,9 @@ export function DatePicker({ value, onChange, min, max, placeholder = "เลื
         onClick={() => setOpen((o) => !o)}
         className={cn(
           "flex h-11 sm:h-9 w-full items-center gap-2 rounded-xl border border-input bg-card/60 px-3 py-2 text-left text-sm shadow-sm backdrop-blur-sm transition-[color,box-shadow,border-color]",
-          "focus:border-primary/40 focus:outline-none focus:ring-2 focus:ring-primary/15 dark:focus:shadow-[0_0_20px_-6px_hsl(var(--primary)/0.55)]",
-          open && "border-primary/40 ring-2 ring-primary/15",
+          // hsl(var(--svc)) ไม่ใช่ --primary ตรงๆ — เหมือน input.tsx (2569-09-15 ดูคอมเมนต์เต็มที่นั่น)
+          "focus:border-[hsl(var(--svc)/0.4)] focus:outline-none focus:ring-2 focus:ring-[hsl(var(--svc)/0.15)] dark:focus:shadow-[0_0_20px_-6px_hsl(var(--svc)/0.55)]",
+          open && "border-[hsl(var(--svc)/0.4)] ring-2 ring-[hsl(var(--svc)/0.15)]",
           "disabled:cursor-not-allowed disabled:opacity-50",
           className
         )}
@@ -314,7 +318,7 @@ export function DatePicker({ value, onChange, min, max, placeholder = "เลื
           type="button"
           aria-label="ล้างวันที่"
           onClick={() => onChange("")}
-          className="absolute right-2 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded text-muted-foreground hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 sm:h-7 sm:w-7"
+          className="absolute right-2 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded text-muted-foreground hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--svc)/0.4)] sm:h-7 sm:w-7"
         >
           <X className="h-3.5 w-3.5" />
         </button>
