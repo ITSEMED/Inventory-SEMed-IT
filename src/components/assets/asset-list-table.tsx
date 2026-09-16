@@ -15,6 +15,7 @@ import { CareChips } from "./care-chips";
 import { AssetRowView } from "./asset-row-view";
 import { RepairCountBadge } from "./repair-count-badge";
 import { OpenRepairChip } from "./open-repair-chip";
+import type { RepairType } from "@prisma/client";
 
 export type AssetRow = {
   id: number;
@@ -68,7 +69,7 @@ export type AssetRow = {
    * ใบซ่อมทั้งเครื่องที่ยังเปิดอยู่ — ทำชิป "กำลังซ่อม" ข้างป้ายสถานะ
    * แยกจาก `status` โดยตั้งใจ: สถานะในทะเบียนกับงานซ่อมที่ค้างเป็นคนละเรื่อง และหลุดจากกันได้
    */
-  openRepair?: { ticketNo: string; expectedReturn: string | Date | null } | null;
+  openRepair?: { ticketNo: string; expectedReturn: string | Date | null; type: RepairType } | null;
 };
 
 type Dept = { id: number; name: string };
@@ -232,7 +233,7 @@ export function AssetListTable({
       render: (r) => (
         <div className="flex justify-end">
           {/* compact เหมือนมุมมองแถว — คอลัมน์ "จัดการ" ที่มีปุ่มครบชุดดันตารางให้กว้างเกินจอจนต้องเลื่อน */}
-          <AssetActions assetId={r.id} assetIdStr={r.assetId} assetLabel={r.deviceName ?? r.brand ?? ""} status={r.status} hasUser={!!r.assignedEmployee} departments={departments} revalidatePaths={revalidatePaths} compact />
+          <AssetActions assetId={r.id} assetIdStr={r.assetId} assetLabel={r.deviceName ?? r.brand ?? ""} status={r.status} hasUser={!!r.assignedEmployee} departments={departments} revalidatePaths={revalidatePaths} openRepair={r.openRepair ? { ticketNo: r.openRepair.ticketNo, type: r.openRepair.type } : null} compact />
         </div>
       ),
     });

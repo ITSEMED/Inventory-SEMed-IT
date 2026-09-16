@@ -23,7 +23,7 @@ import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guar
 import { ComponentFormFields, emptyComponentForm, type ComponentFormState, type VendorOpt } from "@/components/assets/component-form-fields";
 import { CLAIM_OUTCOME_LABEL } from "@/lib/claim-outcome";
 import { EmployeeCombobox, type Emp } from "@/components/assets/employee-combobox";
-import type { RepairType, RepairStatus, ClaimOutcome } from "@prisma/client";
+import type { RepairType, RepairStatus, ClaimOutcome, RepairOutcome } from "@prisma/client";
 
 /** 3 ค่านี้เท่านั้น — "visit" ที่เห็นใน open-repair-dialog เป็นตัวเลือกฝั่งสร้างใบที่จริง ๆ ไปสร้าง
  *  MaintenanceVisit คนละตารางเลย ไม่ใช่ RepairType จึงห้ามโผล่ในนี้ */
@@ -52,6 +52,10 @@ export type RepairEditInit = {
   cost: number | null;
   claimRef: string | null;
   claimOutcome: ClaimOutcome | null;
+  /** ผลการซ่อมที่บันทึกไว้ตอนปิดงาน — อ่านอย่างเดียวที่นี่ (แก้ย้อนหลังไม่ได้ ดูคอมเมนต์ท้ายฟอร์ม)
+   *  ใช้ตัดสินว่าช่อง "S/N ตัวที่ได้มา" ควรโผล่ไหม — เดิมผูกกับ "เป็นใบเคลมหรือเปล่า" ซึ่งผิดแนวคิด:
+   *  ใบ repair/internal ที่ผลออกมาเป็น "ได้ของทดแทน" ก็มี S/N ใหม่เหมือนกัน แต่กรอกย้อนหลังไม่ได้เลย */
+  outcome: RepairOutcome | null;
   replacementSerial: string | null;
   /** ISO date (yyyy-mm-dd) หรือ null */
   expectedReturn: string | null;
@@ -288,27 +292,31 @@ export function RepairEditDialog({ init }: { init: RepairEditInit }) {
               </div>
               {/* ฟิลด์เคลม: โชว์เสมอสำหรับใบเคลม หรือเมื่อเคยกรอกไว้แล้ว — isClaim มาจาก state ตัวเลือก
                   ประเภทด้านบนแล้ว (ไม่ใช่ init.isClaim เดิม) พอสลับเป็น "เคลม" ช่องพวกนี้โผล่ทันทีไม่ต้องรีเฟรช */}
-              {(isClaim || init.claimOutcome || init.replacementSerial) && (
-                <>
-                  <div className="grid gap-1.5">
-                    <Label>ผลเคลม (สถานะอนุมัติกับร้าน)</Label>
-                    <Select value={claimOutcome} onChange={(e) => setClaimOutcome(e.target.value as ClaimOutcome | "")}>
-                      {CLAIM_OUTCOMES.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-                      {/* ใบเก่าที่เคยมีค่า replaced/repaired ค้างอยู่ (ก่อนเลิกใช้ค่านี้ตาม ADR 0006) —
-                          ไม่มีใน CLAIM_OUTCOMES แล้ว ถ้าไม่เติม option นี้ให้ select จะโชว์ว่างเปล่าทั้งที่มีค่าจริง */}
-                      {(init.claimOutcome === "replaced" || init.claimOutcome === "repaired") && claimOutcome === init.claimOutcome && (
-                        <option value={init.claimOutcome}>{CLAIM_OUTCOME_LABEL[init.claimOutcome]} (ค่าเก่า)</option>
-                      )}
-                    </Select>
-                    <p className="text-2xs text-muted-foreground">
-                      แค่สถานะคุยกับร้าน — ผลลัพธ์จริงกับอุปกรณ์ดูที่ &quot;ผลการซ่อม&quot; แทน
-                    </p>
-                  </div>
-                  <div className="grid gap-1.5">
-                    <Label>S/N ตัวที่ได้มา</Label>
-                    <Input value={replacementSerial} onChange={(e) => setReplacementSerial(e.target.value)} placeholder="กรณีเปลี่ยนตัวใหม่" />
-                  </div>
-                </>
+              {(isClaim || init.claimOutcome) && (
+                <div className="grid gap-1.5">
+                  <Label>ผลเคลม (สถานะอนุมัติกับร้าน)</Label>
+                  <Select value={claimOutcome} onChange={(e) => setClaimOutcome(e.target.value as ClaimOutcome | "")}>
+                    {CLAIM_OUTCOMES.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                    {/* ใบเก่าที่เคยมีค่า replaced/repaired ค้างอยู่ (ก่อนเลิกใช้ค่านี้ตาม ADR 0006) —
+                        ไม่มีใน CLAIM_OUTCOMES แล้ว ถ้าไม่เติม option นี้ให้ select จะโชว์ว่างเปล่าทั้งที่มีค่าจริง */}
+                    {(init.claimOutcome === "replaced" || init.claimOutcome === "repaired") && claimOutcome === init.claimOutcome && (
+                      <option value={init.claimOutcome}>{CLAIM_OUTCOME_LABEL[init.claimOutcome]} (ค่าเก่า)</option>
+                    )}
+                  </Select>
+                  <p className="text-2xs text-muted-foreground">
+                    แค่สถานะคุยกับร้าน — ผลลัพธ์จริงกับอุปกรณ์ดูที่ &quot;ผลการซ่อม&quot; แทน
+                  </p>
+                </div>
+              )}
+              {/* แยกเงื่อนไขจาก "ผลเคลม" ข้างบน (2569-09-15) — S/N ตัวที่ได้มาเป็นฟิลด์ของ**ผลลัพธ์**
+                  ไม่ใช่ของใบเคลม: ใบ repair/internal ที่ผลออกมาเป็น "ได้ของทดแทน" ก็มี S/N ใหม่เหมือนกัน
+                  แต่เดิมผูกไว้กับ isClaim ทำให้กรอกย้อนหลังไม่ได้เลย (เจอจากการสำรวจบั๊กคลาสนี้) */}
+              {(isClaim || init.claimOutcome || init.replacementSerial || init.outcome === "replaced") && (
+                <div className="grid gap-1.5">
+                  <Label>S/N ตัวที่ได้มา</Label>
+                  <Input value={replacementSerial} onChange={(e) => setReplacementSerial(e.target.value)}
+                    spellCheck={false} autoCapitalize="off" placeholder="กรณีเปลี่ยนตัวใหม่" />
+                </div>
               )}
             </div>
             <div className="grid gap-1.5">

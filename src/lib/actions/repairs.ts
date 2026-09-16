@@ -10,6 +10,7 @@ import { createAdminClient, MEDIA_BUCKET } from "@/lib/supabase/admin";
 import { parseDateInput } from "@/lib/utils";
 import { getRepairApprovalThreshold, needsRepairApproval } from "@/lib/repair-approval";
 import { sumPartsCost } from "@/lib/repair-parts-cost";
+import { findActiveSerialClash } from "@/lib/assets/serial-clash";
 import { syncRequestFromTicket } from "@/lib/request-sync";
 import { purgeMedia } from "@/lib/storage-cleanup";
 import { OPEN_TICKET_WHERE } from "@/lib/repair-status";
@@ -319,6 +320,13 @@ export async function closeRepair(input: {
     if (preCheck?.type === "claim" && isClaimOutcomeUnresolved(finalClaimOutcome)) {
       return { ok: false, error: "ใบนี้เป็นใบเคลม กรุณาระบุผลเคลม (อนุมัติ/ไม่อนุมัติ/เปลี่ยนเครื่อง/ซ่อมให้) ก่อนปิดงาน" };
     }
+    // "ได้ของทดแทน" = เครื่องที่ถืออยู่ตอนนี้เป็นคนละตัวกับตอนส่งไป ไม่มี S/N ใหม่ = ทะเบียนจะชี้ไปที่
+    // เครื่องที่คืนร้านไปแล้วตลอดไป — บังคับฝั่ง server ไม่พึ่ง UI ฝั่งเดียว (เดียวกับ gate ของ wipeMethod
+    // ใน returnComponentFromRepair) เพราะปุ่มยืนยันฝั่ง client เปิดไว้เสมอตามมาตรฐานฟอร์มของระบบ
+    const newSerial = input.newSerialNo?.trim() || null;
+    if (input.outcome === "replaced" && !newSerial) {
+      return { ok: false, error: "ผลการซ่อมเป็น “ได้ของทดแทน (S/N ใหม่)” — ต้องกรอก S/N ของตัวที่ได้มาก่อนปิดงาน" };
+    }
     // ค่าใช้จ่ายสุดท้าย — ไม่มีมาก็ default เป็นผลรวมค่าอะไหล่ที่เบิกไปแล้ว (ไม่ใช่ค่าประมาณการเดิมอีกต่อไป
     // ดู CONTEXT.md "Estimated Cost vs Actual Cost") เทียบกับวงเงินก่อนอนุญาตให้ปิดงาน
     const finalCost = input.cost ?? (await sumPartsCost(prisma, input.id));
@@ -330,6 +338,9 @@ export async function closeRepair(input: {
     // อัปโหลดก่อนเข้าทรานแซกชัน (storage อยู่นอก DB rollback ไม่ได้อยู่แล้ว) —
     // ถ้า DB ล้มทีหลัง ไฟล์จะถูกลบทิ้งใน catch ด้านล่าง
     const signaturePath = await uploadRepairSignature(input.id, input.signatureDataUrl);
+    // เก็บไว้ log audit "asset" แยกต่างหากหลัง transaction จบ (ประวัติ S/N เดิม→ใหม่ ให้ค้นเจอที่ /logs
+    // เหมือนแก้ผ่านฟอร์มแก้ไขอุปกรณ์ปกติ — ไม่ใช่แค่โน้ตใน AssetMovement ที่หายไปถ้าไม่มีผู้รับคืนระบุ)
+    let serialChangeAudit: { assetDbId: number; assetCode: string | null; oldSerial: string | null; newSerial: string } | null = null;
     try {
     await prisma.$transaction(async (tx) => {
       // ผู้รับคืนแบบมีโครงสร้าง — ถ้าเลือกพนักงานจริงแต่ไม่ได้ระบุแผนกมา resolve แผนกจากพนักงานคนนั้นให้เอง
@@ -350,14 +361,13 @@ export async function closeRepair(input: {
           claimOutcome: input.claimOutcome ?? undefined,
           cost: finalCost,
           signaturePath: signaturePath ?? undefined,
+          // บันทึกที่ระดับใบซ่อมด้วย ไม่ใช่แค่เขียนทับ Asset.serialNo — ฟิลด์นี้ถูกแสดงจริง 2 ที่
+          // (หน้ารายละเอียดใบซ่อม "S/N ตัวที่ได้มา" และการ์ดเคลมรายร้านใน /vendors/[id]) ถ้าไม่เขียน
+          // ประวัติของใบจะว่างเปล่าทั้งที่เครื่องถูกเปลี่ยนไปแล้วจริง — มิเรอร์ returnComponentFromRepair
+          // ที่เขียนฟิลด์นี้เสมอสำหรับใบซ่อมชิ้นส่วน
+          replacementSerial: newSerial ?? undefined,
         },
       });
-      // ได้ของทดแทนทั้งเครื่อง (ไม่ใช่แค่ชิ้นส่วนย่อย) → S/N เปลี่ยนจริง ต้องอัปเดต Asset.serialNo เอง
-      // ไม่งั้นทะเบียนยังค้าง S/N ตัวเก่าถาวรทั้งที่เครื่องถูกเปลี่ยนไปแล้วจริง (แยกจาก shouldTouchAsset
-      // ด้านล่างเพราะ S/N ต้องอัปเดตไม่ว่าเครื่องจะเคยอยู่สถานะ "repair" หรือไม่ก็ตาม)
-      if (input.outcome === "replaced" && input.newSerialNo?.trim()) {
-        await tx.asset.update({ where: { id: ticket.assetId }, data: { serialNo: input.newSerialNo.trim() } });
-      }
       // ใบซ่อมเฉพาะชิ้นส่วนที่เครื่องไม่ได้ไปด้วย → เครื่องไม่เคยเปลี่ยนสถานะตอนส่ง
       // ตอนรับคืนก็ต้องไม่แตะ ไม่งั้นเครื่องที่ยังใช้งานอยู่จะโดนตีกลับเป็น spare
       // และผู้ถือครองจะถูกล้างทิ้งทั้งที่ของไม่เคยออกจากโต๊ะ
@@ -367,8 +377,21 @@ export async function closeRepair(input: {
       // ชิ้นส่วนที่เครื่องไปด้วย) ครอบคลุมทุกเคสที่เครื่องถูกส่งจริงอยู่แล้ว — เดิมเช็ค assetComponentId == null
       // แยกไว้ด้วย ทำให้ใบชิ้นส่วนที่ไม่เคยส่งเครื่องไปแต่ถูก "ยกเลิกผูกชิ้นส่วน" ภายหลัง (linkTicketToComponent
       // ตั้ง assetComponentId เป็น null) กลายเป็น shouldTouchAsset=true ผิดๆ ทั้งที่เครื่องไม่เคยออกจากโต๊ะ
-      const assetWasSent = await tx.asset.findUnique({ where: { id: ticket.assetId }, select: { status: true } });
+      const assetWasSent = await tx.asset.findUnique({ where: { id: ticket.assetId }, select: { status: true, assetId: true, serialNo: true } });
       const shouldTouchAsset = assetWasSent?.status === "repair";
+      // ได้ของทดแทนทั้งเครื่อง (ไม่ใช่แค่ชิ้นส่วนย่อย) → S/N เปลี่ยนจริง ต้องอัปเดต Asset.serialNo เอง
+      // ไม่งั้นทะเบียนยังค้าง S/N ตัวเก่าถาวรทั้งที่เครื่องถูกเปลี่ยนไปแล้วจริง (แยกจาก shouldTouchAsset
+      // ด้านบนเพราะ S/N ต้องอัปเดตไม่ว่าเครื่องจะเคยอยู่สถานะ "repair" หรือไม่ก็ตาม) — S/N เดิมเก็บไว้เป็น
+      // ประวัติทั้งใน AssetMovement.notes (ด้านล่าง) และ audit log (diffFields ท้ายฟังก์ชัน) กันหายเงียบๆ
+      const oldSerialNo = assetWasSent?.serialNo ?? null;
+      if (newSerial) {
+        // กัน S/N ซ้ำกับเครื่องอื่นที่ยังใช้งานอยู่ (เกณฑ์เดียวกับตอนแก้ผ่านฟอร์มอุปกรณ์ปกติ) — ตรวจ
+        // ในทรานแซกชันเดียวกับที่เขียน เพื่อไม่ให้มีช่องว่างให้อีกคนแทรกเลขเดียวกันเข้ามาก่อน
+        const clash = await findActiveSerialClash(newSerial, assetWasSent?.assetId, tx);
+        if (clash) throw new Error(`เลข S/N "${newSerial}" ซ้ำกับอุปกรณ์ ${clash} ที่ใช้งานอยู่แล้ว`);
+        await tx.asset.update({ where: { id: ticket.assetId }, data: { serialNo: newSerial } });
+        serialChangeAudit = { assetDbId: ticket.assetId, assetCode: assetWasSent?.assetId ?? null, oldSerial: oldSerialNo, newSerial };
+      }
       if (shouldTouchAsset) {
         // มีคนรับ หรือระบุแค่แผนก (ของกลางไม่สังกัดใครในแผนก เช่น ปริ้นเตอร์ใช้ร่วมกัน) ก็ถือว่า "มีผู้รับคืน" ทั้งคู่
         const hasRecipient = input.toEmployeeId != null || !!input.recipientName?.trim() || resolvedDeptId != null;
@@ -382,7 +405,13 @@ export async function closeRepair(input: {
             toEmployeeId: input.toEmployeeId ?? null,
             toDepartmentId: resolvedDeptId,
             recipientName: input.toEmployeeId ? null : input.recipientName?.trim() || null,
-            notes: [input.resolution, input.receivedBy ? `ผู้รับคืน: ${input.receivedBy}` : null].filter(Boolean).join(" · ") || null,
+            notes: [
+              input.resolution,
+              input.receivedBy ? `ผู้รับคืน: ${input.receivedBy}` : null,
+              input.outcome === "replaced" && input.newSerialNo?.trim()
+                ? `เปลี่ยน S/N: ${oldSerialNo ?? "(ไม่มี)"} → ${input.newSerialNo.trim()}`
+                : null,
+            ].filter(Boolean).join(" · ") || null,
           },
         });
         const back = input.backToStatus ?? "spare";
@@ -405,6 +434,20 @@ export async function closeRepair(input: {
       throw e;
     }
     await logAudit({ entity: "repair", entityId: input.id, action: "update", byEmail: email, summary: "รับคืนจากซ่อม" });
+    // แยก log entity="asset" อีกก้อนสำหรับ S/N เดิม→ใหม่ — ให้ค้นเจอจากประวัติอุปกรณ์ (/logs?entity=asset)
+    // เหมือนแก้ S/N ผ่านฟอร์มแก้ไขอุปกรณ์ปกติ (ดู updateAsset) ไม่ใช่แค่ฝังอยู่ในโน้ตของ AssetMovement
+    const sc = serialChangeAudit as { assetDbId: number; assetCode: string | null; oldSerial: string | null; newSerial: string } | null;
+    if (sc !== null) {
+      const diff = diffFields(
+        { serialNo: sc.oldSerial },
+        { serialNo: sc.newSerial },
+        { serialNo: "S/N" },
+      );
+      await logAudit({
+        entity: "asset", entityId: sc.assetDbId, entityRef: sc.assetCode,
+        action: "update", byEmail: email, summary: `เปลี่ยน S/N จากใบซ่อม ${input.id}: ${diff}`,
+      });
+    }
     await syncRequestFromTicket(input.id, "returned");
     revalidateRepairs();
     return { ok: true };

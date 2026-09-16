@@ -236,6 +236,7 @@ export default async function RepairTicketPage({ params }: { params: Promise<{ t
                   cost,
                   claimRef: ticket.claimRef,
                   claimOutcome: ticket.claimOutcome,
+                  outcome: ticket.outcome,
                   replacementSerial: ticket.replacementSerial,
                   expectedReturn: ticket.expectedReturn ? ticket.expectedReturn.toISOString().slice(0, 10) : null,
                   status: ticket.status,

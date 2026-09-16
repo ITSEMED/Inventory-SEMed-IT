@@ -54,6 +54,7 @@ import { buildMttrReport } from "@/lib/utils/mttr";
 import { AssetRepairTrendChart } from "@/components/assets/lazy-charts";
 import { AssetRepairTrendTable } from "@/components/assets/asset-repair-trend-table";
 import { SectionCard } from "@/components/ui/section-card";
+import { AuditTrailList } from "@/components/audit/audit-trail-list";
 import { StatTile, STAT_TILE_ACCENTS } from "@/components/ui/stat-tile";
 import { Receipt, Timer, TrendingUp } from "lucide-react";
 import { formatDate, formatDateTime, formatCurrency, currentFiscalYearBE, cn, employeeDisplayName } from "@/lib/utils";
@@ -355,7 +356,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
     ...asset.maintenanceVisits.flatMap((v) => roundSignaturePaths(v.rounds)),
     ...asset.maintenanceVisits.flatMap((v) => v.attachments.map((a) => a.filePath)),
   ];
-  const [allSigned, repairHistoryRows, nameMap, agentDevice] = await Promise.all([
+  const [allSigned, repairHistoryRows, nameMap, agentDevice, auditLog] = await Promise.all([
     getSignedUrls(allMediaPaths),
     // แถวดิบสำหรับทั้งการ์ดสรุป (งานซ่อมสะสม/ค่าซ่อมสะสม) และกราฟ "แนวโน้มงานซ่อมและค่าใช้จ่าย"
     // — เดิมเรียก getAssetRepairAggregate() แยกอีกตัว ยิง query ซ้ำ (ticket/visit/battery/toner ชุด
@@ -365,6 +366,15 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
     getNameMap([...asset.repairTickets.map((t) => t.createdByEmail), ...asset.maintenanceVisits.map((v) => v.createdByEmail)]),
     // มีสิทธิ์ดูและมี Agent ผูกอยู่ไหม — ถ้าไม่เข้าเงื่อนไข ไม่ query เลย (asset ส่วนใหญ่ไม่มี Agent ผูก)
     canViewAgent && asset.agentDevice ? getAgentDevice(asset.agentDevice.id) : Promise.resolve(null),
+    // ประวัติการแก้ไขข้อมูลเครื่อง — updateAsset/closeRepair เขียน diff รายฟิลด์ไว้ครบ (เช่น
+    // "S/N: เก่า→ใหม่" ตอนรับคืนแบบได้ของทดแทน) แต่เดิมไม่มีที่ให้ดูนอกจาก /logs ของแอดมิน
+    // entityRef = รหัสอุปกรณ์ที่คนอ่าน (updateAsset ใช้ค่านี้) — คนละตัวกับ entityId ที่เป็น id ในตาราง
+    prisma.auditLog.findMany({
+      where: { entity: "asset", entityRef: asset.assetId },
+      orderBy: { createdAt: "desc" },
+      take: 50,
+      select: { id: true, action: true, summary: true, byEmail: true, createdAt: true },
+    }),
   ]);
   const repairAgg = mergeRepairAggregate(
     repairHistoryRows.tickets.map((t) => t.cost),
@@ -555,6 +565,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
     { id: "spec", label: "สเปคเครื่อง", show: isComputer && !!spec },
     { id: "usage", label: "ผู้เคยใช้งาน", show: true },
     { id: "movements", label: "ประวัติเคลื่อนไหว", show: true },
+    { id: "audit", label: "ประวัติการแก้ไข", show: true },
     { id: "repair-trend", label: "แนวโน้มงานซ่อม", show: true },
     { id: "inspection", label: "ตรวจเช็คประจำปี", show: true },
     { id: "repairs", label: "งานซ่อม / เคลม", show: true },
@@ -671,6 +682,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
               receiverNames={receiverNames}
               locations={assetLocations}
               needsDisposal={isComputer}
+              openRepair={openWholeMachineTicket ? { ticketNo: openWholeMachineTicket.ticketNo, type: openWholeMachineTicket.type } : null}
               compact="mobile"
             />
             {canDelete && (
@@ -987,6 +999,16 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
 
           <div id="movements" className="scroll-mt-28">
           <MovementHistoryCard movements={movementItems} canCorrect={canCorrect} canDelete={canDelete} assetId={asset.assetId} departments={departments.map((d) => ({ id: d.id, name: d.name }))} locations={assetLocations} />
+          </div>
+
+          {/* ประวัติการแก้ไขข้อมูล — คนละเรื่องกับ "ประวัติเคลื่อนไหว" ด้านบน (อันนั้นคือของย้ายมือ
+              เปลี่ยนเจ้าของ/สถานะ) อันนี้คือใครแก้ค่าอะไรในทะเบียนเมื่อไหร่ เช่นเปลี่ยน S/N ตอนเคลม
+              ได้เครื่องใหม่ — เดิมดูได้เฉพาะแอดมินที่ /logs เท่านั้น */}
+          <div id="audit" className="scroll-mt-28">
+            <SectionCard title="ประวัติการแก้ไข" contentClassName="space-y-2">
+              <p className="text-xs text-muted-foreground">การเปลี่ยนแปลงข้อมูลในทะเบียน (50 รายการล่าสุด)</p>
+              <AuditTrailList rows={auditLog} emptyText="ยังไม่มีการแก้ไขข้อมูลเครื่องนี้" />
+            </SectionCard>
           </div>
           </div>
 

@@ -10,7 +10,9 @@ import { isOpenRepairStatus } from "@/lib/repair-status";
  * หลุดจากกันได้ (ดู OPEN_TICKET_WHERE ใน lib/repair-status.ts)
  * ใบเฉพาะชิ้นส่วน (`assetComponentId != null`) ไม่นับ เพราะเครื่องยังอยู่กับผู้ใช้
  */
-export type OpenRepairInfo = { ticketNo: string; expectedReturn: Date | null };
+/** `type` มีไว้ให้ไดอะล็อก "รับกลับจากซ่อม" ที่หน้าอุปกรณ์รู้ว่าต้องถามผลเคลมด้วยไหม — ใบเคลมปิดงาน
+ *  ไม่ได้ถ้าไม่มี claimOutcome (closeRepair บังคับ) เดิมไดอะล็อกนั้นไม่มีช่องให้กรอกเลยจึงเป็นทางตัน */
+export type OpenRepairInfo = { ticketNo: string; expectedReturn: Date | null; type: RepairType };
 
 export type AssetRepairInfo = RepairAggregate & { openTicket: OpenRepairInfo | null };
 
@@ -25,7 +27,7 @@ export async function getAssetRepairAggregates(
     prisma.repairTicket.findMany({
       where: { assetId: { in: assetIds }, status: { not: "cancelled" }, deletedAt: null },
       // ดึงฟิลด์เพิ่มในคิวรีเดิม (ไม่เพิ่ม round-trip) เพื่อหาใบที่ยังเปิดอยู่ไปทำชิป "กำลังซ่อม"
-      select: { assetId: true, cost: true, status: true, ticketNo: true, expectedReturn: true, assetComponentId: true },
+      select: { assetId: true, cost: true, status: true, ticketNo: true, expectedReturn: true, assetComponentId: true, type: true },
     }),
     prisma.maintenanceVisit.findMany({
       where: { assetId: { in: assetIds }, deletedAt: null, status: { not: "cancelled" } },
@@ -52,7 +54,7 @@ export async function getAssetRepairAggregates(
     ticketsByAsset.set(t.assetId, arr);
     // เครื่องหนึ่งอาจมีใบเปิดหลายใบ (เช่นชิ้นส่วนหลายชิ้น) — เอาเฉพาะใบทั้งเครื่องใบแรกที่เจอ
     if (isOpenRepairStatus(t.status) && t.assetComponentId == null && !openByAsset.has(t.assetId)) {
-      openByAsset.set(t.assetId, { ticketNo: t.ticketNo, expectedReturn: t.expectedReturn });
+      openByAsset.set(t.assetId, { ticketNo: t.ticketNo, expectedReturn: t.expectedReturn, type: t.type });
     }
   }
   const visitsByAsset = new Map<number, { kind: "corrective" | "preventive"; totalCost: number | null }[]>();

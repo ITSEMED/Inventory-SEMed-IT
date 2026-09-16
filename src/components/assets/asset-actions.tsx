@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { ArrowRightLeft, Undo2, PackageCheck, AlertTriangle, RotateCcw, Plus, MoreHorizontal, Paperclip, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -25,7 +25,9 @@ import { OpenRepairDialog } from "@/components/repairs/open-repair-dialog";
 import { issueAsset, returnAsset, returnFromRepair, markAssetLost, retireAsset } from "@/lib/actions/assets";
 import { uploadAssetAttachment } from "@/lib/actions/media";
 import { WIPE_METHOD_LABEL } from "@/lib/wipe-method";
-import type { WipeMethod } from "@prisma/client";
+import { REPAIR_OUTCOME_LABEL, REPAIR_OUTCOME_OPTIONS } from "@/lib/repair-outcome";
+import { CLAIM_OUTCOME_LABEL, CLAIM_OUTCOME_OPTIONS } from "@/lib/claim-outcome";
+import type { WipeMethod, RepairOutcome, ClaimOutcome, RepairType } from "@prisma/client";
 
 const WIPE_METHOD_OPTIONS: WipeMethod[] = ["clear", "purge", "destroy"];
 
@@ -43,6 +45,7 @@ export function AssetActions({
   locations = [],
   compact = false,
   needsDisposal = false,
+  openRepair = null,
 }: {
   assetId: number;
   /** Asset.assetId (รหัสที่คนอ่าน) — ใช้แสดงในฟอร์มส่งซ่อม/เคลม */
@@ -59,6 +62,9 @@ export function AssetActions({
   locations?: string[];
   /** เป็นคอมพิวเตอร์ (มี computerSpecs) — บังคับกรอกฟอร์ม disposal ก่อนแจ้งชำรุด เหมือนหน้า /defects */
   needsDisposal?: boolean;
+  /** ใบซ่อมทั้งเครื่องที่เปิดค้างอยู่ (ถ้ามี) — ไดอะล็อก "รับกลับจากซ่อม" ต้องรู้ว่าเป็นใบเคลมไหม
+   *  เพื่อถามผลเคลมด้วย ไม่งั้น closeRepair จะปฏิเสธและกลายเป็นทางตันที่ไม่มีช่องให้กรอก */
+  openRepair?: { ticketNo: string; type: RepairType } | null;
   /**
    * โหมดกระชับ: แสดงปุ่มหลักตัวเดียว ที่เหลือยุบเข้าเมนู "…"
    *
@@ -91,9 +97,22 @@ export function AssetActions({
   const [date, setDate] = useState("");
   const [note, setNote] = useState("");
   // รับกลับจากซ่อม — ฟิลด์ชุดเดียวกับปุ่ม "รับคืน" ที่หน้า /repairs (ผลซ่อม/ค่าซ่อม/ผู้รับคืน/วันที่)
+  // ⚠️ `resolution` = ข้อความอิสระ ("รายละเอียดเพิ่มเติม") · `outcome` = ผลการซ่อมเชิงโครงสร้าง
+  // เดิมที่นี่มีแต่ `resolution` แต่ติดป้ายว่า "ผลการซ่อม" ซึ่งเป็นชื่อเดียวกับ Select ของ `outcome`
+  // ที่หน้า /repairs → ปิดใบจากทางนี้แล้ว outcome ค้างเป็น NULL ตลอด (พบจริง 3 ใบบน production)
   const [resolution, setResolution] = useState("");
+  const [outcome, setOutcome] = useState<RepairOutcome | "">("");
+  const [newSerialNo, setNewSerialNo] = useState("");
+  const [claimOutcome, setClaimOutcome] = useState<ClaimOutcome | "">("");
+  const [receiveErrors, setReceiveErrors] = useState<Record<string, string>>({});
   const [finalCost, setFinalCost] = useState("");
   const [receivedBy, setReceivedBy] = useState("");
+  const needsClaimOutcome = openRepair?.type === "claim";
+  // ref ไม่ใช่ id — `<Field>` สร้าง id เองแล้วผูก <Label htmlFor> ให้ ถ้าเรายัด id ของตัวเองเข้าไปที่
+  // control ป้ายกับช่องจะหลุดจากกัน (useFieldControl ให้ explicitId ชนะ แต่ Label ยังชี้ id เดิม)
+  const outcomeRef = useRef<HTMLButtonElement>(null);
+  const newSerialRef = useRef<HTMLInputElement>(null);
+  const claimOutcomeRef = useRef<HTMLButtonElement>(null);
   // แจ้งชำรุด (retire) — เหมือนฟอร์มปลดระวางใน report-defect-dialog.tsx
   const [wipeMethod, setWipeMethod] = useState<WipeMethod | "">("");
   const [destination, setDestination] = useState("");
@@ -108,7 +127,7 @@ export function AssetActions({
   const isDirty = open !== null && (
     (open === "issue" && (emp !== null || deptId !== "" || location !== "" || documentNo !== "" || date !== "" || note !== "")) ||
     (open === "return" && (location !== "" || date !== "" || documentNo !== "" || note !== "")) ||
-    (open === "receive" && (date !== "" || receivedBy !== "" || finalCost !== "" || resolution !== "")) ||
+    (open === "receive" && (date !== "" || receivedBy !== "" || finalCost !== "" || resolution !== "" || outcome !== "" || newSerialNo !== "" || claimOutcome !== "")) ||
     (open === "lost" && (date !== "" || note !== "")) ||
     (open === "retire" && (note !== "" || wipeMethod !== "" || destination !== "" || verifiedBy !== "" || disposalNotes !== "" || evidenceFile !== null))
   );
@@ -117,6 +136,7 @@ export function AssetActions({
   function reset() {
     setEmp(null); setDeptId(""); setLocation(""); setDocumentNo(""); setDate(""); setNote("");
     setResolution(""); setFinalCost(""); setReceivedBy("");
+    setOutcome(""); setNewSerialNo(""); setClaimOutcome(""); setReceiveErrors({});
     setWipeMethod(""); setDestination(""); setVerifiedBy(""); setDisposalNotes(""); setEvidenceFile(null);
   }
 
@@ -178,9 +198,29 @@ export function AssetActions({
 
   function submitReceive(e: React.FormEvent) {
     e.preventDefault();
+    // ตรวจฝั่ง client เพื่อชี้ช่องที่ผิดให้เห็นทันที — ฝั่ง server (closeRepair) บังคับซ้ำอีกชั้นเสมอ
+    const errs: Record<string, string> = {};
+    if (!outcome) errs.outcome = "เลือกผลการซ่อมก่อน — ระบบใช้ค่านี้สรุปรายงานและกำหนดสถานะเครื่อง";
+    if (outcome === "replaced" && !newSerialNo.trim()) {
+      errs.newSerialNo = "เครื่องที่ได้มาเป็นคนละตัว ต้องกรอก S/N ใหม่ — ดูที่ตัวเครื่องหรือกล่อง";
+    }
+    if (needsClaimOutcome && !claimOutcome) errs.claimOutcome = "ใบนี้เป็นใบเคลม ต้องระบุผลเคลมกับร้านก่อนปิดงาน";
+    setReceiveErrors(errs);
+    if (Object.keys(errs).length > 0) {
+      const firstKey = Object.keys(errs)[0];
+      const target = firstKey === "outcome" ? outcomeRef.current
+        : firstKey === "newSerialNo" ? newSerialRef.current
+        : claimOutcomeRef.current;
+      target?.scrollIntoView({ behavior: "smooth", block: "center" });
+      target?.focus({ preventScroll: true });
+      return;
+    }
     run(() => returnFromRepair({
       assetId,
       resolution: resolution || null,
+      outcome: outcome || null,
+      claimOutcome: claimOutcome || null,
+      newSerialNo: newSerialNo.trim() || null,
       cost: finalCost ? Number(finalCost) : null,
       receivedBy: receivedBy || null,
       returnedDate: date || null,
@@ -419,20 +459,49 @@ export function AssetActions({
             <DialogDescription>ปิดใบซ่อมที่ค้างอยู่และคืนอุปกรณ์เข้าคลัง</DialogDescription>
           </DialogHeader>
           <form onSubmit={submitReceive} className="contents">
+          {/* ลำดับ decision-first: "ผลการซ่อม" อยู่บนสุดเพราะเป็นตัวกำหนดว่าจะมีช่อง S/N ใหม่โผล่หรือไม่
+              (เดิมอยู่ล่างสุดในรูปของ Textarea ชื่อซ้ำ — ดูคอมเมนต์ที่ state ด้านบน) */}
           <div className="grid gap-3">
+            <Field label="ผลการซ่อม" error={receiveErrors.outcome}>
+              <Select ref={outcomeRef} value={outcome}
+                onChange={(e) => { setOutcome(e.target.value as RepairOutcome); setReceiveErrors((p) => ({ ...p, outcome: "" })); }}>
+                <option value="">— เลือกผลการซ่อม —</option>
+                {REPAIR_OUTCOME_OPTIONS.map((o) => <option key={o} value={o}>{REPAIR_OUTCOME_LABEL[o]}</option>)}
+              </Select>
+            </Field>
+            {outcome === "replaced" && (
+              <div className="grid gap-1.5 rounded-xl border border-primary/25 bg-primary/[0.04] p-3">
+                <Field label="S/N ของตัวที่ได้มาใหม่" error={receiveErrors.newSerialNo}
+                  hint="จะเขียนทับ S/N เดิมในทะเบียน และบันทึกไว้ในประวัติใบซ่อมด้วย">
+                  <Input ref={newSerialRef} value={newSerialNo} spellCheck={false} autoCapitalize="off"
+                    onChange={(e) => { setNewSerialNo(e.target.value); setReceiveErrors((p) => ({ ...p, newSerialNo: "" })); }}
+                    placeholder="S/N บนเครื่องที่ได้มา…" />
+                </Field>
+              </div>
+            )}
+            {needsClaimOutcome && (
+              <Field label="ผลเคลม (สถานะอนุมัติกับร้าน)" error={receiveErrors.claimOutcome}
+                hint={openRepair ? `ใบ ${openRepair.ticketNo} เป็นใบเคลม — ต้องระบุผลก่อนปิดงาน` : undefined}>
+                <Select ref={claimOutcomeRef} value={claimOutcome}
+                  onChange={(e) => { setClaimOutcome(e.target.value as ClaimOutcome); setReceiveErrors((p) => ({ ...p, claimOutcome: "" })); }}>
+                  <option value="">— เลือกผลเคลม —</option>
+                  {CLAIM_OUTCOME_OPTIONS.map((o) => <option key={o} value={o}>{CLAIM_OUTCOME_LABEL[o]}</option>)}
+                </Select>
+              </Field>
+            )}
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <Field label="วันที่รับคืนจริง"><DatePicker value={date} onChange={setDate} /></Field>
               <Field label="ผู้รับคืน">
-                <Input list={receiverListId} value={receivedBy} onChange={(e) => setReceivedBy(e.target.value)} placeholder="เลือกหรือพิมพ์ชื่อ" />
+                <Input list={receiverListId} value={receivedBy} onChange={(e) => setReceivedBy(e.target.value)} placeholder="เลือกหรือพิมพ์ชื่อ…" />
                 <datalist id={receiverListId}>
                   {receiverNames.map((n) => <option key={n} value={n} />)}
                 </datalist>
               </Field>
             </div>
             <Field label="ค่าซ่อมจริง" hint="เว้นไว้ = ใช้ค่าประมาณเดิมในใบซ่อม">
-              <Input type="number" value={finalCost} onChange={(e) => setFinalCost(e.target.value)} />
+              <Input type="number" inputMode="decimal" value={finalCost} onChange={(e) => setFinalCost(e.target.value)} />
             </Field>
-            <Field label="ผลการซ่อม">
+            <Field label="รายละเอียดเพิ่มเติม (ถ้ามี)">
               <Textarea value={resolution} onChange={(e) => setResolution(e.target.value)} />
             </Field>
           </div>

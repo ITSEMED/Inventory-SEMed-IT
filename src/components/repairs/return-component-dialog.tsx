@@ -95,7 +95,11 @@ export function ReturnComponentDialog({
         resolution: resolution || null,
         cost: cost !== "" ? Number(cost) : null,
         returnedDate: returnedDate || null,
-        replacement: outcome === "replaced" && !isAlreadyOut
+        // isAlreadyOut ก็ยังส่ง serialNo ไปด้วย — ticket.replacementSerial บันทึกไว้เสมอไม่ว่า BOM จะถูก
+        // แก้จริงไหม (ดู returnComponentFromRepair: บรรทัดที่เขียน replacementSerial อยู่นอก if(wasAlreadyOut))
+        // ส่วน brand/model/warranty/price ไม่มีความหมายตอน isAlreadyOut (ไม่มี BOM ให้แก้) ฝั่ง server
+        // จะข้ามให้เองอยู่แล้ว ส่งไปเฉยๆ ไม่เป็นไร
+        replacement: outcome === "replaced"
           ? { serialNo: rep.serialNo, warrantyEnd: rep.warrantyEnd || null, warrantyAdvice: rep.warrantyAdvice || null, price: rep.price !== "" ? Number(rep.price) : null }
           : undefined,
         wipeMethod: needsWipeEvidence && wipeMethod !== "" ? wipeMethod : undefined,
@@ -200,6 +204,22 @@ export function ReturnComponentDialog({
                 </div>
               )}
 
+              {/* isAlreadyOut = ชิ้นนี้ถอดออกจากเครื่องไปแล้วก่อนเปิดใบนี้ (เช่น ส่งของเก่าที่เคยเปลี่ยนออก
+                  ไปแล้วกลับไปเคลม/ขอคืนเงินกับร้านอีกที) — ไม่มี BOM ให้แก้แล้ว จึงไม่มีช่องประกัน/ราคา/ยี่ห้อ
+                  แบบด้านบน แต่ยังต้องมีที่กรอก S/N ตัวใหม่ที่ได้มา ไม่งั้นหายไปเงียบๆ (เจอจริง 2569-09-15
+                  — ก่อนหน้านี้ไม่มีช่องนี้เลย เลือก "เปลี่ยนตัวใหม่" แล้วไม่มีอะไรให้กรอก) บันทึกไว้แค่ที่
+                  ticket.replacementSerial เป็นประวัติของใบนี้เฉยๆ */}
+              {outcome === "replaced" && isAlreadyOut && (
+                <div className="grid gap-1.5 rounded-xl border border-primary/25 bg-primary/[0.04] p-3">
+                  <Label>Serial No. ของตัวที่ได้มาใหม่</Label>
+                  <Input value={rep.serialNo} onChange={(e) => setRep({ ...rep, serialNo: e.target.value })} placeholder="S/N ของตัวที่ได้มา" />
+                  <p className="text-2xs text-muted-foreground">
+                    ชิ้นนี้ถอดออกจากเครื่องไปแล้วก่อนหน้า ไม่มี BOM ให้เพิ่ม — บันทึก S/N นี้ไว้เป็นประวัติของใบซ่อมนี้เท่านั้น
+                    ถ้าจะเอาตัวนี้ไปใส่เครื่องจริง ให้เพิ่มชิ้นส่วนใหม่จากหน้า BOM ของเครื่องที่จะใส่แยกต่างหาก
+                  </p>
+                </div>
+              )}
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="grid gap-1.5">
                   <Label>วันที่รับคืน</Label>
@@ -221,7 +241,7 @@ export function ReturnComponentDialog({
                 type="submit"
                 variant="primary"
                 loading={pending}
-                disabled={(outcome === "replaced" && !isAlreadyOut && !rep.serialNo.trim()) || (needsWipeEvidence && wipeMethod === "") || (needsClaimOutcome && claimOutcome === "")}
+                disabled={(outcome === "replaced" && !rep.serialNo.trim()) || (needsWipeEvidence && wipeMethod === "") || (needsClaimOutcome && claimOutcome === "")}
               >
                 ยืนยันรับคืน
               </Button>

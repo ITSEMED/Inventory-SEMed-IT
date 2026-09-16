@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath, updateTag } from "next/cache";
-import { Prisma, type OsLicenseType, type WipeMethod } from "@prisma/client";
+import { Prisma, type OsLicenseType, type WipeMethod, type RepairOutcome, type ClaimOutcome } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getOperator, requireCap, requireAuth } from "./_session";
 import { logAudit, diffFields } from "./audit";
@@ -10,6 +10,7 @@ import { computeNextAssetId } from "@/lib/asset-id";
 import { parseDateInput } from "@/lib/utils";
 import { validateAndCleanCustomData } from "@/lib/assets/custom-data";
 import { normSerial } from "@/lib/data-quality/predicates";
+import { findActiveSerialClash } from "@/lib/assets/serial-clash";
 import { validateBaseRequired, resolveBaseFieldConfig, type ResolvedFieldConfig } from "./field-defs";
 import { listCustomFields, type CustomFieldRow } from "./custom-fields";
 import { isLatestLiveMovement, assetStateFromMovement, latestLiveAfterRemoval, MOVEMENT_CORRECTION_WARNING } from "@/lib/movement-correction";
@@ -261,6 +262,10 @@ export async function returnFromRepair(input: {
   assetId: number; note?: string | null; documentNo?: string | null; revalidatePaths?: string[];
   /** ฟิลด์ปิดงานซ่อม — ส่งมาเมื่อผู้ใช้กรอกในฟอร์มรับคืน (ไม่ส่ง = ไม่เขียนทับค่าเดิมในใบซ่อม) */
   resolution?: string | null; cost?: number | null; receivedBy?: string | null; returnedDate?: string | null;
+  /** ผลการซ่อมเชิงโครงสร้าง + ฟิลด์ที่ผูกกับผลนั้น — ต้องส่งครบเท่ากับปุ่ม "รับคืน" ที่หน้า /repairs
+   *  ไม่งั้นใบที่ปิดจากหน้าอุปกรณ์จะไม่มี outcome/S/N ใหม่ แล้วรายงานกับทะเบียนเพี้ยนเงียบ ๆ
+   *  (บั๊กจริงที่เจอ 2569-09-15 — ใบปิดแล้ว 3 ใบมี outcome = NULL และใบเคลมปิดจากทางนี้ไม่ได้เลย) */
+  outcome?: RepairOutcome | null; claimOutcome?: ClaimOutcome | null; newSerialNo?: string | null;
 }): Promise<ActionResult> {
   try {
     await requireCap("asset:write");
@@ -275,6 +280,9 @@ export async function returnFromRepair(input: {
       const r = await closeRepair({
         id: openTicket.id,
         resolution: input.resolution ?? input.note ?? null,
+        outcome: input.outcome ?? null,
+        claimOutcome: input.claimOutcome ?? null,
+        newSerialNo: input.newSerialNo ?? null,
         cost: input.cost ?? null,
         receivedBy: input.receivedBy ?? null,
         returnedDate: input.returnedDate ?? null,
@@ -453,19 +461,8 @@ export type AssetCreateData = {
   customData?: Record<string, string> | null;
 };
 
-/** หา asset ที่ใช้เลข S/N เดียวกันอยู่แล้ว (ไม่สนตัวพิมพ์/ช่องว่างหัวท้าย เหมือน findDuplicateSerials
- * ของ data-quality audit) — เช็คเฉพาะ active/spare (ตามสโคปเดียวกับ audit rule "duplicate-serial")
- * เพราะเครื่อง retired/lost อาจมีการนำ S/N มาใช้ซ้ำจริงๆ (เช่นอะไหล่ถอดย้าย) ไม่ใช่ความผิดพลาดเสมอไป */
-async function findActiveSerialClash(serialNo: string | null | undefined, excludeAssetId?: string): Promise<string | null> {
-  const key = normSerial(serialNo ?? null);
-  if (!key) return null;
-  const rows = await prisma.asset.findMany({
-    where: { status: { in: ["active", "spare"] }, serialNo: { not: null } },
-    select: { assetId: true, serialNo: true },
-  });
-  const clash = rows.find((r) => normSerial(r.serialNo) === key && r.assetId !== excludeAssetId);
-  return clash?.assetId ?? null;
-}
+// findActiveSerialClash ย้ายไป @/lib/assets/serial-clash (closeRepair ต้องใช้ด้วยตอนเขียนทับ S/N
+// จากการรับคืนแบบ "ได้ของทดแทน" — export จากไฟล์ "use server" นี้ตรงๆ ไม่ได้ จะกลายเป็น RPC ไม่มี guard)
 
 /** fallback เดิม (ก่อนมี dropdown เลือกสาขาตรงๆ) — ใช้เฉพาะตอนผู้เรียกไม่ได้ส่ง siteId มาเอง
  * (เช่น procurement-requests.ts ที่ยังไม่ได้ผูก dropdown)

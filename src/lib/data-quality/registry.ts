@@ -24,6 +24,8 @@ import budgetProjectOverrun from "./rules/budget-project-overrun";
 import softwareLicenseOverallocated from "./rules/software-license-overallocated";
 import softwareLicenseExpiring from "./rules/software-license-expiring";
 import ideaRejectedStillPublished from "./rules/idea-rejected-still-published";
+import repairReplacedWithoutSerial from "./rules/repair-replaced-without-serial";
+import repairClosedWithoutOutcome from "./rules/repair-closed-without-outcome";
 
 /** กฎทั้งหมด เรียงตามความรุนแรง (critical → warning → info) */
 export const RULES: Rule[] = [
@@ -48,6 +50,8 @@ export const RULES: Rule[] = [
   designMissingDueDate,
   projectDoneNotApproved,
   repairTicketStalled,
+  repairReplacedWithoutSerial,
+  repairClosedWithoutOutcome,
   budgetProjectOverrun,
   softwareLicenseOverallocated,
   softwareLicenseExpiring,
