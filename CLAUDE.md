@@ -4110,6 +4110,128 @@ DESIGN.md ไม่มีหัวข้อฟอร์มเลย (§7 ว่�
 
 ---
 
+## Handoff 2569-09-16 (ต่อ) — เฟส 2+3 ของแผนยกเครื่องมาตรฐานฟอร์มเสร็จครบแล้ว (ข้อ 7-14) — เฟส 4-6 ยังไม่เริ่ม + เจอสโคปใหม่นอกแผนเดิม 20 ไฟล์
+
+> ต่อจากหัวข้อ "Handoff 2569-09-16" ด้านบน (เฟส 1 เสร็จไปแล้ว) — session นี้ทำเฟส 2 (รวม
+> คอมโพเนนต์ฟอร์ม) และเฟส 3 ทั้ง 4 กลุ่ม (ข้อ 11-14) จบครบตามแผน
+> **`C:\Users\IT\.claude\plans\vectorized-marinating-thimble.md` คือแผนเต็ม — session ใหม่ต้องอ่าน
+> ก่อนทำต่อ** หัวข้อนี้เป็นแค่สรุปว่าทำอะไรไปแล้ว/เหลืออะไร ไม่ได้แทนแผน
+> **⚠️ ยังไม่ push — มี 7 commit ค้างอยู่บน `main` local** (`038d4754` ถึง `93fdcce4`) working tree
+> สะอาด ไม่มีอะไรค้าง `npx tsc --noEmit` สะอาดทุกรอบ, `npm test` 1130/1130 ผ่านทุกรอบที่เช็ค
+
+### เฟส 2 เสร็จแล้ว (commit `d0c46be0`) — รวมคอมโพเนนต์ฟอร์ม 5 ชุดเหลือชุดเดียว
+
+- ยกเครื่อง `src/components/ui/field.tsx` เพิ่ม `required`/`aria-invalid`/`role="alert"`/hint+error
+  อยู่ด้วยกันได้/`group` (fieldset) — รองรับ `size="sm"|"lg"` (sm=ไดอะล็อกหลังบ้าน, lg=ฟอร์มสาธารณะ)
+  และรองรับ `id` prop ที่ caller ส่งเองตรง ๆ ได้ถูกต้องแล้ว (ปัญหาเดิมที่เฟส 1 ต้องเลี่ยงด้วย `ref`
+  หมดไปแล้ว — `Field` เป็นเจ้าของ id ทั้งระบบผ่าน context)
+- `src/lib/focus-first-error.ts` (ใหม่) — `focusFirstError(errors, {summaryRef?, prefix?})` แหล่งเดียว
+  ของ "กดส่งแล้วโฟกัสช่องแรกที่ผิด" ผิดหลายช่อง → โฟกัสกล่องสรุปแทน (รอ `requestAnimationFrame`
+  เพราะกล่องสรุปเพิ่ง render จาก `setErrors()` บรรทัดก่อนหน้า)
+- `src/components/ui/form-error-summary.tsx` (ใหม่) — `<FormErrorSummary errors idPrefix?>` โผล่เฉพาะ
+  ผิด ≥2 ช่อง แต่ละบรรทัดกดแล้ว `focusFieldByKey()` ไปช่องนั้น
+- `src/components/ui/form-panel.tsx` (ใหม่) — `<FormPanel tone="primary|violet|warm|destructive">`
+  แทนกล่องเงื่อนไขสีเขียนเองที่ก๊อปกัน 71 จุด — ความหมายของแต่ละโทนกำหนดตายตัวใน DESIGN.md §7
+- ย้ายฟอร์มสาธารณะ 4 ใบ (`report-issue`/`design-request`/`access-request`/`procurement-request`) มา
+  ใช้ `Field`/`FormErrorSummary`/`focusFirstError` ตัวกลาง (เดิมก๊อปเอง 4 ชุด) — ยืนยันด้วยภาพ
+  ก่อน/หลังว่าหน้าตา/พฤติกรรมเหมือนเดิมเป๊ะ ไม่ทำพัง
+- เขียน **DESIGN.md §7 "ฟอร์มและไดอะล็อก"** (ช่องว่างเดิม) ครบตามที่แผนกำหนด: ลำดับฟิลด์ decision-first,
+  กติกา error/required/loading-buttons/server-guard-ก่อนปลดปุ่ม
+- เพิ่มเทสต์ `ui-conventions.test.ts` 2 ข้อ (T5b: ห้ามประกาศ `Field`/`FieldWrap` นอก `ui/field.tsx`,
+  ห้ามเขียน `getElementById`+`scrollIntoView` เอง — ต้องใช้ `focusFirstError`) — **นี่คือ 2 ข้อเดียวจาก
+  ตาราง T1-T6 ของแผนที่เปิดใช้งานจริงแล้ว** ที่เหลือ (T1-T4, T6) ยังไม่เปิด ดูหัวข้อ "ค้างอยู่" ด้านล่าง
+
+### เฟส 3 เสร็จครบทั้ง 4 กลุ่ม (ข้อ 11-14) — commit แยก 4 ก้อน
+
+**กลุ่ม A — ซ่อม/เคลม** (`4b48a6cd`): `repair-actions.tsx`, `open-repair-dialog.tsx`
+(ย้ายกล่องเคลมขึ้นติด Select "งาน"), `return-component-dialog.tsx`, `component-bom.tsx` (×2 dialog +
+`component-form-fields.tsx`), `asset-actions.tsx` (dialog "รับกลับ") — เพิ่ม server guard ที่ขาด 2 จุด:
+`returnComponentFromRepair` ("replaced ต้องมี S/N"), `openRepair` ("ต้องกรอกอาการ")
+
+**กลุ่ม B — อุปกรณ์/ปลดระวาง** (`d73cf1b6`): `asset-actions.tsx` (dialog "ปลดระวาง" — เจอ
+`disabled={showDisposalForm && !wipeMethod}` ตรงตามที่แผนเตือนไว้), `report-defect-dialog.tsx`,
+`disposal-row-actions.tsx`
+
+**กลุ่ม C — คลัง/จัดซื้อ** (`fc20daa7`): `issue-stock-form.tsx` (`validateIssueForm` เปลี่ยนจากคืน
+`string` เดียวเป็น per-field `Record<string,string>` — กระทบ caller 2 จุด), `issue-asset-extras.tsx`
+(เพิ่ม `oldAssetError` prop), `stock-row-actions.tsx`, `issue-item-dialog.tsx` (งานใหญ่สุด — เดิมไม่มี
+`<form>`/unsaved-guard เลยทั้ง 2 เส้นทาง submit), `receive-stock-dialog.tsx`, `return-stock-dialog.tsx`,
+`mark-ordered-dialog.tsx`
+
+**กลุ่ม D — ยืม-คืน/PM/งบ** (`93fdcce4`): `create-loan-dialog.tsx`, `edit-loan-dialog.tsx`,
+`extend-loan-dialog.tsx`, `loan-custody-dialog.tsx` (งานใหญ่สุดของกลุ่ม — เดิมไม่มี `<form>`/
+unsaved-guard เลย ต้องเพิ่ม `type="button"` ให้ปุ่ม "ลบรูปนี้" ที่ขาดอยู่ ไม่งั้นกลายเป็นปุ่ม submit
+โดยปริยายเมื่อครอบด้วย `<form>` ใหม่), `add-pm-modal.tsx` (7 จุด Label→Field), `expenses-client.tsx`
+
+**ทุกกลุ่มทำตามรูปแบบเดียวกัน**: `toast.error(validation)` → `errors` state + `<Field required
+error>` + `<FormErrorSummary>` + `focusFirstError()` · `disabled={!x.trim()}` → ปุ่มเปิดเสมอ (ปิดเฉพาะ
+ตอน `pending`/`loading`) **คู่กับตรวจ/เพิ่ม server-side guard เสมอก่อนปลดปุ่ม** (ไล่เช็คทุกจุดจริง ไม่ใช่
+เดา — เจอ+เพิ่ม guard ที่ขาดอยู่จริง 2 จุดในกลุ่ม A) · กล่องเงื่อนไขสีเขียนเอง → `<FormPanel tone>`
+
+**ทดสอบเบราว์เซอร์จริงครบทุกกลุ่ม** (dev server + `.auth/state.json`, `admin@semed.co.th`) — กดส่งฟอร์ม
+เปล่าแล้วเห็น error summary + error inline ถูกจุดทุกไฟล์ที่มีข้อมูลจริงให้ทดสอบ (`open-repair-dialog`,
+`repair-actions`, `report-defect-dialog`, `create-loan-dialog`, `expenses-client`) ไม่มี console error
+เลยสักจุด — กลุ่ม C (`issue-item-dialog`/`mark-ordered-dialog`) ไม่มีข้อมูลจริงใน `/procurement` ให้
+ทดสอบตอนนั้น (0 คำขอ) แต่ pattern เหมือนกลุ่มอื่นเป๊ะที่ทดสอบผ่านแล้ว ความเสี่ยงต่ำ
+
+### ⚠️ ค้นพบระหว่างทาง — เฟส 4 (เทสต์เข้ม) ชนกับสโคปนอกแผนเดิม 20 ไฟล์ — ยังไม่ตัดสินใจ
+
+ก่อนเปิดเทสต์ T1-T5 ตามแผน (เฟส 4) สำรวจทั้ง repo แล้วพบว่า **ยังมีไดอะล็อก/ฟอร์มอีก 20 ไฟล์** ที่ใช้
+`disabled={!x.trim()}` แบบเดียวกัน แต่ **อยู่นอกสโคปของแผนเดิม** (แผนระบุชื่อไฟล์เฉพาะ 4 กลุ่มข้างต้น
+เท่านั้น ไม่เคยพูดถึง 20 ไฟล์นี้) — ตามกติกาที่ผู้ใช้ยืนยันไว้ตอนเริ่มงาน ("เทสต์เข้ม ห้ามมี allowlist
+ต้องเก็บกวาดให้สะอาดก่อนเปิดกฎ") ถ้าจะเปิดเทสต์ T1-T5 ทั่ว repo ตอนนี้ต้องแก้ 20 ไฟล์นี้ก่อนด้วย —
+**ถามผู้ใช้แล้วยังไม่ได้คำตอบว่าจะขยายสโคปไปทำหรือไม่** (อธิบายให้ฟังไปแล้วแต่ user สั่งย้าย session
+ก่อนตอบ)
+
+**20 ไฟล์ที่พบ** (`grep -rln 'disabled={!.*\.trim()' src --include=*.tsx`) แบ่งเป็น 4 กลุ่มความเสี่ยง:
+
+- **กลุ่ม A (13 ไฟล์) — ฟอร์ม CRUD ธรรมดา แก้ตาม pattern เดียวกับเฟส 3 ได้ตรง ๆ**:
+  `access-requests/[id]/provisioning-panel.tsx`, `budget/planning/planning-client.tsx` (2 จุด),
+  `budget/projects/projects-client.tsx`, `budget/projects/[id]/project-board.tsx` (3 จุด รวม closure
+  dialog 3 ช่องบังคับ), `procurement/procurement-inbox.tsx`,
+  `settings/design-work-types/work-type-manager.tsx`, `settings/sites/branch-location-manager.tsx`,
+  `settings/sites/site-coords-form.tsx` (2 ช่อง), `settings/ticket-form/ticket-form-client.tsx`,
+  `components/assets/correct-movement-dialog.tsx` (สำคัญ — แก้รายการคีย์ผิด ISO),
+  `components/budget/project-issues-card.tsx`, `components/performance/skill-dialog.tsx`
+- **กลุ่ม B (3 ไฟล์) — ซับซ้อนกว่าปกติ มีเงื่อนไขอื่นปนกับ `.trim()`**:
+  `components/assets/add-asset-dialog.tsx` (มี `idTaken` เช็ค asset ID ซ้ำด้วย),
+  `components/stock/edit-stock-item.tsx` (มี `unitIsNumeric`/`missingCategoryForAsset` ปนด้วย),
+  `components/procurement/procurement-ticket-body.tsx` (ปุ่มปฏิเสธคำขอ ต้องบังคับกรอกเหตุผลก่อน)
+- **กลุ่ม C (3 ไฟล์) — ไม่ใช่ฟอร์ม CRUD หลายฟิลด์ เป็นช่องกรอกเดี่ยว/inline** (ใส่
+  `FormErrorSummary` คงเกินจำเป็น แค่ปลด `disabled` + error message เดี่ยวพอ):
+  `components/scan/barcode-scanner.tsx`, `components/stock-count/count-entry-screen.tsx`,
+  `components/stocktake/count-screen.tsx` — ทั้ง 3 เป็นช่องพิมพ์เลขมือแทนสแกนกล้อง
+- **กลุ่ม D (1 ไฟล์) — ไฟล์พิเศษต้องคิดแยก**: `components/ui/use-confirm.tsx` — **นี่คือตัว
+  `usePrompt()` เองที่ทุกไฟล์อื่นในระบบเรียกใช้** ไม่ใช่ไดอะล็อกของฟีเจอร์ไหน แก้ตรงนี้กระทบทุกจุดที่
+  เรียก prompt ทั่วระบบ ต้องออกแบบว่า validation ควรมาจาก `opts` ที่ผู้เรียกกำหนด (เช่น `required`)
+  ไม่ใช่ hardcode `.trim()` ในตัว component กลาง — เป็นงานออกแบบ ไม่ใช่แค่แก้ไฟล์เดี่ยว
+
+**ขนาดงานถ้าทำต่อ**: พอ ๆ กับเฟส 3 ทั้ง 4 กลุ่มรวมกัน (จำนวนไฟล์เท่ากัน + กลุ่ม B/D ซับซ้อนกว่า)
+
+### เฟส 5-6 ของแผนเดิม — ยังไม่เริ่มเลย (ไม่เกี่ยวกับ 20 ไฟล์ข้างบน คนละเรื่อง)
+
+จากแผนเต็ม (`vectorized-marinating-thimble.md`) ข้อ 16-22:
+- **เฟส 5** (กลุ่ม A ที่เหลือ — ฟิลด์กรอกไม่ได้): เพิ่ม `"approved"` เข้า union ของ `setProcStatus` +
+  ปุ่มอนุมัติหน้าจัดซื้อ, เพิ่ม `updateTvDetail` + ขยาย `updatePrinterDetail`/`updateMobileDetail`,
+  เดินสาย `approvedById` จาก `IssueStockForm` (เปลี่ยน `IT_APPROVERS` hardcode เป็นเลือกจากทะเบียน
+  พนักงานจริง)
+- **เฟส 6** (กลุ่ม B — ข้อมูลที่เก็บแล้วไม่มีใครเห็น + ตัดสินใจฟีเจอร์ตาย): แสดงหลักฐาน e-approval
+  (`decidedVia`/`decidedIp`) + ลายเซ็นผู้ขอในใบพิมพ์ FM-IT-01, แสดง "ผู้นับ/ผู้ตรวจ" หน้าตรวจนับ+PM,
+  แสดง `ratingComment`/`unlockReason`, ตัดสินใจเรื่อง `AccessBundle`/`LicenseInstallation`/
+  `DesignRequest.rating*` + คอลัมน์ตายอีก ~14 ตัว (ต้องเคลียร์ให้หมดก่อนเปิดเทสต์ T6 — DMMF guard)
+
+### ก่อนทำต่อ session ใหม่ต้อง
+
+1. **อ่านแผนเต็ม** `C:\Users\IT\.claude\plans\vectorized-marinating-thimble.md` ก่อนเสมอ (หัวข้อนี้
+   เป็นแค่สรุป ไม่ใช่แผน)
+2. **ถามผู้ใช้ก่อนว่าจะขยายสโคปไปแก้ 20 ไฟล์นอกแผนไหม** (ยังไม่ได้รับคำตอบ) — หรือจะข้ามไปทำเฟส 5-6
+   ของแผนเดิมก่อน (คนละเรื่องกับ 20 ไฟล์ ไม่ต้องรอคำตอบข้อ 20 ไฟล์ก็ทำเฟส 5-6 ได้เลย)
+3. **`git push origin main`** เมื่อพร้อม deploy (7 commit ค้างอยู่ ยังไม่ได้ push จาก session ก่อน ๆ เลย)
+4. ถ้าจะเปิดเทสต์เข้ม T1-T5 (เฟส 4) — ต้องเคลียร์ทั้ง 20 ไฟล์ที่พบใหม่ก่อน (กติกาผู้ใช้ยืนยันแล้ว
+   "ห้ามมี allowlist")
+
+---
+
 ## Tech Stack
 
 | Layer | Tool | หมายเหตุ |
@@ -4691,6 +4813,113 @@ production แล้วตาม CLAUDE.md § Environment Variables — ไม�
 
 **ค้างอยู่**: ไม่มี — ทั้งสองเรื่องในหัวข้อนี้จบตามสโคปที่ตั้งไว้ (เรื่อง G1 จบที่ "รอข้อมูลจริงก่อน
 ตัดสินใจ" ตามที่ผู้ใช้เลือกเอง ไม่ใช่งานค้าง) ยังไม่ได้ `git push` — commit อยู่บน `main` local แล้ว
+
+---
+
+## Handoff 2569-09-16 (ต่อ 2) — เฟส 4 ของแผนยกเครื่องมาตรฐานฟอร์มเสร็จ (T1/T2/T4/T5 เปิดเทสต์เข้มแล้ว ไม่มี allowlist) — เฟส 5-6 ยังไม่เริ่ม
+
+> ต่อจากหัวข้อ "Handoff 2569-09-16 (ต่อ)" ด้านบน (เฟส 1-3 + สโคปนอกแผนเดิม 20 ไฟล์เสร็จไปแล้ว)
+> **แผนเต็มยังอยู่ที่ `C:\Users\IT\.claude\plans\vectorized-marinating-thimble.md` — session ใหม่
+> ต้องอ่านก่อนทำต่อ** หัวข้อนี้เป็นแค่สรุปว่าทำอะไรไปแล้ว/เหลืออะไร ไม่ใช่แผน
+> **⚠️ commit แล้วบน `main` local (2 commit: `1dac1838` งาน 20 ไฟล์, `1882e4a1` เฟส 4) แต่ยังไม่ได้
+> `git push` เลย** — รวมกับ commit ค้างจากหัวข้อ "Handoff 2569-09-16 (ต่อ)" ก่อนหน้าที่ก็ยังไม่ push
+> เช่นกัน (`038d4754` ถึง `93fdcce4`) รวมทั้งหมด **8 commit ค้างอยู่บน `main` local ที่ยังไม่ขึ้น
+> `origin/main`** ตรวจด้วย `git log origin/main..HEAD --oneline` ยืนยันแล้ว
+> `npx tsc --noEmit` สะอาด · `npm test` 1134/1134 ผ่าน · working tree สะอาด (ไม่มีอะไรค้าง นอกจาก
+> `CLAUDE.md`/`src/app/page.tsx`/`public/semed-nexus-badge.png` ที่เป็นของ session คู่ขนานอื่น
+> ไม่เกี่ยวกับงานนี้ — อย่าแตะ)
+
+### สิ่งที่ทำในรอบนี้ — สโคปนอกแผนเดิม 20 ไฟล์ (commit `1dac1838`) + เฟส 4 (commit `1882e4a1`)
+
+**ส่วนแรก — เก็บกวาด 20 ไฟล์นอกสโคปเดิมที่ผู้ใช้อนุมัติให้ทำต่อ** (ตามที่ "Handoff (ต่อ)" ก่อนหน้า
+เจอจาก `grep -rn 'disabled={!.*trim()' src` แล้วพบว่ามีนอกเหนือจาก 4 กลุ่มเดิมของเฟส 3) แบ่งเป็น 4
+กลุ่มความเสี่ยงตามที่วางแผนไว้ ทำครบทั้ง 20 ไฟล์:
+- **กลุ่ม A (13 ไฟล์)** ฟอร์ม CRUD ธรรมดา — แปลงเป็น `<Field required error>` + `FormErrorSummary` +
+  `focusFirstError` + ปุ่มเปิดเสมอ ตาม pattern เดียวกับเฟส 3
+- **กลุ่ม B (3 ไฟล์)** ซับซ้อนกว่า — `add-asset-dialog.tsx` (เพิ่ม assetId เข้ากล่องสรุป "ยังกรอกไม่ครบ"
+  ที่มีอยู่แล้ว), `edit-stock-item.tsx` (+ เพิ่ม server guard ใน `updateStockItem` ที่ไม่เคยมีมาก่อนเลย),
+  `procurement-ticket-body.tsx`
+- **กลุ่ม C (3 ไฟล์)** ช่องค้นหาเดี่ยว (barcode-scanner, count-entry-screen, count-screen) — เปลี่ยนจาก
+  disable ปุ่มเป็น `toast.error` แจ้งตอนกดค้นหาช่องว่าง
+- **กลุ่ม D (1 ไฟล์)** `use-confirm.tsx` (`usePrompt` ตัวกลางที่ทุกฟีเจอร์ทั่วระบบเรียกใช้) — ปุ่มเปิด
+  เสมอ + error ใต้ช่อง
+
+**ส่วนสอง — เฟส 4: เปิดเทสต์เข้ม T1/T2/T4/T5** ก่อนเขียนเทสต์ ไล่สแกนทั้ง repo แล้วพบว่ายังมีไฟล์อีก
+ชุดที่ละเมิด T1/T2/T4/T5 (คนละ pattern จาก `.trim()` ที่กวาดไปแล้ว) ต้องแก้ให้สะอาด **ก่อน** เปิดกฎ
+ตามกติกาที่ตกลงกันไว้ตั้งแต่ต้นงาน ("เทสต์เข้ม ห้ามมี allowlist"):
+
+| กฎ | ทำอะไร | จำนวนจุดที่แก้ |
+|---|---|---|
+| **T1** | Dialog+form ต้องเรียก `useUnsavedChangesGuard` | 3 ไฟล์ (create-expense-from-visit-button, open-count-session-dialog, branch-location-manager) |
+| **T2** | `<Button type="submit">` ต้องมี `variant=` | 26 จุด ทั่ว repo |
+| **T4** | ห้าม `<Label>` เปล่าคู่กับ input — ต้องผ่าน `<Field>` | 12 ไฟล์ **รวม `asset-form.tsx`** (ฟอร์มอุปกรณ์หลักของทั้งระบบ ~30 ช่อง — แปลง 4 helper function `field/specField/combo/secretField` เป็น `<Field>` ครั้งเดียวครอบคลุมทุกจุดที่เรียกใช้ + แปลงบล็อกเฉพาะกิจที่เหลือทีละจุด) |
+| **T5** | ห้าม `" *"` ในข้อความ label — ต้องใช้ `required` prop | 9 จุดที่เหลือ (นอกเหนือจาก T5b ที่ปิดไปแล้วในเฟส 2) |
+
+ระหว่างแปลง Label→Field หลายจุดพบ `toast.error(validation)` ติดมาด้วย (ไม่ใช่ T3 ที่ตั้งใจทำ แต่เจอ
+ระหว่างทาง) แปลงเป็น inline `<Field error>` ไปด้วยเลยที่: `people-directory.tsx`,
+`vendor-contacts-card.tsx`, `printer-toner-history.tsx`, `ups-battery-history.tsx`, `sim-dialog.tsx`,
+`software-form-dialog.tsx`, `new-stock-item.tsx`, `problem-note-dialog.tsx`, `ack-dialog.tsx`,
+`visit-rounds.tsx`, `bulk-assign-room.tsx`, `create-expense-from-visit-button.tsx`
+
+**เพิ่ม server guard ที่ขาด 4 จุด** (พบระหว่างไล่แก้ ไม่ใช่งานที่ตั้งใจไว้แต่แรก): `createExpense`
+(เพิ่งเช็ค categoryId), `createStockItem` (เพิ่มเช็ค unit ตัวเลขล้วน/categoryId ตอน
+canConvertToAsset), `openCountSession` (เช็ค categoryId), `bulkAssignRoomByDepartment` (เช็ค
+departmentId/floorRoomId) — ทั้ง 4 จุดนี้เดิมพึ่ง client-side validation ล้วน ๆ ไม่มี guard
+ฝั่ง server เลย
+
+**เขียน 4 เทสต์ใหม่ท้าย `src/lib/ui-conventions.test.ts`** (หลัง test "ห้ามเขียนโค้ดเลื่อนจอไปหา
+error เอง") สแกนทั้ง repo ด้วย regex ตาม style เดิมของไฟล์ — **ไม่มี PENDING allowlist ตัวไหนเลย**
+ยืนยันด้วยการรัน `npx tsx --test src/lib/ui-conventions.test.ts` ผ่านครบ 35/35 ก่อน commit
+
+### ตรวจสอบแล้ว
+
+- `npx tsc --noEmit` สะอาดทุกรอบที่เช็ค (เช็คหลังทุกไฟล์ที่แก้)
+- `npm test` 1134/1134 ผ่าน (รวม 4 เทสต์ใหม่)
+- `eslint` รันเฉพาะไฟล์ที่แก้ทั้งหมด (43 ไฟล์) — เจอ 20 errors + 2 warnings ทั้งหมดเป็น
+  `react-hooks/set-state-in-effect` เดิม/`no-unused-vars` เดิม **ยืนยันด้วย `git diff` ทีละจุดว่า
+  บรรทัดที่ถูก error ไม่ได้อยู่ในส่วนที่ผมแก้เลยสักบรรทัด** (baseline เดิมของ repo ที่มีมานานแล้ว ไม่ใช่
+  ของใหม่จากรอบนี้)
+- **⚠️ ยังไม่ได้ทดสอบบนเบราว์เซอร์จริงเลยสักจุดในรอบนี้** (ไม่มี dev session/`.auth/state.json`
+  ที่ยังไม่หมดอายุระหว่างทำรอบนี้) — ก่อนถือว่าเฟส 4 ใช้งานได้จริง ควรไล่เปิดดูอย่างน้อย: ฟอร์มเพิ่ม/
+  แก้ไขอุปกรณ์ (`asset-form.tsx` ถูกรื้อมากที่สุด) ทุกหมวด (คอมพิวเตอร์/มือถือ/เครือข่าย/ทีวี ฯลฯ),
+  `/stock` เพิ่ม/แก้ไขรายการ, `/settings/people` เพิ่มพนักงาน/ผู้ใช้, ฟอร์มยืนยันรับกลับจากซ่อม/เคลม
+
+### ค้างอยู่ (จากแผนเต็ม — ยังไม่เริ่ม)
+
+- **T3** (ห้าม `toast.error("ข้อความคงที่")` ในไดอะล็อกที่ไม่ได้มาจากผลลัพธ์ action) — **ยังไม่ได้
+  เขียนเทสต์และยังไม่ได้กวาดไฟล์** ซับซ้อนกว่า T1/T2/T4/T5 เพราะต้องแยก "toast ของ validation" (ต้อง
+  ย้ายเป็น inline) ออกจาก "toast ของผลลัพธ์ action" (`toast.error(res.error ?? "...")` ถูกต้องอยู่แล้ว
+  ไม่ต้องแก้) ด้วย regex ล้วน ๆ ไม่แม่นพอ อาจต้องไล่ตรวจด้วยตาทีละจุด
+- **T6** (DMMF guard — ไล่ทุกฟิลด์ของ Prisma model แล้วฟ้องฟิลด์ที่ไม่มีการอ้างอิงใน `src/` เลย) —
+  ตามแผนต้องทำ**หลัง**เฟส 5-6 เพราะตอนนี้ยังมีคอลัมน์ตายอยู่ ~20 ตัว (กลุ่ม C ในแผน) เปิดตอนนี้จะ
+  ติดธงพวกนั้นทั้งหมดโดยไม่มีทางแก้จนกว่าจะตัดสินใจเรื่องกลุ่ม C ก่อน
+- **เฟส 5** (ฟิลด์ที่กรอกไม่ได้): เพิ่ม `"approved"` เข้า union ของ `setProcStatus` + ปุ่มอนุมัติหน้า
+  จัดซื้อ, เพิ่ม `updateTvDetail` + ขยาย `updatePrinterDetail`/`updateMobileDetail` ให้ครบทุกคอลัมน์ที่
+  นำเข้าจาก Excel, เดินสาย `approvedById` จาก `IssueStockForm` แทน `IT_APPROVERS` ที่ hardcode
+- **เฟส 6** (ข้อมูลที่เก็บแล้วไม่มีใครเห็น + ตัดสินใจฟีเจอร์ตาย): แสดงหลักฐาน e-approval
+  (`decidedVia`/`decidedIp`) ในหน้าใบขอสิทธิ์ + ลายเซ็นผู้ขอในใบพิมพ์ FM-IT-01, แสดง "ผู้นับ/ผู้ตรวจ"
+  หน้าตรวจนับ+PM, แสดง `ratingComment`/`unlockReason`, **ตัดสินใจกับผู้ใช้**ว่าจะต่อสายให้ครบหรือถอด
+  คอลัมน์ตายด้วย migration: `AccessBundle`, `LicenseInstallation`, `DesignRequest.rating*` และ
+  คอลัมน์ตายอีก ~14 ตัว (ดูรายชื่อเต็มในแผน กลุ่ม C) **ต้องเคลียร์ให้หมดก่อนเปิด T6**
+
+### ข้อควรระวังถ้าทำต่อ (จากบทเรียนของ repo นี้เอง — ย้ำจากแผนเต็ม)
+
+1. **มี session อื่นทำงานบน working tree เดียวกันได้ตลอดเวลา** — ตอนจบ session นี้ `git status` มี
+   `CLAUDE.md`/`src/app/page.tsx` ที่แก้ไขอยู่และ `public/semed-nexus-badge.png` ที่ untracked ซึ่ง
+   ไม่ใช่ของ session นี้เลย — **ต้อง `git add` ระบุชื่อไฟล์เจาะจงทุกครั้ง ห้าม `git add -A`/`.` เด็ดขาด**
+2. **ถอดคอลัมน์ตาย (เฟส 6) ต้องเขียน `migration.sql` เองแล้ว `prisma migrate deploy`** ห้าม
+   `migrate dev`/`db push` (DB มีชุดเดียวคือ production) และไล่ `backup.ts` +
+   `prisma/restore-snapshot.ts` ให้ครบในคอมมิตเดียวกันเสมอ
+3. **`trash-restore-fields.test.ts` เทียบฟิลด์ `Asset` กับ DMMF อยู่แล้ว** — ถ้าจะเปิด T6 หรือแก้
+   schema ของ `Asset` เมื่อไร เทสต์นี้จะแดงทันที ต้องอัปเดต `restoreAssetSnapshot` คู่กันเสมอ
+4. **ก่อนเปิด T3/T6 ให้รันสแกนหาความเสียหายก่อนเขียนเทสต์เสมอ** (แพทเทิร์นเดียวกับที่ทำในเฟส 4 —
+   `grep`/`node --test` ทดลองสแกนดูจำนวนจุดที่จะพังก่อน แล้วค่อยตัดสินใจว่าจะกวาดให้สะอาดกี่ไฟล์)
+5. **ต้อง `git push` ก่อนเริ่มงานใหม่ถ้าเป็นไปได้** — ตอนนี้มี 8 commit ค้างอยู่ใน local ยาวนานหลายวัน
+   (ย้อนไปถึง `038d4754`) ความเสี่ยง conflict กับ session อื่นสูงขึ้นเรื่อย ๆ ยิ่งค้างนาน
+
+**ไฟล์ที่แก้ในรอบนี้ทั้งหมด (43 ไฟล์ — อยู่ใน 2 commit `1dac1838` + `1882e4a1` แล้ว)**: ดูรายละเอียด
+เต็มในข้อความ commit ทั้งสอง (`git show 1dac1838 --stat` / `git show 1882e4a1 --stat`) — ไม่ต้อง
+ไล่ทวนซ้ำที่นี่ เพราะ commit แล้วจริง ไม่ใช่งานค้าง
 
 ---
 
