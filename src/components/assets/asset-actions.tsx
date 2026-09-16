@@ -118,6 +118,8 @@ export function AssetActions({
   const [verifiedBy, setVerifiedBy] = useState("");
   const [disposalNotes, setDisposalNotes] = useState("");
   const [evidenceFile, setEvidenceFile] = useState<File | null>(null);
+  const [retireErrors, setRetireErrors] = useState<Record<string, string>>({});
+  const retireSummaryRef = useRef<HTMLDivElement>(null);
   const showDisposalForm = needsDisposal;
 
   const { confirm, dialog: confirmDialog } = useConfirm();
@@ -136,12 +138,15 @@ export function AssetActions({
     setEmp(null); setDeptId(""); setLocation(""); setDocumentNo(""); setDate(""); setNote("");
     setResolution(""); setFinalCost(""); setReceivedBy("");
     setOutcome(""); setNewSerialNo(""); setClaimOutcome(""); setReceiveErrors({});
-    setWipeMethod(""); setDestination(""); setVerifiedBy(""); setDisposalNotes(""); setEvidenceFile(null);
+    setWipeMethod(""); setDestination(""); setVerifiedBy(""); setDisposalNotes(""); setEvidenceFile(null); setRetireErrors({});
   }
 
   function submitRetire(e: React.FormEvent) {
     e.preventDefault();
-    if (showDisposalForm && !wipeMethod) { toast.error("กรุณาเลือกวิธีล้างข้อมูลก่อนปลดระวางเครื่อง"); return; }
+    const errs: Record<string, string> = {};
+    if (showDisposalForm && !wipeMethod) errs.wipeMethod = "อุปกรณ์นี้เป็นคอมพิวเตอร์ — กรุณาเลือกวิธีล้างข้อมูลก่อนปลดระวางเครื่อง";
+    setRetireErrors(errs);
+    if (Object.keys(errs).length > 0) { focusFirstError(errs, { summaryRef: retireSummaryRef }); return; }
     startTransition(async () => {
       const r = await retireAsset({
         assetId, note: note || null, revalidatePaths,
@@ -544,16 +549,15 @@ export function AssetActions({
           </DialogHeader>
           <form onSubmit={submitRetire} className="contents">
           <div className="grid gap-3">
+            <FormErrorSummary ref={retireSummaryRef} errors={retireErrors} />
+
             <Field label="สาเหตุ / รายละเอียด">
               <Textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder="เช่น จอเสีย เปิดไม่ติด, ตกน้ำ, ใช้งานหนักจนพัง..." />
             </Field>
             {showDisposalForm && (
-              <div className="grid gap-3 rounded-xl border border-warm/25 bg-warm/[0.04] p-3">
-                <p className="text-xs font-semibold uppercase tracking-wider text-warm">
-                  หลักฐานการล้างข้อมูล (บังคับ — เครื่องนี้เป็นคอมพิวเตอร์)
-                </p>
-                <Field label="วิธีล้างข้อมูล">
-                  <Select value={wipeMethod} onChange={(e) => setWipeMethod(e.target.value as WipeMethod)}>
+              <FormPanel tone="warm" title="หลักฐานการล้างข้อมูล — เครื่องนี้เป็นคอมพิวเตอร์">
+                <Field label="วิธีล้างข้อมูล" required error={retireErrors.wipeMethod} id="f-wipeMethod">
+                  <Select value={wipeMethod} onChange={(e) => { setWipeMethod(e.target.value as WipeMethod); setRetireErrors((p) => ({ ...p, wipeMethod: "" })); }}>
                     <option value="">— เลือกวิธีล้างข้อมูล —</option>
                     {WIPE_METHOD_OPTIONS.map((m) => <option key={m} value={m}>{WIPE_METHOD_LABEL[m]}</option>)}
                   </Select>
@@ -574,12 +578,12 @@ export function AssetActions({
                     <input type="file" accept="image/*,application/pdf" className="hidden" onChange={(e) => setEvidenceFile(e.target.files?.[0] ?? null)} />
                   </label>
                 </Field>
-              </div>
+              </FormPanel>
             )}
           </div>
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={() => guardClose(false, () => setOpen(null))} disabled={pending}>ยกเลิก</Button>
-            <Button type="submit" variant="destructive" loading={pending} disabled={showDisposalForm && !wipeMethod}>
+            <Button type="submit" variant="destructive" loading={pending}>
               ยืนยันชำรุด
             </Button>
           </DialogFooter>

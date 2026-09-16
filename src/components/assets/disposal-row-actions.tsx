@@ -7,7 +7,7 @@ import { Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Field } from "@/components/ui/field";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useConfirm } from "@/components/ui/use-confirm";
@@ -59,24 +59,20 @@ export function DisposalRowActions({ id, wipeMethod, destination, verifiedByEmai
           <DialogHeader><DialogTitle>แก้ไขบันทึกการปลดระวาง</DialogTitle></DialogHeader>
           <form onSubmit={save} className="contents">
             <div className="grid gap-3">
-              <div className="grid gap-1.5">
-                <Label>วิธีล้างข้อมูล</Label>
+              <Field label="วิธีล้างข้อมูล">
                 <Select value={f.wipeMethod} onChange={(e) => setF((s) => ({ ...s, wipeMethod: e.target.value as WipeMethod }))}>
                   {WIPE_METHOD_OPTIONS.map((m) => <option key={m} value={m}>{WIPE_METHOD_LABEL[m]}</option>)}
                 </Select>
-              </div>
-              <div className="grid gap-1.5">
-                <Label>ปลายทาง</Label>
+              </Field>
+              <Field label="ปลายทาง">
                 <Input value={f.destination} onChange={(e) => setF((s) => ({ ...s, destination: e.target.value }))} placeholder="เช่น บริษัทรับซื้อซาก ABC, เก็บคลัง IT" />
-              </div>
-              <div className="grid gap-1.5">
-                <Label>ผู้ตรวจสอบ</Label>
+              </Field>
+              <Field label="ผู้ตรวจสอบ">
                 <Input value={f.verifiedByEmail} onChange={(e) => setF((s) => ({ ...s, verifiedByEmail: e.target.value }))} placeholder="ชื่อ/อีเมลผู้ยืนยันว่าล้างข้อมูลแล้วจริง" />
-              </div>
-              <div className="grid gap-1.5">
-                <Label>หมายเหตุ</Label>
+              </Field>
+              <Field label="หมายเหตุ">
                 <Textarea value={f.notes} onChange={(e) => setF((s) => ({ ...s, notes: e.target.value }))} />
-              </div>
+              </Field>
             </div>
             <DialogFooter>
               <Button type="button" variant="ghost" onClick={() => guardClose(false, setOpen)} disabled={pending}>ยกเลิก</Button>
