@@ -182,13 +182,20 @@ export function CountEntryScreen({ sessionId, sessionOpen, items }: { sessionId:
               value={manual}
               onChange={(e) => setManual(e.target.value)}
               placeholder="หรือพิมพ์รหัส/บาร์โค้ดเอง"
-              onKeyDown={(e) => { if (e.key === "Enter" && manual.trim()) { const v = manual.trim(); setManual(""); handleIdentified(v); } }}
+              onKeyDown={(e) => {
+                if (e.key !== "Enter") return;
+                e.preventDefault();
+                if (!manual.trim()) { toast.error("กรุณาพิมพ์รหัสก่อนค้นหา"); return; }
+                const v = manual.trim(); setManual(""); handleIdentified(v);
+              }}
             />
             <Button
               variant="primary"
               aria-label="ค้นหารหัสที่พิมพ์"
-              disabled={!manual.trim()}
-              onClick={() => { const v = manual.trim(); setManual(""); handleIdentified(v); }}
+              onClick={() => {
+                if (!manual.trim()) { toast.error("กรุณาพิมพ์รหัสก่อนค้นหา"); return; }
+                const v = manual.trim(); setManual(""); handleIdentified(v);
+              }}
             >
               <Search className="h-4 w-4" />
             </Button>

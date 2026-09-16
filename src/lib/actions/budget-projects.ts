@@ -279,6 +279,9 @@ export async function closeProject(
 ): Promise<ActionResult> {
   try {
     const op = await requireCap("budget:write");
+    if (!input.summary?.trim() || !input.issues?.trim() || !input.nextStep?.trim()) {
+      return { ok: false, error: "กรุณากรอกให้ครบทั้ง 3 ช่อง" };
+    }
     const project = await prisma.budgetProject.findUnique({ where: { id: projectId, deletedAt: null }, select: { name: true } });
     if (!project) return { ok: false, error: "ไม่พบโครงการ" };
     await prisma.budgetProject.update({

@@ -182,6 +182,9 @@ export function AddAssetDialog({ categoryCode, departments }: { categoryCode: st
     // สาขาอยู่นอกระบบ fieldConfig (เหมือนแผนก) แต่ตอนนี้บังคับเลือกเสมอ — เดาจาก assetId ไม่ได้แล้ว
     // (มี 8 สาขา ถ้าปล่อยว่างจะ fallback ไปเดาแบบเดิมที่รองรับแค่ 3 อาคาร แล้วได้สาขาผิดแบบเงียบๆ)
     if (!f.siteId) miss.push({ key: "siteId", label: "สาขา" });
+    // assetId ไม่ได้อยู่ใน BASE_FIELDS (ไม่ใช่ช่องที่ fieldConfig รู้จัก) เช็คแยกเองที่นี่ —
+    // เดิมกันด้วย disabled={!f.assetId.trim()} ล้วนๆ ตอนนี้ปุ่มเปิดเสมอ ต้องขึ้นในกล่องสรุปแทน
+    if (!f.assetId.trim()) miss.unshift({ key: "assetId", label: "รหัสอุปกรณ์ (Asset ID)" });
     setMissing(miss);
     if (miss.length > 0) return;
     if (idTaken) return;
@@ -262,6 +265,7 @@ export function AddAssetDialog({ categoryCode, departments }: { categoryCode: st
       fieldConfig: fieldConfig as Record<string, { label: string; required?: boolean; visible?: boolean }> | undefined,
     });
     if (!f.siteId) miss.push({ key: "siteId", label: "สาขา" });
+    if (!f.assetId.trim()) miss.unshift({ key: "assetId", label: "รหัสอุปกรณ์ (Asset ID)" });
     setMissing(miss);
     if (miss.length > 0) return;
 
@@ -431,13 +435,12 @@ export function AddAssetDialog({ categoryCode, departments }: { categoryCode: st
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={() => guardClose(false, (v) => { if (!v) cancelDialog(); })} disabled={pending}>ยกเลิก</Button>
             {quantity <= 1 && (
-              <Button type="button" variant="outline" onClick={() => submit("again")} loading={pending} disabled={!f.assetId.trim() || idTaken}>บันทึกแล้วเพิ่มอีก</Button>
+              <Button type="button" variant="outline" onClick={() => submit("again")} loading={pending}>บันทึกแล้วเพิ่มอีก</Button>
             )}
             <Button
               type="submit"
               variant="primary"
               loading={pending}
-              disabled={!f.assetId.trim() || idTaken}
             >
               {quantity > 1 ? `เพิ่ม ${quantity} ชิ้น` : "เพิ่ม"}
             </Button>

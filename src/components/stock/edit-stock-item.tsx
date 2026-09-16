@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 import { toast } from "sonner";
@@ -10,8 +10,11 @@ import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Field } from "@/components/ui/field";
 import { Combobox } from "@/components/ui/combobox";
 import { Select } from "@/components/ui/select";
+import { FormErrorSummary } from "@/components/ui/form-error-summary";
+import { focusFirstError } from "@/lib/focus-first-error";
 import { updateStockItem } from "@/lib/actions/stock";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
@@ -60,10 +63,17 @@ export function EditStockItem({ item, label, asMenuItem, categories = [], brands
   const isDirty = open && JSON.stringify(f) !== JSON.stringify(initialF);
   const { confirm, dialog: confirmDialog } = useConfirm();
   const guardClose = useUnsavedChangesGuard(isDirty, confirm);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const summaryRef = useRef<HTMLDivElement>(null);
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!f.name.trim() || unitIsNumeric || missingCategoryForAsset) return;
+    const errs: Record<string, string> = {};
+    if (!f.name.trim()) errs.name = "กรุณาระบุชื่อรายการ";
+    if (unitIsNumeric) errs.unit = "หน่วยนับต้องไม่ใช่ตัวเลขล้วน";
+    if (missingCategoryForAsset) errs.categoryId = 'จำเป็นต้องระบุ เพราะเปิด "แปลงเป็น Asset" ไว้';
+    setErrors(errs);
+    if (Object.keys(errs).length > 0) { focusFirstError(errs, { summaryRef }); return; }
     start(async () => {
       const res = await updateStockItem({
         id: item.id,
@@ -83,6 +93,11 @@ export function EditStockItem({ item, label, asMenuItem, categories = [], brands
   const field = (label: string, k: keyof typeof f, type = "text") => (
     <div className="grid gap-1.5"><Label>{label}</Label>
       <Input type={type} value={f[k] as string} onChange={(e) => set(k, e.target.value)} /></div>
+  );
+  const nameField = () => (
+    <Field label="ชื่อรายการ" required error={errors.name} id="f-name">
+      <Input value={f.name} onChange={(e) => { set("name", e.target.value); if (errors.name) setErrors((p) => ({ ...p, name: "" })); }} />
+    </Field>
   );
 
   return (
@@ -105,7 +120,8 @@ export function EditStockItem({ item, label, asMenuItem, categories = [], brands
           <DialogHeader><DialogTitle>แก้ไขรายการสต๊อก</DialogTitle></DialogHeader>
           <form onSubmit={submit} className="contents">
           <div className="grid gap-3">
-            {field("ชื่อรายการ", "name")}
+            <FormErrorSummary ref={summaryRef} errors={errors} />
+            {nameField()}
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div className="grid gap-1.5">
                 <Label>ยี่ห้อ</Label>
@@ -129,11 +145,9 @@ export function EditStockItem({ item, label, asMenuItem, categories = [], brands
                 <p className="text-2xs text-muted-foreground">รหัส UPC/EAN บนกล่องจากผู้ผลิต ใช้สแกนตอนรับของ</p>
               </div>
             </div>
-            <div className="grid gap-1.5">
-              <Label>หน่วย</Label>
-              <Combobox value={f.unit} onChange={(v) => set("unit", v)} options={units} placeholder="เลือก/พิมพ์หน่วยนับ" />
-              {unitIsNumeric && <p className="text-2xs text-destructive">หน่วยนับต้องไม่ใช่ตัวเลขล้วน</p>}
-            </div>
+            <Field label="หน่วย" error={errors.unit} id="f-unit">
+              <Combobox value={f.unit} onChange={(v) => { set("unit", v); if (errors.unit) setErrors((p) => ({ ...p, unit: "" })); }} options={units} placeholder="เลือก/พิมพ์หน่วยนับ" />
+            </Field>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               {field("จุดสั่งซื้อ", "reorderLevel", "number")}
               {field("ราคา/หน่วย", "unitPrice", "number")}
@@ -146,24 +160,22 @@ export function EditStockItem({ item, label, asMenuItem, categories = [], brands
               <input type="checkbox" checked={f.canConvertToAsset} onChange={(e) => set("canConvertToAsset", e.target.checked)} className="mt-0.5 h-4 w-4 accent-primary" />
               <span className="text-xs text-muted-foreground">แปลงเป็นทรัพย์สินได้ (เบิกใช้ในองค์กรแล้วกลายเป็น Asset เช่น แฟลชไดร์ฟ)</span>
             </label>
-            <div className="grid gap-1.5">
-              <Label>หมวดหมู่{f.canConvertToAsset && " *"}</Label>
-              <Select value={f.categoryId} onChange={(e) => set("categoryId", e.target.value)}>
+            <Field
+              label="หมวดหมู่"
+              required={f.canConvertToAsset}
+              error={errors.categoryId}
+              id="f-categoryId"
+              hint={f.canConvertToAsset ? "ใช้กำหนดรูปแบบเลข Asset ID ที่จะสร้าง" : "ไม่บังคับ — ใช้จัดกลุ่ม/รายงานเท่านั้น"}
+            >
+              <Select value={f.categoryId} onChange={(e) => { set("categoryId", e.target.value); if (errors.categoryId) setErrors((p) => ({ ...p, categoryId: "" })); }}>
                 <option value="">— ไม่ระบุ —</option>
                 {categories.map((c) => <option key={c.id} value={c.id}>{c.code} · {c.nameTh}</option>)}
               </Select>
-              {f.canConvertToAsset ? (
-                <p className="text-2xs text-destructive">
-                  จำเป็นต้องระบุ เพราะเปิด &quot;แปลงเป็น Asset&quot; ไว้ — ใช้กำหนดรูปแบบเลข Asset ID ที่จะสร้าง
-                </p>
-              ) : (
-                <p className="text-2xs text-muted-foreground">ไม่บังคับ — ใช้จัดกลุ่ม/รายงานเท่านั้น</p>
-              )}
-            </div>
+            </Field>
           </div>
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={() => guardClose(false, setOpen)} disabled={pending}>ยกเลิก</Button>
-            <Button type="submit" variant="primary" loading={pending} disabled={!f.name.trim() || unitIsNumeric || missingCategoryForAsset}>บันทึก</Button>
+            <Button type="submit" variant="primary" loading={pending}>บันทึก</Button>
           </DialogFooter>
           </form>
         </DialogContent>

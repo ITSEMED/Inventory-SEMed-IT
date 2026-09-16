@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useMemo, useTransition, useOptimistic } from "react";
+import { useState, useEffect, useMemo, useRef, useTransition, useOptimistic } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { toast } from "sonner";
@@ -16,6 +16,8 @@ import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
+import { FormErrorSummary } from "@/components/ui/form-error-summary";
+import { focusFirstError } from "@/lib/focus-first-error";
 import { EmployeeCombobox, type Emp } from "@/components/assets/employee-combobox";
 import { type PickItem } from "@/components/procurement/stock-item-picker";
 import { PROC_COLUMNS, PROC_STATUS_TH, PROC_CLOSED, procColumnOf, validateItems, type ProcColumnKey } from "@/lib/procurement";
@@ -115,7 +117,8 @@ export function ProcurementInbox({
   const [cReason, setCReason] = useState("");
   const [cPriority, setCPriority] = useState<RequestPriority>("medium");
   const [cItems, setCItems] = useState<ProcItemDraft[]>([blankItemRow()]);
-  const [cErr, setCErr] = useState<{ dept?: string; items?: string }>({});
+  const [cErr, setCErr] = useState<{ emp?: string; dept?: string; items?: string }>({});
+  const cSummaryRef = useRef<HTMLDivElement>(null);
 
   function reset() {
     setCEmp(null); setCDept(""); setCNeededBy(""); setCReason(""); setCPriority("medium"); setCItems([blankItemRow()]); setCErr({});
@@ -131,12 +134,13 @@ export function ProcurementInbox({
   // ตรวจ inline ก่อนส่ง — โชว์ error ใต้ช่องที่ผิด แทน toast แดงอย่างเดียว
   function submitCreate(e: React.FormEvent) {
     e.preventDefault();
-    const err: { dept?: string; items?: string } = {};
+    const err: { emp?: string; dept?: string; items?: string } = {};
+    if (!cEmp?.fullName?.trim()) err.emp = "กรุณาเลือกชื่อผู้ขอ";
     if (!cDept) err.dept = "กรุณาเลือกแผนก";
     const itemErr = validateItems(cItems.map((r) => ({ itemDescription: r.pick.itemDescription, quantity: Number(r.quantity) || 0 })));
     if (itemErr) err.items = itemErr;
     setCErr(err);
-    if (err.dept || err.items) return;
+    if (Object.keys(err).length > 0) { focusFirstError(err, { summaryRef: cSummaryRef }); return; }
     run(() => createProcurementRequest({
       reporterName: cEmp!.fullName,
       requesterEmployeeId: cEmp!.id,
@@ -274,9 +278,10 @@ export function ProcurementInbox({
           </DialogHeader>
           <form onSubmit={submitCreate} className="contents">
           <div className="grid max-h-[70dvh] gap-3 overflow-y-auto pr-1">
+            <FormErrorSummary ref={cSummaryRef} errors={cErr} />
             <div className="grid grid-cols-2 gap-3">
-              <Field label="ชื่อผู้ขอ *">
-                <EmployeeCombobox value={cEmp} onChange={(e) => { setCEmp(e); if (e?.department) { const d = departments.find((x) => x.name === e.department); if (d) setCDept(String(d.id)); } }} allowCustom={false} />
+              <Field label="ชื่อผู้ขอ" required error={cErr.emp} id="f-emp">
+                <EmployeeCombobox value={cEmp} onChange={(e) => { setCEmp(e); if (cErr.emp) setCErr((p) => ({ ...p, emp: undefined })); if (e?.department) { const d = departments.find((x) => x.name === e.department); if (d) setCDept(String(d.id)); } }} allowCustom={false} />
               </Field>
               <Field label="แผนก" error={cErr.dept}>
                 <Select value={cDept} onChange={(e) => { setCDept(e.target.value); if (cErr.dept) setCErr((p) => ({ ...p, dept: undefined })); }}>
@@ -285,10 +290,10 @@ export function ProcurementInbox({
                 </Select>
               </Field>
             </div>
-            <div>
+            <div id="f-items">
               <ItemRowsEditor value={cItems} onChange={(v) => { setCItems(v); if (cErr.items) setCErr((p) => ({ ...p, items: undefined })); }} stockItems={stockPick}
                 categories={categories.map((c) => ({ id: c.id, label: `${c.code} · ${c.nameTh}` }))} showCategory showOnHand maxRows={20} employeeId={cEmp?.id ?? null} />
-              {cErr.items && <p className="mt-1 text-xs text-destructive">{cErr.items}</p>}
+              {cErr.items && <p role="alert" className="mt-1 text-xs text-destructive">{cErr.items}</p>}
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <Field label="ความเร่งด่วน">
@@ -304,7 +309,7 @@ export function ProcurementInbox({
           </div>
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={() => guardCloseCreate(false, setCreateOpen)} disabled={pending}>ยกเลิก</Button>
-            <Button type="submit" variant="primary" loading={pending} disabled={!cEmp?.fullName?.trim()}>
+            <Button type="submit" variant="primary" loading={pending}>
               บันทึกคำขอ
             </Button>
           </DialogFooter>

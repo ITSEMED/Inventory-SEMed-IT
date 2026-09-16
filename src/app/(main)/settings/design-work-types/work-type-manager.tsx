@@ -19,6 +19,7 @@ export function DesignWorkTypeManager({ initial }: { initial: string[] }) {
   const { confirm, dialog } = useConfirm();
   const [items, setItems] = React.useState<string[]>(initial);
   const [draft, setDraft] = React.useState("");
+  const [draftError, setDraftError] = React.useState("");
   const [busy, setBusy] = React.useState(false);
   const [msg, setMsg] = React.useState("");
   const [err, setErr] = React.useState("");
@@ -33,11 +34,12 @@ export function DesignWorkTypeManager({ initial }: { initial: string[] }) {
 
   function add() {
     const t = draft.trim();
-    if (!t) return;
+    if (!t) { setDraftError("กรุณาพิมพ์ชื่อตัวเลือกก่อนเพิ่ม"); return; }
     if (items.some((x) => x === t)) {
-      setErr(`มี "${t}" อยู่แล้ว`);
+      setDraftError(`มี "${t}" อยู่แล้ว`);
       return;
     }
+    setDraftError("");
     update([...items, t]);
     setDraft("");
   }
@@ -104,11 +106,11 @@ export function DesignWorkTypeManager({ initial }: { initial: string[] }) {
       </ul>
 
       <div className="mt-4 flex flex-wrap items-end gap-2">
-        <Field label="เพิ่มตัวเลือกใหม่" className="min-w-[200px] flex-1">
+        <Field label="เพิ่มตัวเลือกใหม่" error={draftError} className="min-w-[200px] flex-1">
           <Input
             value={draft}
             placeholder="เช่น สติกเกอร์"
-            onChange={(e) => setDraft(e.target.value)}
+            onChange={(e) => { setDraft(e.target.value); if (draftError) setDraftError(""); }}
             onKeyDown={(e) => {
               if (e.key === "Enter") {
                 e.preventDefault();
@@ -117,7 +119,7 @@ export function DesignWorkTypeManager({ initial }: { initial: string[] }) {
             }}
           />
         </Field>
-        <Button type="button" variant="outline" onClick={add} disabled={!draft.trim()}>
+        <Button type="button" variant="outline" onClick={add}>
           <Plus className="mr-1.5 h-4 w-4" />
           เพิ่ม
         </Button>

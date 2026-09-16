@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Plus, TrendingUp, Target, AlertTriangle, ListChecks, Wallet, Check, Undo2, Lock, FilePenLine, Pencil } from "lucide-react";
@@ -25,6 +25,8 @@ import { ProjectDialog, type Dept } from "../projects-client";
 import { ProjectAttachmentsPanel, type ProjectAttachmentItem } from "@/components/budget/project-attachments-panel";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
+import { FormErrorSummary } from "@/components/ui/form-error-summary";
+import { focusFirstError } from "@/lib/focus-first-error";
 import type { BudgetDocStatus, BudgetProjectStatus, ProjectChangeRequestStatus } from "@prisma/client";
 
 type ProjectRow = {
@@ -460,6 +462,8 @@ function ActivityDialog({ projectId, activity, siblings, onClose, onSaved }: {
   const [isMilestone, setIsMilestone] = useState(activity?.isMilestone ?? false);
   const [dependsOnActivityId, setDependsOnActivityId] = useState(String(activity?.dependsOnActivityId ?? ""));
   const [saving, setSaving] = useState(false);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const summaryRef = useRef<HTMLDivElement>(null);
 
   const isDirty =
     name !== (activity?.name ?? "") ||
@@ -475,10 +479,19 @@ function ActivityDialog({ projectId, activity, siblings, onClose, onSaved }: {
   // เลือก "กิจกรรมที่ต้องทำก่อน" ได้จากกิจกรรมอื่นในโครงการเดียวกันเท่านั้น (ห้ามพึ่งพาตัวเอง)
   const depOptions = siblings.filter((s) => s.id !== activity?.id);
 
+  function validate(): Record<string, string> {
+    const next: Record<string, string> = {};
+    if (!name.trim()) next.name = "กรุณาระบุชื่อกิจกรรม";
+    if (!startDate) next.startDate = "กรุณาระบุวันเริ่ม";
+    if (!targetDate) next.targetDate = "กรุณาระบุวันเป้าหมาย";
+    return next;
+  }
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!name.trim()) { toast.error("กรุณาระบุชื่อกิจกรรม"); return; }
-    if (!startDate || !targetDate) { toast.error("กรุณาระบุวันเริ่มและวันเป้าหมาย"); return; }
+    const errs = validate();
+    setErrors(errs);
+    if (Object.keys(errs).length > 0) { focusFirstError(errs, { summaryRef }); return; }
     setSaving(true);
     const res = await upsertProjectActivity({
       id: activity?.id, projectId, name: name.trim(), detail: detail.trim() || null,
@@ -500,14 +513,17 @@ function ActivityDialog({ projectId, activity, siblings, onClose, onSaved }: {
         </DialogHeader>
         <form onSubmit={submit} className="contents">
         <div className="grid gap-3">
-          <Field label="ชื่อกิจกรรม"><Input value={name} onChange={(e) => setName(e.target.value)} placeholder="เช่น ติดตั้งและทดสอบระบบ" /></Field>
+          <FormErrorSummary ref={summaryRef} errors={errors} />
+          <Field label="ชื่อกิจกรรม" required error={errors.name} id="f-name">
+            <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="เช่น ติดตั้งและทดสอบระบบ" />
+          </Field>
           <Field label="รายละเอียด" hint="ไม่บังคับ"><Textarea value={detail} onChange={(e) => setDetail(e.target.value)} rows={2} /></Field>
           <Field label="P.I.C (อีเมลผู้รับผิดชอบ)" hint="ไม่บังคับ — ผู้ที่ระบุจะกรอกผลจริงของกิจกรรมนี้ได้เอง">
             <Input type="email" value={picEmail} onChange={(e) => setPicEmail(e.target.value)} spellCheck={false} placeholder="name@semed.co.th" />
           </Field>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Field label="วันเริ่ม"><DatePicker value={startDate} onChange={setStartDate} /></Field>
-            <Field label="วันเป้าหมาย"><DatePicker value={targetDate} onChange={setTargetDate} /></Field>
+            <Field label="วันเริ่ม" required error={errors.startDate} id="f-startDate"><DatePicker value={startDate} onChange={setStartDate} /></Field>
+            <Field label="วันเป้าหมาย" required error={errors.targetDate} id="f-targetDate"><DatePicker value={targetDate} onChange={setTargetDate} /></Field>
           </div>
           <Field label="กิจกรรมที่ต้องทำก่อน (ไม่บังคับ)" hint="เตือนอย่างเดียวถ้าเริ่มก่อนกิจกรรมนี้เสร็จ — ไม่ขยับวันให้อัตโนมัติ">
             <Select value={dependsOnActivityId} onChange={(e) => setDependsOnActivityId(e.target.value)}>
@@ -522,7 +538,7 @@ function ActivityDialog({ projectId, activity, siblings, onClose, onSaved }: {
         </div>
         <DialogFooter>
           <Button type="button" variant="ghost" onClick={() => guardClose(false, (o) => !o && onClose())} disabled={saving}>ยกเลิก</Button>
-          <Button type="submit" variant="primary" loading={saving} disabled={!name.trim()}>บันทึก</Button>
+          <Button type="submit" variant="primary" loading={saving}>บันทึก</Button>
         </DialogFooter>
         </form>
       </DialogContent>
@@ -536,6 +552,7 @@ function ChangeRequestDialog({ projectId, onClose, onSaved }: {
   projectId: number; onClose: () => void; onSaved: () => void;
 }) {
   const [reason, setReason] = useState("");
+  const [error, setError] = useState<string | undefined>();
   const [saving, setSaving] = useState(false);
   const isDirty = reason !== "";
   const { confirm, dialog: confirmDialog } = useConfirm();
@@ -543,7 +560,8 @@ function ChangeRequestDialog({ projectId, onClose, onSaved }: {
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!reason.trim()) { toast.error("กรุณาระบุเหตุผล"); return; }
+    if (!reason.trim()) { setError("กรุณาระบุเหตุผล"); return; }
+    setError(undefined);
     setSaving(true);
     const res = await requestProjectChange(projectId, reason.trim());
     setSaving(false);
@@ -560,12 +578,12 @@ function ChangeRequestDialog({ projectId, onClose, onSaved }: {
           <DialogDescription>โครงการนี้อนุมัติแล้ว การแก้ไขต้องผ่านการอนุมัติอีกครั้ง</DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="contents">
-        <Field label="เหตุผลที่ต้องแก้ไข">
-          <Textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={3} placeholder="เช่น ผู้ขายเลื่อนส่งมอบ ต้องขยายกำหนดการ 3 สัปดาห์" />
+        <Field label="เหตุผลที่ต้องแก้ไข" required error={error} id="f-reason">
+          <Textarea value={reason} onChange={(e) => { setReason(e.target.value); if (error) setError(undefined); }} rows={3} placeholder="เช่น ผู้ขายเลื่อนส่งมอบ ต้องขยายกำหนดการ 3 สัปดาห์" />
         </Field>
         <DialogFooter>
           <Button type="button" variant="ghost" onClick={() => guardClose(false, (o) => !o && onClose())} disabled={saving}>ยกเลิก</Button>
-          <Button type="submit" variant="primary" loading={saving} disabled={!reason.trim()}>ส่งคำขอ</Button>
+          <Button type="submit" variant="primary" loading={saving}>ส่งคำขอ</Button>
         </DialogFooter>
         </form>
       </DialogContent>
@@ -594,13 +612,25 @@ function ClosureDialog({ projectId, initial, onClose, onSaved }: {
   const [issues, setIssues] = useState(initial.issues ?? "");
   const [nextStep, setNextStep] = useState(initial.nextStep ?? "");
   const [saving, setSaving] = useState(false);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const summaryRef = useRef<HTMLDivElement>(null);
   const isDirty = summary !== (initial.summary ?? "") || issues !== (initial.issues ?? "") || nextStep !== (initial.nextStep ?? "");
   const { confirm, dialog: confirmDialog } = useConfirm();
   const guardClose = useUnsavedChangesGuard(isDirty, confirm);
 
+  function validate(): Record<string, string> {
+    const next: Record<string, string> = {};
+    if (!summary.trim()) next.summary = "กรุณาสรุปผลโครงการ";
+    if (!issues.trim()) next.issues = "กรุณาระบุปัญหา/อุปสรรคที่พบ";
+    if (!nextStep.trim()) next.nextStep = "กรุณาระบุข้อเสนอแนะสำหรับครั้งต่อไป";
+    return next;
+  }
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!summary.trim() || !issues.trim() || !nextStep.trim()) { toast.error("กรุณากรอกให้ครบทั้ง 3 ช่อง"); return; }
+    const errs = validate();
+    setErrors(errs);
+    if (Object.keys(errs).length > 0) { focusFirstError(errs, { summaryRef }); return; }
     setSaving(true);
     const res = await closeProject(projectId, { summary: summary.trim(), issues: issues.trim(), nextStep: nextStep.trim() });
     setSaving(false);
@@ -617,13 +647,14 @@ function ClosureDialog({ projectId, initial, onClose, onSaved }: {
         </DialogHeader>
         <form onSubmit={submit} className="contents">
         <div className="grid gap-3">
-          <Field label="สรุปผลโครงการ"><Textarea value={summary} onChange={(e) => setSummary(e.target.value)} rows={2} placeholder="สิ่งที่ทำได้ตามเป้าหมาย" /></Field>
-          <Field label="ปัญหา/อุปสรรคที่พบ"><Textarea value={issues} onChange={(e) => setIssues(e.target.value)} rows={2} /></Field>
-          <Field label="ข้อเสนอแนะสำหรับครั้งต่อไป"><Textarea value={nextStep} onChange={(e) => setNextStep(e.target.value)} rows={2} /></Field>
+          <FormErrorSummary ref={summaryRef} errors={errors} />
+          <Field label="สรุปผลโครงการ" required error={errors.summary} id="f-summary"><Textarea value={summary} onChange={(e) => setSummary(e.target.value)} rows={2} placeholder="สิ่งที่ทำได้ตามเป้าหมาย" /></Field>
+          <Field label="ปัญหา/อุปสรรคที่พบ" required error={errors.issues} id="f-issues"><Textarea value={issues} onChange={(e) => setIssues(e.target.value)} rows={2} /></Field>
+          <Field label="ข้อเสนอแนะสำหรับครั้งต่อไป" required error={errors.nextStep} id="f-nextStep"><Textarea value={nextStep} onChange={(e) => setNextStep(e.target.value)} rows={2} /></Field>
         </div>
         <DialogFooter>
           <Button type="button" variant="ghost" onClick={() => guardClose(false, (o) => !o && onClose())} disabled={saving}>ยกเลิก</Button>
-          <Button type="submit" variant="primary" loading={saving} disabled={!summary.trim() || !issues.trim() || !nextStep.trim()}>บันทึก</Button>
+          <Button type="submit" variant="primary" loading={saving}>บันทึก</Button>
         </DialogFooter>
         </form>
       </DialogContent>

@@ -174,15 +174,22 @@ export function CountScreen({ sessionId, sessionOpen }: { sessionId: number; ses
               value={manual}
               onChange={(e) => setManual(e.target.value)}
               placeholder="หรือพิมพ์รหัสเอง เช่น 11001002"
-              onKeyDown={(e) => { if (e.key === "Enter" && manual.trim()) { const v = manual.trim(); setManual(""); handleResolved(v, "scan"); } }}
+              onKeyDown={(e) => {
+                if (e.key !== "Enter") return;
+                e.preventDefault();
+                if (!manual.trim()) { toast.error("กรุณาพิมพ์รหัสก่อนค้นหา"); return; }
+                const v = manual.trim(); setManual(""); handleResolved(v, "scan");
+              }}
             />
             {/* คู่กับ Enter เสมอ — คีย์บอร์ดมือถือบางตัว (โดยเฉพาะ Android) ไม่ยิง keydown "Enter"
                 เชื่อถือได้จากปุ่ม Go/Done เดิม (ดู barcode-scanner.tsx ที่ทำแบบนี้อยู่แล้ว) */}
             <Button
               variant="primary"
               aria-label="ค้นหารหัสที่พิมพ์"
-              disabled={!manual.trim()}
-              onClick={() => { const v = manual.trim(); setManual(""); handleResolved(v, "scan"); }}
+              onClick={() => {
+                if (!manual.trim()) { toast.error("กรุณาพิมพ์รหัสก่อนค้นหา"); return; }
+                const v = manual.trim(); setManual(""); handleResolved(v, "scan");
+              }}
             >
               <Search className="h-4 w-4" />
             </Button>

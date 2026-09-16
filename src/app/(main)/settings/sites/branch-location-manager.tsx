@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { MapPinPlus, Trash2, Merge } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -23,6 +24,7 @@ export function BranchLocationManager({ branchId, branchName }: { branchId: numb
   const [legacy, setLegacy] = useState<{ label: string; count: number }[]>([]);
   const [loading, setLoading] = useState(false);
   const [newLabel, setNewLabel] = useState("");
+  const [newLabelError, setNewLabelError] = useState("");
   const [pending, start] = useTransition();
   const [mergeFrom, setMergeFrom] = useState<string | null>(null);
   const [mergeToId, setMergeToId] = useState("");
@@ -37,10 +39,12 @@ export function BranchLocationManager({ branchId, branchName }: { branchId: numb
 
   function submitAdd(e: React.FormEvent) {
     e.preventDefault();
+    if (!newLabel.trim()) { setNewLabelError("กรุณาระบุชื่อสถานที่"); return; }
+    setNewLabelError("");
     start(async () => {
       const r = await addBranchLocation(branchId, newLabel);
       if (r.success) { toast.success("เพิ่มแล้ว"); setNewLabel(""); reload(); router.refresh(); }
-      else toast.error(r.error ?? "ผิดพลาด");
+      else { setNewLabelError(r.error ?? "ผิดพลาด"); toast.error(r.error ?? "ผิดพลาด"); }
     });
   }
 
@@ -73,11 +77,14 @@ export function BranchLocationManager({ branchId, branchName }: { branchId: numb
         <DialogHeader><DialogTitle>สถานที่ของ {branchName}</DialogTitle></DialogHeader>
 
         <form onSubmit={submitAdd} className="flex items-end gap-2">
-          <div className="flex-1">
-            <label className="text-xs text-muted-foreground">เพิ่มสถานที่ใหม่</label>
-            <Input value={newLabel} onChange={(e) => setNewLabel(e.target.value)} placeholder="เช่น ห้องตรวจ 1" />
-          </div>
-          <Button type="submit" size="sm" loading={pending} disabled={!newLabel.trim()}>เพิ่ม</Button>
+          <Field label="เพิ่มสถานที่ใหม่" error={newLabelError} size="sm" className="flex-1">
+            <Input
+              value={newLabel}
+              onChange={(e) => { setNewLabel(e.target.value); if (newLabelError) setNewLabelError(""); }}
+              placeholder="เช่น ห้องตรวจ 1"
+            />
+          </Field>
+          <Button type="submit" size="sm" loading={pending}>เพิ่ม</Button>
         </form>
 
         <div className="space-y-1.5">

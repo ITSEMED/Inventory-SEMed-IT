@@ -169,6 +169,7 @@ function FieldDialog({ row, streams, onClose, onSaved }: { row: Row | null; stre
   const [required, setRequired] = useState(row?.required ?? false);
   const [streamCode, setStreamCode] = useState(row?.streamCode ?? "");
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | undefined>();
   const isSystem = !!row?.system;
   const sourceDriven = row?.source === "department" || row?.source === "site";
   // priority (และในอนาคตอาจมีตัวอื่น) ผูกค่าตายตัวกับ enum ฝั่ง server — แก้ "ตัวเลือก" ตรงนี้ไม่ได้
@@ -182,7 +183,8 @@ function FieldDialog({ row, streams, onClose, onSaved }: { row: Row | null; stre
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!label.trim()) { toast.error("กรุณาระบุชื่อหัวข้อ"); return; }
+    if (!label.trim()) { setError("กรุณาระบุชื่อหัวข้อ"); return; }
+    setError(undefined);
     setSaving(true);
     const res = await upsertTicketField({
       id: row?.id, label: label.trim(), type, placeholder: placeholder.trim() || null, required,
@@ -200,7 +202,9 @@ function FieldDialog({ row, streams, onClose, onSaved }: { row: Row | null; stre
         <DialogHeader><DialogTitle>{row ? "แก้ไขหัวข้อ" : "เพิ่มหัวข้อ"}</DialogTitle><DialogDescription>{isSystem ? "ฟิลด์ระบบ — แก้ได้เฉพาะชื่อ/บังคับกรอก/ตัวเลือก" : "หัวข้อที่พนักงานต้องกรอกในฟอร์มแจ้งปัญหา"}</DialogDescription></DialogHeader>
         <form onSubmit={submit} className="contents">
         <div className="grid gap-3">
-          <Field label="ชื่อหัวข้อ"><Input value={label} onChange={(e) => setLabel(e.target.value)} placeholder="เช่น อาการที่พบ" /></Field>
+          <Field label="ชื่อหัวข้อ" required error={error}>
+            <Input value={label} onChange={(e) => { setLabel(e.target.value); if (error) setError(undefined); }} placeholder="เช่น อาการที่พบ" />
+          </Field>
           <Field label="ชนิดข้อมูล">
             <Select value={type} onChange={(e) => setType(e.target.value as TicketFieldType)} disabled={isSystem}>
               {Object.entries(TYPE_LABEL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
@@ -235,7 +239,7 @@ function FieldDialog({ row, streams, onClose, onSaved }: { row: Row | null; stre
         </div>
         <DialogFooter>
           <Button type="button" variant="ghost" onClick={() => guardClose(false, (o) => !o && onClose())} disabled={saving}>ยกเลิก</Button>
-          <Button type="submit" variant="primary" loading={saving} disabled={!label.trim()}>บันทึก</Button>
+          <Button type="submit" variant="primary" loading={saving}>บันทึก</Button>
         </DialogFooter>
         </form>
       </DialogContent>

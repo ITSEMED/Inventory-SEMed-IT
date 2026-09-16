@@ -82,20 +82,31 @@ export function useConfirm() {
 export function usePrompt() {
   const [opts, setOpts] = useState<PromptOptions | null>(null);
   const [value, setValue] = useState("");
+  const [error, setError] = useState<string | undefined>();
   const resolver = useRef<((v: string | null) => void) | null>(null);
 
   const settle = useCallback((v: string | null) => {
     resolver.current?.(v);
     resolver.current = null;
     setOpts(null);
+    setError(undefined);
   }, []);
 
   const prompt = useCallback((o: PromptOptions) => {
     resolver.current?.(null);
     setValue(o.defaultValue ?? "");
+    setError(undefined);
     setOpts(o);
     return new Promise<string | null>((resolve) => { resolver.current = resolve; });
   }, []);
+
+  // ทุก caller ปัจจุบันถือว่า null = ยกเลิก ไม่มีใครส่ง "เว้นว่างได้" มา — เลยไม่ต้องมี opts.required
+  // ปุ่มยังเปิดเสมอ (loading-buttons) กดว่างแล้วขึ้น error ใต้ช่องแทนการ disable ล่วงหน้า
+  function trySubmit() {
+    const v = value.trim();
+    if (!v) { setError("กรุณากรอกข้อมูล"); return; }
+    settle(v);
+  }
 
   const dialog = (
     <Dialog open={opts != null} onOpenChange={(v) => { if (!v) settle(null); }}>
@@ -104,18 +115,18 @@ export function usePrompt() {
           <DialogTitle>{opts?.title ?? ""}</DialogTitle>
           {opts?.description && <DialogDescription>{opts.description}</DialogDescription>}
         </DialogHeader>
-        <Field label={opts?.label ?? opts?.title ?? ""}>
+        <Field label={opts?.label ?? opts?.title ?? ""} required error={error}>
           <Input
             autoFocus
             value={value}
-            onChange={(e) => setValue(e.target.value)}
-            onKeyDown={(e) => { if (e.key === "Enter" && value.trim()) { e.preventDefault(); settle(value.trim()); } }}
+            onChange={(e) => { setValue(e.target.value); if (error) setError(undefined); }}
+            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); trySubmit(); } }}
             placeholder={opts?.placeholder}
           />
         </Field>
         <DialogFooter>
           <Button variant="ghost" onClick={() => settle(null)}>ยกเลิก</Button>
-          <Button disabled={!value.trim()} onClick={() => settle(value.trim())}>{opts?.confirmLabel ?? "บันทึก"}</Button>
+          <Button onClick={trySubmit}>{opts?.confirmLabel ?? "บันทึก"}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

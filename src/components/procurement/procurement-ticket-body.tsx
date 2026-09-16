@@ -57,6 +57,7 @@ export function ProcurementTicketBody({
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [rejectReason, setRejectReason] = useState("");
+  const [rejectError, setRejectError] = useState("");
   const [rejecting, setRejecting] = useState(false);
   const [issuing, setIssuing] = useState<IssueItem | null>(null);
   const [editing, setEditing] = useState<EditableItem | null>(null);
@@ -193,11 +194,23 @@ export function ProcurementTicketBody({
           <Button variant="outline" size="sm" className="gap-1 border-destructive/40 text-destructive hover:bg-destructive/10" onClick={() => setRejecting(true)}><ThumbsDown className="h-3.5 w-3.5" /> ตีกลับ</Button>
         )}
         {!closed && rejecting && (
-          <div className="flex flex-1 items-center gap-2">
-            <Input value={rejectReason} onChange={(e) => setRejectReason(e.target.value)} placeholder="เหตุผลที่ตีกลับ" className="flex-1" />
-            <Button variant="primary" size="sm" loading={pending} disabled={!rejectReason.trim()}
-              onClick={() => run(() => rejectRequest(row.id, rejectReason), "ตีกลับคำขอแล้ว")}>ยืนยันตีกลับ</Button>
-            <Button variant="ghost" size="sm" onClick={() => { setRejecting(false); setRejectReason(""); }}>ยกเลิก</Button>
+          <div className="flex flex-1 flex-col gap-1">
+            <div className="flex items-center gap-2">
+              <Input
+                value={rejectReason}
+                onChange={(e) => { setRejectReason(e.target.value); if (rejectError) setRejectError(""); }}
+                placeholder="เหตุผลที่ตีกลับ"
+                className="flex-1"
+                aria-invalid={rejectError ? true : undefined}
+              />
+              <Button variant="primary" size="sm" loading={pending}
+                onClick={() => {
+                  if (!rejectReason.trim()) { setRejectError("กรุณาระบุเหตุผลที่ตีกลับ"); return; }
+                  run(() => rejectRequest(row.id, rejectReason), "ตีกลับคำขอแล้ว");
+                }}>ยืนยันตีกลับ</Button>
+              <Button variant="ghost" size="sm" onClick={() => { setRejecting(false); setRejectReason(""); setRejectError(""); }}>ยกเลิก</Button>
+            </div>
+            {rejectError && <p role="alert" className="text-xs text-destructive">{rejectError}</p>}
           </div>
         )}
         {!closed && !rejecting && (

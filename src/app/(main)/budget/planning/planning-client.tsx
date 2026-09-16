@@ -302,6 +302,7 @@ export function PlanningClient({ year, status, canApprove, pendingChange, catego
 
 function RequestChangeDialog({ year, onClose, onSaved }: { year: number; onClose: () => void; onSaved: () => void }) {
   const [reason, setReason] = useState("");
+  const [error, setError] = useState<string | undefined>();
   const [saving, startSaving] = useTransition();
   const { confirm, dialog: confirmDialog } = useConfirm();
   const guardClose = useUnsavedChangesGuard(reason !== "", confirm);
@@ -309,7 +310,8 @@ function RequestChangeDialog({ year, onClose, onSaved }: { year: number; onClose
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!reason.trim()) return;
+    if (!reason.trim()) { setError("กรุณาระบุเหตุผลที่ต้องแก้ไข"); return; }
+    setError(undefined);
     startSaving(async () => {
       const res = await requestPlanChange(year, reason.trim());
       if (res.ok) { toast.success("ส่งคำขอแก้ไขแล้ว"); onSaved(); }
@@ -325,12 +327,12 @@ function RequestChangeDialog({ year, onClose, onSaved }: { year: number; onClose
           <DialogDescription>ผู้มีสิทธิ์อนุมัติงบจะเห็นคำขอนี้ที่หน้า “คำขอแก้ไข”</DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="contents">
-          <Field label="เหตุผลที่ต้องแก้ไข">
-            <Textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={3} placeholder="เช่น ต้องเพิ่มงบหมวดเครือข่ายอีก 50,000 บาท" autoFocus />
+          <Field label="เหตุผลที่ต้องแก้ไข" required error={error} id="f-reason">
+            <Textarea value={reason} onChange={(e) => { setReason(e.target.value); if (error) setError(undefined); }} rows={3} placeholder="เช่น ต้องเพิ่มงบหมวดเครือข่ายอีก 50,000 บาท" autoFocus />
           </Field>
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={() => guardClose(false, applyClose)} disabled={saving}>ยกเลิก</Button>
-            <Button type="submit" variant="primary" loading={saving} disabled={!reason.trim()}>ส่งคำขอ</Button>
+            <Button type="submit" variant="primary" loading={saving}>ส่งคำขอ</Button>
           </DialogFooter>
         </form>
       </DialogContent>
@@ -345,6 +347,7 @@ function AddLineDialog({ year, categories, onClose, onAdded }: { year: number; c
   const [name, setName] = useState("");
   const [capex, setCapex] = useState<BudgetCapex>("capex");
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | undefined>();
 
   const isDirty = categoryId !== initialCategoryId || name !== "" || capex !== "capex";
   const { confirm, dialog: confirmDialog } = useConfirm();
@@ -352,7 +355,8 @@ function AddLineDialog({ year, categories, onClose, onAdded }: { year: number; c
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!name.trim()) { toast.error("กรุณาระบุชื่อรายการ"); return; }
+    if (!name.trim()) { setError("กรุณาระบุชื่อรายการ"); return; }
+    setError(undefined);
     setSaving(true);
     const res = await upsertBudgetLine({ fiscalYearBE: year, categoryId, name: name.trim(), capex, months: {} });
     setSaving(false);
@@ -375,8 +379,8 @@ function AddLineDialog({ year, categories, onClose, onAdded }: { year: number; c
               {categories.map((c) => <option key={c.id} value={c.id}>{c.nameTh}</option>)}
             </Select>
           </Field>
-          <Field label="ชื่อรายการ">
-            <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="เช่น เครื่องคอมพิวเตอร์ SERVER" />
+          <Field label="ชื่อรายการ" required error={error} id="f-name">
+            <Input value={name} onChange={(e) => { setName(e.target.value); if (error) setError(undefined); }} placeholder="เช่น เครื่องคอมพิวเตอร์ SERVER" />
           </Field>
           <Field label="ประเภท">
             <Select value={capex} onChange={(e) => setCapex(e.target.value as BudgetCapex)}>
@@ -387,7 +391,7 @@ function AddLineDialog({ year, categories, onClose, onAdded }: { year: number; c
         </div>
         <DialogFooter>
           <Button type="button" variant="ghost" onClick={() => guardClose(false, (ok) => { if (!ok) onClose(); })} disabled={saving}>ยกเลิก</Button>
-          <Button type="submit" variant="primary" loading={saving} disabled={!name.trim()}>เพิ่ม</Button>
+          <Button type="submit" variant="primary" loading={saving}>เพิ่ม</Button>
         </DialogFooter>
         </form>
       </DialogContent>

@@ -151,6 +151,9 @@ export async function updateStockItem(input: {
 }): Promise<ActionResult> {
   try {
     await requireCap("stock:write");
+    if (input.data.name !== undefined && !input.data.name.trim()) return { ok: false, error: "ต้องระบุชื่อรายการ" };
+    if (input.data.unit != null && /^\d+$/.test(input.data.unit.trim())) return { ok: false, error: "หน่วยนับต้องไม่ใช่ตัวเลขล้วน" };
+    if (input.data.canConvertToAsset && !input.data.categoryId) return { ok: false, error: "ต้องระบุหมวดหมู่ เพราะเปิด \"แปลงเป็น Asset\" ไว้" };
     await prisma.stockItem.update({ where: { id: input.id }, data: input.data });
     revalidateStock(input.id);
     revalidateStockLookups();

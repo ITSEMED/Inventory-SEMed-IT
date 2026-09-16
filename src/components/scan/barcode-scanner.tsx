@@ -152,9 +152,9 @@ export function BarcodeScanner() {
         <p className="mb-2 text-xs text-muted-foreground">หรือพิมพ์รหัส / Asset ID เอง</p>
         <div className="flex gap-2">
           <Input value={manual} onChange={(e) => setManual(e.target.value)} placeholder="เช่น 11001002"
-            onKeyDown={(e) => { if (e.key === "Enter" && manual.trim()) { busyRef.current = false; handleCode(manual.trim()); } }} />
-          <Button variant="primary" className="gap-1.5" disabled={!manual.trim()}
-            onClick={() => { busyRef.current = false; handleCode(manual.trim()); }}>
+            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (!manual.trim()) { toast.error("กรุณาพิมพ์รหัสก่อนค้นหา"); return; } busyRef.current = false; handleCode(manual.trim()); } }} />
+          <Button variant="primary" className="gap-1.5"
+            onClick={() => { if (!manual.trim()) { toast.error("กรุณาพิมพ์รหัสก่อนค้นหา"); return; } busyRef.current = false; handleCode(manual.trim()); }}>
             <Search className="h-4 w-4" /> ค้นหา
           </Button>
         </div>

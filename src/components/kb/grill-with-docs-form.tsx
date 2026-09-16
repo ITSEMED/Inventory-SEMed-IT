@@ -42,6 +42,7 @@ export function GrillWithDocsForm() {
   const [fileError, setFileError] = useState<string | null>(null);
   const [dragOver, setDragOver] = useState(false);
   const [topic, setTopic] = useState("");
+  const [topicError, setTopicError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [draft, setDraft] = useState<Extract<KbAiDraftResult, { success: true }>["draft"] | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -57,12 +58,17 @@ export function GrillWithDocsForm() {
     setFile(null);
     setFileError(null);
     setTopic("");
+    setTopicError(null);
     setError(null);
     setDraft(null);
   }
 
   function generate() {
-    if (!file || !topic.trim()) return;
+    let hasError = false;
+    if (!file) { setFileError("กรุณาแนบคู่มืออุปกรณ์ก่อน"); hasError = true; }
+    if (!topic.trim()) { setTopicError("กรุณาระบุหัวข้อ/อาการ"); hasError = true; }
+    if (hasError || !file) return;
+    setTopicError(null);
     setError(null);
     start(async () => {
       try {
@@ -147,12 +153,12 @@ export function GrillWithDocsForm() {
           {fileError && <p className="mt-1.5 text-2xs text-destructive">{fileError}</p>}
         </div>
 
-        <Field label="หัวข้อ/อาการ" hint="เช่น กระดาษติด, error E-04">
-          <Input value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="เช่น กระดาษติด, error E-04" />
+        <Field label="หัวข้อ/อาการ" required error={topicError} hint={topicError ? undefined : "เช่น กระดาษติด, error E-04"}>
+          <Input value={topic} onChange={(e) => { setTopic(e.target.value); if (topicError) setTopicError(null); }} placeholder="เช่น กระดาษติด, error E-04" />
         </Field>
 
         <div className="flex gap-2">
-          <Button onClick={generate} disabled={!file || !topic.trim() || pending} loading={pending} className="gap-1.5">
+          <Button onClick={generate} disabled={pending} loading={pending} className="gap-1.5">
             <Sparkles className="h-3.5 w-3.5" aria-hidden="true" /> ร่างบทความด้วย AI
           </Button>
           {(file || topic || draft) && (

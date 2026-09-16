@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Check, MapPin, Pencil, Plus, Trash2, ImageIcon } from "lucide-react";
@@ -11,6 +11,8 @@ import { Field } from "@/components/ui/field";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogTrigger } from "@/components/ui/dialog";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
+import { FormErrorSummary } from "@/components/ui/form-error-summary";
+import { focusFirstError } from "@/lib/focus-first-error";
 import { Select } from "@/components/ui/select";
 import { updateSiteCoords, renameSite, createSite, deleteSite, setSiteKind } from "@/lib/actions/sites";
 import { BranchLocationManager } from "./branch-location-manager";
@@ -208,20 +210,33 @@ function AddSiteDialog() {
   const [name, setName] = useState("");
   const [kind, setKind] = useState<SiteKind>("branch");
   const [error, setError] = useState<string | null>(null);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const summaryRef = useRef<HTMLDivElement>(null);
   const [pending, startTransition] = useTransition();
   const { confirm, dialog: confirmDialog } = useConfirm();
   const isDirty = open && (code !== "" || name !== "");
   const guardClose = useUnsavedChangesGuard(isDirty, confirm);
 
+  function validate(): Record<string, string> {
+    const next: Record<string, string> = {};
+    if (!code.trim()) next.code = "กรุณาระบุรหัสสาขา";
+    if (!name.trim()) next.name = "กรุณาระบุชื่อสาขา/อาคาร";
+    return next;
+  }
+
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    const errs = validate();
+    setErrors(errs);
+    if (Object.keys(errs).length > 0) { focusFirstError(errs, { summaryRef }); return; }
     startTransition(async () => {
       const result = await createSite(code, name, kind);
       if (result.success) {
         setOpen(false);
         setCode("");
         setName("");
+        setErrors({});
         router.refresh();
       } else {
         setError(result.error ?? "เพิ่มสาขาไม่สำเร็จ");
@@ -240,10 +255,12 @@ function AddSiteDialog() {
           <DialogTitle>เพิ่มสาขา/อาคารใหม่</DialogTitle>
         </DialogHeader>
         <form onSubmit={submit} className="contents">
-        <Field label="รหัสสาขา (เช่น 111, 115, 123)">
+        <div className="grid gap-4">
+        <FormErrorSummary ref={summaryRef} errors={errors} />
+        <Field label="รหัสสาขา (เช่น 111, 115, 123)" required error={errors.code} id="f-code">
           <Input value={code} onChange={(e) => setCode(e.target.value)} placeholder="111" />
         </Field>
-        <Field label="ชื่อสาขา/อาคาร">
+        <Field label="ชื่อสาขา/อาคาร" required error={errors.name} id="f-name">
           <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="อาคาร 111" />
         </Field>
         <Field label="ประเภท">
@@ -252,9 +269,10 @@ function AddSiteDialog() {
           </Select>
         </Field>
         {error && <p className="text-xs text-destructive">{error}</p>}
+        </div>
         <DialogFooter>
           <Button type="button" variant="ghost" onClick={() => guardClose(false, setOpen)} disabled={pending}>ยกเลิก</Button>
-          <Button type="submit" loading={pending} disabled={!code.trim() || !name.trim()}>เพิ่มสาขา</Button>
+          <Button type="submit" loading={pending}>เพิ่มสาขา</Button>
         </DialogFooter>
         </form>
       </DialogContent>

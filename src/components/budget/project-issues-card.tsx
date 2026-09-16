@@ -167,6 +167,7 @@ function IssueDialog({ projectId, row, onClose, onSaved }: {
   const [targetDate, setTargetDate] = useState(row?.targetDate?.slice(0, 10) ?? "");
   const [responsibleEmail, setResponsibleEmail] = useState(row?.responsibleEmail ?? "");
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | undefined>();
   const { confirm, dialog: confirmDialog } = useConfirm();
 
   const isDirty =
@@ -181,7 +182,8 @@ function IssueDialog({ projectId, row, onClose, onSaved }: {
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!problem.trim()) { toast.error("กรุณาระบุปัญหา"); return; }
+    if (!problem.trim()) { setError("กรุณาระบุปัญหา"); return; }
+    setError(undefined);
     setSaving(true);
     const res = await upsertProjectIssue({
       id: row?.id, projectId, problem: problem.trim(), countermeasure: countermeasure.trim() || null,
@@ -202,7 +204,9 @@ function IssueDialog({ projectId, row, onClose, onSaved }: {
         </DialogHeader>
         <form onSubmit={submit} className="contents">
           <div className="grid gap-3">
-            <Field label="ปัญหา"><Textarea value={problem} onChange={(e) => setProblem(e.target.value)} rows={2} placeholder="เช่น ผู้ขายส่งอุปกรณ์ล่าช้า 2 สัปดาห์" /></Field>
+            <Field label="ปัญหา" required error={error}>
+              <Textarea value={problem} onChange={(e) => { setProblem(e.target.value); if (error) setError(undefined); }} rows={2} placeholder="เช่น ผู้ขายส่งอุปกรณ์ล่าช้า 2 สัปดาห์" />
+            </Field>
             <Field label="มาตรการแก้ (Countermeasure)" hint="ไม่บังคับ"><Textarea value={countermeasure} onChange={(e) => setCountermeasure(e.target.value)} rows={2} placeholder="เช่น เร่งผู้ขาย + ยืมเครื่องสำรองมาใช้ระหว่างรอ" /></Field>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <Field label="สถานะ">
@@ -221,7 +225,7 @@ function IssueDialog({ projectId, row, onClose, onSaved }: {
           </div>
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={() => guardClose(false, applyClose)} disabled={saving}>ยกเลิก</Button>
-            <Button type="submit" variant="primary" loading={saving} disabled={!problem.trim()}>บันทึก</Button>
+            <Button type="submit" variant="primary" loading={saving}>บันทึก</Button>
           </DialogFooter>
         </form>
       </DialogContent>

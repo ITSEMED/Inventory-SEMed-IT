@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -20,6 +20,8 @@ import { beToCe } from "@/lib/utils/project-weeks";
 import { projectProgress, portfolioProgress, varianceLabel } from "@/lib/budget-project-progress";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
+import { FormErrorSummary } from "@/components/ui/form-error-summary";
+import { focusFirstError } from "@/lib/focus-first-error";
 import type { BudgetProjectStatus, BudgetDocStatus } from "@prisma/client";
 
 const MONTHS = ["ม.ค.","ก.พ.","มี.ค.","เม.ย.","พ.ค.","มิ.ย.","ก.ค.","ส.ค.","ก.ย.","ต.ค.","พ.ย.","ธ.ค."];
@@ -224,6 +226,8 @@ export function ProjectDialog({ year, departments, row, onClose, onSaved }: { ye
   const [status, setStatus] = useState<BudgetProjectStatus>(row?.status ?? "pending");
   const [note, setNote] = useState(row?.note ?? "");
   const [saving, setSaving] = useState(false);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const summaryRef = useRef<HTMLDivElement>(null);
 
   const isDirty =
     name !== (row?.name ?? "") ||
@@ -239,10 +243,19 @@ export function ProjectDialog({ year, departments, row, onClose, onSaved }: { ye
   const { confirm, dialog: confirmDialog } = useConfirm();
   const guardClose = useUnsavedChangesGuard(isDirty, confirm);
 
+  function validate(): Record<string, string> {
+    const next: Record<string, string> = {};
+    if (!name.trim()) next.name = "กรุณาระบุชื่อโครงการ";
+    if (!startDate) next.startDate = "กรุณาระบุวันเริ่ม";
+    if (!endDate) next.endDate = "กรุณาระบุวันสิ้นสุด";
+    return next;
+  }
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!name.trim()) { toast.error("กรุณาระบุชื่อโครงการ"); return; }
-    if (!startDate || !endDate) { toast.error("กรุณาระบุช่วงเวลา"); return; }
+    const errs = validate();
+    setErrors(errs);
+    if (Object.keys(errs).length > 0) { focusFirstError(errs, { summaryRef }); return; }
     setSaving(true);
     const res = await upsertBudgetProject({
       id: row?.id, name: name.trim(), team: team.trim() || null, picEmail: picEmail.trim() || null, departmentId: departmentId ? Number(departmentId) : null,
@@ -259,7 +272,10 @@ export function ProjectDialog({ year, departments, row, onClose, onSaved }: { ye
         <DialogHeader><DialogTitle>{row ? "แก้ไขโครงการ" : "เพิ่มโครงการ"}</DialogTitle><DialogDescription>ปีงบ {year}</DialogDescription></DialogHeader>
         <form onSubmit={submit} className="contents">
         <div className="grid gap-3">
-          <Field label="ชื่อโครงการ"><Input value={name} onChange={(e) => setName(e.target.value)} placeholder="เช่น ติดตั้ง & ต่ออายุ SAP B1" /></Field>
+          <FormErrorSummary ref={summaryRef} errors={errors} />
+          <Field label="ชื่อโครงการ" required error={errors.name} id="f-name">
+            <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="เช่น ติดตั้ง & ต่ออายุ SAP B1" />
+          </Field>
           <div className="grid grid-cols-2 gap-3">
             <Field label="ทีม/ผู้ดูแล"><Input value={team} onChange={(e) => setTeam(e.target.value)} placeholder="เช่น ทีม ERP" /></Field>
             <Field label="แผนก">
@@ -275,8 +291,8 @@ export function ProjectDialog({ year, departments, row, onClose, onSaved }: { ye
             <Input type="email" value={picEmail} onChange={(e) => setPicEmail(e.target.value)} placeholder="เช่น porameth.panruengrit@semed.co.th" />
           </Field>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <Field label="วันเริ่ม"><DatePicker value={startDate} onChange={setStartDate} /></Field>
-            <Field label="วันสิ้นสุด"><DatePicker value={endDate} onChange={setEndDate} /></Field>
+            <Field label="วันเริ่ม" required error={errors.startDate} id="f-startDate"><DatePicker value={startDate} onChange={setStartDate} /></Field>
+            <Field label="วันสิ้นสุด" required error={errors.endDate} id="f-endDate"><DatePicker value={endDate} onChange={setEndDate} /></Field>
           </div>
           <div className="grid grid-cols-3 gap-3">
             <Field label="งบ (บาท)"><Input inputMode="numeric" value={budget} onChange={(e) => setBudget(e.target.value)} /></Field>
@@ -291,7 +307,7 @@ export function ProjectDialog({ year, departments, row, onClose, onSaved }: { ye
         </div>
         <DialogFooter>
           <Button type="button" variant="ghost" onClick={() => guardClose(false, (o) => !o && onClose())} disabled={saving}>ยกเลิก</Button>
-          <Button type="submit" variant="primary" loading={saving} disabled={!name.trim()}>บันทึก</Button>
+          <Button type="submit" variant="primary" loading={saving}>บันทึก</Button>
         </DialogFooter>
         </form>
       </DialogContent>

@@ -27,6 +27,7 @@ function TaskRow({ task, canProvision, onToggled, requestedUsername, systems }: 
 }) {
   const [pending, start] = useTransition();
   const [showInput, setShowInput] = useState(false);
+  const [inputError, setInputError] = useState("");
   // อีเมลที่จะสร้างใน M365 ก็คือ username ที่ขอไว้ตอนยื่นคำขอนั่นเอง (กฎ ชื่อจริง.นามสกุล@semed.co.th)
   // แพ็กเกจ M365 (Basic/Standard) ก็คือตัวเลือกย่อยที่ผู้ขอเลือกไว้ตอนติ๊กระบบ — เติมให้ล่วงหน้าทั้งคู่
   // ไม่ต้องพิมพ์ซ้ำ แก้ทับได้ถ้าของจริงต่างไป (เช่นชื่อซ้ำต้องเติมเลข หรือ IT ตั้งแพ็กเกจจริงไม่ตรงที่ขอ)
@@ -42,9 +43,11 @@ function TaskRow({ task, canProvision, onToggled, requestedUsername, systems }: 
       setShowInput(true);
       return;
     }
+    if (done && task.writesBackTo && !value.trim()) { setInputError("กรุณากรอกค่านี้ก่อนติ๊กเสร็จ"); return; }
+    setInputError("");
     start(async () => {
       const r = await toggleProvisionTask({ taskId: task.id, done, writeBackValue: value.trim() || undefined });
-      if (r.ok) { setShowInput(false); onToggled(); } else toast.error(r.error ?? "ผิดพลาด");
+      if (r.ok) { setShowInput(false); onToggled(); } else { setInputError(r.error ?? "ผิดพลาด"); toast.error(r.error ?? "ผิดพลาด"); }
     });
   }
 
@@ -62,18 +65,22 @@ function TaskRow({ task, canProvision, onToggled, requestedUsername, systems }: 
         {task.doneAt && <span className="text-2xs text-muted-foreground">· {fmt(task.doneAt)}{task.doneByEmail ? ` · ${task.doneByEmail}` : ""}</span>}
       </label>
       {showInput && (
-        <div className="ml-6 flex items-center gap-2">
-          <input
-            value={value} onChange={(e) => setValue(e.target.value)} placeholder={fieldLabel} autoFocus
-            spellCheck={false} autoComplete="off"
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && value.trim()) toggle(true);
-              else if (e.key === "Escape") setShowInput(false);
-            }}
-            className="flex-1 rounded-lg border border-border bg-background/60 px-3 py-1.5 text-sm"
-          />
-          <Button size="sm" onClick={() => toggle(true)} loading={pending} disabled={!value.trim()}>บันทึก</Button>
-          <Button size="sm" variant="outline" onClick={() => setShowInput(false)} disabled={pending}>ยกเลิก</Button>
+        <div className="ml-6 space-y-1">
+          <div className="flex items-center gap-2">
+            <input
+              value={value} onChange={(e) => { setValue(e.target.value); if (inputError) setInputError(""); }} placeholder={fieldLabel} autoFocus
+              spellCheck={false} autoComplete="off"
+              aria-invalid={inputError ? true : undefined}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") { e.preventDefault(); toggle(true); }
+                else if (e.key === "Escape") setShowInput(false);
+              }}
+              className="flex-1 rounded-lg border border-border bg-background/60 px-3 py-1.5 text-sm"
+            />
+            <Button size="sm" onClick={() => toggle(true)} loading={pending}>บันทึก</Button>
+            <Button size="sm" variant="outline" onClick={() => setShowInput(false)} disabled={pending}>ยกเลิก</Button>
+          </div>
+          {inputError && <p role="alert" className="text-xs text-destructive">{inputError}</p>}
         </div>
       )}
     </li>

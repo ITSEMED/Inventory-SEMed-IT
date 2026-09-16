@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { PencilLine } from "lucide-react";
@@ -17,6 +17,8 @@ import { EmployeeCombobox, type Emp } from "./employee-combobox";
 import { MOVEMENT_TYPE_LABEL } from "@/lib/movement-type";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
+import { FormErrorSummary } from "@/components/ui/form-error-summary";
+import { focusFirstError } from "@/lib/focus-first-error";
 import { correctMovement } from "@/lib/actions/assets";
 import type { MovementItem } from "./movement-timeline";
 
@@ -49,6 +51,8 @@ export function CorrectMovementDialog({
   const [location, setLocation] = useState("");
   const [date, setDate] = useState("");
   const [reason, setReason] = useState("");
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const summaryRef = useRef<HTMLDivElement>(null);
   const [pending, start] = useTransition();
 
   useEffect(() => {
@@ -60,6 +64,7 @@ export function CorrectMovementDialog({
     setLocation(movement.toLocation ?? "");
     setDate(toISODate(movement.movementDate));
     setReason("");
+    setErrors({});
   }, [movement]);
 
   const initialEmp = movement?.toEmployee ? { id: null, fullName: movement.toEmployee.fullName, department: null, custom: true } : null;
@@ -82,9 +87,18 @@ export function CorrectMovementDialog({
     if (dept) setDepartmentId(String(dept.id));
   }
 
+  function validate(): Record<string, string> {
+    const next: Record<string, string> = {};
+    if (!reason.trim()) next.reason = "กรุณาระบุเหตุผลที่แก้ไข — จำเป็นสำหรับหลักฐาน ISO";
+    return next;
+  }
+
   function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!movement) return;
+    const errs = validate();
+    setErrors(errs);
+    if (Object.keys(errs).length > 0) { focusFirstError(errs, { summaryRef }); return; }
     start(async () => {
       const res = await correctMovement({
         movementId: movement.id,
@@ -126,6 +140,7 @@ export function CorrectMovementDialog({
 
         <form onSubmit={submit} className="contents">
           <div className="grid gap-4">
+            <FormErrorSummary ref={summaryRef} errors={errors} />
             <Field label="ประเภทรายการ">
               <Select value={type} onChange={(e) => setType(e.target.value as CorrectableType)}>
                 {CORRECTABLE.map((t) => <option key={t} value={t}>{MOVEMENT_TYPE_LABEL[t]}</option>)}
@@ -152,7 +167,7 @@ export function CorrectMovementDialog({
               <DatePicker value={date} onChange={setDate} />
             </Field>
 
-            <Field label="เหตุผลที่แก้" hint="บันทึกลงประวัติพร้อมชื่อคุณ — จำเป็นสำหรับหลักฐาน ISO">
+            <Field label="เหตุผลที่แก้" required error={errors.reason} id="f-reason" hint="บันทึกลงประวัติพร้อมชื่อคุณ">
               <Textarea
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
@@ -164,7 +179,7 @@ export function CorrectMovementDialog({
 
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={() => guardClose(false, onOpenChange)} disabled={pending}>ยกเลิก</Button>
-            <Button type="submit" loading={pending} disabled={!reason.trim()}>บันทึกรายการที่ถูกต้อง</Button>
+            <Button type="submit" loading={pending}>บันทึกรายการที่ถูกต้อง</Button>
           </DialogFooter>
         </form>
       </DialogContent>
