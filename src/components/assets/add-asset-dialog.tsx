@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useTransition } from "react";
+import { useState, useEffect, useRef, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Plus, Printer, Trash2 } from "lucide-react";
@@ -12,6 +12,8 @@ import {
 } from "@/lib/actions/assets";
 import { Input } from "@/components/ui/input";
 import { Field } from "@/components/ui/field";
+import { FormErrorSummary } from "@/components/ui/form-error-summary";
+import { focusFirstError } from "@/lib/focus-first-error";
 import type { ResolvedFieldConfig } from "@/lib/actions/field-defs";
 import { assetFieldFlags } from "./asset-field-flags";
 import { AssetForm, type FieldOptions, type CustomFieldDef } from "./asset-form";
@@ -22,6 +24,24 @@ import { useFormDraft } from "@/lib/use-form-draft";
 import { carryOverFields, readPrefill } from "@/lib/assets/asset-prefill";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
+
+/** ช่องบังคับที่เป็น dropdown ปิด (native <Select>) — ข้อความ error ใช้ "กรุณาเลือก..." แทน "กรุณากรอก..."
+ * ให้ตรงกับวิธีที่ผู้ใช้ต้องโต้ตอบกับช่องนั้นจริง (ตามกติกา error-clarity ของฟอร์มอื่นในระบบ) */
+const SELECT_LIKE_KEYS = new Set(["siteId", "location", "status"]);
+
+/** MissingField[] (จาก missingRequiredFields + เช็คเพิ่มของไฟล์นี้) → Record<key, message> ให้
+ * <FormErrorSummary>/<Field error> ใช้ร่วมกัน — ต้องเป็นฟังก์ชันเดียว ไม่ประกาศซ้ำที่ submit/submitBulk */
+function toErrorMap(miss: MissingField[]): Record<string, string> {
+  return Object.fromEntries(
+    miss.map((m) => {
+      const verb = SELECT_LIKE_KEYS.has(m.key) ? "กรุณาเลือก" : "กรุณากรอก";
+      // ป้ายที่ขึ้นต้นด้วยอักษรละติน (Serial No., Asset ID) เว้นวรรคให้อ่านง่าย — ป้ายไทยล้วนไม่เว้น
+      // ตามธรรมเนียมการเขียนไทยที่ไม่มีช่องว่างระหว่างคำ
+      const needsSpace = /^[A-Za-z]/.test(m.label);
+      return [m.key, `${verb}${needsSpace ? " " : ""}${m.label}`];
+    })
+  );
+}
 
 type Dept = { id: number; name: string };
 
@@ -89,6 +109,7 @@ export function AddAssetDialog({ categoryCode, departments }: { categoryCode: st
   const [fieldConfig, setFieldConfig] = useState<ResolvedFieldConfig>();
   /** ช่องที่ขาดทั้งหมด — เก็บไว้แสดงรวมกัน ไม่ใช่ toast ทีละอันแล้วหายไป */
   const [missing, setMissing] = useState<MissingField[]>([]);
+  const summaryRef = useRef<HTMLDivElement>(null);
   /** รหัสซ้ำหรือยัง — เช็กขณะพิมพ์ ไม่ต้องรอกดบันทึก */
   const [idTaken, setIdTaken] = useState(false);
 
@@ -186,7 +207,7 @@ export function AddAssetDialog({ categoryCode, departments }: { categoryCode: st
     // เดิมกันด้วย disabled={!f.assetId.trim()} ล้วนๆ ตอนนี้ปุ่มเปิดเสมอ ต้องขึ้นในกล่องสรุปแทน
     if (!f.assetId.trim()) miss.unshift({ key: "assetId", label: "รหัสอุปกรณ์ (Asset ID)" });
     setMissing(miss);
-    if (miss.length > 0) return;
+    if (miss.length > 0) { focusFirstError(toErrorMap(miss), { summaryRef }); return; }
     if (idTaken) return;
     start(async () => {
       const res = await createAsset({
@@ -267,7 +288,7 @@ export function AddAssetDialog({ categoryCode, departments }: { categoryCode: st
     if (!f.siteId) miss.push({ key: "siteId", label: "สาขา" });
     if (!f.assetId.trim()) miss.unshift({ key: "assetId", label: "รหัสอุปกรณ์ (Asset ID)" });
     setMissing(miss);
-    if (miss.length > 0) return;
+    if (miss.length > 0) { focusFirstError(toErrorMap(miss), { summaryRef }); return; }
 
     const items = [
       { assetId: f.assetId.trim(), serialNo: f.serialNo || null, remark: f.remark || null },
@@ -351,6 +372,8 @@ export function AddAssetDialog({ categoryCode, departments }: { categoryCode: st
     setBatchCreated([]);
   }
 
+  const errorMap = toErrorMap(missing);
+
   return (
     <>
       <Button variant="primary" size="sm" className="gap-1.5 text-xs" onClick={() => setOpen(true)}>
@@ -381,22 +404,17 @@ export function AddAssetDialog({ categoryCode, departments }: { categoryCode: st
             </p>
           )}
 
-          {/* ช่องที่ขาดแสดงรวมกันและค้างอยู่จนกว่าจะแก้ ไม่ใช่ toast ที่หายไปใน 4 วินาที */}
-          {missing.length > 0 && (
-            <div className="rounded-xl border border-destructive/30 bg-destructive/[0.07] px-3 py-2 text-xs text-destructive">
-              <p className="font-semibold">ยังกรอกไม่ครบ {missing.length} ช่อง</p>
-              <ul className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5">
-                {missing.map((m) => <li key={m.key}>· {m.label}</li>)}
-              </ul>
-            </div>
-          )}
+          {/* ช่องที่ขาดแสดงรวมกันและค้างอยู่จนกว่าจะแก้ ไม่ใช่ toast ที่หายไปใน 4 วินาที — ใช้
+              <FormErrorSummary> ตัวกลางเดียวกับไดอะล็อกอื่นทั้งระบบ (2569-09-16) กดรายการแล้ว jump
+              ไปช่องนั้นตรง ๆ ผ่าน id={`f-${key}`} ที่ AssetForm ผูกไว้ให้แล้ว */}
+          <FormErrorSummary ref={summaryRef} errors={errorMap} />
 
           {batchCreated.length > 0 && (
             <p className="rounded-xl border border-primary/30 bg-primary/[0.07] px-3 py-2 text-xs text-foreground">
               เพิ่มไปแล้ว {batchCreated.length} ชิ้นในรอบนี้: <span className="font-mono">{batchCreated.join(", ")}</span>
             </p>
           )}
-          <AssetForm mode="add" categoryCode={categoryCode} value={f} set={set} opts={opts} departments={departments} customFields={customFields} fieldConfig={fieldConfig} />
+          <AssetForm mode="add" categoryCode={categoryCode} value={f} set={set} opts={opts} departments={departments} customFields={customFields} fieldConfig={fieldConfig} errors={errorMap} />
 
           {/* เพิ่มพร้อมกันหลายชิ้น — ไว้เผื่อกรณีของรุ่นเดียวกันหลายชิ้น (เช่น barcode scanner 4 ตัว)
               ต่างกันแค่ SN/หมายเหตุ ช่องอื่นทั้งหมดข้างบนใช้ค่าเดียวกันทั้งชุด แถวแรกคือฟอร์มข้างบนนี่เอง */}

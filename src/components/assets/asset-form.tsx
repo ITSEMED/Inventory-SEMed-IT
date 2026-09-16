@@ -69,6 +69,7 @@ export function AssetForm({
   customFields,
   fieldConfig,
   assetDbId,
+  errors,
 }: {
   mode: "add" | "edit";
   categoryCode: string;
@@ -82,6 +83,9 @@ export function AssetForm({
   /** Asset.id (numeric PK) — เฉพาะโหมดแก้ไข ใช้เช็คว่าช่องสเปคไหนควร read-only เพราะมี BOM
    * active อยู่แล้ว (ดู docs/adr/0007-bom-owns-spec-once-tracked.md) โหมดเพิ่มไม่มี BOM มาก่อนอยู่แล้ว */
   assetDbId?: number;
+  /** คีย์ตรงกับ AssetFormState + "siteId" — ใช้คู่กับ <FormErrorSummary>/focusFirstError ของผู้เรียก
+   * (ต้องมี id={`f-${key}`} ตรงกันเสมอ ดู helper field/specField/combo/secretField ด้านล่าง) */
+  errors?: Record<string, string | undefined>;
 }) {
   const { isComputer, isMobile, showIp, showLogin, showHik } = assetFieldFlags(categoryCode);
   const isRouter = ["10", "11", "13"].includes(categoryCode);
@@ -143,8 +147,8 @@ export function AssetForm({
   const brandOptions = typeKey ? (opts.brandsByType?.[typeKey] ?? []) : opts.brands;
   const seriesOptions = typeKey ? (opts.seriesByType?.[typeKey] ?? []) : opts.series;
 
-  const field = (label: string, k: keyof AssetFormState, type = "text") => (
-    <Field label={label}>
+  const field = (label: string, k: keyof AssetFormState, type = "text", required?: boolean) => (
+    <Field id={`f-${k}`} label={label} required={required} error={errors?.[k as string]}>
       <Input type={type} value={(value[k] as string) ?? ""} onChange={(e) => set(k, e.target.value as AssetFormState[typeof k])} />
     </Field>
   );
@@ -153,32 +157,32 @@ export function AssetForm({
   const specField = (label: string, k: keyof AssetFormState) => {
     const locked = bomLockedFields.has(k as string);
     return (
-      <Field label={label} hint={locked ? 'มาจากชิ้นส่วนใน BOM — แก้ที่การ์ด "ชิ้นส่วนคอมพิวเตอร์" แทน' : undefined}>
+      <Field id={`f-${k}`} label={label} hint={locked ? 'มาจากชิ้นส่วนใน BOM — แก้ที่การ์ด "ชิ้นส่วนคอมพิวเตอร์" แทน' : undefined}>
         <Input value={(value[k] as string) ?? ""} readOnly={locked}
           className={locked ? "cursor-not-allowed bg-muted/40 text-muted-foreground" : undefined}
           onChange={(e) => !locked && set(k, e.target.value as AssetFormState[typeof k])} />
       </Field>
     );
   };
-  const combo = (label: string, k: keyof AssetFormState, options: string[], placeholder?: string) => (
-    <Field label={label}>
+  const combo = (label: string, k: keyof AssetFormState, options: string[], placeholder?: string, required?: boolean) => (
+    <Field id={`f-${k}`} label={label} required={required} error={errors?.[k as string]}>
       <Combobox value={(value[k] as string) ?? ""} onChange={(v) => set(k, v as AssetFormState[typeof k])} options={options} placeholder={placeholder} />
     </Field>
   );
   const secretField = (label: string, k: keyof AssetFormState, has?: boolean) => (
-    <Field label={label} hint={mode === "edit" && has ? "เว้นว่าง = ไม่เปลี่ยน" : undefined}>
+    <Field id={`f-${k}`} label={label} hint={mode === "edit" && has ? "เว้นว่าง = ไม่เปลี่ยน" : undefined}>
       <Input type="text" value={(value[k] as string) ?? ""} placeholder={mode === "edit" && has ? "●●●●●● (มีค่าอยู่แล้ว)" : "กรอกค่า"} onChange={(e) => set(k, e.target.value as AssetFormState[typeof k])} />
     </Field>
   );
 
-  const descriptors: { key: string; defaultLabel: string; gate: boolean; node: (label: string) => React.ReactNode }[] = [
-    { key: "deviceName", defaultLabel: "ชื่ออุปกรณ์", gate: true, node: (l) => field(l, "deviceName") },
-    { key: "itemType", defaultLabel: "ประเภท", gate: true, node: (l) => combo(l, "itemType", opts.types) },
-    { key: "brand", defaultLabel: "ยี่ห้อ", gate: true, node: (l) => combo(l, "brand", brandOptions) },
-    { key: "series", defaultLabel: "รุ่น / Series", gate: true, node: (l) => combo(l, "series", seriesOptions) },
+  const descriptors: { key: string; defaultLabel: string; gate: boolean; node: (label: string, required: boolean) => React.ReactNode }[] = [
+    { key: "deviceName", defaultLabel: "ชื่ออุปกรณ์", gate: true, node: (l, req) => field(l, "deviceName", "text", req) },
+    { key: "itemType", defaultLabel: "ประเภท", gate: true, node: (l, req) => combo(l, "itemType", opts.types, undefined, req) },
+    { key: "brand", defaultLabel: "ยี่ห้อ", gate: true, node: (l, req) => combo(l, "brand", brandOptions, undefined, req) },
+    { key: "series", defaultLabel: "รุ่น / Series", gate: true, node: (l, req) => combo(l, "series", seriesOptions, undefined, req) },
     // สแกนกล้องได้ — เลข S/N ที่พิมพ์บนกล่อง/ตัวเครื่องมักเป็นบาร์โค้ดอยู่แล้ว ไม่ต้องพิมพ์เอง
-    { key: "serialNo", defaultLabel: "Serial No.", gate: true, node: (l) => (
-      <Field label={l}>
+    { key: "serialNo", defaultLabel: "Serial No.", gate: true, node: (l, req) => (
+      <Field id="f-serialNo" label={l} required={req} error={errors?.serialNo}>
         <BarcodeCaptureField value={value.serialNo} onChange={(v) => set("serialNo", v)} />
       </Field>
     ) },
@@ -192,8 +196,8 @@ export function AssetForm({
     ) },
     // [overflow-wrap:anywhere] ในกฎเดิมของ hint — ข้อความไทยไม่มีช่องว่างระหว่างคำ จึงไม่มีจุดตัดบรรทัด
     // ตามธรรมชาติ min-content ของมันคือความยาวทั้งประโยค ล้นออกนอกคอลัมน์ในกริดแคบ ๆ ได้ (ผู้ใช้แจ้ง 2569-08-30)
-    { key: "location", defaultLabel: "สถานที่", gate: true, node: (l) => (
-      <Field label={l} hint={!value.siteId ? "เลือกสาขาก่อนถึงจะเลือกสถานที่ได้" : undefined} className="[&_p]:[overflow-wrap:anywhere]">
+    { key: "location", defaultLabel: "สถานที่", gate: true, node: (l, req) => (
+      <Field id="f-location" label={l} required={req} error={errors?.location} hint={!value.siteId ? "เลือกสาขาก่อนถึงจะเลือกสถานที่ได้" : undefined} className="[&_p]:[overflow-wrap:anywhere]">
         <Select value={value.location} onChange={(e) => set("location", e.target.value)} disabled={!value.siteId}>
           <option value="">— เลือกสถานที่ —</option>
           {isLegacyLocation && <option value={value.location}>{value.location} (ค่าเดิม — ไม่อยู่ในลิสต์ปัจจุบัน)</option>}
@@ -245,17 +249,17 @@ export function AssetForm({
         </div>
       </Field>
     ) },
-    { key: "dateAdded", defaultLabel: "วันที่เพิ่ม", gate: true, node: (l) => field(l, "dateAdded", "date") },
-    { key: "warrantyEnd", defaultLabel: "ประกันหมด", gate: true, node: (l) => field(l, "warrantyEnd", "date") },
+    { key: "dateAdded", defaultLabel: "วันที่เพิ่ม", gate: true, node: (l, req) => field(l, "dateAdded", "date", req) },
+    { key: "warrantyEnd", defaultLabel: "ประกันหมด", gate: true, node: (l, req) => field(l, "warrantyEnd", "date", req) },
     { key: "warrantyAdvice", defaultLabel: "เลข Advice / เลขรับประกัน (ร้าน)", gate: true, node: (l) => field(l, "warrantyAdvice") },
-    { key: "purchasePrice", defaultLabel: "ราคา", gate: true, node: (l) => field(l, "purchasePrice", "number") },
-    { key: "vendorName", defaultLabel: "ผู้ขาย/Vendor", gate: true, node: (l) => combo(l, "vendorName", opts.vendors) },
+    { key: "purchasePrice", defaultLabel: "ราคา", gate: true, node: (l, req) => field(l, "purchasePrice", "number", req) },
+    { key: "vendorName", defaultLabel: "ผู้ขาย/Vendor", gate: true, node: (l, req) => combo(l, "vendorName", opts.vendors, undefined, req) },
     { key: "acquisitionSource", defaultLabel: "วิธีได้มา", gate: true, node: (l) => (
       <Field label={l}>
         <Select value={value.acquisitionSource || "purchase"} onChange={(e) => set("acquisitionSource", e.target.value)}>{ACQUISITION.map((s) => <option key={s.v} value={s.v}>{s.l}</option>)}</Select>
       </Field>
     ) },
-    { key: "screenSize", defaultLabel: "ขนาดหน้าจอ (นิ้ว)", gate: showScreen, node: (l) => field(l, "screenSize") },
+    { key: "screenSize", defaultLabel: "ขนาดหน้าจอ (นิ้ว)", gate: showScreen, node: (l, req) => field(l, "screenSize", "text", req) },
     { key: "color", defaultLabel: "สี", gate: true, node: (l) => combo(l, "color", COMMON_COLORS) },
     { key: "labelAttached", defaultLabel: "ติด Label แล้ว", gate: true, node: (l) => (
       <div className="flex items-center gap-2 pt-6">
@@ -271,11 +275,11 @@ export function AssetForm({
         <Label htmlFor="pmRequired">{l}</Label>
       </div>
     ) },
-    { key: "deskPhone", defaultLabel: "เบอร์โต๊ะ", gate: categoryCode === "06", node: (l) => (
-      <Field label={l}><Input value={value.deskPhone ?? ""} onChange={(e) => set("deskPhone", e.target.value)} /></Field>
+    { key: "deskPhone", defaultLabel: "เบอร์โต๊ะ", gate: categoryCode === "06", node: (l, req) => (
+      <Field id="f-deskPhone" label={l} required={req} error={errors?.deskPhone}><Input value={value.deskPhone ?? ""} onChange={(e) => set("deskPhone", e.target.value)} /></Field>
     ) },
-    { key: "status", defaultLabel: "สถานะ", gate: true, node: (l) => (
-      <Field label={l}>
+    { key: "status", defaultLabel: "สถานะ", gate: true, node: (l, req) => (
+      <Field id="f-status" label={l} required={req} error={errors?.status}>
         <Select value={value.status} onChange={(e) => set("status", e.target.value)}>{STATUS.map((s) => <option key={s.v} value={s.v}>{s.l}</option>)}</Select>
       </Field>
     ) },
@@ -283,21 +287,21 @@ export function AssetForm({
   const cfg = fieldConfig;
   const orderedBase = descriptors
     .filter((d) => d.gate && (cfg?.[d.key]?.visible !== false))
-    .map((d, i) => { const c = cfg?.[d.key]; return { d, order: c?.sortOrder ?? i, label: (c?.label || d.defaultLabel) + (c?.required ? " *" : "") }; })
+    .map((d, i) => { const c = cfg?.[d.key]; return { d, order: c?.sortOrder ?? i, label: c?.label || d.defaultLabel, required: !!c?.required }; })
     .sort((a, b) => a.order - b.order);
 
   return (
     <>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {mode === "add" && (
-          <Field label="Asset ID" required>
+          <Field id="f-assetId" label="Asset ID" required error={errors?.assetId}>
             <Input value={value.assetId} onChange={(e) => set("assetId", e.target.value)} placeholder="เช่น 11001234" />
           </Field>
         )}
         {/* เดิม siteId ถอดจากเลข 2 ตัวหน้าของ assetId อัตโนมัติ รองรับได้แค่ 3 อาคาร (111/115/123)
             ตอนนี้มี 8 สาขาแล้ว เดาจาก assetId ไม่ได้อีกต่อไป — ต้องเลือกตรงๆ (ดู getAssetFieldOptions)
             แก้ไขได้ทั้งตอนเพิ่มและตอนแก้ไข — เดิมแก้ทีหลังไม่ได้เลย ถ้าเลือกผิดหรือย้ายสาขาต้องแก้ตรงๆ ในฐานข้อมูล */}
-        <Field label="สาขา" required={mode === "add"}>
+        <Field id="f-siteId" label="สาขา" required={mode === "add"} error={errors?.siteId}>
           <Select value={value.siteId} onChange={(e) => set("siteId", e.target.value)}>
             <option value="">— เลือกสาขา —</option>
             {(opts.sites ?? []).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
@@ -311,7 +315,7 @@ export function AssetForm({
             </Select>
           </Field>
         )}
-        {orderedBase.map(({ d, label }) => <React.Fragment key={d.key}>{d.node(label)}</React.Fragment>)}
+        {orderedBase.map(({ d, label, required }) => <React.Fragment key={d.key}>{d.node(label, required)}</React.Fragment>)}
       </div>
 
       {isComputer && (
