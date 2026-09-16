@@ -21,7 +21,7 @@ type ActionResult = { ok: boolean; error?: string };
 const IDEA_INCLUDE = {
   reporter: { select: { id: true, fullName: true } },
   department: { select: { id: true, name: true } },
-  supporters: { select: { id: true, employeeId: true, createdAt: true, employee: { select: { fullName: true } } } },
+  supporters: { select: { id: true, employeeId: true, createdAt: true, employee: { select: { fullName: true, department: { select: { name: true } } } } } },
   project: { select: { id: true, name: true } },
 } satisfies Prisma.ImprovementIdeaInclude;
 

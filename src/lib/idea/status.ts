@@ -13,7 +13,10 @@ export const IDEA_SYSTEM_TAG_LABEL: Record<IdeaSystemTag, string> = { his: "HIS"
 export const IDEA_STATUS_META: Record<IdeaStatus, { label: string; badge: "default" | "active" | "spare" | "repair" | "cancelled" | "destructive" }> = {
   new: { label: "ใหม่", badge: "spare" },
   reviewing: { label: "กำลังพิจารณา", badge: "active" },
-  parked: { label: "พักไว้", badge: "cancelled" },
+  // "cancelled" (เทาเส้นประ) สื่อว่าจบแล้ว — parked ไม่ใช่สถานะจบ (ดูหมายเหตุด้านบน) จึงใช้ "repair"
+  // (อำพัน) แทน ตรงกับ STAT_TILE_ACCENTS.amber ที่การ์ดสรุป "พักไว้" ใช้อยู่แล้วที่ page.tsx — โทนเดียวกับ
+  // waiting_info ของ /design (DESIGN_STATUS_META) ที่เป็น "หยุดชั่วคราว ไม่ใช่จบ" เหมือนกัน
+  parked: { label: "พักไว้", badge: "repair" },
   rejected: { label: "ไม่ผ่าน", badge: "destructive" },
   promoted: { label: "ยกเป็นโครงการแล้ว", badge: "default" },
 };

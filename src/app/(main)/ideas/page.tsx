@@ -42,6 +42,7 @@ export default async function IdeaBoardPage() {
     supporterCount: i.supporters.length,
     createdAt: i.createdAt,
     projectId: i.project?.id ?? null,
+    projectName: i.project?.name ?? null,
   }));
 
   return (

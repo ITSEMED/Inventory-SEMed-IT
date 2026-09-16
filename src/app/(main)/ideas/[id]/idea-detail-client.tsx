@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { toast } from "sonner";
 import type { IdeaStatus, IdeaSystemTag } from "@prisma/client";
 import { Lightbulb, Rocket, PauseCircle, Ban, Search, Trash2, Eye, EyeOff, ArrowRight, Users } from "lucide-react";
 import { SectionCard } from "@/components/ui/section-card";
@@ -43,21 +44,19 @@ export type IdeaDetailDto = {
   createdAt: Date;
   projectId: number | null;
   projectName: string | null;
-  supporters: { id: number; employeeName: string; createdAt: Date }[];
+  supporters: { id: number; employeeName: string; department: string | null; createdAt: Date }[];
 };
 
 export function IdeaDetailClient({ idea }: { idea: IdeaDetailDto }) {
   const router = useRouter();
   const [pending, start] = useTransition();
-  const [error, setError] = useState("");
   const { prompt, dialog: promptDialog } = usePrompt();
   const { confirm, dialog: confirmDialog } = useConfirm();
 
   function run(fn: () => Promise<{ ok: boolean; error?: string }>, onOk?: () => void) {
-    setError("");
     start(async () => {
       const res = await fn();
-      if (!res.ok) { setError(res.error ?? "เกิดข้อผิดพลาด"); return; }
+      if (!res.ok) { toast.error(res.error ?? "เกิดข้อผิดพลาด"); return; }
       onOk?.();
       router.refresh();
     });
@@ -87,10 +86,9 @@ export function IdeaDetailClient({ idea }: { idea: IdeaDetailDto }) {
       confirmLabel: "ยืนยันยกเป็นโครงการ",
     });
     if (!ok) return;
-    setError("");
     start(async () => {
       const res = await promoteIdeaToProject(idea.id);
-      if (!res.ok) { setError(res.error ?? "เกิดข้อผิดพลาด"); return; }
+      if (!res.ok) { toast.error(res.error ?? "เกิดข้อผิดพลาด"); return; }
       router.refresh();
     });
   }
@@ -102,10 +100,9 @@ export function IdeaDetailClient({ idea }: { idea: IdeaDetailDto }) {
       confirmLabel: "ลบ", tone: "destructive",
     });
     if (!ok) return;
-    setError("");
     start(async () => {
       const res = await deleteIdea(idea.id);
-      if (!res.ok) { setError(res.error ?? "เกิดข้อผิดพลาด"); return; }
+      if (!res.ok) { toast.error(res.error ?? "เกิดข้อผิดพลาด"); return; }
       router.push("/ideas");
     });
   }
@@ -123,8 +120,6 @@ export function IdeaDetailClient({ idea }: { idea: IdeaDetailDto }) {
             <span className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground"><EyeOff className="h-3.5 w-3.5" aria-hidden="true" /> ซ่อนจากหน้าคลัง</span>
           )}
         </div>
-
-        {error && <p className="text-sm text-destructive">{error}</p>}
 
         {idea.status === "parked" && (
           <p className="rounded-xl border border-border bg-muted/20 px-4 py-3 text-sm text-muted-foreground">
@@ -152,19 +147,19 @@ export function IdeaDetailClient({ idea }: { idea: IdeaDetailDto }) {
             (ปฏิเสธ/ลบ) ด้วยเส้นคั่นด้านล่าง — เดิมวางปนกันแถวเดียวหมด เสี่ยงกดพลาด */}
         <div className="flex flex-wrap gap-2 pt-1">
           {idea.status === "new" && (
-            <Button size="sm" disabled={pending} onClick={() => run(() => setIdeaStatus(idea.id, "reviewing"))}><Search className="h-3.5 w-3.5" />เริ่มพิจารณา</Button>
+            <Button size="sm" loading={pending} onClick={() => run(() => setIdeaStatus(idea.id, "reviewing"))}><Search className="h-3.5 w-3.5" />เริ่มพิจารณา</Button>
           )}
           {idea.status === "parked" && (
-            <Button size="sm" disabled={pending} onClick={() => run(() => setIdeaStatus(idea.id, "reviewing"))}><Search className="h-3.5 w-3.5" />กลับมาพิจารณา</Button>
+            <Button size="sm" loading={pending} onClick={() => run(() => setIdeaStatus(idea.id, "reviewing"))}><Search className="h-3.5 w-3.5" />กลับมาพิจารณา</Button>
           )}
           {!terminal && (
-            <Button size="sm" disabled={pending} onClick={onPromote}><Rocket className="h-3.5 w-3.5" />ยกเป็นโครงการ</Button>
+            <Button size="sm" loading={pending} onClick={onPromote}><Rocket className="h-3.5 w-3.5" />ยกเป็นโครงการ</Button>
           )}
           {(idea.status === "new" || idea.status === "reviewing") && (
-            <Button size="sm" variant="outline" disabled={pending} onClick={() => run(() => setIdeaStatus(idea.id, "parked"))}><PauseCircle className="h-3.5 w-3.5" />พักไว้</Button>
+            <Button size="sm" variant="outline" loading={pending} onClick={() => run(() => setIdeaStatus(idea.id, "parked"))}><PauseCircle className="h-3.5 w-3.5" />พักไว้</Button>
           )}
           {!terminal && (
-            <Button size="sm" variant="outline" disabled={pending} onClick={() => run(() => toggleIdeaPublished(idea.id, !idea.published))}>
+            <Button size="sm" variant="outline" loading={pending} onClick={() => run(() => toggleIdeaPublished(idea.id, !idea.published))}>
               {idea.published ? <><EyeOff className="h-3.5 w-3.5" />ซ่อนจากหน้าคลัง</> : <><Eye className="h-3.5 w-3.5" />เผยแพร่บนหน้าคลัง</>}
             </Button>
           )}
@@ -172,9 +167,9 @@ export function IdeaDetailClient({ idea }: { idea: IdeaDetailDto }) {
 
         <div className="flex flex-wrap gap-2 border-t border-border pt-3">
           {!terminal && (
-            <Button size="sm" variant="ghost" className="text-destructive" disabled={pending} onClick={onReject}><Ban className="h-3.5 w-3.5" />ปฏิเสธ</Button>
+            <Button size="sm" variant="ghost" className="text-destructive" loading={pending} onClick={onReject}><Ban className="h-3.5 w-3.5" />ปฏิเสธ</Button>
           )}
-          <Button size="sm" variant="ghost" className="text-destructive" disabled={pending} onClick={onDelete}><Trash2 className="h-3.5 w-3.5" />ลบ (ซ้ำ/ทดสอบ)</Button>
+          <Button size="sm" variant="ghost" className="text-destructive" loading={pending} onClick={onDelete}><Trash2 className="h-3.5 w-3.5" />ลบ (ซ้ำ/ทดสอบ)</Button>
         </div>
       </SectionCard>
 
@@ -212,7 +207,10 @@ export function IdeaDetailClient({ idea }: { idea: IdeaDetailDto }) {
                 {idea.supporters.map((s) => (
                   <li key={s.id} className="flex items-center gap-3 rounded-lg border border-border/70 bg-background/40 p-2.5">
                     <Avatar name={s.employeeName} size={32} className="text-xs" />
-                    <span className="min-w-0 flex-1 truncate text-sm">{s.employeeName}</span>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm">{s.employeeName}</p>
+                      {s.department && <p className="truncate text-xs text-muted-foreground">{s.department}</p>}
+                    </div>
                     <span className="shrink-0 text-xs text-muted-foreground">{formatDateTime(s.createdAt)}</span>
                   </li>
                 ))}
@@ -228,7 +226,7 @@ export function IdeaDetailClient({ idea }: { idea: IdeaDetailDto }) {
               {idea.department && <div><dt className="text-xs text-muted-foreground">แผนก</dt><dd>{idea.department}</dd></div>}
               <div><dt className="text-xs text-muted-foreground">เกี่ยวกับระบบ</dt><dd>{IDEA_SYSTEM_TAG_LABEL[idea.systemTag]}</dd></div>
               <div><dt className="text-xs text-muted-foreground">เสนอเมื่อ</dt><dd>{formatDate(idea.createdAt)}</dd></div>
-              {idea.trackToken && <div><dt className="text-xs text-muted-foreground">รหัสติดตาม</dt><dd className="font-mono">{idea.trackToken}</dd></div>}
+              {idea.trackToken && <div><dt className="text-xs text-muted-foreground">รหัสติดตาม</dt><dd className="font-mono" translate="no">{idea.trackToken}</dd></div>}
             </dl>
           </SectionCard>
         </div>

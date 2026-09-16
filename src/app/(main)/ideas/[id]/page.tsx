@@ -39,7 +39,7 @@ export default async function IdeaDetailPage({ params }: { params: Promise<{ id:
           createdAt: idea.createdAt,
           projectId: idea.project?.id ?? null,
           projectName: idea.project?.name ?? null,
-          supporters: idea.supporters.map((s) => ({ id: s.id, employeeName: s.employee.fullName, createdAt: s.createdAt })),
+          supporters: idea.supporters.map((s) => ({ id: s.id, employeeName: s.employee.fullName, department: s.employee.department?.name ?? null, createdAt: s.createdAt })),
         }}
       />
     </PageShell>
