@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { DatePicker } from "@/components/ui/date-picker";
-import { Label } from "@/components/ui/label";
+import { Field } from "@/components/ui/field";
 import { Select } from "@/components/ui/select";
 import { Combobox } from "@/components/ui/combobox";
 import { cn } from "@/lib/utils";
@@ -99,6 +99,7 @@ export function SoftwareFormDialog({
   const [dragOver, setDragOver] = useState(false);
   const [publishers, setPublishers] = useState<string[]>([]);
   const [vendorNames, setVendorNames] = useState<string[]>([]);
+  const [nameError, setNameError] = useState("");
   useEffect(() => {
     listSoftwarePublishers().then(setPublishers).catch(() => {});
     listVendors().then((vs) => setVendorNames(vs.map((v) => v.name))).catch(() => {});
@@ -121,7 +122,8 @@ export function SoftwareFormDialog({
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!f.softwareName?.trim()) { toast.error("กรุณาระบุชื่อซอฟต์แวร์"); return; }
+    if (!f.softwareName?.trim()) { setNameError("กรุณาระบุชื่อซอฟต์แวร์"); return; }
+    setNameError("");
     const num = (v: unknown) => (v != null && `${v}` !== "" ? Number(v) : null);
     const payload: SoftwareInput = {
       softwareName: f.softwareName.trim(),
@@ -253,16 +255,14 @@ export function SoftwareFormDialog({
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="col-span-2 grid gap-1.5">
-              <Label>ชื่อซอฟต์แวร์ *</Label>
-              <Input value={f.softwareName ?? ""} onChange={(e) => set("softwareName", e.target.value)} placeholder="เช่น Adobe Acrobat Pro" />
-            </div>
-            <div className="grid gap-1.5"><Label>ผู้ผลิต (Publisher)</Label><Combobox value={f.publisher ?? ""} onChange={(v) => set("publisher", v)} options={publishers} placeholder="เลือก/พิมพ์ผู้ผลิต" /></div>
-            <div className="grid gap-1.5"><Label>เวอร์ชัน</Label><Input value={f.version ?? ""} onChange={(e) => set("version", e.target.value)} /></div>
-            <div className="grid gap-1.5">
-              <Label>ประเภทลิขสิทธิ์</Label>
-              {/* เดิมเป็น <Input list> + <datalist> ซึ่ง Chrome กรองรายการตามค่าที่ค้างอยู่ในช่อง
-                  พอมีค่าเดิมอยู่แล้วกดเปิดจะเหลือตัวเลือกเดียว และ id ของ datalist ซ้ำกันทุกแถวในตาราง */}
+            <Field label="ชื่อซอฟต์แวร์" required error={nameError} className="col-span-2">
+              <Input value={f.softwareName ?? ""} onChange={(e) => { set("softwareName", e.target.value); if (nameError) setNameError(""); }} placeholder="เช่น Adobe Acrobat Pro" />
+            </Field>
+            <Field label="ผู้ผลิต (Publisher)"><Combobox value={f.publisher ?? ""} onChange={(v) => set("publisher", v)} options={publishers} placeholder="เลือก/พิมพ์ผู้ผลิต" /></Field>
+            <Field label="เวอร์ชัน"><Input value={f.version ?? ""} onChange={(e) => set("version", e.target.value)} /></Field>
+            {/* เดิมเป็น <Input list> + <datalist> ซึ่ง Chrome กรองรายการตามค่าที่ค้างอยู่ในช่อง
+                พอมีค่าเดิมอยู่แล้วกดเปิดจะเหลือตัวเลือกเดียว และ id ของ datalist ซ้ำกันทุกแถวในตาราง */}
+            <Field label="ประเภทลิขสิทธิ์">
               <Combobox
                 value={f.licenseType ?? ""}
                 onChange={(v) => set("licenseType", v)}
@@ -270,77 +270,88 @@ export function SoftwareFormDialog({
                 placeholder="เลือกหรือพิมพ์ใหม่…"
                 aria-label="ประเภทลิขสิทธิ์"
               />
-            </div>
-            <div className="grid gap-1.5"><Label>จำนวน Seat</Label><Input type="number" value={f.totalSeats ?? ""} onChange={(e) => set("totalSeats", e.target.value)} /></div>
+            </Field>
+            <Field label="จำนวน Seat"><Input type="number" value={f.totalSeats ?? ""} onChange={(e) => set("totalSeats", e.target.value)} /></Field>
 
-            <div className="col-span-2 grid gap-1.5">
-              <Label>แหล่งนับ seat ที่ใช้</Label>
+            <Field
+              label="แหล่งนับ seat ที่ใช้"
+              hint='EDR = นับเครื่องคอมพ์ที่ติ๊ก "ติดตั้ง EDR" · M365 = นับพนักงานที่ตั้งค่า Microsoft 365 ในหน้าพนักงาน'
+              className="col-span-2"
+            >
               <Select value={f.seatSource ?? ""} onChange={(e) => set("seatSource", e.target.value)}>
                 {SEAT_SOURCES.map((s) => <option key={s.v} value={s.v}>{s.l}</option>)}
               </Select>
-              <p className="text-2xs text-muted-foreground">EDR = นับเครื่องคอมพ์ที่ติ๊ก &quot;ติดตั้ง EDR&quot; · M365 = นับพนักงานที่ตั้งค่า Microsoft 365 ในหน้าพนักงาน</p>
-            </div>
+            </Field>
 
             {parentOptions.length > 0 && (
-              <div className="col-span-2 grid gap-1.5">
-                <Label>เป็นแผนย่อยของ</Label>
+              <Field
+                label="เป็นแผนย่อยของ"
+                hint="สำหรับซับสคริปชันที่ซื้อหลายแผน เช่น Microsoft 365 Basic + Standard — เลือกแล้วหน้ารายการจะจัดกลุ่มให้อยู่ใต้แผนแม่"
+                className="col-span-2"
+              >
                 <Select value={f.parentLicenseId ?? ""} onChange={(e) => set("parentLicenseId", e.target.value ? Number(e.target.value) : null)}>
                   <option value="">— ไม่ใช่แผนย่อยของใคร —</option>
                   {parentOptions.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
                 </Select>
-                <p className="text-2xs text-muted-foreground">สำหรับซับสคริปชันที่ซื้อหลายแผน เช่น Microsoft 365 Basic + Standard — เลือกแล้วหน้ารายการจะจัดกลุ่มให้อยู่ใต้แผนแม่</p>
-              </div>
+              </Field>
             )}
 
             {/* ช่วงสัญญา — คนละเรื่องกับ "ประเภทลิขสิทธิ์" ข้างบน
                 ประเภทลิขสิทธิ์ = ได้สิทธิ์มายังไง (OEM / Volume / Subscription)
                 ช่วงสัญญา      = จ่ายเป็นรอบยังไง (ถาวร / รายปี / รายเดือน) → ใช้คิดค่าใช้จ่ายต่อปีได้ */}
-            <div className="col-span-2 grid gap-1.5">
-              <Label>ช่วงสัญญา</Label>
+            <Field
+              label="ช่วงสัญญา"
+              hint={
+                oneTimeCost != null
+                  ? <>จ่ายครั้งเดียว <b className="text-foreground">{oneTimeCost.toLocaleString("th-TH")} ฿</b> — ไม่นับเป็นค่าใช้จ่ายประจำปี</>
+                  : yearlyCost != null
+                  ? <>ค่าใช้จ่ายประมาณ <b className="text-foreground">{yearlyCost.toLocaleString("th-TH")} ฿/ปี</b>{f.billingCycle === "monthly" && " (คิดจากรายเดือน × 12)"}</>
+                  : undefined
+              }
+              className="col-span-2"
+            >
               <Select value={f.billingCycle ?? ""} onChange={(e) => set("billingCycle", e.target.value)}>
                 <option value="">— ยังไม่ระบุ —</option>
                 <option value="perpetual">ถาวร (จ่ายครั้งเดียว)</option>
                 <option value="annual">รายปี</option>
                 <option value="monthly">เช่ารายเดือน</option>
               </Select>
-              {(yearlyCost != null || oneTimeCost != null) && (
-                <p className="text-2xs text-muted-foreground">
-                  {oneTimeCost != null
-                    ? <>จ่ายครั้งเดียว <b className="text-foreground">{oneTimeCost.toLocaleString("th-TH")} ฿</b> — ไม่นับเป็นค่าใช้จ่ายประจำปี</>
-                    : <>ค่าใช้จ่ายประมาณ <b className="text-foreground">{yearlyCost!.toLocaleString("th-TH")} ฿/ปี</b>{f.billingCycle === "monthly" && " (คิดจากรายเดือน × 12)"}</>}
-                </p>
-              )}
-            </div>
+            </Field>
 
-            <div className="col-span-2 grid gap-1.5">
-              <Label>License Key{editing && f.hasLicenseKey ? <span className="ml-1 text-2xs font-normal text-muted-foreground">· เว้นว่าง = ไม่เปลี่ยน</span> : ""}</Label>
+            <Field
+              label="License Key"
+              hint={editing && f.hasLicenseKey ? "เว้นว่าง = ไม่เปลี่ยน" : undefined}
+              className="col-span-2"
+            >
               <Input
                 value={licenseKeyInput}
                 onChange={(e) => setLicenseKeyInput(e.target.value)}
                 placeholder={editing && f.hasLicenseKey ? "●●●●●● (มีค่าอยู่แล้ว)" : "กรอกคีย์"}
               />
-            </div>
+            </Field>
 
-            <div className="grid gap-1.5"><Label>ผู้ขาย (Vendor)</Label><Combobox value={f.vendorName ?? ""} onChange={(v) => set("vendorName", v)} options={vendorNames} placeholder="เลือก/พิมพ์ผู้ขาย" /></div>
-            <div className="grid gap-1.5"><Label>เบอร์ติดต่อ Vendor</Label><Input value={f.vendorContact ?? ""} onChange={(e) => set("vendorContact", e.target.value)} /></div>
+            <Field label="ผู้ขาย (Vendor)"><Combobox value={f.vendorName ?? ""} onChange={(v) => set("vendorName", v)} options={vendorNames} placeholder="เลือก/พิมพ์ผู้ขาย" /></Field>
+            <Field label="เบอร์ติดต่อ Vendor"><Input value={f.vendorContact ?? ""} onChange={(e) => set("vendorContact", e.target.value)} /></Field>
 
-            <div className="grid gap-1.5"><Label>วันที่ซื้อครั้งแรก</Label><DatePicker value={f.purchaseDate} onChange={(v) => set("purchaseDate", v)} /></div>
-            <div className="grid gap-1.5"><Label>วันหมดอายุ</Label><DatePicker value={f.expiryDate} onChange={(v) => set("expiryDate", v)} /></div>
-            <div className="grid gap-1.5">
-              <Label>ราคา/seat (บาท)</Label>
+            <Field label="วันที่ซื้อครั้งแรก"><DatePicker value={f.purchaseDate} onChange={(v) => set("purchaseDate", v)} /></Field>
+            <Field label="วันหมดอายุ"><DatePicker value={f.expiryDate} onChange={(v) => set("expiryDate", v)} /></Field>
+            <Field
+              label="ราคา/seat (บาท)"
+              hint={
+                f.pricePerSeat && f.totalSeats
+                  ? `ยอดรวม ≈ ฿${(Number(f.pricePerSeat) * Number(f.totalSeats)).toLocaleString("th-TH", { maximumFractionDigits: 0 })} (${f.totalSeats} seat)`
+                  : "ยอดรวมจะคำนวณให้อัตโนมัติ = ราคา/seat × จำนวน seat"
+              }
+            >
               <Input type="number" value={f.pricePerSeat ?? ""} onChange={(e) => set("pricePerSeat", e.target.value)} placeholder="เช่น 1050" />
-              {f.pricePerSeat && f.totalSeats
-                ? <p className="text-2xs text-muted-foreground">ยอดรวม ≈ ฿{(Number(f.pricePerSeat) * Number(f.totalSeats)).toLocaleString("th-TH", { maximumFractionDigits: 0 })} ({f.totalSeats} seat)</p>
-                : <p className="text-2xs text-muted-foreground">ยอดรวมจะคำนวณให้อัตโนมัติ = ราคา/seat × จำนวน seat</p>}
-            </div>
-            <div className="grid gap-1.5">
-              <Label>แผนก</Label>
+            </Field>
+            <Field label="แผนก">
               <Select value={f.departmentId ?? ""} onChange={(e) => set("departmentId", e.target.value || null)}>
                 <option value="">-</option>
                 {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
               </Select>
-            </div>
-            <div className="col-span-2 grid gap-1.5"><Label>หมายเหตุ</Label><Textarea value={f.notes ?? ""} onChange={(e) => set("notes", e.target.value)} /></div>
+            </Field>
+            <Field label="หมายเหตุ" className="col-span-2"><Textarea value={f.notes ?? ""} onChange={(e) => set("notes", e.target.value)} /></Field>
           </div>
 
           <DialogFooter>

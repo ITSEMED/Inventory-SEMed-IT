@@ -7,7 +7,7 @@ import { Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Field } from "@/components/ui/field";
 import { Select } from "@/components/ui/select";
 import { Combobox } from "@/components/ui/combobox";
 import { Textarea } from "@/components/ui/textarea";
@@ -213,39 +213,35 @@ export function RepairEditDialog({ init }: { init: RepairEditInit }) {
           <DialogHeader><DialogTitle>แก้ไขใบซ่อม</DialogTitle></DialogHeader>
           <form onSubmit={submit} className="contents">
           <div className="grid gap-3">
-            <div className="grid gap-1.5">
-              <Label>ประเภทงาน</Label>
+            <Field
+              label="ประเภทงาน"
+              hint={type !== init.type ? <span className="text-warm">เปลี่ยนประเภทแล้วข้อมูลร้าน/เคลมที่เคยบันทึกไว้จะยังอยู่ครบ — ระบบไม่ลบให้อัตโนมัติ</span> : undefined}
+            >
               <Select value={type} onChange={(e) => setType(e.target.value as RepairType)}>
                 {REPAIR_TYPES.map((t) => <option key={t} value={t}>{REPAIR_TYPE_LABEL[t]}</option>)}
               </Select>
-              {/* เตือนเฉพาะตอนกำลังจะเปลี่ยนจริง — ไม่ให้ขึ้นค้างเวลาเปิด dialog มาแก้เรื่องอื่น */}
-              {type !== init.type && (
-                <p className="text-2xs text-warm">
-                  เปลี่ยนประเภทแล้วข้อมูลร้าน/เคลมที่เคยบันทึกไว้จะยังอยู่ครบ — ระบบไม่ลบให้อัตโนมัติ
-                </p>
-              )}
-            </div>
+            </Field>
             {canLinkComponent && (
-              <div className="grid gap-1.5">
-                <div className="flex items-center justify-between gap-2">
-                  <Label>ผูกกับชิ้นส่วน (ถ้าปัญหามาจากชิ้นเดียว)</Label>
-                  {/* ของที่เปลี่ยนแทนไม่เคยมีประวัติในระบบมาก่อนเลย (เช่น SSD เสียแล้วเปลี่ยนใหม่แต่ตัวเดิม
-                      ไม่เคยถูกบันทึกเป็นชิ้นส่วน) — เพิ่ม+ผูกได้จากตรงนี้เลย ไม่ต้องออกไปหน้า BOM ก่อน */}
-                  <button type="button" onClick={() => setAddOpen(true)} className="text-2xs font-medium text-primary hover:underline">
-                    + เพิ่มชิ้นส่วนใหม่
-                  </button>
-                </div>
+              <Field
+                label={
+                  <div className="flex items-center justify-between gap-2">
+                    <span>ผูกกับชิ้นส่วน (ถ้าปัญหามาจากชิ้นเดียว)</span>
+                    {/* ของที่เปลี่ยนแทนไม่เคยมีประวัติในระบบมาก่อนเลย (เช่น SSD เสียแล้วเปลี่ยนใหม่แต่ตัวเดิม
+                        ไม่เคยถูกบันทึกเป็นชิ้นส่วน) — เพิ่ม+ผูกได้จากตรงนี้เลย ไม่ต้องออกไปหน้า BOM ก่อน */}
+                    <button type="button" onClick={() => setAddOpen(true)} className="text-2xs font-medium text-primary hover:underline">
+                      + เพิ่มชิ้นส่วนใหม่
+                    </button>
+                  </div>
+                }
+                hint={'ผูกแล้วต้อง "รับคืน" ที่การ์ดชิ้นส่วนในหน้าอุปกรณ์แทนปุ่ม "รับคืน" ของใบซ่อมนี้ — จะได้บันทึก S/N เก่า→ใหม่ให้อัตโนมัติ'}
+              >
                 <Select value={componentId} onChange={(e) => setComponentId(e.target.value)}>
                   <option value="">— ไม่ผูก (ใบซ่อมทั้งเครื่อง) —</option>
                   {components.map((c) => (
                     <option key={c.id} value={c.id}>{c.label}{c.serialNo ? ` — S/N ${c.serialNo}` : ""}</option>
                   ))}
                 </Select>
-                <p className="text-2xs text-muted-foreground">
-                  ผูกแล้วต้อง &quot;รับคืน&quot; ที่การ์ดชิ้นส่วนในหน้าอุปกรณ์แทนปุ่ม &quot;รับคืน&quot; ของใบซ่อมนี้ —
-                  จะได้บันทึก S/N เก่า→ใหม่ให้อัตโนมัติ
-                </p>
-              </div>
+              </Field>
             )}
             {/* เครื่องคอมพิวเตอร์ที่มี BOM แต่ใบนี้ปิดไปแล้ว — ผูก/เพิ่มชิ้นส่วนย้อนหลังไม่ได้อีก (ดู
                 linkTicketToComponent) บอกเหตุผลไว้ตรงนี้แทนการซ่อนเงียบ ๆ เพราะเจอจริงว่าคนใช้งานหาช่องนี้
@@ -257,44 +253,35 @@ export function RepairEditDialog({ init }: { init: RepairEditInit }) {
             )}
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {type !== "internal" && (
-                <div className="grid gap-1.5">
-                  <Label>ร้าน / ศูนย์บริการ</Label>
+                <Field label="ร้าน / ศูนย์บริการ">
                   <Combobox value={vendorName} onChange={setVendorName} options={vendorNames} placeholder="เลือก/พิมพ์ร้าน" />
-                </div>
+                </Field>
               )}
               {type === "internal" && (
-                <div className="grid gap-1.5">
-                  <Label>ผู้ซ่อม (IT)</Label>
+                <Field label="ผู้ซ่อม (IT)">
                   <EmployeeCombobox value={technicianEmp} onChange={setTechnicianEmp} search={searchItTechnicians} allowCustom={false} placeholder="เลือกเจ้าหน้าที่ IT..." />
-                </div>
+                </Field>
               )}
-              <div className="grid gap-1.5">
-                <Label>ค่าประมาณการ (บาท)</Label>
+              <Field label="ค่าประมาณการ (บาท)" hint={!isReturned ? "อ้างอิงคร่าวๆ ก่อนปิดงาน — ค่าใช้จ่ายจริงตั้งได้ตอนรับคืน" : undefined}>
                 <Input type="number" value={estimatedCost} onChange={(e) => setEstimatedCost(e.target.value)} />
-                {!isReturned && <p className="text-2xs text-muted-foreground">อ้างอิงคร่าวๆ ก่อนปิดงาน — ค่าใช้จ่ายจริงตั้งได้ตอนรับคืน</p>}
-              </div>
+              </Field>
               {isReturned && (
-                <div className="grid gap-1.5">
-                  <Label>ค่าใช้จ่ายจริง (บาท)</Label>
+                <Field label="ค่าใช้จ่ายจริง (บาท)" hint="แก้ย้อนหลังได้เฉพาะตอนใบปิดแล้ว (เช่น ได้ใบเสร็จจริงมาทีหลัง)">
                   <Input type="number" value={cost} onChange={(e) => setCost(e.target.value)} />
-                  <p className="text-2xs text-muted-foreground">แก้ย้อนหลังได้เฉพาะตอนใบปิดแล้ว (เช่น ได้ใบเสร็จจริงมาทีหลัง)</p>
-                </div>
+                </Field>
               )}
               {type !== "internal" && (
-                <div className="grid gap-1.5">
-                  <Label>คาดว่าจะได้คืน</Label>
+                <Field label="คาดว่าจะได้คืน">
                   <DatePicker value={expectedReturn} onChange={setExpectedReturn} />
-                </div>
+                </Field>
               )}
-              <div className="grid gap-1.5">
-                <Label>เลขเคลม / RMA</Label>
+              <Field label="เลขเคลม / RMA">
                 <Input value={claimRef} onChange={(e) => setClaimRef(e.target.value)} />
-              </div>
+              </Field>
               {/* ฟิลด์เคลม: โชว์เสมอสำหรับใบเคลม หรือเมื่อเคยกรอกไว้แล้ว — isClaim มาจาก state ตัวเลือก
                   ประเภทด้านบนแล้ว (ไม่ใช่ init.isClaim เดิม) พอสลับเป็น "เคลม" ช่องพวกนี้โผล่ทันทีไม่ต้องรีเฟรช */}
               {(isClaim || init.claimOutcome) && (
-                <div className="grid gap-1.5">
-                  <Label>ผลเคลม (สถานะอนุมัติกับร้าน)</Label>
+                <Field label="ผลเคลม (สถานะอนุมัติกับร้าน)" hint='แค่สถานะคุยกับร้าน — ผลลัพธ์จริงกับอุปกรณ์ดูที่ "ผลการซ่อม" แทน'>
                   <Select value={claimOutcome} onChange={(e) => setClaimOutcome(e.target.value as ClaimOutcome | "")}>
                     {CLAIM_OUTCOMES.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
                     {/* ใบเก่าที่เคยมีค่า replaced/repaired ค้างอยู่ (ก่อนเลิกใช้ค่านี้ตาม ADR 0006) —
@@ -303,33 +290,27 @@ export function RepairEditDialog({ init }: { init: RepairEditInit }) {
                       <option value={init.claimOutcome}>{CLAIM_OUTCOME_LABEL[init.claimOutcome]} (ค่าเก่า)</option>
                     )}
                   </Select>
-                  <p className="text-2xs text-muted-foreground">
-                    แค่สถานะคุยกับร้าน — ผลลัพธ์จริงกับอุปกรณ์ดูที่ &quot;ผลการซ่อม&quot; แทน
-                  </p>
-                </div>
+                </Field>
               )}
               {/* แยกเงื่อนไขจาก "ผลเคลม" ข้างบน (2569-09-15) — S/N ตัวที่ได้มาเป็นฟิลด์ของ**ผลลัพธ์**
                   ไม่ใช่ของใบเคลม: ใบ repair/internal ที่ผลออกมาเป็น "ได้ของทดแทน" ก็มี S/N ใหม่เหมือนกัน
                   แต่เดิมผูกไว้กับ isClaim ทำให้กรอกย้อนหลังไม่ได้เลย (เจอจากการสำรวจบั๊กคลาสนี้) */}
               {(isClaim || init.claimOutcome || init.replacementSerial || init.outcome === "replaced") && (
-                <div className="grid gap-1.5">
-                  <Label>S/N ตัวที่ได้มา</Label>
+                <Field label="S/N ตัวที่ได้มา">
                   <Input value={replacementSerial} onChange={(e) => setReplacementSerial(e.target.value)}
                     spellCheck={false} autoCapitalize="off" placeholder="กรณีเปลี่ยนตัวใหม่" />
-                </div>
+                </Field>
               )}
             </div>
-            <div className="grid gap-1.5">
-              <Label>อาการที่แจ้ง</Label>
+            <Field label="อาการที่แจ้ง">
               <Textarea value={symptom} onChange={(e) => setSymptom(e.target.value)} rows={2} />
-            </div>
+            </Field>
             {/* "ผลการซ่อม" (RepairOutcome) ไม่มีให้แก้ตรงนี้แล้วโดยตั้งใจ — ตั้งค่าได้จุดเดียวคือตอน "รับคืน"
                 จริง (closeRepair/returnComponentFromRepair) ซึ่งเป็นจุดที่ค่านี้ไปกระทบ BOM/สถานะเครื่องจริง
                 เดิมเปิดให้แก้ที่นี่ด้วยพร้อมกัน ทำให้มีสองจุดตั้งค่าที่ไม่ประสานกัน (พบเป็นสาเหตุข้อมูลเพี้ยนจริง) */}
-            <div className="grid gap-1.5">
-              <Label>รายละเอียด / สิ่งที่ทำ</Label>
+            <Field label="รายละเอียด / สิ่งที่ทำ">
               <Textarea value={resolution} onChange={(e) => setResolution(e.target.value)} rows={2} />
-            </div>
+            </Field>
           </div>
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={() => guardClose(false, setOpen)} disabled={pending}>ยกเลิก</Button>

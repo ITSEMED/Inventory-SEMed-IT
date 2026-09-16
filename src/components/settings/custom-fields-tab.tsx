@@ -301,7 +301,7 @@ export function CustomFieldsTab({ categories }: { categories: { code: string; na
             </div>
             <DialogFooter>
               <Button type="button" variant="ghost" onClick={() => guardCloseForm(false, (v) => !v && closeForm())} disabled={pending}>ยกเลิก</Button>
-              <Button type="submit" disabled={pending || !form.label.trim()}>{edit ? "บันทึก" : "เพิ่ม"}</Button>
+              <Button type="submit" variant="primary" disabled={pending || !form.label.trim()}>{edit ? "บันทึก" : "เพิ่ม"}</Button>
             </DialogFooter>
           </form>
         </DialogContent>

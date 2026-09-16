@@ -179,7 +179,7 @@ export function CorrectMovementDialog({
 
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={() => guardClose(false, onOpenChange)} disabled={pending}>ยกเลิก</Button>
-            <Button type="submit" loading={pending}>บันทึกรายการที่ถูกต้อง</Button>
+            <Button type="submit" variant="primary" loading={pending}>บันทึกรายการที่ถูกต้อง</Button>
           </DialogFooter>
         </form>
       </DialogContent>

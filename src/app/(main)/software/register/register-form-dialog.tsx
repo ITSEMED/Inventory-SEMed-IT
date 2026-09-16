@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { DatePicker } from "@/components/ui/date-picker";
+import { Field } from "@/components/ui/field";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Combobox } from "@/components/ui/combobox";
@@ -245,8 +246,7 @@ export function RegisterFormDialog({
             </div>
           </div>
 
-          <div>
-            <Label>ใช้งานบน</Label>
+          <Field label="ใช้งานบน" group>
             <div className="flex gap-4 pt-1">
               {(["onPc", "onCloud", "onServer"] as const).map((k) => (
                 <label key={k} className="flex cursor-pointer items-center gap-1.5 text-sm">
@@ -255,7 +255,7 @@ export function RegisterFormDialog({
                 </label>
               ))}
             </div>
-          </div>
+          </Field>
 
           <label className="flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm">
             <input type="checkbox" className="h-3.5 w-3.5 accent-primary" checked={f.renewalRequested} onChange={(e) => set("renewalRequested", e.target.checked)} />
@@ -279,8 +279,7 @@ export function RegisterFormDialog({
             })()}
           </div>
 
-          <div>
-            <Label>แผนกที่ใช้งาน</Label>
+          <Field label="แผนกที่ใช้งาน" group>
             <div className="grid grid-cols-3 gap-1.5 rounded-lg border p-2">
               {departments.map((d) => {
                 const checked = f.departmentIds.includes(d.id);
@@ -292,7 +291,7 @@ export function RegisterFormDialog({
                 );
               })}
             </div>
-          </div>
+          </Field>
 
           <div>
             <Label htmlFor="reg-notes">หมายเหตุ</Label>
@@ -323,7 +322,7 @@ export function RegisterFormDialog({
 
         <DialogFooter>
           <Button type="button" variant="outline" onClick={() => guardClose(false, setOpen)}>ยกเลิก</Button>
-          <Button type="submit" disabled={pending}>{pending ? "กำลังบันทึก…" : "บันทึก"}</Button>
+          <Button type="submit" variant="primary" disabled={pending}>{pending ? "กำลังบันทึก…" : "บันทึก"}</Button>
         </DialogFooter>
         </form>
       </DialogContent>

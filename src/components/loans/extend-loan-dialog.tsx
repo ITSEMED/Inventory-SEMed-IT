@@ -122,7 +122,7 @@ export function ExtendLoanDialog({ loanId, currentEnd }: { loanId: number; curre
 
         <DialogFooter>
           <Button type="button" variant="ghost" onClick={() => guardClose(false, setOpen)} disabled={pending}>ยกเลิก</Button>
-          <Button type="submit" loading={pending}>เลื่อนกำหนดคืน</Button>
+          <Button type="submit" variant="primary" loading={pending}>เลื่อนกำหนดคืน</Button>
         </DialogFooter>
         </form>
       </DialogContent>

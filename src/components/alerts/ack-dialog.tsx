@@ -32,6 +32,7 @@ export function AckDialog({
   // state ปิดถาวรไม่ได้ (กติกาบังคับที่ server action) จึงตั้งค่าเริ่มต้นเป็นพัก 7 วัน
   const [days, setDays] = useState<number | null>(7);
   const [reason, setReason] = useState("");
+  const [reasonError, setReasonError] = useState<string | undefined>();
   const [pending, start] = useTransition();
   const initialDays = isState ? 7 : null;
 
@@ -48,6 +49,8 @@ export function AckDialog({
   function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!target) return;
+    if (isState && !reason.trim()) { setReasonError("กรุณาระบุเหตุผล — จะถูกบันทึกในประวัติการใช้งาน"); return; }
+    setReasonError(undefined);
     start(async () => {
       const snoozeUntil = days == null ? null : new Date(Date.now() + days * 86400000).toISOString();
       const res = await ackAlert({
@@ -121,11 +124,13 @@ export function AckDialog({
 
           <Field
             label={isState ? "เหตุผล" : "เหตุผล (ไม่บังคับ)"}
-            hint={isState ? "จะถูกบันทึกในประวัติการใช้งานพร้อมชื่อคุณ" : undefined}
+            required={isState}
+            error={reasonError}
+            hint={reasonError ? undefined : (isState ? "จะถูกบันทึกในประวัติการใช้งานพร้อมชื่อคุณ" : undefined)}
           >
             <Textarea
               value={reason}
-              onChange={(e) => setReason(e.target.value)}
+              onChange={(e) => { setReason(e.target.value); if (reasonError) setReasonError(undefined); }}
               rows={2}
               maxLength={300}
               placeholder={isState ? "เช่น รอผู้จัดการยืนยันว่าเครื่องอยู่ที่ไหน" : ""}
@@ -135,7 +140,7 @@ export function AckDialog({
 
         <DialogFooter>
           <Button type="button" variant="ghost" onClick={() => guardClose(false, onOpenChange)} disabled={pending}>ยกเลิก</Button>
-          <Button type="submit" loading={pending} disabled={isState && !reason.trim()}>
+          <Button type="submit" variant="primary" loading={pending}>
             {days == null ? "รับทราบ" : `พักไว้ ${days} วัน`}
           </Button>
         </DialogFooter>

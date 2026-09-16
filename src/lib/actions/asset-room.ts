@@ -55,6 +55,8 @@ export async function bulkAssignRoomByDepartment(input: {
 }): Promise<ActionResult> {
   try {
     const { email } = await requireCap("masterdata:manage");
+    if (!input.departmentId || Number.isNaN(input.departmentId)) return { success: false, error: "กรุณาเลือกแผนกก่อน" };
+    if (!input.floorRoomId || Number.isNaN(input.floorRoomId)) return { success: false, error: "กรุณาเลือกห้องก่อน" };
     const onlyEmpty = input.onlyEmpty ?? true;
 
     const room = await prisma.floorRoom.findUnique({

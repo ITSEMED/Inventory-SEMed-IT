@@ -282,7 +282,7 @@ export function BulkPmModal({
 
         <DialogFooter>
           <Button type="button" variant="outline" onClick={() => guardClose(false, applyOpen)}>ยกเลิก</Button>
-          <Button type="submit" loading={submitting} disabled={selected.size === 0 || selectedCount === 0 || !title.trim()}>
+          <Button type="submit" variant="primary" loading={submitting} disabled={selected.size === 0 || selectedCount === 0 || !title.trim()}>
             สร้างรอบ PM ({selected.size} เครื่อง)
           </Button>
         </DialogFooter>

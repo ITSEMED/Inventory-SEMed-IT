@@ -289,7 +289,7 @@ function IncidentForm({
         {error && <p className="text-xs text-destructive">{error}</p>}
 
         <div className="flex flex-wrap gap-2">
-          <Button type="submit" size="sm" disabled={saving}>
+          <Button type="submit" variant="primary" size="sm" disabled={saving}>
             {saving ? "กำลังบันทึก…" : "บันทึก"}
           </Button>
           <Button type="button" size="sm" variant="ghost" onClick={onClose}>

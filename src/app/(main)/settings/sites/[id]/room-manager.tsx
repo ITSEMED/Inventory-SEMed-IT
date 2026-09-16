@@ -175,7 +175,7 @@ export function RoomManager({ siteId, floors }: { siteId: number; floors: RoomMa
               {showGraphics ? "ซ่อนตัวเลือกผังกราฟิก" : "ตัวเลือกผังกราฟิก (ไม่บังคับ)"}
             </button>
           </div>
-          <Button type="submit" size="sm" loading={pending} className="gap-1.5"><Plus className="h-3.5 w-3.5" /> เพิ่มห้อง</Button>
+          <Button type="submit" variant="primary" size="sm" loading={pending} className="gap-1.5"><Plus className="h-3.5 w-3.5" /> เพิ่มห้อง</Button>
         </div>
       </form>
 

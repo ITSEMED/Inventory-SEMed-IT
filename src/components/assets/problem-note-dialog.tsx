@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { AlertOctagon, StickyNote, Plus, CheckCircle2, Circle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import { Label } from "@/components/ui/label";
+import { Field } from "@/components/ui/field";
 import { Textarea } from "@/components/ui/textarea";
 import { formatDateTime } from "@/lib/utils";
 import { useConfirm } from "@/components/ui/use-confirm";
@@ -37,10 +37,12 @@ export function ProblemNotesCard({ assetId, assetIdStr, notes }: { assetId: numb
   const [pending, start] = useTransition();
   const [kind, setKind] = useState<NoteKind>("problem");
   const [rootCause, setRootCause] = useState("");
+  const [rootCauseError, setRootCauseError] = useState("");
   const [permanentFix, setPermanentFix] = useState("");
 
   function openDialog(initialKind: NoteKind) {
     setKind(initialKind);
+    setRootCauseError("");
     setOpen(true);
   }
 
@@ -50,7 +52,8 @@ export function ProblemNotesCard({ assetId, assetIdStr, notes }: { assetId: numb
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!rootCause.trim()) { toast.error(kind === "note" ? "กรุณากรอกโน้ต" : "กรุณากรอกสาเหตุที่แท้จริง"); return; }
+    if (!rootCause.trim()) { setRootCauseError(kind === "note" ? "กรุณากรอกโน้ต" : "กรุณากรอกสาเหตุที่แท้จริง"); return; }
+    setRootCauseError("");
     start(async () => {
       const r = await createProblemNote({ assetId, assetIdStr, kind, rootCause, permanentFix: kind === "problem" ? (permanentFix || null) : null });
       if (r.ok) {
@@ -146,19 +149,17 @@ export function ProblemNotesCard({ assetId, assetIdStr, notes }: { assetId: numb
                   </button>
                 ))}
               </div>
-              <div className="grid gap-1.5">
-                <Label>{kind === "note" ? "โน้ต" : "สาเหตุที่แท้จริง (Root Cause)"} <span className="text-destructive">*</span></Label>
+              <Field label={kind === "note" ? "โน้ต" : "สาเหตุที่แท้จริง (Root Cause)"} required error={rootCauseError}>
                 <Textarea
                   value={rootCause}
-                  onChange={(e) => setRootCause(e.target.value)}
+                  onChange={(e) => { setRootCause(e.target.value); if (rootCauseError) setRootCauseError(""); }}
                   placeholder={kind === "note" ? "เช่น user คนนี้บ่นเรื่อง WiFi ช้า เช็คทุกเดือน" : "เช่น สายไฟ adapter หลวมจากโรงงาน ทำให้เครื่องดับกะทันหันซ้ำๆ"}
                 />
-              </div>
+              </Field>
               {kind === "problem" && (
-                <div className="grid gap-1.5">
-                  <Label>แนวทางแก้ถาวร (ถ้ามี)</Label>
+                <Field label="แนวทางแก้ถาวร (ถ้ามี)">
                   <Textarea value={permanentFix} onChange={(e) => setPermanentFix(e.target.value)} placeholder="เช่น เปลี่ยน adapter รุ่นใหม่ทั้งหมดในรุ่นนี้" />
-                </div>
+                </Field>
               )}
             </div>
             <DialogFooter>

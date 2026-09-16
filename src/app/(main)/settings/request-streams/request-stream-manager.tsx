@@ -120,7 +120,7 @@ export function RequestStreamManager({ streams, slaSummary }: { streams: Stream[
             </div>
             <StreamFieldsBody form={form} setForm={setForm} />
             <div className="flex items-center gap-2">
-              <Button type="submit" size="sm" disabled={busy}>
+              <Button type="submit" variant="primary" size="sm" disabled={busy}>
                 {busy ? "กำลังบันทึก…" : "บันทึก"}
               </Button>
               <Button type="button" size="sm" variant="ghost" onClick={() => { setCreating(false); setForm(emptyForm()); setMsg(""); }}>

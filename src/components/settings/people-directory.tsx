@@ -1108,6 +1108,7 @@ function AddDialog({ kind, departments, jobTitles, onClose, onDone }: { kind: "e
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const [cropFile, setCropFile] = useState<File | null>(null);
   const photoRef = useRef<HTMLInputElement>(null);
+  const [errors, setErrors] = useState<Record<string, string>>({});
 
   // ปิดด้วย ESC (คลิกนอกกรอบไม่ปิด — กันข้อมูลหาย)
   useEffect(() => {
@@ -1116,9 +1117,21 @@ function AddDialog({ kind, departments, jobTitles, onClose, onDone }: { kind: "e
     return () => document.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  const valid = kind === "employee" ? f.name.trim() : (f.email.trim() && f.password.length >= 8);
+  function validate(): Record<string, string> {
+    const next: Record<string, string> = {};
+    if (kind === "employee") {
+      if (!f.name.trim()) next.name = "กรุณาระบุชื่อ-สกุล";
+    } else {
+      if (!f.email.trim()) next.email = "กรุณาระบุอีเมล";
+      if (f.password.length < 8) next.password = "รหัสผ่านต้องมีอย่างน้อย 8 ตัว";
+    }
+    return next;
+  }
 
   const submit = () => {
+    const errs = validate();
+    setErrors(errs);
+    if (Object.keys(errs).length > 0) return;
     setSaving(true);
     startTx(async () => {
       const r = kind === "employee"
@@ -1165,7 +1178,9 @@ function AddDialog({ kind, departments, jobTitles, onClose, onDone }: { kind: "e
           {kind === "employee" ? (
             <>
               <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)] gap-3">
-                <Field label="ชื่อ-สกุล *"><Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="เช่น รัชชานนท์ เสือสิงห์" /></Field>
+                <Field label="ชื่อ-สกุล" required error={errors.name}>
+                  <Input value={f.name} onChange={(e) => { setF({ ...f, name: e.target.value }); if (errors.name) setErrors((p) => ({ ...p, name: "" })); }} placeholder="เช่น รัชชานนท์ เสือสิงห์" />
+                </Field>
                 <Field label="ชื่อเล่น"><Input value={f.nickname} onChange={(e) => setF({ ...f, nickname: e.target.value })} placeholder="นัท" /></Field>
               </div>
               <div className="grid grid-cols-2 gap-3">
@@ -1196,7 +1211,9 @@ function AddDialog({ kind, departments, jobTitles, onClose, onDone }: { kind: "e
             </>
           ) : (
             <>
-              <Field label="อีเมล *"><Input value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} placeholder="name@semed.co.th" /></Field>
+              <Field label="อีเมล" required error={errors.email}>
+                <Input value={f.email} onChange={(e) => { setF({ ...f, email: e.target.value }); if (errors.email) setErrors((p) => ({ ...p, email: "" })); }} placeholder="name@semed.co.th" />
+              </Field>
               <div className="grid grid-cols-2 gap-3">
                 <Field label="ชื่อจริง"><Input value={f.firstName} onChange={(e) => setF({ ...f, firstName: e.target.value })} /></Field>
                 <Field label="นามสกุล"><Input value={f.lastName} onChange={(e) => setF({ ...f, lastName: e.target.value })} /></Field>
@@ -1206,7 +1223,9 @@ function AddDialog({ kind, departments, jobTitles, onClose, onDone }: { kind: "e
                 <Field label="เบอร์โทร"><Input value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} /></Field>
               </div>
               <div className="grid grid-cols-2 gap-3">
-                <Field label="รหัสผ่านเริ่มต้น * (≥8)"><Input type="password" autoComplete="new-password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} /></Field>
+                <Field label="รหัสผ่านเริ่มต้น (≥8 ตัว)" required error={errors.password}>
+                  <Input type="password" autoComplete="new-password" value={f.password} onChange={(e) => { setF({ ...f, password: e.target.value }); if (errors.password) setErrors((p) => ({ ...p, password: "" })); }} />
+                </Field>
                 <Field label="สิทธิ์">
                   <Select aria-label="สิทธิ์" value={f.role} onChange={(e) => setF({ ...f, role: e.target.value as UserRole })}>
                     {(["staff", "admin", "viewer"] as UserRole[]).map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
@@ -1219,7 +1238,7 @@ function AddDialog({ kind, departments, jobTitles, onClose, onDone }: { kind: "e
         </div>
         <div className="mt-[22px] flex gap-2.5">
           <Button variant="outline" onClick={onClose} className="flex-1">ยกเลิก</Button>
-          <Button onClick={submit} disabled={!valid || saving} loading={saving} className="flex-1">เพิ่ม</Button>
+          <Button onClick={submit} disabled={saving} loading={saving} className="flex-1">เพิ่ม</Button>
         </div>
       </div>
     </div>

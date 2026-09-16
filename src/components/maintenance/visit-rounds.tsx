@@ -98,6 +98,7 @@ export function VisitRounds({ visitId, rounds, defaultDate, closed }: {
   const [adding, setAdding] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [draft, setDraft] = useState<Draft>(() => emptyDraft(defaultDate));
+  const [formError, setFormError] = useState<string | null>(null);
   const [toDelete, setToDelete] = useState<VisitRound | null>(null);
   const [technicianNames, setTechnicianNames] = useState<string[]>([]);
   useEffect(() => { listTechnicianNames().then(setTechnicianNames).catch(() => {}); }, []);
@@ -106,24 +107,29 @@ export function VisitRounds({ visitId, rounds, defaultDate, closed }: {
 
   function openAdd() {
     setDraft(emptyDraft(defaultDate));
+    setFormError(null);
     setEditingId(null);
     setAdding(true);
   }
   function openEdit(r: VisitRound) {
     setDraft(toDraft(r));
+    setFormError(null);
     setEditingId(r.id);
     setAdding(false);
   }
   function closeForm() {
     setAdding(false);
     setEditingId(null);
+    setFormError(null);
   }
 
   function save() {
     const input = draftToInput(draft);
     // ตรวจฝั่งนี้ก่อนยิง — บอกผิดตรงช่องเร็วกว่ารอ round-trip (server ตรวจซ้ำอยู่ดี)
+    // ขึ้นเป็น error ในตัวฟอร์ม ไม่ใช่ toast ลอย (กติกา error-placement — validation ต้องอยู่ติดฟอร์ม)
     const bad = validateRound(input);
-    if (bad) { toast.error(bad); return; }
+    if (bad) { setFormError(bad); return; }
+    setFormError(null);
     start(async () => {
       const r = editingId != null ? await updateVisitRound(editingId, input) : await addVisitRound(visitId, input);
       if (r.success) { toast.success(editingId != null ? "บันทึกรอบแล้ว" : "เพิ่มรอบเข้างานแล้ว"); closeForm(); router.refresh(); }
@@ -168,7 +174,7 @@ export function VisitRounds({ visitId, rounds, defaultDate, closed }: {
             })}
             pending={pending}
             technicianNames={technicianNames}
-            form={editingId === r.id ? <RoundForm draft={draft} set={set} pending={pending} onSave={save} onCancel={closeForm} saveLabel="บันทึกรอบ" technicianNames={technicianNames} /> : null}
+            form={editingId === r.id ? <RoundForm draft={draft} set={set} pending={pending} error={formError} onSave={save} onCancel={closeForm} saveLabel="บันทึกรอบ" technicianNames={technicianNames} /> : null}
           />
         ))}
       </ol>
@@ -180,7 +186,7 @@ export function VisitRounds({ visitId, rounds, defaultDate, closed }: {
           {adding ? (
             <div className="overflow-hidden rounded-lg bg-primary/[0.04] p-2.5 ring-1 ring-inset ring-primary/30">
               <p className="mb-2 text-xs font-semibold text-foreground">รอบที่ {rounds.length + 1}</p>
-              <RoundForm draft={draft} set={set} pending={pending} onSave={save} onCancel={closeForm} saveLabel="เพิ่มรอบ" technicianNames={technicianNames} />
+              <RoundForm draft={draft} set={set} pending={pending} error={formError} onSave={save} onCancel={closeForm} saveLabel="เพิ่มรอบ" technicianNames={technicianNames} />
             </div>
           ) : (
             // ปุ่มหลักของหน้างาน — บนมือถือกินเต็มบรรทัดและสูง 44px กดขณะยืนถือของได้
@@ -315,10 +321,11 @@ function RoundCard({ round: r, closed, editing, onEdit, onDelete, onSign, onClea
   );
 }
 
-function RoundForm({ draft: d, set, pending, onSave, onCancel, saveLabel, technicianNames }: {
+function RoundForm({ draft: d, set, pending, error, onSave, onCancel, saveLabel, technicianNames }: {
   draft: Draft;
   set: <K extends keyof Draft>(k: K, v: Draft[K]) => void;
   pending: boolean;
+  error: string | null;
   onSave: () => void;
   onCancel: () => void;
   saveLabel: string;
@@ -326,11 +333,12 @@ function RoundForm({ draft: d, set, pending, onSave, onCancel, saveLabel, techni
 }) {
   return (
     <div className="grid gap-2.5">
+      {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
       {/* วันที่กินเต็มบรรทัดเสมอ ส่วนช่องเวลา 3 ช่อง: ทดสอบจริงบนจอ 375px แล้วพบว่า 3 คอลัมน์แคบเกินไป —
           ไอคอนนาฬิกาในตัว <input type="time"> ของ Chrome ต้องการความกว้างขั้นต่ำ ไม่งั้นถูกครอบตัดครึ่งไอคอน
           (2 ช่องแรกในบรรดา 3 ช่องโดนตัดจริง เหลือแค่ช่องขวาสุดที่แสดงไอคอนเต็ม)
           จึงสแตกเต็มบรรทัดบนมือถือ แล้วค่อยเรียง 3 คอลัมน์ตอนจอกว้างพอ (sm: ขึ้นไป) */}
-      <Field label="วันที่ช่างเข้า *"><DatePicker value={d.visitDate} onChange={(v) => set("visitDate", v)} /></Field>
+      <Field label="วันที่ช่างเข้า" required><DatePicker value={d.visitDate} onChange={(v) => set("visitDate", v)} /></Field>
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
         {/* type="time" ให้คีย์บอร์ดมือถือขึ้นแป้นเวลา — ค่าที่ได้เป็น "HH:mm" ตรงกับที่เก็บใน DB พอดี */}
         <Field label="เวลานัด"><Input type="time" value={d.scheduledTime} onChange={(e) => set("scheduledTime", e.target.value)} /></Field>
@@ -353,12 +361,12 @@ function RoundForm({ draft: d, set, pending, onSave, onCancel, saveLabel, techni
       {/* ถามเหตุผลเฉพาะตอนที่ค้าง — ถามตลอดเวลาจะกลายเป็นช่องที่ทุกคนข้าม */}
       {d.outcome === "hold" && (
         <div className="grid gap-2.5 overflow-hidden rounded-lg bg-warm/[0.05] p-2.5 ring-1 ring-inset ring-warm/30">
-          <Field label="ค้างเพราะอะไร *">
+          <Field label="ค้างเพราะอะไร" required>
             <Select value={d.holdReason} onChange={(e) => set("holdReason", e.target.value as HoldReason)}>
               {HOLD_REASONS.map((k) => <option key={k} value={k}>{HOLD_REASON_TH[k]}</option>)}
             </Select>
           </Field>
-          <Field label={d.holdReason === "other" ? "อธิบายเพิ่ม *" : "อธิบายเพิ่ม"}>
+          <Field label="อธิบายเพิ่ม" required={d.holdReason === "other"}>
             <Input value={d.holdNote} onChange={(e) => set("holdNote", e.target.value)}
               placeholder={d.holdReason === "parts" ? "เช่น รอจอ 24 นิ้ว สั่งแล้ว 1 ก.พ." : "รายละเอียด"} />
           </Field>

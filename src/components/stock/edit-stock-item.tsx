@@ -9,7 +9,6 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Field } from "@/components/ui/field";
 import { Combobox } from "@/components/ui/combobox";
 import { Select } from "@/components/ui/select";
@@ -91,8 +90,9 @@ export function EditStockItem({ item, label, asMenuItem, categories = [], brands
   }
 
   const field = (label: string, k: keyof typeof f, type = "text") => (
-    <div className="grid gap-1.5"><Label>{label}</Label>
-      <Input type={type} value={f[k] as string} onChange={(e) => set(k, e.target.value)} /></div>
+    <Field label={label}>
+      <Input type={type} value={f[k] as string} onChange={(e) => set(k, e.target.value)} />
+    </Field>
   );
   const nameField = () => (
     <Field label="ชื่อรายการ" required error={errors.name} id="f-name">
@@ -123,27 +123,21 @@ export function EditStockItem({ item, label, asMenuItem, categories = [], brands
             <FormErrorSummary ref={summaryRef} errors={errors} />
             {nameField()}
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <div className="grid gap-1.5">
-                <Label>ยี่ห้อ</Label>
+              <Field label="ยี่ห้อ">
                 <Combobox value={f.brand} onChange={(v) => set("brand", v)} options={brands} placeholder="เลือก/พิมพ์ยี่ห้อ" />
-              </div>
+              </Field>
               {field("รุ่น", "model")}
-              <div className="grid gap-1.5">
-                <Label>สี/ตัวเลือก</Label>
+              <Field label="สี/ตัวเลือก">
                 <Combobox value={f.variantLabel} onChange={(v) => set("variantLabel", v)} options={variantLabels} placeholder="เลือก/พิมพ์ เช่น ดำ, ขาว" />
-              </div>
+              </Field>
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <div className="grid gap-1.5">
-                <Label>รหัส (SKU)</Label>
+              <Field label="รหัส (SKU)" hint="รหัสภายในระบบ ใช้อ้างอิงในคลัง">
                 <Input value={f.sku} onChange={(e) => set("sku", e.target.value)} />
-                <p className="text-2xs text-muted-foreground">รหัสภายในระบบ ใช้อ้างอิงในคลัง</p>
-              </div>
-              <div className="grid gap-1.5 sm:col-span-2">
-                <Label>บาร์โค้ด</Label>
+              </Field>
+              <Field label="บาร์โค้ด" hint="รหัส UPC/EAN บนกล่องจากผู้ผลิต ใช้สแกนตอนรับของ" className="sm:col-span-2">
                 <BarcodeCaptureField value={f.barcode} onChange={(v) => set("barcode", v)} />
-                <p className="text-2xs text-muted-foreground">รหัส UPC/EAN บนกล่องจากผู้ผลิต ใช้สแกนตอนรับของ</p>
-              </div>
+              </Field>
             </div>
             <Field label="หน่วย" error={errors.unit} id="f-unit">
               <Combobox value={f.unit} onChange={(v) => { set("unit", v); if (errors.unit) setErrors((p) => ({ ...p, unit: "" })); }} options={units} placeholder="เลือก/พิมพ์หน่วยนับ" />
@@ -151,10 +145,9 @@ export function EditStockItem({ item, label, asMenuItem, categories = [], brands
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               {field("จุดสั่งซื้อ", "reorderLevel", "number")}
               {field("ราคา/หน่วย", "unitPrice", "number")}
-              <div className="grid gap-1.5">
-                <Label>ที่จัดเก็บ</Label>
+              <Field label="ที่จัดเก็บ">
                 <Combobox value={f.location} onChange={(v) => set("location", v)} options={locations} placeholder="เลือก/พิมพ์ที่จัดเก็บ" />
-              </div>
+              </Field>
             </div>
             <label className="flex items-start gap-2 rounded-lg border border-border bg-muted/20 p-3">
               <input type="checkbox" checked={f.canConvertToAsset} onChange={(e) => set("canConvertToAsset", e.target.checked)} className="mt-0.5 h-4 w-4 accent-primary" />

@@ -84,7 +84,7 @@ export function AddLeaveDialog({
           </div>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => guardClose(false, (v) => { onOpenChange(v); if (!v) reset(); })}>ยกเลิก</Button>
-            <Button type="submit" loading={saving}>บันทึก</Button>
+            <Button type="submit" variant="primary" loading={saving}>บันทึก</Button>
           </DialogFooter>
         </form>
       </DialogContent>

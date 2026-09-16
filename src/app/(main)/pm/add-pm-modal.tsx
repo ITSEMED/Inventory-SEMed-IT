@@ -267,7 +267,7 @@ export function AddPmModal({
           <Button type="button" variant="outline" onClick={() => guardClose(false, applyOpen)}>
             ยกเลิก
           </Button>
-          <Button type="submit" disabled={submitting}>
+          <Button type="submit" variant="primary" disabled={submitting}>
             {submitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />} บันทึกแผน PM
           </Button>
         </DialogFooter>

@@ -124,7 +124,7 @@ export function EditLoanDialog({
 
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={() => guardClose(false, setOpen)} disabled={pending}>ยกเลิก</Button>
-            <Button type="submit" loading={pending}>บันทึก</Button>
+            <Button type="submit" variant="primary" loading={pending}>บันทึก</Button>
           </DialogFooter>
         </form>
       </DialogContent>

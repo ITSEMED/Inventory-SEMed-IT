@@ -98,7 +98,7 @@ export function PositionTab({ positions }: { positions: PositionRow[] }) {
             </div>
             <DialogFooter>
               <Button type="button" variant="ghost" onClick={() => guardFormClose(false, (v) => !v && closeForm())} disabled={pending}>ยกเลิก</Button>
-              <Button type="submit" disabled={pending || !name.trim()}>{edit ? "บันทึก" : "เพิ่ม"}</Button>
+              <Button type="submit" variant="primary" disabled={pending || !name.trim()}>{edit ? "บันทึก" : "เพิ่ม"}</Button>
             </DialogFooter>
           </form>
         </DialogContent>

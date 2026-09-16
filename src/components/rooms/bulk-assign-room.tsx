@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Wand2, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
+import { Field } from "@/components/ui/field";
 import { Select } from "@/components/ui/select";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { bulkAssignRoomByDepartment } from "@/lib/actions/asset-room";
@@ -28,6 +28,7 @@ export function BulkAssignRoom({ departments, sites, rooms }: {
   const [siteId, setSiteId] = useState("");
   const [floorRoomId, setFloorRoomId] = useState("");
   const [onlyEmpty, setOnlyEmpty] = useState(true);
+  const [errors, setErrors] = useState<{ department?: string; room?: string }>({});
 
   // เลือกอาคารแล้วให้เหลือเฉพาะห้องของอาคารนั้น — กันผูกห้อง "บัญชี" ข้ามอาคาร
   const visibleRooms = useMemo(
@@ -36,8 +37,11 @@ export function BulkAssignRoom({ departments, sites, rooms }: {
   );
 
   function submit() {
-    if (!departmentId) { toast.error("เลือกแผนกก่อน"); return; }
-    if (!floorRoomId) { toast.error("เลือกห้องก่อน"); return; }
+    const errs: { department?: string; room?: string } = {};
+    if (!departmentId) errs.department = "เลือกแผนกก่อน";
+    if (!floorRoomId) errs.room = "เลือกห้องก่อน";
+    setErrors(errs);
+    if (Object.keys(errs).length > 0) return;
     start(async () => {
       const res = await bulkAssignRoomByDepartment({
         departmentId: Number(departmentId),
@@ -66,27 +70,24 @@ export function BulkAssignRoom({ departments, sites, rooms }: {
       </CardHeader>
       <CardContent className="space-y-3">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <div className="space-y-1">
-            <Label>แผนก *</Label>
-            <Select value={departmentId} onChange={(e) => setDepartmentId(e.target.value)}>
+          <Field label="แผนก" required error={errors.department}>
+            <Select value={departmentId} onChange={(e) => { setDepartmentId(e.target.value); if (errors.department) setErrors((p) => ({ ...p, department: undefined })); }}>
               <option value="">- เลือกแผนก -</option>
               {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
             </Select>
-          </div>
-          <div className="space-y-1">
-            <Label>อาคาร</Label>
+          </Field>
+          <Field label="อาคาร">
             <Select value={siteId} onChange={(e) => { setSiteId(e.target.value); setFloorRoomId(""); }}>
               <option value="">ทุกอาคาร</option>
               {sites.map((s) => <option key={s.id} value={s.id}>{s.code} · {s.name}</option>)}
             </Select>
-          </div>
-          <div className="space-y-1">
-            <Label>ห้องปลายทาง *</Label>
-            <Select value={floorRoomId} onChange={(e) => setFloorRoomId(e.target.value)} disabled={visibleRooms.length === 0}>
+          </Field>
+          <Field label="ห้องปลายทาง" required error={errors.room}>
+            <Select value={floorRoomId} onChange={(e) => { setFloorRoomId(e.target.value); if (errors.room) setErrors((p) => ({ ...p, room: undefined })); }} disabled={visibleRooms.length === 0}>
               <option value="">{visibleRooms.length ? "- เลือกห้อง -" : "ยังไม่มีห้องในแผนผัง"}</option>
               {visibleRooms.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
             </Select>
-          </div>
+          </Field>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <label className="flex items-center gap-2 text-xs text-muted-foreground">

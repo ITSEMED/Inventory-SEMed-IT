@@ -56,7 +56,7 @@ export function SkillDialog({
           </Field>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => guardClose(false, onOpenChange)}>ยกเลิก</Button>
-            <Button type="submit" loading={saving}>บันทึก</Button>
+            <Button type="submit" variant="primary" loading={saving}>บันทึก</Button>
           </DialogFooter>
         </form>
       </DialogContent>

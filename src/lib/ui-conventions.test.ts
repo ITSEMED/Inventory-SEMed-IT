@@ -709,3 +709,71 @@ test("ห้ามเขียนโค้ดเลื่อนจอไปห�
   );
   assert.deepEqual(bad, [], 'ไฟล์เหล่านี้หาช่องที่ผิดเอง — ให้เรียก focusFirstError(errors) จาก "@/lib/focus-first-error" แทน');
 });
+
+/**
+ * ═══ เฟส 4 — เทสต์คุมมาตรฐานฟอร์ม/ไดอะล็อก (DESIGN.md §7, 2569-09-16) ═══
+ *
+ * ทั้ง 4 ข้อนี้ (T1/T2/T4/T5 ตามแผน vectorized-marinating-thimble.md) **ไม่มีรายการยกเว้น** ตามที่
+ * ตกลงกันไว้ตั้งแต่ต้นงาน — กวาดไดอะล็อกทั้ง 25+ ใบ (รวมสโคปเพิ่มอีก 20 ไฟล์นอกแผนเดิมที่เจอ pattern
+ * เดียวกัน) ให้สะอาดก่อนแล้วค่อยเปิดกฎ ถ้าเทสต์ข้อไหนแดง ให้แก้ไฟล์นั้นตามมาตรฐาน ห้ามเพิ่ม allowlist
+ */
+
+test("ไดอะล็อกที่มี <form> ต้องเรียก useUnsavedChangesGuard (DESIGN.md §7 — กันข้อมูลที่กรอกหายตอนปิดโดยไม่ตั้งใจ)", () => {
+  const bad: string[] = [];
+  for (const f of FILES) {
+    if (!f.endsWith(".tsx")) continue;
+    const src = code(f);
+    if (!/<Dialog[\s>]/.test(src)) continue;
+    if (!/<form[\s>]/.test(src)) continue;
+    if (/useUnsavedChangesGuard\s*\(/.test(src)) continue;
+    bad.push(f);
+  }
+  assert.deepEqual(bad, [], "เพิ่ม useConfirm() + useUnsavedChangesGuard(isDirty, confirm) แล้วผูกกับ onOpenChange/ปุ่มยกเลิก:\n  " + bad.join("\n  "));
+});
+
+test("<Button type=\"submit\"> ต้องระบุ variant เสมอ (DESIGN.md §7 — ปุ่มยืนยันไม่มี variant ก็ยังใช้งานได้ แต่หน้าตาไม่สม่ำเสมอทั้งระบบ)", () => {
+  const bad: string[] = [];
+  for (const f of FILES) {
+    if (!f.endsWith(".tsx")) continue;
+    const src = code(f);
+    const re = /<Button(?=[\s>])/g;
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(src))) {
+      let depth = 0;
+      let i = m.index + "<Button".length;
+      for (; i < src.length; i++) {
+        const c = src[i];
+        if (c === "{") depth++;
+        else if (c === "}") depth--;
+        else if (c === ">" && depth === 0) break;
+      }
+      if (i >= src.length) continue;
+      const tag = src.slice(m.index, i + 1);
+      if (!/type\s*=\s*"submit"/.test(tag)) continue;
+      if (/variant\s*=/.test(tag)) continue;
+      bad.push(`${f}:${src.slice(0, m.index).split("\n").length}`);
+    }
+  }
+  assert.deepEqual(bad, [], 'เติม variant="primary" (หรือ "destructive" ถ้าปุ่มนี้ทำลายข้อมูล) ให้ปุ่มเหล่านี้:\n  ' + bad.join("\n  "));
+});
+
+test("ห้ามใช้ <Label> เปล่าคู่กับ input — ต้องผ่าน <Field> (DESIGN.md §7 — Field ให้ required/error/aria-invalid/role=alert มาให้ฟรี ที่ <Label> ดิบไม่มี)", () => {
+  // "เปล่า" = <Label>เนื้อหา</Label> ไม่มี attribute เลย — ถ้ามี htmlFor/className แปลว่าจับคู่กับ
+  // checkbox/input เฉพาะทางอย่างตั้งใจแล้ว (เช่น checkbox ที่ label อยู่ข้าง ๆ ไม่ใช่ข้างบน) ไม่ใช่กรณีนี้
+  const bad = FILES.filter((f) => f !== "src/components/ui/field.tsx" && /<Label>/.test(code(f)));
+  assert.deepEqual(bad, [], "แทนที่ <Label>X</Label> + control ด้วย <Field label=\"X\">control</Field>:\n  " + bad.join("\n  "));
+});
+
+test("ห้ามมี \" *\" ในข้อความ label — ต้องใช้ required prop ของ <Field> แทน (DESIGN.md §7)", () => {
+  // จับเฉพาะ label="... *" ตรง ๆ (attribute string) — เครื่องหมายบังคับที่เขียนก๊อปในข้อความทำให้
+  // ไม่ได้ style/aria-required ที่ Field ให้มาฟรี และเคยมี 3 แบบปนกัน (ดูหัวเรื่อง T5 ในแผน)
+  const bad: string[] = [];
+  const RE = /\blabel=["'][^"']*\*["']/g;
+  for (const f of FILES) {
+    if (!f.endsWith(".tsx")) continue;
+    const src = code(f);
+    if (RE.test(src)) bad.push(f);
+    RE.lastIndex = 0;
+  }
+  assert.deepEqual(bad, [], 'ใช้ <Field label="X" required> แทน <Field label="X *">:\n  ' + bad.join("\n  "));
+});

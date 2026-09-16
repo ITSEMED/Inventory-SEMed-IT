@@ -22,6 +22,7 @@ export async function openCountSession(input: {
 }): Promise<ActionResult & { sessionId?: number }> {
   try {
     const { email } = await requireCap("stock:write");
+    if (!input.categoryId || Number.isNaN(input.categoryId)) return { ok: false, error: "กรุณาเลือกหมวดสินค้าก่อน" };
     const category = await prisma.assetCategory.findUnique({ where: { id: input.categoryId } });
     if (!category) return { ok: false, error: "ไม่พบหมวดสินค้านี้" };
     const session = await prisma.stockCountSession.create({

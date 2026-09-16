@@ -11,7 +11,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Combobox } from "@/components/ui/combobox";
 import { DatePicker } from "@/components/ui/date-picker";
-import { Label } from "@/components/ui/label";
+import { Field } from "@/components/ui/field";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useConfirm } from "@/components/ui/use-confirm";
@@ -196,26 +196,22 @@ function AddForgottenBatteryButton({
           </DialogHeader>
           <form onSubmit={submit} className="contents">
             <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1">
-                <Label>S/N</Label>
+              <Field label="S/N">
                 <Input value={form.serialNo} onChange={(e) => setForm((f) => ({ ...f, serialNo: e.target.value }))} />
-              </div>
-              <div className="space-y-1">
-                <Label>เลขประกัน</Label>
+              </Field>
+              <Field label="เลขประกัน">
                 <Input value={form.warrantyNo} onChange={(e) => setForm((f) => ({ ...f, warrantyNo: e.target.value }))} placeholder="ถ้ามีแยกจาก S/N" />
-              </div>
-              <div className="space-y-1">
-                <Label>ประกันหมด</Label>
+              </Field>
+              <Field label="ประกันหมด">
                 <DatePicker value={form.warrantyEnd} onChange={(v) => setForm((f) => ({ ...f, warrantyEnd: v }))} />
-              </div>
-              <div className="space-y-1">
-                <Label>ราคา/ก้อน</Label>
+              </Field>
+              <Field label="ราคา/ก้อน">
                 <Input type="number" inputMode="numeric" value={form.price} onChange={(e) => setForm((f) => ({ ...f, price: e.target.value }))} />
-              </div>
+              </Field>
             </div>
             <DialogFooter>
               <Button type="button" variant="outline" size="sm" onClick={() => guardClose(false, setOpen)} disabled={pending}>ยกเลิก</Button>
-              <Button type="submit" size="sm" disabled={pending} className="gap-1.5">
+              <Button type="submit" variant="primary" size="sm" disabled={pending} className="gap-1.5">
                 {pending && <Loader2 className="h-3.5 w-3.5 animate-spin" />} บันทึก
               </Button>
             </DialogFooter>
@@ -257,6 +253,7 @@ export function UpsBatteryHistory({
   const { confirm, dialog: confirmDialog } = useConfirm();
   const [editingId, setEditingId] = useState<number | null>(null);
   const [editForm, setEditForm] = useState(emptyForm);
+  const [dateError, setDateError] = useState("");
 
   function startEdit(h: HistoryItem) {
     setEditingId(h.id);
@@ -304,9 +301,10 @@ export function UpsBatteryHistory({
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!form.replacedDate) {
-      toast.error("กรุณาระบุวันที่เปลี่ยนแบต");
+      setDateError("กรุณาระบุวันที่เปลี่ยนแบต");
       return;
     }
+    setDateError("");
     // ลืมผูกใบซ่อม = เสี่ยงนับค่าซ่อมซ้ำ (ราคาที่กรอกในใบซ่อม vs ราคาที่กรอกในนี้) — เตือนก่อนบันทึกเงียบๆ
     if (!form.repairTicketId && allTickets.length > 0) {
       const ok = await confirm({
@@ -411,26 +409,25 @@ export function UpsBatteryHistory({
             <div key={h.id} className="px-4 py-3">
               {editingId === h.id ? (
                 <div className="grid grid-cols-1 gap-2 rounded-lg border border-primary/30 bg-primary/[0.03] p-3 sm:grid-cols-3">
-                  <div className="space-y-1"><Label>วันที่เปลี่ยน</Label><DatePicker value={editForm.replacedDate} onChange={(v) => setEditForm((f) => ({ ...f, replacedDate: v }))} /></div>
-                  <div className="space-y-1"><Label>ยี่ห้อแบต</Label><Input value={editForm.batteryBrand} onChange={(e) => setEditForm((f) => ({ ...f, batteryBrand: e.target.value }))} /></div>
-                  <div className="space-y-1"><Label>ผู้จำหน่าย</Label>
+                  <Field label="วันที่เปลี่ยน"><DatePicker value={editForm.replacedDate} onChange={(v) => setEditForm((f) => ({ ...f, replacedDate: v }))} /></Field>
+                  <Field label="ยี่ห้อแบต"><Input value={editForm.batteryBrand} onChange={(e) => setEditForm((f) => ({ ...f, batteryBrand: e.target.value }))} /></Field>
+                  <Field label="ผู้จำหน่าย">
                     <Combobox value={editForm.vendorName} onChange={(v) => setEditForm((f) => ({ ...f, vendorName: v }))} options={vendorNames} allowCreate openDirection="down" />
-                  </div>
-                  <div className="space-y-1"><Label>ผู้ดำเนินการ</Label>
+                  </Field>
+                  <Field label="ผู้ดำเนินการ">
                     <Select value={editForm.performedBy} onChange={(e) => setEditForm((f) => ({ ...f, performedBy: e.target.value }))}>
                       <option value="">-</option>
                       {employees.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
                     </Select>
-                  </div>
-                  <div className="space-y-1"><Label>ครบกำหนดถัดไป</Label><DatePicker value={editForm.nextDueDate} onChange={(v) => setEditForm((f) => ({ ...f, nextDueDate: v }))} /></div>
-                  <div className="space-y-1">
-                    <Label>ผูกกับใบซ่อม (ถ้ามี)</Label>
+                  </Field>
+                  <Field label="ครบกำหนดถัดไป"><DatePicker value={editForm.nextDueDate} onChange={(v) => setEditForm((f) => ({ ...f, nextDueDate: v }))} /></Field>
+                  <Field label="ผูกกับใบซ่อม (ถ้ามี)">
                     <Select value={editForm.repairTicketId} onChange={(e) => setEditForm((f) => ({ ...f, repairTicketId: e.target.value }))} disabled={allTickets.length === 0}>
                       <option value="">{allTickets.length ? "ไม่ผูก" : "ไม่มีใบซ่อมของเครื่องนี้"}</option>
                       {allTickets.map((t) => <option key={t.id} value={t.id}>{t.ticketNo}</option>)}
                     </Select>
-                  </div>
-                  <div className="col-span-2 space-y-1 sm:col-span-3"><Label>หมายเหตุ</Label><Textarea value={editForm.notes} onChange={(e) => setEditForm((f) => ({ ...f, notes: e.target.value }))} /></div>
+                  </Field>
+                  <Field label="หมายเหตุ" className="col-span-2 sm:col-span-3"><Textarea value={editForm.notes} onChange={(e) => setEditForm((f) => ({ ...f, notes: e.target.value }))} /></Field>
                   <div className="col-span-2 flex justify-end gap-2 sm:col-span-3">
                     <Button variant="outline" size="sm" onClick={() => setEditingId(null)} disabled={pending}>ยกเลิก</Button>
                     <Button size="sm" onClick={() => saveEdit(assetId)} disabled={pending} className="gap-1.5">{pending && <Loader2 className="h-3.5 w-3.5 animate-spin" />} บันทึก</Button>
@@ -501,56 +498,47 @@ export function UpsBatteryHistory({
           </DialogHeader>
           <form onSubmit={submit} className="contents">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="col-span-2 space-y-1">
-              <Label>วันที่เปลี่ยน *</Label>
-              <DatePicker value={form.replacedDate} onChange={(v) => update("replacedDate", v)} />
-            </div>
-            <div className="space-y-1">
-              <Label>ยี่ห้อแบต</Label>
+            <Field label="วันที่เปลี่ยน" required error={dateError} className="col-span-2">
+              <DatePicker value={form.replacedDate} onChange={(v) => { update("replacedDate", v); if (dateError) setDateError(""); }} />
+            </Field>
+            <Field label="ยี่ห้อแบต">
               <Combobox value={form.batteryBrand} onChange={(v) => update("batteryBrand", v)} options={knownBrands} placeholder="เลือก/พิมพ์ยี่ห้อแบต" />
-            </div>
-            <div className="col-span-2 space-y-1">
-              <Label>แบตที่เปลี่ยน (ราคาต่อก้อน)</Label>
+            </Field>
+            <Field label="แบตที่เปลี่ยน (ราคาต่อก้อน)" className="col-span-2">
               <BatteryRows value={batteries} onChange={setBatteries} />
-            </div>
-            <div className="space-y-1">
-              <Label>ราคารวม</Label>
+            </Field>
+            <Field label="ราคารวม">
               <div className="flex h-9 items-center rounded-md border border-border bg-muted/40 px-3 text-sm font-medium tabular-nums text-foreground">
                 {batteryTotal > 0 ? formatCurrency(batteryTotal) : "—"}
               </div>
-            </div>
-            <div className="space-y-1">
-              <Label>ผู้จำหน่าย</Label>
+            </Field>
+            <Field label="ผู้จำหน่าย">
               <Combobox value={form.vendorName} onChange={(v) => update("vendorName", v)} options={vendorNames} allowCreate />
-            </div>
-            <div className="space-y-1">
-              <Label>ผู้ดำเนินการ</Label>
+            </Field>
+            <Field label="ผู้ดำเนินการ">
               <Select value={form.performedBy} onChange={(e) => update("performedBy", e.target.value)}>
                 <option value="">-</option>
                 {employees.map((e) => (
                   <option key={e.id} value={e.id}>{e.name}</option>
                 ))}
               </Select>
-            </div>
-            <div className="space-y-1">
-              <Label>ผูกกับใบซ่อม (ถ้ามี)</Label>
+            </Field>
+            <Field label="ผูกกับใบซ่อม (ถ้ามี)">
               <Select value={form.repairTicketId} onChange={(e) => update("repairTicketId", e.target.value)} disabled={allTickets.length === 0}>
                 <option value="">{allTickets.length ? "ไม่ผูก" : "ไม่มีใบซ่อมของเครื่องนี้"}</option>
                 {allTickets.map((t) => <option key={t.id} value={t.id}>{t.ticketNo}</option>)}
               </Select>
-            </div>
-            <div className="space-y-1">
-              <Label>วันครบกำหนดครั้งถัดไป</Label>
+            </Field>
+            <Field label="วันครบกำหนดครั้งถัดไป">
               <DatePicker value={form.nextDueDate} onChange={(v) => update("nextDueDate", v)} placeholder="ค่าเริ่มต้น +2 ปี" />
-            </div>
-            <div className="col-span-2 space-y-1">
-              <Label>หมายเหตุ</Label>
+            </Field>
+            <Field label="หมายเหตุ" className="col-span-2">
               <Textarea value={form.notes} onChange={(e) => update("notes", e.target.value)} />
-            </div>
+            </Field>
           </div>
           <DialogFooter>
             <Button type="button" variant="outline" size="sm" onClick={() => guardClose(false, setOpen)} disabled={pending}>ยกเลิก</Button>
-            <Button type="submit" size="sm" disabled={pending} className="gap-1.5">
+            <Button type="submit" variant="primary" size="sm" disabled={pending} className="gap-1.5">
               {pending && <Loader2 className="h-3.5 w-3.5 animate-spin" />} บันทึก
             </Button>
           </DialogFooter>

@@ -8,20 +8,26 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { Field } from "@/components/ui/field";
 import { Select } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
+import { useConfirm } from "@/components/ui/use-confirm";
+import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 import { openCountSession } from "@/lib/actions/stock-count";
 
 export function OpenCountSessionDialog({ categories }: { categories: { id: number; nameTh: string }[] }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [categoryId, setCategoryId] = useState("");
+  const [categoryError, setCategoryError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const { confirm, dialog: confirmDialog } = useConfirm();
+  const guardClose = useUnsavedChangesGuard(open && categoryId !== "", confirm);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!categoryId) {
-      toast.error("เลือกหมวดสินค้าก่อน");
+      setCategoryError("กรุณาเลือกหมวดสินค้าก่อน");
       return;
     }
+    setCategoryError("");
     setSubmitting(true);
     const res = await openCountSession({ categoryId: Number(categoryId) });
     setSubmitting(false);
@@ -39,15 +45,15 @@ export function OpenCountSessionDialog({ categories }: { categories: { id: numbe
       <Button variant="primary" className="gap-1.5 shrink-0" onClick={() => setOpen(true)}>
         <Plus className="h-4 w-4" /> เปิดรอบนับใหม่
       </Button>
-      <Dialog open={open} onOpenChange={(v) => { if (!submitting) setOpen(v); }}>
+      <Dialog open={open} onOpenChange={(v) => { if (!submitting) guardClose(v, setOpen); }}>
         <DialogContent className="max-w-sm">
           <DialogHeader>
             <DialogTitle>เปิดรอบนับสต็อกใหม่</DialogTitle>
             <DialogDescription>เลือกหมวดสินค้าที่จะนับ — นับได้ทีละหมวดต่อรอบ</DialogDescription>
           </DialogHeader>
           <form onSubmit={submit} className="contents">
-            <Field label="หมวดสินค้า">
-              <Select value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
+            <Field label="หมวดสินค้า" required error={categoryError}>
+              <Select value={categoryId} onChange={(e) => { setCategoryId(e.target.value); if (categoryError) setCategoryError(""); }}>
                 <option value="">— เลือกหมวด —</option>
                 {categories.map((c) => (
                   <option key={c.id} value={c.id}>{c.nameTh}</option>
@@ -55,7 +61,7 @@ export function OpenCountSessionDialog({ categories }: { categories: { id: numbe
               </Select>
             </Field>
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setOpen(false)} disabled={submitting}>ยกเลิก</Button>
+              <Button type="button" variant="outline" onClick={() => guardClose(false, setOpen)} disabled={submitting}>ยกเลิก</Button>
               <Button type="submit" variant="primary" disabled={submitting} className="gap-1.5">
                 {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
                 เปิดรอบ
@@ -64,6 +70,7 @@ export function OpenCountSessionDialog({ categories }: { categories: { id: numbe
           </form>
         </DialogContent>
       </Dialog>
+      {confirmDialog}
     </>
   );
 }

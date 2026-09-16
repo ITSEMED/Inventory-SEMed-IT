@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Receipt, TriangleAlert } from "lucide-react";
@@ -10,6 +10,10 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Field } from "@/components/ui/field";
+import { FormErrorSummary } from "@/components/ui/form-error-summary";
+import { focusFirstError } from "@/lib/focus-first-error";
+import { useConfirm } from "@/components/ui/use-confirm";
+import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 import { formatCurrency } from "@/lib/utils";
 import { createExpense } from "@/lib/actions/budget";
 import type { ExpenseDocType, PaymentChannel } from "@prisma/client";
@@ -53,20 +57,37 @@ export function CreateExpenseFromVisitButton({ ctx, prefill }: { ctx: ExpenseCre
   const [base, setBase] = useState(String(prefill.baseAmount || ""));
   const [channel, setChannel] = useState<PaymentChannel>("transfer");
   const [projectId, setProjectId] = useState("");
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const summaryRef = useRef<HTMLDivElement>(null);
 
   const num = (s: string) => { const n = Number(s.replace(/,/g, "")); return Number.isFinite(n) ? n : 0; };
+
+  const isDirty = open && (
+    title !== prefill.title || categoryId !== "" || vendorName !== (prefill.vendorName ?? "") ||
+    base !== String(prefill.baseAmount || "") || channel !== "transfer" || projectId !== "" || docType !== "invoice"
+  );
+  const { confirm, dialog: confirmDialog } = useConfirm();
+  const guardClose = useUnsavedChangesGuard(isDirty, confirm);
 
   function reset() {
     setDocType("invoice"); setDate(prefill.date.slice(0, 10)); setTitle(prefill.title);
     setCategoryId(""); setVendorName(prefill.vendorName ?? ""); setBase(String(prefill.baseAmount || ""));
-    setChannel("transfer"); setProjectId("");
+    setChannel("transfer"); setProjectId(""); setErrors({});
+  }
+
+  function validate(): Record<string, string> {
+    const next: Record<string, string> = {};
+    if (!title.trim()) next.title = "กรุณาระบุรายการ";
+    if (!categoryId) next.categoryId = "กรุณาเลือกหมวดงบ";
+    if (num(base) <= 0) next.base = "กรุณาระบุยอดฐานที่มากกว่า 0";
+    return next;
   }
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!title.trim()) { toast.error("กรุณาระบุรายการ"); return; }
-    if (!categoryId) { toast.error("กรุณาเลือกหมวดงบ"); return; }
-    if (num(base) <= 0) { toast.error("กรุณาระบุยอดฐาน"); return; }
+    const errs = validate();
+    setErrors(errs);
+    if (Object.keys(errs).length > 0) { focusFirstError(errs, { summaryRef }); return; }
     start(async () => {
       const res = await createExpense({
         docType, date, title: title.trim(), categoryId: Number(categoryId),
@@ -87,7 +108,7 @@ export function CreateExpenseFromVisitButton({ ctx, prefill }: { ctx: ExpenseCre
       <Button variant="outline" size="sm" className="gap-1.5 text-xs" onClick={() => setOpen(true)}>
         <Receipt className="h-3.5 w-3.5" aria-hidden="true" /> สร้างใบเบิกจ่ายจาก visit นี้
       </Button>
-      <Dialog open={open} onOpenChange={(o) => { if (!pending) { setOpen(o); if (!o) reset(); } }}>
+      <Dialog open={open} onOpenChange={(o) => { if (!pending) guardClose(o, (v) => { setOpen(v); if (!v) reset(); }); }}>
         <DialogContent className="max-h-[85dvh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>สร้างใบเบิกจ่ายจาก visit นี้</DialogTitle>
@@ -103,6 +124,7 @@ export function CreateExpenseFromVisitButton({ ctx, prefill }: { ctx: ExpenseCre
 
           <form onSubmit={submit} className="contents">
             <div className="grid gap-3">
+              <FormErrorSummary ref={summaryRef} errors={errors} />
               <div className="grid grid-cols-2 gap-3">
                 <Field label="ประเภทเอกสาร">
                   <Select value={docType} onChange={(e) => setDocType(e.target.value as ExpenseDocType)}>
@@ -112,19 +134,23 @@ export function CreateExpenseFromVisitButton({ ctx, prefill }: { ctx: ExpenseCre
                 </Field>
                 <Field label="วันที่"><DatePicker value={date} onChange={setDate} /></Field>
               </div>
-              <Field label="หมวดงบ" hint="ไม่มีหมวดตายตัวสำหรับค่าซ่อม on-site — เลือกเอง">
-                <Select value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
+              <Field label="หมวดงบ" required error={errors.categoryId} id="f-categoryId" hint={errors.categoryId ? undefined : "ไม่มีหมวดตายตัวสำหรับค่าซ่อม on-site — เลือกเอง"}>
+                <Select value={categoryId} onChange={(e) => { setCategoryId(e.target.value); if (errors.categoryId) setErrors((p) => ({ ...p, categoryId: "" })); }}>
                   <option value="">— เลือกหมวด —</option>
                   {ctx.categories.map((c) => <option key={c.id} value={c.id}>{c.nameTh}</option>)}
                 </Select>
               </Field>
-              <Field label="รายการ"><Input value={title} onChange={(e) => setTitle(e.target.value)} /></Field>
+              <Field label="รายการ" required error={errors.title} id="f-title">
+                <Input value={title} onChange={(e) => { setTitle(e.target.value); if (errors.title) setErrors((p) => ({ ...p, title: "" })); }} />
+              </Field>
               <Field label="ผู้ขาย/ร้าน">
                 <Input value={vendorName} onChange={(e) => setVendorName(e.target.value)} list="expense-from-visit-vendors" />
               </Field>
               <datalist id="expense-from-visit-vendors">{ctx.vendors.map((v) => <option key={v.id} value={v.name} />)}</datalist>
               <div className="grid grid-cols-2 gap-3">
-                <Field label="ยอดฐาน (บาท)"><Input inputMode="numeric" value={base} onChange={(e) => setBase(e.target.value)} /></Field>
+                <Field label="ยอดฐาน (บาท)" required error={errors.base} id="f-base">
+                  <Input inputMode="numeric" value={base} onChange={(e) => { setBase(e.target.value); if (errors.base) setErrors((p) => ({ ...p, base: "" })); }} />
+                </Field>
                 <Field label="ช่องทางจ่าย">
                   <Select value={channel} onChange={(e) => setChannel(e.target.value as PaymentChannel)}>
                     <option value="transfer">เงินโอน</option><option value="cash">เงินสด</option><option value="cheque">เช็ค</option><option value="credit">บัตรเครดิต</option>
@@ -144,12 +170,13 @@ export function CreateExpenseFromVisitButton({ ctx, prefill }: { ctx: ExpenseCre
               </div>
             </div>
             <DialogFooter>
-              <Button type="button" variant="ghost" onClick={() => { setOpen(false); reset(); }} disabled={pending}>ยกเลิก</Button>
+              <Button type="button" variant="ghost" onClick={() => guardClose(false, (v) => { setOpen(v); if (!v) reset(); })} disabled={pending}>ยกเลิก</Button>
               <Button type="submit" variant="primary" loading={pending}>{ctx.existingExpense ? "สร้างอีกใบ" : "สร้างใบเบิกจ่าย"}</Button>
             </DialogFooter>
           </form>
         </DialogContent>
       </Dialog>
+      {confirmDialog}
     </>
   );
 }

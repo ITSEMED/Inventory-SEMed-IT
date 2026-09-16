@@ -157,7 +157,7 @@ export function HolidayManager({
               required
             />
           </Field>
-          <Button type="submit" size="sm" disabled={adding}>
+          <Button type="submit" variant="primary" size="sm" disabled={adding}>
             <Plus className="mr-1.5 h-3.5 w-3.5" aria-hidden />
             {adding ? "กำลังเพิ่ม…" : "เพิ่มวันหยุด"}
           </Button>

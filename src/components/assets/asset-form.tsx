@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { Input } from "@/components/ui/input";
+import { Field } from "@/components/ui/field";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
@@ -143,36 +144,31 @@ export function AssetForm({
   const seriesOptions = typeKey ? (opts.seriesByType?.[typeKey] ?? []) : opts.series;
 
   const field = (label: string, k: keyof AssetFormState, type = "text") => (
-    <div className="grid gap-1.5">
-      <Label>{label}</Label>
+    <Field label={label}>
       <Input type={type} value={(value[k] as string) ?? ""} onChange={(e) => set(k, e.target.value as AssetFormState[typeof k])} />
-    </div>
+    </Field>
   );
   /** ช่องสเปคที่ sync จาก BOM ได้ (cpu/ram/vga/storage/...) — read-only ทันทีที่มี component active
    * ประเภทนั้นอยู่ (ดู docs/adr/0007-bom-owns-spec-once-tracked.md) ไม่งั้นพิมพ์ได้ตามปกติ */
   const specField = (label: string, k: keyof AssetFormState) => {
     const locked = bomLockedFields.has(k as string);
     return (
-      <div className="grid gap-1.5">
-        <Label>{label}</Label>
+      <Field label={label} hint={locked ? 'มาจากชิ้นส่วนใน BOM — แก้ที่การ์ด "ชิ้นส่วนคอมพิวเตอร์" แทน' : undefined}>
         <Input value={(value[k] as string) ?? ""} readOnly={locked}
           className={locked ? "cursor-not-allowed bg-muted/40 text-muted-foreground" : undefined}
           onChange={(e) => !locked && set(k, e.target.value as AssetFormState[typeof k])} />
-        {locked && <p className="text-2xs text-muted-foreground">มาจากชิ้นส่วนใน BOM — แก้ที่การ์ด &quot;ชิ้นส่วนคอมพิวเตอร์&quot; แทน</p>}
-      </div>
+      </Field>
     );
   };
   const combo = (label: string, k: keyof AssetFormState, options: string[], placeholder?: string) => (
-    <div className="grid gap-1.5">
-      <Label>{label}</Label>
+    <Field label={label}>
       <Combobox value={(value[k] as string) ?? ""} onChange={(v) => set(k, v as AssetFormState[typeof k])} options={options} placeholder={placeholder} />
-    </div>
+    </Field>
   );
   const secretField = (label: string, k: keyof AssetFormState, has?: boolean) => (
-    <div className="grid gap-1.5">
-      <Label>{label}{mode === "edit" && has ? <span className="ml-1 text-2xs font-normal text-muted-foreground">· เว้นว่าง = ไม่เปลี่ยน</span> : ""}</Label>
+    <Field label={label} hint={mode === "edit" && has ? "เว้นว่าง = ไม่เปลี่ยน" : undefined}>
       <Input type="text" value={(value[k] as string) ?? ""} placeholder={mode === "edit" && has ? "●●●●●● (มีค่าอยู่แล้ว)" : "กรอกค่า"} onChange={(e) => set(k, e.target.value as AssetFormState[typeof k])} />
-    </div>
+    </Field>
   );
 
   const descriptors: { key: string; defaultLabel: string; gate: boolean; node: (label: string) => React.ReactNode }[] = [
@@ -182,43 +178,41 @@ export function AssetForm({
     { key: "series", defaultLabel: "รุ่น / Series", gate: true, node: (l) => combo(l, "series", seriesOptions) },
     // สแกนกล้องได้ — เลข S/N ที่พิมพ์บนกล่อง/ตัวเครื่องมักเป็นบาร์โค้ดอยู่แล้ว ไม่ต้องพิมพ์เอง
     { key: "serialNo", defaultLabel: "Serial No.", gate: true, node: (l) => (
-      <div className="grid gap-1.5">
-        <Label>{l}</Label>
+      <Field label={l}>
         <BarcodeCaptureField value={value.serialNo} onChange={(v) => set("serialNo", v)} />
-      </div>
+      </Field>
     ) },
     // บาร์โค้ดผู้ผลิต (UPC/EAN บนกล่อง) — เก็บอ้างอิงเฉยๆ ไม่ใช่ตัวระบุตัวเครื่อง (คนละแบบกับ serialNo)
     // เครื่องรุ่นเดียวกันที่ซื้อมาพร้อมกันหลายเครื่องบาร์โค้ดกล่องซ้ำกันหมด — ดูคอมเมนต์เต็มที่
     // schema.prisma → Asset.manufacturerBarcode ก่อนเอาไปทำอย่างอื่นนอกจากบันทึกอ้างอิง
     { key: "manufacturerBarcode", defaultLabel: "บาร์โค้ดผู้ผลิต (บนกล่อง)", gate: true, node: (l) => (
-      <div className="grid gap-1.5">
-        <Label>{l}</Label>
+      <Field label={l}>
         <BarcodeCaptureField value={value.manufacturerBarcode} onChange={(v) => set("manufacturerBarcode", v)} />
-      </div>
+      </Field>
     ) },
+    // [overflow-wrap:anywhere] ในกฎเดิมของ hint — ข้อความไทยไม่มีช่องว่างระหว่างคำ จึงไม่มีจุดตัดบรรทัด
+    // ตามธรรมชาติ min-content ของมันคือความยาวทั้งประโยค ล้นออกนอกคอลัมน์ในกริดแคบ ๆ ได้ (ผู้ใช้แจ้ง 2569-08-30)
     { key: "location", defaultLabel: "สถานที่", gate: true, node: (l) => (
-      <div className="grid gap-1.5">
-        <Label>{l}</Label>
+      <Field label={l} hint={!value.siteId ? "เลือกสาขาก่อนถึงจะเลือกสถานที่ได้" : undefined} className="[&_p]:[overflow-wrap:anywhere]">
         <Select value={value.location} onChange={(e) => set("location", e.target.value)} disabled={!value.siteId}>
           <option value="">— เลือกสถานที่ —</option>
           {isLegacyLocation && <option value={value.location}>{value.location} (ค่าเดิม — ไม่อยู่ในลิสต์ปัจจุบัน)</option>}
           {branchLocations.map((bl) => <option key={bl.id} value={bl.label}>{bl.label}</option>)}
         </Select>
-        {/* [overflow-wrap:anywhere] — ข้อความไทยไม่มีช่องว่างระหว่างคำ จึงไม่มีจุดตัดบรรทัดตามธรรมชาติ
-            min-content ของมันคือความยาวทั้งประโยค ล้นออกนอกคอลัมน์ในกริดแคบ ๆ ได้ (ผู้ใช้แจ้ง 2569-08-30) */}
-        {!value.siteId && <p className="text-2xs text-muted-foreground [overflow-wrap:anywhere]">เลือกสาขาก่อนถึงจะเลือกสถานที่ได้</p>}
-      </div>
+      </Field>
     ) },
     // ห้อง (ผังอาคาร) — คนละมิติกับ "สถานที่" ด้านบน (ไม่ผูกกับสาขาที่เลือกไว้เลย) ไม่บังคับกรอก เพราะ
     // อุปกรณ์จำนวนมาก (access point/กล้อง/software license ฯลฯ) ไม่จำเป็นต้องมีห้อง
     { key: "floorRoomId", defaultLabel: "ห้อง (ผังอาคาร)", gate: true, node: (l) => (
       // sm:col-span-2 — กินเต็มแถวตั้งแต่ sm+ แทนที่จะแบ่งครึ่งคอลัมน์เหมือนช่องเดี่ยวอื่น ๆ เพราะข้างในมี
       // 3 dropdown ซ้อนกัน ถ้าไปอยู่ในคอลัมน์ครึ่งเดียวจะแคบเกินไปจนตัวเลือก/ชื่อห้องภาษาไทยถูกตัด
-      <div className="grid gap-1.5 sm:col-span-2">
-        <Label>{l}</Label>
-        <p className="text-2xs text-muted-foreground [overflow-wrap:anywhere]">
-          คนละช่องกับ &quot;สถานที่&quot; ด้านบน — ใช้ระบุตำแหน่งในผังอาคารถ้ามี ไม่บังคับกรอก
-        </p>
+      // group — ไม่มี control เดี่ยวตัวเดียวให้ label[for] ชี้ (ข้างในเป็น 3 dropdown ย่อยที่มี label ของตัวเอง)
+      <Field
+        label={l}
+        group
+        hint={<span className="[overflow-wrap:anywhere]">คนละช่องกับ &quot;สถานที่&quot; ด้านบน — ใช้ระบุตำแหน่งในผังอาคารถ้ามี ไม่บังคับกรอก</span>}
+        className="sm:col-span-2"
+      >
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
           <div className="grid gap-1">
             <Label className="text-2xs font-normal text-muted-foreground">อาคาร</Label>
@@ -249,7 +243,7 @@ export function AssetForm({
             )}
           </div>
         </div>
-      </div>
+      </Field>
     ) },
     { key: "dateAdded", defaultLabel: "วันที่เพิ่ม", gate: true, node: (l) => field(l, "dateAdded", "date") },
     { key: "warrantyEnd", defaultLabel: "ประกันหมด", gate: true, node: (l) => field(l, "warrantyEnd", "date") },
@@ -257,9 +251,9 @@ export function AssetForm({
     { key: "purchasePrice", defaultLabel: "ราคา", gate: true, node: (l) => field(l, "purchasePrice", "number") },
     { key: "vendorName", defaultLabel: "ผู้ขาย/Vendor", gate: true, node: (l) => combo(l, "vendorName", opts.vendors) },
     { key: "acquisitionSource", defaultLabel: "วิธีได้มา", gate: true, node: (l) => (
-      <div className="grid gap-1.5"><Label>{l}</Label>
+      <Field label={l}>
         <Select value={value.acquisitionSource || "purchase"} onChange={(e) => set("acquisitionSource", e.target.value)}>{ACQUISITION.map((s) => <option key={s.v} value={s.v}>{s.l}</option>)}</Select>
-      </div>
+      </Field>
     ) },
     { key: "screenSize", defaultLabel: "ขนาดหน้าจอ (นิ้ว)", gate: showScreen, node: (l) => field(l, "screenSize") },
     { key: "color", defaultLabel: "สี", gate: true, node: (l) => combo(l, "color", COMMON_COLORS) },
@@ -278,12 +272,12 @@ export function AssetForm({
       </div>
     ) },
     { key: "deskPhone", defaultLabel: "เบอร์โต๊ะ", gate: categoryCode === "06", node: (l) => (
-      <div className="grid gap-1.5"><Label>{l}</Label><Input value={value.deskPhone ?? ""} onChange={(e) => set("deskPhone", e.target.value)} /></div>
+      <Field label={l}><Input value={value.deskPhone ?? ""} onChange={(e) => set("deskPhone", e.target.value)} /></Field>
     ) },
     { key: "status", defaultLabel: "สถานะ", gate: true, node: (l) => (
-      <div className="grid gap-1.5"><Label>{l}</Label>
+      <Field label={l}>
         <Select value={value.status} onChange={(e) => set("status", e.target.value)}>{STATUS.map((s) => <option key={s.v} value={s.v}>{s.l}</option>)}</Select>
-      </div>
+      </Field>
     ) },
   ];
   const cfg = fieldConfig;
@@ -296,29 +290,26 @@ export function AssetForm({
     <>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {mode === "add" && (
-          <div className="grid gap-1.5">
-            <Label>Asset ID *</Label>
+          <Field label="Asset ID" required>
             <Input value={value.assetId} onChange={(e) => set("assetId", e.target.value)} placeholder="เช่น 11001234" />
-          </div>
+          </Field>
         )}
-        <div className="grid gap-1.5">
-          {/* เดิม siteId ถอดจากเลข 2 ตัวหน้าของ assetId อัตโนมัติ รองรับได้แค่ 3 อาคาร (111/115/123)
-              ตอนนี้มี 8 สาขาแล้ว เดาจาก assetId ไม่ได้อีกต่อไป — ต้องเลือกตรงๆ (ดู getAssetFieldOptions)
-              แก้ไขได้ทั้งตอนเพิ่มและตอนแก้ไข — เดิมแก้ทีหลังไม่ได้เลย ถ้าเลือกผิดหรือย้ายสาขาต้องแก้ตรงๆ ในฐานข้อมูล */}
-          <Label>สาขา{mode === "add" ? " *" : ""}</Label>
+        {/* เดิม siteId ถอดจากเลข 2 ตัวหน้าของ assetId อัตโนมัติ รองรับได้แค่ 3 อาคาร (111/115/123)
+            ตอนนี้มี 8 สาขาแล้ว เดาจาก assetId ไม่ได้อีกต่อไป — ต้องเลือกตรงๆ (ดู getAssetFieldOptions)
+            แก้ไขได้ทั้งตอนเพิ่มและตอนแก้ไข — เดิมแก้ทีหลังไม่ได้เลย ถ้าเลือกผิดหรือย้ายสาขาต้องแก้ตรงๆ ในฐานข้อมูล */}
+        <Field label="สาขา" required={mode === "add"}>
           <Select value={value.siteId} onChange={(e) => set("siteId", e.target.value)}>
             <option value="">— เลือกสาขา —</option>
             {(opts.sites ?? []).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
           </Select>
-        </div>
+        </Field>
         {mode === "add" && (
-          <div className="grid gap-1.5">
-            <Label>แผนก</Label>
+          <Field label="แผนก">
             <Select value={value.departmentId} onChange={(e) => set("departmentId", e.target.value)}>
               <option value="">— เลือกแผนก —</option>
               {(departments ?? []).map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
             </Select>
-          </div>
+          </Field>
         )}
         {orderedBase.map(({ d, label }) => <React.Fragment key={d.key}>{d.node(label)}</React.Fragment>)}
       </div>
@@ -327,15 +318,14 @@ export function AssetForm({
         <>
           <div className="mt-1 grid grid-cols-1 gap-3 sm:grid-cols-2 border-t border-border pt-3">
             <p className="col-span-full text-xs font-semibold text-muted-foreground">สเปคเครื่อง</p>
-            <div className="grid gap-1.5">
-              <Label>ชนิด (PC/Notebook/...)</Label>
+            <Field label="ชนิด (PC/Notebook/...)">
               <Select value={value.deviceType ?? ""} onChange={(e) => set("deviceType", e.target.value)}>
                 <option value="">— เลือกชนิด —</option>
                 {DEVICE_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
                 {/* เผื่อค่าที่มีอยู่ไม่ตรงลิสต์ */}
                 {value.deviceType && !DEVICE_TYPES.includes(value.deviceType) && <option value={value.deviceType}>{value.deviceType}</option>}
               </Select>
-            </div>
+            </Field>
             {specField("CPU", "cpu")}
             {specField("RAM", "ram")}
             {specField("VGA", "vga")}
@@ -346,16 +336,15 @@ export function AssetForm({
             {specField("ชุดระบายความร้อน", "cooler")}
             {specField("ชิ้นส่วนอื่น", "otherSpec")}
             {field("จอ / ข้อความ", "monitorInfo")}
-            <div className="grid gap-1.5">
-              <Label>OS License</Label>
+            <Field label="OS License">
               <Select value={value.osLicenseType ?? ""} onChange={(e) => set("osLicenseType", e.target.value)}>
                 {OS_LICENSE.map((o) => <option key={o.v} value={o.v}>{o.l}</option>)}
                 {value.osLicenseType && !OS_LICENSE.some((o) => o.v === value.osLicenseType) && <option value={value.osLicenseType}>{value.osLicenseType}</option>}
               </Select>
-            </div>
+            </Field>
             <div className="col-span-full flex items-center gap-2">
               <input id="edr" type="checkbox" checked={!!value.edrInstalled} onChange={(e) => set("edrInstalled", e.target.checked)} />
-              <Label>ติดตั้ง EDR แล้ว</Label>
+              <Label htmlFor="edr">ติดตั้ง EDR แล้ว</Label>
             </div>
           </div>
 
@@ -382,14 +371,13 @@ export function AssetForm({
           {field("IMEI", "imei")}
           {field("แพ็คเกจซิม", "simPackage")}
           {field("ราคาแพ็คเกจ", "simPackagePrice", "number")}
-          <div className="grid gap-1.5">
-            <Label>รอบบิล</Label>
+          <Field label="รอบบิล">
             <Select value={value.simBillingCycle ?? ""} onChange={(e) => set("simBillingCycle", e.target.value)}>
               <option value="">-</option>
               <option value="monthly">รายเดือน</option>
               <option value="yearly">รายปี</option>
             </Select>
-          </div>
+          </Field>
         </div>
       )}
 
@@ -406,16 +394,14 @@ export function AssetForm({
           {field("วันต่ออายุซิม", "simRenewalDate", "date")}
           {showLogin && field("Username", "loginUser")}
           {showLogin && (
-            <div className="grid gap-1.5">
-              <Label>Password {mode === "edit" && secretFlags?.hasLoginPass ? "(เว้นว่าง = ไม่เปลี่ยน)" : ""}</Label>
+            <Field label="Password" hint={mode === "edit" && secretFlags?.hasLoginPass ? "เว้นว่าง = ไม่เปลี่ยน" : undefined}>
               <Input type="text" value={value.loginPass} placeholder={mode === "edit" && secretFlags?.hasLoginPass ? "●●●●●● (มีรหัสอยู่แล้ว)" : "กรอกรหัส"} onChange={(e) => set("loginPass", e.target.value)} />
-            </div>
+            </Field>
           )}
           {showHik && (
-            <div className="grid gap-1.5">
-              <Label>Hikconnect Password {mode === "edit" && secretFlags?.hasHikconnectPass ? "(เว้นว่าง = ไม่เปลี่ยน)" : ""}</Label>
+            <Field label="Hikconnect Password" hint={mode === "edit" && secretFlags?.hasHikconnectPass ? "เว้นว่าง = ไม่เปลี่ยน" : undefined}>
               <Input type="text" value={value.hikconnectPass} placeholder={mode === "edit" && secretFlags?.hasHikconnectPass ? "●●●●●● (มีรหัสอยู่แล้ว)" : "กรอกรหัส"} onChange={(e) => set("hikconnectPass", e.target.value)} />
-            </div>
+            </Field>
           )}
         </div>
       )}
@@ -442,10 +428,9 @@ export function AssetForm({
         </div>
       )}
 
-      <div className="grid gap-1.5">
-        <Label>หมายเหตุ</Label>
+      <Field label="หมายเหตุ">
         <Textarea value={value.remark ?? ""} onChange={(e) => set("remark", e.target.value)} />
-      </div>
+      </Field>
 
       {customFields && customFields.length > 0 && (
         <div className="mt-1 grid grid-cols-1 gap-3 sm:grid-cols-2 border-t border-border pt-3">
@@ -454,8 +439,7 @@ export function AssetForm({
             const v = value.customData?.[cf.key] ?? "";
             const setV = (nv: string) => set("customData", { ...value.customData, [cf.key]: nv });
             return (
-              <div key={cf.key} className="grid gap-1.5">
-                <Label>{cf.label}{cf.required ? " *" : ""}</Label>
+              <Field key={cf.key} label={cf.label} required={cf.required}>
                 {cf.type === "select" ? (
                   <Select value={v} onChange={(e) => setV(e.target.value)}>
                     <option value="">-</option>
@@ -464,7 +448,7 @@ export function AssetForm({
                 ) : (
                   <Input type={cf.type === "number" ? "number" : cf.type === "date" ? "date" : "text"} value={v} onChange={(e) => setV(e.target.value)} />
                 )}
-              </div>
+              </Field>
             );
           })}
         </div>

@@ -210,7 +210,7 @@ function MergeTab({ items }: { items: NamedItem[] }) {
           </div>
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={() => guardCloseDeptForm(false, (v) => { if (!v) closeForm(); })} disabled={pending}>ยกเลิก</Button>
-            <Button type="submit" disabled={pending || !form.name.trim() || !form.code.trim()}>{edit ? "บันทึก" : "เพิ่ม"}</Button>
+            <Button type="submit" variant="primary" disabled={pending || !form.name.trim() || !form.code.trim()}>{edit ? "บันทึก" : "เพิ่ม"}</Button>
           </DialogFooter>
           </form>
         </DialogContent>

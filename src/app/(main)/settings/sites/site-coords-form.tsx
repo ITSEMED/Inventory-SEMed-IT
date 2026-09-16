@@ -272,7 +272,7 @@ function AddSiteDialog() {
         </div>
         <DialogFooter>
           <Button type="button" variant="ghost" onClick={() => guardClose(false, setOpen)} disabled={pending}>ยกเลิก</Button>
-          <Button type="submit" loading={pending}>เพิ่มสาขา</Button>
+          <Button type="submit" variant="primary" loading={pending}>เพิ่มสาขา</Button>
         </DialogFooter>
         </form>
       </DialogContent>

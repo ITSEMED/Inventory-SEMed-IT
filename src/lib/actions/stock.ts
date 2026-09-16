@@ -85,6 +85,8 @@ export async function createStockItem(input: {
 }): Promise<ActionResult & { id?: number }> {
   try {
     if (!input.name?.trim()) return { ok: false, error: "ต้องระบุชื่อรายการ" };
+    if (input.unit != null && /^\d+$/.test(input.unit.trim())) return { ok: false, error: "หน่วยนับต้องไม่ใช่ตัวเลขล้วน" };
+    if (input.canConvertToAsset && !input.categoryId) return { ok: false, error: "ต้องระบุหมวดหมู่ เพราะเปิด \"แปลงเป็น Asset\" ไว้" };
     const { email } = await requireCap("stock:write");
 
     // กันสร้างรายการซ้ำ (ชื่อ+ยี่ห้อ+รุ่น+ตัวเลือกตรงกันหมด) — เดิมไม่เช็คเลย ของชิ้นเดียวกันแยกเป็น 2 แถวได้

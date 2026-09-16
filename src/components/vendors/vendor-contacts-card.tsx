@@ -26,11 +26,13 @@ export function VendorContactsCard({ vendorId, contacts }: { vendorId: number; c
   const [open, setOpen] = useState(false);
   const [edit, setEdit] = useState<VendorContactRow | null>(null);
   const [form, setForm] = useState(EMPTY);
+  const [nameError, setNameError] = useState("");
 
-  function openAdd() { setForm(EMPTY); setEdit(null); setOpen(true); }
+  function openAdd() { setForm(EMPTY); setEdit(null); setNameError(""); setOpen(true); }
   function openEdit(c: VendorContactRow) {
     setForm({ name: c.name, role: c.role ?? "", phone: c.phone ?? "", email: c.email ?? "", line: c.line ?? "" });
     setEdit(c);
+    setNameError("");
     setOpen(true);
   }
 
@@ -45,7 +47,8 @@ export function VendorContactsCard({ vendorId, contacts }: { vendorId: number; c
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!form.name.trim()) { toast.error("กรุณาระบุชื่อผู้ติดต่อ"); return; }
+    if (!form.name.trim()) { setNameError("กรุณาระบุชื่อผู้ติดต่อ"); return; }
+    setNameError("");
     start(async () => {
       const r = edit
         ? await updateVendorContact({ id: edit.id, ...form })
@@ -178,8 +181,8 @@ export function VendorContactsCard({ vendorId, contacts }: { vendorId: number; c
           <DialogHeader><DialogTitle>{edit ? `แก้ไข “${edit.name}”` : "เพิ่มผู้ติดต่อ"}</DialogTitle></DialogHeader>
           <form onSubmit={submit} className="contents">
             <div className="grid gap-3">
-              <Field label="ชื่อผู้ติดต่อ *">
-                <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="เช่น คุณสมชาย" />
+              <Field label="ชื่อผู้ติดต่อ" required error={nameError}>
+                <Input value={form.name} onChange={(e) => { setForm({ ...form, name: e.target.value }); if (nameError) setNameError(""); }} placeholder="เช่น คุณสมชาย" />
               </Field>
               <Field label="ฝ่าย/หน้าที่" hint="ไม่บังคับ — เช่น ฝ่ายขาย, ช่างเทคนิค, เคลมประกัน">
                 <Input value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })} />

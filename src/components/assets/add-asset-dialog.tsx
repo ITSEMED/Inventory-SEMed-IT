@@ -11,7 +11,7 @@ import {
   updateComputerSpec, updateMobileDetail, updateNetworkDetail, updatePhoneDetail, updatePrinterDetail,
 } from "@/lib/actions/assets";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Field } from "@/components/ui/field";
 import type { ResolvedFieldConfig } from "@/lib/actions/field-defs";
 import { assetFieldFlags } from "./asset-field-flags";
 import { AssetForm, type FieldOptions, type CustomFieldDef } from "./asset-form";
@@ -400,14 +400,13 @@ export function AddAssetDialog({ categoryCode, departments }: { categoryCode: st
 
           {/* เพิ่มพร้อมกันหลายชิ้น — ไว้เผื่อกรณีของรุ่นเดียวกันหลายชิ้น (เช่น barcode scanner 4 ตัว)
               ต่างกันแค่ SN/หมายเหตุ ช่องอื่นทั้งหมดข้างบนใช้ค่าเดียวกันทั้งชุด แถวแรกคือฟอร์มข้างบนนี่เอง */}
-          <div className="grid gap-1.5 border-t border-border pt-3">
-            <Label>จำนวนที่จะเพิ่มพร้อมกัน (แถวแรกคือฟอร์มข้างบน)</Label>
+          <Field label="จำนวนที่จะเพิ่มพร้อมกัน (แถวแรกคือฟอร์มข้างบน)" className="border-t border-border pt-3">
             <Input
               type="number" min={1} max={MAX_QTY} value={quantity}
               onChange={(e) => setQuantity(Math.min(MAX_QTY, Math.max(1, Number(e.target.value) || 1)))}
               className="max-w-[120px]"
             />
-          </div>
+          </Field>
 
           {extraItems.length > 0 && (
             <div className="space-y-2 rounded-xl border border-border p-3">

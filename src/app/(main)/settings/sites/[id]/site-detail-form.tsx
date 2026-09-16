@@ -67,7 +67,7 @@ export function SiteDetailForm({ siteId, latitude, longitude, address, contactNa
           หาพิกัดได้จาก Google Maps: คลิกขวาที่ตำแหน่ง &gt; เลือกตัวเลขพิกัดที่แสดง
         </p>
         <div className="mt-3 flex items-center gap-3">
-          <Button type="submit" size="sm" loading={coordsPending}>บันทึกพิกัด</Button>
+          <Button type="submit" variant="primary" size="sm" loading={coordsPending}>บันทึกพิกัด</Button>
           {coordsSaved && <span className="flex items-center gap-1 text-xs font-medium text-primary"><Check className="h-3.5 w-3.5" /> บันทึกแล้ว</span>}
         </div>
       </form>
@@ -85,7 +85,7 @@ export function SiteDetailForm({ siteId, latitude, longitude, address, contactNa
           </Field>
         </div>
         <div className="flex items-center gap-3">
-          <Button type="submit" size="sm" loading={detailsPending}>บันทึกข้อมูลติดต่อ</Button>
+          <Button type="submit" variant="primary" size="sm" loading={detailsPending}>บันทึกข้อมูลติดต่อ</Button>
           {detailsSaved && <span className="flex items-center gap-1 text-xs font-medium text-primary"><Check className="h-3.5 w-3.5" /> บันทึกแล้ว</span>}
         </div>
       </form>

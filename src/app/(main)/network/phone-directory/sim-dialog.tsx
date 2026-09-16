@@ -65,6 +65,7 @@ export function SimDialog({
 }) {
   const [draft, setDraft] = useState<Draft>(BLANK);
   const [pending, start] = useTransition();
+  const [phoneError, setPhoneError] = useState<string | undefined>();
   const { confirm, dialog: confirmDialog } = useConfirm();
 
   useEffect(() => {
@@ -82,7 +83,8 @@ export function SimDialog({
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!draft.phoneNumber.trim()) { toast.error("กรุณากรอกเบอร์ซิม"); return; }
+    if (!draft.phoneNumber.trim()) { setPhoneError("กรุณากรอกเบอร์ซิม"); return; }
+    setPhoneError(undefined);
     const input: SimInput = {
       phoneNumber: draft.phoneNumber.trim(), imei: draft.imei.trim() || null, carrier: draft.carrier.trim() || null,
       simType: draft.simType || null, packageName: draft.packageName.trim() || null,
@@ -108,7 +110,9 @@ export function SimDialog({
         <form onSubmit={submit} className="contents">
         <div className="grid gap-3">
           <div className="grid grid-cols-2 gap-3">
-            <Field label="เบอร์ซิม *"><Input value={draft.phoneNumber} onChange={(e) => setDraft((d) => ({ ...d, phoneNumber: e.target.value }))} placeholder="เช่น 081-234-5678" /></Field>
+            <Field label="เบอร์ซิม" required error={phoneError}>
+              <Input value={draft.phoneNumber} onChange={(e) => { setDraft((d) => ({ ...d, phoneNumber: e.target.value })); if (phoneError) setPhoneError(undefined); }} placeholder="เช่น 081-234-5678" />
+            </Field>
             <Field label="ผู้ให้บริการ"><Combobox value={draft.carrier} onChange={(v) => setDraft((d) => ({ ...d, carrier: v }))} options={CARRIER_OPTIONS} placeholder="เลือก/พิมพ์ผู้ให้บริการ" /></Field>
           </div>
           <div className="grid grid-cols-2 gap-3">

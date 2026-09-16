@@ -369,7 +369,7 @@ export function NewAccessRequestForm({ departments, systemOptions, employees, te
               {error}
             </p>
           )}
-          <Button type="submit" loading={pending}>สร้างคำขอ</Button>
+          <Button type="submit" variant="primary" loading={pending}>สร้างคำขอ</Button>
         </div>
       </Card>
 

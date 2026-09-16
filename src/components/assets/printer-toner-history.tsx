@@ -9,7 +9,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { Input } from "@/components/ui/input";
 import { Combobox } from "@/components/ui/combobox";
 import { DatePicker } from "@/components/ui/date-picker";
-import { Label } from "@/components/ui/label";
+import { Field } from "@/components/ui/field";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useConfirm } from "@/components/ui/use-confirm";
@@ -69,6 +69,7 @@ export function PrinterTonerHistory({
   const [pending, startTransition] = useTransition();
   const { confirm, dialog: confirmDialog } = useConfirm();
   const [cartridgeModels, setCartridgeModels] = useState<string[]>([]);
+  const [dateError, setDateError] = useState("");
   useEffect(() => { listTonerCartridgeModels().then(setCartridgeModels).catch(() => {}); }, []);
 
   const totalCost = history.reduce((s, h) => s + (h.price ?? 0), 0);
@@ -86,7 +87,8 @@ export function PrinterTonerHistory({
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!form.replacedDate) { toast.error("กรุณาระบุวันที่เปลี่ยนหมึก"); return; }
+    if (!form.replacedDate) { setDateError("กรุณาระบุวันที่เปลี่ยนหมึก"); return; }
+    setDateError("");
     startTransition(async () => {
       const res = await addTonerReplacement({
         assetId,
@@ -195,16 +197,13 @@ export function PrinterTonerHistory({
           </DialogHeader>
           <form onSubmit={submit} className="contents">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="col-span-2 space-y-1">
-              <Label>วันที่เปลี่ยน *</Label>
-              <DatePicker value={form.replacedDate} onChange={(v) => update("replacedDate", v)} />
-            </div>
-            <div className="space-y-1">
-              <Label>รุ่นหมึก/ตลับ</Label>
+            <Field label="วันที่เปลี่ยน" required error={dateError} className="col-span-2">
+              <DatePicker value={form.replacedDate} onChange={(v) => { update("replacedDate", v); if (dateError) setDateError(""); }} />
+            </Field>
+            <Field label="รุ่นหมึก/ตลับ">
               <Combobox value={form.cartridgeModel} onChange={(v) => update("cartridgeModel", v)} options={cartridgeModels} placeholder="เลือก/พิมพ์รุ่นหมึก เช่น TK-1175" />
-            </div>
-            <div className="space-y-1">
-              <Label>สี</Label>
+            </Field>
+            <Field label="สี">
               <Select value={form.color} onChange={(e) => update("color", e.target.value)}>
                 <option value="">-</option>
                 <option value="Black">Black</option>
@@ -212,25 +211,20 @@ export function PrinterTonerHistory({
                 <option value="Magenta">Magenta</option>
                 <option value="Yellow">Yellow</option>
               </Select>
-            </div>
-            <div className="space-y-1">
-              <Label>จำนวน (ตลับ)</Label>
+            </Field>
+            <Field label="จำนวน (ตลับ)">
               <Input type="number" inputMode="numeric" value={form.quantity} onChange={(e) => update("quantity", e.target.value)} />
-            </div>
-            <div className="space-y-1">
-              <Label>ราคารวม</Label>
+            </Field>
+            <Field label="ราคารวม">
               <Input type="number" inputMode="numeric" value={form.price} onChange={(e) => update("price", e.target.value)} />
-            </div>
-            <div className="space-y-1">
-              <Label>S/N ตลับ</Label>
+            </Field>
+            <Field label="S/N ตลับ">
               <Input value={form.serialNo} onChange={(e) => update("serialNo", e.target.value)} />
-            </div>
-            <div className="space-y-1">
-              <Label>เลขมิเตอร์/จำนวนหน้า</Label>
+            </Field>
+            <Field label="เลขมิเตอร์/จำนวนหน้า">
               <Input type="number" inputMode="numeric" value={form.pageCount} onChange={(e) => update("pageCount", e.target.value)} placeholder="ออปชัน" />
-            </div>
-            <div className="space-y-1">
-              <Label>ผู้จำหน่าย</Label>
+            </Field>
+            <Field label="ผู้จำหน่าย">
               <Select value={form.vendorId} onChange={(e) => update("vendorId", e.target.value)}>
                 <option value="">-</option>
                 {vendorOptions.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
@@ -244,9 +238,8 @@ export function PrinterTonerHistory({
                   return res;
                 }}
               />
-            </div>
-            <div className="space-y-1">
-              <Label>ผู้ดำเนินการ</Label>
+            </Field>
+            <Field label="ผู้ดำเนินการ">
               <EmployeeCombobox value={performedByEmp} onChange={setPerformedByEmp} search={searchItDeptEmployees} allowCustom={false} placeholder="เลือกเจ้าหน้าที่ IT..." />
               <QuickAddPopover
                 label="เพิ่มพนักงานใหม่"
@@ -257,22 +250,20 @@ export function PrinterTonerHistory({
                   return res;
                 }}
               />
-            </div>
-            <div className="col-span-2 space-y-1">
-              <Label>ผูกกับใบซ่อม (ถ้ามี)</Label>
+            </Field>
+            <Field label="ผูกกับใบซ่อม (ถ้ามี)" className="col-span-2">
               <Select value={form.repairTicketId} onChange={(e) => update("repairTicketId", e.target.value)} disabled={openTickets.length === 0}>
                 <option value="">{openTickets.length ? "ไม่ผูก" : "ไม่มีใบซ่อมที่เปิดอยู่"}</option>
                 {openTickets.map((t) => <option key={t.id} value={t.id}>{t.ticketNo}</option>)}
               </Select>
-            </div>
-            <div className="col-span-2 space-y-1">
-              <Label>หมายเหตุ</Label>
+            </Field>
+            <Field label="หมายเหตุ" className="col-span-2">
               <Textarea value={form.notes} onChange={(e) => update("notes", e.target.value)} />
-            </div>
+            </Field>
           </div>
           <DialogFooter>
             <Button type="button" variant="outline" size="sm" onClick={() => guardClose(false, setOpen)} disabled={pending}>ยกเลิก</Button>
-            <Button type="submit" size="sm" disabled={pending} className="gap-1.5">
+            <Button type="submit" variant="primary" size="sm" disabled={pending} className="gap-1.5">
               {pending && <Loader2 className="h-3.5 w-3.5 animate-spin" />} บันทึก
             </Button>
           </DialogFooter>

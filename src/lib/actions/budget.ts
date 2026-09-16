@@ -239,6 +239,7 @@ export async function createExpense(input: ExpenseInput): Promise<ActionResult &
     const op = await requireCap("budget:write");
     if (!input.title?.trim()) return { ok: false, error: "กรุณาระบุรายการ" };
     if (!input.date) return { ok: false, error: "กรุณาระบุวันที่" };
+    if (!input.categoryId || Number.isNaN(input.categoryId)) return { ok: false, error: "กรุณาเลือกหมวดงบ" };
     for (const [label, v] of [["ยอดฐาน", input.baseAmount], ["VAT", input.vatAmount ?? 0], ["ภาษีหัก ณ ที่จ่าย", input.whtAmount ?? 0]] as const) {
       const err = validateMoneyAmount(label, v);
       if (err) return { ok: false, error: err };

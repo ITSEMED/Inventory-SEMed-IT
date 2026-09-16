@@ -7,7 +7,7 @@ import { Pencil, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Field } from "@/components/ui/field";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useConfirm } from "@/components/ui/use-confirm";
@@ -48,14 +48,17 @@ export function DefectRowActions({ id, assetTag, notes, movementDate, movementTy
           <DialogHeader><DialogTitle>แก้ไขรายการ ({assetTag})</DialogTitle></DialogHeader>
           <form onSubmit={save} className="contents">
             <div className="grid gap-3">
-              <div className="grid gap-1.5"><Label>ประเภท</Label>
+              <Field label="ประเภท">
                 <Select value={f.type} onChange={(e) => setF((s) => ({ ...s, type: e.target.value as "retire" | "lost" }))}>
                   <option value="retire">ชำรุด</option><option value="lost">สูญหาย</option>
-                </Select></div>
-              <div className="grid gap-1.5"><Label>วันที่</Label>
-                <Input type="date" value={f.date} onChange={(e) => setF((s) => ({ ...s, date: e.target.value }))} /></div>
-              <div className="grid gap-1.5"><Label>สาเหตุ/รายละเอียด</Label>
-                <Textarea value={f.notes} onChange={(e) => setF((s) => ({ ...s, notes: e.target.value }))} /></div>
+                </Select>
+              </Field>
+              <Field label="วันที่">
+                <Input type="date" value={f.date} onChange={(e) => setF((s) => ({ ...s, date: e.target.value }))} />
+              </Field>
+              <Field label="สาเหตุ/รายละเอียด">
+                <Textarea value={f.notes} onChange={(e) => setF((s) => ({ ...s, notes: e.target.value }))} />
+              </Field>
             </div>
             <DialogFooter>
               <Button type="button" variant="ghost" onClick={() => guardClose(false, setEdit)} disabled={pending}>ยกเลิก</Button>

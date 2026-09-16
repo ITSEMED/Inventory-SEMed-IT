@@ -12,6 +12,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import {
   listBranchLocations, addBranchLocation, deleteBranchLocation, mergeBranchLocations, listLegacyLocations,
 } from "@/lib/actions/branch-locations";
+import { useConfirm } from "@/components/ui/use-confirm";
+import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 
 /**
  * จัดการรายการ "สถานที่" แบบปิดของสาขานี้ (ดู docs/adr/0005-branch-location-closed-list.md) —
@@ -28,6 +30,10 @@ export function BranchLocationManager({ branchId, branchName }: { branchId: numb
   const [pending, start] = useTransition();
   const [mergeFrom, setMergeFrom] = useState<string | null>(null);
   const [mergeToId, setMergeToId] = useState("");
+  // ไม่มี "ร่างค้างค้าง" ที่ต้องกู้คืน — ทุกปุ่มบันทึกทันทีที่กด แต่ข้อความที่พิมพ์ในช่อง "เพิ่มสถานที่ใหม่"
+  // ยังไม่กดบันทึกอาจหายได้ถ้าปิดกล่องเผลอ ๆ จึงกันไว้แค่จุดเดียวนี้
+  const { confirm, dialog: confirmDialog } = useConfirm();
+  const guardClose = useUnsavedChangesGuard(open && newLabel.trim() !== "", confirm);
 
   function reload() {
     setLoading(true);
@@ -67,7 +73,8 @@ export function BranchLocationManager({ branchId, branchName }: { branchId: numb
   }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <>
+    <Dialog open={open} onOpenChange={(v) => guardClose(v, setOpen)}>
       <DialogTrigger asChild>
         <button type="button" className="flex items-center gap-1 text-xs font-medium text-primary hover:underline">
           <MapPinPlus className="h-3.5 w-3.5" /> จัดการสถานที่
@@ -84,7 +91,7 @@ export function BranchLocationManager({ branchId, branchName }: { branchId: numb
               placeholder="เช่น ห้องตรวจ 1"
             />
           </Field>
-          <Button type="submit" size="sm" loading={pending}>เพิ่ม</Button>
+          <Button type="submit" variant="primary" size="sm" loading={pending}>เพิ่ม</Button>
         </form>
 
         <div className="space-y-1.5">
@@ -136,11 +143,13 @@ export function BranchLocationManager({ branchId, branchName }: { branchId: numb
             </Select>
             <div className="flex justify-end gap-2">
               <Button type="button" variant="ghost" size="sm" onClick={() => setMergeFrom(null)}>ยกเลิก</Button>
-              <Button type="submit" size="sm" loading={pending} disabled={!mergeToId}>ยืนยันรวม</Button>
+              <Button type="submit" variant="primary" size="sm" loading={pending} disabled={!mergeToId}>ยืนยันรวม</Button>
             </div>
           </form>
         )}
       </DialogContent>
     </Dialog>
+    {confirmDialog}
+    </>
   );
 }
