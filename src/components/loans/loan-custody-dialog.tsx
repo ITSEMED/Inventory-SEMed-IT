@@ -1,12 +1,14 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Loader2, Paperclip, FileText, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/field";
+import { FormErrorSummary } from "@/components/ui/form-error-summary";
+import { focusFirstError } from "@/lib/focus-first-error";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { DatePicker } from "@/components/ui/date-picker";
@@ -20,6 +22,8 @@ import {
 import { CUSTODY_LABELS } from "@/lib/loans/custody-labels";
 import { searchItStaff } from "@/lib/actions/lookups";
 import { uploadLoanAttachment, removeLoanAttachment } from "@/lib/actions/media";
+import { useConfirm } from "@/components/ui/use-confirm";
+import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 
 export type LoanCustodyDialogData = {
   id: number;
@@ -73,17 +77,40 @@ export function LoanCustodyDialog({
     loan.defaultAccessories.map((name) => ({ name, included: true }))
   );
   const [signature, setSignature] = useState<string | null>(null);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const summaryRef = useRef<HTMLDivElement>(null);
 
-  function submit() {
-    if (!byEmp?.fullName.trim()) { toast.error(`กรุณาเลือก${byLabel}`); return; }
-    if (!toEmp?.fullName.trim()) { toast.error(`กรุณาเลือก${toLabel}`); return; }
+  const isDirty = open && (
+    condition !== "good" || note !== "" || signature !== null ||
+    at !== todayISO() ||
+    (byEmp?.fullName ?? "") !== currentUser.fullName || (toEmp?.fullName ?? "") !== loan.borrowerFullName ||
+    JSON.stringify(accessories) !== JSON.stringify(loan.defaultAccessories.map((name) => ({ name, included: true })))
+  );
+  const { confirm, dialog: confirmDialog } = useConfirm();
+  const guardClose = useUnsavedChangesGuard(isDirty, confirm);
+
+  function validate(): Record<string, string> {
+    const next: Record<string, string> = {};
+    if (!byEmp?.fullName.trim()) next.by = `กรุณาเลือก${byLabel}`;
+    if (!toEmp?.fullName.trim()) next.to = `กรุณาเลือก${toLabel}`;
     if (!isHandover) {
       const missingNoReason = accessories.find((a) => !a.included && !a.reason?.trim());
-      if (missingNoReason) { toast.error(`กรุณาระบุเหตุผลที่ไม่ได้คืน "${missingNoReason.name}"`); return; }
+      if (missingNoReason) next.accessories = `กรุณาระบุเหตุผลที่ไม่ได้คืน "${missingNoReason.name}"`;
     }
+    return next;
+  }
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
+    const errs = validate();
+    setErrors(errs);
+    if (Object.keys(errs).length > 0) { focusFirstError(errs, { summaryRef }); return; }
+    // validate() กันไว้แล้วว่า byEmp/toEmp ไม่ null (คืน error ถ้าไม่มีชื่อ) — TS มองไม่เห็นผ่าน
+    // การเรียกฟังก์ชันแยก จึง narrow เองไม่ได้ ยืนยันด้วยมือแทน
+    const by = byEmp!, to = toEmp!;
     const input: LoanCustodyInput = {
-      at, byEmployeeId: byEmp.id, by: byEmp.fullName,
-      toEmployeeId: toEmp.id, to: toEmp.fullName,
+      at, byEmployeeId: by.id, by: by.fullName,
+      toEmployeeId: to.id, to: to.fullName,
       condition, note: note || null,
       accessories,
       signatureDataUrl: signature ?? undefined,
@@ -130,7 +157,7 @@ export function LoanCustodyDialog({
         onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setOpen(true); } }}>
         {trigger}
       </span>
-      <Dialog open={open} onOpenChange={setOpen}>
+      <Dialog open={open} onOpenChange={(o) => { if (!pending) guardClose(o, setOpen); }}>
         {/* dvh ไม่ใช่ vh — บนมือถือ vh ไม่หักแถบเครื่องมือของเบราว์เซอร์ ปุ่มยืนยันจะหลุดจอ */}
         <DialogContent className="max-h-[88dvh] max-w-lg overflow-y-auto">
           <DialogHeader>
@@ -138,12 +165,15 @@ export function LoanCustodyDialog({
           </DialogHeader>
           <p className="-mt-2 text-xs text-muted-foreground">{loan.assetLabel}</p>
 
+          <form onSubmit={submit} className="contents">
           <div className="grid gap-3">
+            <FormErrorSummary ref={summaryRef} errors={errors} />
+
             <div className="grid grid-cols-2 gap-3">
-              <Field label={byLabel}>
+              <Field label={byLabel} required error={errors.by} id="f-by">
                 <EmployeeCombobox value={byEmp} onChange={setByEmp} search={searchItStaff} placeholder="เลือกเจ้าหน้าที่..." />
               </Field>
-              <Field label={toLabel}>
+              <Field label={toLabel} required error={errors.to} id="f-to">
                 <EmployeeCombobox value={toEmp} onChange={setToEmp} placeholder="เลือกพนักงาน..." />
               </Field>
             </div>
@@ -163,6 +193,7 @@ export function LoanCustodyDialog({
 
             <Field
               label={L.accessoriesInput}
+              error={errors.accessories}
               hint={isHandover ? "แก้เพิ่ม/ลบได้เฉพาะใบนี้ ไม่กระทบค่าตั้งต้นที่ตัวเครื่อง" : "ติ๊กออกถ้าไม่ได้คืน แล้วระบุเหตุผล"}
             >
               {isHandover ? (
@@ -195,7 +226,7 @@ export function LoanCustodyDialog({
                           // eslint-disable-next-line @next/next/no-img-element
                           : <img src={a.url} alt={a.fileName ?? "รูปสภาพเครื่อง"} className="h-full w-full object-cover" />}
                       </a>
-                      <button onClick={() => onRemoveFile(a.id)} disabled={pending} aria-label="ลบรูปนี้"
+                      <button type="button" onClick={() => onRemoveFile(a.id)} disabled={pending} aria-label="ลบรูปนี้"
                         className="absolute -right-2 -top-2 flex h-6 w-6 items-center justify-center rounded-full border border-border bg-card text-muted-foreground opacity-0 transition-opacity hover:text-destructive focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 group-hover:opacity-100 [@media(hover:none)]:opacity-100">
                         <X className="h-3 w-3" aria-hidden="true" />
                       </button>
@@ -228,11 +259,13 @@ export function LoanCustodyDialog({
           </div>
 
           <DialogFooter>
-            <Button variant="ghost" onClick={() => setOpen(false)} disabled={pending}>ยกเลิก</Button>
-            <Button variant="primary" onClick={submit} loading={pending}>ยืนยัน{title}</Button>
+            <Button type="button" variant="ghost" onClick={() => guardClose(false, setOpen)} disabled={pending}>ยกเลิก</Button>
+            <Button type="submit" variant="primary" loading={pending}>ยืนยัน{title}</Button>
           </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
+      {confirmDialog}
     </>
   );
 }

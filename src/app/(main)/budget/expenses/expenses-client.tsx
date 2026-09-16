@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { toast } from "sonner";
@@ -12,6 +12,8 @@ import { DatePicker } from "@/components/ui/date-picker";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { Field } from "@/components/ui/field";
+import { FormErrorSummary } from "@/components/ui/form-error-summary";
+import { focusFirstError } from "@/lib/focus-first-error";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
@@ -325,6 +327,8 @@ function ExpenseDialog({ year, categories, vendors, projects, row, onClose, onSa
   const [projectId, setProjectId] = useState<string>(initial.projectId);
   const [note, setNote] = useState(initial.note);
   const [saving, setSaving] = useState(false);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const summaryRef = useRef<HTMLDivElement>(null);
   const { confirm, dialog: confirmDialog } = useConfirm();
 
   const num = (s: string) => { const n = Number(s.replace(/,/g, "")); return Number.isFinite(n) ? n : 0; };
@@ -341,8 +345,11 @@ function ExpenseDialog({ year, categories, vendors, projects, row, onClose, onSa
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!title.trim()) { toast.error("กรุณาระบุรายการ"); return; }
-    if (num(base) <= 0) { toast.error("กรุณาระบุยอดฐาน"); return; }
+    const errs: Record<string, string> = {};
+    if (!title.trim()) errs.title = "กรุณาระบุรายการ";
+    if (num(base) <= 0) errs.base = "กรุณาระบุยอดฐานมากกว่า 0";
+    setErrors(errs);
+    if (Object.keys(errs).length > 0) { focusFirstError(errs, { summaryRef }); return; }
     setSaving(true);
     const payload = {
       docType, docNo: docNo.trim() || null, date, title: title.trim(), categoryId,
@@ -366,6 +373,8 @@ function ExpenseDialog({ year, categories, vendors, projects, row, onClose, onSa
         </DialogHeader>
         <form onSubmit={submit} className="contents">
         <div className="grid gap-3">
+          <FormErrorSummary ref={summaryRef} errors={errors} />
+
           <div className="grid grid-cols-2 gap-3">
             <Field label="ประเภทเอกสาร">
               <Select value={docType} onChange={(e) => setDocType(e.target.value as ExpenseDocType)}>
@@ -385,13 +394,17 @@ function ExpenseDialog({ year, categories, vendors, projects, row, onClose, onSa
               </Select>
             </Field>
           </div>
-          <Field label="รายการ"><Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="เช่น โปรแกรม SAP Client" /></Field>
+          <Field label="รายการ" required error={errors.title} id="f-title">
+            <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="เช่น โปรแกรม SAP Client" />
+          </Field>
           <Field label="ผู้ขาย">
             <Input value={vendorName} onChange={(e) => setVendorName(e.target.value)} placeholder="พิมพ์ชื่อ หรือเลือกจากรายการ" list="budget-vendors" />
           </Field>
           <datalist id="budget-vendors">{vendors.map((v) => <option key={v.id} value={v.name} />)}</datalist>
           <div className="grid grid-cols-3 gap-3">
-            <Field label="ฐาน (บาท)"><Input inputMode="numeric" value={base} onChange={(e) => setBase(e.target.value)} /></Field>
+            <Field label="ฐาน (บาท)" required error={errors.base} id="f-base">
+              <Input inputMode="numeric" value={base} onChange={(e) => setBase(e.target.value)} />
+            </Field>
             <Field label="VAT"><Input inputMode="numeric" value={vat} onChange={(e) => setVat(e.target.value)} /></Field>
             <Field label="หัก ณ ที่จ่าย"><Input inputMode="numeric" value={wht} onChange={(e) => setWht(e.target.value)} /></Field>
           </div>
@@ -420,7 +433,7 @@ function ExpenseDialog({ year, categories, vendors, projects, row, onClose, onSa
         </div>
         <DialogFooter>
           <Button type="button" variant="ghost" onClick={() => guardClose(false, applyOpen)} disabled={saving}>ยกเลิก</Button>
-          <Button type="submit" variant="primary" loading={saving} disabled={!title.trim()}>บันทึก</Button>
+          <Button type="submit" variant="primary" loading={saving}>บันทึก</Button>
         </DialogFooter>
         </form>
       </DialogContent>

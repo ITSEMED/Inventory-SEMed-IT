@@ -1,11 +1,13 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { CalendarPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
+import { FormErrorSummary } from "@/components/ui/form-error-summary";
+import { focusFirstError } from "@/lib/focus-first-error";
 import { Textarea } from "@/components/ui/textarea";
 import { DatePicker } from "@/components/ui/date-picker";
 import {
@@ -31,6 +33,8 @@ export function ExtendLoanDialog({ loanId, currentEnd }: { loanId: number; curre
   const [date, setDate] = useState(initialDate);
   const [reason, setReason] = useState("");
   const [pending, start] = useTransition();
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const summaryRef = useRef<HTMLDivElement>(null);
 
   const isDirty = open && (date !== initialDate || reason !== "");
   const { confirm, dialog: confirmDialog } = useConfirm();
@@ -38,6 +42,11 @@ export function ExtendLoanDialog({ loanId, currentEnd }: { loanId: number; curre
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
+    const errs: Record<string, string> = {};
+    if (!date) errs.date = "กรุณาเลือกกำหนดคืนใหม่";
+    if (!reason.trim()) errs.reason = "ต้องระบุเหตุผลที่ขอต่ออายุ";
+    setErrors(errs);
+    if (Object.keys(errs).length > 0) { focusFirstError(errs, { summaryRef }); return; }
     start(async () => {
       const res = await extendLoan({ id: loanId, newEndDate: date, reason });
       if (!res.success) { toast.error(res.error ?? "ต่ออายุไม่สำเร็จ"); return; }
@@ -74,7 +83,9 @@ export function ExtendLoanDialog({ loanId, currentEnd }: { loanId: number; curre
 
         <form onSubmit={submit} className="contents">
         <div className="grid gap-4">
-          <Field label="กำหนดคืนใหม่" hint={`ต่อได้ครั้งละไม่เกิน ${MAX_EXTENSION_DAYS} วันจากกำหนดเดิม`}>
+          <FormErrorSummary ref={summaryRef} errors={errors} />
+
+          <Field label="กำหนดคืนใหม่" required error={errors.date} id="f-date" hint={`ต่อได้ครั้งละไม่เกิน ${MAX_EXTENSION_DAYS} วันจากกำหนดเดิม`}>
             <div className="grid gap-2">
               <DatePicker value={date} onChange={setDate} min={iso(addDays(end, 1))} max={iso(addDays(end, MAX_EXTENSION_DAYS))} clearable={false} />
               <div className="flex flex-wrap gap-2">
@@ -98,7 +109,7 @@ export function ExtendLoanDialog({ loanId, currentEnd }: { loanId: number; curre
             </div>
           </Field>
 
-          <Field label="เหตุผล" hint="บันทึกในประวัติของใบยืมพร้อมชื่อคุณ">
+          <Field label="เหตุผล" required error={errors.reason} id="f-reason" hint="บันทึกในประวัติของใบยืมพร้อมชื่อคุณ">
             <Textarea
               value={reason}
               onChange={(e) => setReason(e.target.value)}
@@ -111,7 +122,7 @@ export function ExtendLoanDialog({ loanId, currentEnd }: { loanId: number; curre
 
         <DialogFooter>
           <Button type="button" variant="ghost" onClick={() => guardClose(false, setOpen)} disabled={pending}>ยกเลิก</Button>
-          <Button type="submit" loading={pending} disabled={!reason.trim() || !date}>เลื่อนกำหนดคืน</Button>
+          <Button type="submit" loading={pending}>เลื่อนกำหนดคืน</Button>
         </DialogFooter>
         </form>
       </DialogContent>

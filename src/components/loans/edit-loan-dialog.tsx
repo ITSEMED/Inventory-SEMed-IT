@@ -1,11 +1,13 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
+import { FormErrorSummary } from "@/components/ui/form-error-summary";
+import { focusFirstError } from "@/lib/focus-first-error";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select } from "@/components/ui/select";
@@ -40,6 +42,8 @@ export function EditLoanDialog({
   const [departmentId, setDepartmentId] = useState(initial.departmentId != null ? String(initial.departmentId) : "");
   const [purpose, setPurpose] = useState(initial.purpose);
   const [note, setNote] = useState(initial.note ?? "");
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const summaryRef = useRef<HTMLDivElement>(null);
 
   const isDirty = open && (
     borrowerName !== initial.borrowerName ||
@@ -54,6 +58,11 @@ export function EditLoanDialog({
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
+    const errs: Record<string, string> = {};
+    if (!borrowerName.trim()) errs.borrowerName = "กรุณากรอกชื่อผู้ยืม";
+    if (!purpose.trim()) errs.purpose = "กรุณาระบุงานที่ใช้";
+    setErrors(errs);
+    if (Object.keys(errs).length > 0) { focusFirstError(errs, { summaryRef }); return; }
     start(async () => {
       const res = await updateLoanBorrower({
         id: loanId, borrowerName, borrowerSurname: borrowerSurname || null, borrowerPhone: borrowerPhone || null,
@@ -90,8 +99,12 @@ export function EditLoanDialog({
 
         <form onSubmit={submit} className="contents">
           <div className="grid gap-3">
+            <FormErrorSummary ref={summaryRef} errors={errors} />
+
             <div className="grid grid-cols-2 gap-3">
-              <Field label="ชื่อผู้ยืม"><Input value={borrowerName} onChange={(e) => setBorrowerName(e.target.value)} /></Field>
+              <Field label="ชื่อผู้ยืม" required error={errors.borrowerName} id="f-borrowerName">
+                <Input value={borrowerName} onChange={(e) => setBorrowerName(e.target.value)} />
+              </Field>
               <Field label="นามสกุล" hint="ไม่บังคับ"><Input value={borrowerSurname} onChange={(e) => setBorrowerSurname(e.target.value)} /></Field>
             </div>
             <div className="grid grid-cols-2 gap-3">
@@ -103,13 +116,15 @@ export function EditLoanDialog({
                 </Select>
               </Field>
             </div>
-            <Field label="ใช้สำหรับงานอะไร"><Textarea value={purpose} onChange={(e) => setPurpose(e.target.value)} rows={2} /></Field>
+            <Field label="ใช้สำหรับงานอะไร" required error={errors.purpose} id="f-purpose">
+              <Textarea value={purpose} onChange={(e) => setPurpose(e.target.value)} rows={2} />
+            </Field>
             <Field label="หมายเหตุ" hint="ไม่บังคับ"><Textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} /></Field>
           </div>
 
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={() => guardClose(false, setOpen)} disabled={pending}>ยกเลิก</Button>
-            <Button type="submit" loading={pending} disabled={!borrowerName.trim() || !purpose.trim()}>บันทึก</Button>
+            <Button type="submit" loading={pending}>บันทึก</Button>
           </DialogFooter>
         </form>
       </DialogContent>

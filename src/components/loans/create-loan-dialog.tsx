@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Plus } from "lucide-react";
@@ -11,6 +11,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select } from "@/components/ui/select";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Field } from "@/components/ui/field";
+import { FormErrorSummary } from "@/components/ui/form-error-summary";
+import { focusFirstError } from "@/lib/focus-first-error";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 import { createLoanDirect } from "@/lib/actions/loans";
@@ -50,10 +52,12 @@ export function CreateLoanDialog({ assets, departments }: { assets: LoanableAsse
   const [startDate, setStartDate] = useState(todayISO());
   const [endDate, setEndDate] = useState("");
   const [note, setNote] = useState("");
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const summaryRef = useRef<HTMLDivElement>(null);
 
   function reset() {
     setAssetIds(new Set()); setBorrowerName(""); setBorrowerSurname(""); setBorrowerPhone("");
-    setDepartmentId(""); setPurpose(""); setStartDate(todayISO()); setEndDate(""); setNote("");
+    setDepartmentId(""); setPurpose(""); setStartDate(todayISO()); setEndDate(""); setNote(""); setErrors({});
   }
 
   const isDirty = open && (
@@ -64,12 +68,20 @@ export function CreateLoanDialog({ assets, departments }: { assets: LoanableAsse
   const { confirm, dialog: confirmDialog } = useConfirm();
   const guardClose = useUnsavedChangesGuard(isDirty, confirm);
 
+  function validate(): Record<string, string> {
+    const next: Record<string, string> = {};
+    if (assetIds.size === 0) next.assetIds = "กรุณาเลือกอุปกรณ์อย่างน้อย 1 ชิ้น";
+    if (!borrowerName.trim()) next.borrowerName = "กรุณากรอกชื่อผู้ยืม";
+    if (!purpose.trim()) next.purpose = "กรุณาระบุงานที่ใช้";
+    if (!endDate) next.endDate = "กรุณาเลือกวันที่คืน";
+    return next;
+  }
+
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (assetIds.size === 0) { toast.error("กรุณาเลือกอุปกรณ์อย่างน้อย 1 ชิ้น"); return; }
-    if (!borrowerName.trim()) { toast.error("กรุณากรอกชื่อผู้ยืม"); return; }
-    if (!purpose.trim()) { toast.error("กรุณาระบุงานที่ใช้"); return; }
-    if (!endDate) { toast.error("กรุณาเลือกวันที่คืน"); return; }
+    const errs = validate();
+    setErrors(errs);
+    if (Object.keys(errs).length > 0) { focusFirstError(errs, { summaryRef }); return; }
     start(async () => {
       // แต่ละเครื่องเป็นใบยืมแยกกัน (คนละ loanNo/trackToken) — ยิงทีละใบเหมือน /api/loan-request
       // ทำฝั่งสาธารณะ กันเครื่องหนึ่งจองไม่ผ่านแล้วดึงเครื่องอื่นที่จองผ่านแล้วให้พังไปด้วย
@@ -102,17 +114,20 @@ export function CreateLoanDialog({ assets, departments }: { assets: LoanableAsse
           <DialogHeader><DialogTitle>สร้างรายการยืม</DialogTitle></DialogHeader>
           <form onSubmit={submit} className="contents">
           <div className="grid gap-3">
-            <div>
-              <p className="mb-1.5 text-sm font-medium text-foreground">อุปกรณ์ที่จะให้ยืม (เลือกได้มากกว่า 1 ชิ้น)</p>
+            <FormErrorSummary ref={summaryRef} errors={errors} />
+
+            <Field label="อุปกรณ์ที่จะให้ยืม (เลือกได้มากกว่า 1 ชิ้น)" required error={errors.assetIds} id="f-assetIds">
               <LoanDevicePicker assets={assets} value={assetIds} onToggle={toggleAsset} />
               {assetIds.size > 0 && (
                 <p className="mt-2 text-xs text-primary">
                   เลือกแล้ว {assetIds.size} เครื่อง: {assets.filter((a) => assetIds.has(a.id)).map((a) => a.label).join(", ")}
                 </p>
               )}
-            </div>
+            </Field>
             <div className="grid grid-cols-2 gap-3">
-              <Field label="ชื่อผู้ยืม"><Input value={borrowerName} onChange={(e) => setBorrowerName(e.target.value)} /></Field>
+              <Field label="ชื่อผู้ยืม" required error={errors.borrowerName} id="f-borrowerName">
+                <Input value={borrowerName} onChange={(e) => setBorrowerName(e.target.value)} />
+              </Field>
               <Field label="นามสกุล" hint="ไม่บังคับ"><Input value={borrowerSurname} onChange={(e) => setBorrowerSurname(e.target.value)} /></Field>
             </div>
             <div className="grid grid-cols-2 gap-3">
@@ -124,10 +139,14 @@ export function CreateLoanDialog({ assets, departments }: { assets: LoanableAsse
                 </Select>
               </Field>
             </div>
-            <Field label="ใช้สำหรับงานอะไร"><Textarea value={purpose} onChange={(e) => setPurpose(e.target.value)} rows={2} /></Field>
+            <Field label="ใช้สำหรับงานอะไร" required error={errors.purpose} id="f-purpose">
+              <Textarea value={purpose} onChange={(e) => setPurpose(e.target.value)} rows={2} />
+            </Field>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <Field label="วันที่จะใช้"><DatePicker value={startDate} onChange={setStartDate} /></Field>
-              <Field label="วันที่คืน"><DatePicker value={endDate} onChange={setEndDate} /></Field>
+              <Field label="วันที่คืน" required error={errors.endDate} id="f-endDate">
+                <DatePicker value={endDate} onChange={setEndDate} />
+              </Field>
             </div>
             <Field label="หมายเหตุ" hint="ไม่บังคับ"><Textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} /></Field>
           </div>
