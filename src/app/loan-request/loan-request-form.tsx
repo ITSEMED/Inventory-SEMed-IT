@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import { focusFirstError } from "@/lib/focus-first-error";
 import { ServiceSuccessIcon } from "@/components/public/service-success-panel";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,7 +13,7 @@ import { DatePicker } from "@/components/ui/date-picker";
 import { Field } from "@/components/ui/field";
 import { SignaturePad } from "@/components/repairs/signature-pad";
 import { formatTrackToken } from "@/lib/track-token";
-import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
+import { usePageExitGuard } from "@/hooks/use-page-exit-guard";
 import { LoanDevicePicker, type LoanableAsset } from "./loan-device-picker";
 import { departmentLabel, departmentIdForEmployee, DEPARTMENT_PLACEHOLDER_OPTIONAL, type DepartmentOption, type EmployeeOption } from "@/lib/public-form-options";
 
@@ -70,7 +71,7 @@ export function LoanRequestForm({ assets, departments, employees }: { assets: Lo
     assetIds.size > 0 || !!borrowerName.trim() || !!borrowerPhone.trim() ||
     !!departmentId || !!purpose.trim() || !!endDate || signature !== null
   );
-  const guardDialog = useUnsavedChangesGuard(dirty);
+  const guardDialog = usePageExitGuard(dirty);
 
   // เดิมเช็คทีละเงื่อนไขแล้ว toast ทีละอัน — ผู้แจ้งแก้ได้ทีละจุด ส่งใหม่แล้วเจอ error ถัดไปเรื่อยๆ
   // รวบรวม error ทั้งหมดครั้งเดียวเหมือนฟอร์ม report-issue/procurement-request ให้เห็นครบตั้งแต่รอบแรก
@@ -90,8 +91,7 @@ export function LoanRequestForm({ assets, departments, employees }: { assets: Lo
     const v = validate();
     setErrors(v);
     if (Object.keys(v).length > 0) {
-      const first = document.getElementById(`f-${Object.keys(v)[0]}`);
-      first?.scrollIntoView({ behavior: "smooth", block: "center" });
+      focusFirstError(v);
       return;
     }
     setSubmitting(true);

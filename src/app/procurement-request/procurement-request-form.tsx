@@ -5,13 +5,16 @@ import { AlertCircle, Loader2, Copy, Check, Camera } from "lucide-react";
 import { ServiceSuccessIcon } from "@/components/public/service-success-panel";
 import { cn } from "@/lib/utils";
 import { Select } from "@/components/ui/select";
+import { Field } from "@/components/ui/field";
+import { FormErrorSummary } from "@/components/ui/form-error-summary";
+import { focusFirstError } from "@/lib/focus-first-error";
 import { Combobox } from "@/components/ui/combobox";
 import { DatePicker } from "@/components/ui/date-picker";
 import { type PickItem } from "@/components/procurement/stock-item-picker";
 import { ItemRowsEditor, blankItemRow, type ProcItemDraft } from "@/app/(main)/procurement/item-rows-editor";
 import { validateItems } from "@/lib/procurement";
 import { formatTrackToken } from "@/lib/track-token";
-import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
+import { usePageExitGuard } from "@/hooks/use-page-exit-guard";
 import { departmentLabel, departmentIdForEmployee, DEPARTMENT_PLACEHOLDER, type DepartmentOption, type EmployeeOption } from "@/lib/public-form-options";
 
 // แถวรายการนับว่า "แตะแล้ว" ถ้าต่างจาก blankItemRow() ค่าเริ่มต้น — ใช้เช็คว่าฟอร์มมีอะไรที่ยังไม่ได้บันทึกหรือยัง
@@ -51,6 +54,7 @@ export function ProcurementRequestForm({ departments, stockItems, employees }: {
   const [priority, setPriority] = useState("medium");
   const [honeypot, setHoneypot] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const summaryRef = useRef<HTMLDivElement>(null);
   const [loading, setLoading] = useState(false);
   const [submitError, setSubmitError] = useState("");
   const [requestNo, setRequestNo] = useState<string | null>(null);
@@ -83,7 +87,7 @@ export function ProcurementRequestForm({ departments, stockItems, employees }: {
   const dirty = !trackToken && (
     !!reporterName.trim() || !!departmentId || !!neededByDate || !!reason.trim() || items.some(isItemTouched)
   );
-  const guardDialog = useUnsavedChangesGuard(dirty);
+  const guardDialog = usePageExitGuard(dirty);
 
   // เซฟ draft ทุกครั้งที่ข้อความเปลี่ยน — ล้างทิ้งถ้าฟอร์มว่างหรือส่งสำเร็จแล้ว
   useEffect(() => {
@@ -108,8 +112,8 @@ export function ProcurementRequestForm({ departments, stockItems, employees }: {
     const v = validate();
     setErrors(v);
     if (Object.keys(v).length > 0) {
-      const first = document.getElementById(Object.keys(v)[0]);
-      first?.scrollIntoView({ behavior: "smooth", block: "center" });
+      // prefix "" — ฟอร์มนี้ใช้ชื่อคีย์เป็น id ของช่องตรงๆ (ไม่มีคำนำหน้า f-) ต่างจากฟอร์มสาธารณะใบอื่น
+      focusFirstError(v, { prefix: "", summaryRef });
       return;
     }
     setLoading(true);
@@ -221,31 +225,33 @@ export function ProcurementRequestForm({ departments, stockItems, employees }: {
     <form onSubmit={handleSubmit} className="space-y-5" noValidate>
       <input type="text" name="website" value={honeypot} onChange={(e) => setHoneypot(e.target.value)} className="absolute -left-[9999px] h-0 w-0 opacity-0" tabIndex={-1} autoComplete="off" aria-hidden />
 
-      <Field id="reporterName" label="ชื่อผู้ขอ" required error={errors.reporterName}>
+      <FormErrorSummary ref={summaryRef} errors={errors} idPrefix="" />
+
+      <Field size="lg" id="reporterName" label="ชื่อผู้ขอ" required error={errors.reporterName}>
         <Combobox value={reporterName} onChange={pickEmployee} options={employeeNames} allowCreate={false} placeholder="เลือกชื่อพนักงาน…" openDirection="down" />
       </Field>
 
-      <Field id="departmentId" label="แผนก" required error={errors.departmentId}>
+      <Field size="lg" id="departmentId" label="แผนก" required error={errors.departmentId}>
         <Select id="departmentId" aria-label="แผนก" aria-invalid={!!errors.departmentId} aria-describedby={errors.departmentId ? "departmentId-error" : undefined} value={departmentId} onChange={(e) => setDepartmentId(e.target.value)} className={inputClass(!!errors.departmentId)}>
           <option value="">{DEPARTMENT_PLACEHOLDER}</option>
           {departments.map((d) => <option key={d.id} value={String(d.id)}>{departmentLabel(d)}</option>)}
         </Select>
       </Field>
 
-      <Field id="items" label="อุปกรณ์ที่ต้องการ" required error={errors.items}>
+      <Field size="lg" id="items" label="อุปกรณ์ที่ต้องการ" required error={errors.items}>
         <ItemRowsEditor value={items} onChange={setItems} stockItems={stockItems} showCategory={false} showOldAsset={false} disallowOutOfStock maxRows={10} />
         <p className="mt-1 text-xs text-muted-foreground">เลือกจากคลังที่มี หรือพิมพ์ชื่อของที่ไม่มีในคลังแล้วกดยืนยัน · ขอหลายอย่างในใบเดียวได้</p>
       </Field>
 
-      <Field id="neededByDate" label="ต้องการใช้ภายในวันที่">
+      <Field size="lg" id="neededByDate" label="ต้องการใช้ภายในวันที่">
         <DatePicker id="neededByDate" value={neededByDate} onChange={setNeededByDate} min={todayISO()} placeholder="เลือกวันที่" className={cn("h-auto py-3 text-base")} />
       </Field>
 
-      <Field id="reason" label="เหตุผล / รายละเอียด (ไม่บังคับ)">
+      <Field size="lg" id="reason" label="เหตุผล / รายละเอียด (ไม่บังคับ)">
         <textarea id="reason" value={reason} onChange={(e) => setReason(e.target.value)} rows={3} placeholder="เช่น ตัวเดิมเสีย ใช้งานไม่ได้" className={inputClass(false)} />
       </Field>
 
-      <Field id="priority" label="ความเร่งด่วน" group>
+      <Field size="lg" id="priority" label="ความเร่งด่วน" group>
         <div className="grid grid-cols-3 gap-2">
           {(["low", "medium", "high"] as const).map((p) => {
             const on = priority === p;
@@ -280,24 +286,3 @@ function inputClass(hasError: boolean) {
   );
 }
 
-/** group=true สำหรับ radio group — fieldset/legend แทน label[for] ที่ไม่มี control จริงให้ชี้ (เดิมชี้ไปที่
- *  id ที่ไม่มีอยู่จริงเลยด้วยซ้ำ เพราะ <div> ลูกไม่เคยได้ id นั้น) */
-function Field({ id, label, required, error, group, children }: { id: string; label: string; required?: boolean; error?: string; group?: boolean; children: React.ReactNode }) {
-  const errorEl = error && <p id={`${id}-error`} role="alert" className="text-xs text-destructive">{error}</p>;
-  if (group) {
-    return (
-      <fieldset className="space-y-1.5">
-        <legend className="text-sm font-medium tracking-tight text-foreground">{label} {required && <span className="text-destructive">*</span>}</legend>
-        {children}
-        {errorEl}
-      </fieldset>
-    );
-  }
-  return (
-    <div className="space-y-1.5">
-      <label htmlFor={id} className="block text-sm font-medium tracking-tight text-foreground">{label} {required && <span className="text-destructive">*</span>}</label>
-      {children}
-      {errorEl}
-    </div>
-  );
-}

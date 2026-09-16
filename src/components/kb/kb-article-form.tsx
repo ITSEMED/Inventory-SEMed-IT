@@ -18,7 +18,7 @@ const CropDialog = dynamic(() => import("@/components/ui/crop-dialog").then((m) 
 import { createKbArticle, updateKbArticle, deleteKbArticle } from "@/lib/actions/kb";
 import { createKbCategory } from "@/lib/actions/kb-category";
 import { uploadKbAttachment, removeKbAttachment } from "@/lib/actions/media";
-import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
+import { usePageExitGuard } from "@/hooks/use-page-exit-guard";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useFormDraft } from "@/lib/use-form-draft";
 import { cn } from "@/lib/utils";
@@ -103,7 +103,7 @@ export function KbArticleForm({
     || tags.length !== initial.tags.length || tags.some((t, i) => t !== initial.tags[i])
     || pendingFiles.length > 0;
 
-  const guardDialog = useUnsavedChangesGuard(dirty);
+  const guardDialog = usePageExitGuard(dirty);
 
   // ร่างกันหาย — เนื้อหา markdown มักยาว รีเฟรชพลาด/idle-logout หลุดแล้วพิมพ์ใหม่ทั้งใบไม่คุ้ม
   const draftKey = isEdit ? `kb-draft:${article!.id}` : "kb-draft:new";

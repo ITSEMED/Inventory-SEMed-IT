@@ -7,10 +7,13 @@ import { AlertCircle, Loader2, Copy, Check, ImagePlus, X, Camera } from "lucide-
 import { ServiceSuccessIcon } from "@/components/public/service-success-panel";
 import { cn } from "@/lib/utils";
 import { Select } from "@/components/ui/select";
+import { Field } from "@/components/ui/field";
+import { FormErrorSummary } from "@/components/ui/form-error-summary";
+import { focusFirstError } from "@/lib/focus-first-error";
 import { Combobox } from "@/components/ui/combobox";
 import { DatePicker } from "@/components/ui/date-picker";
 import { formatTrackToken } from "@/lib/track-token";
-import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
+import { usePageExitGuard } from "@/hooks/use-page-exit-guard";
 import { departmentLabel, departmentIdForEmployee, DEPARTMENT_PLACEHOLDER, type DepartmentOption, type EmployeeOption } from "@/lib/public-form-options";
 
 type FieldDTO = {
@@ -65,7 +68,7 @@ export function ReportForm({ departments, sites, fields, maxFiles, priorityLabel
   // เปลี่ยน stream → router.push ไป searchParams ใหม่ (ไม่ใช่ window.location.href) เพราะ:
   //  1. fields/SLA ผูกกับ stream ต่างกัน page.tsx (Server Component เดียวกัน) จะ fetch ใหม่ให้เองเมื่อ
   //     searchParams เปลี่ยน — ไม่ต้องรีโหลดทั้งเอกสารเพื่อ sync props เหมือนที่เข้าใจกันมาก่อน
-  //  2. window.location.href เดิมเป็น hard navigation ชนกับ useUnsavedChangesGuard ที่ผูก beforeunload
+  //  2. window.location.href เดิมเป็น hard navigation ชนกับ usePageExitGuard ที่ผูก beforeunload
   //     ไว้ (dirty=true ตลอดตอนกำลังกรอก) ทำให้เจอกล่อง native "Leave site?" ที่น่ากลัวของเบราว์เซอร์
   //     เอง (ไม่ใช่กล่องสวยของแอป) ทั้งที่แค่จะสลับประเภทคำร้อง — router.push เป็น client-side
   //     transition ไม่ trigger beforeunload เลย ผลพลอยได้: ข้อความ/รูปที่กรอกไว้ก่อนสลับไม่หายด้วย
@@ -77,6 +80,7 @@ export function ReportForm({ departments, sites, fields, maxFiles, priorityLabel
   const [dragOver, setDragOver] = useState(false);
   const [honeypot, setHoneypot] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const summaryRef = useRef<HTMLDivElement>(null);
   const [loading, setLoading] = useState(false);
   const [submitError, setSubmitError] = useState("");
   const [requestNo, setRequestNo] = useState<string | null>(null);
@@ -115,7 +119,7 @@ export function ReportForm({ departments, sites, fields, maxFiles, priorityLabel
   // เตือนก่อนออกถ้ากรอก/แนบรูปไว้แล้วแต่ยังไม่ส่ง — ปุ่ม "กลับหน้าบริการ" ที่เพิ่งเพิ่มทำให้ออกจากหน้านี้ได้ง่ายขึ้น
   // จนเสี่ยงข้อมูลหายโดยไม่รู้ตัว ปิดเงื่อนไขทันทีที่ส่งสำเร็จ (มี trackToken) ไม่งั้นกดลิงก์ในการ์ดผลลัพธ์จะโดนถามซ้ำ
   const dirty = !trackToken && (files.length > 0 || Object.values(values).some((v) => (Array.isArray(v) ? v.length > 0 : !!v)));
-  const guardDialog = useUnsavedChangesGuard(dirty);
+  const guardDialog = usePageExitGuard(dirty);
 
   const getStr = (k: string) => (typeof values[k] === "string" ? (values[k] as string) : "");
   const getArr = (k: string) => (Array.isArray(values[k]) ? (values[k] as string[]) : []);
@@ -191,9 +195,7 @@ export function ReportForm({ departments, sites, fields, maxFiles, priorityLabel
     // focus ด้วย ไม่ใช่แค่ scrollIntoView — บนมือถือการเลื่อนจออย่างเดียวไม่บอกว่า "ช่องไหนผิด"
     // และ screen reader ไม่ประกาศอะไรเลย (preventScroll กัน scroll ซ้อนกับ smooth scroll ด้านบน)
     if (Object.keys(v).length > 0) {
-      const first = document.getElementById(`f-${Object.keys(v)[0]}`);
-      first?.scrollIntoView({ behavior: "smooth", block: "center" });
-      first?.focus?.({ preventScroll: true });
+      focusFirstError(v, { summaryRef });
       return;
     }
     setLoading(true); setSubmitError("");
@@ -303,15 +305,17 @@ export function ReportForm({ departments, sites, fields, maxFiles, priorityLabel
     <form onSubmit={handleSubmit} className="space-y-5" noValidate>
       <input type="text" name="website" value={honeypot} onChange={(e) => setHoneypot(e.target.value)} className="absolute -left-[9999px] h-0 w-0 opacity-0" tabIndex={-1} autoComplete="off" aria-hidden />
 
+      <FormErrorSummary ref={summaryRef} errors={errors} />
+
       {/* เลือกประเภทคำร้อง — โผล่เฉพาะตอนมี stream เปิดใช้งานมากกว่า 1 ตัว (ตอนนี้ยังมีแค่ it_support) */}
       {streamOptions && streamOptions.length > 1 && (
-        <FieldWrap id="f-stream" label="ประเภทคำร้อง" required>
+        <Field size="lg" id="f-stream" label="ประเภทคำร้อง" required>
           <Select id="f-stream" aria-label="ประเภทคำร้อง" value={pendingStream}
             onChange={(e) => { setPendingStream(e.target.value); router.push(`/report-issue?stream=${e.target.value}`); }}
             className={inputClass(false)}>
             {streamOptions.map((s) => <option key={s.code} value={s.code}>{s.name}</option>)}
           </Select>
-        </FieldWrap>
+        </Field>
       )}
 
       {fields.map((f, i) => {
@@ -327,7 +331,7 @@ export function ReportForm({ departments, sites, fields, maxFiles, priorityLabel
             {SECTION_LABEL[section]}
           </h2>
         )}
-        <FieldWrap id={`f-${f.key}`} label={f.label} required={f.required} error={errors[f.key]} group={f.type === "checkbox" || f.type === "radio"}>
+        <Field size="lg" id={`f-${f.key}`} label={f.label} required={f.required} error={errors[f.key]} group={f.type === "checkbox" || f.type === "radio"}>
           {f.type === "text" && f.mapsTo === "reporterName" ? (
             // พิมพ์ค้นหา/เลือกจากทะเบียนพนักงานได้ (เลือกแล้วดึงแผนกให้อัตโนมัติ) แต่ยังพิมพ์ชื่อเองได้เสมอ
             // ถ้าหาไม่เจอในลิสต์ — allowCreate เปิดไว้ ต่างจาก procurement-request ที่บังคับเลือกจากลิสต์
@@ -385,13 +389,13 @@ export function ReportForm({ departments, sites, fields, maxFiles, priorityLabel
               )}
             </>
           )}
-        </FieldWrap>
+        </Field>
         </Fragment>
         );
       })}
 
       {/* แนบรูป (ไม่บังคับ) — ลาก-วาง / วางจาก clipboard / คลิกเลือก */}
-      <FieldWrap id="f-attach" label={`แนบรูปหน้าจอ/รูปปัญหา (ไม่บังคับ · สูงสุด ${MAX_FILES} รูป)`}>
+      <Field size="lg" id="f-attach" label={`แนบรูปหน้าจอ/รูปปัญหา (ไม่บังคับ · สูงสุด ${MAX_FILES} รูป)`}>
         <div
           onDragOver={(e) => { e.preventDefault(); if (files.length < MAX_FILES) setDragOver(true); }}
           onDragLeave={() => setDragOver(false)}
@@ -440,7 +444,7 @@ export function ReportForm({ departments, sites, fields, maxFiles, priorityLabel
             </div>
           )}
         </div>
-      </FieldWrap>
+      </Field>
 
       {submitError && (
         <div role="alert" className="flex items-center gap-2 rounded-xl border border-destructive/25 bg-destructive/10 px-3.5 py-2.5">
@@ -470,30 +474,3 @@ function fieldErrorId(id: string) {
   return `${id}-error`;
 }
 
-/** group=true สำหรับ checkbox/radio — ใช้ fieldset/legend แทน label[for] ที่ชี้ไปที่ <div>
- *  (label[for] ใช้ได้เฉพาะ form control จริง ชี้ไปที่ div เฉยๆ ไม่ผูกอะไรเลยสำหรับ screen reader) */
-function FieldWrap({ id, label, required, error, group, children }: { id: string; label: string; required?: boolean; error?: string; group?: boolean; children: React.ReactNode }) {
-  const errorEl = error && <p id={fieldErrorId(id)} role="alert" className="text-sm text-destructive">{error}</p>;
-  if (group) {
-    return (
-      // id + tabIndex=-1 — เดิม fieldset ของกลุ่ม checkbox/radio ไม่มี id เลย พอ submit แล้ว error ตกที่
-      // ช่องกลุ่ม (เช่น "ประเภทปัญหา" ที่แอดมินตั้งเป็นบังคับได้) document.getElementById(`f-${key}`)
-      // จึงคืน null เงียบ ๆ → ไม่เลื่อนจอ ไม่โฟกัส ไม่มี toast อะไรเลย ผู้ใช้กด "ส่งคำร้อง" แล้วหน้านิ่งสนิท
-      // ทั้งที่ error โผล่อยู่เหนือจอไปหนึ่งถึงสองหน้า (เจอตอนรีวิวมือถือ 2569-08-30)
-      // บั๊กเดียวกันนี้แก้ที่ access-request-form.tsx ไปแล้วตั้งแต่ 2569-08-26 แต่ไม่ได้ย้อนมาแก้ที่นี่
-      // tabIndex=-1 ทำให้ fieldset โฟกัสได้แม้ยังไม่มีตัวเลือกไหนถูกติ๊ก
-      <fieldset id={id} tabIndex={-1} className="space-y-1.5 rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-destructive/40 focus-visible:ring-offset-2 focus-visible:ring-offset-background">
-        <legend className="text-sm font-medium tracking-tight text-foreground">{label} {required && <span className="text-destructive">*</span>}</legend>
-        {children}
-        {errorEl}
-      </fieldset>
-    );
-  }
-  return (
-    <div className="space-y-1.5">
-      <label htmlFor={id} className="block text-sm font-medium tracking-tight text-foreground">{label} {required && <span className="text-destructive">*</span>}</label>
-      {children}
-      {errorEl}
-    </div>
-  );
-}

@@ -32,7 +32,7 @@ test("ห้ามใช้ window.confirm / alert / prompt — ใช้ useCon
   // ยกเว้นตอนที่มาจาก useConfirm() (เป็น promise ต้องมี await นำหน้า) และ property ของ object
   const ALLOW = new Set<string>([
     // beforeunload/popstate ต้องตัดสินใจแบบ synchronous — dialog ที่เป็น promise ใช้แทนไม่ได้จริง ๆ
-    "src/hooks/use-unsaved-changes-guard.ts",
+    "src/hooks/use-page-exit-guard.ts",
   ]);
   /**
    * ค้างไว้: ยังเป็น `confirm()` ของเบราว์เซอร์ รอแปลงเป็น useConfirm() ทีละไฟล์
@@ -689,4 +689,23 @@ test("ห้าม export ตัวนับ login failure — client โกห�
   }
   assert.deepEqual(bad, [], "ฟังก์ชันเหล่านี้ต้องเป็น private ในไฟล์ ให้ signIn() เรียกเองเท่านั้น:\n  " + bad.join("\n  "));
   assert.ok(/export\s+async\s+function\s+signIn\b/.test(src), "login-guard.ts ต้อง export signIn() ที่ตรวจรหัสผ่านฝั่ง server");
+});
+
+test("ห้ามประกาศคอมโพเนนต์ชื่อ Field/FieldWrap นอก ui/field.tsx — ต้องใช้ <Field> ตัวกลางตัวเดียว (DESIGN.md §7)", () => {
+  // เคยมี 4 สำเนาในฟอร์มสาธารณะแล้วหลุดจากกันจริง: บั๊ก "กดส่งแล้วหน้านิ่งสนิท" (fieldset กลุ่มไม่มี id
+  // ให้โฟกัส) ถูกแก้แค่ 2 ใน 4 สำเนา ส่วนตัวกลางที่ไดอะล็อก 25 ใบใช้อยู่กลับไม่มี required/aria-invalid
+  // เลย — รวมเหลือชุดเดียวไปแล้ว 2569-09-16 เทสต์นี้กันไม่ให้สำเนาที่ 5 เกิดใหม่
+  const bad = FILES.filter((f) => f !== "src/components/ui/field.tsx").filter((f) =>
+    /(?:function|const)\s+(?:Field|FieldWrap)/.test(code(f))
+  );
+  assert.deepEqual(bad, [], `ไฟล์เหล่านี้ประกาศ Field/FieldWrap เอง — ให้ import { Field } from "@/components/ui/field" แทน (ถ้าเป็นคู่ "ป้าย: ค่า" แบบอ่านอย่างเดียว ให้ตั้งชื่ออื่น เช่น Fact)`);
+});
+
+test("ห้ามเขียนโค้ดเลื่อนจอไปหา error เอง — ต้องใช้ focusFirstError() (DESIGN.md §7)", () => {
+  // เดิมก๊อปกันไว้ 6 ที่แล้วหลุดจากกัน: 3 ใน 6 มีแต่ scrollIntoView ไม่มี focus() ผู้ใช้มือถือ/
+  // screen reader จึงไม่รู้ว่าช่องไหนผิด (กติกา MUST "on submit, focus first error")
+  const bad = FILES.filter((f) => f !== "src/lib/focus-first-error.ts").filter((f) =>
+    /getElementById\([`"']f-|getElementById\(Object\.keys\(/.test(code(f))
+  );
+  assert.deepEqual(bad, [], 'ไฟล์เหล่านี้หาช่องที่ผิดเอง — ให้เรียก focusFirstError(errors) จาก "@/lib/focus-first-error" แทน');
 });

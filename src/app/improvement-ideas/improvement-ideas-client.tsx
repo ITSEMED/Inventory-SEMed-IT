@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import { focusFirstError } from "@/lib/focus-first-error";
 import type { EmployeeOption } from "@/lib/public-form-options";
 import { ImprovementIdeaListing, type PublicIdeaRow } from "./improvement-idea-listing";
 import { ImprovementIdeaForm, type IdeaFormErrors } from "./improvement-idea-form";
@@ -74,8 +75,7 @@ export function ImprovementIdeasClient({ ideas, employees }: { ideas: PublicIdea
     if (!description.trim()) next.description = "กรุณาเล่ารายละเอียด";
     setErrors(next);
     if (Object.keys(next).length > 0) {
-      const first = document.getElementById(`f-${Object.keys(next)[0]}`);
-      first?.scrollIntoView({ behavior: "smooth", block: "center" });
+      focusFirstError(next);
       return;
     }
     setStep(2);
@@ -93,8 +93,7 @@ export function ImprovementIdeasClient({ ideas, employees }: { ideas: PublicIdea
     if (!reporterName.trim() || reporterEmployeeId == null) next.reporterName = "กรุณาเลือกชื่อจากทะเบียนพนักงาน";
     setErrors(next);
     if (Object.keys(next).length > 0) {
-      const first = document.getElementById(`f-${Object.keys(next)[0]}`);
-      first?.scrollIntoView({ behavior: "smooth", block: "center" });
+      focusFirstError(next);
       return;
     }
     setSubmitting(true);

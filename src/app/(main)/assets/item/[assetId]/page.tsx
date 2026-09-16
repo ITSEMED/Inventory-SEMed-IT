@@ -96,7 +96,9 @@ function Chip({ label, value, tone = "neutral" }: { label: string; value: React.
   );
 }
 
-function Field({ label, value }: { label: string; value: React.ReactNode }) {
+/** Fact — คู่ "ป้าย: ค่า" แบบอ่านอย่างเดียว คนละเรื่องกับ <Field> ของฟอร์ม (ui/field.tsx) ที่ใช้ครอบ
+ *  control ให้กรอกได้ — เดิมชื่อ Field เหมือนกันจนอ่านเผินๆ แยกไม่ออก (เปลี่ยนชื่อ 2569-09-16) */
+function Fact({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <div>
       <p className="text-xs uppercase tracking-wider text-muted-foreground">{label}</p>
@@ -492,34 +494,34 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
   const manualSpecContent = spec && (
     <>
       <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-        <Field label="ประเภท" value={spec.deviceType} />
-        <Field label="CPU" value={spec.cpu} />
-        <Field label="RAM" value={spec.ram} />
-        <Field label="VGA" value={spec.vga} />
+        <Fact label="ประเภท" value={spec.deviceType} />
+        <Fact label="CPU" value={spec.cpu} />
+        <Fact label="RAM" value={spec.ram} />
+        <Fact label="VGA" value={spec.vga} />
         {/* storage/motherboard/psu/caseChassis/cooler/otherSpec sync มาจาก BOM ที่ active เท่านั้น
             (ดู syncComponentSpec) — ซ่อนไว้ถ้าไม่มีค่า กันหน้ารกสำหรับเครื่องที่ไม่ได้ track BOM */}
-        {spec.storage && <Field label="Storage/SSD" value={spec.storage} />}
-        {spec.motherboard && <Field label="เมนบอร์ด" value={spec.motherboard} />}
-        {spec.psu && <Field label="Power Supply" value={spec.psu} />}
-        {spec.caseChassis && <Field label="เคส" value={spec.caseChassis} />}
-        {spec.cooler && <Field label="ชุดระบายความร้อน" value={spec.cooler} />}
-        {spec.otherSpec && <Field label="ชิ้นส่วนอื่น" value={spec.otherSpec} />}
-        <Field label="จอ (ข้อความ)" value={spec.monitorInfo} />
-        <Field label="OS License" value={spec.osLicenseType} />
+        {spec.storage && <Fact label="Storage/SSD" value={spec.storage} />}
+        {spec.motherboard && <Fact label="เมนบอร์ด" value={spec.motherboard} />}
+        {spec.psu && <Fact label="Power Supply" value={spec.psu} />}
+        {spec.caseChassis && <Fact label="เคส" value={spec.caseChassis} />}
+        {spec.cooler && <Fact label="ชุดระบายความร้อน" value={spec.cooler} />}
+        {spec.otherSpec && <Fact label="ชิ้นส่วนอื่น" value={spec.otherSpec} />}
+        <Fact label="จอ (ข้อความ)" value={spec.monitorInfo} />
+        <Fact label="OS License" value={spec.osLicenseType} />
         {/* กรอกเองแยกต่างหากจาก EDR ที่ Agent ตรวจจับอัตโนมัติ (แท็บ "ข้อมูลจาก Agent" ถ้ามีผูกไว้) —
             อาจไม่ตรงกัน ระบุ "(บันทึกเอง)" กันสับสนว่าเป็นค่าเดียวกัน */}
-        <Field label="EDR (บันทึกเอง)" value={spec.edrInstalled ? "ติดตั้งแล้ว" : "ยังไม่ติดตั้ง"} />
-        <Field label="AnyDesk ID" value={spec.anyDeskId} />
+        <Fact label="EDR (บันทึกเอง)" value={spec.edrInstalled ? "ติดตั้งแล้ว" : "ยังไม่ติดตั้ง"} />
+        <Fact label="AnyDesk ID" value={spec.anyDeskId} />
       </div>
       <div className="rounded-xl border border-border bg-foreground/[0.02] p-4">
         <p className="mb-3 text-xs uppercase tracking-wider text-muted-foreground">ข้อมูลลับ (เข้ารหัส)</p>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
-          <Field label="Windows Key" value={<RevealField assetId={asset.id} field="osProductKey" hasValue={!!spec.osProductKey} />} />
-          <Field label="MS Product Key" value={<RevealField assetId={asset.id} field="msProductKey" hasValue={!!spec.msProductKey} />} />
-          <Field label="AnyDesk Pass" value={<RevealField assetId={asset.id} field="anyDeskPass" hasValue={!!spec.anyDeskPass} />} />
-          <Field label="Ubuntu Pass" value={<RevealField assetId={asset.id} field="ubuntuPass" hasValue={!!spec.ubuntuPass} />} />
-          <Field label="OM ID" value={<RevealField assetId={asset.id} field="omId" hasValue={!!spec.omId} />} />
-          <Field label="OM Pass" value={<RevealField assetId={asset.id} field="omPass" hasValue={!!spec.omPass} />} />
+          <Fact label="Windows Key" value={<RevealField assetId={asset.id} field="osProductKey" hasValue={!!spec.osProductKey} />} />
+          <Fact label="MS Product Key" value={<RevealField assetId={asset.id} field="msProductKey" hasValue={!!spec.msProductKey} />} />
+          <Fact label="AnyDesk Pass" value={<RevealField assetId={asset.id} field="anyDeskPass" hasValue={!!spec.anyDeskPass} />} />
+          <Fact label="Ubuntu Pass" value={<RevealField assetId={asset.id} field="ubuntuPass" hasValue={!!spec.ubuntuPass} />} />
+          <Fact label="OM ID" value={<RevealField assetId={asset.id} field="omId" hasValue={!!spec.omId} />} />
+          <Fact label="OM Pass" value={<RevealField assetId={asset.id} field="omPass" hasValue={!!spec.omPass} />} />
         </div>
       </div>
     </>
@@ -788,32 +790,32 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
             {(asset.mobileDetails || asset.phoneDetails?.phoneNumber || asset.networkDetails || asset.printerDetails?.tonerCartridges) && (
             <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
               {/* เครื่องพิมพ์ */}
-              {asset.printerDetails?.tonerCartridges && <Field label="รุ่นตลับหมึกที่ใช้อยู่" value={asset.printerDetails.tonerCartridges} />}
+              {asset.printerDetails?.tonerCartridges && <Fact label="รุ่นตลับหมึกที่ใช้อยู่" value={asset.printerDetails.tonerCartridges} />}
               {/* มือถือ / แท็บเล็ต */}
               {asset.mobileDetails && (
                 <>
-                  {asset.mobileDetails.numberLabel && <Field label="NO" value={asset.mobileDetails.numberLabel} />}
-                  <Field label="เบอร์โทรศัพท์" value={asset.mobileDetails.phoneNumber} />
-                  <Field label="IMEI" value={<span className="font-mono text-sm">{asset.mobileDetails.imei ?? "-"}</span>} />
+                  {asset.mobileDetails.numberLabel && <Fact label="NO" value={asset.mobileDetails.numberLabel} />}
+                  <Fact label="เบอร์โทรศัพท์" value={asset.mobileDetails.phoneNumber} />
+                  <Fact label="IMEI" value={<span className="font-mono text-sm">{asset.mobileDetails.imei ?? "-"}</span>} />
                   {asset.mobileDetails.simPackage && (
-                    <Field label="แพ็คเกจซิม" value={`${asset.mobileDetails.simPackage}${asset.mobileDetails.simPackagePrice ? ` · ${formatCurrency(Number(asset.mobileDetails.simPackagePrice))}` : ""}${asset.mobileDetails.simBillingCycle === "monthly" ? "/เดือน" : asset.mobileDetails.simBillingCycle === "yearly" ? "/ปี" : ""}`} />
+                    <Fact label="แพ็คเกจซิม" value={`${asset.mobileDetails.simPackage}${asset.mobileDetails.simPackagePrice ? ` · ${formatCurrency(Number(asset.mobileDetails.simPackagePrice))}` : ""}${asset.mobileDetails.simBillingCycle === "monthly" ? "/เดือน" : asset.mobileDetails.simBillingCycle === "yearly" ? "/ปี" : ""}`} />
                   )}
                 </>
               )}
               {/* โทรศัพท์ตั้งโต๊ะ */}
-              {asset.phoneDetails?.phoneNumber && <Field label="เบอร์โทรศัพท์" value={asset.phoneDetails.phoneNumber} />}
+              {asset.phoneDetails?.phoneNumber && <Fact label="เบอร์โทรศัพท์" value={asset.phoneDetails.phoneNumber} />}
               {/* เครือข่าย / access control */}
               {asset.networkDetails && (
                 <>
-                  {asset.networkDetails.label && <Field label="Label" value={asset.networkDetails.label} />}
-                  {asset.networkDetails.ipAddress && <Field label="IP Address" value={<span className="font-mono text-sm">{asset.networkDetails.ipAddress}</span>} />}
-                  {asset.networkDetails.publicIp && <Field label="Public IP" value={<span className="font-mono text-sm">{asset.networkDetails.publicIp}</span>} />}
-                  {asset.networkDetails.dhcpRange && <Field label="DHCP Range" value={<span className="font-mono text-sm">{asset.networkDetails.dhcpRange}</span>} />}
-                  {asset.networkDetails.macAddress && <Field label="MAC" value={<span className="font-mono text-sm">{asset.networkDetails.macAddress}</span>} />}
-                  {asset.networkDetails.firmwareVersion && <Field label="Firmware" value={asset.networkDetails.firmwareVersion} />}
-                  {asset.networkDetails.port != null && <Field label="Port" value={asset.networkDetails.port} />}
-                  {asset.networkDetails.simNumber && <Field label="เบอร์ซิม" value={asset.networkDetails.simNumber} />}
-                  {asset.networkDetails.simRenewalDate && <Field label="วันต่ออายุซิม" value={formatDate(asset.networkDetails.simRenewalDate)} />}
+                  {asset.networkDetails.label && <Fact label="Label" value={asset.networkDetails.label} />}
+                  {asset.networkDetails.ipAddress && <Fact label="IP Address" value={<span className="font-mono text-sm">{asset.networkDetails.ipAddress}</span>} />}
+                  {asset.networkDetails.publicIp && <Fact label="Public IP" value={<span className="font-mono text-sm">{asset.networkDetails.publicIp}</span>} />}
+                  {asset.networkDetails.dhcpRange && <Fact label="DHCP Range" value={<span className="font-mono text-sm">{asset.networkDetails.dhcpRange}</span>} />}
+                  {asset.networkDetails.macAddress && <Fact label="MAC" value={<span className="font-mono text-sm">{asset.networkDetails.macAddress}</span>} />}
+                  {asset.networkDetails.firmwareVersion && <Fact label="Firmware" value={asset.networkDetails.firmwareVersion} />}
+                  {asset.networkDetails.port != null && <Fact label="Port" value={asset.networkDetails.port} />}
+                  {asset.networkDetails.simNumber && <Fact label="เบอร์ซิม" value={asset.networkDetails.simNumber} />}
+                  {asset.networkDetails.simRenewalDate && <Fact label="วันต่ออายุซิม" value={formatDate(asset.networkDetails.simRenewalDate)} />}
                 </>
               )}
             </div>
@@ -867,8 +869,8 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
                     <p className="col-span-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground md:col-span-3">
                       <KeyRound className="h-3 w-3" /> รหัสล็อกอินอุปกรณ์
                     </p>
-                    {asset.networkDetails.loginUser && <Field label="ผู้ใช้" value={<span className="font-mono text-sm">{asset.networkDetails.loginUser}</span>} />}
-                    <Field label="รหัสผ่าน" value={<RevealField assetId={asset.id} source="network" hasValue={!!asset.networkDetails.loginPassEnc} />} />
+                    {asset.networkDetails.loginUser && <Fact label="ผู้ใช้" value={<span className="font-mono text-sm">{asset.networkDetails.loginUser}</span>} />}
+                    <Fact label="รหัสผ่าน" value={<RevealField assetId={asset.id} source="network" hasValue={!!asset.networkDetails.loginPassEnc} />} />
                   </>
                 )}
                 {asset.networkDetails.hikconnectPassEnc && (
@@ -876,7 +878,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
                     <p className="col-span-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground md:col-span-3">
                       <KeyRound className="h-3 w-3" /> Hikconnect
                     </p>
-                    <Field label="รหัสผ่าน" value={<RevealField assetId={asset.id} source="hikconnect" hasValue={!!asset.networkDetails.hikconnectPassEnc} />} />
+                    <Fact label="รหัสผ่าน" value={<RevealField assetId={asset.id} source="hikconnect" hasValue={!!asset.networkDetails.hikconnectPassEnc} />} />
                   </>
                 )}
                 {asset.networkDetails.ispProvider && (
@@ -884,14 +886,14 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
                     <p className="col-span-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground md:col-span-3">
                       <Globe className="h-3 w-3" /> อินเทอร์เน็ต / ISP
                     </p>
-                    <Field label="ผู้ให้บริการ" value={asset.networkDetails.ispProvider} />
-                    {asset.networkDetails.ispPackage && <Field label="แพ็คเกจ" value={asset.networkDetails.ispPackage} />}
-                    {asset.networkDetails.ispMonthlyPrice != null && <Field label="ราคา/เดือน" value={formatCurrency(Number(asset.networkDetails.ispMonthlyPrice))} />}
+                    <Fact label="ผู้ให้บริการ" value={asset.networkDetails.ispProvider} />
+                    {asset.networkDetails.ispPackage && <Fact label="แพ็คเกจ" value={asset.networkDetails.ispPackage} />}
+                    {asset.networkDetails.ispMonthlyPrice != null && <Fact label="ราคา/เดือน" value={formatCurrency(Number(asset.networkDetails.ispMonthlyPrice))} />}
                     {(asset.networkDetails.ispSpeedDown || asset.networkDetails.ispSpeedUp) && (
-                      <Field label="ความเร็ว (DL/UL)" value={`${asset.networkDetails.ispSpeedDown ?? "-"} / ${asset.networkDetails.ispSpeedUp ?? "-"}`} />
+                      <Fact label="ความเร็ว (DL/UL)" value={`${asset.networkDetails.ispSpeedDown ?? "-"} / ${asset.networkDetails.ispSpeedUp ?? "-"}`} />
                     )}
-                    {asset.networkDetails.ispContractMonths != null && <Field label="ระยะสัญญา" value={`${asset.networkDetails.ispContractMonths} เดือน`} />}
-                    {asset.networkDetails.ispContractEnd && <Field label="หมดสัญญา" value={formatDate(asset.networkDetails.ispContractEnd)} />}
+                    {asset.networkDetails.ispContractMonths != null && <Fact label="ระยะสัญญา" value={`${asset.networkDetails.ispContractMonths} เดือน`} />}
+                    {asset.networkDetails.ispContractEnd && <Fact label="หมดสัญญา" value={formatDate(asset.networkDetails.ispContractEnd)} />}
                   </>
                 )}
               </div>
@@ -921,7 +923,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
               <h2 className="mb-3 text-sm font-semibold">ข้อมูลเพิ่มเติม</h2>
               <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
                 {asset.category.customFields.map((def) => (
-                  <Field key={def.key} label={def.label} value={(asset.customData as Record<string, unknown> | null)?.[def.key] as React.ReactNode ?? "-"} />
+                  <Fact key={def.key} label={def.label} value={(asset.customData as Record<string, unknown> | null)?.[def.key] as React.ReactNode ?? "-"} />
                 ))}
               </div>
             </Card>

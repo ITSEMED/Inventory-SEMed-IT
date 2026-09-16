@@ -5,11 +5,14 @@ import { AlertCircle, Loader2, Copy, Check, Camera, UserRound, ListChecks, PenLi
 import { ServiceSuccessIcon } from "@/components/public/service-success-panel";
 import { cn } from "@/lib/utils";
 import { Select } from "@/components/ui/select";
+import { Field } from "@/components/ui/field";
+import { FormErrorSummary } from "@/components/ui/form-error-summary";
+import { focusFirstError } from "@/lib/focus-first-error";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Combobox } from "@/components/ui/combobox";
 import { formatTrackToken } from "@/lib/track-token";
-import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
+import { usePageExitGuard } from "@/hooks/use-page-exit-guard";
 import { departmentLabel, DEPARTMENT_PLACEHOLDER, TITLE_PREFIXES, type DepartmentOption } from "@/lib/public-form-options";
 import { accessRequestKindLabel } from "@/lib/access-request-flow";
 import { SignaturePad } from "@/components/repairs/signature-pad";
@@ -34,6 +37,7 @@ export function AccessRequestForm({ departments, systemOptions, jobTitleOptions 
   const [signature, setSignature] = useState<string | null>(null);
   const [honeypot, setHoneypot] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const summaryRef = useRef<HTMLDivElement>(null);
   const [loading, setLoading] = useState(false);
   const [submitError, setSubmitError] = useState("");
   const [requestNo, setRequestNo] = useState<string | null>(null);
@@ -64,7 +68,7 @@ export function AccessRequestForm({ departments, systemOptions, jobTitleOptions 
   }, []);
 
   const dirty = !trackToken && (!!firstName.trim() || !!lastName.trim() || !!departmentId || systemIds.size > 0 || !!signature);
-  const guardDialog = useUnsavedChangesGuard(dirty);
+  const guardDialog = usePageExitGuard(dirty);
 
   useEffect(() => {
     if (requestNo) return;
@@ -108,11 +112,10 @@ export function AccessRequestForm({ departments, systemOptions, jobTitleOptions 
     const v = validate();
     setErrors(v);
     if (Object.keys(v).length > 0) {
-      const first = document.getElementById(Object.keys(v)[0]);
-      first?.scrollIntoView({ behavior: "smooth", block: "center" });
-      // โฟกัสจริง ไม่ใช่แค่เลื่อนจอไปให้เห็น — คนใช้คีย์บอร์ด/screen reader ถึงจะรู้ว่าต้องแก้ช่องไหน
-      // (signature เป็นแค่ div ห่อ ไม่มี input ให้โฟกัสตรงๆ ข้ามไป ปล่อยให้ scrollIntoView พาไปเห็นพอ)
-      first?.focus?.({ preventScroll: true });
+      // prefix "" — ฟอร์มนี้ใช้ชื่อคีย์เป็น id ของช่องตรงๆ (ไม่มีคำนำหน้า f-)
+      // ช่อง signature เป็นแค่ <div> ห่อ ไม่มี input ให้โฟกัสตรงๆ — helper เรียก focus?.() แบบ optional
+      // อยู่แล้ว จึงเลื่อนจอไปให้เห็นเฉยๆ ไม่พัง
+      focusFirstError(v, { prefix: "", summaryRef });
       return;
     }
     setLoading(true);
@@ -225,8 +228,10 @@ export function AccessRequestForm({ departments, systemOptions, jobTitleOptions 
     <form onSubmit={handleSubmit} className="space-y-7" noValidate>
       <input type="text" name="website" value={honeypot} onChange={(e) => setHoneypot(e.target.value)} className="absolute -left-[9999px] h-0 w-0 opacity-0" tabIndex={-1} autoComplete="off" aria-hidden />
 
+      <FormErrorSummary ref={summaryRef} errors={errors} idPrefix="" />
+
       <div className="reveal-up" style={{ animationDelay: "0ms" }}>
-        <Field id="kind" label="ประเภทคำขอ" group>
+        <Field size="lg" id="kind" label="ประเภทคำขอ" group>
           <div className="grid grid-cols-2 gap-2">
             {(["grant", "modify"] as const).map((k) => (
               <button
@@ -249,21 +254,21 @@ export function AccessRequestForm({ departments, systemOptions, jobTitleOptions 
               "นามสกุล" อย่างเห็นได้ชัดทั้งที่ควรกว้างเท่ากัน (ผู้ใช้ทักว่าไม่สมมาตร 2569-08-26) — แยกคำนำหน้า
               เป็นคอลัมน์แคบของตัวเองต่างหาก แล้วให้ชื่อ/นามสกุลเป็น 2 คอลัมน์กว้างเท่ากันจริงๆ */}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-[7rem_minmax(0,1fr)_minmax(0,1fr)]">
-            <Field id="titlePrefix" label="คำนำหน้า">
+            <Field size="lg" id="titlePrefix" label="คำนำหน้า">
               <Select aria-label="คำนำหน้า" value={titlePrefix} onChange={(e) => setTitlePrefix(e.target.value)} className={skyAccent(false)}>
                 {TITLE_PREFIXES.map((p) => <option key={p} value={p}>{p}</option>)}
               </Select>
             </Field>
-            <Field id="firstName" label="ชื่อ" required error={errors.firstName}>
+            <Field size="lg" id="firstName" label="ชื่อ" required error={errors.firstName}>
               <Input id="firstName" autoComplete="given-name" value={firstName} onChange={(e) => setFirstName(e.target.value)} className={skyAccent(!!errors.firstName)} />
             </Field>
-            <Field id="lastName" label="นามสกุล" required error={errors.lastName}>
+            <Field size="lg" id="lastName" label="นามสกุล" required error={errors.lastName}>
               <Input id="lastName" autoComplete="family-name" value={lastName} onChange={(e) => setLastName(e.target.value)} className={skyAccent(!!errors.lastName)} />
             </Field>
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Field id="jobTitle" label="ตำแหน่ง">
+            <Field size="lg" id="jobTitle" label="ตำแหน่ง">
               {/* Combobox = พิมพ์อิสระเหมือนเดิม แต่มีตัวเลือกจากตำแหน่งที่มีอยู่แล้วในระบบให้เลือกกันพิมพ์ผิด/
                   สะกดไม่ตรง — ไม่ล็อกเป็น dropdown บังคับ เพราะตำแหน่งใหม่จริงๆ ก็ยังต้องพิมพ์เพิ่มได้เสมอ
                   (เดิมเป็น native <input list=datalist> — popup ของเบราว์เซอร์เอง หน้าตาไม่เหมือน Select
@@ -271,7 +276,7 @@ export function AccessRequestForm({ departments, systemOptions, jobTitleOptions 
               <Combobox id="jobTitle" aria-label="ตำแหน่ง" value={jobTitle} onChange={setJobTitle} options={jobTitleOptions} openDirection="down" className={skyAccent(false)} />
             </Field>
 
-            <Field id="departmentId" label="แผนก" required error={errors.departmentId}>
+            <Field size="lg" id="departmentId" label="แผนก" required error={errors.departmentId}>
               <Select id="departmentId" aria-label="แผนก" aria-invalid={!!errors.departmentId} aria-describedby={errors.departmentId ? "departmentId-error" : undefined} value={departmentId} onChange={(e) => setDepartmentId(e.target.value)} className={skyAccent(!!errors.departmentId)}>
                 <option value="">{DEPARTMENT_PLACEHOLDER}</option>
                 {departments.map((d) => <option key={d.id} value={String(d.id)}>{departmentLabel(d)}</option>)}
@@ -281,7 +286,7 @@ export function AccessRequestForm({ departments, systemOptions, jobTitleOptions 
 
           {/* เดิมจำกัด max-w-xs ให้ช่องนี้แคบกว่าคอลัมน์ที่มันครอบอยู่ เหลือพื้นที่ว่างข้างๆ ดูเหมือนวางผิดที่
               — เอาออก ให้เต็มความกว้างเหมือนช่องอื่นในหมวดนี้ */}
-          <Field id="nationalId" label="เลขบัตรประจำตัวประชาชน" required error={errors.nationalId}>
+          <Field size="lg" id="nationalId" label="เลขบัตรประจำตัวประชาชน" required error={errors.nationalId}>
             <Input
               id="nationalId" inputMode="numeric" maxLength={13}
               value={nationalId} onChange={(e) => setNationalId(e.target.value.replace(/[^0-9]/g, ""))}
@@ -294,7 +299,7 @@ export function AccessRequestForm({ departments, systemOptions, jobTitleOptions 
       <FormSection title={kind === "grant" ? "รายละเอียดคำขอสิทธิ์" : "รายละเอียดการแก้ไขสิทธิ์"} icon={ListChecks} delayMs={140}>
         <div className="space-y-5">
           {kind === "grant" && (
-            <Field id="requestedUsername" label="ชื่อผู้ใช้งานที่ต้องการ" required error={errors.requestedUsername}>
+            <Field size="lg" id="requestedUsername" label="ชื่อผู้ใช้งานที่ต้องการ" required error={errors.requestedUsername}>
               <Input
                 id="requestedUsername" spellCheck={false} autoCapitalize="off" value={requestedUsername} onChange={(e) => setRequestedUsername(e.target.value)}
                 placeholder="ชื่อจริง.นามสกุล@semed.co.th" className={skyAccent(!!errors.requestedUsername)}
@@ -305,7 +310,7 @@ export function AccessRequestForm({ departments, systemOptions, jobTitleOptions 
             </Field>
           )}
 
-          <Field id="systems" label={kind === "grant" ? "ระบบที่ต้องการขอสิทธิ์" : "ระบบที่ต้องการแก้ไข"} required error={errors.systems} group>
+          <Field size="lg" id="systems" label={kind === "grant" ? "ระบบที่ต้องการขอสิทธิ์" : "ระบบที่ต้องการแก้ไข"} required error={errors.systems} group>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               {relevantSystems.map((s) => {
                 const checked = systemIds.has(s.id);
@@ -354,7 +359,7 @@ export function AccessRequestForm({ departments, systemOptions, jobTitleOptions 
             )}
           </Field>
 
-          <Field
+          <Field size="lg"
             id="reason" required={kind === "modify"} error={errors.reason}
             label={kind === "modify" ? "วัตถุประสงค์ของการแก้ไขสิทธิ์" : "เหตุผล / รายละเอียด (ไม่บังคับ)"}
           >
@@ -437,26 +442,3 @@ function skyAccent(hasError: boolean) {
   );
 }
 
-function Field({ id, label, required, error, group, children }: { id: string; label: string; required?: boolean; error?: string; group?: boolean; children: React.ReactNode }) {
-  const errorEl = error && <p id={`${id}-error`} role="alert" className="text-xs text-destructive">{error}</p>;
-  if (group) {
-    return (
-      // id + tabIndex=-1 — เดิม fieldset กลุ่ม (kind/systems) ไม่มี id เลย ตอน submit แล้ว error ตกที่ช่อง
-      // นี้ document.getElementById(id) จึงคืน null เงียบๆ ทั้ง scrollIntoView และ focus ไม่ทำงานอะไรเลย
-      // (พบตอนตรวจตาม web-interface-guidelines 2569-08-26) tabIndex=-1 ทำให้ fieldset โฟกัสได้แม้ไม่มี
-      // input ให้โฟกัสตรงๆ (เช่น ตอนช่อง systems ว่างหมดยังไม่ได้ติ๊กอะไรเลย)
-      <fieldset id={id} tabIndex={-1} className="space-y-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-destructive/40 focus-visible:ring-offset-2 focus-visible:ring-offset-background rounded-xl">
-        <legend className="text-sm font-medium tracking-tight text-foreground">{label} {required && <span className="text-destructive">*</span>}</legend>
-        {children}
-        {errorEl}
-      </fieldset>
-    );
-  }
-  return (
-    <div className="space-y-1.5">
-      <label htmlFor={id} className="block text-sm font-medium tracking-tight text-foreground">{label} {required && <span className="text-destructive">*</span>}</label>
-      {children}
-      {errorEl}
-    </div>
-  );
-}

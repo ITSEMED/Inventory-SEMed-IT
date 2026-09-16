@@ -8,7 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Combobox } from "@/components/ui/combobox";
 import { Field } from "@/components/ui/field";
 import { formatTrackToken } from "@/lib/track-token";
-import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
+import { usePageExitGuard } from "@/hooks/use-page-exit-guard";
 import type { EmployeeOption } from "@/lib/public-form-options";
 import { cn } from "@/lib/utils";
 import { WizardProgress } from "./wizard-progress";
@@ -67,7 +67,7 @@ export function ImprovementIdeaForm({
   }, [result]);
 
   const dirty = !result && step > 0 && (!!systemTag || !!title.trim() || !!description.trim() || !!frequency.trim() || !!workaround.trim());
-  const guardDialog = useUnsavedChangesGuard(dirty);
+  const guardDialog = usePageExitGuard(dirty);
 
   function pickReporter(name: string) {
     const emp = employees.find((e) => e.fullName === name);

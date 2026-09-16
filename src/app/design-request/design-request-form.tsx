@@ -5,10 +5,13 @@ import { AlertCircle, Loader2, Copy, Check, ImagePlus, X, Camera } from "lucide-
 import { ServiceSuccessIcon } from "@/components/public/service-success-panel";
 import { cn } from "@/lib/utils";
 import { Select } from "@/components/ui/select";
+import { Field } from "@/components/ui/field";
+import { FormErrorSummary } from "@/components/ui/form-error-summary";
+import { focusFirstError } from "@/lib/focus-first-error";
 import { Combobox } from "@/components/ui/combobox";
 import { DatePicker } from "@/components/ui/date-picker";
 import { formatTrackToken } from "@/lib/track-token";
-import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
+import { usePageExitGuard } from "@/hooks/use-page-exit-guard";
 import { departmentLabel, departmentIdForEmployee, DEPARTMENT_PLACEHOLDER, type DepartmentOption, type EmployeeOption } from "@/lib/public-form-options";
 
 interface DesignRequestFormProps {
@@ -52,6 +55,7 @@ export function DesignRequestForm({ departments, employees, workTypes }: DesignR
   const [dragOver, setDragOver] = useState(false);
   const [honeypot, setHoneypot] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const summaryRef = useRef<HTMLDivElement>(null);
   const [loading, setLoading] = useState(false);
   const [submitError, setSubmitError] = useState("");
   const [requestNo, setRequestNo] = useState<string | null>(null);
@@ -83,7 +87,7 @@ export function DesignRequestForm({ departments, employees, workTypes }: DesignR
   }, [v, requestNo]);
 
   const dirty = !trackToken && (files.length > 0 || Object.values(v).some(Boolean));
-  const guardDialog = useUnsavedChangesGuard(dirty);
+  const guardDialog = usePageExitGuard(dirty);
 
   const set = (k: keyof FormState, val: string) => setV((p) => ({ ...p, [k]: val }));
 
@@ -139,9 +143,7 @@ export function DesignRequestForm({ departments, employees, workTypes }: DesignR
     e.preventDefault();
     const errs = validate(); setErrors(errs);
     if (Object.keys(errs).length > 0) {
-      const first = document.getElementById(`f-${Object.keys(errs)[0]}`);
-      first?.scrollIntoView({ behavior: "smooth", block: "center" });
-      first?.focus?.({ preventScroll: true });
+      focusFirstError(errs, { summaryRef });
       return;
     }
     setLoading(true); setSubmitError("");
@@ -237,49 +239,51 @@ export function DesignRequestForm({ departments, employees, workTypes }: DesignR
     <form onSubmit={handleSubmit} className="space-y-5" noValidate>
       <input type="text" name="website" value={honeypot} onChange={(e) => setHoneypot(e.target.value)} className="absolute -left-[9999px] h-0 w-0 opacity-0" tabIndex={-1} autoComplete="off" aria-hidden />
 
+      <FormErrorSummary ref={summaryRef} errors={errors} />
+
       <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">ข้อมูลผู้ขอ</h2>
-      <FieldWrap id="f-requesterName" label="ชื่อ-นามสกุล" required error={errors.requesterName}>
+      <Field size="lg" id="f-requesterName" label="ชื่อ-นามสกุล" required error={errors.requesterName}>
         <Combobox id="f-requesterName" value={v.requesterName} onChange={pickRequesterName}
           options={employeeNames} placeholder="พิมพ์ค้นหา หรือเลือกชื่อ…" openDirection="down" />
-      </FieldWrap>
-      <FieldWrap id="f-departmentId" label="แผนก">
+      </Field>
+      <Field size="lg" id="f-departmentId" label="แผนก">
         <Select id="f-departmentId" aria-label="แผนก" value={v.departmentId} onChange={(e) => set("departmentId", e.target.value)} className={inputClass(false)}>
           <option value="">{DEPARTMENT_PLACEHOLDER}</option>
           {departments.map((d) => <option key={d.id} value={d.id}>{departmentLabel(d)}</option>)}
         </Select>
-      </FieldWrap>
-      <FieldWrap id="f-requesterPhone" label="เบอร์ติดต่อ">
+      </Field>
+      <Field size="lg" id="f-requesterPhone" label="เบอร์ติดต่อ">
         <input id="f-requesterPhone" type="tel" inputMode="tel" value={v.requesterPhone} onChange={(e) => set("requesterPhone", e.target.value)} className={inputClass(false)} />
-      </FieldWrap>
+      </Field>
 
       <h2 className="pt-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">รายละเอียดงาน</h2>
-      <FieldWrap id="f-workType" label="ลักษณะงาน" required error={errors.workType}>
+      <Field size="lg" id="f-workType" label="ลักษณะงาน" required error={errors.workType}>
         <Select id="f-workType" aria-label="ลักษณะงาน" aria-invalid={!!errors.workType} value={v.workType} onChange={(e) => set("workType", e.target.value)} className={inputClass(!!errors.workType)}>
           <option value="">— เลือก —</option>
           {workTypes.map((w) => <option key={w} value={w}>{w}</option>)}
         </Select>
-      </FieldWrap>
-      <FieldWrap id="f-title" label="ชื่องาน" required error={errors.title}>
+      </Field>
+      <Field size="lg" id="f-title" label="ชื่องาน" required error={errors.title}>
         <input id="f-title" type="text" aria-invalid={!!errors.title} value={v.title} onChange={(e) => set("title", e.target.value)} placeholder="เช่น ป้ายต้อนรับหน้าอาคาร 111" className={inputClass(!!errors.title)} />
-      </FieldWrap>
-      <FieldWrap id="f-description" label="รายละเอียดงาน" required error={errors.description}>
+      </Field>
+      <Field size="lg" id="f-description" label="รายละเอียดงาน" required error={errors.description}>
         <textarea id="f-description" aria-invalid={!!errors.description} value={v.description} onChange={(e) => set("description", e.target.value)} rows={4} placeholder="เนื้อหา/ข้อความ/จุดประสงค์ของงาน" className={inputClass(!!errors.description)} />
-      </FieldWrap>
-      <FieldWrap id="f-sizeSpec" label="ขนาด/สเปค (ถ้ามี)">
+      </Field>
+      <Field size="lg" id="f-sizeSpec" label="ขนาด/สเปค (ถ้ามี)">
         <input id="f-sizeSpec" type="text" value={v.sizeSpec} onChange={(e) => set("sizeSpec", e.target.value)} placeholder="เช่น 3x1.5 เมตร" className={inputClass(false)} />
-      </FieldWrap>
-      <FieldWrap id="f-quantity" label="จำนวน (ถ้ามี)">
+      </Field>
+      <Field size="lg" id="f-quantity" label="จำนวน (ถ้ามี)">
         <input id="f-quantity" type="number" inputMode="numeric" min={1} value={v.quantity} onChange={(e) => set("quantity", e.target.value)} className={inputClass(false)} />
-      </FieldWrap>
-      <FieldWrap id="f-channel" label="ช่องทางที่จะใช้ (ถ้ามี)">
+      </Field>
+      <Field size="lg" id="f-channel" label="ช่องทางที่จะใช้ (ถ้ามี)">
         <input id="f-channel" type="text" value={v.channel} onChange={(e) => set("channel", e.target.value)} placeholder="เช่น Facebook, จอทีวีในตึก" className={inputClass(false)} />
-      </FieldWrap>
-      <FieldWrap id="f-requestedDueDate" label="วันที่ต้องการใช้งาน" required error={errors.requestedDueDate}>
+      </Field>
+      <Field size="lg" id="f-requestedDueDate" label="วันที่ต้องการใช้งาน" required error={errors.requestedDueDate}>
         <DatePicker id="f-requestedDueDate" value={v.requestedDueDate} onChange={(val) => set("requestedDueDate", val)} min={todayISO()} placeholder="เลือกวันที่" className={cn("h-auto py-3 text-base", errors.requestedDueDate && "border-destructive/60")} />
         <p className="mt-1.5 text-xs text-muted-foreground">วันที่นี้คือความต้องการเบื้องต้น — ฝ่ายกราฟิกจะยืนยันวันส่งจริงหลังรับงาน</p>
-      </FieldWrap>
+      </Field>
 
-      <FieldWrap id="f-attach" label={`แนบไฟล์อ้างอิง/โลโก้ (ไม่บังคับ · สูงสุด ${MAX_FILES} รูป)`}>
+      <Field size="lg" id="f-attach" label={`แนบไฟล์อ้างอิง/โลโก้ (ไม่บังคับ · สูงสุด ${MAX_FILES} รูป)`}>
         <div
           onDragOver={(e) => { e.preventDefault(); if (files.length < MAX_FILES) setDragOver(true); }}
           onDragLeave={() => setDragOver(false)}
@@ -327,7 +331,7 @@ export function DesignRequestForm({ departments, employees, workTypes }: DesignR
             </div>
           )}
         </div>
-      </FieldWrap>
+      </Field>
 
       {submitError && (
         <div role="alert" className="flex items-center gap-2 rounded-xl border border-destructive/25 bg-destructive/10 px-3.5 py-2.5">
@@ -350,12 +354,3 @@ function inputClass(hasError: boolean) {
   );
 }
 
-function FieldWrap({ id, label, required, error, children }: { id: string; label: string; required?: boolean; error?: string; children: React.ReactNode }) {
-  return (
-    <div className="space-y-1.5">
-      <label htmlFor={id} className="block text-sm font-medium tracking-tight text-foreground">{label} {required && <span className="text-destructive">*</span>}</label>
-      {children}
-      {error && <p id={`${id}-error`} role="alert" className="text-sm text-destructive">{error}</p>}
-    </div>
-  );
-}

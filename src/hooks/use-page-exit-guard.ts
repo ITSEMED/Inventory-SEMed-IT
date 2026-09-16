@@ -4,6 +4,12 @@ import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useConfirm } from "@/components/ui/use-confirm";
 
+// usePageExitGuard — เตือนก่อน "ออกจากหน้า" (ฟอร์มเต็มหน้า เช่นฟอร์มสาธารณะ)
+//
+// ⚠️ คนละตัวกับ useUnsavedChangesGuard ใน components/ui/use-unsaved-changes-guard.tsx ซึ่งเตือนก่อน
+// "ปิดไดอะล็อก" — เดิมสองตัวนี้ชื่อเหมือนกันเป๊ะทั้งที่รับพารามิเตอร์คนละชุดและแก้ปัญหาคนละอย่าง
+// จนหยิบผิดตัวได้ง่ายมาก (เปลี่ยนชื่อตัวนี้ 2569-09-16)
+//
 // เตือนก่อนออกจากหน้าเมื่อมีข้อมูลที่ยังไม่ได้บันทึก (dirty) — ครอบคลุม 2 ทาง:
 // ปิดแท็บ/รีเฟรช (beforeunload) และคลิกลิงก์ในแอป (capture click บน <a>)
 // หมายเหตุ: Next.js App Router ไม่มี API บล็อกการนำทางในตัว
@@ -19,7 +25,7 @@ import { useConfirm } from "@/components/ui/use-confirm";
 // confirm() คืน false ตลอดกาล ผลคือ e.preventDefault() ทำงานทุกลิงก์เงียบๆ ทั้งหน้า (แม้แต่ "กลับหน้า
 // บริการ") จนกว่าจะรีโหลดหน้า ผู้ใช้ไม่รู้ว่าทำไมลิงก์กดไม่ติด — เปลี่ยนมาใช้ useConfirm() (DESIGN.md
 // §11) ซึ่งเป็น dialog ของแอปเองที่ไม่ผูกกับ mechanism บล็อกซ้ำของเบราว์เซอร์
-export function useUnsavedChangesGuard(dirty: boolean) {
+export function usePageExitGuard(dirty: boolean) {
   const router = useRouter();
   const { confirm, dialog } = useConfirm();
 
