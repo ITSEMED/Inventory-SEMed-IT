@@ -4923,6 +4923,113 @@ error เอง") สแกนทั้ง repo ด้วย regex ตาม sty
 
 ---
 
+## Handoff 2569-09-16 (ต่อ 3) — push 10 commit ที่ค้าง + แก้บั๊กจริง `/stock` (cache hit พังทั้งหน้า) + ยกฟอร์มเพิ่มอุปกรณ์ขึ้นมาตรฐาน + T3 เสร็จสมบูรณ์
+
+> ต่อจากหัวข้อ "Handoff 2569-09-16 (ต่อ 2)" ด้านบน (เฟส 1-4 บางส่วนของแผน `vectorized-marinating-thimble.md`
+> เสร็จไปแล้ว แต่ยังไม่ได้ push) session นี้ **push งานเก่าที่ค้างออกไปแล้ว + ทำ T3 ของเฟส 4 จนจบ**
+> ทุกอย่างด้านล่าง **commit + push ขึ้น `origin/main` แล้วจริงทุกก้อน** (`git log origin/main..HEAD`
+> ว่างเปล่า ณ ตอนจบ session) — แผนเต็มยังอยู่ที่ `C:\Users\IT\.claude\plans\vectorized-marinating-thimble.md`
+> **session ใหม่ต้องอ่านไฟล์นั้นก่อนทำเฟส 5-6 ต่อ**
+
+### 1) Push งานเก่าที่ค้างไว้ (10 commit ตั้งแต่ `038d4754` ถึง `5585d1e5`)
+
+ผู้ใช้สั่ง push แล้วให้ทดสอบจริงจากการล็อกอิน — ทำสำเร็จ (`36eefc1a..5585d1e5`) ครอบคลุมเฟส 1-4
+(T1/T2/T4/T5/T5b) ของแผนยกเครื่องมาตรฐานฟอร์มที่ค้างมาหลายวัน
+
+### 2) ทดสอบเบราว์เซอร์จริงหลัง deploy — เจอ+แก้บั๊กจริงที่ไม่เกี่ยวกับงานฟอร์มเลย
+
+ล็อกอินด้วย `admin@semed.co.th` ทดสอบไดอะล็อกที่แก้ในเฟส 3/4 (open-repair-dialog, create-loan-dialog,
+issue-stock-form, asset-actions disposal) — **ทำงานถูกต้องทุกจุด** (error summary + click-to-jump +
+inline error + ปุ่มเปิดเสมอ) ระหว่างนั้นเปิดหน้า **`/stock` แล้วพังทั้งหน้าทุกครั้งที่ cache hit**
+(`TypeError: i.warrantyEnd.toISOString is not a function`) — คลาสบั๊กเดียวกับที่เคยเจอใน
+`/reports/mttr`/`/agent-computers` เมื่อ 2569-09-09 (`unstable_cache` เก็บผลลัพธ์ผ่าน
+`JSON.stringify`/`parse` ทำให้ `Date` กลายเป็น string ทันทีที่ cache hit ครั้งที่สอง) — **ไม่เกี่ยวกับ
+งานฟอร์มเลย เป็นบั๊กเก่าจาก commit `f93e2c1b`** แก้แล้วโดยแปลง `warrantyEnd` เป็น string ก่อน
+`return` ออกจากฟังก์ชัน `unstable_cache` ใน `src/app/(main)/stock/page.tsx` ยืนยันด้วยการยิงหน้าซ้ำ
+3 รอบ (บังคับ cache hit) ไม่มี error อีก `npm test` 1134/1134 ผ่าน **commit `297d6fb6` push แล้ว**
+
+### 3) ยกฟอร์มเพิ่มอุปกรณ์ (`add-asset-dialog.tsx`) ขึ้นมาตรฐาน `FormErrorSummary` เดียวกับไดอะล็อกอื่น
+
+ระหว่างทดสอบพบว่าฟอร์มนี้ยังใช้กล่องสรุป "ยังกรอกไม่ครบ" แบบเก่า (ก่อนเฟส 2 — แค่ `<ul>` รายการ ไม่มี
+`role="alert"`, กดไม่ได้, โฟกัสไม่ขยับไปไหนหลังกดส่ง) ทั้งที่ AssetForm อื่นในระบบใช้มาตรฐานใหม่แล้ว
+แก้เป็น `<FormErrorSummary>` + `focusFirstError` เต็มรูปแบบ:
+- `asset-form.tsx`: เพิ่ม prop `errors?: Record<string,string>` ผ่านทุก helper (`field`/`combo`/
+  `specField`/`secretField`) ใส่ `id={`f-${key}`}` + `error={errors?.[key]}` ให้ตรงกับ key ของ
+  `missingRequiredFields()` **และแก้จุดที่ซ่อนอยู่**: เดิม required marker เขียนต่อท้าย label เป็น
+  ข้อความ `" *"` ตรงๆ (ไม่มี `aria-required`) เปลี่ยนเป็น `required` prop จริงของ `<Field>` แทน
+  (หน้าตาเหมือนเดิมทุกประการ แค่ accessible ถูกต้องกว่า)
+- `add-asset-dialog.tsx`: ใช้ `<FormErrorSummary>`/`focusFirstError` แทนกล่องเก่า + bulk-row
+  validation (รหัสซ้ำ/ซ้ำใน DB) ย้ายเป็น inline error ใต้ตารางแถวเสริมแทน `toast.error`
+- ทดสอบจริง: สร้างอุปกรณ์ทดสอบ 2 ชิ้นสำเร็จผ่านฟอร์ม ยืนยัน error summary + click-to-jump ทำงานถูกต้อง
+  (โฟกัสไปที่ `id=f-siteId` จริง) ลบ+purge อุปกรณ์ทดสอบออกจาก production ครบแล้ว **commit `d8989280`
+  push แล้ว**
+
+### 4) T3 เสร็จสมบูรณ์ — ห้าม `toast.error(ข้อความคงที่)` ในไดอะล็อก (20 ไฟล์)
+
+สำรวจ dialog ทุกไฟล์ (`grep <Dialog + toast.error`) พบ ~30 จุดที่เป็น validation message แบบ literal
+string (ไม่ใช่ผลจาก action) ไล่แก้ทีละไฟล์เป็น inline error ใต้ช่อง:
+- `phone-entry-dialog`, `contract-dialog`, `vendor-quick-add-dialog`, `create/edit-rack-dialog`,
+  `add-rack-device-dialog`, `open-session-dialog`: เพิ่ม `errors` state + `<Field required error>`
+  + `FormErrorSummary`/`focusFirstError`
+- `bulk-pm-modal.tsx`: ไฟล์นี้ตกหล่นจากเฟส 3 เดิม (คนละไฟล์จาก `add-pm-modal.tsx` ที่ทำไปแล้ว) — แปลง
+  ครบทั้ง 6 validation + **ถอด `disabled={ยังกรอกไม่ครบ}` ออกจากปุ่มด้วย** (ตาม MUST ของแผน)
+- `asset-edit-dialog.tsx`: รวม validation ที่เขียนแยกเองมาใช้ `missingRequiredFields()` เดียวกับ
+  `add-asset-dialog.tsx` (คืนทุกช่องที่ขาดพร้อมกัน)
+- `asset-picker.tsx`: feedback ของการสแกน/พิมพ์รหัสเต็ม+Enter ย้ายเป็น inline ใต้ช่องค้นหา (คนละเรื่อง
+  จาก "ไม่พบอุปกรณ์" ของ list ปกติที่ยังอยู่เหมือนเดิม)
+- `register-form-dialog.tsx`/`software-form-dialog.tsx`/`vendor-detail-view.tsx`: validation ไฟล์โลโก้
+  (ชนิด/ขนาด) + ชื่อโปรแกรม/ผู้ให้บริการ ย้ายเป็น inline
+- `create-visit-dialog.tsx`/`open-repair-dialog.tsx`: ผูก `validateVisitForm()` เข้า errors map เดียวกับ
+  ช่องอื่นแทนแยก toast ต่างหาก
+- `improvement-idea-listing.tsx`/`add-pm-modal.tsx`: catch-block ทั่วไปเปลี่ยนมาใช้ `e.message` จริง
+  แทนข้อความคงที่ล้วน (ยังนับเป็น "ผลของ action" ตาม DESIGN.md §11 ไม่ใช่ validation ที่ต้อง inline)
+- `stock-item-image.tsx`: validation รูปภาพ (ชนิดไฟล์) ของ drag-drop zone ย้ายเป็น inline ในกล่องเอง
+  (ไม่มี `<Field>` ให้ผูกเพราะไม่ใช่ฟอร์มปกติ)
+
+**เพิ่มเทสต์ใหม่ใน `ui-conventions.test.ts`** — สแกนไฟล์ที่มี `<Dialog>` หา `toast.error(...)` แล้วเช็ค
+argument ว่าเป็น string/template literal ล้วน (ไม่มีส่วนคำนวณ/ตัวแปรเลย) ด้วยการนับ paren-depth หา
+ขอบเขต argument จริง (แพทเทิร์นเดียวกับเทสต์ T2) — **ไม่มี allowlist** ตามกติกาเดิมของงานนี้ รันแล้วเจอ
+เพิ่มอีก 1 จุดที่พลาดตอนสำรวจครั้งแรก (`add-pm-modal.tsx` catch-block) แก้แล้วเทสต์ผ่านทั้งหมด
+
+`npx tsc --noEmit` สะอาด, `npm test` 1135/1135 ผ่าน (T3 test ใหม่ 1 ข้อ), ทดสอบเบราว์เซอร์จริง
+(`create-rack-dialog`) ยืนยัน error summary + inline error ทำงานถูกต้อง **commit `2a368ac8` push แล้ว**
+
+### ⚠️ ค้างอยู่ — ต้องทำต่อ (เฟส 4 ที่เหลือ + เฟส 5-6 ของแผนเดิม ยังไม่ได้เริ่ม)
+
+- **T6** (DMMF guard หาคอลัมน์ตาย) — ยังทำไม่ได้ ต้องรอเฟส 6 เคลียร์คอลัมน์ตาย ~20 ตัวก่อน (ไม่งั้นเปิด
+  เทสต์แล้วติดธงคอลัมน์พวกนั้นทันทีโดยไม่มีทางแก้จนกว่าจะตัดสินใจ)
+- **เฟส 5** (A4/A5/A7 — ฟิลด์ที่กรอกไม่ได้จากหน้าเว็บ): ปุ่ม "อนุมัติ" ของใบจัดซื้อยังกดไม่ได้
+  (`setProcStatus` ไม่รับ `"approved"`), ไม่มี `updateTvDetail`/`printerType`/`ubuntuId` แก้ไม่ได้,
+  `approvedById` ยังไม่เดินสาย (ยังใช้ `IT_APPROVERS` hardcode) — **ยังไม่ได้เริ่มเลย**
+- **เฟส 6** (ข้อมูลที่เก็บแล้วไม่มีใครเห็น + ตัดสินใจฟีเจอร์ตาย): B1/B2 (หลักฐาน e-approval + ลายเซ็น
+  ผู้ขอในใบพิมพ์), B3/B4 (ผู้นับ/ผู้ตรวจ PM), B5/B6 (`ratingComment`/`unlockReason`), กลุ่ม C
+  (`AccessBundle`/`LicenseInstallation`/`DesignRequest.rating*` + คอลัมน์ตายอีก ~14 ตัว — **ต้อง
+  ตัดสินใจกับผู้ใช้ก่อน**ว่าจะต่อสายให้ครบหรือถอดด้วย migration) — **ยังไม่ได้เริ่มเลย**
+- ผู้ใช้แนะนำลำดับ: T3 (เสร็จแล้ว) → เฟส 5 → เฟส 6 → T6
+
+### ข้อควรระวังถ้าทำต่อ (ยืนยันซ้ำจากหัวข้อก่อนหน้า — ยังจริงอยู่)
+
+1. **working tree มีไฟล์ของ session คู่ขนานปนอยู่เสมอ** — ตอนจบ session นี้มี
+   `src/app/(main)/ideas/**`, `src/app/page.tsx`, `src/lib/actions/improvement-ideas.ts`,
+   `public/semed-nexus-badge.png` ที่ไม่ใช่ของงานนี้เลย — **ต้อง `git add` ระบุชื่อไฟล์เจาะจงทุกครั้ง
+   ห้าม `git add -A`/`.` เด็ดโดยเด็ดขาด** (ตรวจด้วย `git status --short` ก่อน add ทุกครั้ง)
+2. **session ล็อกอิน (`.auth/state.json`) หมดอายุทุก ๆ ~2 ชม.** (ตาม `IDLE_TIMEOUT_MS`) — ถ้าเจอ
+   Playwright redirect ไป `/login` ให้ล็อกอินใหม่ด้วยสคริปต์ fill `#lgc-email`/`#lgc-password` +
+   `ctx.storage_state(path=".auth/state.json")` (ขอรหัสผ่าน `admin@semed.co.th` จากผู้ใช้ถ้าไม่มี)
+3. **ก่อนแก้ schema/ถอดคอลัมน์ในเฟส 6 ต้องเขียน `migration.sql` เองแล้ว `prisma migrate deploy`**
+   ห้าม `migrate dev`/`db push` + ไล่ `backup.ts`/`prisma/restore-snapshot.ts` ให้ครบในคอมมิตเดียวกัน
+4. **`unstable_cache` เก็บผลลัพธ์ด้วย `JSON.stringify`/`parse` ล้วน ๆ** — ถ้าจะเพิ่ม cache ให้หน้าไหน
+   อีก (หรือแก้ไฟล์ที่มี cache อยู่แล้ว) เช็คทุกฟิลด์ที่ `return` ออกจากฟังก์ชัน cache ว่าไม่มี
+   `Date`/`Set`/`Map` ที่ downstream เรียก method ของมันเอง (ดูบั๊ก `/stock` ในข้อ 2 ด้านบนเป็นตัวอย่าง)
+5. **ก่อนเปิด T6 ให้รันสแกนหาความเสียหายก่อนเขียนเทสต์เสมอ** (แพทเทิร์นเดียวกับ T3 — ลองรันสแกนจริงดู
+   ว่าจะติดกี่จุดก่อนตัดสินใจว่าจะกวาดกี่ไฟล์)
+
+**ไฟล์ที่แก้ในรอบนี้** (3 commit แยกกัน push แล้วทั้งหมด — ดูรายละเอียดเต็มใน `git show <hash> --stat`):
+`297d6fb6` (`src/app/(main)/stock/page.tsx`), `d8989280` (`src/components/assets/{asset-form,
+add-asset-dialog}.tsx`), `2a368ac8` (20 ไฟล์ตามหัวข้อ 4 ด้านบน + `src/lib/ui-conventions.test.ts`)
+
+---
+
 ## Agent skills
 
 ### Issue tracker
