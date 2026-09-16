@@ -54,6 +54,9 @@ export function RegisterFormDialog({
   const [cancelDate, setCancelDate] = useState(new Date().toISOString().slice(0, 10));
   const [logoFile, setLogoFile] = useState<File | null>(null);
   const [logoPreview, setLogoPreview] = useState<string | null>(null);
+  const [logoError, setLogoError] = useState<string | null>(null);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [cancelError, setCancelError] = useState<string | null>(null);
   const [dragOver, setDragOver] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const LOGO_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif", "image/svg+xml"];
@@ -63,8 +66,9 @@ export function RegisterFormDialog({
 
   function acceptLogo(file: File | null | undefined) {
     if (!file) return;
-    if (!LOGO_TYPES.includes(file.type)) { toast.error("รองรับเฉพาะ PNG / JPG / WEBP / GIF / SVG"); return; }
-    if (file.size > 2 * 1024 * 1024) { toast.error("ไฟล์ต้องไม่เกิน 2MB"); return; }
+    if (!LOGO_TYPES.includes(file.type)) { setLogoError("รองรับเฉพาะ PNG / JPG / WEBP / GIF / SVG"); return; }
+    if (file.size > 2 * 1024 * 1024) { setLogoError("ไฟล์ต้องไม่เกิน 2MB"); return; }
+    setLogoError(null);
     setLogoFile(file);
     setLogoPreview((prev) => { if (prev) URL.revokeObjectURL(prev); return URL.createObjectURL(file); });
   }
@@ -85,7 +89,8 @@ export function RegisterFormDialog({
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!f.name.trim()) { toast.error("กรุณาระบุชื่อโปรแกรม"); return; }
+    if (!f.name.trim()) { setErrors({ name: "กรุณาระบุชื่อโปรแกรม" }); document.getElementById("reg-name")?.focus(); return; }
+    setErrors({});
     start(async () => {
       const res = editing
         ? await updateSoftwareRegisterEntry(init!.id, f)
@@ -106,7 +111,8 @@ export function RegisterFormDialog({
   }
 
   function submitCancel() {
-    if (!cancelReason.trim()) { toast.error("กรุณาระบุเหตุผล"); return; }
+    if (!cancelReason.trim()) { setCancelError("กรุณาระบุเหตุผล"); return; }
+    setCancelError(null);
     start(async () => {
       const res = await cancelSoftwareRegisterEntry(init!.id, cancelReason, cancelDate);
       if (!res.ok) { toast.error(res.error ?? "ยกเลิกไม่สำเร็จ"); return; }
@@ -157,9 +163,9 @@ export function RegisterFormDialog({
           <div className="flex min-w-0 flex-1 flex-col gap-1.5">
             <input ref={inputRef} type="file" accept={LOGO_TYPES.join(",")} className="hidden" onChange={onPickLogo} />
             <p className="text-sm font-medium text-foreground">{logoPreview || init?.logoUrl ? "เปลี่ยนโลโก้" : "ลากรูปโลโก้มาวางที่นี่"}</p>
-            <p className="text-xs text-muted-foreground">
-              หรือวางจากคลิปบอร์ด (Ctrl+V) · PNG / JPG / WEBP / GIF / SVG ไม่เกิน 2MB
-              {!editing && " · บันทึกแล้วโลโก้จะถูกอัปโหลด"}
+            <p className={logoError ? "text-xs text-destructive" : "text-xs text-muted-foreground"}>
+              {logoError ?? <>หรือวางจากคลิปบอร์ด (Ctrl+V) · PNG / JPG / WEBP / GIF / SVG ไม่เกิน 2MB
+              {!editing && " · บันทึกแล้วโลโก้จะถูกอัปโหลด"}</>}
             </p>
             <div className="flex gap-1.5 pt-0.5">
               <Button type="button" variant="outline" size="sm" className="gap-1 text-xs" disabled={pending} onClick={() => inputRef.current?.click()}>
@@ -205,7 +211,8 @@ export function RegisterFormDialog({
 
           <div>
             <Label htmlFor="reg-name">ชื่อโปรแกรม</Label>
-            <Input id="reg-name" value={f.name} onChange={(e) => set("name", e.target.value)} placeholder="เช่น Microsoft 365" />
+            <Input id="reg-name" value={f.name} onChange={(e) => set("name", e.target.value)} placeholder="เช่น Microsoft 365" aria-invalid={!!errors.name} />
+            {errors.name && <p className="mt-1 text-2xs text-destructive">{errors.name}</p>}
           </div>
 
           <div>
@@ -303,8 +310,9 @@ export function RegisterFormDialog({
               <Label className="text-destructive">ยกเลิกใช้งาน</Label>
               <div className="mt-2 grid grid-cols-2 gap-2">
                 <DatePicker value={cancelDate} onChange={setCancelDate} />
-                <Input placeholder="เหตุผลที่ยกเลิก…" value={cancelReason} onChange={(e) => setCancelReason(e.target.value)} />
+                <Input placeholder="เหตุผลที่ยกเลิก…" value={cancelReason} onChange={(e) => setCancelReason(e.target.value)} aria-invalid={!!cancelError} />
               </div>
+              {cancelError && <p className="mt-1 text-2xs text-destructive">{cancelError}</p>}
               <Button type="button" variant="destructive" size="sm" className="mt-2" disabled={pending} onClick={submitCancel}>
                 ยืนยันยกเลิกใช้งาน
               </Button>

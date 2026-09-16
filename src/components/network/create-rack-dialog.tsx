@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useTransition } from "react";
+import { useState, useEffect, useRef, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Plus } from "lucide-react";
@@ -13,6 +13,8 @@ import { Select } from "@/components/ui/select";
 import { Field } from "@/components/ui/field";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
+import { FormErrorSummary } from "@/components/ui/form-error-summary";
+import { focusFirstError } from "@/lib/focus-first-error";
 import { createRack } from "@/lib/actions/racks";
 import { listRackLocations } from "@/lib/actions/lookups";
 
@@ -39,11 +41,16 @@ export function CreateRackDialog({ sites, defaultSiteId }: { sites: SiteOption[]
   );
   const { confirm, dialog: confirmDialog } = useConfirm();
   const guardClose = useUnsavedChangesGuard(isDirty, confirm);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const summaryRef = useRef<HTMLDivElement>(null);
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!name.trim()) { toast.error("กรุณากรอกชื่อตู้ Rack"); return; }
-    if (!siteId) { toast.error("กรุณาเลือกสาขา"); return; }
+    const errs: Record<string, string> = {};
+    if (!name.trim()) errs.name = "กรุณากรอกชื่อตู้ Rack";
+    if (!siteId) errs.siteId = "กรุณาเลือกสาขา";
+    setErrors(errs);
+    if (Object.keys(errs).length > 0) { focusFirstError(errs, { summaryRef }); return; }
     start(async () => {
       const r = await createRack({ name, siteId: Number(siteId), totalU: Number(totalU) || 42, location: location || null, notes: notes || null });
       if (!r.success) { toast.error(r.error ?? "บันทึกไม่สำเร็จ"); return; }
@@ -63,9 +70,10 @@ export function CreateRackDialog({ sites, defaultSiteId }: { sites: SiteOption[]
           <DialogHeader><DialogTitle>เพิ่มตู้ Rack ใหม่</DialogTitle></DialogHeader>
           <form onSubmit={submit} className="contents">
             <div className="grid gap-3">
-              <Field label="ชื่อตู้"><Input value={name} onChange={(e) => setName(e.target.value)} placeholder="เช่น Rack ชั้น 2 อาคาร 115" /></Field>
+              <FormErrorSummary ref={summaryRef} errors={errors} />
+              <Field id="f-name" label="ชื่อตู้" required error={errors.name}><Input value={name} onChange={(e) => setName(e.target.value)} placeholder="เช่น Rack ชั้น 2 อาคาร 115" /></Field>
               <div className="grid grid-cols-2 gap-3">
-                <Field label="สาขา">
+                <Field id="f-siteId" label="สาขา" required error={errors.siteId}>
                   <Select value={siteId} onChange={(e) => setSiteId(e.target.value)}>
                     <option value="">เลือกสาขา</option>
                     {sites.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}

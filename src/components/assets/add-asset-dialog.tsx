@@ -13,7 +13,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Field } from "@/components/ui/field";
 import { FormErrorSummary } from "@/components/ui/form-error-summary";
-import { focusFirstError } from "@/lib/focus-first-error";
+import { focusFirstError, focusFieldByKey } from "@/lib/focus-first-error";
 import type { ResolvedFieldConfig } from "@/lib/actions/field-defs";
 import { assetFieldFlags } from "./asset-field-flags";
 import { AssetForm, type FieldOptions, type CustomFieldDef } from "./asset-form";
@@ -116,6 +116,9 @@ export function AddAssetDialog({ categoryCode, departments }: { categoryCode: st
   // เพิ่มพร้อมกันหลายชิ้น (จำนวน > 1) — แถวแรกใช้ฟอร์มปกติ (assetId/serialNo/remark ของมัน)
   // แถวที่ 2 เป็นต้นไปกรอกแค่ SN/หมายเหตุในตารางเล็ก ๆ ช่องอื่นใช้ค่าจากฟอร์มร่วมกันทั้งชุด
   const [quantity, setQuantity] = useState(1);
+  /** error ของแถวเสริม (bulk) — คนละก้อนจาก errorMap ของฟอร์มหลัก เพราะเป็นการตรวจข้าม
+   * หลายแถวพร้อมกัน (ซ้ำกันเอง/ซ้ำกับ DB) ไม่ใช่ "ช่องนี้ว่าง" ที่ผูกกับ key เดียวได้ */
+  const [bulkError, setBulkError] = useState<string | null>(null);
   type ExtraItem = { assetId: string; serialNo: string; remark: string };
   const [extraItems, setExtraItems] = useState<ExtraItem[]>([]);
   const MAX_QTY = 20;
@@ -294,18 +297,31 @@ export function AddAssetDialog({ categoryCode, departments }: { categoryCode: st
       { assetId: f.assetId.trim(), serialNo: f.serialNo || null, remark: f.remark || null },
       ...extraItems.map((it) => ({ assetId: it.assetId.trim(), serialNo: it.serialNo || null, remark: it.remark || null })),
     ];
-    if (items.some((it) => !it.assetId)) { toast.error("กรอกรหัสอุปกรณ์ให้ครบทุกแถว"); return; }
+    if (items.some((it) => !it.assetId)) {
+      setBulkError("กรอกรหัสอุปกรณ์ให้ครบทุกแถว");
+      focusFieldByKey("bulkRows");
+      return;
+    }
     const seen = new Set<string>();
     const dupes = new Set<string>();
     for (const it of items) { if (seen.has(it.assetId)) dupes.add(it.assetId); seen.add(it.assetId); }
-    if (dupes.size > 0) { toast.error(`รหัสซ้ำกันในรายการนี้: ${[...dupes].join(", ")}`); return; }
+    if (dupes.size > 0) {
+      setBulkError(`รหัสซ้ำกันในรายการนี้: ${[...dupes].join(", ")}`);
+      focusFieldByKey("bulkRows");
+      return;
+    }
+    setBulkError(null);
 
     start(async () => {
       // เดี่ยวเช็ครหัสซ้ำระหว่างพิมพ์ (useEffect debounce) แต่แถวเสริมของ bulk ไม่เคยถูกเช็คมาก่อนกดบันทึก
       // — เช็คที่นี่กันเผื่อผู้ใช้แก้รหัสแถวเสริมเป็นรหัสที่มีอยู่แล้วใน DB
       const takenChecks = await Promise.all(items.map((it) => assetIdTaken(it.assetId)));
       const takenIds = items.filter((_, i) => takenChecks[i]).map((it) => it.assetId);
-      if (takenIds.length > 0) { toast.error(`รหัสถูกใช้ไปแล้ว: ${takenIds.join(", ")}`); return; }
+      if (takenIds.length > 0) {
+        setBulkError(`รหัสถูกใช้ไปแล้ว: ${takenIds.join(", ")}`);
+        focusFieldByKey("bulkRows");
+        return;
+      }
 
       const res = await createAssetsBulk({
         categoryCode,
@@ -427,8 +443,9 @@ export function AddAssetDialog({ categoryCode, departments }: { categoryCode: st
           </Field>
 
           {extraItems.length > 0 && (
-            <div className="space-y-2 rounded-xl border border-border p-3">
+            <div id="f-bulkRows" className="space-y-2 rounded-xl border border-border p-3">
               <p className="text-xs font-semibold text-muted-foreground">อีก {extraItems.length} ชิ้น (รหัสแก้ไขได้ ถ้าซ้ำจะแจ้งตอนบันทึก)</p>
+              {bulkError && <p className="text-2xs text-destructive">{bulkError}</p>}
               <div className="space-y-2">
                 {extraItems.map((it, i) => (
                   <div key={i} className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)]">

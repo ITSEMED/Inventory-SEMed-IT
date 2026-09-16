@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Plus, Search, Layers } from "lucide-react";
@@ -15,6 +15,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
+import { FormErrorSummary } from "@/components/ui/form-error-summary";
+import { focusFirstError } from "@/lib/focus-first-error";
 import { cn, currentFiscalYearBE } from "@/lib/utils";
 import { createPmBatch } from "@/lib/actions/pm";
 import type { EmployeeOption, PmAssetOption, PmDeviceTypeValue, DepartmentOption, PmCategoryOption } from "./pm-dashboard";
@@ -50,6 +52,8 @@ export function BulkPmModal({
   const [notes, setNotes] = useState("");
   const [search, setSearch] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const summaryRef = useRef<HTMLDivElement>(null);
 
   const templateItems = PM_TYPE_MAP[deviceType].checklist;
   const allItems = useMemo(() => [...templateItems, ...customItems], [templateItems, customItems]);
@@ -84,7 +88,7 @@ export function BulkPmModal({
     setCheckedItems(new Set(PM_TYPE_MAP.computer.checklist));
     setCustomItems([]); setCustomInput("");
     setSelected(new Set()); setAssignedToId(""); setDueDate(""); setNotes("");
-    setSearch("");
+    setSearch(""); setErrors({});
   }
 
   function selectDeviceType(type: PmDeviceTypeValue) {
@@ -127,14 +131,17 @@ export function BulkPmModal({
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!title.trim()) return toast.error("กรุณาตั้งชื่อรอบ PM");
-    if (selected.size === 0) return toast.error("กรุณาเลือกอย่างน้อย 1 เครื่อง");
-    if (!assignedToId) return toast.error("กรุณาเลือกผู้รับผิดชอบ");
-    if (!dueDate) return toast.error("กรุณาระบุวันที่ทำ PM");
-    const fy = Number(fiscalYear);
-    if (!Number.isFinite(fy) || fy < 2500) return toast.error("กรุณาระบุปีงบประมาณ (พ.ศ.)");
     const checklistLabels = allItems.filter((i) => checkedItems.has(i));
-    if (checklistLabels.length === 0) return toast.error("กรุณาเลือกอย่างน้อย 1 รายการงาน");
+    const fy = Number(fiscalYear);
+    const errs: Record<string, string> = {};
+    if (!title.trim()) errs.title = "กรุณาตั้งชื่อรอบ PM";
+    if (selected.size === 0) errs.assets = "กรุณาเลือกอย่างน้อย 1 เครื่อง";
+    if (!assignedToId) errs.assignedToId = "กรุณาเลือกผู้รับผิดชอบ";
+    if (!dueDate) errs.dueDate = "กรุณาระบุวันที่ทำ PM";
+    if (!Number.isFinite(fy) || fy < 2500) errs.fiscalYear = "กรุณาระบุปีงบประมาณ (พ.ศ.)";
+    if (checklistLabels.length === 0) errs.checklist = "กรุณาเลือกอย่างน้อย 1 รายการงาน";
+    setErrors(errs);
+    if (Object.keys(errs).length > 0) { focusFirstError(errs, { summaryRef }); return; }
 
     const chosen = assetOptions.filter((a) => selected.has(a.id));
     setSubmitting(true);
@@ -174,11 +181,13 @@ export function BulkPmModal({
 
         <form onSubmit={handleSubmit} className="contents">
         <div className="space-y-4">
+          <FormErrorSummary ref={summaryRef} errors={errors} />
           {/* Batch header: title / department / fiscal year */}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div className="sm:col-span-2">
+            <div id="f-title" className="sm:col-span-2">
               <Label className="mb-1 block text-xs">ชื่อรอบ PM *</Label>
               <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="เช่น PM คอมพิวเตอร์ แผนกไอที ประจำปี 2569" />
+              {errors.title && <p className="mt-1 text-2xs text-destructive">{errors.title}</p>}
             </div>
             <div>
               <Label className="mb-1 block text-xs">แผนกเป้าหมาย</Label>
@@ -187,10 +196,10 @@ export function BulkPmModal({
                 {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
               </Select>
             </div>
-            <div>
+            <div id="f-fiscalYear">
               <Label className="mb-1 block text-xs">ปีงบประมาณ (พ.ศ.) *</Label>
               <Input type="number" inputMode="numeric" value={fiscalYear} onChange={(e) => setFiscalYear(e.target.value)} placeholder="2569" />
-              <p className="mt-1 text-2xs text-muted-foreground">ใช้บันทึกการตรวจประจำปีให้เครื่องในรอบนี้</p>
+              <p className={cn("mt-1 text-2xs", errors.fiscalYear ? "text-destructive" : "text-muted-foreground")}>{errors.fiscalYear ?? "ใช้บันทึกการตรวจประจำปีให้เครื่องในรอบนี้"}</p>
             </div>
           </div>
 
@@ -205,23 +214,25 @@ export function BulkPmModal({
               </Select>
               <p className="mt-1 text-2xs text-muted-foreground">ใช้ checklist เดียวกันกับทุกเครื่องที่เลือก และกรองรายการเครื่องด้านล่างให้เหลือเฉพาะหมวดนี้</p>
             </div>
-            <div>
+            <div id="f-assignedToId">
               <Label className="mb-1 block text-xs">ผู้รับผิดชอบ *</Label>
               <Select value={assignedToId} onChange={(e) => setAssignedToId(e.target.value)}>
                 <option value="">-- เลือกผู้รับผิดชอบ --</option>
                 {employees.map((emp) => <option key={emp.id} value={emp.id}>{emp.fullName}</option>)}
               </Select>
+              {errors.assignedToId && <p className="mt-1 text-2xs text-destructive">{errors.assignedToId}</p>}
             </div>
           </div>
 
           {/* Asset picker */}
-          <div>
+          <div id="f-assets">
             <div className="mb-2 flex items-center justify-between">
               <Label className="text-xs">เลือกอุปกรณ์ <span className="text-primary">({selected.size} เครื่อง)</span></Label>
               <button type="button" onClick={toggleAllFiltered} className="text-xs text-primary hover:underline">
                 {allFilteredSelected ? "ยกเลิกทั้งหมด" : "เลือกทั้งหมดที่กรอง"}
               </button>
             </div>
+            {errors.assets && <p className="mb-1 text-2xs text-destructive">{errors.assets}</p>}
             <div className="mb-2">
               <div className="relative">
                 <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
@@ -247,7 +258,7 @@ export function BulkPmModal({
             </div>
           </div>
 
-          <div>
+          <div id="f-checklist">
             <Label className="mb-2 block text-xs">รายการตรวจสอบ (Checklist)</Label>
             <div className="space-y-1.5 rounded-xl border border-border p-3">
               {allItems.length === 0 && <p className="text-xs text-muted-foreground">ไม่มีรายการเทมเพลต — เพิ่มรายการเองด้านล่าง</p>}
@@ -263,15 +274,16 @@ export function BulkPmModal({
                 <Button type="button" size="sm" variant="outline" onClick={addCustomItem}><Plus className="h-3.5 w-3.5" /> เพิ่ม</Button>
               </div>
             </div>
-            <p className={cn("mt-1.5 text-xs", selectedCount === 0 ? "text-destructive" : "text-muted-foreground")}>
-              {selectedCount === 0 ? "กรุณาเลือกอย่างน้อย 1 รายการงาน" : `เลือก ${selectedCount} รายการงาน · จะสร้าง ${selected.size} แผน`}
+            <p className={cn("mt-1.5 text-xs", errors.checklist ? "text-destructive" : "text-muted-foreground")}>
+              {errors.checklist ?? `เลือก ${selectedCount} รายการงาน · จะสร้าง ${selected.size} แผน`}
             </p>
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div>
+            <div id="f-dueDate">
               <Label className="mb-1 block text-xs">วันที่ทำ PM *</Label>
               <DatePicker value={dueDate} onChange={setDueDate} />
+              {errors.dueDate && <p className="mt-1 text-2xs text-destructive">{errors.dueDate}</p>}
             </div>
             <div>
               <Label className="mb-1 block text-xs">หมายเหตุ (ใช้กับทุกเครื่อง)</Label>
@@ -282,7 +294,7 @@ export function BulkPmModal({
 
         <DialogFooter>
           <Button type="button" variant="outline" onClick={() => guardClose(false, applyOpen)}>ยกเลิก</Button>
-          <Button type="submit" variant="primary" loading={submitting} disabled={selected.size === 0 || selectedCount === 0 || !title.trim()}>
+          <Button type="submit" variant="primary" loading={submitting}>
             สร้างรอบ PM ({selected.size} เครื่อง)
           </Button>
         </DialogFooter>

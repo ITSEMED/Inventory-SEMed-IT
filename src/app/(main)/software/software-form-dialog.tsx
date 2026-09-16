@@ -96,6 +96,7 @@ export function SoftwareFormDialog({
   const [licenseKeyInput, setLicenseKeyInput] = useState("");
   const [logoFile, setLogoFile] = useState<File | null>(null);
   const [logoPreview, setLogoPreview] = useState<string | null>(null);
+  const [logoError, setLogoError] = useState<string | null>(null);
   const [dragOver, setDragOver] = useState(false);
   const [publishers, setPublishers] = useState<string[]>([]);
   const [vendorNames, setVendorNames] = useState<string[]>([]);
@@ -161,8 +162,9 @@ export function SoftwareFormDialog({
 
   function acceptLogo(file: File | null | undefined) {
     if (!file) return;
-    if (!LOGO_TYPES.includes(file.type)) { toast.error("รองรับเฉพาะ PNG / JPG / WEBP / GIF / SVG"); return; }
-    if (file.size > 2 * 1024 * 1024) { toast.error("ไฟล์ต้องไม่เกิน 2MB"); return; }
+    if (!LOGO_TYPES.includes(file.type)) { setLogoError("รองรับเฉพาะ PNG / JPG / WEBP / GIF / SVG"); return; }
+    if (file.size > 2 * 1024 * 1024) { setLogoError("ไฟล์ต้องไม่เกิน 2MB"); return; }
+    setLogoError(null);
     setLogoFile(file);
     setLogoPreview((prev) => { if (prev) URL.revokeObjectURL(prev); return URL.createObjectURL(file); });
   }
@@ -233,9 +235,9 @@ export function SoftwareFormDialog({
               <p className="text-sm font-medium text-foreground">
                 {logoPreview || init?.logoUrl ? "เปลี่ยนโลโก้" : "ลากรูปโลโก้มาวางที่นี่"}
               </p>
-              <p className="text-xs text-muted-foreground">
-                หรือวางจากคลิปบอร์ด (Ctrl+V) · PNG / JPG / WEBP / GIF / SVG ไม่เกิน 2MB
-                {!editing && " · บันทึกแล้วโลโก้จะถูกอัปโหลด"}
+              <p className={logoError ? "text-xs text-destructive" : "text-xs text-muted-foreground"}>
+                {logoError ?? <>หรือวางจากคลิปบอร์ด (Ctrl+V) · PNG / JPG / WEBP / GIF / SVG ไม่เกิน 2MB
+                {!editing && " · บันทึกแล้วโลโก้จะถูกอัปโหลด"}</>}
               </p>
               <div className="flex gap-1.5 pt-0.5">
                 <Button type="button" variant="outline" size="sm" className="gap-1 text-xs" disabled={pending} onClick={() => inputRef.current?.click()}>

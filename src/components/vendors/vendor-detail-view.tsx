@@ -81,6 +81,8 @@ function VendorEditDialog({ vendor }: { vendor: VendorProfile }) {
   };
   const [logoFile, setLogoFile] = useState<File | null>(null);
   const [logoPreview, setLogoPreview] = useState<string | null>(null);
+  const [logoError, setLogoError] = useState<string | null>(null);
+  const [nameError, setNameError] = useState<string | null>(null);
   const [dragOver, setDragOver] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const isDirty = open && (JSON.stringify(form) !== JSON.stringify(initialForm) || logoFile !== null);
@@ -89,8 +91,9 @@ function VendorEditDialog({ vendor }: { vendor: VendorProfile }) {
 
   function acceptLogo(file: File | null | undefined) {
     if (!file) return;
-    if (!LOGO_TYPES.includes(file.type)) { toast.error("รองรับเฉพาะ PNG / JPG / WEBP / GIF / SVG"); return; }
-    if (file.size > 2 * 1024 * 1024) { toast.error("ไฟล์ต้องไม่เกิน 2MB"); return; }
+    if (!LOGO_TYPES.includes(file.type)) { setLogoError("รองรับเฉพาะ PNG / JPG / WEBP / GIF / SVG"); return; }
+    if (file.size > 2 * 1024 * 1024) { setLogoError("ไฟล์ต้องไม่เกิน 2MB"); return; }
+    setLogoError(null);
     setLogoFile(file);
     setLogoPreview((prev) => { if (prev) URL.revokeObjectURL(prev); return URL.createObjectURL(file); });
   }
@@ -107,7 +110,8 @@ function VendorEditDialog({ vendor }: { vendor: VendorProfile }) {
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!form.name.trim()) { toast.error("กรุณากรอกชื่อผู้ให้บริการ"); return; }
+    if (!form.name.trim()) { setNameError("กรุณากรอกชื่อผู้ให้บริการ"); return; }
+    setNameError(null);
     start(async () => {
       const r = await renameVendor({ id: vendor.id, ...form });
       if (!r.ok) { toast.error(r.error ?? "บันทึกไม่สำเร็จ"); return; }
@@ -152,7 +156,7 @@ function VendorEditDialog({ vendor }: { vendor: VendorProfile }) {
             <div className="flex min-w-0 flex-1 flex-col gap-1">
               <input ref={inputRef} type="file" accept={LOGO_TYPES.join(",")} className="hidden" onChange={onPickLogo} />
               <p className="text-xs font-medium text-foreground">{logoPreview || vendor.logoUrl ? "เปลี่ยนโลโก้" : "ลากรูปโลโก้มาวางที่นี่"}</p>
-              <p className="text-2xs text-muted-foreground">PNG/JPG/WEBP/GIF/SVG ไม่เกิน 2MB</p>
+              <p className={logoError ? "text-2xs text-destructive" : "text-2xs text-muted-foreground"}>{logoError ?? "PNG/JPG/WEBP/GIF/SVG ไม่เกิน 2MB"}</p>
               <div className="flex gap-1.5 pt-0.5">
                 <Button type="button" variant="outline" size="sm" className="gap-1 text-2xs" disabled={pending} onClick={() => inputRef.current?.click()}>
                   {pending ? <Loader2 className="h-3 w-3 animate-spin" /> : <ImagePlus className="h-3 w-3" />} เลือกไฟล์
@@ -166,7 +170,7 @@ function VendorEditDialog({ vendor }: { vendor: VendorProfile }) {
             </div>
           </div>
           <div className="grid min-w-0 gap-3">
-            <Field label="ชื่อผู้ให้บริการ"><Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
+            <Field label="ชื่อผู้ให้บริการ" required error={nameError ?? undefined}><Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
             <Field label="ประเภทบริการ" hint="ไม่บังคับ"><Combobox value={form.serviceType} onChange={(v) => setForm({ ...form, serviceType: v })} options={serviceTypes} placeholder="เลือก/พิมพ์ เช่น เช่าและซ่อมเครื่องพิมพ์" /></Field>
             <div className="grid grid-cols-2 gap-3">
               <Field label="ผู้ติดต่อ" hint="ไม่บังคับ"><Input value={form.contact} onChange={(e) => setForm({ ...form, contact: e.target.value })} /></Field>

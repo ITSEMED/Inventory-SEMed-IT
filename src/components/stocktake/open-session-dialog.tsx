@@ -21,6 +21,7 @@ export function OpenSessionDialog() {
   const [fiscalYear, setFiscalYear] = useState(String(CURRENT_FISCAL_YEAR));
   const [title, setTitle] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [fyError, setFyError] = useState<string | null>(null);
 
   const isDirty = open && (fiscalYear !== String(CURRENT_FISCAL_YEAR) || title !== "");
   const { confirm, dialog: confirmDialog } = useConfirm();
@@ -30,9 +31,10 @@ export function OpenSessionDialog() {
     e.preventDefault();
     const fy = Number(fiscalYear);
     if (!Number.isFinite(fy) || fy < 2500 || fy > 2700) {
-      toast.error("ปีงบประมาณไม่ถูกต้อง — ใส่เป็น พ.ศ. เช่น 2569");
+      setFyError("ปีงบประมาณไม่ถูกต้อง — ใส่เป็น พ.ศ. เช่น 2569");
       return;
     }
+    setFyError(null);
     setSubmitting(true);
     const res = await openSession({ fiscalYear: fy, title: title.trim() || null });
     setSubmitting(false);
@@ -58,7 +60,7 @@ export function OpenSessionDialog() {
           </DialogHeader>
           <form onSubmit={submit} className="contents">
             <div className="space-y-3">
-              <Field label="ปีงบประมาณ (พ.ศ.)">
+              <Field label="ปีงบประมาณ (พ.ศ.)" required error={fyError ?? undefined}>
                 <Input
                   inputMode="numeric"
                   value={fiscalYear}

@@ -188,6 +188,10 @@ export function OpenRepairDialog({
     const next: Record<string, string> = {};
     if (!picked) next.picked = "กรุณาเลือกเครื่องก่อน — พิมพ์ค้นหาหรือกดสแกน";
     if (!isVisit && !symptom.trim()) next.symptom = "กรุณากรอกอาการ/รายละเอียดปัญหา";
+    if (isVisit) {
+      const err = validateVisitForm(visitForm);
+      if (err) next.visitForm = err;
+    }
     return next;
   }
 
@@ -196,10 +200,6 @@ export function OpenRepairDialog({
     const errs = validate();
     setErrors(errs);
     if (Object.keys(errs).length > 0) { focusFirstError(errs, { summaryRef }); return; }
-    if (isVisit) {
-      const err = validateVisitForm(visitForm);
-      if (err) { toast.error(err); return; }
-    }
     // validate() กันไว้แล้วว่า picked ไม่ null (คืน error ถ้าไม่มี) — TS มองไม่เห็นผ่าน closure ของ
     // start() จึง narrow เองไม่ได้ ยืนยันด้วยมือแทน
     const asset = picked!;
@@ -343,7 +343,10 @@ export function OpenRepairDialog({
                   </div>
                 )}
                 {isVisit ? (
-                  <VisitFields value={visitForm} onChange={setVisitForm} vendorNames={vendorNames} />
+                  <div id="f-visitForm">
+                    {errors.visitForm && <p className="mb-1.5 text-2xs text-destructive">{errors.visitForm}</p>}
+                    <VisitFields value={visitForm} onChange={setVisitForm} vendorNames={vendorNames} />
+                  </div>
                 ) : (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     {type !== "internal" && (

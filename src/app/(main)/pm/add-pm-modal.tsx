@@ -149,10 +149,10 @@ export function AddPmModal({
       } else {
         toast.error(r.error ?? "สร้างแผนไม่สำเร็จ");
       }
-    } catch {
+    } catch (e) {
       // เดิมไม่มี try/catch ตรงนี้ — ถ้า server action reject ตรงๆ (เช่น เน็ตหลุดระหว่างเรียก)
       // แทนที่จะ resolve เป็น {success:false} จาก action เอง ปุ่มจะหมุนค้างตลอดไปโดยไม่มี toast แจ้งเลย
-      toast.error("สร้างแผนไม่สำเร็จ กรุณาลองใหม่");
+      toast.error(e instanceof Error ? e.message : "สร้างแผนไม่สำเร็จ กรุณาลองใหม่");
     } finally {
       setSubmitting(false);
     }

@@ -34,6 +34,8 @@ export function CreateVisitDialog({
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState<AssetOption | null>(prefillAsset ?? null);
   const [form, setForm] = useState<VisitForm>(emptyVisitForm);
+  const [pickError, setPickError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
 
   const vendorNames = vendors.map((v) => v.name);
   const q = query.trim().toLowerCase();
@@ -54,9 +56,11 @@ export function CreateVisitDialog({
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!picked) { toast.error("กรุณาเลือกอุปกรณ์"); return; }
+    if (!picked) { setPickError("กรุณาเลือกอุปกรณ์"); return; }
+    setPickError(null);
     const err = validateVisitForm(form);
-    if (err) { toast.error(err); return; }
+    setFormError(err);
+    if (err) return;
     start(async () => {
       const r = await submitVisitForm(picked.id, form, vendors);
       if (!r.ok) { toast.error(r.error ?? "บันทึกไม่สำเร็จ"); return; }
@@ -77,7 +81,7 @@ export function CreateVisitDialog({
           <form onSubmit={submit} className="contents">
           <div className="grid gap-3">
             {!prefillAsset && (
-              <Field label="อุปกรณ์" hint={picked ? undefined : "ค้นหาด้วย Asset ID, ชื่อเครื่อง, ยี่ห้อ"}>
+              <Field label="อุปกรณ์" required error={pickError ?? undefined} hint={picked || pickError ? undefined : "ค้นหาด้วย Asset ID, ชื่อเครื่อง, ยี่ห้อ"}>
                 {picked ? (
                   <div className="flex items-start gap-2 rounded-xl border border-primary/30 bg-primary/5 px-3 py-2">
                     <Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
@@ -111,11 +115,12 @@ export function CreateVisitDialog({
               </Field>
             )}
 
+            {formError && <p className="text-2xs text-destructive">{formError}</p>}
             <VisitFields value={form} onChange={setForm} vendorNames={vendorNames} />
           </div>
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={() => guardClose(false, (v) => { setOpen(v); if (!v) reset(); })} disabled={pending}>ยกเลิก</Button>
-            <Button type="submit" variant="primary" loading={pending} disabled={!picked || !form.visitDate}>บันทึกการเข้าซ่อม</Button>
+            <Button type="submit" variant="primary" loading={pending}>บันทึกการเข้าซ่อม</Button>
           </DialogFooter>
           </form>
         </DialogContent>

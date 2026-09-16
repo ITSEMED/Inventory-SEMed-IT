@@ -777,3 +777,37 @@ test("ห้ามมี \" *\" ในข้อความ label — ต้อ�
   }
   assert.deepEqual(bad, [], 'ใช้ <Field label="X" required> แทน <Field label="X *">:\n  ' + bad.join("\n  "));
 });
+
+test("ไดอะล็อกห้าม toast.error(ข้อความคงที่) สำหรับ validation — ต้องขึ้น inline ใต้ช่อง (DESIGN.md §7, T3)", () => {
+  // "ข้อความคงที่" = string/template literal ล้วน ๆ ไม่มีส่วนที่มาจากตัวแปร/ผลลัพธ์ของ action เลย
+  // (เช่น "กรุณากรอกชื่อ") — ข้อความที่มาจาก action จริง (`res.error ?? "…"`, ต่อสตริงด้วย
+  // `.message`, ผ่าน ternary ฯลฯ) ยังปล่อยผ่าน เพราะนั่นคือ "ผลของการกระทำ" ตาม DESIGN.md §11
+  // ไม่ใช่ validation ที่ควรขึ้นใต้ช่องแทน — 2569-09-16 กวาดไดอะล็อกทั้งหมดให้สะอาดแล้วก่อนเปิดกฎนี้
+  function isBareLiteral(arg: string): boolean {
+    const t = arg.trim();
+    if (/^"(?:[^"\\]|\\.)*"$/.test(t)) return true;
+    if (/^'(?:[^'\\]|\\.)*'$/.test(t)) return true;
+    // template literal ที่ไม่มี ${...} เลย — มี ${ ก็แปลว่ามีส่วนคำนวณแทรกอยู่ ปล่อยผ่าน
+    if (/^`(?:[^`$\\]|\\.)*`$/.test(t)) return true;
+    return false;
+  }
+  const bad: string[] = [];
+  for (const f of FILES) {
+    if (!f.endsWith(".tsx")) continue;
+    const src = code(f);
+    if (!/<Dialog[\s>]/.test(src)) continue;
+    const re = /toast\.error\(/g;
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(src))) {
+      let depth = 1;
+      let i = m.index + m[0].length;
+      for (; i < src.length && depth > 0; i++) {
+        if (src[i] === "(") depth++;
+        else if (src[i] === ")") depth--;
+      }
+      const arg = src.slice(m.index + m[0].length, i - 1);
+      if (isBareLiteral(arg)) { bad.push(`${f}:${src.slice(0, m.index).split("\n").length}`); }
+    }
+  }
+  assert.deepEqual(bad, [], "ย้าย validation นี้ไปขึ้นใต้ช่องด้วย <Field error> แทน toast.error ข้อความคงที่:\n  " + bad.join("\n  "));
+});

@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
+import { focusFieldByKey } from "@/lib/focus-first-error";
 import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
@@ -20,6 +21,7 @@ export function VendorQuickAddDialog() {
   const [open, setOpen] = useState(false);
   const [pending, start] = useTransition();
   const [form, setForm] = useState(EMPTY);
+  const [nameError, setNameError] = useState<string | null>(null);
   const { confirm, dialog: confirmDialog } = useConfirm();
 
   const isDirty = open && (form.name !== EMPTY.name || form.contact !== EMPTY.contact || form.phone !== EMPTY.phone || form.website !== EMPTY.website);
@@ -27,7 +29,8 @@ export function VendorQuickAddDialog() {
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!form.name.trim()) { toast.error("กรุณากรอกชื่อผู้ให้บริการ"); return; }
+    if (!form.name.trim()) { setNameError("กรุณากรอกชื่อผู้ให้บริการ"); focusFieldByKey("name"); return; }
+    setNameError(null);
     start(async () => {
       const r = await createVendor(form);
       if (!r.ok) { toast.error(r.error ?? "บันทึกไม่สำเร็จ"); return; }
@@ -48,7 +51,7 @@ export function VendorQuickAddDialog() {
           <DialogHeader><DialogTitle>เพิ่มผู้ให้บริการ</DialogTitle></DialogHeader>
           <form onSubmit={submit} className="contents">
             <div className="grid gap-3">
-              <Field label="ชื่อผู้ให้บริการ"><Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="เช่น บริษัท ปริ้นเตอร์ แคร์ จำกัด" /></Field>
+              <Field id="f-name" label="ชื่อผู้ให้บริการ" required error={nameError ?? undefined}><Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="เช่น บริษัท ปริ้นเตอร์ แคร์ จำกัด" /></Field>
               <div className="grid grid-cols-2 gap-3">
                 <Field label="ผู้ติดต่อ" hint="ไม่บังคับ"><Input value={form.contact} onChange={(e) => setForm({ ...form, contact: e.target.value })} /></Field>
                 <Field label="เบอร์โทร" hint="ไม่บังคับ"><Input type="tel" autoComplete="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></Field>

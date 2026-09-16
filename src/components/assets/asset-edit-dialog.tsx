@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -13,8 +13,15 @@ import type { ResolvedFieldConfig } from "@/lib/actions/field-defs";
 import { assetFieldFlags } from "./asset-field-flags";
 import { AssetForm, type FieldOptions, type CustomFieldDef } from "./asset-form";
 import { BLANK_ASSET_FORM, type AssetFormState } from "@/lib/assets/asset-form-types";
+import { missingRequiredFields } from "@/lib/assets/required-check";
+import { FormErrorSummary } from "@/components/ui/form-error-summary";
+import { focusFirstError } from "@/lib/focus-first-error";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
+
+/** ช่องบังคับที่เป็น dropdown ปิด (native <Select>) — เหมือน add-asset-dialog.tsx ทุกประการ
+ * (ตั้งใจแยกไฟล์ ไม่ import ร่วม เพราะ add/edit มีชุดฟิลด์บังคับต่างกันเล็กน้อย — add มี siteId, edit ไม่มี) */
+const SELECT_LIKE_KEYS = new Set(["location", "status"]);
 
 type Init = {
   id: number;
@@ -149,6 +156,8 @@ export function AssetEditDialog({ init, triggerClassName }: {
   const [opts, setOpts] = useState<FieldOptions>({ types: [], brands: [], series: [], vendors: [], locations: [], ispProviders: [], sites: [] });
   const [customFields, setCustomFields] = useState<CustomFieldDef[]>([]);
   const [fieldConfig, setFieldConfig] = useState<ResolvedFieldConfig>();
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const summaryRef = useRef<HTMLDivElement>(null);
   // เดิมยิงแยก 3 รอบจาก client (getAssetFieldOptions/listCustomFields/resolveBaseFieldConfig) —
   // ปัญหาเดียวกับฟอร์มเพิ่มอุปกรณ์ (ดู add-asset-dialog.tsx) รวมเป็น server action เดียวเหมือนกัน
   useEffect(() => {
@@ -171,29 +180,18 @@ export function AssetEditDialog({ init, triggerClassName }: {
   function submit(e: React.FormEvent) {
     e.preventDefault();
     const num = (v: string) => (v.trim() !== "" ? Number(v) : null);
-    if (fieldConfig) {
-      const checks: { key: keyof AssetFormState; cfgKey: string }[] = [
-        { key: "deviceName", cfgKey: "deviceName" }, { key: "itemType", cfgKey: "itemType" },
-        { key: "brand", cfgKey: "brand" }, { key: "series", cfgKey: "series" },
-        { key: "serialNo", cfgKey: "serialNo" }, { key: "location", cfgKey: "location" },
-        { key: "dateAdded", cfgKey: "dateAdded" }, { key: "warrantyEnd", cfgKey: "warrantyEnd" },
-        { key: "purchasePrice", cfgKey: "purchasePrice" }, { key: "vendorName", cfgKey: "vendorName" },
-        { key: "screenSize", cfgKey: "screenSize" }, { key: "deskPhone", cfgKey: "deskPhone" },
-        { key: "status", cfgKey: "status" },
-      ];
-      for (const c of checks) {
-        if (c.key === "screenSize" && !["02", "08"].includes(init.categoryCode)) continue;
-        if (c.key === "deskPhone" && init.categoryCode !== "06") continue;
-        const conf = fieldConfig[c.cfgKey];
-        if (conf?.required && conf?.visible) {
-          const v = f[c.key];
-          if (v == null || String(v).trim() === "") {
-            toast.error(`กรุณากรอก "${conf.label}"`);
-            return;
-          }
-        }
-      }
-    }
+    // ตรรกะเดียวกับ add-asset-dialog.tsx — required-check.ts เป็นแหล่งเดียวของกฎ "ช่องไหนบังคับ"
+    // เดิมไฟล์นี้ก๊อปเช็คซ้ำเอง คืนแค่ช่องแรกที่ผิดแล้ว toast ทันที ตอนนี้รวมทุกช่องแล้วขึ้น inline
+    const miss = missingRequiredFields({
+      categoryCode: init.categoryCode,
+      values: f as unknown as Record<string, unknown>,
+      fieldConfig: fieldConfig as Record<string, { label: string; required?: boolean; visible?: boolean }> | undefined,
+    });
+    const errs = Object.fromEntries(
+      miss.map((m) => [m.key, `${SELECT_LIKE_KEYS.has(m.key) ? "กรุณาเลือก" : "กรุณากรอก"}${/^[A-Za-z]/.test(m.label) ? " " : ""}${m.label}`])
+    );
+    setErrors(errs);
+    if (Object.keys(errs).length > 0) { focusFirstError(errs, { summaryRef }); return; }
     start(async () => {
       const r1 = await updateAsset({
         assetId: init.id,
@@ -293,6 +291,7 @@ export function AssetEditDialog({ init, triggerClassName }: {
         <DialogContent className="max-h-[85dvh] max-w-2xl overflow-y-auto">
           <DialogHeader><DialogTitle>แก้ไขข้อมูลอุปกรณ์</DialogTitle></DialogHeader>
           <form onSubmit={submit} className="contents">
+          <FormErrorSummary ref={summaryRef} errors={errors} />
           <AssetForm
             mode="edit"
             categoryCode={init.categoryCode}
@@ -302,6 +301,7 @@ export function AssetEditDialog({ init, triggerClassName }: {
             opts={opts}
             customFields={customFields}
             fieldConfig={fieldConfig}
+            errors={errors}
             secretFlags={{
               hasOsProductKey: init.hasOsProductKey, hasMsProductKey: init.hasMsProductKey,
               hasAnyDeskPass: init.hasAnyDeskPass, hasUbuntuPass: init.hasUbuntuPass,

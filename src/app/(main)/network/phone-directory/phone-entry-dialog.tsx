@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
-import { toast } from "sonner";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select } from "@/components/ui/select";
 import { Field } from "@/components/ui/field";
+import { FormErrorSummary } from "@/components/ui/form-error-summary";
+import { focusFirstError } from "@/lib/focus-first-error";
 import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
@@ -45,12 +46,15 @@ export function PhoneEntryDialog({
   onSubmit: (draft: PhoneEntryDraft) => Promise<void>;
 }) {
   const [draft, setDraft] = useState<PhoneEntryDraft>(BLANK);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const summaryRef = useRef<HTMLDivElement>(null);
   const [pending, start] = useTransition();
   const { confirm, dialog: confirmDialog } = useConfirm();
 
   useEffect(() => {
     if (!open) return;
     setDraft(draftFromInitial(initial));
+    setErrors({});
   }, [open, initial]);
 
   const isDirty = open && JSON.stringify(draft) !== JSON.stringify(draftFromInitial(initial));
@@ -58,8 +62,11 @@ export function PhoneEntryDialog({
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!draft.number.trim()) { toast.error("กรุณากรอกเบอร์"); return; }
-    if (!draft.label.trim()) { toast.error("กรุณาระบุชื่อ/คำอธิบายเบอร์"); return; }
+    const errs: Record<string, string> = {};
+    if (!draft.number.trim()) errs.number = "กรุณากรอกเบอร์";
+    if (!draft.label.trim()) errs.label = "กรุณาระบุชื่อ/คำอธิบายเบอร์";
+    setErrors(errs);
+    if (Object.keys(errs).length > 0) { focusFirstError(errs, { summaryRef }); return; }
     start(async () => { await onSubmit(draft); });
   }
 
@@ -69,15 +76,16 @@ export function PhoneEntryDialog({
         <DialogHeader><DialogTitle>{initial ? "แก้ไขเบอร์" : "เพิ่มเบอร์ลอย (ไม่ผูกอุปกรณ์)"}</DialogTitle></DialogHeader>
         <form onSubmit={submit} className="contents">
         <div className="grid gap-3">
+          <FormErrorSummary ref={summaryRef} errors={errors} />
           <div className="grid grid-cols-2 gap-3">
-            <Field label="เบอร์"><Input value={draft.number} onChange={(e) => setDraft((d) => ({ ...d, number: e.target.value }))} placeholder="เช่น 02-123-4567 ต่อ 101" /></Field>
+            <Field id="f-number" label="เบอร์" required error={errors.number}><Input value={draft.number} onChange={(e) => setDraft((d) => ({ ...d, number: e.target.value }))} placeholder="เช่น 02-123-4567 ต่อ 101" /></Field>
             <Field label="ประเภท">
               <Select value={draft.kind} onChange={(e) => setDraft((d) => ({ ...d, kind: e.target.value as PhoneEntryDraft["kind"] }))}>
                 {KINDS.map((k) => <option key={k} value={k}>{k}</option>)}
               </Select>
             </Field>
           </div>
-          <Field label="ชื่อ/คำอธิบายเบอร์" hint='เช่น "เบอร์กลางแผนกต้อนรับ"'>
+          <Field id="f-label" label="ชื่อ/คำอธิบายเบอร์" required error={errors.label} hint='เช่น "เบอร์กลางแผนกต้อนรับ"'>
             <Input value={draft.label} onChange={(e) => setDraft((d) => ({ ...d, label: e.target.value }))} />
           </Field>
           <div className="grid grid-cols-2 gap-3">

@@ -19,9 +19,11 @@ export function StockItemImage({ id, name, imageUrl }: { id: number; name: strin
   const [dragOver, setDragOver] = useState(false);
   const [pending, start] = useTransition();
   const [lightboxOpen, setLightboxOpen] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
 
   function upload(file: File) {
-    if (!IMAGE_TYPES.includes(file.type)) { toast.error("รองรับเฉพาะรูปภาพ (PNG/JPG/WebP/SVG)"); return; }
+    if (!IMAGE_TYPES.includes(file.type)) { setUploadError("รองรับเฉพาะรูปภาพ (PNG/JPG/WebP/SVG)"); return; }
+    setUploadError(null);
     const fd = new FormData();
     fd.append("file", file);
     start(async () => {
@@ -62,7 +64,11 @@ export function StockItemImage({ id, name, imageUrl }: { id: number; name: strin
         <button type="button" onClick={() => inputRef.current?.click()}
           className="flex h-full w-full flex-col items-center justify-center gap-1.5 text-muted-foreground">
           {pending ? <Loader2 className="h-6 w-6 animate-spin" /> : <ImagePlus className="h-6 w-6" />}
-          <span className="px-2 text-center text-2xs leading-tight">ลากรูปอุปกรณ์มาวาง<br />หรือคลิกเลือก</span>
+          {uploadError ? (
+            <span className="px-2 text-center text-2xs leading-tight text-destructive">{uploadError}</span>
+          ) : (
+            <span className="px-2 text-center text-2xs leading-tight">ลากรูปอุปกรณ์มาวาง<br />หรือคลิกเลือก</span>
+          )}
         </button>
       )}
 

@@ -4,7 +4,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { Loader2, ScanLine } from "lucide-react";
-import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
@@ -71,6 +70,9 @@ export function AssetPicker({
   const [loading, setLoading] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
   const [scanOpen, setScanOpen] = useState(false);
+  // feedback ของการสแกน/พิมพ์รหัสเต็ม+Enter — คนละเรื่องจาก "ไม่พบอุปกรณ์" ของ list ปกติด้านล่าง
+  // (list ว่างเพราะพิมพ์ค้นหาไม่เจอ ส่วนอันนี้คือ "เจอเครื่องจริงแต่ไม่ตรงเงื่อนไข" ซึ่ง list บอกไม่ได้)
+  const [scanFeedback, setScanFeedback] = useState<string | null>(null);
   const canBrowseEmpty = browseWhenEmpty && !!categoryId;
 
   // ใช้ร่วมกันทั้งกล้อง (handleScan) และปืนยิงบาร์โค้ดจริง (handleKeyDown Enter ด้านล่าง) — ปืนยิงจำลอง
@@ -82,13 +84,14 @@ export function AssetPicker({
   async function resolveAndPick(text: string, opts?: { silentNotFound?: boolean }): Promise<boolean> {
     const res = await resolveScanToAssetHit(text, { categoryId, includeInactive });
     if (res.status === "found") {
+      setScanFeedback(null);
       onPick(res.asset);
       return true;
     }
     if (res.status === "excluded") {
-      toast.error(res.reason === "category" ? "อุปกรณ์นี้ไม่ใช่หมวดที่กำลังค้นหา" : "อุปกรณ์นี้ปลดระวางแล้ว ไม่แสดงในรายการนี้");
+      setScanFeedback(res.reason === "category" ? "อุปกรณ์นี้ไม่ใช่หมวดที่กำลังค้นหา" : "อุปกรณ์นี้ปลดระวางแล้ว ไม่แสดงในรายการนี้");
     } else if (!opts?.silentNotFound) {
-      toast.error(`ไม่พบอุปกรณ์สำหรับ "${text}"`);
+      setScanFeedback(`ไม่พบอุปกรณ์สำหรับ "${text}"`);
     }
     return false;
   }
@@ -100,6 +103,7 @@ export function AssetPicker({
   }
 
   useEffect(() => {
+    setScanFeedback(null);
     const term = query.trim();
     if (term.length < minQueryLength && !(canBrowseEmpty && term.length === 0)) {
       setResults([]);
@@ -163,6 +167,7 @@ export function AssetPicker({
           <ScanLine className="h-4 w-4" />
         </Button>
       </div>
+      {scanFeedback && <p className="mt-1 text-2xs text-destructive">{scanFeedback}</p>}
       <Dialog open={scanOpen} onOpenChange={setScanOpen}>
         <DialogContent className="max-w-md">
           <DialogHeader>

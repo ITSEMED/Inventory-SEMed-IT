@@ -129,8 +129,8 @@ export function ImprovementIdeaListing({
       }
       setSupportedIds((prev) => new Set(prev).add(ideaId));
       setCounts((prev) => ({ ...prev, [ideaId]: data.supporterCount }));
-    } catch {
-      toast.error("เกิดข้อผิดพลาด กรุณาลองใหม่");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "เกิดข้อผิดพลาด กรุณาลองใหม่");
     } finally {
       setPending(null);
     }

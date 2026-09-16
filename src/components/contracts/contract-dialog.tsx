@@ -3,6 +3,8 @@
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
+import { FormErrorSummary } from "@/components/ui/form-error-summary";
+import { focusFirstError } from "@/lib/focus-first-error";
 import { Plus, Check, Search, X, Paperclip, FileText, Trash2, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
@@ -144,11 +146,16 @@ export function ContractDialog({
     pickedIds !== initialPickedIds
   );
   const guardClose = useUnsavedChangesGuard(isDirty, confirm);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const summaryRef = useRef<HTMLDivElement>(null);
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!title.trim()) { toast.error("กรุณากรอกชื่อสัญญา"); return; }
-    if (!endDate) { toast.error("กรุณาเลือกวันสิ้นสุดสัญญา"); return; }
+    const errs: Record<string, string> = {};
+    if (!title.trim()) errs.title = "กรุณากรอกชื่อสัญญา";
+    if (!endDate) errs.endDate = "กรุณาเลือกวันสิ้นสุดสัญญา";
+    setErrors(errs);
+    if (Object.keys(errs).length > 0) { focusFirstError(errs, { summaryRef }); return; }
     const matchedVendor = vendors.find((v) => v.name === vendorName);
     const payload = {
       title, kind,
@@ -210,7 +217,8 @@ export function ContractDialog({
           <DialogHeader><DialogTitle>{isEdit ? `แก้ไขสัญญา ${contract!.contractNo}` : "เพิ่มสัญญาใหม่"}</DialogTitle></DialogHeader>
           <form onSubmit={submit} className="contents">
           <div className="grid gap-3">
-            <Field label="ชื่อสัญญา"><Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="เช่น สัญญา MA เครื่องพิมพ์ Kyocera 5054ci" /></Field>
+            <FormErrorSummary ref={summaryRef} errors={errors} />
+            <Field id="f-title" label="ชื่อสัญญา" required error={errors.title}><Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="เช่น สัญญา MA เครื่องพิมพ์ Kyocera 5054ci" /></Field>
             <div className="grid grid-cols-2 gap-3">
               <Field label="ประเภทสัญญา">
                 <Select value={kind} onChange={(e) => setKind(e.target.value as ContractKind)}>
@@ -243,7 +251,7 @@ export function ContractDialog({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <Field label="วันเริ่มสัญญา"><DatePicker value={startDate} onChange={setStartDate} /></Field>
-              <Field label="วันสิ้นสุดสัญญา"><DatePicker value={endDate} onChange={setEndDate} /></Field>
+              <Field id="f-endDate" label="วันสิ้นสุดสัญญา" required error={errors.endDate}><DatePicker value={endDate} onChange={setEndDate} /></Field>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <Field label="มูลค่าสัญญา" hint="บาท ไม่บังคับ"><Input type="number" min={0} value={value} onChange={(e) => setValue(e.target.value)} /></Field>

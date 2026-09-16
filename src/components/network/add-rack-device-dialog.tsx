@@ -22,6 +22,7 @@ export function AddRackDeviceDialog({ rackId, totalU, assets }: { rackId: number
   const [picked, setPicked] = useState<AssetOption | null>(null);
   const [startU, setStartU] = useState("1");
   const [heightU, setHeightU] = useState("1");
+  const [pickError, setPickError] = useState<string | null>(null);
 
   const q = query.trim().toLowerCase();
   const results = q ? assets.filter((a) => a.assetId.toLowerCase().includes(q) || a.label.toLowerCase().includes(q)).slice(0, 20) : [];
@@ -34,7 +35,8 @@ export function AddRackDeviceDialog({ rackId, totalU, assets }: { rackId: number
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!picked) { toast.error("กรุณาเลือกอุปกรณ์"); return; }
+    if (!picked) { setPickError("กรุณาเลือกอุปกรณ์"); return; }
+    setPickError(null);
     start(async () => {
       const r = await addRackDevice({ rackId, assetId: picked.id, startU: Number(startU) || 1, heightU: Number(heightU) || 1 });
       if (!r.success) { toast.error(r.error ?? "บันทึกไม่สำเร็จ"); return; }
@@ -53,7 +55,7 @@ export function AddRackDeviceDialog({ rackId, totalU, assets }: { rackId: number
           <DialogHeader><DialogTitle>เพิ่มอุปกรณ์เข้าตู้ Rack</DialogTitle></DialogHeader>
           <form onSubmit={submit} className="contents">
           <div className="grid gap-3">
-            <Field label="อุปกรณ์">
+            <Field label="อุปกรณ์" required error={pickError ?? undefined}>
               {picked ? (
                 <div className="flex items-center justify-between rounded-xl border border-primary/30 bg-primary/5 px-3 py-2 text-xs">
                   <span><span className="font-mono text-primary">{picked.assetId}</span> · {picked.label}</span>
