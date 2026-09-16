@@ -80,7 +80,13 @@ const getCachedStockData = unstable_cache(
         orderBy: { id: "desc" },
       }),
     ]);
-    return { items, departments, categories, employees, sites, issueTxns, monthTxns, vendors, latestReceives, pendingItems };
+    // unstable_cache เก็บผลลัพธ์ด้วย JSON.stringify/parse ล้วน ๆ (ดูคอมเมนต์ใน CLAUDE.md
+    // "unstable_cache serializes with JSON.stringify/parse — Date becomes string on cache hit")
+    // — cache miss ครั้งแรก item.warrantyEnd ยังเป็น Date จริง แต่ cache hit ครั้งถัดไปจะกลายเป็น
+    // string ธรรมดา แล้ว `.toISOString()` ที่บรรทัดข้างล่าง (`rows` mapping) จะ throw ทันที
+    // แปลงเป็นสตริงวันที่ล้วนตรงนี้เลย (ก่อน return ออกจากฟังก์ชัน cache) กันปัญหาถาวร
+    const itemsSafe = items.map((i) => ({ ...i, warrantyEnd: i.warrantyEnd ? i.warrantyEnd.toISOString().slice(0, 10) : null }));
+    return { items: itemsSafe, departments, categories, employees, sites, issueTxns, monthTxns, vendors, latestReceives, pendingItems };
   },
   ["stock-page-data"],
   { revalidate: 60, tags: [PAGE_CACHE_TAGS.stock] }
@@ -123,7 +129,7 @@ export default async function StockPage() {
     reorderLevel: i.reorderLevel,
     location: i.location,
     unitPrice: i.unitPrice ? Number(i.unitPrice) : null,
-    warrantyEnd: i.warrantyEnd ? i.warrantyEnd.toISOString().slice(0, 10) : null,
+    warrantyEnd: i.warrantyEnd,
     canConvertToAsset: i.canConvertToAsset,
     latestVendor: latestVendorByItem.get(i.id) ?? null,
     siblingCount: (groupSize.get(productKey(i)) ?? 1) - 1,
