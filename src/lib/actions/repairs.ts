@@ -97,6 +97,11 @@ export async function openRepair(input: {
 }): Promise<ActionResult & { ticketNo?: string; id?: number }> {
   try {
     const { email } = await requireCap("repair:write");
+    // "อาการ/รายละเอียด" เดิมบังคับกรอกแค่ฝั่ง client (disabled ปุ่มถ้าว่าง) — ตามมาตรฐานฟอร์มใหม่
+    // ปุ่มฝั่ง client เปิดไว้เสมอแล้ว (DESIGN.md §7) จึงต้องบังคับที่นี่ก่อนเขียนอะไรทั้งนั้น
+    if (!input.symptom?.trim()) {
+      return { ok: false, error: "กรุณากรอกอาการ/รายละเอียดปัญหา" };
+    }
     let ticketNo = "";
     let ticketId: number | undefined;
     // สร้างเลขภายในทรานแซกชัน + retry ถ้าเลขชนกัน (P2002) จาก race ที่หลงเหลือ

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useTransition } from "react";
+import { useState, useEffect, useRef, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Plus, Check, ImagePlus, X } from "lucide-react";
@@ -12,6 +12,9 @@ import { Combobox } from "@/components/ui/combobox";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Select } from "@/components/ui/select";
 import { Field } from "@/components/ui/field";
+import { FormErrorSummary } from "@/components/ui/form-error-summary";
+import { FormPanel } from "@/components/ui/form-panel";
+import { focusFirstError } from "@/lib/focus-first-error";
 import { Textarea } from "@/components/ui/textarea";
 import { listCategories, listVendors, listHandedOverByNames, searchEmployees, searchItTechnicians, getRepairAssetExtras } from "@/lib/actions/lookups";
 import { AssetPicker, type AssetHit } from "@/components/assets/asset-picker";
@@ -124,6 +127,8 @@ export function OpenRepairDialog({
   const [visitForm, setVisitForm] = useState<VisitForm>(emptyVisitForm);
   const [photos, setPhotos] = useState<File[]>([]);
   const [photoPreviews, setPhotoPreviews] = useState<string[]>([]);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const summaryRef = useRef<HTMLDivElement>(null);
   const isVisit = type === "visit";
 
   // เลือกเครื่องจาก AssetPicker แล้ว (พิมพ์ค้นหาหรือสแกนก็เข้าทางนี้ทางเดียวกัน) — AssetHit ไม่มี
@@ -152,7 +157,7 @@ export function OpenRepairDialog({
   function reset() {
     setCat(""); setPicked(prefillAsset ?? null); setType(defaultType ?? "repair");
     setVendorName(""); setTechnicianEmp(null); setCost(""); setExpected(""); setSymptom("");
-    setClaimRef(""); setClaimOutcome("pending"); setReplacementSerial("");
+    setClaimRef(""); setClaimOutcome("pending"); setReplacementSerial(""); setErrors({});
     setHandedOverBy(null); setHandedOverDeptId(""); setIntakeSignature(null);
     setVisitForm(emptyVisitForm());
     setPhotos([]);
@@ -179,19 +184,30 @@ export function OpenRepairDialog({
   const guardClose = useUnsavedChangesGuard(isDirty, confirm);
   const applyOpen = (v: boolean) => { setOpen(v); if (!v) reset(); };
 
+  function validate(): Record<string, string> {
+    const next: Record<string, string> = {};
+    if (!picked) next.picked = "กรุณาเลือกเครื่องก่อน — พิมพ์ค้นหาหรือกดสแกน";
+    if (!isVisit && !symptom.trim()) next.symptom = "กรุณากรอกอาการ/รายละเอียดปัญหา";
+    return next;
+  }
+
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!picked) return;
-    if (!isVisit && !symptom.trim()) { toast.error("กรุณากรอกอาการ/รายละเอียด"); return; }
+    const errs = validate();
+    setErrors(errs);
+    if (Object.keys(errs).length > 0) { focusFirstError(errs, { summaryRef }); return; }
     if (isVisit) {
       const err = validateVisitForm(visitForm);
       if (err) { toast.error(err); return; }
     }
+    // validate() กันไว้แล้วว่า picked ไม่ null (คืน error ถ้าไม่มี) — TS มองไม่เห็นผ่าน closure ของ
+    // start() จึง narrow เองไม่ได้ ยืนยันด้วยมือแทน
+    const asset = picked!;
     start(async () => {
       // ช่างเข้าหน้างาน (on-site) → คนละตารางกับใบซ่อม (MaintenanceVisit ไม่ใช่ RepairTicket)
       // ใช้ฟอร์ม + ตัวส่งข้อมูลชุดเดียวกับหน้า /maintenance เพื่อให้ใบงานที่ได้เหมือนกันทุกฟิลด์
       if (isVisit) {
-        const r = await submitVisitForm(picked.id, visitForm, vendors);
+        const r = await submitVisitForm(asset.id, visitForm, vendors);
         if (!r.ok) { toast.error(r.error ?? "ผิดพลาด"); return; }
         if (r.warn) toast.warning(r.warn);
         else toast.success("บันทึกการเข้าซ่อมแล้ว");
@@ -199,7 +215,7 @@ export function OpenRepairDialog({
         return;
       }
       const r = await openRepair({
-        assetId: picked.id, type, vendorName: vendorName || null, technicianName: technicianEmp?.fullName || null, symptom: symptom || null,
+        assetId: asset.id, type, vendorName: vendorName || null, technicianName: technicianEmp?.fullName || null, symptom: symptom || null,
         estimatedCost: cost ? Number(cost) : null, expectedReturn: expected || null,
         ...(type === "claim" ? { claimRef: claimRef || null, claimOutcome, replacementSerial: replacementSerial || null } : {}),
         handedOverByEmployeeId: handedOverBy?.id ?? null,
@@ -235,6 +251,8 @@ export function OpenRepairDialog({
           <DialogHeader><DialogTitle>เปิดใบงานซ่อม / เคลม / บันทึกช่างเข้าซ่อม</DialogTitle></DialogHeader>
           <form onSubmit={submit} className="contents">
           <div className="grid gap-3">
+            <FormErrorSummary ref={summaryRef} errors={errors} />
+
             {/* มีเครื่องมาแล้ว (เปิดจากหน้าอุปกรณ์) ไม่ต้องถามหมวดเพื่อค้นหาอีก */}
             <div className={prefillAsset ? "grid gap-3" : "grid grid-cols-1 gap-3 sm:grid-cols-2"}>
               {!prefillAsset && (
@@ -255,8 +273,29 @@ export function OpenRepairDialog({
               </Field>
             </div>
 
+            {/* กล่องเคลม — ย้ายขึ้นมาติดกับ Select "งาน" (DESIGN.md §7: ฟิลด์ที่ถูกเปิดโดยตัวเลือกข้อ 1
+                ต้องอยู่ติดกันทันที เดิมอยู่ท้ายสุดหลังอาการ/รูป/ผู้ส่งซ่อม/ลายเซ็น) */}
+            {type === "claim" && (
+              <FormPanel tone="violet" title="ข้อมูลการเคลมประกัน">
+                <Field label="เลขอ้างอิงเคลม (Claim Ref)"><Input value={claimRef} onChange={(e) => setClaimRef(e.target.value)} /></Field>
+                {/* เหลือแค่ 3 ค่า (สถานะอนุมัติเคลมกับร้าน) ตรงกับ CLAIM_OUTCOMES ใน repair-edit-dialog.tsx
+                    เดิมมี "เปลี่ยนเครื่อง/ชิ้นส่วน"/"ซ่อมภายใต้ประกัน" ปนอยู่ด้วย ซึ่งเป็นคำถามคนละมิติ
+                    กับ "ผลการซ่อม" (RepairOutcome) — ผลลัพธ์ทางกายภาพจริงกรอกตอน "รับคืน" แทน
+                    (ดู docs/adr/0006-unify-repair-resolution-vocabulary.md + CONTEXT.md) */}
+                <Field label="ผลเคลม (สถานะอนุมัติกับร้าน)"
+                  hint="แค่สถานะคุยกับร้าน — ผลลัพธ์จริงกับอุปกรณ์ (ซ่อมได้/เปลี่ยนใหม่/ซ่อมไม่ได้) กรอกตอน &quot;รับคืน&quot; แทน">
+                  <Select value={claimOutcome} onChange={(e) => setClaimOutcome(e.target.value as ClaimOutcome)}>
+                    <option value="pending">รอผล</option>
+                    <option value="approved">อนุมัติ</option>
+                    <option value="rejected">ปฏิเสธ</option>
+                  </Select>
+                </Field>
+                <Field label="S/N เครื่อง/ชิ้นส่วนที่ได้เปลี่ยนมา (ถ้ามี)"><Input value={replacementSerial} onChange={(e) => setReplacementSerial(e.target.value)} spellCheck={false} autoCapitalize="off" /></Field>
+              </FormPanel>
+            )}
+
             {!picked && (
-              <Field label="เลือกเครื่อง">
+              <Field label="เลือกเครื่อง" error={errors.picked} id="f-picked">
                 <AssetPicker
                   categoryId={cat ? Number(cat) : undefined}
                   placeholder="ค้นหา Asset ID, ชื่อ, serial... (หรือกดสแกน)"
@@ -328,7 +367,7 @@ export function OpenRepairDialog({
                 )}
                 {!isVisit && (
                   <>
-                    <Field label={<>อาการ / รายละเอียด <span className="text-destructive">*</span></>}><Textarea value={symptom} onChange={(e) => setSymptom(e.target.value)} /></Field>
+                    <Field label="อาการ / รายละเอียด" required error={errors.symptom} id="f-symptom"><Textarea value={symptom} onChange={(e) => setSymptom(e.target.value)} /></Field>
                     <Field label="แนบรูป (ไม่บังคับ)">
                       <div className="flex flex-wrap gap-2">
                         {photos.map((_, i) => (
@@ -372,33 +411,12 @@ export function OpenRepairDialog({
                     </Field>
                   </>
                 )}
-                {type === "claim" && (
-                  <div className="grid grid-cols-2 gap-3 rounded-xl border border-violet/25 bg-violet/[0.04] p-3">
-                    <div className="col-span-2 text-xs font-semibold uppercase tracking-wider text-violet">ข้อมูลการเคลมประกัน</div>
-                    <Field label="เลขอ้างอิงเคลม (Claim Ref)"><Input value={claimRef} onChange={(e) => setClaimRef(e.target.value)} /></Field>
-                    {/* เหลือแค่ 3 ค่า (สถานะอนุมัติเคลมกับร้าน) ตรงกับ CLAIM_OUTCOMES ใน repair-edit-dialog.tsx
-                        เดิมมี "เปลี่ยนเครื่อง/ชิ้นส่วน"/"ซ่อมภายใต้ประกัน" ปนอยู่ด้วย ซึ่งเป็นคำถามคนละมิติ
-                        กับ "ผลการซ่อม" (RepairOutcome) — ผลลัพธ์ทางกายภาพจริงกรอกตอน "รับคืน" แทน
-                        (ดู docs/adr/0006-unify-repair-resolution-vocabulary.md + CONTEXT.md) */}
-                    <Field label="ผลเคลม (สถานะอนุมัติกับร้าน)">
-                      <Select value={claimOutcome} onChange={(e) => setClaimOutcome(e.target.value as ClaimOutcome)}>
-                        <option value="pending">รอผล</option>
-                        <option value="approved">อนุมัติ</option>
-                        <option value="rejected">ปฏิเสธ</option>
-                      </Select>
-                      <p className="mt-1 text-2xs text-muted-foreground">
-                        แค่สถานะคุยกับร้าน — ผลลัพธ์จริงกับอุปกรณ์ (ซ่อมได้/เปลี่ยนใหม่/ซ่อมไม่ได้) กรอกตอน &quot;รับคืน&quot; แทน
-                      </p>
-                    </Field>
-                    <Field label="S/N เครื่อง/ชิ้นส่วนที่ได้เปลี่ยนมา (ถ้ามี)" className="col-span-2"><Input value={replacementSerial} onChange={(e) => setReplacementSerial(e.target.value)} /></Field>
-                  </div>
-                )}
               </>
             )}
           </div>
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={() => guardClose(false, applyOpen)} disabled={pending}>ยกเลิก</Button>
-            <Button type="submit" variant="primary" loading={pending} disabled={!picked || (!isVisit && !symptom.trim())}>{isVisit ? "บันทึกการเข้าซ่อม" : "เปิดใบงาน"}</Button>
+            <Button type="submit" variant="primary" loading={pending}>{isVisit ? "บันทึกการเข้าซ่อม" : "เปิดใบงาน"}</Button>
           </DialogFooter>
           </form>
         </DialogContent>

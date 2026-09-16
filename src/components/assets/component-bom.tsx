@@ -15,7 +15,7 @@ import {
   DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem,
 } from "@/components/ui/dropdown-menu";
 import { DatePicker } from "@/components/ui/date-picker";
-import { Label } from "@/components/ui/label";
+import { Field } from "@/components/ui/field";
 import { Select } from "@/components/ui/select";
 import { Combobox } from "@/components/ui/combobox";
 import { Textarea } from "@/components/ui/textarea";
@@ -452,15 +452,14 @@ export function ComponentBom({
                 เผื่อชิ้นที่กำลังเพิ่มนี้คือของที่เปลี่ยนแทนตัวที่แจ้งซ่อมไว้ ผูกให้เสร็จในขั้นตอนเดียว
                 ไม่ต้องย้อนไปกดผูกที่หน้าใบซ่อมอีกที (ดู addComponentAndLinkTicket) */}
             {form.id == null && linkableTickets.length > 0 && (
-              <div className="grid gap-1.5">
-                <Label>ผูกกับใบซ่อมที่เปิดอยู่ (ถ้าชิ้นนี้คือของที่เปลี่ยนแทน)</Label>
+              <Field label="ผูกกับใบซ่อมที่เปิดอยู่ (ถ้าชิ้นนี้คือของที่เปลี่ยนแทน)">
                 <Select value={linkTicketId} onChange={(e) => setLinkTicketId(e.target.value)}>
                   <option value="">— ไม่ผูก —</option>
                   {linkableTickets.map((t) => (
                     <option key={t.id} value={t.id}>{t.ticketNo}{t.symptom ? ` — ${t.symptom}` : ""}</option>
                   ))}
                 </Select>
-              </div>
+              </Field>
             )}
           </div>
           <DialogFooter>
@@ -567,14 +566,13 @@ function SendComponentDialog({ row, vendors, assetIdStr, onClose, onDone }: { ro
             {row.serialNo && <> · S/N <span className="font-mono text-foreground">{row.serialNo}</span></>}
             {isAlreadyOut && <><br />ชิ้นนี้ถอดออกจากเครื่องไปแล้ว — ใบนี้เป็นแค่บันทึกตามเรื่องกับร้าน ไม่กระทบ BOM/สถานะเครื่องเลย</>}
           </p>
-          <div className="grid gap-1.5">
-            <Label>ประเภท</Label>
+          <Field label="ประเภท">
             <Select value={type} onChange={(e) => setType(e.target.value as "repair" | "claim" | "internal")}>
               <option value="claim">เคลมประกัน</option>
               <option value="repair">ซ่อม (เสียเงิน)</option>
               <option value="internal">ภายใน (ไอทีจัดการเอง)</option>
             </Select>
-          </div>
+          </Field>
 
           {/* จุดตัดสินใจสำคัญ — ถ้าเครื่องไม่ได้ไปด้วย ระบบจะไม่แตะสถานะและผู้ถือครองของเครื่องเลย
               ชิ้นที่ถอดออกจากเครื่องไปแล้วไม่มีเครื่องให้ส่งไปด้วยอยู่แล้ว จึงซ่อนตัวเลือกนี้ไปเลย */}
@@ -594,19 +592,16 @@ function SendComponentDialog({ row, vendors, assetIdStr, onClose, onDone }: { ro
           )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="grid gap-1.5">
-              <Label>ผู้จำหน่าย / ศูนย์บริการ</Label>
+            <Field label="ผู้จำหน่าย / ศูนย์บริการ">
               <Combobox value={vendorName} onChange={setVendorName} options={vendors.map((v) => v.name)} placeholder="เลือกหรือพิมพ์…" />
-            </div>
-            <div className="grid gap-1.5">
-              <Label>คาดว่าจะได้คืน</Label>
+            </Field>
+            <Field label="คาดว่าจะได้คืน">
               <DatePicker value={expectedReturn} onChange={setExpectedReturn} />
-            </div>
+            </Field>
           </div>
-          <div className="grid gap-1.5">
-            <Label>อาการเสีย</Label>
+          <Field label="อาการเสีย (ไม่บังคับ)">
             <Textarea value={symptom} onChange={(e) => setSymptom(e.target.value)} rows={3} placeholder="เช่น จอไม่ขึ้นภาพ พัดลมดังผิดปกติ" />
-          </div>
+          </Field>
         </div>
         <DialogFooter>
           <Button type="button" variant="ghost" onClick={() => guardClose(false, (v) => !v && onClose())} disabled={pending}>ยกเลิก</Button>

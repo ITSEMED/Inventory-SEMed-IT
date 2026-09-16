@@ -259,6 +259,13 @@ export async function returnComponentFromRepair(input: {
       return { ok: false, error: "ชิ้นส่วนนี้เป็นสื่อเก็บข้อมูล — กรุณาเลือกวิธีล้าง/ทำลายข้อมูลก่อนบันทึก" };
     }
 
+    // "เปลี่ยนตัวใหม่" ต้องมี S/N — ไม่บังคับฝั่งนี้แล้วชิ้นใหม่จะถูกสร้างขึ้นแบบ serialNo=null ทะเบียนจะ
+    // ตามหาตัวจริงไม่ได้อีก (เดียวกับ gate ของ closeRepair สำหรับใบซ่อมทั้งเครื่อง — ปุ่มยืนยันฝั่ง client
+    // เปิดไว้เสมอตามมาตรฐานฟอร์มของระบบ ต้องกันซ้ำที่นี่เสมอ ไม่พึ่ง disabled ฝั่งเดียว)
+    if (input.outcome === "replaced" && !input.replacement?.serialNo?.trim()) {
+      return { ok: false, error: "กรุณากรอก S/N ของตัวที่ได้มาใหม่" };
+    }
+
     // ใบเคลม (type=claim) ต้องรู้ผลเคลมจริงก่อนปิดงาน — เดียวกับ closeRepair ของใบทั้งเครื่อง
     const finalClaimOutcome = input.claimOutcome ?? ticket.claimOutcome ?? null;
     if (ticket.type === "claim" && isClaimOutcomeUnresolved(finalClaimOutcome)) {

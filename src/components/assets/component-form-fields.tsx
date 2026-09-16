@@ -2,7 +2,7 @@
 
 import { Input } from "@/components/ui/input";
 import { DatePicker } from "@/components/ui/date-picker";
-import { Label } from "@/components/ui/label";
+import { Field } from "@/components/ui/field";
 import { Select } from "@/components/ui/select";
 import { Combobox } from "@/components/ui/combobox";
 import { Textarea } from "@/components/ui/textarea";
@@ -99,77 +99,63 @@ export function ComponentFormFields({
 }) {
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-      <div className="grid gap-1.5">
-        <Label>ประเภทชิ้นส่วน</Label>
+      <Field label="ประเภทชิ้นส่วน">
         <Select value={form.componentType} onChange={(e) => set("componentType", e.target.value)}>
           {Object.entries(TYPE_LABEL).map(([v, l]) => (
             <option key={v} value={v}>{l}</option>
           ))}
         </Select>
-      </div>
-      <div className="grid gap-1.5">
-        <Label>ยี่ห้อ</Label>
-        {/* ตัวเลือกเปลี่ยนตามหมวดที่เลือก (CPU→Intel/AMD, GPU→Gigabyte/ASUS…)
-            รวมยี่ห้อที่เคยกรอกไว้จริงใน DB ด้วย ค่าที่เพิ่มใหม่จะกลายเป็นตัวเลือกรอบหน้าเอง */}
+      </Field>
+      {/* ตัวเลือกเปลี่ยนตามหมวดที่เลือก (CPU→Intel/AMD, GPU→Gigabyte/ASUS…)
+          รวมยี่ห้อที่เคยกรอกไว้จริงใน DB ด้วย ค่าที่เพิ่มใหม่จะกลายเป็นตัวเลือกรอบหน้าเอง */}
+      <Field label="ยี่ห้อ">
         <Combobox
           value={form.brand}
           onChange={(v) => set("brand", v)}
           options={[...(TYPE_BRANDS[form.componentType] ?? []), ...(knownBrands[form.componentType] ?? [])]}
           placeholder="เลือกยี่ห้อ หรือพิมพ์เพิ่ม…"
-          aria-label="ยี่ห้อชิ้นส่วน"
         />
-      </div>
-      <div className="grid gap-1.5">
-        <Label>รุ่น / Model</Label>
+      </Field>
+      <Field label="รุ่น / Model">
         <Combobox
           value={form.model}
           onChange={(v) => set("model", v)}
           options={knownModels[form.componentType] ?? []}
           placeholder="เลือกรุ่น หรือพิมพ์เพิ่ม…"
-          aria-label="รุ่นชิ้นส่วน"
         />
-      </div>
-      <div className="grid gap-1.5">
-        <Label>Serial No.</Label>
-        <Input value={form.serialNo} onChange={(e) => set("serialNo", e.target.value)} />
-      </div>
-      <div className="col-span-2 grid gap-1.5">
-        <Label>สเปค (เช่น 16GB DDR4 3200MHz, 1TB NVMe SSD)</Label>
+      </Field>
+      <Field label="Serial No.">
+        <Input value={form.serialNo} onChange={(e) => set("serialNo", e.target.value)} spellCheck={false} autoCapitalize="off" />
+      </Field>
+      <Field label="สเปค (เช่น 16GB DDR4 3200MHz, 1TB NVMe SSD)" className="col-span-2">
         <Input value={form.spec} onChange={(e) => set("spec", e.target.value)} />
-      </div>
-      <div className="grid gap-1.5">
-        <Label>วันที่ซื้อ</Label>
+      </Field>
+      <Field label="วันที่ซื้อ">
         <DatePicker value={form.purchaseDate} onChange={(v) => set("purchaseDate", v)} />
-      </div>
-      <div className="grid gap-1.5">
-        <Label>วันที่ติดตั้ง</Label>
+      </Field>
+      <Field label="วันที่ติดตั้ง">
         <DatePicker value={form.installedDate} onChange={(v) => set("installedDate", v)} />
-      </div>
-      <div className="grid gap-1.5">
-        <Label>ประกันหมด</Label>
+      </Field>
+      <Field label="ประกันหมด">
         <DatePicker value={form.warrantyEnd} onChange={(v) => set("warrantyEnd", v)} />
-      </div>
-      <div className="grid gap-1.5">
-        <Label>Advice / รหัสเคลม</Label>
+      </Field>
+      <Field label="Advice / รหัสเคลม">
         <Input value={form.warrantyAdvice} onChange={(e) => set("warrantyAdvice", e.target.value)} />
-      </div>
-      <div className="grid gap-1.5">
-        <Label>ราคา</Label>
-        <Input type="number" value={form.price} onChange={(e) => set("price", e.target.value)} />
-      </div>
-      <div className="grid gap-1.5">
-        <Label>ผู้จำหน่าย</Label>
+      </Field>
+      <Field label="ราคา">
+        <Input type="number" inputMode="decimal" value={form.price} onChange={(e) => set("price", e.target.value)} />
+      </Field>
+      <Field label="ผู้จำหน่าย">
         <Select value={form.vendorId} onChange={(e) => set("vendorId", e.target.value)}>
           <option value="">-</option>
           {vendors.map((v) => (
             <option key={v.id} value={v.id}>{v.name}</option>
           ))}
         </Select>
-      </div>
-      <div className="col-span-2 grid gap-1.5">
-        <Label>หมายเหตุ</Label>
+      </Field>
+      <Field label="หมายเหตุ" className="col-span-2">
         <Textarea value={form.notes} onChange={(e) => set("notes", e.target.value)} />
-      </div>
+      </Field>
     </div>
   );
 }

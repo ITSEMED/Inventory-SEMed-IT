@@ -8,7 +8,9 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { DatePicker } from "@/components/ui/date-picker";
-import { Label } from "@/components/ui/label";
+import { Field } from "@/components/ui/field";
+import { FormErrorSummary } from "@/components/ui/form-error-summary";
+import { FormPanel } from "@/components/ui/form-panel";
 import { Textarea } from "@/components/ui/textarea";
 import { Select } from "@/components/ui/select";
 import { useConfirm } from "@/components/ui/use-confirm";
@@ -24,6 +26,7 @@ import { TonerRows, type TonerRow } from "@/components/assets/toner-rows";
 import { SignaturePad } from "@/components/repairs/signature-pad";
 import { EmployeeCombobox, type Emp } from "@/components/assets/employee-combobox";
 import { REPAIR_OUTCOME_LABEL, REPAIR_OUTCOME_OPTIONS } from "@/lib/repair-outcome";
+import { focusFirstError } from "@/lib/focus-first-error";
 import { CLAIM_OUTCOME_LABEL, CLAIM_OUTCOME_OPTIONS } from "@/lib/claim-outcome";
 import type { RepairOutcome, ClaimOutcome, RepairType } from "@prisma/client";
 
@@ -143,6 +146,8 @@ export function RepairActions({
   const [toners, setToners] = useState<TonerRow[]>([]);
   const [signature, setSignature] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const summaryRef = useRef<HTMLDivElement>(null);
   const isUps = categoryCode === "05";
   const isPrinter = categoryCode === "14";
 
@@ -162,14 +167,25 @@ export function RepairActions({
   );
   const guardClose = useUnsavedChangesGuard(isDirty, confirm);
 
+  function validate(): Record<string, string> {
+    const next: Record<string, string> = {};
+    if (!outcome) next.outcome = "กรุณาเลือกผลการซ่อม";
+    if (needsClaimOutcome && !claimOutcome) next.claimOutcome = "กรุณาระบุผลเคลมก่อนปิดงาน — ไม่งั้นใบนี้จะค้างสถานะ \"รอผล\" ตลอดไป";
+    if (outcome === "replaced" && !newSerialNo.trim()) next.newSerialNo = "กรุณากรอก S/N ของตัวที่ได้มาใหม่ — ดูที่ตัวเครื่องหรือกล่อง";
+    return next;
+  }
+
   function submitReturn(e: React.FormEvent) {
     e.preventDefault();
-    if (!outcome) { toast.error("กรุณาเลือกผลการซ่อม"); return; }
-    if (needsClaimOutcome && !claimOutcome) { toast.error("กรุณาระบุผลเคลมก่อนปิดงาน"); return; }
-    if (outcome === "replaced" && !newSerialNo.trim()) { toast.error("กรุณากรอก S/N ของตัวที่ได้มาใหม่"); return; }
+    const errs = validate();
+    setErrors(errs);
+    if (Object.keys(errs).length > 0) { focusFirstError(errs, { summaryRef }); return; }
+    // validate() คัดกรอง outcome==="" ออกไปแล้ว (คืน error ถ้าว่าง) — TS มองไม่เห็นผ่าน closure ของ
+    // start() จึง narrow เองไม่ได้ ยืนยันด้วยมือแทน
+    const finalOutcome = outcome as RepairOutcome;
     start(async () => {
       const r = await closeRepair({
-        id, resolution: resolution || null, outcome, cost: finalCost ? Number(finalCost) : null,
+        id, resolution: resolution || null, outcome: finalOutcome, cost: finalCost ? Number(finalCost) : null,
         returnedDate: returnedDate || null, receivedBy: recipient?.fullName || null,
         toEmployeeId: recipient?.id ?? null, recipientName: recipient?.id ? null : recipient?.fullName || null,
         toDepartmentId: deptId ? Number(deptId) : null,
@@ -227,6 +243,7 @@ export function RepairActions({
         action: outcome === "unrepairable" ? { label: "ไปหน้าปลดระวาง", onClick: () => router.push("/defects") } : undefined,
       });
       setOpen(false);
+      setErrors({});
       setOutcome("");
       setNewSerialNo("");
       setClaimOutcome(initialClaimOutcome ?? "");
@@ -276,66 +293,61 @@ export function RepairActions({
           <DialogHeader><DialogTitle>รับคืนจากซ่อม</DialogTitle></DialogHeader>
           <form onSubmit={submitReturn} className="contents">
           <div className="grid gap-3">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="grid gap-1.5">
-                <Label>วันที่รับคืนจริง</Label>
-                <DatePicker value={returnedDate} onChange={setReturnedDate} />
-              </div>
-              <div className="grid gap-1.5">
-                <Label>ผู้รับคืน</Label>
-                {/* เลือกพนักงานจริงจากระบบได้ (auto resolve แผนก) หรือพิมพ์ชื่อเอง (dual-mode ไม่บังคับ) —
-                    เดิมเป็นแค่ input+datalist พิมพ์ชื่ออิสระ ไม่ผูกกับพนักงาน/แผนกจริง */}
-                <EmployeeCombobox value={recipient} onChange={pickRecipient} placeholder="เลือกหรือพิมพ์ชื่อผู้รับคืน..." />
-              </div>
-              {departments.length > 0 && (
-                <div className="grid gap-1.5">
-                  <Label>แผนก</Label>
-                  {/* ของกลางที่เป็นของแผนกแต่ไม่สังกัดใครสักคน (เช่น ปริ้นเตอร์ใช้ร่วมกัน) — เลือกแผนกได้โดยไม่ต้องเลือกผู้รับคืนเป็นคนก็ได้ */}
-                  <Select value={deptId} onChange={(e) => setDeptId(e.target.value)}>
-                    <option value="">— ไม่ระบุ —</option>
-                    {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-                  </Select>
-                </div>
-              )}
-            </div>
-            <div className="grid gap-1.5">
-              <Label>ค่าซ่อมจริง</Label>
-              <Input type="number" value={finalCost} onChange={(e) => setFinalCost(e.target.value)} />
-              <p className="text-2xs text-muted-foreground">
-                {partsTotal > 0 && <>เริ่มต้นจากค่าอะไหล่ที่เบิกแล้ว {formatCurrency(partsTotal)} — เพิ่มค่าแรง/ค่าอื่นได้ · </>}
-                {estimatedCost != null && <>ประมาณการไว้ตอนเปิดใบ {formatCurrency(estimatedCost)}</>}
-              </p>
-            </div>
-            <div className="grid gap-1.5">
-              <Label>ผลการซ่อม</Label>
+            <FormErrorSummary ref={summaryRef} errors={errors} />
+
+            {/* ผลการซ่อม — ต้องอยู่บนสุด เพราะเป็นตัวตัดสินว่าฟอร์มที่เหลือมีหน้าตาอย่างไร
+                (เลือก "ได้ของทดแทน" แล้วมีช่อง S/N โผล่ตาม — DESIGN.md §7 ลำดับฟิลด์) */}
+            <Field label="ผลการซ่อม" required error={errors.outcome} id="f-outcome">
               <Select value={outcome} onChange={(e) => setOutcome(e.target.value as RepairOutcome)}>
                 <option value="">— เลือกผลการซ่อม —</option>
                 {REPAIR_OUTCOME_OPTIONS.map((o) => <option key={o} value={o}>{REPAIR_OUTCOME_LABEL[o]}</option>)}
               </Select>
-            </div>
+            </Field>
             {outcome === "replaced" && (
-              <div className="grid gap-1.5 rounded-xl border border-primary/25 bg-primary/[0.04] p-3">
-                <Label>S/N ของตัวที่ได้มาใหม่ <span className="text-destructive">*</span></Label>
-                <Input value={newSerialNo} onChange={(e) => setNewSerialNo(e.target.value)} placeholder="S/N บนเครื่อง/อุปกรณ์ตัวที่ได้มาใหม่" />
-                <p className="text-2xs text-muted-foreground">จะเขียนทับ S/N เดิมของทะเบียนอุปกรณ์นี้ — ยี่ห้อ/รุ่นอื่นแก้ทีหลังที่ปุ่มแก้ไขอุปกรณ์ได้</p>
-              </div>
+              <FormPanel tone="primary">
+                <Field label="S/N ของตัวที่ได้มาใหม่" required error={errors.newSerialNo} id="f-newSerialNo"
+                  hint="จะเขียนทับ S/N เดิมของทะเบียนอุปกรณ์นี้ — ยี่ห้อ/รุ่นอื่นแก้ทีหลังที่ปุ่มแก้ไขอุปกรณ์ได้">
+                  <Input value={newSerialNo} onChange={(e) => setNewSerialNo(e.target.value)} placeholder="S/N บนเครื่อง/อุปกรณ์ตัวที่ได้มาใหม่" spellCheck={false} autoCapitalize="off" />
+                </Field>
+              </FormPanel>
             )}
             {needsClaimOutcome && (
-              <div className="grid gap-1.5">
-                <Label>ผลเคลม (สถานะอนุมัติกับร้าน) <span className="text-destructive">*</span></Label>
+              <Field label="ผลเคลม (สถานะอนุมัติกับร้าน)" required error={errors.claimOutcome} id="f-claimOutcome">
                 <Select value={claimOutcome} onChange={(e) => setClaimOutcome(e.target.value as ClaimOutcome)}>
                   <option value="" disabled>— เลือกผลเคลม —</option>
                   {CLAIM_OUTCOME_OPTIONS.map((o) => <option key={o} value={o}>{CLAIM_OUTCOME_LABEL[o]}</option>)}
                 </Select>
-              </div>
+              </Field>
             )}
-            <div className="grid gap-1.5">
-              <Label>รายละเอียดเพิ่มเติม (ถ้ามี)</Label>
-              <Textarea value={resolution} onChange={(e) => setResolution(e.target.value)} />
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <Field label="วันที่รับคืนจริง">
+                <DatePicker value={returnedDate} onChange={setReturnedDate} />
+              </Field>
+              <Field label="ผู้รับคืน" hint="เลือกพนักงานจริงจากระบบ (ดึงแผนกให้อัตโนมัติ) หรือพิมพ์ชื่อเอง">
+                <EmployeeCombobox value={recipient} onChange={pickRecipient} placeholder="เลือกหรือพิมพ์ชื่อผู้รับคืน..." />
+              </Field>
+              {departments.length > 0 && (
+                <Field label="แผนก" hint="ของกลางที่ไม่สังกัดใครสักคน (เช่น ปริ้นเตอร์ใช้ร่วมกัน) เลือกได้โดยไม่ต้องมีผู้รับคืนเป็นคน">
+                  <Select value={deptId} onChange={(e) => setDeptId(e.target.value)}>
+                    <option value="">— ไม่ระบุ —</option>
+                    {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+                  </Select>
+                </Field>
+              )}
             </div>
+            <Field label="ค่าซ่อมจริง"
+              hint={[
+                partsTotal > 0 ? `เริ่มต้นจากค่าอะไหล่ที่เบิกแล้ว ${formatCurrency(partsTotal)} — เพิ่มค่าแรง/ค่าอื่นได้` : null,
+                estimatedCost != null ? `ประมาณการไว้ตอนเปิดใบ ${formatCurrency(estimatedCost)}` : null,
+              ].filter(Boolean).join(" · ") || undefined}>
+              <Input type="number" inputMode="decimal" value={finalCost} onChange={(e) => setFinalCost(e.target.value)} />
+            </Field>
+            <Field label="รายละเอียดเพิ่มเติม (ไม่บังคับ)">
+              <Textarea value={resolution} onChange={(e) => setResolution(e.target.value)} />
+            </Field>
             {/* แนบใบเสร็จ */}
-            <div className="grid gap-1.5">
-              <Label>แนบใบเสร็จ / รูปการซ่อม (ถ้ามี)</Label>
+            <Field label="แนบใบเสร็จ / รูปการซ่อม (ไม่บังคับ)">
               <input ref={fileRef} type="file" accept="image/*,application/pdf" className="hidden"
                 onChange={(e) => setReceiptName(e.target.files?.[0]?.name ?? "")} />
               <div className="flex items-center gap-2">
@@ -344,27 +356,23 @@ export function RepairActions({
                 </Button>
                 <span className="truncate text-xs text-muted-foreground">{receiptName || "ยังไม่ได้เลือกไฟล์"}</span>
               </div>
-            </div>
+            </Field>
             {/* ลายเซ็นผู้รับคืน — คอลัมน์ signaturePath มีมานานแต่ไม่เคยมีที่กรอก
                 (SignaturePad ถูกทำให้ repair-agnostic ไว้ตั้งแต่แรกตามแผน maintenance-visit) */}
-            <div className="grid gap-1.5">
-              <Label>ลายเซ็นผู้รับคืน (ถ้ามี)</Label>
+            <Field label="ลายเซ็นผู้รับคืน (ไม่บังคับ)" hint={signature ? "บันทึกลายเซ็นแล้ว" : undefined}>
               <SignaturePad onSave={setSignature} />
-              {signature && <p className="text-2xs text-primary">บันทึกลายเซ็นแล้ว</p>}
-            </div>
+            </Field>
             {/* แบตเตอรี่ที่เปลี่ยน — เฉพาะ UPS (cat 05), optional */}
             {isUps && (
-              <div className="grid gap-1.5">
-                <Label>แบตเตอรี่ที่เปลี่ยน (ถ้ามี)</Label>
+              <Field label="แบตเตอรี่ที่เปลี่ยน (ไม่บังคับ)">
                 <BatteryRows value={batteries} onChange={setBatteries} />
-              </div>
+              </Field>
             )}
             {/* หมึกที่เปลี่ยน — เฉพาะปริ้นเตอร์ (cat 14), optional */}
             {isPrinter && (
-              <div className="grid gap-1.5">
-                <Label>หมึก/ตลับที่เปลี่ยน (ถ้ามี)</Label>
+              <Field label="หมึก/ตลับที่เปลี่ยน (ไม่บังคับ)">
                 <TonerRows value={toners} onChange={setToners} />
-              </div>
+              </Field>
             )}
           </div>
           <DialogFooter>

@@ -15,6 +15,9 @@ import { Input } from "@/components/ui/input";
 import { Combobox } from "@/components/ui/combobox";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Field } from "@/components/ui/field";
+import { FormErrorSummary } from "@/components/ui/form-error-summary";
+import { FormPanel } from "@/components/ui/form-panel";
+import { focusFirstError } from "@/lib/focus-first-error";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { EmployeeCombobox, type Emp } from "./employee-combobox";
@@ -108,11 +111,7 @@ export function AssetActions({
   const [finalCost, setFinalCost] = useState("");
   const [receivedBy, setReceivedBy] = useState("");
   const needsClaimOutcome = openRepair?.type === "claim";
-  // ref ไม่ใช่ id — `<Field>` สร้าง id เองแล้วผูก <Label htmlFor> ให้ ถ้าเรายัด id ของตัวเองเข้าไปที่
-  // control ป้ายกับช่องจะหลุดจากกัน (useFieldControl ให้ explicitId ชนะ แต่ Label ยังชี้ id เดิม)
-  const outcomeRef = useRef<HTMLButtonElement>(null);
-  const newSerialRef = useRef<HTMLInputElement>(null);
-  const claimOutcomeRef = useRef<HTMLButtonElement>(null);
+  const receiveSummaryRef = useRef<HTMLDivElement>(null);
   // แจ้งชำรุด (retire) — เหมือนฟอร์มปลดระวางใน report-defect-dialog.tsx
   const [wipeMethod, setWipeMethod] = useState<WipeMethod | "">("");
   const [destination, setDestination] = useState("");
@@ -206,15 +205,7 @@ export function AssetActions({
     }
     if (needsClaimOutcome && !claimOutcome) errs.claimOutcome = "ใบนี้เป็นใบเคลม ต้องระบุผลเคลมกับร้านก่อนปิดงาน";
     setReceiveErrors(errs);
-    if (Object.keys(errs).length > 0) {
-      const firstKey = Object.keys(errs)[0];
-      const target = firstKey === "outcome" ? outcomeRef.current
-        : firstKey === "newSerialNo" ? newSerialRef.current
-        : claimOutcomeRef.current;
-      target?.scrollIntoView({ behavior: "smooth", block: "center" });
-      target?.focus({ preventScroll: true });
-      return;
-    }
+    if (Object.keys(errs).length > 0) { focusFirstError(errs, { summaryRef: receiveSummaryRef }); return; }
     run(() => returnFromRepair({
       assetId,
       resolution: resolution || null,
@@ -462,27 +453,29 @@ export function AssetActions({
           {/* ลำดับ decision-first: "ผลการซ่อม" อยู่บนสุดเพราะเป็นตัวกำหนดว่าจะมีช่อง S/N ใหม่โผล่หรือไม่
               (เดิมอยู่ล่างสุดในรูปของ Textarea ชื่อซ้ำ — ดูคอมเมนต์ที่ state ด้านบน) */}
           <div className="grid gap-3">
-            <Field label="ผลการซ่อม" error={receiveErrors.outcome}>
-              <Select ref={outcomeRef} value={outcome}
+            <FormErrorSummary ref={receiveSummaryRef} errors={receiveErrors} />
+
+            <Field label="ผลการซ่อม" required error={receiveErrors.outcome} id="f-outcome">
+              <Select value={outcome}
                 onChange={(e) => { setOutcome(e.target.value as RepairOutcome); setReceiveErrors((p) => ({ ...p, outcome: "" })); }}>
                 <option value="">— เลือกผลการซ่อม —</option>
                 {REPAIR_OUTCOME_OPTIONS.map((o) => <option key={o} value={o}>{REPAIR_OUTCOME_LABEL[o]}</option>)}
               </Select>
             </Field>
             {outcome === "replaced" && (
-              <div className="grid gap-1.5 rounded-xl border border-primary/25 bg-primary/[0.04] p-3">
-                <Field label="S/N ของตัวที่ได้มาใหม่" error={receiveErrors.newSerialNo}
+              <FormPanel tone="primary">
+                <Field label="S/N ของตัวที่ได้มาใหม่" required error={receiveErrors.newSerialNo} id="f-newSerialNo"
                   hint="จะเขียนทับ S/N เดิมในทะเบียน และบันทึกไว้ในประวัติใบซ่อมด้วย">
-                  <Input ref={newSerialRef} value={newSerialNo} spellCheck={false} autoCapitalize="off"
+                  <Input value={newSerialNo} spellCheck={false} autoCapitalize="off"
                     onChange={(e) => { setNewSerialNo(e.target.value); setReceiveErrors((p) => ({ ...p, newSerialNo: "" })); }}
                     placeholder="S/N บนเครื่องที่ได้มา…" />
                 </Field>
-              </div>
+              </FormPanel>
             )}
             {needsClaimOutcome && (
-              <Field label="ผลเคลม (สถานะอนุมัติกับร้าน)" error={receiveErrors.claimOutcome}
+              <Field label="ผลเคลม (สถานะอนุมัติกับร้าน)" required error={receiveErrors.claimOutcome} id="f-claimOutcome"
                 hint={openRepair ? `ใบ ${openRepair.ticketNo} เป็นใบเคลม — ต้องระบุผลก่อนปิดงาน` : undefined}>
-                <Select ref={claimOutcomeRef} value={claimOutcome}
+                <Select value={claimOutcome}
                   onChange={(e) => { setClaimOutcome(e.target.value as ClaimOutcome); setReceiveErrors((p) => ({ ...p, claimOutcome: "" })); }}>
                   <option value="">— เลือกผลเคลม —</option>
                   {CLAIM_OUTCOME_OPTIONS.map((o) => <option key={o} value={o}>{CLAIM_OUTCOME_LABEL[o]}</option>)}
