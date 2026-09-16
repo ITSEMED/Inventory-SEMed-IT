@@ -10,6 +10,7 @@ import { Combobox } from "@/components/ui/combobox";
 import { DatePicker } from "@/components/ui/date-picker";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
+import { focusFirstError } from "@/lib/focus-first-error";
 import { markOrdered } from "@/lib/actions/procurement-requests";
 import { sessionErrorToast } from "@/lib/session-error";
 
@@ -38,7 +39,12 @@ export function MarkOrderedDialog({ requestId, requestNo, vendorNames, onClose, 
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!poNumber.trim()) { setErr("กรุณาระบุเลข PO"); return; }
+    if (!poNumber.trim()) {
+      const errs = { poNumber: "กรุณาระบุเลข PO" };
+      setErr(errs.poNumber);
+      focusFirstError(errs);
+      return;
+    }
     setErr(undefined);
     start(async () => {
       try {
@@ -65,8 +71,8 @@ export function MarkOrderedDialog({ requestId, requestNo, vendorNames, onClose, 
 
         <form onSubmit={submit} className="contents">
           <div className="grid gap-3">
-            <Field label="เลข PO *" error={err}>
-              <Input value={poNumber} onChange={(e) => { setPoNumber(e.target.value); if (err) setErr(undefined); }} placeholder="เช่น PO-2569-0123" />
+            <Field label="เลข PO" required error={err} id="f-poNumber">
+              <Input value={poNumber} onChange={(e) => { setPoNumber(e.target.value); if (err) setErr(undefined); }} placeholder="เช่น PO-2569-0123" spellCheck={false} autoCapitalize="off" />
             </Field>
             <Field label="ผู้ขาย/ร้าน">
               <Combobox value={vendorName} onChange={setVendorName} options={vendorNames} />

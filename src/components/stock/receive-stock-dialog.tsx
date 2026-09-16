@@ -1,11 +1,13 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Field } from "@/components/ui/field";
+import { FormErrorSummary } from "@/components/ui/form-error-summary";
+import { focusFirstError } from "@/lib/focus-first-error";
 import { Textarea } from "@/components/ui/textarea";
 import { Combobox } from "@/components/ui/combobox";
 import { DatePicker } from "@/components/ui/date-picker";
@@ -29,9 +31,11 @@ export function ReceiveStockDialog({ open, onOpenChange, stockItemId, unit, onHa
   const [receiveVendor, setReceiveVendor] = useState("");
   const [receiveUnitPrice, setReceiveUnitPrice] = useState("");
   const [receiveWarrantyEnd, setReceiveWarrantyEnd] = useState("");
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const summaryRef = useRef<HTMLDivElement>(null);
 
   function reset() {
-    setQty(""); setDocumentNo(""); setNote(""); setReceiveVendor(""); setReceiveUnitPrice(""); setReceiveWarrantyEnd("");
+    setQty(""); setDocumentNo(""); setNote(""); setReceiveVendor(""); setReceiveUnitPrice(""); setReceiveWarrantyEnd(""); setErrors({});
   }
 
   const isDirty = open && (qty !== "" || documentNo !== "" || note !== "" || receiveVendor !== "" || receiveUnitPrice !== "" || receiveWarrantyEnd !== "");
@@ -40,6 +44,10 @@ export function ReceiveStockDialog({ open, onOpenChange, stockItemId, unit, onHa
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
+    const errs: Record<string, string> = {};
+    if (!qty || Number(qty) <= 0) errs.qty = "กรุณาระบุจำนวนที่รับเข้ามากกว่า 0";
+    setErrors(errs);
+    if (Object.keys(errs).length > 0) { focusFirstError(errs, { summaryRef }); return; }
     startTransition(async () => {
       const res = await receiveStock({
         stockItemId, quantity: Number(qty), documentNo: documentNo || null, note: note || null,
@@ -68,8 +76,9 @@ export function ReceiveStockDialog({ open, onOpenChange, stockItemId, unit, onHa
         </DialogHeader>
         <form onSubmit={submit} className="contents">
         <div className="grid gap-3">
+          <FormErrorSummary ref={summaryRef} errors={errors} />
           <div className="grid grid-cols-2 gap-3">
-            <Field label={`จำนวนที่รับเข้า (${unit})`}>
+            <Field label={`จำนวนที่รับเข้า (${unit})`} required error={errors.qty} id="f-qty">
               <Input type="number" min={1} value={qty} onChange={(e) => setQty(e.target.value)} />
             </Field>
             <Field label="ร้านที่ซื้อ (ประวัติการซื้อ)">
@@ -91,7 +100,7 @@ export function ReceiveStockDialog({ open, onOpenChange, stockItemId, unit, onHa
         </div>
         <DialogFooter>
           <Button type="button" variant="ghost" onClick={() => guardClose(false, (v) => { if (!v) reset(); onOpenChange(v); })} disabled={pending}>ยกเลิก</Button>
-          <Button type="submit" variant="primary" loading={pending} disabled={!qty || Number(qty) <= 0}>ยืนยันรับเข้า</Button>
+          <Button type="submit" variant="primary" loading={pending}>ยืนยันรับเข้า</Button>
         </DialogFooter>
         </form>
       </DialogContent>

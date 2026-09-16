@@ -1,11 +1,13 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Field } from "@/components/ui/field";
+import { FormErrorSummary } from "@/components/ui/form-error-summary";
+import { focusFirstError } from "@/lib/focus-first-error";
 import { Textarea } from "@/components/ui/textarea";
 import { EmployeeCombobox, type Emp } from "@/components/assets/employee-combobox";
 import { useConfirm } from "@/components/ui/use-confirm";
@@ -26,9 +28,11 @@ export function ReturnStockDialog({ open, onOpenChange, stockItemId, unit, onHan
   const [emp, setEmp] = useState<Emp | null>(null);
   const [note, setNote] = useState("");
   const { confirm, dialog: confirmDialog } = useConfirm();
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const summaryRef = useRef<HTMLDivElement>(null);
 
   function reset() {
-    setQty(""); setEmp(null); setNote("");
+    setQty(""); setEmp(null); setNote(""); setErrors({});
   }
 
   const isDirty = open && (qty !== "" || emp !== null || note !== "");
@@ -36,6 +40,10 @@ export function ReturnStockDialog({ open, onOpenChange, stockItemId, unit, onHan
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
+    const errs: Record<string, string> = {};
+    if (!qty || Number(qty) <= 0) errs.qty = "กรุณาระบุจำนวนที่คืนมากกว่า 0";
+    setErrors(errs);
+    if (Object.keys(errs).length > 0) { focusFirstError(errs, { summaryRef }); return; }
     startTransition(async () => {
       const res = await returnStock({
         stockItemId, quantity: Number(qty), employeeId: emp?.id ?? null, note: note || null,
@@ -61,7 +69,8 @@ export function ReturnStockDialog({ open, onOpenChange, stockItemId, unit, onHan
         </DialogHeader>
         <form onSubmit={submit} className="contents">
           <div className="grid gap-3">
-            <Field label={`จำนวนที่คืน (${unit})`}>
+            <FormErrorSummary ref={summaryRef} errors={errors} />
+            <Field label={`จำนวนที่คืน (${unit})`} required error={errors.qty} id="f-qty">
               <Input type="number" min={1} value={qty} onChange={(e) => setQty(e.target.value)} />
             </Field>
             <Field label="ผู้คืน (ไม่บังคับ)">
@@ -73,7 +82,7 @@ export function ReturnStockDialog({ open, onOpenChange, stockItemId, unit, onHan
           </div>
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={() => guardClose(false, (v) => { if (!v) reset(); onOpenChange(v); })} disabled={pending}>ยกเลิก</Button>
-            <Button type="submit" variant="primary" loading={pending} disabled={!qty || Number(qty) <= 0}>ยืนยันคืนของ</Button>
+            <Button type="submit" variant="primary" loading={pending}>ยืนยันคืนของ</Button>
           </DialogFooter>
         </form>
       </DialogContent>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { ChevronDown, PackagePlus, PackageCheck } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
@@ -8,7 +8,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Field } from "@/components/ui/field";
+import { FormErrorSummary } from "@/components/ui/form-error-summary";
+import { focusFirstError } from "@/lib/focus-first-error";
 import { Textarea } from "@/components/ui/textarea";
+import { useConfirm } from "@/components/ui/use-confirm";
+import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Combobox } from "@/components/ui/combobox";
 import { cn } from "@/lib/utils";
@@ -70,11 +74,14 @@ export function IssueItemDialog({ item, stock, departments, sites, categories, v
     };
   }, [item.requestKind, item.oldAssetId, item.oldAssetLabel]);
 
-  const [form, setForm] = useState<IssueFormValue>({
+  const initialForm = useMemo<IssueFormValue>(() => ({
     ...EMPTY_ISSUE_FORM,
     mode: mode === "customer" ? "customer" : "internal",
     extras: seededExtras,
-  });
+  }), []); // eslint-disable-line react-hooks/exhaustive-deps -- ค่าตั้งต้นครั้งเดียวตอน mount เท่านั้น (ไม่ตามอัปเดตตาม mode/seededExtras ที่เปลี่ยนทีหลัง — ตรงกับพฤติกรรม state เดิม)
+  const [form, setForm] = useState<IssueFormValue>(initialForm);
+  const [issueErrors, setIssueErrors] = useState<Record<string, string>>({});
+  const issueSummaryRef = useRef<HTMLDivElement>(null);
   const setMode2 = (m: IssueMode) => { setMode(m); setForm((f) => ({ ...f, mode: m === "customer" ? "customer" : "internal" })); setPickerOpen(false); };
 
   const [conNote, setConNote] = useState("");
@@ -101,6 +108,14 @@ export function IssueItemDialog({ item, stock, departments, sites, categories, v
   const [vendor, setVendor] = useState("");
   const [emp, setEmp] = useState<Emp | null>(null);
 
+  const { confirm, dialog: confirmDialog } = useConfirm();
+  const isDirty =
+    JSON.stringify(form) !== JSON.stringify(initialForm) ||
+    conNote !== "" || conReceiveQty !== "" ||
+    offChoice !== "none" || assetId !== "" || brand !== "" || series !== "" ||
+    serialNo !== "" || warrantyEnd !== "" || price !== "" || vendor !== "" || emp !== null;
+  const guardClose = useUnsavedChangesGuard(isDirty, confirm);
+
   // เลข Asset ID เติมอัตโนมัติ + คำนวณใหม่เมื่อเปลี่ยนหมวด
   useEffect(() => {
     if (offChoice !== "direct" || !catCode) return;
@@ -120,11 +135,13 @@ export function IssueItemDialog({ item, stock, departments, sites, categories, v
     onDone();
   };
 
-  const submitStock = () => {
+  const submitStock = (e: React.FormEvent) => {
+    e.preventDefault();
     if (mode === "internal" || mode === "customer") {
-      const bad = validateIssueForm(form);
-      if (bad) { toast.error(bad); return; }
-      if (mode === "customer" && qtyInvalid) { toast.error(`จ่ายได้ 1–${remaining} ชิ้น`); return; }
+      const errs = validateIssueForm(form);
+      if (mode === "customer" && qtyInvalid) errs.qty = `จ่ายได้ 1–${remaining} ชิ้น`;
+      setIssueErrors(errs);
+      if (Object.keys(errs).length > 0) { focusFirstError(errs, { summaryRef: issueSummaryRef }); return; }
       const p = buildIssuePayload(form.extras);
       start(async () => {
         try {
@@ -149,7 +166,12 @@ export function IssueItemDialog({ item, stock, departments, sites, categories, v
         } catch { sessionErrorToast(); }
       });
     } else {
-      if (qtyInvalid) { toast.error(`จ่ายได้ 1–${remaining} ชิ้น`); return; }
+      if (qtyInvalid) {
+        setIssueErrors({ qty: `จ่ายได้ 1–${remaining} ชิ้น` });
+        focusFirstError({ qty: `จ่ายได้ 1–${remaining} ชิ้น` }, { summaryRef: issueSummaryRef });
+        return;
+      }
+      setIssueErrors({});
       start(async () => {
         try {
           const r = await issueRequestItem(item.id, { mode: "consumable", qty: qtyNum, note: conNote || null, receiveQty: conReceiveQty ? Number(conReceiveQty) : null });
@@ -171,8 +193,16 @@ export function IssueItemDialog({ item, stock, departments, sites, categories, v
     });
   };
 
-  const submitDirect = () => {
-    if (!assetId.trim() || !catCode) { toast.error("ต้องระบุหมวดและ Asset ID"); return; }
+  const [directErrors, setDirectErrors] = useState<Record<string, string>>({});
+  const directSummaryRef = useRef<HTMLDivElement>(null);
+
+  const submitDirect = (e: React.FormEvent) => {
+    e.preventDefault();
+    const errs: Record<string, string> = {};
+    if (!catCode) errs.catCode = "กรุณาเลือกหมวดอุปกรณ์";
+    if (!assetId.trim()) errs.assetId = "กรุณาระบุ Asset ID";
+    setDirectErrors(errs);
+    if (Object.keys(errs).length > 0) { focusFirstError(errs, { summaryRef: directSummaryRef, prefix: "fd-" }); return; }
     start(async () => {
       try {
         const r = await issueRequestItem(item.id, {
@@ -192,7 +222,8 @@ export function IssueItemDialog({ item, stock, departments, sites, categories, v
   };
 
   return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
+    <>
+    <Dialog open onOpenChange={(o) => { if (!pending) guardClose(o, (v) => !v && onClose()); }}>
       <DialogContent className="max-h-[85dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>จ่ายรายการ #{item.lineNo}</DialogTitle>
@@ -228,20 +259,22 @@ export function IssueItemDialog({ item, stock, departments, sites, categories, v
             </div>
 
             {offChoice === "direct" && (
+              <form onSubmit={submitDirect} className="contents">
               <div className="grid gap-3 rounded-xl border border-border bg-muted/10 p-3">
+                <FormErrorSummary ref={directSummaryRef} errors={directErrors} idPrefix="fd-" />
                 {/* 8 ช่องนี้บีบ 2 คอลัมน์บนจอ 375px แล้วเหลือช่องละ ~150px — พิมพ์ S/N ยาว ๆ ไม่เห็นทั้งค่า */}
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <Field label="หมวดอุปกรณ์">
+                  <Field label="หมวดอุปกรณ์" required error={directErrors.catCode} id="fd-catCode">
                     <Select value={catCode} onChange={(e) => setCatCode(e.target.value)}>
                       {categories.map((c) => <option key={c.code} value={c.code}>{c.code} · {c.nameTh}</option>)}
                     </Select>
                   </Field>
-                  <Field label="Asset ID" hint="เติมเลขถัดไปของหมวดให้อัตโนมัติ">
-                    <Input value={assetId} onChange={(e) => setAssetId(e.target.value)} className="font-mono" />
+                  <Field label="Asset ID" required error={directErrors.assetId} id="fd-assetId" hint="เติมเลขถัดไปของหมวดให้อัตโนมัติ">
+                    <Input value={assetId} onChange={(e) => setAssetId(e.target.value)} className="font-mono" spellCheck={false} autoCapitalize="off" />
                   </Field>
                   <Field label="ยี่ห้อ"><Combobox value={brand} onChange={setBrand} options={[]} /></Field>
                   <Field label="รุ่น"><Input value={series} onChange={(e) => setSeries(e.target.value)} /></Field>
-                  <Field label="S/N"><Input value={serialNo} onChange={(e) => setSerialNo(e.target.value)} className="font-mono" /></Field>
+                  <Field label="S/N"><Input value={serialNo} onChange={(e) => setSerialNo(e.target.value)} className="font-mono" spellCheck={false} autoCapitalize="off" /></Field>
                   <Field label="วันหมดประกัน"><DatePicker value={warrantyEnd} onChange={setWarrantyEnd} /></Field>
                   <Field label="ราคา"><Input value={price} onChange={(e) => setPrice(e.target.value)} inputMode="decimal" /></Field>
                   <Field label="ผู้ขาย"><Combobox value={vendor} onChange={setVendor} options={vendorNames} /></Field>
@@ -250,19 +283,21 @@ export function IssueItemDialog({ item, stock, departments, sites, categories, v
                   <EmployeeCombobox value={emp} onChange={setEmp} allowCustom={false} />
                 </Field>
                 <div className="flex justify-end gap-2">
-                  <Button variant="ghost" onClick={() => setOffChoice("none")} disabled={pending}>ย้อนกลับ</Button>
-                  <Button variant="primary" loading={pending} onClick={submitDirect}>สร้างอุปกรณ์ + ผูกคำขอ</Button>
+                  <Button type="button" variant="ghost" onClick={() => setOffChoice("none")} disabled={pending}>ย้อนกลับ</Button>
+                  <Button type="submit" variant="primary" loading={pending}>สร้างอุปกรณ์ + ผูกคำขอ</Button>
                 </div>
               </div>
+              </form>
             )}
 
             {offChoice === "none" && (
-              <DialogFooter><Button variant="ghost" onClick={onClose} disabled={pending}>ปิด</Button></DialogFooter>
+              <DialogFooter><Button variant="ghost" onClick={() => guardClose(false, (v) => !v && onClose())} disabled={pending}>ปิด</Button></DialogFooter>
             )}
           </div>
         ) : (
           /* ── ของในคลัง: 3 โหมดจ่าย ── */
-          <>
+          <form onSubmit={submitStock} className="contents">
+            <FormErrorSummary ref={issueSummaryRef} errors={issueErrors} />
             <div className="flex items-center gap-2 rounded-xl border border-border bg-card/50 px-3 py-2">
               <span className="text-2xs text-muted-foreground">วิธีจ่าย</span>
               <span className="min-w-0 truncate text-xs font-medium text-foreground">{ISSUE_MODE_TH[mode].label}</span>
@@ -293,13 +328,13 @@ export function IssueItemDialog({ item, stock, departments, sites, categories, v
 
             {/* ช่องจำนวน — หัวใจของการจ่ายบางส่วน วางไว้เหนือฟอร์มเพราะต้องตัดสินใจก่อนกรอกอย่างอื่น */}
             {remaining > 1 && !oneAtATime && (
-              <Field label={`จ่ายกี่ชิ้น (เหลือ ${remaining})`} hint={`ขอ ${item.quantity} ชิ้น${item.issuedQty > 0 ? ` · จ่ายไปแล้ว ${item.issuedQty}` : ""} — จ่ายไม่ครบได้ ส่วนที่เหลือจะขึ้นเป็น "รอของเข้า"`}>
+              <Field label={`จ่ายกี่ชิ้น (เหลือ ${remaining})`} error={issueErrors.qty} id="f-qty"
+                hint={`ขอ ${item.quantity} ชิ้น${item.issuedQty > 0 ? ` · จ่ายไปแล้ว ${item.issuedQty}` : ""} — จ่ายไม่ครบได้ ส่วนที่เหลือจะขึ้นเป็น "รอของเข้า"`}>
                 <Input
                   value={qty}
                   onChange={(e) => setQty(e.target.value)}
                   inputMode="numeric"
-                  aria-invalid={qtyInvalid}
-                  className={cn("max-w-28", qtyInvalid && "border-destructive")}
+                  className="max-w-28"
                 />
               </Field>
             )}
@@ -311,7 +346,8 @@ export function IssueItemDialog({ item, stock, departments, sites, categories, v
 
             {(mode === "internal" || mode === "customer") && (
               <IssueStockForm value={form} onChange={setForm} departments={departments} sites={sites}
-                vendorNames={vendorNames} onHand={stock?.onHand ?? 0} unit="ชิ้น" allowModeToggle={false} showQty={false} showReceiveQty />
+                vendorNames={vendorNames} onHand={stock?.onHand ?? 0} unit="ชิ้น" allowModeToggle={false} showQty={false} showReceiveQty
+                errors={issueErrors} />
             )}
 
             {mode === "consumable" && (
@@ -327,12 +363,14 @@ export function IssueItemDialog({ item, stock, departments, sites, categories, v
             )}
 
             <DialogFooter>
-              <Button variant="ghost" onClick={onClose} disabled={pending}>ยกเลิก</Button>
-              <Button variant="primary" loading={pending} onClick={submitStock}>ยืนยันจ่าย</Button>
+              <Button type="button" variant="ghost" onClick={() => guardClose(false, (v) => !v && onClose())} disabled={pending}>ยกเลิก</Button>
+              <Button type="submit" variant="primary" loading={pending}>ยืนยันจ่าย</Button>
             </DialogFooter>
-          </>
+          </form>
         )}
       </DialogContent>
     </Dialog>
+    {confirmDialog}
+    </>
   );
 }

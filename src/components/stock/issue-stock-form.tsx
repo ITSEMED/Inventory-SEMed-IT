@@ -35,11 +35,18 @@ export const EMPTY_ISSUE_FORM: IssueFormValue = {
   extras: emptyIssueExtras(),
 };
 
-export function validateIssueForm(v: IssueFormValue): string | null {
-  if (v.mode === "customer" && !v.recipientOrg.trim()) return "ต้องระบุชื่อบริษัท/ลูกค้าที่รับ";
-  if (v.mode === "internal" && !v.emp?.id) return "ต้องระบุผู้เบิก";
-  if (v.mode === "internal" && v.extras.mode !== "new" && !v.extras.oldAsset) return "โหมดทดแทนต้องเลือกอุปกรณ์เดิม";
-  return null;
+/**
+ * คืน per-field errors (คีย์ตรงกับ id="f-<key>" ที่ครอบ Field ไว้ในไฟล์นี้) — เดิมคืน string เดียว
+ * แล้ว caller ยิง toast.error(bad) ผิดกติกา error-placement (validation ต้องขึ้นใต้ช่อง ไม่ใช่ toast)
+ * caller ทั้ง 2 จุด (stock-row-actions.tsx, issue-item-dialog.tsx) ต้องส่ง errors ที่ได้กลับเข้า
+ * <IssueStockForm errors> ด้วยเสมอ ไม่งั้นข้อความจะไม่โผล่ที่ไหนเลย
+ */
+export function validateIssueForm(v: IssueFormValue): Record<string, string> {
+  const errs: Record<string, string> = {};
+  if (v.mode === "customer" && !v.recipientOrg.trim()) errs.recipientOrg = "กรุณาระบุชื่อบริษัท/ลูกค้าที่รับ";
+  if (v.mode === "internal" && !v.emp?.id) errs.emp = "กรุณาระบุผู้เบิก";
+  if (v.mode === "internal" && v.extras.mode !== "new" && !v.extras.oldAsset) errs.oldAsset = "โหมดทดแทนต้องเลือกอุปกรณ์เดิมที่จะปลดระวาง — เลือกได้ที่ช่องด้านล่าง";
+  return errs;
 }
 
 interface Props {
@@ -59,9 +66,11 @@ interface Props {
   /** ของนี้ตั้งค่าไว้ให้ "เบิกใช้ในองค์กร" แปลงเป็น Asset ID ได้จริงไหม — false = เตือนก่อนกด (ของสิ้นเปลืองทั่วไป
    *  เช่นสายไฟ/หมึกไม่ควรมี Asset ID) เดิมหน้าคลังไม่เช็คช่องนี้เลยต่างจาก procurement ที่เตือนอยู่แล้ว */
   canConvertToAsset?: boolean;
+  /** จาก validateIssueForm(value) — ผู้เรียกต้อง setState แล้วส่งกลับเข้ามาตอน submit ไม่ผ่าน */
+  errors?: Record<string, string>;
 }
 
-export function IssueStockForm({ value, onChange, departments, sites = [], vendorNames = [], onHand, unit, allowModeToggle = true, showQty = true, showReceiveQty = false, canConvertToAsset = true }: Props) {
+export function IssueStockForm({ value, onChange, departments, sites = [], vendorNames = [], onHand, unit, allowModeToggle = true, showQty = true, showReceiveQty = false, canConvertToAsset = true, errors = {} }: Props) {
   const set = <K extends keyof IssueFormValue>(k: K, val: IssueFormValue[K]) => onChange({ ...value, [k]: val });
   // เลือกพนักงานแล้วดึงแผนกมาเติมให้อัตโนมัติ (เหมือนฟอร์มสาธารณะ procurement-request/loan-request) —
   // เดิมช่อง emp กับ deptId เป็นอิสระต่อกันโดยสิ้นเชิง ต้องเลือกแผนกเองซ้ำทุกครั้ง (ผู้ใช้แจ้ง 2569-09-03)
@@ -116,7 +125,7 @@ export function IssueStockForm({ value, onChange, departments, sites = [], vendo
               </Field>
             </div>
           )}
-          <Field label="บริษัท/ลูกค้าที่รับ *">
+          <Field label="บริษัท/ลูกค้าที่รับ" required error={errors.recipientOrg} id="f-recipientOrg">
             <Input value={value.recipientOrg} onChange={(e) => set("recipientOrg", e.target.value)} placeholder="เช่น บริษัท เอบีซี จำกัด" />
           </Field>
           <Field label="ประเภทข้อมูลที่ส่ง (PDPA)">
@@ -157,7 +166,7 @@ export function IssueStockForm({ value, onChange, departments, sites = [], vendo
               ตรวจสอบให้แน่ใจว่าของชิ้นนี้ควรลงทะเบียนเป็นทรัพย์สิน IT จริงก่อนกดยืนยัน
             </p>
           )}
-          <Field label="ผู้เบิก *">
+          <Field label="ผู้เบิก" required error={errors.emp} id="f-emp">
             <EmployeeCombobox value={value.emp} onChange={pickEmp} allowCustom={false} />
           </Field>
           <div className="grid grid-cols-2 gap-3">
@@ -185,7 +194,7 @@ export function IssueStockForm({ value, onChange, departments, sites = [], vendo
               </Select>
             </Field>
           </div>
-          <IssueAssetExtras value={value.extras} onChange={(e) => set("extras", e)} vendorNames={vendorNames} employeeId={value.emp?.id ?? null} />
+          <IssueAssetExtras value={value.extras} onChange={(e) => set("extras", e)} vendorNames={vendorNames} employeeId={value.emp?.id ?? null} oldAssetError={errors.oldAsset} />
           <Field label="หมายเหตุ">
             <Textarea value={value.note} onChange={(e) => set("note", e.target.value)} />
           </Field>

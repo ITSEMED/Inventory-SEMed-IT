@@ -42,7 +42,7 @@ const MODE_LABEL: Record<IssueMode, string> = {
  * เป็น controlled component เดียว (value/onChange) ให้ 2 dialog ใช้ร่วมกัน
  */
 export function IssueAssetExtras({
-  value, onChange, vendorNames, allowLost = true, employeeId = null,
+  value, onChange, vendorNames, allowLost = true, employeeId = null, oldAssetError,
 }: {
   value: IssueExtrasValue;
   onChange: (v: IssueExtrasValue) => void;
@@ -50,6 +50,8 @@ export function IssueAssetExtras({
   allowLost?: boolean;   // false = ซ่อนตัวเลือก "ทดแทน–ของเก่าหาย" (หน้าจ่ายอุปกรณ์)
   /** ผู้เบิก/ผู้รับของ (ถ้ารู้แล้ว) — ส่งต่อให้ OldAssetPicker เสนออุปกรณ์ที่ถือครองอยู่เป็นตัวเลือกหลัก */
   employeeId?: number | null;
+  /** จาก validateIssueForm() ของ issue-stock-form.tsx (คีย์ "oldAsset") — โหมดทดแทนแล้วยังไม่เลือกของเก่า */
+  oldAssetError?: string;
 }) {
   const modes: IssueMode[] = allowLost ? ["new", "broken", "lost"] : ["new", "broken"];
   const snRefs = useRef<(HTMLInputElement | null)[]>([]);
@@ -140,10 +142,11 @@ export function IssueAssetExtras({
 
       {/* ค้น/สแกนของเก่า (เมื่อทดแทน) */}
       {value.mode !== "new" && (
-        <div className="rounded-lg border border-warm/25 bg-warm/[0.06] p-3">
+        <Field label="อุปกรณ์เดิมที่จะปลดระวาง" required error={oldAssetError} id="f-oldAsset"
+          className="rounded-lg border border-warm/25 bg-warm/[0.06] p-3">
           <OldAssetPicker value={value.oldAsset} onChange={(a) => set({ oldAsset: a })}
             dispositionLabel={value.mode === "lost" ? "สูญหาย" : "ชำรุด"} employeeId={employeeId} />
-        </div>
+        </Field>
       )}
     </div>
   );

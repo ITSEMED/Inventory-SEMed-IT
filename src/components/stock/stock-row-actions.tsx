@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition, useMemo, type ReactNode } from "react";
+import { useRef, useState, useTransition, useMemo, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { ArrowDownToLine, ArrowUpFromLine, Undo2, SlidersHorizontal, Trash2, EyeOff, MoreVertical, MoreHorizontal } from "lucide-react";
@@ -13,6 +13,8 @@ import { useConfirm } from "@/components/ui/use-confirm";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 import { Input } from "@/components/ui/input";
 import { Field } from "@/components/ui/field";
+import { FormErrorSummary } from "@/components/ui/form-error-summary";
+import { focusFirstError } from "@/lib/focus-first-error";
 import { Textarea } from "@/components/ui/textarea";
 import { buildIssuePayload, emptyIssueExtras } from "@/components/procurement/issue-asset-extras";
 import { IssueStockForm, EMPTY_ISSUE_FORM, validateIssueForm, type IssueFormValue } from "./issue-stock-form";
@@ -71,10 +73,12 @@ export function StockRowActions({
     [warrantyEnd]
   );
   const [issueForm, setIssueForm] = useState<IssueFormValue>(emptyIssueForm);
+  const [issueErrors, setIssueErrors] = useState<Record<string, string>>({});
+  const issueSummaryRef = useRef<HTMLDivElement>(null);
 
   function reset() {
     setNewOnHand(""); setNote("");
-    setIssueForm(emptyIssueForm);
+    setIssueForm(emptyIssueForm); setIssueErrors({});
   }
 
   function run(fn: () => Promise<{ ok: boolean; error?: string; createdAssetId?: string }>, msg: string) {
@@ -95,8 +99,9 @@ export function StockRowActions({
 
   function submitIssue(e: React.FormEvent) {
     e.preventDefault();
-    const bad = validateIssueForm(issueForm);
-    if (bad) { toast.error(bad); return; }
+    const errs = validateIssueForm(issueForm);
+    setIssueErrors(errs);
+    if (Object.keys(errs).length > 0) { focusFirstError(errs, { summaryRef: issueSummaryRef }); return; }
     if (issueForm.mode === "customer") {
       run(() => issueStockToCustomer({
         stockItemId, quantity: Number(issueForm.qty) || 1, recipientOrg: issueForm.recipientOrg,
@@ -249,8 +254,9 @@ export function StockRowActions({
             <DialogDescription>คงเหลือ {onHand} {unit}</DialogDescription>
           </DialogHeader>
           <form onSubmit={submitIssue} className="contents">
+            <FormErrorSummary ref={issueSummaryRef} errors={issueErrors} />
             <IssueStockForm value={issueForm} onChange={setIssueForm} departments={departments} sites={sites}
-              vendorNames={vendorNames} onHand={onHand} unit={unit} canConvertToAsset={canConvertToAsset} />
+              vendorNames={vendorNames} onHand={onHand} unit={unit} canConvertToAsset={canConvertToAsset} errors={issueErrors} />
 
             <DialogFooter>
               <Button type="button" variant="ghost" onClick={() => guardCloseIssue(false, (v) => setOpen(v ? "issue" : null))} disabled={pending}>ยกเลิก</Button>
