@@ -33,7 +33,7 @@ const mono = JetBrains_Mono({ subsets: ["latin"], weight: ["400", "500", "700"],
 export const metadata = {
   title: "SEMed Inteligent System — เลือกระบบ",
   description:
-    "เลือกเข้าใช้งาน: ระบบตรวจอุปกรณ์ IT ประจำวัน หรือ SEMed Nexus — แพลตฟอร์มศูนย์รวมโครงสร้างพื้นฐานและการจัดการสินทรัพย์อัจฉริยะ",
+    "เลือกเข้าใช้งาน: SEMed Checkpoint — ระบบตรวจเช็คอุปกรณ์ IT ประจำวัน หรือ SEMed Nexus — แพลตฟอร์มศูนย์รวมโครงสร้างพื้นฐานและการจัดการสินทรัพย์อัจฉริยะ",
 };
 
 /**
@@ -96,7 +96,7 @@ const CSS = `
   /* ช่องบนต้องพ้นตัวหนังสือของป้ายพอร์ทัลเสมอ (~135px) จอเตี้ยจึงตั้งพื้นไว้ที่ 152px
      layout.tsx ตั้ง viewportFit:"cover" ไว้ = env(safe-area-inset-*) มีค่าจริงบนเครื่องที่มีรอยบาก
      ต้องบวกเข้าไปเอง ไม่งั้นเนื้อหามุดใต้รอยบาก/แถบล่างตอนถือแนวนอน */
-  padding-block:calc(clamp(152px,17vh,168px) + env(safe-area-inset-top)) calc(clamp(40px,6vh,64px) + env(safe-area-inset-bottom));
+  padding-block:calc(clamp(178px,20vh,194px) + env(safe-area-inset-top)) calc(clamp(40px,6vh,64px) + env(safe-area-inset-bottom));
   transition:filter .4s ease;
 }
 .half:focus-visible{outline:none}
@@ -224,6 +224,11 @@ const CSS = `
 .t-soft{font-weight:500;letter-spacing:.004em}
 .half-daily .t-soft{color:#aeb8e0}
 .half-inv .t-soft{color:#93c3ae}
+/* "Checkpoint" (10 ตัวอักษร) ยาวเกือบสองเท่าของ "SEMed"/"Nexus" (5 ตัวอักษรทั้งคู่) — ถ้าปล่อยไซส์
+   เท่ากันทั้งบล็อก หัวข้อฝั่ง Daily จะกว้างเกือบสองเท่าฝั่ง Nexus จริง (วัดแล้ว ~280px vs ~164px)
+   ทำให้สองฝั่งดูไม่สมดุลกันตามที่ผู้ใช้ทัก — ลดเฉพาะคำยาวลงเหลือ ~72% ของฟอนต์หลัก หน่วย em (ไม่ใช่
+   px คงที่) เพื่อให้สัดส่วนเท่าเดิมทุกขนาดจอโดยไม่ต้องเขียนซ้ำในทุก media query ที่ปรับขนาด .title */
+.title-fit{font-size:.72em}
 
 /* keep-all: ตัดบรรทัดเฉพาะตรงเว้นวรรคที่คนเขียนตั้งใจเว้นไว้เท่านั้น
    ค่าปกติปล่อยให้เบราว์เซอร์เดาขอบเขตคำไทยเอง ซึ่งพลาดกับคำทับศัพท์ที่ไม่มีในพจนานุกรม
@@ -264,23 +269,26 @@ const CSS = `
   display:flex;flex-direction:column;align-items:center;gap:11px;padding:24px 84px 30px;
   /* ไม่ต้องมีแผ่นมืดรองแล้ว — เสาแสงกลางจอถูกทำให้จางช่วงบนไว้ ป้ายจึงอยู่บนพื้นมืดอยู่แล้ว */
   text-align:center;pointer-events:none}
-.badge-tile{position:relative;width:54px;height:54px}
-/* ambient loop เดียวที่เหลือทั้งหน้า */
-.beam{position:absolute;inset:-3px;border-radius:19px;animation:spin 3.6s linear infinite;
-  background:conic-gradient(from 0deg,transparent 0 62%,#fff 78%,#a5b4fc 88%,transparent 100%)}
-/* เดิมเป็น gradient อินดิโก→เขียวมรกตพร้อมไอคอน SVG วาดเอง — เปลี่ยนมาใช้โลโก้จริงของบริษัท
-   (public/semed-nexus-badge.png, พื้นโปร่งใส) แทน พื้นหลังจึงเปลี่ยนเป็นแผ่นมืดเรียบให้โลโก้เด่น
-   คงกรอบเรืองแสงสองสี (glow อินดิโก+เขียว) ไว้เหมือนเดิม เพราะยังสื่อ "จุดกลางเชื่อม 2 ระบบ" อยู่ */
-.badge-face{position:absolute;inset:0;border-radius:16px;display:grid;place-items:center;padding:6px;
-  background:#0a120d;box-shadow:0 8px 30px rgba(16,185,129,.3),0 8px 30px rgba(99,102,241,.3),
-  inset 0 1.5px 0 rgba(255,255,255,.12)}
+/* กลับมาใช้โลโก้จริงของบริษัท (public/semed-nexus-badge.png) ตามที่ตกลง — ที่ลองเปลี่ยนเป็น SVG
+   วาดเองไปก่อนหน้านี้ผู้ใช้ดูแล้วไม่ชอบ (ให้เหตุผลว่า "ไม่สวย") ขอกลับไปใช้โลโก้เดิม แค่ (1) ขยายให้
+   ใหญ่ขึ้น (2) ตัดแผ่นพื้นหลังสีดำ+กรอบเรืองแสงเดิมที่ล้อมรอบออก ให้โลโก้ (พื้นโปร่งใสอยู่แล้ว) ลอย
+   อยู่บนพื้นหลังของหน้าตรง ๆ ไม่มีกรอบสี่เหลี่ยม/วงกลมทึบมาบังส่วนโปร่งใสของภาพ */
+.badge-tile{position:relative;width:80px;height:80px}
+/* ambient loop เดียวที่เหลือทั้งหน้า — เดิมเป็นเส้นสีขาวหมุนรอบกรอบสี่เหลี่ยมทึบ (เหมาะกับตอนมีแผ่น
+   พื้นหลังสีดำ) พอตัดแผ่นพื้นหลังออกแล้วเส้นหมุนคมๆ จะลอยกลางอากาศแปลกๆ และแข่งกับรายละเอียด
+   pixel-art ของโลโก้เอง เปลี่ยนเป็นแสงเรืองนวลๆ สองสี (อินดิโก+เขียวมรกต) เบลอ หายใจเข้าออกช้าๆ
+   อยู่ข้างหลังโลโก้แทน — ยังสื่อ "จุดเชื่อม 2 ระบบ" เหมือนเดิม แต่เข้ากับตัวโลโก้จริงมากกว่า */
+.beam{position:absolute;inset:-26px;border-radius:50%;pointer-events:none;
+  background:radial-gradient(circle,rgba(129,140,248,.42) 0%,rgba(70,170,200,.32) 46%,rgba(52,211,153,.28) 72%,transparent 84%);
+  filter:blur(15px);animation:badgeGlow 4.4s ease-in-out infinite}
+.badge-face{position:absolute;inset:0;display:grid;place-items:center}
 .badge-face img{width:100%;height:100%;object-fit:contain}
 .badge-text{display:flex;flex-direction:column;align-items:center;gap:8px}
 .wordmark{margin:0;font-family:var(--font-display);font-size:18px;font-weight:700;color:#f1f5f9;letter-spacing:.01em}
 .sublabel{font:400 10.5px/1 var(--font-mono);letter-spacing:.3em;text-transform:uppercase;color:#7c8aa3}
 .sub-narrow{display:none}
 
-@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes badgeGlow{0%,100%{opacity:.55;transform:scale(.92)}50%{opacity:1;transform:scale(1.08)}}
 @keyframes shimmerSweep{from{transform:translateX(-140%) skewX(-20deg)}to{transform:translateX(320%) skewX(-20deg)}}
 @keyframes ripple{0%{transform:translate(-50%,-50%) scale(.55);opacity:.55}100%{transform:translate(-50%,-50%) scale(2.6);opacity:0}}
 @keyframes riseIn{from{opacity:0;filter:blur(7px);transform:translateY(var(--rise,14px))}
@@ -466,11 +474,9 @@ const CSS = `
 
 /* จอเตี้ย (โน้ตบุ๊ก 1366x768 ฯลฯ) — ตัวอักษรที่โตขึ้นทำให้ต้องเลื่อนหน้า ย่อลงเฉพาะที่นี่ */
 @media (min-width:901px) and (max-height:820px){
-  .half{padding-block:calc(120px + env(safe-area-inset-top)) calc(32px + env(safe-area-inset-bottom))}
+  .half{padding-block:calc(142px + env(safe-area-inset-top)) calc(32px + env(safe-area-inset-bottom))}
   .badge{padding:16px 84px 22px;gap:9px}
-  .badge-tile{width:46px;height:46px}
-  .badge-face{border-radius:14px}
-  .beam{border-radius:17px}
+  .badge-tile{width:68px;height:68px}
   .wordmark{font-size:17px}
   .tile-wrap{margin-top:26px;width:70px;height:70px}
   .tile,.ripple{width:70px;height:70px}
@@ -489,7 +495,7 @@ const CSS = `
   /* flex-basis:0 + overflow:hidden ในแนวตั้งจะบีบซีกละ 50dvh แล้วตัดเนื้อหาทิ้ง — ต้องสูงตามเนื้อหา */
   .half{flex:0 0 auto;min-height:auto;
     padding:38px calc(24px + env(safe-area-inset-right)) 36px calc(24px + env(safe-area-inset-left))}
-  .half-daily{padding-top:calc(104px + env(safe-area-inset-top))}
+  .half-daily{padding-top:calc(134px + env(safe-area-inset-top))}
   .half-inv{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
   .half-inv{align-items:flex-start;text-align:left}
   /* เสาแสงหมุน 90° กลายเป็นแถบแสงแนวนอนคร่อมรอยต่อ (ซีกบนวาดครึ่งล่าง ซีกล่างวาดครึ่งบน) */
@@ -522,12 +528,20 @@ const CSS = `
   .sub-narrow{display:inline;font-family:var(--font-body);font-size:11.5px;letter-spacing:.02em;text-transform:none}
   .half-inv .status{justify-content:flex-start}
   .vignette{display:none}
-  /* ป้ายพอร์ทัลกลายเป็นแถบแนวนอน — แนวตั้งจะสูงจนทับ eyebrow ของซีกบน */
-  .badge{flex-direction:row;align-items:center;gap:14px;padding:calc(16px + env(safe-area-inset-top)) 26px 30px;text-align:left;
-    background:radial-gradient(80% 100% at 50% 0%,rgba(4,6,10,.95) 0%,rgba(4,6,10,.6) 58%,transparent 100%)}
-  .badge-tile{width:44px;height:44px;flex:none}
-  .badge-face{border-radius:13px}
-  .beam{border-radius:16px}
+  /* ป้ายพอร์ทัลกลายเป็นแถบแนวนอน — แนวตั้งจะสูงจนทับ eyebrow ของซีกบน
+     เดิม background เป็น radial-gradient ผูกกับความกว้างของตัว .badge เอง ซึ่งบนมือถือ .badge
+     ไม่มี width กำหนดไว้ (แค่ left:50%+translateX(-50%) จัดกึ่งกลาง) เลยหุบตัวพอดีเนื้อหา (~330px)
+     — ผลคือเห็นเป็น "กล่องดำ" ทรงสี่เหลี่ยมลอยอยู่กลางจอ มีขอบซ้าย/ขวาชนกับลายพื้นหลังชัดเจน
+     (ยืนยันจริงจากภาพหน้าจอมือถือของผู้ใช้) แก้โดยให้ .badge กว้างเต็มจอ (width:100%) แล้วเปลี่ยนเป็น
+     linear-gradient ไล่จากบนลงล่างแทน — ไม่มีขอบซ้าย/ขวาให้เห็นอีกต่อไป อ่านเป็นวีเนียตกลมกลืนกับพื้น
+     หลัง ไม่ใช่กล่องลอย */
+  .badge{flex-direction:row;align-items:center;gap:14px;width:100%;
+    padding:calc(26px + env(safe-area-inset-top)) 26px 34px;text-align:left;
+    background:linear-gradient(180deg,rgba(4,6,10,.92) 0%,rgba(4,6,10,.62) 52%,transparent 100%)}
+  .badge-tile{width:62px;height:62px;flex:none}
+  /* บนมือถือระยะเหนือโลโก้แคบกว่าจอกว้าง แสงเรืองที่เบลอออกนอกกรอบ (.beam) จึงชนขอบบนสุดของหน้า
+     (ซึ่งไม่มีอะไรให้ไล่เฉดต่อ) กลายเป็นเส้นตัดตรงๆ — ลดระยะเบลอ/บานลงเฉพาะจุดนี้ */
+  .beam{inset:-15px;filter:blur(9px)}
   .badge-text{align-items:flex-start;gap:5px}
   .wordmark{font-size:16.5px;white-space:nowrap}
 }
@@ -579,14 +593,21 @@ const DAILY: Side = {
   key: "daily",
   href: INSPECTION_URL,
   external: true,
-  eyebrow: "SEMED-IT // DAILY CHECK",
+  // เปลี่ยนชื่อแบรนด์จาก "ตรวจระบบ IT ประจำวัน" (ไทยล้วน) เป็น "SEMed Checkpoint" (อังกฤษ)
+  // ตามที่ผู้ใช้ขอ — ให้จับคู่กับฝั่ง Nexus ได้ (Checkpoint = จุดตรวจ ↔ Nexus = จุดเชื่อม) คำอื่น
+  // ในการ์ดนี้ (eyebrow/pill/title) ปรับให้เดินตามแพทเทิร์นเดียวกับฝั่ง Nexus ทุกจุด: eyebrow/pill
+  // ใช้แท็กไลน์เดียวกัน ("DAILY CHECK"), title แยก "SEMed" ออกจากชื่อสินค้าเป็น 2 บรรทัดเหมือนกัน
+  // (แค่สลับว่าบรรทัดไหนหนัก ตามกติกาเดิมของไฟล์นี้ว่าสองฝั่งต้องไม่เป็นกระจกเงากันเป๊ะ)
+  // ส่วน lede/cta ยังคงเป็นไทยเหมือนฝั่ง Nexus เอง (บรรทัดอธิบาย/ปุ่มของ Nexus ก็เป็นไทย ไม่ใช่อังกฤษ
+  // ทั้งหมด) เพราะผู้ใช้งานหน้านี้คือพยาบาล/ธุรการทั้งโรงพยาบาล ไม่ใช่สายเทคทั้งหมด
+  eyebrow: "SEMED CHECKPOINT // DAILY CHECK",
   caret: true,
-  pill: "DAILY · SEMed IT",
-  title: (<><span className="t-strong">ตรวจระบบ IT</span><span className="t-soft">ประจำวัน</span></>),
-  label: "เข้าสู่ระบบตรวจระบบ IT ประจำวัน",
-  lede: "เช็คลิสต์อุปกรณ์ ห้องเซิร์ฟเวอร์ ฐานข้อมูล และงานสำรองข้อมูล ครบทุกโมดูลในที่เดียว",
+  pill: "CHECKPOINT · DAILY CHECK",
+  title: (<><span className="t-strong">SEMed</span><span className="t-soft title-fit">Checkpoint</span></>),
+  label: "เข้าสู่ระบบ SEMed Checkpoint",
+  lede: "ระบบตรวจเช็คระบบ IT ประจำวัน ครบทั้งห้องเซิร์ฟเวอร์ ฐานข้อมูล งานสำรองข้อมูล และขั้นตอนอนุมัติ",
   chips: ["Server Room", "Database", "Backup", "Approval"],
-  cta: "เข้าสู่ระบบตรวจ",
+  cta: "เข้าสู่ระบบ Checkpoint",
   // ไม่โชว์โดเมนดิบ — ผู้ใช้หน้านี้คือพยาบาล/ธุรการทั้งโรงพยาบาล คำว่า ".vercel.app" ไม่สื่ออะไร
   // และดูเหมือนลิงก์แปลกปลอมด้วยซ้ำ ปลายทางจริงยังเห็นได้ที่แถบสถานะเบราว์เซอร์ตอนชี้เมาส์
   note: "ระบบภายนอก · ออกจากหน้านี้",
@@ -718,7 +739,7 @@ export default function Portal() {
         <div className="badge-tile">
           <span className="beam" aria-hidden />
           <div className="badge-face">
-            <Image src="/semed-nexus-badge.png" alt="" width={54} height={54} priority aria-hidden />
+            <Image src="/semed-nexus-badge.png" alt="" width={80} height={80} priority aria-hidden />
           </div>
         </div>
         <div className="badge-text">
