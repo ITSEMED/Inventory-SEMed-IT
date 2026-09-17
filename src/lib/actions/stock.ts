@@ -390,6 +390,7 @@ export async function issueStockToInternal(input: {
   employeeId: number;
   departmentId?: number | null;
   siteId?: number | null;
+  approvedById?: number | null; // ผู้อนุมัติ (FK employee) — 2569-09-16 เดิมมีแต่ approverName (ข้อความอิสระ)
   approverName?: string | null;
   documentNo?: string | null;
   txnDate?: string | null;
@@ -523,6 +524,7 @@ export async function issueStockToInternal(input: {
           issueType: "internal",
           createdAssetId: created[0]?.id ?? null,
           siteId: input.siteId ?? null,
+          approvedBy: input.approvedById ?? null,
           approverName: input.approverName?.trim() || null,
           procurementRequestItemId: input.procurementRequestItemId ?? null,
         },

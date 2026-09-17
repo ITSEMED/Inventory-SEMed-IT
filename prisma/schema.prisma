@@ -324,7 +324,6 @@ model Department {
   softwareRegisterDepartments SoftwareRegisterDepartment[]
   phoneDirectoryEntries       PhoneDirectoryEntry[]
   accessRequests              AccessRequest[]
-  accessBundles               AccessBundle[]
   designRequests              DesignRequest[]
   improvementIdeas            ImprovementIdea[]
 
@@ -337,8 +336,6 @@ model Position {
   id        Int      @id @default(autoincrement())
   name      String   @unique @db.VarChar(120)
   createdAt DateTime @default(now()) @map("created_at")
-
-  accessBundles AccessBundle[]
 
   @@map("positions")
 }
@@ -612,7 +609,6 @@ model Asset {
   movements                AssetMovement[]
   inspections              AssetInspection[]
   alerts                   AlertNotification[]
-  licenseInstallations     LicenseInstallation[]
   repairTickets            RepairTicket[]
   maintenanceVisits        MaintenanceVisit[]
   pmSchedules              PmSchedule[]
@@ -2947,7 +2943,6 @@ model SoftwareLicense {
   parent        SoftwareLicense?       @relation("LicenseTier", fields: [parentLicenseId], references: [id], onDelete: SetNull)
   children      SoftwareLicense[]      @relation("LicenseTier")
   contract        Contract?              @relation(fields: [contractId], references: [id], onDelete: SetNull)
-  installations LicenseInstallation[]
   manualSeats   LicenseManualSeat[]
   keys          LicenseKey[]
   registerEntry SoftwareRegisterEntry?
@@ -2983,28 +2978,13 @@ model LicenseKey {
   @@map("license_keys")
 }
 
-model LicenseInstallation {
-  id               Int      @id @default(autoincrement())
-  licenseId        Int      @map("license_id")
-  assetDbId        Int      @map("asset_db_id")
-  installedAt      DateTime @default(now()) @map("installed_at") @db.Date
-  installedByEmail String?  @map("installed_by_email") @db.VarChar(120)
-  notes            String?
-  createdAt        DateTime @default(now()) @map("created_at")
-
-  license SoftwareLicense @relation(fields: [licenseId], references: [id], onDelete: Cascade)
-  asset   Asset           @relation(fields: [assetDbId], references: [id], onDelete: Cascade)
-
-  @@unique([licenseId, assetDbId])
-  @@map("license_installations")
-}
-
 // ที่นั่ง (seat) ที่ไม่ใช่พนักงานและไม่ใช่เครื่องคอม — เช่น mailbox ส่วนกลางของแผนกใน Microsoft 365
 // (hr@ / purchase@ / xray@ ...) ซึ่งกิน license จริงแต่ไม่มีวันเป็นแถวใน Employee หรือ Asset
 //
-// ใช้ LicenseInstallation แทนไม่ได้เพราะตารางนั้น assetDbId เป็น required FK ไปที่ Asset เสมอ
-// รายการที่บันทึกตรงนี้จะถูก "บวกเพิ่ม" จากจำนวนที่ seatSource นับได้ ไม่ใช่แทนที่ — ดู
-// loadSeatConsumers() ใน src/lib/software/seat-usage.ts (สูตรนับ seat อยู่ที่นั่นแหล่งเดียว)
+// รายการที่บันทึกตรงนี้จะถูก "บวกเพิ่ม" จากจำนวนที่ seatSource นับได้เสมอ — ดู loadSeatConsumers()
+// ใน src/lib/software/seat-usage.ts (สูตรนับ seat อยู่ที่นั่นแหล่งเดียว) — เดิมมี LicenseInstallation
+// เป็นอีกแหล่งนับ (สำหรับติดตั้งด้วยมือแบบผูก Asset) แต่ไม่เคยมีที่เขียนเลยตั้งแต่ต้น ใช้ตัวนี้แทนไปแล้ว
+// จึงถอดทิ้งด้วย migration (2569-09-17 — ดู B กลุ่ม C ใน vectorized-marinating-thimble.md)
 model LicenseManualSeat {
   id        Int      @id @default(autoincrement())
   licenseId Int      @map("license_id")
@@ -3920,7 +3900,6 @@ model AccessSystemOption {
   createdAt DateTime @default(now()) @map("created_at")
 
   requestSystems AccessRequestSystem[]
-  bundleItems    AccessBundleItem[]
   variants       AccessSystemOptionVariant[]
 
   @@map("access_system_options")
@@ -3995,35 +3974,6 @@ model AccessProvisionTaskTemplate {
   isActive     Boolean           @default(true) @map("is_active")
 
   @@map("access_provision_task_templates")
-}
-
-/// ชุดสิทธิ์ตามตำแหน่ง — เลือกตำแหน่งครั้งเดียวระบบติ๊กระบบที่ต้องขอให้ครบ (ลดเวลาต่อใบมากที่สุด
-/// เมื่อพนักงานเข้า-ออกถี่) เป็นแค่ค่าตั้งต้น ผู้ขอยังติ๊กเพิ่ม/เอาออกเองได้
-model AccessBundle {
-  id           Int      @id @default(autoincrement())
-  name         String   @db.VarChar(120) // เช่น "พยาบาลใหม่", "บัญชีใหม่"
-  positionId   Int?     @map("position_id")
-  departmentId Int?     @map("department_id")
-  isActive     Boolean  @default(true) @map("is_active")
-  createdAt    DateTime @default(now()) @map("created_at")
-
-  position   Position?          @relation(fields: [positionId], references: [id])
-  department Department?        @relation(fields: [departmentId], references: [id])
-  items      AccessBundleItem[]
-
-  @@map("access_bundles")
-}
-
-model AccessBundleItem {
-  id             Int @id @default(autoincrement())
-  bundleId       Int @map("bundle_id")
-  systemOptionId Int @map("system_option_id")
-
-  bundle AccessBundle       @relation(fields: [bundleId], references: [id], onDelete: Cascade)
-  option AccessSystemOption @relation(fields: [systemOptionId], references: [id])
-
-  @@unique([bundleId, systemOptionId])
-  @@map("access_bundle_items")
 }
 
 /// คำขอสิทธิ์ใช้งานระบบสารสนเทศ — ดิจิทัลของ FM-IT-01/0 (grant), FM-IT-09/0 (modify), FM-IT-10/0 (revoke)

@@ -7,7 +7,7 @@ function baseCounts(): AssetHistoryCounts {
     movements: [{ movementType: "receive", voidedAt: null, hasAttachments: false }],
     assignedTo: null, parentAssetId: null, stockOrigin: false,
     inspections: 0, repairTickets: 0, maintenanceVisits: 0, loans: 0, contracts: 0,
-    disposals: 0, procurementReplacements: 0, budgetExpenses: 0, licenseInstallations: 0,
+    disposals: 0, procurementReplacements: 0, budgetExpenses: 0,
     licenseKeys: 0, attachments: 0, components: 0, problemNotes: 0, pmSchedules: 0,
     upsBatteries: 0, upsBatteryReplacements: 0, printerTonerReplacements: 0,
     placements: 0, rackPlacements: 0, switchPorts: 0, connectedPorts: 0, linkedChildren: 0,
@@ -65,7 +65,7 @@ test("แปลงมาจากคลังสินค้า → บล็อ
 
 for (const key of [
   "inspections", "repairTickets", "maintenanceVisits", "loans", "contracts", "disposals",
-  "procurementReplacements", "budgetExpenses", "licenseInstallations", "licenseKeys",
+  "procurementReplacements", "budgetExpenses", "licenseKeys",
   "attachments", "components", "problemNotes", "pmSchedules", "upsBatteries",
   "upsBatteryReplacements", "printerTonerReplacements", "placements", "rackPlacements",
   "switchPorts", "connectedPorts",

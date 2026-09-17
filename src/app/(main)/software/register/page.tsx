@@ -14,10 +14,11 @@ import { SOFTWARE_REGISTER_DOC_META } from "@/lib/utils/software-register-doc-me
 import { formatDate } from "@/lib/utils";
 import { getSignedUrls } from "@/lib/media";
 import { getDepartments } from "@/lib/lookups";
+import { loadSeatConsumers } from "@/lib/software/seat-usage";
 
 export default async function SoftwareRegisterPage() {
   const now = new Date();
-  const [entries, departments, licenses, distinctLicenseTypes] = await Promise.all([
+  const [entries, departments, licenses, distinctLicenseTypes, consumersFor] = await Promise.all([
     prisma.softwareRegisterEntry.findMany({
       include: {
         departments: { include: { department: { select: { id: true, name: true } } } },
@@ -29,10 +30,13 @@ export default async function SoftwareRegisterPage() {
     getDepartments(),
     prisma.softwareLicense.findMany({
       where: { deletedAt: null },
-      select: { id: true, softwareName: true, totalSeats: true, expiryDate: true, _count: { select: { installations: true } } },
+      select: { id: true, softwareName: true, totalSeats: true, expiryDate: true, seatSource: true },
       orderBy: { softwareName: "asc" },
     }),
     prisma.softwareRegisterEntry.findMany({ distinct: ["licenseType"], select: { licenseType: true } }),
+    // สูตรนับ seat อยู่ที่ lib/software/seat-usage.ts แหล่งเดียว — เดิมนับจาก
+    // LicenseInstallation.length (ตารางที่ไม่เคยมีที่เขียนเลย ถูกถอดทิ้งแล้ว) ได้ 0 เสมอ
+    loadSeatConsumers(),
   ]);
 
   const licenseTypes = Array.from(new Set(distinctLicenseTypes.map((e) => e.licenseType).filter((v): v is string => !!v))).sort();
@@ -42,7 +46,7 @@ export default async function SoftwareRegisterPage() {
     softwareName: l.softwareName,
     totalSeats: l.totalSeats,
     expiryDate: l.expiryDate ? l.expiryDate.toISOString() : null,
-    installedCount: l._count.installations,
+    installedCount: consumersFor(l.id, l.seatSource).length,
   }));
 
   const logoPaths = entries.map((e) => e.logoUrl).filter((v): v is string => !!v);

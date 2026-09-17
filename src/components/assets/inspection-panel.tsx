@@ -6,7 +6,7 @@ import { CheckCircle2, Circle, Loader2, ChevronDown } from "lucide-react";
 import { markInspection, removeInspection } from "@/lib/actions/inspections";
 import { formatDate } from "@/lib/utils";
 
-type Insp = { fiscalYear: number; result: string | null; inspectionDate: string | null; notes: string | null };
+type Insp = { fiscalYear: number; result: string | null; inspectionDate: string | null; notes: string | null; inspectedByName: string | null };
 
 /**
  * แผงการตรวจประจำปี — โชว์ทุกปีที่มีบันทึก (ปีล่าสุดก่อน) พร้อมผล/วันที่/หมายเหตุ (checklist ที่เช็คจาก PM)
@@ -44,7 +44,7 @@ export function InspectionPanel({
         const insp = byYear.get(year);
         const done = !!insp;
         const canToggle = toggleYears.includes(year);
-        const hasDetail = !!(insp && (insp.notes || insp.inspectionDate || insp.result));
+        const hasDetail = !!(insp && (insp.notes || insp.inspectionDate || insp.result || insp.inspectedByName));
         const expanded = openYear === year;
         return (
           <div
@@ -80,7 +80,7 @@ export function InspectionPanel({
               )}
               {!done && <span className="text-2xs text-muted-foreground">ยังไม่ตรวจ</span>}
 
-              {hasDetail && insp?.notes && (
+              {hasDetail && (insp?.notes || insp?.inspectedByName) && (
                 <button
                   type="button"
                   onClick={() => setOpenYear(expanded ? null : year)}
@@ -92,8 +92,11 @@ export function InspectionPanel({
                 </button>
               )}
             </div>
-            {expanded && insp?.notes && (
-              <p className="border-t border-border/60 px-3 py-2 text-xs leading-relaxed text-muted-foreground">{insp.notes}</p>
+            {expanded && (insp?.notes || insp?.inspectedByName) && (
+              <div className="space-y-1 border-t border-border/60 px-3 py-2 text-xs leading-relaxed text-muted-foreground">
+                {insp?.inspectedByName && <p>ผู้ตรวจ: {insp.inspectedByName}</p>}
+                {insp?.notes && <p>{insp.notes}</p>}
+              </div>
             )}
           </div>
         );

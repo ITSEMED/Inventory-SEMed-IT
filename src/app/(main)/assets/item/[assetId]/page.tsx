@@ -228,7 +228,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
         // ชุดฟิลด์เดียวกันทั้งสองทิศ — การ์ดฝั่งพ่อกับฝั่งลูกจึงบอกข้อมูลได้เท่ากัน
         parentAsset: { select: LINKED_ASSET_SELECT },
         linkedChildren: { select: LINKED_ASSET_SELECT, orderBy: { assetId: "asc" } },
-        inspections: { orderBy: { fiscalYear: "desc" } },
+        inspections: { orderBy: { fiscalYear: "desc" }, include: { inspector: { select: { fullName: true } } } },
         repairTickets: { where: { status: { not: "cancelled" } }, orderBy: { createdAt: "desc" }, include: { attachments: true } },
         maintenanceVisits: {
           where: { deletedAt: null }, orderBy: { visitDate: "desc" },
@@ -648,7 +648,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
               storage: spec?.storage, motherboard: spec?.motherboard, psu: spec?.psu,
               caseChassis: spec?.caseChassis, cooler: spec?.cooler, otherSpec: spec?.otherSpec,
               monitorInfo: spec?.monitorInfo ?? null, osLicenseType: spec?.osLicenseType ?? null,
-              anyDeskId: spec?.anyDeskId ?? null,
+              anyDeskId: spec?.anyDeskId ?? null, ubuntuId: spec?.ubuntuId ?? null,
               hasOsProductKey: !!spec?.osProductKey, hasMsProductKey: !!spec?.msProductKey,
               hasAnyDeskPass: !!spec?.anyDeskPass, hasUbuntuPass: !!spec?.ubuntuPass,
               hasOmId: !!spec?.omId, hasOmPass: !!spec?.omPass,
@@ -657,6 +657,9 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
               simPackagePrice: asset.mobileDetails?.simPackagePrice ? Number(asset.mobileDetails.simPackagePrice) : null,
               simBillingCycle: asset.mobileDetails?.simBillingCycle,
               numberLabel: asset.mobileDetails?.numberLabel ?? null,
+              registerOrg: asset.mobileDetails?.registerOrg ?? null,
+              softwareVersion: asset.mobileDetails?.softwareVersion ?? null,
+              mdmEnrolled: asset.mobileDetails?.mdmEnrolled ?? false,
               ipAddress: asset.networkDetails?.ipAddress, port: asset.networkDetails?.port, deviceNumber: asset.networkDetails?.deviceNumber,
               label: asset.networkDetails?.label ?? null,
               publicIp: asset.networkDetails?.publicIp, dhcpRange: asset.networkDetails?.dhcpRange,
@@ -670,7 +673,9 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
               simNumber: asset.networkDetails?.simNumber ?? null,
               simRenewalDate: asset.networkDetails?.simRenewalDate ? asset.networkDetails.simRenewalDate.toISOString() : null,
               deskPhoneNumber: asset.phoneDetails?.phoneNumber ?? null,
+              printerType: asset.printerDetails?.printerType ?? null,
               tonerCartridges: asset.printerDetails?.tonerCartridges ?? null,
+              locationDesc: asset.tvDetails?.locationDesc ?? null,
               customData: (asset.customData as Record<string, string> | null) ?? {},
             }} />
             <AssetActions
@@ -1080,7 +1085,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
             <p className="text-sm text-muted-foreground">คลิกปีเพื่อบันทึกว่าตรวจแล้ว/ยกเลิก</p>
             <InspectionPanel
               assetId={asset.id}
-              inspections={asset.inspections.map((i) => ({ fiscalYear: i.fiscalYear, result: i.result, inspectionDate: i.inspectionDate ? i.inspectionDate.toISOString() : null, notes: i.notes }))}
+              inspections={asset.inspections.map((i) => ({ fiscalYear: i.fiscalYear, result: i.result, inspectionDate: i.inspectionDate ? i.inspectionDate.toISOString() : null, notes: i.notes, inspectedByName: i.inspector?.fullName ?? null }))}
               currentBEYear={currentFiscalYearBE()}
             />
           </Card>

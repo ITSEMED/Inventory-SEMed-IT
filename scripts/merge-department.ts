@@ -3,7 +3,7 @@
  * ครอบคลุมทุกความสัมพันธ์ที่มีในตอนนี้: employees, assets, phoneDirectoryEntries, assetLoans,
  * assetMovements (from+to), repairTickets (handedOver), repairRequests, procurementRequests,
  * pmBatches, softwareLicenses, stockTransactions, budgetProjects, softwareRegisterDepartments
- * (มี @@unique([entryId, departmentId]) ต้อง dedupe ก่อนย้าย), accessBundles, accessRequests
+ * (มี @@unique([entryId, departmentId]) ต้อง dedupe ก่อนย้าย), accessRequests
  *
  * รัน (dry-run ก่อนเสมอ):
  *   npx tsx scripts/merge-department.ts <fromId> <toId>          # dry-run แสดงว่าจะย้ายอะไรบ้าง
@@ -64,7 +64,6 @@ async function main() {
     { name: "softwareLicenses", model: prisma.softwareLicense },
     { name: "stockTransactions", model: prisma.stockTransaction },
     { name: "budgetProjects", model: prisma.budgetProject },
-    { name: "accessBundles", model: prisma.accessBundle },
     { name: "accessRequests", model: prisma.accessRequest },
   ];
 

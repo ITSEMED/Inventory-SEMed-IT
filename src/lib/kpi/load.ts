@@ -57,6 +57,10 @@ export type KpiPeriodView = KpiPeriodResult & {
   locked: boolean;
   lockedAt: string | null;
   lockedBy: string | null;
+  /** ปลดล็อกแล้วแต่ยังไม่ถูกล็อกซ้ำ — ล้างทิ้งทันทีที่ล็อกซ้ำ (ของถาวรอยู่ที่ /logs) ดู B6 ใน
+   *  vectorized-marinating-thimble.md */
+  unlockedReason: string | null;
+  unlockedBy: string | null;
   note: {
     verifierName: string | null;
     reasonNotMet: string | null;
@@ -393,6 +397,11 @@ export async function loadKpiYear(year: number, opts?: { metricKey?: string; wit
         locked,
         lockedAt: lock?.lockedAt.toISOString() ?? null,
         lockedBy: lock?.lockedByEmail ?? null,
+        // ปลดล็อกแล้วแต่ยังไม่ถูกล็อกซ้ำ — ร่องรอยนี้ถูกล้างทิ้งทันทีที่ล็อกซ้ำ (ของถาวรอยู่ที่ AuditLog
+        // แทน ดูคอมเมนต์ใน unlockKpiPeriod) จึงมีความหมายแค่ชั่วคราวระหว่างช่วงนี้ — ดู B6 ใน
+        // vectorized-marinating-thimble.md (unlockReason ไม่เคยมีหน้าไหนแสดงมาก่อน)
+        unlockedReason: !locked && lock?.unlockedAt ? lock.unlockReason : null,
+        unlockedBy: !locked && lock?.unlockedAt ? lock.unlockedByEmail : null,
         note: note
           ? {
               verifierName: note.verifierName,

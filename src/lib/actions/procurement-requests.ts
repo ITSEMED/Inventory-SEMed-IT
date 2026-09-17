@@ -143,7 +143,7 @@ export async function createProcurementRequest(input: {
  * (โค้ดตาย) ส่วนดรอปดาวน์ที่คนใช้จริงเรียกตัวนี้ ซึ่งเขียนแค่ status → เวลาว่างทั้งตาราง
  * รวมมาไว้ที่เดียวแล้ว ไม่ต้องมีสองทางที่ทำงานคนละครึ่ง
  */
-export async function setProcStatus(id: number, status: "requested" | "verified" | "ordered", note?: string | null): Promise<ActionResult> {
+export async function setProcStatus(id: number, status: "requested" | "verified" | "approved" | "ordered", note?: string | null): Promise<ActionResult> {
   try {
     const op = await requireCap("procurement:write");
     const req = await prisma.procurementRequest.findUnique({
@@ -160,9 +160,10 @@ export async function setProcStatus(id: number, status: "requested" | "verified"
         status,
         ...procurementStamp(status, req, new Date(), op.email),
         ...(status === "verified" && note?.trim() ? { verifyNote: note.trim() } : {}),
+        ...(status === "approved" && note?.trim() ? { approveNote: note.trim() } : {}),
       },
     });
-    const th: Record<string, string> = { requested: "รอดำเนินการ", verified: "กำลังตรวจสอบอุปกรณ์ชำรุด", ordered: "รอสั่งของ/รอของเข้า" };
+    const th: Record<string, string> = { requested: "รอดำเนินการ", verified: "กำลังตรวจสอบอุปกรณ์ชำรุด", approved: "อนุมัติแล้ว", ordered: "รอสั่งของ/รอของเข้า" };
     await auditReq(id, "update", `อัปเดตสถานะ → ${th[status]}`, op.email);
     revalidate();
     return { success: true };
@@ -302,6 +303,7 @@ export type IssueItemInput = {
   employeeId?: number | null;
   departmentId?: number | null;
   siteId?: number | null;
+  approvedById?: number | null;
   approverName?: string | null;
   serialNo?: string | null;
   vendorName?: string | null;
@@ -427,6 +429,7 @@ export async function issueRequestItem(itemId: number, input: IssueItemInput): P
           stockItemId, employeeId: input.employeeId,
           departmentId: input.departmentId ?? req.departmentId ?? null,
           siteId: input.siteId ?? null,
+          approvedById: input.approvedById ?? null,
           approverName: input.approverName ?? null,
           documentNo: req.poNumber,
           note: input.note ?? `เบิกตามคำขอ ${req.requestNo} รายการ #${item.lineNo}`,
@@ -451,6 +454,7 @@ export async function issueRequestItem(itemId: number, input: IssueItemInput): P
           dataCategory: input.dataCategory ?? null,
           employeeId: input.employeeId ?? null,
           departmentId: input.departmentId ?? req.departmentId ?? null,
+          approvedById: input.approvedById ?? null,
           approverName: input.approverName ?? null,
           documentNo: req.poNumber,
           note: input.note ?? `ส่งมอบตามคำขอ ${req.requestNo} รายการ #${item.lineNo}`,

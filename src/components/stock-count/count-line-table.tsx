@@ -52,7 +52,11 @@ export function CountLineTable({ sessionOpen, items }: { sessionOpen: boolean; i
       key: "status", label: "สถานะ",
       render: (r) => {
         if (!r.latestLine) return <Badge variant="secondary">ยังไม่นับ</Badge>;
-        if (r.latestLine.confirmed) return <Badge variant="active">ยืนยันแล้ว</Badge>;
+        if (r.latestLine.confirmed) return (
+          <Badge variant="active" title={r.latestLine.confirmedByEmail ? `ผู้ตรวจ: ${r.latestLine.confirmedByEmail}` : undefined}>
+            ยืนยันแล้ว
+          </Badge>
+        );
         const lineId = r.latestLine.id;
         return (
           <Button

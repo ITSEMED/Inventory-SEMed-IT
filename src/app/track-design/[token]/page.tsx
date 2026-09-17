@@ -8,6 +8,7 @@ import { StepTracker, type StepItem } from "@/components/ui/step-tracker";
 import { RefreshButton } from "@/components/ui/refresh-button";
 import { formatDate } from "@/lib/utils";
 import { DESIGN_STATUS_META } from "@/lib/design/status";
+import { RatingWidget } from "@/components/public/rating-widget";
 
 export const dynamic = "force-dynamic";
 
@@ -30,7 +31,8 @@ export default async function TrackDesignStatusPage({ params }: { params: Promis
         select: {
           requestNo: true, status: true, title: true, workType: true, description: true,
           createdAt: true, requestedDueDate: true, committedDueDate: true, deliveredAt: true,
-          requesterName: true, requesterPhone: true,
+          requesterName: true, requesterPhone: true, trackToken: true,
+          rating: true, ratingComment: true,
           department: { select: { name: true } },
         },
       })
@@ -93,6 +95,14 @@ export default async function TrackDesignStatusPage({ params }: { params: Promis
             )}
             {req.status !== "cancelled" && req.status !== "delivered" && (
               <p className="rounded-xl border border-border bg-muted/20 px-4 py-3 text-sm text-muted-foreground">สถานะปัจจุบัน: {DESIGN_STATUS_META[req.status].label}</p>
+            )}
+
+            {req.status === "delivered" && req.trackToken && (
+              <RatingWidget
+                endpoint={`/api/track-design/${req.trackToken}/rate`}
+                existingRating={req.rating}
+                existingComment={req.ratingComment}
+              />
             )}
           </div>
         ) : (

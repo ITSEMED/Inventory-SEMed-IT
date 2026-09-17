@@ -6,7 +6,7 @@ import type { SeatConsumer } from "./seat-source";
  * ใครกำลังใช้ seat ของลิขสิทธิ์นี้อยู่
  *
  * `seatSource` บอกว่าให้นับจากไหน (ตั้งค่าที่ฟอร์มซอฟต์แวร์):
- *   null            → นับจาก LicenseInstallation ที่บันทึกมือ
+ *   null            → นับเฉพาะ LicenseManualSeat ที่บันทึกมือ (ไม่มีแหล่งอัตโนมัติ)
  *   "edr"           → เครื่องที่ติดตั้ง EDR (ไม่นับเครื่องชำรุด/สูญหาย)
  *   "m365_basic"    → พนักงานที่ใช้ M365 Basic
  *   "m365_standard" → พนักงานที่ใช้ M365 Standard
@@ -18,6 +18,8 @@ import type { SeatConsumer } from "./seat-source";
  *
  * แยกออกมาเป็นโมดูลกลางเพราะเดิม /software กับ /software/compliance คิดคนละสูตร
  * (หน้าหลักใช้ seatSource ส่วน compliance ใช้ installations.length อย่างเดียว) แล้วรายงานไม่ตรงกัน
+ * (2569-09-17: ถอด LicenseInstallation model ทิ้งแล้ว — ไม่เคยมีที่เขียนเลยตั้งแต่ต้น ดู
+ * vectorized-marinating-thimble.md กลุ่ม C)
  */
 export type SeatConsumerIndex = (licenseId: number, seatSource: string | null) => SeatConsumer[];
 

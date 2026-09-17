@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, useTransition, type ReactNode } from "reac
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { toast } from "sonner";
-import { Check, X, AlertTriangle, KeyRound, Link2, Copy, Check as CheckIcon, Printer, UserPlus, UserMinus, Pencil, Building2, IdCard, MessageSquareText, Eye, Loader2, Trash2, UserCog, ShieldOff, RefreshCw } from "lucide-react";
+import { Check, X, AlertTriangle, KeyRound, Link2, Copy, Check as CheckIcon, Printer, UserPlus, UserMinus, Pencil, Building2, IdCard, MessageSquareText, Eye, Loader2, Trash2, UserCog, ShieldOff, RefreshCw, ShieldCheck } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Avatar } from "@/components/ui/avatar";
@@ -88,9 +88,11 @@ const KIND_ACCENT: Record<AccessRequestKind, { bar: string; badge: string; avata
 /** ป้าย KPI M1 — คำนวณไว้แล้วฝั่ง server (page.tsx) ส่งลงมาเป็นข้อมูลสำเร็จรูป */
 export type M1Badge = { approvedAt: string | null; completedAt: string | null; dueAt: string | null; ontime: boolean | null } | null;
 
-export function AccessRequestDetailView({ req, stepViews, canIssueLink, canProvision, canRevealSecret, approvalLinks, systemOptions, m1 }: {
+export function AccessRequestDetailView({ req, stepViews, canIssueLink, canProvision, canRevealSecret, approvalLinks, systemOptions, m1, requesterSignatureUrl }: {
   req: Req; stepViews: StepView[]; canIssueLink: boolean; canProvision: boolean; canRevealSecret: boolean;
   approvalLinks: ApprovalTokenSummary[]; systemOptions: SystemOptionWithVariants[]; m1?: M1Badge;
+  /** อัปโหลดจริงตอนส่งฟอร์มสาธารณะ แต่ไม่เคยมีหน้าไหนแสดงมาก่อน (ดู B2 ใน vectorized-marinating-thimble.md) */
+  requesterSignatureUrl?: string | null;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -576,9 +578,36 @@ export function AccessRequestDetailView({ req, stepViews, canIssueLink, canProvi
           </div>
         )}
 
+        {requesterSignatureUrl && (
+          <div>
+            <p className="mb-1 text-xs font-medium text-muted-foreground">ลายเซ็นผู้ขอ (ตอนส่งฟอร์ม)</p>
+            <img src={requesterSignatureUrl} alt="ลายเซ็นผู้ขอ" className="signature-surface h-16 rounded-lg border border-border p-1" />
+          </div>
+        )}
+
         <p className="text-xs text-muted-foreground">ยื่นเมื่อ {fmt(req.submittedAt)}</p>
 
         <StepTracker steps={trackerSteps} />
+
+        {/* หลักฐาน e-approval (ISO) — decidedVia/decidedIp/decidedUserAgent ถูกเขียนทุกครั้งที่มีการ
+            อนุมัติมาตั้งแต่แรก (ดู access-request-flow.ts) แต่ไม่เคยมีหน้าไหนอ่านเลย ปิดไว้ใน <details>
+            เพราะเป็นข้อมูลสำหรับผู้ตรวจ ISO เท่านั้น ไม่ใช่สิ่งที่ผู้อนุมัติทั่วไปต้องเห็นทุกครั้ง */}
+        {req.steps.some((s) => s.decidedAt) && (
+          <details className="rounded-xl border border-border p-3">
+            <summary className="flex cursor-pointer items-center gap-1.5 text-xs font-semibold text-muted-foreground">
+              <ShieldCheck className="h-3.5 w-3.5" /> หลักฐานการอนุมัติ (สำหรับผู้ตรวจ ISO)
+            </summary>
+            <ul className="mt-2 space-y-1.5 text-xs text-muted-foreground">
+              {req.steps.filter((s) => s.decidedAt).map((s) => (
+                <li key={s.id}>
+                  ขั้นที่ {s.stepNo} — {s.decidedByName ?? "—"} · {fmt(s.decidedAt)} ·{" "}
+                  {s.decidedVia === "link" ? "ผ่านลิงก์เฉพาะกิจ" : s.decidedVia === "app" ? "ผ่านการเข้าสู่ระบบ" : "ไม่ระบุช่องทาง"}
+                  {s.decidedIp && <> · IP: <span className="font-mono">{s.decidedIp}</span></>}
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
 
         {stepViews.map((sv) => sv.unresolvedDepartmentHead && sv.step.decision === "pending" && (
           <div key={sv.step.id} className="flex items-start gap-2.5 rounded-xl border border-warm/25 bg-warm/[0.08] px-4 py-3 text-sm text-warm">

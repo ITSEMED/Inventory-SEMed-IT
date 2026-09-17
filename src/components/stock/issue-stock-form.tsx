@@ -8,7 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { EmployeeCombobox, type Emp } from "@/components/assets/employee-combobox";
 import { IssueAssetExtras, emptyIssueExtras, type IssueExtrasValue } from "@/components/procurement/issue-asset-extras";
-import { IT_APPROVERS } from "@/lib/procurement";
+import { searchItTechnicians } from "@/lib/actions/lookups";
 
 type Dept = { id: number; name: string };
 type SiteOpt = { id: number; code: string; name: string };
@@ -21,7 +21,9 @@ export type IssueFormValue = {
   deptId: string;
   siteId: string;
   documentNo: string;
-  approverName: string;
+  /** ผู้อนุมัติ — เดิมเป็นข้อความอิสระเลือกจากรายชื่อ hardcode (IT_APPROVERS) ผูกกลับไปหาคนจริงไม่ได้
+   *  (ดู A7 ใน vectorized-marinating-thimble.md) ตอนนี้เลือกจากทะเบียนพนักงาน IT จริงผ่าน searchItTechnicians */
+  approverEmp: Emp | null;
   note: string;
   recipientOrg: string;
   dataCategory: string;
@@ -31,7 +33,7 @@ export type IssueFormValue = {
 
 export const EMPTY_ISSUE_FORM: IssueFormValue = {
   mode: "internal", qty: "", emp: null, deptId: "", siteId: "", documentNo: "",
-  approverName: "", note: "", recipientOrg: "", dataCategory: "", receiveQty: "",
+  approverEmp: null, note: "", recipientOrg: "", dataCategory: "", receiveQty: "",
   extras: emptyIssueExtras(),
 };
 
@@ -143,10 +145,7 @@ export function IssueStockForm({ value, onChange, departments, sites = [], vendo
             </Field>
           </div>
           <Field label="ผู้อนุมัติ">
-            <Select value={value.approverName} onChange={(e) => set("approverName", e.target.value)}>
-              <option value="">— เลือกผู้อนุมัติ —</option>
-              {IT_APPROVERS.map((a) => <option key={a} value={a}>{a}</option>)}
-            </Select>
+            <EmployeeCombobox value={value.approverEmp} onChange={(e) => set("approverEmp", e)} search={searchItTechnicians} allowCustom={false} placeholder="เลือกเจ้าหน้าที่ IT..." />
           </Field>
           <Field label="หมายเหตุ">
             <Textarea value={value.note} onChange={(e) => set("note", e.target.value)} />
@@ -188,10 +187,7 @@ export function IssueStockForm({ value, onChange, departments, sites = [], vendo
               <Input value={value.documentNo} onChange={(e) => set("documentNo", e.target.value)} />
             </Field>
             <Field label="ผู้อนุมัติ">
-              <Select value={value.approverName} onChange={(e) => set("approverName", e.target.value)}>
-                <option value="">— เลือกผู้อนุมัติ —</option>
-                {IT_APPROVERS.map((a) => <option key={a} value={a}>{a}</option>)}
-              </Select>
+              <EmployeeCombobox value={value.approverEmp} onChange={(e) => set("approverEmp", e)} search={searchItTechnicians} allowCustom={false} placeholder="เลือกเจ้าหน้าที่ IT..." />
             </Field>
           </div>
           <IssueAssetExtras value={value.extras} onChange={(e) => set("extras", e)} vendorNames={vendorNames} employeeId={value.emp?.id ?? null} oldAssetError={errors.oldAsset} />

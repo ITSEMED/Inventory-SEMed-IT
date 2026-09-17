@@ -360,6 +360,7 @@ export function AssetForm({
             {secretField("MS Product Key", "msProductKey", secretFlags?.hasMsProductKey)}
             {field("AnyDesk ID", "anyDeskId")}
             {secretField("AnyDesk Password", "anyDeskPass", secretFlags?.hasAnyDeskPass)}
+            {field("Ubuntu ID", "ubuntuId")}
             {secretField("Ubuntu Password", "ubuntuPass", secretFlags?.hasUbuntuPass)}
             {secretField("OM ID", "omId", secretFlags?.hasOmId)}
             {secretField("OM Password", "omPass", secretFlags?.hasOmPass)}
@@ -382,6 +383,12 @@ export function AssetForm({
               <option value="yearly">รายปี</option>
             </Select>
           </Field>
+          {field("หน่วยงานที่จดทะเบียนซิม", "registerOrg")}
+          {field("เวอร์ชันซอฟต์แวร์/OS", "softwareVersion")}
+          <div className="flex items-center gap-2">
+            <input id="mdm" type="checkbox" checked={!!value.mdmEnrolled} onChange={(e) => set("mdmEnrolled", e.target.checked)} />
+            <Label htmlFor="mdm">ลงทะเบียน MDM แล้ว</Label>
+          </div>
         </div>
       )}
 
@@ -428,7 +435,17 @@ export function AssetForm({
       {categoryCode === "14" && (
         <div className="mt-1 grid grid-cols-1 gap-3 sm:grid-cols-2 border-t border-border pt-3">
           <p className="col-span-full text-xs font-semibold text-muted-foreground">เครื่องพิมพ์</p>
+          {field("ชนิด/รุ่นเครื่องพิมพ์", "printerType")}
           {field("รุ่นตลับหมึกที่ใช้อยู่", "tonerCartridges")}
+        </div>
+      )}
+
+      {categoryCode === "08" && (
+        <div className="mt-1 grid grid-cols-1 gap-3 sm:grid-cols-2 border-t border-border pt-3">
+          <p className="col-span-full text-xs font-semibold text-muted-foreground">ทีวี</p>
+          {/* คนละช่องจาก "สถานที่" ด้านบน — ทีวีตามหาตัวได้จากช่องนี้เท่านั้น (AssetTvDetail.locationDesc)
+              ดู business rule ใน CLAUDE.md + src/lib/untraceable-asset.ts */}
+          {field("สถานที่ติดตั้ง (ใช้ตามหาทีวีเครื่องนี้)", "locationDesc")}
         </div>
       )}
 

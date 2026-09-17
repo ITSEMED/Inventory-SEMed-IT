@@ -56,8 +56,8 @@ export type CountSessionItemRow = {
   name: string;
   unit: string;
   systemOnHand: number;
-  latestLine: { id: number; countedQty: number; systemOnHand: number; countedAt: Date; countedByEmail: string | null; confirmed: boolean } | null;
-  history: { id: number; countedQty: number; systemOnHand: number; countedAt: Date; countedByEmail: string | null; confirmed: boolean }[];
+  latestLine: { id: number; countedQty: number; systemOnHand: number; countedAt: Date; countedByEmail: string | null; confirmed: boolean; confirmedByEmail: string | null } | null;
+  history: { id: number; countedQty: number; systemOnHand: number; countedAt: Date; countedByEmail: string | null; confirmed: boolean; confirmedByEmail: string | null }[];
 };
 
 export async function getCountSessionDetail(sessionId: number): Promise<{
@@ -91,7 +91,7 @@ export async function getCountSessionDetail(sessionId: number): Promise<{
     const latest = latestByItem.get(it.id);
     const history = (historyByItem.get(it.id) ?? []).map((l) => ({
       id: l.id, countedQty: l.countedQty, systemOnHand: l.systemOnHand,
-      countedAt: l.countedAt, countedByEmail: l.countedByEmail, confirmed: l.confirmed,
+      countedAt: l.countedAt, countedByEmail: l.countedByEmail, confirmed: l.confirmed, confirmedByEmail: l.confirmedByEmail,
     }));
     return {
       stockItemId: it.id,
@@ -99,7 +99,7 @@ export async function getCountSessionDetail(sessionId: number): Promise<{
       unit: it.unit,
       systemOnHand: it.onHand,
       latestLine: latest
-        ? { id: latest.id, countedQty: latest.countedQty, systemOnHand: latest.systemOnHand, countedAt: latest.countedAt, countedByEmail: latest.countedByEmail, confirmed: latest.confirmed }
+        ? { id: latest.id, countedQty: latest.countedQty, systemOnHand: latest.systemOnHand, countedAt: latest.countedAt, countedByEmail: latest.countedByEmail, confirmed: latest.confirmed, confirmedByEmail: latest.confirmedByEmail }
         : null,
       history,
     };

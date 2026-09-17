@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import {
   createAsset, createAssetsBulk, nextAssetId, getAddAssetFormData,
-  updateComputerSpec, updateMobileDetail, updateNetworkDetail, updatePhoneDetail, updatePrinterDetail,
+  updateComputerSpec, updateMobileDetail, updateNetworkDetail, updatePhoneDetail, updatePrinterDetail, updateTvDetail,
 } from "@/lib/actions/assets";
 import { Input } from "@/components/ui/input";
 import { Field } from "@/components/ui/field";
@@ -55,6 +55,7 @@ function buildComputerSpecData(f: AssetFormState) {
     osLicenseType: (f.osLicenseType || null) as "OEM" | "FPP" | "HOME" | "HOME_OEM" | "PRO" | "VOLUME" | "LINUX" | "NONE" | null,
     edrInstalled: f.edrInstalled,
     anyDeskId: f.anyDeskId || null,
+    ubuntuId: f.ubuntuId || null,
     ...(f.osProductKey ? { osProductKey: f.osProductKey } : {}),
     ...(f.msProductKey ? { msProductKey: f.msProductKey } : {}),
     ...(f.anyDeskPass ? { anyDeskPass: f.anyDeskPass } : {}),
@@ -70,6 +71,7 @@ function buildMobileDetailData(f: AssetFormState) {
     phoneNumber: f.phoneNumber || null, imei: f.imei || null, simPackage: f.simPackage || null,
     simPackagePrice: num(f.simPackagePrice), simBillingCycle: f.simBillingCycle || null,
     numberLabel: f.numberLabel || null,
+    registerOrg: f.registerOrg || null, softwareVersion: f.softwareVersion || null, mdmEnrolled: f.mdmEnrolled,
   };
 }
 
@@ -249,7 +251,10 @@ export function AddAssetDialog({ categoryCode, departments }: { categoryCode: st
         results.push(await updatePhoneDetail({ assetId: id, phoneNumber: f.deskPhone || null }));
       }
       if (categoryCode === "14") {
-        results.push(await updatePrinterDetail({ assetId: id, tonerCartridges: f.tonerCartridges || null }));
+        results.push(await updatePrinterDetail({ assetId: id, printerType: f.printerType || null, tonerCartridges: f.tonerCartridges || null }));
+      }
+      if (categoryCode === "08") {
+        results.push(await updateTvDetail({ assetId: id, locationDesc: f.locationDesc || null }));
       }
       const failed = results.find((r) => r && !r.ok);
       const createdId = res.assetId ?? f.assetId.trim();
@@ -355,7 +360,8 @@ export function AddAssetDialog({ categoryCode, departments }: { categoryCode: st
         if (isMobile) results.push(await updateMobileDetail({ assetId: row.id, data: buildMobileDetailData(f) }));
         if (hasNetSection) results.push(await updateNetworkDetail({ assetId: row.id, data: buildNetworkDetailData(f, isRouter) }));
         if (categoryCode === "06") results.push(await updatePhoneDetail({ assetId: row.id, phoneNumber: f.deskPhone || null }));
-        if (categoryCode === "14") results.push(await updatePrinterDetail({ assetId: row.id, tonerCartridges: f.tonerCartridges || null }));
+        if (categoryCode === "14") results.push(await updatePrinterDetail({ assetId: row.id, printerType: f.printerType || null, tonerCartridges: f.tonerCartridges || null }));
+        if (categoryCode === "08") results.push(await updateTvDetail({ assetId: row.id, locationDesc: f.locationDesc || null }));
         const failed = results.find((r) => r && !r.ok);
         return failed ? { assetId: row.assetId, ok: false as const, error: failed.error } : null;
       }));

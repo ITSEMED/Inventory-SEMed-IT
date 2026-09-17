@@ -108,7 +108,8 @@ export function StockRowActions({
         dataCategory: issueForm.dataCategory || null,
         employeeId: issueForm.emp?.id ?? null,
         departmentId: issueForm.deptId ? Number(issueForm.deptId) : null,
-        approverName: issueForm.approverName || null,
+        approvedById: issueForm.approverEmp?.id ?? null,
+        approverName: issueForm.approverEmp?.fullName ?? null,
         documentNo: issueForm.documentNo || null, note: issueForm.note || null,
       }), "บันทึกการส่งมอบให้ลูกค้าเรียบร้อย");
     } else {
@@ -117,7 +118,8 @@ export function StockRowActions({
         stockItemId, employeeId: issueForm.emp!.id!,
         departmentId: issueForm.deptId ? Number(issueForm.deptId) : null,
         siteId: issueForm.siteId ? Number(issueForm.siteId) : null,
-        approverName: issueForm.approverName || null,
+        approvedById: issueForm.approverEmp?.id ?? null,
+        approverName: issueForm.approverEmp?.fullName ?? null,
         documentNo: issueForm.documentNo || null, note: issueForm.note || null,
         vendorName: p.vendorName, warrantyEnd: p.warrantyEnd, pieces: p.pieces,
         returnedOldAssetId: p.returnedOldAssetId,

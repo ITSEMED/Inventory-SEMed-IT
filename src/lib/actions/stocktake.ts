@@ -291,8 +291,8 @@ export async function getSessionProgress(sessionId: number): Promise<{
 }
 
 export type StocktakeNotFoundRow = { assetId: number; assetIdStr: string; deviceName: string | null; siteLabel: string | null };
-export type StocktakeMismatchRow = { scanId: number; assetIdStr: string; previousLocation: string | null; scannedLocation: string; confirmed: boolean };
-export type StocktakeUnregisteredRow = { scanId: number; rawCode: string; scannedLocation: string; scannedAt: Date };
+export type StocktakeMismatchRow = { scanId: number; assetIdStr: string; previousLocation: string | null; scannedLocation: string; confirmed: boolean; scannedByEmail: string | null };
+export type StocktakeUnregisteredRow = { scanId: number; rawCode: string; scannedLocation: string; scannedAt: Date; scannedByEmail: string | null };
 
 export async function getDiscrepancies(sessionId: number): Promise<{
   notFound: StocktakeNotFoundRow[];
@@ -329,10 +329,10 @@ export async function getDiscrepancies(sessionId: number): Promise<{
   return {
     notFound: notFoundAssets.map((a) => ({ assetId: a.id, assetIdStr: a.assetId, deviceName: a.deviceName, siteLabel: a.site?.name ?? null })),
     mismatch: [...latestMismatchByAsset.values()]
-      .map((s) => ({ scanId: s.id, assetIdStr: s.asset!.assetId, previousLocation: s.previousLocation, scannedLocation: s.scannedLocation, confirmed: s.locationConfirmed })),
+      .map((s) => ({ scanId: s.id, assetIdStr: s.asset!.assetId, previousLocation: s.previousLocation, scannedLocation: s.scannedLocation, confirmed: s.locationConfirmed, scannedByEmail: s.scannedByEmail })),
     unregistered: scans
       .filter((s) => s.result === "unregistered")
-      .map((s) => ({ scanId: s.id, rawCode: s.rawCode, scannedLocation: s.scannedLocation, scannedAt: s.createdAt })),
+      .map((s) => ({ scanId: s.id, rawCode: s.rawCode, scannedLocation: s.scannedLocation, scannedAt: s.createdAt, scannedByEmail: s.scannedByEmail })),
   };
 }
 

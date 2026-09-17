@@ -421,7 +421,6 @@ export async function mergeDepartments(input: { fromId: number; toId: number }):
         tx.procurementRequest.updateMany({ where: { departmentId: input.fromId }, data: { departmentId: input.toId } }),
         tx.pmBatch.updateMany({ where: { departmentId: input.fromId }, data: { departmentId: input.toId } }),
         tx.budgetProject.updateMany({ where: { departmentId: input.fromId }, data: { departmentId: input.toId } }),
-        tx.accessBundle.updateMany({ where: { departmentId: input.fromId }, data: { departmentId: input.toId } }),
         tx.accessRequest.updateMany({ where: { departmentId: input.fromId }, data: { departmentId: input.toId } }),
       ]);
       // มี @@unique([entryId, departmentId]) — ย้ายตรงๆ อาจชนซ้ำ ต้องเช็คทีละแถวก่อน

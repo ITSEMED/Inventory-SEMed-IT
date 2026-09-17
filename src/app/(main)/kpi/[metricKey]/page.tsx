@@ -88,6 +88,8 @@ export default async function KpiMetricPage({
     effective: p.effective,
     locked: p.locked,
     lockedAt: p.lockedAt,
+    unlockedReason: p.unlockedReason,
+    unlockedBy: p.unlockedBy,
     note: p.note
       ? {
           verifierName: p.note.verifierName,

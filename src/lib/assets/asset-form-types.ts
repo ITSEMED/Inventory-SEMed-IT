@@ -31,17 +31,23 @@ export type AssetFormState = {
   // mobile (07/09)
   phoneNumber: string; imei: string; simPackage: string; simPackagePrice: string; simBillingCycle: string;
   numberLabel: string;
-  // เครื่องพิมพ์ (14) — รุ่นตลับหมึกที่ใช้อยู่ (คนละอันกับประวัติเปลี่ยนหมึก)
-  tonerCartridges: string;
+  // เครื่องพิมพ์ (14) — printerType = รุ่น/ชนิดเครื่อง, tonerCartridges = รุ่นตลับหมึกที่ใช้อยู่
+  // (คนละอันกับประวัติเปลี่ยนหมึก)
+  printerType: string; tonerCartridges: string;
+  // ทีวี (08) — AssetTvDetail.locationDesc คือ "สถานที่" จริงของทีวี ไม่ใช่ Asset.location
+  // (ดู business rule ใน CLAUDE.md + src/lib/untraceable-asset.ts ที่ตัดสิน "ตามหาตัวได้" จากช่องนี้)
+  locationDesc: string;
   // computer spec — cpu/ram/vga/storage/motherboard/psu/caseChassis/cooler/otherSpec sync จาก BOM
   // อัตโนมัติทันทีที่มี AssetComponent active ของประเภทนั้น (ดู docs/adr/0007-bom-owns-spec-once-tracked.md)
   // — field()/readOnlyField ใน asset-form.tsx เช็ค existingComponentTypes ตัดสินว่าช่องไหนแก้เองได้
   cpu: string; ram: string; vga: string; storage: string; motherboard: string; psu: string;
   caseChassis: string; cooler: string; otherSpec: string;
   deviceType: string; monitorInfo: string; osLicenseType: string;
-  anyDeskId: string; edrInstalled: boolean;
+  anyDeskId: string; ubuntuId: string; edrInstalled: boolean;
   // computer secrets (write-only)
   osProductKey: string; msProductKey: string; anyDeskPass: string; ubuntuPass: string; omId: string; omPass: string;
+  // mobile/tablet (07/09) เพิ่มเติม — นำเข้าจาก Excel ตอนแรกแต่แก้ผ่านเว็บไม่ได้มาก่อน
+  registerOrg: string; softwareVersion: string; mdmEnrolled: boolean;
   // ISP (router)
   publicIp: string; dhcpRange: string; ispProvider: string; ispPackage: string; ispMonthlyPrice: string;
   ispContractMonths: string; ispContractEnd: string; ispSpeedDown: string; ispSpeedUp: string;
@@ -66,11 +72,13 @@ export const BLANK_ASSET_FORM: AssetFormState = {
   deskPhone: "",
   phoneNumber: "", imei: "", simPackage: "", simPackagePrice: "", simBillingCycle: "",
   numberLabel: "",
-  tonerCartridges: "",
+  printerType: "", tonerCartridges: "",
+  locationDesc: "",
   cpu: "", ram: "", vga: "", storage: "", motherboard: "", psu: "", caseChassis: "", cooler: "", otherSpec: "",
   deviceType: "", monitorInfo: "", osLicenseType: "",
-  anyDeskId: "", edrInstalled: false,
+  anyDeskId: "", ubuntuId: "", edrInstalled: false,
   osProductKey: "", msProductKey: "", anyDeskPass: "", ubuntuPass: "", omId: "", omPass: "",
+  registerOrg: "", softwareVersion: "", mdmEnrolled: false,
   publicIp: "", dhcpRange: "", ispProvider: "", ispPackage: "", ispMonthlyPrice: "",
   ispContractMonths: "", ispContractEnd: "", ispSpeedDown: "", ispSpeedUp: "",
   simNumber: "", simRenewalDate: "",

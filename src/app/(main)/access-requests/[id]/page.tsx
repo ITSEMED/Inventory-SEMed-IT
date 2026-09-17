@@ -10,6 +10,7 @@ import { BackLink } from "@/components/ui/back-link";
 import { listApprovalLinks } from "@/lib/actions/access-approval-links";
 import { loadBusinessHours } from "@/lib/business-hours-server";
 import { addBusinessDays } from "@/lib/business-hours";
+import { getSignedUrl } from "@/lib/media";
 
 export const dynamic = "force-dynamic";
 
@@ -45,7 +46,7 @@ export default async function AccessRequestDetailPage({ params }: { params: Prom
   // ยิงคู่ขนานทั้งหมด — deptHeadMap โหลดหัวหน้าแผนกทุกแผนกล่วงหน้าครั้งเดียว แทนให้ toDecideStep query
   // ตาราง department ซ้ำต่อขั้น (เดียวกับที่ queue/page.tsx ทำไว้แล้ว หน้านี้เดิมไม่ได้ทำตาม)
   const selectedSystemIds = req.systems.map((s) => s.systemOptionId);
-  const [actor, [canIssueLink, canProvision, canRevealSecret], departments, systemOptions] = await Promise.all([
+  const [actor, [canIssueLink, canProvision, canRevealSecret], departments, systemOptions, requesterSignatureUrl] = await Promise.all([
     buildAppActor(op.email, op.role),
     Promise.all([
       hasCap("access:write"),
@@ -60,6 +61,9 @@ export default async function AccessRequestDetailPage({ params }: { params: Prom
       include: { variants: { where: { isActive: true }, orderBy: { sortOrder: "asc" } } },
       orderBy: { sortOrder: "asc" },
     }),
+    // ลายเซ็นผู้ขอ — อัปโหลดจริงตอนส่งฟอร์มสาธารณะแต่ไม่เคยมีหน้าไหนอ่านเลย (ดู B2 ใน
+    // vectorized-marinating-thimble.md)
+    getSignedUrl(req.requesterSignaturePath),
   ]);
   const deptHeadMap = new Map(departments.map((d) => [d.id, d.headEmployeeId]));
 
@@ -136,7 +140,7 @@ export default async function AccessRequestDetailPage({ params }: { params: Prom
       </div>
       <AccessRequestDetailView
         req={req} stepViews={stepViews} canIssueLink={canIssueLink} canProvision={canProvision} canRevealSecret={canRevealSecret}
-        approvalLinks={approvalLinks} systemOptions={systemOptions} m1={m1}
+        approvalLinks={approvalLinks} systemOptions={systemOptions} m1={m1} requesterSignatureUrl={requesterSignatureUrl}
       />
     </PageShell>
   );

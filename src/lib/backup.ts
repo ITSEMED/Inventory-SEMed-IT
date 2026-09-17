@@ -32,11 +32,11 @@ export const EXPECTED_BACKUP_TABLE_KEYS = [
   "upsBatteryReplacements", "upsBatteries", "printerTonerReplacements", "assetDisposals", "assetProblemNotes",
   "maintenanceVisits", "maintenanceVisitRounds", "maintenanceSigners", "maintenanceAttachments", "maintenanceParts", "assetAttachments",
   "assetInspections", "pmBatches", "pmSchedules", "pmChecklistItems", "pmChecklistItemEvents", "stockItems", "stockTransactions",
-  "alertNotifications", "softwareLicenses", "licenseKeys", "licenseInstallations", "repairRequests",
+  "alertNotifications", "softwareLicenses", "licenseKeys", "repairRequests",
   "procurementRequests", "procurementRequestItems", "floorPlans", "floorRooms", "devicePlacements",
   "budgetLines", "expenses", "auditLogs",
   "accessSystemOptions", "accessSystemOptionVariants", "accessApprovalTemplates", "accessApprovalTemplateSteps",
-  "accessProvisionTaskTemplates", "accessBundles", "accessBundleItems", "accessRequests",
+  "accessProvisionTaskTemplates", "accessRequests",
   "accessRequestSystems", "accessRequestAccounts", "accessRequestSteps", "accessApprovalTokens",
   "accessProvisionTasks", "lineLinkCodes", "accessFormTemplates", "accessFormFieldPlacements",
   "requestStreams", "kpiMetrics", "kpiMetricInputs", "kpiEntries", "kpiPeriodNotes", "kpiPeriodLocks",
@@ -119,7 +119,6 @@ async function collectAllTables() {
   const alertNotifications = await backupPrisma.alertNotification.findMany();
   const softwareLicenses = await backupPrisma.softwareLicense.findMany();
   const licenseKeys = await backupPrisma.licenseKey.findMany();
-  const licenseInstallations = await backupPrisma.licenseInstallation.findMany();
   const repairRequests = await backupPrisma.repairRequest.findMany();
   const procurementRequests = await backupPrisma.procurementRequest.findMany();
   const procurementRequestItems = await backupPrisma.procurementRequestItem.findMany();
@@ -134,8 +133,6 @@ async function collectAllTables() {
   const accessApprovalTemplates = await backupPrisma.accessApprovalTemplate.findMany();
   const accessApprovalTemplateSteps = await backupPrisma.accessApprovalTemplateStep.findMany();
   const accessProvisionTaskTemplates = await backupPrisma.accessProvisionTaskTemplate.findMany();
-  const accessBundles = await backupPrisma.accessBundle.findMany();
-  const accessBundleItems = await backupPrisma.accessBundleItem.findMany();
   const accessRequests = await backupPrisma.accessRequest.findMany();
   const accessRequestSystems = await backupPrisma.accessRequestSystem.findMany();
   const accessRequestAccounts = await backupPrisma.accessRequestAccount.findMany();
@@ -177,11 +174,11 @@ async function collectAllTables() {
     repairTickets, repairComments, repairAttachments, upsBatteryReplacements, upsBatteries, printerTonerReplacements,
     assetDisposals, assetProblemNotes, maintenanceVisits, maintenanceVisitRounds, maintenanceSigners, maintenanceAttachments, maintenanceParts,
     assetAttachments, assetInspections, pmBatches, pmSchedules, pmChecklistItems, pmChecklistItemEvents,
-    stockItems, stockTransactions, alertNotifications, softwareLicenses, licenseKeys, licenseInstallations,
+    stockItems, stockTransactions, alertNotifications, softwareLicenses, licenseKeys,
     repairRequests, procurementRequests, procurementRequestItems, floorPlans, floorRooms, devicePlacements,
     budgetLines, expenses, auditLogs,
     accessSystemOptions, accessSystemOptionVariants, accessApprovalTemplates, accessApprovalTemplateSteps, accessProvisionTaskTemplates,
-    accessBundles, accessBundleItems, accessRequests, accessRequestSystems, accessRequestAccounts,
+    accessRequests, accessRequestSystems, accessRequestAccounts,
     accessRequestSteps, accessApprovalTokens, accessProvisionTasks, lineLinkCodes,
     accessFormTemplates, accessFormFieldPlacements,
     requestStreams, kpiMetrics, kpiMetricInputs, kpiEntries, kpiPeriodNotes, kpiPeriodLocks,

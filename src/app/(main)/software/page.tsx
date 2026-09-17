@@ -14,7 +14,6 @@ export default async function SoftwarePage() {
       where: { deletedAt: null },
       include: {
         department: true,
-        installations: { include: { asset: true } },
         keys: { include: { asset: { select: { assetId: true, deviceName: true } } }, orderBy: { id: "asc" } },
       },
       orderBy: { softwareName: "asc" },
@@ -41,8 +40,9 @@ export default async function SoftwarePage() {
   const rows: SamLicenseRow[] = licenses.map((lic) => {
     const seatConsumers = consumersFor(lic.id, lic.seatSource);
     // consumersFor รวม LicenseManualSeat (mailbox ส่วนกลาง ฯลฯ) มาให้แล้วทุก seatSource รวมทั้ง null
-    // — ลิขสิทธิ์ที่ยังไม่ตั้งแหล่งนับจึงเป็น "เครื่องที่บันทึกติดตั้ง + ที่นั่งที่บันทึกมือ"
-    const usedSeats = (lic.seatSource ? 0 : lic.installations.length) + seatConsumers.length;
+    // (เดิมบวก LicenseInstallation.length ด้วย แต่ตารางนั้นถูกถอดทิ้งแล้ว — ไม่เคยมีที่เขียนเลยตั้งแต่
+    // ต้น ใช้ LicenseManualSeat แทนมานานแล้ว ดู B(กลุ่มC) ใน vectorized-marinating-thimble.md)
+    const usedSeats = seatConsumers.length;
 
     let daysToExpiry: number | null = null;
     if (lic.expiryDate) {

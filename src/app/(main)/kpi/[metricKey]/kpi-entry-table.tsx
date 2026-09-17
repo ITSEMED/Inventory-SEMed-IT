@@ -40,6 +40,10 @@ export type PeriodRow = {
   effective: boolean;
   locked: boolean;
   lockedAt: string | null;
+  /** ปลดล็อกแล้วแต่ยังไม่ถูกล็อกซ้ำ — ล้างทิ้งทันทีที่ล็อกซ้ำ (ของถาวรอยู่ที่ /logs) ดู B6 ใน
+   *  vectorized-marinating-thimble.md */
+  unlockedReason: string | null;
+  unlockedBy: string | null;
   note: {
     verifierName: string | null;
     reasonNotMet: string | null;
@@ -269,6 +273,15 @@ export function KpiEntryTable({
                       <span className="ml-1.5 inline-flex items-center gap-0.5 text-2xs font-normal text-violet">
                         <Lock className="h-3 w-3" aria-hidden />
                         ส่งแล้ว
+                      </span>
+                    )}
+                    {!row.locked && row.unlockedReason && (
+                      <span
+                        className="ml-1.5 inline-flex items-center gap-0.5 text-2xs font-normal text-warm"
+                        title={`ปลดล็อกโดย ${row.unlockedBy ?? "ไม่ทราบ"} · เหตุผล: ${row.unlockedReason}`}
+                      >
+                        <LockOpen className="h-3 w-3" aria-hidden />
+                        ปลดล็อกแล้ว
                       </span>
                     )}
                   </th>

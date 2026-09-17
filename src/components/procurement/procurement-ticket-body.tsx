@@ -62,6 +62,9 @@ export function ProcurementTicketBody({
   const [issuing, setIssuing] = useState<IssueItem | null>(null);
   const [editing, setEditing] = useState<EditableItem | null>(null);
   const [markingOrdered, setMarkingOrdered] = useState(false);
+  // หมายเหตุแนบไปกับการเปลี่ยนสถานะ — เขียนลง verifyNote/approveNote ตามสถานะที่กำลังจะเปลี่ยนไป
+  // (setProcStatus เขียนเฉพาะฟิลด์ note ที่ตรงกับสถานะปลายทางเท่านั้น อีกฟิลด์ไม่ถูกแตะ)
+  const [statusNote, setStatusNote] = useState("");
 
   const closed = PROC_CLOSED.includes(row.status);
   const stockById = useMemo(() => new Map(stockPick.map((s) => [s.id, s])), [stockPick]);
@@ -139,17 +142,29 @@ export function ProcurementTicketBody({
 
         {!closed && (
           <Field label="อัปเดตสถานะ (ระหว่างดำเนินการ)">
-            <Select value={["requested", "verified", "ordered"].includes(row.status) ? row.status : "requested"}
-              onChange={(e) => run(() => setProcStatus(row.id, e.target.value as "requested" | "verified" | "ordered"), "อัปเดตสถานะแล้ว")}>
+            <Select value={["requested", "verified", "approved", "ordered"].includes(row.status) ? row.status : "requested"}
+              onChange={(e) => {
+                const next = e.target.value as "requested" | "verified" | "approved" | "ordered";
+                const noteToSend = statusNote;
+                setStatusNote(""); // เคลียร์ทันที กันพิมพ์ค้างแล้วหลุดไปติดสถานะถัดไปโดยไม่ตั้งใจ
+                run(() => setProcStatus(row.id, next, noteToSend), "อัปเดตสถานะแล้ว");
+              }}>
               {PROC_INTERIM.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
             </Select>
           </Field>
         )}
+        {/* หมายเหตุประกอบการเปลี่ยนสถานะ (ไม่บังคับ) — เขียนลง verifyNote/approveNote ตามสถานะปลายทาง
+            กรอกไว้ก่อนแล้วค่อยเปลี่ยน dropdown ด้านบน */}
+        {!closed && (
+          <Field label="หมายเหตุ (ไม่บังคับ — แนบไปกับการเปลี่ยนสถานะครั้งถัดไป)">
+            <Input value={statusNote} onChange={(e) => setStatusNote(e.target.value)} placeholder="เช่น เหตุผลที่อนุมัติ/ผลตรวจของชำรุด…" />
+          </Field>
+        )}
 
         {/* บันทึกเลข PO — ต่างจาก dropdown ด้านบนตรงที่เก็บเลข PO/ผู้ขาย/วันที่สั่งไปด้วย
-            (เลือก "รอสั่งของ" จาก dropdown เฉยๆ ไม่มีที่เก็บเลข PO) แสดงเฉพาะตอนตรวจของชำรุดเสร็จแล้ว
+            (เลือก "รอสั่งของ" จาก dropdown เฉยๆ ไม่มีที่เก็บเลข PO) แสดงเฉพาะตอนตรวจของชำรุด/อนุมัติแล้ว
             ยังไม่ได้บันทึก PO (มี PO แล้วไปแก้ที่นี่ซ้ำได้เหมือนกัน เผื่อเลขผิด) */}
-        {!closed && row.status === "verified" && (
+        {!closed && (row.status === "verified" || row.status === "approved") && (
           <Button variant="outline" size="sm" className="w-fit gap-1.5" onClick={() => setMarkingOrdered(true)}>
             <PackageCheck className="h-3.5 w-3.5" /> บันทึกเลข PO (สั่งซื้อแล้ว)
           </Button>

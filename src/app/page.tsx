@@ -1,4 +1,5 @@
 import type { Viewport } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import { Space_Grotesk, JetBrains_Mono } from "next/font/google";
 import { PortalSpotlight } from "./portal-spotlight";
@@ -31,7 +32,8 @@ const mono = JetBrains_Mono({ subsets: ["latin"], weight: ["400", "500", "700"],
 
 export const metadata = {
   title: "SEMed Inteligent System — เลือกระบบ",
-  description: "เลือกเข้าใช้งาน: ระบบตรวจอุปกรณ์ IT ประจำวัน หรือ ระบบคลังทรัพย์สิน IT",
+  description:
+    "เลือกเข้าใช้งาน: ระบบตรวจอุปกรณ์ IT ประจำวัน หรือ SEMed Nexus — แพลตฟอร์มศูนย์รวมโครงสร้างพื้นฐานและการจัดการสินทรัพย์อัจฉริยะ",
 };
 
 /**
@@ -266,8 +268,13 @@ const CSS = `
 /* ambient loop เดียวที่เหลือทั้งหน้า */
 .beam{position:absolute;inset:-3px;border-radius:19px;animation:spin 3.6s linear infinite;
   background:conic-gradient(from 0deg,transparent 0 62%,#fff 78%,#a5b4fc 88%,transparent 100%)}
-.badge-face{position:absolute;inset:0;border-radius:16px;display:grid;place-items:center;
-  background:linear-gradient(150deg,#818cf8,#10b981);box-shadow:0 8px 30px rgba(16,185,129,.3),0 8px 30px rgba(99,102,241,.3)}
+/* เดิมเป็น gradient อินดิโก→เขียวมรกตพร้อมไอคอน SVG วาดเอง — เปลี่ยนมาใช้โลโก้จริงของบริษัท
+   (public/semed-nexus-badge.png, พื้นโปร่งใส) แทน พื้นหลังจึงเปลี่ยนเป็นแผ่นมืดเรียบให้โลโก้เด่น
+   คงกรอบเรืองแสงสองสี (glow อินดิโก+เขียว) ไว้เหมือนเดิม เพราะยังสื่อ "จุดกลางเชื่อม 2 ระบบ" อยู่ */
+.badge-face{position:absolute;inset:0;border-radius:16px;display:grid;place-items:center;padding:6px;
+  background:#0a120d;box-shadow:0 8px 30px rgba(16,185,129,.3),0 8px 30px rgba(99,102,241,.3),
+  inset 0 1.5px 0 rgba(255,255,255,.12)}
+.badge-face img{width:100%;height:100%;object-fit:contain}
 .badge-text{display:flex;flex-direction:column;align-items:center;gap:8px}
 .wordmark{margin:0;font-family:var(--font-display);font-size:18px;font-weight:700;color:#f1f5f9;letter-spacing:.01em}
 .sublabel{font:400 10.5px/1 var(--font-mono);letter-spacing:.3em;text-transform:uppercase;color:#7c8aa3}
@@ -604,14 +611,17 @@ const INVENTORY: Side = {
   key: "inv",
   href: INVENTORY_URL,
   external: false,
-  eyebrow: "SEMED // CENTRAL HUB",
+  // เดิมชื่อ "ระบบคลังทรัพย์สิน IT" — เปลี่ยนแบรนด์เป็น "SEMed Nexus" แล้ว (ดู login-client.tsx)
+  // เพราะระบบขยายเกินคำว่า "คลัง" ไปไกลมาก (ซ่อม/จัดซื้อ/งบประมาณ/KPI/HIS-CRM/IPAM/M365 ฯลฯ)
+  // แท็กไลน์อังกฤษ/ไทยด้านล่างต้องตรงกับที่ตกลงกันไว้แล้วเป๊ะ ห้ามแต่งเองใหม่
+  eyebrow: "SEMED NEXUS // UNIFIED PLATFORM",
   caret: false,
-  pill: "INVENTORY · CENTRAL HUB",
-  title: (<><span className="t-soft">ระบบคลัง</span><span className="t-strong">ทรัพย์สิน IT</span></>),
-  label: "เข้าสู่ระบบคลังทรัพย์สิน IT",
-  lede: "Smart Inventory Asset Management จัดการทรัพย์สิน สต๊อก งานซ่อม และงบประมาณ แบบเรียลไทม์",
-  chips: ["Stock", "Ticket", "Hardware", "Budget"],
-  cta: "เข้าสู่ระบบคลัง",
+  pill: "NEXUS · UNIFIED PLATFORM",
+  title: (<><span className="t-soft">SEMed</span><span className="t-strong">Nexus</span></>),
+  label: "เข้าสู่ระบบ SEMed Nexus",
+  lede: "แพลตฟอร์มศูนย์รวมโครงสร้างพื้นฐานและการจัดการสินทรัพย์อัจฉริยะ ครบทั้งอุปกรณ์ งานซ่อม จัดซื้อ และงบประมาณ",
+  chips: ["Assets", "Service Desk", "Procurement", "Budget"],
+  cta: "เข้าสู่ระบบ Nexus",
   // จริงตามที่ตรวจแล้ว: ขอ /dashboard โดยไม่ล็อกอินได้ 307 เด้งไป /login
   note: "ระบบภายใน · ต้องเข้าสู่ระบบก่อน",
   noteIcon: (
@@ -708,11 +718,7 @@ export default function Portal() {
         <div className="badge-tile">
           <span className="beam" aria-hidden />
           <div className="badge-face">
-            <svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="#04060a" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-              <rect x="6" y="6" width="12" height="12" rx="2" />
-              <path d="M9 9h6v6H9z" />
-              <path d="M9 1v3M15 1v3M9 20v3M15 20v3M1 9h3M1 15h3M20 9h3M20 15h3" />
-            </svg>
+            <Image src="/semed-nexus-badge.png" alt="" width={54} height={54} priority aria-hidden />
           </div>
         </div>
         <div className="badge-text">

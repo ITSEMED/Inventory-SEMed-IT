@@ -3,23 +3,28 @@ export const dynamic = "force-dynamic";
 import { prisma } from "@/lib/prisma";
 import { TopBar } from "@/components/layout/topbar";
 import { SoftwareSubnav } from "@/components/layout/module-subnavs";
+import { loadSeatConsumers } from "@/lib/software/seat-usage";
 import { ComplianceReport } from "./compliance-report";
 import type { ComplianceRow, ComplianceSummary } from "./compliance-report";
 
 export default async function SoftwareCompliancePage() {
-  const licenses = await prisma.softwareLicense.findMany({
-    include: {
-      department: true,
-      installations: { include: { asset: true } },
-    },
-    orderBy: { softwareName: "asc" },
-  });
+  // สูตรนับ seat อยู่ที่ lib/software/seat-usage.ts แหล่งเดียว — เดิมหน้านี้คิดเองจาก
+  // installations.length อย่างเดียว (ตารางที่ไม่เคยมีที่เขียนเลย) ทำให้ usedSeats เป็น 0 เสมอ
+  // ไม่ตรงกับหน้า /software ที่ใช้สูตรถูกต้องอยู่แล้ว — เจอระหว่างถอด LicenseInstallation ทิ้ง
+  // (ดู B กลุ่ม C ใน vectorized-marinating-thimble.md)
+  const [licenses, consumersFor] = await Promise.all([
+    prisma.softwareLicense.findMany({
+      include: { department: true },
+      orderBy: { softwareName: "asc" },
+    }),
+    loadSeatConsumers(),
+  ]);
 
   const today = new Date();
   today.setHours(0, 0, 0, 0);
 
   const rows: ComplianceRow[] = licenses.map((lic) => {
-    const usedSeats = lic.installations.length;
+    const usedSeats = consumersFor(lic.id, lic.seatSource).length;
     const totalSeats = lic.totalSeats;
 
     let complianceStatus: ComplianceRow["complianceStatus"];

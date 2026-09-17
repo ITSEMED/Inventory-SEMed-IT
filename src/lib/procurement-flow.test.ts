@@ -13,6 +13,11 @@ test("เข้าสถานะ 'ตรวจของชำรุด' คร�
   assert.deepEqual(s, { verifiedAt: NOW, verifiedByEmail: ME });
 });
 
+test("เข้าสถานะ 'อนุมัติแล้ว' ครั้งแรก ต้องบันทึกเวลาและคนทำ", () => {
+  const s = procurementStamp("approved", {}, NOW, ME);
+  assert.deepEqual(s, { approvedAt: NOW, approvedByEmail: ME });
+});
+
 test("เข้าสถานะ 'รอสั่งของ' ครั้งแรก ต้องบันทึกเวลา", () => {
   assert.deepEqual(procurementStamp("ordered", {}, NOW, ME), { orderedAt: NOW });
 });

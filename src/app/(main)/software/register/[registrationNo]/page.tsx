@@ -19,6 +19,7 @@ import { RegisterQr } from "../register-qr";
 import { RegisterSinglePrintButton } from "../register-single-print";
 import { RegisterAttachmentsPanel } from "../register-attachments-panel";
 import { getDepartments } from "@/lib/lookups";
+import { loadSeatConsumers } from "@/lib/software/seat-usage";
 
 /** action นี้เขียนแค่ create/update เท่านั้น (ยกเลิก/เปิดใช้งานอีกครั้งก็ log เป็น update พร้อม summary
     บอกเหตุผลเอง) — ไม่มี delete/view เหมือนหน้าใบซ่อม จึงไม่ต้องมี label ให้ */
@@ -37,22 +38,25 @@ function Fact({ label, value }: { label: string; value: React.ReactNode }) {
 export default async function SoftwareRegisterEntryPage({ params }: { params: Promise<{ registrationNo: string }> }) {
   const { registrationNo } = await params;
 
-  const [entry, departments, licenses, distinctLicenseTypes] = await Promise.all([
+  // สูตรนับ seat อยู่ที่ lib/software/seat-usage.ts แหล่งเดียว — เดิมนับจาก LicenseInstallation.length
+  // (ตารางที่ไม่เคยมีที่เขียนเลย ถูกถอดทิ้งแล้ว) ได้ 0 เสมอ
+  const [entry, departments, licenses, distinctLicenseTypes, consumersFor] = await Promise.all([
     prisma.softwareRegisterEntry.findUnique({
       where: { registrationNo },
       include: {
         departments: { include: { department: { select: { id: true, name: true } } } },
-        softwareLicense: { select: { id: true, softwareName: true, totalSeats: true, expiryDate: true, _count: { select: { installations: true } } } },
+        softwareLicense: { select: { id: true, softwareName: true, totalSeats: true, expiryDate: true, seatSource: true } },
         attachments: { orderBy: { createdAt: "desc" } },
       },
     }),
     getDepartments(),
     prisma.softwareLicense.findMany({
       where: { deletedAt: null },
-      select: { id: true, softwareName: true, totalSeats: true, expiryDate: true, _count: { select: { installations: true } } },
+      select: { id: true, softwareName: true, totalSeats: true, expiryDate: true, seatSource: true },
       orderBy: { softwareName: "asc" },
     }),
     prisma.softwareRegisterEntry.findMany({ distinct: ["licenseType"], select: { licenseType: true } }),
+    loadSeatConsumers(),
   ]);
   if (!entry) notFound();
 
@@ -73,7 +77,7 @@ export default async function SoftwareRegisterEntryPage({ params }: { params: Pr
     softwareName: l.softwareName,
     totalSeats: l.totalSeats,
     expiryDate: l.expiryDate ? l.expiryDate.toISOString() : null,
-    installedCount: l._count.installations,
+    installedCount: consumersFor(l.id, l.seatSource).length,
   }));
 
   const row: RegisterRow = {
@@ -169,7 +173,7 @@ export default async function SoftwareRegisterEntryPage({ params }: { params: Pr
                   value={<Link href={`/software/${entry.softwareLicense.id}`} className="text-primary hover:underline">{entry.softwareLicense.softwareName ?? "-"}</Link>}
                 />
                 <Fact label="Seats" value={entry.softwareLicense.totalSeats ?? "—"} />
-                <Fact label="ลงจริง" value={`${entry.softwareLicense._count.installations} เครื่อง`} />
+                <Fact label="ลงจริง" value={`${consumersFor(entry.softwareLicense.id, entry.softwareLicense.seatSource).length} เครื่อง`} />
                 <Fact label="หมดอายุ" value={formatDate(entry.softwareLicense.expiryDate)} />
               </dl>
             </Card>

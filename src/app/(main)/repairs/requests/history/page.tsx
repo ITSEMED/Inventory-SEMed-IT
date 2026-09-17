@@ -43,6 +43,7 @@ export default async function RepairRequestsHistoryPage() {
     closedAt: r.closedAt,
     convertedTicketNo: r.convertedTicket?.ticketNo ?? null,
     rating: r.rating,
+    ratingComment: r.ratingComment,
   }));
 
   const now = new Date();

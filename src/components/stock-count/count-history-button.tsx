@@ -31,6 +31,7 @@ export function CountHistoryButton({ item }: { item: CountSessionItemRow }) {
                 <div className="min-w-0">
                   <p className="font-medium text-foreground">ครั้งที่ {i + 1}: {h.countedQty.toLocaleString()} {item.unit}</p>
                   <p className="text-muted-foreground">{formatDateTime(h.countedAt)}{h.countedByEmail ? ` · ${h.countedByEmail}` : ""}</p>
+                  {h.confirmed && h.confirmedByEmail && <p className="text-muted-foreground">ผู้ตรวจ: {h.confirmedByEmail}</p>}
                 </div>
                 {h.confirmed ? <Badge variant="active">ยืนยันแล้ว</Badge> : <Badge variant="secondary">ยังไม่ยืนยัน</Badge>}
               </div>

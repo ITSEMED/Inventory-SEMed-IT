@@ -19,6 +19,7 @@ export type RepairRequestHistoryRow = {
   closedAt: Date | null;
   convertedTicketNo: string | null;
   rating: number | null;
+  ratingComment: string | null;
 };
 
 const PRIORITY_BADGE: Record<string, string> = {
@@ -79,8 +80,17 @@ export function RepairRequestHistoryTable({ data }: { data: RepairRequestHistory
         : <span className="text-xs text-muted-foreground">-</span>,
     },
     {
-      key: "rating", label: "คะแนน", sortable: true, sortValue: (r) => r.rating ?? -1,
-      render: (r) => <span className="text-xs tabular-nums text-foreground">{r.rating != null ? `${r.rating} / 5` : "-"}</span>,
+      key: "rating", label: "คะแนน / ความเห็น", sortable: true, sortValue: (r) => r.rating ?? -1, filterText: (r) => r.ratingComment ?? "",
+      render: (r) => (
+        <div className="min-w-0">
+          <span className="text-xs tabular-nums text-foreground">{r.rating != null ? `${r.rating} / 5` : "-"}</span>
+          {/* ratingComment เดิมเก็บไว้ตั้งแต่ /track/[token] แต่ฝั่ง IT ไม่เคยเห็นข้อความจริงเลย
+              (เห็นแค่ค่าเฉลี่ยตัวเลข) — ดู B5 ใน vectorized-marinating-thimble.md */}
+          {r.ratingComment && (
+            <p className="max-w-[180px] truncate text-2xs text-muted-foreground" title={r.ratingComment}>{r.ratingComment}</p>
+          )}
+        </div>
+      ),
     },
   ];
 

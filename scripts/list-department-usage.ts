@@ -51,7 +51,6 @@ async function main() {
     pmBatchCounts,
     softwareLicenseCounts,
     budgetProjectCounts,
-    accessBundleCounts,
     accessRequestCounts,
     softwareRegDeptCounts,
   ] = await Promise.all([
@@ -62,7 +61,6 @@ async function main() {
     prisma.pmBatch.groupBy({ by: ["departmentId"], _count: true }),
     prisma.softwareLicense.groupBy({ by: ["departmentId"], _count: true }),
     prisma.budgetProject.groupBy({ by: ["departmentId"], _count: true }),
-    prisma.accessBundle.groupBy({ by: ["departmentId"], _count: true }),
     prisma.accessRequest.groupBy({ by: ["departmentId"], _count: true }),
     prisma.softwareRegisterDepartment.groupBy({ by: ["departmentId"], _count: true }),
   ]);
@@ -79,7 +77,6 @@ async function main() {
   const pmBatchM = toMap(pmBatchCounts as any);
   const softwareLicenseM = toMap(softwareLicenseCounts as any);
   const budgetProjectM = toMap(budgetProjectCounts as any);
-  const accessBundleM = toMap(accessBundleCounts as any);
   const accessRequestM = toMap(accessRequestCounts as any);
   const softwareRegDeptM = toMap(softwareRegDeptCounts as any);
 
@@ -93,7 +90,6 @@ async function main() {
       pmBatch: pmBatchM.get(d.id) ?? 0,
       softwareLicense: softwareLicenseM.get(d.id) ?? 0,
       budgetProject: budgetProjectM.get(d.id) ?? 0,
-      accessBundle: accessBundleM.get(d.id) ?? 0,
       accessRequest: accessRequestM.get(d.id) ?? 0,
       softwareRegDept: softwareRegDeptM.get(d.id) ?? 0,
     };

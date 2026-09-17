@@ -4232,6 +4232,135 @@ error>` + `<FormErrorSummary>` + `focusFirstError()` · `disabled={!x.trim()}` �
 
 ---
 
+## Handoff 2569-09-17 — เฟส 5 + เฟส 6 (B1-B6 + กลุ่ม C) ของแผนยกเครื่องมาตรฐานฟอร์มเสร็จครบ — เหลือแค่ commit
+
+> ต่อจากหัวข้อ "Handoff 2569-09-16 (ต่อ 2)" ด้านบน — ทำเฟส 5 (A4/A5/A7) + เฟส 6 ทั้งหมด (B1-B6 +
+> ตัดสินใจกลุ่ม C ร่วมกับผู้ใช้ผ่าน AskUserQuestion) จบครบตามแผน `vectorized-marinating-thimble.md`
+> ทุกจุด **ทดสอบเบราว์เซอร์จริงครบทุกจุด** (ล็อกอิน `admin@semed.co.th` ผ่าน `.auth/state.json`)
+> `npx tsc --noEmit` สะอาด · `npm test` 1135/1135 ผ่าน (ลดจาก 1136 เพราะลบ 1 key ออกจาก
+> parameterized test loop ใน `delete-guard.test.ts` — ไม่ใช่เทสต์หาย เป็นผลจากการถอด key ที่ไม่มีแล้ว)
+> **⚠️ ยังไม่ commit เลยสักไฟล์** — migration **apply เข้า production แล้วจริง**
+
+### เฟส 5 (A4/A5/A7) — ทดสอบแล้วทุกจุด
+
+- **A4** เปิดขั้น "อนุมัติจัดซื้อ" — `setProcStatus` รับ `"approved"` เพิ่มแล้ว (เดิมมีแค่
+  requested/verified/ordered ทำให้แถว "อนุมัติจัดซื้อ" ในหน้ารายละเอียดว่างตลอดกาล) เพิ่มช่อง
+  หมายเหตุ + เทสต์ `procurementStamp("approved",...)` — ทดสอบจริงด้วยคำร้อง mockup: เห็น
+  "อนุมัติจัดซื้อ · admin@semed.co.th · [หมายเหตุ]" โผล่ในบันทึกการดำเนินการทันที (ลบ mockup แล้ว)
+- **A5** เติมฟิลด์ที่นำเข้าจาก Excel ตอนแรกแต่แก้ผ่านเว็บไม่ได้: TV (`updateTvDetail` ใหม่ทั้งหมด —
+  `AssetTvDetail.locationDesc` คือช่องที่ตัดสิน "ตามหาตัวได้" จริงตามกฎธุรกิจ), Printer
+  (`printerType`), Mobile (`registerOrg`/`softwareVersion`/`mdmEnrolled`), Ubuntu ID (คอมพิวเตอร์) —
+  ทดสอบ round-trip เต็มทั้ง 4 ฟิลด์ (fill → save → toast สำเร็จ → reload → ยืนยันค่าคงอยู่ → revert)
+  **เจอกับดักระหว่างทดสอบ**: field options (`opts.locations`) โหลดแบบ async หลังเปิดฟอร์ม ถ้าเลือก
+  ก่อนโหลดเสร็จจะไม่มีตัวเลือกให้เลือกเลย (ไม่ใช่บั๊ก แค่ timing ของการทดสอบเอง)
+- **A7** ผู้อนุมัติ (`IssueStockForm`) เปลี่ยนจาก dropdown ข้อความอิสระ hardcode (`IT_APPROVERS`)
+  เป็น `EmployeeCombobox` + `searchItTechnicians` (ผูกกับทะเบียนพนักงานจริงผ่าน `StockTransaction.
+  approvedBy` FK) — ทดสอบจริง: เห็นรายชื่อ 4 คน IT ที่ยังทำงานอยู่จริง เลือกแล้วค่าเซ็ตถูกต้อง
+
+### เฟส 6 (B1-B6) — ข้อมูลที่เก็บไว้แล้วแต่ไม่มีใครเห็น — ทดสอบแล้วทุกจุด
+
+- **B1** หลักฐาน e-approval (`decidedVia`/`decidedIp`/`decidedUserAgent`) — โผล่ในกล่อง `<details>`
+  "หลักฐานการอนุมัติ (สำหรับผู้ตรวจ ISO)" ที่หน้าใบขอสิทธิ์แล้ว ทดสอบกับข้อมูลจริง (FM-IT-01-0-0001)
+  เห็น IP จริงครบทั้ง 4 ขั้น
+- **B2** ลายเซ็นผู้ขอ (`requesterSignaturePath`) — แสดงเป็นรูปที่หน้าเว็บแล้ว (ใช้คลาส
+  `signature-surface` ที่มีอยู่แล้วในระบบ ไม่ใช้ `bg-white` ตรงๆ — เทสต์ palette-token เดิมจับได้)
+- **B3/B4** ผู้นับ/ผู้ตรวจ — stocktake (`scannedByEmail` เพิ่มคอลัมน์ "ผู้นับ"/"ผู้สแกน" ใน
+  `discrepancy-tabs.tsx`), stock-count (`confirmedByEmail` เพิ่ม tooltip บน badge "ยืนยันแล้ว" +
+  แสดงในประวัติ), asset inspection (`AssetInspection.inspectedBy` → ชื่อพนักงานใน
+  `inspection-panel.tsx`) — ทดสอบด้วย mockup ครบทั้ง 3 จุด (ลบแล้ว)
+- **B5** `RepairRequest.ratingComment` — โผล่ในหน้าประวัติคำร้อง (`repair-request-history-table.tsx`)
+  พร้อม tooltip ข้อความเต็ม
+- **B6** `KpiPeriodLock.unlockReason` — โผล่เป็นป้าย "ปลดล็อกแล้ว" (LockOpen icon สีส้ม) พร้อม
+  tooltip ชื่อคน+เหตุผล เฉพาะตอนงวดถูกปลดล็อกแล้วแต่ยังไม่ถูกล็อกซ้ำ (ตามที่ออกแบบไว้ — ค่านี้ถูก
+  ล้างทิ้งทันทีที่ล็อกซ้ำ ของถาวรอยู่ที่ `/logs` แทน) ทดสอบกับข้อมูลจริง (`m1_onboarding_ontime`
+  2026-09 — เคย unlock ไว้ทดสอบระบบก่อนหน้านี้)
+
+### กลุ่ม C — ตัดสินใจร่วมกับผู้ใช้แล้ว (AskUserQuestion) ทำครบทั้ง 3 ข้อ
+
+| โมเดล/ฟิลด์ | การตัดสินใจ | สถานะ |
+|---|---|---|
+| `AccessBundle` + `AccessBundleItem` | ถอดด้วย migration | **เสร็จ** |
+| `LicenseInstallation` | ถอดด้วย migration | **เสร็จ** |
+| `DesignRequest.rating/ratingComment/ratedAt` | ต่อสายให้ครบ (เพิ่ม rating widget ให้ /track-design) | **เสร็จ** |
+| คอลัมน์ตายเดี่ยวๆ อีก ~14 ตัว | ปล่อยไว้ก่อน | ไม่แตะ |
+
+**Migration `20260917090000_drop_dead_tables`** (DROP TABLE access_bundle_items, access_bundles,
+license_installations — ยืนยันด้วย query จริงว่า 0 แถวทั้ง 3 ตารางก่อน migrate) **apply เข้า
+production แล้วจริง** ผ่าน `prisma migrate deploy` ตามกติกาโปรเจกต์ (เขียน `migration.sql` เอง
+ห้าม `migrate dev`/`db push`) ไล่ล้างโค้ดที่อ้างอิงครบทุกจุด: schema.prisma (back-relations บน
+`Position`/`Department`/`AccessSystemOption`/`Asset`/`SoftwareLicense`), `backup.ts`,
+`restore-snapshot.ts`, `snapshot.ts`, `delete-guard.ts`+`.test.ts`, `masterdata.ts`,
+`scripts/list-department-usage.ts`, `scripts/merge-department.ts`
+
+**⚠️ เจอบั๊กแฝงจริงระหว่างถอด `LicenseInstallation`**: `/software/compliance` คำนวณ `usedSeats` จาก
+`lic.installations.length` **ตัวเดียวล้วนๆ** (ตารางที่ไม่เคยมีการเขียนเลยตั้งแต่สร้าง) ทำให้
+compliance report แสดง usedSeats = 0 เสมอมาตลอด ทั้งที่หน้า `/software` หลักใช้สูตรที่ถูกต้อง
+(`loadSeatConsumers()`) อยู่แล้ว — คอมเมนต์ใน `seat-usage.ts` เองบันทึกไว้ว่าเจอความต่างนี้มาก่อนแล้ว
+("เดิม /software กับ /software/compliance คิดคนละสูตร") แต่แก้แค่ฝั่งเดียว ไม่เคยย้อนมาแก้
+`/software/compliance` เลย — **แก้ให้ตรงกันแล้ว** (ใช้ `loadSeatConsumers()` ทั้ง `/software`,
+`/software/compliance`, `/software/register`, `/software/register/[registrationNo]`) ทดสอบยืนยันว่า
+`/software/2` (M365) ยังโชว์ Basic 117/123 + Standard ถูกต้องเหมือนเดิม (สูตรใหม่ได้ผลเท่าสูตรเดิม
+เพราะ `installations` เป็น 0 อยู่แล้วในทางปฏิบัติ — ไม่กระทบตัวเลขที่เคยรายงานไปแล้ว)
+
+**DesignRequest rating widget** — สกัด `RatingWidget` (เดิมเป็นฟังก์ชัน local ใน
+`app/track/[token]/status-tracker.tsx` ผูกกับ endpoint ของ `RepairRequest` ตรงๆ) ออกมาเป็น
+คอมโพเนนต์กลาง **`src/components/public/rating-widget.tsx`** รับ `endpoint` เป็น prop แทน — ใช้ร่วม
+ทั้ง `/track` (ของเดิม) และ `/track-design` (ใหม่) สร้าง **`/api/track-design/[token]/rate`** แยก
+ต่างหากจาก `/api/track/[token]/rate` โดยตั้งใจ (endpoint เดิมไม่รู้ว่า token เป็นของ kind ไหนเพราะไม่มี
+kind ในพารามิเตอร์ URL — เคยบันทึกไว้เป็นข้อจำกัดตั้งแต่ handoff 2569-09-04 ต่อ 9 ตอนนี้แก้แล้วด้วย
+route แยกที่รู้ชัดว่าเป็น `DesignRequest` เสมอ) เงื่อนไขให้คะแนน = `status === "delivered"` (แทน
+`closed` ของ RepairRequest) **ทดสอบ end-to-end จริงผ่าน mockup**: ให้คะแนน 4 ดาว + คอมเมนต์ →
+API ตอบ 200 → DB บันทึกจริง (`rating:4, ratingComment, ratedAt`) → ทดสอบซ้ำยืนยัน guard กันให้
+คะแนนซ้ำทำงานถูกต้อง (ตอบ 400 "งานนี้ได้รับการให้คะแนนไปแล้ว") ลบข้อมูลทดสอบออกจาก production ครบแล้ว
+
+### T6 (DMMF guard) — ยังเปิดไม่ได้ ไม่ใช่งานที่ลืม
+
+แผนกำหนดไว้ชัดว่า T6 ต้องทำ **หลัง** เคลียร์คอลัมน์ตายให้หมดก่อน (เฟส 6 ข้อ 22) — ตอนนี้เคลียร์ไปแล้ว
+แค่ 3 จาก ~17 ตัว (2 โมเดลเต็ม + ยังมีคอลัมน์เดี่ยวเหลืออีก ~14 ตัวที่ผู้ใช้เลือก "ปล่อยไว้ก่อน") ตามกติกา
+เทสต์ของโปรเจกต์นี้ **ห้ามมี allowlist** เปิด T6 ตอนนี้จะติดธง 14 ตัวที่เหลือทันทีโดยไม่มีทางแก้ — **ยัง
+ไม่เปิด** จนกว่าจะมีคนตัดสินใจเรื่อง 14 ตัวที่เหลือ (ไม่ใช่บั๊ก เป็นการตัดสินใจที่ผู้ใช้เลือกไว้แล้วว่ายัง
+ไม่ตัดสินใจตอนนี้)
+
+### ค้างอยู่ — ต้องทำก่อนถือว่าจบงานเฟส 5-6
+
+1. **ยังไม่ commit เลยสักไฟล์** — ไฟล์ที่แก้/เพิ่มทั้งหมดของรอบนี้ (43 ไฟล์แก้ + 4 ไฟล์/โฟลเดอร์ใหม่):
+   `prisma/{schema.prisma,restore-snapshot.ts,snapshot.ts}`,
+   `prisma/migrations/20260917090000_drop_dead_tables/` (ใหม่),
+   `scripts/{list-department-usage.ts,merge-department.ts}`,
+   `src/app/(main)/access-requests/[id]/{access-request-detail-view.tsx,page.tsx}`,
+   `src/app/(main)/assets/item/[assetId]/page.tsx`,
+   `src/app/(main)/kpi/[metricKey]/{kpi-entry-table.tsx,page.tsx}`,
+   `src/app/(main)/procurement/issue-item-dialog.tsx`,
+   `src/app/(main)/repairs/requests/history/page.tsx`,
+   `src/app/(main)/software/{page.tsx,compliance/page.tsx,register/page.tsx,register/[registrationNo]/page.tsx}`,
+   `src/app/track/[token]/status-tracker.tsx`, `src/app/track-design/[token]/page.tsx`,
+   `src/app/api/track-design/` (ใหม่ทั้งโฟลเดอร์),
+   `src/components/public/rating-widget.tsx` (ใหม่),
+   `src/components/assets/{add-asset-dialog.tsx,asset-edit-dialog.tsx,asset-form.tsx,inspection-panel.tsx}`,
+   `src/components/procurement/procurement-ticket-body.tsx`,
+   `src/components/repairs/repair-request-history-table.tsx`,
+   `src/components/stock-count/{count-history-button.tsx,count-line-table.tsx}`,
+   `src/components/stock/{issue-stock-form.tsx,stock-row-actions.tsx}`,
+   `src/components/stocktake/discrepancy-tabs.tsx`,
+   `src/lib/actions/{assets.ts,masterdata.ts,procurement-requests.ts,stock-count.ts,stock.ts,stocktake.ts}`,
+   `src/lib/assets/{asset-form-types.ts,delete-guard.ts,delete-guard.test.ts}`,
+   `src/lib/backup.ts`, `src/lib/kpi/load.ts`,
+   `src/lib/{procurement-flow.test.ts,procurement.ts,software/seat-usage.ts}`
+   — **ห้าม `git add -A`** working tree มี `public/semed-nexus-badge.png` ของ peer session ปนอยู่
+   (ไม่ใช่ของรอบนี้ อย่าเอาไปด้วย) เลือกไฟล์ตามรายชื่อนี้เจาะจงทุกไฟล์
+2. **มี dev server ที่เปิดเองไว้ทดสอบยังทำงานอยู่จริงที่ port 3000 (PID 16704)** — เช็ค `ListAgents`
+   ก่อนปิด เผื่อ peer session หรือผู้ใช้ยังใช้อยู่
+3. **ตัดสินใจเรื่องคอลัมน์ตายเดี่ยวๆ ~14 ตัวที่เหลือ** (`AssetComputerSpec.upsAssetId/upsBatteryExp/
+   inspection2567/inspection2568/etcNote`, `AssetUpsDetail.upsType`, `AccessRequest.templateVersion`,
+   `RepairTicket.technicianSignature` ฯลฯ) — ผู้ใช้เลือก "ปล่อยไว้ก่อน" ไม่ใช่เรื่องด่วน แต่ต้องตัดสินใจ
+   ก่อนจะเปิดเทสต์ T6 ได้จริง
+4. **เรื่อง G1 (KPI กราฟิก)** จากหัวข้อ "Handoff 2569-09-11" ด้านบน — ผู้ใช้เลือก "ลองใช้งานจริงก่อน"
+   ยังไม่มีการตัดสินใจเพิ่มเติม รอข้อมูลจริงสะสม (ไม่เกี่ยวกับรอบนี้ แค่บันทึกไว้กันลืม)
+5. **20 ไฟล์นอกสโคปเดิมจากหัวข้อ "Handoff 2569-09-16 (ต่อ)"** — เคลียร์ไปแล้วในเซสชันถัดมา (ดูหัวข้อ
+   "ต่อ 2") ไม่ต้องทำซ้ำ — ระเบียนนี้เก็บไว้เพื่อความชัดเจนเท่านั้น
+
+---
+
 ## Tech Stack
 
 | Layer | Tool | หมายเหตุ |

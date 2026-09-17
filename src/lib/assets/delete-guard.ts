@@ -20,7 +20,6 @@ export type AssetHistoryCounts = {
   disposals: number;
   procurementReplacements: number;
   budgetExpenses: number;
-  licenseInstallations: number;
   licenseKeys: number;
   attachments: number;
   components: number;
@@ -48,7 +47,6 @@ const COUNT_CHECKS: { key: keyof AssetHistoryCounts; label: string }[] = [
   { key: "disposals", label: "มีบันทึกการปลดระวาง" },
   { key: "procurementReplacements", label: "ถูกอ้างถึงในคำขอเบิกอุปกรณ์ทดแทน" },
   { key: "budgetExpenses", label: "มีค่าใช้จ่ายผูกอยู่" },
-  { key: "licenseInstallations", label: "มีการติดตั้ง License ผูกอยู่" },
   { key: "licenseKeys", label: "มี License Key ผูกอยู่" },
   { key: "attachments", label: "มีไฟล์แนบ" },
   { key: "components", label: "มีชิ้นส่วน/อะไหล่ที่บันทึกไว้" },

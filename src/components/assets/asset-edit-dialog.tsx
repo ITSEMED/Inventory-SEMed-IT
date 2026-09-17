@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
 } from "@/components/ui/dialog";
-import { updateAsset, updateComputerSpec, updateMobileDetail, updateNetworkDetail, updatePhoneDetail, updatePrinterDetail, getEditAssetFormData } from "@/lib/actions/assets";
+import { updateAsset, updateComputerSpec, updateMobileDetail, updateNetworkDetail, updatePhoneDetail, updatePrinterDetail, updateTvDetail, getEditAssetFormData } from "@/lib/actions/assets";
 import type { ResolvedFieldConfig } from "@/lib/actions/field-defs";
 import { assetFieldFlags } from "./asset-field-flags";
 import { AssetForm, type FieldOptions, type CustomFieldDef } from "./asset-form";
@@ -43,17 +43,20 @@ type Init = {
   storage?: string | null; motherboard?: string | null; psu?: string | null; caseChassis?: string | null;
   cooler?: string | null; otherSpec?: string | null;
   monitorInfo?: string | null; osLicenseType?: string | null;
-  anyDeskId?: string | null;
+  anyDeskId?: string | null; ubuntuId?: string | null;
   // computer secrets (write-only) — ส่งเฉพาะ has* flag ไม่ส่งค่าจริงมา client
   hasOsProductKey?: boolean; hasMsProductKey?: boolean; hasAnyDeskPass?: boolean;
   hasUbuntuPass?: boolean; hasOmId?: boolean; hasOmPass?: boolean;
   // mobile
   phoneNumber?: string | null; imei?: string | null; simPackage?: string | null; simPackagePrice?: number | null; simBillingCycle?: string | null;
   numberLabel?: string | null;
+  registerOrg?: string | null; softwareVersion?: string | null; mdmEnrolled?: boolean;
   // network / access-control
   ipAddress?: string | null; port?: number | null; deviceNumber?: number | null; label?: string | null;
   // เครื่องพิมพ์ (14)
-  tonerCartridges?: string | null;
+  printerType?: string | null; tonerCartridges?: string | null;
+  // ทีวี (08) — AssetTvDetail.locationDesc คือ "สถานที่" จริง ไม่ใช่ Asset.location
+  locationDesc?: string | null;
   // clinic network / credentials
   publicIp?: string | null; dhcpRange?: string | null; macAddress?: string | null; firmwareVersion?: string | null;
   loginUser?: string | null; hasLoginPass?: boolean; hasHikconnectPass?: boolean;
@@ -118,7 +121,12 @@ export function AssetEditDialog({ init, triggerClassName }: {
     simPackagePrice: init.simPackagePrice != null ? String(init.simPackagePrice) : "",
     simBillingCycle: init.simBillingCycle ?? "",
     numberLabel: init.numberLabel ?? "",
+    registerOrg: init.registerOrg ?? "",
+    softwareVersion: init.softwareVersion ?? "",
+    mdmEnrolled: !!init.mdmEnrolled,
+    printerType: init.printerType ?? "",
     tonerCartridges: init.tonerCartridges ?? "",
+    locationDesc: init.locationDesc ?? "",
     cpu: init.cpu ?? "",
     ram: init.ram ?? "",
     vga: init.vga ?? "",
@@ -132,6 +140,7 @@ export function AssetEditDialog({ init, triggerClassName }: {
     monitorInfo: init.monitorInfo ?? "",
     osLicenseType: init.osLicenseType ?? "",
     anyDeskId: init.anyDeskId ?? "",
+    ubuntuId: init.ubuntuId ?? "",
     edrInstalled: !!init.edrInstalled,
     osProductKey: "", msProductKey: "", anyDeskPass: "", ubuntuPass: "", omId: "", omPass: "",
     publicIp: init.publicIp ?? "",
@@ -227,7 +236,7 @@ export function AssetEditDialog({ init, triggerClassName }: {
             caseChassis: f.caseChassis || null, cooler: f.cooler || null, otherSpec: f.otherSpec || null,
             monitorInfo: f.monitorInfo || null,
             osLicenseType: (f.osLicenseType || null) as "OEM" | "FPP" | "HOME" | "HOME_OEM" | "PRO" | "VOLUME" | "LINUX" | "NONE" | null,
-            anyDeskId: f.anyDeskId || null,
+            anyDeskId: f.anyDeskId || null, ubuntuId: f.ubuntuId || null,
             // ความลับ: ส่งเฉพาะที่กรอกใหม่ (ว่าง = ไม่แตะของเดิม)
             ...(f.osProductKey ? { osProductKey: f.osProductKey } : {}),
             ...(f.msProductKey ? { msProductKey: f.msProductKey } : {}),
@@ -239,7 +248,11 @@ export function AssetEditDialog({ init, triggerClassName }: {
         }));
       }
       if (isMobile) {
-        detailResults.push(await updateMobileDetail({ assetId: init.id, data: { phoneNumber: f.phoneNumber || null, imei: f.imei || null, simPackage: f.simPackage || null, simPackagePrice: num(f.simPackagePrice), simBillingCycle: f.simBillingCycle || null, numberLabel: f.numberLabel || null } }));
+        detailResults.push(await updateMobileDetail({ assetId: init.id, data: {
+          phoneNumber: f.phoneNumber || null, imei: f.imei || null, simPackage: f.simPackage || null,
+          simPackagePrice: num(f.simPackagePrice), simBillingCycle: f.simBillingCycle || null, numberLabel: f.numberLabel || null,
+          registerOrg: f.registerOrg || null, softwareVersion: f.softwareVersion || null, mdmEnrolled: f.mdmEnrolled,
+        } }));
       }
       let netWarning: string | undefined;
       if (hasNetSection) {
@@ -268,7 +281,10 @@ export function AssetEditDialog({ init, triggerClassName }: {
         detailResults.push(await updatePhoneDetail({ assetId: init.id, phoneNumber: f.deskPhone || null }));
       }
       if (init.categoryCode === "14") {
-        detailResults.push(await updatePrinterDetail({ assetId: init.id, tonerCartridges: f.tonerCartridges || null }));
+        detailResults.push(await updatePrinterDetail({ assetId: init.id, printerType: f.printerType || null, tonerCartridges: f.tonerCartridges || null }));
+      }
+      if (init.categoryCode === "08") {
+        detailResults.push(await updateTvDetail({ assetId: init.id, locationDesc: f.locationDesc || null }));
       }
       const failed = detailResults.find((r) => !r.ok);
       if (failed) {

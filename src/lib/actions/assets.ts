@@ -698,7 +698,7 @@ export async function deleteAsset(input: { assetId: number; revalidatePaths?: st
         _count: {
           select: {
             inspections: true, repairTickets: true, maintenanceVisits: true, loans: true, contracts: true,
-            disposals: true, procurementReplacements: true, budgetExpenses: true, licenseInstallations: true,
+            disposals: true, procurementReplacements: true, budgetExpenses: true,
             licenseKeys: true, attachments: true, components: true, problemNotes: true, pmSchedules: true,
             upsBatteries: true, upsBatteryReplacements: true, printerTonerReplacements: true, placements: true,
             rackPlacements: true, switchPorts: true, connectedPorts: true, linkedChildren: true,
@@ -1094,6 +1094,7 @@ export async function updateComputerSpec(input: {
     storage?: string | null; motherboard?: string | null; psu?: string | null; caseChassis?: string | null;
     cooler?: string | null; otherSpec?: string | null;
     monitorInfo?: string | null; osLicenseType?: OsLicenseType | null; edrInstalled?: boolean; anyDeskId?: string | null;
+    ubuntuId?: string | null;
     osProductKey?: string | null; msProductKey?: string | null; anyDeskPass?: string | null;
     ubuntuPass?: string | null; omId?: string | null; omPass?: string | null;
   };
@@ -1111,6 +1112,7 @@ export async function updateComputerSpec(input: {
         storage: d.storage, motherboard: d.motherboard, psu: d.psu, caseChassis: d.caseChassis,
         cooler: d.cooler, otherSpec: d.otherSpec,
         monitorInfo: d.monitorInfo, osLicenseType: d.osLicenseType, edrInstalled: d.edrInstalled, anyDeskId: d.anyDeskId,
+        ubuntuId: d.ubuntuId,
         osProductKey: enc(d.osProductKey), msProductKey: enc(d.msProductKey),
         anyDeskPass: enc(d.anyDeskPass), ubuntuPass: enc(d.ubuntuPass),
         omId: enc(d.omId), omPass: enc(d.omPass),
@@ -1127,7 +1129,13 @@ export async function updateComputerSpec(input: {
 /** แก้รายละเอียดมือถือ/แท็บเล็ต (ซิม/IMEI) */
 export async function updateMobileDetail(input: {
   assetId: number;
-  data: { phoneNumber?: string | null; imei?: string | null; simPackage?: string | null; simPackagePrice?: number | null; simBillingCycle?: string | null; numberLabel?: string | null };
+  data: {
+    phoneNumber?: string | null; imei?: string | null; simPackage?: string | null; simPackagePrice?: number | null;
+    simBillingCycle?: string | null; numberLabel?: string | null;
+    // นำเข้าจาก Excel ตอนแรกแต่แก้ผ่านเว็บไม่ได้มาก่อน (2569-09-16 — ดู A5 ใน
+    // vectorized-marinating-thimble.md) registerOrg = หน่วยงานที่จดทะเบียนซิม
+    registerOrg?: string | null; softwareVersion?: string | null; mdmEnrolled?: boolean;
+  };
 }): Promise<ActionResult> {
   try {
     await requireCap("asset:write");
@@ -1160,16 +1168,38 @@ export async function updatePhoneDetail(input: { assetId: number; phoneNumber: s
   }
 }
 
-/** แก้รุ่นตลับหมึกปัจจุบันของเครื่องพิมพ์ (หมวด 14) — คนละอันกับ PrinterTonerReplacement
- *  ที่เป็นประวัติการเปลี่ยนแต่ละครั้ง อันนี้คือ "รุ่นที่ใช้อยู่" แบบคงที่ */
-export async function updatePrinterDetail(input: { assetId: number; tonerCartridges: string | null }): Promise<ActionResult> {
+/** แก้รายละเอียดเครื่องพิมพ์ (หมวด 14) — printerType = รุ่น/ชนิดเครื่อง (นำเข้าจาก Excel ตอนแรก
+ *  แต่แก้ผ่านเว็บไม่ได้มาก่อน — 2569-09-16), tonerCartridges = รุ่นตลับหมึกปัจจุบัน คนละอันกับ
+ *  PrinterTonerReplacement ที่เป็นประวัติการเปลี่ยนแต่ละครั้ง อันนี้คือ "รุ่นที่ใช้อยู่" แบบคงที่ */
+export async function updatePrinterDetail(input: { assetId: number; printerType?: string | null; tonerCartridges: string | null }): Promise<ActionResult> {
   try {
     await requireCap("asset:write");
     const tonerCartridges = input.tonerCartridges?.trim() || null;
+    const printerType = input.printerType?.trim() || null;
     await prisma.assetPrinterDetail.upsert({
       where: { assetId: input.assetId },
-      create: { assetId: input.assetId, tonerCartridges },
-      update: { tonerCartridges },
+      create: { assetId: input.assetId, printerType, tonerCartridges },
+      update: { printerType, tonerCartridges },
+    });
+    revalidatePath("/assets/item/[assetId]", "page");
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+/** แก้รายละเอียดทีวี (หมวด 08) — `locationDesc` คือ "สถานที่" จริงของทีวี **ไม่ใช่** `Asset.location`
+ *  (ดู business rule ใน CLAUDE.md + `src/lib/untraceable-asset.ts` ที่ใช้ช่องนี้ตัดสิน "ตามหาตัวได้")
+ *  เดิมไม่มีฟังก์ชันนี้เลย — ทีวีที่เพิ่ม/แก้ผ่านเว็บหลังนำเข้า Excel ครั้งแรกจึงไม่มีทางกรอกสถานที่ได้
+ *  `sizeInch` (Int) ไม่ได้ต่อสาย — ขนาดหน้าจอทีวีใช้ `Asset.screenSize` (string, generic ร่วมกับจอ) แทน */
+export async function updateTvDetail(input: { assetId: number; locationDesc: string | null }): Promise<ActionResult> {
+  try {
+    await requireCap("asset:write");
+    const locationDesc = input.locationDesc?.trim() || null;
+    await prisma.assetTvDetail.upsert({
+      where: { assetId: input.assetId },
+      create: { assetId: input.assetId, locationDesc },
+      update: { locationDesc },
     });
     revalidatePath("/assets/item/[assetId]", "page");
     return { ok: true };
