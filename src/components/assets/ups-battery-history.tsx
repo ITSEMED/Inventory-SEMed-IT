@@ -17,7 +17,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 import { cn, formatDate, formatCurrency, daysUntil } from "@/lib/utils";
-import { addBatteryReplacement, deleteBatteryReplacement, updateBatteryReplacement, updateBattery, deleteBattery, addBatteryToReplacement } from "@/lib/actions/ups-battery";
+import { addBatteryReplacement, deleteBatteryReplacement, updateBatteryReplacement, updateBattery, deleteBattery, addBatteryToReplacement, updateUpsType } from "@/lib/actions/ups-battery";
 import { BatteryRows, type BatteryRow } from "@/components/assets/battery-rows";
 
 type CurrentDetail = {
@@ -25,7 +25,47 @@ type CurrentDetail = {
   batteryReplacementCount: number;
   lastBatteryChangeDate: string | null;
   nextBatteryChangeDate: string | null;
+  /** ชนิด/รุ่นของ UPS — ฟิลด์เดียวใน AssetUpsDetail ที่กรอกเองตรงๆ ไม่ได้คำนวณจากประวัติเปลี่ยนแบต */
+  upsType: string | null;
 };
+
+/** ชนิด UPS — แก้ inline ได้ (ฟิลด์เดียวของ AssetUpsDetail ที่กรอกเองตรง ๆ ไม่ได้คำนวณจากประวัติ) */
+function UpsTypeTile({ assetId, upsType }: { assetId: number; upsType: string | null }) {
+  const router = useRouter();
+  const [editing, setEditing] = useState(false);
+  const [value, setValue] = useState(upsType ?? "");
+  const [pending, start] = useTransition();
+
+  function save() {
+    start(async () => {
+      const r = await updateUpsType({ assetId, upsType: value || null });
+      if (r.success) { toast.success("บันทึกชนิด UPS แล้ว"); setEditing(false); router.refresh(); }
+      else toast.error(r.error ?? "บันทึกไม่สำเร็จ");
+    });
+  }
+
+  if (editing) {
+    return (
+      <div>
+        <p className="text-xs uppercase tracking-wider text-muted-foreground">ชนิด UPS</p>
+        <div className="mt-0.5 flex items-center gap-1">
+          <Input value={value} onChange={(e) => setValue(e.target.value)} placeholder="เช่น Line Interactive" className="h-7 px-2 text-xs" autoFocus />
+          <button type="button" onClick={save} disabled={pending} aria-label="บันทึกชนิด UPS" className="shrink-0 rounded p-1 text-primary hover:bg-primary/10 disabled:opacity-50"><Check className="h-3.5 w-3.5" /></button>
+          <button type="button" onClick={() => { setValue(upsType ?? ""); setEditing(false); }} disabled={pending} aria-label="ยกเลิกแก้ไขชนิด UPS" className="shrink-0 rounded p-1 text-muted-foreground hover:bg-foreground/10"><X className="h-3.5 w-3.5" /></button>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className="group">
+      <p className="text-xs uppercase tracking-wider text-muted-foreground">ชนิด UPS</p>
+      <p className="flex items-center gap-1 text-sm text-foreground">
+        {upsType ?? "-"}
+        <button type="button" onClick={() => setEditing(true)} aria-label="แก้ไขชนิด UPS" className="rounded p-0.5 text-muted-foreground opacity-0 transition-opacity hover:bg-foreground/10 hover:text-foreground group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100"><Pencil className="h-3 w-3" /></button>
+      </p>
+    </div>
+  );
+}
 
 type HistoryItem = {
   id: number;
@@ -373,7 +413,8 @@ export function UpsBatteryHistory({
       </div>
 
       {/* Summary strip */}
-      <div className="grid grid-cols-2 gap-3 rounded-xl border border-border bg-foreground/[0.02] p-4 md:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 rounded-xl border border-border bg-foreground/[0.02] p-4 md:grid-cols-5">
+        <UpsTypeTile assetId={assetId} upsType={currentDetail.upsType} />
         <div>
           <p className="text-xs uppercase tracking-wider text-muted-foreground">Serial แบตปัจจุบัน</p>
           <p className="text-sm text-foreground">{currentDetail.batterySerialNo ?? "-"}</p>

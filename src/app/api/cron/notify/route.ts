@@ -73,6 +73,17 @@ export async function GET(request: NextRequest) {
     if (discordResult && !discordResult.ok && telegramResult && !telegramResult.ok) {
       return NextResponse.json({ success: false, error: `Discord: ${discordResult.error} · Telegram: ${telegramResult.error}` }, { status: 500 });
     }
+    // แค่บันทึกว่า "แจ้งไปล่าสุดเมื่อไหร่" ให้คนดู /stock เห็น — ไม่แตะ isSent เพราะ
+    // syncLowStockAlert (actions/stock.ts) ใช้ isSent:false กันการสร้างแถวซ้ำตอนของยังต่ำกว่าจุดสั่งซื้ออยู่
+    // ตั้ง isSent:true จะทำให้รอบถัดไปคิดว่าไม่มีแถวเดิม แล้วสร้างซ้ำไปเรื่อยๆ (ดูคอมเมนต์ในไฟล์นั้น)
+    if ((discordResult?.ok || telegramResult?.ok) && alerts.lowStock.length > 0) {
+      try {
+        await prisma.alertNotification.updateMany({
+          where: { stockItemId: { in: alerts.lowStock.map((s) => s.id) }, alertType: "low_stock", isSent: false },
+          data: { sentAt: new Date() },
+        });
+      } catch { /* ไม่ใช่เรื่องเร่งด่วน — digest ส่งสำเร็จไปแล้ว ไม่ควรทำให้ response พังเพราะจุดนี้ */ }
+    }
     return NextResponse.json({ success: true, sent: true, urgent: alerts.urgentCount, reaped, discord: discordResult?.ok ?? null, telegram: telegramResult?.ok ?? null });
   } catch (e) {
     return NextResponse.json(

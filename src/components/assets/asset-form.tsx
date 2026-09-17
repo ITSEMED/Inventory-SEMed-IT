@@ -340,6 +340,9 @@ export function AssetForm({
             {specField("ชุดระบายความร้อน", "cooler")}
             {specField("ชิ้นส่วนอื่น", "otherSpec")}
             {field("จอ / ข้อความ", "monitorInfo")}
+            {field("ผลตรวจสอบปีงบ 2567", "inspection2567")}
+            {field("ผลตรวจสอบปีงบ 2568", "inspection2568")}
+            {field("หมายเหตุอื่น ๆ", "etcNote")}
             <Field label="OS License">
               <Select value={value.osLicenseType ?? ""} onChange={(e) => set("osLicenseType", e.target.value)}>
                 {OS_LICENSE.map((o) => <option key={o.v} value={o.v}>{o.l}</option>)}

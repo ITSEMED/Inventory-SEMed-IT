@@ -25,6 +25,9 @@ export type SoftwareInput = {
   vendorName?: string | null;
   vendorContact?: string | null;
   departmentId?: number | null;
+  /** ผูกกับอุปกรณ์เครื่องเดียว (Asset.id) — สำหรับลิขสิทธิ์แบบ per-device เช่น dongle เฉพาะเครื่อง
+   *  ไม่มีผลต่อการนับ seat (ดู lib/software/seat-usage.ts) เป็นแค่บันทึกอ้างอิง */
+  assignedAsset?: number | null;
   purchaseDate?: string | null; // ISO — วันที่ซื้อครั้งแรก
   expiryDate?: string | null;   // ISO
   purchasePrice?: number | null; // ยอดรวม (fallback ถ้าไม่กรอกราคา/seat)
@@ -49,6 +52,7 @@ function toData(input: SoftwareInput) {
     vendorName: input.vendorName?.trim() || null,
     vendorContact: input.vendorContact?.trim() || null,
     departmentId: input.departmentId ?? null,
+    assignedAsset: input.assignedAsset ?? null,
     purchaseDate: input.purchaseDate ? parseDateInput(input.purchaseDate) : null,
     expiryDate: input.expiryDate ? parseDateInput(input.expiryDate) : null,
     purchasePrice: total,

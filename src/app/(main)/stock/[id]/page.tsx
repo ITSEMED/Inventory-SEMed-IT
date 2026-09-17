@@ -92,6 +92,15 @@ export default async function StockItemPage({ params }: { params: Promise<{ id: 
   const siblingVariantsShown = siblingVariants.slice(0, SIBLING_VARIANTS_CAP);
   const imageUrl = item.imageUrl ? await getSignedUrl(item.imageUrl) : null;
   const low = item.reorderLevel > 0 && item.onHand <= item.reorderLevel;
+  // alertDate/daysBefore/sentAt (AlertNotification) — เดิมเขียนไว้ตอนของเริ่มต่ำกว่าจุดสั่งซื้อแต่
+  // ไม่มีจุดไหนอ่านกลับเลย (syncLowStockAlert ใน actions/stock.ts) โชว์ "ต่ำกว่าจุดสั่งซื้อตั้งแต่เมื่อไหร่"
+  // + ครั้งล่าสุดที่ระบบยิงเข้า digest Discord ให้เห็นที่นี่แทน
+  const lowStockAlert = low
+    ? await prisma.alertNotification.findFirst({
+        where: { stockItemId: item.id, alertType: "low_stock", isSent: false },
+        select: { alertDate: true, sentAt: true },
+      })
+    : null;
   const stockTone = item.onHand <= 0
     ? { label: "หมดสต็อก", cls: "border-destructive/30 bg-destructive/10 text-destructive", accent: "text-destructive" }
     : low
@@ -314,8 +323,14 @@ export default async function StockItemPage({ params }: { params: Promise<{ id: 
               value={`${item.onHand} ${item.unit}`}
               accent={stockTone.accent}
               sub={low && (
-                <span className="inline-flex w-fit items-center gap-1 rounded-full bg-warm/15 px-2 py-0.5 text-2xs font-medium text-warm">
-                  <TriangleAlert className="h-3 w-3" aria-hidden="true" /> ต่ำกว่าจุดสั่งซื้อ
+                <span className="inline-flex flex-col gap-0.5">
+                  <span className="inline-flex w-fit items-center gap-1 rounded-full bg-warm/15 px-2 py-0.5 text-2xs font-medium text-warm">
+                    <TriangleAlert className="h-3 w-3" aria-hidden="true" /> ต่ำกว่าจุดสั่งซื้อ
+                    {lowStockAlert && ` ตั้งแต่ ${formatDate(lowStockAlert.alertDate)}`}
+                  </span>
+                  {lowStockAlert?.sentAt && (
+                    <span className="text-2xs text-muted-foreground">แจ้งเตือนล่าสุดเมื่อ {formatDate(lowStockAlert.sentAt)}</span>
+                  )}
                 </span>
               )}
             />

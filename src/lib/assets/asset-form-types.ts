@@ -44,6 +44,9 @@ export type AssetFormState = {
   caseChassis: string; cooler: string; otherSpec: string;
   deviceType: string; monitorInfo: string; osLicenseType: string;
   anyDeskId: string; ubuntuId: string; edrInstalled: boolean;
+  // ผลตรวจสอบประจำปีงบ 2567/2568 (นำเข้าจาก Excel ตอนแรก) + หมายเหตุอื่น ๆ — ของเก่าจากยุคก่อนมี
+  // AssetInspection แบบยืดหยุ่น เก็บไว้เป็นข้อมูลอ้างอิงย้อนหลัง แก้ไขต่อได้
+  inspection2567: string; inspection2568: string; etcNote: string;
   // computer secrets (write-only)
   osProductKey: string; msProductKey: string; anyDeskPass: string; ubuntuPass: string; omId: string; omPass: string;
   // mobile/tablet (07/09) เพิ่มเติม — นำเข้าจาก Excel ตอนแรกแต่แก้ผ่านเว็บไม่ได้มาก่อน
@@ -77,6 +80,7 @@ export const BLANK_ASSET_FORM: AssetFormState = {
   cpu: "", ram: "", vga: "", storage: "", motherboard: "", psu: "", caseChassis: "", cooler: "", otherSpec: "",
   deviceType: "", monitorInfo: "", osLicenseType: "",
   anyDeskId: "", ubuntuId: "", edrInstalled: false,
+  inspection2567: "", inspection2568: "", etcNote: "",
   osProductKey: "", msProductKey: "", anyDeskPass: "", ubuntuPass: "", omId: "", omPass: "",
   registerOrg: "", softwareVersion: "", mdmEnrolled: false,
   publicIp: "", dhcpRange: "", ispProvider: "", ispPackage: "", ispMonthlyPrice: "",

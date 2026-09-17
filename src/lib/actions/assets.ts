@@ -1095,6 +1095,9 @@ export async function updateComputerSpec(input: {
     cooler?: string | null; otherSpec?: string | null;
     monitorInfo?: string | null; osLicenseType?: OsLicenseType | null; edrInstalled?: boolean; anyDeskId?: string | null;
     ubuntuId?: string | null;
+    // ผลตรวจสอบประจำปีงบ 2567/2568 + หมายเหตุอื่น ๆ — นำเข้าจาก Excel ตอนแรกแต่แก้ผ่านเว็บไม่ได้มาก่อน
+    // (2569-09-17 — ดูกลุ่ม C ใน vectorized-marinating-thimble.md)
+    inspection2567?: string | null; inspection2568?: string | null; etcNote?: string | null;
     osProductKey?: string | null; msProductKey?: string | null; anyDeskPass?: string | null;
     ubuntuPass?: string | null; omId?: string | null; omPass?: string | null;
   };
@@ -1113,6 +1116,7 @@ export async function updateComputerSpec(input: {
         cooler: d.cooler, otherSpec: d.otherSpec,
         monitorInfo: d.monitorInfo, osLicenseType: d.osLicenseType, edrInstalled: d.edrInstalled, anyDeskId: d.anyDeskId,
         ubuntuId: d.ubuntuId,
+        inspection2567: d.inspection2567, inspection2568: d.inspection2568, etcNote: d.etcNote,
         osProductKey: enc(d.osProductKey), msProductKey: enc(d.msProductKey),
         anyDeskPass: enc(d.anyDeskPass), ubuntuPass: enc(d.ubuntuPass),
         omId: enc(d.omId), omPass: enc(d.omPass),

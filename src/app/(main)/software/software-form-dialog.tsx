@@ -33,6 +33,10 @@ export type SoftwareFormInit = {
   vendorName: string | null;
   vendorContact: string | null;
   departmentId: number | null;
+  /** ผูกลิขสิทธิ์นี้กับอุปกรณ์เครื่องเดียว (Asset.id) — เก่าจากยุคก่อนมีระบบนับ seat แบบยืดหยุ่น
+   *  (seatSource/LicenseManualSeat) เหลือไว้สำหรับลิขสิทธิ์แบบ per-device จริงๆ (เช่น dongle เฉพาะเครื่อง)
+   *  ไม่มีผลต่อการนับ seat เลย เป็นแค่บันทึกอ้างอิงว่าเครื่องไหน */
+  assignedAsset: number | null;
   purchaseDate: string | null;
   expiryDate: string | null;
   purchasePrice: number | null;
@@ -60,7 +64,7 @@ function toDateInput(v: string | null): string {
 
 const EMPTY: SoftwareFormInit = {
   softwareName: "", publisher: "", version: "", licenseType: "", hasLicenseKey: false, totalSeats: null,
-  vendorName: "", vendorContact: "", departmentId: null, purchaseDate: "", expiryDate: "", purchasePrice: null,
+  vendorName: "", vendorContact: "", departmentId: null, assignedAsset: null, purchaseDate: "", expiryDate: "", purchasePrice: null,
   pricePerSeat: null, seatSource: "", parentLicenseId: null, billingCycle: "", notes: "",
 };
 
@@ -70,6 +74,7 @@ export function SoftwareFormDialog({
   licenseTypes = [],
   trigger,
   parentOptions = [],
+  computers = [],
 }: {
   init?: SoftwareFormInit;
   departments: { id: number; name: string }[];
@@ -77,6 +82,8 @@ export function SoftwareFormDialog({
   trigger?: "add" | "edit";
   /** ลิขสิทธิ์ที่เลือกเป็น "แผนแม่" ได้ — เฉพาะรายการที่ไม่ใช่แผนย่อยของใครอยู่แล้ว และไม่ใช่ตัวเอง */
   parentOptions?: { id: number; label: string }[];
+  /** ตัวเลือกผูกกับอุปกรณ์เครื่องเดียว (assignedAsset) — คอมพิวเตอร์เท่านั้น เหมือน LicenseKeysDialog */
+  computers?: { id: number; assetId: string; deviceName: string | null }[];
 }) {
   const router = useRouter();
   const editing = !!init?.id;
@@ -132,6 +139,7 @@ export function SoftwareFormDialog({
       licenseKey: licenseKeyInput.trim() ? licenseKeyInput.trim() : undefined,
       totalSeats: num(f.totalSeats), vendorName: f.vendorName, vendorContact: f.vendorContact,
       departmentId: f.departmentId ? Number(f.departmentId) : null,
+      assignedAsset: f.assignedAsset ? Number(f.assignedAsset) : null,
       purchaseDate: f.purchaseDate || null, expiryDate: f.expiryDate || null,
       purchasePrice: num(f.purchasePrice), pricePerSeat: num(f.pricePerSeat), seatSource: f.seatSource || null,
       parentLicenseId: f.parentLicenseId ? Number(f.parentLicenseId) : null,
@@ -351,6 +359,12 @@ export function SoftwareFormDialog({
               <Select value={f.departmentId ?? ""} onChange={(e) => set("departmentId", e.target.value || null)}>
                 <option value="">-</option>
                 {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+              </Select>
+            </Field>
+            <Field label="ผูกกับอุปกรณ์เครื่องเดียว" hint="เฉพาะลิขสิทธิ์แบบ per-device เช่น dongle — ไม่กระทบการนับ seat">
+              <Select value={f.assignedAsset ?? ""} onChange={(e) => set("assignedAsset", e.target.value || null)}>
+                <option value="">— ไม่ผูก —</option>
+                {computers.map((c) => <option key={c.id} value={c.id}>{c.assetId} {c.deviceName ? `— ${c.deviceName}` : ""}</option>)}
               </Select>
             </Field>
             <Field label="หมายเหตุ" className="col-span-2"><Textarea value={f.notes ?? ""} onChange={(e) => set("notes", e.target.value)} /></Field>

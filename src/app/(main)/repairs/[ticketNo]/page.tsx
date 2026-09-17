@@ -137,6 +137,13 @@ export default async function RepairTicketPage({ params }: { params: Promise<{ t
   };
 
   const signatureUrl = ticket.signaturePath ? signed[ticket.signaturePath] ?? null : null;
+  // technicianSignature (base64 PNG ฝังตรงคอลัมน์) คือของเก่าก่อนย้ายมาเก็บเป็นไฟล์ที่ signaturePath
+  // — ใบเก่าที่เซ็นไว้ตั้งแต่ตอนนั้นมีแต่ค่านี้เท่านั้น ไม่มี signaturePath เลย แสดงเป็น fallback
+  // ค่าที่เก็บไว้เดิมมี "data:image/png;base64," นำหน้าอยู่แล้ว (ดู prisma/backfill-signatures.ts)
+  // ต่อ prefix ซ้ำเฉพาะกรณีเป็น base64 ดิบล้วน ๆ (เผื่อแถวที่กรอกมาคนละทาง)
+  const legacySignatureDataUrl = !signatureUrl && ticket.technicianSignature
+    ? (ticket.technicianSignature.startsWith("data:") ? ticket.technicianSignature : `data:image/png;base64,${ticket.technicianSignature}`)
+    : null;
   const cost = ticket.cost != null ? Number(ticket.cost) : null;
   const estimatedCost = ticket.estimatedCost != null ? Number(ticket.estimatedCost) : null;
   // วงเงินอนุมัติเช็คจากค่าประมาณการระหว่างใบยังเปิดอยู่ (ค่าจริงยังไม่รู้) พอปิดแล้วอิงค่าจริง — เดิมยึด
@@ -360,11 +367,11 @@ export default async function RepairTicketPage({ params }: { params: Promise<{ t
                       <TicketFact label="อนุมัติค่าซ่อม" when={ticket.approvedAt} by={ticket.approver?.fullName ?? null} note={null} />
                       <TicketFact label="เปิดใบงาน" when={ticket.createdAt} by={full.createdByName ?? ticket.createdByEmail} note={null} />
                       <TicketFact label="แก้ไขล่าสุด" when={ticket.updatedAt} by={null} note={null} />
-                      {signatureUrl && (
+                      {(signatureUrl || legacySignatureDataUrl) && (
                         <div className="sm:col-span-2 lg:col-span-3">
                           <dt className="text-2xs text-muted-foreground">ลายเซ็นผู้รับคืน</dt>
                           {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <dd className="mt-1"><img src={signatureUrl} alt="ลายเซ็นผู้รับคืน" className="h-16 rounded-lg border border-border bg-white p-1" /></dd>
+                          <dd className="mt-1"><img src={signatureUrl ?? legacySignatureDataUrl!} alt="ลายเซ็นผู้รับคืน" className="signature-surface h-16 rounded-lg border border-border p-1" /></dd>
                         </div>
                       )}
                     </dl>

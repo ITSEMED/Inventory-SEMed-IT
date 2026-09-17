@@ -37,8 +37,11 @@ export default async function SoftwarePage() {
   const logoPaths = licenses.map((l) => l.logoUrl).filter((v): v is string => !!v);
   const signed = await getSignedUrls(logoPaths);
 
+  const computerById = new Map(computers.map((c) => [c.id, c]));
+
   const rows: SamLicenseRow[] = licenses.map((lic) => {
     const seatConsumers = consumersFor(lic.id, lic.seatSource);
+    const assignedAssetInfo = lic.assignedAsset != null ? computerById.get(lic.assignedAsset) ?? null : null;
     // consumersFor รวม LicenseManualSeat (mailbox ส่วนกลาง ฯลฯ) มาให้แล้วทุก seatSource รวมทั้ง null
     // (เดิมบวก LicenseInstallation.length ด้วย แต่ตารางนั้นถูกถอดทิ้งแล้ว — ไม่เคยมีที่เขียนเลยตั้งแต่
     // ต้น ใช้ LicenseManualSeat แทนมานานแล้ว ดู B(กลุ่มC) ใน vectorized-marinating-thimble.md)
@@ -82,6 +85,10 @@ export default async function SoftwarePage() {
       notes: lic.notes,
       departmentId: lic.departmentId,
       department: lic.department ? { id: lic.department.id, name: lic.department.name } : null,
+      assignedAsset: lic.assignedAsset,
+      assignedAssetLabel: assignedAssetInfo
+        ? `${assignedAssetInfo.assetId}${assignedAssetInfo.deviceName ? ` — ${assignedAssetInfo.deviceName}` : ""}`
+        : null,
       usedSeats,
       daysToExpiry,
       daysSincePurchase,

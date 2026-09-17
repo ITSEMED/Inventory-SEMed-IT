@@ -512,7 +512,6 @@ const PALETTE_PENDING = new Set<string>([
   "src/app/(main)/assets/labels/label-generator.tsx",
   "src/app/(main)/network/floorplan/floor-editor.tsx",
   "src/app/(main)/network/floorplan/floorplan-viewer.tsx",
-  "src/app/(main)/repairs/[ticketNo]/page.tsx",
   // hover overlay บนรูปจริงของห้อง — สีต้องคงที่ไม่ขึ้นกับธีม เหมือนเหตุผลของ document-preview.tsx
   "src/app/(main)/settings/sites/[id]/site-photo-gallery.tsx",
   // พื้นสีขาวของ canvas เซ็นชื่อ — ต้องคงที่เสมอ (เหตุผลเดียวกับ signature-pad.tsx)

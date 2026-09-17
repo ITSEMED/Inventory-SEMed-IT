@@ -397,6 +397,12 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
     })),
   })) as unknown as MovementItem[];
   const spec = asset.computerSpecs;
+  // upsAssetId/upsBatteryExp เก่าจากยุคก่อนมี Asset.parentAssetId (ผูก UPS เป็น "ลูก" ของคอมพิวเตอร์)
+  // ไม่มี relation ให้ include ตรง ๆ — resolve เองเฉพาะแถวที่ยังมีค่าเก่าอยู่ (ส่วนใหญ่เป็น null)
+  // แสดงเป็นข้อมูลประวัติอย่างเดียว ไม่ให้แก้ใหม่ (ผูก UPS จริงใช้ "อุปกรณ์ที่ผูกกับรายการนี้" แทน)
+  const legacyUpsAsset = spec?.upsAssetId
+    ? await prisma.asset.findUnique({ where: { id: spec.upsAssetId }, select: { assetId: true, deviceName: true } })
+    : null;
 
   // ── ภาพรวมด่วน: อายุการใช้งาน / เหลือประกัน / ค่าเสื่อม (repairAgg คำนวณขนานด้านบนแล้ว) ──
   const repairCostTotal = repairAgg.totalCost; // ซ่อม (ticket) + บำรุงนอกสถานที่ (visit) + วัสดุ (หมึก/แบต)
@@ -508,6 +514,19 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
         {spec.otherSpec && <Fact label="ชิ้นส่วนอื่น" value={spec.otherSpec} />}
         <Fact label="จอ (ข้อความ)" value={spec.monitorInfo} />
         <Fact label="OS License" value={spec.osLicenseType} />
+        {spec.inspection2567 && <Fact label="ผลตรวจสอบปีงบ 2567" value={spec.inspection2567} />}
+        {spec.inspection2568 && <Fact label="ผลตรวจสอบปีงบ 2568" value={spec.inspection2568} />}
+        {spec.etcNote && <Fact label="หมายเหตุอื่น ๆ" value={spec.etcNote} />}
+        {/* ข้อมูล UPS เดิม (นำเข้าจาก Excel ตอนแรก, ก่อนมี "อุปกรณ์ที่ผูกกับรายการนี้") — ประวัติ
+            อย่างเดียว ไม่มีช่องแก้ไข ผูก UPS จริงใช้บล็อก "อุปกรณ์ที่ผูกกับรายการนี้" ด้านล่างแทน */}
+        {legacyUpsAsset && (
+          <Fact label="UPS ที่ผูกไว้เดิม" value={
+            <Link href={`/assets/item/${legacyUpsAsset.assetId}`} className="text-primary hover:underline">
+              {legacyUpsAsset.assetId}{legacyUpsAsset.deviceName ? ` — ${legacyUpsAsset.deviceName}` : ""}
+            </Link>
+          } />
+        )}
+        {spec.upsBatteryExp && <Fact label="แบต UPS หมดอายุ (บันทึกเดิม)" value={formatDate(spec.upsBatteryExp)} />}
         {/* กรอกเองแยกต่างหากจาก EDR ที่ Agent ตรวจจับอัตโนมัติ (แท็บ "ข้อมูลจาก Agent" ถ้ามีผูกไว้) —
             อาจไม่ตรงกัน ระบุ "(บันทึกเอง)" กันสับสนว่าเป็นค่าเดียวกัน */}
         <Fact label="EDR (บันทึกเอง)" value={spec.edrInstalled ? "ติดตั้งแล้ว" : "ยังไม่ติดตั้ง"} />
@@ -649,6 +668,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
               caseChassis: spec?.caseChassis, cooler: spec?.cooler, otherSpec: spec?.otherSpec,
               monitorInfo: spec?.monitorInfo ?? null, osLicenseType: spec?.osLicenseType ?? null,
               anyDeskId: spec?.anyDeskId ?? null, ubuntuId: spec?.ubuntuId ?? null,
+              inspection2567: spec?.inspection2567 ?? null, inspection2568: spec?.inspection2568 ?? null, etcNote: spec?.etcNote ?? null,
               hasOsProductKey: !!spec?.osProductKey, hasMsProductKey: !!spec?.msProductKey,
               hasAnyDeskPass: !!spec?.anyDeskPass, hasUbuntuPass: !!spec?.ubuntuPass,
               hasOmId: !!spec?.omId, hasOmPass: !!spec?.omPass,
@@ -1320,6 +1340,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
                 batteryReplacementCount: asset.upsDetails.batteryReplacementCount,
                 lastBatteryChangeDate: asset.upsDetails.lastBatteryChangeDate ? asset.upsDetails.lastBatteryChangeDate.toISOString() : null,
                 nextBatteryChangeDate: asset.upsDetails.nextBatteryChangeDate ? asset.upsDetails.nextBatteryChangeDate.toISOString() : null,
+                upsType: asset.upsDetails.upsType,
               }}
               history={asset.upsBatteryReplacements.map((h) => ({
                 id: h.id,

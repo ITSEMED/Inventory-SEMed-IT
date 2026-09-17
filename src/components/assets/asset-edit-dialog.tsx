@@ -44,6 +44,7 @@ type Init = {
   cooler?: string | null; otherSpec?: string | null;
   monitorInfo?: string | null; osLicenseType?: string | null;
   anyDeskId?: string | null; ubuntuId?: string | null;
+  inspection2567?: string | null; inspection2568?: string | null; etcNote?: string | null;
   // computer secrets (write-only) — ส่งเฉพาะ has* flag ไม่ส่งค่าจริงมา client
   hasOsProductKey?: boolean; hasMsProductKey?: boolean; hasAnyDeskPass?: boolean;
   hasUbuntuPass?: boolean; hasOmId?: boolean; hasOmPass?: boolean;
@@ -142,6 +143,9 @@ export function AssetEditDialog({ init, triggerClassName }: {
     anyDeskId: init.anyDeskId ?? "",
     ubuntuId: init.ubuntuId ?? "",
     edrInstalled: !!init.edrInstalled,
+    inspection2567: init.inspection2567 ?? "",
+    inspection2568: init.inspection2568 ?? "",
+    etcNote: init.etcNote ?? "",
     osProductKey: "", msProductKey: "", anyDeskPass: "", ubuntuPass: "", omId: "", omPass: "",
     publicIp: init.publicIp ?? "",
     dhcpRange: init.dhcpRange ?? "",
@@ -237,6 +241,7 @@ export function AssetEditDialog({ init, triggerClassName }: {
             monitorInfo: f.monitorInfo || null,
             osLicenseType: (f.osLicenseType || null) as "OEM" | "FPP" | "HOME" | "HOME_OEM" | "PRO" | "VOLUME" | "LINUX" | "NONE" | null,
             anyDeskId: f.anyDeskId || null, ubuntuId: f.ubuntuId || null,
+            inspection2567: f.inspection2567 || null, inspection2568: f.inspection2568 || null, etcNote: f.etcNote || null,
             // ความลับ: ส่งเฉพาะที่กรอกใหม่ (ว่าง = ไม่แตะของเดิม)
             ...(f.osProductKey ? { osProductKey: f.osProductKey } : {}),
             ...(f.msProductKey ? { msProductKey: f.msProductKey } : {}),

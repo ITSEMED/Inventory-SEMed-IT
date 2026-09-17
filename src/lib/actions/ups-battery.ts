@@ -295,6 +295,25 @@ export async function deleteBattery(id: number, assetId: number): Promise<Action
   }
 }
 
+/** แก้ชนิด/รุ่นของ UPS (AssetUpsDetail.upsType) — ฟิลด์เดียวใน AssetUpsDetail ที่ไม่ได้คำนวณจาก
+ *  ประวัติเปลี่ยนแบต (ดู recomputeUpsSummary ด้านบน) จึงต้อง upsert ตรง ๆ แยกจากฟังก์ชันอื่นในไฟล์นี้ */
+export async function updateUpsType(input: { assetId: number; upsType: string | null }): Promise<ActionResult> {
+  try {
+    const { email } = await requireCap("asset:write");
+    const upsType = input.upsType?.trim() || null;
+    await prisma.assetUpsDetail.upsert({
+      where: { assetId: input.assetId },
+      update: { upsType },
+      create: { assetId: input.assetId, upsType },
+    });
+    await logAudit({ entity: "asset", entityId: input.assetId, action: "update", byEmail: email, summary: "แก้ไขชนิด UPS" });
+    revalidatePath("/assets/item/[assetId]", "page");
+    return { success: true };
+  } catch (e) {
+    return { success: false, error: (e as Error).message };
+  }
+}
+
 /** เพิ่มแบตอีกก้อนเข้า "ครั้งที่เปลี่ยน" ที่มีอยู่แล้ว — ใช้ตอนเปลี่ยนทีละก้อนแล้วนึกออกว่าลืมก้อนไหน */
 export async function addBatteryToReplacement(input: {
   replacementId: number;

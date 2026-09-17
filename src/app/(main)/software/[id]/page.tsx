@@ -84,7 +84,7 @@ export default async function SoftwareDetailPage({ params }: { params: Promise<{
       // 2569-09-02 ว่าแก้ไขแผน Standard จากหน้า Basic ไม่ได้เลย)
       select: {
         id: true, softwareName: true, publisher: true, version: true, licenseType: true, licenseKey: true,
-        totalSeats: true, vendorName: true, vendorContact: true, departmentId: true,
+        totalSeats: true, vendorName: true, vendorContact: true, departmentId: true, assignedAsset: true,
         purchaseDate: true, expiryDate: true, purchasePrice: true, pricePerSeat: true,
         seatSource: true, parentLicenseId: true, billingCycle: true, notes: true, logoUrl: true,
       },
@@ -135,6 +135,10 @@ export default async function SoftwareDetailPage({ params }: { params: Promise<{
     ?? (costInput.purchasePrice != null && license.totalSeats ? costInput.purchasePrice / license.totalSeats : null);
 
   const availableKeys = license.keys.filter((k) => k.status === "available").length;
+  // assignedAsset (per-device เช่น dongle) — คอลัมน์เก่าที่ไม่มี relation ตรง ๆ ผูกกับ Asset.id
+  // เลย resolve เอาจาก `computers` ที่ query ไว้แล้วสำหรับ LicenseKeysDialog อยู่แล้ว
+  const assignedAssetInfo = license.assignedAsset != null
+    ? computers.find((c) => c.id === license.assignedAsset) ?? null : null;
 
   // สรุปรวมทั้งซับสคริปชัน (ทุกแผน) — ใช้เฉพาะตอนมีมากกว่า 1 แผนจริง ๆ (เช่น M365 Basic + Standard)
   const isGrouped = groupPlans.length > 1;
@@ -151,6 +155,7 @@ export default async function SoftwareDetailPage({ params }: { params: Promise<{
           id: p.id, softwareName: p.softwareName, publisher: p.publisher, version: p.version,
           licenseType: p.licenseType, hasLicenseKey: !!p.licenseKey, totalSeats: p.totalSeats,
           vendorName: p.vendorName, vendorContact: p.vendorContact, departmentId: p.departmentId,
+          assignedAsset: p.assignedAsset,
           purchaseDate: p.purchaseDate ? p.purchaseDate.toISOString() : null,
           expiryDate: p.expiryDate ? p.expiryDate.toISOString() : null,
           purchasePrice: pCostInput.purchasePrice, pricePerSeat: pCostInput.pricePerSeat,
@@ -181,7 +186,7 @@ export default async function SoftwareDetailPage({ params }: { params: Promise<{
     softwareName: rootPlan?.softwareName ?? license.softwareName, publisher: rootPlan?.publisher ?? license.publisher,
     version: null, licenseType: rootPlan?.licenseType ?? license.licenseType, hasLicenseKey: false, totalSeats: null,
     vendorName: rootPlan?.vendorName ?? license.vendorName, vendorContact: rootPlan?.vendorContact ?? license.vendorContact,
-    departmentId: rootPlan?.departmentId ?? license.departmentId, purchaseDate: null, expiryDate: null,
+    departmentId: rootPlan?.departmentId ?? license.departmentId, assignedAsset: null, purchaseDate: null, expiryDate: null,
     purchasePrice: null, pricePerSeat: null, seatSource: null, parentLicenseId: rootLicenseId,
     billingCycle: rootPlan?.billingCycle ?? license.billingCycle, notes: null, logoUrl: null,
   };
@@ -209,6 +214,7 @@ export default async function SoftwareDetailPage({ params }: { params: Promise<{
               id: license.id, softwareName: license.softwareName, publisher: license.publisher, version: license.version,
               licenseType: license.licenseType, hasLicenseKey: !!license.licenseKey, totalSeats: license.totalSeats,
               vendorName: license.vendorName, vendorContact: license.vendorContact, departmentId: license.departmentId,
+              assignedAsset: license.assignedAsset,
               purchaseDate: license.purchaseDate ? license.purchaseDate.toISOString() : null,
               expiryDate: license.expiryDate ? license.expiryDate.toISOString() : null,
               purchasePrice: costInput.purchasePrice, pricePerSeat: costInput.pricePerSeat,
@@ -218,6 +224,7 @@ export default async function SoftwareDetailPage({ params }: { params: Promise<{
             departments={departments}
             licenseTypes={licenseTypes}
             parentOptions={parentOptions}
+            computers={computers}
             trigger="edit"
           />
         </div>
@@ -259,6 +266,13 @@ export default async function SoftwareDetailPage({ params }: { params: Promise<{
               <Fact label="ประเภทลิขสิทธิ์" value={license.licenseType} />
               <Fact label="รอบจ่าย" value={license.billingCycle ? BILLING_CYCLE_TH[license.billingCycle] ?? license.billingCycle : null} />
               <Fact label="แผนกที่ดูแล" value={license.department?.name} />
+              {assignedAssetInfo && (
+                <Fact label="ผูกกับอุปกรณ์" value={
+                  <Link href={`/assets/item/${assignedAssetInfo.assetId}`} className="text-primary hover:underline">
+                    {assignedAssetInfo.assetId}{assignedAssetInfo.deviceName ? ` — ${assignedAssetInfo.deviceName}` : ""}
+                  </Link>
+                } />
+              )}
               <Fact label="ผู้ขาย" value={license.vendorName && (
                 <span className="inline-flex items-center gap-1"><Building2 className="h-3 w-3 text-muted-foreground" aria-hidden="true" />{license.vendorName}</span>
               )} />
@@ -339,7 +353,7 @@ export default async function SoftwareDetailPage({ params }: { params: Promise<{
                           {/* แก้ไข/ลบแผนนี้ตรงนี้เลย — ไม่ต้องกด "ดูรายละเอียด" ไปหน้าอื่นก่อนเหมือนแต่ก่อน */}
                           <div className="flex items-center gap-0.5">
                             <SoftwareFormDialog init={p.formInit} departments={departments} licenseTypes={licenseTypes}
-                              parentOptions={groupParentOptions.filter((o) => o.id !== p.id)} trigger="edit" />
+                              parentOptions={groupParentOptions.filter((o) => o.id !== p.id)} computers={computers} trigger="edit" />
                             <DeleteSoftwareButton id={p.id} name={p.label} />
                           </div>
                         </div>
@@ -360,7 +374,7 @@ export default async function SoftwareDetailPage({ params }: { params: Promise<{
                 {/* เพิ่มแผนใหม่ในซับสคริปชันเดียวกัน (เช่น เพิ่ม Business Premium อีกแผน) — พรีฟิลด์
                     ผู้ขาย/แผนก/ประเภทลิขสิทธิ์ตามแผนแม่ และล็อก "เป็นแผนย่อยของ" ไว้ล่วงหน้าแล้ว */}
                 <SoftwareFormDialog init={newPlanInit} departments={departments} licenseTypes={licenseTypes}
-                  parentOptions={groupParentOptions} trigger="add" />
+                  parentOptions={groupParentOptions} computers={computers} trigger="add" />
               </div>
             ) : (
               <>
@@ -382,7 +396,7 @@ export default async function SoftwareDetailPage({ params }: { params: Promise<{
                 {/* ซื้อเพิ่มอีกแผนในซับสคริปชันเดียวกันทีหลังได้ (เช่น เริ่มจาก M365 Basic แผนเดียว
                     แล้วค่อยเพิ่ม Standard) — กดแล้วหน้านี้จะกลายเป็นแบบแยกแผนด้านบนทันที */}
                 <SoftwareFormDialog init={newPlanInit} departments={departments} licenseTypes={licenseTypes}
-                  parentOptions={groupParentOptions} trigger="add" />
+                  parentOptions={groupParentOptions} computers={computers} trigger="add" />
               </>
             )}
             <ManualSeats

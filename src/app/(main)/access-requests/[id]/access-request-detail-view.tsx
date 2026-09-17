@@ -591,12 +591,17 @@ export function AccessRequestDetailView({ req, stepViews, canIssueLink, canProvi
 
         {/* หลักฐาน e-approval (ISO) — decidedVia/decidedIp/decidedUserAgent ถูกเขียนทุกครั้งที่มีการ
             อนุมัติมาตั้งแต่แรก (ดู access-request-flow.ts) แต่ไม่เคยมีหน้าไหนอ่านเลย ปิดไว้ใน <details>
-            เพราะเป็นข้อมูลสำหรับผู้ตรวจ ISO เท่านั้น ไม่ใช่สิ่งที่ผู้อนุมัติทั่วไปต้องเห็นทุกครั้ง */}
-        {req.steps.some((s) => s.decidedAt) && (
+            เพราะเป็นข้อมูลสำหรับผู้ตรวจ ISO เท่านั้น ไม่ใช่สิ่งที่ผู้อนุมัติทั่วไปต้องเห็นทุกครั้ง —
+            เพิ่ม templateVersion (เวอร์ชันสายอนุมัติที่ snapshot ไว้ตอนสร้างคำขอ) เข้ามาด้วย เพราะเป็น
+            หลักฐานประเภทเดียวกัน: กันสับสนถ้าองค์กรแก้ขั้นตอนอนุมัติทีหลัง คำขอเก่ายังอ้างอิงเวอร์ชันเดิม */}
+        {(req.steps.some((s) => s.decidedAt) || req.templateVersion != null) && (
           <details className="rounded-xl border border-border p-3">
             <summary className="flex cursor-pointer items-center gap-1.5 text-xs font-semibold text-muted-foreground">
               <ShieldCheck className="h-3.5 w-3.5" /> หลักฐานการอนุมัติ (สำหรับผู้ตรวจ ISO)
             </summary>
+            {req.templateVersion != null && (
+              <p className="mt-2 text-xs text-muted-foreground">สายอนุมัติที่ใช้: เวอร์ชัน {req.templateVersion}</p>
+            )}
             <ul className="mt-2 space-y-1.5 text-xs text-muted-foreground">
               {req.steps.filter((s) => s.decidedAt).map((s) => (
                 <li key={s.id}>

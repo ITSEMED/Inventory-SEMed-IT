@@ -38,6 +38,8 @@ export interface SamLicenseRow {
   notes: string | null;
   departmentId: number | null;
   department: { id: number; name: string } | null;
+  assignedAsset: number | null;
+  assignedAssetLabel: string | null;
   usedSeats: number;
   daysToExpiry: number | null;
   daysSincePurchase: number | null;
@@ -52,6 +54,7 @@ function toFormInit(r: SamLicenseRow): SoftwareFormInit {
     id: r.id, softwareName: r.softwareName, publisher: r.publisher, version: r.version,
     licenseType: r.licenseType, hasLicenseKey: r.hasLicenseKey, totalSeats: r.totalSeats,
     vendorName: r.vendorName, vendorContact: r.vendorContact, departmentId: r.departmentId,
+    assignedAsset: r.assignedAsset,
     purchaseDate: r.purchaseDate, expiryDate: r.expiryDate, purchasePrice: r.purchasePrice,
     pricePerSeat: r.pricePerSeat, seatSource: r.seatSource, parentLicenseId: r.parentLicenseId, billingCycle: r.billingCycle,
     notes: r.notes, logoUrl: r.logoUrl,
@@ -183,7 +186,7 @@ export function SamTable({ licenses, departments, computers, licenseTypes }: { l
     <div className="flex flex-col gap-6 p-6">
       <div className="flex items-center justify-between">
         <h2 className="font-manrope text-base font-semibold">แดชบอร์ดค่าใช้จ่ายซอฟต์แวร์</h2>
-        <SoftwareFormDialog departments={departments} licenseTypes={licenseTypes} parentOptions={parentOptionsFor()} />
+        <SoftwareFormDialog departments={departments} licenseTypes={licenseTypes} parentOptions={parentOptionsFor()} computers={computers} />
       </div>
 
       <SoftwareDashboard licenses={licenses} filter={filter} onFilter={setFilter} />
@@ -283,7 +286,7 @@ export function SamTable({ licenses, departments, computers, licenseTypes }: { l
                       <td className="px-4 py-3">
                         <div className="flex items-center justify-end gap-1">
                           <LicenseKeysDialog licenseId={row.id} softwareName={row.softwareName} keys={row.keys} computers={computers} />
-                          <SoftwareFormDialog init={toFormInit(row)} departments={departments} licenseTypes={licenseTypes} parentOptions={parentOptionsFor(row.id)} trigger="edit" />
+                          <SoftwareFormDialog init={toFormInit(row)} departments={departments} licenseTypes={licenseTypes} parentOptions={parentOptionsFor(row.id)} computers={computers} trigger="edit" />
                           <CancelSoftwareButton id={row.id} cancelled={cancelled} />
                           <DeleteSoftwareButton id={row.id} name={row.softwareName} />
                         </div>
@@ -338,7 +341,7 @@ export function SamTable({ licenses, departments, computers, licenseTypes }: { l
                   </div>
                   <div className="relative z-10 flex items-center justify-end gap-1">
                     <LicenseKeysDialog licenseId={row.id} softwareName={row.softwareName} keys={row.keys} computers={computers} />
-                    <SoftwareFormDialog init={toFormInit(row)} departments={departments} licenseTypes={licenseTypes} parentOptions={parentOptionsFor(row.id)} trigger="edit" />
+                    <SoftwareFormDialog init={toFormInit(row)} departments={departments} licenseTypes={licenseTypes} parentOptions={parentOptionsFor(row.id)} computers={computers} trigger="edit" />
                     <CancelSoftwareButton id={row.id} cancelled={cancelled} />
                     <DeleteSoftwareButton id={row.id} name={row.softwareName} />
                   </div>
