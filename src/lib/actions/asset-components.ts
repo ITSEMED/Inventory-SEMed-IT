@@ -7,6 +7,7 @@ import { parseDateInput } from "@/lib/utils";
 import { SPEC_FIELD_BY_COMPONENT_TYPE } from "@/lib/asset-component-spec";
 import { syncComponentSpec } from "@/lib/assets/component-spec-sync";
 import type { ComponentType } from "@prisma/client";
+import { COMPONENT_TYPE_LABEL } from "@/lib/asset-component-spec";
 
 type ActionResult = { success: boolean; error?: string };
 
@@ -23,10 +24,7 @@ export async function listActiveComponentSpecFields(assetId: number): Promise<st
   return [...new Set(fields)];
 }
 
-const COMPONENT_TH: Record<string, string> = {
-  cpu: "CPU", ram: "RAM", storage: "Storage", gpu: "การ์ดจอ", motherboard: "เมนบอร์ด",
-  psu: "Power Supply", case_chassis: "เคส", cooler: "ชุดระบายความร้อน", monitor: "จอมอนิเตอร์", other: "ชิ้นส่วน",
-};
+const COMPONENT_TH = COMPONENT_TYPE_LABEL;
 
 /** ชิ้นส่วนที่ยังติดอยู่ในเครื่อง (status=active) — ใช้เลือกตอนผูกใบซ่อมย้อนหลังเข้ากับชิ้นส่วนใดชิ้นหนึ่ง */
 export async function listActiveComponents(assetId: number): Promise<{ id: number; label: string; serialNo: string | null }[]> {

@@ -14,14 +14,11 @@ import { REPAIR_STATUS_LABEL, OPEN_TICKET_WHERE } from "@/lib/repair-status";
 import { getNameMap } from "@/lib/user-names.server";
 import { resolveName } from "@/lib/user-names";
 import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
+import { COMPONENT_TYPE_LABEL } from "@/lib/asset-component-spec";
 
 export const dynamic = "force-dynamic";
 
-/** ชื่อไทยของหมวดชิ้นส่วน — ใช้ทำป้ายกำกับใบซ่อมที่ผูกกับชิ้นส่วน */
-const COMPONENT_TH: Record<string, string> = {
-  cpu: "CPU", ram: "RAM", storage: "Storage", gpu: "การ์ดจอ", motherboard: "เมนบอร์ด",
-  psu: "Power Supply", case_chassis: "เคส", cooler: "ชุดระบายความร้อน", monitor: "จอมอนิเตอร์", other: "ชิ้นส่วน",
-};
+const COMPONENT_TH = COMPONENT_TYPE_LABEL;
 
 // เดิมหน้านี้ดึงใบซ่อมที่ไม่ลบ "ทั้งหมดตั้งแต่เริ่มระบบ" มาเป็น findMany ก้อนเดียว (ไม่มี take เลย) แล้ว
 // filter/reduce เอาทุกอย่าง (active/totalCost/avgDays/costed list) ใน JS — โตไม่มีเพดานตามอายุระบบ

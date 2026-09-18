@@ -103,6 +103,23 @@ The printable request form for a purchase/requisition of new items **not yet** i
 by staff, which collides with FM-IT-19 in casual speech — when the term comes up, confirm which one
 is meant.
 
+**เลขที่เอกสาร (Document number)**:
+The number printed on a form's letterhead and footer. It is **the record's own permanent number**
+(`RP-2569-0023`, `LN-…`, `PR-…`, `RQ-…`), never a second running number minted at print time — one
+sheet of paper carries one number, and quoting it always leads back to exactly one record. A printed
+form therefore does not repeat that number as a field inside its own detail table.
+_Avoid_: `buildDocNo()` on any document that belongs to a record. It mints a date-time number and is
+reserved for reports that have no record of their own (a spend summary for a chosen period, say).
+
+**อะไหล่ซื้อเฉพาะงาน (Job-specific part)**:
+A part ordered for one repair rather than stocked (a power supply bought online the day it failed).
+It still passes through Stock — received in, then issued to the ticket — because that is where a
+part's **buying shop**, price and warranty live. The shop is recorded on the *receive*, never on the
+ticket.
+_Avoid_: putting the shop that sold the part into a Repair Ticket's vendor field. That field means
+the **service provider** who performed the repair, and vendor scorecards count tickets per vendor —
+a shop that only sold a part would start appearing as a repair shop.
+
 ### Repairs
 
 **Repair Ticket**:

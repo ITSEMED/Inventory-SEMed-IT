@@ -1,7 +1,6 @@
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { DocumentPreview } from "@/components/assets/document-preview";
-import { buildDocNo } from "@/lib/export/pdf-letterhead";
 import { buildApprovalSignature } from "@/lib/document-signature";
 import { resolveApproverDisplay } from "@/lib/resolve-approver";
 import { formatDate, formatDateTime } from "@/lib/utils";
@@ -38,7 +37,10 @@ export default async function ProcurementPrintPage({ params }: { params: Promise
     : [];
   const recipientByAssetId = new Map(assets.map((a) => [a.id, a.assignedEmployee?.fullName ?? null]));
 
-  const docNo = buildDocNo("PR", request.createdAt);
+  // เลขที่เอกสาร = เลขประจำตัวของ record เอง เลขเดียวทั้งใบ — เดิมใช้ buildDocNo() สร้างเลขรันชุดที่สอง
+  // จากวันเวลา (เช่น "PR-20260918-1119") มาแปะหัวกระดาษ/ท้ายกระดาษ ทั้งที่ในตารางก็พิมพ์เลขจริงอยู่แล้ว
+  // คนถือกระดาษจึงเห็นเลขขึ้นต้นเหมือนกันสองชุดในใบเดียว (ดู CONTEXT.md "เลขที่เอกสาร" — แก้ 2569-09-18)
+  const docNo = request.requestNo;
   const trackUrl = SITE_URL && request.trackToken ? `${SITE_URL}/track-request/${request.trackToken}` : null;
 
   // "ตรวจของชำรุด" (verified) คือขั้นที่มีคนจริงกดยืนยันในระบบปัจจุบัน (4 ขั้น: รอดำเนินการ→
@@ -120,7 +122,6 @@ export default async function ProcurementPrintPage({ params }: { params: Promise
         type: "fields",
         heading: "รายละเอียดคำขอ",
         fields: [
-          { label: "เลขที่คำขอ", value: request.requestNo },
           { label: "ผู้ขอเบิก", value: request.reporterName },
           { label: "แผนก", value: request.department?.name ?? "-" },
           { label: "เบอร์ติดต่อ", value: request.reporterPhone ?? "-" },

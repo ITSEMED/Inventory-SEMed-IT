@@ -6,6 +6,7 @@ import { scoreHit, rankHits, type SearchHit } from "@/lib/search-score";
 import { getTechnicianNames, getHandedOverByNames, getLoanAccessoryNames, getTonerCartridgeModels, getRackLocations, getPortRoomLabels, getSoftwarePublishers, getVendorServiceTypes } from "@/lib/lookups";
 import { accessRequestKindLabel } from "@/lib/access-request-flow";
 import type { AssetHit } from "@/components/assets/asset-picker";
+import { COMPONENT_TYPE_LABEL } from "@/lib/asset-component-spec";
 
 /** Search employees by name/code for issue pickers. */
 export async function searchEmployees(query: string): Promise<
@@ -464,11 +465,7 @@ export async function resolveScan(text: string): Promise<{ assetId: string | nul
   return { assetId: null, stockItemId: stockItem?.id ?? null };
 }
 
-/** ป้ายไทยของชนิดชิ้นส่วน (ใช้ในผลค้นหา) */
-const COMPONENT_LABEL_TH: Record<string, string> = {
-  cpu: "CPU", ram: "RAM", storage: "Storage", gpu: "การ์ดจอ", motherboard: "เมนบอร์ด",
-  psu: "Power Supply", case_chassis: "เคส", cooler: "ชุดระบายความร้อน", monitor: "จอมอนิเตอร์", other: "ชิ้นส่วน",
-};
+const COMPONENT_LABEL_TH = COMPONENT_TYPE_LABEL;
 
 /**
  * ค้นหาทั้งระบบ (topbar) — 9 entity ในการเดินทางเดียว
@@ -721,6 +718,9 @@ export async function searchStockItems(query: string, opts?: { allCategories?: b
   const rows = await prisma.stockItem.findMany({
     where: {
       isActive: true,
+      // เบิกได้เฉพาะของที่ยังมีในคลังจริง — อะไหล่ที่สั่งมาเฉพาะงานจะค้างเป็น 0 ถาวรหลังเบิกเข้าใบซ่อม
+      // (ดู purchasePartForRepair) ถ้ายังโชว์อยู่ในตัวเลือก รายการจะยาวขึ้นเรื่อย ๆ ด้วยของที่กดไปก็เบิกไม่ได้
+      onHand: { gt: 0 },
       ...(opts?.allCategories ? {} : { category: { code: SPARE_PARTS_CATEGORY_CODE } }),
       OR: query
         ? [

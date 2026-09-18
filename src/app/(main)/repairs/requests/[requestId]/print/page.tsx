@@ -1,7 +1,6 @@
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { DocumentPreview } from "@/components/assets/document-preview";
-import { buildDocNo } from "@/lib/export/pdf-letterhead";
 import { formatDate, formatDateTime } from "@/lib/utils";
 import { PRIORITY_META, STATUS_META } from "../../shared";
 import { isProgrammerStream } from "@/lib/programmer-workflow";
@@ -27,7 +26,10 @@ export default async function RequestReceiptPrintPage({ params }: { params: Prom
   });
   if (!request || request.deletedAt) notFound();
 
-  const docNo = buildDocNo("REQ", request.createdAt);
+  // เลขที่เอกสาร = เลขประจำตัวของ record เอง เลขเดียวทั้งใบ — เดิมใช้ buildDocNo() สร้างเลขรันชุดที่สอง
+  // จากวันเวลา (เช่น "REQ-20260918-1119") มาแปะหัวกระดาษ/ท้ายกระดาษ ทั้งที่ในตารางก็พิมพ์เลขจริงอยู่แล้ว
+  // คนถือกระดาษจึงเห็นเลขขึ้นต้นเหมือนกันสองชุดในใบเดียว (ดู CONTEXT.md "เลขที่เอกสาร" — แก้ 2569-09-18)
+  const docNo = request.requestNo;
   // หัวกระดาษต้องบอกว่าเป็นใบของระบบไหน — เดิม hardcode "ใบรับแจ้งปัญหา IT" ทุก stream ทำให้ใบของ
   // HIS/CRM พิมพ์ออกมาแล้วอ้างฝ่ายผิด (ผู้แจ้งเอาไปยื่นให้โปรแกรมเมอร์ แต่กระดาษเขียนว่าฝ่าย IT)
   const programmerStream = isProgrammerStream(request.stream.code);
@@ -45,7 +47,6 @@ export default async function RequestReceiptPrintPage({ params }: { params: Prom
   const qrDataUrl = trackUrl ? await (await import("qrcode")).default.toDataURL(trackUrl, { width: 160, margin: 1, errorCorrectionLevel: "M" }) : undefined;
 
   const detailFields: FormField[] = [
-    { label: "เลขที่คำร้อง", value: request.requestNo },
     { label: "วันที่แจ้ง", value: formatDateTime(request.createdAt) },
     { label: "ผู้แจ้ง", value: reporterName },
     { label: "เบอร์ติดต่อ", value: request.reporterPhone ?? "-" },

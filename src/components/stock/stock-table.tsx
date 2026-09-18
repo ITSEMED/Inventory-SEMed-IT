@@ -69,11 +69,14 @@ export function StockTable({
 }) {
   const router = useRouter();
 
+  // มุมมองเริ่มต้นคือ "มีของ" ไม่ใช่ "ทั้งหมด" — อะไหล่ที่สั่งมาเฉพาะงาน (buy-to-order) จะเหลือ 0 ตลอดไป
+  // หลังเบิกเข้าใบซ่อม ถ้าปล่อยให้ขึ้นปนในมุมมองหลัก รายการที่เป็นสต็อกจริงจะจมอยู่ในรายการซื้อครั้งเดียวจบ
+  // ที่สะสมขึ้นเรื่อย ๆ (ดู docs/adr/0017) — ของหมดยังดูได้ที่ชิป "หมด" และ "ทั้งหมด" ตามเดิม
   const filters: StatusFilter[] = [
-    { key: "all", label: "ทั้งหมด", count: data.length },
+    { key: "instock", label: "มีของ", count: data.filter((r) => stockStatus(r) !== "out").length, keys: ["ok", "low"] },
     { key: "low", label: "ใกล้หมด", count: data.filter((r) => stockStatus(r) === "low").length },
     { key: "out", label: "หมด", count: data.filter((r) => stockStatus(r) === "out").length },
-    { key: "ok", label: "ปกติ", count: data.filter((r) => stockStatus(r) === "ok").length },
+    { key: "all", label: "ทั้งหมด", count: data.length },
   ];
 
   const columns: Column<StockRow>[] = [
@@ -247,6 +250,7 @@ export function StockTable({
         searchText={(r) => [r.name, r.sku, r.barcode, r.variantLabel, r.categoryName, r.location, r.latestVendor].filter(Boolean).join(" ")}
         searchPlaceholder="ค้นหาชื่อ, SKU, บาร์โค้ด..."
         statusOf={(r) => stockStatus(r)}
+        defaultStatusFilter="instock"
         statusFilters={filters}
         onRowClick={(r) => router.push(`/stock/${r.id}`)}
         emptyIcon={<Boxes className="h-10 w-10 text-muted-foreground/30" />}

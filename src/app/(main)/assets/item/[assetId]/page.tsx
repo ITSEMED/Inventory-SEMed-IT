@@ -71,6 +71,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { getAgentDevice } from "@/lib/agent-computers-query";
 import { AgentHardwarePanel } from "@/components/agent-computers/agent-hardware-panel";
 import { AgentSecurityPanel } from "@/components/agent-computers/agent-security-panel";
+import { COMPONENT_TYPE_LABEL } from "@/lib/asset-component-spec";
 
 const CAT_ICON: Record<string, typeof Cpu> = {
   "01": Cpu, "02": Monitor, "05": Zap,
@@ -107,10 +108,7 @@ function Fact({ label, value }: { label: string; value: React.ReactNode }) {
   );
 }
 
-const COMPONENT_LABEL: Record<string, string> = {
-  cpu: "CPU", ram: "RAM", storage: "Storage/SSD", gpu: "การ์ดจอ", motherboard: "เมนบอร์ด",
-  psu: "Power Supply", case_chassis: "เคส", cooler: "ชุดระบายความร้อน", monitor: "จอมอนิเตอร์", other: "ชิ้นส่วนอื่น",
-};
+const COMPONENT_LABEL = COMPONENT_TYPE_LABEL;
 const MV_KIND_TH: Record<string, string> = { corrective: "ซ่อมเสีย", preventive: "บำรุงรักษา" };
 const MV_STATUS_TH: Record<string, string> = { open: "กำลังดำเนินการ", completed: "เสร็จสิ้น", cancelled: "ยกเลิก" };
 

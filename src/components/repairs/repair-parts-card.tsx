@@ -11,6 +11,7 @@ import { useConfirm } from "@/components/ui/use-confirm";
 import { cn, formatDateTime, formatDate, formatCurrency } from "@/lib/utils";
 import { searchStockItems } from "@/lib/actions/lookups";
 import { issueStock, deleteStockTransaction } from "@/lib/actions/stock";
+import { BuyPartDialog } from "./buy-part-dialog";
 
 type StockOption = { id: number; name: string; sku: string | null; onHand: number; unit: string; unitPrice: number | null; warrantyEnd: string | null };
 export type PendingPart = { stockItemId: number; name: string; unit: string; quantity: number; note: string | null; warrantyEnd: string | null; unitPrice: number | null };
@@ -102,10 +103,12 @@ function PartPicker({ onPick }: { onPick: (item: StockOption) => void }) {
  * เบิกอะไหล่เข้าใบซ่อม — 2 โหมด
  * - "ticket": เบิกตรงเข้าใบซ่อมที่เปิดอยู่แล้ว (เรียก issueStock ทันที)
  * - "pending": ยังไม่มีใบซ่อม (อยู่ในหน้าคำร้องที่ยังไม่แปลง) — สะสมรายการไว้ก่อน ส่งให้ parent ตอนกด "เปิดใบซ่อม"
+ *
+ * ปุ่ม "ซื้อมาใช้กับใบนี้" (อะไหล่สั่งเฉพาะงาน) มีเฉพาะโหมด "ticket" เพราะต้องมีใบซ่อมจริงให้ผูกก่อน
  */
 export function RepairPartsCard(
   props:
-    | { mode: "ticket"; ticketId: number; issued: IssuedPart[] }
+    | { mode: "ticket"; ticketId: number; ticketNo: string; issued: IssuedPart[] }
     | { mode: "pending"; pending: PendingPart[]; onPendingChange: (parts: PendingPart[]) => void }
 ) {
   const router = useRouter();
@@ -164,6 +167,15 @@ export function RepairPartsCard(
   return (
     <div className="space-y-2.5">
       <PartPicker onPick={pick} />
+
+      {props.mode === "ticket" && (
+        <div className="flex items-center gap-2 text-2xs text-muted-foreground">
+          <span className="h-px flex-1 bg-border" />
+          <span>หรือ ของที่เพิ่งสั่งซื้อมาเฉพาะงานนี้</span>
+          <span className="h-px flex-1 bg-border" />
+        </div>
+      )}
+      {props.mode === "ticket" && <BuyPartDialog ticketId={props.ticketId} ticketNo={props.ticketNo} />}
 
       {staged && (
         <div className="space-y-1.5 rounded-lg border border-primary/30 bg-primary/5 p-2.5">

@@ -55,10 +55,12 @@ export function unpackColFilters(v: string): Record<string, string> {
 const key = (k: string, ns?: string) => (ns ? `${ns}.${k}` : k);
 
 /** คืน patch สำหรับ `useUrlState().set()` — `null` แปลว่าลบ param นั้นทิ้ง */
-export function serializeTableState(s: TableUrlState, ns?: string): Record<string, string | null> {
+/** ชิปสถานะที่ตารางเลือกไว้ตอนเปิดหน้า — ไม่ใช่ "all" เสมอไป (ดู defaultStatusFilter ของ DataTable)
+ *  ค่านี้ถูกมองว่าเป็น "ไม่ได้กรอง" จึงไม่เขียนลง URL และเป็นค่าที่ parse กลับมาเมื่อ URL ว่าง */
+export function serializeTableState(s: TableUrlState, ns?: string, defaultStatus = "all"): Record<string, string | null> {
   return {
     [key("q", ns)]: s.search.trim() || null,
-    [key("s", ns)]: s.statusFilter && s.statusFilter !== "all" ? s.statusFilter : null,
+    [key("s", ns)]: s.statusFilter && s.statusFilter !== defaultStatus ? s.statusFilter : null,
     [key("sort", ns)]: s.sortKey ? `${s.sortKey}:${s.sortDir}` : null,
     [key("p", ns)]: s.page > 1 ? String(s.page) : null,
     [key("df", ns)]: s.dateFrom || null,
@@ -67,13 +69,13 @@ export function serializeTableState(s: TableUrlState, ns?: string): Record<strin
   };
 }
 
-export function parseTableState(params: URLSearchParams, ns?: string): TableUrlState {
+export function parseTableState(params: URLSearchParams, ns?: string, defaultStatus = "all"): TableUrlState {
   const raw = params.get(key("sort", ns)) ?? "";
   const [sortKey, dir] = raw.split(":");
   const page = Number(params.get(key("p", ns)));
   return {
     search: params.get(key("q", ns)) ?? "",
-    statusFilter: params.get(key("s", ns)) || "all",
+    statusFilter: params.get(key("s", ns)) || defaultStatus,
     sortKey: sortKey || null,
     sortDir: dir === "desc" ? "desc" : "asc",
     page: Number.isFinite(page) && page >= 1 ? Math.floor(page) : 1,
@@ -84,8 +86,8 @@ export function parseTableState(params: URLSearchParams, ns?: string): TableUrlS
 }
 
 /** ใช้เทียบว่าสถานะบนจอกับใน URL ตรงกันหรือยัง (กันเขียน/อ่านวนกัน) */
-export function tableStateSignature(s: TableUrlState, ns?: string): string {
-  const ser = serializeTableState(s, ns);
+export function tableStateSignature(s: TableUrlState, ns?: string, defaultStatus = "all"): string {
+  const ser = serializeTableState(s, ns, defaultStatus);
   return Object.entries(ser)
     .filter(([, v]) => v !== null)
     .sort(([a], [b]) => a.localeCompare(b))

@@ -322,6 +322,115 @@ export async function issueStock(input: {
   return moveStock({ ...input, issueType: input.issueType ?? "internal", txnType: "issue", delta: -Math.abs(input.quantity) });
 }
 
+/**
+ * ซื้ออะไหล่มาใช้กับใบซ่อมใบเดียว (buy-to-order) — รับเข้าคลังแล้วเบิกออกให้ใบนั้นในคราวเดียว
+ *
+ * ทำไมต้องผ่านคลังทั้งที่ของไม่ได้ตั้งใจสต็อก: "ร้านที่ซื้อ" · ราคา · ประกันอะไหล่ เก็บอยู่ที่
+ * StockTransaction เท่านั้น ถ้าข้ามคลังไปพิมพ์ตัวเลขลงค่าซ่อมตรง ๆ สามอย่างนี้จะไม่ถูกบันทึกที่ไหนเลย
+ * และเคลมประกันอะไหล่ทีหลังไม่ได้ (ดู CONTEXT.md "อะไหล่ซื้อเฉพาะงาน" + docs/adr/0017)
+ *
+ * รับเข้า+เบิกออกอยู่ใน $transaction เดียว และ **ไม่เรียก moveStock ซ้ำสองรอบ** เพราะสองรอบนั้นเป็นคนละ
+ * ธุรกรรม — ถ้ารอบเบิกพัง ของจะค้างเป็นยอดคงเหลือที่ไม่มีใครตั้งใจให้มี ผลรวมต่อ onHand ของที่นี่เป็น
+ * ศูนย์พอดี (+qty แล้ว -qty) จึงไม่ต้องใช้ atomicDecrementOnHand: ไม่มีทาง oversell ของที่เพิ่งรับเข้าเอง
+ */
+export async function purchasePartForRepair(input: {
+  repairTicketId: number;
+  name: string;
+  brand?: string | null;
+  model?: string | null;
+  unit?: string | null;
+  quantity: number;
+  vendorName: string;
+  unitPrice: number;
+  /** วันหมดประกันของอะไหล่ล็อตนี้ — ไม่บังคับ */
+  partWarrantyEnd?: string | null;
+  note?: string | null;
+}): Promise<ActionResult & { stockItemId?: number }> {
+  try {
+    const { email } = await requireCap("stock:write");
+    const name = input.name?.trim();
+    if (!name) return { ok: false, error: "ต้องระบุชื่ออะไหล่" };
+    if (!input.vendorName?.trim()) return { ok: false, error: "ต้องระบุร้านที่ซื้อ" };
+    if (!Number.isFinite(input.quantity) || input.quantity <= 0) return { ok: false, error: "จำนวนต้องมากกว่า 0" };
+    if (!Number.isFinite(input.unitPrice) || input.unitPrice < 0) return { ok: false, error: "ต้องระบุราคาต่อหน่วย" };
+    const unit = input.unit?.trim() || "ชิ้น";
+    if (/^\d+$/.test(unit)) return { ok: false, error: "หน่วยนับต้องไม่ใช่ตัวเลขล้วน" };
+
+    const ticket = await prisma.repairTicket.findUnique({
+      where: { id: input.repairTicketId },
+      select: { id: true, ticketNo: true, deletedAt: true },
+    });
+    if (!ticket || ticket.deletedAt) return { ok: false, error: "ไม่พบใบซ่อมนี้" };
+
+    const vendorId = await resolveVendorId(input.vendorName);
+    // หมวด "อะไหล่" (16) — ของที่ซื้อมาเปลี่ยนชิ้นส่วนอยู่หมวดนี้เสมอ จะได้โผล่ในตัวเลือกอะไหล่ของใบซ่อม
+    // ใบอื่นด้วยถ้าเหลือของ (ดู SPARE_PARTS_CATEGORY_CODE ใน actions/lookups.ts)
+    const spareCategory = await prisma.assetCategory.findFirst({ where: { code: "16" }, select: { id: true } });
+
+    // ใช้กติกากันของซ้ำชุดเดียวกับ createStockItem (ชื่อ+ยี่ห้อ+รุ่น ไม่สนตัวพิมพ์) — ซื้อของรุ่นเดิมซ้ำ
+    // ครั้งที่สองต้องไปต่อที่รายการเดิม ไม่ใช่สร้างแถวใหม่ทุกครั้งจนคลังบวม
+    const norm = (v: string | null | undefined) => (v?.trim().toLowerCase() || null);
+    const candidates = await prisma.stockItem.findMany({
+      where: { name: { equals: name, mode: "insensitive" } },
+      select: { id: true, brand: true, model: true, variantLabel: true },
+    });
+    const existing = candidates.find(
+      (c) => norm(c.brand) === norm(input.brand) && norm(c.model) === norm(input.model) && norm(c.variantLabel) === null,
+    );
+
+    const stockItemId = await prisma.$transaction(async (tx) => {
+      const item = existing
+        ? await tx.stockItem.findUniqueOrThrow({ where: { id: existing.id } })
+        : await tx.stockItem.create({
+            data: {
+              name, brand: input.brand?.trim() || null, model: input.model?.trim() || null,
+              categoryId: spareCategory?.id ?? null, unit, onHand: 0, reorderLevel: 0,
+              unitPrice: input.unitPrice,
+            },
+          });
+
+      const afterReceive = item.onHand + input.quantity;
+      await tx.stockTransaction.create({
+        data: {
+          stockItemId: item.id, txnType: "receive", quantity: input.quantity, balanceAfter: afterReceive,
+          performedByEmail: email, vendorId, unitPrice: input.unitPrice,
+          warrantyEnd: parseDateInput(input.partWarrantyEnd ?? null),
+          note: `ซื้อเพื่อใช้กับใบซ่อม ${ticket.ticketNo}`,
+        },
+      });
+      await tx.stockTransaction.create({
+        data: {
+          stockItemId: item.id, txnType: "issue", quantity: input.quantity, balanceAfter: item.onHand,
+          performedByEmail: email, unitPrice: input.unitPrice, issueType: "internal",
+          repairTicketId: ticket.id, partWarrantyEnd: parseDateInput(input.partWarrantyEnd ?? null),
+          note: input.note?.trim() || null,
+        },
+      });
+      // ยอดคงเหลือกลับมาเท่าเดิม (รับเข้าแล้วเบิกออกทันที) — อัปเดตเฉพาะราคา/ประกันล่าสุดของสินค้า
+      await tx.stockItem.update({
+        where: { id: item.id },
+        data: {
+          unitPrice: input.unitPrice,
+          ...(input.partWarrantyEnd ? { warrantyEnd: parseDateInput(input.partWarrantyEnd) } : {}),
+        },
+      });
+      return item.id;
+    });
+
+    await logAudit({
+      entity: "stock_item", entityId: stockItemId, entityRef: name, action: "update", byEmail: email,
+      summary: `ซื้ออะไหล่ ${name} ${input.quantity} ${unit} จาก ${input.vendorName.trim()} ใช้กับใบซ่อม ${ticket.ticketNo}`,
+    });
+    revalidateStock(stockItemId);
+    revalidateStockLookups();
+    revalidatePath(`/repairs/${ticket.ticketNo}`);
+    updateTag("dashboard-alerts");
+    return { ok: true, stockItemId };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
 // ─── เบิกของที่ "canConvertToAsset" (เช่น แฟลชไดร์ฟ) — 2 เส้นทางตามปลายทาง ─────────
 
 /**

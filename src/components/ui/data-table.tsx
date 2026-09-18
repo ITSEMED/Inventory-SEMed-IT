@@ -29,7 +29,14 @@ export type Column<T> = {
   thClassName?: string;
 };
 
-export type StatusFilter = { key: string; label: string; count: number };
+export type StatusFilter = {
+  key: string;
+  label: string;
+  count: number;
+  /** ชิปที่ครอบหลายสถานะในอันเดียว (เช่น "มีของ" = ok + low) — ไม่ใส่ = จับคู่กับ key ตรง ๆ เหมือนเดิม
+   *  จำเป็นเพราะ statusOf() คืนสถานะได้แถวละหนึ่งค่า แต่บางมุมมองอยากรวมหลายสถานะเป็นชิปเดียว */
+  keys?: string[];
+};
 
 export type ViewCtx<T> = {
   visibleKeys: Set<string>;
@@ -65,6 +72,9 @@ interface DataTableProps<T> {
   /** Returns the status key of a row (for status filter buttons). */
   statusOf?: (row: T) => string;
   statusFilters?: StatusFilter[];
+  /** ชิปที่เลือกไว้ตอนเปิดหน้าครั้งแรก — ไม่ใส่ = "all" (เห็นทุกแถว) ตามเดิม
+   *  ใช้เมื่อ "ทุกแถว" ไม่ใช่มุมมองที่มีประโยชน์ที่สุด เช่นคลังที่มีรายการซื้อครั้งเดียวจบค้างอยู่เยอะ */
+  defaultStatusFilter?: string;
   /** Extra toolbar content on the right (e.g. add button). */
   toolbar?: ReactNode;
   onRowClick?: (row: T) => void;
@@ -104,6 +114,7 @@ export function DataTable<T>({
   searchPlaceholder = "ค้นหา...",
   statusOf,
   statusFilters,
+  defaultStatusFilter,
   toolbar,
   onRowClick,
   emptyText = "ไม่พบข้อมูล",
@@ -124,7 +135,7 @@ export function DataTable<T>({
   const [viewMode, setViewMode] = useState<string>("table");
   const [showSortMenu, setShowSortMenu] = useState(false);
   const [selected, setSelected] = useState<Set<string | number>>(new Set());
-  const [statusFilter, setStatusFilter] = useState("all");
+  const [statusFilter, setStatusFilter] = useState(defaultStatusFilter ?? "all");
   const [sortKey, setSortKey] = useState<string | null>(null);
   const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
   const [page, setPage] = useState(1);
@@ -262,7 +273,11 @@ export function DataTable<T>({
     const q = search.toLowerCase().trim();
     const activeFilters = Object.entries(colFilters).filter(([, v]) => v.trim());
     let rows = data.filter((r) => {
-      if (statusFilter !== "all" && statusOf && statusOf(r) !== statusFilter) return false;
+      if (statusFilter !== "all" && statusOf) {
+        const chip = statusFilters?.find((f) => f.key === statusFilter);
+        const allowed = chip?.keys ?? [statusFilter];
+        if (!allowed.includes(statusOf(r))) return false;
+      }
       if (q && searchText && !searchText(r).toLowerCase().includes(q)) return false;
       for (const [key, val] of activeFilters) {
         const col = columns.find((c) => c.key === key);
@@ -287,7 +302,7 @@ export function DataTable<T>({
       }
     }
     return rows;
-  }, [data, search, statusFilter, statusOf, searchText, sortKey, sortDir, columns, colFilters, dateRange, dateFrom, dateTo]);
+  }, [data, search, statusFilter, statusFilters, statusOf, searchText, sortKey, sortDir, columns, colFilters, dateRange, dateFrom, dateTo]);
 
   // แจ้งชุดกรองล่าสุด (ครบทุกแถว ไม่ตัดหน้า) ให้ผู้เรียกที่ขอไว้ — ไม่ใส่ prop นี้ไม่มีผลอะไรเลย
   useEffect(() => {
@@ -323,7 +338,7 @@ export function DataTable<T>({
           ครอบไว้ที่นี่ทีเดียว หน้าที่เรียก DataTable จึงไม่ต้องรู้เรื่องนี้ */}
       {urlState && (
         <Suspense fallback={null}>
-          <DataTableUrlSync ns={tableId} state={urlSnapshot} onRestore={restoreFromUrl} />
+          <DataTableUrlSync ns={tableId} state={urlSnapshot} onRestore={restoreFromUrl} defaultStatusFilter={defaultStatusFilter} />
         </Suspense>
       )}
       {/* Toolbar */}

@@ -16,11 +16,15 @@ import {
  * ตารางที่ไม่เปิด `urlState` จะไม่ render คอมโพเนนต์นี้เลย → พฤติกรรมเดิมเป๊ะ
  */
 export function DataTableUrlSync({
-  ns, state, onRestore,
+  ns, state, onRestore, defaultStatusFilter,
 }: {
   ns?: string;
   state: TableUrlState;
   onRestore: (s: TableUrlState) => void;
+  /** ชิปที่ตารางเลือกไว้เองตอนเปิดหน้า — ต้องส่งมาด้วย ไม่งั้นชั้น URL จะถือว่า "all" คือค่าเริ่มต้น
+   *  แล้วดึงตารางกลับไป "all" ทันทีที่ effect รอบสองทำงาน (React StrictMode รัน effect ซ้ำใน dev
+   *  ซึ่งเข้าเงื่อนไข "URL ไม่ตรงกับ state" พอดี) — บั๊กจริงที่เจอตอนทำ defaultStatusFilter 2569-09-18 */
+  defaultStatusFilter?: string;
 }) {
   const { params, set } = useUrlState();
   const restored = useRef(false);
@@ -28,20 +32,20 @@ export function DataTableUrlSync({
   const lastPushed = useRef<string | null>(null);
 
   const urlSig = (() => {
-    const parsed = parseTableState(params, ns);
-    return tableStateSignature(parsed, ns);
+    const parsed = parseTableState(params, ns, defaultStatusFilter);
+    return tableStateSignature(parsed, ns, defaultStatusFilter);
   })();
-  const stateSig = tableStateSignature(state, ns);
+  const stateSig = tableStateSignature(state, ns, defaultStatusFilter);
 
   // ครั้งแรก + ทุกครั้งที่ URL เปลี่ยนจากภายนอก (กด Back/แปะลิงก์) → เอาค่าจาก URL มาใส่ตาราง
   useEffect(() => {
     if (!restored.current) {
       restored.current = true;
-      if (urlSig) onRestore(parseTableState(params, ns));
+      if (urlSig) onRestore(parseTableState(params, ns, defaultStatusFilter));
       return;
     }
     if (urlSig !== stateSig && urlSig !== lastPushed.current) {
-      onRestore(parseTableState(params, ns));
+      onRestore(parseTableState(params, ns, defaultStatusFilter));
     }
     // ตั้งใจผูกกับลายเซ็นของ URL อย่างเดียว — ถ้าใส่ onRestore/state เข้าไปจะวนกันเอง
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -54,7 +58,7 @@ export function DataTableUrlSync({
     if (!restored.current) return;
     if (stateSig === urlSig) return;
     lastPushed.current = stateSig;
-    set(serializeTableState(state, ns), "replace");
+    set(serializeTableState(state, ns, defaultStatusFilter), "replace");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stateSig]);
 

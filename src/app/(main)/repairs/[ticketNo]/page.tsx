@@ -1,7 +1,7 @@
 import { Breadcrumb } from "@/components/layout/breadcrumb";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Store, Receipt, ShieldCheck, Stethoscope, Wrench, User2, Hash, UserRound, Network, ScrollText, Cpu, Inbox, Phone, Trash2 } from "lucide-react";
+import { Store, Receipt, ShieldCheck, Stethoscope, Wrench, User2, Hash, UserRound, Network, ScrollText, Cpu, Inbox, Phone, Trash2, Printer } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { PageShell } from "@/components/layout/page-shell";
 import { BackButton } from "@/components/assets/back-button";
@@ -22,7 +22,6 @@ import { RepairPartsCard } from "@/components/repairs/repair-parts-card";
 import { RepairDetailTabs } from "@/components/repairs/repair-detail-tabs";
 import { RepairApproveButton } from "@/components/repairs/repair-approve-button";
 import { RepairEditDialog } from "@/components/repairs/repair-edit-dialog";
-import { PrintPageButton } from "@/components/ui/print-page-button";
 import { PrintComponentLabelButton } from "@/components/repairs/print-component-label-button";
 import { getOperator, hasCap } from "@/lib/actions/_session";
 import { getRepairApprovalThreshold, needsRepairApproval } from "@/lib/repair-approval";
@@ -31,13 +30,11 @@ import { resolveName } from "@/lib/user-names";
 import { getAssetRepairHistoryRows } from "@/lib/queries/asset-repair-cost";
 import { buildAssetRepairTrend } from "@/lib/asset-repair-trend";
 import { AssetRepairHistoryTab } from "@/components/repairs/asset-repair-history-tab";
+import { COMPONENT_TYPE_LABEL } from "@/lib/asset-component-spec";
 
 export const dynamic = "force-dynamic";
 
-const COMPONENT_TH: Record<string, string> = {
-  cpu: "CPU", ram: "RAM", storage: "Storage", gpu: "การ์ดจอ", motherboard: "เมนบอร์ด",
-  psu: "Power Supply", case_chassis: "เคส", cooler: "ชุดระบายความร้อน", monitor: "จอมอนิเตอร์", other: "ชิ้นส่วน",
-};
+const COMPONENT_TH = COMPONENT_TYPE_LABEL;
 
 const AUDIT_ACTION_LABEL: Record<string, string> = { create: "เปิดใบงาน", update: "แก้ไข", delete: "ลบ", view: "เปิดดู" };
 
@@ -218,7 +215,6 @@ export default async function RepairTicketPage({ params }: { params: Promise<{ t
             <div className="no-print flex flex-wrap items-center gap-1.5">
               {needsApproval && canApprove && <RepairApproveButton id={ticket.id} approved={false} />}
               {ticket.approvedAt && canApprove && <RepairApproveButton id={ticket.id} approved={true} />}
-              <PrintPageButton label="พิมพ์ใบซ่อม" />
               {ticket.assetComponentId != null && (
                 <PrintComponentLabelButton
                   ticketNo={ticket.ticketNo}
@@ -228,8 +224,11 @@ export default async function RepairTicketPage({ params }: { params: Promise<{ t
                   label="พิมพ์ป้ายชิ้นส่วนซ้ำ"
                 />
               )}
+              {/* ทางพิมพ์ใบซ่อมมีทางเดียว = ฟอร์ม react-pdf ที่ /print — เดิมมีปุ่ม window.print() ของหน้าจอ
+                  คู่กันอยู่ด้วย ซึ่งพิมพ์ทุกแท็บ+ช่องกรอก+ปุ่มลงกระดาษ 3 หน้าและไม่มีหัวกระดาษ/ช่องเซ็น
+                  (หน้านี้เป็นหน้าเดียวในแอปที่เคยมีปุ่มแบบนั้น เอกสารอื่นทุกใบมีแต่ฟอร์ม) — ตัดออก 2569-09-18 */}
               <Link href={`/repairs/${ticket.ticketNo}/print`} className="inline-flex items-center gap-1 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground hover:bg-foreground/[0.04]">
-                🖨️ ใบซ่อมแบบฟอร์ม (เซ็นได้)
+                <Printer className="h-3.5 w-3.5" aria-hidden="true" /> พิมพ์ใบซ่อม
               </Link>
               {canEdit && (
                 <RepairEditDialog init={{
@@ -423,6 +422,7 @@ export default async function RepairTicketPage({ params }: { params: Promise<{ t
                 <RepairPartsCard
                   mode="ticket"
                   ticketId={ticket.id}
+                  ticketNo={ticket.ticketNo}
                   issued={ticket.stockTransactions.map((t) => ({ id: t.id, stockItemName: t.stockItem.name, quantity: t.quantity, unit: t.stockItem.unit, note: t.note, createdAt: t.createdAt.toISOString(), warrantyEnd: t.partWarrantyEnd ? t.partWarrantyEnd.toISOString() : null, unitPrice: t.unitPrice != null ? Number(t.unitPrice) : null }))}
                 />
               ),

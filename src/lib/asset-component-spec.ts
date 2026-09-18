@@ -21,3 +21,16 @@ export const SPEC_FIELD_BY_COMPONENT_TYPE: Partial<Record<ComponentType, "cpu" |
   cooler: "cooler",
   other: "otherSpec",
 };
+
+/**
+ * ชื่อไทยของชนิดชิ้นส่วน (BOM) — แหล่งเดียวของทั้งระบบ
+ *
+ * เดิมตารางนี้ถูกก๊อปไว้ 5 ที่ (หน้ารายละเอียดอุปกรณ์ · หน้างานซ่อม · หน้าใบซ่อม · actions/asset-components ·
+ * actions/lookups) และเริ่มเพี้ยนกันแล้วจริง — หน้ารายละเอียดอุปกรณ์เขียน "Storage/SSD" กับ "ชิ้นส่วนอื่น"
+ * ส่วนอีก 4 ที่เขียน "Storage" กับ "ชิ้นส่วน" คนคนเดียวกันจึงเห็นชื่อชนิดเดียวกันไม่ตรงกันระหว่างหน้า
+ * (รวมมาไว้ที่นี่ 2569-09-18 โดยยึดถ้อยคำของฝั่งที่มี 4 เสียง เพื่อให้หน้าอื่นไม่เปลี่ยนตาม)
+ */
+export const COMPONENT_TYPE_LABEL: Record<string, string> = {
+  cpu: "CPU", ram: "RAM", storage: "Storage", gpu: "การ์ดจอ", motherboard: "เมนบอร์ด",
+  psu: "Power Supply", case_chassis: "เคส", cooler: "ชุดระบายความร้อน", monitor: "จอมอนิเตอร์", other: "ชิ้นส่วน",
+};

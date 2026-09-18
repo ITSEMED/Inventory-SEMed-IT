@@ -1,7 +1,6 @@
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { DocumentPreview } from "@/components/assets/document-preview";
-import { buildDocNo } from "@/lib/export/pdf-letterhead";
 import { buildApprovalSignature } from "@/lib/document-signature";
 import { getSignedUrl } from "@/lib/media";
 import { formatDate, formatDateTime } from "@/lib/utils";
@@ -26,7 +25,10 @@ export default async function LoanPrintPage({ params }: { params: Promise<{ loan
   });
   if (!loan) notFound();
 
-  const docNo = buildDocNo("LN", loan.createdAt);
+  // เลขที่เอกสาร = เลขประจำตัวของ record เอง เลขเดียวทั้งใบ — เดิมใช้ buildDocNo() สร้างเลขรันชุดที่สอง
+  // จากวันเวลา (เช่น "LN-20260918-1119") มาแปะหัวกระดาษ/ท้ายกระดาษ ทั้งที่ในตารางก็พิมพ์เลขจริงอยู่แล้ว
+  // คนถือกระดาษจึงเห็นเลขขึ้นต้นเหมือนกันสองชุดในใบเดียว (ดู CONTEXT.md "เลขที่เอกสาร" — แก้ 2569-09-18)
+  const docNo = loan.loanNo;
   const trackUrl = SITE_URL && loan.trackToken ? `${SITE_URL}/track-loan/${loan.trackToken}` : null;
   const borrowerFullName = [loan.borrowerName, loan.borrowerSurname].filter(Boolean).join(" ");
   const assetLabel = loan.asset.deviceName ?? loan.asset.brand ?? loan.asset.category.nameTh;
@@ -76,7 +78,6 @@ export default async function LoanPrintPage({ params }: { params: Promise<{ loan
         type: "fields",
         heading: "รายละเอียดการยืม",
         fields: [
-          { label: "เลขที่ใบยืม", value: loan.loanNo },
           { label: "อุปกรณ์", value: `${loan.asset.assetId} · ${assetLabel}` },
           { label: "Serial No.", value: loan.asset.serialNo ?? "-" },
           { label: "ผู้ยืม", value: borrowerFullName },
