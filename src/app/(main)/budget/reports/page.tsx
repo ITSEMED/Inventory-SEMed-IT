@@ -7,25 +7,41 @@ import { PageShell } from "@/components/layout/page-shell";
 import { BudgetSubnav } from "@/components/budget/budget-subnav";
 import { Card } from "@/components/ui/card";
 import { formatCurrency, formatDate } from "@/lib/utils";
-import { getBudgetSummary } from "@/lib/budget-aggregate";
+import { getBudgetSummary, getYearlyPlanTotals } from "@/lib/budget-aggregate";
 import { expenseNet } from "@/lib/budget-expense-totals";
 import { buildBudgetFinancialSpec } from "@/lib/export/budget-financial-spec";
 import { PdfExportButton } from "@/components/reports/pdf-export-button";
 import { BudgetExport } from "@/components/budget/budget-export";
+import { projectProgress } from "@/lib/budget-project-progress";
+import { beToCe } from "@/lib/utils/project-weeks";
+// ⚠️ PROTOTYPE (wayfinder ticket #42) — ลบ 2 import นี้ทิ้งพร้อม case "variant" ด้านล่างหลังตัดสินใจแล้ว
+import { PrototypeSwitcher } from "./_prototype-switcher";
+import { VariantA, VariantB, VariantC, type ReportsPrototypeData } from "./_prototype-variants";
 
 const MK = ["m01","m02","m03","m04","m05","m06","m07","m08","m09","m10","m11","m12"] as const;
 const CHANNEL: Record<string, string> = { transfer: "เงินโอน", cash: "เงินสด", cheque: "เช็ค", credit: "บัตรเครดิต" };
+const monthIdxOf = (iso: string) => Math.max(0, Math.min(11, new Date(iso).getMonth()));
 
-export default async function BudgetReportsPage({ searchParams }: { searchParams: Promise<{ y?: string }> }) {
+export default async function BudgetReportsPage({ searchParams }: { searchParams: Promise<{ y?: string; variant?: string }> }) {
   await requireStaff();
-  const { y } = await searchParams;
+  const { y, variant } = await searchParams;
   const year = Number(y) || currentBudgetYearBE();
 
-  const [sum, plan, expenses, op] = await Promise.all([
+  const [sum, plan, expenses, op, prior, yearly, projects] = await Promise.all([
     getBudgetSummary(year),
     prisma.budgetPlan.findUnique({ where: { fiscalYearBE: year }, include: { lines: { where: { deletedAt: null }, include: { category: true }, orderBy: [{ category: { sortOrder: "asc" } }, { sortOrder: "asc" }] } } }),
     prisma.expense.findMany({ where: { fiscalYearBE: year, deletedAt: null }, include: { category: { select: { nameTh: true } }, vendor: { select: { name: true } } }, orderBy: [{ date: "asc" }] }),
     getOperator(),
+    // ⚠️ PROTOTYPE — 3 query ด้านล่าง (prior/yearly/projects) ใช้แค่ตอน ?variant= เท่านั้น ลบทิ้งพร้อมกัน
+    variant ? getBudgetSummary(year - 1) : Promise.resolve(null),
+    variant ? getYearlyPlanTotals(year, 4) : Promise.resolve([]),
+    variant
+      ? prisma.budgetProject.findMany({
+          where: { fiscalYearBE: year, deletedAt: null },
+          orderBy: [{ startDate: "asc" }, { id: "asc" }],
+          select: { id: true, name: true, status: true, budget: true, progress: true, startDate: true, endDate: true, activities: { select: { id: true, name: true, startDate: true, targetDate: true, weeks: { select: { slot: true } } } } },
+        })
+      : Promise.resolve([]),
   ]);
 
   const now = new Date();
@@ -52,6 +68,52 @@ export default async function BudgetReportsPage({ searchParams }: { searchParams
     "หัก ณ ที่จ่าย": Number(e.whtAmount), สุทธิ: expenseNet({ baseAmount: Number(e.baseAmount), vatAmount: Number(e.vatAmount), whtAmount: Number(e.whtAmount) }),
     ช่องทาง: CHANNEL[e.paymentChannel], สถานะ: e.status === "paid" ? "จ่ายแล้ว" : "จองงบ",
   }));
+
+  // ⚠️ PROTOTYPE (wayfinder ticket #42) — ลบบล็อกนี้ทั้งหมดพร้อม if(variant) ด้านล่างหลังตัดสินใจแล้ว
+  let prototypeData: ReportsPrototypeData | null = null;
+  if (variant) {
+    const now = new Date();
+    const yearCe = beToCe(year);
+    const vendorMap = new Map<string, { total: number; count: number }>();
+    for (const e of expenseSheet) {
+      const key = e.ผู้ขาย || "(ไม่ระบุผู้ขาย)";
+      const row = vendorMap.get(key) ?? { total: 0, count: 0 };
+      row.total += e.สุทธิ; row.count += 1;
+      vendorMap.set(key, row);
+    }
+    prototypeData = {
+      year,
+      totals: sum.totals,
+      priorTotals: { plan: prior?.totals.plan ?? 0 },
+      yearly,
+      planByMonth: sum.planByMonth,
+      paidByMonth: sum.paidByMonth,
+      categories: sum.categories,
+      planLines: (plan?.lines ?? []).map((l) => ({ id: l.id, name: l.name, categoryNameTh: l.category.nameTh, capex: l.capex, total: MK.reduce((s, k) => s + Number(l[k]), 0) })),
+      expenses: expenseSheet.map((e) => ({ docNo: e.เลขที่, date: e.วันที่, title: e.รายการ, categoryNameTh: e.หมวด, vendorName: e.ผู้ขาย, net: e.สุทธิ, status: e.สถานะ })),
+      vendorBreakdown: [...vendorMap.entries()].map(([name, v]) => ({ name, ...v })).sort((a, b) => b.total - a.total).slice(0, 12),
+      projects: projects.map((p) => {
+        const progress = projectProgress({
+          startDate: p.startDate.toISOString(), endDate: p.endDate.toISOString(), manualProgress: p.progress,
+          activities: p.activities.map((a) => ({ id: a.id, name: a.name, startDate: a.startDate.toISOString(), targetDate: a.targetDate.toISOString(), actualSlots: a.weeks.map((w) => w.slot) })),
+          yearCe, now,
+        });
+        return { id: p.id, name: p.name, status: p.status, startMonth: monthIdxOf(p.startDate.toISOString()), endMonth: monthIdxOf(p.endDate.toISOString()), planPct: progress.planPct, resultPct: progress.resultPct };
+      }),
+    };
+  }
+
+  if (prototypeData) {
+    return (
+      <PageShell title="รายงาน & ส่งออก" subtitle={`งบประมาณ IT · ปีงบ ${year} · โรงพยาบาลซีเมดลีฟวิ่งแคร์ · ตัวอย่าง (ticket #42)`}>
+        <BudgetSubnav year={year} />
+        {variant === "B" && <VariantB d={prototypeData} />}
+        {variant === "C" && <VariantC d={prototypeData} />}
+        {variant !== "B" && variant !== "C" && <VariantA d={prototypeData} />}
+        <PrototypeSwitcher />
+      </PageShell>
+    );
+  }
 
   return (
     <PageShell title="รายงาน & ส่งออก" subtitle={`งบประมาณ IT · ปีงบ ${year} · โรงพยาบาลซีเมดลีฟวิ่งแคร์`}>
