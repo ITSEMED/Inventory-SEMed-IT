@@ -17,7 +17,8 @@ import { buildBudgetFinancialSpec, buildBudgetBoardSpec } from "@/lib/export/bud
 import { PdfExportButton } from "@/components/reports/pdf-export-button";
 import { BudgetExport } from "@/components/budget/budget-export";
 import { projectProgress } from "@/lib/budget-project-progress";
-import { Wallet, TrendingUp, Building2, ArrowRight, Users } from "lucide-react";
+import { buildProjectExpenseCross, projectTotals } from "@/lib/budget-project-expense-cross";
+import { Wallet, TrendingUp, Building2, ArrowRight, Users, FolderKanban } from "lucide-react";
 import type { ExpenseStatus } from "@prisma/client";
 
 // รายงานหน้านี้แบ่งตาม "ใครอ่าน" (ยืนยันกับผู้ใช้ผ่าน prototype ของ wayfinder ticket #42 — เลือก
@@ -49,7 +50,7 @@ export default async function BudgetReportsPage({ searchParams }: { searchParams
   const [categories, plan, expenses, op, priorSum, projects] = await Promise.all([
     prisma.budgetCategory.findMany({ orderBy: { sortOrder: "asc" } }),
     prisma.budgetPlan.findUnique({ where: { fiscalYearBE: year }, include: { lines: { where: { deletedAt: null }, include: { category: true }, orderBy: [{ category: { sortOrder: "asc" } }, { sortOrder: "asc" }] } } }),
-    prisma.expense.findMany({ where: { fiscalYearBE: year, deletedAt: null }, include: { category: { select: { nameTh: true } }, vendor: { select: { name: true } } }, orderBy: [{ date: "asc" }] }),
+    prisma.expense.findMany({ where: { fiscalYearBE: year, deletedAt: null }, include: { category: { select: { nameTh: true } }, vendor: { select: { name: true } }, project: { select: { id: true, name: true } } }, orderBy: [{ date: "asc" }] }),
     getOperator(),
     getBudgetSummary(year - 1),
     prisma.budgetProject.findMany({
@@ -68,7 +69,17 @@ export default async function BudgetReportsPage({ searchParams }: { searchParams
   const generatedAt = new Intl.DateTimeFormat("th-TH", { dateStyle: "medium", timeStyle: "short" }).format(now);
   const preparedBy = op.name ? { name: op.name, jobTitle: op.jobTitle } : undefined;
 
-  const financialPdfSpec = buildBudgetFinancialSpec({ year, summary: sum, generatedAt, preparedBy });
+  // หมวดงบ x โครงการ (R7, wayfinder ticket #44) — คำนวณจาก expenses ชุดเดียวกับ sum ด้านบน
+  // (net เดียวกับที่ตาราง/PDF อื่นในหน้านี้ใช้) ไม่ยิง query เพิ่ม
+  const projectCross = buildProjectExpenseCross(expenses.map((e) => ({
+    projectId: e.projectId, projectName: e.project?.name ?? null,
+    categoryId: e.categoryId, categoryNameTh: e.category.nameTh,
+    net: expenseNet({ baseAmount: Number(e.baseAmount), vatAmount: Number(e.vatAmount), whtAmount: Number(e.whtAmount) }),
+  })));
+
+  const projectTotalsRows = projectTotals(projectCross.byProject);
+
+  const financialPdfSpec = buildBudgetFinancialSpec({ year, summary: sum, projectCross, generatedAt, preparedBy });
   const delayedProjects = projects.filter((p) => p.status === "delayed").length;
   const boardPdfSpec = buildBudgetBoardSpec({
     year, summary: sum, priorPlanTotal: priorSum.totals.plan,
@@ -106,6 +117,14 @@ export default async function BudgetReportsPage({ searchParams }: { searchParams
     "หัก ณ ที่จ่าย": Number(e.whtAmount), สุทธิ: expenseNet({ baseAmount: Number(e.baseAmount), vatAmount: Number(e.vatAmount), whtAmount: Number(e.whtAmount) }),
     ช่องทาง: CHANNEL[e.paymentChannel], สถานะ: EXPENSE_STATUS_LABEL[e.status],
   }));
+
+  // ชีตส่งออกของหมวดงบ x โครงการ (R7) — โครงการ->หมวด กับ ไม่ผูกโครงการ->หมวด ก็พอสำหรับ Excel
+  // (byCategory เป็นข้อมูลชุดเดียวกับ byProject สลับคอลัมน์แค่การอ่านบนจอ/PDF — ใน Excel คนเปิดเอง
+  // เรียงคอลัมน์ที่ต้องการได้อยู่แล้ว ไม่ต้องมี sheet ซ้ำ)
+  const projectCrossSheet = [
+    ...projectCross.byProject.map((r) => ({ โครงการ: r.primaryName, หมวด: r.secondaryName, ยอดสุทธิ: r.amount })),
+    ...projectCross.unlinked.map((r) => ({ โครงการ: "(ไม่ผูกโครงการ)", หมวด: r.categoryNameTh, ยอดสุทธิ: r.amount })),
+  ];
 
   const vendorMap = new Map<string, { total: number; count: number }>();
   for (const e of expenseSheet) {
@@ -193,6 +212,7 @@ export default async function BudgetReportsPage({ searchParams }: { searchParams
                   { name: "หมวด", rows: catSheet },
                   { name: "แผนงบ", rows: planLines },
                   { name: "เบิกจ่าย", rows: expenseSheet },
+                  { name: "โครงการ x หมวด", rows: projectCrossSheet },
                 ]}
               />
             </div>
@@ -282,6 +302,40 @@ export default async function BudgetReportsPage({ searchParams }: { searchParams
               </div>
             </div>
           )}
+
+          {/* หมวดงบ x โครงการ (R7, wayfinder ticket #44) — สรุปย่อที่นี่ (top 8 + ยอดไม่ผูกโครงการ)
+              รายละเอียดเต็มทุกโครงการ/ทุกหมวดอยู่ที่โซนทีม IT ด้านล่าง ตามที่ยืนยันกับผู้ใช้ */}
+          {projectCross.totals.grandTotal > 0 && (
+            <div className="border-t border-border p-5">
+              <h3 className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                <FolderKanban className="h-3.5 w-3.5 text-muted-foreground" aria-hidden /> ยอดตามโครงการ
+              </h3>
+              <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-2xs text-muted-foreground">
+                <span>ผูกโครงการ: <span className="font-semibold tabular-nums text-foreground">{formatCurrency(projectCross.totals.linked)}</span></span>
+                <span>ไม่ผูกโครงการ (งานประจำ): <span className="font-semibold tabular-nums text-foreground">{formatCurrency(projectCross.totals.unlinked)}</span> ({Math.round((projectCross.totals.unlinked / projectCross.totals.grandTotal) * 100)}%)</span>
+              </div>
+              {projectTotalsRows.length > 0 && (
+                <div className="max-h-[220px] overflow-auto rounded-lg border border-border">
+                  <table className="w-full text-left text-xs">
+                    <thead className="sticky top-0 border-b border-border bg-card text-xs text-muted-foreground"><tr><th className="px-3 py-2 font-medium">โครงการ</th><th className="px-3 py-2 text-right font-medium">ยอดสุทธิ</th></tr></thead>
+                    <tbody>
+                      {projectTotalsRows.slice(0, 8).map((p) => (
+                        <tr key={p.name} className="border-b border-border/40 last:border-0">
+                          <td className="px-3 py-1.5 text-foreground">{p.name}</td>
+                          <td className="px-3 py-1.5 text-right tabular-nums">{formatCurrency(p.count)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+              {projectTotalsRows.length > 8 && (
+                <p className="mt-2 text-2xs text-muted-foreground">
+                  แสดง 8 จาก {projectTotalsRows.length} โครงการ — ดูรายละเอียดเต็มทุกโครงการ×หมวด ที่โซน &quot;สำหรับทีม IT เอง&quot; ด้านล่าง หรือดาวน์โหลด Excel
+                </p>
+              )}
+            </div>
+          )}
         </Card>
 
         {/* ============ โซนทีม IT เอง ============ */}
@@ -315,6 +369,63 @@ export default async function BudgetReportsPage({ searchParams }: { searchParams
               </div>
             </Card>
           </div>
+
+          {/* หมวดงบ x โครงการ (R7, wayfinder #44) — รายละเอียดเต็ม ไม่ cap จำนวนแถว ตรงข้ามกับ
+              โซนบัญชีด้านบนที่ตัดเหลือ top 8 (ยืนยันกับผู้ใช้: "สรุปย่อในบัญชี + รายละเอียดเต็มในทีม IT") */}
+          {projectCross.totals.grandTotal > 0 && (
+            <Card className="mx-4 mb-4 overflow-hidden p-0">
+              <h3 className="flex items-center gap-1.5 border-b border-border px-5 py-4 font-manrope text-sm font-semibold text-foreground">
+                <FolderKanban className="h-4 w-4 text-muted-foreground" aria-hidden /> หมวดงบ × โครงการ (รายละเอียดเต็ม)
+              </h3>
+              <div className="grid grid-cols-1 divide-y divide-border lg:grid-cols-2 lg:divide-x lg:divide-y-0">
+                <div>
+                  <p className="px-5 pt-4 text-2xs font-medium text-muted-foreground">โครงการนี้กินงบหมวดไหนบ้าง</p>
+                  <div className="max-h-[320px] overflow-auto p-4 pt-2">
+                    <table className="w-full min-w-[360px] text-left text-xs">
+                      <thead className="sticky top-0 border-b border-border bg-card text-xs text-muted-foreground"><tr><th className="px-2 py-2 font-medium">โครงการ</th><th className="px-2 py-2 font-medium">หมวด</th><th className="px-2 py-2 text-right font-medium">ยอดสุทธิ</th></tr></thead>
+                      <tbody>
+                        {projectCross.byProject.length === 0 ? <tr><td colSpan={3} className="px-2 py-8 text-center text-muted-foreground">ยังไม่มีค่าใช้จ่ายที่ผูกโครงการในปีนี้</td></tr> :
+                          projectCross.byProject.map((r, i) => (
+                            <tr key={i} className="border-b border-border/50 last:border-0">
+                              <td className="px-2 py-1.5 text-foreground">{r.primaryName}</td>
+                              <td className="px-2 py-1.5 text-muted-foreground">{r.secondaryName}</td>
+                              <td className="px-2 py-1.5 text-right tabular-nums">{formatCurrency(r.amount)}</td>
+                            </tr>
+                          ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+                <div>
+                  <p className="px-5 pt-4 text-2xs font-medium text-muted-foreground">หมวดนี้ไหลไปโครงการไหนบ้าง (เทียบกับที่ไม่ผูกโครงการ)</p>
+                  <div className="max-h-[320px] overflow-auto p-4 pt-2">
+                    <table className="w-full min-w-[360px] text-left text-xs">
+                      <thead className="sticky top-0 border-b border-border bg-card text-xs text-muted-foreground"><tr><th className="px-2 py-2 font-medium">หมวด</th><th className="px-2 py-2 font-medium">โครงการ</th><th className="px-2 py-2 text-right font-medium">ยอดสุทธิ</th></tr></thead>
+                      <tbody>
+                        {projectCross.byCategory.map((r, i) => (
+                          <tr key={`c${i}`} className="border-b border-border/50 last:border-0">
+                            <td className="px-2 py-1.5 text-foreground">{r.primaryName}</td>
+                            <td className="px-2 py-1.5 text-muted-foreground">{r.secondaryName}</td>
+                            <td className="px-2 py-1.5 text-right tabular-nums">{formatCurrency(r.amount)}</td>
+                          </tr>
+                        ))}
+                        {projectCross.unlinked.map((r, i) => (
+                          <tr key={`u${i}`} className="border-b border-border/50 bg-muted/20 last:border-0">
+                            <td className="px-2 py-1.5 text-foreground">{r.categoryNameTh}</td>
+                            <td className="px-2 py-1.5 text-muted-foreground">(ไม่ผูกโครงการ)</td>
+                            <td className="px-2 py-1.5 text-right tabular-nums">{formatCurrency(r.amount)}</td>
+                          </tr>
+                        ))}
+                        {projectCross.byCategory.length === 0 && projectCross.unlinked.length === 0 && (
+                          <tr><td colSpan={3} className="px-2 py-8 text-center text-muted-foreground">ไม่มีข้อมูล</td></tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            </Card>
+          )}
         </Card>
     </PageShell>
   );
