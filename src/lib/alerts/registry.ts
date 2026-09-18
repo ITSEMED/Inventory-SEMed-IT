@@ -2,7 +2,7 @@ import {
   ShieldAlert, ShieldOff, BatteryWarning, Signal, Boxes, PackageX, AppWindow,
   UserX, Wrench, Inbox, CalendarClock, Wifi, Cpu, FileText, Clock, CalendarRange, KeyRound,
   WifiOff, ShieldX, History, UserMinus, GanttChartSquare, FileClock, Palette, AlarmClock,
-  ThumbsUp, MessageSquare, BellRing,
+  ThumbsUp, MessageSquare, BellRing, ShoppingCart, CalendarPlus,
 } from "lucide-react";
 import { isRedTier } from "@/lib/utils/alert-throttle";
 
@@ -32,7 +32,7 @@ export type AlertSeverity = "critical" | "warning" | "info";
 export type AlertKind = "countdown" | "state";
 
 /** entity ที่ alert ชี้ไป — เฟส 2 ใช้ประกอบรหัสสังเคราะห์ของ ack (`<category>:<entity>:<pk>`) */
-export type AlertEntity = "asset" | "component" | "ticket" | "request" | "pm" | "stock" | "contract" | "loan" | "software" | "access_request" | "agent_device" | "employee" | "kpi" | "budget_project" | "design_request";
+export type AlertEntity = "asset" | "component" | "ticket" | "request" | "pm" | "stock" | "contract" | "loan" | "software" | "access_request" | "agent_device" | "employee" | "kpi" | "budget_project" | "design_request" | "procurement_request";
 
 /**
  * กระดิ่งสองชั้น — เลขแดงต้องหมายถึง "ต้องลงมือวันนี้" เท่านั้น
@@ -63,7 +63,9 @@ export type AlertCategoryKey =
   | "designOverdue"
   | "reporterConfirmed"
   | "reporterReplied"
-  | "ackOverdue";
+  | "ackOverdue"
+  | "pendingProcurementRequests"
+  | "pendingLoanRequests";
 
 export type AlertCategoryMeta = {
   key: AlertCategoryKey;
@@ -115,6 +117,11 @@ export const ALERT_CATEGORIES: AlertCategoryMeta[] = [
   // งานกราฟิก — คนละกองกับคำร้อง (RepairRequest) เพราะเป็นคนละตาราง (DesignRequest) เอง
   { key: "designPendingRequests", title: "งานกราฟิกรอรับงาน", digestLabel: "🎨 งานกราฟิกรอรับงาน", icon: Palette, severity: "info", empty: "ไม่มีงานกราฟิกรอรับ", href: "/design", surfaces: ALL, kind: "state", entity: "design_request", redRule: "always" },
   { key: "designOverdue", title: "งานกราฟิกเลยกำหนดส่ง", digestLabel: "⏰ งานกราฟิกเลยกำหนดส่ง", icon: AlarmClock, severity: "warning", empty: "ไม่มีงานกราฟิกเลยกำหนด", href: "/design", surfaces: ALL, kind: "state", entity: "design_request", redRule: "always" },
+  // คำขอเบิกของ/ยืมของใหม่ — เดิมไม่มีการติดตามเลย (ตรวจแล้วตอน 2569-09-18: ไม่มี query ไหนนับ
+  // ProcurementRequest/AssetLoan ที่ status="requested" เลยสักจุด ทั้งที่เป็น "งานใหม่รอ IT รับเรื่อง"
+  // ความหมายเดียวกับ pendingRequests/pendingAccessRequests ที่มีอยู่แล้ว) ผู้ใช้ขอ 2569-09-18
+  { key: "pendingProcurementRequests", title: "คำขอเบิกของรอตรวจสอบ", digestLabel: "🛒 คำขอเบิกของรอตรวจสอบ", icon: ShoppingCart, severity: "info", empty: "ไม่มีคำขอเบิกของค้าง", href: "/procurement", surfaces: ALL, kind: "state", entity: "procurement_request", redRule: "always" },
+  { key: "pendingLoanRequests", title: "คำขอยืมของรออนุมัติ", digestLabel: "📅 คำขอยืมของรออนุมัติ", icon: CalendarPlus, severity: "info", empty: "ไม่มีคำขอยืมของค้าง", href: "/loans", surfaces: ALL, kind: "state", entity: "loan", redRule: "always" },
 
   // ── นับถอยหลัง — แดงเมื่อ ≤30 วัน ที่เหลือแสดงได้แต่ไม่บวกเลข ──
   { key: "upsBattery", title: "UPS ต้องเปลี่ยนแบต (30 วัน)", digestLabel: "🔋 UPS เปลี่ยนแบต (30 วัน)", icon: BatteryWarning, severity: "critical", empty: "ยังไม่มี UPS ที่ต้องเปลี่ยนแบต", href: "/alerts", surfaces: ALL, kind: "countdown", entity: "asset", redRule: "byDays", throttleDigest: true },

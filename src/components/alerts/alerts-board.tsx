@@ -48,6 +48,8 @@ export type AlertsData = {
   kpiPending: AlertItem[];
   projectOverdue: AlertItem[];
   projectChangeRequestPending: AlertItem[];
+  pendingProcurementRequests: AlertItem[];
+  pendingLoanRequests: AlertItem[];
   notInspected: number;
   suppressed: SuppressedAlert[];
 };

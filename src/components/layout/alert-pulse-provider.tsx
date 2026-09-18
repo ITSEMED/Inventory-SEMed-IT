@@ -18,13 +18,13 @@ import { getAlertPulse, type PopupPulseItem } from "@/lib/actions/alerts";
  * `topbar.tsx` ที่แต่ละหน้า render ผ่าน PageShell) เป็นคนละสาขาของ tree กัน
  */
 
-export type AlertPulse = { newRequests: number; redCount: number; popup: PopupPulseItem[] };
+export type AlertPulse = { newRequests: number; redCount: number; popup: PopupPulseItem[]; menuDots: Record<string, number> };
 type PulseContextValue = { pulse: AlertPulse; refresh: () => Promise<void> };
 
 const PulseContext = createContext<PulseContextValue | null>(null);
 
 const POLL_MS = 60_000;
-const EMPTY_PULSE: AlertPulse = { newRequests: 0, redCount: 0, popup: [] };
+const EMPTY_PULSE: AlertPulse = { newRequests: 0, redCount: 0, popup: [], menuDots: {} };
 
 export function AlertPulseProvider({ children }: { children: React.ReactNode }) {
   const [pulse, setPulse] = useState<AlertPulse>(EMPTY_PULSE);

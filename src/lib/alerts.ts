@@ -80,6 +80,8 @@ export type Alerts = {
   kpiPending: AlertItem[];    // งวด KPI ที่ถึงกำหนดแล้วแต่ยังไม่ได้กรอก (เฉพาะข้อที่กรอกมือ)
   projectOverdue: AlertItem[]; // โครงการงบประมาณเลยกำหนด (endDate) แต่ยังไม่เสร็จ (status≠done)
   projectChangeRequestPending: AlertItem[]; // คำขอแก้ไขโครงการที่ยังรออนุมัติ
+  pendingProcurementRequests: AlertItem[]; // คำขอเบิกของใหม่รอ IT ตรวจสอบ (status="requested")
+  pendingLoanRequests: AlertItem[]; // คำขอยืมของใหม่รออนุมัติ (status="requested")
   notInspected: number;       // ยังไม่ตรวจ PM ปีปัจจุบัน (นับ)
   urgentCount: number;        // สำหรับกระดิ่ง (≤30 วัน + ของหมด)
   suppressed: SuppressedAlert[]; // ที่ถูกรับทราบ/พักไว้ (ถูกตัดออกจาก 17 หมวดข้างบนแล้ว)
@@ -137,6 +139,7 @@ export const ALERT_QUERY_CAP = {
   warrantyExpired: 50, noOwner: 100, pendingRequests: 50, pmOverdue: 50, pmDueToday: 50, overdueLoan: 50,
   pendingAccessRequests: 50, programmerPendingRequests: 50, designPendingRequests: 50, designOverdue: 50,
   reporterConfirmed: 50, reporterReplied: 50, ackOverdue: 50,
+  pendingProcurementRequests: 50, pendingLoanRequests: 50,
   // programmerPendingRequests = เพดานของ query รวม HIS+CRM ที่ยังยิงครั้งเดียวแล้วค่อยแยกกองใน JS
 } as const;
 
@@ -154,7 +157,7 @@ export async function getAlerts(): Promise<Alerts> {
   const todayEnd = new Date(); todayEnd.setHours(23, 59, 59, 999);
   const in60 = new Date(Date.now() + CONTRACT_EXPIRY_WINDOW_DAYS * 86400000);
 
-  const [warrantyRows, warrantyExpiredRows, upsRows, simRows, netSimRows, softwareRows, stockRows, noOwnerRows, overdueRepairRows, dueTodayRepairRows, pendingRequestRows, pmOverdueRows, pmDueTodayRows, ispRows, componentWarrantyRows, contractRows, activeCount, inspectedCount, overdueLoanRows, softwareRegisterRows, pendingAccessRequestRows, agentOfflineRows, agentEdrMissingRows, agentCriticalChangeRows, m365OrphanRows, m365VanishedRows, projectOverdueRows, projectChangeRequestPendingRows, programmerPendingRequestRows, designPendingRequestRows, designOverdueRows, reporterConfirmedRows, reporterRepliedRows, unacknowledgedRows] = await Promise.all([
+  const [warrantyRows, warrantyExpiredRows, upsRows, simRows, netSimRows, softwareRows, stockRows, noOwnerRows, overdueRepairRows, dueTodayRepairRows, pendingRequestRows, pmOverdueRows, pmDueTodayRows, ispRows, componentWarrantyRows, contractRows, activeCount, inspectedCount, overdueLoanRows, softwareRegisterRows, pendingAccessRequestRows, agentOfflineRows, agentEdrMissingRows, agentCriticalChangeRows, m365OrphanRows, m365VanishedRows, projectOverdueRows, projectChangeRequestPendingRows, programmerPendingRequestRows, designPendingRequestRows, designOverdueRows, reporterConfirmedRows, reporterRepliedRows, unacknowledgedRows, pendingProcurementRequestRows, pendingLoanRequestRows] = await Promise.all([
     prisma.asset.findMany({
       where: { warrantyEnd: { gte: now, lte: in90 }, status: { in: ["active", "spare"] } },
       include: { category: { select: { nameTh: true } } },
@@ -347,6 +350,18 @@ export async function getAlerts(): Promise<Alerts> {
         stream: { select: { code: true, name: true, backupAssigneeEmail: true, slaResolveMinutes: true, slaRespondMinutes: true, slaDefaultMinutes: true } },
       },
       orderBy: { createdAt: "asc" }, take: ALERT_QUERY_CAP.ackOverdue,
+    }),
+    // คำขอเบิกของใหม่รอ IT ตรวจสอบ — เดิมไม่มีการติดตามเลย (ผู้ใช้ขอ 2569-09-18)
+    prisma.procurementRequest.findMany({
+      where: { status: "requested", deletedAt: null },
+      select: { id: true, requestNo: true, reporterName: true, createdAt: true, items: { select: { itemDescription: true }, take: 1 }, _count: { select: { items: true } } },
+      orderBy: { createdAt: "desc" }, take: ALERT_QUERY_CAP.pendingProcurementRequests,
+    }),
+    // คำขอยืมของใหม่รออนุมัติ — เดิมมีแต่ธง "เกินกำหนดคืน" (overdueLoan) ไม่มีธง "ใบใหม่รอตัดสิน" เลย
+    prisma.assetLoan.findMany({
+      where: { status: "requested" },
+      select: { id: true, loanNo: true, borrowerName: true, borrowerSurname: true, purpose: true, createdAt: true },
+      orderBy: { createdAt: "desc" }, take: ALERT_QUERY_CAP.pendingLoanRequests,
     }),
   ]);
 
@@ -572,6 +587,18 @@ export async function getAlerts(): Promise<Alerts> {
       href: `/repairs/requests/${c.request!.id}`, days: null,
     }));
 
+  const pendingProcurementRequests: AlertItem[] = pendingProcurementRequestRows.map((r) => ({
+    entityId: r.id, conditionParts: "1",
+    name: `${r.requestNo} · ${r.reporterName}`,
+    sub: `${r.items[0]?.itemDescription ?? "ไม่ระบุรายการ"}${r._count.items > 1 ? ` +${r._count.items - 1} รายการ` : ""} · รอตรวจสอบ`,
+    href: `/procurement/${r.requestNo}`, days: null,
+  }));
+  const pendingLoanRequests: AlertItem[] = pendingLoanRequestRows.map((l) => ({
+    entityId: l.id, conditionParts: "1",
+    name: `${l.loanNo} · ${l.borrowerName}${l.borrowerSurname ? ` ${l.borrowerSurname}` : ""}`,
+    sub: `${l.purpose} · รออนุมัติ`, href: `/loans/${l.loanNo}`, days: null,
+  }));
+
   // ตัดรายการที่ถูกรับทราบ/พักไว้ออกก่อนนับและก่อนส่งต่อทุก surface
   const { visible, suppressed } = await applyAcks({
     warranty, warrantyExpired, upsBattery, sim, software, softwareRegister, componentWarranty,
@@ -581,6 +608,7 @@ export async function getAlerts(): Promise<Alerts> {
     kpiPending, projectOverdue, projectChangeRequestPending,
     hisPendingRequests, crmPendingRequests, designPendingRequests, designOverdue,
     reporterConfirmed, reporterReplied, ackOverdue,
+    pendingProcurementRequests, pendingLoanRequests,
   }, now);
 
   // เลขแดงบนกระดิ่ง = "ต้องลงมือวันนี้" เท่านั้น — กฎว่าหมวดไหนนับ/ไม่นับอยู่ที่ registry ที่เดียว

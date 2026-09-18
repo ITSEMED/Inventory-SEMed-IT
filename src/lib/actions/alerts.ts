@@ -29,7 +29,13 @@ export type PopupPulseItem = {
   /** รายการล่าสุดที่เข้ามาในหมวดนี้ (ตั้งแต่ล้างการแจ้งเตือนล่าสุด) — undefined ถ้า unreadCount=0 */
   latest?: { name: string; detail: string };
 };
-export type AlertPulseResult = { newRequests: number; redCount: number; popup: PopupPulseItem[] };
+/**
+ * จุดแดง "มีงานใหม่ค้างอยู่" ต่อเมนูข้าง — href → จำนวน (0 = ไม่แสดงจุด)
+ * เดิมมีแค่ `/repairs/requests` (ตัวเดียวใน sidebar.tsx ผ่าน ALERT_DOT_HREF) ผู้ใช้ขอ 2569-09-18
+ * ให้ครบทุกเมนูที่เป็น "กล่องจดหมายรับงานใหม่" — sidebar.tsx อ่านค่านี้แทนค่าคงที่ตัวเดียว
+ */
+export type MenuDots = Record<string, number>;
+export type AlertPulseResult = { newRequests: number; redCount: number; popup: PopupPulseItem[]; menuDots: MenuDots };
 
 export async function getAlertPulse(): Promise<AlertPulseResult> {
   try {
@@ -54,6 +60,7 @@ export async function getAlertPulse(): Promise<AlertPulseResult> {
     const [
       newRequests, overdueRepairs, dueTodayRepairs, pmOverdue, pmDueToday, outOfStock, overdueLoan,
       warrantySoon, upsSoon, simSoon, pendingAccessRequests, hisPending, crmPending, designPendingRequests, designOverdue,
+      procurementPending, loanPending,
       unreadIt, unreadHis, unreadCrm, unreadDesign,
       latestIt, latestHis, latestCrm, latestDesign,
     ] = await Promise.all([
@@ -75,6 +82,9 @@ export async function getAlertPulse(): Promise<AlertPulseResult> {
         prisma.repairRequest.count({ where: { status: "new", deletedAt: null, streamId: { not: IT_SUPPORT_STREAM_ID }, stream: { code: "crm" } } }),
         prisma.designRequest.count({ where: { status: "new", deletedAt: null } }),
         prisma.designRequest.count({ where: { deletedAt: null, status: { in: ["accepted", "in_progress", "waiting_info", "review"] }, committedDueDate: { lt: todayStart } } }),
+        // คำขอเบิกของ/ยืมของใหม่ — เดิมไม่นับเลยแม้แต่ในกระดิ่ง (ดู registry.ts สำหรับที่มา)
+        prisma.procurementRequest.count({ where: { status: "requested", deletedAt: null } }),
+        prisma.assetLoan.count({ where: { status: "requested" } }),
         // "ใหม่ตั้งแต่ล้างการแจ้งเตือนล่าสุด" — เฉพาะ 4 หมวดที่เปิดป๊อปอัปได้ ใช้ createdAt (เวลาที่แจ้ง
         // เข้ามาจริง) ไม่ใช่ updatedAt (จะเด้งซ้ำทุกครั้งที่มีคนแก้ไขใบเดิม)
         subscribed.includes("pendingRequests")
@@ -124,7 +134,20 @@ export async function getAlertPulse(): Promise<AlertPulseResult> {
     const redCount =
       newRequests + overdueRepairs + dueTodayRepairs + pmOverdue + pmDueToday +
       outOfStock + overdueLoan + warrantySoon + upsSoon + simSoon + pendingAccessRequests +
-      hisPending + crmPending + designPendingRequests + designOverdue;
+      hisPending + crmPending + designPendingRequests + designOverdue +
+      procurementPending + loanPending;
+
+    // จุดแดงต่อเมนู — คนละหมวดจากป๊อปอัป/กระดิ่ง (นั่นคือ "ใหม่ตั้งแต่ล้างล่าสุด" ที่ผู้ใช้ล้างได้)
+    // ตัวนี้คือ "ยังค้างอยู่ตอนนี้" เหมือน newRequests เดิม — หายเองเมื่อมีคนกดรับ ไม่ใช่หายเมื่อกดล้าง
+    const menuDots: MenuDots = {
+      "/repairs/requests": newRequests,
+      "/his": hisPending,
+      "/crm": crmPending,
+      "/design": designPendingRequests,
+      "/access-requests": pendingAccessRequests,
+      "/procurement": procurementPending,
+      "/loans": loanPending,
+    };
 
     const counts: Record<PopupCategoryKey, number> = {
       pendingRequests: unreadIt, hisPendingRequests: unreadHis, crmPendingRequests: unreadCrm, designPendingRequests: unreadDesign,
@@ -141,9 +164,9 @@ export async function getAlertPulse(): Promise<AlertPulseResult> {
       latest: latestByKey[key] ?? undefined,
     }));
 
-    return { newRequests, redCount, popup };
+    return { newRequests, redCount, popup, menuDots };
   } catch {
-    return { newRequests: 0, redCount: 0, popup: [] };
+    return { newRequests: 0, redCount: 0, popup: [], menuDots: {} };
   }
 }
 
