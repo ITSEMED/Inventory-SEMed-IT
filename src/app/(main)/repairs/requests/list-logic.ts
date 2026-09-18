@@ -2,6 +2,7 @@ import {
   type BusinessHoursConfig,
   DEFAULT_BUSINESS_HOURS,
   businessMinutesBetween,
+  minutesPerDay,
   nextBusinessStart,
 } from "@/lib/business-hours";
 import { ACCENT, COLUMNS, columnOf, triageSort, type ColumnKey, type Row } from "./shared";
@@ -102,7 +103,7 @@ export function fmtRelDue(
   const mins = Math.floor(
     overdue ? businessMinutesBetween(due, now, cfg) : businessMinutesBetween(now, due, cfg)
   );
-  const perDay = Math.max(1, cfg.endMinute - cfg.startMinute);
+  const perDay = Math.max(1, minutesPerDay(cfg));
   let unit: string;
   if (mins < 60) unit = `${mins} นาที`;
   else if (mins < perDay) {

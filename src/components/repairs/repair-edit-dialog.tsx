@@ -1,5 +1,6 @@
 "use client";
 
+import * as React from "react";
 import { useState, useEffect, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -23,6 +24,7 @@ import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guar
 import { ComponentFormFields, emptyComponentForm, type ComponentFormState, type VendorOpt } from "@/components/assets/component-form-fields";
 import { CLAIM_OUTCOME_LABEL } from "@/lib/claim-outcome";
 import { EmployeeCombobox, type Emp } from "@/components/assets/employee-combobox";
+import { symmetrizeGrid } from "@/lib/symmetrize-grid";
 import type { RepairType, RepairStatus, ClaimOutcome, RepairOutcome } from "@prisma/client";
 
 /** 3 ค่านี้เท่านั้น — "visit" ที่เห็นใน open-repair-dialog เป็นตัวเลือกฝั่งสร้างใบที่จริง ๆ ไปสร้าง
@@ -251,57 +253,114 @@ export function RepairEditDialog({ init }: { init: RepairEditInit }) {
                 ใบนี้ปิดไปแล้ว จึงผูก/เพิ่มชิ้นส่วนย้อนหลังไม่ได้อีก — ถ้าจะแก้ไขความสัมพันธ์กับชิ้นส่วน ต้องเปิดใบใหม่แทน
               </p>
             )}
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              {type !== "internal" && (
-                <Field label="ร้าน / ศูนย์บริการ">
-                  <Combobox value={vendorName} onChange={setVendorName} options={vendorNames} placeholder="เลือก/พิมพ์ร้าน" />
-                </Field>
-              )}
-              {type === "internal" && (
-                <Field label="ผู้ซ่อม (IT)">
-                  <EmployeeCombobox value={technicianEmp} onChange={setTechnicianEmp} search={searchItTechnicians} allowCustom={false} placeholder="เลือกเจ้าหน้าที่ IT..." />
-                </Field>
-              )}
-              <Field label="ค่าประมาณการ (บาท)" hint={!isReturned ? "อ้างอิงคร่าวๆ ก่อนปิดงาน — ค่าใช้จ่ายจริงตั้งได้ตอนรับคืน" : undefined}>
-                <Input type="number" value={estimatedCost} onChange={(e) => setEstimatedCost(e.target.value)} />
-              </Field>
-              {isReturned && (
-                <Field label="ค่าใช้จ่ายจริง (บาท)" hint="แก้ย้อนหลังได้เฉพาะตอนใบปิดแล้ว (เช่น ได้ใบเสร็จจริงมาทีหลัง)">
-                  <Input type="number" value={cost} onChange={(e) => setCost(e.target.value)} />
-                </Field>
-              )}
-              {type !== "internal" && (
-                <Field label="คาดว่าจะได้คืน">
-                  <DatePicker value={expectedReturn} onChange={setExpectedReturn} />
-                </Field>
-              )}
-              <Field label="เลขเคลม / RMA">
-                <Input value={claimRef} onChange={(e) => setClaimRef(e.target.value)} />
-              </Field>
-              {/* ฟิลด์เคลม: โชว์เสมอสำหรับใบเคลม หรือเมื่อเคยกรอกไว้แล้ว — isClaim มาจาก state ตัวเลือก
-                  ประเภทด้านบนแล้ว (ไม่ใช่ init.isClaim เดิม) พอสลับเป็น "เคลม" ช่องพวกนี้โผล่ทันทีไม่ต้องรีเฟรช */}
-              {(isClaim || init.claimOutcome) && (
-                <Field label="ผลเคลม (สถานะอนุมัติกับร้าน)" hint='แค่สถานะคุยกับร้าน — ผลลัพธ์จริงกับอุปกรณ์ดูที่ "ผลการซ่อม" แทน'>
-                  <Select value={claimOutcome} onChange={(e) => setClaimOutcome(e.target.value as ClaimOutcome | "")}>
-                    {CLAIM_OUTCOMES.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-                    {/* ใบเก่าที่เคยมีค่า replaced/repaired ค้างอยู่ (ก่อนเลิกใช้ค่านี้ตาม ADR 0006) —
-                        ไม่มีใน CLAIM_OUTCOMES แล้ว ถ้าไม่เติม option นี้ให้ select จะโชว์ว่างเปล่าทั้งที่มีค่าจริง */}
-                    {(init.claimOutcome === "replaced" || init.claimOutcome === "repaired") && claimOutcome === init.claimOutcome && (
-                      <option value={init.claimOutcome}>{CLAIM_OUTCOME_LABEL[init.claimOutcome]} (ค่าเก่า)</option>
-                    )}
-                  </Select>
-                </Field>
-              )}
-              {/* แยกเงื่อนไขจาก "ผลเคลม" ข้างบน (2569-09-15) — S/N ตัวที่ได้มาเป็นฟิลด์ของ**ผลลัพธ์**
-                  ไม่ใช่ของใบเคลม: ใบ repair/internal ที่ผลออกมาเป็น "ได้ของทดแทน" ก็มี S/N ใหม่เหมือนกัน
-                  แต่เดิมผูกไว้กับ isClaim ทำให้กรอกย้อนหลังไม่ได้เลย (เจอจากการสำรวจบั๊กคลาสนี้) */}
-              {(isClaim || init.claimOutcome || init.replacementSerial || init.outcome === "replaced") && (
-                <Field label="S/N ตัวที่ได้มา">
-                  <Input value={replacementSerial} onChange={(e) => setReplacementSerial(e.target.value)}
-                    spellCheck={false} autoCapitalize="off" placeholder="กรณีเปลี่ยนตัวใหม่" />
-                </Field>
-              )}
-            </div>
+            {/* จำนวนช่องในกริดนี้ไม่คงที่ (ผูกกับ type/isReturned/isClaim/ค่าเดิม 4 เงื่อนไขอิสระ)
+                ถ้าปล่อยให้ CSS Grid auto-placement ช่องสุดท้ายของ "จำนวนคี่" จะค้างเดี่ยวๆ เหลือช่องว่าง
+                ข้าง ๆ ไม่สมมาตร (ผู้ใช้แจ้ง 2569-09-18) — จึงเก็บเป็นอาเรย์แล้วให้ช่องสุดท้ายกินเต็มแถวเอง
+                เมื่อรวมแล้วเป็นเลขคี่ แทนที่จะไล่เดางวดเงื่อนไขแต่ละชุด */}
+            {(() => {
+              const gridItems: { key: string; node: React.ReactNode }[] = [];
+              if (type !== "internal") {
+                gridItems.push({
+                  key: "vendorName",
+                  node: (
+                    <Field label="ร้าน / ศูนย์บริการ">
+                      <Combobox value={vendorName} onChange={setVendorName} options={vendorNames} placeholder="เลือก/พิมพ์ร้าน" />
+                    </Field>
+                  ),
+                });
+              }
+              if (type === "internal") {
+                gridItems.push({
+                  key: "technicianEmp",
+                  node: (
+                    <Field label="ผู้ซ่อม (IT)">
+                      <EmployeeCombobox value={technicianEmp} onChange={setTechnicianEmp} search={searchItTechnicians} allowCustom={false} placeholder="เลือกเจ้าหน้าที่ IT..." />
+                    </Field>
+                  ),
+                });
+              }
+              gridItems.push({
+                key: "estimatedCost",
+                node: (
+                  <Field label="ค่าประมาณการ (บาท)" hint={!isReturned ? "อ้างอิงคร่าวๆ ก่อนปิดงาน — ค่าใช้จ่ายจริงตั้งได้ตอนรับคืน" : undefined}>
+                    <Input type="number" value={estimatedCost} onChange={(e) => setEstimatedCost(e.target.value)} />
+                  </Field>
+                ),
+              });
+              if (isReturned) {
+                gridItems.push({
+                  key: "cost",
+                  node: (
+                    <Field label="ค่าใช้จ่ายจริง (บาท)" hint="แก้ย้อนหลังได้เฉพาะตอนใบปิดแล้ว (เช่น ได้ใบเสร็จจริงมาทีหลัง)">
+                      <Input type="number" value={cost} onChange={(e) => setCost(e.target.value)} />
+                    </Field>
+                  ),
+                });
+              }
+              if (type !== "internal") {
+                gridItems.push({
+                  key: "expectedReturn",
+                  node: (
+                    <Field label="คาดว่าจะได้คืน">
+                      <DatePicker value={expectedReturn} onChange={setExpectedReturn} />
+                    </Field>
+                  ),
+                });
+              }
+              gridItems.push({
+                key: "claimRef",
+                node: (
+                  <Field label="เลขเคลม / RMA">
+                    <Input value={claimRef} onChange={(e) => setClaimRef(e.target.value)} />
+                  </Field>
+                ),
+              });
+              // ฟิลด์เคลม: โชว์เสมอสำหรับใบเคลม หรือเมื่อเคยกรอกไว้แล้ว — isClaim มาจาก state ตัวเลือก
+              // ประเภทด้านบนแล้ว (ไม่ใช่ init.isClaim เดิม) พอสลับเป็น "เคลม" ช่องพวกนี้โผล่ทันทีไม่ต้องรีเฟรช
+              if (isClaim || init.claimOutcome) {
+                gridItems.push({
+                  key: "claimOutcome",
+                  node: (
+                    <Field label="ผลเคลม (สถานะอนุมัติกับร้าน)" hint='แค่สถานะคุยกับร้าน — ผลลัพธ์จริงกับอุปกรณ์ดูที่ "ผลการซ่อม" แทน'>
+                      <Select value={claimOutcome} onChange={(e) => setClaimOutcome(e.target.value as ClaimOutcome | "")}>
+                        {CLAIM_OUTCOMES.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                        {/* ใบเก่าที่เคยมีค่า replaced/repaired ค้างอยู่ (ก่อนเลิกใช้ค่านี้ตาม ADR 0006) —
+                            ไม่มีใน CLAIM_OUTCOMES แล้ว ถ้าไม่เติม option นี้ให้ select จะโชว์ว่างเปล่าทั้งที่มีค่าจริง */}
+                        {(init.claimOutcome === "replaced" || init.claimOutcome === "repaired") && claimOutcome === init.claimOutcome && (
+                          <option value={init.claimOutcome}>{CLAIM_OUTCOME_LABEL[init.claimOutcome]} (ค่าเก่า)</option>
+                        )}
+                      </Select>
+                    </Field>
+                  ),
+                });
+              }
+              // แยกเงื่อนไขจาก "ผลเคลม" ข้างบน (2569-09-15) — S/N ตัวที่ได้มาเป็นฟิลด์ของ**ผลลัพธ์**
+              // ไม่ใช่ของใบเคลม: ใบ repair/internal ที่ผลออกมาเป็น "ได้ของทดแทน" ก็มี S/N ใหม่เหมือนกัน
+              // แต่เดิมผูกไว้กับ isClaim ทำให้กรอกย้อนหลังไม่ได้เลย (เจอจากการสำรวจบั๊กคลาสนี้)
+              if (isClaim || init.claimOutcome || init.replacementSerial || init.outcome === "replaced") {
+                gridItems.push({
+                  key: "replacementSerial",
+                  node: (
+                    <Field label="S/N ตัวที่ได้มา">
+                      <Input value={replacementSerial} onChange={(e) => setReplacementSerial(e.target.value)}
+                        spellCheck={false} autoCapitalize="off" placeholder="กรณีเปลี่ยนตัวใหม่" />
+                    </Field>
+                  ),
+                });
+              }
+              {/* จำนวนช่องในกริดนี้ไม่คงที่ (ผูกกับ type/isReturned/isClaim/ค่าเดิม 4 เงื่อนไขอิสระ) — ถ้า
+                  ปล่อยให้ CSS Grid auto-placement ช่องสุดท้ายของ "จำนวนคี่" จะค้างเดี่ยวๆ เหลือช่องว่างข้าง ๆ
+                  ไม่สมมาตร (ผู้ใช้แจ้ง 2569-09-18) → symmetrizeGrid() ให้ช่องสุดท้ายกินเต็มแถวเองเมื่อจำเป็น */}
+              return (
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  {symmetrizeGrid(gridItems).map((it) =>
+                    it.full
+                      ? <div key={it.key} className="sm:col-span-2">{it.node}</div>
+                      : <React.Fragment key={it.key}>{it.node}</React.Fragment>
+                  )}
+                </div>
+              );
+            })()}
             <Field label="อาการที่แจ้ง">
               <Textarea value={symptom} onChange={(e) => setSymptom(e.target.value)} rows={2} />
             </Field>

@@ -17,8 +17,21 @@ function daysTo(d: Date): number {
   return Math.ceil((d.getTime() - today.getTime()) / 86400000);
 }
 
-// ครอบ query หนัก + getSignedUrls (คืนแค่ string ธรรมดา — ผ่าน unstable_cache ได้ตามแพทเทิร์นเดียวกับ
-// assets-query.ts) ไม่ผูกกับผู้ใช้คนใดคนหนึ่ง ทุกคนเห็นชุดเดียวกัน จึงแชร์ cache ข้าม request ได้ปลอดภัย
+/** แถวผู้ให้บริการอย่างที่เก็บลง cache — เก็บ "path" ของโลโก้ไว้เฉย ๆ ยังไม่เซ็นเป็น signed URL */
+type CachedVendorRow = Omit<VendorListRow, "logoUrl"> & { logoPath: string | null };
+/** สัญญากำพร้าอย่างที่เก็บลง cache — ไฟล์แนบยังเป็น path ยังไม่เซ็นเช่นกัน */
+type CachedOrphanContract = Omit<ContractDetail, "attachments"> & {
+  attachments: { id: number; fileName: string | null; contentType: string | null; filePath: string }[];
+};
+
+// ครอบเฉพาะ query หนัก — ไม่ผูกกับผู้ใช้คนใดคนหนึ่ง ทุกคนเห็นชุดเดียวกัน จึงแชร์ cache ข้าม request ได้ปลอดภัย
+//
+// ⚠️ ห้ามเซ็น signed URL (getSignedUrl/getSignedUrls) ไว้ข้างในฟังก์ชันที่ unstable_cache ครอบเด็ดขาด
+// signed URL มีอายุแค่ 1 ชม. (TTL ใน lib/media.ts) แต่ unstable_cache เก็บค่าที่เซ็นไว้ข้ามคำขอ/ข้าม
+// deployment และเป็น stale-while-revalidate — พอหน้านี้ไม่มีคนเปิดนานเกิน 1 ชม. คำขอแรกที่กลับมาเปิด
+// จะได้ "ค่าเก่า" ที่โทเคนหมดอายุไปแล้วเสิร์ฟกลับไปก่อน (แล้วค่อยรีเฟรชเบื้องหลัง) เบราว์เซอร์โหลดรูปไม่ได้
+// = โลโก้หายไปเฉย ๆ โดยไม่มี error ให้เห็นในหน้า (บั๊กจริงที่เจอบนหน้านี้ 2569-09-17)
+// → cache แค่ "path" ของไฟล์ แล้วเซ็นทีหลังนอก cache ทุกคำขอเสมอ (ยิง Storage ครั้งเดียวแบบ batch)
 // revalidate 60 วิ + updateTag(PAGE_CACHE_TAGS.vendors) ที่ revalidateVendors()/revalidateAll() ใน
 // actions/vendor.ts และ actions/contracts.ts (จุดเขียน Vendor/Contract หลัก — ตารางลูกอื่นที่โยง
 // เข้ามานับ (repairs/assets/stock ฯลฯ) ปล่อยให้ตัวเลขคลาดได้ถึง 60 วิ เหมือนหน้า /assets, /stock)
@@ -65,24 +78,18 @@ const getCachedVendorsData = unstable_cache(
     prisma.vendor.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
   ]);
 
-  const orphanPaths = orphanContractsRaw.flatMap((c) => c.attachments.map((a) => a.filePath));
-  const logoPaths = vendors.map((v) => v.logoUrl).filter((p): p is string => !!p);
-  const [orphanSigned, logoSigned] = await Promise.all([
-    orphanPaths.length ? getSignedUrls(orphanPaths) : Promise.resolve({} as Record<string, string>),
-    logoPaths.length ? getSignedUrls(logoPaths) : Promise.resolve({} as Record<string, string>),
-  ]);
-  const orphanContracts: ContractDetail[] = orphanContractsRaw.map((c) => ({
+  const orphanContracts: CachedOrphanContract[] = orphanContractsRaw.map((c) => ({
     id: c.id, contractNo: c.contractNo, title: c.title, kind: c.kind,
     vendorId: c.vendorId, vendorName: c.vendorName, siteId: c.siteId,
     slaTerms: c.slaTerms, contactName: c.contactName, contactPhone: c.contactPhone, contactEmail: c.contactEmail, contactNote: c.contactNote,
     value: c.value != null ? Number(c.value) : null, billingCycle: c.billingCycle,
     startDate: c.startDate.toISOString(), endDate: c.endDate.toISOString(), autoRenew: c.autoRenew, notes: c.notes,
     assetIds: c.assets.map((ca) => ca.asset.id),
-    attachments: c.attachments.map((a) => ({ id: a.id, fileName: a.fileName, contentType: a.contentType, url: orphanSigned[a.filePath] ?? null })),
+    attachments: c.attachments.map((a) => ({ id: a.id, fileName: a.fileName, contentType: a.contentType, filePath: a.filePath })),
   }));
 
   const expiring: ExpiringContract[] = [];
-  const rows: VendorListRow[] = vendors.map((v) => {
+  const rows: CachedVendorRow[] = vendors.map((v) => {
     let expiringCount = 0;
     let expiredCount = 0;
     let totalValue = 0;
@@ -102,7 +109,7 @@ const getCachedVendorsData = unstable_cache(
     return {
       id: v.id,
       name: v.name,
-      logoUrl: v.logoUrl ? logoSigned[v.logoUrl] ?? null : null,
+      logoPath: v.logoUrl,
       contact: v.contact,
       phone: v.phone,
       rating: v.rating,
@@ -135,7 +142,25 @@ const getCachedVendorsData = unstable_cache(
 );
 
 export default async function ContractsPage() {
-  const { orphanContracts, rows, stats, expiring, assetOptions, sites, vendorOptions } = await getCachedVendorsData();
+  const { orphanContracts: cachedOrphans, rows: cachedRows, stats, expiring, assetOptions, sites, vendorOptions } =
+    await getCachedVendorsData();
+
+  // เซ็น signed URL ตรงนี้ "ทุกคำขอ" — นอก unstable_cache เสมอ (ดูเหตุผลเต็มที่คำเตือนด้านบน)
+  // ยิง Storage ครั้งเดียวแบบ batch ทั้งโลโก้และไฟล์แนบ จึงไม่ได้แพงกว่าเดิม
+  const signed = await getSignedUrls([
+    ...cachedRows.map((r) => r.logoPath).filter((p): p is string => !!p),
+    ...cachedOrphans.flatMap((c) => c.attachments.map((a) => a.filePath)),
+  ]);
+  const rows: VendorListRow[] = cachedRows.map(({ logoPath, ...r }) => ({
+    ...r,
+    logoUrl: logoPath ? signed[logoPath] ?? null : null,
+  }));
+  const orphanContracts: ContractDetail[] = cachedOrphans.map((c) => ({
+    ...c,
+    attachments: c.attachments.map((a) => ({
+      id: a.id, fileName: a.fileName, contentType: a.contentType, url: signed[a.filePath] ?? null,
+    })),
+  }));
 
   return (
     <PageShell title="สัญญาบริการ / SLA" subtitle="ภาพรวมผู้ให้บริการภายนอกและสัญญาบริการ">

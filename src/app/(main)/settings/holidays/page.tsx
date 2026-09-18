@@ -49,7 +49,17 @@ export default async function HolidaysSettingsPage() {
           เวลา{" "}
           <strong className="text-foreground">
             {formatHhMm(bh.config.startMinute)}–{formatHhMm(bh.config.endMinute)}
-          </strong>{" "}
+          </strong>
+          {bh.config.breakStartMinute != null && bh.config.breakEndMinute != null && (
+            <>
+              {" "}
+              (หักช่วงพัก{" "}
+              <strong className="text-foreground">
+                {formatHhMm(bh.config.breakStartMinute)}–{formatHhMm(bh.config.breakEndMinute)}
+              </strong>{" "}
+              ออกแล้ว)
+            </>
+          )}{" "}
           · วันหยุดที่ตั้งไว้ {bh.holidayCount} วัน
         </p>
       </SectionCard>
@@ -59,6 +69,8 @@ export default async function HolidaysSettingsPage() {
         workdays={[...bh.config.workdays]}
         start={formatHhMm(bh.config.startMinute)}
         end={formatHhMm(bh.config.endMinute)}
+        breakStart={bh.config.breakStartMinute != null ? formatHhMm(bh.config.breakStartMinute) : ""}
+        breakEnd={bh.config.breakEndMinute != null ? formatHhMm(bh.config.breakEndMinute) : ""}
         holidays={holidays.map((h) => ({
           id: h.id,
           date: h.date.toISOString().slice(0, 10),

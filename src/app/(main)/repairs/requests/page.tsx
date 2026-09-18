@@ -1,6 +1,6 @@
 import { unstable_cache } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { getSignedUrls } from "@/lib/media";
+import { keepAttachmentPaths, signRowAttachments } from "@/lib/media";
 import { PageShell } from "@/components/layout/page-shell";
 import { getTicketConfig } from "@/lib/ticket-config";
 import { loadBusinessHours } from "@/lib/business-hours-server";
@@ -54,11 +54,14 @@ const getCachedItSupportRequests = unstable_cache(
     // ค่าตั้งได้ที่ /settings/ticket-system (ไม่เก็บลง DB → เปลี่ยนแล้วมีผลย้อนหลังกับทุกใบ)
     const now = Date.now();
 
-    // sign รูปแนบทั้งหน้าในครั้งเดียว — เดิมยิง Supabase Storage 1 ครั้งต่อ 1 รูป
-    const signed = await getSignedUrls(requests.flatMap((r) => r.attachments ?? []));
+    // ⚠️ ห้ามเซ็น signed URL ของรูปแนบไว้ตรงนี้ (ข้างใน unstable_cache) — โทเคนอายุแค่ 1 ชม. แต่ cache
+    // เก็บค่าข้ามคำขอแบบ stale-while-revalidate พอบอร์ดไม่มีคนเปิดนานเกิน 1 ชม. คำขอแรกที่กลับมาเปิด
+    // จะได้ URL ที่หมดอายุแล้ว = รูปแนบไม่ขึ้นโดยไม่มี error ให้เห็น (ดู keepAttachmentPaths ใน lib/media.ts)
+    // → ให้แถวถือ "path" ไว้ก่อน แล้วไปเซ็นนอก cache ด้วย signRowAttachments()
+    const attachmentPaths = keepAttachmentPaths(requests.flatMap((r) => r.attachments ?? []));
 
     // เส้นตาย SLA คิดด้วยนาฬิกาเวลาทำการชุดเดียวกับที่ KPI ใช้ (loadBusinessHours)
-    const rows = requests.map((r) => toRow(r, cfg, now, signed, bh.config));
+    const rows = requests.map((r) => toRow(r, cfg, now, attachmentPaths, bh.config));
 
     // ⚠️ ห้ามคืน `bh` ตรงๆ — BusinessHoursConfig.holidays เป็น Set<string> ซึ่ง unstable_cache
     // (Next Data Cache) serialize ไม่ได้ ตอน cache hit ค่าที่อ่านกลับมาจะกลายเป็น {} ว่างเปล่าแล้ว
@@ -74,10 +77,12 @@ const getCachedItSupportRequests = unstable_cache(
 );
 
 export default async function RepairRequestsPage() {
-  const [{ cfg, staff, now, rows, businessHoursDto }, operator] = await Promise.all([
+  const [{ cfg, staff, now, rows: cachedRows, businessHoursDto }, operator] = await Promise.all([
     getCachedItSupportRequests(),
     getOperator(),
   ]);
+  // เซ็นรูปแนบนอก cache ทุกคำขอเสมอ (ดูคำเตือนด้านบน)
+  const rows = await signRowAttachments(cachedRows);
 
   return (
     <PageShell title="คำร้องแจ้งปัญหา (แจ้งเข้ามาใหม่)"

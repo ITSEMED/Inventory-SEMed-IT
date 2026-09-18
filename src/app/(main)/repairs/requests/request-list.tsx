@@ -164,16 +164,9 @@ export function RequestList({
         })}
       </div>
 
-      {/* ---------- คำร้องใหม่ — ยกออกมาจากตารางล่าง โผล่เฉพาะตอนมีของ ----------
-          ย้ายมาไว้ใต้การ์ดสถิติแล้ว (เดิมอยู่บนสุดเหนือการ์ด อ่านแล้วดูแปลก — การ์ดสถิติควรเป็นภาพรวม
-          บนสุดเสมอ ตามด้วยจุดที่ต้องลงมือทำ ผู้ใช้ทักจาก /crm 2569-09-09) */}
-      <NewRequestsSection
-        rows={spotlightRows} staff={staff} nameOf={nameOf} nowMs={nowMs} busyIds={busyIds}
-        selected={selected} onToggle={toggleRow} onToggleAll={toggleMany}
-        onOpen={onOpen} onStatus={onStatus} onAssign={onAssign} onDelete={onDelete}
-      />
-
-      {/* ---------- ชิปกรอง — ครบทั้ง 8 ตัว รวมที่ไม่ได้ขึ้นการ์ด (ยังไม่มอบหมาย / รอข้อมูลผู้แจ้ง) ---------- */}
+      {/* ---------- ชิปกรอง — ครบทั้ง 8 ตัว รวมที่ไม่ได้ขึ้นการ์ด (ยังไม่มอบหมาย / รอข้อมูลผู้แจ้ง) ----------
+          อยู่เหนือ "คำร้องใหม่" เสมอ (ผู้ใช้ทักจาก /repairs/requests 2569-09-18) — ลำดับการอ่านคือ
+          ภาพรวม (การ์ดสถิติ) → ตัวกรอง (ชิปนี้) → จุดที่ต้องลงมือทำก่อน (คำร้องใหม่) → ตารางเต็ม */}
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-2xs font-medium text-muted-foreground">ขั้นของงาน:</span>
         {listTabs.map((t) => {
@@ -189,6 +182,15 @@ export function RequestList({
           );
         })}
       </div>
+
+      {/* ---------- คำร้องใหม่ — ยกออกมาจากตารางล่าง โผล่เฉพาะตอนมีของ ----------
+          อยู่ใต้การ์ดสถิติ+ชิปกรองเสมอ (เดิมอยู่บนสุดเหนือการ์ด อ่านแล้วดูแปลก — การ์ดสถิติควรเป็นภาพรวม
+          บนสุดเสมอ ตามด้วยจุดที่ต้องลงมือทำ ผู้ใช้ทักจาก /crm 2569-09-09) */}
+      <NewRequestsSection
+        rows={spotlightRows} staff={staff} nameOf={nameOf} nowMs={nowMs} busyIds={busyIds}
+        selected={selected} onToggle={toggleRow} onToggleAll={toggleMany}
+        onOpen={onOpen} onStatus={onStatus} onAssign={onAssign} onDelete={onDelete}
+      />
 
       {/* ---------- ปุ่มเรียง ---------- */}
       <div className="flex justify-end">

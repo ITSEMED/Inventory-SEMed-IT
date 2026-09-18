@@ -5,6 +5,9 @@ import { getAssetRepairAggregates } from "@/lib/queries/asset-repair-cost";
 import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
 import type { AssetRow } from "@/components/assets/asset-list-table";
 
+/** แถวอย่างที่เก็บลง cache — เก็บ "path" ของรูปไว้เฉย ๆ ยังไม่เซ็นเป็น signed URL (ดู getCategoryAssets) */
+type CachedAssetRow = Omit<AssetRow, "photoUrl"> & { photoPath: string | null };
+
 // Prisma ไม่ JOIN relation ที่ซ้อนกัน แต่ยิงเป็น query แยก "หนึ่งอันต่อหนึ่ง relation" แล้วเย็บใน JS
 // → ทุก relation ที่ใส่มา = อีก 1 round-trip + payload ที่ส่งต่อไป client
 // ตารางรายละเอียดพวกนี้ผูกกับหมวดแบบ 1:1 อยู่แล้ว (คอมพิวเตอร์ไม่มีวันมี mobileDetails) การดึงมา
@@ -30,10 +33,13 @@ const needs = (rel: keyof typeof NEEDS, code: string) => NEEDS[rel].includes(cod
  * /assets/* (ไม่มีการกรองตามผู้ใช้ ทุกคนเห็นชุดเดียวกัน จึงแชร์ cache ข้าม request ได้ปลอดภัย)
  * revalidate สั้น (60 วิ) + updateTag(PAGE_CACHE_TAGS.assets) ที่ทุกจุดเขียน Asset ใน actions/assets.ts
  * กันตารางค้างเก่าหลังมีคนแก้ไข/เบิก/ปลดระวางอุปกรณ์
+ *
+ * ⚠️ ห้ามเซ็น signed URL ของรูป (getSignedUrls) ไว้ข้างในนี้เด็ดขาด — ดูเหตุผลเต็มที่ getCategoryAssets
+ * ด้านล่าง (คืนแค่ photoPath ออกไป แล้วเซ็นข้างนอกทุกคำขอ)
  */
-export const getCategoryAssets = unstable_cache(
+const getCachedCategoryAssets = unstable_cache(
   async (code: string): Promise<{
-    rows: AssetRow[];
+    rows: CachedAssetRow[];
     departments: { id: number; name: string }[];
     stats: { total: number; active: number; spare: number; repair: number; retired: number };
   }> => {
@@ -71,14 +77,8 @@ export const getCategoryAssets = unstable_cache(
     prisma.department.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
   ]);
 
-  // Batch-sign photo URLs (used by the card/grid view) so the list page
-  // doesn't need one storage round-trip per asset.
-  const photoPaths = assets.map((a) => a.imageUrl).filter((p): p is string => !!p);
-  const [signedPhotos, repairAggs] = await Promise.all([
-    getSignedUrls(photoPaths),
-    // "ซ่อม N ครั้ง · ฿X" — คำนวณครั้งเดียวทั้งหมวด แหล่งเดียวกับหน้ารายละเอียดอุปกรณ์ (getAssetRepairAggregates)
-    getAssetRepairAggregates(assets.map((a) => a.id)),
-  ]);
+  // "ซ่อม N ครั้ง · ฿X" — คำนวณครั้งเดียวทั้งหมวด แหล่งเดียวกับหน้ารายละเอียดอุปกรณ์ (getAssetRepairAggregates)
+  const repairAggs = await getAssetRepairAggregates(assets.map((a) => a.id));
 
   // relation ที่ไม่เกี่ยวกับหมวดนี้ไม่ได้ถูก select มา (ดู NEEDS ด้านบน) — อ่านผ่านตัวช่วยที่ยอมให้ field หายไป
   // ผลลัพธ์เท่าเดิมทุกประการ เพราะถ้าดึงมาก็เป็น null/[] อยู่ดี
@@ -91,7 +91,7 @@ export const getCategoryAssets = unstable_cache(
     linkedChildren: { assetId: string; brand: string | null; series: string | null; screenSize: string | null }[];
   }>;
 
-  const rows: AssetRow[] = (assets as (typeof assets[number] & Rel)[]).map((a) => ({
+  const rows: CachedAssetRow[] = (assets as (typeof assets[number] & Rel)[]).map((a) => ({
     id: a.id,
     assetId: a.assetId,
     itemType: a.itemType,
@@ -131,7 +131,7 @@ export const getCategoryAssets = unstable_cache(
     deviceNumber: a.networkDetails?.deviceNumber ?? null,
     label: a.networkDetails?.label ?? null,
     inspectedYears: a.inspections.map((i) => i.fiscalYear),
-    photoUrl: a.imageUrl ? signedPhotos[a.imageUrl] ?? null : null,
+    photoPath: a.imageUrl,
     repairCount: repairAggs.get(a.id)?.repairCount ?? 0,
     repairCost: repairAggs.get(a.id)?.repairCost ?? 0,
     // "กำลังซ่อม" มาจากใบซ่อมที่เปิดอยู่ ไม่ใช่ a.status — ดู getAssetRepairAggregates
@@ -151,3 +151,26 @@ export const getCategoryAssets = unstable_cache(
   ["category-assets"],
   { revalidate: 60, tags: [PAGE_CACHE_TAGS.assets] }
 );
+
+/**
+ * เวอร์ชันที่หน้าเว็บเรียกจริง — เซ็น signed URL ของรูปอุปกรณ์ "นอก cache" ทุกคำขอเสมอ
+ *
+ * ⚠️ signed URL มีอายุแค่ 1 ชม. (TTL ใน lib/media.ts) แต่ unstable_cache เก็บค่าที่เซ็นไว้ข้ามคำขอ/
+ * ข้าม deployment และเป็น stale-while-revalidate — ถ้าเซ็นไว้ข้างใน พอหมวดไหนไม่มีคนเปิดนานเกิน 1 ชม.
+ * คำขอแรกที่กลับมาเปิดจะได้ของเก่าที่โทเคนหมดอายุแล้ว เบราว์เซอร์โหลดรูปไม่ได้ = รูปหายเฉย ๆ โดยไม่มี
+ * error ให้เห็น (บั๊กจริงที่เจอบนหน้า /vendors 2569-09-17 — จุดนี้เป็นแบบเดียวกัน)
+ * การเซ็นเป็น batch ครั้งเดียวต่อคำขอ ไม่ได้แพงกว่าเดิม (query หนักยัง cache อยู่เหมือนเดิม)
+ */
+export async function getCategoryAssets(code: string): Promise<{
+  rows: AssetRow[];
+  departments: { id: number; name: string }[];
+  stats: { total: number; active: number; spare: number; repair: number; retired: number };
+}> {
+  const { rows: cachedRows, departments, stats } = await getCachedCategoryAssets(code);
+  const signedPhotos = await getSignedUrls(cachedRows.map((r) => r.photoPath).filter((p): p is string => !!p));
+  const rows: AssetRow[] = cachedRows.map(({ photoPath, ...r }) => ({
+    ...r,
+    photoUrl: photoPath ? signedPhotos[photoPath] ?? null : null,
+  }));
+  return { rows, departments, stats };
+}

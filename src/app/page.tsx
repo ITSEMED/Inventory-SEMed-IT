@@ -96,7 +96,7 @@ const CSS = `
   /* ช่องบนต้องพ้นตัวหนังสือของป้ายพอร์ทัลเสมอ (~135px) จอเตี้ยจึงตั้งพื้นไว้ที่ 152px
      layout.tsx ตั้ง viewportFit:"cover" ไว้ = env(safe-area-inset-*) มีค่าจริงบนเครื่องที่มีรอยบาก
      ต้องบวกเข้าไปเอง ไม่งั้นเนื้อหามุดใต้รอยบาก/แถบล่างตอนถือแนวนอน */
-  padding-block:calc(clamp(178px,20vh,194px) + env(safe-area-inset-top)) calc(clamp(40px,6vh,64px) + env(safe-area-inset-bottom));
+  padding-block:calc(clamp(170px,19vh,186px) + env(safe-area-inset-top)) calc(clamp(40px,6vh,64px) + env(safe-area-inset-bottom));
   transition:filter .4s ease;
 }
 .half:focus-visible{outline:none}
@@ -273,7 +273,7 @@ const CSS = `
    วาดเองไปก่อนหน้านี้ผู้ใช้ดูแล้วไม่ชอบ (ให้เหตุผลว่า "ไม่สวย") ขอกลับไปใช้โลโก้เดิม แค่ (1) ขยายให้
    ใหญ่ขึ้น (2) ตัดแผ่นพื้นหลังสีดำ+กรอบเรืองแสงเดิมที่ล้อมรอบออก ให้โลโก้ (พื้นโปร่งใสอยู่แล้ว) ลอย
    อยู่บนพื้นหลังของหน้าตรง ๆ ไม่มีกรอบสี่เหลี่ยม/วงกลมทึบมาบังส่วนโปร่งใสของภาพ */
-.badge-tile{position:relative;width:80px;height:80px}
+.badge-tile{position:relative;width:70px;height:70px}
 /* ambient loop เดียวที่เหลือทั้งหน้า — เดิมเป็นเส้นสีขาวหมุนรอบกรอบสี่เหลี่ยมทึบ (เหมาะกับตอนมีแผ่น
    พื้นหลังสีดำ) พอตัดแผ่นพื้นหลังออกแล้วเส้นหมุนคมๆ จะลอยกลางอากาศแปลกๆ และแข่งกับรายละเอียด
    pixel-art ของโลโก้เอง เปลี่ยนเป็นแสงเรืองนวลๆ สองสี (อินดิโก+เขียวมรกต) เบลอ หายใจเข้าออกช้าๆ
@@ -608,9 +608,11 @@ const DAILY: Side = {
   lede: "ระบบตรวจเช็คระบบ IT ประจำวัน ครบทั้งห้องเซิร์ฟเวอร์ ฐานข้อมูล งานสำรองข้อมูล และขั้นตอนอนุมัติ",
   chips: ["Server Room", "Database", "Backup", "Approval"],
   cta: "เข้าสู่ระบบ Checkpoint",
-  // ไม่โชว์โดเมนดิบ — ผู้ใช้หน้านี้คือพยาบาล/ธุรการทั้งโรงพยาบาล คำว่า ".vercel.app" ไม่สื่ออะไร
-  // และดูเหมือนลิงก์แปลกปลอมด้วยซ้ำ ปลายทางจริงยังเห็นได้ที่แถบสถานะเบราว์เซอร์ตอนชี้เมาส์
-  note: "ระบบภายนอก · ออกจากหน้านี้",
+  // ผู้ใช้ขอให้ข้อความบรรทัดนี้เขียนเหมือนกันทั้ง 2 ฝั่ง (เดิมต่างกันเพราะบอกพฤติกรรมจริงคนละแบบ —
+  // ฝั่งนี้ออกจากหน้าไปเว็บอื่น ฝั่ง Nexus ต้อง login) แก้เป็นข้อความกลางที่ "จริงกับทั้งคู่" แทน
+  // การก็อปข้อความอีกฝั่งมาใช้ตรงๆ (จะกลายเป็นเท็จ) ส่วนไอคอนยังคงต่างกันตามเดิม (ลิงก์ออก vs ล็อก)
+  // เพราะไอคอนสื่อความต่างของพฤติกรรมจริงได้โดยไม่ต้องยืนยันด้วยคำเขียน
+  note: "กดเพื่อเข้าใช้งานระบบ",
   noteIcon: (
     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
@@ -643,8 +645,10 @@ const INVENTORY: Side = {
   lede: "แพลตฟอร์มศูนย์รวมโครงสร้างพื้นฐานและการจัดการสินทรัพย์อัจฉริยะ ครบทั้งอุปกรณ์ งานซ่อม จัดซื้อ และงบประมาณ",
   chips: ["Assets", "Service Desk", "Procurement", "Budget"],
   cta: "เข้าสู่ระบบ Nexus",
-  // จริงตามที่ตรวจแล้ว: ขอ /dashboard โดยไม่ล็อกอินได้ 307 เด้งไป /login
-  note: "ระบบภายใน · ต้องเข้าสู่ระบบก่อน",
+  // ข้อความเดียวกับฝั่ง Checkpoint ตามที่ผู้ใช้ขอ (ดูเหตุผลเต็มที่คอมเมนต์ของฝั่งนั้น) — ไอคอนล็อก
+  // ยังคงอยู่เพื่อสื่อว่าต้อง login ก่อน (จริงตามที่ตรวจแล้ว: ขอ /dashboard โดยไม่ล็อกอินได้ 307
+  // เด้งไป /login) โดยไม่ต้องพึ่งคำเขียนยืนยันซ้ำ
+  note: "กดเพื่อเข้าใช้งานระบบ",
   noteIcon: (
     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       <rect x="4" y="10.5" width="16" height="10.5" rx="2" />
@@ -739,7 +743,7 @@ export default function Portal() {
         <div className="badge-tile">
           <span className="beam" aria-hidden />
           <div className="badge-face">
-            <Image src="/semed-nexus-badge.png" alt="" width={80} height={80} priority aria-hidden />
+            <Image src="/semed-nexus-badge.png" alt="" width={70} height={70} priority aria-hidden />
           </div>
         </div>
         <div className="badge-text">

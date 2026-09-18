@@ -32,19 +32,41 @@ export type BusinessHoursConfig = {
    * จึง **ห้าม hardcode รายการวันหยุดในโค้ด** ไม่ว่ากรณีใด
    */
   holidays: ReadonlySet<string>;
+  /**
+   * ช่วงพักตายตัวต่อวัน (เช่น พักเที่ยง) — นาฬิกา SLA/KPI หยุดเดินช่วงนี้เหมือนช่วงนอกเวลาทำการ
+   * เพิ่มเข้ามา 2569-09-18 เพราะแผนก IT มีคนเดียวต่อฝ่าย ช่วงพักเที่ยงจึงไม่มีใครรับงานจริง
+   * null ทั้งคู่ = ไม่มีช่วงพัก (ค่าเริ่มต้นของไลบรารีนี้ — ค่าจริงตั้งที่ /settings/holidays ผ่าน AppSetting)
+   * ต้องอยู่ในกรอบ [startMinute, endMinute] ไม่งั้นถือเป็นค่าที่ใช้การไม่ได้ (ดู activeBreak ด้านล่าง)
+   */
+  breakStartMinute: number | null;
+  breakEndMinute: number | null;
 };
 
-/** ค่าเริ่มต้นตามที่ผู้ใช้ยืนยัน 2569-09-02: จันทร์-เสาร์ 08:00-17:00 (54 ชม./สัปดาห์) */
+/** ค่าเริ่มต้นตามที่ผู้ใช้ยืนยัน 2569-09-02: จันทร์-เสาร์ 08:00-17:00 (54 ชม./สัปดาห์) — ไม่มีช่วงพักในตัว */
 export const DEFAULT_BUSINESS_HOURS: BusinessHoursConfig = {
   workdays: [1, 2, 3, 4, 5, 6],
   startMinute: 8 * 60,
   endMinute: 17 * 60,
   holidays: new Set<string>(),
+  breakStartMinute: null,
+  breakEndMinute: null,
 };
 
-/** นาทีทำการต่อวัน (เท่ากันทุกวันทำงาน) — export ไว้ให้ตัวคำนวณเพดานหยุดนาฬิกาของ G1 ใช้ (design/pause.ts) */
+/** ช่วงพักที่ "ใช้ได้จริง" — ตัดให้อยู่ในกรอบเวลาทำการเสมอ คืน null ถ้าไม่ได้ตั้ง/ตั้งผิด (เช่น เริ่ม≥จบ) */
+function activeBreak(cfg: BusinessHoursConfig): { lo: number; hi: number } | null {
+  const s = cfg.breakStartMinute;
+  const e = cfg.breakEndMinute;
+  if (s == null || e == null || !(e > s)) return null;
+  const lo = Math.max(s, cfg.startMinute);
+  const hi = Math.min(e, cfg.endMinute);
+  return hi > lo ? { lo, hi } : null;
+}
+
+/** นาทีทำการต่อวัน (เท่ากันทุกวันทำงาน, หักช่วงพักออกแล้ว) — export ไว้ให้ตัวคำนวณเพดานหยุดนาฬิกาของ G1 ใช้ (design/pause.ts) */
 export function minutesPerDay(cfg: BusinessHoursConfig = DEFAULT_BUSINESS_HOURS): number {
-  return Math.max(0, cfg.endMinute - cfg.startMinute);
+  const total = Math.max(0, cfg.endMinute - cfg.startMinute);
+  const brk = activeBreak(cfg);
+  return brk ? Math.max(0, total - (brk.hi - brk.lo)) : total;
 }
 
 /** ส่วนประกอบวันที่/เวลาตามปฏิทินไทยของ instant หนึ่ง */
@@ -85,11 +107,13 @@ function unusable(cfg: BusinessHoursConfig): boolean {
 export function nextBusinessStart(at: Date, cfg: BusinessHoursConfig = DEFAULT_BUSINESS_HOURS): Date {
   if (unusable(cfg)) return at;
   let { dayIndex, minute } = thParts(at);
+  const brk = activeBreak(cfg);
   // เพดาน 400 วัน = กันวนไม่จบถ้ามีคนตั้งวันหยุดผิดจนไม่เหลือวันทำงานเลยในช่วงยาว ๆ
   for (let i = 0; i < 400; i++) {
     if (isWorkday(dayIndex, cfg)) {
-      if (minute < cfg.startMinute) return instantOf(dayIndex, cfg.startMinute);
-      if (minute < cfg.endMinute) return instantOf(dayIndex, minute);
+      let m = minute < cfg.startMinute ? cfg.startMinute : minute;
+      if (brk && m >= brk.lo && m < brk.hi) m = brk.hi; // อยู่ในช่วงพัก → เลื่อนไปตอนพักเสร็จของวันเดียวกัน
+      if (m < cfg.endMinute) return instantOf(dayIndex, m);
     }
     dayIndex += 1;
     minute = 0;
@@ -113,12 +137,20 @@ export function businessMinutesBetween(
   const b = thParts(to);
   if (b.dayIndex < a.dayIndex) return 0;
 
+  const brk = activeBreak(cfg);
   let total = 0;
   for (let day = a.dayIndex; day <= b.dayIndex; day++) {
     if (!isWorkday(day, cfg)) continue;
     const lo = day === a.dayIndex ? Math.min(Math.max(a.minute, cfg.startMinute), cfg.endMinute) : cfg.startMinute;
     const hi = day === b.dayIndex ? Math.min(Math.max(b.minute, cfg.startMinute), cfg.endMinute) : cfg.endMinute;
-    if (hi > lo) total += hi - lo;
+    if (hi <= lo) continue;
+    let seg = hi - lo;
+    if (brk) {
+      const oLo = Math.max(lo, brk.lo);
+      const oHi = Math.min(hi, brk.hi);
+      if (oHi > oLo) seg -= oHi - oLo;
+    }
+    total += seg;
   }
   return total;
 }
@@ -128,6 +160,17 @@ export function businessMinutesBetween(
  * เวลาเริ่มที่อยู่นอกเวลาทำการจะถูกเลื่อนไปเริ่มนับตอนเปิดทำการรอบถัดไปเสมอ
  * (คำร้องที่แจ้ง 20:00 เริ่มจับเวลา 08:00 วันทำงานถัดไป)
  */
+/** ช่วงเวลาทำการที่เหลือของวันหนึ่ง นับจาก `from` เป็นต้นไป โดยข้ามช่วงพัก (ถ้ามี) — เรียงตามเวลา */
+function daySegmentsFrom(from: number, cfg: BusinessHoursConfig): { lo: number; hi: number }[] {
+  const brk = activeBreak(cfg);
+  if (!brk) return cfg.endMinute > from ? [{ lo: from, hi: cfg.endMinute }] : [];
+  const segs: { lo: number; hi: number }[] = [];
+  if (brk.lo > from) segs.push({ lo: from, hi: brk.lo });
+  const afterBreak = Math.max(from, brk.hi);
+  if (cfg.endMinute > afterBreak) segs.push({ lo: afterBreak, hi: cfg.endMinute });
+  return segs;
+}
+
 export function addBusinessMinutes(
   start: Date,
   minutes: number,
@@ -141,10 +184,11 @@ export function addBusinessMinutes(
   let remaining = minutes;
   for (let i = 0; i < 4000; i++) {
     if (isWorkday(dayIndex, cfg)) {
-      const from = Math.max(minute, cfg.startMinute);
-      const left = cfg.endMinute - from;
-      if (remaining <= left) return instantOf(dayIndex, from + remaining);
-      remaining -= left;
+      for (const seg of daySegmentsFrom(Math.max(minute, cfg.startMinute), cfg)) {
+        const left = seg.hi - seg.lo;
+        if (remaining <= left) return instantOf(dayIndex, seg.lo + remaining);
+        remaining -= left;
+      }
     }
     dayIndex += 1;
     minute = cfg.startMinute;
@@ -183,6 +227,8 @@ export function makeBusinessHours(
     startMinute: input.startMinute ?? DEFAULT_BUSINESS_HOURS.startMinute,
     endMinute: input.endMinute ?? DEFAULT_BUSINESS_HOURS.endMinute,
     holidays: new Set(input.holidays ?? []),
+    breakStartMinute: input.breakStartMinute ?? DEFAULT_BUSINESS_HOURS.breakStartMinute,
+    breakEndMinute: input.breakEndMinute ?? DEFAULT_BUSINESS_HOURS.breakEndMinute,
   };
 }
 
@@ -232,6 +278,8 @@ export type BusinessHoursDto = {
   endMinute: number;
   /** "YYYY-MM-DD" ตามปฏิทินไทย */
   holidays: string[];
+  breakStartMinute: number | null;
+  breakEndMinute: number | null;
 };
 
 export function toBusinessHoursDto(cfg: BusinessHoursConfig): BusinessHoursDto {
@@ -240,5 +288,7 @@ export function toBusinessHoursDto(cfg: BusinessHoursConfig): BusinessHoursDto {
     startMinute: cfg.startMinute,
     endMinute: cfg.endMinute,
     holidays: [...cfg.holidays],
+    breakStartMinute: cfg.breakStartMinute,
+    breakEndMinute: cfg.breakEndMinute,
   };
 }

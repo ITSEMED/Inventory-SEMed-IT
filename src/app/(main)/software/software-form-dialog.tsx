@@ -361,7 +361,9 @@ export function SoftwareFormDialog({
                 {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
               </Select>
             </Field>
-            <Field label="ผูกกับอุปกรณ์เครื่องเดียว" hint="เฉพาะลิขสิทธิ์แบบ per-device เช่น dongle — ไม่กระทบการนับ seat">
+            {/* col-span-2 — เป็นช่องที่ 7 (คี่) ของแถวครึ่งคอลัมน์ตั้งแต่ "ผู้ขาย" ลงมา ไม่งั้นจะเหลือ
+                ช่องว่างข้าง ๆ ก่อนถึงแถว "หมายเหตุ" ไม่สมมาตร (ผู้ใช้แจ้ง 2569-09-18) */}
+            <Field label="ผูกกับอุปกรณ์เครื่องเดียว" className="col-span-2" hint="เฉพาะลิขสิทธิ์แบบ per-device เช่น dongle — ไม่กระทบการนับ seat">
               <Select value={f.assignedAsset ?? ""} onChange={(e) => set("assignedAsset", e.target.value || null)}>
                 <option value="">— ไม่ผูก —</option>
                 {computers.map((c) => <option key={c.id} value={c.id}>{c.assetId} {c.deviceName ? `— ${c.deviceName}` : ""}</option>)}

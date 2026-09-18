@@ -26,18 +26,26 @@ export function HolidayManager({
   workdays,
   start,
   end,
+  breakStart,
+  breakEnd,
   holidays,
 }: {
   thisYear: number;
   workdays: number[];
   start: string;
   end: string;
+  /** ช่วงพักเที่ยง — "" = ไม่มีช่วงพัก */
+  breakStart: string;
+  breakEnd: string;
   holidays: Holiday[];
 }) {
   const { confirm, dialog } = useConfirm();
   const [days, setDays] = React.useState<number[]>(workdays);
   const [from, setFrom] = React.useState(start);
   const [to, setTo] = React.useState(end);
+  const [hasBreak, setHasBreak] = React.useState(breakStart !== "" && breakEnd !== "");
+  const [breakFrom, setBreakFrom] = React.useState(breakStart || "12:00");
+  const [breakTo, setBreakTo] = React.useState(breakEnd || "13:00");
   const [hoursMsg, setHoursMsg] = React.useState("");
   const [saving, setSaving] = React.useState(false);
 
@@ -93,6 +101,29 @@ export function HolidayManager({
               <Input type="time" value={to} onChange={(e) => setTo(e.target.value)} />
             </Field>
           </div>
+
+          <div className="space-y-2 rounded-lg border border-border p-3">
+            <label className="flex cursor-pointer items-center gap-2 text-sm font-medium">
+              <input
+                type="checkbox"
+                checked={hasBreak}
+                onChange={(e) => setHasBreak(e.target.checked)}
+                className="h-4 w-4"
+              />
+              หักช่วงพักออกจากนาฬิกา SLA/KPI (เช่น พักเที่ยง)
+            </label>
+            {hasBreak && (
+              <div className="flex flex-wrap gap-3 pl-6">
+                <Field label="เริ่มพัก" className="max-w-[10rem]">
+                  <Input type="time" value={breakFrom} onChange={(e) => setBreakFrom(e.target.value)} />
+                </Field>
+                <Field label="เลิกพัก" className="max-w-[10rem]">
+                  <Input type="time" value={breakTo} onChange={(e) => setBreakTo(e.target.value)} />
+                </Field>
+              </div>
+            )}
+          </div>
+
           <div className="flex flex-wrap items-center gap-2">
             <Button
               type="button"
@@ -101,7 +132,13 @@ export function HolidayManager({
               onClick={async () => {
                 setSaving(true);
                 setHoursMsg("");
-                const res = await saveBusinessHours({ workdays: days, start: from, end: to });
+                const res = await saveBusinessHours({
+                  workdays: days,
+                  start: from,
+                  end: to,
+                  breakStart: hasBreak ? breakFrom : "",
+                  breakEnd: hasBreak ? breakTo : "",
+                });
                 setSaving(false);
                 setHoursMsg(res.success ? "บันทึกแล้ว — มีผลกับแถบ SLA และ KPI ทันที" : res.error ?? "บันทึกไม่สำเร็จ");
               }}

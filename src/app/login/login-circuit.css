@@ -20,11 +20,24 @@
   /* การ์ดกลับมาโปร่งแสง rgba(20,20,20,.7) ตามสูตร .card-raised ของ Lumen Console (DESIGN.md §0.3)
      แทนกระจกเขียวเข้มแบบเดิม */
   --glass: rgba(20, 20, 20, 0.7);
-  --glass-mobile: rgba(20, 20, 20, 0.55);
+  /* เดิม alpha .55 — โปร่งกว่า --glass ของจอกว้างมาก แสงจากฉาก circuit ที่เคลื่อนไหวอยู่ข้างหลัง
+     (canvas, ไม่ใช่สีทึบ) จึงลอดทะลุพื้นแผงมาได้มากกว่าที่คำนวณไว้ตอนตั้งค่า --mut ด้านล่าง (คำนวณ
+     จากพื้นทึบสมมติ ~#101010 เท่านั้น) ทำให้ตัวหนังสือจางบนมือถือ (คำโปรย/ท้ายกระดาษ) หล่นต่ำกว่า
+     4.5:1 จริงตอนฉากสว่างขึ้น (พบจาก /impeccable critique 2569-09-17 — วัดจริงได้ต่ำสุด ~1.1:1 ตอน
+     แสงจ้า) ปรับให้ทึบเท่า --glass ของจอกว้าง ตัดปัญหาที่ต้นตอ (ความโปร่งของแผง) แทนไล่แก้สีตัวอักษร
+     ทีละจุด — เข้าชุดกับแพตเทิร์นเดิมของไฟล์นี้ (ปรับ alpha ที่ต้นตอ ไม่ใช่ผิวเผิน, 2569-08-20/09-02) */
+  --glass-mobile: rgba(20, 20, 20, 0.7);
   --ink: #e2e8f0;
   --ink2: #94a3b8;
-  /* rgba(148,163,184,.78) บนพื้นแผง (~#101010) วัดได้ ~4.9:1 ผ่าน AA (≥4.5:1 สำหรับตัวอักษรปกติ) */
-  --mut: rgba(148, 163, 184, 0.78);
+  /* เดิม alpha .78 คำนวณจากพื้นทึบสมมติ ~#101010 เท่านั้น (ได้ ~4.9:1) แต่ข้อความที่ใช้ตัวแปรนี้ทั้ง
+     ในแผงกระจก (คำโปรย/ท้ายกระดาษ/เส้นคั่น "หรือ") และนอกแผงเลย (คำโปรยฝั่งซ้าย .lgc-hero/.lgc-logo
+     ที่วางทับฉาก circuit ตรงๆ ไม่มีแผงกั้นเลย) วัดจริงตอนฉากเคลื่อนไหวสว่างขึ้นได้ต่ำสุดถึง ~1.1:1
+     (พบจาก /impeccable critique 2569-09-17) เพราะพื้นหลังจริงไม่ใช่สีทึบแบบที่คำนวณไว้ — ยิ่งตัว
+     ข้อความเองโปร่งมาก ยิ่งถูกพื้นหลังที่สว่างวูบขึ้นมา "กลืน" ง่าย ขยับ alpha ขึ้นเป็น .95 (ตัวอักษร
+     ทึบขึ้นมาก ต้านการกลืนของพื้นหลังที่เปลี่ยนความสว่างได้ดีกว่า) แก้ปัญหาทั้งในและนอกแผงพร้อมกัน
+     เพราะใช้ตัวแปรร่วมกัน — วิธีนี้ครอบคลุมกว่าการไปเพิ่มความทึบของแผงอย่างเดียว (--glass-mobile
+     ด้านบนก็ปรับไปแล้วเช่นกัน แต่ไม่ช่วยข้อความนอกแผงที่ไม่มีแผงกั้นเลย) */
+  --mut: rgba(148, 163, 184, 0.95);
   --line: rgba(16, 185, 129, 0.16);
   --field: rgba(255, 255, 255, 0.03);
   --green: #10b981;
@@ -48,12 +61,15 @@ html.light .lgc {
   /* พื้นกลางเป็นเทาเย็นเป็นกลาง (ไม่ผสมเขียว) ตาม token --bg ของ Lumen Console โหมดสว่าง */
   --bg: #eaecf0;
   --glass: rgba(255, 255, 255, 0.7);
-  --glass-mobile: rgba(255, 255, 255, 0.55);
+  /* เหตุผลเดียวกับ --glass-mobile ของโหมดมืดด้านบน — ทึบเท่า --glass ของจอกว้าง */
+  --glass-mobile: rgba(255, 255, 255, 0.7);
   --ink: #0f172a;
   --ink2: #475569;
   /* เดิม alpha .78 = 4.24:1 ตก AA มาตั้งแต่ก่อนปรับธีมรอบนี้ (ไม่ใช่ของใหม่) — ข้อความจางพวกนี้
-     เป็นคำอธิบาย/ป้ายกำกับที่ต้องอ่านออกจริง ไม่ใช่ของประดับ ทึบขึ้นเป็น .9 ได้ 5.60:1 (2569-09-02) */
-  --mut: rgba(71, 85, 105, 0.9);
+     เป็นคำอธิบาย/ป้ายกำกับที่ต้องอ่านออกจริง ไม่ใช่ของประดับ ทึบขึ้นเป็น .9 ได้ 5.60:1 (2569-09-02)
+     ขยับอีกครั้งเป็น .95 พร้อมโหมดมืด (2569-09-17) — เหตุผลเดียวกัน: ตัวแปรนี้ใช้กับข้อความที่วางทับ
+     ฉาก circuit ตรงๆ (ไม่มีแผงกั้น) ด้วย ต้านการกลืนของพื้นหลังเคลื่อนไหวได้ดีกว่าถ้าตัวอักษรทึบขึ้น */
+  --mut: rgba(71, 85, 105, 0.95);
   --line: rgba(10, 117, 82, 0.24);
   --field: rgba(10, 117, 82, 0.05);
   /* hsl(160 84% 25%) ตาม --primary ของ Lumen Console โหมดสว่าง (ปรับโทน 2569-09-02 — DESIGN.md ล้าหลังแล้ว) */
@@ -160,14 +176,21 @@ html.light .lgc-spot {
   top: 24px;
   left: 26px;
   z-index: 4;
-  display: flex;
-  align-items: center;
-  gap: 11px;
 }
 /* ── โลโก้บนมือถือ — อยู่ในเนื้อหาที่เลื่อนได้ของแผงฟอร์ม (ไม่ลอยค้างทับเนื้อหาเวลาฟอร์มยาวเกินจอ
    แจ้งจากผู้ใช้ 2569-08-22) ซ่อนไว้เป็นค่าเริ่มต้น เปิดเฉพาะ ≤640px แทน .lgc-logo ที่ซ่อนในโซนนั้น ── */
 .lgc-mob-logo {
   display: none;
+}
+/* ไอคอน+ชื่อแถวบน แท็กไลน์แถวล่าง (ดูเหตุผลใน login-client.tsx LogoMark) — .lgc-brand ห่อทั้งสอง
+   แถวไว้เป็นคอลัมน์เดียว ส่วน .lgc-brand-top จัดไอคอน+ชื่อเป็นแถวแนวนอนเหมือนเดิม */
+.lgc-brand {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.lgc-brand-top {
+  display: flex;
   align-items: center;
   gap: 11px;
 }
@@ -187,22 +210,60 @@ html.light .lgc-spot {
 html.light .lgc-mark {
   box-shadow: 0 0 10px -5px var(--green);
 }
-/* ข้อความยาว ("UNIFIED INFRASTRUCTURE & ASSET INTELLIGENCE PLATFORM") ต้องคุมความกว้างไว้ ไม่งั้นดันจน
-   ล้นไปทับคำโปรยฝั่งซ้าย/แผงฟอร์ม — ให้ขึ้นบรรทัดใหม่แทนแทนที่จะยืดแนวนอน */
-.lgc-brandtext {
-  max-width: 168px;
+/* .lgc-logo ลอยทับฉาก circuit (canvas เคลื่อนไหว) ตรงๆ ไม่มีแผงกระจกกั้นเลย — สีตัวอักษรที่คำนวณไว้
+   (var(--ink)/var(--mut)) ไม่พอต้านความสว่างของฉากตอนเรืองแสงพุ่ง วัดจริงได้ต่ำสุด ~1.1-1.7:1
+   (พบจาก /impeccable critique 2569-09-17) เงาเข้มด้านหลังตัวอักษรทำให้อ่านออกได้เสมอไม่ว่าฉากข้างหลัง
+   จะสว่าง/มืดแค่ไหน ณ ขณะนั้น — ใส่ที่ .lgc-brand เพราะ text-shadow inherit ลงลูกทั้งหมดเอง */
+.lgc-brand {
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85), 0 0 10px rgba(0, 0, 0, 0.6);
 }
 .lgc-name {
   font: 800 15px/1 var(--font-noto-thai), sans-serif;
   color: var(--ink);
 }
+/* เลขเวอร์ชัน — เดิมอยู่ที่ท้ายกระดาษรวมกับชื่อระบบ+ชื่อองค์กร ("SEMED NEXUS · v2.4 · SEMED LIVING
+   CARE HOSPITAL") ซึ่งซ้ำกับชื่อระบบที่เห็นอยู่แล้วทั้งโลโก้มุมจอ/หัวข้อใหญ่ — ย้ายมาต่อท้าย "Nexus"
+   ในทั้ง 2 จุดที่ชื่อนี้ปรากฏแทน (ตามที่ผู้ใช้ขอ 2569-09-17) ให้เห็นบนทุกขนาดจอ (โลโก้มุมจอไม่ถูกซ่อน
+   บนมือถือ ต่างจาก .lgc-hero-h ที่ซ่อน) ไม่ใช่ font-size คงที่ตัวเดียว เพราะ .lgc-name (15px) กับ
+   .lgc-hero-h (30px) ฐานขนาดต่างกันเยอะ ใช้ em สัดส่วนเดียวกันจะเล็ก/ใหญ่เกินไปจุดหนึ่งเสมอ */
+.lgc-version {
+  margin-left: 7px;
+  font: 500 11px var(--font-plex-mono), monospace;
+  color: var(--mut);
+  letter-spacing: 0.03em;
+  vertical-align: middle;
+}
+/* โลโก้มุมจอ: ย้ายเลขเวอร์ชันลงบรรทัดใหม่ใต้ชื่อแทนวางต่อท้ายในบรรทัดเดียวกัน (ผู้ใช้ขอ 2569-09-17
+   ต่อ) — display:block พอ ไม่ต้องแก้ JSX เพราะ span ที่เป็น block จะขึ้นบรรทัดใหม่เองจากข้อความก่อน
+   หน้าเสมอ */
+.lgc-name .lgc-version {
+  display: block;
+  margin-left: 0;
+  margin-top: 2px;
+}
+/* หัวข้อใหญ่ฝั่งซ้าย: เดิม vertical-align:middle ลอยสูงกลางบรรทัด 30px ดูเหมือนป้ายแปะลอยๆ ไม่ติดคำ
+   — เปลี่ยนเป็น baseline ให้เลขเวอร์ชันอยู่ระดับเดียวกับตัว "s" ท้าย "Nexus" เหมือนห้อยท้ายคำจริงๆ */
+.lgc-hero-h .lgc-version {
+  font-size: 13px;
+  vertical-align: baseline;
+}
 .lgc-sub {
-  /* เดิม 8.5px — เล็กเกินอ่านจริงจนแจ้งจากผู้ใช้ (2569-08-20) ขยับเป็น 10px ยังคุมความยาวบรรทัดด้วย
-     .lgc-brandtext max-width เท่าเดิม (168px) ไม่ล้นทับคำโปรยฝั่งซ้าย */
-  font: 600 10px/1.4 var(--font-plex-mono), monospace;
+  /* เดิมอยู่ในคอลัมน์แคบ 168px เบียดกับไอคอนข้างๆ ทำให้แท็กไลน์ยาวนี้หักบรรทัดถึง 4 บรรทัด ทั้งที่
+     มีพื้นที่ว่างเหลือเยอะทั้งเดสก์ท็อป/มือถือ (ผู้ใช้ทัก 2569-09-17) — ย้ายมาอยู่แถวล่างเต็มความกว้าง
+     ของตัวเอง (ไม่ต้องเบียดไอคอนแล้ว หลังแยกโครงสร้างใน login-client.tsx) จึงคุมกว้างขึ้นได้เป็น 280px
+     พอสำหรับ 1-2 บรรทัดแทน 4 บรรทัด — เดิม 8.5px เล็กเกินอ่านจริงจนแจ้งจากผู้ใช้ (2569-08-20) ขยับเป็น
+     10px แล้วขยับอีกครั้งเป็น 11px ผ่านเกณฑ์อ่านง่ายของ detector (2569-09-17) */
+  max-width: 280px;
+  font: 600 11px/1.4 var(--font-plex-mono), monospace;
   letter-spacing: 0.12em;
   color: var(--mut);
-  margin-top: 2px;
+}
+/* บนเดสก์ท็อป ผู้ใช้ขอให้โลโก้มุมจอเหลือแค่ชื่อ "SEMed Nexus" อย่างเดียว ย้ายแท็กไลน์ไปอยู่ที่
+   .lgc-eyebrow ในคำโปรยฝั่งซ้าย (.lgc-hero) แทน (2569-09-17 ต่อ) — ไม่ต้องมี media query เพราะ
+   .lgc-logo เองก็แสดงเฉพาะเดสก์ท็อปอยู่แล้ว (ซ่อนที่ ≤640px ดูด้านล่างไฟล์) มือถือใช้ .lgc-mob-logo
+   คนละ container เลยไม่โดนกฎนี้ ยังเห็นแท็กไลน์ที่โลโก้เหมือนเดิม */
+.lgc-logo .lgc-sub {
+  display: none;
 }
 
 /* ── คำโปรยฝั่งซ้าย (ซ่อนบนมือถือ) ── */
@@ -213,11 +274,15 @@ html.light .lgc-mark {
   bottom: 26px;
   z-index: 2;
 }
+/* แท็กไลน์สีเขียว — ย้ายมาจากโลโก้มุมจอตามที่ผู้ใช้ขอ (2569-09-17 ต่อ) ไม่ซ้ำกันเพราะโลโก้มุมจอ
+   (.lgc-logo .lgc-sub) ถูกซ่อนไปแล้วด้านบน วางทับฉาก circuit ตรงๆ ไม่มีแผงกั้นเหมือน .lgc-hero-h
+   จึงต้องมี text-shadow ด้วยเหตุผลเดียวกัน */
 .lgc-eyebrow {
-  font: 600 11px/1 var(--font-plex-mono), monospace;
+  font: 600 11px/1.3 var(--font-plex-mono), monospace;
   letter-spacing: 0.28em;
   color: var(--green-text);
   text-transform: uppercase;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85), 0 0 10px rgba(0, 0, 0, 0.6);
   margin-bottom: 13px;
 }
 /* ขนาด/น้ำหนักเท่ากับ h1 ในไฟล์อ้างอิงเป๊ะ แต่ใช้แท็ก <p> — เพราะบนมือถือบล็อกนี้ถูกซ่อน
@@ -226,6 +291,8 @@ html.light .lgc-mark {
 .lgc-hero-h {
   font: 700 30px/1.2 var(--font-noto-thai), sans-serif;
   color: var(--ink);
+  /* เหตุผลเดียวกับ .lgc-brand ด้านบน — วางทับฉาก circuit ตรงๆ ไม่มีแผงกั้น */
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85), 0 0 10px rgba(0, 0, 0, 0.6);
   letter-spacing: -0.01em;
   margin: 0;
   text-wrap: balance;
@@ -297,14 +364,16 @@ html.light .lgc-panel {
   position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  height: 34px;
-  padding: 0 13px;
-  border-radius: 10px;
+  gap: 7px;
+  /* เดิม 34px/12px — ดูจิ๋วเทียบกับปุ่ม/ช่องกรอกอื่นในหน้าเดียวกัน (52-54px) ทั้งที่อยู่แถวบนสุด
+     ตำแหน่งเด่น (ผู้ใช้ทัก 2569-09-17) ขยับขึ้นพร้อมกับ .lgc-tgl ให้จับคู่กันพอดีในแถวเดียวกัน */
+  height: 40px;
+  padding: 0 16px;
+  border-radius: 11px;
   border: 1px solid var(--line);
   background: transparent;
   color: var(--mut);
-  font: 500 12px var(--font-noto-thai), sans-serif;
+  font: 500 13px var(--font-noto-thai), sans-serif;
   cursor: pointer;
 }
 .lgc-back:hover {
@@ -312,27 +381,28 @@ html.light .lgc-panel {
   border-color: var(--green);
   text-decoration: none;
 }
-/* พื้นที่แตะ 44px ตามเกณฑ์ โดยที่ตัวปุ่มยังสูง 34px เท่าแบบ */
+/* พื้นที่แตะ 44px ตามเกณฑ์ — ตัวปุ่มสูงขึ้นเป็น 40px แล้ว เหลือระยะที่ต้องชดเชยแค่ 4px */
 .lgc-back::before {
   content: "";
   position: absolute;
-  inset: -5px -4px;
+  inset: -2px -4px;
 }
 
 .lgc-tgl {
   display: flex;
   gap: 3px;
   padding: 3px;
-  border-radius: 11px;
+  border-radius: 12px;
   border: 1px solid var(--line);
   background: var(--field);
 }
 .lgc-tgl button {
   position: relative;
-  width: 34px;
-  height: 28px;
+  /* เดิม 34×28 — ปรับให้สูงเท่า .lgc-back พอดี (34 + padding 3px บน-ล่างของ .lgc-tgl = 40px รวม) */
+  width: 38px;
+  height: 34px;
   border: 0;
-  border-radius: 8px;
+  border-radius: 9px;
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -343,7 +413,7 @@ html.light .lgc-panel {
 .lgc-tgl button::before {
   content: "";
   position: absolute;
-  inset: -8px -3px;
+  inset: -5px -3px;
 }
 /* สถานะ "เลือกอยู่" ขับด้วย CSS จากคลาสบน <html> ที่ next-themes เขียนก่อน paint
    ไม่ใช้ state ของ React — จะได้ไม่มีวูบตอน hydrate และไม่มี mismatch */
@@ -357,11 +427,6 @@ html.light .lgc-tgl button[data-mode="light"] {
 .lgc-mobhero {
   display: none;
   margin: 16px 0 2px;
-}
-.lgc-mobhero .lgc-eyebrow {
-  font-size: 10px;
-  letter-spacing: 0.26em;
-  margin-bottom: 12px;
 }
 
 /* ── ฟอร์ม ── */
@@ -380,6 +445,10 @@ html.light .lgc-tgl button[data-mode="light"] {
 .lgc-lede {
   font: 400 14px var(--font-noto-thai), sans-serif;
   color: var(--mut);
+  /* แผงกระจก (var(--glass)) โปร่งพอให้ฉาก circuit ที่เคลื่อนไหวเรืองผ่านมาได้ตอนสว่างจ้า วัดจริงหล่น
+     เหลือ ~1.1-3:1 (พบจาก /impeccable critique 2569-09-17) — เงาเข้มช่วยพยุงคอนทราสต์ไว้โดยไม่ต้อง
+     เพิ่มความทึบของแผงทั้งก้อน (จะกระทบรูปลักษณ์ "กระจก" ของทั้งระบบเพราะ --glass ใช้ร่วมหลายจุด) */
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
   margin: 0 0 26px;
 }
 .lgc-fl {
@@ -409,11 +478,16 @@ html.light .lgc-tgl button[data-mode="light"] {
   color: var(--green-text);
   font: 500 12px var(--font-noto-thai), sans-serif;
 }
-/* ตัวปุ่มสูงแค่ 18px — ขยายพื้นที่แตะให้ถึงเกณฑ์โดยไม่ขยับเลย์เอาต์ (เหมือน .lgc-back / .lgc-eye) */
+/* ตัวปุ่มสูงแค่ 18px — ขยายพื้นที่แตะให้ถึงเกณฑ์โดยไม่ขยับเลย์เอาต์ (เหมือน .lgc-back / .lgc-eye)
+   เดิม inset -9px ทั้งบน-ล่าง = พื้นที่แตะจริงแค่ 36px (18+9+9) สั้นกว่า 44px ที่ .lgc-back/.lgc-eye
+   ทำได้พอดี (พบจาก /impeccable critique 2569-09-17) — ขยายไม่เท่ากันบน/ล่างโดยตั้งใจ: ด้านล่างคง
+   -9px เดิมไว้ (พอดีกับระยะ margin-bottom 9px ของ .lgc-pwrow เป๊ะ ขยายเกินนี้จะไปทับขอบบนของ
+   .lgc-inp รหัสผ่านที่อยู่ถัดไป) ด้านบนมีที่ว่างมากกว่า (margin-top 18px ของ .lgc-pwrow) จึงขยับ
+   ด้านนี้แทนจนรวมได้ 44px เท่ากับปุ่มอื่น */
 .lgc-forgot::before {
   content: "";
   position: absolute;
-  inset: -9px -8px;
+  inset: -17px -8px -9px -8px;
 }
 .lgc-forgot:hover {
   text-decoration: underline;
@@ -447,6 +521,12 @@ html.light .lgc-inp {
 .lgc-inp input {
   flex: 1;
   min-width: 0;
+  /* .lgc-inp เป็น flex row ที่ align-items:center — ถ้าไม่ stretch ช่อง input จะเหลือสูงแค่เท่า
+     line-height ของตัวอักษร (~24px) แล้วลอยกลางกล่องสูง 50-52px ที่เหลือกลายเป็น "ที่ว่างในกรอบ
+     ที่แตะแล้วไม่โฟกัส" — ผู้ใช้แตะขอบบน/ล่างของกล่องที่เห็น (ซึ่งดูเหมือนแตะได้ทั้งกล่อง) จะไม่มีอะไร
+     เกิดขึ้นเลย ไม่มีแม้แต่ฟีดแบ็กว่าแตะพลาด (พบจาก /impeccable critique 2569-09-17) —
+     align-self:stretch ให้ input กินความสูงเต็มแถว กล่องที่เห็นจึงแตะติดจริงทั้งกล่อง */
+  align-self: stretch;
   background: none;
   border: none;
   outline: none;
@@ -526,6 +606,8 @@ html.light .lgc-btn:hover:not(:disabled) {
   gap: 14px;
   margin: 24px 0;
   color: var(--mut);
+  /* เหตุผลเดียวกับ .lgc-lede — ดูคอมเมนต์ที่นั่น */
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
   font: 400 12px var(--font-plex-mono), monospace;
 }
 .lgc-divider .l {
@@ -563,6 +645,8 @@ html.light .lgc-btn:hover:not(:disabled) {
   /* เดิม 10px — ขยับให้เท่า .lgc-fl (label ในฟอร์ม, 11px) เพื่อความสม่ำเสมอ + อ่านง่ายขึ้น (2569-08-20) */
   font: 400 11px var(--font-plex-mono), monospace;
   color: var(--mut);
+  /* เหตุผลเดียวกับ .lgc-lede — ดูคอมเมนต์ที่นั่น */
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
   letter-spacing: 0.12em;
 }
 

@@ -254,7 +254,9 @@ export function AddPmModal({
                 ))}
               </Select>
             </Field>
-            <Field label="วันที่กำหนด PM" required error={errors.dueDate} id="f-dueDate">
+            {/* sm:col-span-2 — เป็นช่องที่ 3 ของแถวครึ่งคอลัมน์ (location + assignedToId + dueDate)
+                ไม่งั้นจะเหลือช่องว่างข้าง ๆ ไม่สมมาตร (ผู้ใช้แจ้ง 2569-09-18) */}
+            <Field label="วันที่กำหนด PM" required error={errors.dueDate} id="f-dueDate" className="sm:col-span-2">
               <DatePicker value={dueDate} onChange={setDueDate} />
             </Field>
             <Field label="หมายเหตุ" hint="ไม่บังคับ" className="sm:col-span-2">

@@ -8,6 +8,7 @@ import {
   businessMinutesBetween,
   formatHhMm,
   makeBusinessHours,
+  minutesPerDay,
   nextBusinessStart,
   parseHhMm,
   thDateKey,
@@ -170,4 +171,66 @@ test("parseHhMm / formatHhMm", () => {
 test("thDateKey ให้วันที่ตามปฏิทินไทย ไม่ใช่ UTC", () => {
   // 23:30 UTC ของวันที่ 6 = 06:30 เวลาไทยของวันที่ 7
   assert.equal(thDateKey(new Date(Date.UTC(2026, 8, 6, 23, 30))), "2026-09-07");
+});
+
+// ── ช่วงพัก (เช่น พักเที่ยง 12:00-13:00) — เพิ่ม 2569-09-18 ─────────────────
+
+const withLunch = makeBusinessHours({ breakStartMinute: 12 * 60, breakEndMinute: 13 * 60 });
+
+test("minutesPerDay หักช่วงพักออก", () => {
+  // 08:00-17:00 = 9 ชม. หักพัก 1 ชม. = 8 ชม. = 480 นาที
+  assert.equal(minutesPerDay(withLunch), 480);
+});
+
+test("ไม่ตั้งช่วงพัก → minutesPerDay เท่าเดิม (backward-compat)", () => {
+  assert.equal(minutesPerDay(DEFAULT_BUSINESS_HOURS), 540);
+});
+
+test("nextBusinessStart: แจ้งตอนเที่ยง (ในช่วงพัก) → เลื่อนไปตอนเลิกพักของวันเดียวกัน", () => {
+  assert.equal(
+    nextBusinessStart(th(2026, 9, 7, 12, 30), withLunch).getTime(),
+    th(2026, 9, 7, 13, 0).getTime()
+  );
+});
+
+test("nextBusinessStart: เที่ยงตรงเป๊ะก็ถือว่าอยู่ในช่วงพัก", () => {
+  assert.equal(nextBusinessStart(th(2026, 9, 7, 12, 0), withLunch).getTime(), th(2026, 9, 7, 13, 0).getTime());
+});
+
+test("businessMinutesBetween: ช่วงคาบเกี่ยวพักเที่ยงถูกหักออก", () => {
+  // 09:00-14:00 = 5 ชม. เต็ม หักพัก 12:00-13:00 = 4 ชม. = 240 นาที
+  assert.equal(businessMinutesBetween(th(2026, 9, 7, 9, 0), th(2026, 9, 7, 14, 0), withLunch), 240);
+});
+
+test("businessMinutesBetween: ช่วงที่อยู่ในพักล้วน ๆ → 0", () => {
+  assert.equal(businessMinutesBetween(th(2026, 9, 7, 12, 10), th(2026, 9, 7, 12, 50), withLunch), 0);
+});
+
+test("addBusinessHours: SLA 4 ชม. เริ่ม 10:00 คาบเกี่ยวพักเที่ยง → หมดเวลา 15:00 ไม่ใช่ 14:00", () => {
+  // 10:00-12:00 (2 ชม.) + [ข้ามพัก] + 13:00-15:00 (2 ชม.) = ครบ 4 ชม. ทำการจริง
+  assert.equal(addBusinessHours(th(2026, 9, 7, 10, 0), 4, withLunch).getTime(), th(2026, 9, 7, 15, 0).getTime());
+});
+
+test("addBusinessHours: เริ่มก่อนพัก จบพอดีตอนเริ่มพัก", () => {
+  assert.equal(addBusinessHours(th(2026, 9, 7, 10, 0), 2, withLunch).getTime(), th(2026, 9, 7, 12, 0).getTime());
+});
+
+test("addBusinessHours: SLA เกิน 1 วันทำการ (8 ชม.) ข้ามคืนไป ยังหักพักของวันถัดไปด้วย", () => {
+  // เริ่ม 10:00 จันทร์ เหลือวันนี้ 10:00-12:00(2) + 13:00-17:00(4) = 6 ชม. เหลืออีก 4 ชม.
+  // อังคาร 08:00-12:00 = 4 ชม.พอดี → หมดเขต 12:00 อังคาร
+  assert.equal(addBusinessHours(th(2026, 9, 7, 10, 0), 10, withLunch).getTime(), th(2026, 9, 8, 12, 0).getTime());
+});
+
+test("addBusinessMinutes: 0 นาทีตอนอยู่ในพัก → เลื่อนไปจุดเริ่มถัดไป (หลังพัก) เหมือน nextBusinessStart", () => {
+  assert.equal(addBusinessMinutes(th(2026, 9, 7, 12, 15), 0, withLunch).getTime(), th(2026, 9, 7, 13, 0).getTime());
+});
+
+test("ตั้งช่วงพักนอกเวลาทำการ (เช่น 07:00-07:30 ก่อนเปิด) → ถือว่าใช้การไม่ได้ ไม่มีผลอะไร", () => {
+  const bad = makeBusinessHours({ breakStartMinute: 7 * 60, breakEndMinute: 7 * 60 + 30 });
+  assert.equal(businessMinutesBetween(th(2026, 9, 7, 9, 0), th(2026, 9, 7, 12, 0), bad), 180);
+});
+
+test("ตั้งช่วงพักผิด (เริ่ม >= จบ) → เพิกเฉย ไม่ throw", () => {
+  const bad = makeBusinessHours({ breakStartMinute: 13 * 60, breakEndMinute: 12 * 60 });
+  assert.equal(businessMinutesBetween(th(2026, 9, 7, 9, 0), th(2026, 9, 7, 14, 0), bad), 300);
 });

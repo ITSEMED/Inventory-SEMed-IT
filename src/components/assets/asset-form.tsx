@@ -14,6 +14,7 @@ import { listBuildingFloorRoomTree, type BuildingFloorTree } from "@/lib/actions
 import { listActiveComponentSpecFields } from "@/lib/actions/asset-components";
 import type { ResolvedFieldConfig } from "@/lib/actions/field-defs";
 import { BLANK_ASSET_FORM, type AssetFormState } from "@/lib/assets/asset-form-types";
+import { symmetrizeGrid } from "@/lib/symmetrize-grid";
 
 export { BLANK_ASSET_FORM, type AssetFormState };
 
@@ -290,32 +291,64 @@ export function AssetForm({
     .map((d, i) => { const c = cfg?.[d.key]; return { d, order: c?.sortOrder ?? i, label: c?.label || d.defaultLabel, required: !!c?.required }; })
     .sort((a, b) => a.order - b.order);
 
+  // จำนวน/เงื่อนไขของช่องในกริดนี้ไม่คงที่ (ผูกกับ mode/หมวด/ค่า field-defs ที่แอดมินตั้งได้) — เก็บเป็น
+  // อาเรย์แล้วให้ symmetrizeGrid() คำนวณว่าช่องไหนต้องกินเต็มแถวแทน ไม่งั้นจำนวนคี่ (เช่นโหมดเพิ่ม/หมวด
+  // ทั่วไปที่ไม่ใช่จอ/โทรศัพท์ ลงท้ายด้วย "สถานะ" ตัวเดียวค้างคนเดียว) จะเหลือช่องว่างข้าง ๆ ไม่สมมาตร
+  // (ผู้ใช้แจ้ง 2569-09-18) — floorRoomId มี sm:col-span-2 ของตัวเองอยู่แล้วเสมอ ทำเครื่องหมาย full ไว้
+  // ให้อัลกอริทึมรู้ตำแหน่งคอลัมน์ที่ถูกต้อง โดยไม่ต้องห่อ div ซ้ำ
+  const mainGridItems: { key: string; node: React.ReactNode; full?: boolean; wrapped?: boolean }[] = [];
+  if (mode === "add") {
+    mainGridItems.push({
+      key: "assetId",
+      node: (
+        <Field id="f-assetId" label="Asset ID" required error={errors?.assetId}>
+          <Input value={value.assetId} onChange={(e) => set("assetId", e.target.value)} placeholder="เช่น 11001234" />
+        </Field>
+      ),
+    });
+  }
+  mainGridItems.push({
+    key: "siteId",
+    // เดิม siteId ถอดจากเลข 2 ตัวหน้าของ assetId อัตโนมัติ รองรับได้แค่ 3 อาคาร (111/115/123)
+    // ตอนนี้มี 8 สาขาแล้ว เดาจาก assetId ไม่ได้อีกต่อไป — ต้องเลือกตรงๆ (ดู getAssetFieldOptions)
+    // แก้ไขได้ทั้งตอนเพิ่มและตอนแก้ไข — เดิมแก้ทีหลังไม่ได้เลย ถ้าเลือกผิดหรือย้ายสาขาต้องแก้ตรงๆ ในฐานข้อมูล
+    node: (
+      <Field id="f-siteId" label="สาขา" required={mode === "add"} error={errors?.siteId}>
+        <Select value={value.siteId} onChange={(e) => set("siteId", e.target.value)}>
+          <option value="">— เลือกสาขา —</option>
+          {(opts.sites ?? []).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+        </Select>
+      </Field>
+    ),
+  });
+  if (mode === "add") {
+    mainGridItems.push({
+      key: "departmentId",
+      node: (
+        <Field label="แผนก">
+          <Select value={value.departmentId} onChange={(e) => set("departmentId", e.target.value)}>
+            <option value="">— เลือกแผนก —</option>
+            {(departments ?? []).map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+          </Select>
+        </Field>
+      ),
+    });
+  }
+  for (const { d, label, required } of orderedBase) {
+    mainGridItems.push({ key: d.key, node: d.node(label, required), full: d.key === "floorRoomId" });
+  }
+  const symmetrizedMainGrid = symmetrizeGrid(mainGridItems);
+
   return (
     <>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        {mode === "add" && (
-          <Field id="f-assetId" label="Asset ID" required error={errors?.assetId}>
-            <Input value={value.assetId} onChange={(e) => set("assetId", e.target.value)} placeholder="เช่น 11001234" />
-          </Field>
+        {symmetrizedMainGrid.map((it) =>
+          it.full && it.key !== "floorRoomId" ? (
+            <div key={it.key} className="sm:col-span-2">{it.node}</div>
+          ) : (
+            <React.Fragment key={it.key}>{it.node}</React.Fragment>
+          )
         )}
-        {/* เดิม siteId ถอดจากเลข 2 ตัวหน้าของ assetId อัตโนมัติ รองรับได้แค่ 3 อาคาร (111/115/123)
-            ตอนนี้มี 8 สาขาแล้ว เดาจาก assetId ไม่ได้อีกต่อไป — ต้องเลือกตรงๆ (ดู getAssetFieldOptions)
-            แก้ไขได้ทั้งตอนเพิ่มและตอนแก้ไข — เดิมแก้ทีหลังไม่ได้เลย ถ้าเลือกผิดหรือย้ายสาขาต้องแก้ตรงๆ ในฐานข้อมูล */}
-        <Field id="f-siteId" label="สาขา" required={mode === "add"} error={errors?.siteId}>
-          <Select value={value.siteId} onChange={(e) => set("siteId", e.target.value)}>
-            <option value="">— เลือกสาขา —</option>
-            {(opts.sites ?? []).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-          </Select>
-        </Field>
-        {mode === "add" && (
-          <Field label="แผนก">
-            <Select value={value.departmentId} onChange={(e) => set("departmentId", e.target.value)}>
-              <option value="">— เลือกแผนก —</option>
-              {(departments ?? []).map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-            </Select>
-          </Field>
-        )}
-        {orderedBase.map(({ d, label, required }) => <React.Fragment key={d.key}>{d.node(label, required)}</React.Fragment>)}
       </div>
 
       {isComputer && (

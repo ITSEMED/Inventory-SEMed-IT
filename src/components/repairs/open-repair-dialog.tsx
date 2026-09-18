@@ -359,7 +359,9 @@ export function OpenRepairDialog({
                     )}
                     <Field label="ค่าซ่อม / ค่าอะไหล่ (ประมาณ)"><Input type="number" value={cost} onChange={(e) => setCost(e.target.value)} /></Field>
                     {type !== "internal" && (
-                      <Field label="คาดว่าจะได้คืน"><DatePicker value={expected} onChange={setExpected} /></Field>
+                      // sm:col-span-2 — เป็นช่องที่ 3 ของแถว (ร้าน/ศูนย์ซ่อม + ค่าซ่อม + วันที่นี้)
+                      // ไม่งั้นจะเหลือช่องว่างข้าง ๆ ไม่สมมาตร (ผู้ใช้แจ้ง 2569-09-18)
+                      <Field label="คาดว่าจะได้คืน" className="sm:col-span-2"><DatePicker value={expected} onChange={setExpected} /></Field>
                     )}
                   </div>
                 )}

@@ -28,7 +28,11 @@ export const getSignedUrl = cache(async function getSignedUrl(path: string | nul
  * เหมือน getSignedUrl แต่ cache **ข้าม request** — สำหรับรูปที่ถูกเซ็นซ้ำ ๆ ทุกครั้งที่เปลี่ยนหน้า
  * (รูปโปรไฟล์บน sidebar เป็นตัวหลัก: layout รันใหม่ทุก navigation = ยิง Supabase Storage ทุกครั้ง)
  *
- * TTL 30 นาที < อายุลายเซ็น 60 นาที — URL ที่หยิบจาก cache จึงไม่มีทางใกล้หมดอายุ
+ * ⚠️ "revalidate 30 นาที < อายุลายเซ็น 60 นาที" **ไม่ได้แปลว่าปลอดภัยเอง** — unstable_cache เป็น
+ * stale-while-revalidate: ค่าที่เก่ากว่า revalidate จะถูกเสิร์ฟกลับไปก่อนแล้วค่อยรีเฟรชเบื้องหลัง
+ * ถ้าไม่มีใครเปิดเว็บนานเกิน 1 ชม. (เช่นเช้าวันถัดไป) คำขอแรกจะได้โทเคนที่หมดอายุแล้ว = รูปไม่ขึ้น
+ * (บั๊กคลาสเดียวกับที่ทำโลโก้ผู้ให้บริการหายทั้งหน้า /vendors เมื่อ 2569-09-17)
+ * → จึงเก็บ "เวลาหมดอายุจริง" ไว้คู่กับ URL แล้วเช็กตอนอ่านทุกครั้ง ใกล้หมด/หมดแล้วเซ็นใหม่สดทันที
  *
  * invalidation: ไม่ต้องทำอะไรในกรณีปกติ เพราะอัปโหลดรูปใหม่ = `photoPath` เปลี่ยน = cache key เปลี่ยน
  * (ดู uploadEmployeePhoto ใน actions/media.ts ที่เขียน path ใหม่ทุกครั้ง ไม่ทับของเดิม)
@@ -37,13 +41,20 @@ export const getSignedUrl = cache(async function getSignedUrl(path: string | nul
  * → คนละ user ที่ขอ path เดียวกันจะได้ URL เดียวกัน ซึ่งเป็นพฤติกรรมเดิมอยู่แล้ว (path เดียวกัน
  * = ไฟล์เดียวกัน) แต่ห้ามเอาไปใช้กับเอกสารส่วนตัวรายคนโดยไม่คิดเรื่องนี้ใหม่
  */
-export function getCachedSignedUrl(path: string | null | undefined): Promise<string | null> {
-  if (!path) return Promise.resolve(null);
-  return unstable_cache(
-    () => getSignedUrl(path),
+export async function getCachedSignedUrl(path: string | null | undefined): Promise<string | null> {
+  if (!path) return null;
+  const hit = await unstable_cache(
+    async () => {
+      const url = await getSignedUrl(path);
+      return url ? { url, expiresAt: Date.now() + TTL * 1000 } : null;
+    },
     ["signed-url", path],
     { revalidate: 60 * 30, tags: [`signed-url:${path}`] },
   )();
+  if (!hit) return null;
+  // เผื่อเวลาไว้ 5 นาที — กันเคสที่โทเคนหมดอายุระหว่างที่หน้ายังเปิดค้างอยู่
+  if (hit.expiresAt - Date.now() < 5 * 60 * 1000) return getSignedUrl(path);
+  return hit.url;
 }
 
 /** Batch sign many paths → map of path → signed URL. */
@@ -60,4 +71,26 @@ export async function getSignedUrls(paths: string[]): Promise<Record<string, str
     console.error("getSignedUrls failed:", (e as Error).message);
     return {};
   }
+}
+
+/**
+ * map แบบ "path → path" สำหรับส่งเข้าตัวประกอบแถว (เช่น toRow ของกระดานคำร้อง) **ตอนอยู่ข้างใน
+ * unstable_cache** — แถวที่ได้จะยังถือ "path" ของไฟล์ไว้ ไม่ใช่ signed URL
+ *
+ * ⚠️ signed URL มีอายุแค่ TTL ข้างบน (1 ชม.) แต่ unstable_cache เก็บค่าที่เซ็นแล้วข้ามคำขอ/ข้าม
+ * deployment และเป็น stale-while-revalidate — เซ็นไว้ข้างใน cache แล้วพอหน้านั้นไม่มีคนเปิดนานเกิน
+ * 1 ชม. คำขอแรกที่กลับมาเปิดจะได้โทเคนที่หมดอายุไปแล้ว รูป/ไฟล์แนบจึงโหลดไม่ขึ้นโดยไม่มี error ให้เห็น
+ * (บั๊กจริงที่เจอบนหน้า /vendors 2569-09-17) — ให้เซ็นด้วย signRowAttachments() นอก cache เสมอ
+ */
+export function keepAttachmentPaths(paths: string[]): Record<string, string> {
+  return Object.fromEntries([...new Set(paths.filter(Boolean))].map((p) => [p, p]));
+}
+
+/**
+ * เซ็น signed URL ให้แถวที่ยังถือ path อยู่ (คู่กับ keepAttachmentPaths) — **ต้องเรียกนอก
+ * unstable_cache เสมอ** ยิง Storage ครั้งเดียวแบบ batch ต่อคำขอ
+ */
+export async function signRowAttachments<T extends { attachments: (string | null)[] }>(rows: T[]): Promise<T[]> {
+  const signed = await getSignedUrls(rows.flatMap((r) => r.attachments).filter((p): p is string => !!p));
+  return rows.map((r) => ({ ...r, attachments: r.attachments.map((p) => (p ? signed[p] ?? null : null)) }));
 }

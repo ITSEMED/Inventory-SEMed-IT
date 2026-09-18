@@ -117,11 +117,19 @@ export async function copyHolidaysFromYear(input: { fromYear: number; toYear: nu
   }
 }
 
-/** เวลาทำการ (เก็บใน AppSetting) — มีผลกับทั้งแถบ SLA และ KPI พร้อมกัน */
+/**
+ * เวลาทำการ (เก็บใน AppSetting) — มีผลกับทั้งแถบ SLA และ KPI พร้อมกัน
+ *
+ * `breakStart`/`breakEnd` (เช่น "12:00"/"13:00") เป็นออปชัน — ส่งเป็นสตริงว่างทั้งคู่ = ไม่มีช่วงพัก
+ * (เขียนค่าว่างทับลง AppSetting ตรง ๆ, `parseHhMm("")` คืน null ตอนโหลดกลับมา = "ไม่มีช่วงพัก"
+ * เหมือนกับตอนที่ยังไม่เคยตั้งค่านี้เลย — ไม่ต้องมี flag เปิด/ปิดแยกต่างหาก)
+ */
 export async function saveBusinessHours(input: {
   workdays: number[];
   start: string;
   end: string;
+  breakStart?: string;
+  breakEnd?: string;
 }): Promise<ActionResult> {
   const op = await requireCap("kpi:admin");
   const hhmm = /^\d{1,2}:\d{2}$/;
@@ -132,13 +140,34 @@ export async function saveBusinessHours(input: {
   if (days.length === 0) return { success: false, error: "ต้องเลือกวันทำงานอย่างน้อย 1 วัน" };
   const [sh, sm] = input.start.split(":").map(Number);
   const [eh, em] = input.end.split(":").map(Number);
-  if (eh * 60 + em <= sh * 60 + sm) return { success: false, error: "เวลาปิดต้องหลังเวลาเปิด" };
+  const startMin = sh * 60 + sm;
+  const endMin = eh * 60 + em;
+  if (endMin <= startMin) return { success: false, error: "เวลาปิดต้องหลังเวลาเปิด" };
+
+  const breakStart = (input.breakStart ?? "").trim();
+  const breakEnd = (input.breakEnd ?? "").trim();
+  const hasBreak = breakStart !== "" || breakEnd !== "";
+  if (hasBreak) {
+    if (!hhmm.test(breakStart) || !hhmm.test(breakEnd)) {
+      return { success: false, error: "รูปแบบเวลาพักต้องเป็น HH:MM ทั้งเวลาเริ่มและเวลาเลิกพัก" };
+    }
+    const [bsh, bsm] = breakStart.split(":").map(Number);
+    const [beh, bem] = breakEnd.split(":").map(Number);
+    const breakStartMin = bsh * 60 + bsm;
+    const breakEndMin = beh * 60 + bem;
+    if (breakEndMin <= breakStartMin) return { success: false, error: "เวลาเลิกพักต้องหลังเวลาเริ่มพัก" };
+    if (breakStartMin < startMin || breakEndMin > endMin) {
+      return { success: false, error: "ช่วงพักต้องอยู่ในเวลาทำการ" };
+    }
+  }
 
   try {
     const rows = [
       { key: "business_hours_workdays", value: days.join(",") },
       { key: "business_hours_start", value: input.start },
       { key: "business_hours_end", value: input.end },
+      { key: "business_hours_break_start", value: breakStart },
+      { key: "business_hours_break_end", value: breakEnd },
     ];
     for (const r of rows) {
       await prisma.appSetting.upsert({
@@ -151,7 +180,9 @@ export async function saveBusinessHours(input: {
       entity: "app_setting",
       entityRef: "business_hours",
       action: "update",
-      summary: `ตั้งเวลาทำการ: วัน ${days.join(",")} เวลา ${input.start}-${input.end}`,
+      summary: `ตั้งเวลาทำการ: วัน ${days.join(",")} เวลา ${input.start}-${input.end}${
+        hasBreak ? ` (พัก ${breakStart}-${breakEnd})` : ""
+      }`,
       byEmail: op.email,
     });
     revalidatePath("/settings/holidays");

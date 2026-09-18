@@ -227,7 +227,9 @@ function MetricCard({ metric }: { metric: MetricSettingRow }) {
           <Field label="ผู้อนุมัติ">
             <Input value={approverName} onChange={(e) => setApproverName(e.target.value)} />
           </Field>
-          <Field label="ตำแหน่งผู้อนุมัติ">
+          {/* md:col-span-2 — เป็นช่องที่ 5 (คี่) ของแถวครึ่งคอลัมน์ตั้งแต่ "ค่าเป้าหมาย (ข้อความ)" ลงมา
+              ไม่งั้นจะเหลือช่องว่างข้าง ๆ ก่อนถึงแถวช่วงบังคับใช้ ไม่สมมาตร (ผู้ใช้แจ้ง 2569-09-18) */}
+          <Field label="ตำแหน่งผู้อนุมัติ" className="md:col-span-2">
             <Input value={approverTitle} onChange={(e) => setApproverTitle(e.target.value)} />
           </Field>
           <div className="grid grid-cols-2 gap-2 md:col-span-2">

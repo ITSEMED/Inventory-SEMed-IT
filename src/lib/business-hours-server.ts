@@ -23,6 +23,8 @@ export const BUSINESS_HOURS_KEYS = {
   workdays: "business_hours_workdays", // "1,2,3,4,5,6"
   start: "business_hours_start", // "08:00"
   end: "business_hours_end", // "17:00"
+  breakStart: "business_hours_break_start", // "12:00" — ค่าว่าง/ไม่มีแถว = ไม่มีช่วงพัก
+  breakEnd: "business_hours_break_end", // "13:00"
 } as const;
 
 /** ค่าเริ่มต้นตามที่ผู้ใช้ยืนยัน 2569-09-02 — จันทร์-เสาร์ 08:00-17:00 */
@@ -56,7 +58,13 @@ export type BusinessHoursState = {
 export async function loadBusinessHours(years?: number[]): Promise<BusinessHoursState> {
   const wanted = years?.length ? years : [new Date().getFullYear()];
   const [settings, holidays] = await Promise.all([
-    getAppSettings([BUSINESS_HOURS_KEYS.workdays, BUSINESS_HOURS_KEYS.start, BUSINESS_HOURS_KEYS.end]),
+    getAppSettings([
+      BUSINESS_HOURS_KEYS.workdays,
+      BUSINESS_HOURS_KEYS.start,
+      BUSINESS_HOURS_KEYS.end,
+      BUSINESS_HOURS_KEYS.breakStart,
+      BUSINESS_HOURS_KEYS.breakEnd,
+    ]),
     prisma.orgHoliday.findMany({ orderBy: { date: "asc" } }),
   ]);
 
@@ -65,6 +73,9 @@ export async function loadBusinessHours(years?: number[]): Promise<BusinessHours
     workdays: parseWorkdays(settings[BUSINESS_HOURS_KEYS.workdays]) ?? undefined,
     startMinute: parseHhMm(settings[BUSINESS_HOURS_KEYS.start]) ?? DEFAULT_BUSINESS_HOURS.startMinute,
     endMinute: parseHhMm(settings[BUSINESS_HOURS_KEYS.end]) ?? DEFAULT_BUSINESS_HOURS.endMinute,
+    // ไม่มีแถว/ค่าว่าง/รูปแบบผิด → parseHhMm คืน null → makeBusinessHours ตีความเป็น "ไม่มีช่วงพัก"
+    breakStartMinute: parseHhMm(settings[BUSINESS_HOURS_KEYS.breakStart]),
+    breakEndMinute: parseHhMm(settings[BUSINESS_HOURS_KEYS.breakEnd]),
     holidays: keys,
   });
 

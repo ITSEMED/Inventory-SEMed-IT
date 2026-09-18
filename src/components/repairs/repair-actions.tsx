@@ -328,7 +328,9 @@ export function RepairActions({
                 <EmployeeCombobox value={recipient} onChange={pickRecipient} placeholder="เลือกหรือพิมพ์ชื่อผู้รับคืน..." />
               </Field>
               {departments.length > 0 && (
-                <Field label="แผนก" hint="ของกลางที่ไม่สังกัดใครสักคน (เช่น ปริ้นเตอร์ใช้ร่วมกัน) เลือกได้โดยไม่ต้องมีผู้รับคืนเป็นคน">
+                // sm:col-span-2 — เป็นช่องที่ 3 ในกริด 2 คอลัมน์ ถ้าไม่กินเต็มแถวจะเหลือช่องว่างข้าง ๆ
+                // ไม่สมมาตรกับแถวอื่น (ผู้ใช้แจ้ง 2569-09-18)
+                <Field label="แผนก" className="sm:col-span-2" hint="ของกลางที่ไม่สังกัดใครสักคน (เช่น ปริ้นเตอร์ใช้ร่วมกัน) เลือกได้โดยไม่ต้องมีผู้รับคืนเป็นคน">
                   <Select value={deptId} onChange={(e) => setDeptId(e.target.value)}>
                     <option value="">— ไม่ระบุ —</option>
                     {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}

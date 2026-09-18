@@ -1,6 +1,6 @@
 import { unstable_cache } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { getSignedUrls } from "@/lib/media";
+import { keepAttachmentPaths, signRowAttachments } from "@/lib/media";
 import { PageShell } from "@/components/layout/page-shell";
 import { getTicketConfig } from "@/lib/ticket-config";
 import { loadBusinessHours } from "@/lib/business-hours-server";
@@ -35,8 +35,11 @@ const getCachedDispatchData = unstable_cache(
     ]);
 
     const now = Date.now();
-    const signed = await getSignedUrls(requests.flatMap((r) => r.attachments ?? []));
-    const rows = requests.map((r) => toRow(r, cfg, now, signed, bh.config));
+    // ⚠️ ห้ามเซ็น signed URL ของรูปแนบไว้ตรงนี้ (ข้างใน unstable_cache) — โทเคนอายุแค่ 1 ชม. แต่ cache
+    // เก็บค่าข้ามคำขอแบบ stale-while-revalidate พอกระดานไม่มีคนเปิดนานเกิน 1 ชม. คำขอแรกจะได้ URL ที่
+    // หมดอายุแล้ว = รูปไม่ขึ้นโดยไม่มี error (ดู keepAttachmentPaths ใน lib/media.ts) → เซ็นนอก cache แทน
+    const attachmentPaths = keepAttachmentPaths(requests.flatMap((r) => r.attachments ?? []));
+    const rows = requests.map((r) => toRow(r, cfg, now, attachmentPaths, bh.config));
 
     // ⚠️ ห้ามคืน `bh` ตรงๆ — BusinessHoursConfig.holidays เป็น Set<string> ซึ่ง unstable_cache
     // serialize ไม่ได้ (ค่าที่อ่านกลับมาตอน cache hit จะกลายเป็น {} ว่างเปล่าแล้วพังตอนใช้งาน — พบจริง
@@ -50,7 +53,9 @@ const getCachedDispatchData = unstable_cache(
 );
 
 export default async function DispatchBoardPage() {
-  const { cfg, staff, departments, businessHoursDto, rows } = await getCachedDispatchData();
+  const { cfg, staff, departments, businessHoursDto, rows: cachedRows } = await getCachedDispatchData();
+  // เซ็นรูปแนบนอก cache ทุกคำขอเสมอ (ดูคำเตือนด้านบน)
+  const rows = await signRowAttachments(cachedRows);
 
   return (
     <PageShell title="กระดานมอบหมายงาน" subtitle="จ่ายงานคำร้องที่ยังไม่มีคนรับผิดชอบ · ดูภาระงานรายคน">
