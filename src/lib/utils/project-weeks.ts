@@ -155,6 +155,24 @@ export function currentSlot(now: Date, yearCe: number): number | null {
   return slotOf(now.getMonth(), weekOfMonth(now.getDate()));
 }
 
+/** ช่วงต่อเนื่อง [start,end] (รวมปลายทั้งสองข้าง) ของช่องที่ติดกัน — ใช้วาดเป็นแท่งเดียวแทนช่องย่อยทีละอัน */
+export type WeekRun = { start: number; end: number };
+
+/**
+ * รวมช่องสัปดาห์ที่ไม่เรียงติดกัน (เช่นติ๊กผลจริงไว้ไม่ต่อเนื่อง) ให้เป็นช่วงต่อเนื่องน้อยที่สุดเท่าที่จะทำได้
+ * รับ array ที่เรียงจากน้อยไปมากอยู่แล้ว — ใช้ร่วมกันทั้งฝั่งจอ (ProjectsGanttClient) และฝั่ง PDF
+ * (budget-project-report-specs.ts) เพื่อให้แท่งไทม์ไลน์ทั้งสองที่วาดจากข้อมูลชุดเดียวกันเป๊ะ
+ */
+export function groupRuns(slots: number[]): WeekRun[] {
+  const runs: WeekRun[] = [];
+  for (const s of slots) {
+    const last = runs[runs.length - 1];
+    if (last && s === last.end + 1) last.end = s;
+    else runs.push({ start: s, end: s });
+  }
+  return runs;
+}
+
 /**
  * ช่องสุดท้ายที่ถือว่า "ผ่านมาแล้ว" ของปีที่กำลังดู — ใช้คำนวณ %Plan ณ วันนี้
  *

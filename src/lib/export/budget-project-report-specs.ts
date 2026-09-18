@@ -2,8 +2,8 @@ import type { ReportSpec } from "./report-document";
 import type { PreparedBy } from "./report-specs";
 import { ORG } from "./pdf-theme";
 import { formatCurrency, formatDate } from "@/lib/utils";
-import { beToCe } from "@/lib/utils/project-weeks";
-import { activityProgress, projectProgress, portfolioProgress, varianceLabel, type ActivityInput, type ProgressTone } from "@/lib/budget-project-progress";
+import { beToCe, currentSlot, SLOTS_PER_YEAR } from "@/lib/utils/project-weeks";
+import { activityProgress, projectProgress, portfolioProgress, projectTimelineRuns, varianceLabel, type ActivityInput, type ProgressTone } from "@/lib/budget-project-progress";
 import type { BudgetProjectStatus, BudgetDocStatus, BudgetProjectIssueStatus } from "@prisma/client";
 
 /**
@@ -253,6 +253,14 @@ export function buildBudgetProjectPortfolioSpec(input: {
   const portfolio = portfolioProgress(computed.map((c) => c.progress));
   const activityCount = input.projects.reduce((s, p) => s + p.activities.length, 0);
   const issueCount = input.projects.reduce((s, p) => s + p.issueCount, 0);
+  // แท่งไทม์ไลน์รายสัปดาห์ต่อโครงการ — projectTimelineRuns() ตัวเดียวกับที่ ProjectsGanttClient ใช้
+  // วาดบนจอ (wayfinder ticket #43: reuse ของเดิม ไม่คำนวณ plan/actual runs ซ้ำที่นี่) ไม่ cap จำนวน
+  // แถวตามที่ยืนยันไว้ — โครงการเยอะแค่ไหนก็ขึ้นครบ react-pdf จะแบ่งหน้าให้เองตามปกติ
+  const nowSlot = currentSlot(input.now, yearCe);
+  const timelineRows = computed.map(({ p, progress }) => {
+    const { planRuns, actualRuns } = projectTimelineRuns({ startDate: p.startDate, endDate: p.endDate, progress, yearCe });
+    return { name: p.name, planRuns, actualRuns, resultPct: progress.resultPct, planPct: progress.planPct };
+  });
 
   const statusCounts = new Map<BudgetProjectStatus, number>();
   for (const p of input.projects) statusCounts.set(p.status, (statusCounts.get(p.status) ?? 0) + 1);
@@ -289,6 +297,7 @@ export function buildBudgetProjectPortfolioSpec(input: {
       { type: "ranked", heading: "% Result ต่อโครงการ", items: computed.map((c) => ({ name: c.p.name, count: c.progress.resultPct })), topN: 15 },
       { type: "donut", heading: "สถานะโครงการ", items: (Object.keys(STATUS_LABEL) as BudgetProjectStatus[])
         .map((s) => ({ name: STATUS_LABEL[s], count: statusCounts.get(s) ?? 0 })) },
+      { type: "timeline", heading: "ไทม์ไลน์โครงการ (รายสัปดาห์)", slotsPerYear: SLOTS_PER_YEAR, nowSlot, rows: timelineRows },
     ],
     table: {
       heading: "โครงการทั้งหมด",

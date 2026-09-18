@@ -71,7 +71,9 @@ function rgbToHex(rgb: number[]): string {
   return "#" + rgb.map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0")).join("");
 }
 
-function mixHex(a: string, b: string, t: number): string {
+/** ผสมสี a เข้ากับ b ตามสัดส่วน t (0-1) — เดิม private ของ resolveFormAccent เท่านั้น เพิ่ม export
+ *  ให้ pdf-charts.tsx เรียกใช้ derive เฉด "แผน" (อ่อนกว่า) จาก accent ตัวเดียวกับ "ผลจริง" ได้ */
+export function mixHex(a: string, b: string, t: number): string {
   const A = hexToRgb(a), B = hexToRgb(b);
   return rgbToHex(A.map((v, i) => v + (B[i] - v) * t));
 }

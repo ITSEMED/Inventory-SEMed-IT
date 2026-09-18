@@ -1,4 +1,4 @@
-import { planSlots, elapsedThroughSlot } from "./utils/project-weeks";
+import { planSlots, elapsedThroughSlot, groupRuns, type WeekRun } from "./utils/project-weeks";
 import { splitBar } from "./loan-progress";
 
 /**
@@ -279,6 +279,27 @@ export function portfolioProgress(projects: ProjectProgress[]): PortfolioProgres
     weightedVariancePct,
     weightedTone: toneOf(totalPlanned, totalPlannedElapsed, totalActual, weightedVariancePct),
   };
+}
+
+/**
+ * ช่วงเวลา (แผน/ผลจริง) สำหรับวาดแท่งไทม์ไลน์ระดับ "ทั้งโครงการ" (รวมทุกกิจกรรมเข้าด้วยกัน)
+ *
+ * ใช้ร่วมกันทั้งฝั่งจอ (ProjectsGanttClient — แถวโครงการหลักก่อนกาง/ยุบกิจกรรมย่อย) และฝั่ง PDF
+ * (buildBudgetProjectPortfolioSpec) เพื่อให้แท่งบนจอกับแท่งใน PDF มาจากสูตรเดียวกันเป๊ะ ไม่ใช่คำนวณ
+ * ซ้ำคนละที่แล้วเสี่ยงหลุด sync กัน (wayfinder ticket #43)
+ */
+export function projectTimelineRuns(input: {
+  startDate: string; endDate: string; progress: ProjectProgress; yearCe: number;
+}): { planRuns: WeekRun[]; actualRuns: WeekRun[] } {
+  const { startDate, endDate, progress, yearCe } = input;
+  // โครงการที่ยังไม่มีกิจกรรม (usesManual) ไม่มี union ของกิจกรรมให้รวม — ใช้ช่วงเวลาของตัวโครงการเอง
+  // เป็นแผน และไม่มีผลจริงให้วาด (progress กรอกมือ ไม่ใช่สัปดาห์ที่ติ๊กจริง)
+  if (progress.usesManual) {
+    return { planRuns: groupRuns(planSlots(startDate, endDate, yearCe).slots), actualRuns: [] };
+  }
+  const planUnion = [...new Set(progress.activities.flatMap((a) => a.planSlots))].sort((x, y) => x - y);
+  const actualUnion = [...new Set(progress.activities.flatMap((a) => a.actualSlots))].sort((x, y) => x - y);
+  return { planRuns: groupRuns(planUnion), actualRuns: groupRuns(actualUnion) };
 }
 
 /**

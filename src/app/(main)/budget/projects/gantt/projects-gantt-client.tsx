@@ -8,8 +8,8 @@ import { Button } from "@/components/ui/button";
 import { StatTile, STAT_TILE_ACCENTS } from "@/components/ui/stat-tile";
 import { FullscreenPortal } from "@/components/ui/fullscreen-portal";
 import { cn } from "@/lib/utils";
-import { MONTHS_TH, SLOTS_PER_YEAR, currentSlot, slotLabel, planSlots } from "@/lib/utils/project-weeks";
-import { projectProgress, portfolioProgress, varianceLabel, type ProjectProgress } from "@/lib/budget-project-progress";
+import { MONTHS_TH, SLOTS_PER_YEAR, currentSlot, slotLabel, groupRuns, type WeekRun } from "@/lib/utils/project-weeks";
+import { projectProgress, portfolioProgress, projectTimelineRuns, varianceLabel, type ProjectProgress } from "@/lib/budget-project-progress";
 import type { BudgetDocStatus, BudgetProjectStatus } from "@prisma/client";
 
 /**
@@ -28,23 +28,6 @@ type GanttProject = {
 };
 
 const accents = STAT_TILE_ACCENTS;
-
-/** ช่วงต่อเนื่อง [start,end] (รวมปลายทั้งสองข้าง) ของช่องที่ติดกัน — ใช้วาดเป็นแท่งเดียวแทนช่องย่อยทีละอัน */
-type Run = { start: number; end: number };
-
-/**
- * รวมช่องสัปดาห์ที่ไม่เรียงติดกัน (เช่นติ๊กผลจริงไว้ไม่ต่อเนื่อง) ให้เป็นช่วงต่อเนื่องน้อยที่สุดเท่าที่จะทำได้
- * รับ array ที่เรียงจากน้อยไปมากอยู่แล้ว (สัญญาจาก budget-project-progress.ts)
- */
-function groupRuns(slots: number[]): Run[] {
-  const runs: Run[] = [];
-  for (const s of slots) {
-    const last = runs[runs.length - 1];
-    if (last && s === last.end + 1) last.end = s;
-    else runs.push({ start: s, end: s });
-  }
-  return runs;
-}
 
 export function ProjectsGanttClient({ projects, yearCe, nowMs }: { projects: GanttProject[]; yearCe: number; nowMs: number }) {
   const now = useMemo(() => new Date(nowMs), [nowMs]);
@@ -257,10 +240,9 @@ function GanttRows({ project: p, progress, expanded, nowSlot, yearCe, onToggle }
   nowSlot: number | null; yearCe: number; onToggle: () => void;
 }) {
   const Chevron = expanded ? ChevronDown : ChevronRight;
-  // ช่วงเวลาของตัวโครงการเอง — ใช้เฉพาะตอนยังไม่มีกิจกรรมย่อย
-  const projectOwnSlots = useMemo(
-    () => (progress.usesManual ? planSlots(p.startDate, p.endDate, yearCe).slots : []),
-    [progress.usesManual, p.startDate, p.endDate, yearCe],
+  const timeline = useMemo(
+    () => projectTimelineRuns({ startDate: p.startDate, endDate: p.endDate, progress, yearCe }),
+    [p.startDate, p.endDate, progress, yearCe],
   );
   return (
     <>
@@ -291,8 +273,8 @@ function GanttRows({ project: p, progress, expanded, nowSlot, yearCe, onToggle }
             ซึ่งอ่านเหมือนระบบพัง ทั้งที่ตัวโครงการมีวันเริ่ม-สิ้นสุดของตัวเองอยู่ วาดจากช่วงนั้นแทน */}
         <td className="px-3 py-2 align-middle">
           <TimelineTrack
-            planRuns={groupRuns(progress.usesManual ? projectOwnSlots : [...new Set(progress.activities.flatMap((a) => a.planSlots))].sort((x, y) => x - y))}
-            actualRuns={groupRuns(progress.usesManual ? [] : [...new Set(progress.activities.flatMap((a) => a.actualSlots))].sort((x, y) => x - y))}
+            planRuns={timeline.planRuns}
+            actualRuns={timeline.actualRuns}
             nowSlot={nowSlot} strong muted={progress.usesManual}
           />
         </td>
@@ -324,7 +306,7 @@ function GanttRows({ project: p, progress, expanded, nowSlot, yearCe, onToggle }
  * (ต้นเหตุจริงของ "ตารางโชว์ได้ไม่สุด" คือความกว้างคงที่ 48×14px ของช่องเดิม ไม่ใช่บั๊กการคำนวณ)
  */
 function TimelineTrack({ planRuns, actualRuns, nowSlot, strong, muted, dense }: {
-  planRuns: Run[]; actualRuns: Run[]; nowSlot: number | null; strong?: boolean;
+  planRuns: WeekRun[]; actualRuns: WeekRun[]; nowSlot: number | null; strong?: boolean;
   /** แถบจางสำหรับโครงการที่ยังไม่มีกิจกรรม — บอกช่วงเวลาได้ แต่ไม่ให้ดูเท่ากับแผนที่วางไว้จริง */
   muted?: boolean;
   /** แถวกิจกรรมย่อย — บางกว่าแถวโครงการหลัก */

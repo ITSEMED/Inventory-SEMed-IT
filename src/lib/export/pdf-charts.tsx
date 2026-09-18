@@ -2,7 +2,7 @@
 
 import { View, Text, Svg, Path, StyleSheet } from "@react-pdf/renderer";
 import { topNWithOther, percentOf, computeDonutSegments, niceTicks, scaleLinear, type NamedValue } from "./pdf-chart-math";
-import { resolveChartCategorical, resolveTonePalette, type ReportPalette } from "./pdf-theme";
+import { resolveChartCategorical, resolveTonePalette, mixHex, type ReportPalette } from "./pdf-theme";
 import { safeText } from "./pdf-fonts";
 
 /**
@@ -223,6 +223,82 @@ export function StackedBar({ heading, rows, seriesLabels, inkSaver, scale = 1 }:
           </View>
         );
       })}
+    </View>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// TimelineChart — Gantt แบบแท่งรายสัปดาห์ (แผนซ้อนผลจริง) ต่อโครงการ 1 แถว — ไม่ cap จำนวนแถว
+// mirror ของ TimelineTrack บนจอ (ProjectsGanttClient) แต่วาดด้วย View/Text ของ react-pdf แทน
+// div/Tailwind — ข้อมูล runs มาจาก projectTimelineRuns() ตัวเดียวกับที่จอใช้ (wayfinder ticket #43)
+// ---------------------------------------------------------------------------
+export type TimelineRun = { start: number; end: number };
+export type TimelineRow = { name: string; planRuns: TimelineRun[]; actualRuns: TimelineRun[]; resultPct: number; planPct: number };
+
+export function TimelineChart({ heading, rows, slotsPerYear, nowSlot, palette, scale = 1 }: {
+  heading?: string; rows: TimelineRow[]; slotsPerYear: number; nowSlot?: number | null;
+  // ไม่รับ inkSaver แยก — palette (มาจาก resolveReportPalette) เปลี่ยนเฉด accent ให้เองอยู่แล้ว
+  // ต่างจาก DonutChart/StackedBar ที่ต้องสลับ "ชุดสี" ทั้งชุด (resolveChartCategorical) ไม่ใช่แค่เฉดเดียว
+  palette: ReportPalette; scale?: number;
+}) {
+  const s = buildStyles(scale);
+  if (rows.length === 0) {
+    return (
+      <View style={s.wrap}>
+        {heading ? <Text style={s.heading}>{safeText(heading)}</Text> : null}
+        <EmptyState text="ไม่มีโครงการ" scale={scale} />
+      </View>
+    );
+  }
+  // แผน = accent ผสมขาว 55% (อ่อนกว่า) · ผลจริง = accent เต็ม — สองเฉดเดียวกับที่ใช้แยก plan/actual
+  // บนจอ (bg-primary/45 vs bg-primary) แต่ derive จาก hex ตรง ๆ เพราะ react-pdf ไม่มี CSS var/opacity class
+  const planColor = mixHex(palette.accent, "#ffffff", 0.55);
+  const actualColor = palette.accent;
+  const trackH = fs(14, scale);
+  const barH = fs(3.5, scale);
+  const pctOf = (start: number, endExclusive: number) => ({
+    left: `${(start / slotsPerYear) * 100}%`,
+    width: `${((endExclusive - start) / slotsPerYear) * 100}%`,
+  });
+  return (
+    <View style={s.wrap}>
+      {heading ? <Text style={s.heading}>{safeText(heading)}</Text> : null}
+      <View style={{ flexDirection: "row", marginBottom: 4 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", marginRight: 10 }}>
+          <View style={{ width: fs(10, scale), height: fs(4, scale), borderRadius: 2, backgroundColor: planColor, marginRight: 4 }} />
+          <Text style={{ fontSize: fs(7, scale), color: palette.muted }}>{safeText("แผน")}</Text>
+        </View>
+        <View style={{ flexDirection: "row", alignItems: "center" }}>
+          <View style={{ width: fs(10, scale), height: fs(4, scale), borderRadius: 2, backgroundColor: actualColor, marginRight: 4 }} />
+          <Text style={{ fontSize: fs(7, scale), color: palette.muted }}>{safeText("ผลจริง")}</Text>
+        </View>
+      </View>
+      {rows.map((r, ri) => (
+        <View key={ri} style={{ flexDirection: "row", alignItems: "center", marginBottom: 3 }} wrap={false}>
+          <Text style={{ width: "26%", fontSize: fs(7.5, scale), lineHeight: 1.3, color: palette.ink, paddingRight: 4 }}>{safeText(r.name)}</Text>
+          <View style={{ width: fs(38, scale), flexShrink: 0, marginRight: 4, alignItems: "flex-end" }}>
+            <Text style={{ fontSize: fs(7.5, scale), fontWeight: "bold", color: palette.ink }}>{safeText(`${r.resultPct}%`)}</Text>
+            <Text style={{ fontSize: fs(6, scale), color: palette.muted }}>{safeText(`แผน ${r.planPct}%`)}</Text>
+          </View>
+          <View style={{ position: "relative", flex: 1, height: trackH, backgroundColor: palette.zebra, borderRadius: 3, overflow: "hidden" }}>
+            {Array.from({ length: 11 }, (_, i) => (
+              <View key={i} style={{ position: "absolute", left: `${((i + 1) / 12) * 100}%`, top: 0, bottom: 0, width: 0.5, backgroundColor: palette.line }} />
+            ))}
+            {typeof nowSlot === "number" && nowSlot >= 0 && nowSlot < slotsPerYear ? (
+              <View style={{ position: "absolute", left: `${((nowSlot + 0.5) / slotsPerYear) * 100}%`, top: 0, bottom: 0, width: 0.75, backgroundColor: "#dc2626" }} />
+            ) : null}
+            {r.planRuns.map((run, i) => (
+              <View key={`p${i}`} style={{ position: "absolute", top: trackH / 2 - barH - 0.5, height: barH, borderRadius: barH / 2, backgroundColor: planColor, ...pctOf(run.start, run.end + 1) }} />
+            ))}
+            {r.actualRuns.map((run, i) => (
+              <View key={`a${i}`} style={{ position: "absolute", top: trackH / 2 + 0.5, height: barH, borderRadius: barH / 2, backgroundColor: actualColor, ...pctOf(run.start, run.end + 1) }} />
+            ))}
+          </View>
+        </View>
+      ))}
+      <Text style={{ fontSize: fs(6.5, scale), color: palette.muted, marginTop: 4, lineHeight: 1.4 }}>
+        {safeText("แท่งอ่อน = แผน · แท่งเข้ม = ผลจริง · เส้นแดง = วันที่ออกรายงาน · % = สัปดาห์ที่ทำจริง ÷ สัปดาห์ตามแผน")}
+      </Text>
     </View>
   );
 }

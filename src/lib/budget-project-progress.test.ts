@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { activityProgress, projectProgress, portfolioProgress, varianceLabel, monthlyTrend, type ActivityInput } from "./budget-project-progress";
+import { activityProgress, projectProgress, portfolioProgress, projectTimelineRuns, varianceLabel, monthlyTrend, type ActivityInput } from "./budget-project-progress";
 import { slotOf } from "./utils/project-weeks";
 
 const YEAR = 2026;
@@ -241,4 +241,34 @@ test("monthlyTrend: ไม่มีแผนเลย → ไม่หารด�
   const t = monthlyTrend([act({ startDate: null, targetDate: null })], YEAR);
   assert.equal(t.length, 12);
   assert.ok(t.every((x) => x.planPct === 0 && x.actualPct === 0));
+});
+
+// ── projectTimelineRuns: แท่งไทม์ไลน์ระดับโครงการ — ใช้ร่วมทั้งบนจอ (ProjectsGanttClient) และ
+// PDF (buildBudgetProjectPortfolioSpec, wayfinder #43) ต้องได้ runs ชุดเดียวกันไม่ว่าเรียกจากไหน ──
+
+test("projectTimelineRuns: usesManual (ยังไม่มีกิจกรรม) → plan จากช่วงเวลาโครงการเอง, actual ว่าง", () => {
+  const progress = projectProgress({ startDate: "2026-01-05", endDate: "2026-02-27", manualProgress: 50, activities: [], yearCe: YEAR, now: NOW });
+  assert.equal(progress.usesManual, true);
+  const t = projectTimelineRuns({ startDate: "2026-01-05", endDate: "2026-02-27", progress, yearCe: YEAR });
+  assert.deepEqual(t.planRuns, [{ start: 0, end: 7 }]);
+  assert.deepEqual(t.actualRuns, []);
+});
+
+test("projectTimelineRuns: มีกิจกรรม → รวม planSlots/actualSlots ของทุกกิจกรรมเป็น run เดียวถ้าติดกัน", () => {
+  const activities = [
+    act({ id: 1, startDate: "2026-01-05", targetDate: "2026-01-14", actualSlots: [0, 1] }), // slot 0-1
+    act({ id: 2, startDate: "2026-01-15", targetDate: "2026-01-21", actualSlots: [] }), // slot 2 — ติดกับกิจกรรมแรก
+  ];
+  const progress = projectProgress({ startDate: "2026-01-05", endDate: "2026-01-21", manualProgress: 0, activities, yearCe: YEAR, now: NOW });
+  assert.equal(progress.usesManual, false);
+  const t = projectTimelineRuns({ startDate: "2026-01-05", endDate: "2026-01-21", progress, yearCe: YEAR });
+  assert.deepEqual(t.planRuns, [{ start: 0, end: 2 }], "แผนของ 2 กิจกรรมติดกันสนิท ต้องรวมเป็นแท่งเดียว");
+  assert.deepEqual(t.actualRuns, [{ start: 0, end: 1 }]);
+});
+
+test("projectTimelineRuns: กิจกรรมมีผลจริงไม่ต่อเนื่องกัน → แยกเป็นหลาย run", () => {
+  const activities = [act({ id: 1, startDate: "2026-01-05", targetDate: "2026-03-25", actualSlots: [0, 1, 4, 5] })];
+  const progress = projectProgress({ startDate: "2026-01-05", endDate: "2026-03-25", manualProgress: 0, activities, yearCe: YEAR, now: NOW });
+  const t = projectTimelineRuns({ startDate: "2026-01-05", endDate: "2026-03-25", progress, yearCe: YEAR });
+  assert.deepEqual(t.actualRuns, [{ start: 0, end: 1 }, { start: 4, end: 5 }]);
 });

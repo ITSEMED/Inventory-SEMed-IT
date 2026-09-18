@@ -6,7 +6,7 @@ import { registerPdfFonts, safeText } from "./pdf-fonts";
 import { REPORT_FONT_PT_DEFAULT } from "./report-font";
 import { REPORT_COLOR, resolveReportPalette, resolveTonePalette, ORG, type ReportPalette, type Tone } from "./pdf-theme";
 import { Letterhead, buildDocNo } from "./pdf-letterhead";
-import { DonutChart, ColumnChart, RankedBars, Gauge, StackedBar, Callouts, type Callout, type StackedRow } from "./pdf-charts";
+import { DonutChart, ColumnChart, RankedBars, Gauge, StackedBar, TimelineChart, Callouts, type Callout, type StackedRow, type TimelineRow } from "./pdf-charts";
 import type { NamedValue } from "./pdf-chart-math";
 
 /**
@@ -28,7 +28,10 @@ export type ChartBlock =
   | { type: "column"; heading?: string; items: NamedValue[] }
   | { type: "ranked"; heading?: string; items: NamedValue[]; topN?: number }
   | { type: "gauge"; heading?: string; value: number; max?: number; unit?: string }
-  | { type: "stacked"; heading?: string; rows: StackedRow[]; seriesLabels: string[] };
+  | { type: "stacked"; heading?: string; rows: StackedRow[]; seriesLabels: string[] }
+  // ไทม์ไลน์แบบแท่งรายสัปดาห์ (แผนซ้อนผลจริง) ต่อโครงการ — ไม่ cap จำนวนแถว จึงเรนเดอร์เต็มความกว้าง
+  // หน้าเสมอ (ดู chartCellFull ด้านล่าง) ต่างจากกราฟอื่นในชุดนี้ที่วางแบบกริด 2 คอลัมน์ (wayfinder #43)
+  | { type: "timeline"; heading?: string; slotsPerYear: number; nowSlot?: number | null; rows: TimelineRow[] };
 
 export type ReportSpec = {
   title: string;
@@ -116,6 +119,9 @@ function buildStyles(fontPt: number = BASE_FONT_PT, palette: ReportPalette = REP
     emptyText: { fontSize: f(8), lineHeight: 1.4, color: MUTED },
     chartGrid: { flexDirection: "row", flexWrap: "wrap", marginHorizontal: -6 },
     chartCell: { width: "50%", paddingHorizontal: 6, marginBottom: 10 },
+    // ใช้เฉพาะ block ประเภท "timeline" — แถบไทม์ไลน์ต้องการความกว้างเต็มหน้าให้พอมีที่วาง 12 เดือน
+    // + ชื่อโครงการ ไม่ใช่ครึ่งหน้าเหมือนกราฟอื่น (ดู ChartBlockView ที่เลือก cell ตาม block.type)
+    chartCellFull: { width: "100%", paddingHorizontal: 6, marginBottom: 10 },
     // เดิม overflow:"hidden" ตัดข้อความที่ล้นทิ้งเงียบ ๆ (สาเหตุ "ข้อมูลขาด" อีกจุดหนึ่ง นอกจาก
     // hyphenation) — ตอนนี้ hyphenation ตัดคำไทยได้แล้ว เซลล์ยาวจะดันแถวสูงขึ้นแทนโดนตัดทิ้ง
     // ไม่ใส่ overflow:"hidden" ที่นี่โดยตั้งใจ — เคยมีบั๊กจริงที่ overflow:hidden ตัดข้อความเซลล์ที่ล้นทิ้ง
@@ -218,6 +224,8 @@ function ChartBlockView({ block, palette, inkSaver, scale }: { block: ChartBlock
       return <Gauge heading={block.heading} value={block.value} max={block.max} unit={block.unit} palette={palette} inkSaver={inkSaver} scale={scale} />;
     case "stacked":
       return <StackedBar heading={block.heading} rows={block.rows} seriesLabels={block.seriesLabels} inkSaver={inkSaver} scale={scale} />;
+    case "timeline":
+      return <TimelineChart heading={block.heading} rows={block.rows} slotsPerYear={block.slotsPerYear} nowSlot={block.nowSlot} palette={palette} scale={scale} />;
   }
 }
 
@@ -287,7 +295,7 @@ export function ReportDocument({ spec }: { spec: ReportSpec }) {
         {spec.charts && spec.charts.length > 0 ? (
           <View style={st.chartGrid}>
             {spec.charts.map((c, i) => (
-              <View key={i} style={st.chartCell}>
+              <View key={i} style={c.type === "timeline" ? st.chartCellFull : st.chartCell}>
                 <ChartBlockView block={c} palette={palette} inkSaver={spec.inkSaver} scale={scale} />
               </View>
             ))}

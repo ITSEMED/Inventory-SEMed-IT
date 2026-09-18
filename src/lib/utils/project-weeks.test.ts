@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   MONTHS_TH, SLOTS_PER_YEAR, beToCe, weekOfMonth, slotOf, monthOfSlot, weekOfSlot,
-  slotLabel, slotOfIsoDate, planSlots, currentSlot,
+  slotLabel, slotOfIsoDate, planSlots, currentSlot, groupRuns,
 } from "./project-weeks";
 
 // ── การแบ่งสัปดาห์ในเดือน ────────────────────────────────────────────────────
@@ -142,4 +142,22 @@ test("currentSlot: วันนี้อยู่ในปีที่ดู →
 test("currentSlot: เปิดดูแผนคนละปี → null (ห้ามลากเส้นสัปดาห์ปัจจุบันมั่ว)", () => {
   assert.equal(currentSlot(new Date(2026, 7, 20), 2027), null);
   assert.equal(currentSlot(new Date(2026, 7, 20), 2025), null);
+});
+
+// ── รวมช่องติดกันเป็นช่วงต่อเนื่อง (ใช้วาดแท่งไทม์ไลน์ทั้งบนจอและใน PDF — wayfinder #43) ──────
+
+test("groupRuns: ว่าง → ว่าง", () => {
+  assert.deepEqual(groupRuns([]), []);
+});
+
+test("groupRuns: ช่องเดียว → run เดียว จุดเริ่ม=จุดจบ", () => {
+  assert.deepEqual(groupRuns([5]), [{ start: 5, end: 5 }]);
+});
+
+test("groupRuns: ช่องติดกันทั้งหมด → รวมเป็น run เดียว", () => {
+  assert.deepEqual(groupRuns([0, 1, 2, 3]), [{ start: 0, end: 3 }]);
+});
+
+test("groupRuns: มีช่องว่างคั่น → แยกเป็นหลาย run", () => {
+  assert.deepEqual(groupRuns([0, 1, 5, 6, 7, 10]), [{ start: 0, end: 1 }, { start: 5, end: 7 }, { start: 10, end: 10 }]);
 });
