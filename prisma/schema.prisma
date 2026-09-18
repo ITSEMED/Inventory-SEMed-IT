@@ -3323,6 +3323,23 @@ model BudgetLine {
   m10        Decimal        @default(0) @db.Decimal(12, 2)
   m11        Decimal        @default(0) @db.Decimal(12, 2)
   m12        Decimal        @default(0) @db.Decimal(12, 2)
+  /// "ยอดที่ขอ" — ถ่ายภาพนิ่งของ m01..m12 ทุกครั้งที่แผนเปลี่ยนสถานะเข้า "submitted" (ดู
+  /// setBudgetPlanStatus) นับจากนั้น m01..m12 คือ "ยอดที่จะอนุมัติ/อนุมัติแล้ว" ส่วนคอลัมน์นี้แช่แข็ง
+  /// ค่าตอนขอไว้ — null = ยังไม่เคยผ่านการ submit เลย (รวมถึงรายการที่ถูกเพิ่มเข้ามาทีหลังหลัง submit
+  /// ไปแล้ว ซึ่งไม่เคยมี "ยอดขอ" ของตัวเองจริง ๆ — ตั้งใจปล่อย null ไม่เดาค่า)
+  /// (wayfinder ticket #45, docs/adr/0015-budget-line-requested-vs-approved.md)
+  requestedM01 Decimal?     @map("requested_m01") @db.Decimal(12, 2)
+  requestedM02 Decimal?     @map("requested_m02") @db.Decimal(12, 2)
+  requestedM03 Decimal?     @map("requested_m03") @db.Decimal(12, 2)
+  requestedM04 Decimal?     @map("requested_m04") @db.Decimal(12, 2)
+  requestedM05 Decimal?     @map("requested_m05") @db.Decimal(12, 2)
+  requestedM06 Decimal?     @map("requested_m06") @db.Decimal(12, 2)
+  requestedM07 Decimal?     @map("requested_m07") @db.Decimal(12, 2)
+  requestedM08 Decimal?     @map("requested_m08") @db.Decimal(12, 2)
+  requestedM09 Decimal?     @map("requested_m09") @db.Decimal(12, 2)
+  requestedM10 Decimal?     @map("requested_m10") @db.Decimal(12, 2)
+  requestedM11 Decimal?     @map("requested_m11") @db.Decimal(12, 2)
+  requestedM12 Decimal?     @map("requested_m12") @db.Decimal(12, 2)
   createdAt  DateTime       @default(now()) @map("created_at")
   updatedAt  DateTime       @updatedAt @map("updated_at")
   /// soft delete — deleteBudgetLine เดิมเป็น prisma.delete จริง (hard) ไม่มีถังขยะ กดลบครั้งเดียว

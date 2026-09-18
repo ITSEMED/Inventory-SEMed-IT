@@ -31,13 +31,25 @@ export default async function BudgetPlanningPage({ searchParams }: { searchParam
       })
     : null;
 
-  const lines = (plan?.lines ?? []).map((l) => ({
-    id: l.id,
-    categoryId: l.categoryId,
-    name: l.name,
-    capex: l.capex,
-    months: Object.fromEntries(MK.map((k) => [k, Number(l[k])])) as Record<(typeof MK)[number], number>,
-  }));
+  const REQUESTED_FIELDS = [
+    "requestedM01", "requestedM02", "requestedM03", "requestedM04", "requestedM05", "requestedM06",
+    "requestedM07", "requestedM08", "requestedM09", "requestedM10", "requestedM11", "requestedM12",
+  ] as const;
+  const lines = (plan?.lines ?? []).map((l) => {
+    // requestedM01..12 มาด้วยกันเป็นชุด (null ทั้งชุด = ยังไม่เคยผ่าน submit / ถูกเพิ่มทีหลัง submit
+    // ไปแล้ว, ไม่ null ทั้งชุด = เคยผ่าน snapshot ตอน setBudgetPlanStatus) เช็คตัวแรกพอ — wayfinder #45
+    const requestedTotal = l.requestedM01 !== null
+      ? REQUESTED_FIELDS.reduce((s, k) => s + Number(l[k] ?? 0), 0)
+      : null;
+    return {
+      id: l.id,
+      categoryId: l.categoryId,
+      name: l.name,
+      capex: l.capex,
+      months: Object.fromEntries(MK.map((k) => [k, Number(l[k])])) as Record<(typeof MK)[number], number>,
+      requestedTotal,
+    };
+  });
 
   return (
     <PageShell title="วางแผนงบประมาณ" subtitle={`งบประมาณ IT · ปีงบ ${year} · โรงพยาบาลซีเมดลีฟวิ่งแคร์`}>

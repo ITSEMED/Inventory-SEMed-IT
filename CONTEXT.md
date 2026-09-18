@@ -580,3 +580,16 @@ when approved unlocks the document back to `reviewing` (not all the way to `draf
 be revised without losing the fact that it was once approved.
 _Avoid_: assuming a change request "edits" anything itself — it only unlocks; the actual edit still
 goes through the normal update path afterward.
+
+**Requested vs approved amount** (ยอดที่ขอ / ยอดที่อนุมัติ):
+Each `BudgetLine` carries two sets of monthly figures. `m01..m12` is always "the current numbers" —
+what's being asked for while the plan is in `draft`, and what's been approved once `docStatus` reaches
+`approved`. `requestedM01..M12` is a **frozen snapshot** of `m01..m12`, taken automatically the moment
+the plan transitions into `submitted` (any direction — including re-submission after being bounced back
+to `draft`), overwriting the previous snapshot each time. A line added *after* a plan has already been
+submitted never gets a snapshot — its `requested*` stays `null` forever, which is itself meaningful:
+it shows the board something was added that was never part of the original ask, rather than being
+silently folded into a made-up "requested" figure. See
+`docs/adr/0015-budget-line-requested-vs-approved.md`.
+_Avoid_: confusing this with `BudgetPlanChangeRequest` — that table records *why* someone wants to
+reopen an approved plan (a reason string), not what the numbers were before or after.

@@ -29,7 +29,7 @@ const STATUS_STEPS: { key: BudgetDocStatus; label: string }[] = [
 ];
 
 type Cat = { id: number; code: string; nameTh: string; color: string; sortOrder: number };
-type Row = { id: number; categoryId: number; name: string; capex: BudgetCapex; months: Record<MonthKey, number> };
+type Row = { id: number; categoryId: number; name: string; capex: BudgetCapex; months: Record<MonthKey, number>; requestedTotal: number | null };
 type PendingChange = { reason: string; requestedByEmail: string; requestedAt: string };
 
 export function PlanningClient({ year, status, canApprove, pendingChange, categories, lines }: {
@@ -49,6 +49,11 @@ export function PlanningClient({ year, status, canApprove, pendingChange, catego
   const rowTotal = (r: Row) => MK.reduce((s, k) => s + (r.months[k] || 0), 0);
   const grand = useMemo(() => rows.reduce((s, r) => s + rowTotal(r), 0), [rows]);
   const monthTotals = useMemo(() => MK.map((k) => rows.reduce((s, r) => s + (r.months[k] || 0), 0)), [rows]);
+  // "ยอดที่ขอ" (requestedTotal) มีค่าเฉพาะรายการที่เคยผ่านการ submit อย่างน้อยหนึ่งครั้ง — โผล่คอลัมน์
+  // นี้เฉพาะแผนที่มีอย่างน้อย 1 รายการแบบนี้เท่านั้น (แผนที่ยังไม่เคยส่งขอเลยไม่ต้องโชว์คอลัมน์เปล่า)
+  // ดู wayfinder ticket #45 / docs/adr/0015-budget-line-requested-vs-approved.md
+  const hasAnyRequested = useMemo(() => rows.some((r) => r.requestedTotal !== null), [rows]);
+  const grandRequested = useMemo(() => rows.reduce((s, r) => s + (r.requestedTotal ?? 0), 0), [rows]);
 
   const groups = useMemo(() => {
     const shown = catFilter === "all" ? categories : categories.filter((c) => c.id === catFilter);
@@ -188,13 +193,15 @@ export function PlanningClient({ year, status, canApprove, pendingChange, catego
               <th className="sticky left-0 z-10 bg-card px-3 py-2.5 text-left font-medium">รายการ</th>
               <th className="px-2 py-2.5 text-center font-medium">ประเภท</th>
               {MONTH_LABELS.map((m) => <th key={m} className="px-1.5 py-2.5 font-medium">{m}</th>)}
-              <th className="px-3 py-2.5 font-medium">รวมทั้งปี</th>
+              {hasAnyRequested && <th className="px-3 py-2.5 font-medium text-muted-foreground" title="ยอดที่เคยส่งขออนุมัติ — แช่แข็งตอนกดจัดทำ ไม่ทับเองแม้แก้ตัวเลขต่อ">ขอไว้</th>}
+              <th className="px-3 py-2.5 font-medium">{hasAnyRequested ? "อนุมัติ/ปัจจุบัน" : "รวมทั้งปี"}</th>
               <th className="px-2 py-2.5 text-center font-medium">จัดการ</th>
             </tr>
           </thead>
             {groups.map(({ cat, items }) => {
               const catMonthTotals = MK.map((k) => items.reduce((s, r) => s + (r.months[k] || 0), 0));
               const catYear = items.reduce((s, r) => s + rowTotal(r), 0);
+              const catRequested = items.reduce((s, r) => s + (r.requestedTotal ?? 0), 0);
               return (
                 <tbody key={cat.id} className="border-b border-border/60">
                   <tr className="bg-muted/30 font-semibold text-foreground">
@@ -203,6 +210,7 @@ export function PlanningClient({ year, status, canApprove, pendingChange, catego
                     </td>
                     <td />
                     {catMonthTotals.map((v, i) => <td key={i} className="px-1.5 py-2 tabular-nums">{v ? v.toLocaleString() : "–"}</td>)}
+                    {hasAnyRequested && <td className="px-3 py-2 tabular-nums text-muted-foreground">{catRequested ? formatCurrency(catRequested) : "–"}</td>}
                     <td className="px-3 py-2 tabular-nums text-primary">{catYear ? formatCurrency(catYear) : "–"}</td>
                     <td />
                   </tr>
@@ -235,6 +243,7 @@ export function PlanningClient({ year, status, canApprove, pendingChange, catego
                           />
                         </td>
                       ))}
+                      {hasAnyRequested && <td className="px-3 py-1.5 tabular-nums text-muted-foreground">{r.requestedTotal !== null ? formatCurrency(r.requestedTotal) : "–"}</td>}
                       <td className="px-3 py-1.5 font-semibold tabular-nums text-foreground">{formatCurrency(rowTotal(r))}</td>
                       <td className="px-2 py-1.5">
                         <div className="flex items-center justify-center gap-0.5">
@@ -255,13 +264,17 @@ export function PlanningClient({ year, status, canApprove, pendingChange, catego
               <td className="sticky left-0 z-10 bg-primary/[0.06] px-3 py-2.5 text-left">รวมทั้งสิ้น</td>
               <td />
               {monthTotals.map((v, i) => <td key={i} className="px-1.5 py-2.5 tabular-nums">{v ? v.toLocaleString() : "–"}</td>)}
+              {hasAnyRequested && <td className="px-3 py-2.5 tabular-nums text-muted-foreground">{grandRequested ? formatCurrency(grandRequested) : "–"}</td>}
               <td className="px-3 py-2.5 tabular-nums text-primary">{formatCurrency(grand)}</td>
               <td />
             </tr>
           </tfoot>
         </table>
       </Card>
-      <p className="text-xs text-muted-foreground">CAPEX = รายจ่ายลงทุน · OPEX = รายจ่ายดำเนินงาน · แก้ค่าในช่องแล้วคลิกที่อื่นเพื่อบันทึกอัตโนมัติ</p>
+      <p className="text-xs text-muted-foreground">
+        CAPEX = รายจ่ายลงทุน · OPEX = รายจ่ายดำเนินงาน · แก้ค่าในช่องแล้วคลิกที่อื่นเพื่อบันทึกอัตโนมัติ
+        {hasAnyRequested && " · “ขอไว้” = ยอดที่ส่งขออนุมัติครั้งล่าสุด แช่แข็งไว้ตอนกดจัดทำ ไม่ขยับตามที่แก้ต่อ"}
+      </p>
 
       {addOpen && <AddLineDialog year={year} categories={categories} onClose={() => setAddOpen(false)} onAdded={(row) => { setRows((prev) => [...prev, row]); setAddOpen(false); }} />}
 
@@ -360,7 +373,7 @@ function AddLineDialog({ year, categories, onClose, onAdded }: { year: number; c
     setSaving(true);
     const res = await upsertBudgetLine({ fiscalYearBE: year, categoryId, name: name.trim(), capex, months: {} });
     setSaving(false);
-    if (res.ok && res.id) onAdded({ id: res.id, categoryId, name: name.trim(), capex, months: Object.fromEntries(MK.map((k) => [k, 0])) as Record<MonthKey, number> });
+    if (res.ok && res.id) onAdded({ id: res.id, categoryId, name: name.trim(), capex, months: Object.fromEntries(MK.map((k) => [k, 0])) as Record<MonthKey, number>, requestedTotal: null });
     else toast.error(res.error ?? "เพิ่มไม่สำเร็จ");
   }
 

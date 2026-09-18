@@ -133,11 +133,29 @@ export async function setBudgetPlanStatus(fiscalYearBE: number, status: BudgetDo
     }
     // planStamp() ไม่เขียนทับเวลาที่เคยประทับไว้ (แก้บั๊ก S4 — เดิมล้าง approvedByEmail/At เป็น null
     // ทุกครั้งที่ตีกลับสถานะ ทำให้ประวัติ "ใครอนุมัติ เมื่อไหร่" หายถาวร — wayfinder ticket #13)
-    await prisma.budgetPlan.update({
-      where: { id: plan.id },
-      data: { status, ...planStamp(status, plan, new Date(), op.email) },
-    });
-    await logAudit({ entity: "budget_plan", entityId: plan.id, action: "update", byEmail: op.email, summary: `เปลี่ยนสถานะแผนงบ ${fiscalYearBE} → ${status}` });
+    // เข้าสถานะ "submitted" (ทุกครั้ง ไม่ว่าจะมาจากทิศไหน) = ถ่ายภาพนิ่ง m01..m12 ปัจจุบันของทุกแถว
+    // ในแผนนี้ลง requested_m01..m12 — คือ "ยอดที่ขอ" ของรอบนั้น ทับของเก่าเสมอ (ตีกลับแล้วส่งใหม่
+    // = ยอดขอรอบล่าสุด ไม่ใช่รอบแรก — ตกลงกับผู้ใช้แล้ว ดู wayfinder ticket #45) รายการที่ถูกเพิ่ม
+    // เข้ามาทีหลัง (หลัง submit ไปแล้ว) ไม่เคยผ่านจุดนี้จึง requested_* ยังเป็น null ตลอดไปโดยตั้งใจ
+    const willSnapshot = status === "submitted" && plan.status !== "submitted";
+    await prisma.$transaction([
+      prisma.budgetPlan.update({
+        where: { id: plan.id },
+        data: { status, ...planStamp(status, plan, new Date(), op.email) },
+      }),
+      ...(willSnapshot
+        ? [
+            prisma.$executeRaw`
+              UPDATE budget_lines SET
+                requested_m01 = m01, requested_m02 = m02, requested_m03 = m03, requested_m04 = m04,
+                requested_m05 = m05, requested_m06 = m06, requested_m07 = m07, requested_m08 = m08,
+                requested_m09 = m09, requested_m10 = m10, requested_m11 = m11, requested_m12 = m12
+              WHERE plan_id = ${plan.id} AND deleted_at IS NULL
+            `,
+          ]
+        : []),
+    ]);
+    await logAudit({ entity: "budget_plan", entityId: plan.id, action: "update", byEmail: op.email, summary: `เปลี่ยนสถานะแผนงบ ${fiscalYearBE} → ${status}${willSnapshot ? " (บันทึกยอดที่ขอไว้แล้ว)" : ""}` });
     revalidatePath("/budget", "layout");
     return { ok: true };
   } catch (e) { return { ok: false, error: (e as Error).message }; }
