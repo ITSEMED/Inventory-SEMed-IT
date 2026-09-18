@@ -4448,6 +4448,95 @@ session อื่นตาม memory `concurrent-sessions-same-repo`) ถือ 
 
 ---
 
+## Handoff 2569-09-18 (ต่อ) — `/wayfinder` โมดูลงบประมาณ: T3(ไทม์ไลน์ PDF)/T4(หมวด×โครงการ) ปิดครบ — map #8 ไม่มี ticket ค้างแล้ว
+
+> ต่อจากหัวข้อ "Handoff 2569-09-18" ด้านบน (T1/T5/T2+T6 ปิดไปแล้ว) — เซสชันเดียวกัน ทำต่อจนจบทั้ง
+> T3 และ T4 **commit แล้ว 2 ก้อนบน `main` local** (`581ee1c2` T3, `70f775a3` T4) **ยังไม่ได้ `git push`**
+> (ยังมี commit ค้างจาก session ก่อนหน้าด้วยที่ยังไม่ push เช่นกัน — ดู `git log origin/main..HEAD`
+> ก่อน push เพื่อดูว่ามีของ concurrent session ปนมาด้วยไหม) `npx tsc --noEmit` สะอาดทั้ง 2 รอบ,
+> `npm test` 1173/1173 ผ่าน (ไม่มี baseline fail เหลือ), eslint สะอาดทุกไฟล์ที่แตะ
+
+### T3 — ไทม์ไลน์แบบแท่งรายสัปดาห์ (แผนซ้อนผลจริง) ลง PDF Gantt รวม ([#43](https://github.com/Ratchanon-ransomware/Inventory-SEMed-IT/issues/43), ปิดแล้ว, commit `581ee1c2`)
+
+เคาะกับผู้ใช้ผ่าน `AskUserQuestion`: **reuse ข้อมูล Gantt เต็มรูปแบบ** (รายสัปดาห์ 48 ช่อง ไม่ cap
+จำนวนโครงการ — ไม่ใช่ของ dashboard ที่ cap 8), ซ้อน **%Plan vs %Result**, และ **ต้องขึ้น PDF ด้วย**
+(ยอมรับว่าต้องสร้างชนิดกราฟใหม่จริง ไม่ใช่แค่ต่อยอด)
+
+- เพิ่ม `ChartBlock` ประเภทใหม่ `"timeline"` ใน `report-document.tsx` (`chartCellFull` — กว้างเต็มหน้า
+  ต่างจากกราฟอื่นที่กริด 2 คอลัมน์ เพราะไม่ cap แถวโครงการ) + คอมโพเนนต์ `TimelineChart` ใน
+  `pdf-charts.tsx` (เส้นกริด 12 เดือน, เส้น "วันนี้" สีแดง, แท่งแผนอ่อน+แท่งผลจริงเข้มซ้อนกัน — สี derive
+  จาก `mixHex(palette.accent, "#ffffff", 0.55)` ที่ export เพิ่มจาก `pdf-theme.ts`)
+- **สกัด `groupRuns()`** (จาก `ProjectsGanttClient` ที่เดิม private เฉพาะไฟล์นั้น) → `project-weeks.ts`
+  และ **สกัด `projectTimelineRuns()`** (ตรรกะรวม planSlots/actualSlots ของทุกกิจกรรมในโครงการ) →
+  `budget-project-progress.ts` — ทั้งฝั่งจอ (`ProjectsGanttClient`) และฝั่ง PDF
+  (`buildBudgetProjectPortfolioSpec`) เรียกจากแหล่งเดียวกันแล้ว กันแท่งบนจอกับใน PDF หลุด sync
+- ต่อเข้า `buildBudgetProjectPortfolioSpec()` (PDF ของ `/budget/projects/gantt` — ปุ่ม "Gantt รวม
+  (PDF)" ที่ `/budget/reports` โซนบอร์ดลิงก์ไปอยู่แล้ว **ไม่ต้องเพิ่มปุ่ม/ลิงก์ใหม่เลย**)
+- เทสต์ใหม่ 7 เคส (`groupRuns` 4 + `projectTimelineRuns` 3 — ครอบ `usesManual`/รวมกิจกรรมติดกัน/
+  แยก run ไม่ต่อเนื่อง) + **ยืนยันด้วยสคริปต์ throwaway เรนเดอร์ PDF จริงด้วย react-pdf นอก Next.js**
+  (ข้อมูลจำลอง 3 โครงการ) เห็นภาพถูกต้องครบ (กริดเดือน/แท่งซ้อน/เส้นวันนี้/เคส `usesManual` ไม่มี
+  กิจกรรม → มีแค่แท่งแผนไม่มีผลจริง) ก่อน commit ลบสคริปต์ทิ้งแล้ว
+
+### T4 — รายงานหมวดงบ × โครงการ (R7) ([#44](https://github.com/Ratchanon-ransomware/Inventory-SEMed-IT/issues/44), ปิดแล้ว, commit `70f775a3`)
+
+เคาะกับผู้ใช้ผ่าน `AskUserQuestion` พร้อม **preview ข้อมูลจริงจาก mockup ของ T1** (สคริปต์ throwaway
+ดึงข้อมูลจริงจาก production มาพรีวิวก่อนถาม — เจอว่า mockup เดิมผูกทุกใบที่มีโครงการเข้าหมวด "Project"
+ล้วน ไม่กระจายข้าม Hardware/Software เหมือนโครงการจริง ทำให้ตัวเลือก "matrix เดียว" ดูโปร่งเกินไป
+ในพรีวิว — บอกผู้ใช้ตรง ๆ ก่อนให้เลือก): ตอบทั้ง **"โครงการ → หมวด" และ "หมวด → โครงการ"** (บวก
+**"ไม่ผูกโครงการ"** ที่ ticket บังคับอยู่แล้วเพราะ `Expense.projectId` เป็น nullable) เป็น **2-3
+ตารางแยกมุม ไม่ใช่ matrix เดียว** วางแบบ **"สรุปย่อในโซนบัญชี/จัดซื้อ + รายละเอียดเต็มในโซนทีม IT"**
+ขึ้นทั้ง **PDF และ Excel**
+
+- `src/lib/budget-project-expense-cross.ts` (ใหม่, pure) — `buildProjectExpenseCross(rows)` คืน
+  `byProject`/`byCategory` (ข้อมูลชุดเดียวกัน สลับ primary/secondary คนละมุมมอง) + `unlinked` (แยก
+  ตามหมวด, บังคับมีเสมอ) + `totals` · `projectTotals()` สรุปยอดรวมต่อโครงการสำหรับกราฟ ranked —
+  เทสต์ 10 เคส (unlinked/รวมยอดใบเดียวกัน/แยกหมวด/เรียงชื่อก่อนแล้วยอดมาก→น้อย/ยอดสุทธิ=0 ตัดทิ้ง/
+  ไม่มีข้อมูล/grandTotal=linked+unlinked)
+- `buildBudgetFinancialSpec()` (PDF ฉบับเต็มของโซนบัญชี) รับ `projectCross?` เพิ่ม: callout "ค่าใช้
+  จ่ายที่ไม่ผูกโครงการ X% ของยอดทั้งหมด", กราฟ ranked ที่ 3 "ค่าใช้จ่ายต่อโครงการ", 3 ตารางใหม่ใน
+  ภาคผนวก (โครงการ→หมวด / หมวด→โครงการ / ไม่ผูกโครงการแยกตามหมวด)
+- `/budget/reports`: query `expense` เพิ่ม `project: {select: {id,name}}`, คำนวณ `projectCross` จาก
+  `expenses` ชุดเดียวกับที่มีอยู่แล้ว (ไม่ยิง query เพิ่ม) — โซนบัญชี/จัดซื้อ เพิ่มสรุปย่อ (top 8
+  โครงการ + ยอดผูก/ไม่ผูกโครงการ) + Excel sheet ใหม่ "โครงการ x หมวด" ต่อท้าย `BudgetExport` เดิม ·
+  โซนทีม IT เพิ่มการ์ดใหม่ 2 คอลัมน์ (โครงการ→หมวด เต็ม, หมวด→โครงการ+ไม่ผูกโครงการเต็ม) ไม่ cap ตาม
+  ธรรมเนียมเดิมของโซนนี้ที่ไม่ต้องส่งออก
+- **ยืนยันด้วยสคริปต์ throwaway เรนเดอร์ PDF จริงกับข้อมูลจำลองจาก T1 บน production** — ตัวเลขตรงกับ
+  ที่คำนวณเอง (linked=842,558 unlinked=669,775 grandTotal=1,512,333, 44% ไม่ผูกโครงการ) เห็นครบทั้ง
+  3 ตารางใหม่ในภาคผนวก PDF ก่อน commit ลบสคริปต์ทิ้งแล้ว (ต้องคัดลอกฟอนต์ไป `C:\fonts\` ชั่วคราวเพราะ
+  `registerPdfFonts()` hardcode path `/fonts/...` ที่ resolve ผิดตอนรันนอก Next.js — ลบโฟลเดอร์ทิ้ง
+  หลังทดสอบเสร็จแล้ว)
+
+### 🎉 map #8 (โมดูลงบประมาณ) ไม่มี ticket ค้างแล้ว
+
+ทุก sub-ticket ที่แตกจาก [map #8](https://github.com/Ratchanon-ransomware/Inventory-SEMed-IT/issues/8)
+ปิดครบแล้ว (#9–#19, #41, #42, #44–#46) — โพสต์สรุปไว้ที่ comment ของ map แล้ว **ไม่ปิด issue #8 เอง**
+(ตามธรรมเนียมของ map อื่นในโปรเจกต์นี้ เช่น #1 — เก็บไว้เป็นดัชนีให้เปิดต่อได้ถ้ามีคนหยิบข้อ "Not yet
+specified" ขึ้นมาทำในอนาคต: แจ้งเตือนฝั่งการเงิน, เก็บสำเนา PDF ย้อนหลัง, ผูก Expense กับ BudgetLine
+รายบรรทัด, ตรวจ flow MaintenanceVisit/procurement→Expense, `nextExpenseNo` โตเชิงเส้น, Milestone
+บน Gantt รวม, sticky thead Safari<16.4)
+
+### ค้างอยู่
+
+1. **ยังไม่ `git push`** — commit `581ee1c2`/`70f775a3` ยังอยู่แค่ local (รวมกับ commit ค้างจาก
+   session ก่อนหน้าที่ก็ยังไม่ push เหมือนกัน — เช็ค `git log origin/main..HEAD --oneline` ก่อน push
+   ว่ามีของ concurrent session ปนมาด้วยไหม)
+2. **ยังไม่ได้ทดสอบบนเบราว์เซอร์จริงทั้ง T3 และ T4** (ไม่มี session ล็อกอินว่างระหว่างทำรอบนี้ —
+   ยืนยันผ่านสคริปต์ render PDF จริง + เทสต์อัตโนมัติแทนทั้งคู่) ควรเปิด `/budget/reports?y=2569`
+   (ทั้ง 3 โซน) และ `/budget/projects/gantt?y=2569` (กด "ดาวน์โหลดรายงานภาพรวม (PDF)") ก่อนถือว่า
+   โมดูลนี้ปิดสนิท 100%
+3. **ข้อมูลจำลอง FY2569 จาก T1 ยังอยู่ใน production** (ป้าย `[TEST-CLAUDE-ลบได้]`) — ถามผู้ใช้ก่อนลบ
+   (T3/T4 ยังใช้ข้อมูลชุดนี้ยืนยันผลอยู่)
+
+**ไฟล์ที่แก้/เพิ่มรอบนี้**: `src/lib/utils/project-weeks.ts` + `.test.ts`,
+`src/lib/budget-project-progress.ts` + `.test.ts`,
+`src/app/(main)/budget/projects/gantt/projects-gantt-client.tsx`, `src/lib/export/pdf-theme.ts`,
+`src/lib/export/pdf-charts.tsx`, `src/lib/export/report-document.tsx`,
+`src/lib/export/budget-project-report-specs.ts`, `src/lib/budget-project-expense-cross.ts` (ใหม่)
++ `.test.ts` (ใหม่), `src/lib/export/budget-financial-spec.ts`,
+`src/app/(main)/budget/reports/page.tsx`
+
+---
+
 ## Tech Stack
 
 | Layer | Tool | หมายเหตุ |
