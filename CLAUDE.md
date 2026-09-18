@@ -4361,6 +4361,93 @@ API ตอบ 200 → DB บันทึกจริง (`rating:4, ratingCommen
 
 ---
 
+## Handoff 2569-09-18 — `/wayfinder` โมดูลงบประมาณ: T1(mockup)/T5(ยอดขอ)/T2+T6(รื้อหน้ารายงาน) ปิดครบ — T3/T4 ยังเปิดพร้อมเดินต่อ
+
+> ผู้ใช้ถามว่ารายงานที่ `/budget/reports?y=2569` "โอเคหรือยัง" → ทำงานผ่าน `/wayfinder` ต่อยอด map
+> เดิมที่ยังเปิดอยู่ ([Wayfinder: ตรวจโมดูลงบประมาณ IT (/budget/\*\*) ทั้งโมดูล — #8](https://github.com/Ratchanon-ransomware/Inventory-SEMed-IT/issues/8))
+> **ไม่ใช่เปิด map ใหม่** — session ถัดไปที่ทำงานโมดูลนี้ต่อให้เริ่มที่ #8 เสมอ อย่าสร้าง map ซ้ำ
+> **⚠️ commit ไปแล้วบน `main` local 2 ก้อน (`d847e256`, `8f3721b6`) แต่ยังไม่ได้ `git push`**
+> (`git status -sb` ขึ้น `ahead 3` — ก้อนที่ 3 คือ `edcfcae1` เป็นของ session คู่ขนาน ไม่ใช่ของรอบนี้
+> ต้องตรวจก่อน push ว่าก้อนนั้นพร้อมจริงไหม ไม่ใช่แค่ push ของตัวเองเฉยๆ)
+
+### สรุปสิ่งที่ทำในรอบนี้ (เรียงตามลำดับที่ resolve)
+
+**T1 — mockup ข้อมูลงบ 2568+2569 แล้วเดินทดสอบจริง** ([#41](https://github.com/Ratchanon-ransomware/Inventory-SEMed-IT/issues/41), ปิดแล้ว)
+seed ข้อมูลจำลองลง **production จริง** (แผนงบ 2568 ใหม่ทั้งชุด + เติมรายการเข้าแผน 2569 เดิม +
+โครงการ 4 ใบช่วงเวลาเหลื่อมกัน + ใบเบิกจ่าย 50 ใบ) ทุกแถวติดป้าย `[TEST-CLAUDE-ลบได้]`
+**ห้ามตั้งโครงการจำลองเป็น `status=done`+`docStatus=approved`** (กัน KPI Y1 ที่ยื่น QMR พอง — ตรวจแล้ว
+0 โครงการเข้าเงื่อนไขนี้) — **ข้อมูลชุดนี้ยังอยู่ใน production จนถึงตอนนี้** (T2/T3/T4 อาจยังใช้อยู่
+ถามผู้ใช้ก่อนลบเสมอ) พบว่า `/budget/compare` และ `/budget/projects/gantt` มีของที่ผู้ใช้ขอไว้ (มิติ
+รายเดือน/เทียบปีก่อน, ไทม์ไลน์แบบแท่งรายสัปดาห์) **สมบูรณ์อยู่แล้ว** — ข้อมูลนี้ป้อนเข้า T2 โดยตรง
+
+**T5 — "ขอเท่าไร ได้เท่าไร"** ([#45](https://github.com/Ratchanon-ransomware/Inventory-SEMed-IT/issues/45), ปิดแล้ว, commit `d847e256`)
+เพิ่ม `BudgetLine.requestedM01..M12` (nullable) — ถ่ายภาพนิ่งอัตโนมัติทุกครั้งที่
+`setBudgetPlanStatus` เปลี่ยนเข้า `submitted` (ทับของเก่าเสมอ) รายการที่เพิ่มหลัง submit ได้ `null`
+ตลอดไป (ไม่เดาค่า) หน้า `/budget/planning` โชว์ "ขอไว้" vs "อนุมัติ/ปัจจุบัน" — ดู
+`docs/adr/0015-budget-line-requested-vs-approved.md` เหตุผลเต็ม ทดสอบ end-to-end จริงด้วยปีทดสอบ
+แยก (2571, ลบทิ้งหลังใช้แล้ว) ยืนยันด้วย SSR HTML ตรง
+
+**T2 + T6 — รื้อหน้า `/budget/reports`** ([#42](https://github.com/Ratchanon-ransomware/Inventory-SEMed-IT/issues/42) + [#46](https://github.com/Ratchanon-ransomware/Inventory-SEMed-IT/issues/46), ปิดทั้งคู่, commit `8f3721b6`)
+ทำ prototype 3 แบบ (เก็บไว้ที่ branch throwaway `prototype/budget-reports-variants`, commit
+`b9e8bf80`, push ขึ้น origin แล้ว — **ไม่ merge เข้า main**) ผู้ใช้เลือก **Variant C (แยก 3 โซนตาม
+ผู้อ่าน)** fold เข้า main จริง: โซนบอร์ด/ผู้บริหาร (KPI+เทียบปีก่อน+ไทม์ไลน์โครงการย่อ+ลิงก์ 2 ใน 3
+PDF โครงการเดิม+PDF สรุปใหม่ `buildBudgetBoardSpec()` ที่เบากว่า), โซนบัญชี/จัดซื้อ (ตารางหมวดเต็ม+
+ยอดตามผู้ขายที่ไม่เคยมี+PDF ฉบับเต็มเดิม+CSV/Excel), โซนทีม IT เอง (ข้อมูลดิบ ไม่ต้องส่งออก) พ่วงแก้
+บั๊กจริง 3 จุดที่ตกลงไว้ตอนตั้ง #46 (BackLink กลับ `/reports`, clamp `?y=` กันค่าประหลาด, แก้บั๊ก
+สถานะ Excel ด้วย `Record<ExpenseStatus,...>` แบบ exhaustive) + เลิกยิง `Expense` ซ้ำ 2 รอบ
+ทดสอบ end-to-end บนเบราว์เซอร์จริง (1440/375px ไม่มี overflow, ดาวน์โหลด PDF ทั้ง 2 ใบสำเร็จ)
+
+### ⚠️ เหตุการณ์ระหว่างทาง — restart dev server (ควรรู้ไว้)
+
+ระหว่างทดสอบ T5 เจอ dev server ที่รันอยู่ก่อนแล้ว (ไม่ได้เริ่มโดยเซสชันนี้ คาดว่าเป็นของ concurrent
+session อื่นตาม memory `concurrent-sessions-same-repo`) ถือ Prisma Client เก่าค้าง (schema เปลี่ยน
+แต่ client ในหน่วยความจำไม่รู้) ทำให้อ่านฟิลด์ใหม่ผิดชั่วคราว — **ตัดสินใจ kill แล้ว restart ใหม่**
+(Next.js เองปฏิเสธรัน 2 instance พร้อมกันบน port ต่างกัน บังคับให้ kill ตัวเก่าก่อน) ถ้า session
+คู่ขนานเจออาการแปลกๆ ช่วงนั้น (เว็บเด้ง/ค้าง) นี่คือสาเหตุ — dev server ตอนนี้รันอยู่จริงที่ port 3000
+(PID เปลี่ยนไปจากเดิม) สุขภาพดี ทดสอบผ่านหมดหลัง restart
+
+### กติกาที่ยืนยันแล้วระหว่าง grilling (สำหรับ session ถัดไปอ้างอิง ไม่ต้องถามซ้ำ)
+
+- **ทิศทางรายงาน**: รวมศูนย์ที่ `/budget/reports` เป็นเจ้าของการส่งออกทั้งหมด — `/budget/compare`
+  ยังคงอยู่แยกต่างหากเป็นที่วิเคราะห์เชิงลึกบนจอ (ไม่ยุบ)
+- **เส้นชัยของงานรายงานทั้งหมด**: ถึงรอบขออนุมัติงบจริง กดส่งออกจากระบบไปยื่นบอร์ดได้เลย โดยไม่ต้อง
+  เปิด Excel/Word มาแก้มือแม้แต่ช่องเดียว — ใช้ตัดสโคป อะไรที่บอร์ดไม่ถามตกเป็นฟ็อกรอบหน้า
+- **ข้อ R7 (หมวดงบ×โครงการ)** ยังไม่ถูกปิดแม้ ticket เดิม #16 จะปิดไปนานแล้ว — เหตุผลที่ #16 เคยใช้
+  ปฏิเสธปุ่มส่งออกของ `/budget/compare` ("ข้อมูลซ้ำกันแล้ว") **ผิดข้อเท็จจริง** ปักหมุดแก้ไว้แล้วที่
+  คอมเมนต์ของ #16 — ดูรายละเอียดเต็มใน Notes ของ map #8
+
+### ⚠️ Frontier ที่เหลือ — ยังเปิดอยู่ พร้อมเดินต่อได้เลย ไม่มีอะไรบล็อก
+
+- **[T3 #43](https://github.com/Ratchanon-ransomware/Inventory-SEMed-IT/issues/43)** —
+  ไทม์ไลน์โครงการแบบแท่งในรายงาน (รายเดือน/รายสัปดาห์ · แผน vs ผลจริง · ลง PDF ไหม) ประเภท
+  `grilling` — ต้องคุยกับผู้ใช้ก่อน ข้อเท็จจริงที่ ticket พกไว้แล้ว: `ChartBlock` ใน
+  `report-document.tsx` มีแค่ 5 แบบ (donut/column/ranked/gauge/stacked) **ไม่มี timeline/gantt**
+  ถ้าจะขึ้น PDF ต้องสร้างชนิดบล็อกใหม่ (งานใหญ่กว่าที่คิด) — บนจอมีของ reuse ได้แล้ว 2 ที่
+  (`/budget` dashboard cap 8 โครงการ, `/budget/projects/gantt` เต็มรูปแบบ) — T2 ที่เพิ่งปิดไปมี
+  ไทม์ไลน์ย่อในโซนบอร์ดแล้วด้วย (แค่ลิงก์ออกไป ไม่ใช่ฝัง PDF) เผื่อ T3 อยากอ้างอิงของจริงที่ทำเสร็จแล้ว
+- **[T4 #44](https://github.com/Ratchanon-ransomware/Inventory-SEMed-IT/issues/44)** — รายงาน
+  หมวดงบ×โครงการ (R7) ตอบคำถามอะไร ประเภท `grilling` — `Expense.projectId` เป็น nullable ต้องมี
+  ค่าใช้จ่ายที่ไม่ผูกโครงการเลยแน่นอน (ต้องโชว์ด้วย ไม่ใช่แค่ 2 มุมมองไขว้)
+
+### ก่อนทำต่อ session ใหม่ต้อง
+
+1. **`git push origin main`** เมื่อพร้อม deploy — ตรวจ `edcfcae1` (ของ concurrent session) ก่อนว่า
+   พร้อมจริงไหม ไม่ใช่แค่ push 2 ก้อนของงานนี้เฉยๆ
+2. **ข้อมูลจำลอง FY2569 จาก T1 ยังอยู่ใน production** (ป้าย `[TEST-CLAUDE-ลบได้]`) — ถามผู้ใช้ก่อนลบ
+3. เริ่มที่ [map #8](https://github.com/Ratchanon-ransomware/Inventory-SEMed-IT/issues/8) เสมอ —
+   `gh issue view 8` อ่าน Notes/Decisions-so-far/Not-yet-specified ก่อนเลือก ticket ถัดไป (T3 หรือ
+   T4 — ทั้งคู่ไม่ถูกบล็อก เลือกได้ตามลำดับที่เห็นสมควร)
+4. ตาม wayfinder rule: **resolve ทีละ 1 ticket ต่อเซสชัน** claim ก่อนเริ่มงานเสมอ
+   (`gh issue edit <n> --add-assignee @me`)
+
+**ไฟล์ที่แก้รอบนี้ (commit แล้ว)**: `prisma/schema.prisma`,
+`prisma/migrations/20260918090000_budget_line_requested_amount/`, `src/lib/actions/budget.ts`,
+`docs/adr/0015-budget-line-requested-vs-approved.md`, `CONTEXT.md` (หมวด Budget),
+`src/app/(main)/budget/planning/{page,planning-client}.tsx`,
+`src/app/(main)/budget/reports/page.tsx`, `src/lib/export/budget-financial-spec.ts`
+
+---
+
 ## Tech Stack
 
 | Layer | Tool | หมายเหตุ |
