@@ -317,17 +317,17 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   {rtype === "internal" ? (
-                    <div className="grid gap-1">
+                    <div className="grid content-start gap-1">
                       <label className="text-xs text-muted-foreground">ผู้ซ่อม (IT)</label>
                       <EmployeeCombobox value={cvTechnicianEmp} onChange={setCvTechnicianEmp} search={searchItTechnicians} allowCustom={false} placeholder="เลือกเจ้าหน้าที่ IT..." />
                     </div>
                   ) : (
-                    <div className="grid gap-1">
+                    <div className="grid content-start gap-1">
                       <label className="text-xs text-muted-foreground">ร้าน / ศูนย์ซ่อม</label>
                       <Combobox value={cvVendor} onChange={setCvVendor} options={vendorNames} allowCreate />
                     </div>
                   )}
-                  <div className="grid gap-1">
+                  <div className="grid content-start gap-1">
                     <label className="text-xs text-muted-foreground">ค่าซ่อม (ประมาณ)</label>
                     <Input type="number" value={cvCost} onChange={(e) => setCvCost(e.target.value)} />
                   </div>
@@ -340,7 +340,7 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
 
                 {/* หลักฐาน ISO ว่าผู้แจ้ง ({request.reporterName}) ส่งเครื่องมาให้ IT จริง — ออปชัน ไม่บังคับ
                     จับตอนนี้เพราะ IT ถือเครื่องอยู่ตรงหน้าแล้ว ชื่อ/แผนกดึงจากคำร้องอัตโนมัติฝั่ง action ไม่ต้องกรอกซ้ำ */}
-                <div className="grid gap-1">
+                <div className="grid content-start gap-1">
                   <label className="text-xs text-muted-foreground">ลายเซ็นผู้ส่งซ่อม ({request.reporterName}) — ถ้ามี</label>
                   <SignaturePad onSave={setIntakeSignature} />
                   {intakeSignature && <p className="text-2xs text-primary">บันทึกลายเซ็นแล้ว</p>}

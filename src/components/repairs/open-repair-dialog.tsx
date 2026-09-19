@@ -255,8 +255,10 @@ export function OpenRepairDialog({
 
             {/* มีเครื่องมาแล้ว (เปิดจากหน้าอุปกรณ์) ไม่ต้องถามหมวดเพื่อค้นหาอีก */}
             <div className={prefillAsset ? "grid gap-3" : "grid grid-cols-1 gap-3 sm:grid-cols-2"}>
+              {/* คำอธิบายอยู่ใน hint ไม่ใช่ใน label — label ยาวจะตัดเป็น 2 บรรทัดแล้วดันช่องนี้ต่ำกว่า
+                  ช่อง "งาน" ที่อยู่ข้างกัน 22px (hint อยู่ใต้ control จึงไม่กระทบระดับของช่อง) */}
               {!prefillAsset && (
-                <Field label="ประเภทอุปกรณ์ (ไม่บังคับ — ช่วยแคบผลค้นหา)">
+                <Field label="ประเภทอุปกรณ์" hint="ไม่บังคับ — ช่วยแคบผลค้นหา">
                   <Select value={cat} onChange={(e) => { setCat(e.target.value); setPicked(null); }}>
                     <option value="">— ทุกหมวด —</option>
                     {categories.map((c) => <option key={c.code} value={c.id}>{c.code} · {c.nameTh}</option>)}

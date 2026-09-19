@@ -44,7 +44,9 @@ export function FormPanel({
   return (
     // min-w-0 + grid: กล่องนี้มักเป็น grid item ของฟอร์มที่ครอบมัน ถ้าไม่มี min-w-0 ช่องที่มีค่ายาว
     // ข้างในจะดันกล่อง (และไดอะล็อกทั้งใบ) กว้างเกินจอ — เหตุผลเดียวกับที่ <Field> ต้องมี
-    <div className={cn("grid min-w-0 gap-3 rounded-xl border p-3", TONE[tone], className)}>
+    // content-start: ด้วยเหตุผลเดียวกับ <Field> เช่นกัน — ถ้ากล่องถูกยืดให้สูงเท่าเพื่อนในแถวเดียวกัน
+    // แถวข้างในต้องไม่ถูกยืดถ่างตาม (ให้เนื้อหาชิดบน เหลือที่ว่างไว้ด้านล่างแทน)
+    <div className={cn("grid min-w-0 content-start gap-3 rounded-xl border p-3", TONE[tone], className)}>
       {title != null && (
         <p className="text-xs font-medium tracking-tight text-muted-foreground">{title}</p>
       )}

@@ -34,13 +34,13 @@ export function BatteryRows({ value, onChange }: { value: BatteryRow[]; onChange
             </Button>
           </div>
           <div className="grid grid-cols-2 gap-2">
-            <div className="grid gap-1"><label className="text-2xs text-muted-foreground">S/N</label>
+            <div className="grid content-start gap-1"><label className="text-2xs text-muted-foreground">S/N</label>
               <Input value={r.serialNo} onChange={(e) => set(i, "serialNo", e.target.value)} /></div>
-            <div className="grid gap-1"><label className="text-2xs text-muted-foreground">เลขประกัน</label>
+            <div className="grid content-start gap-1"><label className="text-2xs text-muted-foreground">เลขประกัน</label>
               <Input value={r.warrantyNo} onChange={(e) => set(i, "warrantyNo", e.target.value)} placeholder="ถ้ามีแยกจาก S/N" /></div>
-            <div className="grid gap-1"><label className="text-2xs text-muted-foreground">ประกันหมด</label>
+            <div className="grid content-start gap-1"><label className="text-2xs text-muted-foreground">ประกันหมด</label>
               <Input type="date" value={r.warrantyEnd} onChange={(e) => set(i, "warrantyEnd", e.target.value)} /></div>
-            <div className="grid gap-1"><label className="text-2xs text-muted-foreground">ราคา/ก้อน</label>
+            <div className="grid content-start gap-1"><label className="text-2xs text-muted-foreground">ราคา/ก้อน</label>
               <Input type="number" inputMode="numeric" value={r.price} onChange={(e) => set(i, "price", e.target.value)} /></div>
           </div>
         </div>

@@ -143,7 +143,7 @@ export function Field({
           id={id}
           tabIndex={-1}
           className={cn(
-            "grid min-w-0 gap-1.5 rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-destructive/40 focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+            "grid min-w-0 content-start gap-1.5 rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-destructive/40 focus-visible:ring-offset-2 focus-visible:ring-offset-background",
             className
           )}
         >
@@ -179,8 +179,14 @@ export function Field({
       {/* min-w-0: Field เป็น grid item ของฟอร์มที่ครอบมันเสมอ (เช่น <div className="grid gap-3">
           ในกล่องแก้ไขข้อมูลผู้ให้บริการ) grid/flex item มี min-width:auto โดยปริยาย ถ้า control ข้างใน
           (เช่น Combobox) มีค่ายาวมากจะดันให้ Field นี้ (และ dialog ทั้งกล่อง) กว้างเกินจอได้ทั้งที่ control
-          เองมี truncate อยู่แล้ว (ผู้ใช้แจ้ง 2569-09-03 ที่ /vendors/12 ช่อง "ประเภทบริการ") */}
-      <div className={cn("grid min-w-0 gap-1.5", className)}>
+          เองมี truncate อยู่แล้ว (ผู้ใช้แจ้ง 2569-09-03 ที่ /vendors/12 ช่อง "ประเภทบริการ")
+
+          content-start: กันช่องสองช่องที่อยู่แถวเดียวกันหลุดระดับกัน — Field เป็น grid item ที่ถูกยืด
+          (align-items ปริยาย = stretch) ให้สูงเท่าช่องที่สูงที่สุดในแถว พอตัวมันเองเป็น grid ที่ไม่ได้ตั้ง
+          align-content ค่าปริยาย normal จะเท่ากับ stretch → แถวข้างใน (ป้าย/control/hint) ถูกยืดตาม
+          ความสูงส่วนเกินไปด้วย ดัน control ให้ต่ำลงกว่าช่องข้าง ๆ ที่ไม่มี hint ราว 19px (วัดจริงแล้ว)
+          เห็นชัดสุดที่คู่ "วันที่รับคืนจริง | ผู้รับคืน" ในไดอะล็อกรับคืนจากซ่อม (ผู้ใช้แจ้ง 2569-09-18) */}
+      <div className={cn("grid min-w-0 content-start gap-1.5", className)}>
         {label != null &&
           (size === "lg" ? (
             <label htmlFor={id} className="block text-sm font-medium tracking-tight text-foreground">

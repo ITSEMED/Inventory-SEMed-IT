@@ -32,9 +32,9 @@ export function TonerRows({ value, onChange }: { value: TonerRow[]; onChange: (v
             </Button>
           </div>
           <div className="grid grid-cols-2 gap-2">
-            <div className="grid gap-1"><label className="text-2xs text-muted-foreground">รุ่นหมึก/ตลับ</label>
+            <div className="grid content-start gap-1"><label className="text-2xs text-muted-foreground">รุ่นหมึก/ตลับ</label>
               <Combobox value={r.cartridgeModel} onChange={(v) => set(i, "cartridgeModel", v)} options={cartridgeModels} placeholder="เลือก/พิมพ์รุ่นหมึก เช่น TK-1175" /></div>
-            <div className="grid gap-1"><label className="text-2xs text-muted-foreground">สี</label>
+            <div className="grid content-start gap-1"><label className="text-2xs text-muted-foreground">สี</label>
               <Select value={r.color} onChange={(e) => set(i, "color", e.target.value)}>
                 <option value="">-</option>
                 <option value="Black">Black</option>
@@ -42,11 +42,11 @@ export function TonerRows({ value, onChange }: { value: TonerRow[]; onChange: (v
                 <option value="Magenta">Magenta</option>
                 <option value="Yellow">Yellow</option>
               </Select></div>
-            <div className="grid gap-1"><label className="text-2xs text-muted-foreground">จำนวน (ตลับ)</label>
+            <div className="grid content-start gap-1"><label className="text-2xs text-muted-foreground">จำนวน (ตลับ)</label>
               <Input type="number" inputMode="numeric" value={r.quantity} onChange={(e) => set(i, "quantity", e.target.value)} /></div>
-            <div className="grid gap-1"><label className="text-2xs text-muted-foreground">ราคารวม</label>
+            <div className="grid content-start gap-1"><label className="text-2xs text-muted-foreground">ราคารวม</label>
               <Input type="number" inputMode="numeric" value={r.price} onChange={(e) => set(i, "price", e.target.value)} /></div>
-            <div className="col-span-2 grid gap-1"><label className="text-2xs text-muted-foreground">S/N ตลับ</label>
+            <div className="col-span-2 grid content-start gap-1"><label className="text-2xs text-muted-foreground">S/N ตลับ</label>
               <Input value={r.serialNo} onChange={(e) => set(i, "serialNo", e.target.value)} /></div>
           </div>
         </div>

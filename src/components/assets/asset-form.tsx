@@ -18,6 +18,30 @@ import { symmetrizeGrid } from "@/lib/symmetrize-grid";
 
 export { BLANK_ASSET_FORM, type AssetFormState };
 
+/**
+ * บล็อกฟิลด์เฉพาะหมวด (ซิม/เครือข่าย/สเปค ฯลฯ) — จำนวนช่องไม่คงที่ ผูกกับหมวด/โหมด/ธงหลายตัว
+ * symmetrizeGrid() คำนวณให้ว่าช่องไหนต้องกินเต็มแถว ไม่งั้นช่องสุดท้ายของ "จำนวนคี่" จะค้างครึ่งคอลัมน์
+ * เหลือช่องว่างข้าง ๆ (วัดจริงที่ฟอร์มหมวดมือถือ: "ลงทะเบียน MDM แล้ว" กับ "Hikconnect Password"
+ * ค้างข้างละ ~330px — ผู้ใช้แจ้ง 2569-09-18)
+ */
+type SectionItem = { key: string; node: React.ReactNode; full?: boolean };
+function SectionGrid({ title, items }: {
+  title: React.ReactNode;
+  items: (SectionItem | false | null | undefined)[];
+}) {
+  const visible = items.filter((i): i is SectionItem => !!i);
+  return (
+    <div className="mt-1 grid grid-cols-1 gap-3 sm:grid-cols-2 border-t border-border pt-3">
+      <p className="col-span-full text-xs font-semibold text-muted-foreground">{title}</p>
+      {symmetrizeGrid(visible).map((it) =>
+        it.full
+          ? <div key={it.key} className="sm:col-span-2">{it.node}</div>
+          : <React.Fragment key={it.key}>{it.node}</React.Fragment>
+      )}
+    </div>
+  );
+}
+
 export const DEVICE_TYPES = ["PC", "Notebook", "AIO", "Mini PC", "SERVER"];
 export const OS_LICENSE: { v: string; l: string }[] = [
   { v: "", l: "— ไม่ระบุ —" }, { v: "OEM", l: "OEM (ติดมากับเครื่อง)" }, { v: "FPP", l: "FPP (กล่อง)" },
@@ -219,21 +243,21 @@ export function AssetForm({
         className="sm:col-span-2"
       >
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-          <div className="grid gap-1">
+          <div className="grid content-start gap-1">
             <Label className="text-2xs font-normal text-muted-foreground">อาคาร</Label>
             <Select aria-label="อาคาร" value={buildingSiteId} onChange={(e) => { setBuildingSiteId(e.target.value); setFloorId(""); set("floorRoomId", ""); }}>
               <option value="">— เลือกอาคาร —</option>
               {buildingTree.map((b) => <option key={b.siteId} value={b.siteId}>{b.name}</option>)}
             </Select>
           </div>
-          <div className="grid gap-1">
+          <div className="grid content-start gap-1">
             <Label className="text-2xs font-normal text-muted-foreground">ชั้น</Label>
             <Select aria-label="ชั้น" value={floorId} onChange={(e) => { setFloorId(e.target.value); set("floorRoomId", ""); }} disabled={!selectedBuilding}>
               <option value="">{selectedBuilding ? "— เลือกชั้น —" : "เลือกอาคารก่อน"}</option>
               {selectedBuilding?.floors.map((f) => <option key={f.id} value={f.id}>ชั้น {f.floorNo} · {f.name}</option>)}
             </Select>
           </div>
-          <div className="grid gap-1">
+          <div className="grid content-start gap-1">
             <Label className="text-2xs font-normal text-muted-foreground">ห้อง</Label>
             {/* ห้ามมี <option value=""> ซ้ำสองอัน — Select (Radix) map ค่าว่างเข้า sentinel เดียวกันเสมอ
                 (ดู EMPTY ใน components/ui/select.tsx) สอง Item ค่าเดียวกันทำให้ Radix พังตอนเลือก (บั๊กจริง
@@ -353,136 +377,140 @@ export function AssetForm({
 
       {isComputer && (
         <>
-          <div className="mt-1 grid grid-cols-1 gap-3 sm:grid-cols-2 border-t border-border pt-3">
-            <p className="col-span-full text-xs font-semibold text-muted-foreground">สเปคเครื่อง</p>
-            <Field label="ชนิด (PC/Notebook/...)">
-              <Select value={value.deviceType ?? ""} onChange={(e) => set("deviceType", e.target.value)}>
-                <option value="">— เลือกชนิด —</option>
-                {DEVICE_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
-                {/* เผื่อค่าที่มีอยู่ไม่ตรงลิสต์ */}
-                {value.deviceType && !DEVICE_TYPES.includes(value.deviceType) && <option value={value.deviceType}>{value.deviceType}</option>}
-              </Select>
-            </Field>
-            {specField("CPU", "cpu")}
-            {specField("RAM", "ram")}
-            {specField("VGA", "vga")}
-            {specField("Storage/SSD", "storage")}
-            {specField("เมนบอร์ด", "motherboard")}
-            {specField("Power Supply", "psu")}
-            {specField("เคส", "caseChassis")}
-            {specField("ชุดระบายความร้อน", "cooler")}
-            {specField("ชิ้นส่วนอื่น", "otherSpec")}
-            {field("จอ / ข้อความ", "monitorInfo")}
-            {field("ผลตรวจสอบปีงบ 2567", "inspection2567")}
-            {field("ผลตรวจสอบปีงบ 2568", "inspection2568")}
-            {field("หมายเหตุอื่น ๆ", "etcNote")}
-            <Field label="OS License">
-              <Select value={value.osLicenseType ?? ""} onChange={(e) => set("osLicenseType", e.target.value)}>
-                {OS_LICENSE.map((o) => <option key={o.v} value={o.v}>{o.l}</option>)}
-                {value.osLicenseType && !OS_LICENSE.some((o) => o.v === value.osLicenseType) && <option value={value.osLicenseType}>{value.osLicenseType}</option>}
-              </Select>
-            </Field>
-            <div className="col-span-full flex items-center gap-2">
-              <input id="edr" type="checkbox" checked={!!value.edrInstalled} onChange={(e) => set("edrInstalled", e.target.checked)} />
-              <Label htmlFor="edr">ติดตั้ง EDR แล้ว</Label>
-            </div>
-          </div>
+          <SectionGrid title="สเปคเครื่อง" items={[
+            { key: "deviceType", node: (
+              <Field label="ชนิด (PC/Notebook/...)">
+                <Select value={value.deviceType ?? ""} onChange={(e) => set("deviceType", e.target.value)}>
+                  <option value="">— เลือกชนิด —</option>
+                  {DEVICE_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
+                  {/* เผื่อค่าที่มีอยู่ไม่ตรงลิสต์ */}
+                  {value.deviceType && !DEVICE_TYPES.includes(value.deviceType) && <option value={value.deviceType}>{value.deviceType}</option>}
+                </Select>
+              </Field>
+            ) },
+            { key: "cpu", node: specField("CPU", "cpu") },
+            { key: "ram", node: specField("RAM", "ram") },
+            { key: "vga", node: specField("VGA", "vga") },
+            { key: "storage", node: specField("Storage/SSD", "storage") },
+            { key: "motherboard", node: specField("เมนบอร์ด", "motherboard") },
+            { key: "psu", node: specField("Power Supply", "psu") },
+            { key: "caseChassis", node: specField("เคส", "caseChassis") },
+            { key: "cooler", node: specField("ชุดระบายความร้อน", "cooler") },
+            { key: "otherSpec", node: specField("ชิ้นส่วนอื่น", "otherSpec") },
+            { key: "monitorInfo", node: field("จอ / ข้อความ", "monitorInfo") },
+            { key: "inspection2567", node: field("ผลตรวจสอบปีงบ 2567", "inspection2567") },
+            { key: "inspection2568", node: field("ผลตรวจสอบปีงบ 2568", "inspection2568") },
+            { key: "etcNote", node: field("หมายเหตุอื่น ๆ", "etcNote") },
+            { key: "osLicenseType", node: (
+              <Field label="OS License">
+                <Select value={value.osLicenseType ?? ""} onChange={(e) => set("osLicenseType", e.target.value)}>
+                  {OS_LICENSE.map((o) => <option key={o.v} value={o.v}>{o.l}</option>)}
+                  {value.osLicenseType && !OS_LICENSE.some((o) => o.v === value.osLicenseType) && <option value={value.osLicenseType}>{value.osLicenseType}</option>}
+                </Select>
+              </Field>
+            ) },
+            { key: "edrInstalled", full: true, node: (
+              <div className="flex items-center gap-2">
+                <input id="edr" type="checkbox" checked={!!value.edrInstalled} onChange={(e) => set("edrInstalled", e.target.checked)} />
+                <Label htmlFor="edr">ติดตั้ง EDR แล้ว</Label>
+              </div>
+            ) },
+          ]} />
 
-          <div className="mt-1 grid grid-cols-1 gap-3 sm:grid-cols-2 border-t border-border pt-3">
-            <p className="col-span-full text-xs font-semibold text-muted-foreground">
-              ลิขสิทธิ์ / รหัสเข้าถึง <span className="font-normal text-muted-foreground">(เข้ารหัสในฐานข้อมูล)</span>
-            </p>
-            {secretField("Windows Product Key", "osProductKey", secretFlags?.hasOsProductKey)}
-            {secretField("MS Product Key", "msProductKey", secretFlags?.hasMsProductKey)}
-            {field("AnyDesk ID", "anyDeskId")}
-            {secretField("AnyDesk Password", "anyDeskPass", secretFlags?.hasAnyDeskPass)}
-            {field("Ubuntu ID", "ubuntuId")}
-            {secretField("Ubuntu Password", "ubuntuPass", secretFlags?.hasUbuntuPass)}
-            {secretField("OM ID", "omId", secretFlags?.hasOmId)}
-            {secretField("OM Password", "omPass", secretFlags?.hasOmPass)}
-          </div>
+          <SectionGrid
+            title={<>ลิขสิทธิ์ / รหัสเข้าถึง <span className="font-normal text-muted-foreground">(เข้ารหัสในฐานข้อมูล)</span></>}
+            items={[
+              { key: "osProductKey", node: secretField("Windows Product Key", "osProductKey", secretFlags?.hasOsProductKey) },
+              { key: "msProductKey", node: secretField("MS Product Key", "msProductKey", secretFlags?.hasMsProductKey) },
+              { key: "anyDeskId", node: field("AnyDesk ID", "anyDeskId") },
+              { key: "anyDeskPass", node: secretField("AnyDesk Password", "anyDeskPass", secretFlags?.hasAnyDeskPass) },
+              { key: "ubuntuId", node: field("Ubuntu ID", "ubuntuId") },
+              { key: "ubuntuPass", node: secretField("Ubuntu Password", "ubuntuPass", secretFlags?.hasUbuntuPass) },
+              { key: "omId", node: secretField("OM ID", "omId", secretFlags?.hasOmId) },
+              { key: "omPass", node: secretField("OM Password", "omPass", secretFlags?.hasOmPass) },
+            ]}
+          />
         </>
       )}
 
       {isMobile && (
-        <div className="mt-1 grid grid-cols-1 gap-3 sm:grid-cols-2 border-t border-border pt-3">
-          <p className="col-span-full text-xs font-semibold text-muted-foreground">ซิม / เบอร์</p>
-          {field("หมายเลข (NO)", "numberLabel")}
-          {field("เบอร์โทรศัพท์", "phoneNumber")}
-          {field("IMEI", "imei")}
-          {field("แพ็คเกจซิม", "simPackage")}
-          {field("ราคาแพ็คเกจ", "simPackagePrice", "number")}
-          <Field label="รอบบิล">
-            <Select value={value.simBillingCycle ?? ""} onChange={(e) => set("simBillingCycle", e.target.value)}>
-              <option value="">-</option>
-              <option value="monthly">รายเดือน</option>
-              <option value="yearly">รายปี</option>
-            </Select>
-          </Field>
-          {field("หน่วยงานที่จดทะเบียนซิม", "registerOrg")}
-          {field("เวอร์ชันซอฟต์แวร์/OS", "softwareVersion")}
-          <div className="flex items-center gap-2">
-            <input id="mdm" type="checkbox" checked={!!value.mdmEnrolled} onChange={(e) => set("mdmEnrolled", e.target.checked)} />
-            <Label htmlFor="mdm">ลงทะเบียน MDM แล้ว</Label>
-          </div>
-        </div>
+        <SectionGrid title="ซิม / เบอร์" items={[
+          { key: "numberLabel", node: field("หมายเลข (NO)", "numberLabel") },
+          { key: "phoneNumber", node: field("เบอร์โทรศัพท์", "phoneNumber") },
+          { key: "imei", node: field("IMEI", "imei") },
+          { key: "simPackage", node: field("แพ็คเกจซิม", "simPackage") },
+          { key: "simPackagePrice", node: field("ราคาแพ็คเกจ", "simPackagePrice", "number") },
+          { key: "simBillingCycle", node: (
+            <Field label="รอบบิล">
+              <Select value={value.simBillingCycle ?? ""} onChange={(e) => set("simBillingCycle", e.target.value)}>
+                <option value="">-</option>
+                <option value="monthly">รายเดือน</option>
+                <option value="yearly">รายปี</option>
+              </Select>
+            </Field>
+          ) },
+          { key: "registerOrg", node: field("หน่วยงานที่จดทะเบียนซิม", "registerOrg") },
+          { key: "softwareVersion", node: field("เวอร์ชันซอฟต์แวร์/OS", "softwareVersion") },
+          { key: "mdmEnrolled", node: (
+            <div className="flex items-center gap-2">
+              <input id="mdm" type="checkbox" checked={!!value.mdmEnrolled} onChange={(e) => set("mdmEnrolled", e.target.checked)} />
+              <Label htmlFor="mdm">ลงทะเบียน MDM แล้ว</Label>
+            </div>
+          ) },
+        ]} />
       )}
 
       {hasNetSection && (
-        <div className="mt-1 grid grid-cols-1 gap-3 sm:grid-cols-2 border-t border-border pt-3">
-          <p className="col-span-full text-xs font-semibold text-muted-foreground">เครือข่าย</p>
-          {categoryCode === "10" && field("Label (เช่น ประตูที่ติดตั้ง)", "label")}
-          {showIp && field("IP Address", "ipAddress")}
-          {showIp && field("MAC Address", "macAddress")}
-          {isRouter && field("Firmware", "firmwareVersion")}
-          {isRouter && field("Port", "port", "number")}
-          {isRouter && field("Device No.", "deviceNumber", "number")}
-          {field("เบอร์ซิม", "simNumber")}
-          {field("วันต่ออายุซิม", "simRenewalDate", "date")}
-          {showLogin && field("Username", "loginUser")}
-          {showLogin && (
+        <SectionGrid title="เครือข่าย" items={[
+          categoryCode === "10" && { key: "label", node: field("Label (เช่น ประตูที่ติดตั้ง)", "label") },
+          showIp && { key: "ipAddress", node: field("IP Address", "ipAddress") },
+          showIp && { key: "macAddress", node: field("MAC Address", "macAddress") },
+          isRouter && { key: "firmwareVersion", node: field("Firmware", "firmwareVersion") },
+          isRouter && { key: "port", node: field("Port", "port", "number") },
+          isRouter && { key: "deviceNumber", node: field("Device No.", "deviceNumber", "number") },
+          { key: "simNumber", node: field("เบอร์ซิม", "simNumber") },
+          { key: "simRenewalDate", node: field("วันต่ออายุซิม", "simRenewalDate", "date") },
+          showLogin && { key: "loginUser", node: field("Username", "loginUser") },
+          showLogin && { key: "loginPass", node: (
             <Field label="Password" hint={mode === "edit" && secretFlags?.hasLoginPass ? "เว้นว่าง = ไม่เปลี่ยน" : undefined}>
               <Input type="text" value={value.loginPass} placeholder={mode === "edit" && secretFlags?.hasLoginPass ? "●●●●●● (มีรหัสอยู่แล้ว)" : "กรอกรหัส"} onChange={(e) => set("loginPass", e.target.value)} />
             </Field>
-          )}
-          {showHik && (
+          ) },
+          showHik && { key: "hikconnectPass", node: (
             <Field label="Hikconnect Password" hint={mode === "edit" && secretFlags?.hasHikconnectPass ? "เว้นว่าง = ไม่เปลี่ยน" : undefined}>
               <Input type="text" value={value.hikconnectPass} placeholder={mode === "edit" && secretFlags?.hasHikconnectPass ? "●●●●●● (มีรหัสอยู่แล้ว)" : "กรอกรหัส"} onChange={(e) => set("hikconnectPass", e.target.value)} />
             </Field>
-          )}
-        </div>
+          ) },
+        ]} />
       )}
 
       {isRouter && (
-        <div className="mt-1 grid grid-cols-1 gap-3 sm:grid-cols-2 border-t border-border pt-3">
-          <p className="col-span-full text-xs font-semibold text-muted-foreground">อินเทอร์เน็ต / ISP (สำหรับ Router)</p>
-          {field("Public IP", "publicIp")}
-          {field("DHCP Range", "dhcpRange")}
-          {combo("ผู้ให้บริการ (ค่าย)", "ispProvider", opts.ispProviders)}
-          {field("แพ็คเกจ", "ispPackage")}
-          {field("ราคา/เดือน (บาท)", "ispMonthlyPrice", "number")}
-          {field("ระยะสัญญา (เดือน)", "ispContractMonths", "number")}
-          {field("วันหมดสัญญา", "ispContractEnd", "date")}
-          {field("ความเร็ว Download", "ispSpeedDown")}
-          {field("ความเร็ว Upload", "ispSpeedUp")}
-        </div>
+        <SectionGrid title="อินเทอร์เน็ต / ISP (สำหรับ Router)" items={[
+          { key: "publicIp", node: field("Public IP", "publicIp") },
+          { key: "dhcpRange", node: field("DHCP Range", "dhcpRange") },
+          { key: "ispProvider", node: combo("ผู้ให้บริการ (ค่าย)", "ispProvider", opts.ispProviders) },
+          { key: "ispPackage", node: field("แพ็คเกจ", "ispPackage") },
+          { key: "ispMonthlyPrice", node: field("ราคา/เดือน (บาท)", "ispMonthlyPrice", "number") },
+          { key: "ispContractMonths", node: field("ระยะสัญญา (เดือน)", "ispContractMonths", "number") },
+          { key: "ispContractEnd", node: field("วันหมดสัญญา", "ispContractEnd", "date") },
+          { key: "ispSpeedDown", node: field("ความเร็ว Download", "ispSpeedDown") },
+          { key: "ispSpeedUp", node: field("ความเร็ว Upload", "ispSpeedUp") },
+        ]} />
       )}
 
       {categoryCode === "14" && (
-        <div className="mt-1 grid grid-cols-1 gap-3 sm:grid-cols-2 border-t border-border pt-3">
-          <p className="col-span-full text-xs font-semibold text-muted-foreground">เครื่องพิมพ์</p>
-          {field("ชนิด/รุ่นเครื่องพิมพ์", "printerType")}
-          {field("รุ่นตลับหมึกที่ใช้อยู่", "tonerCartridges")}
-        </div>
+        <SectionGrid title="เครื่องพิมพ์" items={[
+          { key: "printerType", node: field("ชนิด/รุ่นเครื่องพิมพ์", "printerType") },
+          { key: "tonerCartridges", node: field("รุ่นตลับหมึกที่ใช้อยู่", "tonerCartridges") },
+        ]} />
       )}
 
       {categoryCode === "08" && (
-        <div className="mt-1 grid grid-cols-1 gap-3 sm:grid-cols-2 border-t border-border pt-3">
-          <p className="col-span-full text-xs font-semibold text-muted-foreground">ทีวี</p>
-          {/* คนละช่องจาก "สถานที่" ด้านบน — ทีวีตามหาตัวได้จากช่องนี้เท่านั้น (AssetTvDetail.locationDesc)
-              ดู business rule ใน CLAUDE.md + src/lib/untraceable-asset.ts */}
-          {field("สถานที่ติดตั้ง (ใช้ตามหาทีวีเครื่องนี้)", "locationDesc")}
-        </div>
+        // คนละช่องจาก "สถานที่" ด้านบน — ทีวีตามหาตัวได้จากช่องนี้เท่านั้น (AssetTvDetail.locationDesc)
+        // ดู business rule ใน CLAUDE.md + src/lib/untraceable-asset.ts
+        <SectionGrid title="ทีวี" items={[
+          { key: "locationDesc", node: field("สถานที่ติดตั้ง (ใช้ตามหาทีวีเครื่องนี้)", "locationDesc") },
+        ]} />
       )}
 
       <Field label="หมายเหตุ">
@@ -490,13 +518,14 @@ export function AssetForm({
       </Field>
 
       {customFields && customFields.length > 0 && (
-        <div className="mt-1 grid grid-cols-1 gap-3 sm:grid-cols-2 border-t border-border pt-3">
-          <p className="col-span-full text-xs font-semibold text-muted-foreground">ข้อมูลเพิ่มเติม</p>
-          {customFields.map((cf) => {
-            const v = value.customData?.[cf.key] ?? "";
-            const setV = (nv: string) => set("customData", { ...value.customData, [cf.key]: nv });
-            return (
-              <Field key={cf.key} label={cf.label} required={cf.required}>
+        // จำนวนช่องมาจากที่แอดมินตั้งเอง (คี่/คู่ไม่แน่นอน) — ต้องผ่าน SectionGrid เหมือนบล็อกอื่น
+        <SectionGrid title="ข้อมูลเพิ่มเติม" items={customFields.map((cf) => {
+          const v = value.customData?.[cf.key] ?? "";
+          const setV = (nv: string) => set("customData", { ...value.customData, [cf.key]: nv });
+          return {
+            key: cf.key,
+            node: (
+              <Field label={cf.label} required={cf.required}>
                 {cf.type === "select" ? (
                   <Select value={v} onChange={(e) => setV(e.target.value)}>
                     <option value="">-</option>
@@ -506,9 +535,9 @@ export function AssetForm({
                   <Input type={cf.type === "number" ? "number" : cf.type === "date" ? "date" : "text"} value={v} onChange={(e) => setV(e.target.value)} />
                 )}
               </Field>
-            );
-          })}
-        </div>
+            ),
+          };
+        })} />
       )}
     </>
   );

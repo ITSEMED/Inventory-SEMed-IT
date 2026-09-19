@@ -39,12 +39,12 @@ export function ChangePasswordCard() {
         </div>
       </div>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <div className="grid gap-1.5">
+        <div className="grid content-start gap-1.5">
           <Label htmlFor="new-password">รหัสผ่านใหม่</Label>
           <Input id="new-password" type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} placeholder="อย่างน้อย 8 ตัว" />
           {tooShort && <p className="text-xs text-destructive">รหัสสั้นเกินไป</p>}
         </div>
-        <div className="grid gap-1.5">
+        <div className="grid content-start gap-1.5">
           <Label htmlFor="confirm-password">ยืนยันรหัสผ่าน</Label>
           <Input id="confirm-password" type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
           {mismatch && <p className="text-xs text-destructive">รหัสผ่านไม่ตรงกัน</p>}

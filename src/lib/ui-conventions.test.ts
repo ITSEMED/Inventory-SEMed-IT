@@ -700,6 +700,18 @@ test("ห้ามประกาศคอมโพเนนต์ชื่อ F
   assert.deepEqual(bad, [], `ไฟล์เหล่านี้ประกาศ Field/FieldWrap เอง — ให้ import { Field } from "@/components/ui/field" แทน (ถ้าเป็นคู่ "ป้าย: ค่า" แบบอ่านอย่างเดียว ให้ตั้งชื่ออื่น เช่น Fact)`);
 });
 
+test("Field ต้องมี content-start ทั้งสองสาขา — กันช่องในแถวเดียวกันหลุดระดับกัน (DESIGN.md §7)", () => {
+  // Field เป็น grid item ที่ถูกยืด (align-items ปริยาย = stretch) ให้สูงเท่าช่องที่สูงที่สุดในแถว
+  // ถ้าตัวมันเองไม่ตั้ง align-content ค่าปริยาย normal = stretch จะยืดแถวข้างใน (ป้าย/control/hint)
+  // ตามความสูงส่วนเกิน → control ต่ำกว่าช่องข้าง ๆ ที่ไม่มี hint/error ราว 16-19px (วัดจริงที่
+  // /access-request และไดอะล็อก "รับคืนจากซ่อม" — ผู้ใช้แจ้ง 2569-09-18)
+  const src = code("src/components/ui/field.tsx");
+  const roots = src.match(/"grid min-w-0[^"]*"/g) ?? [];
+  assert.ok(roots.length >= 2, "คาดว่าเจอ root ของ Field ทั้งสาขา group (fieldset) และสาขาปกติ (div)");
+  const missing = roots.filter((cls) => !cls.includes("content-start"));
+  assert.deepEqual(missing, [], "root ของ Field ต้องมีคลาส content-start เสมอ ไม่งั้นช่องที่อยู่แถวเดียวกันจะไม่อยู่ระดับเดียวกัน");
+});
+
 test("ห้ามเขียนโค้ดเลื่อนจอไปหา error เอง — ต้องใช้ focusFirstError() (DESIGN.md §7)", () => {
   // เดิมก๊อปกันไว้ 6 ที่แล้วหลุดจากกัน: 3 ใน 6 มีแต่ scrollIntoView ไม่มี focus() ผู้ใช้มือถือ/
   // screen reader จึงไม่รู้ว่าช่องไหนผิด (กติกา MUST "on submit, focus first error")
