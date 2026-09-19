@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ChevronRight, ChevronDown, GanttChartSquare, ListChecks, TrendingUp, AlertTriangle, Maximize2, Minimize2 } from "lucide-react";
+import { ChevronRight, ChevronDown, GanttChartSquare, ListChecks, TrendingUp, AlertTriangle, Maximize2, Minimize2, Flag } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { StatTile, STAT_TILE_ACCENTS } from "@/components/ui/stat-tile";
@@ -19,7 +19,7 @@ import type { BudgetDocStatus, BudgetProjectStatus } from "@prisma/client";
  * ว่าทั้งปีมีอะไรทับซ้อนกันบ้าง ใครช้า ไม่ใช่ที่สำหรับกรอกผลงาน (กรอกที่หน้าโครงการ)
  */
 
-type GanttActivity = { id: number; name: string; startDate: string; targetDate: string; actualSlots: number[] };
+type GanttActivity = { id: number; name: string; startDate: string; targetDate: string; actualSlots: number[]; isMilestone: boolean };
 type GanttProject = {
   id: number; name: string; team: string | null; picEmail: string | null;
   status: BudgetProjectStatus; docStatus: BudgetDocStatus;
@@ -227,7 +227,7 @@ export function ProjectsGanttClient({ projects, yearCe, nowMs }: { projects: Gan
             </span>
           )}
           ทั้งหมด {projects.length} โครงการ · {activityCount} กิจกรรม · แท่งบน = แผน · แท่งล่าง = ผลจริง ·
-          เส้นแดง = วันนี้ · % = สัปดาห์ที่ทำจริง ÷ สัปดาห์ตามแผน
+          เส้นแดง = วันนี้ · 🚩 = Milestone · % = สัปดาห์ที่ทำจริง ÷ สัปดาห์ตามแผน
         </p>
       </Card>
       </FullscreenPortal>
@@ -244,6 +244,17 @@ function GanttRows({ project: p, progress, expanded, nowSlot, yearCe, onToggle }
     () => projectTimelineRuns({ startDate: p.startDate, endDate: p.endDate, progress, yearCe }),
     [p.startDate, p.endDate, progress, yearCe],
   );
+  // ช่องสัปดาห์สุดท้ายของแผนกิจกรรมที่ติ๊ก "เป็น Milestone" ไว้ (มีได้หลายจุดต่อโครงการ) — ตำแหน่งเดียวกับ
+  // ที่ /budget/projects/[id] ใช้ปักธง (Math.max ของ planSlots) เพื่อให้ Gantt รวมตรงกับหน้ารายละเอียด
+  // โครงการเป๊ะ ไม่คำนวณตำแหน่งเอง (wayfinder #8 "Not yet specified" — Milestone ยังไม่โผล่บน Gantt รวม)
+  const milestoneSlots = useMemo(
+    () => p.activities
+      .filter((a) => a.isMilestone)
+      .map((a) => progress.activities.find((x) => x.id === a.id)?.planSlots ?? [])
+      .filter((slots) => slots.length > 0)
+      .map((slots) => Math.max(...slots)),
+    [p.activities, progress.activities],
+  );
   return (
     <>
       <tr className="bg-foreground/[0.02]">
@@ -259,7 +270,7 @@ function GanttRows({ project: p, progress, expanded, nowSlot, yearCe, onToggle }
                 {p.name}
               </Link>
               <p className="truncate text-2xs text-muted-foreground">
-                {[p.team || p.picEmail, `${p.activities.length} กิจกรรม`, p.issueCount > 0 ? `⚠ ${p.issueCount} ปัญหา` : null]
+                {[p.team || p.picEmail, `${p.activities.length} กิจกรรม`, p.issueCount > 0 ? `⚠ ${p.issueCount} ปัญหา` : null, milestoneSlots.length > 0 ? `🚩 ${milestoneSlots.length} milestone` : null]
                   .filter(Boolean).join(" · ")}
               </p>
             </div>
@@ -276,22 +287,26 @@ function GanttRows({ project: p, progress, expanded, nowSlot, yearCe, onToggle }
             planRuns={timeline.planRuns}
             actualRuns={timeline.actualRuns}
             nowSlot={nowSlot} strong muted={progress.usesManual}
+            milestoneSlots={milestoneSlots}
           />
         </td>
       </tr>
       {expanded && p.activities.map((a) => {
         const ap = progress.activities.find((x) => x.id === a.id);
+        const planSlots = ap?.planSlots ?? [];
+        const activityMilestoneSlots = a.isMilestone && planSlots.length > 0 ? [Math.max(...planSlots)] : [];
         return (
           <tr key={a.id}>
             <th scope="row" className="sticky left-0 z-10 border-r border-border bg-card py-1.5 pl-8 pr-2 text-left font-normal">
               <p className={cn("truncate text-2xs", ap?.needsReview ? "text-warm" : "text-muted-foreground")} title={ap?.reviewReason ?? undefined}>
                 {ap?.needsReview && <AlertTriangle className="mr-1 inline h-3 w-3" aria-hidden />}
+                {a.isMilestone && <Flag className="mr-1 inline h-3 w-3 text-violet" aria-hidden />}
                 {a.name}
               </p>
             </th>
             <td className="border-r border-border px-2 py-1.5 text-center align-top tabular-nums text-muted-foreground">{ap?.resultPct ?? 0}%</td>
             <td className="px-3 py-1.5 align-middle">
-              <TimelineTrack planRuns={groupRuns(ap?.planSlots ?? [])} actualRuns={groupRuns(ap?.actualSlots ?? [])} nowSlot={nowSlot} dense />
+              <TimelineTrack planRuns={groupRuns(planSlots)} actualRuns={groupRuns(ap?.actualSlots ?? [])} nowSlot={nowSlot} dense milestoneSlots={activityMilestoneSlots} />
             </td>
           </tr>
         );
@@ -305,12 +320,15 @@ function GanttRows({ project: p, progress, expanded, nowSlot, yearCe, onToggle }
  * แทนที่จะเป็นตารางที่กว้างคงที่ ทำให้ยืดตามพื้นที่ที่มีจริงและไม่ต้องเลื่อนแนวนอนอีกต่อไปในจอทั่วไป
  * (ต้นเหตุจริงของ "ตารางโชว์ได้ไม่สุด" คือความกว้างคงที่ 48×14px ของช่องเดิม ไม่ใช่บั๊กการคำนวณ)
  */
-function TimelineTrack({ planRuns, actualRuns, nowSlot, strong, muted, dense }: {
+function TimelineTrack({ planRuns, actualRuns, nowSlot, strong, muted, dense, milestoneSlots }: {
   planRuns: WeekRun[]; actualRuns: WeekRun[]; nowSlot: number | null; strong?: boolean;
   /** แถบจางสำหรับโครงการที่ยังไม่มีกิจกรรม — บอกช่วงเวลาได้ แต่ไม่ให้ดูเท่ากับแผนที่วางไว้จริง */
   muted?: boolean;
   /** แถวกิจกรรมย่อย — บางกว่าแถวโครงการหลัก */
   dense?: boolean;
+  /** ช่องสัปดาห์ที่มี Milestone ปักไว้ (ปลายแผนของกิจกรรมที่ติ๊ก "เป็น Milestone") — วางธงที่ขอบขวา
+   *  ของช่องนั้น ตำแหน่งเดียวกับที่ project-week-grid.tsx ใช้ในหน้ารายละเอียดโครงการ */
+  milestoneSlots?: number[];
 }) {
   const pctOf = (start: number, endExclusive: number) => ({
     left: `${(start / SLOTS_PER_YEAR) * 100}%`,
@@ -348,6 +366,16 @@ function TimelineTrack({ planRuns, actualRuns, nowSlot, strong, muted, dense }: 
           className={cn("absolute rounded-full", actualTop, barH, strong ? "bg-primary" : "bg-warm")}
           style={pctOf(r.start, r.end + 1)}
         />
+      ))}
+      {milestoneSlots?.map((s, i) => (
+        <span
+          key={`m${i}`}
+          title={`Milestone · ${slotLabel(s)}`}
+          className="pointer-events-none absolute top-1/2 -translate-x-1/2 -translate-y-1/2"
+          style={{ left: `${((s + 1) / SLOTS_PER_YEAR) * 100}%` }}
+        >
+          <Flag className="h-3 w-3 text-violet" aria-hidden />
+        </span>
       ))}
     </div>
   );

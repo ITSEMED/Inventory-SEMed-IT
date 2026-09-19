@@ -74,6 +74,7 @@ export default async function BudgetProjectsGanttPage({ searchParams }: { search
             startDate: a.startDate.toISOString(),
             targetDate: a.targetDate.toISOString(),
             actualSlots: a.weeks.map((w) => w.slot),
+            isMilestone: a.isMilestone,
           })),
         }))}
       />
