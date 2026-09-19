@@ -67,7 +67,7 @@ export async function GET(request: NextRequest) {
     if (!discordPayload && !telegramText) return NextResponse.json({ success: true, sent: false, reason: "no alerts", reaped });
     // ยิงทั้งสองช่องทางพร้อมกัน — ช่องไหนไม่ได้ตั้งค่าไว้จะคืน ok:false เงียบๆ (เห็นได้ในตารางประวัติการส่ง) ไม่ทำให้อีกช่องพลอยไม่ส่ง
     const [discordResult, telegramResult] = await Promise.all([
-      discordPayload ? postDiscord(discordPayload) : Promise.resolve(null),
+      discordPayload ? postDiscord(discordPayload, "digest") : Promise.resolve(null),
       telegramText ? postTelegram(telegramText) : Promise.resolve(null),
     ]);
     if (discordResult && !discordResult.ok && telegramResult && !telegramResult.ok) {

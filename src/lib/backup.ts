@@ -281,7 +281,7 @@ async function notifyBackupCopy(path: string, tableCounts: Record<string, number
     const mirrorNote = mirrored ? "✅ สำรองสำเนาที่ 2 (นอก Supabase) สำเร็จ" : "⚠️ ยังไม่ได้ตั้งค่าสำเนาที่ 2 นอก Supabase";
     const text = `🗄️ Backup รายวันสำเร็จ — ${path}\nรวม ${totalRows.toLocaleString("th-TH")} แถว\n${mirrorNote}${url ? `\n${url}` : ""}`;
     await Promise.allSettled([
-      postDiscord({ content: text }),
+      postDiscord({ content: text }, "backup"),
       postTelegram(text),
     ]);
   } catch (e) {
@@ -293,7 +293,7 @@ async function notifyBackupCopy(path: string, tableCounts: Record<string, number
 async function notifyBackupFailure(path: string, reason: string): Promise<void> {
   try {
     const text = `🔴 Backup ล้มเหลว — ${path}\nสาเหตุ: ${reason}\nระบบสำรองข้อมูลหยุดทำงาน กรุณาตรวจสอบด่วน`;
-    await Promise.allSettled([postDiscord({ content: text }), postTelegram(text)]);
+    await Promise.allSettled([postDiscord({ content: text }, "backup"), postTelegram(text)]);
   } catch (e) {
     console.error("notifyBackupFailure failed:", (e as Error).message);
   }

@@ -244,7 +244,7 @@ async function notifyIntegrityCheckResult(result: IntegrityCheckResult): Promise
     lines.push("หมายเหตุ: นี่คือการตรวจสอบไฟล์สำรองเท่านั้น ไม่ใช่การกู้คืนจริง");
 
     const text = lines.join("\n");
-    await Promise.allSettled([postDiscord({ content: text }), postTelegram(text)]);
+    await Promise.allSettled([postDiscord({ content: text }, "backup"), postTelegram(text)]);
   } catch (e) {
     console.error("notifyIntegrityCheckResult failed:", (e as Error).message);
   }

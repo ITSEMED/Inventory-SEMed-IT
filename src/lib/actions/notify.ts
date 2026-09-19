@@ -14,6 +14,10 @@ const FIXED_DISCORD_CATEGORIES = [
   { category: "procurement", label: "เบิกของ / จัดซื้อ" },
   { category: "loan", label: "ยืม-คืนอุปกรณ์" },
   { category: "idea", label: "ไอเดียปรับปรุงพัฒนาระบบ" },
+  // 2 หมวดนี้ไม่ได้มาจากฟอร์มสาธารณะ แต่มาจาก cron รายวัน — เดิมทั้งคู่ยิงเข้าช่องทางกลาง
+  // อย่างเดียว แยกห้องกันไม่ได้ และถ้าช่องทางกลางว่าง งานทั้งสองเงียบไปพร้อมกัน (เจอจริง 2569-09-19)
+  { category: "digest", label: "สรุปแจ้งเตือนรายวัน" },
+  { category: "backup", label: "ผลสำรองข้อมูลรายวัน" },
 ] as const;
 
 /** ทดสอบส่งสรุป alert เข้า Discord ทันที (admin เท่านั้น) */
@@ -29,7 +33,8 @@ export async function sendTestDigest(): Promise<{ ok: boolean; error?: string; s
           color: 0x22c55e,
         }],
       };
-    const r = await postDiscord(payload);
+    // หมวด "digest" — ต้องตรงกับ cron/notify เสมอ ไม่งั้นปุ่มทดสอบจะยิงคนละห้องกับของจริง
+    const r = await postDiscord(payload, "digest");
     return r.ok ? { ok: true, sent: true } : { ok: false, error: r.error };
   } catch (e) {
     return { ok: false, error: (e as Error).message };

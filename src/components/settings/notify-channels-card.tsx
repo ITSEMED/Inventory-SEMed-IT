@@ -122,7 +122,7 @@ export function NotifyChannelsCard({ status, log, discordChannels }: { status: S
         {discordChannels.length > 0 && (
           <div className="mt-4 border-t border-border pt-3">
             <p className="mb-2 text-2xs font-semibold uppercase tracking-wide text-muted-foreground">
-              แยกห้องตามทีม (ไม่บังคับ) — ไม่ตั้งค่าช่องไหน ช่องนั้นใช้ Webhook ด้านบนร่วมกันเหมือนเดิม
+              แยกห้องตามประเภทงาน (ไม่บังคับ) — ไม่ตั้งค่าช่องไหน ช่องนั้นใช้ Webhook ด้านบนร่วมกันเหมือนเดิม
             </p>
             <div className="space-y-2">
               {discordChannels.map((c) => (
