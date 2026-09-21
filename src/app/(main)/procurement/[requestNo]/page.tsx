@@ -6,7 +6,7 @@ import { PageShell } from "@/components/layout/page-shell";
 import { BackLink } from "@/components/ui/back-link";
 import { cn, formatDateTime } from "@/lib/utils";
 import { PROC_STATUS_TH } from "@/lib/procurement";
-import { toProcRow } from "@/lib/queries/procurement-request-row";
+import { toProcRow, type ProcIssueEvent } from "@/lib/queries/procurement-request-row";
 import { ProcurementTicketBody, RequestInfo } from "@/components/procurement/procurement-ticket-body";
 import { ProcurementTracker } from "@/components/procurement/procurement-tracker";
 import { Breadcrumb } from "@/components/layout/breadcrumb";
@@ -87,16 +87,44 @@ export default async function ProcurementDetailPage({ params }: { params: Promis
       ? prisma.asset.findMany({ where: { id: { in: assetIds } }, select: { id: true, assetId: true, deviceName: true } })
       : Promise.resolve([]),
     itemIds.length
-      ? prisma.stockTransaction.findMany({
-          where: { procurementRequestItemId: { in: itemIds }, issueType: "customer" },
-          select: { procurementRequestItemId: true, recipientOrg: true },
+      ? // ทุกครั้งที่จ่าย (ไม่ใช่เฉพาะโหมด customer เหมือนเดิม) — หน้านี้แสดงประวัติการจ่ายรายครั้ง
+        // ใต้การ์ดแต่ละรายการ ส่วนชื่อบริษัทยังกรองเอาเฉพาะแถว customer เหมือนเดิมจากชุดเดียวกันนี้
+        prisma.stockTransaction.findMany({
+          where: { procurementRequestItemId: { in: itemIds }, txnType: "issue" },
+          select: {
+            id: true, procurementRequestItemId: true, recipientOrg: true, issueType: true,
+            txnDate: true, quantity: true, unitPrice: true, performedByEmail: true, approverName: true,
+            employee: { select: { fullName: true } },
+            department: { select: { name: true } },
+            approver: { select: { fullName: true } },
+          },
+          orderBy: { txnDate: "asc" },
         })
       : Promise.resolve([]),
   ]);
   const assetById = new Map(assets.map((a) => [a.id, a]));
-  const companyByItemId = new Map(companyTxns.filter((t) => t.recipientOrg).map((t) => [t.procurementRequestItemId!, t.recipientOrg!]));
+  const companyByItemId = new Map(
+    companyTxns.filter((t) => t.issueType === "customer" && t.recipientOrg).map((t) => [t.procurementRequestItemId!, t.recipientOrg!])
+  );
+  const issuesByItemId = new Map<number, ProcIssueEvent[]>();
+  for (const t of companyTxns) {
+    const itemId = t.procurementRequestItemId!;
+    const list = issuesByItemId.get(itemId) ?? [];
+    list.push({
+      id: t.id,
+      txnDate: t.txnDate.toISOString(),
+      quantity: t.quantity,
+      unitPrice: t.unitPrice != null ? Number(t.unitPrice) : null,
+      actorName: t.employee?.fullName ?? null,
+      actorDepartment: t.department?.name ?? null,
+      approverName: t.approver?.fullName ?? t.approverName ?? null,
+      performedByEmail: t.performedByEmail,
+      issueType: t.issueType,
+    });
+    issuesByItemId.set(itemId, list);
+  }
 
-  const row = toProcRow(request, assetById, companyByItemId);
+  const row = toProcRow(request, assetById, companyByItemId, issuesByItemId);
   const oldAssets = request.items
     .map((i) => (i.oldAssetId != null ? assetById.get(i.oldAssetId) : null))
     .filter((a): a is NonNullable<typeof a> => a != null);

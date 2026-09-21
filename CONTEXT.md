@@ -142,6 +142,29 @@ form therefore does not repeat that number as a field inside its own detail tabl
 _Avoid_: `buildDocNo()` on any document that belongs to a record. It mints a date-time number and is
 reserved for reports that have no record of their own (a spend summary for a chosen period, say).
 
+**Issue event (การจ่ายหนึ่งครั้ง)**: one act of handing stock out against a requested line. A line
+asking for three can be settled by several of these on different days, by different people, as stock
+trickles in — so "who issued this line" has no single answer and the line's history is a list, not a
+field. The line's own status only says whether anything is still outstanding.
+_Avoid_: reading the most recent issue event as "the" issue — it silently erases whoever handled the
+earlier ones.
+
+**Issue actor**: the person an issue event is recorded against — and whose *role reverses with the
+issue mode*. Issuing for internal use records the person **receiving** the goods; issuing to an
+outside organisation records the person on our side **delivering** them. Opposite ends of the
+transaction, one field. Any label put on that name must therefore be chosen per issue mode, never
+fixed in a template.
+_Avoid_: a generic word like "ผู้เกี่ยวข้อง" to dodge the problem — it makes every screen ambiguous
+instead of one screen wrong.
+
+**Price at issue** vs **current stock price**: what a unit cost at the moment it left the stock room,
+versus what the same product costs in the stock room today. They drift apart because price is a
+property of a purchase lot, not of a product. A line total on a closed request must be built from
+price at issue; built from the current price it will quietly restate itself months later, after the
+paperwork it was quoted on has already gone out.
+_Avoid_: backfilling a missing price-at-issue with today's price — it does not recover the lost fact,
+it just makes a guess indistinguishable from a record.
+
 **อะไหล่ซื้อเฉพาะงาน (Job-specific part)**:
 A part ordered for one repair rather than stocked (a power supply bought online the day it failed).
 It still passes through Stock — received in, then issued to the ticket — because that is where a

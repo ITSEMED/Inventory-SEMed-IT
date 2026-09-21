@@ -17,6 +17,29 @@ export type ProcItemRow = {
   /** ชื่อบริษัท/ลูกค้าที่เบิกให้ — มีเฉพาะรายการที่จ่ายด้วยโหมด "customer" (เบิกให้บริษัท ไม่ใช่ใช้ในองค์กร)
    *  ดึงจาก StockTransaction.recipientOrg ผ่านลิงก์ procurementRequestItemId (เชื่อมได้เฉพาะรายการที่จ่ายหลังมีคอลัมน์นี้) */
   companyName: string | null;
+  /** ประวัติการจ่ายของรายการนี้ — **หลายครั้งได้** (ขอ 3 จ่าย 1 วันนี้ อีก 2 อาทิตย์หน้า คนละคนคนละวัน)
+   *  ว่าง = ยังไม่เคยจ่าย หรือหน้าที่เรียกไม่ได้ขอข้อมูลส่วนนี้มา (หน้ารายการไม่ขอ — ใช้แค่ companyName) */
+  issues: ProcIssueEvent[];
+};
+
+/** การจ่ายของหนึ่งครั้ง (ดู "Issue event" ใน CONTEXT.md) — ประกอบจาก StockTransaction แถวเดียว */
+export type ProcIssueEvent = {
+  id: number;
+  /** ISO — หน้าที่แสดงผลเป็น client component แปลงเป็น Date เองไม่ได้ถ้าส่ง Date ดิบข้าม boundary */
+  txnDate: string;
+  quantity: number;
+  /** ราคา/หน่วย ณ ครั้งที่จ่าย — null สำหรับรายการที่จ่ายก่อน 2569-09-21 (ตอนนั้นยังไม่ได้บันทึกไว้)
+   *  ฝั่งแสดงผลตกไปใช้ราคาปัจจุบันของคลังแทน **ห้าม backfill ค่านี้ด้วยราคาวันนี้** (ดู CONTEXT.md
+   *  "Price at issue vs current stock price") */
+  unitPrice: number | null;
+  /** ⚠️ บทบาทของคนนี้กลับด้านตาม issueType — customer = คนของเราที่เอาของไปส่ง · internal = คนที่
+   *  รับของไปใช้ (ดู "Issue actor" ใน CONTEXT.md) ฝั่ง UI ต้องเลือกป้ายตาม issueType เสมอ */
+  actorName: string | null;
+  actorDepartment: string | null;
+  approverName: string | null;
+  /** บัญชีที่กดจ่ายในระบบ — คนละคนกับ actor/approver ได้ (เช่น IT คีย์แทนหน้างาน) */
+  performedByEmail: string | null;
+  issueType: string | null;
 };
 
 export type ProcRow = {
@@ -65,7 +88,12 @@ type ProcurementRequestForRow = {
 
 /** แปลง Prisma row → ProcRow — ใช้ร่วมกันทั้งหน้ารายการ (/procurement) และหน้าใบเต็ม (/procurement/[requestNo])
  *  companyByItemId: ชื่อบริษัทที่เบิกให้ ต่อ ProcurementRequestItem.id (batch-fetch จาก StockTransaction ก่อนเรียกฟังก์ชันนี้ — ดูคอมเมนต์ที่ ProcItemRow.companyName) */
-export function toProcRow(r: ProcurementRequestForRow, assetById: Map<number, { assetId: string }>, companyByItemId?: Map<number, string>): ProcRow {
+export function toProcRow(
+  r: ProcurementRequestForRow,
+  assetById: Map<number, { assetId: string }>,
+  companyByItemId?: Map<number, string>,
+  issuesByItemId?: Map<number, ProcIssueEvent[]>
+): ProcRow {
   return {
     id: r.id, requestNo: r.requestNo, trackToken: r.trackToken, source: r.source,
     reporterName: r.reporterName, reporterPhone: r.reporterPhone, requesterEmployeeId: r.requesterEmployeeId,
@@ -91,6 +119,7 @@ export function toProcRow(r: ProcurementRequestForRow, assetById: Map<number, { 
       stockItemUnitPrice: i.stockItem?.unitPrice != null ? Number(i.stockItem.unitPrice) : null,
       stockItemUnit: i.stockItem?.unit ?? null,
       companyName: companyByItemId?.get(i.id) ?? null,
+      issues: issuesByItemId?.get(i.id) ?? [],
     })),
   };
 }

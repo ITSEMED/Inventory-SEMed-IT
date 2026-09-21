@@ -474,6 +474,9 @@ export async function issueStockToCustomer(input: {
           note: input.note ?? null,
           departmentId: input.departmentId ?? null,
           issueType: "customer",
+          // ราคา ณ วันที่ส่งมอบ — ดูเหตุผลที่ issueStockToInternal ด้านล่าง (ต้องเขียนทั้งสองทาง
+          // ไม่งั้นยอดรวมในใบคำขอเบิกจะคิดจากราคาคลังวันนี้แล้วเปลี่ยนค่าเองย้อนหลัง)
+          unitPrice: item.unitPrice,
           recipientOrg: input.recipientOrg.trim(),
           dataCategory: input.dataCategory || null,
           approvedBy: input.approvedById ?? null,
@@ -631,6 +634,10 @@ export async function issueStockToInternal(input: {
           txnDate: when,
           note: input.note ?? null,
           issueType: "internal",
+          // ราคา ณ วินาทีที่ของออกจากคลัง — ติดไปกับรายการนี้ตลอดไป ไม่ใช่อ่านราคาปัจจุบันตอนแสดงผล
+          // (แบบแผนเดียวกับ moveStock ที่ทำไว้แล้วตั้งแต่ 2569-08-29 ด้วยเหตุผลเดียวกัน: ราคาเป็น
+          // สมบัติของล็อตที่ซื้อ ไม่ใช่ของตัวสินค้า ใบที่ปิดไปแล้วต้องไม่เปลี่ยนยอดเองเมื่อราคาคลังขยับ)
+          unitPrice: item.unitPrice,
           createdAssetId: created[0]?.id ?? null,
           siteId: input.siteId ?? null,
           approvedBy: input.approvedById ?? null,

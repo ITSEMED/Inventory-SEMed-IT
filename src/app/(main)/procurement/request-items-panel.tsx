@@ -2,8 +2,9 @@
 
 import { useState, type ReactNode } from "react";
 import { ChevronDown, PackageOpen, PackageCheck, Ban, Truck, Hand, Pencil } from "lucide-react";
-import { cn, formatCurrency } from "@/lib/utils";
+import { cn, formatCurrency, formatDate } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import type { ProcIssueEvent } from "@/lib/queries/procurement-request-row";
 import {
   PROC_ITEM_TH, ITEM_STATUS_CLASS, PENDING_REASON_TH,
   isPartiallyIssued, outstandingQty, pendingReason, outstandingSummary,
@@ -21,6 +22,8 @@ export type PanelItem = {
   categoryLabel: string | null;
   /** ชื่อบริษัทที่เบิกให้ — มีเฉพาะรายการที่จ่ายด้วยโหมด "เบิกให้บริษัท" */
   companyName: string | null;
+  /** ประวัติการจ่ายรายครั้ง — ว่างถ้ายังไม่เคยจ่าย (ดู "Issue event" ใน CONTEXT.md) */
+  issues: ProcIssueEvent[];
 };
 
 type Handlers = {
@@ -67,9 +70,13 @@ export function RequestItemsPanel({ items, requestClosed, onIssue, onAwaitStock,
         </section>
       )}
 
+      {/* กางไว้ตั้งแต่แรก (2569-09-21) — ของที่จ่ายไปแล้วคือสิ่งที่คนเปิดใบนี้ย้อนมาดูบ่อยที่สุด
+          (ใครได้อะไรไปบ้าง/เลขครุภัณฑ์ที่ออกให้) การต้องกดเปิดทุกครั้งทำให้ข้อมูลนี้เหมือนถูกซ่อน
+          ส่วน "ตัดออก" ยังยุบไว้เหมือนเดิม — เป็นของที่ไม่ได้จ่ายและไม่มีใครต้องตามต่อ */}
       <Collapsible
         title="จ่ายแล้ว"
         count={issued.length}
+        defaultOpen
         icon={<PackageCheck className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />}
       >
         <div className="space-y-1.5">{issued.map((it) => <ItemCard key={it.id} it={it} {...h} />)}</div>
@@ -105,8 +112,8 @@ function SubGroup({ reason, items, icon, ...h }: { reason: PendingReason; items:
 }
 
 /** กล่องยุบได้ — กลุ่มที่จบแล้วไม่ควรกินพื้นที่ แต่ต้องยังเข้าถึงได้ */
-function Collapsible({ title, count, icon, children }: { title: string; count: number; icon: ReactNode; children: ReactNode }) {
-  const [open, setOpen] = useState(false);
+function Collapsible({ title, count, icon, children, defaultOpen = false }: { title: string; count: number; icon: ReactNode; children: ReactNode; defaultOpen?: boolean }) {
+  const [open, setOpen] = useState(defaultOpen);
   if (count === 0) return null;
   return (
     <section className="rounded-xl border border-border">
@@ -123,6 +130,44 @@ function Collapsible({ title, count, icon, children }: { title: string; count: n
       </button>
       {open && <div className="border-t border-border p-2.5">{children}</div>}
     </section>
+  );
+}
+
+/**
+ * ประวัติการจ่ายของรายการหนึ่ง — บรรทัดละครั้ง (ดู "Issue event" ใน CONTEXT.md)
+ * ใบที่จ่ายรวดเดียว (ส่วนใหญ่) จึงเห็นบรรทัดเดียว ส่วนใบที่ทยอยจ่ายเห็นครบทุกรอบว่าใครจ่ายวันไหน
+ */
+function IssueLog({ issues, fallbackUnitPrice }: { issues: ProcIssueEvent[]; fallbackUnitPrice: number | null }) {
+  if (issues.length === 0) return null;
+  // ราคา ณ ครั้งที่จ่ายก่อนเสมอ ตกไปใช้ราคาปัจจุบันของคลังเฉพาะรายการเก่าที่ไม่ได้บันทึกไว้
+  // (ดู CONTEXT.md "Price at issue vs current stock price") — คิดทีละครั้งแล้วบวกกัน ไม่ใช่
+  // ราคาเดียว × จำนวนรวม เพราะของต่างล็อตราคาต่างกันได้
+  const priced = issues.map((ev) => ({ ev, price: ev.unitPrice ?? fallbackUnitPrice }));
+  const total = priced.reduce((sum, { ev, price }) => (price != null ? sum + price * ev.quantity : sum), 0);
+  const hasTotal = priced.some(({ price }) => price != null);
+  return (
+    <div className="mt-1.5 space-y-0.5 border-t border-border/50 pt-1.5 pl-[2.75rem] text-2xs text-muted-foreground">
+      {priced.map(({ ev }) => (
+        <p key={ev.id} className="flex flex-wrap items-center gap-x-1.5">
+          <span className="tabular-nums">จ่าย {formatDate(ev.txnDate)}</span>
+          {issues.length > 1 && <span className="tabular-nums">· {ev.quantity} ชิ้น</span>}
+          {ev.actorName && (
+            // ⚠️ ป้ายกลับด้านตามโหมดจ่าย: customer = คนของเราที่เอาไปส่ง · ที่เหลือ = คนที่รับของไปใช้
+            // (ดู "Issue actor" ใน CONTEXT.md) ใส่ป้ายตายตัวจะติดป้ายผิดทันทีกับอีกโหมดหนึ่ง
+            <span>· {ev.issueType === "customer" ? "ส่งมอบโดย" : "ผู้เบิก"} <span className="text-foreground">{ev.actorName}</span>
+              {ev.actorDepartment && ` (${ev.actorDepartment})`}
+            </span>
+          )}
+          {ev.approverName && <span>· อนุมัติ <span className="text-foreground">{ev.approverName}</span></span>}
+          {ev.performedByEmail && <span>· บันทึกโดย {ev.performedByEmail}</span>}
+        </p>
+      ))}
+      {hasTotal && (
+        <p className="pt-0.5">
+          รวมที่จ่าย <span className="text-sm font-semibold tabular-nums text-foreground">{formatCurrency(total)}</span>
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -164,10 +209,18 @@ function ItemCard({ it, requestClosed, onIssue, onAwaitStock, onCancelItem, onEd
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          <span className="text-2xs tabular-nums text-muted-foreground">× {it.quantity}</span>
+          {/* จำนวนเป็นตัวเลขที่คนอ่านใบนี้ต้องเห็นก่อนอย่างอื่น — เดิมเป็นตัวเล็กสุดสีเทาจางเบียดข้าง
+              badge สถานะที่เด่นกว่ามาก (ผู้ใช้แจ้ง 2569-09-21) · เด่นด้วยน้ำหนัก+ขอบ+คอนทราสต์
+              **ไม่ใช้สีที่มีความหมายอยู่แล้วบนการ์ดนี้** (ม่วง=ประเภทของ ส้ม=เบิกให้บริษัท เขียว=สถานะ)
+              ไม่งั้นจำนวนจะกลายเป็นสัญญาณว่า "ดี/ไม่ดี" ทั้งที่เป็นข้อมูลกลาง ๆ */}
+          <span className="rounded-lg border border-border bg-foreground/[0.06] px-2 py-1 text-sm font-semibold tabular-nums text-foreground">
+            {it.unit ? `${it.quantity} ${it.unit}` : `× ${it.quantity}`}
+          </span>
           <span className={cn("rounded-md px-1.5 py-0.5 text-2xs font-medium", ITEM_STATUS_CLASS[it.status])}>{PROC_ITEM_TH[it.status]}</span>
         </div>
       </div>
+
+      <IssueLog issues={it.issues} fallbackUnitPrice={it.unitPrice} />
 
       {/* จ่ายไม่ครบต้องเห็นทันทีว่าค้างกี่ชิ้น — badge "รอของเข้า" อย่างเดียวไม่บอกจำนวน */}
       {partial && (

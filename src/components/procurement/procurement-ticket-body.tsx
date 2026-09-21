@@ -72,7 +72,7 @@ export function ProcurementTicketBody({
     id: i.id, lineNo: i.lineNo, itemDescription: i.itemDescription, quantity: i.quantity, issuedQty: i.issuedQty,
     status: i.status, createdAssetLabel: i.createdAssetLabel,
     brand: i.stockItemBrand, model: i.stockItemModel, unitPrice: i.stockItemUnitPrice, unit: i.stockItemUnit,
-    categoryLabel: i.categoryLabel, companyName: i.companyName,
+    categoryLabel: i.categoryLabel, companyName: i.companyName, issues: i.issues,
   }));
   const outstanding = outstandingSummary(row.items);
 
