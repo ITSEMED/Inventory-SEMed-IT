@@ -7,7 +7,8 @@ import { AgentSubnav } from "@/components/layout/module-subnavs";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { StatDetailDialog, type StatItem } from "@/components/dashboard/stat-detail-dialog";
 import { requireCap } from "@/lib/actions/_session";
-import { getAgentOverviewStats, getHeartbeatSeries72h, getAgentFleetSummary } from "@/lib/agent-computers-query";
+import { getAgentOverviewStats, getHeartbeatSeries72h, getAgentFleetSummary, getAgentHardwareHealth } from "@/lib/agent-computers-query";
+import { HardwareHealthSection } from "@/components/agent-computers/hardware-health-section";
 import { HeartbeatChart } from "@/components/agent-computers/heartbeat-chart";
 import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
 
@@ -23,8 +24,15 @@ import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
 // เรียกฟังก์ชันนี้ (ดูจุด revive ใน AgentComputersOverviewPage ด้านล่าง)
 const getCachedAgentOverviewData = unstable_cache(
   async () => {
-    const [stats, series, fleet] = await Promise.all([getAgentOverviewStats(), getHeartbeatSeries72h(), getAgentFleetSummary()]);
-    return { stats, series, fleet };
+    const [stats, series, fleet, health] = await Promise.all([
+      getAgentOverviewStats(),
+      getHeartbeatSeries72h(),
+      getAgentFleetSummary(),
+      // getAgentHardwareHealth แปลง lastFullScanAt เป็น "จำนวนวัน" (number) ให้เสร็จก่อนคืนค่าแล้ว
+      // จึงไม่มี Date ดิบหลุดออกมาให้พังตอน cache hit (ดูคำเตือน JSON round-trip ด้านบน)
+      getAgentHardwareHealth(),
+    ]);
+    return { stats, series, fleet, health };
   },
   ["agent-computers-overview"],
   { revalidate: 60, tags: [PAGE_CACHE_TAGS.agentComputers] }
@@ -81,7 +89,7 @@ function ActionCard({ href, icon: Icon, label, hint, count }: { href: string; ic
 
 export default async function AgentComputersOverviewPage() {
   await requireCap("agent:read");
-  const { stats, series: seriesRaw, fleet } = await getCachedAgentOverviewData();
+  const { stats, series: seriesRaw, fleet, health } = await getCachedAgentOverviewData();
   // revive Date เสมอ (ดูคำเตือนเรื่อง JSON round-trip ที่ getCachedAgentOverviewData ด้านบน)
   const series = seriesRaw.map((p) => ({ ...p, hour: new Date(p.hour) }));
   const maxWindowsCount = Math.max(1, ...fleet.windowsVersions.map((g) => g.count));
@@ -164,6 +172,8 @@ export default async function AgentComputersOverviewPage() {
             )}
           </CardContent>
         </Card>
+
+        <HardwareHealthSection health={health} />
 
         <div>
           <h2 className="mb-3 text-sm font-semibold text-muted-foreground">ต้องดำเนินการ</h2>

@@ -1,11 +1,13 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { AGENT_FIELD_LIMITS as L, clamp } from "@/lib/agent-computers/limits";
 import { requireCap } from "./_session";
 import { syncBomFromAgent } from "@/lib/agent-computers/asset-link";
 import { rotateAgentSharedSecret } from "@/lib/agent-computers/shared-secret";
+import { AGENT_HEALTH_LIMITS, AGENT_HEALTH_THRESHOLDS_KEY } from "@/lib/agent-computers/health-thresholds";
+import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
 
 type Result = { ok: boolean; error?: string };
 
@@ -284,6 +286,42 @@ export async function removeEdrProductName(id: number): Promise<Result> {
     await requireCap("agent:write");
     await prisma.edrProductName.delete({ where: { id } });
     revalidatePath(SETTINGS_PATH);
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+/**
+ * บันทึกเกณฑ์สุขภาพฮาร์ดแวร์ (การ์ดบนหน้าภาพรวม) — เก็บเป็น AppSetting ก้อน JSON เดียว
+ * ไม่ใช้ setAppSettings ตัวกลาง เพราะตัวนั้นบังคับ `repair:write` และ revalidate หน้าฝั่ง ticket
+ * ซึ่งไม่เกี่ยวกับโมดูลนี้เลย — อันนี้คุมด้วย `agent:write` เหมือน action อื่นในไฟล์นี้
+ *
+ * หน้าภาพรวมครอบด้วย unstable_cache จึงต้อง updateTag คู่กับ revalidatePath เสมอ ไม่งั้นแก้เกณฑ์
+ * แล้วตัวเลขบนการ์ดจะค้างของเดิมได้ถึง 60 วิ (คนแก้จะนึกว่ากดบันทึกไม่ติด)
+ */
+export async function saveAgentHealthThresholds(input: { batteryHealthMinPercent: number; ramMinGb: number }): Promise<Result> {
+  try {
+    await requireCap("agent:write");
+    const pct = Math.floor(Number(input.batteryHealthMinPercent));
+    const gb = Math.floor(Number(input.ramMinGb));
+    const pctLimit = AGENT_HEALTH_LIMITS.batteryHealthMinPercent;
+    const gbLimit = AGENT_HEALTH_LIMITS.ramMinGb;
+    if (!Number.isFinite(pct) || pct < pctLimit.min || pct > pctLimit.max) {
+      return { ok: false, error: `เกณฑ์สุขภาพแบตต้องอยู่ระหว่าง ${pctLimit.min}-${pctLimit.max}%` };
+    }
+    if (!Number.isFinite(gb) || gb < gbLimit.min || gb > gbLimit.max) {
+      return { ok: false, error: `เกณฑ์ RAM ต้องอยู่ระหว่าง ${gbLimit.min}-${gbLimit.max} GB` };
+    }
+    const value = JSON.stringify({ batteryHealthMinPercent: pct, ramMinMb: gb * 1024 });
+    await prisma.appSetting.upsert({
+      where: { key: AGENT_HEALTH_THRESHOLDS_KEY },
+      update: { value },
+      create: { key: AGENT_HEALTH_THRESHOLDS_KEY, value },
+    });
+    updateTag(PAGE_CACHE_TAGS.agentComputers);
+    revalidatePath(SETTINGS_PATH);
+    revalidatePath("/agent-computers");
     return { ok: true };
   } catch (e) {
     return { ok: false, error: (e as Error).message };

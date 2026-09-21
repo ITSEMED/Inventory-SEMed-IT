@@ -2,6 +2,8 @@ import { prisma } from "@/lib/prisma";
 import type { AgentChangeKind, AgentChangeSeverity } from "@prisma/client";
 import { isStalePatch } from "@/lib/agent-computers/change-detection";
 import { AGENT_CURRENT_VERSION } from "@/lib/agent-computers/agent-script-template";
+import { AGENT_HEALTH_THRESHOLDS_KEY, parseAgentHealthThresholds, type AgentHealthThresholds } from "@/lib/agent-computers/health-thresholds";
+import { countByDeviceType, resolveDeviceType, type ResolvedDeviceType } from "@/lib/agent-computers/device-type";
 
 /** ~2x heartbeat cadence (20-30 min) — code constant, not a DB column, so it can be tuned freely. */
 export const ONLINE_THRESHOLD_MINUTES = 45;
@@ -404,4 +406,114 @@ export async function getRecentCriticalChanges(): Promise<AgentCriticalChangeRow
     take: 100,
   });
   return rows.map((r) => ({ id: r.id, deviceId: r.deviceId, hostname: r.device.hostname, detail: r.detail, createdAt: r.createdAt }));
+}
+
+// ───────────────────────────── สุขภาพฮาร์ดแวร์ (การ์ดบนหน้าภาพรวม) ─────────────────────────────
+
+/** ข้อมูลเก่ากว่านี้ยัง **นับเข้าการ์ดตามปกติ** แค่ติดป้ายเตือนในรายชื่อ — RAM/สุขภาพแบตเป็นข้อเท็จจริง
+ *  เชิงฮาร์ดแวร์ที่เปลี่ยนช้ามาก การซ่อนเครื่องที่เงียบนานคือการซ่อนกลุ่มเสี่ยงที่สุดทิ้ง (ต่างจาก
+ *  STALE_OFFLINE_DAYS ที่เป็นเกณฑ์ "ควรปลุกคนไหม" และ PM auto-check ที่เอาไปติ๊กใบงานแทนคนจริงๆ) */
+export const HARDWARE_STALE_WARN_DAYS = 7;
+
+export type HardwareHealthDevice = {
+  id: number;
+  hostname: string;
+  deviceType: ResolvedDeviceType;
+  /** % สุขภาพแบต หรือ RAM รวม (MB) แล้วแต่การ์ด */
+  value: number;
+  /** จำนวนวันตั้งแต่ full scan ล่าสุด — คำนวณเป็น "ตัวเลข" ตรงนี้เสมอ ห้ามส่ง Date ดิบออกไป
+   *  เพราะผู้เรียกครอบด้วย unstable_cache ซึ่งแปลง Date เป็น string เงียบๆ ตอน cache hit
+   *  null = สดพอ (ไม่ถึง HARDWARE_STALE_WARN_DAYS) หรือไม่เคยสแกนเต็มเลย */
+  staleDays: number | null;
+  /** ยังไม่เคย full scan สำเร็จสักครั้ง — ต่างจาก staleDays=null ที่แปลว่าข้อมูลสด */
+  neverScanned: boolean;
+};
+
+export type HardwareHealthGroup = {
+  count: number;
+  byType: { type: ResolvedDeviceType; label: string; count: number }[];
+  devices: HardwareHealthDevice[];
+};
+
+export type AgentHardwareHealth = {
+  thresholds: AgentHealthThresholds;
+  battery: HardwareHealthGroup & {
+    /** มีแบตจริงแต่อ่านสุขภาพไม่ได้ (Unreadable Battery Health ใน CONTEXT.md) — ไม่นับเข้า count
+     *  และไม่นับเป็น "ปกติ" ด้วย แสดงแยกเสมอ ไม่งั้นยอดรวมจะถูกอ่านผิดว่าสำรวจครบทั้งฝูงแล้ว */
+    unreadableCount: number;
+    /** เครื่องที่รายงานว่ามีแบตทั้งหมด (ตัวหารของ "รู้ผลกี่เครื่องจากกี่เครื่อง") */
+    withBatteryCount: number;
+  };
+  ram: HardwareHealthGroup;
+};
+
+/** การ์ด "สุขภาพฮาร์ดแวร์" บนหน้าภาพรวม — อ่านอย่างเดียว ไม่เขียนอะไรกลับ ไม่ติ๊ก checklist ให้ใคร */
+export async function getAgentHardwareHealth(): Promise<AgentHardwareHealth> {
+  const [devices, setting] = await Promise.all([
+    prisma.agentDevice.findMany({
+      select: {
+        id: true,
+        hostname: true,
+        chassisType: true,
+        ramTotalMb: true,
+        batteryPresent: true,
+        batteryHealthPercent: true,
+        lastFullScanAt: true,
+        asset: { select: { computerSpecs: { select: { deviceType: true } } } },
+      },
+      orderBy: { hostname: "asc" },
+    }),
+    prisma.appSetting.findUnique({ where: { key: AGENT_HEALTH_THRESHOLDS_KEY }, select: { value: true } }),
+  ]);
+
+  const thresholds = parseAgentHealthThresholds(setting?.value ?? null);
+  const now = Date.now();
+
+  const batteryDevices: HardwareHealthDevice[] = [];
+  const ramDevices: HardwareHealthDevice[] = [];
+  let unreadableCount = 0;
+  let withBatteryCount = 0;
+
+  for (const d of devices) {
+    const deviceType = resolveDeviceType(d.asset?.computerSpecs?.deviceType, d.chassisType);
+    const ageDays = d.lastFullScanAt ? Math.floor((now - d.lastFullScanAt.getTime()) / (24 * 60 * 60 * 1000)) : null;
+    const base = {
+      id: d.id,
+      hostname: d.hostname,
+      deviceType,
+      staleDays: ageDays != null && ageDays >= HARDWARE_STALE_WARN_DAYS ? ageDays : null,
+      neverScanned: d.lastFullScanAt == null,
+    };
+
+    if (d.batteryPresent) {
+      withBatteryCount++;
+      if (d.batteryHealthPercent == null) unreadableCount++;
+      else if (d.batteryHealthPercent < thresholds.batteryHealthMinPercent) batteryDevices.push({ ...base, value: d.batteryHealthPercent });
+    }
+
+    // ไม่กรองประเภทเครื่องโดยเจตนา — RAM ต่ำกว่าเกณฑ์เป็นปัญหาไม่ว่าเครื่องแบบไหน และการกรองด้วย
+    // chassisType จะทำให้ AIO/Mini PC หลุดหายเงียบๆ (ดู device-type.ts) ประเภทใช้แยกถังนับเท่านั้น
+    if (d.ramTotalMb != null && d.ramTotalMb < thresholds.ramMinMb) ramDevices.push({ ...base, value: d.ramTotalMb });
+  }
+
+  // แย่ที่สุดขึ้นก่อนเสมอ (% น้อยสุด / RAM น้อยสุด) แล้วค่อยเรียงชื่อกันลำดับสลับไปมาเวลาค่าเท่ากัน
+  const worstFirst = (a: HardwareHealthDevice, b: HardwareHealthDevice) => a.value - b.value || a.hostname.localeCompare(b.hostname);
+  batteryDevices.sort(worstFirst);
+  ramDevices.sort(worstFirst);
+
+  return {
+    thresholds,
+    battery: {
+      count: batteryDevices.length,
+      byType: countByDeviceType(batteryDevices.map((d) => d.deviceType)),
+      devices: batteryDevices,
+      unreadableCount,
+      withBatteryCount,
+    },
+    ram: {
+      count: ramDevices.length,
+      byType: countByDeviceType(ramDevices.map((d) => d.deviceType)),
+      devices: ramDevices,
+    },
+  };
 }

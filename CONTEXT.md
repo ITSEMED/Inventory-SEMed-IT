@@ -80,6 +80,37 @@ days since last Windows patch (`os_patch_age`), disk SMART/RAM/CPU-temp health (
 EDR installed (`edr_installed`). "อัพเดท Software" is re-scoped to "ไม่มีซอฟต์แวร์ต้องห้าม" (no
 blacklisted software installed) since Agent has no signal for "is this software up to date."
 
+**Battery Health** vs **Battery Charge** (Agent Computers): two unrelated numbers that both read as
+"a battery percentage." *Health* is how much of the pack's original design capacity it can still
+hold — a slow-moving property of the pack itself, unaffected by whether it happens to be plugged in
+right now. *Charge* is how full it is at this second. A laptop can sit at 100% charge with 22%
+health. Only health belongs in fleet planning; charge is a live reading with no planning value.
+_Avoid_: "แบต 22%" with no qualifier — always say which one.
+
+**Unreadable Battery Health**: a device that reports a battery is physically present but returns no
+health figure. Not the same as "no battery" (a desktop) and not the same as "healthy" — it is a
+third, explicit state meaning *we do not know*. Roughly half the laptops in this fleet are in it,
+because the vendor firmware on those models exposes nothing to read. Never folded into either the
+failing count or the healthy count; surfaced as its own number so a fleet total is read as "known
+results out of how many machines," not as the whole fleet.
+_Avoid_: counting it as failing (sends a technician to a healthy machine) or dropping it silently
+(makes a partial survey look complete).
+
+**Resolved Device Type** (Agent Computers): the form factor a monitored machine is reported under,
+settled from two imperfect sources in a fixed order — the asset registry's device type first (a
+human confirmed it, and it is the only source that can tell an AIO from a Mini PC from a desktop),
+then the chassis type the Agent reads off the machine itself (which collapses every non-laptop into
+"desktop" or "other"), and otherwise an explicit **unknown** bucket. Unknown is a real category, not
+a rounding error: a machine lands there when nobody has linked it to the registry yet, so the number
+is itself the signal to go link it.
+_Avoid_: defaulting unknown into "PC" — that hides the linking gap inside a plausible-looking count.
+
+**Hardware Health Threshold**: the line below which a monitored machine is called out on the fleet
+overview — currently battery health and installed RAM. Set by IT, not fixed in the product, because
+the line moves with what the organisation is willing to fund this year. Distinct from **PM
+Auto-Check Rule** thresholds, which decide whether a checklist item ticks itself on a work order;
+these only decide what a summary card counts, and never write to anything.
+
 **BOM Reconciliation Gate**:
 A one-time confirmation shown only when adding the *first* active BOM component of a given type to an
 Asset whose Computer Spec field for that type is already non-empty (manual value). Warns that BOM is
