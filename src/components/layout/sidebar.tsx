@@ -253,39 +253,24 @@ export function Sidebar({ role, email, name, jobTitle, photoUrl }: { role?: User
 
   const activeHref = findActiveHref(pathname);
 
-  // เริ่มต้น (ก่อนอ่าน localStorage): พับทุกกลุ่มหมด — จุดเข้าเว็บเริ่มต้นมีแค่ปุ่ม Dashboard ที่ปักไว้
-  // เหนือกลุ่มทั้งหมด (PINNED_TOP) ผู้ใช้กดกางกลุ่มที่ต้องการเอง
-  // ค่านี้ใช้เฉพาะตอนเข้าเว็บครั้งแรกสุดที่ยังไม่เคยมีประวัติ ถ้าเคยเข้ามาก่อนแล้ว useEffect ด้านล่าง
-  // จะ merge สถานะที่จำไว้ทับให้ทันทีตอน mount
-  const [collapsed, setCollapsed] = useState<Record<string, boolean>>(() =>
-    Object.fromEntries(navGroups.map((g) => [g.label, true]))
-  );
-  // จำสถานะกางกลุ่มไว้ผ่าน localStorage เหมือน rail — เดิมรีเซ็ตทุกครั้งที่เปลี่ยนหน้า/รีเฟรช
-  // ต้องกางกลุ่มใหม่ตลอด ทั้งที่ rail (จอ md+) จำให้อยู่แล้ว
+  // พับทุกกลุ่มหมดทุกครั้งที่โหลดเว็บ (2569-09-21) — **ตั้งใจไม่จำสถานะข้ามการโหลด** ต่างจาก rail
+  // ด้านบนที่ยังจำอยู่ ล็อกอินเข้ามาต้องเจอเมนูสะอาดเสมอ จุดเข้าเริ่มต้นคือ Dashboard ซึ่งถูกปักไว้
+  // เหนือกลุ่มทั้งหมด (PINNED_TOP) ไม่ได้อยู่ในกลุ่มไหน — เมนูจึงพับหมดจริงตอนเข้าเว็บ
+  //
+  // ข้อยกเว้นเดียว: กลุ่มที่มีหน้าปัจจุบันอยู่กางให้ตั้งแต่เรนเดอร์แรก — เปิดลิงก์ตรงมาหน้าลึก ๆ
+  // (หรือกด F5 ระหว่างทำงาน) แล้วเมนูพับหมดจะไม่มีอะไรบอกเลยว่าหน้านี้อยู่หมวดไหน
+  // สถานะที่กดเองระหว่างใช้งานยังอยู่ตลอด session (sidebar อยู่ใน layout ไม่ re-mount ตอนเปลี่ยนหน้า)
+  const [collapsed, setCollapsed] = useState<Record<string, boolean>>(() => {
+    const activeGroup = navGroups.find((g) => g.items.some((i) => i.href === activeHref))?.label;
+    return Object.fromEntries(navGroups.map((g) => [g.label, g.label !== activeGroup]));
+  });
+  // ล้างค่าที่เคยจำไว้ของเวอร์ชันก่อนหน้าทิ้งครั้งเดียว — ไม่มีใครอ่านคีย์นี้แล้ว ปล่อยไว้จะค้างใน
+  // เบราว์เซอร์ผู้ใช้ตลอดไปและทำให้คนอ่านโค้ดทีหลังสับสนว่ายังมีกลไกจำสถานะอยู่หรือเปล่า
   useEffect(() => {
-    try {
-      const raw = window.localStorage.getItem(GROUPS_KEY);
-      // ยังไม่เคยมีประวัติเลย (เข้าเว็บครั้งแรกสุด) — ปล่อย default ด้านบนไว้ (กางแค่กลุ่มแรก) ไม่ต้อง
-      // auto-open กลุ่มของหน้าปัจจุบันในเคสนี้
-      if (!raw) return;
-      const parsed = JSON.parse(raw) as Record<string, boolean>;
-      // กรองชื่อกลุ่มที่ไม่มีอยู่แล้วทิ้ง — คนที่เคยใช้ระบบก่อนยุบเมนู (15 กลุ่ม) มีค่าค้างใน
-      // localStorage เป็นชื่อกลุ่มเก่า ("อุปกรณ์หลัก", "ผังเครือข่าย", …) ปล่อยไว้จะบวมขึ้นเรื่อย ๆ
-      // และทำให้ debug ยากเวลากลุ่มใหม่ใช้ชื่อซ้ำกับกลุ่มเก่าที่เคยถูกพับไว้
-      const known = new Set(navGroups.map((g) => g.label));
-      const saved = Object.fromEntries(Object.entries(parsed).filter(([k]) => known.has(k)));
-      // ยังคง auto-open กลุ่มที่มีหน้าปัจจุบันเสมอ ต่อให้เคยพับไว้ก่อนหน้า — ไม่งั้นเปิดมาแล้วมองไม่เห็นว่าอยู่หน้าไหน
-      const activeGroup = navGroups.find((g) => g.items.some((i) => i.href === activeHref))?.label;
-      setCollapsed((prev) => ({ ...prev, ...saved, ...(activeGroup ? { [activeGroup]: false } : {}) }));
-      // eslint-disable-next-line react-hooks/exhaustive-deps
-    } catch {}
+    try { window.localStorage.removeItem(GROUPS_KEY); } catch {}
   }, []);
   function toggleGroup(label: string) {
-    setCollapsed((prev) => {
-      const next = { ...prev, [label]: !prev[label] };
-      try { window.localStorage.setItem(GROUPS_KEY, JSON.stringify(next)); } catch {}
-      return next;
-    });
+    setCollapsed((prev) => ({ ...prev, [label]: !prev[label] }));
   }
 
   return (
