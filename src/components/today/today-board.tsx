@@ -98,7 +98,10 @@ function TodayCard({ m, items, cardIndex, dense }: { m: (typeof MODULES)[number]
           <h3 className="min-w-0 flex-1 truncate font-manrope text-sm font-semibold text-foreground">{m.title}</h3>
           <span className={`shrink-0 rounded-full border px-2 py-0.5 text-xs font-semibold tabular-nums ${meta.chipBg}`}>{items.length}</span>
         </div>
-        <div className="-mx-2 divide-y divide-border/60">
+        {/* rows-flat = ตัด backdrop-filter ของคอนโทรลทุกอันข้างในแถว (ดูนิยามใน globals.css)
+            จำเป็นสำหรับ AssignOwnerRow / QuickReceiveStockRow ที่มี <Input>/<Button> ซ้ำทุกแถว —
+            กด "ดูทั้งหมด" แล้วหน้าจอเคยกระพริบเพี้ยนทั้งการ์ดเพราะ blur กระโดดเป็นหลักสิบชั้นในเฟรมเดียว */}
+        <div className="rows-flat -mx-2 divide-y divide-border/60">
           {shown.map((it, i) => {
             if (m.key === "noOwner") {
               return <AssignOwnerRow key={`${it.href}-${i}`} item={it as NoOwnerAlertItem} />;

@@ -11,6 +11,7 @@ import { pickBulkTargets } from "./repair-requests.pure";
 import type { RequestPriority, RequestStatus } from "@prisma/client";
 import { STATUS_META } from "@/app/(main)/repairs/requests/shared";
 import { IT_SUPPORT_STREAM_ID } from "@/lib/stream-config";
+import { computePriority } from "@/lib/request-priority";
 import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
 
 type ActionResult = { success: boolean; error?: string };
@@ -286,12 +287,76 @@ export async function setRequestResolution(id: number, note: string | null): Pro
   } catch (e) { return { success: false, error: (e as Error).message }; }
 }
 
-export async function setRequestPriority(id: number, priority: RequestPriority): Promise<ActionResult> {
+/**
+ * ประเมิน "โอกาสลาม" — แกนของ IT ในการประเมินร่วมสองแกน (ดู docs/adr/0018)
+ *
+ * ผลข้างเคียงที่ตั้งใจ 3 อย่าง ต้องอยู่ในคำสั่งเดียวกันเสมอ:
+ *   1. `priority` ถูกคำนวณใหม่จากตาราง 3x3 — ไม่มีใครเขียนค่านี้ตรง ๆ ได้อีกแล้ว
+ *   2. `priorityChangedAt` ประทับเฉพาะตอนผลลัพธ์เปลี่ยนจริง (ใช้กฎเลื่อนฐานเส้นตาย) — ถ้าประเมิน
+ *      แล้วระดับเท่าเดิม ห้ามประทับ ไม่งั้นจะกลายเป็นการต่อเวลาให้ตัวเองฟรีทุกครั้งที่กดซ้ำ
+ *   3. `respondedAt` ประทับถ้ายังว่าง — **การประเมินคือการตอบรับ** (คนที่ประเมินได้คือคนที่ดูใบแล้ว)
+ */
+export async function setRequestUrgency(id: number, urgency: RequestPriority): Promise<ActionResult> {
   try {
     const op = await requireCap("repair:write");
-    const before = await prisma.repairRequest.findUnique({ where: { id }, select: { priority: true } });
-    await prisma.repairRequest.update({ where: { id }, data: { priority } });
-    await auditRequest(id, "update", `เปลี่ยนความเร่งด่วน ${PRIORITY_TH[before?.priority ?? ""] ?? before?.priority ?? "-"} → ${PRIORITY_TH[priority] ?? priority}`, op.email);
+    const before = await prisma.repairRequest.findUnique({
+      where: { id },
+      select: { impact: true, urgency: true, priority: true, respondedAt: true },
+    });
+    if (!before) return { success: false, error: "ไม่พบคำร้องนี้" };
+    const nextPriority = computePriority(before.impact, urgency);
+    const now = new Date();
+    const priorityChanged = nextPriority !== before.priority;
+    await prisma.repairRequest.update({
+      where: { id },
+      data: {
+        urgency,
+        urgencyAssessedAt: now,
+        urgencyAssessedByEmail: op.email,
+        ...(priorityChanged ? { priority: nextPriority, priorityChangedAt: now } : {}),
+        ...(before.respondedAt == null ? { respondedAt: now } : {}),
+      },
+    });
+    const detail = `ประเมินโอกาสลาม ${PRIORITY_TH[before.urgency ?? ""] ?? "ยังไม่ประเมิน"} → ${PRIORITY_TH[urgency] ?? urgency}`
+      + (priorityChanged ? ` · ความสำคัญ ${PRIORITY_TH[before.priority] ?? before.priority} → ${PRIORITY_TH[nextPriority] ?? nextPriority}` : "");
+    await auditRequest(id, "update", detail, op.email);
+    revalidateRequestPaths();
+    return { success: true };
+  } catch (e) { return { success: false, error: (e as Error).message }; }
+}
+
+/**
+ * แก้ "ผลกระทบ" ที่ผู้แจ้งกรอกมา — **บังคับกรอกเหตุผลเสมอ** เพราะเป็นการลบคำให้การของอีกคน
+ * (ต่างจากการประเมินโอกาสลามซึ่งเป็นแกนของ IT เอง ไม่ได้ขัดแย้งกับใคร จึงไม่ต้องมีเหตุผล — ถ้าบังคับ
+ * ทุกครั้งที่กด "ต่ำ" จะได้ข้อมูลขยะที่ดูเหมือนมีหลักฐาน ซึ่งแย่กว่าไม่มีเลย · ดู docs/adr/0018)
+ *
+ * กันฝั่ง server จริง ไม่พึ่ง UI — ข้อความเหตุผลลง audit log ซึ่งเป็นที่เดียวที่เก็บประวัตินี้
+ */
+export async function setRequestImpact(id: number, impact: RequestPriority, reason: string): Promise<ActionResult> {
+  try {
+    const op = await requireCap("repair:write");
+    const text = reason.trim();
+    if (!text) return { success: false, error: "ต้องระบุเหตุผลที่แก้ผลกระทบที่ผู้แจ้งกรอกมา" };
+    const before = await prisma.repairRequest.findUnique({
+      where: { id },
+      select: { impact: true, urgency: true, priority: true },
+    });
+    if (!before) return { success: false, error: "ไม่พบคำร้องนี้" };
+    if (before.impact === impact) return { success: false, error: "ผลกระทบเดิมอยู่แล้ว ไม่มีอะไรเปลี่ยน" };
+    const nextPriority = computePriority(impact, before.urgency);
+    const now = new Date();
+    const priorityChanged = nextPriority !== before.priority;
+    await prisma.repairRequest.update({
+      where: { id },
+      data: {
+        impact,
+        ...(priorityChanged ? { priority: nextPriority, priorityChangedAt: now } : {}),
+      },
+    });
+    const detail = `แก้ผลกระทบ ${PRIORITY_TH[before.impact] ?? before.impact} → ${PRIORITY_TH[impact] ?? impact}`
+      + (priorityChanged ? ` · ความสำคัญ ${PRIORITY_TH[before.priority] ?? before.priority} → ${PRIORITY_TH[nextPriority] ?? nextPriority}` : "")
+      + ` · เหตุผล: ${text.slice(0, 200)}`;
+    await auditRequest(id, "update", detail, op.email);
     revalidateRequestPaths();
     return { success: true };
   } catch (e) { return { success: false, error: (e as Error).message }; }

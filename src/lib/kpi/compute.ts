@@ -13,12 +13,12 @@ import {
   type BusinessHoursConfig,
   DEFAULT_BUSINESS_HOURS,
   addBusinessDays,
-  addBusinessHours,
   addBusinessMinutes,
   businessMinutesBetween,
 } from "@/lib/business-hours";
 import { computeEffectiveDueDate } from "@/lib/design/pause";
 import { computePausedBusinessMinutes, DEFAULT_PAUSE_CAP_BUSINESS_DAYS, type PauseIntervalInput } from "@/lib/work-pause";
+import { resolveDueDate, respondDueDate } from "@/lib/request-priority";
 import { TH_TIME_ZONE } from "@/lib/utils";
 import {
   type AutoSourceKey,
@@ -235,6 +235,10 @@ export type TicketInput = {
   streamCode?: string;
   /** เวลาตอบรับ (สถานะออกจาก "ใหม่" ครั้งแรก) — null = ยังไม่ตอบรับ ใช้กับ P1 (request_ack_sla) */
   respondedAt?: Date | null;
+
+  /** เวลาที่ `priority` ที่คำนวณจากสองแกนเปลี่ยนล่าสุด — ใช้กฎ "เลื่อนฐานเส้นตาย" (docs/adr/0018)
+   *  ไม่ส่งมา = ไม่เคยเปลี่ยนระดับ เส้นตายนับจาก createdAt ตามปกติ (พฤติกรรมเดิมทุกประการ) */
+  priorityChangedAt?: Date | null;
   /** id/เลขที่คำร้อง — optional กันไม่ให้ fixture เดิมของ compute.test.ts พังตอน compile (ไม่ส่งมา =
    *  ไม่มี record ระบุตัวตนได้ แต่ตัวเลข %/count คำนวณเหมือนเดิมทุกกรณี) ใช้สร้าง KpiRecord เท่านั้น */
   id?: number;
@@ -258,6 +262,9 @@ export type IncidentInput = {
   category: "network" | "server" | "cloud";
   detectedAt: Date;
   actionStartedAt: Date | null;
+  /** เวลาที่ผู้ใช้กลับมาทำงานได้ (รวมทางเลี่ยงชั่วคราว) — ใช้แสดง "เวลาที่ผู้ใช้เดือดร้อน" เป็นข้อมูล
+   *  ประกอบ **ยังไม่ใช่ค่า KPI** (ดู docs/adr/0019 — รอข้อมูลจริง 3-6 เดือนค่อยพิจารณาย้ายเป้า) */
+  mitigatedAt?: Date | null;
   /** id ของ SystemIncident — optional (เหตุผลเดียวกับ TicketInput.id) ไม่มี requestNo เพราะทะเบียน
    *  เหตุขัดข้องไม่มีเลขที่แบบมนุษย์อ่าน — แต่มีหน้ารายละเอียด /incidents/[id] แล้ว */
   id?: number;
@@ -417,9 +424,10 @@ export function computeTicketSla(input: AutoInput): AutoResult {
   const records: KpiRecord[] = [];
   for (const t of rows) {
     const minutesForStream = t.streamCode ? streamMinutes[t.streamCode]?.[t.priority] : undefined;
-    const rawDue = minutesForStream != null
-      ? addBusinessMinutes(t.createdAt, minutesForStream, input.businessHours)
-      : addBusinessHours(t.createdAt, slaHours[t.priority] ?? slaDefault, input.businessHours);
+    // เส้นตายผ่าน resolveDueDate() ตัวเดียวกับที่กระดานใช้ (row-mapper.ts) — มีกฎ "เลื่อนฐาน" เมื่อ
+    // ระดับถูกยกขึ้นหลังเส้นตายเดิมผ่านไปแล้ว ห้ามคำนวณจาก createdAt ตรง ๆ ที่นี่อีก (docs/adr/0018)
+    const slaMinutes = minutesForStream ?? (slaHours[t.priority] ?? slaDefault) * 60;
+    const rawDue = resolveDueDate(t.createdAt, slaMinutes, t.priorityChangedAt, input.businessHours);
     // นาฬิกาหยุดชั่วคราวระหว่าง "รออะไหล่" — เวลาที่รอของไม่ใช่ความล่าช้าของทีม IT (สั่งของแล้วรอส่ง)
     // ต้องใช้สูตร+เพดานเดียวกับที่กระดานใช้ (row-mapper.ts) ไม่งั้นธง "เกินกำหนด" บนจอกับตัวเลขในรายงาน
     // จะไม่ตรงกัน · hardStop = เวลาที่งานจบจริง (ไม่ใช่ now) กันช่วงที่ยังเปิดค้างลากเลยจุดจบของงาน
@@ -494,23 +502,31 @@ export function computeTicketSla(input: AutoInput): AutoResult {
  * เพราะเหตุขัดข้องเกิดนอกเวลาทำการก็ต้องรับมือ) · ค่าดิบ = จำนวนเหตุแยกตามประเภท ตามฟอร์มเดิม
  * ตั้งใจไม่ใช้ MTTR เต็มเวลา เพราะรวมช่วงรอผู้ให้บริการภายนอกซึ่งฝ่าย IT ควบคุมไม่ได้
  */
+/** ป้ายหมวดเหตุขัดข้อง — ใช้ในชื่อ record และคอลัมน์ "ประเภท" ของ drill-down */
+const CATEGORY_LABEL: Record<IncidentInput["category"], string> = {
+  network: "Network",
+  server: "Server",
+  cloud: "Cloud",
+};
+
 function computeIncidentResponse(input: AutoInput): AutoResult {
   // ตัดหมวด "server" ออกตั้งแต่ ก.ย. 2569 (ตกลงกับผู้ใช้) — เหตุขัดข้องระดับเซิร์ฟเวอร์ยังบันทึกใน
   // ทะเบียน /incidents ได้ตามปกติ แค่ไม่ถูกนับเข้าตัวชี้วัดนี้อีกต่อไป (ทั้งจำนวนครั้งและเวลาตอบสนอง)
-  const rows = (input.incidents ?? []).filter(
-    (i): i is IncidentInput & { category: "network" | "cloud" } => i.category !== "server" && within(i.detectedAt, input.range)
-  );
-  const counts = { network: 0, cloud: 0 };
+  const rows = (input.incidents ?? []).filter((i) => within(i.detectedAt, input.range));
+  const counts = { network: 0, server: 0, cloud: 0 };
   const durations: number[] = [];
   let unanswered = 0;
   // M3 เป็นค่าเฉลี่ย ไม่ใช่อัตราส่วน จึงไม่มีกอง "missed" แบบ M2/P1/G1 — ตัวคำนวณนี้ไม่มี targetValue
   // ใน AutoInput และห้ามเพิ่มเข้าไปเพื่อระบายสีแถว (judge() เป็นที่เดียวที่รู้จักเป้า) — มีแค่
   // counted (นับเข้าค่าเฉลี่ย) กับ excluded (ยังไม่บันทึกเวลาเริ่มดำเนินการ)
-  const label = (i: IncidentInput) => i.title ?? `${i.category === "network" ? "Network" : "Cloud"} #${i.id}`;
-  const withDuration: { i: IncidentInput & { category: "network" | "cloud" }; minutes: number }[] = [];
-  const unansweredRows: (IncidentInput & { category: "network" | "cloud" })[] = [];
+  const label = (i: IncidentInput) => i.title ?? `${CATEGORY_LABEL[i.category]} #${i.id}`;
+  const withDuration: { i: IncidentInput; minutes: number }[] = [];
+  const unansweredRows: IncidentInput[] = [];
+  // เวลาที่ผู้ใช้เดือดร้อนจริง (รู้เหตุ → กู้สถานการณ์ได้) — ข้อมูลประกอบ ไม่ใช่ค่า KPI
+  const impactMinutes: number[] = [];
   for (const i of rows) {
     counts[i.category] += 1;
+    if (i.mitigatedAt) impactMinutes.push(Math.max(0, (i.mitigatedAt.getTime() - i.detectedAt.getTime()) / 60000));
     if (i.actionStartedAt) {
       const minutes = Math.max(0, (i.actionStartedAt.getTime() - i.detectedAt.getTime()) / 60000);
       durations.push(minutes);
@@ -522,12 +538,13 @@ function computeIncidentResponse(input: AutoInput): AutoResult {
   }
   const inputs = {
     network: rows.length ? counts.network : null,
+    server: rows.length ? counts.server : null,
     cloud: rows.length ? counts.cloud : null,
   };
   if (rows.length === 0) return { inputs, recordCount: 0 };
 
-  const catLabel = (c: "network" | "cloud") => (c === "network" ? "Network" : "Cloud");
-  const mkRecord = (i: IncidentInput & { category: "network" | "cloud" }, outcome: KpiRecordOutcome, outcomeLabel: string): KpiRecord | null => {
+  const catLabel = (c: IncidentInput["category"]) => CATEGORY_LABEL[c];
+  const mkRecord = (i: IncidentInput, outcome: KpiRecordOutcome, outcomeLabel: string): KpiRecord | null => {
     if (i.id == null) return null;
     return {
       id: i.id, label: label(i), href: `/incidents/${i.id}`, outcome, outcomeLabel,
@@ -557,12 +574,22 @@ function computeIncidentResponse(input: AutoInput): AutoResult {
     };
   }
   const avg = durations.reduce((a, b) => a + b, 0) / durations.length;
+  // ข้อมูลประกอบ (ยังไม่ใช่ค่า KPI และยังไม่มีเป้า — ดู docs/adr/0019): เวลาเฉลี่ยจน "ผู้ใช้กลับมา
+  // ทำงานได้" ซึ่งเป็นสิ่งที่วัตถุประสงค์ของ M3 พูดถึงจริง ๆ แต่ยังไม่มีข้อมูลพอจะตั้งเป้า
+  const extras: KpiPeriodResult["extras"] = [];
+  if (unanswered) extras.push({ key: "no_action_time", label: "ยังไม่บันทึกเวลาเริ่มดำเนินการ", value: unanswered });
+  if (impactMinutes.length) {
+    extras.push({
+      key: "user_impact_minutes",
+      label: "เวลาเฉลี่ยจนผู้ใช้กลับมาทำงานได้ (นาที)",
+      value: Math.round(impactMinutes.reduce((a, b) => a + b, 0) / impactMinutes.length),
+      hint: `จาก ${impactMinutes.length} เหตุที่บันทึกเวลากู้สถานการณ์ไว้ — ข้อมูลประกอบ ยังไม่ใช่ค่า KPI`,
+    });
+  }
   return {
     inputs,
     value: avg,
-    extras: unanswered
-      ? [{ key: "no_action_time", label: "ยังไม่บันทึกเวลาเริ่มดำเนินการ", value: unanswered }]
-      : undefined,
+    extras: extras.length ? extras : undefined,
     recordCount,
     records: input.withRecords ? buildRecords() : undefined,
   };
@@ -639,7 +666,9 @@ export function computeRequestAckSla(input: AutoInput): AutoResult {
     // ไม่มีค่า SLA ตั้งไว้สำหรับ stream/ระดับนี้เลย — ตกไปนับเป็น "ยังไม่มี SLA อ้างอิง" ไม่ได้
     // ดังนั้น fallback 24 ชม. (1440 นาที) เป็นค่ากลางที่กว้างพอไม่ให้ตัดสินผิดพลาดรุนแรง
     const minutes = (minutesByPriority && minutesByPriority[t.priority]) ?? 1440;
-    const due = addBusinessMinutes(t.createdAt, minutes, input.businessHours);
+    // เส้น "ตอบรับ" ไม่ใช้กฎเลื่อนฐาน (จะกลบการรับเรื่องที่ช้าจริง) มีแค่กฎกันการยกระดับหลังรับเรื่อง
+    // ไปแล้วย้อนทำให้สายขึ้นมา — ตัวเดียวกับที่กระดานใช้ (ดู respondDueDate ใน request-priority.ts)
+    const due = respondDueDate(t.createdAt, minutes, t.priorityChangedAt, t.respondedAt, input.businessHours);
     const mkCells = () => [
       t.reporterName ?? null,
       t.departmentName ?? null,

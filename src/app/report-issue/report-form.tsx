@@ -1,5 +1,6 @@
 "use client";
 
+import { IMPACT_META, type PriorityLevel } from "@/lib/request-priority";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Site, TicketFieldType } from "@prisma/client";
@@ -138,10 +139,17 @@ export function ReportForm({ departments, sites, fields, maxFiles, priorityLabel
     if (deptId) setStr(departmentFieldKey, deptId);
   }
 
-  function optionsFor(f: FieldDTO): { value: string; label: string }[] {
+  function optionsFor(f: FieldDTO): { value: string; label: string; hint?: string }[] {
     if (f.source === "department") return departments.map((d) => ({ value: String(d.id), label: departmentLabel(d) }));
     if (f.source === "site") return [...sites.map((s) => ({ value: s.name, label: `${s.code} — ${s.name}` })), { value: OTHER, label: "อื่นๆ (ระบุสถานที่)" }];
-    return f.options.map((o) => ({ value: o, label: f.mapsTo === "priority" ? (priorityLabels[o] ?? o) : o }));
+    // ช่องนี้ถาม "ผลกระทบต่องานของผู้แจ้ง" ไม่ใช่ "ด่วนแค่ไหน" (docs/adr/0018) — ผู้แจ้งตอบคำถามแรกได้
+    // ถูกเสมอเพราะเป็นข้อเท็จจริงของตัวเอง ส่วนคำถามหลังเขาไม่มีทางรู้ (ไม่เห็นคิวงานของทีม)
+    // ป้าย priorityLabels ที่แอดมินตั้งเองยังใช้กับ *ผลลัพธ์* (badge ความสำคัญ) เหมือนเดิมทุกจุด
+    return f.options.map((o) => ({
+      value: o,
+      label: f.mapsTo === "priority" ? (IMPACT_META[o as PriorityLevel]?.label ?? priorityLabels[o] ?? o) : o,
+      hint: f.mapsTo === "priority" ? IMPACT_META[o as PriorityLevel]?.hint : undefined,
+    }));
   }
 
   function validate(): Record<string, string> {
@@ -377,7 +385,10 @@ export function ReportForm({ departments, sites, fields, maxFiles, priorityLabel
                   return (
                     <label key={o.value} className={cn("flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-xl border px-3.5 py-2.5 text-sm transition-colors", on ? "border-[hsl(var(--svc)/0.4)] bg-[hsl(var(--svc)/0.1)] text-foreground" : "border-border bg-background/60 text-muted-foreground hover:bg-muted/40")}>
                       <input type={f.type} name={f.key} checked={on} onChange={() => (f.type === "checkbox" ? toggleArr(f.key, o.value) : setStr(f.key, o.value))} className="h-4 w-4 accent-[hsl(var(--svc))]" />
-                      {o.label}
+                      <span className="min-w-0">
+                        {o.label}
+                        {o.hint && <span className="block text-2xs text-muted-foreground">{o.hint}</span>}
+                      </span>
                     </label>
                   );
                 })}

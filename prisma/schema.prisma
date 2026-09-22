@@ -2163,7 +2163,24 @@ model RepairRequest {
   description       String
   incidentDate      DateTime?       @map("incident_date") @db.Date
   location          String          @db.VarChar(200)
+  /// **ค่าที่ระบบคำนวณ ไม่ใช่ค่าที่ใครเลือก** = ช่องที่ impact ตัดกับ urgency ในตาราง 3x3
+  /// (ดู src/lib/request-priority.ts และ docs/adr/0018) — เก็บลงคอลัมน์จริงเพราะทั้งเส้นตายบนกระดาน
+  /// และสูตร KPI M2/P1 อ่านค่านี้ ถ้าคำนวณสดตอนอ่านจะกลายเป็นคนละเลขกันทันทีที่ตารางเปลี่ยน
   priority          RequestPriority @default(medium)
+  /// ผลกระทบต่องานของผู้แจ้ง — **คำให้การของผู้แจ้งเอง** (ช่องเดียวที่ฟอร์มสาธารณะถามแล้วเขาตอบถูกได้จริง)
+  /// IT แก้ทับได้แต่ต้องกรอกเหตุผล เพราะเป็นการลบคำให้การของอีกคน (ดู docs/adr/0018)
+  impact            RequestPriority @default(medium)
+  /// โอกาสลาม — ความเห็นวิชาชีพของ IT ว่าถ้าไม่แตะตอนนี้จะลาม/เลยเดดไลน์/ข้อมูลเสียหายไหม
+  /// **null = ยังไม่มีใครใน IT ประเมิน** ไม่ใช่ค่าเริ่มต้น — ตอนคำนวณตีเป็น medium ซึ่งให้ผลเท่ากับ impact
+  /// ทุกช่องพอดี (ใบที่ยังไม่มีใครแตะจึงเดินตามเสียงผู้แจ้งล้วน ๆ) ที่ต้องเก็บเป็น null เพื่อให้ตอบคำถาม
+  /// "เดือนที่แล้วมีกี่ใบที่ปิดไปโดยไม่เคยมีใครประเมิน" ได้ ซึ่งถ้าตั้ง default ไว้จะตอบไม่ได้ตลอดกาล
+  urgency           RequestPriority?
+  urgencyAssessedAt DateTime?       @map("urgency_assessed_at")
+  urgencyAssessedByEmail String?    @map("urgency_assessed_by_email") @db.VarChar(120)
+  /// เวลาที่ `priority` ที่คำนวณได้เปลี่ยนล่าสุด — ใช้ "เลื่อนฐานเส้นตาย": ถ้าเส้นตายตามระดับใหม่ผ่านไป
+  /// แล้ว ณ ตอนยกระดับ ให้นับ SLA ใหม่จากเวลานี้แทน `createdAt` ไม่งั้นการประเมินที่ซื่อสัตย์จะทำให้ใบ
+  /// กลายเป็นเกิน SLA ทันที แล้วจะไม่มีใครกล้ายกระดับอีกเลย (ดู docs/adr/0018)
+  priorityChangedAt DateTime?       @map("priority_changed_at")
   status            RequestStatus   @default(new)
   extraData         Json?           @map("extra_data") // คำตอบของ custom fields (จาก TicketField)
   attachments       String[]        @default([]) // path รูปแนบใน Supabase Storage (ไม่เก็บใน DB)
@@ -4479,6 +4496,13 @@ enum IncidentCategory {
   cloud
 }
 
+/// ความรับผิดชอบของเหตุขัดข้อง — แยกจาก IncidentCategory โดยเจตนา (ดู docs/adr/0019)
+enum IncidentResponsibility {
+  internal
+  external
+  undetermined
+}
+
 /// ทะเบียนเหตุขัดข้องระบบส่วนกลาง — ต้นทางของ KPI M3 และเป็นประวัติ downtime ขององค์กรในตัวเอง
 ///
 /// เก็บ 3 เวลาแยกกันโดยเจตนา เพื่อ**แยกช่วงที่ IT ควบคุมได้ ออกจากช่วงที่รอภายนอก**:
@@ -4495,7 +4519,15 @@ model SystemIncident {
   category        IncidentCategory
   detectedAt      DateTime         @map("detected_at")
   actionStartedAt DateTime?        @map("action_started_at")
+  /// เวลาที่ผู้ใช้กลับมาทำงานได้ด้วยวิธีใดก็ตาม รวมทางเลี่ยงชั่วคราว (เช่นวางตัวปล่อยสัญญาณสำรอง)
+  /// = **จุดจบของงานกู้สถานการณ์ที่ IT ทำเอง** ต่างจาก restoredAt ที่เป็นเวลาที่ระบบจริงกลับมาปกติ
+  /// ซึ่งเหตุจากภายนอกเป็นผู้ให้บริการกำหนดทั้งหมด — ช่วงระหว่างสองค่านี้คือเวลารอที่เป็นของคนอื่น
+  /// และเป็นหลักฐานที่ใช้ต่อรองกับผู้ให้บริการ (ดู docs/adr/0019) · ไม่บังคับกรอก เหตุที่ไม่มีทางเลี่ยงเว้นว่าง
+  mitigatedAt     DateTime?        @map("mitigated_at")
   restoredAt      DateTime?        @map("restored_at")
+  /// ความผิดอยู่ที่ใคร — รู้หลังสืบเสร็จ (ต่างจาก category ที่รู้ตั้งแต่นาทีแรกว่าระบบอะไรล่ม)
+  /// เป็นภายนอกให้ผูก vendorId ด้วย เพื่อตอบได้ว่าเจ้าไหนทำระบบล่มกี่ครั้ง (ดู docs/adr/0019)
+  responsibility  IncidentResponsibility @default(undetermined)
   title           String           @db.VarChar(200)
   cause           String?
   note            String?

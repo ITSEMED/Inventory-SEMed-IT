@@ -34,6 +34,7 @@ export const REPORT_SECTIONS: { title: string; desc: string; links: ReportLink[]
       { href: "/reports/repair-requests", label: "รายงานคำร้องแจ้งปัญหา", desc: "ปริมาณคำร้อง ประเภทปัญหา และเวลาตอบสนอง (เฉพาะงาน IT support)", icon: "FileBarChart" },
       { href: "/reports/his", label: "รายงานคำร้องระบบ HIS", desc: "ปริมาณ/สถานะคำร้อง HIS + %ตอบรับทัน SLA (KPI P1) — PDF ยื่น QMR ได้", icon: "FileBarChart" },
       { href: "/reports/crm", label: "รายงานคำร้องระบบ CRM", desc: "ปริมาณ/สถานะคำร้อง CRM + %ตอบรับทัน SLA (KPI P1) — PDF ยื่น QMR ได้", icon: "FileBarChart" },
+      { href: "/reports/incidents", label: "เหตุขัดข้องระบบส่วนกลาง", desc: "ความถี่ · เวลาที่ผู้ใช้เดือดร้อน · เวลารอผู้ให้บริการ — กรองรายเจ้าแล้วพิมพ์ส่งได้", icon: "Radar" },
       { href: "/reports/mttr", label: "เวลาซ่อมเฉลี่ย (MTTR)", desc: "ซ่อมเสร็จเร็วแค่ไหน แยกตามประเภท/ร้าน", icon: "Timer" },
       { href: "/reports/maintenance", label: "Predictive Maintenance", desc: "เครื่องที่มีแนวโน้มจะเสีย จากสถิติซ่อมย้อนหลัง", icon: "TrendingDown" },
       { href: "/reports/vendors", label: "คะแนนร้านซ่อม (Vendor Scorecard)", desc: "เทียบร้านซ่อมด้วยเวลา ค่าใช้จ่าย และงานซ่อมซ้ำ", icon: "Store" },

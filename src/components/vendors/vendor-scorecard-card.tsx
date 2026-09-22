@@ -16,7 +16,7 @@ export function VendorScorecardCard({ scorecard, avgTurnaroundAllVendors, incide
   /** ค่าเฉลี่ยเวลาซ่อมของทุกร้าน — ใช้บอกว่าร้านนี้เร็ว/ช้ากว่าค่ากลางเท่าไร (null = เทียบไม่ได้) */
   avgTurnaroundAllVendors: number | null;
   /** เวลารอผู้ให้บริการเฉลี่ยตอนเกิดเหตุขัดข้องระบบ — คนละเรื่องกับใบซ่อมปกติ (ดู KPI M3) */
-  incidentWaitStats?: { count: number; avgMinutes: number | null };
+  incidentWaitStats?: { count: number; avgMinutes: number | null; totalMinutes?: number };
 }) {
   const waitBlock = incidentWaitStats && incidentWaitStats.count > 0 ? (
     <div className="rounded-xl border border-border bg-card/60 px-3.5 py-3">
@@ -31,7 +31,9 @@ export function VendorScorecardCard({ scorecard, avgTurnaroundAllVendors, incide
         </span>
       </div>
       <p className="mt-1 text-xs text-muted-foreground">
-        จากเหตุขัดข้องระบบที่ผูกกับร้านนี้ {incidentWaitStats.count.toLocaleString("th-TH")} ครั้ง — ใช้ต่อรอง SLA/เปลี่ยนผู้ให้บริการได้
+        จากเหตุขัดข้องระบบที่ผูกกับร้านนี้ {incidentWaitStats.count.toLocaleString("th-TH")} ครั้ง
+        {incidentWaitStats.totalMinutes ? ` · รวม ${(incidentWaitStats.totalMinutes / 60).toFixed(1)} ชม.` : ""}
+        {" — นับเฉพาะช่วงหลังจากทีมวางทางเลี่ยงให้ผู้ใช้ทำงานต่อได้แล้ว จึงเป็นเวลารอของผู้ให้บริการล้วน ๆ ใช้ต่อรอง SLA ได้"}
       </p>
     </div>
   ) : null;

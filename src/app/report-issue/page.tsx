@@ -83,9 +83,10 @@ export default async function ReportIssuePage({ searchParams }: { searchParams: 
   const heroSubtitle = isItSupport ? t.form_subtitle : "แจ้งปัญหาการใช้งานระบบ ให้ผู้ดูแลระบบเข้าดำเนินการแก้ไข";
   const footerNote = isItSupport ? t.form_footer : "ระบบนี้ไม่ต้องเข้าสู่ระบบ ข้อมูลจะถูกส่งตรงถึงผู้ดูแลระบบที่รับผิดชอบระบบนี้";
   const responderLabel = isItSupport ? "ฝ่าย IT" : "ผู้ดูแลระบบ";
-  const slaNote = `${responderLabel} ตอบรับภายใน ${(["high", "medium", "low"] as Priority[])
-    .map((k) => `${cfg.priorityLabels[k] ?? k} ${fmtMinutes(stream.sla.respondMinutes[k])}`)
-    .join(" · ")}`;
+  // ⚠️ ห้ามเขียนว่า "เลือกระดับนี้แล้วจะได้รับการตอบรับภายใน X" อีก — ตั้งแต่ 2569-09-21 ระดับความสำคัญ
+  // ไม่ได้มาจากช่องนี้ช่องเดียวแล้ว แต่มาจากผลกระทบ (ผู้แจ้ง) × โอกาสลาม (IT) จึงสัญญาเวลาตรงนี้ไม่ได้
+  // (docs/adr/0018) · บอกแค่กรอบเวลาตอบรับที่เร็วที่สุดซึ่งเป็นความจริงเสมอไม่ว่าผลจะออกมาระดับไหน
+  const slaNote = `บอกตามจริงว่างานของคุณติดขัดแค่ไหน — ทีมจะประเมินความเร่งด่วนเชิงเทคนิคเพิ่มอีกชั้นหลังรับเรื่อง · ${responderLabel} ตอบรับเร็วที่สุดภายใน ${fmtMinutes(stream.sla.respondMinutes.high)}`;
   const SERVICE = PUBLIC_SERVICES[serviceKey];
 
   const fieldDTO = fields.map((f) => ({

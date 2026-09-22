@@ -4,7 +4,7 @@ import { memo } from "react";
 import { Badge } from "@/components/ui/badge";
 import { cn, TH_TIME_ZONE } from "@/lib/utils";
 import { Paperclip, MapPin, Wrench, Trash2, PauseCircle, ThumbsUp, MessageSquare } from "lucide-react";
-import { PRIORITY_META, REPAIR_STATUS, type Row, type Staff } from "./shared";
+import { PRIORITY_META, REPAIR_STATUS, priorityOriginTitle, type Row, type Staff } from "./shared";
 import { useRequestWorkflow } from "./workflow";
 import { useTicketLabels } from "./ticket-labels";
 import { StatusPill, AssigneePill } from "./row-selects";
@@ -134,7 +134,12 @@ function RequestRowInner({ row: r, staff, nameOf, nowMs, busy, selected, onToggl
 
       {/* 5. ความสำคัญ — มีคอลัมน์ของตัวเองแล้ว จึงไม่ต้องมีแถบสีซ้ายมือ/ข้อความซ้ำในเซลล์อื่นอีก */}
       <div className="pointer-events-none relative min-w-0">
-        <Badge className={cn("max-w-full truncate", pm.className)}>{prioLabels[r.priority] ?? pm.short}</Badge>
+        {/* ความสำคัญเป็นค่าที่ระบบคำนวณจากสองแกน (docs/adr/0018) — ติดจุดไว้เมื่อ IT ยังไม่ประเมิน
+            โอกาสลาม เพราะแปลว่าใบนี้ยังเดินตามเสียงผู้แจ้งล้วน ๆ ยังไม่มีใครในทีมดูจริง */}
+        <Badge className={cn("max-w-full truncate", pm.className)} title={priorityOriginTitle(r)}>
+          {prioLabels[r.priority] ?? pm.short}
+          {!r.urgency && <span aria-hidden className="ml-1 opacity-70">•</span>}
+        </Badge>
       </div>
 
       {/* 6. ผู้รับผิดชอบ */}

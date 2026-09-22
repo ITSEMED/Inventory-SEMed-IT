@@ -1,3 +1,4 @@
+import { vendorWaitMinutes } from "@/lib/incident-report";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { PageShell } from "@/components/layout/page-shell";
@@ -97,7 +98,7 @@ export default async function VendorDetailPage({ params }: { params: Promise<{ v
     // เหตุขัดข้องระบบที่ผูกกับผู้ให้บริการรายนี้ — ใช้ทำ "เวลารอผู้ให้บริการเฉลี่ย" (ดู KPI M3)
     prisma.systemIncident.findMany({
       where: { vendorId: id, deletedAt: null },
-      select: { detectedAt: true, actionStartedAt: true, restoredAt: true },
+      select: { detectedAt: true, actionStartedAt: true, mitigatedAt: true, restoredAt: true },
     }),
   ]);
   if (!vendor) notFound();
@@ -158,15 +159,15 @@ export default async function VendorDetailPage({ params }: { params: Promise<{ v
   const avgTurnaroundRaw = avgTurnaroundRows[0]?.avgDays;
   const avgTurnaroundAllVendors = avgTurnaroundRaw != null ? Number(avgTurnaroundRaw) : null;
 
-  // เวลารอผู้ให้บริการเฉลี่ย (เหตุขัดข้อง) — ช่วงจาก "เริ่มดำเนินการ/แจ้งผู้ให้บริการ" ถึง "กู้คืนได้"
-  // คนละช่วงกับ KPI M3 (ซึ่งวัดแค่ "รู้เหตุ → เริ่มลงมือ" ที่ IT คุมได้) — ตัวนี้คือช่วงที่ IT คุมไม่ได้
-  // สะสมไว้เป็นหลักฐานต่อรอง SLA/เปลี่ยนผู้ให้บริการ (ดู CLAUDE.md หัวข้อ M3)
-  const waitMinutesList = vendorIncidents
-    .filter((i) => i.actionStartedAt && i.restoredAt)
-    .map((i) => Math.max(0, (i.restoredAt!.getTime() - i.actionStartedAt!.getTime()) / 60000));
+  // เวลารอผู้ให้บริการ = **ผู้ใช้กลับมาทำงานได้ → ระบบจริงกลับมาปกติ** (ไม่ใช่ "เริ่มลงมือ → กู้คืน"
+  // แบบเดิม ซึ่งรวมช่วงที่ทีมเรากำลังวางทางเลี่ยงอยู่เข้าไปด้วย ทำให้ตัวเลขที่จะเอาไปต่อรองสูงเกินจริง
+  // และผู้ให้บริการโต้กลับได้ทันที) — คนละช่วงกับ KPI M3 ที่วัดแค่ "รู้เหตุ → เริ่มลงมือ" ที่ IT คุมได้
+  // สูตรมาจาก src/lib/incident-report.ts ที่เดียว ใช้ร่วมกับ /reports/incidents (ดู docs/adr/0019)
+  const waitMinutesList = vendorIncidents.map(vendorWaitMinutes).filter((v): v is number => v != null);
   const incidentWaitStats = {
     count: vendorIncidents.length,
     avgMinutes: waitMinutesList.length ? waitMinutesList.reduce((a, b) => a + b, 0) / waitMinutesList.length : null,
+    totalMinutes: waitMinutesList.reduce((a, b) => a + b, 0),
   };
 
   return (

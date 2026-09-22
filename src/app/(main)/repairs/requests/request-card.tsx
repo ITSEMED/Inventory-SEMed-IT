@@ -5,7 +5,7 @@ import { Select } from "@/components/ui/select";
 import { cn, formatDate } from "@/lib/utils";
 import { Paperclip, MapPin, UserCircle2, ChevronRight, Wrench, PauseCircle, ThumbsUp, MessageSquare, CalendarClock } from "lucide-react";
 import { KanbanCard } from "@/components/kanban/kanban-board";
-import { PRIORITY_META, REPAIR_STATUS, STATUS_META, type Row, type Staff } from "./shared";
+import { PRIORITY_META, REPAIR_STATUS, STATUS_META, priorityOriginTitle, type Row, type Staff } from "./shared";
 import { useRequestWorkflow } from "./workflow";
 import { useTicketLabels } from "./ticket-labels";
 import { StreamStrip, streamNumberTone } from "./stream-badge";
@@ -83,7 +83,11 @@ export function RequestCard({ row: r, staff, nameOf, nowMs, busy, onOpen, onStat
             ถ้าตัดด้วย … จะเหลือแต่ส่วนวันที่ซึ่งซ้ำกันทั้งกอง แยกใบไม่ออก · ป้ายตกไปบรรทัดถัดไปแทนได้ */}
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
           <span className={cn("font-mono text-2xs", streamNumberTone(r.streamCode))}>{r.requestNo}</span>
-          <Badge className={cn("shrink-0", pm.className)}>{prioLabel}</Badge>
+          <Badge className={cn("shrink-0", pm.className)} title={priorityOriginTitle(r)}>
+            {prioLabel}
+            {/* จุดเล็ก = ยังไม่มีใครใน IT ประเมินโอกาสลาม (ดู docs/adr/0018) */}
+            {!r.urgency && <span aria-hidden className="ml-1 opacity-70">•</span>}
+          </Badge>
           {wide && <Badge variant={sm.variant} className="shrink-0">{statusLabel(r.status)}</Badge>}
         </div>
         <ChevronRight className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-primary" />

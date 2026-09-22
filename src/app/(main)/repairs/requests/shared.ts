@@ -1,3 +1,4 @@
+import { IMPACT_META, URGENCY_META, type PriorityLevel } from "@/lib/request-priority";
 import type { RepairStatus } from "@prisma/client";
 import { REPAIR_STATUS_LABEL } from "@/lib/repair-status";
 import { TH_TIME_ZONE } from "@/lib/utils";
@@ -6,7 +7,15 @@ export type Extra = Record<string, { label: string; value: unknown }>;
 export type Row = {
   id: number; requestNo: string; trackToken: string | null; reporterName: string; reporterPhone: string | null;
   departmentId: number | null; departmentName: string | null;
-  location: string; problemTypes: string[]; description: string; priority: string; status: string;
+  location: string; problemTypes: string[]; description: string; status: string;
+  /** **ค่าที่ระบบคำนวณจากสองแกน ไม่ใช่ค่าที่ใครเลือก** (ดู src/lib/request-priority.ts + docs/adr/0018) */
+  priority: string;
+  /** ผลกระทบต่องานของผู้แจ้ง — คำให้การของผู้แจ้งเอง */
+  impact: string;
+  /** โอกาสลามตามความเห็น IT — **null = ยังไม่มีใครประเมิน** (ต่างจากประเมินแล้วได้ "ปานกลาง") */
+  urgency: string | null;
+  /** ใครประเมินโอกาสลาม เมื่อไร — ใช้แสดงที่มาของ priority บนหน้าใบ */
+  urgencyAssessedAt: string | null; urgencyAssessedByEmail: string | null;
   incidentDate: string | null; createdAt: string;
   /** เวลาปิดงานจริง — null ตราบที่ยังไม่ปิด (รวมตอน "ส่งซ่อมอยู่") ใช้แสดงเวลาในขั้นสุดท้ายของ stepper */
   closedAt: string | null;
@@ -176,3 +185,14 @@ export function makeTriageSort(openish: (status: string) => boolean) {
 
 /** triage ของบอร์ด IT (ค่าเริ่มต้นเดิม) */
 export const triageSort = makeTriageSort(isOpenish);
+
+/**
+ * ข้อความอธิบายที่มาของ "ความสำคัญ" — ใช้เป็น tooltip บนป้ายทั้งการ์ดและแถวตาราง
+ * ตั้งแต่ 2569-09-21 ค่านี้ไม่ใช่สิ่งที่ใครเลือกอีกต่อไป ถ้าไม่บอกที่มาจะมีคนถามทุกสัปดาห์ว่าทำไมใบนี้
+ * ได้ระดับนี้ (ดู docs/adr/0018)
+ */
+export function priorityOriginTitle(r: Pick<Row, "impact" | "urgency">): string {
+  const impact = IMPACT_META[(r.impact as PriorityLevel) ?? "medium"]?.label ?? r.impact;
+  const urgency = r.urgency ? URGENCY_META[r.urgency as PriorityLevel]?.label : null;
+  return `ความสำคัญ = ผลกระทบ "${impact}" (ผู้แจ้ง) × ${urgency ? `โอกาสลาม "${urgency}" (IT)` : "โอกาสลาม: ยังไม่มีใครใน IT ประเมิน"}`;
+}

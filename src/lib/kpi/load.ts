@@ -91,9 +91,9 @@ function monthRange(year: number, months: number[]): { from: Date; to: Date } {
 }
 
 type SourceData = {
-  tickets: { id: number; requestNo: string; createdAt: Date; priority: string; closedAt: Date | null; handedOffAt: Date | null; pauses: { startedAt: Date; endedAt: Date | null }[]; streamCode: string; respondedAt: Date | null; reporterName: string; departmentName: string | null; summary: string }[];
+  tickets: { id: number; requestNo: string; createdAt: Date; priority: string; closedAt: Date | null; handedOffAt: Date | null; pauses: { startedAt: Date; endedAt: Date | null }[]; streamCode: string; respondedAt: Date | null; priorityChangedAt: Date | null; reporterName: string; departmentName: string | null; summary: string }[];
   onboardings: { approvedAt: Date | null; completedAt: Date | null }[];
-  incidents: { id: number; category: "network" | "server" | "cloud"; detectedAt: Date; actionStartedAt: Date | null; title: string }[];
+  incidents: { id: number; category: "network" | "server" | "cloud"; detectedAt: Date; actionStartedAt: Date | null; mitigatedAt: Date | null; title: string }[];
   projects: { id: number; name: string; departmentName: string | null; completedAt: Date | null; departmentId: number | null; docStatus: "draft" | "submitted" | "reviewing" | "approved" }[];
   designRequests: DesignRequestInput[];
 };
@@ -110,6 +110,7 @@ async function loadSourceData(year: number): Promise<SourceData> {
         id: true, requestNo: true,
         createdAt: true, priority: true, closedAt: true, status: true, convertedTicketId: true, updatedAt: true,
         respondedAt: true,
+        priorityChangedAt: true,
         stream: { select: { code: true } },
         // เวลาที่แปลงเป็นใบซ่อมจริง = createdAt ของใบซ่อมที่ผูกอยู่ (ดูคอมเมนต์ที่ handedOffAt ด้านล่าง)
         convertedTicket: { select: { createdAt: true } },
@@ -131,7 +132,7 @@ async function loadSourceData(year: number): Promise<SourceData> {
     }),
     prisma.systemIncident.findMany({
       where: { deletedAt: null, detectedAt: { gte: from, lte: to } },
-      select: { id: true, category: true, detectedAt: true, actionStartedAt: true, title: true },
+      select: { id: true, category: true, detectedAt: true, actionStartedAt: true, mitigatedAt: true, title: true },
     }),
     // Y1 นับตามปีปฏิทินที่ปิดจบจริง ไม่ใช่ปีงบ (fiscalYearBE) — กรองตรงที่ completedAt เท่านั้น
     // ไม่กรองด้วย fiscalYearBE เพราะโครงการที่เริ่มปีงบหนึ่งอาจปิดจบข้ามปีปฏิทินได้
@@ -186,6 +187,7 @@ async function loadSourceData(year: number): Promise<SourceData> {
       pauses: r.pauses,
       streamCode: r.stream.code,
       respondedAt: r.respondedAt,
+      priorityChangedAt: r.priorityChangedAt,
       reporterName: [r.reporterName, r.reporterSurname].filter(Boolean).join(" "),
       departmentName: r.department?.name ?? null,
       // ตัดที่ 160 ตัวอักษรตั้งแต่ต้นทาง — description เป็น free text ไม่จำกัดความยาว ถ้าไม่ตัดที่นี่
@@ -210,6 +212,7 @@ async function loadSourceData(year: number): Promise<SourceData> {
       category: i.category as "network" | "server" | "cloud",
       detectedAt: i.detectedAt,
       actionStartedAt: i.actionStartedAt,
+      mitigatedAt: i.mitigatedAt,
       title: i.title,
     })),
     projects: projects.map((p) => ({

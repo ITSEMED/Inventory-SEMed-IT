@@ -3,6 +3,9 @@ import type { TicketConfig } from "@/lib/ticket-config";
 import { type BusinessHoursConfig, DEFAULT_BUSINESS_HOURS, addBusinessMinutes } from "@/lib/business-hours";
 import { mergeStreamSla, slaMinutesFor } from "@/lib/stream-sla";
 import { computePausedBusinessMinutes } from "@/lib/work-pause";
+import { resolveDueDate, respondDueDate } from "@/lib/request-priority";
+import { computeEffectiveDueDate } from "@/lib/design/pause";
+import { isProgrammerStream } from "@/lib/programmer-workflow";
 import { OPENISH_STATUSES, type Row } from "./shared";
 
 // นาฬิกา SLA เดินเฉพาะตอนที่งานยังอยู่ในมือ IT — ดู isOpenish ใน shared.ts ว่าทำไม converted ไม่นับ
@@ -63,9 +66,22 @@ export function toRow(
     hardStop: r.closedAt ?? new Date(now),
     cfg: businessHours,
   });
-  const rawResolveDue = addBusinessMinutes(r.createdAt, slaMinutesFor(sla.resolveMinutes, r.priority, sla.defaultMinutes), businessHours);
-  const resolveDueMs = (pausedMinutes > 0 ? addBusinessMinutes(rawResolveDue, pausedMinutes, businessHours) : rawResolveDue).getTime();
-  const responseDueMs = addBusinessMinutes(r.createdAt, slaMinutesFor(sla.respondMinutes, r.priority, sla.defaultMinutes), businessHours).getTime();
+  // เส้นตายทั้งสองเส้นมาจาก request-priority.ts ที่เดียว (ตัวเดียวกับที่ kpi/compute.ts ใช้) เพราะมีกฎ
+  // "เลื่อนฐาน" เมื่อระดับถูกยกขึ้นหลังเส้นตายเดิมผ่านไปแล้ว — ดู docs/adr/0018 · ห้ามเรียก
+  // addBusinessMinutes(createdAt, ...) ตรง ๆ ที่นี่อีก ไม่งั้นธงบนกระดานกับตัวเลข KPI จะแยกจากกัน
+  const rawResolveDue = resolveDueDate(r.createdAt, slaMinutesFor(sla.resolveMinutes, r.priority, sla.defaultMinutes), r.priorityChangedAt, businessHours);
+  const slaResolveDue = pausedMinutes > 0 ? addBusinessMinutes(rawResolveDue, pausedMinutes, businessHours) : rawResolveDue;
+  // งาน HIS/CRM: **วันที่โปรแกรมเมอร์ประเมินเองชนะ SLA ตายตัวเสมอเมื่อมีค่า** (ตกลงกับผู้ใช้ 2569-09-21)
+  // เหตุผล: บั๊กมีตั้งแต่จบใน 10 นาทีถึงต้องรื้อ query เป็นวัน ไม่มีตัวเลขตายตัวไหนถูกสำหรับทุกใบ คนเดียว
+  // ที่รู้คือคนที่เปิดโค้ดดูแล้ว — ซึ่งคือสิ่งที่ committedDueDate มีไว้ทำอยู่แล้ว (docs/adr/0012) แต่เดิม
+  // เป็นแค่ป้ายประดับ ไม่มีผลกับอะไรเลย ขณะที่ธงแดงบนการ์ดมาจากตัวเลขที่ไม่มีใครเชื่อ · SLA ยังทำหน้าที่
+  // เป็นเพดานสำหรับใบที่ยังไม่มีใครประเมิน (ซึ่งควรแดงจริง เพราะไม่มีใครแตะ)
+  // ผู้แจ้งเห็นวันนี้ที่หน้าติดตามและทุกการแก้มี audit log — การเลื่อนวันจึงไม่ใช่การแอบต่อเวลา
+  const committedDue = isProgrammerStream(r.stream.code) && r.committedDueDate
+    ? computeEffectiveDueDate(r.committedDueDate, pausedMinutes, businessHours)
+    : null;
+  const resolveDueMs = (committedDue ?? slaResolveDue).getTime();
+  const responseDueMs = respondDueDate(r.createdAt, slaMinutesFor(sla.respondMinutes, r.priority, sla.defaultMinutes), r.priorityChangedAt, r.respondedAt, businessHours).getTime();
   const open = OPEN.has(r.status);
   // ข้อความล่าสุดที่ผู้แจ้งพิมพ์เองจากหน้าติดตาม (authorEmail = null) — ใช้ติดป้ายบนกระดาน
   const reporterRepliedAt = (r.comments ?? [])
@@ -84,6 +100,10 @@ export function toRow(
     problemTypes: r.problemTypes,
     description: r.description,
     priority: r.priority,
+    impact: r.impact,
+    urgency: r.urgency,
+    urgencyAssessedAt: r.urgencyAssessedAt ? r.urgencyAssessedAt.toISOString() : null,
+    urgencyAssessedByEmail: r.urgencyAssessedByEmail,
     status: r.status,
     incidentDate: r.incidentDate ? r.incidentDate.toISOString() : null,
     createdAt: r.createdAt.toISOString(),

@@ -658,11 +658,12 @@ const M3 = metric({
   autoSourceKey: "incident_response_time",
   inputs: [
     { key: "network", label: "Network" },
+    { key: "server", label: "Server" },
     { key: "cloud", label: "Cloud" },
   ],
 });
 
-test("M3 ค่า KPI = เวลาเริ่มดำเนินการเฉลี่ย · ค่าดิบ = จำนวนเหตุแยกประเภท (Network/Cloud เท่านั้น)", () => {
+test("M3 ค่า KPI = เวลาเริ่มดำเนินการเฉลี่ย · ค่าดิบ = จำนวนเหตุแยกประเภท ครบทั้ง 3 หมวด", () => {
   const r = computePeriod({
     metric: M3,
     period: PERIOD,
@@ -676,11 +677,30 @@ test("M3 ค่า KPI = เวลาเริ่มดำเนินการ�
     }),
   });
   assert.equal(r.inputs.network, 1);
-  assert.equal(r.inputs.server, undefined); // ตัดหมวด server ออกตั้งแต่ ก.ย. 2569 — ไม่ใช่ช่องค่าดิบของ M3 อีกต่อไป
+  // หมวด server กลับเข้ามาตั้งแต่ ก.ย. 2569 (ยังมีเซิร์ฟเวอร์แลป/การตลาด/บัญชี + NAS — docs/adr/0019)
+  assert.equal(r.inputs.server, 1);
   assert.equal(r.inputs.cloud, 0);
-  // ค่าเฉลี่ยต้องมาจาก network เพียงอย่างเดียว (10 นาที) — เหตุ server (30 นาที) ต้องไม่ถ่วงค่าเฉลี่ย
-  assert.equal(r.value, 10);
+  // ค่าเฉลี่ยรวมทั้ง network (10 นาที) และ server (30 นาที) = 20 นาที
+  assert.equal(r.value, 20);
   assert.equal(r.status, "pass");
+});
+
+test("M3: เวลาที่ผู้ใช้กลับมาทำงานได้เป็นข้อมูลประกอบ ไม่ถ่วงค่า KPI (docs/adr/0019)", () => {
+  const r = computePeriod({
+    metric: M3,
+    period: PERIOD,
+    stored: {},
+    now: th(2026, 10, 1, 9, 0),
+    auto: autoInput({
+      incidents: [
+        // รู้เหตุ 09:00 → เริ่มลงมือ 09:10 (ค่า KPI) → กู้สถานการณ์ได้ 09:40 (ข้อมูลประกอบ)
+        { category: "network", detectedAt: th(2026, 9, 5, 9, 0), actionStartedAt: th(2026, 9, 5, 9, 10), mitigatedAt: th(2026, 9, 5, 9, 40) },
+      ],
+    }),
+  });
+  assert.equal(r.value, 10, "ค่า KPI ต้องยังเป็นเวลาเริ่มลงมือเท่านั้น");
+  const extra = r.extras?.find((e) => e.key === "user_impact_minutes");
+  assert.equal(extra?.value, 40, "เวลาที่ผู้ใช้เดือดร้อน = รู้เหตุ → กู้สถานการณ์ได้");
 });
 
 test("M3 records: เหตุที่ยังไม่บันทึกเวลาขึ้นก่อน แล้วช้าสุด→เร็วสุด ทุกแถวมี href ไป /incidents/[id]", () => {

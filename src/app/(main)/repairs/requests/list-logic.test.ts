@@ -9,6 +9,8 @@ function row(p: Partial<Row> & { id: number }): Row {
     id: p.id, requestNo: p.requestNo ?? `RQ-${p.id}`, trackToken: null,
     reporterName: "ก", reporterPhone: null, departmentId: null, departmentName: null, location: "",
     problemTypes: [], description: "", priority: p.priority ?? "medium",
+    impact: p.impact ?? p.priority ?? "medium", urgency: p.urgency ?? null,
+    urgencyAssessedAt: null, urgencyAssessedByEmail: null,
     status: p.status ?? "new", incidentDate: null,
     createdAt: p.createdAt ?? "2026-07-01T00:00:00.000Z",
     dueDate: p.dueDate ?? "2026-07-02T00:00:00.000Z",

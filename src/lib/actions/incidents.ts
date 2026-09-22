@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import type { IncidentCategory } from "@prisma/client";
+import type { IncidentCategory, IncidentResponsibility } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireCap } from "./_session";
 import { logAudit } from "./audit";
@@ -30,7 +30,11 @@ export async function saveIncident(input: {
   /** ISO string จาก <input type="datetime-local"> */
   detectedAt: string;
   actionStartedAt?: string | null;
+  /** เวลาที่ผู้ใช้กลับมาทำงานได้ (รวมทางเลี่ยงชั่วคราว เช่นวางเน็ตสำรอง) — ดู docs/adr/0019 */
+  mitigatedAt?: string | null;
   restoredAt?: string | null;
+  /** ความผิดอยู่ที่ใคร — รู้หลังสืบเสร็จ ไม่ใช่ตอนเกิดเหตุ (แยกจาก category โดยเจตนา) */
+  responsibility?: IncidentResponsibility;
   vendorId?: number | null;
   repairRequestId?: number | null;
   repairTicketId?: number | null;
@@ -44,6 +48,7 @@ export async function saveIncident(input: {
   if (!title) return { success: false, error: "ต้องระบุเรื่อง" };
 
   const actionStartedAt = parseWhen(input.actionStartedAt);
+  const mitigatedAt = parseWhen(input.mitigatedAt);
   const restoredAt = parseWhen(input.restoredAt);
   // ตรวจลำดับเวลาให้สมเหตุผล — คีย์ผิดลำดับทำให้ KPI M3 ติดลบหรือเป็นค่าประหลาดโดยไม่มีใครสังเกต
   if (actionStartedAt && actionStartedAt < detectedAt) {
@@ -52,13 +57,23 @@ export async function saveIncident(input: {
   if (restoredAt && restoredAt < detectedAt) {
     return { success: false, error: "เวลาที่กู้คืนได้ต้องไม่ก่อนเวลาที่รู้เหตุ" };
   }
+  if (mitigatedAt && mitigatedAt < detectedAt) {
+    return { success: false, error: "เวลาที่ผู้ใช้กลับมาทำงานได้ต้องไม่ก่อนเวลาที่รู้เหตุ" };
+  }
+  // กู้สถานการณ์ด้วยทางเลี่ยง ต้องไม่หลังเวลาที่ระบบจริงกลับมาปกติ — ถ้าสลับกันแปลว่าคีย์ผิดช่อง
+  // แล้ว "เวลารอผู้ให้บริการ" (กู้ได้ → ปกติจริง) จะติดลบโดยไม่มีใครเห็น
+  if (mitigatedAt && restoredAt && mitigatedAt > restoredAt) {
+    return { success: false, error: "เวลาที่ผู้ใช้กลับมาทำงานได้ต้องไม่หลังเวลาที่ระบบกลับมาปกติจริง" };
+  }
 
   const data = {
     category: input.category,
     title,
     detectedAt,
     actionStartedAt,
+    mitigatedAt,
     restoredAt,
+    responsibility: input.responsibility ?? "undetermined",
     vendorId: input.vendorId ?? null,
     repairRequestId: input.repairRequestId ?? null,
     repairTicketId: input.repairTicketId ?? null,

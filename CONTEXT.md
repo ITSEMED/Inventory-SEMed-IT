@@ -360,6 +360,41 @@ shows two numbers: its own stream's % (what that team can act on) and the combin
 actually reconciles with `/kpi/p1_ack_sla`) — never present only the per-stream number labeled "KPI
 P1".
 
+**Impact (ผลกระทบ)**:
+How much the reporter's own work is blocked right now. It is the only priority-shaped question a
+public form can ask the reporter and get a reliable answer to, because it is a fact about their own
+situation rather than a judgement about a queue they cannot see. Held as the reporter's testimony:
+IT may correct it, but only with a recorded reason.
+_Avoid_: Urgency, Severity, Priority (Impact says nothing about how fast anyone should react).
+
+**Spread risk (โอกาสลาม)**:
+IT's professional read of what happens if nobody touches this request now — whether it spreads to
+more people, has a hard external deadline, or risks data loss. Only someone who has actually looked
+at the request can answer it. `null` means "nobody in IT has assessed this yet" and is never the
+same thing as "assessed, and the answer was medium", even though both compute the same priority.
+_Avoid_: Urgency (reads as a verdict on speed rather than on spread), Likelihood, Severity.
+
+**Computed priority**:
+`priority` is no longer chosen by anybody: it is the cell where Impact crosses Spread risk in a fixed
+3×3 table — the arithmetic mean of the two axes, rounded up when either axis is high and down when
+neither is. It is stored rather than derived on read, because both the board's deadlines and the KPI
+formulas depend on it.
+_Avoid_: reading `priority` as "what the reporter asked for" — that is Impact, and the two differ the
+moment IT assesses.
+
+**Assessment (การประเมิน)**:
+An IT member giving a Spread risk to a request. It is also acknowledgment by definition:
+`respondedAt` is stamped by whichever happens first, a status change or an Assessment, because both
+are merely evidence of the same underlying fact — a human in IT has looked at this request.
+_Avoid_: timing Assessment and acknowledgment as two separate events.
+
+**Deadline re-basing**:
+When a priority change shortens a deadline that has already passed, the new deadline is measured from
+the moment of the change instead of from intake. An honest late escalation must never make a request
+retroactively late, or nobody will ever escalate.
+_Avoid_: recomputing every deadline from `createdAt` unconditionally — that is the behaviour this
+rule replaces, not a simplification of it.
+
 ### Improvement ideas
 
 **Improvement Idea (ไอเดียปรับปรุงพัฒนาระบบ)**:
@@ -602,6 +637,45 @@ official one — has a target, gets locked per period, and is the number reporte
 look identical and still measure different things (different scope, different clock); never treat one
 as a stand-in for the other.
 _Avoid_: assuming a dashboard's percentage is "the KPI" just because it resembles one.
+
+### System incidents
+
+**System Incident (เหตุขัดข้อง)**:
+An outage of shared infrastructure lasting 10 business minutes or more — not one person's broken
+machine, which is a Request. Registered once per root cause, no matter how many systems it took down
+with it. Outages shorter than that are deliberately not registered: they leave no room for anyone to
+respond, so recording them would inflate every count while teaching the team the register is busywork.
+_Avoid_: Downtime, Outage ticket, Problem.
+
+**One incident, one root cause**:
+Consequences never get a record of their own. If the cloud is unreachable because the ISP link is
+down, that is a single `network` incident attributed to the provider, with the cloud named in its
+note — a second `cloud` incident would double every statistic later used to hold that provider to
+account, and one challenge to those numbers discredits the whole set.
+_Avoid_: registering the symptom users reported alongside the cause IT found, as two incidents.
+
+**Category vs Responsibility**:
+Category answers *what stopped working* (network / server / cloud) and is known the minute the outage
+starts. Responsibility answers *whose fault it turned out to be* (internal / external provider /
+undetermined) and is only known once someone has investigated. An internal core-switch failure is
+`network` + internal; a cut ISP line is `network` + external, linked to that Vendor.
+_Avoid_: folding the provider into the category (a separate "ISP" category) — the category would then
+be unanswerable until the investigation ends, and correcting a guess later would silently rewrite
+past per-category counts.
+
+**Mitigated vs Restored**:
+**Mitigated** is the moment users can work again by any means, including a temporary workaround such
+as a standby router — the end of IT's own recovery work. **Restored** is the moment the real system is
+healthy again, which for an external fault is decided entirely by the provider. Keeping them apart is
+the whole point: the span between them is waiting that belongs to somebody else.
+_Avoid_: a single "resolved" timestamp covering both — it answers to two different audiences at once
+and therefore to neither.
+
+**User-impacting time vs Provider-waiting time**:
+User-impacting time is detected → mitigated: what the organisation actually suffered, and the only
+part IT can shorten. Provider-waiting time is mitigated → restored. A figure that adds the two
+together can be used neither to judge the team nor to negotiate with a vendor.
+_Avoid_: MTTR as one number per incident — this system deliberately never computes one.
 
 ### Budget
 

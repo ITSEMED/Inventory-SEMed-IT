@@ -1,3 +1,4 @@
+import { computePriority } from "@/lib/request-priority";
 import { NextResponse, type NextRequest, after } from "next/server";
 import { revalidateTag } from "next/cache";
 import { prisma } from "@/lib/prisma";
@@ -162,7 +163,11 @@ export async function POST(request: NextRequest) {
       description: body.description!.trim(),
       incidentDate: parseDateInput(body.incidentDate),
       location: (body.location ?? "").trim(),
-      priority: body.priority as (typeof VALID_PRIORITIES)[number],
+      // ช่องในฟอร์มสาธารณะคือ **ผลกระทบ** (คำให้การของผู้แจ้ง) ไม่ใช่ความสำคัญโดยตรงอีกต่อไป
+      // ความสำคัญคำนวณจากตาราง impact x urgency — ตอนแจ้งยังไม่มีใครใน IT ประเมิน (urgency = null)
+      // ซึ่งตารางให้ผลเท่ากับ impact พอดี ค่าที่ได้จึงเหมือนพฤติกรรมเดิมทุกประการ (docs/adr/0018)
+      impact: body.priority as (typeof VALID_PRIORITIES)[number],
+      priority: computePriority(body.priority as (typeof VALID_PRIORITIES)[number], null),
       extraData: body.extraData && typeof body.extraData === "object" ? (body.extraData as Prisma.InputJsonValue) : undefined,
       attachments,
       ipAddress: ip,

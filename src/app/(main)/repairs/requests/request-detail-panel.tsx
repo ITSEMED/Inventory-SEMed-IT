@@ -17,7 +17,7 @@ import { Card, CardTitle } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { cn, formatDate, formatDateTime } from "@/lib/utils";
 import {
-  updateRequestStatus, setRequestPriority, assignRequest, setRequestResolution,
+  updateRequestStatus, setRequestUrgency, setRequestImpact, assignRequest, setRequestResolution,
   convertRequestToTicket, convertRequestAndIssueParts, deleteRequest, reopenRequest, transferRequestStream,
   setRequestCommittedDueDate,
 } from "@/lib/actions/repair-requests";
@@ -31,6 +31,7 @@ import type { RequestPriority, IncidentCategory } from "@prisma/client";
 import { EDITABLE_STATUSES, PRIORITY_META, REPAIR_STATUS, STATUS_META, fmtDue, isOpenish, type EditableStatus, type Row, type Staff } from "./shared";
 import { PROGRAMMER_EDITABLE_STATUSES, isProgrammerStream, streamBoardHref } from "@/lib/programmer-workflow";
 import { StreamBadge } from "./stream-badge";
+import { IMPACT_META, URGENCY_META, computePriority, type PriorityLevel } from "@/lib/request-priority";
 
 /** "รวมใช้เวลา" ตั้งแต่แจ้ง (createdAt) ถึงปิดคำร้อง (closedAt) — closedAt เก็บอยู่แล้วในฐานข้อมูล
  *  (ใช้ตัดสิน "ปิดภายใน/เกิน SLA" ด้านล่างอยู่แล้ว) แค่ยังไม่เคยแปลงเป็นระยะเวลาที่อ่านง่ายให้เห็นตรงนี้
@@ -71,6 +72,9 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
   const router = useRouter();
   const [pending, start] = useTransition();
   const [note, setNote] = useState(request.resolutionNote ?? "");
+  // ร่างค่า "ผลกระทบ" ที่กำลังจะแก้ — แยกจากค่าจริงเพราะต้องกรอกเหตุผลก่อนถึงจะบันทึกได้
+  const [impactDraft, setImpactDraft] = useState<PriorityLevel>((request.impact as PriorityLevel) ?? "medium");
+  const [impactReason, setImpactReason] = useState("");
   const [confirmDel, setConfirmDel] = useState(false);
   const [linkCopied, setLinkCopied] = useState(false);
   const [escalateCategory, setEscalateCategory] = useState<IncidentCategory>("network");
@@ -382,10 +386,69 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
                 </Select>
               )}
             </Field>
-            <Field label="ความเร่งด่วน">
-              <Select defaultValue={request.priority} onChange={(e) => apply(() => setRequestPriority(request.id, e.target.value as RequestPriority), "อัปเดตความเร่งด่วนแล้ว")}>
-                <option value="low">{prioLabel("low")}</option><option value="medium">{prioLabel("medium")}</option><option value="high">{prioLabel("high")}</option>
+            {/* ประเมินร่วมสองแกน (docs/adr/0018) — ช่องนี้เป็น "โอกาสลาม" ซึ่งเป็นแกนของ IT เท่านั้น
+                ส่วน "ผลกระทบ" เป็นคำให้การของผู้แจ้ง แก้ได้ที่ปุ่มด้านล่างและต้องกรอกเหตุผล */}
+            <Field label="โอกาสลาม (IT ประเมิน)" hint="ถ้าไม่แตะตอนนี้จะลามต่อ / เลยเดดไลน์ / เสี่ยงข้อมูลเสียหายไหม">
+              <Select
+                defaultValue={request.urgency ?? ""}
+                onChange={(e) => e.target.value && apply(() => setRequestUrgency(request.id, e.target.value as RequestPriority), "ประเมินแล้ว")}
+              >
+                {!request.urgency && <option value="">— ยังไม่ประเมิน —</option>}
+                <option value="high">{URGENCY_META.high.label} — ลามต่อ/มีเดดไลน์/เสี่ยงข้อมูล</option>
+                <option value="medium">{URGENCY_META.medium.label} — ไม่ลาม แต่ต้องทำเร็ว ๆ นี้</option>
+                <option value="low">{URGENCY_META.low.label} — รอคิวได้</option>
               </Select>
+            </Field>
+            <Field label="ความสำคัญ (ระบบคำนวณ)">
+              <div className="flex flex-wrap items-center gap-2 text-sm">
+                <Badge className={pm.className}>{prioLabel(request.priority)}</Badge>
+                <span className="text-muted-foreground">
+                  ← ผลกระทบ &quot;{IMPACT_META[(request.impact as PriorityLevel) ?? "medium"].label}&quot; (ผู้แจ้ง)
+                  {" × "}
+                  {request.urgency
+                    ? `โอกาสลาม "${URGENCY_META[request.urgency as PriorityLevel].label}" (IT)`
+                    : "โอกาสลาม: ยังไม่ประเมิน (ถือเป็นปานกลาง)"}
+                </span>
+                {request.urgencyAssessedByEmail && request.urgencyAssessedAt && (
+                  <span className="text-xs text-muted-foreground">
+                    · ประเมินโดย {request.urgencyAssessedByEmail} เมื่อ {formatDateTime(request.urgencyAssessedAt)}
+                  </span>
+                )}
+              </div>
+            </Field>
+            <Field label="ผลกระทบที่ผู้แจ้งกรอก" hint="แก้ได้ แต่เป็นการลบคำให้การของผู้แจ้ง จึงต้องระบุเหตุผล">
+              {/* ความกว้างต้องเท่ากับ dropdown อื่นในการ์ดเดียวกัน (สถานะ/โอกาสลาม/มอบหมาย) — ของเดิม
+                  บีบไว้ที่ 10rem แล้วแถวดูไม่ตรงกันชัดเจนตอนทดสอบจริง 2569-09-22 */}
+              <Select value={impactDraft} onChange={(e) => setImpactDraft(e.target.value as PriorityLevel)}>
+                <option value="high">{IMPACT_META.high.label}</option>
+                <option value="medium">{IMPACT_META.medium.label}</option>
+                <option value="low">{IMPACT_META.low.label}</option>
+              </Select>
+              {impactDraft !== request.impact && (
+                <div className="mt-2 space-y-2">
+                  <Input
+                    value={impactReason}
+                    onChange={(e) => setImpactReason(e.target.value)}
+                    placeholder="เหตุผลที่แก้ (บังคับ)"
+                  />
+                  <Button
+                    variant="secondary"
+                    className="w-full"
+                    onClick={() => apply(async () => {
+                      const r = await setRequestImpact(request.id, impactDraft as RequestPriority, impactReason);
+                      if (r.success) setImpactReason("");
+                      return r;
+                    }, "แก้ผลกระทบแล้ว")}
+                  >
+                    บันทึกการแก้ไข
+                  </Button>
+                </div>
+              )}
+              {impactDraft !== request.impact && (
+                <p className="mt-1.5 text-xs text-muted-foreground">
+                  แก้แล้วความสำคัญจะกลายเป็น &quot;{prioLabel(computePriority(impactDraft, (request.urgency as PriorityLevel) ?? null))}&quot;
+                </p>
+              )}
             </Field>
             <Field label="มอบหมายผู้รับผิดชอบ">
               <Select defaultValue={request.assignedToEmail ?? ""} onChange={(e) => apply(() => assignRequest(request.id, e.target.value || null), "มอบหมายแล้ว")}>

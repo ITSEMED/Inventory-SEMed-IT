@@ -20,7 +20,9 @@ export type IncidentRow = {
   title: string;
   detectedAt: string;
   actionStartedAt: string | null;
+  mitigatedAt: string | null;
   restoredAt: string | null;
+  responsibility: "internal" | "external" | "undetermined";
   vendorId: number | null;
   vendorName: string | null;
   requestNo: string | null;
@@ -36,8 +38,8 @@ const CATEGORY_META = {
 } as const;
 
 /** นาที → ข้อความอ่านง่าย (ใช้ทั้งช่อง "เริ่มดำเนินการใน" และ "กู้คืนใน") */
-function mins(from: string, to: string | null): { text: string; value: number | null } {
-  if (!to) return { text: "—", value: null };
+function mins(from: string | null, to: string | null): { text: string; value: number | null } {
+  if (!from || !to) return { text: "—", value: null };
   const v = Math.max(0, (new Date(to).getTime() - new Date(from).getTime()) / 60000);
   if (v < 60) return { text: `${Math.round(v)} นาที`, value: v };
   if (v < 1440) return { text: `${(v / 60).toFixed(1)} ชม.`, value: v };
@@ -116,7 +118,7 @@ export function IncidentsView({
     },
     {
       key: "response",
-      label: "เริ่มดำเนินการใน",
+      label: "เริ่มลงมือใน",
       sortable: true,
       sortValue: (r) => mins(r.detectedAt, r.actionStartedAt).value ?? Number.MAX_SAFE_INTEGER,
       filterText: (r) => mins(r.detectedAt, r.actionStartedAt).text,
@@ -130,14 +132,38 @@ export function IncidentsView({
       },
     },
     {
+      // เวลาที่องค์กรเดือดร้อนจริง = รู้เหตุ → ผู้ใช้กลับมาทำงานได้ (รวมทางเลี่ยง) — ส่วนที่ IT ย่นได้
+      // ไม่มี mitigatedAt = ยังไม่มีทางเลี่ยง ให้นับถึงเวลาที่ระบบกลับมาปกติจริงแทน (docs/adr/0019)
+      key: "userImpact",
+      label: "เดือดร้อน",
+      sortable: true,
+      sortValue: (r) => mins(r.detectedAt, r.mitigatedAt ?? r.restoredAt).value ?? -1,
+      filterText: (r) => mins(r.detectedAt, r.mitigatedAt ?? r.restoredAt).text,
+      render: (r) => (
+        <span className="tabular-nums">{mins(r.detectedAt, r.mitigatedAt ?? r.restoredAt).text}</span>
+      ),
+    },
+    {
+      // เวลารอผู้ให้บริการ = ผู้ใช้ทำงานต่อได้แล้ว → ระบบจริงกลับมาปกติ · ช่วงนี้อยู่นอกมือ IT ทั้งหมด
+      // และเป็นตัวเลขที่ใช้ต่อรองกับค่ายอินเทอร์เน็ต/ผู้ให้บริการคลาวด์
       key: "vendorWait",
       label: "รอผู้ให้บริการ",
       sortable: true,
-      sortValue: (r) => mins(r.actionStartedAt ?? r.detectedAt, r.restoredAt).value ?? -1,
-      filterText: (r) => mins(r.actionStartedAt ?? r.detectedAt, r.restoredAt).text,
+      sortValue: (r) => mins(r.mitigatedAt, r.restoredAt).value ?? -1,
+      filterText: (r) => mins(r.mitigatedAt, r.restoredAt).text,
       render: (r) => (
-        <span className="tabular-nums text-muted-foreground">
-          {mins(r.actionStartedAt ?? r.detectedAt, r.restoredAt).text}
+        <span className="tabular-nums text-muted-foreground">{mins(r.mitigatedAt, r.restoredAt).text}</span>
+      ),
+    },
+    {
+      key: "responsibility",
+      label: "สาเหตุจาก",
+      sortable: true,
+      sortValue: (r) => r.responsibility,
+      filterText: (r) => RESPONSIBILITY_LABEL[r.responsibility],
+      render: (r) => (
+        <span className={cn("whitespace-nowrap text-xs", r.responsibility === "undetermined" && "text-muted-foreground")}>
+          {RESPONSIBILITY_LABEL[r.responsibility]}
         </span>
       ),
     },
@@ -197,6 +223,13 @@ export function IncidentsView({
   );
 }
 
+/** ป้าย "สาเหตุอยู่ที่ใคร" — แหล่งเดียว ใช้ทั้งตาราง ฟอร์ม และหน้ารายละเอียด */
+export const RESPONSIBILITY_LABEL: Record<IncidentRow["responsibility"], string> = {
+  internal: "ภายในองค์กร",
+  external: "ผู้ให้บริการภายนอก",
+  undetermined: "ยังสรุปไม่ได้",
+};
+
 function IncidentForm({
   initial,
   vendors,
@@ -210,7 +243,9 @@ function IncidentForm({
   const [title, setTitle] = React.useState(initial?.title ?? "");
   const [detectedAt, setDetectedAt] = React.useState(toLocalInput(initial?.detectedAt ?? new Date().toISOString()));
   const [actionStartedAt, setActionStartedAt] = React.useState(toLocalInput(initial?.actionStartedAt ?? null));
+  const [mitigatedAt, setMitigatedAt] = React.useState(toLocalInput(initial?.mitigatedAt ?? null));
   const [restoredAt, setRestoredAt] = React.useState(toLocalInput(initial?.restoredAt ?? null));
+  const [responsibility, setResponsibility] = React.useState<IncidentRow["responsibility"]>(initial?.responsibility ?? "undetermined");
   const [vendorId, setVendorId] = React.useState(initial?.vendorId ? String(initial.vendorId) : "");
   const [cause, setCause] = React.useState(initial?.cause ?? "");
   const [note, setNote] = React.useState(initial?.note ?? "");
@@ -231,7 +266,9 @@ function IncidentForm({
             title,
             detectedAt: fromLocalInput(detectedAt),
             actionStartedAt: actionStartedAt ? fromLocalInput(actionStartedAt) : null,
+            mitigatedAt: mitigatedAt ? fromLocalInput(mitigatedAt) : null,
             restoredAt: restoredAt ? fromLocalInput(restoredAt) : null,
+            responsibility,
             vendorId: vendorId ? Number(vendorId) : null,
             cause,
             note,
@@ -241,12 +278,22 @@ function IncidentForm({
           else setError(res.error ?? "บันทึกไม่สำเร็จ");
         }}
       >
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
           <Field label="ประเภทระบบที่ขัดข้อง">
             <Select value={category} onChange={(e) => setCategory(e.target.value as IncidentRow["category"])}>
               <option value="network">Network</option>
               <option value="server">Server</option>
               <option value="cloud">Cloud</option>
+            </Select>
+          </Field>
+          {/* "ความผิดอยู่ที่ใคร" แยกจาก "ระบบอะไรล่ม" โดยเจตนา — หมวดรู้ตั้งแต่นาทีแรก ส่วนอันนี้รู้
+              หลังสืบเสร็จ (ดู docs/adr/0019) ถ้าเป็นภายนอกให้เลือกผู้ให้บริการด้วย จะได้ตอบได้ว่าเจ้าไหน
+              ทำระบบล่มกี่ครั้ง */}
+          <Field label="สาเหตุอยู่ที่ใคร" hint="รู้หลังสืบเสร็จ — เลือก 'ยังสรุปไม่ได้' ไว้ก่อนได้">
+            <Select value={responsibility} onChange={(e) => setResponsibility(e.target.value as IncidentRow["responsibility"])}>
+              <option value="undetermined">ยังสรุปไม่ได้</option>
+              <option value="internal">ภายในองค์กร (อุปกรณ์/ระบบของเราเอง)</option>
+              <option value="external">ผู้ให้บริการภายนอก</option>
             </Select>
           </Field>
           <Field label="ผู้ให้บริการ (ถ้าต้องพึ่งภายนอก)" hint="ใช้สะสมสถิติเวลารอ ไว้ต่อรอง SLA">
@@ -265,14 +312,20 @@ function IncidentForm({
           <Input value={title} onChange={(e) => setTitle(e.target.value)} required placeholder="เช่น อินเทอร์เน็ตหลักขาด ทั้งอาคาร 115" />
         </Field>
 
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+        {/* 4 ช่วงเวลา (docs/adr/0019): รู้เหตุ → เริ่มลงมือ → ผู้ใช้ทำงานต่อได้ → ระบบปกติจริง
+            เส้นแบ่งสำคัญอยู่ที่ช่องที่ 3: ก่อนหน้านั้นคือเวลาที่ผู้ใช้เดือดร้อนจริง (ฝีมือ IT)
+            หลังจากนั้นคือเวลารอผู้ให้บริการ ซึ่งเป็นหลักฐานไว้ต่อรองกับเขา */}
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
           <Field label="เวลาที่รู้เหตุ" hint="จุดเริ่มจับเวลา">
             <Input type="datetime-local" value={detectedAt} onChange={(e) => setDetectedAt(e.target.value)} required />
           </Field>
           <Field label="เริ่มลงมือ / แจ้งผู้ให้บริการ" hint="ช่วงนี้คือค่า KPI ของคุณ">
             <Input type="datetime-local" value={actionStartedAt} onChange={(e) => setActionStartedAt(e.target.value)} />
           </Field>
-          <Field label="กู้คืนได้" hint="ว่างไว้ได้ถ้ายังไม่จบ">
+          <Field label="ผู้ใช้กลับมาทำงานได้" hint="รวมทางเลี่ยงชั่วคราว เช่นวางเน็ตสำรอง">
+            <Input type="datetime-local" value={mitigatedAt} onChange={(e) => setMitigatedAt(e.target.value)} />
+          </Field>
+          <Field label="ระบบกลับมาปกติจริง" hint="ว่างไว้ได้ถ้ายังไม่จบ">
             <Input type="datetime-local" value={restoredAt} onChange={(e) => setRestoredAt(e.target.value)} />
           </Field>
         </div>

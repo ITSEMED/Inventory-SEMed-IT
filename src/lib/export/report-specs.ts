@@ -516,3 +516,61 @@ export function buildKpiSummarySpec(input: KpiSummarySpecInput): ReportSpec {
     page: { orientation: "landscape" },
   };
 }
+
+/**
+ * รายงานเหตุขัดข้องระบบส่วนกลาง (/reports/incidents) — ใบเดียวใช้ได้ทั้งเสนอผู้บริหาร (ภาพรวม ไม่กรอง)
+ * และส่งผู้ให้บริการ (กรองเฉพาะเจ้านั้น) ตามที่ตกลงกับผู้ใช้ 2569-09-21 เพราะเนื้อข้อมูลที่ทั้งสองกลุ่ม
+ * ต้องการเป็นชุดเดียวกันทั้งหมด (ความถี่ · ระยะเวลา · สาเหตุ · ใครรับผิดชอบ) ต่างกันแค่ขอบเขตการกรอง
+ *
+ * ⚠️ **ห้ามรวม "เวลาที่ผู้ใช้เดือดร้อน" กับ "เวลารอผู้ให้บริการ" เป็นตัวเลขเดียว** — ดู docs/adr/0019
+ * ตารางรายครั้งท้ายใบคือส่วนที่ผู้ให้บริการเถียงไม่ได้ จึงต้องมีทุกครั้ง ไม่ตัดออกแม้รายการจะยาว
+ */
+export type IncidentSpecInput = {
+  generatedAt: string;
+  filterLabel: string;
+  preparedBy?: { name: string; jobTitle?: string | null };
+  kpis: { label: string; value: string; tone?: Tone }[];
+  monthly: { label: string; count: number }[];
+  categoryRows: string[][];
+  vendorRows: string[][];
+  detailRows: string[][];
+  callouts?: { text: string; tone: Tone }[];
+};
+
+export function buildIncidentSpec(input: IncidentSpecInput): ReportSpec {
+  return {
+    title: "รายงานเหตุขัดข้องระบบส่วนกลาง",
+    org: ORG,
+    generatedAt: input.generatedAt,
+    docSlug: "incidents",
+    preparedBy: input.preparedBy,
+    filterSummary: input.filterLabel,
+    logo: true,
+    kpis: input.kpis,
+    callouts: input.callouts ?? [],
+    charts: [{ type: "ranked", heading: "จำนวนครั้งต่อเดือน", items: input.monthly.map((m) => ({ name: m.label, count: m.count })) }],
+    tables: [
+      {
+        heading: "แยกตามระบบที่ล่ม และความรับผิดชอบ",
+        columns: ["ระบบที่ล่ม", "จำนวนครั้ง", "ภายในองค์กร", "ผู้ให้บริการภายนอก", "ยังสรุปไม่ได้"],
+        colFlex: [2, 1, 1.2, 1.5, 1.2],
+        rows: input.categoryRows,
+      },
+      {
+        heading: "แยกตามผู้ให้บริการ",
+        columns: ["ผู้ให้บริการ", "จำนวนครั้ง", "ผู้ใช้เดือดร้อนรวม", "รอผู้ให้บริการรวม"],
+        colFlex: [2.5, 1, 1.5, 1.5],
+        rows: input.vendorRows,
+      },
+      {
+        // ตารางรายครั้งคือส่วนที่ผู้ให้บริการเถียงไม่ได้ — ต้องมีทุกใบ ไม่ตัดออกแม้รายการจะยาว
+        heading: "รายครั้ง",
+        columns: ["วันเวลาที่รู้เหตุ", "ระบบ", "เรื่อง", "สาเหตุอยู่ที่ใคร", "ผู้ให้บริการ", "เริ่มลงมือใน", "ผู้ใช้เดือดร้อน", "รอผู้ให้บริการ"],
+        colFlex: [1.6, 0.9, 3, 1.4, 1.4, 1.1, 1.2, 1.2],
+        rows: input.detailRows,
+      },
+    ],
+    appendix: true,
+    appendixOrientation: "landscape",
+  };
+}
