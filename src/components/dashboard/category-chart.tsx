@@ -44,22 +44,32 @@ export function CategoryChart({ data }: Props) {
   const go = (row?: Row) => { const r = row?.code ? CODE_ROUTE[row.code] : null; if (r) router.push(r); };
 
   return (
-    <div className="surface hairline-top relative overflow-hidden lg:col-span-2">
+    <div className="surface hairline-top relative flex flex-col overflow-hidden lg:col-span-2">
       <div className="border-b border-border px-5 py-4">
         <h2 className="font-manrope text-sm font-semibold tracking-tight text-foreground">อุปกรณ์ตามประเภท</h2>
         <p className="text-xs tracking-tight text-muted-foreground">จำนวนอุปกรณ์แยกตาม category (top 10) · คลิกที่แท่งเพื่อดูรายการ</p>
       </div>
 
-      <div className="p-5">
+      <div className="flex min-h-0 flex-1 flex-col p-5">
         {data.length === 0 ? (
           <div className="flex h-48 items-center justify-center">
             <p className="text-xs text-muted-foreground">ยังไม่มีข้อมูล</p>
           </div>
         ) : (
-          <ChartDataToggle rows={display.map((d, i) => ({ name: d.name, value: d.value, color: COLORS[i % COLORS.length] }))} valueLabel="เครื่อง">
-          <div style={{ filter: "drop-shadow(0 4px 18px rgba(79,139,255,0.42))" }}>
-          <ResponsiveContainer width="100%" height={280}>
-            <BarChart aria-hidden="true" accessibilityLayer={false} data={display} barCategoryGap="30%" maxBarSize={48} margin={{ top: 4, right: 8, left: -18, bottom: 64 }}>
+          <ChartDataToggle fill rows={display.map((d, i) => ({ name: d.name, value: d.value, color: COLORS[i % COLORS.length] }))} valueLabel="เครื่อง">
+          {/* ยืดเต็มความสูงที่การ์ดได้รับ — การ์ดนี้อยู่กริดเดียวกับ StatusChart ที่สูงกว่า (โดนัท +
+              legend + รายการสถานะ) จึงถูกยืดตามความสูงแถว เดิมกราฟล็อกไว้ 280px ส่วนเกินเกือบ 150px
+              ไปกองเป็นที่ว่างใต้แท่งกราฟ · minHeight กันกรณีจอแคบที่กริดเป็นคอลัมน์เดียว (ไม่มีอะไร
+              มายืดให้ ความสูงของบรรพบุรุษเป็น auto ทั้งสาย → height:100% จะได้ 0 แล้วกราฟไม่เรนเดอร์เลย)
+              ตั้งเป็น inline style ไม่ใช่คลาส Tailwind โดยเจตนา: ค่านี้เป็นเงื่อนไข "กราฟจะโผล่ไหม"
+              ไม่ใช่การตกแต่ง จึงไม่ควรขึ้นกับการ purge/แคชของ Tailwind (เจอจริงตอนทดสอบ — dev server
+              ที่ค้างอยู่ไม่ได้คอมไพล์คลาส min-h-[320px] ใหม่ให้ กราฟจึงหายไปทั้งใบบนจอมือถือ) */}
+          <div style={{ height: "100%", minHeight: 320, filter: "drop-shadow(0 4px 18px rgba(79,139,255,0.42))" }}>
+          <ResponsiveContainer width="100%" height="100%">
+            {/* bottom: 0 — พื้นที่ของป้ายชื่อหมวดนับจาก XAxis height อยู่แล้ว (Recharts บวกทั้ง
+                margin.bottom และความสูงแกนเข้าด้วยกัน) เดิมใส่ 64 คู่กับ height 70 = จองไว้ 134px
+                ให้ป้ายเอียงที่ใช้จริงแค่ ~45px แท่งกราฟจึงเตี้ยกว่าที่ควรเป็นเกือบครึ่ง */}
+            <BarChart aria-hidden="true" accessibilityLayer={false} data={display} barCategoryGap="30%" maxBarSize={48} margin={{ top: 4, right: 8, left: -18, bottom: 0 }}>
               <defs>
                 {COLORS.map((c, i) => (
                   <linearGradient key={i} id={`catGrad${i}`} x1="0" y1="0" x2="0" y2="1">
@@ -70,7 +80,7 @@ export function CategoryChart({ data }: Props) {
                 ))}
               </defs>
               <XAxis
-                dataKey="name" interval={0} height={70} axisLine={false} tickLine={false}
+                dataKey="name" interval={0} height={52} axisLine={false} tickLine={false}
                 tick={(props) => <AngledTick {...props} fill={tick} />}
               />
               <YAxis tick={{ fontSize: 10, fill: tick }} axisLine={false} tickLine={false} allowDecimals={false} />
