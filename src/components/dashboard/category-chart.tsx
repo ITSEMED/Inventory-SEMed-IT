@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ChartDataToggle } from "@/components/ui/chart-data-toggle";
 import { ChartTooltip } from "@/components/ui/chart-tooltip";
@@ -24,7 +25,7 @@ interface Props {
 
 type Row = { name: string; nameEn: string; code?: string; value: number };
 
-// ตัดชื่อยาวเป็นบรรทัดสั้นๆ แบบเต็มคำมากขึ้น (ไม่จมหาย)
+// ตัดชื่อยาวเป็นบรรทัดสั้นๆ แบบเต็มคำมากขึ้น (ไม่จมหาย) — ใช้กับแกนล่างของกราฟแท่งตั้งเท่านั้น
 function AngledTick({ x, y, payload, fill }: { x?: number; y?: number; payload?: { value: string }; fill?: string }) {
   const text = payload?.value ?? "";
   const short = text.length > 12 ? text.slice(0, 11) + "…" : text;
@@ -35,9 +36,46 @@ function AngledTick({ x, y, payload, fill }: { x?: number; y?: number; payload?:
   );
 }
 
+/** ชื่อหมวดของกราฟแท่งนอน — แนวนอนตรง ๆ ไม่ต้องเอียง อ่านได้เต็มคำกว่าเดิม */
+function CategoryTick({ x, y, payload, fill }: { x?: number; y?: number; payload?: { value: string }; fill?: string }) {
+  const text = payload?.value ?? "";
+  const short = text.length > 16 ? text.slice(0, 15) + "…" : text;
+  return (
+    <text x={x} y={y} dy={3} dx={-4} textAnchor="end" fontSize={10} fill={fill}>
+      {short}
+    </text>
+  );
+}
+
+/**
+ * จอแคบ → สลับเป็นกราฟแท่งนอน
+ *
+ * ชื่อหมวดภาษาไทยยาว 10 อันบนการ์ดกว้าง ~300px ทำให้ป้ายเอียงทับกันจนอ่านไม่ออก (ของเดิมเป็นแบบนี้
+ * มาตลอด) แท่งนอนให้ชื่ออ่านซ้าย→ขวาทีละบรรทัด ไม่ต้องเอียง ไม่ต้องตัดคำทิ้งเยอะ
+ *
+ * เริ่มที่ false เสมอแล้วค่อยสลับใน useEffect หลัง mount ตามกติกาของโปรเจกต์ (ห้ามอ่าน
+ * window.matchMedia ใน useState initializer — มีเทสต์ใน ui-conventions.test.ts คุมไว้ เพราะเคย
+ * ทำหน้าปฏิทินพังด้วย hydration mismatch จริงเมื่อ ส.ค. 2569) จอแคบจึงเห็นแท่งตั้งหนึ่งเฟรม
+ * ก่อนสลับเป็นแท่งนอน — ยอมแลกกับการไม่มีข้อยกเว้นในกฎที่ใช้ทั้งโปรเจกต์
+ */
+const NARROW_QUERY = "(max-width: 639px)";
+
+function useNarrowLayout(): boolean {
+  const [narrow, setNarrow] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia(NARROW_QUERY);
+    const onChange = () => setNarrow(mq.matches);
+    onChange();
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
+  return narrow;
+}
+
 export function CategoryChart({ data }: Props) {
   const router = useRouter();
   const { resolvedTheme } = useTheme();
+  const narrow = useNarrowLayout();
   const tick = resolvedTheme === "light" ? "#5b6b90" : "#8ea6d8"; // tint น้ำเงินอ่อนให้เข้าโทน nebula
 
   const display = data.slice(0, 10);
@@ -69,21 +107,43 @@ export function CategoryChart({ data }: Props) {
             {/* bottom: 0 — พื้นที่ของป้ายชื่อหมวดนับจาก XAxis height อยู่แล้ว (Recharts บวกทั้ง
                 margin.bottom และความสูงแกนเข้าด้วยกัน) เดิมใส่ 64 คู่กับ height 70 = จองไว้ 134px
                 ให้ป้ายเอียงที่ใช้จริงแค่ ~45px แท่งกราฟจึงเตี้ยกว่าที่ควรเป็นเกือบครึ่ง */}
-            <BarChart aria-hidden="true" accessibilityLayer={false} data={display} barCategoryGap="30%" maxBarSize={48} margin={{ top: 4, right: 8, left: -18, bottom: 0 }}>
+            <BarChart
+              aria-hidden="true" accessibilityLayer={false} data={display}
+              layout={narrow ? "vertical" : "horizontal"}
+              barCategoryGap={narrow ? "22%" : "30%"} maxBarSize={narrow ? 20 : 48}
+              margin={narrow ? { top: 4, right: 16, left: 0, bottom: 4 } : { top: 4, right: 8, left: -18, bottom: 0 }}
+            >
               <defs>
                 {COLORS.map((c, i) => (
-                  <linearGradient key={i} id={`catGrad${i}`} x1="0" y1="0" x2="0" y2="1">
+                  // ไล่เฉดตามทิศของแท่ง: ตั้ง = บน→ล่าง · นอน = ซ้าย→ขวา (ไล่ผิดทิศแล้วแท่งนอนจะดู
+                  // จางหมดทั้งแท่งเพราะปลายเข้มโดนตัดอยู่นอกแท่ง)
+                  <linearGradient key={i} id={`catGrad${i}`} x1="0" y1="0" x2={narrow ? "1" : "0"} y2={narrow ? "0" : "1"}>
                     <stop offset="0%" stopColor={c} stopOpacity={0.98} />
                     <stop offset="55%" stopColor={c} stopOpacity={0.72} />
                     <stop offset="100%" stopColor={c} stopOpacity={0.32} />
                   </linearGradient>
                 ))}
               </defs>
+              {/* แกนสองตัวนี้ต้องเป็นลูกตรงของ BarChart เสมอ (Recharts หาลูกตามชนิด) จึงสลับ "props"
+                  ตามทิศทาง แทนที่จะสลับทั้ง element ใน fragment */}
               <XAxis
-                dataKey="name" interval={0} height={52} axisLine={false} tickLine={false}
-                tick={(props) => <AngledTick {...props} fill={tick} />}
+                {...(narrow
+                  ? { type: "number" as const, allowDecimals: false, tick: { fontSize: 10, fill: tick } }
+                  : {
+                      dataKey: "name", interval: 0 as const, height: 52,
+                      tick: (props: object) => <AngledTick {...props} fill={tick} />,
+                    })}
+                axisLine={false} tickLine={false}
               />
-              <YAxis tick={{ fontSize: 10, fill: tick }} axisLine={false} tickLine={false} allowDecimals={false} />
+              <YAxis
+                {...(narrow
+                  ? {
+                      type: "category" as const, dataKey: "name", width: 104, interval: 0 as const,
+                      tick: (props: object) => <CategoryTick {...props} fill={tick} />,
+                    }
+                  : { tick: { fontSize: 10, fill: tick }, allowDecimals: false })}
+                axisLine={false} tickLine={false}
+              />
               <Tooltip
                 content={
                   <ChartTooltip
@@ -105,7 +165,7 @@ export function CategoryChart({ data }: Props) {
                 }
                 cursor={{ fill: "hsl(var(--muted-foreground) / 0.08)", radius: 6 }}
               />
-              <Bar dataKey="value" radius={[8, 8, 2, 2]} className="cursor-pointer" onClick={(d) => go(d as unknown as Row)}>
+              <Bar dataKey="value" radius={narrow ? [2, 8, 8, 2] : [8, 8, 2, 2]} className="cursor-pointer" onClick={(d) => go(d as unknown as Row)}>
                 {display.map((_, i) => <Cell key={i} fill={`url(#catGrad${i % COLORS.length})`} />)}
               </Bar>
             </BarChart>
