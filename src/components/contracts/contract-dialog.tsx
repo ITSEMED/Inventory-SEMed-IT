@@ -61,11 +61,14 @@ function todayISO(): string {
 }
 
 export function ContractDialog({
-  assets, vendors, sites, contract, triggerLabel, triggerVariant = "primary",
+  assets, vendors, sites, contract, triggerLabel, triggerVariant = "primary", defaultVendorId,
 }: {
   assets: AssetOption[]; vendors: VendorOption[]; sites: SiteOption[];
   contract?: ContractDetail;
   triggerLabel?: string; triggerVariant?: "primary" | "outline";
+  /** ตั้งผู้ให้บริการเริ่มต้นไว้ให้เลย — ใช้ตอนเปิดจากแท็บสัญญาของหน้าร้าน (โหมดสร้างใหม่เท่านั้น
+   *  ไม่มีผลตอนแก้ไขสัญญาเดิม เพราะ contract?.vendorName ต้องชนะเสมอ) */
+  defaultVendorId?: number;
 }) {
   const router = useRouter();
   const isEdit = !!contract;
@@ -76,7 +79,9 @@ export function ContractDialog({
 
   const [title, setTitle] = useState(contract?.title ?? "");
   const [kind, setKind] = useState<ContractKind>(contract?.kind ?? "ma");
-  const [vendorName, setVendorName] = useState(contract?.vendorName ?? (vendors.find((v) => v.id === contract?.vendorId)?.name ?? ""));
+  const [vendorName, setVendorName] = useState(
+    contract?.vendorName ?? (vendors.find((v) => v.id === (contract?.vendorId ?? defaultVendorId))?.name ?? "")
+  );
   const [siteId, setSiteId] = useState(contract?.siteId != null ? String(contract.siteId) : "");
   const [slaTerms, setSlaTerms] = useState(contract?.slaTerms ?? "");
   const [contactName, setContactName] = useState(contract?.contactName ?? "");
@@ -219,7 +224,7 @@ export function ContractDialog({
           <div className="grid gap-3">
             <FormErrorSummary ref={summaryRef} errors={errors} />
             <Field id="f-title" label="ชื่อสัญญา" required error={errors.title}><Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="เช่น สัญญา MA เครื่องพิมพ์ Kyocera 5054ci" /></Field>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <Field label="ประเภทสัญญา">
                 <Select value={kind} onChange={(e) => setKind(e.target.value as ContractKind)}>
                   {Object.entries(CONTRACT_KIND_LABEL).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
@@ -241,7 +246,7 @@ export function ContractDialog({
 
             <div className="rounded-xl border border-border bg-foreground/[0.02] p-3">
               <p className="mb-2 text-xs font-semibold text-foreground">ผู้ติดต่อ (กดโทร/อีเมลจากหน้าเครื่องได้)</p>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <Field label="ชื่อผู้ติดต่อ"><Input value={contactName} onChange={(e) => setContactName(e.target.value)} /></Field>
                 <Field label="เบอร์โทร"><Input value={contactPhone} onChange={(e) => setContactPhone(e.target.value)} type="tel" autoComplete="tel" /></Field>
               </div>
@@ -253,7 +258,7 @@ export function ContractDialog({
               <Field label="วันเริ่มสัญญา"><DatePicker value={startDate} onChange={setStartDate} /></Field>
               <Field id="f-endDate" label="วันสิ้นสุดสัญญา" required error={errors.endDate}><DatePicker value={endDate} onChange={setEndDate} /></Field>
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <Field label="มูลค่าสัญญา" hint="บาท ไม่บังคับ"><Input type="number" min={0} value={value} onChange={(e) => setValue(e.target.value)} /></Field>
               <Field label="รอบบิล">
                 <Select value={billingCycle} onChange={(e) => setBillingCycle(e.target.value)}>
@@ -266,10 +271,16 @@ export function ContractDialog({
                 </Select>
               </Field>
             </div>
-            <label className="flex w-fit cursor-pointer items-center gap-2 text-xs text-foreground">
-              <input type="checkbox" className="h-4 w-4 accent-[hsl(var(--primary))]" checked={autoRenew} onChange={(e) => setAutoRenew(e.target.checked)} />
-              ต่ออายุอัตโนมัติเมื่อครบกำหนด
-            </label>
+            {/* group=true (fieldset/legend) — ไม่ใช้โหมดปกติของ Field เพราะ Field ปกติจะสร้าง
+                <Label htmlFor> ชี้ id ที่ input ข้างในต้องอ่านผ่าน useFieldControl() คู่กัน ถ้าไม่ใช้
+                group จะได้ label for ที่ชี้ id ไม่มีจริง (แย่กว่าไม่ครอบเลย) — checkbox เดี่ยวแบบนี้
+                จึงใช้ pattern เดียวกับกลุ่ม checkbox/radio */}
+            <Field label="การต่ออายุ" size="sm" group>
+              <label className="flex w-fit cursor-pointer items-center gap-2 text-xs text-foreground">
+                <input type="checkbox" className="h-4 w-4 accent-[hsl(var(--primary))]" checked={autoRenew} onChange={(e) => setAutoRenew(e.target.checked)} />
+                ต่ออายุอัตโนมัติเมื่อครบกำหนด
+              </label>
+            </Field>
 
             <Field label="อุปกรณ์ที่ผูกกับสัญญานี้" hint="ไม่บังคับ — ผูกได้หลายเครื่อง">
               {pickedAssets.length > 0 && (
@@ -324,7 +335,7 @@ export function ContractDialog({
                           {isPdf || !a.url
                             ? <div className="flex h-full w-full flex-col items-center justify-center gap-0.5 text-muted-foreground"><FileText className="h-4 w-4" aria-hidden="true" /><span className="text-2xs">{isPdf ? "PDF" : "ไฟล์"}</span></div>
                             // eslint-disable-next-line @next/next/no-img-element
-                            : <img src={a.url} alt={a.fileName ?? "แนบ"} className="h-full w-full object-cover" />}
+                            : <img src={a.url} alt={a.fileName ?? "แนบ"} className="h-full w-full object-contain" />}
                         </a>
                         <button type="button" onClick={() => removeAttachment(a.id)} disabled={pending} aria-label="ลบไฟล์แนบนี้"
                           className="absolute -right-2 -top-2 flex h-6 w-6 items-center justify-center rounded-full border border-border bg-card text-muted-foreground opacity-0 transition-opacity hover:text-destructive focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 group-hover:opacity-100 [@media(hover:none)]:opacity-100">

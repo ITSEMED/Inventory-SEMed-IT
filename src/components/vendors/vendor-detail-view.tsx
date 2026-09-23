@@ -1,24 +1,25 @@
 "use client";
 
-import { useState, useEffect, useMemo, useRef, useTransition } from "react";
+import { useState, useMemo, useTransition } from "react";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
-import { FileSignature, Boxes, FilePlus, Search, Store, LayoutGrid, Wrench } from "lucide-react";
+import { FileSignature, Boxes, Store, LayoutGrid, Wrench, AlertTriangle } from "lucide-react";
+import { StatTile, STAT_TILE_ACCENTS } from "@/components/ui/stat-tile";
+
 import { Card } from "@/components/ui/card";
 import { SectionCard } from "@/components/ui/section-card";
+import { EmptyState } from "@/components/ui/empty-state";
 import { BackLink } from "@/components/ui/back-link";
 import { Badge } from "@/components/ui/badge";
-import { Input } from "@/components/ui/input";
+import { DataTable, type Column, Pagination } from "@/components/ui/data-table";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { Pagination } from "@/components/ui/data-table";
 import { CONTRACT_EXPIRY_WINDOW_DAYS } from "@/lib/utils/alert-throttle";
 import { StarRating } from "@/components/ui/star-rating";
 import { formatDate, formatCurrency } from "@/lib/utils";
 import { ASSET_STATUS_LABEL, ASSET_STATUS_BADGE_VARIANT } from "@/lib/asset-status";
-import { CONTRACT_KIND_LABEL } from "@/lib/contract-kind";
 import { renameVendor } from "@/lib/actions/vendor";
 import { ContractDialog, type AssetOption, type VendorOption, type SiteOption, type ContractDetail } from "@/components/contracts/contract-dialog";
-import { QuickAddContractForm } from "@/components/contracts/quick-add-contract-form";
+import { ContractFacts, ContractStatusBadge, type ContractFactsData } from "@/components/contracts/contract-facts";
 import { VendorContactsCard, type VendorContactRow } from "./vendor-contacts-card";
 import { VendorPurchasedAssetsCard, type PurchasedAsset } from "./vendor-purchased-assets-card";
 import { VendorSpendCard, type VendorSpend, type VendorProcurement } from "./vendor-spend-card";
@@ -44,18 +45,21 @@ function daysTo(iso: string, nowMs: number): number {
   return Math.ceil((new Date(iso).getTime() - today.getTime()) / 86400000);
 }
 
-const CONTRACT_SEARCH_THRESHOLD = 6;
-const CONTRACTS_PAGE_SIZE = 20;
 const ASSETS_PAGE_SIZE = 20;
 
-function ContractStatusPill({ daysLeft }: { daysLeft: number }) {
-  const expired = daysLeft < 0;
-  const urgent = !expired && daysLeft <= CONTRACT_EXPIRY_WINDOW_DAYS;
-  return (
-    <Badge variant={expired ? "lost" : urgent ? "repair" : "active"} className="whitespace-nowrap">
-      {expired ? `หมดแล้ว ${Math.abs(daysLeft)} วัน` : urgent ? `เหลือ ${daysLeft} วัน` : "ใช้งานปกติ"}
-    </Badge>
-  );
+function toFacts(c: ContractDetail, nowMs: number): ContractFactsData {
+  return {
+    contractNo: c.contractNo, title: c.title, kind: c.kind,
+    vendorId: c.vendorId, vendorLabel: c.vendorName,
+    siteLabel: null, // ไม่ได้ query ชื่อสาขามาที่หน้านี้ (รู้ siteId แต่ไม่ query join — ดูหน้าเต็ม /contracts/[contractNo] สำหรับข้อมูลครบ)
+    slaTerms: c.slaTerms,
+    contactName: c.contactName, contactPhone: c.contactPhone, contactEmail: c.contactEmail, contactNote: c.contactNote,
+    value: c.value, billingCycle: c.billingCycle,
+    startDate: c.startDate, endDate: c.endDate, autoRenew: c.autoRenew,
+    notes: c.notes,
+    assetCount: c.assetIds.length, attachmentCount: c.attachments.length,
+    daysLeft: daysTo(c.endDate, nowMs),
+  };
 }
 
 export function VendorDetailView({
@@ -81,7 +85,6 @@ export function VendorDetailView({
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const [ratingPending, startRating] = useTransition();
-  const [contractQuery, setContractQuery] = useState("");
 
   // แท็บที่เปิดอยู่ต้องอยู่ใน URL — deep-link ไปแท็บเฉพาะได้ (เช่นแปะลิงก์ "สัญญา" ตรงๆ) โดยไม่ต้อง
   // เปลี่ยนแท็บผ่าน router.push/replace ของ Next — หน้านี้เป็น dynamic = "force-dynamic" (page.tsx)
@@ -107,19 +110,12 @@ export function VendorDetailView({
     });
   }
 
-  const needle = contractQuery.trim().toLowerCase();
-  const visibleContracts = needle
-    ? contracts.filter((c) => `${c.contractNo} ${c.title}`.toLowerCase().includes(needle))
-    : contracts;
-
-  const [contractPage, setContractPage] = useState(1);
-  const contractTotalPages = Math.max(1, Math.ceil(visibleContracts.length / CONTRACTS_PAGE_SIZE));
-  const contractSafePage = Math.min(contractPage, contractTotalPages);
-  const pagedContracts = useMemo(
-    () => visibleContracts.slice((contractSafePage - 1) * CONTRACTS_PAGE_SIZE, contractSafePage * CONTRACTS_PAGE_SIZE),
-    [visibleContracts, contractSafePage]
-  );
-  useEffect(() => { setContractPage(1); }, [contractQuery]);
+  // ป้ายนับบนแท็บต้องตรงกับของที่แท็บนั้นเรนเดอร์จริงเสมอ (บั๊กเดิม 2569-09-23: "ซ่อม/เคลม (N)" นับ
+  // จาก claims.length ซึ่งกรองเฉพาะ type==="claim" แต่เนื้อในแท็บคือ scorecard จากใบซ่อมทั้งหมด — ร้าน
+  // ที่มีใบซ่อม 120 ใบแต่ไม่เคยเคลมเห็น "(0)" แล้วไม่กดเข้าไปดูคะแนนตัวเอง · "ทรัพย์สิน (N)" เดิมบวก
+  // สองชุดที่ทับซ้อนกันได้ ตัวเลขไม่มีความหมาย)
+  const repairCount = scorecard?.ticketCount ?? 0;
+  const uniqueAssetIds = new Set([...purchasedAssets.map((a) => a.id), ...vendorAssets.map((a) => a.id)]);
 
   const [assetPage, setAssetPage] = useState(1);
   const assetTotalPages = Math.max(1, Math.ceil(vendorAssets.length / ASSETS_PAGE_SIZE));
@@ -129,26 +125,58 @@ export function VendorDetailView({
     [vendorAssets, assetSafePage]
   );
 
+  // StatTile ×4 — สูตรเดียวกับที่ตารางสัญญา/แท็บใช้ตัดสิน ไม่คำนวณซ้ำเป็นสูตรที่สอง
+  const activeContracts = contracts.filter((c) => daysTo(c.endDate, nowMs) >= 0);
+  const expiringContracts = contracts.filter((c) => { const d = daysTo(c.endDate, nowMs); return d >= 0 && d <= CONTRACT_EXPIRY_WINDOW_DAYS; });
+  const expiredContracts = contracts.filter((c) => daysTo(c.endDate, nowMs) < 0);
+  const activeContractsValue = activeContracts.reduce((s, c) => s + (c.value ?? 0), 0);
+  const soonestExpiring = [...expiringContracts].sort((a, b) => daysTo(a.endDate, nowMs) - daysTo(b.endDate, nowMs))[0];
+
+  const contractColumns: Column<ContractDetail>[] = [
+    {
+      key: "contractNo", label: "เลขที่", fixed: true, sortable: true, sortValue: (c) => c.contractNo,
+      render: (c) => <span className="font-mono text-xs text-primary">{c.contractNo}</span>,
+    },
+    {
+      key: "title", label: "ชื่อสัญญา", sortable: true, sortValue: (c) => c.title, filterText: (c) => c.title,
+      render: (c) => <span className="block max-w-[16rem] truncate text-sm text-foreground">{c.title}</span>,
+    },
+    {
+      key: "endDate", label: "ช่วงวันที่", sortable: true, sortValue: (c) => c.endDate,
+      render: (c) => (
+        <div>
+          <p className="whitespace-nowrap text-xs text-foreground">{formatDate(c.startDate)} – {formatDate(c.endDate)}</p>
+          <ContractStatusBadge daysLeft={daysTo(c.endDate, nowMs)} />
+        </div>
+      ),
+    },
+    {
+      key: "actions", label: "จัดการ",
+      render: (c) => <ContractDialog assets={allAssets} vendors={vendorOptions} sites={sites} contract={c} triggerLabel="แก้ไข" triggerVariant="outline" />,
+    },
+  ];
+
   return (
     <div className="space-y-4">
       <BackLink href="/vendors" label="กลับ" className="w-fit" />
 
-      {/* แถบหัว: ชื่อ/ประเภทบริการ ซ้าย · สถานะ+คะแนน+แก้ไข ขวา — สรุปว่า "ร้านนี้คือใคร ใช้ได้ไหม" ในบรรทัดเดียว
-          แถวสอง (เลขผู้เสียภาษี/ที่อยู่/เว็บไซต์/หมายเหตุ) ย้ายมาจาก SectionCard "ข้อมูลบริษัท" ที่เคยฝังอยู่
-          ลึกในคอลัมน์ซ้าย — ข้อมูลตัวตนบริษัทควรเห็นได้โดยไม่ต้องเลื่อนจอ */}
+      {/* แถบตัวตนบาง — ชื่อร้านเป็น h1 ของ PageShell อยู่แล้ว (title={vendor.name}) แถบนี้จึงไม่ทำชื่อ
+          ซ้ำเป็น heading คู่แข่งอีกตัว (เดิมเป็น <h2 className="text-2xl font-bold"> ที่หน้าจอแรกกลาย
+          เป็นชื่อร้านสองบรรทัดใหญ่เท่ากันสองที่) — โลโก้เล็กลง 64→40px, ชื่อในแถบนี้เป็นข้อความรองไม่ใช่
+          heading, ส่วนสถานะ/คะแนน/แก้ไข อยู่แถวเดียวกันฝั่งขวา */}
       <Card className="space-y-4 p-5">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex min-w-0 items-center gap-3.5">
-            <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border bg-muted">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-muted">
               {vendor.logoUrl
                 // eslint-disable-next-line @next/next/no-img-element
                 ? <img src={vendor.logoUrl} alt="" className="h-full w-full object-contain" />
-                : <Store className="h-8 w-8 text-muted-foreground" aria-hidden />}
+                : <Store className="h-5 w-5 text-muted-foreground" aria-hidden />}
             </div>
             <div className="min-w-0">
-              <h2 className="truncate font-manrope text-2xl font-bold text-foreground">{vendor.name}</h2>
-              <p className="mt-0.5 truncate text-sm text-muted-foreground">
-                {vendor.serviceType || "ยังไม่ระบุประเภทบริการ"}
+              <p className="truncate text-sm font-semibold text-foreground">{vendor.name}</p>
+              <p className="truncate text-xs text-muted-foreground">
+                V-{vendor.id} · {vendor.serviceType || "ยังไม่ระบุประเภทบริการ"}
               </p>
             </div>
           </div>
@@ -173,6 +201,36 @@ export function VendorDetailView({
         )}
       </Card>
 
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <button type="button" onClick={() => selectTab("contracts")} className="text-left">
+          <StatTile
+            label="สัญญาที่ใช้งานอยู่" value={activeContracts.length.toLocaleString()}
+            sub={`มูลค่ารวม ${formatCurrency(activeContractsValue)}`} icon={FileSignature} accent={STAT_TILE_ACCENTS.primary}
+          />
+        </button>
+        <button type="button" onClick={() => selectTab("contracts")} className="text-left">
+          <StatTile
+            label="ต้องต่ออายุ"
+            value={expiredContracts.length > 0 ? `${expiringContracts.length} ใกล้หมด · ${expiredContracts.length} หมดแล้ว` : expiringContracts.length.toLocaleString()}
+            sub={soonestExpiring ? `เร็วสุด ${soonestExpiring.contractNo} เหลือ ${daysTo(soonestExpiring.endDate, nowMs)} วัน` : "ไม่มีรายการ"}
+            icon={AlertTriangle} accent={expiredContracts.length > 0 ? STAT_TILE_ACCENTS.red : STAT_TILE_ACCENTS.amber}
+          />
+        </button>
+        <button type="button" onClick={() => selectTab("repairs")} className="text-left">
+          <StatTile
+            label="ค่าซ่อมสะสม" value={formatCurrency(scorecard?.totalCost ?? 0)}
+            sub={`จากใบซ่อม ${repairCount} ใบ${scorecard?.avgTurnaroundDays != null ? ` · เฉลี่ย ${scorecard.avgTurnaroundDays.toFixed(1)} วัน` : ""}`}
+            icon={Wrench} accent={STAT_TILE_ACCENTS.violet}
+          />
+        </button>
+        <button type="button" onClick={() => selectTab("assets")} className="text-left">
+          <StatTile
+            label="เครื่องที่ดูแลตามสัญญา" value={vendorAssets.length.toLocaleString()}
+            sub={`ซื้อจากร้านนี้อีก ${purchasedAssets.length} เครื่อง`} icon={Boxes} accent={STAT_TILE_ACCENTS.emerald}
+          />
+        </button>
+      </div>
+
       {/* หน้านี้เคยเรียงทุกการ์ดลงคอลัมน์เดียวยาวเป็นหางว่าว (7-8 การ์ด + รายการยาว 2 ชุด) ผู้ใช้เลื่อนจอ
           ไม่จบ — แบ่งเป็นแท็บตามหมวดงานแทน (เหมือนหน้ารายละเอียดเครื่อง agent-computers) เหลือแค่
           "ภาพรวม" ที่เปิดมาเจอทันที ที่เหลือกดดูเป็นหมวดๆ ไป */}
@@ -180,8 +238,8 @@ export function VendorDetailView({
         <TabsList className="flex-wrap">
           <TabsTrigger value="overview"><LayoutGrid className="h-3.5 w-3.5" aria-hidden /> ภาพรวม</TabsTrigger>
           <TabsTrigger value="contracts"><FileSignature className="h-3.5 w-3.5" aria-hidden /> สัญญา ({contracts.length})</TabsTrigger>
-          <TabsTrigger value="assets"><Boxes className="h-3.5 w-3.5" aria-hidden /> ทรัพย์สิน ({purchasedAssets.length + vendorAssets.length})</TabsTrigger>
-          <TabsTrigger value="repairs"><Wrench className="h-3.5 w-3.5" aria-hidden /> ซ่อม/เคลม ({claims.length})</TabsTrigger>
+          <TabsTrigger value="assets"><Boxes className="h-3.5 w-3.5" aria-hidden /> ทรัพย์สิน ({uniqueAssetIds.size})</TabsTrigger>
+          <TabsTrigger value="repairs"><Wrench className="h-3.5 w-3.5" aria-hidden /> งานซ่อม & คะแนน ({repairCount})</TabsTrigger>
         </TabsList>
 
         {/* ภาพรวม — "ติดต่อใครได้บ้าง จ่ายไปเท่าไหร่" อ้างอิงเร็ว ไม่ต้องไล่หาในรายการยาว */}
@@ -190,77 +248,57 @@ export function VendorDetailView({
           <VendorSpendCard spend={purchaseSummary} procurements={procurements} />
         </TabsContent>
 
-        {/* สัญญา — ฟอร์มเพิ่มติดกับรายการที่มันจะไปโผล่ เพิ่มแล้วเห็นผลทันทีในหน้าเดียวกัน */}
-        <TabsContent value="contracts" className="space-y-5">
-          <SectionCard title="เพิ่มสัญญา" icon={<FilePlus className="h-4 w-4 text-muted-foreground" />}>
-            <QuickAddContractForm vendorId={vendor.id} vendorName={vendor.name} />
-          </SectionCard>
-
-          <SectionCard
-            title="สัญญา"
-            icon={<FileSignature className="h-4 w-4 text-muted-foreground" />}
-            actions={
-              <span className="rounded-full border border-border bg-muted px-2.5 py-0.5 text-2xs font-semibold tabular-nums text-muted-foreground">
-                {contracts.length} ฉบับ
-              </span>
-            }
-            contentClassName="space-y-2"
-          >
-            {contracts.length === 0 && <p className="py-4 text-center text-xs text-muted-foreground">ยังไม่มีสัญญา</p>}
-            {contracts.length > CONTRACT_SEARCH_THRESHOLD && (
-              <div className="relative">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-                <Input
-                  value={contractQuery}
-                  onChange={(e) => setContractQuery(e.target.value)}
-                  placeholder="ค้นหาเลขที่สัญญา / ชื่อสัญญา"
-                  className="h-9 pl-8 text-xs"
-                  aria-label="ค้นหาสัญญา"
-                />
-              </div>
-            )}
-            {contracts.length > 0 && visibleContracts.length === 0 && (
-              <p className="py-4 text-center text-xs text-muted-foreground">ไม่พบสัญญาที่ตรงกับ “{contractQuery}”</p>
-            )}
-            {pagedContracts.map((c) => {
-              const daysLeft = daysTo(c.endDate, nowMs);
-              return (
-                <div key={c.id} className="rounded-lg border border-border px-3 py-2.5">
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div className="min-w-0 flex-1">
-                      <p className="font-mono text-2xs text-primary">{c.contractNo}</p>
-                      <p className="text-xs font-medium text-foreground">{c.title}</p>
-                      <p className="mt-0.5 text-2xs text-muted-foreground">
-                        {CONTRACT_KIND_LABEL[c.kind]} · {formatDate(c.startDate)} – {formatDate(c.endDate)} · {formatCurrency(c.value)}
-                      </p>
-                      {c.slaTerms && <p className="mt-1 text-2xs text-muted-foreground">SLA: {c.slaTerms}</p>}
-                    </div>
-                    <div className="flex shrink-0 flex-col items-end gap-1.5">
-                      <ContractStatusPill daysLeft={daysLeft} />
-                      <ContractDialog assets={allAssets} vendors={vendorOptions} sites={sites} contract={c} triggerLabel="แก้ไข" triggerVariant="outline" />
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-            {visibleContracts.length > CONTRACTS_PAGE_SIZE && (
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                <span className="text-2xs text-muted-foreground">
-                  แสดง {(contractSafePage - 1) * CONTRACTS_PAGE_SIZE + 1}–{Math.min(contractSafePage * CONTRACTS_PAGE_SIZE, visibleContracts.length)} จาก {visibleContracts.length} ฉบับ
-                </span>
-                <Pagination page={contractSafePage} totalPages={contractTotalPages} onPage={setContractPage} />
-              </div>
-            )}
-          </SectionCard>
+        {/* สัญญา — DataTable ตัวเดียวกับ /contracts (ค้นหา/เรียง/แบ่งหน้า/ชิปกรองได้ฟรี แทนของเดิม
+            ที่เขียนมือแยกต่างหาก) แถวกางได้อ่านรายละเอียดโดยไม่ต้องเปิดไดอะล็อกแก้ไข — ปุ่ม "+ เพิ่ม
+            สัญญา" เปิด ContractDialog เดียวกับทุกที่ (เลิกมีฟอร์ม inline แยกต่างหากที่ validation
+            อ่อนกว่า — QuickAddContractForm ถูกลบทิ้งแล้ว) */}
+        <TabsContent value="contracts">
+          {contracts.length === 0 ? (
+            <EmptyState
+              icon={<FileSignature className="h-8 w-8" />}
+              title="ยังไม่มีสัญญา"
+              description="เริ่มบันทึกสัญญาบริการ/MA/เช่า/ISP ฉบับแรกของร้านนี้ได้เลย"
+              action={<ContractDialog assets={allAssets} vendors={vendorOptions} sites={sites} defaultVendorId={vendor.id} triggerLabel="เพิ่มสัญญา" />}
+            />
+          ) : (
+            <DataTable
+              data={contracts}
+              columns={contractColumns}
+              getRowKey={(c) => c.id}
+              tableId={`vendor-${vendor.id}-contracts`}
+              searchText={(c) => `${c.contractNo} ${c.title} ${c.slaTerms ?? ""}`}
+              searchPlaceholder="ค้นหาเลขที่/ชื่อสัญญา..."
+              expandedContent={(c) => <ContractFacts contract={toFacts(c, nowMs)} variant="compact" />}
+              statusOf={(c) => {
+                const d = daysTo(c.endDate, nowMs);
+                return d < 0 ? "expired" : d <= CONTRACT_EXPIRY_WINDOW_DAYS ? "expiring" : "active";
+              }}
+              statusFilters={[
+                { key: "all", label: "ทั้งหมด", count: contracts.length },
+                { key: "expiring", label: "ใกล้หมดอายุ", count: contracts.filter((c) => { const d = daysTo(c.endDate, nowMs); return d >= 0 && d <= CONTRACT_EXPIRY_WINDOW_DAYS; }).length },
+                { key: "expired", label: "หมดแล้ว", count: contracts.filter((c) => daysTo(c.endDate, nowMs) < 0).length },
+                { key: "active", label: "ใช้งานปกติ", count: contracts.filter((c) => daysTo(c.endDate, nowMs) > CONTRACT_EXPIRY_WINDOW_DAYS).length },
+              ]}
+              emptyText="ไม่พบสัญญาที่ตรงกับตัวกรอง"
+              toolbar={<ContractDialog assets={allAssets} vendors={vendorOptions} sites={sites} defaultVendorId={vendor.id} triggerLabel="เพิ่มสัญญา" />}
+            />
+          )}
         </TabsContent>
 
         {/* ทรัพย์สิน — "ซื้อจากร้านนี้" (Asset.vendorId) คนละชุดกับ "ดูแลตามสัญญา" (ContractAsset) วางต่อกัน
             ให้เทียบกันได้ในแท็บเดียว ไม่ต้องสลับหน้า */}
         <TabsContent value="assets" className="space-y-5">
+          {/* "ซื้อจากร้านนี้" (Asset.vendorId ตอนจัดซื้อ) กับ "ดูแลตามสัญญา" (ContractAsset ผ่านสัญญา
+              MA) เป็นความสัมพันธ์คนละอันโดยเจตนา — เครื่องเดียวอยู่ได้ทั้งสองรายการพร้อมกัน (ซื้อจาก
+              ร้าน A แล้วทำสัญญา MA กับร้าน A ด้วย) หรืออยู่แค่รายการเดียว (ซื้อจากร้าน A แต่ทำสัญญา MA
+              กับร้าน B ต่างหาก) — บอกส่วนต่างตรงนี้ให้ชัด ไม่ให้เข้าใจผิดว่าเป็นข้อมูลซ้ำกัน */}
+          <p className="text-xs text-muted-foreground">
+            ซื้อจากร้านนี้ {purchasedAssets.length} เครื่อง · อยู่ในสัญญาของร้านนี้ {vendorAssets.length} เครื่อง
+          </p>
           <VendorPurchasedAssetsCard assets={purchasedAssets} nowMs={nowMs} />
 
           <SectionCard
-            title="ทรัพย์สินที่ดูแล"
+            title="ทรัพย์สินที่ดูแลตามสัญญา"
             icon={<Boxes className="h-4 w-4 text-muted-foreground" />}
             actions={
               <span className="rounded-full border border-border bg-muted px-2.5 py-0.5 text-2xs font-semibold tabular-nums text-muted-foreground">
@@ -269,7 +307,9 @@ export function VendorDetailView({
             }
             contentClassName="space-y-2"
           >
-            {vendorAssets.length === 0 && <p className="py-4 text-center text-xs text-muted-foreground">ยังไม่มีทรัพย์สิน</p>}
+            {vendorAssets.length === 0 && (
+              <EmptyState icon={<Boxes className="h-8 w-8" />} title="ไม่มีเครื่องผูกกับสัญญาของร้านนี้" description="เครื่องจะโผล่ที่นี่เมื่อถูกผูกไว้ในสัญญา MA/บริการของร้านนี้" />
+            )}
             {pagedVendorAssets.map((a) => (
               <div key={a.id} className="flex items-center justify-between gap-2 rounded-lg border border-border px-3 py-2 text-xs">
                 <div className="min-w-0">
