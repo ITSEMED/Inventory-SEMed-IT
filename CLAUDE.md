@@ -4537,6 +4537,240 @@ specified" ขึ้นมาทำในอนาคต: แจ้งเตื�
 
 ---
 
+## Handoff 2569-09-23 — ยกเครื่องโมดูลผู้ให้บริการ/สัญญา (`/vendors`, `/contracts`) — เฟส 0-4 เสร็จ + เฟส 5 บางส่วน — เฟส 4.4/4.5/5/6.2-6.4/7 (บางส่วน) ยังไม่ทำ
+
+> เขียนไว้ให้ session ใหม่ (เครื่องไหนก็ได้) อ่านแล้วรู้ทันทีว่ารอบนี้ทำอะไรไปแล้ว ไม่ต้องไล่ diff เอง
+> ผู้ใช้ขอ **"ปรับหน้า vendor ให้ดูข้อมูลง่าย บันทึกง่าย ดูเป็นมืออาชีพ"** ผ่าน `/grill-with-docs` +
+> `/ui-ux-pro-max` — ทำแผนผ่าน Explore/Plan agent คู่ขนาน 2 รอบ (รอบแรกร่างแผน, รอบสองรีวิวสามมุม
+> พร้อมกัน: ความครอบคลุมของการเชื่อมระบบ / ความเสี่ยงเชิงเทคนิค / หน้าตา-UX) **เจอ blocker จริง 8 ข้อ
+> ในแผนฉบับแรกก่อนเริ่มเขียนโค้ดเลย** (redirect เก่าที่จะบล็อก route ใหม่ทั้งหมด, ย้ายข้อมูลเข้าตารางที่
+> ไม่เคย backup, invariant ผู้ติดต่อหลักที่จะทำให้บั๊กเดิมกลับมาซ้ำ ฯลฯ) — แผนเต็ม (มีบริบท/เหตุผลราย
+> ข้อ) อยู่ที่ `C:\Users\IT\.claude\plans\https-inventory-se-med-it-vercel-app-ven-declarative-canyon.md`
+> **session ใหม่ที่จะทำต่อควรอ่านแผนนี้ก่อนเสมอ** — หัวข้อนี้เป็นแค่สรุปสถานะ ไม่ใช่แผน
+>
+> **สถานะ commit: 3 ก้อนอยู่บน `main` local แล้ว (`eaf61b2d`, `5542fe03`, `2a7d67bd`) — ยังไม่ได้ push**
+> (push = deploy จริงตาม CLAUDE.md เดิม ไม่เคยถูกสั่งให้ทำ) migration ตัวเดียวของรอบนี้
+> (`20260923090000_contract_vendor_index`) **apply เข้า production แล้วจริง** ผ่าน
+> `prisma migrate deploy` และ backfill ผู้ติดต่อ (`prisma/backfill-vendor-contacts.ts`, สคริปต์ที่มี
+> อยู่แล้วในโปรเจกต์ ไม่ได้เขียนใหม่) **รันจริงกับ production แล้ว** (4 ร้านได้ผู้ติดต่อหลักจากฟิลด์เก่า)
+> `npx tsc --noEmit` สะอาด, `npm test` **1206/1206 ผ่าน**, eslint สะอาดทุกไฟล์ที่แตะ
+> `git status` ตอนจบ session มี 4 ไฟล์แก้ค้างที่**ไม่ใช่ของรอบนี้** (ของ session คู่ขนานอื่น):
+> `src/app/(main)/reports/incidents/page.tsx`, `src/app/globals.css`, `src/lib/export/pdf-charts.tsx`,
+> `src/lib/export/pdf-fonts.ts` — **อย่าแตะ อย่า `git add -A`** เลือกไฟล์เจาะจงเสมอ
+
+### ปัญหาที่แก้จริง (ไม่ใช่แค่ความสวยงาม — เป็นบั๊กโครงสร้างข้อมูล)
+
+1. **ผู้ติดต่อของร้านเคยเก็บ 2 ที่ที่ไม่คุยกัน** — `Vendor.contact/phone/email` (schema เขียน
+   `@deprecated` เองมานาน) กับตาราง `VendorContact` — เพิ่มผู้ติดต่อในหน้ารายละเอียดแล้วตาราง `/vendors`
+   ไม่ขยับ, แก้ในไดอะล็อกแล้วการ์ดในหน้าเดียวกันไม่ขยับ **แก้แล้ว: `VendorContact` เป็นแหล่งเดียว**
+2. **สัญญามี 17 ฟิลด์ แต่หน้าจออ่านได้แค่ 7** — ต้องกด "แก้ไข" เข้าโหมดเขียนถึงจะเห็นรอบบิล/ต่ออายุ
+   อัตโนมัติ/ผู้ติดต่อสัญญา/ไฟล์แนบ/เครื่องที่คุ้มครอง **แก้แล้ว: มีทะเบียนสัญญา `/contracts` + หน้าเต็ม
+   `/contracts/[contractNo]` + แถวกางได้อ่านครบโดยไม่ต้องเปิดไดอะล็อก**
+3. **สร้างสัญญาได้ 2 ทางที่ทำงานไม่เท่ากัน** (ฟอร์ม inline validation อ่อน vs `ContractDialog` ที่
+   ถูกต้อง) **แก้แล้ว: เหลือ `ContractDialog` ทางเดียว** ลบฟอร์ม inline ทิ้ง
+
+### เฟส 0 — ฐานข้อมูล (เสร็จสมบูรณ์)
+
+- ลบ 308 redirect เก่า `/contracts → /vendors` ใน [`next.config.ts`](next.config.ts) (เคย "เปลี่ยนชื่อ"
+  หน้ามาก่อน ตอนนี้ `/contracts` กลับมาเป็น route จริงของตัวเองแล้ว — ถ้าไม่ลบ route ใหม่ทั้งหมดจะเข้า
+  ไม่ถึงเลย เบราว์เซอร์ที่เคยแคช 308 เก่าไว้อาจต้องล้าง site data เอง — ยอมรับความเสี่ยงนี้ตามที่คุยกับ
+  ผู้ใช้แล้ว)
+- เพิ่ม `Contract`/`ContractAsset`/`ContractAttachment`/`VendorContact` เข้า
+  [`src/lib/backup.ts`](src/lib/backup.ts) (`EXPECTED_BACKUP_TABLE_KEYS` + `collectAllTables()`) และ
+  [`prisma/restore-snapshot.ts`](prisma/restore-snapshot.ts) (`INSERT_ORDER`/`MODELS`/`modelProp`) —
+  **ต้องทำก่อนย้ายข้อมูลเสมอ** ไม่งั้นเท่ากับย้ายผู้ติดต่อจากตารางที่ backup อยู่ไปตารางที่ไม่เคย backup เลย
+- Backfill ผู้ติดต่อหลัก — ใช้สคริปต์ที่มีอยู่แล้ว `prisma/backfill-vendor-contacts.ts --dry-run` ก่อน
+  แล้วรันจริง (**รันแล้วจริงกับ production**: 4 ร้าน `OfficeMate`/`Powermatic`/`พรินเตอร์ เซอร์วิส`/
+  `เอคลิ๊ค โปรไวเดอร์` ได้ผู้ติดต่อหลัก `isPrimary:true` จากฟิลด์เก่า, 2 ร้านข้ามเพราะมีอยู่แล้ว, 10 ร้าน
+  ข้ามเพราะไม่มีข้อมูลติดต่อเดิมเลย)
+- Migration `20260923090000_contract_vendor_index` — เพิ่ม `@@index([vendorId])` ให้ `Contract`
+  (เดิมมีแค่ `siteId`/`endDate` ทั้งที่ทุกหน้ากรองด้วย `vendorId`) **apply เข้า production แล้วจริง**
+- **ซ่อม invariant "ผู้ติดต่อหลัก"** — `VendorContact.isPrimary` ไม่มี unique constraint และมี 2 จุดที่
+  ทำให้ร้านเหลือ 0 primary ได้: `mergeVendors` (ตั้ง `isPrimary:false` ทั้งหมดตอนย้าย — ถ้าปลายทางไม่มี
+  contact เลยมาก่อนจะไม่มีใครเป็นหลัก) และ `deleteVendorContact` (ลบหลักไม่เลื่อนคนอื่นขึ้น) — **นี่คือ
+  จุดที่รีวิวรอบสองเจอว่าฉบับแรกของแผนจะทำให้บั๊กเดิมกลับมาทันทีถ้าไม่แก้** ทั้งสองจุดแก้แล้วใน
+  [`src/lib/actions/vendor.ts`](src/lib/actions/vendor.ts) — ทุก query ที่ดึงผู้ติดต่อหลักใช้
+  `orderBy: [{isPrimary:"desc"},{id:"asc"}], take:1` เสมอ **ห้าม `where:{isPrimary:true}`**
+- เพิ่ม source-scan test ใน [`src/lib/ui-conventions.test.ts`](src/lib/ui-conventions.test.ts) (ท้ายไฟล์)
+  กันไม่ให้กลับไป select/อ่าน `Vendor.contact|phone|email` อีก — **ตัวจับนี้เจอจุดที่แผนไม่ได้ระบุไว้เอง**
+  ระหว่างทำจริง (`/today/calendar` ก็อ่านฟิลด์เก่าอยู่) `Vendor.contact/phone/email` **ยังไม่ได้
+  `DROP COLUMN`** (รอเทสต์นี้เขียวบน production มาสักพักก่อน)
+
+### เฟส 1 — ผู้ติดต่อเหลือแหล่งเดียว (เสร็จสมบูรณ์)
+
+แก้ครบทุกจุดที่เคยอ่าน/เขียนฟิลด์ deprecated: [`vendors/page.tsx`](<src/app/(main)/vendors/page.tsx>),
+[`vendor-list-view.tsx`](src/components/vendors/vendor-list-view.tsx) (เพิ่ม `filterText`/`exportValue`
+ให้คอลัมน์ผู้ติดต่อที่เดิมไม่มี + ป้าย "+อีก N คน"),
+[`repairs/[ticketNo]/page.tsx`](<src/app/(main)/repairs/[ticketNo]/page.tsx>) (จุดที่แผนฉบับแรกพลาด),
+[`stock/[id]/page.tsx`](<src/app/(main)/stock/[id]/page.tsx>) (จุดที่แผนฉบับแรกพลาด — พบว่า
+`phone` fetch มาแต่ไม่เคยแสดงผล เลยตัดออกทั้งฟิลด์แทนแก้), [`today/calendar/page.tsx`](<src/app/(main)/today/calendar/page.tsx>)
+(source-scan test เจอเอง ไม่อยู่ในแผน) — **แยก `VendorEditDialog` ออกเป็นไฟล์ของตัวเอง**
+[`vendor-edit-dialog.tsx`](src/components/vendors/vendor-edit-dialog.tsx) (เดิม 126 บรรทัดฝังอยู่ใน
+`vendor-detail-view.tsx`) พร้อมเพิ่ม `FormErrorSummary`/`focusFirstError`/`id` บน `Field` ที่ขาดไป,
+ย้าย `logoError` เข้า `<Field error>`, เติม `onKeyDown` ให้ drop-zone กด Enter/Space เปิด file picker
+ได้ (เดิม `tabIndex={0}` แต่กดคีย์บอร์ดไม่ทำอะไรเลย), **เพิ่มช่องหมายเหตุที่แก้ไม่ได้มาก่อน**
+(`renameVendor` รับ `remark` อยู่แล้วแต่ไม่มีฟอร์มไหนเดินสายให้)
+
+### เฟส 2 — ทะเบียนสัญญา `/contracts` + หน้าเต็ม (เสร็จสมบูรณ์)
+
+**ไฟล์ใหม่**: [`contracts/page.tsx`](<src/app/(main)/contracts/page.tsx>) + `loading.tsx` +
+[`contracts-list-view.tsx`](<src/app/(main)/contracts/contracts-list-view.tsx>),
+[`contracts/[contractNo]/page.tsx`](<src/app/(main)/contracts/[contractNo]/page.tsx>) + `loading.tsx` +
+[`contract-print-button.tsx`](<src/app/(main)/contracts/[contractNo]/contract-print-button.tsx>),
+[`contract-facts.tsx`](src/components/contracts/contract-facts.tsx) (ไฟล์เดียว 2 โหมด `compact`/`full`
+ใช้ร่วมทั้งแถวกางกับหน้าเต็ม กันตารางฟิลด์สองชุดหลุด sync กัน),
+[`contract-term-bar.tsx`](src/components/contracts/contract-term-bar.tsx) (แถบอายุสัญญา),
+[`contract-attachments-panel.tsx`](src/components/contracts/contract-attachments-panel.tsx) (มิเรอร์
+`register-attachments-panel.tsx` ของ software register — `object-contain` ไม่ใช่ `object-cover`),
+[`contract-summary-pdf.tsx`](src/lib/export/contract-summary-pdf.tsx) (ใบสรุปสัญญา react-pdf 1 หน้า
+A4 — ทำตามที่ผู้ใช้เลือกตอน grill "ทำด้วย")
+
+**เพิ่ม `expandedContent` ให้ `DataTable` แบบ opt-in** (opt-in เหมือน `urlState` — ไม่ส่ง =
+พฤติกรรมเดิมเป๊ะ, blast radius คือ 44 จุดใช้งานทั่วระบบ ตรวจแล้วไม่กระทบ) ใน
+[`src/components/ui/data-table.tsx`](src/components/ui/data-table.tsx): ปุ่มกางเป็นคอลัมน์แรก
+(`<button>` จริง ไม่ชน `onRowClick`), แถวพาเนลเรนเดอร์เฉพาะตอนกาง (ลิงก์ข้างในไม่ค้างใน tab order ตอนหุบ),
+`colSpan` คำนวณสดจาก `visibleColumns.length + selectable + expandedContent` (ผู้ใช้ซ่อนคอลัมน์ได้),
+พาเนลห่อด้วย `sticky left-0 max-w-[calc(100vw-...)]` กันยืดยาวตามความกว้างตาราง (ตารางอยู่ใน
+`overflow-x-auto` กว้างกว่าจอได้เวลาคอลัมน์เยอะ) — เพิ่ม `defaultView` prop ด้วย (ใช้ใน Phase 3)
+**⚠️ ยังไม่ได้ตรวจด้วยตาบนเบราว์เซอร์จริงว่าพาเนล sticky ทำงานถูกต้องเป๊ะที่ 1024px** (ทำตาม pattern
+ที่ให้เหตุผลไว้ในคอมเมนต์ แต่ไม่มี browser session ให้ทดสอบภาพจริงระหว่างเขียน)
+
+**คอลัมน์ของ `/contracts`**: 6 คอลัมน์เห็นค่าเริ่มต้น (เลขที่/ชื่อ/ผู้ให้บริการ/ช่วงวันที่/มูลค่า/สถานะ)
+อีก 6 `defaultHidden` (ประเภท/สาขา/รอบบิล/ต่ออายุอัตโนมัติ/เครื่องที่คุ้มครอง/ไฟล์แนบ) — เหตุผล: ที่
+1024px เนื้อหาเหลือ ~680px 12 คอลัมน์พร้อมกันจะเลื่อนแนวนอนตลอดเวลาทุกคนไม่ใช่แค่มือถือ
+
+**เพิ่ม audit logging ให้ `contracts.ts`** (`createContract`/`updateContract`/`deleteContract` — เดิม
+ไม่เคยลง audit log เลยสักจุด ทำให้ "ประวัติการแก้ไข" ในหน้าเต็มว่างเปล่าตลอด) ใน
+[`src/lib/actions/contracts.ts`](src/lib/actions/contracts.ts)
+
+**ลิงก์ที่เคยชี้ `/vendors` ผิด — แก้ครบ 6 จุด**: [`alerts.ts:478`](src/lib/alerts.ts) (contractExpiring
+href), [`alerts/registry.ts:132`](src/lib/alerts/registry.ts), [`today-calendar.ts:242`](src/lib/today-calendar.ts)
+(+ แก้ `today-calendar.test.ts` 2 จุดที่ assert ค่าเก่าไว้), [`related-contracts-card.tsx:38`](src/components/contracts/related-contracts-card.tsx)
+(จุดที่กดเลขที่สัญญาในหน้าอุปกรณ์ — จุดชัดที่สุดของแอป), [`lookups.ts:646`](src/lib/actions/lookups.ts)
+(ช่องค้นหารวม), [`software/[id]/page.tsx:288`](<src/app/(main)/software/[id]/page.tsx>) (ลิงก์สัญญา
+ของ license — พบว่าเดิมพัง `/vendors/null?tab=contracts` ถ้า `vendorId` เป็น null ด้วย)
+
+**ถังขยะของสัญญา** — เพิ่ม `"contract"` เข้า `TrashKind` ครบ 3 ไฟล์ตามกติกาเดิม:
+[`trash.ts`](src/lib/actions/trash.ts) (listTrash/restoreItem/purgeItem — purge เรียก `purgeMedia()`
+ไฟล์จริงด้วย), [`trash-view.tsx`](src/components/settings/trash-view.tsx),
+[`settings/trash/page.tsx`](<src/app/(main)/settings/trash/page.tsx>) (เดิม soft-delete มาตั้งแต่แรกแต่
+ไม่มีทางกู้คืนเลย — ให้สัญญามีหน้าเป็นของตัวเองแล้วคนจะกดลบแน่นอน)
+
+**Cache** — เพิ่ม `PAGE_CACHE_TAGS.contracts` ใน [`page-cache-tags.ts`](src/lib/page-cache-tags.ts),
+`/contracts` list ใช้ `unstable_cache` (60s) **แปลง `Decimal`→`Number`/`Date`→ISO string ข้างในฟังก์ชัน
+cache เสมอ** (กันบั๊กคลาสเดียวกับที่เคยพัง `/reports/mttr`/`/agent-computers`), `/contracts/[contractNo]`
+**ไม่ cache** (force-dynamic เฉย ๆ มิเรอร์ `/vendors/[vendorId]`) — `revalidateAll()` ใน `contracts.ts`
+และ `uploadContractAttachment`/`removeContractAttachment` ใน [`media.ts`](src/lib/actions/media.ts)
+เพิ่ม `updateTag(PAGE_CACHE_TAGS.contracts)` คู่กับ `revalidatePath` เสมอ (`revalidatePath` อย่างเดียว
+ไม่ล้าง Data Cache ให้)
+
+**เพิ่ม `systemIncidents` เข้า `VENDOR_RELATIONS`** ([`vendor.ts:27-38`](src/lib/actions/vendor.ts)) —
+เดิมนับ 10 จาก 12 ความสัมพันธ์จริง ทำให้ลบ/รวมร้านที่ผูกเหตุขัดข้องอยู่ผ่านไปได้เงียบ ๆ (`onDelete:
+SetNull` กลายเป็นกำพร้า) — พฤติกรรมเปลี่ยนโดยตั้งใจ: เดิมลบร้านแบบนี้ได้ ตอนนี้จะถูกบล็อก
+
+### เฟส 3 — `/vendors` (เสร็จสมบูรณ์)
+
+หัวหน้าเปลี่ยนเป็น "ผู้ให้บริการ", component `ContractsPage`→`VendorsPage`, **ตัด query+การ์ดสัญญากำพร้า
+ทิ้งทั้งก้อน** (ย้ายเป็นชิป "ยังไม่ผูกผู้ขาย" ใน `/contracts` แทน — ลดความซับซ้อนของ query ในหน้านี้ไป
+เยอะ), การ์ด "สัญญาที่ต้องต่ออายุ" **ย่อไม่ใช่ลบ** (เหลือ 3 แถวแรก + ลิงก์ `/contracts?contracts.s=expiring`
+ที่ชิป "ใกล้หมดอายุ" ถูกเลือกไว้ล่วงหน้า — param format `<tableId>.s=<key>` ตรวจแล้วจาก
+`src/lib/utils/table-url-state.ts`), เพิ่ม `defaultView="table"` ให้ `DataTable` (เดิมมี `views` แค่
+ตัวเดียว (การ์ด) ทำให้เปิดมาเป็นการ์ดเสมอทุกขนาดจอ), `VendorAdminActions` ปุ่มไอคอน 32px→44px ต่ำกว่า
+`md`, ไดอะล็อกรวมร้าน: ครอบ `<Select>` ด้วย `<Field>` + **ถอด `disabled={!toId}`** (server มี guard
+อยู่แล้วที่คืน error อ่านได้ชัด — ปุ่มไม่ต้อง disable รอ)
+
+### เฟส 4 — `/vendors/[vendorId]` (เสร็จ 4.1-4.3, 4.6 · ยังไม่ทำ 4.4-4.5)
+
+**แก้บั๊กป้ายนับบนแท็บที่ไม่ตรงของจริง** — "ซ่อม/เคลม (N)" เดิมนับจาก `claims.length` (กรองเฉพาะ
+`type==="claim"`) แต่เนื้อในแท็บคือคะแนนร้านจาก**ใบซ่อมทั้งหมด** ร้านที่มีใบซ่อม 120 ใบไม่เคยเคลมเลยเห็น
+"(0)" แล้วไม่กดดู → แก้เป็น `scorecard.ticketCount` เปลี่ยนชื่อแท็บเป็น "งานซ่อม & คะแนน" · "ทรัพย์สิน
+(N)" เดิมบวกสองชุดที่ทับซ้อนกันได้ตรง ๆ (`purchasedAssets.length + vendorAssets.length`) → แก้เป็น
+`Set` ของ id ที่ตัดซ้ำแล้ว + เพิ่มบรรทัดอธิบายความต่าง "ซื้อจากร้านนี้" vs "ดูแลตามสัญญา" ในแท็บ
+
+**แท็บสัญญาเปลี่ยนจากรายการเขียนมือ** (ค้นหา/แบ่งหน้าเอง ~70 บรรทัด) **เป็น `DataTable` เดียวกับ
+`/contracts`** พร้อม `expandedContent` (`ContractFacts variant="compact"`) + ชิปกรองสถานะที่ได้ฟรี —
+ปุ่ม "+ เพิ่มสัญญา" เปิด `ContractDialog` ที่ `defaultVendorId={vendor.id}` (prop ใหม่ที่เพิ่มให้
+`ContractDialog` — prefill ชื่อร้านจาก `vendors.find(v=>v.id===defaultVendorId)` เฉพาะโหมดสร้างใหม่
+ไม่มีผลตอนแก้ไข)
+
+**เพิ่มแถว StatTile ×4 ที่กดได้จริง** (ใต้แถบตัวตน เหนือ Tabs): สัญญาที่ใช้งานอยู่ (→แท็บสัญญา) / ต้อง
+ต่ออายุ (→แท็บสัญญา, accent แดงถ้ามีหมดอายุแล้วด้วย) / ค่าซ่อมสะสม (→แท็บซ่อม, ใช้ `scorecard.totalCost`
+สูตรเดียวกับที่แท็บซ่อมใช้ ไม่คำนวณซ้ำ) / เครื่องที่ดูแลตามสัญญา (→แท็บทรัพย์สิน) — ใช้ pattern
+`<button onClick={()=>selectTab(...)}><StatTile/></button>` ตามที่มีอยู่แล้วใน `loan-stats.tsx`
+**ห้ามมี StatTile "มูลค่าสัญญา/ปี"** — `billingCycle` เป็น nullable + มี free-text ยุคเก่าปนอยู่จริง
+คำนวณรายปีจะเป็นการเดา (ตามหลัก "ยอมโชว์น้อยแต่จริง" ที่ `vendor-scorecard-card.tsx` เขียนกำกับไว้เอง)
+
+**ย่อแถบตัวตนให้ไม่ซ้ำกับ h1** — เดิมมี `<h2 className="text-2xl font-bold">{vendor.name}</h2>` ที่
+หน้าจอแรกกลายเป็นชื่อร้านสองบรรทัดใหญ่เท่ากันสองที่ (PageShell title ก็เป็น `vendor.name` อยู่แล้ว) —
+แก้เป็นโลโก้ 64→40px + ชื่อในแถบเป็นข้อความรอง (`text-sm font-semibold`) ไม่ใช่ heading คู่แข่ง
+
+**เพิ่ม `loading.tsx`** ที่ขาดหายมาตลอด — หน้านี้ยิง 12 query ขนาน + `$queryRaw` + round-trip ที่ 2
+(ใบซ่อมทุกเครื่องที่เคยซ่อม) + เซ็น signed URL ทุกไฟล์แนบ แต่ไม่เคยมี skeleton เลย
+
+**ยังไม่ทำ (4.4/4.5)**: จัดลำดับการ์ดในแท็บภาพรวมใหม่ตามแผน (สัญญาใกล้หมดของร้านนี้ก่อน → ผู้ติดต่อ →
+ข้อมูลบริษัท → การใช้จ่าย → ประวัติแก้ไข — ตอนนี้ยังเป็นแค่ผู้ติดต่อ+การใช้จ่าย 2 คอลัมน์แบบเดิม),
+เปลี่ยนการ์ด "การใช้จ่าย" จาก 3 กล่องลอยเป็นตาราง 3 แถว, ไม่มี `<AuditTrailList>` ในแท็บภาพรวมเลย
+(หน้าเต็มของสัญญามีแล้ว แต่หน้าร้านยังไม่มี), popstate handling ของแท็บ (กด Back ตอนนี้จะออกจากหน้าเลย
+ไม่ใช่ย้อนกลับแท็บก่อนหน้า — เก็บ `history.replaceState` ไว้ตามเดิมถูกแล้ว แต่ยังไม่เพิ่ม `popstate`
+listener + `pushState` ครั้งแรกตามที่แผนระบุ)
+
+### เฟส 5 — เสร็จบางส่วน
+
+**เสร็จแล้ว**: ลบ `quick-add-contract-form.tsx` ทิ้ง (ไม่มีใครเรียกแล้ว) เหลือ `ContractDialog` ทางเดียว
+ทั้งระบบ · แก้ 3 จุดใน [`contract-dialog.tsx`](src/components/contracts/contract-dialog.tsx): 3 จุด
+`grid grid-cols-2 gap-3` ไม่มี base (ที่ 375px ช่องมูลค่า/รอบบิลเหลือข้างละ ~140px) →
+`grid-cols-1 sm:grid-cols-2`, thumbnail ไฟล์แนบ `object-cover`→`object-contain`, checkbox ต่ออายุ
+อัตโนมัติครอบด้วย `<Field group>` (**ใช้ `group=true` ไม่ใช่โหมดปกติ** — `Field` โหมดปกติสร้าง
+`<Label htmlFor>` ชี้ id ที่ต้องมี control อ่านผ่าน `useFieldControl()` คู่กัน checkbox เดี่ยวดิบ ๆ แบบนี้
+ไม่มีอะไรอ่าน id นั้น จะได้ label ชี้ id ที่ไม่มีจริง — แย่กว่าไม่ครอบเลย เจอบั๊กนี้ระหว่างทำจริงแล้วแก้)
+
+**ยังไม่ทำ**: `StarRating` โหมดแก้ไขยังไม่มี `role="radiogroup"`/คีย์บอร์ด/ปุ่มล้างคะแนน (25.5px ปุ่ม
+ติดกันบนมือถือ), `VendorStatusControl` ยังไม่ครอบด้วย `<Field>`, asset picker ใน `ContractDialog`
+ยังไม่มี `role="listbox"`/ลูกศรขึ้นลง, `todayISO()` ใน `contract-dialog.tsx` ยังเรียก `new Date()` ตอน
+`useState` init (ผิด DESIGN.md §6 แต่หน้าที่เรียกเป็น `force-dynamic` เลยยังไม่เคยเจอ hydration
+mismatch จริง — ความเสี่ยงต่ำ ไม่ใช่ศูนย์)
+
+### เฟส 6 — ยังไม่ได้ทำเลย (6.1 เสร็จไปแล้วในเฟส 2 พร้อมกัน)
+
+- **6.2** `markOrdered` (ใน `procurement-requests.ts`) ยังเขียนแค่ `vendorName` ไม่ผูก `vendorId` —
+  ใบที่กด "สั่งซื้อแล้ว" จะไม่โผล่ในหน้าร้าน ยังไม่ได้แก้ + ยังไม่ได้รันสคริปต์กวาดข้อมูลเก่า
+- **6.3** `resolveVendorId` ยังกระจาย 9 จุดใน 6 ไฟล์ (`repairs.ts`/`stock.ts`/`ups-battery.ts`/
+  `assets.ts` ×3/`maintenance-visits.ts`/`bulk-import.ts` ×2) ไม่ได้รวมเป็นไฟล์กลาง —
+  **`bulk-import.ts` เป็นตัวนอกคอกที่ต้องระวังเป็นพิเศษถ้าจะรวมทีหลัง** (ใช้ Map ที่ prefetch มาไม่ใช่
+  query ต่อแถว เพราะ transaction เคยชน 5s timeout ที่ ~170 แถวมาแล้วจริง — ดูรายละเอียดเต็มในแผน)
+- **6.4** ยังไม่มีการเตือนชื่อคล้ายกันตอนพิมพ์ในช่อง Combobox เลือกร้าน (`isSimilarVendorName` มีอยู่
+  แล้วใน `vendor-name.ts` แต่ใช้แค่ขึ้นป้ายในตาราง `/vendors` หลังร้านซ้ำเกิดขึ้นไปแล้ว)
+
+### เฟส 7 — เสร็จแล้ว (ทำพร้อมเฟส 2)
+
+ใบสรุปสัญญา react-pdf 1 หน้า A4 ที่ `/contracts/[contractNo]/contract-print-button.tsx` +
+`src/lib/export/contract-summary-pdf.tsx` — ทำตามที่ผู้ใช้เลือกตอน grill ("ทำด้วย — ใบสรุปสัญญา
+react-pdf 1 หน้า") ไม่ใช่เอกสารที่ต้องเซ็น แต่ยังใช้ react-pdf ตามธรรมเนียมเอกสารพิมพ์อื่นในระบบ
+
+### สิ่งที่ยังไม่ได้ทำเลยทั้งเซสชัน — สำคัญที่สุดสำหรับ session ถัดไป
+
+**ยังไม่มีใครทดสอบอะไรบนเบราว์เซอร์จริงเลยสักจุด** (ไม่มี dev session/`.auth/state.json` ให้ทดสอบ
+ระหว่างทำรอบนี้) ทุกอย่างผ่านแค่ `tsc`/`test`/`eslint`/อ่านโค้ดตรวจเอง — **ก่อนถือว่าโมดูลนี้ใช้งานได้
+จริง ต้องไล่ทดสอบอย่างน้อย**:
+1. `/vendors` → เพิ่มผู้ติดต่อในหน้าร้าน → กลับมาดูตาราง `/vendors` ว่าเห็นทันที (บั๊กหลักที่ทั้งงานนี้
+   เริ่มมาจากการแก้)
+2. `/contracts` → สร้างสัญญา → กางแถวอ่านครบ → เปิดหน้าเต็ม → แนบไฟล์ → พิมพ์ใบสรุป
+3. `/vendors/[vendorId]` แท็บสัญญา → StatTile ทั้ง 4 ใบกดแล้วสลับแท็บถูกจริง
+4. ลบสัญญา → เช็คถังขยะ → กู้คืน → ลบถาวรแล้วไฟล์ storage หายจริง
+5. รวมร้าน A (ไม่มีผู้ติดต่อ) เข้าร้าน B (ก็ไม่มีผู้ติดต่อ) → B ต้องมีผู้ติดต่อหลักหลังรวม (ทดสอบ
+   invariant fix ของเฟส 0 — เขียนโค้ดไว้แล้วแต่ยังไม่เคยรันจริงกับ transaction จริงบน production)
+6. ทดสอบที่ 375/768/1024/1440px ทุกหน้าใหม่ — โดยเฉพาะพาเนล `expandedContent` ของ `DataTable` ที่
+   `sticky left-0 max-w-[calc(100vw-...)]` ยังไม่เคยเห็นภาพจริงเลยว่าตรงตามที่ตั้งใจไหม
+
+**ยังไม่ได้ `git push`** — 3 commit อยู่บน `main` local (`eaf61b2d`, `5542fe03`, `2a7d67bd`) รอสั่ง
+เมื่อพร้อม deploy จริง
+
+**ไฟล์แผนเต็ม**: `C:\Users\IT\.claude\plans\https-inventory-se-med-it-vercel-app-ven-declarative-canyon.md`
+— มีเช็คลิสต์ครบทุกเฟส + เหตุผลรายข้อที่รีวิว 3 มุมยืนยันไว้แล้ว ถ้าทำเฟส 4.4/4.5/5/6/7 ต่อ ให้เปิด
+อ่านไฟล์นี้ก่อนเสมอ อย่าเดาเอาจากหัวข้อนี้อย่างเดียว
+
+---
+
 ## Tech Stack
 
 | Layer | Tool | หมายเหตุ |

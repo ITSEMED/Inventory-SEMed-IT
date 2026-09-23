@@ -943,7 +943,12 @@
     border-color: hsl(var(--primary) / 0.35);
   }
   .neb-pill-active {
-    border-color: hsl(var(--primary) / 0.45);
+    /* ⚠️ ต้องเป็น border ย่อทั้งชุด ไม่ใช่ border-color เดี่ยว ๆ — คลาสนี้ใช้ "แทนที่" .neb-pill
+       (ผู้เรียกเขียน active ? "neb-pill-active" : "neb-pill" เสมอ) ถ้าให้แค่สี ชิปที่ถูกเลือกจะไม่มี
+       border-width/style เหลือเลย = ไม่มีขอบให้เห็น ขณะที่ชิปอื่นมีขอบ ดูเหมือนหลุดกรอบ
+       (บั๊กจริง 2569-09-23 ที่ /reports/incidents) — utility ของ Tailwind อยู่ layer สูงกว่า
+       จุดที่ตั้ง border-2/rounded-full เองจึงยังทับได้ตามปกติ */
+    border: 1px solid hsl(var(--primary) / 0.45);
     color: hsl(var(--primary));
     background: linear-gradient(120deg, hsl(var(--primary) / 0.18), hsl(var(--violet) / 0.12));
     box-shadow: 0 0 16px -6px hsl(var(--primary) / 0.7);

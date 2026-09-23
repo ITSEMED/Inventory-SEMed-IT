@@ -33,13 +33,37 @@ export type ListTab = { key: ListTabKey; label: string | null; dot: string | nul
  */
 export function buildListTabs(wf: RequestWorkflow): ListTab[] {
   return [
-    { key: "all", label: "ทั้งหมด", dot: null },
+    { key: "all", label: "งานค้างทั้งหมด", dot: null },
     { key: "overdue", label: "เกินกำหนด", dot: "bg-destructive" },
     { key: "unassigned", label: "ยังไม่มอบหมาย", dot: "bg-muted-foreground" },
     ...wf.columns
-      .filter((c) => c.key !== wf.spotlightColumn)
+      // คอลัมน์ที่หุบไว้บนกระดาน (ปกติคือ "ปิดแล้ว") ก็ถูกยกไปเป็นการ์ดแยกท้ายหน้า (closed-requests-section.tsx)
+      // ตารางหลักจึงเหลือเฉพาะงานที่ยังไม่จบ — แท็บ "ทั้งหมด" = งานค้างทั้งหมด ไม่ใช่งานปิดปนงานค้าง
+      .filter((c) => c.key !== wf.spotlightColumn && !wf.collapseColumns.includes(c.key))
       .map((c) => ({ key: c.key as ListTabKey, label: null, dot: ACCENT[c.accent].dot })),
   ];
+}
+
+/**
+ * แยกแถวที่อยู่ในคอลัมน์ที่หุบไว้ (ปิดแล้ว) ออกจากงานค้าง — ตารางหลักของโหมดรายการใช้ `open`
+ * ส่วน `closed` ไปอยู่การ์ด "ปิดแล้ว" ท้ายหน้า
+ */
+export function splitClosed(
+  rows: Row[],
+  colOf: (r: Row) => string,
+  collapse: readonly string[]
+): { open: Row[]; closed: Row[] } {
+  const open: Row[] = [];
+  const closed: Row[] = [];
+  for (const r of rows) (collapse.includes(colOf(r)) ? closed : open).push(r);
+  return { open, closed };
+}
+
+/** งานที่ปิดแล้ว เรียงตามเวลาปิดล่าสุดก่อน (ไม่มี closedAt ตกไปท้าย) — `limit` = null คือเอาทั้งหมด */
+export function recentClosed(rows: Row[], limit: number | null): Row[] {
+  const t = (r: Row) => (r.closedAt ? new Date(r.closedAt).getTime() : -Infinity);
+  const sorted = [...rows].sort((a, b) => t(b) - t(a));
+  return limit == null ? sorted : sorted.slice(0, limit);
 }
 
 export function matchTab(r: Row, tab: ListTabKey, colOf: (r: Row) => string = columnOf): boolean {

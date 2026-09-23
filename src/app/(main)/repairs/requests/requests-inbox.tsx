@@ -420,7 +420,8 @@ export function RequestsInbox({ requests, staff, serverNow, labels, currentEmail
       ) : (
         <RequestList rows={scoped} staff={staff} nameOf={nameOf} nowMs={nowMs} busyIds={busyIds}
           onOpen={openDetail} onStatus={onStatus} onAssign={onAssign}
-          onBulkStatus={onBulkStatus} onBulkAssign={onBulkAssign} onDelete={setToDelete} />
+          onBulkStatus={onBulkStatus} onBulkAssign={onBulkAssign} onDelete={setToDelete}
+          searching={search.trim() !== ""} historyHref={history} />
       )}
 
       <ConfirmDialog

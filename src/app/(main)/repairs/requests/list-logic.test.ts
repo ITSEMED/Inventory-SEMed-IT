@@ -226,3 +226,40 @@ test("paginate: returns totalPages 1 (not 0) for an empty list", () => {
   assert.equal(p.totalPages, 1);
   assert.deepEqual(p.items, []);
 });
+
+// ---------- งานปิดแล้วแยกไปการ์ดท้ายหน้า (2569-09-23) ----------
+import { splitClosed, recentClosed, buildListTabs } from "./list-logic";
+import type { RequestWorkflow } from "./workflow";
+
+test("splitClosed แยกแถวในคอลัมน์ที่หุบไว้ออกจากงานค้าง", () => {
+  const rows = [{ id: 1, st: "new" }, { id: 2, st: "closed" }, { id: 3, st: "reviewing" }] as unknown as Row[];
+  const colOf = (r: Row) => (r as unknown as { st: string }).st;
+  const { open, closed } = splitClosed(rows, colOf, ["closed"]);
+  assert.deepEqual(open.map((r) => r.id), [1, 3]);
+  assert.deepEqual(closed.map((r) => r.id), [2]);
+});
+
+test("recentClosed เรียงเวลาปิดล่าสุดก่อน ตัดตาม limit และ null = เอาทั้งหมด", () => {
+  const rows = [
+    { id: 1, closedAt: "2026-09-01T00:00:00Z" },
+    { id: 2, closedAt: null },
+    { id: 3, closedAt: "2026-09-20T00:00:00Z" },
+    { id: 4, closedAt: "2026-09-10T00:00:00Z" },
+  ] as unknown as Row[];
+  assert.deepEqual(recentClosed(rows, 2).map((r) => r.id), [3, 4]);
+  assert.deepEqual(recentClosed(rows, null).map((r) => r.id), [3, 4, 1, 2]);
+});
+
+test("buildListTabs ตัดคอลัมน์ spotlight และคอลัมน์ที่หุบไว้ออก — แท็บ all = งานค้างทั้งหมด", () => {
+  const wf = {
+    columns: [{ key: "new", accent: "rose" }, { key: "reviewing", accent: "amber" }, { key: "closed", accent: "emerald" }],
+    spotlightColumn: "new",
+    collapseColumns: ["closed"],
+  } as unknown as RequestWorkflow;
+  const tabs = buildListTabs(wf);
+  const keys = tabs.map((t) => t.key);
+  assert.ok(!keys.includes("closed"));
+  assert.ok(!keys.includes("new"));
+  assert.ok(keys.includes("reviewing"));
+  assert.equal(tabs.find((t) => t.key === "all")?.label, "งานค้างทั้งหมด");
+});

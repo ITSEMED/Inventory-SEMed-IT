@@ -5,13 +5,14 @@ import { ArrowDownWideNarrow, ChevronDown } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
-import { makeTriageSort, type Row, type Staff } from "./shared";
+import { ACCENT, makeTriageSort, type Row, type Staff } from "./shared";
 import { columnByKey, useRequestWorkflow } from "./workflow";
 import { useTicketLabels } from "./ticket-labels";
-import { buildListTabs, matchTab, tabCounts, listSort, paginate, type ListTab, type ListTabKey, type SortKey } from "./list-logic";
+import { buildListTabs, matchTab, tabCounts, listSort, paginate, splitClosed, type ListTab, type ListTabKey, type SortKey } from "./list-logic";
 import { RequestRow, ROW_GRID, HEAD } from "./request-row";
 import { RequestCard } from "./request-card";
 import { NewRequestsSection } from "./new-requests-section";
+import { ClosedRequestsSection } from "./closed-requests-section";
 import { useUrlState } from "./use-url-state";
 
 const PAGE_SIZE = 12;
@@ -28,6 +29,10 @@ interface Props {
   onBulkStatus: (ids: number[], s: string) => void;
   onBulkAssign: (ids: number[], email: string | null) => void;
   onDelete: (r: Row) => void;
+  /** กำลังค้นหาอยู่ (ค้นที่ RequestsInbox) → การ์ดงานปิดแล้วกางเองและแสดงทุกใบที่ตรง */
+  searching: boolean;
+  /** หน้าประวัติงานปิดของกระดานนี้ — ลิงก์ท้ายการ์ดงานปิดแล้ว (null = ไม่มีลิงก์) */
+  historyHref: string | null;
 }
 
 /**
@@ -44,7 +49,7 @@ const STAT_GRID: Record<number, string> = {
 };
 
 export function RequestList({
-  rows, staff, nameOf, nowMs, busyIds, onOpen, onStatus, onAssign, onBulkStatus, onBulkAssign, onDelete,
+  rows, staff, nameOf, nowMs, busyIds, onOpen, onStatus, onAssign, onBulkStatus, onBulkAssign, onDelete, searching, historyHref,
 }: Props) {
   const { status: statusLabels } = useTicketLabels();
   const { params, set: setUrl } = useUrlState();
@@ -62,6 +67,8 @@ export function RequestList({
 
   // แท็บ/หน้า/คำร้องที่เปิดอยู่ อ่านจาก URL — ค่าที่ไม่รู้จักตกกลับเป็นค่าตั้งต้น ไม่เชื่อ query string ดิบ
   const rawTab = params.get("tab");
+  // ลิงก์/บุ๊กมาร์กเก่าที่ค้าง ?tab=closed (ก่อนย้ายงานปิดไปการ์ดท้ายหน้า) → กางการ์ดงานปิดแทน ตารางกลับเป็น "ทั้งหมด"
+  const legacyClosedTab = rawTab !== null && wf.collapseColumns.includes(rawTab);
   const tab: ListTabKey = listTabs.some((t) => t.key === rawTab) ? (rawTab as ListTabKey) : "all";
   const page = Math.max(1, Number(params.get("page")) || 1);
 
@@ -83,10 +90,21 @@ export function RequestList({
     () => (wf.spotlightColumn ? rows.filter((r) => wf.columnOf(r) === wf.spotlightColumn) : []),
     [rows, wf]
   );
-  const restRows = useMemo(
+  const nonSpotlight = useMemo(
     () => (wf.spotlightColumn ? rows.filter((r) => wf.columnOf(r) !== wf.spotlightColumn) : rows),
     [rows, wf]
   );
+  // งานที่อยู่คอลัมน์ที่หุบไว้ (ปิดแล้ว) ยกไปการ์ดท้ายหน้า — ตารางหลัก/แท็บ/นับ/แบ่งหน้าคิดจากงานค้างเท่านั้น
+  const { open: restRows, closed: closedRows } = useMemo(
+    () => splitClosed(nonSpotlight, wf.columnOf, wf.collapseColumns),
+    [nonSpotlight, wf]
+  );
+  const [closedOpen, setClosedOpen] = useState(() => legacyClosedTab);
+  const closedRef = useRef<HTMLDivElement>(null);
+  const revealClosed = () => {
+    setClosedOpen(true);
+    requestAnimationFrame(() => closedRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  };
 
   const counts = useMemo(() => tabCounts(restRows, listTabs, wf.columnOf), [restRows, listTabs, wf]);
   const visible = useMemo(
@@ -113,7 +131,8 @@ export function RequestList({
   // (selectedIds ด้านล่าง) จึงเป็นผลรวมของทั้งสองตาราง ไม่ใช่แค่หน้าปัจจุบันของตารางล่างอย่างเดียว
   const spotlightIds = useMemo(() => spotlightRows.map((r) => r.id), [spotlightRows]);
   const spotlightSelectedIds = useMemo(() => spotlightIds.filter((id) => selected.has(id)), [spotlightIds, selected]);
-  const selectedIds = useMemo(() => [...pageSelectedIds, ...spotlightSelectedIds], [pageSelectedIds, spotlightSelectedIds]);
+  const closedSelectedIds = useMemo(() => closedRows.filter((r) => selected.has(r.id)).map((r) => r.id), [closedRows, selected]);
+  const selectedIds = useMemo(() => [...pageSelectedIds, ...spotlightSelectedIds, ...closedSelectedIds], [pageSelectedIds, spotlightSelectedIds, closedSelectedIds]);
 
   const toggleRow = (id: number) =>
     setSelected((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
@@ -145,6 +164,24 @@ export function RequestList({
       <div className={cn("grid grid-cols-2 gap-2.5 sm:grid-cols-4", STAT_GRID[wf.cardTabs.length] ?? STAT_GRID[7])}>
         {wf.cardTabs.map(({ key: rawKey, accent }) => {
           const key = rawKey as ListTabKey;
+          // การ์ด "ปิดแล้ว" ไม่ใช่แท็บของตารางหลักอีกต่อไป (งานปิดอยู่การ์ดท้ายหน้า) — กดแล้วเลื่อนลงไปกาง
+          if (wf.collapseColumns.includes(key)) {
+            const label = statusLabels[key] ?? columnByKey(wf, key)?.label ?? key;
+            const dot = columnByKey(wf, key);
+            return (
+              <button key={key} type="button" onClick={revealClosed}
+                aria-label={`${label} ${closedRows.length} ใบ — แสดงรายการท้ายหน้า`}
+                className="surface flex min-w-0 flex-col items-start gap-1.5 rounded-xl p-3.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/45">
+                <span className="flex min-w-0 max-w-full items-center gap-1.5">
+                  {dot && <span aria-hidden className={cn("h-1.5 w-1.5 shrink-0 rounded-full", ACCENT[dot.accent].dot)} />}
+                  <span className="truncate text-2xs font-medium text-muted-foreground">{label}</span>
+                </span>
+                <span className={cn("font-manrope text-2xl font-bold tabular-nums leading-none", accent)}>
+                  {closedRows.length}
+                </span>
+              </button>
+            );
+          }
           const t = tabByKey[key];
           if (!t) return null;
           const active = tab === key;
@@ -327,6 +364,14 @@ export function RequestList({
           </>
         )}
       </div>
+
+      {/* ---------- งานที่ปิดแล้ว — การ์ดแยกท้ายหน้า หุบไว้เป็นค่าเริ่มต้น (คู่กับ "คำร้องใหม่" ด้านบน) ---------- */}
+      <ClosedRequestsSection ref={closedRef}
+        rows={closedRows} open={closedOpen} onOpenChange={setClosedOpen} searching={searching} historyHref={historyHref}
+        staff={staff} nameOf={nameOf} nowMs={nowMs} busyIds={busyIds}
+        selected={selected} onToggle={toggleRow} onToggleAll={toggleMany}
+        onOpen={onOpen} onStatus={onStatus} onAssign={onAssign} onDelete={onDelete}
+      />
     </div>
   );
 }

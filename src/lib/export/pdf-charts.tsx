@@ -22,7 +22,7 @@ function buildStyles(scale: number) {
   return StyleSheet.create({
     wrap: { marginBottom: 4 },
     heading: { fontSize: fs(9, scale), fontWeight: "bold", lineHeight: 1.3, marginBottom: 8 },
-    empty: { fontSize: fs(8, scale), color: "#6b7280", fontStyle: "italic", lineHeight: 1.4 },
+    empty: { fontSize: fs(8, scale), color: "#6b7280", lineHeight: 1.4 },
     legendRow: { flexDirection: "row", alignItems: "center", marginBottom: 4 },
     legendDot: { width: fs(6, scale), height: fs(6, scale), borderRadius: fs(3, scale), marginRight: 5 },
     legendText: { fontSize: fs(7.5, scale), lineHeight: 1.4, flex: 1 },

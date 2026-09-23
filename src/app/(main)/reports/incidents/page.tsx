@@ -1,3 +1,4 @@
+import { cn } from "@/lib/utils";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { PageShell } from "@/components/layout/page-shell";
@@ -286,6 +287,15 @@ export default async function IncidentReportPage({
   );
 }
 
+/**
+ * คลาสฐานของชิปตัวกรอง — **จำเป็นต้องมี** เพราะ .neb-pill/.neb-pill-active ใน globals.css ให้แค่ "สี"
+ * (border-color/background/color) ไม่ได้ให้ border-width, มุมโค้ง หรือ padding เลย ใส่ neb-pill เปล่า ๆ
+ * จะได้กล่องสี่เหลี่ยมบีบ ๆ ส่วนชิปที่ถูกเลือกจะไม่มีขอบให้เห็นเลย (บั๊กจริง 2569-09-23)
+ * ความสูงขั้นต่ำ 44px บนมือถือตามกติกาพื้นที่กดของ DESIGN.md — ลดเหลือ 36px บนจอใหญ่
+ * ต้นแบบ: board-filters.tsx (CHIP) และ procurement-inbox.tsx
+ */
+const CHIP = "inline-flex min-h-11 items-center rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 sm:min-h-9";
+
 function FilterGroup({ label, current, options, href, field }: {
   label: string;
   current: string;
@@ -297,7 +307,12 @@ function FilterGroup({ label, current, options, href, field }: {
     <div className="flex flex-wrap items-center gap-1.5">
       <span className="text-xs text-muted-foreground">{label}:</span>
       {options.map((o) => (
-        <Link key={o.v} href={href({ [field]: o.v || null })} className={current === o.v ? "neb-pill-active" : "neb-pill"}>
+        <Link
+          key={o.v}
+          href={href({ [field]: o.v || null })}
+          aria-current={current === o.v ? "true" : undefined}
+          className={cn(CHIP, current === o.v ? "neb-pill-active" : "neb-pill")}
+        >
           {o.t}
         </Link>
       ))}

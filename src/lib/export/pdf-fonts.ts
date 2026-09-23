@@ -19,6 +19,13 @@ export function registerPdfFonts() {
     fonts: [
       { src: "/fonts/Sarabun-Regular.ttf", fontWeight: "normal" },
       { src: "/fonts/Sarabun-SemiBold.ttf", fontWeight: "bold" },
+      // ⚠️ variant italic ชี้ไปที่ไฟล์ตัวตรงโดยเจตนา — เราไม่มีไฟล์ Sarabun Italic และ react-pdf
+      // **ไม่เอียงให้เองแบบเบราว์เซอร์** มันจะ throw ทั้งไฟล์ว่า "Could not resolve font for Sarabun,
+      // fontWeight 400, fontStyle italic" แล้ว PDF ทั้งใบสร้างไม่ได้ (บั๊กจริง 2569-09-23: กราฟที่ไม่มี
+      // ข้อมูลใช้สไตล์ italic กับข้อความ empty state → รายงานที่ข้อมูลว่างดาวน์โหลดไม่ได้เลย)
+      // ลงทะเบียนไว้เป็นตาข่ายกันพัง: ถ้าใครเผลอใส่ italic อีก ตัวอักษรจะแค่ไม่เอียง ไม่ใช่ทั้งใบพัง
+      { src: "/fonts/Sarabun-Regular.ttf", fontWeight: "normal", fontStyle: "italic" },
+      { src: "/fonts/Sarabun-SemiBold.ttf", fontWeight: "bold", fontStyle: "italic" },
     ],
   });
   // react-pdf ตัดบรรทัดโดยแยกที่ "คำ" ที่ hyphenation callback คืนมาเท่านั้น — ของเดิมคืนทั้งก้อน
