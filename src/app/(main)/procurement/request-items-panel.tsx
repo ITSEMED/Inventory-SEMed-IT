@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import Link from "next/link";
 import { ChevronDown, PackageOpen, PackageCheck, Ban, Truck, Hand, Pencil, XCircle } from "lucide-react";
 import { cn, formatCurrency, formatDate } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -108,7 +109,11 @@ function SubGroup({ reason, items, icon, ...h }: { reason: PendingReason; items:
       <p className="mb-1.5 flex items-center gap-1.5 px-0.5 text-2xs font-semibold uppercase tracking-wide text-muted-foreground">
         {icon}
         {PENDING_REASON_TH[reason]} · {qty} ชิ้น
-        {reason === "awaiting_stock" && <span className="font-normal normal-case tracking-normal opacity-80">— ของหมด รอรับเข้าคลัง (ดูยอดที่ต้องสั่งที่หน้าคลัง)</span>}
+        {reason === "awaiting_stock" && (
+          <span className="font-normal normal-case tracking-normal opacity-80">
+            — ของหมด รอรับเข้าคลัง · <Link href="/stock?tab=reorder" className="text-primary underline-offset-2 hover:underline">ดูยอดที่ต้องสั่ง (เขียน PR)</Link>
+          </span>
+        )}
       </p>
       <div className="space-y-1.5">{items.map((it) => <ItemCard key={it.id} it={it} {...h} />)}</div>
     </div>

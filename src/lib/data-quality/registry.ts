@@ -27,6 +27,7 @@ import ideaRejectedStillPublished from "./rules/idea-rejected-still-published";
 import repairReplacedWithoutSerial from "./rules/repair-replaced-without-serial";
 import repairClosedWithoutOutcome from "./rules/repair-closed-without-outcome";
 import repairReturnedBeforeSent from "./rules/repair-returned-before-sent";
+import procurementAwaitingStale from "./rules/procurement-awaiting-stale";
 
 /** กฎทั้งหมด เรียงตามความรุนแรง (critical → warning → info) */
 export const RULES: Rule[] = [
@@ -54,6 +55,7 @@ export const RULES: Rule[] = [
   repairReplacedWithoutSerial,
   repairClosedWithoutOutcome,
   repairReturnedBeforeSent,
+  procurementAwaitingStale,
   budgetProjectOverrun,
   softwareLicenseOverallocated,
   softwareLicenseExpiring,

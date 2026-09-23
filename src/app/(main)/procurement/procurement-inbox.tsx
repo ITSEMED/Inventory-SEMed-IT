@@ -66,7 +66,7 @@ type DialogState =
   | { type: "ticket"; row: ProcRow };
 
 export function ProcurementInbox({
-  requests, departments, sites, categories, stockPick, vendorNames = [], unreadIds = [],
+  requests, departments, sites, categories, stockPick, vendorNames = [], unreadIds = [], allClosed = false,
 }: {
   requests: ProcRow[];
   departments: Dept[];
@@ -76,6 +76,8 @@ export function ProcurementInbox({
   vendorNames?: string[];
   /** คำขอที่ผู้ใช้ปัจจุบันยังไม่เคยเปิดดู — ใบไหนใหม่แล้วยังไม่ได้คลิกเข้าไปดู จะมีจุดเด่นที่แถว */
   unreadIds?: number[];
+  /** กำลังแสดงใบที่ปิดแล้วทั้งหมด (?closed=all) ไม่ใช่แค่ 30 วันล่าสุด */
+  allClosed?: boolean;
 }) {
   const router = useRouter();
   const { confirm, dialog: confirmDialog } = useConfirm();
@@ -271,6 +273,15 @@ export function ProcurementInbox({
       ) : (
         <RequisitionList rows={searchedRows} counts={counts} tab={filter} onTab={setFilter} onOpen={(row) => open({ type: "ticket", row })} unreadIds={unread} />
       )}
+
+      {/* ใบที่ปิดเกิน 30 วันไม่โหลดมาโดยปริยาย (หน้าเบา) — ลิงก์นี้คือทางเดียวที่หาใบเก่าเจอจากหน้านี้ */}
+      <p className="text-center text-xs text-muted-foreground">
+        {allClosed ? (
+          <>กำลังแสดงคำขอที่ปิดแล้วทั้งหมด · <Link href="/procurement" className="font-medium text-primary hover:underline">แสดงเฉพาะ 30 วันล่าสุด</Link></>
+        ) : (
+          <>คำขอที่ปิดแล้วแสดงเฉพาะ 30 วันล่าสุด · <Link href="/procurement?closed=all" className="font-medium text-primary hover:underline">แสดงทั้งหมด</Link></>
+        )}
+      </p>
 
       {/* ── สร้างคำร้อง (IT คีย์เอง) — หลายรายการ ── */}
       <Dialog open={dialog?.type === "create"} onOpenChange={(o) => { if (!pending) guardCloseCreate(o, setCreateOpen); }}>

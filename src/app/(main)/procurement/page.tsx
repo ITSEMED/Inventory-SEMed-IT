@@ -8,6 +8,7 @@ import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
 
 export const dynamic = "force-dynamic";
 
+// approved/ordered/received ไม่มีทางตั้งได้แล้ว (2569-09-23) แต่ยังนับเป็น "ยังไม่ปิด" เผื่อแถวเก่า
 const OPEN = ["requested", "verified", "approved", "ordered", "received"] as const;
 
 // ครอบทุก query ที่ไม่ผูกผู้ใช้ (requests/departments/sites/stockItems/vendors/categories/assets/
@@ -19,9 +20,11 @@ const OPEN = ["requested", "verified", "approved", "ordered", "received"] as con
 // toProcRow() แปลง createdAt/closedAt/neededByDate เป็น string ก่อน return เสมอ (ดู
 // procurement-request-row.ts) จึงไม่มี Date object หลุดออกจากฟังก์ชัน cache ให้พังตอน cache hit
 // (บทเรียนจาก /reports/mttr และ /agent-computers ที่เจอบั๊กนี้มาก่อน)
+// allClosed = true → โหลดใบที่ปิดแล้วทั้งหมด (?closed=all) — เดิมใบที่ปิดเกิน 30 วันหาจากหน้านี้ไม่ได้เลย
+// unstable_cache แยก cache ตาม argument ให้เองอยู่แล้ว (ค่าเริ่มต้นยังเบาเท่าเดิม)
 const getCachedProcurementData = unstable_cache(
-  async () => {
-    const closedCutoff = new Date(Date.now() - 30 * 86400000); // ปิดแล้ว = เอาแค่ 30 วันล่าสุด
+  async (allClosed: boolean) => {
+    const closedCutoff = new Date(Date.now() - 30 * 86400000); // ปิดแล้ว = เอาแค่ 30 วันล่าสุด (นับจากวันที่ปิด)
 
     const [requests, departments, sites, stockItems, vendors, categories] = await Promise.all([
       prisma.procurementRequest.findMany({
@@ -29,7 +32,9 @@ const getCachedProcurementData = unstable_cache(
           deletedAt: null,
           OR: [
             { status: { in: [...OPEN] } },
-            { status: { in: ["issued", "rejected", "cancelled"] }, createdAt: { gte: closedCutoff } },
+            allClosed
+              ? { status: { in: ["issued", "rejected", "cancelled"] } }
+              : { status: { in: ["issued", "rejected", "cancelled"] }, OR: [{ closedAt: { gte: closedCutoff } }, { closedAt: null, createdAt: { gte: closedCutoff } }] },
           ],
         },
         include: {
@@ -82,9 +87,10 @@ const getCachedProcurementData = unstable_cache(
   { revalidate: 20, tags: [PAGE_CACHE_TAGS.procurement] }
 );
 
-export default async function ProcurementPage() {
+export default async function ProcurementPage({ searchParams }: { searchParams: Promise<{ closed?: string }> }) {
+  const allClosed = (await searchParams).closed === "all";
   const [{ rows, departments, sites, stockPick, vendors, categories }, operator] = await Promise.all([
-    getCachedProcurementData(),
+    getCachedProcurementData(allClosed),
     getOperator(),
   ]);
 
@@ -100,8 +106,8 @@ export default async function ProcurementPage() {
   const unreadIds = operator.email ? rows.filter((r) => !readIds.has(r.id)).map((r) => r.id) : [];
 
   return (
-    <PageShell title="คำขอเบิกอุปกรณ์" subtitle="พนักงานขอเบิกออนไลน์ → IT ตรวจ + จ่ายอุปกรณ์ (จากคลัง หรือสร้างเป็นอุปกรณ์ตรง)">
-      <ProcurementInbox requests={rows} departments={departments} sites={sites} categories={categories} stockPick={stockPick} vendorNames={vendors} unreadIds={unreadIds} />
+    <PageShell title="คำขอเบิกอุปกรณ์" subtitle="พนักงานขอเบิกจากคลัง IT → IT ตัดสินทีละรายการ: จ่าย / ไม่อนุมัติ / ของหมด รอของเข้า">
+      <ProcurementInbox requests={rows} departments={departments} sites={sites} categories={categories} stockPick={stockPick} vendorNames={vendors} unreadIds={unreadIds} allClosed={allClosed} />
     </PageShell>
   );
 }

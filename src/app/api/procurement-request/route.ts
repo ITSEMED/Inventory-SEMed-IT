@@ -21,6 +21,7 @@ interface Body {
   neededByDate?: string;
   reason?: string;
   priority?: string;
+  reporterPhone?: string;
   website?: string; // honeypot
 }
 
@@ -88,13 +89,17 @@ export async function POST(request: NextRequest) {
     const items = (body.items ?? []).map((i) => ({
       itemDescription: (i.itemDescription ?? "").trim(),
       stockItemId: i.stockItemId ?? null,
-      // เดิมไม่มีเพดานบน — พิมพ์ผิด/ตั้งใจกวนส่งจำนวนมหาศาลได้ โผล่ตรงใน Discord webhook ทันที
-      quantity: i.quantity && i.quantity > 0 ? Math.min(Math.floor(i.quantity), 999) : 1,
+      // เพดาน 999 — ตรงกับ validateItems ฝั่งฟอร์ม · เกินแล้วตอบ error ชัด ๆ (เดิมตัดเหลือ 999 เงียบ ๆ
+      // ผู้ขอไม่รู้ตัวว่าจำนวนที่ส่งไปไม่ตรงกับที่กรอก)
+      quantity: i.quantity && i.quantity > 0 ? Math.floor(i.quantity) : 1,
       requestKind: i.requestKind && VALID_KINDS.includes(i.requestKind as (typeof VALID_KINDS)[number]) ? i.requestKind : "new",
     }));
     if (items.length === 0) errors.push("กรุณาระบุอุปกรณ์ที่ต้องการ");
     if (items.length > 10) errors.push("ขอได้ไม่เกิน 10 รายการต่อ 1 คำขอ");
     if (items.some((i) => !i.itemDescription)) errors.push("กรุณาระบุอุปกรณ์ให้ครบทุกรายการ");
+    if (items.some((i) => i.quantity > 999)) errors.push("จำนวนต้องไม่เกิน 999 ชิ้นต่อรายการ");
+    const phone = body.reporterPhone?.trim() || null;
+    if (phone && (phone.length > 30 || !/^[0-9+\-\s()#]+$/.test(phone))) errors.push("เบอร์ติดต่อไม่ถูกต้อง");
 
     if (errors.length > 0) {
       return NextResponse.json({ success: false, error: errors.join(", ") }, { status: 400 });
@@ -109,6 +114,7 @@ export async function POST(request: NextRequest) {
     const data: Omit<Prisma.ProcurementRequestCreateInput, "requestNo"> = {
       source: "public",
       reporterName: body.reporterName!.trim(),
+      reporterPhone: phone,
       neededByDate: neededBy,
       reason: body.reason?.trim() || null,
       priority,

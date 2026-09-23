@@ -556,6 +556,60 @@ export async function markProcurementRequestRead(requestId: number): Promise<Act
   }
 }
 
+// ── แก้หัวคำขอ (ผู้ขอ/แผนก/วันที่ต้องการ/ความเร่งด่วน/เหตุผล) ──────────────────────
+/**
+ * เดิมไม่มีทางแก้เลยหลังสร้าง — ผู้ขอพิมพ์ชื่อ/แผนกผิดแก้ไม่ได้ ต้องยกเลิกแล้วสร้างใหม่ (เลขที่ใบเปลี่ยน
+ * ลิงก์ติดตามที่ส่งให้ผู้ขอไปแล้วก็ตาย) · ใบที่ปิดแล้วแก้ไม่ได้ (เป็นหลักฐาน) · บันทึก audit เป็นรายฟิลด์
+ */
+export async function updateRequestHeader(id: number, input: {
+  reporterName: string; requesterEmployeeId: number | null; departmentId: number | null;
+  neededByDate: string | null; priority: RequestPriority; reason: string | null; reporterPhone: string | null;
+}): Promise<ActionResult> {
+  try {
+    const op = await requireCap("procurement:write");
+    const name = input.reporterName?.trim();
+    if (!name) return { success: false, error: "กรุณาระบุชื่อผู้ขอ" };
+    if (!["low", "medium", "high"].includes(input.priority)) return { success: false, error: "ความเร่งด่วนไม่ถูกต้อง" };
+    const cur = await prisma.procurementRequest.findUnique({
+      where: { id },
+      select: { status: true, deletedAt: true, reporterName: true, departmentId: true, neededByDate: true, priority: true, reason: true, reporterPhone: true, department: { select: { name: true } } },
+    });
+    if (!cur || cur.deletedAt) return { success: false, error: "ไม่พบคำขอ" };
+    if (["issued", "rejected", "cancelled"].includes(cur.status)) return { success: false, error: "คำขอนี้ปิดแล้ว แก้ไขไม่ได้" };
+    const neededByDate = input.neededByDate ? parseDateInput(input.neededByDate) : null;
+    if (input.neededByDate && !neededByDate) return { success: false, error: "วันที่ต้องการไม่ถูกต้อง" };
+    const dept = input.departmentId != null
+      ? await prisma.department.findFirst({ where: { id: input.departmentId, deletedAt: null }, select: { name: true } })
+      : null;
+    if (input.departmentId != null && !dept) return { success: false, error: "ไม่พบแผนกที่เลือก" };
+
+    const reason = input.reason?.trim() || null;
+    const phone = input.reporterPhone?.trim() || null;
+    const ymd = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : "—");
+    const changes: string[] = [];
+    if (cur.reporterName !== name) changes.push(`ผู้ขอ: ${cur.reporterName}→${name}`);
+    if (cur.departmentId !== input.departmentId) changes.push(`แผนก: ${cur.department?.name ?? "—"}→${dept?.name ?? "—"}`);
+    if (ymd(cur.neededByDate) !== ymd(neededByDate)) changes.push(`วันที่ต้องการ: ${ymd(cur.neededByDate)}→${ymd(neededByDate)}`);
+    if (cur.priority !== input.priority) changes.push(`ความเร่งด่วน: ${cur.priority}→${input.priority}`);
+    if ((cur.reason ?? null) !== reason) changes.push("แก้เหตุผล");
+    if ((cur.reporterPhone ?? null) !== phone) changes.push("แก้เบอร์ติดต่อ");
+    if (changes.length === 0) return { success: true };
+
+    await prisma.procurementRequest.update({
+      where: { id },
+      data: {
+        reporterName: name, requesterEmployeeId: input.requesterEmployeeId, departmentId: input.departmentId,
+        neededByDate, priority: input.priority, reason, reporterPhone: phone,
+      },
+    });
+    await auditReq(id, "update", `แก้ข้อมูลคำขอ — ${changes.join(" · ")}`.slice(0, 480), op.email);
+    revalidate();
+    return { success: true };
+  } catch (e) {
+    return { success: false, error: (e as Error).message };
+  }
+}
+
 // ── รายการในคำขอ (Phase 8a) ──────────────────────────────────────────────────
 
 export async function addRequestItem(requestId: number, input: ProcItemInput): Promise<ActionResult> {

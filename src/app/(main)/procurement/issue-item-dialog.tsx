@@ -36,6 +36,9 @@ export type IssueItem = {
   /** สิ่งที่ผู้ขอระบุไว้ตอนยื่นคำร้อง — ต้องตั้งค่าตั้งต้นให้ฟอร์มจ่ายของ ไม่งั้นระบบ
    *  ปลดระวางเครื่องเก่าอัตโนมัติไม่ทำงาน (ฟอร์มส่ง oldDisposition: "none" ทับ item.oldAssetId เสมอ) */
   requestKind?: string; oldAssetId?: number | null; oldAssetLabel?: string | null;
+  /** ผู้ขอของใบนี้ — ตั้งเป็นผู้รับตั้งต้น (เคสส่วนใหญ่คนขอคือคนรับ) แก้ได้เสมอ
+   *  เดิมเปิดมาว่างทุกครั้ง ต้องค้นชื่อซ้ำทั้งที่ใบบอกอยู่แล้วว่าใครขอ */
+  requester?: { employeeId: number | null; name: string; departmentId: number | null; departmentName: string | null };
 };
 
 // ของในคลัง จ่ายได้ 3 ทาง; ของนอกคลังใช้ 2 ทางเลือกแยก (รับเข้าคลัง / สร้างอุปกรณ์ตรง)
@@ -74,9 +77,14 @@ export function IssueItemDialog({ item, stock, departments, sites, categories, v
     };
   }, [item.requestKind, item.oldAssetId, item.oldAssetLabel]);
 
+  const requesterEmp: Emp | null = item.requester?.employeeId != null
+    ? { id: item.requester.employeeId, fullName: item.requester.name, department: item.requester.departmentName }
+    : null;
   const initialForm = useMemo<IssueFormValue>(() => ({
     ...EMPTY_ISSUE_FORM,
     mode: mode === "customer" ? "customer" : "internal",
+    emp: requesterEmp,
+    deptId: item.requester?.departmentId != null ? String(item.requester.departmentId) : "",
     extras: seededExtras,
   }), []); // eslint-disable-line react-hooks/exhaustive-deps -- ค่าตั้งต้นครั้งเดียวตอน mount เท่านั้น (ไม่ตามอัปเดตตาม mode/seededExtras ที่เปลี่ยนทีหลัง — ตรงกับพฤติกรรม state เดิม)
   const [form, setForm] = useState<IssueFormValue>(initialForm);
@@ -106,7 +114,7 @@ export function IssueItemDialog({ item, stock, departments, sites, categories, v
   const [warrantyEnd, setWarrantyEnd] = useState("");
   const [price, setPrice] = useState("");
   const [vendor, setVendor] = useState("");
-  const [emp, setEmp] = useState<Emp | null>(null);
+  const [emp, setEmp] = useState<Emp | null>(requesterEmp);
 
   const { confirm, dialog: confirmDialog } = useConfirm();
   const isDirty =

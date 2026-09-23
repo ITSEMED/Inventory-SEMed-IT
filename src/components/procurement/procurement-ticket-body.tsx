@@ -5,7 +5,7 @@ import { useConfirm, usePrompt } from "@/components/ui/use-confirm";
 import { useState, useMemo, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { ThumbsDown, Trash2, Ban, Link2, Check, RotateCcw, Search, Undo2 } from "lucide-react";
+import { ThumbsDown, Trash2, Ban, Link2, Check, RotateCcw, Search, Undo2, Plus, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -18,6 +18,7 @@ import { formatTrackToken } from "@/lib/track-token";
 import { RequestItemsPanel, type PanelItem } from "@/app/(main)/procurement/request-items-panel";
 import { IssueItemDialog, type IssueItem } from "@/app/(main)/procurement/issue-item-dialog";
 import { RequestItemEditDialog, type EditableItem } from "@/app/(main)/procurement/request-item-edit-dialog";
+import { RequestHeaderEditDialog } from "@/app/(main)/procurement/request-header-edit-dialog";
 import {
   rejectRequest, setProcStatus, cancelRequest, deleteRequest,
   cancelRequestItem, rejectRequestItem, markItemAwaitingStock, reopenProcRequest,
@@ -64,9 +65,10 @@ export function ProcurementTicketBody({
     const full = openIssueItemId != null ? row.items.find((x) => x.id === openIssueItemId) : null;
     // เปิดให้เฉพาะรายการที่ยังจ่ายได้จริง — ลิงก์เก่าที่รายการจ่ายไปแล้วจะไม่เด้งกล่องเปล่า ๆ
     if (!full || PROC_CLOSED.includes(row.status) || (full.status !== "pending" && full.status !== "awaiting_stock")) return null;
-    return toIssueItem(full);
+    return toIssueItem(full, row);
   });
   const [editing, setEditing] = useState<EditableItem | null>(null);
+  const [editingHeader, setEditingHeader] = useState(false);
   // ผลตรวจของชำรุด (ไม่บังคับ) — เขียนลง verifyNote ผ่าน setProcStatus("verified", note)
   const [verifyNote, setVerifyNote] = useState(row.verifyNote ?? "");
 
@@ -143,6 +145,11 @@ export function ProcurementTicketBody({
       <div className={cn("grid gap-4", onClose && "max-h-[68dvh] overflow-y-auto pr-1")}>
         {/* ในหน้าเต็ม ข้อมูลคำขอถูกยกไปไว้ใต้เลข PR แล้ว (ดู hideRequestInfo) — ที่นี่เหลือไว้สำหรับ dialog */}
         {!hideRequestInfo && <RequestInfo row={row} />}
+        {!closed && (
+          <Button type="button" variant="ghost" size="sm" className="w-fit gap-1.5" onClick={() => setEditingHeader(true)}>
+            <Pencil className="h-3.5 w-3.5" aria-hidden="true" /> แก้ข้อมูลคำขอ (ผู้ขอ/แผนก/วันที่ต้องการ)
+          </Button>
+        )}
 
         {/* ขั้น "ตรวจของชำรุด" — ใช้บางใบเท่านั้น (เช่นเบิกของใหม่เพราะอันเก่าเสีย) ไม่บังคับผ่าน
             การอนุมัติจริงคือการกด "จ่าย" ทีละรายการด้านล่าง (ดู procurement.ts) — ไม่มี dropdown สถานะอีกแล้ว
@@ -172,6 +179,12 @@ export function ProcurementTicketBody({
         <div>
           <p className="mb-1.5 flex flex-wrap items-center gap-2 text-2xs font-medium uppercase tracking-wide text-muted-foreground">
             รายการ ({row.items.length})
+            {!closed && (
+              <Button type="button" variant="ghost" size="sm" className="ml-auto h-7 gap-1 normal-case tracking-normal"
+                onClick={() => setEditing({ id: null, lineNo: 0, itemDescription: "", quantity: 1, stockItemId: null, categoryId: null, requestKind: "new", oldAssetId: null, oldAssetLabel: null })}>
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" /> เพิ่มรายการ
+              </Button>
+            )}
             {/* สรุปของค้างซ้ำที่หัวข้อ — คนที่เลื่อนมาจากข้างบนต้องรู้ทันทีว่ายังมีงานเหลือ ไม่ต้องอ่านทีละการ์ด */}
             {!closed && outstanding.qty > 0 && (
               <span className="rounded-full border border-warm/35 bg-warm/10 px-2 py-0.5 font-semibold normal-case tracking-normal text-warm">
@@ -183,7 +196,7 @@ export function ProcurementTicketBody({
           <RequestItemsPanel items={panelItems} requestClosed={closed}
             onIssue={(it) => {
               const full = row.items.find((x) => x.id === it.id);
-              if (full) setIssuing(toIssueItem(full));
+              if (full) setIssuing(toIssueItem(full, row));
             }}
             onAwaitStock={(it) => runItem(() => markItemAwaitingStock(it.id), "ตั้งเป็นรอของเข้าแล้ว")}
             onCancelItem={async (it) => {
@@ -266,23 +279,29 @@ export function ProcurementTicketBody({
       )}
 
       {editing && (
-        <RequestItemEditDialog item={editing} stockPick={stockPick} categories={categories}
+        <RequestItemEditDialog item={editing} requestId={row.id} stockPick={stockPick} categories={categories}
           onClose={() => setEditing(null)}
           onDone={() => { setEditing(null); router.refresh(); }} />
       )}
 
+      {editingHeader && (
+        <RequestHeaderEditDialog row={row} departments={departments}
+          onClose={() => setEditingHeader(false)}
+          onDone={() => { setEditingHeader(false); router.refresh(); }} />
+      )}
       {dialog}
       {promptDialog}
     </>
   );
 }
 
-function toIssueItem(full: ProcRow["items"][number]): IssueItem {
+function toIssueItem(full: ProcRow["items"][number], row: ProcRow): IssueItem {
   return {
     id: full.id, lineNo: full.lineNo, itemDescription: full.itemDescription,
     quantity: full.quantity, issuedQty: full.issuedQty,
     stockItemId: full.stockItemId, categoryId: full.categoryId, categoryCode: full.categoryCode,
     requestKind: full.requestKind, oldAssetId: full.oldAssetId, oldAssetLabel: full.oldAssetLabel,
+    requester: { employeeId: row.requesterEmployeeId, name: row.reporterName, departmentId: row.departmentId, departmentName: row.departmentName },
   };
 }
 

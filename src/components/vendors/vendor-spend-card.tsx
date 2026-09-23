@@ -77,7 +77,9 @@ export function VendorSpendCard({ spend, procurements }: { spend: VendorSpend; p
 
       {procurements.length > 0 && (
         <div>
-          <p className="mb-2 text-xs font-medium text-muted-foreground">คำขอจัดซื้อล่าสุด</p>
+          {/* ข้อมูลเดิม — ตั้งแต่ 2569-09-23 IT ไม่บันทึก PO/ผู้ขายในคำขอเบิกแล้ว (สั่งซื้ออยู่นอกระบบ) รายการนี้จึงไม่เพิ่มอีก
+              ประวัติการซื้อจริงต่อร้านดูที่ยอดรับเข้าคลัง (StockTransaction) ด้านบน */}
+          <p className="mb-2 text-xs font-medium text-muted-foreground">คำขอจัดซื้อที่บันทึก PO ไว้ (ข้อมูลเดิม)</p>
           <ul className="space-y-2">
             {procurements.map((p) => (
               <li key={p.id}>

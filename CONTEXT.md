@@ -128,11 +128,25 @@ The printable/signable form that hands an *existing tracked Asset* already in in
 employee. Has Asset ID, Serial No., warranty date. Generated from `assets/print/delivery/[assetId]`.
 _Avoid_: "ใบเบิก" for this document — that term is already claimed (see below).
 
-**ใบเบิก (Procurement Request)**:
-The printable request form for a purchase/requisition of new items **not yet** in inventory
-(`PR-...` numbering). Generated from `procurement/[requestNo]/print`. Colloquially called "ใบเบิก"
-by staff, which collides with FM-IT-19 in casual speech — when the term comes up, confirm which one
-is meant.
+**ใบเบิก / คำขอเบิก (Procurement Request)**:
+An employee's request to **withdraw items from the IT stock** (`PR-...` numbering), printed from
+`procurement/[requestNo]/print`. IT decides **per line**: *issue* (issuing **is** the approval — there is
+no separate approval step), *reject* (`rejected`, reason shown to the requester), or *awaiting stock*
+(the item is out; see below). Colloquially called "ใบเบิก" by staff, which collides with FM-IT-19 in
+casual speech — when the term comes up, confirm which one is meant.
+_Avoid_: treating it as a purchase order. Despite the `PR-` prefix and the model name, the system does
+not record purchasing — the `approved`/`ordered` statuses and the PO fields are legacy (see ADR 0020).
+
+**รอของเข้า (Awaiting stock)**: a request line whose item is out of stock. It is a **line** status,
+not a request status — the request shows in the "รอของเข้า" column only when every still-open line is
+awaiting stock (`procColumnOf`). It ends when IT receives stock at `/stock` and issues the line.
+
+**PR ถึงฝ่ายจัดซื้อ (Purchase requisition to purchasing)**: the paper/e-mail request IT writes to the
+purchasing department to refill the IT stock. **Outside this system** — purchasing issues the PO and buys.
+The system only helps write it: the "ต้องสั่ง" tab in `/stock` sums what is below reorder level plus what
+awaiting-stock lines need (`lib/stock-reorder.ts`) and exports it for attaching to the PR.
+_Avoid_: calling it "ใบเบิก" or the procurement request above — a PR here refills stock for many future
+requests, not one employee's request.
 
 **เลขที่เอกสาร (Document number)**:
 The number printed on a form's letterhead and footer. It is **the record's own permanent number**
