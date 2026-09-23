@@ -40,8 +40,10 @@ export function Fact({ Icon, label, value, emphasize }: { Icon: LucideIcon; labe
   );
 }
 
-export function FactGrid({ children }: { children: React.ReactNode }) {
-  return <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">{children}</div>;
+// cols เพิ่มมาให้หน้าที่มีฟิลด์ไม่ลงตัวกับ 4 คอลัมน์เลือกได้ (เช่น 6 ฟิลด์ = 3+3 พอดี แทนที่จะเป็น
+// 4+2 มีช่องว่างลอย) ค่าเริ่มต้นยังเป็น 4 เท่าเดิมทุกจุดที่ไม่ได้ส่ง prop นี้มา
+export function FactGrid({ children, cols = 4 }: { children: React.ReactNode; cols?: 3 | 4 }) {
+  return <div className={cols === 3 ? "grid grid-cols-2 gap-2.5 sm:grid-cols-3" : "grid grid-cols-2 gap-2.5 sm:grid-cols-4"}>{children}</div>;
 }
 
 /** ข้อความยาวไม่จำกัดความยาว (อาการที่แจ้ง/ผลการซ่อม) — ไม่ truncate เด็ดขาด แสดง emptyText เมื่อว่าง */

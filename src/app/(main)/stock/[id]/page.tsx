@@ -52,7 +52,7 @@ export default async function StockItemPage({ params }: { params: Promise<{ id: 
             department: { select: { name: true } },
             approver: { select: { fullName: true } },
             createdAsset: { select: { assetId: true } },
-            vendor: { select: { name: true, phone: true } },
+            vendor: { select: { name: true } },
             repairTicket: { select: { ticketNo: true } },
           },
           orderBy: [{ txnDate: "desc" }, { id: "desc" }],
@@ -108,7 +108,7 @@ export default async function StockItemPage({ params }: { params: Promise<{ id: 
     : { label: "พร้อมจ่าย", cls: "border-primary/30 bg-primary/10 text-primary", accent: "text-foreground" };
 
   // เทียบราคาต่อร้าน — จากประวัติรับเข้าที่มีทั้งร้านและราคา (ผูกกับครั้งที่ซื้อ ไม่ใช่ราคาคงที่ของสินค้า)
-  const priceByVendor = new Map<string, { count: number; total: number; last: number; lastDate: Date; phone: string | null }>();
+  const priceByVendor = new Map<string, { count: number; total: number; last: number; lastDate: Date }>();
   for (const t of item.transactions) {
     if (t.txnType !== "receive" || !t.vendor || t.unitPrice == null) continue;
     const price = Number(t.unitPrice);
@@ -118,7 +118,7 @@ export default async function StockItemPage({ params }: { params: Promise<{ id: 
       existing.total += price;
       if (t.txnDate > existing.lastDate) { existing.last = price; existing.lastDate = t.txnDate; }
     } else {
-      priceByVendor.set(t.vendor.name, { count: 1, total: price, last: price, lastDate: t.txnDate, phone: t.vendor.phone });
+      priceByVendor.set(t.vendor.name, { count: 1, total: price, last: price, lastDate: t.txnDate });
     }
   }
   const vendorComparison = Array.from(priceByVendor.entries())
@@ -126,7 +126,7 @@ export default async function StockItemPage({ params }: { params: Promise<{ id: 
     .sort((a, b) => a.avg - b.avg);
   // ผู้ขายหลัก = ร้านที่รับเข้าบ่อยที่สุด (นับครั้ง ไม่ใช่ถูกสุด)
   const mainVendor = Array.from(priceByVendor.entries())
-    .map(([name, v]) => ({ name, count: v.count, phone: v.phone }))
+    .map(([name, v]) => ({ name, count: v.count }))
     .sort((a, b) => b.count - a.count)[0] ?? null;
   const inventoryValue = item.unitPrice != null ? item.onHand * Number(item.unitPrice) : null;
 

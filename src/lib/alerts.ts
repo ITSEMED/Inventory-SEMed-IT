@@ -475,7 +475,7 @@ export async function getAlerts(): Promise<Alerts> {
 
   const contractExpiring: AlertItem[] = contractRows.map((c) => ({
     entityId: c.id, conditionParts: ymd(c.endDate),
-    name: `${c.contractNo} · ${c.title}`, sub: `สัญญาหมดใน ${daysTo(c.endDate)} วัน`, href: `/vendors`, days: daysTo(c.endDate),
+    name: `${c.contractNo} · ${c.title}`, sub: `สัญญาหมดใน ${daysTo(c.endDate)} วัน`, href: `/contracts/${c.contractNo}`, days: daysTo(c.endDate),
   }));
 
   const overdueLoan: AlertItem[] = overdueLoanRows.map((l) => ({

@@ -822,3 +822,77 @@ test("ไดอะล็อกห้าม toast.error(ข้อความค�
   }
   assert.deepEqual(bad, [], "ย้าย validation นี้ไปขึ้นใต้ช่องด้วย <Field error> แทน toast.error ข้อความคงที่:\n  " + bad.join("\n  "));
 });
+
+/**
+ * บั๊กจริง 2569-09-23: กด "ดาวน์โหลด PDF" ที่ /reports/incidents แล้วขึ้น
+ *   "Could not resolve font for Sarabun, fontWeight 400, fontStyle italic"
+ *
+ * ต้นเหตุ: pdf-charts.tsx สไตล์ empty state ใช้ fontStyle:"italic" แต่ registerPdfFonts() ลงทะเบียน
+ * Sarabun ไว้แค่ normal/bold (public/fonts/ ไม่มีไฟล์ Italic เลย) react-pdf จึงหาฟอนต์ไม่เจอแล้ว throw
+ * — **กราฟทุกชนิดที่ไม่มีข้อมูลจะพัง** ไม่ใช่เฉพาะรายงานเหตุขัดข้อง (เป็นบั๊กแฝงที่มีมาก่อน เพิ่งมีคนเปิด
+ * รายงานที่ข้อมูลว่างจริงเป็นครั้งแรก)
+ */
+test("PDF: ห้ามใช้ fontStyle italic ถ้าไม่ได้ลงทะเบียนฟอนต์ variant นั้นไว้ (react-pdf throw ทั้งไฟล์)", () => {
+  const fontFile = "src/lib/export/pdf-fonts.ts";
+  const registeredStyles = new Set(["normal", ...[...read(fontFile).matchAll(/fontStyle:\s*"([a-z]+)"/g)].map((m) => m[1]!)]);
+  const used = new Map<string, string[]>();
+  for (const f of FILES.filter((x) => x.startsWith("src/lib/export/") && x !== fontFile)) {
+    for (const m of code(f).matchAll(/fontStyle:\s*["']([a-z]+)["']/g)) {
+      const style = m[1]!;
+      if (!registeredStyles.has(style)) used.set(style, [...(used.get(style) ?? []), f]);
+    }
+  }
+  assert.deepEqual(
+    [...used.entries()],
+    [],
+    `มีการขอ fontStyle ที่ ${fontFile} ไม่ได้ลงทะเบียนไว้ — react-pdf จะ throw ทำให้ PDF ทั้งใบสร้างไม่ได้`
+  );
+});
+
+/**
+ * บั๊กจริง 2569-09-23: ชิปตัวกรองที่ /reports/incidents ชิปที่ถูกเลือกไม่มีขอบเลย ขณะที่ชิปอื่นมีขอบ
+ *
+ * ต้นเหตุ: .neb-pill-active ใน globals.css ให้แค่ border-color แต่คลาสนี้ถูกใช้ "แทนที่" .neb-pill
+ * (ทุกจุดเขียน active ? "neb-pill-active" : "neb-pill") ตัวที่ active จึงไม่เหลือ border-width/style
+ * ให้วาดขอบ นอกจากผู้เรียกจะใส่ utility `border` เองครบทุกจุด — ซึ่งพลาดได้ง่ายและพลาดมาแล้วจริง
+ */
+test("neb-pill-active ต้องประกาศ border ย่อทั้งชุด (ไม่ใช่ border-color เดี่ยว) — ไม่งั้นชิปที่เลือกอยู่ไม่มีขอบ", () => {
+  const css = fs.readFileSync("src/app/globals.css", "utf8");
+  const rule = css.match(/\.neb-pill-active\s*\{[\s\S]*?\}/)?.[0] ?? "";
+  assert.ok(rule, "ไม่พบกฎ .neb-pill-active ใน globals.css");
+  assert.match(
+    rule.replace(/\/\*[\s\S]*?\*\//g, ""),
+    /border:\s*\d/,
+    ".neb-pill-active ต้องมี `border: <width> <style> <color>` ในตัวเอง เพราะมันแทนที่ .neb-pill ที่มี border ครบ"
+  );
+});
+
+/**
+ * ยกเครื่องโมดูล vendor/contract (2569-09-23): ผู้ติดต่อของร้านย้ายมาอยู่ที่ตาราง VendorContact
+ * แหล่งเดียวแล้ว — Vendor.contact/phone/email ยังไม่ถูก DROP COLUMN (เผื่อพลาด) แต่ต้อง**ไม่มีใครอ่าน/
+ * เขียนอีก** สแกนแทนกฎ data-quality เพราะกฎแบบนั้นตรวจแค่ "ข้อมูลยังไม่ย้าย" ซึ่งจะเขียวทันทีหลัง
+ * backfill ทั้งที่ยังมีโค้ดอ่านฟิลด์นี้อยู่ — ตัวจับที่แม่นกว่าคือดูว่ายังมีใคร select/อ่านฟิลด์นี้ไหม
+ * (ก่อนจะลบคอลัมน์จริงในอนาคต ต้องรอเทสต์นี้เขียวบน production มาสักพักก่อน)
+ */
+test("ห้าม select/อ่าน Vendor.contact|phone|email — ย้ายไปตาราง VendorContact แล้ว (เตรียม DROP COLUMN)", () => {
+  const bad: string[] = [];
+  for (const f of FILES) {
+    if (f === "src/lib/actions/vendor.ts") continue; // renameVendor ยังรับ input เดิมได้ (ไม่เขียนแล้ว) + createVendor เขียน VendorContact คู่กัน
+    if (f === "prisma/backfill-vendor-contacts.ts" || !f.startsWith("src/")) continue;
+    const c = code(f);
+    // จับ `vendor: { select: { ... contact/phone/email: true ... } }` (Prisma include/select ของความสัมพันธ์ vendor)
+    const vendorSelectBlocks = [...c.matchAll(/vendor:\s*\{\s*select:\s*\{([^}]*)\}/g)].map((m) => m[1]!);
+    for (const block of vendorSelectBlocks) {
+      if (/\b(contact|phone|email)\s*:\s*true\b/.test(block)) bad.push(`${f}: select vendor.{contact|phone|email}`);
+    }
+    // จับการอ่านค่าออกจากตัวแปร/พร็อพชื่อ vendor ตรง ๆ เช่น vendor.contact, v.vendor.phone
+    for (const m of c.matchAll(/\bvendor\.(contact|phone|email)\b/g)) {
+      bad.push(`${f}: อ่าน vendor.${m[1]}`);
+    }
+  }
+  assert.deepEqual(
+    bad, [],
+    "พบการอ่าน/select ฟิลด์ Vendor.contact|phone|email ที่ deprecated แล้ว — ใช้ VendorContact " +
+    "(orderBy [{isPrimary:desc},{id:asc}] take 1) แทน:\n  " + bad.join("\n  ")
+  );
+});

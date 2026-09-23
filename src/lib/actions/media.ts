@@ -1,10 +1,11 @@
 "use server";
 
 import sharp from "sharp";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { createAdminClient, MEDIA_BUCKET } from "@/lib/supabase/admin";
 import { requireCap, requireAuth } from "./_session";
+import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
 
 type ActionResult = { ok: boolean; error?: string };
 
@@ -414,7 +415,12 @@ export async function uploadContractAttachment(contractId: number, formData: For
     await prisma.contractAttachment.create({
       data: { contractId, filePath: path, fileName: file.name.slice(0, 200), contentType: file.type || null, uploadedByEmail: email },
     });
+    // /contracts + /contracts/[contractNo] เป็น unstable_cache (60s) ตั้งแต่ 2569-09-23 —
+    // revalidatePath อย่างเดียวไม่ล้าง Data Cache ให้ ต้อง updateTag คู่กันเสมอ ไม่งั้นหน้ารายการยัง
+    // เห็นจำนวนไฟล์แนบเดิมค้างอยู่จนกว่าจะครบ 60 วิ
     revalidatePath("/vendors");
+    revalidatePath("/contracts", "layout");
+    updateTag(PAGE_CACHE_TAGS.contracts);
     return { ok: true };
   } catch (e) {
     return { ok: false, error: (e as Error).message };
@@ -428,6 +434,8 @@ export async function removeContractAttachment(id: number): Promise<ActionResult
     await removeObjects([att.filePath]).catch(() => {});
     await prisma.contractAttachment.delete({ where: { id } });
     revalidatePath("/vendors");
+    revalidatePath("/contracts", "layout");
+    updateTag(PAGE_CACHE_TAGS.contracts);
     return { ok: true };
   } catch (e) {
     return { ok: false, error: (e as Error).message };

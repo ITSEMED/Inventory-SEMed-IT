@@ -39,7 +39,8 @@ export default async function TodayCalendarPage() {
       select: {
         id: true, visitNo: true, visitDate: true, kind: true, status: true,
         technicianName: true, vendorName: true, workSummary: true, completedDate: true,
-        vendor: { select: { phone: true } },
+        // เบอร์ผู้ให้บริการ = เบอร์ผู้ติดต่อหลัก (VendorContact) — Vendor.phone เดิม deprecated แล้ว
+        vendor: { select: { contacts: { orderBy: [{ isPrimary: "desc" }, { id: "asc" }], take: 1, select: { phone: true } } } },
         asset: { select: { id: true, assetId: true, deviceName: true, brand: true } },
         // 1 ใบงาน = หลายรอบ ปฏิทินโชว์ทีละรอบตามวันจริง
         rounds: {
@@ -63,7 +64,7 @@ export default async function TodayCalendarPage() {
       select: {
         id: true, ticketNo: true, expectedReturn: true, type: true, status: true,
         vendorName: true, technicianName: true, symptom: true, sentDate: true,
-        vendor: { select: { phone: true } },
+        vendor: { select: { contacts: { orderBy: [{ isPrimary: "desc" }, { id: "asc" }], take: 1, select: { phone: true } } } },
         asset: { select: { id: true, assetId: true, deviceName: true, brand: true } },
         _count: { select: { attachments: true } },
       },
@@ -94,7 +95,7 @@ export default async function TodayCalendarPage() {
       assetId: v.asset.assetId, assetKey: v.asset.assetId,
       assetLabel: v.asset.deviceName ?? v.asset.brand ?? v.asset.assetId,
       kind: v.kind, status: v.status,
-      technicianName: v.technicianName, vendorName: v.vendorName, vendorPhone: v.vendor?.phone ?? null,
+      technicianName: v.technicianName, vendorName: v.vendorName, vendorPhone: v.vendor?.contacts[0]?.phone ?? null,
       workSummary: v.workSummary,
       completedDate: v.completedDate ? v.completedDate.toISOString() : null,
       attachmentCount: v._count.attachments,
@@ -111,7 +112,7 @@ export default async function TodayCalendarPage() {
       assetId: t.asset.assetId, assetKey: t.asset.assetId,
       assetLabel: t.asset.deviceName ?? t.asset.brand ?? t.asset.assetId,
       type: t.type, status: t.status,
-      vendorName: t.vendorName, vendorPhone: t.vendor?.phone ?? null, technicianName: t.technicianName,
+      vendorName: t.vendorName, vendorPhone: t.vendor?.contacts[0]?.phone ?? null, technicianName: t.technicianName,
       symptom: t.symptom,
       sentDate: t.sentDate ? t.sentDate.toISOString() : null,
       attachmentCount: t._count.attachments,

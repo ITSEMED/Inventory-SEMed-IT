@@ -71,9 +71,9 @@ export default async function RepairTicketPage({ params }: { params: Promise<{ t
           networkDetails: { select: { ipAddress: true } },
         },
       },
-      // contact/phone มีในทะเบียนผู้ขายอยู่แล้ว — ดึงมาด้วยเพื่อให้โทรตามของจากหน้านี้ได้เลย
-      // ไม่ต้องเปิด /vendors/[vendorId] อีกแท็บ
-      vendor: { select: { name: true, contact: true, phone: true } },
+      // ผู้ติดต่อของร้าน (VendorContact — Vendor.contact/phone เดิม deprecated แล้ว) ดึงมาด้วย
+      // เพื่อให้โทรตามของจากหน้านี้ได้เลย ไม่ต้องเปิด /vendors/[vendorId] อีกแท็บ
+      vendor: { select: { name: true, contacts: { orderBy: [{ isPrimary: "desc" }, { id: "asc" }], take: 1, select: { name: true, phone: true } } } },
       approver: { select: { fullName: true } },
       attachments: true,
       comments: { orderBy: { createdAt: "asc" } },
@@ -287,22 +287,26 @@ export default async function RepairTicketPage({ params }: { params: Promise<{ t
                 <div className="space-y-4">
                   <FactGrid>
                     <Fact Icon={Store} label="ร้าน/ศูนย์" value={ticket.vendorName ?? ticket.vendor?.name} />
-                    {(ticket.vendor?.contact || ticket.vendor?.phone) && (
-                      <Fact
-                        Icon={Phone}
-                        label="ผู้ติดต่อร้าน"
-                        value={
-                          <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                            {ticket.vendor.contact && <span>{ticket.vendor.contact}</span>}
-                            {ticket.vendor.phone && (
-                              <a href={`tel:${ticket.vendor.phone}`} className="inline-flex items-center gap-1 text-primary hover:underline">
-                                <Phone className="h-3 w-3" aria-hidden="true" /> {ticket.vendor.phone}
-                              </a>
-                            )}
-                          </span>
-                        }
-                      />
-                    )}
+                    {(() => {
+                      const vc = ticket.vendor?.contacts[0];
+                      if (!vc?.name && !vc?.phone) return null;
+                      return (
+                        <Fact
+                          Icon={Phone}
+                          label="ผู้ติดต่อร้าน"
+                          value={
+                            <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                              {vc.name && <span>{vc.name}</span>}
+                              {vc.phone && (
+                                <a href={`tel:${vc.phone}`} className="inline-flex items-center gap-1 text-primary hover:underline">
+                                  <Phone className="h-3 w-3" aria-hidden="true" /> {vc.phone}
+                                </a>
+                              )}
+                            </span>
+                          }
+                        />
+                      );
+                    })()}
                     <Fact Icon={ShieldCheck} label="เลขเคลม/RMA" value={ticket.claimRef} />
                     <Fact Icon={User2} label="ช่างซ่อม" value={ticket.technicianName} />
                     {/* ฟิลด์เคลม: กรอกตอนเปิดใบมาตลอดแต่ไม่เคยแสดงที่ไหน — ใบเคลมจึงไม่บอกผลเคลม

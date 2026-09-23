@@ -640,10 +640,8 @@ export async function searchAll(query: string): Promise<SearchHit[]> {
     })),
     ...contracts.map((c) => ({
       type: "contract" as const,
-      // เดิมพาไปหน้ารวม /vendors?q= เสมอ ทั้งที่หน้านั้นค้นหาจากฟิลด์ผู้ขายเท่านั้น (ไม่มี contractNo/title
-      // ให้ match) ทำให้ตารางกรองจนว่างทุกครั้ง — สัญญาที่มี vendor ต้องพาไปหน้าเวนเดอร์ตรงๆ ที่แสดง
-      // รายละเอียดสัญญาจริง ส่วนสัญญาที่ไม่มี vendor (ดู contracts/page.tsx การ์ด "ยังไม่ได้ผูกผู้ขาย") ไปหน้ารวม
-      href: c.vendorId != null ? `/vendors/${c.vendorId}` : "/vendors",
+      // 2569-09-23 — สัญญามีหน้าเต็มของตัวเองแล้ว (/contracts/[contractNo]) ไม่ต้องอ้อมผ่านหน้าร้านอีก
+      href: `/contracts/${c.contractNo}`,
       title: c.contractNo,
       sub: c.title,
       score: scoreHit(q, [c.contractNo, c.title, c.vendorName]),

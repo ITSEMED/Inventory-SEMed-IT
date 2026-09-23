@@ -1,8 +1,8 @@
 "use client";
 
-import { useState, useMemo, useEffect, useCallback, useRef, Suspense, type ReactNode } from "react";
+import { useState, useMemo, useEffect, useCallback, useRef, Suspense, Fragment, type ReactNode } from "react";
 import { Card } from "@/components/ui/card";
-import { Search, ChevronUp, ChevronDown, ChevronsUpDown, Inbox, SlidersHorizontal, Columns3, Download, Table2, ArrowDownWideNarrow } from "lucide-react";
+import { Search, ChevronUp, ChevronDown, ChevronRight, ChevronsUpDown, Inbox, SlidersHorizontal, Columns3, Download, Table2, ArrowDownWideNarrow } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Combobox } from "@/components/ui/combobox";
 import { DatePicker } from "@/components/ui/date-picker";
@@ -104,6 +104,14 @@ interface DataTableProps<T> {
    * ออปชัน ไม่ใส่ = พฤติกรรมเดิมเป๊ะ, ไม่กระทบตารางอื่นที่ไม่ได้ใช้ prop นี้
    */
   onFilteredChange?: (rows: T[]) => void;
+  /**
+   * แถวกางได้ — ไม่ใส่ = พฤติกรรมเดิมเป๊ะ (opt-in เหมือน urlState) กดปุ่มลูกศรที่ต้นแถวแล้วกาง
+   * แถวที่สองข้างล่างแสดงเนื้อหานี้เต็มความกว้างจอ (ไม่ใช่เต็มความกว้างตาราง — ตารางกว้างกว่าจอได้
+   * เวลาคอลัมน์เยอะเพราะอยู่ใน overflow-x-auto) ใช้ได้เฉพาะในมุมมองตาราง ("table") เท่านั้น —
+   * มุมมองทางเลือกใน `views` ไม่ได้แตะ tbody นี้เลย (view.render() ควบคุมการแสดงผลของตัวเอง)
+   * ต่ำกว่า md ให้ผู้ใช้ทำ disclosure ในการ์ดของ view เอง แทนการกางแถวตาราง (จอแคบเกินจะกางให้อ่านง่าย)
+   */
+  expandedContent?: (row: T) => ReactNode;
 }
 
 export function DataTable<T>({
@@ -128,6 +136,7 @@ export function DataTable<T>({
   dateRange,
   urlState,
   onFilteredChange,
+  expandedContent,
 }: DataTableProps<T>) {
   const [search, setSearch] = useState("");
   const [dateFrom, setDateFrom] = useState("");
@@ -135,6 +144,7 @@ export function DataTable<T>({
   const [viewMode, setViewMode] = useState<string>("table");
   const [showSortMenu, setShowSortMenu] = useState(false);
   const [selected, setSelected] = useState<Set<string | number>>(new Set());
+  const [expandedKeys, setExpandedKeys] = useState<Set<string | number>>(new Set());
   const [statusFilter, setStatusFilter] = useState(defaultStatusFilter ?? "all");
   const [sortKey, setSortKey] = useState<string | null>(null);
   const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
@@ -313,6 +323,13 @@ export function DataTable<T>({
   const totalPages = Math.max(1, Math.ceil(filtered.length / perPage));
   const safePage = Math.min(page, totalPages);
   const paginated = filtered.slice((safePage - 1) * perPage, safePage * perPage);
+
+  // ล้างแถวที่กางไว้ทุกครั้งที่เปลี่ยนหน้า/ตัวกรอง — ไม่งั้น key เดิมของหน้าก่อนอาจไปตรงกับแถวอื่น
+  // ในหน้าใหม่โดยบังเอิญ (getRowKey เป็น id เฉพาะแถว แต่ expandedKeys ไม่รู้ว่าแถวไหนยังอยู่ในมุมมองปัจจุบัน)
+  useEffect(() => {
+    if (expandedKeys.size > 0) setExpandedKeys(new Set());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [safePage, filtered]);
 
   const toggleSort = (key: string) => {
     if (sortKey === key) setSortDir((d) => (d === "asc" ? "desc" : "asc"));
@@ -596,9 +613,11 @@ export function DataTable<T>({
             {/* w-full อย่างเดียวทำให้ตารางถูกบีบตามจอ พอคอลัมน์เยอะบนมือถือข้อความจะตัดเป็น
                 บรรทัดละคำจนอ่านไม่ออก — ตารางที่คอลัมน์เยอะจึงตรึงความกว้างขั้นต่ำแล้วเลื่อนแนวนอนแทน
                 (ตารางคอลัมน์น้อยยังพอดีจอ ไม่ต้องตรึง จะได้ไม่มีแถบเลื่อนเกินจำเป็น) */}
-            <table className={cn("w-full text-sm", visibleColumns.length >= 5 && "min-w-[760px]")}>
+            <table className={cn("w-full text-sm", visibleColumns.length + (expandedContent ? 1 : 0) >= 5 && "min-w-[760px]")}>
               <thead>
                 <tr className="border-b border-primary/15 bg-gradient-to-b from-primary/[0.07] to-transparent">
+                  {/* คอลัมน์ว่างสำหรับปุ่มกางแถว — ต้องมีที่นี่ด้วย ไม่งั้นหัวตารางเลื่อนไปทับผิดคอลัมน์ */}
+                  {expandedContent && <th className="w-11 px-1 py-3" aria-hidden="true" />}
                   {selectable && (
                     <th className="w-11 px-1 py-3">
                       {/* label ครอบ checkbox ให้พื้นที่แตะ 44px จริง — checkbox ดิบเดิมแค่ ~15px
@@ -666,9 +685,14 @@ export function DataTable<T>({
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {paginated.map((row) => (
+                {paginated.map((row) => {
+                  const rowKey = getRowKey(row);
+                  const expanded = expandedContent != null && expandedKeys.has(rowKey);
+                  const panelId = `dt-expand-${String(rowKey).replace(/[^a-zA-Z0-9_-]/g, "")}`;
+                  const colSpan = visibleColumns.length + (selectable ? 1 : 0) + (expandedContent ? 1 : 0);
+                  return (
+                  <Fragment key={rowKey}>
                   <tr
-                    key={getRowKey(row)}
                     onClick={(e) => {
                       // อย่าให้ปุ่ม/อินพุตในแถว (เช่น เบิก/คืน) ทำให้เด้งไปหน้ารายละเอียด
                       if ((e.target as HTMLElement).closest("button,a,input,select,textarea,label,[role=dialog],[data-no-row-click]")) return;
@@ -677,18 +701,39 @@ export function DataTable<T>({
                     className={cn(
                       "group transition-colors hover:bg-primary/[0.06] hover:shadow-[inset_2px_0_0_0_hsl(var(--primary)/0.55)]",
                       onRowClick && "cursor-pointer",
-                      selected.has(getRowKey(row)) && "bg-primary/[0.08]"
+                      selected.has(rowKey) && "bg-primary/[0.08]"
                     )}
                   >
+                    {expandedContent && (
+                      <td className="w-11 px-1 py-3" onClick={(e) => e.stopPropagation()}>
+                        <button
+                          type="button"
+                          id={`${panelId}-trigger`}
+                          aria-expanded={expanded}
+                          aria-controls={panelId}
+                          aria-label={expanded ? "ซ่อนรายละเอียดเพิ่มเติม" : "ดูรายละเอียดเพิ่มเติม"}
+                          onClick={() => {
+                            setExpandedKeys((prev) => {
+                              const next = new Set(prev);
+                              next.has(rowKey) ? next.delete(rowKey) : next.add(rowKey);
+                              return next;
+                            });
+                          }}
+                          className="flex h-11 w-11 items-center justify-center rounded text-muted-foreground transition-transform hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                        >
+                          <ChevronRight className={cn("h-4 w-4 transition-transform", expanded && "rotate-90")} aria-hidden="true" />
+                        </button>
+                      </td>
+                    )}
                     {selectable && (
                       <td className="w-11 px-1 py-3" onClick={(e) => e.stopPropagation()}>
                         <label className="flex h-11 w-11 cursor-pointer items-center justify-center">
                           <input type="checkbox"
-                            aria-label={`เลือกแถว ${getRowKey(row)}`}
-                            checked={selected.has(getRowKey(row))}
+                            aria-label={`เลือกแถว ${rowKey}`}
+                            checked={selected.has(rowKey)}
                             onChange={(e) => {
                               const next = new Set(selected);
-                              e.target.checked ? next.add(getRowKey(row)) : next.delete(getRowKey(row));
+                              e.target.checked ? next.add(rowKey) : next.delete(rowKey);
                               setSelected(next);
                             }} />
                         </label>
@@ -700,7 +745,24 @@ export function DataTable<T>({
                       </td>
                     ))}
                   </tr>
-                ))}
+                  {/* แถวพาเนล — เรนเดอร์เฉพาะตอนกาง (ลิงก์/ปุ่มข้างในต้องไม่ค้างอยู่ใน tab order ตอนหุบ)
+                      ไม่มี onClick/hover เหมือนแถวข้อมูล และ colSpan คำนวณสดจากคอลัมน์ที่มองเห็นจริง
+                      (ผู้ใช้ซ่อนคอลัมน์ได้จากเมนู "คอลัมน์" — ห้าม hardcode ตัวเลข) */}
+                  {expanded && (
+                    <tr id={panelId} role="region" aria-labelledby={`${panelId}-trigger`} className="bg-muted/30">
+                      <td colSpan={colSpan} className="px-4 py-3">
+                        {/* sticky ปักพาเนลไว้ที่ขอบซ้ายของกล่องเลื่อนแนวนอน (ไม่ใช่ขอบซ้ายของตารางที่กว้าง
+                            กว่าจอ) แล้วจำกัดความกว้างสูงสุดไว้ใกล้เคียงความกว้างจอจริง กันพาเนลยืดยาวตาม
+                            ตารางจนต้องเลื่อนอ่านซ้ำ (2rem/3rem ≈ ช่องไฟซ้าย-ขวาของ PageShell ที่ p-4/p-6) */}
+                        <div className="sticky left-0 max-w-[calc(100vw-2rem)] sm:max-w-[calc(100vw-3rem)]">
+                          {expandedContent!(row)}
+                        </div>
+                      </td>
+                    </tr>
+                  )}
+                  </Fragment>
+                  );
+                })}
               </tbody>
             </table>
           </div>

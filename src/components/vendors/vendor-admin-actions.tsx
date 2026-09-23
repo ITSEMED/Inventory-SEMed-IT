@@ -19,6 +19,7 @@ const RELATION_LABEL: Record<string, string> = {
   assets: "อุปกรณ์", repairTickets: "ใบซ่อม", assetComponents: "ชิ้นส่วน",
   upsBatteryReplacements: "แบต UPS", printerTonerReplacements: "หมึกพิมพ์", budgetExpenses: "รายจ่าย",
   stockTransactions: "รายการคลัง", contracts: "สัญญา", maintenanceVisits: "งาน PM", procurementRequests: "คำขอจัดซื้อ",
+  systemIncidents: "เหตุขัดข้อง",
 };
 
 /**

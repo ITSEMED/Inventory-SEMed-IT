@@ -20,8 +20,11 @@ export type VendorListRow = {
   name: string;
   /** signed URL — เซ็นมาจากหน้า server แล้ว (ไม่ใช่ storage path ดิบ) */
   logoUrl: string | null;
+  /** ผู้ติดต่อหลัก (VendorContact) — ไม่ใช่ Vendor.contact/phone ที่ deprecated แล้ว */
   contact: string | null;
   phone: string | null;
+  /** จำนวนผู้ติดต่อทั้งหมดของร้านนี้ — ใช้โชว์ "+อีก N คน" เมื่อมีมากกว่า 1 */
+  contactCount: number;
   rating: number | null;
   serviceType: string | null;
   status: string;
@@ -116,7 +119,9 @@ function VendorCardGrid({ rows, similarIds, mergeCandidates }: {
                 {r.expiringCount > 0 && <span className="text-warm">ใกล้หมด {r.expiringCount}</span>}
               </p>
             )}
-            <p className="truncate border-t border-border pt-2.5 text-2xs text-muted-foreground">{r.contact || "ยังไม่มีผู้ติดต่อ"}</p>
+            <p className="truncate border-t border-border pt-2.5 text-2xs text-muted-foreground">
+              {r.contact ? `${r.contact}${r.contactCount > 1 ? ` · +อีก ${r.contactCount - 1} คน` : ""}` : "ยังไม่มีผู้ติดต่อ"}
+            </p>
           </Link>
         </Card>
       ))}
@@ -174,9 +179,14 @@ export function VendorListView({ vendors, stats, expiring }: {
     },
     { key: "serviceType", label: "ประเภทบริการ", sortable: true, sortValue: (r) => r.serviceType ?? "", render: (r) => <span className="block max-w-[14rem] truncate text-xs text-muted-foreground">{r.serviceType ?? "-"}</span> },
     {
-      key: "contact", label: "ผู้ติดต่อ", render: (r) => (
+      key: "contact", label: "ผู้ติดต่อ",
+      filterText: (r) => r.contact ?? "", exportValue: (r) => r.contact ?? "",
+      render: (r) => (
         <div className="min-w-0">
-          <p className="truncate text-xs text-foreground">{r.contact || "-"}</p>
+          <p className="truncate text-xs text-foreground">
+            {r.contact || "-"}
+            {r.contactCount > 1 && <span className="text-2xs text-muted-foreground"> +อีก {r.contactCount - 1} คน</span>}
+          </p>
           {r.phone && <p className="truncate text-2xs text-muted-foreground">{r.phone}</p>}
         </div>
       ),
@@ -242,7 +252,7 @@ export function VendorListView({ vendors, stats, expiring }: {
         columns={columns}
         getRowKey={(r) => r.id}
         tableId="contract-vendors"
-      urlState
+        urlState
         exportName="contract-vendors"
         searchText={(r) => `${r.name} ${r.contact ?? ""} ${r.phone ?? ""} ${r.serviceType ?? ""}`}
         searchPlaceholder="ค้นหาชื่อผู้ให้บริการ..."

@@ -26,4 +26,6 @@ export const PAGE_CACHE_TAGS = {
   // unstable_cache (force-dynamic ธรรมดาเหมือนฟอร์มสาธารณะอื่นทุกใบ) แต่ยังคง updateTag ที่จุดสร้าง
   // ไอเดีย/กดสนับสนุนไว้ เผื่อกระดาน Nexus (T-K/#40) ครอบ unstable_cache ทีหลัง
   improvementIdeas: "page:improvement-ideas",
+  // ทะเบียนสัญญา /contracts + /contracts/[contractNo] (ยกเครื่องโมดูล vendor/contract 2569-09-23)
+  contracts: "page:contracts",
 } as const;

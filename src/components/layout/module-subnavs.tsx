@@ -3,7 +3,7 @@
 import {
   CalendarRange, History, FileBarChart, Wrench, Cpu, MonitorCog, Monitor, Settings,
   Boxes, Building2, KeyRound, ShieldAlert, FileCheck2, DoorOpen, MapPin, HelpCircle,
-  ListChecks, Link2,
+  ListChecks, Link2, Store, FileSignature, Star,
 } from "lucide-react";
 import { PageSubnav, type SubnavTab } from "./page-subnav";
 
@@ -68,6 +68,15 @@ export const TODAY_TABS: readonly SubnavTab[] = [
   { href: "/today/calendar", label: "ปฏิทิน", icon: CalendarRange },
 ];
 
+// ยกเครื่องโมดูล vendor/contract 2569-09-23 — /vendors (ผู้ให้บริการ) กับ /contracts (ทะเบียนสัญญา
+// ทั้งองค์กร) แยกเป็นคนละหน้าแล้ว ใช้ subnav ร่วมกันนี้ตัวเดียว /reports/vendors (คะแนนร้านซ่อม) ก็อยู่
+// ในกลุ่มเดียวกัน — หน้านั้นจงใจไม่ใช้ PageShell (ซ่อนหัวเรื่องตอนพิมพ์) จึงไม่ได้ใส่ VendorSubnav ให้
+export const VENDOR_TABS: readonly SubnavTab[] = [
+  { href: "/vendors", label: "ผู้ให้บริการ", icon: Store, exact: true },
+  { href: "/contracts", label: "สัญญา", icon: FileSignature },
+  { href: "/reports/vendors", label: "คะแนนร้านซ่อม", icon: Star },
+];
+
 export const ACCESS_TABS: readonly SubnavTab[] = [
   { href: "/access-requests", label: "รายการทั้งหมด", icon: KeyRound, exact: true },
   { href: "/access-requests/queue", label: "รอฉันอนุมัติ", icon: ShieldAlert },
@@ -79,6 +88,7 @@ export const ACCESS_TABS: readonly SubnavTab[] = [
 /** ทุกชุดแท็บ — ให้เทสต์ nav-coverage รวบ href ได้จากจุดเดียว */
 export const ALL_MODULE_TABS = [
   LOAN_TABS, REPAIR_TABS, STOCK_TABS, SOFTWARE_TABS, AGENT_TABS, ROOM_TABS, TODAY_TABS, ACCESS_TABS,
+  VENDOR_TABS,
 ] as const;
 
 export const LoanSubnav = () => <PageSubnav tabs={LOAN_TABS} ariaLabel="เมนูยืม-คืนอุปกรณ์" />;
@@ -89,3 +99,4 @@ export const AgentSubnav = () => <PageSubnav tabs={AGENT_TABS} ariaLabel="เม
 export const RoomSubnav = () => <PageSubnav tabs={ROOM_TABS} ariaLabel="เมนูอุปกรณ์ตามห้อง" />;
 export const TodaySubnav = () => <PageSubnav tabs={TODAY_TABS} ariaLabel="เมนูงานประจำวัน" />;
 export const AccessSubnav = () => <PageSubnav tabs={ACCESS_TABS} ariaLabel="เมนูคำขอสิทธิ์ใช้งานระบบ" />;
+export const VendorSubnav = () => <PageSubnav tabs={VENDOR_TABS} ariaLabel="เมนูผู้ให้บริการและสัญญา" />;

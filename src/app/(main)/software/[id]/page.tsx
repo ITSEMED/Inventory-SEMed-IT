@@ -285,7 +285,7 @@ export default async function SoftwareDetailPage({ params }: { params: Promise<{
               {/* เอกสารซื้อ (ใบเสนอราคา/ใบส่งของ/ใบกำกับภาษี/เอกสาร license) แนบไว้ที่สัญญา ไม่ใช่ที่นี่
                   โดยตั้งใจ — กันแนบไฟล์ซ้ำ 2 ที่ (ดู SoftwareLicense.contractId ใน schema.prisma) */}
               <Fact label="สัญญา/เอกสารซื้อ" value={license.contract && (
-                <Link href={`/vendors/${license.contract.vendorId}?tab=contracts`} className="inline-flex items-center gap-1 hover:underline">
+                <Link href={`/contracts/${license.contract.contractNo}`} className="inline-flex items-center gap-1 hover:underline">
                   <ScrollText className="h-3 w-3 text-muted-foreground" aria-hidden="true" />
                   {license.contract.contractNo}
                 </Link>

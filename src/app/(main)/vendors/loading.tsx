@@ -5,7 +5,7 @@ import { TableSkeleton } from "@/components/ui/table-skeleton";
 export default function Loading() {
   return (
     <div className="flex flex-col">
-      <TopBar title="สัญญาบริการ / SLA" subtitle="กำลังโหลด…" />
+      <TopBar title="ผู้ให้บริการ" subtitle="กำลังโหลด…" />
       <div className="flex-1 p-6">
         <TableSkeleton rows={8} />
       </div>

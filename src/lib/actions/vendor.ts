@@ -35,6 +35,9 @@ const VENDOR_RELATIONS = [
   { key: "contracts", label: "สัญญา", model: "contract" },
   { key: "maintenanceVisits", label: "งาน PM", model: "maintenanceVisit" },
   { key: "procurementRequests", label: "คำขอจัดซื้อ", model: "procurementRequest" },
+  // เพิ่ม 2569-09-23 — Vendor มี 12 back-relation แต่ลิสต์นี้เดิมมีแค่ 10 ตัว SystemIncident หลุดไป
+  // ทำให้ลบ/รวมร้านที่ผูกเหตุขัดข้องอยู่ผ่านไปได้เงียบๆ (FK เป็น onDelete:SetNull) กลายเป็นกำพร้า
+  { key: "systemIncidents", label: "เหตุขัดข้อง", model: "systemIncident" },
 ] as const;
 
 type RelationKey = (typeof VENDOR_RELATIONS)[number]["key"];
@@ -79,8 +82,9 @@ export async function createVendor(input: {
     // (ที่ผ่านมาไม่มีอะไรกัน จึงมีชื่อสะกดต่างกันนิดเดียวปนกันอยู่จริง)
     const dup = await prisma.vendor.findFirst({ where: { name: { equals: name, mode: "insensitive" } }, select: { id: true } });
     if (dup) return { ok: false, error: `มี “${name}” อยู่แล้ว` };
+    // Vendor.contact/phone เดิม @deprecated แล้ว — ไม่เขียนซ้ำอีก (VendorContact ด้านล่างเป็นแหล่งเดียว)
     const row = await prisma.vendor.create({
-      data: { name, contact: input.contact?.trim() || null, phone: input.phone?.trim() || null, website: input.website?.trim() || null },
+      data: { name, website: input.website?.trim() || null },
     });
     // ข้อมูลติดต่อที่กรอกตอนสร้าง เก็บเป็นผู้ติดต่อหลักไปด้วย ไม่งั้นหน้าใหม่จะโชว์ว่าไม่มีผู้ติดต่อ
     if (input.contact?.trim() || input.phone?.trim()) {
@@ -95,8 +99,8 @@ export async function createVendor(input: {
 
 export async function renameVendor(input: {
   id: number; name: string;
-  contact?: string | null; phone?: string | null; website?: string | null;
-  rating?: number | null; email?: string | null; taxId?: string | null; address?: string | null;
+  website?: string | null;
+  rating?: number | null; taxId?: string | null; address?: string | null;
   serviceType?: string | null; remark?: string | null; status?: string | null;
 }): Promise<ActionResult> {
   try {
@@ -104,15 +108,14 @@ export async function renameVendor(input: {
     if (!input.name.trim()) return { ok: false, error: "ต้องระบุชื่อผู้จำหน่าย" };
     if (input.rating != null && (input.rating < 1 || input.rating > 5)) return { ok: false, error: "คะแนนต้องอยู่ระหว่าง 1-5" };
     if (input.status != null && !isVendorStatus(input.status)) return { ok: false, error: "สถานะไม่ถูกต้อง" };
+    // Vendor.contact/phone/email เดิม @deprecated แล้ว — ไม่เขียนอีก (VendorContact เป็นแหล่งเดียว)
+    // signature ยังรับ input.contact/phone/email ได้อยู่ (caller เก่าที่ยังไม่อัปเดตจะไม่พัง) แค่ไม่เขียนลง DB
     await prisma.vendor.update({
       where: { id: input.id },
       data: {
         name: input.name.trim(),
-        ...(input.contact !== undefined ? { contact: input.contact?.trim() || null } : {}),
-        ...(input.phone !== undefined ? { phone: input.phone?.trim() || null } : {}),
         ...(input.website !== undefined ? { website: input.website?.trim() || null } : {}),
         ...(input.rating !== undefined ? { rating: input.rating } : {}),
-        ...(input.email !== undefined ? { email: input.email?.trim() || null } : {}),
         ...(input.taxId !== undefined ? { taxId: input.taxId?.trim() || null } : {}),
         ...(input.address !== undefined ? { address: input.address?.trim() || null } : {}),
         ...(input.serviceType !== undefined ? { serviceType: input.serviceType?.trim() || null } : {}),
@@ -229,6 +232,14 @@ export async function mergeVendors(input: { fromId: number; toId: number }): Pro
       // ผู้ติดต่อย้ายตามไปด้วย แต่ต้องปลดธง primary ของฝั่งที่ย้ายมา — ปลายทางมีผู้ติดต่อหลักของตัวเองอยู่แล้ว
       await tx.vendorContact.updateMany({ where: { vendorId: input.fromId }, data: { vendorId: input.toId, isPrimary: false } });
       await tx.vendor.delete({ where: { id: input.fromId } });
+      // ถ้าปลายทางไม่เคยมีผู้ติดต่อเลยมาก่อน (isPrimary=false ทุกแถวหลังย้าย) ร้านที่รวมแล้วจะ
+      // เหลือผู้ติดต่อแต่ไม่มีใครเป็น "หลัก" เลย — ตาราง /vendors ที่อ่านผู้ติดต่อหลักจะกลับไปว่างเปล่า
+      // (คือบั๊กเดิมที่งานนี้ตั้งใจแก้) เลื่อนแถวที่เก่าที่สุดของปลายทางขึ้นเป็นหลักให้อัตโนมัติ
+      const stillNoPrimary = await tx.vendorContact.count({ where: { vendorId: input.toId, isPrimary: true } });
+      if (stillNoPrimary === 0) {
+        const oldest = await tx.vendorContact.findFirst({ where: { vendorId: input.toId }, orderBy: { id: "asc" } });
+        if (oldest) await tx.vendorContact.update({ where: { id: oldest.id }, data: { isPrimary: true } });
+      }
     });
 
     await logAudit({ entity: "vendor", entityId: input.toId, action: "update", byEmail: op.email, summary: `รวมผู้จำหน่าย “${from.name}” เข้ากับ “${to.name}”` });
@@ -287,7 +298,15 @@ export async function updateVendorContact(input: {
 export async function deleteVendorContact(id: number): Promise<ActionResult> {
   try {
     await requireCap("masterdata:write");
-    await prisma.vendorContact.delete({ where: { id } });
+    await prisma.$transaction(async (tx) => {
+      const row = await tx.vendorContact.delete({ where: { id } });
+      // ลบผู้ติดต่อหลักไปแล้วต้องเลื่อนคนที่เหลือขึ้นแทนทันที — ไม่งั้นร้านนี้จะไม่มีผู้ติดต่อหลัก
+      // เลยจนกว่าจะมีคนมากดตั้งเองอีกที (ตาราง /vendors จะโชว์ว่างเปล่าทั้งที่มีผู้ติดต่อคนอื่นอยู่)
+      if (row.isPrimary) {
+        const next = await tx.vendorContact.findFirst({ where: { vendorId: row.vendorId }, orderBy: { id: "asc" } });
+        if (next) await tx.vendorContact.update({ where: { id: next.id }, data: { isPrimary: true } });
+      }
+    });
     revalidateVendors();
     return { ok: true };
   } catch (e) { return { ok: false, error: (e as Error).message }; }

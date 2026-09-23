@@ -24,7 +24,8 @@ test("buildTodayCalendarEvents: map ทั้ง 5 แหล่งครบ พ�
   assert.deepEqual(core(events.find((e) => e.key === "repair3")!), { key: "repair3", date: "2026-08-02", endDate: undefined, kind: "repair", label: "UPS APC · RP-2569-0003", href: "/repairs/RP-2569-0003" });
   // ใบยืมลิงก์ไปหน้าใบนั้นตรง ๆ ได้แล้ว (เดิมโยนไปหน้ารายการรวมให้ผู้ใช้ไปหาเอง)
   assert.deepEqual(core(events.find((e) => e.key === "loan4")!), { key: "loan4", date: "2026-08-01", endDate: "2026-08-03", kind: "loan", label: "สมชาย ใจดี · LN-2569-0004", href: "/loans/LN-2569-0004" });
-  assert.deepEqual(core(events.find((e) => e.key === "contract5")!), { key: "contract5", date: "2026-08-10", endDate: undefined, kind: "contract", label: "MA เครื่องพิมพ์ · CT-2569-0005", href: "/vendors/7" });
+  // href = /contracts/[contractNo] เสมอ (2569-09-23) — สัญญามีหน้าเต็มของตัวเองแล้ว ไม่ต้องผ่านหน้าร้าน
+  assert.deepEqual(core(events.find((e) => e.key === "contract5")!), { key: "contract5", date: "2026-08-10", endDate: undefined, kind: "contract", label: "MA เครื่องพิมพ์ · CT-2569-0005", href: "/contracts/CT-2569-0005" });
 });
 
 test("detail: ทุกชนิดมีรายละเอียดสำหรับ popup", () => {
@@ -171,12 +172,12 @@ test("detail: ช่องว่างล้วนถือว่าไม่ม
   assert.deepEqual(events[0].detail?.map((d) => d.label), ["เลขที่สัญญา", "ชื่อสัญญา"]);
 });
 
-test("buildTodayCalendarEvents: สัญญาไม่มี vendorId → href กลับไปหน้ารายการ", () => {
+test("buildTodayCalendarEvents: สัญญาไม่มี vendorId → href ยังไปหน้าสัญญาได้ปกติ (ไม่ผ่านหน้าร้านอีกต่อไป)", () => {
   const events = buildTodayCalendarEvents({
     ...EMPTY,
     contracts: [{ id: 9, contractNo: "CT-9", title: "ไม่มี vendor", endDate: "2026-09-01", vendorId: null }],
   });
-  assert.equal(events[0].href, "/vendors");
+  assert.equal(events[0].href, "/contracts/CT-9");
 });
 
 test("buildTodayCalendarEvents: label ของ visit fallback vendorName เมื่อไม่มี technicianName", () => {

@@ -10,7 +10,7 @@ import { expenseNet } from "@/lib/budget-expense-totals";
 import { formatCurrency } from "@/lib/utils";
 
 type ActionResult = { ok: boolean; error?: string };
-export type TrashKind = "employee" | "department" | "software" | "request" | "procurement" | "asset" | "access_request" | "design_request" | "idea" | "budget_project" | "expense" | "budget_line" | "pm_batch" | "pm_schedule";
+export type TrashKind = "employee" | "department" | "software" | "request" | "procurement" | "asset" | "access_request" | "design_request" | "idea" | "budget_project" | "expense" | "budget_line" | "pm_batch" | "pm_schedule" | "contract";
 
 const CATEGORY_LABEL: Record<string, string> = {
   "01": "คอมพิวเตอร์", "02": "จอมอนิเตอร์", "03": "คีย์บอร์ด/เมาส์", "04": "อุปกรณ์เสริม", "05": "UPS",
@@ -27,7 +27,7 @@ export async function listTrash() {
   // ถังขยะสะสมตลอดอายุองค์กรไม่มีการล้างทิ้ง — ทุก query cap ไว้ที่ 200 แถวล่าสุดเหมือน
   // deletedAssetSnapshot ด้านล่าง (เดิม cap ไว้ตัวเดียว อีก 6 ตัวไม่มี take เลย โตไม่มีขีดจำกัด)
   const TRASH_CAP = 200;
-  const [employees, departments, software, requests, procurements, assets, accessRequests, designRequests, ideas, budgetProjects, expenses, budgetLines, pmBatches, pmSchedules] = await Promise.all([
+  const [employees, departments, software, requests, procurements, assets, accessRequests, designRequests, ideas, budgetProjects, expenses, budgetLines, pmBatches, pmSchedules, contracts] = await Promise.all([
     prisma.employee.findMany({
       where: { deletedAt: { not: null } },
       select: { id: true, fullName: true, employeeCode: true, deletedAt: true, _count: { select: { assignedAssets: true } } },
@@ -112,6 +112,14 @@ export async function listTrash() {
       orderBy: { deletedAt: "desc" },
       take: TRASH_CAP,
     }),
+    // สัญญา (Contract) — ยกเครื่องโมดูล vendor/contract 2569-09-23 ให้สัญญามีหน้าเต็มของตัวเองแล้ว
+    // (/contracts/[contractNo]) เดิม soft-delete (deletedAt) มาตั้งแต่แรกแต่ไม่เคยมีทางกู้คืนเลย
+    prisma.contract.findMany({
+      where: { deletedAt: { not: null } },
+      select: { id: true, contractNo: true, title: true, vendorName: true, vendor: { select: { name: true } }, deletedAt: true },
+      orderBy: { deletedAt: "desc" },
+      take: TRASH_CAP,
+    }),
   ]);
   return {
     employees: employees.map((e) => ({ id: e.id, label: e.fullName, sub: [e.employeeCode, e._count.assignedAssets > 0 ? `${e._count.assignedAssets} อุปกรณ์` : null].filter(Boolean).join(" · "), deletedAt: e.deletedAt!.toISOString() })),
@@ -184,6 +192,12 @@ export async function listTrash() {
       label: s.pmNo,
       sub: [s.deviceName, s.batchId ? "อยู่ในรอบ PM" : "PM เดี่ยว"].filter(Boolean).join(" · "),
       deletedAt: s.deletedAt!.toISOString(),
+    })),
+    contracts: contracts.map((c) => ({
+      id: c.id,
+      label: c.contractNo,
+      sub: [c.title, c.vendor?.name ?? c.vendorName].filter(Boolean).join(" · "),
+      deletedAt: c.deletedAt!.toISOString(),
     })),
   };
 }
@@ -301,6 +315,7 @@ export async function restoreItem(kind: TrashKind, id: number): Promise<ActionRe
     else if (kind === "expense") await prisma.expense.update({ where: { id }, data: { deletedAt: null } });
     else if (kind === "budget_line") await prisma.budgetLine.update({ where: { id }, data: { deletedAt: null } });
     else if (kind === "pm_schedule") await prisma.pmSchedule.update({ where: { id }, data: { deletedAt: null } });
+    else if (kind === "contract") await prisma.contract.update({ where: { id }, data: { deletedAt: null } });
     // กู้คืนทั้งรอบ: ตั้ง batch เป็น null ก่อน แล้วกู้เฉพาะ task ลูกที่ deletedAt ตรงกับของแม่พอดี (แม่นยำ
     // กว่ากู้ทุก task ที่ deletedAt != null เพราะบางงานอาจถูกลบแยกทีละงานไปก่อนหน้าคนละจังหวะ — ดูคอมเมนต์
     // ที่ deletePmBatch)
@@ -314,7 +329,7 @@ export async function restoreItem(kind: TrashKind, id: number): Promise<ActionRe
     }
     else await prisma.softwareLicense.update({ where: { id }, data: { deletedAt: null } });
     await logAudit({ entity: kind, entityId: id, action: "update", byEmail: email, summary: "กู้คืนจากถังขยะ" });
-    revalidatePath("/settings"); revalidatePath("/settings/trash"); revalidatePath("/software"); revalidatePath("/repairs/requests"); revalidatePath("/procurement"); revalidatePath("/access-requests"); revalidatePath("/design"); revalidatePath("/ideas"); revalidatePath("/budget", "layout"); revalidatePath("/pm");
+    revalidatePath("/settings"); revalidatePath("/settings/trash"); revalidatePath("/software"); revalidatePath("/repairs/requests"); revalidatePath("/procurement"); revalidatePath("/access-requests"); revalidatePath("/design"); revalidatePath("/ideas"); revalidatePath("/budget", "layout"); revalidatePath("/pm"); revalidatePath("/contracts", "layout"); revalidatePath("/vendors", "layout");
     return { ok: true };
   } catch (e) { return { ok: false, error: (e as Error).message }; }
 }
@@ -377,9 +392,16 @@ export async function purgeItem(kind: TrashKind, id: number): Promise<ActionResu
     // PM ไม่มีไฟล์แนบให้ purge (checklist/events cascade ลบเอง onDelete: Cascade)
     else if (kind === "pm_schedule") await prisma.pmSchedule.delete({ where: { id } });
     else if (kind === "pm_batch") await prisma.pmBatch.delete({ where: { id } }); // cascade ลบ pm_schedules ลูกทั้งหมด (onDelete: Cascade)
+    // ContractAsset/ContractAttachment ลบตาม cascade เอง (onDelete: Cascade ทั้งคู่) — ไฟล์แนบจริง
+    // ใน storage ต้อง purgeMedia เองก่อน ไม่งั้นเหลือไฟล์กำพร้าที่ไม่มีแถวไหนอ้างถึงอีกต่อไป
+    else if (kind === "contract") {
+      const c = await prisma.contract.findUnique({ where: { id }, select: { attachments: { select: { filePath: true } } } });
+      await prisma.contract.delete({ where: { id } });
+      await purgeMedia(c?.attachments.map((a) => a.filePath) ?? []);
+    }
     else await prisma.softwareLicense.delete({ where: { id } });
     await logAudit({ entity: kind, entityId: id, action: "delete", byEmail: email, summary: "ลบถาวรจากถังขยะ" });
-    revalidatePath("/settings/trash");
+    revalidatePath("/settings/trash"); revalidatePath("/contracts", "layout"); revalidatePath("/vendors", "layout");
     return { ok: true };
   } catch {
     return { ok: false, error: "ลบถาวรไม่ได้ — ยังมีข้อมูล/ประวัติผูกอยู่ (กู้คืนหรือรวมก่อน)" };

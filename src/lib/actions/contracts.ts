@@ -4,6 +4,7 @@ import { revalidatePath, updateTag } from "next/cache";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireCap } from "./_session";
+import { logAudit } from "./audit";
 import { nextContractNo, parseContractRunning } from "@/lib/utils/contract-no";
 import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
 
@@ -32,6 +33,11 @@ export type ContractInput = {
 function revalidateAll(assetIds?: number[]) {
   revalidatePath("/vendors", "layout");
   updateTag(PAGE_CACHE_TAGS.vendors);
+  // /contracts (ทะเบียนสัญญาแยกออกมาแล้ว 2569-09-23) + หน้าเต็มรายฉบับ — ต้อง updateTag คู่กันเสมอ
+  // เพราะ unstable_cache/Data Cache ไม่ถูก revalidatePath ล้างให้เอง (ดูคอมเมนต์ที่ page-cache-tags.ts)
+  revalidatePath("/contracts", "layout");
+  revalidatePath("/contracts/[contractNo]", "page");
+  updateTag(PAGE_CACHE_TAGS.contracts);
   updateTag("dashboard-alerts"); // getCachedAlerts ใช้โดย /alerts, /today, /dashboard พร้อมกัน
   revalidatePath("/alerts");
   revalidatePath("/today");
@@ -90,6 +96,9 @@ export async function createContract(input: ContractInput): Promise<ActionResult
         throw e;
       }
     }
+    // เดิมไฟล์นี้ไม่เคยลง audit log เลยสักจุด (ต่างจาก vendor.ts ที่ลงครบ) — ให้หน้าเต็ม
+    // /contracts/[contractNo] มี "ประวัติการแก้ไข" ให้แสดงได้จริง (2569-09-23)
+    await logAudit({ entity: "contract", entityId: createdId, entityRef: undefined, action: "create", byEmail: op.email, summary: `สร้างสัญญา ${title}` });
     revalidateAll(input.assetIds);
     return { success: true, id: createdId };
   } catch (e) {
@@ -99,7 +108,7 @@ export async function createContract(input: ContractInput): Promise<ActionResult
 
 export async function updateContract(id: number, input: ContractInput): Promise<ActionResult> {
   try {
-    await requireCap("contract:write");
+    const op = await requireCap("contract:write");
     const title = input.title.trim();
     if (!title) return { success: false, error: "กรุณากรอกชื่อสัญญา" };
     const startDate = new Date(input.startDate);
@@ -132,6 +141,7 @@ export async function updateContract(id: number, input: ContractInput): Promise<
         },
       }),
     ]);
+    await logAudit({ entity: "contract", entityId: id, action: "update", byEmail: op.email, summary: `แก้ไขสัญญา ${title}` });
     revalidateAll(input.assetIds);
     return { success: true, id };
   } catch (e) {
@@ -141,10 +151,11 @@ export async function updateContract(id: number, input: ContractInput): Promise<
 
 export async function deleteContract(id: number): Promise<ActionResult> {
   try {
-    await requireCap("contract:write");
-    const existing = await prisma.contract.findUnique({ where: { id }, select: { assets: { select: { assetId: true } } } });
+    const op = await requireCap("contract:write");
+    const existing = await prisma.contract.findUnique({ where: { id }, select: { title: true, assets: { select: { assetId: true } } } });
     if (!existing) return { success: false, error: "ไม่พบสัญญา" };
     await prisma.contract.update({ where: { id }, data: { deletedAt: new Date() } });
+    await logAudit({ entity: "contract", entityId: id, action: "delete", byEmail: op.email, summary: `ลบสัญญา ${existing.title} (ย้ายเข้าถังขยะ)` });
     revalidateAll(existing.assets.map((a) => a.assetId));
     return { success: true };
   } catch (e) {

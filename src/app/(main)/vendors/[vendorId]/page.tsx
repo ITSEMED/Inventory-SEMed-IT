@@ -174,8 +174,8 @@ export default async function VendorDetailPage({ params }: { params: Promise<{ v
     <PageShell title={vendor.name} subtitle={`V-${vendor.id} · ${vendor.serviceType ?? `${vendor.contracts.length} สัญญา`}`}>
       <VendorDetailView
         vendor={{
-          id: vendor.id, name: vendor.name, logoUrl: logoSigned, contact: vendor.contact, phone: vendor.phone, website: vendor.website, remark: vendor.remark,
-          rating: vendor.rating, email: vendor.email, taxId: vendor.taxId, address: vendor.address, serviceType: vendor.serviceType,
+          id: vendor.id, name: vendor.name, logoUrl: logoSigned, website: vendor.website, remark: vendor.remark,
+          rating: vendor.rating, taxId: vendor.taxId, address: vendor.address, serviceType: vendor.serviceType,
           status: vendor.status,
         }}
         contacts={vendor.contacts.map((c) => ({

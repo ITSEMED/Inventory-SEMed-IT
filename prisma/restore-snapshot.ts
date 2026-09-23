@@ -51,6 +51,9 @@ if (!fileArg && !bucketFileArg) {
 const INSERT_ORDER = [
   "sites", "vendors", "assetCategories", "notifyLogs", "appSettings", "ticketFields", "rolePermissions", "budgetCategories",
   "departments",
+  // ยกเครื่องโมดูล vendor/contract (2569-09-23) — vendorContacts ต้องมาหลัง vendors (FK vendor_id)
+  // contracts ต้องมาหลัง vendors+sites (FK vendor_id/site_id ทั้งคู่ nullable) ทั้งสองมาก่อนได้แล้วจากบรรทัดบน
+  "vendorContacts", "contracts",
   // ⚠️ ตารางที่เพิ่มเข้ามาทีหลัง (โมดูล KPI 2569-09-02 + งานสั่งทำ HIS/CRM/กราฟิก 2569-09-04) —
   // ก่อนหน้านี้มีอยู่ใน src/lib/backup.ts (createBackup ดั๊มพ์ไปแล้ว) แต่ไม่เคยถูกเพิ่มที่นี่ ทำให้
   // restore จาก backup จริงจะข้ามตารางเหล่านี้เงียบๆ (แค่เตือนใน console ผ่าน missingKeys ด้านล่าง
@@ -74,6 +77,8 @@ const INSERT_ORDER = [
   "budgetProjectAttachments",
   "assets", "assetComputerSpecs", "assetUpsDetails", "assetMobileDetails", "assetNetworkDetails", "assetPhoneDetails",
   "assetTvDetails", "assetPrinterDetails", "assetComponents", "assetMovements", "movementAttachments",
+  // contractAssets/contractAttachments ต้องมาหลัง assets (FK asset_id) และ contracts (FK contract_id ข้างบน)
+  "contractAssets", "contractAttachments",
   "repairTickets", "repairComments", "repairAttachments", "upsBatteryReplacements", "upsBatteries", "printerTonerReplacements",
   "assetDisposals", "assetProblemNotes", "maintenanceVisits", "maintenanceVisitRounds", "maintenanceSigners", "maintenanceAttachments", "maintenanceParts",
   "assetAttachments", "assetInspections", "pmBatches", "pmSchedules", "pmChecklistItems", "pmChecklistItemEvents",
@@ -96,6 +101,10 @@ type Key = (typeof INSERT_ORDER)[number];
 const MODELS: Record<Key, { delegate: any; table: string; hasSeq: boolean }> = {
   sites: { delegate: prisma.site, table: "sites", hasSeq: true },
   vendors: { delegate: prisma.vendor, table: "vendors", hasSeq: true },
+  vendorContacts: { delegate: prisma.vendorContact, table: "vendor_contacts", hasSeq: true },
+  contracts: { delegate: prisma.contract, table: "contracts", hasSeq: true },
+  contractAssets: { delegate: prisma.contractAsset, table: "contract_assets", hasSeq: false },
+  contractAttachments: { delegate: prisma.contractAttachment, table: "contract_attachments", hasSeq: true },
   assetCategories: { delegate: prisma.assetCategory, table: "asset_categories", hasSeq: true },
   notifyLogs: { delegate: prisma.notifyLog, table: "notify_logs", hasSeq: true },
   appSettings: { delegate: prisma.appSetting, table: "app_settings", hasSeq: false },
@@ -298,6 +307,8 @@ async function main() {
 function modelProp(key: Key): string {
   const map: Record<Key, string> = {
     sites: "site", vendors: "vendor", assetCategories: "assetCategory", notifyLogs: "notifyLog",
+    vendorContacts: "vendorContact", contracts: "contract", contractAssets: "contractAsset",
+    contractAttachments: "contractAttachment",
     appSettings: "appSetting", ticketFields: "ticketField", rolePermissions: "rolePermission",
     budgetCategories: "budgetCategory", departments: "department", categoryCustomFields: "categoryCustomField",
     categoryFieldDefs: "categoryFieldDef", employees: "employee", appUsers: "appUser",

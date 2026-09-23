@@ -41,6 +41,10 @@ const getCachedVendorsData = unstable_cache(
   const [vendors, orphanContractsRaw, allAssets, sites, vendorOptions] = await Promise.all([
     prisma.vendor.findMany({
       include: {
+        // ผู้ติดต่อหลัก (VendorContact) — Vendor.contact/phone เดิม deprecated แล้ว ต้อง orderBy+take(1)
+        // เสมอ ห้าม where:{isPrimary:true} เพราะ isPrimary ไม่มี unique constraint และบางร้านอาจไม่มี
+        // แถวไหนตั้ง primary ไว้เลย (เช่นหลังรวมร้าน) — orderBy แบบนี้เลือก "ที่ใกล้เคียงหลักที่สุด" เสมอ
+        contacts: { orderBy: [{ isPrimary: "desc" }, { id: "asc" }], take: 1, select: { name: true, phone: true } },
         contracts: {
           where: { deletedAt: null },
           select: {
@@ -51,11 +55,13 @@ const getCachedVendorsData = unstable_cache(
         },
         // นับของที่ผูกอยู่ครบทุกความสัมพันธ์ — ใช้ทั้งโชว์ป้าย "ผูกอยู่ N รายการ" และกันลบ
         // ต้องครบทุกทาง ไม่งั้นรวม/ลบแล้วของที่ไม่ได้นับจะกลายเป็นกำพร้า (ดู VENDOR_RELATIONS)
+        // systemIncidents เพิ่ม 2569-09-23 — เดิมไม่นับ ทำให้ลบร้านที่ผูกเหตุขัดข้องอยู่ผ่านไปได้เงียบๆ
         _count: {
           select: {
             assets: true, repairTickets: true, assetComponents: true, upsBatteryReplacements: true,
             printerTonerReplacements: true, budgetExpenses: true, stockTransactions: true,
-            contracts: true, maintenanceVisits: true, procurementRequests: true,
+            contracts: true, maintenanceVisits: true, procurementRequests: true, systemIncidents: true,
+            contacts: true,
           },
         },
       },
@@ -110,8 +116,9 @@ const getCachedVendorsData = unstable_cache(
       id: v.id,
       name: v.name,
       logoPath: v.logoUrl,
-      contact: v.contact,
-      phone: v.phone,
+      contact: v.contacts[0]?.name ?? null,
+      phone: v.contacts[0]?.phone ?? null,
+      contactCount: v._count.contacts,
       rating: v.rating,
       serviceType: v.serviceType,
       status: v.status,
@@ -120,7 +127,10 @@ const getCachedVendorsData = unstable_cache(
       expiredCount,
       assetCount: assetIds.size,
       totalValue,
-      usage: Object.values(v._count).reduce((s, n) => s + n, 0),
+      // ห้ามรวม v._count.contacts เข้ายอดนี้ — VendorContact ไม่ใช่หนึ่งใน VENDOR_RELATIONS
+      // (ย้ายตามร้านตอนรวมได้เอง ไม่ต้องกันลบเพราะมันไป) รวมเข้าไปจะทำให้ป้าย "ผูกอยู่ N รายการ"
+      // และตัวเลขกันลบพองเกินจริงทันทีที่ร้านมีผู้ติดต่อ
+      usage: Object.entries(v._count).filter(([k]) => k !== "contacts").reduce((s, [, n]) => s + n, 0),
     };
   });
   expiring.sort((a, b) => a.daysLeft - b.daysLeft);
