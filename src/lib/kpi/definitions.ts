@@ -684,14 +684,17 @@ export const CURRENT_KPI_SEEDS: KpiSeed[] = [
     key: "y1_improvement_project",
     name: "โครงการปรับปรุงพัฒนางาน",
     role: "support",
-    cadence: "yearly",
+    cadence: "monthly",
     objective:
       "เพื่อให้พนักงานมีส่วนร่วมในการพัฒนาองค์กร และกระตุ้นให้เกิดกระบวนการคิดสร้างสรรค์ " +
       "สร้างนวัตกรรมใหม่ๆ และลงมือปฏิบัติปรับปรุง/พัฒนาในส่วนงานที่ตนสังกัดอยู่อย่างต่อเนื่อง",
     indicator: "โครงการปรับปรุงพัฒนาหรือนวัตกรรมใหม่ ที่ผ่านการอนุมัติ",
-    formula: "จำนวนโครงการที่ผ่านการอนุมัติในรอบปี",
-    targetText: "อย่างน้อย 4 เรื่อง/ปี",
-    targetValue: 4,
+    formula: "จำนวนโครงการที่ผ่านการอนุมัติ รายงานทุกเดือน ตัดสินจากยอดรวมทั้งปี",
+    targetText: "อย่างน้อย 1 เรื่อง/ปี",
+    // 2569-09-23: ผู้ใช้ขอลดเป้าเหลือ 1 เรื่อง/ปี และรายงานทุกเดือน — cadence monthly + targetScope "year"
+    // (แพทเทิร์นเดียวกับ legacy_improvement_project: งวดรายเดือนไม่ตัดสิน ตัดสินที่ยอดรวมทั้งปีเท่านั้น)
+    targetValue: 1,
+    targetScope: "year",
     direction: "higher",
     unit: "count",
     valueMode: "input",
