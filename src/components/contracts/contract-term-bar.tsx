@@ -18,17 +18,13 @@ export function ContractTermBar({ startDate, endDate, autoRenew, nowMs }: {
   const expired = daysLeft < 0;
 
   return (
-    <div>
-      <div className="mb-1.5 flex items-center justify-between text-xs text-muted-foreground">
-        <span>{formatDate(startDate)}</span>
-        <span className="font-medium text-foreground">
-          {expired ? `หมดอายุแล้ว ${Math.abs(daysLeft)} วัน` : `เหลือ ${daysLeft} วัน (ผ่านมาแล้ว ${pct}% ของอายุสัญญา)`}
-        </span>
-        <span className="flex items-center gap-1">
-          {formatDate(endDate)}
-          {autoRenew && <span className="whitespace-nowrap text-primary">+ ต่ออายุอัตโนมัติ</span>}
-        </span>
-      </div>
+    // ข้อความสรุปขึ้นบรรทัดของตัวเองเหนือแถบ วันเริ่ม/วันจบอยู่ใต้แถบชิดสองข้าง — เดิมวาง 3 ข้อความในแถวเดียว
+    // ที่ 375px ข้อความกลางขึ้น 2-3 บรรทัดเบียดวันที่สองข้างจนอ่านไม่ออก
+    <div className="space-y-1.5">
+      <p className="text-sm font-medium text-foreground">
+        {expired ? `หมดอายุแล้ว ${Math.abs(daysLeft)} วัน` : `เหลือ ${daysLeft} วัน`}
+        <span className="font-normal text-muted-foreground"> · ผ่านมาแล้ว {pct}% ของอายุสัญญา</span>
+      </p>
       <div className="relative h-2 overflow-hidden rounded-full bg-muted">
         <div
           className={`h-full rounded-full ${expired ? "bg-destructive" : pct >= 80 ? "bg-warm" : "bg-primary"}`}
@@ -39,6 +35,13 @@ export function ContractTermBar({ startDate, endDate, autoRenew, nowMs }: {
         {autoRenew && !expired && (
           <div className="absolute right-0 top-0 h-full w-2 border-l-2 border-dashed border-primary/60" aria-hidden="true" />
         )}
+      </div>
+      <div className="flex items-start justify-between gap-3 text-xs tabular-nums text-muted-foreground">
+        <span>เริ่ม {formatDate(startDate)}</span>
+        <span className="text-right">
+          สิ้นสุด {formatDate(endDate)}
+          {autoRenew && <span className="block text-primary">+ ต่ออายุอัตโนมัติ</span>}
+        </span>
       </div>
     </div>
   );

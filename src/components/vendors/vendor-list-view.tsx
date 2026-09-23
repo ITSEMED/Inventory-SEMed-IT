@@ -153,7 +153,7 @@ export function VendorListView({ vendors, stats, expiring }: {
             <Link
               href={`/vendors/${r.id}`}
               onClick={(e) => e.stopPropagation()}
-              className="block truncate text-sm font-semibold text-foreground hover:text-primary hover:underline"
+              className="line-clamp-2 max-w-[16rem] text-sm font-semibold text-foreground hover:text-primary hover:underline"
             >
               {r.name}
             </Link>
@@ -178,33 +178,36 @@ export function VendorListView({ vendors, stats, expiring }: {
       key: "status", label: "สถานะ", sortable: true, sortValue: (r) => r.status,
       render: (r) => <VendorStatusBadge status={r.status} />,
     },
-    { key: "serviceType", label: "ประเภทบริการ", sortable: true, sortValue: (r) => r.serviceType ?? "", render: (r) => <span className="block max-w-[14rem] truncate text-xs text-muted-foreground">{r.serviceType ?? "-"}</span> },
+    { key: "serviceType", label: "ประเภทบริการ", sortable: true, sortValue: (r) => r.serviceType ?? "", render: (r) => <span className="line-clamp-2 min-w-[8rem] max-w-[14rem] text-sm text-muted-foreground">{r.serviceType ?? "-"}</span> },
     {
       key: "contact", label: "ผู้ติดต่อ",
       filterText: (r) => r.contact ?? "", exportValue: (r) => r.contact ?? "",
       render: (r) => (
         <div className="min-w-0">
-          <p className="truncate text-xs text-foreground">
-            {r.contact || "-"}
-            {r.contactCount > 1 && <span className="text-2xs text-muted-foreground"> +อีก {r.contactCount - 1} คน</span>}
-          </p>
-          {r.phone && <p className="truncate text-2xs text-muted-foreground">{r.phone}</p>}
+          <p className="max-w-[12rem] truncate text-sm text-foreground">{r.contact || "-"}</p>
+          {(r.phone || r.contactCount > 1) && (
+            <p className="max-w-[12rem] truncate text-xs text-muted-foreground">
+              {r.phone}{r.phone && r.contactCount > 1 ? " · " : ""}{r.contactCount > 1 ? `+อีก ${r.contactCount - 1} คน` : ""}
+            </p>
+          )}
         </div>
       ),
     },
     {
-      key: "contractCount", label: "สัญญา", sortable: true, sortValue: (r) => r.contractCount,
+      key: "contractCount", label: "สัญญา", sortable: true, sortValue: (r) => r.contractCount, thClassName: "text-right",
       render: (r) => (
-        <div>
-          <span className="text-xs tabular-nums text-foreground">{r.contractCount}</span>
-          {r.expiredCount > 0 && <p className="text-2xs font-medium text-destructive">หมดอายุ {r.expiredCount}</p>}
-          {r.expiringCount > 0 && <p className="text-2xs text-warm">ใกล้หมด {r.expiringCount}</p>}
+        <div className="text-right">
+          <span className="text-sm tabular-nums text-foreground">{r.contractCount}</span>
+          {r.expiredCount > 0 && <p className="whitespace-nowrap text-xs font-medium text-destructive">หมดอายุ {r.expiredCount}</p>}
+          {r.expiringCount > 0 && <p className="whitespace-nowrap text-xs text-warm">ใกล้หมด {r.expiringCount}</p>}
         </div>
       ),
     },
-    { key: "assetCount", label: "ทรัพย์สินที่ดูแล", sortable: true, sortValue: (r) => r.assetCount, render: (r) => <span className="text-xs tabular-nums text-muted-foreground">{r.assetCount} เครื่อง</span> },
-    { key: "totalValue", label: "มูลค่าสัญญา", sortable: true, sortValue: (r) => r.totalValue, render: (r) => <span className="text-xs tabular-nums text-foreground">{formatCurrency(r.totalValue)}</span> },
-    { key: "rating", label: "คะแนน", sortable: true, sortValue: (r) => r.rating ?? 0, render: (r) => <StarRating value={r.rating} readOnly size="sm" /> },
+    { key: "assetCount", label: "เครื่องตามสัญญา", defaultHidden: true, sortable: true, sortValue: (r) => r.assetCount, thClassName: "text-right", render: (r) => <span className="block whitespace-nowrap text-right text-sm tabular-nums text-muted-foreground">{r.assetCount} เครื่อง</span> },
+    { key: "totalValue", label: "มูลค่าสัญญา", sortable: true, sortValue: (r) => r.totalValue, thClassName: "text-right", render: (r) => <span className="block whitespace-nowrap text-right text-sm tabular-nums text-foreground">{formatCurrency(r.totalValue)}</span> },
+    { key: "rating", label: "คะแนน", defaultHidden: true, sortable: true, sortValue: (r) => r.rating ?? 0, render: (r) => <StarRating value={r.rating} readOnly size="sm" /> },
+    // "เครื่องตามสัญญา" กับ "คะแนน" ซ่อนโดยค่าเริ่มต้น (เปิดได้จากเมนูคอลัมน์ · ยังเห็นในมุมมองการ์ด/หน้าร้าน)
+    // เดิมเปิดทั้ง 9 คอลัมน์ ที่ 1440px คอลัมน์มูลค่าสัญญาโดนตัดขอบขวาต้องเลื่อนแนวนอนดู
     {
       key: "actions", label: "จัดการ",
       render: (r) => <VendorAdminActions vendor={{ id: r.id, name: r.name, usage: r.usage }} allVendors={mergeCandidates} />,
@@ -214,7 +217,9 @@ export function VendorListView({ vendors, stats, expiring }: {
   return (
     <div className="space-y-5">
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatTile label="ผู้ให้บริการที่ใช้งาน" value={stats.activeVendorCount.toLocaleString()} sub={`${vendors.length} รายทั้งหมด`} icon={Building2} accent={accents.primary} />
+        {/* นับร้านที่ "มีสัญญายังไม่หมดอายุ" ไม่ใช่สถานะร้าน — เดิมชื่อ "ผู้ให้บริการที่ใช้งาน" ขัดกับชิป "ใช้งานอยู่"
+            (สถานะร้าน) ข้างล่างที่นับคนละแบบ ตัวเลขไม่ตรงกันเลยดูเหมือนระบบนับผิด */}
+        <StatTile label="ร้านที่มีสัญญาอยู่" value={stats.activeVendorCount.toLocaleString()} sub={`จากทั้งหมด ${vendors.length} ร้าน`} icon={Building2} accent={accents.primary} />
         <StatTile label="สัญญาที่ใช้งานอยู่" value={stats.activeContractCount.toLocaleString()} sub="ยังไม่หมดอายุ/ลบ" icon={FileSignature} accent={accents.emerald} />
         <StatTile label={`ใกล้หมดอายุ (${CONTRACT_EXPIRY_WINDOW_DAYS} วัน)`} value={stats.expiringSoonCount.toLocaleString()} sub={stats.expiringSoonCount > 0 ? "ควรต่ออายุ" : "ไม่มีรายการ"} icon={AlertTriangle} accent={accents.amber} />
         <StatTile label="มูลค่าสัญญารวม" value={formatCurrency(stats.totalContractValue)} sub="ทุกสัญญาที่ใช้งานอยู่" icon={Wallet} accent={accents.violet} />

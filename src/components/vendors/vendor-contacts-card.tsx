@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Contact, Phone, Mail, Plus, Pencil, Trash2, Star } from "lucide-react";
 import { SectionCard } from "@/components/ui/section-card";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Field } from "@/components/ui/field";
@@ -97,9 +98,11 @@ export function VendorContactsCard({ vendorId, contacts }: { vendorId: number; c
       contentClassName="space-y-2"
     >
       {contacts.length === 0 && (
-        <p className="py-4 text-center text-xs text-muted-foreground">
-          ยังไม่มีผู้ติดต่อ — เพิ่มคนที่ต้องโทรหาเวลาของเสีย/ต้องเคลม
-        </p>
+        <EmptyState
+          icon={<Contact className="h-8 w-8" />}
+          title="ยังไม่มีผู้ติดต่อ"
+          description="เพิ่มคนที่ต้องโทรหาเวลาของเสีย/ต้องเคลม — คนแรกจะเป็นผู้ติดต่อหลักอัตโนมัติ"
+        />
       )}
 
       {contacts.map((c) => (
@@ -121,7 +124,7 @@ export function VendorContactsCard({ vendorId, contacts }: { vendorId: number; c
                 <button
                   type="button" onClick={() => makePrimary(c)} disabled={pending}
                   aria-label={`ตั้ง ${c.name} เป็นผู้ติดต่อหลัก`} title="ตั้งเป็นผู้ติดต่อหลัก"
-                  className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-40"
+                  className="flex h-11 w-11 items-center md:h-8 md:w-8 justify-center rounded-lg text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-40"
                 >
                   <Star className="h-3.5 w-3.5" />
                 </button>
@@ -129,14 +132,14 @@ export function VendorContactsCard({ vendorId, contacts }: { vendorId: number; c
               <button
                 type="button" onClick={() => openEdit(c)} disabled={pending}
                 aria-label={`แก้ไขผู้ติดต่อ ${c.name}`} title="แก้ไข"
-                className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-40"
+                className="flex h-11 w-11 items-center md:h-8 md:w-8 justify-center rounded-lg text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-40"
               >
                 <Pencil className="h-3.5 w-3.5" />
               </button>
               <button
                 type="button" onClick={() => remove(c)} disabled={pending}
                 aria-label={`ลบผู้ติดต่อ ${c.name}`} title="ลบ"
-                className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive/50 disabled:opacity-40"
+                className="flex h-11 w-11 items-center md:h-8 md:w-8 justify-center rounded-lg text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive/50 disabled:opacity-40"
               >
                 <Trash2 className="h-3.5 w-3.5" />
               </button>
@@ -148,7 +151,7 @@ export function VendorContactsCard({ vendorId, contacts }: { vendorId: number; c
               {c.phone && (
                 <a
                   href={`tel:${c.phone}`}
-                  className="inline-flex min-h-[32px] items-center gap-1.5 rounded-lg border border-border bg-background/50 px-2.5 text-xs text-foreground transition-colors hover:border-primary/40 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                  className="inline-flex min-h-11 md:min-h-[32px] items-center gap-1.5 rounded-lg border border-border bg-background/50 px-2.5 text-xs text-foreground transition-colors hover:border-primary/40 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                 >
                   <Phone className="h-3 w-3" /> {c.phone}
                 </a>
@@ -157,7 +160,7 @@ export function VendorContactsCard({ vendorId, contacts }: { vendorId: number; c
                 <a
                   href={`mailto:${c.email}`}
                   aria-label={`ส่งอีเมลถึง ${c.name}`}
-                  className="inline-flex min-h-[32px] max-w-full items-center gap-1.5 rounded-lg border border-border bg-background/50 px-2.5 text-xs text-foreground transition-colors hover:border-primary/40 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                  className="inline-flex min-h-11 md:min-h-[32px] max-w-full items-center gap-1.5 rounded-lg border border-border bg-background/50 px-2.5 text-xs text-foreground transition-colors hover:border-primary/40 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                 >
                   <Mail className="h-3 w-3 shrink-0" /> <span className="min-w-0 truncate">{c.email}</span>
                 </a>
@@ -166,7 +169,7 @@ export function VendorContactsCard({ vendorId, contacts }: { vendorId: number; c
                 // LINE ไม่มีไอคอนใน lucide — ใช้ตัวอักษรแทน (ห้ามดึงฟอนต์ไอคอนชุดที่สองเข้ามาเพื่อโลโก้เดียว)
                 <span
                   title={`LINE: ${c.line}`}
-                  className="inline-flex min-h-[32px] max-w-full items-center gap-1.5 rounded-lg border border-primary/25 bg-primary/10 px-2.5 text-xs font-semibold text-primary"
+                  className="inline-flex min-h-11 md:min-h-[32px] max-w-full items-center gap-1.5 rounded-lg border border-primary/25 bg-primary/10 px-2.5 text-xs font-semibold text-primary"
                 >
                   LINE <span className="min-w-0 truncate font-normal text-foreground">{c.line}</span>
                 </span>

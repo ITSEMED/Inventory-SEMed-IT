@@ -1,5 +1,6 @@
 "use client";
 
+import { VendorNameHint } from "@/components/vendors/vendor-name-hint";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -136,6 +137,7 @@ export function BuyPartDialog({ ticketId, ticketNo }: { ticketId: number; ticket
                 hint="พิมพ์ชื่อร้านใหม่ได้เลย ระบบจะเพิ่มเข้าทะเบียนผู้ให้บริการให้">
                 <Combobox value={vendorName} onChange={setVendorName} options={vendorNames} allowCreate
                   placeholder="เลือกหรือพิมพ์ชื่อร้าน…" />
+                <VendorNameHint value={vendorName} options={vendorNames} onPick={setVendorName} />
               </Field>
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

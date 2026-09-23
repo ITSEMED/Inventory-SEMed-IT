@@ -1,5 +1,6 @@
 "use server";
 
+import { findOrCreateVendorId } from "@/lib/vendor-resolve";
 import { revalidatePath, updateTag } from "next/cache";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -11,14 +12,6 @@ import { LOOKUP_TAGS } from "@/lib/lookups";
 type ActionResult = { success: boolean; error?: string };
 type Tx = Prisma.TransactionClient;
 
-/** หา (หรือสร้าง) ผู้จำหน่ายจากชื่อ แล้วคืน id — เทียบแบบไม่สนตัวพิมพ์ ไม่งั้น "Dell"/"dell" กลายเป็นคนละร้าน */
-async function resolveVendorId(tx: Tx, vendorName: string | null | undefined): Promise<number | null> {
-  const name = vendorName?.trim();
-  if (!name) return null;
-  const v = await tx.vendor.findFirst({ where: { name: { equals: name, mode: "insensitive" } } })
-    ?? await tx.vendor.create({ data: { name } });
-  return v.id;
-}
 
 /**
  * คำนวณสรุปแบต (AssetUpsDetail) ใหม่จากข้อมูลจริงที่เหลืออยู่เสมอ — ไม่ใช้ increment/decrement
@@ -105,7 +98,7 @@ export async function addBatteryReplacement(input: {
     const totalPrice = batteryTotal > 0 ? batteryTotal : (input.price ?? null);
 
     await prisma.$transaction(async (tx) => {
-      const vendorId = await resolveVendorId(tx, input.vendorName);
+      const vendorId = await findOrCreateVendorId(tx, input.vendorName);
       const rep = await tx.upsBatteryReplacement.create({
         data: {
           assetId: input.assetId,
@@ -206,7 +199,7 @@ export async function updateBatteryReplacement(input: {
     if (input.nextDueDate && !nextDueDate) return { success: false, error: "วันครบกำหนดครั้งถัดไปไม่ถูกต้อง" };
 
     await prisma.$transaction(async (tx) => {
-      const vendorId = await resolveVendorId(tx, input.vendorName);
+      const vendorId = await findOrCreateVendorId(tx, input.vendorName);
       await tx.upsBatteryReplacement.update({
         where: { id: input.id },
         data: {

@@ -1,7 +1,8 @@
 "use client";
 
+import { VendorNameHint } from "@/components/vendors/vendor-name-hint";
 import { useRef, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, usePathname } from "next/navigation";
 import { toast } from "sonner";
 import { FormErrorSummary } from "@/components/ui/form-error-summary";
 import { focusFirstError } from "@/lib/focus-first-error";
@@ -71,6 +72,7 @@ export function ContractDialog({
   defaultVendorId?: number;
 }) {
   const router = useRouter();
+  const pathname = usePathname();
   const isEdit = !!contract;
   const [open, setOpen] = useState(false);
   const [pending, start] = useTransition();
@@ -183,13 +185,23 @@ export function ContractDialog({
 
   async function onDelete() {
     if (!contract) return;
-    // ระบบไม่มีถังขยะสำหรับสัญญา (ต่างจาก asset/employee/software) — ลบแล้วกู้คืนเองไม่ได้จริง
-    // ต้องบอกจำนวนเครื่องที่ผูกอยู่ด้วย เพราะลบสัญญาที่มีเครื่องผูกหลายเครื่องกระทบวงกว้างกว่าที่ตาเปล่าเห็น
+    // ลบแล้วไปอยู่ถังขยะ (/settings/trash) กู้คืนได้ — ข้อความเดิมบอกว่า "ไม่มีถังขยะ" ซึ่งไม่จริงแล้วตั้งแต่
+    // เพิ่มสัญญาเข้าถังขยะ (2569-09-23) · ยังบอกจำนวนเครื่องที่ผูกอยู่ เพราะกระทบวงกว้างกว่าที่ตาเห็น
     const assetWarning = contract.assetIds.length > 0 ? ` สัญญานี้ผูกกับ ${contract.assetIds.length} เครื่องอยู่` : "";
-    if (!(await confirm({ title: `ลบสัญญา ${contract.contractNo}?`, description: `ลบถาวร กู้คืนเองไม่ได้ (ไม่มีถังขยะสำหรับสัญญา)${assetWarning}`, tone: "destructive" }))) return;
+    if (!(await confirm({
+      title: `ลบสัญญา ${contract.contractNo}?`,
+      description: `สัญญาจะถูกย้ายไปถังขยะ — ผู้ดูแลกู้คืนได้ที่ ตั้งค่า › ถังขยะ${assetWarning}`,
+      confirmLabel: "ลบสัญญา",
+      tone: "destructive",
+    }))) return;
     start(async () => {
       const r = await deleteContract(contract.id);
-      if (r.success) { toast.success("ลบสัญญาแล้ว"); setOpen(false); router.refresh(); } else toast.error(r.error ?? "ลบไม่สำเร็จ");
+      if (!r.success) { toast.error(r.error ?? "ลบไม่สำเร็จ"); return; }
+      toast.success("ย้ายสัญญาไปถังขยะแล้ว");
+      setOpen(false);
+      // ลบจากหน้าของสัญญาเอง → refresh จะได้หน้า 404 ต้องพากลับทะเบียนสัญญา
+      if (pathname === `/contracts/${contract.contractNo}`) router.push("/contracts");
+      else router.refresh();
     });
   }
 
@@ -239,6 +251,7 @@ export function ContractDialog({
             </div>
             <Field label="ร้าน/บริษัทคู่สัญญา" hint="ไม่บังคับ">
               <Combobox value={vendorName} onChange={setVendorName} options={vendorNames} allowCreate />
+              <VendorNameHint value={vendorName} options={vendorNames} onPick={setVendorName} />
             </Field>
             <Field label="เงื่อนไข SLA" hint="ไม่บังคับ">
               <Textarea value={slaTerms} onChange={(e) => setSlaTerms(e.target.value)} placeholder="เช่น ช่างมาถึงหน้างานภายใน 4 ชั่วโมง" rows={2} />

@@ -1,7 +1,8 @@
 import Link from "next/link";
-import { Wallet, ArrowUpRight, Info } from "lucide-react";
+import { Wallet, ArrowUpRight } from "lucide-react";
 import { SectionCard } from "@/components/ui/section-card";
-import { formatCurrency } from "@/lib/utils";
+import { EmptyState } from "@/components/ui/empty-state";
+import { formatCurrency, formatDate } from "@/lib/utils";
 
 export type VendorSpend = {
   assetCount: number;
@@ -24,13 +25,19 @@ const PROCUREMENT_STATUS_LABEL: Record<string, string> = {
 /**
  * ยอดซื้อสะสมจากร้านนี้ — รวมจาก 3 แหล่งที่ระบบเก็บไว้คนละที่แต่หมายถึง "เงินที่จ่ายให้ร้านนี้" เหมือนกัน:
  * Asset.purchasePrice (ซื้อเครื่อง) · StockTransaction receive (ซื้อของเข้าคลัง) · Expense (เบิกจ่ายตามงบ)
- * ไม่รวมยอดทั้งสามเป็นตัวเลขเดียว เพราะบางรายการถูกบันทึกทั้งใน Asset และ Expense = นับซ้ำ
+ * ⚠️ ไม่รวมยอดทั้งสามเป็นตัวเลขเดียว เพราะบางรายการถูกบันทึกทั้งใน Asset และ Expense = นับซ้ำ
+ *
+ * วางเป็นตารางเดียว (แหล่งข้อมูล / จำนวน / ยอด) คอลัมน์ตัวเลขชิดขวา tabular-nums ให้กวาดตาเทียบได้ —
+ * เดิมเป็นกล่องลอย 2 ใบ + รายการปีงบอีกชุดที่ตัวเลขวางคนละตำแหน่งกัน (2569-09-23)
  */
 export function VendorSpendCard({ spend, procurements }: { spend: VendorSpend; procurements: VendorProcurement[] }) {
-  const hasAny = spend.assetCount > 0 || spend.stockReceiptCount > 0 || spend.spendByYear.length > 0 || procurements.length > 0;
-  // มีมากกว่าหนึ่งก้อนพร้อมกัน ต้องกันคนเข้าใจผิดว่าบวกได้ — เหตุผลตัวจริงอยู่ในคอมเมนต์ด้านบน
-  // (นับซ้ำถ้ารวม) แต่คอมเมนต์ในโค้ดไม่มีใครเห็นตอนใช้งานจริง ต้องพิมพ์บอกบนจอด้วย
-  const multipleSources = [spend.assetCount > 0, spend.stockReceiptCount > 0, spend.spendByYear.length > 0].filter(Boolean).length > 1;
+  const rows: { key: string; label: string; count: string; amount: number }[] = [];
+  if (spend.assetCount > 0) rows.push({ key: "asset", label: "ซื้ออุปกรณ์", count: `${spend.assetCount.toLocaleString("th-TH")} เครื่อง`, amount: spend.assetTotal });
+  if (spend.stockReceiptCount > 0) rows.push({ key: "stock", label: "รับของเข้าคลัง (50 ครั้งล่าสุด)", count: `${spend.stockReceiptCount.toLocaleString("th-TH")} ครั้ง`, amount: spend.stockTotal });
+  for (const y of spend.spendByYear) {
+    rows.push({ key: `fy${y.fiscalYearBE}`, label: `เบิกจ่ายตามงบ ปีงบ ${y.fiscalYearBE}`, count: `${y.count.toLocaleString("th-TH")} รายการ`, amount: y.net });
+  }
+  const hasAny = rows.length > 0 || procurements.length > 0;
 
   return (
     <SectionCard
@@ -39,75 +46,59 @@ export function VendorSpendCard({ spend, procurements }: { spend: VendorSpend; p
       contentClassName="space-y-4"
     >
       {!hasAny && (
-        <p className="py-4 text-center text-xs text-muted-foreground">
-          ยังไม่มีประวัติซื้อจากร้านนี้
-        </p>
+        <EmptyState icon={<Wallet className="h-8 w-8" />} title="ยังไม่มีประวัติซื้อจากร้านนี้" description="ยอดจะขึ้นเมื่อมีอุปกรณ์/ของเข้าคลัง/เบิกจ่ายที่ผูกกับร้านนี้" />
       )}
 
-      {multipleSources && (
-        <p className="flex items-start gap-1.5 rounded-lg border border-border bg-card/40 px-3 py-2 text-2xs text-muted-foreground">
-          <Info className="mt-0.5 h-3 w-3 shrink-0" />
-          ยอดแต่ละก้อนด้านล่างมาจากคนละแหล่งข้อมูล (ซื้อเครื่อง / รับเข้าคลัง / เบิกจ่ายตามงบ) — ไม่รวมกันเป็นยอดเดียว เพราะบางรายการถูกบันทึกซ้ำในสองแหล่ง
-        </p>
-      )}
-
-      {(spend.assetCount > 0 || spend.stockReceiptCount > 0) && (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          {spend.assetCount > 0 && (
-            <div className="rounded-xl border border-border bg-card/60 px-3.5 py-3">
-              <p className="text-xs text-muted-foreground">มูลค่าอุปกรณ์ที่ซื้อ</p>
-              <p className="mt-0.5 font-manrope text-lg font-bold tabular-nums text-foreground">{formatCurrency(spend.assetTotal)}</p>
-              <p className="mt-0.5 text-xs text-muted-foreground">{spend.assetCount.toLocaleString("th-TH")} เครื่อง</p>
-            </div>
-          )}
-          {spend.stockReceiptCount > 0 && (
-            <div className="rounded-xl border border-border bg-card/60 px-3.5 py-3">
-              <p className="text-xs text-muted-foreground">ของเข้าคลัง (50 ครั้งล่าสุด)</p>
-              <p className="mt-0.5 font-manrope text-lg font-bold tabular-nums text-foreground">{formatCurrency(spend.stockTotal)}</p>
-              <p className="mt-0.5 text-xs text-muted-foreground">รับเข้าทั้งหมด {spend.stockReceiptCount.toLocaleString("th-TH")} ครั้ง</p>
-            </div>
-          )}
-        </div>
-      )}
-
-      {spend.spendByYear.length > 0 && (
-        <div>
-          <p className="mb-2 text-xs font-semibold text-foreground">เบิกจ่ายตามงบ (สุทธิ) ต่อปีงบ</p>
-          <div className="space-y-1.5">
-            {spend.spendByYear.map((y) => (
-              <div key={y.fiscalYearBE} className="flex items-center justify-between gap-3 rounded-lg border border-border bg-card/60 px-3 py-2 text-xs">
-                <span className="text-muted-foreground">ปีงบ {y.fiscalYearBE}</span>
-                <span className="flex items-center gap-2">
-                  <span className="text-muted-foreground">{y.count} รายการ</span>
-                  <span className="font-manrope font-bold tabular-nums text-foreground">{formatCurrency(y.net)}</span>
-                </span>
-              </div>
-            ))}
-          </div>
+      {rows.length > 0 && (
+        <div className="overflow-hidden rounded-xl border border-border">
+          <table className="w-full text-sm">
+            <caption className="caption-bottom px-3.5 py-2 text-left text-xs text-muted-foreground">
+              แต่ละแถวมาจากคนละแหล่งข้อมูล — ไม่รวมกันเป็นยอดเดียว เพราะบางรายการถูกบันทึกซ้ำในสองแหล่ง
+            </caption>
+            <thead className="bg-muted/40 text-xs text-muted-foreground">
+              <tr>
+                <th scope="col" className="px-3.5 py-2 text-left font-medium">แหล่งข้อมูล</th>
+                <th scope="col" className="px-3.5 py-2 text-right font-medium">จำนวน</th>
+                <th scope="col" className="px-3.5 py-2 text-right font-medium">ยอด (บาท)</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {rows.map((r) => (
+                <tr key={r.key}>
+                  <td className="px-3.5 py-2.5 text-foreground">{r.label}</td>
+                  <td className="whitespace-nowrap px-3.5 py-2.5 text-right tabular-nums text-muted-foreground">{r.count}</td>
+                  <td className="whitespace-nowrap px-3.5 py-2.5 text-right font-semibold tabular-nums text-foreground">{formatCurrency(r.amount)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       )}
 
       {procurements.length > 0 && (
         <div>
-          <p className="mb-2 text-xs font-semibold text-foreground">คำขอจัดซื้อล่าสุด</p>
-          <div className="space-y-1.5">
+          <p className="mb-2 text-xs font-medium text-muted-foreground">คำขอจัดซื้อล่าสุด</p>
+          <ul className="space-y-2">
             {procurements.map((p) => (
-              <Link
-                key={p.id}
-                href={`/procurement/${p.requestNo}`}
-                className="flex items-center justify-between gap-3 rounded-lg border border-border bg-card/60 px-3 py-2 text-xs transition-colors hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-              >
-                <span className="min-w-0">
-                  <span className="font-mono text-primary">{p.requestNo}</span>
-                  {p.poNumber && <span className="ml-2 truncate text-muted-foreground">PO {p.poNumber}</span>}
-                </span>
-                <span className="flex shrink-0 items-center gap-2 text-muted-foreground">
-                  {PROCUREMENT_STATUS_LABEL[p.status] ?? p.status}
-                  <ArrowUpRight className="h-3 w-3" />
-                </span>
-              </Link>
+              <li key={p.id}>
+                <Link
+                  href={`/procurement/${p.requestNo}`}
+                  className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-xl border border-border bg-card/60 px-3.5 py-3 text-sm transition-colors hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                >
+                  <span className="min-w-0">
+                    <span className="font-mono text-xs text-primary">{p.requestNo}</span>
+                    <span className="block truncate text-xs text-muted-foreground">
+                      {p.poNumber ? `PO ${p.poNumber} · ` : ""}{formatDate(p.orderedAt)}
+                    </span>
+                  </span>
+                  <span className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
+                    {PROCUREMENT_STATUS_LABEL[p.status] ?? p.status}
+                    <ArrowUpRight className="h-3.5 w-3.5" aria-hidden />
+                  </span>
+                </Link>
+              </li>
             ))}
-          </div>
+          </ul>
         </div>
       )}
     </SectionCard>

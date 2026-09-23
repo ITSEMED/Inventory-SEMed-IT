@@ -24,7 +24,7 @@ export default async function VendorDetailPage({ params }: { params: Promise<{ v
   // ทุก query ด้านล่างเป็นอิสระต่อกันและกรองด้วย vendorId ตัวเดียว — ยิงพร้อมกันกัน request waterfall
   // (ยกเว้น allAssetTickets ที่ต้องรู้ assetId จาก repairTickets ก่อน จึงต้องรอ — ดูด้านล่าง)
   // avgTurnaroundRow ก็อิสระเหมือนกัน (ไม่ผูกกับ vendorId เลย) — เดิมแยกไปรอสุดท้ายเดี่ยว ๆ นอก Promise.all
-  const [vendor, allAssets, sites, purchasedAssets, purchaseAgg, stockReceipts, stockAgg, spendByYear, procurements, repairTickets, avgTurnaroundRows, vendorIncidents] = await Promise.all([
+  const [vendor, allAssets, sites, purchasedAssets, purchaseAgg, stockReceipts, stockAgg, spendByYear, procurements, repairTickets, avgTurnaroundRows, vendorIncidents, auditLog] = await Promise.all([
     prisma.vendor.findUnique({
       where: { id },
       include: {
@@ -90,15 +90,25 @@ export default async function VendorDetailPage({ params }: { params: Promise<{ v
     // sent_date/returned_date เป็นคอลัมน์ type DATE (ไม่ใช่ timestamp) — "date - date" ใน Postgres
     // คืนเป็นจำนวนวัน (integer) ตรงๆ อยู่แล้ว ไม่ใช่ interval จึงใช้ EXTRACT(EPOCH ...) ไม่ได้
     // (ลองแล้วพัง: "function pg_catalog.extract(unknown, integer) does not exist")
+    // returned_date >= sent_date ต้องตรงกับ computeTurnaroundDays() ที่ตัดใบวันที่ติดลบทิ้ง — เดิมไม่กรอง
+    // ใบที่กรอกวันสลับกัน 3 ใบดึงค่าเฉลี่ยทุกร้านเป็น −30 วัน ทุกร้านเลยขึ้น "ช้ากว่าค่าเฉลี่ย" (2569-09-23)
     prisma.$queryRaw<{ avgDays: number | null }[]>`
       SELECT AVG(returned_date - sent_date) AS "avgDays"
       FROM repair_tickets
       WHERE status::text = 'returned' AND deleted_at IS NULL AND sent_date IS NOT NULL AND returned_date IS NOT NULL
+        AND returned_date >= sent_date
     `,
     // เหตุขัดข้องระบบที่ผูกกับผู้ให้บริการรายนี้ — ใช้ทำ "เวลารอผู้ให้บริการเฉลี่ย" (ดู KPI M3)
     prisma.systemIncident.findMany({
       where: { vendorId: id, deletedAt: null },
       select: { detectedAt: true, actionStartedAt: true, mitigatedAt: true, restoredAt: true },
+    }),
+    // ประวัติการแก้ไขของร้านนี้ (แก้ข้อมูล/สถานะ/คะแนน/ผู้ติดต่อ/รวมร้าน) — actions/vendor.ts ลง entity "vendor"
+    prisma.auditLog.findMany({
+      where: { entity: "vendor", entityId: id },
+      select: { id: true, action: true, summary: true, byEmail: true, createdAt: true },
+      orderBy: { createdAt: "desc" },
+      take: 20,
     }),
   ]);
   if (!vendor) notFound();
@@ -219,6 +229,7 @@ export default async function VendorDetailPage({ params }: { params: Promise<{ v
         nowMs={nowMs}
         avgTurnaroundAllVendors={avgTurnaroundAllVendors}
         incidentWaitStats={incidentWaitStats}
+        auditLog={auditLog}
       />
     </PageShell>
   );

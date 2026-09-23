@@ -1,5 +1,6 @@
 "use server";
 
+import { findOrCreateVendorId } from "@/lib/vendor-resolve";
 import { revalidatePath, updateTag } from "next/cache";
 import { Prisma, type OsLicenseType, type WipeMethod, type RepairOutcome, type ClaimOutcome } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -553,14 +554,7 @@ export async function createAsset(input: {
     // vendor (อาจ create แถวใหม่) กับ site (อ่านอย่างเดียว) ไม่ขึ้นต่อกันเลย — ต้องรอผ่าน validation
     // ก่อนเท่านั้น (ไม่งั้นสร้าง vendor ทิ้งขยะไว้ถ้า validate ล้มเหลวทีหลัง) แต่พอผ่านแล้วยิงคู่ขนานได้
     const [vendorId, resolvedSiteId] = await Promise.all([
-      (async () => {
-        if (!d.vendorName) return null;
-        // เทียบแบบไม่สนตัวพิมพ์+ตัดช่องว่าง ไม่งั้น "Dell" / "dell" / "Dell " กลายเป็นคนละร้าน
-        const vname = d.vendorName.trim();
-        const v = await prisma.vendor.findFirst({ where: { name: { equals: vname, mode: "insensitive" } } })
-          ?? await prisma.vendor.create({ data: { name: vname } });
-        return v.id;
-      })(),
+      findOrCreateVendorId(prisma, d.vendorName),
       input.siteId != null
         ? Promise.resolve(input.siteId)
         : prisma.site.findUnique({ where: { code: siteCodeFromAssetId(assetId) } }).then((s) => s?.id ?? null),
@@ -642,13 +636,7 @@ export async function createAssetsBulk(input: {
       if (serialClash) return { ok: false, error: `${p.assetId}: เลข S/N "${p.d.serialNo?.trim()}" ซ้ำกับอุปกรณ์ ${serialClash} ที่ใช้งานอยู่แล้ว` };
     }
 
-    let vendorId: number | null = null;
-    if (input.data.vendorName) {
-      const vname = input.data.vendorName.trim();
-      const v = await prisma.vendor.findFirst({ where: { name: { equals: vname, mode: "insensitive" } } })
-        ?? await prisma.vendor.create({ data: { name: vname } });
-      vendorId = v.id;
-    }
+    const vendorId = await findOrCreateVendorId(prisma, input.data.vendorName);
 
     // ระบุ siteId ตรงๆ มาแล้ว (ทั้งชุดอยู่สาขาเดียวกัน) ไม่ต้องเดารายชิ้น — เดาได้เฉพาะตอนไม่ส่งมา (ของเดิม)
     const sites = input.siteId != null ? [] : await prisma.site.findMany({ where: { code: { in: [...new Set(ids.map(siteCodeFromAssetId))] } } });
@@ -852,16 +840,10 @@ export async function updateAsset(input: {
       if (!cf.ok) return { ok: false, error: cf.error };
       customDataToSet = cf.data;
     }
-    let vendorId: number | undefined;
-    if (d.vendorName !== undefined) {
-      if (d.vendorName) {
-        // เทียบแบบไม่สนตัวพิมพ์+ตัดช่องว่าง ไม่งั้น "Dell" / "dell" / "Dell " กลายเป็นคนละร้าน
-        const vname = d.vendorName.trim();
-        const v = await prisma.vendor.findFirst({ where: { name: { equals: vname, mode: "insensitive" } } })
-          ?? await prisma.vendor.create({ data: { name: vname } });
-        vendorId = v.id;
-      } else vendorId = undefined;
-    }
+    // undefined = ไม่แตะ · ชื่อว่าง/null = ล้างร้านออก — เดิมล้างชื่อในฟอร์มแล้ว vendorId ยังค้างค่าเก่า
+    // เครื่องจึงยังโผล่ใน "ซื้อจากร้านนี้" ของร้านเดิมทั้งที่หน้าจอบอกว่าไม่มีผู้ขาย (ฟอร์มแก้ไขเติมชื่อร้าน
+    // ปัจจุบันไว้ให้เสมอ ค่าจะว่างก็ต่อเมื่อผู้ใช้ลบเองจริง ๆ)
+    const vendorId: number | null | undefined = d.vendorName === undefined ? undefined : await findOrCreateVendorId(prisma, d.vendorName);
     // สถานะเปลี่ยนผ่านการแก้ไข → ต้องลง movement + คุมกติกาผู้ถือครอง (Rule 2, 3)
     const statusChanged = d.status !== undefined && !!before && d.status !== before.status;
     if (statusChanged && d.status === "active" && before && !before.assignedTo) {

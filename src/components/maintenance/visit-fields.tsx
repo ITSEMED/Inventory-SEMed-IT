@@ -1,5 +1,6 @@
 "use client";
 
+import { VendorNameHint } from "@/components/vendors/vendor-name-hint";
 import { useEffect, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Combobox } from "@/components/ui/combobox";
@@ -107,6 +108,7 @@ export function VisitFields({
       </div>
       <Field label="ร้าน / บริษัท" hint="ไม่บังคับ">
         <Combobox value={value.vendorName} onChange={(v) => set("vendorName", v)} options={vendorNames} allowCreate />
+        <VendorNameHint value={value.vendorName} options={vendorNames} onPick={(v) => set("vendorName", v)} />
       </Field>
 
       <div className="rounded-xl border border-border bg-foreground/[0.02] p-3">

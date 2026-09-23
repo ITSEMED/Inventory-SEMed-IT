@@ -9,7 +9,7 @@ import { formatDate, formatCurrency } from "@/lib/utils";
 import { CONTRACT_EXPIRY_WINDOW_DAYS } from "@/lib/utils/alert-throttle";
 import { CONTRACT_KIND_LABEL, type ContractKind } from "@/lib/contract-kind";
 import { ContractDialog, type AssetOption, type VendorOption, type SiteOption } from "@/components/contracts/contract-dialog";
-import { ContractFacts, ContractStatusBadge, type ContractFactsData } from "@/components/contracts/contract-facts";
+import { ContractFacts, ContractStatusBadge, DaysLeftText, type ContractFactsData } from "@/components/contracts/contract-facts";
 
 const accents = STAT_TILE_ACCENTS;
 
@@ -55,30 +55,30 @@ export function ContractsListView({ rows, stats, vendorOptions, assetOptions, si
     {
       key: "contractNo", label: "เลขที่", fixed: true, sortable: true,
       sortValue: (r) => r.contractNo, filterText: (r) => r.contractNo,
-      render: (r) => <span className="font-mono text-xs text-primary">{r.contractNo}</span>,
+      render: (r) => <span className="whitespace-nowrap font-mono text-xs text-primary">{r.contractNo}</span>,
     },
     {
       key: "title", label: "ชื่อสัญญา", sortable: true, sortValue: (r) => r.title, filterText: (r) => r.title,
-      render: (r) => <span className="block max-w-[16rem] truncate text-sm text-foreground">{r.title}</span>,
+      render: (r) => <span className="line-clamp-2 min-w-[12rem] max-w-[22rem] text-sm text-foreground">{r.title}</span>,
     },
     {
       key: "vendorLabel", label: "ผู้ให้บริการ", sortable: true,
       sortValue: (r) => r.vendorLabel ?? "", filterText: (r) => r.vendorLabel ?? "",
-      render: (r) => <span className="text-sm text-foreground">{r.vendorLabel ?? <span className="text-warm">ไม่ระบุผู้ขาย</span>}</span>,
+      render: (r) => <span className="line-clamp-2 min-w-[9rem] max-w-[16rem] text-sm text-foreground">{r.vendorLabel ?? <span className="text-warm">ไม่ระบุผู้ขาย</span>}</span>,
     },
     {
       key: "endDate", label: "ช่วงวันที่", sortable: true, sortValue: (r) => r.endDate,
       render: (r) => (
-        <div>
-          <p className="whitespace-nowrap text-xs text-foreground">{formatDate(r.startDate)} – {formatDate(r.endDate)}</p>
-          <ContractStatusBadge daysLeft={r.daysLeft} />
+        <div className="whitespace-nowrap">
+          <p className="text-sm tabular-nums text-foreground">{formatDate(r.startDate)} – {formatDate(r.endDate)}</p>
+          <DaysLeftText daysLeft={r.daysLeft} />
         </div>
       ),
     },
     {
       key: "value", label: "มูลค่า", sortable: true, sortValue: (r) => r.value ?? 0,
       thClassName: "text-right",
-      render: (r) => <span className="block text-right text-sm tabular-nums text-foreground">{formatCurrency(r.value)}</span>,
+      render: (r) => <span className="block whitespace-nowrap text-right text-sm tabular-nums text-foreground">{formatCurrency(r.value)}</span>,
     },
     {
       key: "status", label: "สถานะ",

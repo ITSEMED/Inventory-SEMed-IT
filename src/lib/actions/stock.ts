@@ -1,5 +1,6 @@
 "use server";
 
+import { findOrCreateVendorId } from "@/lib/vendor-resolve";
 import { revalidatePath, updateTag } from "next/cache";
 import { Prisma, type StockIssueType } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -56,16 +57,6 @@ function revalidateStockLookups() {
   updateTag(LOOKUP_TAGS.stockLocations);
 }
 
-/** หา vendor จากชื่อ ถ้าไม่มีสร้างใหม่ (แพตเทิร์นเดียวกับ createAsset) → คืน vendorId */
-async function resolveVendorId(name?: string | null): Promise<number | null> {
-  const n = name?.trim();
-  if (!n) return null;
-  // เทียบแบบไม่สนตัวพิมพ์ ไม่งั้น "Dell" กับ "dell" กลายเป็นคนละร้าน (แพตเทิร์นเดียวกับ masterdata.ts)
-  const found = await prisma.vendor.findFirst({ where: { name: { equals: n, mode: "insensitive" } } });
-  if (found) return found.id;
-  const created = await prisma.vendor.create({ data: { name: n } });
-  return created.id;
-}
 
 // ─── Create / update item ─────────────────────────────────────────────────────
 export async function createStockItem(input: {
@@ -288,7 +279,7 @@ export async function receiveStock(input: {
   /** รายการในคำขอเบิกที่ทำให้เกิดการรับเข้านี้ — ไม่บังคับ (รับเข้าทั่วไปไม่ผูกคำขอ) */
   procurementRequestItemId?: number | null;
 }): Promise<ActionResult> {
-  const vendorId = await resolveVendorId(input.vendorName);
+  const vendorId = await findOrCreateVendorId(prisma, input.vendorName);
   return moveStock({
     stockItemId: input.stockItemId, quantity: input.quantity,
     documentNo: input.documentNo, note: input.note, vendorId,
@@ -362,7 +353,7 @@ export async function purchasePartForRepair(input: {
     });
     if (!ticket || ticket.deletedAt) return { ok: false, error: "ไม่พบใบซ่อมนี้" };
 
-    const vendorId = await resolveVendorId(input.vendorName);
+    const vendorId = await findOrCreateVendorId(prisma, input.vendorName);
     // หมวด "อะไหล่" (16) — ของที่ซื้อมาเปลี่ยนชิ้นส่วนอยู่หมวดนี้เสมอ จะได้โผล่ในตัวเลือกอะไหล่ของใบซ่อม
     // ใบอื่นด้วยถ้าเหลือของ (ดู SPARE_PARTS_CATEGORY_CODE ใน actions/lookups.ts)
     const spareCategory = await prisma.assetCategory.findFirst({ where: { code: "16" }, select: { id: true } });
@@ -523,7 +514,7 @@ export async function issueStockToInternal(input: {
     if (!input.employeeId) return { ok: false, error: "ต้องระบุผู้เบิก" };
     // requireCap คืน Operator (มี email อยู่แล้ว) — เดิมเรียก getOperator() ซ้ำทันทีหลังจากนั้น
     const { email } = await requireCap("stock:write");
-    const vendorId = await resolveVendorId(input.vendorName);
+    const vendorId = await findOrCreateVendorId(prisma, input.vendorName);
     const warrantyEndDate = input.warrantyEnd ? parseDateInput(input.warrantyEnd) : null;
 
     // ถ้าไม่ส่ง pieces → 1 ชิ้น (พฤติกรรมเดิม) โดยรับ serialNo เดี่ยวได้

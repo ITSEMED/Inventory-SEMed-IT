@@ -1,5 +1,6 @@
 "use client";
 
+import { VendorNameHint } from "@/components/vendors/vendor-name-hint";
 import * as React from "react";
 import { Input } from "@/components/ui/input";
 import { Field } from "@/components/ui/field";
@@ -192,6 +193,9 @@ export function AssetForm({
   const combo = (label: string, k: keyof AssetFormState, options: string[], placeholder?: string, required?: boolean) => (
     <Field id={`f-${k}`} label={label} required={required} error={errors?.[k as string]}>
       <Combobox value={(value[k] as string) ?? ""} onChange={(v) => set(k, v as AssetFormState[typeof k])} options={options} placeholder={placeholder} />
+      {k === "vendorName" && (
+        <VendorNameHint value={(value[k] as string) ?? ""} options={options} onPick={(v) => set(k, v as AssetFormState[typeof k])} />
+      )}
     </Field>
   );
   const secretField = (label: string, k: keyof AssetFormState, has?: boolean) => (

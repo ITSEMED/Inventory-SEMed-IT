@@ -33,14 +33,17 @@ export function VendorAdminActions({ vendor, allVendors }: { vendor: MergeCandid
   const [pending, start] = useTransition();
   const [mergeOpen, setMergeOpen] = useState(false);
   const [toId, setToId] = useState("");
+  const [toError, setToError] = useState("");
 
   const isDirty = mergeOpen && toId !== "";
   const guardClose = useUnsavedChangesGuard(isDirty, confirm);
 
   function doMerge(e: React.FormEvent) {
     e.preventDefault();
-    // ปล่อยให้ส่งได้แม้ยังไม่เลือกปลายทาง — mergeVendors ฝั่ง server เช็ค + คืน error ที่อ่านได้เอง
-    // อยู่แล้ว (findUnique ไม่เจอ id 0/NaN → "ไม่พบผู้จำหน่ายปลายทาง") ไม่ต้อง disable ปุ่มไว้ก่อน (§7)
+    // ปุ่มเปิดเสมอ (§7) แต่ยังไม่เลือกปลายทาง = error ใต้ช่อง ไม่ส่งไป server ให้เด้ง toast
+    // (mergeVendors ฝั่ง server ก็ยังเช็คซ้ำอยู่ — "ไม่พบผู้จำหน่ายปลายทาง")
+    if (!toId) { setToError("กรุณาเลือกผู้จำหน่ายปลายทาง"); document.getElementById("merge-to")?.focus(); return; }
+    setToError("");
     const target = allVendors.find((v) => v.id === Number(toId));
     start(async () => {
       const r = await mergeVendors({ fromId: vendor.id, toId: Number(toId) });
@@ -83,7 +86,7 @@ export function VendorAdminActions({ vendor, allVendors }: { vendor: MergeCandid
           ให้ปุ่มเล็กลงได้โดยไม่กระทบการกดพลาด) */}
       <button
         type="button"
-        onClick={() => { setToId(""); setMergeOpen(true); }}
+        onClick={() => { setToId(""); setToError(""); setMergeOpen(true); }}
         disabled={pending}
         aria-label={`รวมผู้จำหน่าย ${vendor.name} เข้ากับรายอื่น`}
         title="รวมกับรายอื่น"
@@ -106,8 +109,8 @@ export function VendorAdminActions({ vendor, allVendors }: { vendor: MergeCandid
         <DialogContent>
           <DialogHeader><DialogTitle>รวม “{vendor.name}” เข้ากับ</DialogTitle></DialogHeader>
           <form onSubmit={doMerge} className="contents">
-            <Field label="ผู้จำหน่ายปลายทาง" required hint="ของที่ผูกกับร้านนี้จะย้ายไปรวมกับร้านที่เลือก">
-              <Select value={toId} onChange={(e) => setToId(e.target.value)}>
+            <Field id="merge-to" label="ผู้จำหน่ายปลายทาง" required error={toError || undefined} hint="ของที่ผูกกับร้านนี้จะย้ายไปรวมกับร้านที่เลือก">
+              <Select value={toId} onChange={(e) => { setToId(e.target.value); if (e.target.value) setToError(""); }}>
                 <option value="">— เลือกปลายทาง —</option>
                 {allVendors.filter((v) => v.id !== vendor.id).map((v) => (
                   <option key={v.id} value={v.id}>{v.name}{v.usage > 0 ? ` (${v.usage})` : ""}</option>
@@ -116,7 +119,7 @@ export function VendorAdminActions({ vendor, allVendors }: { vendor: MergeCandid
             </Field>
             <p className="text-xs text-muted-foreground">
               “{vendor.name}” จะถูกลบ และของที่ผูกอยู่ {vendor.usage} รายการ (อุปกรณ์ · ใบซ่อม · สัญญา · งาน PM ·
-              รายการคลัง · รายจ่าย · คำขอจัดซื้อ · ผู้ติดต่อ) จะย้ายไปปลายทางทั้งหมด
+              รายการคลัง · รายจ่าย · คำขอจัดซื้อ · เหตุขัดข้อง · ผู้ติดต่อ) จะย้ายไปปลายทางทั้งหมด
             </p>
             <DialogFooter>
               <Button type="button" variant="ghost" onClick={() => guardClose(false, setMergeOpen)} disabled={pending}>ยกเลิก</Button>

@@ -1,5 +1,6 @@
 "use client";
 
+import { VendorNameHint } from "@/components/vendors/vendor-name-hint";
 import { useState, useEffect, useRef, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -352,7 +353,7 @@ export function OpenRepairDialog({
                 ) : (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     {type !== "internal" && (
-                      <Field label="ร้าน / ศูนย์ซ่อม"><Combobox value={vendorName} onChange={setVendorName} options={vendorNames} allowCreate /></Field>
+                      <Field label="ร้าน / ศูนย์ซ่อม"><Combobox value={vendorName} onChange={setVendorName} options={vendorNames} allowCreate /><VendorNameHint value={vendorName} options={vendorNames} onPick={setVendorName} /></Field>
                     )}
                     {type === "internal" && (
                       <Field label="ผู้ซ่อม (IT)">

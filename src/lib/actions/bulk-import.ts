@@ -391,6 +391,20 @@ export async function applyBulkImport(input: { assets: ParsedAssetRow[]; employe
         if (!freshEmpIdByName.has(k)) freshEmpIdByName.set(k, e.id);
       }
 
+      // ชื่อร้าน → id ใช้ Map ที่ prefetch มาแล้ว (ไม่ยิง query ต่อแถว — transaction นี้เคยชน timeout ที่
+      // ~170 แถว) ร้านที่สร้างใหม่ระหว่างทางต้องใส่กลับเข้า Map ด้วย — เดิมไม่ใส่ 2 แถวที่ชื่อร้านใหม่เหมือนกัน
+      // ในไฟล์เดียวจึงสร้างร้านซ้ำ 2 รายการ (2569-09-23)
+      async function vendorIdFor(raw: string): Promise<number | null> {
+        const name = raw.trim();
+        if (!name) return null;
+        const key = name.toLowerCase();
+        const hit = c.vendorByName.get(key);
+        if (hit) return hit.id;
+        const created = await tx.vendor.create({ data: { name }, select: { id: true, name: true } });
+        c.vendorByName.set(key, created);
+        return created.id;
+      }
+
       // 3) อุปกรณ์ create — คำนวณเลขถัดไปทีละหมวดใน memory กันสองแถวชนกัน
       const nextSeqByCategory = new Map<string, { prefix: string; next: number; width: number }>();
       let assetsCreated = 0;
@@ -413,7 +427,7 @@ export async function applyBulkImport(input: { assets: ParsedAssetRow[]; employe
           ? (assignedResolved.id === "pending" ? freshEmpIdByName.get(emp(row.assignedTo)) ?? null : assignedResolved.id)
           : null;
         const assignedTo = clearsOwner(status) ? null : resolvedAssignedTo;
-        const vendorId = row.vendorName.trim() ? c.vendorByName.get(row.vendorName.trim().toLowerCase())?.id ?? (await tx.vendor.create({ data: { name: row.vendorName.trim() } })).id : null;
+        const vendorId = await vendorIdFor(row.vendorName);
 
         const created = await tx.asset.create({
           data: {
@@ -463,9 +477,7 @@ export async function applyBulkImport(input: { assets: ParsedAssetRow[]; employe
         const assignedTo = clearsOwner(status) ? null : resolvedAssignedTo;
         const vendorId = effectiveAssetField(
           row, "vendorName",
-          row.vendorName.trim()
-            ? c.vendorByName.get(row.vendorName.trim().toLowerCase())?.id ?? (await tx.vendor.create({ data: { name: row.vendorName.trim() } })).id
-            : null,
+          await vendorIdFor(row.vendorName),
           existing.vendorId ?? null,
         );
 

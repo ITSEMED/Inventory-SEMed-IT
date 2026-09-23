@@ -127,7 +127,7 @@ const navGroups = [
     items: [
       // โมดูลงบมีแถบย่อย 9 แท็บของตัวเองอยู่แล้ว (budget-subnav) — เมนูนี้เหลือทางเข้าเดียวพอ
       { href: "/budget",  label: "งบประมาณ IT",       icon: Wallet },
-      { href: "/vendors", label: "ผู้จำหน่าย / สัญญา", icon: Store },
+      { href: "/vendors", label: "ผู้ให้บริการ / สัญญา", icon: Store },
       // ตั้งใจไม่ใส่ในกลุ่ม "Service Desk" — คลังไอเดียไม่มี SLA/นาฬิกา (ตรงข้ามกับทุกอย่างในกลุ่มนั้น)
       // อยู่กลุ่มนี้แทนเพราะไอเดียที่ผ่านจะยกเป็นโครงการใน /budget/projects โดยตรง (T-F)
       { href: "/ideas",   label: "ไอเดียปรับปรุงพัฒนาระบบ", icon: Lightbulb },
@@ -144,11 +144,19 @@ const navGroups = [
 ];
 
 /** เลือก item ที่ href ยาวที่สุดที่ match กับ pathname ปัจจุบัน (กัน parent route แอบ active ค้างตอนอยู่หน้าลูก) */
+/** หน้าในโมดูลเดียวกันที่อยู่คนละ URL prefix แต่ใช้เมนูเดียว — ไม่งั้นเปิดหน้านั้นแล้วเมนูไม่ไฮไลต์เลย
+ *  (เช่น /contracts แยกจาก /vendors เมื่อ 2569-09-23 แต่เข้าผ่านแถบย่อยของเมนู "ผู้ให้บริการ / สัญญา") */
+const ACTIVE_ALIASES: Record<string, string[]> = { "/vendors": ["/contracts"] };
+
+function hrefMatches(pathname: string, href: string): boolean {
+  return [href, ...(ACTIVE_ALIASES[href] ?? [])].some((h) => pathname === h || pathname.startsWith(h + "/"));
+}
+
 function findActiveHref(pathname: string): string | null {
   let best: string | null = null;
   const allItems = [PINNED_TOP, ...navGroups.flatMap((g) => g.items)];
   for (const item of allItems) {
-    const matches = pathname === item.href || pathname.startsWith(item.href + "/");
+    const matches = hrefMatches(pathname, item.href);
     if (matches && (best === null || item.href.length > best.length)) {
       best = item.href;
     }

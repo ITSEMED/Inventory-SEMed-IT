@@ -1,5 +1,6 @@
 "use client";
 
+import { VendorNameHint } from "@/components/vendors/vendor-name-hint";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
@@ -76,6 +77,7 @@ export function MarkOrderedDialog({ requestId, requestNo, vendorNames, onClose, 
             </Field>
             <Field label="ผู้ขาย/ร้าน">
               <Combobox value={vendorName} onChange={setVendorName} options={vendorNames} />
+              <VendorNameHint value={vendorName} options={vendorNames} onPick={setVendorName} />
             </Field>
             <Field label="วันที่สั่งซื้อ" hint="เว้นว่าง = วันนี้">
               <DatePicker value={orderedAt} onChange={setOrderedAt} placeholder="วันที่" />

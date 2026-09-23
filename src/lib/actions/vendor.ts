@@ -75,7 +75,7 @@ export async function createVendor(input: {
   name: string; contact?: string | null; phone?: string | null; website?: string | null;
 }): Promise<ActionResult> {
   try {
-    await requireCap("masterdata:write");
+    const op = await requireCap("masterdata:write");
     const name = input.name.trim();
     if (!name) return { ok: false, error: "ต้องระบุชื่อผู้จำหน่าย" };
     // Vendor.name ไม่ได้ตั้ง unique ใน schema — กันชื่อซ้ำที่ชั้นนี้แทน
@@ -92,6 +92,7 @@ export async function createVendor(input: {
         data: { vendorId: row.id, name: input.contact?.trim() || name, phone: input.phone?.trim() || null, isPrimary: true },
       });
     }
+    await logAudit({ entity: "vendor", entityId: row.id, action: "create", byEmail: op.email, summary: `เพิ่มผู้ให้บริการ ${name}` });
     revalidateVendors();
     return { ok: true, id: row.id };
   } catch (e) { return { ok: false, error: (e as Error).message }; }
@@ -104,10 +105,15 @@ export async function renameVendor(input: {
   serviceType?: string | null; remark?: string | null; status?: string | null;
 }): Promise<ActionResult> {
   try {
-    await requireCap("masterdata:write");
+    const op = await requireCap("masterdata:write");
     if (!input.name.trim()) return { ok: false, error: "ต้องระบุชื่อผู้จำหน่าย" };
     if (input.rating != null && (input.rating < 1 || input.rating > 5)) return { ok: false, error: "คะแนนต้องอยู่ระหว่าง 1-5" };
     if (input.status != null && !isVendorStatus(input.status)) return { ok: false, error: "สถานะไม่ถูกต้อง" };
+    const before = await prisma.vendor.findUnique({
+      where: { id: input.id },
+      select: { name: true, website: true, rating: true, taxId: true, address: true, serviceType: true, remark: true, status: true },
+    });
+    if (!before) return { ok: false, error: "ไม่พบผู้ให้บริการ" };
     // Vendor.contact/phone/email เดิม @deprecated แล้ว — ไม่เขียนอีก (VendorContact เป็นแหล่งเดียว)
     // signature ยังรับ input.contact/phone/email ได้อยู่ (caller เก่าที่ยังไม่อัปเดตจะไม่พัง) แค่ไม่เขียนลง DB
     await prisma.vendor.update({
@@ -123,9 +129,38 @@ export async function renameVendor(input: {
         ...(input.status ? { status: input.status } : {}),
       },
     });
+    // ประวัติการแก้ไขในหน้าร้านอ่านจาก audit log — เดิมฟังก์ชันนี้ไม่ลงเลย ช่องนั้นจึงว่างตลอด
+    const diff = vendorFieldDiff(before, input);
+    if (diff) await logAudit({ entity: "vendor", entityId: input.id, action: "update", byEmail: op.email, summary: diff });
     revalidateVendors();
     return { ok: true };
   } catch (e) { return { ok: false, error: (e as Error).message }; }
+}
+
+const VENDOR_FIELD_LABEL = {
+  name: "ชื่อ", website: "เว็บไซต์", rating: "คะแนน", taxId: "เลขผู้เสียภาษี",
+  address: "ที่อยู่", serviceType: "ประเภทบริการ", remark: "หมายเหตุ", status: "สถานะ",
+} as const;
+type VendorField = keyof typeof VENDOR_FIELD_LABEL;
+
+/** สรุปฟิลด์ที่เปลี่ยนจริงเป็นข้อความไทย เช่น "คะแนน: 3→5 · ที่อยู่: แก้ไข" — ไม่เปลี่ยนเลย = null */
+function vendorFieldDiff(
+  before: Record<VendorField, string | number | null>,
+  input: Partial<Record<VendorField, string | number | null>>,
+): string | null {
+  const parts: string[] = [];
+  for (const key of Object.keys(VENDOR_FIELD_LABEL) as VendorField[]) {
+    const raw = input[key];
+    if (raw === undefined) continue;
+    const next = typeof raw === "string" ? raw.trim() || null : raw;
+    const prev = before[key] ?? null;
+    if (prev === next) continue;
+    const label = VENDOR_FIELD_LABEL[key];
+    // ข้อความยาว (ที่อยู่/หมายเหตุ) ไม่ต้องใส่ค่าเต็มลง log
+    if (key === "address" || key === "remark") parts.push(`${label}: แก้ไข`);
+    else parts.push(`${label}: ${prev ?? "—"}→${next ?? "—"}`);
+  }
+  return parts.length ? parts.join(" · ") : null;
 }
 
 /** อัปโหลดโลโก้/ไอคอนร้านค้า — เก็บ path ใน logoUrl (mirror uploadSoftwareRegisterLogo) */
@@ -254,20 +289,24 @@ export async function addVendorContact(input: {
   vendorId: number; name: string; role?: string | null; phone?: string | null; email?: string | null; line?: string | null; isPrimary?: boolean;
 }): Promise<ActionResult> {
   try {
-    await requireCap("masterdata:write");
+    const op = await requireCap("masterdata:write");
     const name = input.name.trim();
     if (!name) return { ok: false, error: "ต้องระบุชื่อผู้ติดต่อ" };
     const row = await prisma.$transaction(async (tx) => {
       if (input.isPrimary) await tx.vendorContact.updateMany({ where: { vendorId: input.vendorId }, data: { isPrimary: false } });
+      // ร้านที่ยังไม่มีผู้ติดต่อหลักเลย (เช่นคนแรกที่เพิ่มโดยไม่ได้ติ๊ก "หลัก") ต้องได้หลักอัตโนมัติ —
+      // ไม่งั้นร้านมีผู้ติดต่อแต่ไม่มีใครเป็นหลัก ขัด invariant เดียวกับที่ mergeVendors/deleteVendorContact ซ่อม
+      const hasPrimary = input.isPrimary ? true : (await tx.vendorContact.count({ where: { vendorId: input.vendorId, isPrimary: true } })) > 0;
       return tx.vendorContact.create({
         data: {
           vendorId: input.vendorId, name,
           role: input.role?.trim() || null, phone: input.phone?.trim() || null,
           email: input.email?.trim() || null, line: input.line?.trim() || null,
-          isPrimary: input.isPrimary ?? false,
+          isPrimary: !!input.isPrimary || !hasPrimary,
         },
       });
     });
+    await logAudit({ entity: "vendor", entityId: input.vendorId, action: "update", byEmail: op.email, summary: `เพิ่มผู้ติดต่อ ${name}${row.isPrimary ? " (หลัก)" : ""}` });
     revalidateVendors();
     return { ok: true, id: row.id };
   } catch (e) { return { ok: false, error: (e as Error).message }; }
@@ -277,10 +316,10 @@ export async function updateVendorContact(input: {
   id: number; name: string; role?: string | null; phone?: string | null; email?: string | null; line?: string | null;
 }): Promise<ActionResult> {
   try {
-    await requireCap("masterdata:write");
+    const op = await requireCap("masterdata:write");
     const name = input.name.trim();
     if (!name) return { ok: false, error: "ต้องระบุชื่อผู้ติดต่อ" };
-    await prisma.vendorContact.update({
+    const updated = await prisma.vendorContact.update({
       where: { id: input.id },
       data: {
         name,
@@ -289,7 +328,9 @@ export async function updateVendorContact(input: {
         ...(input.email !== undefined ? { email: input.email?.trim() || null } : {}),
         ...(input.line !== undefined ? { line: input.line?.trim() || null } : {}),
       },
+      select: { vendorId: true },
     });
+    await logAudit({ entity: "vendor", entityId: updated.vendorId, action: "update", byEmail: op.email, summary: `แก้ไขผู้ติดต่อ ${name}` });
     revalidateVendors();
     return { ok: true };
   } catch (e) { return { ok: false, error: (e as Error).message }; }
@@ -297,8 +338,8 @@ export async function updateVendorContact(input: {
 
 export async function deleteVendorContact(id: number): Promise<ActionResult> {
   try {
-    await requireCap("masterdata:write");
-    await prisma.$transaction(async (tx) => {
+    const op = await requireCap("masterdata:write");
+    const deleted = await prisma.$transaction(async (tx) => {
       const row = await tx.vendorContact.delete({ where: { id } });
       // ลบผู้ติดต่อหลักไปแล้วต้องเลื่อนคนที่เหลือขึ้นแทนทันที — ไม่งั้นร้านนี้จะไม่มีผู้ติดต่อหลัก
       // เลยจนกว่าจะมีคนมากดตั้งเองอีกที (ตาราง /vendors จะโชว์ว่างเปล่าทั้งที่มีผู้ติดต่อคนอื่นอยู่)
@@ -306,7 +347,9 @@ export async function deleteVendorContact(id: number): Promise<ActionResult> {
         const next = await tx.vendorContact.findFirst({ where: { vendorId: row.vendorId }, orderBy: { id: "asc" } });
         if (next) await tx.vendorContact.update({ where: { id: next.id }, data: { isPrimary: true } });
       }
+      return row;
     });
+    await logAudit({ entity: "vendor", entityId: deleted.vendorId, action: "update", byEmail: op.email, summary: `ลบผู้ติดต่อ ${deleted.name}` });
     revalidateVendors();
     return { ok: true };
   } catch (e) { return { ok: false, error: (e as Error).message }; }
@@ -315,13 +358,14 @@ export async function deleteVendorContact(id: number): Promise<ActionResult> {
 /** ตั้งผู้ติดต่อหลัก — ปลดธงของคนอื่นในร้านเดียวกันพร้อมกันใน transaction เดียว (มีได้คนเดียว) */
 export async function setPrimaryContact(id: number): Promise<ActionResult> {
   try {
-    await requireCap("masterdata:write");
-    const row = await prisma.vendorContact.findUnique({ where: { id }, select: { vendorId: true } });
+    const op = await requireCap("masterdata:write");
+    const row = await prisma.vendorContact.findUnique({ where: { id }, select: { vendorId: true, name: true } });
     if (!row) return { ok: false, error: "ไม่พบผู้ติดต่อ" };
     await prisma.$transaction([
       prisma.vendorContact.updateMany({ where: { vendorId: row.vendorId }, data: { isPrimary: false } }),
       prisma.vendorContact.update({ where: { id }, data: { isPrimary: true } }),
     ]);
+    await logAudit({ entity: "vendor", entityId: row.vendorId, action: "update", byEmail: op.email, summary: `ตั้ง ${row.name} เป็นผู้ติดต่อหลัก` });
     revalidateVendors();
     return { ok: true };
   } catch (e) { return { ok: false, error: (e as Error).message }; }

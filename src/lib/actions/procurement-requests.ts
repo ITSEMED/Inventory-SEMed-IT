@@ -1,5 +1,6 @@
 "use server";
 
+import { matchVendorByName } from "@/lib/vendor-name";
 import { revalidatePath, updateTag } from "next/cache";
 import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
 import { procurementStamp } from "@/lib/procurement-flow";
@@ -226,12 +227,20 @@ export async function markOrdered(id: number, input: {
     // ดู comment หัว procurement-flow.ts) ทำให้ฟังก์ชันนี้ reject ทุกการเรียกเสมอ แก้ให้ตรงกับ flow
     // จริง (requested → verified → ordered) รอสถานะ "verified" แทน
     if (req.status !== "verified") return { success: false, error: "บันทึก PO ได้เฉพาะคำร้องที่ตรวจสอบแล้ว" };
+    // ผูก vendorId ด้วย — เดิมเขียนแค่ vendorName ใบที่กด "สั่งซื้อแล้ว" จึงไม่เคยโผล่ในหน้าร้าน
+    // (/vendors/[id] กรองด้วย vendorId) จับคู่แบบ normalize ตรงเป๊ะเท่านั้น ไม่เดาชื่อคล้าย และไม่สร้างร้านใหม่
+    // (ช่องนี้เป็น Combobox ที่พิมพ์เองได้ ชื่อที่ไม่ตรงร้านไหนเก็บเป็นข้อความเฉย ๆ เหมือนเดิม)
+    const vendorName = input.vendorName?.trim() || null;
+    const vendorId = vendorName
+      ? matchVendorByName(vendorName, await prisma.vendor.findMany({ select: { id: true, name: true } }))?.id ?? null
+      : null;
     await prisma.procurementRequest.update({
       where: { id },
       data: {
         status: "ordered",
         poNumber: input.poNumber.trim(),
-        vendorName: input.vendorName?.trim() || null,
+        vendorName,
+        vendorId,
         orderedAt: input.orderedAt ? parseDateInput(input.orderedAt) ?? new Date() : new Date(),
       },
     });

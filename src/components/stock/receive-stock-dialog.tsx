@@ -1,5 +1,6 @@
 "use client";
 
+import { VendorNameHint } from "@/components/vendors/vendor-name-hint";
 import { useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -83,6 +84,7 @@ export function ReceiveStockDialog({ open, onOpenChange, stockItemId, unit, onHa
             </Field>
             <Field label="ร้านที่ซื้อ (ประวัติการซื้อ)">
               <Combobox value={receiveVendor} onChange={setReceiveVendor} options={vendorNames} placeholder="เลือก/พิมพ์ร้าน" />
+              <VendorNameHint value={receiveVendor} options={vendorNames} onPick={setReceiveVendor} />
             </Field>
           </div>
           <Field label="ราคา/หน่วย (ไม่บังคับ — เว้นว่างถ้าราคาเท่าเดิม)">

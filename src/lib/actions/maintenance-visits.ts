@@ -1,5 +1,6 @@
 "use server";
 
+import { findOrCreateVendorId } from "@/lib/vendor-resolve";
 import { revalidatePath, updateTag } from "next/cache";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -328,13 +329,7 @@ export async function updateVisitHeader(
     if (!existing || existing.deletedAt) return { success: false, error: "ไม่พบรายการ" };
 
     const name = input.vendorName?.trim() || null;
-    let vendorId: number | null = null;
-    if (name) {
-      // เทียบแบบไม่สนตัวพิมพ์+ตัดช่องว่าง ไม่งั้น "Dell" / "dell" กลายเป็นคนละร้าน (เหมือน resolveVendorId ใน repairs.ts)
-      const v = await prisma.vendor.findFirst({ where: { name: { equals: name, mode: "insensitive" } } })
-        ?? await prisma.vendor.create({ data: { name } });
-      vendorId = v.id;
-    }
+    const vendorId = await findOrCreateVendorId(prisma, name);
     await prisma.maintenanceVisit.update({ where: { id: visitId }, data: { kind: input.kind, vendorName: name, vendorId } });
     revalidateAll(existing.assetId);
     return { success: true };

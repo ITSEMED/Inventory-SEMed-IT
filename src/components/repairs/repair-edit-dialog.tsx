@@ -1,5 +1,6 @@
 "use client";
 
+import { VendorNameHint } from "@/components/vendors/vendor-name-hint";
 import * as React from "react";
 import { useState, useEffect, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -265,6 +266,7 @@ export function RepairEditDialog({ init }: { init: RepairEditInit }) {
                   node: (
                     <Field label="ร้าน / ศูนย์บริการ">
                       <Combobox value={vendorName} onChange={setVendorName} options={vendorNames} placeholder="เลือก/พิมพ์ร้าน" />
+                      <VendorNameHint value={vendorName} options={vendorNames} onPick={setVendorName} />
                     </Field>
                   ),
                 });

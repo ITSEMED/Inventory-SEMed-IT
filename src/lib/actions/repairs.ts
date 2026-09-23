@@ -1,5 +1,6 @@
 "use server";
 
+import { findOrCreateVendorId } from "@/lib/vendor-resolve";
 import { revalidatePath, updateTag } from "next/cache";
 import { Prisma, type RepairOutcome, type RepairType, type ClaimOutcome } from "@prisma/client";
 import { isClaimOutcomeUnresolved } from "@/lib/claim-outcome";
@@ -20,22 +21,6 @@ import { REPAIR_TYPE_LABEL } from "@/lib/repair-type";
 
 type ActionResult = { ok: boolean; error?: string };
 
-/**
- * หา (หรือสร้าง) ร้าน/ผู้ให้บริการจากชื่อ แล้วคืน id — **แหล่งเดียว** ที่ผูก vendorName → vendorId
- *
- * ต้องเรียกทุกครั้งที่ `vendorName` ถูกเขียน ไม่ใช่เฉพาะตอนเปิดใบ:
- * เดิม updateRepair เขียนแต่ vendorName ทิ้ง vendorId ไว้เป็นค่าเก่า/null พอแก้ชื่อร้านทีหลัง
- * ใบนั้นจะหลุดจากการจัดกลุ่มตามร้าน — รวมถึงคะแนนผู้ขายใน /reports/vendors ที่ key ด้วย
- * `vendorId ?? vendorName` เลยนับกระจัดกระจายเงียบ ๆ โดยไม่มีใครเห็นว่าผิด
- */
-async function resolveVendorId(tx: Prisma.TransactionClient, vendorName: string | null | undefined): Promise<number | null> {
-  const name = vendorName?.trim();
-  if (!name) return null;
-  // เทียบแบบไม่สนตัวพิมพ์ ไม่งั้น "Dell" กับ "dell" กลายเป็นคนละร้าน
-  const v = await tx.vendor.findFirst({ where: { name: { equals: name, mode: "insensitive" } } })
-    ?? await tx.vendor.create({ data: { name } });
-  return v.id;
-}
 
 function revalidateRepairs() {
   revalidatePath("/repairs");
@@ -119,7 +104,7 @@ export async function openRepair(input: {
             if (openTicket) throw new Error(`เครื่องนี้มีใบซ่อม ${openTicket.ticketNo} เปิดอยู่แล้ว — รับคืนใบเดิมก่อนเปิดใบใหม่`);
           }
           ticketNo = await nextTicketNo(tx);
-          const vendorId = await resolveVendorId(tx, input.vendorName);
+          const vendorId = await findOrCreateVendorId(tx, input.vendorName);
           // เลือกพนักงานจริงแต่ไม่ได้ระบุแผนกมา → resolve จากแผนกของพนักงานคนนั้นให้เอง (ฝั่ง server ไม่พึ่ง client)
           let handedOverDeptId = input.handedOverDepartmentId ?? null;
           if (input.handedOverByEmployeeId != null && handedOverDeptId == null) {
@@ -232,7 +217,8 @@ export async function updateRepair(input: {
     // openRepair (บรรทัด ~121) ไม่งั้นช่อง "ผลเคลม" จะว่างตลอดโดยไม่มีทางกรอกครั้งแรก
     const becomingClaim = input.data.type === "claim" && before?.type !== "claim";
     await prisma.$transaction(async (tx) => {
-      const vendorId = vendorNameChanged ? await resolveVendorId(tx, input.data.vendorName) : undefined;
+      // ต้องผูก vendorId ใหม่ทุกครั้งที่ชื่อร้านเปลี่ยน — เดิมเขียนแค่ vendorName ใบซ่อมหลุดจากคะแนนร้านเงียบ ๆ
+      const vendorId = vendorNameChanged ? await findOrCreateVendorId(tx, input.data.vendorName) : undefined;
       await tx.repairTicket.update({
       where: { id: input.id },
       data: {
@@ -463,7 +449,7 @@ export async function closeRepair(input: {
 
 /** คืนอะไหล่ที่เบิกไปให้ใบซ่อมนี้กลับเข้าสต็อก แล้วลบแถวธุรกรรมเบิกทิ้ง — เรียกจาก "ใน" transaction เดียวกับ
  *  cancelRepair ตั้งสถานะ cancelled (atomic) ไม่งั้นอะไหล่ที่เบิกไปจะหายจากสต็อกถาวรทั้งที่งานถูกยกเลิกไม่ได้ใช้จริง
- *  ก็อปตรรกะ atomic increment มาจาก stock.ts ตรงๆ (คนละไฟล์ action ไม่ import ข้าม ตามแบบ resolveVendorId เดิม)
+ *  ก็อปตรรกะ atomic increment มาจาก stock.ts ตรงๆ (คนละไฟล์ action ไม่ import ข้าม)
  *  คืน stockItemId ที่ถูกแก้ ให้ผู้เรียกไป sync low-stock alert/revalidate หน้าคลังต่อ */
 async function releaseRepairPartsInTx(tx: Prisma.TransactionClient, repairTicketId: number): Promise<number[]> {
   const parts = await tx.stockTransaction.findMany({

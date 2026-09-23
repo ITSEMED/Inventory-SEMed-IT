@@ -9,7 +9,10 @@ import { getSignedUrls } from "@/lib/media";
 import { formatDate } from "@/lib/utils";
 import { ASSET_STATUS_LABEL, ASSET_STATUS_BADGE_VARIANT } from "@/lib/asset-status";
 import { AuditTrailList } from "@/components/audit/audit-trail-list";
-import { ContractFacts, ContractFactsSection, type ContractFactsData } from "@/components/contracts/contract-facts";
+import { ContractFacts, ContractStatusBadges, type ContractFactsData } from "@/components/contracts/contract-facts";
+import { SectionCard } from "@/components/ui/section-card";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Boxes, CalendarRange, ScrollText } from "lucide-react";
 import { ContractTermBar } from "@/components/contracts/contract-term-bar";
 import { ContractAttachmentsPanel } from "@/components/contracts/contract-attachments-panel";
 import { ContractDialog, type ContractDetail } from "@/components/contracts/contract-dialog";
@@ -100,55 +103,61 @@ export default async function ContractDetailPage({ params }: { params: Promise<{
   return (
     <PageShell title={contract.title} subtitle={`${contract.contractNo} · ${contract.vendor?.name ?? contract.vendorName ?? "ไม่ระบุผู้ขาย"}`}>
       <div className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-3">
+        {/* แถวหัว: ทางกลับ/breadcrumb ซ้าย · สถานะ + ปุ่ม ขวา — ป้ายสถานะเดิมลอยเดี่ยว ๆ ระหว่างกริดกับแถบอายุ */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex min-w-0 flex-wrap items-center gap-3">
             <BackLink href="/contracts" label="กลับ" className="w-fit" />
             <Breadcrumb items={[{ label: "ทะเบียนสัญญา", href: "/contracts" }, { label: contract.contractNo }]} />
           </div>
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex w-full flex-wrap items-center justify-between gap-2 sm:w-auto sm:justify-end">
+            <ContractStatusBadges daysLeft={facts.daysLeft} autoRenew={facts.autoRenew} />
+            <div className="flex items-center gap-2">
             <ContractPrintButton contractNo={contract.contractNo} data={printData} />
             <ContractDialog assets={allAssets.map((a) => ({ id: a.id, assetId: a.assetId, label: a.deviceName ?? a.brand ?? "" }))} vendors={vendorOptions} sites={sites} contract={contractForDialog} triggerLabel="แก้ไข" triggerVariant="outline" />
+            </div>
           </div>
         </div>
 
         <ContractFacts contract={facts} variant="full" />
 
-        <ContractFactsSection title="อายุสัญญา">
+        <SectionCard title="อายุสัญญา" icon={<CalendarRange className="h-4 w-4 text-muted-foreground" />}>
           <ContractTermBar startDate={facts.startDate} endDate={facts.endDate} autoRenew={facts.autoRenew} nowMs={nowMs} />
-        </ContractFactsSection>
+        </SectionCard>
 
-        <ContractFactsSection title={`เครื่องที่คุ้มครอง — ${contract.assets.length} เครื่อง`}>
-          {contract.assets.length === 0 ? (
-            <p className="text-sm text-muted-foreground">สัญญานี้ไม่ได้ผูกกับเครื่องเฉพาะเจาะจง (คุ้มครองทั้งสาขา/ทั้งระบบ)</p>
-          ) : (
-            <div className="space-y-2">
-              {contract.assets.map(({ asset }) => (
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <SectionCard title={`เครื่องที่คุ้มครอง (${contract.assets.length})`} icon={<Boxes className="h-4 w-4 text-muted-foreground" />} contentClassName="space-y-2">
+            {contract.assets.length === 0 ? (
+              <EmptyState
+                icon={<Boxes className="h-8 w-8" />}
+                title="ไม่ได้ผูกกับเครื่องเฉพาะ"
+                description="สัญญานี้คุ้มครองทั้งสาขา/ทั้งระบบ — ผูกเครื่องได้จากปุ่ม “แก้ไข”"
+              />
+            ) : (
+              contract.assets.map(({ asset }) => (
                 <Link
                   key={asset.id}
                   href={`/assets/item/${asset.assetId}`}
-                  className="flex items-center justify-between gap-2 rounded-lg border border-border px-3 py-2 text-sm transition-colors hover:bg-primary/[0.05]"
+                  className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-xl border border-border px-3.5 py-3 text-sm transition-colors hover:border-primary/40"
                 >
                   <div className="min-w-0">
                     <p className="font-mono text-xs text-primary">{asset.assetId}</p>
                     <p className="truncate text-foreground">{asset.deviceName ?? asset.brand ?? "-"}</p>
                   </div>
-                  <div className="flex shrink-0 items-center gap-3">
+                  <div className="flex shrink-0 flex-col items-end gap-1">
                     <Badge variant={ASSET_STATUS_BADGE_VARIANT[asset.status]}>{ASSET_STATUS_LABEL[asset.status]}</Badge>
                     <span className="whitespace-nowrap text-xs text-muted-foreground">ประกันถึง {formatDate(asset.warrantyEnd)}</span>
                   </div>
                 </Link>
-              ))}
-            </div>
-          )}
-        </ContractFactsSection>
+              ))
+            )}
+          </SectionCard>
 
-        <ContractFactsSection title="เอกสารสัญญา">
           <ContractAttachmentsPanel contractId={contract.id} attachments={contractForDialog.attachments} />
-        </ContractFactsSection>
+        </div>
 
-        <ContractFactsSection title="ประวัติการแก้ไข">
+        <SectionCard title="ประวัติการแก้ไข" icon={<ScrollText className="h-4 w-4 text-muted-foreground" />}>
           <AuditTrailList rows={auditLog} emptyText="ยังไม่มีการแก้ไขสัญญาฉบับนี้" />
-        </ContractFactsSection>
+        </SectionCard>
       </div>
     </PageShell>
   );

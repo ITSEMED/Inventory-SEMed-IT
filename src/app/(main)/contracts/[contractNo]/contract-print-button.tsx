@@ -23,8 +23,8 @@ export function ContractPrintButton({ contractNo, data }: { contractNo: string; 
   }
 
   return (
-    <Button type="button" variant="outline" size="sm" className="gap-1.5 text-xs" onClick={handlePrint} disabled={busy}>
-      {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : <Printer className="h-3.5 w-3.5" aria-hidden="true" />} พิมพ์ใบสรุปสัญญา ({contractNo})
+    <Button type="button" variant="outline" size="sm" className="gap-1.5 text-xs" onClick={handlePrint} disabled={busy} aria-label={`พิมพ์ใบสรุปสัญญา ${contractNo}`}>
+      {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : <Printer className="h-3.5 w-3.5" aria-hidden="true" />} พิมพ์ใบสรุป
     </Button>
   );
 }
