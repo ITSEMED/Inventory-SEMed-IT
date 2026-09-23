@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Merge, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
+import { Field } from "@/components/ui/field";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
@@ -38,7 +39,8 @@ export function VendorAdminActions({ vendor, allVendors }: { vendor: MergeCandid
 
   function doMerge(e: React.FormEvent) {
     e.preventDefault();
-    if (!toId) return;
+    // ปล่อยให้ส่งได้แม้ยังไม่เลือกปลายทาง — mergeVendors ฝั่ง server เช็ค + คืน error ที่อ่านได้เอง
+    // อยู่แล้ว (findUnique ไม่เจอ id 0/NaN → "ไม่พบผู้จำหน่ายปลายทาง") ไม่ต้อง disable ปุ่มไว้ก่อน (§7)
     const target = allVendors.find((v) => v.id === Number(toId));
     start(async () => {
       const r = await mergeVendors({ fromId: vendor.id, toId: Number(toId) });
@@ -76,13 +78,16 @@ export function VendorAdminActions({ vendor, allVendors }: { vendor: MergeCandid
 
   return (
     <div className="flex items-center justify-end gap-0.5" onClick={(e) => e.stopPropagation()}>
+      {/* h-11 w-11 ต่ำกว่า md (เป้ากด ≥44px, DESIGN.md §6) — เดิม 32px ทุกขนาดจอ ทั้งที่มุมมองการ์ด
+          ของตารางนี้มีไว้สำหรับจอแคบโดยเฉพาะ ย่อกลับเป็น 32px ที่ md ขึ้นไปเหมือนเดิม (จอกว้างมีเนื้อที่พอ
+          ให้ปุ่มเล็กลงได้โดยไม่กระทบการกดพลาด) */}
       <button
         type="button"
         onClick={() => { setToId(""); setMergeOpen(true); }}
         disabled={pending}
         aria-label={`รวมผู้จำหน่าย ${vendor.name} เข้ากับรายอื่น`}
         title="รวมกับรายอื่น"
-        className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-40"
+        className="flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-40 md:h-8 md:w-8"
       >
         <Merge className="h-3.5 w-3.5" />
       </button>
@@ -92,7 +97,7 @@ export function VendorAdminActions({ vendor, allVendors }: { vendor: MergeCandid
         disabled={pending}
         aria-label={`ลบผู้จำหน่าย ${vendor.name}`}
         title="ลบ"
-        className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive/50 disabled:opacity-40"
+        className="flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive/50 disabled:opacity-40 md:h-8 md:w-8"
       >
         <Trash2 className="h-3.5 w-3.5" />
       </button>
@@ -101,19 +106,21 @@ export function VendorAdminActions({ vendor, allVendors }: { vendor: MergeCandid
         <DialogContent>
           <DialogHeader><DialogTitle>รวม “{vendor.name}” เข้ากับ</DialogTitle></DialogHeader>
           <form onSubmit={doMerge} className="contents">
-            <Select value={toId} onChange={(e) => setToId(e.target.value)} aria-label="ผู้จำหน่ายปลายทาง">
-              <option value="">— เลือกปลายทาง —</option>
-              {allVendors.filter((v) => v.id !== vendor.id).map((v) => (
-                <option key={v.id} value={v.id}>{v.name}{v.usage > 0 ? ` (${v.usage})` : ""}</option>
-              ))}
-            </Select>
+            <Field label="ผู้จำหน่ายปลายทาง" required hint="ของที่ผูกกับร้านนี้จะย้ายไปรวมกับร้านที่เลือก">
+              <Select value={toId} onChange={(e) => setToId(e.target.value)}>
+                <option value="">— เลือกปลายทาง —</option>
+                {allVendors.filter((v) => v.id !== vendor.id).map((v) => (
+                  <option key={v.id} value={v.id}>{v.name}{v.usage > 0 ? ` (${v.usage})` : ""}</option>
+                ))}
+              </Select>
+            </Field>
             <p className="text-xs text-muted-foreground">
               “{vendor.name}” จะถูกลบ และของที่ผูกอยู่ {vendor.usage} รายการ (อุปกรณ์ · ใบซ่อม · สัญญา · งาน PM ·
               รายการคลัง · รายจ่าย · คำขอจัดซื้อ · ผู้ติดต่อ) จะย้ายไปปลายทางทั้งหมด
             </p>
             <DialogFooter>
               <Button type="button" variant="ghost" onClick={() => guardClose(false, setMergeOpen)} disabled={pending}>ยกเลิก</Button>
-              <Button type="submit" variant="destructive" disabled={!toId} loading={pending}>ยืนยันรวม</Button>
+              <Button type="submit" variant="destructive" loading={pending}>ยืนยันรวม</Button>
             </DialogFooter>
           </form>
         </DialogContent>

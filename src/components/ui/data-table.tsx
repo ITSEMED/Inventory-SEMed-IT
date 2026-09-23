@@ -112,6 +112,12 @@ interface DataTableProps<T> {
    * ต่ำกว่า md ให้ผู้ใช้ทำ disclosure ในการ์ดของ view เอง แทนการกางแถวตาราง (จอแคบเกินจะกางให้อ่านง่าย)
    */
   expandedContent?: (row: T) => ReactNode;
+  /**
+   * มุมมองเริ่มต้นครั้งแรกที่เปิดหน้า (ก่อนอ่านค่าจำใน localStorage) — ไม่ใส่ = พฤติกรรมเดิมเป๊ะ
+   * (มุมมองแรกใน `views` ชนะเสมอ) ใช้เมื่อมี `views` แต่อยากให้ตารางเป็นค่าเริ่มต้นบนจอกว้าง
+   * (เดิมไม่มีทางเลือกนี้ — ตารางที่มี views มุมมองเดียวเป็นการ์ด เลยเปิดมาเป็นการ์ดเสมอทุกขนาดจอ)
+   */
+  defaultView?: string;
 }
 
 export function DataTable<T>({
@@ -137,6 +143,7 @@ export function DataTable<T>({
   urlState,
   onFilteredChange,
   expandedContent,
+  defaultView,
 }: DataTableProps<T>) {
   const [search, setSearch] = useState("");
   const [dateFrom, setDateFrom] = useState("");
@@ -227,7 +234,7 @@ export function DataTable<T>({
   useEffect(() => {
     if (typeof window === "undefined" || !views || views.length === 0) return;
     const valid = new Set(["table", ...views.map((v) => v.key)]);
-    let next = views[0].key; // ครั้งแรก = view แรก (เช่น "row")
+    let next = defaultView && valid.has(defaultView) ? defaultView : views[0].key; // ครั้งแรก = defaultView ถ้ามีและถูกต้อง ไม่งั้น view แรก (เช่น "row")
     if (tableId) {
       try {
         const raw = localStorage.getItem(`view:${tableId}`);

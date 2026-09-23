@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Building2, FileSignature, AlertTriangle, Wallet, LayoutGrid, Store } from "lucide-react";
+import { Building2, FileSignature, AlertTriangle, Wallet, LayoutGrid, Store, ArrowRight } from "lucide-react";
 import { DataTable, type Column } from "@/components/ui/data-table";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { StarRating } from "@/components/ui/star-rating";
@@ -89,9 +89,10 @@ function VendorCardGrid({ rows, similarIds, mergeCandidates }: {
           </div>
           {/* การ์ดทั้งใบคลิ๊กได้ (Link จริง รองรับ Ctrl/Cmd/middle-click) — ปุ่ม "..." อยู่นอก Link
               เป็น sibling แทนที่จะซ้อนอยู่ข้างใน กัน <button> ซ้อนใน <a> ซึ่งเป็น invalid HTML + a11y พัง
-              pr-20 (เดิม pr-10) — VendorAdminActions ลอย absolute right-2 กว้างจริง ~74px (ปุ่ม 2 อัน
-              32px + gap + offset) pr-10=40px แคบไปทับป้ายสถานะที่ไหลไปชิดขวาเหมือนกันพอดี (บั๊กจริงที่ผู้ใช้แจ้ง) */}
-          <Link href={`/vendors/${r.id}`} aria-label={`ผู้ขาย ${r.name}`} className="block space-y-2.5 p-4 pr-20">
+              pr-24 ต่ำกว่า md (ปุ่มใน VendorAdminActions ขยายเป็น 44px ที่จอแคบแล้ว 2569-09-23 — เดิม
+              pr-20 พอสำหรับ 74px ตอนปุ่มยังเป็น 32px ทุกขนาดจอ) ที่ md ขึ้นไปปุ่มย่อกลับ 32px จึงคง
+              pr-20 ไว้พอ */}
+          <Link href={`/vendors/${r.id}`} aria-label={`ผู้ขาย ${r.name}`} className="block space-y-2.5 p-4 pr-24 md:pr-20">
             <div className="flex items-start justify-between gap-2">
               <div className="flex min-w-0 items-center gap-3">
                 <VendorLogo url={r.logoUrl} size={12} />
@@ -219,6 +220,10 @@ export function VendorListView({ vendors, stats, expiring }: {
         <StatTile label="มูลค่าสัญญารวม" value={formatCurrency(stats.totalContractValue)} sub="ทุกสัญญาที่ใช้งานอยู่" icon={Wallet} accent={accents.violet} />
       </div>
 
+      {/* ย่อเหลือ 3 แถวแรก (เรียงเหลือน้อยสุดมาก่อนแล้วจาก page.tsx) + ลิงก์ไปทะเบียนสัญญาเต็ม
+          พร้อมชิป "ใกล้หมดอายุ" ถูกเลือกไว้ล่วงหน้า (contracts.s=expiring ตรงกับ param ที่ DataTable
+          ของ /contracts ใช้จริง — tableId="contracts" คีย์ "s" คือชิปสถานะ) — นี่เป็นที่เดียวในระบบที่
+          บอกว่า "ฉบับไหน" จะหมดพร้อมวันที่เหลือ/มูลค่า ไม่ใช่แค่ตัวเลขรวมของ StatTile ด้านบน */}
       {expiring.length > 0 && (
         <Card className="rounded-xl border border-destructive/30 bg-destructive/[0.06]">
           <CardHeader className="flex-row items-center justify-between space-y-0 pb-2">
@@ -230,10 +235,10 @@ export function VendorListView({ vendors, stats, expiring }: {
             </span>
           </CardHeader>
           <CardContent className="flex flex-col gap-2">
-            {expiring.map((c) => (
+            {expiring.slice(0, 3).map((c) => (
               <Link
                 key={c.id}
-                href={`/vendors/${c.vendorId}`}
+                href={`/contracts/${c.contractNo}`}
                 className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/20 bg-background/40 px-3 py-2 text-sm transition-colors hover:bg-background/70"
               >
                 <div className="min-w-0">
@@ -243,6 +248,14 @@ export function VendorListView({ vendors, stats, expiring }: {
                 <DaysLeftBadge days={c.daysLeft} />
               </Link>
             ))}
+            {expiring.length > 3 && (
+              <Link
+                href="/contracts?contracts.s=expiring"
+                className="flex items-center justify-center gap-1.5 rounded-lg border border-dashed border-destructive/30 px-3 py-2 text-xs font-medium text-destructive transition-colors hover:bg-destructive/[0.08]"
+              >
+                ดูทั้งหมด {expiring.length} ฉบับ <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Link>
+            )}
           </CardContent>
         </Card>
       )}
@@ -275,7 +288,12 @@ export function VendorListView({ vendors, stats, expiring }: {
           })),
         ]}
         emptyText="ยังไม่มีผู้ให้บริการ"
+        emptyIcon={<Store className="h-8 w-8" />}
         toolbar={<VendorQuickAddDialog />}
+        // ค่าเริ่มต้นเป็นตารางทุกขนาดจอ — เดิมมี views ตัวเดียว (การ์ด) DataTable จึงเปิดมาเป็นการ์ด
+        // เสมอแม้จอกว้าง (ดูคอมเมนต์ที่ data-table.tsx: views[0] ชนะเสมอถ้าไม่ระบุ defaultView)
+        // มุมมองการ์ดยังอยู่ให้สลับเองบนจอแคบตามเดิม แค่ไม่ใช่ค่าเริ่มต้นอีกต่อไป
+        defaultView="table"
         views={[
           {
             key: "grid", label: "การ์ด", icon: <LayoutGrid className="h-3.5 w-3.5" />,
