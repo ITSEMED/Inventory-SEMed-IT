@@ -31,10 +31,11 @@ export function ReorderTable({ rows, unlinked, vendorNames = [] }: { rows: Reord
       "ลำดับ": i + 1,
       "รายการ": r.name,
       "รายละเอียด": r.detail ?? "",
-      "จำนวนที่สั่ง": r.suggested,
+      // 0 = คำนวณไม่ได้ (ไม่ได้ตั้งจุดสั่งซื้อและไม่มีคนรอ) — เว้นว่างให้กรอกเอง ไม่ใช่ 0 ที่ดูเหมือน "ไม่ต้องสั่ง"
+      "จำนวนที่สั่ง": r.suggested > 0 ? r.suggested : "",
       "หน่วย": r.unit,
       "ราคา/หน่วย (ครั้งล่าสุด)": r.lastUnitPrice ?? "",
-      "รวมโดยประมาณ": r.lastUnitPrice != null ? r.lastUnitPrice * r.suggested : "",
+      "รวมโดยประมาณ": r.lastUnitPrice != null && r.suggested > 0 ? r.lastUnitPrice * r.suggested : "",
       "ร้านที่ซื้อล่าสุด": r.lastVendor ?? "",
       "เหตุผล": [
         r.waitingQty > 0 ? `คำขอรอ ${r.waitingQty} ${r.unit} (${r.waitingRequests.map((w) => w.requestNo).join(", ")})` : null,

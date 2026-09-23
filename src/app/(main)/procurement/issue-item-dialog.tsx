@@ -121,7 +121,9 @@ export function IssueItemDialog({ item, stock, departments, sites, categories, v
     JSON.stringify(form) !== JSON.stringify(initialForm) ||
     conNote !== "" || conReceiveQty !== "" ||
     offChoice !== "none" || assetId !== "" || brand !== "" || series !== "" ||
-    serialNo !== "" || warrantyEnd !== "" || price !== "" || vendor !== "" || emp !== null;
+    serialNo !== "" || warrantyEnd !== "" || price !== "" || vendor !== "" ||
+    // เทียบกับผู้ขอที่ตั้งไว้ตั้งต้น ไม่ใช่ null — ไม่งั้นเปิดแล้วกดยกเลิกเฉย ๆ ก็โดนถาม "ทิ้งการแก้ไข?"
+    (emp?.id ?? null) !== (requesterEmp?.id ?? null) || (emp?.fullName ?? "") !== (requesterEmp?.fullName ?? "");
   const guardClose = useUnsavedChangesGuard(isDirty, confirm);
 
   // เลข Asset ID เติมอัตโนมัติ + คำนวณใหม่เมื่อเปลี่ยนหมวด
