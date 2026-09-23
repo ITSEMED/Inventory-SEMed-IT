@@ -37,12 +37,14 @@ export type SignatureBlockData = {
   signatureImageUrl?: string;
 };
 
-// ชื่อ/ตำแหน่งในช่องเซ็นให้ใหญ่กว่าตัวหนังสือทั่วไปในเอกสาร เพราะเป็นจุดที่คนต้องอ่านตอนเซ็นจริง
-// 2569-08-21: เนื้อหาหลักของฟอร์ม (form-document.tsx fvalue/td) ขยับเป็น 14pt แล้ว — ปรับขนาดตรงนี้
-// ขึ้นตามสัดส่วนเดิมเพื่อให้ยังคง "ใหญ่กว่าตัวหนังสือทั่วไป" ตามเจตนาเดิม ไม่ใช่เล็กกว่าโดยไม่ตั้งใจ
-const NAME_SIZE = 15;
-const ROLE_SIZE = 12;
-const META_SIZE = 10;
+// ขนาดตัวอักษรในช่องเซ็น — ยึดเนื้อหาหลักของฟอร์ม (form-document.tsx fvalue/td = 10.5pt Sarabun
+// ≈ TH Sarabun 14pt ใน Word ที่ผู้ใช้ใช้จริง) ชื่อใหญ่กว่าเนื้อหาแค่นิดเดียวพอให้เด่น
+// 2569-09-23: เดิม 15/12/10 — ขยายตามตอนเนื้อหาเคยเป็น 14pt (2569-08-21) แต่พอเนื้อหาถูกลดกลับเป็น
+// 10.5pt ไม่มีใครย่อตรงนี้ตาม ชื่อใต้เส้นเซ็นเลยพิมพ์ออกมาเท่า Word ~20pt ใหญ่กว่าทุกอย่างในหน้า
+// และชื่อยาว ๆ ตัดบรรทัดเบียดบรรทัดวันที่ — ผู้ใช้ขอให้ "ไม่ใหญ่เกิน ไม่ทับกัน เว้นช่องเป็นระเบียบ"
+const NAME_SIZE = 11;
+const ROLE_SIZE = 10.5;
+const META_SIZE = 9.5;
 
 function buildStyles(ink: string, muted: string, line: string, accent?: FormAccentPalette) {
   // accent ไม่ใส่ (ค่าเริ่มต้นของฟอร์มส่วนใหญ่) = กรอบอนุมัติ/เส้นเซ็นเหมือนเดิมทุกจุด ไม่เปลี่ยนอะไร
@@ -52,21 +54,22 @@ function buildStyles(ink: string, muted: string, line: string, accent?: FormAcce
   return StyleSheet.create({
     // แต่ละคอลัมน์เป็น View อิสระ สูงเท่ากันเสมอ (minHeight) — เส้น/กรอบของคอลัมน์หนึ่งอยู่ในกรอบเขต
     // ของ View ตัวเองเท่านั้น ทาบข้ามไปคอลัมน์ข้างเคียงไม่ได้อีกต่อไป
-    col: { flex: 1, minHeight: 108, borderTopWidth: 1, borderTopColor: line, paddingTop: 7, flexDirection: "column" },
+    col: { flex: 1, minHeight: 116, borderTopWidth: 1, borderTopColor: line, paddingTop: 7, paddingHorizontal: 4, flexDirection: "column" },
     role: { fontSize: ROLE_SIZE, fontWeight: "bold", textAlign: "center" },
     // เนื้อหาการเซ็น (เส้น/ชื่อ หรือกล่องอนุมัติ) ลอยกึ่งกลางแนวตั้งของพื้นที่ใต้ป้ายชื่อ — ให้ทุกคอลัมน์
     // มี "พื้นที่เซ็น" เท่ากันจริง ไม่ว่าเนื้อหาจะสั้นหรือยาว แทนที่จะชิดขอบบนทันที
-    body: { flex: 1, alignItems: "center", justifyContent: "center", gap: 4 },
+    // gap 5 = ระยะเท่ากันทุกบรรทัด (เส้นเซ็น → ชื่อ → ตำแหน่ง → วันที่) บรรทัดยาวตัดขึ้นบรรทัดใหม่ในคอลัมน์ตัวเอง
+    body: { flex: 1, alignItems: "center", justifyContent: "center", gap: 5 },
     sigImage: { width: 92, height: 34, objectFit: "contain", marginBottom: 4 },
     // พื้นที่ว่างจองไว้สำหรับเซ็นสดด้วยปากกาบนกระดาษที่พิมพ์ออกมา (เฉพาะตอนยังไม่มีรูปลายเซ็นจริง) —
     // เดิมไม่มีพื้นที่นี้ ที่ว่างเหนือเส้นเป็นแค่เศษที่เหลือจาก justifyContent:center ซึ่งแคบเกินจะเซ็นจริง
-    signSpace: { height: 34 },
+    signSpace: { height: 36 },
     // มี accent = เส้นประ (ตามดีไซน์ใหม่), ไม่มี = เส้นตรงทึบเดิม — ยังเป็น View ล้วนเหมือนเดิม (ดูคอมเมนต์
     // บนไฟล์เรื่องบั๊กเส้นล้นคอลัมน์เดิม) แค่เปลี่ยน borderStyle จึงไม่เสี่ยงบั๊กเดิมกลับมา
     lineRule: { borderTopWidth: 1, borderTopColor: ink, borderStyle: accent ? "dotted" : "solid", width: "80%" },
-    name: { textAlign: "center", fontSize: NAME_SIZE, lineHeight: 1.3, color: ink },
-    sub: { textAlign: "center", fontSize: META_SIZE, lineHeight: 1.4, color: muted },
-    approvalBox: { borderWidth: accent ? 1.5 : 1, borderColor: approvalBorder, backgroundColor: approvalBg, borderRadius: accent ? 9 : 4, padding: 9, width: "100%", alignItems: "center" },
+    name: { textAlign: "center", fontSize: NAME_SIZE, lineHeight: 1.45, color: ink, width: "100%" },
+    sub: { textAlign: "center", fontSize: META_SIZE, lineHeight: 1.45, color: muted, width: "100%" },
+    approvalBox: { marginTop: 4, borderWidth: accent ? 1.5 : 1, borderColor: approvalBorder, backgroundColor: approvalBg, borderRadius: accent ? 9 : 4, padding: 9, width: "100%", alignItems: "center" },
     approvalHead: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4, marginBottom: 5 },
     approvalCheck: { fontSize: META_SIZE, color: "#15803d", fontWeight: "bold" },
     approvalLabel: { fontSize: META_SIZE, lineHeight: 1.3, fontWeight: "bold", color: accent ? approvalText : undefined },
@@ -146,8 +149,10 @@ export function SignatureRows({ signatures, ink, muted, line, accent }: { signat
   if (signatures.length === 0) return null;
   const perRow = columnsPerRow(signatures.length);
   const rows = chunk(signatures, perRow);
+  // marginBottom — บรรทัด "วันที่" แถวสุดท้ายเคยชิดเส้นท้ายกระดาษ (footer เป็น absolute ทับขอบล่างของ
+  // พื้นที่เนื้อหาพอดี) เว้นระยะไว้ให้ไม่เบียดกัน
   return (
-    <>
+    <View style={{ marginBottom: 10 }}>
       {rows.map((row, ri) => (
         <View key={ri} style={{ flexDirection: "row", gap: 16, marginTop: 14 }} wrap={false}>
           {row.map((sig, ci) => (
@@ -158,6 +163,6 @@ export function SignatureRows({ signatures, ink, muted, line, accent }: { signat
           ))}
         </View>
       ))}
-    </>
+    </View>
   );
 }

@@ -752,3 +752,34 @@ silently folded into a made-up "requested" figure. See
 `docs/adr/0015-budget-line-requested-vs-approved.md`.
 _Avoid_: confusing this with `BudgetPlanChangeRequest` — that table records *why* someone wants to
 reopen an approved plan (a reason string), not what the numbers were before or after.
+
+### Vendors & contracts
+
+**สัญญา (Contract)**:
+An agreement with an outside party for a service, maintenance, lease, ISP line or software
+subscription, with a start and end date (`CT-…` numbering). The contract number is its document
+number on every printout.
+_Avoid_: "สัญญา" for a purchase — buying goods is recorded on the Asset/Stock receive, not as a contract.
+
+**ขอบเขตของสัญญา (Contract coverage)**:
+What a contract covers, which takes exactly one of three shapes depending on what is linked to it:
+**equipment** (specific Assets, identified by Serial No.), **software licences** (licence records with
+a purchased seat count), or **service only** (nothing linked — cloud/VPS rental, an ISP line — described
+in the contract's SLA terms and notes).
+_Avoid_: reading "no linked equipment" as "covers nothing" — most current contracts are licence or
+service-only, and none of them cover equipment.
+
+**ผู้ติดต่อของสัญญา vs ผู้ติดต่อหลักของร้าน (Contract contact vs vendor primary contact)**:
+A contract may name its own contact person (e.g. the account manager for that one agreement). The
+vendor's primary contact is the default person for everything with that vendor. When the contract
+names none, the vendor's primary contact stands in — and anything shown must say it came from the
+vendor, not from the contract.
+_Avoid_: silently showing the vendor contact as if the contract specified it.
+
+**ใบสรุปสัญญา (Contract summary sheet)**:
+The printed cover sheet filed with the physical contract as ISO evidence: who the counterparty legally
+is, the term and value, what the contract covers, which documents exist in the system, and two
+signatures — the IT officer who prepared it and the reviewer who certifies it matches the signed
+original. It certifies the record; it does not approve the contract (approval lives on the contract
+itself). Has no ISO form code; its document number is the contract number.
+_Avoid_: using it to ask management to renew — that is a different decision with different signers.

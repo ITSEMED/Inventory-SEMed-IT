@@ -24,7 +24,8 @@ export type FormSection =
   // ย่อหน้าข้อความจริงที่มีอยู่แล้ว (ต่างจาก "box" ที่เป็นกรอบเปล่ารอเขียนมือ) — ใช้กับฟิลด์ยาว
   // เช่นรายละเอียดปัญหาที่ผู้แจ้งพิมพ์มา ซึ่ง FieldsGrid (type: "fields") ออกแบบมาสำหรับคู่
   // label:value สั้น ๆ ต่อแถว ไม่เหมาะกับพารากราฟยาวหลายบรรทัด
-  | { type: "text"; heading: string; value: string; minHeight?: number; pageBreakBefore?: boolean }
+  // emphasis = ตัวหนา ใช้กับข้อความเตือนที่ต้องเห็นทันทีบนกระดาษ (เช่น "ยังไม่มีสำเนาสัญญาในระบบ")
+  | { type: "text"; heading: string; value: string; minHeight?: number; emphasis?: boolean; pageBreakBefore?: boolean }
   | { type: "terms"; heading: string; items: string[]; pageBreakBefore?: boolean }
   | { type: "table"; heading?: string; columns: FormTableColumn[]; rows: FormTableRow[]; pageBreakBefore?: boolean };
 /** ฟิลด์เดิม (role/nameValue/lines) ยังใช้ได้ตามเดิม — ใบ FM-IT-19/20 ไม่ต้องแก้อะไรเลย
@@ -41,6 +42,9 @@ export type FormSpec = {
   sections: FormSection[];
   signatures: FormSignature[];
   footer?: string;
+  /** ข้อความรับรองชิดเหนือบล็อกลายเซ็นของหน้าสุดท้าย (เช่น "ได้ตรวจสอบแล้วว่า…") — ต้องแยกจาก sections
+   *  เพราะบล็อกลายเซ็นถูกดันไปก้นหน้า ถ้าเป็น section ธรรมดาจะลอยห่างจากลายเซ็นที่มันรับรอง */
+  signatureNote?: string;
   /** ใส่โลโก้ SEMed ที่หัวฟอร์ม */
   logo?: boolean;
   /** โหมดประหยัดหมึก — เผื่ออนาคต (ฟอร์มเป็นขาว-ดำอยู่แล้วโดยดีไซน์) */
@@ -245,7 +249,7 @@ function FormDoc({ spec }: { spec: FormSpec }) {
                 <View key={i}>
                   <Text style={[st.sectionHead, { borderBottomWidth: 0 }]}>{safeText(sec.heading)}</Text>
                   <View style={[st.textBox, { minHeight: sec.minHeight ?? 60 }]}>
-                    <Text style={st.textValue}>{safeText(sec.value || "-")}</Text>
+                    <Text style={sec.emphasis ? [st.textValue, { fontWeight: "bold" }] : st.textValue}>{safeText(sec.value || "-")}</Text>
                   </View>
                 </View>
               );
@@ -270,12 +274,27 @@ function FormDoc({ spec }: { spec: FormSpec }) {
               (ยุบเป็น 0 เองถ้าเนื้อหายาวจนเต็มหน้าอยู่แล้ว ไม่ต้องเช็คเงื่อนไขเพิ่ม) */}
           <View style={{ flex: 1 }} />
 
-          {/* ช่องเซ็นของหน้านี้เท่านั้น — ไม่ระบุ page = ผูกกับหน้าสุดท้ายเสมอ (ค่าเริ่มต้นของฟอร์มหน้าเดียว) */}
-          <SignatureRows
-            signatures={spec.signatures.filter((s) => (s.page ?? lastPageIndex) === pi)}
-            {...resolveFormPalette(spec.inkSaver)}
-            accent={accent ?? undefined}
-          />
+          {/* ช่องเซ็นของหน้านี้เท่านั้น — ไม่ระบุ page = ผูกกับหน้าสุดท้ายเสมอ (ค่าเริ่มต้นของฟอร์มหน้าเดียว)
+              มี signatureNote = ห่อข้อความรับรอง+ลายเซ็นเป็นก้อนเดียว wrap={false} — ถ้าเนื้อหายาวจนลายเซ็นต้อง
+              ขึ้นหน้าใหม่ ข้อความรับรองต้องตามไปด้วยเสมอ ไม่ใช่ค้างอยู่ท้ายหน้าเดิมโดยไม่มีใครเซ็นใต้มัน */}
+          {spec.signatureNote && pi === lastPageIndex ? (
+            <View wrap={false}>
+              <Text style={{ fontSize: 10.5, lineHeight: 1.5, marginTop: 10, textAlign: "center" }}>
+                {safeText(spec.signatureNote)}
+              </Text>
+              <SignatureRows
+                signatures={spec.signatures.filter((s) => (s.page ?? lastPageIndex) === pi)}
+                {...resolveFormPalette(spec.inkSaver)}
+                accent={accent ?? undefined}
+              />
+            </View>
+          ) : (
+            <SignatureRows
+              signatures={spec.signatures.filter((s) => (s.page ?? lastPageIndex) === pi)}
+              {...resolveFormPalette(spec.inkSaver)}
+              accent={accent ?? undefined}
+            />
+          )}
 
           <Text style={st.footer} fixed>{safeText(spec.footer ?? `${spec.formCode ?? ""} · ${spec.org}`)}</Text>
         </Page>
