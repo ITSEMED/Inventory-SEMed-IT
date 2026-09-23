@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Wrench, CalendarClock, Inbox, PackageX, Boxes, UserX, CheckCircle2, ChevronRight, ChevronDown, Flame, Sun, Layers, KeyRound, Target, GanttChartSquare, FileClock, Palette, AlarmClock, ThumbsUp, MessageSquare, BellRing, ShoppingCart, CalendarPlus } from "lucide-react";
+import { Wrench, CalendarClock, Inbox, PackageX, Boxes, UserX, CheckCircle2, ChevronRight, ChevronDown, Flame, Sun, Layers, KeyRound, Target, GanttChartSquare, FileClock, Palette, AlarmClock, ThumbsUp, MessageSquare, BellRing, ShoppingCart, CalendarPlus, PackageCheck } from "lucide-react";
 import type { AlertItem, NoOwnerAlertItem, StockAlertItem, PendingRequestAlertItem, PendingAccessRequestAlertItem } from "@/lib/alerts";
 import { AssignOwnerRow } from "@/components/today/assign-owner-row";
 import { QuickReceiveStockRow } from "@/components/today/quick-receive-stock-row";
@@ -31,6 +31,7 @@ export type TodayData = {
   projectChangeRequestPending: AlertItem[];
   pendingProcurementRequests: AlertItem[];
   pendingLoanRequests: AlertItem[];
+  procurementStockArrived: AlertItem[];
 };
 
 type Key = keyof TodayData;
@@ -58,6 +59,7 @@ const MODULES: { key: Key; title: string; icon: typeof Wrench; urgency: Urgency;
   { key: "projectChangeRequestPending", title: "คำขอแก้ไขโครงการรออนุมัติ", icon: FileClock, urgency: "backlog", empty: "ไม่มีคำขอแก้ไขโครงการค้าง" },
   { key: "pendingProcurementRequests", title: "คำขอเบิกของรอตรวจสอบ", icon: ShoppingCart, urgency: "backlog", empty: "ไม่มีคำขอเบิกของค้าง" },
   { key: "pendingLoanRequests", title: "คำขอยืมของรออนุมัติ", icon: CalendarPlus, urgency: "backlog", empty: "ไม่มีคำขอยืมของค้าง" },
+  { key: "procurementStockArrived", title: "ของเข้าแล้ว รอจ่ายตามคำขอ", icon: PackageCheck, urgency: "backlog", empty: "ไม่มีคำขอที่ของเข้าแล้วแต่ยังไม่จ่าย" },
 ];
 
 // สีอิงภาษาคัดแยกอาการฉุกเฉินของ รพ. (แดง/เหลือง/เขียว) แทนฟ้าที่ไม่มีความหมายเชิงคัดแยกในบริบทนี้ —

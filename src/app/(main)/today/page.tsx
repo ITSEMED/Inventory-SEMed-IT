@@ -18,7 +18,7 @@ export default async function TodayPage() {
     a.kpiPending.length + a.projectOverdue.length + a.projectChangeRequestPending.length +
     a.hisPendingRequests.length + a.crmPendingRequests.length + a.designPendingRequests.length + a.designOverdue.length +
     a.reporterConfirmed.length + a.reporterReplied.length + a.ackOverdue.length +
-    a.pendingProcurementRequests.length + a.pendingLoanRequests.length;
+    a.pendingProcurementRequests.length + a.pendingLoanRequests.length + a.procurementStockArrived.length;
   return (
     <PageShell subnav={<TodaySubnav />} title="งานประจำวัน" subtitle={total > 0 ? `${total} รายการที่ทีมต้องลงมือทำ` : "ไม่มีงานค้าง"}>
       <div className="flex justify-end">
@@ -49,6 +49,7 @@ export default async function TodayPage() {
           projectChangeRequestPending: a.projectChangeRequestPending,
           pendingProcurementRequests: a.pendingProcurementRequests,
           pendingLoanRequests: a.pendingLoanRequests,
+          procurementStockArrived: a.procurementStockArrived,
         }}
       />
     </PageShell>

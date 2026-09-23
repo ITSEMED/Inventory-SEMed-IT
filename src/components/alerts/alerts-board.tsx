@@ -50,6 +50,7 @@ export type AlertsData = {
   projectChangeRequestPending: AlertItem[];
   pendingProcurementRequests: AlertItem[];
   pendingLoanRequests: AlertItem[];
+  procurementStockArrived: AlertItem[];
   notInspected: number;
   suppressed: SuppressedAlert[];
 };

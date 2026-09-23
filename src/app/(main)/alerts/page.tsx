@@ -48,6 +48,7 @@ export default async function AlertsPage() {
           projectChangeRequestPending: a.projectChangeRequestPending,
           pendingProcurementRequests: a.pendingProcurementRequests,
           pendingLoanRequests: a.pendingLoanRequests,
+          procurementStockArrived: a.procurementStockArrived,
           notInspected: a.notInspected,
           suppressed: a.suppressed,
         }}

@@ -82,6 +82,7 @@ export type Alerts = {
   projectChangeRequestPending: AlertItem[]; // คำขอแก้ไขโครงการที่ยังรออนุมัติ
   pendingProcurementRequests: AlertItem[]; // คำขอเบิกของใหม่รอ IT ตรวจสอบ (ยังมีรายการ pending — ครอบใบที่ตรวจของชำรุดแล้วด้วย)
   pendingLoanRequests: AlertItem[]; // คำขอยืมของใหม่รออนุมัติ (status="requested")
+  procurementStockArrived: AlertItem[]; // รายการ "รอของเข้า" ที่คลังมีของแล้ว — IT จ่ายต่อได้ทันที
   notInspected: number;       // ยังไม่ตรวจ PM ปีปัจจุบัน (นับ)
   urgentCount: number;        // สำหรับกระดิ่ง (≤30 วัน + ของหมด)
   suppressed: SuppressedAlert[]; // ที่ถูกรับทราบ/พักไว้ (ถูกตัดออกจาก 17 หมวดข้างบนแล้ว)
@@ -139,7 +140,7 @@ export const ALERT_QUERY_CAP = {
   warrantyExpired: 50, noOwner: 100, pendingRequests: 50, pmOverdue: 50, pmDueToday: 50, overdueLoan: 50,
   pendingAccessRequests: 50, programmerPendingRequests: 50, designPendingRequests: 50, designOverdue: 50,
   reporterConfirmed: 50, reporterReplied: 50, ackOverdue: 50,
-  pendingProcurementRequests: 50, pendingLoanRequests: 50,
+  pendingProcurementRequests: 50, pendingLoanRequests: 50, procurementStockArrived: 200,
   // programmerPendingRequests = เพดานของ query รวม HIS+CRM ที่ยังยิงครั้งเดียวแล้วค่อยแยกกองใน JS
 } as const;
 
@@ -157,7 +158,7 @@ export async function getAlerts(): Promise<Alerts> {
   const todayEnd = new Date(); todayEnd.setHours(23, 59, 59, 999);
   const in60 = new Date(Date.now() + CONTRACT_EXPIRY_WINDOW_DAYS * 86400000);
 
-  const [warrantyRows, warrantyExpiredRows, upsRows, simRows, netSimRows, softwareRows, stockRows, noOwnerRows, overdueRepairRows, dueTodayRepairRows, pendingRequestRows, pmOverdueRows, pmDueTodayRows, ispRows, componentWarrantyRows, contractRows, activeCount, inspectedCount, overdueLoanRows, softwareRegisterRows, pendingAccessRequestRows, agentOfflineRows, agentEdrMissingRows, agentCriticalChangeRows, m365OrphanRows, m365VanishedRows, projectOverdueRows, projectChangeRequestPendingRows, programmerPendingRequestRows, designPendingRequestRows, designOverdueRows, reporterConfirmedRows, reporterRepliedRows, unacknowledgedRows, pendingProcurementRequestRows, pendingLoanRequestRows] = await Promise.all([
+  const [warrantyRows, warrantyExpiredRows, upsRows, simRows, netSimRows, softwareRows, stockRows, noOwnerRows, overdueRepairRows, dueTodayRepairRows, pendingRequestRows, pmOverdueRows, pmDueTodayRows, ispRows, componentWarrantyRows, contractRows, activeCount, inspectedCount, overdueLoanRows, softwareRegisterRows, pendingAccessRequestRows, agentOfflineRows, agentEdrMissingRows, agentCriticalChangeRows, m365OrphanRows, m365VanishedRows, projectOverdueRows, projectChangeRequestPendingRows, programmerPendingRequestRows, designPendingRequestRows, designOverdueRows, reporterConfirmedRows, reporterRepliedRows, unacknowledgedRows, pendingProcurementRequestRows, pendingLoanRequestRows, awaitingStockItemRows] = await Promise.all([
     prisma.asset.findMany({
       where: { warrantyEnd: { gte: now, lte: in90 }, status: { in: ["active", "spare"] } },
       include: { category: { select: { nameTh: true } } },
@@ -364,7 +365,22 @@ export async function getAlerts(): Promise<Alerts> {
       select: { id: true, loanNo: true, borrowerName: true, borrowerSurname: true, purpose: true, createdAt: true },
       orderBy: { createdAt: "desc" }, take: ALERT_QUERY_CAP.pendingLoanRequests,
     }),
+    // รายการ "รอของเข้า" ของใบที่ยังเปิด — ต่อท้ายเสมอ (destructuring ข้างบนเป็น positional)
+    prisma.procurementRequestItem.findMany({
+      where: { status: "awaiting_stock", request: { deletedAt: null, status: { notIn: ["issued", "rejected", "cancelled"] } } },
+      select: {
+        id: true, itemDescription: true, quantity: true, issuedQty: true, stockItemId: true, createdStockItemId: true,
+        request: { select: { id: true, requestNo: true, reporterName: true } },
+      },
+      orderBy: { id: "asc" }, take: ALERT_QUERY_CAP.procurementStockArrived,
+    }),
   ]);
+  // คงเหลือของคลังที่รายการเหล่านั้นรออยู่ — createdStockItemId ไม่มี relation ใน schema จึงดึงแยกรอบเดียว
+  const awaitedStockIds = [...new Set(awaitingStockItemRows.map((i) => i.stockItemId ?? i.createdStockItemId).filter((x): x is number => x != null))];
+  const awaitedStock = awaitedStockIds.length
+    ? await prisma.stockItem.findMany({ where: { id: { in: awaitedStockIds }, onHand: { gt: 0 } }, select: { id: true, name: true, onHand: true, unit: true } })
+    : [];
+  const inStockById = new Map(awaitedStock.map((s) => [s.id, s]));
 
   const warranty: AlertItem[] = warrantyRows.map((a) => ({
     entityId: a.id, conditionParts: ymd(a.warrantyEnd),
@@ -600,6 +616,18 @@ export async function getAlerts(): Promise<Alerts> {
     sub: `${l.purpose} · รออนุมัติ`, href: `/loans/${l.loanNo}`, days: null,
   }));
 
+  const procurementStockArrived: AlertItem[] = awaitingStockItemRows.flatMap((i) => {
+    const s = inStockById.get(i.stockItemId ?? i.createdStockItemId ?? -1);
+    if (!s) return [];
+    const want = Math.max(0, i.quantity - i.issuedQty);
+    return [{
+      entityId: i.id, conditionParts: String(s.onHand > 0),
+      name: `${i.request.requestNo} · ${i.request.reporterName}`,
+      sub: `${i.itemDescription} ×${want} · คลังมี ${s.onHand} ${s.unit}${s.onHand < want ? " (ไม่พอทั้งหมด)" : ""}`,
+      href: `/procurement/${i.request.requestNo}?issue=${i.id}`, days: null,
+    }];
+  });
+
   // ตัดรายการที่ถูกรับทราบ/พักไว้ออกก่อนนับและก่อนส่งต่อทุก surface
   const { visible, suppressed } = await applyAcks({
     warranty, warrantyExpired, upsBattery, sim, software, softwareRegister, componentWarranty,
@@ -609,7 +637,7 @@ export async function getAlerts(): Promise<Alerts> {
     kpiPending, projectOverdue, projectChangeRequestPending,
     hisPendingRequests, crmPendingRequests, designPendingRequests, designOverdue,
     reporterConfirmed, reporterReplied, ackOverdue,
-    pendingProcurementRequests, pendingLoanRequests,
+    pendingProcurementRequests, pendingLoanRequests, procurementStockArrived,
   }, now);
 
   // เลขแดงบนกระดิ่ง = "ต้องลงมือวันนี้" เท่านั้น — กฎว่าหมวดไหนนับ/ไม่นับอยู่ที่ registry ที่เดียว

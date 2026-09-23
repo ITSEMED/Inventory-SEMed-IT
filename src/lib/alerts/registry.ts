@@ -2,7 +2,7 @@ import {
   ShieldAlert, ShieldOff, BatteryWarning, Signal, Boxes, PackageX, AppWindow,
   UserX, Wrench, Inbox, CalendarClock, Wifi, Cpu, FileText, Clock, CalendarRange, KeyRound,
   WifiOff, ShieldX, History, UserMinus, GanttChartSquare, FileClock, Palette, AlarmClock,
-  ThumbsUp, MessageSquare, BellRing, ShoppingCart, CalendarPlus,
+  ThumbsUp, MessageSquare, BellRing, ShoppingCart, CalendarPlus, PackageCheck,
 } from "lucide-react";
 import { isRedTier } from "@/lib/utils/alert-throttle";
 
@@ -65,7 +65,8 @@ export type AlertCategoryKey =
   | "reporterReplied"
   | "ackOverdue"
   | "pendingProcurementRequests"
-  | "pendingLoanRequests";
+  | "pendingLoanRequests"
+  | "procurementStockArrived";
 
 export type AlertCategoryMeta = {
   key: AlertCategoryKey;
@@ -121,6 +122,9 @@ export const ALERT_CATEGORIES: AlertCategoryMeta[] = [
   // ProcurementRequest/AssetLoan ที่ status="requested" เลยสักจุด ทั้งที่เป็น "งานใหม่รอ IT รับเรื่อง"
   // ความหมายเดียวกับ pendingRequests/pendingAccessRequests ที่มีอยู่แล้ว) ผู้ใช้ขอ 2569-09-18
   { key: "pendingProcurementRequests", title: "คำขอเบิกของรอตรวจสอบ", digestLabel: "🛒 คำขอเบิกของรอตรวจสอบ", icon: ShoppingCart, severity: "info", empty: "ไม่มีคำขอเบิกของค้าง", href: "/procurement", surfaces: ALL, kind: "state", entity: "procurement_request", redRule: "always" },
+  // ของเข้าคลังแล้วแต่คำขอเบิกยังรอ ("รอของเข้า") — คิดจากสภาพปัจจุบัน (คงเหลือ > 0) จึงครอบทุกทางที่สต็อก
+  // เพิ่ม (รับเข้า/คืน/ปรับยอด/สร้างรายการใหม่) ไม่ต้องพึ่งจังหวะกดรับเข้า (แก้ 2569-09-23)
+  { key: "procurementStockArrived", title: "ของเข้าแล้ว รอจ่ายตามคำขอ", digestLabel: "📦 ของเข้าแล้ว รอจ่ายตามคำขอ", icon: PackageCheck, severity: "warning", empty: "ไม่มีคำขอที่ของเข้าแล้วแต่ยังไม่จ่าย", href: "/procurement", surfaces: ALL, kind: "state", entity: "procurement_request", redRule: "always" },
   { key: "pendingLoanRequests", title: "คำขอยืมของรออนุมัติ", digestLabel: "📅 คำขอยืมของรออนุมัติ", icon: CalendarPlus, severity: "info", empty: "ไม่มีคำขอยืมของค้าง", href: "/loans", surfaces: ALL, kind: "state", entity: "loan", redRule: "always" },
 
   // ── นับถอยหลัง — แดงเมื่อ ≤30 วัน ที่เหลือแสดงได้แต่ไม่บวกเลข ──
