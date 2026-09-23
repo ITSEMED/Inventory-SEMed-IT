@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { FileText, ClipboardCheck, Truck, PackageCheck, XCircle } from "lucide-react";
 import type { ProcurementStatus, ProcurementItemStatus } from "@prisma/client";
 import { cn, formatDate, formatDateTime } from "@/lib/utils";
-import { PROC_STATUS_TH } from "@/lib/procurement";
+import { PROC_STATUS_TH, procColumnOf } from "@/lib/procurement";
 import { buildProcSteps, procItemSummary } from "@/lib/procurement-flow";
 import { loanProgress } from "@/lib/loan-progress";
 import { FlowTracker, type FlowStep, type FlowTone } from "@/components/ui/flow-tracker";
@@ -16,8 +16,8 @@ import { FlowTracker, type FlowStep, type FlowTone } from "@/components/ui/flow-
 
 const STEP_ICON: Record<string, ReactNode> = {
   requested: <FileText className="h-5 w-5" aria-hidden="true" />,
-  verified: <ClipboardCheck className="h-5 w-5" aria-hidden="true" />,
-  ordered: <Truck className="h-5 w-5" aria-hidden="true" />,
+  review: <ClipboardCheck className="h-5 w-5" aria-hidden="true" />,
+  awaiting: <Truck className="h-5 w-5" aria-hidden="true" />,
   issued: <PackageCheck className="h-5 w-5" aria-hidden="true" />,
 };
 
@@ -38,12 +38,9 @@ export type ProcTrackerData = {
   neededByDate: Date | string | null;
   verifiedAt: Date | string | null;
   verifiedByEmail: string | null;
-  orderedAt: Date | string | null;
-  poNumber: string | null;
-  vendorName: string | null;
   closedAt: Date | string | null;
   reporterName: string;
-  items: { status: ProcurementItemStatus }[];
+  items: { status: ProcurementItemStatus; quantity: number; issuedQty: number }[];
 };
 
 const asDate = (v: Date | string | null | undefined): Date | null => {
@@ -80,7 +77,7 @@ export function ProcurementTracker({ req, actions }: { req: ProcTrackerData; act
     : "ok";
 
   const headline =
-    dead ? `คำขอนี้ถูก${req.status === "rejected" ? "ตีกลับ" : "ยกเลิก"}แล้ว — หยุดที่ขั้นที่ทำไปแล้ว`
+    dead ? `คำขอนี้${req.status === "rejected" ? "ไม่ได้รับการอนุมัติ" : "ถูกยกเลิก"}แล้ว — หยุดที่ขั้นที่ทำไปแล้ว`
     : done ? (p?.lateDays ? `จ่ายอุปกรณ์ครบแล้ว แต่ช้ากว่าที่ต้องการ ${p.lateDays} วัน` : "จ่ายอุปกรณ์ครบแล้ว")
     : !p ? "ยังไม่ได้ระบุวันที่ต้องการของ — ไม่มีเส้นตายให้ติดตาม"
     : p.tone === "overdue" ? `เลยวันที่ต้องการของมาแล้ว ${p.daysOverdue} วัน`
@@ -92,14 +89,15 @@ export function ProcurementTracker({ req, actions }: { req: ProcTrackerData; act
     : summary.awaitingStock > 0 ? `มี ${summary.awaitingStock} รายการรอของเข้าคลัง`
     : null;
 
-  const steps: FlowStep[] = buildProcSteps(req).map((s) => {
+  const col = procColumnOf(req.status, req.items);
+  const statusLabel = col === "awaiting" ? "รอของเข้า" : PROC_STATUS_TH[req.status];
+  const steps: FlowStep[] = buildProcSteps(req, req.items).map((s) => {
     const at = s.key === "requested" ? created
-      : s.key === "verified" ? asDate(req.verifiedAt)
-      : s.key === "ordered" ? asDate(req.orderedAt)
-      : done ? closed : null;
+      : s.key === "review" ? asDate(req.verifiedAt)
+      : s.key === "issued" && done ? closed : null;
     const sub = s.key === "requested" ? req.reporterName
-      : s.key === "verified" ? req.verifiedByEmail
-      : s.key === "ordered" ? (req.vendorName ?? req.poNumber)
+      : s.key === "review" ? req.verifiedByEmail
+      : s.key === "awaiting" && summary.awaitingStock > 0 ? `${summary.awaitingStock} รายการ`
       : s.key === "issued" && summary.qtyTotal > 0 ? `${summary.qtyIssued}/${summary.qtyTotal} ชิ้น`
       : null;
     const isLastTodo = s.key === "issued" && s.state !== "done";
@@ -112,7 +110,7 @@ export function ProcurementTracker({ req, actions }: { req: ProcTrackerData; act
       sub,
       time: at ? (
         <span className="text-2xs tabular-nums text-muted-foreground">{formatDateTime(at)}</span>
-      ) : s.state === "done" ? (
+      ) : s.state === "done" && s.key !== "review" && s.key !== "awaiting" ? (
         // ใบเก่าที่คีย์ก่อนแก้บั๊กบันทึกเวลา — บอกตรง ๆ ห้าม backfill ด้วย createdAt (จะเป็นเวลาปลอม)
         <span className="text-2xs text-muted-foreground">ไม่ได้บันทึกเวลา</span>
       ) : isLastTodo && tone === "overdue" && needed ? (
@@ -137,9 +135,9 @@ export function ProcurementTracker({ req, actions }: { req: ProcTrackerData; act
       statusSlot={
         <>
           <span className="text-xs text-muted-foreground">สถานะตอนนี้</span>
-          <span className={cn("inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold", STATUS_CLS[req.status])}>
+          <span className={cn("inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold", col === "awaiting" ? STATUS_CLS.ordered : STATUS_CLS[req.status])}>
             {dead && <XCircle className="h-3.5 w-3.5" aria-hidden="true" />}
-            {PROC_STATUS_TH[req.status]}
+            {statusLabel}
           </span>
         </>
       }
@@ -164,6 +162,7 @@ export function ProcurementTracker({ req, actions }: { req: ProcTrackerData; act
         text: [
           `จ่ายแล้ว ${summary.qtyIssued} จาก ${summary.qtyTotal} ชิ้น`,
           summary.qtyTotal > summary.qtyIssued ? `ค้าง ${summary.qtyTotal - summary.qtyIssued}` : null,
+          summary.rejected > 0 ? `ไม่อนุมัติ ${summary.rejected} รายการ` : null,
           summary.cancelled > 0 ? `ตัดออก ${summary.cancelled} รายการ` : null,
         ].filter(Boolean).join(" · "),
       } : null}

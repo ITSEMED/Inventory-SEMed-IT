@@ -10,6 +10,7 @@ import { StockScanButton } from "@/components/stock/stock-scan-button";
 import { type RestockItem } from "@/components/stock/restock-banner";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { getStockBrands, getStockUnits, getStockLocations, getStockVariantLabels } from "@/lib/lookups";
+import { buildReorderRows } from "@/lib/stock-reorder";
 import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
 
 export const dynamic = "force-dynamic";
@@ -64,7 +65,7 @@ const getCachedStockData = unstable_cache(
         where: { txnType: "receive", vendorId: { not: null } },
         distinct: ["stockItemId"],
         orderBy: { createdAt: "desc" },
-        select: { stockItemId: true, vendor: { select: { name: true } } },
+        select: { stockItemId: true, unitPrice: true, vendor: { select: { name: true } } },
       }),
       // ค้างเบิก — ดู "รายชิ้น" (ProcurementRequestItem) ไม่ใช่สถานะใบ จึงครอบคลุมใบที่จ่ายไปแล้วบางชิ้น
       // กรองใบที่ถูกลบ/ตีกลับ/ยกเลิกออก ไม่งั้นรายการที่ไม่มีใครจะจ่ายแล้วยังค้างเป็นตัวเลขตลอดไป
@@ -74,7 +75,8 @@ const getCachedStockData = unstable_cache(
           request: { deletedAt: null, status: { notIn: ["rejected", "cancelled"] } },
         },
         select: {
-          id: true, itemDescription: true, quantity: true, status: true,
+          id: true, itemDescription: true, quantity: true, issuedQty: true, status: true,
+          stockItemId: true, createdStockItemId: true,
           request: { select: { requestNo: true, reporterName: true, department: { select: { name: true } } } },
         },
         orderBy: { id: "desc" },
@@ -86,13 +88,16 @@ const getCachedStockData = unstable_cache(
     // string ธรรมดา แล้ว `.toISOString()` ที่บรรทัดข้างล่าง (`rows` mapping) จะ throw ทันที
     // แปลงเป็นสตริงวันที่ล้วนตรงนี้เลย (ก่อน return ออกจากฟังก์ชัน cache) กันปัญหาถาวร
     const itemsSafe = items.map((i) => ({ ...i, warrantyEnd: i.warrantyEnd ? i.warrantyEnd.toISOString().slice(0, 10) : null }));
-    return { items: itemsSafe, departments, categories, employees, sites, issueTxns, monthTxns, vendors, latestReceives, pendingItems };
+    // Decimal → number ตรงนี้ด้วย เหตุผลเดียวกับ warrantyEnd (JSON round-trip ของ unstable_cache)
+    const latestReceivesSafe = latestReceives.map((t) => ({ ...t, unitPrice: t.unitPrice != null ? Number(t.unitPrice) : null }));
+    return { items: itemsSafe, departments, categories, employees, sites, issueTxns, monthTxns, vendors, latestReceives: latestReceivesSafe, pendingItems };
   },
   ["stock-page-data"],
   { revalidate: 60, tags: [PAGE_CACHE_TAGS.stock] }
 );
 
-export default async function StockPage() {
+export default async function StockPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
+  const { tab } = await searchParams;
   const [{ items, departments, categories, employees, sites, issueTxns, monthTxns, vendors, latestReceives, pendingItems }, stockBrands, stockUnits, stockLocations, stockVariantLabels] = await Promise.all([
     getCachedStockData(),
     getStockBrands(),
@@ -141,6 +146,16 @@ export default async function StockPage() {
     .filter((r) => r.onHand <= 0 || (r.reorderLevel > 0 && r.onHand <= r.reorderLevel))
     .map((r) => ({ id: r.id, name: r.name, unit: r.unit, onHand: r.onHand, reorderLevel: r.reorderLevel, status: r.onHand <= 0 ? ("out" as const) : ("low" as const) }))
     .sort((a, b) => (a.status === b.status ? a.onHand - b.onHand : a.status === "out" ? -1 : 1));
+  // แท็บ "ต้องสั่ง" — ยอดสำหรับเขียน PR (สูตรอยู่ lib/stock-reorder.ts ที่เดียว)
+  const reorder = buildReorderRows(
+    items.map((i) => ({ id: i.id, name: i.name, unit: i.unit, onHand: i.onHand, reorderLevel: i.reorderLevel, brand: i.brand, model: i.model, categoryName: i.category?.nameTh ?? null })),
+    pendingItems.filter((i) => i.status === "awaiting_stock").map((i) => ({
+      stockItemId: i.stockItemId ?? i.createdStockItemId ?? null,
+      itemDescription: i.itemDescription, quantity: i.quantity, issuedQty: i.issuedQty,
+      requestNo: i.request.requestNo, reporterName: i.request.reporterName,
+    })),
+    latestReceives.map((t) => ({ stockItemId: t.stockItemId, vendorName: t.vendor?.name ?? null, unitPrice: t.unitPrice })),
+  );
   const employeeOptions = employees.map((e) => ({ id: e.id, fullName: e.fullName, department: e.department?.name ?? null }));
 
   const inventoryValue = items.reduce((sum, i) => sum + i.onHand * (i.unitPrice ? Number(i.unitPrice) : 0), 0);
@@ -207,7 +222,7 @@ export default async function StockPage() {
       secondary: `${i.request.requestNo} · ${i.request.reporterName}${i.request.department ? ` (${i.request.department.name})` : ""}`,
       meta: i.status === "pending" ? "พร้อมจ่าย" : "รอของเข้า",
       badge: i.status === "pending" ? "พร้อมจ่าย" : "รอของเข้า",
-      href: "/procurement",
+      href: `/procurement/${i.request.requestNo}`,
     })),
   };
 
@@ -227,6 +242,7 @@ export default async function StockPage() {
       </div>
       <StockDashboard
         stats={stats} lists={stockLists} rows={rows} restockItems={restockItems} issueHistory={issueHistory}
+        reorder={reorder} initialTab={tab === "reorder" ? "low" : undefined}
         departments={departments} categories={categories} employees={employeeOptions} sites={sites}
         vendorNames={vendors.map((v) => v.name)} brands={stockBrands} units={unitOptions} locations={stockLocations} variantLabels={stockVariantLabels}
       />

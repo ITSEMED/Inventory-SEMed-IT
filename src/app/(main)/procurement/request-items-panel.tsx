@@ -1,13 +1,13 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { ChevronDown, PackageOpen, PackageCheck, Ban, Truck, Hand, Pencil } from "lucide-react";
+import { ChevronDown, PackageOpen, PackageCheck, Ban, Truck, Hand, Pencil, XCircle } from "lucide-react";
 import { cn, formatCurrency, formatDate } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import type { ProcIssueEvent } from "@/lib/queries/procurement-request-row";
 import {
   PROC_ITEM_TH, ITEM_STATUS_CLASS, PENDING_REASON_TH,
-  isPartiallyIssued, outstandingQty, pendingReason, outstandingSummary,
+  isPartiallyIssued, outstandingQty, pendingReason, outstandingSummary, isDropped,
   type ItemStatus, type PendingReason,
 } from "@/lib/procurement";
 
@@ -24,6 +24,8 @@ export type PanelItem = {
   companyName: string | null;
   /** ประวัติการจ่ายรายครั้ง — ว่างถ้ายังไม่เคยจ่าย (ดู "Issue event" ใน CONTEXT.md) */
   issues: ProcIssueEvent[];
+  /** เหตุผลที่ไม่อนุมัติ/ตัดออก */
+  resolutionNote: string | null;
 };
 
 type Handlers = {
@@ -31,6 +33,8 @@ type Handlers = {
   onIssue: (it: PanelItem) => void;
   onAwaitStock: (it: PanelItem) => void;
   onCancelItem: (it: PanelItem) => void;
+  /** ไม่อนุมัติ — การตัดสินของ IT (ผู้ขอเห็นเหตุผล) ต่างจาก "ตัดออก" ที่ใช้เอาส่วนที่เหลือออก */
+  onRejectItem: (it: PanelItem) => void;
   onEdit: (it: PanelItem) => void;
 };
 
@@ -40,14 +44,14 @@ type Handlers = {
  * ใบที่มี 10 รายการแล้วจ่ายไปครึ่งหนึ่ง เดิมต้องไล่อ่านทีละการ์ดเพื่อหาว่าเหลือตัวไหน
  * ตอนนี้ของค้างอยู่บนสุดและกางไว้เสมอ ส่วนที่จบแล้วยุบเก็บ — เลขบรรทัดยังอยู่บนการ์ดเพื่ออ้างอิงกับใบกระดาษ
  */
-export function RequestItemsPanel({ items, requestClosed, onIssue, onAwaitStock, onCancelItem, onEdit }: {
+export function RequestItemsPanel({ items, requestClosed, onIssue, onAwaitStock, onCancelItem, onRejectItem, onEdit }: {
   items: PanelItem[];
 } & Handlers) {
-  const h = { requestClosed, onIssue, onAwaitStock, onCancelItem, onEdit };
+  const h = { requestClosed, onIssue, onAwaitStock, onCancelItem, onRejectItem, onEdit };
 
   const outstanding = items.filter((i) => outstandingQty(i) > 0);
-  const issued = items.filter((i) => i.status !== "cancelled" && outstandingQty(i) === 0);
-  const cancelled = items.filter((i) => i.status === "cancelled");
+  const issued = items.filter((i) => !isDropped(i.status) && outstandingQty(i) === 0);
+  const cancelled = items.filter((i) => isDropped(i.status));
 
   // ค้างเพราะ "ของมีแล้วรอ IT กด" กับ "รอร้านส่ง" เป็นคนละงานคนละคน จึงแยกหัวข้อย่อย
   const ready = outstanding.filter((i) => pendingReason(i) === "ready");
@@ -72,7 +76,7 @@ export function RequestItemsPanel({ items, requestClosed, onIssue, onAwaitStock,
 
       {/* กางไว้ตั้งแต่แรก (2569-09-21) — ของที่จ่ายไปแล้วคือสิ่งที่คนเปิดใบนี้ย้อนมาดูบ่อยที่สุด
           (ใครได้อะไรไปบ้าง/เลขครุภัณฑ์ที่ออกให้) การต้องกดเปิดทุกครั้งทำให้ข้อมูลนี้เหมือนถูกซ่อน
-          ส่วน "ตัดออก" ยังยุบไว้เหมือนเดิม — เป็นของที่ไม่ได้จ่ายและไม่มีใครต้องตามต่อ */}
+          ส่วน "ไม่อนุมัติ/ตัดออก" ยังยุบไว้เหมือนเดิม — เป็นของที่ไม่ได้จ่ายและไม่มีใครต้องตามต่อ */}
       <Collapsible
         title="จ่ายแล้ว"
         count={issued.length}
@@ -83,7 +87,7 @@ export function RequestItemsPanel({ items, requestClosed, onIssue, onAwaitStock,
       </Collapsible>
 
       <Collapsible
-        title="ตัดออก"
+        title="ไม่อนุมัติ / ตัดออก"
         count={cancelled.length}
         icon={<Ban className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />}
       >
@@ -104,7 +108,7 @@ function SubGroup({ reason, items, icon, ...h }: { reason: PendingReason; items:
       <p className="mb-1.5 flex items-center gap-1.5 px-0.5 text-2xs font-semibold uppercase tracking-wide text-muted-foreground">
         {icon}
         {PENDING_REASON_TH[reason]} · {qty} ชิ้น
-        {reason === "awaiting_stock" && <span className="font-normal normal-case tracking-normal opacity-80">— ตามร้าน ไม่ใช่งานที่กดเองได้</span>}
+        {reason === "awaiting_stock" && <span className="font-normal normal-case tracking-normal opacity-80">— ของหมด รอรับเข้าคลัง (ดูยอดที่ต้องสั่งที่หน้าคลัง)</span>}
       </p>
       <div className="space-y-1.5">{items.map((it) => <ItemCard key={it.id} it={it} {...h} />)}</div>
     </div>
@@ -171,11 +175,11 @@ function IssueLog({ issues, fallbackUnitPrice }: { issues: ProcIssueEvent[]; fal
   );
 }
 
-function ItemCard({ it, requestClosed, onIssue, onAwaitStock, onCancelItem, onEdit }: { it: PanelItem } & Handlers) {
+function ItemCard({ it, requestClosed, onIssue, onAwaitStock, onCancelItem, onRejectItem, onEdit }: { it: PanelItem } & Handlers) {
   const remaining = outstandingQty(it);
   // เดิมปุ่มหายทันทีที่ status = issued — ตอนนี้ยึด "ยังเหลือให้จ่ายไหม" เป็นเกณฑ์แทน
   // ไม่งั้นบรรทัดที่จ่ายไป 1 จาก 2 จะจ่ายส่วนที่เหลือไม่ได้เลย
-  const actionable = remaining > 0 && it.status !== "cancelled" && !requestClosed;
+  const actionable = remaining > 0 && !isDropped(it.status) && !requestClosed;
   const partial = isPartiallyIssued(it);
 
   return (
@@ -184,7 +188,7 @@ function ItemCard({ it, requestClosed, onIssue, onAwaitStock, onCancelItem, onEd
       <div className="grid grid-cols-[1.75rem_minmax(0,1fr)_auto] items-start gap-x-3">
         <span className="pt-0.5 text-2xs tabular-nums text-muted-foreground">#{it.lineNo}</span>
         <div className="min-w-0">
-          <span className={cn("break-words text-xs font-medium text-foreground", it.status === "cancelled" && "line-through opacity-70")}>
+          <span className={cn("break-words text-xs font-medium text-foreground", isDropped(it.status) && "line-through opacity-70")}>
             {it.itemDescription}
           </span>
           {(it.brand || it.model) && (
@@ -222,6 +226,10 @@ function ItemCard({ it, requestClosed, onIssue, onAwaitStock, onCancelItem, onEd
 
       <IssueLog issues={it.issues} fallbackUnitPrice={it.unitPrice} />
 
+      {isDropped(it.status) && it.resolutionNote && (
+        <p className="mt-1 pl-[2.75rem] text-2xs text-muted-foreground">เหตุผล: <span className="text-foreground">{it.resolutionNote}</span></p>
+      )}
+
       {/* จ่ายไม่ครบต้องเห็นทันทีว่าค้างกี่ชิ้น — badge "รอของเข้า" อย่างเดียวไม่บอกจำนวน */}
       {partial && (
         <div className="mt-1.5 flex items-center gap-2 pl-[2.75rem]">
@@ -235,11 +243,21 @@ function ItemCard({ it, requestClosed, onIssue, onAwaitStock, onCancelItem, onEd
       )}
 
       {actionable && (
-        <div className="mt-2 flex items-center justify-end gap-1.5 border-t border-border/50 pt-2">
+        /* ตัดสินทีละรายการ: จ่าย (= อนุมัติ) / ของหมด รอของเข้า / ไม่อนุมัติ — ไม่มีขั้นอนุมัติแยก
+           "ตัดออก" เหลือไว้สำหรับรายการที่จ่ายไปบางส่วนแล้วและไม่จ่ายส่วนที่เหลือ */
+        <div className="mt-2 flex flex-wrap items-center justify-end gap-1.5 border-t border-border/50 pt-2">
           <Button size="sm" variant="ghost" aria-label={`แก้รายการ #${it.lineNo} (${it.itemDescription})`} onClick={() => onEdit(it)}><Pencil className="h-3.5 w-3.5" /></Button>
           <Button size="sm" onClick={() => onIssue(it)}>{partial ? `จ่ายที่เหลือ (${remaining})` : "จ่าย"}</Button>
-          {it.status !== "awaiting_stock" && <Button size="sm" variant="ghost" onClick={() => onAwaitStock(it)}>รอของเข้า</Button>}
-          <Button size="sm" variant="ghost" onClick={() => onCancelItem(it)}>ตัดออก</Button>
+          {it.status === "pending" && (
+            <Button size="sm" variant="ghost" className="gap-1" onClick={() => onAwaitStock(it)}><Truck className="h-3.5 w-3.5" aria-hidden="true" /> ของหมด รอของเข้า</Button>
+          )}
+          {it.issuedQty === 0 ? (
+            <Button size="sm" variant="ghost" className="gap-1 text-destructive hover:text-destructive" onClick={() => onRejectItem(it)}>
+              <XCircle className="h-3.5 w-3.5" aria-hidden="true" /> ไม่อนุมัติ
+            </Button>
+          ) : (
+            <Button size="sm" variant="ghost" onClick={() => onCancelItem(it)}>ตัดส่วนที่เหลือออก</Button>
+          )}
         </div>
       )}
     </div>

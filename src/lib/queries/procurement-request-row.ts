@@ -20,6 +20,8 @@ export type ProcItemRow = {
   /** ประวัติการจ่ายของรายการนี้ — **หลายครั้งได้** (ขอ 3 จ่าย 1 วันนี้ อีก 2 อาทิตย์หน้า คนละคนคนละวัน)
    *  ว่าง = ยังไม่เคยจ่าย หรือหน้าที่เรียกไม่ได้ขอข้อมูลส่วนนี้มา (หน้ารายการไม่ขอ — ใช้แค่ companyName) */
   issues: ProcIssueEvent[];
+  /** เหตุผลที่ไม่อนุมัติ/ตัดออก — ผู้ขอเห็นในหน้าติดตาม IT เห็นบนการ์ดรายการ */
+  resolutionNote: string | null;
 };
 
 /** การจ่ายของหนึ่งครั้ง (ดู "Issue event" ใน CONTEXT.md) — ประกอบจาก StockTransaction แถวเดียว */
@@ -81,6 +83,7 @@ type ProcurementRequestForRow = {
     id: number; lineNo: number; itemDescription: string; quantity: number; issuedQty: number;
     stockItemId: number | null; categoryId: number | null; status: ItemStatus; issueMode: string | null;
     createdAssetId: number | null; oldAssetId: number | null; requestKind: string;
+    resolutionNote: string | null;
     category: { code: string; nameTh: string } | null;
     stockItem: { brand: string | null; model: string | null; unitPrice: Prisma.Decimal | number | null; unit: string } | null;
   }[];
@@ -120,6 +123,7 @@ export function toProcRow(
       stockItemUnit: i.stockItem?.unit ?? null,
       companyName: companyByItemId?.get(i.id) ?? null,
       issues: issuesByItemId?.get(i.id) ?? [],
+      resolutionNote: i.resolutionNote,
     })),
   };
 }

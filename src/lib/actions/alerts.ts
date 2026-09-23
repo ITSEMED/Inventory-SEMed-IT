@@ -83,7 +83,8 @@ export async function getAlertPulse(): Promise<AlertPulseResult> {
         prisma.designRequest.count({ where: { status: "new", deletedAt: null } }),
         prisma.designRequest.count({ where: { deletedAt: null, status: { in: ["accepted", "in_progress", "waiting_info", "review"] }, committedDueDate: { lt: todayStart } } }),
         // คำขอเบิกของ/ยืมของใหม่ — เดิมไม่นับเลยแม้แต่ในกระดิ่ง (ดู registry.ts สำหรับที่มา)
-        prisma.procurementRequest.count({ where: { status: "requested", deletedAt: null } }),
+        // ต้องตรงกับ pendingProcurementRequests ใน lib/alerts.ts — มีรายการรอตัดสิน ไม่ใช่แค่ status="requested"
+        prisma.procurementRequest.count({ where: { status: { in: ["requested", "verified"] }, deletedAt: null, items: { some: { status: "pending" } } } }),
         prisma.assetLoan.count({ where: { status: "requested" } }),
         // "ใหม่ตั้งแต่ล้างการแจ้งเตือนล่าสุด" — เฉพาะ 4 หมวดที่เปิดป๊อปอัปได้ ใช้ createdAt (เวลาที่แจ้ง
         // เข้ามาจริง) ไม่ใช่ updatedAt (จะเด้งซ้ำทุกครั้งที่มีคนแก้ไขใบเดิม)

@@ -13,13 +13,9 @@ test("เข้าสถานะ 'ตรวจของชำรุด' คร�
   assert.deepEqual(s, { verifiedAt: NOW, verifiedByEmail: ME });
 });
 
-test("เข้าสถานะ 'อนุมัติแล้ว' ครั้งแรก ต้องบันทึกเวลาและคนทำ", () => {
-  const s = procurementStamp("approved", {}, NOW, ME);
-  assert.deepEqual(s, { approvedAt: NOW, approvedByEmail: ME });
-});
-
-test("เข้าสถานะ 'รอสั่งของ' ครั้งแรก ต้องบันทึกเวลา", () => {
-  assert.deepEqual(procurementStamp("ordered", {}, NOW, ME), { orderedAt: NOW });
+test("approved/ordered ไม่มีทางตั้งได้แล้ว — ไม่เขียนเวลาอะไรเพิ่ม (สั่งซื้ออยู่นอกระบบ)", () => {
+  assert.deepEqual(procurementStamp("approved", {}, NOW, ME), {});
+  assert.deepEqual(procurementStamp("ordered", {}, NOW, ME), {});
 });
 
 test("กลับไปกลับมาต้องไม่รีเซ็ตเวลาที่เคยตรวจจริง", () => {
@@ -35,32 +31,45 @@ test("ไม่มีอีเมลผู้ทำก็ยังบันท�
   assert.deepEqual(procurementStamp("verified", {}, NOW, null), { verifiedAt: NOW, verifiedByEmail: null });
 });
 
-// ── สถานะ 4 ขั้นบนตัวติดตาม ─────────────────────────────────────────────────
+// ── ขั้นบนตัวติดตาม (ขั้น "รอของเข้า" มีเฉพาะใบที่เคยรอของ) ─────────────────
 
-const states = (status: Parameters<typeof buildProcSteps>[0]["status"]) =>
-  buildProcSteps({ status }).map((s) => s.state);
+type St = Parameters<typeof buildProcSteps>[0]["status"];
+type It = Parameters<typeof buildProcSteps>[1];
+const steps = (status: St, items: It = []) => buildProcSteps({ status }, items);
+const states = (status: St, items: It = []) => steps(status, items).map((s) => s.state);
+const pending = [{ status: "pending" as const, quantity: 1, issuedQty: 0 }];
+const waiting = [{ status: "awaiting_stock" as const, quantity: 2, issuedQty: 0 }];
 
-test("ใบใหม่: ขั้นแรกผ่านแล้ว ขั้นถัดไปคือสิ่งที่กำลังรอ", () => {
-  assert.deepEqual(states("requested"), ["done", "active", "todo", "todo"]);
+test("ใบใหม่: ส่งแล้ว → กำลังรอ IT พิจารณา (ไม่มีขั้นรอของเพราะไม่เคยรอ)", () => {
+  assert.deepEqual(steps("requested", pending).map((s) => s.key), ["requested", "review", "issued"]);
+  assert.deepEqual(states("requested", pending), ["done", "active", "todo"]);
 });
 
-test("กำลังตรวจของชำรุด / รอสั่งของ", () => {
-  assert.deepEqual(states("verified"), ["done", "done", "active", "todo"]);
-  assert.deepEqual(states("ordered"), ["done", "done", "done", "active"]);
+test("ตรวจของชำรุด: ป้ายขั้นเปลี่ยนเป็นตรวจของชำรุด ยังกำลังรอ IT", () => {
+  const s = steps("verified", pending);
+  assert.equal(s[1].label, "ตรวจของชำรุด");
+  assert.deepEqual(s.map((x) => x.state), ["done", "active", "todo"]);
 });
 
-test("สถานะเก่า approved/received ต้องไม่ทำให้ขั้นหาย (ยุบเข้า 'รอสั่งของ')", () => {
-  assert.deepEqual(states("approved"), states("ordered"));
-  assert.deepEqual(states("received"), states("ordered"));
+test("ของหมด: มีขั้นรอของเข้าและกำลังรออยู่ที่ขั้นนั้น", () => {
+  assert.deepEqual(steps("requested", waiting).map((s) => s.key), ["requested", "review", "awaiting", "issued"]);
+  assert.deepEqual(states("requested", waiting), ["done", "done", "active", "todo"]);
 });
 
-test("จ่ายแล้ว = ครบทุกขั้น ไม่มีขั้นไหนค้างเป็น 'กำลังรอ'", () => {
-  assert.deepEqual(states("issued"), ["done", "done", "done", "done"]);
+test("สถานะเก่า approved/ordered/received ต้องไม่ทำให้ใบหาย — ไปอยู่ที่รอของเข้า", () => {
+  assert.deepEqual(states("ordered", waiting), states("requested", waiting));
+  assert.deepEqual(states("approved"), ["done", "done", "active", "todo"]);
 });
 
-test("ตีกลับ/ยกเลิก = หยุดที่ขั้นที่ทำไปแล้ว ไม่มีขั้นไหนกำลังรอ", () => {
-  assert.deepEqual(states("rejected"), ["done", "todo", "todo", "todo"]);
-  assert.deepEqual(states("cancelled"), ["done", "todo", "todo", "todo"]);
+test("จ่ายแล้ว = ครบทุกขั้น (รวมขั้นรอของถ้าเคยรอ)", () => {
+  assert.deepEqual(states("issued", [{ status: "issued", quantity: 1, issuedQty: 1 }]), ["done", "done", "done"]);
+  assert.deepEqual(states("issued", [{ status: "issued", quantity: 2, issuedQty: 2 }, { status: "awaiting_stock", quantity: 0, issuedQty: 0 }]),
+    ["done", "done", "done", "done"]);
+});
+
+test("ไม่อนุมัติ/ยกเลิก = หยุดที่ขั้นพิจารณา ไม่มีขั้นไหนกำลังรอ", () => {
+  assert.deepEqual(states("rejected"), ["done", "done", "todo"]);
+  assert.deepEqual(states("cancelled"), ["done", "done", "todo"]);
 });
 
 // ── สรุปความคืบหน้ารายรายการ ────────────────────────────────────────────────

@@ -1,28 +1,26 @@
 "use client";
 
-import { useConfirm } from "@/components/ui/use-confirm";
+import { useConfirm, usePrompt } from "@/components/ui/use-confirm";
 
 import { useState, useMemo, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { ThumbsDown, Trash2, Ban, Link2, Check, RotateCcw, PackageCheck } from "lucide-react";
+import { ThumbsDown, Trash2, Ban, Link2, Check, RotateCcw, Search, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Field } from "@/components/ui/field";
-import { Select } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { type PickItem } from "@/components/procurement/stock-item-picker";
-import { PROC_CLOSED, PROC_INTERIM, outstandingSummary } from "@/lib/procurement";
+import { PROC_CLOSED, outstandingSummary } from "@/lib/procurement";
 import { sessionErrorToast } from "@/lib/session-error";
 import { formatTrackToken } from "@/lib/track-token";
 import { RequestItemsPanel, type PanelItem } from "@/app/(main)/procurement/request-items-panel";
 import { IssueItemDialog, type IssueItem } from "@/app/(main)/procurement/issue-item-dialog";
 import { RequestItemEditDialog, type EditableItem } from "@/app/(main)/procurement/request-item-edit-dialog";
-import { MarkOrderedDialog } from "@/app/(main)/procurement/mark-ordered-dialog";
 import {
   rejectRequest, setProcStatus, cancelRequest, deleteRequest,
-  cancelRequestItem, markItemAwaitingStock, reopenProcRequest,
+  cancelRequestItem, rejectRequestItem, markItemAwaitingStock, reopenProcRequest,
 } from "@/lib/actions/procurement-requests";
 import type { ProcRow } from "@/lib/queries/procurement-request-row";
 
@@ -41,7 +39,7 @@ const fmtDate = (iso: string | null) => (iso ? iso.slice(0, 10) : "—");
  * (dialog ใช้ DialogTitle, หน้าเต็มใช้ header band) เพราะหน้าตาต่างกัน
  */
 export function ProcurementTicketBody({
-  row, departments, sites, categories, stockPick, vendorNames = [], onClose, hideRequestInfo,
+  row, departments, sites, categories, stockPick, vendorNames = [], onClose, hideRequestInfo, openIssueItemId,
 }: {
   row: ProcRow;
   departments: Dept[];
@@ -52,19 +50,25 @@ export function ProcurementTicketBody({
   onClose?: () => void;
   /** หน้าเต็มแสดง <RequestInfo> เองไว้ใต้เลข PR แล้ว — ตั้ง true เพื่อไม่ให้ซ้ำ */
   hideRequestInfo?: boolean;
+  /** เปิดกล่องจ่ายของรายการนี้ทันที — มาจากลิงก์ "ไปจ่าย" หลังรับของเข้าคลัง (/procurement/[no]?issue=<itemId>) */
+  openIssueItemId?: number | null;
 }) {
   const { confirm, dialog } = useConfirm();
+  const { prompt, dialog: promptDialog } = usePrompt();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [rejectReason, setRejectReason] = useState("");
   const [rejectError, setRejectError] = useState("");
   const [rejecting, setRejecting] = useState(false);
-  const [issuing, setIssuing] = useState<IssueItem | null>(null);
+  const [issuing, setIssuing] = useState<IssueItem | null>(() => {
+    const full = openIssueItemId != null ? row.items.find((x) => x.id === openIssueItemId) : null;
+    // เปิดให้เฉพาะรายการที่ยังจ่ายได้จริง — ลิงก์เก่าที่รายการจ่ายไปแล้วจะไม่เด้งกล่องเปล่า ๆ
+    if (!full || PROC_CLOSED.includes(row.status) || (full.status !== "pending" && full.status !== "awaiting_stock")) return null;
+    return toIssueItem(full);
+  });
   const [editing, setEditing] = useState<EditableItem | null>(null);
-  const [markingOrdered, setMarkingOrdered] = useState(false);
-  // หมายเหตุแนบไปกับการเปลี่ยนสถานะ — เขียนลง verifyNote/approveNote ตามสถานะที่กำลังจะเปลี่ยนไป
-  // (setProcStatus เขียนเฉพาะฟิลด์ note ที่ตรงกับสถานะปลายทางเท่านั้น อีกฟิลด์ไม่ถูกแตะ)
-  const [statusNote, setStatusNote] = useState("");
+  // ผลตรวจของชำรุด (ไม่บังคับ) — เขียนลง verifyNote ผ่าน setProcStatus("verified", note)
+  const [verifyNote, setVerifyNote] = useState(row.verifyNote ?? "");
 
   const closed = PROC_CLOSED.includes(row.status);
   const stockById = useMemo(() => new Map(stockPick.map((s) => [s.id, s])), [stockPick]);
@@ -72,7 +76,7 @@ export function ProcurementTicketBody({
     id: i.id, lineNo: i.lineNo, itemDescription: i.itemDescription, quantity: i.quantity, issuedQty: i.issuedQty,
     status: i.status, createdAssetLabel: i.createdAssetLabel,
     brand: i.stockItemBrand, model: i.stockItemModel, unitPrice: i.stockItemUnitPrice, unit: i.stockItemUnit,
-    categoryLabel: i.categoryLabel, companyName: i.companyName, issues: i.issues,
+    categoryLabel: i.categoryLabel, companyName: i.companyName, issues: i.issues, resolutionNote: i.resolutionNote,
   }));
   const outstanding = outstandingSummary(row.items);
 
@@ -140,34 +144,29 @@ export function ProcurementTicketBody({
         {/* ในหน้าเต็ม ข้อมูลคำขอถูกยกไปไว้ใต้เลข PR แล้ว (ดู hideRequestInfo) — ที่นี่เหลือไว้สำหรับ dialog */}
         {!hideRequestInfo && <RequestInfo row={row} />}
 
-        {!closed && (
-          <Field label="อัปเดตสถานะ (ระหว่างดำเนินการ)">
-            <Select value={["requested", "verified", "approved", "ordered"].includes(row.status) ? row.status : "requested"}
-              onChange={(e) => {
-                const next = e.target.value as "requested" | "verified" | "approved" | "ordered";
-                const noteToSend = statusNote;
-                setStatusNote(""); // เคลียร์ทันที กันพิมพ์ค้างแล้วหลุดไปติดสถานะถัดไปโดยไม่ตั้งใจ
-                run(() => setProcStatus(row.id, next, noteToSend), "อัปเดตสถานะแล้ว");
-              }}>
-              {PROC_INTERIM.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
-            </Select>
-          </Field>
-        )}
-        {/* หมายเหตุประกอบการเปลี่ยนสถานะ (ไม่บังคับ) — เขียนลง verifyNote/approveNote ตามสถานะปลายทาง
-            กรอกไว้ก่อนแล้วค่อยเปลี่ยน dropdown ด้านบน */}
-        {!closed && (
-          <Field label="หมายเหตุ (ไม่บังคับ — แนบไปกับการเปลี่ยนสถานะครั้งถัดไป)">
-            <Input value={statusNote} onChange={(e) => setStatusNote(e.target.value)} placeholder="เช่น เหตุผลที่อนุมัติ/ผลตรวจของชำรุด…" />
-          </Field>
-        )}
-
-        {/* บันทึกเลข PO — ต่างจาก dropdown ด้านบนตรงที่เก็บเลข PO/ผู้ขาย/วันที่สั่งไปด้วย
-            (เลือก "รอสั่งของ" จาก dropdown เฉยๆ ไม่มีที่เก็บเลข PO) แสดงเฉพาะตอนตรวจของชำรุด/อนุมัติแล้ว
-            ยังไม่ได้บันทึก PO (มี PO แล้วไปแก้ที่นี่ซ้ำได้เหมือนกัน เผื่อเลขผิด) */}
-        {!closed && (row.status === "verified" || row.status === "approved") && (
-          <Button variant="outline" size="sm" className="w-fit gap-1.5" onClick={() => setMarkingOrdered(true)}>
-            <PackageCheck className="h-3.5 w-3.5" /> บันทึกเลข PO (สั่งซื้อแล้ว)
+        {/* ขั้น "ตรวจของชำรุด" — ใช้บางใบเท่านั้น (เช่นเบิกของใหม่เพราะอันเก่าเสีย) ไม่บังคับผ่าน
+            การอนุมัติจริงคือการกด "จ่าย" ทีละรายการด้านล่าง (ดู procurement.ts) — ไม่มี dropdown สถานะอีกแล้ว
+            (เดิมเลือกแล้วเปลี่ยนทันทีไม่มีถาม และเสนอ "อนุมัติ/รอสั่งของ" ที่ไม่ใช่งานของ IT) */}
+        {!closed && row.status !== "verified" && (
+          <Button type="button" variant="outline" size="sm" className="w-fit gap-1.5"
+            onClick={() => confirmRun(`เริ่มตรวจของชำรุดของ ${row.requestNo}?`, () => setProcStatus(row.id, "verified"), "ตั้งเป็นตรวจของชำรุดแล้ว", true)}>
+            <Search className="h-3.5 w-3.5" aria-hidden="true" /> ตรวจของชำรุดก่อนจ่าย
           </Button>
+        )}
+        {!closed && row.status === "verified" && (
+          <div className="grid gap-2 rounded-lg border border-warm/30 bg-warm/[0.05] p-3">
+            <Field label="ผลตรวจของชำรุด (ไม่บังคับ)" hint="เช่น เมาส์ตัวเดิมปุ่มซ้ายเสีย ใช้งานไม่ได้">
+              <Input value={verifyNote} onChange={(e) => setVerifyNote(e.target.value)} />
+            </Field>
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" variant="outline" size="sm" loading={pending}
+                onClick={() => runItem(() => setProcStatus(row.id, "verified", verifyNote), "บันทึกผลตรวจแล้ว")}>บันทึกผลตรวจ</Button>
+              <Button type="button" variant="ghost" size="sm" className="gap-1"
+                onClick={() => confirmRun("ยกเลิกขั้นตรวจของชำรุด กลับไปรอพิจารณา?", () => setProcStatus(row.id, "requested"), "กลับไปรอพิจารณาแล้ว", true)}>
+                <Undo2 className="h-3.5 w-3.5" aria-hidden="true" /> ไม่ต้องตรวจแล้ว
+              </Button>
+            </div>
+          </div>
         )}
 
         <div>
@@ -184,15 +183,25 @@ export function ProcurementTicketBody({
           <RequestItemsPanel items={panelItems} requestClosed={closed}
             onIssue={(it) => {
               const full = row.items.find((x) => x.id === it.id);
-              if (full) setIssuing({
-                id: full.id, lineNo: full.lineNo, itemDescription: full.itemDescription,
-                quantity: full.quantity, issuedQty: full.issuedQty,
-                stockItemId: full.stockItemId, categoryId: full.categoryId, categoryCode: full.categoryCode,
-                requestKind: full.requestKind, oldAssetId: full.oldAssetId, oldAssetLabel: full.oldAssetLabel,
-              });
+              if (full) setIssuing(toIssueItem(full));
             }}
             onAwaitStock={(it) => runItem(() => markItemAwaitingStock(it.id), "ตั้งเป็นรอของเข้าแล้ว")}
-            onCancelItem={(it) => confirmRun(`ตัดรายการ #${it.lineNo} (${it.itemDescription}) ออกจากคำขอ?`, () => cancelRequestItem(it.id), "ตัดรายการออกแล้ว", true)}
+            onCancelItem={async (it) => {
+              const reason = await prompt({
+                title: `ตัดส่วนที่เหลือของรายการ #${it.lineNo} ออก`,
+                description: `${it.itemDescription} — ที่จ่ายไปแล้วยังคงอยู่ ปิดเฉพาะส่วนที่ยังไม่ได้จ่าย`,
+                label: "เหตุผล", confirmLabel: "ตัดออก",
+              });
+              if (reason != null) runItem(() => cancelRequestItem(it.id, reason), "ตัดส่วนที่เหลือออกแล้ว");
+            }}
+            onRejectItem={async (it) => {
+              const reason = await prompt({
+                title: `ไม่อนุมัติรายการ #${it.lineNo}`,
+                description: `${it.itemDescription} — ผู้ขอจะเห็นเหตุผลนี้ในหน้าติดตาม`,
+                label: "เหตุผลที่ไม่อนุมัติ", placeholder: "เช่น มีเครื่องสำรองให้ใช้แทนแล้ว", confirmLabel: "ไม่อนุมัติ",
+              });
+              if (reason != null) runItem(() => rejectRequestItem(it.id, reason), "ไม่อนุมัติรายการแล้ว");
+            }}
             onEdit={(it) => {
               const full = row.items.find((x) => x.id === it.id);
               if (full) setEditing({
@@ -206,7 +215,7 @@ export function ProcurementTicketBody({
 
       <DialogFooter className="flex-wrap gap-2">
         {!closed && !rejecting && (
-          <Button variant="outline" size="sm" className="gap-1 border-destructive/40 text-destructive hover:bg-destructive/10" onClick={() => setRejecting(true)}><ThumbsDown className="h-3.5 w-3.5" /> ตีกลับ</Button>
+          <Button variant="outline" size="sm" className="gap-1 border-destructive/40 text-destructive hover:bg-destructive/10" onClick={() => setRejecting(true)}><ThumbsDown className="h-3.5 w-3.5" /> ไม่อนุมัติทั้งใบ</Button>
         )}
         {!closed && rejecting && (
           <div className="flex flex-1 flex-col gap-1">
@@ -214,25 +223,33 @@ export function ProcurementTicketBody({
               <Input
                 value={rejectReason}
                 onChange={(e) => { setRejectReason(e.target.value); if (rejectError) setRejectError(""); }}
-                placeholder="เหตุผลที่ตีกลับ"
+                placeholder="เหตุผลที่ไม่อนุมัติ (ผู้ขอเห็นข้อความนี้)"
+                aria-label="เหตุผลที่ไม่อนุมัติคำขอ"
                 className="flex-1"
                 aria-invalid={rejectError ? true : undefined}
               />
               <Button variant="primary" size="sm" loading={pending}
                 onClick={() => {
-                  if (!rejectReason.trim()) { setRejectError("กรุณาระบุเหตุผลที่ตีกลับ"); return; }
-                  run(() => rejectRequest(row.id, rejectReason), "ตีกลับคำขอแล้ว");
-                }}>ยืนยันตีกลับ</Button>
+                  if (!rejectReason.trim()) { setRejectError("กรุณาระบุเหตุผลที่ไม่อนุมัติ"); return; }
+                  run(() => rejectRequest(row.id, rejectReason), "ไม่อนุมัติคำขอแล้ว");
+                }}>ยืนยันไม่อนุมัติ</Button>
               <Button variant="ghost" size="sm" onClick={() => { setRejecting(false); setRejectReason(""); setRejectError(""); }}>ยกเลิก</Button>
             </div>
             {rejectError && <p role="alert" className="text-xs text-destructive">{rejectError}</p>}
           </div>
         )}
         {!closed && !rejecting && (
-          <Button variant="ghost" size="sm" className="gap-1" onClick={() => confirmRun(`ยกเลิกคำขอ ${row.requestNo}? รายการที่ยังไม่จ่ายจะถูกปิดทั้งหมด`, () => cancelRequest(row.id), "ยกเลิกคำขอแล้ว")}><Ban className="h-3.5 w-3.5" /> ยกเลิกคำขอ</Button>
+          <Button variant="ghost" size="sm" className="gap-1" onClick={async () => {
+            const reason = await prompt({
+              title: `ยกเลิกคำขอ ${row.requestNo}`,
+              description: "รายการที่ยังไม่จ่ายจะถูกปิดทั้งหมด (ที่จ่ายไปแล้วคงเดิม) — ใช้เมื่อผู้ขอไม่ต้องการแล้ว",
+              label: "เหตุผลที่ยกเลิก", confirmLabel: "ยกเลิกคำขอ",
+            });
+            if (reason != null) run(() => cancelRequest(row.id, reason), "ยกเลิกคำขอแล้ว");
+          }}><Ban className="h-3.5 w-3.5" /> ยกเลิกคำขอ</Button>
         )}
         {closed && (row.status === "rejected" || row.status === "cancelled") && (
-          <Button variant="outline" size="sm" className="gap-1" onClick={() => confirmRun(`เปิดเคส ${row.requestNo} ใหม่? สถานะจะกลับไป "รอดำเนินการ"`, () => reopenProcRequest(row.id), "เปิดเคสใหม่แล้ว")}><RotateCcw className="h-3.5 w-3.5" /> เปิดเคสใหม่</Button>
+          <Button variant="outline" size="sm" className="gap-1" onClick={() => confirmRun(`เปิดเคส ${row.requestNo} ใหม่? สถานะจะกลับไป "รอพิจารณา" และรายการที่ปิดไปพร้อมใบจะกลับมารอตัดสิน`, () => reopenProcRequest(row.id), "เปิดเคสใหม่แล้ว")}><RotateCcw className="h-3.5 w-3.5" /> เปิดเคสใหม่</Button>
         )}
         {closed && (
           <Button variant="ghost" size="sm" className="gap-1 text-destructive" onClick={runDelete}><Trash2 className="h-3.5 w-3.5" /> ลบ</Button>
@@ -254,14 +271,19 @@ export function ProcurementTicketBody({
           onDone={() => { setEditing(null); router.refresh(); }} />
       )}
 
-      {markingOrdered && (
-        <MarkOrderedDialog requestId={row.id} requestNo={row.requestNo} vendorNames={vendorNames}
-          onClose={() => setMarkingOrdered(false)}
-          onDone={() => { setMarkingOrdered(false); router.refresh(); }} />
-      )}
       {dialog}
+      {promptDialog}
     </>
   );
+}
+
+function toIssueItem(full: ProcRow["items"][number]): IssueItem {
+  return {
+    id: full.id, lineNo: full.lineNo, itemDescription: full.itemDescription,
+    quantity: full.quantity, issuedQty: full.issuedQty,
+    stockItemId: full.stockItemId, categoryId: full.categoryId, categoryCode: full.categoryCode,
+    requestKind: full.requestKind, oldAssetId: full.oldAssetId, oldAssetLabel: full.oldAssetLabel,
+  };
 }
 
 /**

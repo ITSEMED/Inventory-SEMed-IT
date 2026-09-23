@@ -6,14 +6,14 @@ import { useMemo, useState, useEffect, useRef, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import type { ProcurementStatus, RequestPriority } from "@prisma/client";
-import { Package, PackageOpen, Calendar, ChevronRight, ArrowDownWideNarrow, Download, RefreshCw, Trash2 } from "lucide-react";
+import { Package, Calendar, ChevronRight, ArrowDownWideNarrow, Download, RefreshCw, Trash2, Globe, Keyboard } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { CopyTrackLinkButton } from "@/components/loans/copy-track-link-button";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { cn, TH_TIME_ZONE } from "@/lib/utils";
 import {
-  PROC_STATUS_TH, PROC_COLUMNS, procColumnOf, outstandingSummary, outstandingQty,
-  outstandingAcrossRequests, PROC_CLOSED, type ProcColumnKey,
+  PROC_STATUS_TH, PROC_COLUMNS, procColumnOf, outstandingSummary, outstandingQty, isDropped, matchesProcFilter,
+  PROC_CLOSED, type ProcColumnKey, type ProcViewFilter,
 } from "@/lib/procurement";
 import { deleteRequest } from "@/lib/actions/procurement-requests";
 import type { ProcRow } from "./procurement-inbox";
@@ -22,7 +22,7 @@ import type { ProcRow } from "./procurement-inbox";
 const COL_TONE: Record<ProcColumnKey, string> = {
   requested: "bg-violet text-violet",
   verified: "bg-warm text-warm",
-  ordered: "bg-violet text-violet",
+  awaiting: "bg-violet text-violet",
   issued: "bg-primary text-primary",
   rejected: "bg-destructive text-destructive",
 };
@@ -63,15 +63,20 @@ const GRID =
   "grid grid-cols-[28px_minmax(0,1fr)] gap-x-3 gap-y-2 " +
   "lg:grid-cols-[32px_minmax(0,2.4fr)_minmax(0,1.7fr)_minmax(0,2.3fr)_minmax(0,1.4fr)_132px] lg:items-center lg:gap-4";
 
-/** "pending" = ของค้างจ่าย — มุมมองไขว้ ไม่ใช่ขั้นของงาน จึงไม่อยู่ใน PROC_COLUMNS */
-type ListTab = "all" | "pending" | ProcColumnKey;
+/** แท็บ = ตัวกรองเดียวกับการ์ดสรุปบนหัวหน้า (ยกขึ้นไปถือที่ ProcurementInbox) — "pending"/"overdue"
+ *  เป็นมุมมองไขว้ ไม่ใช่ขั้นของงาน จึงไม่อยู่ใน PROC_COLUMNS */
+const TAB_LABEL: Partial<Record<ProcViewFilter, string>> = { all: "ทั้งหมด", pending: "ค้างจ่าย", overdue: "เลยวันที่ต้องการ" };
 
-/** ใบนี้ยังมีของค้างไหม — ใบที่ปิดแล้วไม่นับ ต่อให้รายการข้างในยังค้างค้างอยู่ */
-const hasOutstanding = (r: ProcRow) => !PROC_CLOSED.includes(r.status) && outstandingSummary(r.items).qty > 0;
-
-export function RequisitionList({ rows, onOpen, unreadIds }: { rows: ProcRow[]; onOpen: (row: ProcRow) => void; unreadIds?: ReadonlySet<number> }) {
+export function RequisitionList({ rows, counts, tab, onTab, onOpen, unreadIds }: {
+  rows: ProcRow[];
+  counts: Record<ProcViewFilter, number>;
+  tab: ProcViewFilter;
+  onTab: (t: ProcViewFilter) => void;
+  onOpen: (row: ProcRow) => void;
+  unreadIds?: ReadonlySet<number>;
+}) {
   const router = useRouter();
-  const [tab, setTab] = useState<ListTab>("all");
+  const setTab = onTab;
   const [prio, setPrio] = useState<"all" | RequestPriority>("all");
   const [sort, setSort] = useState<"needed" | "recent">("needed");
   const [selected, setSelected] = useState<ReadonlySet<number>>(new Set());
@@ -79,22 +84,8 @@ export function RequisitionList({ rows, onOpen, unreadIds }: { rows: ProcRow[]; 
   const [deleting, startDelete] = useTransition();
   const { confirm, dialog: confirmDialog } = useConfirm();
 
-  const counts = useMemo(() => {
-    const c: Record<string, number> = { all: rows.length, pending: 0 };
-    for (const col of PROC_COLUMNS) c[col.key] = 0;
-    for (const r of rows) {
-      c[procColumnOf(r.status)]++;
-      if (hasOutstanding(r)) c.pending++;
-    }
-    return c;
-  }, [rows]);
-
-  // สรุปของค้างข้ามทั้งหน้า — คำถามแรกของคนที่เปิดหน้านี้คือ "ยังมีของต้องจ่ายอีกไหม"
-  // ซึ่งเดิมตอบไม่ได้เลยถ้าไม่ไล่เปิดทีละใบ
-  const outstanding = useMemo(() => outstandingAcrossRequests(rows), [rows]);
-
   const visible = useMemo(() => {
-    let f = tab === "all" ? rows : tab === "pending" ? rows.filter(hasOutstanding) : rows.filter((r) => procColumnOf(r.status) === tab);
+    let f = rows.filter((r) => matchesProcFilter(r, tab));
     if (prio !== "all") f = f.filter((r) => r.priority === prio);
     const open = (r: ProcRow) => !["issued", "rejected", "cancelled"].includes(r.status);
     return [...f].sort((a, b) => {
@@ -171,44 +162,19 @@ export function RequisitionList({ rows, onOpen, unreadIds }: { rows: ProcRow[]; 
 
   return (
     <div className="space-y-3">
-      {/* แถบสรุปของค้าง — ตอบ "ยังมีของต้องจ่ายอีกไหม" ตั้งแต่บรรทัดแรกโดยไม่ต้องเปิดใบไหนเลย */}
-      {outstanding.qty > 0 && (
-        <button
-          type="button"
-          onClick={() => setTab(tab === "pending" ? "all" : "pending")}
-          aria-pressed={tab === "pending"}
-          className={cn(
-            "flex w-full flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border px-4 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
-            tab === "pending" ? "border-warm/50 bg-warm/[0.12]" : "border-warm/30 bg-warm/[0.07] hover:bg-warm/[0.11]",
-          )}
-        >
-          <PackageOpen className="h-4 w-4 shrink-0 text-warm" aria-hidden="true" />
-          <span className="text-sm font-semibold text-warm">
-            ค้างจ่าย <span className="tabular-nums">{outstanding.qty}</span> ชิ้น จาก <span className="tabular-nums">{outstanding.requests}</span> ใบ
-          </span>
-          {outstanding.overdueRequests > 0 && (
-            <span className="inline-flex items-center gap-1 rounded-full border border-destructive/30 bg-destructive/10 px-2 py-0.5 text-2xs font-semibold text-destructive">
-              เลยวันที่ต้องการแล้ว {outstanding.overdueRequests} ใบ
-            </span>
-          )}
-          <span className="ml-auto text-2xs text-muted-foreground">
-            {tab === "pending" ? "กำลังกรองเฉพาะที่ค้าง — กดอีกครั้งเพื่อดูทั้งหมด" : "กดเพื่อดูเฉพาะใบที่ยังค้าง"}
-          </span>
-        </button>
-      )}
-
       {/* filter tab pills + sort */}
       <div className="flex flex-wrap items-center gap-2">
-        {(["all", "pending", ...PROC_COLUMNS.map((c) => c.key)] as ListTab[]).map((key) => {
+        {(["all", "pending", "overdue", ...PROC_COLUMNS.map((c) => c.key)] as ProcViewFilter[]).map((key) => {
           const active = tab === key;
-          const label = key === "all" ? "ทั้งหมด" : key === "pending" ? "ค้างจ่าย" : PROC_COLUMNS.find((c) => c.key === key)!.label;
+          const label = TAB_LABEL[key] ?? PROC_COLUMNS.find((c) => c.key === key)!.label;
           return (
             <button key={key} onClick={() => setTab(key)} aria-pressed={active}
               /* 44px บนมือถือตามเกณฑ์เป้ากด · 32px บนเดสก์ท็อปที่ใช้เมาส์เล็งได้แม่นกว่า */
               className={cn("flex h-11 items-center gap-2 rounded-xl border px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 lg:h-8",
                 active ? "neb-pill-active" : "neb-pill")}>
               {!active && key === "pending" && <span className="h-1.5 w-1.5 rounded-full bg-warm" />}
-              {!active && key !== "all" && key !== "pending" && <span className={cn("h-1.5 w-1.5 rounded-full", COL_TONE[key as ProcColumnKey].split(" ")[0])} />}
+              {!active && key === "overdue" && <span className="h-1.5 w-1.5 rounded-full bg-destructive" />}
+              {!active && key !== "all" && key !== "pending" && key !== "overdue" && <span className={cn("h-1.5 w-1.5 rounded-full", COL_TONE[key as ProcColumnKey].split(" ")[0])} />}
               {label}
               <span className={cn("rounded-full px-1.5 text-2xs font-semibold tabular-nums", active ? "bg-primary/20" : "bg-muted text-muted-foreground")}>{counts[key] ?? 0}</span>
             </button>
@@ -251,7 +217,12 @@ export function RequisitionList({ rows, onOpen, unreadIds }: { rows: ProcRow[]; 
 
       {/* table */}
       {visible.length === 0 ? (
-        <Card className="p-10 text-center text-sm text-muted-foreground">ไม่มีคำขอในหมวดนี้</Card>
+        <Card className="space-y-2 p-10 text-center text-sm text-muted-foreground">
+          <p>ไม่มีคำขอในหมวดนี้</p>
+          {tab !== "all" && (
+            <button type="button" onClick={() => setTab("all")} className="text-xs font-medium text-primary hover:underline">ดูทั้งหมด</button>
+          )}
+        </Card>
       ) : (
         <div>
           {/* หัวตารางมีความหมายเฉพาะตอนที่แถวเรียงเป็นคอลัมน์จริง — บนมือถือแถวซ้อนเป็นการ์ด
@@ -279,11 +250,11 @@ export function RequisitionList({ rows, onOpen, unreadIds }: { rows: ProcRow[]; 
 }
 
 function Row({ r, selected, onToggle, onOpen, isUnread }: { r: ProcRow; selected: boolean; onToggle: () => void; onOpen: () => void; isUnread: boolean }) {
-  const col = procColumnOf(r.status);
+  const col = procColumnOf(r.status, r.items);
   const closed = ["issued", "rejected", "cancelled"].includes(r.status);
   const out = outstandingSummary(r.items);
   const showOutstanding = !closed && out.qty > 0;
-  const totalQty = r.items.filter((i) => i.status !== "cancelled").reduce((n, i) => n + i.quantity, 0);
+  const totalQty = r.items.filter((i) => !isDropped(i.status)).reduce((n, i) => n + i.quantity, 0);
   const issuedQty = totalQty - out.qty;
 
   return (
@@ -316,8 +287,8 @@ function Row({ r, selected, onToggle, onOpen, isUnread }: { r: ProcRow; selected
             {r.priority === "high" && <span className="rounded-md border border-destructive/30 bg-destructive/10 px-1.5 text-2xs font-semibold text-destructive">เร่งด่วน</span>}
           </div>
           <div className="mt-1 flex flex-wrap items-center gap-1">
-            <span className={cn("inline-block rounded-md border px-1.5 py-0.5 text-2xs font-medium", STATUS_PILL[r.status])}>
-              {PROC_STATUS_TH[r.status]}
+            <span className={cn("inline-block rounded-md border px-1.5 py-0.5 text-2xs font-medium", col === "awaiting" ? STATUS_PILL.ordered : STATUS_PILL[r.status])}>
+              {col === "awaiting" ? "รอของเข้า" : PROC_STATUS_TH[r.status]}
             </span>
             {/* "ค้าง 3 ชิ้น" แยกป้ายออกจากสถานะใบ — เดิมเป็น "3/5" ต่อท้ายป้ายสถานะซึ่งอ่านไม่ออกว่าคืออะไร
                 และไม่ได้บอกว่าเหลือเท่าไร (ต้องลบเอง) ป้ายนี้บอกจำนวนที่ยังต้องทำตรง ๆ */}
@@ -337,7 +308,11 @@ function Row({ r, selected, onToggle, onOpen, isUnread }: { r: ProcRow; selected
               <span className="block h-full rounded-full bg-primary" style={{ width: `${(issuedQty / totalQty) * 100}%` }} />
             </div>
           )}
-          <div className="mt-0.5 text-2xs text-muted-foreground">{r.source === "public" ? "🌐 ฟอร์มพนักงาน" : "⌨️ IT คีย์เอง"}</div>
+          <div className="mt-0.5 inline-flex items-center gap-1 text-2xs text-muted-foreground">
+            {r.source === "public"
+              ? <><Globe className="h-3 w-3" aria-hidden="true" /> ฟอร์มพนักงาน</>
+              : <><Keyboard className="h-3 w-3" aria-hidden="true" /> IT คีย์เอง</>}
+          </div>
           {/* คำร้องทุกใบมีลิงก์ติดตามสาธารณะ — ต้องเปิด pointer-events กลับเฉพาะจุดนี้เพราะการ์ดทั้งใบเป็น
               pointer-events-none (คลิกทั้งแถวไปเปิดผ่าน <Link> ที่ซ้อนอยู่ด้านล่างแทน) */}
           {r.trackToken && (
@@ -362,7 +337,7 @@ function Row({ r, selected, onToggle, onOpen, isUnread }: { r: ProcRow; selected
         {/* เรียงของที่ยังค้างขึ้นก่อน — ใบที่มีหลายรายการ ชิ้นที่ต้องทำต้องไม่ถูกดันตกไปอยู่หลัง "+2" */}
         {[...r.items].sort((a, b) => outstandingQty(b) - outstandingQty(a)).slice(0, 4).map((it) => {
           const left = outstandingQty(it);
-          const cancelled = it.status === "cancelled";
+          const cancelled = isDropped(it.status);
           return (
             <span key={it.id} className={cn(
               "inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-2xs",
@@ -398,7 +373,7 @@ function Row({ r, selected, onToggle, onOpen, isUnread }: { r: ProcRow; selected
         {r.status === "issued" ? (
           <span className="rounded-md bg-primary/10 px-2 py-1 text-2xs font-medium text-primary">จ่ายแล้ว</span>
         ) : r.status === "rejected" ? (
-          <span className="rounded-md bg-destructive/10 px-2 py-1 text-2xs font-medium text-destructive">ตีกลับแล้ว</span>
+          <span className="rounded-md bg-destructive/10 px-2 py-1 text-2xs font-medium text-destructive">ไม่อนุมัติ</span>
         ) : r.status === "cancelled" ? (
           <span className="rounded-md bg-muted px-2 py-1 text-2xs font-medium text-muted-foreground">ยกเลิกแล้ว</span>
         ) : (

@@ -26,6 +26,9 @@ function revalidateStock(id?: number) {
   // อย่างเดียวไม่พอ (invalidate แค่ Router/Full Route Cache ไม่แตะ Data Cache ของ unstable_cache) ต้อง
   // updateTag คู่กันเสมอ ไม่งั้นตัวเลขคงคลังจะค้างจนกว่า TTL หมดอายุ (60 วิ) แม้กด revalidatePath แล้ว
   updateTag(PAGE_CACHE_TAGS.stock);
+  // /procurement โชว์คงเหลือของแต่ละรายการ + คอลัมน์ "รอของเข้า" คำนวณจากรายการที่รอของ —
+  // สต็อกขยับเมื่อไรต้องล้าง cache ของหน้านั้นด้วย ไม่งั้นค้างได้ถึง 20 วิ (แก้ 2569-09-23)
+  updateTag(PAGE_CACHE_TAGS.procurement);
 }
 
 /** ตัดสต็อกแบบ atomic — เดิมอ่าน onHand มาคำนวณใน JS แล้วเขียนค่าสัมบูรณ์กลับ (read-then-write) ซึ่งไม่ atomic
@@ -278,9 +281,9 @@ export async function receiveStock(input: {
   warrantyEnd?: string | null;
   /** รายการในคำขอเบิกที่ทำให้เกิดการรับเข้านี้ — ไม่บังคับ (รับเข้าทั่วไปไม่ผูกคำขอ) */
   procurementRequestItemId?: number | null;
-}): Promise<ActionResult> {
+}): Promise<ActionResult & { waitingRequests?: WaitingRequest[] }> {
   const vendorId = await findOrCreateVendorId(prisma, input.vendorName);
-  return moveStock({
+  const res = await moveStock({
     stockItemId: input.stockItemId, quantity: input.quantity,
     documentNo: input.documentNo, note: input.note, vendorId,
     txnType: "receive", delta: Math.abs(input.quantity),
@@ -288,6 +291,33 @@ export async function receiveStock(input: {
     warrantyEnd: input.warrantyEnd ?? null,
     procurementRequestItemId: input.procurementRequestItemId ?? null,
   });
+  // รับเข้าจากหน้าคำขอเอง (ผูก procurementRequestItemId) ไม่ต้องเตือน — คนกดอยู่ที่ใบนั้นอยู่แล้ว
+  if (!res.ok || input.procurementRequestItemId) return res;
+  return { ...res, waitingRequests: await findWaitingRequests(input.stockItemId) };
+}
+
+export type WaitingRequest = { requestNo: string; itemId: number; itemDescription: string; qty: number; reporterName: string };
+
+/**
+ * คำขอเบิกที่รอของชิ้นนี้อยู่ ("รอของเข้า") — ใช้เตือนทันทีหลังรับของเข้าคลัง ให้ IT ไปจ่ายต่อ
+ * ผูกได้ทั้ง stockItemId (เลือกจากคลังตอนขอ) และ createdStockItemId (สร้างรายการคลังใหม่ตอนรับเข้า)
+ * ช่องทางอื่นที่สต็อกเพิ่ม (คืนของ/ปรับยอด/สร้างรายการใหม่) มีหมวดแจ้งเตือน procurementStockArrived รองรับอยู่
+ */
+async function findWaitingRequests(stockItemId: number): Promise<WaitingRequest[]> {
+  const items = await prisma.procurementRequestItem.findMany({
+    where: {
+      status: "awaiting_stock",
+      OR: [{ stockItemId }, { createdStockItemId: stockItemId }],
+      request: { deletedAt: null, status: { notIn: ["issued", "rejected", "cancelled"] } },
+    },
+    select: { id: true, itemDescription: true, quantity: true, issuedQty: true, request: { select: { requestNo: true, reporterName: true } } },
+    orderBy: { id: "asc" },
+    take: 20,
+  });
+  return items.map((i) => ({
+    requestNo: i.request.requestNo, itemId: i.id, itemDescription: i.itemDescription,
+    qty: Math.max(0, i.quantity - i.issuedQty), reporterName: i.request.reporterName,
+  }));
 }
 
 export async function returnStock(input: {

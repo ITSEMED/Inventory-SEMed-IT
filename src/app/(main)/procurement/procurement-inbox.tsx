@@ -20,7 +20,11 @@ import { FormErrorSummary } from "@/components/ui/form-error-summary";
 import { focusFirstError } from "@/lib/focus-first-error";
 import { EmployeeCombobox, type Emp } from "@/components/assets/employee-combobox";
 import { type PickItem } from "@/components/procurement/stock-item-picker";
-import { PROC_COLUMNS, PROC_STATUS_TH, PROC_CLOSED, procColumnOf, validateItems, type ProcColumnKey } from "@/lib/procurement";
+import {
+  PROC_COLUMNS, PROC_STATUS_TH, PROC_CLOSED, PROC_DROPPABLE, procColumnOf, validateItems, procFilterCounts, matchesProcFilter,
+  type ProcColumnKey, type ProcViewFilter,
+} from "@/lib/procurement";
+import { ProcurementStatCards } from "./procurement-stat-cards";
 import { sessionErrorToast } from "@/lib/session-error";
 import { KanbanColumnTabs } from "@/components/kanban/kanban-board";
 import { ProcurementBoard } from "./procurement-board";
@@ -47,9 +51,10 @@ const PRIORITY_CLASS: Record<RequestPriority, string> = {
 const STATUS_CLASS: Record<ProcurementStatus, string> = {
   requested: "bg-muted text-muted-foreground",
   verified: "bg-violet/10 text-violet",
-  approved: "bg-violet/15 text-violet",
-  ordered: "bg-warm/10 text-warm",
-  received: "bg-violet/15 text-violet",
+  // approved/ordered/received ไม่มีทางตั้งได้แล้ว (สั่งซื้ออยู่นอกระบบ) — คงสีไว้ให้แถวเก่าถ้ามี
+  approved: "bg-violet/10 text-violet",
+  ordered: "bg-violet/10 text-violet",
+  received: "bg-violet/10 text-violet",
   issued: "bg-primary/10 text-primary",
   rejected: "bg-destructive/10 text-destructive",
   cancelled: "bg-muted text-muted-foreground",
@@ -87,22 +92,19 @@ export function ProcurementInbox({
   );
 
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<ProcurementStatus | "all">("all");
-  const statusCounts = useMemo(() => {
-    const m: Partial<Record<ProcurementStatus, number>> = {};
-    for (const r of optimisticRows) m[r.status] = (m[r.status] ?? 0) + 1;
-    return m;
-  }, [optimisticRows]);
+  // ตัวกรองเดียวใช้ร่วมกันทั้งการ์ดสรุป แท็บในโหมดรายการ และบอร์ด — สลับโหมดแล้วตัวกรองไม่หาย
+  // และตัวเลขทุกที่มาจาก procFilterCounts ชุดเดียว (เดิมหัวหน้านับตามสถานะใบ แท็บนับตามคอลัมน์ ไม่ตรงกัน)
+  const [filter, setFilter] = useState<ProcViewFilter>("all");
   const q = search.toLowerCase().trim();
   const searchedRows = useMemo(() => optimisticRows.filter((r) =>
     !q || [r.requestNo, r.reporterName, r.departmentName, ...r.items.map((i) => i.itemDescription)].some((s) => (s ?? "").toLowerCase().includes(q))
   ), [optimisticRows, q]);
-  const rows = useMemo(() => (statusFilter === "all" ? searchedRows : searchedRows.filter((r) => r.status === statusFilter)), [searchedRows, statusFilter]);
-  const colCounts = useMemo(() => {
-    const c = Object.fromEntries(PROC_COLUMNS.map((x) => [x.key, 0])) as Record<ProcColumnKey, number>;
-    for (const r of searchedRows) c[procColumnOf(r.status)]++;
-    return c;
-  }, [searchedRows]);
+  const counts = useMemo(() => procFilterCounts(searchedRows), [searchedRows]);
+  const rows = useMemo(() => searchedRows.filter((r) => matchesProcFilter(r, filter)), [searchedRows, filter]);
+  const colCounts = useMemo(
+    () => Object.fromEntries(PROC_COLUMNS.map((x) => [x.key, counts[x.key]])) as Record<ProcColumnKey, number>,
+    [counts],
+  );
 
   useEffect(() => {
     const saved = localStorage.getItem(VIEW_KEY);
@@ -186,26 +188,29 @@ export function ProcurementInbox({
   const onDropCard = (id: number, col: ProcColumnKey) => {
     const row = rows.find((r) => r.id === id);
     if (!row) return;
-    if (procColumnOf(row.status) === col) return;
+    if (procColumnOf(row.status, row.items) === col) return;
     if (PROC_CLOSED.includes(row.status)) return;
-    if (col === "issued") {
+    // คอลัมน์ที่ไม่ใช่ "สถานะใบ" (จ่ายแล้ว/รอของเข้า/ไม่อนุมัติ) เกิดจากการตัดสินรายรายการเท่านั้น
+    // ลากเข้าไปจึงเปิดใบให้ตัดสินแทน ไม่เปลี่ยนสถานะเงียบ ๆ
+    if (!PROC_DROPPABLE.includes(col)) {
       open({ type: "ticket", row });
-      toast.info("เปิดใบเพื่อจ่ายรายการ");
-      return;
-    }
-    if (col === "rejected") {
-      // ตีกลับ/ยกเลิกต้องมีเหตุผล — เปิดใบให้กรอก ไม่เปลี่ยนสถานะเงียบ ๆ
-      open({ type: "ticket", row });
-      toast.info("เปิดใบเพื่อตีกลับ/ยกเลิก (ระบุเหตุผล)");
+      toast.info(
+        col === "issued" ? "เปิดใบเพื่อจ่ายรายการ"
+        : col === "awaiting" ? "เปิดใบเพื่อตั้งรายการเป็น \"รอของเข้า\""
+        : "เปิดใบเพื่อไม่อนุมัติ/ยกเลิก (ต้องระบุเหตุผล)",
+      );
       return;
     }
     setBusyIds((s) => new Set(s).add(id));
     startRow(async () => {
-      applyPatch({ id, status: col });
+      applyPatch({ id, status: col as "requested" | "verified" });
       try {
-        const res = await setProcStatus(id, col as "requested" | "verified" | "ordered");
+        const res = await setProcStatus(id, col as "requested" | "verified");
         if (res.success) { toast.success("อัปเดตสถานะแล้ว"); router.refresh(); }
         else toast.error(res.error ?? "เกิดข้อผิดพลาด");
+      } catch {
+        // เดิมไม่มี catch — server action พัง (deploy ใหม่/เน็ตหลุด) เด้งหน้า error ทั้งหน้าแทน toast
+        sessionErrorToast();
       } finally {
         setBusyIds((s) => { const n = new Set(s); n.delete(id); return n; });
       }
@@ -216,7 +221,7 @@ export function ProcurementInbox({
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-muted-foreground">
-          {rows.length === optimisticRows.length ? `${rows.length} คำขอ` : `${rows.length} / ${optimisticRows.length} คำขอ`}
+          {searchedRows.length === optimisticRows.length ? `${optimisticRows.length} คำขอ` : `พบ ${searchedRows.length} จาก ${optimisticRows.length} คำขอ`}
         </p>
         {/* เดิม flex เดียวไม่ wrap — บนจอ 375px ปุ่ม 3 กลุ่มยาวเกินความกว้างจอ ล้นออกขวาแบบมองไม่เห็น
             (flex item ไม่ยอมหดต่ำกว่าความกว้างเนื้อหาข้างใน เหมือนปัญหา grid ที่ต้อง minmax(0,…))
@@ -241,20 +246,18 @@ export function ProcurementInbox({
         </div>
       </div>
 
+      <ProcurementStatCards counts={counts} active={filter} onSelect={setFilter} />
+
       <div className="flex flex-wrap items-center gap-2">
-        <div className="relative">
-          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-          <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="ค้นหา เลขที่/ผู้ขอ/แผนก/อุปกรณ์…" aria-label="ค้นหาคำขอ" className="w-56 pl-8" />
+        <div className="relative w-full sm:w-80">
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+          <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="ค้นหา เลขที่/ผู้ขอ/แผนก/อุปกรณ์…" aria-label="ค้นหาคำขอ" className="w-full pl-8" />
         </div>
-        {view === "board" && (<>
-          <button type="button" onClick={() => setStatusFilter("all")} className={cn("rounded-full border px-2.5 py-1 text-xs", statusFilter === "all" ? "neb-pill-active" : "neb-pill")}>ทั้งหมด ({optimisticRows.length})</button>
-          {(Object.keys(statusCounts) as ProcurementStatus[]).map((s) => (
-            <button key={s} type="button" onClick={() => setStatusFilter((cur) => (cur === s ? "all" : s))}
-              className={cn("rounded-full border px-2.5 py-1 text-xs", statusFilter === s ? "neb-pill-active" : "neb-pill")}>
-              {PROC_STATUS_TH[s]} ({statusCounts[s]})
-            </button>
-          ))}
-        </>)}
+        {view === "board" && filter !== "all" && (
+          <button type="button" onClick={() => setFilter("all")} className="neb-pill rounded-full border px-2.5 py-1 text-xs">
+            ล้างตัวกรอง
+          </button>
+        )}
       </div>
 
       {/* ---------- แท็บคอลัมน์ (เฉพาะจอเล็ก โหมดบอร์ด) — เดิมไม่มี ต่างจากบอร์ด repairs/requests
@@ -266,7 +269,7 @@ export function ProcurementInbox({
       {view === "board" ? (
         <ProcurementBoard rows={rows} busyIds={busyIds} onDropCard={onDropCard} mobileColumn={mobileColumn} />
       ) : (
-        <RequisitionList rows={searchedRows} onOpen={(row) => open({ type: "ticket", row })} unreadIds={unread} />
+        <RequisitionList rows={searchedRows} counts={counts} tab={filter} onTab={setFilter} onOpen={(row) => open({ type: "ticket", row })} unreadIds={unread} />
       )}
 
       {/* ── สร้างคำร้อง (IT คีย์เอง) — หลายรายการ ── */}

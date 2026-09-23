@@ -15,6 +15,8 @@ import { DatePicker } from "@/components/ui/date-picker";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 import { receiveStock } from "@/lib/actions/stock";
+import { useRouter } from "next/navigation";
+import { notifyWaitingRequests } from "./waiting-requests-toast";
 
 /**
  * Dialog "รับเข้า" — แยกออกมาจาก StockRowActions ให้ควบคุมเปิด/ปิดจากภายนอกได้
@@ -25,6 +27,7 @@ export function ReceiveStockDialog({ open, onOpenChange, stockItemId, unit, onHa
   stockItemId: number; unit: string; onHand: number; vendorNames?: string[];
   onSuccess?: () => void;
 }) {
+  const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [qty, setQty] = useState("");
   const [documentNo, setDocumentNo] = useState("");
@@ -58,6 +61,7 @@ export function ReceiveStockDialog({ open, onOpenChange, stockItemId, unit, onHa
       });
       if (res.ok) {
         toast.success("รับของเข้าคลังเรียบร้อย");
+        notifyWaitingRequests(res.waitingRequests, (href) => router.push(href));
         reset();
         onOpenChange(false);
         onSuccess?.();

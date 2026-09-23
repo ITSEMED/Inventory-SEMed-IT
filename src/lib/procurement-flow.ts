@@ -1,5 +1,5 @@
 import type { ProcurementStatus, ProcurementItemStatus } from "@prisma/client";
-import { PROC_STEPS } from "@/lib/procurement";
+import { procColumnOf } from "@/lib/procurement";
 
 /**
  * ตรรกะขั้นตอนของคำขอเบิกอุปกรณ์ — pure ไม่มี Prisma/IO
@@ -17,9 +17,9 @@ export type ProcStampable = {
 
 /**
  * ค่าที่ต้องเขียนเพิ่มเมื่อเปลี่ยนเข้าสถานะนี้ — คืน `{}` ถ้าไม่มีอะไรต้องบันทึก
+ * เหลือแค่ "ตรวจของชำรุด" เพราะ approved/ordered ไม่มีทางตั้งได้แล้ว (2569-09-23 — การสั่งซื้ออยู่นอกระบบ)
  *
  * **ไม่เขียนทับของเดิม** โดยตั้งใจ: ย้อนสถานะกลับไปกลับมาต้องไม่รีเซ็ตเวลาที่เคยตรวจจริง
- * (เหตุการณ์นั้นเกิดขึ้นไปแล้ว การกดปุ่มย้อนไม่ได้ทำให้มันไม่เคยเกิด)
  */
 export function procurementStamp(
   next: ProcurementStatus,
@@ -28,42 +28,40 @@ export function procurementStamp(
   byEmail: string | null,
 ): Record<string, unknown> {
   if (next === "verified" && !existing.verifiedAt) return { verifiedAt: now, verifiedByEmail: byEmail };
-  if (next === "approved" && !existing.approvedAt) return { approvedAt: now, approvedByEmail: byEmail };
-  if (next === "ordered" && !existing.orderedAt) return { orderedAt: now };
   return {};
 }
-
-/**
- * สถานะ → ขั้นบนตัวติดตาม
- * `approved`/`received` เป็นสถานะจาก flow เก่า ยุบเข้า "รอสั่งของ" เพื่อไม่ให้ขั้นหาย
- */
-const STEP_INDEX: Record<ProcurementStatus, number> = {
-  requested: 0, verified: 1, approved: 2, ordered: 2, received: 2, issued: 3, rejected: 0, cancelled: 0,
-};
 
 export type ProcStepState = "done" | "active" | "todo";
 export type ProcStep = { key: string; label: string; state: ProcStepState };
 
-/** ใบที่ปิดแบบไม่ได้ของ — หยุดที่ขั้นที่ทำไปแล้ว ไม่มีขั้นไหนเป็น "กำลังรอ" อีก */
-const DEAD: ProcurementStatus[] = ["rejected", "cancelled"];
+type StepItem = { status: ProcurementItemStatus; quantity?: number; issuedQty?: number };
 
 /**
- * ขั้นที่ผ่านแล้ว = done · **ขั้นถัดไป** = active (คือ "กำลังรอสิ่งนี้")
- * ยึดโมเดลเดียวกับ buildLoanSteps เพื่อให้สองหน้าอ่านออกเหมือนกัน
+ * ขั้นบนตัวติดตาม — **แหล่งเดียว** ทั้งหน้า IT และหน้าติดตามสาธารณะของผู้ขอ
+ * ขั้น "รอของเข้า" โผล่เฉพาะใบที่เคย/กำลังรอของ (ใบที่มีของพร้อมจ่ายเลยไม่ต้องเห็นขั้นที่ไม่เกิดกับตัวเอง)
+ * ขั้นที่ผ่านแล้ว = done · ขั้นถัดไป = active ("กำลังรอสิ่งนี้") · ใบที่ไม่อนุมัติ/ยกเลิก หยุดที่ขั้นที่ทำไปแล้ว
  */
-export function buildProcSteps(req: { status: ProcurementStatus }): ProcStep[] {
-  const dead = DEAD.includes(req.status);
-  const cur = STEP_INDEX[req.status];
-  const finished = req.status === "issued";
-
-  return PROC_STEPS.map((s, i) => {
-    const state: ProcStepState = dead
-      ? i <= cur ? "done" : "todo"
-      : i <= cur ? "done"
-      : !finished && i === cur + 1 ? "active"
-      : "todo";
-    return { key: s.key, label: s.label, state };
-  });
+export function buildProcSteps(req: { status: ProcurementStatus }, items: StepItem[] = []): ProcStep[] {
+  const col = procColumnOf(req.status, items);
+  const everAwaited = col === "awaiting" || items.some((i) => i.status === "awaiting_stock");
+  const steps = [
+    { key: "requested", label: "ส่งคำขอแล้ว" },
+    { key: "review", label: req.status === "verified" ? "ตรวจของชำรุด" : "IT พิจารณา" },
+    ...(everAwaited ? [{ key: "awaiting", label: "รอของเข้าคลัง" }] : []),
+    { key: "issued", label: "จ่ายอุปกรณ์แล้ว" },
+  ];
+  const last = steps.length - 1;
+  // ขั้นที่ "ทำเสร็จแล้ว" ล่าสุด
+  const cur =
+    col === "issued" ? last
+    : col === "awaiting" ? 1
+    : col === "rejected" ? 1
+    : 0;
+  const dead = col === "rejected";
+  return steps.map((s, i) => ({
+    ...s,
+    state: i <= cur ? "done" : !dead && col !== "issued" && i === cur + 1 ? "active" : "todo",
+  }));
 }
 
 export type ProcItemSummary = {
@@ -73,6 +71,8 @@ export type ProcItemSummary = {
   pending: number;
   awaitingStock: number;
   cancelled: number;
+  /** IT ไม่อนุมัติ — แยกจากตัดออก เพราะผู้ขอต้องรู้ว่า "ไม่ให้" ไม่ใช่ "ถอนเอง" */
+  rejected: number;
   pct: number;
   /** ความคืบหน้าเป็น "ชิ้น" — ต่างจากเป็น "รายการ" เมื่อมีการจ่ายบางส่วน */
   qtyIssued: number;
@@ -87,7 +87,8 @@ export type ProcItemSummary = {
  */
 export function procItemSummary(items: { status: ProcurementItemStatus; quantity?: number; issuedQty?: number }[]): ProcItemSummary {
   const cancelled = items.filter((i) => i.status === "cancelled").length;
-  const live = items.filter((i) => i.status !== "cancelled");
+  const rejected = items.filter((i) => i.status === "rejected").length;
+  const live = items.filter((i) => i.status !== "cancelled" && i.status !== "rejected");
   const issued = live.filter((i) => i.status === "issued").length;
   const awaitingStock = live.filter((i) => i.status === "awaiting_stock").length;
   const pending = live.filter((i) => i.status === "pending").length;
@@ -100,6 +101,7 @@ export function procItemSummary(items: { status: ProcurementItemStatus; quantity
     pending,
     awaitingStock,
     cancelled,
+    rejected,
     // แถบความคืบหน้ายึดชิ้นเป็นหลัก ละเอียดกว่าและตรงกับที่ผู้ใช้นับของจริง
     pct: qtyTotal === 0 ? 0 : (qtyIssued / qtyTotal) * 100,
     qtyIssued,

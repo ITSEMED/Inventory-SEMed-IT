@@ -43,16 +43,21 @@ export default async function ProcurementPrintPage({ params }: { params: Promise
   const docNo = request.requestNo;
   const trackUrl = SITE_URL && request.trackToken ? `${SITE_URL}/track-request/${request.trackToken}` : null;
 
-  // "ตรวจของชำรุด" (verified) คือขั้นที่มีคนจริงกดยืนยันในระบบปัจจุบัน (4 ขั้น: รอดำเนินการ→
-  // ตรวจของชำรุด→รอสั่งของ→จ่ายแล้ว) — ระบบไม่มีขั้น "อนุมัติ" แยกอีกต่อไป (ดู procurement.ts
-  // คอมเมนต์: approved เป็นสถานะเก่าที่ไม่มีโค้ดไหนเขียนแล้ว) จึงใช้ผู้ตรวจเป็นผู้ลงนามฝั่ง IT
-  const verifier = await resolveApproverDisplay(request.verifiedByEmail);
+  // ผู้ลงนามฝั่ง IT: ใช้ผู้ตรวจของชำรุดถ้ามี (ขั้นนี้ใช้บางใบเท่านั้น) ไม่งั้นใช้คนที่กดจ่ายล่าสุด
+  // เพราะ "การจ่ายคือการอนุมัติ" (2569-09-23) — เดิมยึด verifiedBy อย่างเดียว ใบที่ไม่ผ่านขั้นตรวจ
+  // (ส่วนใหญ่) จึงพิมพ์ออกมาโดยช่องลายเซ็น IT ว่างเปล่า
+  const lastIssued = request.items
+    .filter((it) => it.issuedAt && it.issuedByEmail)
+    .sort((a, b) => b.issuedAt!.getTime() - a.issuedAt!.getTime())[0];
+  const signerEmail = request.verifiedByEmail ?? lastIssued?.issuedByEmail ?? null;
+  const signedAt = request.verifiedByEmail ? request.verifiedAt : lastIssued?.issuedAt ?? null;
+  const signer = await resolveApproverDisplay(signerEmail);
   const approverSig = await buildApprovalSignature({
-    role: "ผู้ตรวจสอบ / อนุมัติ (IT)",
-    name: verifier.name,
-    jobTitle: verifier.jobTitle,
-    email: request.verifiedByEmail,
-    approvedAt: request.verifiedAt,
+    role: request.verifiedByEmail ? "ผู้ตรวจสอบ / อนุมัติ (IT)" : "ผู้อนุมัติจ่าย (IT)",
+    name: signer.name,
+    jobTitle: signer.jobTitle,
+    email: signerEmail,
+    approvedAt: signedAt,
     docNo,
     trackUrl,
   });
@@ -64,6 +69,7 @@ export default async function ProcurementPrintPage({ params }: { params: Promise
     awaiting_stock: { bg: "#fef3c7", fg: "#92400e", border: "#fde68a" },
     issued: { bg: "#d1fae5", fg: "#047857", border: "#a7f3d0" },
     cancelled: { bg: "#f3f4f6", fg: "#6b7280", border: "#e5e7eb" },
+    rejected: { bg: "#fee2e2", fg: "#b91c1c", border: "#fecaca" },
   };
 
   const ISSUE_MODE_SHORT: Record<IssueMode, string> = {

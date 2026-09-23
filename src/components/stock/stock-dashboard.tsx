@@ -17,7 +17,9 @@ import { useConfirm } from "@/components/ui/use-confirm";
 import { downloadXlsxSingle } from "@/lib/export/xlsx";
 import { deleteStockTransaction } from "@/lib/actions/stock";
 import { StockTable, type StockRow } from "./stock-table";
-import { RestockBanner, RestockList, type RestockItem } from "./restock-banner";
+import { RestockBanner, type RestockItem } from "./restock-banner";
+import { ReorderTable } from "./reorder-table";
+import type { ReorderRow, UnlinkedWaiting } from "@/lib/stock-reorder";
 
 export type StockIssueRow = {
   id: number;
@@ -133,13 +135,17 @@ function CollapsibleCard({ title, subtitle, children }: { title: string; subtitl
 }
 
 export function StockDashboard({
-  stats, lists, rows, restockItems, issueHistory,
+  stats, lists, rows, restockItems, issueHistory, reorder, initialTab,
   departments, categories, employees, sites, vendorNames = [], brands = [], units = [], locations = [], variantLabels = [],
 }: {
   stats: StockStats;
   lists: StockLists;
   rows: StockRow[];
   restockItems: RestockItem[];
+  /** แท็บ "ต้องสั่ง" — สรุปยอดสำหรับเขียน PR (คลังต่ำ + คำขอรอของเข้า) */
+  reorder: { rows: ReorderRow[]; unlinked: UnlinkedWaiting[] };
+  /** เปิดมาที่แท็บไหน — ลิงก์จากหน้าคำขอเบิก (/stock?tab=reorder) พามาที่แท็บต้องสั่งตรง ๆ */
+  initialTab?: string;
   /** ประวัติเบิกจ่ายชุดยาว (แท็บ "ประวัติเบิกจ่าย") — คนละชุดกับ stats.recentIssues ที่ตัดไว้ 10 รายการ */
   issueHistory: StockIssueRow[];
   departments: Dept[];
@@ -214,15 +220,15 @@ export function StockDashboard({
         </div>
       </div>
 
-      <Tabs defaultValue="items">
+      <Tabs defaultValue={initialTab ?? "items"}>
         <TabsList className="max-w-full overflow-x-auto">
           <TabsTrigger value="overview">ภาพรวม</TabsTrigger>
           <TabsTrigger value="items">รายการสต็อก</TabsTrigger>
           <TabsTrigger value="history">ประวัติเบิกจ่าย</TabsTrigger>
           <TabsTrigger value="low">
-            ของใกล้หมด
-            {restockItems.length > 0 && (
-              <span className="rounded-full bg-warm/20 px-1.5 text-2xs font-semibold tabular-nums text-warm">{restockItems.length}</span>
+            ต้องสั่ง
+            {reorder.rows.length > 0 && (
+              <span className="rounded-full bg-warm/20 px-1.5 text-2xs font-semibold tabular-nums text-warm">{reorder.rows.length}</span>
             )}
           </TabsTrigger>
           <TabsTrigger value="reports">รายงาน</TabsTrigger>
@@ -296,9 +302,9 @@ export function StockDashboard({
           </div>
         </TabsContent>
 
-        {/* ── ของใกล้หมด ─────────────────────────────────────────── */}
+        {/* ── ต้องสั่ง (เดิม "ของใกล้หมด") — รวมคำขอที่รอของเข้าด้วย ใช้เขียน PR ส่งฝ่ายจัดซื้อ ── */}
         <TabsContent value="low">
-          <RestockList items={restockItems} vendorNames={vendorNames} />
+          <ReorderTable rows={reorder.rows} unlinked={reorder.unlinked} vendorNames={vendorNames} />
         </TabsContent>
 
         {/* ── รายงาน ─────────────────────────────────────────────── */}

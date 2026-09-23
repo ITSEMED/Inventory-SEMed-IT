@@ -5,7 +5,10 @@ import { getOperator } from "@/lib/actions/_session";
 import { PageShell } from "@/components/layout/page-shell";
 import { BackLink } from "@/components/ui/back-link";
 import { cn, formatDateTime } from "@/lib/utils";
-import { PROC_STATUS_TH } from "@/lib/procurement";
+import { PROC_STATUS_TH, procColumnOf } from "@/lib/procurement";
+import { Printer, ScrollText } from "lucide-react";
+import { SectionCard } from "@/components/ui/section-card";
+import { AuditTrailList } from "@/components/audit/audit-trail-list";
 import { toProcRow, type ProcIssueEvent } from "@/lib/queries/procurement-request-row";
 import { ProcurementTicketBody, RequestInfo } from "@/components/procurement/procurement-ticket-body";
 import { ProcurementTracker } from "@/components/procurement/procurement-tracker";
@@ -23,16 +26,21 @@ const PRIORITY_CLASS: Record<RequestPriority, string> = {
 const STATUS_CLASS: Record<ProcurementStatus, string> = {
   requested: "bg-muted text-muted-foreground",
   verified: "bg-violet/10 text-violet",
-  approved: "bg-violet/15 text-violet",
-  ordered: "bg-warm/10 text-warm",
-  received: "bg-violet/15 text-violet",
+  approved: "bg-violet/10 text-violet",
+  ordered: "bg-violet/10 text-violet",
+  received: "bg-violet/10 text-violet",
   issued: "bg-primary/10 text-primary",
   rejected: "bg-destructive/10 text-destructive",
   cancelled: "bg-muted text-muted-foreground",
 };
 
-export default async function ProcurementDetailPage({ params }: { params: Promise<{ requestNo: string }> }) {
+export default async function ProcurementDetailPage({ params, searchParams }: {
+  params: Promise<{ requestNo: string }>;
+  searchParams: Promise<{ issue?: string }>;
+}) {
   const { requestNo } = await params;
+  const { issue } = await searchParams;
+  const openIssueItemId = issue && /^\d+$/.test(issue) ? Number(issue) : null;
 
   // ชุด lookup 5 ตัวไม่ขึ้นกับ request เลย — ยิงตั้งแต่ตอนนี้ ไม่ต้องรอ request จบก่อน
   const lookupsPromise = Promise.all([
@@ -82,7 +90,7 @@ export default async function ProcurementDetailPage({ params }: { params: Promis
   // ชื่อบริษัทที่เบิกให้ — เฉพาะรายการที่จ่ายด้วยโหมด "customer" ผูกผ่าน procurementRequestItemId
   const itemIds = request.items.map((i) => i.id);
   // assets กับ companyTxns ไม่ขึ้นต่อกันเลย (คนละตาราง คนละ where) — เดิมรอทีละตัว ยิงคู่ขนานแทน
-  const [assets, companyTxns] = await Promise.all([
+  const [assets, companyTxns, auditLog] = await Promise.all([
     assetIds.length
       ? prisma.asset.findMany({ where: { id: { in: assetIds } }, select: { id: true, assetId: true, deviceName: true } })
       : Promise.resolve([]),
@@ -101,6 +109,13 @@ export default async function ProcurementDetailPage({ params }: { params: Promis
           orderBy: { txnDate: "asc" },
         })
       : Promise.resolve([]),
+    // ประวัติการแก้ไขของใบนี้ — เดิมดูได้เฉพาะแอดมินที่เข้า /logs เป็น
+    prisma.auditLog.findMany({
+      where: { entity: "procurement_request", entityId: request.id },
+      orderBy: { createdAt: "desc" },
+      take: 30,
+      select: { id: true, action: true, summary: true, byEmail: true, createdAt: true },
+    }),
   ]);
   const assetById = new Map(assets.map((a) => [a.id, a]));
   const companyByItemId = new Map(
@@ -125,6 +140,7 @@ export default async function ProcurementDetailPage({ params }: { params: Promis
   }
 
   const row = toProcRow(request, assetById, companyByItemId, issuesByItemId);
+  const col = procColumnOf(request.status, request.items);
   const oldAssets = request.items
     .map((i) => (i.oldAssetId != null ? assetById.get(i.oldAssetId) : null))
     .filter((a): a is NonNullable<typeof a> => a != null);
@@ -142,11 +158,11 @@ export default async function ProcurementDetailPage({ params }: { params: Promis
           <div className="relative flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-mono text-lg tracking-tight text-primary">{row.requestNo}</span>
-              <span className={cn("rounded-md px-1.5 py-0.5 text-2xs font-medium", STATUS_CLASS[row.status])}>{PROC_STATUS_TH[row.status]}</span>
+              <span className={cn("rounded-md px-1.5 py-0.5 text-2xs font-medium", col === "awaiting" ? STATUS_CLASS.ordered : STATUS_CLASS[row.status])}>{col === "awaiting" ? "รอของเข้า" : PROC_STATUS_TH[row.status]}</span>
               <span className={cn("rounded-md px-1.5 py-0.5 text-2xs font-medium", PRIORITY_CLASS[row.priority])}>{PRIORITY_TH[row.priority]}</span>
             </div>
-            <Link href={`/procurement/${row.requestNo}/print`} className="rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground hover:bg-foreground/[0.04]">
-              🖨️ พิมพ์ใบเบิก
+            <Link href={`/procurement/${row.requestNo}/print`} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground hover:bg-foreground/[0.04] sm:min-h-0">
+              <Printer className="h-3.5 w-3.5" aria-hidden="true" /> พิมพ์ใบเบิก
             </Link>
           </div>
         </div>
@@ -164,9 +180,6 @@ export default async function ProcurementDetailPage({ params }: { params: Promis
             neededByDate: request.neededByDate,
             verifiedAt: request.verifiedAt,
             verifiedByEmail: request.verifiedByEmail,
-            orderedAt: request.orderedAt,
-            poNumber: request.poNumber,
-            vendorName: request.vendorName,
             closedAt: request.closedAt,
             reporterName: request.reporterName,
             items: request.items.map((i) => ({ status: i.status, quantity: i.quantity, issuedQty: i.issuedQty })),
@@ -174,7 +187,7 @@ export default async function ProcurementDetailPage({ params }: { params: Promis
         />
 
         {/* รายการ + ปุ่มจ่าย — งานหลักของหน้านี้ ต้องอยู่เหนือบันทึกการดำเนินการซึ่งเป็นข้อมูลอ้างอิง */}
-        <ProcurementTicketBody row={row} departments={departments} sites={sites} categories={categories} stockPick={stockPick} vendorNames={vendors.map((v) => v.name)} hideRequestInfo />
+        <ProcurementTicketBody row={row} departments={departments} sites={sites} categories={categories} stockPick={stockPick} vendorNames={vendors.map((v) => v.name)} hideRequestInfo openIssueItemId={openIssueItemId} />
 
         {/* บันทึกการดำเนินการ — ฟิลด์พวกนี้มีข้อมูลอยู่แล้วแต่ไม่เคยแสดงที่ไหนเลย
             (โรคเดียวกับ fromEmployee ของไทม์ไลน์อุปกรณ์) · ป็อปอัปใส่ไม่ไหว จึงอยู่เฉพาะหน้าเต็ม */}
@@ -183,8 +196,10 @@ export default async function ProcurementDetailPage({ params }: { params: Promis
             <h2 className="mb-3 font-manrope text-sm font-semibold text-foreground">บันทึกการดำเนินการ</h2>
             <dl className="grid grid-cols-1 gap-x-6 gap-y-3 text-xs sm:grid-cols-2 lg:grid-cols-3">
               <ProcFact label="ตรวจของชำรุด" when={request.verifiedAt} by={request.verifiedByEmail} note={request.verifyNote} />
-              <ProcFact label="อนุมัติจัดซื้อ" when={request.approvedAt} by={request.approvedByEmail} note={request.approveNote} />
-              <ProcFact label="สั่งของ" when={request.orderedAt} by={null} note={[request.poNumber && `PO ${request.poNumber}`, request.vendorName].filter(Boolean).join(" · ") || null} />
+              {/* อนุมัติจัดซื้อ/สั่งของ — ข้อมูลจาก flow เดิมก่อน 2569-09-23 (ตอนนี้สั่งซื้ออยู่นอกระบบ)
+                  โชว์เฉพาะใบเก่าที่มีข้อมูลจริง ProcFact ซ่อนตัวเองถ้าว่าง */}
+              <ProcFact label="อนุมัติจัดซื้อ (ข้อมูลเดิม)" when={request.approvedAt} by={request.approvedByEmail} note={request.approveNote} />
+              <ProcFact label="สั่งของ (ข้อมูลเดิม)" when={request.orderedAt} by={null} note={[request.poNumber && `PO ${request.poNumber}`, request.vendorName].filter(Boolean).join(" · ") || null} />
               <ProcFact label="ปิดเรื่อง" when={request.closedAt} by={null} note={request.resolutionNote} />
               {oldAssets.length > 0 && (
                 <div className="sm:col-span-2 lg:col-span-3">
@@ -202,6 +217,10 @@ export default async function ProcurementDetailPage({ params }: { params: Promis
             </dl>
           </div>
         )}
+
+        <SectionCard title="ประวัติการแก้ไข" icon={<ScrollText className="h-4 w-4 text-muted-foreground" />}>
+          <AuditTrailList rows={auditLog} emptyText="ยังไม่มีการเปลี่ยนแปลงในใบนี้" />
+        </SectionCard>
 
     </PageShell>
 

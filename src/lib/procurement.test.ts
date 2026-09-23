@@ -1,11 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  rollupRequestStatus, suggestIssueMode, nextLineNo, validateItems, issuedProgress,
+  rollupRequestStatus, procColumnOf, procFilterCounts, suggestIssueMode, nextLineNo, validateItems, issuedProgress,
   issuedQtyProgress, isPartiallyIssued, outstandingQty, pendingReason, outstandingSummary, outstandingAcrossRequests,
 } from "./procurement";
 
-const it = (status: "pending" | "awaiting_stock" | "issued" | "cancelled") => ({ status });
+const it = (status: "pending" | "awaiting_stock" | "issued" | "cancelled" | "rejected") => ({ status });
 
 test("rollupRequestStatus: ทุกอันจ่ายแล้ว → issued", () => {
   assert.equal(rollupRequestStatus([it("issued"), it("issued")]), "issued");
@@ -17,6 +17,15 @@ test("rollupRequestStatus: จ่าย + ตัดออก ปนกัน →
 
 test("rollupRequestStatus: ตัดออกล้วน → cancelled", () => {
   assert.equal(rollupRequestStatus([it("cancelled"), it("cancelled")]), "cancelled");
+});
+
+test("rollupRequestStatus: ไม่อนุมัติทุกรายการ → ใบเป็น 'ไม่อนุมัติ' ไม่ใช่ 'ยกเลิก'", () => {
+  assert.equal(rollupRequestStatus([it("rejected"), it("rejected")]), "rejected");
+  assert.equal(rollupRequestStatus([it("rejected"), it("cancelled")]), "rejected");
+});
+
+test("rollupRequestStatus: จ่ายบางรายการ + ไม่อนุมัติบางรายการ → จ่ายแล้ว", () => {
+  assert.equal(rollupRequestStatus([it("issued"), it("rejected")]), "issued");
 });
 
 test("rollupRequestStatus: ยังมี pending → คงสถานะเดิม", () => {
@@ -143,4 +152,51 @@ test("outstandingAcrossRequests: นับใบที่เลยวันท�
   ], now);
   assert.equal(r.overdueRequests, 1);
   assert.equal(r.requests, 4);
+});
+
+// ── คอลัมน์ของใบ (แหล่งเดียวของบอร์ด/แท็บ/การ์ด) ────────────────────────────
+const ci = (status: "pending" | "awaiting_stock" | "issued" | "cancelled" | "rejected", quantity = 1, issuedQty = 0) => ({ status, quantity, issuedQty });
+
+test("procColumnOf: ใบใหม่มีรายการรอตัดสิน → รอพิจารณา / ตรวจของชำรุด", () => {
+  assert.equal(procColumnOf("requested", [ci("pending")]), "requested");
+  assert.equal(procColumnOf("verified", [ci("pending")]), "verified");
+});
+
+test("procColumnOf: รายการที่ยังค้างเป็นรอของเข้าทั้งหมด → รอของเข้า", () => {
+  assert.equal(procColumnOf("requested", [ci("issued", 1, 1), ci("awaiting_stock", 2)]), "awaiting");
+  assert.equal(procColumnOf("verified", [ci("awaiting_stock"), ci("rejected")]), "awaiting");
+});
+
+test("procColumnOf: มีทั้งรอตัดสินและรอของ → ยังอยู่ที่ IT (มีงานให้ลงมือ)", () => {
+  assert.equal(procColumnOf("requested", [ci("pending"), ci("awaiting_stock")]), "requested");
+});
+
+test("procColumnOf: ใบปิดแล้วไม่สนรายการ", () => {
+  assert.equal(procColumnOf("issued", [ci("awaiting_stock")]), "issued");
+  assert.equal(procColumnOf("rejected"), "rejected");
+  assert.equal(procColumnOf("cancelled"), "rejected");
+});
+
+test("procColumnOf: สถานะเก่า ordered/approved ไม่หายจากบอร์ด", () => {
+  assert.equal(procColumnOf("ordered"), "awaiting");
+  assert.equal(procColumnOf("approved", [ci("pending")]), "requested");
+});
+
+test("ไม่อนุมัติไม่นับเป็นของค้าง และไม่นับเป็นตัวหาร", () => {
+  assert.deepEqual(outstandingSummary([qi("rejected", 5, 0), qi("pending", 1, 0)]), { qty: 1, lines: 1, ready: 1, awaitingStock: 0 });
+  assert.deepEqual(issuedProgress([it("issued"), it("rejected")]), { done: 1, total: 1 });
+});
+
+test("procFilterCounts: นับจากกติกาเดียวกับ procColumnOf + เลยวันที่ต้องการ", () => {
+  const now = new Date("2026-08-03T00:00:00");
+  const c = procFilterCounts([
+    { status: "requested", neededByDate: "2026-08-01", items: [ci("pending")] },
+    { status: "verified", items: [ci("awaiting_stock")] },
+    { status: "issued", neededByDate: "2026-07-01", items: [ci("issued", 1, 1)] }, // ปิดแล้ว ไม่นับว่าเลย
+  ], now);
+  assert.equal(c.requested, 1);
+  assert.equal(c.awaiting, 1);
+  assert.equal(c.verified, 0);
+  assert.equal(c.overdue, 1);
+  assert.equal(c.pending, 2);
 });

@@ -80,7 +80,7 @@ export type Alerts = {
   kpiPending: AlertItem[];    // งวด KPI ที่ถึงกำหนดแล้วแต่ยังไม่ได้กรอก (เฉพาะข้อที่กรอกมือ)
   projectOverdue: AlertItem[]; // โครงการงบประมาณเลยกำหนด (endDate) แต่ยังไม่เสร็จ (status≠done)
   projectChangeRequestPending: AlertItem[]; // คำขอแก้ไขโครงการที่ยังรออนุมัติ
-  pendingProcurementRequests: AlertItem[]; // คำขอเบิกของใหม่รอ IT ตรวจสอบ (status="requested")
+  pendingProcurementRequests: AlertItem[]; // คำขอเบิกของใหม่รอ IT ตรวจสอบ (ยังมีรายการ pending — ครอบใบที่ตรวจของชำรุดแล้วด้วย)
   pendingLoanRequests: AlertItem[]; // คำขอยืมของใหม่รออนุมัติ (status="requested")
   notInspected: number;       // ยังไม่ตรวจ PM ปีปัจจุบัน (นับ)
   urgentCount: number;        // สำหรับกระดิ่ง (≤30 วัน + ของหมด)
@@ -351,9 +351,10 @@ export async function getAlerts(): Promise<Alerts> {
       },
       orderBy: { createdAt: "asc" }, take: ALERT_QUERY_CAP.ackOverdue,
     }),
-    // คำขอเบิกของใหม่รอ IT ตรวจสอบ — เดิมไม่มีการติดตามเลย (ผู้ใช้ขอ 2569-09-18)
+    // คำขอเบิกที่ยังมีรายการรอ IT ตัดสิน (จ่าย/ไม่อนุมัติ/รอของเข้า) — เดิมนับเฉพาะ status="requested"
+    // ใบที่กด "ตรวจของชำรุด" แล้วจึงหายไปจากการแจ้งเตือนทั้งที่ยังไม่มีใครตัดสิน (แก้ 2569-09-23)
     prisma.procurementRequest.findMany({
-      where: { status: "requested", deletedAt: null },
+      where: { status: { in: ["requested", "verified"] }, deletedAt: null, items: { some: { status: "pending" } } },
       select: { id: true, requestNo: true, reporterName: true, createdAt: true, items: { select: { itemDescription: true }, take: 1 }, _count: { select: { items: true } } },
       orderBy: { createdAt: "desc" }, take: ALERT_QUERY_CAP.pendingProcurementRequests,
     }),

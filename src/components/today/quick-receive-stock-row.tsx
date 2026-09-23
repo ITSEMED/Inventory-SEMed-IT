@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { receiveStock } from "@/lib/actions/stock";
 import { sessionErrorToast } from "@/lib/session-error";
+import { notifyWaitingRequests } from "@/components/stock/waiting-requests-toast";
 import type { StockAlertItem } from "@/lib/alerts";
 
 /** แถวรับเข้าสต๊อกด่วนจากหน้า /today — กรอกจำนวนที่รับเข้าแล้วกดปุ่มเดียว ไม่ต้องไปหน้าคลัง */
@@ -23,7 +24,11 @@ export function QuickReceiveStockRow({ item }: { item: StockAlertItem }) {
     startTransition(async () => {
       try {
         const res = await receiveStock({ stockItemId: item.id, quantity });
-        if (res.ok) { toast.success(`รับเข้า ${item.name} แล้ว ${quantity} ${item.unit}`); setQty(""); router.refresh(); }
+        if (res.ok) {
+          toast.success(`รับเข้า ${item.name} แล้ว ${quantity} ${item.unit}`);
+          notifyWaitingRequests(res.waitingRequests, (href) => router.push(href));
+          setQty(""); router.refresh();
+        }
         else toast.error(res.error ?? "รับเข้าไม่สำเร็จ");
       } catch {
         sessionErrorToast();

@@ -510,9 +510,22 @@ export async function searchAll(query: string): Promise<SearchHit[]> {
       select: { id: true, requestNo: true, reporterName: true, description: true, location: true, createdAt: true, stream: { select: { code: true, name: true } } },
       take: TAKE,
     }),
+    // deletedAt: null — เดิมไม่มี ใบที่ลบแล้วโผล่ในผลค้นหาแล้วกดเข้าไปเจอ 404
+    // ค้นชื่อรายการ/แผนกได้ด้วย (เดิมได้แค่เลขที่กับชื่อผู้ขอ)
     prisma.procurementRequest.findMany({
-      where: { OR: [{ requestNo: like }, { reporterName: like }] },
-      select: { id: true, requestNo: true, reporterName: true, createdAt: true },
+      where: {
+        deletedAt: null,
+        OR: [
+          { requestNo: like }, { reporterName: like },
+          { department: { name: like } },
+          { items: { some: { itemDescription: like } } },
+        ],
+      },
+      select: {
+        id: true, requestNo: true, reporterName: true, createdAt: true,
+        department: { select: { name: true } },
+        items: { select: { itemDescription: true }, orderBy: { lineNo: "asc" }, take: 3 },
+      },
       take: TAKE,
     }),
     prisma.assetLoan.findMany({
@@ -609,8 +622,8 @@ export async function searchAll(query: string): Promise<SearchHit[]> {
       type: "procurement" as const,
       href: `/procurement/${r.requestNo}`,
       title: r.requestNo,
-      sub: r.reporterName,
-      score: scoreHit(q, [r.requestNo, r.reporterName]),
+      sub: [r.reporterName, r.department?.name, r.items.map((i) => i.itemDescription).join(", ")].filter(Boolean).join(" · "),
+      score: scoreHit(q, [r.requestNo, r.reporterName, r.department?.name ?? null, ...r.items.map((i) => i.itemDescription)]),
       recency: r.createdAt.getTime(),
     })),
     ...loans.map((l) => ({

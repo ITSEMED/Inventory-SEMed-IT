@@ -30,12 +30,21 @@ export default async function TrackRequestStatusPage({ params }: { params: Promi
     ? await prisma.asset.findMany({ where: { id: { in: assetIds } }, select: { id: true, assetId: true } })
     : [];
   const assetById = new Map(assets.map((a) => [a.id, a.assetId]));
+  // หน้าสาธารณะ — ระบุฟิลด์ทีละตัว ไม่ spread ทั้งแถว (อีเมลเจ้าหน้าที่/IP ผู้ขอต้องไม่หลุดไปถึงผู้ใช้)
   const req = raw
     ? {
-        ...raw,
+        requestNo: raw.requestNo,
+        status: raw.status,
+        reporterName: raw.reporterName,
+        department: raw.department,
+        resolutionNote: raw.resolutionNote,
+        createdAt: raw.createdAt,
+        closedAt: raw.closedAt,
         items: raw.items.map((i) => ({
-          lineNo: i.lineNo, itemDescription: i.itemDescription, quantity: i.quantity,
+          lineNo: i.lineNo, itemDescription: i.itemDescription, quantity: i.quantity, issuedQty: i.issuedQty,
           status: i.status, createdAssetLabel: i.createdAssetId ? assetById.get(i.createdAssetId) ?? null : null,
+          // เหตุผลรายการที่ไม่อนุมัติ — ผู้ขอต้องรู้ว่าทำไมไม่ได้ของ (ไม่ใช่แค่เห็นว่า "ตัดออก")
+          resolutionNote: i.status === "rejected" || i.status === "cancelled" ? i.resolutionNote : null,
         })),
       }
     : null;

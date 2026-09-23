@@ -22,7 +22,7 @@ export function ProcurementBoard({ rows, busyIds, onDropCard, mobileColumn }: Pr
     <KanbanBoard
       columns={PROC_COLUMNS}
       rows={rows}
-      columnOf={(r) => procColumnOf(r.status)}
+      columnOf={(r) => procColumnOf(r.status, r.items)}
       rowKey={(r) => r.id}
       mobileColumn={mobileColumn}
       onDropCard={onDropCard}
