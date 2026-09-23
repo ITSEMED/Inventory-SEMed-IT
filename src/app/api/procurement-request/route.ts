@@ -4,6 +4,8 @@ import { postDiscord, departmentName, discordFields, DISCORD_CATEGORY_COLOR } fr
 import { Prisma } from "@prisma/client";
 import { generateTrackToken } from "@/lib/track-token-server";
 import { parseDateInput } from "@/lib/utils";
+import { revalidateTag } from "next/cache";
+import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
 
 export const runtime = "nodejs";
 
@@ -152,6 +154,12 @@ export async function POST(request: NextRequest) {
     if (!created) {
       return NextResponse.json({ success: false, error: "ออกเลขคำร้องไม่สำเร็จ กรุณาลองใหม่" }, { status: 503 });
     }
+
+    // /procurement กับการ์ด "ค้างเบิก" ใน /stock ครอบด้วย unstable_cache — เดิมไม่ล้างเลย คำขอใหม่จาก
+    // ฟอร์มสาธารณะจึงไม่โผล่บนกระดานนานสุด 20 วิ ทั้งที่กระดิ่งขึ้นแล้ว (เจอตอนทดสอบ 2569-09-23)
+    // Route Handler ต้องใช้ revalidateTag(..., { expire: 0 }) — updateTag ใช้ได้เฉพาะใน Server Action
+    revalidateTag(PAGE_CACHE_TAGS.procurement, { expire: 0 });
+    revalidateTag(PAGE_CACHE_TAGS.stock, { expire: 0 });
 
     // ต้องผ่าน after() ไม่ใช่ fire-and-forget เฉยๆ — ดูคอมเมนต์เหตุผลใน report-issue/route.ts
     const deptId = body.departmentId;

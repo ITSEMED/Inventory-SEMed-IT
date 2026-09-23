@@ -54,19 +54,19 @@ export function ReorderTable({ rows, unlinked, vendorNames = [] }: { rows: Reord
       ),
     },
     {
-      key: "reason", label: "เหตุผล", exportValue: (r) => REASON[r.reason].label,
-      render: (r) => <span className={cn("inline-block rounded-md border px-1.5 py-0.5 text-2xs font-semibold", REASON[r.reason].cls)}>{REASON[r.reason].label}</span>,
+      key: "reason", thClassName: "whitespace-nowrap", label: "เหตุผล", exportValue: (r) => REASON[r.reason].label,
+      render: (r) => <span className={cn("inline-block whitespace-nowrap rounded-md border px-1.5 py-0.5 text-2xs font-semibold", REASON[r.reason].cls)}>{REASON[r.reason].label}</span>,
     },
-    { key: "onHand", label: "คงเหลือ", sortable: true, sortValue: (r) => r.onHand, exportValue: (r) => r.onHand, className: "tabular-nums", render: (r) => `${r.onHand} ${r.unit}` },
-    { key: "reorderLevel", label: "จุดสั่งซื้อ", sortable: true, sortValue: (r) => r.reorderLevel, exportValue: (r) => r.reorderLevel, className: "tabular-nums", render: (r) => (r.reorderLevel > 0 ? r.reorderLevel : "—") },
+    { key: "onHand", thClassName: "whitespace-nowrap", label: "คงเหลือ", sortable: true, sortValue: (r) => r.onHand, exportValue: (r) => r.onHand, className: "whitespace-nowrap tabular-nums", render: (r) => `${r.onHand} ${r.unit}` },
+    { key: "reorderLevel", thClassName: "whitespace-nowrap", label: "จุดสั่งซื้อ", sortable: true, sortValue: (r) => r.reorderLevel, exportValue: (r) => r.reorderLevel, className: "whitespace-nowrap tabular-nums", render: (r) => (r.reorderLevel > 0 ? r.reorderLevel : "—") },
     {
-      key: "waiting", label: "คำขอรอ", sortable: true, sortValue: (r) => r.waitingQty, exportValue: (r) => r.waitingQty,
+      key: "waiting", thClassName: "whitespace-nowrap", label: "คำขอรอ", sortable: true, sortValue: (r) => r.waitingQty, exportValue: (r) => r.waitingQty,
       render: (r) => r.waitingQty === 0 ? <span className="text-muted-foreground">—</span> : (
         <div className="space-y-0.5 text-xs">
           <span className="font-semibold tabular-nums text-violet">{r.waitingQty} {r.unit}</span>
           <div className="flex flex-wrap gap-1">
             {r.waitingRequests.map((w) => (
-              <Link key={w.requestNo} href={`/procurement/${w.requestNo}`} className="font-mono text-2xs text-primary hover:underline" title={`${w.reporterName} · ${w.qty} ${r.unit}`}>
+              <Link key={w.requestNo} href={`/procurement/${w.requestNo}`} className="whitespace-nowrap font-mono text-2xs text-primary hover:underline" title={`${w.reporterName} · ${w.qty} ${r.unit}`}>
                 {w.requestNo}
               </Link>
             ))}
@@ -75,13 +75,13 @@ export function ReorderTable({ rows, unlinked, vendorNames = [] }: { rows: Reord
       ),
     },
     {
-      key: "suggested", label: "ควรสั่ง", sortable: true, sortValue: (r) => r.suggested, exportValue: (r) => r.suggested,
+      key: "suggested", thClassName: "whitespace-nowrap", label: "ควรสั่ง", sortable: true, sortValue: (r) => r.suggested, exportValue: (r) => r.suggested,
       render: (r) => r.suggested > 0
-        ? <span className="font-manrope text-base font-bold tabular-nums text-primary">{r.suggested} <span className="text-xs font-normal text-muted-foreground">{r.unit}</span></span>
+        ? <span className="whitespace-nowrap font-manrope text-base font-bold tabular-nums text-primary">{r.suggested} <span className="text-xs font-normal text-muted-foreground">{r.unit}</span></span>
         : <span className="text-xs text-muted-foreground" title="ยังไม่ได้ตั้งจุดสั่งซื้อ และไม่มีคำขอรอ — ระบุจำนวนเองตอนเขียน PR">ระบุเอง</span>,
     },
     {
-      key: "lastVendor", label: "ซื้อล่าสุด", exportValue: (r) => r.lastVendor ?? "",
+      key: "lastVendor", thClassName: "whitespace-nowrap", label: "ซื้อล่าสุด", exportValue: (r) => r.lastVendor ?? "",
       render: (r) => r.lastVendor || r.lastUnitPrice != null ? (
         <div className="min-w-0 text-xs">
           {r.lastVendor && <p className="truncate text-foreground">{r.lastVendor}</p>}
