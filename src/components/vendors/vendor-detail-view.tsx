@@ -72,7 +72,7 @@ function toFacts(c: ContractDetail, nowMs: number): ContractFactsData {
 
 export function VendorDetailView({
   vendor, contacts, contracts, vendorAssets, purchasedAssets, purchaseSummary, procurements, scorecard, claims,
-  allAssets, vendorOptions, sites, nowMs, avgTurnaroundAllVendors, incidentWaitStats, auditLog,
+  allAssets, vendorOptions, allVendorNames, sites, nowMs, avgTurnaroundAllVendors, incidentWaitStats, auditLog,
 }: {
   vendor: VendorProfile;
   contacts: VendorContactRow[];
@@ -83,7 +83,7 @@ export function VendorDetailView({
   procurements: VendorProcurement[];
   scorecard: VendorScorecardRow | null;
   claims: VendorClaim[];
-  allAssets: AssetOption[]; vendorOptions: VendorOption[]; sites: SiteOption[];
+  allAssets: AssetOption[]; vendorOptions: VendorOption[]; allVendorNames: VendorOption[]; sites: SiteOption[];
   nowMs: number;
   avgTurnaroundAllVendors: number | null;
   /** เวลารอผู้ให้บริการเฉลี่ยตอนเกิดเหตุขัดข้องระบบ (KPI M3) — count = จำนวนเหตุที่ผูกกับร้านนี้ */
@@ -224,7 +224,7 @@ export function VendorDetailView({
               onClear={() => saveRating(null, vendor.rating, true)}
             />
             <VendorStatusControl vendorId={vendor.id} status={vendor.status} />
-            <VendorEditDialog vendor={vendor} />
+            <VendorEditDialog vendor={vendor} vendors={allVendorNames} />
           </div>
         </div>
       </Card>

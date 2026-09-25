@@ -24,7 +24,7 @@ export default async function VendorDetailPage({ params }: { params: Promise<{ v
   // ทุก query ด้านล่างเป็นอิสระต่อกันและกรองด้วย vendorId ตัวเดียว — ยิงพร้อมกันกัน request waterfall
   // (ยกเว้น allAssetTickets ที่ต้องรู้ assetId จาก repairTickets ก่อน จึงต้องรอ — ดูด้านล่าง)
   // avgTurnaroundRow ก็อิสระเหมือนกัน (ไม่ผูกกับ vendorId เลย) — เดิมแยกไปรอสุดท้ายเดี่ยว ๆ นอก Promise.all
-  const [vendor, allAssets, sites, purchasedAssets, purchaseAgg, stockReceipts, stockAgg, spendByYear, procurements, repairTickets, avgTurnaroundRows, vendorIncidents, auditLog] = await Promise.all([
+  const [vendor, allAssets, sites, purchasedAssets, purchaseAgg, stockReceipts, stockAgg, spendByYear, procurements, repairTickets, avgTurnaroundRows, vendorIncidents, auditLog, allVendorNames] = await Promise.all([
     prisma.vendor.findUnique({
       where: { id },
       include: {
@@ -110,6 +110,8 @@ export default async function VendorDetailPage({ params }: { params: Promise<{ v
       orderBy: { createdAt: "desc" },
       take: 20,
     }),
+    // รายชื่อร้านทั้งหมด (id+ชื่อ) — ให้ไดอะล็อกแก้ไขเตือนเมื่อแก้ชื่อไปคล้าย/ชนร้านอื่น
+    prisma.vendor.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
   ]);
   if (!vendor) notFound();
 
@@ -224,6 +226,7 @@ export default async function VendorDetailPage({ params }: { params: Promise<{ v
         }))}
         allAssets={allAssets.map((a) => ({ id: a.id, assetId: a.assetId, label: a.deviceName ?? a.brand ?? "" }))}
         vendorOptions={[{ id: vendor.id, name: vendor.name }]}
+        allVendorNames={allVendorNames}
         sites={sites}
         // ส่งเวลาจากฝั่ง server — ห้ามเรียก Date.now() ตอน render ฝั่ง client (hydration mismatch)
         nowMs={nowMs}

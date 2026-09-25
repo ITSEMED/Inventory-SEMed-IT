@@ -9,11 +9,21 @@ import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
 import { VENDOR_STATUS_LABEL, isVendorStatus, type VendorStatus } from "@/lib/vendor-status";
 import { createAdminClient, MEDIA_BUCKET } from "@/lib/supabase/admin";
 import { compressImage } from "@/lib/image-upload";
+import { normalizeVendorName } from "@/lib/vendor-name";
 
 type ActionResult = { ok: boolean; error?: string; id?: number };
 
 const IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif", "image/svg+xml"];
 const MB = 1024 * 1024;
+
+/**
+ * ลบไฟล์โลโก้ออกจาก storage แบบ best-effort — เรียกหลังแถวในฐานข้อมูลถูกลบ/เปลี่ยนสำเร็จแล้วเท่านั้น
+ * (ลบไฟล์ก่อนแล้ว DB พัง = ร้านยังอยู่แต่รูปหายถาวร · ลบ DB ก่อนแล้วไฟล์พัง = แค่ไฟล์กำพร้าหนึ่งไฟล์)
+ */
+async function removeLogoFile(path: string | null | undefined) {
+  if (!path) return;
+  await createAdminClient().storage.from(MEDIA_BUCKET).remove([path]).catch(() => {});
+}
 
 /**
  * ทุกความสัมพันธ์ที่ชี้มาที่ Vendor — **แหล่งความจริงเดียว** ของทั้งการนับ (vendorUsage),
@@ -71,27 +81,61 @@ export async function listVendors() {
   return prisma.vendor.findMany({ include: { _count: { select: { assets: true } } }, orderBy: { name: "asc" } });
 }
 
+/**
+ * ร้านอื่นที่ชื่อ "เป็นร้านเดียวกัน" กับ name — เทียบด้วย normalizeVendorName (ตัดช่องว่าง/จุด/ขีด ไม่สนตัวพิมพ์)
+ * เดิมเทียบแค่ `equals, mode: insensitive` ทำให้ "ABC Co." กับ "ABC Co" ผ่านทั้งคู่
+ * Vendor.name ไม่ได้ตั้ง unique ใน schema (มีชื่อสะกดต่างกันนิดเดียวปนอยู่จริง) จึงต้องกันที่ชั้นนี้
+ */
+async function findSameNameVendor(name: string, excludeId?: number) {
+  const key = normalizeVendorName(name);
+  const all = await prisma.vendor.findMany({ select: { id: true, name: true } });
+  return all.find((v) => v.id !== excludeId && normalizeVendorName(v.name) === key) ?? null;
+}
+
 export async function createVendor(input: {
-  name: string; contact?: string | null; phone?: string | null; website?: string | null;
+  name: string; website?: string | null;
+  serviceType?: string | null; taxId?: string | null; address?: string | null; remark?: string | null;
+  /** ผู้ติดต่อหลัก — ชื่อเดิม `contact`/`phone` ยังรับอยู่ (caller เก่า) */
+  contactName?: string | null; contactPhone?: string | null; contactEmail?: string | null;
+  contact?: string | null; phone?: string | null;
 }): Promise<ActionResult> {
   try {
     const op = await requireCap("masterdata:write");
     const name = input.name.trim();
-    if (!name) return { ok: false, error: "ต้องระบุชื่อผู้จำหน่าย" };
-    // Vendor.name ไม่ได้ตั้ง unique ใน schema — กันชื่อซ้ำที่ชั้นนี้แทน
-    // (ที่ผ่านมาไม่มีอะไรกัน จึงมีชื่อสะกดต่างกันนิดเดียวปนกันอยู่จริง)
-    const dup = await prisma.vendor.findFirst({ where: { name: { equals: name, mode: "insensitive" } }, select: { id: true } });
-    if (dup) return { ok: false, error: `มี “${name}” อยู่แล้ว` };
-    // Vendor.contact/phone เดิม @deprecated แล้ว — ไม่เขียนซ้ำอีก (VendorContact ด้านล่างเป็นแหล่งเดียว)
-    const row = await prisma.vendor.create({
-      data: { name, website: input.website?.trim() || null },
-    });
-    // ข้อมูลติดต่อที่กรอกตอนสร้าง เก็บเป็นผู้ติดต่อหลักไปด้วย ไม่งั้นหน้าใหม่จะโชว์ว่าไม่มีผู้ติดต่อ
-    if (input.contact?.trim() || input.phone?.trim()) {
-      await prisma.vendorContact.create({
-        data: { vendorId: row.id, name: input.contact?.trim() || name, phone: input.phone?.trim() || null, isPrimary: true },
+    if (!name) return { ok: false, error: "ต้องระบุชื่อผู้ให้บริการ" };
+    const dup = await findSameNameVendor(name);
+    if (dup) return { ok: false, error: `มี “${dup.name}” อยู่แล้ว — ใช้ร้านเดิมแทนการสร้างซ้ำ` };
+
+    const contactName = (input.contactName ?? input.contact)?.trim() || "";
+    const contactPhone = (input.contactPhone ?? input.phone)?.trim() || "";
+    const contactEmail = input.contactEmail?.trim() || "";
+    // ความยาวตาม VendorContact ใน schema — เกินแล้ว Prisma โยน error ดิบขึ้น toast
+    if (contactName.length > 100) return { ok: false, error: "ชื่อผู้ติดต่อยาวเกิน 100 ตัวอักษร" };
+    if (contactPhone.length > 50) return { ok: false, error: "เบอร์โทรยาวเกิน 50 ตัวอักษร" };
+    if (contactEmail.length > 150) return { ok: false, error: "อีเมลยาวเกิน 150 ตัวอักษร" };
+
+    // ร้าน + ผู้ติดต่อหลักในธุรกรรมเดียว — เดิมสร้างแยก 2 คำสั่ง ถ้าตัวหลังพัง ร้านถูกสร้างไปแล้วแต่ตอบ
+    // ok:false ผู้ใช้กดซ้ำก็เจอ "มีอยู่แล้ว"
+    // Vendor.contact/phone/email เดิม @deprecated แล้ว — ไม่เขียนซ้ำอีก (VendorContact เป็นแหล่งเดียว)
+    const row = await prisma.$transaction(async (tx) => {
+      const v = await tx.vendor.create({
+        data: {
+          name,
+          website: input.website?.trim() || null,
+          serviceType: input.serviceType?.trim() || null,
+          taxId: input.taxId?.trim() || null,
+          address: input.address?.trim() || null,
+          remark: input.remark?.trim() || null,
+        },
       });
-    }
+      // ข้อมูลติดต่อที่กรอกตอนสร้าง เก็บเป็นผู้ติดต่อหลักไปด้วย ไม่งั้นหน้าใหม่จะโชว์ว่าไม่มีผู้ติดต่อ
+      if (contactName || contactPhone || contactEmail) {
+        await tx.vendorContact.create({
+          data: { vendorId: v.id, name: contactName || name, phone: contactPhone || null, email: contactEmail || null, isPrimary: true },
+        });
+      }
+      return v;
+    });
     await logAudit({ entity: "vendor", entityId: row.id, action: "create", byEmail: op.email, summary: `เพิ่มผู้ให้บริการ ${name}` });
     revalidateVendors();
     return { ok: true, id: row.id };
@@ -114,6 +158,12 @@ export async function renameVendor(input: {
       select: { name: true, website: true, rating: true, taxId: true, address: true, serviceType: true, remark: true, status: true },
     });
     if (!before) return { ok: false, error: "ไม่พบผู้ให้บริการ" };
+    // กันแก้ชื่อไปชนร้านอื่น — เช็คเฉพาะตอนชื่อเปลี่ยนจริงเท่านั้น เพราะการกดดาวให้คะแนนก็เรียกฟังก์ชันนี้
+    // พร้อมชื่อเดิม (vendor-detail-view) ถ้าเช็คทุกครั้ง ร้านเก่าที่มีคู่ชื่อซ้ำอยู่แล้วจะให้คะแนนไม่ได้เลย
+    if (input.name.trim() !== before.name) {
+      const dup = await findSameNameVendor(input.name.trim(), input.id);
+      if (dup) return { ok: false, error: `มี “${dup.name}” อยู่แล้ว — ถ้าเป็นร้านเดียวกันให้ใช้ “รวม” ที่หน้ารายชื่อแทน` };
+    }
     // Vendor.contact/phone/email เดิม @deprecated แล้ว — ไม่เขียนอีก (VendorContact เป็นแหล่งเดียว)
     // signature ยังรับ input.contact/phone/email ได้อยู่ (caller เก่าที่ยังไม่อัปเดตจะไม่พัง) แค่ไม่เขียนลง DB
     await prisma.vendor.update({
@@ -231,7 +281,9 @@ export async function deleteVendor(id: number): Promise<ActionResult> {
     const u = await vendorUsage(id);
     // Vendor ไม่มี deletedAt (ไม่ใช่ soft-delete) การลบทั้งที่ยังมีของผูกอยู่จะทำให้ FK กลายเป็น null เงียบ ๆ
     if (u.total > 0) return { ok: false, error: `ลบไม่ได้ ยังผูกอยู่กับ ${describeUsage(u.counts)} — ใช้ “รวม” แทน` };
-    const row = await prisma.vendor.delete({ where: { id }, select: { name: true } });
+    const row = await prisma.vendor.delete({ where: { id }, select: { name: true, logoUrl: true } });
+    // เดิมลบแค่แถว ไฟล์โลโก้ค้างใน storage ตลอดไป (Vendor ไม่ใช่ soft-delete จึงไม่มีทางกู้คืนมาใช้ไฟล์นั้นอีก)
+    await removeLogoFile(row.logoUrl);
     await logAudit({ entity: "vendor", entityId: id, action: "delete", byEmail: op.email, summary: `ลบผู้จำหน่าย ${row.name}` });
     revalidateVendors();
     return { ok: true };
@@ -247,8 +299,8 @@ export async function mergeVendors(input: { fromId: number; toId: number }): Pro
     const op = await requireCap("masterdata:manage");
     if (input.fromId === input.toId) return { ok: false, error: "เลือกคนละราย" };
     const [from, to] = await Promise.all([
-      prisma.vendor.findUnique({ where: { id: input.fromId }, select: { name: true } }),
-      prisma.vendor.findUnique({ where: { id: input.toId }, select: { name: true } }),
+      prisma.vendor.findUnique({ where: { id: input.fromId }, select: { name: true, logoUrl: true } }),
+      prisma.vendor.findUnique({ where: { id: input.toId }, select: { name: true, logoUrl: true } }),
     ]);
     if (!from) return { ok: false, error: "ไม่พบผู้จำหน่ายต้นทาง" };
     if (!to) return { ok: false, error: "ไม่พบผู้จำหน่ายปลายทาง" };
@@ -267,6 +319,8 @@ export async function mergeVendors(input: { fromId: number; toId: number }): Pro
       // ผู้ติดต่อย้ายตามไปด้วย แต่ต้องปลดธง primary ของฝั่งที่ย้ายมา — ปลายทางมีผู้ติดต่อหลักของตัวเองอยู่แล้ว
       await tx.vendorContact.updateMany({ where: { vendorId: input.fromId }, data: { vendorId: input.toId, isPrimary: false } });
       await tx.vendor.delete({ where: { id: input.fromId } });
+      // โลโก้: ปลายทางยังไม่มี = รับโลโก้ของต้นทางไปใช้แทน (ไฟล์เดิม ไม่ต้องอัปโหลดใหม่)
+      if (from.logoUrl && !to.logoUrl) await tx.vendor.update({ where: { id: input.toId }, data: { logoUrl: from.logoUrl } });
       // ถ้าปลายทางไม่เคยมีผู้ติดต่อเลยมาก่อน (isPrimary=false ทุกแถวหลังย้าย) ร้านที่รวมแล้วจะ
       // เหลือผู้ติดต่อแต่ไม่มีใครเป็น "หลัก" เลย — ตาราง /vendors ที่อ่านผู้ติดต่อหลักจะกลับไปว่างเปล่า
       // (คือบั๊กเดิมที่งานนี้ตั้งใจแก้) เลื่อนแถวที่เก่าที่สุดของปลายทางขึ้นเป็นหลักให้อัตโนมัติ
@@ -277,6 +331,8 @@ export async function mergeVendors(input: { fromId: number; toId: number }): Pro
       }
     });
 
+    // ปลายทางมีโลโก้ของตัวเองอยู่แล้ว → ไฟล์ของต้นทางไม่มีใครใช้อีก ลบทิ้ง (หลัง transaction สำเร็จเท่านั้น)
+    if (from.logoUrl && to.logoUrl && from.logoUrl !== to.logoUrl) await removeLogoFile(from.logoUrl);
     await logAudit({ entity: "vendor", entityId: input.toId, action: "update", byEmail: op.email, summary: `รวมผู้จำหน่าย “${from.name}” เข้ากับ “${to.name}”` });
     revalidateVendors();
     return { ok: true };

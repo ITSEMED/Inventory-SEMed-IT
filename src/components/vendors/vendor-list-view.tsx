@@ -9,7 +9,7 @@ import { StarRating } from "@/components/ui/star-rating";
 import { StatTile, STAT_TILE_ACCENTS } from "@/components/ui/stat-tile";
 import { cn, formatCurrency } from "@/lib/utils";
 import { CONTRACT_EXPIRY_WINDOW_DAYS } from "@/lib/utils/alert-throttle";
-import { VendorQuickAddDialog } from "@/components/contracts/vendor-quick-add-dialog";
+import { VendorCreateDialog } from "./vendor-create-dialog";
 import { VendorStatusBadge } from "./vendor-status-control";
 import { VendorAdminActions } from "./vendor-admin-actions";
 import { findSimilarVendorNames } from "@/lib/vendor-name";
@@ -294,7 +294,7 @@ export function VendorListView({ vendors, stats, expiring }: {
         ]}
         emptyText="ยังไม่มีผู้ให้บริการ"
         emptyIcon={<Store className="h-8 w-8" />}
-        toolbar={<VendorQuickAddDialog />}
+        toolbar={<VendorCreateDialog vendors={vendors} />}
         // ค่าเริ่มต้นเป็นตารางทุกขนาดจอ — เดิมมี views ตัวเดียว (การ์ด) DataTable จึงเปิดมาเป็นการ์ด
         // เสมอแม้จอกว้าง (ดูคอมเมนต์ที่ data-table.tsx: views[0] ชนะเสมอถ้าไม่ระบุ defaultView)
         // มุมมองการ์ดยังอยู่ให้สลับเองบนจอแคบตามเดิม แค่ไม่ใช่ค่าเริ่มต้นอีกต่อไป
