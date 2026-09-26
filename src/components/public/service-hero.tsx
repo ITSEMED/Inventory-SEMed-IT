@@ -41,18 +41,19 @@ export function ServiceHero({
     <>
       {variant === "form" && (
         // ทางออกกลับพอร์ทัล — คนที่สแกน QR แล้วกดผิดการ์ดต้องกลับได้โดยไม่ต้องสแกนใหม่
-        <div className="mb-4">
+        <div className="mb-3 sm:mb-4">
           <BackLink href={backLinkHref} label={backLinkLabel} skin={skin} />
         </div>
       )}
 
-      <div className="mb-8 flex flex-col items-center gap-4">
-        <div className={cn("relative flex h-16 w-16 items-center justify-center rounded-2xl border", skin.chip)}>
+      {/* มือถือย่อระยะ/ขนาดลง — เดิมส่วนหัวกินจอ ~430px ก่อนถึงช่องกรอกแรก (audit มือถือ 2569-09-26 ที่ 360px) */}
+      <div className="mb-5 flex flex-col items-center gap-3 sm:mb-8 sm:gap-4">
+        <div className={cn("relative flex h-12 w-12 items-center justify-center rounded-2xl border sm:h-16 sm:w-16", skin.chip)}>
           <div className={cn("absolute inset-0 rounded-2xl blur-md", skin.heroGlow)} />
-          <Icon className={cn("relative z-10 h-8 w-8", skin.text)} aria-hidden="true" />
+          <Icon className={cn("relative z-10 h-6 w-6 sm:h-8 sm:w-8", skin.text)} aria-hidden="true" />
         </div>
         <div className="text-center">
-          <h1 className="font-manrope text-2xl font-bold tracking-tight text-display">{title}</h1>
+          <h1 className="text-balance font-manrope text-xl font-bold tracking-tight text-display sm:text-2xl">{title}</h1>
           <p className="mt-1 text-sm tracking-wide text-muted-foreground">{subtitle}</p>
         </div>
 

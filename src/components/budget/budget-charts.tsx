@@ -19,8 +19,8 @@ export function PlanActualBars({ data }: { data: { plan: number; actual: number 
   return (
     <ResponsiveContainer width="100%" height={280}>
       <BarChart aria-hidden="true" accessibilityLayer={false} data={rows} barGap={2} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
-        <XAxis dataKey="month" tick={{ fontSize: 10, fill: CHART_COLOR.tick }} axisLine={false} tickLine={false} />
-        <YAxis tickFormatter={fmtK} tick={{ fontSize: 10, fill: CHART_COLOR.tick }} axisLine={false} tickLine={false} width={44} />
+        <XAxis dataKey="month" tick={{ fontSize: 12, fill: CHART_COLOR.tick }} axisLine={false} tickLine={false} />
+        <YAxis tickFormatter={fmtK} tick={{ fontSize: 12, fill: CHART_COLOR.tick }} axisLine={false} tickLine={false} width={44} />
         <Tooltip content={<TT />} cursor={CHART_CURSOR} />
         <Legend iconType="circle" iconSize={8} formatter={(v) => <span className="text-xs text-muted-foreground">{v}</span>} />
         <Bar dataKey="plan" name="แผน" fill={CHART_SERIES.plan} radius={[4, 4, 0, 0]} />
@@ -36,8 +36,8 @@ export function CumulativeLine({ data }: { data: { plan: number; actual: number 
   return (
     <ResponsiveContainer width="100%" height={280}>
       <LineChart aria-hidden="true" accessibilityLayer={false} data={rows} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
-        <XAxis dataKey="month" tick={{ fontSize: 10, fill: CHART_COLOR.tick }} axisLine={false} tickLine={false} />
-        <YAxis tickFormatter={fmtK} tick={{ fontSize: 10, fill: CHART_COLOR.tick }} axisLine={false} tickLine={false} width={44} />
+        <XAxis dataKey="month" tick={{ fontSize: 12, fill: CHART_COLOR.tick }} axisLine={false} tickLine={false} />
+        <YAxis tickFormatter={fmtK} tick={{ fontSize: 12, fill: CHART_COLOR.tick }} axisLine={false} tickLine={false} width={44} />
         <Tooltip content={<TT />} />
         <Legend iconType="plainline" iconSize={14} formatter={(v) => <span className="text-xs text-muted-foreground">{v}</span>} />
         <Line type="monotone" dataKey="plan" name="แผนสะสม" stroke={CHART_SERIES.plan} strokeWidth={2} strokeDasharray="5 4" dot={false} />
@@ -60,8 +60,8 @@ export function ProjectTrendLine({ data }: { data: { planPct: number; actualPct:
       {/* left:0 + width:48 — ป้ายแกน Y ที่นี่ยาวกว่ากราฟบาทตัวอื่น ("100%" ยาวกว่า "75%") ถ้าดัน margin
           ติดลบแบบกราฟอื่น เลข 1 ของ 100% จะโดนตัดจนอ่านเป็น "00%" */}
       <LineChart aria-hidden="true" accessibilityLayer={false} data={rows} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
-        <XAxis dataKey="month" tick={{ fontSize: 10, fill: CHART_COLOR.tick }} axisLine={false} tickLine={false} />
-        <YAxis domain={[0, max]} tickFormatter={(v: number) => `${v}%`} tick={{ fontSize: 10, fill: CHART_COLOR.tick }} axisLine={false} tickLine={false} width={48} />
+        <XAxis dataKey="month" tick={{ fontSize: 12, fill: CHART_COLOR.tick }} axisLine={false} tickLine={false} />
+        <YAxis domain={[0, max]} tickFormatter={(v: number) => `${v}%`} tick={{ fontSize: 12, fill: CHART_COLOR.tick }} axisLine={false} tickLine={false} width={48} />
         <Tooltip content={<ChartTooltip formatter={(e) => [`${Number(e.value)}%`, e.name]} />} />
         <Legend iconType="plainline" iconSize={14} formatter={(v) => <span className="text-xs text-muted-foreground">{v}</span>} />
         <Line type="monotone" dataKey="plan" name="แผนสะสม" stroke={CHART_SERIES.plan} strokeWidth={2} strokeDasharray="5 4" dot={false} />
@@ -124,8 +124,8 @@ export function ProjectPlanActualBars({ data }: { data: { name: string; planPct:
     <ResponsiveContainer width="100%" height={Math.max(240, data.length * 42 + 60)}>
       <BarChart aria-hidden="true" accessibilityLayer={false} data={data} layout="vertical" barGap={2}
         margin={{ top: 8, right: 16, left: 8, bottom: 0 }}>
-        <XAxis type="number" domain={[0, max]} tickFormatter={(v: number) => `${v}%`} tick={{ fontSize: 10, fill: CHART_COLOR.tick }} axisLine={false} tickLine={false} />
-        <YAxis type="category" dataKey="name" tickFormatter={short} tick={{ fontSize: 10, fill: CHART_COLOR.tick }} axisLine={false} tickLine={false} width={130} />
+        <XAxis type="number" domain={[0, max]} tickFormatter={(v: number) => `${v}%`} tick={{ fontSize: 12, fill: CHART_COLOR.tick }} axisLine={false} tickLine={false} />
+        <YAxis type="category" dataKey="name" tickFormatter={short} tick={{ fontSize: 12, fill: CHART_COLOR.tick }} axisLine={false} tickLine={false} width={130} />
         <Tooltip content={<ChartTooltip formatter={(e) => [`${Number(e.value)}%`, e.name]} />} cursor={CHART_CURSOR} />
         <Legend iconType="circle" iconSize={8} formatter={(v) => <span className="text-xs text-muted-foreground">{v}</span>} />
         <Bar dataKey="planPct" name="แผน" fill={CHART_SERIES.plan} radius={[0, 4, 4, 0]} />
@@ -154,8 +154,8 @@ export function YearlyBars({ data }: { data: { year: number; plan: number }[] })
   return (
     <ResponsiveContainer width="100%" height={240}>
       <BarChart aria-hidden="true" accessibilityLayer={false} data={data} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
-        <XAxis dataKey="year" tick={{ fontSize: 11, fill: CHART_COLOR.tick }} axisLine={false} tickLine={false} />
-        <YAxis tickFormatter={fmtK} tick={{ fontSize: 10, fill: CHART_COLOR.tick }} axisLine={false} tickLine={false} width={44} />
+        <XAxis dataKey="year" tick={{ fontSize: 12, fill: CHART_COLOR.tick }} axisLine={false} tickLine={false} />
+        <YAxis tickFormatter={fmtK} tick={{ fontSize: 12, fill: CHART_COLOR.tick }} axisLine={false} tickLine={false} width={44} />
         <Tooltip content={<TT />} cursor={CHART_CURSOR} />
         <Bar dataKey="plan" name="งบรวม" fill={CHART_SERIES.total} radius={[5, 5, 0, 0]} />
       </BarChart>

@@ -128,7 +128,7 @@ export function CategoryChart({ data }: Props) {
                   ตามทิศทาง แทนที่จะสลับทั้ง element ใน fragment */}
               <XAxis
                 {...(narrow
-                  ? { type: "number" as const, allowDecimals: false, tick: { fontSize: 10, fill: tick } }
+                  ? { type: "number" as const, allowDecimals: false, tick: { fontSize: 12, fill: tick } }
                   : {
                       dataKey: "name", interval: 0 as const, height: 52,
                       tick: (props: object) => <AngledTick {...props} fill={tick} />,
@@ -141,7 +141,7 @@ export function CategoryChart({ data }: Props) {
                       type: "category" as const, dataKey: "name", width: 104, interval: 0 as const,
                       tick: (props: object) => <CategoryTick {...props} fill={tick} />,
                     }
-                  : { tick: { fontSize: 10, fill: tick }, allowDecimals: false })}
+                  : { tick: { fontSize: 12, fill: tick }, allowDecimals: false })}
                 axisLine={false} tickLine={false}
               />
               <Tooltip

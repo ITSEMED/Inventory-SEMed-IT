@@ -23,8 +23,8 @@ export function KpiPortfolioTrendChart({ points }: { points: PortfolioTrendPoint
       <ResponsiveContainer width="100%" height="100%">
         <LineChart data={points} margin={{ top: 8, right: 12, bottom: 8, left: 4 }}>
           <CartesianGrid strokeDasharray="3 3" stroke={CHART_COLOR.grid} vertical={false} />
-          <XAxis dataKey="label" tick={{ fontSize: 11 }} stroke={CHART_COLOR.tick} />
-          <YAxis tick={{ fontSize: 11 }} stroke={CHART_COLOR.tick} width={40} domain={[0, 100]} tickFormatter={(v) => `${v}%`} />
+          <XAxis dataKey="label" tick={{ fontSize: 12 }} stroke={CHART_COLOR.tick} />
+          <YAxis tick={{ fontSize: 12 }} stroke={CHART_COLOR.tick} width={40} domain={[0, 100]} tickFormatter={(v) => `${v}%`} />
           <Tooltip
             content={
               <ChartTooltip

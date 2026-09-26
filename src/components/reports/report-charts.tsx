@@ -35,8 +35,8 @@ export function BarReport({
           ))}
         </defs>
         <CartesianGrid horizontal={false} stroke="hsl(var(--border))" strokeDasharray="3 3" />
-        <XAxis type="number" tickFormatter={fmt} tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} stroke="hsl(var(--border))" />
-        <YAxis type="category" dataKey={nameKey} width={120} tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} stroke="hsl(var(--border))" />
+        <XAxis type="number" tickFormatter={fmt} tick={{ fontSize: 12, fill: "hsl(var(--muted-foreground))" }} stroke="hsl(var(--border))" />
+        <YAxis type="category" dataKey={nameKey} width={120} tick={{ fontSize: 12, fill: "hsl(var(--muted-foreground))" }} stroke="hsl(var(--border))" />
         <Tooltip
           content={<ChartTooltip formatter={(e) => fmt(Number(e.value))} />}
           cursor={CHART_CURSOR}
@@ -58,7 +58,7 @@ export function PieReport({ data, height = 280 }: { data: { name: string; value:
           {data.map((_, i) => <Cell key={i} fill={PALETTE[i % PALETTE.length]} />)}
         </Pie>
         <Tooltip content={<ChartTooltip hideLabel formatter={(e) => [fmt(Number(e.value)), e.name]} />} />
-        <Legend wrapperStyle={{ fontSize: 11 }} />
+        <Legend wrapperStyle={{ fontSize: 12 }} />
       </PieChart>
     </ResponsiveContainer>
   );

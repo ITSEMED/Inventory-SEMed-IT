@@ -28,8 +28,8 @@ export function SoftwareCharts({ publisherData, typeData }: { publisherData: Dat
                   </linearGradient>
                 ))}
               </defs>
-              <XAxis type="number" tick={{ fontSize: 11, fill: "currentColor" }} tickFormatter={BAHT} className="text-muted-foreground" />
-              <YAxis type="category" dataKey="name" width={110} tick={{ fontSize: 11, fill: "currentColor" }} className="text-muted-foreground" />
+              <XAxis type="number" tick={{ fontSize: 12, fill: "currentColor" }} tickFormatter={BAHT} className="text-muted-foreground" />
+              <YAxis type="category" dataKey="name" width={110} tick={{ fontSize: 12, fill: "currentColor" }} className="text-muted-foreground" />
               <Tooltip
                 cursor={CHART_CURSOR}
                 content={<ChartTooltip formatter={(e) => [BAHT(Number(e.value)), "ค่าใช้จ่าย"]} />}

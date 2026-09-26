@@ -56,14 +56,14 @@ export function KpiTrendChart({ points, unit, targetValue }: {
       <ResponsiveContainer width="100%" height="100%">
         <LineChart data={points} margin={{ top: 8, right: 12, bottom: 8, left: 4 }}>
           <CartesianGrid strokeDasharray="3 3" stroke={CHART_COLOR.grid} vertical={false} />
-          <XAxis dataKey="label" tick={{ fontSize: 11 }} stroke={CHART_COLOR.tick} />
-          <YAxis tick={{ fontSize: 11 }} stroke={CHART_COLOR.tick} width={48} />
+          <XAxis dataKey="label" tick={{ fontSize: 12 }} stroke={CHART_COLOR.tick} />
+          <YAxis tick={{ fontSize: 12 }} stroke={CHART_COLOR.tick} width={48} />
           {targetValue != null && (
             <ReferenceLine
               y={targetValue}
               stroke={CHART_COLOR.subtle}
               strokeDasharray="4 4"
-              label={{ value: `เป้า ${formatKpiValue(targetValue, unit)}`, fontSize: 10, fill: CHART_COLOR.tick, position: "insideTopRight" }}
+              label={{ value: `เป้า ${formatKpiValue(targetValue, unit)}`, fontSize: 12, fill: CHART_COLOR.tick, position: "insideTopRight" }}
             />
           )}
           <Tooltip

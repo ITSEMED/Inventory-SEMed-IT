@@ -391,7 +391,7 @@ export function IpamGrid({ sites, siteRecords }: IpamGridProps) {
                   disabled={!isUsed}
                   className={cn(
                     // สัดส่วนแจ็ค RJ45 (กว้างกว่าสูง) ไม่ใช่ช่องสี่เหลี่ยมจัตุรัสของตาราง
-                    "relative flex h-7 items-center justify-center rounded-[3px] font-mono text-[10px] font-bold leading-none select-none",
+                    "relative flex h-7 items-center justify-center rounded-[3px] font-mono text-[12px] font-bold leading-none select-none",
                     getBlockStyle(i, isUsed),
                     isSelected && "ring-2 ring-primary ring-offset-1 ring-offset-[hsl(var(--rk-chassis-2))]"
                   )}

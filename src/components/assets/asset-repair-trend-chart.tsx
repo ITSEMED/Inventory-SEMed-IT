@@ -36,18 +36,18 @@ export function AssetRepairTrendChart({ points }: { points: TrendPoint[] }) {
       <ResponsiveContainer width="100%" height="100%">
         <ComposedChart data={points} margin={{ top: 8, right: 8, bottom: 8, left: 4 }}>
           <CartesianGrid strokeDasharray="3 3" stroke={CHART_COLOR.grid} vertical={false} />
-          <XAxis dataKey="label" tick={{ fontSize: 11 }} stroke={CHART_COLOR.tick} />
+          <XAxis dataKey="label" tick={{ fontSize: 12 }} stroke={CHART_COLOR.tick} />
           <YAxis
             yAxisId="count"
             allowDecimals={false}
-            tick={{ fontSize: 11 }}
+            tick={{ fontSize: 12 }}
             stroke={CHART_COLOR.tick}
             width={28}
           />
           <YAxis
             yAxisId="cost"
             orientation="right"
-            tick={{ fontSize: 11 }}
+            tick={{ fontSize: 12 }}
             stroke={CHART_COLOR.tick}
             width={56}
             tickFormatter={(v: number) => formatCurrency(v)}

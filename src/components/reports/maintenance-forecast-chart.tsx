@@ -85,7 +85,7 @@ export function MaintenanceForecastChart({
         />
         <YAxis
           tickFormatter={formatThb}
-          tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }}
+          tick={{ fontSize: 12, fill: "hsl(var(--muted-foreground))" }}
           stroke="hsl(var(--border))"
           width={72}
         />
@@ -102,7 +102,7 @@ export function MaintenanceForecastChart({
             label={{
               value: `เฉลี่ยย้อนหลัง ${formatThb(historicalAvg)}`,
               position: "insideTopRight",
-              fontSize: 10,
+              fontSize: 12,
               fill: "hsl(var(--muted-foreground))",
             }}
           />
@@ -112,7 +112,7 @@ export function MaintenanceForecastChart({
             dataKey="cost"
             position="top"
             formatter={(v: number) => formatThb(v)}
-            style={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }}
+            style={{ fontSize: 12, fill: "hsl(var(--muted-foreground))" }}
           />
           {chartData.map((_, i) => (
             <Cell key={i} fill={`url(#mntGrad${i % COLORS.length})`} />

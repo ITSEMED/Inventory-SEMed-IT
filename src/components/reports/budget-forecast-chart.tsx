@@ -84,7 +84,7 @@ export function BudgetForecastChart({ data }: BudgetForecastChartProps) {
         />
         <YAxis
           tickFormatter={formatThb}
-          tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }}
+          tick={{ fontSize: 12, fill: "hsl(var(--muted-foreground))" }}
           stroke="hsl(var(--border))"
           width={72}
         />
@@ -97,7 +97,7 @@ export function BudgetForecastChart({ data }: BudgetForecastChartProps) {
             dataKey="cost"
             position="top"
             formatter={(v: number) => formatThb(v)}
-            style={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }}
+            style={{ fontSize: 12, fill: "hsl(var(--muted-foreground))" }}
           />
           {chartData.map((_, i) => (
             <Cell key={i} fill={`url(#budGrad${i % COLORS.length})`} />

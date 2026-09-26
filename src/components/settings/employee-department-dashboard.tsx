@@ -183,7 +183,7 @@ export function EmployeeDepartmentDashboard({ groups, totalEmployees }: { groups
                   </linearGradient>
                 </defs>
                 <XAxis dataKey="name" interval={0} height={70} axisLine={false} tickLine={false} tick={(props) => <DeptTick {...props} fill={CHART_COLOR.tick} />} />
-                <YAxis tick={{ fontSize: 10, fill: CHART_COLOR.tick }} axisLine={false} tickLine={false} allowDecimals={false} />
+                <YAxis tick={{ fontSize: 12, fill: CHART_COLOR.tick }} axisLine={false} tickLine={false} allowDecimals={false} />
                 <Tooltip
                   content={
                     <ChartTooltip
@@ -212,7 +212,7 @@ export function EmployeeDepartmentDashboard({ groups, totalEmployees }: { groups
           <ResponsiveContainer width="100%" height={280}>
             <BarChart data={turnoverBarData} barSize={18} margin={{ top: 4, right: 8, left: -18, bottom: 64 }}>
               <XAxis dataKey="name" interval={0} height={70} axisLine={false} tickLine={false} tick={(props) => <DeptTick {...props} fill={CHART_COLOR.tick} />} />
-              <YAxis tick={{ fontSize: 10, fill: CHART_COLOR.tick }} axisLine={false} tickLine={false} allowDecimals={false} tickFormatter={(v: number) => String(Math.abs(v))} />
+              <YAxis tick={{ fontSize: 12, fill: CHART_COLOR.tick }} axisLine={false} tickLine={false} allowDecimals={false} tickFormatter={(v: number) => String(Math.abs(v))} />
               <Tooltip
                 content={
                   <ChartTooltip

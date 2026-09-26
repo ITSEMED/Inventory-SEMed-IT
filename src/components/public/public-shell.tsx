@@ -34,7 +34,7 @@ export function PublicShell({
   children: React.ReactNode;
 }) {
   return (
-    <div className="relative flex min-h-screen min-h-dvh items-center justify-center overflow-hidden bg-background px-4 py-10">
+    <div className="relative flex min-h-screen min-h-dvh items-center justify-center overflow-hidden bg-background px-4 py-6 sm:py-10">
       <NebulaAmbient />
       {/* ชั้นย้อมสีบริการ "ใต้วิเนตต์" — อิ่มที่ขอบบน/ขอบล่างซึ่งไม่มีตัวอักษรวางอยู่ */}
       {accentVar && (
@@ -57,6 +57,9 @@ export function PublicShell({
             "radial-gradient(ellipse 62% 72% at 50% 50%, hsl(var(--background) / 0.94) 0%, hsl(var(--background) / 0.6) 55%, transparent 82%)",
         }}
       />
+      {/* มือถือ: จอสูงแคบ ส่วนหัวอยู่ขอบบนที่วิเนตต์ด้านบนจางแล้ว แพดวงจรจึงทะลุทับหัวข้อ/ข้อความรอง
+          (audit มือถือ 2569-09-26) — กลบพื้นหลังทั้งจอเพิ่มอีกชั้นเฉพาะ <sm ฉากยังเห็นจาง ๆ แต่ไม่แย่งตัวอักษร */}
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-[1] bg-background/80 sm:hidden" />
       {accentVar && (
         <div
           aria-hidden="true"
