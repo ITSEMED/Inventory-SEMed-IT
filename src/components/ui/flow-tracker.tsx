@@ -74,10 +74,12 @@ export const FLOW_TONE: Record<FlowTone, { banner: string; icon: typeof AlertTri
 };
 
 /** วงกลมของแต่ละขั้น — ต่างกันด้วยรูปทรง (ทึบ/เต้น/เส้นประ) ไม่พึ่งสีอย่างเดียว */
-function StepCircle({ state, tone, children }: { state: FlowStepState; tone: FlowTone; children: ReactNode }) {
+function StepCircle({ state, tone, children, small }: { state: FlowStepState; tone: FlowTone; children: ReactNode; small?: boolean }) {
+  // small = ขั้นตอนแนวตั้งบนมือถือ (h-9) — แนวนอนใช้ h-12 เหมือนเดิม
+  const size = small ? "h-9 w-9 [&_svg]:h-4 [&_svg]:w-4" : "h-12 w-12";
   if (state === "done") {
     return (
-      <span className="flex h-12 w-12 items-center justify-center rounded-full border border-primary/50 bg-primary/10 text-primary">
+      <span className={cn("flex shrink-0 items-center justify-center rounded-full border border-primary/50 bg-primary/10 text-primary", size)}>
         {children}
       </span>
     );
@@ -85,7 +87,7 @@ function StepCircle({ state, tone, children }: { state: FlowStepState; tone: Flo
   if (state === "active") {
     return (
       <span className={cn(
-        "loan-step-pulse flex h-12 w-12 items-center justify-center rounded-full border",
+        "loan-step-pulse flex shrink-0 items-center justify-center rounded-full border", size,
         FLOW_TONE[tone].line,
         tone === "overdue" ? "border-destructive/60 bg-destructive/10" : "border-current/60 bg-primary/10",
       )}>
@@ -94,7 +96,7 @@ function StepCircle({ state, tone, children }: { state: FlowStepState; tone: Flo
     );
   }
   return (
-    <span className="flex h-12 w-12 items-center justify-center rounded-full border border-dashed border-border bg-foreground/[0.02] text-muted-foreground">
+    <span className={cn("flex shrink-0 items-center justify-center rounded-full border border-dashed border-border bg-foreground/[0.02] text-muted-foreground", size)}>
       {children}
     </span>
   );
@@ -156,7 +158,39 @@ export function FlowTracker({
             ต้องเลื่อนแนวนอนดูขั้นที่เหลือ — เดิมมีแค่เงาเรืองที่ขอบขวาเป็นตัวบอกใบ้ ผู้ใช้จริงเจอปัญหาว่า
             มองไม่เห็นสัญญาณนั้น (สื่อสารด้วยสีอย่างเดียว ขัด DESIGN.md §6) เห็นแค่ข้อความขั้นที่ 3 ถูกตัดกลางคำ
             แล้วคิดว่าข้อมูลค้าง/หน้าพัง — เพิ่มไอคอน "เลื่อนดูต่อ" ที่ชัดเจนกว่าเงาสีเฉยๆ */}
-        <div className="relative -mx-1">
+        {/* มือถือ (<sm): ขั้นตอนแนวตั้ง เห็นครบทุกขั้นไม่ต้องปัด — เดิมแถวแนวนอนบังคับกว้างขั้นต่ำ 22rem
+            เกินจอ 360px ขั้นสุดท้าย ("ปิดงาน") ถูกซ่อนจนต้องปัดหา (audit มือถือ 2569-09-26) */}
+        <ol className="sm:hidden">
+          {steps.map((s, i) => {
+            const next = steps[i + 1];
+            const flowing = activeIndex === i + 1;
+            const passed = next?.state === "done";
+            return (
+              <li key={s.key} className="relative flex gap-3 pb-4 last:pb-0">
+                {next && (
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      "absolute bottom-0 left-[1.125rem] top-10 w-0.5 -translate-x-1/2 rounded-full",
+                      flowing ? cn("bg-current opacity-60", t.line) : passed ? "bg-primary/70" : "bg-border",
+                    )}
+                  />
+                )}
+                <StepCircle state={s.state} tone={tone} small>{s.icon}</StepCircle>
+                <div className="flex min-w-0 flex-col items-start gap-0.5 pt-1.5">
+                  <span className={cn("text-sm font-semibold", s.state === "todo" ? "text-muted-foreground" : "text-foreground")}>
+                    {s.label}
+                  </span>
+                  {s.time}
+                  {s.sub && <span className="text-2xs text-muted-foreground">{s.sub}</span>}
+                  {s.badge}
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+
+        <div className="relative -mx-1 hidden sm:block">
           {n > 3 && (
             <div className="pointer-events-none absolute inset-y-0 right-1 z-10 flex w-10 items-center justify-end bg-gradient-to-l from-card via-card/90 to-transparent pr-0.5 sm:hidden" aria-hidden="true">
               <ChevronRight className="h-4 w-4 animate-pulse text-muted-foreground" />

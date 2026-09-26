@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { ScrollRow } from "@/components/ui/scroll-row";
 
 export type SubnavTab = {
   href: string;
@@ -46,13 +47,14 @@ export function PageSubnav({ tabs, ariaLabel, query, children }: {
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
-      {/* overflow-x-auto กันแท็บเยอะ ๆ (เช่น 6 แท็บของงานซ่อม) ดันจอ 375px จนล้นแนวนอน
-          tabIndex+scroll-fade-x: เลื่อนแนวนอนได้ต้องกดคีย์บอร์ดได้ (axe scrollable-region-focusable)
-          และต้องมีคำใบ้ว่าเลื่อนได้ ไม่งั้นแท็บท้าย ๆ ดูเหมือนหายไปเฉย ๆ (audit มือถือ 2569-08-22) */}
-      <nav
-        className="-mx-1 flex max-w-full items-center gap-1 overflow-x-auto rounded-xl border border-border bg-card/60 p-1 scroll-fade-x"
-        aria-label={ariaLabel}
-        tabIndex={0}
+      {/* แท็บเยอะ ๆ (เช่น 6 แท็บของงานซ่อม) เลื่อนแนวนอนได้ — ScrollRow ใส่ลูกศรที่ขอบเมื่อมีแท็บซ่อนอยู่
+          และเลื่อนแท็บปัจจุบันเข้ามาในจอให้เอง (เดิมใช้ขอบจาง scroll-fade-x ซึ่งอ่านเป็น "ตัวหนังสือถูกตัด"
+          ไม่ใช่ "ปัดดูต่อได้" — audit มือถือ 2569-09-26) */}
+      <ScrollRow
+        as="nav"
+        label={ariaLabel}
+        className="-mx-1 max-w-full rounded-xl border border-border bg-card/60"
+        innerClassName="gap-1 p-1"
       >
         {tabs.map((t) => {
           const active = t.href === activeHref;
@@ -72,7 +74,7 @@ export function PageSubnav({ tabs, ariaLabel, query, children }: {
             </Link>
           );
         })}
-      </nav>
+      </ScrollRow>
       {children}
     </div>
   );

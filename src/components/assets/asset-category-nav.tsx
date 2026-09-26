@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { ASSET_CATEGORY_ROUTES } from "@/lib/asset-category-routes";
 import { cn } from "@/lib/utils";
+import { ScrollRow } from "@/components/ui/scroll-row";
 
 /**
  * ทะเบียนอุปกรณ์ 14 หมวด — เดิมกินที่ 3 กลุ่ม (14 ลิงก์) ในเมนูข้าง ทั้งที่ทุกหน้าเป็น
@@ -61,11 +62,7 @@ export function AssetCategoryNav() {
           {/* tabIndex เพราะแถวนี้เลื่อนแนวนอนได้เอง (overflow-x-auto) — axe "scrollable-region-focusable"
               ต้องกดคีย์บอร์ดเลื่อนได้ ไม่ใช่ต้องใช้เมาส์/นิ้วเท่านั้น scroll-fade-x คือขอบจางบอกว่า
               เลื่อนได้ (audit 2569-08-22 พบว่าแถวนี้ตัดโค้งจนดูเหมือนชิปสุดท้ายหายไปเฉยๆ ไม่มีคำใบ้เลย) */}
-          <div
-            className="flex min-w-0 items-center gap-1 overflow-x-auto scroll-fade-x"
-            tabIndex={0}
-            aria-label={`หมวด${group} — เลื่อนดูเพิ่มได้`}
-          >
+          <ScrollRow className="flex-1" innerClassName="gap-1" label={`หมวด${group} — เลื่อนดูเพิ่มได้`}>
             {CATEGORIES.filter((c) => c.group === group).map((c) => {
               const href = ASSET_CATEGORY_ROUTES[c.code];
               const active = pathname === href || pathname.startsWith(`${href}/`);
@@ -84,7 +81,7 @@ export function AssetCategoryNav() {
                 </Link>
               );
             })}
-          </div>
+          </ScrollRow>
         </div>
       ))}
       {/* พิมพ์ป้าย Barcode เดิมเป็นลิงก์ระดับบนในเมนูข้าง — เป็นเครื่องมือของทะเบียนอุปกรณ์
