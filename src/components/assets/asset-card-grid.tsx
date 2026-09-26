@@ -3,10 +3,10 @@
 import Link from "next/link";
 import {
   Cpu, Monitor, Keyboard, HardDrive, BatteryCharging, Phone, Smartphone,
-  Tablet, ShieldCheck, Network, Wifi, Tv, Printer, Package, MapPin,
+  Tablet, ShieldCheck, Network, Wifi, Tv, Printer, Package, MapPin, UserRound,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { formatCurrency, TH_TIME_ZONE, employeeDisplayName } from "@/lib/utils";
+import { cn, formatCurrency, TH_TIME_ZONE, employeeDisplayName } from "@/lib/utils";
 import { StatusBadge } from "@/components/assets/asset-table-shared";
 import type { AssetRow } from "@/components/assets/asset-list-table";
 import type { Column } from "@/components/ui/data-table";
@@ -48,11 +48,11 @@ export function AssetCardGrid({ data, variant, fields, columns = [], nowMs }: {
   // เดิมการ์ดรู้จักแค่ 13 คีย์ที่เขียนมือไว้ ติ๊กคอลัมน์อื่น (CPU/RAM/OS/ซ่อม/ผู้ขาย/…) แล้วเงียบ
   const extraCols = fields ? columns.filter((c) => fields.has(c.key) && !CARD_NATIVE_KEYS.has(c.key)) : [];
   return (
-    // มือถือ (<sm) ใช้ไทล์ย่อ 2 คอลัมน์ (MobileTile) แทนการ์ดเต็ม — ผู้ใช้เลือกแบบ C จาก mockup 2569-09-26
+    // มือถือ (<sm) ใช้การ์ดย่อเต็มแถว (MobileTile) แทนการ์ดเต็ม — ผู้ใช้เลือกแบบ B จาก mockup 2569-09-26
     // เดิมการ์ดเต็มยาว ~420px/ใบบนมือถือ รายการ 20 เครื่อง ~8,300px · sm ขึ้นไปเป็นการ์ดเต็มเหมือนเดิม
     <div className={portrait
-      ? "grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-6"
-      : "grid grid-cols-2 gap-2.5 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4"}>
+      ? "grid grid-cols-1 gap-2.5 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-6"
+      : "grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4"}>
       {data.map((r) => (
         <div key={r.id} className="contents">
           <MobileTile asset={r} variant={variant} fields={fields} nowMs={nowMs} />
@@ -168,7 +168,8 @@ const DAY_MS = 86_400_000;
 const WARRANTY_WARN_DAYS = 30;
 
 /**
- * ไทล์ย่อสำหรับจอมือถือ (<sm) — สถานะ · ชื่อ · รหัส · รุ่น · แผนก/ผู้ใช้ · ป้ายเตือนเฉพาะที่มีปัญหา
+ * การ์ดย่อเต็มแถวสำหรับจอมือถือ (<sm, แบบ B ใน mockup) —
+ * แถวบน: ชื่อ+รหัส | สถานะ · แถว 2: รุ่น · แผนก · แถว 3: ผู้ใช้ · แถวล่าง: ป้ายเตือนเฉพาะที่มีปัญหา
  * ป้ายเตือนโผล่เฉพาะเครื่องที่ต้องสนใจ (กำลังซ่อม / ไม่มี EDR / ประกันหมด-ใกล้หมด) เครื่องปกติสะอาดตา
  */
 function MobileTile({ asset: r, variant, fields, nowMs }: { asset: AssetRow; variant: Variant; fields?: Set<string>; nowMs: number }) {
@@ -182,7 +183,7 @@ function MobileTile({ asset: r, variant, fields, nowMs }: { asset: AssetRow; var
     (variant === "accesscontrol" || variant === "network" || variant === "ap") ? r.ipAddress :
     null;
   const owner = r.assignedEmployee ? employeeDisplayName(r.assignedEmployee.fullName, r.assignedEmployee.nickname) : null;
-  const who = [show("department") ? r.department?.name : null, owner].filter(Boolean).join(" · ");
+  const sub = [show("brand") && model !== title ? model : null, show("department") ? r.department?.name : null].filter(Boolean).join(" · ");
 
   const warrantyDays = r.warrantyEnd ? Math.ceil((new Date(r.warrantyEnd).getTime() - nowMs) / DAY_MS) : null;
   const isRetired = r.status === "retired" || r.status === "lost";
@@ -197,24 +198,31 @@ function MobileTile({ asset: r, variant, fields, nowMs }: { asset: AssetRow; var
   return (
     <Link
       href={`/assets/item/${r.assetId}`}
-      className="flex min-w-0 flex-col gap-1 rounded-xl border border-border bg-card p-2.5 shadow-sm transition-colors hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 sm:hidden"
+      className="flex min-w-0 flex-col gap-1.5 rounded-xl border border-border bg-card p-3 shadow-sm transition-colors hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 sm:hidden"
     >
-      <div className="flex flex-wrap items-center gap-1">
-        {show("status") && <StatusBadge status={r.status} />}
-        {r.openRepair && (
-          <OpenRepairChip ticketNo={r.openRepair.ticketNo} expectedReturn={r.openRepair.expectedReturn} nowMs={nowMs} asLink={false} />
-        )}
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <p className="flex min-w-0 items-baseline gap-1.5">
+            <span className="truncate text-sm font-semibold text-foreground">{title}</span>
+            <span className="shrink-0 font-mono text-xs font-medium text-primary">{r.assetId}</span>
+          </p>
+          {/* รุ่น · แผนก — ไม่ซ้ำรุ่นถ้าชื่อเครื่องเป็นชื่อรุ่นอยู่แล้ว */}
+          {sub && <p className="truncate text-xs text-muted-foreground">{sub}</p>}
+        </div>
+        {show("status") && <span className="shrink-0"><StatusBadge status={r.status} /></span>}
       </div>
-      <p className="truncate text-sm font-semibold leading-snug text-foreground">{title}</p>
-      <p className="font-mono text-xs font-medium text-primary">{r.assetId}</p>
-      {/* รุ่นเครื่อง — ผู้ใช้ขอให้เห็นบนไทล์ (เลือกแบบ C + ชื่อรุ่น) ไม่ซ้ำบรรทัดชื่อถ้าชื่อเป็นรุ่นอยู่แล้ว */}
-      {show("brand") && model && model !== title && (
-        <p className="line-clamp-2 text-xs text-foreground/80">{model}</p>
-      )}
       {highlight && <p className="truncate font-mono text-xs text-foreground/80">{highlight}</p>}
-      {who && <p className="line-clamp-2 text-xs text-muted-foreground">{who}</p>}
-      {warn.length > 0 && (
-        <div className="mt-0.5 flex flex-wrap gap-1">
+      {show("assignedEmployee") && (
+        <p className={cn("flex min-w-0 items-center gap-1.5 text-xs", owner ? "text-foreground" : "text-muted-foreground")}>
+          <UserRound className="h-3.5 w-3.5 shrink-0" aria-hidden />
+          <span className="truncate">{owner ?? "ยังไม่มีผู้ใช้"}</span>
+        </p>
+      )}
+      {(r.openRepair || warn.length > 0) && (
+        <div className="flex flex-wrap gap-1">
+          {r.openRepair && (
+            <OpenRepairChip ticketNo={r.openRepair.ticketNo} expectedReturn={r.openRepair.expectedReturn} nowMs={nowMs} asLink={false} />
+          )}
           {warn.map((w) => (
             <span key={w.label} className={w.tone === "bad"
               ? "rounded-full border border-destructive/35 bg-destructive/10 px-1.5 py-px text-2xs font-semibold text-destructive"
