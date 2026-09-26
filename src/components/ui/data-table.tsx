@@ -680,8 +680,10 @@ export function DataTable<T>({
                       </dl>
                     )}
                     {unlabelled.length > 0 && (
-                      <div className="flex flex-wrap items-center justify-end gap-2">
-                        {unlabelled.map((col) => <div key={col.key}>{col.render(row)}</div>)}
+                      <div className="flex flex-wrap items-center gap-2">
+                        {/* ปุ่มดำเนินการของตารางมักเป็นแถว flex ที่ไม่ wrap — บนการ์ดแคบต้องตกบรรทัดได้ ไม่งั้นปุ่มแรก
+                            ถูกดันพ้นขอบการ์ด (เจอจริงที่ /stock: ปุ่ม "เบิก" หลุดขอบซ้าย) */}
+                        {unlabelled.map((col) => <div key={col.key} className="min-w-0 max-w-full [&>*]:flex-wrap">{col.render(row)}</div>)}
                       </div>
                     )}
                     {expanded && (
