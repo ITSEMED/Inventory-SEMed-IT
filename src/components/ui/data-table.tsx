@@ -629,7 +629,9 @@ export function DataTable<T>({
         <Card className="hairline-top overflow-hidden">
           {/* มือถือ (<sm) + ตารางตั้งแต่ MOBILE_CARD_MIN_COLS คอลัมน์ → แสดงแถวละการ์ดแทนตารางที่ต้องปัดข้าง
               (audit มือถือ 2569-09-26 ที่จอ 360px: 41 หน้าเป็นตารางกว้าง 760px ต้องปัดอ่านทีละคอลัมน์)
-              สลับด้วย CSS ล้วน (sm:hidden / hidden sm:block) ไม่ใช้ JS วัดจอ — render แรกตรงกับ SSR เสมอ */}
+              สลับด้วย CSS ล้วน (sm:hidden / hidden sm:block) ไม่ใช้ JS วัดจอ — render แรกตรงกับ SSR เสมอ
+              [&_*]:!min-w-0 ในช่องการ์ด: คอลัมน์หลายตารางตั้ง min-w ไว้สำหรับตาราง (เช่น ชื่อสัญญา min-w-[12rem])
+              ซึ่งกว้างกว่าช่องค่าของการ์ดบนจอ 360px → ล้นขอบการ์ด จึงยกเลิก min-width เฉพาะในการ์ด */}
           {useMobileCards && (
             <ul className="divide-y divide-border sm:hidden">
               {paginated.map((row) => {
@@ -649,7 +651,7 @@ export function DataTable<T>({
                     className={cn("space-y-2 px-4 py-3", onRowClick && "cursor-pointer active:bg-primary/[0.06]", selected.has(rowKey) && "bg-primary/[0.08]")}
                   >
                     <div className="flex items-start gap-2">
-                      <div className="min-w-0 flex-1 text-sm font-medium [&_*]:max-w-full">{titleCol.render(row)}</div>
+                      <div className="min-w-0 flex-1 text-sm font-medium [&_*]:max-w-full [&_*]:!min-w-0">{titleCol.render(row)}</div>
                       {expandedContent && (
                         <button
                           type="button"
@@ -674,7 +676,7 @@ export function DataTable<T>({
                         {labelled.map((col) => (
                           <Fragment key={col.key}>
                             <dt className="text-xs text-muted-foreground">{col.label}</dt>
-                            <dd className="min-w-0 break-words">{col.render(row)}</dd>
+                            <dd className="min-w-0 break-words [&_*]:max-w-full [&_*]:!min-w-0">{col.render(row)}</dd>
                           </Fragment>
                         ))}
                       </dl>
@@ -683,7 +685,7 @@ export function DataTable<T>({
                       <div className="flex flex-wrap items-center gap-2">
                         {/* ปุ่มดำเนินการของตารางมักเป็นแถว flex ที่ไม่ wrap — บนการ์ดแคบต้องตกบรรทัดได้ ไม่งั้นปุ่มแรก
                             ถูกดันพ้นขอบการ์ด (เจอจริงที่ /stock: ปุ่ม "เบิก" หลุดขอบซ้าย) */}
-                        {unlabelled.map((col) => <div key={col.key} className="min-w-0 max-w-full [&>*]:flex-wrap">{col.render(row)}</div>)}
+                        {unlabelled.map((col) => <div key={col.key} className="min-w-0 max-w-full [&_*]:!min-w-0 [&_.flex]:flex-wrap [&_.justify-end]:justify-start">{col.render(row)}</div>)}
                       </div>
                     )}
                     {expanded && (
