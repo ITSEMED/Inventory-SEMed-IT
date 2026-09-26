@@ -5579,7 +5579,7 @@ add-asset-dialog}.tsx`), `2a368ac8` (20 ไฟล์ตามหัวข้อ 
 ลบในธุรกรรมเดียว: Expense ทดสอบ 50 · BudgetProject ทดสอบ 4 (cascade กิจกรรม/สัปดาห์/ปัญหา) · BudgetLine 10 ·
 BudgetPlan ปีงบ 2568 ทั้งแผน (id=2 — สร้างเพื่อทดสอบ /budget/compare ล้วน) · ImprovementIdea ทดสอบ 5 ·
 RepairRequest `RQ-20260914-0003` ที่ค้างในถังขยะ · AppSetting `push_templates` ที่มีแต่ข้อความ `[TEST]`
-**audit_logs ~35 แถวที่อ้างข้อมูลทดสอบตั้งใจเก็บไว้** (หลักฐาน audit) — ถามผู้ใช้แล้ว ยังไม่ได้คำตอบว่าจะลบไหม
+audit_logs ที่อ้างข้อมูลทดสอบ **38 แถวลบแล้วด้วย** (ผู้ใช้สั่ง) — 3 แถวในนั้นเป็นการแก้เครื่องจริง 8002/9001/11301001 ตอนทดสอบ ตรวจแล้วว่าค่าถูกคืนเป็นค่าเดิมครบก่อนลบ
 
 ### 1) `/settings/backup` พังเป็นพัก ๆ (ทุกขนาดจอ) — แก้แล้ว
 `getCategoryBreakdown()` ใน `src/lib/backup.ts` ใช้ `backupPrisma` (DIRECT_URL = Supabase **session pooler
