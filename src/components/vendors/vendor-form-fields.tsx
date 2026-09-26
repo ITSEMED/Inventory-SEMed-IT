@@ -149,10 +149,12 @@ export function VendorFormFields({
         </div>
         {errors.logo && <p id="f-logo-error" role="alert" aria-live="polite" className="text-xs text-destructive">โลโก้: {errors.logo}</p>}
 
-        <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        {/* ประเภทบริการ/เว็บไซต์ แยกคนละบรรทัดเสมอ — ค่าประเภทบริการยาว (เช่น "เช่าและซ่อมเครื่องพิมพ์")
+            วางคู่กับเว็บไซต์แล้วโดนตัดจนอ่านไม่ออก เลือกยาก (ผู้ใช้ขอ 2569-09-26) */}
+        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3">
           <Field id="f-serviceType" label="ประเภทบริการ" hint="ไม่บังคับ" className="grid-cols-[minmax(0,1fr)]">
             {/* Combobox ไม่เรียก useFieldControl — ส่ง id ตรง ๆ ให้ label ของ Field ชี้ถูกตัว · grid-cols-[minmax(0,1fr)] ที่ Field
-                กัน placeholder ยาวดันคอลัมน์ implicit (auto) ของ Field ให้ล้นไปชนช่องเว็บไซต์ */}
+                กัน placeholder/ค่ายาวดันคอลัมน์ implicit (auto) ของ Field ให้ล้นกรอบ */}
             <Combobox id="f-serviceType" value={form.serviceType} onChange={(v) => set("serviceType", v)} options={serviceTypes} placeholder="เลือก/พิมพ์ เช่น ซ่อมเครื่องพิมพ์…" />
           </Field>
           <Field id="f-website" label="เว็บไซต์" hint="ไม่บังคับ">
