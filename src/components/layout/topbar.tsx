@@ -20,7 +20,7 @@ export function TopBar({ title, subtitle }: TopBarProps) {
       {/* pl-[3.25rem] (52px) ไม่ใช่ pl-14 (56px) — ปุ่มแฮมเบอร์เกอร์ลอยอยู่ที่ left-2 กว้าง 44px
           กินจริงแค่ 46px ที่เหลือคือระยะเผื่อ ตัดมาให้ชื่อหน้าอีก 4px */}
       <div className="min-w-0 flex-1 pl-[3.25rem] md:pl-0">
-        <h1 className="text-gradient line-clamp-2 text-balance font-manrope text-sm font-semibold leading-tight tracking-tight md:truncate md:text-base md:leading-normal">{keepCodesTogether(title)}</h1>
+        <h1 className="text-gradient line-clamp-2 text-balance font-manrope text-sm font-semibold leading-tight tracking-tight md:truncate md:text-base md:leading-normal">{title}</h1>
         {subtitle && <p className="hidden truncate text-xs tracking-tight text-muted-foreground md:block">{subtitle}</p>}
       </div>
 
@@ -52,13 +52,4 @@ export function TopBar({ title, subtitle }: TopBarProps) {
       </div>
     </header>
   );
-}
-
-/**
- * กันเลขเอกสาร/รหัส (เช่น RQ-20260914-0001, PRJ-2569-12) ถูกตัดบรรทัดตรงขีดกลางบนมือถือ
- * (เดิมขึ้น "คำร้อง RQ-" / "20260914-0001" — audit มือถือ 2569-09-26) เปลี่ยนเฉพาะขีดที่อยู่ระหว่าง
- * อักษรละติน/ตัวเลขเป็น non-breaking hyphen (U+2011) — คำไทยอย่าง "ยืม-คืน" ไม่โดน
- */
-function keepCodesTogether(text: string): string {
-  return text.replace(/([A-Za-z0-9])-(?=[A-Za-z0-9])/g, "$1\u2011");
 }
