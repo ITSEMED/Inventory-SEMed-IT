@@ -118,7 +118,15 @@ interface DataTableProps<T> {
    * (เดิมไม่มีทางเลือกนี้ — ตารางที่มี views มุมมองเดียวเป็นการ์ด เลยเปิดมาเป็นการ์ดเสมอทุกขนาดจอ)
    */
   defaultView?: string;
+  /**
+   * มือถือ (<sm) แสดงแถวละการ์ดแทนตารางกว้าง — ค่าเริ่มต้นเปิด (ตารางตั้งแต่ MOBILE_CARD_MIN_COLS คอลัมน์)
+   * ปิดเฉพาะตารางที่ต้องเทียบคอลัมน์กันเป็นหลักจริง ๆ (เช่นตารางตัวเลขที่อ่านแนวตั้งไม่รู้เรื่อง)
+   */
+  mobileCards?: boolean;
 }
+
+/** ตารางที่มีคอลัมน์มองเห็นตั้งแต่เท่านี้ขึ้นไป ต้องปัดข้างบนจอ 360px (ตารางตรึง min-w 760px ที่ 5 คอลัมน์) */
+const MOBILE_CARD_MIN_COLS = 4;
 
 export function DataTable<T>({
   data,
@@ -144,6 +152,7 @@ export function DataTable<T>({
   onFilteredChange,
   expandedContent,
   defaultView,
+  mobileCards = true,
 }: DataTableProps<T>) {
   const [search, setSearch] = useState("");
   const [dateFrom, setDateFrom] = useState("");
@@ -328,6 +337,8 @@ export function DataTable<T>({
   }, [filtered]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / perPage));
+  // ตารางคอลัมน์น้อยพอดีจอมือถืออยู่แล้ว — สลับเป็นการ์ดเฉพาะตารางที่กว้าง (ดู MOBILE_CARD_MIN_COLS)
+  const useMobileCards = mobileCards && visibleColumns.length >= MOBILE_CARD_MIN_COLS;
   const safePage = Math.min(page, totalPages);
   const paginated = filtered.slice((safePage - 1) * perPage, safePage * perPage);
 
@@ -616,7 +627,72 @@ export function DataTable<T>({
       {/* Table */}
       {filtered.length > 0 && viewMode === "table" && (
         <Card className="hairline-top overflow-hidden">
-          <div className="overflow-x-auto scroll-fade-x" tabIndex={0} aria-label="ตารางข้อมูล — เลื่อนดูคอลัมน์เพิ่มได้">
+          {/* มือถือ (<sm) + ตารางตั้งแต่ MOBILE_CARD_MIN_COLS คอลัมน์ → แสดงแถวละการ์ดแทนตารางที่ต้องปัดข้าง
+              (audit มือถือ 2569-09-26 ที่จอ 360px: 41 หน้าเป็นตารางกว้าง 760px ต้องปัดอ่านทีละคอลัมน์)
+              สลับด้วย CSS ล้วน (sm:hidden / hidden sm:block) ไม่ใช้ JS วัดจอ — render แรกตรงกับ SSR เสมอ */}
+          {useMobileCards && (
+            <ul className="divide-y divide-border sm:hidden">
+              {paginated.map((row) => {
+                const rowKey = getRowKey(row);
+                const expanded = expandedContent != null && expandedKeys.has(rowKey);
+                const panelId = `dt-mexpand-${String(rowKey).replace(/[^a-zA-Z0-9_-]/g, "")}`;
+                const [titleCol, ...restCols] = visibleColumns;
+                const labelled = restCols.filter((c) => c.label);
+                const unlabelled = restCols.filter((c) => !c.label);
+                return (
+                  <li
+                    key={rowKey}
+                    onClick={(e) => {
+                      if ((e.target as HTMLElement).closest("button,a,input,select,textarea,label,[role=dialog],[data-no-row-click]")) return;
+                      onRowClick?.(row);
+                    }}
+                    className={cn("space-y-2 px-4 py-3", onRowClick && "cursor-pointer active:bg-primary/[0.06]", selected.has(rowKey) && "bg-primary/[0.08]")}
+                  >
+                    <div className="flex items-start gap-2">
+                      <div className="min-w-0 flex-1 text-sm font-medium [&_*]:max-w-full">{titleCol.render(row)}</div>
+                      {expandedContent && (
+                        <button
+                          type="button"
+                          aria-expanded={expanded}
+                          aria-controls={panelId}
+                          aria-label={expanded ? "ซ่อนรายละเอียดเพิ่มเติม" : "ดูรายละเอียดเพิ่มเติม"}
+                          onClick={() => setExpandedKeys((prev) => { const next = new Set(prev); if (next.has(rowKey)) next.delete(rowKey); else next.add(rowKey); return next; })}
+                          className="-my-2 flex h-11 w-11 shrink-0 items-center justify-center rounded text-muted-foreground"
+                        >
+                          <ChevronRight className={cn("h-4 w-4 transition-transform", expanded && "rotate-90")} aria-hidden="true" />
+                        </button>
+                      )}
+                      {selectable && (
+                        <label className="-my-2 -mr-2 flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center">
+                          <input type="checkbox" aria-label={`เลือกแถว ${rowKey}`} checked={selected.has(rowKey)}
+                            onChange={(e) => { const next = new Set(selected); if (e.target.checked) next.add(rowKey); else next.delete(rowKey); setSelected(next); }} />
+                        </label>
+                      )}
+                    </div>
+                    {labelled.length > 0 && (
+                      <dl className="grid grid-cols-[minmax(0,40%)_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-sm">
+                        {labelled.map((col) => (
+                          <Fragment key={col.key}>
+                            <dt className="text-xs text-muted-foreground">{col.label}</dt>
+                            <dd className="min-w-0 break-words">{col.render(row)}</dd>
+                          </Fragment>
+                        ))}
+                      </dl>
+                    )}
+                    {unlabelled.length > 0 && (
+                      <div className="flex flex-wrap items-center justify-end gap-2">
+                        {unlabelled.map((col) => <div key={col.key}>{col.render(row)}</div>)}
+                      </div>
+                    )}
+                    {expanded && (
+                      <div id={panelId} role="region" className="rounded-lg bg-muted/30 p-3">{expandedContent!(row)}</div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          <div className={cn("overflow-x-auto scroll-fade-x", useMobileCards && "hidden sm:block")} tabIndex={0} aria-label="ตารางข้อมูล — เลื่อนดูคอลัมน์เพิ่มได้">
             {/* w-full อย่างเดียวทำให้ตารางถูกบีบตามจอ พอคอลัมน์เยอะบนมือถือข้อความจะตัดเป็น
                 บรรทัดละคำจนอ่านไม่ออก — ตารางที่คอลัมน์เยอะจึงตรึงความกว้างขั้นต่ำแล้วเลื่อนแนวนอนแทน
                 (ตารางคอลัมน์น้อยยังพอดีจอ ไม่ต้องตรึง จะได้ไม่มีแถบเลื่อนเกินจำเป็น) */}
