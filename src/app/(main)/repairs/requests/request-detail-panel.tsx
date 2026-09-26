@@ -25,7 +25,8 @@ import { AssetPicker, type AssetHit } from "@/components/assets/asset-picker";
 import { RepairComments, type RepairCommentItem } from "@/components/repairs/repair-comments";
 import { RepairPartsCard, type PendingPart } from "@/components/repairs/repair-parts-card";
 import { SignaturePad } from "@/components/repairs/signature-pad";
-import { Settings2, Trash2, Wrench, RotateCcw, Phone, MapPin, CalendarDays, Building2, Link2, Check, Timer, Radio, PauseCircle } from "lucide-react";
+import { Settings2, Trash2, Wrench, RotateCcw, Phone, MapPin, CalendarDays, Building2, Link2, Check, Timer, Radio, PauseCircle, Printer, MoreHorizontal, ChevronDown } from "lucide-react";
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { fmtBusinessMinutes } from "@/lib/business-minutes-format";
 import type { RequestPriority, IncidentCategory } from "@prisma/client";
 import { EDITABLE_STATUSES, PRIORITY_META, REPAIR_STATUS, STATUS_META, fmtDue, isOpenish, type EditableStatus, type Row, type Staff } from "./shared";
@@ -78,6 +79,11 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
   const [confirmDel, setConfirmDel] = useState(false);
   const [linkCopied, setLinkCopied] = useState(false);
   const [escalateCategory, setEscalateCategory] = useState<IncidentCategory>("network");
+  const [descExpanded, setDescExpanded] = useState(false);
+  // ฟอร์มแปลงเป็นใบซ่อมพับไว้ก่อน — ใช้เฉพาะตอนถือเครื่องอยู่ตรงหน้า แต่เดิมกางตลอด ~870px บนมือถือ
+  const [convertOpen, setConvertOpen] = useState(false);
+  // เกณฑ์คร่าว ๆ ว่าข้อความน่าจะเกิน 2 บรรทัดของพาดหัว (มีขึ้นบรรทัดใหม่ หรือยาวเกิน ~70 ตัวอักษร)
+  const descIsLong = (request.description ?? "").length > 70 || (request.description ?? "").includes("\n");
 
   function onEscalate() {
     start(async () => {
@@ -167,15 +173,24 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
       <div className="flex flex-wrap items-center justify-between gap-2">
         {/* กลับไปกระดานของ stream นั้น ไม่ใช่บอร์ด IT เสมอ (ดู streamBoardHref) */}
         <BackLink href={streamBoardHref(request.streamCode)} label="กลับ" className="w-fit" />
-        {/* ปุ่มลบย้ายขึ้นมาไว้แถบบนขวาให้เหมือนหน้าคำขอเบิก (procurement) — เดิมอยู่ล่างสุดของคอลัมน์ขวา
-            หาไม่เจอเพราะต้องเลื่อนจอลงมาสุด */}
+        {/* ปุ่มลบเคยวางโล่ง ๆ ข้างปุ่มกลับ — บนมือถือแถวบนคือที่นิ้วโป้งกดบ่อยที่สุด เลยย้ายเข้าเมนู ⋯
+            (ยังอยู่แถบบนขวาเหมือนเดิม หาเจอ แต่ต้องกด 2 ครั้ง + ConfirmDialog อีกชั้น) — 2569-09-26 */}
         <div className="flex items-center gap-2">
-          <Link href={`/repairs/requests/${request.id}/print`} className="inline-flex items-center gap-1 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground hover:bg-foreground/[0.04]">
-            🖨️ พิมพ์ใบรับแจ้ง
+          <Link href={`/repairs/requests/${request.id}/print`} className="inline-flex h-11 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-xs font-medium text-foreground hover:bg-foreground/[0.04] sm:h-8">
+            <Printer className="h-3.5 w-3.5" aria-hidden /> พิมพ์ใบรับแจ้ง
           </Link>
-          <Button variant="ghost" size="sm" className="text-destructive hover:bg-destructive/10" onClick={() => setConfirmDel(true)} disabled={pending}>
-            <Trash2 className="h-3.5 w-3.5" /> ลบคำร้อง
-          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="icon" aria-label="ตัวเลือกเพิ่มเติม" disabled={pending}>
+                <MoreHorizontal className="h-4 w-4" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem className="min-h-11 text-sm text-destructive focus:bg-destructive/10 focus:text-destructive sm:min-h-0 sm:text-xs" onSelect={() => setConfirmDel(true)}>
+                <Trash2 className="h-3.5 w-3.5" /> ลบคำร้อง
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </div>
 
@@ -197,12 +212,20 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
         </div>
         {/* ป้ายกำกับเล็กบอกว่าข้อความด้านล่างคือ "สิ่งที่ผู้แจ้งพิมพ์มา" ไม่ใช่หัวข้อของระบบ — จำเป็น
             เมื่ออาการยาว เพราะ h2 ตัวใหญ่+หนาเพียงอย่างเดียวอาจดูเหมือนพาดหัวที่ระบบตั้งเอง
-            (ตกลงกับผู้ใช้ 2569-09-02) จำกัด 2 บรรทัดกันข้อความยาวดันหน้า — เนื้อความเต็มไม่ตัดอยู่ใน
-            การ์ด "รายละเอียด / อาการ" ด้านล่างอยู่แล้ว (มีป้ายชื่อชัดเจน คนละบทบาทกับพาดหัวนี้) */}
+            (ตกลงกับผู้ใช้ 2569-09-02) */}
         <p className="text-2xs font-medium uppercase tracking-wide text-muted-foreground">อาการที่แจ้ง</p>
-        <h2 className="line-clamp-2 font-manrope text-xl font-bold leading-snug tracking-tight text-foreground">
+        {/* อาการโชว์ที่นี่ที่เดียวแล้ว (เดิมซ้ำกับการ์ด "รายละเอียด / อาการ" ด้านล่าง — บนมือถือเปลืองจอ
+            ไปทั้งการ์ด) ข้อความยาวพับไว้ 2 บรรทัด กด "แสดงทั้งหมด" เพื่อกางเต็ม — 2569-09-26 */}
+        <h2 className={cn("whitespace-pre-wrap font-manrope text-xl font-bold leading-snug tracking-tight text-foreground", !descExpanded && "line-clamp-2")}>
           {request.description || "ไม่ได้ระบุอาการ"}
         </h2>
+        {descIsLong && (
+          <button type="button" onClick={() => setDescExpanded((v) => !v)} aria-expanded={descExpanded}
+            className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-primary hover:underline sm:min-h-0">
+            {descExpanded ? "ย่อข้อความ" : "แสดงข้อความทั้งหมด"}
+            <ChevronDown className={cn("h-3.5 w-3.5 transition-transform", descExpanded && "rotate-180")} aria-hidden />
+          </button>
+        )}
         <div className="flex flex-wrap items-center gap-1.5">
           <Badge variant={sm.variant}>{statusLabel(request.status)}</Badge>
           <Badge className={pm.className}>{prioLabel(request.priority)}</Badge>
@@ -218,9 +241,14 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
 
       {/* หน้าเต็มได้ความกว้างทั้งหน้า จึงเปิด 2 คอลัมน์ที่ lg ได้
           breakpoint ผิดจนยุบเป็นคอลัมน์เดียวเงียบๆ (ดูเหมือนตั้งใจ 2 คอลัมน์แต่ไม่เคยเห็นจริง) */}
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+      {/* ลำดับบนมือถือ ≠ ลำดับบนจอคอม: จอเล็กยุบเป็นคอลัมน์เดียว ถ้าปล่อยตาม DOM คอลัมน์ขวา (สถานะ/SLA)
+          จะไปต่อท้ายคอลัมน์ซ้ายทั้งหมด = ตัวควบคุมที่ใช้บ่อยสุดตกไปอยู่ ~2,200px ลงมา (วัดจริง 2569-09-26)
+          วิธีแก้: ต่ำกว่า lg ทั้งสองคอลัมน์เป็น `contents` ให้การ์ดทุกใบเป็นลูกของ flex ตัวนอกโดยตรง
+          แล้วจัดลำดับด้วย order-* — ที่ lg ขึ้นไปคอลัมน์กลับเป็น block ปกติ order ไม่มีผล (lg:order-none)
+          ⚠️ เพิ่มการ์ดใหม่ในไฟล์นี้ต้องใส่ order-* ด้วยเสมอ ไม่งั้นบนมือถือจะไปโผล่บนสุด (order ค่าเริ่มต้น = 0) */}
+      <div className="flex flex-col gap-5 lg:grid lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
         {/* ── ซ้าย ── */}
-        <div className="space-y-5">
+        <div className="contents lg:block lg:space-y-5">
           {/* ข้อมูลผู้แจ้งมาก่อน stepper โดยตั้งใจ — คนเปิดหน้านี้ต้องรู้ว่าใครแจ้ง ที่ไหน ก่อนจะสนใจ
               ว่าตอนนี้อยู่ขั้นไหนของกระบวนการ (h2 ด้านบนบอก "ปัญหาอะไร" แล้ว การ์ดนี้ต่อเนื่องด้วย
               "ใครแจ้ง/แผนกไหน/ที่ไหน/เมื่อไร")
@@ -231,7 +259,7 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
               สองค่านี้เป็นข้อมูลฝั่งปฏิบัติการ IT (คนละบทบาทกับผู้แจ้ง) และตอนนี้เห็นค่าปัจจุบันชัดอยู่
               แล้วในกล่อง dropdown ของการ์ด "สถานะ & มอบหมาย" ที่ย้ายขึ้นไปอยู่บนสุดของคอลัมน์ขวา
               โชว์ซ้ำอีกรอบทางนี้จะกลายเป็นข้อมูลเดียวกันปรากฏ 2 จุดโดยไม่จำเป็น */}
-          <Card className="space-y-3 p-5">
+          <Card className="order-3 space-y-3 p-5 lg:order-none">
             <CardTitle className="text-sm">ข้อมูลผู้แจ้ง</CardTitle>
             <div className="grid grid-cols-1 gap-x-4 gap-y-1.5 text-sm sm:grid-cols-2">
               <Info icon={<Building2 className="h-3.5 w-3.5" />} label="ผู้แจ้ง" value={request.reporterName} />
@@ -240,14 +268,15 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
               {(request.location || !isProgrammerStream(request.streamCode)) && (
                 <Info icon={<MapPin className="h-3.5 w-3.5" />} label="สถานที่" value={request.location || "ไม่ระบุสถานที่"} />
               )}
-              <Info icon={<CalendarDays className="h-3.5 w-3.5" />} label="แจ้งเมื่อ" value={formatDate(request.createdAt)} />
+              {/* วันที่+เวลาที่แจ้ง (เดิมโชว์แค่วันที่ — ผู้ใช้ขอเพิ่มเวลา 2569-09-26) */}
+              <Info icon={<CalendarDays className="h-3.5 w-3.5" />} label="แจ้งเมื่อ" value={formatDateTime(request.createdAt)} />
               {request.incidentDate && <Info icon={<CalendarDays className="h-3.5 w-3.5" />} label="เริ่มมีปัญหา" value={formatDate(request.incidentDate)} />}
             </div>
             {request.trackToken && (
-              <div className="flex items-center gap-2 border-t border-border/70 pt-2.5">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-2 border-t border-border/70 pt-2.5">
                 <span className="text-sm text-muted-foreground">รหัสติดตามของผู้แจ้ง</span>
-                <span className="font-mono text-sm font-semibold tracking-widest text-primary">{formatTrackToken(request.trackToken)}</span>
-                <Button variant="outline" size="sm" className="ml-auto h-7" onClick={copyTrackLink}>
+                <span className="whitespace-nowrap font-mono text-sm font-semibold tracking-widest text-primary">{formatTrackToken(request.trackToken)}</span>
+                <Button variant="outline" size="sm" className="w-full sm:ml-auto sm:w-auto" onClick={copyTrackLink}>
                   {linkCopied ? <Check className="h-3.5 w-3.5 text-primary" /> : <Link2 className="h-3.5 w-3.5" />}
                   {linkCopied ? "คัดลอกแล้ว" : "คัดลอกลิงก์ติดตาม"}
                 </Button>
@@ -263,19 +292,17 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
           </Card>
 
           {/* stepper กลางตัวเดียวกับใบยืม/คำขอเบิก/ใบซ่อม — เดิมหน้านี้เขียน stepper ของตัวเอง */}
-          <RequestTracker
-            request={request}
-            ticketNo={request.convertedTicket?.ticketNo ?? null}
-          />
+          <div className="order-4 lg:order-none">
+            <RequestTracker
+              request={request}
+              ticketNo={request.convertedTicket?.ticketNo ?? null}
+            />
+          </div>
 
-          <Card className="space-y-2.5 p-5">
-            <CardTitle className="text-sm">รายละเอียด / อาการ</CardTitle>
-            {/* ข้อความอิสระที่ผู้แจ้งพิมพ์มา = เนื้อหาที่คนอ่านนานที่สุดในหน้านี้ ใช้ text-base ไม่ใช่ text-sm */}
-            <p className="whitespace-pre-wrap text-base leading-relaxed text-foreground">{request.description || "—"}</p>
-          </Card>
+          {/* การ์ด "รายละเอียด / อาการ" ถูกตัดออก — อาการเต็มอยู่ที่พาดหัวด้านบนแล้ว (กางได้) */}
 
           {attachments.length > 0 && (
-            <Card className="space-y-2.5 p-5">
+            <Card className="order-5 space-y-2.5 p-5 lg:order-none">
               <CardTitle className="text-sm">รูปแนบ</CardTitle>
               <div className="flex flex-wrap gap-2">
                 {attachments.map((url, i) => (
@@ -293,7 +320,7 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
               คำร้อง non-IT stream มาตั้งแต่เฟส 2 ของ 2569-09-04 แล้ว แต่การ์ดนี้ยังโผล่ให้กดจนเจอ error
               อยู่ก่อนหน้านี้ ซ่อนไปเลยแทน (เผื่อกรณี legacy ที่ถูกแปลงไปแล้วก่อนมี guard ยังต้องเห็นสถานะได้) */}
           {(request.streamCode === "it_support" || request.convertedTicket) && (
-          <Card className="space-y-3 p-5">
+          <Card className="order-6 space-y-3 p-5 lg:order-none">
             <CardTitle className="flex items-center gap-1.5 text-sm"><Wrench className="h-3.5 w-3.5 text-primary" /> แปลงเป็นใบซ่อม</CardTitle>
             {request.convertedTicket ? (
               <>
@@ -301,6 +328,14 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
                   แปลงแล้ว → ใบซ่อม <Link href={`/repairs/${request.convertedTicket.ticketNo}`} className="underline">{request.convertedTicket.ticketNo}</Link> · สถานะ {REPAIR_STATUS[request.convertedTicket.status] ?? request.convertedTicket.status}
                 </p>
               </>
+            ) : !convertOpen ? (
+              /* พับไว้ก่อน — ฟอร์มเต็ม (ค้นหาอุปกรณ์/อะไหล่/ลายเซ็น) ใช้เฉพาะตอนรับเครื่องจริง */
+              <div className="space-y-2">
+                <p className="text-xs text-muted-foreground">ใช้เมื่อรับเครื่องมาซ่อมแล้ว — เลือกอุปกรณ์ เบิกอะไหล่ และให้ผู้แจ้งเซ็นส่งเครื่อง</p>
+                <Button variant="outline" size="sm" className="w-full" onClick={() => setConvertOpen(true)} aria-expanded={false}>
+                  <Wrench className="h-3.5 w-3.5" /> เปิดใบซ่อมจากคำร้องนี้
+                </Button>
+              </div>
             ) : (
               <div className="space-y-2">
                 {picked ? (
@@ -319,7 +354,7 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
                   </Select>
                   <DatePicker value={expected} onChange={setExpected} title="คาดว่าจะได้คืน" placeholder="คาดว่าจะได้คืน" />
                 </div>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   {rtype === "internal" ? (
                     <div className="grid content-start gap-1">
                       <label className="text-xs text-muted-foreground">ผู้ซ่อม (IT)</label>
@@ -351,24 +386,25 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
                 </div>
 
                 <Button size="sm" className="w-full" loading={pending} disabled={!picked} onClick={submitConvert}>เปิดใบซ่อม (อุปกรณ์ → ส่งซ่อม)</Button>
+                <Button variant="ghost" size="sm" className="w-full" onClick={() => setConvertOpen(false)} disabled={pending}>ยกเลิก / พับฟอร์ม</Button>
               </div>
             )}
           </Card>
           )}
 
-          <Card className="space-y-3 p-5">
+          <Card className="order-7 space-y-3 p-5 lg:order-none">
             <CardTitle className="text-sm">ความคิดเห็น</CardTitle>
             <RepairComments target={{ repairRequestId: request.id }} comments={comments} currentEmail={currentEmail} onChanged={onCommentsChanged} />
           </Card>
         </div>
 
         {/* ── ขวา ── */}
-        <div className="space-y-5">
+        <div className="contents lg:block lg:space-y-5">
           {/* ตัวควบคุมสถานะ/มอบหมายจริง (ต่างจาก badge อ่านอย่างเดียวที่หัวเรื่องด้านบน) ย้ายมาไว้
               การ์ดแรกของคอลัมน์ขวา — เดิมอยู่ล่างสุด บนมือถือต้องเลื่อนเกือบทั้งหน้าถึงจะเจอปุ่ม
               เปลี่ยนสถานะ (ตกลงกับผู้ใช้ 2569-09-02 — ตามแพทเทิร์นเดียวกับหน้าใบซ่อม [ticketNo] ที่
               เอาตัวควบคุม RepairActions ไว้ในแถบหัวเรื่องเลย ไม่ฝังไว้ล่างสุด) */}
-          <Card className="space-y-3 p-5">
+          <Card className="order-1 space-y-3 p-5 lg:order-none">
             <CardTitle className="text-sm">สถานะ &amp; มอบหมาย</CardTitle>
             <Field label="สถานะ">
               {request.status === "closed" ? (
@@ -496,7 +532,7 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
             )}
           </Card>
 
-          <Card className="space-y-3 p-5">
+          <Card className="order-2 space-y-3 p-5 lg:order-none">
             <CardTitle className="flex items-center gap-1.5 text-sm"><Timer className="h-3.5 w-3.5 text-primary" /> SLA</CardTitle>
             <div className="space-y-3.5 text-xs">
               <div className="space-y-1">
@@ -561,7 +597,7 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
             </div>
           </Card>
 
-          <Card className="space-y-3 p-5">
+          <Card className="order-9 space-y-3 p-5 lg:order-none">
             <CardTitle className="flex items-center gap-1.5 text-sm"><Radio className="h-3.5 w-3.5 text-destructive" /> เหตุขัดข้องระบบ</CardTitle>
             {existingIncidentId ? (
               <Link href="/incidents" className="block rounded-lg border border-border bg-muted/30 px-3 py-2 text-xs text-muted-foreground hover:bg-foreground/[0.04]">
@@ -584,7 +620,7 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
             )}
           </Card>
 
-          <Card className="space-y-2 p-5">
+          <Card className="order-8 space-y-2 p-5 lg:order-none">
             <CardTitle className="text-sm">บันทึกการแก้ไข / ตอบกลับ</CardTitle>
             <Textarea value={note} onChange={(e) => setNote(e.target.value)} rows={3} placeholder="สรุปวิธีแก้/ผลการดำเนินการ" />
             <Button variant="outline" size="sm" loading={pending} onClick={() => apply(() => setRequestResolution(request.id, note), "บันทึกแล้ว")}>บันทึก</Button>

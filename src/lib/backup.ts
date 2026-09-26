@@ -1,5 +1,6 @@
 import "server-only";
 import { PrismaClient } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
 import JSZip from "jszip";
 import { S3Client, PutObjectCommand } from "@aws-sdk/client-s3";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -382,9 +383,12 @@ export interface CategoryBreakdownRow {
 
 /** Asset counts grouped by category — for the backup summary UI. */
 export async function getCategoryBreakdown(): Promise<CategoryBreakdownRow[]> {
+  // ใช้ prisma ตัวหลัก (pooled/transaction mode) ไม่ใช่ backupPrisma — แค่ 2 query สั้น ๆ ไม่ต้องใช้
+  // session connection ซึ่งจำกัดแค่ 15 ช่อง (EMAXCONNSESSION) ใช้ร่วมกับ dev server ทุกเครื่อง
+  // เดิมใช้ backupPrisma ทำให้หน้า /settings/backup พังเป็นพัก ๆ ตอนช่องเต็ม (เจอจริง 2569-09-26)
   const [categories, grouped] = await Promise.all([
-    backupPrisma.assetCategory.findMany(),
-    backupPrisma.asset.groupBy({ by: ["categoryId"], _count: { categoryId: true } }),
+    prisma.assetCategory.findMany(),
+    prisma.asset.groupBy({ by: ["categoryId"], _count: { categoryId: true } }),
   ]);
   const byId = new Map(categories.map((c) => [c.id, c]));
   return grouped
