@@ -48,11 +48,18 @@ export function AssetCardGrid({ data, variant, fields, columns = [], nowMs }: {
   // เดิมการ์ดรู้จักแค่ 13 คีย์ที่เขียนมือไว้ ติ๊กคอลัมน์อื่น (CPU/RAM/OS/ซ่อม/ผู้ขาย/…) แล้วเงียบ
   const extraCols = fields ? columns.filter((c) => fields.has(c.key) && !CARD_NATIVE_KEYS.has(c.key)) : [];
   return (
+    // มือถือ (<sm) ใช้ไทล์ย่อ 2 คอลัมน์ (MobileTile) แทนการ์ดเต็ม — ผู้ใช้เลือกแบบ C จาก mockup 2569-09-26
+    // เดิมการ์ดเต็มยาว ~420px/ใบบนมือถือ รายการ 20 เครื่อง ~8,300px · sm ขึ้นไปเป็นการ์ดเต็มเหมือนเดิม
     <div className={portrait
-      ? "grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6"
-      : "grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"}>
+      ? "grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-6"
+      : "grid grid-cols-2 gap-2.5 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4"}>
       {data.map((r) => (
-        <AssetCard key={r.id} asset={r} variant={variant} portrait={portrait} fields={fields} extraCols={extraCols} nowMs={nowMs} />
+        <div key={r.id} className="contents">
+          <MobileTile asset={r} variant={variant} fields={fields} nowMs={nowMs} />
+          <div className="hidden sm:block">
+            <AssetCard asset={r} variant={variant} portrait={portrait} fields={fields} extraCols={extraCols} nowMs={nowMs} />
+          </div>
+        </div>
       ))}
       {data.length === 0 && (
         <p className="col-span-full py-12 text-center text-sm text-muted-foreground">ไม่มีรายการ</p>
@@ -93,17 +100,14 @@ function AssetCard({ asset: r, variant, portrait, fields, extraCols, nowMs }: { 
     >
       {/* พื้นที่รูปเดิม from-muted to-muted/40 ต่างจากพื้นการ์ด (bg-card) แค่ 3-5% ความสว่างทั้งสองโหมด
           ช่องรูปกับเนื้อการ์ดจึงแยกไม่ออก — เติม border-b ให้มีเส้นแบ่งจริงเสมอ ไม่พึ่งคอนทราสต์สีอย่างเดียว */}
-      {/* ไม่มีรูปจริง + จอมือถือ → ย่อช่องรูปเหลือแถบ 56px (พอให้ป้ายสถานะ/ชิปซ่อม) — เดิมกล่องไอคอนเปล่า
-          สูง ~180px ต่อใบ ทำให้รายการ 20 เครื่องยาว ~10,000px บนมือถือ (วัดจริง 2569-09-26) */}
-      <div className={`relative w-full border-b border-border bg-gradient-to-br from-muted via-muted/70 to-background ${
-        r.photoUrl ? (portrait ? "aspect-[3/4]" : "aspect-video") : `h-14 sm:h-auto ${portrait ? "sm:aspect-[3/4]" : "sm:aspect-video"}`
-      }`}>
+      {/* การ์ดเต็มนี้แสดงเฉพาะ ≥sm แล้ว (มือถือใช้ MobileTile) */}
+      <div className={`relative w-full border-b border-border bg-gradient-to-br from-muted via-muted/70 to-background ${portrait ? "aspect-[3/4]" : "aspect-video"}`}>
         {r.photoUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={r.photoUrl} alt={r.deviceName ?? r.assetId} className="h-full w-full object-cover transition-transform group-hover:scale-[1.03]" />
         ) : (
-          <div className="flex h-full w-full items-center justify-start px-3 text-muted-foreground/45 sm:justify-center sm:px-0">
-            <Icon className={portrait ? "h-6 w-6 sm:h-10 sm:w-10" : "h-6 w-6 sm:h-9 sm:w-9"} />
+          <div className="flex h-full w-full items-center justify-center text-muted-foreground/45">
+            <Icon className={portrait ? "h-10 w-10" : "h-9 w-9"} />
           </div>
         )}
         {/* ชิป "กำลังซ่อม" อยู่ใต้ป้ายสถานะ ไม่แทนที่ — asLink=false เพราะการ์ดทั้งใบเป็น <Link> อยู่แล้ว */}
@@ -155,6 +159,71 @@ function AssetCard({ asset: r, variant, portrait, fields, extraCols, nowMs }: { 
           )}
         </div>
       </div>
+    </Link>
+  );
+}
+
+const DAY_MS = 86_400_000;
+/** ประกันเหลือน้อยกว่านี้ (วัน) ถึงขึ้นป้ายเตือนบนไทล์ — ตรงกับเกณฑ์แจ้งเตือนขั้นแรกสุดที่ใช้บ่อย */
+const WARRANTY_WARN_DAYS = 30;
+
+/**
+ * ไทล์ย่อสำหรับจอมือถือ (<sm) — สถานะ · ชื่อ · รหัส · รุ่น · แผนก/ผู้ใช้ · ป้ายเตือนเฉพาะที่มีปัญหา
+ * ป้ายเตือนโผล่เฉพาะเครื่องที่ต้องสนใจ (กำลังซ่อม / ไม่มี EDR / ประกันหมด-ใกล้หมด) เครื่องปกติสะอาดตา
+ */
+function MobileTile({ asset: r, variant, fields, nowMs }: { asset: AssetRow; variant: Variant; fields?: Set<string>; nowMs: number }) {
+  const show = (key: string) => !fields || fields.has(key);
+  const model = [r.brand, r.series].filter(Boolean).join(" ");
+  const title = r.deviceName ?? r.itemType ?? (model || "-");
+  // เบอร์/IP เป็นตัวระบุหลักของบางหมวด (มือถือ/โต๊ะ/เครือข่าย) — ขึ้นแทนบรรทัดรุ่นไม่ได้ จึงเป็นบรรทัดเพิ่ม
+  const highlight =
+    (variant === "mobile" || variant === "tablet") ? r.phoneNumber :
+    variant === "phone" ? r.deskPhoneNumber :
+    (variant === "accesscontrol" || variant === "network" || variant === "ap") ? r.ipAddress :
+    null;
+  const owner = r.assignedEmployee ? employeeDisplayName(r.assignedEmployee.fullName, r.assignedEmployee.nickname) : null;
+  const who = [show("department") ? r.department?.name : null, owner].filter(Boolean).join(" · ");
+
+  const warrantyDays = r.warrantyEnd ? Math.ceil((new Date(r.warrantyEnd).getTime() - nowMs) / DAY_MS) : null;
+  const isRetired = r.status === "retired" || r.status === "lost";
+  const warn: { label: string; tone: "bad" | "warn" }[] = [];
+  if (variant === "computer" && r.edrInstalled === false && !isRetired) warn.push({ label: "ไม่มี EDR", tone: "bad" });
+  if (warrantyDays !== null && !isRetired && warrantyDays <= WARRANTY_WARN_DAYS) {
+    warn.push(warrantyDays < 0
+      ? { label: "ประกันหมดแล้ว", tone: "warn" }
+      : { label: `ประกันเหลือ ${warrantyDays} วัน`, tone: "warn" });
+  }
+
+  return (
+    <Link
+      href={`/assets/item/${r.assetId}`}
+      className="flex min-w-0 flex-col gap-1 rounded-xl border border-border bg-card p-2.5 shadow-sm transition-colors hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 sm:hidden"
+    >
+      <div className="flex flex-wrap items-center gap-1">
+        {show("status") && <StatusBadge status={r.status} />}
+        {r.openRepair && (
+          <OpenRepairChip ticketNo={r.openRepair.ticketNo} expectedReturn={r.openRepair.expectedReturn} nowMs={nowMs} asLink={false} />
+        )}
+      </div>
+      <p className="truncate text-sm font-semibold leading-snug text-foreground">{title}</p>
+      <p className="font-mono text-xs font-medium text-primary">{r.assetId}</p>
+      {/* รุ่นเครื่อง — ผู้ใช้ขอให้เห็นบนไทล์ (เลือกแบบ C + ชื่อรุ่น) ไม่ซ้ำบรรทัดชื่อถ้าชื่อเป็นรุ่นอยู่แล้ว */}
+      {show("brand") && model && model !== title && (
+        <p className="line-clamp-2 text-xs text-foreground/80">{model}</p>
+      )}
+      {highlight && <p className="truncate font-mono text-xs text-foreground/80">{highlight}</p>}
+      {who && <p className="line-clamp-2 text-xs text-muted-foreground">{who}</p>}
+      {warn.length > 0 && (
+        <div className="mt-0.5 flex flex-wrap gap-1">
+          {warn.map((w) => (
+            <span key={w.label} className={w.tone === "bad"
+              ? "rounded-full border border-destructive/35 bg-destructive/10 px-1.5 py-px text-2xs font-semibold text-destructive"
+              : "rounded-full border border-warm/35 bg-warm/10 px-1.5 py-px text-2xs font-semibold text-warm"}>
+              {w.label}
+            </span>
+          ))}
+        </div>
+      )}
     </Link>
   );
 }
