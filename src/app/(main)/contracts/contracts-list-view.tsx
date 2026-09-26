@@ -100,7 +100,7 @@ export function ContractsListView({ rows, stats, vendorOptions, assetOptions, si
 
   return (
     <div className="space-y-5">
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatTile label="สัญญาทั้งหมด" value={stats.total.toLocaleString()} sub="ทุกฉบับที่ยังไม่ถูกลบ" icon={FileSignature} accent={accents.primary} />
         <StatTile label="ใช้งานอยู่" value={stats.activeCount.toLocaleString()} sub="ยังไม่หมดอายุ" icon={Building2} accent={accents.emerald} />
         <StatTile label={`ใกล้หมดอายุ (${CONTRACT_EXPIRY_WINDOW_DAYS} วัน)`} value={stats.expiringCount.toLocaleString()} sub={stats.expiringCount > 0 ? "ควรต่ออายุ" : "ไม่มีรายการ"} icon={AlertTriangle} accent={accents.amber} />

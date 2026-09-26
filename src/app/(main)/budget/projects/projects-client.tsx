@@ -92,7 +92,7 @@ export function ProjectsClient({ year, departments, rows: initial, nowMs }: { ye
   return (
     <div className="space-y-4">
       {/* การ์ดสถิติชุดเดียวกับต้นแบบ — แยกสถานะให้ครบ และ %Result ต้องมีแผนกำกับเสมอ */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6">
         <StatTile label="โครงการทั้งหมด" value={String(stats.total)} sub={`ปีงบ ${year}`} icon={GanttChartSquare} accent={accents.primary} />
         <StatTile label="กำลังดำเนินการ" value={String(stats.inProgress)} sub="On-going" icon={PlayCircle} accent={accents.sky} />
         <StatTile label="เสร็จสิ้น" value={String(stats.done)} sub="Complete 100%" icon={CheckCircle2} accent={accents.emerald} />

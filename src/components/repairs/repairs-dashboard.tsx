@@ -32,7 +32,8 @@ function Card({ icon: Icon, label, value, sub, tone }: {
     red: "border-destructive/20 bg-destructive/[0.06] text-destructive",
   };
   return (
-    <div className="surface flex items-center gap-3 p-4">
+    // มือถือวาง 2 คอลัมน์ → ไอคอนอยู่บนข้อความ (แนวนอนเหลือที่ให้ข้อความแค่ ~75px ที่จอ 360px)
+    <div className="surface flex flex-col items-start gap-2 p-3.5 sm:flex-row sm:items-center sm:gap-3 sm:p-4">
       <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border ${tones[tone]}`}><Icon className="h-5 w-5" /></div>
       <div className="min-w-0">
         <p className="text-xs tracking-tight text-muted-foreground">{label}</p>
@@ -47,7 +48,7 @@ export function RepairsDashboard({ stats, lists }: { stats: RepairStats; lists: 
   const maxCat = Math.max(1, ...stats.byCategory.map((c) => c.count));
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
         <StatDetailDialog title="กำลังซ่อม / รอส่ง" items={lists.active} footerHref="/repairs" footerLabel="ไปหน้างานซ่อม">
           <Card icon={Wrench} label="กำลังซ่อม / รอส่ง" value={`${stats.active}`} tone="amber" />
         </StatDetailDialog>

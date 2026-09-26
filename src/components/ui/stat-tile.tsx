@@ -38,7 +38,8 @@ export function StatTile({ label, value, sub, icon: Icon, accent }: {
   label: string; value: string; sub: string; icon: React.ComponentType<{ className?: string }>; accent: StatTileAccent;
 }) {
   return (
-    <div className="surface relative overflow-hidden p-5">
+    // มือถือ: การ์ดวาง 2 คอลัมน์ (~160px ต่อใบที่จอ 360px) จึงลด padding/ไอคอนลงให้ตัวเลขมีที่ — sm ขึ้นไปเหมือนเดิม
+    <div className="surface relative overflow-hidden p-3.5 sm:p-5">
       <div className={cn("absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent to-transparent", accent.beam)} />
       <div className="relative z-10 flex items-start justify-between">
         {/* min-w-0 — ไม่งั้นคอลัมน์ข้อความ (min-width:auto) ดันแถวให้กว้างกว่าการ์ด แล้วโดน
@@ -48,8 +49,8 @@ export function StatTile({ label, value, sub, icon: Icon, accent }: {
           <p className={cn("kpi-value font-manrope tabular-nums", accent.text)} style={{ textShadow: `0 0 22px ${accent.glow}` }}><AnimatedValue value={value} /></p>
           <p className="mt-1.5 text-xs tracking-tight text-muted-foreground">{sub}</p>
         </div>
-        <div className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border", accent.iconWrap)} style={{ boxShadow: `0 0 18px -4px ${accent.glow}, inset 0 1px 0 rgba(255,255,255,0.08)` }}>
-          <Icon className={cn("h-[18px] w-[18px]", accent.icon)} />
+        <div className={cn("flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border sm:h-10 sm:w-10 sm:rounded-xl", accent.iconWrap)} style={{ boxShadow: `0 0 18px -4px ${accent.glow}, inset 0 1px 0 rgba(255,255,255,0.08)` }}>
+          <Icon className={cn("h-4 w-4 sm:h-[18px] sm:w-[18px]", accent.icon)} />
         </div>
       </div>
     </div>

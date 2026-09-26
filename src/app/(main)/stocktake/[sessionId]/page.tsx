@@ -55,7 +55,7 @@ export default async function StocktakeSessionPage({ params }: { params: Promise
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatTile label="ทั้งหมด" value={progress.totalExpected.toLocaleString()} sub="เครื่องที่ใช้งาน/สำรองอยู่" icon={Boxes} accent={STAT_TILE_ACCENTS.primary} />
         <StatTile label="นับแล้ว" value={`${progress.totalCounted.toLocaleString()} (${pct}%)`} sub={`เหลืออีก ${discrepancies.notFound.length.toLocaleString()} เครื่อง`} icon={CheckCircle2} accent={STAT_TILE_ACCENTS.emerald} />
         <StatTile label="ตำแหน่งไม่ตรง" value={progress.totalMismatch.toLocaleString()} sub="รอ/ได้รับการยืนยันย้ายแล้ว" icon={MapPinned} accent={STAT_TILE_ACCENTS.amber} />

@@ -163,7 +163,7 @@ function MergeTab({ items }: { items: NamedItem[] }) {
       {/* การ์ดสรุป — เดิมหน้านี้มีแค่หัวข้อ + กล่องรายชื่อสูงจำกัด (max-h-96) ลอยอยู่บนพื้นที่ว่างเปล่า
           ส่วนที่เหลือของจอ ใช้ <StatTile> ชุดเดียวกับหน้ายืม-คืน/คำขอสิทธิ์ (ธีมเดิม ไม่มีสี/เอฟเฟกต์ใหม่)
           "แผนกว่าง" ช่วยสะดุดตาแผนกที่น่าจะเป็นตัวเก็บกวาดต่อ (งานรวมแผนกที่ทำมาแล้ว 62→25 แผนก) */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         <StatTile label="แผนกทั้งหมด" value={`${items.length}`} sub="รายการในระบบ" icon={Building2} accent={STAT_TILE_ACCENTS.primary} />
         <StatTile
           label="แผนกว่าง"

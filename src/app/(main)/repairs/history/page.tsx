@@ -96,7 +96,7 @@ export default async function RepairHistoryPage() {
     <PageShell subnav={<RepairSubnav />} title="ประวัติซ่อม / เคลม" subtitle="งานซ่อม เคลม และช่างเข้าหน้างานทั้งหมด — เปรียบเทียบ เรียง กรอง ส่งออก CSV ได้">
         <BackLink href="/repairs" label="กลับหน้างานซ่อม" />
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <StatDetailDialog title="งานซ่อมทั้งหมด" items={rows.map(toItem)}>
             <StatTile
               label="งานซ่อมทั้งหมด" value={String(rows.length)}

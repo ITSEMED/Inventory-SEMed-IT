@@ -53,7 +53,7 @@ export default async function LoansHistoryPage() {
     <PageShell subnav={<LoanSubnav />} title="ประวัติการยืม-คืน" subtitle="ใบที่คืนแล้วหรือยกเลิกแล้วทั้งหมด — เปรียบเทียบ เรียง กรอง ส่งออกได้">
         <BackLink href="/loans" label="กลับหน้ายืม-คืน" />
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <StatDetailDialog title="คืนแล้วทั้งหมด" items={returnedRows.map(toItem)}>
             <StatTile
               label="คืนแล้วทั้งหมด" value={String(returnedRows.length)}

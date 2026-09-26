@@ -176,7 +176,7 @@ export async function ProgrammerReport({ streamCode, streamName, backHref, backL
         excelName={`report-${streamCode}-requests`}
       />
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatTile label="รับเข้าในช่วงนี้" value={String(tickets.length)} sub={range.label} icon={Inbox} accent={STAT_TILE_ACCENTS.primary} />
         <StatTile label="จบแล้ว" value={String(finishedRows.length)} sub={`ค้าง ${tickets.filter((t) => t.status !== "closed").length} ใบ`} icon={CheckCircle2} accent={STAT_TILE_ACCENTS.emerald} />
         <StatTile

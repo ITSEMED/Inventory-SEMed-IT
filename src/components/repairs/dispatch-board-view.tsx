@@ -87,7 +87,7 @@ export function DispatchBoardView({ rows, staff, departments, labels }: {
   return (
     <TicketLabelsProvider value={labels}>
     <div className="space-y-5">
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatTile label="ยังไม่มอบหมาย" value={String(stats.unassignedCount)} sub="งานที่ยังไม่มีเจ้าของ" icon={UserX} accent={STAT_TILE_ACCENTS.primary} />
         <StatTile label="ด่วนสูง/กลาง ค้างมอบหมาย" value={String(stats.unassignedUrgentCount)} sub="ควรจ่ายงานก่อน" icon={AlertTriangle} accent={STAT_TILE_ACCENTS.amber} />
         <StatTile label="เกินกำหนดแก้ไข" value={String(stats.resolveOverdueCount)} sub="เลย SLA แก้ไขเสร็จ" icon={Clock} accent={STAT_TILE_ACCENTS.red} />

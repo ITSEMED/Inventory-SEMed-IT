@@ -62,7 +62,7 @@ export default async function RepairRequestsHistoryPage() {
     <PageShell title="ประวัติคำร้องแจ้งปัญหา" subtitle="คำร้องที่ปิดแล้วทั้งหมด — ไม่จำกัดช่วงเวลา (หน้าหลักโชว์แค่ที่ปิดภายในช่วงที่ตั้งค่าไว้)">
         <BackLink href="/repairs/requests" label="กลับหน้าคำร้องแจ้งปัญหา" />
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <StatDetailDialog title="ปิดแล้วทั้งหมด" items={rows.map(toItem)}>
             <StatTile
               label="ปิดแล้วทั้งหมด" value={String(rows.length)}

@@ -67,7 +67,7 @@ export function ProjectsGanttClient({ projects, yearCe, nowMs }: { projects: Gan
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatTile label="โครงการทั้งหมด" value={String(projects.length)} sub={`กิจกรรม ${activityCount} รายการ`} icon={GanttChartSquare} accent={accents.primary} />
         <StatTile
           label="ภาพรวมทั้งหมด"

@@ -93,13 +93,17 @@ function AssetCard({ asset: r, variant, portrait, fields, extraCols, nowMs }: { 
     >
       {/* พื้นที่รูปเดิม from-muted to-muted/40 ต่างจากพื้นการ์ด (bg-card) แค่ 3-5% ความสว่างทั้งสองโหมด
           ช่องรูปกับเนื้อการ์ดจึงแยกไม่ออก — เติม border-b ให้มีเส้นแบ่งจริงเสมอ ไม่พึ่งคอนทราสต์สีอย่างเดียว */}
-      <div className={`relative w-full border-b border-border bg-gradient-to-br from-muted via-muted/70 to-background ${portrait ? "aspect-[3/4]" : "aspect-video"}`}>
+      {/* ไม่มีรูปจริง + จอมือถือ → ย่อช่องรูปเหลือแถบ 56px (พอให้ป้ายสถานะ/ชิปซ่อม) — เดิมกล่องไอคอนเปล่า
+          สูง ~180px ต่อใบ ทำให้รายการ 20 เครื่องยาว ~10,000px บนมือถือ (วัดจริง 2569-09-26) */}
+      <div className={`relative w-full border-b border-border bg-gradient-to-br from-muted via-muted/70 to-background ${
+        r.photoUrl ? (portrait ? "aspect-[3/4]" : "aspect-video") : `h-14 sm:h-auto ${portrait ? "sm:aspect-[3/4]" : "sm:aspect-video"}`
+      }`}>
         {r.photoUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={r.photoUrl} alt={r.deviceName ?? r.assetId} className="h-full w-full object-cover transition-transform group-hover:scale-[1.03]" />
         ) : (
-          <div className="flex h-full w-full items-center justify-center text-muted-foreground/45">
-            <Icon className={portrait ? "h-10 w-10" : "h-9 w-9"} />
+          <div className="flex h-full w-full items-center justify-start px-3 text-muted-foreground/45 sm:justify-center sm:px-0">
+            <Icon className={portrait ? "h-6 w-6 sm:h-10 sm:w-10" : "h-6 w-6 sm:h-9 sm:w-9"} />
           </div>
         )}
         {/* ชิป "กำลังซ่อม" อยู่ใต้ป้ายสถานะ ไม่แทนที่ — asLink=false เพราะการ์ดทั้งใบเป็น <Link> อยู่แล้ว */}

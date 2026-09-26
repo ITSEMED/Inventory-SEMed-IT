@@ -117,7 +117,7 @@ export default async function KpiOverviewPage({
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <StatTile label="ถึงเป้า" value={String(pass)} sub="งวดที่ผ่านเกณฑ์" icon={Target} accent={STAT_TILE_ACCENTS.primary} />
         <StatTile label="ไม่ถึงเป้า" value={String(fail)} sub="ต้องมีคำอธิบายในใบ" icon={AlertTriangle} accent={STAT_TILE_ACCENTS.red} />
         <StatTile label="ยังไม่กรอก" value={String(empty)} sub="งวดที่ถึงกำหนดแล้ว" icon={ClipboardList} accent={STAT_TILE_ACCENTS.amber} />

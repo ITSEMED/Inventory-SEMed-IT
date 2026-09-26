@@ -167,7 +167,7 @@ export default async function IncidentReportPage({
         )}
       </Card>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatTile label="เหตุขัดข้องทั้งหมด" value={String(s.total)} sub="ครั้ง ในช่วงที่เลือก" icon={Radio} accent={STAT_TILE_ACCENTS.primary} />
         <StatTile label="ผู้ใช้เดือดร้อนรวม" value={fmtMinutes(s.userImpactCounted ? s.userImpactTotal : null)} sub={`จาก ${s.userImpactCounted} ครั้งที่บันทึกเวลาครบ`} icon={Timer} accent={STAT_TILE_ACCENTS.amber} />
         <StatTile label="รอผู้ให้บริการรวม" value={fmtMinutes(s.vendorWaitCounted ? s.vendorWaitTotal : null)} sub="หลังวางทางเลี่ยงได้แล้ว — อยู่นอกมือ IT" icon={Clock} accent={STAT_TILE_ACCENTS.violet} />

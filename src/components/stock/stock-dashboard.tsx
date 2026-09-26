@@ -67,7 +67,8 @@ function StatCard({ icon: Icon, label, value, sub, tone = "primary" }: {
     sky: "border-violet/20 bg-violet/[0.06] text-violet",
   };
   return (
-    <div className="surface flex h-full items-center gap-3 p-4">
+    // มือถือวาง 2 คอลัมน์ → ไอคอนอยู่บนข้อความ (แนวนอนเหลือที่ให้ข้อความแค่ ~75px ที่จอ 360px)
+    <div className="surface flex h-full flex-col items-start gap-2 p-3.5 sm:flex-row sm:items-center sm:gap-3 sm:p-4">
       <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border ${tones[tone]}`}>
         <Icon className="h-5 w-5" />
       </div>
@@ -197,7 +198,7 @@ export function StockDashboard({
   return (
     <div className="space-y-4">
       {/* KPI 5 ใบ — กริดคงที่ ใบสุดท้ายกินเต็มแถวตอนจอแคบ ไม่ให้เหลือช่องโหว่ท้ายแถวเหมือนเดิม */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
         <StatDetailDialog title="รายการทั้งหมดในคลัง" items={lists.all} footerHref="/stock" footerLabel="ไปหน้าคลัง">
           <StatCard icon={Boxes} label="รายการทั้งหมด" value={`${stats.totalItems}`} sub="ในคลัง" />
         </StatDetailDialog>

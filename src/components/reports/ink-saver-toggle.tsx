@@ -14,14 +14,14 @@ export function InkSaverToggle({ value, onChange }: { value: boolean; onChange: 
       <button
         type="button"
         onClick={() => onChange(false)}
-        className={`inline-flex items-center gap-1 whitespace-nowrap rounded-md px-2 py-1 text-2xs font-medium transition-colors ${!value ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}
+        className={`inline-flex min-h-10 items-center gap-1 whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-medium sm:min-h-0 sm:px-2 sm:text-2xs transition-colors ${!value ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}
       >
         <Palette className="h-3 w-3" /> สี
       </button>
       <button
         type="button"
         onClick={() => onChange(true)}
-        className={`inline-flex items-center gap-1 whitespace-nowrap rounded-md px-2 py-1 text-2xs font-medium transition-colors ${value ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}
+        className={`inline-flex min-h-10 items-center gap-1 whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-medium sm:min-h-0 sm:px-2 sm:text-2xs transition-colors ${value ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}
       >
         <Droplet className="h-3 w-3" /> ประหยัดหมึก
       </button>

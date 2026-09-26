@@ -100,7 +100,7 @@ export default async function MttrReportPage({
         <BackLink href="/reports" label="กลับหน้าศูนย์รายงาน" className="w-fit" />
         <ReportToolbar basePath="/reports/mttr" period={range.period} from={sp.from} to={sp.to} pdfSpec={pdfSpec} pdfName="mttr-report" />
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <StatTile
             label="กลาง (median)" value={fmtDays(o.median)} sub={`วัน · จาก ${o.count} ใบที่ปิดแล้ว`}
             icon={Gauge} accent={STAT_TILE_ACCENTS.primary}

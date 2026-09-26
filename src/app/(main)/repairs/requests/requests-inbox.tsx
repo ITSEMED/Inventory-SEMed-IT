@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import { Search, LayoutGrid, List, History } from "lucide-react";
+import { Search, LayoutGrid, List, History, SlidersHorizontal } from "lucide-react";
 import { assignRequest, updateRequestStatus, bulkAssignRequests, bulkUpdateRequestStatus, deleteRequest } from "@/lib/actions/repair-requests";
 import { BoardFilters } from "./board-filters";
 import { ScopeFilters, type StreamOption } from "./scope-filters";
@@ -86,7 +86,10 @@ export function RequestsInbox({ requests, staff, serverNow, labels, currentEmail
   const [viewPref, setViewPref] = useState<"board" | "list">("board");
   const view: "board" | "list" = urlView === "board" || urlView === "list" ? urlView : viewPref;
   const [columnFilter, setColumnFilter] = useState<string | null>(null);
-  const [mobileColumn, setMobileColumn] = useState<string>("new");
+  // null = ผู้ใช้ยังไม่ได้เลือกแท็บคอลัมน์เอง → ระบบเลือกคอลัมน์แรกที่มีงานให้ (ดู mobileColumn ด้านล่าง)
+  const [pickedMobileColumn, setMobileColumn] = useState<string | null>(null);
+  // บนมือถือพับตัวกรองไว้หลังปุ่มเดียว — เดิมชิปตัวกรองกินจอแรก ~4 แถวก่อนเห็นคำร้องใบแรก (วัดจริง 2569-09-26)
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const openDetail = (r: Row) => router.push(`/repairs/requests/${r.id}`);
 
   // การ์ด/แถวขยับทันทีที่กด ไม่ต้องรอ server — รับได้ทั้งใบเดียวและหลายใบพร้อมกัน
@@ -346,6 +349,16 @@ export function RequestsInbox({ requests, staff, serverNow, labels, currentEmail
     setUrl({ q: null, mine: null, stream: null });
   };
 
+  // จอเล็กแสดงทีละคอลัมน์ — เดิมเปิดมาที่ "ใหม่" เสมอ ถ้าว่างผู้ใช้เห็นกระดานเปล่าทั้งที่คอลัมน์อื่นมีงาน
+  // (เจอจริง: "ใหม่ (0)" ขณะ "รออะไหล่ (1)") เลือกคอลัมน์แรกที่มีงานให้ จนกว่าผู้ใช้จะกดแท็บเอง
+  const mobileColumn = pickedMobileColumn
+    ?? wf.columns.find((c) => (colCounts[c.key] ?? 0) > 0)?.key
+    ?? wf.columns[0]?.key
+    ?? "new";
+
+  // จำนวนตัวกรองที่เปิดอยู่ (ไม่นับคำค้นและคอลัมน์ ซึ่งมองเห็นอยู่แล้วนอกแผงที่พับ) — โชว์บนปุ่ม "ตัวกรอง"
+  const hiddenFilterCount = [mineOnly, !!streamFilter, overdueOnly, unassignedOnly, kpiSlaBreachOnly].filter(Boolean).length;
+
   // คอลัมน์ที่ผูกกับสถานะใช้ป้ายที่ตั้งค่าได้; "repairing" เป็น pseudo-status ไม่มีใน labels → ใช้ default
   const colLabel = (c: KanbanColumn<string>) => labels.status[c.key] ?? c.label;
 
@@ -369,9 +382,18 @@ export function RequestsInbox({ requests, staff, serverNow, labels, currentEmail
               (HIS/CRM) เว้นว่างไว้ ปุ่มสลับมุมมองเลื่อนไปชิดขวาแทนด้วย ml-auto ของตัวเอง */}
           {history && (
             <Link href={history} className="ml-auto flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl border border-border px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground sm:min-h-0">
-              <History className="h-3.5 w-3.5" /> ประวัติคำร้องปิดแล้วทั้งหมด
+              <History className="h-3.5 w-3.5" />
+              <span className="sm:hidden">ประวัติ</span>
+              <span className="hidden sm:inline">ประวัติคำร้องปิดแล้วทั้งหมด</span>
             </Link>
           )}
+
+          {/* ปุ่มเปิด/พับตัวกรอง — เฉพาะจอเล็ก (sm ขึ้นไปตัวกรองกางตลอดเหมือนเดิม) */}
+          <button type="button" onClick={() => setFiltersOpen((v) => !v)} aria-expanded={filtersOpen} aria-controls="requests-filters"
+            className={cn("flex min-h-11 items-center gap-1.5 rounded-xl border px-2.5 text-xs font-medium transition-colors sm:hidden",
+              hiddenFilterCount > 0 ? "border-primary/40 bg-primary/10 text-primary" : "border-border text-muted-foreground")}>
+            <SlidersHorizontal className="h-3.5 w-3.5" /> ตัวกรอง{hiddenFilterCount > 0 ? ` (${hiddenFilterCount})` : ""}
+          </button>
 
           <div className={cn("flex items-center gap-0.5 rounded-xl border border-border p-0.5", !history && "ml-auto")} role="group" aria-label="รูปแบบการแสดงผล">
             {([["board", LayoutGrid, "บอร์ด"], ["list", List, "รายการ"]] as const).map(([v, Icon, label]) => (
@@ -386,22 +408,24 @@ export function RequestsInbox({ requests, staff, serverNow, labels, currentEmail
 
         {/* แถวที่ 2: ขอบเขตงานที่ดู (ใคร/หมวดไหน) — ใช้ร่วมกันทั้งสองโหมด อยู่เหนือตัวกรองขั้นของงานเสมอ
             เพราะเป็นคำถามที่ต้องตอบก่อน ("งานของใคร" มาก่อน "อยู่ขั้นไหน") */}
-        <ScopeFilters
-          mineOnly={mineOnly} onMineOnly={setMineOnly} mineCount={mineCount} canFilterMine={!!currentEmail}
-          streamOptions={streamOptions} streamFilter={streamFilter} onStreamFilter={setStreamFilter}
-          allCount={baseSearched.length}
-        />
-
-        {/* แถวที่ 3: ตัวกรองขั้นของงานสำหรับบอร์ด (โหมดรายการมี tab ของตัวเองใน RequestList) */}
-        {view === "board" && (
-          <BoardFilters
-            overdueOnly={overdueOnly} onOverdueOnly={setOverdueOnly}
-            unassignedOnly={unassignedOnly} onUnassignedOnly={setUnassignedOnly}
-            kpiSlaBreachOnly={kpiSlaBreachOnly} onKpiSlaBreachOnly={setKpiSlaBreachOnly}
-            columnFilter={columnFilter} onColumnFilter={setColumnFilter}
-            colCounts={colCounts} overdueCount={overdueCount} kpiSlaBreachCount={kpiSlaBreachCount}
+        <div id="requests-filters" className={cn("flex-col gap-2 sm:flex", filtersOpen ? "flex" : "hidden")}>
+          <ScopeFilters
+            mineOnly={mineOnly} onMineOnly={setMineOnly} mineCount={mineCount} canFilterMine={!!currentEmail}
+            streamOptions={streamOptions} streamFilter={streamFilter} onStreamFilter={setStreamFilter}
+            allCount={baseSearched.length}
           />
-        )}
+
+          {/* แถวที่ 3: ตัวกรองขั้นของงานสำหรับบอร์ด (โหมดรายการมี tab ของตัวเองใน RequestList) */}
+          {view === "board" && (
+            <BoardFilters
+              overdueOnly={overdueOnly} onOverdueOnly={setOverdueOnly}
+              unassignedOnly={unassignedOnly} onUnassignedOnly={setUnassignedOnly}
+              kpiSlaBreachOnly={kpiSlaBreachOnly} onKpiSlaBreachOnly={setKpiSlaBreachOnly}
+              columnFilter={columnFilter} onColumnFilter={setColumnFilter}
+              colCounts={colCounts} overdueCount={overdueCount} kpiSlaBreachCount={kpiSlaBreachCount}
+            />
+          )}
+        </div>
       </div>
 
       {/* ---------- แท็บคอลัมน์ (เฉพาะจอเล็ก โหมดบอร์ด) ---------- */}

@@ -116,7 +116,7 @@ export async function ProgrammerRequestHistory({ streamCode, title, backHref, ba
     <PageShell title={title} subtitle="คำร้องที่ปิดแล้วทั้งหมด — ไม่จำกัดช่วงเวลา (บอร์ดหลักโชว์แค่ที่ปิดภายในช่วงที่ตั้งค่าไว้)">
       <BackLink href={backHref} label={backLabel} />
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatTile
           label="ปิดแล้วทั้งหมด" value={String(rows.length)}
           sub={rows.length >= MAX_ROWS ? `แสดงสูงสุด ${MAX_ROWS} รายการล่าสุด` : "ทุกรายการที่ปิดแล้ว"}

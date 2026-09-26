@@ -738,7 +738,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
         </nav>
 
         {/* การ์ดสรุป 4 ใบ — งานซ่อมสะสม / ค่าซ่อมสะสม / MTTR / TCO (repairAgg คำนวณขนานด้านบนแล้ว) */}
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <StatTile
             label="งานซ่อมสะสม" value={String(repairAgg.repairCount)}
             sub="ตลอดอายุการใช้งาน" icon={Wrench} accent={STAT_TILE_ACCENTS.primary}

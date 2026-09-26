@@ -67,7 +67,7 @@ export default async function IncidentsPage() {
 
       {/* สรุปของทั้งทะเบียน (ไม่กรองช่วงเวลา) — ถ้าบันทึกข้อมูลแล้วไม่มีใครเห็นผลรวมเลย คนจะเลิกบันทึก
           ภายในเดือนที่สอง ซึ่งเป็นสาเหตุที่ทะเบียนนี้เคยว่างเปล่ามาตลอด · ตัวเลขแยกช่วงเวลาดูที่รายงาน */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatTile label="เหตุขัดข้องที่บันทึกไว้" value={String(summary.total)} sub="ครั้ง (ล่าสุด 500 รายการ)" icon={Radio} accent={STAT_TILE_ACCENTS.primary} />
         <StatTile label="ผู้ใช้เดือดร้อนรวม" value={fmtMinutes(summary.userImpactCounted ? summary.userImpactTotal : null)} sub="รู้เหตุ → ผู้ใช้กลับมาทำงานได้" icon={Timer} accent={STAT_TILE_ACCENTS.amber} />
         <StatTile label="รอผู้ให้บริการรวม" value={fmtMinutes(summary.vendorWaitCounted ? summary.vendorWaitTotal : null)} sub="หลังวางทางเลี่ยงแล้ว — อยู่นอกมือ IT" icon={Clock} accent={STAT_TILE_ACCENTS.violet} />

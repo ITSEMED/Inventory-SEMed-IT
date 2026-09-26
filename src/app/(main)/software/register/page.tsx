@@ -123,7 +123,7 @@ export default async function SoftwareRegisterPage() {
         </div>
       </Card>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-2 xl:grid-cols-3">
         <StatDetailDialog title="ทั้งหมด" items={allItems}>
           <StatTile label="ทั้งหมด" value={String(rows.length)} sub="รายการในทะเบียน" icon={ListChecks} accent={STAT_TILE_ACCENTS.primary} />
         </StatDetailDialog>

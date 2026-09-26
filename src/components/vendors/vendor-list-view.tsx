@@ -216,7 +216,7 @@ export function VendorListView({ vendors, stats, expiring }: {
 
   return (
     <div className="space-y-5">
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {/* นับร้านที่ "มีสัญญายังไม่หมดอายุ" ไม่ใช่สถานะร้าน — เดิมชื่อ "ผู้ให้บริการที่ใช้งาน" ขัดกับชิป "ใช้งานอยู่"
             (สถานะร้าน) ข้างล่างที่นับคนละแบบ ตัวเลขไม่ตรงกันเลยดูเหมือนระบบนับผิด */}
         <StatTile label="ร้านที่มีสัญญาอยู่" value={stats.activeVendorCount.toLocaleString()} sub={`จากทั้งหมด ${vendors.length} ร้าน`} icon={Building2} accent={accents.primary} />

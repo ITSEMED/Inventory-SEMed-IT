@@ -206,7 +206,7 @@ export function ProjectBoard({
       </Card>
 
       {/* KPI — ทุกตัวมีสูตรและตัวเลขดิบกำกับ ให้ผู้ใช้เถียงตัวเลขได้ */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatTile
           label="% Result — Actual"
           value={`${progress.resultPct}%`}

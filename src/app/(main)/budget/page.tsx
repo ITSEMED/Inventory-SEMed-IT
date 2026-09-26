@@ -110,7 +110,7 @@ export default async function BudgetDashboardPage({ searchParams }: { searchPara
     <PageShell title="Dashboard งบประมาณ" subtitle={`ภาพรวมงบ IT · ปีงบ ${year} · โรงพยาบาลซีเมดลีฟวิ่งแคร์`}>
         <BudgetSubnav year={year} />
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <StatTile label={`งบตามแผน (${STATUS_LABEL[sum.planStatus ?? "draft"]})`} value={formatCurrency(sum.totals.plan)} sub={`ปีงบ ${year}`} icon={Wallet} tone="bg-primary/10 text-primary" />
           <StatTile label="จองแล้ว (ยังไม่จ่าย)" value={formatCurrency(sum.totals.committed)} sub={`${committedPct}% ของงบ`} icon={CircleCheck} tone="bg-violet/10 text-violet" />
           <StatTile label="จ่ายจริง" value={formatCurrency(sum.totals.paid)} sub={`${paidPct}% ของงบ`} icon={TrendingUp} tone="bg-primary/10 text-primary" />
@@ -133,7 +133,7 @@ export default async function BudgetDashboardPage({ searchParams }: { searchPara
           <Card className="p-5 text-center text-xs text-muted-foreground">ยังไม่มีโครงการในปีงบนี้</Card>
         ) : (
           <>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5">
               <StatTile label="กำลังดำเนินการ" value={String(projStatusCount("in_progress"))} sub="On-going" icon={GanttChartSquare} tone="bg-primary/10 text-primary" />
               <StatTile label="เสร็จสิ้น" value={String(projStatusCount("done"))} sub="Complete 100%" icon={CircleCheck} tone="bg-primary/10 text-primary" />
               <StatTile label="ล่าช้ากว่าแผน" value={String(projStatusCount("delayed"))} sub={projStatusCount("delayed") > 0 ? "ต้องมี Countermeasure" : "ไม่มีรายการ"} icon={AlertTriangle} tone="bg-warm/10 text-warm" />

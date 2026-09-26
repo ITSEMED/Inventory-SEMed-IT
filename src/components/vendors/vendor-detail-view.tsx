@@ -229,7 +229,7 @@ export function VendorDetailView({
         </div>
       </Card>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <button type="button" onClick={() => selectTab("contracts")} className="rounded-2xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50">
           <StatTile
             label="สัญญาที่ใช้งานอยู่" value={activeContracts.length.toLocaleString()}

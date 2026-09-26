@@ -49,7 +49,7 @@ export default async function StockCountSessionPage({ params }: { params: Promis
         )}
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
         <StatTile label="ทั้งหมด" value={items.length.toLocaleString()} sub="รายการในหมวดนี้" icon={Boxes} accent={STAT_TILE_ACCENTS.primary} />
         <StatTile label="นับแล้ว" value={countedCount.toLocaleString()} sub={`เหลืออีก ${uncountedCount.toLocaleString()} รายการ`} icon={CheckCircle2} accent={STAT_TILE_ACCENTS.emerald} />
         <StatTile label="มีส่วนต่าง" value={varianceCount.toLocaleString()} sub="รอ/ได้รับการยืนยันปรับยอดแล้ว" icon={AlertTriangle} accent={STAT_TILE_ACCENTS.amber} />

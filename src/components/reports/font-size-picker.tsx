@@ -10,7 +10,7 @@ import { REPORT_FONT_PT_CHOICES } from "@/lib/export/report-font";
 export function FontSizePicker({ value, onChange }: { value: number; onChange: (v: number) => void }) {
   return (
     <Select
-      className="h-7 rounded-lg border border-border bg-card/50 px-2 text-2xs"
+      className="h-11 rounded-lg border border-border bg-card/50 px-2 text-xs sm:h-7 sm:text-2xs"
       value={String(value)}
       onChange={(e) => onChange(Number(e.target.value))}
       aria-label="ขนาดตัวอักษรใน PDF"
