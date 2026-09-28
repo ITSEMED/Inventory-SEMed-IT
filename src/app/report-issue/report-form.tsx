@@ -9,6 +9,7 @@ import { ServiceSuccessIcon } from "@/components/public/service-success-panel";
 import { cn } from "@/lib/utils";
 import { Select } from "@/components/ui/select";
 import { Field } from "@/components/ui/field";
+import { RequiredProgress } from "@/components/public/required-progress";
 import { FormErrorSummary } from "@/components/ui/form-error-summary";
 import { focusFirstError } from "@/lib/focus-first-error";
 import { Combobox } from "@/components/ui/combobox";
@@ -484,24 +485,4 @@ function inputClass(hasError: boolean) {
  *  (เดิมมี <p> error ลอยอยู่โดยไม่มี id ผูกกับอะไรเลย screen reader จึงข้ามไปเงียบๆ) */
 function fieldErrorId(id: string) {
   return `${id}-error`;
-}
-
-/**
- * "กรอกแล้ว x/y ช่องที่จำเป็น" — ฟอร์มนี้ยาว ~2,200px บนมือถือ ปุ่มส่งอยู่ล่างสุด ผู้แจ้งไม่รู้ว่าเหลืออีกกี่ช่อง
- * (audit มือถือ 2569-09-28) นับจาก validate() ตัวเดียวกับตอนกดส่ง — ตัวเลขตรงกับสิ่งที่ระบบจะเตือนเสมอ
- */
-function RequiredProgress({ total, missing }: { total: number; missing: number }) {
-  if (total === 0) return null;
-  const done = total - missing;
-  const pct = Math.round((done / total) * 100);
-  return (
-    <div className="space-y-1.5" aria-live="polite">
-      <p className="text-sm text-muted-foreground">
-        {missing === 0 ? "กรอกช่องที่จำเป็นครบแล้ว — กดส่งด้านล่างได้เลย" : `กรอกแล้ว ${done}/${total} ช่องที่จำเป็น`}
-      </p>
-      <div className="h-1.5 overflow-hidden rounded-full bg-muted" role="presentation">
-        <div className="h-full rounded-full bg-[hsl(var(--svc))] transition-[width] duration-300" style={{ width: `${pct}%` }} />
-      </div>
-    </div>
-  );
 }

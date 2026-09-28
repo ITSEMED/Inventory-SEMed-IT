@@ -6,6 +6,7 @@ import { ServiceSuccessIcon } from "@/components/public/service-success-panel";
 import { cn } from "@/lib/utils";
 import { Select } from "@/components/ui/select";
 import { Field } from "@/components/ui/field";
+import { RequiredProgress } from "@/components/public/required-progress";
 import { FormErrorSummary } from "@/components/ui/form-error-summary";
 import { focusFirstError } from "@/lib/focus-first-error";
 import { Input } from "@/components/ui/input";
@@ -228,6 +229,9 @@ export function AccessRequestForm({ departments, systemOptions, jobTitleOptions 
     <form onSubmit={handleSubmit} className="space-y-7" noValidate>
       <input type="text" name="website" value={honeypot} onChange={(e) => setHoneypot(e.target.value)} className="absolute -left-[9999px] h-0 w-0 opacity-0" tabIndex={-1} autoComplete="off" aria-hidden />
 
+      {/* นับช่องที่จำเป็นตามประเภทคำขอ: ชื่อ/นามสกุล/แผนก/ระบบ/เลขบัตร/ลายเซ็น + 1 ช่องเฉพาะประเภท
+          (grant=ชื่อผู้ใช้ที่ต้องการ, modify=วัตถุประสงค์) + ชื่อระบบอื่น ๆ เมื่อติ๊กตัวเลือกนั้น */}
+      <RequiredProgress total={7 + (otherOption && systemIds.has(otherOption.id) ? 1 : 0)} missing={Object.keys(validate()).length} />
       <FormErrorSummary ref={summaryRef} errors={errors} idPrefix="" />
 
       <div className="reveal-up" style={{ animationDelay: "0ms" }}>
