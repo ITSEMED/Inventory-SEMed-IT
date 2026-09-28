@@ -896,3 +896,20 @@ test("ห้าม select/อ่าน Vendor.contact|phone|email — ย้า�
     "(orderBy [{isPrimary:desc},{id:asc}] take 1) แทน:\n  " + bad.join("\n  ")
   );
 });
+
+/**
+ * .tap-target ขยายพื้นที่กดด้วย ::after ของตัวมันเอง (globals.css) — ถ้าตัวเดียวกันมี overflow ที่ไม่ใช่
+ * visible (truncate / line-clamp / overflow-*) แผ่น ::after จะถูกตัดเหลือเท่าตัวปุ่ม = ไม่ได้ผลอะไรเลย
+ * แบบเงียบ ๆ (เจอจริง 2569-09-28 ที่ /kpi และ /settings/sites — สวีปที่อ่านค่า CSS บอกว่าผ่าน
+ * แต่ elementFromPoint ยืนยันว่าแตะข้างปุ่มแล้วไม่โดน) → ย้าย truncate ไปไว้ที่ <span> ข้างในแทน
+ */
+test(".tap-target ห้ามอยู่คู่กับ truncate / line-clamp / overflow-* ในตัวเดียวกัน (::after จะถูกตัดทิ้ง)", () => {
+  const bad: string[] = [];
+  for (const f of FILES) {
+    if (!f.endsWith(".tsx")) continue;
+    for (const m of code(f).matchAll(/className=\{?[`"]([^`"]*\btap-target\b[^`"]*)[`"]/g)) {
+      if (/(^|\s)(truncate|line-clamp-\S+|overflow-(hidden|auto|scroll|clip|x-\S+|y-\S+))(\s|$)/.test(m[1]!)) bad.push(`${f}: ${m[1]}`);
+    }
+  }
+  assert.deepEqual(bad, [], "ย้าย truncate/line-clamp ไปที่ <span className=\"block truncate\"> ข้างใน:\n  " + bad.join("\n  "));
+});

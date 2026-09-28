@@ -75,10 +75,12 @@ export function TicketFormClient({ publicUrl, fields, texts, streams }: { public
       <Card className="overflow-hidden p-0">
         <ul className="divide-y divide-border/60">
           {rows.map((r, i) => (
-            <li key={r.id} className={cn("flex items-center gap-3 px-4 py-2.5", !r.active && "opacity-55")}>
-              <div className="flex flex-col">
-                <button type="button" aria-label="เลื่อนขึ้น" disabled={i === 0} onClick={() => move(i, -1)} className="rounded p-0.5 text-muted-foreground hover:text-foreground disabled:opacity-30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"><ChevronUp className="h-3.5 w-3.5" /></button>
-                <button type="button" aria-label="เลื่อนลง" disabled={i === rows.length - 1} onClick={() => move(i, 1)} className="rounded p-0.5 text-muted-foreground hover:text-foreground disabled:opacity-30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"><ChevronDown className="h-3.5 w-3.5" /></button>
+            <li key={r.id} className={cn("flex items-center gap-3.5 px-4 py-2.5 sm:gap-3", !r.active && "opacity-55")}>
+              {/* มือถือ: ปุ่มขึ้น/ลงซ้อนกันสองชั้น ทำให้สูง 44px ทั้งคู่ไม่ได้ถ้าไม่ยืดแถวเป็นเท่าตัว — ให้แต่ละปุ่มกว้าง 44px
+                  และยืดเต็มความสูงแถวครึ่งละปุ่มแทน (จาก 19px เป็นราว 30px) */}
+              <div className="-my-2.5 flex flex-col self-stretch sm:my-0 sm:self-auto">
+                <button type="button" aria-label="เลื่อนขึ้น" disabled={i === 0} onClick={() => move(i, -1)} className="flex w-11 flex-1 items-center justify-center rounded p-0.5 text-muted-foreground hover:text-foreground disabled:opacity-30 sm:block sm:w-auto sm:flex-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"><ChevronUp className="h-3.5 w-3.5" /></button>
+                <button type="button" aria-label="เลื่อนลง" disabled={i === rows.length - 1} onClick={() => move(i, 1)} className="flex w-11 flex-1 items-center justify-center rounded p-0.5 text-muted-foreground hover:text-foreground disabled:opacity-30 sm:block sm:w-auto sm:flex-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"><ChevronDown className="h-3.5 w-3.5" /></button>
               </div>
               <div className="min-w-0 flex-1">
                 <p className="flex items-center gap-1.5 truncate text-sm font-medium text-foreground">
@@ -94,9 +96,9 @@ export function TicketFormClient({ publicUrl, fields, texts, streams }: { public
                   {r.streamCode && ` · เฉพาะ ${streams.find((s) => s.code === r.streamCode)?.name ?? r.streamCode}`}
                 </p>
               </div>
-              <button type="button" aria-label={r.active ? "ปิดใช้งาน" : "เปิดใช้งาน"} title={r.active ? "ปิดใช้งาน" : "เปิดใช้งาน"} onClick={() => toggleActive(r)} className="rounded-lg p-1.5 text-muted-foreground hover:bg-foreground/5 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">{r.active ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}</button>
-              <button type="button" aria-label={`แก้ ${r.label}`} title="แก้ไข" onClick={() => setEdit(r)} className="rounded-lg p-1.5 text-muted-foreground hover:bg-foreground/5 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"><Pencil className="h-4 w-4" /></button>
-              <button type="button" aria-label={`ลบ ${r.label}`} title={r.system ? "ฟิลด์ระบบลบไม่ได้" : "ลบ"} disabled={r.system} onClick={() => setConfirmDel(r)} className="rounded-lg p-1.5 text-muted-foreground hover:bg-destructive/10 hover:text-destructive disabled:opacity-30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive/40"><Trash2 className="h-4 w-4" /></button>
+              <button type="button" aria-label={r.active ? "ปิดใช้งาน" : "เปิดใช้งาน"} title={r.active ? "ปิดใช้งาน" : "เปิดใช้งาน"} onClick={() => toggleActive(r)} className="tap-target rounded-lg p-1.5 text-muted-foreground hover:bg-foreground/5 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">{r.active ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}</button>
+              <button type="button" aria-label={`แก้ ${r.label}`} title="แก้ไข" onClick={() => setEdit(r)} className="tap-target rounded-lg p-1.5 text-muted-foreground hover:bg-foreground/5 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"><Pencil className="h-4 w-4" /></button>
+              <button type="button" aria-label={`ลบ ${r.label}`} title={r.system ? "ฟิลด์ระบบลบไม่ได้" : "ลบ"} disabled={r.system} onClick={() => setConfirmDel(r)} className="tap-target rounded-lg p-1.5 text-muted-foreground hover:bg-destructive/10 hover:text-destructive disabled:opacity-30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive/40"><Trash2 className="h-4 w-4" /></button>
             </li>
           ))}
         </ul>

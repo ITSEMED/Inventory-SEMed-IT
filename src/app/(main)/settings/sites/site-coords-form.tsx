@@ -97,7 +97,7 @@ function SiteCard({ site }: { site: SiteRow }) {
 
   return (
     <div className="rounded-xl border border-border bg-card p-4">
-      <div className="mb-3 flex flex-wrap items-center gap-2">
+      <div className="mb-5 flex flex-wrap items-center gap-x-4 gap-y-4 sm:mb-3 sm:gap-2">
         <MapPin className="h-4 w-4 shrink-0 text-primary" />
         {editingName ? (
           <div className="flex min-w-0 flex-1 items-center gap-1.5">
@@ -107,16 +107,16 @@ function SiteCard({ site }: { site: SiteRow }) {
           </div>
         ) : (
           <>
-            <Link href={`/settings/sites/${site.id}`} className="min-w-0 truncate font-manrope font-semibold text-foreground hover:text-primary hover:underline">
-              {site.name}
+            <Link href={`/settings/sites/${site.id}`} className="tap-target min-w-0 font-manrope font-semibold text-foreground hover:text-primary hover:underline">
+              <span className="block truncate">{site.name}</span>
             </Link>
             <span className="shrink-0 text-xs text-muted-foreground">รหัส {site.code}</span>
             <Link href={`/settings/sites/${site.id}`} title="แผนที่ & รูปสถานที่"
-              className="ml-auto flex shrink-0 items-center gap-1 text-2xs font-medium text-primary hover:underline">
+              className="tap-target ml-auto flex shrink-0 items-center gap-1 text-2xs font-medium text-primary hover:underline">
               <ImageIcon className="h-3.5 w-3.5" /> แผนที่/รูป
             </Link>
             <button type="button" onClick={() => setEditingName(true)} title="แก้ไขชื่อ"
-              className="shrink-0 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 rounded">
+              className="tap-target shrink-0 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 rounded">
               <Pencil className="h-3.5 w-3.5" />
             </button>
           </>
@@ -125,7 +125,7 @@ function SiteCard({ site }: { site: SiteRow }) {
 
       <div className="mb-3 flex items-center gap-3">
         <label className="text-xs text-muted-foreground">ประเภท</label>
-        <Select value={site.kind} onChange={(e) => changeKind(e.target.value as SiteKind)} disabled={kindPending} className="h-7 w-auto text-xs">
+        <Select value={site.kind} onChange={(e) => changeKind(e.target.value as SiteKind)} disabled={kindPending} className="tap-target h-7 w-auto text-xs">
           {(Object.keys(KIND_LABEL) as SiteKind[]).map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}
         </Select>
         {site.kind === "branch" && <BranchLocationManager branchId={site.id} branchName={site.name} />}
@@ -169,7 +169,7 @@ function SiteCard({ site }: { site: SiteRow }) {
           onClick={handleSave}
           disabled={isPending}
           className={cn(
-            "rounded-lg border border-primary/30 bg-primary/10 px-4 py-1.5 text-xs font-medium text-primary transition-colors hover:bg-primary/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+            "tap-target rounded-lg border border-primary/30 bg-primary/10 px-4 py-1.5 text-xs font-medium text-primary transition-colors hover:bg-primary/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
             isPending && "opacity-60"
           )}
         >
@@ -183,7 +183,7 @@ function SiteCard({ site }: { site: SiteRow }) {
         )}
 
         <button type="button" onClick={() => setConfirmDel(true)}
-          className="ml-auto flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-medium text-destructive transition-colors hover:bg-destructive/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive/40">
+          className="tap-target ml-auto flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-medium text-destructive transition-colors hover:bg-destructive/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive/40">
           <Trash2 className="h-3.5 w-3.5" /> ลบสาขา
         </button>
       </div>

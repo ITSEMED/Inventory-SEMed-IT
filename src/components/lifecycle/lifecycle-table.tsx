@@ -88,7 +88,7 @@ export function LifecycleTable({ rows }: { rows: LifecycleRow[] }) {
           <div key={r.assetId} className="space-y-1.5 rounded-xl border border-border p-3">
             <div className="flex items-start justify-between gap-2">
               <p className="text-sm font-medium text-foreground">{r.label}</p>
-              <a href={r.href} className="inline-flex shrink-0 items-center gap-1 text-xs text-primary hover:underline">เปิด <ExternalLink className="h-3 w-3" aria-hidden /></a>
+              <a href={r.href} className="tap-target inline-flex shrink-0 items-center gap-1 text-xs text-primary hover:underline">เปิด <ExternalLink className="h-3 w-3" aria-hidden /></a>
             </div>
             <p className="text-2xs text-muted-foreground">อายุ {r.ageYears == null ? "-" : `${age(r.ageYears)}/${r.usefulLifeYears} ปี`} · เปลี่ยนปีงบ {r.replacementFiscalYearBE ?? "-"}</p>
             <div className="grid grid-cols-2 gap-x-2 gap-y-1.5 border-t border-border/60 pt-1.5 text-2xs">

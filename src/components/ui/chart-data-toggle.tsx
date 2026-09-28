@@ -35,7 +35,7 @@ export function ChartDataToggle({ rows, valueLabel = "จำนวน", fill = f
           type="button"
           onClick={() => setAsTable((v) => !v)}
           aria-pressed={asTable}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-border px-2 py-1 text-2xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+          className="tap-target inline-flex items-center gap-1.5 rounded-lg border border-border px-2 py-1 text-2xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
         >
           {asTable ? <><BarChart3 className="h-3.5 w-3.5" aria-hidden="true" /> ดูเป็นกราฟ</> : <><Table2 className="h-3.5 w-3.5" aria-hidden="true" /> ดูเป็นตาราง</>}
         </button>

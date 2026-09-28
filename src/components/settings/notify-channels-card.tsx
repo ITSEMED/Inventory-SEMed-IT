@@ -276,10 +276,10 @@ function DiscordChannelItem({ row, disabled }: { row: DiscordChannelRow; disable
         placeholder={configured ? SET_PLACEHOLDER : "https://discord.com/api/webhooks/... (เว้นว่าง = ใช้ช่องทางกลาง)"}
         className="h-8 min-w-[200px] flex-[2] text-xs"
       />
-      <Button variant="outline" size="sm" className="h-8 gap-1 text-xs" disabled={disabled || pending} onClick={save}>
+      <Button variant="outline" size="sm" className="tap-target h-8 gap-1 text-xs" disabled={disabled || pending} onClick={save}>
         บันทึก
       </Button>
-      <Button variant="ghost" size="sm" className="h-8 gap-1 text-xs" disabled={disabled || pending} onClick={test}>
+      <Button variant="ghost" size="sm" className="tap-target h-8 gap-1 text-xs" disabled={disabled || pending} onClick={test}>
         {testing ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : <Send className="h-3.5 w-3.5" aria-hidden="true" />} ทดสอบ
       </Button>
     </div>

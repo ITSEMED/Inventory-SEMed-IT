@@ -484,7 +484,7 @@ function PersonCard({ m, kind, onOpen, onEdit, onRemove, onToggle }: { m: Person
       <button
         type="button" aria-label={m.isActive ? "ปิดใช้งาน" : "เปิดใช้งาน"} title={m.isActive ? "คลิกเพื่อปิดใช้งาน" : "คลิกเพื่อเปิดใช้งาน"}
         onClick={(e) => { e.stopPropagation(); onToggle(); }}
-        className={cn("absolute left-3 top-3 flex items-center gap-1.5 rounded-full border bg-background/70 py-[5px] pl-2 pr-2.5 backdrop-blur-md", s.border)}
+        className={cn("tap-target absolute left-3 top-3 flex items-center gap-1.5 rounded-full border bg-background/70 py-[5px] pl-2 pr-2.5 backdrop-blur-md", s.border)}
       >
         <span className={cn("h-1.5 w-1.5 rounded-full", s.dot)} style={s.anim ? { animation: "pulseDot 2s infinite" } : undefined} />
         <span className={cn("text-[10px] font-semibold", s.text)}>{s.label}</span>
@@ -542,10 +542,10 @@ function PersonCard({ m, kind, onOpen, onEdit, onRemove, onToggle }: { m: Person
         </div>
 
         <div className="pointer-events-auto mt-4 flex justify-end gap-[9px]">
-          <button aria-label="แก้ไข" title="แก้ไข" onClick={(e) => { e.stopPropagation(); onEdit(); }} className="flex h-10 w-10 items-center justify-center rounded-xl border border-primary/30 bg-background/60 text-primary backdrop-blur-sm">
+          <button aria-label="แก้ไข" title="แก้ไข" onClick={(e) => { e.stopPropagation(); onEdit(); }} className="tap-target flex h-10 w-10 items-center justify-center rounded-xl border border-primary/30 bg-background/60 text-primary backdrop-blur-sm">
             <Ic d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z" w={16} sw={1.9} />
           </button>
-          <button aria-label="ลบ" title="ลบ" onClick={(e) => { e.stopPropagation(); onRemove(); }} className="flex h-10 w-10 items-center justify-center rounded-xl border border-destructive/40 bg-destructive/10 text-destructive backdrop-blur-sm">
+          <button aria-label="ลบ" title="ลบ" onClick={(e) => { e.stopPropagation(); onRemove(); }} className="tap-target flex h-10 w-10 items-center justify-center rounded-xl border border-destructive/40 bg-destructive/10 text-destructive backdrop-blur-sm">
             <Ic d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m2 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M10 11v6M14 11v6" w={16} sw={1.9} />
           </button>
         </div>

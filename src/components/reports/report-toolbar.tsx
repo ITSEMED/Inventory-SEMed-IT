@@ -103,7 +103,7 @@ export function ReportToolbar({ basePath, period, from, to, excelRows, excelName
         <button onClick={() => go("custom", `&from=${cf}&to=${ct}`)}
           disabled={!cf || !ct}
           title={!cf || !ct ? "กรอกวันที่ให้ครบทั้งสองช่องก่อน" : undefined}
-          className={`flex min-h-11 items-center rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${period === "custom" ? "neb-pill-active" : "neb-pill"}`}>ใช้</button>
+          className={`tap-target flex min-h-11 items-center rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${period === "custom" ? "neb-pill-active" : "neb-pill"}`}>ใช้</button>
       </div>
       {/* เช่นเดียวกับกลุ่มช่วงวันที่ด้านบน — ไม่มี flex-wrap เดิม 4 ปุ่ม (ประหยัดหมึก/Excel/PDF/พิมพ์)
           รวมกันกว้างเกินจอ 375px ล้นขอบขวาแน่นอน (audit มือถือ 2569-08-24) */}

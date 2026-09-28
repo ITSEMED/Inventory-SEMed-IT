@@ -279,7 +279,7 @@ export function BackupManager({ initialBackups, categoryBreakdown }: Props) {
                     <button
                       onClick={() => handleDownload(b.name)}
                       disabled={isPending && busyName === b.name}
-                      className="flex flex-1 items-center justify-center gap-1 rounded-lg border border-border px-2.5 py-1.5 text-xs font-medium transition-colors hover:bg-muted/50 disabled:opacity-50"
+                      className="tap-target flex flex-1 items-center justify-center gap-1 rounded-lg border border-border px-2.5 py-1.5 text-xs font-medium transition-colors hover:bg-muted/50 disabled:opacity-50"
                     >
                       {busyName === b.name && isPending ? <Loader2 className="h-3 w-3 animate-spin" /> : <Download className="h-3 w-3" />}
                       ดาวน์โหลด
@@ -287,7 +287,7 @@ export function BackupManager({ initialBackups, categoryBreakdown }: Props) {
                     <button
                       onClick={() => handleDelete(b.name)}
                       disabled={isPending && busyName === b.name}
-                      className="flex flex-1 items-center justify-center gap-1 rounded-lg border border-border px-2.5 py-1.5 text-xs font-medium text-destructive transition-colors hover:bg-destructive/10 disabled:opacity-50"
+                      className="tap-target flex flex-1 items-center justify-center gap-1 rounded-lg border border-border px-2.5 py-1.5 text-xs font-medium text-destructive transition-colors hover:bg-destructive/10 disabled:opacity-50"
                     >
                       <Trash2 className="h-3 w-3" />
                       ลบ

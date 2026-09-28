@@ -76,13 +76,13 @@ export function ScrollRow({ children, className, innerClassName, label, as: Tag 
       {/* ปุ่มลูกศรเป็นตัวช่วยเสริมสำหรับเมาส์/นิ้ว — คีย์บอร์ดเลื่อนแถวเองได้อยู่แล้ว (tabIndex) จึงไม่ต้องอยู่ใน tab order */}
       {edges.left && (
         <button type="button" tabIndex={-1} aria-label="เลื่อนดูทางซ้าย" onClick={() => nudge(-1)}
-          className="absolute inset-y-0 left-0 flex w-9 items-center justify-start rounded-l-xl bg-gradient-to-r from-card via-card/90 to-transparent pl-1 text-muted-foreground">
+          className="absolute inset-y-0 left-0 flex w-11 items-center sm:w-9 justify-start rounded-l-xl bg-gradient-to-r from-card via-card/90 to-transparent pl-1 text-muted-foreground">
           <ChevronLeft className="h-4 w-4" />
         </button>
       )}
       {edges.right && (
         <button type="button" tabIndex={-1} aria-label="เลื่อนดูเพิ่มทางขวา" onClick={() => nudge(1)}
-          className="absolute inset-y-0 right-0 flex w-9 items-center justify-end rounded-r-xl bg-gradient-to-l from-card via-card/90 to-transparent pr-1 text-muted-foreground">
+          className="absolute inset-y-0 right-0 flex w-11 items-center sm:w-9 justify-end rounded-r-xl bg-gradient-to-l from-card via-card/90 to-transparent pr-1 text-muted-foreground">
           <ChevronRight className="h-4 w-4" />
         </button>
       )}

@@ -76,7 +76,7 @@ export function BranchLocationManager({ branchId, branchName }: { branchId: numb
     <>
     <Dialog open={open} onOpenChange={(v) => guardClose(v, setOpen)}>
       <DialogTrigger asChild>
-        <button type="button" className="flex items-center gap-1 text-xs font-medium text-primary hover:underline">
+        <button type="button" className="tap-target flex items-center gap-1 text-xs font-medium text-primary hover:underline">
           <MapPinPlus className="h-3.5 w-3.5" /> จัดการสถานที่
         </button>
       </DialogTrigger>

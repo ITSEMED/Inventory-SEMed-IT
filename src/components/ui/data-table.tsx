@@ -651,7 +651,7 @@ export function DataTable<T>({
                     className={cn("space-y-2 px-4 py-3", onRowClick && "cursor-pointer active:bg-primary/[0.06]", selected.has(rowKey) && "bg-primary/[0.08]")}
                   >
                     <div className="flex items-start gap-2">
-                      <div className="min-w-0 flex-1 text-sm font-medium [&_*]:max-w-full [&_*]:!min-w-0">{titleCol.render(row)}</div>
+                      <div className="tap-links min-w-0 flex-1 text-sm font-medium [&_*]:max-w-full [&_*]:!min-w-0">{titleCol.render(row)}</div>
                       {expandedContent && (
                         <button
                           type="button"

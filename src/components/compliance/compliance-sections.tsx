@@ -48,7 +48,7 @@ function WipeSubCard({ title, total, withEvidence, coveragePct, missing, onExpor
                   {missing.map((r) => (
                     <tr key={r.href} className="border-b border-border/50">
                       <td className="py-1.5 pr-3 text-foreground">{r.label}</td>
-                      <td className="py-1.5 text-right"><a href={r.href} className="inline-flex items-center gap-1 text-primary hover:underline">เปิด <ExternalLink className="h-3 w-3" aria-hidden /></a></td>
+                      <td className="py-3 text-right sm:py-1.5"><a href={r.href} className="tap-target inline-flex items-center gap-1 text-primary hover:underline">เปิด <ExternalLink className="h-3 w-3" aria-hidden /></a></td>
                     </tr>
                   ))}
                 </tbody>
@@ -109,7 +109,7 @@ export function ComplianceSections({ report }: { report: ComplianceReport }) {
                     {report.inspection.notInspected.map((r) => (
                       <tr key={r.assetId} className="border-b border-border/50">
                         <td className="py-2 pr-3 text-foreground">{r.label}</td>
-                        <td className="py-2 text-right"><a href={r.href} className="inline-flex items-center gap-1 text-primary hover:underline">เปิด <ExternalLink className="h-3 w-3" aria-hidden /></a></td>
+                        <td className="py-3 text-right sm:py-2"><a href={r.href} className="tap-target inline-flex items-center gap-1 text-primary hover:underline">เปิด <ExternalLink className="h-3 w-3" aria-hidden /></a></td>
                       </tr>
                     ))}
                   </tbody>
@@ -288,7 +288,7 @@ export function ComplianceSections({ report }: { report: ComplianceReport }) {
                               {missingRows.map((r) => (
                                 <tr key={r.key} className="border-b border-border/50">
                                   <td className="py-1.5 pr-3 text-foreground">{r.label}</td>
-                                  <td className="py-1.5 text-right"><a href={r.href} className="inline-flex items-center gap-1 text-primary hover:underline">กรอก <ExternalLink className="h-3 w-3" aria-hidden /></a></td>
+                                  <td className="py-3 text-right sm:py-1.5"><a href={r.href} className="tap-target inline-flex items-center gap-1 text-primary hover:underline">กรอก <ExternalLink className="h-3 w-3" aria-hidden /></a></td>
                                 </tr>
                               ))}
                             </tbody>

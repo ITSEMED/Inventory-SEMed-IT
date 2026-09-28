@@ -41,8 +41,8 @@ export function DefectRowActions({ id, assetTag, notes, movementDate, movementTy
   return (
     <div className="flex items-center gap-1">
       {confirmDialog}
-      <Button variant="ghost" size="sm" onClick={() => setEdit(true)} disabled={pending}><Pencil className="h-3.5 w-3.5" /></Button>
-      <Button variant="ghost" size="sm" onClick={del} disabled={pending} className="text-destructive"><Trash2 className="h-3.5 w-3.5" /></Button>
+      <Button variant="ghost" size="icon" aria-label={`แก้ไขรายการ ${assetTag}`} title="แก้ไข" onClick={() => setEdit(true)} disabled={pending} className="sm:h-8 sm:w-8"><Pencil className="h-3.5 w-3.5" /></Button>
+      <Button variant="ghost" size="icon" aria-label={`ลบรายการ ${assetTag}`} title="ลบ" onClick={del} disabled={pending} className="text-destructive sm:h-8 sm:w-8"><Trash2 className="h-3.5 w-3.5" /></Button>
       <Dialog open={edit} onOpenChange={(o) => { if (!pending) guardClose(o, setEdit); }}>
         <DialogContent className="max-w-md">
           <DialogHeader><DialogTitle>แก้ไขรายการ ({assetTag})</DialogTitle></DialogHeader>

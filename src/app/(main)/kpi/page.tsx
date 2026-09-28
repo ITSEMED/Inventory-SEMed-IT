@@ -140,8 +140,8 @@ export default async function KpiOverviewPage({
           <ul className="space-y-2">
             {concerning.map((c) => (
               <li key={c.metricId} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/25 bg-destructive/[0.04] px-3 py-2">
-                <Link href={`/kpi/${c.metricKey}?year=${year}`} className="min-w-0 truncate font-medium text-primary underline-offset-4 hover:underline">
-                  {c.metricName}
+                <Link href={`/kpi/${c.metricKey}?year=${year}`} className="tap-target min-w-0 font-medium text-primary underline-offset-4 hover:underline">
+                  <span className="block truncate">{c.metricName}</span>
                 </Link>
                 <span className="shrink-0 text-2xs font-semibold text-destructive">
                   ไม่ถึงเป้า {c.months.length} เดือนติดกัน ({c.months.map((m) => m.label).join(", ")})
@@ -193,9 +193,9 @@ export default async function KpiOverviewPage({
                           <th scope="row" className="sticky left-0 z-10 max-w-[15rem] bg-card px-3 py-2 text-left font-medium">
                             <Link
                               href={`/kpi/${m.metric.key}?year=${year}`}
-                              className="block truncate text-primary underline-offset-4 hover:underline"
+                              className="tap-target block text-primary underline-offset-4 hover:underline"
                             >
-                              {m.metric.name}
+                              <span className="block truncate">{m.metric.name}</span>
                             </Link>
                             {m.metric.targetText && (
                               <span className="block truncate text-2xs font-normal text-muted-foreground">
@@ -274,9 +274,9 @@ export default async function KpiOverviewPage({
                       <div className="min-w-0">
                         <Link
                           href={`/kpi/${m.metric.key}?year=${year}`}
-                          className="block truncate font-medium text-primary underline-offset-4 hover:underline"
+                          className="tap-target block font-medium text-primary underline-offset-4 hover:underline"
                         >
-                          {m.metric.name}
+                          <span className="block truncate">{m.metric.name}</span>
                         </Link>
                         <span className="text-2xs text-muted-foreground">
                           {m.metric.cadence === "quarterly" ? "รายไตรมาส" : "รายปี"}
