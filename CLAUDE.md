@@ -5645,6 +5645,37 @@ EmployeeCombobox ตัดชื่อยาว/สูง 44px · **ตัดช
 
 ---
 
+## Handoff 2569-09-28 — งานที่เหลือสำหรับ session ใหม่ (UX มือถือ)
+
+> งานรอบ 2569-09-26/28 เสร็จ+push ครบแล้ว (ดูหัวข้อ "Handoff 2569-09-26" ด้านบน) หัวข้อนี้คือ **รายการงานถัดไป**
+> ที่ยังไม่ได้เริ่ม — ผู้ใช้สั่งให้ทำใน session ใหม่ · working tree สะอาด ณ commit `73c72abd`
+
+**ก่อนเริ่ม ต้องรู้**
+- จอผู้ใช้จริง: **vivo X300 Pro + Chrome = viewport 360 × 686** — ทดสอบมือถือที่ขนาดนี้เสมอ
+- ทดสอบบน production ด้วย Playwright ล็อกอิน `admin@semed.co.th` (ขอรหัสผ่านจากผู้ใช้ — session หมดทุก ~2 ชม.
+  ถ้า redirect `/login?timeout=1` ให้ล็อกอินใหม่ใน context **ที่ไม่โหลด** `.auth/state.json` เก่า ไม่งั้นติดวน)
+- **อย่าเปิด `next dev` ตัวที่สอง/worktree ชี้ DB เดียวกัน** — กิน Supabase session pool (15 ช่อง) ของ production
+- **รัน `npx tsc --noEmit` ให้ผ่านก่อน `git commit` ทุกครั้ง** (รอบที่แล้วเผลอ push JSX syntax error `8cafc8d1`)
+- ไฟล์หลายไฟล์เป็น CRLF — สคริปต์แก้ข้อความต้องรองรับ `
+` · เลือก `git add` ทีละไฟล์ (มี session คู่ขนาน)
+
+**งานที่เหลือ (เรียงตามความคุ้มค่า)**
+1. **แถบ "กรอกแล้ว x/y ช่องที่จำเป็น" ในฟอร์มขอสิทธิ์** `src/app/access-request/access-request-form.tsx` — ทำแบบเดียวกับ
+   `RequiredProgress` ท้ายไฟล์ `src/app/report-issue/report-form.tsx` (นับจาก `validate()` ตัวเดียวกับตอนส่ง ไม่เขียนเงื่อนไขซ้ำ)
+   ถ้าจะใช้หลายฟอร์ม ย้าย `RequiredProgress` ไป `src/components/public/` แล้ว import แทนก๊อป
+2. **ตารางกว้างที่เหลือ 14 หน้า** (ตั้งใจเก็บไว้เป็นตาราง) — ถามผู้ใช้ก่อนว่าหน้าไหนเปิดบนมือถือบ่อย แล้วค่อยทำเป็นการ์ด:
+   `/budget/planning` `/budget/compare` `/budget/projects/gantt` `/budget/reports` `/kpi` `/loans/report` `/repairs/report`
+   `/reports/incidents` `/reports/vendor-spend` `/stock/report` `/stock/report/by-department` `/settings/m365-sync`
+   `/settings/notify-channels` `/settings/pm-auto-check` — ตาราง 12 เดือน (แผนงบ/KPI/Gantt) ควรคงเป็นตาราง
+   หน้าที่ใช้ `DataTable` ได้การ์ดมือถืออัตโนมัติอยู่แล้ว (`mobileCards`, ≥4 คอลัมน์) — ที่เหลือเป็น `<table>` เขียนเอง
+3. **ปุ่ม/ลิงก์ < 44px ~1,250 จุด** (เดิม 2,134) — ส่วนใหญ่ในหน้าตั้งค่า/รายงาน สวีปหาได้ด้วยสคริปต์ Playwright วัด
+   `getBoundingClientRect().height < 40` ของ `a,button,[role=combobox],input` (ดูวิธีใน handoff 2569-09-26) แก้ที่คอมโพเนนต์กลางก่อนเสมอ
+4. **แถบข้อความวิ่งบน Dashboard** ลิงก์สูง 21px (`AlertMarquee`) — ตั้งใจยังไม่แตะ ถามผู้ใช้ก่อนว่าจะคงไว้ไหม
+
+**เรื่องที่ผู้ใช้ควรทำเอง (แจ้งไปแล้ว)**: เปลี่ยนรหัสผ่าน `admin@semed.co.th` (ตอนนี้เป็น `1234` และอยู่ในแชท)
+
+---
+
 ## Agent skills
 
 ### Issue tracker
