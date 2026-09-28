@@ -17,6 +17,9 @@ export function AssignOwnerRow({ item }: { item: NoOwnerAlertItem }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [emp, setEmp] = useState<Emp | null>(null);
+  // มือถือ: พับช่องเลือกพนักงานไว้หลังปุ่มเดียว — เดิมแถวละช่องเลือก+ปุ่ม 32 ชุดติดกัน กดผิดแถวง่ายบนจอเล็ก
+  // (audit มือถือ 2569-09-28) sm ขึ้นไปกางตลอดเหมือนเดิม
+  const [open, setOpen] = useState(false);
   const { confirm, dialog: confirmDialog } = useConfirm();
 
   /**
@@ -60,9 +63,15 @@ export function AssignOwnerRow({ item }: { item: NoOwnerAlertItem }) {
 
   return (
     <div className="flex flex-wrap items-center gap-2 rounded-lg px-2 py-2">
-      <Link href={item.href} className="min-w-0 flex-1 truncate text-xs text-foreground hover:underline">{item.name}</Link>
-      <div className="flex shrink-0 items-center gap-1.5">
-        <div className="w-40">
+      <Link href={item.href} className="min-w-0 flex-1 truncate text-sm text-foreground hover:underline sm:text-xs">{item.name}</Link>
+      {!open && (
+        <Button type="button" variant="outline" size="sm" onClick={() => setOpen(true)}
+          className="shrink-0 border-primary/30 bg-primary/10 text-primary hover:bg-primary/15 sm:hidden">
+          <UserPlus2 className="h-3.5 w-3.5" aria-hidden="true" /> มอบหมาย
+        </Button>
+      )}
+      <div className={open ? "flex w-full items-center gap-1.5 sm:w-auto sm:shrink-0" : "hidden shrink-0 items-center gap-1.5 sm:flex"}>
+        <div className="min-w-0 flex-1 sm:w-40 sm:flex-none">
           <EmployeeCombobox value={emp} onChange={setEmp} placeholder="เลือกพนักงาน..." allowCustom={false} />
         </div>
         {/* <Button size="sm"> = h-11 บนมือถือ / h-8 ที่ sm: (เท่าของเดิมบนเดสก์ท็อป) — เดิมเป็น h-8 ตายตัว

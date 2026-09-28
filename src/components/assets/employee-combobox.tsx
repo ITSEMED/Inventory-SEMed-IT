@@ -60,12 +60,12 @@ export function EmployeeCombobox({
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
-        className="flex h-9 w-full items-center justify-between rounded-xl border border-border bg-card/60 px-3 text-sm text-foreground shadow-sm backdrop-blur-sm transition-all hover:border-primary/40 focus:outline-none focus:ring-2 focus:ring-primary/15"
+        className="flex h-11 w-full min-w-0 items-center justify-between gap-2 rounded-xl border sm:h-9 border-border bg-card/60 px-3 text-sm text-foreground shadow-sm backdrop-blur-sm transition-all hover:border-primary/40 focus:outline-none focus:ring-2 focus:ring-primary/15"
       >
-        <span className={cn(!value && "text-muted-foreground")}>
+        <span className={cn("min-w-0 truncate", !value && "text-muted-foreground")}>
           {value ? employeeDisplayName(value.fullName, value.nickname) : placeholder}
         </span>
-        <ChevronsUpDown className="h-3.5 w-3.5 text-muted-foreground" />
+        <ChevronsUpDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
       </button>
 
       {open && (
@@ -106,7 +106,7 @@ export function EmployeeCombobox({
                   key={emp.id}
                   value={String(emp.id)}
                   onSelect={() => { onChange(emp); setOpen(false); setQuery(""); }}
-                  className="flex cursor-pointer items-center justify-between rounded-lg px-3 py-2 text-sm text-foreground data-[selected=true]:bg-primary/10"
+                  className="flex min-h-10 cursor-pointer items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm text-foreground data-[selected=true]:bg-primary/10 [&>*]:min-w-0"
                 >
                   <div>
                     <p className="text-xs font-medium">{employeeDisplayName(emp.fullName, emp.nickname)}</p>

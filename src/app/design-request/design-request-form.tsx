@@ -33,7 +33,6 @@ function todayISO(): string {
 
 type FormState = {
   requesterName: string;
-  requesterPhone: string;
   departmentId: string;
   workType: string;
   title: string;
@@ -44,7 +43,7 @@ type FormState = {
   requestedDueDate: string;
 };
 const EMPTY: FormState = {
-  requesterName: "", requesterPhone: "", departmentId: "", workType: "", title: "",
+  requesterName: "", departmentId: "", workType: "", title: "",
   description: "", sizeSpec: "", quantity: "", channel: "", requestedDueDate: "",
 };
 
@@ -152,7 +151,6 @@ export function DesignRequestForm({ departments, employees, workTypes }: DesignR
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           requesterName: v.requesterName.trim(),
-          requesterPhone: v.requesterPhone.trim() || undefined,
           departmentId: v.departmentId ? Number(v.departmentId) : undefined,
           workType: v.workType,
           title: v.title.trim(),
@@ -252,9 +250,7 @@ export function DesignRequestForm({ departments, employees, workTypes }: DesignR
           {departments.map((d) => <option key={d.id} value={d.id}>{departmentLabel(d)}</option>)}
         </Select>
       </Field>
-      <Field size="lg" id="f-requesterPhone" label="เบอร์ติดต่อ">
-        <input id="f-requesterPhone" type="tel" inputMode="tel" value={v.requesterPhone} onChange={(e) => set("requesterPhone", e.target.value)} className={inputClass(false)} />
-      </Field>
+      {/* ไม่ถามเบอร์โทรแล้ว (ผู้ใช้สั่ง 2569-09-28) — คอลัมน์ requesterPhone ยังอยู่เพื่อข้อมูลเก่า */}
 
       <h2 className="pt-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">รายละเอียดงาน</h2>
       <Field size="lg" id="f-workType" label="ลักษณะงาน" required error={errors.workType}>

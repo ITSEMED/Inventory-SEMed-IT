@@ -6,7 +6,7 @@ import { useMemo, useState, useEffect, useRef, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import type { ProcurementStatus, RequestPriority } from "@prisma/client";
-import { Package, Calendar, ChevronRight, ArrowDownWideNarrow, Download, RefreshCw, Trash2, Globe, Keyboard } from "lucide-react";
+import { Package, Calendar, ChevronRight, ArrowDownWideNarrow, Download, RefreshCw, Trash2, Globe, Keyboard, SlidersHorizontal } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { CopyTrackLinkButton } from "@/components/loans/copy-track-link-button";
 import { useConfirm } from "@/components/ui/use-confirm";
@@ -78,6 +78,7 @@ export function RequisitionList({ rows, counts, tab, onTab, onOpen, unreadIds }:
   const router = useRouter();
   const setTab = onTab;
   const [prio, setPrio] = useState<"all" | RequestPriority>("all");
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [sort, setSort] = useState<"needed" | "recent">("needed");
   const [selected, setSelected] = useState<ReadonlySet<number>>(new Set());
   const [refreshing, setRefreshing] = useState(false);
@@ -164,6 +165,15 @@ export function RequisitionList({ rows, counts, tab, onTab, onOpen, unreadIds }:
     <div className="space-y-3">
       {/* filter tab pills + sort */}
       <div className="flex flex-wrap items-center gap-2">
+        {/* มือถือ: ชิปสถานะ 11 อัน + ตัวกรองความเร่งกินจอ ~450px ก่อนเห็นคำขอใบแรก (audit มือถือ 2569-09-28)
+            พับไว้หลังปุ่มนี้ ปุ่มบอกว่ากรองอะไรอยู่ · sm ขึ้นไปกางตลอดเหมือนเดิม (wrapper เป็น sm:contents) */}
+        <button type="button" onClick={() => setFiltersOpen((v) => !v)} aria-expanded={filtersOpen}
+          className={cn("flex h-11 min-w-0 flex-1 items-center gap-1.5 rounded-xl border px-3 text-xs font-medium sm:hidden",
+            tab !== "all" || prio !== "all" ? "border-primary/40 bg-primary/10 text-primary" : "border-border text-muted-foreground")}>
+          <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <span className="truncate">ตัวกรอง: {TAB_LABEL[tab] ?? PROC_COLUMNS.find((c) => c.key === tab)?.label ?? "ทั้งหมด"}{prio !== "all" ? ` · ${PRIORITY_TH[prio]}` : ""} ({counts[tab] ?? 0})</span>
+        </button>
+        <div className={filtersOpen ? "flex w-full flex-wrap items-center gap-2 sm:contents" : "hidden sm:contents"}>
         {(["all", "pending", "overdue", ...PROC_COLUMNS.map((c) => c.key)] as ProcViewFilter[]).map((key) => {
           const active = tab === key;
           const label = TAB_LABEL[key] ?? PROC_COLUMNS.find((c) => c.key === key)!.label;
@@ -190,12 +200,13 @@ export function RequisitionList({ rows, counts, tab, onTab, onOpen, unreadIds }:
             </button>
           ))}
         </div>
+        </div>
         <button onClick={refresh} disabled={refreshing} title="รีเฟรชรายการคำขอ"
-          className="flex h-8 items-center gap-1.5 rounded-xl border border-border px-3 text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-60">
+          className="flex h-11 items-center gap-1.5 rounded-xl border border-border px-3 text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-60 lg:h-8">
           <RefreshCw className={cn("h-3.5 w-3.5", refreshing && "animate-spin")} /> รีเฟรช
         </button>
         <button onClick={() => setSort((s) => (s === "needed" ? "recent" : "needed"))}
-          className="flex h-8 items-center gap-1.5 rounded-xl border border-border px-3 text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
+          className="flex h-11 items-center gap-1.5 rounded-xl border border-border px-3 text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 lg:h-8">
           <ArrowDownWideNarrow className="h-3.5 w-3.5" /> เรียง: {sort === "needed" ? "วันที่ต้องการ" : "ล่าสุด"}
         </button>
       </div>

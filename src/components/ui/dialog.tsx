@@ -49,7 +49,11 @@ const DialogContent = React.forwardRef<
         // → Combobox wrapper ก็ยัง min-width:auto ได้เป็นทอด ๆ จนกว่าจะเจอ overflow ที่แท้จริง) กันเป็น
         // เกราะสุดท้ายที่นี่ที่เดียว — ไม่ว่าจุดไหนในเนื้อหา dialog ลืม min-w-0/truncate ก็ยังโดนตัด
         // ไม่ยืดจอแทนที่จะปล่อยให้ทั้งหน้าเลื่อนแนวนอน (ต่างจาก overflow-y ที่ยังต้องเลื่อนได้ตามปกติ)
-        "surface fixed left-1/2 top-1/2 z-[90] grid max-h-[90dvh] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto overflow-x-hidden overscroll-contain rounded-2xl p-6 dark:shadow-[0_40px_110px_-24px_rgba(0,0,0,0.7),0_0_80px_-20px_hsl(var(--primary)/0.3)] duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95",
+        // แต่ยังไม่พอ (บั๊กจริง 2569-09-28 หน้าต่าง "สร้างคำขอ (IT คีย์เอง)"): กล่องเนื้อหาข้างในที่เป็น
+        // div.grid + overflow-y-auto เอง กลายเป็นเลื่อนซ้ายขวาได้ในตัวมันเอง เพราะ grid ที่ไม่ได้กำหนดคอลัมน์
+        // (คอลัมน์ auto) ขยายตามข้อความยาวที่ไม่ตัด — .dialog-content ใน globals.css บังคับ grid แบบนั้นทุกตัว
+        // ในหน้าต่างให้เป็น minmax(0,1fr) (grid-cols-N ของ Tailwind เป็น minmax(0,1fr) อยู่แล้ว)
+        "dialog-content surface fixed left-1/2 top-1/2 z-[90] grid grid-cols-[minmax(0,1fr)] max-h-[90dvh] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto overflow-x-hidden overscroll-contain rounded-2xl p-6 dark:shadow-[0_40px_110px_-24px_rgba(0,0,0,0.7),0_0_80px_-20px_hsl(var(--primary)/0.3)] duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95",
         className
       )}
       {...props}

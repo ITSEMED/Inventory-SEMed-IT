@@ -51,8 +51,7 @@ export function ProcurementRequestForm({ departments, stockItems, employees }: {
   const [items, setItems] = useState<ProcItemDraft[]>([blankItemRow()]);
   const [neededByDate, setNeededByDate] = useState("");
   const [reason, setReason] = useState("");
-  // เบอร์ติดต่อ (ไม่บังคับ) — คอลัมน์ reporterPhone มีมานานและใบพิมพ์ก็แสดง แต่ฟอร์มไม่เคยถาม
-  const [reporterPhone, setReporterPhone] = useState("");
+  // ไม่ถามเบอร์โทรแล้ว (ผู้ใช้สั่ง 2569-09-28 — ไม่ให้พนักงานกรอกเบอร์) คอลัมน์ reporterPhone ยังอยู่เพื่อข้อมูลเก่า
   const [priority, setPriority] = useState("medium");
   const [honeypot, setHoneypot] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -74,13 +73,12 @@ export function ProcurementRequestForm({ departments, stockItems, employees }: {
     try {
       const raw = localStorage.getItem(DRAFT_KEY);
       if (!raw) return;
-      const draft = JSON.parse(raw) as { reporterName?: string; departmentId?: string; neededByDate?: string; reason?: string; priority?: string; reporterPhone?: string; items?: ProcItemDraft[] };
+      const draft = JSON.parse(raw) as { reporterName?: string; departmentId?: string; neededByDate?: string; reason?: string; priority?: string; items?: ProcItemDraft[] };
       if (draft.reporterName) setReporterName(draft.reporterName);
       if (draft.departmentId) setDepartmentId(draft.departmentId);
       if (draft.neededByDate) setNeededByDate(draft.neededByDate);
       if (draft.reason) setReason(draft.reason);
       if (draft.priority) setPriority(draft.priority);
-      if (draft.reporterPhone) setReporterPhone(draft.reporterPhone);
       // รายการที่ขอ — เดิมไม่เก็บลง draft กดพลาดออกจากหน้าแล้วต้องเลือกของใหม่ทั้งหมด
       // เก็บเฉพาะข้อมูลที่เลือกไว้ (ไม่มี oldAsset — ฟอร์มนี้ไม่ถาม) key ใหม่ทุกครั้งกันชนกับ blankItemRow
       if (Array.isArray(draft.items) && draft.items.length > 0) {
@@ -93,7 +91,7 @@ export function ProcurementRequestForm({ departments, stockItems, employees }: {
   // เตือนก่อนออกถ้ากรอกไว้แล้วแต่ยังไม่ส่ง — ปุ่ม "กลับหน้าบริการ" ที่เพิ่งเพิ่มทำให้ออกจากหน้านี้ได้ง่ายขึ้น
   // ปิดเงื่อนไขทันทีที่ส่งสำเร็จ (มี trackToken) ไม่งั้นกดลิงก์ในการ์ดผลลัพธ์จะโดนถามซ้ำ
   const dirty = !trackToken && (
-    !!reporterName.trim() || !!departmentId || !!neededByDate || !!reason.trim() || !!reporterPhone.trim() || items.some(isItemTouched)
+    !!reporterName.trim() || !!departmentId || !!neededByDate || !!reason.trim() || items.some(isItemTouched)
   );
   const guardDialog = usePageExitGuard(dirty);
 
@@ -102,12 +100,12 @@ export function ProcurementRequestForm({ departments, stockItems, employees }: {
     if (requestNo) return;
     try {
       if (dirty) localStorage.setItem(DRAFT_KEY, JSON.stringify({
-        reporterName, departmentId, neededByDate, reason, priority, reporterPhone,
+        reporterName, departmentId, neededByDate, reason, priority,
         items: items.filter(isItemTouched).map((i) => ({ pick: i.pick, quantity: i.quantity, requestKind: i.requestKind })),
       }));
       else localStorage.removeItem(DRAFT_KEY);
     } catch { /* ignore */ }
-  }, [reporterName, departmentId, neededByDate, reason, priority, reporterPhone, items, dirty, requestNo]);
+  }, [reporterName, departmentId, neededByDate, reason, priority, items, dirty, requestNo]);
 
   function validate(): Record<string, string> {
     const next: Record<string, string> = {};
@@ -145,7 +143,6 @@ export function ProcurementRequestForm({ departments, stockItems, employees }: {
           })),
           neededByDate: neededByDate || undefined,
           reason: reason.trim() || undefined,
-          reporterPhone: reporterPhone.trim() || undefined,
           priority,
           website: honeypot,
         }),
@@ -177,7 +174,7 @@ export function ProcurementRequestForm({ departments, stockItems, employees }: {
   /** ขอเพิ่มอีกรายการได้จากหน้าเดิม โดยไม่ต้องย้อนกลับ /service เอง */
   function resetForm() {
     setReporterName(""); setRequesterEmployeeId(null); setDepartmentId("");
-    setItems([blankItemRow()]); setNeededByDate(""); setReason(""); setPriority("medium"); setReporterPhone("");
+    setItems([blankItemRow()]); setNeededByDate(""); setReason(""); setPriority("medium");
     setErrors({}); setSubmitError(""); setRequestNo(null); setTrackToken("");
     try { localStorage.removeItem(DRAFT_KEY); } catch { /* ignore */ }
   }
@@ -248,10 +245,6 @@ export function ProcurementRequestForm({ departments, stockItems, employees }: {
           <option value="">{DEPARTMENT_PLACEHOLDER}</option>
           {departments.map((d) => <option key={d.id} value={String(d.id)}>{departmentLabel(d)}</option>)}
         </Select>
-      </Field>
-
-      <Field size="lg" id="reporterPhone" label="เบอร์ติดต่อ (ไม่บังคับ)" hint="IT ใช้โทรนัดรับของ/สอบถามเพิ่ม">
-        <input id="reporterPhone" type="tel" inputMode="tel" autoComplete="tel" value={reporterPhone} onChange={(e) => setReporterPhone(e.target.value)} placeholder="เช่น 081-234-5678 หรือเบอร์ภายใน" className={inputClass(false)} />
       </Field>
 
       <Field size="lg" id="items" label="อุปกรณ์ที่ต้องการ" required error={errors.items}>

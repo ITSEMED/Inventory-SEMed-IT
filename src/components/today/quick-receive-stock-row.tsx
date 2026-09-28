@@ -38,9 +38,11 @@ export function QuickReceiveStockRow({ item }: { item: StockAlertItem }) {
 
   return (
     <div className="flex flex-wrap items-center gap-2 rounded-lg px-2 py-2">
-      <Link href={item.href} className="min-w-0 flex-1 truncate text-xs text-foreground hover:underline">{item.name}</Link>
-      <span className="shrink-0 whitespace-nowrap text-right text-xs tabular-nums text-muted-foreground">{item.sub}</span>
-      <div className="flex shrink-0 items-center gap-1.5">
+      {/* มือถือ: ชื่อของขึ้นบรรทัดเต็มของตัวเอง — เดิมอยู่แถวเดียวกับช่องจำนวน+ปุ่ม ชื่อถูกบีบเหลือ "แบ…"/"US…"
+          อ่านไม่ออกว่าต้องเติมของอะไร (audit มือถือ 2569-09-28 ที่ 360px) · sm ขึ้นไปกลับเป็นแถวเดียวเหมือนเดิม */}
+      <Link href={item.href} className="line-clamp-2 min-w-0 basis-full text-sm text-foreground hover:underline sm:line-clamp-none sm:basis-0 sm:flex-1 sm:truncate sm:text-xs">{item.name}</Link>
+      <span className="shrink-0 whitespace-nowrap text-xs tabular-nums text-muted-foreground sm:text-right">{item.sub}</span>
+      <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:ml-0">
         {/* ไม่ทับความสูง/ขนาดตัวอักษรของ <Input> — ค่าดีฟอลต์ h-11 sm:h-9 + text-base sm:text-sm ตั้งใจไว้
             เพื่อเป้ากด 44px และกัน iOS/Android ซูมตอนโฟกัส (ดูคอมเมนต์ใน input.tsx) เดิม h-8 text-xs ล้มทั้งสองข้อ */}
         <Input

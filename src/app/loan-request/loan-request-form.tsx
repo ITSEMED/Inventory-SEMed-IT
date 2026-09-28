@@ -40,7 +40,6 @@ export function LoanRequestForm({ assets, departments, employees }: { assets: Lo
     });
   }
   const [borrowerName, setBorrowerName] = useState("");
-  const [borrowerPhone, setBorrowerPhone] = useState("");
   const [departmentId, setDepartmentId] = useState("");
   // เลือกชื่อพนักงานจากทะเบียน → เติมแผนกอัตโนมัติ (แพตเทิร์นเดียวกับ procurement-request-form)
   // allowCreate ของ Combobox เปิดไว้ (ค่า default) — คนนอกทะเบียนพนักงานยังพิมพ์ชื่อเต็มเองแล้วส่งได้ตามเดิม
@@ -68,7 +67,7 @@ export function LoanRequestForm({ assets, departments, employees }: { assets: Lo
   // เตือนก่อนออกถ้ากรอกไว้แล้วแต่ยังไม่ส่ง — ปุ่ม "กลับหน้าบริการ" ที่เพิ่งเพิ่มทำให้ออกจากหน้านี้ได้ง่ายขึ้น
   // ปิดเงื่อนไขทันทีที่ส่งสำเร็จ (มี result) ไม่งั้นกดลิงก์ในการ์ดผลลัพธ์จะโดนถามซ้ำ ไม่นับ startDate เพราะ default เป็นวันนี้อยู่แล้ว
   const dirty = !result && (
-    assetIds.size > 0 || !!borrowerName.trim() || !!borrowerPhone.trim() ||
+    assetIds.size > 0 || !!borrowerName.trim() ||
     !!departmentId || !!purpose.trim() || !!endDate || signature !== null
   );
   const guardDialog = usePageExitGuard(dirty);
@@ -101,7 +100,7 @@ export function LoanRequestForm({ assets, departments, employees }: { assets: Lo
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           assetIds: Array.from(assetIds), borrowerName,
-          borrowerPhone: borrowerPhone || undefined, departmentId: departmentId ? Number(departmentId) : undefined,
+          departmentId: departmentId ? Number(departmentId) : undefined,
           purpose, startDate, endDate, signatureDataUrl: signature ?? undefined, website: honeypot,
         }),
       });
@@ -176,15 +175,13 @@ export function LoanRequestForm({ assets, departments, employees }: { assets: Lo
           <Combobox value={borrowerName} onChange={pickBorrower} options={employees.map((e) => e.fullName)} placeholder="เลือกชื่อพนักงาน หรือพิมพ์เอง…" openDirection="down" />
         </Field>
       </div>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <Field label="เบอร์โทร" hint="ไม่บังคับ"><Input value={borrowerPhone} onChange={(e) => setBorrowerPhone(e.target.value)} type="tel" autoComplete="tel" /></Field>
-        <Field label="แผนก" hint="ไม่บังคับ">
-          <Select value={departmentId} onChange={(e) => setDepartmentId(e.target.value)}>
-            <option value="">{DEPARTMENT_PLACEHOLDER_OPTIONAL}</option>
-            {departments.map((d) => <option key={d.id} value={d.id}>{departmentLabel(d)}</option>)}
-          </Select>
-        </Field>
-      </div>
+      {/* ไม่ถามเบอร์โทรแล้ว (ผู้ใช้สั่ง 2569-09-28) — คอลัมน์ borrowerPhone ยังอยู่เพื่อข้อมูลเก่า */}
+      <Field label="แผนก" hint="ไม่บังคับ">
+        <Select value={departmentId} onChange={(e) => setDepartmentId(e.target.value)}>
+          <option value="">{DEPARTMENT_PLACEHOLDER_OPTIONAL}</option>
+          {departments.map((d) => <option key={d.id} value={d.id}>{departmentLabel(d)}</option>)}
+        </Select>
+      </Field>
       <div id="f-purpose"><Field label="ใช้สำหรับงานอะไร" error={errors.purpose}><Textarea value={purpose} onChange={(e) => setPurpose(e.target.value)} rows={2} required /></Field></div>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div id="f-startDate"><Field label="วันที่จะใช้" error={errors.startDate}><DatePicker value={startDate} onChange={setStartDate} min={todayISO()} /></Field></div>
