@@ -313,6 +313,7 @@ export function ReportForm({ departments, sites, fields, maxFiles, priorityLabel
     <form onSubmit={handleSubmit} className="space-y-5" noValidate>
       <input type="text" name="website" value={honeypot} onChange={(e) => setHoneypot(e.target.value)} className="absolute -left-[9999px] h-0 w-0 opacity-0" tabIndex={-1} autoComplete="off" aria-hidden />
 
+      <RequiredProgress total={fields.filter((f) => f.required).length} missing={Object.keys(validate()).length} />
       <FormErrorSummary ref={summaryRef} errors={errors} />
 
       {/* เลือกประเภทคำร้อง — โผล่เฉพาะตอนมี stream เปิดใช้งานมากกว่า 1 ตัว (ตอนนี้ยังมีแค่ it_support) */}
@@ -414,7 +415,7 @@ export function ReportForm({ departments, sites, fields, maxFiles, priorityLabel
           onPaste={onPasteFiles}
           id="f-attach"
           tabIndex={0}
-          aria-label="ลากรูปมาวาง หรือวางจากคลิปบอร์ด (Ctrl+V)"
+          aria-label="แนบรูปภาพ — ถ่ายรูป เลือกไฟล์ ลากมาวาง หรือวางจากคลิปบอร์ด"
           className={cn(
             "rounded-2xl border border-dashed transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--svc)/0.4)]",
             dragOver ? "border-[hsl(var(--svc)/0.7)] bg-[hsl(var(--svc)/0.08)]" : "border-border hover:border-[hsl(var(--svc)/0.35)]"
@@ -427,7 +428,7 @@ export function ReportForm({ departments, sites, fields, maxFiles, priorityLabel
                 {uploading ? <Loader2 className="h-7 w-7 animate-spin" /> : <ImagePlus className="h-7 w-7" />}
               </span>
               <span className="text-sm font-medium text-foreground">{uploading ? "กำลังอัปโหลด…" : "เพิ่มรูปภาพ"}</span>
-              <span className="text-sm text-muted-foreground">ลากรูปมาวาง · วางจากคลิปบอร์ด (Ctrl+V) · หรือคลิกเพื่อเลือกไฟล์</span>
+              <span className="text-sm text-muted-foreground"><span className="sm:hidden">แตะเพื่อถ่ายรูป หรือเลือกจากคลังรูปในเครื่อง</span><span className="hidden sm:inline">ลากรูปมาวาง · วางจากคลิปบอร์ด (Ctrl+V) · หรือคลิกเพื่อเลือกไฟล์</span></span>
               <input type="file" accept="image/*" multiple className="hidden" onChange={(e) => { if (e.target.files) uploadFiles(e.target.files); e.target.value = ""; }} />
             </label>
           ) : (
@@ -450,7 +451,7 @@ export function ReportForm({ departments, sites, fields, maxFiles, priorityLabel
                 )}
               </div>
               <p className="mt-2.5 text-sm text-muted-foreground">
-                {files.length}/{MAX_FILES} รูป · ลากมาวางหรือกด Ctrl+V เพื่อเพิ่ม
+                {files.length}/{MAX_FILES} รูป<span className="hidden sm:inline"> · ลากมาวางหรือกด Ctrl+V เพื่อเพิ่ม</span>
               </p>
             </div>
           )}
@@ -485,3 +486,22 @@ function fieldErrorId(id: string) {
   return `${id}-error`;
 }
 
+/**
+ * "กรอกแล้ว x/y ช่องที่จำเป็น" — ฟอร์มนี้ยาว ~2,200px บนมือถือ ปุ่มส่งอยู่ล่างสุด ผู้แจ้งไม่รู้ว่าเหลืออีกกี่ช่อง
+ * (audit มือถือ 2569-09-28) นับจาก validate() ตัวเดียวกับตอนกดส่ง — ตัวเลขตรงกับสิ่งที่ระบบจะเตือนเสมอ
+ */
+function RequiredProgress({ total, missing }: { total: number; missing: number }) {
+  if (total === 0) return null;
+  const done = total - missing;
+  const pct = Math.round((done / total) * 100);
+  return (
+    <div className="space-y-1.5" aria-live="polite">
+      <p className="text-sm text-muted-foreground">
+        {missing === 0 ? "กรอกช่องที่จำเป็นครบแล้ว — กดส่งด้านล่างได้เลย" : `กรอกแล้ว ${done}/${total} ช่องที่จำเป็น`}
+      </p>
+      <div className="h-1.5 overflow-hidden rounded-full bg-muted" role="presentation">
+        <div className="h-full rounded-full bg-[hsl(var(--svc))] transition-[width] duration-300" style={{ width: `${pct}%` }} />
+      </div>
+    </div>
+  );
+}

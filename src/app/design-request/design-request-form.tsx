@@ -287,7 +287,7 @@ export function DesignRequestForm({ departments, employees, workTypes }: DesignR
           onPaste={onPasteFiles}
           id="f-attach"
           tabIndex={0}
-          aria-label="ลากรูปมาวาง หรือวางจากคลิปบอร์ด (Ctrl+V)"
+          aria-label="แนบรูปภาพ — ถ่ายรูป เลือกไฟล์ ลากมาวาง หรือวางจากคลิปบอร์ด"
           className={cn(
             "rounded-2xl border border-dashed transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--svc)/0.4)]",
             dragOver ? "border-[hsl(var(--svc)/0.7)] bg-[hsl(var(--svc)/0.08)]" : "border-border hover:border-[hsl(var(--svc)/0.35)]"
@@ -299,7 +299,7 @@ export function DesignRequestForm({ departments, employees, workTypes }: DesignR
                 {uploading ? <Loader2 className="h-7 w-7 animate-spin" /> : <ImagePlus className="h-7 w-7" />}
               </span>
               <span className="text-sm font-medium text-foreground">{uploading ? "กำลังอัปโหลด…" : "เพิ่มรูปภาพ"}</span>
-              <span className="text-sm text-muted-foreground">ลากรูปมาวาง · วางจากคลิปบอร์ด (Ctrl+V) · หรือคลิกเพื่อเลือกไฟล์</span>
+              <span className="text-sm text-muted-foreground"><span className="sm:hidden">แตะเพื่อถ่ายรูป หรือเลือกจากคลังรูปในเครื่อง</span><span className="hidden sm:inline">ลากรูปมาวาง · วางจากคลิปบอร์ด (Ctrl+V) · หรือคลิกเพื่อเลือกไฟล์</span></span>
               <input type="file" accept="image/*" multiple className="hidden" onChange={(e) => { if (e.target.files) uploadFiles(e.target.files); e.target.value = ""; }} />
             </label>
           ) : (
@@ -322,7 +322,7 @@ export function DesignRequestForm({ departments, employees, workTypes }: DesignR
                 )}
               </div>
               <p className="mt-2.5 text-sm text-muted-foreground">
-                {files.length}/{MAX_FILES} รูป · ลากมาวางหรือกด Ctrl+V เพื่อเพิ่ม
+                {files.length}/{MAX_FILES} รูป<span className="hidden sm:inline"> · ลากมาวางหรือกด Ctrl+V เพื่อเพิ่ม</span>
               </p>
             </div>
           )}

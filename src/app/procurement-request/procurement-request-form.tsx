@@ -261,11 +261,11 @@ export function ProcurementRequestForm({ departments, stockItems, employees }: {
       </Field>
 
       <Field size="lg" id="priority" label="ความเร่งด่วน" group>
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
           {(["low", "medium", "high"] as const).map((p) => {
             const on = priority === p;
             return (
-              <label key={p} className={cn("flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-sm transition-colors", on ? "border-[hsl(var(--svc)/0.4)] bg-[hsl(var(--svc)/0.1)] text-foreground" : "border-border bg-background/60 text-muted-foreground hover:bg-muted/40")}>
+              <label key={p} className={cn("flex min-h-[44px] cursor-pointer items-center justify-start gap-2 rounded-xl sm:justify-center border px-3 py-2.5 text-sm transition-colors", on ? "border-[hsl(var(--svc)/0.4)] bg-[hsl(var(--svc)/0.1)] text-foreground" : "border-border bg-background/60 text-muted-foreground hover:bg-muted/40")}>
                 <input type="radio" name="priority" checked={on} onChange={() => setPriority(p)} className="h-4 w-4 accent-[hsl(var(--svc))]" />
                 {PRIORITY_LABELS[p]}
               </label>

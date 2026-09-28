@@ -24,12 +24,12 @@ export function StatsGrid({ statusMap, total, warrantyCount = 0 }: Props) {
   ];
 
   return (
-    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
       {stats.map((stat) => {
         // เฉพาะการ์ด "ประกันหมดใน 90 วัน" ตอนมีรายการค้างจริง — ไม่ใส่ทุกการ์ดเพราะความหมาย "ด่วน" จะเฟ้อ
         const isUrgent = stat.accent === STAT_TILE_ACCENTS.red && stat.value > 0;
         const cls = cn(
-          "surface group relative block p-5",
+          "surface group relative block p-3.5 sm:p-5",
           // .beam-ring ล้ำออกนอกกรอบโดยตั้งใจ (ดู globals.css) — overflow-hidden จะตัดมันทิ้ง
           !isUrgent && "overflow-hidden",
           stat.href && "surface-interactive cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
@@ -54,7 +54,7 @@ export function StatsGrid({ statusMap, total, warrantyCount = 0 }: Props) {
               </p>
               <p className="mt-1.5 text-xs tracking-tight text-muted-foreground">{stat.sub}</p>
             </div>
-            <div className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border", stat.accent.iconWrap)} style={{ boxShadow: `0 0 18px -4px ${stat.accent.glow}, inset 0 1px 0 rgba(255,255,255,0.08)` }}>
+            <div className={cn("flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border sm:h-10 sm:w-10 sm:rounded-xl", stat.accent.iconWrap)} style={{ boxShadow: `0 0 18px -4px ${stat.accent.glow}, inset 0 1px 0 rgba(255,255,255,0.08)` }}>
               <stat.icon className={cn("h-[18px] w-[18px]", stat.accent.icon)} />
             </div>
           </div>

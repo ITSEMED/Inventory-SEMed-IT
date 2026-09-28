@@ -532,14 +532,24 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
       </div>
       <div className="rounded-xl border border-border bg-foreground/[0.02] p-4">
         <p className="mb-3 text-xs uppercase tracking-wider text-muted-foreground">ข้อมูลลับ (เข้ารหัส)</p>
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
-          <Fact label="Windows Key" value={<RevealField assetId={asset.id} field="osProductKey" hasValue={!!spec.osProductKey} />} />
-          <Fact label="MS Product Key" value={<RevealField assetId={asset.id} field="msProductKey" hasValue={!!spec.msProductKey} />} />
-          <Fact label="AnyDesk Pass" value={<RevealField assetId={asset.id} field="anyDeskPass" hasValue={!!spec.anyDeskPass} />} />
-          <Fact label="Ubuntu Pass" value={<RevealField assetId={asset.id} field="ubuntuPass" hasValue={!!spec.ubuntuPass} />} />
-          <Fact label="OM ID" value={<RevealField assetId={asset.id} field="omId" hasValue={!!spec.omId} />} />
-          <Fact label="OM Pass" value={<RevealField assetId={asset.id} field="omPass" hasValue={!!spec.omPass} />} />
-        </div>
+        {/* แสดงเฉพาะช่องที่มีค่า — เดิมโชว์ "-" ครบ 6 ช่องแม้ไม่มีอะไรบันทึกเลย กินจอมือถือเปล่า ๆ (audit 2569-09-28)
+            แก้/เพิ่มค่ายังทำได้ที่ปุ่ม "แก้ไข" เหมือนเดิม */}
+        {(() => {
+          const secrets = ([
+            ["Windows Key", "osProductKey", spec.osProductKey], ["MS Product Key", "msProductKey", spec.msProductKey],
+            ["AnyDesk Pass", "anyDeskPass", spec.anyDeskPass], ["Ubuntu Pass", "ubuntuPass", spec.ubuntuPass],
+            ["OM ID", "omId", spec.omId], ["OM Pass", "omPass", spec.omPass],
+          ] as const).filter(([, , v]) => !!v);
+          return secrets.length === 0 ? (
+            <p className="text-sm text-muted-foreground">ยังไม่มีข้อมูลลับบันทึกไว้</p>
+          ) : (
+            <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
+              {secrets.map(([label, field]) => (
+                <Fact key={field} label={label} value={<RevealField assetId={asset.id} field={field} hasValue />} />
+              ))}
+            </div>
+          );
+        })()}
       </div>
     </>
   );

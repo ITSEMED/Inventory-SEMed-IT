@@ -20,7 +20,7 @@ export function WelcomeBar({ name }: { name: string | null }) {
   const timeStr = now ? now.toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit", second: "2-digit", timeZone: TH_TIME_ZONE }) : "--:--:--";
 
   return (
-    <div className="surface relative flex flex-col gap-3 overflow-hidden p-5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-4">
+    <div className="surface relative flex flex-col gap-3 overflow-hidden p-4 sm:flex-row sm:p-5 sm:flex-wrap sm:items-center sm:justify-between sm:gap-4">
       {/* accent glow */}
       <div className="pointer-events-none absolute -left-10 -top-10 h-40 w-40 rounded-full bg-primary/15 blur-3xl" aria-hidden />
       {/* min-w-0 ต้องอยู่ที่ flex item ชั้นนี้ด้วย ไม่ใช่แค่ชั้นใน — ไม่งั้น truncate ของชื่อไม่ทำงาน
@@ -46,7 +46,8 @@ export function WelcomeBar({ name }: { name: string | null }) {
           </p>
         </div>
       </div>
-      <div className="relative flex shrink-0 items-center gap-2.5">
+      {/* มือถือซ่อนนาฬิกา — โทรศัพท์มีนาฬิกาอยู่แล้ว เดิมการ์ดนี้กินจอแรก ~170px (audit มือถือ 2569-09-28) */}
+      <div className="relative hidden shrink-0 items-center gap-2.5 sm:flex">
         <CalendarClock className="h-5 w-5 shrink-0 text-primary/80" aria-hidden />
         <div className="text-right">
           <p className="text-xs font-medium tracking-tight text-muted-foreground">{dateStr}</p>
