@@ -104,9 +104,9 @@ export function ItemRowsEditor({ value, onChange, stockItems, categories = [], s
         </div>
       ))}
 
+      {/* ปุ่มนี้ whitespace-normal: ข้อความยาวกว่ากล่องในหน้าต่างบนจอ 360px (ปุ่มดีฟอลต์ nowrap) ทำหน้าต่างเลื่อนซ้ายขวาได้ */}
       {/* ฟอร์มแก้ไขรายการเดียว (maxRows=1) ไม่ต้องมีปุ่มนี้ — ไม่มีทางกดได้อยู่แล้วและทำให้ดูรกเปล่าๆ */}
       {maxRows > 1 && (
-        {/* whitespace-normal: ข้อความยาวกว่ากล่องในหน้าต่างบนจอ 360px (ปุ่มดีฟอลต์ nowrap) — ทำหน้าต่างเลื่อนซ้ายขวาได้ */}
         <Button type="button" variant="ghost" onClick={add} disabled={value.length >= maxRows} className="h-auto min-h-11 gap-1.5 whitespace-normal text-left sm:min-h-0">
           <Plus className="h-4 w-4 shrink-0" /> เพิ่มรายการ (ขอหลายอย่างในใบเดียวได้)
         </Button>
