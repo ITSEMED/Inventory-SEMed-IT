@@ -1,11 +1,18 @@
 import type { UserRole } from "@prisma/client";
 
-/** ตัวย่อสำหรับ avatar — จากชื่อ (2 คำแรก) ไม่มีก็ 2 ตัวแรกของ prefix อีเมล */
+/** คำนำหน้าชื่อ — ไม่นับเป็นอักษรย่อ (เดิม "นาย รัชชานนท์" ได้ "นร" แทน "รส" · เจอที่หน้าคำขอสิทธิ์ 2569-09-29) */
+const NAME_TITLES = new Set(["นาย", "นาง", "นางสาว", "น.ส.", "นส.", "ด.ช.", "ด.ญ.", "ดร.", "mr.", "mrs.", "ms.", "miss", "dr."]);
+/** สระหน้า (เ แ โ ใ ไ) เขียนก่อนพยัญชนะ — ตัวแรกของ "เสือสิงห์" คือ "เ" ต้องข้ามไปเอา "ส" */
+const firstLetter = (word: string) => [...word].find((ch) => !/[เแโใไ]/.test(ch)) ?? word[0];
+
+/** ตัวย่อสำหรับ avatar — ตัวแรกของชื่อ + ตัวแรกของนามสกุล (ข้ามคำนำหน้า) ไม่มีชื่อก็ 2 ตัวแรกของ prefix อีเมล */
 export function initials(name?: string | null, email?: string | null): string {
   const n = (name ?? "").trim();
   if (n) {
-    const parts = n.split(/\s+/).filter(Boolean);
-    return (parts[0][0] + (parts[1]?.[0] ?? "")).toUpperCase();
+    const all = n.split(/\s+/).filter(Boolean);
+    const parts = all.filter((w) => !NAME_TITLES.has(w.toLowerCase()));
+    const use = parts.length > 0 ? parts : all;
+    return (firstLetter(use[0]) + (use[1] ? firstLetter(use[1]) : "")).toUpperCase();
   }
   const prefix = (email ?? "").split("@")[0];
   return (prefix.slice(0, 2) || "?").toUpperCase();

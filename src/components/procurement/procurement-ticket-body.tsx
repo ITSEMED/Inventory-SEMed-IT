@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Field } from "@/components/ui/field";
-import { cn } from "@/lib/utils";
+import { cn, formatDate } from "@/lib/utils";
 import { type PickItem } from "@/components/procurement/stock-item-picker";
 import { PROC_CLOSED, outstandingSummary } from "@/lib/procurement";
 import { sessionErrorToast } from "@/lib/session-error";
@@ -30,7 +30,8 @@ type SiteOpt = { id: number; code: string; name: string };
 type Cat = { id: number; code: string; nameTh: string };
 type StockPick = PickItem & { canConvertToAsset: boolean };
 
-const fmtDate = (iso: string | null) => (iso ? iso.slice(0, 10) : "—");
+// เดิม iso.slice(0, 10) = วันที่แบบสากล (2026-09-21) และเป็นวันที่ของ UTC — ยื่นช่วงเที่ยงคืนถึงตีเจ็ดจะโชว์เป็นเมื่อวาน
+const fmtDate = (iso: string | null) => (iso ? formatDate(iso) : "—");
 
 /**
  * เนื้อหาใบคำขอเบิก — ใช้ร่วมกันทั้งใน dialog (ProcurementInbox ส่ง onClose เพื่อปิด dialog เมื่อสำเร็จ)
