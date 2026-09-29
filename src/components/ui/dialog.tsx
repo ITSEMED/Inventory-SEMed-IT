@@ -57,12 +57,34 @@ const DialogContent = React.forwardRef<
     /** ซ่อนปุ่ม ✕ มุมขวาบน — ใช้เฉพาะเมื่อเนื้อหามีปุ่มปิดของตัวเองแล้ว (กันมี ✕ สองอัน) */
     hideClose?: boolean;
   }
->(({ className, children, side = "center", hideClose = false, onPointerDownOutside, ...props }, ref) => {
+>(({ className, children, side = "center", hideClose = false, onPointerDownOutside, onOpenAutoFocus, onCloseAutoFocus, ...props }, ref) => {
   const handlePointerDownOutside: typeof onPointerDownOutside = (e) => { onPointerDownOutside?.(e); swallowGhostClick(e); };
+  /**
+   * คืนโฟกัสกลับปุ่มที่กดเปิด เมื่อหน้าต่างปิด (เพิ่ม 2569-09-29)
+   * Radix คืนโฟกัสให้เฉพาะหน้าต่างที่เปิดผ่าน <DialogTrigger> — แต่หน้าต่างส่วนใหญ่ของแอปเปิดด้วย state
+   * (useConfirm, open={!!x}) ไม่มี trigger โฟกัสเลยตกไปบนสุดของหน้า คนใช้คีย์บอร์ด/โปรแกรมอ่านหน้าจอ
+   * ต้องกด Tab ไล่ลงมาใหม่ทุกครั้ง → จำ element ที่มีโฟกัสอยู่ตอนหน้าต่างกำลังจะเปิด แล้วคืนให้ตอนปิด
+   * ข้ามถ้า element นั้นหายไปแล้ว (เช่นแถวที่เพิ่งลบ) — ปล่อยให้ Radix ทำตามปกติแทน
+   */
+  const returnFocusRef = React.useRef<HTMLElement | null>(null);
+  const handleOpenAutoFocus: typeof onOpenAutoFocus = (e) => {
+    const active = document.activeElement;
+    returnFocusRef.current = active instanceof HTMLElement && active !== document.body ? active : null;
+    onOpenAutoFocus?.(e);
+  };
+  const handleCloseAutoFocus: typeof onCloseAutoFocus = (e) => {
+    onCloseAutoFocus?.(e);
+    const el = returnFocusRef.current;
+    returnFocusRef.current = null;
+    if (e.defaultPrevented || !el || !el.isConnected) return;
+    e.preventDefault();
+    el.focus({ preventScroll: true });
+  };
+  const focusProps = { onOpenAutoFocus: handleOpenAutoFocus, onCloseAutoFocus: handleCloseAutoFocus };
   return side === "right" ? (
   <DialogPortal>
     <DialogOverlay />
-    <DialogPrimitive.Content ref={ref} className={cn(SIDE_RIGHT, className)} onPointerDownOutside={handlePointerDownOutside} {...props}>
+    <DialogPrimitive.Content ref={ref} className={cn(SIDE_RIGHT, className)} onPointerDownOutside={handlePointerDownOutside} {...focusProps} {...props}>
       {children}
       {!hideClose && (
         <DialogPrimitive.Close className="absolute right-3 top-3 inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-muted-foreground hover:bg-foreground/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
@@ -78,6 +100,7 @@ const DialogContent = React.forwardRef<
     <DialogPrimitive.Content
       ref={ref}
       onPointerDownOutside={handlePointerDownOutside}
+      {...focusProps}
       className={cn(
         // w-full เดิม = เต็มวิวพอร์ตพอดี (fixed ไม่มี container คุมความกว้าง) ชนขอบจอทั้งสองข้าง
         // บนมือถือ ไม่มีระยะหายใจก่อนถึง p-6 ข้างใน — คงระยะขอบ 1rem ไว้เสมอไม่ว่าจอขนาดไหน
