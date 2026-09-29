@@ -20,7 +20,9 @@ export type FormTableCell = string | { badge: FormTableBadge };
 export type FormTableRow = Record<string, FormTableCell>;
 export type FormSection =
   | { type: "fields"; heading?: string; fields: FormField[]; pageBreakBefore?: boolean }
-  | { type: "box"; label: string; height?: number; pageBreakBefore?: boolean }
+  // grow = ยืดกินพื้นที่ว่างที่เหลือของหน้า (height เป็นความสูงขั้นต่ำ) — ให้ฟอร์มที่เนื้อหาเกือบเต็มหน้า
+  // ไม่ดันบล็อกลายเซ็นไปหน้าใหม่ แต่ยังได้ช่องเขียนใหญ่เท่าที่หน้าเหลือ (ใช้กับ FM-IT-20)
+  | { type: "box"; label: string; height?: number; grow?: boolean; pageBreakBefore?: boolean }
   // ย่อหน้าข้อความจริงที่มีอยู่แล้ว (ต่างจาก "box" ที่เป็นกรอบเปล่ารอเขียนมือ) — ใช้กับฟิลด์ยาว
   // เช่นรายละเอียดปัญหาที่ผู้แจ้งพิมพ์มา ซึ่ง FieldsGrid (type: "fields") ออกแบบมาสำหรับคู่
   // label:value สั้น ๆ ต่อแถว ไม่เหมาะกับพารากราฟยาวหลายบรรทัด
@@ -238,9 +240,9 @@ function FormDoc({ spec }: { spec: FormSpec }) {
             }
             if (sec.type === "box") {
               return (
-                <View key={i}>
+                <View key={i} style={sec.grow ? { flexGrow: 1 } : undefined}>
                   <Text style={[st.sectionHead, { borderBottomWidth: 0 }]}>{safeText(sec.label)}</Text>
-                  <View style={[st.box, { minHeight: sec.height ?? 60 }]} />
+                  <View style={[st.box, { minHeight: sec.height ?? 60 }, sec.grow ? { flexGrow: 1 } : {}]} />
                 </View>
               );
             }
@@ -272,7 +274,8 @@ function FormDoc({ spec }: { spec: FormSpec }) {
 
           {/* ดันบล็อกลายเซ็นให้ชิดก้นหน้าเสมอ — กันไม่ให้เอกสารสั้นเหลือช่องว่างโดดเดี่ยวใต้ลายเซ็น
               (ยุบเป็น 0 เองถ้าเนื้อหายาวจนเต็มหน้าอยู่แล้ว ไม่ต้องเช็คเงื่อนไขเพิ่ม) */}
-          <View style={{ flex: 1 }} />
+          {/* หน้าที่มีกล่อง grow ให้กล่องกินพื้นที่ว่างแทน ไม่งั้นตัวดันนี้แย่งพื้นที่ครึ่งหนึ่งไป */}
+          {pageSections.some((sec) => sec.type === "box" && sec.grow) ? null : <View style={{ flex: 1 }} />}
 
           {/* ช่องเซ็นของหน้านี้เท่านั้น — ไม่ระบุ page = ผูกกับหน้าสุดท้ายเสมอ (ค่าเริ่มต้นของฟอร์มหน้าเดียว)
               มี signatureNote = ห่อข้อความรับรอง+ลายเซ็นเป็นก้อนเดียว wrap={false} — ถ้าเนื้อหายาวจนลายเซ็นต้อง

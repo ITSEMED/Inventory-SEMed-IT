@@ -38,12 +38,11 @@ export default async function RmaPrintPage({ params }: { params: Promise<{ asset
         fields: [
           { label: "Asset ID", value: asset.assetId },
           { label: "ประเภทอุปกรณ์", value: asset.category.nameTh },
-          { label: "ยี่ห้อ", value: asset.brand ?? "-" },
-          { label: "รุ่น / Series", value: asset.series ?? "-" },
+          // รวมยี่ห้อ+รุ่น และผู้ใช้+แผนก เป็นแถวเดียว — เดิม 8 แถวทำให้บล็อกลายเซ็นตกไปอยู่หน้า 2 คนเดียว (2569-09-29)
+          { label: "ยี่ห้อ / รุ่น", value: [asset.brand, asset.series].filter(Boolean).join(" / ") || "-" },
           { label: "Serial No.", value: asset.serialNo ?? "-" },
           { label: "ประกันหมดอายุ", value: formatDateTH(asset.warrantyEnd) },
-          { label: "ผู้ใช้งาน", value: asset.assignedEmployee?.fullName ?? "-" },
-          { label: "แผนก", value: asset.department?.name ?? "-" },
+          { label: "ผู้ใช้งาน / แผนก", value: [asset.assignedEmployee?.fullName, asset.department?.name].filter(Boolean).join(" / ") || "-" },
         ],
       },
       {
@@ -58,8 +57,9 @@ export default async function RmaPrintPage({ params }: { params: Promise<{ asset
           { label: "ค่าใช้จ่าย (บาท)", blank: true },
         ],
       },
-      { type: "box", label: "อาการเสีย / ปัญหา", height: 70 },
-      { type: "box", label: "ผลการซ่อม", height: 55 },
+      // grow = กล่องยืดกินพื้นที่ที่เหลือของหน้า ให้ช่องเขียนใหญ่สุดเท่าที่ยังพิมพ์ลายเซ็นหน้าเดียวกันได้
+      { type: "box", label: "อาการเสีย / ปัญหา", height: 30, grow: true },
+      { type: "box", label: "ผลการซ่อม", height: 30, grow: true },
     ],
     signatures: [
       { role: "ผู้แจ้งซ่อม" },
