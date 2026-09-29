@@ -28,14 +28,56 @@ const DialogOverlay = React.forwardRef<
 ));
 DialogOverlay.displayName = DialogPrimitive.Overlay.displayName;
 
+/** แผงเลื่อนจากขวา (side="right") — ใช้กลไกเดียวกับ Dialog กลางทุกอย่าง (Esc/โฟกัส/ล็อกพื้นหลัง/
+ *  ทับแถบเมนูล่าง) ต่างแค่ตำแหน่ง+แอนิเมชัน · เพิ่ม 2569-09-29 แทนลิ้นชักโปรไฟล์ที่ทำเองใน
+ *  people-directory.tsx ซึ่งกด Esc ไม่ปิด Tab หลุดไปหน้าข้างหลัง และแตะแถบล่างทะลุได้ */
+const SIDE_RIGHT =
+  "dialog-content fixed inset-y-0 right-0 z-[90] h-dvh max-h-dvh w-[452px] max-w-[92vw] overflow-y-auto overflow-x-hidden overscroll-contain border-l border-primary/15 bg-card shadow-2xl duration-300 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:slide-in-from-right data-[state=closed]:slide-out-to-right focus:outline-none";
+
+/**
+ * กัน "คลิกทะลุ" บนจอสัมผัส: Radix ปิดหน้าต่างตอน pointerdown ของนิ้ว แต่เบราว์เซอร์ยังส่ง click ตามมา
+ * ทีหลัง — ตอนนั้นฉากทับหายไปแล้ว click เลยไปตกที่ของข้างใต้ (บั๊กจริง 2569-09-29: แตะนอกแผงโปรไฟล์
+ * พนักงาน แผงปิดแล้วเปิดใหม่ทันที เพราะ click ไปโดนการ์ดพนักงานที่อยู่ใต้ฉาก) → กลืน click ถัดไปครั้งเดียว
+ * (มีเพดานเวลา กันไปกลืน click อื่นที่ไม่เกี่ยวถ้านิ้วลากเลื่อนแทนการแตะ) · เมาส์ไม่มีปัญหานี้จึงไม่แตะ
+ */
+function swallowGhostClick(e: CustomEvent<{ originalEvent: PointerEvent }>) {
+  if (e.defaultPrevented || e.detail.originalEvent.pointerType !== "touch") return;
+  const doc = e.detail.originalEvent.target instanceof Node ? e.detail.originalEvent.target.ownerDocument ?? document : document;
+  const swallow = (ev: MouseEvent) => { ev.preventDefault(); ev.stopPropagation(); cleanup(); };
+  const cleanup = () => { doc.removeEventListener("click", swallow, true); clearTimeout(timer); };
+  const timer = setTimeout(cleanup, 800);
+  doc.addEventListener("click", swallow, true);
+}
+
 const DialogContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
-  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content>
->(({ className, children, ...props }, ref) => (
+  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> & {
+    /** "right" = แผงเลื่อนจากขวาสูงเต็มจอ (ค่าเริ่มต้น "center" = กล่องกลางจอแบบเดิม) */
+    side?: "center" | "right";
+    /** ซ่อนปุ่ม ✕ มุมขวาบน — ใช้เฉพาะเมื่อเนื้อหามีปุ่มปิดของตัวเองแล้ว (กันมี ✕ สองอัน) */
+    hideClose?: boolean;
+  }
+>(({ className, children, side = "center", hideClose = false, onPointerDownOutside, ...props }, ref) => {
+  const handlePointerDownOutside: typeof onPointerDownOutside = (e) => { onPointerDownOutside?.(e); swallowGhostClick(e); };
+  return side === "right" ? (
+  <DialogPortal>
+    <DialogOverlay />
+    <DialogPrimitive.Content ref={ref} className={cn(SIDE_RIGHT, className)} onPointerDownOutside={handlePointerDownOutside} {...props}>
+      {children}
+      {!hideClose && (
+        <DialogPrimitive.Close className="absolute right-3 top-3 inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-muted-foreground hover:bg-foreground/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
+          <X className="h-4 w-4" />
+          <span className="sr-only">ปิด</span>
+        </DialogPrimitive.Close>
+      )}
+    </DialogPrimitive.Content>
+  </DialogPortal>
+) : (
   <DialogPortal>
     <DialogOverlay />
     <DialogPrimitive.Content
       ref={ref}
+      onPointerDownOutside={handlePointerDownOutside}
       className={cn(
         // w-full เดิม = เต็มวิวพอร์ตพอดี (fixed ไม่มี container คุมความกว้าง) ชนขอบจอทั้งสองข้าง
         // บนมือถือ ไม่มีระยะหายใจก่อนถึง p-6 ข้างใน — คงระยะขอบ 1rem ไว้เสมอไม่ว่าจอขนาดไหน
@@ -59,6 +101,7 @@ const DialogContent = React.forwardRef<
       {...props}
     >
       {children}
+      {!hideClose && (<>
       {/* พื้นที่กด 44px บนมือถือ (p-3 + ไอคอน 16px = 40 ยังไม่พอ จึงใส่ min-h/min-w ตรง ๆ)
           เดิม p-1 = 24×24px ทั้งที่เป็นปุ่มที่มีอยู่ในทุก dialog ของแอป — จอใหญ่คงเดิมที่ p-1
           วางเป็น inline-flex + items-center เพื่อให้ไอคอนอยู่กลางกรอบที่ใหญ่ขึ้น ไม่เลื่อนตำแหน่ง */}
@@ -66,9 +109,11 @@ const DialogContent = React.forwardRef<
         <X className="h-4 w-4" />
         <span className="sr-only">ปิด</span>
       </DialogPrimitive.Close>
+      </>)}
     </DialogPrimitive.Content>
   </DialogPortal>
-));
+  );
+});
 DialogContent.displayName = DialogPrimitive.Content.displayName;
 
 function DialogHeader({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {

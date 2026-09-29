@@ -4,6 +4,7 @@ import { useState, useCallback } from "react";
 import Cropper, { type Area } from "react-easy-crop";
 import { Check, X, ZoomIn } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 
 function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -61,19 +62,13 @@ export function CropDialog({ file, aspect = 1, onCancel, onDone }: {
   };
   const cancel = () => { URL.revokeObjectURL(src); onCancel(); };
 
+  // ใช้ Dialog กลาง (Radix) — เดิมเป็น div fixed ทำเอง ซึ่งพอถูกเปิดจากในหน้าต่าง Radix อื่น
+  // (ลิ้นชักโปรไฟล์/เพิ่มพนักงาน) div fixed จะถูกตรึงกับกรอบหน้าต่างแม่ที่มี transform แทนจอ และ
+  // focus trap ของหน้าต่างแม่กันไม่ให้กดปุ่มในกล่องครอปด้วยคีย์บอร์ด · Radix ซ้อนหน้าต่างกันได้ถูกต้อง
   return (
-    <div
-      onClick={cancel}
-      role="dialog"
-      aria-modal="true"
-      aria-label="ครอปรูป"
-      className="fixed inset-0 z-[120] flex items-center justify-center bg-background/80 p-5 backdrop-blur-sm"
-    >
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className="w-[460px] max-w-full rounded-2xl border border-border-strong bg-card p-5 shadow-2xl"
-      >
-        <h3 className="mb-3.5 font-manrope text-base font-bold text-foreground">ครอปรูป</h3>
+    <Dialog open onOpenChange={(v) => { if (!v && !busy) cancel(); }}>
+      <DialogContent hideClose className="max-w-[460px] gap-0 p-5" aria-describedby={undefined}>
+        <DialogTitle className="mb-3.5 text-base font-bold">ครอปรูป</DialogTitle>
         <div className="relative h-80 w-full overflow-hidden rounded-xl bg-muted">
           <Cropper image={src} crop={crop} zoom={zoom} aspect={aspect} showGrid
             onCropChange={setCrop} onZoomChange={setZoom} onCropComplete={onComplete} />
@@ -94,7 +89,7 @@ export function CropDialog({ file, aspect = 1, onCancel, onDone }: {
             <Check className="h-4 w-4" aria-hidden="true" /> {busy ? "กำลังครอป…" : "ใช้รูปนี้"}
           </Button>
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }

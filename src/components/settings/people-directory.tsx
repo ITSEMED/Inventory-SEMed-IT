@@ -23,6 +23,7 @@ import { Combobox } from "@/components/ui/combobox";
 import { Field } from "@/components/ui/field";
 import { DatePicker } from "@/components/ui/date-picker";
 import { useConfirm } from "@/components/ui/use-confirm";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import {
   createEmployee, updateEmployee, deleteEmployee, setEmployeeActive, getEmployeeHistory, mergeEmployees,
 } from "@/lib/actions/masterdata";
@@ -404,18 +405,22 @@ export function PeopleDirectory({ kind, people, departments, jobTitles }: { kind
         </div>
       )}
 
-      {/* Drawer */}
+      {/* Drawer — แผงเลื่อนจากขวาของ Dialog กลาง (เดิมทำเอง: Esc ไม่ปิด, Tab หลุดไปหน้าข้างหลัง,
+          แตะแถบเมนูล่างทะลุได้ทั้งที่แผงยังเปิด — วัดจากเว็บจริง 2569-09-29)
+          ระหว่างโหมดแก้ไข: คลิกนอกแผง/กด Esc ไม่ปิด กันข้อมูลที่พิมพ์ค้างหาย (ปิดด้วย ✕ หรือยกเลิก) */}
       {openMember && (
-        <>
-          <div onClick={() => { setOpenId(null); setEditMode(false); }} className="fixed inset-0 z-[60] bg-background/70 backdrop-blur-[3px]" style={{ animation: "fadeIn .2s ease" }} />
-          <div className="drawer-scroll fixed inset-y-0 right-0 z-[61] w-[452px] max-w-[92vw] overflow-y-auto overscroll-contain border-l border-primary/15 bg-card shadow-2xl" style={{ animation: "drawerIn .3s cubic-bezier(.2,.8,.25,1)" }}>
+        <Dialog open onOpenChange={(v) => { if (!v) { setOpenId(null); setEditMode(false); } }}>
+          <DialogContent side="right" hideClose className="drawer-scroll p-0" aria-describedby={undefined}
+            onEscapeKeyDown={(e) => { if (editMode) e.preventDefault(); }}
+            onInteractOutside={(e) => { if (editMode) e.preventDefault(); }}>
+            <DialogTitle className="sr-only">{openMember.name}</DialogTitle>
             <ProfileDrawer key={openMember.id} m={openMember} kind={kind} departments={departments} editMode={editMode}
               jobTitles={jobTitles} teamOptions={teamOptions} levelOptions={levelOptions}
               onClose={() => { setOpenId(null); setEditMode(false); }} onEnterEdit={() => setEditMode(true)} onCancelEdit={() => setEditMode(false)}
               onRemove={() => requestRemove(openMember)} onSaved={() => { setEditMode(false); router.refresh(); }} onToggle={() => toggleActive(openMember)}
               onMerge={kind === "employee" ? () => { setMergeFrom(openMember); setOpenId(null); } : undefined} />
-          </div>
-        </>
+          </DialogContent>
+        </Dialog>
       )}
 
       {/* Add dialog */}
@@ -429,21 +434,21 @@ export function PeopleDirectory({ kind, people, departments, jobTitles }: { kind
 
       {/* ยืนยันก่อนลบเสมอ (employee/user) — ข้อความเปลี่ยนตามว่าถือครองอุปกรณ์อยู่หรือไม่ */}
       {pending && (
-        <div onClick={() => setPending(null)} className="fixed inset-0 z-[70] flex items-center justify-center bg-background/70 p-5 backdrop-blur-[3px]" style={{ animation: "fadeIn .18s ease" }}>
-          <div onClick={(e) => e.stopPropagation()} className="w-[400px] max-w-full rounded-[20px] border border-destructive/30 bg-card p-[26px] shadow-2xl" style={{ animation: "popIn .22s cubic-bezier(.2,.8,.3,1)" }}>
+        <Dialog open onOpenChange={(v) => { if (!v) setPending(null); }}>
+          <DialogContent className="block max-w-[400px] rounded-[20px] border border-destructive/30 p-[26px]" aria-describedby={undefined}>
             <div className="mb-4 flex h-[52px] w-[52px] items-center justify-center rounded-2xl border border-destructive/30 bg-destructive/10">
               <Ic d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" className="text-destructive" w={26} sw={1.8} />
             </div>
             {pending.deviceCount > 0 ? (
               <>
-                <h3 className="m-0 text-lg font-bold text-foreground">ยังถือครองอุปกรณ์อยู่</h3>
+                <DialogTitle className="m-0 text-lg font-bold">ยังถือครองอุปกรณ์อยู่</DialogTitle>
                 <p className="mt-2.5 text-[13px] leading-relaxed text-muted-foreground">
                   <b className="text-foreground">{pending.name}</b> ยังถือครอง <b className="text-destructive">{pending.deviceCount} อุปกรณ์</b> — ระบบจะคืนอุปกรณ์ทั้งหมดเข้าคลังอัตโนมัติก่อนลบ
                 </p>
               </>
             ) : (
               <>
-                <h3 className="m-0 text-lg font-bold text-foreground">ยืนยันการลบ</h3>
+                <DialogTitle className="m-0 text-lg font-bold">ยืนยันการลบ</DialogTitle>
                 <p className="mt-2.5 text-[13px] leading-relaxed text-muted-foreground">
                   ต้องการลบ <b className="text-foreground">{pending.name}</b> ใช่ไหม — กู้คืนได้ภายหลังที่ถังขยะ (Settings &gt; ถังขยะ)
                 </p>
@@ -453,8 +458,8 @@ export function PeopleDirectory({ kind, people, departments, jobTitles }: { kind
               <Button variant="outline" onClick={() => setPending(null)} className="flex-1">ยกเลิก</Button>
               <Button variant="destructive" onClick={() => doDelete(pending)} className="flex-1">{pending.deviceCount > 0 ? "คืนอุปกรณ์แล้วลบ" : "ลบ"}</Button>
             </div>
-          </div>
-        </div>
+          </DialogContent>
+        </Dialog>
       )}
     </div>
   );
@@ -720,7 +725,7 @@ function ProfileDrawer({ m, kind, departments, editMode, jobTitles, teamOptions,
       <div className="relative h-[344px] w-full bg-gradient-to-b from-muted/60 to-card">
         <Photo photo={m.photoUrl} name={m.name} fit="contain" />
         <div className="pointer-events-none absolute inset-0" style={{ backgroundImage: "linear-gradient(to bottom,hsl(var(--card)/.4) 0%,transparent 20%,transparent 84%,hsl(var(--card)) 100%)" }} />
-        <button onClick={onClose} title="ปิด" className="absolute right-3.5 top-3.5 flex h-[34px] w-[34px] items-center justify-center rounded-[10px] border border-border bg-background/70 backdrop-blur-md">
+        <button type="button" onClick={onClose} title="ปิด" aria-label="ปิด" className="tap-target absolute right-3.5 top-3.5 flex h-[34px] w-[34px] items-center justify-center rounded-[10px] border border-border bg-background/70 backdrop-blur-md">
           <Ic d="M18 6 6 18M6 6l12 12" className="text-foreground/80" w={16} sw={2} />
         </button>
         {/* upload photo */}
@@ -1040,9 +1045,9 @@ function MergeEmployeeDialog({ from, people, onClose, onDone }: { from: Person; 
   };
 
   return (
-    <div onClick={onClose} className="fixed inset-0 z-[80] flex items-center justify-center bg-background/70 p-5 backdrop-blur-[3px]" style={{ animation: "fadeIn .18s ease" }}>
-      <div onClick={(e) => e.stopPropagation()} className="max-h-[90dvh] w-[460px] max-w-full overflow-y-auto overscroll-contain rounded-[20px] border border-violet/30 bg-card p-[26px] shadow-2xl" style={{ animation: "popIn .22s cubic-bezier(.2,.8,.3,1)" }}>
-        <h3 className="m-0 mb-1.5 text-lg font-bold text-foreground">รวมโปรไฟล์ซ้ำ</h3>
+    <Dialog open onOpenChange={(v) => { if (!v && !saving) onClose(); }}>
+      <DialogContent className="block max-w-[460px] rounded-[20px] border border-violet/30 p-[26px]" aria-describedby={undefined}>
+        <DialogTitle className="m-0 mb-1.5 text-lg font-bold">รวมโปรไฟล์ซ้ำ</DialogTitle>
         <p className="m-0 mb-4 text-[12.5px] leading-relaxed text-muted-foreground">
           รวม <b className="text-violet">{from.name}</b>{from.code ? <span className="font-mono text-[11px] font-semibold text-violet/80"> ({from.code})</span> : null} — ถือครอง <b className="text-foreground">{from.deviceCount} อุปกรณ์</b> — เข้ากับอีกโปรไฟล์ อุปกรณ์และประวัติทั้งหมดจะย้ายไปคนปลายทาง แล้ว<b className="text-destructive">ลบโปรไฟล์นี้ถาวร</b>
         </p>
@@ -1073,8 +1078,8 @@ function MergeEmployeeDialog({ from, people, onClose, onDone }: { from: Person; 
           <Button variant="outline" onClick={onClose} disabled={saving} className="flex-1">ยกเลิก</Button>
           <Button onClick={submit} disabled={saving || toId == null} loading={saving} className="flex-1 bg-gradient-to-br from-violet to-violet/80 text-white hover:brightness-110">ยืนยันรวมโปรไฟล์</Button>
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -1082,9 +1087,9 @@ function MergeEmployeeDialog({ from, people, onClose, onDone }: { from: Person; 
 function ResignDateDialog({ person, onClose, onConfirm }: { person: Person; onClose: () => void; onConfirm: (resignDate: string) => void }) {
   const [date, setDate] = useState(todayISOInThailand);
   return (
-    <div onClick={onClose} className="fixed inset-0 z-[80] flex items-center justify-center bg-background/70 p-5 backdrop-blur-[3px]" style={{ animation: "fadeIn .18s ease" }}>
-      <div onClick={(e) => e.stopPropagation()} className="w-[380px] max-w-full rounded-[20px] border border-border bg-card p-[26px] shadow-2xl" style={{ animation: "popIn .22s cubic-bezier(.2,.8,.3,1)" }}>
-        <h3 className="m-0 mb-1.5 text-lg font-bold text-foreground">ปิดใช้งาน {person.name}</h3>
+    <Dialog open onOpenChange={(v) => { if (!v) onClose(); }}>
+      <DialogContent className="block max-w-[380px] rounded-[20px] p-[26px]" aria-describedby={undefined}>
+        <DialogTitle className="m-0 mb-1.5 text-lg font-bold">ปิดใช้งาน {person.name}</DialogTitle>
         <p className="m-0 mb-4 text-[12.5px] leading-relaxed text-muted-foreground">
           ระบุวันที่พ้นสภาพ — ใช้คำนวณกราฟคนเข้า-ออกที่หน้าภาพรวมพนักงาน แก้ไขภายหลังได้ที่โปรไฟล์
         </p>
@@ -1094,8 +1099,8 @@ function ResignDateDialog({ person, onClose, onConfirm }: { person: Person; onCl
           <Button variant="outline" onClick={onClose} className="flex-1">ยกเลิก</Button>
           <Button variant="destructive" onClick={() => onConfirm(date)} disabled={!date} className="flex-1">ยืนยันปิดใช้งาน</Button>
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -1109,13 +1114,6 @@ function AddDialog({ kind, departments, jobTitles, onClose, onDone }: { kind: "e
   const [cropFile, setCropFile] = useState<File | null>(null);
   const photoRef = useRef<HTMLInputElement>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
-
-  // ปิดด้วย ESC (คลิกนอกกรอบไม่ปิด — กันข้อมูลหาย)
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [onClose]);
 
   function validate(): Record<string, string> {
     const next: Record<string, string> = {};
@@ -1151,10 +1149,11 @@ function AddDialog({ kind, departments, jobTitles, onClose, onDone }: { kind: "e
   };
 
   return (
-    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-background/70 p-5 backdrop-blur-[3px]" style={{ animation: "fadeIn .18s ease" }}>
-      {/* ไม่ปิดเมื่อคลิกนอกกรอบ — กันข้อมูลที่กรอกหาย (ปิดได้ด้วยปุ่มยกเลิก/ESC) */}
-      <div className="max-h-[90dvh] w-[440px] max-w-full overflow-y-auto overscroll-contain rounded-[20px] border border-primary/20 bg-card p-[26px] shadow-2xl" style={{ animation: "popIn .22s cubic-bezier(.2,.8,.3,1)" }}>
-        <h3 className="m-0 mb-[18px] text-lg font-bold text-foreground">{kind === "employee" ? "เพิ่มพนักงานใหม่" : "เพิ่มผู้ใช้ใหม่"}</h3>
+    <Dialog open onOpenChange={(v) => { if (!v && !saving) onClose(); }}>
+      {/* ไม่ปิดเมื่อคลิกนอกกรอบ — กันข้อมูลที่กรอกหาย (ปิดได้ด้วยปุ่มยกเลิก/✕/ESC) */}
+      <DialogContent className="block max-w-[440px] rounded-[20px] border border-primary/20 p-[26px]" aria-describedby={undefined}
+        onInteractOutside={(e) => e.preventDefault()}>
+        <DialogTitle className="m-0 mb-[18px] text-lg font-bold">{kind === "employee" ? "เพิ่มพนักงานใหม่" : "เพิ่มผู้ใช้ใหม่"}</DialogTitle>
 
         {/* photo picker */}
         <div className="mb-[18px] flex justify-center">
@@ -1240,8 +1239,8 @@ function AddDialog({ kind, departments, jobTitles, onClose, onDone }: { kind: "e
           <Button variant="outline" onClick={onClose} className="flex-1">ยกเลิก</Button>
           <Button onClick={submit} disabled={saving} loading={saving} className="flex-1">เพิ่ม</Button>
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 
