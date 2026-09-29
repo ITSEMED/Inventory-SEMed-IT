@@ -9,7 +9,7 @@ import { getTicketConfig } from "@/lib/ticket-config";
 import { loadBusinessHours } from "@/lib/business-hours-server";
 import { fmtBusinessMinutes } from "@/lib/business-minutes-format";
 import { businessMinutesBetween } from "@/lib/business-hours";
-import { formatDate } from "@/lib/utils";
+import { formatDate, formatDateTime } from "@/lib/utils";
 import { ReportToolbar } from "@/components/reports/report-toolbar";
 import { resolveRange, trailingMonthKeysTh } from "@/lib/report-range";
 import { getOperator } from "@/lib/actions/_session";
@@ -156,7 +156,7 @@ export async function ProgrammerReport({ streamCode, streamName, backHref, backL
       statusLabel: r.statusLabel, createdAtText: formatDate(r.createdAt), finishedAtText: r.finishedAt ? formatDate(r.finishedAt) : "—",
       slaOutcomeLabel: r.slaOutcomeLabel,
     })),
-    generatedAt: new Date().toISOString(),
+    generatedAt: formatDateTime(new Date()), // เดิมเป็น ISO ดิบ "2026-09-29T09:10:39.758Z" โผล่ในหัว PDF
     filterLabel,
     preparedBy: operator?.name ? { name: operator.name, jobTitle: operator.jobTitle } : undefined,
   });

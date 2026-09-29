@@ -1,3 +1,4 @@
+import { pdfCellText } from "@/lib/export/pdf-cell";
 import { prisma } from "@/lib/prisma";
 import { TopBar } from "@/components/layout/topbar";
 import { Card } from "@/components/ui/card";
@@ -6,7 +7,7 @@ import { BarReport, BudgetForecastChart } from "@/components/reports/lazy-charts
 import { PeriodReport, type PeriodEvent } from "@/components/reports/period-report";
 import { DepreciationSummary } from "@/components/reports/depreciation-summary";
 import { AssetDepreciationTable, type DepreciationRow } from "@/components/reports/asset-depreciation-table";
-import { formatCurrency, formatDateTime, formatDate } from "@/lib/utils";
+import { formatCurrency, formatDateTime, formatDate, TH_TIME_ZONE } from "@/lib/utils";
 import { calcNBV, getUsefulLife, forecastBudget } from "@/lib/utils/depreciation";
 import { Wallet, Package, Wrench, TrendingUp, ArrowRightLeft, Users2, ShoppingCart } from "lucide-react";
 import { resolveRange, PERIOD_LABEL } from "@/lib/report-range";
@@ -260,7 +261,7 @@ export default async function ExecutiveReportPage({ searchParams }: { searchPara
     org: ORG,
     docSlug: "depreciation",
     preparedBy: operator.name ? { name: operator.name, jobTitle: operator.jobTitle } : undefined,
-    generatedAt: new Intl.DateTimeFormat("th-TH", { dateStyle: "long", timeStyle: "short" }).format(new Date()),
+    generatedAt: new Intl.DateTimeFormat("th-TH", { timeZone: TH_TIME_ZONE, dateStyle: "long", timeStyle: "short" }).format(new Date()),
     filterSummary: `ช่วงเวลา: ${PERIOD_LABEL[range.period] ?? "กำหนดเอง"} · ${range.label}`,
     logo: true,
     kpis: [
@@ -279,7 +280,7 @@ export default async function ExecutiveReportPage({ searchParams }: { searchPara
       heading: `รายการทรัพย์สิน (${excelRows.length})`,
       columns: pdfCols,
       colFlex: pdfColFlex,
-      rows: excelRows.map((r) => pdfCols.map((c) => String((r as Record<string, unknown>)[c] ?? ""))),
+      rows: excelRows.map((r) => pdfCols.map((c) => pdfCellText((r as Record<string, unknown>)[c]))),
     },
   };
 

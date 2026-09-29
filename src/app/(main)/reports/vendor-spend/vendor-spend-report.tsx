@@ -1,4 +1,5 @@
 "use client";
+import { pdfCellText } from "@/lib/export/pdf-cell";
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -79,7 +80,7 @@ export function VendorSpendReport({
       table: {
         heading: `ค่าใช้จ่ายแยกตามร้านค้า (${overviewRows.length})`,
         columns: pdfCols,
-        rows: excelRows.map((r) => pdfCols.map((c) => String((r as Record<string, unknown>)[c] ?? ""))),
+        rows: excelRows.map((r) => pdfCols.map((c) => pdfCellText((r as Record<string, unknown>)[c]))),
       },
     } : undefined;
 
@@ -192,7 +193,7 @@ export function VendorSpendReport({
     table: {
       heading: `รายการซื้อจาก ${selectedVendorName ?? ""} (${exportRows.length})`,
       columns: pdfCols,
-      rows: excelRows.map((r) => pdfCols.map((c) => String((r as Record<string, unknown>)[c] ?? ""))),
+      rows: excelRows.map((r) => pdfCols.map((c) => pdfCellText((r as Record<string, unknown>)[c]))),
     },
   } : undefined;
 

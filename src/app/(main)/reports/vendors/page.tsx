@@ -1,3 +1,4 @@
+import { pdfCellText } from "@/lib/export/pdf-cell";
 import { prisma } from "@/lib/prisma";
 import { TopBar } from "@/components/layout/topbar";
 import { Card } from "@/components/ui/card";
@@ -139,7 +140,7 @@ export default async function VendorScorecardPage({ searchParams }: { searchPara
       heading: `ตารางเปรียบเทียบร้านซ่อม (${excelRows.length})`,
       columns: pdfCols,
       colFlex: pdfColFlex,
-      rows: excelRows.map((r) => pdfCols.map((c) => String((r as Record<string, unknown>)[c] ?? ""))),
+      rows: excelRows.map((r) => pdfCols.map((c) => pdfCellText((r as Record<string, unknown>)[c]))),
     },
   };
 

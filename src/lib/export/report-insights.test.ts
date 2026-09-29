@@ -79,3 +79,8 @@ test("thresholdCountInsight: ถึงเกณฑ์พอดี → เตื�
   assert.equal(out[0].tone, "warn");
   assert.match(out[0].text, /3 ครั้ง/);
 });
+
+test("topOutlierInsight: ค่าทศนิยมยาวถูกปัดเหลือ 1 ตำแหน่ง (เดิมพิมพ์ 19.081635219907405 วัน ใน PDF MTTR)", () => {
+  const [i] = topOutlierInsight([{ name: "Advice", value: 19.081635219907405 }, { name: "x", value: 4.2 }, { name: "y", value: 4 }], { subject: "ร้าน", unit: "วัน" });
+  assert.ok(i.text.includes("(19.1 วัน)"), i.text);
+});

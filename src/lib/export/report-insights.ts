@@ -52,6 +52,11 @@ export function thresholdCountInsight(count: number, threshold: number, opts: { 
   return [{ tone: "warn", text: `${opts.subject}มาแล้ว ${count} ครั้ง — ควรพิจารณาเปลี่ยนทดแทน` }];
 }
 
+/** ตัวเลขในข้อความสรุป — ทศนิยมยาวไม่เกิน 1 ตำแหน่ง + จุลภาคหลักพัน (เดิมพิมพ์ดิบ "19.081635219907405 วัน" ในรายงาน MTTR) */
+function fmtInsightNum(v: number): string {
+  return v.toLocaleString("th-TH", { maximumFractionDigits: 1 });
+}
+
 /** รายการที่โดดเด่นผิดปกติจากกลุ่ม (เช่น ร้านซ่อมที่ช้าที่สุด, แผนกที่เบิกถี่ผิดปกติ) — บอกชื่อ ไม่ใช่แค่ตัวเลข */
 export function topOutlierInsight(items: { name: string; value: number }[], opts: { subject: string; unit?: string; minRatioToAvg?: number }): Insight[] {
   if (items.length < 2) return [];
@@ -65,6 +70,6 @@ export function topOutlierInsight(items: { name: string; value: number }[], opts
   const unit = opts.unit ?? "";
   return [{
     tone: "warn",
-    text: `${opts.subject}สูงสุดคือ "${top.name}" (${top.value}${unit ? ` ${unit}` : ""}) — สูงกว่าค่าเฉลี่ยกลุ่ม ${ratio.toFixed(1)} เท่า`,
+    text: `${opts.subject}สูงสุดคือ "${top.name}" (${fmtInsightNum(top.value)}${unit ? ` ${unit}` : ""}) — สูงกว่าค่าเฉลี่ยกลุ่ม ${ratio.toFixed(1)} เท่า`,
   }];
 }
