@@ -17,6 +17,7 @@ import { getNameMap } from "@/lib/user-names.server";
 import { resolveName } from "@/lib/user-names";
 import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
 import { COMPONENT_TYPE_LABEL } from "@/lib/asset-component-spec";
+import { getOperator } from "@/lib/actions/_session";
 
 export const dynamic = "force-dynamic";
 
@@ -33,7 +34,7 @@ const TICKET_SELECT = {
   sentDate: true, expectedReturn: true, returnedDate: true, cost: true, estimatedCost: true, assetComponentId: true,
   createdByEmail: true, approvedAt: true,
   asset: { select: { id: true, assetId: true, deviceName: true, brand: true, category: { select: { code: true, nameTh: true } } } },
-  assetComponent: { select: { componentType: true, brand: true, model: true } },
+  assetComponent: { select: { componentType: true, brand: true, model: true, serialNo: true, status: true } },
 } as const;
 
 // ครอบ query+aggregate หนักทั้งหมดของหน้านี้ด้วย unstable_cache — ไม่มีการกรองตามผู้ใช้ (ทุกคนเห็นชุด
@@ -142,6 +143,10 @@ const getCachedRepairsPageData = unstable_cache(
     componentLabel: t.assetComponent
       ? [COMPONENT_TH[t.assetComponent.componentType] ?? t.assetComponent.componentType, t.assetComponent.brand, t.assetComponent.model].filter(Boolean).join(" ")
       : null,
+    // ReturnComponentDialog ต้องรู้ประเภท (storage = ต้องถามวิธีล้างข้อมูล) และชิ้นถูกถอดไปก่อนแล้วไหม
+    componentType: t.assetComponent?.componentType ?? null,
+    componentSerialNo: t.assetComponent?.serialNo ?? null,
+    componentAlreadyOut: t.assetComponent != null && t.assetComponent.status !== "active",
     createdByEmail: t.createdByEmail,
     createdByName: resolveName(nameMap, t.createdByEmail),
   }));
@@ -153,7 +158,8 @@ const getCachedRepairsPageData = unstable_cache(
 );
 
 export default async function RepairsPage() {
-  const cached = await getCachedRepairsPageData();
+  // operator ผูกกับผู้ใช้ — ดึงนอก cache เสมอ (prefill "ผู้ตรวจสอบยืนยัน" ตอนรับคืนชิ้นส่วน)
+  const [cached, operator] = await Promise.all([getCachedRepairsPageData(), getOperator()]);
   const { repairStats, repairLists, categories, vendorNames, vendors, departments, receiverNames, totalCost, activeCount } = cached;
   // unstable_cache เก็บผลลัพธ์ผ่าน JSON.stringify/parse — cache hit จะได้ Date กลับมาเป็น string ธรรมดา
   // (ไม่ใช่ Date object) ต้อง revive ก่อนส่งเข้า RepairActiveTable/groupVendorHoldings ที่เรียก .getTime()
@@ -207,7 +213,7 @@ export default async function RepairsPage() {
           <h2 className="flex items-center gap-2 font-manrope text-sm font-semibold"><Wrench className="h-4 w-4 text-warm" /> กำลังซ่อม / รอส่ง ({activeCount})</h2>
           <Link href="/repairs/history" className="text-xs text-primary hover:underline">ดูประวัติซ่อม/เคลมทั้งหมด →</Link>
         </div>
-        <RepairActiveTable rows={activeRows} receiverNames={receiverNames} departments={departments} />
+        <RepairActiveTable rows={activeRows} receiverNames={receiverNames} departments={departments} operatorEmail={operator.email} />
         <p className="mt-2 text-xs text-muted-foreground">ประวัติงานที่รับคืน/ยกเลิกแล้ว ดูได้ที่เมนู “ประวัติซ่อม / เคลม”</p>
       </div>
       </div>

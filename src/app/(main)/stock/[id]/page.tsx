@@ -12,7 +12,7 @@ import { StockItemImage } from "@/components/stock/stock-item-image";
 import { StockLedger, type LedgerTxn } from "@/components/stock/stock-ledger";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { getSignedUrl } from "@/lib/media";
-import { getStockBrands, getStockUnits, getStockLocations, getStockVariantLabels } from "@/lib/lookups";
+import { getStockBrands, getStockUnits, getStockLocations, getStockVariantLabels, getVendors } from "@/lib/lookups";
 
 const UNIT_PRESETS = ["ชิ้น", "กล่อง", "ม้วน", "แพ็ค", "ชุด", "ขวด", "หัว", "เมตร", "คู่"];
 
@@ -41,7 +41,7 @@ export default async function StockItemPage({ params }: { params: Promise<{ id: 
   const itemId = Number(id);
   if (Number.isNaN(itemId)) notFound();
 
-  const [item, departments, categories, employees, sites, stockBrands, stockUnits, stockLocations, stockVariantLabels] = await Promise.all([
+  const [item, departments, categories, employees, sites, stockBrands, stockUnits, stockLocations, stockVariantLabels, vendorList] = await Promise.all([
     prisma.stockItem.findUnique({
       where: { id: itemId },
       include: {
@@ -68,6 +68,8 @@ export default async function StockItemPage({ params }: { params: Promise<{ id: 
     getStockUnits(),
     getStockLocations(),
     getStockVariantLabels(),
+    // ช่อง "ร้านที่ซื้อ" ในหน้าต่างรับเข้า/เบิกเป็นอุปกรณ์ — เดิมไม่ได้ส่งลงไป dropdown ว่าง
+    getVendors(),
   ]);
   const unitOptions = Array.from(new Set([...UNIT_PRESETS, ...stockUnits])).sort();
 
@@ -185,6 +187,7 @@ export default async function StockItemPage({ params }: { params: Promise<{ id: 
     sites,
     itemName: item.name,
     warrantyEnd: item.warrantyEnd ? item.warrantyEnd.toISOString().slice(0, 10) : null,
+    vendorNames: vendorList.map((v) => v.name),
   };
   // แถบล่างมือถือ = แถวปุ่มเล็ก (compact, ของเดิม) · การ์ด "การจัดการด่วน" บนเดสก์ท็อป = ปุ่มใหญ่ 2x2 ตามดีไซน์
   const rowActionsCompact = <StockRowActions {...rowActionsBase} variant="compact" />;

@@ -1169,7 +1169,21 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
                       </div>
                       <div className="flex items-center gap-1.5">
                         <RepairDetailDialog ticket={repairFull.get(t.id)!} />
-                        {active && <RepairActions id={t.id} estimatedCost={t.estimatedCost != null ? Number(t.estimatedCost) : null} receiverNames={receiverNames} departments={departments.map((d) => ({ id: d.id, name: d.name }))} repairType={t.type} initialClaimOutcome={t.claimOutcome} assetDbId={asset.id} categoryCode={asset.category.code} />}
+                        {active && (() => {
+                          // ใบซ่อมเฉพาะชิ้นส่วน — ต้องส่งข้อมูลชิ้นให้ครบ ไม่งั้นปุ่ม "รับคืน" เปิดหน้าต่างของทั้งเครื่อง
+                          // แล้ว closeRepair ปฏิเสธใบชิ้นส่วน (ทางตัน) — ส่งชุดเดียวกับหน้าใบซ่อม /repairs/[ticketNo]
+                          const comp = t.assetComponentId != null ? asset.components.find((c) => c.id === t.assetComponentId) ?? null : null;
+                          return (
+                            <RepairActions id={t.id} estimatedCost={t.estimatedCost != null ? Number(t.estimatedCost) : null} receiverNames={receiverNames} departments={departments.map((d) => ({ id: d.id, name: d.name }))} repairType={t.type} initialClaimOutcome={t.claimOutcome} assetDbId={asset.id} categoryCode={asset.category.code}
+                              status={t.status === "open" || t.status === "in_progress" || t.status === "waiting_parts" ? t.status : undefined}
+                              isComponentTicket={t.assetComponentId != null}
+                              componentLabel={comp ? [COMPONENT_LABEL[comp.componentType] ?? comp.componentType, comp.brand, comp.model].filter(Boolean).join(" ") : null}
+                              componentSerialNo={comp?.serialNo ?? null}
+                              componentType={comp?.componentType ?? null}
+                              componentAlreadyOut={comp != null && comp.status !== "active"}
+                              operatorEmail={operator.email} />
+                          );
+                        })()}
                       </div>
                     </div>
                   </div>

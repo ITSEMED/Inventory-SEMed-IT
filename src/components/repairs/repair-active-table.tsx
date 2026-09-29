@@ -36,13 +36,16 @@ export type RepairActiveRow = {
   isComponentTicket: boolean;
   needsApproval: boolean;
   componentLabel: string | null;
+  componentType: string | null;
+  componentSerialNo: string | null;
+  componentAlreadyOut: boolean;
   createdByEmail: string | null;
   createdByName: string | null;
 };
 
 type QuickFilter = "all" | "overdue" | "needsApproval" | "claim" | "internal";
 
-export function RepairActiveTable({ rows, receiverNames, departments = [] }: { rows: RepairActiveRow[]; receiverNames: string[]; departments?: { id: number; name: string }[] }) {
+export function RepairActiveTable({ rows, receiverNames, departments = [], operatorEmail = null }: { rows: RepairActiveRow[]; receiverNames: string[]; departments?: { id: number; name: string }[]; operatorEmail?: string | null }) {
   const router = useRouter();
   const [filter, setFilter] = useState<QuickFilter>("all");
   // กรองตามร้าน แยกจากชิปด้านล่างโดยตั้งใจ — ใช้ร่วมกันได้ (เช่น "เกินกำหนด" + "ร้าน ABC")
@@ -144,6 +147,8 @@ export function RepairActiveTable({ rows, receiverNames, departments = [] }: { r
           id={r.id} estimatedCost={r.estimatedCost} receiverNames={receiverNames} departments={departments}
           status={r.status === "open" || r.status === "in_progress" || r.status === "waiting_parts" ? r.status : undefined}
           isComponentTicket={r.isComponentTicket} componentLabel={r.componentLabel}
+          componentType={r.componentType} componentSerialNo={r.componentSerialNo}
+          componentAlreadyOut={r.componentAlreadyOut} operatorEmail={operatorEmail}
           repairType={r.type} initialClaimOutcome={r.claimOutcome}
           assetId={r.assetId} assetDbId={r.assetDbId} categoryCode={r.categoryCode}
         />
