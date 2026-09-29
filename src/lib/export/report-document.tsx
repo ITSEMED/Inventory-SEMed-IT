@@ -155,7 +155,9 @@ function buildStyles(fontPt: number = BASE_FONT_PT, palette: ReportPalette = REP
     // ตำแหน่งคนจริง — เดิมไม่มี flex/minWidth กำกับ ถ้าข้อความยาวพอ จะไปทับเลขหน้าฝั่งขวา (บั๊กแบบ-
     // เดียวกับหัวกระดาษ ดู pdf-letterhead.tsx) ให้ฝั่งซ้ายหดตามพื้นที่ที่เหลือแทน
     footerLeft: { flex: 1, minWidth: 0, paddingRight: f(10) },
-    footerRight: { flexShrink: 0 },
+    // ต้องกว้างคงที่ — ข้อความ "หน้า x / y" มาจาก render prop ซึ่งยังว่างตอนจัดหน้ารอบแรก ถ้าปล่อยให้กว้างตาม
+    // เนื้อหา ฝั่งซ้ายจะคิดว่าได้ทั้งแถว ไม่ตัดบรรทัด แล้วไปทับเลขหน้า (เจอจริง 2569-09-29 เมื่อชื่อผู้ออกรายงานยาว)
+    footerRight: { flexShrink: 0, width: f(58), textAlign: "right" },
   });
 }
 
