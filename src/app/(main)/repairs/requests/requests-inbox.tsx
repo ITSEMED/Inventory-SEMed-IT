@@ -372,7 +372,10 @@ export function RequestsInbox({ requests, staff, serverNow, labels, currentEmail
             บอร์ด/รายการ รวมกันกว้างกว่าจอมือถือ 320-412px แน่นอน ปุ่มสลับมุมมองท้ายแถวเลยล้นขอบขวาแล้ว
             โดน overflow-hidden ของ layout ตัดหายเงียบๆ (ผู้ใช้แจ้ง 2569-08-28 — สแกนหน้านี้ที่ 320-412px) */}
         <div className="flex flex-wrap items-center gap-2">
-          <div className="relative flex-1 sm:flex-initial">
+          {/* มือถือ: ช่องค้นหาเต็มแถว (basis-full) — เดิมแชร์แถวกับปุ่มประวัติ+ตัวกรอง เหลือกว้างจนข้อความในช่อง
+              ถูกตัดเหลือ "ค้นหา: เลขคำร้" (ไล่ดูหน้างานบริการบนมือถือ 2569-09-29) ปุ่มอื่นลงไปแถวที่ 2 เรียง
+              บอร์ด/รายการ → ประวัติ → ตัวกรอง (order-*) · จอ sm ขึ้นไปกลับเป็นแถวเดียวลำดับเดิม */}
+          <div className="relative basis-full sm:flex-initial sm:basis-auto">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
             <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="ค้นหา: เลขคำร้อง / ชื่อ / แผนก / รายละเอียด…" aria-label="ค้นหาคำร้อง" className="w-full pl-8 sm:w-72" />
           </div>
@@ -381,21 +384,22 @@ export function RequestsInbox({ requests, staff, serverNow, labels, currentEmail
               ลิงก์นี้พาไปดูคำร้องปิดแล้วทั้งหมดแบบไม่จำกัดช่วงเวลา · กระดานที่ยังไม่มีหน้าประวัติของตัวเอง
               (HIS/CRM) เว้นว่างไว้ ปุ่มสลับมุมมองเลื่อนไปชิดขวาแทนด้วย ml-auto ของตัวเอง */}
           {history && (
-            <Link href={history} className="ml-auto flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl border border-border px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground sm:min-h-0">
-              <History className="h-3.5 w-3.5" />
-              <span className="sm:hidden">ประวัติ</span>
-              <span className="hidden sm:inline">ประวัติคำร้องปิดแล้วทั้งหมด</span>
+            <Link href={history} aria-label="ประวัติคำร้องปิดแล้วทั้งหมด" title="ประวัติคำร้องปิดแล้วทั้งหมด"
+              className="order-2 ml-auto flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-border px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground sm:order-none sm:min-h-0 sm:min-w-0">
+              <History className="h-4 w-4 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
+              {/* มือถือเหลือไอคอนอย่างเดียว (ชื่อเต็มอยู่ใน aria-label/title) ให้แถวที่ 2 พอดีจอ 360px ไม่ตกเป็นแถวที่ 3 */}
+              <span className="hidden sm:inline" aria-hidden="true">ประวัติคำร้องปิดแล้วทั้งหมด</span>
             </Link>
           )}
 
           {/* ปุ่มเปิด/พับตัวกรอง — เฉพาะจอเล็ก (sm ขึ้นไปตัวกรองกางตลอดเหมือนเดิม) */}
           <button type="button" onClick={() => setFiltersOpen((v) => !v)} aria-expanded={filtersOpen} aria-controls="requests-filters"
-            className={cn("flex min-h-11 items-center gap-1.5 rounded-xl border px-2.5 text-xs font-medium transition-colors sm:hidden",
+            className={cn("order-3 flex min-h-11 items-center gap-1.5 rounded-xl border px-2.5 text-xs font-medium transition-colors sm:hidden",
               hiddenFilterCount > 0 ? "border-primary/40 bg-primary/10 text-primary" : "border-border text-muted-foreground")}>
             <SlidersHorizontal className="h-3.5 w-3.5" /> ตัวกรอง{hiddenFilterCount > 0 ? ` (${hiddenFilterCount})` : ""}
           </button>
 
-          <div className={cn("flex items-center gap-0.5 rounded-xl border border-border p-0.5", !history && "ml-auto")} role="group" aria-label="รูปแบบการแสดงผล">
+          <div className={cn("order-1 flex items-center gap-0.5 rounded-xl border border-border p-0.5 sm:order-none", !history && "sm:ml-auto")} role="group" aria-label="รูปแบบการแสดงผล">
             {([["board", LayoutGrid, "บอร์ด"], ["list", List, "รายการ"]] as const).map(([v, Icon, label]) => (
               <button key={v} onClick={() => switchView(v)} aria-pressed={view === v}
                 className={cn("flex min-h-11 items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 sm:min-h-0",
