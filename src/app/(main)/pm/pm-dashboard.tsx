@@ -92,6 +92,8 @@ export type PmAssetOption = {
   assetId: string;
   deviceName: string;
   location: string | null;
+  /** แสดงผล/ค้นหาเท่านั้น — location ด้านบนคือค่าที่บันทึกลงงาน PM (location ?? แผนก) ห้ามเปลี่ยนความหมาย */
+  department?: string | null;
   categoryCode: string;
   categoryName: string;
   deviceType: PmDeviceTypeValue;

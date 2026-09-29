@@ -73,7 +73,7 @@ export async function listUnlinkedSimAssets() {
       category: { code: { in: [...MOBILE_CATEGORY_CODES, NETWORK_CATEGORY_CODE] } },
       sim: null,
     },
-    select: { id: true, assetId: true, deviceName: true, brand: true, category: { select: { nameTh: true } } },
+    select: { id: true, assetId: true, deviceName: true, brand: true, series: true, location: true, category: { select: { nameTh: true } }, department: { select: { name: true } } },
     orderBy: { assetId: "asc" },
   });
 }

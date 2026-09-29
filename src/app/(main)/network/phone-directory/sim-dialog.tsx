@@ -16,7 +16,7 @@ import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guar
 import { createSim, updateSim, type SimInput } from "@/lib/actions/sim";
 import type { SimRow } from "./sim-section";
 
-export type SimAssetOption = { id: number; assetId: string; deviceName: string | null; brand: string | null; categoryName: string };
+export type SimAssetOption = { id: number; assetId: string; deviceName: string | null; brand: string | null; categoryName: string; where?: string | null };
 
 const SIM_TYPES = ["เติมเงิน", "รายเดือน", "รายปี"];
 // เครือข่ายผู้ให้บริการมือถือหลักในไทย — ยังพิมพ์ชื่อเองได้ (allowCreate ค่าเริ่มต้นของ Combobox)
@@ -155,7 +155,7 @@ export function SimDialog({
             <Select value={draft.assetId} onChange={(e) => setDraft((d) => ({ ...d, assetId: e.target.value }))}>
               <option value="">— ไม่ผูกอุปกรณ์ (เบอร์ลอย) —</option>
               {options.map((a) => (
-                <option key={a.id} value={a.id}>{a.assetId}{a.deviceName ? ` · ${a.deviceName}` : a.brand ? ` · ${a.brand}` : ""}</option>
+                <option key={a.id} value={a.id}>{a.assetId}{a.deviceName ? ` · ${a.deviceName}` : a.brand ? ` · ${a.brand}` : ""}{a.where ? ` — ${a.where}` : ""}</option>
               ))}
             </Select>
           </Field>

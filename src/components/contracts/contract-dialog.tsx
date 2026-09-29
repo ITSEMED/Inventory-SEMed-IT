@@ -6,7 +6,7 @@ import { useRouter, usePathname } from "next/navigation";
 import { toast } from "sonner";
 import { FormErrorSummary } from "@/components/ui/form-error-summary";
 import { focusFirstError } from "@/lib/focus-first-error";
-import { Plus, Check, Search, X, Paperclip, FileText, Trash2, Loader2 } from "lucide-react";
+import { Plus, X, Paperclip, FileText, Trash2, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -15,6 +15,7 @@ import { Combobox } from "@/components/ui/combobox";
 import { Select } from "@/components/ui/select";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Field } from "@/components/ui/field";
+import { AssetPicker, type AssetHit } from "@/components/assets/asset-picker";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 import { createContract, updateContract, deleteContract } from "@/lib/actions/contracts";
@@ -99,13 +100,14 @@ export function ContractDialog({
   const [pickedAssets, setPickedAssets] = useState<AssetOption[]>(
     contract ? assets.filter((a) => contract.assetIds.includes(a.id)) : []
   );
-  const [assetQuery, setAssetQuery] = useState("");
+  // ค้นหา/เพิ่มเครื่องผ่าน AssetPicker กลาง (มีสถานที่/แผนกให้แยกเครื่องรุ่นเดียวกันออก) — `assets` ที่หน้าแม่
+  // ส่งมาใช้แค่แปลง contract.assetIds ของสัญญาเดิมเป็นป้ายชื่อตอนเปิดแก้ไขเท่านั้น
+  function addPicked(a: AssetHit) {
+    if (pickedAssets.some((p) => p.id === a.id)) { toast.info(`${a.assetId} อยู่ในรายการแล้ว`); return; }
+    setPickedAssets((p) => [...p, { id: a.id, assetId: a.assetId, label: a.label }]);
+  }
 
   const vendorNames = vendors.map((v) => v.name);
-  const q = assetQuery.trim().toLowerCase();
-  const results = q
-    ? assets.filter((a) => !pickedAssets.some((p) => p.id === a.id) && (a.assetId.toLowerCase().includes(q) || a.label.toLowerCase().includes(q))).slice(0, 20)
-    : [];
 
   // ยกเลิก/ปิดไดอะล็อกต้องคืนค่ากลับของเดิมเสมอ ไม่ว่าจะโหมดแก้ไขหรือสร้างใหม่ — ก่อนหน้านี้โหมดแก้ไข reset()
   // เป็น no-op ทำให้แก้ไขแล้วกด "ยกเลิก" ข้อมูลที่พิมพ์ค้างอยู่ เปิดสัญญาเดิมอีกครั้งเห็นของที่ยังไม่ได้บันทึกอยู่ดี
@@ -119,13 +121,13 @@ export function ContractDialog({
       setValue(contract.value != null ? String(contract.value) : ""); setBillingCycle(contract.billingCycle ?? "");
       setStartDate(contract.startDate?.slice(0, 10) ?? todayISO()); setEndDate(contract.endDate?.slice(0, 10) ?? "");
       setAutoRenew(contract.autoRenew); setNotes(contract.notes ?? "");
-      setPickedAssets(assets.filter((a) => contract.assetIds.includes(a.id))); setAssetQuery("");
+      setPickedAssets(assets.filter((a) => contract.assetIds.includes(a.id)));
       return;
     }
     setTitle(""); setKind("ma"); setVendorName(""); setSiteId(""); setSlaTerms("");
     setContactName(""); setContactPhone(""); setContactEmail(""); setContactNote("");
     setValue(""); setBillingCycle(""); setStartDate(todayISO()); setEndDate(""); setAutoRenew(false);
-    setNotes(""); setPickedAssets([]); setAssetQuery("");
+    setNotes(""); setPickedAssets([]);
   }
 
   function applyOpen(o: boolean) { setOpen(o); if (!o) reset(); }
@@ -297,34 +299,20 @@ export function ContractDialog({
 
             <Field label="อุปกรณ์ที่ผูกกับสัญญานี้" hint="ไม่บังคับ — ผูกได้หลายเครื่อง">
               {pickedAssets.length > 0 && (
-                <div className="mb-2 flex flex-wrap gap-1.5">
+                <ul className="mb-2 divide-y divide-border rounded-xl border border-primary/30 bg-primary/5">
                   {pickedAssets.map((a) => (
-                    <span key={a.id} className="inline-flex items-center gap-1 rounded-full border border-primary/30 bg-primary/5 px-2 py-0.5 text-2xs text-primary">
-                      {a.assetId}
-                      <button type="button" onClick={() => setPickedAssets((p) => p.filter((x) => x.id !== a.id))} aria-label={`เอา ${a.assetId} ออก`}>
-                        <X className="h-3 w-3" aria-hidden="true" />
+                    <li key={a.id} className="flex items-center gap-2 px-3 py-1.5 text-xs">
+                      <span className="shrink-0 font-mono text-primary">{a.assetId}</span>
+                      <span className="min-w-0 flex-1 truncate text-foreground">{a.label}</span>
+                      <button type="button" onClick={() => setPickedAssets((p) => p.filter((x) => x.id !== a.id))} aria-label={`เอา ${a.assetId} ออก`}
+                        className="tap-target shrink-0 rounded p-1 text-muted-foreground hover:text-destructive">
+                        <X className="h-3.5 w-3.5" aria-hidden="true" />
                       </button>
-                    </span>
+                    </li>
                   ))}
-                </div>
+                </ul>
               )}
-              <div className="relative">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-                <Input value={assetQuery} onChange={(e) => setAssetQuery(e.target.value)} placeholder="ค้นหา Asset ID, ชื่อ..." className="pl-9" />
-              </div>
-              {q && (
-                <div className="mt-1 max-h-40 overflow-y-auto rounded-xl border border-border">
-                  {results.length === 0 && <div className="px-3 py-2 text-xs text-muted-foreground">ไม่พบอุปกรณ์</div>}
-                  {results.map((a) => (
-                    <button key={a.id} type="button" onClick={() => { setPickedAssets((p) => [...p, a]); setAssetQuery(""); }}
-                      className="flex w-full items-center gap-2 border-b border-border px-3 py-2 text-left last:border-0 hover:bg-foreground/[0.04]">
-                      <Check className="h-3.5 w-3.5 shrink-0 text-transparent" aria-hidden="true" />
-                      <span className="font-mono text-xs text-primary">{a.assetId}</span>
-                      <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">{a.label}</span>
-                    </button>
-                  ))}
-                </div>
-              )}
+              <AssetPicker onPick={addPicked} placeholder="ค้นหา Asset ID, ชื่อ, สถานที่, แผนก — เลือกได้หลายเครื่อง" />
             </Field>
 
             <Field label="หมายเหตุ" hint="ไม่บังคับ"><Textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} /></Field>

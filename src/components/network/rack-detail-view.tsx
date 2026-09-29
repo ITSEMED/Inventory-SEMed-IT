@@ -6,13 +6,12 @@ import { AddRackDeviceDialog } from "./add-rack-device-dialog";
 import { RackElevation, type RackDeviceItem } from "./rack-elevation";
 import { PortPanel, type PortInfo } from "./port-panel";
 
-type AssetOption = { id: number; assetId: string; label: string };
 export type RackDetailDevice = RackDeviceItem & { ports: PortInfo[]; defaultPortCount: number };
 
 export function RackDetailView({
-  rackId, totalU, devices, assets,
+  rackId, totalU, devices,
 }: {
-  rackId: number; totalU: number; devices: RackDetailDevice[]; assets: AssetOption[];
+  rackId: number; totalU: number; devices: RackDetailDevice[];
 }) {
   const [selectedAssetId, setSelectedAssetId] = useState<number | null>(devices[0]?.assetId ?? null);
   const selected = devices.find((d) => d.assetId === selectedAssetId) ?? null;
@@ -25,7 +24,7 @@ export function RackDetailView({
         <div className="space-y-3">
           <div className="flex items-center justify-between gap-2">
             <p className="text-xs font-medium text-muted-foreground">อุปกรณ์ในตู้ ({devices.length})</p>
-            <AddRackDeviceDialog rackId={rackId} totalU={totalU} assets={assets} />
+            <AddRackDeviceDialog rackId={rackId} totalU={totalU} />
           </div>
           <div className="max-h-[720px] overflow-y-auto">
             <RackElevation totalU={totalU} devices={devices} selectedAssetId={selectedAssetId} onSelect={setSelectedAssetId} />
@@ -39,7 +38,6 @@ export function RackDetailView({
               switchLabel={selected.assetLabel}
               portCount={Math.max(selected.defaultPortCount, selected.ports.length)}
               ports={selected.ports}
-              assets={assets}
             />
           ) : (
             <div className="flex flex-col items-center justify-center gap-3 rounded-lg border p-16 text-center shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]" style={{ borderColor: "hsl(var(--rk-edge))", backgroundImage: "linear-gradient(180deg, hsl(var(--rk-chassis-1)), hsl(var(--rk-chassis-2)))" }}>

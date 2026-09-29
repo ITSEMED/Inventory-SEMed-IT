@@ -95,8 +95,10 @@ export default async function PmPage() {
   const assetOptions: PmAssetOption[] = assets.map((a) => ({
     id: a.id,
     assetId: a.assetId,
-    deviceName: a.deviceName ?? a.brand ?? a.category.nameTh,
+    // ยี่ห้อ+รุ่นด้วย — เดิมแค่ deviceName ?? brand ทำให้เครื่องรุ่นเดียวกันหลายเครื่องขึ้นชื่อเหมือนกันหมด
+    deviceName: [a.deviceName, a.brand, a.series].filter(Boolean).join(" ") || a.category.nameTh,
     location: a.location ?? a.department?.name ?? null,
+    department: a.department?.name ?? null,
     categoryCode: a.category.code,
     categoryName: a.category.nameTh,
     // หมวด 01 มีทั้งคอมพิวเตอร์และเซิร์ฟเวอร์ปน — แยกด้วย itemType เหมือนเดิม หมวดอื่น map ตรงตัว

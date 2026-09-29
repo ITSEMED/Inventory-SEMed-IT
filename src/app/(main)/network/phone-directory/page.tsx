@@ -95,7 +95,13 @@ export default async function PhoneDirectoryPage() {
     listUnlinkedSimAssets(),
   ]);
 
-  const simAssetOptions = simAssetOptionsRaw.map((a) => ({ id: a.id, assetId: a.assetId, deviceName: a.deviceName, brand: a.brand, categoryName: a.category.nameTh }));
+  const simAssetOptions = simAssetOptionsRaw.map((a) => ({
+    id: a.id, assetId: a.assetId,
+    deviceName: [a.deviceName, a.brand, a.series].filter(Boolean).join(" ") || null,
+    brand: a.brand, categoryName: a.category.nameTh,
+    // สถานที่ · แผนก — แยกเครื่องรุ่นเดียวกันในรายการเลือกได้
+    where: [a.location?.trim(), a.department?.name].filter(Boolean).join(" · ") || null,
+  }));
 
   return (
     <PageShell

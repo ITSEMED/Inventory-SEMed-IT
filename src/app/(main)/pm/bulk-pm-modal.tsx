@@ -77,7 +77,7 @@ export function BulkPmModal({
     const q = search.trim().toLowerCase();
     return assetOptions.filter((a) => {
       if (catFilter && a.categoryCode !== catFilter) return false;
-      if (q && ![a.assetId, a.deviceName, a.location].filter(Boolean).join(" ").toLowerCase().includes(q)) return false;
+      if (q && ![a.assetId, a.deviceName, a.location, a.department].filter(Boolean).join(" ").toLowerCase().includes(q)) return false;
       return true;
     });
   }, [assetOptions, search, catFilter]);
@@ -236,7 +236,7 @@ export function BulkPmModal({
             <div className="mb-2">
               <div className="relative">
                 <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-                <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="ค้นหา asset / ชื่อ / สถานที่..." className="h-9 pl-9 text-xs" />
+                <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="ค้นหา asset / ชื่อ / รุ่น / สถานที่ / แผนก..." className="h-9 pl-9 text-xs" />
               </div>
             </div>
             <div className="max-h-56 overflow-y-auto rounded-xl border border-border">
@@ -249,8 +249,12 @@ export function BulkPmModal({
                   <label key={a.id} className="flex cursor-pointer items-center gap-2.5 border-b border-border/50 px-3 py-2 text-xs last:border-0 transition-colors hover:bg-primary/[0.06] hover:shadow-[inset_2px_0_0_0_hsl(var(--primary)/0.55)]">
                     <input type="checkbox" checked={selected.has(a.id)} onChange={() => toggleAsset(a.id)} className="h-4 w-4 rounded border-border accent-primary" />
                     <span className="w-24 shrink-0 font-mono text-xs text-primary">{a.assetId}</span>
-                    <span className="flex-1 truncate text-foreground">{a.deviceName}</span>
-                    <span className="hidden w-40 shrink-0 truncate text-right text-muted-foreground sm:block">{a.location ?? "—"}</span>
+                    {/* มือถือ: สถานที่/แผนกลงบรรทัดที่สองใต้ชื่อ (เดิมซ่อนทั้งคอลัมน์ต่ำกว่า sm เหลือแค่รหัส+ชื่อ) */}
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-foreground">{a.deviceName}</span>
+                      <span className="block truncate text-2xs text-muted-foreground sm:hidden">{whereOf(a) || "—"}</span>
+                    </span>
+                    <span className="hidden w-40 shrink-0 truncate text-right text-muted-foreground sm:block">{whereOf(a) || "—"}</span>
                     <span className="hidden w-24 shrink-0 truncate text-right text-2xs text-muted-foreground md:block">{a.categoryName}</span>
                   </label>
                 ))
@@ -304,4 +308,9 @@ export function BulkPmModal({
     {confirmDialog}
     </>
   );
+}
+
+/** สถานที่ · แผนก ของแถว — location ของ PmAssetOption ตกเป็นชื่อแผนกเมื่อเครื่องไม่มีสถานที่ จึงตัดซ้ำ */
+function whereOf(a: PmAssetOption): string {
+  return [a.location, a.department && a.department !== a.location ? a.department : null].filter(Boolean).join(" · ");
 }

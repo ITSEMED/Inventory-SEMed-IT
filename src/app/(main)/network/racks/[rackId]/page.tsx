@@ -26,7 +26,8 @@ export default async function RackDetailPage({ params }: { params: Promise<{ rac
   if (!rack) notFound();
 
   const switchAssetIds = rack.devices.map((d) => d.assetId);
-  const [ports, assets, sites] = await Promise.all([
+  // ไม่โหลดอุปกรณ์ทั้งทะเบียนแล้ว — หน้าต่างเพิ่มอุปกรณ์เข้าตู้/ต่อพอร์ตใช้ AssetPicker ค้นจาก server
+  const [ports, sites] = await Promise.all([
     switchAssetIds.length
       ? prisma.networkPort.findMany({
           where: { switchAssetId: { in: switchAssetIds } },
@@ -34,7 +35,6 @@ export default async function RackDetailPage({ params }: { params: Promise<{ rac
           orderBy: { portNumber: "asc" },
         })
       : Promise.resolve([]),
-    prisma.asset.findMany({ select: { id: true, assetId: true, deviceName: true, brand: true }, orderBy: { assetId: "asc" } }),
     prisma.site.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
   ]);
 
@@ -72,7 +72,6 @@ export default async function RackDetailPage({ params }: { params: Promise<{ rac
         rackId={rack.id}
         totalU={rack.totalU}
         devices={devices}
-        assets={assets.map((a) => ({ id: a.id, assetId: a.assetId, label: a.deviceName ?? a.brand ?? "" }))}
       />
     </PageShell>
   );

@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Combobox } from "@/components/ui/combobox";
 import { Field } from "@/components/ui/field";
+import { AssetPicker, assetHitWhere } from "@/components/assets/asset-picker";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { upsertNetworkPort, swapNetworkPortSlots } from "@/lib/actions/racks";
 import { listPortRoomLabels } from "@/lib/actions/lookups";
@@ -157,7 +158,6 @@ function SfpCage({ cell, active, onToggle, onDrop }: {
   );
 }
 
-type AssetOption = { id: number; assetId: string; label: string };
 
 /**
  * สีไฟ LED บนหน้าปัดสวิตช์ (ดีไซน์ 1b) — มาจาก --rk-led-* ตามธีมสว่าง/มืดของแอป
@@ -211,9 +211,9 @@ const PORT_PRESETS = [
 ];
 
 export function PortPanel({
-  switchAssetId, switchLabel, portCount, ports, assets,
+  switchAssetId, switchLabel, portCount, ports,
 }: {
-  switchAssetId: number; switchLabel: string; portCount: number; ports: PortInfo[]; assets: AssetOption[];
+  switchAssetId: number; switchLabel: string; portCount: number; ports: PortInfo[];
 }) {
   const router = useRouter();
   // คลิกพอร์ต = ดูข้อมูล (ไม่ใช่แก้ทันที) · กดปุ่มแก้ไขถึงจะเข้าโหมดกรอก · คลิกพอร์ตเดิมซ้ำ = ยกเลิกเลือก
@@ -447,7 +447,6 @@ export function PortPanel({
             <PortEditForm
               key={selected.portNumber}
               port={selected}
-              assets={assets}
               pending={pending}
               onSave={(values) => {
                 start(async () => {
@@ -526,8 +525,8 @@ function PortFact({ label, children }: { label: string; children: React.ReactNod
   );
 }
 
-function PortEditForm({ port, assets, pending, onSave }: {
-  port: PortInfo; assets: AssetOption[]; pending: boolean;
+function PortEditForm({ port, pending, onSave }: {
+  port: PortInfo; pending: boolean;
   onSave: (v: { label: string | null; wallJack: string | null; roomLabel: string | null; connectedAssetId: number | null; status: NetworkPortStatus; portMode: NetworkPortMode | null; vlanIds: string | null; notes: string | null }) => void;
 }) {
   const [label, setLabel] = useState(port.label ?? "");
@@ -537,18 +536,14 @@ function PortEditForm({ port, assets, pending, onSave }: {
   const [portMode, setPortMode] = useState<NetworkPortMode | "">(port.portMode ?? "");
   const [vlanIds, setVlanIds] = useState(port.vlanIds ?? "");
   const [notes, setNotes] = useState(port.notes ?? "");
-  const [assetQuery, setAssetQuery] = useState(port.connectedAssetLabel ?? "");
-  const [connectedAssetId, setConnectedAssetId] = useState<number | null>(port.connectedAssetId);
+  // เครื่องปลายทาง: เลือกผ่าน AssetPicker กลาง — เก็บป้ายที่จะแสดงไว้คู่กับ id (ค่าเดิมมาจาก port,
+  // ค่าใหม่มาจากแถวที่เลือก ซึ่งมีสถานที่/แผนกให้ยืนยันว่าถูกเครื่อง)
+  const [connected, setConnected] = useState<{ id: number; text: string; where?: string } | null>(
+    port.connectedAssetId != null ? { id: port.connectedAssetId, text: port.connectedAssetLabel ?? String(port.connectedAssetId) } : null
+  );
+  const connectedAssetId = connected?.id ?? null;
   const [roomLabels, setRoomLabels] = useState<string[]>([]);
   useEffect(() => { listPortRoomLabels().then(setRoomLabels).catch(() => {}); }, []);
-
-  const assetNames = assets.map((a) => `${a.assetId} · ${a.label}`);
-
-  function onAssetQueryChange(v: string) {
-    setAssetQuery(v);
-    const match = assets.find((a) => `${a.assetId} · ${a.label}` === v);
-    setConnectedAssetId(match?.id ?? null);
-  }
 
   return (
     <div className="grid gap-3">
@@ -580,8 +575,18 @@ function PortEditForm({ port, assets, pending, onSave }: {
           <Input value={vlanIds} onChange={(e) => setVlanIds(e.target.value)} />
         </Field>
       </div>
-      <Field label="เครื่องปลายทาง" hint="ค้นหา Asset ID/ชื่อ — ไม่บังคับ">
-        <Combobox value={assetQuery} onChange={onAssetQueryChange} options={assetNames} allowCreate={false} />
+      <Field label="เครื่องปลายทาง" hint={connected ? undefined : "ค้นหา Asset ID, ชื่อ, สถานที่, แผนก — ไม่บังคับ"}>
+        {connected ? (
+          <div className="flex items-start gap-2 rounded-xl border border-primary/30 bg-primary/5 px-3 py-2">
+            <div className="min-w-0 flex-1">
+              <p className="text-xs text-foreground">{connected.text}</p>
+              {connected.where && <p className="mt-0.5 text-2xs text-muted-foreground">{connected.where}</p>}
+            </div>
+            <button type="button" onClick={() => setConnected(null)} className="tap-target shrink-0 text-xs text-muted-foreground hover:text-foreground">เปลี่ยน/เอาออก</button>
+          </div>
+        ) : (
+          <AssetPicker onPick={(a) => setConnected({ id: a.id, text: `${a.assetId} · ${a.label}`, where: assetHitWhere(a) })} />
+        )}
       </Field>
       <Field label="หมายเหตุ" hint="ไม่บังคับ"><Input value={notes} onChange={(e) => setNotes(e.target.value)} /></Field>
       <div className="flex justify-end gap-2">
