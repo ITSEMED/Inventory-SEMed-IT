@@ -41,6 +41,8 @@ interface Props {
   columns: Column<AssetRow>[];
   /** เวลาจาก server — ห้ามเรียก Date.now() ในนี้ (SSR กับ hydrate จะได้คนละค่า → React #418) */
   nowMs: number;
+  /** หมวดคอมพิวเตอร์ — หน้าต่างปลดระวางต้องถามวิธีล้างข้อมูล (server บังคับอยู่แล้ว ไม่ส่ง = ทางตัน) */
+  needsDisposal?: boolean;
 }
 
 /**
@@ -59,7 +61,7 @@ const HEAD: { label: string; sortKey?: string }[] = [
   { label: "ประกัน · จัดการ", sortKey: "warrantyEnd" },
 ];
 
-export function AssetRowView({ rows, ctx, config, departments, revalidatePath, columns, nowMs }: Props) {
+export function AssetRowView({ rows, ctx, config, departments, revalidatePath, columns, nowMs, needsDisposal = false }: Props) {
   // คอลัมน์ที่ผู้ใช้เปิดไว้แต่โครงแถวยังไม่ได้แสดง — เดิมเมนู "คอลัมน์" ไม่มีผลกับมุมมองนี้เลย
   // (ติ๊กแล้วเงียบ ไม่มีอะไรขึ้น) เพราะแถว hardcode 5 ช่องไว้ตายตัว
   const extraCols = columns.filter(
@@ -79,7 +81,7 @@ export function AssetRowView({ rows, ctx, config, departments, revalidatePath, c
       </div>
       <div>
         {rows.map((r) => (
-          <AssetRow key={r.id} r={r} ctx={ctx} config={config} departments={departments} revalidatePath={revalidatePath} extraCols={extraCols} nowMs={nowMs} />
+          <AssetRow key={r.id} r={r} ctx={ctx} config={config} departments={departments} revalidatePath={revalidatePath} extraCols={extraCols} nowMs={nowMs} needsDisposal={needsDisposal} />
         ))}
       </div>
     </div>
@@ -130,7 +132,7 @@ function HeadCell({ label, sortKey, ctx, columns }: {
   );
 }
 
-function AssetRow({ r, ctx, config, departments, revalidatePath, extraCols, nowMs }: { r: AssetRow; ctx: ViewCtx<AssetRow>; config: RowConfig; departments: { id: number; name: string }[]; revalidatePath: string; extraCols: Column<AssetRow>[]; nowMs: number }) {
+function AssetRow({ r, ctx, config, departments, revalidatePath, extraCols, nowMs, needsDisposal }: { r: AssetRow; ctx: ViewCtx<AssetRow>; config: RowConfig; departments: { id: number; name: string }[]; revalidatePath: string; extraCols: Column<AssetRow>[]; nowMs: number; needsDisposal: boolean }) {
   const selected = ctx.selected.has(r.id);
   const badge = config.typeBadge?.(r) ?? null;
   const chips = config.chips(r, nowMs);
@@ -208,7 +210,7 @@ function AssetRow({ r, ctx, config, departments, revalidatePath, extraCols, nowM
         <span className={cn("whitespace-nowrap shrink-0 text-2xs tabular-nums", warExpired ? "font-semibold text-destructive" : r.warrantyEnd ? "text-muted-foreground" : "text-muted-foreground")}>
           {r.warrantyEnd ? fmtDate(r.warrantyEnd) : "ไม่มีข้อมูล"}
         </span>
-        <AssetActions assetId={r.id} assetIdStr={r.assetId} assetLabel={r.deviceName ?? r.brand ?? ""} status={r.status} hasUser={!!r.assignedEmployee} departments={departments} revalidatePaths={[revalidatePath]} openRepair={r.openRepair ? { ticketNo: r.openRepair.ticketNo, type: r.openRepair.type } : null} compact />
+        <AssetActions assetId={r.id} assetIdStr={r.assetId} assetLabel={r.deviceName ?? r.brand ?? ""} status={r.status} hasUser={!!r.assignedEmployee} departments={departments} revalidatePaths={[revalidatePath]} openRepair={r.openRepair ? { ticketNo: r.openRepair.ticketNo, type: r.openRepair.type } : null} needsDisposal={needsDisposal} compact />
       </div>
     </div>
   );

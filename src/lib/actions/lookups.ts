@@ -406,6 +406,22 @@ export async function listAssetLocations(): Promise<string[]> {
   return out;
 }
 
+/** รายชื่อสำหรับช่อง "ผู้รับคืน" ตอนรับกลับจากซ่อม เมื่อเปิดจากหน้ารายการ — พนักงานที่ยังทำงาน + ชื่อผู้รับคืน/ช่าง
+ *  ที่เคยกรอกในใบซ่อม (หน้ารายละเอียดอุปกรณ์ประกอบรายชื่อเองจากใบซ่อมของเครื่องนั้น) */
+export async function listRepairReceiverNames(): Promise<string[]> {
+  await requireAuth();
+  const [emps, received, techs] = await Promise.all([
+    prisma.employee.findMany({ where: { deletedAt: null, isActive: true }, select: { fullName: true } }),
+    prisma.repairTicket.findMany({ where: { receivedBy: { not: null } }, select: { receivedBy: true }, distinct: ["receivedBy"] }),
+    getTechnicianNames(),
+  ]);
+  return Array.from(new Set([
+    ...emps.map((e) => e.fullName),
+    ...received.map((r) => r.receivedBy as string),
+    ...techs,
+  ].map((n) => n.trim()).filter(Boolean))).sort((a, b) => a.localeCompare(b, "th"));
+}
+
 /** ตำแหน่ง/ห้องของแร็คที่เคยกรอกไว้จริง — ใช้เป็น Combobox ในไดอะล็อกเพิ่มตู้ Rack (เปิดจาก client เอง) */
 export async function listRackLocations(): Promise<string[]> {
   await requireAuth();

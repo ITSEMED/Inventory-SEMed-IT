@@ -233,7 +233,7 @@ export function AssetListTable({
       render: (r) => (
         <div className="flex justify-end">
           {/* compact เหมือนมุมมองแถว — คอลัมน์ "จัดการ" ที่มีปุ่มครบชุดดันตารางให้กว้างเกินจอจนต้องเลื่อน */}
-          <AssetActions assetId={r.id} assetIdStr={r.assetId} assetLabel={r.deviceName ?? r.brand ?? ""} status={r.status} hasUser={!!r.assignedEmployee} departments={departments} revalidatePaths={revalidatePaths} openRepair={r.openRepair ? { ticketNo: r.openRepair.ticketNo, type: r.openRepair.type } : null} compact />
+          <AssetActions assetId={r.id} assetIdStr={r.assetId} assetLabel={r.deviceName ?? r.brand ?? ""} status={r.status} hasUser={!!r.assignedEmployee} departments={departments} revalidatePaths={revalidatePaths} openRepair={r.openRepair ? { ticketNo: r.openRepair.ticketNo, type: r.openRepair.type } : null} needsDisposal={categoryCode === "01"} compact />
         </div>
       ),
     });
@@ -272,7 +272,7 @@ export function AssetListTable({
             // จอเล็กจึงตกมาใช้การ์ดแทน (คอมโพเนนต์เดียวกับ view "การ์ด" ซึ่ง responsive อยู่แล้ว)
             render: (rows: AssetRow[], ctx: ViewCtx<AssetRow>) => (
               <>
-                <AssetRowView rows={rows} ctx={ctx} config={rowConfig} departments={departments} revalidatePath={revalidatePath} columns={columns} nowMs={nowMs} />
+                <AssetRowView rows={rows} ctx={ctx} config={rowConfig} needsDisposal={categoryCode === "01"} departments={departments} revalidatePath={revalidatePath} columns={columns} nowMs={nowMs} />
                 <div className="min-[1000px]:hidden">
                   <AssetCardGrid data={rows} variant={variant} fields={ctx.visibleKeys} columns={columns} nowMs={nowMs} />
                 </div>

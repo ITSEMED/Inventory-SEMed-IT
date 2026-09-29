@@ -27,7 +27,7 @@ import { planAssetActions, type AssetActionKey } from "./asset-action-rules";
 import { OpenRepairDialog } from "@/components/repairs/open-repair-dialog";
 import { issueAsset, returnAsset, returnFromRepair, markAssetLost, retireAsset } from "@/lib/actions/assets";
 import { uploadAssetAttachment } from "@/lib/actions/media";
-import { listAssetLocations } from "@/lib/actions/lookups";
+import { listAssetLocations, listRepairReceiverNames } from "@/lib/actions/lookups";
 import { WIPE_METHOD_LABEL } from "@/lib/wipe-method";
 import { REPAIR_OUTCOME_LABEL, REPAIR_OUTCOME_OPTIONS } from "@/lib/repair-outcome";
 import { CLAIM_OUTCOME_LABEL, CLAIM_OUTCOME_OPTIONS } from "@/lib/claim-outcome";
@@ -108,6 +108,16 @@ export function AssetActions({
     return () => { alive = false; };
   }, [needLocations]);
   const locationOptions = locations.length > 0 ? locations : (fetchedLocations ?? []);
+  // เหมือนกันกับรายชื่อ "ผู้รับคืน" ของหน้าต่างรับกลับจากซ่อม
+  const [fetchedReceivers, setFetchedReceivers] = useState<string[] | null>(null);
+  const needReceivers = open === "receive" && receiverNames.length === 0 && fetchedReceivers === null;
+  useEffect(() => {
+    if (!needReceivers) return;
+    let alive = true;
+    listRepairReceiverNames().then((l) => { if (alive) setFetchedReceivers(l); }).catch(() => { if (alive) setFetchedReceivers([]); });
+    return () => { alive = false; };
+  }, [needReceivers]);
+  const receiverOptions = receiverNames.length > 0 ? receiverNames : (fetchedReceivers ?? []);
   const [documentNo, setDocumentNo] = useState("");
   const [date, setDate] = useState("");
   const [note, setNote] = useState("");
@@ -504,7 +514,7 @@ export function AssetActions({
               <Field label="ผู้รับคืน">
                 <Input list={receiverListId} value={receivedBy} onChange={(e) => setReceivedBy(e.target.value)} placeholder="เลือกหรือพิมพ์ชื่อ…" />
                 <datalist id={receiverListId}>
-                  {receiverNames.map((n) => <option key={n} value={n} />)}
+                  {receiverOptions.map((n) => <option key={n} value={n} />)}
                 </datalist>
               </Field>
             </div>
