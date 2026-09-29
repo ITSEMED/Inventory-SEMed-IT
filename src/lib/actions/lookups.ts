@@ -158,67 +158,94 @@ export async function searchItDeptEmployees(query: string): Promise<
 export async function searchAssetsAny(
   query: string,
   opts?: { includeInactive?: boolean; categoryId?: number; limit?: number },
-): Promise<
-  { id: number; assetId: string; label: string; category: string; status: string; user: string | null; needsDisposal: boolean }[]
-> {
+): Promise<AssetHit[]> {
   await requireAuth();
+  // พิมพ์หลายคำคั่นด้วยช่องว่าง = ทุกคำต้องเจอ (AND) ในช่องใดช่องหนึ่ง — เช่น "5054 ชั้น 4" แยกเครื่องพิมพ์
+  // รุ่นเดียวกัน 2 เครื่องที่ต่างกันแค่ชั้นได้ (14004 vs 14005) ซึ่งค้นทั้งประโยคในช่องเดียวไม่มีทางเจอ
+  const terms = query.trim().split(/\s+/).filter(Boolean);
   const rows = await prisma.asset.findMany({
     where: {
       status: { in: opts?.includeInactive ? ["active", "spare", "repair", "retired", "lost"] : ["active", "spare", "repair"] },
       ...(opts?.categoryId ? { categoryId: opts.categoryId } : {}),
-      OR: query
-        ? [
-            { assetId: { contains: query, mode: "insensitive" } },
-            { deviceName: { contains: query, mode: "insensitive" } },
-            { brand: { contains: query, mode: "insensitive" } },
-            { serialNo: { contains: query, mode: "insensitive" } },
-            { assignedEmployee: { fullName: { contains: query, mode: "insensitive" } } },
-          ]
-        : undefined,
+      AND: terms.map((t) => ({
+        OR: [
+          { assetId: { contains: t, mode: "insensitive" as const } },
+          { deviceName: { contains: t, mode: "insensitive" as const } },
+          { brand: { contains: t, mode: "insensitive" as const } },
+          { series: { contains: t, mode: "insensitive" as const } },
+          { serialNo: { contains: t, mode: "insensitive" as const } },
+          { location: { contains: t, mode: "insensitive" as const } },
+          { floorRoom: { label: { contains: t, mode: "insensitive" as const } } },
+          { department: { name: { contains: t, mode: "insensitive" as const } } },
+          { assignedEmployee: { fullName: { contains: t, mode: "insensitive" as const } } },
+        ],
+      })),
     },
-    include: {
-      category: { select: { nameTh: true } },
-      assignedEmployee: { select: { fullName: true } },
-      // มี computerSpecs = เป็นคอม อาจมีข้อมูลอ่อนไหว (Windows key/AnyDesk/OM) → ต้องกรอกฟอร์ม disposal ก่อน retire
-      computerSpecs: { select: { assetId: true } },
-    },
+    include: ASSET_HIT_INCLUDE,
     orderBy: { assetId: "asc" },
     // ดีฟอลต์ 25 พอสำหรับ type-to-search (query แคบผลลัพธ์อยู่แล้ว) แต่ browse-by-category
     // (ไม่พิมพ์ query เลย ดู "ทั้งหมดในหมวด") ต้องยกเพดานสูงมาก มิฉะนั้นหมวดที่มี >25 ชิ้น
     // (เช่นเครื่องพิมพ์) จะโดนตัดครึ่งแบบเงียบๆ ไม่มีสัญญาณให้ผู้ใช้รู้เลย
     take: opts?.limit ?? 25,
   });
-  return rows.map((r) => ({
+  const hits = rows.map(toAssetHit);
+  if (terms.length < 2) return hits;
+  // เรียงแถวที่คำค้นตรง "ทั้งคำ" มาก่อน — "5054 ชั้น 4" ต้องได้ 14004 (ชั้น 4) บนสุด ไม่ใช่ 14005 (ชั้น 3)
+  // ที่ติดมาด้วยเพราะเลข "4" ไปเจอในรหัส 14005 · ยังโชว์ทุกแถวที่เจอ แค่จัดลำดับ ไม่ตัดทิ้ง
+  const wordsOf = (h: AssetHit) =>
+    new Set([h.assetId, h.label, h.place, h.department, h.user, h.serialNo]
+      .filter(Boolean).join(" ").toLowerCase().split(/[\s·,/()]+/).filter(Boolean));
+  const lower = terms.map((t) => t.toLowerCase());
+  const score = (h: AssetHit) => { const w = wordsOf(h); return lower.filter((t) => w.has(t)).length; };
+  return hits
+    .map((h) => ({ h, s: score(h) }))
+    .sort((a, b) => b.s - a.s || a.h.assetId.localeCompare(b.h.assetId))
+    .map((x) => x.h);
+}
+
+// ข้อมูลที่ AssetPicker ใช้ต่อแถว — ค้นหา (searchAssetsAny) กับสแกน (resolveScanToAssetHit) ต้องได้ชุดเดียวกัน
+// เสมอ ไม่งั้นแถวที่เลือกจากการสแกนจะโชว์ข้อมูลน้อยกว่าแถวที่เลือกจากการพิมพ์ค้นหา
+const ASSET_HIT_INCLUDE = {
+  category: { select: { id: true, nameTh: true } },
+  assignedEmployee: { select: { fullName: true } },
+  department: { select: { name: true } },
+  floorRoom: { select: { label: true } },
+  // มี computerSpecs = เป็นคอม อาจมีข้อมูลอ่อนไหว (Windows key/AnyDesk/OM) → ต้องกรอกฟอร์ม disposal ก่อน retire
+  computerSpecs: { select: { assetId: true } },
+} as const;
+
+function toAssetHit(r: {
+  id: number; assetId: string; deviceName: string | null; brand: string | null; series: string | null;
+  serialNo: string | null; location: string | null; status: string;
+  category: { nameTh: string }; assignedEmployee: { fullName: string } | null;
+  department: { name: string } | null; floorRoom: { label: string | null } | null; computerSpecs: unknown;
+}): AssetHit {
+  return {
     id: r.id,
     assetId: r.assetId,
     label: [r.deviceName, r.brand, r.series].filter(Boolean).join(" ") || "-",
     category: r.category.nameTh,
     status: r.status,
     user: r.assignedEmployee?.fullName ?? null,
+    // สถานที่คือสิ่งที่แยกเครื่องรุ่นเดียวกันออกจากกันได้จริง (ชื่อ/ยี่ห้อ/รุ่นซ้ำกันเกือบ 3/4 ของทะเบียน)
+    place: r.location?.trim() || r.floorRoom?.label?.trim() || null,
+    department: r.department?.name ?? null,
+    serialNo: r.serialNo,
     needsDisposal: r.computerSpecs != null,
-  }));
+  };
 }
 
 /** อุปกรณ์ที่ถือครองโดยพนักงานคนหนึ่ง (สำหรับเลือก "ของเก่าที่เสีย/หาย" ตอนเบิกทดแทน) */
-export async function getEmployeeAssets(employeeId: number): Promise<
-  { id: number; assetId: string; label: string; category: string; status: string; user: string | null }[]
-> {
+export async function getEmployeeAssets(employeeId: number): Promise<AssetHit[]> {
   await requireAuth();
   if (!employeeId) return [];
   const rows = await prisma.asset.findMany({
     where: { assignedTo: employeeId, status: { in: ["active", "spare", "repair"] } },
-    include: { category: { select: { nameTh: true } }, assignedEmployee: { select: { fullName: true } } },
+    include: ASSET_HIT_INCLUDE,
     orderBy: { assetId: "asc" },
     take: 50,
   });
-  return rows.map((r) => ({
-    id: r.id,
-    assetId: r.assetId,
-    label: [r.deviceName, r.brand, r.series].filter(Boolean).join(" ") || "-",
-    category: r.category.nameTh,
-    status: r.status,
-    user: r.assignedEmployee?.fullName ?? null,
-  }));
+  return rows.map(toAssetHit);
 }
 
 /** ค้นหาเฉพาะอุปกรณ์ที่ "เคยมีประวัติซ่อม" (ไม่นับที่ยกเลิก) — สำหรับรายงานรายเครื่อง */
@@ -415,28 +442,13 @@ export async function resolveScanToAssetHit(
         { networkDetails: { label: { equals: q, mode: "insensitive" } } },
       ],
     },
-    include: {
-      category: { select: { id: true, nameTh: true } },
-      assignedEmployee: { select: { fullName: true } },
-      computerSpecs: { select: { assetId: true } },
-    },
+    include: ASSET_HIT_INCLUDE,
   });
   if (!asset) return { status: "not_found" };
   if (opts?.categoryId != null && asset.category.id !== opts.categoryId) return { status: "excluded", reason: "category" };
   const isActive = ["active", "spare", "repair"].includes(asset.status);
   if (!opts?.includeInactive && !isActive) return { status: "excluded", reason: "inactive" };
-  return {
-    status: "found",
-    asset: {
-      id: asset.id,
-      assetId: asset.assetId,
-      label: [asset.deviceName, asset.brand, asset.series].filter(Boolean).join(" ") || "-",
-      category: asset.category.nameTh,
-      status: asset.status,
-      user: asset.assignedEmployee?.fullName ?? null,
-      needsDisposal: asset.computerSpecs != null,
-    },
-  };
+  return { status: "found", asset: toAssetHit(asset) };
 }
 
 /** แปลงค่าที่สแกนจากบาร์โค้ด → อุปกรณ์ (asset_id / serial / label) หรือรายการในคลัง (SKU)

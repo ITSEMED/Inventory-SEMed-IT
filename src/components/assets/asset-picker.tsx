@@ -9,6 +9,8 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { searchAssetsAny, resolveScanToAssetHit } from "@/lib/actions/lookups";
+import { ASSET_STATUS_LABEL } from "@/lib/asset-status";
+import type { AssetStatus } from "@prisma/client";
 
 // dynamic เพราะ html5-qrcode (~250KB) อยู่หลังนี้ — AssetPicker mount ในหลายจุดรวมทั้งซ้ำหลายแถวในหน้า
 // รายการ (เช่น OpenRepairDialog ใน /repairs) ไม่อยาก bundle เข้าไปเลยทั้งที่ไม่เคยกดสแกน
@@ -22,8 +24,24 @@ export type AssetHit = {
   category: string;
   status: string;
   user: string | null;
+  /** Asset.location ถ้าไม่มีใช้ชื่อห้องในผังอาคาร — ตัวที่แยกเครื่องรุ่นเดียวกันออกจากกันได้จริง */
+  place: string | null;
+  department: string | null;
+  serialNo: string | null;
   needsDisposal: boolean;
 };
+
+/** บรรทัดที่สองของแถว/การ์ดที่เลือกแล้ว: สถานที่ · แผนก · ผู้ใช้ (ไม่มีทั้งสามค่อยโชว์หมวด) */
+export function assetHitWhere(a: AssetHit): string {
+  return [a.place, a.department, a.user].filter(Boolean).join(" · ") || a.category;
+}
+
+/** ป้ายสถานะเฉพาะเครื่องที่ไม่ได้ "ใช้งาน" ปกติ — เลือกเครื่องที่ส่งซ่อม/ยกเลิกอยู่แล้วโดยไม่รู้ตัวคือจุดที่พลาดบ่อย */
+export function AssetHitStatus({ status }: { status: string }) {
+  if (status === "active") return null;
+  const tone = status === "repair" ? "bg-warm/12 text-warm" : status === "spare" ? "bg-muted text-muted-foreground" : "bg-destructive/10 text-destructive";
+  return <span className={cn("shrink-0 rounded px-1.5 py-px text-2xs font-medium", tone)}>{ASSET_STATUS_LABEL[status as AssetStatus] ?? status}</span>;
+}
 
 // เกิน 30 แถวค่อย virtualize — browse-by-category บางหมวด (เช่นคอมพิวเตอร์ ~219 ตัว) เปิดมาแล้ว
 // scroll หนักถ้า render ทุก DOM node พร้อมกัน แต่ list สั้นๆ ไม่คุ้มความซับซ้อนของ virtualizer
@@ -211,9 +229,14 @@ export function AssetPicker({
                       v.index === activeIndex ? "bg-foreground/[0.06]" : "hover:bg-foreground/[0.04]"
                     )}
                   >
-                    <span className="w-full min-w-0 truncate"><span className="font-mono text-xs text-primary">{r.assetId}</span> <span className="text-xs text-muted-foreground">{r.label}</span></span>
+                    <span className="flex w-full min-w-0 items-center gap-1.5">
+                      <span className="min-w-0 truncate"><span className="font-mono text-xs text-primary">{r.assetId}</span> <span className="text-xs text-foreground">{r.label}</span></span>
+                      <AssetHitStatus status={r.status} />
+                    </span>
+                    {/* สถานที่ขึ้นต้นเสมอ แม้หน้านั้นจะส่ง renderMeta ของตัวเองมา — เครื่องรุ่นเดียวกันหลายเครื่อง
+                        (เช่นเครื่องพิมพ์ 14004/14005 ต่างกันแค่ชั้น) แยกกันได้ด้วยสถานที่เท่านั้น */}
                     <span className="w-full min-w-0 truncate text-2xs text-muted-foreground">
-                      {renderMeta ? renderMeta(r) : <>{r.category}{r.user ? ` · ${r.user}` : ""}</>}
+                      {renderMeta ? <>{r.place ? `${r.place} · ` : ""}{renderMeta(r)}</> : assetHitWhere(r)}
                     </span>
                   </button>
                 );

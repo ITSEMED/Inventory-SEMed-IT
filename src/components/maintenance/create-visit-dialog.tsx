@@ -3,26 +3,26 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Plus, Check, Search } from "lucide-react";
+import { Plus, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
+import { AssetPicker, AssetHitStatus, assetHitWhere, type AssetHit } from "@/components/assets/asset-picker";
 import { Field } from "@/components/ui/field";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 import { VisitFields, emptyVisitForm, validateVisitForm, submitVisitForm, type VisitForm, type VendorOption } from "./visit-fields";
 
-export type AssetOption = { id: number; assetId: string; label: string; categoryCode: string; categoryNameTh: string };
+/** เครื่องที่ส่งเข้ามาล่วงหน้า (หน้ารายละเอียดอุปกรณ์) — ต้องการแค่ id/รหัส/ชื่อ ไม่ต้องครบทุกช่องของ AssetHit */
+export type AssetOption = { id: number; assetId: string; label: string };
+type PickedAsset = AssetOption & Partial<AssetHit>;
 export type { VendorOption };
 
 export function CreateVisitDialog({
-  assets,
   vendors,
   prefillAsset,
   triggerLabel,
   triggerVariant = "primary",
 }: {
-  assets: AssetOption[];
   vendors: VendorOption[];
   prefillAsset?: AssetOption;
   triggerLabel?: string;
@@ -31,20 +31,15 @@ export function CreateVisitDialog({
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [pending, start] = useTransition();
-  const [query, setQuery] = useState("");
-  const [picked, setPicked] = useState<AssetOption | null>(prefillAsset ?? null);
+  const [picked, setPicked] = useState<PickedAsset | null>(prefillAsset ?? null);
   const [form, setForm] = useState<VisitForm>(emptyVisitForm);
   const [pickError, setPickError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
 
   const vendorNames = vendors.map((v) => v.name);
-  const q = query.trim().toLowerCase();
-  const results = q
-    ? assets.filter((a) => a.assetId.toLowerCase().includes(q) || a.label.toLowerCase().includes(q)).slice(0, 30)
-    : [];
 
   function reset() {
-    setQuery(""); setPicked(prefillAsset ?? null); setForm(emptyVisitForm());
+    setPicked(prefillAsset ?? null); setForm(emptyVisitForm());
   }
 
   const isDirty = open && (
@@ -80,37 +75,30 @@ export function CreateVisitDialog({
           <DialogHeader><DialogTitle>บันทึกการเข้าซ่อมบำรุง (on-site)</DialogTitle></DialogHeader>
           <form onSubmit={submit} className="contents">
           <div className="grid gap-3">
+            {/* ใช้ AssetPicker กลาง (ค้นจาก server) แทนรายการในหน้าเอง — เดิมแต่ละแถวโชว์แค่ "14004 Kyocera"
+                ทั้งที่ 14005 ก็ขึ้น "Kyocera" เหมือนกันทุกตัว (ต่างกันแค่ชั้น) และรวมเครื่องที่ยกเลิกไปแล้วด้วย */}
             {!prefillAsset && (
-              <Field label="อุปกรณ์" required error={pickError ?? undefined} hint={picked || pickError ? undefined : "ค้นหาด้วย Asset ID, ชื่อเครื่อง, ยี่ห้อ"}>
+              <Field label="อุปกรณ์" required error={pickError ?? undefined} hint={picked || pickError ? undefined : 'ค้นหาด้วย Asset ID, ชื่อ, รุ่น, S/N, สถานที่, แผนก — พิมพ์หลายคำได้ เช่น "5054 ชั้น 4"'}>
                 {picked ? (
                   <div className="flex items-start gap-2 rounded-xl border border-primary/30 bg-primary/5 px-3 py-2">
                     <Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
                     <div className="min-w-0 flex-1">
-                      <span className="font-mono text-xs text-primary">{picked.assetId}</span>{" "}
-                      <span className="text-xs text-muted-foreground">{picked.label}</span>
+                      <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                        <span className="font-mono text-xs text-primary">{picked.assetId}</span>
+                        <span className="text-xs text-foreground">{picked.label}</span>
+                        {picked.status && <AssetHitStatus status={picked.status} />}
+                      </div>
+                      {picked.category !== undefined && (
+                        <p className="mt-0.5 text-2xs text-muted-foreground">
+                          {assetHitWhere(picked as AssetHit)}
+                          {picked.serialNo ? ` · S/N ${picked.serialNo}` : ""}
+                        </p>
+                      )}
                     </div>
-                    <button type="button" onClick={() => setPicked(null)} className="shrink-0 text-xs text-muted-foreground hover:text-foreground">เปลี่ยน</button>
+                    <button type="button" onClick={() => setPicked(null)} className="tap-target shrink-0 text-xs text-muted-foreground hover:text-foreground">เปลี่ยน</button>
                   </div>
                 ) : (
-                  <>
-                    <div className="relative">
-                      <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-                      <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="ค้นหา Asset ID, ชื่อ, ยี่ห้อ..." className="pl-9" />
-                    </div>
-                    {q && (
-                      <div className="max-h-48 overflow-y-auto rounded-xl border border-border">
-                        {results.length === 0 && <div className="px-3 py-2 text-xs text-muted-foreground">ไม่พบอุปกรณ์</div>}
-                        {results.map((a) => (
-                          <button key={a.id} type="button" onClick={() => { setPicked(a); setQuery(""); }}
-                            className="flex w-full items-center gap-2 border-b border-border px-3 py-2 text-left last:border-0 hover:bg-foreground/[0.04]">
-                            <span className="font-mono text-xs text-primary">{a.assetId}</span>
-                            <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">{a.label}</span>
-                            <span className="shrink-0 text-2xs text-muted-foreground">{a.categoryNameTh}</span>
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                  </>
+                  <AssetPicker autoFocus onPick={(a) => { setPicked(a); setPickError(null); }} />
                 )}
               </Field>
             )}

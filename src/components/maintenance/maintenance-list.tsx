@@ -16,7 +16,7 @@ import { Field } from "@/components/ui/field";
 import { deleteMaintenanceVisit } from "@/lib/actions/maintenance-visits";
 import { formatDate, formatCurrency } from "@/lib/utils";
 import { timeAgo } from "@/lib/utils/time-ago";
-import { CreateVisitDialog, type AssetOption, type VendorOption } from "./create-visit-dialog";
+import { CreateVisitDialog, type VendorOption } from "./create-visit-dialog";
 import type { VisitDetailFull } from "./visit-detail-dialog";
 
 export type VisitRow = VisitDetailFull & {
@@ -34,7 +34,7 @@ const KIND_LABEL: Record<string, string> = { corrective: "ซ่อมเสี�
 // วันของรอบล่าสุด ไม่ใช่ visitDate ของหัวใบ (นั่นคือวันของรอบแรกเสมอ — ดูคอมเมนต์ใน schema)
 const lastRoundDate = (v: VisitRow) => v.rounds[v.rounds.length - 1]?.visitDate ?? v.visitDate;
 
-export function MaintenanceList({ visits, assets, vendors }: { visits: VisitRow[]; assets: AssetOption[]; vendors: VendorOption[] }) {
+export function MaintenanceList({ visits, vendors }: { visits: VisitRow[]; vendors: VendorOption[] }) {
   const router = useRouter();
   const [pendingDelete, setPendingDelete] = useState<VisitRow | null>(null);
   const [deleting, startDelete] = useTransition();
@@ -89,7 +89,7 @@ export function MaintenanceList({ visits, assets, vendors }: { visits: VisitRow[
               <p className="text-xs text-muted-foreground">บันทึกการเข้างานหน้างาน · เก็บลายเซ็นช่าง/ร้าน · แยกค่าอะไหล่+ค่าแรง</p>
             </div>
           </div>
-          <CreateVisitDialog assets={assets} vendors={vendors} />
+          <CreateVisitDialog vendors={vendors} />
         </div>
       </div>
 

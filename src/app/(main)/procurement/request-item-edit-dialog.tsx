@@ -44,7 +44,7 @@ export function RequestItemEditDialog({ item, requestId, stockPick, categories, 
     requestKind: (item.requestKind as ProcItemDraft["requestKind"]) ?? "new",
     categoryId: item.categoryId != null ? String(item.categoryId) : "",
     oldAsset: item.oldAssetId != null
-      ? { id: item.oldAssetId, assetId: item.oldAssetLabel ?? "", label: item.oldAssetLabel ?? "", category: "", status: "", user: null, needsDisposal: false }
+      ? { id: item.oldAssetId, assetId: item.oldAssetLabel ?? "", label: item.oldAssetLabel ?? "", category: "", status: "", user: null, place: null, department: null, serialNo: null, needsDisposal: false }
       : null,
   }));
   const isNew = item.id == null;
@@ -58,7 +58,7 @@ export function RequestItemEditDialog({ item, requestId, stockPick, categories, 
     requestKind: (item.requestKind as ProcItemDraft["requestKind"]) ?? "new",
     categoryId: item.categoryId != null ? String(item.categoryId) : "",
     oldAsset: item.oldAssetId != null
-      ? { id: item.oldAssetId, assetId: item.oldAssetLabel ?? "", label: item.oldAssetLabel ?? "", category: "", status: "", user: null, needsDisposal: false }
+      ? { id: item.oldAssetId, assetId: item.oldAssetLabel ?? "", label: item.oldAssetLabel ?? "", category: "", status: "", user: null, place: null, department: null, serialNo: null, needsDisposal: false }
       : null,
   };
   const isDirty = JSON.stringify(draft) !== JSON.stringify(initialDraft);

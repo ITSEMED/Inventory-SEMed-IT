@@ -144,9 +144,8 @@ function MaintenanceHistoryCard({
           )}
         </h2>
         <CreateVisitDialog
-          assets={[]}
           vendors={vendors}
-          prefillAsset={{ id: assetDbId, assetId: assetIdStr, label: assetLabel, categoryCode: "", categoryNameTh: "" }}
+          prefillAsset={{ id: assetDbId, assetId: assetIdStr, label: assetLabel }}
           triggerLabel="บันทึกการเข้าซ่อม"
           triggerVariant={prominent ? "primary" : "outline"}
         />
