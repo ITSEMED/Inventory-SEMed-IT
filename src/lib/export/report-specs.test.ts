@@ -14,7 +14,7 @@ const EMPTY_WIPE_EVIDENCE = {
 // ใส่ก้อนว่างกันพังตรงนี้เช่นเดียวกับ EMPTY_WIPE_EVIDENCE ด้านบน
 const EMPTY_KPI_COMPLETENESS: never[] = [];
 
-test("health spec: 4 KPIs + flat issue table", () => {
+test("health spec: ตารางสรุปจำนวนต่อกฎ + ตัวอย่างรายการ", () => {
   const spec = buildHealthSpec({
     score: 92, counts: { critical: 1, warning: 2, info: 0 },
     groups: [
@@ -24,9 +24,22 @@ test("health spec: 4 KPIs + flat issue table", () => {
   });
   assert.equal(spec.kpis?.length, 4);
   assert.equal(spec.kpis?.[0].value, "92%");
-  assert.deepEqual(spec.table?.columns, ["ระดับ", "กฎ", "อุปกรณ์", "รายละเอียด"]);
-  assert.equal(spec.table?.rows.length, 3); // 1 + 2 issues
-  assert.equal(spec.table?.rows[0][1], "Serial ซ้ำ");
+  assert.deepEqual(spec.table?.columns, ["ระดับ", "กฎ", "จำนวน"]);
+  assert.deepEqual(spec.table?.rows, [["รุนแรง", "Serial ซ้ำ", "1"], ["เตือน", "ไม่มี Serial", "2"]]);
+  assert.deepEqual(spec.tables?.[0].columns, ["ระดับ", "กฎ", "อุปกรณ์", "รายละเอียด"]);
+  assert.equal(spec.tables?.[0].rows.length, 3); // ไม่เกินเพดาน = ครบทุกรายการ ไม่มีบรรทัด "และอีก"
+});
+
+test("health spec: ตัวอย่างไม่เกิน 20 ต่อกฎ + บอกจำนวนที่ตัดออก (PDF 4,000 แถวสร้างไม่ทัน)", () => {
+  const issues = Array.from({ length: 1535 }, (_, i) => ({ label: `A${i}`, detail: "-" }));
+  const spec = buildHealthSpec({
+    score: 50, counts: { critical: 0, warning: 1535, info: 0 },
+    groups: [{ severity: "warning", title: "ไม่มี Serial", issues }],
+  });
+  assert.deepEqual(spec.table?.rows, [["เตือน", "ไม่มี Serial", "1,535"]]);
+  const rows = spec.tables?.[0].rows ?? [];
+  assert.equal(rows.length, 21);
+  assert.match(rows[20][3], /และอีก 1,515 รายการ/);
 });
 
 test("lifecycle spec: KPIs + forecast bars + row table", () => {

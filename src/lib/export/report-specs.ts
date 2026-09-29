@@ -23,6 +23,9 @@ export type HealthSpecInput = {
   preparedBy?: PreparedBy;
 };
 
+/** ตัวอย่างรายการต่อกฎใน PDF สุขภาพข้อมูล */
+const HEALTH_SAMPLE_PER_RULE = 20;
+
 export function buildHealthSpec(input: HealthSpecInput): ReportSpec {
   const scoreTone = input.score >= 80 ? "ok" : input.score >= 60 ? "warn" : "critical";
   return {
@@ -50,12 +53,26 @@ export function buildHealthSpec(input: HealthSpecInput): ReportSpec {
         ],
       },
     ],
+    // ตารางสรุปครบทุกกฎ (จำนวนจริงทั้งหมด) + ตัวอย่างรายการกฎละไม่เกิน HEALTH_SAMPLE_PER_RULE — เดิมใส่ทุกรายการ
+    // ~4,000 แถว (~150 หน้า) react-pdf สร้างในเบราว์เซอร์ไม่ทัน 45 วินาที ดาวน์โหลดไม่ได้เลย (2569-09-29)
+    // รายการเต็มยังดูได้ที่หน้า /health
     table: {
-      heading: "รายการที่ต้องแก้",
+      heading: "สรุปจำนวนตามกฎ",
+      columns: ["ระดับ", "กฎ", "จำนวน"],
+      colFlex: [1, 5, 1.2],
+      rows: input.groups.map((g) => [SEV_TH[g.severity] ?? g.severity, g.title, num(g.issues.length)]),
+    },
+    tables: [{
+      heading: `ตัวอย่างรายการที่ต้องแก้ (กฎละไม่เกิน ${HEALTH_SAMPLE_PER_RULE} รายการ — รายการทั้งหมดดูได้ที่หน้าสุขภาพข้อมูลในระบบ)`,
       columns: ["ระดับ", "กฎ", "อุปกรณ์", "รายละเอียด"],
       colFlex: [1, 2.5, 2.5, 3.5],
-      rows: input.groups.flatMap((g) => g.issues.map((i) => [SEV_TH[g.severity] ?? g.severity, g.title, i.label, i.detail])),
-    },
+      rows: input.groups.flatMap((g) => {
+        const sev = SEV_TH[g.severity] ?? g.severity;
+        const rows = g.issues.slice(0, HEALTH_SAMPLE_PER_RULE).map((i) => [sev, g.title, i.label, i.detail]);
+        const rest = g.issues.length - HEALTH_SAMPLE_PER_RULE;
+        return rest > 0 ? [...rows, [sev, g.title, "…", `และอีก ${num(rest)} รายการ`]] : rows;
+      }),
+    }],
     appendix: true,
   };
 }
