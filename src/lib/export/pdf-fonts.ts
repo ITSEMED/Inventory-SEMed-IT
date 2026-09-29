@@ -50,7 +50,7 @@ export function registerPdfFonts() {
     ? new Intl.Segmenter("th", { granularity: "word" })
     : null;
   Font.registerHyphenationCallback((word) => {
-    if (!THAI_CHAR.test(word)) return [word];
+    if (!THAI_CHAR.test(word)) return splitCodeAtHyphens(word);
     const parts = segmenter
       ? Array.from(segmenter.segment(word), (s) => s.segment)
       : Array.from(word); // fallback: ตัดได้ทีละอักษร ดีกว่าตัดไม่ได้เลย
@@ -62,6 +62,24 @@ export function registerPdfFonts() {
     });
     return withBreaks;
   });
+}
+
+/**
+ * รหัสยาวที่ไม่มีช่องว่าง เช่นเลขที่เอกสาร "RQ-20260929-0001" เดิมคืนทั้งก้อนเป็นคำเดียว — ถ้ากว้างกว่า
+ * คอลัมน์ตาราง react-pdf ตัดบรรทัดไม่ได้ ข้อความจึงล้นออกไปทับเซลล์ข้างๆ (บั๊กจริง 2569-09-29:
+ * เลขคำร้องทับชื่อผู้แจ้งใน PDF รายงานคำร้อง) — ให้ตัดบรรทัดได้หลังขีด `-` ที่อยู่ระหว่างตัวอักษร/ตัวเลข
+ * เท่านั้น คั่นด้วย ZWNBSP แบบเดียวกับคำไทย (ไม่แทรกยัติภังค์เพิ่ม ขีดเดิมยังอยู่ที่ท้ายบรรทัด)
+ * ตัวเลขติดลบ "-12" / ช่วง "(-12%)" ไม่โดนแตะ เพราะหน้าขีดไม่ใช่ตัวอักษร/ตัวเลข
+ */
+export function splitCodeAtHyphens(word: string): string[] {
+  const parts = word.split(/(?<=[A-Za-z0-9]-)(?=[A-Za-z0-9])/);
+  if (parts.length < 2) return [word];
+  const out: string[] = [];
+  parts.forEach((p, i) => {
+    out.push(p);
+    if (i < parts.length - 1) out.push(INVISIBLE_BREAK);
+  });
+  return out;
 }
 
 /**

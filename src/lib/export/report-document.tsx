@@ -187,6 +187,15 @@ function Bars({ items, styles }: { items: { name: string; count: number }[]; sty
   );
 }
 
+/**
+ * ห้าม react-pdf ตัดบรรทัดแบบแทรกยัติภังค์ในเซลล์ตาราง — textkit สร้างจุดตัด "penalty" (ตัดแล้วเติม `-`)
+ * ทุกรอยต่อคำที่ไม่ได้ตามด้วยช่องว่างจริง รวมถึงรอยต่อคำไทยที่ hyphenation callback ซอยไว้ (pdf-fonts.ts)
+ * ทำให้เกิดขีดปลอม เช่น "พิทักษ์-วัฒนานนท์", "29 ก.ย-/. 2569" (บั๊กจริง 2569-09-29) — penalty = infinity
+ * (10000 ของ textkit) = ห้ามตัดตรงนั้น เหลือจุดตัดล่องหน (ZWNBSP) ที่ไม่เติมขีดให้ใช้แทน
+ */
+// type ของ <Text> ไม่ประกาศ prop นี้ แต่ layout ของ react-pdf อ่าน node.props.hyphenationPenalty จริง
+const NO_HYPHEN_BREAK = { hyphenationPenalty: 10000 } as unknown as Record<string, never>;
+
 function TableBlockView({ block, flexFallback, styles, palette }: {
   block: TableBlock; flexFallback?: number[]; styles: Styles; palette: ReportPalette;
 }) {
@@ -197,13 +206,13 @@ function TableBlockView({ block, flexFallback, styles, palette }: {
       <View style={styles.table}>
         <View style={styles.tHead} fixed>
           {block.columns.map((c, i) => (
-            <Text key={i} style={[styles.th, { flex: flex[i] ?? 1 }, i === block.columns.length - 1 ? { borderRightWidth: 0 } : {}]}>{safeText(c)}</Text>
+            <Text key={i} {...NO_HYPHEN_BREAK} style={[styles.th, { flex: flex[i] ?? 1 }, i === block.columns.length - 1 ? { borderRightWidth: 0 } : {}]}>{safeText(c)}</Text>
           ))}
         </View>
         {block.rows.map((row, ri) => (
           <View key={ri} style={[styles.tRow, ri % 2 === 1 ? { backgroundColor: palette.zebra } : {}]} wrap={false}>
             {row.map((cell, ci) => (
-              <Text key={ci} style={[styles.td, { flex: flex[ci] ?? 1 }, ci === row.length - 1 ? { borderRightWidth: 0 } : {}]}>{safeText(cell)}</Text>
+              <Text key={ci} {...NO_HYPHEN_BREAK} style={[styles.td, { flex: flex[ci] ?? 1 }, ci === row.length - 1 ? { borderRightWidth: 0 } : {}]}>{safeText(cell)}</Text>
             ))}
           </View>
         ))}

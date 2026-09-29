@@ -340,6 +340,8 @@ export function RepairRequestsReport({
         filterSummary: filterSummary(),
         preparedBy,
         appendix: true,
+        // ตาราง 8 คอลัมน์ในแนวตั้งแคบเกิน เลขคำร้องล้นทับชื่อผู้แจ้ง (2569-09-29) — พลิกหน้าภาคผนวกเป็นแนวนอน
+        appendixOrientation: "landscape",
         kpis: [
           { label: "ทั้งหมด", value: String(stats.total) },
           { label: statusLabel("new"), value: String(stats.new) },
@@ -363,7 +365,7 @@ export function RepairRequestsReport({
         table: {
           heading: `รายการคำร้อง (${filtered.length} รายการ)`,
           columns: ["เลขที่", "ผู้แจ้ง", "แผนก", "ประเภท", "ด่วน", "สถานะ", "วันที่แจ้ง", "ผลการซ่อม"],
-          colFlex: [1.4, 1.7, 1.2, 1.7, 0.8, 1.4, 1.2, 1.3],
+          colFlex: [1.9, 1.8, 1.5, 1.6, 0.8, 1.3, 1.3, 1.2],
           rows: filtered.map((r) => [
             r.requestNo,
             r.reporterName,
