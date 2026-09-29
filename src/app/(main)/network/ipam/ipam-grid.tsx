@@ -6,7 +6,8 @@ import { useTransition } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import { Network, Building2, Pencil, Plus, Check, X, Layers } from "lucide-react";
+import { Network, Building2, Pencil, Plus, Check, X, Layers, Copy, ChevronRight } from "lucide-react";
+import { ScrollRow } from "@/components/ui/scroll-row";
 import { renameSite, createSite } from "@/lib/actions/sites";
 import { ROOM } from "@/lib/room-palette";
 
@@ -76,34 +77,34 @@ function SiteManager({ siteRecords, activeSiteName }: { siteRecords: SiteRecord[
         <>
           {active && (
             <button onClick={() => { setName(active.name); setMode("rename"); }}
-              className="inline-flex items-center gap-1 rounded-lg border border-border bg-card px-2.5 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground">
-              <Pencil className="h-3 w-3" /> แก้ชื่อ “{active.name}”
+              className="inline-flex min-w-0 max-w-full items-center gap-1 rounded-lg border border-border bg-card px-2.5 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground max-sm:min-h-11">
+              <Pencil className="h-3 w-3 shrink-0" /> <span className="truncate">แก้ชื่อ “{active.name}”</span>
             </button>
           )}
           <button onClick={() => { setCode(""); setName(""); setMode("add"); }}
-            className="inline-flex items-center gap-1 rounded-lg border border-primary/30 bg-primary/10 px-2.5 py-1.5 text-xs font-medium text-primary hover:bg-primary/15">
+            className="inline-flex items-center gap-1 rounded-lg border border-primary/30 bg-primary/10 px-2.5 py-1.5 text-xs font-medium text-primary hover:bg-primary/15 max-sm:min-h-11">
             <Plus className="h-3 w-3" /> เพิ่มอาคาร/คลินิก
           </button>
         </>
       )}
       {mode === "rename" && (
-        <div className="flex items-center gap-1.5">
+        <div className="flex w-full items-center gap-1.5 sm:w-auto">
           <input autoFocus value={name} onChange={(e) => setName(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter") doRename(); if (e.key === "Escape") setMode(null); }}
-            className="h-8 w-56 rounded-lg border border-border bg-background px-2.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary/50" />
-          <button onClick={doRename} disabled={pending} className="rounded-lg bg-primary/15 p-1.5 text-primary hover:bg-primary/25"><Check className="h-3.5 w-3.5" /></button>
-          <button onClick={() => setMode(null)} className="rounded-lg p-1.5 text-muted-foreground hover:bg-muted"><X className="h-3.5 w-3.5" /></button>
+            aria-label="ชื่ออาคาร/คลินิก" className="h-11 min-w-0 flex-1 rounded-lg sm:h-8 sm:w-56 sm:flex-none border border-border bg-background px-2.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary/50" />
+          <button onClick={doRename} disabled={pending} aria-label="บันทึก" className="grid place-items-center rounded-lg bg-primary/15 p-1.5 text-primary hover:bg-primary/25 max-sm:size-11"><Check className="h-3.5 w-3.5" /></button>
+          <button onClick={() => setMode(null)} aria-label="ยกเลิก" className="grid place-items-center rounded-lg p-1.5 text-muted-foreground hover:bg-muted max-sm:size-11"><X className="h-3.5 w-3.5" /></button>
         </div>
       )}
       {mode === "add" && (
-        <div className="flex items-center gap-1.5">
+        <div className="flex w-full flex-wrap items-center gap-1.5 sm:w-auto sm:flex-nowrap">
           <input autoFocus value={code} onChange={(e) => setCode(e.target.value)} placeholder="รหัส เช่น LKB"
-            className="h-8 w-24 rounded-lg border border-border bg-background px-2.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary/50" />
+            aria-label="รหัส" className="h-11 w-24 rounded-lg sm:h-8 border border-border bg-background px-2.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary/50" />
           <input value={name} onChange={(e) => setName(e.target.value)} placeholder="ชื่อคลินิก/อาคาร"
             onKeyDown={(e) => { if (e.key === "Enter") doAdd(); if (e.key === "Escape") setMode(null); }}
-            className="h-8 w-52 rounded-lg border border-border bg-background px-2.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary/50" />
-          <button onClick={doAdd} disabled={pending || !code.trim() || !name.trim()} className="rounded-lg bg-primary/15 p-1.5 text-primary hover:bg-primary/25 disabled:opacity-40"><Check className="h-3.5 w-3.5" /></button>
-          <button onClick={() => setMode(null)} className="rounded-lg p-1.5 text-muted-foreground hover:bg-muted"><X className="h-3.5 w-3.5" /></button>
+            aria-label="ชื่อคลินิก/อาคาร" className="h-11 min-w-0 flex-1 rounded-lg sm:h-8 sm:w-52 sm:flex-none border border-border bg-background px-2.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary/50" />
+          <button onClick={doAdd} disabled={pending || !code.trim() || !name.trim()} aria-label="บันทึก" className="grid place-items-center rounded-lg bg-primary/15 p-1.5 text-primary hover:bg-primary/25 disabled:opacity-40 max-sm:size-11"><Check className="h-3.5 w-3.5" /></button>
+          <button onClick={() => setMode(null)} aria-label="ยกเลิก" className="grid place-items-center rounded-lg p-1.5 text-muted-foreground hover:bg-muted max-sm:size-11"><X className="h-3.5 w-3.5" /></button>
         </div>
       )}
     </div>
@@ -217,48 +218,82 @@ export function IpamGrid({ sites, siteRecords }: IpamGridProps) {
 
   const isCombined = selectedSite === ALL_KEY;
 
+  // ช่วง IP ว่างที่แจกได้ (.2–.253 — .1/.254 เป็น Gateway, .0/.255 จองไว้) — งานที่ทำบนมือถือบ่อยที่สุด
+  // ของหน้านี้คือ "หา IP ว่างให้เครื่องใหม่" ผังแจ็ค 256 ช่องตอบคำถามนี้ได้ช้าบนจอแคบ จึงสรุปเป็นช่วงให้อ่านตรง ๆ
+  const freeRanges: Array<[number, number]> = [];
+  for (let i = 2; i <= 253; i++) {
+    if (usedMap.has(i)) continue;
+    const last = freeRanges[freeRanges.length - 1];
+    if (last && last[1] === i - 1) last[1] = i;
+    else freeRanges.push([i, i]);
+  }
+  const firstFree = freeRanges[0]?.[0] ?? null;
+  const copyFirstFree = async () => {
+    if (firstFree === null) return;
+    const ip = `${activeSubnet}.${firstFree}`;
+    try {
+      await navigator.clipboard.writeText(ip);
+      toast.success(`คัดลอก ${ip} แล้ว`);
+    } catch {
+      toast.error(`คัดลอกไม่ได้ — IP ว่างตัวแรกคือ ${ip}`);
+    }
+  };
+
+  // สีตัวอย่างต้องตรงกับแจ็คจริง (getBlockStyle) — เดิมทุกช่องเป็นสีส้มเหมือนกันหมด อ่านแยกไม่ออก
+  const LEGEND = [
+    { swatch: "bg-[hsl(var(--rk-dev-hi))]", label: "ใช้งานอยู่" },
+    { swatch: "bg-[hsl(var(--rk-jackused-hi))]", label: "Gateway (.1, .254)" },
+    { swatch: "bg-[hsl(var(--rk-jackfree-lo))] opacity-60", label: "ว่าง" },
+    { swatch: "bg-[hsl(var(--rk-jackoff-lo)/0.5)]", label: "Reserved (.0, .255)" },
+  ];
+
   return (
-    <div className="space-y-5">
-      {/* Site Manager */}
-      <div className="flex items-center justify-between gap-3">
+    <div className="flex flex-col gap-5">
+      {/* Site Manager — บนมือถือย้ายไปท้ายหน้า: แก้ชื่อ/เพิ่มอาคารนาน ๆ ทำที ไม่ควรกินพื้นที่จอแรก */}
+      <div className="flex flex-wrap items-center justify-between gap-3 max-sm:order-last max-sm:border-t max-sm:border-border max-sm:pt-4">
         <p className="text-xs text-muted-foreground">
+          <span className="sm:hidden">จัดการอาคาร/คลินิก · </span>
           {isCombined ? "รวม IP ทุกอาคาร/คลินิกในวงเดียวกัน" : "แยกตามอาคาร/คลินิก"}
         </p>
         <SiteManager siteRecords={siteRecords} activeSiteName={currentSite?.siteName ?? ""} />
       </div>
 
-      {/* Site Selector */}
+      {/* Site Selector — มือถือเป็นแถวปัดข้าง (ชิปชื่อยาวซ้อนกันหลายบรรทัดกินจอแรกไปครึ่งหนึ่ง) */}
       {sites.length > 1 && (
-        <div className="flex flex-wrap gap-2 border-b border-border pb-4">
-          {sites.map((s) => (
-            <button
-              key={s.siteKey}
-              onClick={() => {
-                setSelectedSite(s.siteKey); setListPage(1);
-                setSelectedSubnet(s.subnets[0]?.subnet ?? ""); setListPage(1);
-                setSelectedOctet(null);
-              }}
-              className={cn(
-                "flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold font-manrope transition-all",
-                selectedSite === s.siteKey
-                  ? "border-warm/50 bg-warm/12 text-warm shadow-sm"
-                  : s.siteKey === ALL_KEY
-                  ? "border-[hsl(var(--rk-hud-accent)/0.4)] bg-[hsl(var(--rk-hud-accent)/0.08)] text-[hsl(var(--rk-hud-accent))] hover:bg-[hsl(var(--rk-hud-accent)/0.15)]"
-                  : "border-border bg-card text-muted-foreground hover:border-border/80 hover:bg-foreground/[0.04] hover:text-foreground"
-              )}
-            >
-              {s.siteKey === ALL_KEY ? <Layers className="h-3.5 w-3.5" /> : <Building2 className="h-3.5 w-3.5" />}
-              {s.siteName}
-              <span
+        <div className="border-b border-border pb-4">
+          <ScrollRow label="เลือกอาคาร/คลินิก" activeKey={selectedSite} edge="page" innerClassName="flex gap-2 sm:flex-wrap">
+            {sites.map((s) => (
+              <button
+                key={s.siteKey}
+                type="button"
+                aria-pressed={selectedSite === s.siteKey}
+                onClick={() => {
+                  setSelectedSite(s.siteKey); setListPage(1);
+                  setSelectedSubnet(s.subnets[0]?.subnet ?? "");
+                  setSelectedOctet(null);
+                }}
                 className={cn(
-                  "ml-0.5 rounded-md px-1.5 py-0.5 text-2xs tabular-nums",
-                  selectedSite === s.siteKey ? "bg-warm/12 text-warm" : "bg-muted text-muted-foreground"
+                  "flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border px-3.5 py-2 text-xs font-semibold font-manrope transition-all max-sm:min-h-11",
+                  selectedSite === s.siteKey
+                    ? "border-warm/50 bg-warm/12 text-warm shadow-sm"
+                    : s.siteKey === ALL_KEY
+                    ? "border-[hsl(var(--rk-hud-accent)/0.4)] bg-[hsl(var(--rk-hud-accent)/0.08)] text-[hsl(var(--rk-hud-accent))] hover:bg-[hsl(var(--rk-hud-accent)/0.15)]"
+                    : "border-border bg-card text-muted-foreground hover:border-border/80 hover:bg-foreground/[0.04] hover:text-foreground"
                 )}
               >
-                {s.count}
-              </span>
-            </button>
-          ))}
+                {s.siteKey === ALL_KEY ? <Layers className="h-3.5 w-3.5" /> : <Building2 className="h-3.5 w-3.5" />}
+                {s.siteName}
+                <span
+                  className={cn(
+                    "ml-0.5 rounded-md px-1.5 py-0.5 text-2xs tabular-nums",
+                    selectedSite === s.siteKey ? "bg-warm/12 text-warm" : "bg-muted text-muted-foreground"
+                  )}
+                >
+                  {s.count}
+                </span>
+              </button>
+            ))}
+          </ScrollRow>
         </div>
       )}
 
@@ -267,12 +302,14 @@ export function IpamGrid({ sites, siteRecords }: IpamGridProps) {
         {subnets.map((s) => (
           <button
             key={s.subnet}
+            type="button"
+            aria-pressed={activeSubnet === s.subnet}
             onClick={() => {
               setSelectedSubnet(s.subnet); setListPage(1);
               setSelectedOctet(null);
             }}
             className={cn(
-              "rounded-xl border px-3 py-1.5 text-xs font-medium font-manrope transition-all",
+              "rounded-xl border px-3 py-1.5 text-xs font-medium font-manrope transition-all max-sm:min-h-11",
               activeSubnet === s.subnet
                 ? "border-warm/40 bg-warm/12 text-warm"
                 : "border-border bg-card text-muted-foreground hover:border-border/80 hover:bg-foreground/[0.04] hover:text-foreground"
@@ -293,15 +330,11 @@ export function IpamGrid({ sites, siteRecords }: IpamGridProps) {
         ))}
       </div>
 
-      {/* Stats Bar */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      {/* Stats Bar — มือถือตัดการ์ด Subnet (ชิปด้านบนบอกอยู่แล้ว) เหลือ 3 ตัวเลขแถวเดียว */}
+      <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 sm:gap-3">
         {[
-          { label: "Subnet", value: `${activeSubnet}.0/24`, mono: true },
-          {
-            label: "ใช้งานอยู่",
-            value: usedCount.toString(),
-            accent: "text-warm",
-          },
+          { label: "Subnet", value: `${activeSubnet}.0/24`, mono: true, desktopOnly: true },
+          { label: "ใช้งานอยู่", value: usedCount.toString(), accent: "text-warm" },
           { label: "ว่าง", value: freeCount.toString(), accent: "text-primary" },
           {
             label: "Utilization",
@@ -316,9 +349,12 @@ export function IpamGrid({ sites, siteRecords }: IpamGridProps) {
         ].map((stat) => (
           <div
             key={stat.label}
-            className="rounded-xl border border-border bg-card px-4 py-3"
+            className={cn(
+              "min-w-0 rounded-xl border border-border bg-card px-3 py-2.5 sm:px-4 sm:py-3",
+              stat.desktopOnly && "hidden sm:block"
+            )}
           >
-            <p className="text-xs text-muted-foreground">{stat.label}</p>
+            <p className="truncate text-xs text-muted-foreground">{stat.label}</p>
             <p
               className={cn(
                 "mt-0.5 font-manrope text-lg font-bold tabular-nums",
@@ -337,34 +373,88 @@ export function IpamGrid({ sites, siteRecords }: IpamGridProps) {
         <div
           className={cn(
             "h-full rounded-full transition-all duration-500",
-            utilPct >= 80
-              ? "bg-destructive"
-              : utilPct >= 60
-              ? "bg-warm"
-              : "bg-warm"
+            utilPct >= 80 ? "bg-destructive" : "bg-warm"
           )}
           style={{ width: `${utilPct}%` }}
         />
       </div>
 
+      {/* IP ว่าง — ช่วงที่แจกได้ + ปุ่มคัดลอกตัวแรก */}
+      <div className="rounded-xl border border-border bg-card p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="font-manrope text-sm font-semibold text-foreground">IP ว่างที่แจกได้</h3>
+          {firstFree !== null && (
+            <button
+              type="button"
+              onClick={copyFirstFree}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-primary/30 bg-primary/10 px-3 py-1.5 text-xs font-medium text-primary hover:bg-primary/15 max-sm:min-h-11"
+            >
+              <Copy className="h-3.5 w-3.5" />
+              คัดลอก <span className="font-mono">{activeSubnet}.{firstFree}</span>
+            </button>
+          )}
+        </div>
+        {freeRanges.length === 0 ? (
+          <p className="mt-2 text-sm text-destructive">วงนี้เต็มแล้ว ไม่มี IP ว่าง</p>
+        ) : (
+          <p className="mt-2 font-mono text-xs leading-relaxed text-muted-foreground">
+            {freeRanges.map(([a, b], idx) => (
+              <span key={a}>
+                <span className="text-foreground">.{a}{a !== b && `–${b}`}</span>
+                {idx < freeRanges.length - 1 && ", "}
+              </span>
+            ))}
+          </p>
+        )}
+      </div>
+
       {/* Legend */}
-      <div className="flex flex-wrap gap-4 text-xs text-muted-foreground">
-        {[
-          { color: "bg-warm/12 border border-warm/40", label: "ใช้งานอยู่" },
-          { color: "bg-warm/12 border border-warm/40", label: "Gateway (.1, .254)" },
-          { color: "bg-muted/30 border border-border/50", label: "ว่าง" },
-          { color: "bg-muted/20 border border-border/30", label: "Reserved (.0, .255)" },
-        ].map((l) => (
+      <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-muted-foreground">
+        {LEGEND.map((l) => (
           <span key={l.label} className="flex items-center gap-1.5">
-            <span className={cn("inline-block h-3 w-3 rounded-sm", l.color)} />
+            <span className={cn("inline-block h-3 w-3 rounded-sm", l.swatch)} />
             {l.label}
           </span>
         ))}
       </div>
 
-      {/* Grid + Tooltip panel — แผงข้อมูล w-64 shrink-0 (256px) ไม่ยอมหด บวก grid ที่หดได้เต็มที่
-          ก็ยังรวมกันแคบกว่า 320px ไม่พอ (ต้องการ 256+gap อย่างน้อย) มือถือจึงต้องวางซ้อนกันแทนเรียงข้าง */}
-      <div className="flex flex-wrap gap-4">
+      {/* มือถือ: ผังภาพรวม 16×16 พอดีจอ ไม่มีเลข ไม่ต้องปัดข้าง — ช่องกว้าง ~18px เล็กเกินจะกดแม่น
+          จึงเป็นภาพอย่างเดียว ดูรายละเอียด/กดเข้าเครื่องจากรายการด้านล่างแทน (เดิมเป็นกริด 608px
+          ต้องปัดข้างในกล่อง แจ็ค 28px ชิดกัน และกดแล้วแผงรายละเอียดโผล่ใต้กริดพ้นจอ มองไม่เห็นว่าเกิดอะไรขึ้น) */}
+      <div
+        className="rounded-lg border p-3 sm:hidden"
+        style={{ borderColor: "hsl(var(--rk-edge))", backgroundImage: "linear-gradient(180deg, hsl(var(--rk-chassis-1)), hsl(var(--rk-chassis-3)))" }}
+      >
+        <p className="sr-only">
+          ผังวง {activeSubnet}.0/24: ใช้งานอยู่ {usedCount} จาก 254 — รายชื่อเครื่องอยู่ในรายการด้านล่าง
+        </p>
+        <div aria-hidden="true" className="grid gap-[3px]" style={{ gridTemplateColumns: "repeat(16, minmax(0, 1fr))" }}>
+          {Array.from({ length: 256 }, (_, i) => {
+            const isUsed = usedMap.has(i) && !RESERVED_OCTETS.has(i) && !GATEWAY_OCTETS.has(i);
+            return (
+              <span
+                key={i}
+                className={cn(
+                  "aspect-square rounded-[2px]",
+                  RESERVED_OCTETS.has(i)
+                    ? "bg-[hsl(var(--rk-jackoff-lo)/0.5)]"
+                    : GATEWAY_OCTETS.has(i)
+                    ? "bg-[hsl(var(--rk-jackused-hi))]"
+                    : isUsed
+                    ? "bg-[hsl(var(--rk-dev-hi))]"
+                    : "bg-[hsl(var(--rk-jackfree-lo))] opacity-60"
+                )}
+              />
+            );
+          })}
+        </div>
+        <div aria-hidden="true" className="mt-1.5 flex justify-between text-2xs text-muted-foreground">
+          <span>.0</span><span>.255</span>
+        </div>
+      </div>
+
+      {/* Grid + Tooltip panel — เฉพาะจอ ≥sm (มือถือใช้ผังภาพรวมด้านบน + รายการด้านล่างแทน) */}
+      <div className="hidden flex-wrap gap-4 sm:flex">
         {/* 16×16 IP Grid — จำลอง patch panel จริง สีมาจาก --rk-* ตามธีมสว่าง/มืดของแอป เหมือน PortPanel */}
         <div className="relative min-w-0 flex-1 overflow-x-auto rounded-lg border p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.06),inset_0_-2px_6px_rgba(0,0,0,0.5),0_16px_30px_-18px_rgba(0,0,0,0.75)]" style={{ borderColor: "hsl(var(--rk-edge))", backgroundImage: "linear-gradient(180deg, hsl(var(--rk-chassis-1)), hsl(var(--rk-chassis-3)))" }}>
           {/* หมุดยึดมุมแผง */}
@@ -501,7 +591,7 @@ export function IpamGrid({ sites, siteRecords }: IpamGridProps) {
 
       {/* IP List Table — แบ่งหน้า ไม่งั้นวงที่ใช้เต็มจะยาวเป็นร้อยแถวจนหน้าเลื่อนไม่จบ */}
       <div className="rounded-xl border border-border bg-card">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-5 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3 sm:px-5">
           <h3 className="font-manrope text-sm font-semibold text-foreground">
             รายการ IP ที่ใช้งาน — {activeSubnet}.0/24
           </h3>
@@ -519,17 +609,27 @@ export function IpamGrid({ sites, siteRecords }: IpamGridProps) {
                 <Link
                   key={entry.assetId}
                   href={`/assets/item/${entry.assetId}`}
-                  className="flex items-center gap-4 px-5 py-3 text-sm transition-colors hover:bg-foreground/[0.02]"
+                  className="flex items-center gap-3 px-4 py-3 text-sm transition-colors hover:bg-foreground/[0.02] max-sm:min-h-14 sm:gap-4 sm:px-5"
                 >
-                  {/* w-36 + w-28 เดิม (144+112px) กิน 2 คอลัมน์คงที่บวก padding/gap ของแถวนี้
-                      รวมกันเกิน 320px อยู่แล้วก่อนถึงคอลัมน์ชื่ออุปกรณ์ด้วยซ้ำ — มือถือจึงย่อความกว้างลง */}
-                  <span className="w-20 shrink-0 font-mono text-xs font-semibold text-primary sm:w-36">
+                  {/* มือถือ: 2 บรรทัด (IP + ชื่อเครื่อง / รหัส · ประเภท · แผนก) — เดิมยัด IP กับรหัสอุปกรณ์
+                      ในคอลัมน์ 80px+64px ติดกันจนอ่านเป็นก้อนเดียว ชื่อเครื่องถูกตัดเหลือไม่กี่ตัวอักษร */}
+                  <span className="min-w-0 flex-1 sm:hidden">
+                    <span className="flex items-baseline gap-2">
+                      <span className="shrink-0 font-mono text-xs font-semibold text-primary">{entry.ip}</span>
+                      <span className="truncate text-xs text-foreground">{entry.deviceName ?? "—"}</span>
+                    </span>
+                    <span className="mt-0.5 block truncate text-2xs text-muted-foreground">
+                      {[entry.assetId, entry.category, entry.dept, isCombined ? entry.siteName : null].filter(Boolean).join(" · ")}
+                    </span>
+                  </span>
+                  <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground sm:hidden" />
+                  <span className="hidden w-36 shrink-0 font-mono text-xs font-semibold text-primary sm:block">
                     {entry.ip}
                   </span>
-                  <span className="w-16 shrink-0 truncate text-xs text-muted-foreground sm:w-28">
+                  <span className="hidden w-28 shrink-0 truncate text-xs text-muted-foreground sm:block">
                     {entry.assetId}
                   </span>
-                  <span className="flex-1 truncate text-xs text-foreground">
+                  <span className="hidden flex-1 truncate text-xs text-foreground sm:block">
                     {entry.deviceName ?? "—"}
                     {isCombined && (
                       <span className="ml-2 inline-flex items-center gap-0.5 rounded bg-[hsl(var(--rk-hud-accent)/0.1)] px-1.5 py-0.5 align-middle text-2xs font-medium text-[hsl(var(--rk-hud-accent))]">
@@ -549,12 +649,12 @@ export function IpamGrid({ sites, siteRecords }: IpamGridProps) {
         </div>
 
         {listTotalPages > 1 && (
-          <div className="flex items-center justify-between gap-2 border-t border-border px-5 py-2.5">
+          <div className="flex items-center justify-between gap-2 border-t border-border px-4 py-2.5 sm:px-5">
             <button
               type="button"
               disabled={clampedListPage === 1}
               onClick={() => setListPage(clampedListPage - 1)}
-              className="rounded-lg border border-border px-2.5 py-1 text-2xs font-medium text-muted-foreground transition-colors hover:text-foreground disabled:opacity-40 disabled:hover:text-muted-foreground"
+              className="rounded-lg border border-border px-2.5 py-1 text-2xs font-medium text-muted-foreground transition-colors hover:text-foreground disabled:opacity-40 disabled:hover:text-muted-foreground max-sm:min-h-11 max-sm:px-4 max-sm:text-xs"
             >
               ‹ ก่อนหน้า
             </button>
@@ -563,7 +663,7 @@ export function IpamGrid({ sites, siteRecords }: IpamGridProps) {
               type="button"
               disabled={clampedListPage === listTotalPages}
               onClick={() => setListPage(clampedListPage + 1)}
-              className="rounded-lg border border-border px-2.5 py-1 text-2xs font-medium text-muted-foreground transition-colors hover:text-foreground disabled:opacity-40 disabled:hover:text-muted-foreground"
+              className="rounded-lg border border-border px-2.5 py-1 text-2xs font-medium text-muted-foreground transition-colors hover:text-foreground disabled:opacity-40 disabled:hover:text-muted-foreground max-sm:min-h-11 max-sm:px-4 max-sm:text-xs"
             >
               ถัดไป ›
             </button>

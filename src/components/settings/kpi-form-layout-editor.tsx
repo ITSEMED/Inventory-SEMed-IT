@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useCallback } from "react";
 import { toast } from "sonner";
-import { Upload, Trash2, Plus, Save, X, Loader2, Undo2, ZoomIn, ZoomOut } from "lucide-react";
+import { Upload, Trash2, Plus, Save, X, Loader2, Undo2, ZoomIn, ZoomOut, ArrowUp, ArrowDown, ArrowLeft, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import {
@@ -132,6 +132,14 @@ export function KpiFormLayoutEditor() {
     updateField(key, { [field]: v } as Partial<KpiFieldPlacementInput>);
   }
 
+  // ขยับด้วยปุ่ม — ทางเลือกของคนที่ใช้มือถือ/จอสัมผัส: กล่องบนผังเป็นขนาดจริงของช่องบนกระดาษ (สูงแค่ ~10–20px
+  // ที่ซูม 100%) ใช้นิ้วลากให้แม่นไม่ได้ และขยายกล่องไม่ได้เพราะจะทับช่องข้าง ๆ จนผังผิดจากของจริง
+  function nudge(key: string, dx: number, dy: number) {
+    pushHistory();
+    const p = placements[key];
+    updateFieldClamped(key, dx ? "x" : "y", dx ? p.x + dx : p.y + dy);
+  }
+
   async function handleSave() {
     setSaving(true);
     const r = await saveKpiFieldPlacements(Object.values(placements));
@@ -179,12 +187,12 @@ export function KpiFormLayoutEditor() {
           ลากกล่องเพื่อย้าย · ลากมุมล่างขวาเพื่อปรับขนาด (หรือโฟกัสกล่องแล้วใช้ลูกศร · Shift+ลูกศรปรับขนาด) · พิกัดหน่วย pt ของ PDF จริง
           {dirty && <span className="ml-2 font-medium text-warm">· มีการแก้ไขที่ยังไม่ได้บันทึก</span>}
         </p>
-        <div className="flex items-center gap-2">
-          <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground aria-disabled:pointer-events-none aria-disabled:opacity-50" aria-disabled={uploading}>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 sm:gap-2">
+          <label className="tap-target inline-flex cursor-pointer items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground aria-disabled:pointer-events-none aria-disabled:opacity-50" aria-disabled={uploading}>
             {uploading ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : <Upload className="h-3.5 w-3.5" aria-hidden />} อัปโหลดใหม่
             <input type="file" accept="application/pdf" className="hidden" disabled={uploading} onChange={handleUpload} />
           </label>
-          <button type="button" onClick={handleDeleteTemplate} className="text-xs text-muted-foreground hover:text-destructive">ลบแม่แบบ</button>
+          <button type="button" onClick={handleDeleteTemplate} className="tap-target text-xs text-muted-foreground hover:text-destructive">ลบแม่แบบ</button>
           <Button size="sm" variant="outline" onClick={undo} disabled={!canUndo} title="เลิกทำ (Ctrl/Cmd+Z)"><Undo2 className="h-3.5 w-3.5" /> เลิกทำ</Button>
           <Button size="sm" onClick={handleSave} loading={saving}><Save className="h-3.5 w-3.5" /> บันทึกตำแหน่ง</Button>
         </div>
@@ -194,7 +202,7 @@ export function KpiFormLayoutEditor() {
         <Button size="icon" variant="outline" onClick={() => setZoom((z) => Math.max(ZOOM_MIN, +(z - ZOOM_STEP).toFixed(2)))} disabled={zoom <= ZOOM_MIN} aria-label="ซูมออก">
           <ZoomOut className="h-3.5 w-3.5" />
         </Button>
-        <button type="button" onClick={() => setZoom(1)} className="w-14 rounded-lg border border-border px-2 py-1 text-center text-xs text-muted-foreground hover:text-foreground" title="รีเซ็ตเป็น 100%">
+        <button type="button" onClick={() => setZoom(1)} className="w-14 rounded-lg border border-border px-2 py-1 text-center text-xs text-muted-foreground hover:text-foreground max-sm:h-11" title="รีเซ็ตเป็น 100%">
           {Math.round(zoom * 100)}%
         </button>
         <Button size="icon" variant="outline" onClick={() => setZoom((z) => Math.min(ZOOM_MAX, +(z + ZOOM_STEP).toFixed(2)))} disabled={zoom >= ZOOM_MAX} aria-label="ซูมเข้า">
@@ -234,11 +242,22 @@ export function KpiFormLayoutEditor() {
         </div>
 
         <div className="min-w-[220px] flex-1 space-y-3">
+          {/* เลือกช่องที่วางแล้วจากรายการ — แทนการจิ้มกล่องเล็ก ๆ บนผัง (บนมือถือแทบกดไม่โดน) */}
+          {placed.length > 0 && (
+            <label className="block space-y-1">
+              <span className="text-xs font-medium text-muted-foreground">ช่องที่วางแล้ว ({placed.length})</span>
+              <Select value={selected ?? ""} onChange={(e) => setSelected(e.target.value || null)}>
+                <option value="">— เลือกช่องเพื่อแก้ไข —</option>
+                {placed.map((f) => <option key={f.key} value={f.key}>{f.label}</option>)}
+              </Select>
+            </label>
+          )}
+
           {selected && placements[selected] && (
             <div className="space-y-3 rounded-xl border border-primary/30 bg-primary/[0.04] p-3">
               <div className="flex items-center justify-between">
                 <p className="text-xs font-semibold text-foreground">{data.fieldRegistry.find((f) => f.key === selected)?.label}</p>
-                <button type="button" onClick={() => setSelected(null)} aria-label="ปิด" className="text-muted-foreground hover:text-foreground"><X className="h-3.5 w-3.5" /></button>
+                <button type="button" onClick={() => setSelected(null)} aria-label="ปิด" className="tap-target text-muted-foreground hover:text-foreground"><X className="h-3.5 w-3.5" /></button>
               </div>
 
               <div className="space-y-1">
@@ -246,6 +265,20 @@ export function KpiFormLayoutEditor() {
                 <div className="grid grid-cols-2 gap-2 text-xs">
                   <label className="space-y-1"><span className="text-muted-foreground">X (pt)</span><NumInput value={placements[selected].x} onFocus={pushHistory} onChange={(v) => updateFieldClamped(selected, "x", v)} /></label>
                   <label className="space-y-1"><span className="text-muted-foreground">Y (pt)</span><NumInput value={placements[selected].y} onFocus={pushHistory} onChange={(v) => updateFieldClamped(selected, "y", v)} /></label>
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                  <span className="mr-1 text-2xs text-muted-foreground">ขยับทีละ 1pt</span>
+                  {([
+                    { icon: ArrowLeft, label: "ขยับซ้าย", dx: -1, dy: 0 },
+                    { icon: ArrowUp, label: "ขยับขึ้น", dx: 0, dy: -1 },
+                    { icon: ArrowDown, label: "ขยับลง", dx: 0, dy: 1 },
+                    { icon: ArrowRight, label: "ขยับขวา", dx: 1, dy: 0 },
+                  ] as const).map(({ icon: Icon, label, dx, dy }) => (
+                    <Button key={label} type="button" size="icon" variant="outline" aria-label={label} title={label}
+                      className="shrink-0 max-sm:size-11" onClick={() => nudge(selected, dx, dy)}>
+                      <Icon className="h-3.5 w-3.5" />
+                    </Button>
+                  ))}
                 </div>
               </div>
 
@@ -285,7 +318,7 @@ export function KpiFormLayoutEditor() {
                 </div>
               )}
 
-              <button type="button" onClick={() => removeField(selected)} className="flex items-center gap-1 text-xs text-destructive hover:underline"><Trash2 className="h-3 w-3" /> เอาช่องนี้ออกจากฟอร์ม</button>
+              <button type="button" onClick={() => removeField(selected)} className="tap-target flex items-center gap-1 text-xs text-destructive hover:underline"><Trash2 className="h-3 w-3" /> เอาช่องนี้ออกจากฟอร์ม</button>
             </div>
           )}
 
@@ -296,7 +329,7 @@ export function KpiFormLayoutEditor() {
                 <input
                   value={search} onChange={(e) => setSearch(e.target.value)}
                   placeholder="ค้นหาช่อง…" spellCheck={false} autoComplete="off"
-                  className="w-full rounded-lg border border-input bg-background/60 px-2.5 py-1.5 text-xs"
+                  className="w-full rounded-lg border border-input bg-background/60 px-2.5 py-1.5 text-xs max-sm:h-11"
                 />
               )}
               {unplaced.length === 0 ? (
@@ -328,7 +361,7 @@ function UnplacedGroup({ group, items, onAdd }: { group: string; items: { key: s
       <p className="text-2xs text-muted-foreground">{GROUP_LABEL[group]}</p>
       <div className="flex flex-wrap gap-1.5">
         {items.map((f) => (
-          <button key={f.key} type="button" onClick={() => onAdd(f.key)} className="inline-flex items-center gap-1 rounded-full border border-dashed border-border px-2.5 py-1 text-xs text-muted-foreground hover:border-primary/40 hover:text-foreground">
+          <button key={f.key} type="button" onClick={() => onAdd(f.key)} className="inline-flex items-center gap-1 rounded-full border border-dashed border-border px-2.5 py-1 text-xs text-muted-foreground hover:border-primary/40 hover:text-foreground max-sm:min-h-11 max-sm:px-3.5">
             <Plus className="h-3 w-3" /> {f.label}
           </button>
         ))}
@@ -344,7 +377,7 @@ function NumInput({ value, onChange, onFocus }: { value: number; onChange: (v: n
       value={Math.round(value * 10) / 10}
       onFocus={onFocus}
       onChange={(e) => onChange(Number(e.target.value) || 0)}
-      className="w-full rounded-lg border border-input bg-background/60 px-2 py-1 text-xs"
+      className="w-full rounded-lg border border-input bg-background/60 px-2 py-1 text-xs max-sm:h-11"
     />
   );
 }

@@ -675,8 +675,10 @@ export function DataTable<T>({
                       <dl className="grid grid-cols-[minmax(0,40%)_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-sm">
                         {labelled.map((col) => (
                           <Fragment key={col.key}>
-                            <dt className="text-xs text-muted-foreground">{col.label}</dt>
-                            <dd className="min-w-0 break-words [&_*]:max-w-full [&_*]:!min-w-0">{col.render(row)}</dd>
+                            {/* แถวที่ค่ามีลิงก์: สูง 44px + ลิงก์ได้พื้นที่กด 44px (tap-links) — เดิมแถวห่างกันแค่ ~26px
+                                ลิงก์เล็กกดยาก และขยายแผ่นกดอย่างเดียวจะทับลิงก์แถวข้าง ๆ · แถวที่ไม่มีลิงก์ยังเตี้ยเท่าเดิม */}
+                            <dt className="text-xs text-muted-foreground [&:has(+dd_a)]:self-center">{col.label}</dt>
+                            <dd className="tap-links min-w-0 break-words [&:has(a)]:flex [&:has(a)]:flex-wrap [&:has(a)]:min-h-11 [&:has(a)]:items-center [&_*]:max-w-full [&_*]:!min-w-0">{col.render(row)}</dd>
                           </Fragment>
                         ))}
                       </dl>

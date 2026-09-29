@@ -61,7 +61,7 @@ export function TicketFormClient({ publicUrl, fields, texts, streams }: { public
         </div>
         <div className="flex gap-2">
           <Button variant="outline" size="sm" onClick={copyLink} disabled={!publicUrl}>{copied ? <Check className="h-4 w-4 text-primary" /> : <Copy className="h-4 w-4" />} คัดลอกลิงก์</Button>
-          <a href={publicUrl || "#"} target="_blank" rel="noopener noreferrer" className={cn("inline-flex h-8 items-center gap-1.5 rounded-lg border border-border px-3 text-xs font-medium text-foreground hover:bg-foreground/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40", !publicUrl && "pointer-events-none opacity-50")}><ExternalLink className="h-3.5 w-3.5" /> เปิดฟอร์ม</a>
+          <a href={publicUrl || "#"} target="_blank" rel="noopener noreferrer" className={cn("inline-flex h-8 items-center gap-1.5 rounded-lg border border-border px-3 text-xs font-medium text-foreground hover:bg-foreground/[0.04] max-sm:h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40", !publicUrl && "pointer-events-none opacity-50")}><ExternalLink className="h-3.5 w-3.5" /> เปิดฟอร์ม</a>
         </div>
       </Card>
 
@@ -75,20 +75,23 @@ export function TicketFormClient({ publicUrl, fields, texts, streams }: { public
       <Card className="overflow-hidden p-0">
         <ul className="divide-y divide-border/60">
           {rows.map((r, i) => (
-            <li key={r.id} className={cn("flex items-center gap-3.5 px-4 py-2.5 sm:gap-3", !r.active && "opacity-55")}>
-              {/* มือถือ: ปุ่มขึ้น/ลงซ้อนกันสองชั้น ทำให้สูง 44px ทั้งคู่ไม่ได้ถ้าไม่ยืดแถวเป็นเท่าตัว — ให้แต่ละปุ่มกว้าง 44px
-                  และยืดเต็มความสูงแถวครึ่งละปุ่มแทน (จาก 19px เป็นราว 30px) */}
+            <li key={r.id} className={cn("flex items-center gap-3.5 px-4 py-2.5 max-sm:min-h-[5.5rem] sm:gap-3", !r.active && "opacity-55")}>
+              {/* มือถือ: ปุ่มขึ้น/ลงซ้อนกันสองชั้น กว้าง 44px ยืดเต็มความสูงแถวครึ่งละปุ่ม — แถวสูงอย่างน้อย 88px
+                  บนมือถือ (2569-09-29) ทำให้ได้ปุ่มละ 44px เต็ม (เดิมแถว ~60px ปุ่มละ ~30px กดพลาดบ่อย) */}
               <div className="-my-2.5 flex flex-col self-stretch sm:my-0 sm:self-auto">
                 <button type="button" aria-label="เลื่อนขึ้น" disabled={i === 0} onClick={() => move(i, -1)} className="flex w-11 flex-1 items-center justify-center rounded p-0.5 text-muted-foreground hover:text-foreground disabled:opacity-30 sm:block sm:w-auto sm:flex-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"><ChevronUp className="h-3.5 w-3.5" /></button>
                 <button type="button" aria-label="เลื่อนลง" disabled={i === rows.length - 1} onClick={() => move(i, 1)} className="flex w-11 flex-1 items-center justify-center rounded p-0.5 text-muted-foreground hover:text-foreground disabled:opacity-30 sm:block sm:w-auto sm:flex-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"><ChevronDown className="h-3.5 w-3.5" /></button>
               </div>
-              <div className="min-w-0 flex-1">
-                <p className="flex items-center gap-1.5 truncate text-sm font-medium text-foreground">
-                  {r.label}
+              {/* มือถือ: ชื่อหัวข้ออยู่บรรทัดบนเต็มความกว้าง ปุ่ม 3 ตัวลงบรรทัดล่าง (แถวสูง 88px อยู่แล้ว)
+                  — เดิมปุ่มเรียงข้างชื่อ เหลือที่ให้ชื่อแค่ ~110px ถูกตัดเป็น "ประเภทปัญห" / "ราย ละเอีย…" */}
+              <div className="flex min-w-0 flex-1 flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
+              <div className="min-w-0 sm:flex-1">
+                <p className="flex items-center gap-1.5 text-sm font-medium text-foreground">
+                  <span className="min-w-0 break-words max-sm:line-clamp-2 sm:truncate">{r.label}</span>
                   {r.required && <span className="text-destructive">*</span>}
                   {r.system && <Lock className="h-3 w-3 text-muted-foreground" aria-label="ฟิลด์ระบบ" />}
                 </p>
-                <p className="truncate text-xs text-muted-foreground">
+                <p className="text-xs text-muted-foreground max-sm:line-clamp-2 sm:truncate">
                   {TYPE_LABEL[r.type]}
                   {r.source === "department" && " · จากตารางแผนก"}
                   {r.source === "site" && " · จากตารางสถานที่"}
@@ -96,9 +99,13 @@ export function TicketFormClient({ publicUrl, fields, texts, streams }: { public
                   {r.streamCode && ` · เฉพาะ ${streams.find((s) => s.code === r.streamCode)?.name ?? r.streamCode}`}
                 </p>
               </div>
+              {/* gap-4 บนมือถือ: ปุ่มกว้าง 28px + ช่องไฟ 16px = กึ่งกลางห่าง 44px แผ่นกด tap-target ไม่ทับกัน */}
+              <div className="flex items-center justify-end gap-4 sm:gap-3">
               <button type="button" aria-label={r.active ? "ปิดใช้งาน" : "เปิดใช้งาน"} title={r.active ? "ปิดใช้งาน" : "เปิดใช้งาน"} onClick={() => toggleActive(r)} className="tap-target rounded-lg p-1.5 text-muted-foreground hover:bg-foreground/5 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">{r.active ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}</button>
               <button type="button" aria-label={`แก้ ${r.label}`} title="แก้ไข" onClick={() => setEdit(r)} className="tap-target rounded-lg p-1.5 text-muted-foreground hover:bg-foreground/5 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"><Pencil className="h-4 w-4" /></button>
               <button type="button" aria-label={`ลบ ${r.label}`} title={r.system ? "ฟิลด์ระบบลบไม่ได้" : "ลบ"} disabled={r.system} onClick={() => setConfirmDel(r)} className="tap-target rounded-lg p-1.5 text-muted-foreground hover:bg-destructive/10 hover:text-destructive disabled:opacity-30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive/40"><Trash2 className="h-4 w-4" /></button>
+              </div>
+              </div>
             </li>
           ))}
         </ul>
@@ -143,8 +150,8 @@ function TextsCard({ texts }: { texts: Record<string, string> }) {
 
   return (
     <Card className="p-4">
-      <div className="mb-3 flex items-center justify-between">
-        <div>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <div className="min-w-0 flex-1 basis-56">
           <h2 className="font-manrope text-sm font-semibold text-foreground">ข้อความหน้าฟอร์ม & หน้าติดตาม</h2>
           <p className="text-xs text-muted-foreground">หัวข้อ/คำอธิบาย/ข้อความท้าย ที่พนักงานเห็น (เว้นว่าง = ใช้ค่าเริ่มต้น)</p>
         </div>
