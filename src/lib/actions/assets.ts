@@ -847,7 +847,7 @@ export async function updateAsset(input: {
     // สถานะเปลี่ยนผ่านการแก้ไข → ต้องลง movement + คุมกติกาผู้ถือครอง (Rule 2, 3)
     const statusChanged = d.status !== undefined && !!before && d.status !== before.status;
     if (statusChanged && d.status === "active" && before && !before.assignedTo) {
-      return { ok: false, error: "ตั้งเป็น active ไม่ได้เพราะยังไม่มีผู้เบิก — ใช้ปุ่ม “เบิก”" };
+      return { ok: false, error: "ตั้งเป็น “ใช้งานอยู่” ตรง ๆ ไม่ได้ — ใช้ปุ่ม “เบิก” แทน (เครื่องประจำแผนกเลือกแค่แผนก/สถานที่ ไม่ต้องระบุคนได้)" };
     }
     // เดิมช่องสถานะในฟอร์มแก้ไขปลดระวางคอมพิวเตอร์ได้ตรงๆ โดยไม่ผ่านฟอร์ม disposal (wipe method)
     // ที่ retireAsset()/bulkChangeStatus() บังคับไว้แล้ว — คอมอาจมีข้อมูลผู้ป่วย/รหัสผ่านติดเครื่อง
@@ -1036,7 +1036,7 @@ export async function changeStatus(input: {
     if (!asset) return { ok: false, error: "ไม่พบอุปกรณ์" };
     // Rule 2: active ต้องมีผู้ถือครอง — เปลี่ยนตรงๆ เป็น active โดยไม่มีผู้เบิกไม่ได้
     if (input.status === "active" && !asset.assignedTo) {
-      return { ok: false, error: "ตั้งเป็น active ไม่ได้เพราะยังไม่มีผู้เบิก — ใช้ปุ่ม “เบิก”" };
+      return { ok: false, error: "ตั้งเป็น “ใช้งานอยู่” ตรง ๆ ไม่ได้ — ใช้ปุ่ม “เบิก” แทน (เครื่องประจำแผนกเลือกแค่แผนก/สถานที่ ไม่ต้องระบุคนได้)" };
     }
     await prisma.$transaction([
       prisma.asset.update({
