@@ -8,7 +8,9 @@ import { RepairActiveTable, type RepairActiveRow } from "@/components/repairs/re
 import { RepairsDashboard, type RepairStats, type RepairLists } from "@/components/repairs/repairs-dashboard";
 import type { StatItem } from "@/components/dashboard/stat-detail-dialog";
 import { formatDate, formatCurrency } from "@/lib/utils";
-import { Wrench, FileBarChart, MonitorCheck, CalendarDays, Cpu } from "lucide-react";
+import { Wrench } from "lucide-react";
+import { RepairReportsMenu } from "@/components/repairs/repair-reports-menu";
+import { REPAIR_REPORT_LINKS } from "@/lib/repair-report-links";
 import { getRepairApprovalThreshold, needsRepairApproval } from "@/lib/repair-approval";
 import { REPAIR_STATUS_LABEL, OPEN_TICKET_WHERE } from "@/lib/repair-status";
 import { getNameMap } from "@/lib/user-names.server";
@@ -172,7 +174,8 @@ export default async function RepairsPage() {
         <div className="pointer-events-none absolute -right-16 -top-16 h-52 w-52 rounded-full bg-primary/15 blur-3xl animate-float-orb" />
         <div className="pointer-events-none absolute top-0 left-0 h-px w-1/2 bg-gradient-to-r from-transparent via-primary to-transparent animate-beam-x" />
         <div className="relative flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
+          {/* หัวเรื่องซ้ำกับชื่อหน้าบนแถบบนสุดอยู่แล้ว — มือถือซ่อนไว้ให้ปุ่มกับใบซ่อมขึ้นจอแรก */}
+          <div className="hidden items-center gap-3 sm:flex">
             <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-primary/30 bg-primary/10 text-primary">
               <Wrench className="h-6 w-6" />
             </div>
@@ -182,31 +185,31 @@ export default async function RepairsPage() {
             </div>
           </div>
           {/* ลิงก์รายงานหัวหน้า — สูง 44px บนมือถือตาม DESIGN.md §6 (เดิม 41px) sm: ขึ้นไปเท่าเดิม */}
-          <div className="flex flex-wrap items-center gap-2">
-            <Link href="/repairs/device-report" className="inline-flex min-h-11 touch-manipulation items-center gap-1.5 rounded-xl border border-border bg-card/70 px-3.5 py-2 text-xs font-medium text-muted-foreground backdrop-blur transition-colors hover:text-foreground sm:min-h-0">
-              <MonitorCheck className="h-3.5 w-3.5" /> รายงานรายเครื่อง
-            </Link>
-            <Link href="/repairs/report" className="inline-flex min-h-11 touch-manipulation items-center gap-1.5 rounded-xl border border-border bg-card/70 px-3.5 py-2 text-xs font-medium text-muted-foreground backdrop-blur transition-colors hover:text-foreground sm:min-h-0">
-              <FileBarChart className="h-3.5 w-3.5" /> รายงาน PDF
-            </Link>
-            <Link href="/repairs/component-report" className="inline-flex min-h-11 touch-manipulation items-center gap-1.5 rounded-xl border border-border bg-card/70 px-3.5 py-2 text-xs font-medium text-muted-foreground backdrop-blur transition-colors hover:text-foreground sm:min-h-0">
-              <Cpu className="h-3.5 w-3.5" /> รายงานอัพเกรด/เปลี่ยนชิ้นส่วน
-            </Link>
-            <Link href="/repairs/calendar" className="inline-flex min-h-11 touch-manipulation items-center gap-1.5 rounded-xl border border-border bg-card/70 px-3.5 py-2 text-xs font-medium text-muted-foreground backdrop-blur transition-colors hover:text-foreground sm:min-h-0">
-              <CalendarDays className="h-3.5 w-3.5" /> ปฏิทินนัดซ่อม
-            </Link>
+          {/* มือถือ: ปุ่มรายงาน 4 ปุ่มรวมเป็นเมนู "รายงาน ▾" (RepairReportsMenu) เหลือปุ่มเปิดใบงานซ่อมเด่นอยู่คู่กัน
+              จอ sm ขึ้นไปเป็นปุ่มเรียงเหมือนเดิม — รายชื่อลิงก์มาจาก REPAIR_REPORT_LINKS ที่เดียว */}
+          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+            {REPAIR_REPORT_LINKS.map(({ href, label, icon: Icon }) => (
+              <Link key={href} href={href} className="hidden min-h-11 touch-manipulation items-center gap-1.5 rounded-xl border border-border bg-card/70 px-3.5 py-2 text-xs font-medium text-muted-foreground backdrop-blur transition-colors hover:text-foreground sm:inline-flex sm:min-h-0">
+                <Icon className="h-3.5 w-3.5" /> {label}
+              </Link>
+            ))}
+            <RepairReportsMenu className="sm:hidden" />
             <OpenRepairDialog categories={categories} vendorNames={vendorNames} vendors={vendors} departments={departments} />
           </div>
         </div>
       </div>
+      {/* มือถือเรียง: การ์ดตัวเลข → ใบซ่อมที่กำลังทำ → กราฟเวลา/ประเภท (order-* + RepairsDashboard เป็น contents)
+          จอ sm ขึ้นไปลำดับเดิม: แดชบอร์ดทั้งก้อน → ตาราง */}
+      <div className="flex flex-col gap-4 sm:block sm:space-y-6">
       <RepairsDashboard stats={repairStats} lists={repairLists} />
-      <div>
+      <div className="max-sm:order-2">
         <div className="mb-2 flex items-center justify-between">
           <h2 className="flex items-center gap-2 font-manrope text-sm font-semibold"><Wrench className="h-4 w-4 text-warm" /> กำลังซ่อม / รอส่ง ({activeCount})</h2>
           <Link href="/repairs/history" className="text-xs text-primary hover:underline">ดูประวัติซ่อม/เคลมทั้งหมด →</Link>
         </div>
         <RepairActiveTable rows={activeRows} receiverNames={receiverNames} departments={departments} />
         <p className="mt-2 text-xs text-muted-foreground">ประวัติงานที่รับคืน/ยกเลิกแล้ว ดูได้ที่เมนู “ประวัติซ่อม / เคลม”</p>
+      </div>
       </div>
     </PageShell>
   );

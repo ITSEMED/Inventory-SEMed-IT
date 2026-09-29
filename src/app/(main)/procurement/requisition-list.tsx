@@ -170,7 +170,7 @@ export function RequisitionList({ rows, counts, tab, onTab, onOpen, unreadIds }:
         {/* มือถือ: ชิปสถานะ 11 อัน + ตัวกรองความเร่งกินจอ ~450px ก่อนเห็นคำขอใบแรก (audit มือถือ 2569-09-28)
             พับไว้หลังปุ่มนี้ ปุ่มบอกว่ากรองอะไรอยู่ · sm ขึ้นไปกางตลอดเหมือนเดิม (wrapper เป็น sm:contents) */}
         <button type="button" onClick={() => setFiltersOpen((v) => !v)} aria-expanded={filtersOpen}
-          className={cn("flex h-11 min-w-0 flex-1 items-center gap-1.5 rounded-xl border px-3 text-xs font-medium sm:hidden",
+          className={cn("flex h-11 min-w-0 basis-full items-center gap-1.5 rounded-xl border px-3 text-xs font-medium sm:hidden",
             tab !== "all" || prio !== "all" ? "border-primary/40 bg-primary/10 text-primary" : "border-border text-muted-foreground")}>
           <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           <span className="truncate">ตัวกรอง: {TAB_LABEL[tab] ?? PROC_COLUMNS.find((c) => c.key === tab)?.label ?? "ทั้งหมด"}{prio !== "all" ? ` · ${PRIORITY_TH[prio]}` : ""} ({counts[tab] ?? 0})</span>

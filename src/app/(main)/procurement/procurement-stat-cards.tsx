@@ -26,7 +26,7 @@ export function ProcurementStatCards({ counts, active, onSelect }: {
     },
   ];
   return (
-    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+    <div className="stat-compact grid grid-cols-2 gap-3 lg:grid-cols-4">
       {cards.map((c) => {
         const on = active === c.key;
         return (

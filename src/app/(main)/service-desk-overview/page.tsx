@@ -96,7 +96,7 @@ async function OverviewData({ range, tab, streamFilter, query }: {
   return (
     <div className="space-y-4">
       {/* ---------- 1. ตอนนี้หนักแค่ไหน (สด — ไม่ผูกช่วงเวลาที่เลือก) ---------- */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="stat-compact grid grid-cols-2 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <StatTile label="งานค้างทั้งหมด (ณ ตอนนี้)" value={`${totals.open}`} sub={`แจ้งเข้ามาวันนี้ ${totals.newToday} ใบ`} icon={Inbox} accent={STAT_TILE_ACCENTS.primary} />
         <StatTile label="เกินกำหนด SLA (ณ ตอนนี้)" value={`${totals.overdue}`} sub={totals.overdue > 0 ? "ต้องจัดการก่อนงานอื่น" : "ไม่มีใบที่เลยกำหนด"} icon={AlarmClock} accent={totals.overdue > 0 ? STAT_TILE_ACCENTS.red : STAT_TILE_ACCENTS.emerald} />
         <StatTile label="ยังไม่มอบหมาย (ณ ตอนนี้)" value={`${totals.unassigned}`} sub={totals.unassigned > 0 ? "ยังไม่มีเจ้าของงาน" : "มีเจ้าของครบทุกใบ"} icon={UserPlus} accent={totals.unassigned > 0 ? STAT_TILE_ACCENTS.amber : STAT_TILE_ACCENTS.emerald} />

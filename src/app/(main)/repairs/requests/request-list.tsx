@@ -154,6 +154,8 @@ export function RequestList({
     if (headRef.current) headRef.current.indeterminate = pageSelectedIds.length > 0 && !allSelected;
   }, [pageSelectedIds.length, allSelected]);
 
+  const cardKeys = new Set<string>(wf.cardTabs.map((c) => c.key));
+
   return (
     <div className="space-y-3">
       {/* ---------- การ์ดสถิติ (คลิกกรอง — ใช้ LIST_TABS/tab/counts เดิม แค่เปลี่ยนหน้าตา) ----------
@@ -161,7 +163,8 @@ export function RequestList({
       {/* เรียงเดียวเริ่มที่ 1600px ไม่ใช่ xl(1280) — media query วัดจากความกว้างจอ แต่พื้นที่จริง
           ถูกหักด้วย sidebar 16rem ไปแล้ว ที่จอ 1280 การ์ดจะเหลือใบละ ~155px ซึ่งป้ายยาว ๆ อยู่ไม่ได้
           จำนวนคอลัมน์ต้องเท่ากับจำนวนการ์ดจริง ไม่งั้นใบสุดท้ายจะตกลงไปอยู่แถวล่างคนเดียว */}
-      <div className={cn("grid grid-cols-2 gap-2.5 sm:grid-cols-4", STAT_GRID[wf.cardTabs.length] ?? STAT_GRID[7])}>
+      {/* มือถือ: การ์ดย่อ (padding/ตัวเลขเล็กลง) ให้รายการคำร้องขึ้นในจอแรก — เดิมการ์ด 6 ใบกินจอแรกทั้งจอ */}
+      <div className={cn("grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-2.5", STAT_GRID[wf.cardTabs.length] ?? STAT_GRID[7])}>
         {wf.cardTabs.map(({ key: rawKey, accent }) => {
           const key = rawKey as ListTabKey;
           // การ์ด "ปิดแล้ว" ไม่ใช่แท็บของตารางหลักอีกต่อไป (งานปิดอยู่การ์ดท้ายหน้า) — กดแล้วเลื่อนลงไปกาง
@@ -171,12 +174,12 @@ export function RequestList({
             return (
               <button key={key} type="button" onClick={revealClosed}
                 aria-label={`${label} ${closedRows.length} ใบ — แสดงรายการท้ายหน้า`}
-                className="surface flex min-w-0 flex-col items-start gap-1.5 rounded-xl p-3.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/45">
+                className="surface flex min-w-0 flex-col items-start gap-1 rounded-xl p-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/45 sm:gap-1.5 sm:p-3.5">
                 <span className="flex min-w-0 max-w-full items-center gap-1.5">
                   {dot && <span aria-hidden className={cn("h-1.5 w-1.5 shrink-0 rounded-full", ACCENT[dot.accent].dot)} />}
                   <span className="truncate text-2xs font-medium text-muted-foreground">{label}</span>
                 </span>
-                <span className={cn("font-manrope text-2xl font-bold tabular-nums leading-none", accent)}>
+                <span className={cn("font-manrope text-xl font-bold tabular-nums leading-none sm:text-2xl", accent)}>
                   {closedRows.length}
                 </span>
               </button>
@@ -187,13 +190,13 @@ export function RequestList({
           const active = tab === key;
           return (
             <button key={key} type="button" onClick={() => setTab(key)} aria-pressed={active}
-              className={cn("surface flex min-w-0 flex-col items-start gap-1.5 rounded-xl p-3.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/45",
+              className={cn("surface flex min-w-0 flex-col items-start gap-1 rounded-xl p-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/45 sm:gap-1.5 sm:p-3.5",
                 active && "border-primary/50 ring-1 ring-primary/40")}>
               <span className="flex min-w-0 max-w-full items-center gap-1.5">
                 {t.dot && <span aria-hidden className={cn("h-1.5 w-1.5 shrink-0 rounded-full", t.dot)} />}
                 <span className="truncate text-2xs font-medium text-muted-foreground">{tabLabel(t)}</span>
               </span>
-              <span className={cn("font-manrope text-2xl font-bold tabular-nums leading-none", active ? "text-primary" : accent)}>
+              <span className={cn("font-manrope text-xl font-bold tabular-nums leading-none sm:text-2xl", active ? "text-primary" : accent)}>
                 {counts[key]}
               </span>
             </button>
@@ -208,10 +211,13 @@ export function RequestList({
         <span className="text-2xs font-medium text-muted-foreground">ขั้นของงาน:</span>
         {listTabs.map((t) => {
           const active = tab === t.key;
+          // มือถือ: ชิปที่ซ้ำกับการ์ดด้านบน (ตัวเลขเดียวกัน กดแล้วกรองเหมือนกัน) ซ่อนไว้ เหลือเฉพาะชิปที่ไม่มีการ์ด
+          // เช่น "ยังไม่มอบหมาย" — จอ sm ขึ้นไปโชว์ครบเหมือนเดิม
+          const onCard = cardKeys.has(t.key);
           return (
             <button key={t.key} type="button" onClick={() => setTab(t.key)} aria-pressed={active}
-              className={cn("neb-pill flex h-11 items-center gap-1.5 rounded-xl px-3 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 sm:h-8",
-                active && "neb-pill-active")}>
+              className={cn("neb-pill h-11 items-center gap-1.5 rounded-xl px-3 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 sm:flex sm:h-8",
+                onCard ? "hidden" : "flex", active && "neb-pill-active")}>
               {t.dot && <span aria-hidden className={cn("h-1.5 w-1.5 shrink-0 rounded-full", t.dot)} />}
               <span>{tabLabel(t)}</span>
               <span className={cn("font-semibold tabular-nums", !active && "text-foreground")}>{counts[t.key]}</span>

@@ -4,7 +4,8 @@ import { useEffect, useRef, useState, useTransition, type ReactNode } from "reac
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { toast } from "sonner";
-import { Check, X, AlertTriangle, KeyRound, Link2, Copy, Check as CheckIcon, Printer, UserPlus, UserMinus, Pencil, Building2, IdCard, MessageSquareText, Eye, Loader2, Trash2, UserCog, ShieldOff, RefreshCw, ShieldCheck } from "lucide-react";
+import { Check, X, AlertTriangle, KeyRound, Link2, Copy, Check as CheckIcon, Printer, UserPlus, UserMinus, Pencil, Building2, IdCard, MessageSquareText, Eye, Loader2, Trash2, UserCog, ShieldOff, RefreshCw, ShieldCheck, MoreHorizontal, Ban } from "lucide-react";
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Avatar } from "@/components/ui/avatar";
@@ -345,8 +346,9 @@ export function AccessRequestDetailView({ req, stepViews, canIssueLink, canProvi
       {/* แถบสีบนสุดบอกประเภทเอกสารตั้งแต่แวบแรก — จับคู่กับสีประจำฟอร์ม PDF (access-request-form-specs.ts)
           ให้หน้าจอกับกระดาษที่พิมพ์ออกมาสื่อความหมายเดียวกัน (คนละเฉด แต่คนละ kind เท่ากันเสมอ) */}
       <Card className={`relative space-y-5 overflow-hidden p-5 before:absolute before:inset-x-0 before:top-0 before:h-1 before:content-[''] ${accent.bar}`}>
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
+        {/* มือถือไม่ wrap แถวนี้ — ให้ปุ่ม ⋯ อยู่มุมขวาบนคู่กับป้ายประเภทคำขอ (wrap แล้วปุ่มตกไปอยู่บรรทัดใหม่ซ้ายสุด) */}
+        <div className="flex items-start justify-between gap-3 sm:flex-wrap">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 sm:flex-initial">
             <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-2xs font-semibold ${accent.badge}`}>
               <KindIcon className="h-3 w-3" />
               {accessRequestKindLabel(req.kind)}
@@ -360,7 +362,40 @@ export function AccessRequestDetailView({ req, stepViews, canIssueLink, canProvi
           {/* flex-wrap — กลุ่มนี้มีปุ่มได้ถึง 5 ตัว ทุกตัว whitespace-nowrap หดไม่ได้ ถ้าไม่ให้ขึ้นบรรทัด
               ใหม่จะล้นออกนอกการ์ดแล้วโดน overflow-hidden ตัดหาย (แถวพี่น้องข้างบนมี flex-wrap อยู่แล้ว
               ตกหล่นเฉพาะแถวนี้ — ผู้ใช้แจ้ง 2569-08-30) */}
-          <div className="flex flex-wrap gap-2">
+          {/* มือถือ: ปุ่มชุดนี้ (พิมพ์ 2 แบบ + ยกเลิก/ลบ) กองอยู่ก่อนชื่อผู้ขอ และปุ่ม "ลบคำขอ" สีแดงอยู่ตรงที่นิ้วกดบ่อย
+              → รวมเข้าเมนู ⋯ (ไล่ดูหน้างานบริการบนมือถือ 2569-09-29) · จอ sm ขึ้นไปยังเป็นปุ่มเรียงเหมือนเดิม
+              เมนูเรียกฟังก์ชันเดียวกับปุ่ม (handleCancel/handleDelete เปิด ConfirmDialog ต่อเองตามเดิม) */}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" size="icon" aria-label="ตัวเลือกคำขอนี้" disabled={pending} className="shrink-0 sm:hidden">
+                <MoreHorizontal className="h-4 w-4" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-60">
+              <DropdownMenuItem asChild className="min-h-11 text-sm">
+                <Link href={`/access-requests/print/${req.id}`}><Printer className="h-4 w-4 text-muted-foreground" /> พิมพ์ฟอร์ม</Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild className="min-h-11 text-sm">
+                <a href={printAllHref} target="_blank" rel="noopener noreferrer"><Printer className="h-4 w-4 text-muted-foreground" /> ปริ้นทุกใบของคนนี้</a>
+              </DropdownMenuItem>
+              {req.kind === "grant" && ["approved", "provisioning", "completed"].includes(req.status) && (
+                <DropdownMenuItem className="min-h-11 text-sm" onSelect={handleCreateRevoke}>
+                  <UserMinus className="h-4 w-4 text-muted-foreground" /> ยื่นขอยกเลิกสิทธิ์
+                </DropdownMenuItem>
+              )}
+              {req.status === "pending" && (
+                <DropdownMenuItem className="min-h-11 text-sm" onSelect={handleCancel}>
+                  <Ban className="h-4 w-4 text-muted-foreground" /> ยกเลิกคำขอ
+                </DropdownMenuItem>
+              )}
+              {canIssueLink && (
+                <DropdownMenuItem className="min-h-11 text-sm text-destructive focus:bg-destructive/10 focus:text-destructive" onSelect={handleDelete}>
+                  <Trash2 className="h-4 w-4" /> ลบคำขอ
+                </DropdownMenuItem>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <div className="hidden flex-wrap gap-2 sm:flex">
             <Button variant="outline" size="sm" asChild>
               <Link href={`/access-requests/print/${req.id}`}><Printer className="h-3.5 w-3.5" /> พิมพ์ฟอร์ม</Link>
             </Button>

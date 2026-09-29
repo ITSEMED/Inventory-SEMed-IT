@@ -176,7 +176,8 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
         {/* ปุ่มลบเคยวางโล่ง ๆ ข้างปุ่มกลับ — บนมือถือแถวบนคือที่นิ้วโป้งกดบ่อยที่สุด เลยย้ายเข้าเมนู ⋯
             (ยังอยู่แถบบนขวาเหมือนเดิม หาเจอ แต่ต้องกด 2 ครั้ง + ConfirmDialog อีกชั้น) — 2569-09-26 */}
         <div className="flex items-center gap-2">
-          <Link href={`/repairs/requests/${request.id}/print`} className="inline-flex h-11 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-xs font-medium text-foreground hover:bg-foreground/[0.04] sm:h-8">
+          {/* มือถือ: ปุ่มพิมพ์ย้ายเข้าเมนู ⋯ (พิมพ์จากมือถือแทบไม่มีใครใช้ แต่กินแถวบนสุด) — 2569-09-29 */}
+          <Link href={`/repairs/requests/${request.id}/print`} className="hidden h-11 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-xs font-medium text-foreground hover:bg-foreground/[0.04] sm:inline-flex sm:h-8">
             <Printer className="h-3.5 w-3.5" aria-hidden /> พิมพ์ใบรับแจ้ง
           </Link>
           <DropdownMenu>
@@ -186,6 +187,9 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
+              <DropdownMenuItem asChild className="min-h-11 text-sm sm:hidden">
+                <Link href={`/repairs/requests/${request.id}/print`}><Printer className="h-4 w-4 text-muted-foreground" aria-hidden /> พิมพ์ใบรับแจ้ง</Link>
+              </DropdownMenuItem>
               <DropdownMenuItem className="min-h-11 text-sm text-destructive focus:bg-destructive/10 focus:text-destructive sm:min-h-0 sm:text-xs" onSelect={() => setConfirmDel(true)}>
                 <Trash2 className="h-3.5 w-3.5" /> ลบคำร้อง
               </DropdownMenuItem>

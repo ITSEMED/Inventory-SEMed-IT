@@ -33,12 +33,13 @@ function Card({ icon: Icon, label, value, sub, tone }: {
   };
   return (
     // มือถือวาง 2 คอลัมน์ → ไอคอนอยู่บนข้อความ (แนวนอนเหลือที่ให้ข้อความแค่ ~75px ที่จอ 360px)
-    <div className="surface flex flex-col items-start gap-2 p-3.5 sm:flex-row sm:items-center sm:gap-3 sm:p-4">
-      <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border ${tones[tone]}`}><Icon className="h-5 w-5" /></div>
+    // มือถือ: ย่อเหลือป้าย+ตัวเลข (ซ่อนไอคอน) ให้ใบซ่อมที่กำลังทำขึ้นจอแรก — จอ sm ขึ้นไปเหมือนเดิม
+    <div className="surface flex h-full flex-col items-start gap-2 px-3 py-2.5 sm:flex-row sm:items-center sm:gap-3 sm:p-4">
+      <div className={`hidden h-10 w-10 shrink-0 items-center justify-center rounded-xl border sm:flex ${tones[tone]}`}><Icon className="h-5 w-5" /></div>
       <div className="min-w-0">
         <p className="text-xs tracking-tight text-muted-foreground">{label}</p>
         <p className="font-manrope text-xl font-bold tabular-nums text-foreground">{value}</p>
-        {sub && <p className="text-xs text-muted-foreground">{sub}</p>}
+        {sub && <p className="hidden text-xs text-muted-foreground sm:block">{sub}</p>}
       </div>
     </div>
   );
@@ -47,8 +48,9 @@ function Card({ icon: Icon, label, value, sub, tone }: {
 export function RepairsDashboard({ stats, lists }: { stats: RepairStats; lists: RepairLists }) {
   const maxCat = Math.max(1, ...stats.byCategory.map((c) => c.count));
   return (
-    <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+    <div className="max-sm:contents sm:space-y-4">
+      {/* การ์ดใบสุดท้ายที่ตกเป็นเศษแถว (5 ใบ ÷ 2 คอลัมน์) กินเต็มแถวบนมือถือ ไม่ลอยอยู่ครึ่งแถวคนเดียว */}
+      <div className="grid grid-cols-2 gap-2 max-sm:order-1 sm:gap-3 lg:grid-cols-5 max-sm:[&>button:last-child:nth-child(odd)]:col-span-2">
         <StatDetailDialog title="กำลังซ่อม / รอส่ง" items={lists.active} footerHref="/repairs" footerLabel="ไปหน้างานซ่อม">
           <Card icon={Wrench} label="กำลังซ่อม / รอส่ง" value={`${stats.active}`} tone="amber" />
         </StatDetailDialog>
@@ -66,7 +68,7 @@ export function RepairsDashboard({ stats, lists }: { stats: RepairStats; lists: 
         </StatDetailDialog>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 max-sm:order-3 lg:grid-cols-2">
         {/* avg time */}
         <div className="surface flex items-center gap-4 p-5">
           <Clock className="h-8 w-8 text-primary" />

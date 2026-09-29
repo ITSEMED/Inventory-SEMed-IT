@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Inbox } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { ScrollRow } from "@/components/ui/scroll-row";
 import { ACCENT, type KanbanAccent } from "@/lib/kanban-accent";
 
 /**
@@ -44,7 +45,9 @@ export function KanbanColumnTabs<K extends string>({
   labelOf?: (c: KanbanColumn<K>) => string;
 }) {
   return (
-    <div className="flex gap-1.5 overflow-x-auto pb-0.5 lg:hidden">
+    // ScrollRow แทน div overflow-x-auto เปล่า — เดิมแท็บท้ายโดนตัดครึ่งที่ขอบจอโดยไม่มีอะไรบอกว่าปัดดูต่อได้
+    // (ไล่ดูหน้างานบริการบนมือถือ 2569-09-29) ตอนนี้มีลูกศรที่ขอบ + เลื่อนแท็บที่เลือกเข้ากลางจอให้เองทุกครั้งที่เปลี่ยน
+    <ScrollRow label="คอลัมน์ของกระดาน" activeKey={value} edge="page" className="lg:hidden" innerClassName="gap-1.5 pb-0.5">
       {columns.map((c) => (
         <button key={c.key} onClick={() => onChange(c.key)} aria-pressed={value === c.key}
           className={cn("flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
@@ -53,7 +56,7 @@ export function KanbanColumnTabs<K extends string>({
           {labelOf ? labelOf(c) : c.label} <span className="tabular-nums">({counts[c.key] ?? 0})</span>
         </button>
       ))}
-    </div>
+    </ScrollRow>
   );
 }
 

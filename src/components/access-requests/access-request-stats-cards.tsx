@@ -17,7 +17,7 @@ export type AccessRequestStats = {
  */
 export function AccessRequestStatsCards({ stats }: { stats: AccessRequestStats }) {
   return (
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    <div className="stat-compact grid grid-cols-2 gap-3 sm:grid-cols-2 lg:grid-cols-4">
       <Link href="/access-requests?access-requests.s=pending">
         <StatTile label="รออนุมัติ" value={`${stats.pending}`} sub="อยู่ในขั้นตอนอนุมัติ" icon={Clock} accent={STAT_TILE_ACCENTS.primary} />
       </Link>
