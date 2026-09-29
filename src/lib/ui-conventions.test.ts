@@ -227,10 +227,12 @@ test("format วันที่/เวลา ต้องระบุ timeZone �
   for (const f of FILES) {
     const lines = code(f).split("\n");
     lines.forEach((line, i) => {
-      if (!/toLocale(String|DateString|TimeString)\s*\(/.test(line)) return;
+      // new Intl.DateTimeFormat(...) ด้วย — หลุดจากเทสต์นี้มาตลอดจน "ออกเมื่อ" ในหัว PDF รายงาน 15 ตัวคลาด 7 ชม.
+      // (2569-09-29: ออกรายงานตอน 16:08 แต่หัวกระดาษพิมพ์ 09:08)
+      if (!/toLocale(String|DateString|TimeString)\s*\(|new Intl\.DateTimeFormat\s*\(/.test(line)) return;
       if (/timeZone/.test(line)) return;
       // สนใจเฉพาะที่ format วันที่/เวลา — toLocaleString ของตัวเลขล้วนไม่เกี่ยวกับโซนเวลา
-      if (!/(hour|minute|second|day|month|year|weekday)\s*:/.test(line)) return;
+      if (!/(hour|minute|second|day|month|year|weekday|dateStyle|timeStyle)\s*:/.test(line)) return;
       bad.push(`${f}:${i + 1}`);
     });
   }

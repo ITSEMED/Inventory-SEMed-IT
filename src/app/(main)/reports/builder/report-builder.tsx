@@ -1,4 +1,5 @@
 "use client";
+import { TH_TIME_ZONE } from "@/lib/utils";
 
 import { Suspense, useCallback, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -158,7 +159,7 @@ export function ReportBuilder({ rows, categories, departments, sites }: Props) {
       const { downloadReportPdf } = await import("@/lib/export/report-document");
       const spec = buildBuilderReportSpec({
         view, rows: exportRows, activeColumns, groupBy, agg, filterSummary: activeFilterSummary, page,
-        generatedAt: new Intl.DateTimeFormat("th-TH", { dateStyle: "long", timeStyle: "short" }).format(new Date()),
+        generatedAt: new Intl.DateTimeFormat("th-TH", { timeZone: TH_TIME_ZONE, dateStyle: "long", timeStyle: "short" }).format(new Date()),
       });
       await downloadReportPdf({ ...spec, inkSaver }, `report-${stamp()}.pdf`);
     } catch (e) {
@@ -171,7 +172,7 @@ export function ReportBuilder({ rows, categories, departments, sites }: Props) {
       const { printReportPdf } = await import("@/lib/export/report-document");
       const spec = buildBuilderReportSpec({
         view, rows: exportRows, activeColumns, groupBy, agg, filterSummary: activeFilterSummary, page,
-        generatedAt: new Intl.DateTimeFormat("th-TH", { dateStyle: "long", timeStyle: "short" }).format(new Date()),
+        generatedAt: new Intl.DateTimeFormat("th-TH", { timeZone: TH_TIME_ZONE, dateStyle: "long", timeStyle: "short" }).format(new Date()),
       });
       await printReportPdf({ ...spec, inkSaver });
     } catch (e) {

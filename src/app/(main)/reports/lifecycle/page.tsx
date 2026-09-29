@@ -1,3 +1,4 @@
+import { TH_TIME_ZONE } from "@/lib/utils";
 export const dynamic = "force-dynamic";
 
 import Link from "next/link";
@@ -17,7 +18,7 @@ export default async function LifecycleReportPage() {
   await requireStaff();
   const [report, operator] = await Promise.all([getLifecycleReport(), getOperator()]);
   const pdfSpec = report.ok ? buildLifecycleSpec(report, {
-    generatedAt: new Intl.DateTimeFormat("th-TH", { dateStyle: "medium", timeStyle: "short" }).format(new Date()),
+    generatedAt: new Intl.DateTimeFormat("th-TH", { timeZone: TH_TIME_ZONE, dateStyle: "medium", timeStyle: "short" }).format(new Date()),
     preparedBy: operator.name ? { name: operator.name, jobTitle: operator.jobTitle } : undefined,
   }) : null;
 

@@ -1,3 +1,4 @@
+import { TH_TIME_ZONE } from "@/lib/utils";
 import type { ReportSpec, TableBlock } from "./report-document";
 import type { LifecycleReport } from "@/lib/lifecycle/report";
 import type { ComplianceReport } from "@/lib/compliance/report";
@@ -7,7 +8,7 @@ import { ORG } from "./pdf-theme";
 import { scoreThresholdInsight, pendingShareInsight, topOutlierInsight, meanMedianSkewInsight } from "./report-insights";
 
 const num = (n: number) => n.toLocaleString("th-TH", { maximumFractionDigits: 0 });
-const fmtTs = (iso: string) => new Intl.DateTimeFormat("th-TH", { dateStyle: "short", timeStyle: "short" }).format(new Date(iso));
+const fmtTs = (iso: string) => new Intl.DateTimeFormat("th-TH", { timeZone: TH_TIME_ZONE, dateStyle: "short", timeStyle: "short" }).format(new Date(iso));
 
 const SEV_TH: Record<string, string> = { critical: "รุนแรง", warning: "เตือน", info: "ข้อมูล" };
 

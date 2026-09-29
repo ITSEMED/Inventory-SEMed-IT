@@ -10,7 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Select } from "@/components/ui/select";
 import { DatePicker } from "@/components/ui/date-picker";
-import { cn, formatDate } from "@/lib/utils";
+import { cn, formatDate, TH_TIME_ZONE } from "@/lib/utils";
 import { downloadCsv } from "@/lib/export/csv";
 import { downloadXlsxSingle } from "@/lib/export/xlsx";
 import { useInkSaver } from "@/lib/export/use-ink-saver";
@@ -336,7 +336,7 @@ export function RepairRequestsReport({
         // ทับเฉพาะขนาดฟอนต์ตามที่ผู้ใช้เลือก — ขนาด/แนวกระดาษยังเป็นของรายงานนี้เอง
         page: { fontPt },
         logo: true,
-        generatedAt: new Intl.DateTimeFormat("th-TH", { dateStyle: "long", timeStyle: "short" }).format(new Date()),
+        generatedAt: new Intl.DateTimeFormat("th-TH", { timeZone: TH_TIME_ZONE, dateStyle: "long", timeStyle: "short" }).format(new Date()),
         filterSummary: filterSummary(),
         preparedBy,
         appendix: true,

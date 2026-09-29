@@ -15,7 +15,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Field } from "@/components/ui/field";
 import { Card, CardTitle } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { cn, formatDate, formatDateTime } from "@/lib/utils";
+import { cn, formatDate, formatDateTime, TH_TIME_ZONE } from "@/lib/utils";
 import {
   updateRequestStatus, setRequestUrgency, setRequestImpact, assignRequest, setRequestResolution,
   convertRequestToTicket, convertRequestAndIssueParts, deleteRequest, reopenRequest, transferRequestStream,
@@ -57,7 +57,7 @@ import { escalateRequestToIncident } from "@/lib/actions/incidents";
 import { EmployeeCombobox, type Emp } from "@/components/assets/employee-combobox";
 import { searchItTechnicians } from "@/lib/actions/lookups";
 
-const KPI_MONTH_FMT = new Intl.DateTimeFormat("th-TH", { month: "long", year: "numeric" });
+const KPI_MONTH_FMT = new Intl.DateTimeFormat("th-TH", { timeZone: TH_TIME_ZONE, month: "long", year: "numeric" });
 
 export function RequestDetailPanel({ request, staff, vendorNames, comments, currentEmail, existingIncidentId, streamOptions, onCommentsChanged }: {
   request: Row; staff: Staff[]; vendorNames: string[]; comments: RepairCommentItem[]; currentEmail: string | null;

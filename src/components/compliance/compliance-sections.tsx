@@ -1,4 +1,5 @@
 "use client";
+import { TH_TIME_ZONE } from "@/lib/utils";
 
 import { Card } from "@/components/ui/card";
 import { Download, ExternalLink, ShieldCheck, Trash2, ClipboardList } from "lucide-react";
@@ -8,7 +9,7 @@ import type { ComplianceReport } from "@/lib/compliance/report";
 const KPI_CADENCE_LABEL = { monthly: "ทุกเดือน", quarterly: "ทุกไตรมาส", yearly: "ทุกสิ้นปี" } as const;
 
 const ACTION_TH: Record<string, string> = { create: "เพิ่ม", update: "แก้ไข", delete: "ลบ" };
-const fmtTs = (iso: string) => new Intl.DateTimeFormat("th-TH", { dateStyle: "medium", timeStyle: "short" }).format(new Date(iso));
+const fmtTs = (iso: string) => new Intl.DateTimeFormat("th-TH", { timeZone: TH_TIME_ZONE, dateStyle: "medium", timeStyle: "short" }).format(new Date(iso));
 
 function band(pct: number): { cls: string; label: string } {
   if (pct >= 90) return { cls: "text-primary border-primary/30 bg-primary/10", label: "ครบถ้วนดี" };

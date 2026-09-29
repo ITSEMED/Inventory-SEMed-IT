@@ -1,3 +1,4 @@
+import { TH_TIME_ZONE } from "@/lib/utils";
 import { unstable_cache } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { PageShell } from "@/components/layout/page-shell";
@@ -85,7 +86,7 @@ export default async function MttrReportPage({
 
   const pdfSpec = buildMttrSpec({
     vendorReport, categoryReport,
-    generatedAt: new Intl.DateTimeFormat("th-TH", { dateStyle: "medium", timeStyle: "short" }).format(new Date()),
+    generatedAt: new Intl.DateTimeFormat("th-TH", { timeZone: TH_TIME_ZONE, dateStyle: "medium", timeStyle: "short" }).format(new Date()),
     filterLabel: `ช่วงเวลา: ${PERIOD_LABEL[range.period] ?? "กำหนดเอง"} · ${range.label}`,
     preparedBy: operator.name ? { name: operator.name, jobTitle: operator.jobTitle } : undefined,
   });

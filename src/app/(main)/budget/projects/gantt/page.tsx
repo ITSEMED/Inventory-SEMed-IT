@@ -1,3 +1,4 @@
+import { TH_TIME_ZONE } from "@/lib/utils";
 export const dynamic = "force-dynamic";
 
 import { prisma } from "@/lib/prisma";
@@ -46,7 +47,7 @@ export default async function BudgetProjectsGanttPage({ searchParams }: { search
       },
     })),
     now,
-    generatedAt: new Intl.DateTimeFormat("th-TH", { dateStyle: "medium", timeStyle: "short" }).format(now),
+    generatedAt: new Intl.DateTimeFormat("th-TH", { timeZone: TH_TIME_ZONE, dateStyle: "medium", timeStyle: "short" }).format(now),
     preparedBy: op.name ? { name: op.name, jobTitle: op.jobTitle } : undefined,
   });
 

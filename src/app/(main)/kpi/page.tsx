@@ -14,7 +14,7 @@ import { KpiPortfolioTrendChart, KpiStatusDonut } from "@/components/kpi/lazy-ch
 import { buildKpiOverviewSpec } from "@/lib/export/report-specs";
 import { PdfExportButton } from "@/components/reports/pdf-export-button";
 import { KpiYearPicker } from "./year-picker";
-import { cn } from "@/lib/utils";
+import { cn, TH_TIME_ZONE } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -70,7 +70,7 @@ export default async function KpiOverviewPage({
         tone: status === "pass" ? "ok" : status === "fail" ? "critical" : status === "empty" ? "warn" : undefined,
       };
     }),
-    generatedAt: new Intl.DateTimeFormat("th-TH", { dateStyle: "medium", timeStyle: "short" }).format(new Date()),
+    generatedAt: new Intl.DateTimeFormat("th-TH", { timeZone: TH_TIME_ZONE, dateStyle: "medium", timeStyle: "short" }).format(new Date()),
     preparedBy: operator.name ? { name: operator.name, jobTitle: operator.jobTitle } : undefined,
   });
 

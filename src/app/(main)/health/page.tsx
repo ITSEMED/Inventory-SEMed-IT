@@ -1,3 +1,4 @@
+import { TH_TIME_ZONE } from "@/lib/utils";
 export const dynamic = "force-dynamic";
 
 import { PageShell } from "@/components/layout/page-shell";
@@ -73,7 +74,7 @@ export default async function HealthPage() {
     score: report.score,
     counts: report.counts,
     groups: groups.filter((g) => g.ok).map((g) => ({ severity: g.severity, title: g.title, issues: g.issues })),
-    generatedAt: new Intl.DateTimeFormat("th-TH", { dateStyle: "medium", timeStyle: "short" }).format(new Date()),
+    generatedAt: new Intl.DateTimeFormat("th-TH", { timeZone: TH_TIME_ZONE, dateStyle: "medium", timeStyle: "short" }).format(new Date()),
     preparedBy: operator.name ? { name: operator.name, jobTitle: operator.jobTitle } : undefined,
   });
 

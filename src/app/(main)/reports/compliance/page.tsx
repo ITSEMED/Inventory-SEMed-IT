@@ -5,7 +5,7 @@ import { PageShell } from "@/components/layout/page-shell";
 import { Card } from "@/components/ui/card";
 import { BackLink } from "@/components/ui/back-link";
 import { requireAdmin, getOperator } from "@/lib/actions/_session";
-import { currentFiscalYearBE } from "@/lib/utils";
+import { currentFiscalYearBE, TH_TIME_ZONE } from "@/lib/utils";
 import { getComplianceReport } from "@/lib/compliance/report";
 import { FySelector } from "@/components/compliance/fy-selector";
 import { ComplianceSections } from "@/components/compliance/compliance-sections";
@@ -33,7 +33,7 @@ export default async function CompliancePage({ searchParams }: { searchParams: P
 
   const [report, operator] = await Promise.all([getCachedComplianceReport(fyBE), getOperator()]);
   const pdfSpec = report.ok ? buildComplianceSpec(report, {
-    generatedAt: new Intl.DateTimeFormat("th-TH", { dateStyle: "medium", timeStyle: "short" }).format(new Date()),
+    generatedAt: new Intl.DateTimeFormat("th-TH", { timeZone: TH_TIME_ZONE, dateStyle: "medium", timeStyle: "short" }).format(new Date()),
     preparedBy: operator.name ? { name: operator.name, jobTitle: operator.jobTitle } : undefined,
   }) : null;
 

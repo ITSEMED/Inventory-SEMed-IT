@@ -1,3 +1,4 @@
+import { TH_TIME_ZONE } from "@/lib/utils";
 export const dynamic = "force-dynamic";
 
 import { notFound } from "next/navigation";
@@ -75,7 +76,7 @@ export default async function BudgetProjectDetailPage({ params }: { params: Prom
       closedByEmail: project.closedByEmail, closedAt: project.closedAt?.toISOString() ?? null,
     } : null,
     now,
-    generatedAt: new Intl.DateTimeFormat("th-TH", { dateStyle: "medium", timeStyle: "short" }).format(now),
+    generatedAt: new Intl.DateTimeFormat("th-TH", { timeZone: TH_TIME_ZONE, dateStyle: "medium", timeStyle: "short" }).format(now),
     preparedBy: op.name ? { name: op.name, jobTitle: op.jobTitle } : undefined,
   });
 

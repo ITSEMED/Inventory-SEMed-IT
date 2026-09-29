@@ -1,3 +1,4 @@
+import { TH_TIME_ZONE } from "@/lib/utils";
 import { notFound } from "next/navigation";
 import { CalendarDays, Inbox } from "lucide-react";
 import { PageShell } from "@/components/layout/page-shell";
@@ -93,7 +94,7 @@ export default async function KpiRecordsReportPage({
     counts,
     trend,
     periodTables,
-    generatedAt: new Intl.DateTimeFormat("th-TH", { dateStyle: "medium", timeStyle: "short" }).format(new Date()),
+    generatedAt: new Intl.DateTimeFormat("th-TH", { timeZone: TH_TIME_ZONE, dateStyle: "medium", timeStyle: "short" }).format(new Date()),
     preparedBy: operator.name ? { name: operator.name, jobTitle: operator.jobTitle } : undefined,
   });
 

@@ -7,7 +7,7 @@ import { Download, FileText, PackagePlus } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Select } from "@/components/ui/select";
 import { DataTable, type Column } from "@/components/ui/data-table";
-import { cn, formatCurrency, formatDate } from "@/lib/utils";
+import { cn, formatCurrency, formatDate, TH_TIME_ZONE } from "@/lib/utils";
 import { buildAcquisitionsSpec } from "@/lib/export/report-specs";
 import { useInkSaver } from "@/lib/export/use-ink-saver";
 import { InkSaverToggle } from "@/components/reports/ink-saver-toggle";
@@ -114,7 +114,7 @@ export function AcquisitionsReport({ rows }: { rows: Row[] }) {
         totalCount: exportRows.length,
         totalValue: exportRows.reduce((s, r) => s + (r.price ?? 0), 0),
         filterLabel: `ครุภัณฑ์รับเข้า · ${label}`,
-        generatedAt: new Intl.DateTimeFormat("th-TH", { dateStyle: "medium", timeStyle: "short" }).format(new Date()),
+        generatedAt: new Intl.DateTimeFormat("th-TH", { timeZone: TH_TIME_ZONE, dateStyle: "medium", timeStyle: "short" }).format(new Date()),
       });
       const { downloadReportPdf } = await import("@/lib/export/report-document");
       await downloadReportPdf({ ...spec, inkSaver, page: { ...spec.page, fontPt } }, `acquisitions-${label}.pdf`);

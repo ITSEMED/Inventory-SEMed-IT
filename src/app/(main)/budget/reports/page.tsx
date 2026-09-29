@@ -9,7 +9,7 @@ import { BudgetSubnav } from "@/components/budget/budget-subnav";
 import { BackLink } from "@/components/ui/back-link";
 import { Card } from "@/components/ui/card";
 import { StatTile, STAT_TILE_ACCENTS } from "@/components/ui/stat-tile";
-import { formatCurrency, formatDate } from "@/lib/utils";
+import { formatCurrency, formatDate, TH_TIME_ZONE } from "@/lib/utils";
 import { getBudgetSummary } from "@/lib/budget-aggregate";
 import { MK, aggregateBudgetSummary } from "@/lib/budget-aggregate-compute";
 import { expenseNet } from "@/lib/budget-expense-totals";
@@ -66,7 +66,7 @@ export default async function BudgetReportsPage({ searchParams }: { searchParams
   const sum = aggregateBudgetSummary({ year, planStatus: plan?.status ?? null, categories, planLines: plan?.lines ?? [], expenses });
 
   const now = new Date();
-  const generatedAt = new Intl.DateTimeFormat("th-TH", { dateStyle: "medium", timeStyle: "short" }).format(now);
+  const generatedAt = new Intl.DateTimeFormat("th-TH", { timeZone: TH_TIME_ZONE, dateStyle: "medium", timeStyle: "short" }).format(now);
   const preparedBy = op.name ? { name: op.name, jobTitle: op.jobTitle } : undefined;
 
   // หมวดงบ x โครงการ (R7, wayfinder ticket #44) — คำนวณจาก expenses ชุดเดียวกับ sum ด้านบน
