@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { ArrowRightLeft, Undo2, PackageCheck, AlertTriangle, RotateCcw, Plus, MoreHorizontal, Paperclip, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -27,6 +27,7 @@ import { planAssetActions, type AssetActionKey } from "./asset-action-rules";
 import { OpenRepairDialog } from "@/components/repairs/open-repair-dialog";
 import { issueAsset, returnAsset, returnFromRepair, markAssetLost, retireAsset } from "@/lib/actions/assets";
 import { uploadAssetAttachment } from "@/lib/actions/media";
+import { listAssetLocations } from "@/lib/actions/lookups";
 import { WIPE_METHOD_LABEL } from "@/lib/wipe-method";
 import { REPAIR_OUTCOME_LABEL, REPAIR_OUTCOME_OPTIONS } from "@/lib/repair-outcome";
 import { CLAIM_OUTCOME_LABEL, CLAIM_OUTCOME_OPTIONS } from "@/lib/claim-outcome";
@@ -96,6 +97,17 @@ export function AssetActions({
     if (dept) setDeptId(String(dept.id));
   }
   const [location, setLocation] = useState("");
+  // หน้ารายการ (ตาราง/การ์ด) ไม่ได้ส่งรายชื่อสถานที่ลงมา — ดึงเองครั้งแรกที่เปิดหน้าต่างเบิก/คืน
+  // (ไม่ดึงตอน render เพราะหน้ารายการมี AssetActions เป็นร้อยแถว)
+  const [fetchedLocations, setFetchedLocations] = useState<string[] | null>(null);
+  const needLocations = (open === "issue" || open === "return") && locations.length === 0 && fetchedLocations === null;
+  useEffect(() => {
+    if (!needLocations) return;
+    let alive = true;
+    listAssetLocations().then((l) => { if (alive) setFetchedLocations(l); }).catch(() => { if (alive) setFetchedLocations([]); });
+    return () => { alive = false; };
+  }, [needLocations]);
+  const locationOptions = locations.length > 0 ? locations : (fetchedLocations ?? []);
   const [documentNo, setDocumentNo] = useState("");
   const [date, setDate] = useState("");
   const [note, setNote] = useState("");
@@ -389,7 +401,7 @@ export function AssetActions({
             </Field>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <Field label="สถานที่">
-                <Combobox value={location} onChange={setLocation} options={locations} placeholder="เลือก/พิมพ์สถานที่ เช่น 115/3" />
+                <Combobox value={location} onChange={setLocation} options={locationOptions} placeholder="เลือก/พิมพ์สถานที่ เช่น 115/3" />
               </Field>
               <Field label="วันที่เบิก">
                 <DatePicker value={date} onChange={setDate} />
@@ -422,7 +434,7 @@ export function AssetActions({
           <form onSubmit={submitReturn} className="contents">
           <div className="grid gap-3">
             <Field label="คืนไปที่">
-              <Combobox value={location} onChange={setLocation} options={locations} placeholder="เลือก/พิมพ์ที่คืน เช่น คลัง IT" />
+              <Combobox value={location} onChange={setLocation} options={locationOptions} placeholder="เลือก/พิมพ์ที่คืน เช่น คลัง IT" />
             </Field>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <Field label="วันที่คืน">

@@ -390,6 +390,22 @@ export async function listTonerCartridgeModels(): Promise<string[]> {
   return getTonerCartridgeModels();
 }
 
+/** สถานที่ของอุปกรณ์ (Asset.location — ข้อความอิสระ) ที่เคยกรอกไว้จริงทั้งระบบ — ใช้เป็น Combobox ในไดอะล็อก
+ *  เบิก/คืนของ AssetActions ที่เปิดจากหน้ารายการ (หน้ารายละเอียดส่งรายชื่อลงมาเองอยู่แล้ว) */
+export async function listAssetLocations(): Promise<string[]> {
+  await requireAuth();
+  const rows = await prisma.asset.findMany({ where: { location: { not: null } }, distinct: ["location"], select: { location: true }, orderBy: { location: "asc" } });
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const r of rows) {
+    const v = r.location?.trim();
+    if (!v || seen.has(v.toLowerCase())) continue;
+    seen.add(v.toLowerCase());
+    out.push(v);
+  }
+  return out;
+}
+
 /** ตำแหน่ง/ห้องของแร็คที่เคยกรอกไว้จริง — ใช้เป็น Combobox ในไดอะล็อกเพิ่มตู้ Rack (เปิดจาก client เอง) */
 export async function listRackLocations(): Promise<string[]> {
   await requireAuth();
