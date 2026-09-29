@@ -3,7 +3,7 @@
 import { View, Text, Svg, Path, StyleSheet } from "@react-pdf/renderer";
 import { topNWithOther, percentOf, computeDonutSegments, niceTicks, scaleLinear, type NamedValue } from "./pdf-chart-math";
 import { resolveChartCategorical, resolveTonePalette, mixHex, type ReportPalette } from "./pdf-theme";
-import { safeText } from "./pdf-fonts";
+import { safeText, estimateTextWidthPt } from "./pdf-fonts";
 
 /**
  * คอมโพเนนต์กราฟบน react-pdf <Svg> — ใช้ร่วมกับ ReportDocument (report-document.tsx)
@@ -68,10 +68,10 @@ export function DonutChart({ heading, items, palette, topN = 6, size = 90, inkSa
               <View key={i} style={s.legendRow} wrap={false}>
                 <View style={[s.legendDot, { backgroundColor: colors[i % colors.length] }]} />
                 <Text style={[s.legendText, { color: palette.ink }]}>{safeText(seg.name)}</Text>
-                <Text style={[s.legendVal, { color: palette.muted }]}>{seg.count} ({seg.pct}%)</Text>
+                <Text style={[s.legendVal, { color: palette.muted }]}>{safeText(`${seg.count.toLocaleString("th-TH")} (${seg.pct}%)`)}</Text>
               </View>
             ))}
-            <Text style={[s.legendVal, { marginTop: 2, color: palette.muted }]}>รวม {total}</Text>
+            <Text style={[s.legendVal, { marginTop: 2, color: palette.muted }]}>{safeText(`รวม ${total.toLocaleString("th-TH")}`)}</Text>
           </View>
         </View>
       )}
@@ -153,6 +153,10 @@ export function RankedBars({ heading, items, palette, topN = 10, scale = 1 }: {
   }
   const total = data.reduce((sum, i) => sum + i.count, 0);
   const max = Math.max(1, ...data.map((i) => i.count));
+  const valText = (it: NamedValue) => `${it.count.toLocaleString("th-TH")} (${percentOf(it.count, total)}%)`;
+  // ช่องตัวเลขกว้างเท่าข้อความที่ยาวที่สุดในกราฟนี้ (ทุกแถวกว้างเท่ากัน แท่งจึงยังเรียงตรงกัน) — ค่าตายตัว
+  // fs(60) เดิมไม่พอกับ "105,000 (100%)" ตัวเลขเลยตกบรรทัดเป็น 2 บรรทัด (เจอจริง 2569-09-29)
+  const valWidth = Math.max(fs(40, scale), Math.max(...data.map((it) => estimateTextWidthPt(valText(it), fs(8, scale)))) + 4);
   return (
     <View style={s.wrap}>
       {heading ? <Text style={s.heading}>{safeText(heading)}</Text> : null}
@@ -165,8 +169,8 @@ export function RankedBars({ heading, items, palette, topN = 10, scale = 1 }: {
           {/* กว้างคงที่ 46pt เดิมแคบเกินจริง: ตัวอักษรขยายตาม scale แต่กล่องไม่ขยายตาม พอค่าเป็นหลักแสน
               ("318,400 (58%)") ข้อความล้นแล้วถูกตัดบรรทัด ซึ่งเมื่อก่อนทำให้ react-pdf แทรกยัติภังค์
               กลายเป็น "(-12%)" อ่านเป็นค่าติดลบ — ผูกความกว้างเข้ากับ scale และห้ามหดตาม flex */}
-          <Text style={{ width: fs(60, scale), flexShrink: 0, fontSize: fs(8, scale), color: palette.muted, textAlign: "right" }}>
-            {safeText(`${it.count.toLocaleString("th-TH")} (${percentOf(it.count, total)}%)`)}
+          <Text style={{ width: valWidth, flexShrink: 0, fontSize: fs(8, scale), color: palette.muted, textAlign: "right" }}>
+            {safeText(valText(it))}
           </Text>
         </View>
       ))}

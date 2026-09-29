@@ -2,7 +2,7 @@
 
 import { Document, Page, Text, View, StyleSheet, pdf } from "@react-pdf/renderer";
 import { triggerDownload, printPdfBlob, withTimeout } from "./csv";
-import { registerPdfFonts, safeText } from "./pdf-fonts";
+import { registerPdfFonts, safeText, minUnbreakableWidthPt } from "./pdf-fonts";
 import { REPORT_FONT_PT_DEFAULT } from "./report-font";
 import { REPORT_COLOR, resolveReportPalette, resolveTonePalette, ORG, type ReportPalette, type Tone } from "./pdf-theme";
 import { Letterhead, buildDocNo } from "./pdf-letterhead";
@@ -147,7 +147,10 @@ function buildStyles(fontPt: number = BASE_FONT_PT, palette: ReportPalette = REP
     // อ่านยาก" — ไทยมีสระบน/ล่าง เดิมไม่ตั้ง lineHeight เลยใช้ default ของ react-pdf ที่แน่นไป
     td: { fontSize: f(10.5), lineHeight: 1.45, paddingVertical: 6, paddingHorizontal: 5, color: INK, borderRightWidth: 0.5, borderRightColor: LINE },
     footer: { position: "absolute", bottom: 16, left: 30, right: 30, flexDirection: "row", justifyContent: "space-between" },
-    footerText: { fontSize: f(7.5), lineHeight: 1.3, color: MUTED },
+    // ⚠️ ห้ามใส่ lineHeight ในข้อความของส่วนที่ `fixed` (ท้ายกระดาษ/หัวซ้ำทุกหน้า) — react-pdf แปลง lineHeight
+    // ตัวเลขเป็น lineHeight × fontSize แล้วประมวลส่วน fixed ซ้ำจากค่าที่แปลงแล้วทุกหน้า → คูณทบจนเป็นพันล้าน
+    // PDF ที่ยาวเกิน ~10 หน้าพังทั้งไฟล์ "unsupported number" (บั๊กจริง 2569-09-29: /health, /reports/lifecycle)
+    footerText: { fontSize: f(7.5), color: MUTED },
     // ข้อความฝั่งซ้าย (ชื่อรายงาน · องค์กร · ผู้ออกรายงาน) ยาวได้ไม่จำกัดเพราะ preparedBy เป็นชื่อ-
     // ตำแหน่งคนจริง — เดิมไม่มี flex/minWidth กำกับ ถ้าข้อความยาวพอ จะไปทับเลขหน้าฝั่งขวา (บั๊กแบบ-
     // เดียวกับหัวกระดาษ ดู pdf-letterhead.tsx) ให้ฝั่งซ้ายหดตามพื้นที่ที่เหลือแทน
@@ -187,32 +190,72 @@ function Bars({ items, styles }: { items: { name: string; count: number }[]; sty
   );
 }
 
-/**
- * ห้าม react-pdf ตัดบรรทัดแบบแทรกยัติภังค์ในเซลล์ตาราง — textkit สร้างจุดตัด "penalty" (ตัดแล้วเติม `-`)
- * ทุกรอยต่อคำที่ไม่ได้ตามด้วยช่องว่างจริง รวมถึงรอยต่อคำไทยที่ hyphenation callback ซอยไว้ (pdf-fonts.ts)
- * ทำให้เกิดขีดปลอม เช่น "พิทักษ์-วัฒนานนท์", "29 ก.ย-/. 2569" (บั๊กจริง 2569-09-29) — penalty = infinity
- * (10000 ของ textkit) = ห้ามตัดตรงนั้น เหลือจุดตัดล่องหน (ZWNBSP) ที่ไม่เติมขีดให้ใช้แทน
- */
-// type ของ <Text> ไม่ประกาศ prop นี้ แต่ layout ของ react-pdf อ่าน node.props.hyphenationPenalty จริง
-const NO_HYPHEN_BREAK = { hyphenationPenalty: 10000 } as unknown as Record<string, never>;
+/** ห้ามคอลัมน์กว้างเกินนี้เพราะคำเดียว (URL ยาวมาก ๆ) — ยอมให้ล้นดีกว่าบีบคอลัมน์อื่นจนอ่านไม่ได้ */
+const MAX_COL_MIN_WIDTH = 220;
+/** ขนาดกระดาษ (pt, แนวตั้ง) และ padding ซ้าย/ขวาของหน้า — ต้องตรงกับ st.page */
+const PAGE_PT = { A4: [595.28, 841.89], A5: [419.53, 595.28] } as const;
+const PAGE_PAD_X = 30;
 
-function TableBlockView({ block, flexFallback, styles, palette }: {
-  block: TableBlock; flexFallback?: number[]; styles: Styles; palette: ReportPalette;
+/**
+ * ความกว้างขั้นต่ำของแต่ละคอลัมน์ = ชิ้นข้อความที่ตัดบรรทัดไม่ได้ที่ยาวที่สุดในคอลัมน์ (หัว+ทุกแถว) + padding
+ * เดิมคอลัมน์กว้างตาม colFlex ล้วน ๆ ถ้าคำที่ตัดไม่ได้ ("Subscription", อีเมล, เลขครุภัณฑ์ 8 หลัก) ยาวกว่า
+ * ช่อง ข้อความจะล้นไปทับคอลัมน์ข้างๆ (บั๊กจริง 2569-09-29 หลายรายงาน) — ใส่เป็น minWidth คู่กับ flex
+ * คอลัมน์อื่นหดแบ่งพื้นที่ที่เหลือตามสัดส่วนเดิม
+ */
+function columnMinWidths(block: TableBlock, styles: Styles, contentWidth: number): number[] {
+  const tdSize = Number(styles.td.fontSize);
+  const thSize = Number(styles.th.fontSize);
+  const pad = Number(styles.td.paddingHorizontal) * 2 + 3;
+  const mins = block.columns.map((c, ci) => {
+    let w = minUnbreakableWidthPt(c, thSize, true);
+    for (const row of block.rows) w = Math.max(w, minUnbreakableWidthPt(row[ci] ?? "", tdSize));
+    return Math.min(MAX_COL_MIN_WIDTH, Math.ceil(w + pad));
+  });
+  // รวมกันเกินความกว้างหน้า (คอลัมน์เยอะ) → ย่อทุกช่องตามสัดส่วน ดีกว่าให้ตารางทั้งแผ่นล้นขอบขวากระดาษ
+  const total = mins.reduce((a, b) => a + b, 0);
+  return total > contentWidth ? mins.map((m) => Math.floor((m * contentWidth) / total)) : mins;
+}
+
+function TableBlockView({ block, flexFallback, styles, palette, contentWidth }: {
+  block: TableBlock; flexFallback?: number[]; styles: Styles; palette: ReportPalette; contentWidth: number;
 }) {
   const flex = block.colFlex ?? flexFallback ?? block.columns.map(() => 1);
-  return (
-    <View minPresenceAhead={40}>
-      <Text style={styles.sectionTitle}>{safeText(block.heading ?? "รายการ")}</Text>
-      <View style={styles.table}>
-        <View style={styles.tHead} fixed>
-          {block.columns.map((c, i) => (
-            <Text key={i} {...NO_HYPHEN_BREAK} style={[styles.th, { flex: flex[i] ?? 1 }, i === block.columns.length - 1 ? { borderRightWidth: 0 } : {}]}>{safeText(c)}</Text>
-          ))}
+  const minW = columnMinWidths(block, styles, contentWidth);
+  const col = (i: number) => ({ flex: flex[i] ?? 1, minWidth: minW[i] });
+  const last = block.columns.length - 1;
+  const head = (
+    <View style={styles.tHead} fixed={block.rows.length > 0}>
+      {block.columns.map((c, i) => (
+        <Text key={i} style={[styles.th, col(i), i === last ? { borderRightWidth: 0 } : {}]}>{safeText(c)}</Text>
+      ))}
+    </View>
+  );
+  // ตารางว่าง: เดิมวาดแค่แถบหัวตาราง (อ่านไม่ออกว่าว่างหรือพิมพ์ไม่ครบ) และถ้าแถบนั้นตกท้ายหน้าพอดีจะโดน
+  // ผ่ากลาง หัวตาราง `fixed` เลยไปโผล่ซ้ำเป็นหน้าเกินที่มีแต่หัวตาราง (เจอจริงใน PDF KPI เดือนที่ยังไม่ถึงงวด)
+  // → ใส่แถว "ไม่มีรายการ" และห้ามแยกทั้งบล็อกข้ามหน้า
+  if (block.rows.length === 0) {
+    return (
+      <View wrap={false}>
+        <Text style={styles.sectionTitle}>{safeText(block.heading ?? "รายการ")}</Text>
+        <View style={styles.table}>
+          {head}
+          <View style={styles.tRow}>
+            <Text style={[styles.td, { flex: 1, color: palette.muted, borderRightWidth: 0 }]}>{safeText("ไม่มีรายการ")}</Text>
+          </View>
         </View>
+      </View>
+    );
+  }
+  return (
+    <View>
+      {/* หัวข้อ + หัวตาราง + แถวแรกต้องอยู่หน้าเดียวกัน ไม่งั้นหัวข้อค้างท้ายหน้าโดดๆ */}
+      <Text style={styles.sectionTitle} minPresenceAhead={80}>{safeText(block.heading ?? "รายการ")}</Text>
+      <View style={styles.table}>
+        {head}
         {block.rows.map((row, ri) => (
           <View key={ri} style={[styles.tRow, ri % 2 === 1 ? { backgroundColor: palette.zebra } : {}]} wrap={false}>
             {row.map((cell, ci) => (
-              <Text key={ci} {...NO_HYPHEN_BREAK} style={[styles.td, { flex: flex[ci] ?? 1 }, ci === row.length - 1 ? { borderRightWidth: 0 } : {}]}>{safeText(cell)}</Text>
+              <Text key={ci} style={[styles.td, col(ci), ci === row.length - 1 ? { borderRightWidth: 0 } : {}]}>{safeText(cell)}</Text>
             ))}
           </View>
         ))}
@@ -247,6 +290,13 @@ export function ReportDocument({ spec }: { spec: ReportSpec }) {
   const f = (px: number) => Math.round(px * scale * 10) / 10;
   const pageSize = spec.page?.size ?? "A4";
   const orientation = spec.page?.orientation ?? "portrait";
+  // ความกว้างพื้นที่เนื้อหาจริง (pt) ของหน้าเนื้อหาและหน้าภาคผนวก — ให้ตารางรู้ว่ากันความกว้างขั้นต่ำได้แค่ไหน
+  const contentWidthOf = (o: "portrait" | "landscape") => {
+    const [w, h] = PAGE_PT[pageSize];
+    return (o === "landscape" ? h : w) - PAGE_PAD_X * 2 - 2;
+  };
+  const bodyWidth = contentWidthOf(orientation);
+  const appendixWidth = contentWidthOf(spec.appendixOrientation ?? orientation);
   const hasTables = !!(spec.table || (spec.tables && spec.tables.length));
   const useAppendix = !!spec.appendix && hasTables;
   const tones = resolveTonePalette(spec.inkSaver);
@@ -322,10 +372,10 @@ export function ReportDocument({ spec }: { spec: ReportSpec }) {
           </View>
         ) : null}
 
-        {!useAppendix && spec.table ? <TableBlockView block={spec.table} styles={st} palette={palette} /> : null}
+        {!useAppendix && spec.table ? <TableBlockView block={spec.table} styles={st} palette={palette} contentWidth={bodyWidth} /> : null}
         {!useAppendix && spec.tables?.map((t, i) => (
           <View key={i} style={{ marginTop: i === 0 && !spec.table ? 0 : 12 }}>
-            <TableBlockView block={t} styles={st} palette={palette} />
+            <TableBlockView block={t} styles={st} palette={palette} contentWidth={bodyWidth} />
           </View>
         ))}
 
@@ -338,10 +388,10 @@ export function ReportDocument({ spec }: { spec: ReportSpec }) {
           {letterhead}
           <View style={st.rule} />
           <Text style={st.sectionTitle}>{safeText("ภาคผนวก — รายการทั้งหมด")}</Text>
-          {spec.table ? <TableBlockView block={spec.table} styles={st} palette={palette} /> : null}
+          {spec.table ? <TableBlockView block={spec.table} styles={st} palette={palette} contentWidth={appendixWidth} /> : null}
           {spec.tables?.map((t, i) => (
             <View key={i} style={{ marginTop: i === 0 && !spec.table ? 0 : 12 }}>
-              <TableBlockView block={t} styles={st} palette={palette} />
+              <TableBlockView block={t} styles={st} palette={palette} contentWidth={appendixWidth} />
             </View>
           ))}
           {footer}

@@ -46,40 +46,91 @@ export function registerPdfFonts() {
   // (U+FEFF) ซึ่ง `String.trim()` นับเป็นช่องว่าง (ต่างจาก ZWSP U+200B ที่ไม่นับ) — textkit จึงสร้าง
   // เป็น glue node แทน penalty node แล้วตัดบรรทัดตรงนั้นได้ "โดยไม่แทรกยัติภังค์" และเพราะกว้างศูนย์
   // จึงไม่มีช่องว่างโผล่บนกระดาษ (ทดสอบเรนเดอร์จริงเทียบ 3 แบบแล้วก่อนเลือกวิธีนี้)
-  const segmenter = typeof Intl !== "undefined" && "Segmenter" in Intl
-    ? new Intl.Segmenter("th", { granularity: "word" })
-    : null;
-  Font.registerHyphenationCallback((word) => {
-    if (!THAI_CHAR.test(word)) return splitCodeAtHyphens(word);
-    const parts = segmenter
-      ? Array.from(segmenter.segment(word), (s) => s.segment)
-      : Array.from(word); // fallback: ตัดได้ทีละอักษร ดีกว่าตัดไม่ได้เลย
-    if (parts.length < 2) return parts;
-    const withBreaks: string[] = [];
-    parts.forEach((part, i) => {
-      withBreaks.push(part);
-      if (i < parts.length - 1) withBreaks.push(INVISIBLE_BREAK);
-    });
-    return withBreaks;
-  });
+  // ⚠️ 2569-09-29: ข้างบนนี้จริงได้ก็ต่อเมื่อแพตช์ textkit แล้วเท่านั้น (scripts/patch-react-pdf-textkit.mjs,
+  // รันจาก postinstall) — ไม่มีแพตช์ textkit จะใส่ penalty คั่นหน้า ZWNBSP ทุกจุด glue เลยตัดไม่ได้ ขีดปลอมกลับมาทุก PDF
+  Font.registerHyphenationCallback((word) => interleaveBreaks(lineBreakPieces(word)));
 }
 
-/**
- * รหัสยาวที่ไม่มีช่องว่าง เช่นเลขที่เอกสาร "RQ-20260929-0001" เดิมคืนทั้งก้อนเป็นคำเดียว — ถ้ากว้างกว่า
- * คอลัมน์ตาราง react-pdf ตัดบรรทัดไม่ได้ ข้อความจึงล้นออกไปทับเซลล์ข้างๆ (บั๊กจริง 2569-09-29:
- * เลขคำร้องทับชื่อผู้แจ้งใน PDF รายงานคำร้อง) — ให้ตัดบรรทัดได้หลังขีด `-` ที่อยู่ระหว่างตัวอักษร/ตัวเลข
- * เท่านั้น คั่นด้วย ZWNBSP แบบเดียวกับคำไทย (ไม่แทรกยัติภังค์เพิ่ม ขีดเดิมยังอยู่ที่ท้ายบรรทัด)
- * ตัวเลขติดลบ "-12" / ช่วง "(-12%)" ไม่โดนแตะ เพราะหน้าขีดไม่ใช่ตัวอักษร/ตัวเลข
- */
-export function splitCodeAtHyphens(word: string): string[] {
-  const parts = word.split(/(?<=[A-Za-z0-9]-)(?=[A-Za-z0-9])/);
-  if (parts.length < 2) return [word];
+const THAI_SEGMENTER = typeof Intl !== "undefined" && "Segmenter" in Intl
+  ? new Intl.Segmenter("th", { granularity: "word" })
+  : null;
+
+/** แทรก ZWNBSP คั่นระหว่างชิ้น — จุดตัดบรรทัดล่องหนที่ไม่เติมยัติภังค์ (ต้องคู่กับ scripts/patch-react-pdf-textkit.mjs) */
+function interleaveBreaks(parts: string[]): string[] {
+  if (parts.length < 2) return parts;
   const out: string[] = [];
   parts.forEach((p, i) => {
     out.push(p);
     if (i < parts.length - 1) out.push(INVISIBLE_BREAK);
   });
   return out;
+}
+
+/**
+ * ชิ้นส่วนของ "คำ" (ข้อความที่ไม่มีช่องว่าง) ที่ react-pdf ตัดบรรทัดระหว่างกันได้ — แหล่งเดียวของกติกาตัดคำ
+ * ใช้ทั้งตอนลงทะเบียน hyphenation callback และตอนคำนวณความกว้างขั้นต่ำของคอลัมน์ตาราง
+ * (minUnbreakableWidthPt) ให้สองฝั่งเห็นตรงกันเสมอว่าอะไรตัดได้/ตัดไม่ได้
+ */
+export function lineBreakPieces(word: string): string[] {
+  if (!THAI_CHAR.test(word)) return codePieces(word);
+  return THAI_SEGMENTER
+    ? Array.from(THAI_SEGMENTER.segment(word), (x) => x.segment)
+    : Array.from(word); // fallback: ตัดได้ทีละอักษร ดีกว่าตัดไม่ได้เลย
+}
+
+function codePieces(word: string): string[] {
+  // - หลัง "-" ที่อยู่ระหว่างตัวอักษร/ตัวเลข (เลขเอกสาร RQ-20260929-0001)
+  // - หลัง "/" เฉพาะที่มีตัวอักษรติดข้างใดข้างหนึ่ง (รุ่น TTP244/Plus/244PRO) — วันที่ 31/10/2568 ไม่หัก
+  // - หลัง . @ _ ที่ตามด้วยตัวอักษร (อีเมล/โดเมน) — ทศนิยม "283.5" ไม่หัก
+  // ตัวเลขติดลบ "-12" ไม่โดนแตะเพราะหน้าขีดไม่ใช่ตัวอักษร/ตัวเลข
+  return word.split(/(?<=[A-Za-z0-9]-)(?=[A-Za-z0-9])|(?<=[A-Za-z]\/)(?=[A-Za-z0-9])|(?<=[0-9]\/)(?=[A-Za-z])|(?<=[A-Za-z0-9][.@_])(?=[A-Za-z])/);
+}
+
+/**
+ * รหัสยาวที่ไม่มีช่องว่าง เช่นเลขที่เอกสาร "RQ-20260929-0001" เดิมคืนทั้งก้อนเป็นคำเดียว — ถ้ากว้างกว่า
+ * คอลัมน์ตาราง react-pdf ตัดบรรทัดไม่ได้ ข้อความจึงล้นออกไปทับเซลล์ข้างๆ (บั๊กจริง 2569-09-29:
+ * เลขคำร้องทับชื่อผู้แจ้งใน PDF รายงานคำร้อง, รุ่น "TTP244/Plus/244PRO" ทับคอลัมน์ข้างๆ ในรายงานคลัง)
+ * — ให้ตัดบรรทัดได้หลังขีด `-` หรือ `/` ที่อยู่ระหว่างตัวอักษร/ตัวเลข
+ * เท่านั้น คั่นด้วย ZWNBSP แบบเดียวกับคำไทย (ไม่แทรกยัติภังค์เพิ่ม ขีดเดิมยังอยู่ที่ท้ายบรรทัด)
+ * ตัวเลขติดลบ "-12" / ช่วง "(-12%)" ไม่โดนแตะ เพราะหน้าขีดไม่ใช่ตัวอักษร/ตัวเลข
+ */
+export function splitCodeAtHyphens(word: string): string[] {
+  return interleaveBreaks(codePieces(word));
+}
+
+/** ความกว้างโดยประมาณ (หน่วย em) ต่ออักษรของ Sarabun — วัดจากไฟล์ฟอนต์จริง (2569-09-29) เผื่อขึ้นเล็กน้อย */
+function charEm(c: string): number {
+  if (/[mwMW@%]/.test(c)) return 0.86;
+  if (/[0-9]/.test(c)) return 0.57;
+  if (/[A-Z]/.test(c)) return 0.64;
+  if (/[a-z]/.test(c)) return 0.52;
+  if (/[.,:;'"!|()[\]{}\-/_\s]/.test(c)) return 0.42;
+  if (/[\u0E31\u0E34-\u0E3A\u0E47-\u0E4E]/.test(c)) return 0; // สระบน/ล่าง วรรณยุกต์ ไม่กินที่แนวนอน
+  return 0.66;
+}
+
+/** ความกว้างโดยประมาณ (pt) ของข้อความทั้งบรรทัด (ไม่ตัดบรรทัด) — ใช้กำหนดความกว้างช่องตัวเลขในกราฟแท่ง */
+export function estimateTextWidthPt(text: string, fontSize: number): number {
+  let em = 0;
+  for (const c of text) em += charEm(c);
+  return em * fontSize;
+}
+
+/**
+ * ความกว้าง (pt) ของชิ้นที่ยาวที่สุดในข้อความที่ react-pdf ตัดบรรทัดไม่ได้ — ใช้กันคอลัมน์ตารางแคบกว่าคำ
+ * ที่ตัดไม่ได้ (เช่น "Subscription", อีเมล, เลขครุภัณฑ์ 8 หลัก) ซึ่งเดิมล้นไปทับคอลัมน์ข้างๆ
+ */
+export function minUnbreakableWidthPt(text: string, fontSize: number, bold = false): number {
+  let maxEm = 0;
+  for (const word of text.split(/\s+/)) {
+    if (!word) continue;
+    for (const piece of lineBreakPieces(word)) {
+      let em = 0;
+      for (const c of piece) em += charEm(c);
+      if (em > maxEm) maxEm = em;
+    }
+  }
+  return maxEm * fontSize * (bold ? 1.04 : 1);
 }
 
 /**
