@@ -17,6 +17,7 @@ import {
 } from "@/lib/procurement";
 import { deleteRequest } from "@/lib/actions/procurement-requests";
 import type { ProcRow } from "./procurement-inbox";
+import { initials } from "@/lib/user-display";
 
 // สีตามคอลัมน์ (เดียวกับ kanban) — ใช้กับแถบซ้ายเรืองแสง + จุดสถานะ
 const COL_TONE: Record<ProcColumnKey, string> = {
@@ -47,7 +48,8 @@ function avatarTone(key: string): string {
   let h = 0; for (let i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) >>> 0;
   return AVATAR_TONES[h % AVATAR_TONES.length];
 }
-const initials = (name: string) => { const t = name.trim(); return t ? [...t][0] : "?"; };
+// อักษรตัวเดียวในวงกลม — ใช้ initials() กลาง (ข้ามคำนำหน้า "นาย" และสระหน้า เ แ โ ใ ไ) เดิมเอาตัวแรกตรง ๆ ได้ "เ"
+const oneInitial = (name: string) => [...initials(name)][0] ?? "?";
 const fmtDay = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("th-TH", { day: "2-digit", month: "short", timeZone: TH_TIME_ZONE }) : "—");
 const dueSoon = (iso: string | null) => !!iso && new Date(iso).getTime() < Date.now() + 3 * 86400000;
 
@@ -336,7 +338,7 @@ function Row({ r, selected, onToggle, onOpen, isUnread }: { r: ProcRow; selected
 
       {/* ผู้ขอ / แผนก */}
       <div className="pointer-events-none relative col-start-2 flex min-w-0 items-center gap-2 lg:col-start-auto">
-        <span className={cn("flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold", avatarTone(r.reporterName))}>{initials(r.reporterName)}</span>
+        <span className={cn("flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold", avatarTone(r.reporterName))}>{oneInitial(r.reporterName)}</span>
         <div className="min-w-0">
           <div className="truncate text-xs font-semibold text-foreground">{r.reporterName}</div>
           <div className="truncate text-2xs text-muted-foreground">{r.departmentName ?? "—"}</div>
