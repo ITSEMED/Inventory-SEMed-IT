@@ -4,7 +4,7 @@ import { getTicketConfig } from "@/lib/ticket-config";
 import { loadBusinessHours } from "@/lib/business-hours-server";
 import { addBusinessMinutes, businessMinutesBetween } from "@/lib/business-hours";
 import { mergeStreamSla, slaMinutesFor } from "@/lib/stream-sla";
-import { computePausedBusinessMinutes } from "@/lib/work-pause";
+import { computePausedBusinessMinutes, computeRequestPausedMinutes } from "@/lib/work-pause";
 import { computeEffectiveDueDate } from "@/lib/design/pause";
 import { isProgrammerStream, streamBoardHref } from "@/lib/programmer-workflow";
 import { DESIGN_STATUS_META, DESIGN_STATUS_ORDER } from "@/lib/design/status";
@@ -374,7 +374,7 @@ export async function loadServiceDeskOverview(range: ReportRange): Promise<Servi
       if (r.respondedAt) return r.respondedAt.getTime() > due;
       return now > due;
     }
-    const pausedMinutes = computePausedBusinessMinutes(r.pauses, { hardStop: r.finishedAt ?? new Date(now), cfg: bh.config });
+    const pausedMinutes = computeRequestPausedMinutes(r.pauses, { hardStop: r.finishedAt ?? new Date(now), cfg: bh.config });
     const rawDue = addBusinessMinutes(r.createdAt, slaMinutesFor(sla.resolveMinutes, r.priority, sla.defaultMinutes), bh.config);
     const due = (pausedMinutes > 0 ? addBusinessMinutes(rawDue, pausedMinutes, bh.config) : rawDue).getTime();
     if (r.finishedAt) return r.finishedAt.getTime() > due;
@@ -534,7 +534,7 @@ export async function loadServiceDeskOverview(range: ReportRange): Promise<Servi
       const dueRespond = addBusinessMinutes(c.createdAt, slaMinutesFor(sla.respondMinutes, c.priority, sla.defaultMinutes), bh.config).getTime();
       onTime = c.respondedAt != null && c.respondedAt.getTime() <= dueRespond;
     } else {
-      const pausedMinutes = computePausedBusinessMinutes(c.pauses, { hardStop: finishedAt, cfg: bh.config });
+      const pausedMinutes = computeRequestPausedMinutes(c.pauses, { hardStop: finishedAt, cfg: bh.config });
       const rawDue = addBusinessMinutes(c.createdAt, slaMinutesFor(sla.resolveMinutes, c.priority, sla.defaultMinutes), bh.config);
       const due = (pausedMinutes > 0 ? addBusinessMinutes(rawDue, pausedMinutes, bh.config) : rawDue).getTime();
       onTime = finishedAt.getTime() <= due;

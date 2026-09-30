@@ -17,7 +17,7 @@ import {
   businessMinutesBetween,
 } from "@/lib/business-hours";
 import { computeEffectiveDueDate } from "@/lib/design/pause";
-import { computePausedBusinessMinutes, DEFAULT_PAUSE_CAP_BUSINESS_DAYS, type PauseIntervalInput } from "@/lib/work-pause";
+import { computePausedBusinessMinutes, computeRequestPausedMinutes, DEFAULT_PAUSE_CAP_BUSINESS_DAYS, type PauseIntervalInput } from "@/lib/work-pause";
 import { resolveDueDate, respondDueDate } from "@/lib/request-priority";
 import { TH_TIME_ZONE } from "@/lib/utils";
 import {
@@ -432,7 +432,7 @@ export function computeTicketSla(input: AutoInput): AutoResult {
     // ต้องใช้สูตร+เพดานเดียวกับที่กระดานใช้ (row-mapper.ts) ไม่งั้นธง "เกินกำหนด" บนจอกับตัวเลขในรายงาน
     // จะไม่ตรงกัน · hardStop = เวลาที่งานจบจริง (ไม่ใช่ now) กันช่วงที่ยังเปิดค้างลากเลยจุดจบของงาน
     const finishedAt = t.handedOffAt ?? t.closedAt ?? null;
-    const pausedMinutes = computePausedBusinessMinutes(t.pauses ?? [], {
+    const pausedMinutes = computeRequestPausedMinutes(t.pauses ?? [], {
       hardStop: finishedAt ?? input.now,
       cfg: input.businessHours,
     });

@@ -328,6 +328,27 @@ test("M2 ใบที่ยังรออะไหล่อยู่ (ช่ว
   assert.equal(r.extras?.[0]?.key, "waiting");
 });
 
+test("M2 รออะไหล่นานเกิน 10 วันทำการ ยังไม่นับเป็นเกิน SLA — คำร้องไม่มีเพดานหยุดนาฬิกา (ต่างจากงานกราฟิก)", () => {
+  // เคสจริง RQ-20260914-0001: ต่ำ 8 ชม.ทำการ ใช้ไป 5 ชม. แล้วรออะไหล่เคลมค้างยาว ๆ
+  // เดิมติดเพดาน 10 วันทำการของงานกราฟิก นาฬิกากลับมาเดินเองแล้วขึ้นเกิน SLA ทั้งที่ยังรอของ
+  const r = AUTO_CALCULATORS.ticket_sla_closed(
+    autoInput({
+      now: th(2026, 10, 20, 9, 0),
+      tickets: [
+        {
+          createdAt: th(2026, 9, 14, 10, 49),
+          priority: "low",
+          streamCode: "it_support",
+          closedAt: null,
+          pauses: [{ startedAt: th(2026, 9, 14, 15, 49), endedAt: null }],
+        },
+      ],
+    })
+  );
+  assert.equal(r.inputs.total, 0);
+  assert.equal(r.extras?.[0]?.key, "waiting");
+});
+
 test("M2 SLA นับเวลาทำการ: แจ้งบ่ายเสาร์ ปิดเช้าจันทร์ = ทัน (วันอาทิตย์ไม่นับ)", () => {
   const r = computePeriod({
     metric: M2,

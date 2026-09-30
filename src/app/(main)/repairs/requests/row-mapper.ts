@@ -2,7 +2,7 @@ import type { RepairRequest, RepairStatus } from "@prisma/client";
 import type { TicketConfig } from "@/lib/ticket-config";
 import { type BusinessHoursConfig, DEFAULT_BUSINESS_HOURS, addBusinessMinutes } from "@/lib/business-hours";
 import { mergeStreamSla, slaMinutesFor } from "@/lib/stream-sla";
-import { computePausedBusinessMinutes } from "@/lib/work-pause";
+import { computeRequestPausedMinutes } from "@/lib/work-pause";
 import { resolveDueDate, respondDueDate } from "@/lib/request-priority";
 import { computeEffectiveDueDate } from "@/lib/design/pause";
 import { isProgrammerStream } from "@/lib/programmer-workflow";
@@ -62,7 +62,7 @@ export function toRow(
   // เวลาที่นาฬิกาหยุดเดิน (รออะไหล่) — เลื่อนเส้นตาย "แก้ไขเสร็จ" ออกไปเท่าที่หยุดจริง
   // ต้องเป็นสูตรเดียวกับที่ KPI M2 ใช้เสมอ (computePausedBusinessMinutes + addBusinessMinutes)
   // ไม่เลื่อนเส้นตาย "ตอบรับ" เพราะการรับเรื่องเกิดก่อนจะรู้ว่าต้องสั่งของอยู่แล้ว
-  const pausedMinutes = computePausedBusinessMinutes(r.pauses ?? [], {
+  const pausedMinutes = computeRequestPausedMinutes(r.pauses ?? [], {
     hardStop: r.closedAt ?? new Date(now),
     cfg: businessHours,
   });

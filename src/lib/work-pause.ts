@@ -42,3 +42,20 @@ export function computePausedBusinessMinutes(
   }
   return total;
 }
+
+/**
+ * นาทีทำการที่คำร้องแจ้งซ่อมหยุดนาฬิกา ("รออะไหล่") — **ไม่มีเพดาน** ต่างจากงานกราฟิก
+ *
+ * เดิมคำร้องใช้ computePausedBusinessMinutes ตรง ๆ จึงติดเพดาน 10 วันทำการของงานกราฟิกมาด้วยโดยไม่มีใคร
+ * ตัดสินใจ — อะไหล่ส่งเคลมรอกันเป็นเดือน นาฬิกากลับมาเดินเองแล้วใบขึ้น "เกิน SLA" ทั้งที่ยังรอของอยู่
+ * (เจอจริง RQ-20260914-0001) ผู้ใช้ตัดสินใจ 2569-09-30: รอของนานแค่ไหนก็ไม่นับเป็นความช้าของ IT
+ * ใบที่ค้าง "รออะไหล่" นานผิดปกติจับด้วยหมวดแจ้งเตือน waitingPartsLong แทน
+ *
+ * ใช้ตัวนี้ทุกจุดที่คิด SLA "แก้ไขเสร็จ" ของคำร้อง (กระดาน/KPI M2/ภาพรวม) ห้ามเรียกตัวบนตรง ๆ
+ */
+export function computeRequestPausedMinutes(
+  pauses: readonly PauseIntervalInput[],
+  opts: { hardStop: Date; cfg?: BusinessHoursConfig }
+): number {
+  return computePausedBusinessMinutes(pauses, { ...opts, capBusinessDays: 0 });
+}
