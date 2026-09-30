@@ -58,6 +58,7 @@ export type Alerts = {
   overdueRepair: AlertItem[]; // ส่งซ่อมเกินกำหนดคืน
   dueTodayRepair: AlertItem[]; // ส่งซ่อมครบกำหนดคืนวันนี้ (ยังไม่เกิน)
   pendingRequests: PendingRequestAlertItem[]; // ใบแจ้งซ่อมรอรับเข้า (เฉพาะ it_support)
+  waitingPartsLong: AlertItem[]; // คำร้องค้างสถานะ "รออะไหล่" นานเกิน WAITING_PARTS_LONG_DAYS วัน (กันลืม — ไม่มีเพดานหยุดนาฬิกา)
   ackOverdue: AlertItem[]; // เลย SLA ตอบรับแล้วยังไม่มีใครกดรับเรื่อง (สัญญาณว่าเจ้าของ stream ไม่อยู่/ไม่เห็น)
   reporterConfirmed: AlertItem[]; // ผู้แจ้งกดยืนยันว่าใช้งานได้แล้ว รอเจ้าหน้าที่ปิดงาน
   reporterReplied: AlertItem[]; // ผู้แจ้งพิมพ์ตอบกลับจากหน้าติดตาม รอทีมอ่าน/ตอบ
@@ -136,10 +137,13 @@ function daysTo(d: Date): number {
  * reaper (src/lib/alerts/reaper.ts) ต้องรู้ค่านี้ — หมวดไหนที่ผลลัพธ์ชนเพดานแปลว่ารายการถูกตัด
  * ถ้าไปกวาด ack ของหมวดนั้นจะลบ ack ที่ยังใช้อยู่ของรายการที่โผล่ไม่ถึง แล้ว alert จะเด้งกลับมาเอง
  */
+/** เกณฑ์ "รออะไหล่นานผิดปกติ" (วันปฏิทิน) — ใช้คู่กับ waitingPartsLong เท่านั้น */
+export const WAITING_PARTS_LONG_DAYS = 30;
+
 export const ALERT_QUERY_CAP = {
   warrantyExpired: 50, noOwner: 100, pendingRequests: 50, pmOverdue: 50, pmDueToday: 50, overdueLoan: 50,
   pendingAccessRequests: 50, programmerPendingRequests: 50, designPendingRequests: 50, designOverdue: 50,
-  reporterConfirmed: 50, reporterReplied: 50, ackOverdue: 50,
+  reporterConfirmed: 50, reporterReplied: 50, ackOverdue: 50, waitingPartsLong: 50,
   pendingProcurementRequests: 50, pendingLoanRequests: 50, procurementStockArrived: 200,
   // programmerPendingRequests = เพดานของ query รวม HIS+CRM ที่ยังยิงครั้งเดียวแล้วค่อยแยกกองใน JS
 } as const;
@@ -530,6 +534,24 @@ export async function getAlerts(): Promise<Alerts> {
     href: "/settings/m365-sync", days: null,
   }));
 
+  // คำร้องที่ค้าง "รออะไหล่" นานผิดปกติ — query แยก (ไม่ต่อท้าย Promise.all positional ข้างบน)
+  // นับจากช่วงหยุดนาฬิกาที่ยังเปิดอยู่ ไม่ใช่ updatedAt (แก้ช่องอื่นของใบแล้ว updatedAt ขยับ)
+  const waitingSince = new Date(now.getTime() - WAITING_PARTS_LONG_DAYS * 86400000);
+  const waitingPartsRows = await prisma.repairRequest.findMany({
+    where: { deletedAt: null, status: "waiting_parts", pauses: { some: { endedAt: null, startedAt: { lte: waitingSince } } } },
+    select: { id: true, requestNo: true, reporterName: true, pauses: { where: { endedAt: null }, select: { startedAt: true }, orderBy: { startedAt: "asc" }, take: 1 } },
+    orderBy: { createdAt: "asc" }, take: ALERT_QUERY_CAP.waitingPartsLong,
+  });
+  const waitingPartsLong: AlertItem[] = waitingPartsRows.map((r) => {
+    const since = r.pauses[0]?.startedAt ?? now;
+    const days = Math.floor((now.getTime() - since.getTime()) / 86400000);
+    return {
+      entityId: r.id, conditionParts: ymd(since),
+      name: `${r.requestNo} · ${r.reporterName}`, sub: `รออะไหล่มา ${days} วัน — ตามของกับร้าน/ศูนย์เคลม`,
+      href: `/repairs/requests/${r.id}`, days: null,
+    };
+  });
+
   // งวด KPI ที่ค้างกรอก — query แยกเบา ๆ (ดู kpi/pending.ts ว่าทำไมไม่เรียก loadKpiYear ที่นี่)
   const kpiPendingRows = await listPendingKpiPeriods(now);
   const kpiPending: AlertItem[] = kpiPendingRows.map((k) => ({
@@ -636,7 +658,7 @@ export async function getAlerts(): Promise<Alerts> {
     agentOffline, agentEdrMissing, agentCriticalChange, m365OrphanLicense, m365VanishedAccount,
     kpiPending, projectOverdue, projectChangeRequestPending,
     hisPendingRequests, crmPendingRequests, designPendingRequests, designOverdue,
-    reporterConfirmed, reporterReplied, ackOverdue,
+    reporterConfirmed, reporterReplied, ackOverdue, waitingPartsLong,
     pendingProcurementRequests, pendingLoanRequests, procurementStockArrived,
   }, now);
 

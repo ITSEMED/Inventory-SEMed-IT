@@ -17,7 +17,7 @@ export default async function TodayPage() {
     a.pmOverdue.length + a.pmDueToday.length + a.outOfStock.length + a.lowStock.length + a.noOwner.length +
     a.kpiPending.length + a.projectOverdue.length + a.projectChangeRequestPending.length +
     a.hisPendingRequests.length + a.crmPendingRequests.length + a.designPendingRequests.length + a.designOverdue.length +
-    a.reporterConfirmed.length + a.reporterReplied.length + a.ackOverdue.length +
+    a.reporterConfirmed.length + a.reporterReplied.length + a.ackOverdue.length + a.waitingPartsLong.length +
     a.pendingProcurementRequests.length + a.pendingLoanRequests.length + a.procurementStockArrived.length;
   return (
     <PageShell subnav={<TodaySubnav />} title="งานประจำวัน" subtitle={total > 0 ? `${total} รายการที่ทีมต้องลงมือทำ` : "ไม่มีงานค้าง"}>
@@ -34,6 +34,7 @@ export default async function TodayPage() {
           hisPendingRequests: a.hisPendingRequests,
           crmPendingRequests: a.crmPendingRequests,
           ackOverdue: a.ackOverdue,
+          waitingPartsLong: a.waitingPartsLong,
           reporterConfirmed: a.reporterConfirmed,
           reporterReplied: a.reporterReplied,
           pendingAccessRequests: a.pendingAccessRequests,

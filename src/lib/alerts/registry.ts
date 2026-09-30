@@ -2,7 +2,7 @@ import {
   ShieldAlert, ShieldOff, BatteryWarning, Signal, Boxes, PackageX, AppWindow,
   UserX, Wrench, Inbox, CalendarClock, Wifi, Cpu, FileText, Clock, CalendarRange, KeyRound,
   WifiOff, ShieldX, History, UserMinus, GanttChartSquare, FileClock, Palette, AlarmClock,
-  ThumbsUp, MessageSquare, BellRing, ShoppingCart, CalendarPlus, PackageCheck,
+  ThumbsUp, MessageSquare, BellRing, ShoppingCart, CalendarPlus, PackageCheck, Hourglass,
 } from "lucide-react";
 import { isRedTier } from "@/lib/utils/alert-throttle";
 
@@ -64,6 +64,7 @@ export type AlertCategoryKey =
   | "reporterConfirmed"
   | "reporterReplied"
   | "ackOverdue"
+  | "waitingPartsLong"
   | "pendingProcurementRequests"
   | "pendingLoanRequests"
   | "procurementStockArrived";
@@ -113,6 +114,9 @@ export const ALERT_CATEGORIES: AlertCategoryMeta[] = [
   // (RequestStream.backupAssigneeEmail) ให้รู้ว่าต้องไปสะกิดใคร
   { key: "ackOverdue", title: "เกิน SLA ตอบรับ ยังไม่มีใครรับ", digestLabel: "🔔 เกิน SLA ตอบรับ ยังไม่มีใครรับ", icon: BellRing, severity: "critical", empty: "ทุกใบถูกกดรับเรื่องในเวลา", href: "/repairs/requests", surfaces: ALL, kind: "state", entity: "request", redRule: "always" },
   { key: "reporterConfirmed", title: "ผู้แจ้งยืนยันแล้ว รอปิดงาน", digestLabel: "✅ ผู้แจ้งยืนยันแล้ว รอปิดงาน", icon: ThumbsUp, severity: "info", empty: "ไม่มีใบที่ผู้แจ้งยืนยันค้างอยู่", href: "/repairs/requests", surfaces: ALL, kind: "state", entity: "request", redRule: "always" },
+  // รออะไหล่ไม่มีเพดานหยุดนาฬิกาแล้ว (2569-09-30 — อะไหล่เคลมรอเป็นเดือน) หมวดนี้กันใบที่ลืมค้างไว้เงียบ ๆ
+  // redRule never = กองงานสะสม ไม่ใช่เหตุด่วนวันนี้ (ส่วนใหญ่รอร้านจริง ๆ ไม่มีอะไรให้ลงมือ)
+  { key: "waitingPartsLong", title: "รออะไหล่นานเกิน 30 วัน", digestLabel: "⏳ รออะไหล่นานเกิน 30 วัน", icon: Hourglass, severity: "warning", empty: "ไม่มีใบที่รออะไหล่ค้างนาน", href: "/repairs/requests", surfaces: ["today", ...QUIET], kind: "state", entity: "request", redRule: "never" },
   { key: "reporterReplied", title: "ผู้แจ้งตอบกลับ รอทีมตอบ", digestLabel: "💬 ผู้แจ้งตอบกลับ รอทีมตอบ", icon: MessageSquare, severity: "warning", empty: "ไม่มีข้อความใหม่จากผู้แจ้ง", href: "/repairs/requests", surfaces: ALL, kind: "state", entity: "request", redRule: "always" },
   { key: "pendingAccessRequests", title: "คำขอสิทธิ์รออนุมัติ", digestLabel: "🔑 คำขอสิทธิ์รออนุมัติ", icon: KeyRound, severity: "info", empty: "ไม่มีคำขอสิทธิ์รออนุมัติ", href: "/access-requests", surfaces: ALL, kind: "state", entity: "access_request", redRule: "always" },
   // งานกราฟิก — คนละกองกับคำร้อง (RepairRequest) เพราะเป็นคนละตาราง (DesignRequest) เอง

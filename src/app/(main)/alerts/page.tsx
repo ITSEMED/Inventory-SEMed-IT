@@ -28,6 +28,7 @@ export default async function AlertsPage() {
           hisPendingRequests: a.hisPendingRequests,
           crmPendingRequests: a.crmPendingRequests,
           ackOverdue: a.ackOverdue,
+          waitingPartsLong: a.waitingPartsLong,
           reporterConfirmed: a.reporterConfirmed,
           reporterReplied: a.reporterReplied,
           pendingAccessRequests: a.pendingAccessRequests,
