@@ -44,8 +44,9 @@ export function DiscrepancyTabs({
 
   const notFoundCols: Column<StocktakeNotFoundRow>[] = [
     { key: "assetId", label: "Asset ID", render: (r) => <Link href={`/assets/item/${r.assetIdStr}`} className="font-mono text-xs text-primary hover:underline">{r.assetIdStr}</Link> },
-    { key: "device", label: "อุปกรณ์", render: (r) => <span className="truncate text-xs">{r.deviceName ?? "-"}</span> },
-    { key: "site", label: "สาขา", render: (r) => <span className="text-xs text-muted-foreground">{r.siteLabel ?? "ไม่ระบุ"}</span> },
+    { key: "device", label: "อุปกรณ์", filterText: (r) => r.deviceName ?? "", render: (r) => <span className="truncate text-xs">{r.deviceName ?? "-"}</span> },
+    { key: "category", label: "หมวด", filterText: (r) => r.categoryLabel ?? "ไม่ระบุ", render: (r) => <span className="text-xs text-muted-foreground">{r.categoryLabel ?? "ไม่ระบุ"}</span> },
+    { key: "site", label: "สาขา", filterText: (r) => r.siteLabel ?? "ไม่ระบุ", render: (r) => <span className="text-xs text-muted-foreground">{r.siteLabel ?? "ไม่ระบุ"}</span> },
   ];
 
   const mismatchCols: Column<StocktakeMismatchRow>[] = [
@@ -90,7 +91,7 @@ export function DiscrepancyTabs({
         {notFound.length === 0 ? (
           <EmptyState icon={<CheckCircle2 className="h-8 w-8" />} title="นับครบทุกเครื่องแล้ว" description="ไม่มีอุปกรณ์ที่ยังไม่ถูกนับในรอบนี้" />
         ) : (
-          <DataTable data={notFound} columns={notFoundCols} getRowKey={(r) => r.assetId} searchText={(r) => `${r.assetIdStr} ${r.deviceName ?? ""}`} searchPlaceholder="ค้นหา Asset ID / ชื่อ" emptyIcon={<Search className="h-8 w-8" />} />
+          <DataTable data={notFound} columns={notFoundCols} getRowKey={(r) => r.assetId} searchText={(r) => `${r.assetIdStr} ${r.deviceName ?? ""} ${r.categoryLabel ?? ""} ${r.siteLabel ?? ""}`} searchPlaceholder="ค้นหา Asset ID / ชื่อ / หมวด / สาขา" exportName={sessionOpen ? "ตรวจนับ-ยังไม่นับ" : "ตรวจนับ-หาไม่เจอ"} tableId="stocktake-notfound" emptyIcon={<Search className="h-8 w-8" />} />
         )}
       </TabsContent>
 
@@ -98,7 +99,7 @@ export function DiscrepancyTabs({
         {mismatch.length === 0 ? (
           <EmptyState icon={<CheckCircle2 className="h-8 w-8" />} title="ยังไม่มีตำแหน่งที่ต่างจากระบบ" />
         ) : (
-          <DataTable data={mismatch} columns={mismatchCols} getRowKey={(r) => r.scanId} searchText={(r) => `${r.assetIdStr} ${r.previousLocation ?? ""} ${r.scannedLocation}`} searchPlaceholder="ค้นหา Asset ID / ตำแหน่ง" emptyIcon={<HelpCircle className="h-8 w-8" />} />
+          <DataTable data={mismatch} columns={mismatchCols} getRowKey={(r) => r.scanId} searchText={(r) => `${r.assetIdStr} ${r.previousLocation ?? ""} ${r.scannedLocation}`} searchPlaceholder="ค้นหา Asset ID / ตำแหน่ง" exportName="ตรวจนับ-ตำแหน่งไม่ตรง" tableId="stocktake-mismatch" emptyIcon={<HelpCircle className="h-8 w-8" />} />
         )}
       </TabsContent>
 
@@ -106,7 +107,7 @@ export function DiscrepancyTabs({
         {unregistered.length === 0 ? (
           <EmptyState icon={<CheckCircle2 className="h-8 w-8" />} title="ไม่มีรหัสที่สแกนแล้วไม่พบในระบบ" />
         ) : (
-          <DataTable data={unregistered} columns={unregCols} getRowKey={(r) => r.scanId} searchText={(r) => r.rawCode} searchPlaceholder="ค้นหารหัส" emptyIcon={<PackageX className="h-8 w-8" />} />
+          <DataTable data={unregistered} columns={unregCols} getRowKey={(r) => r.scanId} searchText={(r) => r.rawCode} searchPlaceholder="ค้นหารหัส" exportName="ตรวจนับ-ไม่มีในระบบ" tableId="stocktake-unregistered" emptyIcon={<PackageX className="h-8 w-8" />} />
         )}
       </TabsContent>
     </Tabs>

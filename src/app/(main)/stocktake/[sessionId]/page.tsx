@@ -65,6 +65,11 @@ export default async function StocktakeSessionPage({ params }: { params: Promise
       </div>
 
       <SectionCard title="ความคืบหน้าตามสาขา" icon={<Building2 className="h-4 w-4" />}>
+        <div className="mb-3 flex flex-wrap gap-3 text-2xs text-muted-foreground">
+          <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-primary" aria-hidden />นับแล้ว ตำแหน่งตรง</span>
+          <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-warm" aria-hidden />นับแล้ว ตำแหน่งไม่ตรง</span>
+          <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-muted ring-1 ring-border" aria-hidden />ยังไม่นับ</span>
+        </div>
         <div className="space-y-2">
           {progress.bySite.map((s) => {
             const sitePct = s.expected > 0 ? Math.round((s.counted / s.expected) * 100) : 0;
@@ -74,8 +79,10 @@ export default async function StocktakeSessionPage({ params }: { params: Promise
                   <span className="font-medium text-foreground">{s.siteLabel}</span>
                   <span className="tabular-nums text-muted-foreground">{s.counted.toLocaleString()} / {s.expected.toLocaleString()} ({sitePct}%)</span>
                 </div>
-                <div className="h-1.5 overflow-hidden rounded-full bg-muted">
-                  <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${sitePct}%` }} />
+                {/* แถบซ้อนสี: นับแล้วตรง (เขียว) · นับแล้วแต่ตำแหน่งไม่ตรง (เหลือง) · ที่เหลือ = ยังไม่นับ (เทา) — สีมีคำอธิบายในหัวข้อ */}
+                <div className="flex h-2 overflow-hidden rounded-full bg-muted" role="img" aria-label={`${s.siteLabel}: นับแล้วตรง ${s.counted - s.mismatch}, ตำแหน่งไม่ตรง ${s.mismatch}, ยังไม่นับ ${s.expected - s.counted}`}>
+                  <div className="h-full bg-primary transition-all" style={{ width: `${s.expected > 0 ? ((s.counted - s.mismatch) / s.expected) * 100 : 0}%` }} />
+                  <div className="h-full bg-warm transition-all" style={{ width: `${s.expected > 0 ? (s.mismatch / s.expected) * 100 : 0}%` }} />
                 </div>
               </div>
             );

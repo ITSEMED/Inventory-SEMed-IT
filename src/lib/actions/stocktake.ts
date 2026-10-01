@@ -249,7 +249,7 @@ export async function closeSession(input: { sessionId: number }): Promise<Action
   }
 }
 
-export type StocktakeSiteProgress = { siteLabel: string; expected: number; counted: number };
+export type StocktakeSiteProgress = { siteLabel: string; expected: number; counted: number; /** ในจำนวนที่นับแล้ว มีกี่เครื่องที่ตำแหน่งไม่ตรงกับทะเบียน */ mismatch: number };
 
 export async function getSessionProgress(sessionId: number): Promise<{
   totalExpected: number;
@@ -271,13 +271,14 @@ export async function getSessionProgress(sessionId: number): Promise<{
     }),
   ]);
   const countedIds = new Set(scans.filter((s) => s.result !== "unregistered" && s.assetId != null).map((s) => s.assetId!));
+  const mismatchIds = new Set(scans.filter((s) => s.result === "mismatch" && s.assetId != null).map((s) => s.assetId!));
 
   const bySiteMap = new Map<string, StocktakeSiteProgress>();
   for (const a of expectedAssets) {
     const label = a.site?.name ?? "ไม่ระบุสาขา";
-    const g = bySiteMap.get(label) ?? { siteLabel: label, expected: 0, counted: 0 };
+    const g = bySiteMap.get(label) ?? { siteLabel: label, expected: 0, counted: 0, mismatch: 0 };
     g.expected += 1;
-    if (countedIds.has(a.id)) g.counted += 1;
+    if (countedIds.has(a.id)) { g.counted += 1; if (mismatchIds.has(a.id)) g.mismatch += 1; }
     bySiteMap.set(label, g);
   }
 
@@ -290,7 +291,7 @@ export async function getSessionProgress(sessionId: number): Promise<{
   };
 }
 
-export type StocktakeNotFoundRow = { assetId: number; assetIdStr: string; deviceName: string | null; siteLabel: string | null };
+export type StocktakeNotFoundRow = { assetId: number; assetIdStr: string; deviceName: string | null; siteLabel: string | null; categoryLabel: string | null };
 export type StocktakeMismatchRow = { scanId: number; assetIdStr: string; previousLocation: string | null; scannedLocation: string; confirmed: boolean; scannedByEmail: string | null };
 export type StocktakeUnregisteredRow = { scanId: number; rawCode: string; scannedLocation: string; scannedAt: Date; scannedByEmail: string | null };
 
@@ -308,7 +309,7 @@ export async function getDiscrepancies(sessionId: number): Promise<{
 
   const notFoundAssets = await prisma.asset.findMany({
     where: { status: { in: ["active", "spare"] }, id: { notIn: [...countedIds] } },
-    select: { id: true, assetId: true, deviceName: true, site: { select: { name: true } } },
+    select: { id: true, assetId: true, deviceName: true, brand: true, series: true, site: { select: { name: true } }, category: { select: { nameTh: true } } },
     orderBy: { assetId: "asc" },
   });
 
@@ -327,7 +328,13 @@ export async function getDiscrepancies(sessionId: number): Promise<{
   }
 
   return {
-    notFound: notFoundAssets.map((a) => ({ assetId: a.id, assetIdStr: a.assetId, deviceName: a.deviceName, siteLabel: a.site?.name ?? null })),
+    // ชื่อเครื่องว่างเกือบทั้งหมด (ทะเบียนส่วนใหญ่ไม่ได้ตั้งชื่อเครื่อง) — ถอยไปใช้ ยี่ห้อ+รุ่น แล้วค่อยชื่อหมวด
+    // เพื่อให้คนเดินนับรู้ว่าต้องหาอะไร แทนที่จะเห็นแต่ Asset ID กับ "-"
+    notFound: notFoundAssets.map((a) => ({
+      assetId: a.id, assetIdStr: a.assetId,
+      deviceName: a.deviceName?.trim() || [a.brand, a.series].filter(Boolean).join(" ").trim() || null,
+      siteLabel: a.site?.name ?? null, categoryLabel: a.category?.nameTh ?? null,
+    })),
     mismatch: [...latestMismatchByAsset.values()]
       .map((s) => ({ scanId: s.id, assetIdStr: s.asset!.assetId, previousLocation: s.previousLocation, scannedLocation: s.scannedLocation, confirmed: s.locationConfirmed, scannedByEmail: s.scannedByEmail })),
     unregistered: scans

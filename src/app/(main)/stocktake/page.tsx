@@ -13,7 +13,7 @@ export default async function StocktakePage() {
 
   return (
     <PageShell title="ตรวจนับทรัพย์สินประจำปี" subtitle="รอบตรวจนับ + หลักฐาน ISO ประจำปี">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-muted-foreground">
           ทั้งองค์กรต่อรอบ — เดินสแกน/เลือกจากรายการเพื่อยืนยันว่าอุปกรณ์ยังอยู่จริงและกรอกตำแหน่งให้ครบ
         </p>
