@@ -142,7 +142,7 @@ const getCachedCategoryAssets = unstable_cache(
     total: rows.length,
     active: rows.filter((r) => r.status === "active").length,
     spare: rows.filter((r) => r.status === "spare").length,
-    repair: rows.filter((r) => r.status === "repair").length,
+    repair: rows.filter((r) => r.openRepair != null).length,
     retired: rows.filter((r) => r.status === "retired").length,
   };
 

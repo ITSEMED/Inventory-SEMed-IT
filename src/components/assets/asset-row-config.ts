@@ -80,7 +80,8 @@ export const CARE: Record<"warrantyExpired" | "unassigned" | "inRepair" | "noEdr
   warrantyExpired: { key: "warrantyExpired", label: "ประกันหมดอายุ", tone: "red",    match: (r, now) => isExpired(r.warrantyEnd, now) },
   noEdr:           { key: "noEdr",           label: "ไม่มี EDR",     tone: "orange", match: (r) => r.edrInstalled === false },
   unassigned:      { key: "unassigned",      label: "ยังไม่ผูกผู้ใช้", tone: "slate",  match: (r) => !r.assignedEmployee },
-  inRepair:        { key: "inRepair",        label: "กำลังซ่อม",     tone: "amber",  match: (r) => r.status === "repair" },
+  inRepair:        { key: "inRepair",        label: "กำลังซ่อม",     tone: "amber",  // เกณฑ์เดียวกับชิป "ซ่อม" ในแถว (ใบซ่อมที่เปิดอยู่) — ไม่ใช่ status="repair" ซึ่งหลุดจากกันได้
+    match: (r) => r.openRepair != null },
   batteryDue:      { key: "batteryDue",      label: "แบตครบกำหนด",   tone: "orange", match: (r, now) => dueWithin(r.upsNextBattery, 30, now) },
 };
 
