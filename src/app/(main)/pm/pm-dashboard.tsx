@@ -211,7 +211,7 @@ export function PmDashboard({
               เริ่มจากสร้างแผนบำรุงรักษาเชิงป้องกันให้เครื่อง แล้วระบบจะติดตามกำหนดตรวจและให้ช่างบันทึกผลตามเช็คลิสต์
             </p>
           </div>
-          <div className="grid w-full max-w-xl gap-3 text-left sm:grid-cols-2">
+          <div className="grid w-full max-w-xl grid-cols-1 gap-3 text-left sm:grid-cols-2">
             <button type="button" onClick={() => setBulkOpen(true)} className="surface rounded-xl p-4 text-left transition-colors hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
               <span className="flex items-center gap-2 text-sm font-semibold text-foreground"><Layers className="h-4 w-4 text-primary" aria-hidden /> สร้างรอบ PM (โปรเจค)</span>
               <span className="mt-1 block text-xs text-muted-foreground">ตั้งแผนครั้งเดียวให้หลายเครื่องพร้อมกัน เช่น PM คอมพิวเตอร์ทั้งแผนกประจำไตรมาส</span>

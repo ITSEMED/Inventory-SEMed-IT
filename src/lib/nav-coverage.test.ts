@@ -31,7 +31,7 @@ const NAV_SOURCES = [
   "components/assets/asset-category-nav.tsx", // ชิปหมวดอุปกรณ์ 14 หมวด + พิมพ์ป้าย
   "components/budget/budget-subnav.tsx",    // แท็บโมดูลงบประมาณ
   "components/settings/settings-client.tsx", // การ์ดในหน้า /settings (SYSTEM_LINKS)
-  "app/(main)/pm/page.tsx",                 // ปุ่ม "พิมพ์สติ๊กเกอร์ QR (PM)"/"ตั้งค่าแม่แบบใบบันทึกผล" — ทางเข้าเดียวของ /pm/labels, /pm/settings
+  "app/(main)/pm/pm-tools-menu.tsx",        // เมนู "เครื่องมือ" ในหน้า /pm — ปุ่ม "พิมพ์สติ๊กเกอร์ QR (PM)"/"ตั้งค่าแม่แบบใบบันทึกผล" — ทางเข้าเดียวของ /pm/labels, /pm/settings
 ];
 
 /** ดึง path ทุกอันที่เขียนเป็น literal ในไฟล์เมนู — ครอบคลุมทั้ง href: "/x" และ href="/x" */
