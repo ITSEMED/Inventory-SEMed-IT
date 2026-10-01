@@ -1,5 +1,6 @@
 "use client";
 
+import { resolveName } from "@/lib/user-names";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -16,11 +17,14 @@ import type { StocktakeNotFoundRow, StocktakeMismatchRow, StocktakeUnregisteredR
 
 export function DiscrepancyTabs({
   sessionOpen,
+  nameMap = {},
   notFound,
   mismatch,
   unregistered,
 }: {
   sessionOpen: boolean;
+  /** อีเมลผู้สแกน → ชื่อ (ไม่ส่ง/ไม่เจอ = แสดงอีเมลเดิม) */
+  nameMap?: Record<string, string>;
   notFound: StocktakeNotFoundRow[];
   mismatch: StocktakeMismatchRow[];
   unregistered: StocktakeUnregisteredRow[];
@@ -48,7 +52,7 @@ export function DiscrepancyTabs({
     { key: "assetId", label: "Asset ID", render: (r) => <Link href={`/assets/item/${r.assetIdStr}`} className="font-mono text-xs text-primary hover:underline">{r.assetIdStr}</Link> },
     { key: "prev", label: "ระบบบันทึกไว้", render: (r) => <span className="block max-w-[14rem] truncate text-xs text-muted-foreground" title={r.previousLocation ?? undefined}>{r.previousLocation || "(ว่าง)"}</span> },
     { key: "scanned", label: "เจอจริงที่", render: (r) => <span className="block max-w-[14rem] truncate text-xs font-medium text-foreground" title={r.scannedLocation}>{r.scannedLocation}</span> },
-    { key: "scannedBy", label: "ผู้นับ", render: (r) => <span className="truncate text-xs text-muted-foreground">{r.scannedByEmail ?? "-"}</span> },
+    { key: "scannedBy", label: "ผู้นับ", render: (r) => <span className="truncate text-xs text-muted-foreground">{resolveName(nameMap, r.scannedByEmail) ?? "-"}</span> },
     {
       key: "status", label: "สถานะ",
       render: (r) => r.confirmed
@@ -70,13 +74,14 @@ export function DiscrepancyTabs({
     { key: "code", label: "รหัสที่สแกน", render: (r) => <span className="font-mono text-xs" translate="no">{r.rawCode}</span> },
     { key: "loc", label: "เจอที่", render: (r) => <span className="block max-w-[14rem] truncate text-xs text-muted-foreground" title={r.scannedLocation}>{r.scannedLocation}</span> },
     { key: "when", label: "เมื่อ", render: (r) => <span className="text-xs text-muted-foreground">{formatDateTime(r.scannedAt)}</span> },
-    { key: "scannedBy", label: "ผู้สแกน", render: (r) => <span className="truncate text-xs text-muted-foreground">{r.scannedByEmail ?? "-"}</span> },
+    { key: "scannedBy", label: "ผู้สแกน", render: (r) => <span className="truncate text-xs text-muted-foreground">{resolveName(nameMap, r.scannedByEmail) ?? "-"}</span> },
   ];
 
   return (
     <Tabs defaultValue="notFound">
       <TabsList>
-        <TabsTrigger value="notFound">หาไม่เจอ ({notFound.length})</TabsTrigger>
+        {/* ระหว่างรอบยังไม่ใช่ "หาไม่เจอ" — แค่ยังไม่ได้นับ เรียก "หาไม่เจอ" ได้เมื่อปิดรอบแล้วเท่านั้น */}
+        <TabsTrigger value="notFound">{sessionOpen ? "ยังไม่นับ" : "หาไม่เจอ"} ({notFound.length})</TabsTrigger>
         <TabsTrigger value="mismatch">ตำแหน่งไม่ตรง ({mismatch.length})</TabsTrigger>
         <TabsTrigger value="unregistered">ไม่มีในระบบ ({unregistered.length})</TabsTrigger>
       </TabsList>

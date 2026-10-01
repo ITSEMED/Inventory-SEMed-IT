@@ -9,6 +9,7 @@ import { DiscrepancyTabs } from "@/components/stocktake/discrepancy-tabs";
 import { CloseSessionButton } from "@/components/stocktake/close-session-button";
 import { getSessionProgress, getDiscrepancies } from "@/lib/actions/stocktake";
 import { formatDate } from "@/lib/utils";
+import { getNameMap } from "@/lib/user-names.server";
 import { Boxes, CheckCircle2, MapPinned, PackageX, ScanLine, Building2 } from "lucide-react";
 
 export const dynamic = "force-dynamic";
@@ -26,6 +27,7 @@ export default async function StocktakeSessionPage({ params }: { params: Promise
     getDiscrepancies(id),
   ]);
   if (!session) notFound();
+  const nameMap = await getNameMap([...discrepancies.mismatch.map((m) => m.scannedByEmail), ...discrepancies.unregistered.map((u) => u.scannedByEmail)]);
   const pct = progress.totalExpected > 0 ? Math.round((progress.totalCounted / progress.totalExpected) * 100) : 0;
 
   return (
@@ -84,6 +86,7 @@ export default async function StocktakeSessionPage({ params }: { params: Promise
       <SectionCard title="รายการที่ต้องตรวจสอบ">
         <DiscrepancyTabs
           sessionOpen={session.status === "open"}
+          nameMap={nameMap}
           notFound={discrepancies.notFound}
           mismatch={discrepancies.mismatch}
           unregistered={discrepancies.unregistered}
