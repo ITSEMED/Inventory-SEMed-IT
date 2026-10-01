@@ -1,5 +1,6 @@
 "use client";
 
+import { CALENDAR_WINDOW, isOutsideCalendarWindow } from "@/lib/calendar-window";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
@@ -97,7 +98,7 @@ function startOfDay(d: Date): Date {
  * ปฏิทินรายเดือนใช้ซ้ำได้ทุกโมดูล — สไตล์ต่อ kind มาจาก prop (ไม่ hardcode ในตัวคอมโพเนนต์) รองรับ event ช่วงวัน (endDate)
  * legend กดเปิด/ปิดชนิดงานได้ (สำคัญเมื่อมีหลายชนิดปนกันเยอะ เช่นปฏิทินรวมงานประจำวัน)
  */
-export function EventCalendar(props: { events: CalendarEvent[]; kindMeta: Record<string, CalendarKindMeta>; maxPerDay?: number }) {
+export function EventCalendar(props: { events: CalendarEvent[]; kindMeta: Record<string, CalendarKindMeta>; maxPerDay?: number; limitedToWindow?: boolean }) {
   // useSearchParams ต้องมี Suspense ครอบ ไม่งั้น next build ล้มในหน้าที่ยัง prerender ได้
   // ครอบที่นี่ทีเดียว หน้าที่เรียกปฏิทินจึงไม่ต้องรู้เรื่องนี้ (แบบเดียวกับ DataTable)
   return (
@@ -107,7 +108,7 @@ export function EventCalendar(props: { events: CalendarEvent[]; kindMeta: Record
   );
 }
 
-function EventCalendarInner({ events, kindMeta, maxPerDay = 3 }: { events: CalendarEvent[]; kindMeta: Record<string, CalendarKindMeta>; maxPerDay?: number }) {
+function EventCalendarInner({ events, kindMeta, maxPerDay = 3, limitedToWindow = false }: { events: CalendarEvent[]; kindMeta: Record<string, CalendarKindMeta>; maxPerDay?: number; limitedToWindow?: boolean }) {
   const { params, set } = useUrlState();
   const today = useMemo(() => new Date(), []);
   const [cursor, setCursor] = useState(() => new Date(today.getFullYear(), today.getMonth(), 1));
@@ -214,6 +215,13 @@ function EventCalendarInner({ events, kindMeta, maxPerDay = 3 }: { events: Calen
           )}
         </div>
       </div>
+
+      {/* หน้าที่ดึงข้อมูลเฉพาะช่วงรอบวันนี้ — เลื่อนเลยแล้วต้องบอก ไม่งั้นเดือนว่างเพราะไม่ได้โหลดดูเหมือนไม่มีงาน */}
+      {limitedToWindow && isOutsideCalendarWindow(year, month, today) && (
+        <p role="status" className="mb-3 rounded-lg border border-warm/30 bg-warm/10 px-3 py-2 text-xs text-foreground">
+          เดือนนี้อยู่นอกช่วงที่ปฏิทินดึงข้อมูล (ย้อนหลัง {CALENDAR_WINDOW.back} เดือน – ล่วงหน้า {CALENDAR_WINDOW.ahead} เดือนจากวันนี้) จึงไม่แสดงรายการ — ไม่ได้แปลว่าไม่มีงาน
+        </p>
+      )}
 
       <div className="mb-3 flex flex-wrap items-center gap-1.5">
         {legendKinds.map(([kind, meta]) => {

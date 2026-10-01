@@ -1,3 +1,4 @@
+import { calendarWindowRange } from "@/lib/calendar-window";
 import { BackLink } from "@/components/ui/back-link";
 import { prisma } from "@/lib/prisma";
 import { PageShell } from "@/components/layout/page-shell";
@@ -20,8 +21,7 @@ export const dynamic = "force-dynamic";
  */
 export default async function RepairCalendarPage() {
   const now = new Date();
-  const from = new Date(now.getFullYear(), now.getMonth() - 2, 1);
-  const to = new Date(now.getFullYear(), now.getMonth() + 3, 0);
+  const { from, to } = calendarWindowRange(now);
 
   const [visits, tickets] = await Promise.all([
     prisma.maintenanceVisit.findMany({
@@ -69,7 +69,7 @@ export default async function RepairCalendarPage() {
   return (
     <PageShell subnav={<RepairSubnav />} title="ปฏิทินนัดซ่อม" subtitle="ช่างเข้าหน้างาน และวันคาดว่าจะได้เครื่องคืนจากร้าน">
       <BackLink href="/repairs" label="กลับหน้างานซ่อม" />
-      <EventCalendar events={events} kindMeta={KIND_META} />
+      <EventCalendar limitedToWindow events={events} kindMeta={KIND_META} />
     </PageShell>
   );
 }

@@ -1,3 +1,4 @@
+import { calendarWindowRange } from "@/lib/calendar-window";
 import { BackLink } from "@/components/ui/back-link";
 import { prisma } from "@/lib/prisma";
 import { PageShell } from "@/components/layout/page-shell";
@@ -18,8 +19,7 @@ export const dynamic = "force-dynamic";
  */
 export default async function LoansCalendarPage() {
   const now = new Date();
-  const from = new Date(now.getFullYear(), now.getMonth() - 2, 1);
-  const to = new Date(now.getFullYear(), now.getMonth() + 3, 0);
+  const { from, to } = calendarWindowRange(now);
 
   const loans = await prisma.assetLoan.findMany({
     where: {
@@ -43,7 +43,7 @@ export default async function LoansCalendarPage() {
   return (
     <PageShell subnav={<LoanSubnav />} title="ปฏิทินการจองยืม" subtitle="ใบที่อนุมัติแล้วและกำลังยืมอยู่ — เครื่องไหนว่างช่วงไหน">
       <BackLink href="/loans" label="กลับหน้ายืม-คืน" />
-      <EventCalendar events={events} kindMeta={KIND_META} />
+      <EventCalendar limitedToWindow events={events} kindMeta={KIND_META} />
     </PageShell>
   );
 }

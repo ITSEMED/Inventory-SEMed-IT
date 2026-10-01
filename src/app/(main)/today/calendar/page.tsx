@@ -1,3 +1,4 @@
+import { calendarWindowRange } from "@/lib/calendar-window";
 import { prisma } from "@/lib/prisma";
 import { PageShell } from "@/components/layout/page-shell";
 import { TodaySubnav } from "@/components/layout/module-subnavs";
@@ -28,8 +29,7 @@ export default async function TodayCalendarPage() {
   // เดิมหน้านี้ไม่มี auth guard เลย พึ่ง middleware อย่างเดียว (bypassable — CVE-2025-29927)
   await requireAuth();
   const now = new Date();
-  const from = new Date(now.getFullYear(), now.getMonth() - 2, 1);
-  const to = new Date(now.getFullYear(), now.getMonth() + 3, 0);
+  const { from, to } = calendarWindowRange(now);
 
   const [visits, pmSchedules, tickets, loans, contracts] = await Promise.all([
     // NB: select กว้างขึ้นกว่าเดิมเพราะ popup ต้องตอบ "งานนี้คืออะไร" ให้ครบโดยไม่ต้องเปิดหน้าเต็ม
@@ -138,7 +138,7 @@ export default async function TodayCalendarPage() {
       <BackLink href="/today" label="กลับหน้างานประจำวัน" />
       {/* เดิม maxPerDay default = 3 พอดีชนกับเคสจริง (เพิ่ม PM 3 เครื่องวันเดียว) เลยไม่เคยพับเป็น
           "+N เพิ่มเติม" เลย ทำให้แถวปฏิทินยืดสูงเวลาวันไหนมีงานพอดี 3 ชิ้น ลดเพดานลงให้พับเร็วขึ้น */}
-      <EventCalendar events={events} kindMeta={KIND_META} maxPerDay={2} />
+      <EventCalendar limitedToWindow events={events} kindMeta={KIND_META} maxPerDay={2} />
     </PageShell>
   );
 }
