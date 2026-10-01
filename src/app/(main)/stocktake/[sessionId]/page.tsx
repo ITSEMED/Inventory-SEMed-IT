@@ -57,6 +57,12 @@ export default async function StocktakeSessionPage({ params }: { params: Promise
         </div>
       </div>
 
+      {session.status === "closed" && session.snapshot != null && (
+        <p className="text-xs text-muted-foreground">
+          ตัวเลขทั้งหน้านี้เป็น ณ วันปิดรอบ{session.closedAt ? ` (${formatDate(session.closedAt)})` : ""} — ไม่เปลี่ยนตามทะเบียนอุปกรณ์ที่แก้ภายหลัง
+        </p>
+      )}
+
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatTile label="ทั้งหมด" value={progress.totalExpected.toLocaleString()} sub="เครื่องที่ใช้งาน/สำรองอยู่" icon={Boxes} accent={STAT_TILE_ACCENTS.primary} />
         <StatTile label="นับแล้ว" value={`${progress.totalCounted.toLocaleString()} (${pct}%)`} sub={`เหลืออีก ${discrepancies.notFound.length.toLocaleString()} เครื่อง`} icon={CheckCircle2} accent={STAT_TILE_ACCENTS.emerald} />

@@ -3746,6 +3746,9 @@ model StocktakeSession {
   closedAt      DateTime?       @map("closed_at")
   notes         String?
   createdAt     DateTime        @default(now()) @map("created_at")
+  /// ภาพนิ่งตอนปิดรอบ ({ takenAt, progress, notFound }) — ความคืบหน้า/รายการ "หาไม่เจอ" คำนวณจากทะเบียน "วันนี้"
+  /// ถ้าไม่เก็บ ตัวเลขของรอบที่ปิดแล้ว (หลักฐาน ISO) จะเลื่อนตามทะเบียนที่เปลี่ยนไปภายหลัง · null = รอบที่ยังเปิด/ปิดก่อนมีฟิลด์นี้
+  snapshot      Json?
 
   scans StocktakeScan[]
 

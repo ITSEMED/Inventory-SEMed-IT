@@ -226,9 +226,15 @@ export async function closeSession(input: { sessionId: number }): Promise<Action
         }
         // WHERE status:"open" ในเงื่อนไข update เดิมไม่มี — ถึงเช็คด้านบนผ่านแล้วก็ยังควรกำกับตรงนี้
         // ด้วยเพื่อไม่ให้พึ่งพา read-then-write ล้วนๆ ในจุดเขียนจริง
+        // ภาพนิ่ง ณ วินาทีปิดรอบ (S6) — ทำใน transaction เดียวกับการปิด ตัวเลขกับสถานะจึงไม่มีทางไม่ตรงกัน
+        const snapshot: StocktakeSnapshot = {
+          takenAt: new Date().toISOString(),
+          progress: await computeProgress(tx, input.sessionId),
+          notFound: await computeNotFound(tx, input.sessionId),
+        };
         const closed = await tx.stocktakeSession.updateMany({
           where: { id: input.sessionId, status: "open" },
-          data: { status: "closed", closedAt: new Date(), closedByEmail: email },
+          data: { status: "closed", closedAt: new Date(), closedByEmail: email, snapshot: snapshot as unknown as Prisma.InputJsonValue },
         });
         if (closed.count === 0) throw new Error("รอบนี้ปิดไปแล้ว");
       }, { timeout: 60_000, isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
@@ -251,21 +257,23 @@ export async function closeSession(input: { sessionId: number }): Promise<Action
 
 export type StocktakeSiteProgress = { siteLabel: string; expected: number; counted: number; /** ในจำนวนที่นับแล้ว มีกี่เครื่องที่ตำแหน่งไม่ตรงกับทะเบียน */ mismatch: number };
 
-export async function getSessionProgress(sessionId: number): Promise<{
+export type StocktakeProgress = {
   totalExpected: number;
   totalCounted: number;
   totalMismatch: number;
   totalUnregistered: number;
   bySite: StocktakeSiteProgress[];
-}> {
-  await requireAuth();
+};
+
+/** ตัวคำนวณความคืบหน้า — รับ client เพราะต้องเรียกได้ทั้งจากหน้าจอ (prisma) และจากข้างใน transaction ปิดรอบ */
+async function computeProgress(db: Prisma.TransactionClient | typeof prisma, sessionId: number): Promise<StocktakeProgress> {
   // expectedAssets กับ scans ไม่ขึ้นต่อกันเลย (คนละตาราง) — ยิงคู่ขนานแทนรอทีละตัว
   const [expectedAssets, scans] = await Promise.all([
-    prisma.asset.findMany({
+    db.asset.findMany({
       where: { status: { in: ["active", "spare"] } },
       select: { id: true, site: { select: { name: true } } },
     }),
-    prisma.stocktakeScan.findMany({
+    db.stocktakeScan.findMany({
       where: { sessionId },
       select: { assetId: true, result: true },
     }),
@@ -291,9 +299,46 @@ export async function getSessionProgress(sessionId: number): Promise<{
   };
 }
 
+/** รอบที่ปิดแล้วอ่านจากภาพนิ่งตอนปิด (S6) — ไม่คำนวณใหม่จากทะเบียนวันนี้ ไม่งั้นตัวเลขหลักฐาน ISO เลื่อนตามทะเบียน */
+type StocktakeSnapshot = { takenAt: string; progress: StocktakeProgress; notFound: StocktakeNotFoundRow[] };
+
+async function readSnapshot(sessionId: number): Promise<StocktakeSnapshot | null> {
+  const row = await prisma.stocktakeSession.findUnique({ where: { id: sessionId }, select: { status: true, snapshot: true } });
+  if (!row || row.status !== "closed" || !row.snapshot) return null;
+  return row.snapshot as unknown as StocktakeSnapshot;
+}
+
+export async function getSessionProgress(sessionId: number): Promise<StocktakeProgress> {
+  await requireAuth();
+  const snap = await readSnapshot(sessionId);
+  if (snap) return snap.progress;
+  return computeProgress(prisma, sessionId);
+}
+
 export type StocktakeNotFoundRow = { assetId: number; assetIdStr: string; deviceName: string | null; siteLabel: string | null; categoryLabel: string | null };
 export type StocktakeMismatchRow = { scanId: number; assetIdStr: string; previousLocation: string | null; scannedLocation: string; confirmed: boolean; scannedByEmail: string | null };
 export type StocktakeUnregisteredRow = { scanId: number; rawCode: string; scannedLocation: string; scannedAt: Date; scannedByEmail: string | null };
+
+/** รายการที่ยังไม่ถูกนับ ณ ตอนนี้ — แยกออกมาเพื่อใช้ทั้งหน้าจอและภาพนิ่งตอนปิดรอบ */
+async function computeNotFound(db: Prisma.TransactionClient | typeof prisma, sessionId: number): Promise<StocktakeNotFoundRow[]> {
+  const counted = await db.stocktakeScan.findMany({
+    where: { sessionId, result: { not: "unregistered" }, assetId: { not: null } },
+    select: { assetId: true },
+    distinct: ["assetId"],
+  });
+  const assets = await db.asset.findMany({
+    where: { status: { in: ["active", "spare"] }, id: { notIn: counted.map((c) => c.assetId!) } },
+    select: { id: true, assetId: true, deviceName: true, brand: true, series: true, site: { select: { name: true } }, category: { select: { nameTh: true } } },
+    orderBy: { assetId: "asc" },
+  });
+  // ชื่อเครื่องว่างเกือบทั้งหมด (ทะเบียนส่วนใหญ่ไม่ได้ตั้งชื่อเครื่อง) — ถอยไปใช้ ยี่ห้อ+รุ่น
+  // เพื่อให้คนเดินนับรู้ว่าต้องหาอะไร แทนที่จะเห็นแต่ Asset ID กับ "-"
+  return assets.map((a) => ({
+    assetId: a.id, assetIdStr: a.assetId,
+    deviceName: a.deviceName?.trim() || [a.brand, a.series].filter(Boolean).join(" ").trim() || null,
+    siteLabel: a.site?.name ?? null, categoryLabel: a.category?.nameTh ?? null,
+  }));
+}
 
 export async function getDiscrepancies(sessionId: number): Promise<{
   notFound: StocktakeNotFoundRow[];
@@ -305,13 +350,8 @@ export async function getDiscrepancies(sessionId: number): Promise<{
     where: { sessionId },
     include: { asset: { select: { id: true, assetId: true } } },
   });
-  const countedIds = new Set(scans.filter((s) => s.result !== "unregistered" && s.asset != null).map((s) => s.asset!.id));
-
-  const notFoundAssets = await prisma.asset.findMany({
-    where: { status: { in: ["active", "spare"] }, id: { notIn: [...countedIds] } },
-    select: { id: true, assetId: true, deviceName: true, brand: true, series: true, site: { select: { name: true } }, category: { select: { nameTh: true } } },
-    orderBy: { assetId: "asc" },
-  });
+  const snap = await readSnapshot(sessionId);
+  const notFound = snap ? snap.notFound : await computeNotFound(prisma, sessionId);
 
   // เครื่องเดียวถูกสแกนหลายครั้งในรอบเดียวได้ (คนละคนนับ/นับซ้ำ) — โชว์แค่ "ครั้งล่าสุดต่อเครื่อง"
   // ในแท็บนี้ ไม่งั้นจะมีแถวซ้ำที่ previousLocation คนละค่ากันโผล่พร้อมกัน กดยืนยันแถวเก่าแล้วเขียนทับ
@@ -328,13 +368,7 @@ export async function getDiscrepancies(sessionId: number): Promise<{
   }
 
   return {
-    // ชื่อเครื่องว่างเกือบทั้งหมด (ทะเบียนส่วนใหญ่ไม่ได้ตั้งชื่อเครื่อง) — ถอยไปใช้ ยี่ห้อ+รุ่น แล้วค่อยชื่อหมวด
-    // เพื่อให้คนเดินนับรู้ว่าต้องหาอะไร แทนที่จะเห็นแต่ Asset ID กับ "-"
-    notFound: notFoundAssets.map((a) => ({
-      assetId: a.id, assetIdStr: a.assetId,
-      deviceName: a.deviceName?.trim() || [a.brand, a.series].filter(Boolean).join(" ").trim() || null,
-      siteLabel: a.site?.name ?? null, categoryLabel: a.category?.nameTh ?? null,
-    })),
+    notFound,
     mismatch: [...latestMismatchByAsset.values()]
       .map((s) => ({ scanId: s.id, assetIdStr: s.asset!.assetId, previousLocation: s.previousLocation, scannedLocation: s.scannedLocation, confirmed: s.locationConfirmed, scannedByEmail: s.scannedByEmail })),
     unregistered: scans
@@ -345,7 +379,24 @@ export async function getDiscrepancies(sessionId: number): Promise<{
 
 export type StocktakeSessionRow = Prisma.StocktakeSessionGetPayload<Record<string, never>>;
 
-export async function listSessions(): Promise<StocktakeSessionRow[]> {
+/** สรุปสั้นของรอบสำหรับการ์ดในหน้ารายการ — null = ไม่มีตัวเลขให้โชว์ (รอบที่ปิดก่อนมีภาพนิ่ง ไม่คำนวณใหม่เพราะจะเลื่อนตามทะเบียน) */
+export type StocktakeSessionSummary = Pick<StocktakeProgress, "totalExpected" | "totalCounted" | "totalMismatch" | "totalUnregistered">;
+export type StocktakeSessionCard = StocktakeSessionRow & { summary: StocktakeSessionSummary | null };
+
+export async function listSessions(): Promise<StocktakeSessionCard[]> {
   await requireCap("asset:write");
-  return prisma.stocktakeSession.findMany({ orderBy: { openedAt: "desc" } });
+  const rows = await prisma.stocktakeSession.findMany({ orderBy: { openedAt: "desc" } });
+  return Promise.all(
+    rows.map(async (r): Promise<StocktakeSessionCard> => {
+      if (r.status === "open") {
+        // รอบเปิดมีรอบเดียวทั้งองค์กร (openSession กันไว้) จึงคำนวณสดได้โดยไม่แพง
+        const p = await computeProgress(prisma, r.id);
+        return { ...r, summary: { totalExpected: p.totalExpected, totalCounted: p.totalCounted, totalMismatch: p.totalMismatch, totalUnregistered: p.totalUnregistered } };
+      }
+      const snap = r.snapshot as unknown as StocktakeSnapshot | null;
+      if (!snap) return { ...r, summary: null };
+      const { totalExpected, totalCounted, totalMismatch, totalUnregistered } = snap.progress;
+      return { ...r, summary: { totalExpected, totalCounted, totalMismatch, totalUnregistered } };
+    }),
+  );
 }
