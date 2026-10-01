@@ -296,8 +296,15 @@ function EventCalendarInner({ events, kindMeta, maxPerDay = 3, limitedToWindow =
       {view === "list" ? (
         <AgendaList agenda={agenda} kindMeta={kindMeta} year={year} month={month} onOpen={setOpenEvent} />
       ) : (
-      /* เลื่อนแนวนอน + เฟดขอบ เปิดเฉพาะ lg ขึ้นไป — ต่ำกว่านั้นตารางย่อให้พอดีจอแล้ว (ดูหมายเหตุ min-w ข้างล่าง)
-         ไม่งั้น scroll-fade-x จะจางคอลัมน์ อา./ส. ทิ้งทั้งที่ไม่มีอะไรให้เลื่อนเลย */
+      <>
+      {/* เดือนที่ว่างทั้งเดือน: ตารางเปล่าอย่างเดียวดูเหมือนระบบพัง — บอกว่าปฏิทินนี้ดึงอะไรมาแสดงบ้าง */}
+      {monthTotal === 0 && !(limitedToWindow && isOutsideCalendarWindow(year, month, today)) && (
+        <p role="status" className="mb-3 rounded-lg border border-border bg-foreground/[0.03] px-3 py-2 text-xs text-muted-foreground">
+          เดือนนี้ไม่มีรายการ{hiddenKinds.size > 0 ? " (มีชนิดที่ปิดชิปไว้)" : ""} — ปฏิทินนี้แสดง: {legendKinds.map(([, m]) => m.legendLabel).join(" · ")}
+        </p>
+      )}
+      {/* เลื่อนแนวนอน + เฟดขอบ เปิดเฉพาะ lg ขึ้นไป — ต่ำกว่านั้นตารางย่อให้พอดีจอแล้ว (ดูหมายเหตุ min-w ข้างล่าง)
+         ไม่งั้น scroll-fade-x จะจางคอลัมน์ อา./ส. ทิ้งทั้งที่ไม่มีอะไรให้เลื่อนเลย */}
       <div className="lg:scroll-fade-x lg:overflow-x-auto" tabIndex={0} aria-label="ตารางเดือน — จอกว้างเลื่อนแนวนอนดูวันอื่นได้">
         {/* เส้นแบ่งวันต้องเป็นตารางจริง ไม่ใช่การ์ดลอย ๆ ที่มี gap คั่น
             ของเดิมใช้ gap-2 + border-border/60 จาง ๆ ทำให้กวาดสายตาหาขอบเขตของแต่ละวันไม่เจอ
@@ -457,6 +464,7 @@ function EventCalendarInner({ events, kindMeta, maxPerDay = 3, limitedToWindow =
           </div>
         </div>
       </div>
+      </>
       )}
 
       {/* กล่องรายการรายวัน — เปิดจากช่องวันในตารางเดือนแบบย่อเท่านั้น
