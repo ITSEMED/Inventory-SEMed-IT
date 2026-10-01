@@ -223,6 +223,23 @@ export function KpiEntryTable({
 
   const summaryLabel = cadence === "yearly" ? "ค่าทั้งปี" : "รวม / เฉลี่ย";
 
+  const groupedRows = React.useMemo(() => {
+    type G = { kind: "row"; row: PeriodRow } | { kind: "skipped"; rows: PeriodRow[] };
+    const out: G[] = [];
+    let run: PeriodRow[] = [];
+    const flush = () => {
+      if (run.length >= 2) out.push({ kind: "skipped", rows: run });
+      else run.forEach((r) => out.push({ kind: "row", row: r }));
+      run = [];
+    };
+    for (const r of rows) {
+      if (r.status === "not_effective") run.push(r);
+      else { flush(); out.push({ kind: "row", row: r }); }
+    }
+    flush();
+    return out;
+  }, [rows]);
+
   return (
     <div className="space-y-3">
       {/* ตาราง 12 แถว × (1 + ช่องค่าดิบ + ค่า KPI + สถานะ + บันทึก) — เลื่อนแนวนอนบนมือถือ
@@ -255,7 +272,27 @@ export function KpiEntryTable({
             </tr>
           </thead>
           <tbody>
-            {rows.map((row) => {
+            {groupedRows.map((g) => {
+              /* งวดที่ไม่ได้บังคับใช้ติดกัน ≥2 งวด ยุบเป็นแถวเดียว — เดิมพิมพ์ข้อความเดียวกันซ้ำทีละงวด (K5)
+                 ยุบเฉพาะสถานะ not_effective ด้วยกันเท่านั้น ไม่ยุบสถานะต่างชนิดเข้าด้วยกัน */
+              if (g.kind === "skipped") {
+                const first = g.rows[0], last = g.rows[g.rows.length - 1];
+                return (
+                  <tr key={`skip${first.month}`} className="border-b border-border text-muted-foreground">
+                    <th scope="row" className="sticky left-0 z-10 whitespace-nowrap bg-card px-3 py-1.5 text-left font-medium">
+                      {periodLabel({ year, month: first.month }, cadence, { short: true })}–{periodLabel({ year, month: last.month }, cadence, { short: true })}
+                    </th>
+                    <td colSpan={inputs.length + 4} className="px-3 py-1.5 text-xs">
+                      <span className={cn("mr-2 inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-2xs font-semibold", KPI_STATUS_META.not_effective.className)}>
+                        <span className={cn("h-1.5 w-1.5 rounded-full", KPI_STATUS_META.not_effective.dot)} aria-hidden />
+                        {KPI_STATUS_META.not_effective.label}
+                      </span>
+                      {first.reason}
+                    </td>
+                  </tr>
+                );
+              }
+              const row = g.row;
               const meta = KPI_STATUS_META[row.status];
               const disabled = !canWrite || row.locked || !row.effective || row.status === "future";
               return (
