@@ -95,12 +95,17 @@ export function AssetRepairHistoryTab({
 
   return (
     <div className="space-y-4">
-      <div ref={chartRef} className="screen-only">
-        {chartVisible ? <AssetRepairTrendChart points={points} /> : <div className="h-64 w-full animate-pulse rounded-xl bg-muted/30" />}
-      </div>
-      <div className="print-only">
-        <AssetRepairTrendTable points={points} />
-      </div>
+      {/* มีใบเดียว (ใบนี้) → กราฟ 12 เดือนได้แท่งเดียวกับแกนขวาที่ไม่มีความหมาย ไม่ต้องวาด */}
+      {otherCount > 0 && (
+        <>
+          <div ref={chartRef} className="screen-only">
+            {chartVisible ? <AssetRepairTrendChart points={points} /> : <div className="h-64 w-full animate-pulse rounded-xl bg-muted/30" />}
+          </div>
+          <div className="print-only">
+            <AssetRepairTrendTable points={points} />
+          </div>
+        </>
+      )}
 
       {otherCount === 0 ? (
         <EmptyState title="ยังไม่มีประวัติซ่อมอื่นของเครื่องนี้" description="ใบซ่อมนี้เป็นใบแรกและใบเดียวของเครื่องนี้จนถึงตอนนี้" />

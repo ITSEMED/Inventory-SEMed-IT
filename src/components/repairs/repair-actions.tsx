@@ -264,10 +264,11 @@ export function RepairActions({
       <Button variant="primary" size="sm" className="gap-1 text-xs" onClick={() => setOpen(true)}>
         <PackageCheck className="h-3.5 w-3.5" /> รับคืน
       </Button>
-      <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-destructive"
-        disabled={pending} title="ยกเลิกใบงาน" aria-label={assetId ? `ยกเลิกใบซ่อมของเครื่อง ${assetId}` : "ยกเลิกใบซ่อม"}
+      {/* มีข้อความกำกับ + เว้นระยะจากปุ่ม "รับคืน" — เดิมเป็นไอคอน ⊗ เปล่า ๆ วางติดกัน เสี่ยงกดผิด */}
+      <Button variant="ghost" size="sm" className="ml-2 gap-1 text-xs text-muted-foreground hover:text-destructive"
+        disabled={pending} aria-label={assetId ? `ยกเลิกใบซ่อมของเครื่อง ${assetId}` : "ยกเลิกใบซ่อม"}
         onClick={() => setConfirmCancel(true)}>
-        <XCircle className="h-3.5 w-3.5" />
+        <XCircle className="h-3.5 w-3.5" /> ยกเลิกใบ
       </Button>
 
       {/* ใบซ่อมชิ้นส่วน — ใช้ ReturnComponentDialog ตัวเดียวกับหน้า BOM (component-bom.tsx) แทนการเขียน

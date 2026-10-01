@@ -25,6 +25,8 @@ export type RepairStep = {
   label: string;
   state: FlowStepState;
   at: Date | null;
+  /** true = ค่ามาจากฟิลด์วันที่ล้วน (@db.Date เที่ยงคืน UTC) — ห้ามแสดงเวลา ไม่งั้นได้ 07:00 ปลอม */
+  dateOnly: boolean;
   /** ชื่อร้าน/ช่าง ประกอบขั้นนั้น */
   sub: string | null;
 };
@@ -48,8 +50,8 @@ export function buildRepairSteps(t: RepairTimelineInput): RepairStep[] {
   // ใบที่ยกเลิกมีแค่ 2 ขั้น — แสดงเส้นทาง 4 ขั้นเต็มจะหลอกว่ายังเดินต่อได้
   if (t.status === "cancelled") {
     return [
-      { key: "open", label: "เปิดใบงาน", state: "done", at: created, sub: null },
-      { key: "cancel", label: "ยกเลิกใบงาน", state: "done", at: asDate(t.returnedDate), sub: null },
+      { key: "open", label: "เปิดใบงาน", state: "done", at: created, dateOnly: false, sub: null },
+      { key: "cancel", label: "ยกเลิกใบงาน", state: "done", at: asDate(t.returnedDate), dateOnly: true, sub: null },
     ];
   }
 
@@ -59,11 +61,11 @@ export function buildRepairSteps(t: RepairTimelineInput): RepairStep[] {
   const reached = t.status === "returned" ? 3 : (t.status === "in_progress" || t.status === "waiting_parts") ? 2 : sent ? 1 : 0;
   const done = t.status === "returned";
 
-  const defs: { key: RepairStep["key"]; label: string; at: Date | null; sub: string | null }[] = [
-    { key: "open", label: "เปิดใบงาน", at: created, sub: null },
-    { key: "sent", label: sentStepLabel(t.type), at: sent, sub: t.vendorName ?? null },
-    { key: "progress", label: t.status === "waiting_parts" ? "รออะไหล่" : "กำลังดำเนินการ", at: null, sub: t.technicianName ?? null },
-    { key: "done", label: "รับคืน / เสร็จสิ้น", at: returned, sub: null },
+  const defs: { key: RepairStep["key"]; label: string; at: Date | null; dateOnly: boolean; sub: string | null }[] = [
+    { key: "open", label: "เปิดใบงาน", at: created, dateOnly: false, sub: null },
+    { key: "sent", label: sentStepLabel(t.type), at: sent, dateOnly: true, sub: t.vendorName ?? null },
+    { key: "progress", label: t.status === "waiting_parts" ? "รออะไหล่" : "กำลังดำเนินการ", at: null, dateOnly: false, sub: t.technicianName ?? null },
+    { key: "done", label: "รับคืน / เสร็จสิ้น", at: returned, dateOnly: true, sub: null },
   ];
 
   return defs.map((d, i) => ({

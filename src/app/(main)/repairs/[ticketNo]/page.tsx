@@ -27,6 +27,7 @@ import { getOperator, hasCap } from "@/lib/actions/_session";
 import { getRepairApprovalThreshold, needsRepairApproval } from "@/lib/repair-approval";
 import { getNameMap } from "@/lib/user-names.server";
 import { resolveName } from "@/lib/user-names";
+import { humanizeRepairAuditSummary, auditActorName } from "@/lib/repair-audit-summary";
 import { getAssetRepairHistoryRows } from "@/lib/queries/asset-repair-cost";
 import { buildAssetRepairTrend } from "@/lib/asset-repair-trend";
 import { AssetRepairHistoryTab } from "@/components/repairs/asset-repair-history-tab";
@@ -149,6 +150,8 @@ export default async function RepairTicketPage({ params }: { params: Promise<{ t
   const partsTotal = ticket.stockTransactions.reduce((sum, t) => sum + (t.unitPrice != null ? Number(t.unitPrice) : 0) * t.quantity, 0);
   const needsApproval = isOverThreshold && !ticket.approvedAt;
   const receiverNames = Array.from(new Set(employees.map((e) => e.fullName))).sort();
+  // ชื่อผู้ทำรายการในแท็บ "ประวัติ" — query ได้หลังรู้ว่ามี log อะไรบ้าง
+  const auditNameMap = await getNameMap(auditLog.map((l) => l.byEmail));
   const repairTrendPoints = buildAssetRepairTrend(repairHistoryRows, Date.now());
   // ส่วนต่างค่าใช้จ่ายจริงเทียบประมาณการ — แสดงเฉพาะตอนปิดงานแล้วและมีทั้งสองค่า
   const costDelta = cost != null && estimatedCost != null ? cost - estimatedCost : null;
@@ -449,15 +452,15 @@ export default async function RepairTicketPage({ params }: { params: Promise<{ t
                 <ol className="space-y-2">
                   {auditLog.map((l) => (
                     <li key={l.id} className="rounded-lg border border-border px-3 py-2 text-xs">
-                      <p className="text-foreground">{AUDIT_ACTION_LABEL[l.action] ?? l.action} — {l.summary ?? "-"}</p>
-                      <p className="mt-0.5 text-2xs text-muted-foreground">{l.byEmail ?? "ระบบ"} · {formatDateTime(l.createdAt)}</p>
+                      <p className="text-foreground">{AUDIT_ACTION_LABEL[l.action] ?? l.action} — {humanizeRepairAuditSummary(l.summary)}</p>
+                      <p className="mt-0.5 text-2xs text-muted-foreground">{auditActorName(auditNameMap, l.byEmail)} · {formatDateTime(l.createdAt)}</p>
                     </li>
                   ))}
                 </ol>
               ),
             },
             {
-              key: "asset-history", label: "ประวัติเครื่องนี้", count: repairHistoryRows.tickets.length,
+              key: "asset-history", label: "ประวัติเครื่องนี้", count: repairHistoryRows.tickets.filter((t) => t.id !== ticket.id).length,
               content: (
                 <AssetRepairHistoryTab
                   points={repairTrendPoints}

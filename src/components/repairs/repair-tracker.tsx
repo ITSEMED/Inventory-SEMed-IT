@@ -35,7 +35,7 @@ export function RepairTracker({ ticket, actions }: { ticket: RepairTimelineInput
     icon: STEP_ICON[s.key],
     sub: s.sub,
     time: s.at ? (
-      <span className="text-2xs tabular-nums text-muted-foreground">{formatDateTime(s.at)}</span>
+      <span className="text-2xs tabular-nums text-muted-foreground">{s.dateOnly ? formatDate(s.at) : formatDateTime(s.at)}</span>
     ) : s.state === "active" ? (
       <span className="text-2xs text-muted-foreground">กำลังดำเนินการ…</span>
     ) : s.state === "done" ? (

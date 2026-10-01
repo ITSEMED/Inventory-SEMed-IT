@@ -14,7 +14,7 @@ import { sumPartsCost } from "@/lib/repair-parts-cost";
 import { findActiveSerialClash } from "@/lib/assets/serial-clash";
 import { syncRequestFromTicket } from "@/lib/request-sync";
 import { purgeMedia } from "@/lib/storage-cleanup";
-import { OPEN_TICKET_WHERE } from "@/lib/repair-status";
+import { OPEN_TICKET_WHERE, REPAIR_STATUS_LABEL } from "@/lib/repair-status";
 import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
 import { LOOKUP_TAGS } from "@/lib/lookups";
 import { REPAIR_TYPE_LABEL } from "@/lib/repair-type";
@@ -244,8 +244,8 @@ export async function updateRepair(input: {
     const d = input.data;
     const changes = before ? diffFields(
       { type: REPAIR_TYPE_LABEL[before.type], vendorName: before.vendorName, technicianName: before.technicianName, symptom: before.symptom, resolution: before.resolution, outcome: before.outcome,
-        estimatedCost: before.estimatedCost != null ? Number(before.estimatedCost) : null, cost: before.cost != null ? Number(before.cost) : null, claimRef: before.claimRef, status: before.status },
-      { ...d, type: d.type ? REPAIR_TYPE_LABEL[d.type] : undefined, estimatedCost: d.estimatedCost, cost: d.cost },
+        estimatedCost: before.estimatedCost != null ? Number(before.estimatedCost) : null, cost: before.cost != null ? Number(before.cost) : null, claimRef: before.claimRef, status: REPAIR_STATUS_LABEL[before.status] },
+      { ...d, type: d.type ? REPAIR_TYPE_LABEL[d.type] : undefined, status: d.status ? REPAIR_STATUS_LABEL[d.status] : undefined, estimatedCost: d.estimatedCost, cost: d.cost },
       { type: "ประเภทงาน", vendorName: "ผู้ให้บริการ", technicianName: "ผู้ซ่อม", symptom: "อาการ", resolution: "ผลซ่อม", outcome: "ผลการซ่อม", estimatedCost: "ค่าประมาณการ", cost: "ค่าใช้จ่ายจริง", claimRef: "เลขเคลม", status: "สถานะ" },
     ) : "";
     await logAudit({ entity: "repair", entityId: input.id, entityRef: before?.ticketNo, action: "update", byEmail: email, summary: changes ? `แก้ไขใบซ่อม: ${changes}` : "แก้ไขใบซ่อม" });
