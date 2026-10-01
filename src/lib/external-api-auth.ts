@@ -1,6 +1,6 @@
 import "server-only";
 import crypto from "crypto";
-import type { NextRequest } from "next/server";
+import { after, NextResponse, type NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 
 export type ExternalApiScope = "employees" | "departments" | "sites";
@@ -46,7 +46,7 @@ function isRateLimited(keyId: number): boolean {
 
 export type ExternalApiAuthResult =
   | { ok: true; keyId: number; name: string }
-  | { ok: false; status: 401 | 403 | 429; error: string };
+  | { ok: false; status: 401 | 403 | 429; error: string; /** รู้ตัว key แล้ว (เช่น 403/429/ถูกเพิกถอน) — ไว้ลง log ว่าใครโดน */ keyId?: number };
 
 /**
  * ยืนยันตัวตนของระบบภายนอกที่เรียก /api/external/v1/* — คาดหวัง `Authorization: Bearer <key>`
@@ -73,13 +73,13 @@ export async function verifyExternalApiKey(
     return { ok: false, status: 401, error: "api key ไม่ถูกต้อง" };
   }
   if (!record.isActive || record.revokedAt) {
-    return { ok: false, status: 401, error: "api key นี้ถูกเพิกถอนแล้ว" };
+    return { ok: false, status: 401, error: "api key นี้ถูกเพิกถอนแล้ว", keyId: record.id };
   }
   if (!record.scopes.includes(requiredScope)) {
-    return { ok: false, status: 403, error: `api key นี้ไม่มีสิทธิ์เข้าถึงข้อมูล "${requiredScope}"` };
+    return { ok: false, status: 403, error: `api key นี้ไม่มีสิทธิ์เข้าถึงข้อมูล "${requiredScope}"`, keyId: record.id };
   }
   if (isRateLimited(record.id)) {
-    return { ok: false, status: 429, error: "เรียกบ่อยเกินไป กรุณาลองใหม่ภายหลัง" };
+    return { ok: false, status: 429, error: "เรียกบ่อยเกินไป กรุณาลองใหม่ภายหลัง", keyId: record.id };
   }
 
   prisma.externalApiKey
@@ -87,4 +87,60 @@ export async function verifyExternalApiKey(
     .catch(() => {});
 
   return { ok: true, keyId: record.id, name: record.name };
+}
+
+const UNAUTH_LOG_MAX_PER_MIN = 30;
+let unauthLogWindowStart = 0;
+let unauthLogCount = 0;
+function allowUnauthLog(): boolean {
+  const now = Date.now();
+  if (now - unauthLogWindowStart > 60_000) { unauthLogWindowStart = now; unauthLogCount = 0; }
+  unauthLogCount += 1;
+  return unauthLogCount <= UNAUTH_LOG_MAX_PER_MIN;
+}
+
+/** อายุการเก็บ log การเรียก API (วัน) — runStorageGc ล้างของที่เก่ากว่านี้ */
+export const EXTERNAL_API_CALL_RETENTION_DAYS = 90;
+
+/**
+ * ครอบ handler ของ /api/external/v1/* — ยืนยัน key → รัน handler → บันทึกการเรียก (AK3)
+ * helper verifyExternalApiKey เดี่ยว ๆ มองไม่เห็นสถานะ/เวลาตอบ จึงต้องครอบทั้ง handler
+ * เขียน log ด้วย after() (Vercel รอให้เสร็จโดยไม่ทำให้พาร์ทเนอร์ช้า) และกลืน error ทั้งหมด —
+ * log พังต้องไม่ทำให้ API ล่ม
+ */
+export function withExternalApi(
+  scope: ExternalApiScope,
+  handler: (request: NextRequest) => Promise<NextResponse>,
+): (request: NextRequest) => Promise<NextResponse> {
+  return async (request) => {
+    const started = Date.now();
+    const auth = await verifyExternalApiKey(request, scope);
+    let res: NextResponse;
+    if (!auth.ok) {
+      res = NextResponse.json({ error: auth.error }, { status: auth.status });
+    } else {
+      try {
+        res = await handler(request);
+      } catch (e) {
+        console.error("external api handler failed:", (e as Error).message);
+        res = NextResponse.json({ error: "เกิดข้อผิดพลาดภายในระบบ" }, { status: 500 });
+      }
+    }
+    const keyId = auth.ok ? auth.keyId : auth.keyId ?? null;
+    const ip = (request.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || null;
+    const entry = {
+      keyId,
+      method: request.method.slice(0, 8),
+      path: request.nextUrl.pathname.slice(0, 120),
+      status: res.status,
+      durationMs: Date.now() - started,
+      ip: ip ? ip.slice(0, 64) : null,
+    };
+    // ไม่มี key / key ผิด (keyId = null) ใครก็ยิงได้โดยไม่ต้องล็อกอิน — จำกัดจำนวนแถวที่เขียนต่อนาที กัน log โตไม่จำกัด
+    if (keyId == null && !allowUnauthLog()) return res;
+    after(async () => {
+      try { await prisma.externalApiCall.create({ data: entry }); } catch (e) { console.error("external api call log failed:", (e as Error).message); }
+    });
+    return res;
+  };
 }

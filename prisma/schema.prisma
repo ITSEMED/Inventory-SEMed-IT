@@ -4584,6 +4584,27 @@ model ExternalApiKey {
   lastUsedAt     DateTime? @map("last_used_at")
   revokedAt      DateTime? @map("revoked_at")
 
+  calls ExternalApiCall[]
+
   @@index([isActive])
   @@map("external_api_keys")
+}
+
+/// บันทึกทุกการเรียก /api/external/v1/* (AK3) — keyId เป็น nullable เพราะ 401 (ไม่มี key / key ผิด) ไม่รู้ว่าเป็นของใคร
+/// เก็บ 90 วันแล้ว runStorageGc ล้าง (ห้ามเพิ่ม cron ตัวที่ 3) · path เก็บเฉพาะ pathname ไม่รวม query
+model ExternalApiCall {
+  id         Int      @id @default(autoincrement())
+  keyId      Int?     @map("key_id")
+  method     String   @db.VarChar(8)
+  path       String   @db.VarChar(120)
+  status     Int
+  durationMs Int      @map("duration_ms")
+  ip         String?  @db.VarChar(64)
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  key ExternalApiKey? @relation(fields: [keyId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([keyId, createdAt])
+  @@map("external_api_calls")
 }

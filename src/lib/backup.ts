@@ -52,6 +52,8 @@ export const EXPECTED_BACKUP_TABLE_KEYS = [
   "budgetPlanChangeRequests",
   // คลังไอเดียปรับปรุงพัฒนาระบบ (T-K/#40) — ImprovementIdea ไม่มีไฟล์แนบ (T-G ตัดช่องแนบไฟล์ออก)
   "improvementIdeas", "ideaSupporters",
+  // API key ภายนอก + log การเรียก (AK3) — ExternalApiKey ไม่เคยอยู่ใน backup มาก่อน (เก็บเฉพาะ hash ไม่ใช่ key จริง)
+  "externalApiKeys", "externalApiCalls",
   // ยกเครื่องโมดูล vendor/contract (2569-09-23) — 4 ตารางนี้ไม่เคยอยู่ใน backup เลยตั้งแต่สร้าง
   // ตอนนี้ VendorContact เป็นแหล่งเดียวของผู้ติดต่อร้าน (แทน Vendor.contact/phone/email ที่ backup
   // อยู่แล้วผ่าน "vendors" ข้างบน) — ถ้าไม่เพิ่มตรงนี้ก่อน แปลว่าย้ายข้อมูลจากตารางที่ backup อยู่
@@ -171,6 +173,8 @@ async function collectAllTables() {
   const budgetPlanChangeRequests = await backupPrisma.budgetPlanChangeRequest.findMany();
   const improvementIdeas = await backupPrisma.improvementIdea.findMany();
   const ideaSupporters = await backupPrisma.ideaSupporter.findMany();
+  const externalApiKeys = await backupPrisma.externalApiKey.findMany();
+  const externalApiCalls = await backupPrisma.externalApiCall.findMany();
   const vendorContacts = await backupPrisma.vendorContact.findMany();
   const contracts = await backupPrisma.contract.findMany();
   const contractAssets = await backupPrisma.contractAsset.findMany();
@@ -197,6 +201,7 @@ async function collectAllTables() {
     budgetProjectActivities, budgetProjectWeeks, budgetProjectIssues, budgetProjectChangeRequests,
     budgetProjectAttachments, budgetPlanChangeRequests,
     improvementIdeas, ideaSupporters,
+    externalApiKeys, externalApiCalls,
     vendorContacts, contracts, contractAssets, contractAttachments,
   };
 }

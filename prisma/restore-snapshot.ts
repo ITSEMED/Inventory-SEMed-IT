@@ -65,6 +65,8 @@ const INSERT_ORDER = [
   // คลังไอเดียปรับปรุงพัฒนาระบบ (T-K/#40) — ต้องมาหลัง employees/departments (FK ผู้เสนอ/แผนก) และ
   // ก่อน budgetProjects เสมอ (budget_projects.idea_id อ้างถึง FK นี้แบบ nullable — ยกเป็นโครงการได้)
   "improvementIdeas", "ideaSupporters",
+  // ExternalApiCall อ้าง ExternalApiKey (FK nullable) — key ต้องมาก่อน
+  "externalApiKeys", "externalApiCalls",
   "budgetPlans",
   // ต้องมาหลัง budgetPlans (FK plan_id) — เพิ่มพร้อม preparedBy/reviewedBy ของ BudgetPlan
   // (wayfinder ticket #13, เอกสารการเงินหลังอนุมัติ)
@@ -128,6 +130,8 @@ const MODELS: Record<Key, { delegate: any; table: string; hasSeq: boolean }> = {
   appUsers: { delegate: prisma.appUser, table: "app_users", hasSeq: true },
   improvementIdeas: { delegate: prisma.improvementIdea, table: "improvement_ideas", hasSeq: true },
   ideaSupporters: { delegate: prisma.ideaSupporter, table: "idea_supporters", hasSeq: true },
+  externalApiKeys: { delegate: prisma.externalApiKey, table: "external_api_keys", hasSeq: true },
+  externalApiCalls: { delegate: prisma.externalApiCall, table: "external_api_calls", hasSeq: true },
   budgetPlans: { delegate: prisma.budgetPlan, table: "budget_plans", hasSeq: true },
   budgetPlanChangeRequests: { delegate: prisma.budgetPlanChangeRequest, table: "budget_plan_change_requests", hasSeq: true },
   budgetProjects: { delegate: prisma.budgetProject, table: "budget_projects", hasSeq: true },
@@ -313,6 +317,7 @@ function modelProp(key: Key): string {
     budgetCategories: "budgetCategory", departments: "department", categoryCustomFields: "categoryCustomField",
     categoryFieldDefs: "categoryFieldDef", employees: "employee", appUsers: "appUser",
     improvementIdeas: "improvementIdea", ideaSupporters: "ideaSupporter",
+    externalApiKeys: "externalApiKey", externalApiCalls: "externalApiCall",
     budgetPlans: "budgetPlan", budgetPlanChangeRequests: "budgetPlanChangeRequest", budgetProjects: "budgetProject",
     budgetProjectActivities: "budgetProjectActivity", budgetProjectWeeks: "budgetProjectWeek",
     budgetProjectIssues: "budgetProjectIssue", budgetProjectChangeRequests: "budgetProjectChangeRequest",

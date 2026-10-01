@@ -1,5 +1,6 @@
 import "server-only";
 import { prisma } from "@/lib/prisma";
+import { EXTERNAL_API_CALL_RETENTION_DAYS } from "@/lib/external-api-auth";
 import { createAdminClient, MEDIA_BUCKET } from "@/lib/supabase/admin";
 
 /** เก็บ audit log ย้อนหลังกี่เดือนก่อนลบอัตโนมัติ (คุมขนาด DB) */
@@ -10,6 +11,7 @@ const ORPHAN_TICKET_UPLOAD_DAYS = 7;
 type GcResult = {
   orphanTicketFilesRemoved: number;
   auditLogsPruned: number;
+  externalApiCallsPruned: number;
   ranAt: string;
 };
 
@@ -74,5 +76,9 @@ export async function runStorageGc(nowMs: number): Promise<GcResult> {
   auditCutoff.setMonth(auditCutoff.getMonth() - AUDIT_RETENTION_MONTHS);
   const { count: auditLogsPruned } = await prisma.auditLog.deleteMany({ where: { createdAt: { lt: auditCutoff } } });
 
-  return { orphanTicketFilesRemoved, auditLogsPruned, ranAt: new Date(nowMs).toISOString() };
+  // ── 3) log การเรียก API ภายนอกเก่ากว่า 90 วัน (AK3) — งานนี้ piggyback บน GC รายสัปดาห์เดิม ห้ามเพิ่ม cron ตัวที่ 3 ──
+  const apiCallCutoff = new Date(nowMs - EXTERNAL_API_CALL_RETENTION_DAYS * 24 * 60 * 60 * 1000);
+  const { count: externalApiCallsPruned } = await prisma.externalApiCall.deleteMany({ where: { createdAt: { lt: apiCallCutoff } } });
+
+  return { orphanTicketFilesRemoved, auditLogsPruned, externalApiCallsPruned, ranAt: new Date(nowMs).toISOString() };
 }

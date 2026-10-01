@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { verifyExternalApiKey } from "@/lib/external-api-auth";
+import { withExternalApi } from "@/lib/external-api-auth";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -12,10 +12,7 @@ export const dynamic = "force-dynamic";
  *
  * Query: `?active=true` กรองเฉพาะคนที่ isActive=true (ค่าเริ่มต้น = ส่งทุกคนที่ไม่ถูกลบ ทั้ง active/inactive)
  */
-export async function GET(request: NextRequest) {
-  const auth = await verifyExternalApiKey(request, "employees");
-  if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
-
+export const GET = withExternalApi("employees", async (request: NextRequest) => {
   const activeOnly = request.nextUrl.searchParams.get("active") === "true";
 
   const employees = await prisma.employee.findMany({
@@ -46,4 +43,4 @@ export async function GET(request: NextRequest) {
     })),
     count: employees.length,
   });
-}
+});
