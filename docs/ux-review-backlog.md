@@ -264,11 +264,11 @@
 `src/app/api/external/v1/{employees,departments,sites}/route.ts`
 
 **API key**
-- [ ] **AK1** การ์ด "Endpoints": method + path + คำอธิบาย + scope + ตัวอย่าง `curl` กดคัดลอกได้ + Base URL จริง
+- [x] **AK1** การ์ด "Endpoints": method + path + คำอธิบาย + scope + ตัวอย่าง `curl` กดคัดลอกได้ + Base URL จริง
       (ตอนนี้หน้าเขียนแค่ `/api/external/v1/*`) — ไม่มี schema ใหม่
-- [ ] **AK2** ตาราง key เพิ่มคอลัมน์ ผู้สร้าง + สร้างเมื่อ (`createdByEmail`/`createdAt` โหลดแล้วแต่ไม่แสดง · `lastUsedAt` แสดงแล้ว `:181`)
+- [x] **AK2** ตาราง key เพิ่มคอลัมน์ ผู้สร้าง + สร้างเมื่อ (`createdByEmail`/`createdAt` โหลดแล้วแต่ไม่แสดง · `lastUsedAt` แสดงแล้ว `:181`)
       · ตารางเลื่อนแนวนอนบนมือถือ (`:146`) · ปุ่มคัดลอกไม่มี `aria-label` (`:209`)
-- [ ] **AK4** ฟอร์มออก key: ชิป scope ไม่บอกว่าเลือกแล้วหรือยัง · ปุ่ม "ออก key ใหม่" จางเหมือน disabled → `<Field required error>`
+- [x] **AK4** ฟอร์มออก key: ชิป scope ไม่บอกว่าเลือกแล้วหรือยัง · ปุ่ม "ออก key ใหม่" จางเหมือน disabled → `<Field required error>`
       + ปุ่มเปิดเสมอ (การเปิดเผย key ครั้งเดียว+คัดลอก+คำเตือน มีอยู่แล้ว `:199-226`)
 - [ ] **AK3 (ฟีเจอร์ใหม่ — ผู้ใช้สั่ง "ทำเต็มแบบเขา")** บันทึกทุกการเรียก API + กราฟ 14 วัน (สำเร็จ vs ผิดพลาด กรองตาม key) +
       ตาราง "การเรียกล่าสุด"

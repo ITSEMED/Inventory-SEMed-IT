@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
-import { KeyRound, Copy, Trash2, ShieldCheck, Loader2 } from "lucide-react";
+import { KeyRound, Copy, Trash2, ShieldCheck, Loader2, Check } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -13,6 +13,7 @@ import { useConfirm } from "@/components/ui/use-confirm";
 import { createExternalApiKey, revokeExternalApiKey } from "@/lib/actions/external-api-keys";
 import type { ExternalApiScope } from "@/lib/external-api-auth";
 import { formatDateTime } from "@/lib/utils";
+import { focusFirstError } from "@/lib/focus-first-error";
 import { cn } from "@/lib/utils";
 
 type KeyRow = {
@@ -34,7 +35,7 @@ const SCOPE_LABEL: Record<ExternalApiScope, string> = {
 };
 const SCOPES: ExternalApiScope[] = ["employees", "departments", "sites"];
 
-export function ExternalApiKeysCard({ initialKeys }: { initialKeys: KeyRow[] }) {
+export function ExternalApiKeysCard({ initialKeys, nameMap = {} }: { initialKeys: KeyRow[]; /** อีเมลผู้สร้าง → ชื่อ */ nameMap?: Record<string, string> }) {
   const [keys, setKeys] = useState(initialKeys);
   const [pending, start] = useTransition();
   const { confirm, dialog: confirmDialog } = useConfirm();
@@ -42,15 +43,25 @@ export function ExternalApiKeysCard({ initialKeys }: { initialKeys: KeyRow[] }) 
   // ฟอร์มสร้าง key ใหม่
   const [name, setName] = useState("");
   const [scopes, setScopes] = useState<ExternalApiScope[]>([]);
+  const [errors, setErrors] = useState<Record<string, string>>({});
   // key ที่เพิ่งออก — โชว์ครั้งเดียวแล้วทิ้ง (ไม่เก็บใน state อื่นที่อาจหลุดจอไปได้)
   const [revealKey, setRevealKey] = useState<{ name: string; rawKey: string } | null>(null);
 
   function toggleScope(s: ExternalApiScope) {
     setScopes((prev) => (prev.includes(s) ? prev.filter((x) => x !== s) : [...prev, s]));
+    setErrors((e) => ({ ...e, scopes: "" }));
   }
 
   function create() {
-    if (!name.trim() || scopes.length === 0) return;
+    // ปุ่มเปิดเสมอ (DESIGN.md §7) — บอกว่าขาดอะไรใต้ช่องแทนการปิดปุ่มเฉย ๆ
+    const errs: Record<string, string> = {};
+    if (!name.trim()) errs.name = "กรอกชื่อระบบหรือพาร์ทเนอร์ที่ถือ key นี้";
+    if (scopes.length === 0) errs.scopes = "เลือกอย่างน้อย 1 สิทธิ์เข้าถึงข้อมูล";
+    setErrors(errs);
+    if (Object.keys(errs).length > 0) {
+      focusFirstError(Object.fromEntries(Object.entries(errs).map(([k, v]) => [k, v])));
+      return;
+    }
     start(async () => {
       const r = await createExternalApiKey({ name: name.trim(), scopes });
       if (r.ok && r.rawKey) {
@@ -106,10 +117,10 @@ export function ExternalApiKeysCard({ initialKeys }: { initialKeys: KeyRow[] }) 
       <div className="rounded-xl border border-border p-4">
         <p className="mb-2 text-xs font-semibold text-foreground">ออก key ใหม่</p>
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-          <Field label="ชื่อระบบ/พาร์ทเนอร์ที่ถือ key นี้">
-            <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="เช่น ระบบ HIS โรงพยาบาล" />
+          <Field id="f-name" required error={errors.name || undefined} label="ชื่อระบบ/พาร์ทเนอร์ที่ถือ key นี้">
+            <Input value={name} onChange={(e) => { setName(e.target.value); setErrors((er) => ({ ...er, name: "" })); }} placeholder="เช่น ระบบ HIS โรงพยาบาล" />
           </Field>
-          <Field label="สิทธิ์เข้าถึงข้อมูล">
+          <Field id="f-scopes" group required error={errors.scopes || undefined} label="สิทธิ์เข้าถึงข้อมูล">
             <div className="flex flex-wrap gap-2 pt-1">
               {SCOPES.map((s) => {
                 const on = scopes.includes(s);
@@ -121,8 +132,12 @@ export function ExternalApiKeysCard({ initialKeys }: { initialKeys: KeyRow[] }) 
                       on ? "neb-pill-active" : "neb-pill"
                     )}
                   >
-                    <input type="checkbox" className="sr-only" checked={on} onChange={() => toggleScope(s)} />
-                    {SCOPE_LABEL[s]}
+                    <input type="checkbox" className="peer sr-only" checked={on} onChange={() => toggleScope(s)} />
+                    {/* เครื่องหมายถูกเมื่อเลือกแล้ว — เดิมต่างกันแค่สีกรอบ แยกไม่ออกว่าเลือกหรือยัง */}
+                    <span className="inline-flex items-center gap-1 peer-focus-visible:underline">
+                      {on && <Check className="h-3.5 w-3.5" aria-hidden="true" />}
+                      {SCOPE_LABEL[s]}
+                    </span>
                   </label>
                 );
               })}
@@ -130,7 +145,7 @@ export function ExternalApiKeysCard({ initialKeys }: { initialKeys: KeyRow[] }) 
           </Field>
         </div>
         <div className="mt-2 flex justify-end">
-          <Button size="sm" className="text-xs" disabled={pending || !name.trim() || scopes.length === 0} onClick={create}>
+          <Button size="sm" className="text-xs" disabled={pending} onClick={create}>
             {pending ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />} ออก key ใหม่
           </Button>
         </div>
@@ -142,56 +157,78 @@ export function ExternalApiKeysCard({ initialKeys }: { initialKeys: KeyRow[] }) 
         {keys.length === 0 ? (
           <p className="text-xs text-muted-foreground">ยังไม่มี key ที่ออกไว้</p>
         ) : (
-          <div className="overflow-x-auto rounded-xl border border-border">
-            <table className="w-full min-w-[640px] text-xs">
-              <thead>
-                <tr className="border-b border-border bg-foreground/[0.03] text-2xs uppercase tracking-wider text-muted-foreground">
-                  <th className="px-3 py-1.5 text-left">ชื่อระบบ</th>
-                  <th className="px-3 py-1.5 text-left">Key</th>
-                  <th className="px-3 py-1.5 text-left">สิทธิ์</th>
-                  <th className="px-3 py-1.5 text-left">สถานะ</th>
-                  <th className="px-3 py-1.5 text-left">ใช้ล่าสุด</th>
-                  <th className="px-3 py-1.5" />
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {keys.map((k) => (
-                  <tr key={k.id}>
-                    <td className="px-3 py-2 font-medium text-foreground">{k.name}</td>
-                    <td className="px-3 py-2 font-mono text-muted-foreground">{k.keyPrefix}…</td>
-                    <td className="px-3 py-2">
-                      <div className="flex flex-wrap gap-1">
-                        {k.scopes.map((s) => (
-                          <Badge key={s} variant="outline" className="text-2xs">
-                            {SCOPE_LABEL[s as ExternalApiScope] ?? s}
-                          </Badge>
-                        ))}
-                      </div>
-                    </td>
-                    <td className="px-3 py-2">
-                      {k.isActive ? (
-                        <span className="inline-flex items-center gap-1 text-primary">
-                          <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" /> ใช้งานอยู่
-                        </span>
-                      ) : (
-                        <span className="text-muted-foreground">เพิกถอนแล้ว{k.revokedAt ? ` (${formatDateTime(k.revokedAt)})` : ""}</span>
-                      )}
-                    </td>
-                    <td className="px-3 py-2 text-muted-foreground">
-                      {k.lastUsedAt ? formatDateTime(k.lastUsedAt) : "ยังไม่เคยเรียก"}
-                    </td>
-                    <td className="px-3 py-2 text-right">
-                      {k.isActive && (
-                        <Button variant="ghost" size="sm" className="h-7 gap-1 text-2xs text-destructive hover:text-destructive" disabled={pending} onClick={() => revoke(k)}>
-                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" /> เพิกถอน
-                        </Button>
-                      )}
-                    </td>
+          <>
+            {/* มือถือ: การ์ดต่อ key (ตารางกว้างเลื่อนแนวนอนอ่านไม่ได้) · md ขึ้นไป: ตาราง */}
+            <ul className="space-y-2 md:hidden">
+              {keys.map((k) => (
+                <li key={k.id} className="space-y-2 rounded-xl border border-border p-3 text-xs">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="font-medium text-foreground">{k.name}</p>
+                      <p className="font-mono text-muted-foreground">{k.keyPrefix}…</p>
+                    </div>
+                    <KeyStatus k={k} />
+                  </div>
+                  <div className="flex flex-wrap gap-1">
+                    {k.scopes.map((s) => (
+                      <Badge key={s} variant="outline" className="text-2xs">{SCOPE_LABEL[s as ExternalApiScope] ?? s}</Badge>
+                    ))}
+                  </div>
+                  <p className="text-muted-foreground">
+                    สร้างโดย {k.createdByEmail ? nameMap[k.createdByEmail] ?? k.createdByEmail : "—"} · {formatDateTime(k.createdAt)}
+                    <br />ใช้ล่าสุด: {k.lastUsedAt ? formatDateTime(k.lastUsedAt) : "ยังไม่เคยเรียก"}
+                  </p>
+                  {k.isActive && (
+                    <Button variant="outline" size="sm" className="min-h-11 gap-1 text-xs text-destructive hover:text-destructive" disabled={pending} onClick={() => revoke(k)}>
+                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" /> เพิกถอน
+                    </Button>
+                  )}
+                </li>
+              ))}
+            </ul>
+            <div className="hidden overflow-x-auto rounded-xl border border-border md:block">
+              <table className="w-full text-xs">
+                <thead>
+                  <tr className="border-b border-border bg-foreground/[0.03] text-2xs uppercase tracking-wider text-muted-foreground">
+                    <th className="px-3 py-1.5 text-left">ชื่อระบบ</th>
+                    <th className="px-3 py-1.5 text-left">Key</th>
+                    <th className="px-3 py-1.5 text-left">สิทธิ์</th>
+                    <th className="px-3 py-1.5 text-left">สถานะ</th>
+                    <th className="px-3 py-1.5 text-left">สร้างโดย</th>
+                    <th className="px-3 py-1.5 text-left">สร้างเมื่อ</th>
+                    <th className="px-3 py-1.5 text-left">ใช้ล่าสุด</th>
+                    <th className="px-3 py-1.5" />
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {keys.map((k) => (
+                    <tr key={k.id}>
+                      <td className="px-3 py-2 font-medium text-foreground">{k.name}</td>
+                      <td className="px-3 py-2 font-mono text-muted-foreground">{k.keyPrefix}…</td>
+                      <td className="px-3 py-2">
+                        <div className="flex flex-wrap gap-1">
+                          {k.scopes.map((s) => (
+                            <Badge key={s} variant="outline" className="text-2xs">{SCOPE_LABEL[s as ExternalApiScope] ?? s}</Badge>
+                          ))}
+                        </div>
+                      </td>
+                      <td className="px-3 py-2"><KeyStatus k={k} /></td>
+                      <td className="px-3 py-2 text-muted-foreground">{k.createdByEmail ? nameMap[k.createdByEmail] ?? k.createdByEmail : "—"}</td>
+                      <td className="px-3 py-2 text-muted-foreground">{formatDateTime(k.createdAt)}</td>
+                      <td className="px-3 py-2 text-muted-foreground">{k.lastUsedAt ? formatDateTime(k.lastUsedAt) : "ยังไม่เคยเรียก"}</td>
+                      <td className="px-3 py-2 text-right">
+                        {k.isActive && (
+                          <Button variant="ghost" size="sm" className="h-7 gap-1 text-2xs text-destructive hover:text-destructive" disabled={pending} onClick={() => revoke(k)}>
+                            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" /> เพิกถอน
+                          </Button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </div>
 
@@ -210,6 +247,7 @@ export function ExternalApiKeysCard({ initialKeys }: { initialKeys: KeyRow[] }) 
               type="button"
               variant="outline"
               size="icon"
+              aria-label="คัดลอก key"
               onClick={() => {
                 if (revealKey) {
                   navigator.clipboard.writeText(revealKey.rawKey).then(() => toast.success("คัดลอกแล้ว"));
@@ -227,5 +265,15 @@ export function ExternalApiKeysCard({ initialKeys }: { initialKeys: KeyRow[] }) 
 
       {confirmDialog}
     </Card>
+  );
+}
+
+function KeyStatus({ k }: { k: KeyRow }) {
+  return k.isActive ? (
+    <span className="inline-flex shrink-0 items-center gap-1 text-primary">
+      <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" /> ใช้งานอยู่
+    </span>
+  ) : (
+    <span className="text-muted-foreground">เพิกถอนแล้ว{k.revokedAt ? ` (${formatDateTime(k.revokedAt)})` : ""}</span>
   );
 }
