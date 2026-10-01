@@ -187,6 +187,21 @@ function EventCalendarInner({ events, kindMeta, maxPerDay = 3, limitedToWindow =
     return m;
   }, [holidays, year, month]);
 
+  /* จำนวนรายการต่อชนิดในเดือนที่ดู — นับจาก events ทั้งหมด (ไม่ใช่ visibleEvents) ไม่งั้นปิดชิปแล้วเลขกลายเป็น 0
+     ทั้งที่งานยังมีอยู่ · งานช่วงหลายวันนับเป็น 1 รายการ (เหมือน monthTotal) */
+  const kindMonthCounts = useMemo(() => {
+    const monthStart = new Date(year, month, 1).getTime();
+    const monthEnd = new Date(year, month + 1, 0).getTime();
+    const counts = new Map<string, number>();
+    for (const e of events) {
+      const start = startOfDay(new Date(e.date)).getTime();
+      const end = e.endDate ? startOfDay(new Date(e.endDate)).getTime() : start;
+      if (end < monthStart || start > monthEnd) continue;
+      counts.set(e.kind, (counts.get(e.kind) ?? 0) + 1);
+    }
+    return counts;
+  }, [events, year, month]);
+
   const agenda = useMemo(() => buildAgenda(visibleEvents, today, year, month), [visibleEvents, today, year, month]);
 
   const firstWeekday = new Date(year, month, 1).getDay();
@@ -240,6 +255,7 @@ function EventCalendarInner({ events, kindMeta, maxPerDay = 3, limitedToWindow =
       <div className="mb-3 flex flex-wrap items-center gap-1.5">
         {legendKinds.map(([kind, meta]) => {
           const hidden = hiddenKinds.has(kind);
+          const n = kindMonthCounts.get(kind) ?? 0;
           return (
             <button
               key={kind}
@@ -249,10 +265,11 @@ function EventCalendarInner({ events, kindMeta, maxPerDay = 3, limitedToWindow =
               className={cn(
                 // py-1 ขาดเกณฑ์ 44px มือถือ (DESIGN.md §6) — บังคับขั้นต่ำเฉพาะจอแคบ
                 "flex min-h-11 items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition-colors sm:min-h-0",
-                hidden ? "border-border text-muted-foreground" : "border-border bg-foreground/[0.03] text-muted-foreground"
+                hidden ? "border-border text-muted-foreground" : "border-border bg-foreground/[0.03] text-muted-foreground",
               )}
             >
-              <span className={cn("h-2 w-2 rounded-full", hidden ? "bg-muted-foreground/30" : meta.dotCls)} /> {meta.legendLabel}
+              <span className={cn("h-2 w-2 rounded-full", hidden || n === 0 ? "bg-muted-foreground/30" : meta.dotCls)} /> {meta.legendLabel}
+              <span className={cn("tabular-nums", n > 0 ? "font-semibold text-foreground" : "text-muted-foreground")}>{n}</span>
             </button>
           );
         })}
