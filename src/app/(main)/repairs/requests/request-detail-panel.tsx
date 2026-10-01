@@ -451,7 +451,7 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
                 </span>
                 {request.urgencyAssessedByEmail && request.urgencyAssessedAt && (
                   <span className="text-xs text-muted-foreground">
-                    · ประเมินโดย {request.urgencyAssessedByEmail} เมื่อ {formatDateTime(request.urgencyAssessedAt)}
+                    · ประเมินโดย {staff.find((s) => s.email === request.urgencyAssessedByEmail)?.fullName ?? request.urgencyAssessedByEmail} เมื่อ {formatDateTime(request.urgencyAssessedAt)}
                   </span>
                 )}
               </div>
