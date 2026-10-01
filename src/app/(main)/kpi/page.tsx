@@ -10,6 +10,7 @@ import { KPI_ROLE_ORDER, kpiRoleLabel, periodLabel, periodsOfYear } from "@/lib/
 import { countPendingPeriods, listKpiYears, loadKpiYear, type KpiMetricYear } from "@/lib/kpi/load";
 import { getConcerningMetrics, getPortfolioPassRateTrend } from "@/lib/kpi/portfolio";
 import { KPI_STATUS_META, KpiStatusBadge } from "@/components/kpi/kpi-status";
+import { KpiHeatCell } from "@/components/kpi/kpi-heat-cell";
 import { KpiPortfolioTrendChart, KpiStatusDonut } from "@/components/kpi/lazy-charts";
 import { buildKpiOverviewSpec } from "@/lib/export/report-specs";
 import { PdfExportButton } from "@/components/reports/pdf-export-button";
@@ -156,6 +157,8 @@ export default async function KpiOverviewPage({
 
       {roleGroups.map(([role, roleMetrics]) => {
         const monthly = roleMetrics.filter((m) => m.metric.cadence === "monthly");
+        const current = monthly.filter((m) => !isRetired(m.metric, data.now));
+        const retired = monthly.filter((m) => isRetired(m.metric, data.now));
         const others = roleMetrics.filter((m) => m.metric.cadence !== "monthly");
         return (
           <div key={role} className="space-y-4">
@@ -171,91 +174,20 @@ export default async function KpiOverviewPage({
               ) : (
                 /* ตารางกว้าง 13 คอลัมน์ — ต้องเลื่อนแนวนอนบนมือถือ และตรึงคอลัมน์ชื่อไว้ซ้าย
                    ไม่งั้นเลื่อนไปดูเดือน ธ.ค. แล้วไม่รู้ว่าแถวไหนคือ KPI อะไร */
-                <div className="overflow-x-auto">
-                  <table className="w-full min-w-[52rem] border-collapse text-sm">
-                    <caption className="sr-only">สถานะ KPI รายเดือนของปี {year + 543} — {kpiRoleLabel(role)}</caption>
-                    <thead>
-                      <tr>
-                        <th scope="col" className="sticky left-0 z-10 bg-card px-3 py-2 text-left text-xs font-semibold text-muted-foreground">
-                          ตัวชี้วัด
-                        </th>
-                        {months.map((p) => (
-                          <th key={p.month} scope="col" className="px-1 py-2 text-center text-2xs font-semibold text-muted-foreground">
-                            {periodLabel(p, "monthly", { short: true })}
-                          </th>
-                        ))}
-                        <th scope="col" className="px-3 py-2 text-right text-xs font-semibold text-muted-foreground">
-                          รวมทั้งปี
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {monthly.map((m) => (
-                        <tr key={m.metric.id} className="border-t border-border">
-                          <th scope="row" className="sticky left-0 z-10 max-w-[15rem] bg-card px-3 py-2 text-left font-medium">
-                            <Link
-                              href={`/kpi/${m.metric.key}?year=${year}`}
-                              className="tap-target block text-primary underline-offset-4 hover:underline"
-                            >
-                              <span className="block truncate">{m.metric.name}</span>
-                            </Link>
-                            {m.metric.targetText && (
-                              <span className="block truncate text-2xs font-normal text-muted-foreground">
-                                เป้า {m.metric.targetText}
-                              </span>
-                            )}
-                          </th>
-                          {m.periods.map((p) => {
-                            const meta = KPI_STATUS_META[p.status];
-                            return (
-                              <td key={p.period.month} className="px-1 py-2 text-center">
-                                {p.effective ? (
-                                  <span
-                                    className={cn(
-                                      "mx-auto flex h-7 w-7 items-center justify-center rounded-md border text-2xs font-semibold",
-                                      meta.className
-                                    )}
-                                    title={`${periodLabel(p.period, "monthly")}: ${meta.label}${
-                                      p.value != null ? ` (${formatKpiValue(p.value, m.metric.unit)})` : ""
-                                    }`}
-                                  >
-                                    <span className="sr-only">
-                                      {periodLabel(p.period, "monthly")}: {meta.label}
-                                    </span>
-                                    <span aria-hidden>{p.locked ? "🔒" : meta.glyph}</span>
-                                  </span>
-                                ) : (
-                                  // นอกช่วงที่ KPI ข้อนี้บังคับใช้ (ปี 2569 มี KPI สองชุด — เก่าถึง ส.ค. ใหม่ตั้งแต่ ก.ย.)
-                                  <span className="text-muted-foreground/40" title="ไม่ได้บังคับใช้ในงวดนี้">
-                                    ·
-                                  </span>
-                                )}
-                              </td>
-                            );
-                          })}
-                          <td className="px-3 py-2 text-right font-semibold tabular-nums">
-                            {/* KPI ที่เป้าจริงเป็นรายปี (targetScope: "year") — งวดรายเดือนไม่เคยถูก
-                                ตัดสินผ่าน/ไม่ผ่าน มีแค่ยอดรวมทั้งปีตรงนี้ที่ตัดสินจริง แสดง badge แทน
-                                ตัวเลขเปล่าให้เห็นผลได้ทันทีโดยไม่ต้องคลิกเข้าไปหน้ารายละเอียด */}
-                            {m.metric.targetScope === "year" ? (
-                              <div className="flex items-center justify-end gap-1.5">
-                                <span>{formatKpiValue(m.summary.value, m.metric.unit)}</span>
-                                <KpiStatusBadge
-                                  status={judgeYearSummary(
-                                    { targetValue: m.metric.targetValue, direction: m.metric.direction },
-                                    m.summary.value,
-                                  )}
-                                />
-                              </div>
-                            ) : (
-                              formatKpiValue(m.summary.value, m.metric.unit)
-                            )}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                <>
+                  {current.length > 0 && <MonthlyTable rows={current} year={year} role={role} months={months} />}
+                  {/* ชุดที่สิ้นสุดแล้ว (เช่น KPI เดิม 9 ข้อถึง ส.ค. 2569) พับไว้ล่าง — ไม่ให้ปนกับชุดที่ใช้อยู่ตอนนี้ (K8) */}
+                  {retired.length > 0 && (
+                    <details className="mt-4 rounded-xl border border-border">
+                      <summary className="flex min-h-11 cursor-pointer items-center px-3 py-2 text-xs font-semibold text-muted-foreground">
+                        ชุดเดิมที่สิ้นสุดแล้ว ({retired.length} ตัวชี้วัด) — กางดู
+                      </summary>
+                      <div className="px-2 pb-3">
+                        <MonthlyTable rows={retired} year={year} role={role} months={months} />
+                      </div>
+                    </details>
+                  )}
+                </>
               )}
               <div className="mt-3 flex flex-wrap gap-3 text-2xs text-muted-foreground">
                 {(["pass", "fail", "empty", "annual_target", "unavailable", "future"] as const).map((s) => (
@@ -324,4 +256,97 @@ function groupByRole(metrics: KpiMetricYear[]): [string, KpiMetricYear[]][] {
   const known = KPI_ROLE_ORDER.filter((r) => byRole.has(r)).map((r): [string, KpiMetricYear[]] => [r, byRole.get(r)!]);
   const unknown = [...byRole.keys()].filter((r) => !KPI_ROLE_ORDER.includes(r)).map((r): [string, KpiMetricYear[]] => [r, byRole.get(r)!]);
   return [...known, ...unknown];
+}
+
+/** ตารางสถานะรายเดือนของกลุ่ม KPI ชุดหนึ่ง — แยกเป็นฟังก์ชันเพื่อเรียกซ้ำสำหรับ "ชุดปัจจุบัน" กับ "ชุดเดิมที่สิ้นสุดแล้ว" */
+function MonthlyTable({ rows, year, role, months }: { rows: KpiMetricYear[]; year: number; role: string; months: ReturnType<typeof periodsOfYear> }) {
+  return (
+                <div className="overflow-x-auto">
+  <table className="w-full min-w-[52rem] border-collapse text-sm">
+    <caption className="sr-only">สถานะ KPI รายเดือนของปี {year + 543} — {kpiRoleLabel(role)}</caption>
+    <thead>
+      <tr>
+        <th scope="col" className="sticky left-0 z-10 bg-card px-3 py-2 text-left text-xs font-semibold text-muted-foreground">
+          ตัวชี้วัด
+        </th>
+        {months.map((p) => (
+          <th key={p.month} scope="col" className="px-1 py-2 text-center text-2xs font-semibold text-muted-foreground">
+            {periodLabel(p, "monthly", { short: true })}
+          </th>
+        ))}
+        <th scope="col" className="px-3 py-2 text-right text-xs font-semibold text-muted-foreground">
+          รวมทั้งปี
+        </th>
+      </tr>
+    </thead>
+    <tbody>
+      {rows.map((m) => (
+        <tr key={m.metric.id} className="border-t border-border">
+          <th scope="row" className="sticky left-0 z-10 max-w-[15rem] bg-card px-3 py-2 text-left font-medium">
+            <Link
+              href={`/kpi/${m.metric.key}?year=${year}`}
+              className="tap-target block text-primary underline-offset-4 hover:underline"
+            >
+              <span className="block truncate">{m.metric.name}</span>
+            </Link>
+            {m.metric.targetText && (
+              <span className="block truncate text-2xs font-normal text-muted-foreground">
+                เป้า {m.metric.targetText}
+              </span>
+            )}
+          </th>
+          {m.periods.map((p) => {
+                  const meta = KPI_STATUS_META[p.status];
+                  return (
+                    <td key={p.period.month} className="px-1 py-2 text-center">
+                      {p.effective ? (
+                        <KpiHeatCell
+                          className={meta.className}
+                          glyph={meta.glyph}
+                          locked={p.locked}
+                          periodLabel={periodLabel(p.period, "monthly")}
+                          statusLabel={meta.label}
+                          valueText={p.value != null ? formatKpiValue(p.value, m.metric.unit) : null}
+                          href={`/kpi/${m.metric.key}?year=${year}`}
+                        />
+                      ) : (
+                        // นอกช่วงที่ KPI ข้อนี้บังคับใช้ (ปี 2569 มี KPI สองชุด — เก่าถึง ส.ค. ใหม่ตั้งแต่ ก.ย.)
+                        <span className="text-muted-foreground/40" title="ไม่ได้บังคับใช้ในงวดนี้">
+                          ·
+                        </span>
+                      )}
+                    </td>
+                  );
+                })}
+          <td className="px-3 py-2 text-right font-semibold tabular-nums">
+            {/* KPI ที่เป้าจริงเป็นรายปี (targetScope: "year") — งวดรายเดือนไม่เคยถูก
+                ตัดสินผ่าน/ไม่ผ่าน มีแค่ยอดรวมทั้งปีตรงนี้ที่ตัดสินจริง แสดง badge แทน
+                ตัวเลขเปล่าให้เห็นผลได้ทันทีโดยไม่ต้องคลิกเข้าไปหน้ารายละเอียด */}
+            {m.metric.targetScope === "year" ? (
+              <div className="flex items-center justify-end gap-1.5">
+                <span>{formatKpiValue(m.summary.value, m.metric.unit)}</span>
+                <KpiStatusBadge
+                  status={judgeYearSummary(
+                    { targetValue: m.metric.targetValue, direction: m.metric.direction },
+                    m.summary.value,
+                  )}
+                />
+              </div>
+            ) : (
+              formatKpiValue(m.summary.value, m.metric.unit)
+            )}
+          </td>
+        </tr>
+      ))}
+    </tbody>
+  </table>
+</div>
+  );
+}
+
+/** KPI ที่สิ้นสุดบังคับใช้ไปแล้วก่อนเดือนปัจจุบัน (เทียบเวลาไทย) — ไม่มีวันสิ้นสุด = ยังใช้อยู่ */
+function isRetired(m: { effectiveToYear: number | null; effectiveToMonth: number | null }, now: Date): boolean {
+  if (m.effectiveToYear == null) return false;
+  const th = new Date(now.getTime() + 7 * 3600_000);
+  return m.effectiveToYear * 12 + (m.effectiveToMonth ?? 12) < th.getUTCFullYear() * 12 + (th.getUTCMonth() + 1);
 }
