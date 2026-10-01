@@ -22,7 +22,7 @@ const STEP_ICON: Record<RepairStep["key"], ReactNode> = {
   cancel: <Ban className="h-5 w-5" aria-hidden="true" />,
 };
 
-export function RepairTracker({ ticket, actions }: { ticket: RepairTimelineInput; actions?: ReactNode }) {
+export function RepairTracker({ ticket, actions, showStatus = true }: { ticket: RepairTimelineInput; actions?: ReactNode; /** false = ไม่ซ้ำป้ายสถานะ (หน้าที่มีป้ายสถานะที่หัวใบอยู่แล้ว) */ showStatus?: boolean }) {
   const tone = repairTone(ticket.status);
   const meta = REPAIR_STATUS_META[ticket.status as keyof typeof REPAIR_STATUS_META];
   const expected = ticket.expectedReturn ? new Date(ticket.expectedReturn) : null;
@@ -56,6 +56,7 @@ export function RepairTracker({ ticket, actions }: { ticket: RepairTimelineInput
       tone={tone}
       headline={repairHeadline(ticket)}
       statusSlot={
+        showStatus ? (
         <>
           <span className="text-xs text-muted-foreground">สถานะตอนนี้</span>
           <span className={cn("inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold", meta?.cls)}>
@@ -63,6 +64,7 @@ export function RepairTracker({ ticket, actions }: { ticket: RepairTimelineInput
             {meta?.label ?? ticket.status}
           </span>
         </>
+        ) : undefined
       }
       metaSlot={actions}
       steps={steps}

@@ -14,6 +14,8 @@ export type RepairTimelineInput = {
   status: string;
   vendorName?: string | null;
   technicianName?: string | null;
+  /** ชื่อผู้เปิดใบ — โชว์ที่ขั้น "เปิดใบงาน" (แทนบรรทัด "เปิดใบงาน … โดย …" ที่เคยซ้ำอยู่ 3 ที่) */
+  createdByName?: string | null;
   createdAt: string | Date;
   sentDate?: string | Date | null;
   expectedReturn?: string | Date | null;
@@ -50,7 +52,7 @@ export function buildRepairSteps(t: RepairTimelineInput): RepairStep[] {
   // ใบที่ยกเลิกมีแค่ 2 ขั้น — แสดงเส้นทาง 4 ขั้นเต็มจะหลอกว่ายังเดินต่อได้
   if (t.status === "cancelled") {
     return [
-      { key: "open", label: "เปิดใบงาน", state: "done", at: created, dateOnly: false, sub: null },
+      { key: "open", label: "เปิดใบงาน", state: "done", at: created, dateOnly: false, sub: t.createdByName ?? null },
       { key: "cancel", label: "ยกเลิกใบงาน", state: "done", at: asDate(t.returnedDate), dateOnly: true, sub: null },
     ];
   }
@@ -62,7 +64,7 @@ export function buildRepairSteps(t: RepairTimelineInput): RepairStep[] {
   const done = t.status === "returned";
 
   const defs: { key: RepairStep["key"]; label: string; at: Date | null; dateOnly: boolean; sub: string | null }[] = [
-    { key: "open", label: "เปิดใบงาน", at: created, dateOnly: false, sub: null },
+    { key: "open", label: "เปิดใบงาน", at: created, dateOnly: false, sub: t.createdByName ?? null },
     { key: "sent", label: sentStepLabel(t.type), at: sent, dateOnly: true, sub: t.vendorName ?? null },
     { key: "progress", label: t.status === "waiting_parts" ? "รออะไหล่" : "กำลังดำเนินการ", at: null, dateOnly: false, sub: t.technicianName ?? null },
     { key: "done", label: "รับคืน / เสร็จสิ้น", at: returned, dateOnly: true, sub: null },

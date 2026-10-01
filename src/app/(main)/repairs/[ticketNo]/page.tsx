@@ -13,7 +13,8 @@ import { REPAIR_OUTCOME_META } from "@/lib/repair-outcome";
 import { CLAIM_OUTCOME_LABEL } from "@/lib/claim-outcome";
 import { WIPE_METHOD_LABEL } from "@/lib/wipe-method";
 import { isOpenRepairStatus } from "@/lib/repair-status";
-import { REPAIR_STATUS_META, FactGrid, Fact, LongTextCard, MetaFooter, type RepairTicketFull } from "@/components/repairs/repair-timeline";
+import { REPAIR_STATUS_META, FactGrid, Fact, LongTextCard, type RepairTicketFull } from "@/components/repairs/repair-timeline";
+import { WAITING_PARTS_LONG_DAYS } from "@/lib/alerts";
 import { RepairTracker } from "@/components/repairs/repair-tracker";
 import { RepairActions } from "@/components/repairs/repair-actions";
 import { RepairAttachmentsPanel } from "@/components/repairs/repair-attachments-panel";
@@ -154,6 +155,17 @@ export default async function RepairTicketPage({ params }: { params: Promise<{ t
   const auditNameMap = await getNameMap(auditLog.map((l) => l.byEmail));
   const repairTrendPoints = buildAssetRepairTrend(repairHistoryRows, Date.now());
   // ส่วนต่างค่าใช้จ่ายจริงเทียบประมาณการ — แสดงเฉพาะตอนปิดงานแล้วและมีทั้งสองค่า
+  // L3: อายุงานที่ค้าง — ใบไม่ได้เก็บเวลาที่เข้าสถานะ "รออะไหล่" จึงนับจากวันเปิดใบ (บอกตามจริงว่านับจากเปิดใบ)
+  // เกณฑ์เตือน = WAITING_PARTS_LONG_DAYS ตัวเดียวกับหมวดแจ้งเตือน "รออะไหล่เกิน N วัน" ไม่คำนวณเลขซ้ำ
+  const openDays = Math.max(0, Math.floor((Date.now() - ticket.createdAt.getTime()) / 86400000));
+  const isOpenNow = isOpenRepairStatus(ticket.status);
+  const ageWarn = isOpenNow && ticket.status === "waiting_parts" && openDays >= WAITING_PARTS_LONG_DAYS;
+  const expectedText = ticket.expectedReturn ? ` · คาดว่าจะได้คืน ${formatDate(ticket.expectedReturn)}` : "";
+  const ageLine = isOpenNow
+    ? `${ticket.status === "waiting_parts" ? "ติดรออะไหล่ · " : ""}เปิดใบมาแล้ว ${openDays} วัน${expectedText}${ageWarn ? ` (เกิน ${WAITING_PARTS_LONG_DAYS} วัน — ควรตามของ)` : ""}`
+    : ticket.returnedDate
+      ? `ใช้เวลารวม ${Math.max(0, Math.round((ticket.returnedDate.getTime() - ticket.createdAt.getTime()) / 86400000))} วัน (เปิดใบ → รับคืน)`
+      : null;
   const costDelta = cost != null && estimatedCost != null ? cost - estimatedCost : null;
 
   return (
@@ -282,6 +294,15 @@ export default async function RepairTicketPage({ params }: { params: Promise<{ t
           </div>
         </div>
 
+        {/* L1/L2: สถานะ + อาการ ขึ้นมาก่อนทุกอย่าง — เดิมอยู่ใต้การ์ดอื่น 4 ชั้น มือถือจอแรกเห็นแต่หัวใบกับปุ่ม */}
+        <RepairTracker ticket={full} showStatus={false} />
+        {ageLine && (
+          <p className={`text-xs ${ageWarn ? "font-medium text-warm" : "text-muted-foreground"}`}>
+            {ageLine}
+          </p>
+        )}
+        <LongTextCard Icon={Stethoscope} title="อาการที่แจ้ง" body={ticket.symptom} emptyText="ไม่ได้ระบุอาการ" accent="border-l-amber-500/60" />
+
         <RepairDetailTabs
           tabs={[
             {
@@ -289,7 +310,10 @@ export default async function RepairTicketPage({ params }: { params: Promise<{ t
               content: (
                 <div className="space-y-4">
                   <FactGrid>
-                    <Fact Icon={Store} label="ร้าน/ศูนย์" value={ticket.vendorName ?? ticket.vendor?.name} />
+                    {/* L4: ใบซ่อมภายในไม่มีร้าน/เลขเคลม — ซ่อนแทนโชว์ "-" สองช่อง (ถ้ากรอกไว้เองก็ยังโชว์) */}
+                    {(ticket.type !== "internal" || ticket.vendorName || ticket.vendor) && (
+                      <Fact Icon={Store} label="ร้าน/ศูนย์" value={ticket.vendorName ?? ticket.vendor?.name} />
+                    )}
                     {(() => {
                       const vc = ticket.vendor?.contacts[0];
                       if (!vc?.name && !vc?.phone) return null;
@@ -310,7 +334,9 @@ export default async function RepairTicketPage({ params }: { params: Promise<{ t
                         />
                       );
                     })()}
-                    <Fact Icon={ShieldCheck} label="เลขเคลม/RMA" value={ticket.claimRef} />
+                    {(ticket.type !== "internal" || ticket.claimRef) && (
+                      <Fact Icon={ShieldCheck} label="เลขเคลม/RMA" value={ticket.claimRef} />
+                    )}
                     <Fact Icon={User2} label="ช่างซ่อม" value={ticket.technicianName} />
                     {/* ฟิลด์เคลม: กรอกตอนเปิดใบมาตลอดแต่ไม่เคยแสดงที่ไหน — ใบเคลมจึงไม่บอกผลเคลม
                         โชว์เสมอสำหรับ type=claim (ถึงยังไม่มีค่า ก็ต้องรู้ว่ายังไม่ได้บันทึก) */}
@@ -387,11 +413,9 @@ export default async function RepairTicketPage({ params }: { params: Promise<{ t
                   <div className="rounded-2xl border border-border bg-card p-4">
                     <h3 className="mb-3 font-manrope text-sm font-semibold text-foreground">บันทึกการดำเนินการ</h3>
                     <dl className="grid grid-cols-1 gap-x-6 gap-y-3 text-xs sm:grid-cols-2 lg:grid-cols-3">
-                      <TicketFact label="ส่งซ่อม" when={ticket.sentDate} by={null} note={ticket.vendorName ?? ticket.vendor?.name ?? null} dateOnly />
-                      <TicketFact label="คาดว่าจะได้คืน" when={ticket.expectedReturn} by={null} note={null} dateOnly />
-                      <TicketFact label="รับคืนจริง" when={ticket.returnedDate} by={ticket.receivedBy} note={null} dateOnly />
+                      {/* L5: เปิดใบ/ส่งซ่อม/คาดคืน/รับคืน (วันที่) อยู่ในแถบขั้นตอนด้านบนแล้ว — เหลือเฉพาะที่แถบไม่มี */}
+                      {ticket.receivedBy && <TicketFact label="ผู้รับคืน" when={ticket.returnedDate} by={ticket.receivedBy} note={null} dateOnly />}
                       <TicketFact label="อนุมัติค่าซ่อม" when={ticket.approvedAt} by={ticket.approver?.fullName ?? null} note={null} />
-                      <TicketFact label="เปิดใบงาน" when={ticket.createdAt} by={full.createdByName ?? ticket.createdByEmail} note={null} />
                       <TicketFact label="แก้ไขล่าสุด" when={ticket.updatedAt} by={null} note={null} />
                       {(signatureUrl || legacySignatureDataUrl) && (
                         <div className="sm:col-span-2 lg:col-span-3">
@@ -433,12 +457,7 @@ export default async function RepairTicketPage({ params }: { params: Promise<{ t
                       </div>
                     </div>
                   )}
-                  <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-                    <LongTextCard Icon={Stethoscope} title="อาการที่แจ้ง" body={ticket.symptom} emptyText="ไม่ได้ระบุอาการ" accent="border-l-amber-500/60" />
-                    <LongTextCard Icon={Wrench} title="ผลการซ่อม / สิ่งที่ทำ" body={ticket.resolution} emptyText="ยังไม่ได้บันทึกผลการซ่อม" accent="border-l-emerald-500/60" />
-                  </div>
-                  <RepairTracker ticket={full} />
-                  <MetaFooter Icon={Hash} name={full.createdByName} email={ticket.createdByEmail} date={ticket.createdAt.toISOString()} />
+                  <LongTextCard Icon={Wrench} title="ผลการซ่อม / สิ่งที่ทำ" body={ticket.resolution} emptyText="ยังไม่ได้บันทึกผลการซ่อม" accent="border-l-emerald-500/60" />
                 </div>
               ),
             },
