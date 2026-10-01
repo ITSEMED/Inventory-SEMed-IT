@@ -272,7 +272,9 @@ export function PmDashboard({
           {filtered.length === 0 ? (
             <Card className="flex flex-col items-center justify-center gap-2 p-12 text-center">
               <ListChecks className="h-8 w-8 text-muted-foreground" />
-              <p className="text-sm text-muted-foreground">ยังไม่มีแผน PM ที่ตรงกับเงื่อนไข</p>
+              <p className="text-sm text-muted-foreground">
+                {schedules.length === 0 ? "ยังไม่มีแผน PM — สร้างรอบ PM หรือ PM เดี่ยวจากปุ่มด้านบนเพื่อเริ่มต้น" : "ไม่พบแผน PM ที่ตรงกับตัวกรอง — ลองล้างตัวกรองหรือเปลี่ยนคำค้นหา"}
+              </p>
             </Card>
           ) : (
             <div className="space-y-4">
@@ -340,8 +342,8 @@ export function PmDashboard({
             <DialogTitle className="flex items-center gap-2 text-destructive"><Trash2 className="h-4 w-4" /> ยืนยันการลบ</DialogTitle>
             <DialogDescription>
               {pendingDelete?.kind === "batch"
-                ? `ลบรอบ PM "${pendingDelete?.label}" และงานทั้งหมด ${pendingDelete?.count ?? 0} เครื่องในรอบนี้? การลบนี้กู้คืนไม่ได้`
-                : `ลบแผน PM ${pendingDelete?.label}? การลบนี้กู้คืนไม่ได้`}
+                ? `ลบรอบ PM "${pendingDelete?.label}" และงานทั้งหมด ${pendingDelete?.count ?? 0} เครื่องในรอบนี้? กู้คืนได้ภายหลังจาก ตั้งค่า → ถังขยะ`
+                : `ลบแผน PM ${pendingDelete?.label}? กู้คืนได้ภายหลังจาก ตั้งค่า → ถังขยะ`}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
