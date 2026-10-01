@@ -43,7 +43,9 @@ export default async function KpiOverviewPage({
   const roleGroups = groupByRole(data.metrics);
 
   // เพิ่มตามที่ผู้ใช้เลือกผ่าน /grilling 2569-09-03 — ดูกติกาการนับเต็มที่ src/lib/kpi/portfolio.ts
-  const trendPoints = getPortfolioPassRateTrend(data);
+  // ปฏิทินไทยเสมอ (Vercel รัน UTC) — ใช้บอกว่าเดือนไหน "ยังไม่จบ" ให้กราฟวาดเส้นประ
+  const thNow = new Date(Date.now() + 7 * 60 * 60 * 1000);
+  const trendPoints = getPortfolioPassRateTrend(data, { year: thNow.getUTCFullYear(), month: thNow.getUTCMonth() + 1 });
   const concerning = getConcerningMetrics(data);
 
   // สรุป 1 แถวต่อตัวชี้วัด สำหรับปุ่ม "ส่งออก PDF ภาพรวม" — ผลรวมทั้งปี (m.summary.value) ตัดสิน

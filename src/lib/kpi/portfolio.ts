@@ -19,9 +19,15 @@ export type PortfolioTrendPoint = {
   pass: number;
   fail: number;
   empty: number;
+  /**
+   * เดือนปัจจุบันที่ยังไม่จบ — ใช้ "แสดงผล" อย่างเดียว (เส้นประ/จุดกลวง) ไม่เปลี่ยนสูตร: ช่วงต้นเดือนยังกรอกไม่ครบ
+   * "ยังไม่กรอก" ถูกนับเป็นความเสี่ยงตามกติกาข้อ 2 เส้นจึงดิ่งลงทุกต้นเดือน ซึ่งไม่ใช่แนวโน้มจริง
+   */
+  inProgress: boolean;
 };
 
-export function getPortfolioPassRateTrend(data: KpiYearData): PortfolioTrendPoint[] {
+/** nowTh = ปี/เดือน (1-12) ตามปฏิทินไทย ณ ตอนนี้ — ไม่ส่งมา = ไม่มีเดือนไหนถือเป็น "ยังไม่จบ" */
+export function getPortfolioPassRateTrend(data: KpiYearData, nowTh?: { year: number; month: number }): PortfolioTrendPoint[] {
   const monthly = data.metrics.filter((m) => m.metric.cadence === "monthly");
   const points: PortfolioTrendPoint[] = [];
   for (let month = 1; month <= 12; month++) {
@@ -44,6 +50,7 @@ export function getPortfolioPassRateTrend(data: KpiYearData): PortfolioTrendPoin
       pass,
       fail,
       empty,
+      inProgress: nowTh != null && nowTh.year === data.year && nowTh.month === month,
     });
   }
   return points;
