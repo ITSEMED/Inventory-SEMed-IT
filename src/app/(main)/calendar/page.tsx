@@ -16,6 +16,9 @@ const KIND_META: Record<string, CalendarKindMeta> = {
   repair: { cls: "border-l-4 border-l-warm bg-warm/5 text-warm", dotCls: "bg-warm", legendLabel: "คาดว่าจะได้เครื่องคืน", icon: "repair" },
   loan: { cls: "border-l-4 border-l-primary bg-primary/5 text-primary", dotCls: "bg-primary", legendLabel: "กำหนดคืนอุปกรณ์ยืม", icon: "loan" },
   contract: { cls: "border-l-4 border-l-destructive bg-destructive/5 text-destructive", dotCls: "bg-destructive", legendLabel: "สัญญาหมดอายุ", icon: "contract" },
+  // สีธีมใช้ครบ 5 สีแล้ว — ชนิดใหม่ซ้ำสีกับของเดิม แยกด้วยไอคอนเท่านั้น (DESIGN.md §6: ห้ามพึ่งสีอย่างเดียว)
+  warranty: { cls: "border-l-4 border-l-warm bg-warm/5 text-warm", dotCls: "bg-warm", legendLabel: "ประกันอุปกรณ์หมด", icon: "warranty" },
+  license: { cls: "border-l-4 border-l-sky bg-sky/5 text-sky", dotCls: "bg-sky", legendLabel: "ไลเซนส์หมดอายุ", icon: "license" },
 };
 
 /**
@@ -29,7 +32,11 @@ export default async function CalendarPage() {
   const now = new Date();
   const { from, to } = calendarWindowRange(now);
 
-  const [visits, pmSchedules, tickets, loans, contracts] = await Promise.all([
+  // ประกัน/ไลเซนส์: เอาเฉพาะที่ "ยังไม่หมด" — ที่หมดไปแล้วมีเป็นร้อย (หน้า /alerts รวมไว้แล้ว) ท่วมปฏิทินโดยไม่มีอะไรให้ลงมือ
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const futureFrom = startOfToday > from ? startOfToday : from;
+
+  const [visits, pmSchedules, tickets, loans, contracts, warranties, licenses] = await Promise.all([
     // NB: select กว้างขึ้นกว่าเดิมเพราะ popup ต้องตอบ "งานนี้คืออะไร" ให้ครบโดยไม่ต้องเปิดหน้าเต็ม
     // ยังเป็น select เจาะจง (ไม่ใช่ include ทั้งก้อน) และจำกัดช่วง ±2/+3 เดือนเหมือนเดิม
     prisma.maintenanceVisit.findMany({
@@ -85,6 +92,14 @@ export default async function CalendarPage() {
         _count: { select: { attachments: true } },
       },
     }),
+    prisma.asset.findMany({
+      where: { status: { in: ["active", "spare"] }, warrantyEnd: { gte: futureFrom, lte: to } },
+      select: { id: true, assetId: true, deviceName: true, brand: true, warrantyEnd: true },
+    }),
+    prisma.softwareLicense.findMany({
+      where: { deletedAt: null, cancelledAt: null, expiryDate: { gte: futureFrom, lte: to } },
+      select: { id: true, softwareName: true, publisher: true, expiryDate: true },
+    }),
   ]);
 
   const events = buildTodayCalendarEvents({
@@ -129,10 +144,14 @@ export default async function CalendarPage() {
       slaTerms: c.slaTerms, contactName: c.contactName, contactPhone: c.contactPhone,
       autoRenew: c.autoRenew, attachmentCount: c._count.attachments,
     })),
+    warranties: warranties.map((a) => ({
+      id: a.id, assetId: a.assetId, assetLabel: a.deviceName ?? a.brand ?? a.assetId, warrantyEnd: a.warrantyEnd!.toISOString(),
+    })),
+    licenses: licenses.map((l) => ({ id: l.id, name: l.softwareName ?? "ไม่ระบุชื่อ", publisher: l.publisher, expiryDate: l.expiryDate!.toISOString() })),
   }, now);
 
   return (
-    <PageShell title="ปฏิทินงาน" subtitle="ช่างเข้าหน้างาน · PM · รับเครื่องซ่อมคืน · คืนอุปกรณ์ยืม · สัญญาหมดอายุ">
+    <PageShell title="ปฏิทินงาน" subtitle="ช่างเข้าหน้างาน · PM · รับเครื่องซ่อมคืน · คืนอุปกรณ์ยืม · สัญญา/ประกัน/ไลเซนส์หมดอายุ">
       {/* เดิม maxPerDay default = 3 พอดีชนกับเคสจริง (เพิ่ม PM 3 เครื่องวันเดียว) เลยไม่เคยพับเป็น
           "+N เพิ่มเติม" เลย ทำให้แถวปฏิทินยืดสูงเวลาวันไหนมีงานพอดี 3 ชิ้น ลดเพดานลงให้พับเร็วขึ้น */}
       <EventCalendar limitedToWindow events={events} kindMeta={KIND_META} maxPerDay={2} />

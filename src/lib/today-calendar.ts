@@ -51,12 +51,46 @@ export type ContractSource = {
   autoRenew?: boolean; attachmentCount?: number;
 };
 
+/** อุปกรณ์ที่ประกันหมด — ปฏิทินรวมต่อวัน ไม่ใช่ event ต่อเครื่อง (ประกันหมดพร้อมกันทีละหลายสิบเครื่องได้) */
+export type WarrantySource = { id: number; assetId: string; assetLabel: string; warrantyEnd: string };
+export type LicenseSource = { id: number; name: string; publisher?: string | null; expiryDate: string };
+
 export type TodayCalendarSources = {
   visits: VisitSource[];
   pm: PmSource[];
   repairs: RepairSource[];
   loans: LoanSource[];
   contracts: ContractSource[];
+  /** ของใหม่ทั้งหมดเป็น optional — ผู้เรียก/เทสต์เดิมที่ไม่ส่งมายังทำงานได้ */
+  warranties?: WarrantySource[];
+  licenses?: LicenseSource[];
+};
+
+/** จำนวนรายการสูงสุดที่ลงใน popup ของ event แบบกลุ่ม — เกินนี้ตัดเป็น "…และอีก N" */
+const GROUP_DETAIL_CAP = 10;
+
+/**
+ * รวมรายการที่ตกวันเดียวกันเป็น event เดียว ("ประกันหมด 12 เครื่อง")
+ * ไม่งั้นวันที่ประกันหลายสิบเครื่องหมดพร้อมกันจะท่วมช่องปฏิทินทั้งช่อง
+ */
+export function groupByDay<T>(rows: T[], dateOf: (r: T) => string): Map<string, T[]> {
+  const m = new Map<string, T[]>();
+  for (const r of rows) {
+    const k = dateOf(r).slice(0, 10);
+    const arr = m.get(k) ?? [];
+    arr.push(r);
+    m.set(k, arr);
+  }
+  return m;
+}
+
+const groupDetail = (names: string[]): CalendarDetail[] => {
+  const shown = names.slice(0, GROUP_DETAIL_CAP);
+  const more = names.length - shown.length;
+  return [
+    ...shown.map((n) => ({ label: "•", value: n })),
+    ...(more > 0 ? [{ label: "•", value: `…และอีก ${more} รายการ` }] : []),
+  ];
 };
 
 /** ทิ้งแถวที่ค่าว่าง — popup ที่มีบรรทัด "ช่าง: -" เต็มไปหมดแย่กว่าไม่มีบรรทัดนั้นเลย */
@@ -180,6 +214,19 @@ export function visitRoundEvents(v: VisitSource): CalendarEvent[] {
  */
 export function buildTodayCalendarEvents(sources: TodayCalendarSources, now: Date = new Date()): CalendarEvent[] {
   return [
+    ...[...groupByDay(sources.warranties ?? [], (w) => w.warrantyEnd).entries()].map(([day, rows]): CalendarEvent => ({
+      key: `warranty${day}`, date: day, kind: "warranty",
+      label: rows.length === 1 ? `ประกันหมด ${rows[0].assetLabel}` : `ประกันหมด ${rows.length} เครื่อง`,
+      // เครื่องเดียวไปหน้าเครื่องนั้นตรง ๆ · หลายเครื่องไปหน้าแจ้งเตือนที่มีรายการประกันครบ
+      href: rows.length === 1 ? `/assets/item/${rows[0].assetId}` : "/alerts",
+      detail: groupDetail(rows.map((r) => `${r.assetId} · ${r.assetLabel}`)),
+    })),
+    ...[...groupByDay(sources.licenses ?? [], (l) => l.expiryDate).entries()].map(([day, rows]): CalendarEvent => ({
+      key: `license${day}`, date: day, kind: "license",
+      label: rows.length === 1 ? `ไลเซนส์หมด ${rows[0].name}` : `ไลเซนส์หมด ${rows.length} รายการ`,
+      href: rows.length === 1 ? `/software/${rows[0].id}` : "/software",
+      detail: groupDetail(rows.map((r) => (r.publisher ? `${r.name} · ${r.publisher}` : r.name))),
+    })),
     ...sources.visits.flatMap((v) => visitRoundEvents(v)),
     ...sources.pm.map((p): CalendarEvent => {
       const st = p.status ? PM_STATUS_TH[p.status] : undefined;

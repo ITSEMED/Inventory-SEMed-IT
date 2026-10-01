@@ -291,3 +291,34 @@ test("buildTodayCalendarEvents: ยืมข้ามหลายวันมี
   assert.equal(events[0].date, "2026-08-01");
   assert.equal(events[0].endDate, "2026-08-05");
 });
+
+test("ประกัน/ไลเซนส์: รวมกลุ่มต่อวัน ไม่ท่วมช่อง · เครื่องเดียวลิงก์ไปเครื่องนั้นตรง ๆ", () => {
+  const events = buildTodayCalendarEvents({
+    ...EMPTY,
+    warranties: [
+      { id: 1, assetId: "11001001", assetLabel: "PC A", warrantyEnd: "2026-10-15T00:00:00.000Z" },
+      { id: 2, assetId: "11001002", assetLabel: "PC B", warrantyEnd: "2026-10-15T00:00:00.000Z" },
+      { id: 3, assetId: "11001003", assetLabel: "PC C", warrantyEnd: "2026-10-20T00:00:00.000Z" },
+    ],
+    licenses: [{ id: 9, name: "Office", publisher: "MS", expiryDate: "2026-10-15T00:00:00.000Z" }],
+  });
+  const w15 = events.find((e) => e.key === "warranty2026-10-15")!;
+  assert.equal(w15.label, "ประกันหมด 2 เครื่อง");
+  assert.equal(w15.href, "/alerts");
+  assert.equal(w15.kind, "warranty");
+  assert.equal(w15.detail?.length, 2);
+  const w20 = events.find((e) => e.key === "warranty2026-10-20")!;
+  assert.equal(w20.label, "ประกันหมด PC C");
+  assert.equal(w20.href, "/assets/item/11001003");
+  const l = events.find((e) => e.kind === "license")!;
+  assert.equal(l.label, "ไลเซนส์หมด Office");
+  assert.equal(l.href, "/software/9");
+});
+
+test("ประกันหมดพร้อมกันเกินเพดาน: popup ตัดรายการแล้วบอกจำนวนที่เหลือ", () => {
+  const warranties = Array.from({ length: 14 }, (_, i) => ({ id: i, assetId: `A${i}`, assetLabel: `PC${i}`, warrantyEnd: "2026-10-15T00:00:00.000Z" }));
+  const [e] = buildTodayCalendarEvents({ ...EMPTY, warranties });
+  assert.equal(e.label, "ประกันหมด 14 เครื่อง");
+  assert.equal(e.detail!.length, 11);
+  assert.equal(e.detail![10].value, "…และอีก 4 รายการ");
+});
