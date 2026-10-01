@@ -2,7 +2,7 @@ import { calendarWindowRange } from "@/lib/calendar-window";
 import { prisma } from "@/lib/prisma";
 import { PageShell } from "@/components/layout/page-shell";
 import { EventCalendar, type CalendarKindMeta } from "@/components/shared/event-calendar";
-import { buildTodayCalendarEvents } from "@/lib/today-calendar";
+import { buildTodayCalendarEvents, type SimExpirySource } from "@/lib/today-calendar";
 import { OPEN_TICKET_WHERE } from "@/lib/repair-status";
 import { requireAuth } from "@/lib/actions/_session";
 
@@ -18,6 +18,10 @@ const KIND_META: Record<string, CalendarKindMeta> = {
   contract: { cls: "border-l-4 border-l-destructive bg-destructive/5 text-destructive", dotCls: "bg-destructive", legendLabel: "สัญญาหมดอายุ", icon: "contract" },
   // สีธีมใช้ครบ 5 สีแล้ว — ชนิดใหม่ซ้ำสีกับของเดิม แยกด้วยไอคอนเท่านั้น (DESIGN.md §6: ห้ามพึ่งสีอย่างเดียว)
   warranty: { cls: "border-l-4 border-l-warm bg-warm/5 text-warm", dotCls: "bg-warm", legendLabel: "ประกันอุปกรณ์หมด", icon: "warranty" },
+  design: { cls: "border-l-4 border-l-violet bg-violet/5 text-violet", dotCls: "bg-violet", legendLabel: "กำหนดส่งงานกราฟิก", icon: "design" },
+  project: { cls: "border-l-4 border-l-primary bg-primary/5 text-primary", dotCls: "bg-primary", legendLabel: "วันสิ้นสุดโครงการ", icon: "project" },
+  sim: { cls: "border-l-4 border-l-destructive bg-destructive/5 text-destructive", dotCls: "bg-destructive", legendLabel: "SIM หมดอายุ", icon: "sim" },
+  battery: { cls: "border-l-4 border-l-warm bg-warm/5 text-warm", dotCls: "bg-warm", legendLabel: "เปลี่ยนแบต UPS", icon: "battery" },
   license: { cls: "border-l-4 border-l-sky bg-sky/5 text-sky", dotCls: "bg-sky", legendLabel: "ไลเซนส์หมดอายุ", icon: "license" },
 };
 
@@ -36,7 +40,7 @@ export default async function CalendarPage() {
   const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const futureFrom = startOfToday > from ? startOfToday : from;
 
-  const [visits, pmSchedules, tickets, loans, contracts, warranties, licenses, holidays] = await Promise.all([
+  const [visits, pmSchedules, tickets, loans, contracts, warranties, licenses, holidays, designs, projects, simRegister, mobileSims, networkSims, upsBatteries] = await Promise.all([
     // NB: select กว้างขึ้นกว่าเดิมเพราะ popup ต้องตอบ "งานนี้คืออะไร" ให้ครบโดยไม่ต้องเปิดหน้าเต็ม
     // ยังเป็น select เจาะจง (ไม่ใช่ include ทั้งก้อน) และจำกัดช่วง ±2/+3 เดือนเหมือนเดิม
     prisma.maintenanceVisit.findMany({
@@ -102,7 +106,49 @@ export default async function CalendarPage() {
     }),
     // วันหยุดองค์กร (/settings/holidays) — ระบายพื้นช่องวัน ไม่ใช่ event · ดึงทั้งช่วงรวมวันที่ผ่านมาแล้ว
     prisma.orgHoliday.findMany({ where: { date: { gte: from, lte: to } }, select: { date: true, name: true }, orderBy: { date: "asc" } }),
+    prisma.designRequest.findMany({
+      where: { deletedAt: null, status: { notIn: ["delivered", "cancelled"] }, committedDueDate: { gte: from, lte: to } },
+      select: { id: true, requestNo: true, title: true, requesterName: true, committedDueDate: true, status: true },
+    }),
+    prisma.budgetProject.findMany({
+      where: { deletedAt: null, status: { not: "done" }, endDate: { gte: from, lte: to } },
+      select: { id: true, name: true, endDate: true, status: true, department: { select: { name: true } } },
+    }),
+    // SIM มี 3 แหล่ง: ทะเบียนซิม (ใหม่) + ฟิลด์เดิมของมือถือ/อุปกรณ์เครือข่าย — ทะเบียนซิมที่ผูกกับเครื่องจะ mirror ไปฟิลด์เดิมอยู่แล้ว
+    // จึงต้องตัดฟิลด์เดิมของเครื่องที่มีแถวในทะเบียนซิมออก ไม่งั้นซิมเดียวขึ้นปฏิทินสองครั้ง
+    prisma.sim.findMany({
+      where: { deletedAt: null, status: { in: ["active", "spare"] }, expiryDate: { gte: futureFrom, lte: to } },
+      select: { id: true, phoneNumber: true, carrier: true, expiryDate: true, assetId: true, holderEmployee: { select: { fullName: true } }, asset: { select: { assetId: true } } },
+    }),
+    prisma.assetMobileDetail.findMany({
+      where: { simExpiry: { gte: futureFrom, lte: to }, asset: { status: { not: "retired" } } },
+      select: { assetId: true, phoneNumber: true, simExpiry: true, asset: { select: { assetId: true, deviceName: true, brand: true } } },
+    }),
+    prisma.assetNetworkDetail.findMany({
+      where: { simRenewalDate: { gte: futureFrom, lte: to }, asset: { status: { not: "retired" } } },
+      select: { assetId: true, simNumber: true, simRenewalDate: true, asset: { select: { assetId: true, deviceName: true, brand: true } } },
+    }),
+    prisma.assetUpsDetail.findMany({
+      where: { nextBatteryChangeDate: { gte: from, lte: to }, asset: { status: { not: "retired" } } },
+      select: { batterySerialNo: true, nextBatteryChangeDate: true, asset: { select: { assetId: true, deviceName: true, brand: true } } },
+    }),
   ]);
+
+  const registeredSimAssets = new Set(simRegister.map((m) => m.assetId).filter((id): id is number => id != null));
+  const sims: SimExpirySource[] = [
+    ...simRegister.map((m) => ({
+      key: `reg${m.id}`, label: m.asset ? `${m.phoneNumber} (${m.asset.assetId})` : m.phoneNumber, expiryDate: m.expiryDate!.toISOString(),
+      href: "/network/phone-directory", holder: m.holderEmployee?.fullName ?? null, carrier: m.carrier, source: "ทะเบียนซิม",
+    })),
+    ...mobileSims.filter((m) => !registeredSimAssets.has(m.assetId)).map((m) => ({
+      key: `mob${m.assetId}`, label: `${m.phoneNumber ?? m.asset.deviceName ?? m.asset.brand ?? "มือถือ"} (${m.asset.assetId})`,
+      expiryDate: m.simExpiry!.toISOString(), href: `/assets/item/${m.asset.assetId}`, source: "ข้อมูลมือถือ",
+    })),
+    ...networkSims.filter((m) => !registeredSimAssets.has(m.assetId)).map((m) => ({
+      key: `net${m.assetId}`, label: `${m.simNumber ?? m.asset.deviceName ?? m.asset.brand ?? "อุปกรณ์เครือข่าย"} (${m.asset.assetId})`,
+      expiryDate: m.simRenewalDate!.toISOString(), href: `/assets/item/${m.asset.assetId}`, source: "ข้อมูลอุปกรณ์เครือข่าย",
+    })),
+  ];
 
   const events = buildTodayCalendarEvents({
     visits: visits.map((v) => ({
@@ -149,11 +195,18 @@ export default async function CalendarPage() {
     warranties: warranties.map((a) => ({
       id: a.id, assetId: a.assetId, assetLabel: a.deviceName ?? a.brand ?? a.assetId, warrantyEnd: a.warrantyEnd!.toISOString(),
     })),
+    designs: designs.map((d) => ({ ...d, committedDueDate: d.committedDueDate!.toISOString() })),
+    projects: projects.map((p) => ({ id: p.id, name: p.name, endDate: p.endDate.toISOString(), status: p.status, departmentName: p.department?.name ?? null })),
+    sims,
+    batteries: upsBatteries.map((u) => ({
+      assetKey: u.asset.assetId, assetId: u.asset.assetId, assetLabel: u.asset.deviceName ?? u.asset.brand ?? u.asset.assetId,
+      nextBatteryChangeDate: u.nextBatteryChangeDate!.toISOString(), batterySerialNo: u.batterySerialNo,
+    })),
     licenses: licenses.map((l) => ({ id: l.id, name: l.softwareName ?? "ไม่ระบุชื่อ", publisher: l.publisher, expiryDate: l.expiryDate!.toISOString() })),
   }, now);
 
   return (
-    <PageShell title="ปฏิทินงาน" subtitle="ช่างเข้าหน้างาน · PM · รับเครื่องซ่อมคืน · คืนอุปกรณ์ยืม · สัญญา/ประกัน/ไลเซนส์หมดอายุ">
+    <PageShell title="ปฏิทินงาน" subtitle="งานช่าง · PM · ซ่อม · ยืม · สัญญา · ประกัน · ไลเซนส์ · SIM · กราฟิก · โครงการ · แบต UPS">
       {/* เดิม maxPerDay default = 3 พอดีชนกับเคสจริง (เพิ่ม PM 3 เครื่องวันเดียว) เลยไม่เคยพับเป็น
           "+N เพิ่มเติม" เลย ทำให้แถวปฏิทินยืดสูงเวลาวันไหนมีงานพอดี 3 ชิ้น ลดเพดานลงให้พับเร็วขึ้น */}
       <EventCalendar limitedToWindow events={events} kindMeta={KIND_META} maxPerDay={2} holidays={holidays.map((h) => ({ date: h.date.toISOString(), name: h.name }))} />

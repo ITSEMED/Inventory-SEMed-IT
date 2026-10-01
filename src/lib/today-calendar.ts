@@ -55,6 +55,14 @@ export type ContractSource = {
 export type WarrantySource = { id: number; assetId: string; assetLabel: string; warrantyEnd: string };
 export type LicenseSource = { id: number; name: string; publisher?: string | null; expiryDate: string };
 
+export type DesignDueSource = {
+  id: number; requestNo: string; title: string; requesterName: string; committedDueDate: string; status?: string;
+};
+export type ProjectEndSource = { id: number; name: string; endDate: string; status?: string; departmentName?: string | null };
+/** SIM จากทุกแหล่ง (ทะเบียนซิม + ฟิลด์เดิมของมือถือ/เครือข่าย) ที่ผู้เรียก dedupe มาแล้ว */
+export type SimExpirySource = { key: string; label: string; expiryDate: string; href: string; holder?: string | null; carrier?: string | null; source: string };
+export type BatterySource = { assetKey: string; assetId: string; assetLabel: string; nextBatteryChangeDate: string; batterySerialNo?: string | null };
+
 export type TodayCalendarSources = {
   visits: VisitSource[];
   pm: PmSource[];
@@ -64,6 +72,23 @@ export type TodayCalendarSources = {
   /** ของใหม่ทั้งหมดเป็น optional — ผู้เรียก/เทสต์เดิมที่ไม่ส่งมายังทำงานได้ */
   warranties?: WarrantySource[];
   licenses?: LicenseSource[];
+  designs?: DesignDueSource[];
+  projects?: ProjectEndSource[];
+  sims?: SimExpirySource[];
+  batteries?: BatterySource[];
+};
+
+const DESIGN_STATUS_TH: Record<string, { label: string; tone: CalendarStatusTone }> = {
+  new: { label: "รอรับงาน", tone: "open" },
+  accepted: { label: "รับงานแล้ว", tone: "open" },
+  in_progress: { label: "กำลังทำ", tone: "warn" },
+  waiting_info: { label: "หยุดรอข้อมูล", tone: "warn" },
+  review: { label: "รอตรวจ", tone: "warn" },
+};
+const PROJECT_STATUS_TH: Record<string, { label: string; tone: CalendarStatusTone }> = {
+  pending: { label: "รอเริ่ม", tone: "open" },
+  in_progress: { label: "กำลังทำ", tone: "warn" },
+  delayed: { label: "ล่าช้า", tone: "warn" },
 };
 
 /** จำนวนรายการสูงสุดที่ลงใน popup ของ event แบบกลุ่ม — เกินนี้ตัดเป็น "…และอีก N" */
@@ -226,6 +251,31 @@ export function buildTodayCalendarEvents(sources: TodayCalendarSources, now: Dat
       label: rows.length === 1 ? `ไลเซนส์หมด ${rows[0].name}` : `ไลเซนส์หมด ${rows.length} รายการ`,
       href: rows.length === 1 ? `/software/${rows[0].id}` : "/software",
       detail: groupDetail(rows.map((r) => (r.publisher ? `${r.name} · ${r.publisher}` : r.name))),
+    })),
+    ...(sources.designs ?? []).map((d): CalendarEvent => {
+      const st = d.status ? DESIGN_STATUS_TH[d.status] : undefined;
+      return {
+        key: `design${d.id}`, date: d.committedDueDate, kind: "design", label: `${d.title} · ${d.requestNo}`, href: `/design/${d.id}`,
+        statusLabel: st?.label, statusTone: st?.tone,
+        detail: facts([["เลขที่งาน", d.requestNo], ["ชื่องาน", d.title], ["ผู้ขอ", d.requesterName]]),
+      };
+    }),
+    ...(sources.projects ?? []).map((p): CalendarEvent => {
+      const st = p.status ? PROJECT_STATUS_TH[p.status] : undefined;
+      return {
+        key: `project${p.id}`, date: p.endDate, kind: "project", label: `สิ้นสุดโครงการ ${p.name}`, href: `/budget/projects/${p.id}`,
+        statusLabel: st?.label, statusTone: st?.tone,
+        detail: facts([["โครงการ", p.name], ["แผนก", p.departmentName]]),
+      };
+    }),
+    ...(sources.sims ?? []).map((m): CalendarEvent => ({
+      key: `sim${m.key}`, date: m.expiryDate, kind: "sim", label: `SIM หมด ${m.label}`, href: m.href,
+      detail: facts([["หมายเลข / อุปกรณ์", m.label], ["ผู้ถือ", m.holder], ["ค่ายมือถือ", m.carrier], ["แหล่งข้อมูล", m.source]]),
+    })),
+    ...(sources.batteries ?? []).map((b): CalendarEvent => ({
+      key: `battery${b.assetKey}`, date: b.nextBatteryChangeDate, kind: "battery", label: `เปลี่ยนแบต ${b.assetLabel}`,
+      href: `/assets/item/${b.assetKey}`, assetHref: assetHref(b.assetKey), assetLabel: b.assetId,
+      detail: facts([["UPS", `${b.assetId} · ${b.assetLabel}`], ["Serial แบตเตอรี่", b.batterySerialNo]]),
     })),
     ...sources.visits.flatMap((v) => visitRoundEvents(v)),
     ...sources.pm.map((p): CalendarEvent => {

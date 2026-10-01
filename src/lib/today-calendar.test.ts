@@ -322,3 +322,21 @@ test("ประกันหมดพร้อมกันเกินเพด�
   assert.equal(e.detail!.length, 11);
   assert.equal(e.detail![10].value, "…และอีก 4 รายการ");
 });
+
+test("C2.3: กำหนดส่งกราฟิก · สิ้นสุดโครงการ · SIM · แบต UPS map เป็น event พร้อมลิงก์ที่ถูก", () => {
+  const events = buildTodayCalendarEvents({
+    ...EMPTY,
+    designs: [{ id: 5, requestNo: "DG-1", title: "โปสเตอร์", requesterName: "สมชาย", committedDueDate: "2026-10-20", status: "in_progress" }],
+    projects: [{ id: 7, name: "ติดตั้ง Wi-Fi", endDate: "2026-10-31", status: "delayed", departmentName: "IT" }],
+    sims: [{ key: "reg1", label: "0812345678", expiryDate: "2026-10-25", href: "/network/phone-directory", holder: "สมหญิง", source: "ทะเบียนซิม" }],
+    batteries: [{ assetKey: "13050001", assetId: "13050001", assetLabel: "UPS A", nextBatteryChangeDate: "2026-10-22" }],
+  });
+  const by = (k: string) => events.find((e) => e.kind === k)!;
+  assert.equal(by("design").href, "/design/5");
+  assert.equal(by("design").statusLabel, "กำลังทำ");
+  assert.equal(by("project").href, "/budget/projects/7");
+  assert.equal(by("project").statusTone, "warn");
+  assert.equal(by("sim").label, "SIM หมด 0812345678");
+  assert.equal(by("battery").href, "/assets/item/13050001");
+  assert.equal(new Set(events.map((e) => e.key)).size, 4);
+});
