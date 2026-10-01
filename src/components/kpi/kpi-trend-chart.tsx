@@ -1,6 +1,6 @@
 "use client";
 
-import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, ReferenceLine, Dot } from "recharts";
+import { LineChart, Line, ComposedChart, Bar, Legend, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, ReferenceLine, Dot } from "recharts";
 import { ChartTooltip, CHART_CURSOR_LINE } from "@/components/ui/chart-tooltip";
 import { CHART_COLOR } from "@/lib/chart-palette";
 import { formatKpiValue, type KpiStatus } from "@/lib/kpi/compute";
@@ -20,7 +20,13 @@ export type TrendPoint = {
   value: number | null;
   status: KpiStatus;
   effective: boolean;
+  /** ตัวเศษ/ตัวหารของงวด (เฉพาะ KPI แบบ ratio) — ใช้วาดแท่งคู่เส้น % (K3) */
+  num?: number | null;
+  den?: number | null;
 };
+
+/** รูปแบบกราฟ: ratio = แท่งตัวเศษ/ตัวหาร + เส้น % · bars = จำนวนนับ (แท่งอย่างเดียว) · line = ค่าเดี่ยวอื่น ๆ */
+export type TrendKind = "ratio" | "bars" | "line";
 
 const DOT_COLOR: Record<KpiStatus, string> = {
   pass: CHART_COLOR.primary,
@@ -39,7 +45,8 @@ function StatusDot(props: { cx?: number; cy?: number; payload?: TrendPoint }) {
   return <Dot cx={cx} cy={cy} r={4} fill={DOT_COLOR[payload.status]} stroke="hsl(var(--card))" strokeWidth={1.5} />;
 }
 
-export function KpiTrendChart({ points, unit, targetValue }: {
+export function KpiTrendChart({ points, unit, targetValue, kind = "line" }: {
+  kind?: TrendKind;
   points: TrendPoint[];
   unit: KpiUnit;
   targetValue: number | null;
@@ -49,6 +56,10 @@ export function KpiTrendChart({ points, unit, targetValue }: {
   const hasAnyValue = points.some((p) => p.value != null);
   if (!hasAnyValue) {
     return <p className="py-8 text-center text-xs text-muted-foreground">ยังไม่มีข้อมูลพอจะวาดกราฟแนวโน้ม</p>;
+  }
+
+  if (kind === "bars" || kind === "ratio") {
+    return <BarsChart points={points} unit={unit} targetValue={targetValue} kind={kind} />;
   }
 
   return (
@@ -88,6 +99,51 @@ export function KpiTrendChart({ points, unit, targetValue }: {
             connectNulls={false}
           />
         </LineChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
+
+/** แท่ง: ratio → ตัวหาร(จาง)+ตัวเศษ(เข้ม) แกนซ้าย พร้อมเส้น % แกนขวา · bars → ค่าต่องวดอย่างเดียว (G3, Y1) */
+function BarsChart({ points, unit, targetValue, kind }: { points: TrendPoint[]; unit: KpiUnit; targetValue: number | null; kind: "ratio" | "bars" }) {
+  const ratio = kind === "ratio";
+  return (
+    <div className="h-64 w-full">
+      <ResponsiveContainer width="100%" height="100%">
+        <ComposedChart data={points} margin={{ top: 8, right: ratio ? 8 : 12, bottom: 8, left: 4 }}>
+          <CartesianGrid strokeDasharray="3 3" stroke={CHART_COLOR.grid} vertical={false} />
+          <XAxis dataKey="label" tick={{ fontSize: 12 }} stroke={CHART_COLOR.tick} />
+          <YAxis yAxisId="n" tick={{ fontSize: 12 }} stroke={CHART_COLOR.tick} width={40} allowDecimals={false} />
+          {ratio && <YAxis yAxisId="p" orientation="right" tick={{ fontSize: 12 }} stroke={CHART_COLOR.tick} width={44} domain={[0, 100]} unit="%" />}
+          {targetValue != null && (
+            <ReferenceLine
+              yAxisId={ratio ? "p" : "n"}
+              y={targetValue}
+              stroke={CHART_COLOR.subtle}
+              strokeDasharray="4 4"
+              label={{ value: `เป้า ${formatKpiValue(targetValue, unit)}`, fontSize: 12, fill: CHART_COLOR.tick, position: "insideTopLeft" }}
+            />
+          )}
+          <Tooltip
+            content={
+              <ChartTooltip
+                formatter={(e) => {
+                  const v = typeof e.value === "number" ? e.value : null;
+                  // series ค่า KPI ตั้งชื่อว่า "ค่า KPI" — ที่เหลือ (ตัวเศษ/ตัวหาร) เป็นจำนวนนับตรง ๆ
+                  if (e.name === "ค่า KPI") return [v == null ? "ยังไม่มีข้อมูล" : formatKpiValue(v, unit), "ค่า KPI"];
+                  return [v == null ? "—" : String(v), e.name ?? ""];
+                }}
+              />
+            }
+            cursor={{ fill: "hsl(var(--foreground) / 0.04)" }}
+          />
+          {ratio && <Legend iconType="circle" wrapperStyle={{ fontSize: 12 }} />}
+          {/* ห้ามห่อด้วย <>...</> — Recharts ไม่เดินเข้า Fragment ทำให้ซีรีส์หายทั้งหมดโดยไม่มี error */}
+          {ratio && <Bar yAxisId="n" name="ตัวหาร" dataKey="den" fill={CHART_COLOR.grid} radius={[3, 3, 0, 0]} />}
+          {ratio && <Bar yAxisId="n" name="ตัวเศษ" dataKey="num" fill={CHART_COLOR.primary} fillOpacity={0.65} radius={[3, 3, 0, 0]} />}
+          {ratio && <Line yAxisId="p" name="ค่า KPI" type="monotone" dataKey="value" stroke={CHART_COLOR.violet} strokeWidth={2} dot={<StatusDot />} connectNulls={false} />}
+          {!ratio && <Bar yAxisId="n" name="ค่า KPI" dataKey="value" fill={CHART_COLOR.primary} radius={[3, 3, 0, 0]} />}
+        </ComposedChart>
       </ResponsiveContainer>
     </div>
   );

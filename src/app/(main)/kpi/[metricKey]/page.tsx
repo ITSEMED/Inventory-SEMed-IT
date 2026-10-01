@@ -16,7 +16,7 @@ import { KpiEntryTable, type PeriodRow } from "./kpi-entry-table";
 import { KpiExportButtons } from "./export-buttons";
 import { OnboardingWindowEditor } from "./onboarding-window-editor";
 import { KpiTrendChart } from "@/components/kpi/lazy-charts";
-import type { TrendPoint } from "@/components/kpi/kpi-trend-chart";
+import type { TrendPoint, TrendKind } from "@/components/kpi/kpi-trend-chart";
 import { isGeminiConfigured } from "@/lib/gemini";
 import { getNameMap } from "@/lib/user-names.server";
 
@@ -69,7 +69,14 @@ export default async function KpiMetricPage({
       value: p.value,
       status: p.status,
       effective: p.effective,
+      num: sumKeys(p.inputs, metric.numeratorKey),
+      den: sumKeys(p.inputs, metric.denominatorKey),
     }));
+  // รูปแบบกราฟ (K3): ratio ที่มีตัวเศษ/ตัวหารจริง → แท่งคู่ + เส้น % · จำนวนนับ (G3, Y1) → แท่งอย่างเดียว · นอกนั้นเส้นเดิม
+  const trendKind: TrendKind =
+    metric.valueMode === "ratio" && metric.numeratorKey && metric.denominatorKey ? "ratio"
+    : metric.unit === "count" ? "bars"
+    : "line";
 
   // ตัดสินยอดรวมทั้งปี — เฉพาะ KPI ที่เป้าจริงเป็นรายปี (targetScope: "year") งวดรายเดือนของ metric
   // แบบนี้ไม่ถูกตัดสินผ่าน/ไม่ผ่านเลย (status = "annual_target" จาก computePeriod()) มีแค่ยอดรวมทั้งปี
@@ -158,7 +165,7 @@ export default async function KpiMetricPage({
       {/* กราฟแนวโน้ม — ข้ามถ้ามีข้อมูลไม่พอ (KPI รายปีมีแค่งวดเดียว วาดเส้นแนวโน้มไม่มีความหมาย) · รายเดือนที่มี 1 งวดก็แสดง (K1) */}
       {metric.cadence !== "yearly" && trendPoints.filter((p) => p.value != null).length >= 1 && (
         <SectionCard title="แนวโน้ม">
-          <KpiTrendChart points={trendPoints} unit={metric.unit} targetValue={metric.targetValue} />
+          <KpiTrendChart kind={trendKind} points={trendPoints} unit={metric.unit} targetValue={metric.targetValue} />
         </SectionCard>
       )}
 
@@ -269,6 +276,17 @@ export default async function KpiMetricPage({
       )}
     </PageShell>
   );
+}
+
+/** ผลรวมของช่องค่าดิบ — key รับหลายช่องคั่นด้วย "+" (เช่น ตัวหารของ Antivirus) · ช่องใดว่างทั้งหมด = null */
+function sumKeys(inputs: Record<string, number | null>, keys: string | null): number | null {
+  if (!keys) return null;
+  let sum = 0, seen = false;
+  for (const k of keys.split("+")) {
+    const v = inputs[k.trim()];
+    if (v != null) { sum += v; seen = true; }
+  }
+  return seen ? sum : null;
 }
 
 function Fact({ label, value }: { label: string; value: string | null }) {
