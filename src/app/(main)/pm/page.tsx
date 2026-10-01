@@ -12,7 +12,8 @@ export const dynamic = "force-dynamic";
 // เดิม query ทุกใบไม่จำกัดจำนวน โตขึ้นเรื่อยๆ ตามประวัติ PM ที่สะสมทุกปี
 const CLOSED_CUTOFF = new Date(Date.now() - 18 * 30 * 86400000);
 
-export default async function PmPage() {
+export default async function PmPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
+  const { q } = await searchParams;
   const [schedules, employees, assets, departments, batches, categories] = await Promise.all([
     prisma.pmSchedule.findMany({
       where: { deletedAt: null, OR: [{ status: { not: "done" } }, { dueDate: { gte: CLOSED_CUTOFF } }] },
@@ -138,6 +139,7 @@ export default async function PmPage() {
         </Link>
       </div>
       <PmDashboard
+        initialSearch={q?.slice(0, 60)}
         schedules={rows}
         batches={batchRows}
         employees={employeeOptions}

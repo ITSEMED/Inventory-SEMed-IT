@@ -281,7 +281,7 @@ export function buildTodayCalendarEvents(sources: TodayCalendarSources, now: Dat
     ...sources.pm.map((p): CalendarEvent => {
       const st = p.status ? PM_STATUS_TH[p.status] : undefined;
       return {
-        key: `pm${p.id}`, date: p.dueDate, kind: "pm", label: p.deviceName, href: `/pm`,
+        key: `pm${p.id}`, date: p.dueDate, kind: "pm", label: p.deviceName, href: `/pm?q=${encodeURIComponent(p.pmNo)}`,
         statusLabel: st?.label, statusTone: st?.tone,
         assetHref: assetHref(p.assetKey),
         detail: facts([

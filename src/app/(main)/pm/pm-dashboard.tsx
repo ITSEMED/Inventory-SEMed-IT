@@ -140,7 +140,10 @@ export function PmDashboard({
   departments = [],
   pmCategories,
   stats,
+  initialSearch = "",
 }: {
+  /** ลิงก์จากปฏิทิน (/pm?q=PM-xxxx) — เปิดมาแล้วค้นหาตั้งต้นให้เห็นรายการนั้นทันที */
+  initialSearch?: string;
   schedules: PmScheduleRow[];
   batches?: PmBatchRow[];
   employees: EmployeeOption[];
@@ -155,7 +158,7 @@ export function PmDashboard({
   const [tab, setTab] = useState<"list" | "calendar">("list");
   const [addOpen, setAddOpen] = useState(false);
   const [bulkOpen, setBulkOpen] = useState(false);
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(initialSearch);
   const [statusFilter, setStatusFilter] = useState<"all" | PmStatusValue>("all");
   const [yearFilter, setYearFilter] = useState<"all" | number>("all");
   const [monthFilter, setMonthFilter] = useState<"all" | number>("all");
