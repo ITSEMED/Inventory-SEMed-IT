@@ -1,5 +1,6 @@
 "use client";
 
+import { ConvertButton } from "./convert-context";
 import { Badge } from "@/components/ui/badge";
 import { Select } from "@/components/ui/select";
 import { cn, formatDate } from "@/lib/utils";
@@ -50,7 +51,8 @@ export function RequestCard({ row: r, staff, nameOf, nowMs, busy, onOpen, onStat
       dimmed={!open}
       onOpen={onOpen}
       ariaLabel={`เปิดรายละเอียดคำร้อง ${r.requestNo}`}
-      footer={<>
+      footer={<div className="flex w-full flex-col gap-1.5">
+        <div className="flex items-center gap-1.5">
         <Select
           value={r.status}
           // ปิด (closed) ด้วย เหมือน Select มอบหมายด้านล่าง — เคสที่ปิดแล้วต้องเปิดใหม่ผ่านหน้ารายละเอียด
@@ -73,7 +75,10 @@ export function RequestCard({ row: r, staff, nameOf, nowMs, busy, onOpen, onStat
           <option value="">— มอบหมาย —</option>
           {staff.map((s) => s.email && <option key={s.email} value={s.email}>{s.fullName ?? s.email}</option>)}
         </Select>
-      </>}
+        </div>
+        {/* ปุ่มแยกเป็นแถวของตัวเอง — ไม่แตะ Select สถานะ/ผู้รับผิดชอบด้านบน */}
+        <ConvertButton row={r} className="w-full" />
+      </div>}
     >
       {/* เลขที่ใบต้อง min-w-0+truncate และเป็นตัวกิน flex-1 — ถ้าปล่อยให้ยืดตามเนื้อหา (ของเดิม)
           มันจะถูกป้าย shrink-0 ที่ตามหลังบีบจนตัดคำแตก 3 บรรทัด แล้วป้ายตัวท้ายยังโดนตัดขาดที่ขอบการ์ด

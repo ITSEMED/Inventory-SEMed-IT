@@ -98,7 +98,7 @@ export const ClosedRequestsSection = forwardRef<HTMLDivElement, Props>(function 
                     aria-label={`เลือกคำร้องที่${label}ทั้งหมดที่แสดง`}
                     className="h-4 w-4 cursor-pointer rounded border-muted-foreground/40 accent-primary" />
                 </span>
-                {HEAD.map((h) => <span key={h} className="min-w-0 truncate">{h}</span>)}
+                {HEAD.map((h, i) => <span key={i} className="min-w-0 truncate">{h}</span>)}
               </div>
               <div className="max-h-[40vh] overflow-y-auto">
                 {shown.map((r) => (

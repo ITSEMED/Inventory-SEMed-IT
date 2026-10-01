@@ -21,10 +21,12 @@ export const dynamic = "force-dynamic";
 // (สั้นกว่าหน้ารายงาน เพราะเป็นกระดานปฏิบัติการที่เจ้าหน้าที่แก้สถานะกันตลอดวัน)
 const getCachedItSupportRequests = unstable_cache(
   async () => {
-    const [cfg, staff, bh] = await Promise.all([
+    const [cfg, staff, bh, vendors] = await Promise.all([
       getTicketConfig(),
       prisma.appUser.findMany({ where: { isActive: true }, orderBy: { fullName: "asc" }, select: { email: true, fullName: true, team: true, level: true } }),
       loadBusinessHours(),
+      // ชื่อร้านสำหรับป็อปอัพเปิดใบซ่อม (ชนิดส่งซ่อมนอก/เคลม)
+      prisma.vendor.findMany({ select: { name: true }, orderBy: { name: "asc" } }),
     ]);
 
     // งานที่ยังค้าง = เอาหมด · งานที่จบแล้ว = เอาแค่ N วันล่าสุด (ตั้งค่าได้ที่ /settings/ticket-system)
@@ -70,14 +72,14 @@ const getCachedItSupportRequests = unstable_cache(
     // ก่อนคืนค่าเสมอ
     const businessHoursDto = toBusinessHoursDto(bh.config);
 
-    return { cfg, staff, now, rows, businessHoursDto };
+    return { cfg, staff, now, rows, businessHoursDto, vendorNames: vendors.map((v) => v.name) };
   },
   ["it-support-requests"],
   { revalidate: 20, tags: [PAGE_CACHE_TAGS.serviceRequests] }
 );
 
 export default async function RepairRequestsPage() {
-  const [{ cfg, staff, now, rows: cachedRows, businessHoursDto }, operator] = await Promise.all([
+  const [{ cfg, staff, now, rows: cachedRows, businessHoursDto, vendorNames }, operator] = await Promise.all([
     getCachedItSupportRequests(),
     getOperator(),
   ]);
@@ -89,7 +91,7 @@ export default async function RepairRequestsPage() {
       subtitle="รายการที่พนักงานแจ้งผ่านฟอร์ม · เฉพาะงาน IT support (HIS/CRM ดูที่เมนูของระบบนั้น)">
       <BusinessHoursProvider value={businessHoursDto}>
         <RequestsInbox requests={rows} staff={staff} serverNow={now} labels={{ priority: cfg.priorityLabels, status: cfg.statusLabels }}
-          currentEmail={operator.email} />
+          currentEmail={operator.email} vendorNames={vendorNames} />
       </BusinessHoursProvider>
     </PageShell>
   );

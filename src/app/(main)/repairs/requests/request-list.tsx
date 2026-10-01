@@ -307,7 +307,7 @@ export function RequestList({
                     className="h-4 w-4 cursor-pointer rounded border-muted-foreground/40 accent-primary" />
                 </span>
                 {/* min-w-0 + truncate สำคัญ: ถ้าไม่ใส่ หัวคอลัมน์ยาว ๆ จะตั้ง min-content ให้ทั้ง grid track */}
-                {HEAD.map((h) => <span key={h} className="min-w-0 truncate">{h}</span>)}
+                {HEAD.map((h, i) => <span key={i} className="min-w-0 truncate">{h}</span>)}
               </div>
               <div className="max-h-[calc(100dvh-22rem)] overflow-y-auto">
                 {pageItems.map((r) => (

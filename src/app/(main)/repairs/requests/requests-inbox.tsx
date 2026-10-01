@@ -19,6 +19,8 @@ import { makeTriageSort, type EditableStatus, type Row, type Staff } from "./sha
 import { IT_REQUEST_WORKFLOW, RequestWorkflowProvider, type RequestWorkflow } from "./workflow";
 import { TicketLabelsProvider, type TicketLabels } from "./ticket-labels";
 import { useUrlState } from "./use-url-state";
+import { ConvertProvider } from "./convert-context";
+import { ConvertToTicketDialog } from "./convert-to-ticket-dialog";
 
 const VIEW_KEY = "requests:view";
 /** ตัวกรองประเภทคำร้องที่เลือกไว้ล่าสุด — "" = เลือก "ทั้งหมด" เอง (ต่างจาก "ไม่เคยเลือก" ที่ยังไม่มีคีย์) */
@@ -28,7 +30,7 @@ const SEARCH_DEBOUNCE_MS = 300;
 
 type Patch = { id: number; status?: string; assignedToEmail?: string | null };
 
-export function RequestsInbox({ requests, staff, serverNow, labels, currentEmail, workflow = IT_REQUEST_WORKFLOW, historyHref }: {
+export function RequestsInbox({ requests, staff, serverNow, labels, currentEmail, workflow = IT_REQUEST_WORKFLOW, historyHref, vendorNames = [] }: {
   requests: Row[]; staff: Staff[]; serverNow: number; labels: TicketLabels; currentEmail: string | null;
   /**
    * ชุดขั้นตอนงานของกระดานนี้ (ดู workflow.tsx) — ไม่ส่ง = กระดานของทีม IT support
@@ -37,6 +39,8 @@ export function RequestsInbox({ requests, staff, serverNow, labels, currentEmail
   workflow?: RequestWorkflow;
   /** ลิงก์หน้าประวัติของบอร์ดนี้ — ไม่ส่ง = ใช้ค่าของ workflow (HIS/CRM ใช้ workflow ร่วมกันจึงต้องส่งเอง) */
   historyHref?: string | null;
+  /** รายชื่อร้านสำหรับป็อปอัพเปิดใบซ่อม (ชนิดงานส่งซ่อมนอก/เคลม) — ใช้เฉพาะกระดาน IT */
+  vendorNames?: string[];
 }) {
   const wf = workflow;
   const history = historyHref === undefined ? wf.historyHref : historyHref;
@@ -182,6 +186,8 @@ export function RequestsInbox({ requests, staff, serverNow, labels, currentEmail
       }
     });
   };
+  // ป็อปอัพเปิดใบซ่อม — ทางเข้า: ปุ่มที่แถว/การ์ด (ผ่าน ConvertProvider) และลากการ์ดไปคอลัมน์ "ส่งซ่อมอยู่"
+  const [convertTarget, setConvertTarget] = useState<Row | null>(null);
   const onStatus = (r: Row, status: string) =>
     act({ id: r.id, status }, () => updateRequestStatus(r.id, status as EditableStatus), "อัปเดตสถานะแล้ว");
   // ลากการ์ดหย่อนลงคอลัมน์ → เปลี่ยนสถานะ (reuse onStatus/optimistic)
@@ -191,7 +197,8 @@ export function RequestsInbox({ requests, staff, serverNow, labels, currentEmail
     // สถานะที่ตั้งเองไม่ได้ (IT: "ส่งซ่อมอยู่") — ทั้งขาเข้าและขาออกต้องผ่านใบซ่อมเท่านั้น
     if (wf.lockedStatus) {
       if (row.status === wf.lockedStatus) { toast.error("คำร้องที่ส่งซ่อมอยู่ ต้องจัดการจากใบซ่อม — ระบบจะปิดคำร้องให้เองเมื่อได้เครื่องคืน"); return; }
-      if (colKey === wf.lockedStatus) { router.push(`/repairs/requests/${id}`); toast.info("เปิดใบซ่อม: เลือกอุปกรณ์ในหน้ารายละเอียด"); return; }
+      // ลากมาที่ "ส่งซ่อมอยู่" = เปิดใบซ่อม (ต้องเลือกอุปกรณ์) → เปิดป็อปอัพทันที เดิมแค่พาไปหน้ารายละเอียดแล้วบอกให้หาเอง
+      if (colKey === wf.lockedStatus) { setConvertTarget(row); return; }
     }
     onStatus(row, colKey);
   };
@@ -365,6 +372,7 @@ export function RequestsInbox({ requests, staff, serverNow, labels, currentEmail
   return (
     <RequestWorkflowProvider value={wf}>
     <TicketLabelsProvider value={labels}>
+    <ConvertProvider value={setConvertTarget}>
     <div className="space-y-3">
       {/* ---------- toolbar ---------- */}
       <div className="flex flex-col gap-2">
@@ -476,7 +484,17 @@ export function RequestsInbox({ requests, staff, serverNow, labels, currentEmail
         pending={deleting}
         onConfirm={confirmDelete}
       />
+      {convertTarget && (
+        <ConvertToTicketDialog
+          key={convertTarget.id}
+          request={{ id: convertTarget.id, reporterName: convertTarget.reporterName }}
+          vendorNames={vendorNames}
+          open
+          onOpenChange={(v) => { if (!v) setConvertTarget(null); }}
+        />
+      )}
     </div>
+    </ConvertProvider>
     </TicketLabelsProvider>
     </RequestWorkflowProvider>
   );
