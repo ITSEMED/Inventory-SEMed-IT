@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, useMemo, useEffect, useRef, useTransition } from "react";
+import { useState, useMemo, useTransition } from "react";
+import { useUrlTab } from "@/hooks/use-url-tab";
 import Link from "next/link";
-import { useRouter, usePathname, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { FileSignature, Boxes, Store, LayoutGrid, Wrench, AlertTriangle, Building2, ScrollText, ArrowRight } from "lucide-react";
 import { StatTile, STAT_TILE_ACCENTS } from "@/components/ui/stat-tile";
@@ -41,10 +42,6 @@ export type VendorProfile = {
 };
 
 const TABS = ["overview", "contracts", "assets", "repairs"] as const;
-type TabKey = (typeof TABS)[number];
-function asTab(v: string | null): TabKey {
-  return (TABS as readonly string[]).includes(v ?? "") ? (v as TabKey) : "overview";
-}
 
 // nowMs รับมาจาก server แทนการเรียก Date.now()/new Date() ตอน render (กัน hydration mismatch — DESIGN.md ข้อ 7)
 function daysTo(iso: string, nowMs: number): number {
@@ -91,38 +88,10 @@ export function VendorDetailView({
   auditLog: AuditTrailRow[];
 }) {
   const router = useRouter();
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
   const [ratingPending, startRating] = useTransition();
 
-  // แท็บที่เปิดอยู่ต้องอยู่ใน URL (deep-link ไปแท็บเฉพาะได้) แต่ไม่ใช้ router.push — หน้านี้เป็น
-  // force-dynamic ทุก navigation ของ router (แม้แค่เปลี่ยน query string) จะสั่ง Server Component ทั้งหน้า
-  // รันใหม่ (~12 query + เซ็น signed URL) ทั้งที่ข้อมูลทุกแท็บโหลดมาครบแล้ว → เขียน history ตรง ๆ แทน
-  // - ออกจาก "ภาพรวม" ครั้งแรก = pushState (กด Back แล้วกลับภาพรวมได้ 1 ครั้ง ไม่เด้งออกจากหน้าไปเลย)
-  // - สลับแท็บครั้งต่อ ๆ ไป = replaceState (ไม่สะสม history ทีละแท็บจน Back ไม่หลุดจากหน้า)
-  // - popstate อ่าน ?tab กลับมาตั้ง state ให้ Back/Forward ตรงกับแท็บที่เห็น
-  const [activeTab, setActiveTab] = useState<TabKey>(() => asTab(searchParams.get("tab")));
-  const pushedRef = useRef(false);
-  useEffect(() => {
-    function onPop() { setActiveTab(asTab(new URLSearchParams(window.location.search).get("tab"))); }
-    window.addEventListener("popstate", onPop);
-    return () => window.removeEventListener("popstate", onPop);
-  }, []);
-  function selectTab(raw: string) {
-    const tab = asTab(raw);
-    if (tab === activeTab) return;
-    setActiveTab(tab);
-    const next = new URLSearchParams(window.location.search);
-    if (tab === "overview") next.delete("tab"); else next.set("tab", tab);
-    const qs = next.toString();
-    const url = qs ? `${pathname}?${qs}` : pathname;
-    if (activeTab === "overview" && !pushedRef.current) {
-      pushedRef.current = true;
-      window.history.pushState(null, "", url);
-    } else {
-      window.history.replaceState(null, "", url);
-    }
-  }
+  // แท็บที่เปิดอยู่เก็บใน URL (?tab=) ผ่าน hook กลาง — รายละเอียด push/replaceState/popstate ดู use-url-tab.ts
+  const [activeTab, selectTab] = useUrlTab(TABS, "overview");
 
   // บันทึกคะแนนทันทีที่แตะ (ไม่มีปุ่มยืนยัน) จึงต้องมี "เลิกทำ" ใน toast — คะแนนนี้ใช้ตัดสินใจต่อสัญญา
   // แตะพลาดบนมือถือแล้วไม่มีทางย้อนคือปัญหาเดิม (§11)

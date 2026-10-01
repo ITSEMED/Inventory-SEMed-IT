@@ -1,7 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo } from "react";
 import { cn } from "@/lib/utils";
+import { useUrlTab } from "@/hooks/use-url-tab";
+import { ScrollRow } from "@/components/ui/scroll-row";
 
 export type RepairTab = { key: string; label: string; count?: number; content: React.ReactNode };
 
@@ -13,10 +15,13 @@ export type RepairTab = { key: string; label: string; count?: number; content: R
  * ผ่านฟอร์มจริงที่ /repairs/[ticketNo]/print ทางเดียว (ตัดปุ่มนั้นทิ้งแล้ว 2569-09-18) การพิมพ์ด้วย
  * Ctrl+P จึงควรได้แค่แท็บที่เปิดดูอยู่ ไม่ใช่ทุกแท็บ — ดู DESIGN.md §8 */
 export function RepairDetailTabs({ tabs }: { tabs: RepairTab[] }) {
-  const [active, setActive] = useState(tabs[0]?.key ?? "");
+  // แท็บอยู่ใน URL (?tab=) — แชร์ลิงก์ไปแท็บเฉพาะได้ และกด Back ย้อนแท็บได้ (hook กลางตัวเดียวกับหน้าผู้ให้บริการ)
+  const keys = useMemo(() => tabs.map((t) => t.key), [tabs]);
+  const [active, setActive] = useUrlTab(keys, keys[0] ?? "");
   return (
     <div>
-      <div role="tablist" className="mb-4 flex gap-1 overflow-x-auto border-b border-border">
+      <ScrollRow label="แท็บรายละเอียดใบซ่อม" activeKey={active} className="mb-4 border-b border-border">
+      <div role="tablist" className="flex gap-1">
         {tabs.map((t) => (
           <button
             key={t.key}
@@ -24,7 +29,7 @@ export function RepairDetailTabs({ tabs }: { tabs: RepairTab[] }) {
             aria-selected={active === t.key}
             onClick={() => setActive(t.key)}
             className={cn(
-              "relative shrink-0 px-3.5 py-2.5 text-xs font-medium transition-colors",
+              "relative min-h-11 shrink-0 px-3.5 py-2.5 text-xs font-medium transition-colors sm:min-h-0",
               active === t.key ? "text-primary" : "text-muted-foreground hover:text-foreground"
             )}
           >
@@ -34,6 +39,7 @@ export function RepairDetailTabs({ tabs }: { tabs: RepairTab[] }) {
           </button>
         ))}
       </div>
+      </ScrollRow>
       {tabs.map((t) => (
         <div key={t.key} className={active === t.key ? "block" : "hidden"}>
           {t.content}

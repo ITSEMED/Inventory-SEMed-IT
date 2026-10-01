@@ -259,7 +259,7 @@ export function RepairActions({
   // ใบซ่อมชิ้นส่วน — ปุ่ม "รับคืน" เปิด ReturnComponentDialog ที่ใช้ร่วมกับหน้า BOM (component-bom.tsx)
   // แทนการเขียน dialog ซ้ำอีกชุด (เดิมมี 2 ก้อนโค้ดฟิลด์เดียวกันเป๊ะ เสี่ยงแก้จุดนึงลืมอีกจุด)
   return (
-    <div className="flex items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
+    <div className="flex flex-wrap items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
       {waitingPartsButton}
       <Button variant="primary" size="sm" className="gap-1 text-xs" onClick={() => setOpen(true)}>
         <PackageCheck className="h-3.5 w-3.5" /> รับคืน

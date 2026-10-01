@@ -46,7 +46,7 @@ export function ScrollRow({ children, className, innerClassName, label, as: Tag 
   useLayoutEffect(() => {
     const el = ref.current;
     // aria-pressed="true" = แท็บ/ชิปแบบกดเลือก (เช่นแท็บคอลัมน์ของกระดานบนมือถือ) — 2569-09-29
-    const active = el?.querySelector<HTMLElement>('[aria-current="page"], [aria-pressed="true"]');
+    const active = el?.querySelector<HTMLElement>('[aria-current="page"], [aria-pressed="true"], [role="tab"][aria-selected="true"]');
     if (el && active) {
       const over = active.offsetLeft + active.offsetWidth - (el.scrollLeft + el.clientWidth);
       if (over > 0 || active.offsetLeft < el.scrollLeft) {

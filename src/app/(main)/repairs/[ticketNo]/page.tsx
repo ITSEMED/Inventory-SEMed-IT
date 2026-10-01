@@ -349,7 +349,8 @@ export default async function RepairTicketPage({ params }: { params: Promise<{ t
                       </div>
                       <div className="sm:col-span-1">
                         <dt className="text-2xs text-muted-foreground">ค่าใช้จ่ายจริง</dt>
-                        <dd className="mt-0.5 font-manrope text-base font-bold tabular-nums text-foreground">
+                        {/* ค่าที่ยังไม่มีเป็นข้อความจาง ตัวเลขจริงเท่านั้นที่เด่น (เดิม "ยังไม่ปิดงาน" ตัวใหญ่หนาที่สุดในการ์ด) */}
+                        <dd className={cost != null ? "mt-0.5 font-manrope text-base font-bold tabular-nums text-foreground" : "mt-0.5 text-foreground/60"}>
                           {cost != null ? formatCurrency(cost) : "ยังไม่ปิดงาน"}
                         </dd>
                         {/* ห้ามสื่อด้วยสีอย่างเดียว — มีข้อความ "สูงกว่า/ต่ำกว่า" กำกับเสมอ */}
@@ -361,6 +362,25 @@ export default async function RepairTicketPage({ params }: { params: Promise<{ t
                       </div>
                     </dl>
                   </div>
+
+                  {/* อะไหล่ — ใบที่รออะไหล่ต้องเห็นเรื่องอะไหล่ตั้งแต่หน้าแรก ไม่ต้องกดเข้าแท็บ "อะไหล่ที่เบิก" ก่อน */}
+                  {(ticket.status === "waiting_parts" || ticket.stockTransactions.length > 0) && (
+                    <div className="rounded-2xl border border-border bg-card p-4">
+                      <h3 className="mb-2 font-manrope text-sm font-semibold text-foreground">อะไหล่</h3>
+                      {ticket.stockTransactions.length === 0 ? (
+                        <p className="text-xs text-muted-foreground">ติดรออะไหล่ — ยังไม่ได้เบิกอะไหล่เข้าใบนี้ · เบิกได้ที่แท็บ "อะไหล่ที่เบิก"</p>
+                      ) : (
+                        <ul className="space-y-1 text-xs">
+                          {ticket.stockTransactions.map((t) => (
+                            <li key={t.id} className="flex items-center justify-between gap-3">
+                              <span className="min-w-0 truncate text-foreground">{t.stockItem.name}</span>
+                              <span className="shrink-0 tabular-nums text-muted-foreground">{t.quantity} {t.stockItem.unit}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  )}
 
                   {/* บันทึกการดำเนินการ — ฟิลด์พวกนี้มีข้อมูลอยู่แล้วแต่ไม่เคยแสดงที่ไหนเลย
                       (โรคเดียวกับหน้าจัดซื้อที่รักษาไปแล้ว ดู procurement/[requestNo]/page.tsx) */}
