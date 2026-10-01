@@ -24,6 +24,9 @@ export default async function PermissionsPage() {
       <TopBar title="สิทธิ์การใช้งาน (RBAC)" subtitle="กำหนดว่าแต่ละบทบาท (เจ้าหน้าที่/ผู้ดูอย่างเดียว) ทำอะไรได้บ้าง" />
       <div className="px-6 pt-4"><BackButton fallback="/settings?tab=system" label="กลับหน้าตั้งค่า" /></div>
       <div className="flex-1 p-6">
+        <p role="note" className="mb-4 rounded-lg border border-warm/30 bg-warm/10 px-3 py-2 text-xs text-foreground">
+          เมื่อกดบันทึกสิทธิ์ของบทบาทใด ระบบจะจำรายการที่ติ๊กไว้ตายตัวสำหรับบทบาทนั้น — สิทธิ์ใหม่ที่เพิ่มเข้าระบบภายหลัง<strong> จะไม่ติดให้บทบาทนั้นอัตโนมัติ</strong> ต้องกลับมาติ๊กเอง
+        </p>
         <PermissionMatrix initial={initial} />
       </div>
     </div>
