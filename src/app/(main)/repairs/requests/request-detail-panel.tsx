@@ -9,7 +9,6 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
-import { Combobox } from "@/components/ui/combobox";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Textarea } from "@/components/ui/textarea";
 import { Field } from "@/components/ui/field";
@@ -18,13 +17,11 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { cn, formatDate, formatDateTime, TH_TIME_ZONE } from "@/lib/utils";
 import {
   updateRequestStatus, setRequestUrgency, setRequestImpact, assignRequest, setRequestResolution,
-  convertRequestToTicket, convertRequestAndIssueParts, deleteRequest, reopenRequest, transferRequestStream,
+  deleteRequest, reopenRequest, transferRequestStream,
   setRequestCommittedDueDate,
 } from "@/lib/actions/repair-requests";
-import { AssetPicker, type AssetHit } from "@/components/assets/asset-picker";
 import { RepairComments, type RepairCommentItem } from "@/components/repairs/repair-comments";
-import { RepairPartsCard, type PendingPart } from "@/components/repairs/repair-parts-card";
-import { SignaturePad } from "@/components/repairs/signature-pad";
+import { ConvertToTicketDialog } from "./convert-to-ticket-dialog";
 import { Settings2, Trash2, Wrench, RotateCcw, Phone, MapPin, CalendarDays, Building2, Link2, Check, Timer, Radio, PauseCircle, Printer, MoreHorizontal, ChevronDown } from "lucide-react";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { fmtBusinessMinutes } from "@/lib/business-minutes-format";
@@ -54,8 +51,6 @@ import { useTicketLabels } from "./ticket-labels";
 import { SlaBar } from "./sla-bar";
 import { formatTrackToken } from "@/lib/track-token";
 import { escalateRequestToIncident } from "@/lib/actions/incidents";
-import { EmployeeCombobox, type Emp } from "@/components/assets/employee-combobox";
-import { searchItTechnicians } from "@/lib/actions/lookups";
 
 const KPI_MONTH_FMT = new Intl.DateTimeFormat("th-TH", { timeZone: TH_TIME_ZONE, month: "long", year: "numeric" });
 
@@ -102,18 +97,6 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
     } catch { /* ignore */ }
   }
 
-  // convert-to-ticket
-  const [picked, setPicked] = useState<AssetHit | null>(null);
-  const [rtype, setRtype] = useState<"repair" | "claim" | "internal">("repair");
-  // ผู้ซ่อม (IT) — เดิมใช้ prop `staff` (ทุก AppUser ที่ active ไม่กรองแผนก) เปลี่ยนเป็น
-  // searchItTechnicians (แผนก IT + มีบัญชีล็อกอิน) ให้ตรงกับ open-repair-dialog.tsx/repair-edit-dialog.tsx
-  const [cvTechnicianEmp, setCvTechnicianEmp] = useState<Emp | null>(null);
-  const [expected, setExpected] = useState("");
-  const [cvVendor, setCvVendor] = useState("");
-  const [cvCost, setCvCost] = useState("");
-  const [pendingParts, setPendingParts] = useState<PendingPart[]>([]);
-  const [intakeSignature, setIntakeSignature] = useState<string | null>(null);
-
   const { priority: prioLabels, status: statusLabels } = useTicketLabels();
   const sm = STATUS_META[request.status] ?? STATUS_META.new;
   const pm = PRIORITY_META[request.priority] ?? PRIORITY_META.medium;
@@ -135,27 +118,6 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
   function apply(fn: () => Promise<{ success: boolean; error?: string }>, ok?: string) {
     start(async () => { const r = await fn(); if (r.success) { if (ok) toast.success(ok); router.refresh(); } else toast.error(r.error ?? "ผิดพลาด"); });
   }
-  function submitConvert() {
-    if (!picked) return;
-    // ชื่อ/แผนกผู้ส่งซ่อมดึงจากคำร้องเองอัตโนมัติฝั่ง action (ไม่ต้องกรอกซ้ำ) — ส่งแค่ลายเซ็นออปชัน
-    // จับตอนนี้เพราะ IT ถือเครื่องจริงอยู่ตรงหน้าแล้ว (ตอนแจ้งออนไลน์ไม่มีเครื่อง/ไม่มี IT อยู่ด้วย เซ็นตอนนั้นไม่ได้)
-    const base = {
-      requestId: request.id, assetId: picked.id, type: rtype, expectedReturn: expected || null,
-      vendorName: rtype === "internal" ? null : cvVendor || null,
-      technicianName: rtype === "internal" ? cvTechnicianEmp?.fullName || null : null,
-      estimatedCost: cvCost ? Number(cvCost) : null, signatureDataUrl: intakeSignature,
-    };
-    start(async () => {
-      const r = pendingParts.length > 0
-        ? await convertRequestAndIssueParts({ ...base, parts: pendingParts.map((p) => ({ stockItemId: p.stockItemId, quantity: p.quantity, note: p.note, warrantyEnd: p.warrantyEnd })) })
-        : await convertRequestToTicket(base);
-      if (!r.success) { toast.error(r.error ?? "เปิดใบซ่อมไม่สำเร็จ"); return; }
-      if (r.error) toast.error(r.error); // เปิดใบซ่อมสำเร็จแต่เบิกอะไหล่บางรายการพลาด
-      else toast.success("เปิดใบซ่อมแล้ว");
-      router.refresh();
-    });
-  }
-
   function onDelete() {
     start(async () => {
       const r = await deleteRequest(request.id);
@@ -332,65 +294,13 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
                   แปลงแล้ว → ใบซ่อม <Link href={`/repairs/${request.convertedTicket.ticketNo}`} className="underline">{request.convertedTicket.ticketNo}</Link> · สถานะ {REPAIR_STATUS[request.convertedTicket.status] ?? request.convertedTicket.status}
                 </p>
               </>
-            ) : !convertOpen ? (
-              /* พับไว้ก่อน — ฟอร์มเต็ม (ค้นหาอุปกรณ์/อะไหล่/ลายเซ็น) ใช้เฉพาะตอนรับเครื่องจริง */
-              <div className="space-y-2">
-                <p className="text-xs text-muted-foreground">ใช้เมื่อรับเครื่องมาซ่อมแล้ว — เลือกอุปกรณ์ เบิกอะไหล่ และให้ผู้แจ้งเซ็นส่งเครื่อง</p>
-                <Button variant="outline" size="sm" className="w-full" onClick={() => setConvertOpen(true)} aria-expanded={false}>
-                  <Wrench className="h-3.5 w-3.5" /> เปิดใบซ่อมจากคำร้องนี้
-                </Button>
-              </div>
             ) : (
               <div className="space-y-2">
-                {picked ? (
-                  <div className="flex items-center justify-between rounded-lg border border-primary/30 bg-primary/5 px-2.5 py-1.5 text-xs"><span><span className="font-mono text-primary">{picked.assetId}</span> {picked.label}</span><button onClick={() => setPicked(null)} className="text-muted-foreground hover:text-foreground">เปลี่ยน</button></div>
-                ) : (
-                  <AssetPicker placeholder="ค้นหาอุปกรณ์ที่จะซ่อม: Asset ID/ชื่อ/SN… (≥2 ตัว)" onPick={setPicked} />
-                )}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  {/* เดิมมีแค่ 2 ตัวเลือก (repair/claim) ไม่มี "ซ่อมภายใน" ทำให้เลือก "ซ่อมเอง" แล้ว
-                      ออกมาเป็น "ส่งซ่อมภายนอก" เสมอ เพราะ value="repair" หมายถึงซ่อมนอกในระบบ
-                      (ผู้ใช้แจ้ง 2569-09-03) — เรียงลำดับ/ป้ายชื่อให้ตรงกับ open-repair-dialog.tsx เป๊ะ */}
-                  <Select value={rtype} onChange={(e) => setRtype(e.target.value as "repair" | "claim" | "internal")}>
-                    <option value="internal">ซ่อมภายใน (ทีม IT ทำเอง)</option>
-                    <option value="repair">ส่งซ่อมภายนอก</option>
-                    <option value="claim">เคลมประกัน</option>
-                  </Select>
-                  <DatePicker value={expected} onChange={setExpected} title="คาดว่าจะได้คืน" placeholder="คาดว่าจะได้คืน" />
-                </div>
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  {rtype === "internal" ? (
-                    <div className="grid content-start gap-1">
-                      <label className="text-xs text-muted-foreground">ผู้ซ่อม (IT)</label>
-                      <EmployeeCombobox value={cvTechnicianEmp} onChange={setCvTechnicianEmp} search={searchItTechnicians} allowCustom={false} placeholder="เลือกเจ้าหน้าที่ IT..." />
-                    </div>
-                  ) : (
-                    <div className="grid content-start gap-1">
-                      <label className="text-xs text-muted-foreground">ร้าน / ศูนย์ซ่อม</label>
-                      <Combobox value={cvVendor} onChange={setCvVendor} options={vendorNames} allowCreate />
-                    </div>
-                  )}
-                  <div className="grid content-start gap-1">
-                    <label className="text-xs text-muted-foreground">ค่าซ่อม (ประมาณ)</label>
-                    <Input type="number" value={cvCost} onChange={(e) => setCvCost(e.target.value)} />
-                  </div>
-                </div>
-
-                <div className="rounded-lg border border-border p-2.5">
-                  <p className="mb-2 text-xs font-medium text-foreground">อะไหล่ที่เบิก</p>
-                  <RepairPartsCard mode="pending" pending={pendingParts} onPendingChange={setPendingParts} />
-                </div>
-
-                {/* หลักฐาน ISO ว่าผู้แจ้ง ({request.reporterName}) ส่งเครื่องมาให้ IT จริง — ออปชัน ไม่บังคับ
-                    จับตอนนี้เพราะ IT ถือเครื่องอยู่ตรงหน้าแล้ว ชื่อ/แผนกดึงจากคำร้องอัตโนมัติฝั่ง action ไม่ต้องกรอกซ้ำ */}
-                <div className="grid content-start gap-1">
-                  <label className="text-xs text-muted-foreground">ลายเซ็นผู้ส่งซ่อม ({request.reporterName}) — ถ้ามี</label>
-                  <SignaturePad onSave={setIntakeSignature} />
-                  {intakeSignature && <p className="text-2xs text-primary">บันทึกลายเซ็นแล้ว</p>}
-                </div>
-
-                <Button size="sm" className="w-full" loading={pending} disabled={!picked} onClick={submitConvert}>เปิดใบซ่อม (อุปกรณ์ → ส่งซ่อม)</Button>
-                <Button variant="ghost" size="sm" className="w-full" onClick={() => setConvertOpen(false)} disabled={pending}>ยกเลิก / พับฟอร์ม</Button>
+                <p className="text-xs text-muted-foreground">ใช้เมื่อรับเครื่องมาซ่อมแล้ว — เลือกอุปกรณ์ เบิกอะไหล่ และให้ผู้แจ้งเซ็นส่งเครื่อง</p>
+                <Button variant="outline" size="sm" className="w-full" onClick={() => setConvertOpen(true)}>
+                  <Wrench className="h-3.5 w-3.5" /> เปิดใบซ่อมจากคำร้องนี้
+                </Button>
+                <ConvertToTicketDialog request={{ id: request.id, reporterName: request.reporterName }} vendorNames={vendorNames} open={convertOpen} onOpenChange={setConvertOpen} />
               </div>
             )}
           </Card>
