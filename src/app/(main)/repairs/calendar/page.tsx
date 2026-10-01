@@ -45,7 +45,7 @@ export default async function RepairCalendarPage() {
   ]);
 
   const events: CalendarEvent[] = [
-    // ใช้ตัวแปลงตัวเดียวกับ /today/calendar — สองปฏิทินต้องแสดงงานช่างเหมือนกันเป๊ะ
+    // ใช้ตัวแปลงตัวเดียวกับ /calendar — สองปฏิทินต้องแสดงงานช่างเหมือนกันเป๊ะ
     // (เดิมหน้านี้ลิงก์ไปหน้าอุปกรณ์ ไม่ใช่ใบงาน ซึ่งไม่ตรงกับอีกหน้า)
     ...visits.flatMap((v) => visitRoundEvents({
       id: v.id, visitNo: v.visitNo, visitDate: v.visitDate.toISOString(),

@@ -126,7 +126,7 @@ function EventCalendarInner({ events, kindMeta, maxPerDay = 3, limitedToWindow =
 
      ห้ามอ่าน window.innerWidth ใน initial state: ฝั่ง server ไม่มี window เลยได้ "month" เสมอ
      แต่ฝั่ง client จอแคบได้ "list" → โครง HTML คนละแบบ = hydration mismatch (React error #418)
-     เจอจริงบน prod ที่ 768px ทั้ง /repairs/calendar, /loans/calendar, /today/calendar
+     เจอจริงบน prod ที่ 768px ทั้ง /repairs/calendar, /loans/calendar, /calendar
      ต้องเริ่มด้วยค่าเดียวกับ server ก่อน แล้วค่อยสลับหลัง mount */
   /* เก็บมุมมองที่ผู้ใช้เลือกเองไว้ใน URL (?view=) — เดิมเก็บใน state ล้วน กดเลือก "รายการ" แล้ว
      รีเฟรช/กด Back ทีเดียวเด้งกลับเป็นตารางเดือนที่ใช้งานบนมือถือไม่ได้ทุกครั้ง (ผู้ใช้แจ้ง 2569-08-30)

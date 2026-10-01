@@ -1,8 +1,6 @@
 import { calendarWindowRange } from "@/lib/calendar-window";
 import { prisma } from "@/lib/prisma";
 import { PageShell } from "@/components/layout/page-shell";
-import { TodaySubnav } from "@/components/layout/module-subnavs";
-import { BackLink } from "@/components/ui/back-link";
 import { EventCalendar, type CalendarKindMeta } from "@/components/shared/event-calendar";
 import { buildTodayCalendarEvents } from "@/lib/today-calendar";
 import { OPEN_TICKET_WHERE } from "@/lib/repair-status";
@@ -21,11 +19,11 @@ const KIND_META: Record<string, CalendarKindMeta> = {
 };
 
 /**
- * ปฏิทินรวมงานประจำวัน — ทุกอย่างที่มี "วันนัด" จริงในระบบ ไว้ที่เดียว แทนที่จะต้องเปิดหลายหน้า
+ * ปฏิทินงาน — ทุกอย่างที่มี "วันนัด" จริงในระบบ ไว้ที่เดียว แทนที่จะต้องเปิดหลายหน้า
  * ช่างเข้าหน้างาน + PM ครบกำหนด + วันคาดว่าจะได้เครื่องซ่อมคืน + กำหนดคืนอุปกรณ์ยืม + สัญญาหมดอายุ
  * ดึงช่วง ±2/+3 เดือนจากวันนี้พอ (เหมือน /repairs/calendar) — เลื่อนดูเดือนอื่นได้แต่ไม่โหลดทั้งประวัติ
  */
-export default async function TodayCalendarPage() {
+export default async function CalendarPage() {
   // เดิมหน้านี้ไม่มี auth guard เลย พึ่ง middleware อย่างเดียว (bypassable — CVE-2025-29927)
   await requireAuth();
   const now = new Date();
@@ -134,8 +132,7 @@ export default async function TodayCalendarPage() {
   }, now);
 
   return (
-    <PageShell subnav={<TodaySubnav />} title="ปฏิทินงานประจำวัน" subtitle="ช่างเข้าหน้างาน · PM · รับเครื่องซ่อมคืน · คืนอุปกรณ์ยืม · สัญญาหมดอายุ">
-      <BackLink href="/today" label="กลับหน้างานประจำวัน" />
+    <PageShell title="ปฏิทินงาน" subtitle="ช่างเข้าหน้างาน · PM · รับเครื่องซ่อมคืน · คืนอุปกรณ์ยืม · สัญญาหมดอายุ">
       {/* เดิม maxPerDay default = 3 พอดีชนกับเคสจริง (เพิ่ม PM 3 เครื่องวันเดียว) เลยไม่เคยพับเป็น
           "+N เพิ่มเติม" เลย ทำให้แถวปฏิทินยืดสูงเวลาวันไหนมีงานพอดี 3 ชิ้น ลดเพดานลงให้พับเร็วขึ้น */}
       <EventCalendar limitedToWindow events={events} kindMeta={KIND_META} maxPerDay={2} />

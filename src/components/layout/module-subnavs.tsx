@@ -63,11 +63,6 @@ export const ROOM_TABS: readonly SubnavTab[] = [
   { href: "/sites/map", label: "แผนที่ทรัพย์สิน", icon: MapPin },
 ];
 
-export const TODAY_TABS: readonly SubnavTab[] = [
-  { href: "/today", label: "งานประจำวัน", icon: ListChecks, exact: true },
-  { href: "/today/calendar", label: "ปฏิทิน", icon: CalendarRange },
-];
-
 // ยกเครื่องโมดูล vendor/contract 2569-09-23 — /vendors (ผู้ให้บริการ) กับ /contracts (ทะเบียนสัญญา
 // ทั้งองค์กร) แยกเป็นคนละหน้าแล้ว ใช้ subnav ร่วมกันนี้ตัวเดียว /reports/vendors (คะแนนร้านซ่อม) ก็อยู่
 // ในกลุ่มเดียวกัน — หน้านั้นจงใจไม่ใช้ PageShell (ซ่อนหัวเรื่องตอนพิมพ์) จึงไม่ได้ใส่ VendorSubnav ให้
@@ -87,7 +82,7 @@ export const ACCESS_TABS: readonly SubnavTab[] = [
 
 /** ทุกชุดแท็บ — ให้เทสต์ nav-coverage รวบ href ได้จากจุดเดียว */
 export const ALL_MODULE_TABS = [
-  LOAN_TABS, REPAIR_TABS, STOCK_TABS, SOFTWARE_TABS, AGENT_TABS, ROOM_TABS, TODAY_TABS, ACCESS_TABS,
+  LOAN_TABS, REPAIR_TABS, STOCK_TABS, SOFTWARE_TABS, AGENT_TABS, ROOM_TABS, ACCESS_TABS,
   VENDOR_TABS,
 ] as const;
 
@@ -97,6 +92,5 @@ export const StockSubnav = () => <PageSubnav tabs={STOCK_TABS} ariaLabel="เม
 export const SoftwareSubnav = () => <PageSubnav tabs={SOFTWARE_TABS} ariaLabel="เมนูซอฟต์แวร์" />;
 export const AgentSubnav = () => <PageSubnav tabs={AGENT_TABS} ariaLabel="เมนู Agent เก็บข้อมูลเครื่อง" />;
 export const RoomSubnav = () => <PageSubnav tabs={ROOM_TABS} ariaLabel="เมนูอุปกรณ์ตามห้อง" />;
-export const TodaySubnav = () => <PageSubnav tabs={TODAY_TABS} ariaLabel="เมนูงานประจำวัน" />;
 export const AccessSubnav = () => <PageSubnav tabs={ACCESS_TABS} ariaLabel="เมนูคำขอสิทธิ์ใช้งานระบบ" />;
 export const VendorSubnav = () => <PageSubnav tabs={VENDOR_TABS} ariaLabel="เมนูผู้ให้บริการและสัญญา" />;

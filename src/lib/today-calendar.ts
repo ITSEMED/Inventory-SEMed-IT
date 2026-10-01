@@ -1,7 +1,7 @@
 import type { CalendarDetail, CalendarEvent, CalendarStatusTone } from "@/components/shared/event-calendar";
 
 /**
- * แหล่งข้อมูลของ /today/calendar
+ * แหล่งข้อมูลของ /calendar
  *
  * ฟิลด์ที่เป็น optional คือของที่เพิ่มมาทีหลังเพื่อเติม popup — ผู้เรียกเก่า/เทสต์ที่ไม่ส่งมาก็ยังทำงานได้
  * และแถวไหนไม่มีค่าจะถูกตัดออกจาก popup ไปเลย (ไม่โชว์ "ช่าง: -")
@@ -173,7 +173,7 @@ export function visitRoundEvents(v: VisitSource): CalendarEvent[] {
 }
 
 /**
- * map 5 แหล่งข้อมูลของ /today/calendar เป็น CalendarEvent[] เดียว — แยกเป็น pure function
+ * map 5 แหล่งข้อมูลของ /calendar เป็น CalendarEvent[] เดียว — แยกเป็น pure function
  * เพื่อเขียนเทสได้โดยไม่ต้องมี DB (การ map 5 แหล่งพร้อมกันเป็นจุดที่พลาดง่ายที่สุดของหน้านี้)
  *
  * `now` รับเข้ามาแทนเรียก new Date() เอง — เพื่อให้เทสต์ผลลัพธ์ที่อิงวันได้แน่นอน

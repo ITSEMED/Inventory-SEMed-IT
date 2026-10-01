@@ -97,6 +97,8 @@ const nextConfig: NextConfig = {
   // ส่วน ?tab=vendor เดิมอยู่ในหน้าตั้งค่า ตอนนี้ย้ายมาที่ /vendors ทั้งหมดแล้ว
   async redirects() {
     return [
+      // 2569-10-01: ปฏิทินงานแยกเป็นเมนูของตัวเอง — permanent:false กันเบราว์เซอร์แคช 308 ค้างเหมือนเคส /contracts
+      { source: "/today/calendar", destination: "/calendar", permanent: false },
       {
         source: "/settings",
         has: [{ type: "query", key: "tab", value: "vendor" }],

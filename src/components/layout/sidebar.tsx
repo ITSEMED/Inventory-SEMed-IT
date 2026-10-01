@@ -60,8 +60,8 @@ const navGroups = [
   {
     label: "ภาพรวม",
     items: [
-      // ปฏิทินงานประจำวัน (/today/calendar) → แท็บในหน้านี้
       { href: "/today",     label: "งานประจำวัน", icon: ListChecks },
+      { href: "/calendar",  label: "ปฏิทินงาน", icon: CalendarRange },
       { href: "/alerts",    label: "การแจ้งเตือน", icon: BellRing },
       { href: "/assistant", label: "ผู้ช่วย AI", icon: Bot },
     ],
