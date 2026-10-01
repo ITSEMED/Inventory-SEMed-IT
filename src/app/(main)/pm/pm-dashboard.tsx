@@ -198,6 +198,36 @@ export function PmDashboard({
 
   const pendingSchedules = useMemo(() => schedules.filter((s) => s.status !== "done"), [schedules]);
 
+  /* ยังไม่มีแผนเลย (P1): สถิติ 0/0/0/0% + ช่องค้นหา + ตัวกรอง 3 ตัว ไม่มีความหมายอะไร — เหลือ empty state
+     เดียวที่บอกขั้นตอนเริ่มต้น + ปุ่มสร้าง · modal ยัง mount ไว้เพื่อให้ปุ่มเปิดได้ */
+  if (schedules.length === 0) {
+    return (
+      <div className="space-y-4">
+        <Card className="flex flex-col items-center gap-4 p-8 text-center sm:p-12">
+          <ListChecks className="h-10 w-10 text-muted-foreground" aria-hidden />
+          <div className="space-y-1">
+            <h2 className="font-manrope text-base font-semibold text-foreground">ยังไม่มีแผน PM</h2>
+            <p className="mx-auto max-w-md text-sm text-muted-foreground">
+              เริ่มจากสร้างแผนบำรุงรักษาเชิงป้องกันให้เครื่อง แล้วระบบจะติดตามกำหนดตรวจและให้ช่างบันทึกผลตามเช็คลิสต์
+            </p>
+          </div>
+          <div className="grid w-full max-w-xl gap-3 text-left sm:grid-cols-2">
+            <button type="button" onClick={() => setBulkOpen(true)} className="surface rounded-xl p-4 text-left transition-colors hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
+              <span className="flex items-center gap-2 text-sm font-semibold text-foreground"><Layers className="h-4 w-4 text-primary" aria-hidden /> สร้างรอบ PM (โปรเจค)</span>
+              <span className="mt-1 block text-xs text-muted-foreground">ตั้งแผนครั้งเดียวให้หลายเครื่องพร้อมกัน เช่น PM คอมพิวเตอร์ทั้งแผนกประจำไตรมาส</span>
+            </button>
+            <button type="button" onClick={() => setAddOpen(true)} className="surface rounded-xl p-4 text-left transition-colors hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
+              <span className="flex items-center gap-2 text-sm font-semibold text-foreground"><Plus className="h-4 w-4 text-primary" aria-hidden /> PM เดี่ยว</span>
+              <span className="mt-1 block text-xs text-muted-foreground">สร้างแผนให้เครื่องเดียว เหมาะกับงานนอกรอบหรือเครื่องที่ต้องดูแลเป็นพิเศษ</span>
+            </button>
+          </div>
+        </Card>
+        <AddPmModal open={addOpen} onOpenChange={setAddOpen} employees={employees} pmCategories={pmCategories} />
+        <BulkPmModal open={bulkOpen} onOpenChange={setBulkOpen} employees={employees} assetOptions={assetOptions} departments={departments} pmCategories={pmCategories} />
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
@@ -224,14 +254,18 @@ export function PmDashboard({
         </div>
 
         <div className="flex gap-2">
-          <Button size="sm" onClick={() => setBulkOpen(true)}>
+          <Button size="sm" onClick={() => setBulkOpen(true)} title="ตั้งแผนครั้งเดียวให้หลายเครื่องพร้อมกัน (เช่น ทั้งแผนกประจำไตรมาส)">
             <Layers className="h-4 w-4" /> สร้างรอบ PM (โปรเจค)
           </Button>
-          <Button size="sm" variant="outline" onClick={() => setAddOpen(true)}>
+          <Button size="sm" variant="outline" onClick={() => setAddOpen(true)} title="สร้างแผนให้เครื่องเดียว (งานนอกรอบ)">
             <Plus className="h-4 w-4" /> PM เดี่ยว
           </Button>
         </div>
       </div>
+
+      <p className="-mt-2 text-2xs text-muted-foreground sm:text-xs">
+        <b className="font-semibold text-foreground">รอบ PM</b> = ตั้งแผนให้หลายเครื่องในครั้งเดียว · <b className="font-semibold text-foreground">PM เดี่ยว</b> = เครื่องเดียว
+      </p>
 
       <RecordResult
         schedules={pendingSchedules}
@@ -399,7 +433,14 @@ function TaskTable({
               <tr
                 key={s.id}
                 onClick={() => clickable && onRecord(s)}
-                className={cn("border-b border-border/60 last:border-0", clickable && "cursor-pointer hover:bg-foreground/[0.03]")}
+                // เข้าด้วยคีย์บอร์ดได้ (P7) — แถวที่กดได้ต้อง focus ได้และกด Enter/Space เปิดบันทึกผลเหมือนคลิก
+                tabIndex={clickable ? 0 : undefined}
+                aria-label={clickable ? `บันทึกผล PM ${s.pmNo} ${s.deviceName}` : undefined}
+                onKeyDown={(e) => {
+                  if (!clickable || e.target !== e.currentTarget) return;
+                  if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onRecord(s); }
+                }}
+                className={cn("border-b border-border/60 last:border-0", clickable && "cursor-pointer hover:bg-foreground/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/50")}
               >
                 <td className="px-4 py-3 font-mono text-primary">{s.pmNo}</td>
                 <td className="px-4 py-3">
@@ -474,7 +515,13 @@ function TaskTable({
           <div
             key={s.id}
             onClick={() => clickable && onRecord(s)}
-            className={cn("space-y-2 rounded-xl border border-border p-3.5", clickable && "cursor-pointer active:bg-foreground/[0.02]")}
+            tabIndex={clickable ? 0 : undefined}
+            aria-label={clickable ? `บันทึกผล PM ${s.pmNo} ${s.deviceName}` : undefined}
+            onKeyDown={(e) => {
+              if (!clickable || e.target !== e.currentTarget) return;
+              if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onRecord(s); }
+            }}
+            className={cn("space-y-2 rounded-xl border border-border p-3.5", clickable && "cursor-pointer active:bg-foreground/[0.02] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50")}
           >
             <div className="flex items-start justify-between gap-2">
               <div className="flex min-w-0 items-center gap-2">
@@ -486,7 +533,7 @@ function TaskTable({
                   <span className="block text-2xs text-muted-foreground">{s.location ?? "-"}</span>
                 </span>
               </div>
-              <div className="flex shrink-0 items-center gap-0.5">
+              <div className="flex shrink-0 items-center gap-3 sm:gap-0.5">
                 <a
                   href={`/api/pm/${s.id}/overlay-pdf`}
                   target="_blank"
@@ -494,7 +541,7 @@ function TaskTable({
                   onClick={(e) => e.stopPropagation()}
                   aria-label={`พิมพ์ใบบันทึกผล PM ${s.pmNo}`}
                   title="พิมพ์ใบบันทึกผล PM"
-                  className="inline-flex rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                  className="tap-target inline-flex rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                 >
                   <Printer className="h-3.5 w-3.5" />
                 </a>
@@ -503,7 +550,7 @@ function TaskTable({
                   aria-label={`ลบแผน PM ${s.pmNo}`}
                   title="ลบแผน PM"
                   onClick={(e) => { e.stopPropagation(); onDelete(s); }}
-                  className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive/40"
+                  className="tap-target rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive/40"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>

@@ -98,12 +98,18 @@ export function RecordResult({
   return (
     <Card>
       <CardHeader className="flex flex-row items-center justify-between space-y-0 p-4 pb-2">
-        <CardTitle className="flex items-center gap-2 text-sm">
+        <CardTitle className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm">
           <ClipboardCheck className="h-4 w-4 text-primary" /> บันทึกผลการบำรุงรักษา
+          {/* บอกก่อนกางว่าแผงนี้ทำอะไรและมีงานรออยู่เท่าไร (P4) — เดิมต้องกดขยายถึงจะรู้ */}
+          <span className="basis-full text-xs font-normal text-muted-foreground sm:basis-auto">
+            {schedules.length > 0 ? `${schedules.length} งานรอบันทึกผล — ปิดงานเป็น ผ่าน/ไม่ผ่าน พร้อมเช็คลิสต์` : "ไม่มีงานรอบันทึกผล"}
+          </span>
         </CardTitle>
         <button
+          type="button"
           onClick={() => setExpanded((v) => !v)}
-          className="text-xs text-muted-foreground hover:text-foreground"
+          aria-expanded={expanded}
+          className="min-h-11 px-2 text-xs text-muted-foreground hover:text-foreground sm:min-h-0 sm:px-0"
         >
           {expanded ? "ย่อ" : "ขยาย"}
         </button>

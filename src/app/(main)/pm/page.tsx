@@ -1,7 +1,6 @@
-import Link from "next/link";
-import { QrCode, Settings } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { PageShell } from "@/components/layout/page-shell";
+import { PmToolsMenu } from "./pm-tools-menu";
 import { PmDashboard, type PmScheduleRow, type EmployeeOption, type PmAssetOption, type DepartmentOption, type PmBatchRow } from "./pm-dashboard";
 import { PM_TYPES, CATEGORY_TO_PM_TYPE } from "@/lib/pm-types";
 import { syncPmAutoChecks } from "@/lib/pm-auto-check-sync";
@@ -122,21 +121,8 @@ export default async function PmPage({ searchParams }: { searchParams: Promise<{
   return (
     <PageShell title="แผนงานบำรุงรักษา (PM)" subtitle="จัดการและติดตามแผน Preventive Maintenance">
       {/* พิมพ์สติ๊กเกอร์ QR เดิมเป็นลิงก์ระดับบนในเมนูข้าง — เป็นเครื่องมือของโมดูล PM ย้ายมาไว้ที่นี่แทน */}
-      <div className="flex flex-wrap justify-end gap-2">
-        <Link
-          href="/pm/settings"
-          className="flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-        >
-          <Settings className="h-3.5 w-3.5 shrink-0" aria-hidden />
-          ตั้งค่าแม่แบบใบบันทึกผล
-        </Link>
-        <Link
-          href="/pm/labels"
-          className="flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-        >
-          <QrCode className="h-3.5 w-3.5 shrink-0" aria-hidden />
-          พิมพ์สติ๊กเกอร์ QR (PM)
-        </Link>
+      <div className="flex justify-end">
+        <PmToolsMenu />
       </div>
       <PmDashboard
         initialSearch={q?.slice(0, 60)}
