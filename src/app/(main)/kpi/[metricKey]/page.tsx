@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { Printer, FileDown } from "lucide-react";
+import { FileDown, Gauge, CalendarCheck, ListChecks, Hourglass } from "lucide-react";
+import { StatTile, STAT_TILE_ACCENTS } from "@/components/ui/stat-tile";
 import { PageShell } from "@/components/layout/page-shell";
 import { BackLink } from "@/components/ui/back-link";
 import { SectionCard } from "@/components/ui/section-card";
@@ -10,7 +11,7 @@ import { getSignedUrls } from "@/lib/media";
 import { formatDateTime } from "@/lib/utils";
 import { loadKpiYear, listKpiYears } from "@/lib/kpi/load";
 import { findAutoSource, periodLabel } from "@/lib/kpi/definitions";
-import { judgeYearSummary } from "@/lib/kpi/compute";
+import { judgeYearSummary, formatKpiValue } from "@/lib/kpi/compute";
 import { KpiEntryTable, type PeriodRow } from "./kpi-entry-table";
 import { KpiExportButtons } from "./export-buttons";
 import { OnboardingWindowEditor } from "./onboarding-window-editor";
@@ -78,6 +79,15 @@ export default async function KpiMetricPage({
       ? judgeYearSummary({ targetValue: metric.targetValue, direction: metric.direction }, summary.value)
       : null;
 
+  // สรุปสำหรับการ์ดบนสุด (K2): งวดล่าสุดที่มีค่า/ผลจริง + นับตามสถานะ (นับเฉพาะงวดที่บังคับใช้)
+  const effectivePeriods = periods.filter((p) => p.effective);
+  const latest = [...effectivePeriods].reverse().find((p) => p.value != null) ?? null;
+  const passCount = effectivePeriods.filter((p) => p.status === "pass").length;
+  const failCount = effectivePeriods.filter((p) => p.status === "fail").length;
+  const emptyCount = effectivePeriods.filter((p) => p.status === "empty").length;
+  const unavailableCount = effectivePeriods.filter((p) => p.status === "unavailable").length;
+  const pendingCount = emptyCount + unavailableCount;
+
   const rows: PeriodRow[] = periods.map((p) => ({
     month: p.period.month,
     inputs: p.inputs,
@@ -110,52 +120,43 @@ export default async function KpiMetricPage({
     <PageShell title={metric.name} subtitle={`ใบบันทึก KPI ปี ${year + 543} · ${CADENCE_LABEL[metric.cadence]}`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <BackLink href={`/kpi?year=${year}`} label="กลับหน้าตัวชี้วัด" className="w-fit" />
-        <div className="flex flex-wrap items-center gap-2">
-          {pdfTemplate && (
-            <a
-              href={`/api/kpi/${metric.key}/overlay-pdf?year=${year}`}
-              target="_blank" rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground hover:bg-foreground/[0.04]"
-            >
-              <Printer className="h-3.5 w-3.5" /> พิมพ์ PDF (ทับแม่แบบ)
-            </a>
-          )}
-          <KpiExportButtons metricKey={metric.key} year={year} />
-        </div>
+        <KpiExportButtons metricKey={metric.key} year={year} pdfHref={pdfTemplate ? `/api/kpi/${metric.key}/overlay-pdf?year=${year}` : undefined} />
       </div>
 
-      {/* หัวใบตามฟอร์ม ISO — เรียงลำดับช่องเหมือนกระดาษเพื่อให้เทียบกับใบจริงได้ทันที */}
-      <SectionCard title="หัวใบ (ตามแบบฟอร์ม FM-MR-16-1)">
-        <dl className="grid grid-cols-1 gap-x-6 gap-y-2 text-sm md:grid-cols-2">
-          <Fact label="วัตถุประสงค์" value={metric.objective} />
-          <Fact label="ดัชนีชี้วัด (KPI)" value={metric.indicator} />
-          <Fact label="ค่าเป้าหมาย KPI" value={metric.targetText} />
-          <Fact label="วิธีคำนวณ" value={metric.formula} />
-          <Fact label="การรายงาน" value={CADENCE_LABEL[metric.cadence]} />
-          <Fact label="ผู้ตรวจสอบ/รับรอง" value={metric.verifierName} />
-          <Fact
-            label="ช่วงที่บังคับใช้"
-            value={effectiveText(metric)}
-          />
-          <Fact label="ผู้อนุมัติ" value={[metric.approverName, metric.approverTitle].filter(Boolean).join(" · ") || null} />
-        </dl>
-        {source && (
-          <div className="mt-3 rounded-md border border-border bg-muted/40 p-3 text-xs text-muted-foreground">
-            <p><span className="font-semibold text-foreground">🤖 ระบบคำนวณให้อัตโนมัติ</span> — {source.description}</p>
-            {/* เกณฑ์วันทำการของ M1 hardcode ไว้ในโค้ดมาก่อน ผู้ใช้ขอให้แก้เองได้ (2569-09-02) —
-                เฉพาะ onboarding_ontime เท่านั้นที่มีเกณฑ์นี้ (M2 ใช้ SLA จาก /settings/ticket-system,
-                M3 ใช้ targetValue ของ KPI ข้อนั้นตรงๆ อยู่แล้ว ไม่ต้องมีตัวแก้แยก) */}
-            {source.key === "onboarding_ontime" && (
-              canAdmin
-                ? <OnboardingWindowEditor metricId={metric.id} currentDays={metric.onboardingWindowDays} />
-                : <p className="mt-2 text-2xs">เกณฑ์ทันเวลาปัจจุบัน: {metric.onboardingWindowDays ?? 1} วันทำการ (แก้ได้เฉพาะแอดมิน)</p>
-            )}
-          </div>
-        )}
-      </SectionCard>
+      {/* การ์ดสรุปผลก่อนเอกสาร (K2) — ตัวเลขจาก loadKpiYear ที่หน้านี้มีอยู่แล้ว ไม่ query เพิ่ม */}
+      <div className="stat-compact grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StatTile
+          label={metric.cadence === "yearly" ? "ค่าที่รายงาน" : "งวดล่าสุดที่มีผล"}
+          value={latest ? formatKpiValue(latest.value, metric.unit) : "—"}
+          sub={latest ? `${periodLabel(latest.period, metric.cadence)} · เป้า ${metric.targetText ?? "—"}` : "ยังไม่มีงวดที่มีผล"}
+          icon={Gauge}
+          accent={latest?.status === "fail" ? STAT_TILE_ACCENTS.red : latest?.status === "pass" ? STAT_TILE_ACCENTS.emerald : STAT_TILE_ACCENTS.violet}
+        />
+        <StatTile
+          label={metric.cadence === "yearly" ? "ค่าทั้งปี" : "รวม / เฉลี่ยทั้งปี"}
+          value={formatKpiValue(summary.value, metric.unit)}
+          sub={`เป้า ${metric.targetText ?? "ไม่ได้ตั้งเป้า"}`}
+          icon={CalendarCheck}
+          accent={STAT_TILE_ACCENTS.primary}
+        />
+        <StatTile
+          label="งวดที่ผ่าน / ไม่ผ่าน"
+          value={passCount + failCount > 0 ? `${passCount} / ${failCount}` : "—"}
+          sub={passCount + failCount > 0 ? `ตัดสินแล้ว ${passCount + failCount} งวด` : "ยังไม่มีงวดที่ตัดสิน"}
+          icon={ListChecks}
+          accent={failCount > 0 ? STAT_TILE_ACCENTS.red : STAT_TILE_ACCENTS.emerald}
+        />
+        <StatTile
+          label="รอผล / ค้างกรอก"
+          value={String(pendingCount)}
+          sub={`ยังไม่กรอก ${emptyCount} · คำนวณไม่ได้ ${unavailableCount}`}
+          icon={Hourglass}
+          accent={pendingCount > 0 ? STAT_TILE_ACCENTS.amber : STAT_TILE_ACCENTS.emerald}
+        />
+      </div>
 
-      {/* กราฟแนวโน้ม — ข้ามถ้ามีข้อมูลไม่พอ (KPI รายปีมีแค่งวดเดียว วาดเส้นแนวโน้มไม่มีความหมาย) */}
-      {metric.cadence !== "yearly" && trendPoints.filter((p) => p.value != null).length > 1 && (
+      {/* กราฟแนวโน้ม — ข้ามถ้ามีข้อมูลไม่พอ (KPI รายปีมีแค่งวดเดียว วาดเส้นแนวโน้มไม่มีความหมาย) · รายเดือนที่มี 1 งวดก็แสดง (K1) */}
+      {metric.cadence !== "yearly" && trendPoints.filter((p) => p.value != null).length >= 1 && (
         <SectionCard title="แนวโน้ม">
           <KpiTrendChart points={trendPoints} unit={metric.unit} targetValue={metric.targetValue} />
         </SectionCard>
@@ -206,6 +207,42 @@ export default async function KpiMetricPage({
           <p className="mt-2 text-xs text-muted-foreground">ตัวชี้วัดนี้ไม่ได้บังคับใช้แล้ว จึงไม่มีรายการให้ดู</p>
         )}
       </SectionCard>
+
+      {/* หัวใบตามฟอร์ม ISO — เรียงลำดับช่องเหมือนกระดาษเพื่อให้เทียบกับใบจริงได้ทันที */}
+      <details className="group rounded-2xl border border-border-strong bg-card/60 [&_summary::-webkit-details-marker]:hidden">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 text-sm font-semibold">
+          <span>หัวใบ (ตามแบบฟอร์ม FM-MR-16-1)<span className="ml-2 text-xs font-normal text-muted-foreground">วัตถุประสงค์ · วิธีคำนวณ · ผู้อนุมัติ</span></span>
+          <span className="text-xs font-normal text-primary group-open:hidden">กางดู</span>
+        </summary>
+        <div className="px-4 pb-4">
+        <dl className="grid grid-cols-1 gap-x-6 gap-y-2 text-sm md:grid-cols-2">
+          <Fact label="วัตถุประสงค์" value={metric.objective} />
+          <Fact label="ดัชนีชี้วัด (KPI)" value={metric.indicator} />
+          <Fact label="ค่าเป้าหมาย KPI" value={metric.targetText} />
+          <Fact label="วิธีคำนวณ" value={metric.formula} />
+          <Fact label="การรายงาน" value={CADENCE_LABEL[metric.cadence]} />
+          <Fact label="ผู้ตรวจสอบ/รับรอง" value={metric.verifierName} />
+          <Fact
+            label="ช่วงที่บังคับใช้"
+            value={effectiveText(metric)}
+          />
+          <Fact label="ผู้อนุมัติ" value={[metric.approverName, metric.approverTitle].filter(Boolean).join(" · ") || null} />
+        </dl>
+        {source && (
+          <div className="mt-3 rounded-md border border-border bg-muted/40 p-3 text-xs text-muted-foreground">
+            <p><span className="font-semibold text-foreground">🤖 ระบบคำนวณให้อัตโนมัติ</span> — {source.description}</p>
+            {/* เกณฑ์วันทำการของ M1 hardcode ไว้ในโค้ดมาก่อน ผู้ใช้ขอให้แก้เองได้ (2569-09-02) —
+                เฉพาะ onboarding_ontime เท่านั้นที่มีเกณฑ์นี้ (M2 ใช้ SLA จาก /settings/ticket-system,
+                M3 ใช้ targetValue ของ KPI ข้อนั้นตรงๆ อยู่แล้ว ไม่ต้องมีตัวแก้แยก) */}
+            {source.key === "onboarding_ontime" && (
+              canAdmin
+                ? <OnboardingWindowEditor metricId={metric.id} currentDays={metric.onboardingWindowDays} />
+                : <p className="mt-2 text-2xs">เกณฑ์ทันเวลาปัจจุบัน: {metric.onboardingWindowDays ?? 1} วันทำการ (แก้ได้เฉพาะแอดมิน)</p>
+            )}
+          </div>
+        )}
+        </div>
+      </details>
 
       {printArchives.length > 0 && (
         <SectionCard title="ประวัติการพิมพ์ PDF">
