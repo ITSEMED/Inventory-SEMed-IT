@@ -5739,6 +5739,27 @@ EmployeeCombobox ตัดชื่อยาว/สูง 44px · **ตัดช
 
 ---
 
+## Handoff 2569-10-01 — ไล่แก้ UX backlog (`docs/ux-review-backlog.md`) กลุ่ม 1–2 เสร็จ
+
+> **commit บน `main` local แล้วทั้งหมด (15 commit) ยังไม่ push** · `tsc` สะอาด · `npm test` 1248/1248 · ทดสอบจอจริง 1440/360px ทุกก้อน
+> แผน/ลำดับ/เหตุผลอยู่ที่ `docs/ux-review-backlog.md` (ท้ายไฟล์มีหัวข้อ "สถานะการทำ" + ติ๊ก `[x]` แล้ว) — **อ่านไฟล์นั้นก่อนทำต่อ**
+
+**เสร็จแล้ว**: กลุ่ม 1 (B1–B4 ใบซ่อม, A6, S4, P2/P6, C8, K7, RB6, อีเมลดิบ R4/K6/S3/B2) · กลุ่ม 2 (hook `src/hooks/use-url-tab.ts`, `UrlTabs` ที่ `components/ui/url-tabs.tsx`, แท็บใบซ่อม L6/L7, หน้าอุปกรณ์ 5 แท็บ I1/I3, `ConvertToTicketDialog` R1, ปุ่มเปิดใบซ่อมทุกแถว/การ์ด R2)
+**ยังไม่ทำ**: I4, L1–L5 (ใบซ่อม), R3, R5, S1 และส่วน fallback ของ S3 · **กลุ่ม 3–7**: ปฏิทิน C1→C2→C3→C4/C5 · KPI K4,K5,K2,K1→K3→K8 · ตรวจนับ S5,S3,S2→S6→S1 · API key AK1,AK2,AK4 (AK3 แยกคอมมิต) · RCA+CAPA และ RB7 (ต้อง grilling ก่อน)
+
+**กับดักที่เจอ (ควรรู้ก่อนทำต่อ)**
+- ล็อกอินทดสอบ: `admin@semed.co.th` / `1234` ต้อง **คลิกปุ่มส่ง** (กด Enter ไม่ผ่าน) แล้ว `ctx.storage_state(path=".auth/state.json")` — session หมดทุก ~2 ชม. · Python print ภาษาไทยต้องตั้ง `PYTHONIOENCODING=utf-8`
+- `npx tsc --noEmit` ตอน dev server เปิดอยู่ OOM → ใช้ `NODE_OPTIONS=--max-old-space-size=6144`; dev server อาจตายตามกัน ต้อง `npm run dev` ใหม่
+- หน้ากระดานคำร้อง cache 20 วิ (`unstable_cache`) — insert ข้อมูลทดสอบตรงฐานแล้วต้องรอ ~25 วิถึงเห็น · สคริปต์ tsx ชั่วคราวต้องวางใน `scripts/` (หา `@prisma/client` ได้) รันด้วย `--env-file=.env.local` แล้วลบทิ้ง · `trackToken` ยาวสุด 8 ตัว
+- แท็บทุกอันเรนเดอร์พร้อมกันแล้วสลับ `hidden` → กราฟ Recharts ในแท็บต้องครอบ `<VisibleOnce>` ไม่งั้นวัดกว้าง 0
+- `HEAD` ของตารางคำร้อง (`request-row.tsx`) มีช่องว่าง 2 ช่อง ใช้ index เป็น key เสมอ
+- ผล eslint `react-hooks/set-state-in-effect` / `Date.now` impure ในไฟล์เหล่านี้เป็น baseline เดิม ไม่ใช่ของใหม่
+- มี dev server ที่ผมเปิดค้างไว้ที่ port 3000 และ `.auth/state.json` ถูกเขียนใหม่ (ไม่อยู่ใน commit)
+
+**ข้อควรทำก่อนเริ่ม**: ตรวจ `git log origin/main..HEAD` แล้วถามผู้ใช้ว่าจะ push เลยไหม · เครื่อง 11001003 ใช้ทดสอบ R2 — คืนสถานะเป็น `active` แล้ว (เดาจากบันทึกเก่า ควรให้ผู้ใช้เช็ค)
+
+---
+
 ## Agent skills
 
 ### Issue tracker
