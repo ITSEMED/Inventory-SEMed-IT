@@ -17,6 +17,7 @@ import { OnboardingWindowEditor } from "./onboarding-window-editor";
 import { KpiTrendChart } from "@/components/kpi/lazy-charts";
 import type { TrendPoint } from "@/components/kpi/kpi-trend-chart";
 import { isGeminiConfigured } from "@/lib/gemini";
+import { getNameMap } from "@/lib/user-names.server";
 
 export const dynamic = "force-dynamic";
 
@@ -54,6 +55,7 @@ export default async function KpiMetricPage({
     orderBy: { printedAt: "desc" },
     take: 20,
   });
+  const printerNames = await getNameMap(printArchives.map((a) => a.printedByEmail));
   const archiveUrls = await getSignedUrls(printArchives.map((a) => a.filePath));
   const source = findAutoSource(metric.autoSourceKey);
 
@@ -213,7 +215,7 @@ export default async function KpiMetricPage({
               return (
                 <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 py-1.5">
                   <span className="text-muted-foreground">
-                    {formatDateTime(a.printedAt)} {a.printedByEmail ? `· ${a.printedByEmail}` : ""}
+                    {formatDateTime(a.printedAt)} {a.printedByEmail ? `· ${printerNames[a.printedByEmail] ?? a.printedByEmail}` : ""}
                   </span>
                   {url ? (
                     <a href={url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-primary hover:underline">
@@ -247,8 +249,10 @@ function effectiveText(m: {
   effectiveToYear: number | null;
   effectiveToMonth: number | null;
 }): string {
-  const from = m.effectiveFromYear ? `${m.effectiveFromMonth ?? 1}/${m.effectiveFromYear + 543}` : null;
-  const to = m.effectiveToYear ? `${m.effectiveToMonth ?? 12}/${m.effectiveToYear + 543}` : null;
+  // "ก.ย. 2569" ไม่ใช่ "9/2569" — เลขเดือน/ปีพ.ศ. อ่านเหมือนเศษส่วน
+  const fmt = (year: number, month: number) => `${periodLabel({ year, month }, "monthly", { short: true })} ${year + 543}`;
+  const from = m.effectiveFromYear ? fmt(m.effectiveFromYear, m.effectiveFromMonth ?? 1) : null;
+  const to = m.effectiveToYear ? fmt(m.effectiveToYear, m.effectiveToMonth ?? 12) : null;
   if (!from && !to) return "ทุกงวด";
   if (from && to) return `${from} – ${to}`;
   return from ? `ตั้งแต่ ${from}` : `ถึง ${to}`;
