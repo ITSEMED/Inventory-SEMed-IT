@@ -514,8 +514,8 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
           <Card className="order-9 space-y-3 p-5 lg:order-none">
             <CardTitle className="flex items-center gap-1.5 text-sm"><Radio className="h-3.5 w-3.5 text-destructive" /> เหตุขัดข้องระบบ</CardTitle>
             {existingIncidentId ? (
-              <Link href="/incidents" className="block rounded-lg border border-border bg-muted/30 px-3 py-2 text-xs text-muted-foreground hover:bg-foreground/[0.04]">
-                ยกระดับเป็นเหตุขัดข้องระบบแล้ว (นับใน KPI M3) — ดู/แก้เวลาที่ /incidents
+              <Link href={`/incidents/${existingIncidentId}`} className="block rounded-lg border border-border bg-muted/30 px-3 py-2 text-xs text-muted-foreground hover:bg-foreground/[0.04]">
+                ยกระดับเป็นเหตุขัดข้องระบบแล้ว (นับใน KPI M3) — กดเพื่อดูรายละเอียด (แก้เวลา/สาเหตุได้ที่ /incidents)
               </Link>
             ) : (
               <>

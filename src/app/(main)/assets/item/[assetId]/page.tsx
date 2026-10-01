@@ -58,7 +58,7 @@ import { AssetRepairTrendTable } from "@/components/assets/asset-repair-trend-ta
 import { SectionCard } from "@/components/ui/section-card";
 import { AuditTrailList } from "@/components/audit/audit-trail-list";
 import { StatTile, STAT_TILE_ACCENTS } from "@/components/ui/stat-tile";
-import { Receipt, Timer, TrendingUp } from "lucide-react";
+import { Receipt, Timer, TrendingUp, ShieldCheck } from "lucide-react";
 import { formatDate, formatDateTime, formatCurrency, currentFiscalYearBE, cn, employeeDisplayName } from "@/lib/utils";
 import { timeAgo } from "@/lib/utils/time-ago";
 import { formatAge } from "@/lib/age-format";
@@ -758,6 +758,24 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
             </div>
           );
         })()}
+
+        {/* I4: สิ่งที่ต้องเห็นโดยไม่กดแท็บ — ผู้ใช้ปัจจุบัน + ประกัน (แบนเนอร์ส่งซ่อมอยู่ด้านบนแล้ว) */}
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-muted-foreground">
+          <span className="inline-flex items-center gap-1.5">
+            <UserRound className="h-3.5 w-3.5" aria-hidden="true" />
+            ผู้ใช้ปัจจุบัน:{" "}
+            <span className="font-medium text-foreground">
+              {asset.assignedEmployee ? employeeDisplayName(asset.assignedEmployee.fullName, asset.assignedEmployee.nickname) : "ยังไม่ระบุผู้ใช้"}
+            </span>
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+            ประกัน:{" "}
+            <span className={cn("font-medium", warrantyDays != null && warrantyDays < 0 ? "text-destructive" : warrantyDays != null && warrantyDays <= 90 ? "text-warm" : "text-foreground")}>
+              {warrantyDays == null ? "ไม่ระบุ" : warrantyDays < 0 ? `หมดแล้ว (${formatDate(asset.warrantyEnd!)})` : `เหลือ ${warrantyDays} วัน (หมด ${formatDate(asset.warrantyEnd!)})`}
+            </span>
+          </span>
+        </div>
 
         {/* แท็บหัวข้อ — เดิมหน้านี้เป็นการ์ดเรียงยาว 16 ส่วน (เดสก์ท็อป ~3.7 จอ / มือถือ ~8 จอ) ต้องเลื่อนอ่านทั้งหน้า
             หัวอุปกรณ์ + ปุ่มดำเนินการ + การ์ดสรุป + แบนเนอร์ส่งซ่อม อยู่เหนือแท็บเสมอ · แท็บอยู่ใน URL (?tab=)
