@@ -36,7 +36,7 @@ export default async function CalendarPage() {
   const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const futureFrom = startOfToday > from ? startOfToday : from;
 
-  const [visits, pmSchedules, tickets, loans, contracts, warranties, licenses] = await Promise.all([
+  const [visits, pmSchedules, tickets, loans, contracts, warranties, licenses, holidays] = await Promise.all([
     // NB: select กว้างขึ้นกว่าเดิมเพราะ popup ต้องตอบ "งานนี้คืออะไร" ให้ครบโดยไม่ต้องเปิดหน้าเต็ม
     // ยังเป็น select เจาะจง (ไม่ใช่ include ทั้งก้อน) และจำกัดช่วง ±2/+3 เดือนเหมือนเดิม
     prisma.maintenanceVisit.findMany({
@@ -100,6 +100,8 @@ export default async function CalendarPage() {
       where: { deletedAt: null, cancelledAt: null, expiryDate: { gte: futureFrom, lte: to } },
       select: { id: true, softwareName: true, publisher: true, expiryDate: true },
     }),
+    // วันหยุดองค์กร (/settings/holidays) — ระบายพื้นช่องวัน ไม่ใช่ event · ดึงทั้งช่วงรวมวันที่ผ่านมาแล้ว
+    prisma.orgHoliday.findMany({ where: { date: { gte: from, lte: to } }, select: { date: true, name: true }, orderBy: { date: "asc" } }),
   ]);
 
   const events = buildTodayCalendarEvents({
@@ -154,7 +156,7 @@ export default async function CalendarPage() {
     <PageShell title="ปฏิทินงาน" subtitle="ช่างเข้าหน้างาน · PM · รับเครื่องซ่อมคืน · คืนอุปกรณ์ยืม · สัญญา/ประกัน/ไลเซนส์หมดอายุ">
       {/* เดิม maxPerDay default = 3 พอดีชนกับเคสจริง (เพิ่ม PM 3 เครื่องวันเดียว) เลยไม่เคยพับเป็น
           "+N เพิ่มเติม" เลย ทำให้แถวปฏิทินยืดสูงเวลาวันไหนมีงานพอดี 3 ชิ้น ลดเพดานลงให้พับเร็วขึ้น */}
-      <EventCalendar limitedToWindow events={events} kindMeta={KIND_META} maxPerDay={2} />
+      <EventCalendar limitedToWindow events={events} kindMeta={KIND_META} maxPerDay={2} holidays={holidays.map((h) => ({ date: h.date.toISOString(), name: h.name }))} />
     </PageShell>
   );
 }

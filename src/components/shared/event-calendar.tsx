@@ -58,6 +58,9 @@ export type CalendarEvent = {
  * หน้าที่เป็น server component ส่ง object นี้ข้าม boundary มาให้ ซึ่ง serialize function ไม่ได้
  * (เคยทำให้ /repairs/calendar พังทุกครั้งที่เปิด โดย error ถูก error boundary กลืนจนไม่มีใครรู้)
  */
+/** วันหยุดองค์กร — ระบายพื้นช่องวัน ไม่ใช่ event (ไม่นับเป็น "รายการ" และไม่มีป๊อปอัป) */
+export type CalendarHoliday = { date: string; name: string };
+
 export type CalendarKindMeta = {
   cls: string;
   dotCls: string;
@@ -99,7 +102,7 @@ function startOfDay(d: Date): Date {
  * ปฏิทินรายเดือนใช้ซ้ำได้ทุกโมดูล — สไตล์ต่อ kind มาจาก prop (ไม่ hardcode ในตัวคอมโพเนนต์) รองรับ event ช่วงวัน (endDate)
  * legend กดเปิด/ปิดชนิดงานได้ (สำคัญเมื่อมีหลายชนิดปนกันเยอะ เช่นปฏิทินรวมงานประจำวัน)
  */
-export function EventCalendar(props: { events: CalendarEvent[]; kindMeta: Record<string, CalendarKindMeta>; maxPerDay?: number; limitedToWindow?: boolean }) {
+export function EventCalendar(props: { events: CalendarEvent[]; kindMeta: Record<string, CalendarKindMeta>; maxPerDay?: number; limitedToWindow?: boolean; holidays?: CalendarHoliday[] }) {
   // useSearchParams ต้องมี Suspense ครอบ ไม่งั้น next build ล้มในหน้าที่ยัง prerender ได้
   // ครอบที่นี่ทีเดียว หน้าที่เรียกปฏิทินจึงไม่ต้องรู้เรื่องนี้ (แบบเดียวกับ DataTable)
   return (
@@ -109,7 +112,7 @@ export function EventCalendar(props: { events: CalendarEvent[]; kindMeta: Record
   );
 }
 
-function EventCalendarInner({ events, kindMeta, maxPerDay = 3, limitedToWindow = false }: { events: CalendarEvent[]; kindMeta: Record<string, CalendarKindMeta>; maxPerDay?: number; limitedToWindow?: boolean }) {
+function EventCalendarInner({ events, kindMeta, maxPerDay = 3, limitedToWindow = false, holidays = [] }: { events: CalendarEvent[]; kindMeta: Record<string, CalendarKindMeta>; maxPerDay?: number; limitedToWindow?: boolean; holidays?: CalendarHoliday[] }) {
   const { params, set } = useUrlState();
   const today = useMemo(() => new Date(), []);
   const [cursor, setCursor] = useState(() => new Date(today.getFullYear(), today.getMonth(), 1));
@@ -173,6 +176,16 @@ function EventCalendarInner({ events, kindMeta, maxPerDay = 3, limitedToWindow =
     }
     return map;
   }, [visibleEvents, year, month]);
+
+  /* วันหยุดของเดือนที่ดู: วันที่ → ชื่อ · แปลงจากสตริง "yyyy-mm-dd" ตรง ๆ ไม่ผ่าน Date กันเขตเวลาเลื่อนวัน */
+  const holidayByDay = useMemo(() => {
+    const m = new Map<number, string>();
+    for (const h of holidays) {
+      const [y, mo, d] = h.date.slice(0, 10).split("-").map(Number);
+      if (y === year && mo - 1 === month) m.set(d, h.name);
+    }
+    return m;
+  }, [holidays, year, month]);
 
   const agenda = useMemo(() => buildAgenda(visibleEvents, today, year, month), [visibleEvents, today, year, month]);
 
@@ -299,6 +312,7 @@ function EventCalendarInner({ events, kindMeta, maxPerDay = 3, limitedToWindow =
                 return <div key={idx} className="min-h-[56px] border-b border-r border-border bg-foreground/[0.025] lg:min-h-[136px]" />;
               }
               const items = byDay.get(day) ?? [];
+              const holiday = holidayByDay.get(day);
               const isToday = day === today.getDate() && month === today.getMonth() && year === today.getFullYear();
               const isExpanded = expandedDay === day;
               const shown = isExpanded ? items : items.slice(0, maxPerDay);
@@ -307,7 +321,7 @@ function EventCalendarInner({ events, kindMeta, maxPerDay = 3, limitedToWindow =
                  จึงต้องอ่านออกเป็นคำครบทั้ง "วันไหน กี่รายการ ชนิดอะไรอย่างละกี่อัน เลยกำหนดไหม" (DESIGN.md §6) */
               const kindCounts = new Map<string, number>();
               for (const e of items) kindCounts.set(e.kind, (kindCounts.get(e.kind) ?? 0) + 1);
-              const dayAriaLabel = `${day} ${THAI_MONTHS[month]} — ${items.length} รายการ: `
+              const dayAriaLabel = `${day} ${THAI_MONTHS[month]}${holiday ? ` (วันหยุด: ${holiday})` : ""} — ${items.length} รายการ: `
                 + [...kindCounts].map(([k, n]) => `${kindMeta[k]?.legendLabel ?? k} ${n}`).join(", ")
                 + (dayHasOverdue ? " (มีงานเลยกำหนด)" : "");
               const dayNumber = (
@@ -326,6 +340,8 @@ function EventCalendarInner({ events, kindMeta, maxPerDay = 3, limitedToWindow =
                     // ทั้งที่ช่องไม่มีข้อความให้อ่านแล้ว · lg ขึ้นไปคงเดิมเป๊ะ (136px)
                     "min-h-[56px] border-b border-r border-border p-1.5 lg:min-h-[136px]",
                     weekend && !isToday && "bg-foreground/[0.015]",
+                    // วันหยุดองค์กร: พื้นแดงจาง + ป้ายข้อความ "หยุด" กำกับ (ไม่พึ่งสีอย่างเดียว)
+                    holiday && !isToday && "bg-destructive/[0.07]",
                     // วันนี้เน้นด้วยพื้นหลัง + ขอบใน ไม่ใช่แค่เปลี่ยนสีเส้นซึ่งมองไม่เห็นในตารางที่มีเส้นทุกช่อง
                     isToday && "bg-primary/[0.06] ring-1 ring-inset ring-primary/50",
                   )}
@@ -335,7 +351,10 @@ function EventCalendarInner({ events, kindMeta, maxPerDay = 3, limitedToWindow =
                       ซึ่งเป็นคำถามที่มุมมองรายการตอบไม่ได้ — วันที่ว่างจึงไม่ทำเป็นปุ่ม (กดแล้วเจอกล่องเปล่าคือทางตัน) */}
                   <div className="lg:hidden">
                     {items.length === 0 ? (
-                      <div className="flex min-h-[44px] justify-center pt-0.5">{dayNumber}</div>
+                      <div className="flex min-h-[44px] flex-col items-center gap-0.5 pt-0.5" title={holiday ? `วันหยุด: ${holiday}` : undefined}>
+                        {dayNumber}
+                        {holiday && <span className="text-2xs font-medium leading-none text-destructive">หยุด</span>}
+                      </div>
                     ) : (
                       <button
                         type="button"
@@ -344,6 +363,7 @@ function EventCalendarInner({ events, kindMeta, maxPerDay = 3, limitedToWindow =
                         className="flex min-h-[44px] w-full touch-manipulation flex-col items-center gap-1 rounded pt-0.5 transition-colors hover:bg-foreground/[0.06]"
                       >
                         {dayNumber}
+                        {holiday && <span className="text-2xs font-medium leading-none text-destructive" aria-hidden="true">หยุด</span>}
                         <span className="flex flex-wrap items-center justify-center gap-0.5" aria-hidden="true">
                           {items.slice(0, 3).map((e, i) => (
                             <span key={`${e.key}-${i}`} className={cn("h-1.5 w-1.5 rounded-full", kindMeta[e.kind]?.dotCls ?? "bg-muted-foreground")} />
@@ -360,7 +380,10 @@ function EventCalendarInner({ events, kindMeta, maxPerDay = 3, limitedToWindow =
 
                   {/* ── lg ขึ้นไป: ของเดิมทั้งดุ้น ไม่แตะ ── */}
                   <div className="hidden lg:block">
-                  <p className="mb-1 flex justify-end">{dayNumber}</p>
+                  <p className="mb-1 flex items-center justify-between gap-1">
+                    {holiday ? <span className="min-w-0 truncate text-2xs font-medium text-destructive" title={`วันหยุด: ${holiday}`}>หยุด · {holiday}</span> : <span />}
+                    {dayNumber}
+                  </p>
                   <div className="space-y-1">
                     {shown.map((e, i) => {
                       const meta = kindMeta[e.kind];
