@@ -29,7 +29,11 @@ const blankRow = (key: number): Row => ({ key, id: null, description: "", quanti
 export function ItemsDialog({ comparisonId, items, onClose }: { comparisonId: number; items: PcItem[]; onClose: () => void }) {
   const router = useRouter();
   const [pending, start] = useTransition();
-  const nextKey = useRef(items.length + 1);
+  // key ของแถวต้องไม่ซ้ำ: แถวเปล่าตั้งต้นใช้ key 1 เสมอ ตัวนับจึงเริ่มที่ max(จำนวนรายการ, 1) + 1
+  // ⚠️ ห้ามเพิ่มค่า nextKey ข้างใน updater ของ setRows — dev (StrictMode) รัน updater สองรอบจึงบังเอิญไม่ซ้ำ
+  //    แต่ production รันรอบเดียว แถวที่เพิ่มใหม่ได้ key 1 ซ้ำกับแถวแรก (เจอจริงตอนทดสอบบน production)
+  const nextKey = useRef(Math.max(items.length, 1) + 1);
+  const newRow = () => blankRow(nextKey.current++);
   const initialRows = (): Row[] =>
     items.length > 0
       ? items.map((it, i) => ({ key: i + 1, id: it.id, description: it.description, quantity: numberToInput(it.quantity), unit: it.unit ?? "", ref: numberToInput(it.refUnitPrice), refNote: it.refNote ?? "" }))
@@ -79,7 +83,8 @@ export function ItemsDialog({ comparisonId, items, onClose }: { comparisonId: nu
       });
       if (!ok) return;
     }
-    setRows((rs) => (rs.length === 1 ? [blankRow(nextKey.current++)] : rs.filter((_, j) => j !== i)));
+    const fresh = newRow();
+    setRows((rs) => (rs.length === 1 ? [fresh] : rs.filter((_, j) => j !== i)));
     setErrors({});
   }
 
@@ -140,7 +145,7 @@ export function ItemsDialog({ comparisonId, items, onClose }: { comparisonId: nu
             <Button
               type="button" variant="outline" size="sm" className="w-fit gap-1.5"
               disabled={rows.length >= MAX_ITEMS}
-              onClick={() => setRows((rs) => [...rs, blankRow(nextKey.current++)])}
+              onClick={() => { const fresh = newRow(); setRows((rs) => [...rs, fresh]); }}
             >
               <Plus className="h-3.5 w-3.5" aria-hidden="true" /> เพิ่มรายการ {rows.length >= MAX_ITEMS ? `(ครบ ${MAX_ITEMS} รายการแล้ว)` : ""}
             </Button>
