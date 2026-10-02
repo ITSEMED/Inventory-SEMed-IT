@@ -29,6 +29,7 @@ import { deletePmSchedule, deletePmBatch } from "@/lib/actions/pm";
 import { AddPmModal } from "./add-pm-modal";
 import { BulkPmModal } from "./bulk-pm-modal";
 import { PendingPmCard } from "./pending-pm-card";
+import { CopyPmRoundDialog } from "@/components/pm/copy-pm-round-dialog";
 import type { PmTemplateOption } from "@/components/pm/template-checklist-box";
 import { summarizeProgress, type PmItemKindValue, type PmItemResultValue } from "@/lib/pm-item-result";
 import { EventCalendar, type CalendarEvent, type CalendarKindMeta } from "@/components/shared/event-calendar";
@@ -360,6 +361,7 @@ export function PmDashboard({
                       onRecord={openTask}
                       onDelete={(t) => setPendingDelete({ kind: "task", id: t.id, label: t.pmNo })}
                       deviceTypeMeta={DEVICE_TYPE_META}
+                      showCopy
                     />
                   </Card>
                 );
@@ -412,11 +414,14 @@ function TaskTable({
   onRecord,
   onDelete,
   deviceTypeMeta,
+  showCopy = false,
 }: {
   tasks: PmScheduleRow[];
   onRecord: (t: PmScheduleRow) => void;
   onDelete: (t: PmScheduleRow) => void;
   deviceTypeMeta: DeviceTypeMeta;
+  /** ปุ่ม "สร้างรอบถัดไป" ต่องานที่ปิดแล้ว — เฉพาะ PM เดี่ยว (งานในรอบใช้ปุ่มของทั้งรอบที่หัวการ์ดรอบ) */
+  showCopy?: boolean;
 }) {
   return (
     <>
@@ -497,6 +502,7 @@ function TaskTable({
                   >
                     <Printer className="h-3.5 w-3.5" />
                   </a>
+                  {showCopy && s.status === "done" && <CopyPmRoundDialog source={{ kind: "schedule", id: s.id }} subject={s.pmNo} />}
                   <button
                     type="button"
                     aria-label={`ลบแผน PM ${s.pmNo}`}
@@ -554,6 +560,7 @@ function TaskTable({
                 >
                   <Printer className="h-3.5 w-3.5" />
                 </a>
+                {showCopy && s.status === "done" && <CopyPmRoundDialog source={{ kind: "schedule", id: s.id }} subject={s.pmNo} />}
                 <button
                   type="button"
                   aria-label={`ลบแผน PM ${s.pmNo}`}
@@ -629,6 +636,7 @@ function BatchCard({
           <div className="h-1.5 w-20 overflow-hidden rounded-full bg-muted">
             <div className={cn("h-full rounded-full bg-primary")} style={{ width: `${pct}%` }} />
           </div>
+          <CopyPmRoundDialog source={{ kind: "batch", id: batch.id }} subject={`${batch.batchNo} ${batch.title}`} />
           <button
             type="button"
             aria-label={`ลบรอบ PM ${batch.title}`}

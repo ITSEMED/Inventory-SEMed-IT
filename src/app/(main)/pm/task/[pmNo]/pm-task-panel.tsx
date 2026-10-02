@@ -19,6 +19,7 @@ import { focusFirstError, focusFieldByKey } from "@/lib/focus-first-error";
 import { cn, formatDate } from "@/lib/utils";
 import { completePmSchedule, linkPmItemRepair, passPmItems, savePmItemAnswer, savePmProgress } from "@/lib/actions/pm";
 import { OpenRepairDialog } from "@/components/repairs/open-repair-dialog";
+import { CopyPmRoundDialog } from "@/components/pm/copy-pm-round-dialog";
 import {
   evaluateClose,
   isOutOfRange,
@@ -89,12 +90,14 @@ export function PmTaskPanel({
   previous,
   canUpdate,
   canOpenRepair,
+  canCreate,
 }: {
   schedule: Schedule;
   items: PanelItem[];
   previous: Record<string, PreviousPmValue>;
   canUpdate: boolean;
   canOpenRepair: boolean;
+  canCreate: boolean;
 }) {
   const router = useRouter();
   const editable = canUpdate && schedule.status !== "done";
@@ -305,9 +308,12 @@ export function PmTaskPanel({
         icon={<ClipboardCheck className="h-4 w-4 text-primary" aria-hidden />}
         actions={
           done ? (
-            <a href={`/api/pm/${schedule.id}/overlay-pdf`} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-1.5 text-xs text-primary hover:underline sm:min-h-0">
-              <Printer className="h-3.5 w-3.5" aria-hidden /> พิมพ์ใบบันทึกผล
-            </a>
+            <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1">
+              <a href={`/api/pm/${schedule.id}/overlay-pdf`} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-1.5 text-xs text-primary hover:underline sm:min-h-0">
+                <Printer className="h-3.5 w-3.5" aria-hidden /> พิมพ์ใบบันทึกผล
+              </a>
+              {canCreate && <CopyPmRoundDialog source={{ kind: "schedule", id: schedule.id }} subject={schedule.pmNo} variant="button" />}
+            </div>
           ) : null
         }
       >

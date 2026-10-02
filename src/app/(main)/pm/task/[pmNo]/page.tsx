@@ -30,7 +30,7 @@ export default async function PmTaskPage({ params }: { params: Promise<{ pmNo: s
   });
   if (!task) notFound();
 
-  const [previous, canUpdate, canOpenRepair] = await Promise.all([getPreviousItemValues(task.assetId, task.id), hasCap("pm:update"), hasCap("repair:create")]);
+  const [previous, canUpdate, canOpenRepair, canCreate] = await Promise.all([getPreviousItemValues(task.assetId, task.id), hasCap("pm:update"), hasCap("repair:create"), hasCap("pm:create")]);
 
   const items: PanelItem[] = task.checklistItems.map((c) => ({
     id: c.id,
@@ -72,6 +72,7 @@ export default async function PmTaskPage({ params }: { params: Promise<{ pmNo: s
         previous={previous}
         canUpdate={canUpdate}
         canOpenRepair={canOpenRepair}
+        canCreate={canCreate}
       />
     </PageShell>
   );

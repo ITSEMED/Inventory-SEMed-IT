@@ -7,6 +7,7 @@ import { logAudit } from "./audit";
 import { currentFiscalYearBE, parseDateInput } from "@/lib/utils";
 import { Prisma, type PmDeviceType } from "@prisma/client";
 import { PM_TYPE_MAP, CHECKLIST_RULE_KEY_BY_LABEL } from "@/lib/pm-types";
+import { planPmCopy, suggestNextDate, type CopySkip } from "@/lib/pm-copy-plan";
 import {
   evaluateClose,
   resolveAnswer,
@@ -572,6 +573,228 @@ export async function deletePmBatch(id: number): Promise<ActionResult> {
     await logAudit({ entity: "pm_batch", entityId: id, entityRef: batch.batchNo, action: "delete", byEmail: email, summary: "ลบรอบ PM ทั้งรอบ (ย้ายเข้าถังขยะ)" });
     revalidatePath("/pm");
     return { success: true };
+  } catch (e) {
+    return { success: false, error: (e as Error).message };
+  }
+}
+
+// ───────── สร้างรอบถัดไป (ADR 0024) ─────────
+
+export type PmCopyRef = { kind: "schedule" | "batch"; id: number };
+
+type CopyTask = {
+  key: number;
+  deviceType: PmDeviceType;
+  categoryCode: string | null;
+  deviceName: string;
+  location: string | null;
+  assetId: number | null;
+  assetStatus: string | null;
+  assignedToId: number | null;
+  templateId: number | null;
+  items: { kind: string; label: string; unit: string | null; minValue: number | null; maxValue: number | null; required: boolean; ruleKey: string | null }[];
+};
+
+type CopyContext = {
+  isBatch: boolean;
+  title: string;
+  deviceType: PmDeviceType;
+  categoryCode: string | null;
+  departmentId: number | null;
+  assignedToId: number | null;
+  notes: string | null;
+  sourceRef: string;
+  sourceDue: Date;
+  tasks: CopyTask[];
+};
+
+async function loadCopyContext(ref: PmCopyRef): Promise<CopyContext | null> {
+  const taskInclude = {
+    asset: { select: { status: true } },
+    checklistItems: { orderBy: { sortOrder: "asc" as const } },
+  };
+  const mapTask = (t: {
+    id: number; deviceType: PmDeviceType; categoryCode: string | null; deviceName: string; location: string | null; assetId: number | null;
+    assignedToId: number | null; templateId: number | null; asset: { status: string } | null;
+    checklistItems: { kind: string; label: string; unit: string | null; minValue: Prisma.Decimal | null; maxValue: Prisma.Decimal | null; required: boolean; ruleKey: string | null }[];
+  }): CopyTask => ({
+    key: t.id,
+    deviceType: t.deviceType,
+    categoryCode: t.categoryCode,
+    deviceName: t.deviceName,
+    location: t.location,
+    assetId: t.assetId,
+    assetStatus: t.asset?.status ?? null,
+    assignedToId: t.assignedToId,
+    templateId: t.templateId,
+    items: t.checklistItems.map((i) => ({
+      kind: i.kind,
+      label: i.label,
+      unit: i.unit,
+      minValue: i.minValue == null ? null : Number(i.minValue),
+      maxValue: i.maxValue == null ? null : Number(i.maxValue),
+      required: i.required,
+      ruleKey: i.ruleKey,
+    })),
+  });
+
+  if (ref.kind === "batch") {
+    const b = await prisma.pmBatch.findFirst({
+      where: { id: ref.id, deletedAt: null },
+      include: { tasks: { where: { deletedAt: null }, orderBy: { id: "asc" }, include: taskInclude } },
+    });
+    if (!b || b.tasks.length === 0) return null;
+    return {
+      isBatch: true, title: b.title, deviceType: b.deviceType, categoryCode: b.categoryCode, departmentId: b.departmentId,
+      assignedToId: b.assignedToId, notes: b.notes, sourceRef: b.batchNo, sourceDue: b.scheduledDate, tasks: b.tasks.map(mapTask),
+    };
+  }
+  const t = await prisma.pmSchedule.findFirst({ where: { id: ref.id, deletedAt: null }, include: taskInclude });
+  if (!t) return null;
+  return {
+    isBatch: false, title: t.deviceName, deviceType: t.deviceType, categoryCode: t.categoryCode, departmentId: null,
+    assignedToId: t.assignedToId, notes: t.notes, sourceRef: t.pmNo, sourceDue: t.dueDate, tasks: [mapTask(t)],
+  };
+}
+
+type TplWithItems = Prisma.PmChecklistTemplateGetPayload<{ include: { items: true } }>;
+
+/** ข้อตรวจของงานรอบใหม่: แม่แบบยังใช้งานอยู่ = เวอร์ชันล่าสุด (+ข้อที่เพิ่มเองรอบก่อนติดไปด้วย) · ไม่มี/ปิดแล้ว = คัดลอกข้อของรอบเดิม */
+async function rowsForCopy(task: CopyTask, tplCache: Map<number, TplWithItems | null>) {
+  if (task.templateId != null) {
+    if (!tplCache.has(task.templateId)) {
+      const tpl = await prisma.pmChecklistTemplate.findUnique({ where: { id: task.templateId }, include: { items: { orderBy: { sortOrder: "asc" } } } });
+      tplCache.set(task.templateId, tpl);
+    }
+    const tpl = tplCache.get(task.templateId);
+    if (tpl && tpl.isActive) {
+      const tplLabels = new Set(tpl.items.map((i) => i.label));
+      const extras = task.items.filter((i) => i.kind === "passfail" && !tplLabels.has(i.label)).map((i) => i.label);
+      const rows = templateItemsToRows(
+        tpl.items.map((i) => ({
+          id: i.id, kind: i.kind as PmItemKindValue, label: i.label, unit: i.unit,
+          minValue: i.minValue == null ? null : Number(i.minValue), maxValue: i.maxValue == null ? null : Number(i.maxValue), required: i.required, ruleKey: i.ruleKey,
+        })),
+        { extraLabels: extras }
+      );
+      return { rows: rows as NewChecklistRow[], templateId: tpl.id as number | null, templateVersion: tpl.version as number | null };
+    }
+  }
+  return {
+    rows: task.items.map((i) => ({ ...i, kind: i.kind as PmItemKindValue })) as NewChecklistRow[],
+    templateId: null as number | null,
+    templateVersion: null as number | null,
+  };
+}
+
+async function planCopy(ctx: CopyContext) {
+  const assetIds = ctx.tasks.map((t) => t.assetId).filter((x): x is number => x != null);
+  const open = assetIds.length
+    ? await prisma.pmSchedule.findMany({ where: { assetId: { in: assetIds }, status: { not: "done" }, deletedAt: null }, select: { assetId: true, pmNo: true } })
+    : [];
+  const openByAsset = new Map(open.map((o) => [o.assetId as number, o.pmNo]));
+  const plan = planPmCopy(ctx.tasks, openByAsset);
+  return { create: plan.create.map((c) => ctx.tasks.find((t) => t.key === c.key)!), skipped: plan.skipped };
+}
+
+/** ตัวอย่างก่อนสร้างรอบถัดไป — จะสร้างกี่งาน/ข้ามเครื่องไหนเพราะอะไร + วันที่แนะนำตามรอบของแม่แบบ (ไม่เขียนอะไรเลย) */
+export async function previewPmCopy(ref: PmCopyRef): Promise<
+  ActionResult & { title?: string; sourceRef?: string; isBatch?: boolean; suggestedDate?: string; fiscalYear?: number; willCreate?: string[]; skipped?: CopySkip[]; templateNote?: string }
+> {
+  try {
+    await requireCap("pm:create");
+    const ctx = await loadCopyContext(ref);
+    if (!ctx) return { success: false, error: "ไม่พบงาน/รอบ PM ที่จะคัดลอก" };
+    const plan = await planCopy(ctx);
+    const tplIds = [...new Set(ctx.tasks.map((t) => t.templateId).filter((x): x is number => x != null))];
+    const tpls = tplIds.length ? await prisma.pmChecklistTemplate.findMany({ where: { id: { in: tplIds } }, select: { code: true, cycle: true, isActive: true } }) : [];
+    const first = tpls[0];
+    const suggestedDate = suggestNextDate(ctx.sourceDue, first?.cycle);
+    const templateNote = !first
+      ? "ใช้รายการตรวจชุดเดียวกับรอบเดิม (ไม่ได้สร้างจากแม่แบบ)"
+      : first.isActive
+        ? `ใช้แม่แบบ ${first.code} เวอร์ชันล่าสุด (ข้อที่เพิ่มเองรอบก่อนจะติดไปด้วย)`
+        : `แม่แบบ ${first.code} ถูกปิดใช้งานแล้ว — ใช้รายการตรวจชุดเดียวกับรอบเดิม`;
+    return {
+      success: true, title: ctx.title, sourceRef: ctx.sourceRef, isBatch: ctx.isBatch, suggestedDate,
+      fiscalYear: currentFiscalYearBE(parseDateInput(suggestedDate) ?? new Date()),
+      willCreate: plan.create.map((t) => t.deviceName), skipped: plan.skipped, templateNote,
+    };
+  } catch (e) {
+    return { success: false, error: (e as Error).message };
+  }
+}
+
+/** สร้างรอบถัดไป: คัดลอกเครื่อง/ผู้รับผิดชอบ/ชนิดจากรอบเดิม ตั้งวันที่ใหม่ ใช้ข้อตรวจตาม previewPmCopy — กติกาข้ามตรงกับตัวอย่างเสมอ (planCopy ตัวเดียวกัน) */
+export async function copyPmRound(ref: PmCopyRef, input: { dueDate: string; fiscalYear?: number }): Promise<ActionResult & { created?: number; skipped?: CopySkip[]; batchNo?: string }> {
+  try {
+    const { email } = await requireCap("pm:create");
+    const due = parseDateInput(input.dueDate);
+    if (!due) return { success: false, error: "กรุณาระบุวันที่กำหนดของรอบใหม่" };
+    const ctx = await loadCopyContext(ref);
+    if (!ctx) return { success: false, error: "ไม่พบงาน/รอบ PM ที่จะคัดลอก" };
+    const plan = await planCopy(ctx);
+    if (plan.create.length === 0) return { success: false, error: "ไม่มีงานที่สร้างได้ — ทุกเครื่องถูกข้าม", skipped: plan.skipped };
+    const fiscalYear = input.fiscalYear && input.fiscalYear >= 2500 && input.fiscalYear <= 2700 ? input.fiscalYear : currentFiscalYearBE(due);
+
+    const tplCache = new Map<number, TplWithItems | null>();
+    const built = [] as { task: CopyTask; rows: NewChecklistRow[]; templateId: number | null; templateVersion: number | null }[];
+    for (const t of plan.create) built.push({ task: t, ...(await rowsForCopy(t, tplCache)) });
+
+    let batchNo: string | null = null;
+    for (let attempt = 0; ; attempt++) {
+      try {
+        const pmSeqBase = await maxPmSeq();
+        batchNo = ctx.isBatch ? batchNoOf((await maxBatchSeq()) + 1) : null;
+        await prisma.$transaction(
+          async (tx) => {
+            const batch = ctx.isBatch
+              ? await tx.pmBatch.create({
+                  data: {
+                    batchNo: batchNo!, title: ctx.title, deviceType: ctx.deviceType, categoryCode: ctx.categoryCode, departmentId: ctx.departmentId,
+                    assignedToId: ctx.assignedToId, scheduledDate: due, fiscalYear, notes: ctx.notes,
+                  },
+                })
+              : null;
+            const taskData = built.map((b, i) => ({
+              pmNo: pmNoOf(pmSeqBase + i + 1),
+              batchId: batch?.id ?? null,
+              deviceType: b.task.deviceType,
+              categoryCode: b.task.categoryCode,
+              deviceName: b.task.deviceName,
+              location: b.task.location,
+              assignedToId: b.task.assignedToId,
+              dueDate: due,
+              notes: null,
+              assetId: b.task.assetId,
+              templateId: b.templateId,
+              templateVersion: b.templateVersion,
+            }));
+            await tx.pmSchedule.createMany({ data: taskData });
+            const created = await tx.pmSchedule.findMany({ where: { pmNo: { in: taskData.map((t) => t.pmNo) } }, select: { id: true, pmNo: true } });
+            const idByPmNo = new Map(created.map((c) => [c.pmNo, c.id]));
+            const items = built.flatMap((b, i) => b.rows.map((r, idx) => ({ ...r, scheduleId: idByPmNo.get(taskData[i].pmNo)!, sortOrder: idx })));
+            if (items.length) await tx.pmChecklistItem.createMany({ data: items });
+          },
+          { timeout: 30000 }
+        );
+        break;
+      } catch (e) {
+        const dup = e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002";
+        if (dup && attempt < 4) continue; // เลข PM/รอบชน (สองคนกดพร้อมกัน) → คำนวณเลขใหม่แล้วลองอีก
+        throw e;
+      }
+    }
+
+    await logAudit({
+      entity: ctx.isBatch ? "pm_batch" : "pm_schedule",
+      entityRef: batchNo ?? ctx.sourceRef,
+      action: "create",
+      byEmail: email,
+      summary: `สร้างรอบถัดไปจาก ${ctx.sourceRef}: ${ctx.title} (${built.length} งาน${plan.skipped.length ? `, ข้าม ${plan.skipped.length}` : ""})`,
+    });
+    revalidatePath("/pm");
+    return { success: true, created: built.length, skipped: plan.skipped, batchNo: batchNo ?? undefined };
   } catch (e) {
     return { success: false, error: (e as Error).message };
   }
