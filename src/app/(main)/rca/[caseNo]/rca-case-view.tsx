@@ -4,7 +4,7 @@ import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { AlertTriangle, ChevronDown, ExternalLink, FileText, Pencil, Plus, ShieldAlert, Trash2, X } from "lucide-react";
+import { AlertTriangle, ChevronDown, ExternalLink, FileText, Pencil, Plus, Printer, ShieldAlert, Trash2, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -145,6 +145,7 @@ export function RcaCaseView({ data, owners, categories, fileUrls, meEmail, isAdm
       {data.status === "closed" && <Button size="sm" variant="outline" onClick={() => setTransition("reopen")}>เปิดเรื่องซ้ำ</Button>}
       {data.status === "cancelled" && <Button size="sm" variant="outline" onClick={() => setTransition("restore")}>กู้เรื่อง</Button>}
       {(data.status === "analyzing" || data.status === "actioning") && <Button size="sm" variant="ghost" onClick={() => setTransition("cancel")}>ยกเลิกเรื่อง</Button>}
+      <Button asChild size="sm" variant="outline"><Link href={`/rca/${data.caseNo}/print`}><Printer className="h-3.5 w-3.5" aria-hidden="true" /> ใบสรุป PDF</Link></Button>
       <Button size="sm" variant="ghost" className="text-destructive" onClick={remove}><Trash2 className="h-3.5 w-3.5" aria-hidden="true" /> ลบ</Button>
     </div>
   );
