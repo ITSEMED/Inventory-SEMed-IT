@@ -289,14 +289,6 @@ async function main() {
     return { ...c, replacedById: null };
   });
 
-  await prisma.$transaction(async (tx) => {
-    // Wipe (children first)
-    for (let i = INSERT_ORDER.length - 1; i >= 0; i--) {
-      const key = INSERT_ORDER[i];
-      await (tx as any)[modelProp(key)].deleteMany({});
-    }
-    // Insert (parents first)
-    for (const key of INSERT_ORDER) {
   // backup รุ่นก่อน ADR 0021 เฟส 3c-ii: app_users มีคอลัมน์ role (admin/staff/viewer) ที่ตอนนี้ไม่มีแล้ว
   // และอาจไม่มีตาราง roles/role_capabilities/user_role_assignments เลย →
   //   - ตัด role ออกจากแถวผู้ใช้เสมอ (createMany จะ error ถ้ามีคอลัมน์เกิน)
@@ -311,14 +303,27 @@ async function main() {
   });
   const roleTableKeys = new Set<string>(["roles", "roleCapabilities"]);
 
+  await prisma.$transaction(async (tx) => {
+    // Wipe (children first)
+    for (let i = INSERT_ORDER.length - 1; i >= 0; i--) {
+      const key = INSERT_ORDER[i];
+      if (!keepRoleTables && roleTableKeys.has(key)) continue;
+      await (tx as any)[modelProp(key)].deleteMany({});
+    }
+    // Insert (parents first)
+    for (const key of INSERT_ORDER) {
       if (!keepRoleTables && roleTableKeys.has(key)) continue;
       const rows = key === "assets" ? assetsData : key === "assetComponents" ? componentsData : key === "appUsers" ? appUsersData : (snap[key] ?? []);
       if (rows.length === 0) continue;
       // chunk to avoid huge single statements
       for (let i = 0; i < rows.length; i += 500) {
-      if (!keepRoleTables && roleTableKeys.has(key)) continue;
         await (tx as any)[modelProp(key)].createMany({ data: rows.slice(i, i + 500) });
       }
+    }
+    if (legacyAssignments.length > 0) {
+      const byKey = new Map((await tx.role.findMany({ select: { id: true, key: true } })).map((r) => [r.key, r.id]));
+      const data = legacyAssignments.flatMap((a) => (byKey.has(a.roleKey) ? [{ userId: a.userId, roleId: byKey.get(a.roleKey)! }] : []));
+      if (data.length > 0) await tx.userRoleAssignment.createMany({ data });
     }
     // Patch self-references
     for (const p of assetParents) {
@@ -328,11 +333,6 @@ async function main() {
       await tx.assetComponent.update({ where: { id: c.id }, data: { replacedById: c.replacedById } });
     }
   }, { timeout: 180000 });
-    if (legacyAssignments.length > 0) {
-      const byKey = new Map((await tx.role.findMany({ select: { id: true, key: true } })).map((r) => [r.key, r.id]));
-      const data = legacyAssignments.flatMap((a) => (byKey.has(a.roleKey) ? [{ userId: a.userId, roleId: byKey.get(a.roleKey)! }] : []));
-      if (data.length > 0) await tx.userRoleAssignment.createMany({ data });
-    }
 
   // Reset autoincrement sequences to max(id)+1
   for (const key of INSERT_ORDER) {
