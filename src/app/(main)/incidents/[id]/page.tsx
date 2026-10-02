@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Radio, Clock, Building2, FileText, ArrowUpRight } from "lucide-react";
 import { PageShell } from "@/components/layout/page-shell";
 import { BackLink } from "@/components/ui/back-link";
+import { RcaEntry } from "@/components/rca/rca-entry";
 import { Card } from "@/components/ui/card";
 import { Fact, FactGrid, LongTextCard } from "@/components/repairs/repair-timeline";
 import { prisma } from "@/lib/prisma";
@@ -52,6 +53,10 @@ export default async function IncidentDetailPage({ params }: { params: Promise<{
   return (
     <PageShell title={incident.title} subtitle={`เหตุขัดข้อง #${incident.id} · ${CATEGORY_LABEL[incident.category] ?? incident.category}`}>
       <BackLink href="/incidents" label="กลับทะเบียนเหตุขัดข้อง" className="w-fit" />
+      <RcaEntry
+        where={{ incidentId: incident.id }}
+        prefill={{ title: incident.title, problem: incident.cause ?? incident.title, incidentId: incident.id }}
+      />
 
       <Card className="space-y-3 p-4">
         <FactGrid>

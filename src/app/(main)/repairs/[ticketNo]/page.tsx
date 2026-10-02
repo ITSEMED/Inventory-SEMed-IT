@@ -16,6 +16,7 @@ import { isOpenRepairStatus } from "@/lib/repair-status";
 import { REPAIR_STATUS_META, FactGrid, Fact, LongTextCard, type RepairTicketFull } from "@/components/repairs/repair-timeline";
 import { WAITING_PARTS_LONG_DAYS } from "@/lib/alerts";
 import { RepairTracker } from "@/components/repairs/repair-tracker";
+import { RcaEntry } from "@/components/rca/rca-entry";
 import { RepairActions } from "@/components/repairs/repair-actions";
 import { RepairAttachmentsPanel } from "@/components/repairs/repair-attachments-panel";
 import { RepairComments } from "@/components/repairs/repair-comments";
@@ -172,6 +173,11 @@ export default async function RepairTicketPage({ params }: { params: Promise<{ t
     <PageShell title={`ใบซ่อม ${ticket.ticketNo}`} subtitle={full.assetName}>
         <div className="no-print"><Breadcrumb items={[{ label: "งานซ่อม / เคลม", href: "/repairs" }, { label: ticket.ticketNo }]} /></div>
         <BackButton fallback="/repairs" label="กลับหน้างานซ่อม" className="no-print" />
+        <RcaEntry
+          className="no-print flex flex-wrap items-center gap-2 text-xs"
+          where={{ repairTicketId: ticket.id }}
+          prefill={{ title: `${full.assetId} ${(ticket.symptom ?? "").slice(0, 80)}`.trim(), problem: ticket.symptom ?? undefined, assetId: ticket.asset.id, assetLabel: `${full.assetId} · ${full.assetName}`, repairTicketId: ticket.id }}
+        />
 
         <div className="print-root space-y-4">
         {/* Header band */}

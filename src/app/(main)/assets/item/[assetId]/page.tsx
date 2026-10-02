@@ -63,6 +63,7 @@ import { formatDate, formatDateTime, formatCurrency, currentFiscalYearBE, cn, em
 import { timeAgo } from "@/lib/utils/time-ago";
 import { formatAge } from "@/lib/age-format";
 import { getUsefulLife, calcNBV } from "@/lib/utils/depreciation";
+import { RcaEntry } from "@/components/rca/rca-entry";
 import { ProblemNotesCard } from "@/components/assets/problem-note-dialog";
 import { RelatedContractsCard } from "@/components/contracts/related-contracts-card";
 import { LoanableToggle } from "@/components/assets/loanable-toggle";
@@ -1159,6 +1160,11 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
               id: n.id, kind: n.kind, rootCause: n.rootCause, permanentFix: n.permanentFix, resolved: n.resolved,
               recordedByEmail: n.recordedByEmail, createdAt: n.createdAt.toISOString(),
             }))}
+          />
+          <RcaEntry
+            className="mt-4 flex flex-wrap items-center gap-2 border-t border-border pt-4 text-xs"
+            where={{ assetId: asset.id }}
+            prefill={{ title: `${asset.assetId} เสียซ้ำ`, assetId: asset.id, assetLabel: `${asset.assetId} · ${asset.deviceName ?? asset.brand ?? ""}`.trim() }}
           />
         </Card>
         {/* ประวัติช่างเข้าซ่อม — เครื่องพิมพ์แสดงเด่นด้านบนแล้ว ที่นี่แสดงแบบปกติสำหรับอุปกรณ์อื่น */}
