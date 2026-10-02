@@ -389,6 +389,7 @@ const SYSTEM_LINKS: { href: string; label: string; desc: string; icon: typeof Sh
   { href: "/settings/lifecycle", label: "อายุใช้งานอุปกรณ์", desc: "กำหนดอายุใช้งานมาตรฐาน (ปี) ต่อหมวด สำหรับคำนวณค่าเสื่อม", icon: Coins, category: "asset" },
   { href: "/settings/sites", label: "พิกัด GPS สาขา", desc: "ตำแหน่งอาคารบนแผนที่", icon: MapPin, category: "asset" },
   { href: "/settings/pm-auto-check", label: "เกณฑ์ auto-check งาน PM", desc: "ให้ Agent ติ๊กเช็คลิสต์ PM ให้อัตโนมัติจากข้อมูลเครื่องจริง (ดิสก์เหลือ/แพตช์/EDR/สุขภาพฮาร์ดแวร์)", icon: Bot, category: "asset" },
+  { href: "/settings/rca", label: "ตั้งค่า RCA/CAPA", desc: "หมวดก้างปลา และเกณฑ์แนะนำให้เปิดเรื่อง RCA (เสียซ้ำกี่ครั้งใน N วัน)", icon: Target, category: "asset" },
 
   { href: "/settings/leave-quota", label: "โควตาวันลา", desc: "กำหนดจำนวนวันลามาตรฐานต่อปี ต่อประเภท สำหรับ IT Performance Board", icon: Umbrella, category: "people" },
 ];

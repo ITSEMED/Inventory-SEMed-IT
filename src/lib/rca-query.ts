@@ -15,7 +15,8 @@ import {
  * ทุกวันที่แปลงเป็น string (ISO / yyyy-mm-dd) ก่อนส่งให้ client component · หน้าเรียก requireCap เองก่อน
  */
 
-export const RCA_SETTINGS_KEY = "rca_settings";
+import { RCA_SETTINGS_KEY } from "@/lib/rca/settings-key";
+export { RCA_SETTINGS_KEY };
 
 export async function loadRcaSettings(): Promise<RcaSettings> {
   const row = await prisma.appSetting.findUnique({ where: { key: RCA_SETTINGS_KEY }, select: { value: true } });
