@@ -89,6 +89,11 @@ export function RequestStreamManager({ streams, slaSummary, perDay, central, ini
   const [msg, setMsg] = React.useState("");
   const [editingId, setEditingId] = React.useState<number | null>(initialEditId && streams.some((x) => x.id === initialEditId) ? initialEditId : null);
 
+  // มาจากปุ่ม "แก้ไข" ในตาราง SLA → เลื่อนจอไปที่ฟอร์มของประเภทนั้นเลย (ไม่งั้นต้องไล่หาใต้คำอธิบายยาว ๆ โดยเฉพาะบนมือถือ)
+  React.useEffect(() => {
+    if (initialEditId) document.getElementById(`stream-edit-${initialEditId}`)?.scrollIntoView({ block: "start" });
+  }, [initialEditId]);
+
   async function submitCreate(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setBusy(true);
@@ -203,7 +208,7 @@ function StreamFieldsBody({
         </div>
       </div>
       <div className="flex flex-wrap gap-3">
-        <Field label="อีเมลผู้รับเรื่องเริ่มต้น (ไม่บังคับ)" className="max-w-[18rem] flex-1">
+        <Field label="อีเมลผู้รับเรื่องเริ่มต้น (ไม่บังคับ)" className="min-w-[14rem] max-w-[18rem] flex-1">
           <Input
             type="email"
             value={form.defaultAssigneeEmail ?? ""}
@@ -213,7 +218,7 @@ function StreamFieldsBody({
         </Field>
         {/* บทบาทคือ "รับเรื่องแทนตอนคนหลักไม่อยู่" ไม่ใช่ "แก้แทน" — ระบบอย่าง HIS มีคนแก้ได้คนเดียวจริง
             ชื่อนี้จะไปโผล่ในแจ้งเตือน "เกิน SLA ตอบรับ ยังไม่มีใครรับ" ให้รู้ว่าต้องไปสะกิดใคร */}
-        <Field label="ผู้รับเรื่องสำรอง (ไม่บังคับ)" className="max-w-[18rem] flex-1">
+        <Field label="ผู้รับเรื่องสำรอง (ไม่บังคับ)" className="min-w-[14rem] max-w-[18rem] flex-1">
           <Input
             type="email"
             value={form.backupAssigneeEmail ?? ""}
@@ -352,7 +357,7 @@ function StreamRow({
   }
 
   return (
-    <li className="space-y-3 rounded-lg border border-border p-3">
+    <li id={`stream-edit-${stream.id}`} className="scroll-mt-20 space-y-3 rounded-lg border border-border p-3">
       <div className="flex flex-wrap gap-3">
         <Field label="code (แก้ไม่ได้)" className="max-w-[12rem]">
           <Input value={stream.code} disabled />
