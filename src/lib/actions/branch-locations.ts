@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { requireCap, requireStaff } from "./_session";
+import { requireCap } from "./_session";
 
 type ActionResult = { success: boolean; error?: string };
 
@@ -11,7 +11,7 @@ type ActionResult = { success: boolean; error?: string };
  * (ดู docs/adr/0005-branch-location-closed-list.md) กรองตามสาขา (branchId = Asset.siteId ที่เลือก)
  */
 export async function listBranchLocations(branchId: number): Promise<{ id: number; label: string }[]> {
-  await requireStaff();
+  await requireCap("network:update");
   return prisma.branchLocation.findMany({
     where: { branchId },
     select: { id: true, label: true },
@@ -87,7 +87,7 @@ export async function mergeBranchLocations(input: { branchId: number; fromLabel:
 
 /** ค่า Asset.location ที่มีอยู่จริงแต่ไม่ตรงกับ BranchLocation ใดเลยในสาขานั้น — "legacy" ตาม ADR 0005 */
 export async function listLegacyLocations(branchId: number): Promise<{ label: string; count: number }[]> {
-  await requireStaff();
+  await requireCap("network:update");
   const [assets, known] = await Promise.all([
     prisma.asset.groupBy({ by: ["location"], where: { siteId: branchId, location: { not: null } }, _count: { _all: true } }),
     prisma.branchLocation.findMany({ where: { branchId }, select: { label: true } }),

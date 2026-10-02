@@ -2,7 +2,7 @@ export const dynamic = "force-dynamic";
 
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
-import { requireStaff, getOperator } from "@/lib/actions/_session";
+import { requireCap, getOperator } from "@/lib/actions/_session";
 import { currentBudgetYearBE, beToCe } from "@/lib/utils/project-weeks";
 import { PageShell } from "@/components/layout/page-shell";
 import { BudgetSubnav } from "@/components/budget/budget-subnav";
@@ -39,7 +39,7 @@ const PROJECT_STATUS_BAR: Record<string, string> = {
 };
 
 export default async function BudgetReportsPage({ searchParams }: { searchParams: Promise<{ y?: string }> }) {
-  await requireStaff();
+  await requireCap("budget:view");
   const { y } = await searchParams;
   const currentBE = currentBudgetYearBE();
   const parsed = Number(y);

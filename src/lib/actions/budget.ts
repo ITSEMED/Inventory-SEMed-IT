@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { requireCap, requireStaff } from "./_session";
+import { requireCap } from "./_session";
 import { logAudit } from "./audit";
 import { parseDateInput } from "@/lib/utils";
 import { checkExpenseProjectLink } from "@/lib/budget-expense-link";
@@ -35,14 +35,14 @@ function validateMoneyAmount(label: string, value: number): string | null {
 
 // ─── Categories ──────────────────────────────────────────────────────────────
 export async function listBudgetCategories() {
-  await requireStaff();
+  await requireCap("budget:view");
   return prisma.budgetCategory.findMany({ orderBy: { sortOrder: "asc" } });
 }
 
 // ─── Plan + Lines (วางแผนงบ) ─────────────────────────────────────────────────
 /** ดึงแผนของปีงบ (สร้างถ้ายังไม่มี) พร้อมรายการ */
 export async function getOrCreatePlan(fiscalYearBE: number) {
-  await requireStaff();
+  await requireCap("budget:update");
   return getOrCreatePlanInternal(fiscalYearBE);
 }
 
@@ -209,7 +209,7 @@ export async function decidePlanChange(id: number, approve: boolean, note?: stri
 }
 
 export async function listPlanChangeRequests(fiscalYearBE?: number) {
-  await requireStaff();
+  await requireCap("budget:view");
   return prisma.budgetPlanChangeRequest.findMany({
     where: fiscalYearBE ? { plan: { fiscalYearBE } } : undefined,
     orderBy: [{ status: "asc" }, { requestedAt: "desc" }],

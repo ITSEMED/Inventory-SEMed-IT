@@ -4,7 +4,7 @@ export const dynamic = "force-dynamic";
 import { prisma } from "@/lib/prisma";
 import { PageShell } from "@/components/layout/page-shell";
 import { BudgetSubnav } from "@/components/budget/budget-subnav";
-import { getOperator, requireStaff } from "@/lib/actions/_session";
+import { getOperator, requireCap } from "@/lib/actions/_session";
 import { beToCe, currentBudgetYearBE } from "@/lib/utils/project-weeks";
 import { buildBudgetProjectPortfolioSpec } from "@/lib/export/budget-project-report-specs";
 import { expenseNet, isCommittedExpense, isPaidExpense } from "@/lib/budget-expense-totals";
@@ -12,7 +12,7 @@ import { PdfExportButton } from "@/components/reports/pdf-export-button";
 import { ProjectsGanttClient } from "./projects-gantt-client";
 
 export default async function BudgetProjectsGanttPage({ searchParams }: { searchParams: Promise<{ y?: string }> }) {
-  await requireStaff();
+  await requireCap("budget:view");
   const { y } = await searchParams;
   const year = Number(y) || currentBudgetYearBE();
 

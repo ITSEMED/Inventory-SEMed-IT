@@ -2,7 +2,7 @@
 
 import { revalidatePath, updateTag } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { requireCap, requireStaff } from "./_session";
+import { requireCap } from "./_session";
 import { logAudit } from "./audit";
 import { purgeMedia } from "@/lib/storage-cleanup";
 import { unassignAndSoftDeleteEmployee } from "@/lib/employees/unassign";
@@ -25,7 +25,7 @@ function revalidateLookups() {
 
 // ── Employees ──
 export async function listEmployees() {
-  await requireStaff();
+  await requireCap("masterdata:update");
   return prisma.employee.findMany({
     where: { deletedAt: null },
     include: { department: { select: { name: true } }, _count: { select: { assignedAssets: true } } },
@@ -344,7 +344,7 @@ export async function importEmployees(
 
 // ── Departments ──
 export async function listDepartments() {
-  await requireStaff();
+  await requireCap("masterdata:update");
   return prisma.department.findMany({
     where: { deletedAt: null },
     include: { _count: { select: { assets: true, employees: true } } },

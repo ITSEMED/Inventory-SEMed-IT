@@ -1,7 +1,7 @@
 export const dynamic = "force-dynamic";
 
 import { prisma } from "@/lib/prisma";
-import { requireStaff, hasCap } from "@/lib/actions/_session";
+import { requireCap, hasCap } from "@/lib/actions/_session";
 import { currentBudgetYearBE } from "@/lib/utils/project-weeks";
 import { PageShell } from "@/components/layout/page-shell";
 import { BudgetSubnav } from "@/components/budget/budget-subnav";
@@ -10,7 +10,7 @@ import { PlanningClient } from "./planning-client";
 const MK = ["m01","m02","m03","m04","m05","m06","m07","m08","m09","m10","m11","m12"] as const;
 
 export default async function BudgetPlanningPage({ searchParams }: { searchParams: Promise<{ y?: string }> }) {
-  await requireStaff();
+  await requireCap("budget:view");
   const { y } = await searchParams;
   const year = Number(y) || currentBudgetYearBE();
 

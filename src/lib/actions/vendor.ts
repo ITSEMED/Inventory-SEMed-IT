@@ -2,7 +2,7 @@
 
 import { revalidatePath, updateTag } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { requireCap, requireStaff } from "./_session";
+import { requireCap } from "./_session";
 import { logAudit } from "./audit";
 import { LOOKUP_TAGS } from "@/lib/lookups";
 import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
@@ -77,7 +77,7 @@ function revalidateVendors() {
 }
 
 export async function listVendors() {
-  await requireStaff();
+  await requireCap("masterdata:update");
   return prisma.vendor.findMany({ include: { _count: { select: { assets: true } } }, orderBy: { name: "asc" } });
 }
 
@@ -264,7 +264,7 @@ export async function setVendorStatus(input: { id: number; status: VendorStatus 
 
 /** จำนวนของที่อ้างถึงผู้จำหน่ายรายนี้ครบทุกความสัมพันธ์ — ใช้ทั้งโชว์ในตารางและกันลบ */
 export async function vendorUsage(id: number): Promise<{ counts: Record<RelationKey, number>; total: number }> {
-  await requireStaff();
+  await requireCap("masterdata:update");
   const results = await Promise.all(VENDOR_RELATIONS.map((r) => delegateFor(r.model).count({ where: { vendorId: id } })));
   const counts = Object.fromEntries(VENDOR_RELATIONS.map((r, i) => [r.key, results[i]])) as Record<RelationKey, number>;
   return { counts, total: results.reduce((s, n) => s + n, 0) };

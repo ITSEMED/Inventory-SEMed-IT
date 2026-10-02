@@ -2,7 +2,7 @@ export const dynamic = "force-dynamic";
 
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
-import { requireStaff } from "@/lib/actions/_session";
+import { requireCap } from "@/lib/actions/_session";
 import { PageShell } from "@/components/layout/page-shell";
 import { BudgetSubnav } from "@/components/budget/budget-subnav";
 import { Card } from "@/components/ui/card";
@@ -55,7 +55,7 @@ function StatTile({ label, value, sub, icon: Icon, tone, negative }: { label: st
 }
 
 export default async function BudgetDashboardPage({ searchParams }: { searchParams: Promise<{ y?: string }> }) {
-  await requireStaff();
+  await requireCap("budget:view");
   const { y } = await searchParams;
   const year = Number(y) || currentBudgetYearBE();
   const [sum, projects] = await Promise.all([

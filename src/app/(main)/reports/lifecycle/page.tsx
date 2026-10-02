@@ -5,7 +5,7 @@ import Link from "next/link";
 import { PageShell } from "@/components/layout/page-shell";
 import { Card } from "@/components/ui/card";
 import { BackLink } from "@/components/ui/back-link";
-import { requireStaff, getOperator } from "@/lib/actions/_session";
+import { requireCap, getOperator } from "@/lib/actions/_session";
 import { getLifecycleReport } from "@/lib/lifecycle/report";
 import { ForecastChart } from "@/components/lifecycle/forecast-chart-lazy";
 import { LifecycleTable } from "@/components/lifecycle/lifecycle-table";
@@ -15,7 +15,7 @@ import { PdfExportButton } from "@/components/reports/pdf-export-button";
 const baht = (n: number) => new Intl.NumberFormat("th-TH", { maximumFractionDigits: 0 }).format(n);
 
 export default async function LifecycleReportPage() {
-  await requireStaff();
+  await requireCap("asset:update");
   const [report, operator] = await Promise.all([getLifecycleReport(), getOperator()]);
   const pdfSpec = report.ok ? buildLifecycleSpec(report, {
     generatedAt: new Intl.DateTimeFormat("th-TH", { timeZone: TH_TIME_ZONE, dateStyle: "medium", timeStyle: "short" }).format(new Date()),

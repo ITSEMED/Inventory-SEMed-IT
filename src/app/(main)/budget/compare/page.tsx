@@ -3,7 +3,7 @@ export const dynamic = "force-dynamic";
 import { currentBudgetYearBE } from "@/lib/utils/project-weeks";
 import { PageShell } from "@/components/layout/page-shell";
 import { BudgetSubnav } from "@/components/budget/budget-subnav";
-import { requireStaff } from "@/lib/actions/_session";
+import { requireCap } from "@/lib/actions/_session";
 import { Card } from "@/components/ui/card";
 import { formatCurrency } from "@/lib/utils";
 import { getBudgetSummary, getYearlyPlanTotals } from "@/lib/budget-aggregate";
@@ -22,7 +22,7 @@ function Tile({ label, value, sub }: { label: string; value: string; sub?: strin
 }
 
 export default async function BudgetComparePage({ searchParams }: { searchParams: Promise<{ y?: string }> }) {
-  await requireStaff();
+  await requireCap("budget:view");
   const { y } = await searchParams;
   const year = Number(y) || currentBudgetYearBE();
 

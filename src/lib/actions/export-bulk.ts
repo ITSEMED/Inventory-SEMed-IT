@@ -1,7 +1,7 @@
 "use server";
 
 import { prisma } from "@/lib/prisma";
-import { requireStaff } from "./_session";
+import { requireCap } from "./_session";
 import { CATEGORY_SHEET_NAMES, EMPLOYEE_SHEET_NAME } from "@/lib/asset-category-sheets";
 
 export type AssetExportRow = {
@@ -49,7 +49,7 @@ export async function getBulkExportData(scope: ExportScope = "all"): Promise<{
   assetSheets: { name: string; rows: AssetExportRow[] }[];
   employeeSheet: { name: string; rows: EmployeeExportRow[] } | null;
 }> {
-  await requireStaff();
+  await requireCap("import:run");
 
   const wantAssets = scope === "all" || scope === "assets";
   const wantEmployees = scope === "all" || scope === "employees";

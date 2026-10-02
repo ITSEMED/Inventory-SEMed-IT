@@ -2,7 +2,7 @@ import { TH_TIME_ZONE } from "@/lib/utils";
 export const dynamic = "force-dynamic";
 
 import { PageShell } from "@/components/layout/page-shell";
-import { requireStaff, getOperator } from "@/lib/actions/_session";
+import { requireCap, getOperator } from "@/lib/actions/_session";
 import { getCachedDataQuality } from "@/lib/data-quality/run";
 import { scoreBand } from "@/lib/data-quality/score";
 import { HealthSummary } from "@/components/health/health-summary";
@@ -48,7 +48,7 @@ async function getRetiredWithOwner(): Promise<RuleGroupData> {
 }
 
 export default async function HealthPage() {
-  await requireStaff();
+  await requireCap("asset:update");
   const [report, retired, operator] = await Promise.all([getCachedDataQuality(), getRetiredWithOwner(), getOperator()]);
   const band = scoreBand(report.score);
 

@@ -2,14 +2,14 @@
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { requireCap, requireStaff } from "./_session";
+import { requireCap } from "./_session";
 import type { TicketFieldType } from "@prisma/client";
 import { lockedTicketFieldOptions } from "@/lib/ticket-config";
 
 type ActionResult = { ok: boolean; error?: string };
 
 export async function listTicketFields() {
-  await requireStaff();
+  await requireCap("repair:update");
   return prisma.ticketField.findMany({ orderBy: { sortOrder: "asc" } });
 }
 

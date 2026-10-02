@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { requireCap, requireStaff } from "./_session";
+import { requireCap } from "./_session";
 import { parseDateInput } from "@/lib/utils";
 import { SPEC_FIELD_BY_COMPONENT_TYPE } from "@/lib/asset-component-spec";
 import { syncComponentSpec } from "@/lib/assets/component-spec-sync";
@@ -14,7 +14,7 @@ type ActionResult = { success: boolean; error?: string };
 /** ประเภทชิ้นส่วนที่ active อยู่ใน BOM ของเครื่องนี้ แปลงเป็นชื่อฟิลด์สเปคเครื่องที่ตรงกันแล้ว (unique) —
  * ใช้ตัดสินว่าช่องไหนในฟอร์มแก้ไขอุปกรณ์ควรเป็น read-only (ดู docs/adr/0007-bom-owns-spec-once-tracked.md) */
 export async function listActiveComponentSpecFields(assetId: number): Promise<string[]> {
-  await requireStaff();
+  await requireCap("asset:update");
   const rows = await prisma.assetComponent.findMany({
     where: { assetId, status: "active" },
     select: { componentType: true },
@@ -28,7 +28,7 @@ const COMPONENT_TH = COMPONENT_TYPE_LABEL;
 
 /** ชิ้นส่วนที่ยังติดอยู่ในเครื่อง (status=active) — ใช้เลือกตอนผูกใบซ่อมย้อนหลังเข้ากับชิ้นส่วนใดชิ้นหนึ่ง */
 export async function listActiveComponents(assetId: number): Promise<{ id: number; label: string; serialNo: string | null }[]> {
-  await requireStaff();
+  await requireCap("asset:update");
   const rows = await prisma.assetComponent.findMany({
     where: { assetId, status: "active" },
     select: { id: true, componentType: true, brand: true, model: true, serialNo: true },

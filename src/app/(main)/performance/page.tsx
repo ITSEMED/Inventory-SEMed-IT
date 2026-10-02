@@ -1,5 +1,5 @@
 import "./board.css";
-import { requireStaff, hasCap } from "@/lib/actions/_session";
+import { requireCap, hasCap } from "@/lib/actions/_session";
 import { listBoardData } from "@/lib/actions/performance";
 import { getAppSettings } from "@/lib/actions/app-settings";
 import { LEAVE_QUOTA_KEY, parseLeaveQuotaConfig, resolveLeaveQuotas } from "@/lib/performance/leave-quota-config";
@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "IT Performance Board" };
 
 export default async function PerformancePage() {
-  await requireStaff();
+  await requireCap("performance:view");
 
   const year = new Date().getFullYear();
   const [data, canEdit, settings] = await Promise.all([

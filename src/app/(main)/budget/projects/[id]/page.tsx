@@ -5,7 +5,7 @@ import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { PageShell } from "@/components/layout/page-shell";
 import { BudgetSubnav } from "@/components/budget/budget-subnav";
-import { hasCap, requireStaff } from "@/lib/actions/_session";
+import { hasCap, requireCap } from "@/lib/actions/_session";
 import { getOperator } from "@/lib/actions/_session";
 import { beToCe } from "@/lib/utils/project-weeks";
 import { expenseNet, isCommittedExpense, isPaidExpense } from "@/lib/budget-expense-totals";
@@ -17,7 +17,7 @@ import { getSignedUrls } from "@/lib/media";
 import { ProjectBoard } from "./project-board";
 
 export default async function BudgetProjectDetailPage({ params }: { params: Promise<{ id: string }> }) {
-  await requireStaff();
+  await requireCap("budget:view");
   const { id } = await params;
   const projectId = Number(id);
   if (!Number.isFinite(projectId)) notFound();

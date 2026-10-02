@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import type { LeaveType } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { requireAdmin, requireCap, requireStaff, type Operator } from "./_session";
+import { requireAdmin, requireCap, type Operator } from "./_session";
 import { getSignedUrls } from "@/lib/media";
 import { setAppSettings } from "./app-settings";
 import { logAudit } from "./audit";
@@ -32,7 +32,7 @@ function friendlyDbError(e: unknown, dupMessage: string): string {
 // ── อ่านข้อมูลบอร์ด ──
 // Roster = บัญชีผู้ใช้งานจริง (แท็บ "ผู้ใช้งาน" ใน Settings) ที่ผูกกับพนักงาน — ไม่ใช้รหัสแผนกเดา
 export async function listBoardData(year: number): Promise<{ employees: BoardEmployee[]; skills: BoardSkill[] }> {
-  await requireStaff();
+  await requireCap("performance:view");
 
   const [userRows, skillRows] = await Promise.all([
     prisma.appUser.findMany({

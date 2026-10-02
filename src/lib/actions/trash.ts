@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { requireStaff, requireAdmin, requireCap } from "./_session";
+import { requireAdmin, requireCap } from "./_session";
 import { logAudit } from "./audit";
 import { purgeMedia } from "@/lib/storage-cleanup";
 import { accessRequestKindLabel } from "@/lib/access-request-flow";
@@ -23,7 +23,7 @@ const MK_TRASH = ["m01","m02","m03","m04","m05","m06","m07","m08","m09","m10","m
 
 /** รายการที่ถูกลบ (soft-delete) แยกตามชนิด */
 export async function listTrash() {
-  await requireStaff();
+  await requireCap("masterdata:update");
   // ถังขยะสะสมตลอดอายุองค์กรไม่มีการล้างทิ้ง — ทุก query cap ไว้ที่ 200 แถวล่าสุดเหมือน
   // deletedAssetSnapshot ด้านล่าง (เดิม cap ไว้ตัวเดียว อีก 6 ตัวไม่มี take เลย โตไม่มีขีดจำกัด)
   const TRASH_CAP = 200;
@@ -305,7 +305,7 @@ async function restoreAssetSnapshot(snapshotId: number, email: string | null): P
 
 export async function restoreItem(kind: TrashKind, id: number): Promise<ActionResult> {
   try {
-    const { email } = await requireStaff();
+    const { email } = await requireCap("masterdata:update");
     if (kind === "asset") {
       const assetId = await restoreAssetSnapshot(id, email);
       await logAudit({ entity: "asset", entityRef: assetId, action: "update", byEmail: email, summary: "กู้คืนอุปกรณ์จากถังขยะ" });
