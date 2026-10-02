@@ -14,6 +14,7 @@ import { FormErrorSummary } from "@/components/ui/form-error-summary";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { usePageExitGuard } from "@/hooks/use-page-exit-guard";
+import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 import { focusFirstError } from "@/lib/focus-first-error";
 import { cn } from "@/lib/utils";
 import { CAPABILITIES, CAPABILITY_CATEGORY_LABEL, CAPABILITY_CATEGORY_ORDER, type CapabilityCategory } from "@/lib/permissions";
@@ -210,6 +211,9 @@ function RoleFormDialog({ mode, role, roles, onClose, onCreated }: { mode: "crea
   const [errors, setErrors] = useState<Record<string, string>>({});
   const summaryRef = useRef<HTMLDivElement>(null);
   const [seeded, setSeeded] = useState<string | null>(null);
+  const { confirm, dialog: confirmDialog } = useConfirm();
+  const dirty = mode !== null && (name !== (mode === "edit" ? role.name : "") || desc !== (mode === "edit" ? role.description ?? "" : "") || copyFrom !== "");
+  const guardClose = useUnsavedChangesGuard(dirty, confirm);
   const key = mode ? `${mode}:${role.id}` : null;
   if (key !== seeded) {
     setSeeded(key);
@@ -234,7 +238,8 @@ function RoleFormDialog({ mode, role, roles, onClose, onCreated }: { mode: "crea
   }
 
   return (
-    <Dialog open={mode !== null} onOpenChange={(o) => { if (!o && !pending) onClose(); }}>
+    <>
+    <Dialog open={mode !== null} onOpenChange={(o) => { if (!pending) guardClose(o, (x) => { if (!x) onClose(); }); }}>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{mode === "create" ? "สร้างบทบาทใหม่" : "แก้ชื่อ/คำอธิบายบทบาท"}</DialogTitle>
@@ -259,11 +264,13 @@ function RoleFormDialog({ mode, role, roles, onClose, onCreated }: { mode: "crea
             )}
           </div>
           <DialogFooter className="mt-4">
-            <Button type="button" variant="ghost" onClick={onClose} disabled={pending}>ยกเลิก</Button>
+            <Button type="button" variant="ghost" onClick={() => guardClose(false, (x) => { if (!x) onClose(); })} disabled={pending}>ยกเลิก</Button>
             <Button type="submit" variant="primary" loading={pending}>{mode === "create" ? "สร้างบทบาท" : "บันทึก"}</Button>
           </DialogFooter>
         </form>
       </DialogContent>
     </Dialog>
+    {confirmDialog}
+    </>
   );
 }
