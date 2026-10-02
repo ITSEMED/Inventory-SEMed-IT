@@ -7,11 +7,14 @@ import { formatDate } from "@/lib/utils";
  * ใบเปรียบเทียบราคา (A4 แนวนอน) — เอกสารแนบผู้บริหารเพื่อเลือกร้าน · บริสุทธิ์ (ไม่มี IO)
  * หน้า /tools/price-compare/[compareNo]/print ส่งข้อมูลจาก loadPriceComparison เข้ามา
  *
- * โครงเอกสาร — 3 หน้าจริงเป็นปกติ (หน้าเดียวใส่ไม่พอ: ทดสอบกับ PDF จริงแล้ว แถวสรุป+เงื่อนไข+คะแนน+ช่องเซ็นรวมกัน ~1,000pt
- * ขณะที่พื้นที่ใช้งานต่อหน้าเหลือ ~440pt) จึงกำหนดจุดขึ้นหน้าเองให้แต่ละหน้าลงพอดี ไม่ปล่อยให้ตัวเรนเดอร์ตัดกลางตาราง:
+ * โครงเอกสาร — 3 หน้าเป็นปกติ (หน้าเดียวใส่ไม่พอ: วัดจาก PDF จริง ตารางเงื่อนไข+คะแนน ~340pt, หมายเหตุ ~135pt, ข้อสรุป+ช่องเซ็น ~160pt
+ * ขณะที่พื้นที่ใช้งานต่อหน้า ~437pt) จึงกำหนดจุดขึ้นหน้าเองทุกจุด ไม่ปล่อยให้ตัวเรนเดอร์ตัดเอง:
  *   หน้า 1  ข้อมูลใบ → คำเตือน (เฉพาะที่มี) → ตาราง "รายการและราคา" (ชิดขวา) + แถวสรุปยอดท้ายตาราง
- *   หน้า 2  ตาราง "เงื่อนไขและคะแนน" (กึ่งกลาง) → หมายเหตุวิธีคำนวณ
- *   หน้า 3  ข้อสรุป+ช่องเซ็น (ข้อสรุปเป็น signatureNote จึงติดไปกับช่องเซ็นเสมอ ไม่มีช่องเซ็นโดดๆ ที่ไม่มีข้อความรับรอง)
+ *   หน้า 2  ตาราง "เงื่อนไขและคะแนน" (กึ่งกลาง)
+ *   หน้า 3  หมายเหตุวิธีคำนวณ → ข้อสรุป+ช่องเซ็น (ข้อสรุปเป็น signatureNote จึงติดไปกับช่องเซ็นเสมอ)
+ * ⚠️ ห้ามให้หน้าใดล้น: FormDocument นับ "หน้า x/y" และวางหัวกระดาษตามหน้าที่กำหนดในนี้ ไม่ใช่หน้าจริง — ถ้าเนื้อหาล้น
+ *    จะได้หน้าจริงเกินมาหนึ่งหน้าที่ไม่มีหัวกระดาษและเลขหน้าผิด (เคยเกิด: หมายเหตุ+ช่องเซ็นล้นจากหน้าตารางคะแนน เป็นหน้า 4 ของ "x/3")
+ *    หมายเหตุจึงต้องขึ้นหน้าใหม่ไปอยู่กับช่องเซ็นเสมอ
  * ทั้งสองตารางเป็นแบบ compact (แถวเตี้ยลง) และแบ่งแถวรายการด้วย packRows() จากความสูงที่ประมาณไว้ — ตรวจแล้วกับ PDF จริง
  * ว่าแถวสรุปยอดไม่หล่นไปหน้าถัดไปคนเดียว และ "อันดับ" ไม่ถูกตัดออกจากตารางคะแนน
  * ⚠️ หมายเหตุวิธีคำนวณต้องเป็นข้อสั้น ๆ ข้อละบรรทัดเดียว — ข้อความยาวที่ต้อง wrap ในกล่อง terms เคยถูกตัดท้ายหาย
@@ -28,9 +31,10 @@ export const PRICE_COMPARE_ACCENT = "#0E5A6B";
 export const MAX_VENDORS_PER_TABLE = 4;
 // ── ประมาณความสูง (pt) เพื่อแบ่งหน้า — ค่าจากการวัด PDF จริง (A4 แนวนอน 595pt) แล้วเผื่อเล็กน้อย ──
 const PAGE_BODY = 430; // พื้นที่ใช้งานต่อหน้าหลังหัวกระดาษและก่อนท้ายกระดาษ
-const LINE_H = 13.3; // 9.5pt × 1.4 (compact)
-const ROW_PAD = 7.5; // padding บน-ล่างของแถว compact
+const LINE_H = 13.5; // 9.5pt × 1.4 (compact) — วัดจริงแถว 2 บรรทัด = 35pt
+const ROW_PAD = 8; // padding บน-ล่างของแถว compact + เส้นคั่น
 const SECTION_HEAD = 22;
+const SECTION_GAP = 13; // ระยะห่างใต้แต่ละ section (วัดจาก PDF จริง) — เคยไม่นับ ทำให้ประมาณต่ำไป ~30pt ต่อหน้า
 const FIELD_ROW = 28;
 const BLANK = " "; // "" จะถูกแปลงเป็น "-" โดยตัวเรนเดอร์ — ใช้ช่องว่างแทนเมื่อตั้งใจเว้นว่าง
 
@@ -107,12 +111,6 @@ export function buildPriceCompareSpec(
           label: "ข้อมูลการเปรียบเทียบ",
           value: `${d.items.length} รายการ · ${d.quotes.length} ร้าน · น้ำหนักคะแนน ราคา ${weights.price}% / ส่งมอบ ${weights.delivery}% / รับประกัน ${weights.warranty}% / คุณภาพ ${weights.quality}%`,
         },
-        {
-          label: "สถานะ",
-          value: selected
-            ? `เลือกผู้ชนะแล้ว${d.selectedByName ? ` โดย ${d.selectedByName}` : ""}${d.selectedAt ? ` เมื่อ ${formatDate(d.selectedAt)}` : ""}`
-            : "ฉบับร่าง — ยังไม่ได้เลือกผู้ชนะ",
-        },
       ],
     },
   ];
@@ -131,8 +129,8 @@ export function buildPriceCompareSpec(
   // ความสูงที่หน้า 1 ถูกกินไปก่อนถึงตารางรายการ (ข้อมูลใบ + คำเตือน) — ใช้คำนวณว่ารายการลงหน้า 1 ได้กี่แถว
   const fieldsSec = sections[0] as Extract<FormSection, { type: "fields" }>;
   const page1Head =
-    SECTION_HEAD + fieldsSec.fields.reduce((h, f) => h + FIELD_ROW * Math.max(1, Math.ceil(((f.value ?? "").length + f.label.length) / 130)), 0) +
-    (warnings.length > 0 ? SECTION_HEAD + 12 + warnings.reduce((h, wn) => h + 16 * estimateLines(wn, 120), 0) : 0);
+    SECTION_HEAD + fieldsSec.fields.reduce((h, f) => h + FIELD_ROW * Math.max(1, Math.ceil(((f.value ?? "").length + f.label.length) / 130)), 0) + SECTION_GAP +
+    (warnings.length > 0 ? SECTION_HEAD + 18 + warnings.reduce((h, wn) => h + 16 * estimateLines(wn, 120), 0) + SECTION_GAP : 0);
 
   // ── ตาราง (แบ่งตามกลุ่มร้าน) ──
   const groups = chunkBalanced(d.quotes, MAX_VENDORS_PER_TABLE);
@@ -159,10 +157,10 @@ export function buildPriceCompareSpec(
         const model = q.lines.find((x) => x.itemId === it.id)?.offeredModel;
         let cell: FormTableCell;
         if (l?.state === "priced") {
+          // "(ต่ำสุด)" ต่อท้ายราคาในบรรทัดเดียวกัน — แยกบรรทัดแล้วทุกแถวสูงขึ้นหนึ่งบรรทัด (ทุกแถวมีร้านที่ถูกสุดเสมอ) รายการเลยล้นหน้าเร็ว
           const lines = [
-            formatMoney2(l.unitPrice),
+            `${formatMoney2(l.unitPrice)}${l.cheapest ? " (ต่ำสุด)" : ""}`,
             `รวม ${formatMoney2(l.lineTotal)}`,
-            ...(l.cheapest ? ["(ต่ำสุด)"] : []),
             ...(l.refDeltaPct != null ? [`${l.refDeltaPct >= 0 ? "+" : ""}${l.refDeltaPct.toFixed(1)}% จากราคาเดิม`] : []),
             ...(model ? [`รุ่น: ${model}`] : []),
           ];
@@ -189,13 +187,15 @@ export function buildPriceCompareSpec(
 
     // ความสูงโดยประมาณของแต่ละแถวรายการ: บรรทัดมากสุดระหว่างชื่อรายการ (wrap ตามความกว้างคอลัมน์ที่เหลือ) กับเซลล์ราคาของร้าน
     const descChars = Math.max(14, Math.floor((762 - (24 + 56 + 76 + group.length * w) - 12) / 4.9));
+    // ตัวอักษรต่อบรรทัดในคอลัมน์ร้าน (กว้าง w หัก padding 12) — ข้อความยาวอย่าง "รุ่น: …" จะ wrap ต้องนับเป็นหลายบรรทัด
+    const vendorChars = Math.max(10, Math.floor((w - 12) / 4.9));
     const rowHeights = itemRows.map((row) => {
-      const lines = Math.max(estimateLines(cellText(row.item), descChars), ...group.map((q) => estimateLines(cellText(row[vk(q)]), 99)));
+      const lines = Math.max(estimateLines(cellText(row.item), descChars), ...group.map((q) => estimateLines(cellText(row[vk(q)]), vendorChars)));
       return lines * LINE_H + ROW_PAD;
     });
     const headerH = Math.max(...group.map((q) => estimateLines(headerOf(q), 22))) * 12 + 9;
     const chrome = SECTION_HEAD + headerH;
-    const summaryH = summaryRows.reduce((h, r) => h + Math.max(...group.map((q) => estimateLines(cellText(r[vk(q)]), 99))) * LINE_H + ROW_PAD, 0);
+    const summaryH = summaryRows.reduce((h, r) => h + Math.max(...group.map((q) => estimateLines(cellText(r[vk(q)]), vendorChars))) * LINE_H + ROW_PAD, 0);
     const firstBudget = PAGE_BODY - chrome - (gi === 0 ? page1Head : 0);
     const itemChunks = packRows(rowHeights, firstBudget, PAGE_BODY - chrome, summaryH).map((idx) => idx.map((i) => itemRows[i]));
     const cols1: FormTableColumn[] = [
@@ -229,7 +229,8 @@ export function buildPriceCompareSpec(
     const rows2: FormTableRow[] = [
       lbl("ระยะส่งมอบ", (q) => (q.deliveryDays != null ? `${q.deliveryDays} วัน` : "ไม่ระบุ")),
       lbl("รับประกัน", (q) => (q.warrantyMonths != null ? `${q.warrantyMonths} เดือน` : "ไม่ระบุ")),
-      lbl("เงื่อนไขชำระเงิน", (q) => q.paymentTerms ?? "ไม่ระบุ"),
+      // ตัดข้อความยาว — ตารางนี้ต้องลงหน้าเดียว (ล้นแล้วได้หน้าไม่มีหัวกระดาษ) ข้อความเต็มดูได้ในระบบ/ใบเสนอราคาที่แนบ
+      lbl("เงื่อนไขชำระเงิน", (q) => (q.paymentTerms ? (q.paymentTerms.length > 60 ? `${q.paymentTerms.slice(0, 57)}...` : q.paymentTerms) : "ไม่ระบุ")),
       lbl("แบบ VAT ของใบเสนอราคา", (q) => VAT_MODE_LABEL[q.vatMode]),
       lbl("ยืนราคาถึง", (q) => (q.validUntilKey ? `${dateOfKey(q.validUntilKey)}${q.expired ? "\n(หมดอายุ)" : ""}` : "ไม่ระบุ")),
       lbl("เอกสารใบเสนอราคาที่แนบ", (q) => (q.attachments.length > 0 ? `แนบ ${q.attachments.length} ไฟล์` : "ไม่ได้แนบ")),
@@ -253,6 +254,7 @@ export function buildPriceCompareSpec(
 
   sections.push({
     type: "terms",
+    pageBreakBefore: true, // ไปอยู่หน้าเดียวกับข้อสรุป+ช่องเซ็นเสมอ (ดูคำเตือนเรื่องหน้าล้นที่หัวไฟล์)
     keepTogether: true, // กล่องสั้น 5 ข้อ — ฉีกข้ามหน้าแล้วอ่านยาก (เจอจริงตอนตรวจ PDF) ให้ยกไปทั้งกล่องถ้าไม่พอ
     heading: "หมายเหตุวิธีคำนวณ",
     // ข้อละบรรทัดเดียว (ดูเหตุผลที่หัวไฟล์) — ห้ามรวมหลายสูตรไว้ในข้อเดียวจนต้อง wrap
@@ -280,7 +282,7 @@ export function buildPriceCompareSpec(
   return {
     org: "โรงพยาบาลซีเมดลีฟวิ่งแคร์",
     subOrg: "ฝ่ายเทคโนโลยีสารสนเทศ",
-    title: "ใบเปรียบเทียบราคา",
+    title: selected ? "ใบเปรียบเทียบราคา" : "ใบเปรียบเทียบราคา (ฉบับร่าง)",
     formCode: d.compareNo,
     date: formatDate(printedAt),
     logo: true,

@@ -93,7 +93,7 @@ test("ยอดสุทธิเป็นแถวเน้น และตั�
 test("ราคาต่ำสุดต่อรายการ = ตัวหนา + '(ต่ำสุด)' (ไม่ใช้ ✓/★ ที่ฟอนต์ไม่มี) · ส่วนต่างจากราคาที่เคยซื้อขึ้นเป็น %", () => {
   const t = tables(buildPriceCompareSpec(detail(THREE()), { name: null, jobTitle: null }, NOW).sections)[0];
   const pc = t.rows[0]; // Desktop PC: ร้าน 1 ถูกสุด
-  assert.deepEqual(pc.v1, { text: "25,900.00\nรวม 51,800.00\n(ต่ำสุด)", bold: true });
+  assert.deepEqual(pc.v1, { text: "25,900.00 (ต่ำสุด)\nรวม 51,800.00", bold: true });
   assert.equal(typeof pc.v2, "string");
   assert.ok(!cellText(pc.v2).includes("ต่ำสุด"));
   const monitor = t.rows[1]; // จอ: มีราคาเคยซื้อ 4,000 → ร้าน 3 (4,200 +VAT = 4,494) ถูกสุด
@@ -134,8 +134,7 @@ test("ร้านไม่เสนอ/ยังไม่กรอก พิม
 test("ฉบับร่าง: ข้อสรุปบอกว่ายังไม่ได้เลือก · เลือกแล้ว: ข้อสรุปมีร้าน อันดับ ยอดสุทธิ เหตุผล และเป็น signatureNote (ติดช่องเซ็น)", () => {
   const draft = buildPriceCompareSpec(detail(THREE()), { name: null, jobTitle: null }, NOW);
   assert.match(draft.signatureNote!, /ฉบับร่าง/);
-  const fields = draft.sections.find((s) => s.type === "fields") as Extract<FormSection, { type: "fields" }>;
-  assert.match(fields.fields.find((f) => f.label === "สถานะ")!.value!, /ฉบับร่าง/);
+  assert.match(draft.title, /ฉบับร่าง/); // สถานะร่างอยู่ที่ชื่อเอกสารทุกหน้า (เดิมเป็นแถว "สถานะ" ที่กินที่หน้า 1)
 
   const signed = buildPriceCompareSpec(detail(THREE(), { selectedQuoteId: 3, selectionReason: "ส่งไวสุด", selectedByName: "ผอ.", selectedAt: NOW.toISOString(), locked: true }), { name: null, jobTitle: null }, NOW);
   assert.match(signed.signatureNote!, /เสนอเลือก ร้าน 3 \(อันดับ 1\) ยอดสุทธิ 68,480\.00 บาท เหตุผล: ส่งไวสุด/);
@@ -240,5 +239,6 @@ test("หมายเหตุวิธีคำนวณเป็นข้อ�
   const terms = spec.sections.find((s) => s.type === "terms") as Extract<FormSection, { type: "terms" }>;
   assert.ok(terms.items.length >= 4);
   assert.equal(terms.keepTogether, true);
+  assert.equal(terms.pageBreakBefore, true); // อยู่หน้าเดียวกับช่องเซ็น — ต่อท้ายตารางคะแนนแล้วล้นเป็นหน้าที่ไม่มีหัวกระดาษ
   for (const it of terms.items) assert.ok(it.length <= 110, `ข้อยาวเกิน 110 ตัวอักษร (${it.length}): ${it}`);
 });

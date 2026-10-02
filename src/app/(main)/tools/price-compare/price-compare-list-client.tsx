@@ -26,28 +26,29 @@ export function PriceCompareListClient({ rows }: { rows: PcListItem[] }) {
   );
 
   const columns: Column<PcListItem>[] = [
-    { key: "compareNo", label: "เลขที่", sortable: true, sortValue: (r) => r.compareNo, filterText: (r) => r.compareNo, render: (r) => <span className="font-mono text-xs" translate="no">{r.compareNo}</span> },
+    { key: "compareNo", label: "เลขที่", sortable: true, sortValue: (r) => r.compareNo, filterText: (r) => r.compareNo, thClassName: "whitespace-nowrap", render: (r) => <span className="whitespace-nowrap font-mono text-xs" translate="no">{r.compareNo}</span> },
     {
       key: "title", label: "เรื่อง", sortable: true, sortValue: (r) => r.title, filterText: (r) => r.title,
-      render: (r) => <p className="min-w-0 break-words font-medium text-foreground">{r.title}</p>,
+      render: (r) => <p className="min-w-[10rem] break-words font-medium text-foreground">{r.title}</p>,
+    },
+    // สถานะอยู่ถัดจากเรื่อง — บนจอ 768–1024px ตารางเลื่อนแนวนอน คอลัมน์ท้ายจะตกขอบ สถานะต้องเห็นเสมอ (วันที่สร้างตกขอบได้)
+    { key: "status", label: "สถานะ", thClassName: "whitespace-nowrap", filterText: (r) => STATUS_LABEL[r.status], render: (r) => <Badge variant={r.status === "selected" ? "active" : "secondary"}>{STATUS_LABEL[r.status]}</Badge> },
+    {
+      key: "counts", label: "รายการ / ร้าน", sortable: true, defaultHidden: true, thClassName: "whitespace-nowrap", sortValue: (r) => r.quoteCount,
+      render: (r) => <span className="whitespace-nowrap text-xs tabular-nums">{r.itemCount} รายการ · {r.quoteCount} ร้าน</span>,
     },
     {
-      key: "counts", label: "รายการ / ร้าน", sortable: true, sortValue: (r) => r.quoteCount,
-      render: (r) => <span className="text-xs tabular-nums">{r.itemCount} รายการ · {r.quoteCount} ร้าน</span>,
-    },
-    {
-      key: "selected", label: "ร้านที่เลือก", sortable: true, sortValue: (r) => r.selectedVendor ?? "", filterText: (r) => r.selectedVendor ?? "",
-      render: (r) => (r.selectedVendor ? <span className="block min-w-0 break-words text-xs">{r.selectedVendor}</span> : <span className="text-xs text-muted-foreground">—</span>),
+      key: "selected", label: "ร้านที่เลือก", sortable: true, thClassName: "whitespace-nowrap", sortValue: (r) => r.selectedVendor ?? "", filterText: (r) => r.selectedVendor ?? "",
+      render: (r) => (r.selectedVendor ? <span className="block min-w-[8rem] break-words text-xs">{r.selectedVendor}</span> : <span className="text-xs text-muted-foreground">—</span>),
     },
     {
       key: "net", label: "ยอดสุทธิ", sortable: true, sortValue: (r) => r.selectedNet ?? -1,
       exportValue: (r) => r.selectedNet ?? "",
-      className: "text-right", thClassName: "text-right",
-      render: (r) => (r.selectedNet != null ? <span className="text-xs tabular-nums">฿{formatMoney2(r.selectedNet)}</span> : <span className="text-xs text-muted-foreground">—</span>),
+      className: "text-right", thClassName: "text-right whitespace-nowrap",
+      render: (r) => (r.selectedNet != null ? <span className="whitespace-nowrap text-xs tabular-nums">฿{formatMoney2(r.selectedNet)}</span> : <span className="text-xs text-muted-foreground">—</span>),
     },
-    { key: "by", label: "ผู้จัดทำ", sortable: true, sortValue: (r) => r.createdByName ?? "", filterText: (r) => r.createdByName ?? "", render: (r) => <span className="text-xs">{r.createdByName ?? "-"}</span> },
-    { key: "createdAt", label: "สร้างเมื่อ", sortable: true, sortValue: (r) => r.createdAt, filterText: (r) => formatDate(r.createdAt), render: (r) => <span className="text-xs">{formatDate(r.createdAt)}</span> },
-    { key: "status", label: "สถานะ", filterText: (r) => STATUS_LABEL[r.status], render: (r) => <Badge variant={r.status === "selected" ? "active" : "secondary"}>{STATUS_LABEL[r.status]}</Badge> },
+    { key: "by", label: "ผู้จัดทำ", sortable: true, defaultHidden: true, thClassName: "whitespace-nowrap", sortValue: (r) => r.createdByName ?? "", filterText: (r) => r.createdByName ?? "", render: (r) => <span className="whitespace-nowrap text-xs">{r.createdByName ?? "-"}</span> },
+    { key: "createdAt", label: "สร้างเมื่อ", sortable: true, thClassName: "whitespace-nowrap", sortValue: (r) => r.createdAt, filterText: (r) => formatDate(r.createdAt), render: (r) => <span className="whitespace-nowrap text-xs">{formatDate(r.createdAt)}</span> },
   ];
 
   const createButton = (

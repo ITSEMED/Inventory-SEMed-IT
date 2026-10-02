@@ -89,7 +89,7 @@ export function SelectWinnerDialog({ data, onClose }: { data: PriceComparisonDet
                       />
                       <span className="min-w-0 flex-1">
                         <span className="flex flex-wrap items-center gap-1.5">
-                          <span className="min-w-0 truncate font-medium text-foreground">{q.vendorName}</span>
+                          <span className="min-w-0 break-words font-medium text-foreground">{q.vendorName}</span>
                           <Badge variant={r?.rank === 1 ? "active" : "secondary"}>{r?.rank != null ? `อันดับ ${r.rank}` : "ไม่มีอันดับ"}</Badge>
                           {q.blacklisted && <Badge variant="destructive">บัญชีดำ</Badge>}
                           {q.expired && <Badge variant="expired">ยืนราคาหมดอายุ</Badge>}

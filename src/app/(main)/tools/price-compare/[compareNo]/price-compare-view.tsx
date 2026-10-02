@@ -96,14 +96,14 @@ export function PriceCompareView({ data }: { data: PriceComparisonDetail }) {
   return (
     <>
       {/* ── แถบปุ่ม: ปุ่มหลักโชว์เสมอ · ที่เหลือเป็นปุ่มเรียง (≥ sm) หรือเมนู ⋯ (มือถือ) ── */}
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
         {!locked && (
-          <Button type="button" variant="primary" className="gap-1.5" disabled={!canAddQuote || pending} onClick={() => setDlg({ k: "quote", quoteId: null })}>
+          <Button type="button" variant="primary" className="gap-1.5 max-sm:px-3" disabled={!canAddQuote || pending} onClick={() => setDlg({ k: "quote", quoteId: null })}>
             <Plus className="h-4 w-4" aria-hidden="true" /> เพิ่มใบเสนอราคา
           </Button>
         )}
         {!locked ? (
-          <Button type="button" variant="outline" className="gap-1.5" disabled={quotes.length === 0 || pending} onClick={() => setDlg({ k: "winner" })}>
+          <Button type="button" variant="outline" className="gap-1.5 max-sm:px-3" disabled={quotes.length === 0 || pending} onClick={() => setDlg({ k: "winner" })}>
             <Trophy className="h-4 w-4" aria-hidden="true" /> เลือกผู้ชนะ
           </Button>
         ) : (

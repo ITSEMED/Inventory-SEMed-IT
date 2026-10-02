@@ -8,8 +8,10 @@ import { VAT_MODE_LABEL, formatMoney2, formatQty, formatScore, type LineResult }
 import type { PcQuote, PriceComparisonDetail } from "@/lib/price-compare-query";
 import { QuoteBadges, dateOfKey } from "./quote-bits";
 
-const FIRST_W = 240;
-const COL_W = 156;
+/** ความกว้างคอลัมน์แรก (ปักซ้าย) — แคบลงบนจอเล็กเพื่อให้เห็นร้านได้มากขึ้น: 768px เห็น ~2 ร้าน, 1024px พอดี 4 ร้าน (วัดจากจอจริง) */
+const FIRST = "w-[150px] min-w-[150px] max-w-[150px] lg:w-[168px] lg:min-w-[168px] lg:max-w-[168px] xl:w-[240px] xl:min-w-[240px] xl:max-w-[240px]";
+/** คอลัมน์ร้าน — กว้างพอสำหรับ "฿999,999.00" ตัวหนา ไม่ตัดบรรทัด */
+const COL = "min-w-[132px]";
 
 /**
  * ตารางเทียบราคาสำหรับจอ ≥ sm — เขียน <table> เองโดยตั้งใจ (ไม่ใช้ DataTable): ต้องมีแถวสรุปยอดคนละชนิดกับแถวรายการ,
@@ -29,13 +31,13 @@ export function ComparisonMatrix({ data, onEdit, onDelete }: {
   const lineOf = (qid: number, itemId: number): LineResult | undefined => rOf(qid)?.lines.find((l) => l.itemId === itemId);
 
   const tone = (qid: number) => (qid === selectedQuoteId ? "bg-primary/[0.05]" : "");
-  const th = "sticky left-0 z-10 w-[240px] min-w-[240px] max-w-[240px] border-b border-r border-border bg-card px-3 py-2.5 text-left align-top text-xs font-medium text-muted-foreground";
+  const th = FIRST + " sticky left-0 z-10 border-b border-r border-border bg-card px-3 py-2.5 text-left align-top text-xs font-medium text-muted-foreground";
   const td = "border-b border-border px-3 py-2.5 text-right align-top tabular-nums";
 
   /** แถวหัวกลุ่ม — เซลล์แรกปักซ้ายเพื่อให้ชื่อกลุ่มไม่หายตอนเลื่อน ที่เหลือเป็นพื้นเดียวกัน */
   const group = (label: string) => (
     <tr>
-      <th scope="rowgroup" className="sticky left-0 z-10 w-[240px] min-w-[240px] border-b border-r border-border bg-muted px-3 py-1.5 text-left text-2xs font-semibold uppercase tracking-wider text-muted-foreground">{label}</th>
+      <th scope="rowgroup" className={cn(FIRST, "sticky left-0 z-10 border-b border-r border-border bg-muted px-3 py-1.5 text-left text-2xs font-semibold uppercase tracking-wider text-muted-foreground")}>{label}</th>
       <td colSpan={n} className="border-b border-border bg-muted" />
     </tr>
   );
@@ -44,15 +46,16 @@ export function ComparisonMatrix({ data, onEdit, onDelete }: {
 
   return (
     <div className="hidden overflow-x-auto rounded-xl border border-border sm:block">
-      <table className="w-full border-separate border-spacing-0 text-sm" style={{ minWidth: FIRST_W + n * COL_W }}>
+      <table className="w-full border-separate border-spacing-0 text-sm">
         <caption className="sr-only">ตารางเปรียบเทียบราคา {data.compareNo} แถวคือรายการและเงื่อนไข คอลัมน์คือร้านที่เสนอราคา</caption>
         <thead>
           <tr>
-            <th scope="col" className="sticky left-0 z-20 w-[240px] min-w-[240px] border-b border-r border-border bg-card px-3 py-3 text-left align-bottom text-xs font-semibold text-muted-foreground">รายการ</th>
+            <th scope="col" className={cn(FIRST, "sticky left-0 z-20 border-b border-r border-border bg-card px-3 py-3 text-left align-bottom text-xs font-semibold text-muted-foreground")}>รายการ</th>
             {quotes.map((q) => (
-              <th key={q.id} scope="col" className={cn("border-b border-border px-3 py-3 text-right align-top font-normal", tone(q.id))} style={{ minWidth: COL_W }}>
-                <div className="ml-auto flex w-full max-w-[188px] min-w-0 flex-col items-end gap-1.5">
-                  <span className="block w-full truncate text-sm font-semibold text-foreground" title={q.vendorName}>{q.vendorName}</span>
+              <th key={q.id} scope="col" className={cn(COL, "border-b border-border px-3 py-3 text-right align-top font-normal", tone(q.id))}>
+                <div className="flex min-w-0 flex-col items-end gap-1.5">
+                  {/* ชื่อร้านคือข้อมูลหลักของคอลัมน์ — ตัดบรรทัดได้ 2 บรรทัด ไม่ตัดท้ายเป็น … ในบรรทัดเดียว (เคยเห็นแค่ "ร้าน …" ทุกคอลัมน์) */}
+                  <span className="line-clamp-2 break-words text-sm font-semibold text-foreground" title={q.vendorName}>{q.vendorName}</span>
                   <div className="flex flex-wrap justify-end gap-1"><QuoteBadges q={q} r={rOf(q.id)} selected={q.id === selectedQuoteId} /></div>
                   {!locked && (
                     <div className="flex items-center gap-1">

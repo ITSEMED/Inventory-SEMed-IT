@@ -269,7 +269,7 @@ export function QuoteFormDialog({ comparisonId, items, quote, justCreated, onClo
             {/* ยอดสุทธิ + ปุ่มปักล่างสุดของหน้าต่าง — ฟอร์มยาวตามจำนวนรายการ ไม่ควรต้องเลื่อนหาปุ่มบันทึก
                 -bottom-6 (ไม่ใช่ bottom-0): DialogContent มี p-6 และเป็นตัวเลื่อนเอง bottom-0 จะปักเหนือขอบ padding 24px
                 ทำให้เนื้อหาที่เลื่อนผ่านโผล่ลอดแถบข้างล่างปุ่ม — เจอจริงตอนทดสอบเบราว์เซอร์ */}
-            <div className="sticky -bottom-6 z-10 -mx-6 -mb-6 grid gap-2 border-t border-border bg-card px-6 py-3">
+            <div className="sticky -bottom-6 z-10 -mx-6 -mb-6 grid gap-2 border-t border-border bg-card px-6 py-2.5 sm:py-3">
               <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
                 <span className="text-xs text-muted-foreground">
                   ยอดสุทธิ{live.money.overridden ? " (ตามใบเสนอราคา)" : " (คำนวณสด)"}
@@ -281,7 +281,8 @@ export function QuoteFormDialog({ comparisonId, items, quote, justCreated, onClo
                 </span>
               </div>
               {live.invalidReason && <p role="alert" className="text-xs text-destructive">{live.invalidReason}</p>}
-              <DialogFooter>
+              {/* มือถือ: ปุ่มเรียงแถวเดียว (ค่าเริ่มต้นของ DialogFooter ซ้อนสองแถว แถบปักล่างเลยสูง ~200px กินจอ 686px ไปเกือบสามส่วน) */}
+              <DialogFooter className="flex-row [&>button]:flex-1 sm:[&>button]:flex-none">
                 <Button type="button" variant="ghost" disabled={pending} onClick={() => guardClose(false, (x) => { if (!x) onClose(); })}>
                   {justCreated ? "ปิด" : "ยกเลิก"}
                 </Button>
