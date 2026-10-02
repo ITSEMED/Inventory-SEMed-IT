@@ -15,7 +15,7 @@ export async function createProblemNote(input: {
   permanentFix?: string | null;
 }): Promise<ActionResult> {
   try {
-    const { email } = await requireCap("asset:write");
+    const { email } = await requireCap("asset:create");
     const kind = input.kind ?? "problem";
     const rootCause = input.rootCause.trim();
     if (!rootCause) return { ok: false, error: kind === "note" ? "กรุณากรอกโน้ต" : "กรุณากรอกสาเหตุที่แท้จริง" };
@@ -42,7 +42,7 @@ export async function markProblemNoteResolved(input: {
   resolved: boolean;
 }): Promise<ActionResult> {
   try {
-    await requireCap("asset:write");
+    await requireCap("asset:update");
     await prisma.assetProblemNote.update({ where: { id: input.id }, data: { resolved: input.resolved } });
     revalidatePath(`/assets/item/${input.assetIdStr}`);
     return { ok: true };

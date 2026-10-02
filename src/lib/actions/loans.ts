@@ -60,7 +60,7 @@ export async function createLoanDirect(input: {
   departmentId?: number | null; purpose: string; startDate: string; endDate: string; note?: string | null;
 }): Promise<ActionResult> {
   try {
-    const op = await requireCap("asset:write");
+    const op = await requireCap("asset:create");
     const borrowerName = input.borrowerName.trim();
     if (!borrowerName) return { success: false, error: "กรุณากรอกชื่อผู้ยืม" };
     const startDate = new Date(input.startDate);
@@ -128,7 +128,7 @@ async function setStatus(id: number, status: "approved" | "cancelled"): Promise<
 
 export async function approveLoan(id: number): Promise<ActionResult> {
   try {
-    const op = await requireCap("asset:write");
+    const op = await requireCap("asset:update");
     const existing = await prisma.assetLoan.findUnique({ where: { id }, select: { id: true, status: true } });
     if (!existing) return { success: false, error: "ไม่พบรายการยืม" };
     // กันอนุมัติซ้ำ — เดิมไม่เช็คสถานะก่อนแตะเลย ถ้าสองคนกดอนุมัติพร้อมกัน (คนละแท็บ) คนหลังจะเขียนทับ
@@ -151,7 +151,7 @@ export async function approveLoan(id: number): Promise<ActionResult> {
   } catch (e) { return { success: false, error: (e as Error).message }; }
 }
 export async function cancelLoan(id: number): Promise<ActionResult> {
-  try { await requireCap("asset:write"); return await setStatus(id, "cancelled"); }
+  try { await requireCap("asset:update"); return await setStatus(id, "cancelled"); }
   catch (e) { return { success: false, error: (e as Error).message }; }
 }
 
@@ -178,7 +178,7 @@ function validateCustodyInput(input: LoanCustodyInput, phase: LoanCustodyPhase):
 /** ขั้น "รับเครื่องแล้ว" (approved → picked_up) พร้อมข้อมูลส่งมอบเต็มชุด */
 export async function markLoanPickedUp(id: number, input: LoanCustodyInput): Promise<ActionResult> {
   try {
-    await requireCap("asset:write");
+    await requireCap("asset:update");
     const err = validateCustodyInput(input, "handover");
     if (err) return { success: false, error: err };
     const existing = await prisma.assetLoan.findUnique({ where: { id }, select: { id: true, status: true } });
@@ -217,7 +217,7 @@ export async function markLoanPickedUp(id: number, input: LoanCustodyInput): Pro
 /** ขั้น "คืนแล้ว" (picked_up → returned) พร้อมข้อมูลรับคืนเต็มชุด */
 export async function markLoanReturned(id: number, input: LoanCustodyInput): Promise<ActionResult> {
   try {
-    await requireCap("asset:write");
+    await requireCap("asset:update");
     const err = validateCustodyInput(input, "returned");
     if (err) return { success: false, error: err };
     // ของที่ไม่ครบตอนคืนต้องมีเหตุผลกำกับเสมอ — เช็คซ้ำฝั่ง server กันเคส client ข้ามการตรวจ
@@ -259,7 +259,7 @@ export async function markLoanReturned(id: number, input: LoanCustodyInput): Pro
 /** ตั้งค่าว่าเครื่องนี้ให้ยืมชั่วคราวได้ไหม — ใช้ทีละเครื่องหรือ bulk ก็ได้ (ส่ง assetIds หลายตัว) */
 export async function setAssetsLoanable(assetIds: number[], isLoanable: boolean): Promise<ActionResult> {
   try {
-    await requireCap("asset:write");
+    await requireCap("asset:update");
     if (assetIds.length === 0) return { success: false, error: "ไม่ได้เลือกเครื่อง" };
     await prisma.asset.updateMany({ where: { id: { in: assetIds } }, data: { isLoanable } });
     revalidateAll();
@@ -273,7 +273,7 @@ export async function setAssetsLoanable(assetIds: number[], isLoanable: boolean)
 /** แก้รายการของแถมเริ่มต้นของเครื่อง (ใบยืมที่สร้างไปแล้วเก็บสำเนาของตัวเอง ไม่เปลี่ยนตามอันนี้) */
 export async function setAssetLoanAccessories(assetId: number, items: string[]): Promise<ActionResult> {
   try {
-    await requireCap("asset:write");
+    await requireCap("asset:update");
     const cleaned = items.map((s) => s.trim()).filter(Boolean);
     await prisma.asset.update({ where: { id: assetId }, data: { loanAccessories: cleaned } });
     updateTag(LOOKUP_TAGS.loanAccessories);
@@ -295,7 +295,7 @@ export async function setAssetLoanAccessories(assetId: number, items: string[]):
  */
 export async function extendLoan(input: { id: number; newEndDate: string; reason: string }): Promise<ActionResult> {
   try {
-    const op = await requireCap("asset:write");
+    const op = await requireCap("asset:update");
     const reason = input.reason.trim();
     const newEnd = new Date(input.newEndDate);
 
@@ -338,7 +338,7 @@ export async function updateLoanBorrower(input: {
   departmentId?: number | null; purpose: string; note?: string | null;
 }): Promise<ActionResult> {
   try {
-    await requireCap("asset:write");
+    await requireCap("asset:update");
     const borrowerName = input.borrowerName.trim();
     if (!borrowerName) return { success: false, error: "กรุณากรอกชื่อผู้ยืม" };
     const purpose = input.purpose.trim();

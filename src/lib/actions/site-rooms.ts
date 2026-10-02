@@ -45,7 +45,7 @@ export async function createRoomForSite(input: {
   assignable?: boolean;
 }): Promise<ActionResult> {
   try {
-    await requireCap("network:write");
+    await requireCap("network:create");
     const label = input.label.trim();
     if (!label) return { success: false, error: "กรุณากรอกชื่อห้อง" };
 

@@ -78,7 +78,7 @@ export async function createPmSchedule(input: {
   checklistLabels: string[];
 }): Promise<ActionResult> {
   try {
-    const { email } = await requireCap("pm:write");
+    const { email } = await requireCap("pm:create");
     // ตอนนี้ไม่มี validation ค่า deviceType เลย พึ่ง Postgres enum อย่างเดียว — server action เรียกตรง
     // ได้จากนอก UI ก็ได้ (bypass TS) กันด้วย PM_TYPE_MAP ที่เป็นแหล่งความจริงเดียวกับ dropdown
     if (!PM_TYPE_MAP[input.deviceType]) return { success: false, error: "ประเภทงาน PM ไม่ถูกต้อง" };
@@ -142,7 +142,7 @@ export async function createPmSchedule(input: {
  *  ก็ตาม — เก็บ event แยกไว้เป็นหลักฐานว่าค่านี้มาจากคนติ๊กเอง ไม่ใช่ระบบ (ดู docs/adr/0009) */
 export async function updatePmChecklistItem(itemId: number, checked: boolean): Promise<ActionResult> {
   try {
-    const op = await requireCap("pm:write");
+    const op = await requireCap("pm:update");
     const item = await prisma.pmChecklistItem.findUnique({ where: { id: itemId }, select: { label: true, scheduleId: true } });
     await prisma.$transaction([
       prisma.pmChecklistItem.update({ where: { id: itemId }, data: { checked, manualOverride: true } }),
@@ -163,7 +163,7 @@ export async function updatePmChecklistItem(itemId: number, checked: boolean): P
 /** บันทึกความคืบหน้า (ยังไม่ปิดงาน) */
 export async function savePmProgress(scheduleId: number, notes?: string): Promise<ActionResult> {
   try {
-    const { email } = await requireCap("pm:write");
+    const { email } = await requireCap("pm:update");
     const schedule = await prisma.pmSchedule.findUnique({ where: { id: scheduleId }, select: { status: true, pmNo: true } });
     if (!schedule) return { success: false, error: "ไม่พบแผน PM นี้" };
 
@@ -187,7 +187,7 @@ export async function savePmProgress(scheduleId: number, notes?: string): Promis
  *  result: ผลตรวจจริงตามที่ช่างเลือกตอนปิดงาน — เดิมฮาร์ดโค้ด "ผ่าน" เสมอแม้เจอปัญหา แก้ให้ตรงกับจริง */
 export async function completePmSchedule(scheduleId: number, notes?: string, result: "ผ่าน" | "ไม่ผ่าน" = "ผ่าน"): Promise<ActionResult> {
   try {
-    const { email } = await requireCap("pm:write");
+    const { email } = await requireCap("pm:update");
     const completedDate = new Date();
     let pmNo = "";
     await prisma.$transaction(async (tx) => {
@@ -233,7 +233,7 @@ export async function createPmBatch(input: {
   assets: { assetId: number; deviceName: string; location?: string | null }[];
 }): Promise<ActionResult & { created?: number }> {
   try {
-    const { email } = await requireCap("pm:write");
+    const { email } = await requireCap("pm:create");
     if (!PM_TYPE_MAP[input.deviceType]) return { success: false, error: "ประเภทงาน PM ไม่ถูกต้อง" };
     if (!input.title?.trim()) return { success: false, error: "กรุณาระบุชื่อรอบ PM" };
     if (!input.assets?.length) return { success: false, error: "กรุณาเลือกอย่างน้อย 1 เครื่อง" };
@@ -309,7 +309,7 @@ export async function createPmBatch(input: {
  */
 export async function deletePmSchedule(id: number): Promise<ActionResult> {
   try {
-    const { email } = await requireCap("pm:write");
+    const { email } = await requireCap("pm:delete");
     const task = await prisma.pmSchedule.findUnique({ where: { id }, select: { pmNo: true, deletedAt: true } });
     if (!task) return { success: false, error: "ไม่พบแผน PM นี้" };
     if (task.deletedAt) return { success: false, error: "แผนนี้ถูกลบไปแล้ว" };
@@ -329,7 +329,7 @@ export async function deletePmSchedule(id: number): Promise<ActionResult> {
  */
 export async function deletePmBatch(id: number): Promise<ActionResult> {
   try {
-    const { email } = await requireCap("pm:write");
+    const { email } = await requireCap("pm:delete");
     const batch = await prisma.pmBatch.findUnique({ where: { id }, select: { batchNo: true, deletedAt: true } });
     if (!batch) return { success: false, error: "ไม่พบรอบ PM นี้" };
     if (batch.deletedAt) return { success: false, error: "รอบนี้ถูกลบไปแล้ว" };

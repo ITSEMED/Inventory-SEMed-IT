@@ -66,7 +66,7 @@ type ComponentInput = {
 /** เพิ่มชิ้นส่วนคอมพิวเตอร์ (BOM) — ใช้กับเครื่อง custom build ที่แต่ละชิ้นมีประกัน/serial ต่างกัน */
 export async function addComponent(input: ComponentInput & { assetId: number }): Promise<ActionResult> {
   try {
-    await requireCap("asset:write");
+    await requireCap("asset:create");
     await prisma.assetComponent.create({
       data: {
         assetId: input.assetId,
@@ -96,7 +96,7 @@ export async function addComponent(input: ComponentInput & { assetId: number }):
 /** แก้ไขข้อมูลชิ้นส่วน (แก้ typo, อัปเดตประกัน ฯลฯ) */
 export async function updateComponent(id: number, input: ComponentInput): Promise<ActionResult> {
   try {
-    await requireCap("asset:write");
+    await requireCap("asset:update");
     const before = await prisma.assetComponent.findUnique({ where: { id }, select: { componentType: true } });
     const row = await prisma.assetComponent.update({
       where: { id },
@@ -135,7 +135,7 @@ export async function updateComponent(id: number, input: ComponentInput): Promis
 /** ถอดชิ้นส่วนออกจากเครื่อง (เก็บประวัติไว้) — เช่น เปลี่ยน SSD ลูกเก่าถูกถอดออก */
 export async function markComponentRemoved(id: number, removedDate?: string | null): Promise<ActionResult> {
   try {
-    await requireCap("asset:write");
+    await requireCap("asset:update");
     const row = await prisma.assetComponent.update({
       where: { id },
       data: { status: "removed", removedDate: toDate(removedDate) ?? new Date() },
@@ -151,7 +151,7 @@ export async function markComponentRemoved(id: number, removedDate?: string | nu
 /** คืนสถานะชิ้นส่วนเป็น active (แก้ไขกรณีถอดผิด) */
 export async function reactivateComponent(id: number): Promise<ActionResult> {
   try {
-    await requireCap("asset:write");
+    await requireCap("asset:update");
     const row = await prisma.assetComponent.update({
       where: { id },
       data: { status: "active", removedDate: null },
@@ -167,7 +167,7 @@ export async function reactivateComponent(id: number): Promise<ActionResult> {
 /** ลบข้อมูลชิ้นส่วนถาวร — ใช้เฉพาะกรณีบันทึกผิดพลาดเท่านั้น (ไม่ใช่กรณีถอดออกจริง ให้ใช้ markComponentRemoved) */
 export async function deleteComponent(id: number): Promise<ActionResult> {
   try {
-    await requireCap("asset:write");
+    await requireCap("asset:update");
     const row = await prisma.assetComponent.delete({ where: { id } });
     await syncComponentSpec(prisma, row.assetId, row.componentType);
     revalidatePath("/assets/item/[assetId]", "page");

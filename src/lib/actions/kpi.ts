@@ -40,7 +40,7 @@ export async function saveKpiEntry(input: {
   /** null = ล้างค่าที่เคยกรอกไว้ (ต่างจาก 0 ที่แปลว่า "มีค่าและเป็นศูนย์จริง") */
   value: number | null;
 }): Promise<ActionResult> {
-  const op = await requireCap("kpi:write");
+  const op = await requireCap("kpi:update");
   try {
     const metric = await prisma.kpiMetric.findUnique({
       where: { id: input.metricId },
@@ -100,7 +100,7 @@ export async function saveKpiNote(input: {
   fixStatus?: string | null;
   remark?: string | null;
 }): Promise<ActionResult> {
-  const op = await requireCap("kpi:write");
+  const op = await requireCap("kpi:update");
   try {
     await assertUnlocked(input.metricId, input.periodYear, input.periodMonth);
     const data = {
@@ -149,7 +149,7 @@ export async function lockKpiPeriod(input: {
   periodMonth: number;
   snapshot: { inputs: Record<string, number | null>; value: number | null };
 }): Promise<ActionResult> {
-  const op = await requireCap("kpi:write");
+  const op = await requireCap("kpi:update");
   try {
     const key = {
       metricId: input.metricId,

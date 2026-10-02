@@ -15,7 +15,7 @@ export async function markInspection(input: {
   notes?: string | null;
 }): Promise<ActionResult> {
   try {
-    const { email } = await requireCap("asset:write");
+    const { email } = await requireCap("asset:update");
     await prisma.assetInspection.upsert({
       where: { assetId_fiscalYear: { assetId: input.assetId, fiscalYear: input.fiscalYear } },
       create: {
@@ -41,7 +41,7 @@ export async function markInspection(input: {
 
 export async function removeInspection(input: { assetId: number; fiscalYear: number }): Promise<ActionResult> {
   try {
-    await requireCap("asset:write");
+    await requireCap("asset:update");
     await prisma.assetInspection.delete({
       where: { assetId_fiscalYear: { assetId: input.assetId, fiscalYear: input.fiscalYear } },
     });

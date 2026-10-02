@@ -46,7 +46,7 @@ export async function createMaintenanceVisit(input: {
   /** roundId = รอบที่ 1 ที่ถูกสร้างพร้อมใบงาน — ผู้เรียกใช้ผูกลายเซ็นแรกเข้ากับรอบนั้น */
 }): Promise<ActionResult & { roundId?: number }> {
   try {
-    const op = await requireCap("repair:write");
+    const op = await requireCap("repair:create");
     const asset = await prisma.asset.findUnique({ where: { id: input.assetId }, select: { id: true } });
     if (!asset) return { success: false, error: "ไม่พบอุปกรณ์" };
     const date = new Date(input.visitDate);
@@ -170,7 +170,7 @@ function roundData(input: RoundFields) {
 
 export async function addVisitRound(visitId: number, input: RoundFields): Promise<ActionResult> {
   try {
-    await requireCap("repair:write");
+    await requireCap("repair:create");
     const bad = validateRound(input);
     if (bad) return { success: false, error: bad };
     const visit = await prisma.maintenanceVisit.findUnique({ where: { id: visitId }, select: { assetId: true, deletedAt: true } });
@@ -195,7 +195,7 @@ export async function addVisitRound(visitId: number, input: RoundFields): Promis
 
 export async function updateVisitRound(roundId: number, input: RoundFields): Promise<ActionResult> {
   try {
-    await requireCap("repair:write");
+    await requireCap("repair:update");
     const bad = validateRound(input);
     if (bad) return { success: false, error: bad };
     const round = await prisma.maintenanceVisitRound.findUnique({
@@ -218,7 +218,7 @@ export async function updateVisitRound(roundId: number, input: RoundFields): Pro
 
 export async function deleteVisitRound(roundId: number): Promise<ActionResult> {
   try {
-    await requireCap("repair:write");
+    await requireCap("repair:delete");
     const round = await prisma.maintenanceVisitRound.findUnique({
       where: { id: roundId },
       select: { visitId: true, signaturePath: true, visit: { select: { assetId: true } } },
@@ -247,7 +247,7 @@ export async function deleteVisitRound(roundId: number): Promise<ActionResult> {
  */
 export async function signVisitRound(roundId: number, signatureDataUrl: string, technicianName: string): Promise<ActionResult> {
   try {
-    await requireCap("repair:write");
+    await requireCap("repair:update");
     if (!signatureDataUrl.startsWith("data:image/png;base64,")) return { success: false, error: "รูปแบบลายเซ็นไม่ถูกต้อง" };
     if (!technicianName.trim()) return { success: false, error: "กรุณากรอกชื่อช่าง" };
     const round = await prisma.maintenanceVisitRound.findUnique({
@@ -283,7 +283,7 @@ export async function signVisitRound(roundId: number, signatureDataUrl: string, 
 
 export async function clearVisitRoundSignature(roundId: number): Promise<ActionResult> {
   try {
-    await requireCap("repair:write");
+    await requireCap("repair:update");
     const round = await prisma.maintenanceVisitRound.findUnique({
       where: { id: roundId },
       select: { signaturePath: true, visit: { select: { assetId: true } } },
@@ -301,7 +301,7 @@ export async function clearVisitRoundSignature(roundId: number): Promise<ActionR
 /** วันจบงาน — แยกจากวันที่เข้า (visitDate) เพราะช่างอาจเข้าวันหนึ่งแต่จบงานอีกวัน (รอของ/นัดหลายรอบ) */
 export async function setVisitCompletedDate(visitId: number, completedDate: string | null): Promise<ActionResult> {
   try {
-    await requireCap("repair:write");
+    await requireCap("repair:update");
     const existing = await prisma.maintenanceVisit.findUnique({ where: { id: visitId }, select: { assetId: true, deletedAt: true } });
     if (!existing || existing.deletedAt) return { success: false, error: "ไม่พบรายการ" };
     const date = completedDate ? new Date(completedDate) : null;
@@ -324,7 +324,7 @@ export async function updateVisitHeader(
   input: { kind: "corrective" | "preventive"; vendorName?: string | null },
 ): Promise<ActionResult> {
   try {
-    await requireCap("repair:write");
+    await requireCap("repair:update");
     const existing = await prisma.maintenanceVisit.findUnique({ where: { id: visitId }, select: { assetId: true, deletedAt: true } });
     if (!existing || existing.deletedAt) return { success: false, error: "ไม่พบรายการ" };
 
@@ -343,7 +343,7 @@ export async function updateVisitDetails(
   input: { workSummary?: string | null; laborCost?: number | null; parts: PartInput[] },
 ): Promise<ActionResult> {
   try {
-    await requireCap("repair:write");
+    await requireCap("repair:update");
     const clean = input.parts
       .filter((p) => p.name.trim() !== "")
       .map((p) => ({
@@ -400,18 +400,18 @@ async function setStatus(visitId: number, status: "open" | "completed" | "cancel
 }
 
 export async function completeMaintenanceVisit(visitId: number): Promise<ActionResult> {
-  try { await requireCap("repair:write"); return await setStatus(visitId, "completed"); }
+  try { await requireCap("repair:update"); return await setStatus(visitId, "completed"); }
   catch (e) { return { success: false, error: (e as Error).message }; }
 }
 
 export async function cancelMaintenanceVisit(visitId: number): Promise<ActionResult> {
-  try { await requireCap("repair:write"); return await setStatus(visitId, "cancelled"); }
+  try { await requireCap("repair:update"); return await setStatus(visitId, "cancelled"); }
   catch (e) { return { success: false, error: (e as Error).message }; }
 }
 
 export async function deleteMaintenanceVisit(visitId: number): Promise<ActionResult> {
   try {
-    await requireCap("repair:write");
+    await requireCap("repair:delete");
     const existing = await prisma.maintenanceVisit.findUnique({ where: { id: visitId }, select: { assetId: true, signaturePath: true } });
     if (!existing) return { success: false, error: "ไม่พบรายการ" };
     await prisma.maintenanceVisit.update({ where: { id: visitId }, data: { deletedAt: new Date() } });

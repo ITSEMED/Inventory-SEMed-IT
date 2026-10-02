@@ -48,7 +48,7 @@ function revalidateAll(assetIds?: number[]) {
 
 export async function createContract(input: ContractInput): Promise<ActionResult> {
   try {
-    const op = await requireCap("contract:write");
+    const op = await requireCap("contract:create");
     const title = input.title.trim();
     if (!title) return { success: false, error: "กรุณากรอกชื่อสัญญา" };
     const startDate = new Date(input.startDate);
@@ -108,7 +108,7 @@ export async function createContract(input: ContractInput): Promise<ActionResult
 
 export async function updateContract(id: number, input: ContractInput): Promise<ActionResult> {
   try {
-    const op = await requireCap("contract:write");
+    const op = await requireCap("contract:update");
     const title = input.title.trim();
     if (!title) return { success: false, error: "กรุณากรอกชื่อสัญญา" };
     const startDate = new Date(input.startDate);
@@ -151,7 +151,7 @@ export async function updateContract(id: number, input: ContractInput): Promise<
 
 export async function deleteContract(id: number): Promise<ActionResult> {
   try {
-    const op = await requireCap("contract:write");
+    const op = await requireCap("contract:delete");
     const existing = await prisma.contract.findUnique({ where: { id }, select: { title: true, assets: { select: { assetId: true } } } });
     if (!existing) return { success: false, error: "ไม่พบสัญญา" };
     await prisma.contract.update({ where: { id }, data: { deletedAt: new Date() } });

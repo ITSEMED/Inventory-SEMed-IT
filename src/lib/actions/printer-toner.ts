@@ -25,7 +25,7 @@ export async function addTonerReplacement(input: {
   notes?: string | null;
 }): Promise<ActionResult> {
   try {
-    const { email } = await requireCap("asset:write");
+    const { email } = await requireCap("asset:create");
 
     const replacedDate = parseDateInput(input.replacedDate);
     if (!replacedDate) return { success: false, error: "วันที่เปลี่ยนหมึกไม่ถูกต้อง" };
@@ -66,7 +66,7 @@ export async function addTonerReplacement(input: {
 /** ลบประวัติการเปลี่ยนหมึก 1 รายการ */
 export async function deleteTonerReplacement(id: number, assetId: number): Promise<ActionResult> {
   try {
-    const { email } = await requireCap("asset:write");
+    const { email } = await requireCap("asset:update");
     await prisma.printerTonerReplacement.delete({ where: { id } });
     await logAudit({
       entity: "asset",

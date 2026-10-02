@@ -81,7 +81,7 @@ export async function createProcurementRequest(input: {
   items: ProcItemInput[];
 }): Promise<ActionResult & { requestNo?: string }> {
   try {
-    const op = await requireCap("procurement:write");
+    const op = await requireCap("procurement:create");
     if (!input.reporterName?.trim()) return { success: false, error: "ต้องระบุชื่อผู้ขอ" };
     const bad = validateItems(input.items.map((i) => ({ itemDescription: i.itemDescription, quantity: i.quantity ?? 1 })));
     if (bad) return { success: false, error: bad };
@@ -143,7 +143,7 @@ export async function createProcurementRequest(input: {
  */
 export async function setProcStatus(id: number, status: "requested" | "verified", note?: string | null): Promise<ActionResult> {
   try {
-    const op = await requireCap("procurement:write");
+    const op = await requireCap("procurement:update");
     if (status !== "requested" && status !== "verified") return { success: false, error: "สถานะนี้ตั้งเองไม่ได้" };
     const req = await prisma.procurementRequest.findUnique({
       where: { id },
@@ -172,7 +172,7 @@ export async function setProcStatus(id: number, status: "requested" | "verified"
 // ── ตีกลับ ────────────────────────────────────────────────────────────────────
 export async function rejectRequest(id: number, reason: string): Promise<ActionResult> {
   try {
-    const op = await requireCap("procurement:write");
+    const op = await requireCap("procurement:update");
     if (!reason?.trim()) return { success: false, error: "กรุณาระบุเหตุผลที่ไม่อนุมัติ" };
     // เดิมไม่เช็คสถานะปัจจุบันเลย ต่างจาก setProcStatus/addRequestItem ในไฟล์เดียวกันที่มี guard —
     // ตีกลับใบที่จ่ายของไปแล้ว (issued) หรือตีกลับซ้ำได้โดยไม่มี error ใดๆ
@@ -204,7 +204,7 @@ export async function rejectRequest(id: number, reason: string): Promise<ActionR
 // ── เปิดเคสใหม่ (ย้อนจากตีกลับ/ยกเลิก → รอดำเนินการ) กันกดพลาด ────────────────────
 export async function reopenProcRequest(id: number): Promise<ActionResult> {
   try {
-    const op = await requireCap("procurement:write");
+    const op = await requireCap("procurement:update");
     const req = await prisma.procurementRequest.findUnique({ where: { id }, select: { status: true } });
     if (!req) return { success: false, error: "ไม่พบคำร้อง" };
     if (req.status !== "rejected" && req.status !== "cancelled") return { success: false, error: "เปิดใหม่ได้เฉพาะคำร้องที่ตีกลับหรือยกเลิก" };
@@ -237,7 +237,7 @@ export async function receiveItemToStock(itemId: number, input: {
   note?: string | null;
 }): Promise<ActionResult & { stockItemId?: number }> {
   try {
-    const op = await requireCap("procurement:write");
+    const op = await requireCap("procurement:create");
     const item = await prisma.procurementRequestItem.findUnique({
       where: { id: itemId },
       include: { request: { select: { id: true, requestNo: true, status: true, poNumber: true } } },
@@ -323,7 +323,7 @@ export type IssueItemInput = {
  */
 export async function issueRequestItem(itemId: number, input: IssueItemInput): Promise<ActionResult & { createdAssetId?: string }> {
   try {
-    const op = await requireCap("procurement:write");
+    const op = await requireCap("procurement:create");
     const item = await prisma.procurementRequestItem.findUnique({
       where: { id: itemId },
       include: { request: { select: { id: true, requestNo: true, poNumber: true, departmentId: true, status: true } } },
@@ -500,7 +500,7 @@ export async function issueRequestItem(itemId: number, input: IssueItemInput): P
 // ── ยกเลิก / ลบ (soft-delete → ถังขยะ) ───────────────────────────────────────
 export async function cancelRequest(id: number, reason: string): Promise<ActionResult> {
   try {
-    const op = await requireCap("procurement:write");
+    const op = await requireCap("procurement:update");
     if (!reason?.trim()) return { success: false, error: "กรุณาระบุเหตุผลที่ยกเลิก" };
     // เดิมไม่เช็คสถานะปัจจุบันเลย — ยกเลิกใบที่ issued แล้วได้ ทำให้ ProcurementRequest.status="cancelled"
     // ทั้งที่ ProcurementRequestItem.status ของรายการข้างในยังเป็น "issued" (ของออกไปแล้วจริง) ขัดกันเอง
@@ -529,7 +529,7 @@ export async function cancelRequest(id: number, reason: string): Promise<ActionR
 
 export async function deleteRequest(id: number): Promise<ActionResult> {
   try {
-    const op = await requireCap("procurement:write");
+    const op = await requireCap("procurement:delete");
     await prisma.procurementRequest.update({ where: { id }, data: { deletedAt: new Date() } });
     await auditReq(id, "delete", "ลบคำร้อง (ย้ายไปถังขยะ)", op.email);
     revalidate();
@@ -566,7 +566,7 @@ export async function updateRequestHeader(id: number, input: {
   neededByDate: string | null; priority: RequestPriority; reason: string | null; reporterPhone: string | null;
 }): Promise<ActionResult> {
   try {
-    const op = await requireCap("procurement:write");
+    const op = await requireCap("procurement:update");
     const name = input.reporterName?.trim();
     if (!name) return { success: false, error: "กรุณาระบุชื่อผู้ขอ" };
     if (!["low", "medium", "high"].includes(input.priority)) return { success: false, error: "ความเร่งด่วนไม่ถูกต้อง" };
@@ -614,7 +614,7 @@ export async function updateRequestHeader(id: number, input: {
 
 export async function addRequestItem(requestId: number, input: ProcItemInput): Promise<ActionResult> {
   try {
-    const op = await requireCap("procurement:write");
+    const op = await requireCap("procurement:create");
     if (!input.itemDescription?.trim()) return { success: false, error: "ต้องระบุอุปกรณ์" };
     const req = await prisma.procurementRequest.findUnique({ where: { id: requestId }, select: { status: true } });
     if (!req) return { success: false, error: "ไม่พบคำร้อง" };
@@ -643,7 +643,7 @@ export async function addRequestItem(requestId: number, input: ProcItemInput): P
 
 export async function updateRequestItem(itemId: number, input: ProcItemInput): Promise<ActionResult> {
   try {
-    const op = await requireCap("procurement:write");
+    const op = await requireCap("procurement:update");
     const item = await prisma.procurementRequestItem.findUnique({ where: { id: itemId } });
     if (!item) return { success: false, error: "ไม่พบรายการ" };
     if (item.status === "issued") return { success: false, error: "รายการที่จ่ายแล้วแก้ไม่ได้" };
@@ -670,7 +670,7 @@ export async function updateRequestItem(itemId: number, input: ProcItemInput): P
 
 export async function cancelRequestItem(itemId: number, reason?: string | null): Promise<ActionResult> {
   try {
-    const op = await requireCap("procurement:write");
+    const op = await requireCap("procurement:update");
     const item = await prisma.procurementRequestItem.findUnique({ where: { id: itemId } });
     if (!item) return { success: false, error: "ไม่พบรายการ" };
     if (item.status === "issued") return { success: false, error: "รายการที่จ่ายแล้วตัดออกไม่ได้" };
@@ -695,7 +695,7 @@ export async function cancelRequestItem(itemId: number, reason?: string | null):
  */
 export async function rejectRequestItem(itemId: number, reason: string): Promise<ActionResult> {
   try {
-    const op = await requireCap("procurement:write");
+    const op = await requireCap("procurement:update");
     if (!reason?.trim()) return { success: false, error: "กรุณาระบุเหตุผลที่ไม่อนุมัติ" };
     const item = await prisma.procurementRequestItem.findUnique({
       where: { id: itemId },
@@ -722,7 +722,7 @@ export async function rejectRequestItem(itemId: number, reason: string): Promise
 /** ตั้งรายการเป็น "รอของเข้า" แล้วไปจ่ายรายการอื่นต่อ */
 export async function markItemAwaitingStock(itemId: number): Promise<ActionResult> {
   try {
-    const op = await requireCap("procurement:write");
+    const op = await requireCap("procurement:update");
     const item = await prisma.procurementRequestItem.findUnique({ where: { id: itemId } });
     if (!item) return { success: false, error: "ไม่พบรายการ" };
     if (item.status !== "pending") return { success: false, error: "ตั้งรอของเข้าได้เฉพาะรายการที่รอตัดสิน" };

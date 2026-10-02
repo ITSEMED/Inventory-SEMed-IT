@@ -17,7 +17,7 @@ export async function RcaEntry({ where, prefill, className }: {
   prefill: RcaPrefill;
   className?: string;
 }) {
-  if (!(await hasCap("rca:write"))) return null;
+  if (!(await hasCap("rca:update"))) return null;
   const [cases, owners, op] = await Promise.all([
     prisma.rcaCase.findMany({
       where: { deletedAt: null, status: { not: "cancelled" }, ...where },

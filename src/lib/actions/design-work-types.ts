@@ -16,7 +16,7 @@ import { DESIGN_WORK_TYPES_KEY, normalizeDesignWorkTypes } from "@/lib/design/wo
  */
 export async function saveDesignWorkTypes(list: string[]): Promise<{ ok: boolean; error?: string }> {
   try {
-    const op = await requireCap("masterdata:write");
+    const op = await requireCap("masterdata:update");
     const clean = normalizeDesignWorkTypes(list);
     if (clean.length === 0) return { ok: false, error: "ต้องมีอย่างน้อย 1 ตัวเลือก" };
     if (clean.some((x) => x.length > 60)) return { ok: false, error: "ชื่อตัวเลือกยาวเกิน 60 ตัวอักษร" };

@@ -23,7 +23,7 @@ export async function getAppSettings(keys: string[]): Promise<Record<string, str
 /** บันทึกหลายค่า (upsert) */
 export async function setAppSettings(values: Record<string, string>): Promise<ActionResult> {
   try {
-    await requireCap("repair:write");
+    await requireCap("repair:update");
     await prisma.$transaction(
       Object.entries(values).map(([key, value]) =>
         prisma.appSetting.upsert({ where: { key }, update: { value: value.trim() || null }, create: { key, value: value.trim() || null } })
@@ -39,7 +39,7 @@ export async function setAppSettings(values: Record<string, string>): Promise<Ac
 /** บันทึกค่าตั้งค่าระบบ Ticket (SLA/ไฟล์/retention/discord/ป้าย) แล้ว revalidate หน้าที่ใช้ค่า */
 export async function saveTicketConfig(values: Record<string, string>): Promise<ActionResult> {
   try {
-    await requireCap("repair:write");
+    await requireCap("repair:update");
     await prisma.$transaction(
       Object.entries(values).map(([key, value]) =>
         prisma.appSetting.upsert({ where: { key }, update: { value: value.trim() || null }, create: { key, value: value.trim() || null } })

@@ -40,7 +40,7 @@ export default async function KpiMetricPage({
   const aiEnabled = isGeminiConfigured();
   const [data, canWrite, canAdmin, pdfTemplate] = await Promise.all([
     loadKpiYear(year, { metricKey }),
-    hasCap("kpi:write"),
+    hasCap("kpi:update"),
     hasCap("kpi:admin"),
     // มีแม่แบบ FM-MR-16-1 วางตำแหน่งช่องไว้แล้วหรือยัง — โผล่ปุ่ม "พิมพ์ PDF" เฉพาะตอนพร้อมใช้จริง
     prisma.kpiFormTemplate.findFirst({ where: { fields: { some: {} } }, select: { id: true } }),
@@ -179,7 +179,7 @@ export default async function KpiMetricPage({
       >
         {!canWrite && (
           <p className="mb-2 text-xs text-muted-foreground">
-            บัญชีของคุณไม่มีสิทธิ์กรอกผล KPI (ต้องมีสิทธิ์ <code>kpi:write</code>) — ดูได้อย่างเดียว
+            บัญชีของคุณไม่มีสิทธิ์กรอกผล KPI (ต้องมีสิทธิ์ <code>kpi:update</code>) — ดูได้อย่างเดียว
           </p>
         )}
         <KpiEntryTable

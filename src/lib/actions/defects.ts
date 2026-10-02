@@ -16,7 +16,7 @@ type ActionResult = { ok: boolean; error?: string };
  */
 export async function deleteDefectEntry(movementId: number, reason?: string): Promise<ActionResult> {
   try {
-    const { email } = await requireCap("asset:write");
+    const { email } = await requireCap("asset:update");
     const mv = await prisma.assetMovement.findUnique({
       where: { id: movementId },
       // ดึงรหัสอุปกรณ์ที่คนอ่านออกมาด้วย ไว้ใส่ entityRef ของ audit log (assetId ในตารางนี้เป็น FK ตัวเลข)
@@ -63,7 +63,7 @@ export async function updateDefectEntry(input: {
   movementType?: "retire" | "lost";
 }): Promise<ActionResult> {
   try {
-    const { email } = await requireCap("asset:write");
+    const { email } = await requireCap("asset:update");
     const mv = await prisma.assetMovement.findUnique({ where: { id: input.movementId } });
     if (!mv) return { ok: false, error: "ไม่พบรายการ" };
     if (mv.voidedAt) return { ok: false, error: "รายการนี้ถูกยกเลิกไปแล้ว" };

@@ -12,7 +12,7 @@ import { RequestStreamManager } from "./request-stream-manager";
 export const dynamic = "force-dynamic";
 
 export default async function RequestStreamsSettingsPage() {
-  await requireCap("masterdata:write");
+  await requireCap("masterdata:create");
 
   const [streams, cfg] = await Promise.all([
     prisma.requestStream.findMany({ where: { deletedAt: null }, orderBy: { sortOrder: "asc" } }),

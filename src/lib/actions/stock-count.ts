@@ -21,7 +21,7 @@ export async function openCountSession(input: {
   notes?: string | null;
 }): Promise<ActionResult & { sessionId?: number }> {
   try {
-    const { email } = await requireCap("stock:write");
+    const { email } = await requireCap("stock:create");
     if (!input.categoryId || Number.isNaN(input.categoryId)) return { ok: false, error: "กรุณาเลือกหมวดสินค้าก่อน" };
     const category = await prisma.assetCategory.findUnique({ where: { id: input.categoryId } });
     if (!category) return { ok: false, error: "ไม่พบหมวดสินค้านี้" };
@@ -44,7 +44,7 @@ export type StockCountSessionRow = Prisma.StockCountSessionGetPayload<{
 }>;
 
 export async function listCountSessions(): Promise<StockCountSessionRow[]> {
-  await requireCap("stock:write");
+  await requireCap("stock:update");
   return prisma.stockCountSession.findMany({
     include: { category: { select: { nameTh: true } } },
     orderBy: { openedAt: "desc" },
@@ -64,7 +64,7 @@ export async function getCountSessionDetail(sessionId: number): Promise<{
   session: StockCountSessionRow | null;
   items: CountSessionItemRow[];
 }> {
-  await requireCap("stock:write");
+  await requireCap("stock:update");
   const session = await prisma.stockCountSession.findUnique({
     where: { id: sessionId },
     include: { category: { select: { nameTh: true } } },
@@ -117,7 +117,7 @@ export async function recordCount(input: {
   try {
     const qtyError = validateCountedQty(input.countedQty);
     if (qtyError) return { ok: false, error: qtyError };
-    const { email } = await requireCap("stock:write");
+    const { email } = await requireCap("stock:create");
 
     const session = await prisma.stockCountSession.findUnique({ where: { id: input.sessionId } });
     if (!session) return { ok: false, error: "ไม่พบรอบนับนี้" };
@@ -148,7 +148,7 @@ export async function recordCount(input: {
 
 export async function confirmCountLine(input: { lineId: number }): Promise<ActionResult> {
   try {
-    const { email } = await requireCap("stock:write");
+    const { email } = await requireCap("stock:update");
     const line = await prisma.stockCountLine.findUnique({ where: { id: input.lineId } });
     if (!line) return { ok: false, error: "ไม่พบแถวนับนี้" };
     if (line.confirmed) return { ok: true }; // กดซ้ำได้อย่างปลอดภัย ไม่ error
@@ -200,7 +200,7 @@ export async function confirmCountLine(input: { lineId: number }): Promise<Actio
 
 export async function closeCountSession(input: { sessionId: number }): Promise<ActionResult> {
   try {
-    const { email } = await requireCap("stock:write");
+    const { email } = await requireCap("stock:update");
     const closed = await prisma.stockCountSession.updateMany({
       where: { id: input.sessionId, status: "open" },
       data: { status: "closed", closedAt: new Date(), closedByEmail: email },

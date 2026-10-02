@@ -55,13 +55,13 @@ async function catId(categoryCode: string): Promise<number | null> {
 }
 
 export async function listFieldDefs(categoryCode: string): Promise<FieldDefRow[]> {
-  await requireCap("asset:write");
+  await requireCap("asset:update");
   const rows = await prisma.categoryFieldDef.findMany({ where: { category: { code: categoryCode } } });
   return rows.map((r) => ({ fieldKey: r.fieldKey, labelOverride: r.labelOverride, visible: r.visible, required: r.required, sortOrder: r.sortOrder }));
 }
 
 export async function resolveBaseFieldConfig(categoryCode: string): Promise<ResolvedFieldConfig> {
-  await requireCap("asset:write");
+  await requireCap("asset:update");
   const defs = await prisma.categoryFieldDef.findMany({ where: { category: { code: categoryCode } } });
   const byKey = new Map(defs.map((d) => [d.fieldKey, d]));
   const out: ResolvedFieldConfig = {};

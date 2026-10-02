@@ -8,7 +8,7 @@ import { IdeaDetailClient } from "./idea-detail-client";
 export const dynamic = "force-dynamic";
 
 export default async function IdeaDetailPage({ params }: { params: Promise<{ id: string }> }) {
-  await requireCap("idea:write");
+  await requireCap("idea:update");
   const { id: idParam } = await params;
   const id = Number(idParam);
   if (!Number.isInteger(id)) notFound();

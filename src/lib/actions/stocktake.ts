@@ -20,7 +20,7 @@ export async function openSession(input: {
   title?: string | null;
 }): Promise<ActionResult & { sessionId?: number }> {
   try {
-    const { email } = await requireCap("asset:write");
+    const { email } = await requireCap("asset:create");
     if (!Number.isInteger(input.fiscalYear) || input.fiscalYear < 2500 || input.fiscalYear > 2700) {
       return { ok: false, error: "ปีงบไม่ถูกต้อง" };
     }
@@ -73,7 +73,7 @@ export async function recordScan(input: {
   }
 > {
   try {
-    const { email } = await requireCap("asset:write");
+    const { email } = await requireCap("asset:create");
     const session = await prisma.stocktakeSession.findUnique({ where: { id: input.sessionId } });
     if (!session) return { ok: false, error: "ไม่พบรอบตรวจนับนี้" };
     if (session.status !== "open") return { ok: false, error: "รอบนี้ปิดไปแล้ว" };
@@ -138,7 +138,7 @@ export async function recordScan(input: {
  *  เขียนสองที่พร้อมกันในทรานแซกชันเดียว: assetMovement (หลักฐาน ISO) + Asset.location (ค่าปัจจุบัน) */
 export async function confirmLocationUpdate(input: { scanId: number }): Promise<ActionResult> {
   try {
-    const { email } = await requireCap("asset:write");
+    const { email } = await requireCap("asset:update");
     const scan = await prisma.stocktakeScan.findUnique({ where: { id: input.scanId } });
     if (!scan) return { ok: false, error: "ไม่พบรายการนับนี้" };
     if (scan.result !== "mismatch") return { ok: false, error: "รายการนี้ไม่ใช่ตำแหน่งที่ต่างจากระบบ" };
@@ -197,7 +197,7 @@ export async function confirmLocationUpdate(input: { scanId: number }): Promise<
  *  แบบเดียวกับ bulkInspect() ใน assets.ts — เดินสต็อกครบแล้วคือ "ตรวจเช็คประจำปี" เสร็จแล้วด้วย */
 export async function closeSession(input: { sessionId: number }): Promise<ActionResult> {
   try {
-    const { email } = await requireCap("asset:write");
+    const { email } = await requireCap("asset:update");
 
     // เดิมเช็ค session.status นอก transaction แล้วอัปเดตสถานะท้ายสุดโดยไม่มี WHERE status:"open"
     // กำกับ — สองคนกดปิดรอบพร้อมกัน (หรือ double-submit) ผ่านเช็คนอก tx พร้อมกันได้ทั้งคู่ วิ่ง
@@ -384,7 +384,7 @@ export type StocktakeSessionSummary = Pick<StocktakeProgress, "totalExpected" | 
 export type StocktakeSessionCard = StocktakeSessionRow & { summary: StocktakeSessionSummary | null };
 
 export async function listSessions(): Promise<StocktakeSessionCard[]> {
-  await requireCap("asset:write");
+  await requireCap("asset:update");
   const rows = await prisma.stocktakeSession.findMany({ orderBy: { openedAt: "desc" } });
   return Promise.all(
     rows.map(async (r): Promise<StocktakeSessionCard> => {

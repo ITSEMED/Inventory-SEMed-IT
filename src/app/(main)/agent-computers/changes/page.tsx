@@ -6,7 +6,7 @@ import { getAgentChanges } from "@/lib/agent-computers-query";
 import { AgentChangesTable } from "@/components/agent-computers/agent-changes-table";
 
 export default async function AgentChangesPage() {
-  await requireCap("agent:read");
+  await requireCap("agent:view");
   const changes = await getAgentChanges({ days: 90 });
 
   return (

@@ -15,7 +15,7 @@ import { nextRcaNo, thaiYearBE } from "@/lib/rca/rca-no";
 /**
  * RCA + CAPA — server actions (ออกแบบ 2569-10-02 ดู docs/ux-review-backlog.md หัวข้อ 9)
  *
- * ทุก export ในไฟล์นี้เป็น RPC endpoint ที่เบราว์เซอร์เรียกตรงได้ → requireCap("rca:write") ก่อนแตะข้อมูลทุกตัว
+ * ทุก export ในไฟล์นี้เป็น RPC endpoint ที่เบราว์เซอร์เรียกตรงได้ → requireCap("rca:update") ก่อนแตะข้อมูลทุกตัว
  * และ logAudit ทุก mutation (entity "rca_case" / "capa_action" — /logs กรอง prefix `rca*` ได้)
  * ตรรกะตัดสิน (อนุญาตไหม/ข้อความ error) อยู่ที่ src/lib/rca/rca.pure.ts ทั้งหมด — ที่นี่แค่ดึงข้อมูล+เขียน
  * ทำทุกอย่างที่เปลี่ยนสถานะแบบ compare-and-set (updateMany where status = ค่าเดิม) กันสองแท็บกดพร้อมกัน
@@ -59,7 +59,7 @@ export type CreateRcaInput = {
 
 export async function createRcaCase(input: CreateRcaInput): Promise<ActionResult<{ id: number; caseNo: string }>> {
   try {
-    const op = await requireCap("rca:write");
+    const op = await requireCap("rca:create");
     const title = input.title.trim();
     const problem = input.problem.trim();
     if (!title) return { ok: false, error: "กรอกชื่อเรื่อง" };
@@ -120,7 +120,7 @@ export async function saveRcaAnalysis(id: number, input: {
   title: string; problem: string; whys: unknown; fishbone: unknown; rootCause: string | null; ownerEmail: string;
 }): Promise<ActionResult> {
   try {
-    const op = await requireCap("rca:write");
+    const op = await requireCap("rca:update");
     const c = await prisma.rcaCase.findUnique({ where: { id }, select: { id: true, caseNo: true, status: true, deletedAt: true } });
     if (!c || c.deletedAt) return { ok: false, error: "ไม่พบเรื่องนี้" };
     if (c.status === "closed" || c.status === "cancelled") return { ok: false, error: "เรื่องนี้ปิดหรือยกเลิกแล้ว — เปิดเรื่องซ้ำก่อนจึงแก้ได้" };
@@ -147,7 +147,7 @@ export async function saveRcaAnalysis(id: number, input: {
 
 export async function transitionRcaCase(id: number, to: RcaStatus, opts?: { reason?: string | null; closeSummary?: string | null }): Promise<ActionResult> {
   try {
-    const op = await requireCap("rca:write");
+    const op = await requireCap("rca:update");
     const result = await prisma.$transaction(async (tx) => {
       const c = await tx.rcaCase.findUnique({ where: { id }, include: { actions: { select: { id: true, status: true } } } });
       if (!c || c.deletedAt) return { error: "ไม่พบเรื่องนี้" } as const;
@@ -189,7 +189,7 @@ export async function transitionRcaCase(id: number, to: RcaStatus, opts?: { reas
 
 export async function deleteRcaCase(id: number): Promise<ActionResult> {
   try {
-    const op = await requireCap("rca:write");
+    const op = await requireCap("rca:delete");
     const c = await prisma.rcaCase.findUnique({ where: { id }, select: { caseNo: true, deletedAt: true } });
     if (!c || c.deletedAt) return { ok: false, error: "ไม่พบเรื่องนี้" };
     await prisma.rcaCase.update({ where: { id }, data: { deletedAt: new Date() } });
@@ -218,7 +218,7 @@ export type CapaInput = {
 
 export async function saveCapaAction(caseId: number, input: CapaInput, actionId?: number): Promise<ActionResult<{ id: number }>> {
   try {
-    const op = await requireCap("rca:write");
+    const op = await requireCap("rca:update");
     const c = await prisma.rcaCase.findUnique({ where: { id: caseId }, select: { id: true, caseNo: true, status: true, deletedAt: true } });
     if (!c || c.deletedAt) return { ok: false, error: "ไม่พบเรื่องนี้" };
     if (c.status === "closed" || c.status === "cancelled") return { ok: false, error: "เรื่องนี้ปิดหรือยกเลิกแล้ว — เปิดเรื่องซ้ำก่อนจึงแก้มาตรการได้" };
@@ -272,7 +272,7 @@ export async function transitionCapaAction(
   opts?: { note?: string | null; evidenceNote?: string | null },
 ): Promise<ActionResult> {
   try {
-    const op = await requireCap("rca:write");
+    const op = await requireCap("rca:update");
     const result = await prisma.$transaction(async (tx) => {
       const a = await tx.capaAction.findUnique({
         where: { id: actionId },

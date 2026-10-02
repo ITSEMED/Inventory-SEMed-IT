@@ -34,7 +34,7 @@ async function mintPmPublicToken(assetId: number): Promise<string | null> {
  *  เรียกตอนกดพิมพ์สติ๊กเกอร์ครั้งแรกของเครื่องนั้น — token ผูกกับเครื่องตลอดชีพ ไม่มีวันเปลี่ยน */
 export async function getOrCreatePmPublicToken(assetId: number): Promise<PmTokenResult> {
   try {
-    await requireCap("pm:write");
+    await requireCap("pm:update");
     const existing = await prisma.asset.findUnique({ where: { id: assetId }, select: { pmPublicToken: true } });
     if (!existing) return { ok: false, error: "ไม่พบอุปกรณ์นี้" };
     if (existing.pmPublicToken) return { ok: true, token: existing.pmPublicToken };
@@ -55,7 +55,7 @@ export async function getOrCreatePmPublicTokens(assetIds: number[]): Promise<Map
   const out = new Map<number, string>();
   if (assetIds.length === 0) return out;
   try {
-    await requireCap("pm:write");
+    await requireCap("pm:update");
   } catch {
     return out;
   }

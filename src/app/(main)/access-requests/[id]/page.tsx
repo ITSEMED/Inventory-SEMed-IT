@@ -49,7 +49,7 @@ export default async function AccessRequestDetailPage({ params }: { params: Prom
   const [actor, [canIssueLink, canProvision, canRevealSecret], departments, systemOptions, requesterSignatureUrl] = await Promise.all([
     buildAppActor(op),
     Promise.all([
-      hasCap("access:write"),
+      hasCap("access:update"),
       hasCap("access:provision"),
       hasCap("access:password:reveal"),
     ]),

@@ -23,7 +23,7 @@ export default async function DefectsPage({ searchParams }: { searchParams: Prom
   // operator/canReport/categories/events ไม่ขึ้นต่อกันเลย — เดิมรอทีละตัว ยิงคู่ขนานแทน
   const [operator, canReport, categories, events] = await Promise.all([
     getOperator(),
-    hasCap("asset:write"),
+    hasCap("asset:update"),
     getAssetCategories(),
     prisma.assetMovement.findMany({
       where: { movementType: { in: ["retire", "lost"] }, movementDate: { gte: range.from, lte: range.to }, voidedAt: null },

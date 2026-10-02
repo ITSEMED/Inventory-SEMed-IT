@@ -226,7 +226,7 @@ const DETAIL_TABLE = {
  * คืนรหัสอุปกรณ์ที่กู้คืนสำเร็จ, throw ถ้ากู้คืนไม่ได้ (ให้ผู้เรียก catch แล้วคืน error)
  */
 async function restoreAssetSnapshot(snapshotId: number, email: string | null): Promise<string> {
-  await requireCap("asset:write");
+  await requireCap("asset:update");
   const snap = await prisma.deletedAssetSnapshot.findUnique({ where: { id: snapshotId } });
   if (!snap) throw new Error("ไม่พบรายการในถังขยะ (อาจถูกกู้คืนหรือลบถาวรไปแล้ว)");
 

@@ -21,7 +21,7 @@ export async function listBranchLocations(branchId: number): Promise<{ id: numbe
 
 export async function addBranchLocation(branchId: number, label: string): Promise<ActionResult> {
   try {
-    await requireCap("masterdata:write");
+    await requireCap("masterdata:create");
     const trimmed = label.trim();
     if (!trimmed) return { success: false, error: "ต้องระบุชื่อสถานที่" };
     const dup = await prisma.branchLocation.findFirst({ where: { branchId, label: { equals: trimmed, mode: "insensitive" } } });
@@ -34,7 +34,7 @@ export async function addBranchLocation(branchId: number, label: string): Promis
 
 export async function renameBranchLocation(id: number, label: string): Promise<ActionResult> {
   try {
-    await requireCap("masterdata:write");
+    await requireCap("masterdata:update");
     const trimmed = label.trim();
     if (!trimmed) return { success: false, error: "ต้องระบุชื่อสถานที่" };
     const row = await prisma.branchLocation.findUnique({ where: { id }, select: { branchId: true, label: true } });
@@ -51,7 +51,7 @@ export async function renameBranchLocation(id: number, label: string): Promise<A
 
 export async function deleteBranchLocation(id: number): Promise<ActionResult> {
   try {
-    await requireCap("masterdata:write");
+    await requireCap("masterdata:delete");
     const row = await prisma.branchLocation.findUnique({ where: { id }, select: { branchId: true, label: true } });
     if (!row) return { success: false, error: "ไม่พบสถานที่นี้" };
     const used = await prisma.asset.count({ where: { siteId: row.branchId, location: row.label } });
@@ -69,7 +69,7 @@ export async function deleteBranchLocation(id: number): Promise<ActionResult> {
  */
 export async function mergeBranchLocations(input: { branchId: number; fromLabel: string; toId: number }): Promise<ActionResult> {
   try {
-    await requireCap("masterdata:write");
+    await requireCap("masterdata:update");
     const to = await prisma.branchLocation.findUnique({ where: { id: input.toId }, select: { branchId: true, label: true } });
     if (!to) return { success: false, error: "ไม่พบสถานที่ปลายทาง" };
     if (to.branchId !== input.branchId) return { success: false, error: "สถานที่ปลายทางต้องอยู่สาขาเดียวกัน" };

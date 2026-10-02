@@ -61,7 +61,7 @@ export async function upsertBudgetLine(input: {
   months: Partial<Record<MonthKey, number>>;
 }): Promise<ActionResult & { id?: number }> {
   try {
-    const op = await requireCap("budget:write");
+    const op = await requireCap("budget:update");
     if (!input.name?.trim()) return { ok: false, error: "กรุณาระบุชื่อรายการ" };
     for (const k of MONTH_KEYS) {
       const err = validateMoneyAmount(`ยอดเดือน ${MONTH_LABEL[k]}`, input.months[k] ?? 0);
@@ -105,7 +105,7 @@ async function getOrCreatePlanInternal(fiscalYearBE: number) {
  *  ยอด 12 เดือนหายถาวร ไม่มีทางกู้คืน) ยอดรวมทั้งปีของแถวที่ลบบันทึกไว้ใน audit log ด้วย */
 export async function deleteBudgetLine(id: number): Promise<ActionResult> {
   try {
-    const op = await requireCap("budget:write");
+    const op = await requireCap("budget:delete");
     const line = await prisma.budgetLine.findUnique({
       where: { id, deletedAt: null },
       select: { name: true, plan: { select: { status: true, fiscalYearBE: true } }, m01: true, m02: true, m03: true, m04: true, m05: true, m06: true, m07: true, m08: true, m09: true, m10: true, m11: true, m12: true },
@@ -123,7 +123,7 @@ export async function deleteBudgetLine(id: number): Promise<ActionResult> {
 /** เปลี่ยนสถานะเอกสารแผน (ร่าง→จัดทำ→ตรวจสอบ→อนุมัติ) — อนุมัติต้องมีสิทธิ์ budget:approve */
 export async function setBudgetPlanStatus(fiscalYearBE: number, status: BudgetDocStatus): Promise<ActionResult> {
   try {
-    const op = status === "approved" ? await requireCap("budget:approve") : await requireCap("budget:write");
+    const op = status === "approved" ? await requireCap("budget:approve") : await requireCap("budget:update");
     const plan = await getOrCreatePlanInternal(fiscalYearBE);
     // ถอยออกจากสถานะอนุมัติ (ตีกลับ) ก็ต้องมีสิทธิ์อนุมัติ — ไม่งั้น staff ธรรมดาปลดล็อกเอกสารเองได้
     // (เหมือน setProjectDocStatus ใน budget-projects.ts)
@@ -167,7 +167,7 @@ export async function setBudgetPlanStatus(fiscalYearBE: number, status: BudgetDo
 
 export async function requestPlanChange(fiscalYearBE: number, reason: string): Promise<ActionResult> {
   try {
-    const op = await requireCap("budget:write");
+    const op = await requireCap("budget:create");
     if (!reason?.trim()) return { ok: false, error: "กรุณาระบุเหตุผลที่ต้องแก้ไข" };
     const plan = await prisma.budgetPlan.findUnique({ where: { fiscalYearBE }, select: { id: true, status: true } });
     if (!plan) return { ok: false, error: "ไม่พบแผนงบปีนี้" };
@@ -254,7 +254,7 @@ type ExpenseInput = {
 
 export async function createExpense(input: ExpenseInput): Promise<ActionResult & { id?: number }> {
   try {
-    const op = await requireCap("budget:write");
+    const op = await requireCap("budget:create");
     if (!input.title?.trim()) return { ok: false, error: "กรุณาระบุรายการ" };
     if (!input.date) return { ok: false, error: "กรุณาระบุวันที่" };
     if (!input.categoryId || Number.isNaN(input.categoryId)) return { ok: false, error: "กรุณาเลือกหมวดงบ" };
@@ -313,7 +313,7 @@ export async function createExpense(input: ExpenseInput): Promise<ActionResult &
 
 export async function updateExpense(input: ExpenseInput & { id: number }): Promise<ActionResult> {
   try {
-    const op = await requireCap("budget:write");
+    const op = await requireCap("budget:update");
     if (!input.title?.trim()) return { ok: false, error: "กรุณาระบุรายการ" };
     if (!input.date) return { ok: false, error: "กรุณาระบุวันที่" };
     for (const [label, v] of [["ยอดฐาน", input.baseAmount], ["VAT", input.vatAmount ?? 0], ["ภาษีหัก ณ ที่จ่าย", input.whtAmount ?? 0]] as const) {
@@ -366,7 +366,7 @@ export async function updateExpense(input: ExpenseInput & { id: number }): Promi
  *  เอกสารการเงินหายถาวร) ยอดสุทธิของใบที่ลบบันทึกไว้ใน audit log ด้วย */
 export async function deleteExpense(id: number): Promise<ActionResult> {
   try {
-    const op = await requireCap("budget:write");
+    const op = await requireCap("budget:delete");
     const existing = await prisma.expense.findUnique({ where: { id, deletedAt: null }, select: { title: true, baseAmount: true, vatAmount: true, whtAmount: true } });
     if (!existing) return { ok: false, error: "ไม่พบรายการ" };
     await prisma.expense.update({ where: { id }, data: { deletedAt: new Date() } });
@@ -396,7 +396,7 @@ type ProjectInput = {
 
 export async function upsertBudgetProject(input: ProjectInput): Promise<ActionResult & { id?: number }> {
   try {
-    const op = await requireCap("budget:write");
+    const op = await requireCap("budget:update");
     if (!input.name?.trim()) return { ok: false, error: "กรุณาระบุชื่อโครงการ" };
     if (!input.startDate || !input.endDate) return { ok: false, error: "กรุณาระบุช่วงเวลา" };
     const start = parseDateInput(input.startDate)!;
@@ -448,7 +448,7 @@ export async function upsertBudgetProject(input: ProjectInput): Promise<ActionRe
 
 export async function deleteBudgetProject(id: number): Promise<ActionResult> {
   try {
-    const op = await requireCap("budget:write");
+    const op = await requireCap("budget:delete");
     const existing = await prisma.budgetProject.findUnique({ where: { id }, select: { name: true, docStatus: true, deletedAt: true } });
     if (!existing || existing.deletedAt) return { ok: false, error: "ไม่พบโครงการนี้" };
     // อนุมัติแล้ว = ลบไม่ได้เลย (ไม่ใช่แค่ต้องมี budget:approve เหมือนแก้ไข) — โครงการที่เซ็นครบแล้ว

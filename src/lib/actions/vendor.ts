@@ -100,7 +100,7 @@ export async function createVendor(input: {
   contact?: string | null; phone?: string | null;
 }): Promise<ActionResult> {
   try {
-    const op = await requireCap("masterdata:write");
+    const op = await requireCap("masterdata:create");
     const name = input.name.trim();
     if (!name) return { ok: false, error: "ต้องระบุชื่อผู้ให้บริการ" };
     const dup = await findSameNameVendor(name);
@@ -149,7 +149,7 @@ export async function renameVendor(input: {
   serviceType?: string | null; remark?: string | null; status?: string | null;
 }): Promise<ActionResult> {
   try {
-    const op = await requireCap("masterdata:write");
+    const op = await requireCap("masterdata:update");
     if (!input.name.trim()) return { ok: false, error: "ต้องระบุชื่อผู้จำหน่าย" };
     if (input.rating != null && (input.rating < 1 || input.rating > 5)) return { ok: false, error: "คะแนนต้องอยู่ระหว่าง 1-5" };
     if (input.status != null && !isVendorStatus(input.status)) return { ok: false, error: "สถานะไม่ถูกต้อง" };
@@ -216,7 +216,7 @@ function vendorFieldDiff(
 /** อัปโหลดโลโก้/ไอคอนร้านค้า — เก็บ path ใน logoUrl (mirror uploadSoftwareRegisterLogo) */
 export async function uploadVendorLogo(id: number, formData: FormData): Promise<ActionResult> {
   try {
-    await requireCap("masterdata:write");
+    await requireCap("masterdata:create");
     const file = formData.get("file") as File | null;
     if (!file || file.size === 0) return { ok: false, error: "ไม่พบไฟล์" };
     if (!IMAGE_TYPES.includes(file.type)) return { ok: false, error: "รองรับเฉพาะรูปภาพ (PNG/JPG/WebP/SVG)" };
@@ -239,7 +239,7 @@ export async function uploadVendorLogo(id: number, formData: FormData): Promise<
 
 export async function removeVendorLogo(id: number): Promise<ActionResult> {
   try {
-    await requireCap("masterdata:write");
+    await requireCap("masterdata:update");
     const prev = await prisma.vendor.findUnique({ where: { id }, select: { logoUrl: true } });
     if (prev?.logoUrl) {
       const admin = createAdminClient();
@@ -253,7 +253,7 @@ export async function removeVendorLogo(id: number): Promise<ActionResult> {
 
 export async function setVendorStatus(input: { id: number; status: VendorStatus }): Promise<ActionResult> {
   try {
-    const op = await requireCap("masterdata:write");
+    const op = await requireCap("masterdata:update");
     if (!isVendorStatus(input.status)) return { ok: false, error: "สถานะไม่ถูกต้อง" };
     const row = await prisma.vendor.update({ where: { id: input.id }, data: { status: input.status }, select: { name: true } });
     await logAudit({ entity: "vendor", entityId: input.id, action: "update", byEmail: op.email, summary: `เปลี่ยนสถานะ ${row.name} → ${VENDOR_STATUS_LABEL[input.status]}` });
@@ -345,7 +345,7 @@ export async function addVendorContact(input: {
   vendorId: number; name: string; role?: string | null; phone?: string | null; email?: string | null; line?: string | null; isPrimary?: boolean;
 }): Promise<ActionResult> {
   try {
-    const op = await requireCap("masterdata:write");
+    const op = await requireCap("masterdata:create");
     const name = input.name.trim();
     if (!name) return { ok: false, error: "ต้องระบุชื่อผู้ติดต่อ" };
     const row = await prisma.$transaction(async (tx) => {
@@ -372,7 +372,7 @@ export async function updateVendorContact(input: {
   id: number; name: string; role?: string | null; phone?: string | null; email?: string | null; line?: string | null;
 }): Promise<ActionResult> {
   try {
-    const op = await requireCap("masterdata:write");
+    const op = await requireCap("masterdata:update");
     const name = input.name.trim();
     if (!name) return { ok: false, error: "ต้องระบุชื่อผู้ติดต่อ" };
     const updated = await prisma.vendorContact.update({
@@ -394,7 +394,7 @@ export async function updateVendorContact(input: {
 
 export async function deleteVendorContact(id: number): Promise<ActionResult> {
   try {
-    const op = await requireCap("masterdata:write");
+    const op = await requireCap("masterdata:delete");
     const deleted = await prisma.$transaction(async (tx) => {
       const row = await tx.vendorContact.delete({ where: { id } });
       // ลบผู้ติดต่อหลักไปแล้วต้องเลื่อนคนที่เหลือขึ้นแทนทันที — ไม่งั้นร้านนี้จะไม่มีผู้ติดต่อหลัก
@@ -414,7 +414,7 @@ export async function deleteVendorContact(id: number): Promise<ActionResult> {
 /** ตั้งผู้ติดต่อหลัก — ปลดธงของคนอื่นในร้านเดียวกันพร้อมกันใน transaction เดียว (มีได้คนเดียว) */
 export async function setPrimaryContact(id: number): Promise<ActionResult> {
   try {
-    const op = await requireCap("masterdata:write");
+    const op = await requireCap("masterdata:update");
     const row = await prisma.vendorContact.findUnique({ where: { id }, select: { vendorId: true, name: true } });
     if (!row) return { ok: false, error: "ไม่พบผู้ติดต่อ" };
     await prisma.$transaction([

@@ -25,7 +25,7 @@ export default async function IncidentsPage() {
       take: 500,
     }),
     prisma.vendor.findMany({ where: { status: "active" }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
-    hasCap("kpi:write"),
+    hasCap("kpi:update"),
   ]);
 
   const summary = summarizeIncidents(rows.map((r): IncidentReportRow => ({

@@ -10,7 +10,7 @@ import { DesignDetailClient } from "./design-detail-client";
 export const dynamic = "force-dynamic";
 
 export default async function DesignRequestDetailPage({ params }: { params: Promise<{ id: string }> }) {
-  await requireCap("design:write");
+  await requireCap("design:update");
   const { id: idParam } = await params;
   const id = Number(idParam);
   if (!Number.isInteger(id)) notFound();

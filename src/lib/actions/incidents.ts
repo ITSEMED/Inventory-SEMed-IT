@@ -41,7 +41,7 @@ export async function saveIncident(input: {
   cause?: string | null;
   note?: string | null;
 }): Promise<ActionResult> {
-  const op = await requireCap("kpi:write");
+  const op = await requireCap("kpi:update");
   const detectedAt = parseWhen(input.detectedAt);
   if (!detectedAt) return { success: false, error: "ต้องระบุเวลาที่รู้เหตุ" };
   const title = input.title?.trim();
@@ -129,7 +129,7 @@ export async function escalateRequestToIncident(input: {
   requestId: number;
   category: IncidentCategory;
 }): Promise<ActionResult> {
-  const op = await requireCap("kpi:write");
+  const op = await requireCap("kpi:update");
   try {
     const req = await prisma.repairRequest.findUnique({
       where: { id: input.requestId },

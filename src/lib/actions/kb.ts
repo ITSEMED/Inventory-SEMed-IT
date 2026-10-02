@@ -53,7 +53,7 @@ async function syncKbArticleTags(tx: Prisma.TransactionClient, articleId: number
 
 export async function createKbArticle(input: KbArticleInput): Promise<ActionResult> {
   try {
-    const op = await requireCap("kb:write");
+    const op = await requireCap("kb:create");
     const title = input.title.trim();
     if (!title) return { success: false, error: "กรุณากรอกชื่อเรื่อง" };
     if (!input.contentMd.trim()) return { success: false, error: "กรุณากรอกเนื้อหา" };
@@ -108,7 +108,7 @@ export async function createKbArticle(input: KbArticleInput): Promise<ActionResu
 
 export async function updateKbArticle(id: number, input: KbArticleInput): Promise<ActionResult> {
   try {
-    const op = await requireCap("kb:write");
+    const op = await requireCap("kb:update");
     const title = input.title.trim();
     if (!title) return { success: false, error: "กรุณากรอกชื่อเรื่อง" };
     if (!input.contentMd.trim()) return { success: false, error: "กรุณากรอกเนื้อหา" };
@@ -162,7 +162,7 @@ export async function voteKbArticleFeedback(publicToken: string, helpful: boolea
 // สลับเผยแพร่/ร่างแบบเร็วจากหน้ารายละเอียด โดยไม่ต้องเข้าหน้าแก้ไขเต็ม
 export async function setKbArticleStatus(id: number, published: boolean): Promise<ActionResult> {
   try {
-    await requireCap("kb:write");
+    await requireCap("kb:update");
     await prisma.kbArticle.update({ where: { id }, data: { published } });
     revalidateAll();
     return { success: true, id };
@@ -173,7 +173,7 @@ export async function setKbArticleStatus(id: number, published: boolean): Promis
 
 export async function deleteKbArticle(id: number): Promise<ActionResult> {
   try {
-    await requireCap("kb:write");
+    await requireCap("kb:delete");
     await prisma.kbArticle.update({ where: { id }, data: { deletedAt: new Date() } });
     revalidateAll();
     return { success: true };

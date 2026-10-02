@@ -10,9 +10,9 @@ import { RequestFullScanAllButton } from "@/components/agent-computers/request-f
 
 export default async function AgentComputersDevicesPage() {
   const [, rows, canWrite] = await Promise.all([
-    requireCap("agent:read"),
+    requireCap("agent:view"),
     getAgentDevices(),
-    hasCap("agent:write"),
+    hasCap("agent:update"),
   ]);
   const online = rows.filter((r) => r.online).length;
 

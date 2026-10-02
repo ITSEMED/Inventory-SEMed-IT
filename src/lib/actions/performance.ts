@@ -88,7 +88,7 @@ export async function listBoardData(year: number): Promise<{ employees: BoardEmp
 // ── ทักษะ (global) ──
 export async function addSkill(label: string): Promise<ActionResult & { skill?: BoardSkill }> {
   try {
-    const op = await requireCap("performance:write");
+    const op = await requireCap("performance:create");
     const trimmed = label.trim();
     if (!trimmed) return { ok: false, error: "ต้องระบุชื่อทักษะ" };
     const dup = await prisma.performanceSkill.findFirst({ where: { deletedAt: null, label: { equals: trimmed, mode: "insensitive" } } });
@@ -108,7 +108,7 @@ export async function addSkill(label: string): Promise<ActionResult & { skill?: 
 
 export async function renameSkill(input: { skillId: number; label: string }): Promise<ActionResult> {
   try {
-    const op = await requireCap("performance:write");
+    const op = await requireCap("performance:update");
     const trimmed = input.label.trim();
     if (!trimmed) return { ok: false, error: "ต้องระบุชื่อทักษะ" };
     const dup = await prisma.performanceSkill.findFirst({
@@ -126,7 +126,7 @@ export async function renameSkill(input: { skillId: number; label: string }): Pr
 
 export async function deleteSkill(skillId: number): Promise<ActionResult> {
   try {
-    const op = await requireCap("performance:write");
+    const op = await requireCap("performance:delete");
     const count = await prisma.performanceSkill.count({ where: { deletedAt: null } });
     if (count <= MIN_SKILLS) return { ok: false, error: `ต้องมีทักษะอย่างน้อย ${MIN_SKILLS} รายการ` };
     const skill = await prisma.performanceSkill.update({ where: { id: skillId }, data: { deletedAt: new Date() } });
@@ -140,7 +140,7 @@ export async function deleteSkill(skillId: number): Promise<ActionResult> {
 
 export async function setSkillLevel(input: { employeeId: number; skillId: number; level: number }): Promise<ActionResult> {
   try {
-    const op = await requireCap("performance:write");
+    const op = await requireCap("performance:update");
     await assertNotEditingSelf(op, input.employeeId);
     const level = Math.max(0, Math.min(5, Math.round(input.level)));
     await prisma.employeeSkillLevel.upsert({
@@ -166,7 +166,7 @@ export async function addLeaveEntry(input: {
   planned: boolean;
 }): Promise<ActionResult & { entry?: BoardLeaveEntry }> {
   try {
-    const op = await requireCap("performance:write");
+    const op = await requireCap("performance:create");
     await assertNotEditingSelf(op, input.employeeId);
     if (!input.date || !(input.days > 0)) return { ok: false, error: "ข้อมูลไม่ครบ" };
     if (input.days > 365) return { ok: false, error: "จำนวนวันลาต่อรายการต้องไม่เกิน 365 วัน" };
@@ -193,7 +193,7 @@ export async function addLeaveEntry(input: {
 
 export async function deleteLeaveEntry(id: number): Promise<ActionResult> {
   try {
-    const op = await requireCap("performance:write");
+    const op = await requireCap("performance:delete");
     const entry = await prisma.leaveEntry.findUnique({ where: { id }, select: { employeeId: true, type: true, days: true } });
     if (!entry) return { ok: false, error: "ไม่พบรายการ" };
     await assertNotEditingSelf(op, entry.employeeId);

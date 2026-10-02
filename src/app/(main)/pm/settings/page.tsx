@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 /** ตั้งค่าแม่แบบใบบันทึกผล PM — มิเรอร์ /kpi/settings (KpiFormLayoutEditor) ใบเดียวใช้ได้ทุกประเภทงาน PM
  *  ยังไม่มีแม่แบบจริงตอนสร้างโมดูลนี้ (2569-09-08) — ผู้ใช้อัปโหลดเองทีหลังผ่านหน้านี้เมื่อมีไฟล์ ISO อนุมัติ */
 export default async function PmSettingsPage() {
-  await requireCap("pm:write");
+  await requireCap("pm:update");
 
   return (
     <PageShell title="ตั้งค่าแม่แบบใบบันทึกผล PM" subtitle="อัปโหลดไฟล์ PDF ต้นฉบับ + ลากวางตำแหน่งช่องข้อมูล">

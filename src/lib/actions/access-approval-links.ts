@@ -22,7 +22,7 @@ export async function issueApprovalLink(input: {
   issuedToName?: string | null;
 }): Promise<ActionResult & { url?: string; expiresAt?: string }> {
   try {
-    const op = await requireCap("access:write");
+    const op = await requireCap("access:create");
     const request = await prisma.accessRequest.findUnique({ where: { id: input.requestId }, select: { status: true, requestNo: true } });
     if (!request) return { ok: false, error: "ไม่พบคำขอ" };
     if (request.status !== "pending") return { ok: false, error: "คำขอนี้ไม่ได้อยู่ระหว่างการอนุมัติแล้ว" };
@@ -70,7 +70,7 @@ export async function issueApprovalLink(input: {
 
 export async function revokeApprovalLink(tokenId: number): Promise<ActionResult> {
   try {
-    const op = await requireCap("access:write");
+    const op = await requireCap("access:update");
     const token = await prisma.accessApprovalToken.findUnique({ where: { id: tokenId }, select: { requestId: true, stepId: true } });
     if (!token) return { ok: false, error: "ไม่พบลิงก์นี้" };
     await prisma.accessApprovalToken.update({ where: { id: tokenId }, data: { revokedAt: new Date() } });
@@ -96,7 +96,7 @@ export type ApprovalTokenSummary = {
 
 /** สรุปสถานะลิงก์ต่อคำขอ — **ไม่คืนตัวโทเคน/แฮช** เห็นได้แค่สถานะ (ใช้แล้ว/หมดอายุ/เพิกถอน) */
 export async function listApprovalLinks(requestId: number): Promise<ApprovalTokenSummary[]> {
-  await requireCap("access:write");
+  await requireCap("access:update");
   const rows = await prisma.accessApprovalToken.findMany({
     where: { requestId },
     orderBy: { createdAt: "desc" },

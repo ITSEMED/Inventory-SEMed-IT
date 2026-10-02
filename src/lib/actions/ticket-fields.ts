@@ -28,7 +28,7 @@ type FieldInput = {
 /** เพิ่ม/แก้ไขฟิลด์ — ฟิลด์ระบบ (system) แก้ได้แค่ label/placeholder/options/required/active */
 export async function upsertTicketField(input: FieldInput): Promise<ActionResult & { id?: number }> {
   try {
-    await requireCap("repair:write");
+    await requireCap("repair:update");
     if (!input.label?.trim()) return { ok: false, error: "กรุณาระบุชื่อหัวข้อ" };
     const choice = input.type === "select" || input.type === "checkbox" || input.type === "radio";
     const options = choice ? (input.options ?? []).map((o) => o.trim()).filter(Boolean) : [];
@@ -78,7 +78,7 @@ export async function upsertTicketField(input: FieldInput): Promise<ActionResult
 
 export async function deleteTicketField(id: number): Promise<ActionResult> {
   try {
-    await requireCap("repair:write");
+    await requireCap("repair:delete");
     const f = await prisma.ticketField.findUnique({ where: { id }, select: { system: true } });
     if (f?.system) return { ok: false, error: "ฟิลด์ระบบลบไม่ได้ (ปิดใช้งานได้แทน)" };
     await prisma.ticketField.delete({ where: { id } });
@@ -90,7 +90,7 @@ export async function deleteTicketField(id: number): Promise<ActionResult> {
 
 export async function setTicketFieldActive(id: number, active: boolean): Promise<ActionResult> {
   try {
-    await requireCap("repair:write");
+    await requireCap("repair:update");
     await prisma.ticketField.update({ where: { id }, data: { active } });
     revalidatePath("/settings/ticket-form");
     revalidatePath("/report-issue");
@@ -101,7 +101,7 @@ export async function setTicketFieldActive(id: number, active: boolean): Promise
 /** จัดเรียงใหม่ตามลำดับ id ที่ส่งมา */
 export async function reorderTicketFields(ids: number[]): Promise<ActionResult> {
   try {
-    await requireCap("repair:write");
+    await requireCap("repair:update");
     await prisma.$transaction(ids.map((id, i) => prisma.ticketField.update({ where: { id }, data: { sortOrder: i + 1 } })));
     revalidatePath("/settings/ticket-form");
     revalidatePath("/report-issue");

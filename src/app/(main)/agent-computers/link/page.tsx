@@ -7,7 +7,7 @@ import { getBulkLinkSuggestions } from "@/lib/agent-computers/asset-link";
 import { BulkDeviceLink, type UnlinkedDeviceRow } from "@/components/agent-computers/bulk-device-link";
 
 export default async function AgentBulkLinkPage() {
-  await requireCap("agent:write");
+  await requireCap("agent:update");
 
   const unlinked = await prisma.agentDevice.findMany({
     where: { assetId: null },

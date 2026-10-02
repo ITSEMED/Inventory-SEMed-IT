@@ -13,7 +13,7 @@ import { assessGenericStatusChange, assessStartPause, findOverlappingPause, isTe
  * โมดูลกราฟิก (เฟส 3 ของแผน "งานสั่งทำ" HIS/CRM/กราฟิก) — CRUD + กลไกหยุดนาฬิกา
  *
  * ทุก export ในไฟล์นี้เป็น RPC endpoint ที่เบราว์เซอร์เรียกตรงได้ (ไฟล์ "use server") — ทุกฟังก์ชัน
- * ต้องมี requireCap("design:write") ก่อนแตะข้อมูลเสมอ และทุก mutation ต้อง logAudit (กติกาเดียวกับ
+ * ต้องมี requireCap("design:update") ก่อนแตะข้อมูลเสมอ และทุก mutation ต้อง logAudit (กติกาเดียวกับ
  * request-streams.ts / repairs)
  *
  * นาฬิกาหยุด-เดินใช้ตาราง `design_request_pauses` เป็น **interval log** ไม่ใช่ยอดสะสม — ยอดสะสม
@@ -29,7 +29,7 @@ const DESIGN_LIST_INCLUDE = {
 } satisfies Prisma.DesignRequestInclude;
 
 export async function listDesignRequests(opts?: { includeDeleted?: boolean }) {
-  await requireCap("design:write");
+  await requireCap("design:update");
   return prisma.designRequest.findMany({
     where: opts?.includeDeleted ? {} : { deletedAt: null },
     include: DESIGN_LIST_INCLUDE,
@@ -38,7 +38,7 @@ export async function listDesignRequests(opts?: { includeDeleted?: boolean }) {
 }
 
 export async function getDesignRequest(id: number) {
-  await requireCap("design:write");
+  await requireCap("design:update");
   return prisma.designRequest.findUnique({ where: { id }, include: DESIGN_LIST_INCLUDE });
 }
 
@@ -92,7 +92,7 @@ export async function acceptDesignRequest(
   input: { committedDueDate: string; assignedToEmail?: string | null }
 ): Promise<ActionResult> {
   try {
-    const op = await requireCap("design:write");
+    const op = await requireCap("design:update");
     const req = await prisma.designRequest.findUnique({ where: { id } });
     if (!req || req.deletedAt) return { ok: false, error: "ไม่พบคำร้องนี้" };
     if (req.status !== "new") return { ok: false, error: "รับงานได้เฉพาะคำร้องที่ยังไม่มีใครรับเท่านั้น" };
@@ -116,7 +116,7 @@ export async function acceptDesignRequest(
 /** มอบหมายผู้รับผิดชอบ (แก้ทีหลังได้ตลอดอายุงาน ไม่ผูกกับสถานะ) */
 export async function assignDesignRequest(id: number, assignedToEmail: string | null): Promise<ActionResult> {
   try {
-    const op = await requireCap("design:write");
+    const op = await requireCap("design:create");
     const req = await prisma.designRequest.findUnique({ where: { id } });
     if (!req || req.deletedAt) return { ok: false, error: "ไม่พบคำร้องนี้" };
     await prisma.designRequest.update({ where: { id }, data: { assignedToEmail: assignedToEmail?.trim() || null } });
@@ -130,7 +130,7 @@ export async function assignDesignRequest(id: number, assignedToEmail: string | 
  *  เพราะมีผลข้างเคียงกับ interval หยุดนาฬิกาที่ต้องอยู่ transaction เดียวกัน */
 export async function updateDesignRequestStatus(id: number, status: DesignRequestStatus): Promise<ActionResult> {
   try {
-    const op = await requireCap("design:write");
+    const op = await requireCap("design:update");
     const req = await prisma.designRequest.findUnique({ where: { id } });
     if (!req || req.deletedAt) return { ok: false, error: "ไม่พบคำร้องนี้" };
     const problem = assessGenericStatusChange(req.status, status);
@@ -149,7 +149,7 @@ export async function updateDesignRequestStatus(id: number, status: DesignReques
 /** ยกเลิกงาน พร้อมเหตุผล */
 export async function cancelDesignRequest(id: number, reason: string): Promise<ActionResult> {
   try {
-    const op = await requireCap("design:write");
+    const op = await requireCap("design:update");
     const req = await prisma.designRequest.findUnique({ where: { id } });
     if (!req || req.deletedAt) return { ok: false, error: "ไม่พบคำร้องนี้" };
     if (isTerminalDesignStatus(req.status)) return { ok: false, error: "งานนี้จบแล้ว ยกเลิกไม่ได้" };
@@ -169,7 +169,7 @@ export async function cancelDesignRequest(id: number, reason: string): Promise<A
 /** หยุดนาฬิกา — ต้องรับงานแล้ว (มี committedDueDate) และยังไม่มีช่วงหยุดค้างอยู่ */
 export async function startDesignPause(id: number, input: { reason: string; note: string }): Promise<ActionResult> {
   try {
-    const op = await requireCap("design:write");
+    const op = await requireCap("design:create");
     const reason = input.reason.trim();
     const note = input.note.trim();
     if (!reason || !note) return { ok: false, error: "ต้องระบุเหตุผลและรายละเอียดที่หยุดงาน" };
@@ -194,7 +194,7 @@ export async function startDesignPause(id: number, input: { reason: string; note
 /** ทำงานต่อ — ปิดช่วงหยุดที่เปิดค้างไว้ กลับไปสถานะ in_progress */
 export async function resumeDesignRequest(id: number): Promise<ActionResult> {
   try {
-    const op = await requireCap("design:write");
+    const op = await requireCap("design:update");
     const req = await prisma.designRequest.findUnique({ where: { id } });
     if (!req || req.deletedAt) return { ok: false, error: "ไม่พบคำร้องนี้" };
     if (req.status !== "waiting_info") return { ok: false, error: "งานนี้ไม่ได้อยู่ในสถานะหยุดรอข้อมูล" };
@@ -214,7 +214,7 @@ export async function resumeDesignRequest(id: number): Promise<ActionResult> {
  *  (เคสขอบข้อ 1 ใน CLAUDE.md — สถานะกับ interval ห้ามขัดกัน) */
 export async function deliverDesignRequest(id: number, deliverables: string[]): Promise<ActionResult> {
   try {
-    const op = await requireCap("design:write");
+    const op = await requireCap("design:update");
     const req = await prisma.designRequest.findUnique({ where: { id } });
     if (!req || req.deletedAt) return { ok: false, error: "ไม่พบคำร้องนี้" };
     if (req.status === "new") return { ok: false, error: "ต้องรับงานก่อนถึงจะส่งงานได้" };
@@ -241,7 +241,7 @@ export async function editDesignPause(
   input: { startedAt: string; endedAt?: string | null; note: string }
 ): Promise<ActionResult> {
   try {
-    const op = await requireCap("design:write");
+    const op = await requireCap("design:update");
     const pause = await prisma.designRequestPause.findUnique({ where: { id: pauseId }, include: { request: true } });
     if (!pause) return { ok: false, error: "ไม่พบช่วงหยุดนี้" };
     const note = input.note.trim();
@@ -264,7 +264,7 @@ export async function editDesignPause(
 /** แก้ไขวันที่ยืนยันส่งงานย้อนหลัง — ห้ามแก้ถ้างวด G1 (เดือน/ปีของค่าเดิม) ถูกล็อกรายงานแล้ว */
 export async function updateCommittedDueDate(id: number, committedDueDate: string): Promise<ActionResult> {
   try {
-    const op = await requireCap("design:write");
+    const op = await requireCap("design:update");
     const req = await prisma.designRequest.findUnique({ where: { id } });
     if (!req || req.deletedAt) return { ok: false, error: "ไม่พบคำร้องนี้" };
     if (req.status === "new") return { ok: false, error: "ยังไม่รับงาน ยังไม่มีวันส่งที่ยืนยันไว้ให้แก้" };
@@ -285,7 +285,7 @@ export async function updateDesignRequestDetails(
   input: { title?: string; description?: string; workType?: string; sizeSpec?: string | null; quantity?: number | null; channel?: string | null }
 ): Promise<ActionResult> {
   try {
-    const op = await requireCap("design:write");
+    const op = await requireCap("design:update");
     const req = await prisma.designRequest.findUnique({ where: { id } });
     if (!req || req.deletedAt) return { ok: false, error: "ไม่พบคำร้องนี้" };
     const title = input.title?.trim();
@@ -314,7 +314,7 @@ export async function updateDesignRequestDetails(
  *  ลบถาวรจากถังขยะ (ดู `trash.ts`) เพื่อให้กู้คืนแล้วรูปยังอยู่ */
 export async function deleteDesignRequest(id: number): Promise<ActionResult> {
   try {
-    const op = await requireCap("design:write");
+    const op = await requireCap("design:delete");
     const req = await prisma.designRequest.findUnique({ where: { id } });
     if (!req || req.deletedAt) return { ok: false, error: "ไม่พบคำร้องนี้" };
     await prisma.designRequest.update({ where: { id }, data: { deletedAt: new Date() } });

@@ -22,7 +22,7 @@ export async function updateAgentDeviceSerial(
   data: { serialNo?: string; baseboardSerial?: string }
 ): Promise<Result> {
   try {
-    await requireCap("agent:write");
+    await requireCap("agent:update");
     await prisma.agentDevice.update({
       where: { id: deviceId },
       data: {
@@ -84,7 +84,7 @@ async function linkOne(deviceId: number, assetId: number): Promise<Result> {
  */
 export async function linkAgentDeviceToAsset(deviceId: number, assetId: number): Promise<Result> {
   try {
-    await requireCap("agent:write");
+    await requireCap("agent:update");
     const r = await linkOne(deviceId, assetId);
     revalidatePath(`/agent-computers/${deviceId}`);
     revalidatePath("/assets/item/[assetId]", "page");
@@ -102,7 +102,7 @@ export async function bulkLinkAgentDevices(
   pairs: { deviceId: number; assetId: number }[]
 ): Promise<{ ok: boolean; results: { deviceId: number; ok: boolean; error?: string }[] }> {
   try {
-    await requireCap("agent:write");
+    await requireCap("agent:update");
     const results: { deviceId: number; ok: boolean; error?: string }[] = [];
     for (const { deviceId, assetId } of pairs) {
       try {
@@ -124,7 +124,7 @@ export async function bulkLinkAgentDevices(
 
 export async function unlinkAgentDeviceFromAsset(deviceId: number): Promise<Result> {
   try {
-    await requireCap("agent:write");
+    await requireCap("agent:update");
     await prisma.agentDevice.update({ where: { id: deviceId }, data: { assetId: null, assetLinkedVia: null } });
     revalidatePath(`/agent-computers/${deviceId}`);
     return { ok: true };
@@ -142,7 +142,7 @@ export async function unlinkAgentDeviceFromAsset(deviceId: number): Promise<Resu
  */
 export async function deleteAgentDevice(deviceId: number): Promise<Result> {
   try {
-    await requireCap("agent:write");
+    await requireCap("agent:delete");
     await prisma.agentDevice.delete({ where: { id: deviceId } });
     revalidatePath("/agent-computers");
     revalidatePath("/agent-computers/devices");
@@ -160,7 +160,7 @@ export async function deleteAgentDevice(deviceId: number): Promise<Result> {
  */
 export async function resetAgentDeviceSecret(deviceId: number): Promise<Result> {
   try {
-    await requireCap("agent:write");
+    await requireCap("agent:update");
     await prisma.agentDevice.update({ where: { id: deviceId }, data: { deviceSecretHash: null } });
     revalidatePath(`/agent-computers/${deviceId}`);
     return { ok: true };
@@ -177,7 +177,7 @@ export async function resetAgentDeviceSecret(deviceId: number): Promise<Result> 
  */
 export async function requestFullScan(deviceId: number): Promise<Result> {
   try {
-    await requireCap("agent:write");
+    await requireCap("agent:create");
     await prisma.agentDevice.update({ where: { id: deviceId }, data: { forceFullScanRequestedAt: new Date() } });
     revalidatePath(`/agent-computers/${deviceId}`);
     return { ok: true };
@@ -188,7 +188,7 @@ export async function requestFullScan(deviceId: number): Promise<Result> {
 
 export async function requestFullScanAll(): Promise<Result & { count: number }> {
   try {
-    await requireCap("agent:write");
+    await requireCap("agent:create");
     const { count } = await prisma.agentDevice.updateMany({ data: { forceFullScanRequestedAt: new Date() } });
     revalidatePath("/agent-computers/devices");
     return { ok: true, count };
@@ -205,7 +205,7 @@ export async function requestFullScanAll(): Promise<Result & { count: number }> 
  */
 export async function rotateAgentSecretNow(): Promise<Result> {
   try {
-    await requireCap("agent:write");
+    await requireCap("agent:update");
     await rotateAgentSharedSecret();
     revalidatePath("/agent-computers/settings");
     return { ok: true };
@@ -216,7 +216,7 @@ export async function rotateAgentSecretNow(): Promise<Result> {
 
 export async function addBlacklistEntry(keyword: string, category?: string): Promise<Result> {
   try {
-    await requireCap("agent:write");
+    await requireCap("agent:create");
     const clean = keyword.trim().toLowerCase();
     if (!clean) return { ok: false, error: "กรุณาระบุคำค้น" };
     await prisma.softwareBlacklistEntry.upsert({
@@ -233,7 +233,7 @@ export async function addBlacklistEntry(keyword: string, category?: string): Pro
 
 export async function toggleBlacklistEntry(id: number, isActive: boolean): Promise<Result> {
   try {
-    await requireCap("agent:write");
+    await requireCap("agent:update");
     await prisma.softwareBlacklistEntry.update({ where: { id }, data: { isActive } });
     revalidatePath(SETTINGS_PATH);
     return { ok: true };
@@ -244,7 +244,7 @@ export async function toggleBlacklistEntry(id: number, isActive: boolean): Promi
 
 export async function removeBlacklistEntry(id: number): Promise<Result> {
   try {
-    await requireCap("agent:write");
+    await requireCap("agent:update");
     await prisma.softwareBlacklistEntry.delete({ where: { id } });
     revalidatePath(SETTINGS_PATH);
     return { ok: true };
@@ -255,7 +255,7 @@ export async function removeBlacklistEntry(id: number): Promise<Result> {
 
 export async function addEdrProductName(keyword: string): Promise<Result> {
   try {
-    await requireCap("agent:write");
+    await requireCap("agent:create");
     const clean = keyword.trim().toLowerCase();
     if (!clean) return { ok: false, error: "กรุณาระบุชื่อ EDR" };
     await prisma.edrProductName.upsert({
@@ -272,7 +272,7 @@ export async function addEdrProductName(keyword: string): Promise<Result> {
 
 export async function toggleEdrProductName(id: number, isActive: boolean): Promise<Result> {
   try {
-    await requireCap("agent:write");
+    await requireCap("agent:update");
     await prisma.edrProductName.update({ where: { id }, data: { isActive } });
     revalidatePath(SETTINGS_PATH);
     return { ok: true };
@@ -283,7 +283,7 @@ export async function toggleEdrProductName(id: number, isActive: boolean): Promi
 
 export async function removeEdrProductName(id: number): Promise<Result> {
   try {
-    await requireCap("agent:write");
+    await requireCap("agent:update");
     await prisma.edrProductName.delete({ where: { id } });
     revalidatePath(SETTINGS_PATH);
     return { ok: true };
@@ -302,7 +302,7 @@ export async function removeEdrProductName(id: number): Promise<Result> {
  */
 export async function saveAgentHealthThresholds(input: { batteryHealthMinPercent: number; ramMinGb: number }): Promise<Result> {
   try {
-    await requireCap("agent:write");
+    await requireCap("agent:update");
     const pct = Math.floor(Number(input.batteryHealthMinPercent));
     const gb = Math.floor(Number(input.ramMinGb));
     const pctLimit = AGENT_HEALTH_LIMITS.batteryHealthMinPercent;

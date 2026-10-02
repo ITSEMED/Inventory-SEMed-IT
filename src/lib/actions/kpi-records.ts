@@ -8,7 +8,7 @@ import type { KpiRecord } from "@/lib/kpi/compute";
 /**
  * ดึงรายการที่ประกอบเป็นตัวเลข KPI ของงวดหนึ่ง (drill-down "ดูรายการ")
  *
- * แยกไฟล์จาก kpi.ts โดยตั้งใจ — ไฟล์นั้นเป็น mutation ล้วนที่ทุก export ใช้ requireCap("kpi:write")
+ * แยกไฟล์จาก kpi.ts โดยตั้งใจ — ไฟล์นั้นเป็น mutation ล้วนที่ทุก export ใช้ requireCap("kpi:update")
  * วางของที่ requireAuth ปนไว้จะชวนให้คนแก้ต่อก๊อป guard ผิด
  *
  * requireAuth() ไม่ใช่ requireCap เพราะเป็นการ "อ่าน" ข้อมูลที่ผู้ใช้เห็นอยู่แล้วบนตาราง KPI
@@ -39,7 +39,7 @@ export async function getKpiPeriodRecords(input: {
   try {
     const [data, canOpenDesign] = await Promise.all([
       loadKpiYear(input.year, { metricKey: input.metricKey, withRecords: true }),
-      hasCap("design:write"),
+      hasCap("design:update"),
     ]);
     const metricYear = data.metrics.find((m) => m.metric.key === input.metricKey);
     if (!metricYear) return { success: false, error: "ไม่พบ KPI นี้" };
@@ -52,7 +52,7 @@ export async function getKpiPeriodRecords(input: {
 
     let records = period.records ?? [];
     // ซ่อน href ของงานกราฟิก (G1/G3) สำหรับผู้ใช้ที่ไม่มีสิทธิ์เปิดหน้า /design/[id] — /design ใช้
-    // requireCap("design:write") แต่หน้า KPI ใช้แค่ requireAuth() ปุ่มโผล่ทุกงวดทุกแถวแล้ว (ไม่ใช่แค่
+    // requireCap("design:update") แต่หน้า KPI ใช้แค่ requireAuth() ปุ่มโผล่ทุกงวดทุกแถวแล้ว (ไม่ใช่แค่
     // แถวที่ตกเหมือนของเดิม) จึงจะไปชนสิทธิ์บ่อยกว่าเดิมมาก ถ้าไม่กรองตรงนี้
     if (!canOpenDesign && (source.key === "design_ontime" || source.key === "design_delivered_count")) {
       records = records.map((r) => ({ ...r, href: undefined }));

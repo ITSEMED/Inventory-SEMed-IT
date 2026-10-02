@@ -14,7 +14,7 @@ export default async function PerformancePage() {
 
   const year = new Date().getFullYear();
   const [data, canEdit, settings] = await Promise.all([
-    listBoardData(year), hasCap("performance:write"), getAppSettings([LEAVE_QUOTA_KEY]),
+    listBoardData(year), hasCap("performance:update"), getAppSettings([LEAVE_QUOTA_KEY]),
   ]);
   const leaveQuotas = resolveLeaveQuotas(parseLeaveQuotaConfig(settings[LEAVE_QUOTA_KEY]));
 

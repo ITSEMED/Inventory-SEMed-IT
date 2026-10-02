@@ -63,7 +63,7 @@ export async function issueAsset(input: {
   requireUnassigned?: boolean;
 }): Promise<ActionResult> {
   try {
-    await requireCap("asset:write");
+    await requireCap("asset:create");
     if (!input.toEmployeeId && !input.recipientName && !input.toDepartmentId) {
       return { ok: false, error: "ต้องระบุผู้เบิกหรือแผนกอย่างน้อยหนึ่งอย่าง" };
     }
@@ -126,7 +126,7 @@ export async function returnAsset(input: {
   try {
     // requireCap คืน Operator (มี email อยู่แล้ว) — เดิมเรียก getOperator() ซ้ำทันทีหลังจากนั้น
     // เป็น query ซ้ำที่ไม่จำเป็นทุกครั้งที่บันทึก
-    const { email } = await requireCap("asset:write");
+    const { email } = await requireCap("asset:update");
     // ปลายทางต้องเป็นค่าเดียวกันทั้งใน movement และในตัว asset
     // เดิม movement เขียน "คลัง IT" เป็นค่า default แต่ asset คงที่เดิมไว้ → ประวัติบอกว่าของกลับเข้าคลัง
     // แต่ทะเบียนยังบอกว่าอยู่โต๊ะเดิม (เจอจริงจากปุ่ม "ยกเลิกถือครอง" ในหน้า settings ที่ไม่ส่ง toLocation)
@@ -175,7 +175,7 @@ export async function markAssetLost(input: {
   try {
     // requireCap คืน Operator (มี email อยู่แล้ว) — เดิมเรียก getOperator() ซ้ำทันทีหลังจากนั้น
     // เป็น query ซ้ำที่ไม่จำเป็นทุกครั้งที่บันทึก
-    const { email } = await requireCap("asset:write");
+    const { email } = await requireCap("asset:update");
     await prisma.$transaction(async (tx) => {
       const asset = await tx.asset.findUniqueOrThrow({ where: { id: input.assetId } });
       // เดิมไม่เช็คสถานะปัจจุบันเลย — แจ้งสูญหายซ้ำกับเครื่องที่ retired/lost อยู่แล้วได้ไม่จำกัด
@@ -217,7 +217,7 @@ export async function receiveAsset(input: {
   revalidatePaths?: string[];
 }): Promise<ActionResult> {
   try {
-    const { email } = await requireCap("asset:write");
+    const { email } = await requireCap("asset:create");
     await prisma.$transaction(async (tx) => {
       const asset = await tx.asset.findUniqueOrThrow({ where: { id: input.assetId } });
       await tx.assetMovement.create({
@@ -269,7 +269,7 @@ export async function returnFromRepair(input: {
   outcome?: RepairOutcome | null; claimOutcome?: ClaimOutcome | null; newSerialNo?: string | null;
 }): Promise<ActionResult> {
   try {
-    await requireCap("asset:write");
+    await requireCap("asset:update");
     const openTicket = await prisma.repairTicket.findFirst({
       // เดิมขาด `deletedAt: null` — ใบที่ถูก soft-delete ไปแล้วยังถูกหยิบมาปิดซ้ำได้
       where: { assetId: input.assetId, assetComponentId: null, ...OPEN_TICKET_WHERE },
@@ -277,7 +277,7 @@ export async function returnFromRepair(input: {
       select: { id: true },
     });
     if (openTicket) {
-      await requireCap("repair:write");
+      await requireCap("repair:update");
       const r = await closeRepair({
         id: openTicket.id,
         resolution: input.resolution ?? input.note ?? null,
@@ -304,7 +304,7 @@ export async function retireAsset(input: {
   disposal?: { wipeMethod: WipeMethod; destination?: string | null; verifiedByEmail?: string | null; notes?: string | null };
 }): Promise<ActionResult> {
   try {
-    const { email } = await requireCap("asset:write");
+    const { email } = await requireCap("asset:update");
     await prisma.$transaction(async (tx) => {
       const asset = await tx.asset.findUniqueOrThrow({
         where: { id: input.assetId },
@@ -367,7 +367,7 @@ export async function updateDisposal(input: {
   revalidatePaths?: string[];
 }): Promise<ActionResult> {
   try {
-    const { email } = await requireCap("asset:write");
+    const { email } = await requireCap("asset:update");
     const before = await prisma.assetDisposal.findUnique({ where: { id: input.id } });
     if (!before) return { ok: false, error: "ไม่พบบันทึกการปลดระวาง" };
     await prisma.assetDisposal.update({
@@ -407,7 +407,7 @@ async function simpleStatusMove(
   newStatus: "repair" | "spare" | "retired" | "lost"
 ): Promise<ActionResult> {
   try {
-    const { email } = await requireCap("asset:write");
+    const { email } = await requireCap("asset:update");
     await prisma.$transaction(async (tx) => {
       const asset = await tx.asset.findUniqueOrThrow({ where: { id: input.assetId } });
       await tx.assetMovement.create({
@@ -527,7 +527,7 @@ export async function createAsset(input: {
   revalidatePaths?: string[];
 }): Promise<ActionResult & { assetId?: string; id?: number }> {
   try {
-    await requireCap("asset:write");
+    await requireCap("asset:create");
     const assetId = input.assetId?.trim();
     if (!assetId) return { ok: false, error: "ต้องระบุ Asset ID" };
     // exists/category/operator ไม่ขึ้นต่อกันเลย (คนละตาราง คนละเงื่อนไข) — เดิมรอทีละตัว 3 round-trip
@@ -589,7 +589,7 @@ export async function createAssetsBulk(input: {
   revalidatePaths?: string[];
 }): Promise<ActionResult & { created?: { id: number; assetId: string }[] }> {
   try {
-    await requireCap("asset:write");
+    await requireCap("asset:create");
     if (!input.items?.length) return { ok: false, error: "ไม่มีรายการที่จะเพิ่ม" };
     if (input.items.length > BULK_CREATE_LIMIT) return { ok: false, error: `เพิ่มพร้อมกันได้สูงสุด ${BULK_CREATE_LIMIT} ชิ้นต่อครั้ง` };
 
@@ -813,7 +813,7 @@ export async function updateAsset(input: {
   revalidatePaths?: string[];
 }): Promise<ActionResult> {
   try {
-    await requireCap("asset:write");
+    await requireCap("asset:update");
     const d = input.data;
     // operator ไม่ขึ้นกับ "before" เลย — เดิมรอทีละตัว ยิงคู่ขนานแทน (before เป็น query ที่หนักสุด
     // ของฟังก์ชันนี้ เพราะ include vendor/category/computerSpecs)
@@ -939,7 +939,7 @@ export async function bulkChangeStatus(input: {
   revalidatePaths?: string[];
 }): Promise<ActionResult> {
   try {
-    const { email } = await requireCap("asset:write");
+    const { email } = await requireCap("asset:update");
     // Rule 2: ตั้ง active เป็นกลุ่มไม่ได้ (การเป็น active = การเบิกให้บุคคล ต้องทำทีละเครื่อง)
     if (input.status === "active") {
       return { ok: false, error: "ตั้งสถานะ active เป็นกลุ่มไม่ได้ — ใช้การเบิกทีละเครื่อง" };
@@ -1000,7 +1000,7 @@ export async function bulkInspect(input: { assetIds: number[]; fiscalYear: numbe
   try {
     // requireCap คืน Operator (มี email อยู่แล้ว) — เดิมเรียก getOperator() ซ้ำทันทีหลังจากนั้น
     // เป็น query ซ้ำที่ไม่จำเป็นทุกครั้งที่บันทึก
-    const { email } = await requireCap("asset:write");
+    const { email } = await requireCap("asset:update");
     await prisma.$transaction(
       input.assetIds.map((id) =>
         prisma.assetInspection.upsert({
@@ -1028,7 +1028,7 @@ export async function changeStatus(input: {
   revalidatePaths?: string[];
 }): Promise<ActionResult> {
   try {
-    const { email } = await requireCap("asset:write");
+    const { email } = await requireCap("asset:update");
     const asset = await prisma.asset.findUnique({
       where: { id: input.assetId },
       select: { id: true, assetId: true, assignedTo: true, departmentId: true, location: true },
@@ -1087,7 +1087,7 @@ export async function updateComputerSpec(input: {
   try {
     // requireCap คืน Operator (มี email อยู่แล้ว) — เดิมเรียก getOperator() ซ้ำทันทีหลังจากนั้น
     // เป็น query ซ้ำที่ไม่จำเป็นทุกครั้งที่บันทึก
-    const { email } = await requireCap("asset:write");
+    const { email } = await requireCap("asset:update");
     const d = input.data;
     const enc = (v: string | null | undefined) => (v === undefined ? undefined : v ? encrypt(v) : null);
     await prisma.assetComputerSpec.update({
@@ -1124,7 +1124,7 @@ export async function updateMobileDetail(input: {
   };
 }): Promise<ActionResult> {
   try {
-    await requireCap("asset:write");
+    await requireCap("asset:update");
     await prisma.assetMobileDetail.upsert({
       where: { assetId: input.assetId },
       create: { assetId: input.assetId, ...input.data },
@@ -1140,7 +1140,7 @@ export async function updateMobileDetail(input: {
 /** แก้เบอร์โทรศัพท์ตั้งโต๊ะ (หมวด 06) */
 export async function updatePhoneDetail(input: { assetId: number; phoneNumber: string | null }): Promise<ActionResult> {
   try {
-    await requireCap("asset:write");
+    await requireCap("asset:update");
     const phoneNumber = input.phoneNumber?.trim() || null;
     await prisma.assetPhoneDetail.upsert({
       where: { assetId: input.assetId },
@@ -1159,7 +1159,7 @@ export async function updatePhoneDetail(input: { assetId: number; phoneNumber: s
  *  PrinterTonerReplacement ที่เป็นประวัติการเปลี่ยนแต่ละครั้ง อันนี้คือ "รุ่นที่ใช้อยู่" แบบคงที่ */
 export async function updatePrinterDetail(input: { assetId: number; printerType?: string | null; tonerCartridges: string | null }): Promise<ActionResult> {
   try {
-    await requireCap("asset:write");
+    await requireCap("asset:update");
     const tonerCartridges = input.tonerCartridges?.trim() || null;
     const printerType = input.printerType?.trim() || null;
     await prisma.assetPrinterDetail.upsert({
@@ -1180,7 +1180,7 @@ export async function updatePrinterDetail(input: { assetId: number; printerType?
  *  `sizeInch` (Int) ไม่ได้ต่อสาย — ขนาดหน้าจอทีวีใช้ `Asset.screenSize` (string, generic ร่วมกับจอ) แทน */
 export async function updateTvDetail(input: { assetId: number; locationDesc: string | null }): Promise<ActionResult> {
   try {
-    await requireCap("asset:write");
+    await requireCap("asset:update");
     const locationDesc = input.locationDesc?.trim() || null;
     await prisma.assetTvDetail.upsert({
       where: { assetId: input.assetId },
@@ -1224,7 +1224,7 @@ export async function updateNetworkDetail(input: {
   };
 }): Promise<ActionResult & { warning?: string }> {
   try {
-    await requireCap("asset:write");
+    await requireCap("asset:update");
     const { loginPass, hikconnectPass, ispContractEnd, simRenewalDate, ...rest } = input.data;
 
     // เข้ารหัสรหัส — undefined = ไม่แตะของเดิม; "" = ล้างรหัส
@@ -1465,7 +1465,7 @@ export async function correctMovement(input: {
   revalidatePaths?: string[];
 }): Promise<ActionResult & { warning?: string }> {
   try {
-    await requireCap("asset:write");
+    await requireCap("asset:update");
     const reason = input.reason.trim();
     if (!reason) return { ok: false, error: "ต้องระบุเหตุผลที่แก้ไข" };
     const { email } = await getOperator();

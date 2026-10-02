@@ -35,7 +35,7 @@ export async function listEmployees() {
 
 export async function renameEmployee(input: { id: number; fullName: string }): Promise<ActionResult> {
   try {
-    await requireCap("masterdata:write");
+    await requireCap("masterdata:update");
     await prisma.employee.update({ where: { id: input.id }, data: { fullName: input.fullName.trim() } });
     revalidatePath("/settings"); revalidateLookups();
     return { ok: true };
@@ -95,7 +95,7 @@ export async function createEmployee(input: {
   hireDate?: string | null; resignDate?: string | null;
 }): Promise<ActionResult & { id?: number }> {
   try {
-    await requireCap("masterdata:write");
+    await requireCap("masterdata:create");
     if (!input.fullName.trim()) return { ok: false, error: "ต้องระบุชื่อ" };
     const hireDate = parseDateInput(input.hireDate);
     const resignDate = parseDateInput(input.resignDate);
@@ -134,7 +134,7 @@ export async function createEmployee(input: {
  */
 export async function createEmployeeFromM365Unmatched(mail: string): Promise<ActionResult & { id?: number }> {
   try {
-    const { email: byEmail } = await requireCap("masterdata:write");
+    const { email: byEmail } = await requireCap("masterdata:create");
     const normalized = mail.trim().toLowerCase();
     if (!normalized) return { ok: false, error: "ไม่มีอีเมลให้สร้างโปรไฟล์" };
 
@@ -178,7 +178,7 @@ export async function updateEmployee(input: {
   hireDate?: string | null; resignDate?: string | null;
 }): Promise<ActionResult> {
   try {
-    await requireCap("masterdata:write");
+    await requireCap("masterdata:update");
     let hireDate: Date | null | undefined;
     let resignDate: Date | null | undefined;
     let current: { hireDate: Date | null; resignDate: Date | null; m365Plan: string | null } | null = null;
@@ -249,7 +249,7 @@ export async function updateEmployee(input: {
 /** ประวัติเบิก-จ่ายของพนักงาน (สำหรับ drawer โปรไฟล์) */
 export async function getEmployeeHistory(employeeId: number): Promise<{ action: string; item: string; date: string }[]> {
   try {
-    await requireCap("masterdata:write");
+    await requireCap("masterdata:update");
     const moves = await prisma.assetMovement.findMany({
       where: { OR: [{ toEmployeeId: employeeId }, { fromEmployeeId: employeeId }] },
       include: { asset: { select: { assetId: true, deviceName: true, brand: true } } },
@@ -271,7 +271,7 @@ export async function getEmployeeHistory(employeeId: number): Promise<{ action: 
  */
 export async function setEmployeeActive(id: number, isActive: boolean, resignDate?: string | null): Promise<ActionResult> {
   try {
-    const { email } = await requireCap("masterdata:write");
+    const { email } = await requireCap("masterdata:update");
     // fallback ต้องเป็น "วันนี้ตามเวลาไทย" ไม่ใช่ new Date() ดิบ — Vercel รัน UTC ช่วง 17:00-24:00 น.
     // เวลาไทยจะได้วันย้อนหลังไป 1 วัน (ดู memory `vercel-utc-timezone`)
     const parsedResignDate = isActive ? null : (parseDateInput(resignDate) ?? parseDateInput(todayISOInThailand()));
@@ -296,7 +296,7 @@ export async function setEmployeeActive(id: number, isActive: boolean, resignDat
 
 export async function deleteEmployee(id: number): Promise<ActionResult> {
   try {
-    const { email } = await requireCap("masterdata:write");
+    const { email } = await requireCap("masterdata:delete");
     await prisma.$transaction((tx) => unassignAndSoftDeleteEmployee(tx, id, email));
     revalidatePath("/settings"); revalidateLookups();
     return { ok: true };
@@ -308,7 +308,7 @@ export async function importEmployees(
   rows: { fullName: string; employeeCode?: string | null; email?: string | null; department?: string | null }[]
 ): Promise<{ ok: boolean; created?: number; skipped?: number; error?: string }> {
   try {
-    await requireCap("masterdata:write");
+    await requireCap("masterdata:create");
     const depts = await prisma.department.findMany({ select: { id: true, name: true } });
     const deptByName = new Map(depts.map((d) => [d.name.trim().toLowerCase(), d.id]));
     const existing = await prisma.employee.findMany({ select: { fullName: true, employeeCode: true } });
@@ -354,7 +354,7 @@ export async function listDepartments() {
 
 export async function renameDepartment(input: { id: number; name: string; code?: string }): Promise<ActionResult> {
   try {
-    await requireCap("masterdata:write");
+    await requireCap("masterdata:update");
     await prisma.department.update({ where: { id: input.id }, data: { name: input.name.trim(), ...(input.code ? { code: input.code.trim() } : {}) } });
     revalidatePath("/settings"); revalidateLookups();
     return { ok: true };
@@ -366,7 +366,7 @@ export async function renameDepartment(input: { id: number; name: string; code?:
 
 export async function createDepartment(input: { name: string; code: string; siteId?: number | null }): Promise<ActionResult> {
   try {
-    await requireCap("masterdata:write");
+    await requireCap("masterdata:create");
     const name = input.name.trim();
     const code = input.code.trim();
     if (!name || !code) return { ok: false, error: "ต้องระบุชื่อและรหัสแผนก" };

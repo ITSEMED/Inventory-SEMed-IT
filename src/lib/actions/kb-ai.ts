@@ -25,7 +25,7 @@ const MAX_FILE_BYTES = 15 * 1024 * 1024;
  * สำหรับกติกาที่บังคับให้ AI อ้างอิงจากเอกสารเท่านั้น ห้ามเดาขั้นตอนแก้ฮาร์ดแวร์เอง)
  */
 export async function generateKbDraftFromDoc(input: KbAiDraftInput): Promise<KbAiDraftResult> {
-  await requireCap("kb:write"); // สิทธิ์เดียวกับเขียนบทความ — สร้างร่างเป็นสิทธิ์ย่อยของสิทธิ์นี้
+  await requireCap("kb:create"); // สิทธิ์เดียวกับเขียนบทความ — สร้างร่างเป็นสิทธิ์ย่อยของสิทธิ์นี้
 
   if (!process.env.GEMINI_API_KEY) return { success: false, error: "ยังไม่ได้ตั้งค่า Gemini API" };
 

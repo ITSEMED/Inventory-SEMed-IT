@@ -10,7 +10,7 @@ export const runtime = "nodejs";
  * ติดตั้งหลายเครื่องพร้อมกัน — ดู remote-push-script-template.ts
  */
 export async function GET() {
-  await requireCap("agent:read");
+  await requireCap("agent:view");
 
   const script = renderRemotePushScript();
   // BOM: PowerShell 5.1 อ่านไฟล์ .ps1 ที่ไม่มี BOM เป็น ANSI codepage ของเครื่อง — เหมือน download/route.ts

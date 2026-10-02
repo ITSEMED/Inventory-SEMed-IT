@@ -21,7 +21,7 @@ export async function listPositions() {
 
 export async function createPosition(input: { name: string }): Promise<ActionResult> {
   try {
-    await requireCap("masterdata:write");
+    await requireCap("masterdata:create");
     const name = input.name.trim();
     if (!name) return { ok: false, error: "ต้องระบุชื่อตำแหน่ง" };
     const dup = await prisma.position.findFirst({ where: { name: { equals: name, mode: "insensitive" } } });
@@ -36,7 +36,7 @@ export async function createPosition(input: { name: string }): Promise<ActionRes
 
 export async function renamePosition(input: { id: number; name: string }): Promise<ActionResult> {
   try {
-    await requireCap("masterdata:write");
+    await requireCap("masterdata:update");
     const name = input.name.trim();
     if (!name) return { ok: false, error: "ต้องระบุชื่อตำแหน่ง" };
     const old = await prisma.position.findUnique({ where: { id: input.id } });
@@ -57,7 +57,7 @@ export async function renamePosition(input: { id: number; name: string }): Promi
 
 export async function deletePosition(id: number): Promise<ActionResult> {
   try {
-    await requireCap("masterdata:write");
+    await requireCap("masterdata:delete");
     const pos = await prisma.position.findUnique({ where: { id } });
     if (!pos) return { ok: false, error: "ไม่พบตำแหน่งนี้" };
     const [empCount, userCount] = await Promise.all([

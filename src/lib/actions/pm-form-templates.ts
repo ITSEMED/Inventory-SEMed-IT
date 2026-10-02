@@ -21,7 +21,7 @@ const STORAGE_PATH = "pm-form-templates/pm-record.pdf";
  *  uploadKpiFormTemplate ทุกประการ) */
 export async function uploadPmFormTemplate(formData: FormData): Promise<ActionResult> {
   try {
-    const op = await requireCap("pm:write");
+    const op = await requireCap("pm:create");
     const file = formData.get("file") as File | null;
     if (!file || file.size === 0) return { ok: false, error: "ไม่พบไฟล์" };
     if (file.size > 20 * 1024 * 1024) return { ok: false, error: "ไฟล์ต้องไม่เกิน 20MB" };
@@ -68,7 +68,7 @@ export async function uploadPmFormTemplate(formData: FormData): Promise<ActionRe
 
 export async function deletePmFormTemplate(): Promise<ActionResult> {
   try {
-    const op = await requireCap("pm:write");
+    const op = await requireCap("pm:delete");
     const admin = createAdminClient();
     await admin.storage.from(MEDIA_BUCKET).remove([STORAGE_PATH]).catch(() => {});
     await prisma.pmFormTemplate.deleteMany({});
@@ -88,7 +88,7 @@ export type PmFieldPlacementInput = {
 /** บันทึกตำแหน่งช่องทั้งชุดในทรานแซกชันเดียว (ลบของเดิมแล้วสร้างใหม่ตามที่ส่งมา) */
 export async function savePmFieldPlacements(placements: PmFieldPlacementInput[]): Promise<ActionResult> {
   try {
-    const op = await requireCap("pm:write");
+    const op = await requireCap("pm:update");
     const validKeys = new Set(PM_FORM_FIELDS.map((f) => f.key));
     for (const p of placements) {
       if (!validKeys.has(p.fieldKey)) return { ok: false, error: `รหัสช่อง "${p.fieldKey}" ไม่ถูกต้อง` };
@@ -121,7 +121,7 @@ export type PmFormTemplateData = {
 
 /** ข้อมูลทั้งหมดที่ตัวแก้ไขในเบราว์เซอร์ต้องใช้ — คืน null ถ้ายังไม่มีแม่แบบเลย */
 export async function getPmFormTemplateData(): Promise<PmFormTemplateData | null> {
-  await requireCap("pm:write");
+  await requireCap("pm:update");
   const template = await prisma.pmFormTemplate.findFirst({ include: { fields: true } });
   if (!template) return null;
   const pdfUrl = await getSignedUrl(template.pdfPath);

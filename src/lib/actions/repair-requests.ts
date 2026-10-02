@@ -100,7 +100,7 @@ async function syncRequestPause(
 
 export async function updateRequestStatus(id: number, status: RequestStatusValue): Promise<ActionResult> {
   try {
-    const op = await requireCap("repair:write");
+    const op = await requireCap("repair:update");
     const before = await prisma.repairRequest.findUnique({ where: { id }, select: { status: true, respondedAt: true, streamId: true } });
     // "รออะไหล่" มีความหมายเฉพาะงานที่ต้องสั่งของ (ใบซ่อม IT) — คำร้อง HIS/CRM ไม่มีทางเข้าสถานะนี้ได้
     if (status === "waiting_parts" && before?.streamId !== IT_SUPPORT_STREAM_ID) {
@@ -175,7 +175,7 @@ export async function convertRequestToTicket(input: {
   signatureDataUrl?: string | null;
 }): Promise<ActionResult & { ticketNo?: string }> {
   try {
-    const op = await requireCap("repair:write");
+    const op = await requireCap("repair:create");
     const req = await prisma.repairRequest.findUnique({ where: { id: input.requestId } });
     if (!req) return { success: false, error: "ไม่พบคำร้อง" };
     if (req.convertedTicketId) return { success: false, error: "คำร้องนี้แปลงเป็นใบซ่อมแล้ว" };
@@ -244,7 +244,7 @@ export async function convertRequestAndIssueParts(input: {
 
 export async function assignRequest(id: number, email: string | null): Promise<ActionResult> {
   try {
-    const op = await requireCap("repair:write");
+    const op = await requireCap("repair:create");
     const to = email?.trim() || null;
     await prisma.repairRequest.update({ where: { id }, data: { assignedToEmail: to, status: undefined } });
     await auditRequest(id, "update", to ? `มอบหมายให้ ${to}` : "ยกเลิกการมอบหมาย", op.email);
@@ -262,7 +262,7 @@ export async function assignRequest(id: number, email: string | null): Promise<A
  */
 export async function setRequestCommittedDueDate(id: number, date: string | null): Promise<ActionResult> {
   try {
-    const op = await requireCap("repair:write");
+    const op = await requireCap("repair:update");
     const before = await prisma.repairRequest.findUnique({ where: { id }, select: { streamId: true, requestNo: true } });
     if (!before) return { success: false, error: "ไม่พบคำร้องนี้" };
     if (before.streamId === IT_SUPPORT_STREAM_ID) {
@@ -277,7 +277,7 @@ export async function setRequestCommittedDueDate(id: number, date: string | null
 
 export async function setRequestResolution(id: number, note: string | null): Promise<ActionResult> {
   try {
-    const op = await requireCap("repair:write");
+    const op = await requireCap("repair:update");
     const text = note?.trim() || null;
     await prisma.repairRequest.update({ where: { id }, data: { resolutionNote: text } });
     // เก็บเฉพาะ 120 ตัวแรก — audit log ไว้ดูว่า "แก้อะไรไป" ไม่ใช่เก็บเนื้อหาซ้ำทั้งก้อน
@@ -298,7 +298,7 @@ export async function setRequestResolution(id: number, note: string | null): Pro
  */
 export async function setRequestUrgency(id: number, urgency: RequestPriority): Promise<ActionResult> {
   try {
-    const op = await requireCap("repair:write");
+    const op = await requireCap("repair:update");
     const before = await prisma.repairRequest.findUnique({
       where: { id },
       select: { impact: true, urgency: true, priority: true, respondedAt: true },
@@ -334,7 +334,7 @@ export async function setRequestUrgency(id: number, urgency: RequestPriority): P
  */
 export async function setRequestImpact(id: number, impact: RequestPriority, reason: string): Promise<ActionResult> {
   try {
-    const op = await requireCap("repair:write");
+    const op = await requireCap("repair:update");
     const text = reason.trim();
     if (!text) return { success: false, error: "ต้องระบุเหตุผลที่แก้ผลกระทบที่ผู้แจ้งกรอกมา" };
     const before = await prisma.repairRequest.findUnique({
@@ -381,7 +381,7 @@ export async function setRequestImpact(id: number, impact: RequestPriority, reas
  */
 export async function transferRequestStream(id: number, targetStreamCode: string): Promise<ActionResult> {
   try {
-    const op = await requireCap("repair:write");
+    const op = await requireCap("repair:update");
     const [req, target] = await Promise.all([
       prisma.repairRequest.findUnique({
         where: { id, deletedAt: null },
@@ -428,7 +428,7 @@ export async function transferRequestStream(id: number, targetStreamCode: string
  */
 export async function deleteRequest(id: number): Promise<ActionResult> {
   try {
-    const op = await requireCap("repair:write");
+    const op = await requireCap("repair:delete");
     const req = await prisma.repairRequest.findUnique({ where: { id }, select: { convertedTicketId: true } });
     if (req?.convertedTicketId) {
       const del = await deleteRepairTicket({ id: req.convertedTicketId });
@@ -451,7 +451,7 @@ const BULK_MAX = 200;
 
 export async function bulkUpdateRequestStatus(ids: number[], status: Exclude<RequestStatusValue, "converted">): Promise<BulkResult> {
   try {
-    const op = await requireCap("repair:write");
+    const op = await requireCap("repair:update");
     if (ids.length === 0) return { success: true, done: 0, skipped: 0 };
     if (ids.length > BULK_MAX) return { success: false, done: 0, skipped: 0, error: `เลือกได้ไม่เกิน ${BULK_MAX} รายการต่อครั้ง` };
 
@@ -506,7 +506,7 @@ export async function bulkUpdateRequestStatus(ids: number[], status: Exclude<Req
 
 export async function bulkAssignRequests(ids: number[], email: string | null): Promise<BulkResult> {
   try {
-    const op = await requireCap("repair:write");
+    const op = await requireCap("repair:update");
     if (ids.length === 0) return { success: true, done: 0, skipped: 0 };
     if (ids.length > BULK_MAX) return { success: false, done: 0, skipped: 0, error: `เลือกได้ไม่เกิน ${BULK_MAX} รายการต่อครั้ง` };
 

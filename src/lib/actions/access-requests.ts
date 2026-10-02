@@ -32,7 +32,7 @@ async function auditReq(id: number, action: "create" | "update" | "delete", summ
 
 /** IT คีย์คำขอแทน (source=internal) — พนักงานเดินมาบอก หรือคีย์ตามใบกระดาษเดิม */
 export async function createAccessRequest(input: AccessRequestCreateInput) {
-  const op = await requireCap("access:write");
+  const op = await requireCap("access:create");
   return createAccessRequestCore(input, { source: "internal", createdByEmail: op.email, ipAddress: null });
 }
 
@@ -40,7 +40,7 @@ export async function createAccessRequest(input: AccessRequestCreateInput) {
  *  ถ้าไม่ผูกตอนรับเรื่อง รายงาน "คนออกแล้วสิทธิ์ยังไม่ปิด" (Phase 5) จะใช้ไม่ได้เพราะไม่รู้ว่าใครคือใคร */
 export async function linkAccessRequestEmployee(requestId: number, employeeId: number): Promise<ActionResult> {
   try {
-    const op = await requireCap("access:write");
+    const op = await requireCap("access:update");
     const [req, emp] = await Promise.all([
       prisma.accessRequest.findUnique({ where: { id: requestId }, select: { requestNo: true } }),
       prisma.employee.findUnique({ where: { id: employeeId }, select: { id: true, fullName: true } }),
@@ -67,7 +67,7 @@ export async function updateAccessRequestName(input: {
   lastName: string;
 }): Promise<ActionResult> {
   try {
-    const op = await requireCap("access:write");
+    const op = await requireCap("access:update");
     const firstName = input.firstName.trim();
     const lastName = input.lastName.trim();
     const titlePrefix = input.titlePrefix.trim();
@@ -96,7 +96,7 @@ export async function updateAccessRequestSystems(input: {
   otherSystemText?: string | null;
 }): Promise<ActionResult> {
   try {
-    const op = await requireCap("access:write");
+    const op = await requireCap("access:update");
     if (input.systemOptionIds.length === 0) return { ok: false, error: "กรุณาเลือกระบบอย่างน้อย 1 รายการ" };
 
     const req = await prisma.accessRequest.findUnique({
@@ -206,7 +206,7 @@ export async function decideAccessStep(input: {
 
 export async function cancelAccessRequest(id: number, reason?: string | null): Promise<ActionResult> {
   try {
-    const op = await requireCap("access:write");
+    const op = await requireCap("access:update");
     const req = await prisma.accessRequest.findUnique({ where: { id }, select: { status: true } });
     if (!req) return { ok: false, error: "ไม่พบคำขอ" };
     if (["completed", "cancelled"].includes(req.status)) return { ok: false, error: "คำขอนี้ปิดแล้ว" };
@@ -221,7 +221,7 @@ export async function cancelAccessRequest(id: number, reason?: string | null): P
 
 export async function softDeleteAccessRequest(id: number): Promise<ActionResult> {
   try {
-    const op = await requireCap("access:write");
+    const op = await requireCap("access:delete");
     await prisma.accessRequest.update({ where: { id }, data: { deletedAt: new Date() } });
     await auditReq(id, "delete", "ลบคำขอ (ย้ายไปถังขยะ)", op.email);
     revalidate();
@@ -256,7 +256,7 @@ export async function acknowledgeAccessRequest(trackToken: string): Promise<Acti
  */
 export async function getEmployeeCurrentSystems(employeeId: number): Promise<ActionResult & { systemIds: number[] }> {
   try {
-    await requireCap("access:write");
+    await requireCap("access:update");
     const latest = await prisma.accessRequest.findFirst({
       where: { employeeId, kind: { in: ["grant", "modify"] }, status: "completed", deletedAt: null },
       orderBy: { completedAt: "desc" },
@@ -275,7 +275,7 @@ export async function getEmployeeCurrentSystems(employeeId: number): Promise<Act
  */
 export async function createRevokeFromGrant(grantId: number): Promise<ActionResult & { id?: number; requestNo?: string }> {
   try {
-    const op = await requireCap("access:write");
+    const op = await requireCap("access:create");
     const grant = await prisma.accessRequest.findUnique({
       where: { id: grantId },
       include: { systems: true },

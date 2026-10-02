@@ -17,7 +17,7 @@ function maskTail(key: string): string {
 /** เพิ่มคีย์เข้าคลัง — วางได้หลายคีย์ (บรรทัดละคีย์) */
 export async function addLicenseKeys(licenseId: number, keysText: string): Promise<Result> {
   try {
-    const { email } = await requireCap("software:write");
+    const { email } = await requireCap("software:create");
     const lic = await prisma.softwareLicense.findUnique({ where: { id: licenseId }, select: { id: true, softwareName: true, totalSeats: true } });
     if (!lic) return { ok: false, error: "ไม่พบรายการซอฟต์แวร์" };
 
@@ -55,7 +55,7 @@ export async function addLicenseKeys(licenseId: number, keysText: string): Promi
 /** ผูกคีย์กับคอมพิวเตอร์ (assign) */
 export async function assignLicenseKey(keyId: number, assetDbId: number): Promise<Result> {
   try {
-    const { email } = await requireCap("software:write");
+    const { email } = await requireCap("software:create");
     const asset = await prisma.asset.findUnique({ where: { id: assetDbId }, select: { id: true, assetId: true } });
     if (!asset) return { ok: false, error: "ไม่พบเครื่อง" };
     // เดิมไม่เช็คสถานะคีย์ก่อน update — สองคนกด assign คีย์เดียวกันพร้อมกัน (หรือคีย์ที่ assigned
@@ -77,7 +77,7 @@ export async function assignLicenseKey(keyId: number, assetDbId: number): Promis
 /** ถอดคีย์กลับเข้าคลัง (unassign) */
 export async function unassignLicenseKey(keyId: number): Promise<Result> {
   try {
-    const { email } = await requireCap("software:write");
+    const { email } = await requireCap("software:update");
     await prisma.licenseKey.update({
       where: { id: keyId },
       data: { status: "available", assetDbId: null, assignedAt: null },
@@ -93,7 +93,7 @@ export async function unassignLicenseKey(keyId: number): Promise<Result> {
 /** ลบคีย์ออกจากคลัง */
 export async function deleteLicenseKey(keyId: number): Promise<Result> {
   try {
-    const { email } = await requireCap("software:write");
+    const { email } = await requireCap("software:delete");
     await prisma.licenseKey.delete({ where: { id: keyId } });
     await logAudit({ entity: "software", entityId: keyId, action: "delete", byEmail: email, summary: "ลบคีย์ออกจากคลัง" });
     revalidatePath("/software");

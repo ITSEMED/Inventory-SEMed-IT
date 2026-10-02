@@ -72,7 +72,7 @@ async function setDepartments(client: PrismaTx, entryId: number, departmentIds: 
 
 export async function createSoftwareRegisterEntry(input: SoftwareRegisterInput): Promise<ActionResult> {
   try {
-    const op = await requireCap("software:write");
+    const op = await requireCap("software:create");
     if (!input.name?.trim()) return { ok: false, error: "กรุณาระบุชื่อโปรแกรม" };
 
     const year = new Date().getFullYear();
@@ -121,7 +121,7 @@ export async function createSoftwareRegisterEntry(input: SoftwareRegisterInput):
 
 export async function updateSoftwareRegisterEntry(id: number, input: SoftwareRegisterInput): Promise<ActionResult> {
   try {
-    const op = await requireCap("software:write");
+    const op = await requireCap("software:update");
     if (!input.name?.trim()) return { ok: false, error: "กรุณาระบุชื่อโปรแกรม" };
     const existing = await prisma.softwareRegisterEntry.findUnique({ where: { id }, select: { expiryDate: true } });
     const data = toData(input);
@@ -144,7 +144,7 @@ export async function updateSoftwareRegisterEntry(id: number, input: SoftwareReg
 
 export async function cancelSoftwareRegisterEntry(id: number, reason: string, cancelledAt: string): Promise<ActionResult> {
   try {
-    const op = await requireCap("software:write");
+    const op = await requireCap("software:update");
     if (!reason?.trim()) return { ok: false, error: "กรุณาระบุเหตุผลที่ยกเลิกใช้งาน" };
     const date = parseDateInput(cancelledAt);
     if (!date) return { ok: false, error: "วันที่ยกเลิกไม่ถูกต้อง" };
@@ -163,7 +163,7 @@ export async function cancelSoftwareRegisterEntry(id: number, reason: string, ca
 
 export async function reactivateSoftwareRegisterEntry(id: number): Promise<ActionResult> {
   try {
-    const op = await requireCap("software:write");
+    const op = await requireCap("software:update");
     const entry = await prisma.softwareRegisterEntry.update({
       where: { id },
       data: { status: "active", cancelledAt: null, cancelledReason: null },
@@ -180,7 +180,7 @@ export async function reactivateSoftwareRegisterEntry(id: number): Promise<Actio
 /** อัปโหลดโลโก้ทะเบียนซอฟต์แวร์ — เก็บ path ใน logoUrl (mirror uploadSoftwareLogo ใน software.ts) */
 export async function uploadSoftwareRegisterLogo(id: number, formData: FormData): Promise<ActionResult> {
   try {
-    await requireCap("software:write");
+    await requireCap("software:create");
     const file = formData.get("file") as File | null;
     if (!file || file.size === 0) return { ok: false, error: "ไม่พบไฟล์" };
     if (!IMAGE_TYPES.includes(file.type)) return { ok: false, error: "รองรับเฉพาะรูปภาพ (PNG/JPG/WebP/SVG)" };
@@ -207,7 +207,7 @@ export async function uploadSoftwareRegisterLogo(id: number, formData: FormData)
 
 export async function removeSoftwareRegisterLogo(id: number): Promise<ActionResult> {
   try {
-    await requireCap("software:write");
+    await requireCap("software:update");
     const prev = await prisma.softwareRegisterEntry.findUnique({ where: { id }, select: { logoUrl: true } });
     if (prev?.logoUrl) {
       const admin = createAdminClient();

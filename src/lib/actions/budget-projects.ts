@@ -63,7 +63,7 @@ export async function upsertProjectActivity(input: {
   dependsOnActivityId?: number | null;
 }): Promise<ActionResult & { id?: number }> {
   try {
-    const op = await requireCap("budget:write");
+    const op = await requireCap("budget:update");
     if (!input.name?.trim()) return { ok: false, error: "กรุณาระบุชื่อกิจกรรม" };
     if (!input.startDate || !input.targetDate) return { ok: false, error: "กรุณาระบุวันเริ่มและวันเป้าหมาย" };
     const start = parseDateInput(input.startDate);
@@ -130,7 +130,7 @@ export async function upsertProjectActivity(input: {
 
 export async function deleteProjectActivity(id: number): Promise<ActionResult> {
   try {
-    const op = await requireCap("budget:write");
+    const op = await requireCap("budget:delete");
     const activity = await prisma.budgetProjectActivity.findUnique({
       where: { id },
       select: { name: true, project: { select: { name: true, docStatus: true } } },
@@ -149,7 +149,7 @@ export async function deleteProjectActivity(id: number): Promise<ActionResult> {
     ที่ทุกหน้าจอใช้อ่าน) ไม่กระทบวันที่/แผนใดๆ เป็นแค่ลำดับแสดงผล */
 export async function moveProjectActivity(id: number, direction: "up" | "down"): Promise<ActionResult> {
   try {
-    const op = await requireCap("budget:write");
+    const op = await requireCap("budget:update");
     const activity = await prisma.budgetProjectActivity.findUnique({
       where: { id },
       select: { projectId: true, sortOrder: true, project: { select: { name: true, docStatus: true } } },
@@ -204,7 +204,7 @@ export async function toggleActivityWeek(activityId: number, slot: number): Prom
       operatorEmail: op.email,
       activityPicEmail: activity.picEmail,
       projectPicEmail: activity.project.picEmail,
-      hasWriteCap: await hasCap("budget:write"),
+      hasWriteCap: await hasCap("budget:update"),
       hasApproveCap: await hasCap("budget:approve"),
     });
     if (!allowed) {
@@ -239,7 +239,7 @@ export async function toggleActivityWeek(activityId: number, slot: number): Prom
 
 export async function setProjectDocStatus(projectId: number, next: BudgetDocStatus): Promise<ActionResult> {
   try {
-    const op = next === "approved" ? await requireCap("budget:approve") : await requireCap("budget:write");
+    const op = next === "approved" ? await requireCap("budget:approve") : await requireCap("budget:update");
     const project = await prisma.budgetProject.findUnique({
       where: { id: projectId, deletedAt: null },
       select: {
@@ -278,7 +278,7 @@ export async function closeProject(
   input: { summary: string; issues: string; nextStep: string },
 ): Promise<ActionResult> {
   try {
-    const op = await requireCap("budget:write");
+    const op = await requireCap("budget:update");
     if (!input.summary?.trim() || !input.issues?.trim() || !input.nextStep?.trim()) {
       return { ok: false, error: "กรุณากรอกให้ครบทั้ง 3 ช่อง" };
     }
@@ -310,7 +310,7 @@ export async function upsertProjectIssue(input: {
   responsibleEmail?: string | null;
 }): Promise<ActionResult & { id?: number }> {
   try {
-    const op = await requireCap("budget:write");
+    const op = await requireCap("budget:update");
     if (!input.problem?.trim()) return { ok: false, error: "กรุณาระบุปัญหา" };
     const project = await loadProjectForEdit(input.projectId);
     // ปัญหา/มาตรการแก้บันทึกได้เสมอ แม้โครงการจะอนุมัติแล้ว — ของจริงปัญหาเกิดหลังอนุมัติแทบทั้งนั้น
@@ -342,7 +342,7 @@ export async function upsertProjectIssue(input: {
 
 export async function deleteProjectIssue(id: number): Promise<ActionResult> {
   try {
-    const op = await requireCap("budget:write");
+    const op = await requireCap("budget:delete");
     // เดิมไม่โหลดแถวจริงมาดูก่อนเลย (ต่างจาก upsertProjectIssue ที่มี regression test คุมการ
     // เทียบ projectId อยู่แล้ว) — ลบแถวที่ไม่มีอยู่จริงจะโยน Prisma error ดิบใส่ผู้ใช้ และลบปัญหาของ
     // โครงการที่ถูกลบเข้าถังขยะไปแล้วก็ยังทำได้เงียบๆ ทั้งที่ควรผ่านการกู้คืนโครงการก่อน
@@ -364,7 +364,7 @@ export async function deleteProjectIssue(id: number): Promise<ActionResult> {
 
 export async function requestProjectChange(projectId: number, reason: string): Promise<ActionResult> {
   try {
-    const op = await requireCap("budget:write");
+    const op = await requireCap("budget:create");
     if (!reason?.trim()) return { ok: false, error: "กรุณาระบุเหตุผลที่ต้องแก้ไข" };
     const project = await loadProjectForEdit(projectId);
     if (!isProjectLocked(project.docStatus)) return { ok: false, error: "โครงการนี้ยังไม่ได้อนุมัติ แก้ไขได้โดยตรงอยู่แล้ว" };
@@ -425,7 +425,7 @@ export async function importProjectActivities(fiscalYearBE: number, rows: RawRow
   ActionResult & { created?: number; skipped?: { rowNo: number; reason: string }[] }
 > {
   try {
-    const op = await requireCap("budget:write");
+    const op = await requireCap("budget:create");
     if (!Array.isArray(rows) || rows.length === 0) return { ok: false, error: "ไม่มีข้อมูลให้นำเข้า" };
     if (rows.length > 2000) return { ok: false, error: "ไฟล์ใหญ่เกินไป (สูงสุด 2000 แถวต่อครั้ง)" };
 
@@ -487,7 +487,7 @@ export async function importProjectActivities(fiscalYearBE: number, rows: RawRow
 
 export async function setExpenseProject(expenseId: number, projectId: number | null): Promise<ActionResult> {
   try {
-    const op = await requireCap("budget:write");
+    const op = await requireCap("budget:update");
     const expense = await prisma.expense.findUnique({ where: { id: expenseId, deletedAt: null }, select: { title: true, fiscalYearBE: true } });
     if (!expense) return { ok: false, error: "ไม่พบรายการค่าใช้จ่าย" };
     if (projectId != null) {

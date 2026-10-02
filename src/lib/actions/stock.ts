@@ -81,7 +81,7 @@ export async function createStockItem(input: {
     if (!input.name?.trim()) return { ok: false, error: "ต้องระบุชื่อรายการ" };
     if (input.unit != null && /^\d+$/.test(input.unit.trim())) return { ok: false, error: "หน่วยนับต้องไม่ใช่ตัวเลขล้วน" };
     if (input.canConvertToAsset && !input.categoryId) return { ok: false, error: "ต้องระบุหมวดหมู่ เพราะเปิด \"แปลงเป็น Asset\" ไว้" };
-    const { email } = await requireCap("stock:write");
+    const { email } = await requireCap("stock:create");
 
     // กันสร้างรายการซ้ำ (ชื่อ+ยี่ห้อ+รุ่น+ตัวเลือกตรงกันหมด) — เดิมไม่เช็คเลย ของชิ้นเดียวกันแยกเป็น 2 แถวได้
     // ทำให้จำนวนคงเหลือ "ดูเหมือน" น้อยกว่าจริงต่อแถว จนแจ้งเตือนของใกล้หมดผิดพลาด (นับแยกกันคนละแถว)
@@ -146,7 +146,7 @@ export async function updateStockItem(input: {
   data: { name?: string; brand?: string | null; model?: string | null; variantLabel?: string | null; barcode?: string | null; sku?: string | null; categoryId?: number | null; unit?: string; reorderLevel?: number; location?: string | null; unitPrice?: number | null; isActive?: boolean; canConvertToAsset?: boolean };
 }): Promise<ActionResult> {
   try {
-    await requireCap("stock:write");
+    await requireCap("stock:update");
     if (input.data.name !== undefined && !input.data.name.trim()) return { ok: false, error: "ต้องระบุชื่อรายการ" };
     if (input.data.unit != null && /^\d+$/.test(input.data.unit.trim())) return { ok: false, error: "หน่วยนับต้องไม่ใช่ตัวเลขล้วน" };
     if (input.data.canConvertToAsset && !input.data.categoryId) return { ok: false, error: "ต้องระบุหมวดหมู่ เพราะเปิด \"แปลงเป็น Asset\" ไว้" };
@@ -163,7 +163,7 @@ export async function updateStockItem(input: {
 /** ปิดใช้งานรายการ (soft delete) — หายจากลิสต์หลักที่กรอง isActive: true แต่ประวัติยังอยู่ครบ */
 export async function deactivateStockItem(id: number): Promise<ActionResult> {
   try {
-    const { email } = await requireCap("stock:write");
+    const { email } = await requireCap("stock:update");
     const res = await updateStockItem({ id, data: { isActive: false } });
     if (!res.ok) return res;
     const item = await prisma.stockItem.findUnique({ where: { id }, select: { name: true } });
@@ -178,7 +178,7 @@ export async function deactivateStockItem(id: number): Promise<ActionResult> {
  *  ProcurementRequestItem/AlertNotification/StockCountLine ไม่มี onDelete clause (= Restrict) จึงบล็อกด้วย P2003 ถ้ายังถูกอ้างถึง */
 export async function deleteStockItemPermanently(id: number): Promise<ActionResult> {
   try {
-    const { email } = await requireCap("stock:write");
+    const { email } = await requireCap("stock:delete");
     const item = await prisma.stockItem.findUnique({ where: { id }, select: { name: true } });
     if (!item) return { ok: false, error: "ไม่พบรายการนี้" };
     await prisma.stockItem.delete({ where: { id } });
@@ -199,7 +199,7 @@ export async function deleteStockItemPermanently(id: number): Promise<ActionResu
  *  ชนิดอื่นต้องย้อนผลข้างเคียงคนละแบบ (receive คืนราคาซื้อ, adjust ไม่มีค่าเดิมให้ย้อน) จึงปฏิเสธไว้ก่อน */
 export async function deleteStockTransaction(id: number): Promise<ActionResult> {
   try {
-    const { email } = await requireCap("stock:write");
+    const { email } = await requireCap("stock:delete");
     const txn = await prisma.stockTransaction.findUnique({
       where: { id },
       select: { id: true, txnType: true, quantity: true, stockItemId: true, createdAssetId: true, stockItem: { select: { name: true, unit: true } } },
@@ -230,7 +230,7 @@ export async function deleteStockTransaction(id: number): Promise<ActionResult> 
 /** อัปโหลดรูปอุปกรณ์ในคลัง — เก็บ path ใน imageUrl (แพตเทิร์นเดียวกับ uploadSoftwareLogo) */
 export async function uploadStockItemImage(id: number, formData: FormData): Promise<ActionResult> {
   try {
-    await requireCap("stock:write");
+    await requireCap("stock:create");
     const file = formData.get("file") as File | null;
     if (!file || file.size === 0) return { ok: false, error: "ไม่พบไฟล์" };
     if (!IMAGE_TYPES.includes(file.type)) return { ok: false, error: "รองรับเฉพาะรูปภาพ (PNG/JPG/WebP/SVG)" };
@@ -257,7 +257,7 @@ export async function uploadStockItemImage(id: number, formData: FormData): Prom
 
 export async function removeStockItemImage(id: number): Promise<ActionResult> {
   try {
-    await requireCap("stock:write");
+    await requireCap("stock:update");
     const prev = await prisma.stockItem.findUnique({ where: { id }, select: { imageUrl: true } });
     if (prev?.imageUrl) {
       const admin = createAdminClient();
@@ -368,7 +368,7 @@ export async function purchasePartForRepair(input: {
   note?: string | null;
 }): Promise<ActionResult & { stockItemId?: number }> {
   try {
-    const { email } = await requireCap("stock:write");
+    const { email } = await requireCap("stock:update");
     const name = input.name?.trim();
     if (!name) return { ok: false, error: "ต้องระบุชื่ออะไหล่" };
     if (!input.vendorName?.trim()) return { ok: false, error: "ต้องระบุร้านที่ซื้อ" };
@@ -477,7 +477,7 @@ export async function issueStockToCustomer(input: {
     if (!input.quantity || input.quantity <= 0) return { ok: false, error: "จำนวนต้องมากกว่า 0" };
     if (!input.recipientOrg?.trim()) return { ok: false, error: "ต้องระบุชื่อบริษัท/ลูกค้าที่รับ" };
     // requireCap คืน Operator (มี email อยู่แล้ว) — เดิมเรียก getOperator() ซ้ำทันทีหลังจากนั้น
-    const { email } = await requireCap("stock:write");
+    const { email } = await requireCap("stock:create");
     await prisma.$transaction(async (tx) => {
       const item = await tx.stockItem.findUniqueOrThrow({ where: { id: input.stockItemId } });
       const newOnHand = await atomicDecrementOnHand(tx, item.id, input.quantity);
@@ -543,7 +543,7 @@ export async function issueStockToInternal(input: {
   try {
     if (!input.employeeId) return { ok: false, error: "ต้องระบุผู้เบิก" };
     // requireCap คืน Operator (มี email อยู่แล้ว) — เดิมเรียก getOperator() ซ้ำทันทีหลังจากนั้น
-    const { email } = await requireCap("stock:write");
+    const { email } = await requireCap("stock:create");
     const vendorId = await findOrCreateVendorId(prisma, input.vendorName);
     const warrantyEndDate = input.warrantyEnd ? parseDateInput(input.warrantyEnd) : null;
 
@@ -713,7 +713,7 @@ export async function adjustStock(input: {
 }): Promise<ActionResult & { transactionId?: number }> {
   try {
     if (input.newOnHand < 0) return { ok: false, error: "ยอดคงเหลือต้องไม่ติดลบ" };
-    const { email } = await requireCap("stock:write");
+    const { email } = await requireCap("stock:update");
     const transactionId = await prisma.$transaction(async (tx) => {
       const item = await tx.stockItem.findUniqueOrThrow({ where: { id: input.stockItemId } });
       const delta = input.newOnHand - item.onHand;
@@ -754,7 +754,7 @@ async function moveStock(input: {
 }): Promise<ActionResult> {
   try {
     if (!input.quantity || input.quantity <= 0) return { ok: false, error: "จำนวนต้องมากกว่า 0" };
-    const { email } = await requireCap("stock:write");
+    const { email } = await requireCap("stock:update");
     await prisma.$transaction(async (tx) => {
       // Re-read on-hand INSIDE the transaction to prevent oversell
       const item = await tx.stockItem.findUniqueOrThrow({ where: { id: input.stockItemId } });

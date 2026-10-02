@@ -192,7 +192,7 @@ export async function deleteProvisionTaskTemplate(id: number): Promise<ActionRes
 
 export async function setDepartmentHead(departmentId: number, employeeId: number | null): Promise<ActionResult> {
   try {
-    const op = await requireCap("masterdata:write");
+    const op = await requireCap("masterdata:update");
     const dept = await prisma.department.findUnique({ where: { id: departmentId }, select: { name: true } });
     if (!dept) return { ok: false, error: "ไม่พบแผนก" };
     await prisma.department.update({ where: { id: departmentId }, data: { headEmployeeId: employeeId } });

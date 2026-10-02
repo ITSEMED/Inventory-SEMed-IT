@@ -4,13 +4,33 @@ import { readFileSync } from "node:fs";
 import { DEFAULT_ROLE_CAPS } from "./permissions";
 
 /**
- * ADR 0021 เฟส 1 — migration เก็บสิทธิ์ตั้งต้นของ staff เป็นแถวชัดเจน (ไม่พึ่ง DEFAULT_ROLE_CAPS อีก)
- * เทสต์นี้กันรายการใน SQL หลุดจากค่าเริ่มต้นของโค้ดที่ใช้ตอนนั้น: ถ้าใครแก้ DEFAULT_ROLE_CAPS.staff ก่อนเฟส 3 จบ
- * ต้องรู้ว่าบทบาท staff ใน DB ไม่เปลี่ยนตามเอง (สิทธิ์ใหม่ต้องเพิ่มผ่านหน้าสิทธิ์ ไม่ใช่แก้ค่า default)
+ * ADR 0021 — migration เก็บสิทธิ์ตั้งต้นของบทบาทเป็นแถวชัดเจน (ไม่พึ่ง DEFAULT_ROLE_CAPS อีก)
+ * เทสต์นี้จำลองผลของ migration เฟส 1 + เฟส 2 แล้วเทียบกับ DEFAULT_ROLE_CAPS ในโค้ด: ถ้าใครแก้ค่า default
+ * ต้องรู้ว่าบทบาทใน DB ไม่เปลี่ยนตามเอง (สิทธิ์ใหม่ต้องเพิ่มด้วย migration/หน้าสิทธิ์ ไม่ใช่แก้ค่า default)
  */
-test("migration roles เฟส 1: สิทธิ์ staff ใน SQL ตรงกับ DEFAULT_ROLE_CAPS.staff ณ ตอนย้าย", () => {
-  const sql = readFileSync("prisma/migrations/20261002120000_custom_roles_phase1/migration.sql", "utf8");
-  const block = sql.slice(sql.indexOf("(VALUES"), sql.indexOf(") AS c(cap)"));
-  const inSql = [...block.matchAll(/\('([a-z:]+)'\)/g)].map((m) => m[1]).sort();
-  assert.deepEqual(inSql, [...DEFAULT_ROLE_CAPS.staff].sort());
+const sql1 = readFileSync("prisma/migrations/20261002120000_custom_roles_phase1/migration.sql", "utf8");
+const sql2 = readFileSync("prisma/migrations/20261002140000_split_capabilities/migration.sql", "utf8");
+
+function staffAfterMigrations(): string[] {
+  const block1 = sql1.slice(sql1.indexOf("(VALUES"), sql1.indexOf(") AS c(cap)"));
+  const phase1 = [...block1.matchAll(/\('([a-z:]+)'\)/g)].map((m) => m[1]);
+  const out = new Set<string>();
+  for (const cap of phase1) {
+    if (cap === "agent:read") { out.add("agent:view"); continue; }
+    const m = cap.match(/^([a-z]+):write$/);
+    if (!m) { out.add(cap); continue; }
+    for (const a of ["create", "update", "delete"]) if (!(m[1] === "asset" && a === "delete")) out.add(`${m[1]}:${a}`);
+  }
+  const viewBlock = sql2.slice(sql2.indexOf("CROSS JOIN (VALUES ('asset')"), sql2.indexOf(") AS m(module)"));
+  for (const m of viewBlock.matchAll(/\('([a-z]+)'\)/g)) out.add(`${m[1]}:view`);
+  return [...out].sort();
+}
+
+test("migration roles: สิทธิ์ staff หลัง migration เฟส 1+2 ตรงกับ DEFAULT_ROLE_CAPS.staff", () => {
+  assert.deepEqual(staffAfterMigrations(), [...DEFAULT_ROLE_CAPS.staff].sort());
+});
+
+test("migration roles: viewer ได้ 'ดู' ทุกโมดูลยกเว้น agent", () => {
+  const views = staffAfterMigrations().filter((c) => c.endsWith(":view") && c !== "agent:view");
+  assert.deepEqual(views.sort(), [...DEFAULT_ROLE_CAPS.viewer].sort());
 });

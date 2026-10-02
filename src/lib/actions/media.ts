@@ -90,7 +90,7 @@ async function removeObjects(paths: string[]): Promise<void> {
 // ─── รูปประจำเครื่อง ───────────────────────────────────────────────────────────
 export async function uploadAssetPhoto(assetId: number, formData: FormData): Promise<ActionResult> {
   try {
-    await requireCap("asset:write");
+    await requireCap("asset:create");
     const file = formData.get("file") as File | null;
     if (!file || file.size === 0) return { ok: false, error: "ไม่พบไฟล์" };
     if (!IMAGE_TYPES.includes(file.type)) return { ok: false, error: "รองรับเฉพาะรูปภาพ (PNG/JPG/WebP/GIF)" };
@@ -112,7 +112,7 @@ export async function uploadAssetPhoto(assetId: number, formData: FormData): Pro
 
 export async function removeAssetPhoto(assetId: number): Promise<ActionResult> {
   try {
-    await requireCap("asset:write");
+    await requireCap("asset:update");
     const asset = await prisma.asset.findUniqueOrThrow({ where: { id: assetId }, select: { imageUrl: true } });
     if (asset.imageUrl) await removeObjects([asset.imageUrl]).catch(() => {});
     await prisma.asset.update({ where: { id: assetId }, data: { imageUrl: null } });
@@ -126,7 +126,7 @@ export async function removeAssetPhoto(assetId: number): Promise<ActionResult> {
 // ─── รูปบุคคลของผู้ใช้งาน (AppUser) ───────────────────────────────────────────
 export async function uploadUserPhoto(userId: number, formData: FormData): Promise<ActionResult> {
   try {
-    await requireCap("asset:write");
+    await requireCap("asset:create");
     const file = formData.get("file") as File | null;
     if (!file || file.size === 0) return { ok: false, error: "ไม่พบไฟล์" };
     if (!IMAGE_TYPES.includes(file.type)) return { ok: false, error: "รองรับเฉพาะรูปภาพ (PNG/JPG/WebP/GIF)" };
@@ -150,7 +150,7 @@ export async function uploadUserPhoto(userId: number, formData: FormData): Promi
 
 export async function uploadEmployeePhoto(employeeId: number, formData: FormData): Promise<ActionResult> {
   try {
-    await requireCap("asset:write");
+    await requireCap("asset:create");
     const file = formData.get("file") as File | null;
     if (!file || file.size === 0) return { ok: false, error: "ไม่พบไฟล์" };
     if (!IMAGE_TYPES.includes(file.type)) return { ok: false, error: "รองรับเฉพาะรูปภาพ (PNG/JPG/WebP/GIF)" };
@@ -184,7 +184,7 @@ export async function createClipUploadTicket(
   | { ok: false; error: string }
 > {
   try {
-    await requireCap("performance:write");
+    await requireCap("performance:create");
     const admin = createAdminClient();
     const ts = Date.now();
     const path = `employees/${employeeId}/clip-${ts}.mp4`;
@@ -209,7 +209,7 @@ export async function createClipUploadTicket(
  *  posterPath ไม่บังคับ — เผื่อ browser จับภาพเฟรมแรกไม่สำเร็จ (เช่นไม่รองรับ) ก็ยังบันทึกคลิปได้ปกติ แค่ไม่มีภาพตัวอย่าง */
 export async function confirmEmployeeClip(employeeId: number, path: string, posterPath?: string | null): Promise<ActionResult> {
   try {
-    await requireCap("performance:write");
+    await requireCap("performance:update");
     if (!path.startsWith(`employees/${employeeId}/clip-`)) return { ok: false, error: "path ไม่ถูกต้อง" };
     if (posterPath && !posterPath.startsWith(`employees/${employeeId}/clip-poster-`)) return { ok: false, error: "poster path ไม่ถูกต้อง" };
 
@@ -228,7 +228,7 @@ export async function confirmEmployeeClip(employeeId: number, path: string, post
 
 export async function removeEmployeeClip(employeeId: number): Promise<ActionResult> {
   try {
-    await requireCap("performance:write");
+    await requireCap("performance:update");
     const emp = await prisma.employee.findUniqueOrThrow({ where: { id: employeeId }, select: { clipPath: true, clipPosterPath: true } });
     const stale = [emp.clipPath, emp.clipPosterPath].filter((p): p is string => !!p);
     if (stale.length) await removeObjects(stale).catch(() => {});
@@ -242,7 +242,7 @@ export async function removeEmployeeClip(employeeId: number): Promise<ActionResu
 
 export async function removeUserPhoto(userId: number): Promise<ActionResult> {
   try {
-    await requireCap("asset:write");
+    await requireCap("asset:update");
     const user = await prisma.appUser.findUniqueOrThrow({ where: { id: userId }, select: { photoPath: true } });
     if (user.photoPath) await removeObjects([user.photoPath]).catch(() => {});
     await prisma.appUser.update({ where: { id: userId }, data: { photoPath: null } });
@@ -265,7 +265,7 @@ export async function uploadMovementAttachment(
     if (!DOC_TYPES.includes(file.type)) return { ok: false, error: "รองรับรูปภาพหรือ PDF เท่านั้น" };
     if (file.size > 10 * MB) return { ok: false, error: "ไฟล์ต้องไม่เกิน 10MB" };
 
-    const { email } = await requireCap("asset:write");
+    const { email } = await requireCap("asset:create");
     const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(-60);
     const path = `movements/${movementId}/${Date.now()}-${safeName}`;
     await uploadObject(path, file, "doc");
@@ -298,7 +298,7 @@ export async function uploadRepairAttachment(
     if (!file || file.size === 0) return { ok: false, error: "ไม่พบไฟล์" };
     if (!DOC_TYPES.includes(file.type)) return { ok: false, error: "รองรับรูปภาพหรือ PDF เท่านั้น" };
     if (file.size > 10 * MB) return { ok: false, error: "ไฟล์ต้องไม่เกิน 10MB" };
-    const { email } = await requireCap("asset:write");
+    const { email } = await requireCap("asset:create");
     const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(-60);
     const path = `repairs/${repairTicketId}/${Date.now()}-${safeName}`;
     await uploadObject(path, file, "doc");
@@ -314,7 +314,7 @@ export async function uploadRepairAttachment(
 
 export async function removeRepairAttachment(id: number): Promise<ActionResult> {
   try {
-    await requireCap("asset:write");
+    await requireCap("asset:update");
     const att = await prisma.repairAttachment.findUniqueOrThrow({ where: { id } });
     await removeObjects([att.filePath]).catch(() => {});
     await prisma.repairAttachment.delete({ where: { id } });
@@ -336,7 +336,7 @@ export async function uploadMaintenanceAttachment(
     if (!file || file.size === 0) return { ok: false, error: "ไม่พบไฟล์" };
     if (!DOC_TYPES.includes(file.type)) return { ok: false, error: "รองรับรูปภาพหรือ PDF เท่านั้น" };
     if (file.size > 10 * MB) return { ok: false, error: "ไฟล์ต้องไม่เกิน 10MB" };
-    const { email } = await requireCap("repair:write");
+    const { email } = await requireCap("repair:create");
     const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(-60);
     const path = `maintenance/${visitId}/${Date.now()}-${safeName}`;
     await uploadObject(path, file, "doc");
@@ -352,7 +352,7 @@ export async function uploadMaintenanceAttachment(
 
 export async function removeMaintenanceAttachment(id: number): Promise<ActionResult> {
   try {
-    await requireCap("repair:write");
+    await requireCap("repair:update");
     const att = await prisma.maintenanceAttachment.findUniqueOrThrow({ where: { id } });
     await removeObjects([att.filePath]).catch(() => {});
     await prisma.maintenanceAttachment.delete({ where: { id } });
@@ -374,7 +374,7 @@ export async function uploadLoanAttachment(
     if (!file || file.size === 0) return { ok: false, error: "ไม่พบไฟล์" };
     if (!DOC_TYPES.includes(file.type)) return { ok: false, error: "รองรับรูปภาพหรือ PDF เท่านั้น" };
     if (file.size > 10 * MB) return { ok: false, error: "ไฟล์ต้องไม่เกิน 10MB" };
-    const { email } = await requireCap("asset:write");
+    const { email } = await requireCap("asset:create");
     const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(-60);
     const path = `loans/${loanId}/${phase}-${Date.now()}-${safeName}`;
     await uploadObject(path, file, "doc");
@@ -390,7 +390,7 @@ export async function uploadLoanAttachment(
 
 export async function removeLoanAttachment(id: number): Promise<ActionResult> {
   try {
-    await requireCap("asset:write");
+    await requireCap("asset:update");
     const att = await prisma.assetLoanAttachment.findUniqueOrThrow({ where: { id } });
     await removeObjects([att.filePath]).catch(() => {});
     await prisma.assetLoanAttachment.delete({ where: { id } });
@@ -408,7 +408,7 @@ export async function uploadContractAttachment(contractId: number, formData: For
     if (!file || file.size === 0) return { ok: false, error: "ไม่พบไฟล์" };
     if (!DOC_TYPES.includes(file.type)) return { ok: false, error: "รองรับรูปภาพหรือ PDF เท่านั้น" };
     if (file.size > 10 * MB) return { ok: false, error: "ไฟล์ต้องไม่เกิน 10MB" };
-    const { email } = await requireCap("contract:write");
+    const { email } = await requireCap("contract:create");
     const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(-60);
     const path = `contracts/${contractId}/${Date.now()}-${safeName}`;
     await uploadObject(path, file, "doc");
@@ -434,7 +434,7 @@ export async function uploadCapaAttachment(capaActionId: number, formData: FormD
     if (!file || file.size === 0) return { ok: false, error: "ไม่พบไฟล์" };
     if (!DOC_TYPES.includes(file.type)) return { ok: false, error: "รองรับรูปภาพหรือ PDF เท่านั้น" };
     if (file.size > 10 * MB) return { ok: false, error: "ไฟล์ต้องไม่เกิน 10MB" };
-    const { email } = await requireCap("rca:write");
+    const { email } = await requireCap("rca:create");
     const action = await prisma.capaAction.findUnique({ where: { id: capaActionId }, select: { rcaCaseId: true, rcaCase: { select: { caseNo: true, status: true, deletedAt: true } } } });
     if (!action || action.rcaCase.deletedAt) return { ok: false, error: "ไม่พบมาตรการนี้" };
     if (action.rcaCase.status === "closed" || action.rcaCase.status === "cancelled") return { ok: false, error: "เรื่องนี้ปิดหรือยกเลิกแล้ว แนบไฟล์เพิ่มไม่ได้" };
@@ -453,7 +453,7 @@ export async function uploadCapaAttachment(capaActionId: number, formData: FormD
 
 export async function removeCapaAttachment(id: number): Promise<ActionResult> {
   try {
-    await requireCap("rca:write");
+    await requireCap("rca:update");
     const att = await prisma.capaAttachment.findUniqueOrThrow({ where: { id }, include: { action: { select: { rcaCase: { select: { caseNo: true, status: true } } } } } });
     if (att.action.rcaCase.status === "closed" || att.action.rcaCase.status === "cancelled") return { ok: false, error: "เรื่องนี้ปิดหรือยกเลิกแล้ว ลบไฟล์ไม่ได้" };
     await removeObjects([att.filePath]).catch(() => {});
@@ -467,7 +467,7 @@ export async function removeCapaAttachment(id: number): Promise<ActionResult> {
 
 export async function removeContractAttachment(id: number): Promise<ActionResult> {
   try {
-    await requireCap("contract:write");
+    await requireCap("contract:update");
     const att = await prisma.contractAttachment.findUniqueOrThrow({ where: { id } });
     await removeObjects([att.filePath]).catch(() => {});
     await prisma.contractAttachment.delete({ where: { id } });
@@ -487,7 +487,7 @@ export async function uploadKbAttachment(kbArticleId: number, formData: FormData
     if (!file || file.size === 0) return { ok: false, error: "ไม่พบไฟล์" };
     if (!DOC_TYPES.includes(file.type)) return { ok: false, error: "รองรับรูปภาพหรือ PDF เท่านั้น" };
     if (file.size > 10 * MB) return { ok: false, error: "ไฟล์ต้องไม่เกิน 10MB" };
-    await requireCap("kb:write");
+    await requireCap("kb:create");
     const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(-60);
     const path = `kb/${kbArticleId}/${Date.now()}-${safeName}`;
     await uploadObject(path, file, "doc");
@@ -503,7 +503,7 @@ export async function uploadKbAttachment(kbArticleId: number, formData: FormData
 
 export async function removeKbAttachment(id: number): Promise<ActionResult> {
   try {
-    await requireCap("kb:write");
+    await requireCap("kb:update");
     const att = await prisma.kbAttachment.findUniqueOrThrow({ where: { id } });
     await removeObjects([att.filePath]).catch(() => {});
     await prisma.kbAttachment.delete({ where: { id } });
@@ -516,7 +516,7 @@ export async function removeKbAttachment(id: number): Promise<ActionResult> {
 
 export async function removeMovementAttachment(id: number): Promise<ActionResult> {
   try {
-    await requireCap("asset:write");
+    await requireCap("asset:update");
     const att = await prisma.movementAttachment.findUniqueOrThrow({ where: { id } });
     await removeObjects([att.filePath]).catch(() => {});
     await prisma.movementAttachment.delete({ where: { id } });
@@ -534,7 +534,7 @@ export async function uploadAssetAttachment(
   kind?: string
 ): Promise<ActionResult> {
   try {
-    const { email } = await requireCap("asset:write");
+    const { email } = await requireCap("asset:create");
     const file = formData.get("file") as File | null;
     if (!file || file.size === 0) return { ok: false, error: "ไม่พบไฟล์" };
     if (!DOC_TYPES.includes(file.type)) return { ok: false, error: "รองรับรูปภาพหรือ PDF เท่านั้น" };
@@ -562,7 +562,7 @@ export async function uploadAssetAttachment(
 
 export async function removeAssetAttachment(id: number): Promise<ActionResult> {
   try {
-    await requireCap("asset:write");
+    await requireCap("asset:update");
     const att = await prisma.assetAttachment.findUniqueOrThrow({ where: { id } });
     await removeObjects([att.filePath]).catch(() => {});
     await prisma.assetAttachment.delete({ where: { id } });
@@ -636,7 +636,7 @@ export async function uploadSoftwareRegisterAttachment(entryId: number, formData
     if (!file || file.size === 0) return { ok: false, error: "ไม่พบไฟล์" };
     if (!DOC_TYPES.includes(file.type)) return { ok: false, error: "รองรับรูปภาพหรือ PDF เท่านั้น" };
     if (file.size > 10 * MB) return { ok: false, error: "ไฟล์ต้องไม่เกิน 10MB" };
-    const { email } = await requireCap("software:write");
+    const { email } = await requireCap("software:create");
     const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(-60);
     const path = `software-register/${entryId}/attachments/${Date.now()}-${safeName}`;
     await uploadObject(path, file, "doc");
@@ -652,7 +652,7 @@ export async function uploadSoftwareRegisterAttachment(entryId: number, formData
 
 export async function removeSoftwareRegisterAttachment(id: number): Promise<ActionResult> {
   try {
-    await requireCap("software:write");
+    await requireCap("software:update");
     const att = await prisma.softwareRegisterAttachment.findUniqueOrThrow({ where: { id } });
     await removeObjects([att.filePath]).catch(() => {});
     await prisma.softwareRegisterAttachment.delete({ where: { id } });
@@ -670,7 +670,7 @@ export async function uploadBudgetProjectAttachment(projectId: number, formData:
     if (!file || file.size === 0) return { ok: false, error: "ไม่พบไฟล์" };
     if (!DOC_TYPES.includes(file.type)) return { ok: false, error: "รองรับรูปภาพหรือ PDF เท่านั้น" };
     if (file.size > 10 * MB) return { ok: false, error: "ไฟล์ต้องไม่เกิน 10MB" };
-    const { email } = await requireCap("budget:write");
+    const { email } = await requireCap("budget:create");
     const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(-60);
     const path = `budget-projects/${projectId}/attachments/${Date.now()}-${safeName}`;
     await uploadObject(path, file, "doc");
@@ -686,7 +686,7 @@ export async function uploadBudgetProjectAttachment(projectId: number, formData:
 
 export async function removeBudgetProjectAttachment(id: number): Promise<ActionResult> {
   try {
-    await requireCap("budget:write");
+    await requireCap("budget:update");
     const att = await prisma.budgetProjectAttachment.findUniqueOrThrow({ where: { id } });
     await removeObjects([att.filePath]).catch(() => {});
     await prisma.budgetProjectAttachment.delete({ where: { id } });

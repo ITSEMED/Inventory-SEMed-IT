@@ -188,9 +188,9 @@ function MaintenanceHistoryCard({
 export default async function AssetDetailPage({ params }: { params: Promise<{ assetId: string }> }) {
   const { assetId } = await params;
   const [canCorrect, canDelete, canViewAgent, operator] = await Promise.all([
-    hasCap("asset:write"),
+    hasCap("asset:update"),
     hasCap("asset:delete"),
-    hasCap("agent:read"),
+    hasCap("agent:view"),
     getOperator(),
   ]);
   // อ่านนาฬิกาครั้งเดียวแล้วส่งต่อ (หน้านี้เป็น server component เรนเดอร์รอบเดียว) —

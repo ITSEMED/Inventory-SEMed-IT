@@ -24,7 +24,7 @@ function CoverageStat({ icon: Icon, label, value, tone }: { icon: typeof Monitor
 }
 
 export default async function AgentRolloutPage() {
-  await requireCap("agent:read");
+  await requireCap("agent:view");
   const { covered, total, rows } = await getRolloutCoverage();
   const missingCount = total - covered;
   const percent = total > 0 ? Math.round((covered / total) * 100) : 100;

@@ -16,7 +16,7 @@ const MAX_SITE_PHOTOS = 12;
 /** เปลี่ยนชื่ออาคาร/คลินิก */
 export async function renameSite(siteId: number, name: string): Promise<ActionResult> {
   try {
-    await requireCap("network:write");
+    await requireCap("network:update");
     if (!name.trim()) return { success: false, error: "ต้องระบุชื่อ" };
     await prisma.site.update({ where: { id: siteId }, data: { name: name.trim() } });
     revalidatePath("/network/ipam");
@@ -31,7 +31,7 @@ export async function renameSite(siteId: number, name: string): Promise<ActionRe
 /** เพิ่มอาคาร/สาขาใหม่ — kind ต้องระบุชัดเจนตั้งแต่สร้าง (ดู docs/adr/0004-site-table-dual-meaning.md) */
 export async function createSite(code: string, name: string, kind: SiteKind): Promise<ActionResult> {
   try {
-    await requireCap("network:write");
+    await requireCap("network:create");
     if (!code.trim() || !name.trim()) return { success: false, error: "ต้องระบุรหัสและชื่อ" };
     const dup = await prisma.site.findUnique({ where: { code: code.trim() } });
     if (dup) return { success: false, error: `รหัส ${code.trim()} มีอยู่แล้ว` };
@@ -53,7 +53,7 @@ export async function createSite(code: string, name: string, kind: SiteKind): Pr
  * (Asset.siteId สำหรับ branch, FloorPlan/Rack.siteId สำหรับ building) กันสลับความหมายทั้งที่มีของจริงติดอยู่ */
 export async function setSiteKind(siteId: number, kind: SiteKind): Promise<ActionResult> {
   try {
-    await requireCap("network:write");
+    await requireCap("network:update");
     const site = await prisma.site.findUnique({ where: { id: siteId }, select: { kind: true } });
     if (!site) return { success: false, error: "ไม่พบสาขา/อาคารนี้" };
     if (site.kind === kind) return { success: true };
@@ -79,7 +79,7 @@ export async function setSiteKind(siteId: number, kind: SiteKind): Promise<Actio
 /** ลบอาคาร/คลินิก — บล็อกถ้ายังมีข้อมูลผูกอยู่ (กันลบแล้วอุปกรณ์/แผนก/สัญญากำพร้า) */
 export async function deleteSite(siteId: number): Promise<ActionResult> {
   try {
-    await requireCap("network:write");
+    await requireCap("network:delete");
     const [depts, assets, contracts, racks, stock, floors] = await Promise.all([
       prisma.department.count({ where: { siteId } }),
       prisma.asset.count({ where: { siteId } }),
@@ -116,7 +116,7 @@ export async function updateSiteCoords(
   longitude: number
 ): Promise<ActionResult> {
   try {
-    await requireCap("network:write");
+    await requireCap("network:update");
 
     if (Number.isNaN(latitude) || Number.isNaN(longitude)) {
       return { success: false, error: "พิกัดไม่ถูกต้อง" };
@@ -155,7 +155,7 @@ export async function updateSiteDetails(siteId: number, data: {
   contactPhone?: string | null;
 }): Promise<ActionResult> {
   try {
-    await requireCap("network:write");
+    await requireCap("network:update");
     await prisma.site.update({
       where: { id: siteId },
       data: {
@@ -175,7 +175,7 @@ export async function updateSiteDetails(siteId: number, data: {
  * (แพตเทิร์นเดียวกับ uploadStockItemImage แต่เป็น array ไม่ใช่ path เดียว — ดู actions/stock.ts) */
 export async function uploadSitePhoto(siteId: number, formData: FormData): Promise<ActionResult> {
   try {
-    await requireCap("network:write");
+    await requireCap("network:create");
     const file = formData.get("file") as File | null;
     if (!file || file.size === 0) return { success: false, error: "ไม่พบไฟล์" };
     if (!IMAGE_TYPES.includes(file.type)) return { success: false, error: "รองรับเฉพาะรูปภาพ (PNG/JPG/WebP/GIF)" };
@@ -203,7 +203,7 @@ export async function uploadSitePhoto(siteId: number, formData: FormData): Promi
 /** ลบรูปสถานที่ทีละรูป (จาก path เดิม) — ลบทั้งไฟล์ใน Storage และออกจาก Site.photos */
 export async function removeSitePhoto(siteId: number, path: string): Promise<ActionResult> {
   try {
-    await requireCap("network:write");
+    await requireCap("network:update");
     const site = await prisma.site.findUnique({ where: { id: siteId }, select: { photos: true } });
     if (!site) return { success: false, error: "ไม่พบสาขา/อาคารนี้" };
     if (!site.photos.includes(path)) return { success: false, error: "ไม่พบรูปนี้แล้ว" };

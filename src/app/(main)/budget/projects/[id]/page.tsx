@@ -39,7 +39,7 @@ export default async function BudgetProjectDetailPage({ params }: { params: Prom
   if (!project) notFound();
 
   const [canWrite, canApprove, op, departments, signedAttachments] = await Promise.all([
-    hasCap("budget:write"),
+    hasCap("budget:update"),
     hasCap("budget:approve"),
     getOperator(),
     prisma.department.findMany({ where: { deletedAt: null }, orderBy: { name: "asc" }, select: { id: true, name: true } }),

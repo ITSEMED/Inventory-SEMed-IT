@@ -41,13 +41,13 @@ export type RequestStreamInput = {
 };
 
 export async function listRequestStreams() {
-  await requireCap("masterdata:write");
+  await requireCap("masterdata:update");
   return prisma.requestStream.findMany({ where: { deletedAt: null }, orderBy: { sortOrder: "asc" } });
 }
 
 export async function createRequestStream(input: RequestStreamInput): Promise<ActionResult> {
   try {
-    const op = await requireCap("masterdata:write");
+    const op = await requireCap("masterdata:create");
     const code = input.code.trim().toLowerCase().replace(/[^a-z0-9_]/g, "_");
     const name = input.name.trim();
     const prefix = input.prefix.trim().toUpperCase();
@@ -84,7 +84,7 @@ export async function createRequestStream(input: RequestStreamInput): Promise<Ac
  *  (ดูคอมเมนต์ใน schema.prisma) เปลี่ยนแล้วจะทำให้สูตร KPI ที่ผูก stream นี้หลุดการเชื่อมเงียบๆ */
 export async function updateRequestStream(id: number, input: Omit<RequestStreamInput, "code">): Promise<ActionResult> {
   try {
-    const op = await requireCap("masterdata:write");
+    const op = await requireCap("masterdata:update");
     const existing = await prisma.requestStream.findUnique({ where: { id } });
     if (!existing) return { ok: false, error: "ไม่พบประเภทคำร้องนี้" };
     const name = input.name.trim();
@@ -117,7 +117,7 @@ export async function updateRequestStream(id: number, input: Omit<RequestStreamI
  *  repair_requests.stream_id DEFAULT 1 อ้างถึง id นี้ตรงๆ ทั้งระบบ */
 export async function deleteRequestStream(id: number): Promise<ActionResult> {
   try {
-    const op = await requireCap("masterdata:write");
+    const op = await requireCap("masterdata:delete");
     const existing = await prisma.requestStream.findUnique({ where: { id } });
     if (!existing) return { ok: false, error: "ไม่พบประเภทคำร้องนี้" };
     if (existing.isSystem) return { ok: false, error: "ประเภทคำร้องของระบบลบไม่ได้" };

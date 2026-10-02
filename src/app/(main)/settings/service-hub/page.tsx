@@ -10,7 +10,7 @@ import { ServiceHubManager } from "./service-hub-manager";
 export const dynamic = "force-dynamic";
 
 export default async function ServiceHubSettingsPage() {
-  await requireCap("masterdata:write");
+  await requireCap("masterdata:update");
   const overrides = await getServiceHubOverrides();
 
   const services = SERVICE_ORDER.map((key) => ({

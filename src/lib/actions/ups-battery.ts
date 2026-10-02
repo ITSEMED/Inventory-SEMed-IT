@@ -69,7 +69,7 @@ export async function addBatteryReplacement(input: {
   }[];
 }): Promise<ActionResult> {
   try {
-    const { email } = await requireCap("asset:write");
+    const { email } = await requireCap("asset:create");
 
     const replacedDate = parseDateInput(input.replacedDate);
     if (!replacedDate) {
@@ -154,7 +154,7 @@ export async function addBatteryReplacement(input: {
 /** ลบประวัติการเปลี่ยนแบตทั้งครั้ง (ทุกก้อนในครั้งนั้น) — เช่น บันทึกผิด/ซ้ำทั้งชุด */
 export async function deleteBatteryReplacement(id: number, assetId: number): Promise<ActionResult> {
   try {
-    const { email } = await requireCap("asset:write");
+    const { email } = await requireCap("asset:update");
 
     await prisma.$transaction(async (tx) => {
       await tx.upsBatteryReplacement.delete({ where: { id } });
@@ -192,7 +192,7 @@ export async function updateBatteryReplacement(input: {
   notes?: string | null;
 }): Promise<ActionResult> {
   try {
-    const { email } = await requireCap("asset:write");
+    const { email } = await requireCap("asset:update");
     const replacedDate = parseDateInput(input.replacedDate);
     if (!replacedDate) return { success: false, error: "วันที่เปลี่ยนแบตไม่ถูกต้อง" };
     const nextDueDate = input.nextDueDate ? parseDateInput(input.nextDueDate) : undefined;
@@ -238,7 +238,7 @@ export async function updateBattery(input: {
   price?: number | null;
 }): Promise<ActionResult> {
   try {
-    const { email } = await requireCap("asset:write");
+    const { email } = await requireCap("asset:update");
     const battery = await prisma.upsBattery.findUnique({ where: { id: input.id }, select: { replacementId: true } });
     if (!battery) return { success: false, error: "ไม่พบแบตเตอรี่รายการนี้" };
 
@@ -269,7 +269,7 @@ export async function updateBattery(input: {
 /** ลบแบตรายก้อนเดียวออกจากครั้งที่เปลี่ยน (ก้อนอื่นในครั้งเดียวกันไม่หายตามไปด้วย) */
 export async function deleteBattery(id: number, assetId: number): Promise<ActionResult> {
   try {
-    const { email } = await requireCap("asset:write");
+    const { email } = await requireCap("asset:update");
     const battery = await prisma.upsBattery.findUnique({ where: { id }, select: { replacementId: true } });
     if (!battery) return { success: false, error: "ไม่พบแบตเตอรี่รายการนี้" };
 
@@ -292,7 +292,7 @@ export async function deleteBattery(id: number, assetId: number): Promise<Action
  *  ประวัติเปลี่ยนแบต (ดู recomputeUpsSummary ด้านบน) จึงต้อง upsert ตรง ๆ แยกจากฟังก์ชันอื่นในไฟล์นี้ */
 export async function updateUpsType(input: { assetId: number; upsType: string | null }): Promise<ActionResult> {
   try {
-    const { email } = await requireCap("asset:write");
+    const { email } = await requireCap("asset:update");
     const upsType = input.upsType?.trim() || null;
     await prisma.assetUpsDetail.upsert({
       where: { assetId: input.assetId },
@@ -319,7 +319,7 @@ export async function addBatteryToReplacement(input: {
   price?: number | null;
 }): Promise<ActionResult> {
   try {
-    const { email } = await requireCap("asset:write");
+    const { email } = await requireCap("asset:create");
     await prisma.$transaction(async (tx) => {
       await tx.upsBattery.create({
         data: {

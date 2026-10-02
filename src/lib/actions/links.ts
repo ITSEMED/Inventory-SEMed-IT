@@ -19,7 +19,7 @@ export async function linkAssetToParent(input: {
   revalidatePaths?: string[];
 }): Promise<ActionResult> {
   try {
-    await requireCap("asset:write");
+    await requireCap("asset:update");
     if (input.childAssetId === input.parentAssetId) {
       return { ok: false, error: "ไม่สามารถผูกอุปกรณ์กับตัวเองได้" };
     }
@@ -46,7 +46,7 @@ export async function unlinkDevice(input: {
   revalidatePaths?: string[];
 }): Promise<ActionResult> {
   try {
-    await requireCap("asset:write");
+    await requireCap("asset:update");
     await prisma.asset.update({
       where: { id: input.childAssetId },
       data: { parentAssetId: null },

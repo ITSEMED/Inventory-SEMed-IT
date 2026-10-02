@@ -88,7 +88,7 @@ function ActionCard({ href, icon: Icon, label, hint, count }: { href: string; ic
 }
 
 export default async function AgentComputersOverviewPage() {
-  await requireCap("agent:read");
+  await requireCap("agent:view");
   const { stats, series: seriesRaw, fleet, health } = await getCachedAgentOverviewData();
   // revive Date เสมอ (ดูคำเตือนเรื่อง JSON round-trip ที่ getCachedAgentOverviewData ด้านบน)
   const series = seriesRaw.map((p) => ({ ...p, hour: new Date(p.hour) }));

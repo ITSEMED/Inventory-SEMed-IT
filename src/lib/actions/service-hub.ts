@@ -17,7 +17,7 @@ type ActionResult = { ok: boolean; error?: string };
  *  override เลย (กลับไปใช้ค่าเริ่มต้นใน public-services.ts) */
 export async function saveServiceHubOverrides(input: ServiceHubOverrideMap): Promise<ActionResult> {
   try {
-    const op = await requireCap("masterdata:write");
+    const op = await requireCap("masterdata:update");
     const clean = normalizeServiceHubOverrides(input);
     const value = JSON.stringify(clean);
     await prisma.appSetting.upsert({

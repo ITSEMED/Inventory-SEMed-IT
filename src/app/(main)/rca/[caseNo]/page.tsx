@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 export default async function RcaCasePage({ params }: { params: Promise<{ caseNo: string }> }) {
   const { caseNo } = await params;
-  const op = await requireCap("rca:write");
+  const op = await requireCap("rca:update");
   const [data, owners, settings] = await Promise.all([loadRcaCase(caseNo), listRcaOwners(), loadRcaSettings()]);
   if (!data) notFound();
   // ไฟล์หลักฐานของมาตรการ — เซ็น URL ครั้งเดียวทั้งหน้า

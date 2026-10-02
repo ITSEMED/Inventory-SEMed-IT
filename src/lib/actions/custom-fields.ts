@@ -20,7 +20,7 @@ export type CustomFieldRow = {
 };
 
 export async function listCustomFields(categoryCode: string): Promise<CustomFieldRow[]> {
-  await requireCap("asset:write");
+  await requireCap("asset:update");
   const rows = await prisma.categoryCustomField.findMany({
     where: { category: { code: categoryCode } },
     orderBy: { sortOrder: "asc" },

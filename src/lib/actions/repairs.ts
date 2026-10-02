@@ -81,7 +81,7 @@ export async function openRepair(input: {
   signatureDataUrl?: string | null;
 }): Promise<ActionResult & { ticketNo?: string; id?: number }> {
   try {
-    const { email } = await requireCap("repair:write");
+    const { email } = await requireCap("repair:create");
     // "อาการ/รายละเอียด" เดิมบังคับกรอกแค่ฝั่ง client (disabled ปุ่มถ้าว่าง) — ตามมาตรฐานฟอร์มใหม่
     // ปุ่มฝั่ง client เปิดไว้เสมอแล้ว (DESIGN.md §7) จึงต้องบังคับที่นี่ก่อนเขียนอะไรทั้งนั้น
     if (!input.symptom?.trim()) {
@@ -193,7 +193,7 @@ export async function updateRepair(input: {
   };
 }): Promise<ActionResult> {
   try {
-    const { email } = await requireCap("repair:write");
+    const { email } = await requireCap("repair:update");
     if (input.data.status && !["open", "in_progress", "waiting_parts"].includes(input.data.status)) {
       return { ok: false, error: "เปลี่ยนสถานะเป็นค่านี้ทางนี้ไม่ได้ ใช้ปุ่มรับคืน/ยกเลิกที่หน้ารายละเอียดแทน" };
     }
@@ -296,7 +296,7 @@ export async function closeRepair(input: {
   newSerialNo?: string | null;
 }): Promise<ActionResult> {
   try {
-    const { email } = await requireCap("repair:write");
+    const { email } = await requireCap("repair:update");
     // ใบซ่อมชิ้นส่วนต้องรับคืนที่หน้ารายละเอียดเครื่อง (returnComponentFromRepair)
     // เพราะต้องบันทึกว่าได้ตัวเดิมคืน เปลี่ยนตัวใหม่ หรือเคลมไม่ผ่าน — closeRepair ไม่รู้เรื่องนี้
     // เช็คก่อนเขียนอะไรทั้งนั้น กันไม่ให้มีทางลัดมาปิดใบซ่อมชิ้นส่วนแบบไม่สมบูรณ์
@@ -483,7 +483,7 @@ async function clearLowStockAlertsIfResolved(stockItemIds: number[]) {
  */
 export async function cancelRepair(input: { id: number; backToStatus?: "spare" | "active" }): Promise<ActionResult> {
   try {
-    const { email } = await requireCap("repair:write");
+    const { email } = await requireCap("repair:update");
     let releasedStockItemIds: number[] = [];
     await prisma.$transaction(async (tx) => {
       const ticket = await tx.repairTicket.update({
@@ -571,7 +571,7 @@ export async function revokeRepairApproval(input: { id: number }): Promise<Actio
  */
 export async function addRepairComment(input: { repairTicketId?: number; repairRequestId?: number; body: string; internal?: boolean }): Promise<ActionResult> {
   try {
-    const { email } = await requireCap("repair:write");
+    const { email } = await requireCap("repair:create");
     const body = input.body.trim();
     if (!body) return { ok: false, error: "กรอกข้อความก่อน" };
     const hasTicket = input.repairTicketId != null;
@@ -613,7 +613,7 @@ export async function addRepairComment(input: { repairTicketId?: number; repairR
 
 export async function deleteRepairComment(input: { id: number }): Promise<ActionResult> {
   try {
-    const { email } = await requireCap("repair:write");
+    const { email } = await requireCap("repair:delete");
     const comment = await prisma.repairComment.delete({
       where: { id: input.id },
       select: {
@@ -648,7 +648,7 @@ async function purgeStorage(paths: string[]) {
 export async function deleteRepairTicket(input: { id: number }): Promise<ActionResult> {
   try {
     // requireCap คืน Operator (มี email อยู่แล้ว) — เดิมเรียก getOperator() ซ้ำทันทีหลังจากนั้น
-    const { email } = await requireCap("repair:write");
+    const { email } = await requireCap("repair:delete");
     const ticket = await prisma.repairTicket.findUnique({
       where: { id: input.id },
       include: { attachments: { select: { filePath: true } } },
@@ -709,7 +709,7 @@ export async function deleteRepairTicket(input: { id: number }): Promise<ActionR
 export async function deleteAssetRepairHistory(assetId: number): Promise<ActionResult & { deleted?: number }> {
   try {
     // requireCap คืน Operator (มี email อยู่แล้ว) — เดิมเรียก getOperator() ซ้ำทันทีหลังจากนั้น
-    const { email } = await requireCap("repair:write");
+    const { email } = await requireCap("repair:delete");
     const tickets = await prisma.repairTicket.findMany({ where: { assetId }, include: { attachments: { select: { filePath: true } } }, });
     if (tickets.length === 0) return { ok: true, deleted: 0 };
     const paths = tickets.flatMap((t) => [...t.attachments.map((a) => a.filePath), t.signaturePath].filter((p): p is string => !!p));

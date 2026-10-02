@@ -86,7 +86,7 @@ async function validateParentLicense(selfId: number | null, parentLicenseId: num
 
 export async function createSoftware(input: SoftwareInput): Promise<ActionResult> {
   try {
-    await requireCap("software:write");
+    await requireCap("software:create");
     if (!input.softwareName?.trim()) return { ok: false, error: "กรุณาระบุชื่อซอฟต์แวร์" };
     const parentErr = await validateParentLicense(null, input.parentLicenseId);
     if (parentErr) return { ok: false, error: parentErr };
@@ -111,7 +111,7 @@ export async function createSoftware(input: SoftwareInput): Promise<ActionResult
 
 export async function updateSoftware(id: number, input: SoftwareInput): Promise<ActionResult> {
   try {
-    await requireCap("software:write");
+    await requireCap("software:update");
     if (!input.softwareName?.trim()) return { ok: false, error: "กรุณาระบุชื่อซอฟต์แวร์" };
     const parentErr = await validateParentLicense(id, input.parentLicenseId);
     if (parentErr) return { ok: false, error: parentErr };
@@ -133,7 +133,7 @@ export async function updateSoftware(id: number, input: SoftwareInput): Promise<
 /** ยกเลิก/เปิดใช้งานลิขสิทธิ์ (ยังอยู่ในรายการ ต่างจากลบ) */
 export async function setSoftwareCancelled(id: number, cancelled: boolean): Promise<ActionResult> {
   try {
-    await requireCap("software:write");
+    await requireCap("software:update");
     const lic = await prisma.softwareLicense.update({
       where: { id },
       data: { cancelledAt: cancelled ? new Date() : null },
@@ -149,7 +149,7 @@ export async function setSoftwareCancelled(id: number, cancelled: boolean): Prom
 
 export async function deleteSoftware(id: number): Promise<ActionResult> {
   try {
-    await requireCap("software:write");
+    await requireCap("software:delete");
     const lic = await prisma.softwareLicense.findUnique({ where: { id }, select: { softwareName: true } });
     // soft-delete: ซ่อน (กู้คืนได้จากถังขยะ) — คงโลโก้ไว้เผื่อกู้
     await prisma.softwareLicense.update({ where: { id }, data: { deletedAt: new Date() } });
@@ -164,7 +164,7 @@ export async function deleteSoftware(id: number): Promise<ActionResult> {
 /** อัปโหลดโลโก้ซอฟต์แวร์ — เก็บ path ใน logoUrl */
 export async function uploadSoftwareLogo(id: number, formData: FormData): Promise<ActionResult> {
   try {
-    await requireCap("software:write");
+    await requireCap("software:create");
     const file = formData.get("file") as File | null;
     if (!file || file.size === 0) return { ok: false, error: "ไม่พบไฟล์" };
     if (!IMAGE_TYPES.includes(file.type)) return { ok: false, error: "รองรับเฉพาะรูปภาพ (PNG/JPG/WebP/SVG)" };
@@ -204,7 +204,7 @@ export async function revealSoftwareLicenseKey(id: number): Promise<{ ok: boolea
 
 export async function removeSoftwareLogo(id: number): Promise<ActionResult> {
   try {
-    await requireCap("software:write");
+    await requireCap("software:update");
     const prev = await prisma.softwareLicense.findUnique({ where: { id }, select: { logoUrl: true } });
     if (prev?.logoUrl) {
       const admin = createAdminClient();
@@ -226,7 +226,7 @@ export async function removeSoftwareLogo(id: number): Promise<ActionResult> {
 
 export async function addLicenseManualSeat(licenseId: number, label: string, note?: string | null): Promise<ActionResult> {
   try {
-    await requireCap("software:write");
+    await requireCap("software:create");
     const clean = label.trim();
     if (!clean) return { ok: false, error: "กรุณาระบุชื่อหรืออีเมลที่ถือ seat นี้" };
     const lic = await prisma.softwareLicense.findUnique({ where: { id: licenseId }, select: { softwareName: true, deletedAt: true } });
@@ -247,7 +247,7 @@ export async function addLicenseManualSeat(licenseId: number, label: string, not
 
 export async function deleteLicenseManualSeat(id: number): Promise<ActionResult> {
   try {
-    await requireCap("software:write");
+    await requireCap("software:delete");
     const row = await prisma.licenseManualSeat.findUnique({ where: { id }, select: { licenseId: true, label: true, license: { select: { softwareName: true } } } });
     if (!row) return { ok: false, error: "ไม่พบรายการ" };
     await prisma.licenseManualSeat.delete({ where: { id } });

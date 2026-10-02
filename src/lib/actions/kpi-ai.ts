@@ -14,7 +14,7 @@ export type KpiNoteDraftResult =
  * (ดู kpi-ai-prompt.ts สำหรับกติกาที่บังคับ AI ห้ามเดาสาเหตุที่ไม่มีมูลจากตัวเลข)
  */
 export async function generateKpiNoteDraft(ctx: KpiNoteDraftContext): Promise<KpiNoteDraftResult> {
-  await requireCap("kpi:write"); // สิทธิ์เดียวกับกรอกผล KPI — ร่างข้อความเป็นสิทธิ์ย่อยของสิทธิ์นี้
+  await requireCap("kpi:create"); // สิทธิ์เดียวกับกรอกผล KPI — ร่างข้อความเป็นสิทธิ์ย่อยของสิทธิ์นี้
 
   if (!process.env.GEMINI_API_KEY) return { success: false, error: "ยังไม่ได้ตั้งค่า Gemini API" };
 

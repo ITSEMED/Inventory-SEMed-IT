@@ -13,7 +13,7 @@ export const runtime = "nodejs";
  * เพื่อให้คนที่ไม่ถนัด PowerShell ใช้งานได้ง่ายขึ้น — สคริปต์ข้างในยังเหมือนเดิมทุกอย่าง.
  */
 export async function GET(request: NextRequest) {
-  await requireCap("agent:read");
+  await requireCap("agent:view");
 
   const secret = await getCurrentAgentSecret();
 

@@ -30,7 +30,7 @@ function validate(input: EntryInput): string | null {
 /** เบอร์ที่ไม่ผูก asset — "เบอร์ลอย" เช่น เบอร์กลางแผนก/เบอร์สำรอง (ดู PhoneDirectoryEntry ใน schema) */
 export async function createPhoneDirectoryEntry(input: EntryInput): Promise<ActionResult> {
   try {
-    const op = await requireCap("network:write");
+    const op = await requireCap("network:create");
     const err = validate(input);
     if (err) return { success: false, error: err };
     const row = await prisma.phoneDirectoryEntry.create({
@@ -50,7 +50,7 @@ export async function createPhoneDirectoryEntry(input: EntryInput): Promise<Acti
 
 export async function updatePhoneDirectoryEntry(id: number, input: EntryInput): Promise<ActionResult> {
   try {
-    const op = await requireCap("network:write");
+    const op = await requireCap("network:update");
     const err = validate(input);
     if (err) return { success: false, error: err };
     const row = await prisma.phoneDirectoryEntry.update({
@@ -72,7 +72,7 @@ export async function updatePhoneDirectoryEntry(id: number, input: EntryInput): 
 /** ลบจริง (ไม่ soft-delete) — เบอร์ลอยไม่มีประวัติ movement/audit อื่นผูกอยู่ ต่างจาก asset ที่ต้อง soft-delete เพื่อกันประวัติกำพร้า */
 export async function deletePhoneDirectoryEntry(id: number): Promise<ActionResult> {
   try {
-    const op = await requireCap("network:write");
+    const op = await requireCap("network:delete");
     const row = await prisma.phoneDirectoryEntry.delete({ where: { id } });
     await logAudit({ entity: "phoneDirectoryEntry", entityId: id, action: "delete", byEmail: op.email, summary: `ลบเบอร์ ${row.number} (${row.label})` });
     revalidatePath("/network/phone-directory");

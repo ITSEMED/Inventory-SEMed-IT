@@ -25,7 +25,7 @@ type ComponentActionResult = { success: boolean; error?: string; componentId?: n
  * (กันผูกซ้อน เงื่อนไขเดียวกับ linkTicketToComponent/addComponentAndLinkTicket) ใช้แสดงในดรอปดาวน์
  * "ผูกกับใบซ่อมที่เปิดอยู่" ตอนเพิ่มชิ้นส่วนใหม่จากหน้า BOM */
 export async function listLinkableOpenTickets(assetId: number): Promise<{ id: number; ticketNo: string; symptom: string | null }[]> {
-  await requireCap("repair:write");
+  await requireCap("repair:update");
   return prisma.repairTicket.findMany({
     where: { assetId, assetComponentId: null, ...OPEN_TICKET_WHERE },
     select: { id: true, ticketNo: true, symptom: true },
@@ -58,8 +58,8 @@ export async function addComponentAndLinkTicket(input: {
   notes?: string | null;
 }): Promise<ComponentActionResult> {
   try {
-    const { email } = await requireCap("repair:write");
-    await requireCap("asset:write");
+    const { email } = await requireCap("repair:create");
+    await requireCap("asset:create");
 
     const ticket = await prisma.repairTicket.findUnique({
       where: { id: input.ticketId },
@@ -115,7 +115,7 @@ export async function addComponentAndLinkTicket(input: {
  */
 export async function linkTicketToComponent(input: { ticketId: number; componentId: number | null }): Promise<ActionResult> {
   try {
-    const { email } = await requireCap("repair:write");
+    const { email } = await requireCap("repair:update");
     const ticket = await prisma.repairTicket.findUnique({
       where: { id: input.ticketId },
       select: { id: true, ticketNo: true, assetId: true, status: true },
@@ -167,7 +167,7 @@ export async function sendComponentToRepair(input: {
   expectedReturn?: string | null;
 }): Promise<ActionResult & { ticketNo?: string }> {
   try {
-    await requireCap("repair:write");
+    await requireCap("repair:create");
     const c = await prisma.assetComponent.findUnique({
       where: { id: input.componentId },
       select: { id: true, assetId: true, status: true, componentType: true, brand: true, model: true, serialNo: true },
@@ -244,7 +244,7 @@ export async function returnComponentFromRepair(input: {
   };
 }): Promise<ActionResult & { newComponentId?: number }> {
   try {
-    const { email } = await requireCap("repair:write");
+    const { email } = await requireCap("repair:update");
     const ticket = await prisma.repairTicket.findUnique({
       where: { id: input.ticketId },
       include: { assetComponent: true },

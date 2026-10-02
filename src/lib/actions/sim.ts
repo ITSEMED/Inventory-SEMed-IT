@@ -67,7 +67,7 @@ async function mirrorToAssetDetail(tx: Prisma.TransactionClient, assetId: number
 
 /** อุปกรณ์ (มือถือ/แท็บเล็ต/เครือข่าย) ที่ยังไม่มีซิมผูกอยู่ — ตัวเลือกในฟอร์ม "ผูกกับอุปกรณ์" */
 export async function listUnlinkedSimAssets() {
-  await requireCap("network:write");
+  await requireCap("network:update");
   return prisma.asset.findMany({
     where: {
       category: { code: { in: [...MOBILE_CATEGORY_CODES, NETWORK_CATEGORY_CODE] } },
@@ -80,7 +80,7 @@ export async function listUnlinkedSimAssets() {
 
 export async function createSim(input: SimInput): Promise<ActionResult> {
   try {
-    const op = await requireCap("network:write");
+    const op = await requireCap("network:create");
     const err = validate(input);
     if (err) return { success: false, error: err };
     const id = await prisma.$transaction(async (tx) => {
@@ -109,7 +109,7 @@ export async function createSim(input: SimInput): Promise<ActionResult> {
 
 export async function updateSim(id: number, input: SimInput): Promise<ActionResult> {
   try {
-    const op = await requireCap("network:write");
+    const op = await requireCap("network:update");
     const err = validate(input);
     if (err) return { success: false, error: err };
     await prisma.$transaction(async (tx) => {
@@ -138,7 +138,7 @@ export async function updateSim(id: number, input: SimInput): Promise<ActionResu
 
 export async function deleteSim(id: number): Promise<ActionResult> {
   try {
-    const op = await requireCap("network:write");
+    const op = await requireCap("network:delete");
     const row = await prisma.sim.update({ where: { id }, data: { deletedAt: new Date() } });
     await logAudit({ entity: "sim", entityId: id, action: "delete", byEmail: op.email, summary: `ลบซิม ${row.phoneNumber}` });
     revalidatePath("/network/phone-directory");

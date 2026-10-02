@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { TopBar } from "@/components/layout/topbar";
 import { BackButton } from "@/components/assets/back-button";
 import { requireCap } from "@/lib/actions/_session";
-import { CAPABILITIES } from "@/lib/permissions";
+import { CAPABILITIES, MODULE_CAPABILITIES } from "@/lib/permissions";
 import { AccessApprovalClient } from "./access-approval-client";
 
 export default async function AccessApprovalSettingsPage() {
@@ -33,7 +33,7 @@ export default async function AccessApprovalSettingsPage() {
           appUsers={appUsers.map((u) => ({ id: u.id, fullName: u.fullName ?? u.email, email: u.email, lineUserId: u.lineUserId }))}
           employees={employees}
           departments={departments}
-          capabilities={CAPABILITIES}
+          capabilities={CAPABILITIES.filter((c) => !MODULE_CAPABILITIES.some((m) => m.key === c.key))}
         />
       </div>
     </div>

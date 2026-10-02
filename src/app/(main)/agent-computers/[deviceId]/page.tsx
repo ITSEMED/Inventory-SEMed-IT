@@ -33,9 +33,9 @@ export default async function AgentDeviceDetailPage({ params }: { params: Promis
   // รอ getAgentDevice (query หนักสุดของหน้านี้ — ดึง disk/gpu/monitor/software/patch ทั้งหมด) ให้เสร็จก่อน
   // ยิงคู่ขนานกับ requireCap แทน
   const [, device, canWrite] = await Promise.all([
-    requireCap("agent:read"),
+    requireCap("agent:view"),
     getAgentDevice(id),
-    hasCap("agent:write"),
+    hasCap("agent:update"),
   ]);
   if (!device) notFound();
   const linkSuggestions = !device.asset

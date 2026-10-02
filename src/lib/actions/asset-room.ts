@@ -20,7 +20,7 @@ export type RoomOption = {
  * ห้องที่มีอยู่จริงแต่ตั้งใจไม่ให้เลือกเป็นที่เก็บอุปกรณ์ เช่น ห้องน้ำ — ดู FloorRoom.assignable)
  */
 export async function listRoomOptions(siteId?: number | null): Promise<RoomOption[]> {
-  await requireCap("asset:write");
+  await requireCap("asset:update");
   const rooms = await prisma.floorRoom.findMany({
     where: {
       kind: "room",
@@ -102,7 +102,7 @@ export async function bulkAssignRoomByDepartment(input: {
 /** เปลี่ยนห้องของอุปกรณ์ตัวเดียว (ใช้ตอนเดินตรวจแล้วเจอว่าย้ายที่) */
 export async function setAssetRoom(assetId: number, floorRoomId: number | null): Promise<ActionResult> {
   try {
-    const { email } = await requireCap("asset:write");
+    const { email } = await requireCap("asset:update");
     const asset = await prisma.asset.findUnique({ where: { id: assetId }, select: { assetId: true } });
     if (!asset) return { success: false, error: "ไม่พบอุปกรณ์" };
 
@@ -141,7 +141,7 @@ export type BuildingFloorTree = {
  * ที่นี่ไม่กรองด้วย SiteKind เลย ใช้ "มีชั้นจริงไหม" แทน เผื่อสาขาไหนเพิ่มห้องเองผ่าน Settings ทีหลัง
  */
 export async function listBuildingFloorRoomTree(): Promise<BuildingFloorTree> {
-  await requireCap("asset:write");
+  await requireCap("asset:update");
   const sites = await prisma.site.findMany({
     where: { floorPlans: { some: {} } },
     orderBy: { code: "asc" },

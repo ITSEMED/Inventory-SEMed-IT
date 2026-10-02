@@ -13,7 +13,7 @@ import { assessIdeaStatusTransition, assessPublishChange, assessPromoteEligibili
  * กระดานพิจารณาไอเดียปรับปรุงพัฒนาระบบ (T-K) — CRUD ฝั่งแอดมิน มิเรอร์ design-requests.ts
  *
  * ทุก export ในไฟล์นี้เป็น RPC endpoint ที่เบราว์เซอร์เรียกตรงได้ (ไฟล์ "use server") — ทุกฟังก์ชันต้องมี
- * requireCap("idea:write") ก่อนแตะข้อมูลเสมอ และทุก mutation ต้อง logAudit
+ * requireCap("idea:update") ก่อนแตะข้อมูลเสมอ และทุก mutation ต้อง logAudit
  */
 
 type ActionResult = { ok: boolean; error?: string };
@@ -35,7 +35,7 @@ function revalidateIdeas(id?: number) {
 }
 
 export async function getIdea(id: number) {
-  await requireCap("idea:write");
+  await requireCap("idea:update");
   return prisma.improvementIdea.findUnique({ where: { id }, include: IDEA_INCLUDE });
 }
 
@@ -43,7 +43,7 @@ export async function getIdea(id: number) {
  *  promoteIdeaToProject() เท่านั้น (assessIdeaStatusTransition บังคับไว้แล้ว) */
 export async function setIdeaStatus(id: number, target: IdeaStatus, reason?: string | null): Promise<ActionResult> {
   try {
-    const op = await requireCap("idea:write");
+    const op = await requireCap("idea:update");
     const idea = await prisma.improvementIdea.findUnique({ where: { id } });
     if (!idea || idea.deletedAt) return { ok: false, error: "ไม่พบไอเดียนี้" };
     const err = assessIdeaStatusTransition(idea.status, target);
@@ -75,7 +75,7 @@ export async function setIdeaStatus(id: number, target: IdeaStatus, reason?: str
 /** เผยแพร่/ซ่อนไอเดียบนหน้าคลังสาธารณะ (T-E) — แยกอิสระจาก status */
 export async function toggleIdeaPublished(id: number, next: boolean): Promise<ActionResult> {
   try {
-    const op = await requireCap("idea:write");
+    const op = await requireCap("idea:update");
     const idea = await prisma.improvementIdea.findUnique({ where: { id } });
     if (!idea || idea.deletedAt) return { ok: false, error: "ไม่พบไอเดียนี้" };
     const err = assessPublishChange(idea.status, next);
@@ -103,7 +103,7 @@ export async function toggleIdeaPublished(id: number, next: boolean): Promise<Ac
  */
 export async function promoteIdeaToProject(id: number): Promise<ActionResult & { projectId?: number }> {
   try {
-    const op = await requireCap("idea:write");
+    const op = await requireCap("idea:update");
     const idea = await prisma.improvementIdea.findUnique({ where: { id }, select: { id: true, status: true, deletedAt: true, title: true, description: true, departmentId: true, ideaNo: true, project: { select: { id: true } } } });
     if (!idea || idea.deletedAt) return { ok: false, error: "ไม่พบไอเดียนี้" };
     if (idea.project) return { ok: false, error: "ไอเดียนี้ถูกยกเป็นโครงการไปแล้ว" };
@@ -148,7 +148,7 @@ export async function promoteIdeaToProject(id: number): Promise<ActionResult & {
 
 export async function deleteIdea(id: number): Promise<ActionResult> {
   try {
-    const op = await requireCap("idea:write");
+    const op = await requireCap("idea:delete");
     const idea = await prisma.improvementIdea.findUnique({ where: { id } });
     if (!idea || idea.deletedAt) return { ok: false, error: "ไม่พบไอเดียนี้" };
     await prisma.improvementIdea.update({ where: { id }, data: { deletedAt: new Date(), published: false } });

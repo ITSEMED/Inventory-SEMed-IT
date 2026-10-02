@@ -9,7 +9,7 @@ import { DesignWorkTypeManager } from "./work-type-manager";
 export const dynamic = "force-dynamic";
 
 export default async function DesignWorkTypesSettingsPage() {
-  await requireCap("masterdata:write");
+  await requireCap("masterdata:update");
   const workTypes = await getDesignWorkTypes();
 
   return (

@@ -108,7 +108,7 @@ export default async function RepairTicketPage({ params }: { params: Promise<{ t
     }),
     getOperator(),
     hasCap("repair:approve"),
-    hasCap("repair:write"),
+    hasCap("repair:update"),
     getRepairApprovalThreshold(),
     getNameMap([ticket.createdByEmail]),
     // ให้เลือก "แผนก" เฉยๆ ตอนรับคืนจากซ่อมได้ — ของกลางที่ไม่สังกัดใครสักคน (เช่น ปริ้นเตอร์ใช้ร่วมกัน)

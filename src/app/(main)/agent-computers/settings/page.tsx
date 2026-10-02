@@ -12,7 +12,7 @@ import { AGENT_HEALTH_THRESHOLDS_KEY, parseAgentHealthThresholds } from "@/lib/a
 
 export default async function AgentComputersSettingsPage() {
   await requireAuth();
-  const canWrite = await hasCap("agent:write");
+  const canWrite = await hasCap("agent:update");
 
   if (!canWrite) {
     return (

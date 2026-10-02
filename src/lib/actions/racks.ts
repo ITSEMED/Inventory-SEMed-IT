@@ -17,7 +17,7 @@ function revalidateAll() {
 
 export async function createRack(input: { name: string; siteId: number; floorPlanId?: number | null; totalU?: number; location?: string | null; notes?: string | null }): Promise<ActionResult> {
   try {
-    await requireCap("network:write");
+    await requireCap("network:create");
     const name = input.name.trim();
     if (!name) return { success: false, error: "กรุณากรอกชื่อตู้ Rack" };
     // กันชื่อแร็คซ้ำในสาขาเดียวกัน (ชื่อซ้ำกันคนละสาขาไม่แปลก เช่นทุกสาขามี "Rack A") — Rack.name ไม่มี unique ใน schema
@@ -47,7 +47,7 @@ export async function updateRack(input: {
   id: number; name: string; siteId: number; totalU: number; location?: string | null; notes?: string | null;
 }): Promise<ActionResult> {
   try {
-    await requireCap("network:write");
+    await requireCap("network:update");
     const name = input.name.trim();
     if (!name) return { success: false, error: "กรุณากรอกชื่อตู้ Rack" };
     const totalU = input.totalU && input.totalU > 0 ? input.totalU : 42;
@@ -76,7 +76,7 @@ export async function updateRack(input: {
 
 export async function deleteRack(id: number): Promise<ActionResult> {
   try {
-    await requireCap("network:write");
+    await requireCap("network:delete");
     await prisma.rack.delete({ where: { id } });
     revalidateAll();
     return { success: true };
@@ -88,7 +88,7 @@ export async function deleteRack(id: number): Promise<ActionResult> {
 
 export async function addRackDevice(input: { rackId: number; assetId: number; startU: number; heightU?: number }): Promise<ActionResult> {
   try {
-    await requireCap("network:write");
+    await requireCap("network:create");
     const heightU = input.heightU && input.heightU > 0 ? input.heightU : 1;
 
     // เช็คตำแหน่งซ้อนทับ + สร้างแถว ต้องอยู่ในทรานแซกชันเดียวกันแบบ Serializable
@@ -132,7 +132,7 @@ export async function addRackDevice(input: { rackId: number; assetId: number; st
 
 export async function removeRackDevice(id: number): Promise<ActionResult> {
   try {
-    await requireCap("network:write");
+    await requireCap("network:update");
     await prisma.rackDevice.delete({ where: { id } });
     revalidateAll();
     return { success: true };
@@ -145,7 +145,7 @@ export async function removeRackDevice(id: number): Promise<ActionResult> {
 /** ลากอุปกรณ์ไปวางตำแหน่ง U ใหม่ — ถ้าตำแหน่งว่างก็ย้ายเฉยๆ ถ้าตรงกับอุปกรณ์อื่นพอดี (สูง U เท่ากัน) จะสลับตำแหน่งกัน */
 export async function moveRackDevice(input: { deviceId: number; targetStartU: number }): Promise<ActionResult> {
   try {
-    await requireCap("network:write");
+    await requireCap("network:update");
     try {
       await prisma.$transaction(async (tx) => {
         const device = await tx.rackDevice.findUnique({ where: { id: input.deviceId } });
@@ -194,7 +194,7 @@ export async function upsertNetworkPort(input: {
   status: NetworkPortStatus; portMode?: NetworkPortMode | null; vlanIds?: string | null; notes?: string | null;
 }): Promise<ActionResult> {
   try {
-    await requireCap("network:write");
+    await requireCap("network:update");
 
     // สถานะ/เครื่องปลายทางต้องสอดคล้องกัน — เดิมฟอร์มตั้งสองค่านี้อิสระกันได้ ทำให้บันทึก
     // "สถานะ: ว่าง" พร้อม "เครื่องปลายทาง: Server-01" ค้างไว้พร้อมกันได้ (ผังบอกว่าว่างแต่จริงๆ ยังผูกอยู่)
@@ -254,7 +254,7 @@ export async function upsertNetworkPort(input: {
  */
 export async function swapNetworkPortSlots(input: { switchAssetId: number; portNumberA: number; portNumberB: number }): Promise<ActionResult> {
   try {
-    await requireCap("network:write");
+    await requireCap("network:update");
     if (input.portNumberA === input.portNumberB) return { success: true };
     await prisma.$transaction(async (tx) => {
       const [a, b] = await Promise.all([

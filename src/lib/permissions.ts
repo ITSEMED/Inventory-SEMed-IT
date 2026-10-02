@@ -5,37 +5,27 @@ import type { UserRole } from "@prisma/client";
  * - มีแถวใน RolePermission = อนุญาต · ถ้า role ยังไม่ตั้งค่าเลย → ใช้ DEFAULT_ROLE_CAPS (พฤติกรรมเดิม)
  * - admin ได้ทุก capability เสมอ (กันล็อกตัวเอง)
  */
+/** โมดูลที่แตกสิทธิ์เป็น ดู/เพิ่ม/แก้ไข/ลบ (ADR 0021 เฟส 2) — รูปแบบ `module:action` */
+export const CAP_MODULES = [
+  "asset", "stock", "repair", "pm", "procurement", "budget", "contract", "software", "network", "agent",
+  "masterdata", "kb", "performance", "kpi", "design", "idea", "rca", "access",
+] as const;
+export type CapModule = (typeof CAP_MODULES)[number];
+export type CapAction = "view" | "create" | "update" | "delete";
+export const CAP_ACTIONS: CapAction[] = ["view", "create", "update", "delete"];
+
 export type Capability =
-  | "asset:write"
-  | "asset:delete"
-  | "stock:write"
-  | "repair:write"
+  | `${CapModule}:${CapAction}`
   | "repair:approve"
-  | "procurement:write"
-  | "pm:write"
-  | "software:write"
-  | "network:write"
   | "secret:reveal"
   | "import:run"
-  | "masterdata:write"
   | "masterdata:manage"
   | "users:manage"
   | "backup:manage"
   | "sessions:manage"
-  | "budget:write"
   | "budget:approve"
-  | "contract:write"
-  | "kb:write"
-  | "agent:read"
-  | "agent:write"
-  | "performance:write"
   | "alert:ack"
-  | "kpi:write"
   | "kpi:admin"
-  | "design:write"
-  | "idea:write"
-  | "rca:write"
-  | "access:write"
   | "access:approve:it"
   | "access:approve:hr"
   | "access:provision"
@@ -64,50 +54,31 @@ export const CAPABILITY_CATEGORY_LABEL: Record<CapabilityCategory, string> = {
   access: "สิทธิ์ใช้งานระบบ (Access Request)",
 };
 
-export const CAPABILITIES: { key: Capability; label: string; category: CapabilityCategory; adminDefault?: boolean }[] = [
-  { key: "asset:write", label: "จัดการอุปกรณ์ (เพิ่ม/แก้/เบิก/คืน/สถานะ/รูป/เอกสาร)", category: "asset_ops" },
+const SPECIAL_CAPABILITIES: { key: Capability; label: string; category: CapabilityCategory; adminDefault?: boolean }[] = [
   { key: "asset:delete", label: "ลบอุปกรณ์ที่คีย์ผิด/ซ้ำ (กู้คืนได้ที่ถังขยะ)", category: "asset_ops", adminDefault: true },
-  { key: "stock:write", label: "จัดการคลังวัสดุสิ้นเปลือง", category: "asset_ops" },
-  { key: "repair:write", label: "จัดการใบซ่อม/เคลม/คำร้องแจ้งซ่อม", category: "repair_maintenance" },
   { key: "repair:approve", label: "อนุมัติใบซ่อมที่ค่าใช้จ่ายเกินวงเงิน", category: "repair_maintenance", adminDefault: true },
-  { key: "pm:write", label: "จัดการแผน PM", category: "repair_maintenance" },
-  { key: "procurement:write", label: "จัดการคำขอเบิกอุปกรณ์ (รับคำขอ/จ่ายอุปกรณ์)", category: "procurement_budget" },
-  { key: "budget:write", label: "จัดการงบประมาณ IT (วางแผน/เบิกจ่าย/โครงการ)", category: "procurement_budget" },
   { key: "budget:approve", label: "อนุมัติเอกสารงบประมาณ", category: "procurement_budget", adminDefault: true },
-  { key: "contract:write", label: "จัดการสัญญาบริการ/MA", category: "procurement_budget" },
-  { key: "software:write", label: "จัดการซอฟต์แวร์/License key", category: "software_network" },
-  { key: "network:write", label: "จัดการแปลน/สาขา/เครือข่าย", category: "software_network" },
   // แยกจาก agent:write โดยตั้งใจ — เดิมทุกคนที่ login เห็นข้อมูลละเอียดอ่อนของ Agent Computers ได้หมด
   // (IP, local admin, autostart, license key) แค่เพราะ login ผ่าน ไม่ได้เช็ค capability เฉพาะเลย
   // ไม่ตั้ง adminDefault — ให้ staff มีสิทธิ์นี้ต่อเนื่องเหมือนพฤติกรรมเดิม (เท่ากับ agent:write) เปลี่ยนแค่
   // role viewer ที่จะไม่เห็นหน้านี้อีกต่อไปจนกว่าจะให้สิทธิ์เพิ่มเอง
-  { key: "agent:read", label: "ดูข้อมูล Agent Computers (รายเครื่อง/ภาพรวม/ประวัติการเปลี่ยนแปลง)", category: "software_network" },
-  { key: "agent:write", label: "จัดการ Agent Computers (blacklist/EDR settings)", category: "software_network" },
   { key: "secret:reveal", label: "เปิดดูรหัสลับ (Windows key/AnyDesk/รหัสอุปกรณ์)", category: "sensitive" },
   { key: "import:run", label: "นำเข้าข้อมูลจาก Excel", category: "sensitive" },
-  { key: "masterdata:write", label: "จัดการพนักงาน/แผนก/ผู้ขาย", category: "masterdata_system" },
   { key: "masterdata:manage", label: "รวมพนักงาน/แผนกซ้ำ", category: "masterdata_system", adminDefault: true },
   { key: "users:manage", label: "จัดการผู้ใช้และสิทธิ์", category: "masterdata_system", adminDefault: true },
   { key: "backup:manage", label: "สำรอง/กู้คืนฐานข้อมูล", category: "masterdata_system", adminDefault: true },
   { key: "sessions:manage", label: "จัดการเซสชันผู้ใช้", category: "masterdata_system", adminDefault: true },
-  { key: "kb:write", label: "จัดการคลังความรู้ (KEDB)", category: "kb_alert" },
-  { key: "performance:write", label: "แก้ไข IT Performance Board (คะแนนทักษะ/วันลา/คลิปโปรไฟล์)", category: "kb_alert", adminDefault: true },
   // แยกจาก asset:write โดยตั้งใจ — การปิดเตือนคนละอำนาจกับการแก้ทรัพย์สิน
   // และหลายหมวด (สัญญา/สต๊อก/ใบซ่อม/PM) ไม่ได้ผูกกับ asset เลย
   { key: "alert:ack", label: "รับทราบ/พักการแจ้งเตือน", category: "kb_alert" },
   // แยก write กับ admin โดยตั้งใจ — การกรอกตัวเลขรายเดือนเป็นงานประจำ แต่การแก้นิยาม/เป้าหมาย
   // และการปลดล็อกรอบที่ส่งรายงานไปแล้ว เป็นการแก้บันทึก ISO ที่ต้องตามรอยได้ว่าใครทำ
-  { key: "kpi:write", label: "กรอกผล KPI รายงวด + บันทึกเหตุขัดข้องระบบ", category: "kb_alert" },
   { key: "kpi:admin", label: "ตั้งค่านิยาม/เป้าหมาย KPI · ล็อก-ปลดล็อกรอบรายงาน · วันหยุดองค์กร", category: "kb_alert", adminDefault: true },
   // ไม่ตั้ง adminDefault — staff (โปรแกรมเมอร์/กราฟิก) ต้องจัดการงานสั่งทำของตัวเองได้เหมือน repair:write
-  { key: "design:write", label: "จัดการงานสั่งทำกราฟิก (รับงาน/อัปเดตสถานะ/หยุด-ต่อนาฬิกา)", category: "kb_alert" },
   // ไม่ตั้ง adminDefault — เจตนาให้ staff ทุกคนไล่พิจารณาไอเดียได้ (T-B: "เจ้าของคลัง = staff ทุกคน")
-  { key: "idea:write", label: "จัดการไอเดียปรับปรุงพัฒนาระบบ (พิจารณา/เผยแพร่/ยกเป็นโครงการ)", category: "kb_alert" },
   // ไม่ตั้ง adminDefault — staff ทุกคนเปิดเรื่อง/แก้ผลวิเคราะห์/ทำมาตรการได้ · ปิดเรื่องได้เฉพาะแอดมิน (บังคับใน assessCaseTransition)
   // ⚠️ เปราะบางเท่า design:write/idea:write — role_permissions ว่างอยู่ตอนนี้ staff จึงได้อัตโนมัติ ถ้าแอดมินกดบันทึกหน้าสิทธิ์
   // ก่อนมีใครใช้ rca:write แถวจะเลิกว่างและ staff จะไม่ได้สิทธิ์นี้โดยอัตโนมัติอีก (ดูคำเตือนในหน้า /settings/permissions)
-  { key: "rca:write", label: "จัดการ RCA + CAPA (เปิดเรื่อง/วิเคราะห์สาเหตุ/ทำและตรวจผลมาตรการ)", category: "kb_alert" },
-  { key: "access:write", label: "จัดการคำขอสิทธิ์ใช้งานระบบ (รับคำขอ/ออกลิงก์อนุมัติ)", category: "access" },
   // แยก :it กับ :hr โดยตั้งใจ — กระดาษ FM-IT-01/FM-IT-10 มีสองช่องตรวจสอบอิสระ ถ้ารวมเป็น cap
   // เดียวคน IT คนเดียวเซ็นได้ทั้งสองช่อง ซึ่งคือสิ่งที่ฟอร์มนี้มีไว้เพื่อป้องกันพอดี
   { key: "access:approve:it", label: "ลงนามอนุมัติสิทธิ์ในนามแผนกเทคโนโลยีสารสนเทศ", category: "access", adminDefault: true },
@@ -123,11 +94,53 @@ export const CAPABILITIES: { key: Capability; label: string; category: Capabilit
   { key: "access:audit", label: "ดูคำขอสิทธิ์ใช้งานระบบทั้งหมด + เปิด PDF ทุกคน (สำหรับตรวจสอบ/audit)", category: "access", adminDefault: true },
 ];
 
+/**
+ * โมดูลละ 4 สิทธิ์ (ดู/เพิ่ม/แก้ไข/ลบ) สร้างจากตารางนี้ที่เดียว — คำอธิบายขอบเขตของโมดูลอยู่ใน label
+ * adminOnlyWrite = เพิ่ม/แก้/ลบ เป็นสิทธิ์ผู้ดูแลโดยปริยาย (staff ไม่ได้อัตโนมัติ) · viewDefault=false = ไม่เปิด "ดู" ให้ viewer โดยปริยาย
+ * ⚠️ asset:delete เป็นสิทธิ์เดิม (ลบอุปกรณ์ทั้งชิ้น, adminDefault) จึงไม่สร้างซ้ำ · การลบรายการลูก (รูป/เอกสาร/ชิ้นส่วน) นับเป็น asset:update
+ */
+const MODULE_DEFS: { key: CapModule; label: string; category: CapabilityCategory; adminOnlyWrite?: boolean; viewerCanView?: boolean; skip?: CapAction[] }[] = [
+  { key: "asset", label: "อุปกรณ์ (ทะเบียน/เบิก-คืน/สถานะ/รูป-เอกสาร/ยืม-คืน/ตรวจนับ)", category: "asset_ops", skip: ["delete"] },
+  { key: "stock", label: "คลังวัสดุสิ้นเปลือง", category: "asset_ops" },
+  { key: "repair", label: "ใบซ่อม/เคลม/คำร้องแจ้งซ่อม/ช่างเข้าซ่อมบำรุง", category: "repair_maintenance" },
+  { key: "pm", label: "แผน PM", category: "repair_maintenance" },
+  { key: "procurement", label: "คำขอเบิกอุปกรณ์ (รับคำขอ/จ่ายอุปกรณ์)", category: "procurement_budget" },
+  { key: "budget", label: "งบประมาณ IT (วางแผน/เบิกจ่าย/โครงการ)", category: "procurement_budget" },
+  { key: "contract", label: "สัญญาบริการ/MA", category: "procurement_budget" },
+  { key: "software", label: "ซอฟต์แวร์/License key", category: "software_network" },
+  { key: "network", label: "แปลน/สาขา/เครือข่าย/แร็ค/ทะเบียนโทรศัพท์-SIM", category: "software_network" },
+  // แยกจากเดิม agent:read/agent:write โดยตั้งใจ — ข้อมูลละเอียดอ่อน (IP, local admin, autostart, license key) จึงไม่เปิด "ดู" ให้ viewer โดยปริยาย
+  { key: "agent", label: "Agent Computers (blacklist/EDR/ผูกเครื่อง)", category: "software_network", viewerCanView: false },
+  { key: "masterdata", label: "พนักงาน/แผนก/ผู้ขาย/ตั้งค่าบริการ", category: "masterdata_system" },
+  { key: "kb", label: "คลังความรู้ (KEDB)", category: "kb_alert" },
+  { key: "performance", label: "IT Performance Board (คะแนนทักษะ/วันลา/คลิปโปรไฟล์)", category: "kb_alert", adminOnlyWrite: true },
+  { key: "kpi", label: "KPI รายงวด + เหตุขัดข้องระบบ (การแก้นิยาม/ล็อกรอบใช้ kpi:admin)", category: "kb_alert" },
+  { key: "design", label: "งานสั่งทำกราฟิก (รับงาน/อัปเดตสถานะ/หยุด-ต่อนาฬิกา)", category: "kb_alert" },
+  { key: "idea", label: "ไอเดียปรับปรุงพัฒนาระบบ (พิจารณา/เผยแพร่/ยกเป็นโครงการ)", category: "kb_alert" },
+  { key: "rca", label: "RCA + CAPA (เปิดเรื่อง/วิเคราะห์/มาตรการ — ปิดเรื่องได้เฉพาะแอดมิน)", category: "kb_alert" },
+  { key: "access", label: "คำขอสิทธิ์ใช้งานระบบ (รับคำขอ/ออกลิงก์อนุมัติ)", category: "access" },
+];
+const ACTION_LABEL: Record<CapAction, string> = { view: "ดู", create: "เพิ่ม", update: "แก้ไข", delete: "ลบ" };
+
+export const MODULE_CAPABILITIES: { key: Capability; label: string; category: CapabilityCategory; adminDefault?: boolean }[] =
+  MODULE_DEFS.flatMap((m) =>
+    CAP_ACTIONS.filter((a) => !m.skip?.includes(a)).map((a) => ({
+      key: `${m.key}:${a}` as Capability,
+      label: `${m.label} — ${ACTION_LABEL[a]}`,
+      category: m.category,
+      ...(m.adminOnlyWrite && a !== "view" ? { adminDefault: true } : {}),
+    })),
+  );
+
+/** โมดูลที่ "ดู" เปิดให้ viewer โดยปริยาย (ทุกโมดูลยกเว้นที่ระบุ viewerCanView=false) */
+export const VIEWER_DEFAULT_VIEW_CAPS: Capability[] = MODULE_DEFS.filter((m) => m.viewerCanView !== false).map((m) => `${m.key}:view` as Capability);
+
+export const CAPABILITIES = [...MODULE_CAPABILITIES, ...SPECIAL_CAPABILITIES];
 export const ALL_CAPS: Capability[] = CAPABILITIES.map((c) => c.key);
 
 /** ค่าเริ่มต้น = พฤติกรรมเดิม (admin ทั้งหมด · staff งาน write ทั่วไป · viewer อ่านอย่างเดียว) */
 export const DEFAULT_ROLE_CAPS: Record<UserRole, Capability[]> = {
   admin: ALL_CAPS,
   staff: CAPABILITIES.filter((c) => !c.adminDefault).map((c) => c.key),
-  viewer: [],
+  viewer: VIEWER_DEFAULT_VIEW_CAPS,
 };

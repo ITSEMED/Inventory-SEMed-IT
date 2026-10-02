@@ -8,7 +8,7 @@ import { NewAccessRequestForm } from "./new-access-request-form";
 export const dynamic = "force-dynamic";
 
 export default async function NewAccessRequestPage() {
-  await requireCap("access:write");
+  await requireCap("access:create");
 
   const [departments, systemOptions, employees, templates, positions] = await Promise.all([
     getDepartments(),
