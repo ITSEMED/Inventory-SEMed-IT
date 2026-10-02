@@ -26,7 +26,7 @@ export default async function AccessRequestDetailPage({ params }: { params: Prom
   if (!Number.isInteger(id)) notFound();
 
   const op = await getOperator();
-  if (!op.role) notFound();
+  if (!op.isActive) notFound();
 
   const req = await prisma.accessRequest.findUnique({
     where: { id },

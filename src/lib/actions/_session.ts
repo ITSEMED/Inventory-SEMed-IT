@@ -7,11 +7,13 @@ import { prisma } from "@/lib/prisma";
 import { getSignedUrl } from "@/lib/media";
 import { roleLabel } from "@/lib/user-display";
 import { ALL_CAPS, type Capability } from "@/lib/permissions";
-import type { UserRole } from "@prisma/client";
 
-/** role = บทบาทแบบเดิม (admin/staff/viewer) ที่ derive จากบทบาทใหม่ — คงไว้ให้โค้ดเดิมจนจบเฟส 3 ของ ADR 0021
- *  isSystemAdmin/roleIds = ตัวจริงที่ requireCap/requireAdmin ใช้ (ผลรวมสิทธิ์ของทุกบทบาทที่ผูกไว้) */
-export type Operator = { email: string | null; role: UserRole | null; isSystemAdmin: boolean; roleIds: number[]; name: string | null; jobTitle: string | null; photoPath: string | null };
+/** ผู้ที่ล็อกอิน — isActive=false คือไม่มีบัญชีในระบบ/ถูกปิดใช้งาน (เดิมเช็คด้วย role == null)
+ *  isSystemAdmin/roleIds = ตัวจริงที่ requireCap/requireAdmin ใช้ (ผลรวมสิทธิ์ของทุกบทบาทที่ผูกไว้ — ADR 0021) */
+export type Operator = {
+  email: string | null; isActive: boolean; isSystemAdmin: boolean; roleIds: number[]; roleNames: string[]; roleDescription: string;
+  name: string | null; jobTitle: string | null; photoPath: string | null;
+};
 
 export type OperatorCard = {
   name: string | null;
@@ -28,7 +30,7 @@ export type OperatorCard = {
 /** Identity + role of the person performing a mutation.
  *  ครอบด้วย React cache() → ทุก call ใน request เดียว (layout + card + requireCap หลายจุด) รวมเป็น query เดียว */
 export const getOperator = cache(async function getOperator(): Promise<Operator> {
-  const empty: Operator = { email: null, role: null, isSystemAdmin: false, roleIds: [], name: null, jobTitle: null, photoPath: null };
+  const empty: Operator = { email: null, isActive: false, isSystemAdmin: false, roleIds: [], roleNames: [], roleDescription: "", name: null, jobTitle: null, photoPath: null };
   try {
     // ใช้ email ที่ middleware ตรวจ+เซ็ตให้แล้ว (เร็ว ไม่ยิงเน็ต) — ถ้าไม่มีค่อย fallback ไป getUser()
     let email: string | null = null;
@@ -42,20 +44,19 @@ export const getOperator = cache(async function getOperator(): Promise<Operator>
     const appUser = await prisma.appUser.findUnique({
       where: { email },
       select: {
-        role: true, isActive: true, fullName: true, firstName: true, lastName: true, jobTitle: true, photoPath: true,
-        roleAssignments: { select: { role: { select: { id: true, isSystemAdmin: true } } } },
+        isActive: true, fullName: true, firstName: true, lastName: true, jobTitle: true, photoPath: true,
+        roleAssignments: { select: { role: { select: { id: true, name: true, description: true, isSystemAdmin: true } } } },
       },
     });
     const name = [appUser?.firstName, appUser?.lastName].filter(Boolean).join(" ").trim() || appUser?.fullName || null;
-    let assigned = appUser?.roleAssignments.map((a) => a.role) ?? [];
-    // ตาข่ายกันพัง: ผู้ใช้ที่ยังไม่มีแถวผูกบทบาท (เช่น เขียน AppUser ตรงนอกเส้นทางปกติ) ใช้บทบาทตั้งต้นตาม AppUser.role เดิม
-    if (appUser?.isActive && assigned.length === 0) {
-      const fallback = await prisma.role.findUnique({ where: { key: appUser.role }, select: { id: true, isSystemAdmin: true } });
-      if (fallback) assigned = [fallback];
-    }
-    const isSystemAdmin = !!appUser?.isActive && assigned.some((r) => r.isSystemAdmin);
-    const legacyRole = appUser?.isActive ? (isSystemAdmin ? "admin" : appUser.role === "admin" ? "staff" : appUser.role) : null;
-    return { email, role: legacyRole, isSystemAdmin, roleIds: appUser?.isActive ? assigned.map((r) => r.id) : [], name, jobTitle: appUser?.jobTitle ?? null, photoPath: appUser?.photoPath ?? null };
+    const active = !!appUser?.isActive;
+    const assigned = active ? appUser!.roleAssignments.map((a) => a.role) : [];
+    return {
+      email, isActive: active, isSystemAdmin: assigned.some((r) => r.isSystemAdmin),
+      roleIds: assigned.map((r) => r.id), roleNames: assigned.map((r) => r.name),
+      roleDescription: assigned.map((r) => r.description).filter(Boolean).join(" · "),
+      name, jobTitle: appUser?.jobTitle ?? null, photoPath: appUser?.photoPath ?? null,
+    };
   } catch {
     return empty;
   }
@@ -74,9 +75,9 @@ export async function getOperatorCard(): Promise<OperatorCard | null> {
     jobTitle: op.jobTitle,
     department: emp?.department?.name ?? null,
     email: op.email,
-    permLabel: roleLabel(op.role),
+    permLabel: roleLabel(op.roleNames),
     isAdmin: op.isSystemAdmin,
-    isActive: op.role != null,
+    isActive: op.isActive,
     deviceCount: emp?._count.assignedAssets ?? 0,
     photoUrl: await getSignedUrl(op.photoPath),
   };
@@ -91,15 +92,7 @@ class ForbiddenError extends Error {
  *  middleware alone (which is bypassable — see CVE-2025-29927). */
 export async function requireAuth(): Promise<Operator> {
   const op = await getOperator();
-  if (!op.role) throw new ForbiddenError();
-  return op;
-}
-
-/** Throws unless the operator is provisioned staff or admin. Returns the operator. */
-export async function requireStaff(): Promise<Operator> {
-  const op = await getOperator();
-  // Allow-list (fail-closed): เฉพาะ staff/admin ที่ active เท่านั้น — role=null (ไม่มี AppUser / SSO / ปิดใช้งาน) และ viewer ถูกปฏิเสธ
-  if (op.role !== "staff" && op.role !== "admin") throw new ForbiddenError();
+  if (!op.isActive) throw new ForbiddenError();
   return op;
 }
 
@@ -135,7 +128,7 @@ export async function operatorCaps(op: Pick<Operator, "isSystemAdmin" | "roleIds
 
 export async function requireCap(cap: Capability): Promise<Operator> {
   const op = await getOperator();
-  if (!op.role) throw new ForbiddenError();
+  if (!op.isActive) throw new ForbiddenError();
   if (op.isSystemAdmin) return op;
   const granted = await grantedCapsForRoles(op.roleIds);
   if (!granted.has(cap)) throw new ForbiddenError();

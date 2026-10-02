@@ -23,7 +23,7 @@ export async function getMyPopupSettings(): Promise<PopupSettings> {
   const email = op.email!;
   const [state, autoDefault, deviceCount] = await Promise.all([
     getOrCreateNotifyState(email),
-    defaultPopupCategories(email, op.role),
+    defaultPopupCategories(email, op),
     prisma.pushSubscription.count({ where: { userEmail: email } }),
   ]);
   const effective = state.popupCustomized

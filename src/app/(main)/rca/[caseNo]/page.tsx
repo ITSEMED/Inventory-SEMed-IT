@@ -19,7 +19,7 @@ export default async function RcaCasePage({ params }: { params: Promise<{ caseNo
   return (
     <PageShell title={data.title} subtitle={`${data.caseNo} · วิเคราะห์สาเหตุราก (RCA)`}>
       <BackLink href="/rca" label="กลับหน้า RCA" className="w-fit" />
-      <RcaCaseView data={data} owners={owners} categories={settings.fishboneCategories} fileUrls={fileUrls} meEmail={op.email} isAdmin={op.role === "admin"} />
+      <RcaCaseView data={data} owners={owners} categories={settings.fishboneCategories} fileUrls={fileUrls} meEmail={op.email} isAdmin={op.isSystemAdmin} />
     </PageShell>
   );
 }

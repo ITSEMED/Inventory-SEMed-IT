@@ -53,7 +53,7 @@ export async function getAlertPulse(): Promise<AlertPulseResult> {
     // ยังคงหมายถึง "ต้องลงมือวันนี้" ของจริงเหมือนเดิม กดล้างแล้วไม่หาย ไม่งั้นจะดูเหมือนงานหายไป
     const [state, subscribed] = await Promise.all([
       getOrCreateNotifyState(op.email!),
-      effectivePopupCategories(op.email!, op.role),
+      effectivePopupCategories(op.email!, op),
     ]);
     const clearedAt = state.clearedAt;
 

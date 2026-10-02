@@ -19,7 +19,7 @@ const PATH = "/performance";
 // ถ้าคนที่ถือสิทธิ์นี้บังเอิญเป็นคนในบอร์ดเอง จะปรับทักษะ/ลบวันลาไม่แจ้งล่วงหน้าของตัวเองเพื่อดันคะแนนได้
 // โดยไม่มีใครรู้ (บอร์ดนี้ทุกคนในทีมเห็นกัน) — admin ยกเว้นเพราะจัดการสิทธิ์ทั้งระบบอยู่แล้ว
 async function assertNotEditingSelf(op: Operator, employeeId: number) {
-  if (op.role === "admin" || !op.email) return;
+  if (op.isSystemAdmin || !op.email) return;
   const self = await prisma.appUser.findUnique({ where: { email: op.email }, select: { employeeId: true } });
   if (self?.employeeId === employeeId) throw new Error("แก้ไขคะแนน/วันลาของตัวเองไม่ได้ — ให้แอดมินหรือเพื่อนร่วมทีมคนอื่นเป็นคนบันทึกแทน");
 }
@@ -49,7 +49,7 @@ export async function listBoardData(year: number): Promise<{ employees: BoardEmp
           },
         },
       },
-      orderBy: [{ role: "asc" }, { fullName: "asc" }],
+      orderBy: [{ fullName: "asc" }],
     }),
     prisma.performanceSkill.findMany({ where: { deletedAt: null }, orderBy: { sortOrder: "asc" } }),
   ]);

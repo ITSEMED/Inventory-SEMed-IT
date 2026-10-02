@@ -17,7 +17,7 @@ import { StyleguideClient } from "./styleguide-client";
  */
 export default async function StyleguidePage() {
   const op = await getOperator();
-  if (op.role !== "admin") {
+  if (!op.isSystemAdmin) {
     return (
       <div className="flex flex-col">
         <TopBar title="Style Guide" subtitle="ชิ้นส่วน UI และ token สีของธีม" />

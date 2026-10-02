@@ -1,6 +1,6 @@
 import "server-only";
 import { prisma } from "@/lib/prisma";
-import type { AccessApproverKind, UserRole } from "@prisma/client";
+import type { AccessApproverKind } from "@prisma/client";
 import type { DecideActor, DecideStep } from "@/lib/access-request-flow";
 import { operatorCaps, type Operator } from "@/lib/actions/_session";
 
@@ -75,9 +75,9 @@ export async function toDecideStep(
 
 /** ตัวตนของผู้ล็อกอินอยู่ในรูปแบบที่ canDecideStep() ต้องการ (via: "app") — ดึง cap จริงของ role
  *  ผ่าน operatorCaps() ตัวเดียวกับที่ requireCap() ใช้ (แคชร่วมกัน ไม่ยิงซ้ำ) */
-export async function buildAppActor(op: Pick<Operator, "email" | "role" | "isSystemAdmin" | "roleIds">): Promise<DecideActor> {
-  const { email, role } = op;
-  if (!email || !role) return { email: null, employeeId: null, appUserId: null, caps: new Set(), via: "app", tokenStepNo: null };
+export async function buildAppActor(op: Pick<Operator, "email" | "isActive" | "isSystemAdmin" | "roleIds">): Promise<DecideActor> {
+  const { email } = op;
+  if (!email || !op.isActive) return { email: null, employeeId: null, appUserId: null, caps: new Set(), via: "app", tokenStepNo: null };
   const [appUser, caps] = await Promise.all([
     prisma.appUser.findUnique({ where: { email }, select: { id: true, employeeId: true } }),
     operatorCaps(op),

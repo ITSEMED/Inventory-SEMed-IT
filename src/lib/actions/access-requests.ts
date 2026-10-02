@@ -149,7 +149,7 @@ export async function decideAccessStep(input: {
 }): Promise<ActionResult> {
   try {
     const op = await getOperator();
-    if (!op.email || !op.role) return { ok: false, error: "คุณไม่มีสิทธิ์ทำรายการนี้" };
+    if (!op.email || !op.isActive) return { ok: false, error: "คุณไม่มีสิทธิ์ทำรายการนี้" };
 
     const request = await prisma.accessRequest.findUnique({
       where: { id: input.requestId },

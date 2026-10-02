@@ -2,13 +2,13 @@ export const dynamic = "force-dynamic";
 
 import { TopBar } from "@/components/layout/topbar";
 import { BackButton } from "@/components/assets/back-button";
-import { getOperator } from "@/lib/actions/_session";
+import { getOperator, hasCap } from "@/lib/actions/_session";
 import { listTrash } from "@/lib/actions/trash";
 import { TrashView } from "@/components/settings/trash-view";
 
 export default async function TrashPage() {
   const op = await getOperator();
-  const isStaff = op.role === "staff" || op.role === "admin";
+  const isStaff = op.isSystemAdmin || (await hasCap("masterdata:update"));
   if (!isStaff) {
     return (
       <div className="flex flex-col">
@@ -32,7 +32,7 @@ export default async function TrashPage() {
       <TopBar title="ถังขยะ" subtitle={`รายการที่ถูกลบ กู้คืนได้ · ${total} รายการ`} />
       <div className="px-6 pt-4"><BackButton fallback="/settings?tab=system" label="กลับหน้าตั้งค่า" /></div>
       <div className="flex-1 p-6">
-        <TrashView data={data} isAdmin={op.role === "admin"} />
+        <TrashView data={data} isAdmin={op.isSystemAdmin} />
       </div>
     </div>
   );

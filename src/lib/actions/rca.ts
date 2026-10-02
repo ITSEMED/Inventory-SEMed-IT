@@ -34,10 +34,10 @@ function revalidateRca(caseNo?: string) {
   if (caseNo) revalidatePath(`/rca/${caseNo}`);
 }
 
-/** ผู้รับผิดชอบต้องเป็น AppUser (staff/admin) ที่ยังใช้งานอยู่จริง — ไม่ใช่ Employee.email (สะกดไม่ตรงกันเคยเกิดจริง) */
+/** ผู้รับผิดชอบต้องเป็น AppUser ที่ยังใช้งานอยู่และมีสิทธิ์จัดการ RCA (rca:update หรือผู้ดูแลระบบ) — ไม่ใช่ Employee.email (สะกดไม่ตรงกันเคยเกิดจริง) */
 async function resolveOwner(email: string): Promise<{ email: string } | null> {
   const u = await prisma.appUser.findFirst({
-    where: { email: { equals: email.trim(), mode: "insensitive" }, isActive: true, role: { in: ["staff", "admin"] } },
+    where: { email: { equals: email.trim(), mode: "insensitive" }, isActive: true, roleAssignments: { some: { role: { OR: [{ isSystemAdmin: true }, { capabilities: { some: { capability: "rca:update" } } }] } } } },
     select: { email: true },
   });
   return u;
@@ -153,7 +153,7 @@ export async function transitionRcaCase(id: number, to: RcaStatus, opts?: { reas
       if (!c || c.deletedAt) return { error: "ไม่พบเรื่องนี้" } as const;
       const err = assessCaseTransition({
         from: c.status, to, rootCause: c.rootCause, actionStatuses: c.actions.map((a) => a.status),
-        isAdmin: op.role === "admin", closeSummary: opts?.closeSummary, reason: opts?.reason,
+        isAdmin: op.isSystemAdmin, closeSummary: opts?.closeSummary, reason: opts?.reason,
       });
       if (err) return { error: err } as const;
 

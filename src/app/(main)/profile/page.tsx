@@ -11,11 +11,11 @@ import { NotificationPreferencesCard } from "@/components/profile/notification-p
 import { prisma } from "@/lib/prisma";
 import { getOperator } from "@/lib/actions/_session";
 import { getSignedUrl } from "@/lib/media";
-import { roleLabel, roleDescription } from "@/lib/user-display";
+import { roleLabel } from "@/lib/user-display";
 import { formatDate } from "@/lib/utils";
 
 export default async function ProfilePage() {
-  const { email, name, role, jobTitle, photoPath } = await getOperator();
+  const { email, name, roleNames, roleDescription, isSystemAdmin, isActive, jobTitle, photoPath } = await getOperator();
   const display = name?.trim() || email?.split("@")[0] || "ผู้ใช้งาน";
 
   // photoUrl กับ meta ไม่ขึ้นต่อกันเลย (คนละแหล่งข้อมูล) — เดิมรอทีละตัว ยิงคู่ขนานแทน
@@ -30,7 +30,7 @@ export default async function ProfilePage() {
   const signatureUrl = await getSignedUrl(meta?.signaturePath ?? null);
 
   const stats: { icon: typeof ShieldCheck; label: string; value: string; valueClass?: string }[] = [
-    { icon: ShieldCheck, label: "สิทธิ์", value: role ? roleLabel(role) : "-", valueClass: role === "admin" ? "text-primary" : undefined },
+    { icon: ShieldCheck, label: "สิทธิ์", value: isActive ? roleLabel(roleNames) : "-", valueClass: isSystemAdmin ? "text-primary" : undefined },
     { icon: CircleDot, label: "สถานะ", value: meta?.isActive === false ? "ปิดใช้งาน" : "ใช้งาน", valueClass: meta?.isActive === false ? "text-muted-foreground" : "text-primary" },
     { icon: CalendarDays, label: "เข้าร่วมเมื่อ", value: meta?.createdAt ? formatDate(meta.createdAt) : "-" },
   ];
@@ -51,7 +51,7 @@ export default async function ProfilePage() {
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
                   <h2 className="truncate font-manrope text-xl font-bold tracking-tight text-foreground">{display}</h2>
-                  <BadgeCheck className={`h-5 w-5 shrink-0 ${role === "admin" ? "text-primary" : "text-muted-foreground"}`} aria-hidden="true" />
+                  <BadgeCheck className={`h-5 w-5 shrink-0 ${isSystemAdmin ? "text-primary" : "text-muted-foreground"}`} aria-hidden="true" />
                 </div>
                 {jobTitle?.trim() && <p className="truncate text-sm text-primary/80">{jobTitle}</p>}
                 {email && <p className="truncate text-sm text-muted-foreground">{email}</p>}
@@ -83,7 +83,7 @@ export default async function ProfilePage() {
 
             {/* role description + logout */}
             <div className="flex flex-col gap-3 border-t border-border bg-foreground/[0.02] p-6 sm:flex-row sm:items-center sm:justify-between">
-              <p className="text-xs text-muted-foreground">{role ? roleDescription(role) : ""}</p>
+              <p className="text-xs text-muted-foreground">{isActive ? roleDescription : ""}</p>
               <SignOutForm>
                 <button
                   type="submit"

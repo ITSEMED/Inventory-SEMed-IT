@@ -24,7 +24,7 @@ export default async function LogsPage({ searchParams }: { searchParams: Promise
   // ค่าที่พิมพ์ผิด/ไม่มีอยู่จริงแค่กรองไม่เจอ ไม่ throw
   const entity = sp.entity ?? "all";
   const op = await getOperator();
-  if (op.role !== "admin") {
+  if (!op.isSystemAdmin) {
     return (
       <div className="flex flex-col">
         <TopBar title="บันทึกการใช้งาน (Log)" subtitle="ประวัติการกระทำทั้งหมดบนระบบ" />

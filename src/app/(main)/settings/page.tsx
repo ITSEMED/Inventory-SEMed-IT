@@ -11,7 +11,7 @@ export default async function SettingsPage() {
   // รอหลัง Promise.all อีกรอบ รวมเป็นก้อนเดียวทั้งหมด
   const [op, users, employees, departments, categories, kbCategories, positions, accessRequestRows] = await Promise.all([
     getOperator(),
-    prisma.appUser.findMany({ orderBy: [{ role: "asc" }, { email: "asc" }], include: { roleAssignments: { select: { roleId: true, role: { select: { name: true, isSystemAdmin: true } } } } } }),
+    prisma.appUser.findMany({ orderBy: [{ email: "asc" }], include: { roleAssignments: { select: { roleId: true, role: { select: { name: true, isSystemAdmin: true } } } } } }),
     prisma.employee.findMany({
       where: { deletedAt: null },
       include: {
@@ -70,7 +70,7 @@ export default async function SettingsPage() {
       id: u.id, email: u.email,
       firstName: u.firstName, lastName: u.lastName, jobTitle: u.jobTitle, phone: u.phone,
       photoUrl: photoPath ? signed[photoPath] ?? null : null,
-      role: u.role, isActive: u.isActive,
+      isActive: u.isActive,
       roleIds: u.roleAssignments.map((a) => a.roleId),
       roleNames: u.roleAssignments.map((a) => a.role.name),
       isSystemAdmin: u.roleAssignments.some((a) => a.role.isSystemAdmin),
@@ -129,7 +129,7 @@ export default async function SettingsPage() {
   return (
     <PageShell title="ตั้งค่าระบบ" subtitle="จัดการผู้ใช้งาน พนักงาน สิทธิ์ และข้อมูลหลัก">
         <SettingsClient
-          role={op.role}
+          isAdmin={op.isSystemAdmin}
           roleOptions={roleOptions}
           users={userCards}
           employees={empCards}

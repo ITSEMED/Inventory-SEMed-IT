@@ -5,7 +5,6 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { ASSET_CATEGORY_ROUTES } from "@/lib/asset-category-routes";
-import type { UserRole } from "@prisma/client";
 import { ProfileMenu } from "@/components/layout/profile-menu";
 import { useAlertPulse } from "@/components/layout/alert-pulse-provider";
 import {
@@ -197,7 +196,7 @@ function AlertDot({ count, className }: { count: number; className?: string }) {
   );
 }
 
-export function Sidebar({ role, email, name, jobTitle, photoUrl, deniedPrefixes = [] }: { deniedPrefixes?: string[]; role?: UserRole | null; email?: string | null; name?: string | null; jobTitle?: string | null; photoUrl?: string | null }) {
+export function Sidebar({ isAdmin, isActive = true, roleNames = [], email, name, jobTitle, photoUrl, deniedPrefixes = [] }: { deniedPrefixes?: string[]; isAdmin?: boolean; isActive?: boolean; roleNames?: string[]; email?: string | null; name?: string | null; jobTitle?: string | null; photoUrl?: string | null }) {
   // ซ่อนเมนูของโมดูลที่ผู้ใช้ไม่มีสิทธิ์ "ดู" (ADR 0021 เฟส 2b) — ด่านจริงอยู่ที่ layout ของโมดูล (RequireView) เมนูแค่ไม่ชวนให้กดเข้าไปเจอหน้าห้าม
   const isDenied = (href: string) => deniedPrefixes.some((p) => href === p || href.startsWith(p + "/"));
   const visibleGroups = navGroups.map((g) => ({ ...g, items: g.items.filter((i) => !isDenied(i.href)) })).filter((g) => g.items.length > 0);
@@ -483,7 +482,7 @@ export function Sidebar({ role, email, name, jobTitle, photoUrl, deniedPrefixes 
 
       {/* Footer */}
       <div className="space-y-0.5 border-t border-border p-3">
-        {(role === "admin" || role == null) && (
+        {(isAdmin || !isActive) && (
           <Link
             href="/settings"
             prefetch={false}
@@ -527,7 +526,7 @@ export function Sidebar({ role, email, name, jobTitle, photoUrl, deniedPrefixes 
           </button>
         ) : null}
         <div className={cn(rail && "md:hidden")}>
-          <ProfileMenu email={email} name={name} role={role} jobTitle={jobTitle} photoUrl={photoUrl} />
+          <ProfileMenu email={email} name={name} roleNames={roleNames} isAdmin={isAdmin} jobTitle={jobTitle} photoUrl={photoUrl} />
         </div>
       </div>
 

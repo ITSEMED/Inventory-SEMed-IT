@@ -3,7 +3,6 @@
 import { useState, useRef, useEffect } from "react";
 import Link from "next/link";
 import { LogOut, UserCircle, ChevronsUpDown } from "lucide-react";
-import type { UserRole } from "@prisma/client";
 import { cn } from "@/lib/utils";
 import { initials, roleLabel, roleBadgeClass } from "@/lib/user-display";
 import { SignOutForm } from "@/components/layout/signout-form";
@@ -22,10 +21,11 @@ function Avatar({ size, photoUrl, display, ini }: { size: number; photoUrl?: str
   );
 }
 
-export function ProfileMenu({ email, name, role, jobTitle, photoUrl }: {
+export function ProfileMenu({ email, name, roleNames = [], isAdmin = false, jobTitle, photoUrl }: {
   email?: string | null;
   name?: string | null;
-  role?: UserRole | null;
+  roleNames?: string[];
+  isAdmin?: boolean;
   jobTitle?: string | null;
   photoUrl?: string | null;
 }) {
@@ -35,7 +35,7 @@ export function ProfileMenu({ email, name, role, jobTitle, photoUrl }: {
 
   const display = name?.trim() || email?.split("@")[0] || "ผู้ใช้งาน";
   const ini = initials(name, email);
-  const sub = jobTitle?.trim() || roleLabel(role);
+  const sub = jobTitle?.trim() || roleLabel(roleNames);
 
   // เปิดเมื่อชี้เมาส์ · ปิดแบบหน่วงเล็กน้อยเมื่อเมาส์ออก
   const openNow = () => { if (closeTimer.current) clearTimeout(closeTimer.current); setOpen(true); };
@@ -66,8 +66,8 @@ export function ProfileMenu({ email, name, role, jobTitle, photoUrl }: {
             </div>
           </div>
           <div className="px-3 py-2">
-            <span className={cn("inline-flex items-center rounded-full border px-2 py-0.5 text-2xs font-medium", roleBadgeClass(role))}>
-              {roleLabel(role)}
+            <span className={cn("inline-flex items-center rounded-full border px-2 py-0.5 text-2xs font-medium", roleBadgeClass(isAdmin, roleNames.length > 0))}>
+              {roleLabel(roleNames)}
             </span>
           </div>
           {/* actions */}

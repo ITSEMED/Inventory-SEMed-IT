@@ -16,7 +16,8 @@ registerPdfFonts();
 export type FormField = { label: string; value?: string; blank?: boolean };
 export type FormTableColumn = { key: string; label: string; width?: number; align?: "left" | "center" | "right" };
 export type FormTableBadge = { label: string; bg: string; fg: string; border?: string };
-export type FormTableCell = string | { badge: FormTableBadge };
+/** string = ข้อความปกติ · { badge } = ป้ายสี · { text, bold } = ข้อความตัวหนา (เช่น ราคาต่ำสุด — ห้ามใช้ ✓/★ เพราะ Sarabun ไม่มีกลีฟ) */
+export type FormTableCell = string | { badge: FormTableBadge } | { text: string; bold?: boolean };
 export type FormTableRow = Record<string, FormTableCell>;
 export type FormSection =
   | { type: "fields"; heading?: string; fields: FormField[]; pageBreakBefore?: boolean }
@@ -29,7 +30,8 @@ export type FormSection =
   // emphasis = ตัวหนา ใช้กับข้อความเตือนที่ต้องเห็นทันทีบนกระดาษ (เช่น "ยังไม่มีสำเนาสัญญาในระบบ")
   | { type: "text"; heading: string; value: string; minHeight?: number; emphasis?: boolean; pageBreakBefore?: boolean }
   | { type: "terms"; heading: string; items: string[]; pageBreakBefore?: boolean }
-  | { type: "table"; heading?: string; columns: FormTableColumn[]; rows: FormTableRow[]; pageBreakBefore?: boolean };
+  // emphasisRows = ลำดับแถว (เริ่ม 0) ที่ต้องเน้น — พื้นเทาอ่อน + ตัวหนาทั้งแถว (เช่น แถว "ยอดสุทธิ" / "คะแนนรวม" ของใบเปรียบเทียบราคา)
+  | { type: "table"; heading?: string; columns: FormTableColumn[]; rows: FormTableRow[]; emphasisRows?: number[]; pageBreakBefore?: boolean };
 /** ฟิลด์เดิม (role/nameValue/lines) ยังใช้ได้ตามเดิม — ใบ FM-IT-19/20 ไม่ต้องแก้อะไรเลย
  *  ฟิลด์ใหม่ทั้งหมด optional และรวมอยู่ใน SignatureBlockData (pdf-signature.tsx)
  *  `page` (0-indexed) เลือกว่าบล็อกนี้อยู่หน้าไหน — ไม่ใส่ = หน้าสุดท้าย (ค่าเริ่มต้นเดิมของฟอร์มส่วนใหญ่ที่มีหน้าเดียว) */
@@ -110,6 +112,7 @@ function buildStyles(inkSaver?: boolean, accent?: FormAccentPalette | null) {
   // ตารางรายการ (table section) — หัวตารางใช้สีธีมเมื่อมี accent, แถวข้อมูลยังขาว-ดำเสมอเพื่อให้อ่านง่าย
   table: { borderWidth: 1, borderColor: LINE, borderTopWidth: 0, borderBottomLeftRadius: radius, borderBottomRightRadius: radius, marginBottom: 12 },
   trow: { flexDirection: "row", borderTopWidth: 1, borderTopColor: LINE },
+  trowEmph: { flexDirection: "row", borderTopWidth: 1, borderTopColor: LINE, backgroundColor: LABEL_BG },
   theadRow: { flexDirection: "row", backgroundColor: LABEL_BG },
   th: { paddingVertical: 6, paddingHorizontal: 6, fontSize: 9.5, lineHeight: 1.3, fontWeight: "bold", color: MUTED },
   // 14pt เดิมมาจากการขยับเดียวกับ fvalue ด้านบน — ตารางในฟอร์ม (เช่นรายการอุปกรณ์) มีหลายคอลัมน์
@@ -141,7 +144,10 @@ function FieldsGrid({ fields, styles }: { fields: FormField[]; styles: Styles })
 
 /** เซลล์ badge (สถานะสี) หรือข้อความล้วน — สีมาจากผู้เรียก (per-row) ไม่ผูกกับ status ชุดใดชุดหนึ่ง
  *  เพื่อให้ table section ใช้ซ้ำได้กับฟอร์มอื่นที่มี badge คนละความหมายในอนาคต */
-function TableCellView({ cell, styles, align }: { cell: FormTableCell; styles: Styles; align?: "left" | "center" | "right" }) {
+function TableCellView({ cell, styles, align, bold }: { cell: FormTableCell; styles: Styles; align?: "left" | "center" | "right"; bold?: boolean }) {
+  if (typeof cell === "object" && "text" in cell) {
+    return <Text style={{ fontSize: styles.td.fontSize, lineHeight: 1.4, textAlign: align ?? "left", fontWeight: cell.bold || bold ? "bold" : "normal" }}>{safeText(cell.text || "-")}</Text>;
+  }
   if (typeof cell === "object" && "badge" in cell) {
     const { label, bg, fg, border } = cell.badge;
     return (
@@ -150,10 +156,10 @@ function TableCellView({ cell, styles, align }: { cell: FormTableCell; styles: S
       </View>
     );
   }
-  return <Text style={{ fontSize: styles.td.fontSize, lineHeight: 1.4, textAlign: align ?? "left" }}>{safeText(cell || "-")}</Text>;
+  return <Text style={{ fontSize: styles.td.fontSize, lineHeight: 1.4, textAlign: align ?? "left", fontWeight: bold ? "bold" : "normal" }}>{safeText(cell || "-")}</Text>;
 }
 
-function TableSection({ columns, rows, styles }: { columns: FormTableColumn[]; rows: FormTableRow[]; styles: Styles }) {
+function TableSection({ columns, rows, styles, emphasisRows }: { columns: FormTableColumn[]; rows: FormTableRow[]; styles: Styles; emphasisRows?: number[] }) {
   return (
     <View style={styles.table}>
       <View style={styles.theadRow}>
@@ -162,10 +168,11 @@ function TableSection({ columns, rows, styles }: { columns: FormTableColumn[]; r
         ))}
       </View>
       {rows.map((row, ri) => (
-        <View key={ri} style={styles.trow}>
+        // wrap={false}: แถวไม่ถูกตัดครึ่งกลางหน้า (แถวหลายบรรทัดอย่างราคาต่อหน่วย+รวม+ส่วนต่าง ถูกตัดแล้วอ่านไม่ได้)
+        <View key={ri} style={emphasisRows?.includes(ri) ? styles.trowEmph : styles.trow} wrap={false}>
           {columns.map((c) => (
             <View key={c.key} style={[styles.td, { flex: c.width ? undefined : 1, width: c.width }]}>
-              <TableCellView cell={row[c.key] ?? "-"} styles={styles} align={c.align} />
+              <TableCellView cell={row[c.key] ?? "-"} styles={styles} align={c.align} bold={emphasisRows?.includes(ri)} />
             </View>
           ))}
         </View>
@@ -234,7 +241,7 @@ function FormDoc({ spec }: { spec: FormSpec }) {
               return (
                 <View key={i}>
                   {sec.heading ? <Text style={st.sectionHead}>{safeText(sec.heading)}</Text> : null}
-                  <TableSection columns={sec.columns} rows={sec.rows} styles={st} />
+                  <TableSection columns={sec.columns} rows={sec.rows} styles={st} emphasisRows={sec.emphasisRows} />
                 </View>
               );
             }

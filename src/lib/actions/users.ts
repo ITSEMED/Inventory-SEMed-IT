@@ -18,7 +18,7 @@ function combineName(first?: string | null, last?: string | null): string | null
 
 export async function listUsers() {
   await requireCap("users:manage");
-  return prisma.appUser.findMany({ orderBy: [{ role: "asc" }, { email: "asc" }] });
+  return prisma.appUser.findMany({ orderBy: [{ email: "asc" }] });
 }
 
 /** ผูก AppUser กับ Employee (จับคู่อีเมลก่อน สร้างใหม่ถ้าไม่มี) + sync ข้อมูล → คืน employeeId

@@ -14,7 +14,7 @@ export default async function MainLayout({ children }: { children: React.ReactNo
   // ตอนนี้เหลือ 1 query (getOperator, cache ต่อ request อยู่แล้ว) + Storage ที่ cache ข้าม request
   // (การ์ดต้อนรับย้ายไปให้ client ดึงเองตอนจะโชว์จริง — ดู WelcomeToast)
   const op = await getOperator();
-  const { role, email, name, jobTitle, photoPath } = op;
+  const { email, name, jobTitle, photoPath } = op;
   const caps = await operatorCaps(op);
   const photoUrl = await getCachedSignedUrl(photoPath);
   return (
@@ -25,7 +25,7 @@ export default async function MainLayout({ children }: { children: React.ReactNo
     // children) เป็นคนละสาขาของ tree จึงต้องหุ้มทั้งก้อนถึงจะแชร์ชีพจร poll ตัวเดียวกันได้
     <AlertPulseProvider>
     <div className="app-root relative flex h-screen h-dvh overflow-hidden bg-background">
-      <Sidebar deniedPrefixes={deniedPrefixes((c) => caps.has(c))} role={role} email={email} name={name} jobTitle={jobTitle} photoUrl={photoUrl} />
+      <Sidebar deniedPrefixes={deniedPrefixes((c) => caps.has(c))} isAdmin={op.isSystemAdmin} isActive={op.isActive} roleNames={op.roleNames} email={email} name={name} jobTitle={jobTitle} photoUrl={photoUrl} />
       <div className="print-content relative z-10 flex flex-1 flex-col overflow-hidden transition-[margin-left] duration-200 md:ml-[var(--sidebar-w)]">
         {/* Lumen Console — สปอตไลต์สามชั้น (DESIGN.md §0.2) ตรึงกับกรอบ <main> นี้ ไม่ใช่ viewport
             (sidebar กินพื้นที่ซ้ายอยู่) และไม่เลื่อนตามเนื้อหา — เนื้อหาจริงอยู่ใน div ลูกที่

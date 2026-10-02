@@ -25,10 +25,10 @@ export async function loadRcaSettings(): Promise<RcaSettings> {
 
 const keyOfDate = (d: Date) => d.toISOString().slice(0, 10);
 
-/** ผู้ใช้ที่เลือกเป็นผู้รับผิดชอบได้ (AppUser staff/admin ที่ยังใช้งาน) — ไม่ใช้ Employee (อีเมลสะกดไม่ตรงกันได้) */
+/** ผู้ใช้ที่เลือกเป็นผู้รับผิดชอบได้ (AppUser ที่ยังใช้งานและมีสิทธิ์ rca:update (หรือเป็นผู้ดูแลระบบ)) — ไม่ใช้ Employee (อีเมลสะกดไม่ตรงกันได้) */
 export async function listRcaOwners(): Promise<{ email: string; name: string }[]> {
   const users = await prisma.appUser.findMany({
-    where: { isActive: true, role: { in: ["staff", "admin"] } },
+    where: { isActive: true, roleAssignments: { some: { role: { OR: [{ isSystemAdmin: true }, { capabilities: { some: { capability: "rca:update" } } }] } } } },
     select: { email: true, fullName: true, firstName: true, lastName: true },
     orderBy: { email: "asc" },
   });

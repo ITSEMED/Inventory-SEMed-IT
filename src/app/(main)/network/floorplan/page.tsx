@@ -2,7 +2,7 @@ export const dynamic = "force-dynamic";
 
 import { prisma } from "@/lib/prisma";
 import { PageShell } from "@/components/layout/page-shell";
-import { getOperator } from "@/lib/actions/_session";
+import { getOperator, hasCap } from "@/lib/actions/_session";
 import { FloorPlanWorkspace } from "./floorplan-workspace";
 import { roomsForFloor, BUILDING, type Room } from "./floor-config";
 
@@ -201,7 +201,7 @@ async function getData() {
 
 export default async function FloorPlanPage() {
   const [{ buildings, pickable }, op] = await Promise.all([getData(), getOperator()]);
-  const canEdit = op.role !== "viewer";
+  const canEdit = op.isSystemAdmin || (await hasCap("network:update"));
 
   return (
     <PageShell

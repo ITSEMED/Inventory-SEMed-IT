@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { getRequestStreams } from "@/lib/stream-config";
 import { getTicketConfig } from "@/lib/ticket-config";
 import { POPUP_CATEGORY_KEYS, type PopupCategoryKey } from "@/lib/notify-popup";
-import type { UserRole } from "@prisma/client";
+import { operatorCaps, type Operator } from "@/lib/actions/_session";
 
 /**
  * ค่าเริ่มต้นของ "หมวดที่เปิดป๊อปอัป/push ไว้" สำหรับผู้ใช้ที่ยังไม่เคยตั้งเอง (popupCustomized=false)
@@ -14,8 +14,9 @@ import type { UserRole } from "@prisma/client";
  * - designPendingRequests: ไม่มีสัญญาณอัตโนมัติ (ไม่มีรายชื่อ "ทีมกราฟิก" เก็บไว้ที่ไหน) ปล่อยปิดไว้ก่อน
  *   ให้แต่ละคนไปเปิดเองที่ /profile
  */
-export async function defaultPopupCategories(email: string, role: UserRole | null): Promise<PopupCategoryKey[]> {
-  if (!role || role === "viewer") return [];
+export async function defaultPopupCategories(email: string, op: Pick<Operator, "isActive" | "isSystemAdmin" | "roleIds">): Promise<PopupCategoryKey[]> {
+  // คิวคำร้อง IT เปิดให้ทุกคนที่รับ/จัดการคำร้องได้ (สิทธิ์ repair:update) — เดิมคือ "ไม่ใช่ viewer"
+  if (!op.isActive || !(await operatorCaps(op)).has("repair:update")) return [];
   const cats: PopupCategoryKey[] = ["pendingRequests"];
   try {
     const cfg = await getTicketConfig();
@@ -49,14 +50,14 @@ export async function getOrCreateNotifyState(email: string) {
 }
 
 /** หมวดที่มีผลจริงสำหรับผู้ใช้คนนี้ (custom ถ้าตั้งเองแล้ว ไม่งั้นใช้ default อัตโนมัติ) */
-export async function effectivePopupCategories(email: string, role: UserRole | null): Promise<PopupCategoryKey[]> {
+export async function effectivePopupCategories(email: string, op: Pick<Operator, "isActive" | "isSystemAdmin" | "roleIds">): Promise<PopupCategoryKey[]> {
   const state = await getOrCreateNotifyState(email);
   if (state.popupCustomized) {
     return state.popupCategories.filter((c): c is PopupCategoryKey =>
       (POPUP_CATEGORY_KEYS as readonly string[]).includes(c)
     );
   }
-  return defaultPopupCategories(email, role);
+  return defaultPopupCategories(email, op);
 }
 
 /** ผู้ใช้ทุกคนที่ (จะ) เปิดหมวดนี้ไว้ ณ ขณะนี้ — ใช้ตอนหาปลายทางที่ต้องยิง Web Push
@@ -64,7 +65,10 @@ export async function effectivePopupCategories(email: string, role: UserRole | n
  *  เพราะฟังก์ชันนี้ถูกเรียกทุกครั้งที่มีคำร้อง/งานใหม่เข้ามา) */
 export async function popupRecipientsFor(category: PopupCategoryKey): Promise<string[]> {
   const [users, states, cfg] = await Promise.all([
-    prisma.appUser.findMany({ where: { isActive: true }, select: { email: true, role: true } }),
+    prisma.appUser.findMany({
+      where: { isActive: true },
+      select: { email: true, roleAssignments: { select: { role: { select: { isSystemAdmin: true, capabilities: { where: { capability: "repair:update" }, select: { capability: true } } } } } } },
+    }),
     prisma.notifyState.findMany({ select: { userEmail: true, popupCategories: true, popupCustomized: true } }),
     getTicketConfig(),
   ]);
@@ -84,7 +88,7 @@ export async function popupRecipientsFor(category: PopupCategoryKey): Promise<st
       if (st.popupCategories.includes(category)) out.push(u.email);
       continue;
     }
-    if (!u.role || u.role === "viewer") continue;
+    if (!u.roleAssignments.some((a) => a.role.isSystemAdmin || a.role.capabilities.length > 0)) continue;
     const isDefaultOn =
       category === "pendingRequests" ||
       (category === "hisPendingRequests" && streamOwns("his", u.email)) ||

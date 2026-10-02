@@ -22,11 +22,10 @@ import type { RoleOption } from "./role-picker";
 import { KbCategoryTab, type KbCategoryRow } from "./kb-category-tab";
 import { PositionTab, type PositionRow } from "./position-tab";
 import { CustomFieldsTab } from "./custom-fields-tab";
-import type { UserRole } from "@prisma/client";
 
 type AppUser = {
   id: number; email: string; firstName: string | null; lastName: string | null; jobTitle: string | null; phone: string | null;
-  photoUrl: string | null; role: UserRole; roleIds: number[]; roleNames: string[]; isSystemAdmin: boolean; isActive: boolean; createdAt: string;
+  photoUrl: string | null; roleIds: number[]; roleNames: string[]; isSystemAdmin: boolean; isActive: boolean; createdAt: string;
   employeeCode: string | null;
   ownedAssets: number | null; disbursed: number | null;
   assets: { id: number; tag: string; type: string; model: string; serial: string }[];
@@ -62,8 +61,8 @@ function userToPerson(u: AppUser): Person {
   const name = [u.firstName, u.lastName].filter(Boolean).join(" ").trim() || u.email.split("@")[0];
   return {
     id: u.id, code: u.employeeCode ?? u.email.split("@")[0], employeeCode: u.employeeCode, name,
-    subtitle: u.jobTitle || (u.roleNames.join(" + ") || roleLabel(u.role)), role: u.jobTitle ?? "", dept: "", departmentId: null,
-    email: u.email, phone: u.phone ?? "", permLabel: u.roleNames.join(" + ") || roleLabel(u.role), isAdmin: u.isSystemAdmin, isActive: u.isActive,
+    subtitle: u.jobTitle || roleLabel(u.roleNames), role: u.jobTitle ?? "", dept: "", departmentId: null,
+    email: u.email, phone: u.phone ?? "", permLabel: roleLabel(u.roleNames), isAdmin: u.isSystemAdmin, isActive: u.isActive,
     deviceCount: u.ownedAssets ?? 0, disbursed: u.disbursed, photoUrl: u.photoUrl, assets: u.assets,
     roleIds: u.roleIds, roleNames: u.roleNames, firstName: u.firstName, lastName: u.lastName, team: u.team, level: u.level,
   };
@@ -258,9 +257,9 @@ function MergeTab({ items }: { items: NamedItem[] }) {
   );
 }
 
-export function SettingsClient({ role, roleOptions, users, employees, departments, categories, kbCategories, positions }: {
+export function SettingsClient({ isAdmin, roleOptions, users, employees, departments, categories, kbCategories, positions }: {
   roleOptions: RoleOption[];
-  role: UserRole | null;
+  isAdmin: boolean;
   users: AppUser[];
   employees: EmpCard[];
   departments: NamedItem[];
@@ -269,7 +268,6 @@ export function SettingsClient({ role, roleOptions, users, employees, department
   positions: PositionRow[];
 }) {
   const params = useSearchParams();
-  const isAdmin = role === "admin";
   // "vendor" ไม่อยู่ในลิสต์แล้ว — ผู้จำหน่ายย้ายไปหน้า /vendors ทั้งหมด (มี redirect จาก ?tab=vendor ใน next.config)
   const VALID = ["users", "emp", "dept", "position", "kbcat", "customfields", "system"];
   // ผูก tab กับ URL (?tab=) → กดย้อนกลับจากหน้าย่อยระบบแล้วกลับมาแท็บเดิม แต่ /settings เป็น

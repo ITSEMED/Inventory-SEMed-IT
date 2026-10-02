@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 export default async function AccessRequestQueuePage() {
   const op = await getOperator();
-  if (!op.role) {
+  if (!op.isActive) {
     return (
       <PageShell subnav={<AccessSubnav />} title="รอฉันอนุมัติ" subtitle="คำขอสิทธิ์ที่รอการตัดสินใจของคุณ">
         <p className="text-sm text-muted-foreground">คุณไม่มีสิทธิ์เข้าถึงหน้านี้</p>
