@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 export default async function DesignBoardPage() {
   // requireCap ที่นี่คือด่านตรวจสิทธิ์จริง (ฟังก์ชัน cache ด้านล่างไม่เช็คสิทธิ์เอง — ดูคอมเมนต์ใน
   // design-requests-query.ts)
-  await requireCap("design:update");
+  await requireCap("design:view");
   const cachedRequests = await getCachedDesignRequests();
   // unstable_cache เก็บผลลัพธ์ผ่าน JSON.stringify/parse — cache hit จะได้ Date กลับมาเป็น string ธรรมดา
   // (ไม่ใช่ Date object) ต้อง revive ก่อนเรียก .getFullYear()/.getMonth()/.getTime() ตรงๆ ไม่งั้นพัง

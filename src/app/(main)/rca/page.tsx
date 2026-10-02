@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 
 export default async function RcaPage() {
   // requireCap คือด่านตรวจสิทธิ์จริง (ตัวโหลดข้อมูลไม่เช็คสิทธิ์เอง) · ไม่ครอบ unstable_cache โดยตั้งใจ ดู rca-query.ts
-  const op = await requireCap("rca:update");
+  const op = await requireCap("rca:view");
   const [overview, owners] = await Promise.all([loadRcaOverview(op.email), listRcaOwners()]);
 
   return (

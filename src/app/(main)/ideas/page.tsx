@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 export default async function IdeaBoardPage() {
   // requireCap ที่นี่คือด่านตรวจสิทธิ์จริง (ฟังก์ชัน cache ด้านล่างไม่เช็คสิทธิ์เอง — ดูคอมเมนต์ใน
   // improvement-ideas-query.ts)
-  await requireCap("idea:update");
+  await requireCap("idea:view");
   const cachedIdeas = await getCachedIdeas();
   // unstable_cache เก็บผลลัพธ์ผ่าน JSON.stringify/parse — cache hit จะได้ Date กลับมาเป็น string ธรรมดา
   // ต้อง revive ก่อนเรียก .getFullYear()/.getMonth()/.getTime() ตรงๆ ไม่งั้นพังเฉพาะตอน cache hit

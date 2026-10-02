@@ -1,5 +1,6 @@
 import { Sidebar } from "@/components/layout/sidebar";
-import { getOperator } from "@/lib/actions/_session";
+import { getOperator, operatorCaps } from "@/lib/actions/_session";
+import { deniedPrefixes } from "@/lib/nav-view-caps";
 import { getCachedSignedUrl } from "@/lib/media";
 import { IdleLogout } from "@/components/layout/idle-logout";
 import { WelcomeToast } from "@/components/layout/welcome-toast";
@@ -12,7 +13,9 @@ export default async function MainLayout({ children }: { children: React.ReactNo
   // จำนวนครั้งที่ผู้ใช้กดเปลี่ยนหน้า — เดิมมี 2 Prisma query + 2 Supabase Storage call
   // ตอนนี้เหลือ 1 query (getOperator, cache ต่อ request อยู่แล้ว) + Storage ที่ cache ข้าม request
   // (การ์ดต้อนรับย้ายไปให้ client ดึงเองตอนจะโชว์จริง — ดู WelcomeToast)
-  const { role, email, name, jobTitle, photoPath } = await getOperator();
+  const op = await getOperator();
+  const { role, email, name, jobTitle, photoPath } = op;
+  const caps = await operatorCaps(op);
   const photoUrl = await getCachedSignedUrl(photoPath);
   return (
     // h-screen (100vh) รวมพื้นที่หลัง URL bar ของมือถือที่ยุบ/ขยายได้ด้วย ทำให้เนื้อหาโดนบังหรือ
@@ -22,7 +25,7 @@ export default async function MainLayout({ children }: { children: React.ReactNo
     // children) เป็นคนละสาขาของ tree จึงต้องหุ้มทั้งก้อนถึงจะแชร์ชีพจร poll ตัวเดียวกันได้
     <AlertPulseProvider>
     <div className="app-root relative flex h-screen h-dvh overflow-hidden bg-background">
-      <Sidebar role={role} email={email} name={name} jobTitle={jobTitle} photoUrl={photoUrl} />
+      <Sidebar deniedPrefixes={deniedPrefixes((c) => caps.has(c))} role={role} email={email} name={name} jobTitle={jobTitle} photoUrl={photoUrl} />
       <div className="print-content relative z-10 flex flex-1 flex-col overflow-hidden transition-[margin-left] duration-200 md:ml-[var(--sidebar-w)]">
         {/* Lumen Console — สปอตไลต์สามชั้น (DESIGN.md §0.2) ตรึงกับกรอบ <main> นี้ ไม่ใช่ viewport
             (sidebar กินพื้นที่ซ้ายอยู่) และไม่เลื่อนตามเนื้อหา — เนื้อหาจริงอยู่ใน div ลูกที่

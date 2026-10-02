@@ -1,3 +1,5 @@
+import { RequireView } from "@/components/layout/require-view";
+
 /**
  * กลุ่มเมนู "โครงสร้างพื้นฐาน" (Rack / IPAM / Floorplan) อยู่ในโลกภาพเดียวกัน — ห้องเซิร์ฟเวอร์
  *
@@ -10,5 +12,5 @@
  * — ก่อนหน้านี้แก้เฉพาะบางกล่อง ผลคือเห็นสองธีมซ้อนกันในหน้าเดียว
  */
 export default function NetworkLayout({ children }: { children: React.ReactNode }) {
-  return <div className="room-scope min-h-full">{children}</div>;
+  return <RequireView cap="network:view"><div className="room-scope min-h-full">{children}</div></RequireView>;
 }

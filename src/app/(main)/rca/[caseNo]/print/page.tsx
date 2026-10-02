@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 
 export default async function RcaPrintPage({ params }: { params: Promise<{ caseNo: string }> }) {
   const { caseNo } = await params;
-  await requireCap("rca:update");
+  await requireCap("rca:view");
   const [data, op] = await Promise.all([loadRcaCase(caseNo), getOperator()]);
   if (!data) notFound();
   const spec = buildRcaSummarySpec(data, { name: op.name, jobTitle: op.jobTitle }, new Date());

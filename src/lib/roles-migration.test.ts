@@ -30,7 +30,7 @@ test("migration roles: สิทธิ์ staff หลัง migration เฟส
   assert.deepEqual(staffAfterMigrations(), [...DEFAULT_ROLE_CAPS.staff].sort());
 });
 
-test("migration roles: viewer ได้ 'ดู' ทุกโมดูลยกเว้น agent/budget/performance", () => {
-  const views = staffAfterMigrations().filter((c) => c.endsWith(":view") && !["agent:view", "budget:view", "performance:view"].includes(c));
+test("migration roles: viewer ได้ 'ดู' ทุกโมดูลยกเว้น agent/budget/performance/design/idea/rca", () => {
+  const views = staffAfterMigrations().filter((c) => c.endsWith(":view") && !["agent:view", "budget:view", "performance:view", "design:view", "idea:view", "rca:view"].includes(c));
   assert.deepEqual(views.sort(), [...DEFAULT_ROLE_CAPS.viewer].sort());
 });

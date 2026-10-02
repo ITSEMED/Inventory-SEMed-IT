@@ -115,9 +115,9 @@ const MODULE_DEFS: { key: CapModule; label: string; category: CapabilityCategory
   { key: "kb", label: "คลังความรู้ (KEDB)", category: "kb_alert" },
   { key: "performance", label: "IT Performance Board (คะแนนทักษะ/วันลา/คลิปโปรไฟล์)", category: "kb_alert", adminOnlyWrite: true, viewerCanView: false },
   { key: "kpi", label: "KPI รายงวด + เหตุขัดข้องระบบ (การแก้นิยาม/ล็อกรอบใช้ kpi:admin)", category: "kb_alert" },
-  { key: "design", label: "งานสั่งทำกราฟิก (รับงาน/อัปเดตสถานะ/หยุด-ต่อนาฬิกา)", category: "kb_alert" },
-  { key: "idea", label: "ไอเดียปรับปรุงพัฒนาระบบ (พิจารณา/เผยแพร่/ยกเป็นโครงการ)", category: "kb_alert" },
-  { key: "rca", label: "RCA + CAPA (เปิดเรื่อง/วิเคราะห์/มาตรการ — ปิดเรื่องได้เฉพาะแอดมิน)", category: "kb_alert" },
+  { key: "design", label: "งานสั่งทำกราฟิก (รับงาน/อัปเดตสถานะ/หยุด-ต่อนาฬิกา)", category: "kb_alert", viewerCanView: false },
+  { key: "idea", label: "ไอเดียปรับปรุงพัฒนาระบบ (พิจารณา/เผยแพร่/ยกเป็นโครงการ)", category: "kb_alert", viewerCanView: false },
+  { key: "rca", label: "RCA + CAPA (เปิดเรื่อง/วิเคราะห์/มาตรการ — ปิดเรื่องได้เฉพาะแอดมิน)", category: "kb_alert", viewerCanView: false },
   { key: "access", label: "คำขอสิทธิ์ใช้งานระบบ (รับคำขอ/ออกลิงก์อนุมัติ)", category: "access" },
 ];
 const ACTION_LABEL: Record<CapAction, string> = { view: "ดู", create: "เพิ่ม", update: "แก้ไข", delete: "ลบ" };

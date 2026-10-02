@@ -197,7 +197,11 @@ function AlertDot({ count, className }: { count: number; className?: string }) {
   );
 }
 
-export function Sidebar({ role, email, name, jobTitle, photoUrl }: { role?: UserRole | null; email?: string | null; name?: string | null; jobTitle?: string | null; photoUrl?: string | null }) {
+export function Sidebar({ role, email, name, jobTitle, photoUrl, deniedPrefixes = [] }: { deniedPrefixes?: string[]; role?: UserRole | null; email?: string | null; name?: string | null; jobTitle?: string | null; photoUrl?: string | null }) {
+  // ซ่อนเมนูของโมดูลที่ผู้ใช้ไม่มีสิทธิ์ "ดู" (ADR 0021 เฟส 2b) — ด่านจริงอยู่ที่ layout ของโมดูล (RequireView) เมนูแค่ไม่ชวนให้กดเข้าไปเจอหน้าห้าม
+  const isDenied = (href: string) => deniedPrefixes.some((p) => href === p || href.startsWith(p + "/"));
+  const visibleGroups = navGroups.map((g) => ({ ...g, items: g.items.filter((i) => !isDenied(i.href)) })).filter((g) => g.items.length > 0);
+  const visibleBottomNav = BOTTOM_NAV.filter((i) => !isDenied(i.href));
   const pathname = usePathname();
   const { menuDots } = useAlertPulse();
   const dotFor = (href: string) => menuDots[href] ?? 0;
@@ -389,7 +393,7 @@ export function Sidebar({ role, email, name, jobTitle, photoUrl }: { role?: User
             <span className={cn("flex-1 truncate font-medium tracking-tight", rail && "md:sr-only")}>{PINNED_TOP.label}</span>
           </Link>
         </div>
-        {navGroups.map((group) => {
+        {visibleGroups.map((group) => {
           const isCollapsed = !!collapsed[group.label];
           const groupHasActive = group.items.some((item) => item.href === activeHref);
           return (
@@ -542,7 +546,7 @@ export function Sidebar({ role, email, name, jobTitle, photoUrl }: { role?: User
       className="no-print fixed inset-x-0 bottom-0 z-30 flex h-16 items-stretch border-t border-border bg-card/95 backdrop-blur-xl md:hidden"
       style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
     >
-      {BOTTOM_NAV.map((item) => {
+      {visibleBottomNav.map((item) => {
         const active = pathname === item.href || pathname.startsWith(item.href + "/");
         return (
           <Link
