@@ -43,6 +43,8 @@ export default async function ServiceDeskSettingsPage() {
     const sla = mergeStreamSla(s, cfg);
     return { id: s.id, name: s.name, active: s.active, respond: line(sla.respondMinutes), resolve: line(sla.resolveMinutes) };
   });
+  // ประเภทที่ยังไม่ได้ตั้ง SLA ทับเลยสักช่อง = ใช้ค่ากลางเต็ม ๆ
+  const centralUsedBy = streams.filter((s) => s.slaResolveMinutes == null && s.slaRespondMinutes == null).map((s) => s.name);
   const slaSummary = Object.fromEntries(effective.map((e) => [e.id, { respond: e.respond, resolve: e.resolve }]));
 
   const hhmm = (m: number | null | undefined) => (m != null ? formatHhMm(m) : "");
@@ -52,8 +54,8 @@ export default async function ServiceDeskSettingsPage() {
       key: "sla",
       label: "SLA & เวลาทำการ",
       content: (
-        <div className="space-y-4">
-          <TicketSystemClient config={cfg} section="sla" />
+        <div className="max-w-4xl space-y-4">
+          <TicketSystemClient config={cfg} section="sla" centralUsedBy={centralUsedBy} />
           <HolidayManager
             part="hours"
             thisYear={thisYear}
@@ -144,7 +146,7 @@ export default async function ServiceDeskSettingsPage() {
       label: "วันหยุด",
       count: holidays.length,
       content: (
-        <div className="space-y-4">
+        <div className="max-w-4xl space-y-4">
           <SectionCard title="วันหยุดองค์กร" icon={<CalendarOff className="h-4 w-4" />}>
             <p className="text-sm text-muted-foreground">
               องค์กรนี้เลื่อนวันหยุดเองได้ ไม่ตรงปฏิทินราชการเสมอไป ระบบจึงไม่เดาให้ ต้องกรอกเองปีละ 13 วัน
@@ -170,7 +172,7 @@ export default async function ServiceDeskSettingsPage() {
     {
       key: "general",
       label: "ทั่วไป",
-      content: <TicketSystemClient config={cfg} section="general" />,
+      content: <div className="max-w-4xl"><TicketSystemClient config={cfg} section="general" /></div>,
     },
   ];
 

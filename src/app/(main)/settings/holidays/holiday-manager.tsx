@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { Copy, Plus, Trash2 } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -131,8 +132,9 @@ export function HolidayManager({
           <div className="flex flex-wrap items-center gap-2">
             <Button
               type="button"
+              variant="primary"
               size="sm"
-              disabled={saving}
+              loading={saving}
               onClick={async () => {
                 setSaving(true);
                 setHoursMsg("");
@@ -144,12 +146,13 @@ export function HolidayManager({
                   breakEnd: hasBreak ? breakTo : "",
                 });
                 setSaving(false);
-                setHoursMsg(res.success ? "บันทึกแล้ว — มีผลกับแถบ SLA และ KPI ทันที" : res.error ?? "บันทึกไม่สำเร็จ");
+                if (res.success) { toast.success("บันทึกเวลาทำการแล้ว — มีผลกับแถบ SLA และ KPI ทันที"); setHoursMsg(""); }
+                else setHoursMsg(res.error ?? "บันทึกไม่สำเร็จ");
               }}
             >
-              {saving ? "กำลังบันทึก…" : "บันทึกเวลาทำการ"}
+              บันทึกเวลาทำการ
             </Button>
-            {hoursMsg && <span className="text-xs text-muted-foreground">{hoursMsg}</span>}
+            {hoursMsg && <span role="alert" className="text-xs text-destructive">{hoursMsg}</span>}
           </div>
         </div>
       </SectionCard>

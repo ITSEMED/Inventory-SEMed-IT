@@ -18,7 +18,7 @@ function toMinuteJson(input: SlaInput | undefined): Record<Priority, number> | n
   for (const p of ["high", "medium", "low"] as Priority[]) {
     const v = input[p];
     if (typeof v === "number" && v > 0) {
-      out[p] = Math.round(v);
+      out[p] = Math.min(43_200, Math.round(v)); // เพดานเดียวกับค่ากลาง (30 วัน — SLA_MAX_MINUTES)
       any = true;
     }
   }
