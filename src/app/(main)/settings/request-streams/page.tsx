@@ -45,16 +45,16 @@ export default async function RequestStreamsSettingsPage() {
           เป็นของตัวเอง คำร้องของประเภทหนึ่ง<strong className="text-foreground">จะไม่ถูกนับปนกับตัวเลข KPI ของอีกประเภทเด็ดขาด</strong>
           <br />
           <span className="text-xs">
-            SLA ที่ตั้งในนี้เป็นหน่วย &ldquo;นาที&rdquo; (ต่างจากหน้า{" "}
+            SLA ที่ตั้งในนี้เป็นหน่วย &ldquo;นาที&rdquo; เหมือนค่ากลางที่หน้า{" "}
             <a href="/settings/ticket-system" className="underline underline-offset-2">
               ตั้งค่าระบบ Ticket
             </a>{" "}
-            ที่เป็นหน่วยชั่วโมง) เว้นว่างช่องไหน = สืบทอดค่ากลางจากหน้านั้นโดยอัตโนมัติ
+            เว้นว่างช่องไหน = สืบทอดค่ากลางจากหน้านั้นโดยอัตโนมัติ
           </span>
         </p>
         <p className="mt-2 text-xs text-muted-foreground">
-          ค่ากลางตอนนี้: ด่วนสูง {cfg.slaHours.high} ชม. · ปกติ {cfg.slaHours.medium} ชม. · ต่ำ {cfg.slaHours.low} ชม.
-          (แก้ไขเสร็จ) — ตอบรับ {cfg.slaResponseHours.high} / {cfg.slaResponseHours.medium} / {cfg.slaResponseHours.low} ชม.
+          ค่ากลางตอนนี้ (แก้ไขเสร็จ): ด่วนสูง {fmtBusinessMinutes(cfg.slaResolveMinutes.high)} · ปกติ {fmtBusinessMinutes(cfg.slaResolveMinutes.medium)} · ต่ำ {fmtBusinessMinutes(cfg.slaResolveMinutes.low)}
+          — ตอบรับ {fmtBusinessMinutes(cfg.slaRespondMinutes.high)} / {fmtBusinessMinutes(cfg.slaRespondMinutes.medium)} / {fmtBusinessMinutes(cfg.slaRespondMinutes.low)}
         </p>
       </SectionCard>
 

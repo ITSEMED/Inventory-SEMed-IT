@@ -78,7 +78,7 @@ export async function ProgrammerReport({ streamCode, streamName, backHref, backL
   const sla = mergeStreamSla(stream, cfg);
   const slaCtx = {
     range, businessHours: bh.config, now: new Date(),
-    slaHours: cfg.slaHours, slaDefault: cfg.slaDefault,
+    slaMinutes: cfg.slaResolveMinutes, slaDefaultMinutes: cfg.slaDefaultMinutes,
     streamRespondMinutes: { [streamCode]: sla.respondMinutes },
     streamResolveMinutes: { [streamCode]: sla.resolveMinutes },
   };

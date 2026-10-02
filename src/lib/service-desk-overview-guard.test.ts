@@ -17,9 +17,9 @@ import { join } from "node:path";
 
 const FILES = ["src/lib/service-desk-overview.ts", "src/lib/service-desk-report.ts"];
 
-test("ห้ามคำนวณ SLA เองจาก cfg.slaHours ตรง ๆ อีก — ต้องผ่าน mergeStreamSla เสมอ", () => {
+test("ห้ามคำนวณ SLA เองจาก cfg.sla*Minutes ตรง ๆ อีก — ต้องผ่าน mergeStreamSla เสมอ", () => {
   const combined = FILES.map((f) => readFileSync(join(process.cwd(), f), "utf-8")).join("\n");
-  assert.doesNotMatch(combined, /cfg\.slaHours\[/, "พบการอ่าน cfg.slaHours ตรง ๆ — ต้องใช้ mergeStreamSla()/slaMinutesFor() แทน");
+  assert.doesNotMatch(combined, /cfg\.sla(?:Resolve|Respond)Minutes\[/, "พบการอ่าน cfg.slaResolveMinutes/slaRespondMinutes ตรง ๆ — ต้องใช้ mergeStreamSla()/slaMinutesFor() แทน");
   assert.match(combined, /mergeStreamSla\(/);
   assert.match(combined, /computePausedBusinessMinutes\(/);
   assert.match(combined, /computeEffectiveDueDate\(/);

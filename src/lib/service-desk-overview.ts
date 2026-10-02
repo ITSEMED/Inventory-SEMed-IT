@@ -592,7 +592,7 @@ export async function loadServiceDeskOverview(range: ReportRange): Promise<Servi
 
   const slaCtx = {
     range, businessHours: bh.config, now: nowDate,
-    slaHours: cfg.slaHours, slaDefault: cfg.slaDefault,
+    slaMinutes: cfg.slaResolveMinutes, slaDefaultMinutes: cfg.slaDefaultMinutes,
     streamRespondMinutes: streamSla.streamRespondMinutes, streamResolveMinutes: streamSla.streamResolveMinutes,
   };
   const slaByStream = reportTickets.length > 0 ? computeAllStreamSla(reportTickets, slaCtx) : new Map<string, SlaSummary>();

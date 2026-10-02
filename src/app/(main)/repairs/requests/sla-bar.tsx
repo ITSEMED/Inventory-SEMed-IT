@@ -9,7 +9,7 @@ import { PauseCircle } from "lucide-react";
  * แถบ SLA คงเหลือ — ใช้ทั้งในแถวตาราง (request-row) และการ์ด SLA ในพาเนลขวา (request-detail-panel)
  *
  * ข้อมูลมาจาก row ที่มีอยู่แล้ว ไม่ต้องยิง query เพิ่ม: createdAt = จุดเริ่ม, dueDate = เส้นตาย
- * (row-mapper คิด dueDate = createdAt + slaHours[priority] มาให้ตั้งแต่ฝั่ง server)
+ * (row-mapper คิด dueDate = createdAt + SLA(นาทีทำการ)[priority] มาให้ตั้งแต่ฝั่ง server)
  *
  * nowMs ต้องรับเข้ามา ห้ามเรียก Date.now() ในนี้ — ค่านั้นต่างกันระหว่าง server กับ client
  * แล้วจะ hydration mismatch ทันที (requests-inbox เดินนาฬิกาให้ทุก 60 วิอยู่แล้ว)

@@ -19,12 +19,13 @@ const PRIORITY_ORDER: PriorityKey[] = ["high", "medium", "low"];
 const STATUS_ORDER: StatusKey[] = ["new", "reviewing", "waiting_parts", "converted", "closed"];
 const PRIORITY_HINT: Record<PriorityKey, string> = { high: "ด่วนสูง", medium: "ปานกลาง (ค่ากลาง)", low: "ไม่เร่ง" };
 
-/** ชม. → "X วัน Y ชม." อ่านง่าย */
-function humanHours(h: number): string {
-  if (!Number.isFinite(h) || h <= 0) return "—";
-  const d = Math.floor(h / 24);
-  const rem = h % 24;
-  return [d ? `${d} วัน` : "", rem ? `${rem} ชม.` : ""].filter(Boolean).join(" ") || "0 ชม.";
+/** นาที → "X วัน Y ชม. Z นาที" อ่านง่าย (นาทีทำการ ไม่ใช่นาทีปฏิทิน) */
+function humanMinutes(m: number): string {
+  if (!Number.isFinite(m) || m <= 0) return "—";
+  const d = Math.floor(m / 1440);
+  const h = Math.floor((m % 1440) / 60);
+  const min = m % 60;
+  return [d ? `${d} วัน` : "", h ? `${h} ชม.` : "", min ? `${min} นาที` : ""].filter(Boolean).join(" ") || "0 นาที";
 }
 
 export function TicketSystemClient({ config }: { config: TicketConfig }) {
@@ -32,12 +33,12 @@ export function TicketSystemClient({ config }: { config: TicketConfig }) {
 
   // เก็บทุกค่าเป็น string ในฟอร์ม (ตัวเลขค่อย parse ตอนแสดง/บันทึก)
   const [sla, setSla] = useState<Record<PriorityKey, string>>({
-    high: String(config.slaHours.high), medium: String(config.slaHours.medium), low: String(config.slaHours.low),
+    high: String(config.slaResolveMinutes.high), medium: String(config.slaResolveMinutes.medium), low: String(config.slaResolveMinutes.low),
   });
   const [slaResponse, setSlaResponse] = useState<Record<PriorityKey, string>>({
-    high: String(config.slaResponseHours.high), medium: String(config.slaResponseHours.medium), low: String(config.slaResponseHours.low),
+    high: String(config.slaRespondMinutes.high), medium: String(config.slaRespondMinutes.medium), low: String(config.slaRespondMinutes.low),
   });
-  const [slaDefault, setSlaDefault] = useState(String(config.slaDefault));
+  const [slaDefault, setSlaDefault] = useState(String(config.slaDefaultMinutes));
   const [maxFiles, setMaxFiles] = useState(String(config.maxFiles));
   const [retentionDays, setRetentionDays] = useState(String(config.retentionDays));
   const [discordEnabled, setDiscordEnabled] = useState(config.discordEnabled);
@@ -46,9 +47,9 @@ export function TicketSystemClient({ config }: { config: TicketConfig }) {
   const [statusLabels, setStatusLabels] = useState<Record<StatusKey, string>>({ ...config.statusLabels });
 
   function reset() {
-    setSla({ high: String(TICKET_DEFAULTS.slaHours.high), medium: String(TICKET_DEFAULTS.slaHours.medium), low: String(TICKET_DEFAULTS.slaHours.low) });
-    setSlaResponse({ high: String(TICKET_DEFAULTS.slaResponseHours.high), medium: String(TICKET_DEFAULTS.slaResponseHours.medium), low: String(TICKET_DEFAULTS.slaResponseHours.low) });
-    setSlaDefault(String(TICKET_DEFAULTS.slaDefault));
+    setSla({ high: String(TICKET_DEFAULTS.slaResolveMinutes.high), medium: String(TICKET_DEFAULTS.slaResolveMinutes.medium), low: String(TICKET_DEFAULTS.slaResolveMinutes.low) });
+    setSlaResponse({ high: String(TICKET_DEFAULTS.slaRespondMinutes.high), medium: String(TICKET_DEFAULTS.slaRespondMinutes.medium), low: String(TICKET_DEFAULTS.slaRespondMinutes.low) });
+    setSlaDefault(String(TICKET_DEFAULTS.slaDefaultMinutes));
     setMaxFiles(String(TICKET_DEFAULTS.maxFiles));
     setRetentionDays(String(TICKET_DEFAULTS.retentionDays));
     setDiscordEnabled(TICKET_DEFAULTS.discordEnabled);
@@ -60,9 +61,9 @@ export function TicketSystemClient({ config }: { config: TicketConfig }) {
 
   function save() {
     const values: Record<string, string> = {
-      ticket_sla_high: sla.high, ticket_sla_medium: sla.medium, ticket_sla_low: sla.low,
-      ticket_sla_response_high: slaResponse.high, ticket_sla_response_medium: slaResponse.medium, ticket_sla_response_low: slaResponse.low,
-      ticket_sla_default: slaDefault,
+      ticket_sla_resolve_high_min: sla.high, ticket_sla_resolve_medium_min: sla.medium, ticket_sla_resolve_low_min: sla.low,
+      ticket_sla_respond_high_min: slaResponse.high, ticket_sla_respond_medium_min: slaResponse.medium, ticket_sla_respond_low_min: slaResponse.low,
+      ticket_sla_default_min: slaDefault,
       ticket_max_files: maxFiles,
       ticket_retention_days: retentionDays,
       ticket_discord_enabled: discordEnabled ? "1" : "0",
@@ -98,10 +99,10 @@ export function TicketSystemClient({ config }: { config: TicketConfig }) {
         <p className="mb-1.5 text-xs font-medium text-muted-foreground">กำหนดตอบรับ (First Response) — นับถึงตอนเปลี่ยนสถานะออกจาก “ใหม่” ครั้งแรก</p>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           {PRIORITY_ORDER.map((k) => (
-            <Field key={k} label={`${prioLabels[k]} · ${PRIORITY_HINT[k]}`} hint={`= ${humanHours(parseInt(slaResponse[k], 10))}`}>
+            <Field key={k} label={`${prioLabels[k]} · ${PRIORITY_HINT[k]}`} hint={`= ${humanMinutes(parseInt(slaResponse[k], 10))}`}>
               <div className="flex items-center gap-2">
                 <Input type="number" min={1} inputMode="numeric" value={slaResponse[k]} onChange={(e) => setSlaResponse((p) => ({ ...p, [k]: e.target.value }))} className="w-24" />
-                <span className="text-sm text-muted-foreground">ชม.</span>
+                <span className="text-sm text-muted-foreground">นาที</span>
               </div>
             </Field>
           ))}
@@ -109,18 +110,18 @@ export function TicketSystemClient({ config }: { config: TicketConfig }) {
         <p className="mb-1.5 mt-4 text-xs font-medium text-muted-foreground">กำหนดแก้ไขเสร็จ (Resolve)</p>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           {PRIORITY_ORDER.map((k) => (
-            <Field key={k} label={`${prioLabels[k]} · ${PRIORITY_HINT[k]}`} hint={`= ${humanHours(parseInt(sla[k], 10))}`}>
+            <Field key={k} label={`${prioLabels[k]} · ${PRIORITY_HINT[k]}`} hint={`= ${humanMinutes(parseInt(sla[k], 10))}`}>
               <div className="flex items-center gap-2">
                 <Input type="number" min={1} inputMode="numeric" value={sla[k]} onChange={(e) => setSla((p) => ({ ...p, [k]: e.target.value }))} className="w-24" />
-                <span className="text-sm text-muted-foreground">ชม.</span>
+                <span className="text-sm text-muted-foreground">นาที</span>
               </div>
             </Field>
           ))}
         </div>
-        <Field label="ค่าเริ่มต้น (เมื่อไม่ระบุความเร่งด่วน)" hint={`= ${humanHours(parseInt(slaDefault, 10))}`} className="mt-3 max-w-xs">
+        <Field label="ค่าเริ่มต้น (เมื่อไม่ระบุความเร่งด่วน)" hint={`= ${humanMinutes(parseInt(slaDefault, 10))}`} className="mt-3 max-w-xs">
           <div className="flex items-center gap-2">
             <Input type="number" min={1} inputMode="numeric" value={slaDefault} onChange={(e) => setSlaDefault(e.target.value)} className="w-24" />
-            <span className="text-sm text-muted-foreground">ชม.</span>
+            <span className="text-sm text-muted-foreground">นาที</span>
           </div>
         </Field>
       </Section>

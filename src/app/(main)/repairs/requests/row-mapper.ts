@@ -53,7 +53,7 @@ export type RequestWithRelations = RepairRequest & {
  */
 export function toRow(
   r: RequestWithRelations,
-  cfg: Pick<TicketConfig, "slaHours" | "slaDefault" | "slaResponseHours">,
+  cfg: Pick<TicketConfig, "slaResolveMinutes" | "slaDefaultMinutes" | "slaRespondMinutes">,
   now: number,
   signed: Record<string, string | null>,
   businessHours: BusinessHoursConfig = DEFAULT_BUSINESS_HOURS

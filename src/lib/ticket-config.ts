@@ -12,11 +12,12 @@ export type PriorityKey = "low" | "medium" | "high";
 export type StatusKey = "new" | "reviewing" | "waiting_parts" | "converted" | "closed";
 
 export type TicketConfig = {
-  /** SLA "แก้ไขเสร็จ" (เดิม) */
-  slaHours: Record<PriorityKey, number>;
-  slaDefault: number;
-  /** SLA "ตอบรับ" — เส้นตายที่สอง แยกจาก slaHours (แก้ไขเสร็จ) */
-  slaResponseHours: Record<PriorityKey, number>;
+  /** SLA "แก้ไขเสร็จ" ต่อความเร่งด่วน — **หน่วยนาทีเสมอ** (เวลาทำการ) ตั้งได้ละเอียดถึง 1 นาที */
+  slaResolveMinutes: Record<PriorityKey, number>;
+  /** SLA เริ่มต้นเมื่อไม่ระบุความเร่งด่วน (นาที) */
+  slaDefaultMinutes: number;
+  /** SLA "ตอบรับ" — เส้นตายที่สอง แยกจาก slaResolveMinutes (แก้ไขเสร็จ) (นาที) */
+  slaRespondMinutes: Record<PriorityKey, number>;
   maxFiles: number;
   retentionDays: number;
   discordEnabled: boolean;
@@ -41,9 +42,9 @@ const DEFAULT_STATUS_LABELS: Record<StatusKey, string> = {
 };
 
 export const TICKET_DEFAULTS: TicketConfig = {
-  slaHours: { high: 4, medium: 24, low: 72 },
-  slaDefault: 24,
-  slaResponseHours: { high: 1, medium: 4, low: 8 },
+  slaResolveMinutes: { high: 4 * 60, medium: 24 * 60, low: 72 * 60 },
+  slaDefaultMinutes: 24 * 60,
+  slaRespondMinutes: { high: 60, medium: 4 * 60, low: 8 * 60 },
   maxFiles: 3,
   retentionDays: 90,
   discordEnabled: true,
@@ -74,6 +75,9 @@ export function lockedTicketFieldOptions(mapsTo: string | null): string[] | null
 
 /** รายชื่อ key ทั้งหมดใน AppSetting ที่หน้านี้ใช้ */
 export const TICKET_CONFIG_KEYS: string[] = [
+  // key ใหม่ (นาที) — เขียนเฉพาะชุดนี้ · key เดิม (ชั่วโมง) ยังอ่านเป็น fallback ให้ค่าที่เคยตั้งไว้ไม่หาย
+  "ticket_sla_resolve_high_min", "ticket_sla_resolve_medium_min", "ticket_sla_resolve_low_min", "ticket_sla_default_min",
+  "ticket_sla_respond_high_min", "ticket_sla_respond_medium_min", "ticket_sla_respond_low_min",
   "ticket_sla_high", "ticket_sla_medium", "ticket_sla_low", "ticket_sla_default",
   "ticket_sla_response_high", "ticket_sla_response_medium", "ticket_sla_response_low",
   "ticket_max_files", "ticket_retention_days", "ticket_discord_enabled",
@@ -89,20 +93,35 @@ function intOr(val: string | null | undefined, def: number, min: number, max: nu
   return Math.min(max, Math.max(min, n));
 }
 
+/** เพดาน SLA (นาที) = 30 วัน */
+export const SLA_MAX_MINUTES = 30 * 24 * 60;
+
+/**
+ * อ่าน SLA เป็นนาที: key ใหม่ `_min` ก่อน → ไม่มีค่อยใช้ key เดิม (ชั่วโมง) ×60 → ไม่มีเลยใช้ค่าเริ่มต้น
+ * ค่าที่เสียทุกกรณีตกไปขั้นถัดไป (ไม่ throw)
+ */
+function minutesOr(map: Record<string, string | null>, newKey: string, oldHourKey: string, defMin: number): number {
+  const nv = map[newKey] == null ? NaN : parseInt(map[newKey]!, 10);
+  if (Number.isFinite(nv)) return Math.min(SLA_MAX_MINUTES, Math.max(1, nv));
+  const ov = map[oldHourKey] == null ? NaN : parseInt(map[oldHourKey]!, 10);
+  if (Number.isFinite(ov)) return Math.min(SLA_MAX_MINUTES, Math.max(1, ov) * 60);
+  return defMin;
+}
+
 /** แปลง key-value (จาก DB/ฟอร์ม) → config พร้อมใช้ — pure ใช้ได้ทั้ง client/server */
 export function parseTicketConfig(map: Record<string, string | null>): TicketConfig {
   const label = (raw: string | null | undefined, def: string) => (raw && raw.trim() ? raw.trim() : def);
   return {
-    slaHours: {
-      high: intOr(map.ticket_sla_high, TICKET_DEFAULTS.slaHours.high, 1, 24 * 30),
-      medium: intOr(map.ticket_sla_medium, TICKET_DEFAULTS.slaHours.medium, 1, 24 * 30),
-      low: intOr(map.ticket_sla_low, TICKET_DEFAULTS.slaHours.low, 1, 24 * 30),
+    slaResolveMinutes: {
+      high: minutesOr(map, "ticket_sla_resolve_high_min", "ticket_sla_high", TICKET_DEFAULTS.slaResolveMinutes.high),
+      medium: minutesOr(map, "ticket_sla_resolve_medium_min", "ticket_sla_medium", TICKET_DEFAULTS.slaResolveMinutes.medium),
+      low: minutesOr(map, "ticket_sla_resolve_low_min", "ticket_sla_low", TICKET_DEFAULTS.slaResolveMinutes.low),
     },
-    slaDefault: intOr(map.ticket_sla_default, TICKET_DEFAULTS.slaDefault, 1, 24 * 30),
-    slaResponseHours: {
-      high: intOr(map.ticket_sla_response_high, TICKET_DEFAULTS.slaResponseHours.high, 1, 24 * 30),
-      medium: intOr(map.ticket_sla_response_medium, TICKET_DEFAULTS.slaResponseHours.medium, 1, 24 * 30),
-      low: intOr(map.ticket_sla_response_low, TICKET_DEFAULTS.slaResponseHours.low, 1, 24 * 30),
+    slaDefaultMinutes: minutesOr(map, "ticket_sla_default_min", "ticket_sla_default", TICKET_DEFAULTS.slaDefaultMinutes),
+    slaRespondMinutes: {
+      high: minutesOr(map, "ticket_sla_respond_high_min", "ticket_sla_response_high", TICKET_DEFAULTS.slaRespondMinutes.high),
+      medium: minutesOr(map, "ticket_sla_respond_medium_min", "ticket_sla_response_medium", TICKET_DEFAULTS.slaRespondMinutes.medium),
+      low: minutesOr(map, "ticket_sla_respond_low_min", "ticket_sla_response_low", TICKET_DEFAULTS.slaRespondMinutes.low),
     },
     maxFiles: intOr(map.ticket_max_files, TICKET_DEFAULTS.maxFiles, 1, 10),
     retentionDays: intOr(map.ticket_retention_days, TICKET_DEFAULTS.retentionDays, 7, 3650),

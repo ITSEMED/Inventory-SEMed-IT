@@ -8,9 +8,9 @@ import type { TicketConfig } from "@/lib/ticket-config";
  * ทั้งสายจะพังตอนรันจริงโดยที่ tsc/test จับไม่ได้ (บทเรียนเดิมของ `business-hours.ts` และ
  * `toBusinessHoursDto` — ดู CLAUDE.md handoff 2569-09-02)
  *
- * ค่ากลางใน AppSetting (ticket_sla_*) เก็บเป็น "ชั่วโมง" จำนวนเต็ม ขั้นต่ำ 1 (ดู ticket-config.ts)
- * ทำให้ตั้ง SLA ตอบรับระดับ 30 นาทีไม่ได้ — คอลัมน์ SLA ของ RequestStream จึงเก็บเป็น "นาที" แทน
- * null ทั้งก้อน = สืบทอดค่ากลางทั้งหมด (แปลงชั่วโมง→นาทีให้)
+ * ทั้งค่ากลาง (AppSetting `ticket_sla_*_min` ผ่าน ticket-config.ts) และคอลัมน์ SLA ของ RequestStream
+ * เป็น "นาที" เหมือนกันหมด (รวมหน่วยแล้ว 2569-10-03 — เดิมค่ากลางเป็นชั่วโมงขั้นต่ำ 1 ตั้ง 30 นาทีไม่ได้)
+ * null ทั้งก้อน = สืบทอดค่ากลางทั้งหมด
  */
 
 export type Priority = "high" | "medium" | "low";
@@ -25,16 +25,14 @@ export type StreamSla = {
 
 const PRIORITIES: Priority[] = ["high", "medium", "low"];
 
-function readMinuteMap(json: unknown, fallbackHours: Record<Priority, number>): Record<Priority, number> {
+function readMinuteMap(json: unknown, fallbackMinutes: Record<Priority, number>): Record<Priority, number> {
   const raw = (json ?? {}) as Partial<Record<Priority, unknown>>;
   const out = {} as Record<Priority, number>;
   for (const p of PRIORITIES) {
     const v = raw[p];
     const n = typeof v === "number" ? v : Number(v);
-    // null/ไม่ตั้งค่า/ค่าเสีย → สืบทอดค่ากลาง (แปลงชั่วโมง→นาที) — ไม่ clamp ซ้ำที่นี่ เพราะ
-    // ticket-config.ts clamp ค่ากลางไว้แล้ว ส่วนค่าที่ตั้งเองต่อ stream กว้างกว่านั้นได้ตั้งใจ
-    // (P1 ต้องตั้ง 30 นาทีได้ ซึ่งต่ำกว่าขั้นต่ำ 1 ชั่วโมงของค่ากลาง)
-    out[p] = Number.isFinite(n) && n > 0 ? Math.round(n) : fallbackHours[p] * 60;
+    // null/ไม่ตั้งค่า/ค่าเสีย → สืบทอดค่ากลาง (ticket-config.ts clamp ไว้แล้ว)
+    out[p] = Number.isFinite(n) && n > 0 ? Math.round(n) : fallbackMinutes[p];
   }
   return out;
 }
@@ -48,12 +46,12 @@ function readMinuteMap(json: unknown, fallbackHours: Record<Priority, number>): 
  */
 export function mergeStreamSla(
   stream: { slaResolveMinutes: unknown; slaRespondMinutes: unknown; slaDefaultMinutes: number | null } | null,
-  base: Pick<TicketConfig, "slaHours" | "slaDefault" | "slaResponseHours">
+  base: Pick<TicketConfig, "slaResolveMinutes" | "slaDefaultMinutes" | "slaRespondMinutes">
 ): StreamSla {
   return {
-    resolveMinutes: readMinuteMap(stream?.slaResolveMinutes, base.slaHours),
-    respondMinutes: readMinuteMap(stream?.slaRespondMinutes, base.slaResponseHours),
-    defaultMinutes: stream?.slaDefaultMinutes && stream.slaDefaultMinutes > 0 ? stream.slaDefaultMinutes : base.slaDefault * 60,
+    resolveMinutes: readMinuteMap(stream?.slaResolveMinutes, base.slaResolveMinutes),
+    respondMinutes: readMinuteMap(stream?.slaRespondMinutes, base.slaRespondMinutes),
+    defaultMinutes: stream?.slaDefaultMinutes && stream.slaDefaultMinutes > 0 ? stream.slaDefaultMinutes : base.slaDefaultMinutes,
   };
 }
 

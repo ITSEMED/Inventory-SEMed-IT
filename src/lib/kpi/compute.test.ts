@@ -45,8 +45,8 @@ function autoInput(over: Partial<AutoInput> = {}): AutoInput {
   return {
     range: SEP,
     businessHours: DEFAULT_BUSINESS_HOURS,
-    slaHours: { high: 4, medium: 24, low: 72 },
-    slaDefault: 24,
+    slaMinutes: { high: 4 * 60, medium: 24 * 60, low: 72 * 60 },
+    slaDefaultMinutes: 24 * 60,
     now: th(2026, 10, 1, 9, 0),
     // M2 (ticket_sla_closed) เป็น scope:"stream" — ค่าเริ่มต้นของ fixture ต้องไม่ว่าง ไม่งั้น
     // computePeriod จะคืน unavailable ตามกติกาจริง (ดูเทสต์ท้ายไฟล์ที่ทดสอบเคสว่างโดยตรง)

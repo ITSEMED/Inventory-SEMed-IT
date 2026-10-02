@@ -6,13 +6,11 @@ import { mergeStreamSla, type StreamSla } from "@/lib/stream-sla";
 /**
  * ค่า SLA ต่อ RequestStream — layer เสริมบน getTicketConfig() ไม่ใช่ตัวแทน
  *
- * ค่ากลางใน AppSetting (ticket_sla_*) เก็บเป็น "ชั่วโมง" จำนวนเต็ม ขั้นต่ำ 1 (ดู ticket-config.ts)
- * ทำให้ P1 ของโปรแกรมเมอร์ที่ต้องตั้ง SLA ละเอียดถึงระดับ 30 นาทีไม่ได้ — คอลัมน์ SLA ของ
- * RequestStream จึงเก็บเป็น "นาที" แทน (คอลัมน์ใหม่ ไม่ติดข้อจำกัดเดิม) null ทั้งก้อน = สืบทอด
- * ค่ากลางทั้งหมด (แปลงชั่วโมง→นาทีให้)
+ * ค่ากลาง (AppSetting `ticket_sla_*_min` ผ่าน getTicketConfig()) และคอลัมน์ SLA ของ RequestStream เป็น
+ * "นาที" เหมือนกันหมด · null ทั้งก้อน = สืบทอดค่ากลางทั้งหมด
  *
- * ห้ามแตะ getTicketConfig()/TICKET_CONFIG_KEYS/parseTicketConfig เด็ดขาด — หน้า
- * /settings/ticket-system อ่าน/เขียนคีย์พวกนั้นตรงๆ ไฟล์นี้เป็นแค่ชั้นสืบทอดค่าเพิ่มเติม
+ * ไฟล์นี้เป็นแค่ชั้นสืบทอดค่าเพิ่มเติมบน getTicketConfig() — หน้า /settings/service-desk (แท็บ SLA) อ่าน/เขียน
+ * คีย์ของค่ากลางตรง ๆ จึงอย่าแตะ getTicketConfig()/TICKET_CONFIG_KEYS/parseTicketConfig จากที่นี่
  */
 
 /** id ของ stream ระบบ "it_support" — seed ด้วย id ตายตัวใน migration 20260904090000 (ลบไม่ได้ isSystem)
@@ -41,7 +39,7 @@ export type RequestStreamRow = {
 export type RequestStreamWithSla = RequestStreamRow & { sla: StreamSla };
 
 /** stream ทั้งหมด (รวมที่ปิดใช้งาน) พร้อม SLA ที่ merge กับค่ากลางแล้ว — ใช้ทั้งหน้าตั้งค่า/กระดาน/KPI */
-export async function getRequestStreams(base: Pick<TicketConfig, "slaHours" | "slaDefault" | "slaResponseHours">): Promise<RequestStreamWithSla[]> {
+export async function getRequestStreams(base: Pick<TicketConfig, "slaResolveMinutes" | "slaDefaultMinutes" | "slaRespondMinutes">): Promise<RequestStreamWithSla[]> {
   const rows = await prisma.requestStream.findMany({
     where: { deletedAt: null },
     orderBy: { sortOrder: "asc" },

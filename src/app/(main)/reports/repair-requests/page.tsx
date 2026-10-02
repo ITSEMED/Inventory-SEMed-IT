@@ -72,8 +72,8 @@ export default async function RepairRequestsReportPage() {
         statusLabels={cfg.statusLabels}
         priorityLabels={cfg.priorityLabels}
         businessHoursConfig={bh.config}
-        slaHours={cfg.slaHours}
-        slaDefault={cfg.slaDefault}
+        slaMinutes={cfg.slaResolveMinutes}
+        slaDefaultMinutes={cfg.slaDefaultMinutes}
         streamResolveMinutes={streamSla.streamResolveMinutes["it_support"] ?? {}}
         preparedBy={operator.name ? { name: operator.name, jobTitle: operator.jobTitle } : undefined}
       />

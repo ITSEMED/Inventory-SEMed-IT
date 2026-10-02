@@ -64,8 +64,8 @@ interface Props {
   /** ทั้ง 4 ตัวนี้ใช้ป้อน computeTicketSla() (kpi/compute.ts) ตัวเดียวกับที่ /kpi (M2) ใช้ — ห้าม
    *  คำนวณ %SLA เองจากช่อง createdAt/closedAt ตรง ๆ (ดู docs/adr/0015) */
   businessHoursConfig: BusinessHoursConfig;
-  slaHours: Record<string, number>;
-  slaDefault: number;
+  slaMinutes: Record<string, number>;
+  slaDefaultMinutes: number;
   streamResolveMinutes: Record<string, number>;
   preparedBy?: PreparedBy;
 }
@@ -128,7 +128,7 @@ function groupKey(d: Date, groupBy: GroupBy) {
 
 export function RepairRequestsReport({
   requests, departments, statusLabels, priorityLabels,
-  businessHoursConfig, slaHours, slaDefault, streamResolveMinutes, preparedBy,
+  businessHoursConfig, slaMinutes, slaDefaultMinutes, streamResolveMinutes, preparedBy,
 }: Props) {
   const [deptFilter, setDeptFilter] = useState<string>("all");
   const [typeFilter, setTypeFilter] = useState<string>("all");
@@ -225,11 +225,11 @@ export function RepairRequestsReport({
     const wideRange = { from: new Date(0), to: new Date(8_640_000_000_000_000) };
     const result = computeTicketSla({
       range: wideRange, businessHours: businessHoursConfig, now: new Date(),
-      slaHours, slaDefault, tickets, streamCodes: ["it_support"], streamResolveMinutes: { it_support: streamResolveMinutes },
+      slaMinutes, slaDefaultMinutes, tickets, streamCodes: ["it_support"], streamResolveMinutes: { it_support: streamResolveMinutes },
     });
     const waiting = result.extras?.find((e) => e.key === "waiting")?.value ?? 0;
     return { pct: slaPercent(result.inputs.ontime, result.inputs.total), ontime: result.inputs.ontime, total: result.inputs.total, waiting };
-  }, [filtered, businessHoursConfig, slaHours, slaDefault, streamResolveMinutes]);
+  }, [filtered, businessHoursConfig, slaMinutes, slaDefaultMinutes, streamResolveMinutes]);
 
   // แนวโน้ม: เปิด (createdAt) vs ปิด (closedAt) ต่อช่วงเวลา
   const trendData = useMemo(() => {

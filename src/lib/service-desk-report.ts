@@ -97,7 +97,7 @@ export type SlaSummary = {
 
 /** ตารางเส้นตาย SLA ต่อ stream (นาที) — ดึงครั้งเดียวแล้วส่งต่อให้ทุกจุดที่เรียกสูตร KPI ในหน้านี้
  *  ต้องมาจาก getRequestStreams() เท่านั้น (ตัวเดียวกับที่ /kpi ใช้) ห้าม mergeStreamSla เองแยกไฟล์ */
-export async function loadStreamSlaMinutes(cfg: Pick<TicketConfig, "slaHours" | "slaDefault" | "slaResponseHours">) {
+export async function loadStreamSlaMinutes(cfg: Pick<TicketConfig, "slaResolveMinutes" | "slaDefaultMinutes" | "slaRespondMinutes">) {
   const streams = await getRequestStreams(cfg);
   const streamRespondMinutes: Record<string, Record<string, number>> = {};
   const streamResolveMinutes: Record<string, Record<string, number>> = {};
@@ -129,8 +129,8 @@ type SlaCtx = {
   range: { from: Date; to: Date };
   businessHours: BusinessHoursConfig;
   now: Date;
-  slaHours: Record<string, number>;
-  slaDefault: number;
+  slaMinutes: Record<string, number>;
+  slaDefaultMinutes: number;
   streamRespondMinutes: Record<string, Record<string, number>>;
   streamResolveMinutes: Record<string, Record<string, number>>;
 };
@@ -156,8 +156,8 @@ export function computeGroupSla(
     range: ctxIn.range,
     businessHours: ctxIn.businessHours,
     now: ctxIn.now,
-    slaHours: ctxIn.slaHours,
-    slaDefault: ctxIn.slaDefault,
+    slaMinutes: ctxIn.slaMinutes,
+    slaDefaultMinutes: ctxIn.slaDefaultMinutes,
     tickets: tickets.map(toTicketInput),
     streamCodes,
     streamRespondMinutes: ctxIn.streamRespondMinutes,

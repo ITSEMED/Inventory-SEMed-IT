@@ -67,18 +67,29 @@ function intOr(val: string | null | undefined, def: number, min: number, max: nu
   if (!Number.isFinite(n)) return def;
   return Math.min(max, Math.max(min, n));
 }
-type SlaConfig = { slaHours: Record<"high" | "medium" | "low", number>; slaDefault: number };
+type SlaConfig = { slaMinutes: Record<"high" | "medium" | "low", number>; slaDefaultMinutes: number };
+/** key ใหม่ (นาที) ก่อน → key เดิม (ชั่วโมง) ×60 → ค่าเริ่มต้น — ต้องตรงกับ minutesOr ใน ticket-config.ts */
+function minutesOr(map: Record<string, string | null>, newKey: string, oldKey: string, defMin: number): number {
+  const nv = map[newKey] == null ? NaN : parseInt(map[newKey]!, 10);
+  if (Number.isFinite(nv)) return Math.min(43200, Math.max(1, nv));
+  const ov = map[oldKey] == null ? NaN : parseInt(map[oldKey]!, 10);
+  if (Number.isFinite(ov)) return Math.min(43200, Math.max(1, ov) * 60);
+  return defMin;
+}
 function parseSlaConfig(map: Record<string, string | null>): SlaConfig {
   return {
-    slaHours: {
-      high: intOr(map.ticket_sla_high, 4, 1, 24 * 30),
-      medium: intOr(map.ticket_sla_medium, 24, 1, 24 * 30),
-      low: intOr(map.ticket_sla_low, 72, 1, 24 * 30),
+    slaMinutes: {
+      high: minutesOr(map, "ticket_sla_resolve_high_min", "ticket_sla_high", 240),
+      medium: minutesOr(map, "ticket_sla_resolve_medium_min", "ticket_sla_medium", 1440),
+      low: minutesOr(map, "ticket_sla_resolve_low_min", "ticket_sla_low", 4320),
     },
-    slaDefault: intOr(map.ticket_sla_default, 24, 1, 24 * 30),
+    slaDefaultMinutes: minutesOr(map, "ticket_sla_default_min", "ticket_sla_default", 1440),
   };
 }
-const SLA_KEYS = ["ticket_sla_high", "ticket_sla_medium", "ticket_sla_low", "ticket_sla_default"];
+const SLA_KEYS = [
+  "ticket_sla_resolve_high_min", "ticket_sla_resolve_medium_min", "ticket_sla_resolve_low_min", "ticket_sla_default_min",
+  "ticket_sla_high", "ticket_sla_medium", "ticket_sla_low", "ticket_sla_default",
+];
 
 async function readAppSettings(keys: string[]): Promise<Record<string, string | null>> {
   const rows = await prisma.appSetting.findMany({ where: { key: { in: keys } } });
@@ -164,8 +175,8 @@ async function main() {
       ? {
           range: monthRange(YEAR, calendarMonthsOf(period, metric.cadence as MetricSpec["cadence"])),
           businessHours: bhConfig,
-          slaHours: cfg.slaHours,
-          slaDefault: cfg.slaDefault,
+          slaMinutes: cfg.slaMinutes,
+          slaDefaultMinutes: cfg.slaDefaultMinutes,
           tickets,
           onboardings: [],
           incidents: [],

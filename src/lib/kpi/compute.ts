@@ -310,9 +310,9 @@ export type DesignRequestInput = {
 export type AutoInput = {
   range: PeriodRange;
   businessHours: BusinessHoursConfig;
-  /** ชั่วโมง SLA ต่อระดับความด่วน + ค่าเริ่มต้น (จาก getTicketConfig()) */
-  slaHours?: Record<string, number>;
-  slaDefault?: number;
+  /** SLA "แก้ไขเสร็จ" ค่ากลางต่อระดับความด่วน + ค่าเริ่มต้น หน่วยนาที (จาก getTicketConfig()) */
+  slaMinutes?: Record<string, number>;
+  slaDefaultMinutes?: number;
   tickets?: TicketInput[];
   onboardings?: OnboardingInput[];
   incidents?: IncidentInput[];
@@ -325,10 +325,10 @@ export type AutoInput = {
   streamCodes?: string[];
   /** SLA "ตอบรับ" ต่อ stream ต่อระดับความด่วน หน่วยนาที — mergeStreamSla().respondMinutes ของแต่ละ
    *  stream (streamCode -> priority -> นาที) ใช้กับ P1 (request_ack_sla) เท่านั้น ค่ากลาง
-   *  slaHours/slaDefault ด้านบนเป็นหน่วยชั่วโมงและใช้กับ M2 — คนละหน่วยกันโดยเจตนา (ดู stream-config.ts) */
+   *  slaMinutes/slaDefaultMinutes ด้านบนคือค่ากลางของ M2 (หน่วยนาทีเหมือนกัน — ดู stream-config.ts) */
   streamRespondMinutes?: Record<string, Record<string, number>>;
   /** SLA "แก้ไขเสร็จ" ต่อ stream ต่อระดับความด่วน หน่วยนาที — mergeStreamSla().resolveMinutes
-   *  ใช้กับ M2 (ticket_sla_closed) · ไม่มีค่าของ stream นั้น = ตกไปใช้ค่ากลาง slaHours/slaDefault
+   *  ใช้กับ M2 (ticket_sla_closed) · ไม่มีค่าของ stream นั้น = ตกไปใช้ค่ากลาง slaMinutes/slaDefaultMinutes
    *  ⚠️ ต้องเป็นค่าชุดเดียวกับที่ row-mapper.ts ใช้ติดธง "เกินกำหนด" บนกระดาน ไม่งั้นตัวเลขบนจอกับ
    *  ในรายงานจะแยกจากกันทันทีที่มีใครตั้ง SLA ต่อ stream (เคยเป็นแบบนั้นจริงกับฝั่ง "ตอบรับ") */
   streamResolveMinutes?: Record<string, Record<string, number>>;
@@ -413,9 +413,9 @@ export function computeTicketSla(input: AutoInput): AutoResult {
   );
   if (rows.length === 0) return { inputs: { ontime: null, total: null } };
 
-  const slaHours = input.slaHours ?? {};
-  const slaDefault = input.slaDefault ?? 24;
-  // เส้นตายต่อ stream (นาที) ทับค่ากลาง (ชั่วโมง) — ชุดเดียวกับที่กระดานใช้ผ่าน mergeStreamSla()
+  const slaMinutesMap = input.slaMinutes ?? {};
+  const slaDefaultMinutes = input.slaDefaultMinutes ?? 24 * 60;
+  // เส้นตายต่อ stream (นาที) ทับค่ากลาง (นาทีเหมือนกัน) — ชุดเดียวกับที่กระดานใช้ผ่าน mergeStreamSla()
   const streamMinutes = input.streamResolveMinutes ?? {};
 
   let ontime = 0;
@@ -426,7 +426,7 @@ export function computeTicketSla(input: AutoInput): AutoResult {
     const minutesForStream = t.streamCode ? streamMinutes[t.streamCode]?.[t.priority] : undefined;
     // เส้นตายผ่าน resolveDueDate() ตัวเดียวกับที่กระดานใช้ (row-mapper.ts) — มีกฎ "เลื่อนฐาน" เมื่อ
     // ระดับถูกยกขึ้นหลังเส้นตายเดิมผ่านไปแล้ว ห้ามคำนวณจาก createdAt ตรง ๆ ที่นี่อีก (docs/adr/0018)
-    const slaMinutes = minutesForStream ?? (slaHours[t.priority] ?? slaDefault) * 60;
+    const slaMinutes = minutesForStream ?? slaMinutesMap[t.priority] ?? slaDefaultMinutes;
     const rawDue = resolveDueDate(t.createdAt, slaMinutes, t.priorityChangedAt, input.businessHours);
     // นาฬิกาหยุดชั่วคราวระหว่าง "รออะไหล่" — เวลาที่รอของไม่ใช่ความล่าช้าของทีม IT (สั่งของแล้วรอส่ง)
     // ต้องใช้สูตร+เพดานเดียวกับที่กระดานใช้ (row-mapper.ts) ไม่งั้นธง "เกินกำหนด" บนจอกับตัวเลขในรายงาน

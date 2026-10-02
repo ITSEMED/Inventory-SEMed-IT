@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { requireCap } from "./_session";
+import { requireAdmin, requireCap } from "./_session";
 
 type ActionResult = { ok: boolean; error?: string };
 
@@ -39,7 +39,11 @@ export async function setAppSettings(values: Record<string, string>): Promise<Ac
 /** บันทึกค่าตั้งค่าระบบ Ticket (SLA/ไฟล์/retention/discord/ป้าย) แล้ว revalidate หน้าที่ใช้ค่า */
 export async function saveTicketConfig(values: Record<string, string>): Promise<ActionResult> {
   try {
-    await requireCap("repair:update");
+    await requireAdmin();
+    // รับเฉพาะ key ของ ticket config — action นี้เป็น RPC ที่เรียกตรงได้ ห้ามเขียน AppSetting key อื่นผ่านทางนี้
+    // (ตรวจด้วย prefix `ticket_` + วงเงินอนุมัติ เพราะนำเข้า TICKET_CONFIG_KEYS ตรง ๆ จะ import วนกับ ticket-config.ts)
+    const bad = Object.keys(values).find((k) => !(k.startsWith("ticket_") || k === "repair_approval_threshold"));
+    if (bad) return { ok: false, error: `ไม่รู้จักค่าตั้งค่า "${bad}"` };
     await prisma.$transaction(
       Object.entries(values).map(([key, value]) =>
         prisma.appSetting.upsert({ where: { key }, update: { value: value.trim() || null }, create: { key, value: value.trim() || null } })

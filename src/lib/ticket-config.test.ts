@@ -24,3 +24,33 @@ test("lockedTicketFieldOptions: คืน array ใหม่ทุกครั�
   assert.notEqual(a, b);
   assert.deepEqual(a, b);
 });
+
+// ── SLA หน่วยนาที (2569-10-03) ─────────────────────────────────────────────
+import { parseTicketConfig, TICKET_DEFAULTS, SLA_MAX_MINUTES } from "./ticket-config";
+
+test("parseTicketConfig: ไม่มีค่าเลย = ค่าเริ่มต้น (นาที) เท่าเดิมกับที่เคยเป็นชั่วโมง", () => {
+  const c = parseTicketConfig({});
+  assert.deepEqual(c.slaResolveMinutes, { high: 240, medium: 1440, low: 4320 });
+  assert.deepEqual(c.slaRespondMinutes, { high: 60, medium: 240, low: 480 });
+  assert.equal(c.slaDefaultMinutes, 1440);
+  assert.deepEqual(TICKET_DEFAULTS.slaResolveMinutes, c.slaResolveMinutes);
+});
+
+test("parseTicketConfig: key เดิม (ชั่วโมง) ยังอ่านได้ ×60 — ค่าที่เคยตั้งไว้ไม่หาย", () => {
+  const c = parseTicketConfig({ ticket_sla_high: "6", ticket_sla_response_high: "2", ticket_sla_default: "10" });
+  assert.equal(c.slaResolveMinutes.high, 360);
+  assert.equal(c.slaRespondMinutes.high, 120);
+  assert.equal(c.slaDefaultMinutes, 600);
+});
+
+test("parseTicketConfig: key ใหม่ (นาที) ชนะ key เดิม และตั้ง 30 นาทีได้", () => {
+  const c = parseTicketConfig({ ticket_sla_response_high: "2", ticket_sla_respond_high_min: "30" });
+  assert.equal(c.slaRespondMinutes.high, 30);
+});
+
+test("parseTicketConfig: ค่าเสีย → ตกไปขั้นถัดไป · clamp 1…เพดาน", () => {
+  const c = parseTicketConfig({ ticket_sla_resolve_high_min: "abc", ticket_sla_high: "3", ticket_sla_resolve_low_min: "0", ticket_sla_resolve_medium_min: "99999999" });
+  assert.equal(c.slaResolveMinutes.high, 180);
+  assert.equal(c.slaResolveMinutes.low, 1);
+  assert.equal(c.slaResolveMinutes.medium, SLA_MAX_MINUTES);
+});

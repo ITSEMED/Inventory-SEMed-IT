@@ -351,8 +351,8 @@ export async function loadKpiYear(year: number, opts?: { metricKey?: string; wit
         ? {
             range: monthRange(year, calendarMonthsOf(period, m.cadence)),
             businessHours: bh.config,
-            slaHours: cfg.slaHours,
-            slaDefault: cfg.slaDefault,
+            slaMinutes: cfg.slaResolveMinutes,
+            slaDefaultMinutes: cfg.slaDefaultMinutes,
             tickets: source.tickets,
             onboardings: source.onboardings,
             incidents: source.incidents,
