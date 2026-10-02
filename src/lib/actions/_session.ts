@@ -113,7 +113,7 @@ export async function requireAdmin(): Promise<Operator> {
  * RBAC ราย capability — ผลรวมสิทธิ์ของทุกบทบาทที่ผู้ใช้ถูกผูกไว้ (ตาราง role_capabilities) · บทบาทติดธง isSystemAdmin ได้ทุกอย่างเสมอ
  *
  * สิทธิ์ของบทบาท cache ข้าม request (อ่านแทบทุก action/ทุกหน้า แต่เปลี่ยนน้อยมาก) · จุดเขียนมีจุดเดียวคือ
- * setRolePermissions() ใน actions/permissions.ts ซึ่ง updateTag("role-permissions") ให้ → ถอนสิทธิ์แล้วมีผลทันที
+ * setRoleCapabilities() ใน actions/permissions.ts ซึ่ง updateTag("role-permissions") ให้ → ถอนสิทธิ์แล้วมีผลทันที
  * เฟส 1 (ADR 0021): ไม่พึ่ง DEFAULT_ROLE_CAPS อีก — migration เก็บสิทธิ์ของ staff เป็นแถวชัดเจนแล้ว
  */
 const capsOfRole = (roleId: number) =>
