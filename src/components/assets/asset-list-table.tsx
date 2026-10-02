@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, useMemo } from "react";
-import { useRouter } from "next/navigation";
+import { useMemo } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { DataTable, type Column, type ViewCtx } from "@/components/ui/data-table";
 import { Shield, ShieldOff, Rows3, LayoutGrid } from "lucide-react";
 import { formatDate, formatCurrency, employeeDisplayName } from "@/lib/utils";
@@ -120,7 +120,15 @@ export function AssetListTable({
   const vis = VISIBLE[variant] ?? VISIBLE.generic;
   const hiddenByDefault = (key: string) => !vis.includes(key);
 
-  const [careFilter, setCareFilter] = useState<string | null>(null);
+  // ตัวกรองจากการ์ด "ต้องดูแล" อยู่ใน URL (?care=) — กดเข้าเครื่องแล้วกลับมายังเห็นชุดเดิม และแชร์ลิงก์ได้
+  const searchParams = useSearchParams();
+  const careFilter = searchParams.get("care");
+  const setCareFilter = (key: string | null) => {
+    const sp = new URLSearchParams(searchParams.toString());
+    if (key) sp.set("care", key); else sp.delete("care");
+    const qs = sp.toString();
+    router.replace(qs ? `?${qs}` : window.location.pathname, { scroll: false });
+  };
   const rowConfig = ROW_CONFIG[variant as RowVariant];
 
   // นับ "ต้องดูแล" จากข้อมูลทั้งหมดของหมวด (ก่อนกรอง) — ตัวเลขจึงไม่ยุบเวลากดกรอง

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { cn, TH_TIME_ZONE } from "@/lib/utils";
+import { cn, TH_TIME_ZONE, employeeDisplayName } from "@/lib/utils";
 import { Shield, ShieldOff, ChevronUp, ChevronDown, ChevronsUpDown } from "lucide-react";
 import { StatusBadge } from "./asset-table-shared";
 import { OpenRepairChip } from "./open-repair-chip";
@@ -25,6 +25,8 @@ const ROW_BASE_KEYS = new Set(["assetId", "brand", "assignedEmployee", "departme
  * ให้แสดงเสมอ เพราะ render ของมันสื่อความหมายเองอยู่แล้ว (เช่น "ซ่อม → ยังไม่เคยซ่อม")
  */
 export function hasValue(col: Column<AssetRow>, r: AssetRow): boolean {
+  // ชิป "ยังไม่เคยซ่อม" ไม่ใช่ข้อมูลที่ต้องรู้ทุกแถว (ซ้ำเกือบทุกเครื่อง) — โชว์เฉพาะที่เคยซ่อมแล้ว
+  if (col.key === "repairs") return (r.repairCount ?? 0) > 0;
   if (!col.filterText) return true;
   return col.filterText(r).trim() !== "";
 }
@@ -64,8 +66,10 @@ const HEAD: { label: string; sortKey?: string }[] = [
 export function AssetRowView({ rows, ctx, config, departments, revalidatePath, columns, nowMs, needsDisposal = false }: Props) {
   // คอลัมน์ที่ผู้ใช้เปิดไว้แต่โครงแถวยังไม่ได้แสดง — เดิมเมนู "คอลัมน์" ไม่มีผลกับมุมมองนี้เลย
   // (ติ๊กแล้วเงียบ ไม่มีอะไรขึ้น) เพราะแถว hardcode 5 ช่องไว้ตายตัว
+  // สาขาเดียวกันทั้งหน้า = ชิปซ้ำทุกแถว ไม่ให้ข้อมูลเพิ่ม (หน้า/ตัวกรองถูกจำกัดสาขาไว้แล้ว)
+  const siteUniform = rows.length > 0 && rows.every((r) => (r.siteName ?? "") === (rows[0].siteName ?? ""));
   const extraCols = columns.filter(
-    (c) => ctx.visibleKeys.has(c.key) && !ROW_BASE_KEYS.has(c.key) && !config.covered.includes(c.key)
+    (c) => ctx.visibleKeys.has(c.key) && !ROW_BASE_KEYS.has(c.key) && !config.covered.includes(c.key) && !(c.key === "site" && siteUniform)
   );
   return (
     <div className="hidden min-[1000px]:block">
@@ -137,6 +141,7 @@ function AssetRow({ r, ctx, config, departments, revalidatePath, extraCols, nowM
   const badge = config.typeBadge?.(r) ?? null;
   const chips = config.chips(r, nowMs);
   const warExpired = isExpired(r.warrantyEnd, nowMs);
+  const warLeft = r.warrantyEnd && !warExpired ? Math.ceil((new Date(r.warrantyEnd).getTime() - nowMs) / 86_400_000) : null;
 
   return (
     // border-border/50 เดิมจาง (~1.05:1 บน light mode — มองไม่เห็นจริง) และ rounded-xl ทุกแถว
@@ -190,7 +195,7 @@ function AssetRow({ r, ctx, config, departments, revalidatePath, extraCols, nowM
       {/* ผู้ใช้งาน / แผนก */}
       <div className="pointer-events-none relative min-w-0">
         {r.assignedEmployee ? (
-          <div className="truncate text-xs text-foreground">{r.assignedEmployee.fullName}</div>
+          <div className="truncate text-xs text-foreground">{employeeDisplayName(r.assignedEmployee.fullName, r.assignedEmployee.nickname)}</div>
         ) : (
           <div className="truncate text-xs text-muted-foreground">— ยังไม่ผูกผู้ใช้</div>
         )}
@@ -208,7 +213,7 @@ function AssetRow({ r, ctx, config, departments, revalidatePath, extraCols, nowM
       {/* ประกัน · จัดการ */}
       <div className="relative z-10 flex items-center justify-between gap-2">
         <span className={cn("whitespace-nowrap shrink-0 text-2xs tabular-nums", warExpired ? "font-semibold text-destructive" : r.warrantyEnd ? "text-muted-foreground" : "text-muted-foreground")}>
-          {r.warrantyEnd ? fmtDate(r.warrantyEnd) : "ไม่มีข้อมูล"}
+          {r.warrantyEnd ? `${warExpired ? "หมดแล้ว · " : warLeft != null && warLeft <= 30 ? `เหลือ ${warLeft} วัน · ` : ""}${fmtDate(r.warrantyEnd)}` : <span className="italic">ไม่ระบุประกัน</span>}
         </span>
         <AssetActions assetId={r.id} assetIdStr={r.assetId} assetLabel={r.deviceName ?? r.brand ?? ""} status={r.status} hasUser={!!r.assignedEmployee} departments={departments} revalidatePaths={[revalidatePath]} openRepair={r.openRepair ? { ticketNo: r.openRepair.ticketNo, type: r.openRepair.type } : null} needsDisposal={needsDisposal} compact />
       </div>

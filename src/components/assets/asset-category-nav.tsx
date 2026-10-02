@@ -47,22 +47,15 @@ export function AssetCategoryNav() {
   const pathname = usePathname();
 
   return (
-    <nav
-      aria-label="หมวดอุปกรณ์"
-      className="flex flex-col gap-2 rounded-xl border border-border bg-card/60 p-2 md:flex-row md:flex-wrap md:items-center md:gap-x-4"
-    >
-      {GROUPS.map((group) => (
-        // min-w-0 คู่กับแถวที่เลื่อนได้ — ไม่งั้น flex item ดัน container จนล้นแนวนอนบนจอ 375px
-        <div key={group} className="flex min-w-0 items-center gap-2">
-          {/* กล่องมีเส้นขอบ+พื้นหลัง ต่างจากชิปลิงก์ (ไม่มีเส้นขอบ) โดยตั้งใจ — กันสับสนว่าเป็นแค่
-              ข้อความ/ปุ่มอีกอันในแถวเดียวกัน (critique 2569-08-22: แยกหัวข้อกลุ่มกับชิปไม่ออก) */}
-          <span className="shrink-0 rounded-md border border-border/70 bg-muted/40 px-1.5 py-0.5 text-2xs font-semibold uppercase tracking-[0.08em] text-foreground/80">
-            {group}
-          </span>
-          {/* tabIndex เพราะแถวนี้เลื่อนแนวนอนได้เอง (overflow-x-auto) — axe "scrollable-region-focusable"
-              ต้องกดคีย์บอร์ดเลื่อนได้ ไม่ใช่ต้องใช้เมาส์/นิ้วเท่านั้น scroll-fade-x คือขอบจางบอกว่า
-              เลื่อนได้ (audit 2569-08-22 พบว่าแถวนี้ตัดโค้งจนดูเหมือนชิปสุดท้ายหายไปเฉยๆ ไม่มีคำใบ้เลย) */}
-          <ScrollRow className="flex-1" innerClassName="gap-1" label={`หมวด${group} — เลื่อนดูเพิ่มได้`}>
+    <nav aria-label="หมวดอุปกรณ์" className="rounded-xl border border-border bg-card/60 p-2">
+      {/* แถวเดียวเลื่อนแนวนอนได้ทั้ง 3 กลุ่ม + ลิงก์พิมพ์ป้าย (เดิมซ้อน 3 แถว สูง ~175px บนมือถือ) */}
+      <ScrollRow innerClassName="items-center gap-1" label="หมวดอุปกรณ์ — เลื่อนดูเพิ่มได้">
+        {GROUPS.map((group, gi) => (
+          <div key={group} className={cn("flex shrink-0 items-center gap-1", gi > 0 && "ml-2 border-l border-border/70 pl-3")}>
+            {/* กล่องมีเส้นขอบ+พื้นหลัง ต่างจากชิปลิงก์ (ไม่มีเส้นขอบ) โดยตั้งใจ — กันสับสนว่าเป็นแค่ข้อความ/ปุ่ม */}
+            <span className="shrink-0 rounded-md border border-border/70 bg-muted/40 px-1.5 py-0.5 text-2xs font-semibold uppercase tracking-[0.08em] text-foreground/80">
+              {group}
+            </span>
             {CATEGORIES.filter((c) => c.group === group).map((c) => {
               const href = ASSET_CATEGORY_ROUTES[c.code];
               const active = pathname === href || pathname.startsWith(`${href}/`);
@@ -81,18 +74,17 @@ export function AssetCategoryNav() {
                 </Link>
               );
             })}
-          </ScrollRow>
-        </div>
-      ))}
-      {/* พิมพ์ป้าย Barcode เดิมเป็นลิงก์ระดับบนในเมนูข้าง — เป็นเครื่องมือของทะเบียนอุปกรณ์
-          ย้ายมาอยู่ท้ายแถบนี้ ใกล้กับตารางที่เลือกเครื่องมาพิมพ์จริง ๆ */}
-      <Link
-        href="/assets/labels"
-        className="ml-auto flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-      >
-        <Barcode className="h-3.5 w-3.5 shrink-0" aria-hidden />
-        <span className="whitespace-nowrap">พิมพ์ป้าย Barcode</span>
-      </Link>
+          </div>
+        ))}
+        {/* เครื่องมือของทะเบียนอุปกรณ์ อยู่ท้ายแถวเดียวกัน */}
+        <Link
+          href="/assets/labels"
+          className="ml-2 flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg border-l border-border/70 px-2.5 py-1.5 pl-3 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+        >
+          <Barcode className="h-3.5 w-3.5 shrink-0" aria-hidden />
+          <span className="whitespace-nowrap">พิมพ์ป้าย Barcode</span>
+        </Link>
+      </ScrollRow>
     </nav>
   );
 }
