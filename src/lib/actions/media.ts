@@ -427,6 +427,44 @@ export async function uploadContractAttachment(contractId: number, formData: For
   }
 }
 
+/** แนบหลักฐานให้มาตรการ CAPA (RCA) — รูป/PDF ≤10MB เหมือนไฟล์แนบสัญญา · path `rca/{เรื่อง}/{มาตรการ}/...` */
+export async function uploadCapaAttachment(capaActionId: number, formData: FormData): Promise<ActionResult> {
+  try {
+    const file = formData.get("file") as File | null;
+    if (!file || file.size === 0) return { ok: false, error: "ไม่พบไฟล์" };
+    if (!DOC_TYPES.includes(file.type)) return { ok: false, error: "รองรับรูปภาพหรือ PDF เท่านั้น" };
+    if (file.size > 10 * MB) return { ok: false, error: "ไฟล์ต้องไม่เกิน 10MB" };
+    const { email } = await requireCap("rca:write");
+    const action = await prisma.capaAction.findUnique({ where: { id: capaActionId }, select: { rcaCaseId: true, rcaCase: { select: { caseNo: true, status: true, deletedAt: true } } } });
+    if (!action || action.rcaCase.deletedAt) return { ok: false, error: "ไม่พบมาตรการนี้" };
+    if (action.rcaCase.status === "closed" || action.rcaCase.status === "cancelled") return { ok: false, error: "เรื่องนี้ปิดหรือยกเลิกแล้ว แนบไฟล์เพิ่มไม่ได้" };
+    const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(-60);
+    const path = `rca/${action.rcaCaseId}/${capaActionId}/${Date.now()}-${safeName}`;
+    await uploadObject(path, file, "doc");
+    await prisma.capaAttachment.create({
+      data: { capaActionId, filePath: path, fileName: file.name.slice(0, 200), contentType: file.type || null, uploadedByEmail: email },
+    });
+    revalidatePath(`/rca/${action.rcaCase.caseNo}`);
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+export async function removeCapaAttachment(id: number): Promise<ActionResult> {
+  try {
+    await requireCap("rca:write");
+    const att = await prisma.capaAttachment.findUniqueOrThrow({ where: { id }, include: { action: { select: { rcaCase: { select: { caseNo: true, status: true } } } } } });
+    if (att.action.rcaCase.status === "closed" || att.action.rcaCase.status === "cancelled") return { ok: false, error: "เรื่องนี้ปิดหรือยกเลิกแล้ว ลบไฟล์ไม่ได้" };
+    await removeObjects([att.filePath]).catch(() => {});
+    await prisma.capaAttachment.delete({ where: { id } });
+    revalidatePath(`/rca/${att.action.rcaCase.caseNo}`);
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
 export async function removeContractAttachment(id: number): Promise<ActionResult> {
   try {
     await requireCap("contract:write");
