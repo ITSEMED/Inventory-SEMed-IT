@@ -632,6 +632,7 @@ model Asset {
   connectedPorts           NetworkPort[]             @relation("PortConnectedAsset")
   stocktakeScans           StocktakeScan[]
 
+  rcaCases                RcaCase[]
   @@index([categoryId])
   @@index([departmentId])
   @@index([status])
@@ -1840,6 +1841,7 @@ model AssetProblemNote {
 
   asset Asset @relation(fields: [assetId], references: [id], onDelete: Cascade)
 
+  rcaCases RcaCase[]
   @@index([assetId])
   @@map("asset_problem_notes")
 }
@@ -1907,6 +1909,7 @@ model RepairTicket {
   stockTransactions    StockTransaction[]
   systemIncidents      SystemIncident[]
 
+  rcaCases RcaCase[]
   @@index([assetId])
   @@index([status])
   @@index([status, createdAt])
@@ -2217,6 +2220,7 @@ model RepairRequest {
   systemIncidents SystemIncident[]
   pauses          RepairRequestPause[]
 
+  rcaCases RcaCase[]
   @@index([status])
   @@index([createdAt])
   @@index([closedAt])
@@ -4548,6 +4552,7 @@ model SystemIncident {
   repairRequest RepairRequest? @relation(fields: [repairRequestId], references: [id], onDelete: SetNull)
   repairTicket  RepairTicket?  @relation(fields: [repairTicketId], references: [id], onDelete: SetNull)
 
+  rcaCases      RcaCase[]
   @@index([detectedAt])
   @@index([vendorId])
   @@map("system_incidents")
@@ -4607,4 +4612,130 @@ model ExternalApiCall {
   @@index([createdAt])
   @@index([keyId, createdAt])
   @@map("external_api_calls")
+}
+
+// ─── RCA + CAPA (วิเคราะห์สาเหตุราก + มาตรการแก้ไข/ป้องกัน) ───────────────────────────────
+// ออกแบบผ่าน grilling + รีวิว 2 มุม 2569-10-02 ดู docs/ux-review-backlog.md หัวข้อ 9 และ docs/adr/ (RCA)
+
+enum RcaStatus {
+  analyzing // วิเคราะห์สาเหตุ (สร้างแล้วเข้าขั้นนี้ทันที — ไม่มีขั้น open แยก)
+  actioning // ยืนยันสาเหตุรากแล้ว กำลังทำมาตรการ
+  closed
+  cancelled
+}
+
+enum CapaKind {
+  corrective // แก้ที่สาเหตุราก (ไม่ใช่ซ่อมเครื่องครั้งนี้ — อันนั้นอยู่ในใบซ่อมแล้ว)
+  preventive // ป้องกันไม่ให้เกิดที่อื่น/ครั้งหน้า
+}
+
+enum CapaStatus {
+  pending
+  in_progress
+  done_pending_verify
+  verified
+  cancelled
+}
+
+model RcaCase {
+  id             Int       @id @default(autoincrement())
+  /// RCA-{ปีพ.ศ.}-{0001} — unique รวมแถวที่ soft-delete (ออกเลขต้องหา max รวมแถวที่ลบด้วย ห้าม count)
+  caseNo         String    @unique @map("case_no") @db.VarChar(20)
+  title          String    @db.VarChar(200)
+  problem        String
+  status         RcaStatus @default(analyzing)
+  /// [{question, answer}] ความยาวไม่ตายตัว (เพิ่ม/ลบขั้นได้) — validator อยู่ที่ src/lib/rca/rca.pure.ts
+  whys           Json      @default("[]")
+  /// { "ชื่อหมวด": ["สาเหตุ", ...] } เก็บ "ชื่อหมวด ณ ตอนบันทึก" ห้าม join กับ AppSetting ตอนอ่าน
+  fishbone       Json      @default("{}")
+  rootCause      String?   @map("root_cause")
+  /// AppUser.email เท่านั้น (ไม่ใช่ Employee.email — สะกดไม่ตรงกันได้ เคยเจอจริง)
+  ownerEmail     String    @map("owner_email") @db.VarChar(120)
+  /// ลิงก์ต้นเรื่อง (ไม่บังคับ) — SetNull ทั้งหมด ลบต้นเรื่องแล้วเรื่อง RCA ต้องไม่หาย
+  assetId        Int?      @map("asset_id")
+  /// ชื่ออุปกรณ์ ณ ตอนเปิดเรื่อง — แสดงได้แม้ asset ถูกลบถาวร
+  assetLabel     String?   @map("asset_label") @db.VarChar(200)
+  repairTicketId Int?      @map("repair_ticket_id")
+  repairRequestId Int?     @map("repair_request_id")
+  /// เฟส 1 ผูกเหตุขัดข้องได้ 1 ใบต่อเรื่อง (ข้อจำกัดที่ยอมรับ — เหตุอื่นที่เกี่ยวข้องเขียนในช่องปัญหา)
+  incidentId     Int?      @map("incident_id")
+  problemNoteId  Int?      @map("problem_note_id")
+  /// เรื่องเดิมที่ปิดไปแล้วแต่เกิดซ้ำ → เปิดเรื่องใหม่ลิงก์กลับ (recurrence)
+  parentCaseId   Int?      @map("parent_case_id")
+  /// ผู้ปิดเรื่อง = admin เท่านั้น (ตัดสินใจ 2569-10-02 ตรงกับ admin 2 คน) และสรุปผลการปิด
+  closeSummary   String?   @map("close_summary")
+  cancelReason   String?   @map("cancel_reason")
+  createdByEmail String?   @map("created_by_email") @db.VarChar(120)
+  closedAt       DateTime? @map("closed_at")
+  closedByEmail  String?   @map("closed_by_email") @db.VarChar(120)
+  deletedAt      DateTime? @map("deleted_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  asset        Asset?              @relation(fields: [assetId], references: [id], onDelete: SetNull)
+  repairTicket RepairTicket?       @relation(fields: [repairTicketId], references: [id], onDelete: SetNull)
+  repairRequest RepairRequest?     @relation(fields: [repairRequestId], references: [id], onDelete: SetNull)
+  incident     SystemIncident?     @relation(fields: [incidentId], references: [id], onDelete: SetNull)
+  problemNote  AssetProblemNote?   @relation(fields: [problemNoteId], references: [id], onDelete: SetNull)
+  parentCase   RcaCase?            @relation("RcaRecurrence", fields: [parentCaseId], references: [id], onDelete: SetNull)
+  recurrences  RcaCase[]           @relation("RcaRecurrence")
+  actions      CapaAction[]
+
+  @@index([status])
+  @@index([ownerEmail])
+  @@index([assetId])
+  @@index([deletedAt])
+  @@map("rca_cases")
+}
+
+model CapaAction {
+  id               Int        @id @default(autoincrement())
+  rcaCaseId        Int        @map("rca_case_id")
+  kind             CapaKind
+  title            String     @db.VarChar(300)
+  detail           String?
+  /// สาเหตุในก้างปลา/5 Why ที่มาตรการนี้แก้ (ข้อความอิสระ ไม่บังคับ) — ใช้ไล่ดูว่าสาเหตุไหนยังไม่มีมาตรการ
+  addressesCause   String?    @map("addresses_cause") @db.VarChar(300)
+  ownerEmail       String     @map("owner_email") @db.VarChar(120)
+  dueDate          DateTime   @map("due_date") @db.Date
+  /// ประวัติการเลื่อนกำหนด [{from,to,byEmail,at}] — ผู้ตรวจ ISO ถามหา "กำหนดเดิมกับที่เลื่อน" ห้ามเขียนทับเงียบ
+  dueDateHistory   Json       @default("[]") @map("due_date_history")
+  status           CapaStatus @default(pending)
+  doneAt           DateTime?  @map("done_at")
+  /// หลักฐานว่าทำจริง — บังคับตอนกด "ทำเสร็จ" (นอกจากนี้แนบไฟล์ได้ที่ CapaAttachment)
+  evidenceNote     String?    @map("evidence_note")
+  /// เกณฑ์ที่ถือว่า "ได้ผล" เช่น ไม่เสียซ้ำใน 90 วัน — preventive บังคับ
+  successCriteria  String?    @map("success_criteria")
+  /// ตรวจประสิทธิผลได้ตั้งแต่วันนี้เป็นต้นไป (preventive บังคับ) — กดตรวจก่อนวันนี้ได้แต่ต้องมีหมายเหตุ
+  verifyAfterDate  DateTime?  @map("verify_after_date") @db.Date
+  verifiedAt       DateTime?  @map("verified_at")
+  verifiedByEmail  String?    @map("verified_by_email") @db.VarChar(120)
+  verifyNote       String?    @map("verify_note")
+  cancelReason     String?    @map("cancel_reason")
+  sortOrder        Int        @default(0) @map("sort_order")
+  createdAt        DateTime   @default(now()) @map("created_at")
+  updatedAt        DateTime   @updatedAt @map("updated_at")
+
+  rcaCase     RcaCase            @relation(fields: [rcaCaseId], references: [id], onDelete: Cascade)
+  attachments CapaAttachment[]
+
+  @@index([rcaCaseId])
+  @@index([ownerEmail, status])
+  @@index([dueDate])
+  @@map("capa_actions")
+}
+
+model CapaAttachment {
+  id              Int      @id @default(autoincrement())
+  capaActionId    Int      @map("capa_action_id")
+  filePath        String   @map("file_path")
+  fileName        String?  @map("file_name") @db.VarChar(200)
+  contentType     String?  @map("content_type") @db.VarChar(100)
+  uploadedByEmail String?  @map("uploaded_by_email") @db.VarChar(120)
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  action CapaAction @relation(fields: [capaActionId], references: [id], onDelete: Cascade)
+
+  @@index([capaActionId])
+  @@map("capa_attachments")
 }

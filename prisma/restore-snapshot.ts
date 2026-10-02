@@ -93,6 +93,9 @@ const INSERT_ORDER = [
   "accessProvisionTasks", "lineLinkCodes", "accessFormTemplates", "accessFormFieldPlacements",
   // ต้องมาหลัง repairRequests/repairTickets/vendors (FK) และ departments (FK ของ designRequests)
   "systemIncidents", "designRequests", "designRequestPauses",
+  // rcaCases อ้าง assets/repairTickets/repairRequests/systemIncidents/assetProblemNotes (nullable) ต้องมาหลังทั้งหมด
+  // และอ้างตัวเอง (parentCaseId) — snapshot เรียงตาม id อยู่แล้ว เรื่องแม่เกิดก่อนเรื่องลูกเสมอ
+  "rcaCases", "capaActions", "capaAttachments",
 ] as const;
 
 type Key = (typeof INSERT_ORDER)[number];
@@ -132,6 +135,9 @@ const MODELS: Record<Key, { delegate: any; table: string; hasSeq: boolean }> = {
   ideaSupporters: { delegate: prisma.ideaSupporter, table: "idea_supporters", hasSeq: true },
   externalApiKeys: { delegate: prisma.externalApiKey, table: "external_api_keys", hasSeq: true },
   externalApiCalls: { delegate: prisma.externalApiCall, table: "external_api_calls", hasSeq: true },
+  rcaCases: { delegate: prisma.rcaCase, table: "rca_cases", hasSeq: true },
+  capaActions: { delegate: prisma.capaAction, table: "capa_actions", hasSeq: true },
+  capaAttachments: { delegate: prisma.capaAttachment, table: "capa_attachments", hasSeq: true },
   budgetPlans: { delegate: prisma.budgetPlan, table: "budget_plans", hasSeq: true },
   budgetPlanChangeRequests: { delegate: prisma.budgetPlanChangeRequest, table: "budget_plan_change_requests", hasSeq: true },
   budgetProjects: { delegate: prisma.budgetProject, table: "budget_projects", hasSeq: true },
@@ -318,6 +324,7 @@ function modelProp(key: Key): string {
     categoryFieldDefs: "categoryFieldDef", employees: "employee", appUsers: "appUser",
     improvementIdeas: "improvementIdea", ideaSupporters: "ideaSupporter",
     externalApiKeys: "externalApiKey", externalApiCalls: "externalApiCall",
+    rcaCases: "rcaCase", capaActions: "capaAction", capaAttachments: "capaAttachment",
     budgetPlans: "budgetPlan", budgetPlanChangeRequests: "budgetPlanChangeRequest", budgetProjects: "budgetProject",
     budgetProjectActivities: "budgetProjectActivity", budgetProjectWeeks: "budgetProjectWeek",
     budgetProjectIssues: "budgetProjectIssue", budgetProjectChangeRequests: "budgetProjectChangeRequest",
