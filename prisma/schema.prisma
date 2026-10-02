@@ -1895,6 +1895,8 @@ model RepairTicket {
   handedOverByEmployee Employee?                 @relation("RepairHandedOverBy", fields: [handedOverByEmployeeId], references: [id])
   handedOverDepartment Department?               @relation("RepairHandedOverDept", fields: [handedOverDepartmentId], references: [id])
   assetComponent       AssetComponent?           @relation(fields: [assetComponentId], references: [id], onDelete: SetNull)
+  /// ข้อตรวจ PM ที่ไม่ผ่านแล้วช่างเปิดใบซ่อมต่อ (PmChecklistItem.repairTicketId)
+  pmChecklistItems     PmChecklistItem[]
   sourceRequest        RepairRequest?
   attachments          RepairAttachment[]
   comments             RepairComment[]
@@ -2826,7 +2828,12 @@ model PmSchedule {
   /// อีเมลผู้กดปิดงานจริง (completePmSchedule) — เดิมไม่เก็บเลย มีแต่ assignedToId ที่ตั้งตอนสร้างแผน
   /// (คนละคนกับที่ลงมือปิดงานจริงได้) ใช้พิมพ์ลงใบบันทึกผล PM (ดู PmFormTemplate/T-E)
   closedByEmail String?      @map("closed_by_email") @db.VarChar(120)
+  /// แม่แบบ Checklist ที่ใช้สร้างงานนี้ (2569-10-03, ADR 0024) — ข้อตรวจถูกคัดลอกเข้า PmChecklistItem แล้ว
+  /// แก้แม่แบบทีหลังไม่กระทบงานที่สร้างไปแล้ว templateVersion = เวอร์ชันของแม่แบบตอนคัดลอก
+  templateId      Int?  @map("template_id")
+  templateVersion Int?  @map("template_version")
 
+  template       PmChecklistTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
   batch          PmBatch?          @relation(fields: [batchId], references: [id], onDelete: Cascade)
   asset          Asset?            @relation(fields: [assetId], references: [id])
   assignedTo     Employee?         @relation(fields: [assignedToId], references: [id])
@@ -2852,11 +2859,28 @@ model PmChecklistItem {
   /// true = เคยมีคนติ๊ก/ยกเลิกเองผ่าน UI แล้ว - auto-check engine ห้ามเขียนทับ checked อีกต่อไป
   /// (เหมือน AssetComponent.autoSyncLocked) กันไม่ให้ auto-check ไปเถียงกับสิ่งที่คนตัดสินใจแล้ว
   manualOverride Boolean @default(false) @map("manual_override")
+  /// ชนิดข้อ (ADR 0024) — คัดลอกจากแม่แบบตอนสร้าง; งานเก่าทุกแถว = passfail
+  kind     PmItemKind @default(passfail)
+  unit     String?    @db.VarChar(20)
+  minValue Decimal?   @map("min_value") @db.Decimal(12, 3)
+  maxValue Decimal?   @map("max_value") @db.Decimal(12, 3)
+  /// ข้อบังคับ — ปิดงานเป็น "ผ่าน" ไม่ได้ถ้ายังไม่ตอบ (หัวข้อกลุ่ม kind=section ไม่นับ)
+  required Boolean    @default(true)
+  /// ผลรายข้อ — source of truth; null = ยังไม่ตอบ `checked` เป็นค่าสะท้อน (pass|na ⇒ true) เขียนผ่าน
+  /// ฟังก์ชันเดียวใน pm-item-result.ts เพื่อไม่ให้ auto-check/ใบพิมพ์/inspection เดิมพัง
+  result      PmItemResult?
+  valueNumber Decimal?      @map("value_number") @db.Decimal(14, 3)
+  valueText   String?       @map("value_text") @db.VarChar(500)
+  note        String?       @db.VarChar(1000)
+  /// ใบซ่อมที่เปิดจากข้อนี้ (กันเปิดซ้ำ + โชว์ลิงก์)
+  repairTicketId Int?       @map("repair_ticket_id")
 
-  schedule PmSchedule             @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
-  events   PmChecklistItemEvent[]
+  schedule     PmSchedule             @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+  repairTicket RepairTicket?          @relation(fields: [repairTicketId], references: [id], onDelete: SetNull)
+  events       PmChecklistItemEvent[]
 
   @@index([scheduleId])
+  @@index([repairTicketId])
   @@map("pm_checklist_items")
 }
 
@@ -2867,6 +2891,8 @@ model PmChecklistItemEvent {
   itemId     Int           @map("item_id")
   source     PmCheckSource
   checked    Boolean
+  result      PmItemResult?
+  valueNumber Decimal?      @map("value_number") @db.Decimal(14, 3)
   actorEmail String?       @map("actor_email") @db.VarChar(120)
   createdAt  DateTime      @default(now()) @map("created_at")
 
@@ -2879,6 +2905,71 @@ model PmChecklistItemEvent {
 enum PmCheckSource {
   auto
   manual
+}
+
+enum PmItemKind {
+  /// หัวข้อกลุ่ม — ไม่มีคำตอบ ไม่นับ
+  section
+  /// ผ่าน / ไม่ผ่าน / N/A
+  passfail
+  /// ค่าตัวเลข + เกณฑ์ min–max (นอกเกณฑ์ = ไม่ผ่านอัตโนมัติ คำนวณฝั่ง server)
+  number
+  /// บันทึกข้อความ
+  text
+}
+
+enum PmItemResult {
+  pass
+  fail
+  na
+}
+
+enum PmCycle {
+  monthly
+  quarterly
+  yearly
+  adhoc
+}
+
+/// แม่แบบ Checklist PM (ADR 0024) — แก้ได้ที่ /pm/checklists แทนค่าคงที่ PM_TYPES ในโค้ด
+/// แก้แม่แบบ = version+1 มีผลกับงานที่สร้างใหม่เท่านั้น (ข้อถูกคัดลอกเข้า PmChecklistItem แล้ว)
+/// ปิดใช้งานแทนการลบ (PmSchedule.templateId อ้างอิงอยู่)
+model PmChecklistTemplate {
+  id          Int          @id @default(autoincrement())
+  code        String       @unique @db.VarChar(30)
+  name        String       @db.VarChar(150)
+  description String?      @db.VarChar(500)
+  deviceType  PmDeviceType @map("device_type")
+  cycle       PmCycle      @default(yearly)
+  version     Int          @default(1)
+  isActive    Boolean      @default(true) @map("is_active")
+  createdAt   DateTime     @default(now()) @map("created_at")
+  updatedAt   DateTime     @updatedAt @map("updated_at")
+
+  items     PmChecklistTemplateItem[]
+  schedules PmSchedule[]
+
+  @@index([deviceType])
+  @@map("pm_checklist_templates")
+}
+
+model PmChecklistTemplateItem {
+  id         Int        @id @default(autoincrement())
+  templateId Int        @map("template_id")
+  sortOrder  Int        @default(0) @map("sort_order")
+  kind       PmItemKind @default(passfail)
+  label      String     @db.VarChar(200)
+  unit       String?    @db.VarChar(20)
+  minValue   Decimal?   @map("min_value") @db.Decimal(12, 3)
+  maxValue   Decimal?   @map("max_value") @db.Decimal(12, 3)
+  required   Boolean    @default(true)
+  /// เกณฑ์ auto-check จาก Agent (pm-auto-check.ts) — คัดลอกเป็น PmChecklistItem.ruleKey ตอนสร้างงาน
+  ruleKey    String?    @map("rule_key") @db.VarChar(50)
+
+  template PmChecklistTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+
+  @@index([templateId])
+  @@map("pm_checklist_template_items")
 }
 
 // ─── PM FORM TEMPLATE (วางค่าทับ PDF แม่แบบ — เพิ่ม 2569-09-08 ผ่าน /wayfinder ticket T-E) ─────────

@@ -61,6 +61,8 @@ async function collect() {
     maintenanceParts: await prisma.maintenancePart.findMany(),
     assetAttachments: await prisma.assetAttachment.findMany(),
     assetInspections: await prisma.assetInspection.findMany(),
+    pmChecklistTemplates: await prisma.pmChecklistTemplate.findMany(),
+    pmChecklistTemplateItems: await prisma.pmChecklistTemplateItem.findMany(),
     pmBatches: await prisma.pmBatch.findMany(),
     pmSchedules: await prisma.pmSchedule.findMany(),
     pmChecklistItems: await prisma.pmChecklistItem.findMany(),

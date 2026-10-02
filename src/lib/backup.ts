@@ -32,7 +32,7 @@ export const EXPECTED_BACKUP_TABLE_KEYS = [
   "assetMovements", "movementAttachments", "repairTickets", "repairComments", "repairAttachments",
   "upsBatteryReplacements", "upsBatteries", "printerTonerReplacements", "assetDisposals", "assetProblemNotes",
   "maintenanceVisits", "maintenanceVisitRounds", "maintenanceSigners", "maintenanceAttachments", "maintenanceParts", "assetAttachments",
-  "assetInspections", "pmBatches", "pmSchedules", "pmChecklistItems", "pmChecklistItemEvents", "stockItems", "stockTransactions",
+  "assetInspections", "pmChecklistTemplates", "pmChecklistTemplateItems", "pmBatches", "pmSchedules", "pmChecklistItems", "pmChecklistItemEvents", "stockItems", "stockTransactions",
   "alertNotifications", "softwareLicenses", "licenseKeys", "repairRequests",
   "procurementRequests", "procurementRequestItems", "floorPlans", "floorRooms", "devicePlacements",
   "budgetLines", "expenses", "auditLogs",
@@ -122,6 +122,8 @@ async function collectAllTables() {
   const maintenanceParts = await backupPrisma.maintenancePart.findMany();
   const assetAttachments = await backupPrisma.assetAttachment.findMany();
   const assetInspections = await backupPrisma.assetInspection.findMany();
+  const pmChecklistTemplates = await backupPrisma.pmChecklistTemplate.findMany();
+  const pmChecklistTemplateItems = await backupPrisma.pmChecklistTemplateItem.findMany();
   const pmBatches = await backupPrisma.pmBatch.findMany();
   const pmSchedules = await backupPrisma.pmSchedule.findMany();
   const pmChecklistItems = await backupPrisma.pmChecklistItem.findMany();
@@ -203,7 +205,7 @@ async function collectAllTables() {
     assetTvDetails, assetPrinterDetails, assetComponents, assetMovements, movementAttachments,
     repairTickets, repairComments, repairAttachments, upsBatteryReplacements, upsBatteries, printerTonerReplacements,
     assetDisposals, assetProblemNotes, maintenanceVisits, maintenanceVisitRounds, maintenanceSigners, maintenanceAttachments, maintenanceParts,
-    assetAttachments, assetInspections, pmBatches, pmSchedules, pmChecklistItems, pmChecklistItemEvents,
+    assetAttachments, assetInspections, pmChecklistTemplates, pmChecklistTemplateItems, pmBatches, pmSchedules, pmChecklistItems, pmChecklistItemEvents,
     stockItems, stockTransactions, alertNotifications, softwareLicenses, licenseKeys,
     repairRequests, procurementRequests, procurementRequestItems, floorPlans, floorRooms, devicePlacements,
     budgetLines, expenses, auditLogs,
