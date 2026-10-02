@@ -47,6 +47,28 @@ the manual one, not the other way around.
   "ตรวจสอบพื้นที่ Disk", "อัพเดท Windows" for computers). No external vendor cost.
 _Avoid_: "PM" or "maintenance" alone when either could be meant — name the specific model.
 
+**PM Checklist Template** _(2569-10-03, ADR 0024)_: a reusable, DB-stored list of inspection items
+(`PmChecklistTemplate`, code like `CL-SRV-M`) tied to a **device type + cycle** (monthly / quarterly / yearly /
+ad-hoc), edited at `/pm/checklists`. Items are **copied** into `PmChecklistItem` when a PM is created — editing a
+template bumps its `version` and affects only PMs created afterwards, never ones already created.
+
+**PM Item kind**: `section` (group heading, not counted) · `passfail` (pass / fail / N/A) · `number` (a measured
+value with min–max thresholds and a unit) · `text` (a free-text observation). Each item also has `required`.
+
+**PM Item result** (`PmChecklistItem.result`: pass / fail / na / unanswered): the source of truth per item;
+`checked` is kept only as a derived mirror (pass|na ⇒ true). A `number` item outside its thresholds is **fail
+automatically**, decided on the server — a client-sent result for a number item is ignored. Auto-check from Agent
+data may only set "pass" or clear back to unanswered; it never writes "fail".
+
+**PM overall result**: computed from the items, never chosen by the user — no fail and every required item
+answered = "ผ่าน", otherwise "ไม่ผ่าน". A failed item must carry a cause note before the PM can close; closing
+with required items unanswered needs an explicit reason and records "ไม่ผ่าน". A failed item can open a repair
+ticket by hand (one open ticket per asset, so other failed items in the same PM link to that same ticket).
+
+**Next round** ("สร้างรอบถัดไป"): copies a PM batch or a single PM into a new one with a new date. It uses the latest
+template version (items added by hand last round carry over) or, if the template is inactive, the previous items;
+it skips retired/lost assets and assets that already have an unfinished PM. No automatic recurrence.
+
 **Agent (`AgentDevice`)**: a continuous fleet-telemetry system, not a once-a-year PM tool — its
 scheduled task heartbeats every ~20min and full-scans daily, year-round, independent of any PM
 round (feeds warranty/EDR/offline alerts, BOM auto-sync, and — see **PM Auto-Check Rule** below —
@@ -66,7 +88,7 @@ purely for the fleet dashboard's at-a-glance breakdown and has no alerting behav
 _Avoid_: conflating the two — a device can be "offline 24-48h" (Offline Tier) without yet being
 "stale" (still under the 3-day alert cutoff).
 
-**PM Auto-Check Rule** _(designed 2569-08-29, not yet implemented)_:
+**PM Auto-Check Rule** _(designed + implemented 2569-08-29; see ADR 0009)_:
 A `PmChecklistItem` may carry a stable `ruleKey` (e.g. `disk_free_space`) distinct from its
 Thai display label, binding it to a threshold an admin sets on a settings page — scoped per PM
 device type (computer vs server can have different thresholds for the same rule) from the start.

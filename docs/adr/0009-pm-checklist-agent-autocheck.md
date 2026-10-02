@@ -22,5 +22,7 @@ display label — items with no Agent-observable signal (e.g. "ทำควา�
 philosophy already established for Agent → BOM auto-sync (`syncBomFromAgent`, decided 2569-08-25):
 Agent telemetry augments a human process, it never silently overrides it.
 
-Not yet implemented — decided in a `/grill-with-docs` session on 2569-08-29 (see `CONTEXT.md` →
-**PM Auto-Check Rule**). Migration, settings UI, and the check engine are future work.
+Implemented 2569-08-29 (migration `20260829140000_pm_checklist_auto_check`, engine `src/lib/pm-auto-check*.ts`,
+settings page `/settings/pm-auto-check`) — decided in a `/grill-with-docs` session the same day (see `CONTEXT.md` →
+**PM Auto-Check Rule**). Extended by ADR 0024: auto-check now writes the per-item `result` (only "pass" or cleared) and
+leaves non-pass/fail items alone.
