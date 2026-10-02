@@ -24,6 +24,7 @@ import budgetProjectOverrun from "./rules/budget-project-overrun";
 import softwareLicenseOverallocated from "./rules/software-license-overallocated";
 import softwareLicenseExpiring from "./rules/software-license-expiring";
 import ideaRejectedStillPublished from "./rules/idea-rejected-still-published";
+import rcaClosedUnsettled from "./rules/rca-closed-unsettled";
 import repairReplacedWithoutSerial from "./rules/repair-replaced-without-serial";
 import repairClosedWithoutOutcome from "./rules/repair-closed-without-outcome";
 import repairReturnedBeforeSent from "./rules/repair-returned-before-sent";
@@ -60,4 +61,5 @@ export const RULES: Rule[] = [
   softwareLicenseOverallocated,
   softwareLicenseExpiring,
   ideaRejectedStillPublished,
+  rcaClosedUnsettled,
 ];

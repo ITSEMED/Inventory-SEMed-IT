@@ -10,7 +10,7 @@ import { expenseNet } from "@/lib/budget-expense-totals";
 import { formatCurrency } from "@/lib/utils";
 
 type ActionResult = { ok: boolean; error?: string };
-export type TrashKind = "employee" | "department" | "software" | "request" | "procurement" | "asset" | "access_request" | "design_request" | "idea" | "budget_project" | "expense" | "budget_line" | "pm_batch" | "pm_schedule" | "contract";
+export type TrashKind = "employee" | "department" | "software" | "request" | "procurement" | "asset" | "access_request" | "design_request" | "idea" | "budget_project" | "expense" | "budget_line" | "pm_batch" | "pm_schedule" | "contract" | "rca_case";
 
 const CATEGORY_LABEL: Record<string, string> = {
   "01": "คอมพิวเตอร์", "02": "จอมอนิเตอร์", "03": "คีย์บอร์ด/เมาส์", "04": "อุปกรณ์เสริม", "05": "UPS",
@@ -27,7 +27,7 @@ export async function listTrash() {
   // ถังขยะสะสมตลอดอายุองค์กรไม่มีการล้างทิ้ง — ทุก query cap ไว้ที่ 200 แถวล่าสุดเหมือน
   // deletedAssetSnapshot ด้านล่าง (เดิม cap ไว้ตัวเดียว อีก 6 ตัวไม่มี take เลย โตไม่มีขีดจำกัด)
   const TRASH_CAP = 200;
-  const [employees, departments, software, requests, procurements, assets, accessRequests, designRequests, ideas, budgetProjects, expenses, budgetLines, pmBatches, pmSchedules, contracts] = await Promise.all([
+  const [employees, departments, software, requests, procurements, assets, accessRequests, designRequests, ideas, budgetProjects, expenses, budgetLines, pmBatches, pmSchedules, contracts, rcaCases] = await Promise.all([
     prisma.employee.findMany({
       where: { deletedAt: { not: null } },
       select: { id: true, fullName: true, employeeCode: true, deletedAt: true, _count: { select: { assignedAssets: true } } },
@@ -120,6 +120,12 @@ export async function listTrash() {
       orderBy: { deletedAt: "desc" },
       take: TRASH_CAP,
     }),
+    prisma.rcaCase.findMany({
+      where: { deletedAt: { not: null } },
+      select: { id: true, caseNo: true, title: true, deletedAt: true },
+      orderBy: { deletedAt: "desc" },
+      take: TRASH_CAP,
+    }),
   ]);
   return {
     employees: employees.map((e) => ({ id: e.id, label: e.fullName, sub: [e.employeeCode, e._count.assignedAssets > 0 ? `${e._count.assignedAssets} อุปกรณ์` : null].filter(Boolean).join(" · "), deletedAt: e.deletedAt!.toISOString() })),
@@ -155,6 +161,12 @@ export async function listTrash() {
       id: r.id,
       label: r.requestNo,
       sub: [r.requesterName, r.title].filter(Boolean).join(" · "),
+      deletedAt: r.deletedAt!.toISOString(),
+    })),
+    rcaCases: rcaCases.map((r) => ({
+      id: r.id,
+      label: r.caseNo,
+      sub: r.title,
       deletedAt: r.deletedAt!.toISOString(),
     })),
     ideas: ideas.map((i) => ({
@@ -310,6 +322,7 @@ export async function restoreItem(kind: TrashKind, id: number): Promise<ActionRe
     else if (kind === "procurement") await prisma.procurementRequest.update({ where: { id }, data: { deletedAt: null } });
     else if (kind === "access_request") await prisma.accessRequest.update({ where: { id }, data: { deletedAt: null } });
     else if (kind === "design_request") await prisma.designRequest.update({ where: { id }, data: { deletedAt: null } });
+    else if (kind === "rca_case") await prisma.rcaCase.update({ where: { id }, data: { deletedAt: null } });
     else if (kind === "idea") await prisma.improvementIdea.update({ where: { id }, data: { deletedAt: null } });
     else if (kind === "budget_project") await prisma.budgetProject.update({ where: { id }, data: { deletedAt: null } });
     else if (kind === "expense") await prisma.expense.update({ where: { id }, data: { deletedAt: null } });
@@ -329,7 +342,7 @@ export async function restoreItem(kind: TrashKind, id: number): Promise<ActionRe
     }
     else await prisma.softwareLicense.update({ where: { id }, data: { deletedAt: null } });
     await logAudit({ entity: kind, entityId: id, action: "update", byEmail: email, summary: "กู้คืนจากถังขยะ" });
-    revalidatePath("/settings"); revalidatePath("/settings/trash"); revalidatePath("/software"); revalidatePath("/repairs/requests"); revalidatePath("/procurement"); revalidatePath("/access-requests"); revalidatePath("/design"); revalidatePath("/ideas"); revalidatePath("/budget", "layout"); revalidatePath("/pm"); revalidatePath("/contracts", "layout"); revalidatePath("/vendors", "layout");
+    revalidatePath("/settings"); revalidatePath("/settings/trash"); revalidatePath("/software"); revalidatePath("/repairs/requests"); revalidatePath("/procurement"); revalidatePath("/access-requests"); revalidatePath("/design"); revalidatePath("/ideas"); revalidatePath("/rca", "layout"); revalidatePath("/budget", "layout"); revalidatePath("/pm"); revalidatePath("/contracts", "layout"); revalidatePath("/vendors", "layout");
     return { ok: true };
   } catch (e) { return { ok: false, error: (e as Error).message }; }
 }
@@ -379,6 +392,12 @@ export async function purgeItem(kind: TrashKind, id: number): Promise<ActionResu
     // เอง (onDelete: Cascade) ถ้าไอเดียนี้เคยถูกยกเป็นโครงการแล้ว FK ของ budget_projects.idea_id
     // เป็น ON DELETE SET NULL — โครงการยังอยู่ปกติ แค่ลิงก์ย้อนกลับหายไป
     else if (kind === "idea") await prisma.improvementIdea.delete({ where: { id } });
+    // cascade ลบ capa_actions/capa_attachments (แถว) — ไฟล์หลักฐานจริงต้อง purgeMedia เอง · เรื่องที่อ้าง parentCaseId ถึงเคสนี้เป็น SET NULL
+    else if (kind === "rca_case") {
+      const files = await prisma.capaAttachment.findMany({ where: { action: { rcaCaseId: id } }, select: { filePath: true } });
+      await prisma.rcaCase.delete({ where: { id } });
+      await purgeMedia(files.map((f) => f.filePath));
+    }
     // cascade ลบกิจกรรม/ผลงานรายสัปดาห์/ปัญหา/คำขอแก้ไข/ไฟล์แนบ (onDelete: Cascade ทุกตารางลูก)
     // — ไฟล์แนบยังต้อง purgeMedia เองเพราะ cascade ลบแค่แถวในตาราง ไม่ลบไฟล์จริงใน storage
     else if (kind === "budget_project") {
