@@ -93,8 +93,24 @@ const THAI_MONTHS = [
   "มกราคม", "กุมภาพันธ์", "มีนาคม", "เมษายน", "พฤษภาคม", "มิถุนายน",
   "กรกฎาคม", "สิงหาคม", "กันยายน", "ตุลาคม", "พฤศจิกายน", "ธันวาคม",
 ];
+const THAI_SHORT_MONTHS = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
 const WEEKDAYS = ["อา", "จ", "อ", "พ", "พฤ", "ศ", "ส"];
 const MS_PER_DAY = 86400000;
+
+type CalView = "month" | "week" | "list";
+
+/** วันอาทิตย์ของสัปดาห์ที่มีวันนั้น (ปฏิทินไทยเริ่มสัปดาห์วันอาทิตย์ เหมือนหัวตารางเดือน) */
+function weekStartOf(d: Date): Date {
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate() - d.getDay());
+}
+
+function weekRangeLabel(a: Date, b: Date): string {
+  const sameMonth = a.getMonth() === b.getMonth() && a.getFullYear() === b.getFullYear();
+  const mon = (d: Date) => THAI_SHORT_MONTHS[d.getMonth()];
+  return sameMonth
+    ? `${a.getDate()}–${b.getDate()} ${mon(b)} ${b.getFullYear() + 543}`
+    : `${a.getDate()} ${mon(a)}${a.getFullYear() !== b.getFullYear() ? ` ${a.getFullYear() + 543}` : ""} – ${b.getDate()} ${mon(b)} ${b.getFullYear() + 543}`;
+}
 
 function startOfDay(d: Date): Date {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate());
@@ -118,6 +134,8 @@ function EventCalendarInner({ events, kindMeta, maxPerDay = 3, limitedToWindow =
   const { params, set } = useUrlState();
   const today = useMemo(() => new Date(), []);
   const [cursor, setCursor] = useState(() => new Date(today.getFullYear(), today.getMonth(), 1));
+  /* มุมมองสัปดาห์ (C4): วันอาทิตย์ต้นสัปดาห์ที่ดูอยู่ — แยกจาก cursor (เดือน) เพราะสัปดาห์คร่อมเดือนได้ */
+  const [weekStart, setWeekStart] = useState(() => weekStartOf(today));
   /* ชิปที่ปิดไว้เก็บใน URL — รีเฟรชหรือกด Back แล้วไม่รีเซ็ต และส่งลิงก์ "เฉพาะงาน PM" ให้คนอื่นได้
      เก็บเป็น "ชนิดที่ซ่อน" ไม่ใช่ "ชนิดที่แสดง" เพื่อให้ URL เปล่า = แสดงทุกอย่างเสมอ */
   const hiddenKinds = useMemo(() => new Set((params.get("hide") ?? "").split(",").filter(Boolean)), [params]);
@@ -138,11 +156,19 @@ function EventCalendarInner({ events, kindMeta, maxPerDay = 3, limitedToWindow =
      รีเฟรช/กด Back ทีเดียวเด้งกลับเป็นตารางเดือนที่ใช้งานบนมือถือไม่ได้ทุกครั้ง (ผู้ใช้แจ้ง 2569-08-30)
      ถ้ามีค่าใน URL แล้ว server กับ client จะเรนเดอร์ตรงกันตั้งแต่แรก ไม่ต้องรอ effect สลับให้ด้วย */
   const urlView = params.get("view");
-  const [view, setView] = useState<"month" | "list">(urlView === "list" || urlView === "month" ? urlView : "month");
+  const [view, setView] = useState<CalView>(urlView === "list" || urlView === "month" || urlView === "week" ? urlView : "month");
   useEffect(() => {
     if (!urlView && window.innerWidth < 900) setView("list");
   }, [urlView]);
-  function changeView(v: "month" | "list") {
+  function changeView(v: CalView) {
+    // เปลี่ยนระหว่างเดือน↔สัปดาห์แล้วต้องไม่เด้งไปที่อื่น: เดือน→สัปดาห์ = สัปดาห์ของวันนี้ (ถ้าดูเดือนปัจจุบันอยู่)
+    // ไม่งั้นสัปดาห์แรกของเดือนที่ดู · สัปดาห์→เดือน = เดือนของสัปดาห์ที่ดูอยู่
+    if (v === "week" && view !== "week") {
+      const inThisMonth = year === today.getFullYear() && month === today.getMonth();
+      setWeekStart(weekStartOf(inThisMonth ? today : new Date(year, month, 1)));
+    } else if (v === "month" && view === "week") {
+      setCursor(new Date(weekStart.getFullYear(), weekStart.getMonth(), 1));
+    }
     setView(v);
     set({ view: v }, "replace");
   }
@@ -192,8 +218,9 @@ function EventCalendarInner({ events, kindMeta, maxPerDay = 3, limitedToWindow =
   /* จำนวนรายการต่อชนิดในเดือนที่ดู — นับจาก events ทั้งหมด (ไม่ใช่ visibleEvents) ไม่งั้นปิดชิปแล้วเลขกลายเป็น 0
      ทั้งที่งานยังมีอยู่ · งานช่วงหลายวันนับเป็น 1 รายการ (เหมือน monthTotal) */
   const kindMonthCounts = useMemo(() => {
-    const monthStart = new Date(year, month, 1).getTime();
-    const monthEnd = new Date(year, month + 1, 0).getTime();
+    // นับตามช่วงที่ดูอยู่: มุมมองสัปดาห์นับเฉพาะสัปดาห์นั้น (ไม่งั้นชิปบอกเลขทั้งเดือนทั้งที่จอโชว์แค่ 7 วัน)
+    const monthStart = view === "week" ? weekStart.getTime() : new Date(year, month, 1).getTime();
+    const monthEnd = view === "week" ? weekStart.getTime() + 6 * MS_PER_DAY : new Date(year, month + 1, 0).getTime();
     const counts = new Map<string, number>();
     for (const e of events) {
       const start = startOfDay(new Date(e.date)).getTime();
@@ -202,7 +229,7 @@ function EventCalendarInner({ events, kindMeta, maxPerDay = 3, limitedToWindow =
       counts.set(e.kind, (counts.get(e.kind) ?? 0) + 1);
     }
     return counts;
-  }, [events, year, month]);
+  }, [events, year, month, view, weekStart]);
 
   /* ส่งออก .ics (C5) — ชนิดที่ปิดชิปไว้ไม่ถูกส่งออก (ส่งออกตามที่เห็น) · ทั้งช่วงที่โหลดมา ไม่ใช่เฉพาะเดือนที่ดู
      เพื่อเอาเข้า Outlook/Google Calendar ครั้งเดียวได้หลายเดือน */
@@ -217,6 +244,19 @@ function EventCalendarInner({ events, kindMeta, maxPerDay = 3, limitedToWindow =
     );
     triggerDownload(new Blob([ics], { type: "text/calendar;charset=utf-8" }), "ปฏิทินงาน.ics");
   }
+
+  const holidayByDate = useMemo(() => new Map(holidays.map((h) => [h.date.slice(0, 10), h.name])), [holidays]);
+
+  const weekEnd = new Date(weekStart.getFullYear(), weekStart.getMonth(), weekStart.getDate() + 6);
+  const weekTotal = useMemo(() => {
+    const ws = weekStart.getTime(), we = ws + 6 * MS_PER_DAY;
+    return visibleEvents.filter((e) => {
+      const st = startOfDay(new Date(e.date)).getTime();
+      const en = e.endDate ? startOfDay(new Date(e.endDate)).getTime() : st;
+      return en >= ws && st <= we;
+    }).length;
+  }, [visibleEvents, weekStart]);
+  const isCurrentWeek = weekStart.getTime() === weekStartOf(today).getTime();
 
   const agenda = useMemo(() => buildAgenda(visibleEvents, today, year, month), [visibleEvents, today, year, month]);
 
@@ -241,18 +281,20 @@ function EventCalendarInner({ events, kindMeta, maxPerDay = 3, limitedToWindow =
           จอกว้างใช้ sm:contents ให้ปุ่มกลับไปขนาบชื่อเดือนเหมือนเดิม */}
       <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
         <div className="order-2 flex items-center justify-between gap-2 sm:contents">
-          <button onClick={() => setCursor(new Date(year, month - 1, 1))} className="flex min-h-[44px] touch-manipulation items-center gap-1 rounded-lg border border-border px-2.5 py-1.5 text-xs text-muted-foreground hover:text-foreground sm:order-1 sm:min-h-[36px]">
-            <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" /> เดือนก่อน
+          <button onClick={() => (view === "week" ? setWeekStart(new Date(weekStart.getFullYear(), weekStart.getMonth(), weekStart.getDate() - 7)) : setCursor(new Date(year, month - 1, 1)))} className="flex min-h-[44px] touch-manipulation items-center gap-1 rounded-lg border border-border px-2.5 py-1.5 text-xs text-muted-foreground hover:text-foreground sm:order-1 sm:min-h-[36px]">
+            <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" /> {view === "week" ? "สัปดาห์ก่อน" : "เดือนก่อน"}
           </button>
-          <button onClick={() => setCursor(new Date(year, month + 1, 1))} className="flex min-h-[44px] touch-manipulation items-center gap-1 rounded-lg border border-border px-2.5 py-1.5 text-xs text-muted-foreground hover:text-foreground sm:order-3 sm:min-h-[36px]">
-            เดือนถัดไป <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+          <button onClick={() => (view === "week" ? setWeekStart(new Date(weekStart.getFullYear(), weekStart.getMonth(), weekStart.getDate() + 7)) : setCursor(new Date(year, month + 1, 1)))} className="flex min-h-[44px] touch-manipulation items-center gap-1 rounded-lg border border-border px-2.5 py-1.5 text-xs text-muted-foreground hover:text-foreground sm:order-3 sm:min-h-[36px]">
+            {view === "week" ? "สัปดาห์ถัดไป" : "เดือนถัดไป"} <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
         </div>
         <div className="order-1 flex items-center gap-2 sm:order-2">
-          <p className="font-manrope text-sm font-semibold text-foreground">{THAI_MONTHS[month]} {year + 543} · {monthTotal} รายการ</p>
-          {!isCurrentMonth && (
+          <p className="font-manrope text-sm font-semibold text-foreground">
+            {view === "week" ? `${weekRangeLabel(weekStart, weekEnd)} · ${weekTotal} รายการ` : `${THAI_MONTHS[month]} ${year + 543} · ${monthTotal} รายการ`}
+          </p>
+          {(view === "week" ? !isCurrentWeek : !isCurrentMonth) && (
             <button
-              onClick={() => setCursor(new Date(today.getFullYear(), today.getMonth(), 1))}
+              onClick={() => (view === "week" ? setWeekStart(weekStartOf(today)) : setCursor(new Date(today.getFullYear(), today.getMonth(), 1)))}
               className="rounded-lg border border-primary/30 bg-primary/[0.07] px-2 py-1 text-2xs font-medium text-primary hover:bg-primary/[0.12]"
             >
               วันนี้
@@ -262,9 +304,11 @@ function EventCalendarInner({ events, kindMeta, maxPerDay = 3, limitedToWindow =
       </div>
 
       {/* หน้าที่ดึงข้อมูลเฉพาะช่วงรอบวันนี้ — เลื่อนเลยแล้วต้องบอก ไม่งั้นเดือนว่างเพราะไม่ได้โหลดดูเหมือนไม่มีงาน */}
-      {limitedToWindow && isOutsideCalendarWindow(year, month, today) && (
+      {limitedToWindow && (view === "week"
+        ? isOutsideCalendarWindow(weekStart.getFullYear(), weekStart.getMonth(), today) || isOutsideCalendarWindow(weekEnd.getFullYear(), weekEnd.getMonth(), today)
+        : isOutsideCalendarWindow(year, month, today)) && (
         <p role="status" className="mb-3 rounded-lg border border-warm/30 bg-warm/10 px-3 py-2 text-xs text-foreground">
-          เดือนนี้อยู่นอกช่วงที่ปฏิทินดึงข้อมูล (ย้อนหลัง {CALENDAR_WINDOW.back} เดือน – ล่วงหน้า {CALENDAR_WINDOW.ahead} เดือนจากวันนี้) จึงไม่แสดงรายการ — ไม่ได้แปลว่าไม่มีงาน
+          {view === "week" ? "สัปดาห์นี้" : "เดือนนี้"}อยู่นอกช่วงที่ปฏิทินดึงข้อมูล (ย้อนหลัง {CALENDAR_WINDOW.back} เดือน – ล่วงหน้า {CALENDAR_WINDOW.ahead} เดือนจากวันนี้) จึงไม่แสดงรายการ — ไม่ได้แปลว่าไม่มีงาน
         </p>
       )}
 
@@ -301,7 +345,7 @@ function EventCalendarInner({ events, kindMeta, maxPerDay = 3, limitedToWindow =
           <CalendarPlus className="h-3.5 w-3.5" aria-hidden="true" /> ส่งออก .ics
         </button>
         <div className="flex items-center gap-1 rounded-full border border-border p-0.5" role="group" aria-label="มุมมองปฏิทิน">
-          {([["month", "เดือน", CalendarDays], ["list", "รายการ", List]] as const).map(([v, label, Icon]) => (
+          {([["month", "เดือน", CalendarDays], ["week", "สัปดาห์", CalendarRange], ["list", "รายการ", List]] as const).map(([v, label, Icon]) => (
             <button
               key={v}
               type="button"
@@ -320,6 +364,8 @@ function EventCalendarInner({ events, kindMeta, maxPerDay = 3, limitedToWindow =
 
       {view === "list" ? (
         <AgendaList agenda={agenda} kindMeta={kindMeta} year={year} month={month} onOpen={setOpenEvent} />
+      ) : view === "week" ? (
+        <WeekView weekStart={weekStart} events={visibleEvents} kindMeta={kindMeta} today={today} holidayByDate={holidayByDate} onOpen={setOpenEvent} />
       ) : (
       <>
       {/* เดือนที่ว่างทั้งเดือน: ตารางเปล่าอย่างเดียวดูเหมือนระบบพัง — บอกว่าปฏิทินนี้ดึงอะไรมาแสดงบ้าง */}
@@ -678,8 +724,8 @@ function EventDetailDialog({
                 {formatDate(start)}{spansDays && end ? ` – ${formatDate(end)}` : ""}
               </dd>
             </div>
-            {(event.detail ?? []).map((d) => (
-              <div key={d.label} className="flex gap-2 text-xs">
+            {(event.detail ?? []).map((d, di) => (
+              <div key={`${d.label}-${di}`} className="flex gap-2 text-xs">
                 <dt className="w-24 shrink-0 text-muted-foreground">{d.label}</dt>
                 <dd className="min-w-0 flex-1 break-words text-foreground">
                   {d.kind === "phone" ? (
@@ -787,5 +833,87 @@ function AgendaList({
         );
       })}
     </ol>
+  );
+}
+
+/**
+ * มุมมองสัปดาห์ (C4) — 7 วัน ไม่ตัดรายการเป็น "+N เพิ่มเติม" (มีที่พอ) · lg ขึ้นไปเป็น 7 คอลัมน์
+ * ต่ำกว่านั้นเรียงเป็นรายวันแนวตั้ง (7 คอลัมน์บนมือถือกว้างไม่พอใส่ชื่องาน)
+ * ใช้ปุ่มเปิด popup แบบเดียวกับตารางเดือน และสไตล์ต่อชนิดงานจาก kindMeta ชุดเดียวกัน
+ */
+function WeekView({ weekStart, events, kindMeta, today, holidayByDate, onOpen }: {
+  weekStart: Date;
+  events: CalendarEvent[];
+  kindMeta: Record<string, CalendarKindMeta>;
+  today: Date;
+  holidayByDate: Map<string, string>;
+  onOpen: (e: CalendarEvent) => void;
+}) {
+  const days = Array.from({ length: 7 }, (_, i) => new Date(weekStart.getFullYear(), weekStart.getMonth(), weekStart.getDate() + i));
+  const key = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const todayKey = key(today);
+
+  return (
+    <div className="grid grid-cols-1 gap-2 lg:grid-cols-7 lg:gap-0 lg:overflow-hidden lg:rounded-xl lg:border-l lg:border-t lg:border-border">
+      {days.map((d, i) => {
+        const t = startOfDay(d).getTime();
+        const items = events
+          .filter((e) => {
+            const st = startOfDay(new Date(e.date)).getTime();
+            const en = e.endDate ? startOfDay(new Date(e.endDate)).getTime() : st;
+            return t >= st && t <= en;
+          })
+          .sort((a, b) => (a.sortTime ?? "99:99").localeCompare(b.sortTime ?? "99:99"));
+        const isToday = key(d) === todayKey;
+        const holiday = holidayByDate.get(key(d));
+        return (
+          <section
+            key={key(d)}
+            aria-label={`${WEEKDAYS[i]} ${d.getDate()} ${THAI_MONTHS[d.getMonth()]}${holiday ? ` วันหยุด ${holiday}` : ""} — ${items.length} รายการ`}
+            className={cn(
+              "rounded-xl border border-border p-2 lg:min-h-[260px] lg:rounded-none lg:border-0 lg:border-b lg:border-r",
+              (i === 0 || i === 6) && !isToday && "bg-foreground/[0.015]",
+              holiday && !isToday && "bg-destructive/[0.07]",
+              isToday && "bg-primary/[0.06] ring-1 ring-inset ring-primary/50",
+            )}
+          >
+            <header className="mb-2 flex items-center justify-between gap-2">
+              <span className={cn("text-xs font-semibold", i === 0 ? "text-destructive" : i === 6 ? "text-primary" : "text-muted-foreground")}>
+                {WEEKDAYS[i]}
+              </span>
+              <span className={cn("flex h-6 min-w-6 items-center justify-center rounded-full px-1 text-xs", isToday ? "bg-primary font-semibold text-primary-foreground" : "text-foreground/75")}>
+                {d.getDate()}
+              </span>
+            </header>
+            {holiday && <p className="mb-1.5 text-2xs font-medium text-destructive">หยุด · {holiday}</p>}
+            {items.length === 0 ? (
+              <p className="text-2xs text-muted-foreground/60 lg:hidden">ไม่มีรายการ</p>
+            ) : (
+              <div className="space-y-1">
+                {items.map((e, idx) => {
+                  const meta = kindMeta[e.kind];
+                  const Icon = meta?.icon ? KIND_ICON[meta.icon] : Circle;
+                  const timing = eventTiming(e, today);
+                  return (
+                    <button
+                      key={`${e.key}-${idx}`}
+                      type="button"
+                      onClick={() => onOpen(e)}
+                      aria-label={timing === "overdue" ? `ดูรายละเอียด ${e.label} (เกินกำหนด)` : `ดูรายละเอียด ${e.label}`}
+                      className={cn("flex min-h-11 w-full items-start gap-1.5 rounded px-1.5 py-1.5 text-left text-xs font-medium leading-snug transition-opacity hover:opacity-80 lg:min-h-0", meta?.cls)}
+                      title={e.label}
+                    >
+                      <Icon className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />
+                      {timing === "overdue" && <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0 text-destructive" aria-hidden="true" />}
+                      <span className="min-w-0 break-words">{e.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        );
+      })}
+    </div>
   );
 }
