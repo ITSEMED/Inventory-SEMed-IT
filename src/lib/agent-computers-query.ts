@@ -1,3 +1,4 @@
+import { osSupportStatus } from "@/lib/os-support";
 import { prisma } from "@/lib/prisma";
 import type { AgentChangeKind, AgentChangeSeverity } from "@prisma/client";
 import { isStalePatch } from "@/lib/agent-computers/change-detection";
@@ -318,6 +319,8 @@ export type WindowsVersionGroup = {
   count: number;
   online: number;
   offline: number;
+  /** จำนวนเครื่องในกลุ่มที่หมดการสนับสนุน (ดู os-support.ts) */
+  eosCount: number;
   devices: FleetDeviceRef[];
 };
 
@@ -339,7 +342,7 @@ export type AgentFleetSummary = {
  * ยี่ห้อ/รุ่นเป็นแค่ตัวเลขสรุป (นับ distinct) ไม่ทำ breakdown ราย item ตามที่ตกลงกันไว้ */
 export async function getAgentFleetSummary(): Promise<AgentFleetSummary> {
   const devices = await prisma.agentDevice.findMany({
-    select: { id: true, hostname: true, manufacturer: true, model: true, osName: true, lastHeartbeatAt: true, firstSeenAt: true },
+    select: { id: true, hostname: true, manufacturer: true, model: true, osName: true, osRelease: true, lastHeartbeatAt: true, firstSeenAt: true },
   });
 
   const offlineTierCounts: Record<OfflineTier, number> = {
@@ -365,8 +368,9 @@ export async function getAgentFleetSummary(): Promise<AgentFleetSummary> {
 
     if (!d.osName) { unknownOsCount++; continue; }
     const online = tier === "online";
-    const g = groups.get(d.osName) ?? { osName: d.osName, count: 0, online: 0, offline: 0, devices: [] };
+    const g = groups.get(d.osName) ?? { osName: d.osName, count: 0, online: 0, offline: 0, eosCount: 0, devices: [] };
     g.count++;
+    if (osSupportStatus(d.osName, d.osRelease) === "eos") g.eosCount++;
     if (online) g.online++; else g.offline++;
     g.devices.push({ id: d.id, hostname: d.hostname });
     groups.set(d.osName, g);

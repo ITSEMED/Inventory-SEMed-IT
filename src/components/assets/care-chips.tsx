@@ -18,7 +18,7 @@ export function CareChips({ rules, counts, active, onToggle }: {
   onToggle: (key: string | null) => void;
 }) {
   return (
-    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+    <div className={rules.length >= 5 ? "grid grid-cols-2 gap-2 sm:grid-cols-5" : "grid grid-cols-2 gap-2 sm:grid-cols-4"}>
       {rules.map((rule) => {
         const n = counts[rule.key] ?? 0;
         const tone = TONE[rule.tone];

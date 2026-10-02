@@ -47,6 +47,8 @@ export type AssetRow = {
   deviceType?: string | null;
   osLicenseType?: string | null;
   edrInstalled?: boolean | null;
+  /** heartbeat ล่าสุดของ Agent ที่ผูกกับเครื่องนี้ (null = ไม่มี Agent ผูก) */
+  agentLastSeen?: string | null;
   phoneNumber?: string | null;
   imei?: string | null;
   numberLabel?: string | null;

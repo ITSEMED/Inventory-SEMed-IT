@@ -14,6 +14,7 @@ type CachedAssetRow = Omit<AssetRow, "photoUrl"> & { photoPath: string | null };
 // ทุกหมวดจึงได้ null เปล่าๆ ทุกแถว — ดึงเฉพาะหมวดที่ใช้จริง ลดทั้งเวลา query และขนาดข้อมูลที่ส่ง
 const NEEDS: Record<string, readonly string[]> = {
   computerSpecs:  ["01"],
+  agentDevice:    ["01"],
   upsDetails:     ["05"],
   mobileDetails:  ["07", "09"],
   networkDetails: ["10", "11", "13"],
@@ -55,6 +56,7 @@ const getCachedCategoryAssets = unstable_cache(
         assignedEmployee: { select: { fullName: true, nickname: true } },
         site: { select: { name: true, code: true } },
         vendor: { select: { name: true } },
+        ...(needs("agentDevice", code) && { agentDevice: { select: { lastHeartbeatAt: true } } }),
         ...(needs("upsDetails", code) && { upsDetails: { select: { nextBatteryChangeDate: true } } }),
         ...(needs("computerSpecs", code) && { computerSpecs: { select: { deviceType: true, cpu: true, ram: true, osLicenseType: true, edrInstalled: true } } }),
         ...(needs("mobileDetails", code) && { mobileDetails: { select: { phoneNumber: true, imei: true, simPackage: true, simPackagePrice: true, simBillingCycle: true, numberLabel: true } } }),
@@ -88,6 +90,7 @@ const getCachedCategoryAssets = unstable_cache(
     mobileDetails: { phoneNumber: string | null; imei: string | null; simPackage: string | null; simPackagePrice: unknown; simBillingCycle: string | null; numberLabel: string | null } | null;
     networkDetails: { ipAddress: string | null; port: number | null; deviceNumber: number | null; label: string | null } | null;
     phoneDetails: { phoneNumber: string | null } | null;
+    agentDevice: { lastHeartbeatAt: Date | null } | null;
     linkedChildren: { assetId: string; brand: string | null; series: string | null; screenSize: string | null }[];
   }>;
 
@@ -119,6 +122,8 @@ const getCachedCategoryAssets = unstable_cache(
     deviceType: a.computerSpecs?.deviceType ?? null,
     osLicenseType: a.computerSpecs?.osLicenseType ?? null,
     edrInstalled: a.computerSpecs?.edrInstalled ?? null,
+    // ISO string (ไม่ใช่ Date) — แถวนี้ผ่าน unstable_cache ซึ่งแปลง Date เป็น string ตอน cache hit
+    agentLastSeen: a.agentDevice?.lastHeartbeatAt?.toISOString() ?? null,
     phoneNumber: a.mobileDetails?.phoneNumber ?? null,
     imei: a.mobileDetails?.imei ?? null,
     numberLabel: a.mobileDetails?.numberLabel ?? null,

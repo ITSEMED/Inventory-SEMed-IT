@@ -153,6 +153,11 @@ export default async function AgentComputersOverviewPage() {
                     <div className="rounded-xl border border-border p-3 transition-colors hover:border-primary/40 hover:bg-muted/20">
                       <div className="mb-1.5 flex items-center justify-between gap-2 text-sm">
                         <span className="min-w-0 truncate font-medium text-foreground">{g.osName}</span>
+                        {g.eosCount > 0 && (
+                          <span className="shrink-0 rounded-md border border-destructive/40 bg-destructive/10 px-1.5 text-2xs font-semibold text-destructive">
+                            หมดการสนับสนุน{g.eosCount === g.count ? "" : ` ${g.eosCount} เครื่อง`}
+                          </span>
+                        )}
                         <span className="shrink-0 font-semibold tabular-nums text-foreground">{g.count}</span>
                       </div>
                       <div className="h-2 overflow-hidden rounded-full bg-muted/40">

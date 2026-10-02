@@ -76,12 +76,14 @@ const dueWithin = (d: string | Date | null | undefined, days: number, nowMs: num
 };
 
 /** คลังกฎ "ต้องดูแล" ที่ใช้ซ้ำได้ทุกหมวด */
-export const CARE: Record<"warrantyExpired" | "unassigned" | "inRepair" | "noEdr" | "batteryDue", CareRule> = {
+export const CARE: Record<"warrantyExpired" | "unassigned" | "inRepair" | "noEdr" | "batteryDue" | "agentStale", CareRule> = {
   warrantyExpired: { key: "warrantyExpired", label: "ประกันหมดอายุ", tone: "red",    match: (r, now) => isExpired(r.warrantyEnd, now) },
   noEdr:           { key: "noEdr",           label: "ไม่มี EDR",     tone: "orange", match: (r) => r.edrInstalled === false },
   unassigned:      { key: "unassigned",      label: "ยังไม่ผูกผู้ใช้", tone: "slate",  match: (r) => !r.assignedEmployee },
   inRepair:        { key: "inRepair",        label: "กำลังซ่อม",     tone: "amber",  // เกณฑ์เดียวกับชิป "ซ่อม" ในแถว (ใบซ่อมที่เปิดอยู่) — ไม่ใช่ status="repair" ซึ่งหลุดจากกันได้
     match: (r) => r.openRepair != null },
+  // ผูก Agent ไว้แล้วแต่เงียบเกิน 14 วัน (เครื่องปิดยาว/ถอด Agent/ย้ายออก) — ไม่นับเครื่องที่ไม่เคยผูก Agent
+  agentStale:      { key: "agentStale",      label: "Agent ไม่รายงานตัว", tone: "orange", match: (r, now) => r.agentLastSeen != null && now - new Date(r.agentLastSeen).getTime() > 14 * 86_400_000 },
   batteryDue:      { key: "batteryDue",      label: "แบตครบกำหนด",   tone: "orange", match: (r, now) => dueWithin(r.upsNextBattery, 30, now) },
 };
 
@@ -108,7 +110,7 @@ export const ROW_CONFIG: Partial<Record<RowVariant, RowConfig>> = {
       return out;
     },
     covered: ["deviceType", "deviceName", "os", "edr"],
-    care: [CARE.warrantyExpired, CARE.noEdr, CARE.unassigned, CARE.inRepair],
+    care: [CARE.warrantyExpired, CARE.noEdr, CARE.agentStale, CARE.unassigned, CARE.inRepair],
   },
 
   monitor: {
