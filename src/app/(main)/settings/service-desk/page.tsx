@@ -89,7 +89,7 @@ export default async function ServiceDeskSettingsPage({ searchParams }: { search
                       <td className="py-1.5 pr-3 tabular-nums">{e.respond}</td>
                       <td className="py-1.5 pr-3 tabular-nums">{e.resolve}</td>
                       <td className="py-1.5 text-right">
-                        <a href={`/settings/service-desk?tab=streams&edit=${e.id}`} className="tap-target text-xs font-medium text-primary underline-offset-2 hover:underline">แก้ไข</a>
+                        <a href={`/settings/service-desk?tab=streams&edit=${e.id}`} className="inline-flex min-h-11 items-center px-2 text-xs font-medium text-primary underline-offset-2 hover:underline sm:min-h-0 sm:px-0">แก้ไข</a>
                       </td>
                     </tr>
                   ))}

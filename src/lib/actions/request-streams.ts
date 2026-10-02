@@ -3,6 +3,7 @@
 import { revalidatePath, updateTag } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin, requireCap } from "./_session";
+import { validateStreamSlaInput } from "@/lib/stream-sla";
 import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
 import { logAudit } from "./audit";
 import type { Priority } from "@/lib/stream-config";
@@ -53,6 +54,11 @@ export async function createRequestStream(input: RequestStreamInput): Promise<Ac
     const name = input.name.trim();
     const prefix = input.prefix.trim().toUpperCase();
     if (!code || !name || !prefix) return { ok: false, error: "ต้องระบุ code / ชื่อ / ตัวนำหน้าเลขที่" };
+    const slaError = validateStreamSlaInput([
+      { label: "แก้ไขเสร็จ", values: input.slaResolveMinutes },
+      { label: "ตอบรับ", values: input.slaRespondMinutes },
+    ]);
+    if (slaError) return { ok: false, error: slaError };
     const dup = await prisma.requestStream.findFirst({ where: { code } });
     if (dup) return { ok: false, error: `code "${code}" ถูกใช้แล้ว` };
     const created = await prisma.requestStream.create({
@@ -92,6 +98,11 @@ export async function updateRequestStream(id: number, input: Omit<RequestStreamI
     const name = input.name.trim();
     const prefix = input.prefix.trim().toUpperCase();
     if (!name || !prefix) return { ok: false, error: "ต้องระบุชื่อ / ตัวนำหน้าเลขที่" };
+    const slaError = validateStreamSlaInput([
+      { label: "แก้ไขเสร็จ", values: input.slaResolveMinutes },
+      { label: "ตอบรับ", values: input.slaRespondMinutes },
+    ]);
+    if (slaError) return { ok: false, error: slaError };
     await prisma.requestStream.update({
       where: { id },
       data: {

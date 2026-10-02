@@ -9,6 +9,7 @@ import { SectionCard } from "@/components/ui/section-card";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { cn } from "@/lib/utils";
 import { fmtBusinessMinutes } from "@/lib/business-minutes-format";
+import { validateStreamSlaInput } from "@/lib/stream-sla";
 import {
   createRequestStream,
   deleteRequestStream,
@@ -96,6 +97,8 @@ export function RequestStreamManager({ streams, slaSummary, perDay, central, ini
 
   async function submitCreate(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    const slaError = slaFormError(form);
+    if (slaError) { setMsg(slaError); return; }
     setBusy(true);
     setMsg("");
     const res = await createRequestStream(form);
@@ -281,6 +284,14 @@ function StreamFieldsBody({
   );
 }
 
+/** ตรวจค่า SLA ในฟอร์มก่อนยิง server (ข้อความเดียวกับที่ server ตอบ) — ช่องว่างผ่าน, 0/ทศนิยม/เกินเพดานไม่ผ่าน */
+function slaFormError(form: RequestStreamInput): string | null {
+  return validateStreamSlaInput([
+    { label: "แก้ไขเสร็จ", values: form.slaResolveMinutes },
+    { label: "ตอบรับ", values: form.slaRespondMinutes },
+  ]);
+}
+
 /** ข้อความใต้ช่อง SLA: ค่าที่พิมพ์ → กี่ชม./วันทำการ · เว้นว่าง → บอกว่าจะได้ค่าตั้งต้นเท่าไร */
 function minutesHint(value: number | null | undefined, fallback: number, perDay: number): string {
   if (value && value > 0) return `= ${fmtBusinessMinutes(value, perDay)}`;
@@ -374,12 +385,15 @@ function StreamRow({
         <input type="checkbox" checked={form.active ?? true} onChange={(e) => setForm((f) => ({ ...f, active: e.target.checked }))} />
         เปิดใช้งาน (โผล่ในฟอร์มสาธารณะ)
       </label>
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <Button
           type="button"
           size="sm"
+          variant="primary"
           disabled={busy}
           onClick={async () => {
+            const slaError = slaFormError(form);
+            if (slaError) { setMsg(slaError); return; }
             setBusy(true);
             setMsg("");
             const res = await updateRequestStream(stream.id, form);
@@ -393,7 +407,7 @@ function StreamRow({
         <Button type="button" size="sm" variant="ghost" onClick={onCancelEdit}>
           ยกเลิก
         </Button>
-        {msg && <span className="text-xs text-destructive">{msg}</span>}
+        {msg && <span role="alert" className="basis-full text-xs text-destructive">{msg}</span>}
       </div>
     </li>
   );

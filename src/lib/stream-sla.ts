@@ -59,3 +59,27 @@ export function mergeStreamSla(
 export function slaMinutesFor(map: Record<Priority, number>, priority: string, fallbackMinutes: number): number {
   return map[priority as Priority] ?? fallbackMinutes;
 }
+
+/** เพดาน SLA ต่อช่อง = 30 วัน (นาที) — ค่าเดียวกับ SLA_MAX_MINUTES ใน ticket-config.ts (ไม่ import มาเพื่อไม่ลาก server-only เข้าไฟล์บริสุทธิ์นี้) */
+export const STREAM_SLA_MAX_MINUTES = 30 * 24 * 60;
+
+/**
+ * ตรวจค่า SLA ที่ฟอร์มประเภทคำร้องส่งมา — ช่องที่เว้นว่าง (undefined/null) ผ่านเสมอ (= ใช้ค่าตั้งต้น)
+ * ช่องที่กรอกต้องเป็นจำนวนเต็ม 1…เพดาน คืนข้อความ error ภาษาไทยหรือ null ถ้าผ่าน
+ * (เดิม 0 ถูกทิ้งเงียบ ๆ และค่าเกินเพดานถูกปัดลงเงียบ ๆ — ผู้ใช้เห็น "บันทึกแล้ว" แต่ได้ค่าอื่น)
+ */
+export function validateStreamSlaInput(
+  groups: { label: string; values: Partial<Record<Priority, number | null | undefined>> | null | undefined }[]
+): string | null {
+  const names: Record<Priority, string> = { high: "ด่วนสูง", medium: "ปกติ", low: "ต่ำ" };
+  for (const g of groups) {
+    for (const p of PRIORITIES) {
+      const v = g.values?.[p];
+      if (v == null) continue;
+      if (!Number.isInteger(v) || v < 1 || v > STREAM_SLA_MAX_MINUTES) {
+        return `SLA ${g.label} (${names[p]}) ต้องเป็นจำนวนเต็ม 1–${STREAM_SLA_MAX_MINUTES.toLocaleString("th-TH")} นาที หรือเว้นว่างไว้`;
+      }
+    }
+  }
+  return null;
+}
