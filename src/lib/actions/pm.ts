@@ -7,8 +7,84 @@ import { logAudit } from "./audit";
 import { currentFiscalYearBE, parseDateInput } from "@/lib/utils";
 import { Prisma, type PmDeviceType } from "@prisma/client";
 import { PM_TYPE_MAP, CHECKLIST_RULE_KEY_BY_LABEL } from "@/lib/pm-types";
+import {
+  evaluateClose,
+  resolveAnswer,
+  templateItemsToRows,
+  type CloseItem,
+  type PmItemKindValue,
+  type PmItemResultValue,
+} from "@/lib/pm-item-result";
 
 type ActionResult = { success: boolean; error?: string };
+
+/** ปิดงาน PM ไม่ได้ — พก id ของข้อที่ติด เพื่อให้หน้าจอพาโฟกัสไปข้อนั้น (focusFirstError) */
+class PmCloseBlocked extends Error {
+  constructor(message: string, public missingIds: number[], public noteIds: number[]) {
+    super(message);
+  }
+}
+
+type NewChecklistRow = {
+  kind: PmItemKindValue;
+  label: string;
+  unit: string | null;
+  minValue: number | null;
+  maxValue: number | null;
+  required: boolean;
+  ruleKey: string | null;
+};
+
+/**
+ * ข้อตรวจของงานใหม่ — มาจากแม่แบบ (templateId + ติ๊กข้อออก/เพิ่มข้อเอง) หรือรายการข้อความเดิม (checklistLabels,
+ * ทางเก่า: ทุกข้อเป็น ผ่าน/ไม่ผ่าน/N/A) ไม่ได้ทั้งสองทาง = error
+ */
+async function buildChecklistRows(input: {
+  deviceType: PmDeviceType;
+  templateId?: number | null;
+  excludeTemplateItemIds?: number[];
+  extraLabels?: string[];
+  checklistLabels?: string[];
+}): Promise<{ rows: NewChecklistRow[]; templateId: number | null; templateVersion: number | null } | { error: string }> {
+  if (input.templateId != null) {
+    const tpl = await prisma.pmChecklistTemplate.findUnique({
+      where: { id: input.templateId },
+      include: { items: { orderBy: { sortOrder: "asc" } } },
+    });
+    if (!tpl || !tpl.isActive) return { error: "ไม่พบแม่แบบ Checklist นี้ หรือถูกปิดใช้งานแล้ว" };
+    if (tpl.deviceType !== input.deviceType) return { error: "แม่แบบนี้ใช้กับอุปกรณ์คนละชนิด" };
+    const rows = templateItemsToRows(
+      tpl.items.map((i) => ({
+        id: i.id,
+        kind: i.kind as PmItemKindValue,
+        label: i.label,
+        unit: i.unit,
+        minValue: i.minValue == null ? null : Number(i.minValue),
+        maxValue: i.maxValue == null ? null : Number(i.maxValue),
+        required: i.required,
+        ruleKey: i.ruleKey,
+      })),
+      { excludeIds: input.excludeTemplateItemIds, extraLabels: input.extraLabels }
+    );
+    if (!rows.some((r) => r.kind !== "section")) return { error: "กรุณาเลือกอย่างน้อย 1 รายการงาน" };
+    return { rows, templateId: tpl.id, templateVersion: tpl.version };
+  }
+  const labels = (input.checklistLabels ?? []).map((l) => l.trim()).filter(Boolean);
+  if (!labels.length) return { error: "กรุณาเลือกอย่างน้อย 1 รายการงาน" };
+  return {
+    rows: labels.map((label) => ({
+      kind: "passfail" as const,
+      label,
+      unit: null,
+      minValue: null,
+      maxValue: null,
+      required: true,
+      ruleKey: CHECKLIST_RULE_KEY_BY_LABEL[label] ?? null,
+    })),
+    templateId: null,
+    templateVersion: null,
+  };
+}
 
 /** เลขลำดับ PM สูงสุดที่มีจริง (max-based) — กันเลขซ้ำหลังลบ (count-based พัง) */
 async function maxPmSeq(): Promise<number> {
@@ -44,7 +120,7 @@ async function writeInspectionFromPm(
     assignedToId: number | null;
     dueDate: Date;
     notes: string | null;
-    checklistItems: { label: string; checked: boolean }[];
+    checklistItems: { label: string; checked: boolean; kind: string; result: PmItemResultValue | null; valueNumber: Prisma.Decimal | null; unit: string | null; note: string | null }[];
     batch: { fiscalYear: number } | null;
     completedDate: Date | null;
   },
@@ -52,9 +128,14 @@ async function writeInspectionFromPm(
 ): Promise<void> {
   if (task.assetId == null) return;
   const fiscalYear = task.batch?.fiscalYear ?? currentFiscalYearBE(task.dueDate);
-  const done = task.checklistItems.filter((c) => c.checked).map((c) => c.label);
+  const done = task.checklistItems.filter((c) => c.result === "pass" || (c.result == null && c.checked)).map((c) => c.label);
+  // ข้อที่ไม่ผ่าน/ตัวเลขนอกเกณฑ์ ต้องเห็นในประวัติตรวจประจำปีด้วย ไม่ใช่แค่รายการที่ผ่าน (ADR 0024)
+  const failed = task.checklistItems
+    .filter((c) => c.result === "fail")
+    .map((c) => `${c.label}${c.valueNumber != null ? ` (${Number(c.valueNumber)}${c.unit ? ` ${c.unit}` : ""})` : ""}${c.note?.trim() ? ` — ${c.note.trim()}` : ""}`);
   const parts: string[] = [];
   if (done.length) parts.push(`เช็ค: ${done.join(", ")}`);
+  if (failed.length) parts.push(`ไม่ผ่าน: ${failed.join("; ")}`);
   if (task.notes?.trim()) parts.push(`หมายเหตุ: ${task.notes.trim()}`);
   const notes = parts.join(" · ") || null;
   const inspectionDate = task.completedDate ?? new Date();
@@ -75,7 +156,11 @@ export async function createPmSchedule(input: {
   dueDate: string; // ISO date
   notes?: string | null;
   assetId?: number | null;
-  checklistLabels: string[];
+  /** ทางใหม่: เลือกแม่แบบ (+ติ๊กข้อออก/เพิ่มข้อเอง) · ทางเก่า: checklistLabels (ทุกข้อ ผ่าน/ไม่ผ่าน/N/A) */
+  templateId?: number | null;
+  excludeTemplateItemIds?: number[];
+  extraLabels?: string[];
+  checklistLabels?: string[];
 }): Promise<ActionResult> {
   try {
     const { email } = await requireCap("pm:create");
@@ -85,7 +170,8 @@ export async function createPmSchedule(input: {
     if (!input.deviceName?.trim()) return { success: false, error: "กรุณาระบุชื่ออุปกรณ์/พื้นที่" };
     if (!input.assignedToId) return { success: false, error: "กรุณาเลือกผู้รับผิดชอบ" };
     if (!input.dueDate) return { success: false, error: "กรุณาระบุวันที่กำหนด PM" };
-    if (!input.checklistLabels?.length) return { success: false, error: "กรุณาเลือกอย่างน้อย 1 รายการงาน" };
+    const built = await buildChecklistRows(input);
+    if ("error" in built) return { success: false, error: built.error };
 
     // กันสร้างแผน PM ซ้ำสำหรับเครื่องเดียวกันที่ยังไม่ปิดงาน — เดิมไม่เช็คเลย สร้างซ้ำได้เงียบๆ
     // (ปนกับตอนปิดงานที่ upsert AssetInspection ตาม (assetId, fiscalYear) ใบหลังจะเขียนทับผลใบแรกด้วย)
@@ -115,8 +201,10 @@ export async function createPmSchedule(input: {
             dueDate: parseDateInput(input.dueDate)!,
             notes: input.notes?.trim() || null,
             assetId: input.assetId ?? null,
+            templateId: built.templateId,
+            templateVersion: built.templateVersion,
             checklistItems: {
-              create: input.checklistLabels.map((label, i) => ({ label, sortOrder: i, ruleKey: CHECKLIST_RULE_KEY_BY_LABEL[label] ?? null })),
+              create: built.rows.map((r, i) => ({ ...r, sortOrder: i })),
             },
           },
         });
@@ -137,27 +225,65 @@ export async function createPmSchedule(input: {
   }
 }
 
-/** ติ๊ก/ยกเลิก checklist item หนึ่งรายการด้วยมือ — ตั้งแต่ตอนนี้ manualOverride=true เสมอ (คนตัดสินใจแล้ว)
- *  auto-check engine (syncPmAutoChecks) จะไม่แตะ checked ของ item นี้อีกต่อไป แม้ Agent จะบอกว่าตรงข้าม
- *  ก็ตาม — เก็บ event แยกไว้เป็นหลักฐานว่าค่านี้มาจากคนติ๊กเอง ไม่ใช่ระบบ (ดู docs/adr/0009) */
-export async function updatePmChecklistItem(itemId: number, checked: boolean): Promise<ActionResult> {
+/** ตอบ checklist หนึ่งข้อด้วยมือ (ผ่าน/ไม่ผ่าน/N/A · ค่าตัวเลข · ข้อความ · หมายเหตุ) — ตั้ง manualOverride=true เสมอ
+ *  auto-check engine (syncPmAutoChecks) จะไม่แตะข้อนี้อีก แม้ Agent จะบอกว่าตรงข้ามก็ตาม (ดู docs/adr/0009)
+ *  ข้อตัวเลข: ผ่าน/ไม่ผ่านคำนวณจากเกณฑ์ฝั่ง server เสมอ ไม่รับ result จาก client (ADR 0024)
+ *  ไม่ revalidate หน้ารายละเอียด — หน้า /pm/[pmNo] อัปเดตตัวเองแบบ optimistic ไม่ต้องโหลดใหม่ทุกข้อ */
+export async function savePmItemAnswer(
+  itemId: number,
+  input: { result?: PmItemResultValue | null; valueNumber?: number | null; valueText?: string | null; note?: string | null }
+): Promise<ActionResult & { result?: PmItemResultValue | null; checked?: boolean; outOfRange?: boolean }> {
   try {
     const op = await requireCap("pm:update");
-    const item = await prisma.pmChecklistItem.findUnique({ where: { id: itemId }, select: { label: true, scheduleId: true } });
+    const item = await prisma.pmChecklistItem.findUnique({
+      where: { id: itemId },
+      include: { schedule: { select: { id: true, pmNo: true, status: true, deletedAt: true } } },
+    });
+    if (!item || item.schedule.deletedAt) return { success: false, error: "ไม่พบรายการตรวจนี้" };
+    if (item.schedule.status === "done") return { success: false, error: "งาน PM นี้ปิดแล้ว แก้ผลรายข้อไม่ได้" };
+    if (item.kind === "section") return { success: false, error: "หัวข้อกลุ่มไม่มีคำตอบ" };
+    if (input.result != null && !["pass", "fail", "na"].includes(input.result)) return { success: false, error: "ผลที่เลือกไม่ถูกต้อง" };
+    if (input.valueNumber != null && !Number.isFinite(input.valueNumber)) return { success: false, error: "ค่าที่กรอกไม่ใช่ตัวเลข" };
+
+    const ans = resolveAnswer(
+      {
+        kind: item.kind as PmItemKindValue,
+        required: item.required,
+        minValue: item.minValue == null ? null : Number(item.minValue),
+        maxValue: item.maxValue == null ? null : Number(item.maxValue),
+      },
+      input
+    );
+    const note = input.note === undefined ? undefined : input.note?.trim() ? input.note.trim().slice(0, 1000) : null;
     await prisma.$transaction([
-      prisma.pmChecklistItem.update({ where: { id: itemId }, data: { checked, manualOverride: true } }),
-      prisma.pmChecklistItemEvent.create({ data: { itemId, source: "manual", checked, actorEmail: op.email } }),
+      prisma.pmChecklistItem.update({
+        where: { id: itemId },
+        data: { result: ans.result, valueNumber: ans.valueNumber, valueText: ans.valueText, checked: ans.checked, manualOverride: true, ...(note !== undefined ? { note } : {}) },
+      }),
+      prisma.pmChecklistItemEvent.create({
+        data: { itemId, source: "manual", checked: ans.checked, result: ans.result, valueNumber: ans.valueNumber, actorEmail: op.email },
+      }),
+      ...(item.schedule.status === "pending"
+        ? [prisma.pmSchedule.update({ where: { id: item.schedule.id }, data: { status: "in_progress" } })]
+        : []),
     ]);
-    // มี PmChecklistItemEvent เก็บ audit ของช่องนี้อยู่แล้ว (source/actorEmail) แต่ไม่โผล่ใน /logs
-    // (ตารางแยก ไม่ใช่ AuditLog) — เพิ่ม logAudit ด้วยให้เห็นในหน้า log กลางเหมือนงาน PM อื่น
-    if (item) {
-      await logAudit({ entity: "pm_schedule", entityId: item.scheduleId, action: "update", byEmail: op.email, summary: `${checked ? "ติ๊ก" : "ยกเลิกติ๊ก"} checklist: ${item.label}` });
-    }
+    // มี PmChecklistItemEvent เก็บ audit ของช่องนี้อยู่แล้วแต่ไม่โผล่ใน /logs (ตารางแยก) — logAudit ด้วยให้เห็นในหน้า log กลาง
+    const shown =
+      ans.valueNumber != null
+        ? `ค่า ${ans.valueNumber}${item.unit ? ` ${item.unit}` : ""}`
+        : ans.result === "pass" ? "ผ่าน" : ans.result === "fail" ? "ไม่ผ่าน" : ans.result === "na" ? "N/A" : ans.valueText ? "บันทึกข้อความ" : "ล้างคำตอบ";
+    await logAudit({ entity: "pm_schedule", entityId: item.schedule.id, entityRef: item.schedule.pmNo, action: "update", byEmail: op.email, summary: `ตอบ checklist: ${item.label} → ${shown}` });
     revalidatePath("/pm");
-    return { success: true };
+    return { success: true, result: ans.result, checked: ans.checked, outOfRange: ans.outOfRange };
   } catch (e) {
     return { success: false, error: (e as Error).message };
   }
+}
+
+/** ทางเดิมของหน้าจอเก่า (ติ๊กถูก/ไม่ติ๊ก) — ใช้ได้เฉพาะข้อ ผ่าน/ไม่ผ่าน/N/A; ติ๊ก = ผ่าน, เอาติ๊กออก = ล้างคำตอบ */
+export async function updatePmChecklistItem(itemId: number, checked: boolean): Promise<ActionResult> {
+  const r = await savePmItemAnswer(itemId, { result: checked ? "pass" : null });
+  return { success: r.success, error: r.error };
 }
 
 /** บันทึกความคืบหน้า (ยังไม่ปิดงาน) */
@@ -183,38 +309,76 @@ export async function savePmProgress(scheduleId: number, notes?: string): Promis
   }
 }
 
-/** ปิดงาน PM (เสร็จสมบูรณ์) + บันทึกการตรวจประจำปีให้เครื่องนั้นอัตโนมัติ
- *  result: ผลตรวจจริงตามที่ช่างเลือกตอนปิดงาน — เดิมฮาร์ดโค้ด "ผ่าน" เสมอแม้เจอปัญหา แก้ให้ตรงกับจริง */
-export async function completePmSchedule(scheduleId: number, notes?: string, result: "ผ่าน" | "ไม่ผ่าน" = "ผ่าน"): Promise<ActionResult> {
+/**
+ * ปิดงาน PM + บันทึกการตรวจประจำปีให้เครื่องนั้นอัตโนมัติ
+ * ผลรวม (ผ่าน/ไม่ผ่าน) คำนวณฝั่ง server จากผลรายข้อเสมอ ไม่รับจาก client (ADR 0024):
+ *  - ข้อบังคับยังไม่ตอบ → ปิดไม่ได้ ยกเว้นระบุ incompleteReason (ปิดทั้งที่ตรวจไม่ครบ → ผลรวม "ไม่ผ่าน")
+ *  - มีข้อไม่ผ่าน/ตัวเลขนอกเกณฑ์ → ต้องมีหมายเหตุสาเหตุรายข้อก่อน
+ */
+export async function completePmSchedule(
+  scheduleId: number,
+  notes?: string,
+  opts?: { incompleteReason?: string }
+): Promise<ActionResult & { overall?: "ผ่าน" | "ไม่ผ่าน"; missingIds?: number[]; noteIds?: number[] }> {
   try {
     const { email } = await requireCap("pm:update");
     const completedDate = new Date();
+    const incompleteReason = opts?.incompleteReason?.trim() || "";
     let pmNo = "";
+    let overall: "ผ่าน" | "ไม่ผ่าน" = "ผ่าน";
     await prisma.$transaction(async (tx) => {
-      // ปิดงานเป็น "ผ่าน" ต้องติ๊กเช็คลิสต์ครบทุกรายการ — ไม่งั้นเช็คลิสต์ (จุดประสงค์หลักของ PM) กลายเป็นแค่ของประดับ
-      // ที่ไม่มีผลอะไรจริง "ไม่ผ่าน" ปิดได้แม้ติ๊กไม่ครบ (เจอปัญหาระหว่างตรวจแล้วต้องหยุด/ส่งต่อช่างอื่น)
-      if (result === "ผ่าน") {
-        const current = await tx.pmSchedule.findUniqueOrThrow({ where: { id: scheduleId }, select: { checklistItems: { select: { checked: true } } } });
-        if (current.checklistItems.some((c) => !c.checked)) {
-          throw new Error('ติ๊กเช็คลิสต์ให้ครบทุกรายการก่อนปิดงานเป็น "ผ่าน"');
-        }
+      const current = await tx.pmSchedule.findUniqueOrThrow({
+        where: { id: scheduleId },
+        select: { status: true, notes: true, checklistItems: { orderBy: { sortOrder: "asc" } } },
+      });
+      if (current.status === "done") throw new Error("งาน PM นี้ปิดไปแล้ว");
+      const closeItems: CloseItem[] = current.checklistItems.map((c) => ({
+        id: c.id,
+        label: c.label,
+        kind: c.kind as PmItemKindValue,
+        required: c.required,
+        // งานเก่าที่ยังไม่มี result แต่ติ๊กไว้ (checked) นับเป็นผ่าน
+        result: (c.result as PmItemResultValue | null) ?? (c.kind === "passfail" && c.checked ? "pass" : null),
+        valueText: c.valueText,
+        note: c.note,
+      }));
+      const ev = evaluateClose(closeItems);
+      if (ev.missing.length > 0 && !incompleteReason) {
+        throw new PmCloseBlocked(
+          `ยังไม่ได้ตอบข้อบังคับ ${ev.missing.length} ข้อ: ${ev.missing.map((m) => m.label).join(", ")}`,
+          ev.missing.map((m) => m.id),
+          []
+        );
       }
+      if (ev.failedWithoutNote.length > 0) {
+        throw new PmCloseBlocked(
+          `ข้อที่ไม่ผ่านต้องระบุสาเหตุก่อนปิดงาน: ${ev.failedWithoutNote.map((m) => m.label).join(", ")}`,
+          [],
+          ev.failedWithoutNote.map((m) => m.id)
+        );
+      }
+      overall = ev.overall;
+      const baseNotes = notes !== undefined ? notes : current.notes ?? "";
+      const finalNotes = incompleteReason ? [baseNotes.trim(), `ปิดงานทั้งที่ตรวจไม่ครบ: ${incompleteReason}`].filter(Boolean).join("\n") : baseNotes;
       const task = await tx.pmSchedule.update({
         where: { id: scheduleId },
-        // closedByEmail เพิ่ม 2569-09-08 ผ่าน /wayfinder (T-E) — เดิมไม่เก็บเลยว่าใครกดปิดงานจริง
-        // มีแค่ assignedToId ที่ตั้งตอนสร้างแผน (คนละคนกับที่ลงมือปิดได้) ใช้พิมพ์ลงใบบันทึกผล PM
-        data: { status: "done", completedDate, notes: notes !== undefined ? notes : undefined, closedByEmail: email },
-        include: { checklistItems: { select: { label: true, checked: true } }, batch: { select: { fiscalYear: true } } },
+        // closedByEmail เพิ่ม 2569-09-08 ผ่าน /wayfinder (T-E) — ใช้พิมพ์ลงใบบันทึกผล PM
+        data: { status: "done", completedDate, notes: finalNotes || null, closedByEmail: email },
+        include: {
+          checklistItems: { select: { label: true, checked: true, kind: true, result: true, valueNumber: true, unit: true, note: true } },
+          batch: { select: { fiscalYear: true } },
+        },
       });
       pmNo = task.pmNo;
-      await writeInspectionFromPm(tx, task, result);
+      await writeInspectionFromPm(tx, task, overall);
     });
 
-    await logAudit({ entity: "pm_schedule", entityId: scheduleId, entityRef: pmNo, action: "update", byEmail: email, summary: `ปิดงาน PM — ผลตรวจ: ${result}` });
+    await logAudit({ entity: "pm_schedule", entityId: scheduleId, entityRef: pmNo, action: "update", byEmail: email, summary: `ปิดงาน PM — ผลตรวจ: ${overall}${incompleteReason ? " (ตรวจไม่ครบ)" : ""}` });
     revalidatePath("/pm");
-    if (typeof scheduleId === "number") revalidatePath("/assets/item/[assetId]", "page");
-    return { success: true };
+    revalidatePath("/assets/item/[assetId]", "page");
+    return { success: true, overall };
   } catch (e) {
+    if (e instanceof PmCloseBlocked) return { success: false, error: e.message, missingIds: e.missingIds, noteIds: e.noteIds };
     return { success: false, error: (e as Error).message };
   }
 }
@@ -229,7 +393,10 @@ export async function createPmBatch(input: {
   scheduledDate: string; // ISO date
   fiscalYear: number;
   notes?: string | null;
-  checklistLabels: string[];
+  templateId?: number | null;
+  excludeTemplateItemIds?: number[];
+  extraLabels?: string[];
+  checklistLabels?: string[];
   assets: { assetId: number; deviceName: string; location?: string | null }[];
 }): Promise<ActionResult & { created?: number }> {
   try {
@@ -239,7 +406,8 @@ export async function createPmBatch(input: {
     if (!input.assets?.length) return { success: false, error: "กรุณาเลือกอย่างน้อย 1 เครื่อง" };
     if (!input.assignedToId) return { success: false, error: "กรุณาเลือกผู้รับผิดชอบ" };
     if (!input.scheduledDate) return { success: false, error: "กรุณาระบุวันที่ทำ PM" };
-    if (!input.checklistLabels?.length) return { success: false, error: "กรุณาเลือกอย่างน้อย 1 รายการงาน" };
+    const built = await buildChecklistRows(input);
+    if ("error" in built) return { success: false, error: built.error };
 
     // กันสร้างแผน PM ซ้ำ — เช็คทั้งชุดก่อนเขียนจริง เผื่อเครื่องบางตัวในชุดนี้มีแผน PM ค้างอยู่แล้ว
     // (เช่นสร้างรอบเดิมซ้ำโดยไม่ตั้งใจ หรือเครื่องถูกเพิ่มเข้ารอบอื่นไปแล้วก่อนหน้า)
@@ -269,6 +437,8 @@ export async function createPmBatch(input: {
       dueDate: due,
       notes: noteVal,
       assetId: a.assetId,
+      templateId: built.templateId,
+      templateVersion: built.templateVersion,
     }));
 
     // bulk insert (createMany) แทนการวน create ทีละเครื่อง — เร็วขึ้นมาก
@@ -288,9 +458,7 @@ export async function createPmBatch(input: {
       });
       await tx.pmSchedule.createMany({ data: taskData.map((t) => ({ ...t, batchId: batch.id })) });
       const created = await tx.pmSchedule.findMany({ where: { batchId: batch.id }, select: { id: true } });
-      const checklist = created.flatMap((t) =>
-        input.checklistLabels.map((label, i) => ({ scheduleId: t.id, label, sortOrder: i, ruleKey: CHECKLIST_RULE_KEY_BY_LABEL[label] ?? null }))
-      );
+      const checklist = created.flatMap((t) => built.rows.map((r, i) => ({ ...r, scheduleId: t.id, sortOrder: i })));
       if (checklist.length) await tx.pmChecklistItem.createMany({ data: checklist });
     }, { timeout: 20000 });
 

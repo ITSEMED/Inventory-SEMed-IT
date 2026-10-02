@@ -49,7 +49,7 @@ export default async function PmPage({ searchParams }: { searchParams: Promise<{
       deviceType: s.deviceType,
       assetId: s.assetId,
       status: s.status,
-      checklistItems: s.checklistItems.map((c) => ({ id: c.id, ruleKey: c.ruleKey, checked: c.checked, manualOverride: c.manualOverride })),
+      checklistItems: s.checklistItems.map((c) => ({ id: c.id, ruleKey: c.ruleKey, checked: c.checked, manualOverride: c.manualOverride, kind: c.kind, result: c.result })),
     }))
   );
 
@@ -69,7 +69,7 @@ export default async function PmPage({ searchParams }: { searchParams: Promise<{
     checklistItems: s.checklistItems.map((c) => ({
       id: c.id,
       label: c.label,
-      checked: autoCheckedUpdates.get(c.id) ?? c.checked,
+      checked: autoCheckedUpdates.get(c.id)?.checked ?? c.checked,
       sortOrder: c.sortOrder,
       ruleKey: c.ruleKey,
       manualOverride: c.manualOverride,

@@ -78,9 +78,10 @@ export function RecordResult({
   function handleComplete() {
     if (!selected) return;
     startTransition(async () => {
-      const r = await completePmSchedule(selected.id, notes, result);
+      // ผลรวมคำนวณฝั่ง server จากผลรายข้อ (ADR 0024) — เลือก "ไม่ผ่าน" ในหน้าจอเดิม = ปิดทั้งที่ตรวจไม่ครบ
+      const r = await completePmSchedule(selected.id, notes, result === "ไม่ผ่าน" ? { incompleteReason: notes.trim() || "ปิดงานก่อนตรวจครบ" } : undefined);
       if (r.success) {
-        if (result === "ไม่ผ่าน") {
+        if (r.overall === "ไม่ผ่าน") {
           toast.warning(`ปิดงาน PM แล้ว — พบปัญหาที่ ${selected.deviceName} ลองเปิดใบซ่อมให้เครื่องนี้ต่อได้ที่หน้าอุปกรณ์`, { duration: 6000 });
         } else {
           toast.success("ปิดงาน PM เรียบร้อย");
