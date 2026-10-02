@@ -245,6 +245,14 @@ export async function savePmItemAnswer(
     if (input.result != null && !["pass", "fail", "na"].includes(input.result)) return { success: false, error: "ผลที่เลือกไม่ถูกต้อง" };
     if (input.valueNumber != null && !Number.isFinite(input.valueNumber)) return { success: false, error: "ค่าที่กรอกไม่ใช่ตัวเลข" };
 
+    const hasAnswer = "result" in input || "valueNumber" in input || "valueText" in input;
+    if (!hasAnswer) {
+      // แก้เฉพาะหมายเหตุ — ห้ามแตะคำตอบ/manualOverride (ไม่งั้นพิมพ์หมายเหตุแล้วผลหายหรือล็อก auto-check เงียบ ๆ)
+      const noteOnly = input.note?.trim() ? input.note.trim().slice(0, 1000) : null;
+      await prisma.pmChecklistItem.update({ where: { id: itemId }, data: { note: noteOnly } });
+      return { success: true, result: item.result as PmItemResultValue | null, checked: item.checked, outOfRange: false };
+    }
+
     const ans = resolveAnswer(
       {
         kind: item.kind as PmItemKindValue,
@@ -275,6 +283,36 @@ export async function savePmItemAnswer(
     await logAudit({ entity: "pm_schedule", entityId: item.schedule.id, entityRef: item.schedule.pmNo, action: "update", byEmail: op.email, summary: `ตอบ checklist: ${item.label} → ${shown}` });
     revalidatePath("/pm");
     return { success: true, result: ans.result, checked: ans.checked, outOfRange: ans.outOfRange };
+  } catch (e) {
+    return { success: false, error: (e as Error).message };
+  }
+}
+
+/**
+ * "ผ่านทั้งหมวดที่ยังไม่ตอบ" — ตั้ง ผ่าน ให้เฉพาะข้อ ผ่าน/ไม่ผ่าน/N/A ที่ยังว่าง (result=null) ในรายการที่ส่งมา
+ * ไม่ทับข้อที่ตอบแล้ว ไม่แตะข้อตัวเลข/ข้อความ — ธุรกรรมเดียว + audit ครั้งเดียว (เดิมถ้าให้ client วนเรียกทีละข้อ
+ * จะได้ audit/อีเวนต์ซ้ำหลายรอบและค้างครึ่ง ๆ กลาง ๆ ได้ถ้าเครือข่ายหลุด)
+ */
+export async function passPmItems(scheduleId: number, itemIds: number[]): Promise<ActionResult & { updatedIds?: number[] }> {
+  try {
+    const op = await requireCap("pm:update");
+    const sch = await prisma.pmSchedule.findUnique({ where: { id: scheduleId }, select: { pmNo: true, status: true, deletedAt: true } });
+    if (!sch || sch.deletedAt) return { success: false, error: "ไม่พบแผน PM นี้" };
+    if (sch.status === "done") return { success: false, error: "งาน PM นี้ปิดแล้ว แก้ผลรายข้อไม่ได้" };
+    const targets = await prisma.pmChecklistItem.findMany({
+      where: { id: { in: itemIds }, scheduleId, kind: "passfail", result: null },
+      select: { id: true },
+    });
+    if (targets.length === 0) return { success: true, updatedIds: [] };
+    const ids = targets.map((t) => t.id);
+    await prisma.$transaction([
+      prisma.pmChecklistItem.updateMany({ where: { id: { in: ids } }, data: { result: "pass", checked: true, manualOverride: true } }),
+      prisma.pmChecklistItemEvent.createMany({ data: ids.map((itemId) => ({ itemId, source: "manual" as const, checked: true, result: "pass" as const, actorEmail: op.email })) }),
+      ...(sch.status === "pending" ? [prisma.pmSchedule.update({ where: { id: scheduleId }, data: { status: "in_progress" } })] : []),
+    ]);
+    await logAudit({ entity: "pm_schedule", entityId: scheduleId, entityRef: sch.pmNo, action: "update", byEmail: op.email, summary: `ตอบ "ผ่าน" ให้ ${ids.length} ข้อที่ยังไม่ตอบ` });
+    revalidatePath("/pm");
+    return { success: true, updatedIds: ids };
   } catch (e) {
     return { success: false, error: (e as Error).message };
   }

@@ -28,7 +28,8 @@ import { cn, formatDate } from "@/lib/utils";
 import { deletePmSchedule, deletePmBatch } from "@/lib/actions/pm";
 import { AddPmModal } from "./add-pm-modal";
 import { BulkPmModal } from "./bulk-pm-modal";
-import { RecordResult } from "./record-result";
+import { PendingPmCard } from "./pending-pm-card";
+import { summarizeProgress, type PmItemKindValue, type PmItemResultValue } from "@/lib/pm-item-result";
 import { EventCalendar, type CalendarEvent, type CalendarKindMeta } from "@/components/shared/event-calendar";
 
 /* PM เคยมีปฏิทินของตัวเอง 132 บรรทัด แยกจาก EventCalendar ที่อีก 3 หน้าใช้อยู่
@@ -53,7 +54,18 @@ export type PmChecklistItemRow = {
   ruleKey: string | null;
   /** true = เคยมีคนติ๊ก/ยกเลิกเอง — auto-check จะไม่แตะ checked ของ item นี้อีก */
   manualOverride: boolean;
+  /** ชนิดข้อ + ผลรายข้อ (ADR 0024) — ใช้นับความคืบหน้าในตาราง; รายละเอียดเต็มอยู่หน้า /pm/task/[pmNo] */
+  kind: PmItemKindValue;
+  required: boolean;
+  result: PmItemResultValue | null;
+  valueText: string | null;
 };
+
+/** "ตอบแล้ว/ทั้งหมด" ของงานหนึ่ง — ไม่นับหัวข้อกลุ่ม */
+function taskProgress(items: PmChecklistItemRow[]): { done: number; total: number; pct: number } {
+  const s = summarizeProgress(items);
+  return { done: s.answered, total: s.total, pct: s.total ? Math.round((s.answered / s.total) * 100) : 0 };
+}
 
 export type PmScheduleRow = {
   id: number;
@@ -162,7 +174,8 @@ export function PmDashboard({
   const [statusFilter, setStatusFilter] = useState<"all" | PmStatusValue>("all");
   const [yearFilter, setYearFilter] = useState<"all" | number>("all");
   const [monthFilter, setMonthFilter] = useState<"all" | number>("all");
-  const [recordTarget, setRecordTarget] = useState<PmScheduleRow | null>(null);
+  // กดงานไหนก็พาไปหน้าบันทึกผล/ดูผลของงานนั้นเต็มหน้า (ทั้งงานค้างและงานที่ปิดแล้ว)
+  const openTask = (t: PmScheduleRow) => router.push(`/pm/task/${encodeURIComponent(t.pmNo)}`);
   const [pendingDelete, setPendingDelete] = useState<{ kind: "task" | "batch"; id: number; label: string; count?: number } | null>(null);
 
   function confirmDelete() {
@@ -267,11 +280,7 @@ export function PmDashboard({
         <b className="font-semibold text-foreground">รอบ PM</b> = ตั้งแผนให้หลายเครื่องในครั้งเดียว · <b className="font-semibold text-foreground">PM เดี่ยว</b> = เครื่องเดียว
       </p>
 
-      <RecordResult
-        schedules={pendingSchedules}
-        preselected={recordTarget}
-        onDoneSelect={() => setRecordTarget(null)}
-      />
+      <PendingPmCard tasks={pendingSchedules} />
 
       {tab === "list" && (
         <>
@@ -324,7 +333,7 @@ export function PmDashboard({
                     key={b.id}
                     batch={b}
                     tasks={tasks}
-                    onRecord={setRecordTarget}
+                    onRecord={openTask}
                     onDeleteTask={(t) => setPendingDelete({ kind: "task", id: t.id, label: t.pmNo })}
                     onDeleteBatch={() => setPendingDelete({ kind: "batch", id: b.id, label: b.title, count: b.taskTotal })}
                     deviceTypeMeta={DEVICE_TYPE_META}
@@ -344,7 +353,7 @@ export function PmDashboard({
                     </div>
                     <TaskTable
                       tasks={standalone}
-                      onRecord={setRecordTarget}
+                      onRecord={openTask}
                       onDelete={(t) => setPendingDelete({ kind: "task", id: t.id, label: t.pmNo })}
                       deviceTypeMeta={DEVICE_TYPE_META}
                     />
@@ -425,17 +434,15 @@ function TaskTable({
         <tbody>
           {tasks.map((s) => {
             const Icon = deviceTypeMeta[s.deviceType].icon;
-            const doneCount = s.checklistItems.filter((c) => c.checked).length;
-            const totalCount = s.checklistItems.length;
-            const pct = totalCount ? Math.round((doneCount / totalCount) * 100) : 0;
-            const clickable = s.status !== "done";
+            const { done: doneCount, total: totalCount, pct } = taskProgress(s.checklistItems);
+            const clickable = true;
             return (
               <tr
                 key={s.id}
                 onClick={() => clickable && onRecord(s)}
                 // เข้าด้วยคีย์บอร์ดได้ (P7) — แถวที่กดได้ต้อง focus ได้และกด Enter/Space เปิดบันทึกผลเหมือนคลิก
                 tabIndex={clickable ? 0 : undefined}
-                aria-label={clickable ? `บันทึกผล PM ${s.pmNo} ${s.deviceName}` : undefined}
+                aria-label={clickable ? `${s.status === "done" ? "ดูผล" : "บันทึกผล"} PM ${s.pmNo} ${s.deviceName}` : undefined}
                 onKeyDown={(e) => {
                   if (!clickable || e.target !== e.currentTarget) return;
                   if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onRecord(s); }
@@ -507,16 +514,14 @@ function TaskTable({
     <div className="space-y-2 md:hidden">
       {tasks.map((s) => {
         const Icon = deviceTypeMeta[s.deviceType].icon;
-        const doneCount = s.checklistItems.filter((c) => c.checked).length;
-        const totalCount = s.checklistItems.length;
-        const pct = totalCount ? Math.round((doneCount / totalCount) * 100) : 0;
-        const clickable = s.status !== "done";
+        const { done: doneCount, total: totalCount, pct } = taskProgress(s.checklistItems);
+        const clickable = true;
         return (
           <div
             key={s.id}
             onClick={() => clickable && onRecord(s)}
             tabIndex={clickable ? 0 : undefined}
-            aria-label={clickable ? `บันทึกผล PM ${s.pmNo} ${s.deviceName}` : undefined}
+            aria-label={clickable ? `${s.status === "done" ? "ดูผล" : "บันทึกผล"} PM ${s.pmNo} ${s.deviceName}` : undefined}
             onKeyDown={(e) => {
               if (!clickable || e.target !== e.currentTarget) return;
               if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onRecord(s); }

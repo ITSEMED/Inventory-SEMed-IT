@@ -73,6 +73,10 @@ export default async function PmPage({ searchParams }: { searchParams: Promise<{
       sortOrder: c.sortOrder,
       ruleKey: c.ruleKey,
       manualOverride: c.manualOverride,
+      kind: c.kind,
+      required: c.required,
+      result: autoCheckedUpdates.has(c.id) ? autoCheckedUpdates.get(c.id)!.result : c.result,
+      valueText: c.valueText,
     })),
   }));
 
