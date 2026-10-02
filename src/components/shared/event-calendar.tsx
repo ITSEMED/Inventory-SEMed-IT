@@ -5,13 +5,15 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   ChevronLeft, ChevronRight, CalendarDays, List, AlertTriangle, CircleDot, Clock,
-  Wrench, HardHat, ClipboardCheck, CalendarRange, FileText, Circle, Paperclip, HardDrive, ShieldOff, KeyRound, Palette, FolderKanban, SmartphoneNfc, BatteryCharging,
+  Wrench, HardHat, ClipboardCheck, CalendarRange, FileText, Circle, Paperclip, HardDrive, ShieldOff, KeyRound, CalendarPlus, Palette, FolderKanban, SmartphoneNfc, BatteryCharging,
 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { cn, formatDate } from "@/lib/utils";
 import { useUrlState } from "@/lib/use-url-state";
+import { buildIcs } from "@/lib/utils/ics";
+import { triggerDownload } from "@/lib/export/csv";
 import { buildAgenda, eventTiming, type EventTiming } from "@/lib/utils/calendar-agenda";
 
 /**
@@ -202,6 +204,20 @@ function EventCalendarInner({ events, kindMeta, maxPerDay = 3, limitedToWindow =
     return counts;
   }, [events, year, month]);
 
+  /* ส่งออก .ics (C5) — ชนิดที่ปิดชิปไว้ไม่ถูกส่งออก (ส่งออกตามที่เห็น) · ทั้งช่วงที่โหลดมา ไม่ใช่เฉพาะเดือนที่ดู
+     เพื่อเอาเข้า Outlook/Google Calendar ครั้งเดียวได้หลายเดือน */
+  function exportIcs() {
+    const ics = buildIcs(
+      visibleEvents.map((e) => ({
+        key: e.key, date: e.date, endDate: e.endDate,
+        label: `[${kindMeta[e.kind]?.legendLabel ?? e.kind}] ${e.label}`,
+        href: e.href, statusLabel: e.statusLabel, detail: e.detail,
+      })),
+      { origin: window.location.origin },
+    );
+    triggerDownload(new Blob([ics], { type: "text/calendar;charset=utf-8" }), "ปฏิทินงาน.ics");
+  }
+
   const agenda = useMemo(() => buildAgenda(visibleEvents, today, year, month), [visibleEvents, today, year, month]);
 
   const firstWeekday = new Date(year, month, 1).getDay();
@@ -275,7 +291,16 @@ function EventCalendarInner({ events, kindMeta, maxPerDay = 3, limitedToWindow =
         })}
 
         {/* ตารางเดือน = หาที่ทาง · รายการ = ลงมือทำ — คนละคำถาม จึงต้องสลับได้ ไม่ใช่เลือกให้อย่างเดียว */}
-        <div className="ml-auto flex items-center gap-1 rounded-full border border-border p-0.5" role="group" aria-label="มุมมองปฏิทิน">
+        <button
+          type="button"
+          onClick={exportIcs}
+          disabled={visibleEvents.length === 0}
+          title="ดาวน์โหลดไฟล์ .ics เพื่อนำเข้า Outlook / Google Calendar (ตามชนิดงานที่เปิดชิปอยู่)"
+          className="ml-auto flex min-h-11 items-center gap-1.5 rounded-full border border-border px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:text-foreground disabled:opacity-50 sm:min-h-0"
+        >
+          <CalendarPlus className="h-3.5 w-3.5" aria-hidden="true" /> ส่งออก .ics
+        </button>
+        <div className="flex items-center gap-1 rounded-full border border-border p-0.5" role="group" aria-label="มุมมองปฏิทิน">
           {([["month", "เดือน", CalendarDays], ["list", "รายการ", List]] as const).map(([v, label, Icon]) => (
             <button
               key={v}
