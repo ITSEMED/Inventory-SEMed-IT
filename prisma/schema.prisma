@@ -230,12 +230,6 @@ enum AuditAction {
   view
 }
 
-enum UserRole {
-  admin // จัดการทุกอย่าง + ผู้ใช้
-  staff // เพิ่ม/แก้/เบิก/ซ่อม
-  viewer // ดูอย่างเดียว
-}
-
 /// แยก 2 ความหมายที่เคยปนอยู่ใน Site เดียวกัน (ดู docs/adr/0004-site-table-dual-meaning.md) —
 /// building = อาคาร ใช้เฉพาะผังชั้น 3 มิติ/IPAM/แร็ค (FloorPlan.siteId, Rack.siteId)
 /// branch   = สาขาจริงที่ Asset.siteId ใช้ (BUILDING_ONLY_SITE_CODES ใน src/lib/sites.ts เดิม
@@ -2099,17 +2093,8 @@ model AssetAttachment {
   @@map("asset_attachments")
 }
 
-// สิทธิ์ราย action ต่อ role (RBAC) — มีแถว = อนุญาต · seed ค่าเริ่ม = พฤติกรรมเดิม
-model RolePermission {
-  role       UserRole
-  capability String   @db.VarChar(40)
-
-  @@id([role, capability])
-  @@map("role_permissions")
-}
-
-/// บทบาท (ดู docs/adr/0021) — แทนที่ enum UserRole เป็นขั้น ๆ: เฟส 1 สร้างตารางนี้คู่กับ AppUser.role เดิม
-/// (ยังเขียนทั้งสองที่ อ่านสิทธิ์จากตารางนี้) · เฟส 3 ลบ AppUser.role / UserRole / role_permissions
+/// บทบาท (ดู docs/adr/0021) — แทนที่ enum UserRole / AppUser.role / role_permissions เดิม (ลบแล้วในเฟส 3c-ii)
+/// ผู้ใช้หนึ่งคนมีได้หลายบทบาทผ่าน UserRoleAssignment · สิทธิ์ = ผลรวมของทุกบทบาท
 /// isSystemAdmin = ได้ทุกสิทธิ์เสมอ ลดสิทธิ์ไม่ได้ · isSystem = บทบาทตั้งต้น (admin/staff/viewer) ลบไม่ได้
 model Role {
   id            Int      @id @default(autoincrement())
@@ -2686,7 +2671,6 @@ model AppUser {
   /// ต่อผู้ใช้ ไม่ใช่ global — ปิดโดย default เสมอแม้ตั้งลายเซ็นไว้แล้ว บล็อกอนุมัติอิเล็กทรอนิกส์
   /// (ชื่อ+ตำแหน่ง+เวลา+QR) ยังโชว์เสมอไม่ว่าค่านี้จะเป็นอะไร — ดู pdf-signature.tsx
   showSignatureImage Boolean  @default(false) @map("show_signature_image")
-  role               UserRole @default(staff)
   isActive           Boolean  @default(true) @map("is_active")
   /// ผูกไว้สำหรับ MD ที่อนุมัติสิทธิ์ผ่าน LINE แม้มีบัญชีในระบบก็แทบไม่เคยล็อกอิน (ดู
   /// Employee.lineUserId — กลไกผูกบัญชีเดียวกันทุกประการ)

@@ -49,7 +49,7 @@ if (!fileArg && !bucketFileArg) {
  * Delete = reverse of this.
  */
 const INSERT_ORDER = [
-  "sites", "vendors", "assetCategories", "notifyLogs", "appSettings", "ticketFields", "rolePermissions", "budgetCategories",
+  "sites", "vendors", "assetCategories", "notifyLogs", "appSettings", "ticketFields", "budgetCategories",
   "departments",
   // ยกเครื่องโมดูล vendor/contract (2569-09-23) — vendorContacts ต้องมาหลัง vendors (FK vendor_id)
   // contracts ต้องมาหลัง vendors+sites (FK vendor_id/site_id ทั้งคู่ nullable) ทั้งสองมาก่อนได้แล้วจากบรรทัดบน
@@ -116,7 +116,6 @@ const MODELS: Record<Key, { delegate: any; table: string; hasSeq: boolean }> = {
   notifyLogs: { delegate: prisma.notifyLog, table: "notify_logs", hasSeq: true },
   appSettings: { delegate: prisma.appSetting, table: "app_settings", hasSeq: false },
   ticketFields: { delegate: prisma.ticketField, table: "ticket_fields", hasSeq: true },
-  rolePermissions: { delegate: prisma.rolePermission, table: "role_permissions", hasSeq: false },
   budgetCategories: { delegate: prisma.budgetCategory, table: "budget_categories", hasSeq: true },
   departments: { delegate: prisma.department, table: "departments", hasSeq: true },
   requestStreams: { delegate: prisma.requestStream, table: "request_streams", hasSeq: true },
@@ -290,10 +289,26 @@ async function main() {
     }
     // Insert (parents first)
     for (const key of INSERT_ORDER) {
-      const rows = key === "assets" ? assetsData : key === "assetComponents" ? componentsData : (snap[key] ?? []);
+  // backup รุ่นก่อน ADR 0021 เฟส 3c-ii: app_users มีคอลัมน์ role (admin/staff/viewer) ที่ตอนนี้ไม่มีแล้ว
+  // และอาจไม่มีตาราง roles/role_capabilities/user_role_assignments เลย →
+  //   - ตัด role ออกจากแถวผู้ใช้เสมอ (createMany จะ error ถ้ามีคอลัมน์เกิน)
+  //   - ไม่มี roles ในไฟล์ = ไม่แตะ roles/role_capabilities (ไม่งั้นถูกล้างแล้วไม่มีอะไรเติมกลับ)
+  //   - ไม่มี user_role_assignments = สร้างจากค่า role เดิมโดยจับคู่ key ของบทบาทตั้งต้น
+  const keepRoleTables = Array.isArray(snap.roles);
+  const legacyAssignments: { userId: number; roleKey: string }[] = [];
+  const appUsersData = (snap.appUsers ?? []).map((u: any) => {
+    const { role, ...rest } = u;
+    if (role && !Array.isArray(snap.userRoleAssignments)) legacyAssignments.push({ userId: u.id, roleKey: role });
+    return rest;
+  });
+  const roleTableKeys = new Set<string>(["roles", "roleCapabilities"]);
+
+      if (!keepRoleTables && roleTableKeys.has(key)) continue;
+      const rows = key === "assets" ? assetsData : key === "assetComponents" ? componentsData : key === "appUsers" ? appUsersData : (snap[key] ?? []);
       if (rows.length === 0) continue;
       // chunk to avoid huge single statements
       for (let i = 0; i < rows.length; i += 500) {
+      if (!keepRoleTables && roleTableKeys.has(key)) continue;
         await (tx as any)[modelProp(key)].createMany({ data: rows.slice(i, i + 500) });
       }
     }
@@ -305,6 +320,11 @@ async function main() {
       await tx.assetComponent.update({ where: { id: c.id }, data: { replacedById: c.replacedById } });
     }
   }, { timeout: 180000 });
+    if (legacyAssignments.length > 0) {
+      const byKey = new Map((await tx.role.findMany({ select: { id: true, key: true } })).map((r) => [r.key, r.id]));
+      const data = legacyAssignments.flatMap((a) => (byKey.has(a.roleKey) ? [{ userId: a.userId, roleId: byKey.get(a.roleKey)! }] : []));
+      if (data.length > 0) await tx.userRoleAssignment.createMany({ data });
+    }
 
   // Reset autoincrement sequences to max(id)+1
   for (const key of INSERT_ORDER) {
@@ -324,7 +344,7 @@ function modelProp(key: Key): string {
     sites: "site", vendors: "vendor", assetCategories: "assetCategory", notifyLogs: "notifyLog",
     vendorContacts: "vendorContact", contracts: "contract", contractAssets: "contractAsset",
     contractAttachments: "contractAttachment",
-    appSettings: "appSetting", ticketFields: "ticketField", rolePermissions: "rolePermission",
+    appSettings: "appSetting", ticketFields: "ticketField",
     budgetCategories: "budgetCategory", departments: "department", categoryCustomFields: "categoryCustomField",
     categoryFieldDefs: "categoryFieldDef", employees: "employee", appUsers: "appUser",
     improvementIdeas: "improvementIdea", ideaSupporters: "ideaSupporter",

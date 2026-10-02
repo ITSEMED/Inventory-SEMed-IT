@@ -1,8 +1,7 @@
-import type { UserRole } from "@prisma/client";
 
 /**
  * RBAC ราย action (domain-level capabilities)
- * - มีแถวใน RolePermission = อนุญาต · ถ้า role ยังไม่ตั้งค่าเลย → ใช้ DEFAULT_ROLE_CAPS (พฤติกรรมเดิม)
+ * - มีแถวใน RoleCapability = อนุญาต · DEFAULT_ROLE_CAPS ใช้เป็นค่าตั้งต้นของบทบาทระบบ (seed/เทสต์)
  * - admin ได้ทุก capability เสมอ (กันล็อกตัวเอง)
  */
 /** โมดูลที่แตกสิทธิ์เป็น ดู/เพิ่ม/แก้ไข/ลบ (ADR 0021 เฟส 2) — รูปแบบ `module:action` */
@@ -139,7 +138,7 @@ export const CAPABILITIES = [...MODULE_CAPABILITIES, ...SPECIAL_CAPABILITIES];
 export const ALL_CAPS: Capability[] = CAPABILITIES.map((c) => c.key);
 
 /** ค่าเริ่มต้น = พฤติกรรมเดิม (admin ทั้งหมด · staff งาน write ทั่วไป · viewer อ่านอย่างเดียว) */
-export const DEFAULT_ROLE_CAPS: Record<UserRole, Capability[]> = {
+export const DEFAULT_ROLE_CAPS: Record<"admin" | "staff" | "viewer", Capability[]> = {
   admin: ALL_CAPS,
   staff: CAPABILITIES.filter((c) => !c.adminDefault).map((c) => c.key),
   viewer: VIEWER_DEFAULT_VIEW_CAPS,

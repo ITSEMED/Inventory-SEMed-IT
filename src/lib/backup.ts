@@ -25,7 +25,7 @@ const MANUAL_SUFFIX = "-manual";
 
 /** รายชื่อ key ทุกตารางที่ createBackup() ต้อง dump — คู่กับ return ของ collectAllTables() ห้ามให้เพี้ยนกัน */
 export const EXPECTED_BACKUP_TABLE_KEYS = [
-  "sites", "vendors", "assetCategories", "notifyLogs", "appSettings", "ticketFields", "rolePermissions",
+  "sites", "vendors", "assetCategories", "notifyLogs", "appSettings", "ticketFields",
   "budgetCategories", "departments", "categoryCustomFields", "categoryFieldDefs", "employees", "appUsers",
   "budgetPlans", "budgetProjects", "assets", "assetComputerSpecs", "assetUpsDetails", "assetMobileDetails",
   "assetNetworkDetails", "assetPhoneDetails", "assetTvDetails", "assetPrinterDetails", "assetComponents",
@@ -86,7 +86,6 @@ async function collectAllTables() {
   const notifyLogs = await backupPrisma.notifyLog.findMany();
   const appSettings = await backupPrisma.appSetting.findMany();
   const ticketFields = await backupPrisma.ticketField.findMany();
-  const rolePermissions = await backupPrisma.rolePermission.findMany();
   const budgetCategories = await backupPrisma.budgetCategory.findMany();
   const departments = await backupPrisma.department.findMany();
   const categoryCustomFields = await backupPrisma.categoryCustomField.findMany();
@@ -190,7 +189,7 @@ async function collectAllTables() {
   const contractAttachments = await backupPrisma.contractAttachment.findMany();
 
   return {
-    sites, vendors, assetCategories, notifyLogs, appSettings, ticketFields, rolePermissions, budgetCategories,
+    sites, vendors, assetCategories, notifyLogs, appSettings, ticketFields, budgetCategories,
     departments, categoryCustomFields, categoryFieldDefs, employees, appUsers, budgetPlans, budgetProjects,
     assets, assetComputerSpecs, assetUpsDetails, assetMobileDetails, assetNetworkDetails, assetPhoneDetails,
     assetTvDetails, assetPrinterDetails, assetComponents, assetMovements, movementAttachments,
