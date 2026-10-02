@@ -10,7 +10,7 @@ import { operatorCaps, type Operator } from "@/lib/actions/_session";
  *
  * - pendingRequests (คำร้อง IT): เปิดให้ staff/admin ทุกคน — คิวหลักที่ทุกคนช่วยกันรับได้
  * - hisPendingRequests / crmPendingRequests: เปิดเฉพาะคนที่เป็นเจ้าของ/สำรองของ stream นั้นจริง
- *   (RequestStream.defaultAssigneeEmail/backupAssigneeEmail ตั้งที่ /settings/request-streams)
+ *   (RequestStream.defaultAssigneeEmail/backupAssigneeEmail ตั้งที่ /settings/service-desk)
  * - designPendingRequests: ไม่มีสัญญาณอัตโนมัติ (ไม่มีรายชื่อ "ทีมกราฟิก" เก็บไว้ที่ไหน) ปล่อยปิดไว้ก่อน
  *   ให้แต่ละคนไปเปิดเองที่ /profile
  */

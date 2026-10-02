@@ -141,7 +141,7 @@ export async function POST(request: NextRequest) {
     // ไว้เผื่อกระดาน Nexus (T-K) ครอบ cache ทีหลัง
     revalidateTag(PAGE_CACHE_TAGS.improvementIdeas, { expire: 0 });
 
-    // แจ้งเตือน Discord — สวิตช์เดียวกับฟอร์มสาธารณะอื่น (/settings/ticket-system) จงใจไม่ใส่ trackToken
+    // แจ้งเตือน Discord — สวิตช์เดียวกับฟอร์มสาธารณะอื่น (/settings/service-desk) จงใจไม่ใส่ trackToken
     const cfg = await getTicketConfig();
     if (cfg.discordEnabled) {
       // ต้องผ่าน after() ไม่ใช่ fire-and-forget เฉยๆ — ดูคอมเมนต์เหตุผลใน report-issue/route.ts

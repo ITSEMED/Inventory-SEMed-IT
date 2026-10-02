@@ -228,7 +228,7 @@ function FieldDialog({ row, streams, onClose, onSaved }: { row: Row | null; stre
           {valueLocked && (
             <p className="rounded-lg border border-border bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
               ค่าของตัวเลือกผูกไว้ตายตัวกับระบบ แก้ตรงนี้ไม่ได้ — จะแก้ <strong>ข้อความที่ผู้แจ้งเห็น</strong> ให้ไปที่{" "}
-              <a href="/settings/ticket-system" className="text-primary underline">ตั้งค่าระบบ Ticket</a> แทน
+              <a href="/settings/service-desk?tab=general" className="text-primary underline">ตั้งค่า Service Desk (แท็บทั่วไป)</a> แทน
             </p>
           )}
           {(type === "text" || type === "textarea" || type === "tel") && (

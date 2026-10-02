@@ -5814,3 +5814,19 @@ Default five-role vocabulary (`needs-triage`, `needs-info`, `ready-for-agent`, `
 ### Domain docs
 
 Single-context: root `CONTEXT.md` + `docs/adr/`. See `docs/agents/domain.md`.
+
+---
+
+## Handoff 2569-10-03 — รวมตั้งค่า SLA เป็น "ตั้งค่า Service Desk" + จัดเมนูตั้งค่า 6 หมวด + SLA หน่วยนาที
+
+> อ่าน `docs/adr/0023-service-desk-settings-merge.md` ก่อน (เหตุผลครบ) · แผน: `C:\Users\IT\.claude\plans\https-inventory-se-med-it-vercel-app-set-shimmying-lovelace.md`
+
+- **หน้าเดียว `/settings/service-desk`** (admin only, 4 แท็บ `?tab=sla|streams|holidays|general`) แทน `/settings/ticket-system` + `/settings/request-streams` + `/settings/holidays`
+  ซึ่งเหลือเป็น `redirect()` (อยู่ใน `OFF_MENU_OK` ของ `nav-coverage.test.ts`) · component เดิมถูกแตกเป็นส่วน: `TicketSystemClient section="sla"|"general"`, `HolidayManager part="hours"|"holidays"`
+- **SLA หน่วยนาทีเสมอ**: `TicketConfig.slaResolveMinutes/slaRespondMinutes/slaDefaultMinutes` (เลิก `slaHours`) · AppSetting key ใหม่ `ticket_sla_{resolve,respond}_{high,medium,low}_min` + `ticket_sla_default_min` · key เดิม (ชั่วโมง) อ่านเป็น fallback ×60
+  · `mergeStreamSla` เลิกคูณ 60 · **ยืนยัน KPI M2 ปี 2569 เท่าเดิม** ด้วย `scripts/capture-m2-golden.ts` (สคริปต์อัปเดตให้ตรงกฎใหม่แล้ว)
+- **สิทธิ์**: `saveTicketConfig`, `saveBusinessHours`/`addHoliday`/`removeHoliday`/`copyHolidaysFromYear`, `create/update/deleteRequestStream` → `requireAdmin()` · `saveTicketConfig` รับเฉพาะ key `ticket_*`/`repair_approval_threshold`
+- ทุก action ข้างบนเรียก `updateTag(PAGE_CACHE_TAGS.serviceRequests)` (กระดานคำร้องแคช 20 วิ)
+- เมนูแท็บ "ระบบ" จัดใหม่ 6 หมวด (`settings-client.tsx` → `SYSTEM_LINKS`): ผู้ใช้และความปลอดภัย · Service Desk · แจ้งเตือนและเชื่อมต่อ · ข้อมูลและสำรอง · ทรัพย์สินและสาขา · ตัวชี้วัดและวิเคราะห์
+- **ตั้งใจไม่ทำ** (ฟีเจอร์ใหม่): ชื่อนโยบาย SLA, 24x7, แจ้งเตือน %, ปิดอัตโนมัติ, เปิดใหม่ภายใน N วัน, กลุ่มสนับสนุน
+- ทดสอบเบราว์เซอร์จริงแล้ว: 4 แท็บ, redirect 3 เส้นทาง, บันทึก SLA ตอบรับ 30 นาทีแล้ว reload ค่าคงอยู่ (คืนค่า AppSetting เดิมแล้ว), 360px ไม่ล้น

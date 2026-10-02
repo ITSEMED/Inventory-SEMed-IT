@@ -112,7 +112,7 @@ export type DiscordChannelRow = { category: string; label: string; configured: b
 
 /**
  * ห้อง Discord แยกต่อทีมที่มีให้ตั้งค่าตอนนี้ — สร้างจาก RequestStream ที่ยังเปิดใช้งาน (IT/HIS/CRM/...
- * ตามที่แอดมินตั้งไว้ที่ /settings/request-streams) ต่อท้ายด้วยหมวดคงที่ 4 อัน (ยืม/เบิก/กราฟิก/ไอเดีย)
+ * ตามที่แอดมินตั้งไว้ที่ /settings/service-desk) ต่อท้ายด้วยหมวดคงที่ 4 อัน (ยืม/เบิก/กราฟิก/ไอเดีย)
  * ไม่คืนค่า URL จริง — บอกแค่ว่าตั้งเฉพาะทีมนั้นไว้หรือยัง (ไม่ตั้ง = สืบทอดช่องทางกลาง)
  */
 export async function getDiscordChannelStatus(): Promise<DiscordChannelRow[]> {

@@ -109,7 +109,7 @@ async function OverviewData({ range, tab, streamFilter, query }: {
           icon={<Layers className="h-6 w-6" />}
           title="ยังไม่มีประเภทคำร้องที่เปิดใช้งาน"
           description="เปิดใช้งานประเภทคำร้องได้ที่ ตั้งค่า → ประเภทคำร้อง"
-          action={<Link href="/settings/request-streams" className="text-xs font-medium text-primary hover:underline">ไปที่หน้าตั้งค่า</Link>}
+          action={<Link href="/settings/service-desk?tab=streams" className="text-xs font-medium text-primary hover:underline">ไปที่หน้าตั้งค่า</Link>}
         />
       ) : (
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-2 2xl:grid-cols-4">

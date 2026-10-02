@@ -29,7 +29,7 @@ export const metadata = {
 const SERVICE_KEY_BY_STREAM: Record<string, ServiceKey> = { it_support: "repair", his: "his", crm: "crm" };
 
 /** แปลงนาที → ข้อความอ่านง่าย ("30 นาที" / "2 ชม.") — ใช้โชว์ SLA ตอบรับจริงของ stream นั้น
- *  ไม่ใช่ค่ากลางของ IT เสมอ (บั๊กเดิม: ตั้ง SLA เฉพาะของ HIS ไว้ที่ /settings/request-streams แล้ว
+ *  ไม่ใช่ค่ากลางของ IT เสมอ (บั๊กเดิม: ตั้ง SLA เฉพาะของ HIS ไว้ที่ /settings/service-desk แล้ว
  *  แต่หน้าสาธารณะยังโชว์เลขของ IT อยู่ดี เพราะเคยส่ง cfg.slaResponseHours ตรงๆ ไม่ใช่ stream.sla) */
 function fmtMinutes(min: number): string {
   return min < 60 ? `${min} นาที` : `${Math.round(min / 60)} ชม.`;
@@ -74,7 +74,7 @@ export default async function ReportIssuePage({ searchParams }: { searchParams: 
   const t = { ...DEFAULTS, ...Object.fromEntries(Object.entries(texts).filter(([, v]) => v)) };
   const employees = employeeRows.map((e) => ({ id: e.id, fullName: e.fullName, department: e.department?.name ?? null }));
 
-  // it_support ใช้ข้อความที่แอดมินตั้งเองได้ที่ /settings/ticket-system เหมือนเดิม (t.form_*) —
+  // it_support ใช้ข้อความที่แอดมินตั้งเองได้ที่ /settings/service-desk เหมือนเดิม (t.form_*) —
   // HIS/CRM คำนวณข้อความของตัวเอง ไม่ยืมคำ "ฝ่าย IT" มาใช้ (เดิมทุก stream ได้หน้าตาเดียวกับ IT ทุก
   // พิกเซล รวมท้ายหน้าที่เขียนว่า "ข้อมูลจะถูกส่งตรงถึงฝ่าย IT" ซึ่งเป็นเท็จสำหรับ HIS/CRM)
   const serviceKey: ServiceKey = SERVICE_KEY_BY_STREAM[stream.code] ?? "repair";

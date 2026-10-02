@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import Link from "next/link";
-import { Merge, Plus, Pencil, Trash2, ShieldCheck, DatabaseBackup, MapPin, MonitorSmartphone, ScrollText, UserCog, HardDrive, Ticket, Coins, Umbrella, FileSpreadsheet, QrCode, KeyRound, Building2, PackageSearch, Crown, LayoutDashboard, LayoutGrid, ExternalLink, Send, Bot, CalendarOff, Target, Cloud, Layers, Palette } from "lucide-react";
+import { Merge, Plus, Pencil, Trash2, ShieldCheck, DatabaseBackup, MapPin, MonitorSmartphone, ScrollText, UserCog, HardDrive, Ticket, Coins, Umbrella, FileSpreadsheet, QrCode, KeyRound, Building2, PackageSearch, Crown, LayoutDashboard, LayoutGrid, ExternalLink, Send, Bot, Target, Cloud, Palette } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -335,47 +335,41 @@ function BackfillBar() {
   );
 }
 
-// จัดกลุ่ม 13 รายการ (เดิม flat grid เดียว สแกนยากขึ้นเรื่อยๆ ตอนเพิ่มลิงก์ใหม่ — ดูรีวิว UX 2569-08-28)
+// จัดกลุ่มการ์ดตั้งค่าระบบเป็น 6 หมวดตามงานที่ผู้ดูแลมาทำ (จัดใหม่ 2569-10-03 — เดิม 6 หมวดที่กระจัดกระจาย:
+// API Key/M365 อยู่ใน "แจ้งเตือน", KPI/RCA/โควตาวันลาแยกอยู่คนละหมวด) · SLA/เวลาทำการ/วันหยุด/ประเภทคำร้อง
+// รวมเป็นการ์ด "ตั้งค่า Service Desk" ใบเดียว (ADR 0023)
 // ห้ามเปลี่ยนเป็น tab ย่อยซ้อนอีกชั้น แค่หัวข้อกลุ่ม (section heading) พอ ไม่งั้นลึกเกินจำเป็น
-type SystemLinkCategory = "security" | "ticket" | "notify" | "data" | "asset" | "people";
+type SystemLinkCategory = "access" | "servicedesk" | "notify" | "data" | "asset" | "metrics";
 
 const SYSTEM_CATEGORY_LABEL: Record<SystemLinkCategory, string> = {
-  security: "ความปลอดภัยและสิทธิ์",
-  ticket: "Ticket และบริการ IT",
-  notify: "การแจ้งเตือนและเชื่อมต่อ",
-  data: "ข้อมูลและการสำรอง",
+  access: "ผู้ใช้และความปลอดภัย",
+  servicedesk: "Service Desk",
+  notify: "แจ้งเตือนและเชื่อมต่อ",
+  data: "ข้อมูลและสำรอง",
   asset: "ทรัพย์สินและสาขา",
-  people: "บุคคล",
+  metrics: "ตัวชี้วัดและวิเคราะห์",
 };
 
 const SYSTEM_LINKS: { href: string; label: string; desc: string; icon: typeof ShieldCheck; category: SystemLinkCategory; external?: boolean }[] = [
-  { href: "/settings/permissions", label: "สิทธิ์การใช้งาน", desc: "กำหนดว่าแต่ละบทบาททำอะไรได้", icon: ShieldCheck, category: "security" },
-  { href: "/settings/access-approval", label: "สายอนุมัติสิทธิ์ใช้งานระบบ", desc: "ลำดับผู้อนุมัติ · ระบบที่ขอได้ · เช็คลิสต์งาน IT (FM-IT-01/10)", icon: KeyRound, category: "security" },
-  { href: "/sessions", label: "การจัดการเซสชัน", desc: "ดู/เตะเซสชันผู้ใช้", icon: MonitorSmartphone, category: "security" },
-  { href: "/logs", label: "บันทึกการใช้งาน (Log)", desc: "ประวัติการกระทำทั้งระบบ", icon: ScrollText, category: "security" },
+  { href: "/settings/permissions", label: "สิทธิ์การใช้งาน", desc: "กำหนดว่าแต่ละบทบาททำอะไรได้", icon: ShieldCheck, category: "access" },
+  { href: "/settings/access-approval", label: "สายอนุมัติสิทธิ์ใช้งานระบบ", desc: "ลำดับผู้อนุมัติ · ระบบที่ขอได้ · เช็คลิสต์งาน IT (FM-IT-01/10)", icon: KeyRound, category: "access" },
+  { href: "/sessions", label: "การจัดการเซสชัน", desc: "ดู/เตะเซสชันผู้ใช้", icon: MonitorSmartphone, category: "access" },
+  { href: "/logs", label: "บันทึกการใช้งาน (Log)", desc: "ประวัติการกระทำทั้งระบบ", icon: ScrollText, category: "access" },
 
-  { href: "/settings/ticket-system", label: "ตั้งค่าระบบ Ticket", desc: "SLA · ไฟล์แนบ · การแจ้งเตือน · ป้ายสถานะ", icon: Ticket, category: "ticket" },
-  // แยกจาก "ตั้งค่าระบบ Ticket" เพราะใช้ทั้งระบบ ไม่ใช่เฉพาะ Ticket — นาฬิกา SLA เดินเฉพาะเวลาทำการ
-  // ค่านี้จึงกระทบทั้งเส้นตายคำร้องและการคำนวณ KPI พร้อมกัน
-  { href: "/settings/holidays", label: "เวลาทำการและวันหยุดองค์กร", desc: "ใช้คิดเส้นตาย SLA ของคำร้อง และตัวชี้วัด KPI", icon: CalendarOff, category: "ticket" },
-  // นิยาม KPI ทุกข้อ (ชื่อ/เป้าหมาย/ข้อความหัวใบ ISO/ช่วงบังคับใช้) อยู่ใน DB — หน้านี้แก้ได้โดยไม่ต้องแตะโค้ด
-  { href: "/kpi/settings", label: "ตั้งค่า KPI แผนก IT", desc: "แก้เป้าหมาย/ชื่อ/ข้อความหัวใบ ISO/ช่วงที่บังคับใช้ ของ KPI แต่ละข้อ", icon: Target, category: "ticket" },
+  // รวม 3 หน้าเดิม (ตั้งค่าระบบ Ticket · ประเภทคำร้อง · เวลาทำการ/วันหยุดองค์กร) — ค่าพวกนี้กระทบเส้นตาย SLA
+  // ของคำร้องทุกใบและ KPI ทุกข้อพร้อมกัน จึงตั้งที่เดียว ผู้ดูแลระบบเท่านั้น
+  { href: "/settings/service-desk", label: "ตั้งค่า Service Desk", desc: "SLA (นาที) · เวลาทำการ · ประเภทคำร้อง · วันหยุดองค์กร · ไฟล์แนบ · ป้ายสถานะ", icon: Ticket, category: "servicedesk" },
   // ย้ายมาจากเมนูข้าง (กลุ่ม "Ticket Support") ตอนยุบเมนู — เป็นหน้าตั้งค่า ไม่ใช่หน้าทำงานประจำวัน
-  { href: "/settings/ticket-form", label: "ตั้งค่าฟอร์ม Ticket", desc: "ฟิลด์ที่ผู้แจ้งต้องกรอกในฟอร์มแจ้งปัญหา", icon: Ticket, category: "ticket" },
-  // แยกคำร้อง IT/HIS/CRM/กราฟิก ฯลฯ ออกจากกัน — แต่ละประเภทมี SLA/ผู้รับเรื่องเริ่มต้น/ตัวชี้วัด KPI
-  // เป็นของตัวเอง ไม่ถูกนับปนกัน (2569-09-04)
-  { href: "/settings/request-streams", label: "ประเภทคำร้อง", desc: "แยกคำร้อง IT/HIS/CRM/กราฟิก ฯลฯ พร้อม SLA และผู้รับเรื่องเริ่มต้นของแต่ละประเภท", icon: Layers, category: "ticket" },
+  { href: "/settings/ticket-form", label: "ตั้งค่าฟอร์ม Ticket", desc: "ฟิลด์ที่ผู้แจ้งต้องกรอกในฟอร์มแจ้งปัญหา", icon: Ticket, category: "servicedesk" },
   // ตัวเลือก dropdown "ลักษณะงาน" ของฟอร์ม /design-request — เก็บใน AppSetting แก้ได้โดยไม่ต้อง deploy
-  { href: "/settings/design-work-types", label: "ลักษณะงานกราฟิก", desc: "ตัวเลือกลักษณะงานในฟอร์มขอผลิตงานกราฟิก (ป้ายไวนิล/อินโฟกราฟิค/โปสเตอร์ ฯลฯ)", icon: Palette, category: "ticket" },
-  // ย้ายมาจากเมนูข้าง (กลุ่ม "ภาพรวม") — เป็นหน้า public สำหรับติด QR ไม่ใช่เมนูใช้งานประจำวัน · เปิดแท็บ
-  // ใหม่ (external) เพราะเป็นหน้าคนละบริบท (สาธารณะ ไม่ต้องล็อกอิน) กับแดชบอร์ดที่กำลังดูอยู่ (2569-08-28)
-  { href: "/service", label: "SEMed IT Services (QR)", desc: "หน้ารวมบริการ IT สำหรับติด QR ให้พนักงานสแกน", icon: QrCode, category: "ticket", external: true },
+  { href: "/settings/design-work-types", label: "ลักษณะงานกราฟิก", desc: "ตัวเลือกลักษณะงานในฟอร์มขอผลิตงานกราฟิก (ป้ายไวนิล/อินโฟกราฟิค/โปสเตอร์ ฯลฯ)", icon: Palette, category: "servicedesk" },
   // เดิมชื่อ/คำอธิบายบนการ์ดหน้า /service hardcode ไว้ในโค้ดล้วนๆ ผู้ใช้ถามว่าแก้เองได้ไหม (2569-09-07)
   // → เก็บ override ใน AppSetting แก้ได้จากหน้านี้โดยไม่ต้อง deploy
-  { href: "/settings/service-hub", label: "ข้อความหน้ารวมบริการ", desc: "แก้ชื่อ/คำอธิบายบนการ์ดหน้า /service เอง (แจ้งซ่อม IT/HIS/CRM/กราฟิก/ขอเบิก/ขอยืม/ขอสิทธิ์)", icon: LayoutGrid, category: "ticket" },
+  { href: "/settings/service-hub", label: "ข้อความหน้ารวมบริการ", desc: "แก้ชื่อ/คำอธิบายบนการ์ดหน้า /service เอง (แจ้งซ่อม IT/HIS/CRM/กราฟิก/ขอเบิก/ขอยืม/ขอสิทธิ์)", icon: LayoutGrid, category: "servicedesk" },
+  // ย้ายมาจากเมนูข้าง (กลุ่ม "ภาพรวม") — เป็นหน้า public สำหรับติด QR ไม่ใช่เมนูใช้งานประจำวัน · เปิดแท็บ
+  // ใหม่ (external) เพราะเป็นหน้าคนละบริบท (สาธารณะ ไม่ต้องล็อกอิน) กับแดชบอร์ดที่กำลังดูอยู่ (2569-08-28)
+  { href: "/service", label: "SEMed IT Services (QR)", desc: "หน้ารวมบริการ IT สำหรับติด QR ให้พนักงานสแกน", icon: QrCode, category: "servicedesk", external: true },
 
-  { href: "/settings/trash", label: "ถังขยะ (กู้คืน)", desc: "กู้คืนพนักงาน/แผนก/ซอฟต์แวร์ที่ลบ", icon: Trash2, category: "data" },
-  { href: "/settings/backup", label: "สำรองข้อมูล", desc: "สำรอง/กู้คืนฐานข้อมูล + ซ้อมกู้คืน", icon: DatabaseBackup, category: "data" },
   // แยกจากหน้าสำรองข้อมูลแล้ว (2569-08-28) — Discord/Telegram/LINE ไม่ใช่เรื่องเดียวกับ backup
   { href: "/settings/notify-channels", label: "การแจ้งเตือนและเชื่อมต่อ", desc: "Discord · Telegram · LINE — แจ้งเตือนประจำวัน + อนุมัติสิทธิ์ใช้งานระบบ", icon: Send, category: "notify" },
   // เดิมหน้านี้เข้าได้ทางเดียวคือลิงก์ในหมวดแจ้งเตือน M365 ที่ /alerts — ซึ่งพังตรรกะเพราะเป็น "หน้าตั้งค่า"
@@ -383,18 +377,24 @@ const SYSTEM_LINKS: { href: string; label: string; desc: string; icon: typeof Sh
   // (ผู้ใช้เจอเองตอนตั้งค่า Azure เสร็จแล้วหาหน้านี้ไม่เจอ ต้องพิมพ์ URL เอง — 2569-09-03)
   { href: "/settings/m365-sync", label: "เชื่อม Microsoft 365", desc: "จับคู่ license M365 กับแพ็กเกจในระบบ · ดึงสถานะ seat อัตโนมัติแทนการกรอกมือ", icon: Cloud, category: "notify" },
   { href: "/settings/api-keys", label: "API Key สำหรับระบบภายนอก", desc: "ออก/เพิกถอน key ให้ระบบอื่นดึงข้อมูลอ่านอย่างเดียว (พนักงาน/แผนก/สาขา)", icon: KeyRound, category: "notify" },
+
+  { href: "/settings/backup", label: "สำรองข้อมูล", desc: "สำรอง/กู้คืนฐานข้อมูล + ซ้อมกู้คืน", icon: DatabaseBackup, category: "data" },
   { href: "/settings/storage", label: "พื้นที่จัดเก็บไฟล์", desc: "การใช้พื้นที่ media + backup (โควตา 1 GB)", icon: HardDrive, category: "data" },
+  { href: "/settings/trash", label: "ถังขยะ (กู้คืน)", desc: "กู้คืนพนักงาน/แผนก/ซอฟต์แวร์ที่ลบ", icon: Trash2, category: "data" },
   { href: "/settings/bulk-import", label: "ส่งออก/นำเข้าอุปกรณ์+พนักงาน", desc: "ส่งออกเป็น Excel แก้ไขนอกระบบ แล้วนำเข้ากลับเป็นการอัปเดตของเดิม", icon: FileSpreadsheet, category: "data" },
 
   { href: "/settings/lifecycle", label: "อายุใช้งานอุปกรณ์", desc: "กำหนดอายุใช้งานมาตรฐาน (ปี) ต่อหมวด สำหรับคำนวณค่าเสื่อม", icon: Coins, category: "asset" },
-  { href: "/settings/sites", label: "พิกัด GPS สาขา", desc: "ตำแหน่งอาคารบนแผนที่", icon: MapPin, category: "asset" },
+  // ป้ายเดิม "พิกัด GPS สาขา" ไม่ครอบคลุม — หน้านี้จัดการสาขา/อาคาร/ห้องด้วย (sites/[id])
+  { href: "/settings/sites", label: "สาขา อาคาร และห้อง", desc: "พิกัดบนแผนที่ · ห้องในแต่ละอาคาร (ใช้เลือกที่ตั้งอุปกรณ์)", icon: MapPin, category: "asset" },
   { href: "/settings/pm-auto-check", label: "เกณฑ์ auto-check งาน PM", desc: "ให้ Agent ติ๊กเช็คลิสต์ PM ให้อัตโนมัติจากข้อมูลเครื่องจริง (ดิสก์เหลือ/แพตช์/EDR/สุขภาพฮาร์ดแวร์)", icon: Bot, category: "asset" },
-  { href: "/settings/rca", label: "ตั้งค่า RCA/CAPA", desc: "หมวดก้างปลา และเกณฑ์แนะนำให้เปิดเรื่อง RCA (เสียซ้ำกี่ครั้งใน N วัน)", icon: Target, category: "asset" },
 
-  { href: "/settings/leave-quota", label: "โควตาวันลา", desc: "กำหนดจำนวนวันลามาตรฐานต่อปี ต่อประเภท สำหรับ IT Performance Board", icon: Umbrella, category: "people" },
+  // นิยาม KPI ทุกข้อ (ชื่อ/เป้าหมาย/ข้อความหัวใบ ISO/ช่วงบังคับใช้) อยู่ใน DB — หน้านี้แก้ได้โดยไม่ต้องแตะโค้ด
+  { href: "/kpi/settings", label: "ตั้งค่า KPI แผนก IT", desc: "แก้เป้าหมาย/ชื่อ/ข้อความหัวใบ ISO/ช่วงที่บังคับใช้ ของ KPI แต่ละข้อ", icon: Target, category: "metrics" },
+  { href: "/settings/rca", label: "ตั้งค่า RCA/CAPA/FMEA", desc: "หมวดก้างปลา · เกณฑ์แนะนำให้เปิดเรื่อง RCA (เสียซ้ำกี่ครั้งใน N วัน) · เกณฑ์ RPN สูงของ FMEA", icon: Target, category: "metrics" },
+  { href: "/settings/leave-quota", label: "โควตาวันลา", desc: "กำหนดจำนวนวันลามาตรฐานต่อปี ต่อประเภท สำหรับ IT Performance Board", icon: Umbrella, category: "metrics" },
 ];
 
-const SYSTEM_CATEGORY_ORDER: SystemLinkCategory[] = ["security", "ticket", "notify", "data", "asset", "people"];
+const SYSTEM_CATEGORY_ORDER: SystemLinkCategory[] = ["access", "servicedesk", "notify", "data", "asset", "metrics"];
 
 function SystemTab() {
   return (

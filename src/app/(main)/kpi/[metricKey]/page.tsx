@@ -239,7 +239,7 @@ export default async function KpiMetricPage({
           <div className="mt-3 rounded-md border border-border bg-muted/40 p-3 text-xs text-muted-foreground">
             <p><span className="font-semibold text-foreground">🤖 ระบบคำนวณให้อัตโนมัติ</span> — {source.description}</p>
             {/* เกณฑ์วันทำการของ M1 hardcode ไว้ในโค้ดมาก่อน ผู้ใช้ขอให้แก้เองได้ (2569-09-02) —
-                เฉพาะ onboarding_ontime เท่านั้นที่มีเกณฑ์นี้ (M2 ใช้ SLA จาก /settings/ticket-system,
+                เฉพาะ onboarding_ontime เท่านั้นที่มีเกณฑ์นี้ (M2 ใช้ SLA จาก /settings/service-desk,
                 M3 ใช้ targetValue ของ KPI ข้อนั้นตรงๆ อยู่แล้ว ไม่ต้องมีตัวแก้แยก) */}
             {source.key === "onboarding_ontime" && (
               canAdmin

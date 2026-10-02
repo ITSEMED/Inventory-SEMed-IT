@@ -1,8 +1,9 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { requireCap } from "./_session";
+import { requireAdmin } from "./_session";
+import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
 import { logAudit } from "./audit";
 
 type ActionResult = { success: boolean; error?: string };
@@ -24,7 +25,7 @@ function parseDateOnly(v: string): Date | null {
 }
 
 export async function addHoliday(input: { date: string; name: string }): Promise<ActionResult> {
-  const op = await requireCap("kpi:admin");
+  const op = await requireAdmin();
   const date = parseDateOnly(input.date);
   const name = input.name?.trim();
   if (!date) return { success: false, error: "รูปแบบวันที่ไม่ถูกต้อง" };
@@ -43,7 +44,9 @@ export async function addHoliday(input: { date: string; name: string }): Promise
       byEmail: op.email,
     });
     // วันหยุดกระทบเส้นตาย SLA ของคำร้องด้วย ไม่ใช่แค่ KPI
-    revalidatePath("/settings/holidays");
+    revalidatePath("/settings/service-desk");
+    // กระดานคำร้อง (/repairs/requests, /his, /crm) ครอบ unstable_cache — เส้นตาย SLA ขึ้นกับวันหยุด/เวลาทำการ จึงต้องล้างแคชด้วย
+    updateTag(PAGE_CACHE_TAGS.serviceRequests);
     revalidatePath("/kpi");
     revalidatePath("/repairs/requests");
     return { success: true };
@@ -53,7 +56,7 @@ export async function addHoliday(input: { date: string; name: string }): Promise
 }
 
 export async function removeHoliday(id: number): Promise<ActionResult> {
-  const op = await requireCap("kpi:admin");
+  const op = await requireAdmin();
   try {
     const row = await prisma.orgHoliday.delete({ where: { id } });
     await logAudit({
@@ -63,7 +66,9 @@ export async function removeHoliday(id: number): Promise<ActionResult> {
       summary: `ลบวันหยุด ${row.date.toISOString().slice(0, 10)} — ${row.name}`,
       byEmail: op.email,
     });
-    revalidatePath("/settings/holidays");
+    revalidatePath("/settings/service-desk");
+    // กระดานคำร้อง (/repairs/requests, /his, /crm) ครอบ unstable_cache — เส้นตาย SLA ขึ้นกับวันหยุด/เวลาทำการ จึงต้องล้างแคชด้วย
+    updateTag(PAGE_CACHE_TAGS.serviceRequests);
     revalidatePath("/kpi");
     revalidatePath("/repairs/requests");
     return { success: true };
@@ -80,7 +85,7 @@ export async function removeHoliday(id: number): Promise<ActionResult> {
 export async function copyHolidaysFromYear(input: { fromYear: number; toYear: number }): Promise<
   ActionResult & { copied?: number }
 > {
-  const op = await requireCap("kpi:admin");
+  const op = await requireAdmin();
   try {
     const source = await prisma.orgHoliday.findMany({
       where: {
@@ -108,7 +113,9 @@ export async function copyHolidaysFromYear(input: { fromYear: number; toYear: nu
       summary: `คัดลอกวันหยุดจากปี ${input.fromYear + 543} มาปี ${input.toYear + 543} จำนวน ${copied} วัน`,
       byEmail: op.email,
     });
-    revalidatePath("/settings/holidays");
+    revalidatePath("/settings/service-desk");
+    // กระดานคำร้อง (/repairs/requests, /his, /crm) ครอบ unstable_cache — เส้นตาย SLA ขึ้นกับวันหยุด/เวลาทำการ จึงต้องล้างแคชด้วย
+    updateTag(PAGE_CACHE_TAGS.serviceRequests);
     revalidatePath("/kpi");
     revalidatePath("/repairs/requests");
     return { success: true, copied };
@@ -131,7 +138,7 @@ export async function saveBusinessHours(input: {
   breakStart?: string;
   breakEnd?: string;
 }): Promise<ActionResult> {
-  const op = await requireCap("kpi:admin");
+  const op = await requireAdmin();
   const hhmm = /^\d{1,2}:\d{2}$/;
   if (!hhmm.test(input.start) || !hhmm.test(input.end)) {
     return { success: false, error: "รูปแบบเวลาต้องเป็น HH:MM" };
@@ -185,7 +192,9 @@ export async function saveBusinessHours(input: {
       }`,
       byEmail: op.email,
     });
-    revalidatePath("/settings/holidays");
+    revalidatePath("/settings/service-desk");
+    // กระดานคำร้อง (/repairs/requests, /his, /crm) ครอบ unstable_cache — เส้นตาย SLA ขึ้นกับวันหยุด/เวลาทำการ จึงต้องล้างแคชด้วย
+    updateTag(PAGE_CACHE_TAGS.serviceRequests);
     revalidatePath("/kpi");
     revalidatePath("/repairs/requests");
     return { success: true };

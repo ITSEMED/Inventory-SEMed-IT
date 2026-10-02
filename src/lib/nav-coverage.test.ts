@@ -87,6 +87,7 @@ const OFF_MENU_OK = [
   /^\/(repairs\/requests|his|crm)\/history$/, // เข้าจากในบอร์ดของ stream นั้นเอง (ลิงก์ "ประวัติคำร้องปิดแล้วทั้งหมด") — หน้าพวกนี้ไม่มี subnav
   /^\/styleguide$/,              // หน้าอ้างอิงดีไซน์ สำหรับคนพัฒนา ไม่ใช่เมนูผู้ใช้
   /^\/settings\/employees$/,     // stub ที่ redirect ไป /settings (ของเดิมย้ายไปเป็นแท็บแล้ว)
+  /^\/settings\/(ticket-system|holidays|request-streams)$/, // stub ที่ redirect ไป /settings/service-desk?tab=… (ADR 0023 — บุ๊กมาร์ก/ลิงก์เก่าต้องไม่ตาย)
   /^\/profile$/,                 // อยู่ในเมนูโปรไฟล์ (ProfileMenu ใช้ router ไม่ใช่ <Link href>)
 ];
 

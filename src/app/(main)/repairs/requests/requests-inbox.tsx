@@ -388,7 +388,7 @@ export function RequestsInbox({ requests, staff, serverNow, labels, currentEmail
             <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="ค้นหา: เลขคำร้อง / ชื่อ / แผนก / รายละเอียด…" aria-label="ค้นหาคำร้อง" className="w-full pl-8 sm:w-72" />
           </div>
 
-          {/* หน้านี้โชว์เฉพาะคำร้องปิดแล้วในช่วง retentionDays ล่าสุด (ตั้งค่าที่ /settings/ticket-system) —
+          {/* หน้านี้โชว์เฉพาะคำร้องปิดแล้วในช่วง retentionDays ล่าสุด (ตั้งค่าที่ /settings/service-desk) —
               ลิงก์นี้พาไปดูคำร้องปิดแล้วทั้งหมดแบบไม่จำกัดช่วงเวลา · กระดานที่ยังไม่มีหน้าประวัติของตัวเอง
               (HIS/CRM) เว้นว่างไว้ ปุ่มสลับมุมมองเลื่อนไปชิดขวาแทนด้วย ml-auto ของตัวเอง */}
           {history && (

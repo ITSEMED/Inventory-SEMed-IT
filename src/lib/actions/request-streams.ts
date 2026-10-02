@@ -1,8 +1,9 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { requireCap } from "./_session";
+import { requireAdmin, requireCap } from "./_session";
+import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
 import { logAudit } from "./audit";
 import type { Priority } from "@/lib/stream-config";
 
@@ -47,7 +48,7 @@ export async function listRequestStreams() {
 
 export async function createRequestStream(input: RequestStreamInput): Promise<ActionResult> {
   try {
-    const op = await requireCap("masterdata:create");
+    const op = await requireAdmin();
     const code = input.code.trim().toLowerCase().replace(/[^a-z0-9_]/g, "_");
     const name = input.name.trim();
     const prefix = input.prefix.trim().toUpperCase();
@@ -71,7 +72,8 @@ export async function createRequestStream(input: RequestStreamInput): Promise<Ac
       },
     });
     await logAudit({ entity: "request_stream", entityId: created.id, entityRef: created.code, action: "create", summary: `สร้างประเภทคำร้อง "${created.name}"`, byEmail: op.email });
-    revalidatePath("/settings/request-streams");
+    revalidatePath("/settings/service-desk");
+    updateTag(PAGE_CACHE_TAGS.serviceRequests);
     revalidatePath("/report-issue");
     return { ok: true };
   } catch (e) {
@@ -84,7 +86,7 @@ export async function createRequestStream(input: RequestStreamInput): Promise<Ac
  *  (ดูคอมเมนต์ใน schema.prisma) เปลี่ยนแล้วจะทำให้สูตร KPI ที่ผูก stream นี้หลุดการเชื่อมเงียบๆ */
 export async function updateRequestStream(id: number, input: Omit<RequestStreamInput, "code">): Promise<ActionResult> {
   try {
-    const op = await requireCap("masterdata:update");
+    const op = await requireAdmin();
     const existing = await prisma.requestStream.findUnique({ where: { id } });
     if (!existing) return { ok: false, error: "ไม่พบประเภทคำร้องนี้" };
     const name = input.name.trim();
@@ -107,7 +109,8 @@ export async function updateRequestStream(id: number, input: Omit<RequestStreamI
       },
     });
     await logAudit({ entity: "request_stream", entityId: id, entityRef: existing.code, action: "update", summary: `แก้ไขประเภทคำร้อง "${name}"`, byEmail: op.email });
-    revalidatePath("/settings/request-streams");
+    revalidatePath("/settings/service-desk");
+    updateTag(PAGE_CACHE_TAGS.serviceRequests);
     revalidatePath("/report-issue");
     return { ok: true };
   } catch (e) { return { ok: false, error: (e as Error).message }; }
@@ -117,13 +120,14 @@ export async function updateRequestStream(id: number, input: Omit<RequestStreamI
  *  repair_requests.stream_id DEFAULT 1 อ้างถึง id นี้ตรงๆ ทั้งระบบ */
 export async function deleteRequestStream(id: number): Promise<ActionResult> {
   try {
-    const op = await requireCap("masterdata:delete");
+    const op = await requireAdmin();
     const existing = await prisma.requestStream.findUnique({ where: { id } });
     if (!existing) return { ok: false, error: "ไม่พบประเภทคำร้องนี้" };
     if (existing.isSystem) return { ok: false, error: "ประเภทคำร้องของระบบลบไม่ได้" };
     await prisma.requestStream.update({ where: { id }, data: { deletedAt: new Date(), active: false } });
     await logAudit({ entity: "request_stream", entityId: id, entityRef: existing.code, action: "delete", summary: `ปิดใช้งานประเภทคำร้อง "${existing.name}"`, byEmail: op.email });
-    revalidatePath("/settings/request-streams");
+    revalidatePath("/settings/service-desk");
+    updateTag(PAGE_CACHE_TAGS.serviceRequests);
     revalidatePath("/report-issue");
     return { ok: true };
   } catch (e) { return { ok: false, error: (e as Error).message }; }

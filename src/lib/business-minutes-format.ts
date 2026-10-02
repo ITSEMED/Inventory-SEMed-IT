@@ -5,7 +5,7 @@
  * ในหน้าประวัติ) และ client (ตาราง DataTable) — บทเรียนเดียวกับ business-hours.ts:
  * export จากไฟล์ "use client" แล้วเรียกจาก server component จะพังตอนรันจริงโดยที่ tsc/test ไม่จับ
  *
- * 1 วันทำการ = 8 ชม. โดยประมาณ (ค่าจริงตั้งได้ที่ /settings/holidays — ที่นี่ใช้แค่เพื่อ "อ่านง่าย"
+ * 1 วันทำการ = 8 ชม. โดยประมาณ (ค่าจริงตั้งได้ที่ /settings/service-desk — ที่นี่ใช้แค่เพื่อ "อ่านง่าย"
  * ไม่ใช่ตัวเลขที่เอาไปคำนวณต่อ)
  */
 const MINUTES_PER_BUSINESS_DAY = 480;

@@ -43,7 +43,7 @@ export async function POST(
       return NextResponse.json({ success: false, error: "ไม่พบคำร้องนี้" }, { status: 404 });
     }
 
-    // stream บางประเภทปิดการเก็บคะแนนไว้ (ตั้งค่าที่ /settings/request-streams) — เคารพค่านั้น
+    // stream บางประเภทปิดการเก็บคะแนนไว้ (ตั้งค่าที่ /settings/service-desk) — เคารพค่านั้น
     if (existing.stream && !existing.stream.collectRating) {
       return NextResponse.json({ success: false, error: "คำร้องประเภทนี้ไม่เปิดให้คะแนน" }, { status: 400 });
     }

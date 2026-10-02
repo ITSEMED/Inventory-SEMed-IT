@@ -2,7 +2,7 @@ import { getAppSettings } from "@/lib/actions/app-settings";
 import { PRIORITY_META, STATUS_META } from "@/app/(main)/repairs/requests/shared";
 
 /**
- * ค่าตั้งค่าระบบ Ticket ที่แอดมินแก้ได้เอง (หน้า /settings/ticket-system)
+ * ค่าตั้งค่าระบบ Ticket ที่แอดมินแก้ได้เอง (หน้า /settings/service-desk)
  * เก็บใน AppSetting (key-value) — ไม่มี column เฉพาะ จึงไม่ต้อง migrate
  * ค่าเริ่มต้น = ค่าที่เคย hardcode ไว้เดิม เพื่อให้พฤติกรรมไม่เปลี่ยนจนกว่าจะแก้
  */
@@ -65,7 +65,7 @@ const STATUS_KEYS: StatusKey[] = ["new", "reviewing", "waiting_parts", "converte
  * api/report-issue/route.ts) — ต่างจากฟิลด์ทั่วไปที่ options เป็นข้อความอิสระ (เช่น problemTypes)
  * ถ้าแอดมินแก้ "ตัวเลือก" ของฟิลด์นี้เป็นข้อความอื่น ค่าที่ผู้แจ้งเลือกจะไม่ตรง enum และฟอร์มจะส่งไม่ผ่าน
  * แบบเงียบๆ (error message เดิมทำให้เข้าใจผิดว่ายังไม่ได้เลือก) จึงล็อก options ของฟิลด์กลุ่มนี้ไว้ที่นี่
- * เสมอ ไม่สนใจค่าที่ส่งมาจากฟอร์มแก้ไข — ป้ายที่โชว์ผู้ใช้จริงแก้ได้ที่ /settings/ticket-system
+ * เสมอ ไม่สนใจค่าที่ส่งมาจากฟอร์มแก้ไข — ป้ายที่โชว์ผู้ใช้จริงแก้ได้ที่ /settings/service-desk
  * (priorityLabels) แยกต่างหาก ไม่เกี่ยวกับ options ตรงนี้เลย
  */
 export function lockedTicketFieldOptions(mapsTo: string | null): string[] | null {

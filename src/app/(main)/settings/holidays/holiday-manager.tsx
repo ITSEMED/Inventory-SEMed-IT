@@ -22,6 +22,7 @@ function thDate(iso: string): string {
 }
 
 export function HolidayManager({
+  part,
   thisYear,
   workdays,
   start,
@@ -30,6 +31,8 @@ export function HolidayManager({
   breakEnd,
   holidays,
 }: {
+  /** `hours` = เวลาทำการ (แท็บ SLA & เวลาทำการ) · `holidays` = รายการวันหยุด (แท็บวันหยุด) */
+  part: "hours" | "holidays";
   thisYear: number;
   workdays: number[];
   start: string;
@@ -61,6 +64,7 @@ export function HolidayManager({
   return (
     <>
       {dialog}
+      {part === "hours" && (
       <SectionCard title="เวลาทำการ">
         <div className="space-y-3">
           <fieldset>
@@ -149,7 +153,9 @@ export function HolidayManager({
           </div>
         </div>
       </SectionCard>
+      )}
 
+      {part === "holidays" && (
       <SectionCard
         title="วันหยุดองค์กร"
         actions={
@@ -249,6 +255,7 @@ export function HolidayManager({
           </div>
         )}
       </SectionCard>
+      )}
     </>
   );
 }

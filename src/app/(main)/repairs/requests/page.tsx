@@ -29,7 +29,7 @@ const getCachedItSupportRequests = unstable_cache(
       prisma.vendor.findMany({ select: { name: true }, orderBy: { name: "asc" } }),
     ]);
 
-    // งานที่ยังค้าง = เอาหมด · งานที่จบแล้ว = เอาแค่ N วันล่าสุด (ตั้งค่าได้ที่ /settings/ticket-system)
+    // งานที่ยังค้าง = เอาหมด · งานที่จบแล้ว = เอาแค่ N วันล่าสุด (ตั้งค่าได้ที่ /settings/service-desk)
     // (ถ้าดึงทุกใบตั้งแต่เปิดระบบ ทั้ง query และการ sign รูปจะโตไม่มีเพดาน)
     const closedCutoff = new Date(Date.now() - cfg.retentionDays * 86400000);
 
@@ -53,7 +53,7 @@ const getCachedItSupportRequests = unstable_cache(
     });
 
     // SLA ตามความเร่งด่วน (ชม.) — คำนวณกำหนดเสร็จ + ธงเกินกำหนด ฝั่ง server (กัน hydration)
-    // ค่าตั้งได้ที่ /settings/ticket-system (ไม่เก็บลง DB → เปลี่ยนแล้วมีผลย้อนหลังกับทุกใบ)
+    // ค่าตั้งได้ที่ /settings/service-desk (ไม่เก็บลง DB → เปลี่ยนแล้วมีผลย้อนหลังกับทุกใบ)
     const now = Date.now();
 
     // ⚠️ ห้ามเซ็น signed URL ของรูปแนบไว้ตรงนี้ (ข้างใน unstable_cache) — โทเคนอายุแค่ 1 ชม. แต่ cache

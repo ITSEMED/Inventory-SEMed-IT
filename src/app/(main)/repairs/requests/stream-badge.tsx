@@ -21,7 +21,7 @@ const dotOf = (accent: string) => (ACCENT[accent] ?? ACCENT.neutral).dot;
  * — บนการ์ดคัมบังใช้ <StreamStrip> แทน เพราะมีพื้นที่หัวการ์ดเต็มความกว้างให้ใช้
  *
  * โชว์ `code` ย่อเพราะช่องในตารางแคบ แต่แนบชื่อเต็มที่แอดมินตั้งเองไว้ใน title/aria-label เสมอ
- * (เดิมชื่อที่ตั้งที่ /settings/request-streams ไม่เคยโผล่ในโหมดตารางเลย)
+ * (เดิมชื่อที่ตั้งที่ /settings/service-desk ไม่เคยโผล่ในโหมดตารางเลย)
  */
 export function StreamBadge({ code, name, accent }: { code: string; name?: string; accent: string }) {
   if (code === IT_SUPPORT_CODE) return null;

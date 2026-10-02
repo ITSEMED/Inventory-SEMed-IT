@@ -51,7 +51,7 @@ export async function ProgrammerReport({ streamCode, streamName, backHref, backL
     return (
       <PageShell title={`รายงานคำร้องระบบ ${streamName}`}>
         <BackLink href={backHref} label={backLabel} />
-        <EmptyState icon={<Inbox className="h-6 w-6" />} title="ยังไม่ได้ตั้งค่าประเภทคำร้องนี้" description="ตั้งค่าได้ที่ /settings/request-streams" />
+        <EmptyState icon={<Inbox className="h-6 w-6" />} title="ยังไม่ได้ตั้งค่าประเภทคำร้องนี้" description="ตั้งค่าได้ที่ /settings/service-desk" />
       </PageShell>
     );
   }

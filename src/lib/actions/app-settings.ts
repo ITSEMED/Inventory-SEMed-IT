@@ -1,8 +1,9 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin, requireCap } from "./_session";
+import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
 
 type ActionResult = { ok: boolean; error?: string };
 
@@ -49,8 +50,9 @@ export async function saveTicketConfig(values: Record<string, string>): Promise<
         prisma.appSetting.upsert({ where: { key }, update: { value: value.trim() || null }, create: { key, value: value.trim() || null } })
       )
     );
-    revalidatePath("/settings/ticket-system");
+    revalidatePath("/settings/service-desk");
     revalidatePath("/repairs/requests");
+    updateTag(PAGE_CACHE_TAGS.serviceRequests); // กระดานคำร้องครอบ unstable_cache — เส้นตาย SLA เปลี่ยนต้องล้างด้วย
     revalidatePath("/report-issue");
     return { ok: true };
   } catch (e) { return { ok: false, error: (e as Error).message }; }

@@ -80,7 +80,7 @@ export const AUTO_SOURCES: readonly AutoSource[] = [
     label: "แก้ปัญหาเสร็จภายใน SLA",
     description:
       "นับคำร้องที่ 'แจ้งเข้ามาในเดือนนั้น' (ตรงกับคอลัมน์ 'เรื่องที่แจ้งทั้งหมด' บนฟอร์มเดิม) " +
-      "เทียบกับ SLA ที่ตั้งไว้ที่ /settings/ticket-system โดยนาฬิกาเดินเฉพาะเวลาทำการ " +
+      "เทียบกับ SLA ที่ตั้งไว้ที่ /settings/service-desk โดยนาฬิกาเดินเฉพาะเวลาทำการ " +
       "และหยุดเดินระหว่างส่งซ่อมนอก · งานที่ยังไม่ปิดและยังไม่เลย SLA จะไม่ถูกนับทั้งตัวเศษและตัวหาร",
     inputs: [
       { key: "ontime", label: "เสร็จภายใน SLA" },
@@ -720,7 +720,7 @@ export const CURRENT_KPI_SEEDS: KpiSeed[] = [
 
 /**
  * ชุด KPI ของโปรแกรมเมอร์ (P1) — ผูกกับช่องรับงาน HIS/CRM (เฟส 2 ของแผน "งานสั่งทำ")
- * **ยังคำนวณไม่ได้จริง** จนกว่าจะเปิด `active=true` ให้ stream his/crm ที่ /settings/request-streams
+ * **ยังคำนวณไม่ได้จริง** จนกว่าจะเปิด `active=true` ให้ stream his/crm ที่ /settings/service-desk
  * (ตอนนี้ยังปิดอยู่ตามที่แผนกำหนด — seed ไว้ก่อนเพื่อให้แอดมินตั้งค่า SLA/เป้าหมายรอได้)
  */
 export const PROGRAMMER_KPI_SEEDS: KpiSeed[] = [
@@ -733,7 +733,7 @@ export const PROGRAMMER_KPI_SEEDS: KpiSeed[] = [
     indicator: "คำขอ/บั๊กที่แจ้งเข้ามาได้รับการตอบรับ (เปลี่ยนสถานะออกจาก 'ใหม่') ภายใน SLA ที่ตั้งไว้",
     formula:
       "(จำนวนที่ตอบรับทันเวลา ÷ จำนวนเรื่องที่แจ้งเข้ามาทั้งหมดในเดือน) × 100 " +
-      "— SLA ตอบรับตั้งแยกตาม stream (his/crm) ที่หน้า /settings/request-streams",
+      "— SLA ตอบรับตั้งแยกตาม stream (his/crm) ที่หน้า /settings/service-desk",
     targetText: "ไม่น้อยกว่า 90%",
     targetValue: 90,
     direction: "higher",

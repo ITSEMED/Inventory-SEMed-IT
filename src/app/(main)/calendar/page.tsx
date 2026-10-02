@@ -104,7 +104,7 @@ export default async function CalendarPage() {
       where: { deletedAt: null, cancelledAt: null, expiryDate: { gte: futureFrom, lte: to } },
       select: { id: true, softwareName: true, publisher: true, expiryDate: true },
     }),
-    // วันหยุดองค์กร (/settings/holidays) — ระบายพื้นช่องวัน ไม่ใช่ event · ดึงทั้งช่วงรวมวันที่ผ่านมาแล้ว
+    // วันหยุดองค์กร (/settings/service-desk) — ระบายพื้นช่องวัน ไม่ใช่ event · ดึงทั้งช่วงรวมวันที่ผ่านมาแล้ว
     prisma.orgHoliday.findMany({ where: { date: { gte: from, lte: to } }, select: { date: true, name: true }, orderBy: { date: "asc" } }),
     prisma.designRequest.findMany({
       where: { deletedAt: null, status: { notIn: ["delivered", "cancelled"] }, committedDueDate: { gte: from, lte: to } },

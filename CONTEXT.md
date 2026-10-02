@@ -409,6 +409,20 @@ retroactively late, or nobody will ever escalate.
 _Avoid_: recomputing every deadline from `createdAt` unconditionally — that is the behaviour this
 rule replaces, not a simplification of it.
 
+**Service Desk Settings (ตั้งค่า Service Desk)**:
+The one admin-only page (`/settings/service-desk`, four tabs) that holds everything which moves a request's
+deadline: central SLA, business hours, per-Request-Stream SLA overrides, org holidays, plus attachment/retention/
+label settings. It replaced three separate pages because changing any of them silently changes every board flag
+and every KPI figure at once, so they must be edited and reasoned about together (docs/adr/0023).
+_Avoid_: adding a new place that stores or edits SLA/business-hours outside this page.
+
+**SLA unit — minutes, always**:
+Every SLA value (central and per-stream) is stored and passed around in **business minutes**. The central values
+used to be whole hours (minimum 1), which made a 30-minute first-response target impossible and forced
+`mergeStreamSla` to multiply by 60. Central values live in AppSetting keys ending `_min`; the legacy hour keys are
+still read as a fallback (×60) so previously saved values survive.
+_Avoid_: reintroducing hour-based fields on `TicketConfig`, or converting units anywhere but at the legacy-key fallback.
+
 ### Improvement ideas
 
 **Improvement Idea (ไอเดียปรับปรุงพัฒนาระบบ)**:

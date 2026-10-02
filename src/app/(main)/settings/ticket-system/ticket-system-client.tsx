@@ -28,7 +28,11 @@ function humanMinutes(m: number): string {
   return [d ? `${d} วัน` : "", h ? `${h} ชม.` : "", min ? `${min} นาที` : ""].filter(Boolean).join(" ") || "0 นาที";
 }
 
-export function TicketSystemClient({ config }: { config: TicketConfig }) {
+/**
+ * ฟอร์มตั้งค่าระบบ Ticket — แยก 2 ส่วนเพื่อฝังเป็นแท็บของ /settings/service-desk (แต่ละส่วนมีปุ่มบันทึกของตัวเอง
+ * และบันทึกเฉพาะ key ของส่วนนั้น): `sla` = SLA ค่ากลางเป็นนาที · `general` = ไฟล์แนบ/การเก็บข้อมูล/วงเงินอนุมัติ/Discord/ป้ายชื่อ
+ */
+export function TicketSystemClient({ config, section }: { config: TicketConfig; section: "sla" | "general" }) {
   const [pending, start] = useTransition();
 
   // เก็บทุกค่าเป็น string ในฟอร์ม (ตัวเลขค่อย parse ตอนแสดง/บันทึก)
@@ -47,30 +51,36 @@ export function TicketSystemClient({ config }: { config: TicketConfig }) {
   const [statusLabels, setStatusLabels] = useState<Record<StatusKey, string>>({ ...config.statusLabels });
 
   function reset() {
+    if (section === "sla") {
     setSla({ high: String(TICKET_DEFAULTS.slaResolveMinutes.high), medium: String(TICKET_DEFAULTS.slaResolveMinutes.medium), low: String(TICKET_DEFAULTS.slaResolveMinutes.low) });
     setSlaResponse({ high: String(TICKET_DEFAULTS.slaRespondMinutes.high), medium: String(TICKET_DEFAULTS.slaRespondMinutes.medium), low: String(TICKET_DEFAULTS.slaRespondMinutes.low) });
     setSlaDefault(String(TICKET_DEFAULTS.slaDefaultMinutes));
+    } else {
     setMaxFiles(String(TICKET_DEFAULTS.maxFiles));
     setRetentionDays(String(TICKET_DEFAULTS.retentionDays));
     setDiscordEnabled(TICKET_DEFAULTS.discordEnabled);
     setRepairApprovalThreshold(String(TICKET_DEFAULTS.repairApprovalThreshold));
     setPrioLabels({ ...TICKET_DEFAULTS.priorityLabels });
     setStatusLabels({ ...TICKET_DEFAULTS.statusLabels });
+    }
     toast.info("คืนค่าเริ่มต้นแล้ว — อย่าลืมกดบันทึก");
   }
 
   function save() {
-    const values: Record<string, string> = {
-      ticket_sla_resolve_high_min: sla.high, ticket_sla_resolve_medium_min: sla.medium, ticket_sla_resolve_low_min: sla.low,
-      ticket_sla_respond_high_min: slaResponse.high, ticket_sla_respond_medium_min: slaResponse.medium, ticket_sla_respond_low_min: slaResponse.low,
-      ticket_sla_default_min: slaDefault,
-      ticket_max_files: maxFiles,
-      ticket_retention_days: retentionDays,
-      ticket_discord_enabled: discordEnabled ? "1" : "0",
-      repair_approval_threshold: repairApprovalThreshold,
-      ...Object.fromEntries(PRIORITY_ORDER.map((k) => [`ticket_prio_label_${k}`, prioLabels[k]])),
-      ...Object.fromEntries(STATUS_ORDER.map((k) => [`ticket_status_label_${k}`, statusLabels[k]])),
-    };
+    const values: Record<string, string> = section === "sla"
+      ? {
+        ticket_sla_resolve_high_min: sla.high, ticket_sla_resolve_medium_min: sla.medium, ticket_sla_resolve_low_min: sla.low,
+        ticket_sla_respond_high_min: slaResponse.high, ticket_sla_respond_medium_min: slaResponse.medium, ticket_sla_respond_low_min: slaResponse.low,
+        ticket_sla_default_min: slaDefault,
+      }
+      : {
+        ticket_max_files: maxFiles,
+        ticket_retention_days: retentionDays,
+        ticket_discord_enabled: discordEnabled ? "1" : "0",
+        repair_approval_threshold: repairApprovalThreshold,
+        ...Object.fromEntries(PRIORITY_ORDER.map((k) => [`ticket_prio_label_${k}`, prioLabels[k]])),
+        ...Object.fromEntries(STATUS_ORDER.map((k) => [`ticket_status_label_${k}`, statusLabels[k]])),
+      };
     start(async () => {
       const r = await saveTicketConfig(values);
       if (r.ok) toast.success("บันทึกการตั้งค่าแล้ว");
@@ -79,19 +89,20 @@ export function TicketSystemClient({ config }: { config: TicketConfig }) {
   }
 
   return (
-    <div className="mx-auto max-w-3xl space-y-4">
+    <div className="max-w-3xl space-y-4">
       {/* ---------- SLA ---------- */}
+      {section === "sla" && (
       <Section icon={<Timer className="h-4 w-4" />} title="SLA — เวลาที่ต้องดำเนินการ"
         desc="นับจากเวลาที่ผู้แจ้งส่งคำร้อง ถ้าเกินกำหนดจะขึ้นธง “เกินกำหนด” บนบอร์ดคำร้อง">
-        {/* คนตั้งค่าเจอ SLA อยู่ 2 หน้า (ที่นี่ + /settings/request-streams) แล้วงงว่าต้องตั้งตรงไหนกันแน่ —
+        {/* คนตั้งค่าเจอ SLA อยู่ 2 หน้า (ที่นี่ + /settings/service-desk) แล้วงงว่าต้องตั้งตรงไหนกันแน่ —
             บอกความสัมพันธ์ตรงๆ ในหน้าแรกที่เจอ (เดิมอธิบายไว้แค่ฝั่ง request-streams หน้าเดียว) */}
         <div className="mb-3 flex items-start gap-2 rounded-lg border border-primary/25 bg-primary/[0.04] px-3 py-2 text-xs text-muted-foreground">
           <Layers className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" aria-hidden />
           <p>
             ค่าตรงนี้คือ <b>ค่ากลาง</b> ของทุกประเภทคำร้อง — เป็นค่า SLA จริงของ &ldquo;แจ้งปัญหา IT&rdquo;
             ด้วย (ยังไม่ได้ตั้งค่าเฉพาะทับไว้) ถ้าจะตั้ง SLA แยกสำหรับ HIS/CRM หรือประเภทอื่น ไปที่{" "}
-            <Link href="/settings/request-streams" className="font-medium text-primary underline-offset-2 hover:underline">
-              ตั้งค่า → ประเภทคำร้อง
+            <Link href="/settings/service-desk?tab=streams" className="font-medium text-primary underline-offset-2 hover:underline">
+              แท็บ “ประเภทคำร้อง”
             </Link>{" "}
             แทน (เว้นว่างช่องไหนที่นั่น = สืบทอดค่ากลางจากหน้านี้อัตโนมัติ)
           </p>
@@ -125,7 +136,9 @@ export function TicketSystemClient({ config }: { config: TicketConfig }) {
           </div>
         </Field>
       </Section>
+      )}
 
+      {section === "general" && (<>
       {/* ---------- ไฟล์แนบ + retention ---------- */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Section icon={<Paperclip className="h-4 w-4" />} title="ไฟล์แนบ" desc="จำนวนรูปสูงสุดที่ผู้แจ้งแนบได้ต่อ 1 คำร้อง">
@@ -184,6 +197,7 @@ export function TicketSystemClient({ config }: { config: TicketConfig }) {
           ))}
         </div>
       </Section>
+      </>)}
 
       {/* ---------- action bar ---------- */}
       <div className="sticky bottom-4 flex items-center justify-end gap-2 rounded-2xl border border-border bg-card/80 p-3 backdrop-blur-md">

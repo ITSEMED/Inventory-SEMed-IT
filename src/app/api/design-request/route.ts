@@ -138,7 +138,7 @@ export async function POST(request: NextRequest) {
     revalidateTag(PAGE_CACHE_TAGS.design, { expire: 0 });
 
     // แจ้งเตือน Discord — ใช้สวิตช์ discordEnabled เดียวกับ report-issue (ตั้งไว้ที่หน้าเดียวกัน
-    // /settings/ticket-system) จงใจไม่ใส่ trackToken เหตุผลเดียวกับ report-issue/route.ts
+    // /settings/service-desk) จงใจไม่ใส่ trackToken เหตุผลเดียวกับ report-issue/route.ts
     const cfg = await getTicketConfig();
     if (cfg.discordEnabled) {
       // ต้องผ่าน after() ไม่ใช่ fire-and-forget เฉยๆ — ดูคอมเมนต์เหตุผลใน report-issue/route.ts

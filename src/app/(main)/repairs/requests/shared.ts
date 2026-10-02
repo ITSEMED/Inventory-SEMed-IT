@@ -29,7 +29,7 @@ export type Row = {
   extraData: Extra | null; attachments: (string | null)[]; convertedTicketId?: number | null; convertedTicket: { ticketNo: string; status: RepairStatus } | null;
   /** ประเภทคำร้อง (RequestStream) — it_support/his/crm ปนกันได้แล้วตั้งแต่เปิดใช้ HIS/CRM (2569-09-05) */
   streamCode: string; streamName: string;
-  /** คีย์สี ACCENT ของ stream (ตั้งได้ที่ /settings/request-streams) — it_support ไม่แสดงป้ายเลยตามที่ตกลงไว้ */
+  /** คีย์สี ACCENT ของ stream (ตั้งได้ที่ /settings/service-desk) — it_support ไม่แสดงป้ายเลยตามที่ตกลงไว้ */
   streamAccent: string;
   /** ผู้แจ้งกดยืนยันเองจากหน้าติดตามว่าใช้งานได้แล้ว — สัญญาณ ไม่ใช่การปิดใบ (ดู docs/adr/0011) */
   reporterConfirmedAt: string | null;

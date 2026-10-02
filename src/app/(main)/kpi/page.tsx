@@ -86,7 +86,7 @@ export default async function KpiOverviewPage({
         <KpiYearPicker years={years} current={year} />
         <div className="flex items-center gap-3">
           <PdfExportButton spec={pdfSpec} name={`kpi-overview-${year}`} label="ส่งออก PDF ภาพรวม" />
-          <Link href="/settings/holidays" className="text-xs font-medium text-primary underline-offset-4 hover:underline">
+          <Link href="/settings/service-desk?tab=holidays" className="text-xs font-medium text-primary underline-offset-4 hover:underline">
             ตั้งเวลาทำการ / วันหยุดองค์กร
           </Link>
         </div>
@@ -99,7 +99,7 @@ export default async function KpiOverviewPage({
           <p className="min-w-0">
             <span className="font-semibold text-warm">ยังไม่ได้ตั้งวันหยุดของปี {year + 543}</span> — ตัวเลขที่คำนวณ
             จากเวลาทำการ (เช่น การแก้ปัญหาภายใน SLA) จะยังไม่หักวันหยุดนักขัตฤกษ์ออก{" "}
-            <Link href="/settings/holidays" className="font-medium text-primary underline-offset-4 hover:underline">
+            <Link href="/settings/service-desk?tab=holidays" className="font-medium text-primary underline-offset-4 hover:underline">
               ตั้งวันหยุดที่นี่
             </Link>
           </p>
