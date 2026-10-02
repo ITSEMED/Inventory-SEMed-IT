@@ -57,19 +57,9 @@ export default async function ServiceDeskSettingsPage({ searchParams }: { search
       label: "SLA & เวลาทำการ",
       content: (
         <div className="max-w-4xl space-y-4">
-          <HolidayManager
-            part="hours"
-            thisYear={thisYear}
-            workdays={[...bh.config.workdays]}
-            start={formatHhMm(bh.config.startMinute)}
-            end={formatHhMm(bh.config.endMinute)}
-            breakStart={hhmm(bh.config.breakStartMinute)}
-            breakEnd={hhmm(bh.config.breakEndMinute)}
-            holidays={[]}
-          />
           <SectionCard title="SLA ที่มีผลจริงของแต่ละประเภทคำร้อง" icon={<Layers className="h-4 w-4" />}>
             <p className="mb-3 text-xs text-muted-foreground">
-              เรียงตาม ด่วนสูง / ปกติ / ต่ำ · หน่วยเป็น &ldquo;นาทีทำการ&rdquo; (1 วันทำการ = {perDay} นาที ตามเวลาทำการด้านบน) ·
+              เรียงตาม ด่วนสูง / ปกติ / ต่ำ · หน่วยเป็น &ldquo;นาทีทำการ&rdquo; (1 วันทำการ = {perDay} นาที ตามเวลาทำการด้านล่าง) ·
               กด &ldquo;แก้ไข&rdquo; เพื่อตั้ง SLA ของประเภทนั้น
             </p>
             <div className="overflow-x-auto">
@@ -97,6 +87,16 @@ export default async function ServiceDeskSettingsPage({ searchParams }: { search
               </table>
             </div>
           </SectionCard>
+          <HolidayManager
+            part="hours"
+            thisYear={thisYear}
+            workdays={[...bh.config.workdays]}
+            start={formatHhMm(bh.config.startMinute)}
+            end={formatHhMm(bh.config.endMinute)}
+            breakStart={hhmm(bh.config.breakStartMinute)}
+            breakEnd={hhmm(bh.config.breakEndMinute)}
+            holidays={[]}
+          />
         </div>
       ),
     },
