@@ -97,7 +97,7 @@ const INSERT_ORDER = [
   "systemIncidents", "designRequests", "designRequestPauses",
   // rcaCases อ้าง assets/repairTickets/repairRequests/systemIncidents/assetProblemNotes (nullable) ต้องมาหลังทั้งหมด
   // และอ้างตัวเอง (parentCaseId) — snapshot เรียงตาม id อยู่แล้ว เรื่องแม่เกิดก่อนเรื่องลูกเสมอ
-  "rcaCases", "capaActions", "capaAttachments",
+  "rcaCases", "capaActions", "capaAttachments", "fmeaItems",
   // เครื่องมือเปรียบเทียบราคา: หัวใบ → รายการ/ใบเสนอราคา (อ้างหัวใบ) → บรรทัดราคา (อ้างทั้งรายการและใบเสนอราคา) → ไฟล์แนบ (อ้างใบเสนอราคา)
   // PriceComparison.selectedQuoteId เป็น Int เปล่าไม่มี FK โดยตั้งใจ จึงไม่มีวงวนที่ต้องแพตช์หลัง insert
   "priceComparisons", "priceComparisonItems", "priceQuotes", "priceQuoteLines", "priceQuoteAttachments",
@@ -145,6 +145,7 @@ const MODELS: Record<Key, { delegate: any; table: string; hasSeq: boolean }> = {
   rcaCases: { delegate: prisma.rcaCase, table: "rca_cases", hasSeq: true },
   capaActions: { delegate: prisma.capaAction, table: "capa_actions", hasSeq: true },
   capaAttachments: { delegate: prisma.capaAttachment, table: "capa_attachments", hasSeq: true },
+  fmeaItems: { delegate: prisma.fmeaItem, table: "fmea_items", hasSeq: true },
   priceComparisons: { delegate: prisma.priceComparison, table: "price_comparisons", hasSeq: true },
   priceComparisonItems: { delegate: prisma.priceComparisonItem, table: "price_comparison_items", hasSeq: true },
   priceQuotes: { delegate: prisma.priceQuote, table: "price_quotes", hasSeq: true },
@@ -358,7 +359,7 @@ function modelProp(key: Key): string {
     improvementIdeas: "improvementIdea", ideaSupporters: "ideaSupporter",
     roles: "role", roleCapabilities: "roleCapability", userRoleAssignments: "userRoleAssignment",
     externalApiKeys: "externalApiKey", externalApiCalls: "externalApiCall",
-    rcaCases: "rcaCase", capaActions: "capaAction", capaAttachments: "capaAttachment",
+    rcaCases: "rcaCase", capaActions: "capaAction", capaAttachments: "capaAttachment", fmeaItems: "fmeaItem",
     priceComparisons: "priceComparison", priceComparisonItems: "priceComparisonItem", priceQuotes: "priceQuote",
     priceQuoteLines: "priceQuoteLine", priceQuoteAttachments: "priceQuoteAttachment",
     budgetPlans: "budgetPlan", budgetPlanChangeRequests: "budgetPlanChangeRequest", budgetProjects: "budgetProject",

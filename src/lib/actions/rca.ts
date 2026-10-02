@@ -11,6 +11,7 @@ import {
   isSelfVerified, normalizeFishbone, normalizeWhys,
 } from "@/lib/rca/rca.pure";
 import { nextRcaNo, thaiYearBE } from "@/lib/rca/rca-no";
+import { resolveRcaOwner as resolveOwner } from "@/lib/rca/resolve-owner";
 
 /**
  * RCA + CAPA — server actions (ออกแบบ 2569-10-02 ดู docs/ux-review-backlog.md หัวข้อ 9)
@@ -32,15 +33,6 @@ const isKey = (s: string | null | undefined): s is string => !!s && /^\d{4}-\d{2
 function revalidateRca(caseNo?: string) {
   revalidatePath("/rca");
   if (caseNo) revalidatePath(`/rca/${caseNo}`);
-}
-
-/** ผู้รับผิดชอบต้องเป็น AppUser ที่ยังใช้งานอยู่และมีสิทธิ์จัดการ RCA (rca:update หรือผู้ดูแลระบบ) — ไม่ใช่ Employee.email (สะกดไม่ตรงกันเคยเกิดจริง) */
-async function resolveOwner(email: string): Promise<{ email: string } | null> {
-  const u = await prisma.appUser.findFirst({
-    where: { email: { equals: email.trim(), mode: "insensitive" }, isActive: true, roleAssignments: { some: { role: { OR: [{ isSystemAdmin: true }, { capabilities: { some: { capability: "rca:update" } } }] } } } },
-    select: { email: true },
-  });
-  return u;
 }
 
 // ── เรื่อง RCA ─────────────────────────────────────────────────────────────────────────────

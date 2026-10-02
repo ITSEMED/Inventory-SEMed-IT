@@ -56,7 +56,7 @@ export const EXPECTED_BACKUP_TABLE_KEYS = [
   // API key ภายนอก + log การเรียก (AK3) — ExternalApiKey ไม่เคยอยู่ใน backup มาก่อน (เก็บเฉพาะ hash ไม่ใช่ key จริง)
   "externalApiKeys", "externalApiCalls",
   // RCA + CAPA — ตารางใหม่พร้อมตัวคอมมิตแรก (ไม่ซ้ำรอยโมดูลเก่าที่ backup ตกหล่นตอนสร้าง)
-  "rcaCases", "capaActions", "capaAttachments",
+  "rcaCases", "capaActions", "capaAttachments", "fmeaItems",
   // เครื่องมือเปรียบเทียบราคา (ADR 0022) — ตารางใหม่พร้อมตัวคอมมิตแรก (ใบเสนอราคา/ราคาที่ร้านเสนอ/ผลเลือกผู้ชนะ เป็นหลักฐานประกอบการตัดสินใจซื้อ)
   "priceComparisons", "priceComparisonItems", "priceQuotes", "priceQuoteLines", "priceQuoteAttachments",
   // ยกเครื่องโมดูล vendor/contract (2569-09-23) — 4 ตารางนี้ไม่เคยอยู่ใน backup เลยตั้งแต่สร้าง
@@ -185,6 +185,7 @@ async function collectAllTables() {
   const rcaCases = await backupPrisma.rcaCase.findMany();
   const capaActions = await backupPrisma.capaAction.findMany();
   const capaAttachments = await backupPrisma.capaAttachment.findMany();
+  const fmeaItems = await backupPrisma.fmeaItem.findMany();
   const priceComparisons = await backupPrisma.priceComparison.findMany();
   const priceComparisonItems = await backupPrisma.priceComparisonItem.findMany();
   const priceQuotes = await backupPrisma.priceQuote.findMany();
@@ -217,7 +218,7 @@ async function collectAllTables() {
     budgetProjectAttachments, budgetPlanChangeRequests,
     improvementIdeas, ideaSupporters, roles, roleCapabilities, userRoleAssignments,
     externalApiKeys, externalApiCalls,
-    rcaCases, capaActions, capaAttachments,
+    rcaCases, capaActions, capaAttachments, fmeaItems,
     priceComparisons, priceComparisonItems, priceQuotes, priceQuoteLines, priceQuoteAttachments,
     vendorContacts, contracts, contractAssets, contractAttachments,
   };

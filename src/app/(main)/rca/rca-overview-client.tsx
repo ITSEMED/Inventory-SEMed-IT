@@ -13,6 +13,8 @@ import { cn, formatDate } from "@/lib/utils";
 import { CAPA_KIND_META, CAPA_STATUS_META, RCA_STATUS_META } from "@/lib/rca/status";
 import type { CapaListItem, RcaListItem, loadRcaOverview } from "@/lib/rca-query";
 import { NewRcaCaseDialog } from "@/components/rca/new-case-dialog";
+import { FmeaTab } from "@/components/rca/fmea-tab";
+import type { FmeaData } from "@/lib/fmea-query";
 import { CapaStepButton } from "@/components/rca/capa-step";
 import type { CapaStatus, RcaStatus } from "@prisma/client";
 
@@ -24,16 +26,17 @@ const FILTER_LABEL: Record<ActionFilter, string> = {
   all: "ทั้งหมด", mine: "ของฉัน", overdue: "เกินกำหนด", awaiting: "รอตรวจผล",
 };
 
-export function RcaOverviewClient({ overview, owners, meEmail }: {
+export function RcaOverviewClient({ overview, owners, meEmail, fmea, fmeaCaps }: {
   overview: Overview; owners: { email: string; name: string }[]; meEmail: string | null;
+  fmea: FmeaData; fmeaCaps: { canEdit: boolean; canDelete: boolean; canCreateRca: boolean };
 }) {
   const router = useRouter();
-  const [tab, setTab] = useState<"cases" | "actions">("cases");
+  const [tab, setTab] = useState<"cases" | "actions" | "fmea">("cases");
   const [filter, setFilter] = useState<ActionFilter>("all");
   const { stats, cases, actions, shouldDo, recurrences, todayKey } = overview;
   const me = meEmail?.toLowerCase() ?? null;
 
-  const openTab = (t: "cases" | "actions", f: ActionFilter = "all") => { setTab(t); setFilter(f); };
+  const openTab = (t: "cases" | "actions" | "fmea", f: ActionFilter = "all") => { setTab(t); setFilter(f); };
 
   const shownActions = useMemo(() => actions.filter((a) => {
     if (a.caseStatus !== "actioning" && filter !== "all") return false;
@@ -167,7 +170,7 @@ export function RcaOverviewClient({ overview, owners, meEmail }: {
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="inline-flex rounded-full border border-border p-0.5" role="group" aria-label="มุมมอง">
-          {([["cases", "เรื่อง RCA", cases.length], ["actions", "มาตรการ (CAPA)", actions.length]] as const).map(([k, label, n]) => (
+          {([["cases", "เรื่อง RCA", cases.length], ["actions", "มาตรการ (CAPA)", actions.length], ["fmea", "FMEA", fmea.rows.length]] as const).map(([k, label, n]) => (
             <button
               key={k} type="button" aria-pressed={tab === k} onClick={() => openTab(k)}
               className={cn("min-h-11 rounded-full px-3.5 py-1 text-xs font-medium transition-colors sm:min-h-9", tab === k ? "bg-primary/15 text-primary" : "text-muted-foreground hover:text-foreground")}
@@ -179,7 +182,9 @@ export function RcaOverviewClient({ overview, owners, meEmail }: {
         <NewRcaCaseDialog owners={owners} meEmail={meEmail} />
       </div>
 
-      {tab === "cases" ? (
+      {tab === "fmea" ? (
+        <FmeaTab data={fmea} owners={owners} meEmail={meEmail} {...fmeaCaps} />
+      ) : tab === "cases" ? (
         cases.length === 0 ? (
           <EmptyState
             icon={<ClipboardCheck className="h-8 w-8" />}

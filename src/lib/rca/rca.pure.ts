@@ -272,6 +272,8 @@ export type RcaSettings = {
   repeatMinCount: number;
   repeatWindowDays: number;
   recurrenceWatchDays: number;
+  /** FMEA: RPN ตั้งแต่ค่านี้ขึ้นไป = ความเสี่ยงสูง ต้องมีมาตรการ */
+  fmeaRpnThreshold: number;
 };
 
 export const DEFAULT_RCA_SETTINGS: RcaSettings = {
@@ -279,6 +281,7 @@ export const DEFAULT_RCA_SETTINGS: RcaSettings = {
   repeatMinCount: 2,
   repeatWindowDays: 180,
   recurrenceWatchDays: 90,
+  fmeaRpnThreshold: 200,
 };
 
 const clampInt = (v: unknown, min: number, max: number, dflt: number): number => {
@@ -301,5 +304,6 @@ export function parseRcaSettings(raw: unknown): RcaSettings {
     repeatMinCount: clampInt(o.repeatMinCount, 2, 20, DEFAULT_RCA_SETTINGS.repeatMinCount),
     repeatWindowDays: clampInt(o.repeatWindowDays, 30, 730, DEFAULT_RCA_SETTINGS.repeatWindowDays),
     recurrenceWatchDays: clampInt(o.recurrenceWatchDays, 7, 730, DEFAULT_RCA_SETTINGS.recurrenceWatchDays),
+    fmeaRpnThreshold: clampInt(o.fmeaRpnThreshold, 20, 1000, DEFAULT_RCA_SETTINGS.fmeaRpnThreshold),
   };
 }

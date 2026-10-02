@@ -4705,12 +4705,44 @@ model RcaCase {
   parentCase   RcaCase?            @relation("RcaRecurrence", fields: [parentCaseId], references: [id], onDelete: SetNull)
   recurrences  RcaCase[]           @relation("RcaRecurrence")
   actions      CapaAction[]
+  fmeaItems    FmeaItem[]
 
   @@index([status])
   @@index([ownerEmail])
   @@index([assetId])
   @@index([deletedAt])
   @@map("rca_cases")
+}
+
+/// FMEA (RCA เฟส 2) — ทะเบียนความเสี่ยงของระบบ/พื้นที่ใน IT: โหมดล้มเหลว → ผลกระทบ → คะแนน S/O/D (1–10) → RPN = S×O×D
+/// RPN คำนวณจากคะแนนเสมอ ไม่เก็บเป็นคอลัมน์ (กันค่าหลุด sync) · ผูกเรื่อง RCA ได้เพื่อใช้ CAPA ของเรื่องนั้นเป็นมาตรการ
+/// afterOccurrence/afterDetection = คะแนนประเมินใหม่หลังมาตรการ (Severity คงเดิม) · เกณฑ์ RPN สูงอยู่ที่ RcaSettings
+model FmeaItem {
+  id                Int       @id @default(autoincrement())
+  system            String    @db.VarChar(150)
+  failureMode       String    @map("failure_mode") @db.VarChar(300)
+  effect            String
+  cause             String?
+  currentControls   String?   @map("current_controls")
+  severity          Int
+  occurrence        Int
+  detection         Int
+  afterOccurrence   Int?      @map("after_occurrence")
+  afterDetection    Int?      @map("after_detection")
+  afterNote         String?   @map("after_note")
+  reassessedAt      DateTime? @map("reassessed_at")
+  reassessedByEmail String?   @map("reassessed_by_email") @db.VarChar(120)
+  ownerEmail        String    @map("owner_email") @db.VarChar(120)
+  rcaCaseId         Int?      @map("rca_case_id")
+  createdByEmail    String?   @map("created_by_email") @db.VarChar(120)
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @updatedAt @map("updated_at")
+
+  rcaCase RcaCase? @relation(fields: [rcaCaseId], references: [id], onDelete: SetNull)
+
+  @@index([rcaCaseId])
+  @@index([system])
+  @@map("fmea_items")
 }
 
 model CapaAction {

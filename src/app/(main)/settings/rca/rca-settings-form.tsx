@@ -17,7 +17,7 @@ import type { RcaSettings } from "@/lib/rca/rca.pure";
 export function RcaSettingsForm({ settings }: { settings: RcaSettings }) {
   const router = useRouter();
   const [pending, start] = useTransition();
-  const initial = { cats: settings.fishboneCategories.join("\n"), count: String(settings.repeatMinCount), window: String(settings.repeatWindowDays), watch: String(settings.recurrenceWatchDays) };
+  const initial = { cats: settings.fishboneCategories.join("\n"), count: String(settings.repeatMinCount), window: String(settings.repeatWindowDays), watch: String(settings.recurrenceWatchDays), rpn: String(settings.fmeaRpnThreshold) };
   const [base, setBase] = useState(initial);
   const [v, setV] = useState(initial);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -30,14 +30,14 @@ export function RcaSettingsForm({ settings }: { settings: RcaSettings }) {
     const cats = v.cats.split("\n").map((s) => s.trim()).filter(Boolean);
     const errs: Record<string, string> = {};
     if (cats.length === 0) errs.cats = "ต้องมีอย่างน้อย 1 หมวด";
-    for (const [k, label, min] of [["count", "จำนวนครั้ง", 2], ["window", "ช่วงวัน", 30], ["watch", "จำนวนวัน", 7]] as const) {
+    for (const [k, label, min] of [["count", "จำนวนครั้ง", 2], ["window", "ช่วงวัน", 30], ["watch", "จำนวนวัน", 7], ["rpn", "เกณฑ์ RPN", 20]] as const) {
       const n = Number(v[k]);
       if (!Number.isInteger(n) || n < min) errs[k] = `${label}ต้องเป็นจำนวนเต็มตั้งแต่ ${min} ขึ้นไป`;
     }
     setErrors(errs);
     if (Object.keys(errs).length > 0) { focusFirstError(errs, { summaryRef }); return; }
     start(async () => {
-      const r = await saveRcaSettings({ fishboneCategories: cats, repeatMinCount: Number(v.count), repeatWindowDays: Number(v.window), recurrenceWatchDays: Number(v.watch) });
+      const r = await saveRcaSettings({ fishboneCategories: cats, repeatMinCount: Number(v.count), repeatWindowDays: Number(v.window), recurrenceWatchDays: Number(v.watch), fmeaRpnThreshold: Number(v.rpn) });
       if (!r.ok) { toast.error(r.error); return; }
       toast.success("บันทึกตั้งค่าแล้ว");
       setBase(v);
@@ -62,6 +62,11 @@ export function RcaSettingsForm({ settings }: { settings: RcaSettings }) {
       <SectionCard title="เกิดซ้ำหลังปิดเรื่อง">
         <Field id="f-watch" label="เฝ้าดูหลังปิดเรื่อง (วัน)" required error={errors.watch} hint="ถ้าเครื่องเดิมถูกซ่อมอีกภายในกี่วันหลังปิดเรื่อง จะแจ้งว่าเกิดซ้ำ">
           <Input type="number" inputMode="numeric" value={v.watch} onChange={(e) => set("watch", e.target.value)} />
+        </Field>
+      </SectionCard>
+      <SectionCard title="FMEA">
+        <Field id="f-rpn" label="เกณฑ์ความเสี่ยงสูง (RPN ตั้งแต่)" required error={errors.rpn} hint="RPN = ความรุนแรง × โอกาสเกิด × การตรวจพบ (สูงสุด 1000) — มาตรฐานทั่วไปใช้ 200">
+          <Input type="number" inputMode="numeric" value={v.rpn} onChange={(e) => set("rpn", e.target.value)} />
         </Field>
       </SectionCard>
       <Button type="submit" variant="primary" loading={pending}>บันทึก</Button>
