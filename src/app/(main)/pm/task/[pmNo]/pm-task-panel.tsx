@@ -17,7 +17,8 @@ import { usePrompt } from "@/components/ui/use-confirm";
 import { usePageExitGuard } from "@/hooks/use-page-exit-guard";
 import { focusFirstError, focusFieldByKey } from "@/lib/focus-first-error";
 import { cn, formatDate } from "@/lib/utils";
-import { completePmSchedule, passPmItems, savePmItemAnswer, savePmProgress } from "@/lib/actions/pm";
+import { completePmSchedule, linkPmItemRepair, passPmItems, savePmItemAnswer, savePmProgress } from "@/lib/actions/pm";
+import { OpenRepairDialog } from "@/components/repairs/open-repair-dialog";
 import {
   evaluateClose,
   isOutOfRange,
@@ -87,11 +88,13 @@ export function PmTaskPanel({
   items: initialItems,
   previous,
   canUpdate,
+  canOpenRepair,
 }: {
   schedule: Schedule;
   items: PanelItem[];
   previous: Record<string, PreviousPmValue>;
   canUpdate: boolean;
+  canOpenRepair: boolean;
 }) {
   const router = useRouter();
   const editable = canUpdate && schedule.status !== "done";
@@ -201,6 +204,13 @@ export function PmTaskPanel({
     });
   }
 
+  /** ใบซ่อมที่เปิดจากข้อนี้สำเร็จแล้ว → ผูกกับข้อ (กันเปิดซ้ำ + แสดงลิงก์) */
+  async function onRepairCreated(item: PanelItem, t: { id: number; ticketNo: string }) {
+    const r = await linkPmItemRepair(item.id, t.id);
+    if (r.success) patchItem(item.id, { repairTicket: { id: t.id, ticketNo: t.ticketNo } });
+    else toast.error(`เปิดใบซ่อมแล้ว แต่ผูกกับข้อตรวจไม่สำเร็จ: ${r.error ?? ""}`);
+  }
+
   function nextUnanswered() {
     const target = evaluation.missing[0];
     if (target) focusFieldByKey(`item-${target.id}`);
@@ -283,6 +293,7 @@ export function PmTaskPanel({
   }, [items]);
 
   const done = schedule.status === "done";
+  const existingTicket = items.find((i) => i.repairTicket)?.repairTicket ?? null;
 
   return (
     <div className="space-y-4">
@@ -403,6 +414,28 @@ export function PmTaskPanel({
                   if (v !== (item.valueText ?? "")) void saveAnswer(item, { valueText: v });
                 }}
                 onPick={(r) => void saveAnswer(item, { result: item.result === r ? null : r })}
+                repairSlot={
+                  editable && canOpenRepair && !item.repairTicket && item.result === "fail" ? (
+                    // เครื่องหนึ่งเปิดใบซ่อมค้างได้ใบเดียว — ถ้าข้ออื่นในงาน PM นี้เปิดไว้แล้ว ให้ผูกข้อนี้เข้าใบเดิมแทนเปิดใหม่
+                    existingTicket ? (
+                      <Button type="button" variant="ghost" className="min-h-11 gap-1.5 text-xs sm:min-h-8" onClick={() => void onRepairCreated(item, existingTicket)}>
+                        <Wrench className="h-3.5 w-3.5" aria-hidden /> ผูกกับใบซ่อม {existingTicket.ticketNo} ที่เปิดไว้แล้ว
+                      </Button>
+                    ) : schedule.assetDbId != null ? (
+                      <OpenRepairDialog
+                        prefillAsset={{ id: schedule.assetDbId, assetId: schedule.assetId ?? "", label: schedule.deviceName }}
+                        defaultType="internal"
+                        defaultSymptom={`ตรวจ PM ${schedule.pmNo}: ${item.label}${item.valueNumber != null ? ` = ${item.valueNumber}${item.unit ? ` ${item.unit}` : ""}` : ""} ไม่ผ่าน${(noteDrafts[item.id] ?? item.note ?? "").trim() ? ` — ${(noteDrafts[item.id] ?? item.note ?? "").trim()}` : ""}`}
+                        triggerLabel="เปิดใบซ่อมจากข้อนี้"
+                        triggerVariant="ghost"
+                        triggerClassName="min-h-11 gap-1.5 text-xs sm:min-h-8"
+                        onCreated={(t) => void onRepairCreated(item, t)}
+                      />
+                    ) : (
+                      <p className="text-xs text-muted-foreground">งานนี้ไม่ได้ผูกกับอุปกรณ์ในระบบ — เปิดใบซ่อมจากหน้าอุปกรณ์แทน</p>
+                    )
+                  ) : null
+                }
               />
             ))}
           </SectionCard>
@@ -472,6 +505,8 @@ function ItemRow(props: {
   onTextDraft: (v: string) => void;
   onTextBlur: () => void;
   onPick: (r: PmItemResultValue) => void;
+  /** ปุ่ม "เปิดใบซ่อมจากข้อนี้" (หรือคำอธิบายถ้าเปิดไม่ได้) — วางในกล่องข้อไม่ผ่าน */
+  repairSlot?: React.ReactNode;
 }) {
   const { item, editable } = props;
   const fid = `item-${item.id}`;
@@ -584,6 +619,7 @@ function ItemRow(props: {
               <p className="whitespace-pre-wrap text-sm text-foreground">{item.note || "-"}</p>
             )}
           </Field>
+          {props.repairSlot}
           {item.repairTicket && (
             <Link href={`/repairs/${item.repairTicket.ticketNo}`} className="inline-flex min-h-11 items-center gap-1.5 text-sm text-primary hover:underline sm:min-h-0">
               <Wrench className="h-3.5 w-3.5" aria-hidden /> เปิดใบซ่อมแล้ว {item.repairTicket.ticketNo}

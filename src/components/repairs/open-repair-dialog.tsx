@@ -45,6 +45,8 @@ export function OpenRepairDialog({
   open: openProp,
   onOpenChange,
   hideTrigger = false,
+  defaultSymptom,
+  onCreated,
 }: {
   /** ไม่ส่ง = ดึงเองตอนเปิด dialog (ไม่ต้องร้อย prop ผ่านทุกหน้าหมวดอุปกรณ์) */
   categories?: Cat[];
@@ -63,6 +65,10 @@ export function OpenRepairDialog({
   onOpenChange?: (open: boolean) => void;
   /** ไม่ต้อง render ปุ่ม trigger ในตัว (ผู้เรียกมีปุ่ม/เมนูของตัวเองแล้ว) */
   hideTrigger?: boolean;
+  /** เติมช่อง "อาการ" ให้ตอนเปิดไดอะล็อก (เช่น เปิดจากข้อตรวจ PM ที่ไม่ผ่าน) — ช่างยังแก้เองได้ */
+  defaultSymptom?: string;
+  /** เรียกหลังเปิดใบซ่อมสำเร็จ (ใบซ่อมเครื่อง ไม่รวมโหมดช่างเข้าหน้างาน) — ผู้เรียกใช้ผูกใบกับต้นเรื่องของมัน */
+  onCreated?: (ticket: { id: number; ticketNo: string }) => void;
 }) {
   const router = useRouter();
   const [openState, setOpenState] = useState(false);
@@ -107,6 +113,8 @@ export function OpenRepairDialog({
   // เช็ค open ก่อนยิง — component นี้ mount ต่อแถวที่มี action ส่งซ่อม (เป็นสิบ/ร้อยแถวในหน้ารายการ)
   // ยิงตอน mount เฉยๆ (deps ว่าง) จะทำให้ทุกแถวยิง server action พร้อมกันทั้งที่ dialog ยังไม่เปิดเลย
   useEffect(() => { if (!open) return; listHandedOverByNames().then(setHandedOverByNames).catch(() => {}); }, [open]);
+  // เติมอาการตั้งต้นทุกครั้งที่เปิด (reset() ล้างช่องตอนปิด) — ไม่ทับถ้าผู้ใช้พิมพ์ไว้แล้ว
+  useEffect(() => { if (open && defaultSymptom) setSymptom((cur) => cur || defaultSymptom); }, [open, defaultSymptom]);
   // "ผู้ส่งซ่อม" มักไม่ใช่พนักงานในระบบ (เช่น ญาติผู้ป่วย/บุคคลภายนอก) — searchEmployees อย่างเดียวหาไม่เจอ
   // ต้องรวมชื่อ free-text ที่เคยพิมพ์เองไว้ก่อนเข้าด้วย ไม่งั้นพิมพ์ชื่อเดิมซ้ำทุกใบซ่อม
   async function searchHandedOverBy(query: string): Promise<Emp[]> {
@@ -171,7 +179,7 @@ export function OpenRepairDialog({
     technicianEmp !== null ||
     cost !== "" ||
     expected !== "" ||
-    symptom !== "" ||
+    symptom !== (defaultSymptom ?? "") ||
     claimRef !== "" ||
     claimOutcome !== "pending" ||
     replacementSerial !== "" ||
@@ -235,6 +243,7 @@ export function OpenRepairDialog({
         }
         if (uploadFail) toast.warning("เปิดใบซ่อมแล้ว แต่แนบรูปบางส่วนไม่สำเร็จ");
         else toast.success(`เปิดใบงาน ${r.ticketNo}`);
+        if (r.id && r.ticketNo) onCreated?.({ id: r.id, ticketNo: r.ticketNo });
         setOpen(false); reset(); router.refresh();
       } else toast.error(r.error ?? "ผิดพลาด");
     });

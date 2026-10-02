@@ -289,6 +289,31 @@ export async function savePmItemAnswer(
 }
 
 /**
+ * ผูกใบซ่อมที่เพิ่งเปิดเข้ากับข้อตรวจ PM ที่ไม่ผ่าน (ADR 0024) — เปิดใบซ่อมผ่านไดอะล็อกเดิม (openRepair) แล้วเรียกตัวนี้
+ * ต่อ ไม่สร้างใบซ่อมเงียบ ๆ เอง; ตรวจว่าใบซ่อมเป็นของเครื่องเดียวกับงาน PM และข้อนี้ยังไม่เคยผูกใบอื่น
+ */
+export async function linkPmItemRepair(itemId: number, ticketId: number): Promise<ActionResult & { ticketNo?: string }> {
+  try {
+    const op = await requireCap("pm:update");
+    const item = await prisma.pmChecklistItem.findUnique({
+      where: { id: itemId },
+      include: { schedule: { select: { id: true, pmNo: true, assetId: true, deletedAt: true } } },
+    });
+    if (!item || item.schedule.deletedAt) return { success: false, error: "ไม่พบรายการตรวจนี้" };
+    if (item.repairTicketId != null) return { success: false, error: "ข้อนี้ผูกกับใบซ่อมไว้แล้ว" };
+    const ticket = await prisma.repairTicket.findUnique({ where: { id: ticketId }, select: { ticketNo: true, assetId: true } });
+    if (!ticket) return { success: false, error: "ไม่พบใบซ่อม" };
+    if (item.schedule.assetId == null || ticket.assetId !== item.schedule.assetId) return { success: false, error: "ใบซ่อมนี้ไม่ใช่ของเครื่องเดียวกับงาน PM" };
+    await prisma.pmChecklistItem.update({ where: { id: itemId }, data: { repairTicketId: ticketId } });
+    await logAudit({ entity: "pm_schedule", entityId: item.schedule.id, entityRef: item.schedule.pmNo, action: "update", byEmail: op.email, summary: `เปิดใบซ่อม ${ticket.ticketNo} จากข้อตรวจ: ${item.label}` });
+    revalidatePath("/pm");
+    return { success: true, ticketNo: ticket.ticketNo };
+  } catch (e) {
+    return { success: false, error: (e as Error).message };
+  }
+}
+
+/**
  * "ผ่านทั้งหมวดที่ยังไม่ตอบ" — ตั้ง ผ่าน ให้เฉพาะข้อ ผ่าน/ไม่ผ่าน/N/A ที่ยังว่าง (result=null) ในรายการที่ส่งมา
  * ไม่ทับข้อที่ตอบแล้ว ไม่แตะข้อตัวเลข/ข้อความ — ธุรกรรมเดียว + audit ครั้งเดียว (เดิมถ้าให้ client วนเรียกทีละข้อ
  * จะได้ audit/อีเวนต์ซ้ำหลายรอบและค้างครึ่ง ๆ กลาง ๆ ได้ถ้าเครือข่ายหลุด)
