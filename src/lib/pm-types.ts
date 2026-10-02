@@ -108,3 +108,26 @@ export const PM_REQUIRED_DEFAULT_CATEGORY_CODES = new Set(["01", "07"]);
 export function defaultPmRequired(categoryCode: string): boolean {
   return PM_REQUIRED_DEFAULT_CATEGORY_CODES.has(categoryCode);
 }
+
+/** ป้ายชื่อชนิดอุปกรณ์ของงาน PM (ภาษาไทย) — ใช้ในหน้าแม่แบบ Checklist */
+export const PM_DEVICE_TYPE_LABEL: Record<PmDeviceType, string> = {
+  computer: "คอมพิวเตอร์",
+  server: "เซิร์ฟเวอร์",
+  tablet: "แท็บเล็ต",
+  ups: "เครื่องสำรองไฟ (UPS)",
+  tv: "โทรทัศน์",
+  access_control: "ระบบควบคุมการเข้าออก",
+  access_point: "Access Point",
+  cctv: "กล้องวงจรปิด",
+  network: "อุปกรณ์เครือข่าย",
+  printer: "เครื่องพิมพ์",
+  custom: "กำหนดเอง",
+};
+
+/** ป้ายชื่อรอบของแม่แบบ Checklist (PmCycle) */
+export const PM_CYCLE_LABEL: Record<string, string> = {
+  monthly: "รายเดือน",
+  quarterly: "รายไตรมาส",
+  yearly: "รายปี",
+  adhoc: "รายครั้ง",
+};

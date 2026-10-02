@@ -4,6 +4,7 @@ import { PmToolsMenu } from "./pm-tools-menu";
 import { PmDashboard, type PmScheduleRow, type EmployeeOption, type PmAssetOption, type DepartmentOption, type PmBatchRow } from "./pm-dashboard";
 import { PM_TYPES, CATEGORY_TO_PM_TYPE } from "@/lib/pm-types";
 import { syncPmAutoChecks } from "@/lib/pm-auto-check-sync";
+import type { PmTemplateOption } from "@/components/pm/template-checklist-box";
 
 export const dynamic = "force-dynamic";
 
@@ -13,7 +14,7 @@ const CLOSED_CUTOFF = new Date(Date.now() - 18 * 30 * 86400000);
 
 export default async function PmPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const { q } = await searchParams;
-  const [schedules, employees, assets, departments, batches, categories] = await Promise.all([
+  const [schedules, employees, assets, departments, batches, categories, templateRows] = await Promise.all([
     prisma.pmSchedule.findMany({
       where: { deletedAt: null, OR: [{ status: { not: "done" } }, { dueDate: { gte: CLOSED_CUTOFF } }] },
       include: { assignedTo: true, checklistItems: { orderBy: { sortOrder: "asc" } }, asset: true },
@@ -38,6 +39,11 @@ export default async function PmPage({ searchParams }: { searchParams: Promise<{
       where: { code: { in: PM_TYPES.map((t) => t.categoryCode).filter((c): c is string => c !== null) } },
       select: { code: true, nameTh: true },
       orderBy: { code: "asc" },
+    }),
+    prisma.pmChecklistTemplate.findMany({
+      where: { isActive: true },
+      orderBy: [{ deviceType: "asc" }, { code: "asc" }],
+      include: { items: { orderBy: { sortOrder: "asc" } } },
     }),
   ]);
 
@@ -117,6 +123,24 @@ export default async function PmPage({ searchParams }: { searchParams: Promise<{
     label: t.key === "server" ? "เซิร์ฟเวอร์" : t.categoryCode ? (categories.find((c) => c.code === t.categoryCode)?.nameTh ?? t.categoryCode) : "กำหนดเอง",
   }));
 
+  const templates: PmTemplateOption[] = templateRows.map((t) => ({
+    id: t.id,
+    code: t.code,
+    name: t.name,
+    deviceType: t.deviceType,
+    cycle: t.cycle,
+    version: t.version,
+    items: t.items.map((i) => ({
+      id: i.id,
+      kind: i.kind,
+      label: i.label,
+      unit: i.unit,
+      minValue: i.minValue == null ? null : Number(i.minValue),
+      maxValue: i.maxValue == null ? null : Number(i.maxValue),
+      required: i.required,
+    })),
+  }));
+
   const total = rows.length;
   const completed = rows.filter((r) => r.status === "done").length;
   const pending = total - completed;
@@ -135,6 +159,7 @@ export default async function PmPage({ searchParams }: { searchParams: Promise<{
         employees={employeeOptions}
         assetOptions={assetOptions}
         pmCategories={pmCategories}
+        templates={templates}
         departments={departmentOptions}
         stats={{ total, completed, pending, completionRate }}
       />

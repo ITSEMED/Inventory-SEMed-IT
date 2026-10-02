@@ -27,6 +27,7 @@ import { createPmSchedule } from "@/lib/actions/pm";
 import { AssetPicker, type AssetHit } from "@/components/assets/asset-picker";
 import type { EmployeeOption, PmDeviceTypeValue, PmCategoryOption } from "./pm-dashboard";
 import { PM_TYPE_MAP } from "@/lib/pm-types";
+import { TemplateChecklistBox, type PmTemplateOption } from "@/components/pm/template-checklist-box";
 
 type AssetOption = AssetHit;
 
@@ -35,11 +36,13 @@ export function AddPmModal({
   onOpenChange,
   employees,
   pmCategories,
+  templates = [],
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   employees: EmployeeOption[];
   pmCategories: PmCategoryOption[];
+  templates?: PmTemplateOption[];
 }) {
   const router = useRouter();
   const [deviceType, setDeviceType] = useState<PmDeviceTypeValue>("computer");
@@ -65,14 +68,22 @@ export function AddPmModal({
     if (!deviceName.trim()) setDeviceName(a.label); // เติมให้อัตโนมัติ ยังแก้เองได้ต่อ
   }
 
+  // แม่แบบ Checklist (ADR 0024): ไม่เลือกเอง = ใช้แม่แบบแรกของชนิดอุปกรณ์นี้ · ไม่มีแม่แบบเลย = รายการข้อความเดิม
+  const [templateIdState, setTemplateIdState] = useState<number | null>(null);
+  const [excludedTemplateItems, setExcludedTemplateItems] = useState<Set<number>>(new Set());
+  const templatesForType = useMemo(() => templates.filter((t) => t.deviceType === deviceType), [templates, deviceType]);
+  const activeTemplate = templatesForType.find((t) => t.id === templateIdState) ?? templatesForType[0] ?? null;
   const templateItems = PM_TYPE_MAP[deviceType].checklist;
   const allItems = useMemo(() => [...templateItems, ...customItems], [templateItems, customItems]);
-  const selectedCount = allItems.filter((i) => checkedItems.has(i)).length;
+  const selectedCount = activeTemplate
+    ? activeTemplate.items.filter((i) => i.kind !== "section" && !excludedTemplateItems.has(i.id)).length + customItems.filter((i) => checkedItems.has(i)).length
+    : allItems.filter((i) => checkedItems.has(i)).length;
 
   const { confirm, dialog: confirmDialog } = useConfirm();
   const DEFAULT_CHECKED = useMemo(() => new Set(PM_TYPE_MAP.computer.checklist), []);
   const isDirty = open && (
     deviceType !== "computer" || customItems.length > 0 || deviceName !== "" || location !== "" ||
+    templateIdState !== null || excludedTemplateItems.size > 0 ||
     assignedToId !== "" || dueDate !== "" || notes !== "" || pickedAsset !== null ||
     checkedItems.size !== DEFAULT_CHECKED.size || [...checkedItems].some((i) => !DEFAULT_CHECKED.has(i))
   );
@@ -90,10 +101,14 @@ export function AddPmModal({
     setDueDate("");
     setNotes("");
     setPickedAsset(null);
+    setTemplateIdState(null);
+    setExcludedTemplateItems(new Set());
     setErrors({});
   }
 
   function handleSelectDeviceType(type: PmDeviceTypeValue) {
+    setTemplateIdState(null);
+    setExcludedTemplateItems(new Set());
     setDeviceType(type);
     setCheckedItems(new Set(PM_TYPE_MAP[type].checklist));
     setCustomItems([]);
@@ -119,11 +134,12 @@ export function AddPmModal({
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     const checklistLabels = allItems.filter((i) => checkedItems.has(i));
+    const extraLabels = customItems.filter((i) => checkedItems.has(i));
     const errs: Record<string, string> = {};
     if (!deviceName.trim()) errs.deviceName = "กรุณาระบุชื่ออุปกรณ์/พื้นที่";
     if (!assignedToId) errs.assignedToId = "กรุณาเลือกผู้รับผิดชอบ";
     if (!dueDate) errs.dueDate = "กรุณาระบุวันที่กำหนด PM";
-    if (checklistLabels.length === 0) errs.checklist = "กรุณาเลือกอย่างน้อย 1 รายการงาน";
+    if (selectedCount === 0) errs.checklist = "กรุณาเลือกอย่างน้อย 1 รายการงาน";
     setErrors(errs);
     if (Object.keys(errs).length > 0) { focusFirstError(errs, { summaryRef }); return; }
 
@@ -138,7 +154,9 @@ export function AddPmModal({
         dueDate,
         notes: notes || null,
         assetId: pickedAsset?.id ?? null,
-        checklistLabels,
+        ...(activeTemplate
+          ? { templateId: activeTemplate.id, excludeTemplateItemIds: [...excludedTemplateItems], extraLabels }
+          : { checklistLabels }),
       });
 
       if (r.success) {
@@ -182,44 +200,60 @@ export function AddPmModal({
             </Select>
           </Field>
 
-          <Field label="รายการตรวจสอบ (Checklist)" required error={errors.checklist} id="f-checklist">
-            <div className="space-y-1.5 rounded-xl border border-border p-3">
-              {allItems.length === 0 && <p className="text-xs text-muted-foreground">ไม่มีรายการเทมเพลต — เพิ่มรายการเองด้านล่าง</p>}
-              {allItems.map((item) => (
-                <label key={item} className="flex items-center gap-2 text-xs">
-                  <input
-                    type="checkbox"
-                    checked={checkedItems.has(item)}
-                    onChange={() => toggleItem(item)}
-                    className="h-4 w-4 rounded border-border accent-primary"
+          {activeTemplate ? (
+            <TemplateChecklistBox
+              templates={templatesForType}
+              activeId={activeTemplate.id}
+              onActiveChange={(id) => { setTemplateIdState(id); setExcludedTemplateItems(new Set()); }}
+              excluded={excludedTemplateItems}
+              onToggle={(id) => setExcludedTemplateItems((prev) => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n; })}
+              extras={customItems}
+              extrasChecked={checkedItems}
+              onToggleExtra={toggleItem}
+              onAddExtra={(label) => { setCustomItems((p) => [...p, label]); setCheckedItems((p) => new Set(p).add(label)); }}
+              error={errors.checklist}
+              summary={`สรุป: เลือก ${selectedCount} รายการงาน`}
+            />
+          ) : (
+            <Field label="รายการตรวจสอบ (Checklist)" required error={errors.checklist} id="f-checklist">
+              <div className="space-y-1.5 rounded-xl border border-border p-3">
+                {allItems.length === 0 && <p className="text-xs text-muted-foreground">ไม่มีรายการเทมเพลต — เพิ่มรายการเองด้านล่าง</p>}
+                {allItems.map((item) => (
+                  <label key={item} className="flex items-center gap-2 text-xs">
+                    <input
+                      type="checkbox"
+                      checked={checkedItems.has(item)}
+                      onChange={() => toggleItem(item)}
+                      className="h-4 w-4 rounded border-border accent-primary"
+                    />
+                    <span className="text-foreground">{item}</span>
+                  </label>
+                ))}
+                <div className="flex gap-2 pt-1">
+                  <Input
+                    value={customInput}
+                    onChange={(e) => setCustomInput(e.target.value)}
+                    placeholder="เพิ่มรายการเอง..."
+                    className="h-8 text-xs"
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        addCustomItem();
+                      }
+                    }}
                   />
-                  <span className="text-foreground">{item}</span>
-                </label>
-              ))}
-              <div className="flex gap-2 pt-1">
-                <Input
-                  value={customInput}
-                  onChange={(e) => setCustomInput(e.target.value)}
-                  placeholder="เพิ่มรายการเอง..."
-                  className="h-8 text-xs"
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      e.preventDefault();
-                      addCustomItem();
-                    }
-                  }}
-                />
-                <Button type="button" size="sm" variant="outline" onClick={addCustomItem}>
-                  <Plus className="h-3.5 w-3.5" /> เพิ่ม
-                </Button>
+                  <Button type="button" size="sm" variant="outline" onClick={addCustomItem}>
+                    <Plus className="h-3.5 w-3.5" /> เพิ่ม
+                  </Button>
+                </div>
               </div>
-            </div>
-            {!errors.checklist && (
-              <p className={cn("mt-1.5 text-xs", selectedCount === 0 ? "text-destructive" : "text-muted-foreground")}>
-                {selectedCount === 0 ? "ยังไม่ได้เลือกรายการ" : `สรุป: เลือก ${selectedCount} รายการงาน`}
-              </p>
-            )}
-          </Field>
+              {!errors.checklist && (
+                <p className={cn("mt-1.5 text-xs", selectedCount === 0 ? "text-destructive" : "text-muted-foreground")}>
+                  {selectedCount === 0 ? "ยังไม่ได้เลือกรายการ" : `สรุป: เลือก ${selectedCount} รายการงาน`}
+                </p>
+              )}
+            </Field>
+          )}
 
           <Field label="ค้นหาอุปกรณ์ในระบบ (ถ้ามี)" hint="ไม่บังคับ — เผื่ออุปกรณ์ยังไม่ได้ลงทะเบียนในระบบ">
             {pickedAsset ? (

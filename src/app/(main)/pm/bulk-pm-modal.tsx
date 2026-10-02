@@ -21,6 +21,7 @@ import { cn, currentFiscalYearBE } from "@/lib/utils";
 import { createPmBatch } from "@/lib/actions/pm";
 import type { EmployeeOption, PmAssetOption, PmDeviceTypeValue, DepartmentOption, PmCategoryOption } from "./pm-dashboard";
 import { PM_TYPE_MAP } from "@/lib/pm-types";
+import { TemplateChecklistBox, type PmTemplateOption } from "@/components/pm/template-checklist-box";
 import type { PmDeviceType } from "@prisma/client";
 
 export function BulkPmModal({
@@ -30,6 +31,7 @@ export function BulkPmModal({
   assetOptions,
   departments,
   pmCategories,
+  templates = [],
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -37,6 +39,7 @@ export function BulkPmModal({
   assetOptions: PmAssetOption[];
   departments: DepartmentOption[];
   pmCategories: PmCategoryOption[];
+  templates?: PmTemplateOption[];
 }) {
   const router = useRouter();
   const [title, setTitle] = useState("");
@@ -55,15 +58,23 @@ export function BulkPmModal({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const summaryRef = useRef<HTMLDivElement>(null);
 
+  // แม่แบบ Checklist (ADR 0024): ไม่เลือกเอง = ใช้แม่แบบแรกของชนิดอุปกรณ์นี้ · ไม่มีแม่แบบเลย = รายการข้อความเดิม
+  const [templateIdState, setTemplateIdState] = useState<number | null>(null);
+  const [excludedTemplateItems, setExcludedTemplateItems] = useState<Set<number>>(new Set());
+  const templatesForType = useMemo(() => templates.filter((t) => t.deviceType === deviceType), [templates, deviceType]);
+  const activeTemplate = templatesForType.find((t) => t.id === templateIdState) ?? templatesForType[0] ?? null;
   const templateItems = PM_TYPE_MAP[deviceType].checklist;
   const allItems = useMemo(() => [...templateItems, ...customItems], [templateItems, customItems]);
-  const selectedCount = allItems.filter((i) => checkedItems.has(i)).length;
+  const selectedCount = activeTemplate
+    ? activeTemplate.items.filter((i) => i.kind !== "section" && !excludedTemplateItems.has(i.id)).length + customItems.filter((i) => checkedItems.has(i)).length
+    : allItems.filter((i) => checkedItems.has(i)).length;
 
   const { confirm, dialog: confirmDialog } = useConfirm();
   const DEFAULT_CHECKED = useMemo(() => new Set(PM_TYPE_MAP.computer.checklist), []);
   const isDirty = open && (
     title !== "" || departmentId !== "" || fiscalYear !== String(currentFiscalYearBE()) ||
     deviceType !== "computer" || customItems.length > 0 || selected.size > 0 ||
+    templateIdState !== null || excludedTemplateItems.size > 0 ||
     assignedToId !== "" || dueDate !== "" || notes !== "" ||
     checkedItems.size !== DEFAULT_CHECKED.size || [...checkedItems].some((i) => !DEFAULT_CHECKED.has(i))
   );
@@ -87,11 +98,14 @@ export function BulkPmModal({
     setDeviceType("computer");
     setCheckedItems(new Set(PM_TYPE_MAP.computer.checklist));
     setCustomItems([]); setCustomInput("");
+    setTemplateIdState(null); setExcludedTemplateItems(new Set());
     setSelected(new Set()); setAssignedToId(""); setDueDate(""); setNotes("");
     setSearch(""); setErrors({});
   }
 
   function selectDeviceType(type: PmDeviceTypeValue) {
+    setTemplateIdState(null);
+    setExcludedTemplateItems(new Set());
     setDeviceType(type);
     setCheckedItems(new Set(PM_TYPE_MAP[type].checklist));
     setCustomItems([]);
@@ -132,6 +146,7 @@ export function BulkPmModal({
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     const checklistLabels = allItems.filter((i) => checkedItems.has(i));
+    const extraLabels = customItems.filter((i) => checkedItems.has(i));
     const fy = Number(fiscalYear);
     const errs: Record<string, string> = {};
     if (!title.trim()) errs.title = "กรุณาตั้งชื่อรอบ PM";
@@ -139,7 +154,7 @@ export function BulkPmModal({
     if (!assignedToId) errs.assignedToId = "กรุณาเลือกผู้รับผิดชอบ";
     if (!dueDate) errs.dueDate = "กรุณาระบุวันที่ทำ PM";
     if (!Number.isFinite(fy) || fy < 2500) errs.fiscalYear = "กรุณาระบุปีงบประมาณ (พ.ศ.)";
-    if (checklistLabels.length === 0) errs.checklist = "กรุณาเลือกอย่างน้อย 1 รายการงาน";
+    if (selectedCount === 0) errs.checklist = "กรุณาเลือกอย่างน้อย 1 รายการงาน";
     setErrors(errs);
     if (Object.keys(errs).length > 0) { focusFirstError(errs, { summaryRef }); return; }
 
@@ -155,7 +170,9 @@ export function BulkPmModal({
       categoryCode: catFilter,
       assignedToId: Number(assignedToId),
       notes: notes || null,
-      checklistLabels,
+      ...(activeTemplate
+        ? { templateId: activeTemplate.id, excludeTemplateItemIds: [...excludedTemplateItems], extraLabels }
+        : { checklistLabels }),
     });
     setSubmitting(false);
     if (r.success) {
@@ -262,26 +279,42 @@ export function BulkPmModal({
             </div>
           </div>
 
-          <div id="f-checklist">
-            <Label className="mb-2 block text-xs">รายการตรวจสอบ (Checklist)</Label>
-            <div className="space-y-1.5 rounded-xl border border-border p-3">
-              {allItems.length === 0 && <p className="text-xs text-muted-foreground">ไม่มีรายการเทมเพลต — เพิ่มรายการเองด้านล่าง</p>}
-              {allItems.map((item) => (
-                <label key={item} className="flex items-center gap-2 text-xs">
-                  <input type="checkbox" checked={checkedItems.has(item)} onChange={() => toggleItem(item)} className="h-4 w-4 rounded border-border accent-primary" />
-                  <span className="text-foreground">{item}</span>
-                </label>
-              ))}
-              <div className="flex gap-2 pt-1">
-                <Input value={customInput} onChange={(e) => setCustomInput(e.target.value)} placeholder="เพิ่มรายการเอง..." className="h-8 text-xs"
-                  onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addCustomItem(); } }} />
-                <Button type="button" size="sm" variant="outline" onClick={addCustomItem}><Plus className="h-3.5 w-3.5" /> เพิ่ม</Button>
+          {activeTemplate ? (
+            <TemplateChecklistBox
+              templates={templatesForType}
+              activeId={activeTemplate.id}
+              onActiveChange={(id) => { setTemplateIdState(id); setExcludedTemplateItems(new Set()); }}
+              excluded={excludedTemplateItems}
+              onToggle={(id) => setExcludedTemplateItems((prev) => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n; })}
+              extras={customItems}
+              extrasChecked={checkedItems}
+              onToggleExtra={toggleItem}
+              onAddExtra={(label) => { setCustomItems((p) => [...p, label]); setCheckedItems((p) => new Set(p).add(label)); }}
+              error={errors.checklist}
+              summary={`เลือก ${selectedCount} รายการงาน · จะสร้าง ${selected.size} แผน`}
+            />
+          ) : (
+            <div id="f-checklist">
+              <Label className="mb-2 block text-xs">รายการตรวจสอบ (Checklist)</Label>
+              <div className="space-y-1.5 rounded-xl border border-border p-3">
+                {allItems.length === 0 && <p className="text-xs text-muted-foreground">ไม่มีรายการเทมเพลต — เพิ่มรายการเองด้านล่าง</p>}
+                {allItems.map((item) => (
+                  <label key={item} className="flex items-center gap-2 text-xs">
+                    <input type="checkbox" checked={checkedItems.has(item)} onChange={() => toggleItem(item)} className="h-4 w-4 rounded border-border accent-primary" />
+                    <span className="text-foreground">{item}</span>
+                  </label>
+                ))}
+                <div className="flex gap-2 pt-1">
+                  <Input value={customInput} onChange={(e) => setCustomInput(e.target.value)} placeholder="เพิ่มรายการเอง..." className="h-8 text-xs"
+                    onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addCustomItem(); } }} />
+                  <Button type="button" size="sm" variant="outline" onClick={addCustomItem}><Plus className="h-3.5 w-3.5" /> เพิ่ม</Button>
+                </div>
               </div>
+              <p className={cn("mt-1.5 text-xs", errors.checklist ? "text-destructive" : "text-muted-foreground")}>
+                {errors.checklist ?? `เลือก ${selectedCount} รายการงาน · จะสร้าง ${selected.size} แผน`}
+              </p>
             </div>
-            <p className={cn("mt-1.5 text-xs", errors.checklist ? "text-destructive" : "text-muted-foreground")}>
-              {errors.checklist ?? `เลือก ${selectedCount} รายการงาน · จะสร้าง ${selected.size} แผน`}
-            </p>
-          </div>
+          )}
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div id="f-dueDate">

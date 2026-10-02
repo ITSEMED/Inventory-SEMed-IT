@@ -29,6 +29,7 @@ import { deletePmSchedule, deletePmBatch } from "@/lib/actions/pm";
 import { AddPmModal } from "./add-pm-modal";
 import { BulkPmModal } from "./bulk-pm-modal";
 import { PendingPmCard } from "./pending-pm-card";
+import type { PmTemplateOption } from "@/components/pm/template-checklist-box";
 import { summarizeProgress, type PmItemKindValue, type PmItemResultValue } from "@/lib/pm-item-result";
 import { EventCalendar, type CalendarEvent, type CalendarKindMeta } from "@/components/shared/event-calendar";
 
@@ -151,6 +152,7 @@ export function PmDashboard({
   assetOptions = [],
   departments = [],
   pmCategories,
+  templates = [],
   stats,
   initialSearch = "",
 }: {
@@ -162,6 +164,8 @@ export function PmDashboard({
   assetOptions?: PmAssetOption[];
   departments?: DepartmentOption[];
   pmCategories: PmCategoryOption[];
+  /** แม่แบบ Checklist ที่ใช้งานอยู่ (ADR 0024) — modal สร้าง PM เลือกจากนี้ */
+  templates?: PmTemplateOption[];
   stats: { total: number; completed: number; pending: number; completionRate: number };
 }) {
   const DEVICE_TYPE_META = useMemo(() => buildDeviceTypeMeta(pmCategories), [pmCategories]);
@@ -235,8 +239,8 @@ export function PmDashboard({
             </button>
           </div>
         </Card>
-        <AddPmModal open={addOpen} onOpenChange={setAddOpen} employees={employees} pmCategories={pmCategories} />
-        <BulkPmModal open={bulkOpen} onOpenChange={setBulkOpen} employees={employees} assetOptions={assetOptions} departments={departments} pmCategories={pmCategories} />
+        <AddPmModal open={addOpen} onOpenChange={setAddOpen} employees={employees} pmCategories={pmCategories} templates={templates} />
+        <BulkPmModal open={bulkOpen} onOpenChange={setBulkOpen} employees={employees} assetOptions={assetOptions} departments={departments} pmCategories={pmCategories} templates={templates} />
       </div>
     );
   }
@@ -378,8 +382,8 @@ export function PmDashboard({
         />
       )}
 
-      <AddPmModal open={addOpen} onOpenChange={setAddOpen} employees={employees} pmCategories={pmCategories} />
-      <BulkPmModal open={bulkOpen} onOpenChange={setBulkOpen} employees={employees} assetOptions={assetOptions} departments={departments} pmCategories={pmCategories} />
+      <AddPmModal open={addOpen} onOpenChange={setAddOpen} employees={employees} pmCategories={pmCategories} templates={templates} />
+      <BulkPmModal open={bulkOpen} onOpenChange={setBulkOpen} employees={employees} assetOptions={assetOptions} departments={departments} pmCategories={pmCategories} templates={templates} />
 
       {/* ยืนยันการลบ */}
       <Dialog open={!!pendingDelete} onOpenChange={(v) => !v && setPendingDelete(null)}>
