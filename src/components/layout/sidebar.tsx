@@ -16,7 +16,7 @@ import {
   Wallet, ShoppingCart,
   Store, ListChecks, BookOpen, CalendarRange, Server, DoorOpen,
   MonitorCog, PanelLeftClose, PanelLeftOpen, ScanLine, ListTodo, QrCode,
-  Target, Radio, Palette, Stethoscope, Contact, Lightbulb,
+  Target, Radio, Palette, Stethoscope, Contact, Lightbulb, SearchCheck,
 } from "lucide-react";
 
 const RAIL_KEY = "sidebar-rail-collapsed";
@@ -88,6 +88,7 @@ const navGroups = [
       { href: "/repairs",     label: "งานซ่อม / เคลม",           icon: Wrench },
       { href: "/defects",     label: "อุปกรณ์ชำรุด / เสีย",       icon: TrendingDown },
       { href: "/incidents",   label: "เหตุขัดข้องของระบบ",        icon: Radio },
+      { href: "/rca",         label: "วิเคราะห์สาเหตุราก (RCA/CAPA)", icon: SearchCheck },
       { href: "/maintenance", label: "ช่างเข้าซ่อมบำรุง (on-site)", icon: HardHat },
       // พิมพ์สติ๊กเกอร์ QR (/pm/labels) → ปุ่มในหน้า /pm
       { href: "/pm",          label: "แผนงานบำรุงรักษา (PM)",     icon: ClipboardCheck },

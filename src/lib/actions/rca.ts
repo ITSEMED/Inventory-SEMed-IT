@@ -175,7 +175,7 @@ export async function transitionRcaCase(id: number, to: RcaStatus, opts?: { reas
       }
       return { ok: true, caseNo: c.caseNo, from: c.status } as const;
     });
-    if ("error" in result) return { ok: false, error: result.error };
+    if ("error" in result) return { ok: false, error: String(result.error) };
     await logAudit({
       entity: "rca_case", entityId: id, entityRef: result.caseNo, action: "update", byEmail: op.email,
       summary: `เปลี่ยนสถานะ ${result.from} → ${to}${opts?.reason ? ` · เหตุผล: ${opts.reason.trim()}` : ""}`,
@@ -300,7 +300,7 @@ export async function transitionCapaAction(
       if (claimed.count === 0) return { error: "สถานะมาตรการนี้เพิ่งถูกเปลี่ยนโดยอีกคน — รีเฟรชหน้าแล้วลองใหม่" } as const;
       return { ok: true, caseNo: a.rcaCase.caseNo, title: a.title, from: a.status, self: to === "verified" && isSelfVerified({ ownerEmail: a.ownerEmail, verifiedByEmail: op.email }) } as const;
     });
-    if ("error" in result) return { ok: false, error: result.error };
+    if ("error" in result) return { ok: false, error: String(result.error) };
     await logAudit({
       entity: "capa_action", entityId: actionId, entityRef: result.caseNo, action: "update", byEmail: op.email,
       summary: `มาตรการ "${result.title}" ${result.from} → ${to}${result.self ? " (ตรวจผลโดยผู้ดำเนินการเอง)" : ""}${opts?.note ? ` · ${opts.note.trim()}` : ""}`,

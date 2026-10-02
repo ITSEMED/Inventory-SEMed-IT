@@ -46,6 +46,8 @@ export type CapaListItem = {
   id: number; rcaCaseId: number; caseNo: string; caseTitle: string; caseStatus: RcaStatus;
   kind: CapaKind; title: string; ownerEmail: string; ownerName: string;
   dueDateKey: string; status: CapaStatus; overdue: boolean; selfVerified: boolean; verifyAfterDateKey: string | null;
+  /** ใช้ปุ่มขั้นถัดไป (CapaStepButton) ในแท็บมาตรการได้เลยโดยไม่ต้องเปิดเรื่อง */
+  successCriteria: string | null; evidenceNote: string | null; attachmentCount: number;
 };
 export type ShouldDoRcaItem = { assetId: number; assetLabel: string; count: number; lastTicketNo: string; lastDateKey: string };
 export type RecurrenceItem = { caseId: number; caseNo: string; assetId: number; assetLabel: string; ticketNo: string; dateKey: string };
@@ -64,7 +66,7 @@ export async function loadRcaOverview(viewerEmail: string | null) {
     // ทุก query มาตรการต้องกรอง rcaCase.deletedAt: null (เรื่องในถังขยะต้องไม่โผล่ในแท็บมาตรการ/ตัวนับ)
     prisma.capaAction.findMany({
       where: { rcaCase: { deletedAt: null } },
-      include: { rcaCase: { select: { caseNo: true, title: true, status: true } } },
+      include: { rcaCase: { select: { caseNo: true, title: true, status: true } }, _count: { select: { attachments: true } } },
       orderBy: [{ dueDate: "asc" }, { id: "asc" }],
     }),
   ]);
@@ -86,6 +88,7 @@ export async function loadRcaOverview(viewerEmail: string | null) {
     dueDateKey: keyOfDate(a.dueDate), status: a.status,
     overdue: a.rcaCase.status === "actioning" && isCapaOverdue({ status: a.status, dueDateKey: keyOfDate(a.dueDate) }, todayKey),
     selfVerified: isSelfVerified(a), verifyAfterDateKey: a.verifyAfterDate ? keyOfDate(a.verifyAfterDate) : null,
+    successCriteria: a.successCriteria, evidenceNote: a.evidenceNote, attachmentCount: a._count.attachments,
   }));
 
   const ninetyAgo = now.getTime() - 90 * 86400_000;
@@ -94,6 +97,7 @@ export async function loadRcaOverview(viewerEmail: string | null) {
   const stats = {
     openCases: caseItems.filter((c) => c.status === "analyzing" || c.status === "actioning").length,
     closedLast90: caseItems.filter((c) => c.status === "closed" && c.closedAt && new Date(c.closedAt).getTime() >= ninetyAgo).length,
+    recurrences: 0, // เติมด้านล่างหลังคำนวณ "เกิดซ้ำหลังปิด"
     myActions: me ? live.filter((a) => a.ownerEmail.toLowerCase() === me && (a.status === "pending" || a.status === "in_progress")).length : 0,
     overdue: live.filter((a) => a.overdue).length,
     awaitingVerify: live.filter((a) => a.status === "done_pending_verify").length,
@@ -127,6 +131,7 @@ export async function loadRcaOverview(viewerEmail: string | null) {
     .filter((r) => !hasChild.has(r.caseId))
     .map((r) => ({ caseId: r.caseId, caseNo: caseNoOf.get(r.caseId) ?? "", assetId: r.assetId, assetLabel: label(r.assetId), ticketNo: r.ticketNo, dateKey: r.dateKey }));
 
+  stats.recurrences = recurrences.length;
   return { todayKey, settings, cases: caseItems, actions: actionItems, stats, shouldDo, recurrences };
 }
 
