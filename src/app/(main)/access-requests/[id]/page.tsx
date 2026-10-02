@@ -47,7 +47,7 @@ export default async function AccessRequestDetailPage({ params }: { params: Prom
   // ตาราง department ซ้ำต่อขั้น (เดียวกับที่ queue/page.tsx ทำไว้แล้ว หน้านี้เดิมไม่ได้ทำตาม)
   const selectedSystemIds = req.systems.map((s) => s.systemOptionId);
   const [actor, [canIssueLink, canProvision, canRevealSecret], departments, systemOptions, requesterSignatureUrl] = await Promise.all([
-    buildAppActor(op.email, op.role),
+    buildAppActor(op),
     Promise.all([
       hasCap("access:write"),
       hasCap("access:provision"),

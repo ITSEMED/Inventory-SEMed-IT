@@ -52,6 +52,7 @@ export const EXPECTED_BACKUP_TABLE_KEYS = [
   "budgetPlanChangeRequests",
   // คลังไอเดียปรับปรุงพัฒนาระบบ (T-K/#40) — ImprovementIdea ไม่มีไฟล์แนบ (T-G ตัดช่องแนบไฟล์ออก)
   "improvementIdeas", "ideaSupporters",
+  "roles", "roleCapabilities", "userRoleAssignments",
   // API key ภายนอก + log การเรียก (AK3) — ExternalApiKey ไม่เคยอยู่ใน backup มาก่อน (เก็บเฉพาะ hash ไม่ใช่ key จริง)
   "externalApiKeys", "externalApiCalls",
   // RCA + CAPA — ตารางใหม่พร้อมตัวคอมมิตแรก (ไม่ซ้ำรอยโมดูลเก่าที่ backup ตกหล่นตอนสร้าง)
@@ -175,6 +176,9 @@ async function collectAllTables() {
   const budgetPlanChangeRequests = await backupPrisma.budgetPlanChangeRequest.findMany();
   const improvementIdeas = await backupPrisma.improvementIdea.findMany();
   const ideaSupporters = await backupPrisma.ideaSupporter.findMany();
+  const roles = await backupPrisma.role.findMany();
+  const roleCapabilities = await backupPrisma.roleCapability.findMany();
+  const userRoleAssignments = await backupPrisma.userRoleAssignment.findMany();
   const externalApiKeys = await backupPrisma.externalApiKey.findMany();
   const externalApiCalls = await backupPrisma.externalApiCall.findMany();
   const rcaCases = await backupPrisma.rcaCase.findMany();
@@ -205,7 +209,7 @@ async function collectAllTables() {
     designRequests, designRequestPauses,
     budgetProjectActivities, budgetProjectWeeks, budgetProjectIssues, budgetProjectChangeRequests,
     budgetProjectAttachments, budgetPlanChangeRequests,
-    improvementIdeas, ideaSupporters,
+    improvementIdeas, ideaSupporters, roles, roleCapabilities, userRoleAssignments,
     externalApiKeys, externalApiCalls,
     rcaCases, capaActions, capaAttachments,
     vendorContacts, contracts, contractAssets, contractAttachments,

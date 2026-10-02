@@ -27,7 +27,7 @@ export default async function AccessRequestQueuePage() {
     orderBy: { createdAt: "asc" },
   });
 
-  const actor = await buildAppActor(op.email, op.role);
+  const actor = await buildAppActor(op);
 
   // โหลดหัวหน้าแผนกทุกแผนกครั้งเดียวล่วงหน้า แทนให้ toDecideStep query ตาราง department ซ้ำต่อคำขอ/ต่อขั้น
   // (N คำขอ × M ขั้นแบบ department_head = N×M query เดิม — ตารางแผนกมีไม่กี่สิบแถว โหลดทีเดียวถูกกว่ามาก)

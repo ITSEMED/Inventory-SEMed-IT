@@ -2108,6 +2108,46 @@ model RolePermission {
   @@map("role_permissions")
 }
 
+/// บทบาท (ดู docs/adr/0021) — แทนที่ enum UserRole เป็นขั้น ๆ: เฟส 1 สร้างตารางนี้คู่กับ AppUser.role เดิม
+/// (ยังเขียนทั้งสองที่ อ่านสิทธิ์จากตารางนี้) · เฟส 3 ลบ AppUser.role / UserRole / role_permissions
+/// isSystemAdmin = ได้ทุกสิทธิ์เสมอ ลดสิทธิ์ไม่ได้ · isSystem = บทบาทตั้งต้น (admin/staff/viewer) ลบไม่ได้
+model Role {
+  id            Int      @id @default(autoincrement())
+  key           String   @unique @db.VarChar(40)
+  name          String   @db.VarChar(100)
+  description   String?
+  isSystemAdmin Boolean  @default(false) @map("is_system_admin")
+  isSystem      Boolean  @default(false) @map("is_system")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  capabilities RoleCapability[]
+  assignments  UserRoleAssignment[]
+
+  @@map("roles")
+}
+
+model RoleCapability {
+  roleId     Int    @map("role_id")
+  capability String @db.VarChar(40)
+  role       Role   @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, capability])
+  @@map("role_capabilities")
+}
+
+/// 1 ผู้ใช้มีได้หลายบทบาท — สิทธิ์ = ผลรวม ไม่มีสิทธิ์ "ห้าม"
+model UserRoleAssignment {
+  userId Int     @map("user_id")
+  roleId Int     @map("role_id")
+  user   AppUser @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role   Role    @relation(fields: [roleId], references: [id], onDelete: Restrict)
+
+  @@id([userId, roleId])
+  @@index([roleId])
+  @@map("user_role_assignments")
+}
+
 // ─── PUBLIC REPAIR REQUESTS (no-login intake form) ───────────────────────────
 
 /// ประเภทคำร้องที่เข้าฟอร์มสาธารณะ (`/report-issue`) — แอดมินเพิ่ม/แก้เองได้ ไม่ใช่ enum ในโค้ด
@@ -2660,6 +2700,7 @@ model AppUser {
 
   employee      Employee?      @relation(fields: [employeeId], references: [id])
   lineLinkCodes LineLinkCode[]
+  roleAssignments UserRoleAssignment[]
 
   @@map("app_users")
 }

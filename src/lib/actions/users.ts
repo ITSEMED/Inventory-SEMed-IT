@@ -6,6 +6,7 @@ import { createAdminClient, MEDIA_BUCKET } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { requireCap, getOperator } from "./_session";
 import { logAudit } from "./audit";
+import { assertAdminRemains, syncSystemRoleAssignment } from "@/lib/roles";
 import type { UserRole } from "@prisma/client";
 
 type ActionResult = { ok: boolean; error?: string };
@@ -109,6 +110,7 @@ export async function grantUserFromEmployee(input: { employeeId: number; passwor
       create: { email, firstName, lastName, jobTitle: emp.jobTitle, phone: emp.phone, fullName: emp.fullName, photoPath: emp.photoPath, role: input.role, employeeId: emp.id },
       update: { role: input.role, isActive: true, employeeId: emp.id, ...(emp.photoPath ? { photoPath: emp.photoPath } : {}) },
     });
+    await syncSystemRoleAssignment(prisma, row.id, input.role);
     await logAudit({ entity: "user", entityRef: email, action: "create", byEmail: op.email, summary: `ให้สิทธิ์ผู้ใช้จากพนักงาน (${input.role})` });
     revalidatePath("/settings");
     return { ok: true, id: row.id };
@@ -138,6 +140,7 @@ export async function createUser(input: { email: string; password: string; first
       create: { email, firstName, lastName, jobTitle, phone, fullName, role: input.role, team, level },
       update: { firstName, lastName, jobTitle, phone, fullName, role: input.role, isActive: true, team, level },
     });
+    await syncSystemRoleAssignment(prisma, row.id, input.role);
     await ensureEmployeeLink(row.id, { email, fullName, phone, jobTitle });
     await logAudit({ entity: "user", entityRef: email, action: "create", byEmail: op.email, summary: `เพิ่มผู้ใช้ (${input.role})` });
     revalidatePath("/settings");
@@ -153,6 +156,7 @@ export async function updateUser(input: { id: number; firstName?: string; lastNa
     const op = await requireCap("users:manage");
     const firstName = input.firstName?.trim() || null;
     const lastName = input.lastName?.trim() || null;
+    if (input.role && input.role !== "admin") await assertAdminRemains(prisma, input.id);
     const u = await prisma.appUser.update({
       where: { id: input.id },
       data: {
@@ -165,6 +169,7 @@ export async function updateUser(input: { id: number; firstName?: string; lastNa
         ...(input.level !== undefined ? { level: input.level.trim() || null } : {}),
       },
     });
+    if (input.role) await syncSystemRoleAssignment(prisma, u.id, input.role);
     await ensureEmployeeLink(u.id, { email: u.email, fullName: u.fullName, phone: u.phone, jobTitle: u.jobTitle });
     // แก้รหัสพนักงานจากฝั่งผู้ใช้ → เขียนลง Employee ที่ผูกกัน
     if (input.employeeCode !== undefined) {
@@ -207,7 +212,9 @@ export async function deleteUser(input: { id: number }): Promise<ActionResult> {
 export async function setUserRole(input: { id: number; role: UserRole }): Promise<ActionResult> {
   try {
     const op = await requireCap("users:manage");
+    if (input.role !== "admin") await assertAdminRemains(prisma, input.id);
     const u = await prisma.appUser.update({ where: { id: input.id }, data: { role: input.role } });
+    await syncSystemRoleAssignment(prisma, u.id, input.role);
     await logAudit({ entity: "user", entityRef: u.email, action: "update", byEmail: op.email, summary: `เปลี่ยนสิทธิ์เป็น ${input.role}` });
     revalidatePath("/settings");
     return { ok: true };
@@ -219,6 +226,7 @@ export async function setUserRole(input: { id: number; role: UserRole }): Promis
 export async function setUserActive(input: { id: number; isActive: boolean }): Promise<ActionResult> {
   try {
     await requireCap("users:manage");
+    if (!input.isActive) await assertAdminRemains(prisma, input.id);
     await prisma.appUser.update({ where: { id: input.id }, data: { isActive: input.isActive } });
     revalidatePath("/settings");
     return { ok: true };

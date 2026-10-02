@@ -65,6 +65,8 @@ const INSERT_ORDER = [
   // คลังไอเดียปรับปรุงพัฒนาระบบ (T-K/#40) — ต้องมาหลัง employees/departments (FK ผู้เสนอ/แผนก) และ
   // ก่อน budgetProjects เสมอ (budget_projects.idea_id อ้างถึง FK นี้แบบ nullable — ยกเป็นโครงการได้)
   "improvementIdeas", "ideaSupporters",
+  // บทบาท (ADR 0021) — roles ก่อน roleCapabilities/userRoleAssignments (FK role_id) และ userRoleAssignments ต้องหลัง appUsers
+  "roles", "roleCapabilities", "userRoleAssignments",
   // ExternalApiCall อ้าง ExternalApiKey (FK nullable) — key ต้องมาก่อน
   "externalApiKeys", "externalApiCalls",
   "budgetPlans",
@@ -133,6 +135,9 @@ const MODELS: Record<Key, { delegate: any; table: string; hasSeq: boolean }> = {
   appUsers: { delegate: prisma.appUser, table: "app_users", hasSeq: true },
   improvementIdeas: { delegate: prisma.improvementIdea, table: "improvement_ideas", hasSeq: true },
   ideaSupporters: { delegate: prisma.ideaSupporter, table: "idea_supporters", hasSeq: true },
+  roles: { delegate: prisma.role, table: "roles", hasSeq: true },
+  roleCapabilities: { delegate: prisma.roleCapability, table: "role_capabilities", hasSeq: false },
+  userRoleAssignments: { delegate: prisma.userRoleAssignment, table: "user_role_assignments", hasSeq: false },
   externalApiKeys: { delegate: prisma.externalApiKey, table: "external_api_keys", hasSeq: true },
   externalApiCalls: { delegate: prisma.externalApiCall, table: "external_api_calls", hasSeq: true },
   rcaCases: { delegate: prisma.rcaCase, table: "rca_cases", hasSeq: true },
@@ -323,6 +328,7 @@ function modelProp(key: Key): string {
     budgetCategories: "budgetCategory", departments: "department", categoryCustomFields: "categoryCustomField",
     categoryFieldDefs: "categoryFieldDef", employees: "employee", appUsers: "appUser",
     improvementIdeas: "improvementIdea", ideaSupporters: "ideaSupporter",
+    roles: "role", roleCapabilities: "roleCapability", userRoleAssignments: "userRoleAssignment",
     externalApiKeys: "externalApiKey", externalApiCalls: "externalApiCall",
     rcaCases: "rcaCase", capaActions: "capaAction", capaAttachments: "capaAttachment",
     budgetPlans: "budgetPlan", budgetPlanChangeRequests: "budgetPlanChangeRequest", budgetProjects: "budgetProject",

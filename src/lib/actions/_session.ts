@@ -6,10 +6,12 @@ import { createClient } from "@/lib/supabase/server";
 import { prisma } from "@/lib/prisma";
 import { getSignedUrl } from "@/lib/media";
 import { roleLabel } from "@/lib/user-display";
-import { DEFAULT_ROLE_CAPS, type Capability } from "@/lib/permissions";
+import { ALL_CAPS, type Capability } from "@/lib/permissions";
 import type { UserRole } from "@prisma/client";
 
-export type Operator = { email: string | null; role: UserRole | null; name: string | null; jobTitle: string | null; photoPath: string | null };
+/** role = บทบาทแบบเดิม (admin/staff/viewer) ที่ derive จากบทบาทใหม่ — คงไว้ให้โค้ดเดิมจนจบเฟส 3 ของ ADR 0021
+ *  isSystemAdmin/roleIds = ตัวจริงที่ requireCap/requireAdmin ใช้ (ผลรวมสิทธิ์ของทุกบทบาทที่ผูกไว้) */
+export type Operator = { email: string | null; role: UserRole | null; isSystemAdmin: boolean; roleIds: number[]; name: string | null; jobTitle: string | null; photoPath: string | null };
 
 export type OperatorCard = {
   name: string | null;
@@ -26,7 +28,7 @@ export type OperatorCard = {
 /** Identity + role of the person performing a mutation.
  *  ครอบด้วย React cache() → ทุก call ใน request เดียว (layout + card + requireCap หลายจุด) รวมเป็น query เดียว */
 export const getOperator = cache(async function getOperator(): Promise<Operator> {
-  const empty: Operator = { email: null, role: null, name: null, jobTitle: null, photoPath: null };
+  const empty: Operator = { email: null, role: null, isSystemAdmin: false, roleIds: [], name: null, jobTitle: null, photoPath: null };
   try {
     // ใช้ email ที่ middleware ตรวจ+เซ็ตให้แล้ว (เร็ว ไม่ยิงเน็ต) — ถ้าไม่มีค่อย fallback ไป getUser()
     let email: string | null = null;
@@ -39,10 +41,21 @@ export const getOperator = cache(async function getOperator(): Promise<Operator>
     if (!email) return empty;
     const appUser = await prisma.appUser.findUnique({
       where: { email },
-      select: { role: true, isActive: true, fullName: true, firstName: true, lastName: true, jobTitle: true, photoPath: true },
+      select: {
+        role: true, isActive: true, fullName: true, firstName: true, lastName: true, jobTitle: true, photoPath: true,
+        roleAssignments: { select: { role: { select: { id: true, isSystemAdmin: true } } } },
+      },
     });
     const name = [appUser?.firstName, appUser?.lastName].filter(Boolean).join(" ").trim() || appUser?.fullName || null;
-    return { email, role: appUser?.isActive ? appUser.role : null, name, jobTitle: appUser?.jobTitle ?? null, photoPath: appUser?.photoPath ?? null };
+    let assigned = appUser?.roleAssignments.map((a) => a.role) ?? [];
+    // ตาข่ายกันพัง: ผู้ใช้ที่ยังไม่มีแถวผูกบทบาท (เช่น เขียน AppUser ตรงนอกเส้นทางปกติ) ใช้บทบาทตั้งต้นตาม AppUser.role เดิม
+    if (appUser?.isActive && assigned.length === 0) {
+      const fallback = await prisma.role.findUnique({ where: { key: appUser.role }, select: { id: true, isSystemAdmin: true } });
+      if (fallback) assigned = [fallback];
+    }
+    const isSystemAdmin = !!appUser?.isActive && assigned.some((r) => r.isSystemAdmin);
+    const legacyRole = appUser?.isActive ? (isSystemAdmin ? "admin" : appUser.role === "admin" ? "staff" : appUser.role) : null;
+    return { email, role: legacyRole, isSystemAdmin, roleIds: appUser?.isActive ? assigned.map((r) => r.id) : [], name, jobTitle: appUser?.jobTitle ?? null, photoPath: appUser?.photoPath ?? null };
   } catch {
     return empty;
   }
@@ -62,7 +75,7 @@ export async function getOperatorCard(): Promise<OperatorCard | null> {
     department: emp?.department?.name ?? null,
     email: op.email,
     permLabel: roleLabel(op.role),
-    isAdmin: op.role === "admin",
+    isAdmin: op.isSystemAdmin,
     isActive: op.role != null,
     deviceCount: emp?._count.assignedAssets ?? 0,
     photoUrl: await getSignedUrl(op.photoPath),
@@ -92,43 +105,39 @@ export async function requireStaff(): Promise<Operator> {
 
 export async function requireAdmin(): Promise<Operator> {
   const op = await getOperator();
-  if (op.role !== "admin") throw new ForbiddenError();
+  if (!op.isSystemAdmin) throw new ForbiddenError();
   return op;
 }
 
 /**
- * RBAC ราย capability — ปฏิเสธถ้า role ไม่มีสิทธิ์ตาม RolePermission
- * (ถ้า role ยังไม่ตั้งค่าเลย → ใช้ DEFAULT_ROLE_CAPS = พฤติกรรมเดิม) · admin ได้ทุกอย่างเสมอ
- */
-/**
- * สิทธิ์ของ role หนึ่ง ๆ — cache ข้าม request เพราะตาราง RolePermission เปลี่ยนน้อยมาก
- * แต่ถูกอ่านแทบทุก action/ทุกหน้า (บางหน้าอ่านหลายรอบ)
+ * RBAC ราย capability — ผลรวมสิทธิ์ของทุกบทบาทที่ผู้ใช้ถูกผูกไว้ (ตาราง role_capabilities) · บทบาทติดธง isSystemAdmin ได้ทุกอย่างเสมอ
  *
- * invalidation แม่นยำเพราะมีจุดเขียนจุดเดียวจริง ๆ คือ setRolePermissions()
- * ใน actions/permissions.ts ซึ่ง updateTag("role-permissions") ให้แล้ว
- * → ถอนสิทธิ์แล้วมีผลทันทีในการกดครั้งถัดไป ไม่ต้องรอ TTL
- *
- * หมายเหตุ: rows.length === 0 แปลว่า "ยังไม่เคยตั้งค่า" → ใช้ค่าเริ่มต้นของ role
- * ส่วน "ตั้งค่าแล้วแต่ไม่ให้สิทธิ์อะไรเลย" จะมีแถว sentinel "_" อยู่ (ดู permissions.ts)
- * จึงไม่หลุดไปใช้ค่าเริ่มต้น — เคยสงสัยว่าเป็นบั๊ก ตรวจแล้วว่าถูกต้องอยู่
+ * สิทธิ์ของบทบาท cache ข้าม request (อ่านแทบทุก action/ทุกหน้า แต่เปลี่ยนน้อยมาก) · จุดเขียนมีจุดเดียวคือ
+ * setRolePermissions() ใน actions/permissions.ts ซึ่ง updateTag("role-permissions") ให้ → ถอนสิทธิ์แล้วมีผลทันที
+ * เฟส 1 (ADR 0021): ไม่พึ่ง DEFAULT_ROLE_CAPS อีก — migration เก็บสิทธิ์ของ staff เป็นแถวชัดเจนแล้ว
  */
-export const grantedCapsFor = cache(async (role: UserRole): Promise<Set<string>> =>
+const capsOfRole = (roleId: number) =>
   unstable_cache(
-    async () => {
-      const rows = await prisma.rolePermission.findMany({ where: { role }, select: { capability: true } });
-      return rows.length > 0 ? rows.map((r) => r.capability) : [...DEFAULT_ROLE_CAPS[role]];
-    },
-    ["role-caps", role],
+    async () => (await prisma.roleCapability.findMany({ where: { roleId }, select: { capability: true } })).map((r) => r.capability),
+    ["role-caps-v2", String(roleId)],
     { tags: ["role-permissions"] },
-  )().then((caps) => new Set(caps)),
-);
+  )();
+
+export const grantedCapsForRoles = cache(async (roleIds: number[]): Promise<Set<string>> => {
+  const lists = await Promise.all(roleIds.map((id) => capsOfRole(id)));
+  return new Set(lists.flat());
+});
+
+/** สิทธิ์ที่มีผลจริงของผู้ใช้ — ผู้ดูแลระบบได้ทุกสิทธิ์ */
+export async function operatorCaps(op: Pick<Operator, "isSystemAdmin" | "roleIds">): Promise<Set<string>> {
+  return op.isSystemAdmin ? new Set<string>(ALL_CAPS) : grantedCapsForRoles(op.roleIds);
+}
 
 export async function requireCap(cap: Capability): Promise<Operator> {
   const op = await getOperator();
-  const role = op.role;
-  if (!role) throw new ForbiddenError();
-  if (role === "admin") return op;
-  const granted = await grantedCapsFor(role);
+  if (!op.role) throw new ForbiddenError();
+  if (op.isSystemAdmin) return op;
+  const granted = await grantedCapsForRoles(op.roleIds);
   if (!granted.has(cap)) throw new ForbiddenError();
   return op;
 }

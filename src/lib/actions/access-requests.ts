@@ -169,7 +169,7 @@ export async function decideAccessStep(input: {
     const [decideStep, priorSteps, actor] = await Promise.all([
       toDecideStep(step, request),
       Promise.all(priorStepsRaw.map((s) => toDecideStep(s, request))),
-      buildAppActor(op.email, op.role),
+      buildAppActor(op),
     ]);
 
     const gate = canDecideStep({
