@@ -69,8 +69,8 @@ export default async function ServiceDeskSettingsPage({ searchParams }: { search
           />
           <SectionCard title="SLA ที่มีผลจริงของแต่ละประเภทคำร้อง" icon={<Layers className="h-4 w-4" />}>
             <p className="mb-3 text-xs text-muted-foreground">
-              เรียงตาม ด่วนสูง / ปกติ / ต่ำ · หน่วยเป็น "นาทีทำการ" (1 วันทำการ = {perDay} นาที ตามเวลาทำการด้านบน) ·
-              กด "แก้ไข" เพื่อตั้ง SLA ของประเภทนั้น
+              เรียงตาม ด่วนสูง / ปกติ / ต่ำ · หน่วยเป็น &ldquo;นาทีทำการ&rdquo; (1 วันทำการ = {perDay} นาที ตามเวลาทำการด้านบน) ·
+              กด &ldquo;แก้ไข&rdquo; เพื่อตั้ง SLA ของประเภทนั้น
             </p>
             <div className="overflow-x-auto">
               <table className="w-full min-w-[34rem] text-sm">
