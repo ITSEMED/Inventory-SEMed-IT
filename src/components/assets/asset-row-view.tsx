@@ -213,7 +213,7 @@ function AssetRow({ r, ctx, config, departments, revalidatePath, extraCols, nowM
       {/* ประกัน · จัดการ */}
       <div className="relative z-10 flex items-center justify-between gap-2">
         <span className={cn("whitespace-nowrap shrink-0 text-2xs tabular-nums", warExpired ? "font-semibold text-destructive" : r.warrantyEnd ? "text-muted-foreground" : "text-muted-foreground")}>
-          {r.warrantyEnd ? `${warExpired ? "หมดแล้ว · " : warLeft != null && warLeft <= 30 ? `เหลือ ${warLeft} วัน · ` : ""}${fmtDate(r.warrantyEnd)}` : <span className="italic">ไม่ระบุประกัน</span>}
+          {r.warrantyEnd ? warExpired ? `หมด ${fmtDate(r.warrantyEnd)}` : warLeft != null && warLeft <= 30 ? `เหลือ ${warLeft} วัน` : fmtDate(r.warrantyEnd) : <span className="italic">ไม่ระบุประกัน</span>}
         </span>
         <AssetActions assetId={r.id} assetIdStr={r.assetId} assetLabel={r.deviceName ?? r.brand ?? ""} status={r.status} hasUser={!!r.assignedEmployee} departments={departments} revalidatePaths={[revalidatePath]} openRepair={r.openRepair ? { ticketNo: r.openRepair.ticketNo, type: r.openRepair.type } : null} needsDisposal={needsDisposal} compact />
       </div>

@@ -141,6 +141,33 @@ export async function updateRequestStatus(id: number, status: RequestStatusValue
   }
 }
 
+/**
+ * ไม่รับดำเนินการ (R3) — ทางลัดปิดคำร้องพร้อมเหตุผลบังคับ ใช้กับคำร้องที่ไม่ใช่ปัญหาจริง/ซ้ำ/นอกขอบเขต
+ * ปิดผ่าน updateRequestStatus เดิม (closedAt/respondedAt/นาฬิกา SLA ทำงานเหมือนปิดปกติ) แล้วลงเหตุผลเป็น
+ * คอมเมนต์ที่ผู้แจ้งเห็นได้ + บันทึกการแก้ไข ไม่มีสถานะใหม่ใน enum (ปิดแล้วเปิดเคสใหม่ได้ตามปกติ)
+ * ⚠️ ใบที่ปิดด้วยทางนี้ยังนับเป็น "ปิดแล้ว" ในรายงานเวลาปิดงาน/KPI M2 เหมือนปิดปกติ
+ */
+export async function declineRequest(id: number, reason: string): Promise<ActionResult> {
+  try {
+    const op = await requireCap("repair:update");
+    const why = reason.trim();
+    if (!why) return { success: false, error: "กรุณาระบุเหตุผลที่ไม่รับดำเนินการ" };
+    const cur = await prisma.repairRequest.findUnique({ where: { id }, select: { status: true, convertedTicket: { select: { id: true } } } });
+    if (!cur) return { success: false, error: "ไม่พบคำร้อง" };
+    if (cur.status === "closed") return { success: false, error: "คำร้องนี้ปิดไปแล้ว" };
+    if (cur.convertedTicket) return { success: false, error: "คำร้องนี้เปิดใบซ่อมไปแล้ว ไม่สามารถปฏิเสธได้" };
+    const r = await updateRequestStatus(id, "closed");
+    if (!r.success) return r;
+    await prisma.repairComment.create({ data: { repairRequestId: id, body: `ไม่รับดำเนินการ: ${why}`, authorEmail: op.email, internal: false } });
+    await prisma.repairRequest.update({ where: { id }, data: { resolutionNote: `ไม่รับดำเนินการ: ${why}` } });
+    await auditRequest(id, "update", `ไม่รับดำเนินการ: ${why.slice(0, 120)}`, op.email);
+    revalidateRequestPaths();
+    return { success: true };
+  } catch (e) {
+    return { success: false, error: (e as Error).message };
+  }
+}
+
 export async function markRequestReviewing(id: number): Promise<ActionResult> {
   return updateRequestStatus(id, "reviewing");
 }

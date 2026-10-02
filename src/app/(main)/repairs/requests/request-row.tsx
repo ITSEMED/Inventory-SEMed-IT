@@ -11,6 +11,7 @@ import { StatusPill, AssigneePill } from "./row-selects";
 import { SlaBar } from "./sla-bar";
 import { StreamBadge, streamNumberTone } from "./stream-badge";
 import { ConvertButton } from "./convert-context";
+import { DeclineButton } from "./decline-button";
 
 /**
  * หัวตารางกับแถวต้องใช้ template เดียวกันเสมอ — export ไว้ใช้ร่วม
@@ -25,7 +26,7 @@ import { ConvertButton } from "./convert-context";
  * ที่เหลือ (อาการ / ผู้แจ้ง) ตัดด้วย … ได้โดยไม่เสียความหมาย จึงเป็น minmax(0, …)
  */
 export const ROW_GRID =
-  "grid grid-cols-[28px_minmax(124px,1.1fr)_minmax(0,2.1fr)_minmax(0,1.5fr)_minmax(80px,0.7fr)_minmax(100px,1.4fr)_minmax(108px,1.4fr)_minmax(96px,1.1fr)_100px_34px] items-center gap-2.5";
+  "grid grid-cols-[28px_minmax(124px,1.1fr)_minmax(0,2.1fr)_minmax(0,1.5fr)_minmax(80px,0.7fr)_minmax(100px,1.4fr)_minmax(108px,1.4fr)_minmax(96px,1.1fr)_136px_34px] items-center gap-2.5";
 
 /** หัวคอลัมน์ของ ROW_GRID — ใช้ทั้งตารางหลักและตาราง "คำร้องใหม่" แยกบนสุด (new-requests-section.tsx)
  *  ต้องเป็น template เดียวกันเสมอ (ช่องสุดท้ายเว้นว่างไว้ให้ปุ่มลบ — มี aria-label เจาะจงอยู่แล้ว) */
@@ -160,7 +161,7 @@ function RequestRowInner({ row: r, staff, nameOf, nowMs, busy, selected, onToggl
       </div>
 
       {/* 9. เปิดใบซ่อม — ปุ่มเด่นทุกแถวที่ยังเปิดอยู่ (กระดาน IT) แถวอื่นเว้นช่องว่างให้เส้น grid ตรงกัน */}
-      <div className="relative z-10 flex justify-end"><ConvertButton row={r} /></div>
+      <div className="relative z-10 flex justify-end gap-1"><DeclineButton row={r} iconOnly className="w-8 px-0" /><ConvertButton row={r} /></div>
 
       {/* 10. ลบ — จาง ๆ ไว้จนกว่าจะ hover/โฟกัสแถว เพื่อไม่ให้ปุ่มทำลายข้อมูลเด่นกว่าเนื้อหา
              แต่ยังคลิกได้ตลอดและ Tab ถึงเสมอ (opacity ไม่ใช่ hidden)

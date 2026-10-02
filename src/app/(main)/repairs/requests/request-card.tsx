@@ -1,6 +1,7 @@
 "use client";
 
 import { ConvertButton } from "./convert-context";
+import { DeclineButton } from "./decline-button";
 import { Badge } from "@/components/ui/badge";
 import { Select } from "@/components/ui/select";
 import { cn, formatDate } from "@/lib/utils";
@@ -77,7 +78,7 @@ export function RequestCard({ row: r, staff, nameOf, nowMs, busy, onOpen, onStat
         </Select>
         </div>
         {/* ปุ่มแยกเป็นแถวของตัวเอง — ไม่แตะ Select สถานะ/ผู้รับผิดชอบด้านบน */}
-        <ConvertButton row={r} className="w-full" />
+        <div className="flex gap-2"><ConvertButton row={r} className="flex-1" /><DeclineButton row={r} className="flex-1" /></div>
       </div>}
     >
       {/* เลขที่ใบต้อง min-w-0+truncate และเป็นตัวกิน flex-1 — ถ้าปล่อยให้ยืดตามเนื้อหา (ของเดิม)
