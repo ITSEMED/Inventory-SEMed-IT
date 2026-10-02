@@ -15,7 +15,7 @@ import {
   Wallet, ShoppingCart,
   Store, ListChecks, BookOpen, CalendarRange, Server, DoorOpen,
   MonitorCog, PanelLeftClose, PanelLeftOpen, ScanLine, ListTodo, QrCode,
-  Target, Radio, Palette, Stethoscope, Contact, Lightbulb, SearchCheck,
+  Target, Radio, Palette, Stethoscope, Contact, Lightbulb, SearchCheck, Scale,
 } from "lucide-react";
 
 const RAIL_KEY = "sidebar-rail-collapsed";
@@ -43,7 +43,7 @@ const BOTTOM_NAV = [
 const PINNED_TOP = { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard };
 
 /**
- * เมนูข้าง — 8 กลุ่ม / 28 ลิงก์ (เดิม 15 กลุ่ม / 71 ลิงก์)
+ * เมนูข้าง — 9 กลุ่ม / 29 ลิงก์ (เดิม 15 กลุ่ม / 71 ลิงก์)
  *
  * หลักการยุบ: **ย้ายทางเข้า ไม่ย้ายหน้า** — ไม่มี route ไหนถูกลบเลย ทุก URL/bookmark เดิมยังใช้ได้
  * หน้าลูกที่หายจากเมนูนี้ไปอยู่ที่:
@@ -131,6 +131,14 @@ const navGroups = [
       // ตั้งใจไม่ใส่ในกลุ่ม "Service Desk" — คลังไอเดียไม่มี SLA/นาฬิกา (ตรงข้ามกับทุกอย่างในกลุ่มนั้น)
       // อยู่กลุ่มนี้แทนเพราะไอเดียที่ผ่านจะยกเป็นโครงการใน /budget/projects โดยตรง (T-F)
       { href: "/ideas",   label: "ไอเดียปรับปรุงพัฒนาระบบ", icon: Lightbulb },
+    ],
+  },
+  {
+    label: "เครื่องมือ IT",
+    items: [
+      // เครื่องมือเดี่ยวที่ IT หยิบใช้ ไม่ผูกกับโมดูลอื่น (ADR 0022) — เปรียบเทียบราคา/ใบเสนอราคาก่อนซื้อ
+      // เครื่องมืออื่นในอนาคตมาต่อกลุ่มนี้ (เช่น แปลงรูปเป็น PDF) ไม่ต้องเปิดกลุ่มใหม่
+      { href: "/tools/price-compare", label: "เปรียบเทียบราคา", icon: Scale },
     ],
   },
   {

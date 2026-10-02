@@ -57,6 +57,8 @@ export const EXPECTED_BACKUP_TABLE_KEYS = [
   "externalApiKeys", "externalApiCalls",
   // RCA + CAPA — ตารางใหม่พร้อมตัวคอมมิตแรก (ไม่ซ้ำรอยโมดูลเก่าที่ backup ตกหล่นตอนสร้าง)
   "rcaCases", "capaActions", "capaAttachments",
+  // เครื่องมือเปรียบเทียบราคา (ADR 0022) — ตารางใหม่พร้อมตัวคอมมิตแรก (ใบเสนอราคา/ราคาที่ร้านเสนอ/ผลเลือกผู้ชนะ เป็นหลักฐานประกอบการตัดสินใจซื้อ)
+  "priceComparisons", "priceComparisonItems", "priceQuotes", "priceQuoteLines", "priceQuoteAttachments",
   // ยกเครื่องโมดูล vendor/contract (2569-09-23) — 4 ตารางนี้ไม่เคยอยู่ใน backup เลยตั้งแต่สร้าง
   // ตอนนี้ VendorContact เป็นแหล่งเดียวของผู้ติดต่อร้าน (แทน Vendor.contact/phone/email ที่ backup
   // อยู่แล้วผ่าน "vendors" ข้างบน) — ถ้าไม่เพิ่มตรงนี้ก่อน แปลว่าย้ายข้อมูลจากตารางที่ backup อยู่
@@ -183,6 +185,11 @@ async function collectAllTables() {
   const rcaCases = await backupPrisma.rcaCase.findMany();
   const capaActions = await backupPrisma.capaAction.findMany();
   const capaAttachments = await backupPrisma.capaAttachment.findMany();
+  const priceComparisons = await backupPrisma.priceComparison.findMany();
+  const priceComparisonItems = await backupPrisma.priceComparisonItem.findMany();
+  const priceQuotes = await backupPrisma.priceQuote.findMany();
+  const priceQuoteLines = await backupPrisma.priceQuoteLine.findMany();
+  const priceQuoteAttachments = await backupPrisma.priceQuoteAttachment.findMany();
   const vendorContacts = await backupPrisma.vendorContact.findMany();
   const contracts = await backupPrisma.contract.findMany();
   const contractAssets = await backupPrisma.contractAsset.findMany();
@@ -211,6 +218,7 @@ async function collectAllTables() {
     improvementIdeas, ideaSupporters, roles, roleCapabilities, userRoleAssignments,
     externalApiKeys, externalApiCalls,
     rcaCases, capaActions, capaAttachments,
+    priceComparisons, priceComparisonItems, priceQuotes, priceQuoteLines, priceQuoteAttachments,
     vendorContacts, contracts, contractAssets, contractAttachments,
   };
 }

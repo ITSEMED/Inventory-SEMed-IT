@@ -25,7 +25,7 @@ export default async function TrashPage() {
   const total = data.employees.length + data.departments.length + data.software.length + data.requests.length
     + data.procurements.length + data.assets.length + data.accessRequests.length + data.designRequests.length
     + data.ideas.length + data.budgetProjects.length + data.expenses.length + data.budgetLines.length
-    + data.pmBatches.length + data.pmSchedules.length + data.contracts.length + data.rcaCases.length;
+    + data.pmBatches.length + data.pmSchedules.length + data.contracts.length + data.rcaCases.length + data.priceComparisons.length;
 
   return (
     <div className="flex flex-col">

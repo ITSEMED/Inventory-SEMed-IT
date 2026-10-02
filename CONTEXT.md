@@ -783,3 +783,42 @@ signatures — the IT officer who prepared it and the reviewer who certifies it 
 original. It certifies the record; it does not approve the contract (approval lives on the contract
 itself). Has no ISO form code; its document number is the contract number.
 _Avoid_: using it to ask management to renew — that is a different decision with different signers.
+
+### Price comparison
+
+**ใบเปรียบเทียบราคา (Price comparison sheet)**:
+A standalone IT tool record (`QC-…` numbering) that lines up quotations from several shops for the same
+list of things to buy, scores them, ranks them, and prints a landscape sheet attached to the purchase
+request for management. It is not tied to a stock-withdrawal request or a budget project, and it does not
+create, approve or track a purchase order — buying happens outside the system (see ADR 0020, 0022).
+_Avoid_: calling it a purchase request or PO; "เปรียบเทียบราคา" for the historical average-price card on a stock item.
+
+**ใบเสนอราคา (Quotation)**:
+One shop's offer inside a comparison: a unit price per item plus discount, other charges, VAT basis,
+delivery days, warranty months, payment terms and a valid-until date, with the shop's own document
+attached. The shop name is free text — a shop that only quoted is not added to the vendor register.
+_Avoid_: treating the shop name as a Vendor link; the register is only consulted to warn about a blacklisted shop.
+
+**ยอดสุทธิ (Net payable)**:
+(sum of line totals − discount + other charges), then VAT added when the quoted prices exclude it. Always
+the VAT-inclusive amount actually paid, because ranking assumes the organisation cannot reclaim input VAT.
+_Avoid_: ranking on pre-VAT totals — a shop quoting ex-VAT would always look cheaper than one quoting inc-VAT.
+
+**ไม่เสนอ vs ยังไม่กรอก (Not offered vs not entered)**:
+A price line a shop declined to quote is "not offered"; a line nobody has typed yet is "not entered". Both
+leave the quote incomplete and unranked, but they mean different things — adding an item later makes every
+existing quote "not entered" for it, never "not offered".
+_Avoid_: storing either as 0 — a zero would win every price comparison.
+
+**คะแนนถ่วงน้ำหนัก (Weighted score)**:
+Per quotation, four 0–100 criteria — price, delivery, warranty, quality — multiplied by per-sheet weights
+that sum to 100 (default 50/15/15/20). Only complete quotations count toward the best/worst values of any
+criterion. Quality is typed by the preparer, not computed. The rank is advice; a person selects the winner.
+_Avoid_: a composite "vendor rating" — this score belongs to one comparison and is never written to the vendor.
+
+**ผู้ชนะ (Selected winner)**:
+The quotation a person chose on a sheet. Choosing it locks the sheet (no price, item, weight or file edits)
+until the choice is cancelled, records who and when, and freezes the scores and ranks shown at that moment.
+A reason is mandatory when the choice is not rank 1, the quotation is incomplete, the shop is blacklisted or
+the quoted price validity has expired.
+_Avoid_: "approved" — approval is the signature on the printed sheet, outside the system.

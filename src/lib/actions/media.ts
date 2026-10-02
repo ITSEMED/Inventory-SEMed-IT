@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { createAdminClient, MEDIA_BUCKET } from "@/lib/supabase/admin";
 import { requireCap, requireAuth } from "./_session";
 import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
+import { logAudit } from "./audit";
 
 type ActionResult = { ok: boolean; error?: string };
 
@@ -47,10 +48,10 @@ function extFor(file: File): string {
 
 /**
  * บีบ/ย่อรูปก่อนอัปโหลด (ประหยัดพื้นที่ storage)
- * - รูปภาพ (ยกเว้น GIF) → resize ยาวสุด 1024px + แปลงเป็น WebP q80
+ * - รูปภาพ (ยกเว้น GIF) → resize ยาวสุด maxDim (ค่าเริ่มต้น 1024px) + แปลงเป็น WebP q80 (q88 เมื่อ maxDim > 1024)
  * - PDF / GIF → ส่งผ่านเดิม (ไม่แตะ)
  */
-async function prepareUpload(file: File, allow: UploadKind): Promise<{ buffer: Buffer; contentType: string }> {
+async function prepareUpload(file: File, allow: UploadKind, maxDim = 1024): Promise<{ buffer: Buffer; contentType: string }> {
   const buffer = Buffer.from(await file.arrayBuffer());
   // ตรวจ magic bytes ก่อนเสมอ — กัน client ปลอม MIME แล้ว upload ไฟล์อันตราย
   assertContentAllowed(buffer, allow);
@@ -61,8 +62,8 @@ async function prepareUpload(file: File, allow: UploadKind): Promise<{ buffer: B
   try {
     const out = await sharp(buffer)
       .rotate() // เคารพ EXIF orientation ก่อน strip metadata
-      .resize(1024, 1024, { fit: "inside", withoutEnlargement: true })
-      .webp({ quality: 80 })
+      .resize(maxDim, maxDim, { fit: "inside", withoutEnlargement: true })
+      .webp({ quality: maxDim > 1024 ? 88 : 80 })
       .toBuffer();
     return { buffer: out, contentType: "image/webp" };
   } catch {
@@ -71,9 +72,9 @@ async function prepareUpload(file: File, allow: UploadKind): Promise<{ buffer: B
   }
 }
 
-async function uploadObject(path: string, file: File, allow: UploadKind): Promise<void> {
+async function uploadObject(path: string, file: File, allow: UploadKind, maxDim = 1024): Promise<void> {
   const admin = createAdminClient();
-  const { buffer, contentType } = await prepareUpload(file, allow);
+  const { buffer, contentType } = await prepareUpload(file, allow, maxDim);
   const { error } = await admin.storage.from(MEDIA_BUCKET).upload(path, buffer, {
     contentType,
     upsert: true,
@@ -459,6 +460,77 @@ export async function removeCapaAttachment(id: number): Promise<ActionResult> {
     await removeObjects([att.filePath]).catch(() => {});
     await prisma.capaAttachment.delete({ where: { id } });
     revalidatePath(`/rca/${att.action.rcaCase.caseNo}`);
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+/**
+ * แนบไฟล์ใบเสนอราคา (เครื่องมือเปรียบเทียบราคา) — รูป/PDF ≤10MB · path `price-compare/{ใบ}/{ใบเสนอราคา}/...`
+ * รูปย่อสูงสุด 2400px (ไม่ใช่ 1024px แบบไฟล์แนบทั่วไป — ใบเสนอราคาที่ถ่ายรูปต้องอ่านตัวเลขออกเมื่อซูม) PDF ผ่านตรง
+ * ล็อกเมื่อเลือกผู้ชนะแล้ว: ตรวจแบบ compare-and-set ใน transaction เดียวกับที่สร้างแถว (ไม่ชนกับ selectPriceWinner)
+ */
+export async function uploadPriceQuoteAttachment(quoteId: number, formData: FormData): Promise<ActionResult> {
+  try {
+    const { email } = await requireCap("pricecompare:update");
+    const file = formData.get("file") as File | null;
+    if (!file || file.size === 0) return { ok: false, error: "ไม่พบไฟล์" };
+    if (!DOC_TYPES.includes(file.type)) return { ok: false, error: "รองรับรูปภาพหรือ PDF เท่านั้น" };
+    if (file.size > 10 * MB) return { ok: false, error: "ไฟล์ต้องไม่เกิน 10MB" };
+    const quote = await prisma.priceQuote.findUnique({
+      where: { id: quoteId },
+      select: { comparisonId: true, vendorName: true, comparison: { select: { compareNo: true, deletedAt: true, selectedQuoteId: true } } },
+    });
+    if (!quote || quote.comparison.deletedAt) return { ok: false, error: "ไม่พบใบเสนอราคานี้" };
+    if (quote.comparison.selectedQuoteId != null) return { ok: false, error: "เลือกผู้ชนะแล้ว — ยกเลิกการเลือกก่อนจึงแนบไฟล์ได้" };
+    const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(-60);
+    const path = `price-compare/${quote.comparisonId}/${quoteId}/${Date.now()}-${safeName}`;
+    await uploadObject(path, file, "doc", 2400);
+    try {
+      await prisma.$transaction(async (tx) => {
+        const claimed = await tx.priceComparison.updateMany({
+          where: { id: quote.comparisonId, deletedAt: null, selectedQuoteId: null },
+          data: { updatedAt: new Date() },
+        });
+        if (claimed.count === 0) throw new Error("เลือกผู้ชนะแล้ว — ยกเลิกการเลือกก่อนจึงแนบไฟล์ได้");
+        await tx.priceQuoteAttachment.create({
+          data: { quoteId, filePath: path, fileName: file.name.slice(0, 200), contentType: file.type || null, uploadedByEmail: email },
+        });
+      });
+    } catch (e) {
+      await removeObjects([path]).catch(() => {}); // ล็อกไม่ผ่าน/บันทึกแถวไม่สำเร็จ → ไม่ทิ้งไฟล์กำพร้าใน storage
+      throw e;
+    }
+    await logAudit({ entity: "price_quote", entityId: quoteId, entityRef: quote.comparison.compareNo, action: "update", byEmail: email, summary: `แนบไฟล์ใบเสนอราคา ${quote.vendorName}: ${file.name.slice(0, 120)}` });
+    revalidatePath("/tools/price-compare");
+    revalidatePath(`/tools/price-compare/${quote.comparison.compareNo}`);
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+export async function removePriceQuoteAttachment(id: number): Promise<ActionResult> {
+  try {
+    const { email } = await requireCap("pricecompare:update");
+    const att = await prisma.priceQuoteAttachment.findUnique({
+      where: { id },
+      select: { filePath: true, fileName: true, quoteId: true, quote: { select: { vendorName: true, comparisonId: true, comparison: { select: { compareNo: true } } } } },
+    });
+    if (!att) return { ok: false, error: "ไม่พบไฟล์แนบนี้" };
+    await prisma.$transaction(async (tx) => {
+      const claimed = await tx.priceComparison.updateMany({
+        where: { id: att.quote.comparisonId, deletedAt: null, selectedQuoteId: null },
+        data: { updatedAt: new Date() },
+      });
+      if (claimed.count === 0) throw new Error("เลือกผู้ชนะแล้ว — ยกเลิกการเลือกก่อนจึงลบไฟล์ได้");
+      await tx.priceQuoteAttachment.delete({ where: { id } });
+    });
+    await removeObjects([att.filePath]).catch(() => {}); // หลัง DB สำเร็จ — best-effort
+    await logAudit({ entity: "price_quote", entityId: att.quoteId, entityRef: att.quote.comparison.compareNo, action: "update", byEmail: email, summary: `ลบไฟล์แนบใบเสนอราคา ${att.quote.vendorName}: ${att.fileName ?? ""}`.trim() });
+    revalidatePath("/tools/price-compare");
+    revalidatePath(`/tools/price-compare/${att.quote.comparison.compareNo}`);
     return { ok: true };
   } catch (e) {
     return { ok: false, error: (e as Error).message };

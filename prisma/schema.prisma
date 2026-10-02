@@ -4764,3 +4764,130 @@ model CapaAttachment {
   @@index([capaActionId])
   @@map("capa_attachments")
 }
+
+// ─── เครื่องมือเปรียบเทียบราคา (ใบเสนอราคาหลายร้าน → คะแนนถ่วงน้ำหนัก → ใบพิมพ์แนบผู้บริหาร) ─────────────
+// เครื่องมือแยกของ IT ไม่ผูกกับคำขอเบิก/งบประมาณ (ADR 0020: /procurement = เบิกของ ไม่ใช่จัดซื้อ) — ดู docs/adr/0022
+
+enum PriceVatMode {
+  exclusive
+  inclusive
+  none
+}
+
+model PriceComparison {
+  id        Int    @id @default(autoincrement())
+  /// QC-{ปีพ.ศ.}-{0001} — unique รวมแถวที่ soft-delete (ออกเลขต้องหา max รวมแถวที่ลบ ห้าม count)
+  compareNo String @unique @map("compare_no") @db.VarChar(20)
+  title     String @db.VarChar(200)
+  note      String?
+  /// น้ำหนักคะแนนรายใบ (จำนวนเต็ม รวม 100 — ตรวจฝั่ง server) ค่าเริ่มต้น 50/15/15/20
+  weightPrice    Int @default(50) @map("weight_price")
+  weightDelivery Int @default(15) @map("weight_delivery")
+  weightWarranty Int @default(15) @map("weight_warranty")
+  weightQuality  Int @default(20) @map("weight_quality")
+  /// ใบเสนอราคาที่เลือก — Int เปล่าไม่มี relation (กัน FK วนกลับกับ PriceQuote.comparisonId ที่ทำให้ลำดับ restore พัง)
+  /// ค่านี้คือ "ล็อก" ของใบ: มีค่า = แก้ราคา/น้ำหนัก/ไฟล์แนบไม่ได้จนกว่าจะยกเลิกการเลือก (แหล่งความจริงเดียว)
+  selectedQuoteId Int?      @map("selected_quote_id")
+  selectionReason String?   @map("selection_reason")
+  selectedByEmail String?   @map("selected_by_email") @db.VarChar(120)
+  selectedAt      DateTime? @map("selected_at")
+  /// คะแนน/อันดับ ณ ตอนเลือกผู้ชนะ — แช่ไว้เพื่อให้ใบที่เซ็นแล้วไม่เปลี่ยนตามสูตรที่แก้ภายหลัง
+  scoreSnapshot   Json?     @map("score_snapshot")
+  createdByEmail  String?   @map("created_by_email") @db.VarChar(120)
+  deletedAt       DateTime? @map("deleted_at")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  items  PriceComparisonItem[]
+  quotes PriceQuote[]
+
+  @@index([deletedAt])
+  @@index([createdAt])
+  @@map("price_comparisons")
+}
+
+model PriceComparisonItem {
+  id           Int      @id @default(autoincrement())
+  comparisonId Int      @map("comparison_id")
+  sortOrder    Int      @default(0) @map("sort_order")
+  description  String   @db.VarChar(300)
+  quantity     Decimal  @default(1) @db.Decimal(10, 2)
+  unit         String?  @db.VarChar(30)
+  /// ราคาที่เคยซื้อ (snapshot จากประวัติคลัง/ทะเบียนอุปกรณ์ แก้ได้) — ไม่มี FK
+  refUnitPrice Decimal? @map("ref_unit_price") @db.Decimal(12, 2)
+  refNote      String?  @map("ref_note") @db.VarChar(300)
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  comparison PriceComparison  @relation(fields: [comparisonId], references: [id], onDelete: Cascade)
+  lines      PriceQuoteLine[]
+
+  @@index([comparisonId])
+  @@map("price_comparison_items")
+}
+
+model PriceQuote {
+  id           Int    @id @default(autoincrement())
+  comparisonId Int    @map("comparison_id")
+  /// ชื่อร้านเป็นข้อความอิสระ — ไม่ผูก Vendor (ร้านที่แค่เสนอราคาไม่ควรถูกสร้างในทะเบียนผู้ขาย และไม่ต้องเสียภาษี VENDOR_RELATIONS)
+  /// ตอนแสดงผลจับคู่ชื่อกับทะเบียนเพื่อเตือน "บัญชีดำ" เท่านั้น
+  vendorName   String       @map("vendor_name") @db.VarChar(200)
+  quoteNo      String?      @map("quote_no") @db.VarChar(60)
+  quoteDate    DateTime?    @map("quote_date") @db.Date
+  vatMode      PriceVatMode @default(exclusive) @map("vat_mode")
+  vatRate      Decimal      @default(7) @map("vat_rate") @db.Decimal(5, 2)
+  discount     Decimal      @default(0) @db.Decimal(12, 2)
+  otherCharges Decimal      @default(0) @map("other_charges") @db.Decimal(12, 2)
+  /// ยอดสุทธิตามที่พิมพ์บนใบเสนอราคา (ร้านปัดเศษไม่ตรงกับที่ระบบคิด) — มีค่า = ใช้แทนยอดที่คำนวณ
+  netOverride    Decimal?   @map("net_override") @db.Decimal(12, 2)
+  deliveryDays   Int?       @map("delivery_days")
+  warrantyMonths Int?       @map("warranty_months")
+  paymentTerms   String?    @map("payment_terms") @db.VarChar(200)
+  validUntil     DateTime?  @map("valid_until") @db.Date
+  /// 0–100 กรอกเอง (คุณภาพ/ความน่าเชื่อถือตามดุลพินิจ)
+  qualityScore   Int?       @map("quality_score")
+  note           String?
+  sortOrder      Int        @default(0) @map("sort_order")
+  createdAt      DateTime   @default(now()) @map("created_at")
+  updatedAt      DateTime   @updatedAt @map("updated_at")
+
+  comparison  PriceComparison        @relation(fields: [comparisonId], references: [id], onDelete: Cascade)
+  lines       PriceQuoteLine[]
+  attachments PriceQuoteAttachment[]
+
+  @@index([comparisonId])
+  @@map("price_quotes")
+}
+
+model PriceQuoteLine {
+  id      Int @id @default(autoincrement())
+  quoteId Int @map("quote_id")
+  itemId  Int @map("item_id")
+  /// null + notOffered=false = "ยังไม่ได้กรอก" · notOffered=true = ร้านไม่เสนอรายการนี้ (คนละความหมาย ห้ามยุบรวม)
+  unitPrice  Decimal? @map("unit_price") @db.Decimal(12, 2)
+  notOffered Boolean  @default(false) @map("not_offered")
+  /// ยี่ห้อ/รุ่นที่ร้านเสนอ (ร้านมักเสนอรุ่นไม่ตรงกับที่ขอ)
+  offeredModel String? @map("offered_model") @db.VarChar(200)
+
+  quote PriceQuote          @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+  item  PriceComparisonItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+
+  @@unique([quoteId, itemId])
+  @@index([itemId])
+  @@map("price_quote_lines")
+}
+
+model PriceQuoteAttachment {
+  id              Int      @id @default(autoincrement())
+  quoteId         Int      @map("quote_id")
+  filePath        String   @map("file_path")
+  fileName        String?  @map("file_name") @db.VarChar(200)
+  contentType     String?  @map("content_type") @db.VarChar(100)
+  uploadedByEmail String?  @map("uploaded_by_email") @db.VarChar(120)
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  quote PriceQuote @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+
+  @@index([quoteId])
+  @@map("price_quote_attachments")
+}

@@ -10,7 +10,7 @@ import { expenseNet } from "@/lib/budget-expense-totals";
 import { formatCurrency } from "@/lib/utils";
 
 type ActionResult = { ok: boolean; error?: string };
-export type TrashKind = "employee" | "department" | "software" | "request" | "procurement" | "asset" | "access_request" | "design_request" | "idea" | "budget_project" | "expense" | "budget_line" | "pm_batch" | "pm_schedule" | "contract" | "rca_case";
+export type TrashKind = "employee" | "department" | "software" | "request" | "procurement" | "asset" | "access_request" | "design_request" | "idea" | "budget_project" | "expense" | "budget_line" | "pm_batch" | "pm_schedule" | "contract" | "rca_case" | "price_comparison";
 
 const CATEGORY_LABEL: Record<string, string> = {
   "01": "คอมพิวเตอร์", "02": "จอมอนิเตอร์", "03": "คีย์บอร์ด/เมาส์", "04": "อุปกรณ์เสริม", "05": "UPS",
@@ -27,7 +27,7 @@ export async function listTrash() {
   // ถังขยะสะสมตลอดอายุองค์กรไม่มีการล้างทิ้ง — ทุก query cap ไว้ที่ 200 แถวล่าสุดเหมือน
   // deletedAssetSnapshot ด้านล่าง (เดิม cap ไว้ตัวเดียว อีก 6 ตัวไม่มี take เลย โตไม่มีขีดจำกัด)
   const TRASH_CAP = 200;
-  const [employees, departments, software, requests, procurements, assets, accessRequests, designRequests, ideas, budgetProjects, expenses, budgetLines, pmBatches, pmSchedules, contracts, rcaCases] = await Promise.all([
+  const [employees, departments, software, requests, procurements, assets, accessRequests, designRequests, ideas, budgetProjects, expenses, budgetLines, pmBatches, pmSchedules, contracts, rcaCases, priceComparisons] = await Promise.all([
     prisma.employee.findMany({
       where: { deletedAt: { not: null } },
       select: { id: true, fullName: true, employeeCode: true, deletedAt: true, _count: { select: { assignedAssets: true } } },
@@ -126,6 +126,12 @@ export async function listTrash() {
       orderBy: { deletedAt: "desc" },
       take: TRASH_CAP,
     }),
+    prisma.priceComparison.findMany({
+      where: { deletedAt: { not: null } },
+      select: { id: true, compareNo: true, title: true, deletedAt: true },
+      orderBy: { deletedAt: "desc" },
+      take: TRASH_CAP,
+    }),
   ]);
   return {
     employees: employees.map((e) => ({ id: e.id, label: e.fullName, sub: [e.employeeCode, e._count.assignedAssets > 0 ? `${e._count.assignedAssets} อุปกรณ์` : null].filter(Boolean).join(" · "), deletedAt: e.deletedAt!.toISOString() })),
@@ -166,6 +172,12 @@ export async function listTrash() {
     rcaCases: rcaCases.map((r) => ({
       id: r.id,
       label: r.caseNo,
+      sub: r.title,
+      deletedAt: r.deletedAt!.toISOString(),
+    })),
+    priceComparisons: priceComparisons.map((r) => ({
+      id: r.id,
+      label: r.compareNo,
       sub: r.title,
       deletedAt: r.deletedAt!.toISOString(),
     })),
@@ -323,6 +335,7 @@ export async function restoreItem(kind: TrashKind, id: number): Promise<ActionRe
     else if (kind === "access_request") await prisma.accessRequest.update({ where: { id }, data: { deletedAt: null } });
     else if (kind === "design_request") await prisma.designRequest.update({ where: { id }, data: { deletedAt: null } });
     else if (kind === "rca_case") await prisma.rcaCase.update({ where: { id }, data: { deletedAt: null } });
+    else if (kind === "price_comparison") await prisma.priceComparison.update({ where: { id }, data: { deletedAt: null } });
     else if (kind === "idea") await prisma.improvementIdea.update({ where: { id }, data: { deletedAt: null } });
     else if (kind === "budget_project") await prisma.budgetProject.update({ where: { id }, data: { deletedAt: null } });
     else if (kind === "expense") await prisma.expense.update({ where: { id }, data: { deletedAt: null } });
@@ -342,7 +355,7 @@ export async function restoreItem(kind: TrashKind, id: number): Promise<ActionRe
     }
     else await prisma.softwareLicense.update({ where: { id }, data: { deletedAt: null } });
     await logAudit({ entity: kind, entityId: id, action: "update", byEmail: email, summary: "กู้คืนจากถังขยะ" });
-    revalidatePath("/settings"); revalidatePath("/settings/trash"); revalidatePath("/software"); revalidatePath("/repairs/requests"); revalidatePath("/procurement"); revalidatePath("/access-requests"); revalidatePath("/design"); revalidatePath("/ideas"); revalidatePath("/rca", "layout"); revalidatePath("/budget", "layout"); revalidatePath("/pm"); revalidatePath("/contracts", "layout"); revalidatePath("/vendors", "layout");
+    revalidatePath("/settings"); revalidatePath("/settings/trash"); revalidatePath("/software"); revalidatePath("/repairs/requests"); revalidatePath("/procurement"); revalidatePath("/access-requests"); revalidatePath("/design"); revalidatePath("/ideas"); revalidatePath("/rca", "layout"); revalidatePath("/tools/price-compare", "layout"); revalidatePath("/budget", "layout"); revalidatePath("/pm"); revalidatePath("/contracts", "layout"); revalidatePath("/vendors", "layout");
     return { ok: true };
   } catch (e) { return { ok: false, error: (e as Error).message }; }
 }
@@ -405,6 +418,12 @@ export async function purgeItem(kind: TrashKind, id: number): Promise<ActionResu
       await prisma.budgetProject.delete({ where: { id } });
       await purgeMedia(proj?.attachments.map((a) => a.filePath) ?? []);
     }
+    // cascade ลบรายการ/ใบเสนอราคา/บรรทัดราคา/แถวไฟล์แนบ (onDelete: Cascade ทุกตารางลูก) — ไฟล์ใบเสนอราคาจริงต้อง purgeMedia เอง
+    else if (kind === "price_comparison") {
+      const files = await prisma.priceQuoteAttachment.findMany({ where: { quote: { comparisonId: id } }, select: { filePath: true } });
+      await prisma.priceComparison.delete({ where: { id } });
+      await purgeMedia(files.map((f) => f.filePath));
+    }
     // เอกสารการเงิน — ไม่มีไฟล์แนบให้ purge, ลบตรงได้เลย
     else if (kind === "expense") await prisma.expense.delete({ where: { id } });
     else if (kind === "budget_line") await prisma.budgetLine.delete({ where: { id } });
@@ -420,7 +439,7 @@ export async function purgeItem(kind: TrashKind, id: number): Promise<ActionResu
     }
     else await prisma.softwareLicense.delete({ where: { id } });
     await logAudit({ entity: kind, entityId: id, action: "delete", byEmail: email, summary: "ลบถาวรจากถังขยะ" });
-    revalidatePath("/settings/trash"); revalidatePath("/contracts", "layout"); revalidatePath("/vendors", "layout");
+    revalidatePath("/settings/trash"); revalidatePath("/contracts", "layout"); revalidatePath("/vendors", "layout"); revalidatePath("/tools/price-compare", "layout");
     return { ok: true };
   } catch {
     return { ok: false, error: "ลบถาวรไม่ได้ — ยังมีข้อมูล/ประวัติผูกอยู่ (กู้คืนหรือรวมก่อน)" };

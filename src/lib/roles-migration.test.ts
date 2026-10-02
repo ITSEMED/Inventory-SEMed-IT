@@ -10,6 +10,10 @@ import { DEFAULT_ROLE_CAPS } from "./permissions";
  */
 const sql1 = readFileSync("prisma/migrations/20261002120000_custom_roles_phase1/migration.sql", "utf8");
 const sql2 = readFileSync("prisma/migrations/20261002140000_split_capabilities/migration.sql", "utf8");
+// โมดูลที่เพิ่มทีหลังด้วย migration ของตัวเอง (บทบาท staff ได้สิทธิ์ที่ระบุใน VALUES ของแต่ละไฟล์)
+const sqlAddedModules = [
+  readFileSync("prisma/migrations/20261003090000_price_comparison/migration.sql", "utf8"),
+];
 
 function staffAfterMigrations(): string[] {
   const block1 = sql1.slice(sql1.indexOf("(VALUES"), sql1.indexOf(") AS c(cap)"));
@@ -23,6 +27,10 @@ function staffAfterMigrations(): string[] {
   }
   const viewBlock = sql2.slice(sql2.indexOf("CROSS JOIN (VALUES ('asset')"), sql2.indexOf(") AS m(module)"));
   for (const m of viewBlock.matchAll(/\('([a-z]+)'\)/g)) out.add(`${m[1]}:view`);
+  for (const sql of sqlAddedModules) {
+    const block = sql.slice(sql.indexOf("(VALUES", sql.indexOf("INSERT INTO \"role_capabilities\"")), sql.indexOf(") AS c(cap)"));
+    for (const m of block.matchAll(/\('([a-z]+:[a-z]+)'\)/g)) out.add(m[1]);
+  }
   return [...out].sort();
 }
 
@@ -30,7 +38,7 @@ test("migration roles: สิทธิ์ staff หลัง migration เฟส
   assert.deepEqual(staffAfterMigrations(), [...DEFAULT_ROLE_CAPS.staff].sort());
 });
 
-test("migration roles: viewer ได้ 'ดู' ทุกโมดูลยกเว้น agent/budget/performance/design/idea/rca", () => {
-  const views = staffAfterMigrations().filter((c) => c.endsWith(":view") && !["agent:view", "budget:view", "performance:view", "design:view", "idea:view", "rca:view"].includes(c));
+test("migration roles: viewer ได้ 'ดู' ทุกโมดูลยกเว้น agent/budget/performance/design/idea/rca/pricecompare", () => {
+  const views = staffAfterMigrations().filter((c) => c.endsWith(":view") && !["agent:view", "budget:view", "performance:view", "design:view", "idea:view", "rca:view", "pricecompare:view"].includes(c));
   assert.deepEqual(views.sort(), [...DEFAULT_ROLE_CAPS.viewer].sort());
 });

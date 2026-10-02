@@ -7,7 +7,7 @@
 /** โมดูลที่แตกสิทธิ์เป็น ดู/เพิ่ม/แก้ไข/ลบ (ADR 0021 เฟส 2) — รูปแบบ `module:action` */
 export const CAP_MODULES = [
   "asset", "stock", "repair", "pm", "procurement", "budget", "contract", "software", "network", "agent",
-  "masterdata", "kb", "performance", "kpi", "design", "idea", "rca", "access",
+  "masterdata", "kb", "performance", "kpi", "design", "idea", "rca", "access", "pricecompare",
 ] as const;
 export type CapModule = (typeof CAP_MODULES)[number];
 export type CapAction = "view" | "create" | "update" | "delete";
@@ -118,6 +118,8 @@ const MODULE_DEFS: { key: CapModule; label: string; category: CapabilityCategory
   { key: "idea", label: "ไอเดียปรับปรุงพัฒนาระบบ (พิจารณา/เผยแพร่/ยกเป็นโครงการ)", category: "kb_alert", viewerCanView: false },
   { key: "rca", label: "RCA + CAPA (เปิดเรื่อง/วิเคราะห์/มาตรการ — ปิดเรื่องได้เฉพาะแอดมิน)", category: "kb_alert", viewerCanView: false },
   { key: "access", label: "คำขอสิทธิ์ใช้งานระบบ (รับคำขอ/ออกลิงก์อนุมัติ)", category: "access" },
+  // เครื่องมือ IT: เปรียบเทียบราคา — ผู้บริหารรับเป็นใบพิมพ์ ไม่ได้เข้าเครื่องมือเอง จึงไม่เปิด "ดู" ให้ viewer โดยปริยาย
+  { key: "pricecompare", label: "เครื่องมือเปรียบเทียบราคา (ใบเสนอราคาหลายร้าน/คะแนน/ใบพิมพ์)", category: "procurement_budget", viewerCanView: false },
 ];
 const ACTION_LABEL: Record<CapAction, string> = { view: "ดู", create: "เพิ่ม", update: "แก้ไข", delete: "ลบ" };
 

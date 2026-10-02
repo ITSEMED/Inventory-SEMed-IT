@@ -98,6 +98,9 @@ const INSERT_ORDER = [
   // rcaCases อ้าง assets/repairTickets/repairRequests/systemIncidents/assetProblemNotes (nullable) ต้องมาหลังทั้งหมด
   // และอ้างตัวเอง (parentCaseId) — snapshot เรียงตาม id อยู่แล้ว เรื่องแม่เกิดก่อนเรื่องลูกเสมอ
   "rcaCases", "capaActions", "capaAttachments",
+  // เครื่องมือเปรียบเทียบราคา: หัวใบ → รายการ/ใบเสนอราคา (อ้างหัวใบ) → บรรทัดราคา (อ้างทั้งรายการและใบเสนอราคา) → ไฟล์แนบ (อ้างใบเสนอราคา)
+  // PriceComparison.selectedQuoteId เป็น Int เปล่าไม่มี FK โดยตั้งใจ จึงไม่มีวงวนที่ต้องแพตช์หลัง insert
+  "priceComparisons", "priceComparisonItems", "priceQuotes", "priceQuoteLines", "priceQuoteAttachments",
 ] as const;
 
 type Key = (typeof INSERT_ORDER)[number];
@@ -142,6 +145,11 @@ const MODELS: Record<Key, { delegate: any; table: string; hasSeq: boolean }> = {
   rcaCases: { delegate: prisma.rcaCase, table: "rca_cases", hasSeq: true },
   capaActions: { delegate: prisma.capaAction, table: "capa_actions", hasSeq: true },
   capaAttachments: { delegate: prisma.capaAttachment, table: "capa_attachments", hasSeq: true },
+  priceComparisons: { delegate: prisma.priceComparison, table: "price_comparisons", hasSeq: true },
+  priceComparisonItems: { delegate: prisma.priceComparisonItem, table: "price_comparison_items", hasSeq: true },
+  priceQuotes: { delegate: prisma.priceQuote, table: "price_quotes", hasSeq: true },
+  priceQuoteLines: { delegate: prisma.priceQuoteLine, table: "price_quote_lines", hasSeq: true },
+  priceQuoteAttachments: { delegate: prisma.priceQuoteAttachment, table: "price_quote_attachments", hasSeq: true },
   budgetPlans: { delegate: prisma.budgetPlan, table: "budget_plans", hasSeq: true },
   budgetPlanChangeRequests: { delegate: prisma.budgetPlanChangeRequest, table: "budget_plan_change_requests", hasSeq: true },
   budgetProjects: { delegate: prisma.budgetProject, table: "budget_projects", hasSeq: true },
@@ -351,6 +359,8 @@ function modelProp(key: Key): string {
     roles: "role", roleCapabilities: "roleCapability", userRoleAssignments: "userRoleAssignment",
     externalApiKeys: "externalApiKey", externalApiCalls: "externalApiCall",
     rcaCases: "rcaCase", capaActions: "capaAction", capaAttachments: "capaAttachment",
+    priceComparisons: "priceComparison", priceComparisonItems: "priceComparisonItem", priceQuotes: "priceQuote",
+    priceQuoteLines: "priceQuoteLine", priceQuoteAttachments: "priceQuoteAttachment",
     budgetPlans: "budgetPlan", budgetPlanChangeRequests: "budgetPlanChangeRequest", budgetProjects: "budgetProject",
     budgetProjectActivities: "budgetProjectActivity", budgetProjectWeeks: "budgetProjectWeek",
     budgetProjectIssues: "budgetProjectIssue", budgetProjectChangeRequests: "budgetProjectChangeRequest",

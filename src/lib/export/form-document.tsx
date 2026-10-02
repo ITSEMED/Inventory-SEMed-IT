@@ -29,9 +29,11 @@ export type FormSection =
   // label:value สั้น ๆ ต่อแถว ไม่เหมาะกับพารากราฟยาวหลายบรรทัด
   // emphasis = ตัวหนา ใช้กับข้อความเตือนที่ต้องเห็นทันทีบนกระดาษ (เช่น "ยังไม่มีสำเนาสัญญาในระบบ")
   | { type: "text"; heading: string; value: string; minHeight?: number; emphasis?: boolean; pageBreakBefore?: boolean }
-  | { type: "terms"; heading: string; items: string[]; pageBreakBefore?: boolean }
+  // keepTogether = ทั้งกล่อง (หัวข้อ + ทุกข้อ) ไม่ถูกตัดข้ามหน้า — ไม่พอที่หน้านี้ก็ยกไปหน้าถัดไปทั้งกล่อง (ไม่ใส่ = ตัดข้ามหน้าได้เหมือนเดิม)
+  | { type: "terms"; heading: string; items: string[]; keepTogether?: boolean; pageBreakBefore?: boolean }
   // emphasisRows = ลำดับแถว (เริ่ม 0) ที่ต้องเน้น — พื้นเทาอ่อน + ตัวหนาทั้งแถว (เช่น แถว "ยอดสุทธิ" / "คะแนนรวม" ของใบเปรียบเทียบราคา)
-  | { type: "table"; heading?: string; columns: FormTableColumn[]; rows: FormTableRow[]; emphasisRows?: number[]; pageBreakBefore?: boolean };
+  // compact = แถวเตี้ยลง (padding 3.5 / ตัวอักษร 9.5 แทน 7 / 10.5) สำหรับตารางเทียบหลายคอลัมน์ที่ต้องการให้ลงหน้าเดียว
+  | { type: "table"; heading?: string; columns: FormTableColumn[]; rows: FormTableRow[]; emphasisRows?: number[]; compact?: boolean; pageBreakBefore?: boolean };
 /** ฟิลด์เดิม (role/nameValue/lines) ยังใช้ได้ตามเดิม — ใบ FM-IT-19/20 ไม่ต้องแก้อะไรเลย
  *  ฟิลด์ใหม่ทั้งหมด optional และรวมอยู่ใน SignatureBlockData (pdf-signature.tsx)
  *  `page` (0-indexed) เลือกว่าบล็อกนี้อยู่หน้าไหน — ไม่ใส่ = หน้าสุดท้าย (ค่าเริ่มต้นเดิมของฟอร์มส่วนใหญ่ที่มีหน้าเดียว) */
@@ -118,6 +120,8 @@ function buildStyles(inkSaver?: boolean, accent?: FormAccentPalette | null) {
   // 14pt เดิมมาจากการขยับเดียวกับ fvalue ด้านบน — ตารางในฟอร์ม (เช่นรายการอุปกรณ์) มีหลายคอลัมน์
   // เช่นเดียวกับตารางภาคผนวกของ report-document.tsx เลยลดลงมาให้พอดีคอลัมน์เหมือนกัน
   td: { paddingVertical: 7, paddingHorizontal: 6, fontSize: 10.5 },
+  thCompact: { paddingVertical: 4, paddingHorizontal: 6, fontSize: 9, lineHeight: 1.3, fontWeight: "bold", color: MUTED },
+  tdCompact: { paddingVertical: 3.5, paddingHorizontal: 6, fontSize: 9.5 },
   badge: { alignSelf: "flex-start", borderRadius: 999, borderWidth: 1, paddingVertical: 2, paddingHorizontal: 7, fontSize: 9 },
 
     footer: { position: "absolute", bottom: 16, left: 40, right: 40, borderTopWidth: 1, borderTopColor: "#d1d5db", paddingTop: 5, textAlign: "center", fontSize: 7.5, color: MUTED },
@@ -144,9 +148,10 @@ function FieldsGrid({ fields, styles }: { fields: FormField[]; styles: Styles })
 
 /** เซลล์ badge (สถานะสี) หรือข้อความล้วน — สีมาจากผู้เรียก (per-row) ไม่ผูกกับ status ชุดใดชุดหนึ่ง
  *  เพื่อให้ table section ใช้ซ้ำได้กับฟอร์มอื่นที่มี badge คนละความหมายในอนาคต */
-function TableCellView({ cell, styles, align, bold }: { cell: FormTableCell; styles: Styles; align?: "left" | "center" | "right"; bold?: boolean }) {
+function TableCellView({ cell, styles, align, bold, fontSize }: { cell: FormTableCell; styles: Styles; align?: "left" | "center" | "right"; bold?: boolean; fontSize?: number }) {
+  const fs = fontSize ?? styles.td.fontSize;
   if (typeof cell === "object" && "text" in cell) {
-    return <Text style={{ fontSize: styles.td.fontSize, lineHeight: 1.4, textAlign: align ?? "left", fontWeight: cell.bold || bold ? "bold" : "normal" }}>{safeText(cell.text || "-")}</Text>;
+    return <Text style={{ fontSize: fs, lineHeight: 1.4, textAlign: align ?? "left", fontWeight: cell.bold || bold ? "bold" : "normal" }}>{safeText(cell.text || "-")}</Text>;
   }
   if (typeof cell === "object" && "badge" in cell) {
     const { label, bg, fg, border } = cell.badge;
@@ -156,23 +161,23 @@ function TableCellView({ cell, styles, align, bold }: { cell: FormTableCell; sty
       </View>
     );
   }
-  return <Text style={{ fontSize: styles.td.fontSize, lineHeight: 1.4, textAlign: align ?? "left", fontWeight: bold ? "bold" : "normal" }}>{safeText(cell || "-")}</Text>;
+  return <Text style={{ fontSize: fs, lineHeight: 1.4, textAlign: align ?? "left", fontWeight: bold ? "bold" : "normal" }}>{safeText(cell || "-")}</Text>;
 }
 
-function TableSection({ columns, rows, styles, emphasisRows }: { columns: FormTableColumn[]; rows: FormTableRow[]; styles: Styles; emphasisRows?: number[] }) {
+function TableSection({ columns, rows, styles, emphasisRows, compact }: { columns: FormTableColumn[]; rows: FormTableRow[]; styles: Styles; emphasisRows?: number[]; compact?: boolean }) {
   return (
     <View style={styles.table}>
       <View style={styles.theadRow}>
         {columns.map((c) => (
-          <Text key={c.key} style={[styles.th, { flex: c.width ? undefined : 1, width: c.width, textAlign: c.align ?? "left" }]}>{safeText(c.label)}</Text>
+          <Text key={c.key} style={[compact ? styles.thCompact : styles.th, { flex: c.width ? undefined : 1, width: c.width, textAlign: c.align ?? "left" }]}>{safeText(c.label)}</Text>
         ))}
       </View>
       {rows.map((row, ri) => (
         // wrap={false}: แถวไม่ถูกตัดครึ่งกลางหน้า (แถวหลายบรรทัดอย่างราคาต่อหน่วย+รวม+ส่วนต่าง ถูกตัดแล้วอ่านไม่ได้)
         <View key={ri} style={emphasisRows?.includes(ri) ? styles.trowEmph : styles.trow} wrap={false}>
           {columns.map((c) => (
-            <View key={c.key} style={[styles.td, { flex: c.width ? undefined : 1, width: c.width }]}>
-              <TableCellView cell={row[c.key] ?? "-"} styles={styles} align={c.align} bold={emphasisRows?.includes(ri)} />
+            <View key={c.key} style={[compact ? styles.tdCompact : styles.td, { flex: c.width ? undefined : 1, width: c.width }]}>
+              <TableCellView cell={row[c.key] ?? "-"} styles={styles} align={c.align} bold={emphasisRows?.includes(ri)} fontSize={compact ? styles.tdCompact.fontSize : undefined} />
             </View>
           ))}
         </View>
@@ -241,7 +246,7 @@ function FormDoc({ spec }: { spec: FormSpec }) {
               return (
                 <View key={i}>
                   {sec.heading ? <Text style={st.sectionHead}>{safeText(sec.heading)}</Text> : null}
-                  <TableSection columns={sec.columns} rows={sec.rows} styles={st} emphasisRows={sec.emphasisRows} />
+                  <TableSection columns={sec.columns} rows={sec.rows} styles={st} emphasisRows={sec.emphasisRows} compact={sec.compact} />
                 </View>
               );
             }
@@ -265,7 +270,7 @@ function FormDoc({ spec }: { spec: FormSpec }) {
             }
             // terms
             return (
-              <View key={i}>
+              <View key={i} wrap={sec.keepTogether ? false : undefined}>
                 <Text style={st.sectionHead}>{safeText(sec.heading)}</Text>
                 <View style={st.termsWrap}>
                   {sec.items.map((it, ti) => (
