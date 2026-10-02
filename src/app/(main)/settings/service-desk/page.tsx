@@ -7,7 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/actions/_session";
 import { getTicketConfig } from "@/lib/ticket-config";
 import { loadBusinessHours } from "@/lib/business-hours-server";
-import { formatHhMm } from "@/lib/business-hours";
+import { formatHhMm, minutesPerDay } from "@/lib/business-hours";
 import { mergeStreamSla, type Priority } from "@/lib/stream-sla";
 import { fmtBusinessMinutes } from "@/lib/business-minutes-format";
 import { todayISOInThailand } from "@/lib/utils";
@@ -23,8 +23,10 @@ export const dynamic = "force-dynamic";
  * ทุกแท็บถูกเรนเดอร์พร้อมกัน (UrlTabs ซ่อนแท็บที่ไม่ได้เปิด) ค่าที่พิมพ์ค้างไว้จึงไม่หายตอนสลับแท็บ
  * แต่ละแท็บบันทึกแยกกัน (server action เดิมของแต่ละส่วน ไม่ได้ย้าย)
  */
-export default async function ServiceDeskSettingsPage() {
+export default async function ServiceDeskSettingsPage({ searchParams }: { searchParams: Promise<{ edit?: string }> }) {
   await requireAdmin();
+  const editParam = Number((await searchParams).edit);
+  const initialEditId = Number.isInteger(editParam) && editParam > 0 ? editParam : null;
 
   // ปีปัจจุบันตามปฏิทินไทย — ห้ามใช้ Date.now() ตรง ๆ ใน server component และห้ามใช้ getFullYear() ของ runtime (Vercel รัน UTC)
   const thisYear = Number(todayISOInThailand().slice(0, 4));
@@ -38,13 +40,13 @@ export default async function ServiceDeskSettingsPage() {
   // เส้นตายที่มีผลจริงต่อ stream (หลังรวมค่าตั้งทับกับค่ากลางแล้ว) — ตัวเลขชุดเดียวกับที่ row-mapper ใช้ติดธง
   // "เกินกำหนด" บนกระดาน และที่ kpi/compute.ts ใช้ตัดสิน M2/P1 (mergeStreamSla ที่เดียว)
   const order: Priority[] = ["high", "medium", "low"];
-  const line = (m: Record<Priority, number>) => order.map((p) => fmtBusinessMinutes(m[p])).join(" / ");
+  // 1 วันทำการ = นาทีทำการต่อวันจริงตามที่ตั้งไว้ (ไม่ใช่ 24 ชม./8 ชม.) — ตัวเลขที่อ่านถึงจะตรงกับที่ระบบนับ
+  const perDay = minutesPerDay(bh.config);
+  const line = (m: Record<Priority, number>) => order.map((p) => fmtBusinessMinutes(m[p], perDay)).join(" / ");
   const effective = streams.map((s) => {
     const sla = mergeStreamSla(s, cfg);
     return { id: s.id, name: s.name, active: s.active, respond: line(sla.respondMinutes), resolve: line(sla.resolveMinutes) };
   });
-  // ประเภทที่ยังไม่ได้ตั้ง SLA ทับเลยสักช่อง = ใช้ค่ากลางเต็ม ๆ
-  const centralUsedBy = streams.filter((s) => s.slaResolveMinutes == null && s.slaRespondMinutes == null).map((s) => s.name);
   const slaSummary = Object.fromEntries(effective.map((e) => [e.id, { respond: e.respond, resolve: e.resolve }]));
 
   const hhmm = (m: number | null | undefined) => (m != null ? formatHhMm(m) : "");
@@ -55,7 +57,6 @@ export default async function ServiceDeskSettingsPage() {
       label: "SLA & เวลาทำการ",
       content: (
         <div className="max-w-4xl space-y-4">
-          <TicketSystemClient config={cfg} section="sla" centralUsedBy={centralUsedBy} />
           <HolidayManager
             part="hours"
             thisYear={thisYear}
@@ -68,19 +69,17 @@ export default async function ServiceDeskSettingsPage() {
           />
           <SectionCard title="SLA ที่มีผลจริงของแต่ละประเภทคำร้อง" icon={<Layers className="h-4 w-4" />}>
             <p className="mb-3 text-xs text-muted-foreground">
-              ค่ากลางด้านบน + ค่าที่ตั้งทับเฉพาะประเภท (เรียงตาม ด่วนสูง / ปกติ / ต่ำ) · อ่านอย่างเดียว —
-              แก้ค่าทับของแต่ละประเภทได้ที่{" "}
-              <a href="/settings/service-desk?tab=streams" className="font-medium text-primary underline-offset-2 hover:underline">
-                แท็บประเภทคำร้อง
-              </a>
+              เรียงตาม ด่วนสูง / ปกติ / ต่ำ · หน่วยเป็น "นาทีทำการ" (1 วันทำการ = {perDay} นาที ตามเวลาทำการด้านบน) ·
+              กด "แก้ไข" เพื่อตั้ง SLA ของประเภทนั้น
             </p>
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[32rem] text-sm">
+              <table className="w-full min-w-[34rem] text-sm">
                 <thead>
                   <tr className="border-b border-border text-left text-xs text-muted-foreground">
                     <th className="py-1.5 pr-3 font-medium">ประเภทคำร้อง</th>
                     <th className="py-1.5 pr-3 font-medium">ตอบรับ</th>
-                    <th className="py-1.5 font-medium">แก้ไขเสร็จ</th>
+                    <th className="py-1.5 pr-3 font-medium">แก้ไขเสร็จ</th>
+                    <th className="w-16 py-1.5" />
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
@@ -88,7 +87,10 @@ export default async function ServiceDeskSettingsPage() {
                     <tr key={e.id}>
                       <td className="py-1.5 pr-3 font-medium">{e.name}{!e.active && <span className="ml-1.5 text-xs font-normal text-muted-foreground">(ปิดใช้งาน)</span>}</td>
                       <td className="py-1.5 pr-3 tabular-nums">{e.respond}</td>
-                      <td className="py-1.5 tabular-nums">{e.resolve}</td>
+                      <td className="py-1.5 pr-3 tabular-nums">{e.resolve}</td>
+                      <td className="py-1.5 text-right">
+                        <a href={`/settings/service-desk?tab=streams&edit=${e.id}`} className="tap-target text-xs font-medium text-primary underline-offset-2 hover:underline">แก้ไข</a>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -111,12 +113,8 @@ export default async function ServiceDeskSettingsPage() {
               <strong className="text-foreground">จะไม่ถูกนับปนกับตัวเลข KPI ของอีกประเภทเด็ดขาด</strong>
               <br />
               <span className="text-xs">
-                SLA ที่ตั้งในแท็บนี้เป็นหน่วย &ldquo;นาที&rdquo; เหมือนค่ากลางในแท็บ SLA & เวลาทำการ — เว้นว่างช่องไหน = สืบทอดค่ากลางอัตโนมัติ
+                SLA ตั้งเป็น &ldquo;นาทีทำการ&rdquo; ต่อประเภทและต่อความเร่งด่วน — ช่องที่เว้นว่างจะใช้ค่าตั้งต้นของระบบ (แสดงเป็นตัวเลขจางในช่อง)
               </span>
-            </p>
-            <p className="mt-2 text-xs text-muted-foreground">
-              ค่ากลางตอนนี้ (แก้ไขเสร็จ): ด่วนสูง {fmtBusinessMinutes(cfg.slaResolveMinutes.high)} · ปกติ {fmtBusinessMinutes(cfg.slaResolveMinutes.medium)} · ต่ำ {fmtBusinessMinutes(cfg.slaResolveMinutes.low)}
-              — ตอบรับ {fmtBusinessMinutes(cfg.slaRespondMinutes.high)} / {fmtBusinessMinutes(cfg.slaRespondMinutes.medium)} / {fmtBusinessMinutes(cfg.slaRespondMinutes.low)}
             </p>
           </SectionCard>
           <RequestStreamManager
@@ -137,6 +135,9 @@ export default async function ServiceDeskSettingsPage() {
               sortOrder: s.sortOrder,
             }))}
             slaSummary={slaSummary}
+            perDay={perDay}
+            initialEditId={initialEditId}
+            central={{ resolve: cfg.slaResolveMinutes, respond: cfg.slaRespondMinutes }}
           />
         </div>
       ),
@@ -172,7 +173,7 @@ export default async function ServiceDeskSettingsPage() {
     {
       key: "general",
       label: "ทั่วไป",
-      content: <div className="max-w-4xl"><TicketSystemClient config={cfg} section="general" /></div>,
+      content: <div className="max-w-4xl"><TicketSystemClient config={cfg} /></div>,
     },
   ];
 

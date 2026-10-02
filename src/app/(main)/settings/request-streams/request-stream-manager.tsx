@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { SectionCard } from "@/components/ui/section-card";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { cn } from "@/lib/utils";
+import { fmtBusinessMinutes } from "@/lib/business-minutes-format";
 import {
   createRequestStream,
   deleteRequestStream,
@@ -54,6 +55,7 @@ const PRIORITY_LABELS: Record<Priority, string> = { high: "ด่วนสูง
  * P1 กำลังวัดด้วยค่ากลางของ IT อยู่โดยไม่มีใครรู้ตัว)
  */
 type SlaSummary = { respond: string; resolve: string };
+type CentralSla = { resolve: Record<Priority, number>; respond: Record<Priority, number> };
 
 function emptyForm(): RequestStreamInput {
   return {
@@ -71,13 +73,21 @@ function emptyForm(): RequestStreamInput {
   };
 }
 
-export function RequestStreamManager({ streams, slaSummary }: { streams: Stream[]; slaSummary: Record<number, SlaSummary> }) {
+export function RequestStreamManager({ streams, slaSummary, perDay, central, initialEditId = null }: {
+  streams: Stream[]; slaSummary: Record<number, SlaSummary>;
+  /** นาทีทำการต่อวัน (ตามเวลาทำการที่ตั้งไว้) — ใช้แปลงนาทีเป็น "วันทำการ" ข้างช่องกรอก */
+  perDay: number;
+  /** ค่าตั้งต้นของระบบ — ที่ประเภทจะได้เมื่อเว้นช่องว่างไว้ */
+  central: CentralSla;
+  /** เปิดฟอร์มแก้ไขของประเภทนี้ทันที (มาจากปุ่ม "แก้ไข" ในตาราง SLA) */
+  initialEditId?: number | null;
+}) {
   const { confirm, dialog } = useConfirm();
   const [creating, setCreating] = React.useState(false);
   const [form, setForm] = React.useState<RequestStreamInput>(emptyForm());
   const [busy, setBusy] = React.useState(false);
   const [msg, setMsg] = React.useState("");
-  const [editingId, setEditingId] = React.useState<number | null>(null);
+  const [editingId, setEditingId] = React.useState<number | null>(initialEditId && streams.some((x) => x.id === initialEditId) ? initialEditId : null);
 
   async function submitCreate(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -118,7 +128,7 @@ export function RequestStreamManager({ streams, slaSummary }: { streams: Stream[
                 <Input value={form.prefix} onChange={(e) => setForm((f) => ({ ...f, prefix: e.target.value }))} placeholder="HIS" required />
               </Field>
             </div>
-            <StreamFieldsBody form={form} setForm={setForm} />
+            <StreamFieldsBody form={form} setForm={setForm} perDay={perDay} central={central} />
             <div className="flex items-center gap-2">
               <Button type="submit" variant="primary" size="sm" disabled={busy}>
                 {busy ? "กำลังบันทึก…" : "บันทึก"}
@@ -137,6 +147,8 @@ export function RequestStreamManager({ streams, slaSummary }: { streams: Stream[
               key={s.id}
               stream={s}
               sla={slaSummary[s.id]}
+              perDay={perDay}
+              central={central}
               editing={editingId === s.id}
               onStartEdit={() => setEditingId(s.id)}
               onCancelEdit={() => setEditingId(null)}
@@ -162,9 +174,13 @@ export function RequestStreamManager({ streams, slaSummary }: { streams: Stream[
 function StreamFieldsBody({
   form,
   setForm,
+  perDay,
+  central,
 }: {
   form: RequestStreamInput;
   setForm: React.Dispatch<React.SetStateAction<RequestStreamInput>>;
+  perDay: number;
+  central: CentralSla;
 }) {
   return (
     <>
@@ -208,14 +224,15 @@ function StreamFieldsBody({
       </div>
       <div>
         <p className="mb-1.5 text-xs font-medium text-muted-foreground">
-          SLA แก้ไขเสร็จ (นาที) — เว้นว่าง = สืบทอดค่ากลาง
+          SLA แก้ไขเสร็จ (นาที) — เว้นว่าง = ใช้ค่าตั้งต้นของระบบ
         </p>
         <div className="flex flex-wrap gap-3">
           {(["high", "medium", "low"] as Priority[]).map((p) => (
-            <Field key={p} label={PRIORITY_LABELS[p]} className="max-w-[8rem]">
+            <Field key={p} label={PRIORITY_LABELS[p]} className="max-w-[10rem]" hint={minutesHint(form.slaResolveMinutes?.[p], central.resolve[p], perDay)}>
               <Input
                 type="number"
                 min={1}
+                placeholder={String(central.resolve[p])}
                 value={form.slaResolveMinutes?.[p] ?? ""}
                 onChange={(e) =>
                   setForm((f) => ({
@@ -230,14 +247,15 @@ function StreamFieldsBody({
       </div>
       <div>
         <p className="mb-1.5 text-xs font-medium text-muted-foreground">
-          SLA ตอบรับ (นาที) — เว้นว่าง = สืบทอดค่ากลาง
+          SLA ตอบรับ (นาที) — เว้นว่าง = ใช้ค่าตั้งต้นของระบบ
         </p>
         <div className="flex flex-wrap gap-3">
           {(["high", "medium", "low"] as Priority[]).map((p) => (
-            <Field key={p} label={PRIORITY_LABELS[p]} className="max-w-[8rem]">
+            <Field key={p} label={PRIORITY_LABELS[p]} className="max-w-[10rem]" hint={minutesHint(form.slaRespondMinutes?.[p], central.respond[p], perDay)}>
               <Input
                 type="number"
                 min={1}
+                placeholder={String(central.respond[p])}
                 value={form.slaRespondMinutes?.[p] ?? ""}
                 onChange={(e) =>
                   setForm((f) => ({
@@ -258,9 +276,17 @@ function StreamFieldsBody({
   );
 }
 
+/** ข้อความใต้ช่อง SLA: ค่าที่พิมพ์ → กี่ชม./วันทำการ · เว้นว่าง → บอกว่าจะได้ค่าตั้งต้นเท่าไร */
+function minutesHint(value: number | null | undefined, fallback: number, perDay: number): string {
+  if (value && value > 0) return `= ${fmtBusinessMinutes(value, perDay)}`;
+  return `เว้นว่าง = ${fmtBusinessMinutes(fallback, perDay)}`;
+}
+
 function StreamRow({
   stream,
   sla,
+  perDay,
+  central,
   editing,
   onStartEdit,
   onCancelEdit,
@@ -269,6 +295,8 @@ function StreamRow({
 }: {
   stream: Stream;
   sla?: SlaSummary;
+  perDay: number;
+  central: CentralSla;
   editing: boolean;
   onStartEdit: () => void;
   onCancelEdit: () => void;
@@ -336,7 +364,7 @@ function StreamRow({
           <Input value={form.prefix} onChange={(e) => setForm((f) => ({ ...f, prefix: e.target.value }))} required />
         </Field>
       </div>
-      <StreamFieldsBody form={form} setForm={setForm} />
+      <StreamFieldsBody form={form} setForm={setForm} perDay={perDay} central={central} />
       <label className="flex items-center gap-1.5 text-sm">
         <input type="checkbox" checked={form.active ?? true} onChange={(e) => setForm((f) => ({ ...f, active: e.target.checked }))} />
         เปิดใช้งาน (โผล่ในฟอร์มสาธารณะ)
