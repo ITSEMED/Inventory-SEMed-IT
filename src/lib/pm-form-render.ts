@@ -5,6 +5,8 @@ import { createAdminClient, MEDIA_BUCKET } from "@/lib/supabase/admin";
 import { drawOverlayText, embedOverlayFont, type OverlayPlacement } from "@/lib/pdf-overlay";
 import { formatDate, formatDateTime } from "@/lib/utils";
 import { PM_TYPE_MAP } from "@/lib/pm-types";
+import { PM_ROW_FIELD_KEYS, pmRowFieldText, type PmPrintItem } from "@/lib/pm-form-fields";
+import { evaluateClose, type PmItemKindValue, type PmItemResultValue } from "@/lib/pm-item-result";
 import type { PmDeviceType } from "@prisma/client";
 
 /**
@@ -33,7 +35,10 @@ export async function renderPmFormOverlay(scheduleId: number, printedByEmail: st
   const task = await prisma.pmSchedule.findUnique({
     where: { id: scheduleId },
     include: {
-      checklistItems: { orderBy: { sortOrder: "asc" }, select: { label: true, checked: true } },
+      checklistItems: {
+        orderBy: { sortOrder: "asc" },
+        select: { id: true, label: true, checked: true, kind: true, required: true, result: true, valueNumber: true, valueText: true, unit: true, note: true },
+      },
       assignedTo: { select: { fullName: true } },
       batch: { select: { batchNo: true, fiscalYear: true, department: { select: { name: true } } } },
     },
@@ -49,14 +54,39 @@ export async function renderPmFormOverlay(scheduleId: number, printedByEmail: st
   const page = pdfDoc.getPages()[0];
   const pageHeight = template.pageHeight;
 
+  const printItems: PmPrintItem[] = task.checklistItems.map((c) => ({
+    label: c.label,
+    kind: c.kind,
+    checked: c.checked,
+    result: c.result,
+    valueNumber: c.valueNumber == null ? null : Number(c.valueNumber),
+    valueText: c.valueText,
+    unit: c.unit,
+    note: c.note,
+  }));
+  // ผลรวมคำนวณจากรายข้อด้วยตัวเดียวกับที่ใช้ตอนปิดงาน (completePmSchedule) — ไม่ใช่แค่ "ปิดงานแล้ว"
+  const overall = task.completedDate
+    ? evaluateClose(
+        task.checklistItems.map((c) => ({
+          id: c.id,
+          label: c.label,
+          kind: c.kind as PmItemKindValue,
+          required: c.required,
+          result: (c.result as PmItemResultValue | null) ?? (c.kind === "passfail" && c.checked ? "pass" : null),
+          valueText: c.valueText,
+          note: c.note,
+        }))
+      ).overall
+    : "";
+
   const fiscalYear = task.batch?.fiscalYear ?? new Date(task.dueDate).getFullYear() + 543 - (new Date(task.dueDate).getMonth() < 9 ? 1 : 0);
 
   for (const f of template.fields) {
-    if (f.rowCount > 1 && f.fieldKey === "checklist_row") {
-      drawChecklistRows(page, font, pageHeight, f, task.checklistItems);
+    if (f.rowCount > 1 && (PM_ROW_FIELD_KEYS as readonly string[]).includes(f.fieldKey)) {
+      drawChecklistRows(page, font, pageHeight, f, printItems);
       continue;
     }
-    const text = resolveStaticFieldValue(f.fieldKey, task, fiscalYear, printedByEmail);
+    const text = resolveStaticFieldValue(f.fieldKey, task, fiscalYear, printedByEmail, overall);
     drawOverlayText(page, font, pageHeight, text, f);
   }
 
@@ -71,9 +101,9 @@ type PmScheduleForRender = {
 };
 
 /** ช่องหัวใบ/บล็อกพิมพ์ — ค่าเดียวต่อใบ ไม่ผูกกับ checklist item ไหน
- *  หมายเหตุ: "result" ไม่ได้เก็บลง PmSchedule เอง (ผลตรวจจริงถูกเขียนต่อที่ AssetInspection ตอนปิดงาน
- *  ผ่าน writeInspectionFromPm — ที่นี่แสดงจาก checklist ครบ/ไม่ครบแทนเพื่อไม่ต้อง query เพิ่ม) */
-function resolveStaticFieldValue(fieldKey: string, task: PmScheduleForRender, fiscalYear: number, printedByEmail: string | null): string {
+ *  หมายเหตุ: "result" ไม่ได้เก็บลง PmSchedule เอง — คำนวณจากผลรายข้อด้วย evaluateClose (ตัวเดียวกับตอนปิดงาน
+ *  และตรงกับที่เขียนลง AssetInspection ผ่าน writeInspectionFromPm) ว่างถ้างานยังไม่ปิด */
+function resolveStaticFieldValue(fieldKey: string, task: PmScheduleForRender, fiscalYear: number, printedByEmail: string | null, overall: string): string {
   switch (fieldKey) {
     case "pm_no": return task.pmNo;
     case "batch_no": return task.batch?.batchNo ?? "-";
@@ -85,7 +115,7 @@ function resolveStaticFieldValue(fieldKey: string, task: PmScheduleForRender, fi
     case "fiscal_year": return String(fiscalYear);
     case "due_date": return formatDate(task.dueDate);
     case "completed_date": return task.completedDate ? formatDate(task.completedDate) : "";
-    case "result": return task.completedDate ? "ปิดงานแล้ว" : "";
+    case "result": return overall;
     case "notes": return task.notes ?? "";
     case "closed_by_email": return task.closedByEmail ?? "";
     case "printed_by_name": return printedByEmail ?? "";
@@ -94,21 +124,21 @@ function resolveStaticFieldValue(fieldKey: string, task: PmScheduleForRender, fi
   }
 }
 
-/** วาดรายการ checklist เป็นแถวซ้ำ — คำนวณตำแหน่ง y ของแต่ละแถวจาก placement แถวแรก (rowCount ที่ 1)
- *  เหมือน drawRepeatingRow ของ KPI แต่ไม่มี dynamic-split (checklist ไม่ต้องแบ่งคอลัมน์ย่อย)
- *  ใช้ "[X]"/"[ ]" นำหน้าป้ายชื่อ — ห้ามใช้ตัวอักษร Unicode checkbox/checkmark (ฟอนต์ Sarabun ไม่มีกลีฟ
- *  นี้ ดูบทเรียนเดียวกับ access-form-fields.ts) */
+/** วาดช่องกลุ่ม "row" (รายการ/ผล/ค่า/หมายเหตุ) เป็นแถวซ้ำ — คำนวณตำแหน่ง y ของแต่ละแถวจาก placement แถวแรก
+ *  เหมือน drawRepeatingRow ของ KPI แต่ไม่มี dynamic-split ข้อความของแต่ละช่องมาจาก pmRowFieldText (pm-form-fields.ts)
+ *  — ห้ามใช้ตัวอักษร Unicode checkbox/checkmark (ฟอนต์ Sarabun ไม่มีกลีฟนี้ ดูบทเรียนเดียวกับ access-form-fields.ts) */
 function drawChecklistRows(
   page: Parameters<typeof drawOverlayText>[0],
   font: Parameters<typeof drawOverlayText>[1],
   pageHeight: number,
-  f: OverlayPlacement & { rowCount: number; rowHeight: number },
-  items: { label: string; checked: boolean }[]
+  f: OverlayPlacement & { fieldKey: string; rowCount: number; rowHeight: number },
+  items: PmPrintItem[]
 ): void {
   const n = Math.min(items.length, f.rowCount);
   for (let i = 0; i < n; i++) {
-    const item = items[i];
+    const text = pmRowFieldText(f.fieldKey, items[i]);
+    if (!text) continue;
     const rowPlacement: OverlayPlacement = { ...f, y: f.y + i * f.rowHeight };
-    drawOverlayText(page, font, pageHeight, `${item.checked ? "[X]" : "[ ]"} ${item.label}`, rowPlacement);
+    drawOverlayText(page, font, pageHeight, text, rowPlacement);
   }
 }
