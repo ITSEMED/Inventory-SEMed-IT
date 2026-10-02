@@ -14,7 +14,7 @@ import React, { useMemo, useRef, useState, useEffect, useTransition } from "reac
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import type { UserRole } from "@prisma/client";
+import { RoleOptionsProvider, RolePicker, RolesButton, UserRolesDialog, defaultRoleIds, useRoleOptions, type RoleOption } from "./role-picker";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -27,7 +27,7 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import {
   createEmployee, updateEmployee, deleteEmployee, setEmployeeActive, getEmployeeHistory, mergeEmployees,
 } from "@/lib/actions/masterdata";
-import { createUser, updateUser, deleteUser, setUserActive, setUserRole, resetUserPassword, grantUserFromEmployee } from "@/lib/actions/users";
+import { createUser, updateUser, deleteUser, setUserActive, resetUserPassword, grantUserFromEmployee } from "@/lib/actions/users";
 import { uploadEmployeePhoto, uploadUserPhoto, removeUserPhoto } from "@/lib/actions/media";
 import { returnAsset } from "@/lib/actions/assets";
 import { employeeDisplayName, todayISOInThailand } from "@/lib/utils";
@@ -54,7 +54,8 @@ export type Person = {
   disbursed: number | null;
   photoUrl: string | null;
   assets: DirAsset[];
-  userRole?: UserRole;
+  roleIds?: number[];
+  roleNames?: string[];
   firstName?: string | null;
   lastName?: string | null;
   nickname?: string | null;
@@ -74,7 +75,6 @@ export type Person = {
 type HistoryItem = { action: string; item: string; date: string };
 type Dept = { id: number; name: string };
 
-const ROLE_LABEL: Record<string, string> = { admin: "ผู้ดูแล", staff: "เจ้าหน้าที่", viewer: "ดูอย่างเดียว" };
 
 /* --------------------------- Icons -------------------------------- */
 /** สอง tone: shield กรอกสี primary + checkmark สี primary-foreground (ประกันคอนทราสต์กับพื้นเติมเสมอ) */
@@ -197,7 +197,11 @@ export function M365Ic({ className, size = 13 }: { className?: string; size?: nu
 }
 
 /* --------------------------- Component ---------------------------- */
-export function PeopleDirectory({ kind, people, departments, jobTitles }: { kind: "employee" | "user"; people: Person[]; departments: Dept[]; jobTitles: string[] }) {
+export function PeopleDirectory({ roleOptions = [], ...props }: { kind: "employee" | "user"; people: Person[]; departments: Dept[]; jobTitles: string[]; roleOptions?: RoleOption[] }) {
+  return <RoleOptionsProvider value={roleOptions}><PeopleDirectoryInner {...props} /></RoleOptionsProvider>;
+}
+
+function PeopleDirectoryInner({ kind, people, departments, jobTitles }: { kind: "employee" | "user"; people: Person[]; departments: Dept[]; jobTitles: string[] }) {
   const router = useRouter();
   const [, startTx] = useTransition();
   const [query, setQuery] = useState("");
@@ -579,12 +583,14 @@ function ProfileDrawer({ m, kind, departments, editMode, jobTitles, teamOptions,
   const [pw, setPw] = useState("");
   const [grantOpen, setGrantOpen] = useState(false);
   const [grantPw, setGrantPw] = useState("");
-  const [grantRole, setGrantRole] = useState<UserRole>("staff");
+  const roleOptions = useRoleOptions();
+  const [grantRoleIds, setGrantRoleIds] = useState<number[]>(() => defaultRoleIds(roleOptions));
+  const [rolesOpen, setRolesOpen] = useState(false);
   const { confirm, dialog: confirmDialog } = useConfirm();
   const doGrant = () => {
     if (grantPw.length < 8) return;
     startTx(async () => {
-      const r = await grantUserFromEmployee({ employeeId: m.id, password: grantPw, role: grantRole });
+      const r = await grantUserFromEmployee({ employeeId: m.id, password: grantPw, roleIds: grantRoleIds });
       if (r.ok) { toast.success("ให้สิทธิ์ผู้ใช้แล้ว — เข้าสู่ระบบด้วยอีเมลพนักงาน"); setGrantOpen(false); setGrantPw(""); onSaved(); }
       else toast.error(r.error ?? "ผิดพลาด");
     });
@@ -597,7 +603,7 @@ function ProfileDrawer({ m, kind, departments, editMode, jobTitles, teamOptions,
     firstName: m.firstName ?? "", lastName: m.lastName ?? "", name: m.name, role: m.role,
     code: m.employeeCode ?? "", nickname: m.nickname ?? "", m365Plan: m.m365Plan ?? "",
     email: m.email, phone: m.phone, departmentId: m.departmentId ? String(m.departmentId) : "",
-    userRole: (m.userRole ?? "staff") as UserRole,
+    roleIds: m.roleIds ?? [],
     team: m.team ?? "", level: m.level ?? "",
     hireDate: m.hireDate ?? "", resignDate: m.resignDate ?? "",
   });
@@ -652,35 +658,12 @@ function ProfileDrawer({ m, kind, departments, editMode, jobTitles, teamOptions,
     });
   };
 
-  // เปลี่ยนสิทธิ์แบบเร็ว (ไม่ต้องเข้าโหมดแก้ไขทั้งฟอร์ม) — เฉพาะ kind=user
-  // ยืนยันก่อนเสมอเมื่อเกี่ยวข้องกับสิทธิ์ผู้ดูแลระบบ (ให้/ถอด) เพราะกระทบสิทธิ์เข้าถึงทั้งระบบ
-  const [changingRole, setChangingRole] = useState(false);
-  const changeRole = async (role: UserRole) => {
-    if (role === m.userRole) return;
-    // ⚠️ confirm() ต้องอยู่นอก startTransition เสมอ — ดูคำอธิบายที่ unassignAsset() ด้านล่าง
-    if (role === "admin" || m.userRole === "admin") {
-      const ok = await confirm({
-        title: role === "admin" ? `ให้สิทธิ์ผู้ดูแลระบบแก่ "${m.name}"?` : `ถอดสิทธิ์ผู้ดูแลระบบของ "${m.name}"?`,
-        description: role === "admin" ? "ผู้ใช้จะเข้าถึง/แก้ไขข้อมูลได้ทุกส่วนของระบบ" : "ผู้ใช้จะไม่สามารถเข้าถึงสิทธิ์ผู้ดูแลระบบได้อีก",
-        confirmLabel: "ยืนยัน",
-        tone: "destructive",
-      });
-      if (!ok) return;
-    }
-    startTx(async () => {
-      setChangingRole(true);
-      const r = await setUserRole({ id: m.id, role });
-      setChangingRole(false);
-      if (r.ok) { toast.success(`เปลี่ยนสิทธิ์เป็น "${ROLE_LABEL[role]}" แล้ว`); router.refresh(); } else toast.error(r.error ?? "เปลี่ยนสิทธิ์ไม่สำเร็จ");
-    });
-  };
-
   const save = () => {
     setSaving(true);
     startTx(async () => {
       const r = kind === "employee"
         ? await updateEmployee({ id: m.id, fullName: f.name.trim(), employeeCode: f.code.trim() || null, email: f.email || null, phone: f.phone || null, jobTitle: f.role || null, departmentId: f.departmentId ? Number(f.departmentId) : null, nickname: f.nickname.trim() || null, m365Plan: f.m365Plan || null, hireDate: f.hireDate || null, resignDate: m.isActive ? null : (f.resignDate || null) })
-        : await updateUser({ id: m.id, firstName: f.firstName || undefined, lastName: f.lastName || undefined, jobTitle: f.role || undefined, phone: f.phone || undefined, role: f.userRole, employeeCode: f.code, team: f.team, level: f.level });
+        : await updateUser({ id: m.id, firstName: f.firstName || undefined, lastName: f.lastName || undefined, jobTitle: f.role || undefined, phone: f.phone || undefined, roleIds: f.roleIds, employeeCode: f.code, team: f.team, level: f.level });
       setSaving(false);
       if (r.ok) { toast.success("บันทึกแล้ว"); onSaved(); } else toast.error(r.error ?? "ผิดพลาด");
     });
@@ -758,15 +741,10 @@ function ProfileDrawer({ m, kind, departments, editMode, jobTitles, teamOptions,
         <div className="mt-[7px] flex flex-wrap items-center gap-[9px]">
           <span className="text-[13px] text-muted-foreground">{m.subtitle || "—"}</span>
           {kind === "user" ? (
-            <Select
-              aria-label="สิทธิ์การใช้งาน"
-              value={m.userRole ?? "staff"}
-              onChange={(e) => changeRole(e.target.value as UserRole)}
-              disabled={changingRole}
-              className="h-[23px] w-auto rounded-full border-primary/30 bg-primary/10 px-[9px] py-0 text-[10.5px] font-semibold text-primary"
-            >
-              {(["admin", "staff", "viewer"] as UserRole[]).map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
-            </Select>
+            <>
+              <RolesButton names={m.roleNames ?? []} onClick={() => setRolesOpen(true)} />
+              <UserRolesDialog userId={m.id} userName={m.name} current={m.roleIds ?? []} open={rolesOpen} onOpenChange={setRolesOpen} />
+            </>
           ) : (
             <span className={cn("rounded-full border px-[9px] py-0.5 text-[10.5px] font-semibold", m.isAdmin ? "border-primary/30 bg-primary/10 text-primary" : "border-border bg-foreground/[0.04] text-muted-foreground")}>{m.permLabel}</span>
           )}
@@ -912,11 +890,9 @@ function ProfileDrawer({ m, kind, departments, editMode, jobTitles, teamOptions,
                     {!m.email && <p className="m-0 text-[11px] text-warm">พนักงานคนนี้ยังไม่มีอีเมล — เพิ่มอีเมลก่อน (แก้ไขข้อมูล)</p>}
                     <div className="flex gap-2">
                       <Input type="password" autoComplete="new-password" value={grantPw} onChange={(e) => setGrantPw(e.target.value)} placeholder="รหัสผ่านเริ่มต้น (≥8)" className="flex-1" />
-                      <Select aria-label="สิทธิ์การใช้งาน" value={grantRole} onChange={(e) => setGrantRole(e.target.value as UserRole)} className="w-[120px]">
-                        {(["staff", "admin", "viewer"] as UserRole[]).map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
-                      </Select>
                       <Button onClick={doGrant} disabled={grantPw.length < 8 || !m.email}>ให้สิทธิ์</Button>
                     </div>
+                    <RolePicker value={grantRoleIds} onChange={setGrantRoleIds} />
                   </div>
                 )}
               </div>
@@ -996,9 +972,7 @@ function ProfileDrawer({ m, kind, departments, editMode, jobTitles, teamOptions,
                   <Field label="เบอร์โทร"><Input value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} /></Field>
                 </div>
                 <Field label="สิทธิ์">
-                  <Select aria-label="สิทธิ์" value={f.userRole} onChange={(e) => setF({ ...f, userRole: e.target.value as UserRole })}>
-                    {(["admin", "staff", "viewer"] as UserRole[]).map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
-                  </Select>
+                  <RolePicker value={f.roleIds} onChange={(v) => setF({ ...f, roleIds: v })} />
                 </Field>
                 <p className="m-0 text-[11px] text-muted-foreground">รหัสพนักงานจะบันทึกไปที่ทะเบียนพนักงานที่ผูกกับผู้ใช้นี้</p>
                 <div className="grid grid-cols-2 gap-3">
@@ -1106,9 +1080,10 @@ function ResignDateDialog({ person, onClose, onConfirm }: { person: Person; onCl
 
 /* ------------------------- Add dialog --------------------------- */
 function AddDialog({ kind, departments, jobTitles, onClose, onDone }: { kind: "employee" | "user"; departments: Dept[]; jobTitles: string[]; onClose: () => void; onDone: () => void }) {
+  const roleOptions = useRoleOptions();
   const [, startTx] = useTransition();
   const [saving, setSaving] = useState(false);
-  const [f, setF] = useState({ name: "", nickname: "", firstName: "", lastName: "", code: "", email: "", phone: "", jobTitle: "", departmentId: "", password: "", role: "staff" as UserRole, m365Plan: "", hireDate: "" });
+  const [f, setF] = useState({ name: "", nickname: "", firstName: "", lastName: "", code: "", email: "", phone: "", jobTitle: "", departmentId: "", password: "", roleIds: defaultRoleIds(roleOptions), m365Plan: "", hireDate: "" });
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const [cropFile, setCropFile] = useState<File | null>(null);
@@ -1134,7 +1109,7 @@ function AddDialog({ kind, departments, jobTitles, onClose, onDone }: { kind: "e
     startTx(async () => {
       const r = kind === "employee"
         ? await createEmployee({ fullName: f.name.trim(), employeeCode: f.code || null, email: f.email || null, phone: f.phone || null, jobTitle: f.jobTitle || null, departmentId: f.departmentId ? Number(f.departmentId) : null, nickname: f.nickname.trim() || null, m365Plan: f.m365Plan || null, hireDate: f.hireDate || null })
-        : await createUser({ email: f.email.trim(), password: f.password, firstName: f.firstName || undefined, lastName: f.lastName || undefined, jobTitle: f.jobTitle || undefined, phone: f.phone || undefined, role: f.role });
+        : await createUser({ email: f.email.trim(), password: f.password, firstName: f.firstName || undefined, lastName: f.lastName || undefined, jobTitle: f.jobTitle || undefined, phone: f.phone || undefined, roleIds: f.roleIds });
       if (r.ok) {
         // อัปโหลดรูปที่แนบมา (ถ้ามี) ทันทีหลังสร้าง
         if (photoFile && r.id) {
@@ -1226,9 +1201,7 @@ function AddDialog({ kind, departments, jobTitles, onClose, onDone }: { kind: "e
                   <Input type="password" autoComplete="new-password" value={f.password} onChange={(e) => { setF({ ...f, password: e.target.value }); if (errors.password) setErrors((p) => ({ ...p, password: "" })); }} />
                 </Field>
                 <Field label="สิทธิ์">
-                  <Select aria-label="สิทธิ์" value={f.role} onChange={(e) => setF({ ...f, role: e.target.value as UserRole })}>
-                    {(["staff", "admin", "viewer"] as UserRole[]).map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
-                  </Select>
+                  <RolePicker value={f.roleIds} onChange={(v) => setF({ ...f, roleIds: v })} />
                 </Field>
               </div>
             </>

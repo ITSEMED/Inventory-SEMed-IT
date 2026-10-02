@@ -4,10 +4,9 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { createAdminClient, MEDIA_BUCKET } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { requireCap, getOperator } from "./_session";
+import { requireCap, requireAdmin, getOperator } from "./_session";
 import { logAudit } from "./audit";
-import { assertAdminRemains, syncSystemRoleAssignment } from "@/lib/roles";
-import type { UserRole } from "@prisma/client";
+import { assertAdminRemains, applyUserRoles, systemRoleId } from "@/lib/roles";
 
 type ActionResult = { ok: boolean; error?: string };
 
@@ -91,9 +90,9 @@ export async function backfillUserEmployees(): Promise<ActionResult & { linked?:
 }
 
 /** ให้สิทธิ์ผู้ใช้จากพนักงานที่มีอยู่ — สร้าง AppUser ผูกกับพนักงาน + สืบทอดรูป/ชื่อ/ตำแหน่ง */
-export async function grantUserFromEmployee(input: { employeeId: number; password: string; role: UserRole }): Promise<ActionResult & { id?: number }> {
+export async function grantUserFromEmployee(input: { employeeId: number; password: string; roleIds: number[] }): Promise<ActionResult & { id?: number }> {
   try {
-    const op = await requireCap("users:manage");
+    const op = await requireAdmin();
     const emp = await prisma.employee.findUnique({ where: { id: input.employeeId } });
     if (!emp) return { ok: false, error: "ไม่พบพนักงาน" };
     const email = emp.email?.trim().toLowerCase();
@@ -107,11 +106,11 @@ export async function grantUserFromEmployee(input: { employeeId: number; passwor
     const lastName = parts.slice(1).join(" ") || null;
     const row = await prisma.appUser.upsert({
       where: { email },
-      create: { email, firstName, lastName, jobTitle: emp.jobTitle, phone: emp.phone, fullName: emp.fullName, photoPath: emp.photoPath, role: input.role, employeeId: emp.id },
-      update: { role: input.role, isActive: true, employeeId: emp.id, ...(emp.photoPath ? { photoPath: emp.photoPath } : {}) },
+      create: { email, firstName, lastName, jobTitle: emp.jobTitle, phone: emp.phone, fullName: emp.fullName, photoPath: emp.photoPath, employeeId: emp.id },
+      update: { isActive: true, employeeId: emp.id, ...(emp.photoPath ? { photoPath: emp.photoPath } : {}) },
     });
-    await syncSystemRoleAssignment(prisma, row.id, input.role);
-    await logAudit({ entity: "user", entityRef: email, action: "create", byEmail: op.email, summary: `ให้สิทธิ์ผู้ใช้จากพนักงาน (${input.role})` });
+    await applyUserRoles(prisma, row.id, input.roleIds.length ? input.roleIds : [await systemRoleId(prisma, "staff")]);
+    await logAudit({ entity: "user", entityRef: email, action: "create", byEmail: op.email, summary: "ให้สิทธิ์ผู้ใช้จากพนักงาน" });
     revalidatePath("/settings");
     return { ok: true, id: row.id };
   } catch (e) {
@@ -120,9 +119,9 @@ export async function grantUserFromEmployee(input: { employeeId: number; passwor
 }
 
 /** สร้างผู้ใช้ใหม่ (Supabase auth + AppUser) */
-export async function createUser(input: { email: string; password: string; firstName?: string; lastName?: string; jobTitle?: string; phone?: string; role: UserRole; team?: string; level?: string }): Promise<ActionResult & { id?: number }> {
+export async function createUser(input: { email: string; password: string; firstName?: string; lastName?: string; jobTitle?: string; phone?: string; roleIds: number[]; team?: string; level?: string }): Promise<ActionResult & { id?: number }> {
   try {
-    const op = await requireCap("users:manage");
+    const op = await requireAdmin();
     const email = input.email.trim().toLowerCase();
     if (!email || !input.password || input.password.length < 8) return { ok: false, error: "อีเมล/รหัสผ่านไม่ถูกต้อง (รหัส ≥ 8 ตัว)" };
     const admin = createAdminClient();
@@ -137,12 +136,12 @@ export async function createUser(input: { email: string; password: string; first
     const level = input.level?.trim() || null;
     const row = await prisma.appUser.upsert({
       where: { email },
-      create: { email, firstName, lastName, jobTitle, phone, fullName, role: input.role, team, level },
-      update: { firstName, lastName, jobTitle, phone, fullName, role: input.role, isActive: true, team, level },
+      create: { email, firstName, lastName, jobTitle, phone, fullName, team, level },
+      update: { firstName, lastName, jobTitle, phone, fullName, isActive: true, team, level },
     });
-    await syncSystemRoleAssignment(prisma, row.id, input.role);
+    await applyUserRoles(prisma, row.id, input.roleIds.length ? input.roleIds : [await systemRoleId(prisma, "staff")]);
     await ensureEmployeeLink(row.id, { email, fullName, phone, jobTitle });
-    await logAudit({ entity: "user", entityRef: email, action: "create", byEmail: op.email, summary: `เพิ่มผู้ใช้ (${input.role})` });
+    await logAudit({ entity: "user", entityRef: email, action: "create", byEmail: op.email, summary: "เพิ่มผู้ใช้" });
     revalidatePath("/settings");
     return { ok: true, id: row.id };
   } catch (e) {
@@ -151,12 +150,12 @@ export async function createUser(input: { email: string; password: string; first
 }
 
 /** แก้ไขข้อมูลผู้ใช้ (ชื่อ-สกุล/ตำแหน่ง/สิทธิ์/รหัสพนักงาน) */
-export async function updateUser(input: { id: number; firstName?: string; lastName?: string; jobTitle?: string; phone?: string; role?: UserRole; employeeCode?: string; team?: string; level?: string }): Promise<ActionResult> {
+export async function updateUser(input: { id: number; firstName?: string; lastName?: string; jobTitle?: string; phone?: string; roleIds?: number[]; employeeCode?: string; team?: string; level?: string }): Promise<ActionResult> {
   try {
     const op = await requireCap("users:manage");
     const firstName = input.firstName?.trim() || null;
     const lastName = input.lastName?.trim() || null;
-    if (input.role && input.role !== "admin") await assertAdminRemains(prisma, input.id);
+    if (input.roleIds && !op.isSystemAdmin) return { ok: false, error: "เฉพาะผู้ดูแลระบบเท่านั้นที่กำหนดบทบาทได้" };
     const u = await prisma.appUser.update({
       where: { id: input.id },
       data: {
@@ -164,12 +163,11 @@ export async function updateUser(input: { id: number; firstName?: string; lastNa
         jobTitle: input.jobTitle?.trim() || null,
         phone: input.phone?.trim() || null,
         fullName: combineName(firstName, lastName),
-        ...(input.role ? { role: input.role } : {}),
         ...(input.team !== undefined ? { team: input.team.trim() || null } : {}),
         ...(input.level !== undefined ? { level: input.level.trim() || null } : {}),
       },
     });
-    if (input.role) await syncSystemRoleAssignment(prisma, u.id, input.role);
+    if (input.roleIds) await applyUserRoles(prisma, u.id, input.roleIds);
     await ensureEmployeeLink(u.id, { email: u.email, fullName: u.fullName, phone: u.phone, jobTitle: u.jobTitle });
     // แก้รหัสพนักงานจากฝั่งผู้ใช้ → เขียนลง Employee ที่ผูกกัน
     if (input.employeeCode !== undefined) {
@@ -209,13 +207,12 @@ export async function deleteUser(input: { id: number }): Promise<ActionResult> {
   }
 }
 
-export async function setUserRole(input: { id: number; role: UserRole }): Promise<ActionResult> {
+export async function setUserRoles(input: { id: number; roleIds: number[] }): Promise<ActionResult> {
   try {
-    const op = await requireCap("users:manage");
-    if (input.role !== "admin") await assertAdminRemains(prisma, input.id);
-    const u = await prisma.appUser.update({ where: { id: input.id }, data: { role: input.role } });
-    await syncSystemRoleAssignment(prisma, u.id, input.role);
-    await logAudit({ entity: "user", entityRef: u.email, action: "update", byEmail: op.email, summary: `เปลี่ยนสิทธิ์เป็น ${input.role}` });
+    const op = await requireAdmin();
+    await applyUserRoles(prisma, input.id, input.roleIds);
+    const u = await prisma.appUser.findUniqueOrThrow({ where: { id: input.id }, select: { email: true } });
+    await logAudit({ entity: "user", entityRef: u.email, action: "update", byEmail: op.email, summary: `กำหนดบทบาท ${input.roleIds.length} บทบาท` });
     revalidatePath("/settings");
     return { ok: true };
   } catch (e) {

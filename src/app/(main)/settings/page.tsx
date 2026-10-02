@@ -11,7 +11,7 @@ export default async function SettingsPage() {
   // รอหลัง Promise.all อีกรอบ รวมเป็นก้อนเดียวทั้งหมด
   const [op, users, employees, departments, categories, kbCategories, positions, accessRequestRows] = await Promise.all([
     getOperator(),
-    prisma.appUser.findMany({ orderBy: [{ role: "asc" }, { email: "asc" }] }),
+    prisma.appUser.findMany({ orderBy: [{ role: "asc" }, { email: "asc" }], include: { roleAssignments: { select: { roleId: true, role: { select: { name: true, isSystemAdmin: true } } } } } }),
     prisma.employee.findMany({
       where: { deletedAt: null },
       include: {
@@ -71,6 +71,9 @@ export default async function SettingsPage() {
       firstName: u.firstName, lastName: u.lastName, jobTitle: u.jobTitle, phone: u.phone,
       photoUrl: photoPath ? signed[photoPath] ?? null : null,
       role: u.role, isActive: u.isActive,
+      roleIds: u.roleAssignments.map((a) => a.roleId),
+      roleNames: u.roleAssignments.map((a) => a.role.name),
+      isSystemAdmin: u.roleAssignments.some((a) => a.role.isSystemAdmin),
       createdAt: u.createdAt.toISOString(),
       employeeCode: emp?.employeeCode ?? null,
       ownedAssets: emp ? emp._count.assignedAssets : null,
@@ -116,6 +119,8 @@ export default async function SettingsPage() {
     })),
   }));
 
+  const roleOptions = await prisma.role.findMany({ orderBy: [{ isSystem: "desc" }, { id: "asc" }], select: { id: true, key: true, name: true, description: true, isSystemAdmin: true } });
+
   // นับจำนวนคนที่ใช้แต่ละตำแหน่งอยู่ — jobTitle เป็น string อิสระ (ไม่มี FK) จึงนับด้วยชื่อที่ตรงกัน
   const jobTitleCounts = new Map<string, number>();
   for (const e of employees) if (e.jobTitle) jobTitleCounts.set(e.jobTitle, (jobTitleCounts.get(e.jobTitle) ?? 0) + 1);
@@ -125,6 +130,7 @@ export default async function SettingsPage() {
     <PageShell title="ตั้งค่าระบบ" subtitle="จัดการผู้ใช้งาน พนักงาน สิทธิ์ และข้อมูลหลัก">
         <SettingsClient
           role={op.role}
+          roleOptions={roleOptions}
           users={userCards}
           employees={empCards}
           positions={positions.map((p) => ({ id: p.id, name: p.name, usageCount: jobTitleCounts.get(p.name) ?? 0 }))}

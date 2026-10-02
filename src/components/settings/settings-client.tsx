@@ -18,6 +18,7 @@ import { useConfirm } from "@/components/ui/use-confirm";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 import { roleLabel } from "@/lib/user-display";
 import { PeopleDirectory, type Person } from "./people-directory";
+import type { RoleOption } from "./role-picker";
 import { KbCategoryTab, type KbCategoryRow } from "./kb-category-tab";
 import { PositionTab, type PositionRow } from "./position-tab";
 import { CustomFieldsTab } from "./custom-fields-tab";
@@ -25,7 +26,7 @@ import type { UserRole } from "@prisma/client";
 
 type AppUser = {
   id: number; email: string; firstName: string | null; lastName: string | null; jobTitle: string | null; phone: string | null;
-  photoUrl: string | null; role: UserRole; isActive: boolean; createdAt: string;
+  photoUrl: string | null; role: UserRole; roleIds: number[]; roleNames: string[]; isSystemAdmin: boolean; isActive: boolean; createdAt: string;
   employeeCode: string | null;
   ownedAssets: number | null; disbursed: number | null;
   assets: { id: number; tag: string; type: string; model: string; serial: string }[];
@@ -61,10 +62,10 @@ function userToPerson(u: AppUser): Person {
   const name = [u.firstName, u.lastName].filter(Boolean).join(" ").trim() || u.email.split("@")[0];
   return {
     id: u.id, code: u.employeeCode ?? u.email.split("@")[0], employeeCode: u.employeeCode, name,
-    subtitle: u.jobTitle || roleLabel(u.role), role: u.jobTitle ?? "", dept: "", departmentId: null,
-    email: u.email, phone: u.phone ?? "", permLabel: roleLabel(u.role), isAdmin: u.role === "admin", isActive: u.isActive,
+    subtitle: u.jobTitle || (u.roleNames.join(" + ") || roleLabel(u.role)), role: u.jobTitle ?? "", dept: "", departmentId: null,
+    email: u.email, phone: u.phone ?? "", permLabel: u.roleNames.join(" + ") || roleLabel(u.role), isAdmin: u.isSystemAdmin, isActive: u.isActive,
     deviceCount: u.ownedAssets ?? 0, disbursed: u.disbursed, photoUrl: u.photoUrl, assets: u.assets,
-    userRole: u.role, firstName: u.firstName, lastName: u.lastName, team: u.team, level: u.level,
+    roleIds: u.roleIds, roleNames: u.roleNames, firstName: u.firstName, lastName: u.lastName, team: u.team, level: u.level,
   };
 }
 function empToPerson(e: EmpCard): Person {
@@ -257,7 +258,8 @@ function MergeTab({ items }: { items: NamedItem[] }) {
   );
 }
 
-export function SettingsClient({ role, users, employees, departments, categories, kbCategories, positions }: {
+export function SettingsClient({ role, roleOptions, users, employees, departments, categories, kbCategories, positions }: {
+  roleOptions: RoleOption[];
   role: UserRole | null;
   users: AppUser[];
   employees: EmpCard[];
@@ -289,7 +291,7 @@ export function SettingsClient({ role, users, employees, departments, categories
     <div className="space-y-4">
       <Tabs active={tab} onChange={setTab} tabs={[{ k: "users", l: "ผู้ใช้งาน" }, { k: "emp", l: "พนักงาน" }, { k: "dept", l: "แผนก" }, { k: "position", l: "ตำแหน่งงาน" }, ...(isAdmin ? [{ k: "kbcat", l: "หมวดคลังความรู้" }, { k: "customfields", l: "ช่องเพิ่มเติม" }, { k: "system", l: "ระบบ" }] : [])]} />
       {tab === "users" && (isAdmin
-        ? <div className="space-y-3"><BackfillBar /><PeopleDirectory kind="user" people={users.map(userToPerson)} departments={deptOpts} jobTitles={positionNames} /></div>
+        ? <div className="space-y-3"><BackfillBar /><PeopleDirectory kind="user" roleOptions={roleOptions} people={users.map(userToPerson)} departments={deptOpts} jobTitles={positionNames} /></div>
         : <p className="p-4 text-sm text-muted-foreground">เฉพาะผู้ดูแลระบบเท่านั้นที่จัดการผู้ใช้ได้</p>)}
       {tab === "emp" && (
         <div className="space-y-3">
