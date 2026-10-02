@@ -4771,6 +4771,47 @@ react-pdf 1 หน้า") ไม่ใช่เอกสารที่ต้�
 
 ---
 
+## Handoff 2569-10-02 — RB7 บทบาท/สิทธิ์ละเอียด (ADR 0021) + RCA/CAPA — เหลือขั้นสุดท้ายของเฟส 3 (ลบของเก่า)
+
+> **อ่าน `docs/adr/0021-custom-roles-and-granular-permissions.md` ก่อน** (การตัดสินใจทั้งหมดอยู่ที่นั่น) หัวข้อนี้คือสถานะ/งานค้าง
+> คอมมิตอยู่บน `main` ในเครื่อง · **push แล้วถึง `c132ec39` (เฟส 1+2)** · **ยังไม่ push 4 คอมมิต:** `4bf233f4` (3a) · `ee2bde02` + `430acd1e` (3b) · `f2e4f3ba` (3c-i) — ผู้ใช้ยังไม่ได้อนุมัติให้ push (push = deploy ทันที)
+> ฐานข้อมูล production **ผ่าน migration ถึง `20261002142000` แล้ว** (roles/role_capabilities/user_role_assignments + แตกสิทธิ์ + ปิดดู viewer) · RCA/CAPA (`/rca`) ครบทุกส่วน push แล้ว
+
+### สถานะที่ทำเสร็จ
+- **ตาราง** `roles` (key/name/description/isSystemAdmin/isSystem) · `role_capabilities` · `user_role_assignments` (1 คนหลายบทบาท สิทธิ์ = ผลรวม ไม่มี deny) — บทบาทตั้งต้น id 1=admin(ธง isSystemAdmin) 2=staff 3=viewer
+- **สิทธิ์** แตกเป็น `module:view|create|update|delete` ต่อ 18 โมดูล (`CAP_MODULES` ใน `src/lib/permissions.ts`) · `requireCap` รวมสิทธิ์ทุกบทบาท (`_session.ts`: `operatorCaps`, `grantedCapsForRoles`) · `requireAdmin` = เช็ก `isSystemAdmin` (35 จุดคงเป็นผู้ดูแลเท่านั้น) · `requireStaff` ถูกลบแล้ว
+- **ด่านสิทธิ์ "ดู"** — `src/lib/nav-view-caps.ts` (`VIEW_CAP_BY_PREFIX`) + `layout.tsx` ของแต่ละโมดูลครอบด้วย `<RequireView cap=…>` (`components/layout/require-view.tsx`) + sidebar ซ่อมเมนูตาม `deniedPrefixes` · เทสต์ `nav-view-caps.test.ts` บังคับว่าทุก prefix มี layout
+- **Operator** ตอนนี้ = `{ email, isActive, isSystemAdmin, roleIds, roleNames, roleDescription, name, jobTitle, photoPath }` (ไม่มี `role` แล้ว)
+- **UI**: `/settings/permissions` = `components/settings/role-manager.tsx` (บทบาทซ้าย/สิทธิ์ขวา) · `components/settings/role-picker.tsx` (RolePicker/UserRolesDialog) ใช้ในฟอร์มผู้ใช้ · actions: `lib/actions/permissions.ts` (createRole/updateRole/setRoleCapabilities/deleteRole — ผู้ดูแลระบบเท่านั้น) · `lib/actions/users.ts` (`setUserRoles`, createUser/grantUserFromEmployee/updateUser รับ `roleIds`) · helper `lib/roles.ts` (`applyUserRoles`, `assertAdminRemains` กันผู้ดูแลเหลือ 0)
+- ค่าเริ่มต้น: staff ได้สิทธิ์เดิมครบ · viewer ได้ "ดู" ทุกโมดูล **ยกเว้น** agent/budget/performance/design/idea/rca (เดิมเข้าไม่ได้ — คงพฤติกรรมเดิมผ่าน `viewerCanView:false` + migration 141000/142000)
+
+### ⚠️ งานค้าง — ขั้นสุดท้ายของเฟส 3 (3c-ii) ทำตามลำดับนี้ ห้ามสลับ
+1. **ขอให้ผู้ใช้อนุมัติ push** 4 คอมมิตข้างบน → รอ Vercel deploy สำเร็จจริง (เช็คว่าหน้า `/dashboard` ใช้งานได้)
+2. **จากนั้นเท่านั้น** ลบของเก่า — เพราะโค้ดรุ่น production ปัจจุบัน (c132ec39) ยัง `select role` จาก `app_users`; ถ้าลบคอลัมน์ก่อน deploy โค้ดใหม่จะล่มช่วง build ~2–4 นาที
+   - `prisma/schema.prisma`: ลบ `enum UserRole`, `model RolePermission`, ฟิลด์ `AppUser.role`; แก้คอมเมนต์ของ `Role`
+   - migration ใหม่ (เขียน SQL เอง + `prisma migrate deploy` ห้าม `migrate dev`/`db push`): `DELETE FROM role_capabilities WHERE capability IN ('asset:write','stock:write','repair:write','pm:write','procurement:write','budget:write','contract:write','software:write','network:write','agent:write','agent:read','masterdata:write','kb:write','performance:write','kpi:write','design:write','idea:write','rca:write','access:write'); ALTER TABLE app_users DROP COLUMN role; DROP TABLE role_permissions; DROP TYPE "UserRole";`
+   - `src/lib/roles.ts`: `applyUserRoles` เลิก `update appUser.role` (คืน void) · `systemRoleId(key: "admin"|"staff"|"viewer")` · ตัด import `UserRole`
+   - `src/lib/permissions.ts`: `DEFAULT_ROLE_CAPS: Record<UserRole,…>` → ใช้ `"admin"|"staff"|"viewer"` เป็นชนิดเอง (ไฟล์นี้มีงานของ session อื่นค้างอยู่ — stage เฉพาะ hunk ของตัวเอง)
+   - `src/lib/backup.ts` (ลบ key/collect `rolePermissions`) · `prisma/snapshot.ts` (แทน `rolePermissions` ด้วย roles/roleCapabilities/userRoleAssignments) · `prisma/restore-snapshot.ts` (ลบ `rolePermissions` จาก INSERT_ORDER/MODELS/modelProp + **รองรับ backup เก่า**: ถ้าไฟล์ไม่มี `roles` ให้ข้ามตารางบทบาท ตัดฟิลด์ `role` ออกจากแถว appUsers แล้วสร้าง user_role_assignments จากค่า role เดิมตาม key)
+   - ต้อง `prisma generate` (หยุด dev server ก่อน — ถือ DLL lock; เช็ก `ListAgents` และถามเจ้าของก่อนฆ่า PID :3000 แล้วเปิดใหม่ให้)
+   - รัน `npx tsc --noEmit` (ใช้ `NODE_OPTIONS=--max-old-space-size=6144`) + `npm test` · ทดสอบเบราว์เซอร์ทุกหน้าหลักก่อน push
+3. อัปเดต `docs/adr/0021` เป็น "เสร็จสมบูรณ์" · ลบข้อความ RB1–RB6 ที่ค้างใน `docs/ux-review-backlog.md` (RB7 + RB1–RB5 ทำแล้ว)
+
+### ที่ยังไม่ได้ทดสอบ
+- ยังไม่เคยล็อกอินด้วยบัญชี staff/viewer/บทบาทที่สร้างเองจริง (ทดสอบแค่ admin) — ควรสร้างบทบาททดสอบ + ผู้ใช้ทดสอบ (ชื่อมี `[TEST-CLAUDE-ลบได้]`) แล้วเช็ก: เมนูซ่อมถูก, `RequireView` ขึ้นหน้า "ไม่มีสิทธิ์", action ที่ไม่มีสิทธิ์ถูกปฏิเสธ, ผู้ดูแลคนสุดท้ายถูกกันไม่ให้ถอด **ห้ามกด "ปิดใช้งาน" ผู้ใช้จริงใน /settings**
+- การจัดประเภท create/update/delete ของ 392 จุดเป็นฮิวริสติกจากชื่อฟังก์ชัน (`/s2.py` logic: delete*/purge* = delete, create/add/upload/open/import/… = create, ที่เหลือ update; การลบรายการลูกของ asset = `asset:update`) — ถ้าบทบาทที่สร้างเองทำอะไรไม่ได้ทั้งที่ติ๊กครบ ให้สงสัยจุดนี้ก่อน
+
+### งานของ session อื่นที่ค้างใน working tree (ห้ามแตะ/ห้าม `git add -A`)
+เครื่องมือเปรียบเทียบราคา `/tools/price-compare` (ตาราง `price_*`, `src/app/(main)/tools`, `src/components/price-compare`, `src/lib/price-compare*`, แก้เล็กน้อยใน sidebar/permissions/nav-view-caps/trash/backup/media/schema) — เทสต์ `nav-coverage` + `nav-view-caps` แดงจนกว่าเขาจะเพิ่มทางเข้าเมนู/`layout.tsx` + migration สิทธิ์ `pricecompare:*` (เป็นหน้าที่ของ session นั้น)
+
+### ข้อกำชับสำหรับงาน PM ที่ผู้ใช้จะปรับแยก
+action ใหม่ใช้ `requireCap("pm:create"|"pm:update"|"pm:delete")` · หน้าใหม่ใต้ `/pm` ถูกคุมด้วย `pm:view` ผ่าน `pm/layout.tsx` อยู่แล้ว · สิทธิ์ใหม่ที่ไม่ใช่ ดู/เพิ่ม/แก้/ลบ ต้องเพิ่มใน `permissions.ts` **และ** เขียน migration เติมให้บทบาทเดิม (ดูแบบ `20261002140000_split_capabilities`)
+
+### RCA/CAPA (เสร็จ push แล้ว `7fbefc78`)
+ดูหัวข้อ RCA ในคอมมิตล่าสุด: `/rca`, `/rca/[caseNo]`, `/settings/rca`, ใบสรุป PDF `/rca/[caseNo]/print` (พรีวิวใน Chromium headless ว่าง — เปิดดูด้วยตาจริง) · ข้อจำกัด: ผูกเหตุขัดข้องได้ 1 รายการต่อเรื่อง, ก้างปลาเป็นรายการพับ ยังไม่มีภาพ SVG · R3 (ทางลัดปฏิเสธคำร้อง) ยังไม่ตัดสินใจ
+
+---
+
 ## Tech Stack
 
 | Layer | Tool | หมายเหตุ |
