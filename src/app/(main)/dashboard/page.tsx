@@ -1,6 +1,6 @@
 export const dynamic = "force-dynamic";
 import { unstable_cache } from "next/cache";
-import { Geist, Geist_Mono } from "next/font/google";
+import { nxFontVars } from "@/styles/nx-fonts";
 import { prisma } from "@/lib/prisma";
 import { PageShell } from "@/components/layout/page-shell";
 import { NxDashboard, type NxDashboardData, type NxTone } from "@/components/dashboard/nx-dashboard";
@@ -16,9 +16,6 @@ import { CATEGORY_ROUTE } from "@/lib/category-routes";
 import { MOVEMENT_TYPE_LABEL_SHORT, MOVEMENT_TYPE_BADGE_VARIANT } from "@/lib/movement-type";
 import { daysUntil, employeeDisplayName, formatDate, TH_TIME_ZONE } from "@/lib/utils";
 
-// ฟอนต์เฉพาะหน้าธีมดาร์กมินิมอล (เหมือนหน้า NAS) — Geist มีน้ำหนัก 200 ให้ตัวเลขใหญ่บางจริง
-const geist = Geist({ variable: "--font-geist", subsets: ["latin"], weight: ["200", "300", "400", "500", "600"] });
-const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"], weight: ["400", "500"] });
 
 // ตัวเลขรวม (สถานะ/หมวด/ticket) — เปลี่ยนช้า cache 120 วิ (คืนเฉพาะตัวเลข ไม่มี Date เพื่อ cache ปลอดภัย)
 const getDashboardCounts = unstable_cache(async () => {
@@ -176,7 +173,7 @@ export default async function DashboardPage() {
 
   return (
     <PageShell title="Dashboard" subtitle="ภาพรวมทรัพย์สิน IT ทั้งหมด">
-      <div className={`${geist.variable} ${geistMono.variable}`}>
+      <div className={nxFontVars}>
         <NxDashboard data={data} />
       </div>
     </PageShell>

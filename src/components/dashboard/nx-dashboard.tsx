@@ -1,6 +1,6 @@
 "use client";
 
-import "@/components/storage/nas-dark.css";
+import "@/styles/nx-theme.css";
 import "./nx-dashboard.css";
 import Link from "next/link";
 import { useEffect, useState, useSyncExternalStore } from "react";

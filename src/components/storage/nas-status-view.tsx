@@ -1,5 +1,6 @@
 "use client";
 
+import "@/styles/nx-theme.css";
 import "./nas-dark.css";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { formatDateTime } from "@/lib/utils";
@@ -25,7 +26,7 @@ export type NasViewData = Pick<MappedNas, "model" | "name" | "bayCount" | "dsmVe
 };
 
 /**
- * หน้าสถานะ NAS แบบดาร์กมินิมอล — กรณีพิเศษที่ตั้งใจให้ต่างจากธีม Nexus (ดู nas-dark.css)
+ * หน้าสถานะ NAS แบบดาร์กมินิมอล — หน้าแรกของธีมนี้ (ADR 0025 · ส่วนกลาง: styles/nx-theme.css · เฉพาะหน้า: nas-dark.css)
  * ทุกตัวเลขมาจากข้อมูลจริงที่ NAS รายงาน — ส่วนที่ต้องสะสม (กราฟแนวโน้ม/เหตุการณ์) แสดงสถานะ "กำลังเก็บข้อมูล"
  * แทนการวาดค่าสมมติ · ห้องทดลองดิสก์พังและตัวเลื่อนอัตราโตเป็นการลองเล่นบนหน้าจอ ไม่แตะข้อมูลจริง
  */

@@ -4,11 +4,8 @@ import { NasStatusView } from "@/components/storage/nas-status-view";
 import { requireCap } from "@/lib/actions/_session";
 import { loadNasViewData } from "@/lib/nas/nas-page-data";
 import { HardDrive } from "lucide-react";
-import { Geist, Geist_Mono } from "next/font/google";
+import { nxFontVars } from "@/styles/nx-fonts";
 
-// ฟอนต์เฉพาะหน้านี้ (ตามแบบดาร์กมินิมอลที่เลือก) — Geist มีน้ำหนัก 200 ที่ทำให้ตัวเลขใหญ่บางจริง ฟอนต์ไทยของแอปที่เบาสุดคือ 300
-const geist = Geist({ variable: "--font-geist", subsets: ["latin"], weight: ["200", "300", "400", "500", "600"] });
-const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"], weight: ["400", "500"] });
 
 export const dynamic = "force-dynamic";
 
@@ -20,7 +17,7 @@ export default async function NasPage() {
   return (
     <PageShell title="NAS — สถานะที่เก็บข้อมูล" subtitle="ดิสก์ทุกช่อง RAID พื้นที่ใช้/เหลือ และเตือนเมื่อพื้นที่ใกล้เต็ม">
       {data ? (
-        <div className={`${geist.variable} ${geistMono.variable}`}>
+        <div className={nxFontVars}>
           <NasStatusView data={data} />
         </div>
       ) : (
