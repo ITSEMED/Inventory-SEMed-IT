@@ -3,7 +3,7 @@
  * ทุก class ขึ้นต้น nxd- · ต้อง import "@/styles/nx-theme.css" ก่อนไฟล์นี้
  * ตาราง .nxd-tbl = ตารางแรกในธีม nx (จอคอมเป็นตารางเส้นบาง · จอแคบ ≤860px แถวละการ์ด แตะได้ทั้งใบ)
  */
-.nxd { --nxd-violet: #6a4fd6; }
+.nxd { --nxd-violet: #6a4fd6; container-type: inline-size; container-name: nxd; }
 .dark .nxd { --nxd-violet: #b9a8f5; }
 .nxd-wrap { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; max-width: 1560px; margin-inline: auto; }
 .nxd-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; }
@@ -13,10 +13,10 @@
 
 /* แถวบน: พระเอก + ช่องรับงาน */
 .nxd-top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr); gap: 20px; align-items: stretch; }
-@media (max-width: 1040px) { .nxd-top { grid-template-columns: minmax(0, 1fr); } }
+@container nxd (max-width: 900px) { .nxd-top { grid-template-columns: minmax(0, 1fr); } }
 .nxd-hero { display: grid; align-content: center; justify-items: center; gap: 12px; text-align: center; padding: 12px 8px; }
 .nxd-top > .nx-card { display: flex; flex-direction: column; }
-.nxd-top .nxd-chan { flex: 1; align-items: center; }
+.nxd-chan { flex: 1; align-items: center; }
 .nxd-hero .nx-num b { font-size: clamp(88px, 11vw, 150px); }
 .nxd-hero .nx-num span { font-size: clamp(24px, 3vw, 36px); }
 .nxd-chan { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 18px; border-top: 1px solid var(--nx-line); }
@@ -31,7 +31,7 @@
 .nxd-ch .st { font-size: 13px; color: var(--nx-soft); }
 .nxd-ch .mt { font-size: 13px; color: var(--nx-muted); }
 .nxd-ch .go { margin-top: 6px; font-size: 13px; color: var(--nx-info); }
-@media (max-width: 760px) { .nxd-chan { grid-template-columns: repeat(2, minmax(0, 1fr)); } .nasx .nxd-ch { padding: 16px 14px 12px; } .nxd-ch:nth-child(odd) { border-left: 0; padding-left: 2px; } .nxd-ch:nth-child(n+3) { border-top: 1px solid var(--nx-line); } }
+@container nxd (max-width: 700px) { .nxd-chan { grid-template-columns: repeat(2, minmax(0, 1fr)); } .nasx .nxd-ch { padding: 16px 14px 12px; } .nxd-ch:nth-child(odd) { border-left: 0; padding-left: 2px; } .nxd-ch:nth-child(n+3) { border-top: 1px solid var(--nx-line); } }
 .nxd-pbar { display: flex; gap: 3px; height: 12px; margin-top: 16px; }
 .nxd-pbar i { border-radius: 6px; background: var(--c); min-width: 6px; }
 .nxd-pbar.none i { background: rgb(var(--nx-w) / 0.08); flex: 1; }
@@ -44,12 +44,12 @@
 .nxd-kpi b { font-weight: 200; font-size: clamp(28px, 3vw, 40px); letter-spacing: -0.03em; line-height: 1.15; font-variant-numeric: tabular-nums; }
 .nxd-kpi b small { font-size: 14px; font-weight: 400; color: var(--nx-soft); margin-left: 6px; letter-spacing: 0; }
 .nxd-kpi em { font-style: normal; color: var(--nx-muted); font-size: 13px; }
-@media (max-width: 900px) { .nxd-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 0; } .nxd-kpi:nth-child(odd) { border-left: 0; padding-left: 0; } }
+@container nxd (max-width: 760px) { .nxd-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 0; } .nxd-kpi:nth-child(odd) { border-left: 0; padding-left: 0; } }
 
 .nxd-two { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 20px; }
 .nxd-three { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 1fr); gap: 20px; }
-@media (max-width: 1180px) { .nxd-three { grid-template-columns: repeat(2, minmax(0, 1fr)); } .nxd-three > :first-child { grid-column: 1 / -1; } }
-@media (max-width: 860px) { .nxd-two, .nxd-three { grid-template-columns: minmax(0, 1fr); } }
+@container nxd (max-width: 1000px) { .nxd-three { grid-template-columns: repeat(2, minmax(0, 1fr)); } .nxd-three > :first-child { grid-column: 1 / -1; } }
+@container nxd (max-width: 760px) { .nxd-two, .nxd-three { grid-template-columns: minmax(0, 1fr); } }
 .nxd-hd { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
 .nxd-hd span { color: var(--nx-muted); font-size: 13px; }
 
@@ -65,7 +65,7 @@
 .nxd-tag { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; color: var(--c, var(--nx-muted)); white-space: nowrap; }
 .nxd-tag::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
 .nxd-empty { color: var(--nx-muted); font-size: 14px; padding: 18px 0 4px; border-top: 1px solid var(--nx-line); margin-top: 12px; }
-@media (max-width: 560px) { .nasx .nxd-it { grid-template-columns: minmax(0, 1fr); } .nxd-it .r { justify-items: start; grid-auto-flow: column; justify-content: start; gap: 12px; } }
+@container nxd (max-width: 520px) { .nasx .nxd-it { grid-template-columns: minmax(0, 1fr); } .nxd-it .r { justify-items: start; grid-auto-flow: column; justify-content: start; gap: 12px; } }
 
 /* วงแหวน SLA */
 .nxd-rings { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; margin-top: 18px; }
@@ -101,7 +101,7 @@
 .nxd-tbl .nw { white-space: nowrap; }
 .nxd-tfoot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; padding: 14px 24px; border-top: 1px solid var(--nx-line); color: var(--nx-muted); font-size: 13px; }
 /* จอแคบ: แถวละการ์ด */
-@media (max-width: 860px) {
+@container nxd (max-width: 1000px) {
   .nxd-tbl thead { display: none; }
   .nxd-tbl table, .nxd-tbl tbody, .nxd-tbl tr, .nxd-tbl td { display: block; }
   .nxd-tbl tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; padding: 16px 18px; border-top: 1px solid var(--nx-line); }
@@ -113,7 +113,7 @@
   .nxd-tbl td[data-l]::before { content: attr(data-l) " "; color: var(--nx-muted); font-size: 13px; font-family: var(--font-geist), "Noto Sans Thai", sans-serif; }
   .nxd-tbl td.c-r { justify-self: end; }
 }
-@media (max-width: 640px) { .nasx .nx-seg button { min-height: 44px; } .nasx .nx-chip { min-height: 44px; } .nxd-kpi { padding: 4px 14px; } }
+@media (max-width: 860px) { .nasx .nx-seg button { min-height: 44px; } .nasx .nx-chip { min-height: 44px; } .nxd-kpi { padding: 4px 14px; } }
 
 /* ───── แบบ B: แก้จากผลวัดแบบ A ───── */
 /* 1) การ์ด "ต้องหยิบก่อน" รวมภาระงานไว้ท้ายการ์ด (เดิมการ์ดภาระงานโหว่ 208px, ต้องหยิบก่อนโหว่ 128px) */
@@ -123,7 +123,7 @@
 .nxd-hold h3 span { font-weight: 400; }
 .nxd-hold .nxd-rank { margin-top: 10px; }
 .nxd-pair { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 20px; }
-@media (max-width: 860px) { .nxd-pair { grid-template-columns: minmax(0, 1fr); } }
+@container nxd (max-width: 760px) { .nxd-pair { grid-template-columns: minmax(0, 1fr); } }
 /* 2) เวลาแบบผสม: ตัวเลขทุกตัวใหญ่เท่ากัน หน่วยเล็ก */
 .nxd-kpi b small { white-space: nowrap; }
 .nxd-kpi b small + i { font-style: normal; margin-left: 10px; }
@@ -131,7 +131,7 @@
 .nxd-tbl .sub b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .nxd-tbl td { vertical-align: middle; }
 /* 4) มือถือ */
-@media (max-width: 860px) {
+@container nxd (max-width: 1000px) {
   /* แถวตาราง = การ์ดกะทัดรัด แตะได้ทั้งใบ (เดิมสูง 218px ต่อแถว ลิงก์สูง 17px) */
   .nxd-tbl tr { position: relative; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; padding: 14px 18px; }
   .nxd-tbl td:first-child { grid-column: 1; }
@@ -140,20 +140,19 @@
   .nxd-tbl td.c-meta { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; margin-top: 4px; }
   .nxd-tbl td.c-hide { display: none; }
 }
-@media (min-width: 861px) { .nxd-tbl td.c-meta { display: none; } }
-@media (max-width: 760px) {
+@container nxd (min-width: 1001px) { .nxd-tbl td.c-meta { display: none; } }
+@container nxd (max-width: 700px) {
   /* ช่องรับงาน = รายการแถวเดียวต่อช่อง (เดิมการ์ดสูง 478px) */
   .nxd-top .nxd-chan { grid-template-columns: minmax(0, 1fr); }
-  .nasx .nxd-top .nxd-ch { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 12px; padding: 12px 2px; border-left: 0; border-top: 1px solid var(--nx-line); min-height: 56px; }
-  .nxd-top .nxd-ch:first-child { border-top: 0; }
-  .nxd-top .nxd-ch b { grid-column: 2; grid-row: 1 / span 2; font-size: 30px; }
-  .nxd-top .nxd-ch b small { display: none; }
-  .nxd-top .nxd-ch .st { grid-column: 1; }
-  .nxd-top .nxd-ch .mt, .nxd-top .nxd-ch .go { display: none; }
+  .nasx .nxd-ch { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 12px; padding: 12px 2px; border-left: 0; border-top: 1px solid var(--nx-line); min-height: 56px; }
+  .nxd-ch:first-child { border-top: 0; }
+  .nxd-ch b { grid-column: 2; grid-row: 1 / span 3; font-size: 30px; }
+  .nxd-ch b small { display: none; }
+  .nxd-ch .st { grid-column: 1; }
+  .nxd-ch .mt { grid-column: 1; }
+  .nxd-ch .go { display: none; }
+  .nxd-ch:nth-child(n) { border-left: 0; padding-left: 2px; }
   /* ช่วงเวลา = แถวเดียวเลื่อนข้างได้ */
-  .nxd-range { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; padding-bottom: 4px; scrollbar-width: none; }
-  .nxd-range .nx-seg { flex-wrap: nowrap; flex: none; }
-  .nxd-range .nx-seg button { white-space: nowrap; }
   .nasx .nxd-date { flex: none; min-height: 44px; }
 }
 
@@ -193,4 +192,14 @@
 .nasx .nxd-filter a.nx-chip[aria-current="true"] { background: var(--nx-inv); color: var(--nx-inv-text); border-color: var(--nx-inv); }
 .nasx .nxd-filter a.nx-chip small { margin-left: 6px; font-family: var(--nx-mono); font-size: 13px; opacity: .75; }
 .nasx a.nxd-ch { text-decoration: none; }
-@media (min-width: 861px) { .nxd-tbl tbody tr { cursor: default; } }
+@container nxd (min-width: 1001px) { .nxd-tbl tbody tr { cursor: default; } }
+/* ── แก้หลังตรวจบนเว็บจริง 2569-10-03 ── */
+/* เลย์เอาต์ทั้งไฟล์ใช้ @container nxd (ความกว้างของเนื้อหา) ไม่ใช่ความกว้างจอ — แถบเมนู 272px ทำให้จอ 1024–1280px
+   เนื้อหากว้างแค่ 700–960px ถ้าใช้ @media การ์ดสองคอลัมน์จะแคบจนสูงเกินและมีที่โหว่ */
+.nxd-kpi { min-width: 0; }
+.nxd-kpi b { display: flex; flex-wrap: wrap; align-items: baseline; }
+.nxd-kpi b i { font-style: normal; }
+.nxd-kpi b small + i { margin-left: 10px; }
+.nxd-kpi b small { margin-left: 6px; }
+@media (max-width: 860px) { .nasx .nxd-seg a { min-height: 44px; } .nasx .nxd-date { min-height: 44px; } .nxd-range { max-width: 100%; } .nxd-range .nxd-seg { max-width: 100%; overflow-x: auto; scrollbar-width: none; } }
+@container nxd (max-width: 700px) { .nxd-kpi { padding: 4px 14px; } .nxd-pop { right: auto; left: 0; } }
