@@ -6161,3 +6161,57 @@ IT ตอบรับ 60/120/240 · แก้เสร็จ 120/240/480 | HIS �
 **กับดัก**: `prisma generate` ชน `EPERM` ถ้ามี dev server เปิดอยู่ (ชนิด/JS ถูกสร้างแล้ว แต่ dev server ที่รันอยู่ยังถือ client เก่า ต้องเปิดใหม่) ·
 `npx tsc --noEmit` ทำ dev server ของ session อื่นตายได้ · Prisma 5.22 ยังไม่มี `omit` · nullable `Json` ใส่ `null` ใน `createMany` ไม่ได้ (restore จึงตัด `lastPayload` ทิ้ง) ·
 `NasStatusView` เก็บเกณฑ์ไว้ใน state — หน้าใส่ `key` ที่รวม `lowSpaceThresholdGb` ไว้ให้รีเซ็ตหลังบันทึกการตั้งค่า
+
+---
+
+## Handoff 2569-10-03 (ดึก) — ธีม nx ไล่ทีละหมวด: ปุ่มโทนกลาง + `/calendar` + `/alerts` เสร็จ ขึ้น production แล้ว — งานถัดไป: ผู้ช่วย AI หรือหมวด Service Desk
+
+> ต่อจาก "Handoff 2569-10-03 (ค่ำ)" · อ่านคู่กับ `docs/adr/0025-dark-minimal-theme-page-by-page.md` และ `DESIGN.md` §15
+> **ทุกอย่าง commit + push ขึ้น `main` แล้ว** (`0587eb51` ปุ่ม · `db4a6228` + `7941b5c3` ปฏิทิน · `413d640a` + `5d487ff8` แจ้งเตือน) ไม่มี migration
+> `tsc` สะอาด · `npm test` 1456/1456 · working tree เหลือแค่ `docs/mockups/shell-nx-minimal.html` (untracked ไม่ใช่ของรอบนี้)
+
+### ผู้ใช้สั่งอะไรไว้ (ห้ามถามซ้ำ)
+- **"ไล่ทีละหมวด"** ตามเมนู sidebar เริ่มจากกลุ่ม "ภาพรวม": Dashboard ✅ · งานประจำวัน ✅ · ปฏิทินงาน ✅ · การแจ้งเตือน ✅ · **ผู้ช่วย AI ยังไม่ทำ** → แล้วไปกลุ่ม Service Desk
+- **ให้หยิบรูปแบบกราฟ/การแสดงข้อมูลจาก mockup การ์ด NAS** (https://claude.ai/artifact/JeAsxdToR3nZqTCFZYqbNF) มาใช้ก่อนคิดแบบอื่น:
+  กราฟเส้น+เส้นประพยากรณ์ · ตารางช่อง (1 ช่อง = 1 หน่วย) · จุดบนแกนมีโซนสี · วงแหวนเปอร์เซ็นต์ · เส้นเวลา+จุดเหตุการณ์ · แคปซูลแบ่งช่อง · แถบมีขีดเกณฑ์ · ตัวเลขใหญ่บาง — วาดด้วย SVG/CSS เอง ไม่ใช้ Recharts
+- **ขั้นตอนที่ผู้ใช้พอใจ (ทำแบบนี้ทุกหน้า)**: เก็บข้อมูลจริงจาก production → mockup A (ฝัง `src/styles/nx-theme.css` ทั้งไฟล์ + ตัวเลขจริง เผยแพร่เป็น artifact) →
+  ผู้ใช้สั่ง `/ui-ux-pro-max` → วัดด้วยสคริปต์แล้วทำ mockup B เทียบ → ผู้ใช้เลือก/ผสม → ลงโค้ด → **push แล้วตรวจบน production** (ผู้ใช้สั่งเองว่า "push แล้วเข้าตรวจสอบบนเว็บจริงเลย")
+- ผู้ใช้ชอบ: ปุ่มทรงแคปซูล ("โค้งแล้วดูนุ่มนวลดี") · การ์ด "แบ่งตามระดับ" (แถบสัดส่วน + 3 ช่องตัวเลข) · รูปแบบ "กดรายการซ้าย → รายละเอียด+กราฟขึ้นการ์ดขวา"
+  ไม่ชอบ: รายการยาววางคู่กับตัวเลขพระเอกในแถวบนสุด (แบบ B ของ alerts)
+
+### 1) ปุ่มโทนกลางทั้งแอป (`0587eb51`)
+`src/components/ui/button.tsx` — ทุกขนาด `rounded-full` · `default`/`primary` = พื้น `btn-inv` (ดำเย็น / โหมดมืดขาวนวล) ไม่มีไล่เฉด/แสงเขียว · `outline`/`secondary` ใช้ `rgb(var(--btn-w)/…)` · `link` = `btn-link` (น้ำเงิน) · `destructive` คงแดง
+ตัวแปร `--btn-inv/--btn-inv-fg/--btn-w/--btn-sh/--btn-link` อยู่ที่ **`:root`/`.dark` ใน `globals.css`** (ไม่ผูก `.nxs` เพราะ Dialog/Popover portal ออกนอก shell) + สี `btn-*` ใน `tailwind.config.ts`
+หน้าสาธารณะที่ทับสีด้วย `bg-[hsl(var(--svc))]` ยังทับได้ · **ยังเขียวอยู่ (ไม่ใช่ `Button`)**: `BackLink`, ขอบการ์ด/แท็บ/วงโฟกัสของหน้าธีมเดิม, popover กระดิ่ง/ค้นหา/โปรไฟล์
+
+### 2) `/calendar` (`db4a6228`, `7941b5c3`) — แบบ B: `docs/mockups/calendar-nx-minimal-b.html`
+- `src/components/calendar/nx-calendar.tsx` + `nx-calendar.css` (class `nxc-`) · `EventCalendar` เดิม **ยังใช้กับ `/repairs/calendar`, `/loans/calendar`, PM** (export `EventDetailDialog` + `KIND_ICON` ออกมาใช้ร่วม)
+- สีของงาน = **ความเร่ง** (เลยกำหนด/ภายใน 30 วัน/ยังไม่ถึง) ชนิดแยกด้วยไอคอน · กดวัน = เลือกวัน (การ์ดขวา) · กดงาน = ป๊อปอัปเดิม · URL ใช้ `?view=` `?hide=` เดิม
+- **แถบงานหลายวัน**: `src/lib/utils/calendar-lanes.ts` (`layoutWeek`, มีเทสต์ 8 ข้อ) จัดบรรทัดต่อสัปดาห์ วาดบนชั้น `.nxc-bars` ทับช่องวัน — **ยังไม่เคยเห็นกับข้อมูลจริง** (ไม่มีรายการยืมที่อนุมัติในช่วงนี้)
+- `todayKey` คิดฝั่ง server ตามเวลาไทยแล้วส่งลงมา (Vercel เป็น UTC) · ตารางวันเป็น tab stop เดียว ใช้ลูกศรเลื่อนวัน
+
+### 3) `/alerts` (`413d640a`, `5d487ff8`) — แบบ C: `docs/mockups/alerts-nx-minimal-c.html`
+- `src/components/alerts/nx-alerts.tsx` + `nx-alerts.css` (class `nxa-`) · **ลบ `alerts-board.tsx` แล้ว** — type `AlertsData` ย้ายมาอยู่ใน `nx-alerts.tsx`
+  ⚠️ กติกา "เพิ่มหมวดแจ้งเตือนต้องแก้หลายจุด" เปลี่ยนชื่อไฟล์: `alerts-board.tsx` → **`nx-alerts.tsx`** (type `AlertsData`) จุดอื่นเหมือนเดิม (`registry.ts`+test, `alerts.ts`, `alerts/page.tsx`, `today-board.tsx`+`today/page.tsx`, `actions/alerts.ts`)
+- ตรรกะนับ/จัดกลุ่มอยู่ที่ `src/lib/alerts/board-view.ts` (มีเทสต์): `todayItems` ใช้กฎเดียวกับ `countRedTier` (เลขแดงบนกระดิ่ง) · `ageBuckets` · `dayGroups` · `kpiMonthCounts` (อ่านจาก `conditionParts` = "ปี-เดือน")
+- กราฟต่อหมวดเลือกใน `useCatSummary`: `warrantyExpired` = ตารางช่อง · `kpiPending` = แคปซูลรายเดือน · `agentOffline` และหมวด `kind:"countdown"` = จุดบนแกน (`DotAxis`) หมวดอื่นไม่มีกราฟ
+- หมวดที่ซ่อน เก็บ `localStorage["alerts:hidden"]` เหมือนเดิม (อ่านผ่าน `useSyncExternalStore`) · ตัวเลือก "กว้าง" ตัดออกแล้ว
+
+### กับดักที่เจอรอบนี้
+- **dev server พอร์ต 3000 (PID 16572 ไม่ใช่ของ session นี้) ตอบ 500 ทุกหน้า** — น่าจะแคช Turbopack ค้าง (`rm -rf .next` แก้ได้ แต่ต้องถามเจ้าของก่อนปิด) รอบนี้จึงตรวจบน production ทั้งหมด
+- ล็อกอิน production ด้วย Playwright: `admin@semed.co.th` / `1234` → เก็บ state ที่ `%TEMP%/prod-state.json` (หมดอายุ ~2 ชม.) · แอปเลื่อนใน container ข้างใน ต้องขยาย viewport เท่า scrollHeight ก่อนถ่ายภาพ
+- **bash heredoc ที่มี `'` / `\n` / `\d` ในโค้ด Python พังบ่อย** → เขียนสคริปต์ด้วย Write tool แล้วรัน · ห้ามตั้งชื่อสคริปต์ชน stdlib (`re.py` ทำ import พัง)
+- สคริปต์วัดความคมชัดอ่านพื้นไล่เฉด/`color-mix` ไม่ได้ (ติดธงผิดที่ตัวเลขพระเอก) ต้องดูด้วยตา
+- `loading.tsx`: `grid-cols-[1fr_…]` เปล่าทำเทสต์ DESIGN §5 แดง ต้อง `minmax(0,1fr)`
+- ป้ายแกนของธีม (`.nx-ax`) เป็น 12px — หน้าใหม่ต้องยกเป็น 13px เอง (`.nxc-strip .nx-ax`, `.nxa .nx-chart .nx-ax`) ควรแก้ที่ `nx-theme.css` ทีเดียวเมื่อมีโอกาส
+
+### ยังไม่ได้ยืนยัน / ค้าง
+- `/calendar`: แถบงานหลายวันกับข้อมูลจริง · มุมมองสัปดาห์บนมือถือ · ป๊อปอัปในโหมดสว่าง
+- `/alerts`: การ์ด "รายการที่พักไว้" (ไม่มีรายการพัก) · กดซ่อนหมวดจริง · โหมดสว่าง
+- ปุ่มใน Dialog จริงและหน้าสาธารณะหลังเปลี่ยนปุ่ม — ไม่ได้เปิดดู
+- `EventCalendar` 3 หน้า (`/repairs/calendar`, `/loans/calendar`, PM) ยังธีมเดิม — ย้ายตอนถึงหมวดของมัน
+- แบบของ **ตาราง (DataTable) และฟอร์ม/Dialog ในธีม nx ยังไม่มี** — หมวด Service Desk (กระดานคำร้อง) พึ่งสองอย่างนี้ ต้องออกแบบก่อน
+- รหัสผ่าน `admin@semed.co.th` ยังเป็น `1234` และอยู่ในแชท — ผู้ใช้ควรเปลี่ยน
+
+### งานถัดไป
+ถามผู้ใช้ว่าจะทำ **ผู้ช่วย AI** (หน้าสุดท้ายของหมวดภาพรวม) หรือข้ามไป **Service Desk** แล้วเริ่มด้วย mockup ตามขั้นตอนข้างบน
