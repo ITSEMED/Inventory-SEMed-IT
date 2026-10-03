@@ -52,7 +52,10 @@ export default async function PmTaskPage({ params }: { params: Promise<{ pmNo: s
   return (
     <PageShell title={`PM ${task.pmNo}`} subtitle={task.deviceName}>
       <BackLink href="/pm" label="กลับรายการ PM" />
+      {/* key ตามสถานะ: หลังปิดงาน router.refresh() ต้องให้แผงโหลดค่าจากเซิร์ฟเวอร์ใหม่หมด (เช่น หมายเหตุที่ต่อท้ายด้วย
+          เหตุผลปิดทั้งที่ตรวจไม่ครบ) — state ในแผงตั้งต้นจาก props แค่ครั้งเดียว ไม่งั้นช่องหมายเหตุค้างค่าเก่า */}
       <PmTaskPanel
+        key={task.status}
         schedule={{
           id: task.id,
           pmNo: task.pmNo,
