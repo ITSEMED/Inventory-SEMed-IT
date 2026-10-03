@@ -1,6 +1,8 @@
 import { unstable_cache } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { keepAttachmentPaths, signRowAttachments } from "@/lib/media";
+import { nxFontVars } from "@/styles/nx-fonts";
+import { NxFx } from "@/components/nx/nx-fx";
 import { PageShell } from "@/components/layout/page-shell";
 import { getTicketConfig } from "@/lib/ticket-config";
 import { loadBusinessHours } from "@/lib/business-hours-server";
@@ -90,8 +92,13 @@ export default async function RepairRequestsPage() {
     <PageShell title="คำร้องแจ้งปัญหา (แจ้งเข้ามาใหม่)"
       subtitle="รายการที่พนักงานแจ้งผ่านฟอร์ม · เฉพาะงาน IT support (HIS/CRM ดูที่เมนูของระบบนั้น)">
       <BusinessHoursProvider value={businessHoursDto}>
-        <RequestsInbox requests={rows} staff={staff} serverNow={now} labels={{ priority: cfg.priorityLabels, status: cfg.statusLabels }}
-          currentEmail={operator.email} vendorNames={vendorNames} />
+        <div className={nxFontVars}>
+          <div className="nasx">
+            <NxFx />
+            <RequestsInbox requests={rows} staff={staff} serverNow={now} labels={{ priority: cfg.priorityLabels, status: cfg.statusLabels }}
+              currentEmail={operator.email} vendorNames={vendorNames} />
+          </div>
+        </div>
       </BusinessHoursProvider>
     </PageShell>
   );

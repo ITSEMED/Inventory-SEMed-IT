@@ -29,7 +29,7 @@ export function StatusPill({ row, disabled, onStatus }: { row: Row; disabled: bo
   if (locked && row.status === locked) {
     return (
       <span title="แปลงเป็นใบซ่อมแล้ว — เปลี่ยนสถานะจากหน้ารายละเอียด"
-        className={cn(PILL, accent.tint, "cursor-default text-foreground/80")}>
+        data-pill className={cn(PILL, accent.tint, "cursor-default text-foreground/80")}>
         <Dot accent={accent} />
         <span className="truncate">{label(col)}</span>
       </span>
@@ -42,7 +42,7 @@ export function StatusPill({ row, disabled, onStatus }: { row: Row; disabled: bo
         {/* ปิด (closed) ด้วย เหมือน AssigneePill ด้านล่าง — เคสที่ปิดแล้วต้องเปิดใหม่ผ่านหน้ารายละเอียด
             (ปุ่ม "เปิดเคสใหม่" โดยเฉพาะ) ไม่ใช่เลือกสถานะจากเมนูนี้ตรงๆ */}
         <button type="button" disabled={disabled || row.status === "closed"} aria-label={`สถานะคำร้อง ${row.requestNo}`}
-          className={cn(PILL, accent.tint, "text-foreground")}>
+          data-pill className={cn(PILL, accent.tint, "text-foreground")}>
           <Dot accent={accent} />
           <span className="truncate">{label(row.status)}</span>
           <ChevronDown className="ml-auto h-3 w-3 shrink-0 text-muted-foreground" />
@@ -91,7 +91,7 @@ export function AssigneePill({ row, staff, nameOf, disabled, onAssign }: { row: 
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <button type="button" disabled={disabled || row.status === "closed"} aria-label={`ผู้รับผิดชอบคำร้อง ${row.requestNo}`}
-          className={cn(PILL, "border-border bg-card/50 hover:border-primary/35")}>
+          data-pill data-empty={!current} className={cn(PILL, "border-border bg-card/50 hover:border-primary/35")}>
           <Avatar name={current} email={row.assignedToEmail} />
           <span className={cn("truncate", current ? "text-foreground" : "text-muted-foreground")}>{current ?? "มอบหมาย"}</span>
           <ChevronDown className="ml-auto h-3 w-3 shrink-0 text-muted-foreground" />

@@ -4,18 +4,21 @@ import { useEffect, useMemo, useOptimistic, useRef, useState, useTransition } fr
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { toast } from "sonner";
-import { Card } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
+import type { CSSProperties } from "react";
 import { cn } from "@/lib/utils";
-import { Search, LayoutGrid, List, History, SlidersHorizontal } from "lucide-react";
+import { Search, History } from "lucide-react";
 import { assignRequest, updateRequestStatus, bulkAssignRequests, bulkUpdateRequestStatus, deleteRequest } from "@/lib/actions/repair-requests";
-import { BoardFilters } from "./board-filters";
-import { ScopeFilters, type StreamOption } from "./scope-filters";
 import { RequestBoard } from "./request-board";
 import { RequestList } from "./request-list";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { KanbanColumnTabs, type KanbanColumn } from "@/components/kanban/kanban-board";
+import { ScrollRow } from "@/components/ui/scroll-row";
 import { makeTriageSort, type EditableStatus, type Row, type Staff } from "./shared";
+import { RequestActionsProvider } from "./request-actions";
+import { stageVar } from "./quick-actions";
+import "@/styles/nx-theme.css";
+import "@/components/service-desk/nx-requests.css";
+
+type StreamOption = { code: string; name: string; count: number; accent: string };
 import { IT_REQUEST_WORKFLOW, RequestWorkflowProvider, type RequestWorkflow } from "./workflow";
 import { TicketLabelsProvider, type TicketLabels } from "./ticket-labels";
 import { useUrlState } from "./use-url-state";
@@ -89,11 +92,8 @@ export function RequestsInbox({ requests, staff, serverNow, labels, currentEmail
   const urlView = params.get("view");
   const [viewPref, setViewPref] = useState<"board" | "list">("board");
   const view: "board" | "list" = urlView === "board" || urlView === "list" ? urlView : viewPref;
-  const [columnFilter, setColumnFilter] = useState<string | null>(null);
   // null = ผู้ใช้ยังไม่ได้เลือกแท็บคอลัมน์เอง → ระบบเลือกคอลัมน์แรกที่มีงานให้ (ดู mobileColumn ด้านล่าง)
   const [pickedMobileColumn, setMobileColumn] = useState<string | null>(null);
-  // บนมือถือพับตัวกรองไว้หลังปุ่มเดียว — เดิมชิปตัวกรองกินจอแรก ~4 แถวก่อนเห็นคำร้องใบแรก (วัดจริง 2569-09-26)
-  const [filtersOpen, setFiltersOpen] = useState(false);
   const openDetail = (r: Row) => router.push(`/repairs/requests/${r.id}`);
 
   // การ์ด/แถวขยับทันทีที่กด ไม่ต้องรอ server — รับได้ทั้งใบเดียวและหลายใบพร้อมกัน
@@ -204,6 +204,15 @@ export function RequestsInbox({ requests, staff, serverNow, labels, currentEmail
   };
   const onAssign = (r: Row, email: string | null) =>
     act({ id: r.id, assignedToEmail: email }, () => assignRequest(r.id, email), email ? "มอบหมายแล้ว" : "ยกเลิกการมอบหมายแล้ว");
+  // "รับเรื่อง" = มอบหมายให้ตัวเอง + ย้ายไปขั้นตรวจสอบ ในการกดครั้งเดียว (ปุ่มหลักของใบใหม่ — ดู quick-actions.ts)
+  // มอบหมายก่อนเสมอ: ถ้ามอบหมายไม่ผ่านจะไม่เปลี่ยนสถานะ ใบจึงไม่ค้างเป็น "กำลังตรวจสอบ" แบบไม่มีเจ้าของ
+  const onTake = (r: Row) => {
+    if (!currentEmail) { onStatus(r, "reviewing"); return; }
+    act({ id: r.id, status: "reviewing", assignedToEmail: currentEmail }, async () => {
+      const a = await assignRequest(r.id, currentEmail);
+      return a.success ? updateRequestStatus(r.id, "reviewing") : a;
+    }, `รับเรื่อง ${r.requestNo} แล้ว`);
+  };
 
   // ── ลบคำร้อง ──
   // ไม่ optimistic: การลบเป็นการกระทำที่ย้อนยากกว่าเปลี่ยนสถานะ ให้เห็นผลจริงจากเซิร์ฟเวอร์ก่อน
@@ -316,20 +325,27 @@ export function RequestsInbox({ requests, staff, serverNow, labels, currentEmail
   );
 
   const triage = useMemo(() => makeTriageSort(wf.isOpenish), [wf]);
-  const filtered = useMemo(() => {
-    const rows = columnFilter === null ? baseFiltered : baseFiltered.filter((r) => wf.columnOf(r) === columnFilter);
-    return [...rows].sort(triage);
-  }, [baseFiltered, columnFilter, wf, triage]);
+  const filtered = useMemo(() => [...baseFiltered].sort(triage), [baseFiltered, triage]);
 
   const colCounts = useMemo(() => {
     const c = Object.fromEntries(wf.columns.map((x) => [x.key, 0])) as Record<string, number>;
     for (const r of baseFiltered) c[wf.columnOf(r)]++;
     return c;
   }, [baseFiltered, wf]);
-  // นับจาก scoped ไม่ใช่ live — ตัวเลขบนชิปต้องตรงกับสิ่งที่จะได้จริงเมื่อกด (เดิมนับทั้งกระดานเสมอ
-  // กรอง HIS ไว้แล้วชิป "เกินกำหนด (3)" ยังนับใบของ IT รวมอยู่ด้วย กดแล้วได้ 0 ใบ)
   const overdueCount = useMemo(() => scoped.filter((r) => r.overdue).length, [scoped]);
   const kpiSlaBreachCount = useMemo(() => scoped.filter((r) => wf.kpiFilter.breached(r, nowMs)).length, [scoped, nowMs, wf]);
+  // ยังไม่จบ (ไม่อยู่ในช่องที่หุบไว้) — ฐานของชิป "ยังไม่มอบหมาย" และตัวเลขงานค้างบนหัวหน้า
+  const isDone = (r: Row) => wf.collapseColumns.includes(wf.columnOf(r));
+  const unassignedCount = useMemo(() => scoped.filter((r) => !r.assignedToEmail && !isDone(r)).length,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [scoped, wf]);
+
+  // ตัวเลขพระเอกของหน้า: งานค้างทั้งกระดาน (ไม่ขยับตามตัวกรอง — ตัวกรองมีตัวเลขของตัวเองบนชิป)
+  const hero = useMemo(() => {
+    const open = live.filter((r) => !isDone(r));
+    return { open: open.length, overdue: open.filter((r) => r.overdue).length, unassigned: open.filter((r) => !r.assignedToEmail).length };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [live, wf]);
 
   // มีตัวกรองอะไรเปิดอยู่บ้าง — ใช้บอกเหตุผลใน empty state แทนที่จะขึ้นแค่ "ไม่มีรายการที่ตรงเงื่อนไข"
   // (กรองไว้แล้วคิวว่างเคยดูเหมือนกระดานพังทั้งใบ โดยเฉพาะตอนที่ตัวกรองถูกจำไว้ข้ามการเปิดหน้า)
@@ -340,14 +356,12 @@ export function RequestsInbox({ requests, staff, serverNow, labels, currentEmail
     overdueOnly ? "เกินกำหนด" : null,
     unassignedOnly ? "ยังไม่มอบหมาย" : null,
     kpiSlaBreachOnly ? wf.kpiFilter.label : null,
-    columnFilter ? labels.status[columnFilter] ?? wf.columns.find((c) => c.key === columnFilter)?.label ?? null : null,
   ].filter(Boolean) as string[];
   const clearAllFilters = () => {
     setSearch("");
     setOverdueOnly(false);
     setUnassignedOnly(false);
     setKpiSlaBreachOnly(false);
-    setColumnFilter(null);
     setMinePref(false);
     setStreamPref(null);
     lastPushedMine.current = null;
@@ -356,109 +370,111 @@ export function RequestsInbox({ requests, staff, serverNow, labels, currentEmail
     setUrl({ q: null, mine: null, stream: null });
   };
 
-  // จอเล็กแสดงทีละคอลัมน์ — เดิมเปิดมาที่ "ใหม่" เสมอ ถ้าว่างผู้ใช้เห็นกระดานเปล่าทั้งที่คอลัมน์อื่นมีงาน
-  // (เจอจริง: "ใหม่ (0)" ขณะ "รออะไหล่ (1)") เลือกคอลัมน์แรกที่มีงานให้ จนกว่าผู้ใช้จะกดแท็บเอง
+  // จอแคบแสดงทีละช่อง — เลือกช่องแรกที่มีงานให้ จนกว่าผู้ใช้จะกดแท็บเอง
+  // (เดิมเปิดมาที่ "ใหม่" เสมอ ถ้าว่างผู้ใช้เห็นกระดานเปล่าทั้งที่ช่องอื่นมีงาน)
   const mobileColumn = pickedMobileColumn
     ?? wf.columns.find((c) => (colCounts[c.key] ?? 0) > 0)?.key
     ?? wf.columns[0]?.key
     ?? "new";
 
-  // จำนวนตัวกรองที่เปิดอยู่ (ไม่นับคำค้นและคอลัมน์ ซึ่งมองเห็นอยู่แล้วนอกแผงที่พับ) — โชว์บนปุ่ม "ตัวกรอง"
-  const hiddenFilterCount = [mineOnly, !!streamFilter, overdueOnly, unassignedOnly, kpiSlaBreachOnly].filter(Boolean).length;
-
-  // คอลัมน์ที่ผูกกับสถานะใช้ป้ายที่ตั้งค่าได้; "repairing" เป็น pseudo-status ไม่มีใน labels → ใช้ default
-  const colLabel = (c: KanbanColumn<string>) => labels.status[c.key] ?? c.label;
+  const showStreams = streamOptions.length > 1;
 
   return (
     <RequestWorkflowProvider value={wf}>
     <TicketLabelsProvider value={labels}>
     <ConvertProvider value={setConvertTarget}>
-    <div className="space-y-3">
-      {/* ---------- toolbar ---------- */}
-      <div className="flex flex-col gap-2">
-        {/* แถวที่ 1: ค้นหา + สลับมุมมอง — ไม่ wrap เดิม: ช่องค้นหา + ลิงก์ประวัติ (shrink-0) + ปุ่มสลับ
-            บอร์ด/รายการ รวมกันกว้างกว่าจอมือถือ 320-412px แน่นอน ปุ่มสลับมุมมองท้ายแถวเลยล้นขอบขวาแล้ว
-            โดน overflow-hidden ของ layout ตัดหายเงียบๆ (ผู้ใช้แจ้ง 2569-08-28 — สแกนหน้านี้ที่ 320-412px) */}
-        <div className="flex flex-wrap items-center gap-2">
-          {/* มือถือ: ช่องค้นหาเต็มแถว (basis-full) — เดิมแชร์แถวกับปุ่มประวัติ+ตัวกรอง เหลือกว้างจนข้อความในช่อง
-              ถูกตัดเหลือ "ค้นหา: เลขคำร้" (ไล่ดูหน้างานบริการบนมือถือ 2569-09-29) ปุ่มอื่นลงไปแถวที่ 2 เรียง
-              บอร์ด/รายการ → ประวัติ → ตัวกรอง (order-*) · จอ sm ขึ้นไปกลับเป็นแถวเดียวลำดับเดิม */}
-          <div className="relative basis-full sm:flex-initial sm:basis-auto">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-            <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="ค้นหา: เลขคำร้อง / ชื่อ / แผนก / รายละเอียด…" aria-label="ค้นหาคำร้อง" className="w-full pl-8 sm:w-72" />
-          </div>
-
-          {/* หน้านี้โชว์เฉพาะคำร้องปิดแล้วในช่วง retentionDays ล่าสุด (ตั้งค่าที่ /settings/service-desk) —
-              ลิงก์นี้พาไปดูคำร้องปิดแล้วทั้งหมดแบบไม่จำกัดช่วงเวลา · กระดานที่ยังไม่มีหน้าประวัติของตัวเอง
-              (HIS/CRM) เว้นว่างไว้ ปุ่มสลับมุมมองเลื่อนไปชิดขวาแทนด้วย ml-auto ของตัวเอง */}
+    <RequestActionsProvider value={{ onTake, onStatus }}>
+    <div className="nxr">
+      <div className="nxr-wrap nx-enter">
+        {/* ---------- ค้นหา + ประวัติ + สลับมุมมอง ---------- */}
+        <div className="nxr-bar">
+          <label className="nxr-search">
+            <span className="nx-sr">ค้นหาคำร้อง</span>
+            <Search aria-hidden="true" />
+            <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="ค้นหา เลขคำร้อง ชื่อ แผนก รายละเอียด" />
+          </label>
+          <span className="nxr-sp" />
+          {/* กระดานนี้โชว์งานที่ปิดแล้วเฉพาะช่วง retentionDays ล่าสุด — ลิงก์นี้พาไปดูทั้งหมดแบบไม่จำกัดช่วงเวลา */}
           {history && (
-            <Link href={history} aria-label="ประวัติคำร้องปิดแล้วทั้งหมด" title="ประวัติคำร้องปิดแล้วทั้งหมด"
-              className="order-2 ml-auto flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-border px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground sm:order-none sm:min-h-0 sm:min-w-0">
-              <History className="h-4 w-4 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
-              {/* มือถือเหลือไอคอนอย่างเดียว (ชื่อเต็มอยู่ใน aria-label/title) ให้แถวที่ 2 พอดีจอ 360px ไม่ตกเป็นแถวที่ 3 */}
-              <span className="hidden sm:inline" aria-hidden="true">ประวัติคำร้องปิดแล้วทั้งหมด</span>
+            <Link href={history} className="nxr-link" aria-label="ประวัติคำร้องที่ปิดแล้วทั้งหมด" title="ประวัติคำร้องที่ปิดแล้วทั้งหมด">
+              <History aria-hidden="true" /><span>ประวัติที่ปิดแล้วทั้งหมด</span>
             </Link>
           )}
-
-          {/* ปุ่มเปิด/พับตัวกรอง — เฉพาะจอเล็ก (sm ขึ้นไปตัวกรองกางตลอดเหมือนเดิม) */}
-          <button type="button" onClick={() => setFiltersOpen((v) => !v)} aria-expanded={filtersOpen} aria-controls="requests-filters"
-            className={cn("order-3 flex min-h-11 items-center gap-1.5 rounded-xl border px-2.5 text-xs font-medium transition-colors sm:hidden",
-              hiddenFilterCount > 0 ? "border-primary/40 bg-primary/10 text-primary" : "border-border text-muted-foreground")}>
-            <SlidersHorizontal className="h-3.5 w-3.5" /> ตัวกรอง{hiddenFilterCount > 0 ? ` (${hiddenFilterCount})` : ""}
-          </button>
-
-          <div className={cn("order-1 flex items-center gap-0.5 rounded-xl border border-border p-0.5 sm:order-none", !history && "sm:ml-auto")} role="group" aria-label="รูปแบบการแสดงผล">
-            {([["board", LayoutGrid, "บอร์ด"], ["list", List, "รายการ"]] as const).map(([v, Icon, label]) => (
-              <button key={v} onClick={() => switchView(v)} aria-pressed={view === v}
-                className={cn("flex min-h-11 items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 sm:min-h-0",
-                  view === v ? "bg-primary/15 text-primary" : "text-muted-foreground hover:text-foreground")}>
-                <Icon className="h-3.5 w-3.5" /> {label}
-              </button>
-            ))}
+          <div className="nx-seg nxr-seg" role="group" aria-label="รูปแบบการแสดงผล">
+            <button type="button" onClick={() => switchView("board")} aria-pressed={view === "board"}>บอร์ด</button>
+            <button type="button" onClick={() => switchView("list")} aria-pressed={view === "list"}>รายการ</button>
           </div>
         </div>
 
-        {/* แถวที่ 2: ขอบเขตงานที่ดู (ใคร/หมวดไหน) — ใช้ร่วมกันทั้งสองโหมด อยู่เหนือตัวกรองขั้นของงานเสมอ
-            เพราะเป็นคำถามที่ต้องตอบก่อน ("งานของใคร" มาก่อน "อยู่ขั้นไหน") */}
-        <div id="requests-filters" className={cn("flex-col gap-2 sm:flex", filtersOpen ? "flex" : "hidden")}>
-          <ScopeFilters
-            mineOnly={mineOnly} onMineOnly={setMineOnly} mineCount={mineCount} canFilterMine={!!currentEmail}
-            streamOptions={streamOptions} streamFilter={streamFilter} onStreamFilter={setStreamFilter}
-            allCount={baseSearched.length}
-          />
-
-          {/* แถวที่ 3: ตัวกรองขั้นของงานสำหรับบอร์ด (โหมดรายการมี tab ของตัวเองใน RequestList) */}
-          {view === "board" && (
-            <BoardFilters
-              overdueOnly={overdueOnly} onOverdueOnly={setOverdueOnly}
-              unassignedOnly={unassignedOnly} onUnassignedOnly={setUnassignedOnly}
-              kpiSlaBreachOnly={kpiSlaBreachOnly} onKpiSlaBreachOnly={setKpiSlaBreachOnly}
-              columnFilter={columnFilter} onColumnFilter={setColumnFilter}
-              colCounts={colCounts} overdueCount={overdueCount} kpiSlaBreachCount={kpiSlaBreachCount}
-            />
-          )}
+        {/* ---------- ตัวเลขงานค้าง + ตัวกรอง ---------- */}
+        <div className="nxr-sum">
+          <div className={cn("nxr-hero", hero.overdue > 0 && "crit")}>
+            <b>{hero.open}</b>
+            <div>
+              <strong>งานค้างตอนนี้</strong>
+              <span>
+                {hero.overdue > 0 ? `เกินกำหนด ${hero.overdue} ใบ` : "ไม่มีใบเกินกำหนด"}
+                {" · "}
+                {hero.unassigned > 0 ? `ยังไม่มีคนรับ ${hero.unassigned} ใบ` : "มีคนรับครบทุกใบ"}
+              </span>
+            </div>
+          </div>
+          <div className="nxr-filters" role="group" aria-label="ตัวกรอง">
+            {currentEmail && (
+              <button type="button" className="nxr-chip" onClick={() => setMineOnly(!mineOnly)} aria-pressed={mineOnly}>งานของฉัน<i>{mineCount}</i></button>
+            )}
+            {/* ประเภทคำร้อง — โผล่เฉพาะกระดานที่มีมากกว่า 1 ประเภทปนกัน · "ทั้งหมด" ต้องเป็นชิปจริง เพราะตัวกรองนี้ถูกจำข้ามการเปิดหน้า */}
+            {showStreams && (
+              <>
+                <button type="button" className="nxr-chip" onClick={() => setStreamFilter(null)} aria-pressed={streamFilter === null}>ทุกประเภท<i>{baseSearched.length}</i></button>
+                {streamOptions.map((s) => (
+                  <button key={s.code} type="button" className="nxr-chip" style={{ "--c": stageVar(s.accent) } as CSSProperties}
+                    onClick={() => setStreamFilter(streamFilter === s.code ? null : s.code)} aria-pressed={streamFilter === s.code}>
+                    <span className="nxr-dot" aria-hidden="true" />{s.name}<i>{s.count}</i>
+                  </button>
+                ))}
+              </>
+            )}
+            {/* ตัวกรองด่วนของกระดาน — โหมดรายการมีชิปขั้นของงานของตัวเอง (เกินกำหนด/ยังไม่มอบหมาย อยู่ในนั้น) */}
+            {view === "board" && (
+              <>
+                <button type="button" className={cn("nxr-chip", overdueCount > 0 && "alert")} onClick={() => setOverdueOnly(!overdueOnly)} aria-pressed={overdueOnly}>เกินกำหนด<i>{overdueCount}</i></button>
+                <button type="button" className="nxr-chip" onClick={() => setUnassignedOnly(!unassignedOnly)} aria-pressed={unassignedOnly}>ยังไม่มอบหมาย<i>{unassignedCount}</i></button>
+                {/* ให้ผลตรงกับ KPI ของทีมนั้น — IT = M2 (แก้ไขเสร็จ) · โปรแกรมเมอร์ = P1 (ตอบรับ) ดู workflow.tsx */}
+                <button type="button" className={cn("nxr-chip", kpiSlaBreachCount > 0 && "alert")} onClick={() => setKpiSlaBreachOnly(!kpiSlaBreachOnly)} aria-pressed={kpiSlaBreachOnly}>{wf.kpiFilter.label}<i>{kpiSlaBreachCount}</i></button>
+              </>
+            )}
+          </div>
         </div>
-      </div>
 
-      {/* ---------- แท็บคอลัมน์ (เฉพาะจอเล็ก โหมดบอร์ด) ---------- */}
-      {view === "board" && (
-        <KanbanColumnTabs columns={wf.columns} value={mobileColumn} onChange={setMobileColumn} counts={colCounts} labelOf={colLabel} />
-      )}
-
-      {/* ---------- เนื้อหา ---------- */}
-      {view === "board" ? (
-        filtered.length === 0 ? (
-          <EmptyBoard filters={activeFilterLabels} onClear={clearAllFilters} />
+        {/* ---------- เนื้อหา ---------- */}
+        {view === "board" ? (
+          <div>
+            {/* แท็บช่อง — เฉพาะจอแคบ (กระดานแสดงทีละช่อง) */}
+            <div className="nxr-tabs">
+              <ScrollRow label="ช่องของกระดาน" activeKey={mobileColumn} edge="page" innerClassName="gap-2 pb-0.5">
+                {wf.columns.map((c) => (
+                  <button key={c.key} type="button" className="nxr-chip" style={{ "--c": stageVar(c.accent) } as CSSProperties}
+                    onClick={() => setMobileColumn(c.key)} aria-pressed={mobileColumn === c.key}>
+                    <span className="nxr-dot" aria-hidden="true" />{labels.status[c.key] ?? c.label}<i>{colCounts[c.key] ?? 0}</i>
+                  </button>
+                ))}
+              </ScrollRow>
+            </div>
+            {filtered.length === 0 ? (
+              <EmptyBoard filters={activeFilterLabels} onClear={clearAllFilters} />
+            ) : (
+              <RequestBoard rows={filtered} staff={staff} nameOf={nameOf} nowMs={nowMs} busyIds={busyIds}
+                onOpen={openDetail} onStatus={onStatus} onAssign={onAssign} onDropCard={onDropCard} mobileColumn={mobileColumn} />
+            )}
+          </div>
         ) : (
-          <RequestBoard rows={filtered} staff={staff} nameOf={nameOf} nowMs={nowMs} busyIds={busyIds}
-            onOpen={openDetail} onStatus={onStatus} onAssign={onAssign} onDropCard={onDropCard} mobileColumn={mobileColumn} />
-        )
-      ) : (
-        <RequestList rows={scoped} staff={staff} nameOf={nameOf} nowMs={nowMs} busyIds={busyIds}
-          onOpen={openDetail} onStatus={onStatus} onAssign={onAssign}
-          onBulkStatus={onBulkStatus} onBulkAssign={onBulkAssign} onDelete={setToDelete}
-          searching={search.trim() !== ""} historyHref={history} />
-      )}
+          <RequestList rows={scoped} staff={staff} nameOf={nameOf} nowMs={nowMs} busyIds={busyIds}
+            onOpen={openDetail} onStatus={onStatus} onAssign={onAssign}
+            onBulkStatus={onBulkStatus} onBulkAssign={onBulkAssign} onDelete={setToDelete}
+            searching={search.trim() !== ""} historyHref={history} />
+        )}
+      </div>
 
       <ConfirmDialog
         open={toDelete !== null}
@@ -494,6 +510,7 @@ export function RequestsInbox({ requests, staff, serverNow, labels, currentEmail
         />
       )}
     </div>
+    </RequestActionsProvider>
     </ConvertProvider>
     </TicketLabelsProvider>
     </RequestWorkflowProvider>
@@ -502,22 +519,18 @@ export function RequestsInbox({ requests, staff, serverNow, labels, currentEmail
 
 /**
  * กระดานว่าง — ต้องบอกเสมอว่า "ว่างเพราะกรองอะไรอยู่" ไม่ใช่แค่ "ไม่มีรายการ"
- * ตั้งแต่ตัวกรองประเภทคำร้องถูกจำข้ามการเปิดหน้า (STREAM_KEY / ค่าเริ่มต้นตามเจ้าของ stream)
- * คนที่เปิดมาเจอกระดานว่างอาจไม่รู้ตัวเลยว่ามีตัวกรองติดอยู่จากครั้งก่อน
+ * ตัวกรองประเภทคำร้องถูกจำข้ามการเปิดหน้า คนที่เปิดมาเจอกระดานว่างอาจไม่รู้ตัวว่ามีตัวกรองติดอยู่จากครั้งก่อน
  */
 function EmptyBoard({ filters, onClear }: { filters: string[]; onClear: () => void }) {
   return (
-    <Card className="flex flex-col items-center gap-2 p-8 text-center">
-      <p className="text-sm text-muted-foreground">ไม่มีรายการที่ตรงเงื่อนไข</p>
+    <div className="nxr-none">
+      <p>ไม่มีรายการที่ตรงเงื่อนไข</p>
       {filters.length > 0 && (
         <>
-          <p className="text-2xs text-muted-foreground">กรองอยู่: {filters.join(" · ")}</p>
-          <button type="button" onClick={onClear}
-            className="mt-1 flex min-h-11 items-center rounded-xl border border-border px-3 text-xs font-medium text-foreground transition-colors hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 sm:min-h-9">
-            ล้างตัวกรองทั้งหมด
-          </button>
+          <p className="f">กรองอยู่: {filters.join(" · ")}</p>
+          <button type="button" className="nxr-btn" onClick={onClear}>ล้างตัวกรองทั้งหมด</button>
         </>
       )}
-    </Card>
+    </div>
   );
 }

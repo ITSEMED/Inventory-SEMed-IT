@@ -1,5 +1,7 @@
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
+import { nxFontVars } from "@/styles/nx-fonts";
+import { NxFx } from "@/components/nx/nx-fx";
 import { TopBar } from "@/components/layout/topbar";
 import { getSignedUrls } from "@/lib/media";
 import { getTicketConfig } from "@/lib/ticket-config";
@@ -61,8 +63,10 @@ export default async function RequestDetailPage({ params }: { params: Promise<{ 
       />
       {/* ปุ่มกลับอยู่ใน RequestDetailPanel แล้ว (ดู BackLink ในไฟล์นั้น)
           อย่าเพิ่มที่นี่อีก — จะกลายเป็นสองปุ่มซ้อนกัน */}
-      <div className="flex-1 p-6">
+      <div className={`flex-1 ${nxFontVars}`}>
         <BusinessHoursProvider value={toBusinessHoursDto(bh.config)}>
+        <div className="nasx">
+        <NxFx />
         <RequestDetailPanel
           request={row}
           staff={staff}
@@ -72,6 +76,7 @@ export default async function RequestDetailPage({ params }: { params: Promise<{ 
           existingIncidentId={existingIncident?.id ?? null}
           streamOptions={streams}
         />
+        </div>
         </BusinessHoursProvider>
       </div>
     </div>

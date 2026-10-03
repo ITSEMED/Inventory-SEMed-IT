@@ -1,39 +1,47 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useState, useTransition, type CSSProperties, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { toast } from "sonner";
-import { BackLink } from "@/components/ui/back-link";
-import { Badge } from "@/components/ui/badge";
+import { ArrowLeft, ArrowRight, Ban, Check, CirclePause, Printer, RotateCcw, Wrench } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Textarea } from "@/components/ui/textarea";
 import { Field } from "@/components/ui/field";
-import { Card, CardTitle } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { usePrompt } from "@/components/ui/use-confirm";
 import { cn, formatDate, formatDateTime, TH_TIME_ZONE } from "@/lib/utils";
 import {
   updateRequestStatus, setRequestUrgency, setRequestImpact, assignRequest, setRequestResolution,
-  deleteRequest, reopenRequest, transferRequestStream,
+  deleteRequest, reopenRequest, transferRequestStream, declineRequest,
   setRequestCommittedDueDate,
 } from "@/lib/actions/repair-requests";
+import { escalateRequestToIncident } from "@/lib/actions/incidents";
 import { RepairComments, type RepairCommentItem } from "@/components/repairs/repair-comments";
-import { ConvertToTicketDialog } from "./convert-to-ticket-dialog";
-import { Settings2, Trash2, Wrench, RotateCcw, Phone, MapPin, CalendarDays, Building2, Link2, Check, Timer, Radio, PauseCircle, Printer, MoreHorizontal, ChevronDown } from "lucide-react";
-import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
+import { useBusinessHours } from "@/components/business-hours-provider";
 import { fmtBusinessMinutes } from "@/lib/business-minutes-format";
-import type { RequestPriority, IncidentCategory } from "@prisma/client";
-import { EDITABLE_STATUSES, PRIORITY_META, REPAIR_STATUS, STATUS_META, fmtDue, isOpenish, type EditableStatus, type Row, type Staff } from "./shared";
-import { PROGRAMMER_EDITABLE_STATUSES, isProgrammerStream, streamBoardHref } from "@/lib/programmer-workflow";
-import { StreamBadge } from "./stream-badge";
+import { formatTrackToken } from "@/lib/track-token";
 import { IMPACT_META, URGENCY_META, computePriority, type PriorityLevel } from "@/lib/request-priority";
+import {
+  PROGRAMMER_COLUMNS, PROGRAMMER_EDITABLE_STATUSES, PROGRAMMER_WORKFLOW_STEPS,
+  isProgrammerStream, programmerStepIndexOf, streamBoardHref,
+} from "@/lib/programmer-workflow";
+import type { RequestPriority, IncidentCategory } from "@prisma/client";
+import {
+  COLUMNS, EDITABLE_STATUSES, PRIORITY_META, REPAIR_STATUS, STATUS_META, WORKFLOW_STEPS,
+  fmtDue, isOpenish, stepIndexOf, priorityOriginTitle, type EditableStatus, type Row, type Staff,
+} from "./shared";
+import { ConvertToTicketDialog } from "./convert-to-ticket-dialog";
+import { useTicketLabels } from "./ticket-labels";
+import { fmtRelDue, slaProgress } from "./list-logic";
+import { quickActionsFor, stageVar, type QuickAction } from "./quick-actions";
+import "@/styles/nx-theme.css";
+import "@/components/service-desk/nx-requests.css";
 
-/** "รวมใช้เวลา" ตั้งแต่แจ้ง (createdAt) ถึงปิดคำร้อง (closedAt) — closedAt เก็บอยู่แล้วในฐานข้อมูล
- *  (ใช้ตัดสิน "ปิดภายใน/เกิน SLA" ด้านล่างอยู่แล้ว) แค่ยังไม่เคยแปลงเป็นระยะเวลาที่อ่านง่ายให้เห็นตรงนี้
- *  (ผู้ใช้ถาม 2569-09-03) ไม่ปัดเป็นวันอย่างเดียวเพราะคำร้องส่วนใหญ่ปิดวันเดียวกัน ต้องละเอียดถึงชั่วโมง/นาที */
+/** "รวมใช้เวลา" ตั้งแต่แจ้งถึงปิดคำร้อง — ละเอียดถึงชั่วโมง/นาทีเพราะคำร้องส่วนใหญ่ปิดวันเดียวกัน */
 function formatDurationTH(fromIso: string, toIso: string): string {
   const ms = new Date(toIso).getTime() - new Date(fromIso).getTime();
   const totalMinutes = Math.max(0, Math.round(ms / 60000));
@@ -46,27 +54,32 @@ function formatDurationTH(fromIso: string, toIso: string): string {
   if (days === 0 && minutes > 0) parts.push(`${minutes} นาที`);
   return parts.length ? parts.join(" ") : "ไม่ถึง 1 นาที";
 }
-import { RequestTracker } from "@/components/repairs/request-tracker";
-import { useTicketLabels } from "./ticket-labels";
-import { SlaBar } from "./sla-bar";
-import { formatTrackToken } from "@/lib/track-token";
-import { escalateRequestToIncident } from "@/lib/actions/incidents";
 
 const KPI_MONTH_FMT = new Intl.DateTimeFormat("th-TH", { timeZone: TH_TIME_ZONE, month: "long", year: "numeric" });
+const SHORT_DT = new Intl.DateTimeFormat("th-TH", { timeZone: TH_TIME_ZONE, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
+const ACTION_ICON: Record<QuickAction["kind"], ReactNode> = {
+  take: <Check aria-hidden="true" />, status: <ArrowRight aria-hidden="true" />,
+  ticket: <Wrench aria-hidden="true" />, decline: <Ban aria-hidden="true" />,
+};
+
+/**
+ * หน้ารายละเอียดคำร้อง (ธีม nx) — ใช้ร่วมทั้งคำร้อง IT และ HIS/CRM (ขั้นของงาน/สถานะเลือกตาม stream)
+ * ลำดับการอ่าน: อาการ → ใครแจ้ง ที่ไหน → อยู่ขั้นไหน + ทำอะไรต่อ → เวลาที่เหลือ → ที่เหลือเป็นแถวคู่สูงเท่ากัน
+ * แบบที่อนุมัติ: docs/mockups/requests-board-nx-minimal.html
+ */
 export function RequestDetailPanel({ request, staff, vendorNames, comments, currentEmail, existingIncidentId, streamOptions, onCommentsChanged }: {
   request: Row; staff: Staff[]; vendorNames: string[]; comments: RepairCommentItem[]; currentEmail: string | null;
   /** เคยถูกยกระดับเป็นเหตุขัดข้องระบบ (KPI M3) ไปแล้วหรือยัง — null = ยังไม่เคย */
   existingIncidentId?: number | null;
-  /** ประเภทคำร้องที่เปิดใช้งานอยู่ — ใช้ทำเมนู "ย้ายประเภท" (ไม่ส่งมา = ซ่อนปุ่มนั้นทั้งอัน) */
+  /** ประเภทคำร้องที่เปิดใช้งานอยู่ — ใช้ทำเมนู "ย้ายประเภท" (ไม่ส่งมา = ซ่อน) */
   streamOptions?: { code: string; name: string }[];
-  // เดิมมี prop variant: "panel" | "full" — พาเนลขวาถูกตัดออกไปแล้ว เหลือแต่หน้าเต็ม
-  // สาขา "panel" จึงกลายเป็นโค้ดตายทั้งชุด (ตรวจแล้วไม่มีใครเรียก) ตัดทิ้งพร้อม prop
-  /** "panel" เท่านั้น: comments เป็น client state ใน RequestList — เรียกเพื่อ refetch หลังเพิ่ม/ลบความคิดเห็น */
   onCommentsChanged?: () => void;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
+  const { prompt, dialog: promptDialog } = usePrompt();
+  const bh = useBusinessHours();
   const [note, setNote] = useState(request.resolutionNote ?? "");
   // ร่างค่า "ผลกระทบ" ที่กำลังจะแก้ — แยกจากค่าจริงเพราะต้องกรอกเหตุผลก่อนถึงจะบันทึกได้
   const [impactDraft, setImpactDraft] = useState<PriorityLevel>((request.impact as PriorityLevel) ?? "medium");
@@ -75,45 +88,32 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
   const [linkCopied, setLinkCopied] = useState(false);
   const [escalateCategory, setEscalateCategory] = useState<IncidentCategory>("network");
   const [descExpanded, setDescExpanded] = useState(false);
-  // ฟอร์มแปลงเป็นใบซ่อมพับไว้ก่อน — ใช้เฉพาะตอนถือเครื่องอยู่ตรงหน้า แต่เดิมกางตลอด ~870px บนมือถือ
   const [convertOpen, setConvertOpen] = useState(false);
-  // เกณฑ์คร่าว ๆ ว่าข้อความน่าจะเกิน 2 บรรทัดของพาดหัว (มีขึ้นบรรทัดใหม่ หรือยาวเกิน ~70 ตัวอักษร)
-  const descIsLong = (request.description ?? "").length > 70 || (request.description ?? "").includes("\n");
+  const descIsLong = (request.description ?? "").length > 110 || (request.description ?? "").includes("\n");
 
-  function onEscalate() {
-    start(async () => {
-      const r = await escalateRequestToIncident({ requestId: request.id, category: escalateCategory });
-      if (r.success) { toast.success("ยกระดับเป็นเหตุขัดข้องระบบแล้ว — แก้เวลา/สาเหตุต่อได้ที่ /incidents"); router.refresh(); }
-      else toast.error(r.error ?? "ยกระดับไม่สำเร็จ");
-    });
-  }
-
-  async function copyTrackLink() {
-    if (!request.trackToken) return;
-    try {
-      await navigator.clipboard.writeText(`${window.location.origin}/track/${request.trackToken}`);
-      setLinkCopied(true);
-      setTimeout(() => setLinkCopied(false), 1500);
-    } catch { /* ignore */ }
-  }
-
-  const { priority: prioLabels, status: statusLabels } = useTicketLabels();
-  const sm = STATUS_META[request.status] ?? STATUS_META.new;
-  const pm = PRIORITY_META[request.priority] ?? PRIORITY_META.medium;
-
-  // นาฬิกาสำหรับแถบ SLA — เริ่มที่ null แล้วเซ็ตหลัง mount เพราะ Date.now() ฝั่ง server กับ client
-  // ไม่มีวันตรงกัน ถ้า render แถบตั้งแต่รอบแรกจะ hydration mismatch ทันที
-  // (หน้ารายการมี nowMs ส่งมาให้อยู่แล้ว แต่ /repairs/requests/[requestId] เป็น server page ไม่มี)
+  // นาฬิกาสำหรับ SLA — เริ่มที่ null แล้วเซ็ตหลัง mount (Date.now() ฝั่ง server กับ client ไม่ตรงกัน = hydration mismatch)
   const [nowMs, setNowMs] = useState<number | null>(null);
   useEffect(() => {
     setNowMs(Date.now());
     const id = setInterval(() => setNowMs(Date.now()), 60_000);
     return () => clearInterval(id);
   }, []);
+
+  const { priority: prioLabels, status: statusLabels } = useTicketLabels();
   const statusLabel = (k: string) => statusLabels[k] ?? STATUS_META[k]?.label ?? k;
   const prioLabel = (k: string) => prioLabels[k] ?? PRIORITY_META[k]?.short ?? k;
   const attachments = request.attachments.filter(Boolean) as string[];
   const extras = request.extraData ? Object.entries(request.extraData) : [];
+
+  // ขั้นของงานต้องตรงกับ workflow ของ stream นั้น (IT กับ HIS/CRM คนละชุด — ดู lib/programmer-workflow.ts)
+  const programmer = isProgrammerStream(request.streamCode);
+  const steps = programmer ? PROGRAMMER_WORKFLOW_STEPS : WORKFLOW_STEPS;
+  const current = programmer ? programmerStepIndexOf(request.status) : stepIndexOf(request.status);
+  const closed = request.status === "closed";
+  const accent = (programmer ? PROGRAMMER_COLUMNS : COLUMNS).find((c) => c.key === request.status)?.accent ?? "amber";
+  const tone = stageVar(accent);
+  // เวลาที่ระบบเก็บจริงมีแค่ 3 จุด — ขั้นที่ไม่มีเวลาห้ามเดา
+  const timeOf = (key: string) => (key === "new" ? request.createdAt : key === "reviewing" ? request.respondedAt : key === "closed" ? request.closedAt : null);
 
   function apply(fn: () => Promise<{ success: boolean; error?: string }>, ok?: string) {
     start(async () => { const r = await fn(); if (r.success) { if (ok) toast.success(ok); router.refresh(); } else toast.error(r.error ?? "ผิดพลาด"); });
@@ -125,309 +125,328 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
       else toast.error(r.error ?? "ผิดพลาด");
     });
   }
-  // ก่อนหน้านี้หน้านี้มีข้อความยืนยันลบของตัวเอง ("กู้คืนไม่ได้") ที่เขียนไว้ตั้งแต่ก่อนมีระบบถังขยะ
-  // ไม่ได้อัปเดตตอน deleteRequest เปลี่ยนเป็น soft-delete (deletedAt) แล้ว — ขัดกับข้อความที่ถูกต้อง
-  // ในหน้ารายการ (requests-inbox.tsx) ที่บอกว่ากู้คืนได้จากถังขยะ ผู้ใช้จะได้ข้อมูลไม่ตรงกันขึ้นกับว่า
-  // ลบจากหน้าไหน ตอนนี้ใช้ <ConfirmDialog> เดียวกับหน้ารายการเป๊ะ (ทั้งข้อความและ dialog semantics/focus trap)
+  function onEscalate() {
+    apply(() => escalateRequestToIncident({ requestId: request.id, category: escalateCategory }), "ยกระดับเป็นเหตุขัดข้องระบบแล้ว — แก้เวลา/สาเหตุต่อได้ที่ /incidents");
+  }
+  async function copyTrackLink() {
+    if (!request.trackToken) return;
+    try {
+      await navigator.clipboard.writeText(`${window.location.origin}/track/${request.trackToken}`);
+      setLinkCopied(true);
+      setTimeout(() => setLinkCopied(false), 1500);
+    } catch { /* ignore */ }
+  }
+  async function onDecline() {
+    const reason = await prompt({
+      title: `ไม่รับดำเนินการ ${request.requestNo}`,
+      label: "เหตุผลที่ไม่รับ",
+      description: "ปิดคำร้องนี้ และผู้แจ้งจะเห็นเหตุผลในหน้าติดตาม (เปิดเคสใหม่ภายหลังได้)",
+      placeholder: "เช่น ซ้ำกับคำร้องอื่น / ไม่ใช่ปัญหาของระบบ / นอกขอบเขตงาน IT",
+      confirmLabel: "ไม่รับและปิดคำร้อง",
+    });
+    if (reason == null) return;
+    apply(() => declineRequest(request.id, reason), `ปิดคำร้อง ${request.requestNo} (ไม่รับดำเนินการ)`);
+  }
+  function runAction(a: QuickAction) {
+    if (a.kind === "ticket") { setConvertOpen(true); return; }
+    if (a.kind === "decline") { void onDecline(); return; }
+    if (a.kind === "take") {
+      // มอบหมายก่อนเสมอ: ถ้ามอบหมายไม่ผ่านจะไม่เปลี่ยนสถานะ
+      apply(async () => {
+        if (currentEmail) { const r = await assignRequest(request.id, currentEmail); if (!r.success) return r; }
+        return updateRequestStatus(request.id, "reviewing");
+      }, "รับเรื่องแล้ว");
+      return;
+    }
+    apply(() => updateRequestStatus(request.id, a.status as EditableStatus), "อัปเดตสถานะแล้ว");
+  }
+
+  // ปุ่ม "ทำอะไรต่อ" — เปิดใบซ่อมมีความหมายเฉพาะอุปกรณ์ IT (server ปฏิเสธ stream อื่นอยู่แล้ว)
+  const actions = quickActionsFor(programmer ? "programmer" : "it", request.status)
+    .filter((a) => a.kind !== "ticket" || request.streamCode === "it_support");
+
+  // เวลาที่เหลือ (ตัวเลขพระเอกของการ์ด SLA)
+  const openish = isOpenish(request.status);
+  const due = nowMs !== null && openish ? fmtRelDue(request.dueDate, nowMs, false, bh) : null;
+  const pct = nowMs !== null && openish ? slaProgress(request.createdAt, request.dueDate, nowMs, bh) : 1;
+  const slaTone = !openish ? "var(--nx-soft)" : due?.overdue ? "var(--nx-crit)" : pct >= 0.75 ? "var(--nx-warn)" : "var(--nx-ok)";
+  const slaBig = closed ? "ปิดงานแล้ว" : !openish ? "นาฬิกาหยุด" : due ? due.text.replace(/^เหลือ /, "") : "…";
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        {/* กลับไปกระดานของ stream นั้น ไม่ใช่บอร์ด IT เสมอ (ดู streamBoardHref) */}
-        <BackLink href={streamBoardHref(request.streamCode)} label="กลับ" className="w-fit" />
-        {/* ปุ่มลบเคยวางโล่ง ๆ ข้างปุ่มกลับ — บนมือถือแถวบนคือที่นิ้วโป้งกดบ่อยที่สุด เลยย้ายเข้าเมนู ⋯
-            (ยังอยู่แถบบนขวาเหมือนเดิม หาเจอ แต่ต้องกด 2 ครั้ง + ConfirmDialog อีกชั้น) — 2569-09-26 */}
-        <div className="flex items-center gap-2">
-          {/* มือถือ: ปุ่มพิมพ์ย้ายเข้าเมนู ⋯ (พิมพ์จากมือถือแทบไม่มีใครใช้ แต่กินแถวบนสุด) — 2569-09-29 */}
-          <Link href={`/repairs/requests/${request.id}/print`} className="hidden h-11 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-xs font-medium text-foreground hover:bg-foreground/[0.04] sm:inline-flex sm:h-8">
-            <Printer className="h-3.5 w-3.5" aria-hidden /> พิมพ์ใบรับแจ้ง
+    <div className="nxr">
+      <div className="nxr-wrap nx-enter nxr-detail">
+        <div className="nxr-dhead">
+          {/* กลับไปกระดานของ stream นั้น ไม่ใช่บอร์ด IT เสมอ (ดู streamBoardHref) */}
+          <Link href={streamBoardHref(request.streamCode)} className="nxr-link"><ArrowLeft aria-hidden="true" />กลับกระดาน</Link>
+          <span className="no" translate="no">{request.requestNo}</span>
+          <Link href={`/repairs/requests/${request.id}/print`} className="nxr-link" aria-label="พิมพ์ใบรับแจ้ง">
+            <Printer aria-hidden="true" /><span>พิมพ์ใบรับแจ้ง</span>
           </Link>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" aria-label="ตัวเลือกเพิ่มเติม" disabled={pending}>
-                <MoreHorizontal className="h-4 w-4" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem asChild className="min-h-11 text-sm sm:hidden">
-                <Link href={`/repairs/requests/${request.id}/print`}><Printer className="h-4 w-4 text-muted-foreground" aria-hidden /> พิมพ์ใบรับแจ้ง</Link>
-              </DropdownMenuItem>
-              <DropdownMenuItem className="min-h-11 text-sm text-destructive focus:bg-destructive/10 focus:text-destructive sm:min-h-0 sm:text-xs" onSelect={() => setConfirmDel(true)}>
-                <Trash2 className="h-3.5 w-3.5" /> ลบคำร้อง
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
         </div>
-      </div>
 
-      {/* คนเปิดพาเนลอยากรู้ก่อนว่า "เรื่องอะไร" ไม่ใช่ "เลขอะไร" — อาการจึงเป็นพาดหัว
-          ส่วนเลขคำร้องลดเป็นบรรทัดกำกับด้านบน (เดิมกลับกัน อาการไปอยู่ล่างสุดเป็นตัวจาง)
-          (เดิมกลับกัน อาการไปอยู่ล่างสุดเป็นตัวจาง) */}
-      <div className="space-y-1.5">
-        <div className="flex flex-wrap items-center gap-2">
-          <Settings2 className="h-4 w-4 shrink-0 text-primary" />
-          <span className="font-mono text-sm text-primary" translate="no">{request.requestNo}</span>
-          <StreamBadge code={request.streamCode} name={request.streamName} accent={request.streamAccent} />
-          {/* HIS/CRM ไม่มีฟิลด์ "ประเภทปัญหา"/"สถานที่" ให้กรอกตั้งแต่ในฟอร์มแล้ว (TicketField.streamCode
-              = it_support เท่านั้น) การขึ้นว่า "ไม่ระบุ…" จึงเป็น noise ที่อ่านแล้วเข้าใจผิดว่าผู้แจ้งลืมกรอก */}
-          {(request.problemTypes.length > 0 || !isProgrammerStream(request.streamCode)) && (
-            <span className="min-w-0 truncate text-xs text-muted-foreground">
-              {request.problemTypes.join(" · ") || "ไม่ระบุประเภทปัญหา"}
-            </span>
+        {/* อาการเป็นพาดหัว — คนเปิดหน้านี้อยากรู้ก่อนว่า "เรื่องอะไร" ไม่ใช่ "เลขอะไร" */}
+        <div className="nxr-title">
+          <small>อาการที่แจ้ง</small>
+          <h1 className={cn(!descExpanded && descIsLong && "clamp")}>{request.description || "ไม่ได้ระบุอาการ"}</h1>
+          {descIsLong && (
+            <button type="button" className="more" onClick={() => setDescExpanded((v) => !v)} aria-expanded={descExpanded}>
+              {descExpanded ? "ย่อข้อความ" : "แสดงข้อความทั้งหมด"}
+            </button>
           )}
-        </div>
-        {/* ป้ายกำกับเล็กบอกว่าข้อความด้านล่างคือ "สิ่งที่ผู้แจ้งพิมพ์มา" ไม่ใช่หัวข้อของระบบ — จำเป็น
-            เมื่ออาการยาว เพราะ h2 ตัวใหญ่+หนาเพียงอย่างเดียวอาจดูเหมือนพาดหัวที่ระบบตั้งเอง
-            (ตกลงกับผู้ใช้ 2569-09-02) */}
-        <p className="text-2xs font-medium uppercase tracking-wide text-muted-foreground">อาการที่แจ้ง</p>
-        {/* อาการโชว์ที่นี่ที่เดียวแล้ว (เดิมซ้ำกับการ์ด "รายละเอียด / อาการ" ด้านล่าง — บนมือถือเปลืองจอ
-            ไปทั้งการ์ด) ข้อความยาวพับไว้ 2 บรรทัด กด "แสดงทั้งหมด" เพื่อกางเต็ม — 2569-09-26 */}
-        <h2 className={cn("whitespace-pre-wrap font-manrope text-xl font-bold leading-snug tracking-tight text-foreground", !descExpanded && "line-clamp-2")}>
-          {request.description || "ไม่ได้ระบุอาการ"}
-        </h2>
-        {descIsLong && (
-          <button type="button" onClick={() => setDescExpanded((v) => !v)} aria-expanded={descExpanded}
-            className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-primary hover:underline sm:min-h-0">
-            {descExpanded ? "ย่อข้อความ" : "แสดงข้อความทั้งหมด"}
-            <ChevronDown className={cn("h-3.5 w-3.5 transition-transform", descExpanded && "rotate-180")} aria-hidden />
-          </button>
-        )}
-        <div className="flex flex-wrap items-center gap-1.5">
-          <Badge variant={sm.variant}>{statusLabel(request.status)}</Badge>
-          <Badge className={pm.className}>{prioLabel(request.priority)}</Badge>
-          {request.overdue && <Badge className="border-destructive/30 bg-destructive/10 text-destructive">เกินกำหนดแก้ไข</Badge>}
-          {request.responseOverdue && <Badge className="border-warm/30 bg-warm/10 text-warm">เกินกำหนดตอบรับ</Badge>}
-          {/* สัญญาณจากผู้แจ้งบนหน้าติดตามสาธารณะ — ไม่เปลี่ยนสถานะเอง (ดู docs/adr/0011)
-              ต้องเห็นตรงนี้ด้วย ไม่ใช่แค่บนกระดาน เพราะคนที่เปิดใบมาจัดการคือคนที่ต้องกดปิดจริง */}
-          {request.reporterConfirmedAt && (
-            <Badge variant="active">ผู้แจ้งยืนยันว่าใช้งานได้แล้ว · {formatDateTime(request.reporterConfirmedAt)}</Badge>
-          )}
-        </div>
-      </div>
-
-      {/* หน้าเต็มได้ความกว้างทั้งหน้า จึงเปิด 2 คอลัมน์ที่ lg ได้
-          breakpoint ผิดจนยุบเป็นคอลัมน์เดียวเงียบๆ (ดูเหมือนตั้งใจ 2 คอลัมน์แต่ไม่เคยเห็นจริง) */}
-      {/* ลำดับบนมือถือ ≠ ลำดับบนจอคอม: จอเล็กยุบเป็นคอลัมน์เดียว ถ้าปล่อยตาม DOM คอลัมน์ขวา (สถานะ/SLA)
-          จะไปต่อท้ายคอลัมน์ซ้ายทั้งหมด = ตัวควบคุมที่ใช้บ่อยสุดตกไปอยู่ ~2,200px ลงมา (วัดจริง 2569-09-26)
-          วิธีแก้: ต่ำกว่า lg ทั้งสองคอลัมน์เป็น `contents` ให้การ์ดทุกใบเป็นลูกของ flex ตัวนอกโดยตรง
-          แล้วจัดลำดับด้วย order-* — ที่ lg ขึ้นไปคอลัมน์กลับเป็น block ปกติ order ไม่มีผล (lg:order-none)
-          ⚠️ เพิ่มการ์ดใหม่ในไฟล์นี้ต้องใส่ order-* ด้วยเสมอ ไม่งั้นบนมือถือจะไปโผล่บนสุด (order ค่าเริ่มต้น = 0) */}
-      <div className="flex flex-col gap-5 lg:grid lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
-        {/* ── ซ้าย ── */}
-        <div className="contents lg:block lg:space-y-5">
-          {/* ข้อมูลผู้แจ้งมาก่อน stepper โดยตั้งใจ — คนเปิดหน้านี้ต้องรู้ว่าใครแจ้ง ที่ไหน ก่อนจะสนใจ
-              ว่าตอนนี้อยู่ขั้นไหนของกระบวนการ (h2 ด้านบนบอก "ปัญหาอะไร" แล้ว การ์ดนี้ต่อเนื่องด้วย
-              "ใครแจ้ง/แผนกไหน/ที่ไหน/เมื่อไร")
-
-              รวมการ์ด "ข้อมูลงาน" (แผนก/สถานที่) เข้ามาในนี้แล้ว — ทั้งสองเป็นข้อมูลฝั่งผู้แจ้ง/จุด
-              เกิดเหตุเหมือนกัน ไม่ใช่ข้อมูลปฏิบัติการของ IT (ตกลงกับผู้ใช้ 2569-09-02) ส่วน
-              "ผู้รับผิดชอบงาน"/"ความสำคัญ" ที่เคยอยู่ในการ์ดเดิม **ตัดออกจากตรงนี้ไปเลย** ไม่ใช่ลืม —
-              สองค่านี้เป็นข้อมูลฝั่งปฏิบัติการ IT (คนละบทบาทกับผู้แจ้ง) และตอนนี้เห็นค่าปัจจุบันชัดอยู่
-              แล้วในกล่อง dropdown ของการ์ด "สถานะ & มอบหมาย" ที่ย้ายขึ้นไปอยู่บนสุดของคอลัมน์ขวา
-              โชว์ซ้ำอีกรอบทางนี้จะกลายเป็นข้อมูลเดียวกันปรากฏ 2 จุดโดยไม่จำเป็น */}
-          <Card className="order-3 space-y-3 p-5 lg:order-none">
-            <CardTitle className="text-sm">ข้อมูลผู้แจ้ง</CardTitle>
-            <div className="grid grid-cols-1 gap-x-4 gap-y-1.5 text-sm sm:grid-cols-2">
-              <Info icon={<Building2 className="h-3.5 w-3.5" />} label="ผู้แจ้ง" value={request.reporterName} />
-              {request.reporterPhone && <Info icon={<Phone className="h-3.5 w-3.5" />} label="เบอร์ติดต่อ" value={request.reporterPhone} />}
-              <Info icon={<Building2 className="h-3.5 w-3.5" />} label="แผนก" value={request.departmentName ?? "ไม่ระบุแผนก"} />
-              {(request.location || !isProgrammerStream(request.streamCode)) && (
-                <Info icon={<MapPin className="h-3.5 w-3.5" />} label="สถานที่" value={request.location || "ไม่ระบุสถานที่"} />
-              )}
-              {/* วันที่+เวลาที่แจ้ง (เดิมโชว์แค่วันที่ — ผู้ใช้ขอเพิ่มเวลา 2569-09-26) */}
-              <Info icon={<CalendarDays className="h-3.5 w-3.5" />} label="แจ้งเมื่อ" value={formatDateTime(request.createdAt)} />
-              {request.incidentDate && <Info icon={<CalendarDays className="h-3.5 w-3.5" />} label="เริ่มมีปัญหา" value={formatDate(request.incidentDate)} />}
-            </div>
-            {request.trackToken && (
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-2 border-t border-border/70 pt-2.5">
-                <span className="text-sm text-muted-foreground">รหัสติดตามของผู้แจ้ง</span>
-                <span className="whitespace-nowrap font-mono text-sm font-semibold tracking-widest text-primary">{formatTrackToken(request.trackToken)}</span>
-                <Button variant="outline" size="sm" className="w-full sm:ml-auto sm:w-auto" onClick={copyTrackLink}>
-                  {linkCopied ? <Check className="h-3.5 w-3.5 text-primary" /> : <Link2 className="h-3.5 w-3.5" />}
-                  {linkCopied ? "คัดลอกแล้ว" : "คัดลอกลิงก์ติดตาม"}
-                </Button>
-              </div>
+          <div>
+            <span className="nxr-st" style={{ "--c": tone } as CSSProperties}><span className="nxr-dot" aria-hidden="true" />{statusLabel(request.status)}</span>
+            <span className={cn("nxr-pr", request.priority)} title={priorityOriginTitle(request)}>ความสำคัญ {prioLabel(request.priority)}</span>
+            {request.streamCode !== "it_support" && <span className="nxr-tag strong">{request.streamName}</span>}
+            {request.problemTypes.map((pt) => <span key={pt} className="nxr-tag">{pt}</span>)}
+            {request.overdue && <span className="nxr-tag sig" style={{ "--c": "var(--nx-crit)" } as CSSProperties}>เกินกำหนดแก้ไข</span>}
+            {request.responseOverdue && <span className="nxr-tag sig" style={{ "--c": "var(--nx-warn)" } as CSSProperties}>เกินกำหนดตอบรับ</span>}
+            {/* สัญญาณจากผู้แจ้งบนหน้าติดตามสาธารณะ — ไม่เปลี่ยนสถานะเอง (docs/adr/0011) คนที่เปิดใบคือคนที่ต้องกดปิดจริง */}
+            {request.reporterConfirmedAt && (
+              <span className="nxr-tag sig" style={{ "--c": "var(--nx-ok)" } as CSSProperties}>ผู้แจ้งยืนยันว่าใช้งานได้แล้ว · {formatDateTime(request.reporterConfirmedAt)}</span>
             )}
-            {extras.length > 0 && (
-              <div className="space-y-0.5 border-t border-border/70 pt-2 text-sm">
-                {extras.map(([k, v]) => (
-                  <p key={k}><span className="text-muted-foreground">{v.label}:</span> <span className="text-foreground">{Array.isArray(v.value) ? v.value.join(", ") : String(v.value ?? "-")}</span></p>
-                ))}
-              </div>
-            )}
-          </Card>
-
-          {/* stepper กลางตัวเดียวกับใบยืม/คำขอเบิก/ใบซ่อม — เดิมหน้านี้เขียน stepper ของตัวเอง */}
-          <div className="order-4 lg:order-none">
-            <RequestTracker
-              request={request}
-              ticketNo={request.convertedTicket?.ticketNo ?? null}
-            />
           </div>
-
-          {/* การ์ด "รายละเอียด / อาการ" ถูกตัดออก — อาการเต็มอยู่ที่พาดหัวด้านบนแล้ว (กางได้) */}
-
-          {attachments.length > 0 && (
-            <Card className="order-5 space-y-2.5 p-5 lg:order-none">
-              <CardTitle className="text-sm">รูปแนบ</CardTitle>
-              <div className="flex flex-wrap gap-2">
-                {attachments.map((url, i) => (
-                  <a key={i} href={url} target="_blank" rel="noopener noreferrer" title="เปิดรูปเต็ม"
-                    className="block h-20 w-20 overflow-hidden rounded-lg border border-border transition-colors hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={url} alt={`รูปแนบ ${i + 1}`} className="h-full w-full object-cover" />
-                  </a>
-                ))}
-              </div>
-            </Card>
-          )}
-
-          {/* แปลงเป็นใบซ่อมมีความหมายเฉพาะอุปกรณ์ IT เท่านั้น — server (convertRequestToTicket) reject
-              คำร้อง non-IT stream มาตั้งแต่เฟส 2 ของ 2569-09-04 แล้ว แต่การ์ดนี้ยังโผล่ให้กดจนเจอ error
-              อยู่ก่อนหน้านี้ ซ่อนไปเลยแทน (เผื่อกรณี legacy ที่ถูกแปลงไปแล้วก่อนมี guard ยังต้องเห็นสถานะได้) */}
-          {(request.streamCode === "it_support" || request.convertedTicket) && (
-          <Card className="order-6 space-y-3 p-5 lg:order-none">
-            <CardTitle className="flex items-center gap-1.5 text-sm"><Wrench className="h-3.5 w-3.5 text-primary" /> แปลงเป็นใบซ่อม</CardTitle>
-            {request.convertedTicket ? (
-              <>
-                <p className="text-xs text-primary">
-                  แปลงแล้ว → ใบซ่อม <Link href={`/repairs/${request.convertedTicket.ticketNo}`} className="underline">{request.convertedTicket.ticketNo}</Link> · สถานะ {REPAIR_STATUS[request.convertedTicket.status] ?? request.convertedTicket.status}
-                </p>
-              </>
-            ) : (
-              <div className="space-y-2">
-                <p className="text-xs text-muted-foreground">ใช้เมื่อรับเครื่องมาซ่อมแล้ว — เลือกอุปกรณ์ เบิกอะไหล่ และให้ผู้แจ้งเซ็นส่งเครื่อง</p>
-                <Button variant="outline" size="sm" className="w-full" onClick={() => setConvertOpen(true)}>
-                  <Wrench className="h-3.5 w-3.5" /> เปิดใบซ่อมจากคำร้องนี้
-                </Button>
-                <ConvertToTicketDialog request={{ id: request.id, reporterName: request.reporterName }} vendorNames={vendorNames} open={convertOpen} onOpenChange={setConvertOpen} />
-              </div>
-            )}
-          </Card>
-          )}
-
-          <Card className="order-7 space-y-3 p-5 lg:order-none">
-            <CardTitle className="text-sm">ความคิดเห็น</CardTitle>
-            <RepairComments target={{ repairRequestId: request.id }} comments={comments} currentEmail={currentEmail} onChanged={onCommentsChanged} />
-          </Card>
         </div>
 
-        {/* ── ขวา ── */}
-        <div className="contents lg:block lg:space-y-5">
-          {/* ตัวควบคุมสถานะ/มอบหมายจริง (ต่างจาก badge อ่านอย่างเดียวที่หัวเรื่องด้านบน) ย้ายมาไว้
-              การ์ดแรกของคอลัมน์ขวา — เดิมอยู่ล่างสุด บนมือถือต้องเลื่อนเกือบทั้งหน้าถึงจะเจอปุ่ม
-              เปลี่ยนสถานะ (ตกลงกับผู้ใช้ 2569-09-02 — ตามแพทเทิร์นเดียวกับหน้าใบซ่อม [ticketNo] ที่
-              เอาตัวควบคุม RepairActions ไว้ในแถบหัวเรื่องเลย ไม่ฝังไว้ล่างสุด) */}
-          <Card className="order-1 space-y-3 p-5 lg:order-none">
-            <CardTitle className="text-sm">สถานะ &amp; มอบหมาย</CardTitle>
-            <Field label="สถานะ">
-              {request.status === "closed" ? (
-                <Button variant="outline" size="sm" className="w-full" loading={pending} onClick={() => apply(() => reopenRequest(request.id), "เปิดเคสใหม่แล้ว")}><RotateCcw className="h-3.5 w-3.5" /> เปิดเคสใหม่</Button>
-              ) : request.status === "converted" ? (
-                <p className="rounded-lg border border-border bg-muted/30 px-3 py-2 text-xs text-muted-foreground">ส่งซ่อมอยู่ — จัดการจากใบซ่อม ระบบจะปิดคำร้องให้เองเมื่อได้เครื่องคืน</p>
+        {/* ใครแจ้ง อยู่ที่ไหน ตั้งแต่เมื่อไร — เห็นก่อนลงมือ */}
+        <dl className="nxr-info">
+          <div><dt>ผู้แจ้ง</dt><dd>{request.reporterName}</dd></div>
+          {request.reporterPhone && <div><dt>เบอร์ติดต่อ</dt><dd>{request.reporterPhone}</dd></div>}
+          <div><dt>แผนก</dt><dd>{request.departmentName ?? "ไม่ระบุแผนก"}</dd></div>
+          {/* HIS/CRM ไม่มีฟิลด์สถานที่ในฟอร์ม — ไม่ขึ้น "ไม่ระบุ" ให้เข้าใจผิดว่าผู้แจ้งลืมกรอก */}
+          {(request.location || !programmer) && <div><dt>สถานที่</dt><dd>{request.location || "ไม่ระบุสถานที่"}</dd></div>}
+          <div><dt>แจ้งเมื่อ</dt><dd>{formatDateTime(request.createdAt)}</dd></div>
+          {request.incidentDate && <div><dt>เริ่มมีปัญหา</dt><dd>{formatDate(request.incidentDate)}</dd></div>}
+          {extras.map(([k, v]) => (
+            <div key={k}><dt>{v.label}</dt><dd>{Array.isArray(v.value) ? v.value.join(", ") : String(v.value ?? "-")}</dd></div>
+          ))}
+          {request.trackToken && (
+            <div>
+              <dt>รหัสติดตามของผู้แจ้ง</dt>
+              <dd className="code">
+                <span translate="no">{formatTrackToken(request.trackToken)}</span>
+                <button type="button" onClick={copyTrackLink}>{linkCopied ? "คัดลอกแล้ว" : "คัดลอกลิงก์"}</button>
+              </dd>
+            </div>
+          )}
+        </dl>
+
+        {attachments.length > 0 && (
+          <div className="nxr-shots" aria-label="รูปแนบ">
+            {attachments.map((url, i) => (
+              <a key={i} href={url} target="_blank" rel="noopener noreferrer" title="เปิดรูปเต็ม">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={url} alt={`รูปแนบ ${i + 1}`} />
+              </a>
+            ))}
+          </div>
+        )}
+
+        <div className="nxr-dt">
+          {/* ── ขั้นของงาน + ทำอะไรต่อ ── */}
+          <section className="nx-card stage">
+            <h2>ขั้นของงาน</h2>
+            <ol className="nxr-steps">
+              {steps.map((s, i) => {
+                const at = timeOf(s.key);
+                const state = i < current || (closed && i === current) ? "ok" : i === current ? "now" : "";
+                return (
+                  <li key={s.key} className={state} style={{ "--c": tone } as CSSProperties} aria-current={i === current ? "step" : undefined}>
+                    <div className="s">
+                      <i>{state === "ok" ? <Check aria-hidden="true" /> : i + 1}</i>
+                      <b>{statusLabel(s.key) === STATUS_META[s.key]?.label ? s.label : statusLabel(s.key)}</b>
+                      <span>
+                        {at ? SHORT_DT.format(new Date(at))
+                          : state === "ok" ? "ผ่านแล้ว"
+                          : state === "now" ? "ตอนนี้อยู่ขั้นนี้"
+                          : "ยังไม่ถึง"}
+                      </span>
+                      {s.key === "converted" && request.convertedTicket && <span translate="no">{request.convertedTicket.ticketNo}</span>}
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+
+            <div className="nxr-acts">
+              {request.status === "converted" && request.convertedTicket ? (
+                <>
+                  <p>ส่งซ่อมอยู่ จัดการต่อที่ใบซ่อม ระบบจะปิดคำร้องให้เองเมื่อได้เครื่องคืน</p>
+                  <Link href={`/repairs/${request.convertedTicket.ticketNo}`} className="nxr-do pri">
+                    <span className="ic"><Wrench aria-hidden="true" /></span>
+                    <span><b>ไปที่ใบซ่อม {request.convertedTicket.ticketNo}</b><span className="d">สถานะ {REPAIR_STATUS[request.convertedTicket.status] ?? request.convertedTicket.status}</span></span>
+                    <span className="go" aria-hidden="true" />
+                  </Link>
+                </>
+              ) : closed ? (
+                <>
+                  <p>งานนี้ปิดแล้ว</p>
+                  <button type="button" className="nxr-do" disabled={pending} onClick={() => apply(() => reopenRequest(request.id), "เปิดเคสใหม่แล้ว")}>
+                    <span className="ic"><RotateCcw aria-hidden="true" /></span>
+                    <span><b>เปิดเคสนี้ใหม่</b><span className="d">กลับไปขั้นกำลังตรวจสอบ นาฬิกา SLA เดินต่อ</span></span>
+                    <span className="go" aria-hidden="true" />
+                  </button>
+                </>
               ) : (
-                /* ชุดสถานะต้องตรงกับ workflow ของ stream นั้น — หน้านี้ใช้ร่วมกันทั้งคำร้อง IT และ HIS/CRM
-                   เดิมใช้ EDITABLE_STATUSES ของ IT กับทุกใบ ทำให้ (ก) คำร้อง HIS ที่อยู่สถานะ "รอทดสอบ"
-                   แสดง dropdown ว่างเปล่า เพราะไม่มี <option> ที่ตรงกับค่าปัจจุบัน และ (ข) เสนอ "รออะไหล่"
-                   ให้คำร้อง HIS/CRM ทั้งที่ server reject ทิ้งเสมอ (เจอตอนทดสอบ mockup จริง 2569-09-05) */
-                <Select defaultValue={request.status} onChange={(e) => apply(() => updateRequestStatus(request.id, e.target.value as EditableStatus), "อัปเดตสถานะแล้ว")}>
-                  {(isProgrammerStream(request.streamCode) ? PROGRAMMER_EDITABLE_STATUSES : EDITABLE_STATUSES)
-                    .map((k) => <option key={k} value={k}>{statusLabel(k)}</option>)}
-                </Select>
+                <>
+                  <p>ทำอะไรต่อ</p>
+                  {actions.map((a, i) => (
+                    <button key={a.key} type="button" className={cn("nxr-do", i === 0 && "pri")} disabled={pending} onClick={() => runAction(a)}>
+                      <span className="ic">{a.status === "waiting_parts" ? <CirclePause aria-hidden="true" /> : a.status === "closed" ? <Check aria-hidden="true" /> : ACTION_ICON[a.kind]}</span>
+                      <span><b>{a.full}</b><span className="d">{a.desc}</span></span>
+                      <span className="go" aria-hidden="true" />
+                    </button>
+                  ))}
+                </>
               )}
-            </Field>
-            {/* ประเมินร่วมสองแกน (docs/adr/0018) — ช่องนี้เป็น "โอกาสลาม" ซึ่งเป็นแกนของ IT เท่านั้น
-                ส่วน "ผลกระทบ" เป็นคำให้การของผู้แจ้ง แก้ได้ที่ปุ่มด้านล่างและต้องกรอกเหตุผล */}
-            <Field label="โอกาสลาม (IT ประเมิน)" hint="ถ้าไม่แตะตอนนี้จะลามต่อ / เลยเดดไลน์ / เสี่ยงข้อมูลเสียหายไหม">
-              <Select
-                defaultValue={request.urgency ?? ""}
-                onChange={(e) => e.target.value && apply(() => setRequestUrgency(request.id, e.target.value as RequestPriority), "ประเมินแล้ว")}
-              >
-                {!request.urgency && <option value="">— ยังไม่ประเมิน —</option>}
-                <option value="high">{URGENCY_META.high.label} — ลามต่อ/มีเดดไลน์/เสี่ยงข้อมูล</option>
-                <option value="medium">{URGENCY_META.medium.label} — ไม่ลาม แต่ต้องทำเร็ว ๆ นี้</option>
-                <option value="low">{URGENCY_META.low.label} — รอคิวได้</option>
-              </Select>
-            </Field>
-            <Field label="ความสำคัญ (ระบบคำนวณ)">
-              <div className="flex flex-wrap items-center gap-2 text-sm">
-                <Badge className={pm.className}>{prioLabel(request.priority)}</Badge>
-                <span className="text-muted-foreground">
-                  ← ผลกระทบ &quot;{IMPACT_META[(request.impact as PriorityLevel) ?? "medium"].label}&quot; (ผู้แจ้ง)
-                  {" × "}
-                  {request.urgency
-                    ? `โอกาสลาม "${URGENCY_META[request.urgency as PriorityLevel].label}" (IT)`
-                    : "โอกาสลาม: ยังไม่ประเมิน (ถือเป็นปานกลาง)"}
-                </span>
-                {request.urgencyAssessedByEmail && request.urgencyAssessedAt && (
-                  <span className="text-xs text-muted-foreground">
-                    · ประเมินโดย {staff.find((s) => s.email === request.urgencyAssessedByEmail)?.fullName ?? request.urgencyAssessedByEmail} เมื่อ {formatDateTime(request.urgencyAssessedAt)}
-                  </span>
-                )}
-              </div>
-            </Field>
-            <Field label="ผลกระทบที่ผู้แจ้งกรอก" hint="แก้ได้ แต่เป็นการลบคำให้การของผู้แจ้ง จึงต้องระบุเหตุผล">
-              {/* ความกว้างต้องเท่ากับ dropdown อื่นในการ์ดเดียวกัน (สถานะ/โอกาสลาม/มอบหมาย) — ของเดิม
-                  บีบไว้ที่ 10rem แล้วแถวดูไม่ตรงกันชัดเจนตอนทดสอบจริง 2569-09-22 */}
-              <Select value={impactDraft} onChange={(e) => setImpactDraft(e.target.value as PriorityLevel)}>
-                <option value="high">{IMPACT_META.high.label}</option>
-                <option value="medium">{IMPACT_META.medium.label}</option>
-                <option value="low">{IMPACT_META.low.label}</option>
-              </Select>
-              {impactDraft !== request.impact && (
-                <div className="mt-2 space-y-2">
-                  <Input
-                    value={impactReason}
-                    onChange={(e) => setImpactReason(e.target.value)}
-                    placeholder="เหตุผลที่แก้ (บังคับ)"
-                  />
-                  <Button
-                    variant="secondary"
-                    className="w-full"
-                    onClick={() => apply(async () => {
-                      const r = await setRequestImpact(request.id, impactDraft as RequestPriority, impactReason);
-                      if (r.success) setImpactReason("");
-                      return r;
-                    }, "แก้ผลกระทบแล้ว")}
-                  >
-                    บันทึกการแก้ไข
-                  </Button>
+            </div>
+            {request.streamCode === "it_support" && !request.convertedTicket && (
+              <ConvertToTicketDialog request={{ id: request.id, reporterName: request.reporterName }} vendorNames={vendorNames} open={convertOpen} onOpenChange={setConvertOpen} />
+            )}
+          </section>
+
+          <div className="nxr-side">
+            {/* ── เวลาที่เหลือ ── */}
+            <section className="nx-card">
+              <h2>เวลาที่เหลือ (SLA แก้ไขเสร็จ)</h2>
+              <div className={cn("nxr-slabig", !openish && "quiet")} style={{ "--c": slaTone } as CSSProperties}>{slaBig}</div>
+              {openish && (
+                <div className="nxr-sla" style={{ "--p": `${pct * 100}%`, "--c": slaTone } as CSSProperties}>
+                  <span role="progressbar" aria-label={`SLA แก้ไขเสร็จของคำร้อง ${request.requestNo}`} aria-valuemin={0} aria-valuemax={100}
+                    aria-valuenow={Math.round(pct * 100)} aria-valuetext={due?.text ?? ""}><i /></span>
                 </div>
               )}
-              {impactDraft !== request.impact && (
-                <p className="mt-1.5 text-xs text-muted-foreground">
-                  แก้แล้วความสำคัญจะกลายเป็น &quot;{prioLabel(computePriority(impactDraft, (request.urgency as PriorityLevel) ?? null))}&quot;
-                </p>
-              )}
-            </Field>
-            <Field label="มอบหมายผู้รับผิดชอบ">
-              <Select defaultValue={request.assignedToEmail ?? ""} onChange={(e) => apply(() => assignRequest(request.id, e.target.value || null), "มอบหมายแล้ว")}>
-                <option value="">— ไม่ระบุ —</option>
-                {staff.map((s) => s.email && (
-                  <option key={s.email} value={s.email}>{s.fullName ?? s.email}{(s.team || s.level) ? ` · ${[s.team, s.level].filter(Boolean).join(" ")}` : ""}</option>
-                ))}
-              </Select>
-            </Field>
+              <dl className="nxr-kv">
+                <div><dt>กำหนดแก้ไขเสร็จ</dt><dd className={request.overdue ? "crit" : undefined}>{fmtDue(request.dueDate)}</dd></div>
+                <div>
+                  <dt>ตอบรับ</dt>
+                  {request.respondedAt
+                    ? <dd className="ok">ตอบรับแล้ว {SHORT_DT.format(new Date(request.respondedAt))}</dd>
+                    : <dd className={request.responseOverdue ? "warn" : undefined}>กำหนด {fmtDue(request.responseDueDate)}</dd>}
+                </div>
+                {/* เวลาที่นาฬิกาหยุดเพราะรอของ — กำหนดข้างบนรวมค่านี้ไว้แล้ว บอกไว้ให้เห็นว่าทำไมกำหนดถึงเลื่อนออกไป */}
+                {(request.pausedMinutes ?? 0) > 0 && (
+                  <div><dt>หยุดนาฬิการอของ</dt><dd>{fmtBusinessMinutes(request.pausedMinutes ?? 0)}</dd></div>
+                )}
+                {/* งวด KPI ของใบนี้ + ผลเบื้องต้นตามกฎ 3 กองของ M2 (ตัวเลขจริงคำนวณที่ lib/kpi/compute.ts เท่านั้น) */}
+                <div>
+                  <dt>KPI เดือน {KPI_MONTH_FMT.format(new Date(request.createdAt))}</dt>
+                  {request.closedAt ? (
+                    new Date(request.closedAt).getTime() <= new Date(request.dueDate).getTime()
+                      ? <dd className="ok">ปิดภายใน SLA</dd>
+                      : <dd className="crit">ปิดเกิน SLA</dd>
+                  ) : request.overdue ? <dd className="crit">เกิน SLA แล้ว (ยังไม่ปิด)</dd> : <dd className="warn">รอผล ยังไม่เลย SLA</dd>}
+                </div>
+                {request.closedAt && <div><dt>รวมใช้เวลา</dt><dd>{formatDurationTH(request.createdAt, request.closedAt)}</dd></div>}
+              </dl>
+              {due?.outsideHours && <p className="nx-note">ตอนนี้นอกเวลาทำการ นาฬิกา SLA ไม่เดิน</p>}
+            </section>
 
-            {/* ย้ายประเภทคำร้อง (โอนข้ามระบบ IT ↔ HIS ↔ CRM) — ผู้แจ้งเป็นคนเลือกประเภทเองตั้งแต่ฟอร์ม
-                สาธารณะ แต่หลายเคสแยกไม่ออกจริง ๆ ว่าปัญหาเป็นของใคร (เช่น "เข้า HIS ไม่ได้" อาจเป็นเน็ต
-                หลุด = งาน IT) ถ้าไม่มีทางโอน ทีมต้องบอกให้ผู้แจ้งไปเปิดใบใหม่ = เสียประวัติทั้งเส้น
-                ซ่อนเมื่อแปลงเป็นใบซ่อมแล้ว เพราะใบซ่อมผูกกับงาน IT โดยตรง (server ก็ reject เช่นกัน) */}
-            {/* กำหนดส่งคืนแบบประเมินเอง — เฉพาะ HIS/CRM (ดู docs/adr/0012) ผู้แจ้งเห็นค่านี้ที่หน้าติดตาม
-                ตั้งใจไม่บังคับกรอก: บั๊กเล็กบางอันจบใน 10 นาที ไม่มีประโยชน์ต้องกดประเมินก่อนทุกครั้ง */}
-            {isProgrammerStream(request.streamCode) && (
-              <Field label="กำหนดส่งคืน (ประเมินเอง — ผู้แจ้งเห็นค่านี้)">
-                <div className="flex items-center gap-2">
+            {/* ── สถานะและผู้รับผิดชอบ ── */}
+            <section className="nx-card">
+              <h2>สถานะและผู้รับผิดชอบ</h2>
+              <div className="nxr-f2">
+                <Field label="สถานะ">
+                  {closed || request.status === "converted" ? (
+                    <p className="nxr-ro">{statusLabel(request.status)}</p>
+                  ) : (
+                    <Select defaultValue={request.status} onChange={(e) => apply(() => updateRequestStatus(request.id, e.target.value as EditableStatus), "อัปเดตสถานะแล้ว")}>
+                      {(programmer ? PROGRAMMER_EDITABLE_STATUSES : EDITABLE_STATUSES).map((k) => <option key={k} value={k}>{statusLabel(k)}</option>)}
+                    </Select>
+                  )}
+                </Field>
+                <Field label="ผู้รับผิดชอบ">
+                  <Select defaultValue={request.assignedToEmail ?? ""} onChange={(e) => apply(() => assignRequest(request.id, e.target.value || null), "มอบหมายแล้ว")}>
+                    <option value="">ยังไม่มอบหมาย</option>
+                    {staff.map((s) => s.email && (
+                      <option key={s.email} value={s.email}>{s.fullName ?? s.email}{(s.team || s.level) ? ` · ${[s.team, s.level].filter(Boolean).join(" ")}` : ""}</option>
+                    ))}
+                  </Select>
+                </Field>
+              </div>
+              {/* กำหนดส่งคืนแบบประเมินเอง — เฉพาะ HIS/CRM (docs/adr/0012) ผู้แจ้งเห็นค่านี้ที่หน้าติดตาม ไม่บังคับกรอก */}
+              {programmer && (
+                <Field label="กำหนดส่งคืน (ประเมินเอง ผู้แจ้งเห็นค่านี้)">
                   <DatePicker
                     value={request.committedDueDate ? request.committedDueDate.slice(0, 10) : ""}
                     onChange={(v) => apply(() => setRequestCommittedDueDate(request.id, v || null), v ? "บันทึกกำหนดส่งคืนแล้ว" : "ยกเลิกกำหนดส่งคืนแล้ว")}
                   />
-                </div>
-              </Field>
-            )}
+                </Field>
+              )}
+            </section>
+          </div>
 
+          {/* ── ความคิดเห็น | สรุปวิธีแก้ ── */}
+          <section className="nx-card">
+            <h2>ความคิดเห็น</h2>
+            <RepairComments target={{ repairRequestId: request.id }} comments={comments} currentEmail={currentEmail} onChanged={onCommentsChanged} />
+          </section>
+
+          <section className="nx-card fill">
+            <h2>สรุปวิธีแก้</h2>
+            <Field label="สรุปวิธีแก้และผลการดำเนินการ" hint="ใช้ตอนปิดงานและเก็บเป็นประวัติ บันทึกแยกจากความคิดเห็น">
+              <Textarea value={note} onChange={(e) => setNote(e.target.value)} rows={4} />
+            </Field>
+            <div className="nxr-send">
+              <span />
+              <Button variant="outline" loading={pending} onClick={() => apply(() => setRequestResolution(request.id, note), "บันทึกแล้ว")}>บันทึก</Button>
+            </div>
+          </section>
+
+          {/* ── ความสำคัญ | การจัดการอื่น ── */}
+          <section className="nx-card">
+            <h2>ความสำคัญของคำร้อง</h2>
+            {/* ประเมินร่วมสองแกน (docs/adr/0018): "ผลกระทบ" = คำให้การของผู้แจ้ง · "โอกาสลาม" = แกนของ IT */}
+            <div className="nxr-f2">
+              <Field label="ผลกระทบ (ผู้แจ้งกรอก)" hint="แก้ได้ แต่ต้องระบุเหตุผล">
+                <Select value={impactDraft} onChange={(e) => setImpactDraft(e.target.value as PriorityLevel)}>
+                  <option value="high">{IMPACT_META.high.label}</option>
+                  <option value="medium">{IMPACT_META.medium.label}</option>
+                  <option value="low">{IMPACT_META.low.label}</option>
+                </Select>
+              </Field>
+              <Field label="โอกาสลาม (IT ประเมิน)" hint="ถ้าไม่แตะตอนนี้จะลามต่อ เลยเดดไลน์ หรือเสี่ยงข้อมูลเสียหายไหม">
+                <Select
+                  defaultValue={request.urgency ?? ""}
+                  onChange={(e) => e.target.value && apply(() => setRequestUrgency(request.id, e.target.value as RequestPriority), "ประเมินแล้ว")}
+                >
+                  {!request.urgency && <option value="">ยังไม่ประเมิน</option>}
+                  <option value="high">{URGENCY_META.high.label} · ลามต่อ มีเดดไลน์ หรือเสี่ยงข้อมูล</option>
+                  <option value="medium">{URGENCY_META.medium.label} · ไม่ลาม แต่ต้องทำเร็ว ๆ นี้</option>
+                  <option value="low">{URGENCY_META.low.label} · รอคิวได้</option>
+                </Select>
+              </Field>
+            </div>
+            {impactDraft !== request.impact && (
+              <div className="nxr-reason">
+                <Field label="เหตุผลที่แก้ผลกระทบ" required hint={`แก้แล้วความสำคัญจะกลายเป็น "${prioLabel(computePriority(impactDraft, (request.urgency as PriorityLevel) ?? null))}"`}>
+                  <Input value={impactReason} onChange={(e) => setImpactReason(e.target.value)} />
+                </Field>
+                <Button variant="secondary" loading={pending}
+                  onClick={() => apply(async () => {
+                    const r = await setRequestImpact(request.id, impactDraft as RequestPriority, impactReason);
+                    if (r.success) setImpactReason("");
+                    return r;
+                  }, "แก้ผลกระทบแล้ว")}>
+                  บันทึกการแก้ไข
+                </Button>
+              </div>
+            )}
+            <p className="nx-note">
+              ความสำคัญ <b>{prioLabel(request.priority)}</b> ระบบคำนวณจากผลกระทบ &quot;{IMPACT_META[(request.impact as PriorityLevel) ?? "medium"].label}&quot;
+              {" กับ"}
+              {request.urgency ? `โอกาสลาม "${URGENCY_META[request.urgency as PriorityLevel].label}"` : "โอกาสลามที่ยังไม่ประเมิน (ถือเป็นปานกลาง)"}
+              {request.urgencyAssessedByEmail && request.urgencyAssessedAt && (
+                <> · ประเมินโดย {staff.find((s) => s.email === request.urgencyAssessedByEmail)?.fullName ?? request.urgencyAssessedByEmail} เมื่อ {formatDateTime(request.urgencyAssessedAt)}</>
+              )}
+            </p>
+          </section>
+
+          <section className="nx-card">
+            <h2>การจัดการอื่น</h2>
+            {/* ย้ายประเภทคำร้อง (IT ↔ HIS ↔ CRM) — ผู้แจ้งเลือกประเภทเองตั้งแต่ฟอร์ม หลายเคสแยกไม่ออกว่าเป็นงานของใคร
+                ซ่อนเมื่อแปลงเป็นใบซ่อมแล้ว (ใบซ่อมผูกกับงาน IT — server ก็ปฏิเสธ) */}
             {streamOptions && streamOptions.length > 1 && !request.convertedTicketId && (
-              <Field label="ย้ายประเภทคำร้อง">
+              <Field label="ย้ายประเภทคำร้อง" hint="เลขที่ใบเดิมไม่เปลี่ยน ผู้รับผิดชอบและสถานะจะถูกตั้งใหม่">
                 <Select
                   value={request.streamCode}
                   onChange={(e) => {
@@ -439,110 +458,28 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
                 >
                   {streamOptions.map((o) => <option key={o.code} value={o.code}>{o.name}</option>)}
                 </Select>
-                <p className="mt-1 text-2xs text-muted-foreground">
-                  เลขที่ใบเดิมไม่เปลี่ยน (ผู้แจ้งใช้ติดตามอยู่) · ผู้รับผิดชอบและสถานะเฉพาะฝั่งจะถูกตั้งใหม่ให้
-                </p>
               </Field>
             )}
-          </Card>
-
-          <Card className="order-2 space-y-3 p-5 lg:order-none">
-            <CardTitle className="flex items-center gap-1.5 text-sm"><Timer className="h-3.5 w-3.5 text-primary" /> SLA</CardTitle>
-            <div className="space-y-3.5 text-xs">
-              <div className="space-y-1">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="shrink-0 text-muted-foreground">กำหนดตอบรับ</span>
-                  {request.respondedAt ? (
-                    <span className="truncate text-primary">ตอบรับแล้ว · {formatDateTime(request.respondedAt)}</span>
-                  ) : (
-                    <span className={cn("truncate", request.responseOverdue ? "font-semibold text-warm" : "text-foreground")}>{fmtDue(request.responseDueDate)}</span>
-                  )}
-                </div>
-                {nowMs !== null && !request.respondedAt && (
-                  <SlaBar startIso={request.createdAt} dueIso={request.responseDueDate} nowMs={nowMs}
-                    closed={!isOpenish(request.status)} label={`SLA ตอบรับของคำร้อง ${request.requestNo}`} />
-                )}
-              </div>
-
-              <div className="space-y-1">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="shrink-0 text-muted-foreground">กำหนดแก้ไขเสร็จ</span>
-                  <span className={cn("truncate", request.overdue ? "font-semibold text-destructive" : "text-foreground")}>{fmtDue(request.dueDate)}</span>
-                </div>
-                {nowMs !== null && (
-                  <SlaBar startIso={request.createdAt} dueIso={request.dueDate} nowMs={nowMs}
-                    closed={!isOpenish(request.status)} label={`SLA แก้ไขเสร็จของคำร้อง ${request.requestNo}`} />
-                )}
-                {/* เวลาที่นาฬิกาหยุดเพราะรอของ — กำหนดข้างบนรวมค่านี้ไว้แล้ว บอกไว้ให้เห็นว่าทำไมกำหนด
-                    ถึงเลื่อนออกไปจากที่คำนวณตรง ๆ จากเวลาแจ้ง (ไม่งั้นดูเหมือนตัวเลขเพี้ยน) */}
-                {(request.pausedMinutes ?? 0) > 0 && (
-                  <p className="text-2xs text-muted-foreground">
-                    <PauseCircle className="mr-1 inline h-3 w-3 text-violet" aria-hidden />
-                    หยุดนาฬิการอของ <span className="font-medium text-foreground">{fmtBusinessMinutes(request.pausedMinutes ?? 0)}</span>
-                    {" "}(ไม่นับเข้า SLA)
-                  </p>
-                )}
-              </div>
-
-              {/* ป้ายบอกว่าใบนี้ตกในงวด KPI เดือนไหน + ผลตัดสินเบื้องต้นตามกฎ 3 กองของ M2
-                  (ประมาณจาก closedAt/dueDate ตรงนี้ — ตัวเลขจริงที่รายงานคำนวณที่ compute.ts เท่านั้น) */}
-              <div className="rounded-lg border border-border bg-muted/20 px-3 py-2">
-                <p className="text-2xs text-muted-foreground">
-                  นับใน KPI เดือน {KPI_MONTH_FMT.format(new Date(request.createdAt))}
-                  {" · "}
-                  {request.closedAt ? (
-                    new Date(request.closedAt).getTime() <= new Date(request.dueDate).getTime()
-                      ? <span className="font-medium text-primary">ปิดภายใน SLA</span>
-                      : <span className="font-medium text-destructive">ปิดเกิน SLA</span>
-                  ) : request.overdue ? (
-                    <span className="font-medium text-destructive">เกิน SLA แล้ว (ยังไม่ปิด)</span>
-                  ) : (
-                    <span className="font-medium text-warm">รอผล — ยังไม่เลย SLA</span>
-                  )}
-                </p>
-                {/* รวมใช้เวลาตั้งแต่แจ้งจนปิดจริง — คนละตัวเลขกับ "ปิดภายใน/เกิน SLA" ด้านบน (นั่นคือ
-                    เทียบกับกำหนด ไม่ใช่ระยะเวลาจริง) */}
-                {request.closedAt && (
-                  <p className="mt-1 text-2xs text-muted-foreground">
-                    รวมใช้เวลา <span className="font-medium text-foreground">{formatDurationTH(request.createdAt, request.closedAt)}</span>
-                  </p>
-                )}
-              </div>
-            </div>
-          </Card>
-
-          <Card className="order-9 space-y-3 p-5 lg:order-none">
-            <CardTitle className="flex items-center gap-1.5 text-sm"><Radio className="h-3.5 w-3.5 text-destructive" /> เหตุขัดข้องระบบ</CardTitle>
             {existingIncidentId ? (
-              <Link href={`/incidents/${existingIncidentId}`} className="block rounded-lg border border-border bg-muted/30 px-3 py-2 text-xs text-muted-foreground hover:bg-foreground/[0.04]">
-                ยกระดับเป็นเหตุขัดข้องระบบแล้ว (นับใน KPI M3) — กดเพื่อดูรายละเอียด (แก้เวลา/สาเหตุได้ที่ /incidents)
-              </Link>
+              <Link href={`/incidents/${existingIncidentId}`} className="nxr-ro link">ยกระดับเป็นเหตุขัดข้องระบบแล้ว (นับใน KPI M3) กดเพื่อดูรายละเอียด</Link>
             ) : (
-              <>
-                <p className="text-2xs text-muted-foreground">
-                  ถ้าใบนี้คือเน็ต/เซิร์ฟเวอร์/ระบบส่วนกลางล่ม (ไม่ใช่เครื่องคนเดียวเสีย) ยกระดับเป็นเหตุขัดข้องเพื่อนับใน KPI M3
-                </p>
-                <div className="flex items-center gap-2">
+              <Field label="ยกระดับเป็นเหตุขัดข้องระบบ" hint="ใช้เมื่อเป็นเน็ต เซิร์ฟเวอร์ หรือระบบส่วนกลางล่ม ไม่ใช่เครื่องคนเดียวเสีย (นับใน KPI M3)">
+                <div className="nxr-row2">
                   <Select value={escalateCategory} onChange={(e) => setEscalateCategory(e.target.value as IncidentCategory)} className="flex-1">
                     <option value="network">Network</option>
                     <option value="server">Server</option>
                     <option value="cloud">Cloud</option>
                   </Select>
-                  <Button variant="outline" size="sm" loading={pending} onClick={onEscalate}>ยกระดับ</Button>
+                  <Button variant="outline" loading={pending} onClick={onEscalate}>ยกระดับ</Button>
                 </div>
-              </>
+              </Field>
             )}
-          </Card>
-
-          <Card className="order-8 space-y-2 p-5 lg:order-none">
-            <CardTitle className="text-sm">บันทึกการแก้ไข / ตอบกลับ</CardTitle>
-            <Textarea value={note} onChange={(e) => setNote(e.target.value)} rows={3} placeholder="สรุปวิธีแก้/ผลการดำเนินการ" />
-            <Button variant="outline" size="sm" loading={pending} onClick={() => apply(() => setRequestResolution(request.id, note), "บันทึกแล้ว")}>บันทึก</Button>
-          </Card>
-
+            <Button variant="outline" className="nxr-danger" disabled={pending} onClick={() => setConfirmDel(true)}>ลบคำร้องนี้</Button>
+          </section>
         </div>
       </div>
 
+      {promptDialog}
       <ConfirmDialog
         open={confirmDel}
         onOpenChange={setConfirmDel}
@@ -560,15 +497,5 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
         onConfirm={onDelete}
       />
     </div>
-  );
-}
-
-function Info({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
-  return (
-    <p className="flex items-start gap-1.5">
-      <span className="mt-0.5 shrink-0 text-muted-foreground">{icon}</span>
-      <span className="text-muted-foreground">{label}:</span>
-      <span className="min-w-0 flex-1 text-foreground">{value}</span>
-    </p>
   );
 }

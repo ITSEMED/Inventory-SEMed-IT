@@ -1,4 +1,6 @@
 import { prisma } from "@/lib/prisma";
+import { nxFontVars } from "@/styles/nx-fonts";
+import { NxFx } from "@/components/nx/nx-fx";
 import { PageShell } from "@/components/layout/page-shell";
 import { BusinessHoursProvider } from "@/components/business-hours-provider";
 import { getOperator } from "@/lib/actions/_session";
@@ -30,6 +32,9 @@ export async function ProgrammerRequestBoard({ streamCode, title, subtitle }: {
   return (
     <PageShell title={title} subtitle={subtitle}>
       <BusinessHoursProvider value={businessHoursDto}>
+        <div className={nxFontVars}>
+          <div className="nasx">
+            <NxFx />
         <RequestsInbox
           requests={rows}
           staff={staff}
@@ -39,6 +44,8 @@ export async function ProgrammerRequestBoard({ streamCode, title, subtitle }: {
           workflow={PROGRAMMER_REQUEST_WORKFLOW}
           historyHref={historyHref}
         />
+          </div>
+        </div>
       </BusinessHoursProvider>
     </PageShell>
   );
