@@ -203,3 +203,6 @@
 .nxd-kpi b small { margin-left: 6px; }
 @media (max-width: 860px) { .nasx .nxd-seg a { min-height: 44px; } .nasx .nxd-date { min-height: 44px; } .nxd-range { max-width: 100%; } .nxd-range .nxd-seg { max-width: 100%; overflow-x: auto; scrollbar-width: none; } }
 @container nxd (max-width: 700px) { .nxd-kpi { padding: 4px 14px; } .nxd-pop { right: auto; left: 0; } }
+/* ช่องสรุปสูงไม่เท่ากัน (บรรทัดล่างตัดคำ) ให้ชิดบนเท่ากันทุกช่อง */
+.nxd-chan { align-items: start; }
+.nxd-top .nxd-chan { align-items: center; }
