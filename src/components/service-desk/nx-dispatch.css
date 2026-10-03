@@ -27,7 +27,7 @@
 .nxdp-do .nxdp-sel { display: flex; }
 .nasx .nxdp-do .nxdp-sel [role="combobox"] { width: 100%; font-size: 13px; color: var(--nx-soft); }
 .nxdp-item.busy { opacity: .55; pointer-events: none; }
-.nxdp-sla { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: start; }
+.nxdp-sla { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 10px; align-items: start; } /* ป้ายกว้างคงที่ ให้แถบของทุกใบเริ่มตรงกัน */
 .nxdp-sla > span { font-size: 13px; color: var(--nx-muted); line-height: 1; padding-top: 1px; }
 .nxdp-q:has(> .nxdp-empty) { align-content: stretch; }
 .nxdp-empty { display: grid; place-items: center; align-content: center; gap: 6px; min-height: 220px; padding: 28px; text-align: center; border: 1px dashed var(--nx-line); border-radius: 18px; color: var(--nx-muted); font-size: 14px; }
