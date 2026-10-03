@@ -84,6 +84,8 @@ export function NxAssistant() {
   useEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
+    // ไม่มีบทสนทนา (หน้าเริ่มต้น/กดแชทใหม่) → กลับขึ้นบนสุด ไม่งั้นหัวข้อถูกเลื่อนพ้นจอบนมือถือ
+    if (!messages.length) { el.scrollTop = 0; return; }
     const smooth = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     el.scrollTo({ top: el.scrollHeight, behavior: smooth ? "smooth" : "auto" });
   }, [messages, loading]);
@@ -91,7 +93,6 @@ export function NxAssistant() {
   function newChat() {
     setMessages([]);
     setInput("");
-    inputRef.current?.focus();
   }
 
   async function send(text: string) {
