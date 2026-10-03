@@ -128,7 +128,12 @@ function NxCalendarInner({ events, kindMeta, holidays, todayKey }: Props) {
     if (v === "week" && view !== "week") {
       const s = fromKey(sel);
       setWeekStart(weekStartOf(s.getFullYear() === year && s.getMonth() === month ? s : new Date(year, month, 1)));
-    } else if (v !== "week" && view === "week") setCursor(new Date(weekStart.getFullYear(), weekStart.getMonth(), 1));
+    } else if (v !== "week" && view === "week") {
+      // สัปดาห์คร่อมเดือนได้ (27 ก.ย. – 3 ต.ค.) — กลับไปเดือนของวันที่เลือกถ้าอยู่ในสัปดาห์นั้น ไม่งั้นใช้วันสุดท้ายของสัปดาห์
+      const s = fromKey(sel);
+      const d = s.getTime() >= weekStart.getTime() && s.getTime() <= weekEnd.getTime() ? s : weekEnd;
+      setCursor(new Date(d.getFullYear(), d.getMonth(), 1));
+    }
     set({ view: v === "month" ? null : v }, "replace");
   }
   function toggleKind(k: string) {
@@ -146,6 +151,18 @@ function NxCalendarInner({ events, kindMeta, holidays, todayKey }: Props) {
     setSel(k);
     // จอแคบการ์ด "วันที่เลือก" อยู่เหนือตาราง — เลื่อนไปให้เห็นว่ากดแล้วเกิดอะไร
     if (window.matchMedia("(max-width: 1100px)").matches) requestAnimationFrame(() => dayRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }));
+  }
+  /* ตารางวันเป็น tab stop เดียว (roving tabindex) แล้วใช้ลูกศรเลื่อนวัน — ไม่งั้นต้องกด Tab ผ่าน 31 ช่องทุกครั้ง */
+  function onGridKey(ev: React.KeyboardEvent<HTMLDivElement>) {
+    const delta = ev.key === "ArrowLeft" ? -1 : ev.key === "ArrowRight" ? 1 : ev.key === "ArrowUp" ? -7 : ev.key === "ArrowDown" ? 7 : 0;
+    const from = (ev.target as HTMLElement).dataset?.k;
+    if (!delta || !from) return;
+    ev.preventDefault();
+    const d = fromKey(from);
+    const n = new Date(d.getFullYear(), d.getMonth(), d.getDate() + delta);
+    goTo(n);
+    const k = keyOf(n);
+    requestAnimationFrame(() => document.querySelector<HTMLElement>(`.nxc-hit[data-k="${k}"]`)?.focus());
   }
   function openFromList(e: CalendarEvent) { goTo(eventTiming(e, today) === "overdue" ? endOf(e) : startOf(e)); setOpenEvent(e); }
   function exportIcs() {
@@ -172,6 +189,10 @@ function NxCalendarInner({ events, kindMeta, holidays, todayKey }: Props) {
     while (cells.length % 7) cells.push(null);
     return Array.from({ length: cells.length / 7 }, (_, w) => cells.slice(w * 7, w * 7 + 7));
   }, [view, year, month, weekStart]);
+
+  /* ช่องที่รับ Tab: วันที่เลือกถ้าอยู่ในตารางที่แสดง ไม่งั้นช่องแรก */
+  const shownKeys = weeks.flat().filter((d): d is Date => !!d).map(keyOf);
+  const tabKey = shownKeys.includes(sel) ? sel : shownKeys[0];
 
   const row = (e: CalendarEvent, onClick: () => void) => {
     const meta = kindMeta[e.kind];
@@ -286,10 +307,10 @@ function NxCalendarInner({ events, kindMeta, holidays, todayKey }: Props) {
             ) : (
               <>
                 <div className="nxc-dow" aria-hidden="true">{DOW.map((x) => <span key={x}>{x}</span>)}</div>
-                <div className={`nxc-month${view === "week" ? " wk" : ""}`}>
+                <div className={`nxc-month${view === "week" ? " wk" : ""}`} onKeyDown={onGridKey}>
                   {weeks.map((days, wi) => (
                     <WeekRow key={wi} days={days} events={rangeEvents} kindMeta={kindMeta} today={today} todayKey={todayKey} sel={sel} holidayByKey={holidayByKey}
-                      maxRows={view === "week" ? 6 : 3} onSelect={selectDay} onOpen={setOpenEvent} />
+                      maxRows={view === "week" ? 6 : 3} tabKey={tabKey} onSelect={selectDay} onOpen={setOpenEvent} />
                   ))}
                 </div>
                 {rangeEvents.length === 0 && !outside && <p className="nx-note" style={{ textAlign: "center", marginTop: 14 }}>{view === "week" ? "สัปดาห์นี้" : "เดือนนี้"}ไม่มีรายการ{hidden.size ? " (มีชนิดที่ปิดไว้)" : ""}</p>}
@@ -330,9 +351,9 @@ function NxCalendarInner({ events, kindMeta, holidays, todayKey }: Props) {
 }
 
 /** หนึ่งสัปดาห์: ช่องวัน 7 ช่อง + ชั้นแถบงานหลายวันวางทับ (จัดบรรทัดด้วย layoutWeek) */
-function WeekRow({ days, events, kindMeta, today, todayKey, sel, holidayByKey, maxRows, onSelect, onOpen }: {
+function WeekRow({ days, events, kindMeta, today, todayKey, sel, holidayByKey, maxRows, tabKey, onSelect, onOpen }: {
   days: (Date | null)[]; events: CalendarEvent[]; kindMeta: Record<string, CalendarKindMeta>; today: Date; todayKey: string; sel: string;
-  holidayByKey: Map<string, string>; maxRows: number; onSelect: (k: string) => void; onOpen: (e: CalendarEvent) => void;
+  holidayByKey: Map<string, string>; maxRows: number; tabKey: string; onSelect: (k: string) => void; onOpen: (e: CalendarEvent) => void;
 }) {
   const lay = useMemo(() => layoutWeek(days.map((d) => (d ? d.getTime() : null)), events, 2), [days, events]);
   const todayT = today.getTime();
@@ -349,8 +370,8 @@ function WeekRow({ days, events, kindMeta, today, todayKey, sel, holidayByKey, m
         const cls = ["nxc-cell", k === todayKey ? "today" : d.getTime() < todayT ? "past" : "", d.getDay() === 0 || d.getDay() === 6 ? "we" : "", holiday ? "hol" : "", k === sel ? "sel" : ""].filter(Boolean).join(" ");
         return (
           <div key={i} className={cls}>
-            <button type="button" className="nxc-hit" onClick={() => onSelect(k)} aria-pressed={k === sel}
-              aria-label={`${d.getDate()} ${TM[d.getMonth()]}${k === todayKey ? " วันนี้" : ""}${holiday ? ` วันหยุด ${holiday}` : ""} มี ${total} รายการ`} />
+            <button type="button" className="nxc-hit" data-k={k} tabIndex={k === tabKey ? 0 : -1} onClick={() => onSelect(k)} aria-pressed={k === sel}
+              aria-label={`${d.getDate()} ${TM[d.getMonth()]}${k === todayKey ? " วันนี้" : ""}${holiday ? ` วันหยุด ${holiday}` : ""} ${total ? `มี ${total} รายการ` : "ไม่มีรายการ"}`} />
             <span className="nxc-dn" aria-hidden="true">{d.getDate()}</span>
             {lay.lanes > 0 && <span className="nxc-lanes" aria-hidden="true" />}
             {holiday && <span className="nxc-hn">หยุด · {holiday}</span>}

@@ -14,6 +14,8 @@
 
 /* เส้นเวลาของช่วงที่โหลดข้อมูล */
 .nxc-strip { cursor: pointer; }
+/* ป้ายแกนของธีมเป็น 12px — หน้านี้ยึดขั้นต่ำ 13px ของตัวอักษรไทย */
+.nxc-strip .nx-ax { font-size: 13px; }
 .nxc-strip .band { fill: transparent; }
 .nxc-strip .band.on { fill: rgb(var(--nx-w) / 0.07); }
 .nxc-strip .band:hover { fill: rgb(var(--nx-w) / 0.045); }
