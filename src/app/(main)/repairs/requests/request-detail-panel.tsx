@@ -318,7 +318,7 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
             {/* รางแสง (แนว A ที่ผู้ใช้เลือก — docs/mockups/request-steps-nx-variants.html): เส้นเดียว แสงวิ่งจากขั้นแรกมาหยุดที่ขั้นปัจจุบัน
                 ขั้นที่ผ่านแล้วเป็นสีกลาง มีสีเฉพาะขั้นปัจจุบัน (สีเดียวกับป้ายสถานะและหัวช่องบนกระดาน) */}
             <div className={cn("nxr-rail", closed && "done")}
-              style={{ "--c": tone, "--n": steps.length, "--f": `${(Math.min(current, steps.length - 1) / (steps.length - 1)) * 100}%` } as CSSProperties}>
+              style={{ "--c": declined ? "var(--nx-muted)" : tone, "--n": steps.length, "--f": `${(Math.min(current, steps.length - 1) / (steps.length - 1)) * 100}%` } as CSSProperties}>
               <div className="track" aria-hidden="true"><span className="fill" /></div>
               <ol>
                 {steps.map((s, i) => {
