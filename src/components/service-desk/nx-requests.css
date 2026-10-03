@@ -484,3 +484,9 @@
   .nxr-set .ctl { justify-content: stretch; }
   .nasx .nxr-set .ctl > :only-child { flex: 1 1 auto; }
 }
+@container nxr (max-width: 700px) {
+  /* จอแคบ: หัวแถบเหลือชื่อกับลูกศรในบรรทัดเดียว (คำอธิบายย่อยทำให้ลูกศรตกบรรทัด) */
+  .nxr-other summary { flex-wrap: nowrap; }
+  .nxr-other summary span { display: none; }
+  .nxr-other summary b { margin-right: auto; }
+}
