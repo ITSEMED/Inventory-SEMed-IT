@@ -51,7 +51,7 @@ export function AllRequestsTable({ data, streamFilter, query, rangeLabel }: {
   ];
 
   return (
-    <div className="nxd-wrap">
+    <div className="nxd-stack">
       {/* ---------- สรุปต่อช่องรับงาน ---------- */}
       <section className="nx-card" aria-labelledby="sdo-sum">
         <div className="nxd-hd"><h2 id="sdo-sum">สรุปตามช่องรับงาน</h2><span>{rangeLabel}</span></div>

@@ -97,7 +97,7 @@ export default async function ServiceDeskOverviewPage({ searchParams }: { search
 
 function Skeleton() {
   return (
-    <div className="nxd-wrap" aria-busy="true">
+    <div className="nxd-stack" aria-busy="true">
       <div className="nxd-top"><span className="nx-sk h-72" /><span className="nx-sk h-72" /></div>
       <span className="nx-sk h-40" />
       <div className="nxd-two"><span className="nx-sk h-80" /><span className="nx-sk h-80" /></div>
@@ -126,7 +126,7 @@ async function OverviewData({ range, tab, streamFilter, query }: { range: Report
   const openAll = channels.reduce((n, c) => n + c.open, 0);
 
   return (
-    <div className="nxd-wrap">
+    <div className="nxd-stack">
       {/* ---------- 1. ตอนนี้หนักแค่ไหน + หนักที่ทีมไหน (สด — ไม่ผูกช่วงเวลา) ---------- */}
       <div className="nxd-top">
         <section className="nxd-hero nx-rv" aria-label="งานค้างตอนนี้">
