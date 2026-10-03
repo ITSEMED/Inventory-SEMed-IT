@@ -1,218 +1,242 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useState, useTransition, type CSSProperties } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { toast } from "sonner";
-import { UserX, AlertTriangle, Clock, Timer } from "lucide-react";
-import { Card, CardTitle } from "@/components/ui/card";
 import { Select } from "@/components/ui/select";
-import { StatTile, STAT_TILE_ACCENTS } from "@/components/ui/stat-tile";
 import { cn } from "@/lib/utils";
+import { initials } from "@/lib/user-display";
 import { assignRequest } from "@/lib/actions/repair-requests";
-import { AssigneePill } from "@/app/(main)/repairs/requests/row-selects";
-import { ACCENT, PRIORITY_META, PRIORITY_RANK, fmtDue, isOpenish, type Row, type Staff } from "@/app/(main)/repairs/requests/shared";
-import { StreamBadge, streamNumberTone } from "@/app/(main)/repairs/requests/stream-badge";
-import { TicketLabelsProvider, type TicketLabels } from "@/app/(main)/repairs/requests/ticket-labels";
+import { SlaBar } from "@/app/(main)/repairs/requests/sla-bar";
+import { PRIORITY_META, PRIORITY_RANK, fmtDue, type Row, type Staff } from "@/app/(main)/repairs/requests/shared";
+import "@/components/service-desk/nx-requests.css";
+import "@/components/service-desk/nx-dispatch.css";
 
-export function DispatchBoardView({ rows, staff, departments, labels }: {
-  rows: Row[]; staff: Staff[]; departments: { id: number; name: string }[]; labels: TicketLabels;
+type Labels = { priority: Record<string, string>; status: Record<string, string> };
+
+/** เส้นตายที่ "กำลังเดินอยู่" ของใบนั้น — ยังไม่มีใครตอบรับ = นับ SLA ตอบรับ ตอบรับแล้ว = นับ SLA แก้ไขเสร็จ */
+const clockOf = (r: Row) => (r.respondedAt ? { due: r.dueDate, late: r.overdue, label: "แก้ไขเสร็จ" } : { due: r.responseDueDate, late: r.responseOverdue, label: "ตอบรับ" });
+
+/**
+ * กระดานมอบหมายงาน (ธีม nx) — แบบที่อนุมัติ: docs/mockups/dispatch-nx-minimal.html
+ *
+ * ซ้าย = คิวที่ยังไม่มีเจ้าของ · ขวา = ภาระงานของทีม (1 ช่อง = 1 งาน) แสดงทุกคนรวมคนที่ว่าง
+ * ปุ่มหลักของแต่ละใบมอบให้ "คนที่เลือกทางขวา" ถ้ายังไม่เลือกจะแนะนำคนที่ถืองานน้อยที่สุด
+ * ตัวย่อ class ของหน้านี้คือ nxdp- (ป้าย/ปุ่ม/แถบ SLA ใช้ nxr- ร่วมกับกระดานคำร้อง)
+ */
+export function DispatchBoardView({ rows, staff, labels, serverNow }: {
+  rows: Row[]; staff: Staff[]; labels: Labels; serverNow: number;
 }) {
   const router = useRouter();
-  const [, start] = useTransition();
-  const [priority, setPriority] = useState("");
+  const [pending, start] = useTransition();
+  const [busyId, setBusyId] = useState<number | null>(null);
+  const [lateOnly, setLateOnly] = useState(false);
+  const [highOnly, setHighOnly] = useState(false);
   const [problemType, setProblemType] = useState("");
   const [departmentId, setDepartmentId] = useState("");
-  const [streamCode, setStreamCode] = useState("");
+  /** คนที่เลือกไว้ทางขวา (ปุ่มมอบงานจะชี้ไปที่คนนี้) และคนที่กางรายการงานอยู่ */
+  const [pick, setPick] = useState<string | null>(null);
+  const [open, setOpen] = useState<string | null>(null);
+  /** ใบที่เพิ่งมอบในรอบนี้ — ช่องของใบนั้นในแถบของผู้รับจะเลื่อนเข้า */
+  const [freshId, setFreshId] = useState<number | null>(null);
 
-  const nameByEmail = useMemo(() => {
-    const m: Record<string, string> = {};
-    for (const s of staff) if (s.email) m[s.email] = s.fullName?.trim() || s.email;
-    return m;
-  }, [staff]);
-  const nameOf = (email: string | null) => (email ? nameByEmail[email] ?? email : null);
+  const people = useMemo(
+    () => staff.filter((s): s is Staff & { email: string } => !!s.email).map((s) => ({ email: s.email, name: s.fullName?.trim() || s.email, sub: [s.team, s.level].filter(Boolean).join(" ") })),
+    [staff]
+  );
+  const nameOf = (email: string) => people.find((p) => p.email === email)?.name ?? email;
+  const prioLabel = (k: string) => labels.priority[k] ?? PRIORITY_META[k]?.short ?? k;
 
-  const problemTypes = useMemo(() => Array.from(new Set(rows.flatMap((r) => r.problemTypes))).sort(), [rows]);
-  /* ตัวเลือกประเภทคำร้องคำนวณจากข้อมูลบนกระดานเอง — โผล่เฉพาะตอนมีมากกว่า 1 ประเภทปนกันจริง
-     (บอร์ดที่มีแต่คำร้อง IT เหมือนเดิมจะไม่เห็นช่องนี้เลย ไม่เพิ่มของรกให้เปล่า ๆ) */
-  const streams = useMemo(() => {
-    const m = new Map<string, string>();
-    for (const r of rows) m.set(r.streamCode, r.streamName);
-    return [...m].map(([code, name]) => ({ code, name }));
-  }, [rows]);
-
-  const filtered = useMemo(() => rows.filter((r) =>
-    (!priority || r.priority === priority) &&
-    (!problemType || r.problemTypes.includes(problemType)) &&
-    (!departmentId || String(r.departmentId ?? "") === departmentId) &&
-    (!streamCode || r.streamCode === streamCode)
-  ), [rows, priority, problemType, departmentId, streamCode]);
-
-  const unassigned = useMemo(
-    () => filtered.filter((r) => !r.assignedToEmail).sort((a, b) => {
+  const queueAll = useMemo(
+    () => rows.filter((r) => !r.assignedToEmail).sort((a, b) => {
       const pr = (PRIORITY_RANK[b.priority] ?? 0) - (PRIORITY_RANK[a.priority] ?? 0);
-      if (pr !== 0) return pr;
-      return new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime();
+      return pr !== 0 ? pr : new Date(clockOf(a).due).getTime() - new Date(clockOf(b).due).getTime();
     }),
-    [filtered]
+    [rows]
+  );
+  const lateCount = queueAll.filter((r) => clockOf(r).late).length;
+  const highCount = queueAll.filter((r) => r.priority === "high").length;
+  const problemTypes = useMemo(() => Array.from(new Set(queueAll.flatMap((r) => r.problemTypes))).sort(), [queueAll]);
+  const departments = useMemo(() => {
+    const m = new Map<number, string>();
+    for (const r of queueAll) if (r.departmentId != null && r.departmentName) m.set(r.departmentId, r.departmentName);
+    return [...m].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name, "th"));
+  }, [queueAll]);
+  const queue = queueAll.filter((r) =>
+    (!lateOnly || clockOf(r).late) && (!highOnly || r.priority === "high") &&
+    (!problemType || r.problemTypes.includes(problemType)) && (!departmentId || String(r.departmentId ?? "") === departmentId)
   );
 
-  const stats = useMemo(() => ({
-    unassignedCount: filtered.filter((r) => !r.assignedToEmail).length,
-    unassignedUrgentCount: filtered.filter((r) => !r.assignedToEmail && (r.priority === "high" || r.priority === "medium")).length,
-    resolveOverdueCount: filtered.filter((r) => r.overdue).length,
-    responseOverdueCount: filtered.filter((r) => r.responseOverdue).length,
-  }), [filtered]);
+  // งานที่แต่ละคนถืออยู่ — แสดงทุกคนรวมคนที่ว่าง (เดิมแสดงเฉพาะคนที่มีงาน จึงมองไม่เห็นว่าใครรับเพิ่มได้)
+  const team = useMemo(() => {
+    const held = new Map<string, Row[]>();
+    for (const r of rows) if (r.assignedToEmail) held.set(r.assignedToEmail, [...(held.get(r.assignedToEmail) ?? []), r]);
+    // คนที่ถืองานอยู่แต่ไม่อยู่ในรายชื่อบัญชีที่ใช้งาน (บัญชีถูกปิด) ต้องยังเห็น ไม่งั้นงานนั้นหายจากกระดาน
+    const extra = [...held.keys()].filter((e) => !people.some((p) => p.email === e)).map((e) => ({ email: e, name: e, sub: "บัญชีไม่ได้ใช้งาน" }));
+    return [...people, ...extra]
+      .map((p, i) => ({ ...p, i, jobs: held.get(p.email) ?? [] }))
+      .sort((a, b) => b.jobs.length - a.jobs.length || a.i - b.i);
+  }, [rows, people]);
+  const heldTotal = team.reduce((n, p) => n + p.jobs.length, 0);
+  const heldLate = team.reduce((n, p) => n + p.jobs.filter((r) => r.overdue).length, 0);
+  // คนที่ถืองานน้อยที่สุดในบรรดาบัญชีที่ใช้งานอยู่ (เท่ากันเรียงตามชื่อ)
+  const least = useMemo(() => {
+    const active = team.filter((p) => people.some((x) => x.email === p.email));
+    return active.length ? active.reduce((m, p) => (p.jobs.length < m.jobs.length || (p.jobs.length === m.jobs.length && p.i < m.i) ? p : m)).email : null;
+  }, [team, people]);
+  const target = pick ?? least;
 
-  const byAssignee = useMemo(() => {
-    const map = new Map<string, Row[]>();
-    for (const r of filtered) {
-      if (!r.assignedToEmail || !isOpenish(r.status)) continue;
-      const list = map.get(r.assignedToEmail) ?? [];
-      list.push(r);
-      map.set(r.assignedToEmail, list);
-    }
-    return Array.from(map.entries()).sort((a, b) => b[1].length - a[1].length);
-  }, [filtered]);
-  const maxLoad = Math.max(1, ...byAssignee.map(([, list]) => list.length));
-
-  function onAssign(r: Row, email: string | null) {
+  function give(r: Row, email: string) {
+    setBusyId(r.id);
     start(async () => {
       const res = await assignRequest(r.id, email);
-      if (res.success) { toast.success(email ? "มอบหมายแล้ว" : "ยกเลิกการมอบหมายแล้ว"); router.refresh(); }
-      else toast.error(res.error ?? "ผิดพลาด");
+      setBusyId(null);
+      if (res.success) {
+        toast.success(`มอบ ${r.requestNo} ให้ ${nameOf(email)} แล้ว`);
+        setFreshId(r.id); setOpen(email);
+        router.refresh();
+      } else toast.error(res.error ?? "มอบหมายไม่สำเร็จ");
     });
   }
 
   return (
-    <TicketLabelsProvider value={labels}>
-    <div className="space-y-5">
-      <div className="stat-compact grid grid-cols-2 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatTile label="ยังไม่มอบหมาย" value={String(stats.unassignedCount)} sub="งานที่ยังไม่มีเจ้าของ" icon={UserX} accent={STAT_TILE_ACCENTS.primary} />
-        <StatTile label="ด่วนสูง/กลาง ค้างมอบหมาย" value={String(stats.unassignedUrgentCount)} sub="ควรจ่ายงานก่อน" icon={AlertTriangle} accent={STAT_TILE_ACCENTS.amber} />
-        <StatTile label="เกินกำหนดแก้ไข" value={String(stats.resolveOverdueCount)} sub="เลย SLA แก้ไขเสร็จ" icon={Clock} accent={STAT_TILE_ACCENTS.red} />
-        <StatTile label="เกินกำหนดตอบรับ" value={String(stats.responseOverdueCount)} sub="ยังไม่มีการตอบรับ" icon={Timer} accent={STAT_TILE_ACCENTS.violet} />
-      </div>
-
-      <Card className="flex flex-wrap items-center gap-3 p-4">
-        <div className="w-40">
-          <Select aria-label="ความเร่งด่วน" value={priority} onChange={(e) => setPriority(e.target.value)}>
-            <option value="">ทุกความเร่งด่วน</option>
-            {Object.keys(PRIORITY_META).map((k) => <option key={k} value={k}>{labels.priority[k] ?? PRIORITY_META[k].short}</option>)}
-          </Select>
-        </div>
-        <div className="w-48">
-          <Select aria-label="ประเภทปัญหา" value={problemType} onChange={(e) => setProblemType(e.target.value)}>
-            <option value="">ทุกประเภท</option>
-            {problemTypes.map((t) => <option key={t} value={t}>{t}</option>)}
-          </Select>
-        </div>
-        <div className="w-48">
-          <Select aria-label="แผนก" value={departmentId} onChange={(e) => setDepartmentId(e.target.value)}>
-            <option value="">ทุกแผนก</option>
-            {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-          </Select>
-        </div>
-        {streams.length > 1 && (
-          <div className="w-52">
-            <Select aria-label="ประเภทคำร้อง" value={streamCode} onChange={(e) => setStreamCode(e.target.value)}>
-              <option value="">ทุกประเภทคำร้อง</option>
-              {streams.map((s) => <option key={s.code} value={s.code}>{s.name}</option>)}
-            </Select>
+    <div className="nxr">
+      <div className="nxr-wrap nx-enter">
+        <div className="nxr-sum">
+          <div className={cn("nxr-hero", lateCount > 0 && "crit")}>
+            <b>{queueAll.length}</b>
+            <div>
+              <strong>{queueAll.length ? "รอมอบหมาย" : "ไม่มีงานรอมอบหมาย"}</strong>
+              <span>
+                {queueAll.length
+                  ? `${lateCount ? `เกินกำหนด ${lateCount} ใบ` : "ไม่มีใบเกินกำหนด"} · ความสำคัญสูง ${highCount} ใบ`
+                  : "ทุกคำร้องที่เปิดอยู่มีผู้รับผิดชอบแล้ว"}
+              </span>
+            </div>
           </div>
-        )}
-      </Card>
+          <div className="nxdp-filters" role="group" aria-label="ตัวกรอง">
+            <button type="button" className={cn("nxr-chip", lateCount > 0 && "alert")} onClick={() => setLateOnly(!lateOnly)} aria-pressed={lateOnly}>เกินกำหนด<i>{lateCount}</i></button>
+            <button type="button" className="nxr-chip" onClick={() => setHighOnly(!highOnly)} aria-pressed={highOnly}>ความสำคัญสูง<i>{highCount}</i></button>
+            <span className="nxdp-sel">
+              <Select aria-label="ประเภทปัญหา" value={problemType} onChange={(e) => setProblemType(e.target.value)}>
+                <option value="">ทุกประเภทปัญหา</option>
+                {problemTypes.map((t) => <option key={t} value={t}>{t}</option>)}
+              </Select>
+            </span>
+            <span className="nxdp-sel">
+              <Select aria-label="แผนก" value={departmentId} onChange={(e) => setDepartmentId(e.target.value)}>
+                <option value="">ทุกแผนก</option>
+                {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+              </Select>
+            </span>
+          </div>
+        </div>
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-        <Card className="space-y-3 p-5">
-          <CardTitle className="text-sm">คิวรอมอบหมาย ({unassigned.length})</CardTitle>
-          {unassigned.length === 0 ? (
-            <p className="py-6 text-center text-xs text-muted-foreground">ไม่มีคำร้องที่รอมอบหมาย</p>
-          ) : (
-            <ul className="space-y-2">
-              {unassigned.map((r) => {
-                const pm = PRIORITY_META[r.priority] ?? PRIORITY_META.medium;
+        <div className="nxdp-grid">
+          <section className="nx-card nxdp-col" aria-labelledby="nxdp-hq">
+            <div className="nxdp-h">
+              <h2 id="nxdp-hq">คิวรอมอบหมาย</h2>
+              {queue.length > 0 && target && (
+                <span>{pick ? <>ปุ่มมอบให้ <b>{nameOf(pick)}</b> (คนที่เลือกทางขวา)</> : <>ปุ่มแนะนำ <b>{nameOf(target)}</b> ซึ่งถืองานน้อยที่สุด</>}</span>
+              )}
+            </div>
+            <ul className="nxdp-q">
+              {queue.length === 0 ? (
+                <li className="nxdp-empty">
+                  <b>{queueAll.length ? "ไม่มีใบที่ตรงกับตัวกรอง" : "คิวว่าง"}</b>
+                  {queueAll.length ? "ลองปิดตัวกรองด้านบน" : "คำร้องใหม่ที่ยังไม่มีผู้รับผิดชอบจะขึ้นที่นี่"}
+                </li>
+              ) : queue.map((r) => {
+                const c = clockOf(r);
+                const busy = pending && busyId === r.id;
                 return (
-                  /* แถบสีซ้าย + ป้ายชื่อระบบ = ตัวบอกว่าใบนี้เป็นงานของทีมไหน (HIS/CRM/IT)
-                     เดิมหน้านี้ไม่มีอะไรบอกเลยนอกจาก prefix ในเลขที่ใบซึ่งเป็นสีเขียวเหมือนกันหมด
-                     ต้องอ่านตัวหนังสือถึงจะรู้ (ผู้ใช้ทัก 2569-09-05) */
-                  <li key={r.id} className="relative overflow-hidden rounded-lg border border-border px-3 py-2.5 pl-3.5">
-                    {r.streamCode !== "it_support" && (
-                      <span className={cn("absolute inset-y-0 left-0 w-1", (ACCENT[r.streamAccent] ?? ACCENT.neutral).bar)} aria-hidden="true" />
-                    )}
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <Link href={`/repairs/requests/${r.id}`} className={cn("font-mono text-2xs hover:underline", streamNumberTone(r.streamCode))}>{r.requestNo}</Link>
-                          <StreamBadge code={r.streamCode} name={r.streamName} accent={r.streamAccent} />
-                        </div>
-                        <p className="truncate text-xs font-medium text-foreground">{r.description || "—"}</p>
-                        <div className="mt-0.5 flex items-center gap-1.5">
-                          <span className={cn("rounded-md border px-1.5 py-0.5 text-2xs font-medium", pm.className)}>{labels.priority[r.priority] ?? pm.short}</span>
-                          <span className={cn("text-2xs", r.overdue ? "font-semibold text-destructive" : "text-muted-foreground")}>{fmtDue(r.dueDate)}</span>
-                        </div>
+                  <li key={r.id} className={cn("nxdp-item", c.late && "late", busy && "busy")}>
+                    <div className="nxdp-main">
+                      <div className="nxdp-top">
+                        <Link href={`/repairs/requests/${r.id}`} translate="no">{r.requestNo}</Link>
+                        <span className={cn("nxr-pr", r.priority)}>{prioLabel(r.priority)}</span>
+                        {r.problemTypes.slice(0, 2).map((t) => <span key={t} className="nxr-tag">{t}</span>)}
                       </div>
-                      <div className="w-40 shrink-0">
-                        <AssigneePill row={r} staff={staff} nameOf={nameOf} disabled={false} onAssign={(email) => onAssign(r, email)} />
+                      <div className="nxdp-t">{r.description || "ไม่ได้ระบุอาการ"}</div>
+                      <div className="nxr-who"><b>{r.reporterName}</b>{r.departmentName ? ` · ${r.departmentName}` : ""}{r.location ? ` · ${r.location}` : ""}</div>
+                      <div className="nxdp-sla">
+                        <span>{c.label}</span>
+                        <SlaBar startIso={r.createdAt} dueIso={c.due} nowMs={serverNow} closed={false} label={`SLA ${c.label}ของคำร้อง ${r.requestNo}`} />
                       </div>
+                    </div>
+                    <div className="nxdp-do">
+                      {target && (
+                        <button type="button" className="nxr-btn pri" disabled={busy} onClick={() => give(r, target)} title={`มอบให้ ${nameOf(target)}`}>
+                          <span>มอบให้ {nameOf(target).split(/\s+/)[0]}</span>
+                        </button>
+                      )}
+                      <span className="nxdp-sel">
+                        <Select aria-label={`มอบ ${r.requestNo} ให้คนอื่น`} value="" disabled={busy} onChange={(e) => { if (e.target.value) give(r, e.target.value); }}>
+                          <option value="">เลือกคนอื่น</option>
+                          {team.filter((p) => people.some((x) => x.email === p.email)).map((p) => <option key={p.email} value={p.email}>{p.name} · {p.jobs.length} งาน</option>)}
+                        </Select>
+                      </span>
                     </div>
                   </li>
                 );
               })}
             </ul>
-          )}
-        </Card>
+          </section>
 
-        <Card className="space-y-3 p-5">
-          <CardTitle className="text-sm">ภาระงานรายคน</CardTitle>
-          {byAssignee.length === 0 ? (
-            <p className="py-6 text-center text-xs text-muted-foreground">ยังไม่มีใครถืองานอยู่</p>
-          ) : (
-            <ul className="space-y-3">
-              {byAssignee.map(([email, list]) => {
-                const s = staff.find((x) => x.email === email);
-                const overdueCount = list.filter((r) => r.overdue).length;
-                const urgentCount = list.filter((r) => r.priority === "high").length;
-                return (
-                  <li key={email} className="rounded-lg border border-border p-3">
-                    <details>
-                      <summary className="cursor-pointer list-none">
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="min-w-0">
-                            <p className="truncate text-xs font-medium text-foreground">
-                              {nameOf(email)}
-                              {(s?.team || s?.level) && <span className="ml-1.5 text-2xs font-normal text-muted-foreground">· {[s?.team, s?.level].filter(Boolean).join(" ")}</span>}
-                            </p>
-                            <p className="mt-0.5 text-2xs text-muted-foreground">
-                              {list.length} งาน{overdueCount > 0 ? ` · เกิน SLA ${overdueCount}` : ""}{urgentCount > 0 ? ` · ด่วนสูง ${urgentCount}` : ""}
-                            </p>
-                          </div>
-                          <span className="shrink-0 text-2xs text-muted-foreground">ดูงานที่ถืออยู่ ▾</span>
-                        </div>
-                        <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-muted">
-                          <div
-                            className={cn("h-full rounded-full", overdueCount > 0 ? "bg-destructive" : urgentCount > 0 ? "bg-warm" : "bg-primary")}
-                            style={{ width: `${(list.length / maxLoad) * 100}%` }}
-                          />
-                        </div>
-                      </summary>
-                      <ul className="mt-2.5 space-y-1.5 border-t border-border pt-2.5">
-                        {list.map((r) => (
-                          <li key={r.id} className="flex items-center justify-between gap-2 text-2xs">
-                            <Link href={`/repairs/requests/${r.id}`} className="min-w-0 flex-1 truncate text-primary hover:underline">{r.requestNo} · {r.description || "—"}</Link>
-                            <span className={r.overdue ? "shrink-0 font-semibold text-destructive" : "shrink-0 text-muted-foreground"}>{fmtDue(r.dueDate)}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    </details>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </Card>
+          <section className="nx-card nxdp-col" aria-labelledby="nxdp-ht">
+            <div className="nxdp-h">
+              <h2 id="nxdp-ht">ภาระงานของทีม</h2>
+              <span>ถืออยู่รวม <b>{heldTotal}</b> งาน{heldLate > 0 && <> · เกินกำหนด <b style={{ color: "var(--nx-crit)" } as CSSProperties}>{heldLate}</b></>}</span>
+            </div>
+            <div className="nxdp-side">
+              <ul className="nxdp-team">
+                {team.map((p) => {
+                  const late = p.jobs.filter((r) => r.overdue).length;
+                  const high = p.jobs.filter((r) => r.priority === "high").length;
+                  const on = pick === p.email;
+                  const expanded = open === p.email && p.jobs.length > 0;
+                  const jobs = [...p.jobs].sort((a, b) => Number(b.overdue) - Number(a.overdue) || (PRIORITY_RANK[b.priority] ?? 0) - (PRIORITY_RANK[a.priority] ?? 0));
+                  const note = p.jobs.length === 0 ? "ว่าง ยังไม่ถืองาน"
+                    : [late ? `เกินกำหนด ${late}` : "", high ? `ความสำคัญสูง ${high}` : ""].filter(Boolean).join(" · ") || "งานปกติทั้งหมด";
+                  return (
+                    <li key={p.email} className={cn("nxdp-p", on && "on")}>
+                      <button type="button" className="nxdp-pb" aria-pressed={on} aria-expanded={expanded}
+                        onClick={() => {
+                          if (on) { setPick(null); setOpen(open === p.email ? null : p.email); }
+                          else { setPick(p.email); setOpen(p.email); }
+                        }}>
+                        <span className="nxdp-av" aria-hidden="true">{initials(p.name, p.email).slice(0, 1)}</span>
+                        <span className="nxdp-nm">
+                          <b>{p.name}</b>
+                          <span>{p.sub ? `${p.sub} · ` : ""}{note}{on ? " · เลือกอยู่" : ""}</span>
+                        </span>
+                        <span className={cn("nxdp-n", p.jobs.length === 0 && "zero")}>{p.jobs.length}</span>
+                        <span className="nxdp-cap" aria-hidden="true">
+                          {jobs.length === 0 ? <i className="free" /> : jobs.map((r) => (
+                            <i key={r.id} className={cn(r.overdue ? "late" : r.priority === "high" && "high", r.id === freshId && "new")} />
+                          ))}
+                        </span>
+                      </button>
+                      {expanded && (
+                        <ul className="nxdp-jobs">
+                          {jobs.map((r) => (
+                            <li key={r.id}>
+                              <Link href={`/repairs/requests/${r.id}`}><code translate="no">{r.requestNo}</code>{r.description || "—"}</Link>
+                              <em className={cn(r.overdue && "late")}>{r.status === "waiting_parts" ? `${labels.status.waiting_parts ?? "รออะไหล่"} · ` : ""}{fmtDue(r.dueDate)}</em>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+              <div className="nxdp-lgd"><span><i />1 ช่อง = 1 งานที่ถืออยู่</span><span><i className="high" />ความสำคัญสูง</span><span><i className="late" />เกินกำหนด</span></div>
+            </div>
+          </section>
+        </div>
       </div>
     </div>
-    </TicketLabelsProvider>
   );
 }

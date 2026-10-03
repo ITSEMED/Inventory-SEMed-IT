@@ -1,0 +1,230 @@
+<title>กระดานมอบหมายงาน nx แบบ A</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* เลย์เอาต์: ตัวเลข "รอมอบหมาย" คู่กับตัวกรอง → สองคอลัมน์สูงเท่ากัน ซ้าย = คิวที่ยังไม่มีเจ้าของ ขวา = ภาระงานของทีม (1 ช่อง = 1 งาน) เลือกคนทางขวาแล้วปุ่มทางซ้ายมอบให้คนนั้น */
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; }
+:root.dark { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding-inline: 16px; padding-block: 16px 56px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/* ───── src/styles/nx-theme.css ของจริงทั้งไฟล์ ───── */
+/*__NX_THEME__*/
+/* ───── src/components/service-desk/nx-requests.css ของจริงทั้งไฟล์ (ป้าย ปุ่ม แถบ SLA ใช้ร่วมกับกระดานคำร้อง) ───── */
+/*__NX_REQ__*/
+
+/* ───── โครงของ mockup (ไม่ใช่ส่วนของหน้า) ───── */
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; max-width: 1560px; margin: 0 auto 14px; }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); max-width: 70ch; }
+.mk-bar button { font: inherit; color: inherit; cursor: pointer; background: none; border: 0; }
+.mk-ctl { display: flex; gap: 8px; flex-wrap: wrap; }
+.mk-frame.on { display: grid; grid-template-columns: 272px minmax(0, 1fr); }
+.mk-side { display: none; }
+.mk-frame.on .mk-side { display: block; border-right: 1px solid var(--nx-line); color: var(--nx-muted); font-size: 13px; padding: 20px; }
+@media (max-width: 900px) { .mk-frame.on { display: block; } .mk-frame.on .mk-side { display: none; } }
+.nxr-bg { background: radial-gradient(70% 380px at 50% 0, var(--nx-halo), transparent 72%); }
+
+/* ───── ของหน้านี้ (ตัวย่อ nxdp-) ───── */
+.nxdp-filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: flex-end; }
+.nxdp-sel { position: relative; display: inline-flex; }
+.nxdp-sel select { appearance: none; font: inherit; font-size: 13.5px; color: var(--nx-text); min-height: 40px; padding: 0 34px 0 14px; border-radius: 999px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.04); box-shadow: var(--nx-sh-btn); cursor: pointer; max-width: 100%; }
+.nxdp-sel::after { content: ""; position: absolute; right: 14px; top: 50%; width: 7px; height: 7px; border-right: 1.5px solid var(--nx-muted); border-bottom: 1.5px solid var(--nx-muted); transform: translateY(-70%) rotate(45deg); pointer-events: none; }
+.nxdp-sel select option { color: #0f1419; background: #fff; }
+
+.nxdp-grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 20px; align-items: stretch; }
+.nxdp-col { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 18px; padding: 24px; }
+.nxdp-h { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.nxdp-h h2 { font-size: 14px; font-weight: 500; color: var(--nx-muted); }
+.nxdp-h span { font-size: 13px; color: var(--nx-muted); }
+.nxdp-h b { font-weight: 500; color: var(--nx-text); }
+
+/* คิวรอมอบหมาย */
+.nxdp-q { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; align-content: start; }
+.nxdp-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px 18px; align-items: center; padding: 16px 18px; border-radius: 18px; border: 1px solid var(--nx-line); background: rgb(var(--nx-w) / 0.025); transition: border-color .2s, opacity .35s, transform .35s; }
+.nxdp-item.late { border-color: color-mix(in srgb, var(--nx-crit) 45%, transparent); }
+.nxdp-item.out { opacity: 0; transform: translateX(26px); }
+.nxdp-main { display: grid; gap: 8px; min-width: 0; }
+.nxdp-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.nxdp-top a { font-family: var(--nx-mono); font-size: 13px; color: var(--nx-text); text-decoration: underline; text-decoration-color: var(--nx-line-hi); text-underline-offset: 4px; }
+.nxdp-t { font-size: 15px; font-weight: 500; line-height: 1.45; overflow-wrap: anywhere; }
+.nxdp-do { display: grid; gap: 8px; justify-items: stretch; width: 208px; }
+.nxdp-do .nxr-btn { min-height: 40px; }
+.nxdp-do .nxr-btn span { overflow: hidden; text-overflow: ellipsis; }
+.nxdp-do .nxdp-sel select { width: 100%; min-height: 40px; font-size: 13px; color: var(--nx-soft); }
+.nxdp-q:has(> .nxdp-empty) { align-content: stretch; }
+.nxdp-empty { display: grid; place-items: center; align-content: center; gap: 6px; min-height: 220px; padding: 28px; text-align: center; border: 1px dashed var(--nx-line); border-radius: 18px; color: var(--nx-muted); font-size: 14px; }
+.nxdp-empty b { font-weight: 500; font-size: 16px; color: var(--nx-text); }
+
+/* ภาระงานของทีม — 1 ช่อง = 1 งาน */
+.nxdp-team { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; align-content: start; }
+.nxdp-p { border-radius: 18px; border: 1px solid var(--nx-line); background: rgb(var(--nx-w) / 0.025); transition: border-color .2s, background .2s, box-shadow .2s; }
+.nxdp-p.on { border-color: var(--nx-info); background: color-mix(in srgb, var(--nx-info) 7%, transparent); box-shadow: 0 0 0 1px var(--nx-info), 0 0 26px color-mix(in srgb, var(--nx-info) 22%, transparent); }
+.nxdp-pb { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 6px 14px; align-items: center; width: 100%; padding: 14px 16px; text-align: left; border-radius: 18px; }
+.nxdp-av { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: rgb(var(--nx-w) / 0.08); border: 1px solid var(--nx-line-hi); font-weight: 500; font-size: 15px; }
+.nxdp-p.on .nxdp-av { background: var(--nx-info); border-color: var(--nx-info); color: #fff; }
+.nxdp-nm { display: grid; gap: 1px; min-width: 0; }
+.nxdp-nm b { font-weight: 500; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nxdp-nm span { font-size: 13px; color: var(--nx-muted); }
+.nxdp-n { font-weight: 200; font-size: 34px; line-height: 1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; min-width: 1.2ch; text-align: right; }
+.nxdp-n.zero { color: var(--nx-muted); }
+.nxdp-cap { grid-column: 2 / -1; display: flex; gap: 4px; min-height: 8px; }
+.nxdp-cap i { flex: 0 1 34px; height: 8px; border-radius: 4px; background: rgb(var(--nx-w) / 0.4); }
+.nxdp-cap i.high { background: var(--nx-warn); }
+.nxdp-cap i.late { background: var(--nx-crit); box-shadow: 0 0 10px color-mix(in srgb, var(--nx-crit) 60%, transparent); }
+.nxdp-cap i.new { animation: nxdp-in .7s cubic-bezier(.2, .8, .2, 1); }
+.nxdp-cap i.free { flex: 1 1 auto; background: none; border: 1px dashed var(--nx-line-hi); }
+@keyframes nxdp-in { from { transform: scaleX(0); opacity: 0; } to { transform: none; opacity: 1; } }
+.nxdp-jobs { list-style: none; margin: 0; padding: 4px 16px 14px 70px; display: grid; gap: 2px; }
+.nxdp-jobs li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: baseline; padding: 8px 0; border-top: 1px solid var(--nx-line); font-size: 13.5px; }
+.nxdp-jobs a { color: var(--nx-text); text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nxdp-jobs a:hover { text-decoration: underline; }
+.nxdp-jobs a code { font-family: var(--nx-mono); font-size: 13px; color: var(--nx-muted); margin-right: 8px; }
+.nxdp-jobs em { font-style: normal; font-family: var(--nx-mono); font-size: 13px; color: var(--nx-muted); white-space: nowrap; }
+.nxdp-jobs em.late { color: var(--nx-crit); font-weight: 500; }
+.nxdp-lgd { display: flex; flex-wrap: wrap; gap: 6px 18px; color: var(--nx-muted); font-size: 13px; }
+.nxdp-lgd span { display: inline-flex; align-items: center; gap: 8px; }
+.nxdp-lgd i { width: 18px; height: 8px; border-radius: 4px; background: rgb(var(--nx-w) / 0.4); }
+.nxdp-lgd i.high { background: var(--nx-warn); } .nxdp-lgd i.late { background: var(--nx-crit); }
+.nxdp-side { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 16px; }
+
+@container nxr (max-width: 980px) {
+  .nxdp-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@container nxr (max-width: 620px) {
+  .nxdp-col { padding: 18px 16px; }
+  .nxdp-item { grid-template-columns: minmax(0, 1fr); }
+  .nxdp-do { width: 100%; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .nxdp-do .nxr-btn, .nxdp-do select, .nxdp-sel select { min-height: 44px; }
+  .nxdp-filters { justify-content: flex-start; }
+  .nxdp-jobs { padding-left: 16px; }
+}
+@media (prefers-reduced-motion: reduce) { .nxdp-item, .nxdp-cap i.new { transition: none; animation: none; } }
+</style>
+
+<div class="nxs">
+  <div class="mk-bar">
+    <p><b style="color:var(--nx-warn);font-weight:500">แบบ A</b> · <b style="color:var(--nx-text);font-weight:500">กระดานมอบหมายงาน</b> ในธีมใหม่ · ข้อมูลจริง ณ 3 ต.ค. 2569 คิวว่างและมีงานค้างใบเดียว จึงมีชุด "วันงานเยอะ" ไว้ดูหน้าตาตอนใช้งานจริง (ใบและเวลาเป็นตัวอย่าง รายชื่อทีมเป็นของจริง) · กดชื่อคนทางขวา แล้วกดปุ่มมอบงานทางซ้ายได้</p>
+    <div class="mk-ctl">
+      <div class="nx-seg" role="group" aria-label="ชุดข้อมูล"><button type="button" id="d-real" aria-pressed="false">ข้อมูลจริง</button><button type="button" id="d-busy" aria-pressed="true">วันงานเยอะ (ตัวอย่าง)</button></div>
+      <div class="nx-seg" role="group" aria-label="โหมดสี"><button type="button" id="m-light" aria-pressed="false">สว่าง</button><button type="button" id="m-dark" aria-pressed="true">มืด</button></div>
+      <div class="nx-seg" role="group" aria-label="กรอบแอป"><button type="button" id="fr" aria-pressed="false">ดูในกรอบแอป (เมนู 272px)</button></div>
+    </div>
+  </div>
+  <div class="mk-frame" id="frame">
+    <aside class="mk-side" aria-hidden="true">แถบเมนูของแอป<br>(กว้าง 272px)</aside>
+    <div class="nasx nxr-bg">
+      <div class="nxr">
+        <div class="nxr-wrap nx-enter">
+
+          <div class="nxr-sum">
+            <div class="nxr-hero" id="hero"></div>
+            <div class="nxdp-filters" role="group" aria-label="ตัวกรอง">
+              <button type="button" class="nxr-chip alert" id="f-late" aria-pressed="false">เกินกำหนดตอบรับ<i id="c-late">0</i></button>
+              <button type="button" class="nxr-chip" id="f-high" aria-pressed="false">ความสำคัญสูง<i id="c-high">0</i></button>
+              <span class="nxdp-sel"><select id="f-type" aria-label="ประเภทปัญหา"><option value="">ทุกประเภทปัญหา</option><option>Hardware</option><option>Software</option><option>Network</option><option>อื่นๆ</option></select></span>
+              <span class="nxdp-sel"><select id="f-dept" aria-label="แผนก"><option value="">ทุกแผนก</option></select></span>
+            </div>
+          </div>
+
+          <div class="nxdp-grid">
+            <section class="nx-card nxdp-col" aria-labelledby="hq">
+              <div class="nxdp-h"><h2 id="hq">คิวรอมอบหมาย</h2><span id="q-note"></span></div>
+              <ul class="nxdp-q" id="queue"></ul>
+            </section>
+            <section class="nx-card nxdp-col" aria-labelledby="ht">
+              <div class="nxdp-h"><h2 id="ht">ภาระงานของทีม</h2><span id="t-note"></span></div>
+              <div class="nxdp-side">
+                <ul class="nxdp-team" id="team"></ul>
+                <div class="nxdp-lgd"><span><i></i>1 ช่อง = 1 งานที่ถืออยู่</span><span><i class="high"></i>ความสำคัญสูง</span><span><i class="late"></i>เกินกำหนด</span></div>
+              </div>
+            </section>
+          </div>
+
+          <div class="nxr-toast nx-still" id="toast" role="status" hidden></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id),R=document.documentElement;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+// รายชื่อทีมจริง (บัญชีที่ใช้งานอยู่) ณ 3 ต.ค. 2569
+const TEAM=["จิรพงษ์ ยนแสง","ณภัทร แย้มบู่","ปรเมศวร์ พันธ์เรืองฤทธิ์","รัชชานนท์ เสือสิงห์","วุฒินันท์ จีนะเทศ","อนุรักษณ์ วงค์รัตนมนตรี"];
+const PR={high:"สูง",medium:"ปานกลาง",low:"ต่ำ"};
+// ข้อมูลจริง: คิวว่าง · งานค้างใบเดียว
+const REAL={queue:[],held:[{no:"RQ-20260914-0001",t:"เครื่องสำรองไฟใช้งานไม่ได้",pr:"low",who:"รัชชานนท์ เสือสิงห์",due:"05 ต.ค. 14:00",st:"รออะไหล่"}]};
+// ตัวอย่างวันงานเยอะ: อาการ/ผู้แจ้ง/แผนกมาจากใบจริงที่ปิดไปแล้ว เลขที่ เวลา และผู้ถืองานเป็นค่าสมมติ
+function busy(){return{
+ queue:[
+  {no:"RQ-20261005-0004",pr:"high",ty:"Network",t:"เข้าเซิร์ฟเวอร์ 1.3 ไม่ได้",rep:"ธัญญชนก ดิษฐสอน",dept:"รังสีวิทยา",loc:"อาคาร 115",left:"เกินกำหนดตอบรับ 25 นาที",p:100,late:1},
+  {no:"RQ-20261005-0006",pr:"high",ty:"อื่นๆ",t:"คอมพิวเตอร์ไม่สามารถใช้ได้ขึ้นจอเขียว",rep:"พรพรรณ ประทีปคีรี",dept:"ส่งเสริมสุขภาพ",loc:"อาคาร 111",left:"ตอบรับภายใน 35 นาที",p:42},
+  {no:"RQ-20261005-0005",pr:"medium",ty:"Software",t:"ไฟล์ PDF ที่อยู่ใน Microsoft 365 เปิดไม่ได้ แต่ไฟล์ Word เปิดได้ปกติ",rep:"ภีมณัช บัวอ่อง",dept:"รังสีวิทยา",loc:"อาคาร 115",left:"ตอบรับภายใน 1 ชม. 20 นาที",p:33},
+  {no:"RQ-20261005-0007",pr:"medium",ty:"Hardware",t:"ปืนยิงบาร์โค้ดเก่า ยิงช้า",rep:"อรรถพฐ พิทักษ์วัฒนานนท์",dept:"ทะเบียน",loc:"อาคาร 111",left:"ตอบรับภายใน 1 ชม. 50 นาที",p:9},
+  {no:"RQ-20261005-0003",pr:"low",ty:"อื่นๆ",t:"เชื่อมต่อเครื่องปริ้นท์กับคอมพิวเตอร์",rep:"สุมินตรา พูลผล",dept:"ระบบคุณภาพ (ISO)",loc:"อาคาร 123",left:"ตอบรับภายใน 3 ชม. 10 นาที",p:21}
+ ],
+ held:[
+  {no:"RQ-20260914-0001",t:"เครื่องสำรองไฟใช้งานไม่ได้",pr:"low",who:"รัชชานนท์ เสือสิงห์",due:"05 ต.ค. 14:00",st:"รออะไหล่"},
+  {no:"RQ-20261003-0002",t:"เข้า Windows ไม่ได้ ต้องกด ESC",pr:"high",who:"รัชชานนท์ เสือสิงห์",due:"เกิน 1 วันทำการ",late:1},
+  {no:"RQ-20261004-0001",t:"App Labview ถูกบล็อคจาก smart app",pr:"high",who:"รัชชานนท์ เสือสิงห์",due:"05 ต.ค. 11:00"},
+  {no:"RQ-20261004-0003",t:"ลง Microsoft Office ในเครื่อง All in one",pr:"low",who:"รัชชานนท์ เสือสิงห์",due:"06 ต.ค. 10:00"},
+  {no:"RQ-20261004-0002",t:"เครื่องสำรองไฟ ups เสีย",pr:"medium",who:"จิรพงษ์ ยนแสง",due:"05 ต.ค. 16:00"},
+  {no:"RQ-20261005-0001",t:"เข้า window ไม่ได้",pr:"high",who:"จิรพงษ์ ยนแสง",due:"05 ต.ค. 12:30"},
+  {no:"RQ-20261005-0002",t:"จอภาพกะพริบเป็นช่วง ๆ",pr:"medium",who:"อนุรักษณ์ วงค์รัตนมนตรี",due:"06 ต.ค. 09:00"}
+ ]}}
+let D,pick=null,open=null;const f={late:false,high:false,type:"",dept:""};
+const short=n=>n.split(" ")[0];
+function loadOf(n){return D.held.filter(h=>h.who===n)}
+function least(){return TEAM.map(n=>[n,loadOf(n).length]).sort((a,b)=>a[1]-b[1]||TEAM.indexOf(a[0])-TEAM.indexOf(b[0]))[0][0]}
+function vis(){return D.queue.filter(r=>(!f.late||r.late)&&(!f.high||r.pr==="high")&&(!f.type||r.ty===f.type)&&(!f.dept||r.dept===f.dept))}
+function draw(){
+ const q=vis(),late=D.queue.filter(r=>r.late).length,high=D.queue.filter(r=>r.pr==="high").length,n=D.queue.length;
+ $("hero").className="nxr-hero"+(late?" crit":"");
+ $("hero").innerHTML='<b>'+n+'</b><div><strong>'+(n?"รอมอบหมาย":"ไม่มีงานรอมอบหมาย")+'</strong><span>'+(n?(late?"เกินกำหนดตอบรับ "+late+" ใบ · ":"ไม่มีใบเกินกำหนดตอบรับ · ")+"ความสำคัญสูง "+high+" ใบ":"ทุกคำร้องที่เปิดอยู่มีผู้รับผิดชอบแล้ว")+'</span></div>';
+ $("c-late").textContent=late;$("f-late").classList.toggle("alert",late>0);$("c-high").textContent=high;
+ const target=pick||least();
+ $("q-note").innerHTML=q.length?(pick?'ปุ่มมอบให้ <b>'+esc(pick)+'</b> (คนที่เลือกทางขวา)':'ปุ่มแนะนำ <b>'+esc(target)+'</b> ซึ่งถืองานน้อยที่สุด'):"";
+ $("queue").innerHTML=q.length?q.map(r=>
+  '<li class="nxdp-item'+(r.late?' late':'')+'" data-no="'+r.no+'"><div class="nxdp-main">'+
+  '<div class="nxdp-top"><a href="#" data-x>'+r.no+'</a><span class="nxr-pr '+r.pr+'">'+PR[r.pr]+'</span><span class="nxr-tag">'+esc(r.ty)+'</span></div>'+
+  '<div class="nxdp-t">'+esc(r.t)+'</div>'+
+  '<div class="nxr-who"><b>'+esc(r.rep)+'</b> · '+esc(r.dept)+' · '+esc(r.loc)+'</div>'+
+  '<div class="nxr-sla" style="--p:'+r.p+'%;--c:'+(r.late?'var(--nx-crit)':r.p>60?'var(--nx-warn)':'var(--nx-ok)')+'"><span><i></i></span><em><b>'+esc(r.left)+'</b></em></div></div>'+
+  '<div class="nxdp-do"><button type="button" class="nxr-btn pri" data-give="'+esc(target)+'"><span>มอบให้ '+esc(short(target))+'</span></button>'+
+  '<span class="nxdp-sel"><select aria-label="มอบ '+r.no+' ให้คนอื่น" data-other><option value="">เลือกคนอื่น</option>'+TEAM.map(n=>'<option value="'+esc(n)+'">'+esc(n)+' · '+loadOf(n).length+' งาน</option>').join("")+'</select></span></div></li>').join("")
+  :'<li class="nxdp-empty"><b>'+(n?"ไม่มีใบที่ตรงกับตัวกรอง":"คิวว่าง")+'</b>'+(n?"ลองปิดตัวกรองด้านบน":"คำร้องใหม่ที่ยังไม่มีผู้รับผิดชอบจะขึ้นที่นี่")+'</li>';
+ const tot=D.held.length,lateH=D.held.filter(h=>h.late).length;
+ $("t-note").innerHTML='ถืออยู่รวม <b>'+tot+'</b> งาน'+(lateH?' · เกินกำหนด <b style="color:var(--nx-crit)">'+lateH+'</b>':'');
+ $("team").innerHTML=TEAM.map(n=>[n,loadOf(n)]).sort((a,b)=>b[1].length-a[1].length||TEAM.indexOf(a[0])-TEAM.indexOf(b[0])).map(([n,l])=>{
+  const lt=l.filter(h=>h.late).length,hi=l.filter(h=>h.pr==="high").length,on=pick===n,op=open===n;
+  const seg=l.slice().sort((a,b)=>(b.late||0)-(a.late||0)||(b.pr==="high")-(a.pr==="high")).map(h=>'<i class="'+(h.late?'late':h.pr==="high"?'high':'')+(h.fresh?' new':'')+'"></i>').join("")||'<i class="free"></i>';
+  return '<li class="nxdp-p'+(on?' on':'')+'"><button type="button" class="nxdp-pb" data-p="'+esc(n)+'" aria-pressed="'+on+'" aria-expanded="'+op+'">'+
+   '<span class="nxdp-av" aria-hidden="true">'+n[0]+'</span><span class="nxdp-nm"><b>'+esc(n)+'</b><span>'+(l.length?(lt?'เกินกำหนด '+lt+' · ':'')+(hi?'ความสำคัญสูง '+hi:(lt?'':'งานปกติทั้งหมด')).replace(/ · $/,''):'ว่าง ยังไม่ถืองาน')+(on?' · เลือกอยู่':'')+'</span></span>'+
+   '<span class="nxdp-n'+(l.length?'':' zero')+'">'+l.length+'</span><span class="nxdp-cap" aria-hidden="true">'+seg+'</span></button>'+
+   (op&&l.length?'<ul class="nxdp-jobs">'+l.map(h=>'<li><a href="#" data-x><code>'+h.no+'</code>'+esc(h.t)+'</a><em class="'+(h.late?'late':'')+'">'+esc(h.st?h.st+' · ':'')+esc(h.due)+'</em></li>').join("")+'</ul>':'')+'</li>'}).join("");
+ D.held.forEach(h=>delete h.fresh);
+}
+let toastT;function toast(m){const t=$("toast");t.textContent=m;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,3200)}
+function give(no,who){const li=document.querySelector('.nxdp-item[data-no="'+no+'"]');const r=D.queue.find(x=>x.no===no);if(!r)return;
+ const done=()=>{D.queue=D.queue.filter(x=>x!==r);D.held.push({no:r.no,t:r.t,pr:r.pr,who,due:r.left.replace("ตอบรับ","ตอบรับ"),late:r.late,fresh:1});open=who;draw();toast("มอบ "+no+" ให้ "+who+" แล้ว")};
+ if(li&&!matchMedia("(prefers-reduced-motion: reduce)").matches){li.classList.add("out");setTimeout(done,330)}else done()}
+document.addEventListener("click",e=>{const t=e.target;
+ if(t.closest("[data-x]")){e.preventDefault();toast("ในแอปจริงจะเปิดหน้ารายละเอียดคำร้อง");return}
+ const g=t.closest("[data-give]");if(g){give(g.closest("[data-no]").dataset.no,g.dataset.give);return}
+ const p=t.closest("[data-p]");if(p){const n=p.dataset.p;if(pick===n){pick=null;open=open===n?null:n}else{pick=n;open=n}draw()}});
+document.addEventListener("change",e=>{const t=e.target;
+ if(t.matches("[data-other]")&&t.value){give(t.closest("[data-no]").dataset.no,t.value);return}
+ if(t.id==="f-type"){f.type=t.value;draw()}if(t.id==="f-dept"){f.dept=t.value;draw()}});
+$("f-late").addEventListener("click",e=>{f.late=!f.late;e.currentTarget.setAttribute("aria-pressed",f.late);draw()});
+$("f-high").addEventListener("click",e=>{f.high=!f.high;e.currentTarget.setAttribute("aria-pressed",f.high);draw()});
+function load(b){D=b?busy():JSON.parse(JSON.stringify(REAL));pick=null;open=b?null:"รัชชานนท์ เสือสิงห์";f.late=f.high=false;f.type=f.dept="";
+ $("f-late").setAttribute("aria-pressed","false");$("f-high").setAttribute("aria-pressed","false");$("f-type").value="";
+ const depts=[...new Set(D.queue.map(r=>r.dept))].sort();$("f-dept").innerHTML='<option value="">ทุกแผนก</option>'+depts.map(d=>'<option>'+esc(d)+'</option>').join("");draw()}
+// ตัวควบคุมของ mockup
+function press(on,off){$(on).setAttribute("aria-pressed","true");$(off).setAttribute("aria-pressed","false")}
+function mode(d){R.classList.toggle("dark",d);d?press("m-dark","m-light"):press("m-light","m-dark")}
+$("m-dark").addEventListener("click",()=>mode(true));$("m-light").addEventListener("click",()=>mode(false));
+$("d-real").addEventListener("click",()=>{press("d-real","d-busy");load(false)});
+$("d-busy").addEventListener("click",()=>{press("d-busy","d-real");load(true)});
+const dt=R.getAttribute("data-theme");mode(dt?dt==="dark":true);
+$("fr").addEventListener("click",e=>{const on=$("frame").classList.toggle("on");e.currentTarget.setAttribute("aria-pressed",String(on))});
+load(true);
+</script>

@@ -10,6 +10,8 @@ import { toRow } from "../requests/row-mapper";
 import { DispatchBoardView } from "@/components/repairs/dispatch-board-view";
 import { IT_SUPPORT_STREAM_ID } from "@/lib/stream-config";
 import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
+import { nxFontVars } from "@/styles/nx-fonts";
+import { NxFx } from "@/components/nx/nx-fx";
 
 export const dynamic = "force-dynamic";
 
@@ -20,7 +22,7 @@ const getCachedDispatchData = unstable_cache(
   async () => {
     // cfg ไม่ได้ใช้กรอง query ไหนเลยในนี้ (แค่ label priority/status ตอน render) — เดิมรอ sequential
     // ก่อน Promise.all ทั้งที่เป็นอิสระต่อกัน ยิงคู่ขนานแทน
-    const [cfg, requests, staff, departments, bh] = await Promise.all([
+    const [cfg, requests, staff, bh] = await Promise.all([
       getTicketConfig(),
       prisma.repairRequest.findMany({
         // เฉพาะงาน IT support — กระดานนี้จ่ายงานให้ "ช่าง IT" คำร้อง HIS/CRM มีเจ้าของตายตัวคนเดียว
@@ -30,7 +32,6 @@ const getCachedDispatchData = unstable_cache(
         orderBy: { createdAt: "desc" },
       }),
       prisma.appUser.findMany({ where: { isActive: true }, orderBy: { fullName: "asc" }, select: { email: true, fullName: true, team: true, level: true } }),
-      prisma.department.findMany({ where: { deletedAt: null }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
       loadBusinessHours(),
     ]);
 
@@ -46,21 +47,26 @@ const getCachedDispatchData = unstable_cache(
     // ตอนทดสอบ 2569-09-09) แปลงเป็น DTO (array ธรรมดา) ก่อนคืนค่าเสมอ
     const businessHoursDto = toBusinessHoursDto(bh.config);
 
-    return { cfg, staff, departments, businessHoursDto, rows };
+    return { cfg, staff, businessHoursDto, rows, now };
   },
   ["dispatch-board-data"],
   { revalidate: 20, tags: [PAGE_CACHE_TAGS.serviceRequests] }
 );
 
 export default async function DispatchBoardPage() {
-  const { cfg, staff, departments, businessHoursDto, rows: cachedRows } = await getCachedDispatchData();
+  const { cfg, staff, businessHoursDto, rows: cachedRows, now } = await getCachedDispatchData();
   // เซ็นรูปแนบนอก cache ทุกคำขอเสมอ (ดูคำเตือนด้านบน)
   const rows = await signRowAttachments(cachedRows);
 
   return (
     <PageShell title="กระดานมอบหมายงาน" subtitle="จ่ายงานคำร้องที่ยังไม่มีคนรับผิดชอบ · ดูภาระงานรายคน">
       <BusinessHoursProvider value={businessHoursDto}>
-        <DispatchBoardView rows={rows} staff={staff} departments={departments} labels={{ priority: cfg.priorityLabels, status: cfg.statusLabels }} />
+        <div className={nxFontVars}>
+          <div className="nasx">
+            <NxFx />
+            <DispatchBoardView rows={rows} staff={staff} serverNow={now} labels={{ priority: cfg.priorityLabels, status: cfg.statusLabels }} />
+          </div>
+        </div>
       </BusinessHoursProvider>
     </PageShell>
   );
