@@ -1,16 +1,22 @@
 import { PageShell } from "@/components/layout/page-shell";
 import { getCachedAlerts } from "@/lib/alerts";
-import { AlertsBoard } from "@/components/alerts/alerts-board";
+import { NxAlerts } from "@/components/alerts/nx-alerts";
+import { nxFontVars } from "@/styles/nx-fonts";
+import { TH_TIME_ZONE } from "@/lib/utils";
 import { hasCap } from "@/lib/actions/_session";
 
 export const dynamic = "force-dynamic";
 
 export default async function AlertsPage() {
   const [a, canAck] = await Promise.all([getCachedAlerts(), hasCap("alert:ack")]);
+  // วันนี้ตามเวลาไทย (Vercel เป็น UTC) — ใช้คำนวณ "เงียบมากี่วัน" ให้ server/client ตรงกัน
+  const todayKey = new Date().toLocaleDateString("en-CA", { timeZone: TH_TIME_ZONE });
   return (
     <PageShell title="การแจ้งเตือน" subtitle={`${a.urgentCount} รายการเร่งด่วน · ยังไม่ตรวจ PM ปีนี้ ${a.notInspected} เครื่อง`}>
-      <AlertsBoard
+      <div className={nxFontVars}>
+      <NxAlerts
         canAck={canAck}
+        todayKey={todayKey}
         data={{
           warranty: a.warranty,
           warrantyExpired: a.warrantyExpired,
@@ -54,6 +60,7 @@ export default async function AlertsPage() {
           suppressed: a.suppressed,
         }}
       />
+      </div>
     </PageShell>
   );
 }

@@ -1,14 +1,26 @@
 import { TopBar } from "@/components/layout/topbar";
-import { TableSkeleton } from "@/components/ui/table-skeleton";
+import { nxFontVars } from "@/styles/nx-fonts";
+import "@/styles/nx-theme.css";
 
-/** route นี้ query หนัก — โครงร่างกันจอว่างระหว่างรอ (DESIGN.md §12)
-    ใส่หัวเรื่องจริงไว้ด้วย เพื่อให้ตอนกำลังโหลดยังบอกได้ว่าเปิดหน้าอะไรอยู่ */
+/** โครงตามหน้าจริง: ตัวเลขพระเอก + การ์ดระดับ → วันนี้ + กราฟ → รายการหมวด + รายละเอียด (DESIGN.md §12, §15) */
 export default function Loading() {
   return (
     <div className="flex flex-col">
       <TopBar title="การแจ้งเตือน" subtitle="กำลังโหลด…" />
-      <div className="flex-1 p-6">
-        <TableSkeleton rows={8} />
+      <div className={`flex-1 p-4 md:p-6 ${nxFontVars}`} aria-busy="true">
+        <div className="nasx" aria-hidden="true">
+          <div className="nx-wrap" style={{ gap: 20, maxWidth: 1560 }}>
+            <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)]">
+              <span className="nx-sk h-48" />
+              <span className="nx-sk h-48" />
+            </div>
+            <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+              <span className="nx-sk h-96" />
+              <span className="nx-sk h-96" />
+            </div>
+            <span className="nx-sk h-[28rem]" />
+          </div>
+        </div>
       </div>
     </div>
   );

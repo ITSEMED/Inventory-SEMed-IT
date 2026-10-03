@@ -9,7 +9,7 @@ import { isRedTier } from "@/lib/utils/alert-throttle";
 /**
  * นิยามของ alert ทุกหมวด — **แหล่งเดียว**
  *
- * เดิมข้อมูลชุดนี้กระจายอยู่ 5 ที่ที่ไม่ตรงกัน: LIST_MODULES ใน alerts-board.tsx,
+ * เดิมข้อมูลชุดนี้กระจายอยู่ 5 ที่ที่ไม่ตรงกัน: LIST_MODULES ของกระดาน /alerts (ตอนนี้คือ nx-alerts.tsx),
  * รายการที่ /today เลือกแสดง, การ์ดบน dashboard, กลุ่มในกระดิ่ง, และ DIGEST_SECTIONS ใน notify.ts
  * เพิ่มหมวดใหม่ทีต้องไล่แก้ 5 จุด แล้วก็ลืมบางจุดทุกครั้ง
  *
