@@ -403,3 +403,13 @@
   .nasx .nxr-dt [role="combobox"], .nasx .nxr-dt input:not([type="checkbox"]),
   .nasx .nxr-dt .nx-card button:not(.nxr-do):not([role="combobox"]):not([role="checkbox"]) { min-height: 44px; }
 }
+/* ตารางบนจอ 1280-1440 (มีแถบเมนู): ซ่อนวงกลมอักษรย่อในช่องผู้รับผิดชอบ ให้ชื่อเต็มพอดีช่อง */
+@container nxr (max-width: 1200px) {
+  .nxr-tbl .w-sel { width: 190px; }
+  .nasx .nxr-tbl [data-pill] { padding: 0 10px; }
+  .nasx .nxr-tbl [data-pill] > span[class*="rounded-full"]:not([class*="h-2"]) { display: none; }
+}
+@container nxr (max-width: 860px) {
+  .nasx .nxr-tbl [data-pill] { padding: 0 12px; }
+  .nasx .nxr-tbl [data-pill] > span[class*="rounded-full"]:not([class*="h-2"]) { display: flex; }
+}
