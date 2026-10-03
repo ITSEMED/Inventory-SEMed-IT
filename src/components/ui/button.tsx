@@ -5,22 +5,22 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl text-sm font-medium tracking-tight transition-[color,background-color,border-color,box-shadow,filter,opacity] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full text-sm font-medium tracking-tight transition-[color,background-color,border-color,box-shadow,filter,opacity] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
   {
     variants: {
       variant: {
-        // 2569-09-03 — minimal modern pass (ฝั่งสว่างเท่านั้น): ปุ่มหลัก/destructive/outline เดิมมี
-        // ไล่เฉด/เรืองแสงเป็นค่าเริ่มต้นเสมอ เข้ากับพื้นดำสนิทของโหมดมืด แต่บนพื้นสว่างดูจัดเกินความจำเป็น
-        // โหมดสว่างเปลี่ยนเป็นพื้นทึบสีเดียว ไม่มีเรืองแสง (text-primary-foreground เป็นสีขาวที่วัด
-        // คอนทราสต์ไว้แล้วสำหรับบน --primary ทึบโดยเฉพาะ — ดูคอมเมนต์ที่ globals.css) ไล่เฉด/เรืองแสง
-        // เดิมย้ายไปหลัง dark: ทั้งหมด โหมดมืดจึงเหมือนเดิมทุกพิกเซล
-        default: "bg-primary text-primary-foreground shadow-sm hover:brightness-110 dark:bg-gradient-to-br dark:from-primary dark:to-violet glow-primary-sm",
-        destructive: "bg-destructive text-destructive-foreground shadow-sm hover:brightness-110 dark:shadow-[0_0_18px_-6px_hsl(var(--destructive)/0.7)]",
-        outline: "border border-input bg-card/50 backdrop-blur-sm hover:border-primary/40 hover:bg-foreground/[0.04] dark:hover:shadow-[0_0_18px_-8px_hsl(var(--primary)/0.6)]",
-        secondary: "bg-secondary text-secondary-foreground hover:bg-muted",
+        // 2569-10-03 — ปุ่มโทนกลางของธีม nx (ADR 0025 · เลือกแบบ A แคปซูลจาก mockup): ปุ่มหลักเป็นพื้นดำเย็น
+        // (โหมดมืดขาวนวล) เหมือนแท็บที่เลือกอยู่/ปุ่มสลับธีมบน shell ไม่มีไล่เฉด/เรืองแสงเขียวอีกต่อไป
+        // สีสดเหลือไว้บอกสถานะ (ปุ่มลบ) เท่านั้น · ค่าสีมาจาก --btn-* (globals.css) ไม่ผูก .nxs
+        // เพราะ Dialog/Popover ที่ portal ออกนอก shell ก็ใช้ปุ่มชุดเดียวกัน
+        // หน้าสาธารณะที่ทับสีด้วย className (bg-[hsl(var(--svc))]) ยังทับได้ตามเดิม
+        default: "bg-btn-inv text-btn-inv-fg shadow-[var(--btn-sh)] hover:brightness-125 dark:hover:brightness-90",
+        destructive: "bg-destructive text-destructive-foreground shadow-[var(--btn-sh)] hover:brightness-110",
+        outline: "border border-[rgb(var(--btn-w)/0.24)] bg-[rgb(var(--btn-w)/0.04)] shadow-[var(--btn-sh)] hover:bg-[rgb(var(--btn-w)/0.1)]",
+        secondary: "bg-[rgb(var(--btn-w)/0.08)] text-secondary-foreground hover:bg-[rgb(var(--btn-w)/0.13)]",
         ghost: "hover:bg-foreground/[0.06] hover:text-foreground",
-        link: "text-primary underline-offset-4 hover:underline",
-        primary: "bg-primary text-primary-foreground font-semibold shadow-sm hover:brightness-110 dark:bg-gradient-to-br dark:from-primary dark:to-violet glow-primary-sm",
+        link: "text-btn-link underline-offset-4 hover:underline",
+        primary: "bg-btn-inv text-btn-inv-fg font-semibold shadow-[var(--btn-sh)] hover:brightness-125 dark:hover:brightness-90",
       },
       /**
        * ขนาดเป็น mobile-first: จอเล็กได้เป้ากด ≥44px ตามเกณฑ์ แล้วหดลงที่ `sm:` (≥640px)
@@ -33,8 +33,8 @@ const buttonVariants = cva(
         default: "h-11 px-4 py-2 sm:h-9",
         // เดิม h-10 (40px) — ตกหล่นจากการไล่แก้รอบก่อน (default/icon ได้ h-11 แต่ sm หลุด) ยังขาดเกณฑ์
         // 44px มือถืออยู่ 4px — เจอจริงที่ /settings/trash "กู้คืน"/"ลบถาวร" ผ่าน audit sweep
-        sm: "h-11 rounded-lg px-3 text-xs sm:h-8",
-        lg: "h-12 rounded-xl px-8 sm:h-10",
+        sm: "h-11 px-3 text-xs sm:h-8",
+        lg: "h-12 px-8 sm:h-10",
         icon: "h-11 w-11 sm:h-9 sm:w-9",
       },
     },

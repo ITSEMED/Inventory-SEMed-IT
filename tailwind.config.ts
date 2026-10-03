@@ -61,6 +61,10 @@ const config: Config = {
         /** accent สีฟ้าแท้ — เพิ่มเพราะ --violet (เขียวอมฟ้า) ใกล้ --primary เกินไปจะใช้แยกสถานะ
             5 อย่างบนกระดาน repairs/requests ไม่พอ (ดู globals.css) */
         sky: "hsl(var(--sky))",
+        /** ปุ่มโทนกลาง — ดู --btn-* ใน globals.css */
+        "btn-inv": "var(--btn-inv)",
+        "btn-inv-fg": "var(--btn-inv-fg)",
+        "btn-link": "var(--btn-link)",
         /** สีบริการงานสั่งทำกราฟิกบนหน้าสาธารณะ (/service, /design-request, /track-design)
             แยกจาก destructive (แดง=ผิดพลาดเท่านั้น) — ขอบเขตจำกัดหน้าสาธารณะ ดู globals.css */
         magenta: "hsl(var(--magenta))",
