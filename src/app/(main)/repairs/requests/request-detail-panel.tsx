@@ -305,27 +305,33 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
           {/* ── ขั้นของงาน + ทำอะไรต่อ ── */}
           <section className="nx-card stage">
             <h2>ขั้นของงาน</h2>
-            <ol className="nxr-steps">
-              {steps.map((s, i) => {
-                const at = timeOf(s.key);
-                const state = i < current || (closed && i === current) ? "ok" : i === current ? "now" : "";
-                return (
-                  <li key={s.key} className={state} style={{ "--c": tone } as CSSProperties} aria-current={i === current ? "step" : undefined}>
-                    <div className="s">
-                      <i>{state === "ok" ? <Check aria-hidden="true" /> : i + 1}</i>
-                      <b>{statusLabel(s.key) === STATUS_META[s.key]?.label ? s.label : statusLabel(s.key)}</b>
-                      <span>
-                        {at ? SHORT_DT.format(new Date(at))
-                          : state === "ok" ? "ผ่านแล้ว"
-                          : state === "now" ? "ตอนนี้อยู่ขั้นนี้"
-                          : "ยังไม่ถึง"}
-                      </span>
-                      {s.key === "converted" && request.convertedTicket && <span translate="no">{request.convertedTicket.ticketNo}</span>}
-                    </div>
-                  </li>
-                );
-              })}
-            </ol>
+            {/* รางแสง (แนว A ที่ผู้ใช้เลือก — docs/mockups/request-steps-nx-variants.html): เส้นเดียว แสงวิ่งจากขั้นแรกมาหยุดที่ขั้นปัจจุบัน
+                ขั้นที่ผ่านแล้วเป็นสีกลาง มีสีเฉพาะขั้นปัจจุบัน (สีเดียวกับป้ายสถานะและหัวช่องบนกระดาน) */}
+            <div className={cn("nxr-rail", closed && "done")}
+              style={{ "--c": tone, "--n": steps.length, "--f": `${(Math.min(current, steps.length - 1) / (steps.length - 1)) * 100}%` } as CSSProperties}>
+              <div className="track" aria-hidden="true"><span className="fill" /></div>
+              <ol>
+                {steps.map((s, i) => {
+                  const at = timeOf(s.key);
+                  const state = i < current ? "ok" : i === current ? "now" : "";
+                  return (
+                    <li key={s.key} className={state} aria-current={i === current ? "step" : undefined}>
+                      <i aria-hidden="true" />
+                      <div className="lab">
+                        <b>{statusLabel(s.key) === STATUS_META[s.key]?.label ? s.label : statusLabel(s.key)}</b>
+                        <span>
+                          {at ? SHORT_DT.format(new Date(at))
+                            : state === "ok" ? "ผ่านแล้ว"
+                            : state === "now" ? (closed ? "เสร็จแล้ว" : "ตอนนี้อยู่ขั้นนี้")
+                            : "ยังไม่ถึง"}
+                        </span>
+                        {s.key === "converted" && request.convertedTicket && <span translate="no">{request.convertedTicket.ticketNo}</span>}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ol>
+            </div>
 
             <div className="nxr-acts">
               {request.status === "converted" && request.convertedTicket ? (
