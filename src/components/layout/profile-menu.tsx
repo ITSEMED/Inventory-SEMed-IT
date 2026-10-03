@@ -12,10 +12,9 @@ import { SignOutForm } from "@/components/layout/signout-form";
 function Avatar({ size, photoUrl, display, ini }: { size: number; photoUrl?: string | null; display: string; ini: string }) {
   return photoUrl ? (
     // eslint-disable-next-line @next/next/no-img-element
-    <img src={photoUrl} alt={display} className="shrink-0 rounded-xl border border-primary/25 object-cover" style={{ height: size, width: size }} />
+    <img src={photoUrl} alt={display} className="nxs-av" style={{ height: size, width: size }} />
   ) : (
-    <div className="flex shrink-0 items-center justify-center rounded-xl border border-primary/25 bg-primary/10 font-bold text-primary"
-      style={{ height: size, width: size, fontSize: size * 0.34 }}>
+    <div className="nxs-av" style={{ height: size, width: size, fontSize: size * 0.34 }}>
       {ini}
     </div>
   );
@@ -95,17 +94,15 @@ export function ProfileMenu({ email, name, roleNames = [], isAdmin = false, jobT
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className={cn(
-          "flex w-full items-center gap-2.5 rounded-xl border border-transparent px-2 py-2 text-left transition-all duration-200 hover:bg-foreground/[0.04]",
-          open && "border-border bg-foreground/[0.04]"
-        )}
+        aria-expanded={open}
+        className="nxs-prof"
       >
-        <Avatar size={32} photoUrl={photoUrl} display={display} ini={ini} />
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-semibold text-foreground">{display}</p>
-          <p className="truncate text-xs text-muted-foreground">{sub}</p>
+        <Avatar size={38} photoUrl={photoUrl} display={display} ini={ini} />
+        <div className="nxs-pt">
+          <b>{display}</b>
+          <span>{sub}</span>
         </div>
-        <ChevronsUpDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+        <ChevronsUpDown className="h-4 w-4 shrink-0" style={{ color: "var(--nx-muted)" }} aria-hidden="true" />
       </button>
     </div>
   );

@@ -7,6 +7,7 @@ import { WelcomeToast } from "@/components/layout/welcome-toast";
 import { AlertPulseProvider } from "@/components/layout/alert-pulse-provider";
 import { CenterAlertPopupHost } from "@/components/layout/center-alert-popup";
 import { PushSwRegister } from "@/components/layout/push-sw-register";
+import { nxFontVars } from "@/styles/nx-fonts";
 
 export default async function MainLayout({ children }: { children: React.ReactNode }) {
   // layout นี้รันใหม่ทุกครั้งที่เปลี่ยนหน้า (ทุก route ใต้ (main)) ทุก await ตรงนี้จึงคูณด้วย
@@ -24,19 +25,14 @@ export default async function MainLayout({ children }: { children: React.ReactNo
     // ครอบทั้ง app-root — <Sidebar> กับ <AlertBell> (อยู่ใน topbar ที่ render ผ่าน PageShell ใน
     // children) เป็นคนละสาขาของ tree จึงต้องหุ้มทั้งก้อนถึงจะแชร์ชีพจร poll ตัวเดียวกันได้
     <AlertPulseProvider>
-    <div className="app-root relative flex h-screen h-dvh overflow-hidden bg-background">
+    {/* .nxs = token ของธีม nx อย่างเดียว (ไม่มี reset/ฟอนต์ — หน้าที่ยังเป็นธีมเดิมไม่กระทบ) · nxFontVars = ฟอนต์ Geist ที่ shell ใช้ · ADR 0025: shell (sidebar/topbar/แถบล่าง) เป็นธีม nx ทุกหน้า · ส่วนเนื้อหาของแต่ละหน้าย้ายเข้าธีมทีละหน้า */}
+    <div className={`app-root nxs relative flex h-screen h-dvh overflow-hidden ${nxFontVars}`} style={{ background: "var(--nx-bg)" }}>
       <Sidebar deniedPrefixes={deniedPrefixes((c) => caps.has(c))} isAdmin={op.isSystemAdmin} isActive={op.isActive} roleNames={op.roleNames} email={email} name={name} jobTitle={jobTitle} photoUrl={photoUrl} />
-      <div className="print-content relative z-10 flex flex-1 flex-col overflow-hidden transition-[margin-left] duration-200 md:ml-[var(--sidebar-w)]">
-        {/* Lumen Console — สปอตไลต์สามชั้น (DESIGN.md §0.2) ตรึงกับกรอบ <main> นี้ ไม่ใช่ viewport
-            (sidebar กินพื้นที่ซ้ายอยู่) และไม่เลื่อนตามเนื้อหา — เนื้อหาจริงอยู่ใน div ลูกที่
-            overflow-y:auto แยกต่างหาก ส่วน .lumen-* เป็นพี่น้องอยู่นอก scroll container จึงค้างตำแหน่ง
-            เดิมเสมอเหมือนโคมไฟติดเพดาน (สำคัญมากกับหน้าตารางยาวหลายร้อยแถว) หน้าพิมพ์ (ห่อด้วย
-            .print-root) ถูกกฎ :has() ใน globals.css ปิดชั้นแสงทั้งหมดให้อัตโนมัติ */}
-        <main className="lumen-shell relative flex-1 overflow-hidden">
-          <div className="lumen-blob" aria-hidden="true" />
-          <div className="lumen-shaft" aria-hidden="true" />
-          <div className="lumen-edge" aria-hidden="true" />
-          {/* pb-16 กันเนื้อหาโดน bottom nav ของมือถือบัง (h-16 + safe-area-inset — ดู Sidebar) md+ ไม่มี bottom nav จึงไม่ต้องเว้น */}
+      <div className="print-content nxs-main relative z-10 flex flex-1 flex-col overflow-hidden transition-[margin-left] duration-200 md:ml-[var(--sidebar-w)]">
+        {/* .nxs-main = พื้นเดียวกันทั้งหน้า + แสงเรืองด้านบนที่เปลี่ยนสีตามสถานะของวันได้ (ดู nx-shell.css) ตรึงกับกรอบนี้
+            ไม่เลื่อนตามเนื้อหา — เนื้อหาจริงอยู่ใน div ลูกที่ overflow-y:auto แยกต่างหาก หน้าพิมพ์ (.print-root)
+            ถูกกฎใน globals.css ปรับให้โปร่งใสเอง · pb-16 กันเนื้อหาโดนแถบล่างของมือถือบัง (md+ ไม่มีแถบล่าง) */}
+        <main className="relative flex-1 overflow-hidden">
           <div className="relative z-10 h-full overflow-y-auto overflow-x-hidden pb-16 md:pb-0">
             {children}
           </div>

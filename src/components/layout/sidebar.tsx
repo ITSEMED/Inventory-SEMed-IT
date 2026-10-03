@@ -14,15 +14,18 @@ import {
   Inbox, ChevronDown, Layers,
   Wallet, ShoppingCart,
   Store, ListChecks, BookOpen, CalendarRange, Server, DoorOpen,
-  MonitorCog, PanelLeftClose, PanelLeftOpen, ScanLine, ListTodo, QrCode,
+  MonitorCog, PanelLeftClose, ScanLine, ListTodo, QrCode,
   Target, Radio, Palette, Stethoscope, Contact, Lightbulb, SearchCheck, Scale,
   HardDrive, DatabaseBackup,
+  Compass, Headset, Monitor, Package, Network, SlidersHorizontal,
 } from "lucide-react";
+import "@/styles/nx-theme.css";
+import "@/styles/nx-shell.css";
 
 const RAIL_KEY = "sidebar-rail-collapsed";
 const GROUPS_KEY = "sidebar-collapsed-groups";
-const RAIL_W = "4.5rem";
-const FULL_W = "16rem";
+const RAIL_W = "76px";
+const FULL_W = "272px";
 
 /**
  * ปุ่มลัดล่างจอ (<md) — ทางลัดที่ใช้บ่อยที่สุดโดยไม่ต้องเปิด drawer ทั้งหมดทุกครั้ง
@@ -59,6 +62,7 @@ const PINNED_TOP = { href: "/dashboard", label: "Dashboard", icon: LayoutDashboa
 const navGroups = [
   {
     label: "ภาพรวม",
+    icon: Compass,
     items: [
       { href: "/today",     label: "งานประจำวัน", icon: ListChecks },
       { href: "/calendar",  label: "ปฏิทินงาน", icon: CalendarRange },
@@ -68,6 +72,7 @@ const navGroups = [
   },
   {
     label: "Service Desk",
+    icon: Headset,
     items: [
       { href: "/service-desk-overview", label: "ภาพรวมงานบริการ", icon: LayoutDashboard },
       { href: "/repairs/requests", label: "คำร้องแจ้งปัญหา", icon: Inbox },
@@ -83,6 +88,7 @@ const navGroups = [
   },
   {
     label: "ซ่อมบำรุง",
+    icon: Wrench,
     items: [
       // ประวัติ/ปฏิทิน/รายงานซ่อม/รายงานรายเครื่อง/อัพเกรดชิ้นส่วน → แท็บในหน้า /repairs
       { href: "/repairs",     label: "งานซ่อม / เคลม",           icon: Wrench },
@@ -96,6 +102,7 @@ const navGroups = [
   },
   {
     label: "ทะเบียนอุปกรณ์",
+    icon: Monitor,
     items: [
       // 14 หมวด (คอมพิวเตอร์/จอ/UPS/เครือข่าย/CCTV/…) → ชิปหมวดบนหน้า ไม่ใช่ 14 ลิงก์ในเมนูนี้
       { href: ASSET_CATEGORY_ROUTES["01"], label: "ทะเบียนอุปกรณ์", icon: Cpu },
@@ -107,6 +114,7 @@ const navGroups = [
   },
   {
     label: "คลัง & เบิก-ยืม",
+    icon: Package,
     items: [
       { href: "/procurement", label: "คำขอเบิกอุปกรณ์",       icon: ShoppingCart },
       { href: "/stock",       label: "คลังอุปกรณ์สิ้นเปลือง", icon: Boxes },
@@ -116,6 +124,7 @@ const navGroups = [
   },
   {
     label: "เครือข่าย & ผัง",
+    icon: Network,
     items: [
       { href: "/network/ipam",            label: "IPAM — แผนผัง IP",     icon: Globe },
       { href: "/network/racks",           label: "Rack & Port Mapping",   icon: Server },
@@ -126,6 +135,7 @@ const navGroups = [
   },
   {
     label: "งบประมาณ & จัดซื้อ",
+    icon: Wallet,
     items: [
       // โมดูลงบมีแถบย่อย 9 แท็บของตัวเองอยู่แล้ว (budget-subnav) — เมนูนี้เหลือทางเข้าเดียวพอ
       { href: "/budget",  label: "งบประมาณ IT",       icon: Wallet },
@@ -137,6 +147,7 @@ const navGroups = [
   },
   {
     label: "เครื่องมือ IT",
+    icon: SlidersHorizontal,
     items: [
       // เครื่องมือเดี่ยวที่ IT หยิบใช้ ไม่ผูกกับโมดูลอื่น (ADR 0022) — เปรียบเทียบราคา/ใบเสนอราคาก่อนซื้อ
       // เครื่องมืออื่นในอนาคตมาต่อกลุ่มนี้ (เช่น แปลงรูปเป็น PDF) ไม่ต้องเปิดกลุ่มใหม่
@@ -148,6 +159,7 @@ const navGroups = [
   },
   {
     label: "รายงาน",
+    icon: BarChart3,
     items: [
       // ใบ KPI รายตัว (/kpi/[metricKey]) → กดจากตารางในหน้านี้ ไม่ใช่ลิงก์แยกในเมนู
       { href: "/kpi", label: "ตัวชี้วัด KPI", icon: Target },
@@ -196,14 +208,7 @@ function AlertDot({ count, className }: { count: number; className?: string }) {
   if (count <= 0) return null;
   return (
     <>
-      <span
-        aria-hidden="true"
-        className={cn(
-          "h-2 w-2 shrink-0 rounded-full bg-destructive dark:shadow-[0_0_8px_-1px_hsl(var(--destructive))]",
-          "motion-safe:animate-pulse",
-          className
-        )}
-      />
+      <span aria-hidden="true" className={cn("nxs-dot motion-safe:animate-pulse", className)} />
       <span className="sr-only">{"มีงานใหม่รอดำเนินการ " + count + " รายการ"}</span>
     </>
   );
@@ -298,292 +303,166 @@ export function Sidebar({ isAdmin, isActive = true, roleNames = [], email, name,
     setCollapsed((prev) => ({ ...prev, [label]: !prev[label] }));
   }
 
+  const groupDots = (g: (typeof navGroups)[number]) => g.items.reduce((sum, it) => sum + dotFor(it.href), 0);
+
   return (
     <>
-      {/* Mobile hamburger */}
-      {/* พื้นที่กด 44px ตามขนาดขั้นต่ำสำหรับนิ้วบนมือถือ (เดิม 36px กดพลาดบ่อย) */}
-      <button ref={hamburgerRef} onClick={() => setOpen(true)} className="fixed left-2 top-2.5 z-30 flex h-11 w-11 items-center justify-center rounded-xl border border-border bg-card text-foreground md:hidden" aria-label="เปิดเมนู">
-        <Menu className="h-4 w-4" />
+      {/* ปุ่มเปิดเมนูบนมือถือ — พื้นที่กด 44px */}
+      <button ref={hamburgerRef} onClick={() => setOpen(true)} className="nxs-menu" aria-label="เปิดเมนู">
+        <Menu />
       </button>
-      {/* Backdrop */}
-      {open && <div className="fixed inset-0 z-40 bg-background/70 md:hidden" onClick={() => setOpen(false)} />}
+      {/* ฉากหลังตอนเปิด drawer มือถือ */}
+      {open && <div className="nxs-scrim" onClick={() => setOpen(false)} />}
 
     <aside
       ref={asideRef}
-      // role/aria-modal เฉพาะตอนทำหน้าที่เป็น drawer มือถือ (open=true) — บนจอ md+ นี่คือแถบเมนู
-      // ถาวรที่อยู่ตลอด ไม่ใช่ modal จะประกาศ role="dialog" ทิ้งไว้ตลอดไม่ได้ (screen reader จะเข้าใจผิด
-      // ว่าทั้งแอปอยู่ใน dialog ตลอดเวลา)
+      // role/aria-modal เฉพาะตอนทำหน้าที่เป็น drawer มือถือ (open=true) — บนจอ md+ นี่คือแถบเมนูถาวร ไม่ใช่ modal
+      // จะประกาศ role="dialog" ทิ้งไว้ตลอดไม่ได้ (screen reader จะเข้าใจผิดว่าทั้งแอปอยู่ใน dialog ตลอดเวลา)
       role={open ? "dialog" : undefined}
       aria-modal={open ? true : undefined}
       aria-label={open ? "เมนูนำทาง" : undefined}
       tabIndex={-1}
-      // h-screen + h-dvh คู่กันเหมือน (main)/layout.tsx — 100vh บน Chrome/Android นับรวมพื้นที่ใต้แถบ URL
-      // ที่มองไม่เห็นด้วย ลิ้นชักจึงสูงเกินจอจริงจนบล็อกท้าย (ตั้งค่า / SEMed IT Services / ProfileMenu ซึ่ง
-      // เป็นทางออกจากระบบทางเดียว) ถูกดันตกขอบล่าง และ <aside> เองไม่ได้เลื่อน (มีแต่ <nav> ข้างในที่
-      // overflow-y-auto) จึงเลื่อนลงไปกดไม่ได้เลย · เบราว์เซอร์เก่าที่ไม่รู้จัก dvh เมิน h-dvh ทิ้ง เหลือ
-      // h-screen ทำงานต่อ · ต่อ "h-dvh" ไว้นอก cn() เพราะ twMerge ถือว่า h-screen/h-dvh เป็นกลุ่มเดียวกัน
-      // แล้วตัดตัวแรกทิ้ง (fallback หาย) — นอก cn() ทั้งสองคลาสอยู่ครบ ให้ CSS ตัดสินกันเองตามลำดับ
-      className={
-        cn(
-          "no-print fixed left-0 top-0 z-40 flex h-screen w-64 flex-col border-r border-border bg-card transition-transform duration-200 focus:outline-none md:translate-x-0 md:bg-card/70 md:backdrop-blur-xl",
-          rail && "md:w-[4.5rem]",
-          open ? "translate-x-0" : "-translate-x-full"
-        ) + " h-dvh"
-      } style={{ transitionProperty: "transform, width" }}>
-      {/* Top accent beam */}
-      <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-primary/50 to-transparent" />
-      {/* Right edge subtle glow */}
-      <div className="pointer-events-none absolute right-0 top-1/4 h-1/2 w-px bg-gradient-to-b from-transparent via-primary/20 to-transparent" />
-
-      {/* Rail toggle — desktop only, floats on the right edge */}
+      // ความสูง h-screen + h-dvh อยู่ในคลาส .nxs-side (CSS) — เหตุผลเดิม: 100vh บนมือถือรวมพื้นที่ใต้แถบ URL
+      // จนท้ายเมนู (ตั้งค่า / โปรไฟล์ = ทางออกจากระบบทางเดียว) ตกขอบล่างกดไม่ได้ · ต้องมี dvh ต่อท้าย vh เสมอ
+      className={cn("nxs-side no-print", open && "open", rail && "rail")}
+    >
+      {/* ปุ่มหุบเมนูเป็น rail (เฉพาะ md ขึ้นไป) */}
       <button
         onClick={() => setRail((v) => !v)}
         aria-pressed={rail}
         aria-label={rail ? "ขยายเมนู" : "หุบเมนูเป็นแถบไอคอน"}
         title={rail ? "ขยายเมนู" : "หุบเมนู"}
-        className="absolute -right-3 top-8 z-10 hidden h-6 w-6 items-center justify-center rounded-full border border-border bg-card text-muted-foreground shadow-[0_2px_10px_-2px_rgba(0,0,0,0.5)] transition-colors hover:border-primary/40 hover:text-primary md:flex"
+        className="nxs-collapse"
       >
-        {rail ? <PanelLeftOpen className="h-3.5 w-3.5" /> : <PanelLeftClose className="h-3.5 w-3.5" />}
+        <PanelLeftClose />
       </button>
 
-      {/* Logo */}
-      <div className={cn("flex h-16 items-center gap-3 border-b border-border px-5", rail && "md:justify-center md:px-0")}>
-        <div className="relative shrink-0">
-          {/* layered glow — 2569-09-03 minimal modern pass (ฝั่งสว่างเท่านั้น): ก้อนเรืองแสงเบลอ +
-              เงาสีอินเซ็ตเข้ากับพื้นดำสนิทของโหมดมืด บนพื้นสว่างโลโก้เล็ก 40px ที่เรืองรอบตัวขนาดนี้ดูจัด
-              เกินไป โหมดสว่างจึงเหลือแค่กล่องพื้นทึบเรียบง่าย — dark: คงของเดิมทุกจุด */}
-          <div className="pointer-events-none absolute -inset-1.5 hidden rounded-2xl bg-gradient-to-br from-primary/40 via-violet/25 to-transparent opacity-70 blur-md dark:block" aria-hidden />
-          <div className="relative flex h-10 w-10 items-center justify-center rounded-2xl border border-primary/35 bg-primary/10 dark:bg-transparent dark:bg-gradient-to-br dark:from-primary/30 dark:via-primary/12 dark:to-violet/12 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_6px_18px_-8px_hsl(var(--primary)/0.7)]">
-            <Cpu className="relative z-10 h-[19px] w-[19px] text-primary dark:drop-shadow-[0_0_6px_hsl(var(--primary)/0.6)]" />
-          </div>
-          {/* online status dot */}
-          <span className="absolute -right-0.5 -top-0.5 flex h-2.5 w-2.5" aria-hidden>
-            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary/70 motion-reduce:hidden" />
-            <span className="relative inline-flex h-2.5 w-2.5 rounded-full border-2 border-card bg-primary" />
-          </span>
-        </div>
-        <div className={cn("min-w-0", rail && "md:hidden")}>
-          {/* เดิมมีบรรทัดรอง "Asset Intelligence Platform" ต่อท้าย — ยาวเกินไปจนอึดอัดใน sidebar
-              (ผู้ใช้แจ้ง 2569-09-03) เหลือแค่ชื่อระบบบรรทัดเดียว */}
-          <p className="text-gradient font-manrope text-base font-bold leading-tight tracking-tight">SEMed Nexus</p>
-        </div>
+      <div className="nxs-brand">
+        <span className="nxs-logo"><Cpu aria-hidden="true" /></span>
+        <p className="nxs-name">SEMed Nexus</p>
       </div>
 
-      {/* Nav */}
-      <nav className="flex-1 overflow-y-auto px-3 py-4">
+      <nav className="nxs-nav" aria-label="เมนูหลัก">
         {/* ปักไว้เหนือกลุ่มพับ-กางทั้งหมด — กดถึงได้เสมอโดยไม่ต้องกางกลุ่มใด ๆ ก่อน */}
-        <div className="mb-5">
-          <Link
-            href={PINNED_TOP.href}
-            // ปิด prefetch อัตโนมัติ — เหตุผลเดียวกับลิงก์กลุ่มด้านล่าง (ดูคอมเมนต์ยาวที่นั่น)
-            prefetch={false}
-            aria-current={PINNED_TOP.href === activeHref ? "page" : undefined}
-            title={rail ? PINNED_TOP.label : undefined}
-            className={cn(
-              "group relative mb-0.5 flex min-h-[44px] items-center gap-2.5 rounded-xl px-2 py-2 text-sm transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 md:min-h-0",
-              rail && "md:justify-center md:px-0",
-              PINNED_TOP.href === activeHref
-                ? "bg-primary/10 text-primary shadow-none dark:bg-transparent dark:bg-gradient-to-r dark:from-primary/25 dark:via-violet/12 dark:to-transparent dark:shadow-[0_0_20px_-6px_hsl(var(--primary)/0.7)]"
-                : "text-muted-foreground hover:bg-foreground/[0.04] hover:text-foreground"
-            )}
-          >
-            {PINNED_TOP.href === activeHref && (
-              <>
-                <span className={cn("absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-full bg-primary dark:bg-gradient-to-b dark:from-primary dark:to-violet glow-primary-sm", rail && "md:hidden")} />
-                <span className="pointer-events-none absolute inset-0 rounded-xl ring-1 ring-inset ring-primary/20" />
-              </>
-            )}
-            <span className={cn(
-              "flex h-6 w-6 shrink-0 items-center justify-center rounded-lg transition-all duration-200",
-              PINNED_TOP.href === activeHref ? "border border-primary/30 bg-primary/15 text-primary" : "text-muted-foreground group-hover:text-foreground"
-            )}>
-              <PINNED_TOP.icon className="h-3.5 w-3.5" />
-            </span>
-            {/* rail: md:sr-only ไม่ใช่ md:hidden — hidden คือ display:none ที่ลบออกจาก accessibility
-                tree ไปด้วย ทำให้โปรแกรมอ่านหน้าจอเจอแค่ไอคอนไม่มีชื่อ (title เป็น fallback ที่ไม่แน่นอน)
-                sr-only ยังคงอยู่ใน DOM/a11y tree แค่ซ่อนจากสายตา ชื่อเมนูจึงยังประกาศได้ปกติ */}
-            <span className={cn("flex-1 truncate font-medium tracking-tight", rail && "md:sr-only")}>{PINNED_TOP.label}</span>
-          </Link>
-        </div>
+        <Link
+          href={PINNED_TOP.href}
+          // ปิด prefetch อัตโนมัติ — เมนูมีลิงก์เป็นสิบ ๆ อัน แทบทุกหน้า force-dynamic ถ้าปล่อย prefetch จะยิง
+          // server invocation พร้อมกัน 8+ หน้าตอน login แย่ง queue กับหน้าปัจจุบัน (วัดจริง 2569-09-03)
+          prefetch={false}
+          aria-current={PINNED_TOP.href === activeHref ? "page" : undefined}
+          data-tip={PINNED_TOP.label}
+          className="nxs-item"
+        >
+          <PINNED_TOP.icon aria-hidden="true" />
+          {/* rail: ซ่อนด้วย CSS แบบ sr-only ไม่ใช่ display:none — ชื่อเมนูต้องยังอยู่ใน accessibility tree */}
+          <span>{PINNED_TOP.label}</span>
+        </Link>
+
         {visibleGroups.map((group) => {
           const isCollapsed = !!collapsed[group.label];
           const groupHasActive = group.items.some((item) => item.href === activeHref);
+          const gd = groupDots(group);
           return (
-            <div key={group.label} className="mb-5">
+            <div key={group.label} className={cn("nxs-group", groupHasActive && "has-cur")}>
               <button
                 onClick={() => toggleGroup(group.label)}
                 aria-expanded={!isCollapsed}
-                className={cn(
-                  // มือถือใช้นิ้วกด ต้องสูง ≥44px ตามเกณฑ์ (DESIGN.md §6) — เดิมสูงแค่ 20px
-                  // บนจอที่ใช้เมาส์ค่อยหดกลับให้แน่นเหมือนเดิม
-                  "mb-1.5 flex min-h-[44px] w-full items-center justify-between rounded px-2 text-xs font-semibold uppercase tracking-[0.1em] text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 md:min-h-0",
-                  rail && "md:hidden"
-                )}
+                className="nxs-ghead"
               >
-                <span>{group.label}</span>
-                <span className="flex items-center gap-1.5">
-                  {/* โชว์เฉพาะตอนกลุ่มถูกพับ — ถ้ากางอยู่ จุดที่ตัวเมนูลูกก็เห็นแล้ว มี 2 จุดพร้อมกันรก
-                      รวมยอดทุกเมนูลูกในกลุ่มนี้ที่มีจุดแดง (กลุ่มไหนไม่มีเมนูติดตามเลยจะได้ 0 = ไม่ขึ้น) */}
-                  {isCollapsed && (
-                    <AlertDot count={group.items.reduce((s, it) => s + dotFor(it.href), 0)} />
-                  )}
-                <ChevronDown className={cn("h-3 w-3 shrink-0 transition-transform duration-200", isCollapsed && "-rotate-90")} />
+                <span className="nxs-gt">
+                  {group.label}
+                  {/* จุดแดงของกลุ่มโชว์เฉพาะตอนพับ — ถ้ากางอยู่ จุดที่ตัวเมนูลูกก็เห็นแล้ว มี 2 จุดพร้อมกันรก */}
+                  {isCollapsed && <AlertDot count={gd} />}
                 </span>
+                <group.icon className="nxs-gi" aria-hidden="true" />
+                {/* rail: ซ่อนชื่อกลุ่ม จุดแดงจึงย้ายไปเกาะมุมไอคอน */}
+                <AlertDot count={gd} className="nxs-rdot" />
+                <ChevronDown className="nxs-chev" aria-hidden="true" />
               </button>
-              {(rail || !isCollapsed) && group.items.map((item) => {
-                const active = item.href === activeHref;
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    // 2569-09-03 — บั๊กจริง (ผู้ใช้แจ้ง: login/สลับหน้าช้า): เมนูข้างมีลิงก์เป็นสิบๆ อัน
-                    // และแทบทุกหน้าเป็น force-dynamic ที่มี loading.tsx (ตั้งใจใส่ไว้เพื่อ UX ที่ดี) —
-                    // ผลข้างเคียงที่ไม่มีใครรู้ตัว: ค่าเริ่มต้นของ <Link> คือ prefetch ทุกลิงก์ที่โผล่ใน
-                    // viewport ทันที "หน้าเดียวโหลดมา ยิง prefetch ไปพร้อมกัน 8+ หน้า" (วัดจริงด้วย
-                    // Playwright trace ตอน login — เห็น RSC fetch ของ /settings /scan /alerts /kpi
-                    // /repairs/requests /health /repairs /stock ยิงพร้อมกันหมดทันทีที่ dashboard render)
-                    // แต่ละอันคือ server invocation จริงที่แย่ง queue เดียวกับหน้าปัจจุบันเอง (รวมถึง
-                    // popup ต้อนรับที่ผู้ใช้ทักว่าขึ้นช้า) ปิด prefetch อัตโนมัติที่นี่ — คลิกจริงยังทำงาน
-                    // ปกติ แค่รอ server ตอนคลิกแทนที่จะรอ prefetch ล่วงหน้าที่ไม่มีใครใช้ประโยชน์จริง
-                    // (ลิงก์ส่วนใหญ่ในเมนูไม่เคยถูกกดในเซสชันเดียวกันอยู่แล้ว)
-                    prefetch={false}
-                    aria-current={active ? "page" : undefined}
-                    title={rail ? item.label : undefined}
-                    className={cn(
-                      // 43px ขาดเกณฑ์ 44px อยู่ 1px พอดี — บังคับขั้นต่ำไว้บนมือถือ แล้วปล่อยตามเดิมที่ md
-                      "group relative mb-0.5 flex min-h-[44px] items-center gap-2.5 rounded-xl px-2 py-2 text-sm transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 md:min-h-0",
-                      rail && "md:justify-center md:px-0",
-                      active
-                        ? "bg-primary/10 text-primary shadow-none dark:bg-transparent dark:bg-gradient-to-r dark:from-primary/25 dark:via-violet/12 dark:to-transparent dark:shadow-[0_0_20px_-6px_hsl(var(--primary)/0.7)]"
-                        : "text-muted-foreground hover:bg-foreground/[0.04] hover:text-foreground"
-                    )}
-                  >
-                    {active && (
-                      <>
-                        <span className={cn("absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-full bg-primary dark:bg-gradient-to-b dark:from-primary dark:to-violet glow-primary-sm", rail && "md:hidden")} />
-                        <span className="pointer-events-none absolute inset-0 rounded-xl ring-1 ring-inset ring-primary/20" />
-                      </>
-                    )}
-                    <span className={cn(
-                      "flex h-6 w-6 shrink-0 items-center justify-center rounded-lg transition-all duration-200",
-                      active ? "border border-primary/30 bg-primary/15 text-primary" : "text-muted-foreground group-hover:text-foreground"
-                    )}>
-                      <item.icon className="h-3.5 w-3.5" />
-                    </span>
-                    {/* rail ซ่อนชื่อเมนู จุดแดงท้ายแถวจึงมองไม่เห็น — ย้ายไปเกาะมุมขวาบนของไอคอนแทน
-                        (absolute อยู่ใน .group ที่ relative อยู่แล้ว) */}
-                    {rail && (
-                      <AlertDot count={dotFor(item.href)} className="absolute right-3 top-1.5 hidden md:block" />
-                    )}
-                    {/* md:sr-only ไม่ใช่ md:hidden — ดูเหตุผลที่ PINNED_TOP ด้านบน */}
-                    {/* เดิมมีป้ายตัวเลขจำนวนอุปกรณ์ต่อหมวดตรงนี้ — เป็นเลข hard-code จาก CLAUDE.md ไม่ใช่
-                        ยอดจริงจาก DB เอาออกพร้อมกับการยุบ 14 หมวดลงไปเป็นชิปบนหน้า (จำนวนจริงนับสด
-                        อยู่ในหัวเรื่องของแต่ละหน้าอยู่แล้ว) */}
-                    <span className={cn("flex-1 truncate font-medium tracking-tight", rail && "md:sr-only")}>{item.label}</span>
-                    <AlertDot count={dotFor(item.href)} className={cn("mr-1", rail && "md:hidden")} />
-                  </Link>
-                );
-              })}
-              {/* เดิม text-primary/70 → 3.29:1 บนพื้นการ์ด ตกเกณฑ์ AA (ต้อง 4.5:1 เพราะเป็น text-2xs) — ใช้เต็มความทึบ */}
+              {/* พับ/กางด้วย CSS ตาม aria-expanded ของปุ่มด้านบน · rail: แผงลอยเมื่อชี้/โฟกัสกลุ่ม */}
+              <div className="nxs-gbody">
+                <span className="nxs-fly-t" aria-hidden="true">{group.label}</span>
+                {group.items.map((item) => {
+                  const active = item.href === activeHref;
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      prefetch={false}
+                      aria-current={active ? "page" : undefined}
+                      className="nxs-item"
+                    >
+                      <item.icon aria-hidden="true" />
+                      <span>{item.label}</span>
+                      <AlertDot count={dotFor(item.href)} />
+                    </Link>
+                  );
+                })}
+              </div>
+              {/* เดิม text-primary/70 → 3.29:1 ตกเกณฑ์ AA — ใช้สีข้อความรองเต็มความทึบ */}
               {!rail && isCollapsed && groupHasActive && (
-                <p className="px-2 text-2xs text-primary">• มีหน้าที่กำลังดูอยู่ในกลุ่มนี้</p>
+                <p className="px-3 text-[13px]" style={{ color: "var(--nx-muted)" }}>• มีหน้าที่กำลังดูอยู่ในกลุ่มนี้</p>
               )}
             </div>
           );
         })}
       </nav>
 
-      {/* Footer */}
-      <div className="space-y-0.5 border-t border-border p-3">
+      <div className="nxs-foot">
         {(isAdmin || !isActive) && (
-          <Link
-            href="/settings"
-            prefetch={false}
-            title={rail ? "ตั้งค่า" : undefined}
-            // เกณฑ์เดียวกับ nav item ด้านบน (DESIGN.md §6 มือถือ ≥44px) — ลิงก์นี้หลุด pattern เดิมไป
-            className={cn("flex min-h-[44px] items-center gap-2.5 rounded-xl px-2 py-2 text-sm font-medium text-muted-foreground transition-all duration-200 hover:bg-foreground/[0.04] hover:text-foreground md:min-h-0", rail && "md:justify-center md:px-0")}
-          >
-            <Settings className="h-3.5 w-3.5 shrink-0" />
-            <span className={cn(rail && "md:hidden")}>ตั้งค่า</span>
+          <Link href="/settings" prefetch={false} data-tip="ตั้งค่า" className="nxs-item">
+            <Settings aria-hidden="true" />
+            <span>ตั้งค่า</span>
           </Link>
         )}
-        {/* ทางลัด "SEMed IT Services" (หน้ารวมบริการ IT สำหรับติด QR — /service) — เดิมเข้าได้แค่ผ่านการ์ด
-            ใน ตั้งค่า > ระบบ เท่านั้น หาเจอยาก ทั้งที่พนักงานทุกคน (ไม่ใช่แค่ admin) อาจอยากเปิดดูเอง —
-            เพิ่มเป็นทางลัดแยกในเมนูข้าง เปิดแท็บใหม่เพราะเป็นหน้าสาธารณะคนละบริบทกับแดชบอร์ดที่ล็อกอินอยู่
-            (ผู้ใช้ขอ 2569-08-28) ไม่ผูกเงื่อนไข role เหมือนลิงก์ "ตั้งค่า" ด้านบน — ให้ทุกคนเห็น */}
-        <a
-          href="/service"
-          target="_blank"
-          rel="noopener noreferrer"
-          title={rail ? "SEMed IT Services" : undefined}
-          className={cn("flex min-h-[44px] items-center gap-2.5 rounded-xl px-2 py-2 text-sm font-medium text-muted-foreground transition-all duration-200 hover:bg-foreground/[0.04] hover:text-foreground md:min-h-0", rail && "md:justify-center md:px-0")}
-        >
-          <QrCode className="h-3.5 w-3.5 shrink-0" />
-          <span className={cn(rail && "md:hidden")}>SEMed IT Services</span>
+        {/* ทางลัด "SEMed IT Services" (หน้ารวมบริการ IT สำหรับติด QR — /service) เปิดแท็บใหม่เพราะเป็นหน้าสาธารณะ
+            คนละบริบทกับแดชบอร์ดที่ล็อกอินอยู่ ไม่ผูกเงื่อนไข role (ผู้ใช้ขอ 2569-08-28) */}
+        <a href="/service" target="_blank" rel="noopener noreferrer" data-tip="SEMed IT Services" className="nxs-item">
+          <QrCode aria-hidden="true" />
+          <span>SEMed IT Services</span>
         </a>
-        {rail ? (
-          <button
-            type="button"
-            onClick={() => setRail(false)}
-            title={name?.trim() || email || "โปรไฟล์"}
-            className="hidden w-full items-center justify-center rounded-xl px-2 py-2 transition-all duration-200 hover:bg-foreground/[0.04] md:flex"
-          >
-            {photoUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={photoUrl} alt="" className="h-8 w-8 shrink-0 rounded-xl border border-primary/25 object-cover" />
-            ) : (
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-primary/25 bg-primary/10 text-xs font-bold text-primary">
-                {(name?.trim() || email || "?").charAt(0).toUpperCase()}
-              </div>
-            )}
-          </button>
-        ) : null}
-        <div className={cn(rail && "md:hidden")}>
+        {/* rail: เหลือแค่รูปโปรไฟล์ กดแล้วขยายเมนูกลับ (พฤติกรรมเดิม) */}
+        <button
+          type="button"
+          onClick={() => setRail(false)}
+          data-tip={name?.trim() || email || "โปรไฟล์"}
+          aria-label={`ขยายเมนู — ${name?.trim() || email || "โปรไฟล์"}`}
+          className="nxs-profrail"
+        >
+          {photoUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={photoUrl} alt="" className="nxs-av" />
+          ) : (
+            <span className="nxs-av">{(name?.trim() || email || "?").charAt(0).toUpperCase()}</span>
+          )}
+        </button>
+        <div className="nxs-profwrap">
           <ProfileMenu email={email} name={name} roleNames={roleNames} isAdmin={isAdmin} jobTitle={jobTitle} photoUrl={photoUrl} />
         </div>
       </div>
 
-      {/* Mobile close */}
-      {/* h-8 w-8 (32px) ขาดเกณฑ์ 44px มือถือ — ปุ่มนี้อยู่ md:hidden อยู่แล้ว ไม่ต้อง responsive toggle แค่ขยายฐาน */}
-      <button onClick={() => setOpen(false)} className="absolute right-3 top-4 flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground md:hidden" aria-label="ปิด">
-        <X className="h-4 w-4" />
+      {/* ปุ่มปิด drawer มือถือ (44px) */}
+      <button onClick={() => setOpen(false)} className="nxs-close" aria-label="ปิด">
+        <X size={18} aria-hidden="true" />
       </button>
     </aside>
 
-    {/* Bottom nav — เฉพาะจอ <md เท่านั้น (desktop ใช้แถบข้างซึ่งเห็นตลอดอยู่แล้ว) เดิมทางลัดเดียว
-        บนมือถือคือกดแฮมเบอร์เกอร์ → หากลุ่ม → กางกลุ่ม → หาลิงก์ ทุกครั้ง ทั้งที่ 4 ทางนี้ (หน้าหลัก/
-        สแกน/วันนี้/ซ่อม) คือทางที่ใช้บ่อยที่สุดจริง — "เมนู" ปุ่มที่ 5 เปิด drawer เดิมสำหรับที่เหลือ */}
-    <nav
-      aria-label="เมนูลัด"
-      className="no-print fixed inset-x-0 bottom-0 z-30 flex h-16 items-stretch border-t border-border bg-card/95 backdrop-blur-xl md:hidden"
-      style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
-    >
+    {/* แถบล่างมือถือ — เฉพาะจอ <md (desktop ใช้แถบข้างที่เห็นตลอดอยู่แล้ว) 4 ทางที่ใช้บ่อยที่สุด + "เมนู" เปิด drawer */}
+    <nav aria-label="เมนูลัด" className="nxs-bottom no-print">
       {visibleBottomNav.map((item) => {
         const active = pathname === item.href || pathname.startsWith(item.href + "/");
         return (
-          <Link
-            key={item.href}
-            href={item.href}
-            aria-current={active ? "page" : undefined}
-            className={cn(
-              "flex flex-1 flex-col items-center justify-center gap-0.5 text-2xs font-medium transition-colors",
-              active ? "text-primary" : "text-muted-foreground"
-            )}
-          >
+          <Link key={item.href} href={item.href} aria-current={active ? "page" : undefined} className={active ? "on" : undefined}>
             <span className="relative">
-              <item.icon className="h-5 w-5" aria-hidden="true" />
-              <AlertDot count={dotFor(item.href)} className="absolute -right-1.5 -top-0.5" />
+              <item.icon aria-hidden="true" />
+              <AlertDot count={dotFor(item.href)} />
             </span>
             {item.label}
           </Link>
         );
       })}
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        className="flex flex-1 flex-col items-center justify-center gap-0.5 text-2xs font-medium text-muted-foreground transition-colors"
-      >
-        <Menu className="h-5 w-5" aria-hidden="true" />
+      <button type="button" onClick={() => setOpen(true)}>
+        <Menu aria-hidden="true" />
         เมนู
       </button>
     </nav>

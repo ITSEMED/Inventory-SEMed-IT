@@ -2,6 +2,7 @@
 
 import "@/styles/nx-theme.css";
 import "./nas-dark.css";
+import { NxFx } from "@/components/nx/nx-fx";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { formatDateTime } from "@/lib/utils";
 import { formatGib } from "@/lib/format-capacity";
@@ -528,6 +529,7 @@ export function NasStatusView({ data }: { data: NasViewData }) {
 
   return (
     <div className="nasx">
+      <NxFx />
       <div className={`nx-wrap${intro ? " nx-intro" : ""}${level === "low" ? " nx-pulse" : ""}`} style={{ "--nx-tone": TONE[tone] } as CssVars}>
         <header className={`nx-top ${rv}`} style={style(0)}>
           <div>

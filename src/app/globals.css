@@ -22,7 +22,7 @@
        ตอนสลับโหมด rail; ต้องประกาศ default ที่ :root เท่านั้น ห้ามตั้ง inline style ซ้ำที่ .app-root
        (ใน layout.tsx) เพราะ inline style บน descendant จะบังค่าที่ JS เซ็ตไว้ที่ :root ถาวร ทำให้เนื้อหา
        ไม่ขยับตามตอนย่อ/ขยาย sidebar */
-    --sidebar-w: 16rem;
+    --sidebar-w: 272px;
     /* ---------- LIGHT MODE (Lumen Console — ดู DESIGN.md §0) ----------
        แทนที่ Verdant Console (เขียวไลม์ hue 128 ผูกกับพื้น/การ์ด/ตัวหนังสือทุกจุด) ด้วยธีมเป้าหมาย
        ที่อนุมัติ 2569-08-20: กลาง (background/card/foreground/muted-foreground/border) เป็นเทาเย็น

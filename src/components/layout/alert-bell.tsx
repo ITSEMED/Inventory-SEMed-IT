@@ -115,20 +115,10 @@ export function AlertBell() {
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-label={count > 0 ? `การแจ้งเตือน ${count} รายการ` : "การแจ้งเตือน"}
-        className={cn(
-          "group relative flex h-11 w-11 items-center justify-center rounded-xl border border-border bg-card/60 text-muted-foreground backdrop-blur-sm transition-all hover:border-primary/40 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 sm:h-8 sm:w-8",
-          open && "border-primary/40 text-foreground"
-        )}
+        className="nxs-ico"
       >
-        <Bell className={cn("h-3.5 w-3.5", ring && "animate-bell-ring")} />
-        {count > 0 && (
-          <span className={cn(
-            "absolute -right-1.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-2xs font-bold leading-none text-destructive-foreground",
-            pulse.newRequests > 0 && "dark:shadow-[0_0_12px_-1px_hsl(var(--destructive))]"
-          )}>
-            {count > 99 ? "99+" : count}
-          </span>
-        )}
+        <Bell className={cn(ring && "animate-bell-ring")} aria-hidden="true" />
+        {count > 0 && <span className="nxs-badge" aria-hidden="true">{count > 99 ? "99+" : count}</span>}
       </button>
 
       {open && (

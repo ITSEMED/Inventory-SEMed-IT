@@ -166,15 +166,14 @@ export function GlobalSearch() {
       {/* จอกว้าง: ช่องค้นหาเต็ม — เริ่มที่ lg (ไม่ใช่ md) เพราะ md คือจุดที่ sidebar (16rem) เปิดพร้อมกัน
           พอดี เหลือพื้นที่ไม่พอให้กล่อง 288px + ปุ่มสแกน/ธีม/แจ้งเตือน/ป้าย IT ที่โผล่พร้อมกันที่ md/sm
           เดิม (ยัด md:block) topbar ล้นจอ 87px ทุกหน้าที่ 768px — วัดจาก audit sweep จริง */}
-      <div ref={boxRef} className="relative hidden lg:block">
-        <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+      <div ref={boxRef} className="nxs-field">
+        <Search aria-hidden="true" />
         <input
           {...inputProps}
           onFocus={() => ordered.length && setOpen(true)}
           aria-label="ค้นหาทั้งระบบ"
-          className="h-9 w-72 rounded-xl border border-border bg-card/60 pl-9 pr-8 text-xs text-foreground placeholder:text-muted-foreground backdrop-blur-sm transition-all focus:border-primary/40 focus:outline-none focus:ring-2 focus:ring-primary/15 dark:focus:shadow-[0_0_20px_-6px_hsl(var(--primary)/0.55)]"
         />
-        {loading && <Loader2 className="absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 animate-spin text-muted-foreground" aria-hidden="true" />}
+        {loading && <Loader2 className="absolute right-4 top-1/2 h-3.5 w-3.5 -translate-y-1/2 animate-spin" style={{ color: "var(--nx-muted)" }} aria-hidden="true" />}
         {open && ordered.length > 0 && (
           <div className="surface-menu absolute z-50 mt-1 w-96 overflow-hidden rounded-xl dark:shadow-[0_20px_60px_-16px_rgba(0,0,0,0.7),0_0_36px_-14px_hsl(var(--primary)/0.4)]">
             <ResultList hits={results} active={active} listId={listId} onPick={go} onHover={setActive} />
@@ -192,9 +191,9 @@ export function GlobalSearch() {
         type="button"
         onClick={() => setSheetOpen(true)}
         aria-label="ค้นหาทั้งระบบ"
-        className="flex h-11 w-11 items-center justify-center rounded-xl border border-border bg-card/60 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 lg:hidden"
+        className="nxs-ico nxs-searchbtn"
       >
-        <Search className="h-4 w-4" aria-hidden="true" />
+        <Search aria-hidden="true" />
       </button>
 
       <Dialog open={sheetOpen} onOpenChange={setSheetOpen}>

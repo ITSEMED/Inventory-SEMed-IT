@@ -7,6 +7,7 @@ import { AssignOwnerRow } from "@/components/today/assign-owner-row";
 import { QuickReceiveStockRow } from "@/components/today/quick-receive-stock-row";
 import { PENDING_REQUEST_STALE_DAYS } from "@/lib/utils/pending-request-age";
 import { useCountTo } from "@/hooks/use-count-to";
+import { NxFx } from "@/components/nx/nx-fx";
 import "@/styles/nx-theme.css";
 import "./nx-today.css";
 
@@ -145,6 +146,7 @@ export function TodayBoard({ data, dateLabel }: {
 
   return (
     <div className={`nasx nxt t-${dayTone}`}>
+      <NxFx />
       <div className="nx-wrap" style={{ "--nx-tone": `var(--nx-${dayTone})` } as React.CSSProperties}>
         <header className="nx-top nx-rv" style={{ "--i": 0 } as React.CSSProperties}>
           <div>

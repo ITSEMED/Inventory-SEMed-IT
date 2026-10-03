@@ -9,7 +9,7 @@
 .nx-fill { position: absolute; inset: 0 auto 0 0; border-radius: inherit; background: linear-gradient(90deg, var(--nx-fill-a), var(--nx-fill-b)); box-shadow: 0 0 22px rgb(var(--nx-w) / 0.2); transition: width 0.6s cubic-bezier(0.2, 0.8, 0.2, 1); }
 .nx-zone { position: absolute; inset: 0 0 0 auto; border-radius: 0 999px 999px 0; background: repeating-linear-gradient(135deg, rgba(255, 93, 85, 0.55) 0 4px, transparent 4px 8px); }
 .nx-notch { position: absolute; top: -34px; bottom: -14px; width: 44px; margin-left: -22px; display: grid; justify-items: center; align-content: start; cursor: ew-resize; touch-action: none; }
-.nx-lb { transform: translateX(var(--sx, 0px)); font-size: 12px; font-weight: 500; padding: 4px 10px; border-radius: 999px; background: var(--nx-inv); color: var(--nx-inv-text); white-space: nowrap; box-shadow: 0 4px 18px rgba(0, 0, 0, 0.35); }
+.nx-lb { transform: translateX(var(--sx, 0px)); font-size: 13px; font-weight: 500; padding: 4px 10px; border-radius: 999px; background: var(--nx-inv); color: var(--nx-inv-text); white-space: nowrap; box-shadow: 0 4px 18px rgba(0, 0, 0, 0.35); }
 .nx-ln { width: 2px; flex: 1; margin-top: 4px; background: var(--nx-inv); border-radius: 2px; }
 .nx-ctl { width: min(100%, 760px); display: grid; gap: 6px; margin-top: 8px; }
 .nx-ctl label { color: var(--nx-muted); font-size: 13px; display: flex; justify-content: space-between; gap: 12px; text-align: left; }

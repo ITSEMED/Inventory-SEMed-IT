@@ -13,9 +13,9 @@
 .nxd-time { font-family: var(--nx-mono); font-size: clamp(26px, 4vw, 40px); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; line-height: 1; }
 .nxd-time span { color: var(--nx-muted); }
 .nxd-date { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; color: var(--nx-muted); font-size: 13.5px; margin-top: 8px; }
-.nxd-date .nx-pill { padding: 4px 12px; font-size: 12.5px; }
+.nxd-date .nx-pill { padding: 4px 12px; font-size: 13px; }
 .nxd-tools { display: inline-flex; padding: 3px; border-radius: 999px; border: 1px solid var(--nx-line); background: rgb(var(--nx-w) / 0.04); }
-.nasx .nxd-tools button { padding: 4px 12px; border-radius: 999px; font-size: 12px; color: var(--nx-soft); min-height: 26px; }
+.nasx .nxd-tools button { padding: 4px 12px; border-radius: 999px; font-size: 13px; color: var(--nx-soft); min-height: 32px; }
 .nasx .nxd-tools button[aria-pressed="true"] { background: var(--nx-inv); color: var(--nx-inv-text); }
 @media (max-width: 560px) { .nxd-clock { text-align: left; } .nxd-date { justify-content: flex-start; } }
 
@@ -84,7 +84,7 @@
 .nxd-ringwrap svg { width: min(100%, 230px); height: auto; overflow: visible; }
 .nxd-ringc { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; pointer-events: none; }
 .nxd-ringc b { font-weight: 200; font-size: 46px; letter-spacing: -0.03em; line-height: 1; }
-.nxd-ringc span { color: var(--nx-muted); font-size: 12.5px; margin-top: 4px; }
+.nxd-ringc span { color: var(--nx-muted); font-size: 13px; margin-top: 4px; }
 .nxd-rows { display: grid; margin-top: 18px; font-size: 13.5px; }
 .nxd-rows div { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--nx-line); }
 .nxd-rows div:first-child { border-top: 0; }
@@ -98,7 +98,7 @@
 .nxd-list a:hover b { color: var(--nx-info); }
 .nxd-list a::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--c); box-shadow: 0 0 8px var(--c); }
 .nxd-list b { font-weight: 500; display: block; overflow-wrap: anywhere; }
-.nxd-list small { color: var(--nx-muted); font-size: 12.5px; }
+.nxd-list small { color: var(--nx-muted); font-size: 13px; }
 .nxd-chip { font-family: var(--nx-mono); font-size: 12px; padding: 3px 10px; border-radius: 99px; border: 1px solid color-mix(in srgb, var(--c) 55%, transparent); color: var(--c); white-space: nowrap; }
 
 .nxd-tl { list-style: none; margin: 18px 0 0 6px; padding: 0 0 0 22px; display: grid; gap: 16px; border-left: 1px solid var(--nx-line-hi); }
@@ -109,7 +109,7 @@
 .nxd-tl .row1 { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: baseline; }
 .nxd-tl .tag { font-size: 12px; padding: 1px 9px; border-radius: 99px; border: 1px solid color-mix(in srgb, var(--c) 55%, transparent); color: var(--c); }
 .nxd-tl b { font-weight: 500; }
-.nxd-tl small { color: var(--nx-muted); font-size: 12.5px; overflow-wrap: anywhere; }
+.nxd-tl small { color: var(--nx-muted); font-size: 13px; overflow-wrap: anywhere; }
 .nxd-tl time { font-family: var(--nx-mono); color: var(--nx-muted); font-size: 12px; margin-left: auto; }
 
 .nxd-kpi { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; margin-top: 24px; }
@@ -123,8 +123,8 @@
 .nxd-k.fail .cap i { height: 38%; background: var(--nx-crit); box-shadow: 0 0 14px color-mix(in srgb, var(--nx-crit) 60%, transparent); }
 .nxd-k.empty .cap { border-style: dashed; }
 .nxd-k.empty .cap i { background: repeating-linear-gradient(180deg, rgb(var(--nx-w) / 0.09) 0 6px, transparent 6px 12px); }
-.nxd-k span { font-size: 12px; color: var(--nx-soft); line-height: 1.35; }
-.nxd-k em { font-style: normal; font-family: var(--nx-mono); font-size: 11.5px; white-space: nowrap; }
+.nxd-k span { font-size: 13px; color: var(--nx-soft); line-height: 1.35; }
+.nxd-k em { font-style: normal; font-family: var(--nx-mono); font-size: 12px; white-space: nowrap; }
 .nxd-k.fail em { color: var(--nx-crit); } .nxd-k.empty em { color: var(--nx-muted); } .nxd-k.pass em { color: var(--nx-ok); }
 
 .nxd-health { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 22px; align-items: center; margin-top: 18px; }
@@ -140,16 +140,17 @@
 .nxd-more { margin-top: 16px; font-size: 13px; color: var(--nx-info); text-decoration: none; display: inline-block; }
 .nxd-more:hover { text-decoration: underline; }
 .nxd-empty { margin-top: 16px; color: var(--nx-muted); font-size: 13.5px; }
-.nxd-tip { position: fixed; z-index: 60; pointer-events: none; padding: 8px 12px; border-radius: 12px; font-size: 12.5px; background: rgba(24, 27, 33, 0.94); color: #f4f5f7; border: 1px solid rgba(255, 255, 255, 0.16); box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5); transform: translate(-50%, calc(-100% - 10px)); white-space: nowrap; }
+.nxd-tip { position: fixed; z-index: 60; pointer-events: none; padding: 8px 12px; border-radius: 12px; font-size: 13px; background: rgba(24, 27, 33, 0.94); color: #f4f5f7; border: 1px solid rgba(255, 255, 255, 0.16); box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5); transform: translate(-50%, calc(-100% - 10px)); white-space: nowrap; }
 
 /* ════ ความหนาแน่น "สมดุล" (ค่าเริ่มต้น) — กระดาน 3 คอลัมน์ ════ */
-.nxd.bal .nasx { padding: clamp(18px, 3vw, 34px); }
+/* เนื้อหากว้างสุด 1560px (เดิมค้างที่ 1060 จากหน้า NAS — จอ 1920 เหลือขอบว่างข้างละ ~290px) */
+.nxd .nx-wrap { max-width: 1560px; }
 .nxd.bal .nx-wrap { gap: 30px; }
 .nxd.bal .nxd-name, .nxd.bal .nxd-time { font-size: clamp(24px, 3vw, 34px); }
 .nxd.bal .nxd-pods { gap: 16px; }
 .nxd.bal .nxd-pod { padding: 18px 20px; gap: 4px; border-radius: 20px; }
 .nxd.bal .nxd-pod .v { font-size: 50px; }
-.nxd.bal .nxd-pod .k { font-size: 12.5px; }
+.nxd.bal .nxd-pod .k { font-size: 13px; }
 .nxd.bal .nx-hero { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "k sub" "num seg" "num legend"; justify-items: start; text-align: left; gap: 6px 48px; align-items: center; padding: 26px 32px; border: 1px solid var(--nx-line); border-radius: 22px; background: linear-gradient(180deg, var(--nx-card-a), var(--nx-card-b)); box-shadow: inset 0 1px 0 var(--nx-card-edge); }
 .nxd.bal .nx-hero .nx-k { grid-area: k; }
 .nxd.bal .nx-hero .nx-num { grid-area: num; justify-content: start; }
@@ -180,7 +181,7 @@
 .nxd.bal .nxd-kpi { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 20px; margin-top: 20px; }
 .nxd.bal .nxd-k { gap: 6px; }
 .nxd.bal .nxd-k .cap { height: 64px; max-width: 34px; padding: 4px; }
-.nxd.bal .nxd-k span { font-size: 11.5px; }
+.nxd.bal .nxd-k span { font-size: 13px; }
 .nxd.bal #nxd-h { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 28px; align-items: center; }
 .nxd.bal #nxd-h > h2, .nxd.bal #nxd-h > .nx-big, .nxd.bal #nxd-h > .nx-note { grid-column: 1; }
 .nxd.bal #nxd-h .nxd-health { grid-column: 2; grid-row: 1 / span 3; margin-top: 0; gap: 28px; }

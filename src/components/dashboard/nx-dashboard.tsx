@@ -2,6 +2,7 @@
 
 import "@/styles/nx-theme.css";
 import "./nx-dashboard.css";
+import { NxFx } from "@/components/nx/nx-fx";
 import Link from "next/link";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { TH_TIME_ZONE } from "@/lib/utils";
@@ -151,6 +152,7 @@ export function NxDashboard({ data }: { data: NxDashboardData }) {
   return (
     <div className={`nxd ${density}`}>
       <div className="nasx">
+        <NxFx />
         <div className="nx-wrap" style={{ "--nx-tone": pending > 0 ? "var(--nx-warn)" : "var(--nx-ok)" } as React.CSSProperties}>
           <header className="nxd-head nx-rv" style={{ "--i": 0 } as React.CSSProperties}>
             <div>
