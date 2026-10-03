@@ -458,39 +458,55 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
         {/* ── การจัดการอื่น — ของที่ใช้นาน ๆ ครั้ง พับไว้ท้ายหน้า ── */}
         <details className="nx-card nxr-other">
           <summary><b>การจัดการอื่น</b><span>ย้ายประเภทคำร้อง · ยกระดับเป็นเหตุขัดข้องระบบ · ลบคำร้อง</span></summary>
+          {/* แถวละเรื่อง: ชื่อ + คำอธิบายทางซ้าย ตัวควบคุมชิดขวา — โครงเดียวกันทุกแถวให้เสมอกัน */}
           <div className="in">
             {/* ย้ายประเภทคำร้อง (IT ↔ HIS ↔ CRM) — ผู้แจ้งเลือกประเภทเองตั้งแต่ฟอร์ม หลายเคสแยกไม่ออกว่าเป็นงานของใคร
                 ซ่อนเมื่อแปลงเป็นใบซ่อมแล้ว (ใบซ่อมผูกกับงาน IT — server ก็ปฏิเสธ) */}
             {streamOptions && streamOptions.length > 1 && !request.convertedTicketId && (
-              <Field label="ย้ายประเภทคำร้อง" hint="เลขที่ใบเดิมไม่เปลี่ยน ผู้รับผิดชอบและสถานะจะถูกตั้งใหม่">
-                <Select
-                  value={request.streamCode}
-                  onChange={(e) => {
-                    const code = e.target.value;
-                    if (code === request.streamCode) return;
-                    const to = streamOptions.find((o) => o.code === code)?.name ?? code;
-                    apply(() => transferRequestStream(request.id, code), `ย้ายไป ${to} แล้ว`);
-                  }}
-                >
-                  {streamOptions.map((o) => <option key={o.code} value={o.code}>{o.name}</option>)}
-                </Select>
-              </Field>
-            )}
-            {existingIncidentId ? (
-              <Link href={`/incidents/${existingIncidentId}`} className="nxr-ro link">ยกระดับเป็นเหตุขัดข้องระบบแล้ว (นับใน KPI M3) กดเพื่อดูรายละเอียด</Link>
-            ) : (
-              <Field label="ยกระดับเป็นเหตุขัดข้องระบบ" hint="ใช้เมื่อเป็นเน็ต เซิร์ฟเวอร์ หรือระบบส่วนกลางล่ม ไม่ใช่เครื่องคนเดียวเสีย (นับใน KPI M3)">
-                <div className="nxr-row2">
-                  <Select value={escalateCategory} onChange={(e) => setEscalateCategory(e.target.value as IncidentCategory)} className="flex-1">
-                    <option value="network">Network</option>
-                    <option value="server">Server</option>
-                    <option value="cloud">Cloud</option>
+              <div className="nxr-set">
+                <div><b>ย้ายประเภทคำร้อง</b><span>เลขที่ใบเดิมไม่เปลี่ยน ผู้รับผิดชอบและสถานะจะถูกตั้งใหม่</span></div>
+                <div className="ctl">
+                  <Select
+                    aria-label="ย้ายประเภทคำร้อง"
+                    value={request.streamCode}
+                    onChange={(e) => {
+                      const code = e.target.value;
+                      if (code === request.streamCode) return;
+                      const to = streamOptions.find((o) => o.code === code)?.name ?? code;
+                      apply(() => transferRequestStream(request.id, code), `ย้ายไป ${to} แล้ว`);
+                    }}
+                  >
+                    {streamOptions.map((o) => <option key={o.code} value={o.code}>{o.name}</option>)}
                   </Select>
-                  <Button variant="outline" loading={pending} onClick={onEscalate}>ยกระดับ</Button>
                 </div>
-              </Field>
+              </div>
             )}
-            <div><Button variant="outline" className="nxr-danger" disabled={pending} onClick={() => setConfirmDel(true)}>ลบคำร้องนี้</Button></div>
+            <div className="nxr-set">
+              <div>
+                <b>ยกระดับเป็นเหตุขัดข้องระบบ</b>
+                <span>ใช้เมื่อเป็นเน็ต เซิร์ฟเวอร์ หรือระบบส่วนกลางล่ม ไม่ใช่เครื่องคนเดียวเสีย (นับใน KPI M3)</span>
+              </div>
+              <div className="ctl">
+                {existingIncidentId ? (
+                  <Link href={`/incidents/${existingIncidentId}`} className="nxr-btn">ยกระดับแล้ว ดูเหตุขัดข้อง</Link>
+                ) : (
+                  <>
+                    <Select aria-label="หมวดของเหตุขัดข้อง" value={escalateCategory} onChange={(e) => setEscalateCategory(e.target.value as IncidentCategory)}>
+                      <option value="network">Network</option>
+                      <option value="server">Server</option>
+                      <option value="cloud">Cloud</option>
+                    </Select>
+                    <Button variant="outline" loading={pending} onClick={onEscalate}>ยกระดับ</Button>
+                  </>
+                )}
+              </div>
+            </div>
+            <div className="nxr-set">
+              <div><b>ลบคำร้อง</b><span>ย้ายไปถังขยะ กู้คืนได้ที่ ตั้งค่า → ถังขยะ</span></div>
+              <div className="ctl">
+                <Button variant="outline" className="nxr-danger" disabled={pending} onClick={() => setConfirmDel(true)}>ลบคำร้องนี้</Button>
+              </div>
+            </div>
           </div>
         </details>
       </div>

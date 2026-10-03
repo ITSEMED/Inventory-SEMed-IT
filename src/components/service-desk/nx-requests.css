@@ -468,3 +468,19 @@
 @container nxr (max-width: 560px) {
   .nxr-steps li.now::before, .nxr-steps li.ok[aria-current="step"]::before { background: linear-gradient(180deg, rgb(var(--nx-w) / 0.42), var(--c)); }
 }
+
+/* ───── การจัดการอื่น: แถวตั้งค่า (ชื่อ + คำอธิบายซ้าย · ตัวควบคุมชิดขวา กว้างเท่ากันทุกแถว) ───── */
+.nxr-other .in { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; padding-top: 6px; }
+.nxr-set { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 360px); align-items: center; gap: 12px 28px; padding: 16px 0; border-top: 1px solid var(--nx-line); }
+.nxr-set > div:first-child { display: grid; gap: 2px; min-width: 0; }
+.nxr-set b { font-weight: 500; font-size: 14.5px; }
+.nxr-set span { font-size: 13.5px; color: var(--nx-muted); line-height: 1.5; }
+.nxr-set .ctl { display: flex; align-items: center; justify-content: flex-end; gap: 10px; min-width: 0; }
+.nxr-set .ctl [role="combobox"] { flex: 1 1 0; min-width: 0; }
+.nasx .nxr-set .ctl .nxr-btn, .nasx .nxr-set .ctl button:not([role="combobox"]) { flex: none; min-width: 132px; min-height: 44px; }
+.nxr-other[open] { padding-bottom: 8px; }
+@container nxr (max-width: 700px) {
+  .nxr-set { grid-template-columns: minmax(0, 1fr); }
+  .nxr-set .ctl { justify-content: stretch; }
+  .nasx .nxr-set .ctl > :only-child { flex: 1 1 auto; }
+}
