@@ -263,6 +263,7 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
             <span className="op" aria-hidden="true">×</span>
             <Field label="โอกาสลาม (IT ประเมิน)" hint="ถ้าไม่แตะตอนนี้จะลามต่อ เลยเดดไลน์ หรือเสี่ยงข้อมูลเสียหายไหม">
               <Select
+                key={request.urgency ?? ""}
                 defaultValue={request.urgency ?? ""}
                 onChange={(e) => e.target.value && apply(() => setRequestUrgency(request.id, e.target.value as RequestPriority), "ประเมินแล้ว")}
               >
@@ -410,18 +411,19 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
             {/* ── สถานะและผู้รับผิดชอบ ── */}
             <section className="nx-card">
               <h2>สถานะและผู้รับผิดชอบ</h2>
+              {/* key = ค่าจาก server — ปุ่ม "ขั้นถัดไป" เปลี่ยนสถานะ/ผู้รับผิดชอบโดยไม่ผ่านช่องนี้ ถ้าไม่ remount ช่องจะค้างค่าเก่า (defaultValue อ่านครั้งเดียว) */}
               <div className="nxr-f2">
                 <Field label="สถานะ">
                   {closed || request.status === "converted" ? (
                     <p className="nxr-ro">{statusLabel(request.status)}</p>
                   ) : (
-                    <Select defaultValue={request.status} onChange={(e) => apply(() => updateRequestStatus(request.id, e.target.value as EditableStatus), "อัปเดตสถานะแล้ว")}>
+                    <Select key={request.status} defaultValue={request.status} onChange={(e) => apply(() => updateRequestStatus(request.id, e.target.value as EditableStatus), "อัปเดตสถานะแล้ว")}>
                       {(programmer ? PROGRAMMER_EDITABLE_STATUSES : EDITABLE_STATUSES).map((k) => <option key={k} value={k}>{statusLabel(k)}</option>)}
                     </Select>
                   )}
                 </Field>
                 <Field label="ผู้รับผิดชอบ">
-                  <Select defaultValue={request.assignedToEmail ?? ""} onChange={(e) => apply(() => assignRequest(request.id, e.target.value || null), "มอบหมายแล้ว")}>
+                  <Select key={request.assignedToEmail ?? ""} defaultValue={request.assignedToEmail ?? ""} onChange={(e) => apply(() => assignRequest(request.id, e.target.value || null), "มอบหมายแล้ว")}>
                     <option value="">ยังไม่มอบหมาย</option>
                     {staff.map((s) => s.email && (
                       <option key={s.email} value={s.email}>{s.fullName ?? s.email}{(s.team || s.level) ? ` · ${[s.team, s.level].filter(Boolean).join(" ")}` : ""}</option>
