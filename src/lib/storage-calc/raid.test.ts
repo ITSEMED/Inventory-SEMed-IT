@@ -1,0 +1,99 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { calcRaid, survives, tbToTib } from "./raid";
+
+const ok = (r: ReturnType<typeof calcRaid>) => {
+  assert.equal(r.ok, true, r.ok ? "" : r.error);
+  return r as Extract<ReturnType<typeof calcRaid>, { ok: true }>;
+};
+
+test("RAID 5: (n-1) × ลูกเล็กสุด และส่วนเกินของลูกใหญ่เป็นพื้นที่ใช้ไม่ได้", () => {
+  const r = ok(calcRaid("raid5", [4, 4, 8]));
+  assert.equal(r.usable, 8);
+  assert.equal(r.protection, 4);
+  assert.equal(r.wasted, 4);
+  assert.equal(r.raw, 16);
+});
+
+test("RAID 6 ดิสก์เท่ากัน 6 ลูก × 16TB = 64TB ใช้ได้, ทนพัง 2 ลูก", () => {
+  const r = ok(calcRaid("raid6", Array(6).fill(16)));
+  assert.equal(r.usable, 64);
+  assert.equal(r.protection, 32);
+  assert.deepEqual(r.tolerance, { guaranteed: 2, max: 2 });
+});
+
+test("RAID 1 ใช้ได้เท่าลูกเดียว ทนพังได้ n-1 ลูก", () => {
+  const r = ok(calcRaid("raid1", [8, 8, 8]));
+  assert.equal(r.usable, 8);
+  assert.deepEqual(r.tolerance, { guaranteed: 2, max: 2 });
+});
+
+test("RAID 0 / JBOD ไม่มีการป้องกัน", () => {
+  const z = ok(calcRaid("raid0", [4, 4]));
+  assert.equal(z.usable, 8);
+  assert.equal(z.tolerance.guaranteed, 0);
+  const j = ok(calcRaid("jbod", [4, 8]));
+  assert.equal(j.usable, 12);
+  assert.equal(j.wasted, 0);
+});
+
+test("RAID 10: ต้องเป็นจำนวนคู่ ≥4 — คี่เป็นข้อผิดพลาด, รับประกัน 1 สูงสุด n/2", () => {
+  const bad = calcRaid("raid10", [4, 4, 4, 4, 4]);
+  assert.equal(bad.ok, false);
+  const r = ok(calcRaid("raid10", [4, 4, 4, 4]));
+  assert.equal(r.usable, 8);
+  assert.deepEqual(r.tolerance, { guaranteed: 1, max: 2 });
+});
+
+test("ดิสก์น้อยกว่าขั้นต่ำของชนิด RAID → ข้อผิดพลาดบอกจำนวน", () => {
+  const r = calcRaid("raid6", [4, 4, 4]);
+  assert.equal(r.ok, false);
+  if (!r.ok) assert.match(r.error, /อย่างน้อย 4/);
+});
+
+test("SHR-1 ดิสก์ต่างขนาด: รวม − ลูกใหญ่สุด (4+4+1 → 5, 1+2+3 → 3)", () => {
+  assert.equal(ok(calcRaid("shr1", [4, 4, 1])).usable, 5);
+  assert.equal(ok(calcRaid("shr1", [1, 2, 3])).usable, 3);
+});
+
+test("SHR-1 ลูกใหญ่เกินผลรวมที่เหลือ → ส่วนเกินเป็นพื้นที่ใช้ไม่ได้", () => {
+  const r = ok(calcRaid("shr1", [10, 1]));
+  assert.equal(r.usable, 1);
+  assert.equal(r.wasted, 9);
+});
+
+test("SHR-2: รวม − สองลูกใหญ่สุด และต้อง ≥4 ลูก", () => {
+  assert.equal(ok(calcRaid("shr2", [4, 4, 4, 4])).usable, 8);
+  assert.equal(calcRaid("shr2", [4, 4, 4]).ok, false);
+});
+
+test("ค่าที่ไม่ใช่ตัวเลข/ติดลบถูกตัดทิ้งก่อนนับจำนวนดิสก์", () => {
+  const r = calcRaid("raid5", [4, 4, NaN, -1, 0]);
+  assert.equal(r.ok, false);
+});
+
+test("survives: RAID 5/6/SHR ตามจำนวนลูกที่พัง", () => {
+  assert.equal(survives("raid5", 4, [0]), true);
+  assert.equal(survives("raid5", 4, [0, 1]), false);
+  assert.equal(survives("raid6", 6, [0, 5]), true);
+  assert.equal(survives("raid6", 6, [0, 1, 2]), false);
+  assert.equal(survives("shr1", 3, [2]), true);
+  assert.equal(survives("raid0", 2, []), true);
+  assert.equal(survives("raid0", 2, [1]), false);
+  assert.equal(survives("raid1", 3, [0, 1]), true);
+  assert.equal(survives("raid1", 3, [0, 1, 2]), false);
+});
+
+test("survives RAID 10: พังคนละคู่ผ่าน พังทั้งคู่เดียวกันไม่ผ่าน", () => {
+  assert.equal(survives("raid10", 4, [0, 2]), true);
+  assert.equal(survives("raid10", 4, [0, 1]), false);
+  assert.equal(survives("raid10", 4, [1, 3]), true);
+});
+
+test("survives: ช่องที่เกินจำนวนดิสก์ถูกเมิน", () => {
+  assert.equal(survives("raid5", 3, [9]), true);
+});
+
+test("tbToTib: ดิสก์ 16TB ตามฉลาก ≈ 14.55 TiB", () => {
+  assert.ok(Math.abs(tbToTib(16) - 14.55) < 0.01);
+});

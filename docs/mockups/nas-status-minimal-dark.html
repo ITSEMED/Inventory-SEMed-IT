@@ -1,0 +1,536 @@
+<title>สถานะ NAS SEMed</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* แนวคิด: หน้าเดียวอ่านจบในสายตาเดียว — ตัวเลข "พื้นที่เหลือ" บางและใหญ่เป็นพระเอก ตัวเครื่องไทเทเนียมเหมือนภาพถ่ายสินค้า
+   ดาร์กล้วนโดยตั้งใจ (ไม่มีธีมสว่าง) · สีสดมีไว้บอกสถานะเท่านั้น ที่เหลือเป็นเทาเย็นกับขาว */
+:root {
+  color-scheme: dark;
+  --bg: #060709;
+  --surface: #0e0f12;
+  --surface-hi: #15171b;
+  --line: rgba(255, 255, 255, 0.08);
+  --line-hi: rgba(255, 255, 255, 0.16);
+  --text: #f4f5f7;
+  --soft: #b9bec8;
+  --muted: #8a8f99;
+  --ok: #34d399;
+  --warn: #ffb340;
+  --crit: #ff5d55;
+  --info: #9ec1ff;
+  --tone: var(--ok);
+  --font: "Geist", -apple-system, BlinkMacSystemFont, "SF Pro Display", "Noto Sans Thai", system-ui, sans-serif;
+  --mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 15px;
+  line-height: 1.6;
+  padding-inline: 20px;
+  padding-block: 28px 72px;
+  background-image: radial-gradient(70% 38% at 50% 0%, rgba(150, 170, 210, 0.13), transparent 70%);
+  background-repeat: no-repeat;
+}
+h1, h2, p, dl, dd, ul { margin: 0; padding: 0; }
+button { font: inherit; color: inherit; cursor: pointer; background: none; border: 0; }
+:focus-visible { outline: 2px solid var(--info); outline-offset: 3px; border-radius: 8px; }
+.wrap { max-width: 1060px; margin-inline: auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: clamp(48px, 8vw, 88px); }
+
+/* ───── หัว ───── */
+.top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; }
+.name { font-weight: 500; font-size: 17px; letter-spacing: -0.01em; }
+.meta { color: var(--muted); font-size: 13px; }
+.pill { display: inline-flex; align-items: center; gap: 10px; padding: 8px 16px; border: 1px solid var(--line-hi); border-radius: 999px; background: rgba(255, 255, 255, 0.04); font-size: 13.5px; font-weight: 500; }
+.pill::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--tone); box-shadow: 0 0 0 0 var(--tone), 0 0 10px var(--tone); animation: breathe 2.6s ease-in-out infinite; }
+
+/* ───── พระเอก: พื้นที่เหลือ ───── */
+.hero { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; justify-items: center; text-align: center; }
+.hero .k { color: var(--muted); font-size: 14px; letter-spacing: 0.08em; }
+.num { display: flex; align-items: baseline; justify-content: center; gap: 12px; line-height: 0.95; }
+.num b {
+  font-weight: 200;
+  font-size: clamp(96px, 22vw, 216px);
+  letter-spacing: -0.045em;
+  font-variant-numeric: tabular-nums;
+  background: linear-gradient(180deg, #ffffff 25%, #8a90a0 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.num.watch b { background-image: linear-gradient(180deg, #fff3d6 20%, var(--warn) 100%); }
+.num.low b { background-image: linear-gradient(180deg, #ffe1de 20%, var(--crit) 100%); }
+.num span { font-weight: 300; font-size: clamp(26px, 5vw, 44px); color: var(--muted); }
+.hero .sub { color: var(--soft); font-size: clamp(15px, 2.2vw, 18px); }
+.hero .sub b { font-weight: 500; color: var(--text); }
+.hero .gap { color: var(--muted); font-size: 14px; min-height: 22px; }
+
+.barbox { width: min(100%, 760px); padding-top: 40px; position: relative; }
+.bar { position: relative; height: 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.08); }
+.fill { position: absolute; inset: 0 auto 0 0; border-radius: inherit; background: linear-gradient(90deg, #5d6370, #e9ecf2); box-shadow: 0 0 22px rgba(220, 230, 255, 0.28); transition: width 0.6s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.zone { position: absolute; inset: 0 0 0 auto; border-radius: 0 999px 999px 0; background: repeating-linear-gradient(135deg, rgba(255, 93, 85, 0.55) 0 4px, transparent 4px 8px); }
+.notch { position: absolute; top: -34px; bottom: -14px; width: 44px; margin-left: -22px; display: grid; justify-items: center; align-content: start; cursor: ew-resize; touch-action: none; }
+.notch .lb { transform: translateX(var(--sx, 0px)); font-size: 12px; font-weight: 500; padding: 4px 10px; border-radius: 999px; background: #f4f5f7; color: #0a0a0a; white-space: nowrap; box-shadow: 0 4px 18px rgba(0, 0, 0, 0.5); }
+.notch .ln { width: 2px; flex: 1; margin-top: 4px; background: #f4f5f7; border-radius: 2px; }
+.notch:hover .lb { transform: translateY(-1px); }
+.ctl { width: min(100%, 760px); display: grid; gap: 6px; margin-top: 8px; }
+.ctl label { color: var(--muted); font-size: 13px; display: flex; justify-content: space-between; gap: 12px; }
+.ctl label b { color: var(--text); font-weight: 500; font-family: var(--mono); font-size: 12.5px; }
+input[type="range"] { -webkit-appearance: none; appearance: none; width: 100%; height: 28px; background: transparent; }
+input[type="range"]::-webkit-slider-runnable-track { height: 2px; background: var(--line-hi); border-radius: 2px; }
+input[type="range"]::-moz-range-track { height: 2px; background: var(--line-hi); border-radius: 2px; }
+input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; margin-top: -9px; border-radius: 50%; background: #f4f5f7; border: 0; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.6); }
+input[type="range"]::-moz-range-thumb { width: 20px; height: 20px; border-radius: 50%; background: #f4f5f7; border: 0; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.6); }
+
+/* ───── ตัวเครื่อง ───── */
+.banner { display: flex; gap: 12px; align-items: center; justify-content: center; text-align: center; padding: 14px 20px; border-radius: 18px; border: 1px solid color-mix(in srgb, var(--bc) 45%, transparent); background: color-mix(in srgb, var(--bc) 10%, var(--surface)); color: var(--text); font-weight: 500; }
+.banner::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--bc); box-shadow: 0 0 10px var(--bc); }
+.stagewrap { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; justify-items: center; }
+.stage { position: relative; width: 100%; perspective: 1400px; padding-bottom: 30px; }
+.stage .glow { position: absolute; left: 12%; right: 12%; bottom: 0; height: 90px; background: radial-gradient(closest-side, color-mix(in srgb, var(--tone) 38%, transparent), transparent); filter: blur(14px); opacity: 0.8; transition: background 0.6s; pointer-events: none; }
+#rack { position: relative; transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.bay { cursor: pointer; outline: none; }
+.bay .tray { transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1), filter 0.22s; }
+.bay:hover .tray, .bay:focus-visible .tray, .bay.hl .tray { transform: translateY(-5px); filter: drop-shadow(0 10px 14px rgba(0, 0, 0, 0.6)); }
+.bay:focus-visible .face { stroke: var(--info); stroke-width: 2; }
+.recess { fill: #07080a; stroke: rgba(255, 255, 255, 0.05); }
+.face { fill: url(#tray-g); stroke: rgba(255, 255, 255, 0.1); stroke-width: 1; }
+.st-fail .face { stroke: var(--crit); fill: #1d1112; }
+.st-rebuild .face { stroke: var(--warn); }
+.latch { fill: rgba(255, 255, 255, 0.2); }
+.sn { font-family: var(--mono); font-size: 11px; fill: var(--muted); }
+.sz { font-family: var(--font); font-weight: 300; font-size: 24px; fill: var(--text); letter-spacing: -0.02em; }
+.tp { font-family: var(--mono); font-size: 12px; fill: var(--muted); text-anchor: end; }
+.lbl { font-size: 13px; font-weight: 500; fill: var(--muted); }
+.st-fail .sz, .st-fail .lbl { fill: var(--crit); }
+.st-rebuild .sz { fill: var(--warn); }
+.led { fill: var(--ok); filter: drop-shadow(0 0 4px var(--ok)); animation: breathe 3s ease-in-out infinite; }
+.st-fail .led { fill: var(--crit); filter: drop-shadow(0 0 5px var(--crit)); animation: blink 0.7s steps(1) infinite; }
+.st-rebuild .led { fill: var(--warn); filter: drop-shadow(0 0 5px var(--warn)); animation: blink 1.1s steps(1) infinite; }
+.trk { fill: rgba(255, 255, 255, 0.12); }
+.prg { fill: var(--warn); }
+.plate { font-family: var(--mono); font-size: 11px; letter-spacing: 0.22em; fill: #6d727d; }
+.tip { position: absolute; z-index: 5; pointer-events: none; padding: 10px 14px; border-radius: 14px; font-size: 13px; line-height: 1.5; background: rgba(28, 30, 36, 0.82); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 1px solid var(--line-hi); box-shadow: 0 14px 40px rgba(0, 0, 0, 0.55); transform: translate(-50%, -100%); white-space: nowrap; opacity: 0; transition: opacity 0.15s; }
+.tip.on { opacity: 1; }
+.tip b { font-weight: 500; }
+.tip .m { color: var(--muted); }
+.caption { color: var(--muted); font-size: 14px; text-align: center; }
+.caption b { color: var(--text); font-weight: 500; }
+.bench { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.seg { display: inline-flex; padding: 3px; border-radius: 999px; background: rgba(255, 255, 255, 0.06); border: 1px solid var(--line); }
+.seg button { padding: 7px 16px; min-height: 36px; border-radius: 999px; font-size: 13.5px; color: var(--soft); transition: background 0.2s, color 0.2s; }
+.seg button[aria-pressed="true"] { background: #f4f5f7; color: #0a0a0a; font-weight: 500; }
+.chip { padding: 7px 16px; min-height: 42px; border-radius: 999px; font-size: 13.5px; border: 1px solid var(--line-hi); color: var(--text); background: rgba(255, 255, 255, 0.04); transition: background 0.2s; }
+.chip:hover:not(:disabled) { background: rgba(255, 255, 255, 0.1); }
+.chip:disabled { color: var(--muted); border-color: var(--line); cursor: not-allowed; }
+
+/* ───── การ์ด ───── */
+.cards { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 20px; }
+@media (max-width: 860px) { .cards { grid-template-columns: minmax(0, 1fr); } }
+.card { min-width: 0; padding: 28px; border-radius: 28px; border: 1px solid var(--line); background: linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.012)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06); }
+.card h2 { font-size: 14px; font-weight: 500; color: var(--muted); letter-spacing: 0.02em; }
+.big { margin-top: 10px; font-weight: 200; font-size: clamp(40px, 7vw, 64px); letter-spacing: -0.035em; line-height: 1.05; }
+.big small { font-size: 0.34em; font-weight: 400; color: var(--soft); letter-spacing: 0; margin-left: 10px; }
+.note { color: var(--muted); font-size: 13px; margin-top: 6px; }
+.cgrid { stroke: rgba(255, 255, 255, 0.06); stroke-width: 1; }
+.ax { font-family: var(--mono); font-size: 11px; fill: var(--muted); }
+.hist { fill: none; stroke: #f4f5f7; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.proj { fill: none; stroke: #8a90a0; stroke-width: 2.2; stroke-dasharray: 2 7; stroke-linecap: round; }
+.thr { stroke: var(--crit); stroke-width: 1.4; stroke-dasharray: 4 6; opacity: 0.8; }
+.cap { stroke: rgba(255, 255, 255, 0.18); stroke-width: 1; }
+.halo { fill: rgba(255, 179, 64, 0.2); }
+.dot { fill: var(--warn); }
+.cross-t { font-size: 12.5px; font-weight: 500; fill: var(--text); }
+.caps { display: flex; justify-content: space-between; gap: 8px; margin-top: 22px; }
+.capcol { flex: 1; display: grid; justify-items: center; gap: 8px; }
+.capsule { width: 100%; max-width: 44px; padding: 5px; border-radius: 22px; border: 1px solid var(--line-hi); display: grid; gap: 4px; background: rgba(255, 255, 255, 0.03); transition: border-color 0.3s, opacity 0.3s; }
+.seg-b { height: 20px; border-radius: 10px; background: rgba(255, 255, 255, 0.16); transition: background 0.4s; }
+.seg-b.p { background: #f4f5f7; box-shadow: 0 0 12px rgba(244, 245, 247, 0.4); }
+.capcol.fail .capsule { border-color: var(--crit); border-style: dashed; }
+.capcol.fail .seg-b { background: transparent; border: 1px dashed rgba(255, 93, 85, 0.45); }
+.capcol.fail .seg-b.rb { background: var(--warn); border-color: var(--warn); }
+.capcol.empty .capsule { opacity: 0.25; }
+.lgd { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 20px; color: var(--muted); font-size: 12.5px; }
+.lgd span { display: inline-flex; align-items: center; gap: 8px; }
+.lgd i { width: 18px; height: 8px; border-radius: 4px; }
+.dp { background: #f4f5f7; box-shadow: 0 0 8px rgba(244, 245, 247, 0.4); } .dd { background: rgba(255, 255, 255, 0.16); } .dx { border: 1px dashed var(--crit); }
+.capcol span { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+.capcol.fail span { color: var(--crit); }
+
+/* ───── รายการดิสก์ ───── */
+.list { list-style: none; border-radius: 24px; border: 1px solid var(--line); background: var(--surface); overflow: hidden; }
+.list h2 { padding: 22px 24px 8px; font-size: 14px; font-weight: 500; color: var(--muted); }
+.row { display: flex; align-items: center; gap: 16px; padding: 16px 24px; border-top: 1px solid var(--line); transition: background 0.15s; }
+.row:hover, .row.hl { background: rgba(255, 255, 255, 0.045); }
+.rn { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--line-hi); font-family: var(--mono); font-size: 13px; color: var(--soft); }
+.rm { flex: 1; min-width: 0; }
+.rm b { display: block; font-weight: 500; overflow-wrap: anywhere; }
+.rm span { color: var(--muted); font-size: 13px; }
+.rt { flex: none; text-align: right; font-family: var(--mono); font-size: 13px; color: var(--soft); min-width: 52px; }
+.rs { flex: none; display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 500; min-width: 92px; color: var(--c, var(--ok)); }
+.rs::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; box-shadow: 0 0 8px currentColor; }
+.rs.warn { --c: var(--warn); } .rs.crit { --c: var(--crit); }
+@media (max-width: 560px) { .row { flex-wrap: wrap; row-gap: 6px; padding: 14px 18px; } .rt { margin-left: auto; } .rs { min-width: 0; } .rm { flex-basis: calc(100% - 50px); } }
+
+.foot { text-align: center; color: var(--muted); font-size: 12.5px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+/* ───── เข้าฉาก (ทุกตัวจบที่สถานะเต็ม — ปิดอนิเมชันแล้วหน้ายังครบ) ───── */
+.rv { animation: rise 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; animation-delay: calc(var(--i, 0) * 110ms); }
+@keyframes rise { from { opacity: 0; transform: translateY(18px); } }
+@keyframes breathe { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
+@keyframes blink { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0.2; } }
+@keyframes pop { from { opacity: 0; transform: translateY(14px) scale(0.97); } }
+.intro .bay { animation: pop 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; animation-delay: calc(0.35s + var(--i) * 60ms); }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } #rack { transform: none !important; } }
+</style>
+
+<div class="wrap" id="wrap">
+  <header class="top rv" style="--i:0">
+    <div>
+      <p class="name">NAS-SEMed-01</p>
+      <p class="meta">Synology RS1221RP+ · DSM 7.2.1 · อัปเดต 2 ต.ค. 2569 15:11</p>
+    </div>
+    <p class="pill" id="pill"></p>
+  </header>
+
+  <div id="banner" class="banner" role="alert" hidden></div>
+
+  <section class="hero rv" style="--i:1" aria-labelledby="heroK">
+    <p class="k" id="heroK">พื้นที่เหลือ</p>
+    <p class="num" id="num"><b id="heroNum">0.0</b><span>TB</span></p>
+    <p class="sub" id="heroSub"></p>
+    <p class="gap" id="heroGap"></p>
+    <div class="barbox">
+      <div class="bar" id="bar">
+        <div class="zone" id="zone"></div>
+        <div class="fill" id="fill"></div>
+        <div class="notch" id="notch" aria-hidden="true"><span class="lb" id="notchLb"></span><span class="ln"></span></div>
+      </div>
+    </div>
+    <div class="ctl">
+      <label for="thr"><span>เกณฑ์เตือนเมื่อเหลือต่ำกว่า (ลากขีดบนแถบก็ได้)</span><b id="thrVal"></b></label>
+      <input id="thr" type="range" min="0.5" max="12" step="0.1" value="2" />
+    </div>
+  </section>
+
+  <section class="stagewrap rv" style="--i:2" aria-label="ตัวเครื่อง NAS">
+    <div class="stage" id="stage">
+      <svg id="rack" role="img" aria-label="ภาพหน้าเครื่อง NAS 8 ช่อง"></svg>
+      <div class="glow" aria-hidden="true"></div>
+      <div class="tip" id="tip" role="tooltip"></div>
+    </div>
+    <p class="caption" id="caption"></p>
+    <div class="bench" role="group" aria-label="ห้องทดลอง">
+      <span class="seg" role="group" aria-label="โหมด">
+        <button id="mView" type="button" aria-pressed="true">ดูสถานะ</button>
+        <button id="mSim" type="button" aria-pressed="false">ทดลองดิสก์พัง</button>
+      </span>
+      <button class="chip" id="swap" type="button" disabled>ใส่ดิสก์ใหม่</button>
+      <button class="chip" id="reset" type="button">คืนค่า</button>
+    </div>
+  </section>
+
+  <section class="cards rv" style="--i:3">
+    <article class="card" aria-labelledby="tr">
+      <h2 id="tr">แนวโน้มการใช้พื้นที่ · ค่าตัวอย่าง</h2>
+      <p class="big" id="bigRead" aria-live="polite"></p>
+      <p class="note" id="bigSub"></p>
+      <svg id="chart" role="img" aria-label="กราฟการใช้พื้นที่ย้อนหลังและพยากรณ์"></svg>
+      <div class="ctl" style="width:100%">
+        <label for="rate"><span>สมมติว่าข้อมูลโตต่อเดือน</span><b id="rateVal"></b></label>
+        <input id="rate" type="range" min="0.05" max="1.5" step="0.05" value="0.35" />
+      </div>
+    </article>
+    <article class="card" aria-labelledby="rd">
+      <h2 id="rd">RAID 5 · การป้องกัน</h2>
+      <p class="big" id="raidBig"></p>
+      <p class="note" id="raidNote"></p>
+      <div class="caps" id="caps"></div>
+      <p class="lgd"><span><i class="dp"></i>พาริตี</span><span><i class="dd"></i>ข้อมูล</span><span><i class="dx"></i>ดิสก์ที่พัง</span></p>
+    </article>
+  </section>
+
+  <section class="rv" style="--i:4" aria-labelledby="dk">
+    <ul class="list" id="list"><h2 id="dk" style="padding:22px 24px 12px">ดิสก์ในเครื่อง</h2></ul>
+  </section>
+
+  <p class="foot">ตัวเลขดิสก์ วอลุ่ม และอุณหภูมิ คือผลตรวจจริงเมื่อ 2 ต.ค. 2569 · กราฟแนวโน้มและโหมดทดลองเป็นค่าตัวอย่างเพื่อดูหน้าตา</p>
+  <p class="sr" id="live" aria-live="polite"></p>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  var TIB = Math.pow(2, 40);
+  var REPORT = new Date("2026-10-02T15:11:00+07:00");
+  var TOTAL = 38360929902592 / TIB, USED = 30475149004800 / TIB, FREE = TOTAL - USED;
+  var TEMPS = { 1: 34, 2: 33, 3: 33, 4: 32, 5: 35 };
+  var MODEL = "ST10000VN000-3AK101";
+  var S = { mode: "view", thr: 2, rate: 0.35, hover: null, pct: 0, timer: null, bays: [] };
+  var mq = window.matchMedia("(max-width: 640px)");
+  var fmtMonth = new Intl.DateTimeFormat("th-TH", { month: "short", year: "numeric", timeZone: "Asia/Bangkok" });
+  var fmtShort = new Intl.DateTimeFormat("th-TH", { month: "short", year: "2-digit", timeZone: "Asia/Bangkok" });
+  var reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function $(id) { return document.getElementById(id); }
+  function f1(n) { return n.toFixed(1); }
+  function resetBays() { S.bays = []; for (var i = 1; i <= 8; i++) S.bays.push({ slot: i, st: i <= 5 ? "ok" : "empty", temp: TEMPS[i] || null }); }
+  function addMonths(m) { var d = new Date(REPORT.getTime()); d.setMonth(d.getMonth() + Math.floor(m)); d.setDate(d.getDate() + Math.round((m % 1) * 30)); return d; }
+
+  function derive() {
+    var inst = 0, fails = 0, reb = 0;
+    S.bays.forEach(function (b) { if (b.st !== "empty") inst++; if (b.st === "fail") fails++; if (b.st === "rebuild") reb++; });
+    var array = fails >= 2 ? "lost" : fails === 1 || reb ? "degraded" : "ok";
+    var level = FREE < S.thr ? "low" : FREE < S.thr * 2 ? "watch" : "ok";
+    var o;
+    if (array === "lost") o = { label: "ข้อมูลหาย", tone: "crit", msg: "ดิสก์พังเกินที่ RAID 5 รับไหว (ทนได้ 1 ลูก) — ต้องกู้จาก backup" };
+    else if (array === "degraded") o = { label: "ดิสก์ลูกหนึ่งมีปัญหา", tone: "warn", msg: reb ? "กำลังสร้างข้อมูลลงดิสก์ใหม่ — ห้ามมีดิสก์พังเพิ่มจนกว่าจะเสร็จ" : "ดิสก์พัง 1 ลูก ข้อมูลยังอยู่แต่ไม่มีที่ป้องกันแล้ว — เปลี่ยนดิสก์โดยเร็ว" };
+    else if (level === "low") o = { label: "พื้นที่ต่ำกว่าเกณฑ์", tone: "crit", msg: "พื้นที่เหลือ " + f1(FREE) + " TB ต่ำกว่าเกณฑ์เตือน " + f1(S.thr) + " TB" };
+    else if (level === "watch") o = { label: "ใกล้ถึงเกณฑ์เตือน", tone: "warn", msg: "" };
+    else o = { label: "ทุกอย่างปกติ", tone: "ok", msg: "" };
+    return { inst: inst, fails: fails, reb: reb, array: array, level: level, o: o };
+  }
+  var TONE = { ok: "var(--ok)", warn: "var(--warn)", crit: "var(--crit)" };
+
+  /* ───── ตัวเครื่อง ───── */
+  function layout() {
+    if (mq.matches) return { vw: 440, vh: 348, chX: 10, chY: 12, chW: 420, chH: 296, x0: 30, y0: 32, bw: 184, bh: 56, gx: 12, gy: 12, cols: 2, szx: 62 };
+    return { vw: 1000, vh: 232, chX: 20, chY: 12, chW: 960, chH: 184, x0: 52, y0: 46, bw: 214, bh: 56, gx: 14, gy: 14, cols: 4, szx: 62 };
+  }
+  function bayHTML(b, i, L) {
+    var col = i % L.cols, row = Math.floor(i / L.cols);
+    var x = L.x0 + col * (L.bw + L.gx), y = L.y0 + row * (L.bh + L.gy), cy = y + L.bh / 2;
+    var label = "ช่อง " + b.slot + (b.st === "empty" ? " ว่าง" : b.st === "fail" ? " ดิสก์ล้มเหลว" : b.st === "rebuild" ? " กำลังสร้างข้อมูลใหม่" : " ปกติ 10 TB");
+    var h = '<g class="bay st-' + b.st + '" data-slot="' + b.slot + '" tabindex="0" role="button" aria-label="' + label + '" style="--i:' + i + '"><rect class="recess" x="' + x + '" y="' + y + '" width="' + L.bw + '" height="' + L.bh + '" rx="10"/><g class="tray">';
+    if (b.st === "empty") {
+      h += '<text class="sn" x="' + (x + 18) + '" y="' + (cy + 4) + '">' + b.slot + '</text><text class="lbl" x="' + (x + L.szx) + '" y="' + (cy + 5) + '">ว่าง</text>';
+    } else {
+      h += '<rect class="face" x="' + (x + 4) + '" y="' + (y + 4) + '" width="' + (L.bw - 8) + '" height="' + (L.bh - 8) + '" rx="7"/><rect class="latch" x="' + (x + 12) + '" y="' + (cy - 10) + '" width="3" height="20" rx="1.5"/>';
+      h += '<text class="sn" x="' + (x + 24) + '" y="' + (cy + 4) + '">' + b.slot + "</text>";
+      if (b.st === "ok") {
+        h += '<text class="sz" x="' + (x + L.szx) + '" y="' + (cy + 8) + '">10 TB</text><text class="tp" x="' + (x + L.bw - 34) + '" y="' + (cy + 4) + '">' + b.temp + "°</text>";
+      } else if (b.st === "fail") {
+        h += '<text class="lbl" x="' + (x + L.szx) + '" y="' + (cy + 5) + '">ล้มเหลว</text>';
+      } else {
+        var pw = L.bw - L.szx - 20;
+        h += '<text class="sz" x="' + (x + L.szx) + '" y="' + (cy + 2) + '" style="font-size:20px">' + Math.round(S.pct) + '%</text><rect class="trk" x="' + (x + L.szx) + '" y="' + (cy + 12) + '" width="' + pw + '" height="3" rx="1.5"/><rect class="prg" x="' + (x + L.szx) + '" y="' + (cy + 12) + '" width="' + (pw * S.pct / 100) + '" height="3" rx="1.5"/>';
+      }
+      h += '<circle class="led" cx="' + (x + L.bw - 18) + '" cy="' + cy + '" r="3.4"/>';
+    }
+    return h + "</g></g>";
+  }
+  function renderRack(d) {
+    var L = layout(), svg = $("rack");
+    svg.setAttribute("viewBox", "0 0 " + L.vw + " " + L.vh);
+    var h = '<defs><linearGradient id="ti" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#454952"/><stop offset="0.06" stop-color="#363a42"/><stop offset="0.55" stop-color="#1e2025"/><stop offset="1" stop-color="#131518"/></linearGradient>' +
+      '<linearGradient id="edge" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff" stop-opacity="0.5"/><stop offset="0.15" stop-color="#ffffff" stop-opacity="0.08"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></linearGradient>' +
+      '<linearGradient id="tray-g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a2d34"/><stop offset="1" stop-color="#191b1f"/></linearGradient></defs>';
+    h += '<rect x="' + L.chX + '" y="' + L.chY + '" width="' + L.chW + '" height="' + L.chH + '" rx="20" fill="url(#ti)"/><rect x="' + (L.chX + 0.75) + '" y="' + (L.chY + 0.75) + '" width="' + (L.chW - 1.5) + '" height="' + (L.chH - 1.5) + '" rx="19.5" fill="none" stroke="url(#edge)" stroke-width="1.5"/>';
+    h += '<text class="plate" x="' + (L.chX + L.chW / 2) + '" y="' + (L.chY + 27) + '" text-anchor="middle">SYNOLOGY</text>';
+    S.bays.forEach(function (b, i) { h += bayHTML(b, i, L); });
+    svg.innerHTML = h;
+    $("caption").innerHTML = "<b>" + d.inst + " / 8</b> ช่อง · RAID 5 · ทนดิสก์พังได้ 1 ลูก" + (S.mode === "sim" ? " · กดช่องเพื่อทำให้ดิสก์พัง" : "");
+  }
+
+  /* ───── พระเอก ───── */
+  var counted = false;
+  function countTo(el, to) {
+    if (reduce) { el.textContent = f1(to); return; }
+    var t0 = performance.now(), D = 1300;
+    function step(t) { var p = Math.min(1, (t - t0) / D), e = 1 - Math.pow(1 - p, 4); el.textContent = f1(to * e); if (p < 1) requestAnimationFrame(step); }
+    requestAnimationFrame(step);
+  }
+  function renderHero(d) {
+    var pct = Math.round((USED / TOTAL) * 100);
+    $("num").className = "num" + (d.level === "low" ? " low" : d.level === "watch" ? " watch" : "");
+    if (!counted) { counted = true; countTo($("heroNum"), FREE); } else $("heroNum").textContent = f1(FREE);
+    $("heroSub").innerHTML = "จากทั้งหมด <b>" + f1(TOTAL) + " TB</b> · ใช้ไปแล้ว <b>" + f1(USED) + " TB</b> (" + pct + "%)";
+    var gap = FREE - S.thr;
+    $("heroGap").textContent = gap >= 0 ? "ห่างเกณฑ์เตือนอีก " + f1(gap) + " TB" : "ต่ำกว่าเกณฑ์เตือนอยู่ " + f1(-gap) + " TB";
+    $("fill").style.width = (USED / TOTAL) * 100 + "%";
+    var np = ((TOTAL - S.thr) / TOTAL) * 100;
+    $("notch").style.left = np + "%";
+    $("zone").style.width = (100 - np) + "%";
+    var lbEl = $("notchLb");
+    lbEl.textContent = "เตือนที่ " + f1(S.thr) + " TB";
+    lbEl.style.setProperty("--sx", "0px");
+    var br = $("bar").getBoundingClientRect(), lr = lbEl.getBoundingClientRect();
+    if (lr.right > br.right) lbEl.style.setProperty("--sx", (br.right - lr.right) + "px");
+    else if (lr.left < br.left) lbEl.style.setProperty("--sx", (br.left - lr.left) + "px");
+    $("thrVal").textContent = f1(S.thr) + " TB";
+    $("thr").value = S.thr;
+  }
+  function renderPill(d) {
+    var p = $("pill");
+    p.textContent = d.o.label;
+    document.documentElement.style.setProperty("--tone", TONE[d.o.tone]);
+    var b = $("banner");
+    var show = d.o.tone !== "ok" && d.o.msg;
+    b.hidden = !show;
+    if (show) { b.style.setProperty("--bc", TONE[d.o.tone]); b.textContent = d.o.msg; }
+    var live = $("live"), m = d.o.label + " " + d.o.msg;
+    if (live.getAttribute("data-m") !== m) { live.textContent = m; live.setAttribute("data-m", m); }
+  }
+
+  /* ───── กราฟแนวโน้ม ───── */
+  function renderChart() {
+    var mob = mq.matches, ml = 14, mr = 14, mt = 16, mb = 30, W = mob ? 420 : 640, H = mob ? 270 : 250, pw = W - ml - mr, ph = H - mt - mb;
+    function X(m) { return ml + ((m + 12) / 36) * pw; }
+    function Y(v) { return mt + (1 - v / TOTAL) * ph; }
+    var h = '<defs><linearGradient id="area" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff" stop-opacity="0.2"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></linearGradient></defs>';
+    [0, 10, 20, 30].forEach(function (v) { h += '<path class="cgrid" d="M' + ml + " " + Y(v) + "H" + (W - mr) + '"/>'; });
+    var pts = [], k;
+    for (k = -12; k <= 0; k++) pts.push([X(k), Y(USED - 0.33 * -k + 0.12 * Math.sin(k * 1.7))]);
+    var line = pts.map(function (p) { return p[0] + "," + p[1]; }).join(" ");
+    h += '<polygon points="' + line + " " + X(0) + "," + Y(0) + " " + X(-12) + "," + Y(0) + '" fill="url(#area)"/><polyline class="hist" points="' + line + '"/>';
+    h += '<path class="cap" d="M' + ml + " " + Y(TOTAL) + "H" + (W - mr) + '"/><text class="ax" x="' + ml + '" y="' + (Y(TOTAL) - 6) + '">ความจุ ' + f1(TOTAL) + " TB</text>";
+    var thrV = TOTAL - S.thr;
+    h += '<path class="thr" d="M' + ml + " " + Y(thrV) + "H" + (W - mr) + '"/><text class="ax" x="' + ml + '" y="' + (Y(thrV) + 15) + '" style="fill:var(--crit)">เกณฑ์เตือน</text>';
+    var end = Math.min(24, (TOTAL - USED) / S.rate);
+    h += '<path class="proj" d="M' + X(0) + " " + Y(USED) + "L" + X(end) + " " + Y(USED + S.rate * end) + '"/>';
+    var mc = (thrV - USED) / S.rate, big, sub;
+    if (FREE < S.thr) { big = "ต่ำกว่าเกณฑ์แล้ว"; sub = "พื้นที่เหลือน้อยกว่าที่ตั้งเตือนไว้"; }
+    else if (mc <= 24) {
+      var cd = addMonths(mc);
+      big = "~" + Math.round(mc) + '<small>เดือน</small>'; sub = "ถึงเกณฑ์เตือนราว " + fmtMonth.format(cd);
+      var ax = X(mc), ay = Y(thrV), aEnd = ax > W - 120;
+      h += '<circle class="halo" cx="' + ax + '" cy="' + ay + '" r="13"/><circle class="dot" cx="' + ax + '" cy="' + ay + '" r="5"/>';
+      h += '<text class="cross-t" x="' + (ax + (aEnd ? -16 : 16)) + '" y="' + (ay - 14) + '" text-anchor="' + (aEnd ? "end" : "start") + '">' + fmtMonth.format(cd) + "</text>";
+    } else { big = mc > 120 ? "ไม่มีแนวโน้ม" : "~" + Math.round(mc) + "<small>เดือน</small>"; sub = mc > 120 ? "ที่อัตรานี้พื้นที่ไม่ถึงเกณฑ์เตือน" : "ถึงเกณฑ์เตือนช้ากว่า 2 ปี"; }
+    [[-12, "start"], [0, "middle"], [12, "middle"], [24, "end"]].forEach(function (t) {
+      var lbl = t[0] === 0 ? "วันนี้" : fmtShort.format(addMonths(t[0]));
+      h += '<text class="ax" x="' + X(t[0]) + '" y="' + (H - 8) + '" text-anchor="' + t[1] + '"' + (t[0] === 0 ? ' style="fill:var(--text)"' : "") + ">" + lbl + "</text>";
+    });
+    $("chart").setAttribute("viewBox", "0 0 " + W + " " + H);
+    $("chart").innerHTML = h;
+    $("bigRead").innerHTML = big; $("bigSub").textContent = sub;
+    $("rateVal").textContent = "+" + S.rate.toFixed(2) + " TB";
+  }
+
+  /* ───── RAID capsule ───── */
+  function renderCaps(d) {
+    var h = "";
+    for (var c = 0; c < 5; c++) {
+      var b = S.bays[c], pr = 4 - c, cls = b.st === "fail" ? "fail" : b.st === "rebuild" ? "fail" : b.st === "empty" ? "empty" : "";
+      var seg = "";
+      for (var r = 0; r < 5; r++) {
+        var rb = b.st === "rebuild" && (5 - r) / 5 <= S.pct / 100 + 0.0001 && S.pct > (4 - r) * 20;
+        seg += '<i class="seg-b' + (r === pr && b.st === "ok" ? " p" : "") + (rb ? " rb" : "") + '"></i>';
+      }
+      h += '<div class="capcol ' + cls + '"><div class="capsule">' + seg + "</div><span>" + (b.st === "fail" ? "—" : c + 1) + "</span></div>";
+    }
+    $("caps").innerHTML = h;
+    var title = d.array === "lost" ? "ข้อมูลหาย" : d.array === "degraded" ? (d.reb ? "กำลังฟื้นคืน" : "เสื่อมสภาพ") : "ปลอดภัย";
+    $("raidBig").textContent = title;
+    $("raidNote").textContent = d.array === "lost" ? "พังเกิน 1 ลูก — สร้างข้อมูลคืนไม่ได้อีก"
+      : d.array === "degraded" ? (d.reb ? "แถบเหลืองคือข้อมูลที่สร้างคืนแล้วจากดิสก์ที่เหลือ" : "ข้อมูลของลูกที่พังยังอ่านได้ เพราะคำนวณจากลูกที่เหลือ")
+      : "แถบสว่างคือพาริตี กระจายไปทุกลูก — พังได้ 1 ลูกโดยไม่เสียข้อมูล";
+  }
+
+  /* ───── รายการดิสก์ ───── */
+  function renderList() {
+    var h = '<h2 id="dk" style="padding:22px 24px 12px;font-size:14px;font-weight:500;color:var(--muted)">ดิสก์ในเครื่อง</h2>';
+    S.bays.forEach(function (b) {
+      if (b.st === "empty") return;
+      var chip = b.st === "ok" ? '<span class="rs">ปกติ</span>' : b.st === "fail" ? '<span class="rs crit">ล้มเหลว</span>' : '<span class="rs warn">กำลังสร้างข้อมูล</span>';
+      h += '<li class="row" data-row="' + b.slot + '"><span class="rn">' + b.slot + '</span><span class="rm"><b>Seagate ' + MODEL + '</b><span>10 TB · DSM แสดง 9.1 TB · HDD SATA</span></span><span class="rt">' + b.temp + " °C</span>" + chip + "</li>";
+    });
+    $("list").innerHTML = h;
+  }
+
+  function renderAll() {
+    var d = derive();
+    renderRack(d); renderHero(d); renderPill(d); renderChart(); renderCaps(d); renderList();
+    $("swap").disabled = !(d.fails === 1 && !d.reb);
+    $("mView").setAttribute("aria-pressed", S.mode === "view");
+    $("mSim").setAttribute("aria-pressed", S.mode === "sim");
+  }
+
+  /* ───── การโต้ตอบ ───── */
+  var rack = $("rack"), stage = $("stage"), tip = $("tip");
+  function showTip(slot) {
+    var g = rack.querySelector('[data-slot="' + slot + '"]'), b = S.bays[slot - 1];
+    if (!g) return;
+    var r = g.getBoundingClientRect(), sr = stage.getBoundingClientRect();
+    var html = b.st === "empty" ? "<b>ช่อง " + slot + "</b><br><span class=\"m\">ว่าง — ใส่ดิสก์ได้อีก 3 ช่อง</span>"
+      : b.st === "fail" ? "<b>ช่อง " + slot + " · ล้มเหลว</b><br><span class=\"m\">" + MODEL + "</span>"
+      : b.st === "rebuild" ? "<b>ดิสก์ใหม่</b><br><span class=\"m\">สร้างข้อมูลคืน " + Math.round(S.pct) + "%</span>"
+      : "<b>Seagate " + MODEL + "</b><br><span class=\"m\">10 TB (DSM 9.1 TB) · " + b.temp + " °C · SMART ปกติ</span>";
+    tip.innerHTML = html;
+    tip.style.left = (r.left - sr.left + r.width / 2) + "px";
+    tip.style.top = (r.top - sr.top - 10) + "px";
+    tip.classList.add("on");
+  }
+  function hideTip() { tip.classList.remove("on"); }
+  function mark(n) {
+    document.querySelectorAll("#list .row.hl").forEach(function (r) { r.classList.remove("hl"); });
+    if (n) { var r = document.querySelector('#list [data-row="' + n + '"]'); if (r) r.classList.add("hl"); }
+  }
+  function clickBay(slot) {
+    var b = S.bays[slot - 1];
+    if (S.mode === "sim" && b.st === "ok") b.st = "fail";
+    else if (S.mode === "sim" && b.st === "fail") b.st = "ok";
+    renderAll(); showTip(slot);
+  }
+  rack.addEventListener("click", function (e) { var g = e.target.closest("[data-slot]"); if (g) clickBay(+g.getAttribute("data-slot")); });
+  rack.addEventListener("keydown", function (e) { if (e.key !== "Enter" && e.key !== " ") return; var g = e.target.closest("[data-slot]"); if (!g) return; e.preventDefault(); var n = g.getAttribute("data-slot"); clickBay(+n); var again = rack.querySelector('[data-slot="' + n + '"]'); if (again) again.focus(); });
+  rack.addEventListener("mouseover", function (e) { var g = e.target.closest("[data-slot]"); if (g) { var n = +g.getAttribute("data-slot"); showTip(n); mark(n); } });
+  rack.addEventListener("focusin", function (e) { var g = e.target.closest("[data-slot]"); if (g) showTip(+g.getAttribute("data-slot")); });
+  rack.addEventListener("mouseleave", function () { hideTip(); mark(null); });
+  rack.addEventListener("focusout", hideTip);
+  // เอียงตามเมาส์เล็กน้อย (เฉพาะเมาส์จริง)
+  stage.addEventListener("pointermove", function (e) {
+    if (e.pointerType !== "mouse" || reduce) return;
+    var r = stage.getBoundingClientRect();
+    var x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5;
+    rack.style.setProperty("--ry", (x * 6).toFixed(2) + "deg");
+    rack.style.setProperty("--rx", (-y * 4).toFixed(2) + "deg");
+  });
+  stage.addEventListener("pointerleave", function () { rack.style.setProperty("--ry", "0deg"); rack.style.setProperty("--rx", "0deg"); });
+  $("list").addEventListener("mouseover", function (e) {
+    var li = e.target.closest("[data-row]");
+    rack.querySelectorAll(".bay.hl").forEach(function (g) { g.classList.remove("hl"); });
+    if (li) { var g = rack.querySelector('[data-slot="' + li.getAttribute("data-row") + '"]'); if (g) g.classList.add("hl"); }
+  });
+  $("list").addEventListener("mouseleave", function () { rack.querySelectorAll(".bay.hl").forEach(function (g) { g.classList.remove("hl"); }); });
+
+  $("mView").addEventListener("click", function () { S.mode = "view"; renderAll(); });
+  $("mSim").addEventListener("click", function () { S.mode = "sim"; renderAll(); });
+  $("reset").addEventListener("click", function () { clearInterval(S.timer); S.timer = null; S.pct = 0; S.thr = 2; S.rate = 0.35; S.mode = "view"; resetBays(); $("rate").value = 0.35; renderAll(); });
+  $("swap").addEventListener("click", function () {
+    var b = S.bays.filter(function (x) { return x.st === "fail"; })[0];
+    if (!b) return;
+    b.st = "rebuild"; b.temp = 31; S.pct = 0;
+    clearInterval(S.timer);
+    S.timer = setInterval(function () {
+      S.pct += 1.3;
+      if (S.pct >= 100) { clearInterval(S.timer); S.timer = null; S.pct = 0; b.st = "ok"; }
+      renderAll();
+    }, 90);
+    renderAll();
+  });
+  $("thr").addEventListener("input", function (e) { S.thr = +e.target.value; renderAll(); });
+  $("rate").addEventListener("input", function (e) { S.rate = +e.target.value; renderChart(); });
+
+  // ลากขีดเกณฑ์บนแถบ (ตัว notch ไม่ถูกสร้างใหม่ จับ pointer ไว้ได้ตลอดการลาก)
+  var notch = $("notch"), bar = $("bar"), dragging = false;
+  notch.addEventListener("pointerdown", function (e) { dragging = true; notch.setPointerCapture(e.pointerId); e.preventDefault(); });
+  notch.addEventListener("pointermove", function (e) {
+    if (!dragging) return;
+    var r = bar.getBoundingClientRect(), frac = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+    S.thr = Math.round(Math.max(0.5, Math.min(12, TOTAL * (1 - frac))) * 10) / 10;
+    renderAll();
+  });
+  notch.addEventListener("pointerup", function () { dragging = false; });
+  notch.addEventListener("pointercancel", function () { dragging = false; });
+  mq.addEventListener("change", renderAll);
+
+  resetBays();
+  $("wrap").classList.add("intro");
+  renderAll();
+  setTimeout(function () { $("wrap").classList.remove("intro"); }, 2400);
+})();
+</script>

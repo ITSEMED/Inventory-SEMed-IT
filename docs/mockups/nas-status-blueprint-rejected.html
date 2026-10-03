@@ -1,0 +1,738 @@
+<title>พิมพ์เขียว NAS SEMed</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap">
+<style>
+/* แนวคิด: ใบข้อมูลอุปกรณ์แบบแบบวิศวกรรม — กรอบสองชั้น กระดาษตาราง เส้นบอกขนาด ป้ายเลขกำกับช่อง ตราประทับ
+   ลูกเล่นหลัก: ลากธงเกณฑ์เตือนบนไม้บรรทัดพื้นที่ แล้วทั้งหน้าตอบสนอง · จำลองดิสก์พัง/ใส่ดิสก์ใหม่ดู RAID 5 สร้างข้อมูลคืน */
+:root {
+  --paper: #f5f8fc;
+  --paper-2: #e9f0f9;
+  --ink: #10223f;
+  --ink-2: #3a506f;
+  --line: #1f4fbf;
+  --grid: rgba(31, 79, 191, 0.09);
+  --ok: #0b7a52;
+  --warn: #a85f00;
+  --crit: #c3271e;
+  --hl: #ffe14d;
+  --hl-ink: #1a1a1a;
+  --font-th: "IBM Plex Sans Thai", "Noto Sans Thai", "Sarabun", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #0c2559;
+    --paper-2: #123072;
+    --ink: #eaf1ff;
+    --ink-2: #b4c8f2;
+    --line: #8db3ff;
+    --grid: rgba(141, 179, 255, 0.13);
+    --ok: #5ee0a8;
+    --warn: #ffc857;
+    --crit: #ff8076;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #0c2559;
+  --paper-2: #123072;
+  --ink: #eaf1ff;
+  --ink-2: #b4c8f2;
+  --line: #8db3ff;
+  --grid: rgba(141, 179, 255, 0.13);
+  --ok: #5ee0a8;
+  --warn: #ffc857;
+  --crit: #ff8076;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-th);
+  font-size: 15px;
+  line-height: 1.55;
+  padding-inline: 16px;
+  padding-block: 20px 40px;
+  background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+.mono { font-family: var(--font-mono); }
+h1, h2, p, dl, dd { margin: 0; }
+button { font: inherit; color: inherit; cursor: pointer; }
+:focus-visible { outline: 3px solid var(--hl); outline-offset: 2px; }
+
+/* ───── แผ่นแบบ ───── */
+.sheet {
+  max-width: 1180px;
+  margin-inline: auto;
+  background: var(--paper);
+  border: 2px solid var(--line);
+  box-shadow: inset 0 0 0 5px var(--paper), inset 0 0 0 6px var(--line);
+  padding: 22px;
+  display: grid;
+  gap: 18px;
+}
+.head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; }
+.eyebrow { font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-2); }
+h1 { font-family: var(--font-mono); font-weight: 700; font-size: clamp(28px, 6vw, 52px); letter-spacing: -0.02em; line-height: 1.05; margin-block: 4px; }
+.sub { color: var(--ink-2); }
+
+/* ห้องทดลอง */
+.bench { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.btn {
+  border: 1.5px solid var(--line);
+  background: var(--paper);
+  padding: 7px 12px;
+  min-height: 40px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+.btn:hover:not(:disabled) { background: var(--paper-2); }
+.btn[aria-pressed="true"] { background: var(--line); color: var(--paper); }
+.btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.seg { display: inline-flex; }
+.seg .btn + .btn { margin-left: -1.5px; }
+
+/* ป้ายชื่อมุมมอง */
+.vlabel {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  border: 1.5px solid var(--line);
+  padding: 3px 10px;
+  margin-bottom: 10px;
+  background: var(--paper);
+}
+.vlabel .mono { font-size: 11px; letter-spacing: 0.1em; color: var(--line); }
+
+.grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 18px; }
+.view { min-width: 0; border: 1.5px solid var(--line); padding: 14px; background: color-mix(in srgb, var(--paper) 88%, transparent); }
+.s12 { grid-column: span 12; } .s8 { grid-column: span 8; } .s4 { grid-column: span 4; } .s7 { grid-column: span 7; } .s5 { grid-column: span 5; }
+@media (max-width: 900px) { .s8, .s4, .s7, .s5 { grid-column: span 12; } .sheet { padding: 14px; } }
+
+svg { display: block; width: 100%; height: auto; overflow: visible; }
+.defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+
+/* ───── ตัวเครื่อง (SVG) ───── */
+.ch { fill: var(--paper-2); stroke: var(--line); stroke-width: 2; }
+.ear { fill: var(--paper); stroke: var(--line); stroke-width: 1.5; }
+.screw { fill: none; stroke: var(--line); stroke-width: 1.5; }
+.vent { stroke: var(--line); stroke-width: 2; stroke-linecap: round; }
+.plate { font-family: var(--font-mono); font-size: 11px; font-weight: 700; letter-spacing: 0.14em; fill: var(--ink-2); }
+.bay { cursor: pointer; outline: none; }
+.bay .tray { transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.bay:hover .tray, .bay:focus-visible .tray, .bay.hl .tray { transform: translateY(-5px); }
+.bay.sel .tray-body { stroke-width: 3; }
+.bay:focus-visible .tray-body { stroke: var(--hl); stroke-width: 3.5; }
+.tray-body { fill: var(--paper); stroke: var(--line); stroke-width: 2; }
+.st-empty .tray-body { fill: url(#h-empty); stroke-dasharray: 5 4; stroke-width: 1.5; }
+.st-fail .tray-body { fill: url(#h-crit); stroke: var(--crit); }
+.st-rebuild .tray-body { stroke: var(--warn); fill: var(--paper); }
+.handle { stroke: var(--line); stroke-width: 1.6; fill: none; }
+.st-empty .handle { stroke: var(--ink-2); opacity: 0.5; }
+.t-big { font-family: var(--font-mono); font-size: 17px; font-weight: 700; fill: var(--ink); }
+.t-sm { font-family: var(--font-mono); font-size: 10.5px; fill: var(--ink-2); }
+.t-th { font-family: var(--font-th); font-size: 12px; font-weight: 600; fill: var(--ink-2); }
+.st-fail .t-big, .st-fail .t-th { fill: var(--crit); }
+.led { fill: var(--ok); }
+.st-fail .led-s { fill: var(--crit); animation: blink 0.6s steps(1) infinite; }
+.st-rebuild .led-s { fill: var(--warn); animation: blink 1s steps(1) infinite; }
+.led-a { fill: var(--line); animation: flick 2s steps(1) infinite; }
+.st-fail .led-a, .st-rebuild .led-a { animation: none; opacity: 0.25; }
+.balloon { fill: var(--paper); stroke: var(--line); stroke-width: 1.6; }
+.balloon-t { font-family: var(--font-mono); font-size: 12px; font-weight: 700; fill: var(--ink); text-anchor: middle; dominant-baseline: central; }
+.st-fail .balloon { stroke: var(--crit); }
+.leader { stroke: var(--line); stroke-width: 1; stroke-dasharray: 3 3; fill: none; }
+.dim { stroke: var(--line); stroke-width: 1.3; fill: none; }
+.dim-t { font-family: var(--font-th); font-size: 12px; font-weight: 600; fill: var(--ink); text-anchor: middle; dominant-baseline: central; }
+.dim-bg { fill: var(--paper); }
+.pencil { fill: none; stroke: var(--crit); stroke-width: 2.6; stroke-linecap: round; pointer-events: none; }
+.bar-bg { fill: var(--paper-2); stroke: var(--line); stroke-width: 1; }
+.bar-fg { fill: var(--hl); }
+
+/* ───── สถานะ ───── */
+.stamp-wrap { display: flex; justify-content: center; padding: 14px 0 6px; }
+.stamp {
+  --c: var(--ok);
+  color: var(--c);
+  border: 4px solid var(--c);
+  outline: 1.5px solid var(--c);
+  outline-offset: 3px;
+  padding: 8px 18px;
+  text-align: center;
+  font-family: var(--font-mono);
+  font-weight: 700;
+  line-height: 1.15;
+  transform: rotate(-8deg);
+  filter: url(#rough);
+  background: color-mix(in srgb, var(--c) 8%, transparent);
+}
+.stamp .th { display: block; font-family: var(--font-th); font-size: 24px; letter-spacing: 0; }
+.stamp .en { display: block; font-size: 12px; letter-spacing: 0.22em; }
+.stamp.slam { animation: slam 0.55s cubic-bezier(0.2, 0.9, 0.3, 1.2); }
+.tone-warn { --c: var(--warn); } .tone-crit { --c: var(--crit); }
+
+.leaders { display: grid; gap: 8px; margin-top: 12px; }
+.leaders > div { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+.leaders dt { color: var(--ink-2); white-space: nowrap; }
+.leaders .dots { flex: 1; min-width: 12px; border-bottom: 2px dotted var(--line); transform: translateY(-4px); }
+.leaders dd { font-family: var(--font-mono); font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bad { color: var(--crit); }
+
+.callout { margin-top: 14px; border: 1.5px dashed var(--line); padding: 10px 12px; font-size: 13.5px; min-height: 96px; }
+.callout .k { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--line); }
+.callout b { font-family: var(--font-mono); }
+
+/* เทปเตือน */
+.tape { height: 12px; background: repeating-linear-gradient(-45deg, var(--hl) 0 14px, #1a1a1a 14px 28px); background-size: 39.6px 100%; animation: tape 0.9s linear infinite; }
+.banner { display: flex; gap: 10px; align-items: center; padding: 10px 14px; border: 2px solid var(--c); color: var(--c); font-weight: 600; background: color-mix(in srgb, var(--c) 10%, var(--paper)); }
+.banner .mono { font-size: 12px; letter-spacing: 0.12em; }
+.alertwrap { display: grid; }
+
+/* คำอธิบายสัญลักษณ์ใต้ภาพเครื่อง */
+.legend { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--ink-2); }
+.legend li { display: flex; align-items: center; gap: 8px; }
+.lg { width: 26px; height: 16px; flex: none; border: 2px solid var(--line); background: var(--paper); }
+.lg-empty { border: 2px dashed var(--ink-2); background: repeating-linear-gradient(135deg, transparent 0 4px, var(--ink-2) 4px 5px); }
+.lg-fail { border-color: var(--crit); background: repeating-linear-gradient(45deg, transparent 0 4px, var(--crit) 4px 5px); }
+.lg-reb { border-color: var(--warn); background: linear-gradient(90deg, var(--hl) 60%, transparent 60%); }
+
+/* ───── ไม้บรรทัดพื้นที่ ───── */
+.ruler-ctl { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: center; margin-top: 10px; }
+.ruler-ctl label { display: grid; gap: 4px; font-size: 13px; min-width: 220px; flex: 1; }
+.ruler-ctl .val { font-family: var(--font-mono); font-weight: 700; color: var(--line); }
+input[type="range"] { width: 100%; min-height: 28px; accent-color: var(--line); }
+.tk { stroke: var(--line); stroke-width: 1.2; }
+.tk-t { font-family: var(--font-mono); font-size: 11px; fill: var(--ink-2); text-anchor: middle; }
+.rl-box { fill: var(--paper); stroke: var(--line); stroke-width: 2; }
+.rl-used { fill: url(#h-used); }
+.rl-zone { fill: url(#h-crit); }
+.flag-pole { stroke: var(--ink); stroke-width: 2; }
+.flag-bg { fill: var(--hl); stroke: var(--ink); stroke-width: 1.5; }
+.flag-t { font-family: var(--font-th); font-size: 12.5px; font-weight: 700; fill: var(--hl-ink); }
+#flag { cursor: ew-resize; touch-action: none; }
+#flag:hover .flag-bg { stroke-width: 2.5; }
+.used-t { font-family: var(--font-th); font-size: 12.5px; font-weight: 600; fill: var(--ink); text-anchor: middle; }
+
+/* ───── กราฟพยากรณ์ / หน้าตัด RAID ───── */
+.cgrid { stroke: var(--line); stroke-width: 0.6; opacity: 0.35; }
+.ax-t { font-family: var(--font-mono); font-size: 10.5px; fill: var(--ink-2); }
+.hist { fill: none; stroke: var(--ink); stroke-width: 2.2; stroke-linejoin: round; }
+.proj { fill: none; stroke: var(--line); stroke-width: 2.2; stroke-dasharray: 7 5; }
+.cap-l { stroke: var(--ink); stroke-width: 1.5; }
+.thr-l { stroke: var(--crit); stroke-width: 1.8; stroke-dasharray: 3 4; }
+.cross { fill: var(--hl); stroke: var(--ink); stroke-width: 1.8; }
+.cross-t { font-family: var(--font-th); font-size: 12px; font-weight: 700; fill: var(--ink); }
+.big-read { font-family: var(--font-mono); font-weight: 700; font-size: clamp(24px, 4vw, 34px); line-height: 1.1; color: var(--line); }
+.note { font-size: 12.5px; color: var(--ink-2); }
+
+.cell-d { fill: var(--paper-2); stroke: var(--line); stroke-width: 1.2; }
+.cell-p { fill: var(--line); stroke: var(--line); stroke-width: 1.2; }
+.cell-x { fill: none; stroke: var(--crit); stroke-width: 1.4; stroke-dasharray: 3 3; }
+.cell-r { fill: var(--hl); stroke: var(--ink); stroke-width: 1.2; }
+.cell-t { font-family: var(--font-mono); font-size: 13px; font-weight: 700; text-anchor: middle; dominant-baseline: central; fill: var(--ink); }
+.cell-p + .cell-t { fill: var(--paper); }
+.cell-r + .cell-t { fill: var(--hl-ink); }
+.cell-x + .cell-t { fill: var(--crit); }
+
+/* ───── BOM ───── */
+.bomwrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; min-width: 640px; font-size: 14px; }
+th { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; text-align: left; padding: 8px 10px; border-bottom: 2px solid var(--line); color: var(--ink-2); white-space: nowrap; }
+td { padding: 9px 10px; border-bottom: 1px solid var(--grid); vertical-align: middle; font-variant-numeric: tabular-nums; }
+tbody tr { transition: background 0.12s; }
+tbody tr:hover, tbody tr.hl { background: color-mix(in srgb, var(--hl) 35%, transparent); }
+.bn { display: inline-grid; place-items: center; width: 24px; height: 24px; border: 1.6px solid var(--line); border-radius: 50%; font-family: var(--font-mono); font-weight: 700; font-size: 12px; }
+.pill { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-size: 13px; color: var(--c, var(--ok)); }
+.pill::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: currentColor; }
+.pill.warn { --c: var(--warn); } .pill.crit { --c: var(--crit); }
+.tbar { display: inline-block; width: 44px; height: 7px; border: 1px solid var(--line); vertical-align: middle; margin-right: 8px; position: relative; }
+.tbar i { position: absolute; inset: 0 auto 0 0; background: var(--line); }
+
+/* ป้ายท้ายแบบ (title block) */
+.tb { justify-self: end; width: min(100%, 520px); border: 2px solid var(--line); display: grid; grid-template-columns: 1fr 1fr; font-size: 13px; background: var(--paper); }
+.tb > div { padding: 7px 10px; border: 0.75px solid var(--line); min-width: 0; }
+.tb .k { display: block; font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-2); }
+.tb .wide { grid-column: span 2; }
+.sign { border-bottom: 1px solid var(--ink); height: 22px; margin-top: 6px; }
+
+.foot { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.05em; color: var(--ink-2); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 16px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+/* ───── อนิเมชัน (ทุกตัวจบที่สถานะเต็ม — ถ้าปิดอนิเมชัน หน้ายังครบ) ───── */
+.intro .draw { stroke-dasharray: 1; animation: draw 1.3s ease-out backwards; }
+.intro .bay { animation: rise 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; animation-delay: calc(0.5s + var(--i) * 70ms); }
+@media (max-width: 640px) {
+  .rsv .tk-t, .csv .ax-t { font-size: 13px; }
+  .rsv .used-t, .rsv .dim-t, .rsv .flag-t, .csv .cross-t { font-size: 15px; }
+}
+@keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes rise { from { opacity: 0; transform: translateY(12px); } }
+@keyframes blink { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0.2; } }
+@keyframes flick { 0%, 100% { opacity: 0.25; } 8% { opacity: 1; } 14% { opacity: 0.3; } 37% { opacity: 1; } 41% { opacity: 0.25; } 73% { opacity: 1; } 77% { opacity: 0.3; } }
+@keyframes slam { 0% { transform: scale(2.6) rotate(-16deg); opacity: 0; } 55% { transform: scale(0.93) rotate(-8deg); opacity: 1; } 100% { transform: scale(1) rotate(-8deg); } }
+@keyframes tape { to { background-position: 39.6px 0; } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+</style>
+
+<svg class="defs" aria-hidden="true" focusable="false">
+  <defs>
+    <pattern id="h-used" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="7" style="stroke:var(--line);stroke-width:2.2" /></pattern>
+    <pattern id="h-crit" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="7" style="stroke:var(--crit);stroke-width:1.2" /></pattern>
+    <pattern id="h-empty" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(135)"><line x1="0" y1="0" x2="0" y2="8" style="stroke:var(--ink-2);stroke-width:0.8" /></pattern>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 1.2 L10 5 L0 8.8z" style="fill:var(--line)" /></marker>
+    <filter id="rough" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="4" result="n" /><feDisplacementMap in="SourceGraphic" in2="n" scale="2.2" /></filter>
+  </defs>
+</svg>
+
+<main class="sheet intro" id="sheet">
+  <header class="head">
+    <div>
+      <p class="eyebrow">แบบสถานะอุปกรณ์ · Equipment status sheet</p>
+      <h1>NAS-SEMed-01</h1>
+      <p class="sub">Synology RS1221RP+ · DSM 7.2.1 · รายงานล่าสุด 2 ต.ค. 2569 15:11</p>
+    </div>
+    <div class="bench" role="group" aria-label="ห้องทดลอง">
+      <span class="seg" role="group" aria-label="โหมดภาพเครื่อง">
+        <button class="btn" id="mView" type="button" aria-pressed="true">ดูสถานะ</button>
+        <button class="btn" id="mSim" type="button" aria-pressed="false">ทดลองดิสก์พัง</button>
+      </span>
+      <button class="btn" id="swap" type="button" disabled>ใส่ดิสก์ใหม่</button>
+      <button class="btn" id="reset" type="button">คืนค่า</button>
+      <button class="btn" id="theme" type="button" aria-label="สลับธีมสว่างและมืด">สว่าง / มืด</button>
+    </div>
+  </header>
+
+  <div id="alertwrap" class="alertwrap" hidden>
+    <div class="tape" aria-hidden="true"></div>
+    <div class="banner" id="banner" role="alert"></div>
+    <div class="tape" aria-hidden="true"></div>
+  </div>
+
+  <div class="grid">
+    <section class="view s8" aria-labelledby="vf">
+      <h2 class="vlabel" id="vf"><span class="mono">FRONT ELEVATION</span> ภาพด้านหน้า</h2>
+      <svg id="rack" role="img" aria-label="ภาพหน้าเครื่อง NAS 8 ช่อง"></svg>
+      <p class="note" id="rackHint"></p>
+      <ul class="legend" aria-label="คำอธิบายสัญลักษณ์">
+        <li><i class="lg"></i>ดิสก์ปกติ</li><li><i class="lg lg-empty"></i>ช่องว่าง</li><li><i class="lg lg-fail"></i>ล้มเหลว (วงปากกาแดง)</li><li><i class="lg lg-reb"></i>กำลังสร้างข้อมูลใหม่</li>
+      </ul>
+    </section>
+
+    <aside class="view s4" aria-labelledby="vs">
+      <h2 class="vlabel" id="vs"><span class="mono">STATUS</span> สถานะ</h2>
+      <div class="stamp-wrap"><div class="stamp" id="stamp"></div></div>
+      <dl class="leaders" id="figs"></dl>
+      <div class="callout" id="callout" aria-live="polite"></div>
+    </aside>
+
+    <section class="view s12" aria-labelledby="vb">
+      <h2 class="vlabel" id="vb"><span class="mono">DETAIL B</span> วอลุ่ม 1 · พื้นที่ใช้และเหลือ</h2>
+      <svg id="ruler" class="rsv" role="img" aria-label="ไม้บรรทัดพื้นที่ของวอลุ่ม 1"></svg>
+      <div class="ruler-ctl">
+        <label for="thr"><span>เกณฑ์เตือนเมื่อพื้นที่เหลือต่ำกว่า <span class="val" id="thrVal"></span> (ลากธงเหลืองบนไม้บรรทัดก็ได้)</span>
+          <input id="thr" type="range" min="0.5" max="12" step="0.1" value="2" /></label>
+        <p class="note" id="rulerNote"></p>
+      </div>
+    </section>
+
+    <section class="view s7" aria-labelledby="vc">
+      <h2 class="vlabel" id="vc"><span class="mono">TREND</span> พยากรณ์วันที่จะถึงเกณฑ์ · ค่าตัวอย่าง</h2>
+      <p class="big-read" id="bigRead" aria-live="polite"></p>
+      <svg id="chart" class="csv" role="img" aria-label="กราฟการใช้พื้นที่ย้อนหลังและพยากรณ์"></svg>
+      <div class="ruler-ctl">
+        <label for="rate"><span>สมมติว่าข้อมูลโต <span class="val" id="rateVal"></span> ต่อเดือน</span>
+          <input id="rate" type="range" min="0.05" max="1.5" step="0.05" value="0.35" /></label>
+      </div>
+    </section>
+
+    <section class="view s5" aria-labelledby="vd">
+      <h2 class="vlabel" id="vd"><span class="mono">SECTION A–A</span> หน้าตัด RAID 5</h2>
+      <svg id="stripe" role="img" aria-label="แผนภาพการกระจายข้อมูลและพาริตีของ RAID 5"></svg>
+      <p class="note" id="stripeNote"></p>
+    </section>
+
+    <section class="view s12" aria-labelledby="vm">
+      <h2 class="vlabel" id="vm"><span class="mono">BILL OF MATERIALS</span> รายการดิสก์</h2>
+      <div class="bomwrap">
+        <table>
+          <thead><tr><th>ช่อง</th><th>ยี่ห้อ / รุ่น</th><th>ขนาดตามฉลาก</th><th>DSM แสดง</th><th>สุขภาพ</th><th>อุณหภูมิ</th><th>พูล</th></tr></thead>
+          <tbody id="bom"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <div class="tb" aria-label="ป้ายท้ายแบบ">
+    <div class="wide"><span class="k">ชื่อแบบ</span><b>สถานะที่เก็บข้อมูล · NAS-SEMed-01</b></div>
+    <div><span class="k">อุปกรณ์</span>Synology RS1221RP+</div>
+    <div><span class="k">ซอฟต์แวร์</span><span class="mono">DSM 7.2.1-69057</span></div>
+    <div><span class="k">วันที่ตรวจ</span>2 ต.ค. 2569 15:11</div>
+    <div><span class="k">จัดทำโดย</span>ตัวส่งข้อมูลอัตโนมัติ</div>
+    <div><span class="k">ผู้ตรวจสอบ</span><div class="sign"></div></div>
+    <div><span class="k">แก้ไขครั้งที่</span><span class="mono">A</span></div>
+  </div>
+
+  <p class="foot"><span>ตัวเลขดิสก์/วอลุ่ม/อุณหภูมิ = ผลตรวจจริง 2 ต.ค. 2569</span><span>กราฟพยากรณ์และโหมดทดลอง = ค่าตัวอย่างเพื่อดูหน้าตา</span></p>
+  <p class="sr" id="live" aria-live="polite"></p>
+</main>
+
+<script>
+(function () {
+  "use strict";
+  var TIB = Math.pow(2, 40);
+  var REPORT = new Date("2026-10-02T15:11:00+07:00");
+  var TOTAL = 38360929902592 / TIB;   // วอลุ่ม 1 ทั้งหมด (TiB — DSM เรียกว่า TB)
+  var USED = 30475149004800 / TIB;
+  var FREE = TOTAL - USED;
+  var TEMPS = { 1: 34, 2: 33, 3: 33, 4: 32, 5: 35 };
+  var MODEL = "ST10000VN000-3AK101";
+  var S = { mode: "view", thr: 2, rate: 0.35, sel: 3, hover: null, pct: 0, timer: null, bays: [] };
+  var mq = window.matchMedia("(max-width: 640px)");
+  var fmtMonth = new Intl.DateTimeFormat("th-TH", { month: "short", year: "numeric", timeZone: "Asia/Bangkok" });
+  var fmtShort = new Intl.DateTimeFormat("th-TH", { month: "short", year: "2-digit", timeZone: "Asia/Bangkok" });
+
+  function $(id) { return document.getElementById(id); }
+  function f1(n) { return n.toFixed(1); }
+  function resetBays() {
+    S.bays = [];
+    for (var i = 1; i <= 8; i++) S.bays.push({ slot: i, st: i <= 5 ? "ok" : "empty", temp: TEMPS[i] || null });
+  }
+  function addMonths(m) { var d = new Date(REPORT.getTime()); d.setMonth(d.getMonth() + Math.floor(m)); d.setDate(d.getDate() + Math.round((m % 1) * 30)); return d; }
+
+  /* ───── ค่าที่คำนวณจากสถานะ ───── */
+  function derive() {
+    var inst = 0, fails = 0, reb = 0;
+    S.bays.forEach(function (b) { if (b.st !== "empty") inst++; if (b.st === "fail") fails++; if (b.st === "rebuild") reb++; });
+    var array = fails >= 2 ? "lost" : fails === 1 || reb ? "degraded" : "ok";
+    var level = FREE < S.thr ? "low" : FREE < S.thr * 2 ? "watch" : "ok";
+    var o;
+    if (array === "lost") o = { th: "ข้อมูลหาย", en: "DATA LOSS", tone: "crit", msg: "ดิสก์พังเกินที่ RAID 5 รับไหว (ทนได้ 1 ลูก) — ต้องกู้จาก backup" };
+    else if (array === "degraded") o = { th: "เสื่อมสภาพ", en: "DEGRADED", tone: "warn", msg: reb ? "กำลังสร้างข้อมูลลงดิสก์ใหม่ — ห้ามมีดิสก์พังเพิ่มจนกว่าจะเสร็จ" : "ดิสก์พัง 1 ลูก ข้อมูลยังอยู่แต่ไม่มีที่ป้องกันแล้ว — เปลี่ยนดิสก์โดยเร็ว" };
+    else if (level === "low") o = { th: "พื้นที่ต่ำ", en: "LOW SPACE", tone: "crit", msg: "พื้นที่เหลือ " + f1(FREE) + " TB ต่ำกว่าเกณฑ์เตือน " + f1(S.thr) + " TB" };
+    else if (level === "watch") o = { th: "ใกล้เกณฑ์", en: "WATCH", tone: "warn", msg: "" };
+    else o = { th: "ปกติ", en: "NORMAL", tone: "ok", msg: "" };
+    return { inst: inst, fails: fails, reb: reb, array: array, level: level, o: o };
+  }
+
+  function fit(svg) {
+    svg.querySelectorAll(".dim-t").forEach(function (t) {
+      var bg = t.previousElementSibling;
+      if (!bg || !bg.classList.contains("dim-bg")) return;
+      var bb = t.getBBox();
+      bg.setAttribute("x", bb.x - 10); bg.setAttribute("width", bb.width + 20);
+      bg.setAttribute("y", bb.y - 3); bg.setAttribute("height", bb.height + 6);
+    });
+  }
+
+  /* ───── ภาพหน้าเครื่อง ───── */
+  function layout() {
+    if (mq.matches) return { vw: 448, vh: 420, chX: 30, chY: 40, chW: 388, chH: 326, x0: 50, y0: 74, bw: 168, bh: 62, gx: 12, gy: 10, cols: 2, inside: true, dimY: 398 };
+    return { vw: 900, vh: 312, chX: 60, chY: 56, chW: 780, chH: 160, x0: 90, y0: 80, bw: 171, bh: 58, gx: 12, gy: 10, cols: 4, inside: false, dimY: 286 };
+  }
+  function bayHTML(b, i, L) {
+    var col = i % L.cols, row = Math.floor(i / L.cols);
+    var x = L.x0 + col * (L.bw + L.gx), y = L.y0 + row * (L.bh + L.gy);
+    var cx = x + L.bw / 2;
+    var tx = L.inside ? x + 46 : x + 32;
+    var label = "ช่อง " + b.slot + (b.st === "empty" ? " ว่าง" : b.st === "fail" ? " ดิสก์ล้มเหลว" : b.st === "rebuild" ? " กำลังสร้างข้อมูลใหม่" : " ปกติ 10 TB");
+    var h = '<g class="bay st-' + b.st + (S.sel === b.slot ? " sel" : "") + '" data-slot="' + b.slot + '" tabindex="0" role="button" aria-label="' + label + '" style="--i:' + i + '"><g class="tray">';
+    h += '<rect class="tray-body" x="' + x + '" y="' + y + '" width="' + L.bw + '" height="' + L.bh + '" rx="4"/>';
+    h += '<path class="handle" d="M' + (x + 8) + " " + (y + 9) + "V" + (y + L.bh - 9) + "M" + (x + 13) + " " + (y + 9) + "V" + (y + L.bh - 9) + "M" + (x + 18) + " " + (y + 9) + "V" + (y + L.bh - 9) + '"/>';
+    if (b.st === "ok") {
+      h += '<text class="t-big" x="' + tx + '" y="' + (y + 25) + '">10 TB</text>';
+      h += '<text class="t-sm" x="' + tx + '" y="' + (y + 43) + '">ST10000VN000</text>';
+      h += '<text class="t-sm" x="' + (x + L.bw - 10) + '" y="' + (y + 43) + '" text-anchor="end">' + b.temp + "°C</text>";
+    } else if (b.st === "fail") {
+      h += '<path d="M' + (x + 24) + " " + (y + 10) + "L" + (x + L.bw - 8) + " " + (y + L.bh - 10) + "M" + (x + L.bw - 8) + " " + (y + 10) + "L" + (x + 24) + " " + (y + L.bh - 10) + '" style="stroke:var(--crit);stroke-width:1.2;opacity:.55"/>';
+      h += '<rect x="' + (tx - 4) + '" y="' + (y + 16) + '" width="76" height="24" style="fill:var(--paper)"/>';
+      h += '<text class="t-th" x="' + tx + '" y="' + (y + 33) + '">ล้มเหลว</text>';
+    } else if (b.st === "rebuild") {
+      h += '<text class="t-big" x="' + tx + '" y="' + (y + 24) + '" style="fill:var(--warn)">' + Math.round(S.pct) + "%</text>";
+      h += '<text class="t-sm" x="' + tx + '" y="' + (y + 38) + '">REBUILD</text>';
+      h += '<rect class="bar-bg" x="' + tx + '" y="' + (y + L.bh - 13) + '" width="' + (L.bw - (tx - x) - 12) + '" height="7"/>';
+      h += '<rect class="bar-fg" x="' + tx + '" y="' + (y + L.bh - 13) + '" width="' + ((L.bw - (tx - x) - 12) * S.pct / 100) + '" height="7"/>';
+    } else {
+      h += '<text class="t-th" x="' + tx + '" y="' + (y + L.bh / 2 + 4) + '">ว่าง</text>';
+    }
+    if (b.st !== "empty") {
+      h += '<circle class="led led-a" cx="' + (x + L.bw - 24) + '" cy="' + (y + 13) + '" r="3"/><circle class="led led-s" cx="' + (x + L.bw - 12) + '" cy="' + (y + 13) + '" r="3"/>';
+    }
+    h += "</g>";
+    // ป้ายเลขกำกับ + เส้นชี้ (แบบวิศวกรรม)
+    if (L.inside) {
+      h += '<circle class="balloon" cx="' + (x + 30) + '" cy="' + (y + L.bh / 2) + '" r="10"/><text class="balloon-t" x="' + (x + 30) + '" y="' + (y + L.bh / 2) + '">' + b.slot + "</text>";
+    } else {
+      var top = row === 0, by = top ? 30 : L.chY + L.chH + 28;
+      h += '<path class="leader" d="M' + cx + " " + (top ? by + 11 : by - 11) + "V" + (top ? y : y + L.bh) + '"/>';
+      h += '<circle class="balloon" cx="' + cx + '" cy="' + by + '" r="11"/><text class="balloon-t" x="' + cx + '" y="' + by + '">' + b.slot + "</text>";
+    }
+    if (b.st === "fail") {
+      h += '<ellipse class="pencil draw" pathLength="1" cx="' + (x + L.bw / 2) + '" cy="' + (y + L.bh / 2) + '" rx="' + (L.bw / 2 + 9) + '" ry="' + (L.bh / 2 + 8) + '" transform="rotate(-2 ' + (x + L.bw / 2) + " " + (y + L.bh / 2) + ')"/>';
+    }
+    return h + "</g>";
+  }
+  function renderRack(d) {
+    var L = layout(), svg = $("rack");
+    svg.setAttribute("viewBox", "0 0 " + L.vw + " " + L.vh);
+    var h = "";
+    // หูยึด rack + สกรู
+    [[L.chX - 36, 36], [L.chX + L.chW, 36]].forEach(function (e) {
+      h += '<rect class="ear" x="' + e[0] + '" y="' + L.chY + '" width="' + e[1] + '" height="' + L.chH + '" rx="3"/>';
+      h += '<circle class="screw" cx="' + (e[0] + 18) + '" cy="' + (L.chY + 22) + '" r="5"/><path class="screw" d="M' + (e[0] + 14) + " " + (L.chY + 22) + "h8" + '"/>';
+      h += '<circle class="screw" cx="' + (e[0] + 18) + '" cy="' + (L.chY + L.chH - 22) + '" r="5"/><path class="screw" d="M' + (e[0] + 14) + " " + (L.chY + L.chH - 22) + "h8" + '"/>';
+    });
+    h += '<rect class="ch draw" pathLength="1" x="' + L.chX + '" y="' + L.chY + '" width="' + L.chW + '" height="' + L.chH + '" rx="5"/>';
+    // ช่องระบายอากาศ + ป้ายรุ่น + ไฟสถานะรวม
+    var vx = L.chX + 26, ve = L.chX + L.chW - 150, vy = L.chY + 11;
+    for (var vxx = vx; vxx < ve; vxx += 9) h += '<path class="vent" d="M' + vxx + " " + (vy - 3) + "v6" + '"/>';
+    h += '<text class="plate" x="' + (L.chX + L.chW - 24) + '" y="' + (vy + 4) + '" text-anchor="end">RS1221RP+</text>';
+    var tone = d.o.tone === "ok" ? "var(--ok)" : d.o.tone === "warn" ? "var(--warn)" : "var(--crit)";
+    h += '<circle cx="' + (L.chX + L.chW - 138) + '" cy="' + vy + '" r="3.2" style="fill:var(--ok)"/><circle cx="' + (L.chX + L.chW - 128) + '" cy="' + vy + '" r="3.2" style="fill:' + tone + '"/>';
+    S.bays.forEach(function (b, i) { h += bayHTML(b, i, L); });
+    // เส้นบอกขนาด: ความจุ
+    var ds = L.chX, de = L.chX + L.chW, dy = L.dimY;
+    var rawTb = d.inst * 10;
+    var txt = L.inside ? "ใส่ " + d.inst + "/8 ช่อง · ดิบ " + rawTb + " TB" : "ใส่แล้ว " + d.inst + " / 8 ช่อง · ดิบ " + rawTb + " TB → ใช้ได้ 36.3 TB (RAID 5 ทนพังได้ 1 ลูก)";
+    h += '<path class="dim" d="M' + ds + " " + dy + "H" + de + '" marker-start="url(#arrow)" marker-end="url(#arrow)"/>';
+    h += '<path class="dim" d="M' + ds + " " + (dy - 8) + "v16M" + de + " " + (dy - 8) + 'v16"/>';
+    h += '<rect class="dim-bg" x="0" y="' + (dy - 11) + '" width="0" height="22"/><text class="dim-t" x="' + (ds + de) / 2 + '" y="' + dy + '">' + txt + "</text>";
+    svg.innerHTML = h;
+    fit(svg);
+    $("rackHint").textContent = S.mode === "sim" ? "โหมดทดลอง: กดช่องที่มีดิสก์เพื่อทำให้พัง กดซ้ำเพื่อคืนสภาพ" : "ชี้หรือกดที่ถาดเพื่อดูรายละเอียดดิสก์ · ถาดจะยกขึ้นตอนชี้";
+  }
+
+  /* ───── สถานะ + callout ───── */
+  function renderStatus(d) {
+    var st = $("stamp"), prev = st.getAttribute("data-k");
+    st.className = "stamp tone-" + d.o.tone;
+    st.innerHTML = '<span class="th">' + d.o.th + '</span><span class="en">' + d.o.en + "</span>";
+    if (prev && prev !== d.o.en) { void st.offsetWidth; st.classList.add("slam"); }
+    st.setAttribute("data-k", d.o.en);
+    var free = FREE, pct = Math.round((USED / TOTAL) * 100);
+    var rows = [
+      ["ดิสก์ที่ใส่", d.inst + " / 8", d.fails ? "bad" : ""],
+      ["ความจุวอลุ่ม", f1(TOTAL) + " TB", ""],
+      ["ใช้ไปแล้ว", f1(USED) + " TB (" + pct + "%)", ""],
+      ["พื้นที่เหลือ", f1(free) + " TB", d.level === "low" ? "bad" : ""],
+      ["เกณฑ์เตือน", f1(S.thr) + " TB", ""]
+    ];
+    $("figs").innerHTML = rows.map(function (r) { return '<div><dt>' + r[0] + '</dt><span class="dots" aria-hidden="true"></span><dd class="' + r[2] + '">' + r[1] + "</dd></div>"; }).join("");
+    renderCallout();
+  }
+  function renderCallout() {
+    var n = S.hover != null ? S.hover : S.sel, b = S.bays[n - 1];
+    var h = '<span class="k">ช่อง ' + n + (S.hover != null ? " · กำลังชี้" : " · ที่เลือก") + "</span><br>";
+    if (!b || b.st === "empty") h += "ช่องว่าง — ใส่ดิสก์ได้อีก 3 ช่อง (ช่อง 6–8)";
+    else if (b.st === "fail") h += "<b>" + MODEL + "</b><br>สถานะ <b class=\"bad\">ล้มเหลว</b> · RAID 5 กำลังทำงานโดยไม่มีดิสก์ลูกนี้";
+    else if (b.st === "rebuild") h += "<b>ดิสก์ใหม่</b><br>กำลังสร้างข้อมูลคืน " + Math.round(S.pct) + "% (สาธิตเร่งเวลา ของจริงใช้หลายชั่วโมง)";
+    else h += "<b>Seagate " + MODEL + "</b><br>10 TB ตามฉลาก (DSM แสดง 9.1 TB) · อุณหภูมิ <b>" + b.temp + " °C</b> · SMART ปกติ";
+    $("callout").innerHTML = h;
+  }
+
+  /* ───── ไม้บรรทัดพื้นที่ ───── */
+  var RV = 1000, RX0 = 40, RX1 = 960, RW = RX1 - RX0, RS = RW / TOTAL;
+  function renderRuler(d) {
+    RV = mq.matches ? 460 : 1000; RX0 = mq.matches ? 18 : 40; RX1 = RV - RX0; RW = RX1 - RX0; RS = RW / TOTAL;
+    var ux = RX0 + USED * RS, fx = RX0 + (TOTAL - S.thr) * RS;
+    var h = '<rect class="rl-box" x="' + RX0 + '" y="66" width="' + RW + '" height="30"/>';
+    h += '<rect class="rl-used" x="' + RX0 + '" y="66" width="' + USED * RS + '" height="30"/>';
+    h += '<rect class="rl-zone" x="' + fx + '" y="66" width="' + (RX1 - fx) + '" height="30" style="opacity:.55"/>';
+    h += '<rect class="rl-box" x="' + RX0 + '" y="66" width="' + RW + '" height="30" style="fill:none"/>';
+    for (var t = 0; t <= Math.floor(TOTAL); t++) {
+      var x = RX0 + t * RS, major = t % 5 === 0;
+      h += '<path class="tk" d="M' + x + " 96v" + (major ? 11 : 6) + '"/>';
+      if (major && !(mq.matches && t % 10 !== 0)) h += '<text class="tk-t" x="' + x + '" y="124">' + t + "</text>";
+    }
+    h += '<text class="tk-t" x="' + RX1 + '" y="' + (mq.matches ? 142 : 124) + '" style="font-weight:700;fill:var(--ink);text-anchor:end">' + f1(TOTAL) + " TB</text>";
+    h += '<path class="tk" d="M' + ux + " 58v8"+ '"/><text class="used-t" x="' + ux + '" y="52">ใช้ ' + f1(USED) + " TB</text>";
+    // เส้นบอกขนาดของพื้นที่เหลือ
+    h += '<path class="dim" d="M' + ux + " 146H" + RX1 + '" marker-start="url(#arrow)" marker-end="url(#arrow)"/>';
+    var mid = (ux + RX1) / 2, txt = "เหลือ " + f1(FREE) + " TB";
+    h += '<rect class="dim-bg" x="0" y="135" width="0" height="22"/><text class="dim-t" x="' + mid + '" y="146" style="' + (d.level === "low" ? "fill:var(--crit)" : "") + '">' + txt + "</text>";
+    // ธงเกณฑ์ (ลากได้) — ความกว้างกล่องวัดจากข้อความจริงหลังวาด (ฟอนต์มือถือใหญ่กว่า)
+    var label = "เตือนที่เหลือ " + f1(S.thr);
+    h += '<g id="flag" data-flag="1" aria-hidden="true"><path class="flag-pole" d="M' + fx + " 66V8" + '"/>';
+    h += '<rect class="flag-bg" x="' + fx + '" y="8" width="120" height="26"/><text class="flag-t" x="' + (fx + 9) + '" y="26">' + label + '</text>';
+    h += '<rect x="' + (fx - 14) + '" y="4" width="28" height="94" fill="transparent"/></g>';
+    $("ruler").setAttribute("viewBox", "0 0 " + RV + " " + (mq.matches ? 170 : 164));
+    $("ruler").innerHTML = h;
+    fit($("ruler"));
+    var ft = $("ruler").querySelector(".flag-t"), fb = $("ruler").querySelector(".flag-bg");
+    if (ft && fb) {
+      var tw = ft.getBBox().width + 18, left = Math.max(2, Math.min(fx, RV - 2 - tw));
+      fb.setAttribute("x", left); fb.setAttribute("width", tw); ft.setAttribute("x", left + 9);
+    }
+    $("thrVal").textContent = f1(S.thr) + " TB";
+    $("thr").value = S.thr;
+    var gap = FREE - S.thr;
+    $("rulerNote").textContent = gap >= 0 ? "ยังเหลืออีก " + f1(gap) + " TB กว่าจะถึงเกณฑ์" : "พื้นที่เหลือต่ำกว่าเกณฑ์แล้ว " + f1(-gap) + " TB";
+  }
+
+  /* ───── กราฟพยากรณ์ ───── */
+  function renderChart() {
+    var mob = mq.matches, ml = mob ? 34 : 44, mr = mob ? 10 : 18, mt = 14, mb = mob ? 34 : 30, W = mob ? 420 : 640, H = mob ? 310 : 270, pw = W - ml - mr, ph = H - mt - mb;
+    function X(m) { return ml + ((m + 12) / 36) * pw; }
+    function Y(v) { return mt + (1 - v / TOTAL) * ph; }
+    var h = "";
+    for (var v = 0; v <= 35; v += 5) h += '<path class="cgrid" d="M' + ml + " " + Y(v) + "H" + (W - mr) + '"/><text class="ax-t" x="' + (ml - 6) + '" y="' + (Y(v) + 3.5) + '" text-anchor="end">' + v + "</text>";
+    for (var m = -12; m <= 24; m += (mob ? 12 : 6)) h += '<path class="cgrid" d="M' + X(m) + " " + mt + "V" + (H - mb) + '"/><text class="ax-t" x="' + X(m) + '" y="' + (H - 10) + '" text-anchor="middle">' + fmtShort.format(addMonths(m)) + "</text>";
+    h += '<path class="cap-l" d="M' + ml + " " + Y(TOTAL) + "H" + (W - mr) + '"/><text class="ax-t" x="' + (W - mr) + '" y="' + (Y(TOTAL) - 5) + '" text-anchor="end" style="fill:var(--ink)">ความจุ ' + f1(TOTAL) + " TB</text>";
+    var thrV = TOTAL - S.thr;
+    h += '<path class="thr-l" d="M' + ml + " " + Y(thrV) + "H" + (W - mr) + '"/><text class="ax-t" x="' + (ml + 6) + '" y="' + (Y(thrV) + (mob ? 16 : 14)) + '" style="fill:var(--crit)">ขีดเตือน (เหลือ ' + f1(S.thr) + ")</text>";
+    var pts = [];
+    for (var k = -12; k <= 0; k++) pts.push(X(k) + "," + Y(USED - 0.33 * -k + 0.12 * Math.sin(k * 1.7)));
+    h += '<polyline class="hist" points="' + pts.join(" ") + '"/>';
+    var end = Math.min(24, (TOTAL - USED) / S.rate);
+    h += '<path class="proj" d="M' + X(0) + " " + Y(USED) + "L" + X(end) + " " + Y(USED + S.rate * end) + '"/>';
+    h += '<path class="cgrid" d="M' + X(0) + " " + mt + "V" + (H - mb) + '" style="opacity:.9;stroke-width:1.2"/><text class="ax-t" x="' + (X(0) + 5) + '" y="' + (mt + 11) + '" style="fill:var(--ink)">วันนี้</text>';
+    var mc = (thrV - USED) / S.rate, read;
+    if (FREE < S.thr) read = "ต่ำกว่าเกณฑ์แล้ว";
+    else if (mc <= 24) {
+      var cd = addMonths(mc);
+      h += '<circle class="cross" cx="' + X(mc) + '" cy="' + Y(thrV) + '" r="7"/>';
+      var anchorEnd = X(mc) > W - (mob ? 110 : 140);
+      h += '<text class="cross-t" x="' + (X(mc) + (anchorEnd ? -12 : 12)) + '" y="' + (Y(thrV) + 22) + '" text-anchor="' + (anchorEnd ? "end" : "start") + '">' + fmtMonth.format(cd) + "</text>";
+      read = "ถึงเกณฑ์ใน ~" + Math.round(mc) + " เดือน (" + fmtMonth.format(cd) + ")";
+    } else read = mc > 120 ? "ไม่มีแนวโน้มถึงเกณฑ์" : "ถึงเกณฑ์ใน ~" + Math.round(mc) + " เดือน (เกิน 2 ปี)";
+    var cm = (TOTAL - USED) / S.rate;
+    $("chart").setAttribute("viewBox", "0 0 " + W + " " + H);
+    $("chart").innerHTML = h;
+    $("bigRead").textContent = read;
+    $("rateVal").textContent = "+" + S.rate.toFixed(2) + " TB";
+    void cm;
+  }
+
+  /* ───── หน้าตัด RAID 5 ───── */
+  function renderStripe(d) {
+    var cw = 56, ch = 26, gx = 8, gy = 6, x0 = 26, y0 = 44, rows = 6, W = 360, H = y0 + rows * (ch + gy) + 6;
+    var h = "";
+    for (var c = 0; c < 5; c++) {
+      var cx = x0 + c * (cw + gx) + cw / 2, b = S.bays[c];
+      h += '<circle class="balloon" cx="' + cx + '" cy="20" r="11" style="' + (b.st === "fail" ? "stroke:var(--crit)" : "") + '"/><text class="balloon-t" x="' + cx + '" y="20">' + (c + 1) + "</text>";
+      for (var r = 0; r < rows; r++) {
+        var x = x0 + c * (cw + gx), y = y0 + r * (ch + gy), parity = (4 - (r % 5) + 5) % 5 === c;
+        var cls = parity ? "cell-p" : "cell-d", txt = parity ? "P" : "D";
+        if (b.st === "fail") { cls = "cell-x"; txt = "?"; }
+        else if (b.st === "rebuild") { var done = (r + 1) / rows <= S.pct / 100; cls = done ? "cell-r" : "cell-x"; txt = done ? (parity ? "P" : "D") : "?"; }
+        else if (b.st === "empty") { cls = "cell-x"; txt = ""; }
+        h += '<rect class="' + cls + '" x="' + x + '" y="' + y + '" width="' + cw + '" height="' + ch + '" rx="2"/><text class="cell-t" x="' + (x + cw / 2) + '" y="' + (y + ch / 2 + 1) + '">' + txt + "</text>";
+      }
+    }
+    if (d.array === "lost") h += '<path d="M12 36L350 ' + (H - 6) + 'M350 36L12 ' + (H - 6) + '" style="stroke:var(--crit);stroke-width:2.2"/>';
+    $("stripe").setAttribute("viewBox", "0 0 " + W + " " + H);
+    $("stripe").innerHTML = h;
+    $("stripeNote").textContent = d.array === "lost" ? "พังเกิน 1 ลูก — ตัวอักษร ? คือข้อมูลที่สร้างคืนไม่ได้อีก"
+      : d.array === "degraded" ? (d.reb ? "ช่องสีเหลืองคือข้อมูลที่สร้างคืนแล้วจากการ XOR ของดิสก์ที่เหลือ" : "ช่อง ? คือข้อมูลของดิสก์ที่พัง — ยังอ่านได้เพราะคำนวณจาก D และ P ของลูกอื่น")
+      : "D = ข้อมูล · P = พาริตี (กระจายไปทุกลูก) ดิสก์ 1 ลูกพังได้โดยข้อมูลไม่หาย ลองกด “ทดลองดิสก์พัง”";
+  }
+
+  /* ───── BOM ───── */
+  function renderBom() {
+    var h = "";
+    S.bays.forEach(function (b) {
+      if (b.st === "empty") return;
+      var pill = b.st === "ok" ? '<span class="pill">ปกติ</span>' : b.st === "fail" ? '<span class="pill crit">ล้มเหลว</span>' : '<span class="pill warn">กำลัง rebuild</span>';
+      var t = b.temp, w = Math.max(8, Math.min(100, ((t - 20) / 45) * 100));
+      h += '<tr data-row="' + b.slot + '"><td><span class="bn">' + b.slot + "</span></td><td>Seagate <span class=\"mono\">" + MODEL + '</span></td><td class="mono">10 TB</td><td class="mono">9.1 TB</td><td>' + pill + '</td><td><span class="tbar" aria-hidden="true"><i style="width:' + w + '%"></i></span><span class="mono">' + t + " °C</span></td><td>Storage Pool 1</td></tr>";
+    });
+    $("bom").innerHTML = h;
+  }
+
+  function renderBanner(d) {
+    var wrap = $("alertwrap"), show = d.o.tone !== "ok" && d.o.msg;
+    wrap.hidden = !show;
+    if (show) {
+      var b = $("banner");
+      b.style.setProperty("--c", d.o.tone === "crit" ? "var(--crit)" : "var(--warn)");
+      b.innerHTML = '<span class="mono">' + d.o.en + "</span><span>" + d.o.msg + "</span>";
+    }
+    var live = $("live"), msg = d.o.th + " " + d.o.msg;
+    if (live.getAttribute("data-m") !== msg) { live.textContent = msg; live.setAttribute("data-m", msg); }
+  }
+
+  function renderAll() {
+    var d = derive();
+    renderRack(d); renderStatus(d); renderRuler(d); renderChart(); renderStripe(d); renderBom(); renderBanner(d);
+    $("swap").disabled = !(d.fails === 1 && !d.reb);
+    $("mView").setAttribute("aria-pressed", S.mode === "view");
+    $("mSim").setAttribute("aria-pressed", S.mode === "sim");
+  }
+
+  /* ───── การโต้ตอบ ───── */
+  function clickBay(slot) {
+    S.sel = slot;
+    var b = S.bays[slot - 1];
+    if (S.mode === "sim" && b.st === "ok") b.st = "fail";
+    else if (S.mode === "sim" && b.st === "fail") b.st = "ok";
+    renderAll();
+  }
+  var rack = $("rack");
+  rack.addEventListener("click", function (e) { var g = e.target.closest("[data-slot]"); if (g) clickBay(+g.getAttribute("data-slot")); });
+  rack.addEventListener("keydown", function (e) { if (e.key !== "Enter" && e.key !== " ") return; var g = e.target.closest("[data-slot]"); if (g) { e.preventDefault(); clickBay(+g.getAttribute("data-slot")); var again = rack.querySelector('[data-slot="' + g.getAttribute("data-slot") + '"]'); if (again) again.focus(); } });
+  rack.addEventListener("mouseover", function (e) { var g = e.target.closest("[data-slot]"); var n = g ? +g.getAttribute("data-slot") : null; if (n !== S.hover) { S.hover = n; renderCallout(); mark(n); } });
+  rack.addEventListener("mouseleave", function () { S.hover = null; renderCallout(); mark(null); });
+  function mark(n) {
+    document.querySelectorAll("#bom tr.hl").forEach(function (r) { r.classList.remove("hl"); });
+    if (n) { var r = document.querySelector('#bom tr[data-row="' + n + '"]'); if (r) r.classList.add("hl"); }
+  }
+  $("bom").addEventListener("mouseover", function (e) {
+    var tr = e.target.closest("tr[data-row]");
+    rack.querySelectorAll(".bay.hl").forEach(function (g) { g.classList.remove("hl"); });
+    if (tr) { var g = rack.querySelector('[data-slot="' + tr.getAttribute("data-row") + '"]'); if (g) g.classList.add("hl"); }
+  });
+  $("bom").addEventListener("mouseleave", function () { rack.querySelectorAll(".bay.hl").forEach(function (g) { g.classList.remove("hl"); }); });
+
+  $("mView").addEventListener("click", function () { S.mode = "view"; renderAll(); });
+  $("mSim").addEventListener("click", function () { S.mode = "sim"; renderAll(); });
+  $("reset").addEventListener("click", function () { clearInterval(S.timer); S.timer = null; S.pct = 0; S.thr = 2; S.rate = 0.35; S.mode = "view"; S.sel = 3; resetBays(); $("rate").value = 0.35; renderAll(); });
+  $("swap").addEventListener("click", function () {
+    var b = S.bays.filter(function (x) { return x.st === "fail"; })[0];
+    if (!b) return;
+    b.st = "rebuild"; b.temp = 31; S.pct = 0; S.sel = b.slot;
+    clearInterval(S.timer);
+    S.timer = setInterval(function () {
+      S.pct += 1.3;
+      if (S.pct >= 100) { clearInterval(S.timer); S.timer = null; S.pct = 0; b.st = "ok"; }
+      renderAll();
+    }, 90);
+    renderAll();
+  });
+  $("theme").addEventListener("click", function () {
+    var root = document.documentElement, cur = root.getAttribute("data-theme");
+    var dark = cur ? cur === "dark" : window.matchMedia("(prefers-color-scheme: dark)").matches;
+    root.setAttribute("data-theme", dark ? "light" : "dark");
+  });
+  $("thr").addEventListener("input", function (e) { S.thr = +e.target.value; renderAll(); });
+  $("rate").addEventListener("input", function (e) { S.rate = +e.target.value; renderChart(); });
+
+  // ลากธงเกณฑ์บนไม้บรรทัด (ฟังที่ตัว svg ซึ่งไม่ถูกสร้างใหม่ — จับ pointer ไว้ได้ตลอดการลาก)
+  var ruler = $("ruler"), dragging = false;
+  function svgX(e) { var p = ruler.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; return p.matrixTransform(ruler.getScreenCTM().inverse()).x; }
+  ruler.addEventListener("pointerdown", function (e) { if (!e.target.closest("[data-flag]")) return; dragging = true; ruler.setPointerCapture(e.pointerId); e.preventDefault(); });
+  ruler.addEventListener("pointermove", function (e) {
+    if (!dragging) return;
+    var thr = TOTAL - (svgX(e) - RX0) / RS;
+    S.thr = Math.round(Math.max(0.5, Math.min(12, thr)) * 10) / 10;
+    renderAll();
+  });
+  function stop() { dragging = false; }
+  ruler.addEventListener("pointerup", stop);
+  ruler.addEventListener("pointercancel", stop);
+  mq.addEventListener("change", renderAll);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(renderAll);
+
+  resetBays();
+  renderAll();
+  var st = $("stamp"); st.classList.add("slam");
+  setTimeout(function () { $("sheet").classList.remove("intro"); }, 2200);
+})();
+</script>

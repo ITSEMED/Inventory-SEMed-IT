@@ -1,0 +1,72 @@
+{
+  "_note": "ตัดมาจากผลจริง synowebapi SYNO.Storage.CGI.Storage load_info ของ RS1221RP+ (DSM 7.2.1-69057) เมื่อ 2569-10-02 — ตัดเฉพาะฟิลด์ที่ตัวแปลงไม่ใช้ออก ค่าที่เหลือเป็นค่าจริงทั้งหมด (ไม่มี serial: DSM ส่งค่าว่างมา) · ข้อควรระวัง: id ของดิสก์ (sataN) ไม่ตรงกับเลขช่อง — sata1 คือ Drive 2 ต้องใช้ slot_id เท่านั้น",
+  "data": {
+    "disks": [
+      { "id": "sata1", "name": "Drive 2", "longName": "Drive 2", "num_id": 2, "slot_id": 2, "device": "/dev/sata1", "vendor": "Seagate", "model": "ST10000VN000-3AK101", "diskType": "SATA", "isSsd": false, "size_total": "10000831348736", "status": "normal", "smart_status": "normal", "temp": 33, "unc": 0, "used_by": "reuse_1", "firm": "SC60", "serial": "", "action_status_key": "idle", "action_status": { "action_name": "idle", "action_progress": "" }, "below_remain_life_thr": false, "remain_life": { "trustable": true, "value": -1 } },
+      { "id": "sata2", "name": "Drive 5", "longName": "Drive 5", "num_id": 5, "slot_id": 5, "device": "/dev/sata2", "vendor": "Seagate", "model": "ST10000VN000-3AK101", "diskType": "SATA", "isSsd": false, "size_total": "10000831348736", "status": "normal", "smart_status": "normal", "temp": 35, "unc": 0, "used_by": "reuse_1", "firm": "SC60", "serial": "", "action_status_key": "idle", "action_status": { "action_name": "idle", "action_progress": "" }, "below_remain_life_thr": false, "remain_life": { "trustable": true, "value": -1 } },
+      { "id": "sata3", "name": "Drive 1", "longName": "Drive 1", "num_id": 1, "slot_id": 1, "device": "/dev/sata3", "vendor": "Seagate", "model": "ST10000VN000-3AK101", "diskType": "SATA", "isSsd": false, "size_total": "10000831348736", "status": "normal", "smart_status": "normal", "temp": 34, "unc": 0, "used_by": "reuse_1", "firm": "SC60", "serial": "", "action_status_key": "idle", "action_status": { "action_name": "idle", "action_progress": "" }, "below_remain_life_thr": false, "remain_life": { "trustable": true, "value": -1 } },
+      { "id": "sata4", "name": "Drive 4", "longName": "Drive 4", "num_id": 4, "slot_id": 4, "device": "/dev/sata4", "vendor": "Seagate", "model": "ST10000VN000-3AK101", "diskType": "SATA", "isSsd": false, "size_total": "10000831348736", "status": "normal", "smart_status": "normal", "temp": 32, "unc": 0, "used_by": "reuse_1", "firm": "SC60", "serial": "", "action_status_key": "idle", "action_status": { "action_name": "idle", "action_progress": "" }, "below_remain_life_thr": false, "remain_life": { "trustable": true, "value": -1 } },
+      { "id": "sata5", "name": "Drive 3", "longName": "Drive 3", "num_id": 3, "slot_id": 3, "device": "/dev/sata5", "vendor": "Seagate", "model": "ST10000VN000-3AK101", "diskType": "SATA", "isSsd": false, "size_total": "10000831348736", "status": "normal", "smart_status": "normal", "temp": 33, "unc": 0, "used_by": "reuse_1", "firm": "SC60", "serial": "", "action_status_key": "idle", "action_status": { "action_name": "idle", "action_progress": "" }, "below_remain_life_thr": false, "remain_life": { "trustable": true, "value": -1 } }
+    ],
+    "env": {
+      "bay_number": "8",
+      "model_name": "RS1221RP+",
+      "data_scrubbing": { "sche_enabled": "0", "sche_pool_order": [], "sche_status": "disabled" },
+      "status": { "root_size_byte": 2549940224, "system_crashed": false, "system_need_repair": false, "system_rebuilding": false },
+      "storageMachineInfo": [
+        { "isInternal": true, "isSAS": false, "machineSerial": "", "machineStatus": "existed", "modelName": "RS1221RP+", "nameStr": "NAS-SEMed-01", "order": 0, "ports": [] }
+      ]
+    },
+    "overview_data": { "status_level": "status_level_normal" },
+    "storagePools": [
+      {
+        "id": "reuse_1",
+        "num_id": 1,
+        "desc": "",
+        "device_type": "raid_5",
+        "disk_failure_number": 0,
+        "disks": ["sata1", "sata2", "sata3", "sata4", "sata5"],
+        "is_backgroundbuilding": false,
+        "is_actioning": false,
+        "progress": { "cur_step": 0, "is_resync_speed_limited": false, "percent": "-1", "remaining_time": 0, "step": "none", "total_step": 0 },
+        "raids": [
+          {
+            "designedDiskCount": 5,
+            "normalDevCount": 5,
+            "hasParity": true,
+            "raidPath": "/dev/md2",
+            "raidStatus": 1,
+            "devices": [
+              { "id": "sata5", "slot": 2, "status": "normal" },
+              { "id": "sata4", "slot": 3, "status": "normal" },
+              { "id": "sata3", "slot": 0, "status": "normal" },
+              { "id": "sata2", "slot": 4, "status": "normal" },
+              { "id": "sata1", "slot": 1, "status": "normal" }
+            ]
+          }
+        ],
+        "size": { "total": "39959394254848", "used": "39959314563072" },
+        "space_status": { "detail": "pool_normal", "show_attention": false, "show_danger": false, "status": "pool_normal", "summary_status": "normal" },
+        "status": "normal",
+        "summary_status": "normal"
+      }
+    ],
+    "volumes": [
+      {
+        "id": "volume_1",
+        "num_id": 1,
+        "vol_path": "/volume1",
+        "pool_path": "reuse_1",
+        "fs_type": "btrfs",
+        "device_type": "raid_5",
+        "is_writable": true,
+        "is_encrypted": false,
+        "size": { "total": "38360929902592", "total_device": "39959301980160", "used": "30475149004800" },
+        "space_status": { "detail": "pool_normal", "show_attention": false, "show_danger": false, "status": "fs_normal", "summary_status": "normal" },
+        "status": "normal",
+        "summary_status": "normal"
+      }
+    ]
+  },
+  "success": true
+}
