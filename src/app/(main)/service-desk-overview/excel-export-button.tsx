@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { FileSpreadsheet } from "lucide-react";
 import { downloadXlsxSingle } from "@/lib/export/xlsx";
 
 /**
@@ -23,9 +22,9 @@ export function ExcelExportButton({ rows, name }: { rows: Record<string, unknown
       type="button"
       onClick={exportExcel}
       disabled={exporting || rows.length === 0}
-      className="no-print inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-border bg-card/50 px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground disabled:opacity-50 sm:min-h-9"
+      className="nx-chip nxd-xl no-print"
     >
-      <FileSpreadsheet className="h-3.5 w-3.5" /> {exporting ? "กำลังส่งออก..." : "ส่งออก Excel"}
+      {exporting ? "กำลังส่งออก..." : "ส่งออก Excel"}
     </button>
   );
 }

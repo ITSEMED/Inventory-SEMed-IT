@@ -1,17 +1,25 @@
 import { TopBar } from "@/components/layout/topbar";
-import { TableSkeleton } from "@/components/ui/table-skeleton";
+import { nxFontVars } from "@/styles/nx-fonts";
+import "@/styles/nx-theme.css";
+import "@/components/service-desk/nx-service-desk.css";
 
 /**
- * ใช้เฉพาะตอนเข้าหน้านี้ครั้งแรก (hard navigation) — page.tsx เองไม่ await ข้อมูลหนักอีกต่อไป
- * (ย้ายเข้า <Suspense> รอบ <OverviewData> แทน ตั้งแต่เพิ่มตัวกรองช่วงเวลา 2569-09-08) ตัดตัวกรอง/
- * แท็บแล้วจะไม่กะพริบมาที่หน้านี้ซ้ำอีก — เห็นแค่ fallback ในกรอบเนื้อหาแทน
+ * ใช้เฉพาะตอนเข้าหน้านี้ครั้งแรก — page.tsx ไม่ await ข้อมูลหนัก (อยู่ใน <Suspense>) สลับแท็บ/ช่วงเวลา
+ * จึงไม่กลับมาที่หน้านี้ · โครงตามหน้าจริง: พระเอก + ช่องรับงาน → ตัวเลขช่วงเวลา → สองการ์ด (DESIGN.md §12, §15)
  */
 export default function Loading() {
   return (
     <div className="flex flex-col">
       <TopBar title="ภาพรวมงานบริการ" subtitle="กำลังโหลด…" />
-      <div className="flex-1 space-y-4 p-4 md:p-6">
-        <TableSkeleton rows={6} />
+      <div className={`flex-1 p-4 md:p-6 ${nxFontVars}`} aria-busy="true">
+        <div className="nasx" aria-hidden="true">
+          <div className="nxd-wrap">
+            <span className="nx-sk h-11 w-64" />
+            <div className="nxd-top"><span className="nx-sk h-72" /><span className="nx-sk h-72" /></div>
+            <span className="nx-sk h-40" />
+            <div className="nxd-two"><span className="nx-sk h-80" /><span className="nx-sk h-80" /></div>
+          </div>
+        </div>
       </div>
     </div>
   );
