@@ -446,3 +446,25 @@
   .nxr-assess .res { grid-template-columns: auto auto 1fr; align-items: baseline; gap: 10px; padding: 0; }
   .nxr-assess .res b { font-size: 28px; }
 }
+
+/* ───── รอบปรับ 3 (2569-10-03): จังหวะเข้าหน้า/ขนาดปุ่มเท่ากัน · ขั้นของงานใช้สีเดียว ───── */
+/* การ์ดในตารางคู่ลอยขึ้นพร้อมกันทั้งก้อน — กฎกลางของธีมให้การ์ดใบที่ 2+ เหลื่อมตามอีกจังหวะ ทำให้แถวล่างเด้งแยกจากแถวบน */
+.nasx .nxr-dt > .nx-card { animation: none; }
+/* ตัวควบคุมในหน้ารายละเอียดสูง 44px เท่ากันทุกตัว (ปุ่มเคยเตี้ยกว่าช่องเลือกที่อยู่ข้างกัน) + กดแล้วจมเท่ากัน */
+.nasx .nxr-detail .nx-card button:not(.nxr-do):not([role="combobox"]):not([role="checkbox"]) { min-height: 44px; }
+.nasx .nxr-detail .nx-card input:not([type="checkbox"]) { min-height: 44px; }
+.nasx .nxr-btn, .nxr-chip, .nxr-link, .nasx .nxr-detail .nx-card button:not([role="checkbox"]) { transition: background 0.2s, border-color 0.2s, opacity 0.2s, transform 0.12s; }
+.nasx .nxr-btn:active:not(:disabled), .nxr-chip:active, .nxr-link:active, .nxr-do:active:not(:disabled),
+.nasx .nxr-detail .nx-card button:not([role="checkbox"]):active:not(:disabled) { transform: translateY(1px); }
+/* ขั้นของงาน: ขั้นที่ผ่านแล้วเป็นสีกลาง มีสีเฉพาะขั้นปัจจุบัน (สีเดียวกับป้ายสถานะและหัวช่องบนกระดาน)
+   เดิมขั้นที่ผ่านแล้วเป็นเขียว ชนกับสีของขั้นปัจจุบัน และเขียวคือสีของ "ปิดแล้ว" อยู่แล้ว */
+.nxr-steps li.ok i { border-color: rgb(var(--nx-w) / 0.42); color: var(--nx-text); background: rgb(var(--nx-w) / 0.07); box-shadow: none; }
+.nxr-steps li.ok::before { background: rgb(var(--nx-w) / 0.42); box-shadow: none; }
+.nxr-steps li.now::before { background: linear-gradient(90deg, rgb(var(--nx-w) / 0.42), var(--c)); box-shadow: none; }
+/* ปิดงานแล้ว: ขั้นสุดท้ายเป็นสีของสถานะ (เขียว) */
+.nxr-steps li.ok[aria-current="step"] i { border-color: var(--c); color: var(--c); background: color-mix(in srgb, var(--c) 14%, var(--nx-surface)); box-shadow: 0 0 22px color-mix(in srgb, var(--c) 60%, transparent); }
+.nxr-steps li.ok[aria-current="step"] b { color: var(--c); }
+.nxr-steps li.ok[aria-current="step"]::before { background: linear-gradient(90deg, rgb(var(--nx-w) / 0.42), var(--c)); }
+@container nxr (max-width: 560px) {
+  .nxr-steps li.now::before, .nxr-steps li.ok[aria-current="step"]::before { background: linear-gradient(180deg, rgb(var(--nx-w) / 0.42), var(--c)); }
+}
