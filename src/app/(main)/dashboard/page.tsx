@@ -1,27 +1,24 @@
 export const dynamic = "force-dynamic";
 import { unstable_cache } from "next/cache";
+import { Geist, Geist_Mono } from "next/font/google";
 import { prisma } from "@/lib/prisma";
 import { PageShell } from "@/components/layout/page-shell";
-import { StatsGrid } from "@/components/dashboard/stats-grid";
-import { StatusChart, CategoryChart } from "@/components/dashboard/lazy-charts";
-import { WarrantyAlert } from "@/components/dashboard/warranty-alert";
-import { RecentMovements } from "@/components/dashboard/recent-movements";
-import { KpiMonthCard } from "@/components/dashboard/kpi-month-card";
+import { NxDashboard, type NxDashboardData, type NxTone } from "@/components/dashboard/nx-dashboard";
 import { getCachedAlerts } from "@/lib/alerts";
+import { categoriesFor, type AlertSeverity } from "@/lib/alerts/registry";
 import { isRedTier, RED_TIER_DAYS, WARRANTY_WINDOW_DAYS } from "@/lib/utils/alert-throttle";
 import { getOperator } from "@/lib/actions/_session";
-import { WelcomeBar } from "@/components/dashboard/welcome-bar";
-import { AlertMarquee } from "@/components/dashboard/alert-marquee";
-import { HealthScoreBadge } from "@/components/dashboard/health-score-badge";
-import { AnimatedNumber } from "@/components/ui/animated-number";
-import Link from "next/link";
-import { Inbox, Wrench, Boxes, CalendarRange, CalendarClock, ShieldAlert } from "lucide-react";
 import { OPEN_TICKET_WHERE } from "@/lib/repair-status";
 import { getCachedDataQuality } from "@/lib/data-quality/run";
-import { scoreBand } from "@/lib/data-quality/score";
-import { STAT_TILE_ACCENTS } from "@/components/ui/stat-tile";
 import { getCachedKpiMonthCard } from "@/lib/kpi/dashboard-summary";
 import { IT_SUPPORT_STREAM_ID } from "@/lib/stream-config";
+import { CATEGORY_ROUTE } from "@/lib/category-routes";
+import { MOVEMENT_TYPE_LABEL_SHORT, MOVEMENT_TYPE_BADGE_VARIANT } from "@/lib/movement-type";
+import { daysUntil, employeeDisplayName, formatDate, TH_TIME_ZONE } from "@/lib/utils";
+
+// ฟอนต์เฉพาะหน้าธีมดาร์กมินิมอล (เหมือนหน้า NAS) — Geist มีน้ำหนัก 200 ให้ตัวเลขใหญ่บางจริง
+const geist = Geist({ variable: "--font-geist", subsets: ["latin"], weight: ["200", "300", "400", "500", "600"] });
+const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"], weight: ["400", "500"] });
 
 // ตัวเลขรวม (สถานะ/หมวด/ticket) — เปลี่ยนช้า cache 120 วิ (คืนเฉพาะตัวเลข ไม่มี Date เพื่อ cache ปลอดภัย)
 const getDashboardCounts = unstable_cache(async () => {
@@ -33,45 +30,41 @@ const getDashboardCounts = unstable_cache(async () => {
     prisma.repairRequest.count({ where: { deletedAt: null, streamId: IT_SUPPORT_STREAM_ID } }),
     // converted = "ส่งซ่อมอยู่" ยังไม่จบ — คำร้องจะเป็น closed เองเมื่อใบซ่อมคืนของ (ดู syncRequestFromTicket)
     prisma.repairRequest.count({ where: { deletedAt: null, status: "closed", streamId: IT_SUPPORT_STREAM_ID } }),
-    // การ์ด "กำลังซ่อม/เคลม" ต้องนับ **ใบซ่อมที่เปิดอยู่** ไม่ใช่ Asset.status === "repair"
-    // เดิมนับสถานะเครื่อง ซึ่งไม่ตรงกับหน้า /repairs ที่การ์ดลิงก์ไป — ผู้ใช้กดการ์ดที่ขึ้น 0
-    // แล้วเข้าไปเจอ 1 รายการ (ซ่อมเฉพาะอะไหล่จงใจไม่แตะสถานะเครื่อง + สถานะเครื่องหลุดจากใบได้)
+    // "กำลังซ่อม/เคลม" นับ **ใบซ่อมที่เปิดอยู่** ไม่ใช่ Asset.status === "repair" (ให้ตรงกับหน้า /repairs ที่ลิงก์ไป)
     prisma.repairTicket.count({ where: OPEN_TICKET_WHERE }),
   ]);
   const statusMap = Object.fromEntries(statusCounts.map((s) => [s.status, s._count.status]));
   const categoryMap = Object.fromEntries(categories.map((c) => [c.id, c]));
   const categoryData = categoryCounts.map((c) => ({
     name: categoryMap[c.categoryId]?.nameTh ?? "-",
-    nameEn: categoryMap[c.categoryId]?.nameEn ?? "-",
     code: categoryMap[c.categoryId]?.code ?? "",
     value: c._count.categoryId,
   }));
   const total = Object.values(statusMap).reduce((a, b) => a + b, 0);
   const reportedOpen = Math.max(0, reportedTotal - reportedDone);
   return { statusMap, categoryData, total, reportedTotal, reportedDone, reportedOpen, openRepairs };
-  // tag ไว้เพื่อให้ revalidateRepairs() ล้างแคชนี้ได้ทันทีที่เปิด/ปิด/ยกเลิกใบซ่อม —
-  // ไม่งั้นเลข "กำลังซ่อม/เคลม" ค้างได้ถึง 120 วิ ทั้งที่ผู้ใช้เพิ่งกดปิดงานไป
+  // tag ไว้เพื่อให้ revalidateRepairs() ล้างแคชนี้ได้ทันทีที่เปิด/ปิด/ยกเลิกใบซ่อม
 }, ["dashboard-counts"], { revalidate: 120, tags: ["dashboard-counts"] });
 
 async function getDashboardData() {
-  // ตัวเลขรวม cache ได้; ส่วนที่มีวันที่ (ประกันใกล้หมด/เคลื่อนไหวล่าสุด) ดึงสดแต่เบา (take 5/6)
+  // ตัวเลขรวม cache ได้; ส่วนที่มีวันที่ (ประกันใกล้หมด/เคลื่อนไหวล่าสุด) ดึงสดแต่เบา
   const [counts, warrantyAlerts, recentMovements] = await Promise.all([
     getDashboardCounts(),
-    // การ์ดนี้ต้องการรายละเอียด (หมวด/ยี่ห้อ/ผู้ขาย) ที่ AlertItem ไม่มี จึง query แยกโดยตั้งใจ
-    // แต่ **หน้าต่างเวลาต้องมาจากแหล่งเดียวกับระบบเตือน** ไม่งั้นการ์ดกับ /alerts จะบอกคนละช่วง
+    // หน้าต่างเวลาต้องมาจากแหล่งเดียวกับระบบเตือน (WARRANTY_WINDOW_DAYS) ไม่งั้นการ์ดกับ /alerts บอกคนละช่วง
+    // ดึงทั้งหมดในหน้าต่าง (จำกัด 50) เพื่อวาดจุดบนเส้นเวลาได้ครบ — รายการแสดงแค่ 4–6 แถวแรก
     prisma.asset.findMany({
       where: {
         warrantyEnd: { gte: new Date(), lte: new Date(Date.now() + WARRANTY_WINDOW_DAYS * 86400000) },
         status: { in: ["active", "spare"] },
       },
-      include: { category: true, vendor: true },
+      select: { assetId: true, deviceName: true, brand: true, warrantyEnd: true, category: { select: { nameTh: true } } },
       orderBy: { warrantyEnd: "asc" },
-      take: 5,
+      take: 50,
     }),
     prisma.assetMovement.findMany({
       where: { voidedAt: null },
       include: {
-        asset: { include: { category: true, networkDetails: { select: { ipAddress: true } }, assignedEmployee: { select: { fullName: true, nickname: true } } } },
+        asset: { include: { category: true, assignedEmployee: { select: { fullName: true, nickname: true } } } },
         toEmployee: true,
         toDepartment: true,
       },
@@ -82,40 +75,27 @@ async function getDashboardData() {
   return { ...counts, warrantyAlerts, recentMovements };
 }
 
-const ACTION_STYLE = "surface surface-interactive group relative flex items-center justify-between p-4";
-
-/** โทนของการ์ด "ต้องดำเนินการ" — อิง STAT_TILE_ACCENTS แหล่งเดียวกับการ์ดสถิติทั้งระบบ
- *  (เดิมมีตารางสีแยกที่นี่ ทำให้ชิปกับแสงเหลือบเพี้ยนจากการ์ดหน้าอื่นได้ทีละนิด) */
-type ActionTone = "red" | "amber" | "sky" | "emerald" | "violet";
-
-/** แสงเหลือบตอน hover — ใส่ทุกการ์ดบนหน้านี้ให้ตอบสนองเหมือนกันหมด */
-function HoverGlow({ tone }: { tone: ActionTone }) {
-  return (
-    <div
-      className="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-500 group-hover:opacity-100"
-      style={{ background: `radial-gradient(ellipse at top left, ${STAT_TILE_ACCENTS[tone].glow} 0%, transparent 65%)`, borderRadius: "inherit" }}
-      aria-hidden="true"
-    />
-  );
-}
+const SEV_TONE: Record<AlertSeverity, NxTone> = { critical: "crit", warning: "warn", info: "info" };
+const BADGE_TONE: Record<string, NxTone> = { active: "ok", spare: "info", repair: "warn", retired: "info", lost: "crit" };
+const STATUS_ORDER = [
+  ["active", "ใช้งาน"],
+  ["spare", "สำรอง"],
+  ["retired", "ยกเลิก"],
+  ["repair", "ส่งซ่อม"],
+  ["lost", "สูญหาย"],
+] as const;
 
 export default async function DashboardPage() {
-  // getCachedDataQuality กัน .catch(null) แยกจากอีก 3 ตัว — เดิมถ้า query สุขภาพข้อมูลพัง ทั้งหน้า 500
-  // ทั้งที่มันเป็นแค่การ์ดเสริม ไม่ควรทำให้ "ต้องดำเนินการ"/สถิติ/กราฟที่เหลือใช้งานไม่ได้ไปด้วย
-  const [{ statusMap, categoryData, warrantyAlerts, recentMovements, total, reportedTotal, reportedDone, reportedOpen, openRepairs }, alerts, op, dq, kpiMonth] =
-    await Promise.all([
-      getDashboardData(),
-      getCachedAlerts(),
-      getOperator(),
-      getCachedDataQuality().catch(() => null),
-      // การ์ด KPI เป็นแค่ตัวเลขสรุปเสริม — พังไม่ควรทำให้ทั้งหน้าแรก 500 เหมือน dq ด้านบน
-      getCachedKpiMonthCard().catch(() => null),
-    ]);
-  const dqBand = dq ? scoreBand(dq.score) : null;
+  // สุขภาพข้อมูลและ KPI เป็นการ์ดเสริม — query พังไม่ควรทำให้ทั้งหน้าแรก 500
+  const [d, alerts, op, dq, kpiMonth] = await Promise.all([
+    getDashboardData(),
+    getCachedAlerts(),
+    getOperator(),
+    getCachedDataQuality().catch(() => null),
+    getCachedKpiMonthCard().catch(() => null),
+  ]);
 
-  // การ์ด "ต้องดำเนินการ" ที่โผล่เฉพาะตอนมีของค้างจริง — การ์ดค่า 0 ถาวรจะกลายเป็น noise
-  // เดิมหน้าแรกมีแค่ยืมเกินกำหนด ทั้งที่ PM เกินกำหนด แบต UPS และ SIM ใกล้หมด
-  // ก็เป็น business rule เหมือนกัน แต่ไม่มีทางไปถึงสายตาใครเลยถ้าไม่เปิด /alerts เอง
+  // ── ต้องดำเนินการ (แสดงยืม/PM เฉพาะตอนมีของค้าง — การ์ดค่า 0 ถาวรกลายเป็น noise) ──
   const expiringSoon = [
     ...alerts.warranty.filter((w) => isRedTier(w.days)),
     ...alerts.upsBattery.filter((u) => isRedTier(u.days)),
@@ -124,117 +104,81 @@ export default async function DashboardPage() {
     ...alerts.ispContract.filter((i) => isRedTier(i.days)),
   ];
   const pmDue = alerts.pmOverdue.length + alerts.pmDueToday.length;
-
-  const actions: { href: string; icon: typeof Inbox; label: string; count: number; sub?: string; tone: ActionTone }[] = [
-    ...(alerts.overdueLoan.length > 0
-      ? [{ href: "/loans", icon: CalendarRange, label: "ยืมอุปกรณ์เกินกำหนดคืน", count: alerts.overdueLoan.length, tone: "red" as ActionTone }]
-      : []),
-    ...(pmDue > 0
-      ? [{ href: "/pm", icon: CalendarClock, label: "PM เกินกำหนด / ครบวันนี้", count: pmDue, sub: alerts.pmOverdue.length > 0 ? `เกินกำหนด ${alerts.pmOverdue.length}` : undefined, tone: "amber" as ActionTone }]
-      : []),
-    ...(expiringSoon.length > 0
-      ? [{ href: "/alerts", icon: ShieldAlert, label: `ประกัน / แบต UPS / SIM ใกล้หมด (≤${RED_TIER_DAYS} วัน)`, count: expiringSoon.length, tone: "sky" as ActionTone }]
-      : []),
-    // KPI เดือนนี้ย้ายไปเป็นการ์ดของตัวเอง (`<KpiMonthCard>` ด้านล่าง) แทนแถวเดียวในลิสต์นี้แล้ว —
-    // ตัดสินใจร่วมกับผู้ใช้ 2569-09-05: อยากให้เห็นเสมอแม้ผ่านครบ 100% ไม่ใช่โผล่เฉพาะตอนมีปัญหา
-    // "ดำเนินการแล้ว" ไม่ใช่การ์ดแยกในกลุ่มนี้แล้ว (เดิมปนอยู่ในกลุ่ม "ต้องดำเนินการ" ทั้งที่ความหมายตรงข้าม
-    // — สถานะดี ไม่ใช่เรื่องด่วน) ยุบเป็นบรรทัด sub บนการ์ด "รอดำเนินการ" แทน เลขเดิมยังอยู่ครบ
-    { href: "/repairs/requests", icon: Inbox, label: "คำร้องแจ้งปัญหา (รอดำเนินการ)", count: reportedOpen, sub: `ดำเนินการแล้ว ${reportedDone.toLocaleString()} · ทั้งหมด ${reportedTotal.toLocaleString()}`, tone: "amber" },
-    { href: "/repairs", icon: Wrench, label: "กำลังซ่อม/เคลม", count: openRepairs, tone: "red" },
-    { href: "/stock", icon: Boxes, label: "ของสิ้นเปลืองใกล้หมด", count: alerts.lowStock.length, tone: "violet" },
+  const actions: NxDashboardData["actions"] = [
+    ...(alerts.overdueLoan.length > 0 ? [{ href: "/loans", label: "ยืมอุปกรณ์เกินกำหนดคืน", count: alerts.overdueLoan.length, tone: "crit" as NxTone }] : []),
+    ...(pmDue > 0 ? [{ href: "/pm", label: "PM เกินกำหนด / ครบวันนี้", count: pmDue, sub: alerts.pmOverdue.length > 0 ? `เกินกำหนด ${alerts.pmOverdue.length}` : undefined, tone: "warn" as NxTone }] : []),
+    { href: "/alerts", label: `ประกัน / แบต UPS / SIM ใกล้หมด`, count: expiringSoon.length, sub: `ภายใน ${RED_TIER_DAYS} วัน`, tone: "warn" },
+    { href: "/repairs/requests", label: "คำร้องแจ้งปัญหา รอดำเนินการ", count: d.reportedOpen, sub: `ดำเนินการแล้ว ${d.reportedDone.toLocaleString()} จาก ${d.reportedTotal.toLocaleString()}`, progress: d.reportedTotal ? d.reportedDone / d.reportedTotal : undefined, tone: "info" },
+    { href: "/repairs", label: "กำลังซ่อม / เคลม", count: d.openRepairs, tone: "warn" },
+    { href: "/stock", label: "ของสิ้นเปลืองใกล้หมด", count: alerts.lowStock.length, sub: alerts.outOfStock.length ? `หมดแล้ว ${alerts.outOfStock.length} รายการ` : undefined, tone: alerts.outOfStock.length ? "crit" : "warn" },
   ];
 
-  // แถบเลื่อนบนสุด — ซ้ำเนื้อหากับ "ต้องดำเนินการ" ด้านล่างโดยตั้งใจ (สแกนเห็นทันทีตอนเปิดหน้า)
-  // เอาทุกหมวดที่มีของค้างจริง — ไม่มีโทนเขียวใน `actions` แล้ว (ย้าย "ดำเนินการแล้ว" ไปเป็น sub text)
-  const marqueeItems = actions
-    .filter((a) => a.count > 0)
-    .map((a) => ({ href: a.href, label: a.label, count: a.count }));
+  // ── แถบข้อความวิ่ง + จำนวนแจ้งเตือนตามความเร่งด่วน — หมวดชุดเดียวกับกระดาน /alerts ──
+  const alertMap = alerts as unknown as Record<string, unknown[] | undefined>;
+  const boardCats = categoriesFor("board").map((c) => ({ c, n: alertMap[c.key]?.length ?? 0 })).filter((x) => x.n > 0);
+  const alertCounts = { critical: 0, warning: 0, info: 0 };
+  boardCats.forEach(({ c, n }) => { alertCounts[c.severity] += n; });
+  const ticker = boardCats.slice(0, 12).map(({ c, n }) => ({ href: c.href, label: c.title, count: n, tone: SEV_TONE[c.severity] }));
+  // "ยังไม่ตรวจ PM ปีนี้" เป็นตัวเลขแยก (ไม่ใช่รายการ) แต่กระดาน /alerts นับรวมในกอง "งานค้าง" — นับให้ตรงกัน
+  if (alerts.notInspected > 0) {
+    alertCounts.info += alerts.notInspected;
+    ticker.push({ href: "/pm", label: "ยังไม่ตรวจ PM ปีนี้", count: alerts.notInspected, tone: "info" });
+  }
+
+  const categories = d.categoryData.slice(0, 10).map((c) => ({ name: c.name, value: c.value, href: CATEGORY_ROUTE[c.code] ?? null }));
+  const atLabel = (dt: Date) => dt.toLocaleString("th-TH", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: TH_TIME_ZONE });
+
+  const data: NxDashboardData = {
+    name: op.name,
+    ticker,
+    actions,
+    total: d.total,
+    status: STATUS_ORDER.map(([key, label]) => ({ key, label, count: d.statusMap[key] ?? 0 })),
+    warrantyIn90: alerts.warranty.length,
+    categories,
+    categoryTotal: categories.reduce((a, c) => a + c.value, 0),
+    warranty: d.warrantyAlerts.map((a) => ({
+      assetId: a.assetId,
+      title: [a.assetId, a.brand].filter(Boolean).join(" · "),
+      sub: [a.category?.nameTh, a.deviceName, a.warrantyEnd ? `หมด ${formatDate(a.warrantyEnd)}` : null].filter(Boolean).join(" · "),
+      days: a.warrantyEnd ? (daysUntil(a.warrantyEnd) ?? 0) : 0,
+      href: `/assets/item/${a.assetId}`,
+    })),
+    movements: d.recentMovements.map((m) => {
+      const user = m.asset?.assignedEmployee ? employeeDisplayName(m.asset.assignedEmployee.fullName, m.asset.assignedEmployee.nickname) : null;
+      const who = m.toEmployee?.fullName || m.toDepartment?.name || null;
+      const context = m.movementType === "repair_out" ? (m.toLocation || m.notes || null) : (who || m.toLocation || user);
+      return {
+        id: m.id,
+        tag: MOVEMENT_TYPE_LABEL_SHORT[m.movementType] ?? m.movementType,
+        tone: BADGE_TONE[MOVEMENT_TYPE_BADGE_VARIANT[m.movementType]] ?? "info",
+        title: m.asset?.deviceName || m.asset?.assetId || m.asset?.category?.nameTh || "-",
+        sub: [m.asset?.category?.nameTh, context].filter(Boolean).join(" · "),
+        at: m.createdAt.toISOString(),
+        atLabel: atLabel(m.createdAt),
+        href: m.asset ? `/assets/item/${m.asset.assetId}` : "/reports/executive",
+      };
+    }),
+    kpi: kpiMonth
+      ? {
+          year: kpiMonth.summary.year,
+          month: kpiMonth.summary.month,
+          pass: kpiMonth.summary.pass,
+          fail: kpiMonth.summary.fail,
+          empty: kpiMonth.summary.empty,
+          total: kpiMonth.summary.pass + kpiMonth.summary.fail + kpiMonth.summary.empty,
+          problems: kpiMonth.problems.map((p) => ({ key: p.metricKey, name: p.metricName, status: p.status })),
+        }
+      : null,
+    health: dq ? { score: dq.score, issues: dq.totalIssues } : null,
+    alertCounts,
+  };
 
   return (
-    <PageShell
-      title="Dashboard"
-      subtitle="ภาพรวมทรัพย์สิน IT ทั้งหมด"
-      // ระยะห่างเดิมของหน้านี้ต่างจากมาตรฐาน (space-y-4) — คงไว้ก่อนเพื่อไม่ให้หน้าตาเปลี่ยนพร้อมการกวาด
-      className="space-y-7 p-4 md:p-6"
-    >
-        {/* แถบสถานะบนสุด — เดิม marquee กับสุขภาพข้อมูลเป็นการ์ดเต็มความกว้างคนละแถว รวมกับ welcome bar
-            และการ์ด "ต้องดำเนินการ" อีกสูงสุด 4 ใบ กลายเป็น 4 โซนที่ "ดูสำคัญเท่ากันหมด" เหนือ fold
-            (critique 2569-08-19: ไม่มีจุดโฟกัสเดียวตอนเข้าหน้าแรก) ทั้ง marquee และสุขภาพข้อมูลเป็น
-            "ข้อมูลสรุปให้ดูผ่าน ๆ" เหมือนกัน — รวมเป็นแถบเดียวให้เหลือ 1 โซน ก่อนเข้าสู่ "ต้องดำเนินการ"
-            ที่เป็นจุดโฟกัสหลักจริง ๆ ของหน้า */}
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-stretch">
-          <div className="min-w-0 flex-1">
-            <AlertMarquee items={marqueeItems} />
-          </div>
-          {dq && dqBand ? (
-            <Link
-              href="/health"
-              className="surface surface-interactive group relative flex shrink-0 items-center gap-3 px-4 py-3 sm:w-64"
-            >
-              {/* แสงเหลือบสีตามเกณฑ์คะแนน (ดี=เขียว / เตือน=เหลือง / แย่=แดง) ใช้ scoreBand เป็นตัวตัดสินเหมือนวงแหวน */}
-              <HoverGlow tone={dqBand === "good" ? "emerald" : dqBand === "warn" ? "amber" : "red"} />
-              <div className="relative z-10 flex min-w-0 flex-1 items-center gap-3">
-                <HealthScoreBadge score={dq.score} band={dqBand} />
-                <div className="min-w-0">
-                  <p className="truncate text-xs font-medium text-foreground">สุขภาพข้อมูล</p>
-                  <p className="text-2xs tabular-nums text-muted-foreground"><AnimatedNumber value={dq.totalIssues} /> รายการต้องตรวจ</p>
-                </div>
-              </div>
-              <span className="relative z-10 shrink-0 font-manrope text-xl font-bold tabular-nums text-foreground"><AnimatedNumber value={dq.score} />%</span>
-            </Link>
-          ) : (
-            // query สุขภาพข้อมูลพัง — โชว์ลิงก์เปล่าๆ แทนที่จะซ่อนหายไปเงียบๆ ยังกดไปเช็คที่ /health เองได้
-            <Link href="/health" className="surface flex shrink-0 items-center px-4 py-3 text-xs font-medium text-muted-foreground sm:w-64">
-              สุขภาพข้อมูล — ตรวจสอบไม่สำเร็จ ลองดูที่หน้ารายละเอียด
-            </Link>
-          )}
-        </div>
-
-        <WelcomeBar name={op.name} />
-
-        {/* ต้องดำเนินการ */}
-        <section className="space-y-3">
-        <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">ต้องดำเนินการ</h2>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {/* key รวม label ด้วยเผื่อ href ซ้ำกันในอนาคต — ใช้ href อย่างเดียวเสี่ยง key ซ้ำ React reconcile ผิดตัว */}
-          {actions.map((a) => {
-            // โทนแดง = ของค้าง/เกินกำหนดจริงตามที่กำหนดไว้ตอนสร้าง action นี้แล้ว — ไม่ได้คิดเงื่อนไขใหม่
-            const isUrgent = a.tone === "red" && a.count > 0;
-            return (
-              <Link key={`${a.href}|${a.label}`} href={a.href} className={ACTION_STYLE}>
-                {isUrgent && <span className="beam-ring" aria-hidden="true" />}
-                <HoverGlow tone={a.tone} />
-                <div className="relative z-10 flex items-center gap-3">
-                  <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${STAT_TILE_ACCENTS[a.tone].chip}`}>
-                    <a.icon className="h-[18px] w-[18px]" />
-                  </span>
-                  <span className="text-xs font-medium text-foreground">{a.label}</span>
-                </div>
-                <div className="relative z-10 flex flex-col items-end">
-                  <span className="kpi-value font-manrope tabular-nums text-foreground"><AnimatedNumber value={a.count} /></span>
-                  {a.sub && <span className="mt-0.5 text-2xs tabular-nums text-muted-foreground">{a.sub}</span>}
-                </div>
-              </Link>
-            );
-          })}
-        </div>
-        </section>
-
-        <section className="space-y-3">
-        <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">ภาพรวมทรัพย์สิน</h2>
-        <StatsGrid statusMap={statusMap} total={total} warrantyCount={alerts.warranty.length} />
-        </section>
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-          <StatusChart statusMap={statusMap} />
-          <CategoryChart data={categoryData} />
-        </div>
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-          <WarrantyAlert assets={warrantyAlerts} />
-          <RecentMovements movements={recentMovements} />
-        </div>
-        {/* query สรุป KPI พัง (.catch(() => null) ด้านบน) — ไม่ควรทำให้ทั้งหน้าแรก 500 แค่ซ่อนการ์ด
-            เสริมนี้ไปเงียบๆ เหมือนการ์ดสุขภาพข้อมูล */}
-        {kpiMonth && <KpiMonthCard data={kpiMonth} year={kpiMonth.summary.year} />}
+    <PageShell title="Dashboard" subtitle="ภาพรวมทรัพย์สิน IT ทั้งหมด">
+      <div className={`${geist.variable} ${geistMono.variable}`}>
+        <NxDashboard data={data} />
+      </div>
     </PageShell>
   );
 }

@@ -79,8 +79,6 @@ test("กราฟห้ามฮาร์ดโค้ดสี hex — ต้�
   const bad: string[] = [];
   for (const f of charts) {
     const src = code(f);
-    // category-chart ใช้ ramp 15 สีแบบ categorical ซึ่งเป็นกลางต่อธีมอยู่แล้ว — ยกเว้นโดยตั้งใจ
-    if (/category-chart/.test(f)) continue;
     if (/(fill|stroke)\s*=\s*["']#[0-9a-fA-F]{3,8}["']/.test(src)) bad.push(f);
   }
   assert.deepEqual(bad, [], "ใช้ CHART_COLOR / CHART_SERIES / CHART_STATUS_COLOR แทน:\n  " + bad.join("\n  "));

@@ -5869,3 +5869,69 @@ IT ตอบรับ 60/120/240 · แก้เสร็จ 120/240/480 | HIS �
 
 **ข้อสังเกตที่ยังไม่ได้แก้**: ลิงก์ "แท็บประเภทคำร้อง" ในการ์ด SLA เป็น `<a href>` โหลดหน้าใหม่ (ค่าที่พิมพ์ค้างหาย) — จะหายไปเองเมื่อทำงานที่ 1 ·
 ยังไม่ได้ทดสอบกดบันทึกในหน้าต่างแก้ไขประเภทคำร้อง และยังไม่ได้ทดสอบด้วยบัญชีที่ไม่ใช่แอดมิน
+
+---
+
+## Handoff 2569-10-03 — ธีมดาร์กมินิมอล (NAS → Dashboard) + สถานะงาน NAS — **แยกเป็น 2 สายงาน ทำคนละ session ได้**
+
+> ต่อจาก "Handoff 2569-10-02 (ค่ำ)" ด้านบน — หัวข้อนั้นบางส่วนล้าหลังแล้ว อ่านหัวข้อนี้เป็นสถานะล่าสุด
+> **commit แล้ว**: `303c61b1` (หน้า NAS + เครื่องคำนวณ RAID/Backup + สคริปต์ NAS) · **ยังไม่ได้ push**
+> **Dashboard ธีมใหม่ commit แล้ว** (commit ถัดจาก `303c61b1`) พร้อมลบคอมโพเนนต์ Dashboard เดิม 10 ไฟล์ — ทดสอบเบราว์เซอร์ครบ `tsc`/`npm test` 1436/1436 ผ่าน · **ทั้งสอง commit ยังไม่ได้ push**
+> ⚠️ `CLAUDE.md` ใน working tree มีงานของ session อื่นปนอยู่ ห้าม `git add -A`
+
+### การตัดสินใจของผู้ใช้ (ห้ามถามซ้ำ)
+- **ธีม "ดาร์กมินิมอล" ขยายไปทั้งแอปทีละหน้า** (ทาง ข — ไม่ใช่หน้าพิเศษเฉพาะ NAS) เริ่มจาก NAS → Dashboard แล้ว
+  หน้าถัดไปยังไม่ได้เลือก · หน้าที่ยังไม่ย้ายใช้ธีม Nexus เดิมไปก่อน
+- ธีมนี้ **ตามโหมดสว่าง/มืดของแอป** (`.dark` บน html) · ฟอนต์ Geist/Geist Mono โหลดผ่าน `next/font` ใน page.tsx ของหน้านั้น
+  (ภาษาไทยตกไป Noto Sans Thai) · ตัวเลขใหญ่น้ำหนัก 200 คือหัวใจของธีม — ต้องใช้ Geist เพราะ Noto Sans Thai บางสุดแค่ 300
+- Dashboard มี 2 ความหนาแน่น: **"สมดุล" (ค่าเริ่มต้น, กระดาน 3 คอลัมน์ ~2.1 จอที่ 1440×900)** และ **"เต็ม" (~3.5 จอ)**
+  สลับที่ปุ่มข้างนาฬิกา จำใน localStorage `dashboard:density` · แบบ "กระชับ" ผู้ใช้ตัดทิ้ง (แน่นเกิน)
+- แถบข้อความวิ่งเก็บไว้ (ปรับให้เข้าธีม: แคปซูลกระจก ขอบจาง หยุดเมื่อชี้)
+
+### สายงาน A — ปรับธีมเว็บหลัก (UI ล้วน ไม่แตะฐานข้อมูล)
+**ไฟล์ Dashboard (commit แล้ว)**: `src/app/(main)/dashboard/page.tsx` (เตรียมข้อมูล serialize ได้ทั้งหมดฝั่ง server),
+`src/components/dashboard/nx-dashboard.tsx` + `nx-dashboard.css` (ใหม่), `src/lib/category-routes.ts` (ใหม่ — แผนที่ code หมวด→หน้า,
+ไฟล์ธรรมดาเพราะห้าม export ค่าคงที่จากไฟล์ "use client" ไปใช้ฝั่ง server)
+- ตัวเลขแจ้งเตือนในแถบวิ่ง/การ์ดสุขภาพ = หมวดชุดเดียวกับกระดาน `/alerts` (`categoriesFor("board")`) + `notInspected`
+  (ตัวเลขแยก ไม่ใช่ list) → เร่งด่วน/เตือน/งานค้าง ตรงกับ `/alerts` แล้ว (ยืนยันกับข้อมูลจริง 84/48/225)
+- การ์ดประกันดึงทุกเครื่องในหน้าต่าง `WARRANTY_WINDOW_DAYS` (take 50) เพื่อวาดจุดบนเส้นเวลาครบ
+**งานค้างของสาย A (เรียงตามลำดับที่แนะนำ)**
+1. ~~commit Dashboard + ลบคอมโพเนนต์เดิม~~ — ทำแล้ว (ลบแล้ว:
+   `stats-grid` `status-chart` `category-chart` `warranty-alert` `recent-movements` `kpi-month-card` `welcome-bar` `alert-marquee`
+   `health-score-badge` `lazy-charts` (ใน `src/components/dashboard/`) — **ห้ามลบ `stat-detail-dialog`** (หน้าอื่นใช้ 9 จุด)
+   ) ข้อยกเว้น category-chart ใน `ui-conventions.test.ts` ลบแล้ว · `stat-detail-dialog` ยังอยู่ (หน้าอื่นใช้)
+2. **แยกไฟล์ธีมกลางก่อนย้ายหน้าที่ 3** — ตอนนี้ token + คลาสพื้นฐาน (`.nasx` = รากธีม, `nx-wrap/nx-card/nx-big/nx-note/nx-hero/nx-num/
+   nx-pill/nx-lgd/nx-chart/nx-ax...`) อยู่ใน `src/components/storage/nas-dark.css` ซึ่ง Dashboard import ข้ามโฟลเดอร์มาใช้
+   แนะนำ: ย้ายส่วนกลางไป `src/styles/nx-theme.css` (หรือ `components/nexus/`) ให้ nas-dark.css เหลือเฉพาะตัวเครื่อง/ถาด/แคปซูล/การ์ด NAS
+   · ระวังกับดัก: reset ปุ่มต้องเป็น `.nasx :where(button)` (specificity ต่ำ) ไม่งั้นทับ `.nx-chip` · สีบนภาพตัวเครื่องใช้ `--nx-d-*` คงที่ทั้งสองโหมด
+   · SVG ห้ามใส่ `var()` ใน presentation attribute (`fill=`/`stopColor=`) ต้องใช้ `style={{}}` · กราฟควรวัดความกว้างจริงด้วย ResizeObserver
+   แล้ววาด viewBox 1:1 (ไม่งั้นตัวหนังสือถูกย่อเหลือ ~9px เมื่อการ์ดแคบ — เคยเป็นปัญหาที่ผู้ใช้ทัก)
+   · ควรเขียน DESIGN.md หมวดใหม่ + ADR เรื่อง "ธีมดาร์กมินิมอลแทน Nexus ทีละหน้า"
+3. หน้า loading ของ Dashboard ยังเป็นโครงธีมเดิม
+4. เลือกหน้าถัดไปกับผู้ใช้ (ผู้ใช้ชอบให้ทำ mockup เต็มก่อนเสมอ แล้วค่อยลงมือ — ดูข้อ "วิธีทำ mockup" ด้านล่าง)
+
+**วิธีทำ mockup ที่ผู้ใช้พอใจ** (บทเรียนรอบนี้): ฝัง `nas-dark.css` ของหน้าจริงทั้งไฟล์ลงใน HTML + Google Fonts Geist
+— อย่าเขียน CSS ย่อใหม่เอง (รอบแรกทำแบบนั้นแล้วผู้ใช้ทักว่า "ไม่สวย ไม่ตรงธีม") · ใช้ตัวเลขจริงจาก production (ล็อกอิน Playwright
+`admin@semed.co.th` แล้วดึงข้อความ/ตาราง "ดูเป็นตาราง") · ใส่ปุ่ม "ดูขนาดเหมือนในแอป (มีแถบเมนู 272px)" ไว้วัดความยาวจริง
+· mockup ที่ผู้ใช้อนุมัติ: https://claude.ai/artifact/UfXrdFWjwvNBFe71xF7MHi (Dashboard) · https://claude.ai/artifact/JeAsxdToR3nZqTCFZYqbNF (การ์ด NAS)
+
+### สายงาน B — ระบบ NAS (ฐานข้อมูล + ช่องรับข้อมูล) — แผนเดิมใน "Handoff 2569-10-02 (ค่ำ)" ข้อ 5 ยังใช้ได้ทั้งหมด
+**เสร็จแล้ว (ใน `303c61b1`)**: หน้า `/network/nas` ธีมใหม่ + การ์ดวอลุ่ม/อุณหภูมิ/SMART/เหตุการณ์/ขยายความจุ/ตัวเลขเต้นเตือน
+ทุกตัวเลขมาจากข้อมูลจริง ส่วนที่ต้องสะสม (กราฟแนวโน้ม ≥14 วัน, เหตุการณ์ 30 วัน) ขึ้น "กำลังเก็บข้อมูล" แทนค่าสมมติ
+· `NasViewData` รับ `history`/`events`/`diskWarrantyYears` ไว้แล้ว — เฟส 1 แค่เติมจากฐานข้อมูล ไม่ต้องแก้หน้าจอ
+· ตัวแปลง `dsm-map.ts` รับส่วน `smart: { "sata1": { powerOnHours } }` แล้ว (+ `remainLifePct` เฉพาะ SSD — HDD ส่ง -1 → null)
+· สคริปต์ NAS ตัวใหม่ `scripts/nas-collector/nas-status.sh` (เพิ่ม smartctl อ่าน Power_On_Hours) — **ยังไม่ได้รันบน NAS จริง**
+  ต้องให้ผู้ใช้วางใน Task Scheduler แทนตัวเดิม กด Run แล้วดูว่า status.json มี `"smart"` ไหม (ไม่แน่ใจว่า DSM 7.2 มี smartctl ที่ /usr/bin)
+· อายุประกันดิสก์ตั้งต้น 3 ปี (IronWolf) — ยังไม่ได้ยืนยันจากใบรับประกัน
+**production ยังขึ้น "ยังไม่ได้เชื่อมต่อ NAS"** จนกว่าจะทำเฟส 1 (ตาราง NasDevice/NasDisk/NasPool/NasVolume/NasVolumeSnapshot +
+`POST /api/nas/report` + allowlist ใน proxy.ts + backup/restore) → เฟส 2 แจ้งเตือน (commit แยก) → เฟส 3 พยากรณ์
+· บล็อกเดิมเรื่อง migration ของ session PM **น่าจะหายแล้ว** (`20261003120000` ถูก commit ใน `71df35e9`) แต่ยังไม่ได้รัน
+  `npx prisma migrate status` ยืนยันว่า apply ลง production แล้ว — **เช็คก่อนเขียน migration ใหม่เสมอ** (timestamp ต้องหลัง 20261003120000)
+· สคริปต์ฝั่ง PC (`forward.ps1`/`setup.ps1`, PowerShell 5.1 ASCII ล้วน) ยังไม่ได้เขียน · ผู้ใช้ยังไม่ได้ทดสอบเปิดไฟล์ด้วยบัญชี `svc-nasstatus`
+
+### กับดักที่เจอรอบนี้
+- dev server ตอบ 404 ทุกหน้าใน (main) = แคช Turbopack ค้าง → ปิด dev แล้ว `rm -rf .next` · `tsc` ฟ้อง `.next/dev/types/validator.ts`
+  พังหลังฆ่า dev กลางทาง → ลบ `.next/dev/types` แล้วรันใหม่
+- แอปเลื่อนจอใน container ข้างใน ไม่ใช่ document — Playwright `full_page=True` ได้แค่จอเดียว ต้องหา element ที่ `overflow-y:auto`
+  แล้วขยาย viewport เท่า scrollHeight ก่อนถ่าย
+- bash heredoc ที่มีภาษาไทย/อักขระพิเศษบางตัวพัง (`unexpected EOF`) → เขียนสคริปต์ Python ลงไฟล์ด้วย Write แล้วค่อยรัน
