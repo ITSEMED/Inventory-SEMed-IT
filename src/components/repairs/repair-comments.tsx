@@ -11,7 +11,8 @@ import { useConfirm } from "@/components/ui/use-confirm";
 import { formatDateTime, cn } from "@/lib/utils";
 import { addRepairComment, deleteRepairComment } from "@/lib/actions/repairs";
 
-export type RepairCommentItem = { id: number; body: string; authorEmail: string | null; createdAt: string; internal: boolean };
+/** authorName = ชื่อที่หาได้จากอีเมล (หน้า server เติมให้) ไม่ส่งมา = แสดงอีเมลเหมือนเดิม · authorEmail=null คือข้อความจากผู้แจ้งในหน้าติดตาม */
+export type RepairCommentItem = { id: number; body: string; authorEmail: string | null; authorName?: string | null; createdAt: string; internal: boolean };
 export type RepairCommentTarget = { repairTicketId: number; repairRequestId?: never } | { repairRequestId: number; repairTicketId?: never };
 
 export function RepairComments({ target, comments, currentEmail, onChanged }: { target: RepairCommentTarget; comments: RepairCommentItem[]; currentEmail: string | null; onChanged?: () => void }) {
@@ -98,7 +99,7 @@ export function RepairComments({ target, comments, currentEmail, onChanged }: { 
                   ฝั่ง client ไม่ตรงกับที่ server ส่งมา → hydration error จริงบนหน้ารายละเอียดคำร้อง
                   (บั๊กเดิมที่บันทึกไว้ใน handoff 2569-09-04 ว่าเจอแล้วแต่ยังไม่ได้แก้) */}
               <div className="mt-1 flex items-center gap-1.5 text-2xs text-muted-foreground">
-                {c.authorEmail ?? "ไม่ทราบผู้เขียน"} · {formatDateTime(c.createdAt)}
+                <span title={c.authorEmail ?? undefined}>{c.authorEmail ? (c.authorName ?? c.authorEmail) : "ผู้แจ้ง (จากหน้าติดตาม)"}</span> · {formatDateTime(c.createdAt)}
                 {c.internal
                   ? <Badge variant="secondary" className="text-2xs">ภายใน</Badge>
                   : <Badge variant="active" className="text-2xs">ผู้แจ้งเห็นได้</Badge>}

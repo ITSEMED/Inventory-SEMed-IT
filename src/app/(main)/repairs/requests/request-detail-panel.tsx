@@ -13,6 +13,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Field } from "@/components/ui/field";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { usePrompt } from "@/components/ui/use-confirm";
+import { isDeclinedRequest } from "@/lib/request-declined";
 import { cn, formatDate, formatDateTime, TH_TIME_ZONE } from "@/lib/utils";
 import {
   updateRequestStatus, setRequestUrgency, setRequestImpact, assignRequest, setRequestResolution,
@@ -68,12 +69,14 @@ const ACTION_ICON: Record<QuickAction["kind"], ReactNode> = {
  * ลำดับการอ่าน: อาการ → ใครแจ้ง ที่ไหน → อยู่ขั้นไหน + ทำอะไรต่อ → เวลาที่เหลือ → ที่เหลือเป็นแถวคู่สูงเท่ากัน
  * แบบที่อนุมัติ: docs/mockups/requests-board-nx-minimal.html
  */
-export function RequestDetailPanel({ request, staff, vendorNames, comments, currentEmail, existingIncidentId, streamOptions, onCommentsChanged }: {
+export function RequestDetailPanel({ request, staff, vendorNames, comments, currentEmail, existingIncidentId, streamOptions, hadPause, onCommentsChanged }: {
   request: Row; staff: Staff[]; vendorNames: string[]; comments: RepairCommentItem[]; currentEmail: string | null;
   /** เคยถูกยกระดับเป็นเหตุขัดข้องระบบ (KPI M3) ไปแล้วหรือยัง — null = ยังไม่เคย */
   existingIncidentId?: number | null;
   /** ประเภทคำร้องที่เปิดใช้งานอยู่ — ใช้ทำเมนู "ย้ายประเภท" (ไม่ส่งมา = ซ่อน) */
   streamOptions?: { code: string; name: string }[];
+  /** เคยเข้าขั้น "รออะไหล่" จริงไหม (มีช่วงหยุดนาฬิกา) — ใช้บอกบนรางว่าขั้นนั้นผ่านจริงหรือไม่ได้ใช้ */
+  hadPause?: boolean;
   onCommentsChanged?: () => void;
 }) {
   const router = useRouter();
@@ -114,6 +117,11 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
   const tone = stageVar(accent);
   // เวลาที่ระบบเก็บจริงมีแค่ 3 จุด — ขั้นที่ไม่มีเวลาห้ามเดา
   const timeOf = (key: string) => (key === "new" ? request.createdAt : key === "reviewing" ? request.respondedAt : key === "closed" ? request.closedAt : null);
+  const declined = isDeclinedRequest(request);
+  // หลักฐานว่าใบนี้เคยอยู่ขั้นนั้นจริง — เดิมทุกขั้นที่อยู่ก่อนขั้นปัจจุบันขึ้น "ผ่านแล้ว" หมด ใบที่ปิดตรงจากขั้นตรวจสอบจึงดูเหมือน
+  // เคยรออะไหล่และส่งซ่อม · null = ระบบไม่ได้เก็บไว้ (ขั้นรอทดสอบของ HIS/CRM) แสดงเป็น "—" ไม่เดา
+  const evidenceOf = (key: string): boolean | null =>
+    key === "waiting_parts" ? !!hadPause : key === "converted" ? !!request.convertedTicket : key === "testing" ? null : true;
 
   function apply(fn: () => Promise<{ success: boolean; error?: string }>, ok?: string) {
     start(async () => { const r = await fn(); if (r.success) { if (ok) toast.success(ok); router.refresh(); } else toast.error(r.error ?? "ผิดพลาด"); });
@@ -196,6 +204,7 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
           <div>
             <span className="nxr-st" style={{ "--c": tone } as CSSProperties}><span className="nxr-dot" aria-hidden="true" />{statusLabel(request.status)}</span>
             <span className={cn("nxr-pr", request.priority)} title={priorityOriginTitle(request)}>ความสำคัญ {prioLabel(request.priority)}</span>
+            {declined && <span className="nxr-tag sig" style={{ "--c": "var(--nx-crit)" } as CSSProperties}>ไม่รับดำเนินการ</span>}
             {request.streamCode !== "it_support" && <span className="nxr-tag strong">{request.streamName}</span>}
             {request.problemTypes.map((pt) => <span key={pt} className="nxr-tag">{pt}</span>)}
             {request.overdue && <span className="nxr-tag sig" style={{ "--c": "var(--nx-crit)" } as CSSProperties}>เกินกำหนดแก้ไข</span>}
@@ -314,15 +323,17 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
               <ol>
                 {steps.map((s, i) => {
                   const at = timeOf(s.key);
-                  const state = i < current ? "ok" : i === current ? "now" : "";
+                  const ev = i < current ? evidenceOf(s.key) : true;
+                  const state = i < current ? (ev === true ? "ok" : "skip") : i === current ? "now" : "";
                   return (
                     <li key={s.key} className={state} aria-current={i === current ? "step" : undefined}>
                       <i aria-hidden="true" />
                       <div className="lab">
-                        <b>{statusLabel(s.key) === STATUS_META[s.key]?.label ? s.label : statusLabel(s.key)}</b>
+                        <b>{s.key === "closed" && declined ? "ไม่รับดำเนินการ" : statusLabel(s.key) === STATUS_META[s.key]?.label ? s.label : statusLabel(s.key)}</b>
                         <span>
                           {at ? SHORT_DT.format(new Date(at))
                             : state === "ok" ? "ผ่านแล้ว"
+                            : state === "skip" ? (ev === false ? "ไม่ได้ใช้ขั้นนี้" : "—")
                             : state === "now" ? (closed ? "เสร็จแล้ว" : "ตอนนี้อยู่ขั้นนี้")
                             : "ยังไม่ถึง"}
                         </span>

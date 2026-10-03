@@ -519,3 +519,8 @@
   .nxr-rail .lab b { font-size: 13px; }
   .nxr-rail li:not(.now) .lab span { display: none; }
 }
+
+/* ── รางขั้นของงาน: ขั้นที่ใบนี้ไม่ได้ผ่านจริง (ปิดตรงโดยไม่รออะไหล่/ไม่ส่งซ่อม) — จุดโปร่งขอบประ ไม่ใช่จุดทึบ "ผ่านแล้ว" ── */
+.nxr-rail li.skip i { background: var(--nx-surface); border: 2px dashed rgb(var(--nx-w) / 0.32); }
+/* ปุ่มหัวหน้ารายละเอียด (กลับกระดาน / พิมพ์ใบรับแจ้ง) สูง 42px ต่ำกว่าเกณฑ์สัมผัส 44px บนจอแคบ */
+@media (max-width: 860px) { .nxr-link { min-height: 44px; } }

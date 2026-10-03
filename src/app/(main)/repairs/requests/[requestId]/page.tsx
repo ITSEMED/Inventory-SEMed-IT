@@ -12,6 +12,10 @@ import { getOperator } from "@/lib/actions/_session";
 import { toRow } from "../row-mapper";
 import { RequestDetailPanel } from "../request-detail-panel";
 import { STATUS_META, PRIORITY_META } from "../shared";
+import { getNameMap } from "@/lib/user-names.server";
+import { resolveName } from "@/lib/user-names";
+import { isProgrammerStream, streamBoardHref } from "@/lib/programmer-workflow";
+import { NavActiveOverride } from "@/components/layout/nav-active-override";
 
 export const dynamic = "force-dynamic";
 
@@ -50,7 +54,8 @@ export default async function RequestDetailPage({ params }: { params: Promise<{ 
   const signed = await getSignedUrls(request.attachments ?? []);
   const row = toRow(request, cfg, now, signed, bh.config);
 
-  const comments = request.comments.map((c) => ({ id: c.id, body: c.body, authorEmail: c.authorEmail, createdAt: c.createdAt.toISOString(), internal: c.internal }));
+  const commentNames = await getNameMap(request.comments.map((c) => c.authorEmail));
+  const comments = request.comments.map((c) => ({ id: c.id, body: c.body, authorEmail: c.authorEmail, authorName: resolveName(commentNames, c.authorEmail), createdAt: c.createdAt.toISOString(), internal: c.internal }));
 
   const sm = STATUS_META[row.status] ?? STATUS_META.new;
   const pm = PRIORITY_META[row.priority] ?? PRIORITY_META.medium;
@@ -67,6 +72,8 @@ export default async function RequestDetailPage({ params }: { params: Promise<{ 
         <BusinessHoursProvider value={toBusinessHoursDto(bh.config)}>
         <div className="nasx">
         <NxFx />
+        {/* ใบ HIS/CRM ใช้ URL นี้ร่วมกับ IT — บอกแถบเมนูให้ไฮไลต์เมนูของระบบนั้นแทน "คำร้องแจ้งปัญหา" */}
+        {isProgrammerStream(row.streamCode) && <NavActiveOverride href={streamBoardHref(row.streamCode)} />}
         <RequestDetailPanel
           request={row}
           staff={staff}
@@ -75,6 +82,7 @@ export default async function RequestDetailPage({ params }: { params: Promise<{ 
           currentEmail={operator.email}
           existingIncidentId={existingIncident?.id ?? null}
           streamOptions={streams}
+          hadPause={request.pauses.length > 0}
         />
         </div>
         </BusinessHoursProvider>

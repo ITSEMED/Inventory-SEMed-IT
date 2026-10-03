@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { normalizeTrackToken, TRACK_TOKEN_LENGTH } from "@/lib/track-token";
+import { isDeclinedRequest } from "@/lib/request-declined";
 
 export const runtime = "nodejs";
 
@@ -46,6 +47,11 @@ export async function POST(
     // stream บางประเภทปิดการเก็บคะแนนไว้ (ตั้งค่าที่ /settings/service-desk) — เคารพค่านั้น
     if (existing.stream && !existing.stream.collectRating) {
       return NextResponse.json({ success: false, error: "คำร้องประเภทนี้ไม่เปิดให้คะแนน" }, { status: 400 });
+    }
+
+    // ใบที่ไม่รับดำเนินการไม่มีบริการให้ประเมิน — คะแนนที่ได้จะไปปนค่าเฉลี่ยความพึงพอใจของงานที่ทำจริง
+    if (isDeclinedRequest(existing)) {
+      return NextResponse.json({ success: false, error: "คำร้องนี้ไม่ได้รับดำเนินการ จึงไม่เปิดให้คะแนน" }, { status: 400 });
     }
 
     if (existing.rating != null) {

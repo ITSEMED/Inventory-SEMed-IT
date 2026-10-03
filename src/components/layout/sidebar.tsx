@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import "@/styles/nx-theme.css";
 import "@/styles/nx-shell.css";
+import { useNavActiveOverride } from "./nav-active-override";
 
 const RAIL_KEY = "sidebar-rail-collapsed";
 const GROUPS_KEY = "sidebar-collapsed-groups";
@@ -281,7 +282,9 @@ export function Sidebar({ isAdmin, isActive = true, roleNames = [], email, name,
     document.documentElement.style.setProperty("--sidebar-w", rail ? RAIL_W : FULL_W);
   }, [rail]);
 
-  const activeHref = findActiveHref(pathname);
+  // หน้าที่ URL ไม่บอกเมนูของตัวเอง (ใบ HIS/CRM ที่ /repairs/requests/[id]) แจ้งผ่าน NavActiveOverride
+  const navOverride = useNavActiveOverride();
+  const activeHref = navOverride ?? findActiveHref(pathname);
 
   // พับทุกกลุ่มหมดทุกครั้งที่โหลดเว็บ (2569-09-21) — **ตั้งใจไม่จำสถานะข้ามการโหลด** ต่างจาก rail
   // ด้านบนที่ยังจำอยู่ ล็อกอินเข้ามาต้องเจอเมนูสะอาดเสมอ จุดเข้าเริ่มต้นคือ Dashboard ซึ่งถูกปักไว้

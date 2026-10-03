@@ -154,6 +154,7 @@ export default async function RepairTicketPage({ params }: { params: Promise<{ t
   const receiverNames = Array.from(new Set(employees.map((e) => e.fullName))).sort();
   // ชื่อผู้ทำรายการในแท็บ "ประวัติ" — query ได้หลังรู้ว่ามี log อะไรบ้าง
   const auditNameMap = await getNameMap(auditLog.map((l) => l.byEmail));
+  const commentNameMap = await getNameMap(ticket.comments.map((c) => c.authorEmail));
   const repairTrendPoints = buildAssetRepairTrend(repairHistoryRows, Date.now());
   // ส่วนต่างค่าใช้จ่ายจริงเทียบประมาณการ — แสดงเฉพาะตอนปิดงานแล้วและมีทั้งสองค่า
   // L3: อายุงานที่ค้าง — ใบไม่ได้เก็บเวลาที่เข้าสถานะ "รออะไหล่" จึงนับจากวันเปิดใบ (บอกตามจริงว่านับจากเปิดใบ)
@@ -485,7 +486,7 @@ export default async function RepairTicketPage({ params }: { params: Promise<{ t
                 <RepairComments
                   target={{ repairTicketId: ticket.id }}
                   currentEmail={operator.email}
-                  comments={ticket.comments.map((c) => ({ id: c.id, body: c.body, authorEmail: c.authorEmail, createdAt: c.createdAt.toISOString(), internal: c.internal }))}
+                  comments={ticket.comments.map((c) => ({ id: c.id, body: c.body, authorEmail: c.authorEmail, authorName: resolveName(commentNameMap, c.authorEmail), createdAt: c.createdAt.toISOString(), internal: c.internal }))}
                 />
               ),
             },

@@ -29,6 +29,8 @@ type RequestWithRelations = {
   ratingComment: string | null;
   /** ประเภทคำร้อง — ตัดสินว่าจะโชว์ขั้นตอนของงานซ่อมหรือของงานซอฟต์แวร์ */
   streamCode: string;
+  /** ปิดด้วย "ไม่รับดำเนินการ" — ไม่มีขั้นซ่อม/แก้ไข และไม่ขอคะแนน (เหตุผลอยู่ในกล่องคุย) */
+  declined: boolean;
   /** ผู้แจ้งกดยืนยันเองแล้วหรือยัง (มีความหมายเฉพาะขั้น "รอทดสอบ/ยืนยัน") */
   reporterConfirmedAt: Date | null;
   /** วันที่โปรแกรมเมอร์ประเมิน+ยืนยันเองว่าจะแก้เสร็จ — มีความหมายเฉพาะ stream non-it_support */
@@ -73,7 +75,16 @@ function buildSteps(request: RequestWithRelations, assignedToName: string | null
   const sentOut = done || (!!ticket && isOpenRepairStatus(ticket.status));
   const sentOutside = sentOut && ticket?.type !== "internal";
 
-  return [
+  // ไม่รับดำเนินการ: ไม่เคยมีงานซ่อมเกิดขึ้น — เหลือแค่ ส่ง → รับเรื่อง → ไม่รับ
+  if (request.declined) {
+    return [
+      { key: "submitted", title: "ส่งแจ้งซ่อม", icon: Circle, reached: true, timestamp: request.createdAt },
+      { key: "received", title: "รับเรื่องแล้ว", icon: Clock, reached: true, timestamp: request.updatedAt, subtitle: "รับเรื่องโดยฝ่าย IT" },
+      { key: "completed", title: "ไม่รับดำเนินการ", icon: PackageCheck, reached: true, timestamp: request.updatedAt, subtitle: "ดูเหตุผลในกล่องข้อความด้านล่าง" },
+    ];
+  }
+
+  const all: Step[] = [
     {
       key: "submitted",
       title: "ส่งแจ้งซ่อม",
@@ -113,6 +124,8 @@ function buildSteps(request: RequestWithRelations, assignedToName: string | null
       timestamp: done ? ticket?.returnedDate ?? request.updatedAt : null,
     },
   ];
+  // ปิดงานโดยไม่เคยเปิดใบซ่อม = ไม่เคยมีขั้น "ส่งซ่อมอยู่" — เดิมขั้นนี้ติ๊กถูกตามไปด้วยทั้งที่เครื่องไม่เคยออกจากโต๊ะ
+  return done && !ticket ? all.filter((s) => s.key !== "sent_out") : all;
 }
 
 /** ข้อความในกล่องคุย — ของผู้แจ้ง (fromReporter) หรือของเจ้าหน้าที่ที่ตั้งใจตอบผู้แจ้ง */
@@ -130,6 +143,14 @@ function buildProgrammerSteps(request: RequestWithRelations, assignedToName: str
   const received = request.status !== "new";
   const working = closed || request.status === "reviewing" || request.status === "testing";
   const awaiting = closed || request.status === "testing";
+
+  if (request.declined) {
+    return [
+      { key: "submitted", title: "ส่งคำร้อง", icon: Circle, reached: true, timestamp: request.createdAt },
+      { key: "received", title: "รับเรื่องแล้ว", icon: Clock, reached: true, timestamp: request.updatedAt },
+      { key: "completed", title: "ไม่รับดำเนินการ", icon: PackageCheck, reached: true, timestamp: request.updatedAt, subtitle: "ดูเหตุผลในกล่องข้อความด้านล่าง" },
+    ];
+  }
 
   return [
     { key: "submitted", title: "ส่งคำร้อง", icon: Circle, reached: true, timestamp: request.createdAt },
@@ -247,7 +268,7 @@ export function StatusTracker({ request, assignedToName, waitingPartsLabel, comm
       {request.trackToken && <ReplyThread trackToken={request.trackToken} comments={comments} />}
 
       {/* Rating widget */}
-      {completed && request.trackToken && (
+      {completed && !request.declined && request.trackToken && (
         <RatingWidget
           endpoint={`/api/track/${request.trackToken}/rate`}
           existingRating={request.rating}

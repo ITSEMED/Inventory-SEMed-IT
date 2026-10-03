@@ -11,6 +11,7 @@ import { pickBulkTargets } from "./repair-requests.pure";
 import type { RequestPriority, RequestStatus } from "@prisma/client";
 import { STATUS_META } from "@/app/(main)/repairs/requests/shared";
 import { IT_SUPPORT_STREAM_ID } from "@/lib/stream-config";
+import { DECLINE_PREFIX, isDeclinedRequest } from "@/lib/request-declined";
 import { computePriority } from "@/lib/request-priority";
 import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
 
@@ -101,7 +102,7 @@ async function syncRequestPause(
 export async function updateRequestStatus(id: number, status: RequestStatusValue): Promise<ActionResult> {
   try {
     const op = await requireCap("repair:update");
-    const before = await prisma.repairRequest.findUnique({ where: { id }, select: { status: true, respondedAt: true, streamId: true } });
+    const before = await prisma.repairRequest.findUnique({ where: { id }, select: { status: true, respondedAt: true, streamId: true, resolutionNote: true } });
     // "รออะไหล่" มีความหมายเฉพาะงานที่ต้องสั่งของ (ใบซ่อม IT) — คำร้อง HIS/CRM ไม่มีทางเข้าสถานะนี้ได้
     if (status === "waiting_parts" && before?.streamId !== IT_SUPPORT_STREAM_ID) {
       return { success: false, error: "สถานะ \"รออะไหล่\" ใช้ได้เฉพาะคำร้องของฝ่าย IT support เท่านั้น" };
@@ -122,6 +123,8 @@ export async function updateRequestStatus(id: number, status: RequestStatusValue
     // เปิดเคสใหม่) ต้องล้างธงเสมอ ไม่งั้นรอบถัดไปจะขึ้นว่ายืนยันแล้วทั้งที่ยังไม่มีใครยืนยัน
     // (กติกาเดียวกับ closedAt ตอน reopen — ดู docs/adr/0011)
     const reporterConfirmedAt = status === "testing" ? undefined : null;
+    // เปิดเคสที่เคย "ไม่รับ" กลับมาทำ → ล้างเหตุผลที่ไม่รับทิ้ง ไม่งั้นปิดรอบถัดไปจะยังถูกมองว่าเป็นใบที่ไม่รับ (ดู lib/request-declined.ts)
+    const clearDeclineNote = status !== "closed" && isDeclinedRequest({ status: before?.status ?? "", resolutionNote: before?.resolutionNote });
     await prisma.repairRequest.update({
       where: { id },
       data: {
@@ -129,6 +132,7 @@ export async function updateRequestStatus(id: number, status: RequestStatusValue
         ...(closedAt !== undefined ? { closedAt } : {}),
         ...(respondedAt !== undefined ? { respondedAt } : {}),
         ...(reporterConfirmedAt !== undefined ? { reporterConfirmedAt } : {}),
+        ...(clearDeclineNote ? { resolutionNote: null } : {}),
       },
     });
     // นาฬิกา SLA หยุด/เดินต่อตามสถานะใหม่ (ดู syncRequestPause)
@@ -158,8 +162,8 @@ export async function declineRequest(id: number, reason: string): Promise<Action
     if (cur.convertedTicket) return { success: false, error: "คำร้องนี้เปิดใบซ่อมไปแล้ว ไม่สามารถปฏิเสธได้" };
     const r = await updateRequestStatus(id, "closed");
     if (!r.success) return r;
-    await prisma.repairComment.create({ data: { repairRequestId: id, body: `ไม่รับดำเนินการ: ${why}`, authorEmail: op.email, internal: false } });
-    await prisma.repairRequest.update({ where: { id }, data: { resolutionNote: `ไม่รับดำเนินการ: ${why}` } });
+    await prisma.repairComment.create({ data: { repairRequestId: id, body: `${DECLINE_PREFIX} ${why}`, authorEmail: op.email, internal: false } });
+    await prisma.repairRequest.update({ where: { id }, data: { resolutionNote: `${DECLINE_PREFIX} ${why}` } });
     await auditRequest(id, "update", `ไม่รับดำเนินการ: ${why.slice(0, 120)}`, op.email);
     revalidateRequestPaths();
     return { success: true };
@@ -419,6 +423,12 @@ export async function transferRequestStream(id: number, targetStreamCode: string
     if (!req) return { success: false, error: "ไม่พบคำร้อง" };
     if (!target) return { success: false, error: "ไม่พบประเภทคำร้องปลายทาง (หรือถูกปิดใช้งานอยู่)" };
     if (req.streamId === target.id) return { success: false, error: "คำร้องอยู่ในประเภทนี้อยู่แล้ว" };
+    // ทะเบียนเหตุขัดข้องเป็นต้นทางของ KPI M3 ของฝ่าย IT — ใบที่ยกระดับแล้วย้ายไป HIS/CRM จะทำให้ M3 ผูกกับงานคนละประเภท
+    // (escalateRequestToIncident กันขาเข้าไว้แล้ว ตรงนี้กันขาออก)
+    if (target.id !== IT_SUPPORT_STREAM_ID) {
+      const incident = await prisma.systemIncident.findFirst({ where: { repairRequestId: id, deletedAt: null }, select: { id: true } });
+      if (incident) return { success: false, error: "คำร้องนี้ยกระดับเป็นเหตุขัดข้องระบบแล้ว ย้ายประเภทไม่ได้ — ลบเหตุขัดข้องที่ผูกอยู่ก่อน (หน้า เหตุขัดข้องระบบ)" };
+    }
     if (req.convertedTicketId) {
       return { success: false, error: "คำร้องที่เปิดใบซ่อมไปแล้วย้ายประเภทไม่ได้ — ต้องยกเลิกใบซ่อมก่อน" };
     }
@@ -484,7 +494,7 @@ export async function bulkUpdateRequestStatus(ids: number[], status: Exclude<Req
 
     const rows = await prisma.repairRequest.findMany({
       where: { id: { in: ids }, deletedAt: null },
-      select: { id: true, status: true, requestNo: true, respondedAt: true, streamId: true },
+      select: { id: true, status: true, requestNo: true, respondedAt: true, streamId: true, resolutionNote: true },
     });
     let targets = new Set(pickBulkTargets(rows, "status"));
     // เหมือนกับ updateRequestStatus เดี่ยว — "รออะไหล่" ใช้ได้เฉพาะคำร้อง IT support
@@ -513,6 +523,7 @@ export async function bulkUpdateRequestStatus(ids: number[], status: Exclude<Req
           ...(closedAt !== undefined ? { closedAt } : {}),
           ...(respondedAt !== undefined ? { respondedAt } : {}),
           ...(reporterConfirmedAt !== undefined ? { reporterConfirmedAt } : {}),
+          ...(status !== "closed" && isDeclinedRequest(r) ? { resolutionNote: null } : {}),
         },
       });
       await syncRequestPause(prisma, r.id, status, op.email);

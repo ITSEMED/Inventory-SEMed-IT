@@ -306,7 +306,8 @@ export function RequestsInbox({ requests, staff, serverNow, labels, currentEmail
     [baseSearched, streamFilter]
   );
   const mineCount = useMemo(
-    () => (currentEmail ? streamScoped.filter((r) => r.assignedToEmail === currentEmail).length : 0),
+    // นับเฉพาะงานที่ยังไม่ปิด — ตัวเลขนี้วางคู่กับ "งานค้างตอนนี้" เดิมนับใบที่ปิดแล้วด้วยจึงขึ้น 20 ทั้งที่งานค้างมี 9
+    () => (currentEmail ? streamScoped.filter((r) => r.assignedToEmail === currentEmail && r.status !== "closed").length : 0),
     [streamScoped, currentEmail]
   );
   const scoped = useMemo(

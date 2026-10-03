@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { normalizeTrackToken, TRACK_TOKEN_LENGTH } from "@/lib/track-token";
 import { Cpu, SearchX, Search } from "lucide-react";
 import { StatusTracker } from "./status-tracker";
+import { isDeclinedRequest } from "@/lib/request-declined";
 import { getAppSettings } from "@/lib/actions/app-settings";
 import { getTicketConfig } from "@/lib/ticket-config";
 import { PublicShell } from "@/components/public/public-shell";
@@ -49,6 +50,7 @@ export default async function TrackPage({
             rating: true, ratingComment: true,
             reporterConfirmedAt: true,
             committedDueDate: true,
+            resolutionNote: true, // ใช้ตัดสินว่าเป็นใบที่ไม่รับเท่านั้น ไม่ส่งข้อความลง client
             // ประเภทคำร้อง — หน้านี้ต้องรู้ว่าจะโชว์ขั้นตอนของงานซ่อมหรืองานซอฟต์แวร์ (ดู status-tracker)
             stream: { select: { code: true } },
             // เฉพาะข้อความที่ตั้งใจให้ผู้แจ้งเห็น (internal=false) — โน้ตภายในของเจ้าหน้าที่ห้ามหลุดมาที่นี่
@@ -97,6 +99,7 @@ export default async function TrackPage({
       reporterConfirmedAt: request.reporterConfirmedAt,
       committedDueDate: request.committedDueDate,
       streamCode: request.stream.code,
+      declined: isDeclinedRequest(request),
       department: request.department,
       convertedTicket: request.convertedTicket,
     }
