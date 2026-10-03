@@ -241,6 +241,66 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
           </div>
         )}
 
+        {/* ── ประเมินความสำคัญ — อยู่บนสุด: IT ต้องตรวจก่อนลงมือว่าระดับที่ผู้แจ้งให้มาตรงจริงไหม (docs/adr/0018)
+            "ผลกระทบ" = คำให้การของผู้แจ้ง · "โอกาสลาม" = แกนของ IT · ความสำคัญ = ระบบคำนวณจากสองแกน และใช้กำหนดเวลา SLA ── */}
+        <section className={cn("nx-card nxr-assess", !request.urgency && "todo")}>
+          <div className="hd">
+            <h2>ประเมินความสำคัญ</h2>
+            <p>
+              {request.urgency
+                ? "IT ประเมินแล้ว แก้ได้ถ้าสถานการณ์เปลี่ยน"
+                : "IT ยังไม่ได้ประเมิน ตรวจว่าระดับที่ผู้แจ้งให้มาตรงกับของจริงไหม แล้วเลือกโอกาสลาม"}
+            </p>
+          </div>
+          <div className="row">
+            <Field label="ผลกระทบ (ผู้แจ้งกรอก)" hint="แก้ได้ แต่ต้องระบุเหตุผล">
+              <Select value={impactDraft} onChange={(e) => setImpactDraft(e.target.value as PriorityLevel)}>
+                <option value="high">{IMPACT_META.high.label}</option>
+                <option value="medium">{IMPACT_META.medium.label}</option>
+                <option value="low">{IMPACT_META.low.label}</option>
+              </Select>
+            </Field>
+            <span className="op" aria-hidden="true">×</span>
+            <Field label="โอกาสลาม (IT ประเมิน)" hint="ถ้าไม่แตะตอนนี้จะลามต่อ เลยเดดไลน์ หรือเสี่ยงข้อมูลเสียหายไหม">
+              <Select
+                defaultValue={request.urgency ?? ""}
+                onChange={(e) => e.target.value && apply(() => setRequestUrgency(request.id, e.target.value as RequestPriority), "ประเมินแล้ว")}
+              >
+                {!request.urgency && <option value="">ยังไม่ประเมิน</option>}
+                <option value="high">{URGENCY_META.high.label} · ลามต่อ มีเดดไลน์ หรือเสี่ยงข้อมูล</option>
+                <option value="medium">{URGENCY_META.medium.label} · ไม่ลาม แต่ต้องทำเร็ว ๆ นี้</option>
+                <option value="low">{URGENCY_META.low.label} · รอคิวได้</option>
+              </Select>
+            </Field>
+            <span className="op" aria-hidden="true">=</span>
+            <div className="res">
+              <span>ความสำคัญ</span>
+              <b className={request.priority}>{prioLabel(request.priority)}</b>
+              <small>ใช้กำหนดเวลา SLA</small>
+            </div>
+          </div>
+          {impactDraft !== request.impact && (
+            <div className="nxr-reason">
+              <Field label="เหตุผลที่แก้ผลกระทบ" required hint={`แก้แล้วความสำคัญจะกลายเป็น "${prioLabel(computePriority(impactDraft, (request.urgency as PriorityLevel) ?? null))}"`}>
+                <Input value={impactReason} onChange={(e) => setImpactReason(e.target.value)} />
+              </Field>
+              <Button variant="secondary" loading={pending}
+                onClick={() => apply(async () => {
+                  const r = await setRequestImpact(request.id, impactDraft as RequestPriority, impactReason);
+                  if (r.success) setImpactReason("");
+                  return r;
+                }, "แก้ผลกระทบแล้ว")}>
+                บันทึกการแก้ไข
+              </Button>
+            </div>
+          )}
+          {request.urgencyAssessedByEmail && request.urgencyAssessedAt && (
+            <p className="nx-note">
+              ประเมินโดย {staff.find((x) => x.email === request.urgencyAssessedByEmail)?.fullName ?? request.urgencyAssessedByEmail} เมื่อ {formatDateTime(request.urgencyAssessedAt)}
+            </p>
+          )}
+        </section>
+
         <div className="nxr-dt">
           {/* ── ขั้นของงาน + ทำอะไรต่อ ── */}
           <section className="nx-card stage">
@@ -288,7 +348,7 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
                 </>
               ) : (
                 <>
-                  <p>ทำอะไรต่อ</p>
+                  <p><b>ขั้นถัดไป</b> กดปุ่มที่ตรงกับสิ่งที่เกิดขึ้นจริง ระบบจะย้ายขั้นของงานให้</p>
                   {actions.map((a, i) => (
                     <button key={a.key} type="button" className={cn("nxr-do", i === 0 && "pri")} disabled={pending} onClick={() => runAction(a)}>
                       <span className="ic">{a.status === "waiting_parts" ? <CirclePause aria-hidden="true" /> : a.status === "closed" ? <Check aria-hidden="true" /> : ACTION_ICON[a.kind]}</span>
@@ -378,12 +438,13 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
           {/* ── ความคิดเห็น | สรุปวิธีแก้ ── */}
           <section className="nx-card">
             <h2>ความคิดเห็น</h2>
+            <p className="nx-note">โน้ตคุยกันในทีม ผู้แจ้งไม่เห็น ถ้าต้องการตอบผู้แจ้งให้ติ๊กช่องตอบผู้แจ้งก่อนส่ง</p>
             <RepairComments target={{ repairRequestId: request.id }} comments={comments} currentEmail={currentEmail} onChanged={onCommentsChanged} />
           </section>
 
           <section className="nx-card fill">
             <h2>สรุปวิธีแก้</h2>
-            <Field label="สรุปวิธีแก้และผลการดำเนินการ" hint="ใช้ตอนปิดงานและเก็บเป็นประวัติ บันทึกแยกจากความคิดเห็น">
+            <Field label="แก้อย่างไร ผลเป็นอย่างไร" hint="เขียนตอนปิดงาน เก็บเป็นประวัติไว้ดูเมื่อเจอปัญหาเดิมอีก (คนละช่องกับความคิดเห็น)">
               <Textarea value={note} onChange={(e) => setNote(e.target.value)} rows={4} />
             </Field>
             <div className="nxr-send">
@@ -392,57 +453,12 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
             </div>
           </section>
 
-          {/* ── ความสำคัญ | การจัดการอื่น ── */}
-          <section className="nx-card">
-            <h2>ความสำคัญของคำร้อง</h2>
-            {/* ประเมินร่วมสองแกน (docs/adr/0018): "ผลกระทบ" = คำให้การของผู้แจ้ง · "โอกาสลาม" = แกนของ IT */}
-            <div className="nxr-f2">
-              <Field label="ผลกระทบ (ผู้แจ้งกรอก)" hint="แก้ได้ แต่ต้องระบุเหตุผล">
-                <Select value={impactDraft} onChange={(e) => setImpactDraft(e.target.value as PriorityLevel)}>
-                  <option value="high">{IMPACT_META.high.label}</option>
-                  <option value="medium">{IMPACT_META.medium.label}</option>
-                  <option value="low">{IMPACT_META.low.label}</option>
-                </Select>
-              </Field>
-              <Field label="โอกาสลาม (IT ประเมิน)" hint="ถ้าไม่แตะตอนนี้จะลามต่อ เลยเดดไลน์ หรือเสี่ยงข้อมูลเสียหายไหม">
-                <Select
-                  defaultValue={request.urgency ?? ""}
-                  onChange={(e) => e.target.value && apply(() => setRequestUrgency(request.id, e.target.value as RequestPriority), "ประเมินแล้ว")}
-                >
-                  {!request.urgency && <option value="">ยังไม่ประเมิน</option>}
-                  <option value="high">{URGENCY_META.high.label} · ลามต่อ มีเดดไลน์ หรือเสี่ยงข้อมูล</option>
-                  <option value="medium">{URGENCY_META.medium.label} · ไม่ลาม แต่ต้องทำเร็ว ๆ นี้</option>
-                  <option value="low">{URGENCY_META.low.label} · รอคิวได้</option>
-                </Select>
-              </Field>
-            </div>
-            {impactDraft !== request.impact && (
-              <div className="nxr-reason">
-                <Field label="เหตุผลที่แก้ผลกระทบ" required hint={`แก้แล้วความสำคัญจะกลายเป็น "${prioLabel(computePriority(impactDraft, (request.urgency as PriorityLevel) ?? null))}"`}>
-                  <Input value={impactReason} onChange={(e) => setImpactReason(e.target.value)} />
-                </Field>
-                <Button variant="secondary" loading={pending}
-                  onClick={() => apply(async () => {
-                    const r = await setRequestImpact(request.id, impactDraft as RequestPriority, impactReason);
-                    if (r.success) setImpactReason("");
-                    return r;
-                  }, "แก้ผลกระทบแล้ว")}>
-                  บันทึกการแก้ไข
-                </Button>
-              </div>
-            )}
-            <p className="nx-note">
-              ความสำคัญ <b>{prioLabel(request.priority)}</b> ระบบคำนวณจากผลกระทบ &quot;{IMPACT_META[(request.impact as PriorityLevel) ?? "medium"].label}&quot;
-              {" กับ"}
-              {request.urgency ? `โอกาสลาม "${URGENCY_META[request.urgency as PriorityLevel].label}"` : "โอกาสลามที่ยังไม่ประเมิน (ถือเป็นปานกลาง)"}
-              {request.urgencyAssessedByEmail && request.urgencyAssessedAt && (
-                <> · ประเมินโดย {staff.find((s) => s.email === request.urgencyAssessedByEmail)?.fullName ?? request.urgencyAssessedByEmail} เมื่อ {formatDateTime(request.urgencyAssessedAt)}</>
-              )}
-            </p>
-          </section>
+        </div>
 
-          <section className="nx-card">
-            <h2>การจัดการอื่น</h2>
+        {/* ── การจัดการอื่น — ของที่ใช้นาน ๆ ครั้ง พับไว้ท้ายหน้า ── */}
+        <details className="nx-card nxr-other">
+          <summary><b>การจัดการอื่น</b><span>ย้ายประเภทคำร้อง · ยกระดับเป็นเหตุขัดข้องระบบ · ลบคำร้อง</span></summary>
+          <div className="in">
             {/* ย้ายประเภทคำร้อง (IT ↔ HIS ↔ CRM) — ผู้แจ้งเลือกประเภทเองตั้งแต่ฟอร์ม หลายเคสแยกไม่ออกว่าเป็นงานของใคร
                 ซ่อนเมื่อแปลงเป็นใบซ่อมแล้ว (ใบซ่อมผูกกับงาน IT — server ก็ปฏิเสธ) */}
             {streamOptions && streamOptions.length > 1 && !request.convertedTicketId && (
@@ -474,9 +490,9 @@ export function RequestDetailPanel({ request, staff, vendorNames, comments, curr
                 </div>
               </Field>
             )}
-            <Button variant="outline" className="nxr-danger" disabled={pending} onClick={() => setConfirmDel(true)}>ลบคำร้องนี้</Button>
-          </section>
-        </div>
+            <div><Button variant="outline" className="nxr-danger" disabled={pending} onClick={() => setConfirmDel(true)}>ลบคำร้องนี้</Button></div>
+          </div>
+        </details>
       </div>
 
       {promptDialog}
