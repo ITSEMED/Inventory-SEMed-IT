@@ -302,20 +302,17 @@ async function warrantyExpiring(input: { days?: number }) {
 
   const rows = await prisma.asset.findMany({
     where: { warrantyEnd: { gte: today, lte: until } },
-    select: { assetId: true, deviceName: true, warrantyEnd: true },
+    select: assetSelect,
     orderBy: { warrantyEnd: "asc" },
     take: 50,
   });
 
+  // คืนข้อมูลเครื่องเต็มชุดเดียวกับ search_assets — เดิมคืนแค่รหัส/ชื่อ/วันหมดประกัน ทำให้ AI ต้องไล่เรียก
+  // get_asset_detail ทีละเครื่องเพื่อหาแผนก/สถานะ (ช้า และชนเพดานรอบเรียก tool เมื่อรายการยาว)
   return {
     days,
     count: rows.length,
-    assets: rows.map((a) => ({
-      assetId: a.assetId,
-      deviceName: a.deviceName ?? null,
-      warrantyEnd: toISODate(a.warrantyEnd),
-      daysLeft: daysUntil(a.warrantyEnd),
-    })),
+    assets: rows.map((a) => ({ ...shapeAsset(a), daysLeft: daysUntil(a.warrantyEnd) })),
   };
 }
 
