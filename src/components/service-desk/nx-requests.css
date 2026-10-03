@@ -391,13 +391,16 @@
 /* ตาราง: ชื่อผู้รับผิดชอบเต็มไม่ถูกตัด */
 .nxr-tbl .w-sel { width: 196px; }
 @container nxr (max-width: 1200px) {
-  .nxr-tbl .w-no { width: 172px; } .nxr-tbl .w-sel { width: 190px; } .nxr-tbl .w-sla { width: 116px; } .nxr-tbl .w-act { width: 176px; }
+  .nxr-tbl .w-no { width: 172px; } .nxr-tbl .w-sel { width: 190px; } .nxr-tbl .w-sla { width: 116px; } .nxr-tbl .w-act { width: 116px; }
+  /* ปุ่มที่สอง (เช่น เปิดใบซ่อม) ล้นขอบตารางที่จอ 1440 — เนื้อหากว้าง ~1070px ช่องปุ่มรับได้ปุ่มเดียว ปุ่มที่เหลืออยู่ในหน้ารายละเอียด */
+  .nxr-tbl .c-act .nxr-btn + .nxr-btn { display: none; }
 }
 @container nxr (max-width: 1000px) {
   .nxr-tbl .w-no { width: 170px; } .nxr-tbl .w-sel { width: 186px; } .nxr-tbl .w-sla { width: 104px; } .nxr-tbl .w-act { width: 108px; }
 }
 @container nxr (max-width: 860px) {
   .nxr-tbl .c-asg, .nxr-tbl .c-st { grid-column: 1 / -1; }
+  .nxr-tbl .c-act .nxr-btn + .nxr-btn { display: inline-flex; } /* โหมดการ์ด: กลับมาแสดงสองปุ่ม */
 }
 @media (max-width: 860px) {
   .nasx .nxr-detail [role="combobox"], .nasx .nxr-detail input:not([type="checkbox"]),
