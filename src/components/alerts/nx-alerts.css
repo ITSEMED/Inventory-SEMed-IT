@@ -99,6 +99,11 @@
 @media (max-width: 640px) {
   .nasx.nxa .nx-chip, .nasx.nxa .nx-seg button { min-height: 44px; }
   .nxa-sev b { font-size: 24px; }
+  .nxa-sev { gap: 8px; }
+  .nxa-sev button { padding: 10px; }
+  .nxa-sev span { white-space: nowrap; gap: 6px; }
+  .nxa-filter .nx-seg { max-width: 100%; }
+  .nxa-filter .nx-seg button { padding-inline: 11px; white-space: nowrap; }
   .nxa-row > a { grid-template-columns: auto minmax(0, 1fr); }
   .nxa-row > a .wh { grid-column: 2; text-align: left; }
   .nxa-row.plain > a { grid-template-columns: minmax(0, 1fr); }

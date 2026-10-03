@@ -84,6 +84,13 @@ function DotAxis({ groups, max, zones, label }: { groups: [number, number][]; ma
   const X = (d: number) => ml + (Math.min(d, max) / max) * pw;
   const color = (d: number) => (!zones ? "var(--nx-warn)" : d <= 7 ? "var(--nx-crit)" : d <= 30 ? "var(--nx-warn)" : "var(--nx-text)");
   const ticks = [0, 1, 2, 3].map((i) => Math.round((max / 3) * i));
+  // จุดที่ห่างกันไม่ถึง 18px ป้ายตัวเลขจะซ้อนกัน (33 กับ 34 วัน อ่านเป็น "11") → รวมเป็นจุดเดียว วางที่วันแรกของกลุ่ม
+  const merged: [number, number][] = [];
+  for (const [d, n] of groups) {
+    const last = merged[merged.length - 1];
+    if (last && X(d) - X(last[0]) < 18) last[1] += n;
+    else merged.push([d, n]);
+  }
   return (
     <div ref={ref}>
       <svg className="nx-chart" viewBox={`0 0 ${w} ${H}`} style={{ height: H }} role="img" aria-label={label}>
@@ -96,7 +103,7 @@ function DotAxis({ groups, max, zones, label }: { groups: [number, number][]; ma
           </>
         )}
         <path d={`M${ml} ${y}H${ml + pw}`} style={{ stroke: "var(--nx-line-hi)" }} />
-        {groups.map(([d, n]) => {
+        {merged.map(([d, n]) => {
           const x = X(d), c = color(d), r = 4 + Math.min(n, 6) * 1.1, yy = y - 26;
           return (
             <g key={d}>
@@ -162,7 +169,7 @@ function useCatSummary(cat: Cat, todayKey: string) {
         );
       }
     } else if (cat.key === "agentOffline") {
-      const silent = cat.items.map((i) => daysSince(i.conditionParts, todayKey));
+      const silent = cat.items.map((i) => { const m = i.sub.match(/(\d+)\s*วันก่อน/); return m ? +m[1] : daysSince(i.conditionParts, todayKey); });
       const g = dayGroups(silent);
       if (g.length) {
         const max = g[g.length - 1][0];
@@ -209,7 +216,7 @@ function CatDetail({ cat, todayKey, onAck }: { cat: Cat; todayKey: string; onAck
         <ul className={`nxa-list${all ? " nxa-scroll" : ""}`}>
           {rows.map((it, i) => (
             <li key={`${it.ackKey ?? it.href}-${i}`} className="nxa-row plain">
-              <Link href={it.href}><b>{it.name}</b><span className={`wh${it.days != null && it.days <= 7 ? " hot" : ""}`}>{it.sub}</span></Link>
+              <Link href={it.href}><b>{it.name}</b><span className={`wh${it.days != null && it.days >= 0 && it.days <= 7 ? " hot" : ""}`}>{it.sub}</span></Link>
               <SnoozeBtn it={it} category={cat.key as AlertCategoryKey} onAck={onAck} />
             </li>
           ))}
@@ -360,7 +367,7 @@ export function NxAlerts({ data, canAck = false, todayKey }: { data: AlertsData;
         <section className="nxa-hero">
           <div className="nxa-now" aria-live="polite">
             <p className="nx-k">ต้องลงมือวันนี้</p>
-            <p className={`nx-num${todayCrit ? " low" : today.length ? " watch" : ""}`}><b>{today.length}</b><span>รายการ</span></p>
+            <p className={`nx-num${today.length ? " watch" : ""}`}><b>{today.length}</b><span>รายการ</span></p>
             <p className="nx-sub">
               {all === 0 ? "ไม่มีรายการที่ต้องจัดการ" : <>จากทั้งหมด <b>{all}</b> รายการ{all - today.length > 0 && <> · อีก <b>{all - today.length}</b> เป็นงานค้างสะสม</>}</>}
             </p>
