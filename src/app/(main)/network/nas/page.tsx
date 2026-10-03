@@ -50,7 +50,7 @@ export default async function NasPage({ searchParams }: { searchParams: Promise<
 
         {view ? (
           <div className={`${geist.variable} ${geistMono.variable}`}>
-            <NasStatusView key={`${admin?.id ?? "preview"}-${view.reportedAt ?? ""}`} data={view} />
+            <NasStatusView key={`${admin?.id ?? "preview"}-${view.reportedAt ?? ""}-${view.lowSpaceThresholdGb}`} data={view} />
           </div>
         ) : admin ? (
           <EmptyState

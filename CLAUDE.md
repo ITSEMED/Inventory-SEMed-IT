@@ -6083,3 +6083,37 @@ IT ตอบรับ 60/120/240 · แก้เสร็จ 120/240/480 | HIS �
 - แอปเลื่อนจอใน container ข้างใน ไม่ใช่ document — Playwright `full_page=True` ได้แค่จอเดียว ต้องหา element ที่ `overflow-y:auto`
   แล้วขยาย viewport เท่า scrollHeight ก่อนถ่าย
 - bash heredoc ที่มีภาษาไทย/อักขระพิเศษบางตัวพัง (`unexpected EOF`) → เขียนสคริปต์ Python ลงไฟล์ด้วย Write แล้วค่อยรัน
+
+---
+
+## Handoff 2569-10-03 (บ่าย) — NAS เฟส 1 เสร็จ: ตาราง + ช่องรับข้อมูล + หน้าจัดการ + สคริปต์ฝั่ง PC (สายงาน B)
+
+> อ่าน `docs/adr/0026-nas-monitoring-push-collector.md` ก่อน · migration `20261003130000_nas_monitoring` **apply ลง production แล้ว**
+> `tsc` สะอาด · `npm test` 1442/1442 · ทดสอบเบราว์เซอร์จริง (1440/360px ไม่ล้น ไม่มี console error) · **ยังไม่ push**
+> งานส่วนใหญ่ถูก auto-commit ไปในคอมมิต `3b1c8f19` (ข้อความ "1" — กวาด `CLAUDE.md` ของ session อื่นและไฟล์ทดสอบชั่วคราวไปด้วย) คอมมิตถัดมาลบไฟล์ชั่วคราวออกแล้ว
+
+**ที่ทำแล้ว**
+- ตาราง `NasDevice`/`NasDisk`/`NasPool`/`NasVolume`/`NasVolumeSnapshot` (ตอนนี้ **0 แถว** — ข้อมูลทดสอบลบหมดแล้ว production จึงยังขึ้น "ยังไม่ได้เชื่อมต่อ NAS")
+- `POST /api/nas/report` (`src/app/api/nas/report/route.ts` + `src/lib/nas/ingest.ts` + `report-util.ts`) อยู่ใน allowlist ของ `proxy.ts`
+  ทดสอบแล้ว: ไม่มี/ผิด token 401 · ไม่ใช่ JSON 400 · รายงานจริง → เก็บ · ส่งซ้ำ → `not-newer` · payload เสีย → เก็บ `lastMapError` ข้อมูลเดิมอยู่ครบ
+- `src/lib/actions/nas.ts`: เพิ่ม NAS (token โชว์ครั้งเดียว) · ออก token ใหม่ · ตั้งค่า (ชื่อ/เกณฑ์/ประกันดิสก์/ผูกรหัสอุปกรณ์) · แปลงซ้ำ · ลบ — `network:create|update|delete` + `logAudit`
+- หน้า `/network/nas`: `NasManager` (`components/storage/nas-manager.tsx`) + แถบเลือกเครื่อง `?nas=<id>` + แถบเตือน (ตัวส่งเงียบ >24 ชม./ข้อมูลเก่า/อ่าน NAS ไม่ได้/แปลงไม่ได้)
+  `loadNasPageData()` อ่านจากฐานข้อมูลจริง (โหมดพัฒนา + ยังไม่มี NAS → ยังโชว์ข้อมูลตัวอย่าง) · `reportedAt` ของหน้า = `collectedAt` (เวลาของข้อมูล)
+- backup/restore/snapshot ครบ (restore จาก backup เก่าที่ไม่มี `nasDevices` จะไม่แตะตาราง NAS)
+- `scripts/nas-collector/forward.ps1` + `setup.ps1` (ASCII ล้วน parse ผ่าน) — ทดสอบ `forward.ps1` กับโฟลเดอร์ในเครื่องแล้วส่งขึ้น dev ได้จริง
+  **ยังไม่เคยทดสอบ**: เส้นทาง SMB จริง (`New-PSDrive -Credential` ใต้ SYSTEM), `setup.ps1` ทั้งไฟล์ (ต้องสิทธิ์ Administrator + สร้าง Scheduled Task), lock file ตอนรหัสผิด
+
+**ขั้นตอนที่ผู้ใช้ต้องทำเองเพื่อให้ขึ้นข้อมูลจริง** (หลัง push/deploy)
+1. วาง `scripts/nas-collector/nas-status.sh` ใน Task Scheduler ของ DSM (root ทุกชั่วโมง) กด Run → ดูว่ามี `\\192.168.1.3\nas-Status\status.json`
+2. หน้า `/network/nas` กด "เพิ่ม NAS" → คัดลอก Token + ReportUrl
+3. บนเครื่อง 192.168.1.72 เปิด PowerShell แบบ Administrator ในโฟลเดอร์ `scripts/nas-collector`:
+   `powershell -ExecutionPolicy Bypass -File .\setup.ps1 -ReportUrl <ReportUrl> -Token <Token> -SharePath \\192.168.1.3\nas-Status -SmbUser svc-nasstatus`
+   (ถามรหัสผ่านของ `svc-nasstatus` · exit code: 2=config 3=เข้าโฟลเดอร์แชร์ไม่ได้ 4=อ่านไฟล์ไม่ได้ 5=ส่งไม่ได้ · log ที่ `C:\ProgramData\SEMedNasForwarder\forward.log`)
+
+**งานที่เหลือ** (ลำดับเดิมจาก handoff 2569-10-02 ข้อ 5): เฟส 2 แจ้งเตือน (commit แยก — `NasDevice.health/abnormal/reasons` และ `NasVolume.isLowSpace` พร้อมให้ใช้แล้ว;
+ตอนสถานะเปลี่ยนใน route ต้อง `revalidateTag("dashboard-alerts", { expire: 0 })` + `postDiscord` ใน `after()`) · บันทึกเหตุการณ์ (`events` ของหน้ายังว่าง — ยังไม่มีตาราง) ·
+เฟส 3 พยากรณ์ + ล้าง snapshot >400 วัน · การ์ดสรุปบนหน้าอุปกรณ์ที่ผูก NAS · ปุ่ม "ใช้ข้อมูลจาก NAS จริง" ใน `/tools/*` · คำศัพท์ใน `CONTEXT.md`
+
+**กับดัก**: `prisma generate` ชน `EPERM` ถ้ามี dev server เปิดอยู่ (ชนิด/JS ถูกสร้างแล้ว แต่ dev server ที่รันอยู่ยังถือ client เก่า ต้องเปิดใหม่) ·
+`npx tsc --noEmit` ทำ dev server ของ session อื่นตายได้ · Prisma 5.22 ยังไม่มี `omit` · nullable `Json` ใส่ `null` ใน `createMany` ไม่ได้ (restore จึงตัด `lastPayload` ทิ้ง) ·
+`NasStatusView` เก็บเกณฑ์ไว้ใน state — หน้าใส่ `key` ที่รวม `lowSpaceThresholdGb` ไว้ให้รีเซ็ตหลังบันทึกการตั้งค่า
