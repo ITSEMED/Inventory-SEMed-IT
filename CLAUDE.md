@@ -4812,6 +4812,154 @@ action ใหม่ใช้ `requireCap("pm:create"|"pm:update"|"pm:delete")` �
 
 ---
 
+## Handoff 2569-10-02 (ค่ำ) — ติดตามสถานะ Synology NAS (RS1221RP+) + เครื่องคำนวณ RAID/Backup — ออกแบบเสร็จ หน้าจอใช้ข้อมูลตัวอย่างอยู่ **ฝั่งฐานข้อมูล/ช่องรับข้อมูลยังไม่ได้เริ่ม**
+
+> เขียนไว้ให้ session ใหม่อ่านแล้วทำต่อได้ทันที **ยังไม่ได้ commit อะไรเลย** (ดูรายชื่อไฟล์ด้านล่าง) · `tsc` สะอาด ·
+> `npm test` 1404/1404 ผ่าน (ตอนจบ session) · ไม่ได้แตะฐานข้อมูล production และไม่ได้แตะข้อมูลบน NAS เลย (อ่านอย่างเดียว)
+> แผนเต็มที่ผ่านรีวิวแล้ว: `docs/mockups/nas-monitoring-plan.md` (สำเนาจาก `C:\Users\IT\.claude\plans\https-webappwebsite-com-raid-calculator-dynamic-shamir.md`)
+> — **อ่านก่อนทำต่อ** แต่มี 1 จุดที่ **ถูกแทนที่แล้ว**: เส้นทางเก็บข้อมูล (ดูข้อ 1 ด้านล่าง)
+
+### 0) โจทย์ + สิ่งที่ผู้ใช้ตัดสินใจแล้ว (ห้ามถามซ้ำ)
+
+ผู้ใช้มี Synology **RS1221RP+** (rack 8 ช่อง) อยากให้เว็บแสดงดิสก์กี่ลูก/ลูกละกี่ TB/ใช้-เหลือเท่าไหร่/RAID อะไร และ **เตือนเมื่อพื้นที่เหลือต่ำกว่า 2 TB**
+อ้างอิงเว็บตัวอย่าง webappwebsite.com/raid-calculator — ผู้ใช้เลือกเอา **ครบ 4 ส่วน**: ภาพ NAS แสดงสถานะรายช่อง (แบบ **2 มิติ** ไม่เอา 3D) ·
+พยากรณ์วันที่พื้นที่จะเต็ม · เครื่องคำนวณ Backup · เครื่องคำนวณ RAID + จำลองดิสก์พัง · เกณฑ์ 2 TB วัดที่ **พื้นที่เหลือของวอลุ่ม** (ไม่ใช่ของ pool — pool ถูกจัดสรรหมดแล้วขึ้น "ว่าง 0 Bytes" ตลอด)
+
+**ข้อจำกัดที่กำหนดสถาปัตยกรรม**: เว็บอยู่บน Vercel เรียกเข้า LAN ไม่ได้ · **NAS ออกอินเทอร์เน็ตไม่ได้** (ผู้ใช้ยืนยัน) ·
+เครื่องผู้ใช้ **192.168.1.72** เปิดตลอดเวลา (เป็นตัวส่งต่อ) · NAS อยู่ที่ **192.168.1.3**
+
+### 1) เส้นทางข้อมูล (ตัดสินใจใหม่ — แทนที่แผนเดิม)
+
+```
+NAS (Task Scheduler, root, ทุกชั่วโมง)  →  เขียน /volume1/nas-Status/status.json
+        ↓ SMB อ่านอย่างเดียว ด้วยบัญชี svc-nasstatus
+เครื่อง PC 192.168.1.72 (Scheduled Task รันเป็น SYSTEM)  →  POST ขึ้นเว็บ /api/nas/report (Bearer token ต่อ NAS)
+```
+
+- **ไม่มีรหัสผ่านแอดมินของ NAS เก็บที่ไหนเลย** — บัญชี `svc-nasstatus` **ไม่ใช่ administrators** อยู่กลุ่ม users อ่านได้เฉพาะโฟลเดอร์ `nas-Status` อย่างเดียว (สิทธิ์ SMB เท่านั้น)
+  ผู้ใช้ยืนยันแล้วว่าตั้งสิทธิ์ตามนี้ **แต่ยังไม่ได้ทดสอบเปิดไฟล์จากเครื่อง PC ด้วยบัญชีนี้จริง**
+- ⚠️ **ชื่อโฟลเดอร์คือ `nas-Status` (S ตัวใหญ่)** — เชลล์ของ NAS แยกตัวพิมพ์เล็กใหญ่ ผู้ใช้ตั้งชื่อนี้จริง เคยพังเพราะสคริปต์ใช้ `nas-status`
+- ส่งข้อมูลดิบของ DSM ขึ้นเว็บ แล้ว **แปลงที่ฝั่งเว็บ** (`src/lib/nas/dsm-map.ts`) เพื่อแก้ตัวแปลงได้โดยไม่ต้องแตะสคริปต์บนเครื่อง
+- ทดสอบบน NAS จริงแล้ว: `synowebapi --exec api=SYNO.Storage.CGI.Storage method=load_info version=1` ใช้ได้บน DSM 7.2.1-69057 (รันด้วย root ผ่าน Task Scheduler)
+
+**สคริปต์ตัวจริงบน NAS** (ส่งให้ผู้ใช้แล้วในแชท **แต่ผู้ใช้ยังไม่ได้ตั้ง Scheduled Task ประจำ** — ขอแค่ดูหน้าตาก่อน) สร้างเป็น
+Control Panel › Task Scheduler › Create › **Scheduled Task** › User-defined script · ผู้ใช้ `root` · ทุก 1 ชั่วโมง:
+
+```sh
+#!/bin/sh
+# อ่านอย่างเดียว — เขียนเฉพาะไฟล์สถานะลงโฟลเดอร์ nas-Status
+OUT=/volume1/nas-Status
+TMP="$OUT/status.json.tmp"
+INFO=$(/usr/syno/bin/synowebapi --exec api=SYNO.Storage.CGI.Storage method=load_info version=1 2>"$OUT/last-error.txt" | sed -n '/^{/,$p')
+case "$INFO" in
+  "{"*) ;;
+  *) echo "load_info ไม่ได้ JSON" >> "$OUT/last-error.txt"; exit 1 ;;
+esac
+DSMVER=$(grep '^productversion=' /etc.defaults/VERSION | cut -d'"' -f2)
+DSMBUILD=$(grep '^buildnumber=' /etc.defaults/VERSION | cut -d'"' -f2)
+NOW=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+printf '{"collectedAt":"%s","dsmVersion":"%s-%s","loadInfo":%s}\n' "$NOW" "$DSMVER" "$DSMBUILD" "$INFO" > "$TMP" && mv -f "$TMP" "$OUT/status.json"
+```
+
+ที่ยังไม่รู้: ไฟล์ที่ root สร้างในโฟลเดอร์ที่ใช้ ACL ของ Synology อาจอ่านจาก `svc-nasstatus` ไม่ได้ — ต้องทดสอบ (ถ้าไม่ได้: `synoacltool -enforce-inherit`)
+**ไฟล์ทดสอบที่ยังค้างบน NAS ให้ผู้ใช้ลบ**: `probe.txt` (มีชื่อโฟลเดอร์แชร์ของแผนกจากผล `df`), `test.txt`, งานทดสอบ Triggered Task ชื่อ `nasstatus`
+
+### 2) ข้อมูลจริงของ NAS (ใช้เทียบ) + กับดักที่เจอ
+
+RS1221RP+ · DSM 7.2.1-69057 · ชื่อเครื่อง **NAS-SEMed-01** · 8 ช่อง ใส่ 5 ลูก (ช่อง 1–5) **Seagate ST10000VN000-3AK101 10 TB** (DSM แสดง 9.1 TB = TiB) ·
+Storage Pool 1 = **RAID 5** (ทนพัง 1 ลูก) 36.3 TB · Volume 1 **btrfs** ทั้งหมด 34.9 · ใช้ **27.7** · เหลือ **7.2 TB** (≈79%) · อุณหภูมิดิสก์ 32–35 °C · สถานะ "สมบูรณ์"
+(การล้างข้อมูล/scrubbing **ปิดอยู่และไม่เคยรัน** — ยังไม่ได้ทำอะไร เป็นข้อเสนอแนะให้ผู้ใช้ตั้งรอบกลางคืน ยังไม่ได้เพิ่มข้อความเตือนในหน้า)
+
+กับดักที่ตัวแปลงจัดการแล้ว (มีเทสต์ครบ ห้ามลืมเวลาแก้ต่อ):
+1. **`id` ของดิสก์ไม่ตรงกับเลขช่อง** — `sata1` คือ "Drive 2" · ใช้ `slot_id` เป็นเลขช่องเท่านั้น
+2. `/proc/mdstat` ของพาร์ทิชันระบบขึ้น `[8/5] [UUUUU___]` ตลอด = **ปกติ ไม่ใช่ degraded** → ไม่ใช้ mdstat ตัดสินสุขภาพ (ใช้เฉพาะสถานะจาก `load_info`)
+3. ขนาดทุกตัวเป็นไบต์แบบข้อความ · เก็บเป็น **GiB จำนวนเต็ม** · พื้นที่เหลือคิดจาก `volume.size.total − size.used` เทียบเกณฑ์ด้วยไบต์ตรง ๆ (ไม่ใช้ตัวเลขที่ปัดแล้ว)
+4. ผลของ `synowebapi` มีบรรทัด log นำหน้า JSON (`[Line 295] Exec WebAPI: ...`) — สคริปต์ตัดด้วย `sed` และ `parseLoadInfoText()` ตัดซ้ำให้อีกชั้น
+5. `serial` ว่าง (DSM ไม่ส่ง หรือผู้ใช้ลบเอง) → ต้องเป็น `null` ไม่ใช่ `""`
+6. **ยังไม่เคยเห็นผลตอนดิสก์พัง/degraded จริง** → สถานะใดที่ไม่ใช่ `normal` ถือว่าผิดปกติไว้ก่อน (warn) และเก็บค่าดิบไว้ — กลับมาจัดชนิดเมื่อเจอข้อมูลจริง
+
+### 3) สิ่งที่ทำเสร็จแล้ว (ทั้งหมดยังไม่ commit)
+
+| ไฟล์ | คืออะไร |
+|---|---|
+| `src/lib/storage-calc/{raid,backup}.ts` + `.test.ts` | ตัวคำนวณล้วน: RAID (Basic/0/1/5/6/10/SHR/SHR-2, `survives()` จำลองพัง) · Backup (GFS/forever-incremental, แนะนำขนาดดิสก์ต่อจำนวนช่อง) — เทสต์ 22 ข้อ |
+| `src/lib/format-capacity.ts` + `.test.ts` | GiB→"7.2 TB" ทศนิยม 1 ตำแหน่งให้ตรงกับ DSM · ขนาดตามฉลาก |
+| `src/lib/nas/dsm-map.ts` + `.test.ts` + `__fixtures__/rs1221-load-info.json` | ตัวแปลงข้อมูลดิบ DSM → ดิสก์/pool/วอลุ่ม/สุขภาพ — เทสต์ 22 ข้อ (fixture คือผลจริงที่ตัดฟิลด์ไม่ใช้ออก) |
+| `src/lib/nas/nas-page-data.ts` | **จุดเดียวที่ป้อนข้อมูลให้หน้า `/network/nas`** — ตอนนี้คืนข้อมูลตัวอย่างจาก fixture **เฉพาะ `NODE_ENV !== "production"`** (production คืน `null` → หน้าขึ้น "ยังไม่ได้เชื่อมต่อ") **ให้แทนที่ด้วย query ฐานข้อมูลจริง** รูปแบบผลลัพธ์ `NasViewData` เดิม |
+| `src/components/storage/{bay-panel.tsx, storage-fx.css, usage-ring.tsx, nas-status-view.tsx}` | ภาพหน้าเครื่อง 2 มิติ (หูยึด rack, ไฟ LED, ถาดยกตอนชี้, เอียงตามเมาส์, rebuild มีแสงกวาด) · วงแหวนการใช้พื้นที่ · หน้าแสดงผลรวม · เอฟเฟกต์ทั้งหมดใน CSS ปิดเองเมื่อผู้ใช้ตั้ง `prefers-reduced-motion` |
+| `src/app/(main)/network/nas/{page,loading}.tsx` | หน้า `/network/nas` (`requireCap("network:view")`) |
+| `src/app/(main)/tools/{raid-calculator,backup-calculator}/` | หน้าเครื่องคำนวณ — เปิดให้ทุกคนที่ล็อกอิน (`requireAuth()`) ไม่มีสิทธิ์โมดูลของตัวเอง |
+| `src/components/layout/sidebar.tsx` | เพิ่ม 3 เมนู: "NAS — สถานะที่เก็บข้อมูล" (กลุ่มเครือข่าย & ผัง) · "คำนวณ RAID" · "คำนวณพื้นที่ Backup" (กลุ่มเครื่องมือ IT) |
+| `docs/mockups/` | แบบจำลองดีไซน์ + แผน (ดูหัวข้อ 4) |
+
+ตรวจแล้วบนเบราว์เซอร์จริง (Playwright, 360/768/1024/1440px): ไม่ล้นจอ ไม่มี console error · ตัวเลขตรงกับ Storage Manager ทุกตัว · ทดสอบกรณีพัง/ต่ำกว่าเกณฑ์ด้วยข้อมูลที่ปรับเอง (ไม่ใช่เหตุการณ์จริง)
+**ยังไม่ได้ตรวจโหมดสว่างของหน้าจริง** (เบราว์เซอร์ทดสอบบังคับธีมมืด) · ยังไม่ได้ทดสอบ rebuild/low-space ของ **หน้าจริง** ด้วยตา (ทดสอบ logic ผ่านเทสต์แล้ว)
+
+### 4) การออกแบบ — ผู้ใช้เลือกแล้ว: **ดาร์กเรียบหรู มินิมอลแบบ Apple**
+
+ทำแบบจำลองไว้ 2 แบบ ผู้ใช้ **ปฏิเสธแบบพิมพ์เขียว** ("พิมพ์เขียวเกินไป") และ **ชอบแบบดาร์กมินิมอล**:
+- ✅ **แบบที่เลือก**: `docs/mockups/nas-status-minimal-dark.html` (artifact: https://claude.ai/artifact/S1YKKFycSrgUtdLTLpfp27 — เปิดได้เฉพาะบัญชีผู้ใช้ อ่านด้วย `Artifact` action `read` ได้)
+- ❌ ปฏิเสธ: `docs/mockups/nas-status-blueprint-rejected.html` (https://claude.ai/artifact/3jBgEQaJsqBJS1tgNwuAza) เก็บไว้อ้างอิงเท่านั้น
+
+ไอเดียในแบบที่เลือก (ใช้ตัวเลขจริงของ NAS; กราฟแนวโน้ม/โหมดทดลองเป็นค่าตัวอย่าง):
+- **ตัวเลขพื้นที่เหลือ "7.2 TB" ใหญ่และบางเป็นพระเอก** (น้ำหนัก 200, ไล่สีขาว→เทา, นับขึ้นจาก 0 ตอนเปิด; เป็นเหลือง/แดงเมื่อใกล้/ต่ำกว่าเกณฑ์)
+- **แถบพื้นที่ + ขีดเกณฑ์เตือนที่ลากได้** (มี range slider สำรองให้คีย์บอร์ด) ทั้งหน้าตอบสนองทันที
+- **ตัวเครื่องไทเทเนียมแบบภาพถ่ายสินค้า** ไฟ LED เรืองนุ่ม แสงใต้เครื่องเปลี่ยนสีตามสถานะ กล่องข้อมูลโปร่งใสตอนชี้ถาด
+- **แคปซูล RAID 5** 5 แท่ง (แต่ละแท่ง = ดิสก์ แถบสว่าง = พาริตี) พัง = เส้นประแดง · rebuild = เติมสีเหลืองจากล่างขึ้นบน
+- **รายการดิสก์แบบหน้าตั้งค่า Apple** + ไฮไลต์ข้ามกับถาดในภาพเครื่อง · ปุ่มทดลอง (ดิสก์พัง/ใส่ดิสก์ใหม่/คืนค่า) เรียบ ๆ ใต้ตัวเครื่อง
+- ฟอนต์ในแบบจำลองคือ Geist + Noto Sans Thai (แอปจริงใช้ Manrope) · ดาร์กล้วนโดยตั้งใจ
+
+**ข้อควรถามผู้ใช้ก่อนลงมือ (ยังไม่ได้ตัดสิน)**: ผู้ใช้แค่ตอบ "โอเคผมชอบ" หลังผมแนะนำว่า *"เอาไอเดียไปใส่ในธีม Nexus เดิม แทนการเปลี่ยนฟอนต์/สีทั้งหน้า"*
+→ ให้ยืนยันก่อนว่าจะ (ก) **พอร์ตไอเดียเข้าธีมเดิม** (แนะนำ: ตัวเลขใหญ่บางพร้อมนับขึ้น, ขีดเกณฑ์ลากได้บนแถบ, แคปซูล RAID, แสงใต้เครื่องตามสถานะ, tooltip โปร่งใส, รายการแบบ grouped list) หรือ
+(ข) ทำ `/network/nas` ให้หน้าตาตามแบบจำลองเต็มรูปแบบ (ต่างจากหน้าอื่นทั้งระบบ ต้องปรับ DESIGN.md ด้วย) · หน้าจริงตอนนี้ใช้ภาษาภาพของธีม Nexus (การ์ด/StatTile/วงแหวน) ยังไม่มี "ตัวเลขยักษ์" และ "ขีดลากได้" ของแบบที่เลือก
+
+### 5) งานที่เหลือ (เรียงลำดับ)
+
+> ⛔ **บล็อกอยู่ — อ่านก่อนแตะฐานข้อมูล**: `prisma/migrations/20261003120000_pm_checklist_templates_and_results/` (งาน **PM checklist template, ADR 0024** ของ session อื่น)
+> **ยังไม่ได้ apply ลง production** (`npx prisma migrate status` ยืนยันตอนจบ session) และไฟล์ `prisma/schema.prisma`, `prisma/snapshot.ts`, `prisma/restore-snapshot.ts`, `src/lib/backup.ts`
+> มี **งานของ session นั้นค้างปนอยู่** · `prisma migrate deploy` apply **ทุก migration ที่ค้าง** ไม่ใช่เฉพาะของเรา → **ห้ามรันจนกว่า session นั้น apply+commit migration ของเขาแล้ว**
+> (เช็ก `ListAgents` และ `migrate status` ก่อน) · ตอน commit ให้ stage **เฉพาะส่วนของตัวเอง** ของไฟล์ที่ปนกัน (`git apply --cached` กับ patch ที่กรองแล้ว — `git add -p` ใช้ไม่ได้ในสภาพแวดล้อมนี้) · `prisma generate` เคยชน `EPERM` กับ dev server ที่เปิดค้าง (ตอนนี้พอร์ต 3000 เป็นของ session อื่น — ถามเจ้าของก่อนปิด)
+
+1. **ถามผู้ใช้**: พอร์ตไอเดียเข้าธีมเดิม หรือทำตามแบบจำลองเต็ม (ข้อ 4) · และให้ผู้ใช้ **ทดสอบเปิด `\\192.168.1.3\nas-Status\status.json` ด้วยบัญชี `svc-nasstatus` จากเครื่อง PC** (ต้องอ่านได้ และสร้างไฟล์ใหม่ไม่ได้) หลังตั้งงานสคริปต์ NAS ข้างบนแล้วกด Run หนึ่งครั้ง
+2. **เฟส 1 ฐานข้อมูล + ช่องรับข้อมูล** (หลังหายบล็อก): ตาราง `NasDevice` (name/model/serial/dsmVersion/bayCount/`tokenHash` unique/`lowSpaceThresholdGb` default 2048/`assetId?` unique→Asset SetNull/`lastReportAt`/`collectedAt`/`health`/`lastPayload Json`/`lastMapError`/`lastCollectorError`) ·
+   `NasDisk` · `NasPool` · `NasVolume` (key unique ต่อ NAS, **`freeGb` + `isLowSpace` คำนวณตอนรับ** ให้กระดิ่งนับด้วย `count()` ธรรมดา) · `NasVolumeSnapshot` (วันละแถว, unique(volumeId, day), วัน = ปฏิทินไทย เก็บที่ UTC เที่ยงคืน, รายงานสุดท้ายของวันชนะ) ·
+   ลูกทุกตาราง `onDelete: Cascade` · เขียน `migration.sql` เอง (timestamp หลัง `20261003120000`) · `POST /api/nas/report`: จำกัด IP ก่อน → อ่าน body เป็นข้อความ ≤512KB → Bearer token (sha256 แบบ `external-api-auth.ts`) → ข้ามรายงานที่ `collectedAt` เก่ากว่าเดิม →
+   **บันทึก `lastReportAt` + `lastPayload` ก่อนแปลงเสมอ** → แปลงด้วย `mapDsmLoadInfo` → ถ้าแปลงไม่ผ่านหรือได้ 0 ดิสก์/วอลุ่ม **ห้ามลบข้อมูลเดิม** เก็บ `lastMapError` · ธุรกรรม `{timeout:15_000,maxWait:5_000}` upsert volume ด้วย key (รักษา id) ·
+   เพิ่ม `=== "/api/nas/report"` ใน allowlist ของ `src/proxy.ts` · actions `src/lib/actions/nas.ts` (เพิ่ม NAS+ออก token โชว์ครั้งเดียว/ตั้งเกณฑ์/ผูก Asset/ลบ/แปลง payload ซ้ำ — `requireCap("network:*")` + `logAudit` + `updateTag("dashboard-alerts")`) ·
+   backup: `nasDevices`+`nasVolumes`+`nasVolumeSnapshots` ใน `backup.ts` และ `restore-snapshot.ts` 3 จุด (`INSERT_ORDER` หลัง `assets`, `MODELS`, `modelProp`) ตัด `lastPayload` ออก — disk/pool ไม่ backup · แล้วแทนที่ `loadNasViewData()` ด้วย query จริง
+3. **สคริปต์ฝั่ง PC** (`scripts/nas-collector/`, PowerShell 5.1, ASCII ล้วน — ดูกฎ ASCII ของ `agent-script-template.ts`): `forward.ps1` อ่านไฟล์เป็นข้อความดิบ ส่งเป็น UTF-8 bytes (**ห้าม `ConvertTo-Json`** ตัดความลึก) TLS 1.2 ·
+   `setup.ps1` (รัน Administrator ครั้งเดียว) Scheduled Task เป็น **SYSTEM** ทุกชั่วโมง `-StartWhenAvailable` เข้าโฟลเดอร์แชร์ด้วย `net use` + รหัสผ่านเข้ารหัส DPAPI ระดับ **เครื่อง** (ไม่ใช่ระดับผู้ใช้ — SYSTEM ถอดของผู้ใช้ไม่ได้) จำกัดสิทธิ์ไฟล์ให้ SYSTEM/Administrators ·
+   รหัสผิด → เขียน lock file หยุดลอง (กัน DSM บล็อก IP) และยังส่ง `{ok:false,stage,code}` ขึ้นเว็บ
+4. **เฟส 2 แจ้งเตือน** (commit แยกตามกติกา repo): `nasLowSpace` (critical) · `nasDegraded` (critical) · `nasOffline` (warning, เกิน 24 ชม.) ทั้งหมด `kind:"state"` `redRule:"always"` ·
+   จุดที่ต้องแก้ครบ: `alerts/registry.ts` (+ `AlertEntity` เพิ่ม `nas_device`/`nas_volume`) + `registry.test.ts` (เลข 38→41 **4 จุด**) · `alerts.ts` (ชนิด `Alerts`, query แยกหลัง `Promise.all`, ใส่ใน `applyAcks`) ·
+   `alerts-board.tsx` · `alerts/page.tsx` · `today-board.tsx`+`today/page.tsx` · `dashboard/page.tsx` (เลือกหมวดด้วยมือ) · `actions/alerts.ts` (`getAlertPulse` + `getAlertSummary` — กระดิ่งต้องแก้เองไม่ generic) · digest/reaper ไม่ต้องแก้ ·
+   `conditionParts`: low-space ใช้ "ระดับ" (ต่ำกว่าเกณฑ์/ครึ่ง/หนึ่งในสิบ) ไม่ใช่ตัวเลขดิบ (ไม่งั้นเลื่อนเตือนแล้วไม่ติด) · degraded ใช้รายการ `abnormal` ของ mapper · offline ใช้วันที่รายงานล่าสุด ·
+   เตือน Discord ทันทีเมื่อสถานะ *เปลี่ยน* ใน `after()` + **`revalidateTag("dashboard-alerts", { expire: 0 })`** (ใน Route Handler ห้ามใช้ `updateTag` — ใช้ได้เฉพาะ Server Action; เคยทำฟอร์มสาธารณะพังมาแล้ว) · `nasOffline` ไม่มีเตือนทันที (ไม่มี cron) เห็นบนเว็บ+digest รายวัน · **ห้ามเพิ่ม cron ตัวที่ 3**
+5. **เฟส 3 พยากรณ์**: `src/lib/nas/forecast.ts` (pure+เทสต์) — Theil–Sen เทียบ **วันที่จริง** ต้อง ≥14 จุดกินช่วง ≥14 วัน เพดาน = `sizeGb` ปัจจุบัน เริ่มหน้าต่างใหม่เมื่อการใช้ลดลง >~5% แสดงเป็นช่วง 30/90 วัน เกิน 3 ปี → "มากกว่า 3 ปี" ข้อมูลไม่พอ → บอกตรง ๆ ไม่เดา ·
+   กราฟตามแบบ `components/kpi/kpi-trend-chart.tsx` + `VisibleOnce` + lazy wrapper · ล้าง snapshot เก่ากว่า 400 วันในฟังก์ชันแยกของ `api/cron/notify` (try/catch ของตัวเอง)
+6. **ต่อเครื่องคำนวณกับ NAS จริง**: ปุ่ม "ใช้ดิสก์/ขนาดจาก NAS จริง" ใน `/tools/*` — action ต้อง `requireCap("network:view")` และซ่อนปุ่มถ้าไม่มีสิทธิ์ (หน้า `/tools/*` ไม่มีด่านสิทธิ์) · การ์ดสรุปย่อบนหน้าอุปกรณ์ที่ผูก NAS (`assets/item/[assetId]`)
+7. **เอกสาร**: ADR ใหม่ (เลขถัดไปที่ว่าง — **0023 ถูกใช้แล้ว (Service Desk settings), 0024 ของ PM ยังไม่ commit → น่าจะ 0025 เช็กก่อน**) เรื่อง "ทำไมส่งจากไฟล์บน NAS ผ่าน PC ใน LAN + แปลงฝั่งเว็บ" · คำศัพท์ลง `CONTEXT.md`
+
+### 6) กับดักเทคนิคที่เจอรอบนี้ (ประหยัดเวลา)
+
+- **`Select` ที่ข้อความตัวเลือกยาวกว่าคอลัมน์ดันกล่องล้นทับช่องข้าง ๆ** — `Field` เป็น grid ที่มี track `auto` ทำให้ control กว้างเท่าข้อความ (ข้อจำกัดเดิมของ `ui/field.tsx`+`ui/select.tsx` ยังไม่ได้แก้ที่ตัวกลาง) → ตั้งข้อความตัวเลือกให้สั้น คำแนะนำไปไว้ใน `hint`
+- **`grid` แบบ `justify-items:center` ต้องมี `grid-template-columns: minmax(0, 1fr)`** ไม่งั้นข้อความยาวดัน track จนหน้าล้นแนวนอน (เจอบนมือถือ 390px ในแบบจำลอง)
+- **bash heredoc ที่ไม่ใส่เครื่องหมายคำพูด (`<<EOF`) แปลง `$("x")` เป็นคำสั่ง** — เขียนโค้ด JS/Python ผ่าน bash ให้ใช้ `<<'EOF'` เสมอ · Python บน Windows ใช้พาธ Windows (`C:\...`) ไม่ใช่ `/c/...`
+- `unstable_cache` เก็บผลด้วย JSON — ถ้าจะแคชหน้า NAS ห้ามให้ `Date`/`Set`/`Map` หลุดออกมาจากฟังก์ชันแคช (หน้า NAS ตั้งใจ **ไม่แคช** ตามแผน)
+- ไอคอนใน `EmptyState` รับเป็น **element** (`icon={<HardDrive className="h-8 w-8" />}`) ไม่ใช่คอมโพเนนต์
+- `BayPanel` เตือน "Props must be serializable … onSelect" ใน editor = เตือนปลอมเมื่อเรียกจาก client component (ปลอดภัย)
+- ไฟล์ CSS ของคอมโพเนนต์ import ได้จากไฟล์ `.tsx` ตรง ๆ (`import "./storage-fx.css"`) ใช้เฉพาะ token `hsl(var(--primary|warm|destructive|violet|…))` ห้าม hex
+- ล็อกอินทดสอบ: `admin@semed.co.th` / `1234` (รหัสนี้อยู่ในเอกสารและแชท **ผู้ใช้ควรเปลี่ยน**) คลิกปุ่มส่ง ไม่ใช่กด Enter · เก็บ `.auth/state.json` (นอก git) · อย่าเปิด `next dev` ตัวที่สอง (กิน session pool ของ Supabase)
+
+### 7) สถานะ git ตอนจบ session (ห้าม `git add -A`)
+
+ไฟล์ของงานนี้: `src/lib/storage-calc/`, `src/lib/format-capacity{,.test}.ts`, `src/lib/nas/`, `src/components/storage/`, `src/app/(main)/network/nas/`, `src/app/(main)/tools/{raid-calculator,backup-calculator}/`,
+`docs/mockups/` และการแก้เมนูใน `src/components/layout/sidebar.tsx` (3 บรรทัด + import `HardDrive, DatabaseBackup`)
+**ไม่ใช่ของงานนี้ (ของ session PM — อย่าแตะ/อย่า commit ปน)**: `prisma/migrations/20261003120000_pm_checklist_templates_and_results/` และส่วนที่แก้ใน `prisma/{schema.prisma,snapshot.ts,restore-snapshot.ts}`, `src/lib/backup.ts`
+attribution ที่ใช้อยู่: `Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>`
+
+---
+
 ## Tech Stack
 
 | Layer | Tool | หมายเหตุ |
@@ -5697,7 +5845,7 @@ EmployeeCombobox ตัดชื่อยาว/สูง 44px · **ตัดช
   ถ้า redirect `/login?timeout=1` ให้ล็อกอินใหม่ใน context **ที่ไม่โหลด** `.auth/state.json` เก่า ไม่งั้นติดวน)
 - **อย่าเปิด `next dev` ตัวที่สอง/worktree ชี้ DB เดียวกัน** — กิน Supabase session pool (15 ช่อง) ของ production
 - **รัน `npx tsc --noEmit` ให้ผ่านก่อน `git commit` ทุกครั้ง** (รอบที่แล้วเผลอ push JSX syntax error `8cafc8d1`)
-- ไฟล์หลายไฟล์เป็น CRLF — สคริปต์แก้ข้อความต้องรองรับ `
+- ไฟล์หลายไฟล์เป็น CRLF — สคริปต์แก้ข้อความต้องรองรับ `
 ` · เลือก `git add` ทีละไฟล์ (มี session คู่ขนาน)
 
 **งานที่เหลือ (เรียงตามความคุ้มค่า)**
@@ -5900,14 +6048,14 @@ IT ตอบรับ 60/120/240 · แก้เสร็จ 120/240/480 | HIS �
    `stats-grid` `status-chart` `category-chart` `warranty-alert` `recent-movements` `kpi-month-card` `welcome-bar` `alert-marquee`
    `health-score-badge` `lazy-charts` (ใน `src/components/dashboard/`) — **ห้ามลบ `stat-detail-dialog`** (หน้าอื่นใช้ 9 จุด)
    ) ข้อยกเว้น category-chart ใน `ui-conventions.test.ts` ลบแล้ว · `stat-detail-dialog` ยังอยู่ (หน้าอื่นใช้)
-2. **แยกไฟล์ธีมกลางก่อนย้ายหน้าที่ 3** — ตอนนี้ token + คลาสพื้นฐาน (`.nasx` = รากธีม, `nx-wrap/nx-card/nx-big/nx-note/nx-hero/nx-num/
+2. ✅ **ทำแล้ว 2569-10-03 (session ถัดมา)**: ส่วนกลางอยู่ที่ `src/styles/nx-theme.css` + ฟอนต์ `src/styles/nx-fonts.ts` (`nxFontVars`) · `nas-dark.css` เหลือเฉพาะของหน้า NAS · หน้า loading ของ Dashboard/NAS เข้าธีมแล้ว (`.nx-sk`) · ADR 0025 + DESIGN.md §15 เขียนแล้ว — ข้อความเดิมด้านล่างเก็บไว้เป็นบริบท: ~~แยกไฟล์ธีมกลางก่อนย้ายหน้าที่ 3~~ — ตอนนี้ token + คลาสพื้นฐาน (`.nasx` = รากธีม, `nx-wrap/nx-card/nx-big/nx-note/nx-hero/nx-num/
    nx-pill/nx-lgd/nx-chart/nx-ax...`) อยู่ใน `src/components/storage/nas-dark.css` ซึ่ง Dashboard import ข้ามโฟลเดอร์มาใช้
    แนะนำ: ย้ายส่วนกลางไป `src/styles/nx-theme.css` (หรือ `components/nexus/`) ให้ nas-dark.css เหลือเฉพาะตัวเครื่อง/ถาด/แคปซูล/การ์ด NAS
    · ระวังกับดัก: reset ปุ่มต้องเป็น `.nasx :where(button)` (specificity ต่ำ) ไม่งั้นทับ `.nx-chip` · สีบนภาพตัวเครื่องใช้ `--nx-d-*` คงที่ทั้งสองโหมด
    · SVG ห้ามใส่ `var()` ใน presentation attribute (`fill=`/`stopColor=`) ต้องใช้ `style={{}}` · กราฟควรวัดความกว้างจริงด้วย ResizeObserver
    แล้ววาด viewBox 1:1 (ไม่งั้นตัวหนังสือถูกย่อเหลือ ~9px เมื่อการ์ดแคบ — เคยเป็นปัญหาที่ผู้ใช้ทัก)
    · ควรเขียน DESIGN.md หมวดใหม่ + ADR เรื่อง "ธีมดาร์กมินิมอลแทน Nexus ทีละหน้า"
-3. หน้า loading ของ Dashboard ยังเป็นโครงธีมเดิม
+3. ~~หน้า loading ของ Dashboard ยังเป็นโครงธีมเดิม~~ — ทำแล้ว
 4. เลือกหน้าถัดไปกับผู้ใช้ (ผู้ใช้ชอบให้ทำ mockup เต็มก่อนเสมอ แล้วค่อยลงมือ — ดูข้อ "วิธีทำ mockup" ด้านล่าง)
 
 **วิธีทำ mockup ที่ผู้ใช้พอใจ** (บทเรียนรอบนี้): ฝัง `nas-dark.css` ของหน้าจริงทั้งไฟล์ลงใน HTML + Google Fonts Geist

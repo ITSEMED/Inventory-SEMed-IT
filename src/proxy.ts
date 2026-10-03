@@ -107,6 +107,8 @@ export async function proxy(request: NextRequest) {
     request.nextUrl.pathname.startsWith("/api/external/") ||
     // Agent Computers — เครื่องพนักงานยิงเข้ามาแบบไม่มี session, gate ด้วย AGENT_REPORT_SECRET ในตัว route เอง
     request.nextUrl.pathname.startsWith("/api/agent/") ||
+    // สถานะ NAS — ตัวส่งในวง LAN ยิงเข้ามาแบบไม่มี session, gate ด้วย token ต่อ NAS ในตัว route เอง (เส้นทางเดียว ใช้ ===)
+    request.nextUrl.pathname === "/api/nas/report" ||
     // ลิงก์ recovery/SSO ต้องเข้าถึงได้ตอนยังไม่ล็อกอิน (ไม่งั้น code หาย)
     request.nextUrl.pathname.startsWith("/auth/callback") ||
     request.nextUrl.pathname.startsWith("/reset-password");

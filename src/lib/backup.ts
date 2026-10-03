@@ -64,6 +64,9 @@ export const EXPECTED_BACKUP_TABLE_KEYS = [
   // อยู่แล้วผ่าน "vendors" ข้างบน) — ถ้าไม่เพิ่มตรงนี้ก่อน แปลว่าย้ายข้อมูลจากตารางที่ backup อยู่
   // ไปตารางที่ไม่เคย backup เลย restore ครั้งถัดไปจะได้ร้านที่ไม่มีผู้ติดต่อเหมือนก่อนแก้บั๊กนี้
   "vendorContacts", "contracts", "contractAssets", "contractAttachments",
+  // ติดตามสถานะ NAS — ตัวเครื่อง (ไม่รวม lastPayload ดิบ) + วอลุ่ม + ประวัติพื้นที่รายวัน (เติมกลับเองไม่ได้)
+  // ดิสก์/pool ไม่ backup: รายงานรอบถัดไปจาก NAS สร้างใหม่ทั้งชุดอยู่แล้ว
+  "nasDevices", "nasVolumes", "nasVolumeSnapshots",
 ] as const;
 
 // Backups issue ~24 sequential queries. The pooled DATABASE_URL (pgbouncer
@@ -197,6 +200,10 @@ async function collectAllTables() {
   const contracts = await backupPrisma.contract.findMany();
   const contractAssets = await backupPrisma.contractAsset.findMany();
   const contractAttachments = await backupPrisma.contractAttachment.findMany();
+  // lastPayload = JSON ดิบก้อนใหญ่ที่รายงานรอบถัดไปเขียนทับ — ตัดออก (undefined หายไปเองตอน JSON.stringify)
+  const nasDevices = (await backupPrisma.nasDevice.findMany()).map((d) => ({ ...d, lastPayload: undefined }));
+  const nasVolumes = await backupPrisma.nasVolume.findMany();
+  const nasVolumeSnapshots = await backupPrisma.nasVolumeSnapshot.findMany();
 
   return {
     sites, vendors, assetCategories, notifyLogs, appSettings, ticketFields, budgetCategories,
@@ -223,6 +230,7 @@ async function collectAllTables() {
     rcaCases, capaActions, capaAttachments, fmeaItems,
     priceComparisons, priceComparisonItems, priceQuotes, priceQuoteLines, priceQuoteAttachments,
     vendorContacts, contracts, contractAssets, contractAttachments,
+    nasDevices, nasVolumes, nasVolumeSnapshots,
   };
 }
 

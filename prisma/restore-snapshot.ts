@@ -101,6 +101,9 @@ const INSERT_ORDER = [
   // เครื่องมือเปรียบเทียบราคา: หัวใบ → รายการ/ใบเสนอราคา (อ้างหัวใบ) → บรรทัดราคา (อ้างทั้งรายการและใบเสนอราคา) → ไฟล์แนบ (อ้างใบเสนอราคา)
   // PriceComparison.selectedQuoteId เป็น Int เปล่าไม่มี FK โดยตั้งใจ จึงไม่มีวงวนที่ต้องแพตช์หลัง insert
   "priceComparisons", "priceComparisonItems", "priceQuotes", "priceQuoteLines", "priceQuoteAttachments",
+  // ติดตามสถานะ NAS — nasDevices อ้าง assets (FK nullable) ต้องมาหลัง assets · วอลุ่ม → ประวัติรายวัน
+  // (nas_disks/nas_pools ไม่อยู่ที่นี่โดยตั้งใจ: ไม่ถูกลบ/ไม่ถูกเติม — ถ้า nasDevices ถูกลบ ตารางลูกหายตาม cascade แล้วรายงานรอบถัดไปสร้างใหม่)
+  "nasDevices", "nasVolumes", "nasVolumeSnapshots",
 ] as const;
 
 type Key = (typeof INSERT_ORDER)[number];
@@ -222,6 +225,9 @@ const MODELS: Record<Key, { delegate: any; table: string; hasSeq: boolean }> = {
   systemIncidents: { delegate: prisma.systemIncident, table: "system_incidents", hasSeq: true },
   designRequests: { delegate: prisma.designRequest, table: "design_requests", hasSeq: true },
   designRequestPauses: { delegate: prisma.designRequestPause, table: "design_request_pauses", hasSeq: true },
+  nasDevices: { delegate: prisma.nasDevice, table: "nas_devices", hasSeq: true },
+  nasVolumes: { delegate: prisma.nasVolume, table: "nas_volumes", hasSeq: true },
+  nasVolumeSnapshots: { delegate: prisma.nasVolumeSnapshot, table: "nas_volume_snapshots", hasSeq: true },
 };
 
 async function safetySnapshot() {
@@ -305,18 +311,28 @@ async function main() {
     return rest;
   });
   const roleTableKeys = new Set<string>(["roles", "roleCapabilities"]);
+  // backup รุ่นก่อนมีตาราง NAS (2569-10-03): ไม่มี nasDevices ในไฟล์ = ไม่แตะตาราง NAS เลย — ไม่งั้นถูกล้างแล้วไม่มีอะไรเติมกลับ
+  // token ของตัวส่งหาย ต้องติดตั้งตัวส่งใหม่ทั้งที่ไม่จำเป็น · lastPayload (Json ดิบ) ตัดทิ้งเสมอ: ค่า null ใส่ createMany ไม่ได้ และรายงานรอบถัดไปเขียนทับอยู่แล้ว
+  const keepNasTables = Array.isArray(snap.nasDevices);
+  const nasTableKeys = new Set<string>(["nasDevices", "nasVolumes", "nasVolumeSnapshots"]);
+  const nasDevicesData = (snap.nasDevices ?? []).map((d: any) => {
+    const { lastPayload: _lastPayload, ...rest } = d;
+    return rest;
+  });
 
   await prisma.$transaction(async (tx) => {
     // Wipe (children first)
     for (let i = INSERT_ORDER.length - 1; i >= 0; i--) {
       const key = INSERT_ORDER[i];
       if (!keepRoleTables && roleTableKeys.has(key)) continue;
+      if (!keepNasTables && nasTableKeys.has(key)) continue;
       await (tx as any)[modelProp(key)].deleteMany({});
     }
     // Insert (parents first)
     for (const key of INSERT_ORDER) {
       if (!keepRoleTables && roleTableKeys.has(key)) continue;
-      const rows = key === "assets" ? assetsData : key === "assetComponents" ? componentsData : key === "appUsers" ? appUsersData : (snap[key] ?? []);
+      if (!keepNasTables && nasTableKeys.has(key)) continue;
+      const rows = key === "nasDevices" ? nasDevicesData : key === "assets" ? assetsData : key === "assetComponents" ? componentsData : key === "appUsers" ? appUsersData : (snap[key] ?? []);
       if (rows.length === 0) continue;
       // chunk to avoid huge single statements
       for (let i = 0; i < rows.length; i += 500) {
@@ -400,6 +416,7 @@ function modelProp(key: Key): string {
     kpiFormTemplates: "kpiFormTemplate", kpiFormFieldPlacements: "kpiFormFieldPlacement",
     kpiPrintArchives: "kpiPrintArchive", orgHolidays: "orgHoliday",
     systemIncidents: "systemIncident", designRequests: "designRequest", designRequestPauses: "designRequestPause",
+    nasDevices: "nasDevice", nasVolumes: "nasVolume", nasVolumeSnapshots: "nasVolumeSnapshot",
   };
   return map[key];
 }

@@ -614,6 +614,7 @@ model Asset {
   placements               DevicePlacement[]
   licenseKeys              LicenseKey[]
   agentDevice              AgentDevice?
+  nasDevice                NasDevice?
   attachments              AssetAttachment[]
   budgetExpenses           Expense[]
   procurementReplacements  ProcurementRequest[]      @relation("ProcurementOldAsset")
@@ -5013,4 +5014,137 @@ model PriceQuoteAttachment {
 
   @@index([quoteId])
   @@map("price_quote_attachments")
+}
+
+// ── ติดตามสถานะ Synology NAS (ดู docs/mockups/nas-monitoring-plan.md) ──
+// NAS เขียน status.json → เครื่องใน LAN ส่งขึ้น POST /api/nas/report (Bearer token ต่อ NAS) → แปลงฝั่งเว็บด้วย src/lib/nas/dsm-map.ts
+model NasDevice {
+  id         Int     @id @default(autoincrement())
+  /// ชื่อที่แอดมินตั้ง (แสดงในแถบเลือกเครื่อง)
+  name       String  @db.VarChar(80)
+  model      String? @db.VarChar(80)
+  /// ชื่อเครื่องตามที่ DSM รายงาน
+  hostname   String? @db.VarChar(120)
+  dsmVersion String? @map("dsm_version") @db.VarChar(40)
+  bayCount   Int     @default(0) @map("bay_count")
+  /// sha256 hex ของ token จริง (โชว์ token ครั้งเดียวตอนออก)
+  tokenHash           String @unique @map("token_hash") @db.VarChar(64)
+  /// เกณฑ์เตือนพื้นที่เหลือต่ำ หน่วย GiB (2048 = "2 TB" ตามที่ DSM แสดง)
+  lowSpaceThresholdGb Int    @default(2048) @map("low_space_threshold_gb")
+  diskWarrantyYears   Int    @default(3) @map("disk_warranty_years")
+  assetId             Int?   @unique @map("asset_id")
+  /// เวลาที่ตัวส่งติดต่อเข้ามาล่าสุด (แม้ข้อมูลจะเป็นไฟล์เดิม/อ่าน NAS ไม่ได้)
+  lastReportAt DateTime? @map("last_report_at")
+  /// เวลาที่ NAS เก็บข้อมูลชุดที่แสดงอยู่ (จาก collectedAt ในไฟล์)
+  collectedAt  DateTime? @map("collected_at")
+  /// ok | degraded — คำนวณจากตัวแปลง (พื้นที่ต่ำไม่นับ มี NasVolume.isLowSpace แยก)
+  health   String   @default("ok") @db.VarChar(12)
+  abnormal String[] @default([])
+  reasons  String[] @default([])
+  /// payload ดิบล่าสุด — เก็บไว้ "แปลงซ้ำ" หลังแก้ตัวแปลง (ไม่เข้า backup)
+  lastPayload        Json?    @map("last_payload")
+  lastMapError       String?  @map("last_map_error")
+  /// ตัวส่งยังอยู่แต่อ่าน NAS ไม่ได้ (เช่น รหัสผ่านโฟลเดอร์แชร์ผิด)
+  lastCollectorError String?  @map("last_collector_error")
+  createdByEmail     String?  @map("created_by_email") @db.VarChar(120)
+  createdAt          DateTime @default(now()) @map("created_at")
+  updatedAt          DateTime @updatedAt @map("updated_at")
+
+  asset   Asset?      @relation(fields: [assetId], references: [id], onDelete: SetNull)
+  disks   NasDisk[]
+  pools   NasPool[]
+  volumes NasVolume[]
+
+  @@map("nas_devices")
+}
+
+/// ลบแล้วสร้างใหม่ทุกรายงาน (ไม่เข้า backup — รายงานรอบถัดไปเติมเอง)
+model NasDisk {
+  id            Int     @id @default(autoincrement())
+  nasId         Int     @map("nas_id")
+  slot          Int
+  deviceId      String? @map("device_id") @db.VarChar(40)
+  vendor        String? @db.VarChar(80)
+  model         String? @db.VarChar(120)
+  serial        String? @db.VarChar(80)
+  sizeGb        Int     @map("size_gb")
+  nominalTb     Float   @map("nominal_tb")
+  diskType      String? @map("disk_type") @db.VarChar(20)
+  isSsd         Boolean @default(false) @map("is_ssd")
+  /// ok | warn | fail | rebuild
+  health        String  @db.VarChar(12)
+  status        String  @db.VarChar(40)
+  smartStatus   String? @map("smart_status") @db.VarChar(40)
+  temperatureC  Int?    @map("temperature_c")
+  powerOnHours  Int?    @map("power_on_hours")
+  remainLifePct Int?    @map("remain_life_pct")
+  poolKey       String? @map("pool_key") @db.VarChar(60)
+  note          String? @db.VarChar(200)
+
+  nas NasDevice @relation(fields: [nasId], references: [id], onDelete: Cascade)
+
+  @@index([nasId])
+  @@map("nas_disks")
+}
+
+/// ลบแล้วสร้างใหม่ทุกรายงาน (ไม่เข้า backup)
+model NasPool {
+  id             Int     @id @default(autoincrement())
+  nasId          Int     @map("nas_id")
+  key            String  @db.VarChar(60)
+  name           String  @db.VarChar(120)
+  raidType       String  @map("raid_type") @db.VarChar(40)
+  deviceType     String  @map("device_type") @db.VarChar(40)
+  status         String  @db.VarChar(40)
+  ok             Boolean
+  rebuilding     Boolean @default(false)
+  faultTolerance Int?    @map("fault_tolerance")
+  diskSlots      Int[]   @default([]) @map("disk_slots")
+  sizeGb         Int     @map("size_gb")
+  usedGb         Int     @map("used_gb")
+
+  nas NasDevice @relation(fields: [nasId], references: [id], onDelete: Cascade)
+
+  @@index([nasId])
+  @@map("nas_pools")
+}
+
+/// upsert ด้วย (nasId, key) เพื่อรักษา id ให้ประวัติรายวันผูกต่อเนื่อง
+model NasVolume {
+  id         Int      @id @default(autoincrement())
+  nasId      Int      @map("nas_id")
+  key        String   @db.VarChar(60)
+  name       String   @db.VarChar(120)
+  poolKey    String?  @map("pool_key") @db.VarChar(60)
+  fsType     String?  @map("fs_type") @db.VarChar(20)
+  status     String   @db.VarChar(40)
+  ok         Boolean
+  readOnly   Boolean  @default(false) @map("read_only")
+  sizeGb     Int      @map("size_gb")
+  usedGb     Int      @map("used_gb")
+  /// คำนวณตอนรับรายงาน — ให้การแจ้งเตือนนับด้วย count() ธรรมดาได้
+  freeGb     Int      @map("free_gb")
+  isLowSpace Boolean  @default(false) @map("is_low_space")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  nas       NasDevice           @relation(fields: [nasId], references: [id], onDelete: Cascade)
+  snapshots NasVolumeSnapshot[]
+
+  @@unique([nasId, key])
+  @@index([isLowSpace])
+  @@map("nas_volumes")
+}
+
+/// วันละ 1 แถวต่อวอลุ่ม (รายงานสุดท้ายของวันชนะ) — day = วันตามปฏิทินไทย เก็บที่ UTC เที่ยงคืน
+model NasVolumeSnapshot {
+  id       Int      @id @default(autoincrement())
+  volumeId Int      @map("volume_id")
+  day      DateTime @db.Date
+  sizeGb   Int      @map("size_gb")
+  usedGb   Int      @map("used_gb")
+
+  volume NasVolume @relation(fields: [volumeId], references: [id], onDelete: Cascade)
+
+  @@unique([volumeId, day])
+  @@map("nas_volume_snapshots")
 }

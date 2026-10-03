@@ -95,6 +95,9 @@ async function collect() {
     lineLinkCodes: await prisma.lineLinkCode.findMany(),
     accessFormTemplates: await prisma.accessFormTemplate.findMany(),
     accessFormFieldPlacements: await prisma.accessFormFieldPlacement.findMany(),
+    nasDevices: (await prisma.nasDevice.findMany()).map((d) => ({ ...d, lastPayload: undefined })),
+    nasVolumes: await prisma.nasVolume.findMany(),
+    nasVolumeSnapshots: await prisma.nasVolumeSnapshot.findMany(),
   };
 }
 
