@@ -13,11 +13,11 @@ export default function Loading() {
       <TopBar title="ภาพรวมงานบริการ" subtitle="กำลังโหลด…" />
       <div className={`flex-1 p-4 md:p-6 ${nxFontVars}`} aria-busy="true">
         <div className="nasx" aria-hidden="true">
-          <div className="nxd-wrap">
+          <div className="nxsd-wrap">
             <span className="nx-sk h-11 w-64" />
-            <div className="nxd-top"><span className="nx-sk h-72" /><span className="nx-sk h-72" /></div>
+            <div className="nxsd-top"><span className="nx-sk h-72" /><span className="nx-sk h-72" /></div>
             <span className="nx-sk h-40" />
-            <div className="nxd-two"><span className="nx-sk h-80" /><span className="nx-sk h-80" /></div>
+            <div className="nxsd-two"><span className="nx-sk h-80" /><span className="nx-sk h-80" /></div>
           </div>
         </div>
       </div>

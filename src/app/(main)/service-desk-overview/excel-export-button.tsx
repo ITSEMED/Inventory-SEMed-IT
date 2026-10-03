@@ -22,7 +22,7 @@ export function ExcelExportButton({ rows, name }: { rows: Record<string, unknown
       type="button"
       onClick={exportExcel}
       disabled={exporting || rows.length === 0}
-      className="nx-chip nxd-xl no-print"
+      className="nx-chip nxsd-xl no-print"
     >
       {exporting ? "กำลังส่งออก..." : "ส่งออก Excel"}
     </button>

@@ -51,11 +51,11 @@ export function AllRequestsTable({ data, streamFilter, query, rangeLabel }: {
   ];
 
   return (
-    <div className="nxd-stack">
+    <div className="nxsd-stack">
       {/* ---------- สรุปต่อช่องรับงาน ---------- */}
       <section className="nx-card" aria-labelledby="sdo-sum">
-        <div className="nxd-hd"><h2 id="sdo-sum">สรุปตามช่องรับงาน</h2><span>{rangeLabel}</span></div>
-        <div className="nxd-chan">
+        <div className="nxsd-hd"><h2 id="sdo-sum">สรุปตามช่องรับงาน</h2><span>{rangeLabel}</span></div>
+        <div className="nxsd-chan">
           {data.streams.map((s) => (
             <ChannelSlot key={s.code} label={shortStream(s.code, s.name)} fullName={s.name} color={accentVar(s.accent)}
               value={s.intake} unit="รับเข้า" line1={`จบแล้ว ${s.finished} · ค้างตอนนี้ ${s.openNow}`} line2={`ทัน SLA ${slaText(s.sla)}`} />
@@ -66,14 +66,14 @@ export function AllRequestsTable({ data, streamFilter, query, rangeLabel }: {
         {hasProgrammer && (
           <p className="nx-note" style={{ marginTop: 14 }}>
             ตอบรับทัน SLA รวม HIS และ CRM เป็นก้อนเดียว (ตรงกับ KPI P1): <b style={{ color: "var(--nx-text)", fontWeight: 500 }}>{slaText(data.programmerCombinedSla)}</b>{" "}
-            <Link href="/kpi/p1_ack_sla" className="nxd-link">ดู KPI P1</Link>
+            <Link href="/kpi/p1_ack_sla" className="nxsd-link">ดู KPI P1</Link>
           </p>
         )}
       </section>
 
       {/* ---------- ตัวกรองช่องรับงาน + ส่งออก Excel ---------- */}
-      <div className="nxd-tools">
-        <nav className="nxd-filter" aria-label="กรองช่องรับงาน">
+      <div className="nxsd-tools">
+        <nav className="nxsd-filter" aria-label="กรองช่องรับงาน">
           <span>ช่องรับงาน</span>
           {filters.map((f) => (
             <Link key={f.code ?? "all"} className="nx-chip"
@@ -98,7 +98,7 @@ export function AllRequestsTable({ data, streamFilter, query, rangeLabel }: {
       {rows.length === 0 ? (
         <div className="nx-card"><p className="nx-note" style={{ marginTop: 0 }}>ไม่มีคำร้องในช่วงเวลานี้ ลองเปลี่ยนช่วงเวลาหรือตัวกรองช่องรับงาน</p></div>
       ) : (
-        <div className="nxd-tbl">
+        <div className="nxsd-tbl">
           <table>
             <thead>
               <tr><th>เลขที่</th><th>เรื่อง / ผู้แจ้ง</th><th>ช่อง</th><th>ความเร่งด่วน</th><th>สถานะ</th><th>แจ้งเมื่อ</th><th>ใช้เวลา</th><th>ผล SLA</th></tr>
@@ -106,10 +106,10 @@ export function AllRequestsTable({ data, streamFilter, query, rangeLabel }: {
             <tbody>
               {rows.slice(0, 1000).map((r) => {
                 const pm = r.priority ? PRIORITY_META[r.priority] ?? PRIORITY_META.medium : null;
-                const priority = pm ? <span className="nxd-tag" style={cvar(PRIORITY_VAR[r.priority ?? ""] ?? "var(--nx-muted)")}>{pm.short}</span> : null;
+                const priority = pm ? <span className="nxsd-tag" style={cvar(PRIORITY_VAR[r.priority ?? ""] ?? "var(--nx-muted)")}>{pm.short}</span> : null;
                 const finished = r.finishedAt != null;
-                const status = <span className="nxd-tag" style={cvar(finished ? "var(--nx-muted)" : "var(--nx-warn)")}>{r.statusLabel}</span>;
-                const sla = <span className="nxd-tag" style={cvar(slaTone(r.slaOutcomeLabel))} title={r.slaOutcomeLabel}>{slaShort(r.slaOutcomeLabel)}</span>;
+                const status = <span className="nxsd-tag" style={cvar(finished ? "var(--nx-muted)" : "var(--nx-warn)")}>{r.statusLabel}</span>;
+                const sla = <span className="nxsd-tag" style={cvar(slaTone(r.slaOutcomeLabel))} title={r.slaOutcomeLabel}>{slaShort(r.slaOutcomeLabel)}</span>;
                 const date = formatDate(r.createdAt);
                 const dur = r.durationMinutes != null ? fmtBusinessMinutes(r.durationMinutes) : null;
                 return (
@@ -132,7 +132,7 @@ export function AllRequestsTable({ data, streamFilter, query, rangeLabel }: {
               })}
             </tbody>
           </table>
-          <div className="nxd-tfoot">
+          <div className="nxsd-tfoot">
             <span>{rows.length > 1000 ? `แสดง 1,000 จาก ${rows.length.toLocaleString("th-TH")} รายการ เลือกช่วงเวลาให้แคบลงเพื่อดูครบ` : `${rows.length} รายการ`}</span>
             <span>{rangeLabel}</span>
           </div>

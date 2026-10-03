@@ -9,7 +9,7 @@ import Link from "next/link";
 /** สีของช่องรับงาน/ขั้นของงาน — คีย์ชุดเดียวกับ ACCENT ของกระดานคำร้อง (ตั้งได้ที่ตั้งค่าประเภทคำร้อง) */
 const ACCENT_VAR: Record<string, string> = {
   sky: "var(--nx-info)", amber: "var(--nx-warn)", emerald: "var(--nx-ok)", rose: "var(--nx-crit)",
-  violet: "var(--nxd-violet)", neutral: "var(--nx-muted)",
+  violet: "var(--nxsd-violet)", neutral: "var(--nx-muted)",
 };
 export const accentVar = (key: string | null | undefined) => ACCENT_VAR[key ?? "neutral"] ?? ACCENT_VAR.neutral;
 export const cvar = (color: string) => ({ "--c": color }) as CSSProperties;
@@ -54,7 +54,7 @@ export function ChannelSlot({ href, label, fullName, color, value, unit, line1, 
       {go && <span className="go">{go}</span>}
     </>
   );
-  const cls = `nxd-ch${value === 0 ? " zero" : ""}`;
+  const cls = `nxsd-ch${value === 0 ? " zero" : ""}`;
   return href
     ? <Link className={cls} href={href} style={cvar(color)} title={fullName} aria-label={`${fullName} ${value} ${unit}`}>{body}</Link>
     : <div className={cls} style={cvar(color)} title={fullName}>{body}</div>;

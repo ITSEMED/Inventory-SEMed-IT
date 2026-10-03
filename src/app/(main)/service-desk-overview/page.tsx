@@ -55,25 +55,25 @@ export default async function ServiceDeskOverviewPage({ searchParams }: { search
   return (
     <PageShell title="ภาพรวมงานบริการ" subtitle="งานที่ยังไม่จบและคำร้องที่ได้รับทุกช่องรับงาน กดตัวเลขหรือใบงานเพื่อไปทำงานจริง">
       <div className={nxFontVars}>
-        <div className="nasx nxd">
+        <div className="nasx nxsd">
           <NxFx />
-          <div className="nxd-wrap">
-            <div className="nxd-bar">
-              <nav className="nxd-seg" aria-label="มุมมองของหน้า">
+          <div className="nxsd-wrap">
+            <div className="nxsd-bar">
+              <nav className="nxsd-seg" aria-label="มุมมองของหน้า">
                 <Link href={`/service-desk-overview?tab=overview${query}`} aria-current={tab === "overview" ? "page" : undefined}>ภาพรวม</Link>
                 <Link href={`/service-desk-overview?tab=requests${query}`} aria-current={tab === "requests" ? "page" : undefined}>คำร้องทั้งหมด</Link>
               </nav>
-              <div className="nxd-range">
-                <nav className="nxd-seg" aria-label="ช่วงเวลา">
+              <div className="nxsd-range">
+                <nav className="nxsd-seg" aria-label="ช่วงเวลา">
                   {PRESETS.map((p) => (
                     <Link key={p} href={`/service-desk-overview?period=${p}${keep}`} aria-current={range.period === p ? "true" : undefined}>
                       {PERIOD_LABEL[p]}
                     </Link>
                   ))}
                 </nav>
-                <details className="nxd-custom">
-                  <summary className={`nxd-date${isCustom ? " on" : ""}`}>{isCustom ? range.label : "กำหนดเอง"}</summary>
-                  <Form action="/service-desk-overview" className="nxd-pop">
+                <details className="nxsd-custom">
+                  <summary className={`nxsd-date${isCustom ? " on" : ""}`}>{isCustom ? range.label : "กำหนดเอง"}</summary>
+                  <Form action="/service-desk-overview" className="nxsd-pop">
                     <input type="hidden" name="period" value="custom" />
                     {tab === "requests" && <input type="hidden" name="tab" value="requests" />}
                     {streamFilter && <input type="hidden" name="streamFilter" value={streamFilter} />}
@@ -97,10 +97,10 @@ export default async function ServiceDeskOverviewPage({ searchParams }: { search
 
 function Skeleton() {
   return (
-    <div className="nxd-stack" aria-busy="true">
-      <div className="nxd-top"><span className="nx-sk h-72" /><span className="nx-sk h-72" /></div>
+    <div className="nxsd-stack" aria-busy="true">
+      <div className="nxsd-top"><span className="nx-sk h-72" /><span className="nx-sk h-72" /></div>
       <span className="nx-sk h-40" />
-      <div className="nxd-two"><span className="nx-sk h-80" /><span className="nx-sk h-80" /></div>
+      <div className="nxsd-two"><span className="nx-sk h-80" /><span className="nx-sk h-80" /></div>
     </div>
   );
 }
@@ -126,10 +126,10 @@ async function OverviewData({ range, tab, streamFilter, query }: { range: Report
   const openAll = channels.reduce((n, c) => n + c.open, 0);
 
   return (
-    <div className="nxd-stack">
+    <div className="nxsd-stack">
       {/* ---------- 1. ตอนนี้หนักแค่ไหน + หนักที่ทีมไหน (สด — ไม่ผูกช่วงเวลา) ---------- */}
-      <div className="nxd-top">
-        <section className="nxd-hero nx-rv" aria-label="งานค้างตอนนี้">
+      <div className="nxsd-top">
+        <section className="nxsd-hero nx-rv" aria-label="งานค้างตอนนี้">
           <span className="nx-k">งานค้าง ณ ตอนนี้</span>
           <p className={`nx-num${tone === "crit" ? " low" : tone === "warn" ? " watch" : ""}`}><b>{totals.open}</b><span>ใบ</span></p>
           <p className="nx-sub">
@@ -139,12 +139,12 @@ async function OverviewData({ range, tab, streamFilter, query }: { range: Report
         </section>
 
         <section className="nx-card nx-rv" style={{ "--i": 1 } as React.CSSProperties} aria-labelledby="sdo-ch">
-          <div className="nxd-hd"><h2 id="sdo-ch">แบ่งตามช่องรับงาน</h2><span>กดช่องเพื่อเปิดกระดานของทีมนั้น</span></div>
-          <div className={`nxd-pbar${openAll === 0 ? " none" : ""}`} role="img"
+          <div className="nxsd-hd"><h2 id="sdo-ch">แบ่งตามช่องรับงาน</h2><span>กดช่องเพื่อเปิดกระดานของทีมนั้น</span></div>
+          <div className={`nxsd-pbar${openAll === 0 ? " none" : ""}`} role="img"
             aria-label={openAll === 0 ? "ไม่มีงานค้างในทุกช่อง" : channels.filter((c) => c.open > 0).map((c) => `${c.key} ${c.open} ใบ`).join(", ")}>
             {openAll === 0 ? <i /> : channels.filter((c) => c.open > 0).map((c) => <i key={c.key} style={{ flex: c.open, ...cvar(c.color) }} />)}
           </div>
-          <div className="nxd-chan">
+          <div className="nxsd-chan">
             {streams.map((s) => <StreamSlot key={s.code} stat={s} color={accentVar(accentOf.get(s.code))} />)}
             <DesignSlot stat={design} />
           </div>
@@ -153,59 +153,59 @@ async function OverviewData({ range, tab, streamFilter, query }: { range: Report
 
       {/* ---------- 2. ในช่วงที่เลือก ---------- */}
       <section className="nx-card nx-rv" style={{ "--i": 2 } as React.CSSProperties} aria-labelledby="sdo-kp">
-        <div className="nxd-hd"><h2 id="sdo-kp">ในช่วงที่เลือก</h2><span>{range.label}</span></div>
-        <div className="nxd-kpis" style={{ marginTop: 14 }}>
-          <div className="nxd-kpi">
+        <div className="nxsd-hd"><h2 id="sdo-kp">ในช่วงที่เลือก</h2><span>{range.label}</span></div>
+        <div className="nxsd-kpis" style={{ marginTop: 14 }}>
+          <div className="nxsd-kpi">
             <span>รับเข้า</span><b>{intakeTotal}<small>ใบ</small></b>
             <em>เฉลี่ย {(intakeTotal / Math.max(1, intake.length)).toFixed(1)} ใบต่อ{INTAKE_UNIT_LABEL[intakeUnit]}</em>
           </div>
-          <div className="nxd-kpi"><span>ปิดงานแล้ว</span><b>{totals.finished}<small>ใบ</small></b><em>ค้างอยู่ตอนนี้ {totals.open} ใบ</em></div>
+          <div className="nxsd-kpi"><span>ปิดงานแล้ว</span><b>{totals.finished}<small>ใบ</small></b><em>ค้างอยู่ตอนนี้ {totals.open} ใบ</em></div>
           <SpeedCell label="ตอบรับเฉลี่ย" value={speed.respondMinutes} prev={speed.prevRespondMinutes} sample={speed.respondSample} prevSample={speed.prevRespondSample} />
           <SpeedCell label="ปิดงานเฉลี่ย" value={speed.resolveMinutes} prev={speed.prevResolveMinutes} sample={speed.resolveSample} prevSample={speed.prevResolveSample} />
         </div>
       </section>
 
       {/* ---------- 3. ต้องหยิบใบไหนก่อน (+ ใครถืออยู่) / งานไหลเข้าเท่าไร ---------- */}
-      <div className="nxd-two">
+      <div className="nxsd-two">
         <section className="nx-card nx-rv" style={{ "--i": 3 } as React.CSSProperties} aria-labelledby="sdo-pk">
-          <div className="nxd-hd"><h2 id="sdo-pk">ต้องหยิบก่อน</h2><span>เกินกำหนด → ด่วนสูง → ค้างนานสุด</span></div>
+          <div className="nxsd-hd"><h2 id="sdo-pk">ต้องหยิบก่อน</h2><span>เกินกำหนด → ด่วนสูง → ค้างนานสุด</span></div>
           {urgent.length === 0 ? (
-            <p className="nxd-empty">ไม่มีงานค้างเลย ทุกคำร้องถูกปิดหรือส่งต่อไปแล้ว</p>
+            <p className="nxsd-empty">ไม่มีงานค้างเลย ทุกคำร้องถูกปิดหรือส่งต่อไปแล้ว</p>
           ) : (
-            <ul className="nxd-pick">{urgent.map((r) => <UrgentItem key={r.id} row={r} />)}</ul>
+            <ul className="nxsd-pick">{urgent.map((r) => <UrgentItem key={r.id} row={r} />)}</ul>
           )}
-          <div className="nxd-hold">
+          <div className="nxsd-hold">
             <h3>ภาระงานที่ถืออยู่<span>ณ ตอนนี้</span></h3>
             {workload.length === 0 ? (
               <p className="nx-note">ยังไม่มีใบไหนถูกมอบหมาย</p>
             ) : (
-              <ul className="nxd-rank">{workload.map((w) => <WorkloadBar key={w.email} row={w} max={Math.max(...workload.map((x) => x.open))} />)}</ul>
+              <ul className="nxsd-rank">{workload.map((w) => <WorkloadBar key={w.email} row={w} max={Math.max(...workload.map((x) => x.open))} />)}</ul>
             )}
           </div>
         </section>
 
         <section className="nx-card nx-rv" style={{ "--i": 4 } as React.CSSProperties} aria-labelledby="sdo-in">
-          <div className="nxd-hd"><h2 id="sdo-in">งานที่แจ้งเข้ามา</h2><span>ราย{INTAKE_UNIT_LABEL[intakeUnit]}</span></div>
+          <div className="nxsd-hd"><h2 id="sdo-in">งานที่แจ้งเข้ามา</h2><span>ราย{INTAKE_UNIT_LABEL[intakeUnit]}</span></div>
           <IntakeChart intake={intake} unit={intakeUnit} max={intakeMax} total={intakeTotal} />
         </section>
       </div>
 
       {/* ---------- 4. ทำได้ตามเกณฑ์ไหม / แผนกไหนแจ้งเยอะ ---------- */}
-      <div className="nxd-pair">
+      <div className="nxsd-pair">
         <section className="nx-card nx-rv" style={{ "--i": 5 } as React.CSSProperties} aria-labelledby="sdo-sla">
-          <div className="nxd-hd"><h2 id="sdo-sla">ทันตามกำหนด SLA รายเดือน</h2><span>6 เดือนล่าสุดเสมอ</span></div>
+          <div className="nxsd-hd"><h2 id="sdo-sla">ทันตามกำหนด SLA รายเดือน</h2><span>6 เดือนล่าสุดเสมอ</span></div>
           <SlaRings points={slaTrend} />
           {/* ตัวเลขนี้ดูแนวโน้ม ไม่ใช่ KPI ที่ส่ง QMR (รวมทุก stream ปนกัน ใช้ closedAt/convertedTicket ไม่ผ่าน judge()/การล็อกงวด) */}
           <p className="nx-note" style={{ marginTop: 16 }}>
-            ตัวเลขนี้ดูแนวโน้ม ไม่ใช่ KPI ที่ส่ง QMR ดูตัวเลขทางการที่ <Link href="/kpi" className="nxd-link">ตัวชี้วัด KPI</Link>
+            ตัวเลขนี้ดูแนวโน้ม ไม่ใช่ KPI ที่ส่ง QMR ดูตัวเลขทางการที่ <Link href="/kpi" className="nxsd-link">ตัวชี้วัด KPI</Link>
           </p>
         </section>
         <section className="nx-card nx-rv" style={{ "--i": 6 } as React.CSSProperties} aria-labelledby="sdo-dp">
-          <div className="nxd-hd"><h2 id="sdo-dp">แผนกที่แจ้งมากที่สุด</h2><span>{range.label}</span></div>
+          <div className="nxsd-hd"><h2 id="sdo-dp">แผนกที่แจ้งมากที่สุด</h2><span>{range.label}</span></div>
           {topDepartments.length === 0 ? (
-            <p className="nxd-empty">ยังไม่มีคำร้องในช่วงเวลานี้</p>
+            <p className="nxsd-empty">ยังไม่มีคำร้องในช่วงเวลานี้</p>
           ) : (
-            <ul className="nxd-rank">
+            <ul className="nxsd-rank">
               {topDepartments.map((d) => (
                 <li key={d.name}><span>{d.name}</span><b>{d.count} ใบ</b><i style={{ "--p": `${(d.count / Math.max(1, topDepartments[0].count)) * 100}%` } as React.CSSProperties} /></li>
               ))}
@@ -252,7 +252,7 @@ function UrgentItem({ row: r }: { row: UrgentRow }) {
   const pm = PRIORITY_META[r.priority] ?? PRIORITY_META.medium;
   return (
     <li>
-      <Link className="nxd-it" href={`/repairs/requests/${r.id}`}>
+      <Link className="nxsd-it" href={`/repairs/requests/${r.id}`}>
         <span className="no" translate="no">{r.requestNo}</span>
         <span className="m">
           <b>{r.description || "—"}</b>
@@ -261,7 +261,7 @@ function UrgentItem({ row: r }: { row: UrgentRow }) {
           </span>
         </span>
         <span className="r">
-          <span className="nxd-tag" style={cvar(r.overdue ? "var(--nx-crit)" : "var(--nx-warn)")}>{r.overdue ? `เกินกำหนด · ${r.statusLabel}` : r.statusLabel}</span>
+          <span className="nxsd-tag" style={cvar(r.overdue ? "var(--nx-crit)" : "var(--nx-warn)")}>{r.overdue ? `เกินกำหนด · ${r.statusLabel}` : r.statusLabel}</span>
           <span style={{ color: PRIORITY_VAR[r.priority] ?? "var(--nx-muted)" }}>ค้าง {fmtAge(r.ageHours)} · ด่วน{pm.short}</span>
         </span>
       </Link>
@@ -290,7 +290,7 @@ function SpeedCell({ label, value, prev, sample, prevSample }: {
   const enough = sample >= 5 && prevSample >= 5;
   const delta = enough && value !== null && prev !== null && prev > 0 ? ((value - prev) / prev) * 100 : null;
   return (
-    <div className="nxd-kpi">
+    <div className="nxsd-kpi">
       <span>{label}</span>
       {value === null ? <b>—</b> : <Duration text={fmtBusinessMinutes(value)} />}
       {sample === 0 ? <em>ไม่มีข้อมูลในช่วงนี้</em>
@@ -310,7 +310,7 @@ function IntakeChart({ intake, unit, max, total }: { intake: IntakePoint[]; unit
   return (
     <>
       <p className="nx-big">{total}<small>ใบ{peak ? ` · มากสุด ${peak.total} ใบ เมื่อ ${peak.label}` : ""}</small></p>
-      <div className="nxd-bars" role="img" aria-label={`งานที่แจ้งเข้ามาราย${INTAKE_UNIT_LABEL[unit]} ${intake.length} ช่วง รวม ${total} ใบ`}>
+      <div className="nxsd-bars" role="img" aria-label={`งานที่แจ้งเข้ามาราย${INTAKE_UNIT_LABEL[unit]} ${intake.length} ช่วง รวม ${total} ใบ`}>
         {intake.map((d) => (
           <span key={d.key} className={d.total > 0 ? undefined : "z"} title={`${d.label}: ${d.total} ใบ`}>
             {d.total > 0 && showValue && <em>{d.total}</em>}
@@ -318,7 +318,7 @@ function IntakeChart({ intake, unit, max, total }: { intake: IntakePoint[]; unit
           </span>
         ))}
       </div>
-      <div className="nxd-axis"><span>{intake[0]?.label}</span><span>{intake[intake.length - 1]?.label}</span></div>
+      <div className="nxsd-axis"><span>{intake[0]?.label}</span><span>{intake[intake.length - 1]?.label}</span></div>
     </>
   );
 }
@@ -336,12 +336,12 @@ function SlaRings({ points }: { points: SlaTrendPoint[] }) {
       <p className="nx-note">
         {latest ? `ปิดทันกำหนด ${latest.onTime} จาก ${latest.closed} ใบ · เดือนที่ไม่มีใบปิดแสดงเป็นขีด` : "ยังไม่มีใบที่ปิดใน 6 เดือนนี้"}
       </p>
-      <div className="nxd-rings" role="img"
+      <div className="nxsd-rings" role="img"
         aria-label={`ทันกำหนด SLA รายเดือน: ${points.map((p) => `${p.label} ${p.pct === null ? "ไม่มีใบที่ปิด" : `${p.pct}%`}`).join(", ")}`}>
         {points.map((p) => {
           const color = p.pct === null ? "var(--nx-muted)" : p.pct >= 90 ? "var(--nx-ok)" : p.pct >= 70 ? "var(--nx-warn)" : "var(--nx-crit)";
           return (
-            <div key={p.month} className={`nxd-ring${p.pct !== null ? " on" : ""}`}
+            <div key={p.month} className={`nxsd-ring${p.pct !== null ? " on" : ""}`}
               title={p.pct === null ? `${p.label}: ไม่มีใบที่ปิด` : `${p.label}: ทันกำหนด ${p.onTime}/${p.closed} ใบ (${p.pct}%)`}>
               <svg viewBox="0 0 68 68" aria-hidden="true">
                 <circle cx="34" cy="34" r={r} fill="none" strokeWidth="4" strokeDasharray={p.pct === null ? "2 6" : undefined} style={{ stroke: "rgb(var(--nx-w) / 0.1)" }} />
