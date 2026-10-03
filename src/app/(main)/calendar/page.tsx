@@ -1,7 +1,10 @@
 import { calendarWindowRange } from "@/lib/calendar-window";
 import { prisma } from "@/lib/prisma";
 import { PageShell } from "@/components/layout/page-shell";
-import { EventCalendar, type CalendarKindMeta } from "@/components/shared/event-calendar";
+import type { CalendarKindMeta } from "@/components/shared/event-calendar";
+import { NxCalendar } from "@/components/calendar/nx-calendar";
+import { nxFontVars } from "@/styles/nx-fonts";
+import { TH_TIME_ZONE } from "@/lib/utils";
 import { buildTodayCalendarEvents, type SimExpirySource } from "@/lib/today-calendar";
 import { OPEN_TICKET_WHERE } from "@/lib/repair-status";
 import { requireAuth } from "@/lib/actions/_session";
@@ -150,6 +153,8 @@ export default async function CalendarPage() {
     })),
   ];
 
+  const todayKey = new Intl.DateTimeFormat("en-CA", { timeZone: TH_TIME_ZONE, year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+
   const events = buildTodayCalendarEvents({
     visits: visits.map((v) => ({
       id: v.id, visitNo: v.visitNo, visitDate: v.visitDate.toISOString(),
@@ -207,9 +212,11 @@ export default async function CalendarPage() {
 
   return (
     <PageShell title="ปฏิทินงาน" subtitle="งานช่าง · PM · ซ่อม · ยืม · สัญญา · ประกัน · ไลเซนส์ · SIM · กราฟิก · โครงการ · แบต UPS">
-      {/* เดิม maxPerDay default = 3 พอดีชนกับเคสจริง (เพิ่ม PM 3 เครื่องวันเดียว) เลยไม่เคยพับเป็น
-          "+N เพิ่มเติม" เลย ทำให้แถวปฏิทินยืดสูงเวลาวันไหนมีงานพอดี 3 ชิ้น ลดเพดานลงให้พับเร็วขึ้น */}
-      <EventCalendar limitedToWindow events={events} kindMeta={KIND_META} maxPerDay={2} holidays={holidays.map((h) => ({ date: h.date.toISOString(), name: h.name }))} />
+      {/* ธีม nx (ADR 0025) — /repairs/calendar, /loans/calendar, PM ยังใช้ EventCalendar เดิม
+          todayKey คิดฝั่ง server ตามเวลาไทย (Vercel เป็น UTC) ให้ server/client วาด "วันนี้" ตรงกัน */}
+      <div className={nxFontVars}>
+        <NxCalendar events={events} kindMeta={KIND_META} todayKey={todayKey} holidays={holidays.map((h) => ({ date: h.date.toISOString(), name: h.name }))} />
+      </div>
     </PageShell>
   );
 }

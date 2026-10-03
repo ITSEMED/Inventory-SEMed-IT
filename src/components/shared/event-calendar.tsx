@@ -77,7 +77,7 @@ export type CalendarKindMeta = {
 export type KindIconName = "repair" | "visit" | "pm" | "loan" | "contract" | "warranty" | "license" | "design" | "project" | "sim" | "battery";
 
 /** map ชื่อ → คอมโพเนนต์ ทำฝั่ง client เท่านั้น */
-const KIND_ICON: Record<KindIconName, typeof Wrench> = {
+export const KIND_ICON: Record<KindIconName, typeof Wrench> = {
   repair: Wrench, visit: HardHat, pm: ClipboardCheck, loan: CalendarRange, contract: FileText,
   warranty: ShieldOff, license: KeyRound, design: Palette, project: FolderKanban, sim: SmartphoneNfc, battery: BatteryCharging,
 };
@@ -661,7 +661,7 @@ function LongValue({ value }: { value: string }) {
   );
 }
 
-function EventDetailDialog({
+export function EventDetailDialog({
   event, kindMeta, today, onClose,
 }: {
   event: CalendarEvent | null;
