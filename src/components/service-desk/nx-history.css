@@ -152,3 +152,5 @@
 }
 /* โครงร่างตอนโหลด */
 .nxh-sk-sum { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px; }
+/* ช่องเฉพาะหน้า (ใบซ่อม / ตอบรับใน) บนการ์ดมือถือ: ป้ายกำกับ + ค่าอาจยาวเกินช่อง ให้ตกบรรทัดได้ ไม่ถูกตัด */
+@container nxr (max-width: 760px) { .nxh-tbl td:nth-child(6) { white-space: normal; min-width: 0; } }
