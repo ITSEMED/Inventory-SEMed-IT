@@ -112,3 +112,15 @@
 @media (prefers-reduced-motion: reduce) { .nxh-m span.bar, .nxh-dur i::after, .nxh-ring .fg { transition: none; } }
 .nxh-tbl .cm { display: block; margin-top: 2px; font-size: 13px; color: var(--nx-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nxh-tbl td.num { white-space: normal; }
+/* ── ปรับหลังตรวจบนเว็บจริง ── */
+.nxh-fig small { font-size: max(13px, 0.36em); }
+/* เนื้อหา 761–1100px (จอ 1280–1440 ที่มีแถบเมนู): คอลัมน์ตัวเลขแคบลง ให้ช่องอาการกว้างพอ แถวไม่สูงเกิน */
+@container nxr (min-width: 761px) and (max-width: 1100px) {
+  .nxh-tbl .w-no { width: 150px; } .nxh-tbl .w-d { width: 104px; } .nxh-tbl .w-t { width: 118px; } .nxh-tbl .w-x { width: 112px; } .nxh-tbl .w-r { width: 76px; }
+  .nxh-tbl th, .nxh-tbl td { padding-inline: 10px; }
+  .nxh-tbl .cm { display: none; }
+}
+@container nxr (max-width: 760px) {
+  .nxh-tbl .c-sub b { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .nxh-card { padding: 20px 14px; }
+}
