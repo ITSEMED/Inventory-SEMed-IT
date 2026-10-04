@@ -4,7 +4,7 @@ import { useMemo, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Download, Search } from "lucide-react";
-import { cn, formatDate } from "@/lib/utils";
+import { cn, formatDate, TH_TIME_ZONE } from "@/lib/utils";
 import { fmtBusinessMinutes } from "@/lib/business-minutes-format";
 import { downloadXlsxSingle } from "@/lib/export/xlsx";
 import type { RequestHistoryRow } from "@/lib/request-history";
@@ -15,6 +15,21 @@ const MONTHS = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค."
 const PER_PAGE = 20;
 type Range = "all" | "month" | "prev" | "90" | "custom";
 type SortKey = "no" | "closed" | "time" | "rating";
+const SHORT_DATE = new Intl.DateTimeFormat("th-TH", { day: "numeric", month: "short", year: "2-digit", timeZone: TH_TIME_ZONE });
+/** เวลาทำการแบบสั้นสำหรับช่องตาราง — ตั้งแต่ 1 วันขึ้นไปตัดนาทีทิ้ง ("8 วัน 2 ชม.") ให้พอดีคอลัมน์ ค่าเต็มอยู่ใน title */
+function shortDur(mins: number, day: number): string {
+  const t = Math.round(mins);
+  if (t < 60) return `${t} นาที`;
+  const d = Math.floor(t / day), rest = t - d * day, h = Math.floor(rest / 60), m = rest % 60;
+  if (d > 0) return h > 0 ? `${d} วัน ${h} ชม.` : `${d} วัน`;
+  return m > 0 ? `${h} ชม. ${m} น.` : `${h} ชม.`;
+}
+/** ตัวเลขพระเอกของการ์ด: ค่าเดียว + หน่วยเดียว (ตัวเลขยาวหลายหน่วยทำให้การ์ดสูงไม่เท่ากัน) */
+function heroDur(mins: number, day: number): [string, string] {
+  if (mins >= day) return [(mins / day).toFixed(1).replace(/\.0$/, ""), "วันทำการโดยเฉลี่ย"];
+  if (mins >= 60) return [(mins / 60).toFixed(1).replace(/\.0$/, ""), "ชม. โดยเฉลี่ย (เวลาทำการ)"];
+  return [String(Math.round(mins)), "นาทีโดยเฉลี่ย (เวลาทำการ)"];
+}
 const RANGE_LABEL: Record<Range, string> = { all: "ทุกช่วงเวลา", month: "เดือนนี้", prev: "เดือนก่อน", "90": "90 วันล่าสุด", custom: "ช่วงที่กำหนดเอง" };
 
 /**
@@ -197,9 +212,9 @@ export function RequestHistoryView({ rows, variant, backHref, backLabel, scope, 
 
           <section className="nx-card nxh-card">
             <h2>ใช้เวลาตั้งแต่แจ้งจนปิด</h2>
-            <div className={cn("nxh-fig sm", avgTime == null && "none")}>
-              {avgTime == null ? "—" : fmtBusinessMinutes(avgTime, dayMin)}
-              <small>{avgTime == null ? "ยังไม่มีใบในช่วงนี้" : "โดยเฉลี่ย (เวลาทำการ)"}</small>
+            <div className={cn("nxh-fig", avgTime == null && "none")}>
+              {avgTime == null ? "—" : heroDur(avgTime, dayMin)[0]}
+              <small>{avgTime == null ? "ยังไม่มีใบในช่วงนี้" : heroDur(avgTime, dayMin)[1]}</small>
             </div>
             <div className="nxh-body">
               <div className="nxh-dur">
@@ -210,7 +225,7 @@ export function RequestHistoryView({ rows, variant, backHref, backLabel, scope, 
                 ))}
               </div>
               <p className="nx-note">
-                {timed.length ? `ช้าที่สุด ${fmtBusinessMinutes(Math.max(...timed), dayMin)} · เร็วที่สุด ${fmtBusinessMinutes(Math.min(...timed), dayMin)}` : "ยังไม่มีใบในช่วงนี้"}
+                {timed.length ? `ช้าที่สุด ${shortDur(Math.max(...timed), dayMin)} · เร็วที่สุด ${shortDur(Math.min(...timed), dayMin)} (เวลาทำการ)` : "ยังไม่มีใบในช่วงนี้"}
               </p>
             </div>
           </section>
@@ -294,16 +309,16 @@ export function RequestHistoryView({ rows, variant, backHref, backLabel, scope, 
                       </span>
                     </td>
                     <td className="c-who"><b>{r.reporter}</b><span>{r.dept ?? "ไม่ระบุแผนก"}</span></td>
-                    <td className="num"><span className="k">ปิดเมื่อ</span>{r.closedAt ? formatDate(r.closedAt) : "—"}</td>
-                    <td className={cn("num", r.resolveMinutes != null && r.resolveMinutes > dayMin * 3 && "late")}>
-                      <span className="k">ใช้เวลา</span>{r.resolveMinutes == null ? "—" : fmtBusinessMinutes(r.resolveMinutes, dayMin)}
+                    <td className="num"><span className="k">ปิดเมื่อ</span>{r.closedAt ? SHORT_DATE.format(new Date(r.closedAt)) : "—"}</td>
+                    <td className={cn("num", r.resolveMinutes != null && r.resolveMinutes > dayMin * 3 && "late")} title={r.resolveMinutes == null ? undefined : `${fmtBusinessMinutes(r.resolveMinutes, dayMin)} (เวลาทำการ)`}>
+                      <span className="k">ใช้เวลา</span>{r.resolveMinutes == null ? "—" : shortDur(r.resolveMinutes, dayMin)}
                     </td>
                     <td className="num">
                       <span className="k">{thirdLabel}</span>
                       {variant === "it"
                         ? (r.ticketNo ? <Link href={`/repairs/${r.ticketNo}`} className="tk" onClick={(e) => e.stopPropagation()} translate="no">{r.ticketNo}</Link> : <span className="dash">—</span>)
                         : r.respondMinutes == null ? <span className="dash">ไม่ได้กดรับเรื่อง</span>
-                          : <span className={cn(r.respondOnTime === false && "late num")}>{fmtBusinessMinutes(r.respondMinutes, dayMin)}{r.respondOnTime === false ? " · เกิน SLA" : ""}</span>}
+                          : <span className={cn(r.respondOnTime === false && "late num")}>{shortDur(r.respondMinutes, dayMin)}{r.respondOnTime === false ? " · เกิน SLA" : ""}</span>}
                     </td>
                     {showRating && (
                       <td>
