@@ -8,7 +8,7 @@ export default function CrmRequestHistoryPage() {
       streamCode="crm"
       title="ประวัติคำร้องระบบ CRM"
       backHref="/crm"
-      backLabel="กลับหน้าคำร้องระบบ CRM"
+      backLabel="กลับกระดาน CRM"
     />
   );
 }

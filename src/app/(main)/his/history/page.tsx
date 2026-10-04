@@ -8,7 +8,7 @@ export default function HisRequestHistoryPage() {
       streamCode="his"
       title="ประวัติคำร้องระบบ HIS"
       backHref="/his"
-      backLabel="กลับหน้าคำร้องระบบ HIS"
+      backLabel="กลับกระดาน HIS"
     />
   );
 }
