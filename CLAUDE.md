@@ -556,8 +556,8 @@ Single-context: root `CONTEXT.md` + `docs/adr/`. See `docs/agents/domain.md`.
 
 ## งานค้าง (ตรวจล่าสุด 2569-10-05 — เช็กกับโค้ดก่อนเชื่อ)
 
-- **ธีม nx**: หมวด Service Desk เสร็จครบแล้ว · เหลือหมวดถัดไปตามเมนู (ซ่อมบำรุง → ทะเบียนอุปกรณ์ → คลัง & เบิก-ยืม → …) และหน้าสาธารณะ `/kb/[token]`, `/kb/category/[code]` · ยังไม่มีแบบ nx ของ toast · `EventCalendar` 3 หน้า (`/repairs/calendar`, `/loans/calendar`, PM) และ popover กระดิ่ง/ค้นหา/โปรไฟล์ยังธีมเดิม
-- `/repairs/dispatch`: ปุ่มแนะนำคนถืองานน้อยสุดรวมโปรแกรมเมอร์/กราฟิกด้วย — รอผู้ใช้ตัดสินว่าจะจำกัดเฉพาะคนรับงาน IT ไหม
+- **ธีม nx**: หมวด Service Desk เสร็จครบ · หมวดซ่อมบำรุงเสร็จแค่ `/repairs` (หน้าหลัก) — เหลือ `/repairs/[ticketNo]`, แท็บอื่นของ subnav งานซ่อม (`/repairs/history`, `/report`, `/device-report`, `/component-report`), `/defects`, `/incidents`, `/rca`, `/maintenance`, `/pm` แล้วค่อยหมวดถัดไปตามเมนู (ทะเบียนอุปกรณ์ → คลัง & เบิก-ยืม → …) และหน้าสาธารณะ `/kb/[token]`, `/kb/category/[code]` · ยังไม่มีแบบ nx ของ toast · `EventCalendar` 3 หน้า (`/repairs/calendar`, `/loans/calendar`, PM) และ popover กระดิ่ง/ค้นหา/โปรไฟล์ยังธีมเดิม
+- KB: action (`lib/actions/kb.ts`, `kb-category.ts`) ไม่มี `logAudit` เลย (ขัดกติกา — รอผู้ใช้สั่งแก้) · ยังไม่ได้ทดสอบกด: ร่างบทความด้วย AI จริง, ครอปรูปก่อนแนบ, ลากวางไฟล์, ปุ่มพิมพ์บทความ, สร้างหมวดใหม่จากฟอร์ม
 - คำร้อง: ยังไม่ได้กด "เปิดใบซ่อม" จนจบบน production · การ์ด "งานนี้ปิดแล้ว" ยืดสูงเกิน · โค้ดไม่มีใครใช้ยังไม่ลบ (`.nxr-steps`, `components/repairs/request-tracker.tsx`, `wf.cardTabs`)
 - NAS (ADR 0026): ผู้ใช้ต้องวาง `scripts/nas-collector/nas-status.sh` บน DSM + รัน `setup.ps1` บนเครื่อง 192.168.1.72 · ยังไม่ทำ: แจ้งเตือน (`nasLowSpace`/`nasDegraded`/`nasOffline`), บันทึกเหตุการณ์, พยากรณ์วันเต็ม
 - มาตรฐานฟอร์ม: เทสต์ T6 (หาคอลัมน์ตาย) ยังเปิดไม่ได้ — รอตัดสินคอลัมน์ตาย ~14 ตัว
@@ -571,22 +571,21 @@ Single-context: root `CONTEXT.md` + `docs/adr/`. See `docs/agents/domain.md`.
 > ไม่เล่าประวัติการแก้ (git log เก็บแล้ว) · กติกาที่ใช้ได้ถาวรให้ย้ายขึ้นหัวข้อ "กติกาถาวรและกับดัก" หรือ `DESIGN.md`/`CONTEXT.md`/ADR · งานที่จบแล้วลบออกจาก "งานค้าง"
 > ของเก่าที่ถูกเขียนทับ ถ้ายังอยากเก็บให้ต่อท้าย `docs/handoff-archive.md`
 
-### 2569-10-05 (รอบ 4) — งานถัดไป: หมวด "ซ่อมบำรุง" เข้าธีม nx (ถามผู้ใช้ว่าเริ่มหน้าไหน)
+### 2569-10-05 (รอบ 5) — งานถัดไป: หน้าที่เหลือของหมวด "ซ่อมบำรุง" เข้าธีม nx (ถามผู้ใช้ว่าหน้าไหนต่อ)
 
-**สถานะ**: `/kb` (รายการ · บทความ · เขียน/แก้ไข · สร้างจากคู่มือ AI) เข้าธีม nx แบบ A แล้ว push + deploy + ตรวจ production แล้ว · คำขอสิทธิ์เสร็จเต็มตั้งแต่รอบก่อน · `tsc` สะอาด · `npm test` 1480/1480 · ไม่มี migration · ไม่มี dev server เปิดค้าง · working tree สะอาด (`docs/mockups/shell-nx-minimal.html` ที่ค้างมานานถูก commit เข้าไปแล้วโดยไม่ตั้งใจ ไม่กระทบระบบ)
+**สถานะ**: `/repairs` (หน้าหลัก งานซ่อม / เคลม) เข้าธีม nx แบบ A แล้ว · `/repairs/dispatch` ปุ่มแนะนำเลือกเฉพาะคนรับงาน IT แล้ว · push + deploy + ตรวจ production 6 ขนาดจอแล้ว (ไม่มี error ในคอนโซล ไม่มี scroll แนวนอน) · `tsc` สะอาด · `npm test` 1480/1480 · ไม่มี migration · ไม่มี dev server เปิดค้าง · ข้อมูลทดสอบลบครบแล้ว (อุปกรณ์ `TESTCL0x`, ใบ `TEST-CL-0x`, audit, movement เหลือ 0)
 
-**รอบที่เพิ่งจบ (`/kb`)**
-- ไฟล์: `components/kb/{kb-list,kb-article-view,kb-article-form,grill-with-docs-form,nx-markdown}.tsx` + `nx-kb.css` (ตัวย่อ `nxk-`) · `QrButton` มีตัวเลือก `nx` (หน้าสต็อกยังใช้แบบเดิม) · ลบ `kb-status-panel`/`kb-detail-actions` (แทนด้วย `kb-article-view`) · **ไม่แตะ** `MarkdownView`/`KbAttachmentGrid`/`KbTagChips`/`KbFeedbackWidget` เพราะหน้าสาธารณะ `/kb/[token]`, `/kb/category` ยังใช้ (ยังเป็นธีมเดิม ไม่อยู่ในรอบนี้)
-- แก้บั๊กเดิม: แนบไฟล์ตอนแก้ไขแล้วรูปย่อไม่ขึ้นจนรีโหลด (state เริ่มจาก props ครั้งเดียว)
-- ทดสอบบน production ด้วยบทความ `[TEST-CLAUDE-ลบได้]` (id 2, 3 = `KB-2569-00002/00003` ลบแล้ว ถัดไปจะเป็น 00004) ครบ: สร้าง/แก้/ลบ · สลับเผยแพร่↔ร่าง (หน้าสาธารณะเห็น/ไม่เห็นตาม) · QR · คัดลอกลิงก์ · แนบ+ลบไฟล์ · ค้นหา/ชิป · กู้คืนร่างจาก AI · error ใต้ช่อง · เลย์เอาต์ 6 ขนาดจอ · ลบไฟล์ Storage/แท็กทดสอบด้วยสคริปต์แล้ว (แท็กและหมวดไม่มี soft delete — ทดสอบแท็กแล้วต้องลบแถว `KbTag` เอง)
-- **ยังไม่ได้ทดสอบกด**: "ร่างบทความด้วย AI" จริง (เรียก Gemini) · ครอปรูปก่อนแนบ · ลากวางไฟล์ · ปุ่มพิมพ์บทความ (`window.print`) · สร้างหมวดใหม่จากฟอร์ม
-
-**พบระหว่างทำ (ของเดิม ยังไม่ได้แก้ — ถามผู้ใช้)**: action ของ KB (`lib/actions/kb.ts`, `kb-category.ts`) **ไม่มี `logAudit` เลย** ขัดกติกา "ทุก mutation มี logAudit" (ตาราง audit ไม่มีรายการ entity kb) · ESLint `set-state-in-effect` ใน `kb-feedback-widget.tsx` (หน้าสาธารณะ ของเดิม)
-
-**หน้าถัดไป**: หมวด "ซ่อมบำรุง" ในเมนู — `/repairs` (งานซ่อม/เคลม), `/defects`, `/incidents`, `/rca`, `/maintenance`, `/pm` (ให้ผู้ใช้เลือกว่าเริ่มหน้าไหน; `/repairs/calendar`, `/loans/calendar`, PM ใช้ `EventCalendar` ยังธีมเดิมทั้ง 3 หน้า) · ขั้นตอนเดิม: เก็บข้อมูลจริง → mockup A (ผู้ใช้อาจสั่ง `/ui-ux-pro-max` ให้ทำ B เทียบ) → เลือก → ลงโค้ด → `tsc`+`npm test` → push → ตรวจ production 6 ขนาดจอ + ไล่กดด้วยข้อมูลทดสอบแล้วลบ
+**รอบที่เพิ่งจบ**
+- `/repairs`: `components/repairs/repairs-nx-view.tsx` + `nx-repairs.css` (ตัวย่อ `nxv-`) · ลบ `repair-active-table`, `repairs-dashboard`, `vendor-holdings-board`, `repair-reports-menu` (ไม่มีใครใช้แล้ว) · `RepairActions` มี prop `renderTrigger` ให้หน้าที่วาดปุ่มเองเรียกไดอะล็อกรับคืน/ยกเลิก/สลับรออะไหล่ชุดเดิม (หน้ารายละเอียดใบซ่อมและหน้าอุปกรณ์ยังใช้ปุ่มชุดเดิม) · แบบที่อนุมัติ `docs/mockups/repairs-nx-minimal.html` (แบบ B ที่ไม่ได้เลือกคือ `-b.html`)
+- ต่างจาก mockup 2 จุดเพราะระบบจริง: ไม่มีปุ่ม "เริ่มซ่อม" (ใบใหม่ถูกสร้างเป็น `in_progress` ทันทีใน `openRepair` — ใบสถานะ "รอส่ง" ได้ปุ่ม "รับคืน") · ป้ายสถานะ/ประเภทใช้ `REPAIR_STATUS_LABEL`/`REPAIR_TYPE_LABEL_SHORT`
+- ของตารางเดิมที่**ไม่ได้ยกมา**: คอลัมน์ "ผู้สร้างรายการ" (อยู่ในไฟล์ส่งออกและค้นหาได้ แต่ไม่โชว์ในตาราง), เมนูซ่อน/แสดงคอลัมน์ (ซ่อนอัตโนมัติตามความกว้างแทน), state ในURL (`urlState`), การ์ดตัวเลข "กำลังซ่อม/เคลมค้าง/เกินกำหนด" ที่เคยเปิด popup รายการ (ตอนนี้กดแล้วกรองตารางแทน)
+- `/repairs/dispatch`: "คนรับงาน IT" = บัญชีที่มีสิทธิ์ `repair:update` และไม่เป็นเจ้าของ/สำรองของช่องอื่น (`RequestStream.defaultAssigneeEmail/backupAssigneeEmail`) — ไม่มีรายชื่อเก็บไว้ที่ไหน เป็นนิยามที่ตั้งขึ้น ผู้ใช้ยังไม่ได้ยืนยันว่าตรงกับทีมจริง
+- ทดสอบกดแล้ว (เครื่องนี้ ชี้ฐานข้อมูลจริง ด้วยข้อมูล `[TEST-CLAUDE-ลบได้]`): ชิปกรอง 5 ตัว · ค้นหา · เรียงหัวคอลัมน์ 3 จังหวะ · กรองตามร้าน · เลือกหลายใบ/เลือกทั้งหมด · ส่งออก Excel · popup ค่าซ่อมสะสม · เมนูรายงาน · อนุมัติค่าซ่อม · อะไหล่มาแล้ว · แจ้งรออะไหล่ · รับคืน (error ใต้ช่อง + บันทึกจริง) · ยกเลิกใบ · ยกเลิกหลายใบ · เปิดใบงานใหม่ — ค่าในฐานข้อมูลตรงทุกขั้น
+- **ยังไม่ได้ทดสอบ**: ไล่กดส่วนที่แก้ข้อมูลบน production ตรงๆ (บน production ตรวจแค่ภาพ 6 ขนาดจอ + คอนโซล) · รับคืนใบซ่อมเฉพาะชิ้นส่วน (`ReturnComponentDialog`) · รับคืนใบเคลม/UPS/ปริ้นเตอร์ (ฟอร์มเสริม) · โหมดสว่าง · popup "รับคืนเดือนนี้" ตอนมีรายการ · `/repairs/dispatch` หลังแก้ (ไม่ได้เปิดดูบนเบราว์เซอร์)
 
 **กับดัก**
-- ล็อกอิน Playwright บน production: `headless: true` ได้ ใช้ `#lgc-email`/`#lgc-password` + คลิกปุ่มส่ง ถามรหัสจากผู้ใช้ทุกรอบ ห้ามเขียนลงไฟล์ · ชื่อป้ายซ้ำ (หัวส่วน `aria-labelledby` กับช่องที่มี `aria-label` เดียวกัน) ทำให้ `getByLabel` กำกวม ใช้ `getByRole("textbox", {name})`
-- heredoc ใน Bash ที่มีเครื่องหมายคำพูดเดี่ยว/ภาษาไทยหลายก้อนพังได้ทั้งคำสั่ง (ไม่เขียนอะไรเลย) — เขียนไฟล์ด้วย Write tool
-- ESLint `react-hooks/set-state-in-effect` 3 จุดใน `access-request-detail-view.tsx` เป็นของเดิม
-
+- ล็อกอิน Playwright: `#lgc-email`/`#lgc-password` + คลิก `button[type=submit]` ถามรหัสจากผู้ใช้ทุกรอบ ส่งผ่าน env ห้ามเขียนลงไฟล์ · Git Bash แปลง argument ที่ขึ้นต้นด้วย `/` เป็น path ของ Windows (ส่ง `repairs` แล้วเติม `/` ในสคริปต์) · `String.replace` ใน Node แปลง `$$` ในข้อความแทนที่เป็น `$` (สคริปต์ที่มี `p.$$eval` พัง)
+- ใบซ่อมทดสอบ: ตั้ง `ticketNo` ไม่ขึ้นต้น `RP-{ปี}-` (เช่น `TEST-CL-01`) จะไม่กินเลขลำดับจริง · ใบที่สร้างผ่านหน้าเว็บกินเลขจริง ต้องลบแถวทิ้ง (hard delete) เลขถึงว่าง · ลบแล้วต้องลบ `AuditLog` + `AssetMovement` ของอุปกรณ์ทดสอบด้วย
+- หน้า `/repairs` cache 60 วิ (`unstable_cache`) — ข้อมูลที่ยัดด้วยสคริปต์โผล่ช้าได้ถึง 1 นาที · เปลี่ยนรูปร่างข้อมูลในฟังก์ชันแคชต้องเปลี่ยน key (`repairs-dashboard-data-v2`)
+- heredoc ใน Bash ที่มีเครื่องหมายคำพูดเดี่ยว/ภาษาไทยหลายก้อนพังได้ทั้งคำสั่ง — เขียนไฟล์ด้วย Write tool
+- ESLint `react-hooks/set-state-in-effect` ใน `access-request-detail-view.tsx` (3 จุด) และ `kb-feedback-widget.tsx` เป็นของเดิม
