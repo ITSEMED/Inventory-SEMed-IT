@@ -12,6 +12,7 @@ import { EmployeeCombobox, type Emp } from "@/components/assets/employee-combobo
 import { Select } from "@/components/ui/select";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { TITLE_PREFIXES } from "@/lib/public-form-options";
 import { accessRequestKindLabel } from "@/lib/access-request-flow";
 import { accessDocMetaForKind } from "@/lib/utils/access-request-doc-meta";
@@ -58,7 +59,7 @@ function fmtIso(s: string | null): string {
 /** ป้าย KPI M1 — คำนวณไว้แล้วฝั่ง server (page.tsx) ส่งลงมาเป็นข้อมูลสำเร็จรูป */
 export type M1Badge = { approvedAt: string | null; completedAt: string | null; dueAt: string | null; ontime: boolean | null } | null;
 
-type Open = "name" | "employee" | "systems" | null;
+type Open = "name" | "employee" | "systems" | "reject" | null;
 
 /**
  * หน้ารายละเอียดคำขอสิทธิ์ในธีม nx — โครงเดียวกับหน้ารายละเอียดคำร้อง (แถบข้อมูล → สายอนุมัติ + ขั้นถัดไป | ระบบที่ขอ
@@ -187,7 +188,12 @@ export function AccessRequestDetailView({ req, stepViews, canIssueLink, canProvi
         {req.acknowledgedAt ? `พนักงานรับทราบแล้ว ${fmt(req.acknowledgedAt)}` : "พนักงานยังไม่กดรับทราบ"}
       </p>
     )
-    : req.status === "rejected" ? <p><b>ไม่อนุมัติ</b> {rejected?.decidedByName ? `โดย ${rejected.decidedByName} ` : ""}เมื่อ {fmt(rejected?.decidedAt ?? null)} · ถ้าจะยื่นใหม่ต้องสร้างเป็นใบใหม่</p>
+    : req.status === "rejected" ? (
+      <p>
+        <b>ไม่อนุมัติ</b> {rejected?.decidedByName ? `โดย ${rejected.decidedByName} ` : ""}เมื่อ {fmt(rejected?.decidedAt ?? null)}
+        {rejected?.note ? <> · เหตุผล: <span className="nxp-why">{rejected.note}</span></> : null} · ถ้าจะยื่นใหม่ต้องสร้างเป็นใบใหม่
+      </p>
+    )
     : req.status === "cancelled" ? <p><b>ยกเลิกแล้ว</b> ใบนี้ไม่เดินสายอนุมัติต่อ</p>
     : <p><b>ร่าง</b> ใบนี้ยังไม่ได้ส่งเข้าสายอนุมัติ</p>;
 
@@ -305,10 +311,9 @@ export function AccessRequestDetailView({ req, stepViews, canIssueLink, canProvi
                     <span className="go" aria-hidden="true" />
                   </button>
                   {active.mode === "approve_reject" && (
-                    <button type="button" className="nxr-do" disabled={pending}
-                      onClick={() => exec("reject", () => decideAccessStep({ requestId: req.id, stepNo: active.stepNo, approve: false }), "บันทึกไม่อนุมัติแล้ว")}>
+                    <button type="button" className="nxr-do" disabled={pending} onClick={() => setOpen("reject")}>
                       <span className="ic"><X aria-hidden="true" /></span>
-                      <span><b>{busy === "reject" ? "กำลังบันทึก…" : "ไม่อนุมัติ"}</b><span className="d">ใบนี้จะจบทันที ถ้าจะยื่นใหม่ต้องสร้างเป็นใบใหม่</span></span>
+                      <span><b>ไม่อนุมัติ</b><span className="d">ต้องระบุเหตุผล · ใบนี้จะจบทันที ถ้าจะยื่นใหม่ต้องสร้างเป็นใบใหม่</span></span>
                       <span className="go" aria-hidden="true" />
                     </button>
                   )}
@@ -391,6 +396,7 @@ export function AccessRequestDetailView({ req, stepViews, canIssueLink, canProvi
                     <span>
                       {s.decidedVia === "link" ? "ผ่านลิงก์เฉพาะกิจ" : s.decidedVia === "app" ? "ผ่านการเข้าสู่ระบบ" : "ไม่ระบุช่องทาง"}
                       {s.decidedIp && <> · IP <span translate="no">{s.decidedIp}</span></>}
+                      {s.decision === "rejected" && s.note && <> · เหตุผล: {s.note}</>}
                     </span>
                   </li>
                 ))}
@@ -449,6 +455,14 @@ export function AccessRequestDetailView({ req, stepViews, canIssueLink, canProvi
           )}
         </DialogContent>
       </Dialog>
+      <Dialog open={open === "reject"} onOpenChange={(v) => { if (!v) setOpen(null); }}>
+        <DialogContent className={NX_DIALOG}>
+          {open === "reject" && active && (
+            <RejectForm stepLabel={active.label} pending={pending} onCancel={() => setOpen(null)}
+              onSubmit={(note) => exec("reject", () => decideAccessStep({ requestId: req.id, stepNo: active.stepNo, approve: false, note }), () => { toast.success("บันทึกไม่อนุมัติแล้ว"); setOpen(null); router.refresh(); })} />
+          )}
+        </DialogContent>
+      </Dialog>
       <Dialog open={open === "employee"} onOpenChange={(v) => { if (!v) setOpen(null); }}>
         <DialogContent className={NX_DIALOG}>
           {open === "employee" && (
@@ -476,6 +490,27 @@ function Foot({ pending, label, onCancel, onOk }: { pending: boolean; label: str
       <Button type="button" variant="outline" className="!h-11 px-5" onClick={onCancel} disabled={pending}>ยกเลิก</Button>
       <Button type="button" className="!h-11 px-5" loading={pending} onClick={onOk}>{label}</Button>
     </DialogFooter>
+  );
+}
+
+function RejectForm({ stepLabel, pending, onSubmit, onCancel }: { stepLabel: string; pending: boolean; onSubmit: (note: string) => void; onCancel: () => void }) {
+  const [note, setNote] = useState("");
+  const [error, setError] = useState<string>();
+  return (
+    <>
+      <DialogHeader>
+        <DialogTitle>ไม่อนุมัติคำขอนี้?</DialogTitle>
+        <DialogDescription>ในนามของ {stepLabel} ใบนี้จะจบทันที ถ้าจะยื่นใหม่ต้องสร้างเป็นใบใหม่ เหตุผลจะถูกบันทึกลงใบและประวัติ</DialogDescription>
+      </DialogHeader>
+      <Field label="เหตุผลที่ไม่อนุมัติ" required error={error} hint="บอกให้ชัดว่าต้องแก้อะไรก่อนยื่นใหม่">
+        <Textarea value={note} onChange={(e) => { setNote(e.target.value); setError(undefined); }} rows={3} autoFocus maxLength={500} />
+      </Field>
+      <DialogFooter>
+        <Button type="button" variant="outline" className="!h-11 px-5" onClick={onCancel} disabled={pending}>ยกเลิก</Button>
+        <Button type="button" variant="destructive" className="!h-11 px-5" loading={pending}
+          onClick={() => { if (!note.trim()) { setError("กรอกเหตุผลที่ไม่อนุมัติ"); return; } onSubmit(note.trim()); }}>บันทึกไม่อนุมัติ</Button>
+      </DialogFooter>
+    </>
   );
 }
 

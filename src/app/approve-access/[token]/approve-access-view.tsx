@@ -18,6 +18,8 @@ export function ApproveAccessView({ token, view }: { token: string; view: Public
 
   function decide(approve: boolean) {
     setError("");
+    // ไม่อนุมัติต้องบอกเหตุผล — ผู้ขอและ IT ต้องรู้ว่าต้องแก้อะไรก่อนยื่นใหม่ (server เช็คซ้ำอีกชั้น)
+    if (!approve && !note.trim()) { setError("กรอกเหตุผลที่ไม่อนุมัติในช่องหมายเหตุก่อน"); return; }
     start(async () => {
       const r = await decideByToken({ rawToken: token, approve, note: note.trim() || undefined });
       if (r.ok) setResult(approve ? "approved" : "rejected");
@@ -71,7 +73,7 @@ export function ApproveAccessView({ token, view }: { token: string; view: Public
       </div>
 
       <textarea
-        value={note} onChange={(e) => setNote(e.target.value)} rows={2} placeholder="หมายเหตุ (ไม่บังคับ)"
+        value={note} onChange={(e) => setNote(e.target.value)} rows={2} placeholder={view.mode === "approve_reject" ? "หมายเหตุ (ไม่บังคับ · ต้องกรอกถ้ากดไม่อนุมัติ)" : "หมายเหตุ (ไม่บังคับ)"}
         className="w-full rounded-xl border border-border bg-background/60 px-3.5 py-3 text-sm text-foreground placeholder:text-muted-foreground focus:border-sky/40 focus:outline-none focus:ring-2 focus:ring-sky/20"
       />
 

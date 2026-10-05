@@ -41,9 +41,9 @@ export type AccessListRow = {
   systemCodes: string[];
   systemLabels: string[];
   steps: AccessStepDecision[];
-  /** ขั้นที่รออยู่ (เฉพาะใบที่ยังรออนุมัติ) */
+  /** ขั้นที่รออยู่ (เฉพาะใบที่ยังรออนุมัติ) — waitFor = ชื่อคนที่ใบรออยู่ ถ้าระบุตัวไม่ได้ใช้ชื่อขั้นแทน */
   current: { stepNo: number; label: string; mode: AccessStepMode; waitFor: string; headMissing: boolean } | null;
-  rejected: { stepNo: number; by: string | null } | null;
+  rejected: { stepNo: number; by: string | null; note: string | null } | null;
   tasksDone: number;
   tasksTotal: number;
   noticeAt: string | null;
@@ -55,7 +55,7 @@ type RowSource = {
   supervisorEmployeeId: number | null; createdAt: Date; noticeIssuedAt: Date | null;
   department: { name: string } | null;
   systems: { labelSnapshot: string; option: { code: string; isOther: boolean } }[];
-  steps: { stepNo: number; label: string; decision: AccessStepDecision; mode: AccessStepMode; approverKind: AccessApproverKind; printedName: string | null; decidedByName: string | null }[];
+  steps: { stepNo: number; label: string; decision: AccessStepDecision; mode: AccessStepMode; approverKind: AccessApproverKind; printedName: string | null; decidedByName: string | null; note: string | null }[];
   tasks: { doneAt: Date | null }[];
 };
 
@@ -63,8 +63,9 @@ type RowSource = {
  * แปลงแถวจากฐานข้อมูลเป็นแถวของหน้ารายการ — คืนเฉพาะข้อความ/ตัวเลข (ผ่าน unstable_cache ได้)
  * `deptHead` = แผนก → หัวหน้าแผนก ใช้บอกว่าขั้น "หัวหน้าแผนก" ของใบนี้ยังไม่มีคนให้ส่งหา
  * (กติกาเดียวกับ resolveStepApproverTarget: ผู้บังคับบัญชาที่ระบุในใบมาก่อน แล้วค่อยหัวหน้าแผนก)
+ * `waitNames` = id คำขอ → ชื่อคนที่ใบรออยู่ (loadWaitNames ใน access-request-wait-names.ts) ไม่มี = ใช้ชื่อขั้นแทน
  */
-export function toAccessListRow(r: RowSource, deptHead: Map<number, number | null>): AccessListRow {
+export function toAccessListRow(r: RowSource, deptHead: Map<number, number | null>, waitNames: Map<number, string>): AccessListRow {
   const steps = [...r.steps].sort((a, b) => a.stepNo - b.stepNo);
   const cur = r.status === "pending" ? steps.find((s) => s.decision === "pending") : undefined;
   const rej = steps.find((s) => s.decision === "rejected");
@@ -82,8 +83,8 @@ export function toAccessListRow(r: RowSource, deptHead: Map<number, number | nul
     systemCodes: r.systems.map((s) => (s.option.isOther ? "อื่นๆ" : s.option.code.toUpperCase())),
     systemLabels: r.systems.map((s) => s.labelSnapshot),
     steps: steps.map((s) => s.decision),
-    current: cur ? { stepNo: cur.stepNo, label: cur.label, mode: cur.mode, waitFor: cur.printedName ?? cur.label, headMissing } : null,
-    rejected: rej ? { stepNo: rej.stepNo, by: rej.decidedByName } : null,
+    current: cur ? { stepNo: cur.stepNo, label: cur.label, mode: cur.mode, waitFor: waitNames.get(r.id) ?? cur.printedName ?? cur.label, headMissing } : null,
+    rejected: rej ? { stepNo: rej.stepNo, by: rej.decidedByName, note: rej.note } : null,
     tasksDone: r.tasks.filter((t) => t.doneAt != null).length,
     tasksTotal: r.tasks.length,
     noticeAt: r.noticeIssuedAt ? r.noticeIssuedAt.toISOString() : null,
@@ -96,9 +97,15 @@ export const ACCESS_LIST_SELECT = {
   departmentName: true, departmentId: true, supervisorEmployeeId: true, createdAt: true, noticeIssuedAt: true,
   department: { select: { name: true } },
   systems: { select: { labelSnapshot: true, option: { select: { code: true, isOther: true } } } },
-  steps: { select: { stepNo: true, label: true, decision: true, mode: true, approverKind: true, printedName: true, decidedByName: true } },
+  steps: { select: { stepNo: true, label: true, decision: true, mode: true, approverKind: true, printedName: true, decidedByName: true, note: true, capability: true, appUserId: true, employeeId: true } },
   tasks: { select: { doneAt: true } },
 } as const;
+
+/** ขั้นที่ใบกำลังรออยู่ (สำหรับส่งเข้า loadWaitNames) — null = ไม่ใช่ใบที่รออนุมัติ */
+export function currentWaitStep<S extends { stepNo: number; decision: AccessStepDecision }>(r: { status: AccessRequestStatus; steps: S[] }): S | null {
+  if (r.status !== "pending") return null;
+  return [...r.steps].sort((a, b) => a.stepNo - b.stepNo).find((s) => s.decision === "pending") ?? null;
+}
 
 /** จำนวนวันระหว่างวันที่สองค่า (YYYY-MM-DD) — a − b */
 export function dayKeyDiff(a: string, b: string): number {

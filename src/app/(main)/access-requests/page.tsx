@@ -4,7 +4,8 @@ import { PageShell } from "@/components/layout/page-shell";
 import { AccessSubnav } from "@/components/layout/module-subnavs";
 import { requireAuth, hasCap } from "@/lib/actions/_session";
 import { AccessListView } from "@/components/access-requests/access-list-view";
-import { ACCESS_LIST_SELECT, toAccessListRow } from "@/lib/access-request-view";
+import { ACCESS_LIST_SELECT, currentWaitStep, toAccessListRow } from "@/lib/access-request-view";
+import { loadWaitNames } from "@/lib/access-request-wait-names";
 import { getMyPendingAccessRequestIds } from "@/lib/access-request-queue";
 import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
 import { todayISOInThailand } from "@/lib/utils";
@@ -28,9 +29,10 @@ const getCachedAccessRequests = unstable_cache(
       prisma.department.findMany({ select: { id: true, headEmployeeId: true } }),
     ]);
     const deptHead = new Map(departments.map((d) => [d.id, d.headEmployeeId]));
-    return requests.map((r) => toAccessListRow(r, deptHead));
+    const waitNames = await loadWaitNames(requests.map((r) => ({ id: r.id, supervisorEmployeeId: r.supervisorEmployeeId, departmentId: r.departmentId, step: currentWaitStep(r) })));
+    return requests.map((r) => toAccessListRow(r, deptHead, waitNames));
   },
-  ["access-requests-list-v2"],
+  ["access-requests-list-v3"],
   { revalidate: 20, tags: [PAGE_CACHE_TAGS.accessRequests] }
 );
 

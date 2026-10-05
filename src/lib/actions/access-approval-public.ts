@@ -85,6 +85,8 @@ export async function decideByToken(input: {
   note?: string | null;
 }): Promise<ActionResult> {
   try {
+    // ไม่อนุมัติต้องมีเหตุผลเสมอ — เหมือน decideAccessStep (ปุ่มในระบบ)
+    if (!input.approve && !input.note?.trim()) return { ok: false, error: "กรอกเหตุผลที่ไม่อนุมัติ" };
     const tokenHash = hashAccessToken(input.rawToken);
     const token = await prisma.accessApprovalToken.findUnique({
       where: { tokenHash },

@@ -153,6 +153,8 @@ export async function decideAccessStep(input: {
   try {
     const op = await getOperator();
     if (!op.email || !op.isActive) return { ok: false, error: "คุณไม่มีสิทธิ์ทำรายการนี้" };
+    // ไม่อนุมัติต้องมีเหตุผลเสมอ — guard ฝั่ง server (หน้าจอ/ลิงก์อนุมัติเฉพาะกิจก็บังคับกรอกเหมือนกัน)
+    if (!input.approve && !input.note?.trim()) return { ok: false, error: "กรอกเหตุผลที่ไม่อนุมัติ" };
 
     const request = await prisma.accessRequest.findUnique({
       where: { id: input.requestId },
@@ -199,7 +201,7 @@ export async function decideAccessStep(input: {
       note: input.note,
     });
 
-    await auditReq(input.requestId, "update", `${input.approve ? "อนุมัติ" : "ไม่อนุมัติ"}ขั้นที่ ${input.stepNo} (${step.label})`, op.email);
+    await auditReq(input.requestId, "update", `${input.approve ? "อนุมัติ" : "ไม่อนุมัติ"}ขั้นที่ ${input.stepNo} (${step.label})${input.approve ? "" : ` · เหตุผล: ${input.note!.trim().slice(0, 200)}`}`, op.email);
     revalidate();
     return { ok: true };
   } catch (e) {

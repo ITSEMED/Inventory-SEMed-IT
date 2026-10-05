@@ -6,6 +6,7 @@ import { getOperator, hasCap } from "@/lib/actions/_session";
 import { toDecideStep, buildAppActor, resolveStepApproverTarget } from "@/lib/access-request-approvers";
 import { canDecideStep, accessRequestKindLabel } from "@/lib/access-request-flow";
 import { AccessRequestDetailView } from "./access-request-detail-view";
+import { capabilityHolderNames, joinNames } from "@/lib/access-request-wait-names";
 import { nxFontVars } from "@/styles/nx-fonts";
 import { NxFx } from "@/components/nx/nx-fx";
 import { listApprovalLinks } from "@/lib/actions/access-approval-links";
@@ -84,6 +85,8 @@ export default async function AccessRequestDetailPage({ params }: { params: Prom
   // 2569-08-26) เก็บเป็น batch query เดียว ไม่ query ต่อขั้น เพราะสูงสุดแค่ 4 ขั้นต่อคำขอ
   const approverEmployeeIds = [...new Set(targets.map((t) => t.approverEmployeeId).filter((v): v is number => v != null))];
   const approverAppUserIds = [...new Set(targets.map((t) => t.approverAppUserId).filter((v): v is number => v != null))];
+  // ขั้นแบบ "ใครก็ได้ที่มีสิทธิ์นี้" ไม่มีเจ้าของเจาะจง — โชว์ชื่อคนที่ถือสิทธิ์จริงแทนที่จะเว้นว่าง
+  const capHolders = await capabilityHolderNames(req.steps.filter((s) => s.approverKind === "capability" && s.decision === "pending" && s.capability).map((s) => s.capability!));
   const [approverEmployees, approverAppUsers] = await Promise.all([
     approverEmployeeIds.length ? prisma.employee.findMany({ where: { id: { in: approverEmployeeIds } }, select: { id: true, fullName: true } }) : Promise.resolve([]),
     approverAppUserIds.length ? prisma.appUser.findMany({ where: { id: { in: approverAppUserIds } }, select: { id: true, fullName: true, email: true } }) : Promise.resolve([]),
@@ -125,6 +128,7 @@ export default async function AccessRequestDetailPage({ params }: { params: Prom
     const target = targets[i];
     const approverName = target.approverEmployeeId != null ? (employeeNameById.get(target.approverEmployeeId) ?? null)
       : target.approverAppUserId != null ? (appUserNameById.get(target.approverAppUserId) ?? null)
+      : step.approverKind === "capability" && step.decision === "pending" && step.capability ? (joinNames(capHolders.get(step.capability) ?? []) || null)
       : null;
     return {
       step,

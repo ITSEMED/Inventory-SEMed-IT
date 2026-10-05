@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { getNotifyConfig } from "@/lib/notify-config";
 import { replyLine } from "@/lib/notify";
 import { decideByToken } from "@/lib/actions/access-approval-public";
+import { accessApprovalUrl } from "@/lib/access-request-token";
 
 export const runtime = "nodejs";
 
@@ -58,11 +59,18 @@ async function handlePostback(data: string, replyToken: string | undefined): Pro
   const rawToken = data.slice(sep + 1);
   if (action !== "approve" && action !== "reject") return;
 
-  const r = await decideByToken({ rawToken, approve: action === "approve" });
+  // ไม่อนุมัติต้องมีเหตุผล แต่ปุ่มในการ์ด LINE ไม่มีช่องกรอก — ส่งลิงก์หน้าอนุมัติกลับไปให้กรอกเหตุผลที่นั่นแทน (ยังไม่บันทึกอะไร)
+  if (action === "reject") {
+    if (replyToken) {
+      const url = accessApprovalUrl((process.env.NEXT_PUBLIC_SITE_URL ?? "").replace(/\/+$/, ""), rawToken);
+      await replyLine(replyToken, [{ type: "text", text: `การไม่อนุมัติต้องระบุเหตุผล กรุณาเปิดลิงก์นี้เพื่อกรอกเหตุผลแล้วกดไม่อนุมัติ\n${url}` }]);
+    }
+    return;
+  }
+
+  const r = await decideByToken({ rawToken, approve: true });
   if (!replyToken) return;
-  const text = r.ok
-    ? (action === "approve" ? "✅ อนุมัติแล้ว ขอบคุณครับ" : "❌ บันทึกไม่อนุมัติแล้ว")
-    : `ทำรายการไม่สำเร็จ: ${r.error ?? "ไม่ทราบสาเหตุ"}`;
+  const text = r.ok ? "✅ อนุมัติแล้ว ขอบคุณครับ" : `ทำรายการไม่สำเร็จ: ${r.error ?? "ไม่ทราบสาเหตุ"}`;
   await replyLine(replyToken, [{ type: "text", text }]);
 }
 

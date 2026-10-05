@@ -210,3 +210,35 @@
 .nxp-ctl2 [role="combobox"] { width: 100%; }
 /* ช่องกรอกในฟอร์ม: กล่องของ <Field> เป็น grid คอลัมน์ auto — placeholder ยาวของ Combobox ดันคอลัมน์กว้างเกินช่อง (เห็นที่ 1440 และ 360) */
 .nxp-body > .grid, .nxp-g2 > .grid, .nxp-g3 > .grid, .nxp-ctl2 > .grid { grid-template-columns: minmax(0, 1fr); }
+
+/* แถบเครื่องมือของตาราง: ชิปสถานะซ้าย · เรียง/คอลัมน์/ส่งออกขวา */
+.nxp-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
+.nxp-bar .nxp-stages { flex: 1 1 360px; }
+.nxp-tbtools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-left: auto; }
+.nasx .nxp-tbtools .nxr-chip { min-height: 44px; }
+.nxp-tbtools .nxr-chip svg { width: 15px; height: 15px; flex: none; }
+.nxp-tbtools .nxr-chip:disabled { opacity: .45; cursor: not-allowed; }
+.nxp-ssel { display: none; }
+.nxp-ssel select { appearance: none; height: 44px; max-width: 100%; padding: 0 36px 0 16px; border-radius: 999px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.04); color: var(--nx-text); font: inherit; font-size: 13.5px; cursor: pointer; }
+.nxp-ssel { position: relative; }
+.nxp-ssel::after { content: ""; position: absolute; right: 15px; top: 50%; width: 7px; height: 7px; border-right: 1.5px solid var(--nx-muted); border-bottom: 1.5px solid var(--nx-muted); transform: translateY(-70%) rotate(45deg); pointer-events: none; }
+.nxp-ssel select option { color: #0f1419; background: #fff; }
+.nasx .nxp-ssel select:focus-visible { outline: none; border-color: var(--nx-info); box-shadow: 0 0 0 3px color-mix(in srgb, var(--nx-info) 25%, transparent); }
+.nxp-menuw { position: relative; }
+.nxp-menu { position: absolute; right: 0; top: calc(100% + 8px); z-index: 20; display: grid; min-width: 220px; padding: 8px; border-radius: 20px; border: 1px solid var(--nx-line-hi); background: var(--nx-surface); box-shadow: var(--nx-sh-pop); }
+.nxp-menu label { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px; border-radius: 12px; cursor: pointer; font-size: 14px; }
+.nxp-menu label:hover { background: rgb(var(--nx-w) / 0.07); }
+.nxp-menu input { width: 18px; height: 18px; accent-color: var(--nx-info); cursor: pointer; }
+.nxp-menu p { padding: 8px 12px 6px; font-size: 13px; color: var(--nx-muted); border-top: 1px solid var(--nx-line); margin-top: 4px; }
+.nxp-sort { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; margin-left: -6px; padding: 0 6px; border-radius: 8px; color: inherit; font-size: inherit; font-weight: inherit; white-space: nowrap; }
+.nxp-sort:hover { color: var(--nx-text); background: rgb(var(--nx-w) / 0.07); }
+.nxp-sort svg { width: 13px; height: 13px; opacity: .6; flex: none; }
+.nxp-tbl th[aria-sort="ascending"] .nxp-sort, .nxp-tbl th[aria-sort="descending"] .nxp-sort { color: var(--nx-text); }
+.nxp-tbl th[aria-sort="ascending"] .nxp-sort svg, .nxp-tbl th[aria-sort="descending"] .nxp-sort svg { opacity: 1; }
+/* คอลัมน์ที่ผู้ใช้ซ่อน (ทั้งโหมดตารางและโหมดการ์ด) */
+.nxp-tblw.h-sys :is(.w-sys, .c-sys), .nxp-tblw.h-ch :is(.w-ch, .c-ch), .nxp-tblw.h-at :is(.w-at, .c-at) { display: none; }
+@container nxr (max-width: 860px) {
+  .nxp-ssel { display: block; }
+  .nxp-tbtools { margin-left: 0; width: 100%; }
+}
+.nxp-why { color: var(--nx-text); }

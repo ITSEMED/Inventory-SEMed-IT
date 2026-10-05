@@ -1,9 +1,10 @@
 "use client";
 
-import { useMemo, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Plus, Search } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronsUpDown, Columns3, Download, Plus, Search } from "lucide-react";
+import { toast } from "sonner";
 import { cn, formatDate } from "@/lib/utils";
 import {
   ACCESS_KIND_SHORT, ACCESS_STATUS_LABEL, ACCESS_STATUS_TONE, dayKeyDiff, isAccessOpen, isAccessWithIt, type AccessListRow,
@@ -23,6 +24,34 @@ const STAGES: readonly { key: string; label: string; match: (r: AccessListRow) =
 ];
 const PAGE = 20;
 
+type SortKey = "who" | "status" | "chain" | "at";
+type Sort = { key: SortKey; dir: 1 | -1 } | null;
+/** คอลัมน์ที่ซ่อนได้ — ผู้ขอ/สถานะ/ปุ่มพิจารณาซ่อนไม่ได้ (ข้อมูลที่ตัดสินใจต้องเห็นเสมอ) */
+const HIDEABLE = [{ key: "sys", label: "ระบบที่ขอ" }, { key: "ch", label: "สายอนุมัติ" }, { key: "at", label: "ยื่นเมื่อ" }] as const;
+type ColKey = (typeof HIDEABLE)[number]["key"];
+
+/** ลำดับสถานะสำหรับเรียง: งานที่ต้องทำก่อน ที่จบแล้วทีหลัง */
+const STATUS_RANK: Record<AccessRequestStatus, number> = { pending: 0, draft: 1, approved: 2, provisioning: 2, completed: 3, rejected: 4, cancelled: 5 };
+const progressOf = (r: AccessListRow) => (r.steps.length ? r.steps.filter((s) => s === "approved").length / r.steps.length : 0);
+
+/**
+ * คอลัมน์ที่ซ่อน จำต่อเครื่อง (localStorage) — useSyncExternalStore กัน hydration mismatch และไม่ต้อง setState ใน effect
+ * เขียนไม่ได้ (โหมดส่วนตัว/บล็อก) ก็ยังใช้ได้ในหน้านี้ผ่าน memory
+ */
+const COLS_KEY = "cols:access-requests";
+const memory = new Map<string, string>();
+const listeners = new Set<() => void>();
+function readCols(): string {
+  if (memory.has(COLS_KEY)) return memory.get(COLS_KEY)!;
+  try { return localStorage.getItem(COLS_KEY) ?? ""; } catch { return ""; }
+}
+function writeCols(v: string) {
+  memory.set(COLS_KEY, v);
+  try { localStorage.setItem(COLS_KEY, v); } catch { /* ไม่จำข้ามครั้ง แต่ยังใช้ได้ในหน้านี้ */ }
+  listeners.forEach((l) => l());
+}
+const subscribeCols = (cb: () => void) => { listeners.add(cb); return () => { listeners.delete(cb); }; };
+
 export function AccessStatusBadge({ status }: { status: AccessRequestStatus }) {
   return (
     <span className="nxr-st" style={{ "--c": ACCESS_STATUS_TONE[status] } as CSSProperties}>
@@ -31,25 +60,48 @@ export function AccessStatusBadge({ status }: { status: AccessRequestStatus }) {
   );
 }
 
-/** สรุปสายอนุมัติของแถว: บรรทัดบน = อยู่ขั้นไหน · บรรทัดล่าง = รอใคร/ผลเป็นอย่างไร */
-function chainInfo(r: AccessListRow): { top: string; sub: string; tone?: "warn" | "crit" } {
+/** สรุปสายอนุมัติของแถว: บรรทัดบน = อยู่ขั้นไหน · บรรทัดล่าง = รอใคร (ชื่อคน)/ผลเป็นอย่างไร */
+function chainInfo(r: AccessListRow, mine: boolean): { top: string; sub: string; tone?: "warn" | "crit" } {
   const n = r.steps.length;
   if (r.status === "pending" && r.current) {
-    return r.current.headMissing
-      ? { top: `ขั้นที่ ${r.current.stepNo} จาก ${n}`, sub: "ยังไม่ได้ตั้งหัวหน้าแผนก", tone: "warn" }
-      : { top: `ขั้นที่ ${r.current.stepNo} จาก ${n}`, sub: `รอ ${r.current.waitFor}` };
+    if (r.current.headMissing) return { top: `ขั้นที่ ${r.current.stepNo} จาก ${n}`, sub: "ยังไม่ได้ตั้งหัวหน้าแผนก", tone: "warn" };
+    return { top: `ขั้นที่ ${r.current.stepNo} จาก ${n}`, sub: mine ? "รอคุณตัดสินใจ" : `รอ ${r.current.waitFor}` };
   }
   if (isAccessWithIt(r.status)) return { top: `อนุมัติครบ ${n} ขั้น`, sub: r.tasksTotal > 0 ? `งานของ IT เสร็จ ${r.tasksDone} จาก ${r.tasksTotal}` : "รอ IT แจ้งผลและปิดใบ" };
   if (r.status === "completed") return { top: `อนุมัติครบ ${n} ขั้น`, sub: r.noticeAt ? `แจ้งผลแล้ว ${formatDate(r.noticeAt)}` : "ปิดใบแล้ว" };
-  if (r.status === "rejected" && r.rejected) return { top: `ไม่อนุมัติที่ขั้นที่ ${r.rejected.stepNo}`, sub: r.rejected.by ? `โดย ${r.rejected.by}` : "ไม่ได้บันทึกชื่อผู้ตัดสินใจ", tone: "crit" };
+  if (r.status === "rejected" && r.rejected) {
+    const who = r.rejected.by ? `โดย ${r.rejected.by}` : "ไม่ได้บันทึกชื่อผู้ตัดสินใจ";
+    return { top: `ไม่อนุมัติที่ขั้นที่ ${r.rejected.stepNo}`, sub: r.rejected.note ? `${who} · ${r.rejected.note}` : who, tone: "crit" };
+  }
   const done = r.steps.filter((s) => s === "approved").length;
   return { top: `อนุมัติแล้ว ${done} จาก ${n} ขั้น`, sub: r.status === "cancelled" ? "ยกเลิกก่อนอนุมัติครบ" : ACCESS_STATUS_LABEL[r.status] };
 }
 
+function compare(a: AccessListRow, b: AccessListRow, key: SortKey): number {
+  switch (key) {
+    case "who": return a.fullName.localeCompare(b.fullName, "th");
+    case "status": return STATUS_RANK[a.status] - STATUS_RANK[b.status] || a.createdAt.localeCompare(b.createdAt);
+    case "chain": return progressOf(a) - progressOf(b) || STATUS_RANK[a.status] - STATUS_RANK[b.status];
+    case "at": return a.createdAt.localeCompare(b.createdAt);
+  }
+}
+
+const SORT_OPTIONS: readonly { value: string; label: string; sort: Sort }[] = [
+  { value: "default", label: "เรียงตามค่าเริ่มต้น", sort: null },
+  { value: "at-desc", label: "ยื่นล่าสุดก่อน", sort: { key: "at", dir: -1 } },
+  { value: "at-asc", label: "ยื่นนานสุดก่อน", sort: { key: "at", dir: 1 } },
+  { value: "who-asc", label: "ชื่อผู้ขอ ก–ฮ", sort: { key: "who", dir: 1 } },
+  { value: "who-desc", label: "ชื่อผู้ขอ ฮ–ก", sort: { key: "who", dir: -1 } },
+  { value: "status-asc", label: "สถานะ (ที่ต้องทำก่อน)", sort: { key: "status", dir: 1 } },
+  { value: "chain-asc", label: "ความคืบหน้าสายอนุมัติ", sort: { key: "chain", dir: 1 } },
+];
+const sortValueOf = (s: Sort) => (s ? `${s.key}-${s.dir === 1 ? "asc" : "desc"}` : "default");
+
 /**
  * หน้ารายการคำขอสิทธิ์ และหน้า "รอฉันอนุมัติ" (queue) — ตารางเขียนเอง ไม่ใช้ <DataTable>:
  * คอลัมน์ "สายอนุมัติ" (ขีดรายขั้น + รอใคร) และการ์ดบนจอแคบเป็นผังเฉพาะของธีม nx ตามแบบที่ผู้ใช้อนุมัติ
- * (docs/mockups/access-requests-nx-minimal.html) แบบเดียวกับตารางของ /design
+ * (docs/mockups/access-requests-nx-minimal.html) แบบเดียวกับตารางของ /design · ความสามารถที่ DataTable เคยให้
+ * (เรียง ซ่อนคอลัมน์ ส่งออก Excel) ทำซ้ำไว้ที่นี่ตามที่ผู้ใช้สั่ง 2569-10-05
  */
 export function AccessListView({ rows, mineIds, todayKey, canCreate, queue = false }: {
   rows: AccessListRow[]; mineIds: number[]; todayKey: string; canCreate: boolean; queue?: boolean;
@@ -58,7 +110,23 @@ export function AccessListView({ rows, mineIds, todayKey, canCreate, queue = fal
   const [stage, setStage] = useState("all");
   const [q, setQ] = useState("");
   const [shown, setShown] = useState(PAGE);
+  const [sort, setSort] = useState<Sort>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
   const mine = useMemo(() => new Set(mineIds), [mineIds]);
+  const hiddenRaw = useSyncExternalStore(subscribeCols, readCols, () => "");
+  const hidden = useMemo(() => new Set(hiddenRaw.split(",").filter(Boolean)) as Set<ColKey>, [hiddenRaw]);
+
+  // ปิดเมนูคอลัมน์เมื่อคลิกข้างนอกหรือกด Esc
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onDown = (e: MouseEvent) => { if (!menuRef.current?.contains(e.target as Node)) setMenuOpen(false); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setMenuOpen(false); };
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => { document.removeEventListener("mousedown", onDown); document.removeEventListener("keydown", onKey); };
+  }, [menuOpen]);
 
   const pending = rows.filter((r) => r.status === "pending");
   const withIt = rows.filter((r) => isAccessWithIt(r.status));
@@ -68,14 +136,64 @@ export function AccessListView({ rows, mineIds, todayKey, canCreate, queue = fal
   const visible = useMemo(() => {
     const match = queue ? () => true : STAGES.find((s) => s.key === stage)!.match;
     const needle = q.trim().toLowerCase();
-    return rows
+    const list = rows
       .filter(match)
-      .filter((r) => !needle || `${r.requestNo} ${r.fullName} ${r.departmentName ?? ""} ${ACCESS_KIND_SHORT[r.kind]}`.toLowerCase().includes(needle))
-      // คิวอนุมัติ: ใบที่ยื่นมานานสุดก่อน · รายการทั้งหมด: ใบที่ยื่นล่าสุดก่อน
-      .sort((a, b) => (queue ? a.createdAt.localeCompare(b.createdAt) : b.createdAt.localeCompare(a.createdAt)));
-  }, [rows, stage, q, queue]);
+      .filter((r) => !needle || `${r.requestNo} ${r.fullName} ${r.departmentName ?? ""} ${ACCESS_KIND_SHORT[r.kind]}`.toLowerCase().includes(needle));
+    // ค่าเริ่มต้น — คิวอนุมัติ: ใบที่ยื่นมานานสุดก่อน · รายการทั้งหมด: ใบที่ยื่นล่าสุดก่อน
+    return list.sort((a, b) => (sort ? sort.dir * compare(a, b, sort.key) : (queue ? 1 : -1) * a.createdAt.localeCompare(b.createdAt)));
+  }, [rows, stage, q, queue, sort]);
   const page = visible.slice(0, shown);
   const reset = () => setShown(PAGE);
+
+  function toggleSort(key: SortKey) {
+    // คลิกซ้ำ: น้อย→มาก → มาก→น้อย → กลับค่าเริ่มต้น
+    setSort((s) => (!s || s.key !== key ? { key, dir: 1 } : s.dir === 1 ? { key, dir: -1 } : null));
+  }
+  function toggleCol(key: ColKey) {
+    const next = new Set(hidden);
+    if (next.has(key)) next.delete(key); else next.add(key);
+    writeCols([...next].join(","));
+  }
+
+  async function exportXlsx() {
+    setExporting(true);
+    try {
+      const { downloadXlsxSingle } = await import("@/lib/export/xlsx");
+      const data = visible.map((r) => {
+        const ci = chainInfo(r, false);
+        const open = isAccessOpen(r.status);
+        return {
+          "เลขที่คำขอ": r.requestNo,
+          "ประเภท": ACCESS_KIND_SHORT[r.kind],
+          "ผู้ขอ": r.fullName,
+          "แผนก": r.departmentName ?? "",
+          "ระบบที่ขอ": r.systemLabels.join(", "),
+          "สถานะ": ACCESS_STATUS_LABEL[r.status],
+          "สายอนุมัติ": ci.top,
+          "รอใคร / ผลล่าสุด": ci.sub,
+          "ยื่นเมื่อ": formatDate(r.createdAt),
+          "ค้างมา (วัน)": open ? Math.max(0, dayKeyDiff(todayKey, r.createdKey)) : "",
+        };
+      });
+      await downloadXlsxSingle(`คำขอสิทธิ์ใช้งานระบบ-${todayKey}`, "คำขอสิทธิ์", data);
+    } catch {
+      toast.error("ส่งออกไม่สำเร็จ ลองใหม่อีกครั้ง");
+    } finally {
+      setExporting(false);
+    }
+  }
+
+  const th = (k: SortKey, cls: string, label: string) => {
+    const active = sort?.key === k;
+    return (
+      <th key={k} className={cls} aria-sort={active ? (sort!.dir === 1 ? "ascending" : "descending") : "none"}>
+        <button type="button" className="nxp-sort" onClick={() => toggleSort(k)}>
+          {label}
+          {active ? (sort!.dir === 1 ? <ArrowUp aria-hidden="true" /> : <ArrowDown aria-hidden="true" />) : <ChevronsUpDown aria-hidden="true" />}
+        </button>
+      </th>
+    );
+  };
 
   return (
     <div className="nxr nxp">
@@ -111,17 +229,47 @@ export function AccessListView({ rows, mineIds, todayKey, canCreate, queue = fal
           </div>
         </div>
 
-        {!queue && (
-          <div className="nxp-stages" role="group" aria-label="สถานะของคำขอ">
-            {STAGES.map((s) => (
-              <button key={s.key} type="button" className="nxr-chip nxp-chip" aria-pressed={stage === s.key} onClick={() => { setStage(s.key); reset(); }}>
-                {s.label}<i>{rows.filter(s.match).length}</i>
+        <div className="nxp-bar">
+          {!queue && (
+            <div className="nxp-stages" role="group" aria-label="สถานะของคำขอ">
+              {STAGES.map((s) => (
+                <button key={s.key} type="button" className="nxr-chip nxp-chip" aria-pressed={stage === s.key} onClick={() => { setStage(s.key); reset(); }}>
+                  {s.label}<i>{rows.filter(s.match).length}</i>
+                </button>
+              ))}
+            </div>
+          )}
+          <div className="nxp-tbtools">
+            {/* จอแคบตารางกลายเป็นการ์ด หัวคอลัมน์หาย — เรียงผ่านรายการนี้แทน */}
+            <label className="nxp-ssel">
+              <span className="nx-sr">เรียงตาม</span>
+              <select value={sortValueOf(sort)} onChange={(e) => { setSort(SORT_OPTIONS.find((o) => o.value === e.target.value)?.sort ?? null); reset(); }}>
+                {SORT_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+              </select>
+            </label>
+            <div className="nxp-menuw" ref={menuRef}>
+              <button type="button" className="nxr-chip nxp-chip" aria-haspopup="true" aria-expanded={menuOpen} onClick={() => setMenuOpen((v) => !v)}>
+                <Columns3 aria-hidden="true" />คอลัมน์{hidden.size > 0 && <i>ซ่อน {hidden.size}</i>}
               </button>
-            ))}
+              {menuOpen && (
+                <div className="nxp-menu" role="group" aria-label="เลือกคอลัมน์ที่แสดง">
+                  {HIDEABLE.map((c) => (
+                    <label key={c.key}>
+                      <input type="checkbox" checked={!hidden.has(c.key)} onChange={() => toggleCol(c.key)} />
+                      <span>{c.label}</span>
+                    </label>
+                  ))}
+                  <p>ผู้ขอและสถานะแสดงเสมอ</p>
+                </div>
+              )}
+            </div>
+            <button type="button" className="nxr-chip nxp-chip" onClick={exportXlsx} disabled={exporting || visible.length === 0}>
+              <Download aria-hidden="true" />{exporting ? "กำลังส่งออก…" : "ส่งออก Excel"}
+            </button>
           </div>
-        )}
+        </div>
 
-        <div className="nxp-tblw">
+        <div className={cn("nxp-tblw", hidden.has("sys") && "h-sys", hidden.has("ch") && "h-ch", hidden.has("at") && "h-at")}>
           {page.length === 0 ? (
             <div className="nxp-empty">
               {queue && rows.length === 0 ? "ไม่มีใบที่รอการตัดสินใจของคุณ"
@@ -132,17 +280,20 @@ export function AccessListView({ rows, mineIds, todayKey, canCreate, queue = fal
               <table className="nxp-tbl">
                 <thead>
                   <tr>
-                    <th className="w-who">ผู้ขอ</th><th className="w-sys">ระบบที่ขอ</th><th className="w-st">สถานะ</th>
-                    <th className="w-ch">สายอนุมัติ</th><th className="w-at">ยื่นเมื่อ</th>
+                    {th("who", "w-who", "ผู้ขอ")}
+                    <th className="w-sys">ระบบที่ขอ</th>
+                    {th("status", "w-st", "สถานะ")}
+                    {th("chain", "w-ch", "สายอนุมัติ")}
+                    {th("at", "w-at", "ยื่นเมื่อ")}
                     <th className="w-act"><span className="nx-sr">พิจารณา</span></th>
                   </tr>
                 </thead>
                 <tbody>
                   {page.map((r) => {
-                    const ci = chainInfo(r);
+                    const isMine = r.status === "pending" && mine.has(r.id);
+                    const ci = chainInfo(r, isMine);
                     const open = isAccessOpen(r.status);
                     const age = dayKeyDiff(todayKey, r.createdKey);
-                    const isMine = r.status === "pending" && mine.has(r.id);
                     return (
                       <tr key={r.id} onClick={() => router.push(`/access-requests/${r.id}`)}>
                         <td className="c-who">
@@ -168,7 +319,7 @@ export function AccessListView({ rows, mineIds, todayKey, canCreate, queue = fal
                               ))}
                             </div>
                             <span>{ci.top}</span>
-                            <small className={ci.tone}>{ci.sub}</small>
+                            <small className={ci.tone} title={ci.sub}>{ci.sub}</small>
                           </div>
                         </td>
                         <td className="c-at">
@@ -192,7 +343,7 @@ export function AccessListView({ rows, mineIds, todayKey, canCreate, queue = fal
                 <span>แสดง {page.length} จาก {visible.length} ใบ</span>
                 {visible.length > page.length
                   ? <button type="button" className="nxr-btn" onClick={() => setShown(shown + PAGE)}>แสดงเพิ่ม</button>
-                  : <span>{queue ? "เรียงจากใบที่ยื่นมานานสุด" : "เรียงจากใบที่ยื่นล่าสุด"}</span>}
+                  : <span>{sort ? "เรียงตามที่เลือก" : queue ? "เรียงจากใบที่ยื่นมานานสุด" : "เรียงจากใบที่ยื่นล่าสุด"}</span>}
               </div>
             </>
           )}
