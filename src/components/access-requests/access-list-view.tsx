@@ -37,7 +37,9 @@ const progressOf = (r: AccessListRow) => (r.steps.length ? r.steps.filter((s) =>
 /**
  * คอลัมน์ที่ซ่อน จำต่อเครื่อง (localStorage) — useSyncExternalStore กัน hydration mismatch และไม่ต้อง setState ใน effect
  * เขียนไม่ได้ (โหมดส่วนตัว/บล็อก) ก็ยังใช้ได้ในหน้านี้ผ่าน memory
+ * ค่าว่าง = ผู้ใช้ยังไม่เคยเลือก (ใช้ค่าตามความกว้าง: เนื้อหา ≤ NARROW_PX ซ่อน "ระบบที่ขอ" เอง) · "none" = เลือกแล้วว่าแสดงทุกคอลัมน์
  */
+const NARROW_PX = 1100;
 const COLS_KEY = "cols:access-requests";
 const memory = new Map<string, string>();
 const listeners = new Set<() => void>();
@@ -115,8 +117,24 @@ export function AccessListView({ rows, mineIds, todayKey, canCreate, queue = fal
   const [exporting, setExporting] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const mine = useMemo(() => new Set(mineIds), [mineIds]);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const [narrow, setNarrow] = useState(false);
   const hiddenRaw = useSyncExternalStore(subscribeCols, readCols, () => "");
-  const hidden = useMemo(() => new Set(hiddenRaw.split(",").filter(Boolean)) as Set<ColKey>, [hiddenRaw]);
+  const manual = hiddenRaw !== "";
+  // ผู้ใช้ยังไม่เลือก: จอแคบซ่อน "ระบบที่ขอ" ให้เอง (กฎ CSS .auto ทำก่อน hydrate กันภาพกระตุก) · เลือกแล้ว: ตามที่เลือกเป๊ะ
+  const hidden = useMemo<Set<ColKey>>(
+    () => (manual ? new Set(hiddenRaw.split(",").filter((c) => c && c !== "none") as ColKey[]) : narrow ? new Set<ColKey>(["sys"]) : new Set<ColKey>()),
+    [manual, hiddenRaw, narrow],
+  );
+
+  // ความกว้างของพื้นที่เนื้อหา (ตัวเดียวกับ @container nxr ใน CSS) — ใช้ให้เมนูคอลัมน์บอกสถานะจริง
+  useEffect(() => {
+    const el = rootRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([e]) => setNarrow(e.contentRect.width <= NARROW_PX));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   // ปิดเมนูคอลัมน์เมื่อคลิกข้างนอกหรือกด Esc
   useEffect(() => {
@@ -152,7 +170,7 @@ export function AccessListView({ rows, mineIds, todayKey, canCreate, queue = fal
   function toggleCol(key: ColKey) {
     const next = new Set(hidden);
     if (next.has(key)) next.delete(key); else next.add(key);
-    writeCols([...next].join(","));
+    writeCols(next.size > 0 ? [...next].join(",") : "none");
   }
 
   async function exportXlsx() {
@@ -196,7 +214,7 @@ export function AccessListView({ rows, mineIds, todayKey, canCreate, queue = fal
   };
 
   return (
-    <div className="nxr nxp">
+    <div className="nxr nxp" ref={rootRef}>
       <div className="nxr-wrap nx-enter">
         <div className="nxr-sum">
           {queue ? (
@@ -269,7 +287,7 @@ export function AccessListView({ rows, mineIds, todayKey, canCreate, queue = fal
           </div>
         </div>
 
-        <div className={cn("nxp-tblw", hidden.has("sys") && "h-sys", hidden.has("ch") && "h-ch", hidden.has("at") && "h-at")}>
+        <div className={cn("nxp-tblw", manual ? "manual" : "auto", hidden.has("sys") && "h-sys", hidden.has("ch") && "h-ch", hidden.has("at") && "h-at")}>
           {page.length === 0 ? (
             <div className="nxp-empty">
               {queue && rows.length === 0 ? "ไม่มีใบที่รอการตัดสินใจของคุณ"

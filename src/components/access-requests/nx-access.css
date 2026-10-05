@@ -145,8 +145,14 @@
 
 
 @container nxr (max-width: 1100px) {
-  .nxp-tbl .w-sys, .nxp-tbl .c-sys { display: none; }
+  /* ผู้ใช้ยังไม่เลือกคอลัมน์เอง (.auto): ซ่อน "ระบบที่ขอ" ให้ก่อน · เลือกแล้ว (.manual) ตามที่เลือก */
+  .nxp-tblw.auto :is(.w-sys, .c-sys) { display: none; }
   .nxp-tbl .w-who { width: 34%; } .nxp-tbl .w-ch { width: 28%; }
+}
+/* ผู้ใช้เลือกแสดงคอลัมน์ระบบทั้งที่เนื้อหาแคบ: ตารางกว้างขั้นต่ำแล้วเลื่อนแนวนอนในกรอบ ดีกว่าบีบจนปุ่มท้ายแถวถูกตัด */
+@container nxr (max-width: 1100px) and (min-width: 861px) {
+  .nxp-tblw.manual:not(.h-sys) { overflow-x: auto; }
+  .nxp-tblw.manual:not(.h-sys) .nxp-tbl { min-width: 1000px; }
 }
 @container nxr (max-width: 980px) {
   .nxp-form { grid-template-columns: minmax(0, 1fr); }
