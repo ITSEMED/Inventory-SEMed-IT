@@ -573,7 +573,7 @@ Single-context: root `CONTEXT.md` + `docs/adr/`. See `docs/agents/domain.md`.
 
 ### 2569-10-05 (รอบ 3) — งานถัดไป: ลงโค้ด `/kb` ตามแบบที่ผู้ใช้จะเลือก
 
-**สถานะ**: คำขอสิทธิ์ใช้งานระบบ (`/access-requests` ทั้ง 4 หน้า) เสร็จ + แก้ตามที่ผู้ใช้สั่ง 4 ข้อ push + deploy + ตรวจ production แล้ว · mockup `/kb` แบบ A ทำเสร็จ เผยแพร่เป็น artifact รอผู้ใช้เลือก (`docs/mockups/kb-nx-minimal.html` + `.src.html`) **ยังไม่ได้แตะโค้ดจริงของ `/kb`** · `tsc` สะอาด · `npm test` 1480/1480 · ไม่มี migration · ไม่มี dev server เปิดค้าง
+**สถานะ**: คำขอสิทธิ์ใช้งานระบบ (`/access-requests` ทั้ง 4 หน้า) เสร็จ + แก้ตามที่ผู้ใช้สั่ง 4 ข้อ push + deploy + ตรวจ production แล้ว · mockup `/kb` ทำแล้วทั้งแบบ A (`docs/mockups/kb-nx-minimal`) และแบบ B (`kb-nx-minimal-b` — ค้นหาเป็นหัวใจ+การ์ดแยกหมวด, คอลัมน์อ่านพร้อมสารบัญ, ฟอร์มแบ่งแท็บ, AI แบบขั้นตอนซ้าย–ร่างขวา) เผยแพร่เป็น artifact ทั้งคู่ รอผู้ใช้เลือก A / B / ผสม **ยังไม่ได้แตะโค้ดจริงของ `/kb`** · `tsc` สะอาด · `npm test` 1480/1480 · ไม่มี migration · ไม่มี dev server เปิดค้าง
 
 **รอบที่เพิ่งจบ (คำขอสิทธิ์)**
 - ไม่อนุมัติต้องมีเหตุผล: กล่องกรอกในหน้ารายละเอียด + ช่องหมายเหตุบนหน้าลิงก์ (`/approve-access`) + guard ที่ server ทั้ง `decideAccessStep`/`decideByToken` · LINE กด "ไม่อนุมัติ" ตอบลิงก์ให้ไปกรอกเหตุผลแทน (`line-webhook/route.ts`) · เหตุผลเก็บที่ `AccessRequestStep.note` โชว์ในรายละเอียด/รายการ/หลักฐาน ISO/audit log (ยังไม่ส่งไปหน้าติดตามของผู้ขอ)
@@ -584,7 +584,7 @@ Single-context: root `CONTEXT.md` + `docs/adr/`. See `docs/agents/domain.md`.
 **หน้าถัดไป: `/kb`** (บอกผู้ใช้: ข้อมูลจริงมีบทความเดียว `KB-2569-00001` เนื้อหายังเป็นแม่แบบ หมวดเดียว ไม่มีแท็ก)
 - ไฟล์: `kb/page.tsx` + `components/kb/kb-list.tsx` · `kb/article/[id]` (+ `kb-status-panel`, `kb-detail-actions`, `kb-attachment-grid`, `kb-tag-chips`) · `kb/new`, `kb/edit/[id]` (`kb-article-form.tsx` 420 บรรทัด มีร่างอัตโนมัติ/กันออกจากหน้า/ครอปรูป — ย้ายแค่หน้าตา ห้ามแตะตรรกะ) · `kb/grill-with-docs` (`grill-with-docs-form.tsx` เขียนร่างลง localStorage `kb-draft:new`) · `qr-button.tsx`
 - แบบ A ใช้ฟอร์มยาวหลายส่วน `.nxp-form/.nxp-sec/.nxp-aside` จาก `nx-access.css` (นำเข้ามาใช้ได้) · ตัวย่อใหม่ `nxk-` (ยังไม่มีในโค้ด ต้องเพิ่มลง DESIGN.md §15 ตอนลงโค้ด) · **ตัวแสดง Markdown ใหม่** `.nxk-md` — ทำเป็นคอมโพเนนต์ใหม่ (ห่อตารางด้วย `.tw` ผ่าน `components` ของ react-markdown) **ห้ามแก้ `MarkdownView` เดิม** เพราะหน้าสาธารณะ `/kb/[token]`, `/kb/category/[code]` ยังใช้ (ไม่อยู่ในรอบนี้) · ปุ่มสวิตช์/ลบแท็ก/ช่องวางไฟล์ในการ์ด `.nxr-detail` ต้องใช้ตัวเลือก specificity สูงตามบันทึกใน DESIGN.md §15
-- ขั้นตอน: ผู้ใช้เลือกแบบ (อาจสั่ง `/ui-ux-pro-max` ทำ B) → ลงโค้ด → `tsc` + `npm test` → commit → push → ตรวจ production 6 ขนาดจอ → ทดสอบกด (สร้าง/แก้/ลบบทความ สลับเผยแพร่ แนบไฟล์ QR) ด้วยข้อมูลทดสอบ `[TEST-CLAUDE-ลบได้]` แล้วลบ — บทความที่ลบเป็น soft delete ลิงก์/QR ของบทความทดสอบต้องไม่หลุดไปที่ไหน
+- ขั้นตอน: ผู้ใช้เลือกแบบ → ลงโค้ด (B ใช้คลาส `nxkb-` เพิ่มจาก `nxk-` ของ A · B มีสารบัญจากหัวข้อ ## ของบทความ ต้องใส่ `id` ให้ h2 ตอนเรนเดอร์ Markdown) → `tsc` + `npm test` → commit → push → ตรวจ production 6 ขนาดจอ → ทดสอบกด (สร้าง/แก้/ลบบทความ สลับเผยแพร่ แนบไฟล์ QR) ด้วยข้อมูลทดสอบ `[TEST-CLAUDE-ลบได้]` แล้วลบ — บทความที่ลบเป็น soft delete ลิงก์/QR ของบทความทดสอบต้องไม่หลุดไปที่ไหน
 
 **กับดัก**
 - ล็อกอิน Playwright บน production: `headless: true` ได้ ใช้ `#lgc-email`/`#lgc-password` + คลิกปุ่มส่ง ถามรหัสจากผู้ใช้ทุกรอบ ห้ามเขียนลงไฟล์ · ทดสอบ `<details>` ที่เปิดค้าง: คลิกหัวซ้ำจะพับปิดปุ่มหาย (บั๊กสคริปต์ ไม่ใช่แอป)
