@@ -573,7 +573,7 @@ Single-context: root `CONTEXT.md` + `docs/adr/`. See `docs/agents/domain.md`.
 
 ### 2569-10-05 (รอบ 4) — งานถัดไป: หมวด "ซ่อมบำรุง" เข้าธีม nx (ถามผู้ใช้ว่าเริ่มหน้าไหน)
 
-**สถานะ**: `/kb` (รายการ · บทความ · เขียน/แก้ไข · สร้างจากคู่มือ AI) เข้าธีม nx แบบ A แล้ว push + deploy + ตรวจ production แล้ว · คำขอสิทธิ์เสร็จเต็มตั้งแต่รอบก่อน · `tsc` สะอาด · `npm test` 1480/1480 · ไม่มี migration · ไม่มี dev server เปิดค้าง · working tree เหลือแค่ `docs/mockups/shell-nx-minimal.html`
+**สถานะ**: `/kb` (รายการ · บทความ · เขียน/แก้ไข · สร้างจากคู่มือ AI) เข้าธีม nx แบบ A แล้ว push + deploy + ตรวจ production แล้ว · คำขอสิทธิ์เสร็จเต็มตั้งแต่รอบก่อน · `tsc` สะอาด · `npm test` 1480/1480 · ไม่มี migration · ไม่มี dev server เปิดค้าง · working tree สะอาด (`docs/mockups/shell-nx-minimal.html` ที่ค้างมานานถูก commit เข้าไปแล้วโดยไม่ตั้งใจ ไม่กระทบระบบ)
 
 **รอบที่เพิ่งจบ (`/kb`)**
 - ไฟล์: `components/kb/{kb-list,kb-article-view,kb-article-form,grill-with-docs-form,nx-markdown}.tsx` + `nx-kb.css` (ตัวย่อ `nxk-`) · `QrButton` มีตัวเลือก `nx` (หน้าสต็อกยังใช้แบบเดิม) · ลบ `kb-status-panel`/`kb-detail-actions` (แทนด้วย `kb-article-view`) · **ไม่แตะ** `MarkdownView`/`KbAttachmentGrid`/`KbTagChips`/`KbFeedbackWidget` เพราะหน้าสาธารณะ `/kb/[token]`, `/kb/category` ยังใช้ (ยังเป็นธีมเดิม ไม่อยู่ในรอบนี้)
