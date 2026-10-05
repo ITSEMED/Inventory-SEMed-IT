@@ -208,3 +208,5 @@
 .nxp-iso li b { font-weight: 500; }
 .nxp-side1 { grid-template-rows: minmax(0, 1fr); }
 .nxp-ctl2 [role="combobox"] { width: 100%; }
+/* ช่องกรอกในฟอร์ม: กล่องของ <Field> เป็น grid คอลัมน์ auto — placeholder ยาวของ Combobox ดันคอลัมน์กว้างเกินช่อง (เห็นที่ 1440 และ 360) */
+.nxp-body > .grid, .nxp-g2 > .grid, .nxp-g3 > .grid, .nxp-ctl2 > .grid { grid-template-columns: minmax(0, 1fr); }
