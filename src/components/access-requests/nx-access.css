@@ -99,7 +99,7 @@
 
 
 /* ฟอร์มยาวหลายส่วน: หัวข้อ + คำอธิบายซ้าย · ช่องกรอกขวา (แบบแถวตั้งค่า ขยายเป็นทั้งส่วน) */
-.nxp-form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 340px); gap: 20px; align-items: start; max-width: 1240px; margin-inline: auto; width: 100%; }
+.nxp-form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 340px); gap: 20px; align-items: start; max-width: 1240px; width: 100%; }
 .nxp-secs { padding: 0 28px; border-radius: 28px; }
 .nxp-sec { display: grid; grid-template-columns: minmax(0, 210px) minmax(0, 1fr); gap: 16px 32px; padding: 28px 0; border-top: 1px solid var(--nx-line); }
 .nxp-sec:first-child { border-top: 0; }

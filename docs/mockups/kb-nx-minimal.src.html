@@ -1,0 +1,602 @@
+<title>คลังความรู้ nx แบบ A</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* แบบ A: รายการ = ตัวเลขเอกสารที่เผยแพร่ + แถวเอกสารบรรทัดเดียวพร้อมไอคอนหมวด + การ์ด "อ่านมากที่สุด" · บทความ = เนื้อหา Markdown แบบอ่านยาว (ตัวหนังสือ 16px เส้นบรรทัด 1.8) | แถบข้าง (เผยแพร่ · ลิงก์ QR · ข้อมูล)
+   ฟอร์ม = แบบฟอร์มยาวหลายส่วนเดียวกับคำขอสิทธิ์ (หัวข้อซ้าย ช่องกรอกขวา) แต่ส่วนเนื้อหาเต็มความกว้างให้พิมพ์/ดูตัวอย่างคู่กัน · AI = อัปโหลดคู่มือ → ร่าง → ใช้ร่างนี้ */
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; }
+:root.dark { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding-inline: 16px; padding-block: 16px 56px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/*__NX_THEME__*/
+/*__NX_REQ__*/
+/*__NX_ACC__*/
+
+/* ───── โครงของ mockup (ไม่ใช่ส่วนของหน้า) ───── */
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; max-width: 1560px; margin: 0 auto 14px; }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); max-width: 78ch; line-height: 1.6; }
+.mk-bar button { font: inherit; color: inherit; cursor: pointer; background: none; border: 0; }
+.mk-ctl { display: flex; gap: 8px; flex-wrap: wrap; }
+.mk-ctl .nx-seg { flex-wrap: wrap; border-radius: 22px; }
+.mk-frame.on { display: grid; grid-template-columns: 272px minmax(0, 1fr); }
+.mk-side { display: none; }
+.mk-frame.on .mk-side { display: block; border-right: 1px solid var(--nx-line); color: var(--nx-muted); font-size: 13px; padding: 20px; }
+@media (max-width: 900px) { .mk-frame.on { display: block; } .mk-frame.on .mk-side { display: none; } }
+.nxr-bg { background: radial-gradient(70% 380px at 50% 0, var(--nx-halo), transparent 72%); min-height: 80vh; padding-top: 8px; }
+.mk-ex { font-size: 12px; font-family: var(--nx-mono); padding: 1px 7px; border-radius: 6px; border: 1px dashed var(--nx-line-hi); color: var(--nx-muted); white-space: nowrap; }
+[hidden] { display: none !important; }
+
+/* ───── ช่องกรอก (mockup เท่านั้น — ของจริงใช้ Input/Select/Textarea/Combobox กลาง กรอบ+ความสูง 44px มาจากกฎ .nxr-detail) ───── */
+.nxk-in { appearance: none; font: inherit; font-size: 14px; color: var(--nx-text); width: 100%; height: 44px; padding: 0 14px; border-radius: 14px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.04); }
+.nxk-in::placeholder { color: var(--nx-muted); }
+textarea.nxk-in { height: auto; padding: 10px 14px; line-height: 1.6; resize: vertical; }
+.nasx .nxk-in:focus-visible { outline: none; border-color: var(--nx-info); box-shadow: 0 0 0 3px color-mix(in srgb, var(--nx-info) 25%, transparent); }
+.nxk-fld { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; min-width: 0; align-content: start; }
+.nxk-fld > label, .nxk-fld > .l { font-size: 13.5px; color: var(--nx-soft); }
+.nxk-fld > label i { font-style: normal; color: var(--nx-muted); }
+.nxk-fld small { font-size: 13px; color: var(--nx-muted); line-height: 1.5; }
+.nxk-fld small.err { color: var(--nx-crit); font-weight: 500; }
+.nxk-in[aria-invalid="true"] { border-color: var(--nx-crit); }
+.nxk-mono { font-family: var(--nx-mono); font-size: 13px; line-height: 1.7; }
+
+/* ───── ของหน้านี้ (ตัวย่อ nxk-) ───── */
+.nxk-tools { display: flex; flex: 1 1 520px; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: flex-end; }
+.nxk-search { display: inline-flex; flex: 0 1 300px; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.04); min-width: 200px; }
+.nxk-search input { all: unset; flex: 1; min-width: 0; font-size: 14px; color: var(--nx-text); }
+.nxk-search input::placeholder { color: var(--nx-muted); }
+.nxk-search svg { width: 16px; height: 16px; color: var(--nx-muted); flex: none; }
+.nasx .nxk-chip, .nasx .nxk-btn44 { min-height: 44px; }
+.nasx .nxk-new { min-height: 44px; padding-inline: 18px; font-size: 14px; }
+.nxk-chip svg, .nxk-new svg { width: 15px; height: 15px; flex: none; }
+.nxk-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
+.nxk-cats { display: flex; flex-wrap: wrap; gap: 8px; flex: 1 1 360px; }
+.nxk-grid { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 20px; align-items: start; }
+.nxk-grid > * { min-width: 0; }
+
+/* รายการเอกสาร: แถวละเรื่อง กดทั้งแถวเปิดอ่าน */
+.nxk-list { list-style: none; margin: 0; padding: 0; border-radius: 24px; border: 1px solid var(--nx-line); background: linear-gradient(180deg, var(--nx-card-a), var(--nx-card-b)); box-shadow: inset 0 1px 0 var(--nx-top-hi), var(--nx-sh-1); overflow: hidden; }
+.nxk-row { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 6px 16px; padding: 16px 20px; border-top: 1px solid var(--nx-line); cursor: pointer; transition: background .15s; }
+.nxk-row:first-child { border-top: 0; }
+.nxk-row:hover { background: rgb(var(--nx-w) / 0.04); }
+.nxk-ic { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.05); color: var(--nx-soft); }
+.nxk-ic svg { width: 19px; height: 19px; }
+.nxk-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 3px; min-width: 0; }
+.nxk-main h3 { margin: 0; font-size: 15.5px; font-weight: 500; line-height: 1.4; overflow-wrap: anywhere; }
+.nxk-main h3 a { color: inherit; text-decoration: none; }
+.nxk-main h3 a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.nxk-main p { margin: 0; font-size: 14px; color: var(--nx-muted); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.nxk-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-size: 13px; color: var(--nx-muted); }
+.nxk-meta code { font-family: var(--nx-mono); font-size: 13px; }
+.nxk-side { display: flex; align-items: center; gap: 14px; }
+.nxk-stats { display: grid; justify-items: end; gap: 2px; font-size: 13px; color: var(--nx-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.nxk-stats span { display: inline-flex; align-items: center; gap: 6px; }
+.nxk-stats svg { width: 14px; height: 14px; }
+.nxk-acts { display: flex; gap: 8px; }
+.nasx .nxk-acts .nxr-btn { min-height: 40px; }
+.nxk-empty { padding: 44px 20px; text-align: center; color: var(--nx-muted); font-size: 14px; }
+.nxk-rank { list-style: none; margin: 0; padding: 0; display: grid; }
+.nxk-rank li { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--nx-line); font-size: 14.5px; cursor: pointer; }
+.nxk-rank li:first-child { border-top: 0; padding-top: 0; }
+.nxk-rank li:hover b { text-decoration: underline; text-underline-offset: 4px; }
+.nxk-rank i { font-style: normal; font-family: var(--nx-mono); font-size: 13px; color: var(--nx-muted); }
+.nxk-rank b { font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nxk-rank em { font-style: normal; font-family: var(--nx-mono); font-size: 13px; color: var(--nx-soft); }
+.nxk-card { padding: 24px; border-radius: 24px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.nxk-card > h2 { margin: 0; }
+
+/* หน้าบทความ */
+.nxk-art { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+.nxk-art > * { min-width: 0; }
+.nxk-aside { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; position: sticky; top: 12px; }
+.nxk-lead { margin: 0; padding: 14px 18px; border-radius: 18px; background: rgb(var(--nx-w) / 0.05); font-size: 15.5px; line-height: 1.7; color: var(--nx-soft); }
+.nxk-body.nx-card { padding: 32px 36px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+.nxk-files { display: flex; flex-wrap: wrap; gap: 10px; padding-top: 18px; border-top: 1px solid var(--nx-line); }
+.nxk-file { display: grid; place-items: center; align-content: center; gap: 4px; width: 96px; height: 96px; border-radius: 18px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.05); color: var(--nx-soft); font-size: 13px; text-align: center; text-decoration: none; padding: 6px; }
+.nxk-file:hover { border-color: var(--nx-text); }
+.nxk-file svg { width: 22px; height: 22px; }
+.nxk-file.img { background: linear-gradient(135deg, rgb(var(--nx-w) / 0.08), rgb(var(--nx-w) / 0.02)); font-family: var(--nx-mono); font-size: 12px; color: var(--nx-muted); }
+.nxk-tags { display: flex; flex-wrap: wrap; gap: 8px; }
+.nxk-tags .nxr-tag { display: inline-flex; align-items: center; gap: 6px; padding: 3px 12px; }
+.nxk-tags svg { width: 12px; height: 12px; }
+.nxk-sw { display: grid; grid-template-columns: 1fr 1fr; padding: 3px; border-radius: 999px; background: rgb(var(--nx-w) / 0.06); border: 1px solid var(--nx-line); }
+/* ปุ่มในการ์ดของ .nxr-detail โดนกฎปุ่มทั่วไปของ nx-requests.css (ขอบ+พื้น+padding 18px) ทับ — ต้องเขียนให้ specificity สูงกว่า (บทเรียนเดียวกับ .nxp-kind) */
+.nasx .nxr-detail .nx-card .nxk-sw button:not(.nxr-do):not([role="combobox"]):not([role="checkbox"]) { min-height: 40px; padding: 0 12px; border: 0; border-radius: 999px; background: none; font-size: 14px; color: var(--nx-soft); transition: background .2s, color .2s; }
+.nasx .nxr-detail .nx-card .nxk-sw button[aria-pressed="true"]:not(.nxr-do):not([role="combobox"]):not([role="checkbox"]) { background: var(--nx-inv); color: var(--nx-inv-text); font-weight: 500; }
+.nasx .nxr-detail .nx-card .nxk-edtabs button:not(.nxr-do):not([role="combobox"]):not([role="checkbox"]) { min-height: 40px; padding: 7px 16px; border: 0; border-radius: 999px; background: none; }
+.nasx .nxr-detail .nx-card .nxk-edtabs button[aria-pressed="true"]:not(.nxr-do):not([role="combobox"]):not([role="checkbox"]) { background: var(--nx-inv); color: var(--nx-inv-text); font-weight: 500; }
+.nasx .nxr-detail .nx-card .nxk-chips button:not(.nxr-do):not([role="combobox"]):not([role="checkbox"]) { min-height: 28px; width: 28px; padding: 0; border: 0; border-radius: 50%; background: none; }
+.nasx .nxr-detail .nx-card .nxk-thumb button:not(.nxr-do):not([role="combobox"]):not([role="checkbox"]) { min-height: 32px; width: 32px; padding: 0; border: 1px solid var(--nx-line-hi); border-radius: 50%; background: var(--nx-surface); }
+.nasx .nxr-detail .nx-card .nxk-picked button:not(.nxr-do):not([role="combobox"]):not([role="checkbox"]) { min-height: 44px; width: 44px; padding: 0; border: 0; border-radius: 50%; background: none; }
+.nasx .nxr-detail .nx-card button.nxk-fdrop:not(.nxr-do):not([role="combobox"]):not([role="checkbox"]) { min-height: 150px; padding: 20px; border: 2px dashed var(--nx-line-hi); border-radius: 22px; background: none; font-size: 14px; }
+.nasx .nxr-detail .nx-card button.nxk-fdrop:hover:not(.nxr-do):not([role="combobox"]):not([role="checkbox"]) { background: color-mix(in srgb, var(--nx-info) 7%, transparent); border-color: var(--nx-info); }
+.nxk-pubnow { display: flex; align-items: center; gap: 10px; font-size: 14px; }
+.nxk-share { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px 12px; padding: 12px 12px 12px 16px; border-radius: 16px; background: rgb(var(--nx-w) / 0.05); }
+.nxk-share code { font-family: var(--nx-mono); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nxk-share small { grid-column: 1 / -1; font-size: 13px; color: var(--nx-muted); line-height: 1.5; }
+
+/* เนื้อหา Markdown แบบอ่านยาว — ตัวแสดง Markdown ของธีม nx (.nxk-md) */
+.nxk-md { font-size: 16px; line-height: 1.85; color: var(--nx-soft); overflow-wrap: anywhere; }
+.nxk-md > * { margin: 0; }
+.nxk-md > * + * { margin-top: 16px; }
+.nxk-md h1, .nxk-md h2, .nxk-md h3 { color: var(--nx-text); font-weight: 500; line-height: 1.4; letter-spacing: -0.01em; text-wrap: balance; }
+.nxk-md h1 { font-size: 26px; margin-top: 32px; }
+.nxk-md h2 { font-size: 21px; margin-top: 30px; padding-top: 18px; border-top: 1px solid var(--nx-line); }
+.nxk-md > h1:first-child, .nxk-md > h2:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+.nxk-md h3 { font-size: 17.5px; margin-top: 24px; }
+.nxk-md strong { color: var(--nx-text); font-weight: 600; }
+.nxk-md a { color: var(--nx-info); text-decoration: underline; text-underline-offset: 3px; }
+.nxk-md ul, .nxk-md ol { list-style: none; padding: 0; display: grid; gap: 10px; }
+.nxk-md ul li { position: relative; padding-left: 22px; }
+.nxk-md ul li::before { content: ""; position: absolute; left: 4px; top: 0.85em; width: 6px; height: 6px; border-radius: 50%; background: var(--nx-muted); }
+.nxk-md ol { counter-reset: s; }
+.nxk-md ol li { counter-increment: s; position: relative; padding-left: 44px; min-height: 30px; }
+.nxk-md ol li::before { content: counter(s); position: absolute; left: 0; top: 0.3em; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.05); color: var(--nx-text); font-family: var(--nx-mono); font-size: 13px; line-height: 1; }
+.nxk-md code { font-family: var(--nx-mono); font-size: 0.86em; padding: 2px 7px; border-radius: 7px; background: rgb(var(--nx-w) / 0.08); color: var(--nx-text); }
+.nxk-md pre { padding: 14px 18px; border-radius: 16px; border: 1px solid var(--nx-line); background: rgb(var(--nx-w) / 0.04); overflow-x: auto; line-height: 1.6; }
+.nxk-md pre code { padding: 0; background: none; font-size: 13.5px; }
+.nxk-md blockquote { padding: 14px 18px; border-radius: 16px; border: 1px solid color-mix(in srgb, var(--nx-warn) 40%, transparent); background: color-mix(in srgb, var(--nx-warn) 8%, transparent); color: var(--nx-text); font-size: 15px; line-height: 1.7; }
+.nxk-md blockquote strong { color: var(--nx-warn); }
+.nxk-md .tw { overflow-x: auto; border-radius: 16px; border: 1px solid var(--nx-line); }
+.nxk-md table { width: 100%; border-collapse: collapse; font-size: 14.5px; min-width: 460px; }
+.nxk-md th { text-align: left; font-weight: 500; font-size: 13px; color: var(--nx-muted); padding: 11px 16px; border-bottom: 1px solid var(--nx-line); white-space: nowrap; }
+.nxk-md td { padding: 11px 16px; border-top: 1px solid var(--nx-line); vertical-align: top; }
+.nxk-md tbody tr:first-child td { border-top: 0; }
+.nxk-md hr { border: 0; border-top: 1px solid var(--nx-line); }
+.nxk-pre { color: var(--nx-muted); }
+
+/* ฟอร์มเขียนบทความ */
+.nxk-formhead { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.nxk-editor { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+.nxk-editor > * { min-width: 0; }
+.nxk-editor textarea { min-height: 440px; }
+.nxk-pane { min-height: 440px; max-height: 640px; overflow: auto; padding: 22px 24px; border-radius: 18px; border: 1px solid var(--nx-line); background: rgb(var(--nx-w) / 0.02); }
+.nxk-edtabs { display: none; }
+.nxk-edtabs button { flex: 1 1 0; }
+.nxk-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.nxk-chips .nxr-tag { display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px 2px 12px; }
+.nxk-chips button { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; color: var(--nx-muted); }
+.nxk-chips button:hover { background: rgb(var(--nx-w) / 0.1); color: var(--nx-crit); }
+.nxk-chips svg { width: 12px; height: 12px; }
+.nxk-drop { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 16px; border-radius: 20px; border: 2px dashed var(--nx-line-hi); transition: border-color .2s, background .2s; }
+.nxk-drop.over { border-color: var(--nx-info); background: color-mix(in srgb, var(--nx-info) 7%, transparent); }
+.nxk-drop > p { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 13.5px; color: var(--nx-muted); }
+.nxk-drop > p svg { width: 16px; height: 16px; flex: none; }
+.nxk-thumbs { display: flex; flex-wrap: wrap; gap: 12px; }
+.nxk-thumb { position: relative; }
+.nxk-thumb .nxk-file { width: 88px; height: 88px; }
+.nxk-thumb button { position: absolute; right: -8px; top: -8px; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--nx-line-hi); background: var(--nx-surface); color: var(--nx-muted); }
+.nxk-thumb button:hover { color: var(--nx-crit); }
+.nxk-thumb button svg { width: 13px; height: 13px; }
+.nxk-switch { display: flex; align-items: flex-start; gap: 14px; min-height: 44px; cursor: pointer; font-size: 14.5px; }
+.nxk-switch input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.nxk-switch .tr { flex: none; position: relative; width: 48px; height: 28px; margin-top: 1px; border-radius: 999px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.08); transition: background .2s; }
+.nxk-switch .tr::after { content: ""; position: absolute; left: 3px; top: 3px; width: 20px; height: 20px; border-radius: 50%; background: var(--nx-muted); transition: transform .2s, background .2s; }
+.nxk-switch input:checked + .tr { background: color-mix(in srgb, var(--nx-ok) 28%, transparent); border-color: color-mix(in srgb, var(--nx-ok) 60%, transparent); }
+.nxk-switch input:checked + .tr::after { transform: translateX(20px); background: var(--nx-ok); }
+.nxk-switch input:focus-visible + .tr { outline: 2px solid var(--nx-info); outline-offset: 3px; }
+.nxk-switch span.t { display: grid; gap: 2px; }
+.nxk-switch span.t small { font-size: 13px; color: var(--nx-muted); line-height: 1.5; }
+.nxk-actions { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.nasx .nxk-actions .nxr-btn { min-height: 48px; justify-content: center; font-size: 14.5px; }
+
+/* สร้างจากคู่มือ (AI) */
+.nxk-ai { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; max-width: 900px; width: 100%; }
+.nxk-fdrop { display: grid; place-items: center; gap: 8px; min-height: 150px; padding: 20px; border-radius: 22px; border: 2px dashed var(--nx-line-hi); text-align: center; color: var(--nx-muted); font-size: 14px; width: 100%; transition: border-color .2s, background .2s; }
+.nxk-fdrop:hover, .nxk-fdrop.over { border-color: var(--nx-info); background: color-mix(in srgb, var(--nx-info) 7%, transparent); }
+.nxk-fdrop svg { width: 26px; height: 26px; }
+.nxk-picked { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 20px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.04); }
+.nxk-picked .nxk-ic { width: 48px; height: 48px; border-radius: 14px; }
+.nxk-picked b { display: block; font-weight: 500; font-size: 14.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nxk-picked span { font-size: 13px; color: var(--nx-muted); }
+.nxk-picked button { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; color: var(--nx-muted); }
+.nxk-picked button:hover { color: var(--nx-crit); background: rgb(var(--nx-w) / 0.07); }
+.nxk-picked button svg { width: 16px; height: 16px; }
+.nxk-gen { display: flex; flex-wrap: wrap; gap: 10px; }
+.nasx .nxk-gen .nxr-btn { white-space: normal; text-align: center; justify-content: center; }
+.nasx .nxk-gen .nxr-btn { min-height: 48px; padding-inline: 22px; font-size: 14.5px; }
+.nxk-gen .nxr-btn svg { width: 16px; height: 16px; }
+.nxk-spin { width: 16px; height: 16px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: nxk-spin .8s linear infinite; }
+@keyframes nxk-spin { to { transform: rotate(360deg); } }
+.nxk-draft { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.nxk-draft .k { font-size: 13px; color: var(--nx-muted); }
+.nxk-draft .v { font-size: 17px; font-weight: 500; line-height: 1.5; }
+
+/* หน้าต่าง + ข้อความแจ้งผล (ของจริงใช้ Dialog กลาง สีกลางของธีม nx) */
+.nxk-ov { position: fixed; inset: 0; z-index: 50; display: none; place-items: center; padding: 16px; background: rgb(0 0 0 / 0.55); backdrop-filter: blur(6px); }
+.nxk-ov.on { display: grid; }
+.nxk-dlg { width: min(420px, 100%); max-height: 100%; overflow: auto; display: grid; justify-items: center; gap: 16px; padding: 26px; border-radius: 26px; border: 1px solid var(--nx-line-hi); background: var(--page-bg); background-image: linear-gradient(180deg, var(--nx-card-a), var(--nx-card-b)); box-shadow: var(--nx-sh-pop); color: var(--nx-text); animation: nxk-pop .22s cubic-bezier(.2, .8, .2, 1); text-align: center; }
+@keyframes nxk-pop { from { opacity: 0; transform: translateY(10px) scale(.98); } }
+.nxk-dlg h3 { margin: 0; font-weight: 500; font-size: 18px; }
+.nxk-dlg > p { margin: -6px 0 0; font-size: 14px; color: var(--nx-muted); line-height: 1.6; overflow-wrap: anywhere; }
+.nxk-dlg svg.qr { width: 240px; max-width: 100%; height: auto; border-radius: 16px; background: #fff; padding: 10px; }
+.nxk-dlg code { font-family: var(--nx-mono); font-size: 13px; color: var(--nx-muted); overflow-wrap: anywhere; }
+.nxk-dact { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; }
+.nasx .nxk-dact .nxr-btn { min-height: 44px; padding-inline: 20px; }
+.nxk-toast { position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 20px); opacity: 0; padding: 12px 20px; border-radius: 999px; background: var(--nx-inv); color: var(--nx-inv-text); font-size: 14px; transition: .25s; z-index: 60; pointer-events: none; max-width: calc(100% - 32px); text-align: center; }
+.nxk-toast.on { opacity: 1; transform: translate(-50%, 0); }
+
+@container nxr (max-width: 1100px) { .nxk-grid { grid-template-columns: minmax(0, 1fr); } .nxk-art { grid-template-columns: minmax(0, 1fr); } .nxk-aside { position: static; } }
+@container nxr (max-width: 860px) {
+  .nxk-tools { justify-content: flex-start; width: 100%; }
+  .nxk-search { flex: 1 1 100%; }
+  .nxk-row { grid-template-columns: 44px minmax(0, 1fr); padding: 16px; }
+  .nxk-side { grid-column: 1 / -1; justify-content: space-between; flex-wrap: wrap; }
+  .nxk-stats { justify-items: start; grid-auto-flow: column; gap: 14px; }
+  .nxk-body.nx-card { padding: 22px 20px; }
+  .nxk-editor { grid-template-columns: minmax(0, 1fr); }
+  .nxk-edtabs { display: inline-flex; }
+  .nxk-editor .nxk-pane, .nxk-editor textarea { display: none; }
+  .nxk-editor[data-tab="edit"] textarea, .nxk-editor[data-tab="view"] .nxk-pane { display: block; }
+  .nxk-editor textarea, .nxk-pane { min-height: 360px; }
+}
+@container nxr (max-width: 560px) { .nxk-md { font-size: 15.5px; } .nxk-md ol li { padding-left: 40px; } }
+@media (max-width: 860px) {
+  .nasx .nxr-detail .nx-card .nxk-chips button:not(.nxr-do):not([role="combobox"]):not([role="checkbox"]), .nasx .nxr-detail .nx-card .nxk-thumb button:not(.nxr-do):not([role="combobox"]):not([role="checkbox"]) { width: 44px; min-height: 44px; }
+  .nasx .nxr-detail .nx-card .nxk-thumb button:not(.nxr-do):not([role="combobox"]):not([role="checkbox"]) { right: -14px; top: -14px; }
+  .nasx .nxr-detail .nx-card .nxk-edtabs button:not(.nxr-do):not([role="combobox"]):not([role="checkbox"]), .nasx .nxr-detail .nx-card .nxk-sw button:not(.nxr-do):not([role="combobox"]):not([role="checkbox"]) { min-height: 44px; }
+  .nxk-chips .nxr-tag { padding-right: 0; }
+}
+@media (max-width: 860px) { .nasx .nxk-bar .nx-seg button, .nasx .nxk-sw button { min-height: 44px; } .nasx .nxk-acts .nxr-btn { min-height: 44px; } }
+@media (prefers-reduced-motion: reduce) { .nxk-dlg, .nxk-spin { animation: none; } }
+</style>
+
+<div class="nxs">
+  <div class="mk-bar">
+    <p><b style="color:var(--nx-warn);font-weight:500">แบบ A</b> · <b style="color:var(--nx-text);font-weight:500">คลังความรู้ (KEDB)</b> ในธีมใหม่ · ระบบจริงมีบทความ <b style="color:var(--nx-text);font-weight:500">เรื่องเดียว</b> (Brochure Kyocera 5054ci เนื้อหายังเป็นแม่แบบที่ไม่ได้แก้ แนบ PDF 1 ไฟล์ อ่าน 19 ครั้ง) หมวดเดียว ไม่มีแท็ก · เรื่องอื่นที่มีป้าย <span class="mk-ex">ตัวอย่าง</span> ใส่เพิ่มให้เห็นหน้าตาเมื่อมีหลายเรื่อง · กดแถวเพื่ออ่าน ปุ่มทุกปุ่มกดได้</p>
+    <div class="mk-ctl">
+      <div class="nx-seg" role="group" aria-label="หน้า"><button type="button" data-v="list" aria-pressed="true">รายการ</button><button type="button" data-v="article" aria-pressed="false">บทความ</button><button type="button" data-v="form" aria-pressed="false">เขียนบทความ</button><button type="button" data-v="ai" aria-pressed="false">สร้างจากคู่มือ (AI)</button></div>
+      <div class="nx-seg" role="group" aria-label="โหมดสี"><button type="button" id="m-light" aria-pressed="false">สว่าง</button><button type="button" id="m-dark" aria-pressed="true">มืด</button></div>
+      <div class="nx-seg" role="group" aria-label="กรอบแอป"><button type="button" id="fr" aria-pressed="false">ดูในกรอบแอป (เมนู 272px)</button></div>
+    </div>
+  </div>
+  <div class="mk-frame" id="frame">
+    <aside class="mk-side" aria-hidden="true">แถบเมนูของแอป<br>(กว้าง 272px)</aside>
+    <div class="nasx nxr-bg">
+      <div class="nxr">
+        <div class="nxr-wrap nx-enter" id="list"></div>
+        <div class="nxr-wrap nx-enter nxr-detail" id="article" hidden></div>
+        <div class="nxr-wrap nx-enter nxr-detail" id="form" hidden></div>
+        <div class="nxr-wrap nx-enter nxr-detail" id="ai" hidden></div>
+      </div>
+      <div class="nxk-ov" id="ov" role="dialog" aria-modal="true" aria-labelledby="dlg-h"><div class="nxk-dlg" id="dlg"></div></div>
+    </div>
+  </div>
+  <div class="nxk-toast" id="toast" role="status"></div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const R = document.documentElement;
+const MON = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
+const D = (m, d) => new Date(2026, m - 1, d);
+const fd = (d) => `${d.getDate()} ${MON[d.getMonth()]} 69`;
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const svg = (p, cls = "") => `<svg ${cls ? `class="${cls}" ` : ""}viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+const IC = {
+  search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>', plus: '<path d="M12 5v14M5 12h14"/>', spark: '<path d="m12 3 1.9 5.6L19.5 10l-5.6 1.9L12 17.5l-1.9-5.6L4.5 10l5.6-1.4z"/><path d="M19 16v4M17 18h4"/>',
+  wrench: '<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/>', wifi: '<path d="M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M12 19.5h.01"/>', key: '<circle cx="8" cy="15" r="4"/><path d="m10.8 12.2 8.2-8.2M16 7l3 3"/>', book: '<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21a2 2 0 0 1 2-2h13"/>',
+  eye: '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>', up: '<path d="M7 11v9H4v-9zM7 11l4-8a2 2 0 0 1 2 2v4h6a2 2 0 0 1 2 2.3l-1.3 7A2 2 0 0 1 17.7 20H7"/>', down: '<path d="M17 13V4h3v9zM17 13l-4 8a2 2 0 0 1-2-2v-4H5a2 2 0 0 1-2-2.3l1.3-7A2 2 0 0 1 6.3 4H17"/>',
+  qr: '<path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM20 14v1M14 20h1M18 18h3v3h-3z"/>', pencil: '<path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>', print: '<path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v8H6z"/>',
+  back: '<path d="M19 12H5M12 19l-7-7 7-7"/>', file: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/>', x: '<path d="M18 6 6 18M6 6l12 12"/>', tag: '<path d="M20 12 12 20 3 11V3h8z"/><circle cx="7.5" cy="7.5" r="1"/>',
+  clip: '<path d="m21 11-9 9a5 5 0 0 1-7-7l9-9a3.5 3.5 0 0 1 5 5l-9 9a2 2 0 0 1-3-3l8-8"/>', upload: '<path d="M12 16V4M7 9l5-5 5 5M4 20h16"/>', trash: '<path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/>', redo: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>', warn: '<path d="M12 3 2 20h20zM12 10v4M12 17h.01"/>', copy: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/>',
+};
+const CATS = [{ id: 1, n: "วิธีการแก้ปัญหา", ic: "wrench" }, { id: 2, n: "เครือข่ายและ Wi‑Fi", ic: "wifi", ex: 1 }, { id: 3, n: "บัญชีและสิทธิ์", ic: "key", ex: 1 }];
+const TEMPLATE = `# ปัญหาที่เจอบ่อย
+
+## อาการ
+อธิบายอาการที่พบ…
+
+## วิธีแก้
+1. ขั้นตอนที่ 1
+2. ขั้นตอนที่ 2
+`;
+const RICH_K = `## อาการ
+ถาดกระดาษ 2 ติดบ่อย หน้าจอขึ้น **J-4000 / กระดาษติดในถาด 2** หรือพิมพ์แล้วกระดาษย่นที่ขอบ
+
+> **ก่อนเปิดฝา:** กดปุ่มหยุดพักเครื่องและรอ 1 นาทีให้ชุดความร้อน (fuser) เย็นลง ห้ามใช้ของมีคมงัดกระดาษที่ติด
+
+## วิธีแก้
+1. ปิดงานพิมพ์ที่ค้างอยู่ที่แผงควบคุม แล้วเปิดฝาข้างด้านขวาของเครื่อง
+2. ดึงถาด 2 ออกช้า ๆ จนสุด สังเกตว่ากระดาษขาดค้างอยู่ด้านในหรือไม่
+3. ดึงกระดาษตามทิศทางที่ป้อน **ห้ามดึงย้อนกลับ** แล้วเช็กลูกยางป้อนกระดาษว่าไม่มีเศษติด
+4. คลายกระดาษในรีมก่อนใส่ใหม่ ตั้งไกด์ข้างให้พอดีกับขนาดกระดาษ แล้วดันถาดกลับจนสนิท
+
+## รหัสข้อผิดพลาดที่พบบ่อย
+| รหัส | ความหมาย | ทำอะไรต่อ |
+|---|---|---|
+| J-4000 | กระดาษติดในถาด 2 | ทำตามขั้นตอนด้านบน |
+| J-0100 | กระดาษติดที่ชุดความร้อน | ปิดเครื่อง รอเย็น แล้วเรียกฝ่าย IT |
+| C-6000 | ไม่พบกระดาษในถาด | เติมกระดาษแล้วตั้งขนาดที่แผงควบคุม |
+
+## ถ้ายังแก้ไม่ได้
+แจ้งฝ่าย IT พร้อมถ่ายรูปหน้าจอรหัสข้อผิดพลาด หรือพิมพ์ \`\`\`SN\`\`\` ของเครื่องที่ติดอยู่ด้านหลัง
+
+\`\`\`
+Kyocera TASKalfa 5054ci
+SN: ตรวจที่ป้ายด้านหลังเครื่อง
+\`\`\`
+`;
+const RICH_W = `## ก่อนเริ่ม
+ใช้ได้กับ iPhone และ Android ที่ยังไม่ได้เชื่อมต่อ Wi‑Fi ขององค์กร
+
+1. เปิด **ตั้งค่า → Wi‑Fi** แล้วเลือกเครือข่าย \`SEMed-Staff\`
+2. ใส่ชื่อผู้ใช้เป็นอีเมลองค์กร และรหัสผ่านเดียวกับที่ใช้เข้า Microsoft 365
+3. กด **เชื่อถือ** เมื่อมีหน้าต่างใบรับรองขึ้นมา
+
+> **หมายเหตุ:** เครือข่าย \`SEMed-Guest\` ไว้สำหรับผู้มาติดต่อ ไม่เห็นระบบภายในและมีรหัสเปลี่ยนทุกเดือน
+
+## ต่อไม่ได้
+- ตรวจว่ารหัสผ่านยังไม่หมดอายุ (เข้าเว็บ Microsoft 365 ลองดู)
+- ลองลืมเครือข่ายแล้วเชื่อมใหม่
+- ถ้ามีหลายจุดในอาคาร ให้เดินเข้าใกล้ Access Point แล้วลองใหม่
+`;
+const ARTS = [
+  { id: 1, real: 1, code: "KB-2569-00001", title: "Brochure Kyocera 5054ci", summary: "สเปคเครื่องปริ้น 115", cat: 1, pub: true, v: 1, views: 19, up: 1, down: 0, by: "admin@semed.co.th", created: D(8, 8), updated: D(9, 7), tags: [], att: [{ n: "QUICK GUIDE color.pdf", t: "pdf" }], md: TEMPLATE, token: "Q7M2XK9D" },
+  { id: 2, code: "KB-2569-00002", title: "Kyocera TASKalfa 5054ci แก้กระดาษติดในถาด 2", summary: "ขั้นตอนเคลียร์กระดาษติด พร้อมตารางรหัสข้อผิดพลาดที่พบบ่อย ใช้ได้กับเครื่องส่วนกลางทุกชั้น", cat: 1, pub: true, v: 3, views: 64, up: 9, down: 1, by: "ณภัทร แย้มบู่", created: D(9, 12), updated: D(10, 2), tags: ["Kyocera", "เครื่องถ่ายเอกสาร", "กระดาษติด"], att: [{ n: "tray2-open.jpg", t: "img" }, { n: "error-J4000.jpg", t: "img" }, { n: "5054ci-manual.pdf", t: "pdf" }], md: RICH_K, token: "B4NW8TQA" },
+  { id: 3, code: "KB-2569-00003", title: "เชื่อมต่อ Wi‑Fi SEMed-Staff บนมือถือ", summary: "ตั้งค่าครั้งแรกสำหรับ iPhone และ Android พร้อมวิธีแก้เมื่อเชื่อมต่อไม่ได้", cat: 2, pub: true, v: 2, views: 41, up: 6, down: 0, by: "จิรพงษ์ ยนแสง", created: D(9, 20), updated: D(9, 28), tags: ["Wi‑Fi", "มือถือ"], att: [], md: RICH_W, token: "H2DV7JRS" },
+  { id: 4, code: "KB-2569-00004", title: "ขอสิทธิ์เข้าโฟลเดอร์ NAS ของแผนก", summary: "ยื่นผ่านแบบฟอร์มขอสิทธิ์ใช้งานระบบ FM-IT-09 และเวลาที่ใช้โดยประมาณ", cat: 3, pub: true, v: 1, views: 27, up: 3, down: 0, by: "รัชชานนท์ เสือสิงห์", created: D(9, 25), updated: D(9, 25), tags: ["NAS", "สิทธิ์"], att: [], md: "## ขั้นตอน\n1. กรอกแบบฟอร์มขอสิทธิ์ (ประเภท แก้ไขสิทธิ์)\n2. รออนุมัติ 4 ขั้น\n3. IT เปิดสิทธิ์และแจ้งผลทางอีเมล\n", token: "T3QH8VNB" },
+  { id: 5, code: "KB-2569-00005", title: "Zebra ZD421 พิมพ์ป้ายแล้วหัวพิมพ์ไม่ติด", summary: "ฉบับร่าง — รอตรวจสอบก่อนเผยแพร่", cat: 1, pub: false, v: 1, views: 0, up: 0, down: 0, by: "ณภัทร แย้มบู่", created: D(10, 3), updated: D(10, 4), tags: ["Zebra", "ป้ายยา"], att: [{ n: "ZD421-guide.pdf", t: "pdf" }], md: "## อาการ\nสั่งพิมพ์แล้วกระดาษเดิน แต่ไม่มีตัวอักษร\n\n## วิธีแก้\n1. ทำความสะอาดหัวพิมพ์ด้วยแอลกอฮอล์\n2. ตรวจว่าใช้ม้วนแบบ Direct Thermal\n", token: "L1FS5MZK" },
+];
+const catOf = (a) => CATS.find((c) => c.id === a.cat);
+const ALL_TAGS = ["Kyocera", "เครื่องถ่ายเอกสาร", "กระดาษติด", "Wi‑Fi", "มือถือ", "NAS", "สิทธิ์", "Zebra", "ป้ายยา"];
+const exTag = (a) => (a.real ? "" : `<span class="mk-ex">ตัวอย่าง</span>`);
+
+/* ───────── ตัวแสดง Markdown ย่อสำหรับ mockup (ของจริงใช้ react-markdown + remark-gfm ห่อตารางด้วย .tw) ───────── */
+function inline(s) { return esc(s).replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>").replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2">$1</a>'); }
+function md(src) {
+  const lines = src.replace(/\r/g, "").split("\n"); let out = "", i = 0;
+  while (i < lines.length) {
+    const l = lines[i];
+    if (!l.trim()) { i++; continue; }
+    if (l.startsWith("```")) { const b = []; i++; while (i < lines.length && !lines[i].startsWith("```")) b.push(lines[i++]); i++; out += `<pre><code>${esc(b.join("\n"))}</code></pre>`; continue; }
+    const h = l.match(/^(#{1,3}) (.*)/); if (h) { out += `<h${h[1].length}>${inline(h[2])}</h${h[1].length}>`; i++; continue; }
+    if (l.startsWith("> ")) { const b = []; while (i < lines.length && lines[i].startsWith("> ")) b.push(lines[i++].slice(2)); out += `<blockquote>${inline(b.join(" "))}</blockquote>`; continue; }
+    if (l.startsWith("|")) { const rows = []; while (i < lines.length && lines[i].startsWith("|")) rows.push(lines[i++].split("|").slice(1, -1).map((c) => c.trim())); const body = rows.filter((_, k) => k !== 1);
+      out += `<div class="tw"><table><thead><tr>${body[0].map((c) => `<th>${inline(c)}</th>`).join("")}</tr></thead><tbody>${body.slice(1).map((r) => `<tr>${r.map((c) => `<td>${inline(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`; continue; }
+    if (/^\d+\. /.test(l)) { const b = []; while (i < lines.length && /^\d+\. /.test(lines[i])) b.push(lines[i++].replace(/^\d+\. /, "")); out += `<ol>${b.map((x) => `<li>${inline(x)}</li>`).join("")}</ol>`; continue; }
+    if (/^[-*] /.test(l)) { const b = []; while (i < lines.length && /^[-*] /.test(lines[i])) b.push(lines[i++].slice(2)); out += `<ul>${b.map((x) => `<li>${inline(x)}</li>`).join("")}</ul>`; continue; }
+    const p = []; while (i < lines.length && lines[i].trim() && !/^(#{1,3} |> |\||```|\d+\. |[-*] )/.test(lines[i])) p.push(lines[i++]); out += `<p>${inline(p.join(" "))}</p>`;
+  }
+  return out;
+}
+
+/* ───────── รายการ ───────── */
+let F = { cat: 0, status: "all", q: "" }, CUR = 2, FORM = { edit: false, id: null, title: "", summary: "", cat: "", tags: [], md: TEMPLATE, pub: true, files: [], tab: "edit", err: {}, draft: false };
+function renderList() {
+  const rows = ARTS.filter((a) => (!F.cat || a.cat === F.cat) && (F.status === "all" || (F.status === "pub" ? a.pub : !a.pub)) && (!F.q || `${a.title} ${a.summary}`.toLowerCase().includes(F.q.toLowerCase())));
+  const pubN = ARTS.filter((a) => a.pub).length, draftN = ARTS.length - pubN, total = ARTS.reduce((s, a) => s + a.views, 0);
+  const top = [...ARTS].sort((a, b) => b.views - a.views).slice(0, 5);
+  $("list").innerHTML = `
+    <div class="nxr-sum">
+      <div class="nxr-hero"><b>${pubN}</b><div><strong>เอกสารที่เผยแพร่</strong><span>อ่านรวม ${total.toLocaleString()} ครั้ง · ร่าง ${draftN} · ${CATS.length} หมวด</span></div></div>
+      <div class="nxk-tools">
+        <label class="nxk-search"><span class="nx-sr">ค้นหาเอกสาร</span>${svg(IC.search)}<input type="search" id="q" placeholder="ค้นหาชื่อเรื่อง สรุปย่อ" value="${esc(F.q)}"></label>
+        <button type="button" class="nxr-chip nxk-chip" data-v="ai">${svg(IC.spark)}สร้างจากคู่มือ (AI)</button>
+        <button type="button" class="nxr-btn pri nxk-new" data-new="1">${svg(IC.plus)}เพิ่มเอกสาร</button>
+      </div>
+    </div>
+    <div class="nxk-bar">
+      <div class="nxk-cats" role="group" aria-label="หมวด">
+        <button type="button" class="nxr-chip nxk-chip" data-cat="0" aria-pressed="${F.cat === 0}">ทั้งหมด<i>${ARTS.length}</i></button>
+        ${CATS.map((c) => `<button type="button" class="nxr-chip nxk-chip" data-cat="${c.id}" aria-pressed="${F.cat === c.id}">${esc(c.n)}<i>${ARTS.filter((a) => a.cat === c.id).length}</i></button>`).join("")}
+      </div>
+      <div class="nx-seg" role="group" aria-label="สถานะ">${[["all", "ทุกสถานะ"], ["pub", "เผยแพร่แล้ว"], ["draft", "ร่าง"]].map(([k, l]) => `<button type="button" data-st="${k}" aria-pressed="${F.status === k}">${l}</button>`).join("")}</div>
+    </div>
+    <div class="nxk-grid">
+      ${rows.length ? `<ul class="nxk-list">${rows.map((a) => { const c = catOf(a);
+        return `<li class="nxk-row" data-art="${a.id}" tabindex="0">
+          <span class="nxk-ic">${svg(IC[c.ic])}</span>
+          <div class="nxk-main"><h3><a href="#" data-art="${a.id}">${esc(a.title)}</a></h3>
+            <div class="nxk-meta"><code translate="no">${a.code}</code><span class="nxr-tag">${esc(c.n)}</span>${a.pub ? "" : `<span class="nxr-tag sig" style="--c:var(--nx-warn)">ร่าง</span>`}${a.att.length ? `<span>${a.att.length} ไฟล์แนบ</span>` : ""}${exTag(a)}</div>
+            ${a.summary ? `<p>${esc(a.summary)}</p>` : ""}</div>
+          <div class="nxk-side"><div class="nxk-stats"><span>${svg(IC.eye)}${a.views.toLocaleString()} อ่าน</span><span>${svg(IC.up)}${a.up} · ${svg(IC.down)}${a.down}</span></div>
+            <div class="nxk-acts"><button type="button" class="nxr-btn" data-qr="${a.id}" aria-label="QR Code ของ ${esc(a.title)}">${svg(IC.qr)}QR</button><button type="button" class="nxr-btn" data-edit="${a.id}" aria-label="แก้ไข ${esc(a.title)}">${svg(IC.pencil)}แก้ไข</button></div></div>
+        </li>`; }).join("")}</ul>` : `<div class="nx-card nxk-empty">${ARTS.length ? "ไม่พบเอกสารที่ตรงกับเงื่อนไข" : "ยังไม่มีเอกสาร สร้างเอกสารตามรุ่นเครื่อง แล้วปริ้น QR ไปแปะที่เครื่องนั้นๆ ได้เลย"}</div>`}
+      <section class="nx-card nxk-card" aria-labelledby="top-h"><h2 id="top-h">อ่านมากที่สุด</h2>
+        <ol class="nxk-rank">${top.map((a, i) => `<li data-art="${a.id}"><i>${i + 1}</i><b>${esc(a.title)}</b><em>${a.views.toLocaleString()}</em></li>`).join("")}</ol></section>
+    </div>`;
+}
+
+/* ───────── บทความ ───────── */
+function renderArticle() {
+  const a = ARTS.find((x) => x.id === CUR), c = catOf(a), url = `https://inventory-se-med-it.vercel.app/kb/${a.token}`;
+  $("article").innerHTML = `
+    <div class="nxr-dhead">
+      <a href="#" class="nxr-link" data-v="list">${svg(IC.back)}กลับคลังความรู้</a>
+      <span class="no" translate="no">${a.code} ${exTag(a)}</span>
+      <div class="nxp-heads"><button type="button" class="nxr-link" data-edit="${a.id}">${svg(IC.pencil)}<span>แก้ไข</span></button><button type="button" class="nxr-link" data-toast="เปิดหน้าพิมพ์บทความ (ตัวอย่าง)">${svg(IC.print)}<span>พิมพ์</span></button></div>
+    </div>
+    <div class="nxr-title"><small>${esc(c.n)}</small><h1>${esc(a.title)}</h1>
+      <div><span class="nxr-st" style="--c:${a.pub ? "var(--nx-ok)" : "var(--nx-warn)"}"><span class="nxr-dot" aria-hidden="true"></span>${a.pub ? "เผยแพร่แล้ว" : "ร่าง"}</span><span class="nxr-tag strong">v${a.v}</span></div></div>
+    <dl class="nxr-info">
+      <div><dt>ผู้เขียน</dt><dd>${esc(a.by)}</dd></div><div><dt>แก้ไขล่าสุด</dt><dd>${fd(a.updated)}</dd></div><div><dt>สร้างเมื่อ</dt><dd>${fd(a.created)}</dd></div>
+      <div><dt>อ่านแล้ว</dt><dd>${a.views.toLocaleString()} ครั้ง</dd></div><div><dt>มีประโยชน์</dt><dd>${a.up} · ไม่ช่วย ${a.down}</dd></div>
+    </dl>
+    <div class="nxk-art">
+      <article class="nx-card nxk-body">
+        ${a.summary ? `<p class="nxk-lead">${esc(a.summary)}</p>` : ""}
+        <div class="nxk-md">${md(a.md)}</div>
+        ${a.real ? `<p class="nx-note nxk-pre">เนื้อหาของบทความนี้ยังเป็นแม่แบบ "ปัญหาที่เจอบ่อย" ที่ไม่ได้แก้ — แสดงตามที่บันทึกไว้จริง</p>` : ""}
+        ${a.att.length ? `<div class="nxk-files">${a.att.map((f) => `<a href="#" class="nxk-file ${f.t === "img" ? "img" : ""}" data-toast="เปิดไฟล์ ${esc(f.n)} (ตัวอย่าง)">${f.t === "pdf" ? svg(IC.file) + "<span>คู่มือ PDF</span>" : `<span>${esc(f.n)}</span>`}</a>`).join("")}</div>` : ""}
+        ${a.tags.length ? `<div class="nxk-tags">${a.tags.map((t) => `<span class="nxr-tag">${svg(IC.tag)}${esc(t)}</span>`).join("")}</div>` : ""}
+      </article>
+      <div class="nxk-aside">
+        <section class="nx-card nxk-card"><h2>สถานะการเผยแพร่</h2>
+          <div class="nxk-sw" role="group" aria-label="สถานะ"><button type="button" data-pub="1" aria-pressed="${a.pub}">เผยแพร่แล้ว</button><button type="button" data-pub="0" aria-pressed="${!a.pub}">ร่าง</button></div>
+          <p class="nx-note">${a.pub ? "ทุกคนที่สแกน QR เปิดอ่านได้โดยไม่ต้องล็อกอิน" : "ปิดอยู่ — สแกน QR จะขึ้น “ไม่พบเอกสาร”"}</p></section>
+        <section class="nx-card nxk-card"><h2>ลิงก์สาธารณะ</h2>
+          <div class="nxk-share"><code translate="no">${url}</code><button type="button" class="nxr-btn" data-qr="${a.id}">${svg(IC.qr)}QR Code</button><small>สแกนแล้วเข้าหน้านี้ได้ทันที ปริ้นไปแปะที่เครื่องได้</small></div></section>
+        <section class="nx-card nxk-card"><h2>ข้อมูลบทความ</h2>
+          <dl class="nxr-kv"><div><dt>ผู้เขียน</dt><dd>${esc(a.by)}</dd></div><div><dt>หมวด</dt><dd>${esc(c.n)}</dd></div><div><dt>กลุ่มผู้อ่าน</dt><dd>ทุกคน</dd></div><div><dt>เวอร์ชัน</dt><dd>v${a.v}</dd></div></dl></section>
+      </div>
+    </div>`;
+}
+
+/* ───────── ฟอร์มเขียน/แก้ไข ───────── */
+const fld = (id, label, inner, hint, err, opt) => `<div class="nxk-fld"><label for="${id}">${label}${opt ? ` <i>ไม่บังคับ</i>` : ""}</label>${inner}${err ? `<small class="err" role="alert">${err}</small>` : hint ? `<small>${hint}</small>` : ""}</div>`;
+function startForm(id) {
+  const a = id ? ARTS.find((x) => x.id === id) : null;
+  FORM = a ? { edit: true, id, title: a.title, summary: a.summary || "", cat: catOf(a).n, tags: [...a.tags], md: a.md, pub: a.pub, files: a.att.map((f) => ({ ...f })), tab: "edit", err: {}, draft: false }
+    : { edit: false, id: null, title: "", summary: "", cat: "", tags: [], md: TEMPLATE, pub: true, files: [], tab: "edit", err: {}, draft: FORM.draft && FORM.fromAi, fromAi: false };
+  show("form");
+}
+function renderForm() {
+  const f = FORM, a = f.id ? ARTS.find((x) => x.id === f.id) : null, e = f.err;
+  $("form").innerHTML = `
+    <div class="nxr-dhead"><a href="#" class="nxr-link" data-v="${f.edit ? "article" : "list"}">${svg(IC.back)}กลับ</a><span class="no" translate="no">${f.edit ? a.code : ""}</span></div>
+    <div class="nxr-title"><small>คลังความรู้ (KEDB)</small><h1>${f.edit ? "แก้ไขเอกสาร" : "เพิ่มเอกสารความรู้ใหม่"}</h1></div>
+    ${f.draft ? `<div class="nx-banner nxp-banner" style="--bc:var(--nx-info)" role="status"><span>มีร่างที่กรอกค้างไว้ (ร่างจาก AI: ${esc("แก้กระดาษติดในถาด")}) — ไม่เติมให้เอง กดเลือกเอง</span><span style="display:flex;flex-wrap:wrap;gap:8px"><button type="button" class="nxr-btn pri nxk-btn44" data-restore="1">กู้คืนร่าง</button><button type="button" class="nxr-btn nxk-btn44" data-dropdraft="1">ทิ้งร่าง</button></span></div>` : ""}
+    <form class="nxp-form" id="f" novalidate>
+      <div class="nx-card nxp-secs">
+        <section class="nxp-sec" aria-labelledby="s1">
+          <header><h2 id="s1">ข้อมูลเอกสาร</h2><p>ตั้งชื่อเป็น<b>ชื่อรุ่นเครื่อง</b> เช่น Kyocera 5054ci เพื่อให้ค้นเจอจากหน้าเครื่องได้เร็ว</p></header>
+          <div class="nxp-body">
+            ${fld("f-title", "ชื่อเรื่อง", `<input class="nxk-in" id="f-title" data-k="title" value="${esc(f.title)}" placeholder="เช่น Kyocera TASKalfa 5054ci" ${e.title ? 'aria-invalid="true"' : ""}>`, "", e.title)}
+            ${fld("f-sum", "สรุปย่อ", `<input class="nxk-in" id="f-sum" data-k="summary" value="${esc(f.summary)}" placeholder="เช่น เครื่องถ่ายเอกสารส่วนกลาง อาคาร 111">`, "แสดงใต้ชื่อเรื่อง", "", true)}
+            ${fld("f-cat", "หมวดคลังความรู้", `<input class="nxk-in" id="f-cat" data-k="cat" list="cats" value="${esc(f.cat)}" placeholder="เลือกหรือพิมพ์ชื่อหมวด"><datalist id="cats">${CATS.map((c) => `<option value="${esc(c.n)}">`).join("")}</datalist>`, "พิมพ์ชื่อใหม่เพื่อสร้างหมวดทันทีตอนบันทึก", "", true)}
+            <div class="nxk-fld"><label for="f-tag">แท็ก <i>ไม่บังคับ</i></label>
+              <input class="nxk-in" id="f-tag" list="tags" placeholder="พิมพ์แล้วกด Enter หรือเลือกจากแท็กที่มีอยู่"><datalist id="tags">${ALL_TAGS.filter((t) => !f.tags.includes(t)).map((t) => `<option value="${esc(t)}">`).join("")}</datalist>
+              ${f.tags.length ? `<div class="nxk-chips">${f.tags.map((t) => `<span class="nxr-tag">${svg(IC.tag).replace("<svg", '<svg style="width:12px;height:12px"')}${esc(t)}<button type="button" data-rmtag="${esc(t)}" aria-label="เอาแท็ก ${esc(t)} ออก">${svg(IC.x)}</button></span>`).join("")}</div>` : ""}</div>
+          </div>
+        </section>
+        <section class="nxp-sec" aria-labelledby="s2" style="grid-template-columns:minmax(0,1fr)">
+          <header><h2 id="s2">เนื้อหา (Markdown)</h2><p>ใช้ <b>#</b> สำหรับหัวข้อ · <b>1.</b> สำหรับขั้นตอน · <b>&gt;</b> สำหรับข้อควรระวัง · <b>Ctrl+Enter</b> เพื่อบันทึก</p></header>
+          <div class="nxp-body">
+            <div class="nx-seg nxk-edtabs" role="group" aria-label="โหมดเนื้อหา"><button type="button" data-tab="edit" aria-pressed="${f.tab === "edit"}">แก้ไข</button><button type="button" data-tab="view" aria-pressed="${f.tab === "view"}">ดูตัวอย่าง</button></div>
+            <div class="nxk-editor" data-tab="${f.tab}">
+              <textarea class="nxk-in nxk-mono" id="f-md" data-k="md" rows="20" aria-label="เนื้อหา (Markdown)" ${e.md ? 'aria-invalid="true"' : ""}>${esc(f.md)}</textarea>
+              <div class="nxk-pane"><div class="nxk-md" id="prev">${md(f.md)}</div></div>
+            </div>
+            ${e.md ? `<small class="nxk-fld"><small class="err" role="alert">${e.md}</small></small>` : ""}
+          </div>
+        </section>
+        <section class="nxp-sec" aria-labelledby="s3">
+          <header><h2 id="s3">ไฟล์แนบ</h2><p>รูปประกอบหรือคู่มือ PDF · รูปจะให้<b>ครอป</b>ก่อนแนบ${f.edit ? "" : " · อัปโหลดให้อัตโนมัติตอนกดบันทึก"}</p></header>
+          <div class="nxp-body">
+            <div class="nxk-drop" id="drop"><p>${svg(IC.upload)}ลากไฟล์มาวางตรงนี้ได้ (เลือกได้หลายไฟล์พร้อมกัน)</p>
+              <div class="nxk-thumbs">${f.files.length ? f.files.map((x, i) => `<div class="nxk-thumb"><span class="nxk-file ${x.t === "img" ? "img" : ""}">${x.t === "pdf" ? svg(IC.file) + "<span>PDF</span>" : `<span>${esc(x.n)}</span>`}</span><button type="button" data-rmfile="${i}" aria-label="เอา ${esc(x.n)} ออก">${svg(IC.x)}</button></div>`).join("") : `<span class="nxk-pre" style="font-size:14px">${f.edit ? "ยังไม่มีไฟล์แนบ" : "ยังไม่ได้เลือกไฟล์"}</span>`}</div>
+              <div><button type="button" class="nxr-btn nxk-btn44" data-addfile="1">${svg(IC.clip).replace("<svg", '<svg style="width:14px;height:14px"')}แนบไฟล์</button></div></div>
+          </div>
+        </section>
+      </div>
+      <aside class="nx-card nxp-aside" aria-labelledby="as">
+        <h2 id="as">การเผยแพร่</h2>
+        <label class="nxk-switch"><input type="checkbox" id="f-pub" data-k="pub" ${f.pub ? "checked" : ""}><span class="tr" aria-hidden="true"></span><span class="t"><b style="font-weight:500">${f.pub ? "เผยแพร่" : "ร่าง"}</b><small>ถ้าปิดไว้ สแกน QR จะขึ้น “ไม่พบเอกสาร”</small></span></label>
+        ${f.edit ? `<h2>ลิงก์สาธารณะ</h2><div class="nxk-share"><code translate="no">…/kb/${a.token}</code><button type="button" class="nxr-btn" data-qr="${a.id}">${svg(IC.qr)}QR</button><small>เปิดได้โดยไม่ต้องล็อกอิน</small></div>` : ""}
+        ${Object.keys(e).length ? `<p class="nxp-err" role="alert" id="ferr" tabindex="-1">ยังบันทึกไม่ได้ มี ${Object.keys(e).length} จุดที่ต้องแก้ ดูข้อความใต้ช่อง</p>` : ""}
+        <div class="nxk-actions"><button type="submit" class="nxr-btn pri">บันทึก</button><button type="button" class="nxr-btn" data-v="${f.edit ? "article" : "list"}">ยกเลิก</button>
+          ${f.edit ? `<button type="button" class="nxr-btn nxr-danger" data-del="${a.id}">${svg(IC.trash).replace("<svg", '<svg style="width:14px;height:14px"')}ลบเอกสาร</button>` : ""}</div>
+      </aside>
+    </form>`;
+}
+
+/* ───────── สร้างจากคู่มือ (AI) ───────── */
+let AI = { file: null, topic: "", ferr: "", terr: "", busy: false, draft: null, grounded: true };
+function renderAi() {
+  const a = AI;
+  $("ai").innerHTML = `
+    <div class="nxr-dhead"><a href="#" class="nxr-link" data-v="list">${svg(IC.back)}กลับคลังความรู้</a><span class="no"></span></div>
+    <div class="nxr-title"><small>คลังความรู้ (KEDB) · ร่างด้วย AI</small><h1>สร้างบทความจากคู่มืออุปกรณ์</h1></div>
+    <div class="nxk-ai">
+      <section class="nx-card nxk-card" style="gap:20px">
+        <div class="nxk-fld"><span class="l" id="fl">คู่มืออุปกรณ์ (PDF หรือรูปภาพ)</span>
+          ${a.file ? `<div class="nxk-picked"><span class="nxk-ic">${svg(IC.file)}</span><div style="min-width:0"><b>${esc(a.file.n)}</b><span>${a.file.mb} MB</span></div><button type="button" data-rmai="1" aria-label="เอาไฟล์นี้ออก">${svg(IC.x)}</button></div>`
+            : `<button type="button" class="nxk-fdrop" id="fdrop" aria-labelledby="fl" data-pickai="1">${svg(IC.upload)}<span>ลากไฟล์มาวาง หรือคลิกเพื่อเลือกไฟล์ (สูงสุด 15MB)</span></button>`}
+          ${a.ferr ? `<small class="err" role="alert">${a.ferr}</small>` : `<small>รองรับ PDF, JPG, PNG, WEBP</small>`}</div>
+        ${fld("ai-topic", "หัวข้อ/อาการ <b style='color:var(--nx-crit)'>*</b>", `<input class="nxk-in" id="ai-topic" data-ai="topic" value="${esc(a.topic)}" placeholder="เช่น กระดาษติด, error E-04" ${a.terr ? 'aria-invalid="true"' : ""}>`, "บอกอาการที่ต้องการให้ AI หาวิธีแก้จากคู่มือ", a.terr)}
+        <div class="nxk-gen"><button type="button" class="nxr-btn pri" data-gen="1" ${a.busy ? "disabled" : ""}>${a.busy ? '<span class="nxk-spin" aria-hidden="true"></span>กำลังร่างบทความ…' : svg(IC.spark) + "ร่างบทความด้วย AI"}</button>
+          ${a.file || a.topic || a.draft ? `<button type="button" class="nxr-btn" data-resetai="1" ${a.busy ? "disabled" : ""}>${svg(IC.redo)}เริ่มใหม่</button>` : ""}</div>
+      </section>
+      ${a.draft ? `<section class="nx-card nxk-card" style="gap:18px" aria-live="polite">
+        ${a.grounded ? "" : `<div class="nxp-warn"><span><b>AI ไม่พบข้อมูลเรื่องนี้ในเอกสารที่แนบ</b> ผลลัพธ์อาจไม่แม่นยำ โปรดตรวจสอบก่อนบันทึก<br><span style="color:var(--nx-muted)">คู่มือฉบับนี้พูดถึงการติดตั้งและสเปคเท่านั้น ไม่มีหัวข้อเกี่ยวกับ “${esc(a.topic)}”</span></span></div>`}
+        <div class="nxk-draft"><span class="k">ชื่อเรื่อง</span><span class="v">${esc(a.draft.title)}</span></div>
+        <div class="nxk-draft"><span class="k">สรุปย่อ</span><span style="font-size:15px;color:var(--nx-soft)">${esc(a.draft.summary)}</span></div>
+        <div class="nxk-draft"><span class="k">เนื้อหา</span><div class="nxk-pane" style="min-height:0;max-height:none"><div class="nxk-md">${md(a.draft.md)}</div></div></div>
+        <div class="nxk-gen"><button type="button" class="nxr-btn pri" data-usedraft="1">ใช้ร่างนี้ — ไปที่ฟอร์มเขียนบทความ</button></div>
+        <p class="nx-note">ร่างจะถูกบันทึกเป็น “ร่าง” ไม่เผยแพร่เอง ต้องตรวจแล้วเปิดเผยแพร่ทีหลัง</p>
+      </section>` : ""}
+    </div>`;
+}
+function genDraft() {
+  AI.ferr = AI.file ? "" : "กรุณาแนบคู่มืออุปกรณ์ก่อน"; AI.terr = AI.topic.trim() ? "" : "กรุณาระบุหัวข้อ/อาการ";
+  if (AI.ferr || AI.terr) { renderAi(); return; }
+  AI.busy = true; AI.draft = null; renderAi();
+  setTimeout(() => { AI.busy = false; AI.grounded = !/ไม่พบ|wifi/i.test(AI.topic);
+    AI.draft = { title: `Kyocera TASKalfa 5054ci — ${AI.topic}`, summary: `วิธีแก้ ${AI.topic} ตามคู่มือ ${AI.file.n}`, md: RICH_K.split("\n## รหัส")[0] };
+    renderAi(); }, 1300);
+}
+
+/* ───────── หน้าต่าง/ข้อความ ───────── */
+function qrSvg(seed) { let h = 0; for (const ch of seed) h = (h * 31 + ch.charCodeAt(0)) >>> 0; const rnd = () => { h ^= h << 13; h ^= h >>> 17; h ^= h << 5; h >>>= 0; return h / 4294967296; };
+  const N = 29, cell = 8; let r = ""; const fin = (x, y) => { r += `<rect x="${x * cell}" y="${y * cell}" width="${7 * cell}" height="${7 * cell}" fill="#0f1419"/><rect x="${(x + 1) * cell}" y="${(y + 1) * cell}" width="${5 * cell}" height="${5 * cell}" fill="#fff"/><rect x="${(x + 2) * cell}" y="${(y + 2) * cell}" width="${3 * cell}" height="${3 * cell}" fill="#0f1419"/>`; };
+  const inF = (i, j) => (i < 8 && j < 8) || (i > N - 9 && j < 8) || (i < 8 && j > N - 9);
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) if (!inF(i, j) && rnd() > 0.52) r += `<rect x="${i * cell}" y="${j * cell}" width="${cell}" height="${cell}" fill="#0f1419"/>`;
+  fin(0, 0); fin(N - 7, 0); fin(0, N - 7); return `<svg class="qr" viewBox="0 0 ${N * cell} ${N * cell}" role="img" aria-label="QR code ตัวอย่าง" shape-rendering="crispEdges">${r}</svg>`; }
+let lastFocus = null;
+function toast(t) { if (!t) return; const el = $("toast"); el.textContent = t; el.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove("on"), 2300); }
+function openDlg(html, from) { lastFocus = from; $("dlg").innerHTML = html; $("ov").classList.add("on"); ($("dlg").querySelector("button") ?? $("dlg")).focus(); }
+function closeDlg() { $("ov").classList.remove("on"); lastFocus?.focus?.(); }
+function qrDlg(id, from) { const a = ARTS.find((x) => x.id === id), u = `https://inventory-se-med-it.vercel.app/kb/${a.token}`;
+  openDlg(`<h3 id="dlg-h">QR Code — ${esc(a.title)}</h3>${qrSvg(a.token)}<code translate="no">${u}</code><div class="nxk-dact"><button type="button" class="nxr-btn" data-toast="เปิดหน้าต่างพิมพ์ QR (ตัวอย่าง)">${svg(IC.print)}พิมพ์</button><button type="button" class="nxr-btn" data-toast="ดาวน์โหลด QR เป็น PNG (ตัวอย่าง)">ดาวน์โหลด</button><button type="button" class="nxr-btn pri" data-close="1">ปิด</button></div>`, from); }
+function delDlg(id, from) { const a = ARTS.find((x) => x.id === id);
+  openDlg(`<h3 id="dlg-h">ลบเอกสาร “${esc(a.title)}”?</h3><p>เอกสารจะถูกลบออกจากคลังความรู้ และลิงก์/QR ที่แจกไปแล้วจะเปิดไม่ได้อีก</p><div class="nxk-dact"><button type="button" class="nxr-btn" data-close="1">ยกเลิก</button><button type="button" class="nxr-btn pri" data-del-ok="${id}">ลบเอกสาร</button></div>`, from); }
+$("ov").addEventListener("click", (e) => { if (e.target === $("ov")) closeDlg(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeDlg(); });
+
+/* ───────── การนำทาง ───────── */
+const VIEWS = ["list", "article", "form", "ai"];
+function show(v, id) { if (id) CUR = +id; VIEWS.forEach((k) => { $(k).hidden = k !== v; });
+  document.querySelectorAll(".mk-ctl [data-v]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.v === v));
+  ({ list: renderList, article: renderArticle, form: renderForm, ai: renderAi })[v](); window.scrollTo(0, 0); }
+document.addEventListener("click", (e) => { const t = e.target;
+  const el = (s) => t.closest(s);
+  if (el("[data-close]")) { closeDlg(); return; }
+  if (el("[data-toast]")) { e.preventDefault(); toast(el("[data-toast]").dataset.toast); return; }
+  const qr = el("[data-qr]"); if (qr) { e.stopPropagation(); qrDlg(+qr.dataset.qr, qr); return; }
+  const ed = el("[data-edit]"); if (ed) { e.preventDefault(); e.stopPropagation(); startForm(+ed.dataset.edit); return; }
+  if (el("[data-new]")) { startForm(null); return; }
+  const delOk = el("[data-del-ok]"); if (delOk) { const i = ARTS.findIndex((x) => x.id === +delOk.dataset.delOk); ARTS.splice(i, 1); closeDlg(); toast("ลบเอกสารแล้ว"); show("list"); return; }
+  const del = el("[data-del]"); if (del) { delDlg(+del.dataset.del, del); return; }
+  const v = el("[data-v]"); if (v) { e.preventDefault(); show(v.dataset.v); return; }
+  const art = el("[data-art]"); if (art) { e.preventDefault(); show("article", art.dataset.art); return; }
+  const cat = el("[data-cat]"); if (cat) { F.cat = +cat.dataset.cat; renderList(); return; }
+  const st = el("[data-st]"); if (st) { F.status = st.dataset.st; renderList(); return; }
+  const pub = el("[data-pub]"); if (pub) { const a = ARTS.find((x) => x.id === CUR); a.pub = pub.dataset.pub === "1"; toast(a.pub ? "เผยแพร่แล้ว" : "เปลี่ยนเป็นร่างแล้ว"); renderArticle(); return; }
+  const tab = el("[data-tab]"); if (tab) { FORM.tab = tab.dataset.tab; el(".nxk-editor") ; renderForm(); return; }
+  const rt = el("[data-rmtag]"); if (rt) { FORM.tags = FORM.tags.filter((x) => x !== rt.dataset.rmtag); renderForm(); return; }
+  const rf = el("[data-rmfile]"); if (rf) { FORM.files.splice(+rf.dataset.rmfile, 1); renderForm(); return; }
+  if (el("[data-addfile]")) { FORM.files.push(FORM.files.length % 2 ? { n: "wiring-photo.jpg", t: "img" } : { n: "manual-" + (FORM.files.length + 1) + ".pdf", t: "pdf" }); toast("เลือกไฟล์แล้ว — รูปจะให้ครอปก่อนแนบ (ตัวอย่าง)"); renderForm(); return; }
+  if (el("[data-restore]")) { Object.assign(FORM, { title: AI.draft?.title ?? "Kyocera TASKalfa 5054ci — กระดาษติดในถาด", summary: AI.draft?.summary ?? "", md: AI.draft?.md ?? TEMPLATE, pub: false, draft: false }); toast("กู้คืนร่างแล้ว — ตั้งเป็น “ร่าง” ไว้ให้ ตรวจแล้วค่อยเปิดเผยแพร่"); renderForm(); return; }
+  if (el("[data-dropdraft]")) { FORM.draft = false; renderForm(); return; }
+  if (el("[data-pickai]")) { AI.file = { n: "TASKalfa-5054ci-Operation-Guide.pdf", mb: "6.4" }; AI.ferr = ""; renderAi(); return; }
+  if (el("[data-rmai]")) { AI.file = null; renderAi(); return; }
+  if (el("[data-gen]")) { genDraft(); return; }
+  if (el("[data-resetai]")) { AI = { file: null, topic: "", ferr: "", terr: "", busy: false, draft: null, grounded: true }; renderAi(); return; }
+  if (el("[data-usedraft]")) { FORM = { ...FORM, edit: false, id: null, title: "", summary: "", cat: "", tags: [], md: TEMPLATE, pub: true, files: [], tab: "edit", err: {}, draft: true, fromAi: true }; toast("ร่างพร้อมแล้ว กรุณาตรวจสอบก่อนบันทึก"); show("form"); return; }
+  const row = el("li.nxk-row"); if (row) show("article", row.dataset.art);
+});
+document.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.matches("li.nxk-row")) show("article", e.target.dataset.art);
+  if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && e.target.id === "f-md") submitForm();
+  if (e.key === "Enter" && e.target.id === "f-tag") { e.preventDefault(); addTag(e.target.value); } });
+document.addEventListener("change", (e) => { const t = e.target;
+  if (t.id === "f-tag") { addTag(t.value); return; }
+  if (t.dataset.k === "pub") { FORM.pub = t.checked; renderForm(); $("f-pub").focus(); } });
+document.addEventListener("input", (e) => { const t = e.target;
+  if (t.id === "q") { F.q = t.value; const p = t.selectionStart; renderList(); $("q").focus(); $("q").setSelectionRange(p, p); return; }
+  if (t.dataset.k && t.dataset.k !== "pub") { FORM[t.dataset.k] = t.value; if (FORM.err[t.dataset.k]) { delete FORM.err[t.dataset.k]; t.removeAttribute("aria-invalid"); t.closest(".nxk-fld")?.querySelector("small.err")?.remove(); } if (t.dataset.k === "md") $("prev").innerHTML = md(t.value); }
+  if (t.dataset.ai) { AI[t.dataset.ai] = t.value; AI.terr = ""; } });
+function addTag(v) { const t = v.trim(); if (t && !FORM.tags.includes(t)) FORM.tags.push(t); renderForm(); $("f-tag")?.focus(); }
+function submitForm() { const e = {}; if (!FORM.title.trim()) e.title = "กรอกชื่อเรื่อง"; if (!FORM.md.trim()) e.md = "กรอกเนื้อหา"; FORM.err = e; if (Object.keys(e).length) { renderForm(); $("ferr")?.focus(); return; }
+  const catObj = CATS.find((c) => c.n === FORM.cat.trim()); let id = FORM.id;
+  const rec = { title: FORM.title.trim(), summary: FORM.summary.trim(), cat: catObj ? catObj.id : FORM.cat.trim() ? (CATS.push({ id: CATS.length + 1, n: FORM.cat.trim(), ic: "book", ex: 1 }), CATS.length) : 1, pub: FORM.pub, md: FORM.md, tags: [...FORM.tags], att: FORM.files.map((f) => ({ ...f })), updated: new Date(2026, 9, 5) };
+  if (FORM.edit) { const a = ARTS.find((x) => x.id === id); Object.assign(a, rec, { v: a.v + 1 }); toast("แก้ไขเอกสารแล้ว"); }
+  else { id = Math.max(...ARTS.map((x) => x.id)) + 1; ARTS.unshift({ id, code: "KB-2569-" + String(id).padStart(5, "0"), v: 1, views: 0, up: 0, down: 0, by: "admin@semed.co.th", created: new Date(2026, 9, 5), token: "N8PX4TQE", ...rec }); toast("สร้างเอกสารแล้ว"); }
+  show("article", id); }
+document.addEventListener("submit", (e) => { e.preventDefault(); if (e.target.id === "f") submitForm(); });
+document.addEventListener("dragover", (e) => { const d = e.target.closest?.("#drop, #fdrop"); if (d) { e.preventDefault(); d.classList.add("over"); } });
+document.addEventListener("dragleave", (e) => e.target.closest?.("#drop, #fdrop")?.classList.remove("over"));
+document.addEventListener("drop", (e) => { const d = e.target.closest?.("#drop, #fdrop"); if (!d) return; e.preventDefault(); d.classList.remove("over"); if (d.id === "drop") { FORM.files.push({ n: "dropped.jpg", t: "img" }); renderForm(); } else { AI.file = { n: "dropped-manual.pdf", mb: "3.1" }; renderAi(); } });
+function mode(d) { R.classList.toggle("dark", d); $("m-dark").setAttribute("aria-pressed", d); $("m-light").setAttribute("aria-pressed", !d); }
+$("m-dark").onclick = () => mode(true); $("m-light").onclick = () => mode(false);
+$("fr").onclick = (e) => { const on = $("frame").classList.toggle("on"); e.currentTarget.setAttribute("aria-pressed", on); };
+const dt = R.getAttribute("data-theme"); mode(dt ? dt === "dark" : true);
+const h0 = location.hash.slice(1); show(VIEWS.includes(h0) ? h0 : "list");
+</script>
