@@ -1,0 +1,225 @@
+<meta charset="utf-8">
+<title>งานซ่อม nx แบบ B</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* แบบ B: งานมาก่อนตัวเลข — ตัวเลขพระเอก + แถบ "ต้องจัดการ" → คอลัมน์หลัก = ใบงานแต่ละใบเป็นแถวที่มีรางขั้น (เปิดใบ → กำลังซ่อม → รับคืน)
+   อายุงานเป็นวัน และปุ่มขั้นถัดไปเฉพาะของใบนั้น | คอลัมน์ข้าง = ตัวเลขสรุปแบบรายการ · ของอยู่ที่ร้านไหน · ค้างตามประเภทอุปกรณ์ (จอแคบย้ายลงล่าง) */
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; }
+:root.dark { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding-inline: 16px; padding-block: 16px 56px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/*@INLINE*/
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; max-width: 1560px; margin: 0 auto 14px; }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); max-width: 78ch; line-height: 1.6; }
+.mk-bar p b { font-weight: 500; color: var(--nx-text); }
+.mk-bar p b.w { color: var(--nx-warn); }
+.mk-bar button { font: inherit; color: inherit; cursor: pointer; background: none; border: 0; }
+.mk-ctl { display: flex; gap: 8px; flex-wrap: wrap; }
+.mk-frame { max-width: 1560px; margin: 0 auto; }
+.mk-frame.on { display: grid; grid-template-columns: 272px minmax(0, 1fr); }
+.mk-side { background: var(--nx-surface); border-right: 1px solid var(--nx-line); padding: 20px; font-size: 13px; color: var(--nx-muted); }
+.mk-frame:not(.on) .mk-side { display: none; }
+@media (max-width: 760px) { #fr-wrap { display: none; } }
+
+/* ── หน้างานซ่อม (nxv-) ── */
+.nxv { container-type: inline-size; }
+.nxv .nxv-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+.nxv-top { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: flex-end; justify-content: space-between; }
+.nxv-hero { display: flex; align-items: center; gap: 16px; min-width: 0; }
+.nxv-hero b { font-size: 76px; font-weight: 200; line-height: .9; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+.nxv-hero strong { display: block; font-size: 19px; font-weight: 500; }
+.nxv-hero span { display: block; margin-top: 4px; font-size: 14px; color: var(--nx-muted); }
+.nxv-acts { display: flex; gap: 8px; flex-wrap: wrap; }
+.nasx .nxv-btn { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 18px; border-radius: 22px; border: 1px solid var(--nx-line-hi); background: none; color: var(--nx-text); font: inherit; font-size: 14px; cursor: pointer; white-space: nowrap; transition: background .2s, border-color .2s; }
+.nasx .nxv-btn:hover { background: rgb(var(--nx-w) / .06); }
+.nasx .nxv-btn.pri { background: var(--nx-text); color: var(--nx-bg); border-color: var(--nx-text); font-weight: 500; }
+.nasx .nxv-btn.pri:hover { opacity: .88; }
+.nasx .nxv-btn.sm { min-height: 40px; padding: 0 14px; font-size: 13px; }
+.nasx .nxv-btn.ico { width: 40px; min-height: 40px; padding: 0; }
+.nxv-btn svg { width: 16px; height: 16px; flex: none; }
+.nasx .nxv-btn:focus-visible, .nasx .nxv-chip:focus-visible, .nasx .nxv-vrow:focus-visible, .nasx .nxv-search:focus-visible { outline: 2px solid var(--nx-info); outline-offset: 2px; }
+
+/* แถบ "ต้องจัดการ" */
+.nxv-need { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; padding: 14px 18px; border-radius: 16px; border: 1px solid color-mix(in srgb, var(--nx-crit) 38%, var(--nx-line)); background: color-mix(in srgb, var(--nx-crit) 7%, transparent); }
+.nxv-need p { margin: 0; display: flex; gap: 10px; align-items: center; font-size: 15px; min-width: 0; }
+.nxv-need svg { width: 18px; height: 18px; flex: none; color: var(--nx-crit); }
+.nxv-need em { font-style: normal; color: var(--nx-muted); }
+
+.nxv-cols { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 20px; align-items: start; }
+@container (max-width: 1080px) { .nxv-cols { grid-template-columns: minmax(0, 1fr); } }
+.nxv-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.nxv-filters { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.nasx .nxv-chip { min-height: 44px; display: inline-flex; align-items: center; gap: 8px; padding: 0 16px; border-radius: 22px; border: 1px solid var(--nx-line); background: none; color: var(--nx-soft); font: inherit; font-size: 14px; cursor: pointer; white-space: nowrap; }
+.nasx .nxv-chip[aria-pressed="true"] { border-color: var(--nx-line-hi); color: var(--nx-text); background: rgb(var(--nx-w) / .08); }
+.nxv-chip i { font-style: normal; font-family: "Geist Mono", monospace; font-size: 12px; color: var(--nx-muted); }
+.nxv-chip.alert i { color: var(--nx-crit); }
+.nasx .nxv-search { flex: 1 1 200px; min-width: 0; min-height: 44px; border-radius: 22px; border: 1px solid var(--nx-line); background: none; color: var(--nx-text); font: inherit; font-size: 14px; padding: 0 16px; }
+.nxv-search::placeholder { color: var(--nx-muted); }
+.nxv-vtag { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--nx-muted); }
+
+/* ใบงาน 1 ใบ = 1 แถว */
+.nxv .nxv-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.nxv-t { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.1fr) auto; gap: 14px 24px; align-items: center; padding: 18px 20px; }
+.nxv-t.late { border-color: color-mix(in srgb, var(--nx-crit) 40%, var(--nx-line)); }
+.nxv-id { min-width: 0; }
+.nxv-id a { color: inherit; text-decoration: none; }
+.nxv-id a:hover .nxv-sym { text-decoration: underline; }
+.nxv-meta { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; font-family: "Geist Mono", monospace; font-size: 12px; color: var(--nx-muted); }
+.nxv-tag { font-family: "Geist", "Noto Sans Thai", sans-serif; font-size: 13px; padding: 1px 9px; border-radius: 10px; border: 1px solid var(--nx-line); color: var(--nx-soft); }
+.nxv-sym { display: block; margin: 6px 0 4px; font-size: 16px; font-weight: 500; overflow-wrap: anywhere; }
+.nxv-dev { display: block; font-size: 14px; color: var(--nx-soft); overflow-wrap: anywhere; }
+.nxv-dev span { color: var(--nx-muted); }
+/* รางขั้น */
+.nxv-rail { min-width: 0; }
+.nxv .nxv-steps { list-style: none; margin: 0 0 8px; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.nxv-steps li { font-size: 13px; color: var(--nx-muted); padding-top: 9px; border-top: 3px solid var(--nx-line); }
+.nxv-steps li.done { border-color: var(--nx-soft); color: var(--nx-soft); }
+.nxv-steps li.now { border-color: var(--t, var(--nx-info)); color: var(--nx-text); font-weight: 500; }
+.nxv-t.late .nxv-steps li.now { --t: var(--nx-crit); }
+.nxv-steps li.now.wait { --t: var(--nx-warn); }
+.nxv-age { margin: 0; font-size: 13px; color: var(--nx-muted); }
+.nxv-age b { font-weight: 500; color: var(--nx-text); font-variant-numeric: tabular-nums; }
+.nxv-age .l { color: var(--nx-crit); }
+.nxv-age .w { color: var(--nx-warn); }
+.nxv-do { display: flex; gap: 8px; align-items: center; justify-content: flex-end; }
+.nxv-cost { text-align: right; margin-right: 6px; font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.nxv-cost small { display: block; font-size: 13px; color: var(--nx-muted); }
+.nxv-cost small.w { color: var(--nx-warn); }
+@container (max-width: 860px) {
+  .nxv-t { grid-template-columns: minmax(0, 1fr); padding: 16px; }
+  .nxv-do { justify-content: space-between; }
+  .nxv-cost { text-align: left; margin: 0; }
+}
+.nxv-empty { padding: 36px 20px; text-align: center; color: var(--nx-muted); font-size: 15px; }
+.nxv-foot { margin: 4px 0 0; font-size: 13px; color: var(--nx-muted); }
+.nxv-foot a { color: var(--nx-soft); }
+
+/* คอลัมน์ข้าง */
+.nxv-aside { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+@container (min-width: 700px) and (max-width: 1080px) { .nxv-aside { grid-template-columns: repeat(2, minmax(0, 1fr)); } .nxv-aside > :first-child { grid-column: 1 / -1; } .nxv .nxv-facts { grid-template-columns: repeat(4, minmax(0, 1fr)); } .nxv .nxv-facts div { border-top: 0; border-left: 1px solid var(--nx-line); padding: 0 16px; display: block; } .nxv .nxv-facts div:first-child { border-left: 0; padding-left: 0; } .nxv .nxv-facts dd { margin-top: 6px; } }
+.nxv-box { padding: 18px 20px; }
+.nasx .nxv-box h2 { margin: 0 0 12px; font-size: 13px; font-weight: 400; color: var(--nx-muted); }
+.nxv .nxv-facts { margin: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
+.nxv-facts div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 11px 0; border-top: 1px solid var(--nx-line); }
+.nxv-facts div:first-child { border-top: 0; padding-top: 0; }
+.nxv-facts dt { font-size: 14px; color: var(--nx-soft); }
+.nxv-facts dd { margin: 0; font-size: 22px; font-weight: 300; font-variant-numeric: tabular-nums; letter-spacing: -.01em; white-space: nowrap; }
+.nxv-facts dd small { font-size: 13px; font-weight: 400; color: var(--nx-muted); }
+.nxv .nxv-vlist { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.nasx .nxv-vrow { width: 100%; min-height: 48px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 12px; margin-inline: -12px; width: calc(100% + 24px); border: 0; border-radius: 12px; background: none; color: var(--nx-text); font: inherit; font-size: 15px; text-align: left; cursor: pointer; }
+.nasx .nxv-vrow:hover, .nasx .nxv-vrow[aria-pressed="true"] { background: rgb(var(--nx-w) / .07); }
+.nxv-vrow span { min-width: 0; overflow-wrap: anywhere; }
+.nxv-vrow small { display: block; font-size: 13px; color: var(--nx-muted); }
+.nxv-vrow small.l { color: var(--nx-crit); }
+.nxv-vrow i { font-style: normal; font-size: 20px; font-weight: 300; font-variant-numeric: tabular-nums; }
+.nxv-bars { display: grid; gap: 10px; }
+.nxv-bar { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; font-size: 14px; color: var(--nx-soft); }
+.nxv-bar b { font-weight: 400; color: var(--nx-text); font-variant-numeric: tabular-nums; }
+.nxv-bar u { grid-column: 1 / -1; height: 4px; border-radius: 2px; background: var(--nx-line); text-decoration: none; overflow: hidden; }
+.nxv-bar u s { display: block; height: 100%; border-radius: 2px; background: var(--nx-soft); }
+</style>
+
+<div class="nxs">
+  <div class="mk-bar">
+    <p><b class="w">แบบ B</b> · <b>งานซ่อม / เคลม</b> ในธีม nx · ตัวเลขสรุปมาจากระบบจริง (ค่าซ่อมสะสม 18,389 บาท · เฉลี่ย 10 วัน) ตอนนี้มีใบค้างจริง 1 ใบคือ RP-2569-0017 ที่เหลือ 3 ใบเป็น<b class="w">ข้อมูลสมมติ</b>ไว้ดูหน้าตาตอนมีงานหลายใบ · กดชิป ร้าน และปุ่มได้</p>
+    <div class="mk-ctl">
+      <div class="nx-seg" role="group" aria-label="โหมดสี"><button type="button" id="m-light" aria-pressed="false">สว่าง</button><button type="button" id="m-dark" aria-pressed="true">มืด</button></div>
+      <div class="nx-seg" role="group" aria-label="กรอบแอป" id="fr-wrap"><button type="button" id="fr" aria-pressed="false">ดูในกรอบแอป (เมนู 272px)</button></div>
+    </div>
+  </div>
+  <div class="mk-frame" id="frame">
+    <aside class="mk-side" aria-hidden="true">แถบเมนูของแอป<br>(กว้าง 272px)</aside>
+    <div class="nasx nxr-bg">
+      <div class="nxv">
+        <div class="nxr-wrap"><div class="nxv-page" id="page"></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const R = document.documentElement;
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const money = (n) => n.toLocaleString("th-TH") + " บาท";
+const ic = (p) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+const IC = { plus: '<path d="M12 5v14M5 12h14"/>', warn: '<path d="M12 3 2 20h20zM12 10v4M12 17h.01"/>', more: '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>', down: '<path d="m6 9 6 6 6-6"/>' };
+const TY = { internal: "ซ่อมภายใน", claim: "เคลมประกัน", external: "ส่งร้าน" };
+const NONE = "ซ่อมเองในแผนก";
+/* st: open | in_progress | waiting_parts · age = จำนวนวันตั้งแต่ส่งซ่อม/เปิดใบ · late = เลยวันคาดว่าได้คืนกี่วัน */
+const ROWS = [
+  { no: "RP-2569-0019", asset: "12014007", label: "เครื่องพิมพ์ Brother HL-L2370", cat: "เครื่องพิมพ์", type: "external", vendor: "ร้านไอที พลัส", sym: "ดึงกระดาษไม่เข้า", sent: "28 ก.ย. 69", age: 7, est: 4500, st: "in_progress", late: 3, approve: 1 },
+  { no: "RP-2569-0017", asset: "5066", label: "เครื่องสำรองไฟ", cat: "เครื่องสำรองไฟ", type: "internal", vendor: null, sym: "แบตเตอรี่เสื่อมสภาพ", sent: "25 ส.ค. 69", age: 41, est: 1800, st: "waiting_parts", late: 0 },
+  { no: "RP-2569-0018", asset: "11001042", label: "Notebook Lenovo ThinkPad E14", cat: "เครื่องคอมพิวเตอร์", type: "claim", vendor: "Lenovo Service", sym: "จอเป็นเส้น", sent: "2 ต.ค. 69", age: 3, est: null, st: "in_progress", late: 0 },
+  { no: "RP-2569-0020", asset: "11001009", label: "PC Dell OptiPlex 3080", cat: "เครื่องคอมพิวเตอร์", type: "internal", vendor: null, sym: "เปิดไม่ติด", sent: null, age: 0, est: null, st: "open", late: 0 },
+];
+const NEXT = { open: "เริ่มซ่อม", in_progress: "รับคืน", waiting_parts: "อะไหล่มาแล้ว" };
+let chip = "all", vend = null, q = "";
+const vOf = (r) => r.vendor || NONE;
+function steps(r) {
+  const i = r.st === "open" ? 0 : 1;
+  const mid = r.st === "waiting_parts" ? "รออะไหล่" : "กำลังซ่อม";
+  return ["เปิดใบ", mid, "รับคืน"].map((l, k) => `<li class="${k < i ? "done" : k === i ? "now" + (r.st === "waiting_parts" ? " wait" : "") : ""}"${k === i ? ' aria-current="step"' : ""}>${l}</li>`).join("");
+}
+function age(r) {
+  if (r.st === "open") return `ยังไม่ได้ส่งซ่อม · เปิดใบวันนี้`;
+  const where = r.vendor ? "อยู่ที่ร้าน" : "ค้างมา";
+  const tail = r.late ? ` · <span class="l">เลยกำหนดคืน ${r.late} วัน</span>` : r.st === "waiting_parts" ? ` · <span class="w">นาฬิกาหยุดระหว่างรออะไหล่</span>` : "";
+  return `ส่งซ่อม ${r.sent} · ${where} <b>${r.age} วัน</b>${tail}`;
+}
+function render() {
+  const cnt = (f) => ROWS.filter(f).length;
+  const lateN = cnt((r) => r.late), apprN = cnt((r) => r.approve);
+  const rows = ROWS.filter((r) => (chip === "all" || (chip === "need" && (r.late || r.approve)) || (chip === "claim" && r.type === "claim") || (chip === "int" && r.type === "internal")) && (!vend || vOf(r) === vend) && (!q || [r.no, r.asset, r.label, r.vendor, r.sym].join(" ").toLowerCase().includes(q)));
+  const chips = [["all", "ทั้งหมด", ROWS.length], ["need", "ต้องจัดการ", cnt((r) => r.late || r.approve)], ["claim", "เคลม", cnt((r) => r.type === "claim")], ["int", "ซ่อมภายใน", cnt((r) => r.type === "internal")]];
+  const vendors = [...new Set(ROWS.map(vOf))].map((v) => { const rs = ROWS.filter((r) => vOf(r) === v); return { v, n: rs.length, max: Math.max(...rs.map((r) => r.age)), late: rs.some((r) => r.late) }; }).sort((a, b) => b.late - a.late || b.max - a.max);
+  const cats = Object.entries(ROWS.reduce((m, r) => (m[r.cat] = (m[r.cat] || 0) + 1, m), {})).sort((a, b) => b[1] - a[1]);
+  $("page").innerHTML = `
+  <div class="nxv-top">
+    <div class="nxv-hero"><b>${ROWS.length}</b><div><strong>ใบงานที่ยังเปิดอยู่</strong><span>อยู่ที่ร้าน ${cnt((r) => r.vendor)} ใบ · ซ่อมเอง ${cnt((r) => !r.vendor)} ใบ</span></div></div>
+    <div class="nxv-acts"><button class="nxv-btn" type="button">รายงาน ${ic(IC.down)}</button><button class="nxv-btn" type="button">ประวัติซ่อม / เคลม</button><button class="nxv-btn pri" type="button">${ic(IC.plus)} เปิดใบงานซ่อม</button></div>
+  </div>
+  ${lateN || apprN ? `<div class="nxv-need" role="status"><p>${ic(IC.warn)}<span>${[lateN ? `เลยกำหนดคืน ${lateN} ใบ` : "", apprN ? `รออนุมัติค่าซ่อม ${apprN} ใบ` : ""].filter(Boolean).join(" · ")} <em>(${ROWS.filter((r) => r.late || r.approve).map((r) => r.no).join(", ")})</em></span></p><button class="nxv-btn sm" type="button" id="need">${chip === "need" ? "ดูทุกใบ" : "ดูเฉพาะใบที่ต้องจัดการ"}</button></div>` : ""}
+  <div class="nxv-cols">
+    <section class="nxv-main" aria-label="ใบงานที่ยังเปิดอยู่">
+      <div class="nxv-filters" role="group" aria-label="ตัวกรอง">
+        ${chips.map(([k, l, n]) => `<button class="nxv-chip${k === "need" && n ? " alert" : ""}" type="button" data-c="${k}" aria-pressed="${chip === k}">${l}<i>${n}</i></button>`).join("")}
+        <input class="nxv-search" id="q" type="search" placeholder="ค้นหาเลขที่ใบ อุปกรณ์ ร้าน อาการ" aria-label="ค้นหาใบงาน" value="${esc(q)}">
+      </div>
+      ${vend ? `<p class="nxv-vtag" style="margin:0">กำลังดูเฉพาะ: <b style="color:var(--nx-text);font-weight:500">${esc(vend)}</b><button class="nxv-btn sm" type="button" id="vclr">ล้าง</button></p>` : ""}
+      <ul class="nxv-list">${rows.map((r) => `<li class="nx-card nxv-t${r.late ? " late" : ""}">
+        <div class="nxv-id"><a href="#">
+          <span class="nxv-meta">${r.no}<span class="nxv-tag">${TY[r.type]}</span></span>
+          <span class="nxv-sym">${esc(r.sym)}</span>
+          <span class="nxv-dev">${esc(r.label)} <span>· ${r.asset}${r.vendor ? " · " + esc(r.vendor) : ""}</span></span>
+        </a></div>
+        <div class="nxv-rail"><ol class="nxv-steps">${steps(r)}</ol><p class="nxv-age">${age(r)}</p></div>
+        <div class="nxv-do">
+          <div class="nxv-cost">${r.est != null ? money(r.est) : "ยังไม่ประเมิน"}<small class="${r.approve ? "w" : ""}">${r.approve ? "เกินวงเงิน รออนุมัติ" : r.est != null ? "ค่าประมาณการ" : "ค่าซ่อม"}</small></div>
+          <div style="display:flex;gap:8px"><button class="nxv-btn sm${r.approve || r.late ? " pri" : ""}" type="button">${r.approve ? "อนุมัติ" : NEXT[r.st]}</button><button class="nxv-btn sm ico" type="button" aria-label="เมนูเพิ่มเติมของ ${r.no}">${ic(IC.more)}</button></div>
+        </div></li>`).join("") || `<li class="nx-card nxv-empty">ไม่มีใบงานตรงกับตัวกรอง</li>`}</ul>
+      <p class="nxv-foot">ใบที่รับคืนหรือยกเลิกแล้วอยู่ใน <a href="#">ประวัติซ่อม / เคลม</a></p>
+    </section>
+    <aside class="nxv-aside" aria-label="สรุป">
+      <div class="nx-card nxv-box"><h2>ตัวเลขรวม</h2><dl class="nxv-facts">
+        <div><dt>เคลมประกันค้าง</dt><dd>${cnt((r) => r.type === "claim")} <small>ใบ</small></dd></div>
+        <div><dt>รับคืนเดือนนี้</dt><dd>0 <small>ใบ</small></dd></div>
+        <div><dt>เวลาซ่อมเฉลี่ย</dt><dd>10 <small>วัน</small></dd></div>
+        <div><dt>ค่าซ่อมสะสม</dt><dd>18,389 <small>บาท</small></dd></div>
+      </dl></div>
+      <div class="nx-card nxv-box"><h2>ของอยู่ที่ไหน</h2><ul class="nxv-vlist">${vendors.map((x) => `<li><button class="nxv-vrow" type="button" data-v="${esc(x.v)}" aria-pressed="${vend === x.v}"><span>${esc(x.v)}<small class="${x.late ? "l" : ""}">${x.late ? "มีใบเลยกำหนดคืน · " : ""}นานสุด ${x.max} วัน</small></span><i>${x.n}</i></button></li>`).join("")}</ul></div>
+      <div class="nx-card nxv-box"><h2>ค้างตามประเภทอุปกรณ์</h2><div class="nxv-bars">${cats.map(([n, c]) => `<div class="nxv-bar"><span>${n}</span><b>${c}</b><u><s style="width:${(c / cats[0][1]) * 100}%"></s></u></div>`).join("")}</div></div>
+    </aside>
+  </div>`;
+  document.querySelectorAll("[data-c]").forEach((b) => b.onclick = () => { chip = b.dataset.c; render(); });
+  document.querySelectorAll("[data-v]").forEach((b) => b.onclick = () => { vend = vend === b.dataset.v ? null : b.dataset.v; render(); });
+  if ($("need")) $("need").onclick = () => { chip = chip === "need" ? "all" : "need"; render(); };
+  if ($("vclr")) $("vclr").onclick = () => { vend = null; render(); };
+  $("q").oninput = (e) => { q = e.target.value.trim().toLowerCase(); const pos = e.target.selectionStart; render(); $("q").focus(); $("q").setSelectionRange(pos, pos); };
+}
+function mode(dark) { R.classList.toggle("dark", dark); $("m-dark").setAttribute("aria-pressed", dark); $("m-light").setAttribute("aria-pressed", !dark); }
+$("m-dark").onclick = () => mode(true); $("m-light").onclick = () => mode(false);
+$("fr").onclick = () => { const on = $("frame").classList.toggle("on"); $("fr").setAttribute("aria-pressed", on); };
+const t = R.getAttribute("data-theme");
+mode(t ? t === "dark" : !window.matchMedia("(prefers-color-scheme: light)").matches);
+render();
+</script>
