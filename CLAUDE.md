@@ -556,7 +556,7 @@ Single-context: root `CONTEXT.md` + `docs/adr/`. See `docs/agents/domain.md`.
 
 ## งานค้าง (ตรวจล่าสุด 2569-10-05 — เช็กกับโค้ดก่อนเชื่อ)
 
-- **ธีม nx**: เหลือในหมวด Service Desk `/kb` (mockup แบบ A ทำแล้ว รอผู้ใช้เลือก) แล้วไล่หมวดถัดไปตามเมนู · ยังไม่มีแบบ nx ของ toast · `EventCalendar` 3 หน้า (`/repairs/calendar`, `/loans/calendar`, PM) และ popover กระดิ่ง/ค้นหา/โปรไฟล์ยังธีมเดิม
+- **ธีม nx**: หมวด Service Desk เสร็จครบแล้ว · เหลือหมวดถัดไปตามเมนู (ซ่อมบำรุง → ทะเบียนอุปกรณ์ → คลัง & เบิก-ยืม → …) และหน้าสาธารณะ `/kb/[token]`, `/kb/category/[code]` · ยังไม่มีแบบ nx ของ toast · `EventCalendar` 3 หน้า (`/repairs/calendar`, `/loans/calendar`, PM) และ popover กระดิ่ง/ค้นหา/โปรไฟล์ยังธีมเดิม
 - `/repairs/dispatch`: ปุ่มแนะนำคนถืองานน้อยสุดรวมโปรแกรมเมอร์/กราฟิกด้วย — รอผู้ใช้ตัดสินว่าจะจำกัดเฉพาะคนรับงาน IT ไหม
 - คำร้อง: ยังไม่ได้กด "เปิดใบซ่อม" จนจบบน production · การ์ด "งานนี้ปิดแล้ว" ยืดสูงเกิน · โค้ดไม่มีใครใช้ยังไม่ลบ (`.nxr-steps`, `components/repairs/request-tracker.tsx`, `wf.cardTabs`)
 - NAS (ADR 0026): ผู้ใช้ต้องวาง `scripts/nas-collector/nas-status.sh` บน DSM + รัน `setup.ps1` บนเครื่อง 192.168.1.72 · ยังไม่ทำ: แจ้งเตือน (`nasLowSpace`/`nasDegraded`/`nasOffline`), บันทึกเหตุการณ์, พยากรณ์วันเต็ม
@@ -571,22 +571,22 @@ Single-context: root `CONTEXT.md` + `docs/adr/`. See `docs/agents/domain.md`.
 > ไม่เล่าประวัติการแก้ (git log เก็บแล้ว) · กติกาที่ใช้ได้ถาวรให้ย้ายขึ้นหัวข้อ "กติกาถาวรและกับดัก" หรือ `DESIGN.md`/`CONTEXT.md`/ADR · งานที่จบแล้วลบออกจาก "งานค้าง"
 > ของเก่าที่ถูกเขียนทับ ถ้ายังอยากเก็บให้ต่อท้าย `docs/handoff-archive.md`
 
-### 2569-10-05 (รอบ 3) — งานถัดไป: ลงโค้ด `/kb` ตามแบบที่ผู้ใช้จะเลือก
+### 2569-10-05 (รอบ 4) — งานถัดไป: หมวด "ซ่อมบำรุง" เข้าธีม nx (ถามผู้ใช้ว่าเริ่มหน้าไหน)
 
-**สถานะ**: คำขอสิทธิ์ใช้งานระบบ (`/access-requests` ทั้ง 4 หน้า) เสร็จ + แก้ตามที่ผู้ใช้สั่ง 4 ข้อ push + deploy + ตรวจ production แล้ว · mockup `/kb` ทำแล้วทั้งแบบ A (`docs/mockups/kb-nx-minimal`) และแบบ B (`kb-nx-minimal-b` — ค้นหาเป็นหัวใจ+การ์ดแยกหมวด, คอลัมน์อ่านพร้อมสารบัญ, ฟอร์มแบ่งแท็บ, AI แบบขั้นตอนซ้าย–ร่างขวา) เผยแพร่เป็น artifact ทั้งคู่ รอผู้ใช้เลือก A / B / ผสม **ยังไม่ได้แตะโค้ดจริงของ `/kb`** · `tsc` สะอาด · `npm test` 1480/1480 · ไม่มี migration · ไม่มี dev server เปิดค้าง
+**สถานะ**: `/kb` (รายการ · บทความ · เขียน/แก้ไข · สร้างจากคู่มือ AI) เข้าธีม nx แบบ A แล้ว push + deploy + ตรวจ production แล้ว · คำขอสิทธิ์เสร็จเต็มตั้งแต่รอบก่อน · `tsc` สะอาด · `npm test` 1480/1480 · ไม่มี migration · ไม่มี dev server เปิดค้าง · working tree เหลือแค่ `docs/mockups/shell-nx-minimal.html`
 
-**รอบที่เพิ่งจบ (คำขอสิทธิ์)**
-- ไม่อนุมัติต้องมีเหตุผล: กล่องกรอกในหน้ารายละเอียด + ช่องหมายเหตุบนหน้าลิงก์ (`/approve-access`) + guard ที่ server ทั้ง `decideAccessStep`/`decideByToken` · LINE กด "ไม่อนุมัติ" ตอบลิงก์ให้ไปกรอกเหตุผลแทน (`line-webhook/route.ts`) · เหตุผลเก็บที่ `AccessRequestStep.note` โชว์ในรายละเอียด/รายการ/หลักฐาน ISO/audit log (ยังไม่ส่งไปหน้าติดตามของผู้ขอ)
-- ตารางมีเรียง/ซ่อนคอลัมน์/ส่งออก Excel · "รอใคร" เป็นชื่อคน (`src/lib/access-request-wait-names.ts`: หัวหน้าแผนก/ผู้ใช้เจาะจง/ผู้ถือสิทธิ์ของขั้นแบบ capability) · ป้าย KPI M1 คงไว้ตามผู้ใช้
-- ใบทดสอบ id 7–13 ลบลงถังขยะครบ (เลขที่ FM-IT-01-0-0005 ถึง 0011 ถูกใช้ไป ใบจริงถัดไป 0012) ใบจริง 2 ใบ (id 2, 3) ไม่ถูกแตะ
-- **ยังไม่ได้ทดสอบกด (ห้ามอนุมัติจนครบ — ขั้น 4 สร้างบัญชี M365 จริงอัตโนมัติ)**: อนุมัติขั้น 2–4 · เช็คลิสต์ IT · "แจ้งผลและปิดใบ" · ผูก license/ออกรหัสผ่าน M365 · ผูกพนักงานจนบันทึกสำเร็จ · เปิดดูเลขบัตร · สร้างใบยกเลิกสิทธิ์ · ปุ่ม "ไม่อนุมัติ" ในการ์ด LINE (ทดสอบไม่ได้ในเครื่อง) · หน้าพิมพ์
+**รอบที่เพิ่งจบ (`/kb`)**
+- ไฟล์: `components/kb/{kb-list,kb-article-view,kb-article-form,grill-with-docs-form,nx-markdown}.tsx` + `nx-kb.css` (ตัวย่อ `nxk-`) · `QrButton` มีตัวเลือก `nx` (หน้าสต็อกยังใช้แบบเดิม) · ลบ `kb-status-panel`/`kb-detail-actions` (แทนด้วย `kb-article-view`) · **ไม่แตะ** `MarkdownView`/`KbAttachmentGrid`/`KbTagChips`/`KbFeedbackWidget` เพราะหน้าสาธารณะ `/kb/[token]`, `/kb/category` ยังใช้ (ยังเป็นธีมเดิม ไม่อยู่ในรอบนี้)
+- แก้บั๊กเดิม: แนบไฟล์ตอนแก้ไขแล้วรูปย่อไม่ขึ้นจนรีโหลด (state เริ่มจาก props ครั้งเดียว)
+- ทดสอบบน production ด้วยบทความ `[TEST-CLAUDE-ลบได้]` (id 2, 3 = `KB-2569-00002/00003` ลบแล้ว ถัดไปจะเป็น 00004) ครบ: สร้าง/แก้/ลบ · สลับเผยแพร่↔ร่าง (หน้าสาธารณะเห็น/ไม่เห็นตาม) · QR · คัดลอกลิงก์ · แนบ+ลบไฟล์ · ค้นหา/ชิป · กู้คืนร่างจาก AI · error ใต้ช่อง · เลย์เอาต์ 6 ขนาดจอ · ลบไฟล์ Storage/แท็กทดสอบด้วยสคริปต์แล้ว (แท็กและหมวดไม่มี soft delete — ทดสอบแท็กแล้วต้องลบแถว `KbTag` เอง)
+- **ยังไม่ได้ทดสอบกด**: "ร่างบทความด้วย AI" จริง (เรียก Gemini) · ครอปรูปก่อนแนบ · ลากวางไฟล์ · ปุ่มพิมพ์บทความ (`window.print`) · สร้างหมวดใหม่จากฟอร์ม
 
-**หน้าถัดไป: `/kb`** (บอกผู้ใช้: ข้อมูลจริงมีบทความเดียว `KB-2569-00001` เนื้อหายังเป็นแม่แบบ หมวดเดียว ไม่มีแท็ก)
-- ไฟล์: `kb/page.tsx` + `components/kb/kb-list.tsx` · `kb/article/[id]` (+ `kb-status-panel`, `kb-detail-actions`, `kb-attachment-grid`, `kb-tag-chips`) · `kb/new`, `kb/edit/[id]` (`kb-article-form.tsx` 420 บรรทัด มีร่างอัตโนมัติ/กันออกจากหน้า/ครอปรูป — ย้ายแค่หน้าตา ห้ามแตะตรรกะ) · `kb/grill-with-docs` (`grill-with-docs-form.tsx` เขียนร่างลง localStorage `kb-draft:new`) · `qr-button.tsx`
-- แบบ A ใช้ฟอร์มยาวหลายส่วน `.nxp-form/.nxp-sec/.nxp-aside` จาก `nx-access.css` (นำเข้ามาใช้ได้) · ตัวย่อใหม่ `nxk-` (ยังไม่มีในโค้ด ต้องเพิ่มลง DESIGN.md §15 ตอนลงโค้ด) · **ตัวแสดง Markdown ใหม่** `.nxk-md` — ทำเป็นคอมโพเนนต์ใหม่ (ห่อตารางด้วย `.tw` ผ่าน `components` ของ react-markdown) **ห้ามแก้ `MarkdownView` เดิม** เพราะหน้าสาธารณะ `/kb/[token]`, `/kb/category/[code]` ยังใช้ (ไม่อยู่ในรอบนี้) · ปุ่มสวิตช์/ลบแท็ก/ช่องวางไฟล์ในการ์ด `.nxr-detail` ต้องใช้ตัวเลือก specificity สูงตามบันทึกใน DESIGN.md §15
-- ขั้นตอน: ผู้ใช้เลือกแบบ → ลงโค้ด (B ใช้คลาส `nxkb-` เพิ่มจาก `nxk-` ของ A · B มีสารบัญจากหัวข้อ ## ของบทความ ต้องใส่ `id` ให้ h2 ตอนเรนเดอร์ Markdown) → `tsc` + `npm test` → commit → push → ตรวจ production 6 ขนาดจอ → ทดสอบกด (สร้าง/แก้/ลบบทความ สลับเผยแพร่ แนบไฟล์ QR) ด้วยข้อมูลทดสอบ `[TEST-CLAUDE-ลบได้]` แล้วลบ — บทความที่ลบเป็น soft delete ลิงก์/QR ของบทความทดสอบต้องไม่หลุดไปที่ไหน
+**พบระหว่างทำ (ของเดิม ยังไม่ได้แก้ — ถามผู้ใช้)**: action ของ KB (`lib/actions/kb.ts`, `kb-category.ts`) **ไม่มี `logAudit` เลย** ขัดกติกา "ทุก mutation มี logAudit" (ตาราง audit ไม่มีรายการ entity kb) · ESLint `set-state-in-effect` ใน `kb-feedback-widget.tsx` (หน้าสาธารณะ ของเดิม)
+
+**หน้าถัดไป**: หมวด "ซ่อมบำรุง" ในเมนู — `/repairs` (งานซ่อม/เคลม), `/defects`, `/incidents`, `/rca`, `/maintenance`, `/pm` (ให้ผู้ใช้เลือกว่าเริ่มหน้าไหน; `/repairs/calendar`, `/loans/calendar`, PM ใช้ `EventCalendar` ยังธีมเดิมทั้ง 3 หน้า) · ขั้นตอนเดิม: เก็บข้อมูลจริง → mockup A (ผู้ใช้อาจสั่ง `/ui-ux-pro-max` ให้ทำ B เทียบ) → เลือก → ลงโค้ด → `tsc`+`npm test` → push → ตรวจ production 6 ขนาดจอ + ไล่กดด้วยข้อมูลทดสอบแล้วลบ
 
 **กับดัก**
-- ล็อกอิน Playwright บน production: `headless: true` ได้ ใช้ `#lgc-email`/`#lgc-password` + คลิกปุ่มส่ง ถามรหัสจากผู้ใช้ทุกรอบ ห้ามเขียนลงไฟล์ · ทดสอบ `<details>` ที่เปิดค้าง: คลิกหัวซ้ำจะพับปิดปุ่มหาย (บั๊กสคริปต์ ไม่ใช่แอป)
-- ESLint `react-hooks/set-state-in-effect` 3 จุดใน `access-request-detail-view.tsx` เป็นของเดิม ไม่ใช่ของใหม่
+- ล็อกอิน Playwright บน production: `headless: true` ได้ ใช้ `#lgc-email`/`#lgc-password` + คลิกปุ่มส่ง ถามรหัสจากผู้ใช้ทุกรอบ ห้ามเขียนลงไฟล์ · ชื่อป้ายซ้ำ (หัวส่วน `aria-labelledby` กับช่องที่มี `aria-label` เดียวกัน) ทำให้ `getByLabel` กำกวม ใช้ `getByRole("textbox", {name})`
+- heredoc ใน Bash ที่มีเครื่องหมายคำพูดเดี่ยว/ภาษาไทยหลายก้อนพังได้ทั้งคำสั่ง (ไม่เขียนอะไรเลย) — เขียนไฟล์ด้วย Write tool
+- ESLint `react-hooks/set-state-in-effect` 3 จุดใน `access-request-detail-view.tsx` เป็นของเดิม
 
