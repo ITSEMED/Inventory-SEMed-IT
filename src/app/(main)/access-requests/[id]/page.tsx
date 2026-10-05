@@ -6,7 +6,8 @@ import { getOperator, hasCap } from "@/lib/actions/_session";
 import { toDecideStep, buildAppActor, resolveStepApproverTarget } from "@/lib/access-request-approvers";
 import { canDecideStep, accessRequestKindLabel } from "@/lib/access-request-flow";
 import { AccessRequestDetailView } from "./access-request-detail-view";
-import { BackLink } from "@/components/ui/back-link";
+import { nxFontVars } from "@/styles/nx-fonts";
+import { NxFx } from "@/components/nx/nx-fx";
 import { listApprovalLinks } from "@/lib/actions/access-approval-links";
 import { loadBusinessHours } from "@/lib/business-hours-server";
 import { addBusinessDays } from "@/lib/business-hours";
@@ -135,13 +136,15 @@ export default async function AccessRequestDetailPage({ params }: { params: Prom
 
   return (
     <PageShell subnav={<AccessSubnav />} title={`${accessRequestKindLabel(req.kind)} ${req.requestNo}`} subtitle={`${req.firstName} ${req.lastName}${req.department ? ` · ${req.department.name}` : ""}`}>
-      <div className="flex justify-end">
-        <BackLink href="/access-requests" label="กลับรายการคำขอ" />
+      <div className={nxFontVars}>
+        <div className="nasx">
+          <NxFx />
+          <AccessRequestDetailView
+            req={req} stepViews={stepViews} canIssueLink={canIssueLink} canProvision={canProvision} canRevealSecret={canRevealSecret}
+            approvalLinks={approvalLinks} systemOptions={systemOptions} m1={m1} requesterSignatureUrl={requesterSignatureUrl}
+          />
+        </div>
       </div>
-      <AccessRequestDetailView
-        req={req} stepViews={stepViews} canIssueLink={canIssueLink} canProvision={canProvision} canRevealSecret={canRevealSecret}
-        approvalLinks={approvalLinks} systemOptions={systemOptions} m1={m1} requesterSignatureUrl={requesterSignatureUrl}
-      />
     </PageShell>
   );
 }

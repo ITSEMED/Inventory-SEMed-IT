@@ -1,11 +1,10 @@
 "use client";
 
-import { useState, useTransition, useRef, useEffect, type ReactNode } from "react";
+import { useState, useTransition, useRef, useEffect } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { toast } from "sonner";
-import { UserPlus, Pencil, UserMinus, IdCard, KeyRound, MessageSquareText, FileText, AlertCircle } from "lucide-react";
-import { Card } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
+import { ArrowLeft } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select } from "@/components/ui/select";
@@ -14,40 +13,32 @@ import { Combobox } from "@/components/ui/combobox";
 import { createAccessRequest, getEmployeeCurrentSystems, revealEmployeeNationalId } from "@/lib/actions/access-requests";
 import { accessRequestKindLabel } from "@/lib/access-request-flow";
 import { accessDocMetaForKind } from "@/lib/utils/access-request-doc-meta";
-import { departmentLabel, departmentIdForEmployee, DEPARTMENT_PLACEHOLDER, type DepartmentOption } from "@/lib/public-form-options";
-import type { AccessRequestKind, AccessSystemOption, AccessSystemOptionVariant, AccessStepMode } from "@prisma/client";
+import { departmentLabel, departmentIdForEmployee, DEPARTMENT_PLACEHOLDER, TITLE_PREFIXES, type DepartmentOption } from "@/lib/public-form-options";
+import type { AccessApproverKind, AccessRequestKind, AccessSystemOption, AccessSystemOptionVariant, AccessStepMode } from "@prisma/client";
+import "@/styles/nx-theme.css";
+import "@/components/service-desk/nx-requests.css";
+import "@/components/access-requests/nx-access.css";
 
 type EmployeeOption = { id: number; fullName: string; jobTitle: string | null; department: { id: number; name: string } | null };
 type SystemOptionWithVariants = AccessSystemOption & { variants: AccessSystemOptionVariant[] };
-type TemplateOption = { kind: AccessRequestKind; steps: { stepNo: number; label: string; mode: AccessStepMode }[] };
+type TemplateOption = { kind: AccessRequestKind; steps: { stepNo: number; label: string; mode: AccessStepMode; approverKind: AccessApproverKind; printedName: string | null }[] };
 
-const TITLE_PREFIXES = ["นาย", "นาง", "นางสาว"] as const;
+const KINDS: readonly AccessRequestKind[] = ["grant", "modify", "revoke"];
+const KIND_WHEN: Record<AccessRequestKind, string> = {
+  grant: "พนักงานที่ยังไม่เคยมีสิทธิ์ระบบใดเลย",
+  modify: "คนที่มีสิทธิ์อยู่แล้ว ต้องการเพิ่มหรือลดระบบ",
+  revoke: "พนักงานลาออกหรือย้ายออก ต้องปิดสิทธิ์ทั้งหมด",
+};
+/** รหัสฟอร์มไม่รวม revision (FM-IT-01) — ใช้เป็นป้ายบนตัวเลือกประเภท */
+const formNoOf = (k: AccessRequestKind) => `FM-IT-${accessDocMetaForKind(k).formNo}`;
+
+type Errors = Partial<Record<"employee" | "firstName" | "lastName" | "department" | "systems" | "reason", string>>;
 
 /**
- * ป้าย/ไอคอน/สีประจำประเภทคำขอ — ชุดเดียวกับหน้ารายละเอียดคำขอ (access-request-detail-view.tsx)
- * โดยตั้งใจ: ผู้ใช้เห็นสีเขียว/ม่วง/ส้ม + ไอคอนเดิมตั้งแต่ตอนสร้างจนถึงตอนเปิดดูใบ จำได้ทันทีว่ากำลังดูใบประเภทไหน
+ * ฟอร์มสร้างคำขอสิทธิ์ (IT คีย์แทน) ในธีม nx — แบบแรกของ "ฟอร์มยาวหลายส่วน" ในธีมนี้:
+ * หัวข้อ + คำอธิบายอยู่ซ้าย ช่องกรอกอยู่ขวา (.nxp-sec) · การ์ด "ใบที่จะสร้าง" ด้านข้างบอกเอกสารที่จะออก
+ * สายอนุมัติที่ต้องผ่าน และถือปุ่มสร้าง · ข้อผิดพลาดอยู่ใต้ช่องที่ผิด (DESIGN.md §7)
  */
-const KIND_META: Record<AccessRequestKind, { icon: typeof UserPlus; when: string; ring: string; chip: string }> = {
-  grant: {
-    icon: UserPlus,
-    when: "พนักงานที่ยังไม่เคยมีสิทธิ์ระบบใด ๆ",
-    ring: "border-primary/45 bg-primary/[0.07]",
-    chip: "bg-primary/12 text-primary",
-  },
-  modify: {
-    icon: Pencil,
-    when: "คนที่มีสิทธิ์อยู่แล้ว ต้องการเพิ่ม/ลดระบบ",
-    ring: "border-violet/45 bg-violet/[0.07]",
-    chip: "bg-violet/12 text-violet",
-  },
-  revoke: {
-    icon: UserMinus,
-    when: "พนักงานลาออก/ย้ายออก ต้องปิดสิทธิ์ทั้งหมด",
-    ring: "border-warm/45 bg-warm/[0.07]",
-    chip: "bg-warm/12 text-warm",
-  },
-};
-
 export function NewAccessRequestForm({ departments, systemOptions, employees, templates, positions }: {
   departments: DepartmentOption[];
   systemOptions: SystemOptionWithVariants[];
@@ -71,9 +62,12 @@ export function NewAccessRequestForm({ departments, systemOptions, employees, te
   const [systemVariants, setSystemVariants] = useState<Record<number, string>>({});
   const [otherText, setOtherText] = useState("");
   const [reason, setReason] = useState("");
-  const [error, setError] = useState("");
-  const errorRef = useRef<HTMLParagraphElement>(null);
-  useEffect(() => { if (error) errorRef.current?.focus(); }, [error]);
+  const [errors, setErrors] = useState<Errors>({});
+  const [serverError, setServerError] = useState("");
+  const summaryRef = useRef<HTMLParagraphElement>(null);
+  const errorCount = Object.values(errors).filter(Boolean).length;
+  useEffect(() => { if (errorCount > 0 || serverError) summaryRef.current?.focus(); }, [errorCount, serverError]);
+  const clear = (k: keyof Errors) => setErrors((e) => (e[k] ? { ...e, [k]: undefined } : e));
 
   // เตือนก่อนออกจากหน้าถ้ากรอกอะไรไว้แล้ว — กันพลาดปิดแท็บ/กดปุ่มย้อนกลับแล้วข้อมูลที่คีย์ไปหายหมด
   const dirty = !!(firstName || lastName || jobTitle || departmentId || nationalId || requestedUsername || reason || systemIds.size > 0);
@@ -98,6 +92,7 @@ export function NewAccessRequestForm({ departments, systemOptions, employees, te
     if (deptId) setDepartmentId(deptId);
     setExistingAccessWarning(false);
     setNationalId("");
+    setErrors((e) => ({ ...e, employee: undefined, firstName: undefined, lastName: undefined, department: deptId ? undefined : e.department }));
     if (!emp) return;
     // แก้ไข/ยกเลิกสิทธิ์ — ดึง "ระบบที่มีสิทธิ์อยู่ตอนนี้จริง" มาติ๊กให้ ไม่ต้องนั่งนึกเอง
     // ขอสิทธิ์ — เช็คแค่ว่ามีสิทธิ์อยู่แล้วหรือเปล่า เพื่อเตือนให้สลับไปใบแก้ไขสิทธิ์แทน
@@ -106,8 +101,7 @@ export function NewAccessRequestForm({ departments, systemOptions, employees, te
       if (kind === "grant") setExistingAccessWarning(r.systemIds.length > 0);
       else setSystemIds(new Set(r.systemIds));
     });
-    // เลขบัตรประชาชนที่เคยกรอกไว้ล่าสุด — เติมให้อัตโนมัติ ไม่ต้องพิมพ์ซ้ำ (เงียบ ๆ ถ้าไม่มีสิทธิ์เปิดดู
-    // หรือคนนี้ยังไม่เคยมีเลขบัตรบันทึกไว้ — ไม่ใช่ error ที่ต้องเด้งแจ้งผู้ใช้)
+    // เลขบัตรประชาชนที่เคยกรอกไว้ล่าสุด — เติมให้อัตโนมัติ (เงียบ ๆ ถ้าไม่มีสิทธิ์เปิดดู หรือยังไม่เคยมีเลขบันทึกไว้)
     revealEmployeeNationalId(emp.id).then((r) => {
       if (r.ok && r.value) setNationalId(r.value);
     });
@@ -117,6 +111,7 @@ export function NewAccessRequestForm({ departments, systemOptions, employees, te
   function switchToModify() {
     setKind("modify");
     setExistingAccessWarning(false);
+    setErrors({});
     if (employeeId) {
       getEmployeeCurrentSystems(employeeId).then((r) => {
         if (r.ok) setSystemIds(new Set(r.systemIds));
@@ -128,6 +123,7 @@ export function NewAccessRequestForm({ departments, systemOptions, employees, te
   const otherOption = relevantSystems.find((s) => s.isOther);
   const chain = templates.find((t) => t.kind === kind)?.steps ?? [];
   const docMeta = accessDocMetaForKind(kind);
+  const lockedToRegistry = kind === "modify";
 
   function toggleSystem(id: number) {
     setSystemIds((prev) => {
@@ -135,28 +131,30 @@ export function NewAccessRequestForm({ departments, systemOptions, employees, te
       if (next.has(id)) next.delete(id); else next.add(id);
       return next;
     });
+    clear("systems");
   }
 
-  function setSystemVariant(systemId: number, code: string) {
-    setSystemVariants((prev) => ({ ...prev, [systemId]: code }));
+  function validate(): Errors {
+    const e: Errors = {};
+    if (!firstName.trim()) e.firstName = "กรอกชื่อ";
+    if (!lastName.trim()) e.lastName = "กรอกนามสกุล";
+    if (!departmentId) e.department = "เลือกแผนก";
+    if (kind === "modify" && !employeeId) e.employee = "ใบแก้ไขสิทธิ์ต้องเลือกพนักงานจากทะเบียน";
+    if (systemIds.size === 0) {
+      e.systems = kind === "modify" ? "เลือกอย่างน้อย 1 ระบบ ถ้าจะถอดสิทธิ์ทั้งหมดให้ใช้ใบยกเลิกสิทธิ์แทน" : "เลือกอย่างน้อย 1 ระบบ";
+    } else {
+      const missing = relevantSystems.find((s) => s.variants.length > 0 && systemIds.has(s.id) && !systemVariants[s.id]);
+      if (missing) e.systems = `เลือกตัวเลือกย่อยของ "${missing.nameTh}"`;
+    }
+    if (kind === "modify" && !reason.trim()) e.reason = "กรอกวัตถุประสงค์ของการแก้ไขสิทธิ์";
+    return e;
   }
 
   function submit() {
-    setError("");
-    if (!firstName.trim() || !lastName.trim()) { setError("กรุณาระบุชื่อ-นามสกุล"); return; }
-    if (!departmentId) { setError("กรุณาเลือกแผนก"); return; }
-    if (systemIds.size === 0) {
-      setError(kind === "modify" ? "กรุณาเลือกระบบที่ต้องการอย่างน้อย 1 รายการ — ถ้าจะถอดสิทธิ์ออกทั้งหมด ให้ใช้ใบยกเลิกสิทธิ์แทน" : "กรุณาเลือกระบบที่ต้องการอย่างน้อย 1 รายการ");
-      return;
-    }
-    if (kind === "modify" && !employeeId) { setError("ใบแก้ไขสิทธิ์ต้องเลือกพนักงานจากทะเบียนเท่านั้น"); return; }
-    if (kind === "modify" && !reason.trim()) { setError("กรุณาระบุวัตถุประสงค์ของการแก้ไขสิทธิ์"); return; }
-    for (const s of relevantSystems) {
-      if (s.variants.length > 0 && systemIds.has(s.id) && !systemVariants[s.id]) {
-        setError(`กรุณาเลือกตัวเลือกย่อยของ "${s.nameTh}" ด้วย`);
-        return;
-      }
-    }
+    setServerError("");
+    const e = validate();
+    setErrors(e);
+    if (Object.keys(e).length > 0) return;
     start(async () => {
       const r = await createAccessRequest({
         kind,
@@ -174,264 +172,214 @@ export function NewAccessRequestForm({ departments, systemOptions, employees, te
         reason: reason.trim() || null,
       });
       if (r.ok && r.id) { toast.success(`สร้างคำขอ ${r.requestNo} แล้ว`); router.push(`/access-requests/${r.id}`); }
-      else setError(r.error ?? "ผิดพลาด");
+      else setServerError(r.error ?? "สร้างคำขอไม่สำเร็จ ลองใหม่อีกครั้ง");
     });
   }
 
-  const lockedToRegistry = kind === "modify";
+  const fullName = `${firstName} ${lastName}`.trim();
+  const deptName = departments.find((d) => String(d.id) === departmentId);
 
   return (
-    <form
-      className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_19rem]"
-      onSubmit={(e) => { e.preventDefault(); submit(); }}
-    >
-      {/* ── คอลัมน์ฟอร์ม ─────────────────────────────────────────────────────
-          จัดกลุ่มด้วยระยะห่าง + หัวข้อ ไม่ซ้อนการ์ดในการ์ด: ภายในกลุ่มชิด (gap 3-4)
-          ระหว่างกลุ่มห่างชัด (เส้นคั่น + pt-6) ให้สายตาแยกออกว่าอะไรอยู่ด้วยกัน */}
-      <Card className="p-5 sm:p-6">
-        <Section icon={FileText} title="ประเภทคำขอ" first>
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3" role="radiogroup" aria-label="ประเภทคำขอ">
-            {(["grant", "modify", "revoke"] as const).map((k) => {
-              const meta = KIND_META[k];
-              const Icon = meta.icon;
-              const active = kind === k;
-              return (
-                <button
-                  key={k}
-                  type="button"
-                  role="radio"
-                  aria-checked={active}
-                  onClick={() => { setKind(k); setSystemIds(new Set()); }}
-                  className={`flex min-h-[44px] flex-col gap-1.5 rounded-xl border p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${
-                    active ? meta.ring : "border-border bg-background/40 hover:bg-muted/30"
-                  }`}
-                >
-                  <span className={`inline-flex w-fit items-center gap-1.5 rounded-full px-2 py-0.5 text-2xs font-semibold ${active ? meta.chip : "bg-muted text-muted-foreground"}`}>
-                    <Icon className="h-3 w-3" aria-hidden="true" />
-                    {accessDocMetaForKind(k).formCode}
-                  </span>
-                  <span className={`text-sm font-medium ${active ? "text-foreground" : "text-muted-foreground"}`}>
-                    {accessRequestKindLabel(k)}
-                  </span>
-                  <span className="text-2xs leading-snug text-muted-foreground">{meta.when}</span>
-                </button>
-              );
-            })}
-          </div>
-        </Section>
-
-        <Section icon={IdCard} title="ข้อมูลผู้ขอ">
-          <div className="space-y-1.5">
-            <label htmlFor="new-access-employee" className="block text-sm font-medium text-foreground">
-              พนักงาน
-            </label>
-            <Combobox
-              id="new-access-employee"
-              value={firstName ? `${firstName} ${lastName}`.trim() : ""}
-              onChange={pickEmployee}
-              options={employeeNames}
-              allowCreate={!lockedToRegistry}
-              placeholder={lockedToRegistry ? "เลือกจากทะเบียน…" : "เลือกจากทะเบียน หรือพิมพ์ชื่อพนักงานใหม่…"}
-              openDirection="down"
-            />
-            <p className="text-xs text-muted-foreground">
-              {lockedToRegistry
-                ? "ใบแก้ไขสิทธิ์ต้องเลือกจากทะเบียนเท่านั้น เพราะเป็นการแก้สิทธิ์ที่มีอยู่แล้ว"
-                : "เลือกจากทะเบียนถ้ามีชื่ออยู่แล้ว หรือพิมพ์ชื่อใหม่ได้เลยถ้าเป็นพนักงานใหม่"}
-            </p>
-            {existingAccessWarning && (
-              <div className="flex flex-wrap items-center gap-2.5 rounded-xl border border-warm/30 bg-warm/[0.08] px-3.5 py-2.5 text-sm text-warm">
-                <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span className="flex-1">คนนี้มีสิทธิ์ระบบอยู่แล้ว — ใบขอสิทธิ์ใช้ได้เฉพาะคนที่ยังไม่เคยมีสิทธิ์เลย ควรใช้ใบแก้ไขสิทธิ์แทน</span>
-                <Button type="button" size="sm" variant="outline" onClick={switchToModify}>สลับไปใบแก้ไขสิทธิ์</Button>
-              </div>
-            )}
-          </div>
-
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <Field label="คำนำหน้า">
-              <Select value={titlePrefix} onChange={(e) => setTitlePrefix(e.target.value)} disabled={lockedToRegistry}>
-                {TITLE_PREFIXES.map((p) => <option key={p} value={p}>{p}</option>)}
-              </Select>
-            </Field>
-            <Field label="ชื่อ">
-              <Input value={firstName} onChange={(e) => setFirstName(e.target.value)} readOnly={lockedToRegistry} autoComplete="given-name" />
-            </Field>
-            <Field label="นามสกุล">
-              <Input value={lastName} onChange={(e) => setLastName(e.target.value)} readOnly={lockedToRegistry} autoComplete="family-name" />
-            </Field>
-          </div>
-
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Field label="ตำแหน่ง">
-              <Combobox
-                value={jobTitle}
-                onChange={setJobTitle}
-                options={positions}
-                disabled={lockedToRegistry}
-                placeholder="เลือกจากทะเบียน หรือพิมพ์ตำแหน่งใหม่…"
-                openDirection="down"
-              />
-            </Field>
-            <Field label="แผนก">
-              <Select value={departmentId} onChange={(e) => setDepartmentId(e.target.value)}>
-                <option value="">{DEPARTMENT_PLACEHOLDER}</option>
-                {departments.map((d) => <option key={d.id} value={String(d.id)}>{departmentLabel(d)}</option>)}
-              </Select>
-            </Field>
-          </div>
-
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Field label="เลขบัตรประจำตัวประชาชน" hint="ไม่บังคับ · เก็บแบบเข้ารหัส พิมพ์บนฟอร์มเฉพาะ 4 ตัวท้าย">
-              <Input
-                value={nationalId}
-                onChange={(e) => setNationalId(e.target.value.replace(/[^0-9]/g, ""))}
-                inputMode="numeric"
-                maxLength={13}
-                placeholder="เลข 13 หลัก"
-                autoComplete="off"
-                spellCheck={false}
-              />
-            </Field>
-            {kind === "grant" && (
-              <Field label="ชื่อผู้ใช้งานที่ต้องการ" hint="ไม่บังคับ · ชื่อจริง.นามสกุล@semed.co.th">
-                <Input
-                  value={requestedUsername}
-                  onChange={(e) => setRequestedUsername(e.target.value)}
-                  placeholder="somchai.jaidee@semed.co.th"
-                  inputMode="email"
-                  autoComplete="off"
-                  spellCheck={false}
-                />
-              </Field>
-            )}
-          </div>
-        </Section>
-
-        <Section icon={KeyRound} title="ระบบที่ต้องการ" count={systemIds.size}>
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-            {relevantSystems.map((s) => {
-              const checked = systemIds.has(s.id);
-              return (
-                <div
-                  key={s.id}
-                  className={`flex min-h-[44px] flex-col gap-2 rounded-xl border px-3.5 py-2.5 text-sm transition-colors ${
-                    checked ? "border-primary/40 bg-primary/[0.06] text-foreground" : "border-border bg-background/40 text-muted-foreground hover:bg-muted/30"
-                  }`}
-                >
-                  <label className="flex cursor-pointer items-center gap-2.5">
-                    <input
-                      type="checkbox"
-                      checked={checked}
-                      onChange={() => toggleSystem(s.id)}
-                      className="h-4 w-4 shrink-0 rounded border-border accent-primary"
-                    />
-                    <span className="min-w-0 truncate">{s.nameTh}</span>
-                  </label>
-                  {checked && s.variants.length > 0 && (
-                    <Select
-                      aria-label={`ตัวเลือกย่อยของ ${s.nameTh}`}
-                      value={systemVariants[s.id] ?? ""}
-                      onChange={(e) => setSystemVariant(s.id, e.target.value)}
-                      className="ml-6"
+    <div className="nxr nxp">
+      <div className="nxr-wrap nx-enter nxr-detail">
+        <div className="nxr-dhead">
+          <Link href="/access-requests" className="nxr-link"><ArrowLeft aria-hidden="true" />กลับรายการคำขอ</Link>
+        </div>
+        <form className="nxp-form" noValidate onSubmit={(e) => { e.preventDefault(); submit(); }}>
+          <div className="nx-card nxp-secs">
+            <section className="nxp-sec" aria-labelledby="nxp-s1">
+              <header>
+                <h2 id="nxp-s1">ประเภทคำขอ</h2>
+                <p>เลือกตามว่าผู้ขอ<b>เคยมีสิทธิ์ระบบแล้วหรือยัง</b> แต่ละประเภทออกเอกสารและเดินสายอนุมัติต่างกัน</p>
+              </header>
+              <div className="nxp-body">
+                <div className="nxp-kinds" role="radiogroup" aria-labelledby="nxp-s1">
+                  {KINDS.map((k) => (
+                    <button
+                      key={k} type="button" role="radio" aria-checked={kind === k} className="nxp-kind"
+                      onClick={() => { if (k !== kind) { setKind(k); setSystemIds(new Set()); setErrors({}); setExistingAccessWarning(false); } }}
                     >
-                      <option value="">— เลือกตัวเลือกย่อย —</option>
-                      {s.variants.map((v) => <option key={v.id} value={v.code}>{v.label}</option>)}
+                      <code>{formNoOf(k)}</code>
+                      <b>{accessRequestKindLabel(k)}</b>
+                      <span className="d">{KIND_WHEN[k]}</span>
+                      <span className="r" aria-hidden="true" />
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </section>
+
+            <section className="nxp-sec" aria-labelledby="nxp-s2">
+              <header>
+                <h2 id="nxp-s2">ผู้ขอ</h2>
+                <p>
+                  {lockedToRegistry
+                    ? <>ใบแก้ไขสิทธิ์ต้อง<b>เลือกจากทะเบียน</b>เท่านั้น เพราะเป็นการแก้สิทธิ์ที่มีอยู่แล้ว</>
+                    : "เลือกจากทะเบียนถ้ามีชื่ออยู่แล้ว ระบบจะเติมตำแหน่งและแผนกให้ พนักงานใหม่พิมพ์ชื่อได้เลย"}
+                </p>
+              </header>
+              <div className="nxp-body">
+                <Field label="พนักงาน" required={lockedToRegistry} error={errors.employee}>
+                  <Combobox
+                    value={fullName}
+                    onChange={pickEmployee}
+                    options={employeeNames}
+                    allowCreate={!lockedToRegistry}
+                    placeholder={lockedToRegistry ? "เลือกจากทะเบียน" : "เลือกจากทะเบียน หรือพิมพ์ชื่อพนักงานใหม่"}
+                    openDirection="down"
+                  />
+                </Field>
+                {existingAccessWarning && (
+                  <div className="nxp-warn" role="status">
+                    <span><b>คนนี้มีสิทธิ์ระบบอยู่แล้ว</b> ใบขอสิทธิ์ใช้ได้เฉพาะคนที่ยังไม่เคยมีสิทธิ์ ควรใช้ใบแก้ไขสิทธิ์แทน</span>
+                    <button type="button" className="nxr-btn nxp-btn44" onClick={switchToModify}>สลับไปใบแก้ไขสิทธิ์</button>
+                  </div>
+                )}
+                <div className="nxp-g3">
+                  <Field label="คำนำหน้า">
+                    <Select value={titlePrefix} onChange={(e) => setTitlePrefix(e.target.value)} disabled={lockedToRegistry}>
+                      {TITLE_PREFIXES.map((p) => <option key={p} value={p}>{p}</option>)}
                     </Select>
+                  </Field>
+                  <Field label="ชื่อ" required error={errors.firstName}>
+                    <Input value={firstName} onChange={(e) => { setFirstName(e.target.value); clear("firstName"); }} readOnly={lockedToRegistry} autoComplete="off" />
+                  </Field>
+                  <Field label="นามสกุล" required error={errors.lastName}>
+                    <Input value={lastName} onChange={(e) => { setLastName(e.target.value); clear("lastName"); }} readOnly={lockedToRegistry} autoComplete="off" />
+                  </Field>
+                </div>
+                <div className="nxp-g2">
+                  <Field label="ตำแหน่ง" hint="ไม่บังคับ">
+                    <Combobox value={jobTitle} onChange={setJobTitle} options={positions} disabled={lockedToRegistry} placeholder="เลือกจากทะเบียน หรือพิมพ์ตำแหน่งใหม่" openDirection="down" />
+                  </Field>
+                  <Field label="แผนก" required error={errors.department}>
+                    <Select value={departmentId} onChange={(e) => { setDepartmentId(e.target.value); clear("department"); }}>
+                      <option value="">{DEPARTMENT_PLACEHOLDER}</option>
+                      {departments.map((d) => <option key={d.id} value={String(d.id)}>{departmentLabel(d)}</option>)}
+                    </Select>
+                  </Field>
+                </div>
+                <div className="nxp-g2">
+                  <Field label="เลขบัตรประจำตัวประชาชน" hint="ไม่บังคับ · เก็บแบบเข้ารหัส พิมพ์บนฟอร์มเฉพาะ 4 ตัวท้าย">
+                    <Input
+                      value={nationalId} onChange={(e) => setNationalId(e.target.value.replace(/[^0-9]/g, ""))}
+                      inputMode="numeric" maxLength={13} placeholder="เลข 13 หลัก" autoComplete="off" spellCheck={false}
+                    />
+                  </Field>
+                  {kind === "grant" && (
+                    <Field label="ชื่อผู้ใช้งานที่ต้องการ" hint="ไม่บังคับ · ชื่อจริง.นามสกุล@semed.co.th">
+                      <Input
+                        value={requestedUsername} onChange={(e) => setRequestedUsername(e.target.value)}
+                        placeholder="somchai.jaidee@semed.co.th" inputMode="email" autoComplete="off" spellCheck={false}
+                      />
+                    </Field>
                   )}
                 </div>
-              );
-            })}
+              </div>
+            </section>
+
+            <section className="nxp-sec" aria-labelledby="nxp-s3">
+              <header>
+                <h2 id="nxp-s3">{kind === "revoke" ? "ระบบที่จะปิดสิทธิ์" : "ระบบที่ต้องการ"}</h2>
+                <p>
+                  {kind === "modify" ? <>ติ๊ก<b>รายการสุดท้ายที่ควรมีทั้งหมด</b> ไม่ใช่เฉพาะส่วนที่เปลี่ยน ระบบที่มีอยู่ตอนนี้ถูกติ๊กไว้ให้เมื่อเลือกพนักงาน</>
+                    : kind === "revoke" ? "ระบบที่คนนี้มีสิทธิ์อยู่ถูกติ๊กไว้ให้เมื่อเลือกจากทะเบียน"
+                    : "เลือกอย่างน้อย 1 ระบบ"}
+                  {systemIds.size > 0 && <> · <b>เลือกแล้ว {systemIds.size}</b></>}
+                </p>
+              </header>
+              <div className="nxp-body">
+                {relevantSystems.length === 0 ? (
+                  <p className="nx-note">ยังไม่มีระบบที่เปิดให้ขอสำหรับใบประเภทนี้ เพิ่มได้ที่ ตั้งค่า › สายอนุมัติสิทธิ์ › ระบบที่ขอได้</p>
+                ) : (
+                  <div className="nxp-opts" role="group" aria-labelledby="nxp-s3" aria-describedby={errors.systems ? "nxp-sys-err" : undefined}>
+                    {relevantSystems.map((s) => {
+                      const checked = systemIds.has(s.id);
+                      return (
+                        <div key={s.id} className={checked ? "nxp-opt on" : "nxp-opt"}>
+                          <label>
+                            <input type="checkbox" checked={checked} onChange={() => toggleSystem(s.id)} />
+                            <span>{s.nameTh}</span>
+                          </label>
+                          {checked && s.variants.length > 0 && (
+                            <div className="nxp-var">
+                              <Select
+                                aria-label={`ตัวเลือกย่อยของ ${s.nameTh}`} value={systemVariants[s.id] ?? ""}
+                                onChange={(e) => { setSystemVariants((prev) => ({ ...prev, [s.id]: e.target.value })); clear("systems"); }}
+                              >
+                                <option value="">เลือกตัวเลือกย่อย</option>
+                                {s.variants.map((v) => <option key={v.id} value={v.code}>{v.label}</option>)}
+                              </Select>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+                {errors.systems && <p id="nxp-sys-err" role="alert" className="nxp-err">{errors.systems}</p>}
+                {otherOption && systemIds.has(otherOption.id) && (
+                  <Field label="ระบุระบบอื่น">
+                    <Input value={otherText} onChange={(e) => setOtherText(e.target.value)} placeholder="เช่น ระบบบัญชี, กล้องวงจรปิด" />
+                  </Field>
+                )}
+              </div>
+            </section>
+
+            <section className="nxp-sec" aria-labelledby="nxp-s4">
+              <header>
+                <h2 id="nxp-s4">{kind === "modify" ? "วัตถุประสงค์" : "เหตุผล"}</h2>
+                <p>{kind === "modify" ? "จำเป็นต้องกรอก ข้อความนี้พิมพ์ลงในฟอร์ม FM-IT-09" : "ช่วยให้ผู้อนุมัติตัดสินใจได้เร็วขึ้น"}</p>
+              </header>
+              <div className="nxp-body">
+                <Field
+                  label={kind === "modify" ? "วัตถุประสงค์ของการแก้ไขสิทธิ์" : "เหตุผลหรือรายละเอียด"}
+                  required={kind === "modify"} error={errors.reason} hint={kind === "modify" ? undefined : "ไม่บังคับ"}
+                >
+                  <Textarea value={reason} onChange={(e) => { setReason(e.target.value); clear("reason"); }} rows={3} />
+                </Field>
+              </div>
+            </section>
           </div>
-          {relevantSystems.length === 0 && (
-            <p className="text-sm text-muted-foreground">ยังไม่มีระบบที่เปิดให้ขอสำหรับใบประเภทนี้ — เพิ่มได้ที่ ตั้งค่า › สายอนุมัติสิทธิ์ › ระบบที่ขอได้</p>
-          )}
-          {otherOption && systemIds.has(otherOption.id) && (
-            <Field label="ระบุระบบอื่น ๆ">
-              <Input value={otherText} onChange={(e) => setOtherText(e.target.value)} placeholder="เช่น ระบบบัญชี, กล้องวงจรปิด" />
-            </Field>
-          )}
-        </Section>
 
-        <Section icon={MessageSquareText} title={kind === "modify" ? "วัตถุประสงค์ของการแก้ไขสิทธิ์" : "เหตุผล / รายละเอียด"}>
-          <Field
-            label={kind === "modify" ? "วัตถุประสงค์" : "เหตุผล"}
-            hint={kind === "modify" ? "จำเป็น · จะพิมพ์ลงในฟอร์ม FM-IT-09" : "ไม่บังคับ · ช่วยให้ผู้อนุมัติตัดสินใจได้เร็วขึ้น"}
-          >
-            <Textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={3} />
-          </Field>
-        </Section>
-
-        <div className="mt-6 flex flex-wrap items-center justify-end gap-3 border-t border-border pt-5">
-          {error && (
-            <p ref={errorRef} role="alert" tabIndex={-1} className="mr-auto flex items-center gap-1.5 text-sm text-destructive focus:outline-none">
-              <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-              {error}
-            </p>
-          )}
-          <Button type="submit" variant="primary" loading={pending}>สร้างคำขอ</Button>
-        </div>
-      </Card>
-
-      {/* ── แถบข้าง: ผลลัพธ์ของสิ่งที่กำลังจะกด ────────────────────────────────
-          ไม่ใช่ของตกแต่งเติมที่ว่าง — ตอบคำถามที่คนคีย์ใบต้องรู้ก่อนกดสร้าง: ใบนี้จะเป็นเอกสารอะไร
-          และต้องผ่านใครบ้าง (สายอนุมัติมาจาก template จริงใน DB ไม่ได้พิมพ์ค้างไว้) */}
-      <aside className="space-y-4 lg:sticky lg:top-4">
-        <Card className="space-y-4 p-5">
-          <div>
-            <h2 className="font-manrope text-sm font-semibold text-foreground">เอกสารที่จะออก</h2>
-            <p className={`mt-2 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-mono text-xs font-semibold ${KIND_META[kind].chip}`}>
-              {docMeta.formCode}
-            </p>
-            <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-              {accessRequestKindLabel(kind)} · เลขที่คำขอออกอัตโนมัติตอนกดสร้าง
-            </p>
-          </div>
-
-          <div className="border-t border-border pt-4">
-            <h2 className="font-manrope text-sm font-semibold text-foreground">
-              สายอนุมัติ {chain.length > 0 && <span className="font-normal text-muted-foreground">({chain.length} ขั้น)</span>}
-            </h2>
+          {/* การ์ดสรุป: ตอบคำถามที่คนคีย์ใบต้องรู้ก่อนกดสร้าง — ใบนี้เป็นเอกสารอะไร และต้องผ่านใครบ้าง
+              (สายอนุมัติมาจาก template จริงในฐานข้อมูล ไม่ได้พิมพ์ค้างไว้) */}
+          <aside className="nx-card nxp-aside" aria-labelledby="nxp-as">
+            <h2 id="nxp-as">ใบที่จะสร้าง</h2>
+            <div className="nxp-doc"><b translate="no">{docMeta.formCode}</b><span>{accessRequestKindLabel(kind)}</span></div>
+            <dl className="nxr-kv">
+              <div><dt>ผู้ขอ</dt><dd>{fullName ? `${titlePrefix} ${fullName}` : <span className="nxp-none">ยังไม่ได้ระบุ</span>}</dd></div>
+              <div><dt>แผนก</dt><dd>{deptName ? departmentLabel(deptName) : <span className="nxp-none">ยังไม่ได้เลือก</span>}</dd></div>
+              <div><dt>ระบบ</dt><dd>{systemIds.size > 0 ? `${systemIds.size} ระบบ` : <span className="nxp-none">ยังไม่ได้เลือก</span>}</dd></div>
+            </dl>
+            <h2>สายอนุมัติ{chain.length > 0 ? ` ${chain.length} ขั้น` : ""}</h2>
             {chain.length === 0 ? (
-              <p className="mt-2 text-xs leading-relaxed text-warm">
-                ยังไม่ได้ตั้งสายอนุมัติสำหรับใบประเภทนี้ — สร้างใบไม่ได้จนกว่าจะตั้งที่ ตั้งค่า › สายอนุมัติสิทธิ์
-              </p>
+              <p className="nxp-err">ยังไม่ได้ตั้งสายอนุมัติสำหรับใบประเภทนี้ สร้างใบไม่ได้จนกว่าจะตั้งที่ ตั้งค่า › สายอนุมัติสิทธิ์</p>
             ) : (
-              <ol className="mt-3 space-y-2.5">
+              <ol className="nxp-chain">
                 {chain.map((s) => (
-                  <li key={s.stepNo} className="flex gap-2.5 text-xs">
-                    <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-muted text-2xs font-semibold text-muted-foreground">
-                      {s.stepNo}
-                    </span>
-                    <span className="min-w-0 leading-snug text-foreground">
+                  <li key={s.stepNo}>
+                    <div>
                       {s.label}
-                      {s.mode === "sign_only" && <span className="text-muted-foreground"> · ลงนามรับทราบ</span>}
-                    </span>
+                      <small>
+                        {s.printedName ?? (s.approverKind === "department_head" ? "หัวหน้าแผนกของผู้ขอ" : s.approverKind === "capability" ? "ผู้มีสิทธิ์ในระบบ" : "ผู้อนุมัติที่กำหนดไว้")}
+                        {s.mode === "sign_only" ? " · ลงนามรับทราบ" : ""}
+                      </small>
+                    </div>
                   </li>
                 ))}
               </ol>
             )}
-          </div>
-        </Card>
-      </aside>
-    </form>
-  );
-}
-
-/** กลุ่มฟิลด์ 1 กลุ่ม — เส้นคั่น + ระยะห่างเหนือหัวข้อมากกว่าใต้หัวข้อ ให้หัวข้อเกาะกับเนื้อหาของตัวเอง */
-function Section({ icon: Icon, title, count, first, children }: {
-  icon: typeof UserPlus; title: string; count?: number; first?: boolean; children: ReactNode;
-}) {
-  return (
-    <section className={first ? "" : "mt-7 border-t border-border pt-6"}>
-      <h2 className="mb-3.5 flex items-center gap-2 font-manrope text-sm font-semibold text-foreground">
-        <Icon className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-        {title}
-        {count != null && count > 0 && (
-          <span className="rounded-full bg-primary/12 px-2 py-0.5 text-2xs font-medium text-primary">เลือกแล้ว {count}</span>
-        )}
-      </h2>
-      <div className="space-y-3.5">{children}</div>
-    </section>
+            {(errorCount > 0 || serverError) && (
+              <p ref={summaryRef} role="alert" tabIndex={-1} className="nxp-err">
+                {serverError || `ยังสร้างไม่ได้ มี ${errorCount} จุดที่ต้องแก้ ดูข้อความใต้ช่อง`}
+              </p>
+            )}
+            <button type="submit" className="nxr-btn pri nxp-submit" disabled={pending}>{pending ? "กำลังสร้าง…" : "สร้างคำขอ"}</button>
+            <p className="nx-note">เลขที่คำขอออกอัตโนมัติตอนกดสร้าง ใบจะเข้าสายอนุมัติขั้นที่ 1 ทันที</p>
+          </aside>
+        </form>
+      </div>
+    </div>
   );
 }
