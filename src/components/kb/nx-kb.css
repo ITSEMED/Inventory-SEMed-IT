@@ -204,3 +204,7 @@
 .nxk-share .nxr-btn svg, .nxk-card .nxr-btn svg, .nxk-acts .nxr-btn svg { width: 14px; height: 14px; flex: none; }
 .nxk-card > .nxr-btn { justify-self: start; }
 .nxp-sk-sum { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; }
+/* ปุ่มลบแท็ก/ไฟล์แนบมองเห็นเล็ก (28/32px) แต่พื้นที่กดขยายเป็น ≥44px ด้วย ::after (DESIGN.md §15) */
+.nxk-chips button { position: relative; }
+.nxk-chips button::after { content: ""; position: absolute; inset: -8px; }
+.nxk-thumb button::after { content: ""; position: absolute; inset: -6px; }

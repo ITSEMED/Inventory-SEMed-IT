@@ -99,6 +99,10 @@ export function KbArticleForm({
   // ไฟล์ที่เลือกไว้ตอนสร้างเอกสารใหม่ — ยังไม่มี article.id ให้อัปโหลด รอจนกด "บันทึก" แล้วค่อยทยอยอัปโหลดต่อ
   const [pendingFiles, setPendingFiles] = useState<File[]>([]);
   const [attachments, setAttachments] = useState(article?.attachments ?? []);
+  // แนบไฟล์ตอนแก้ไข → router.refresh() ส่ง props ใหม่มา แต่ state เริ่มจาก props ครั้งเดียว รูปย่อจึงไม่ขึ้นจนกว่าจะรีโหลดหน้า
+  // (บั๊กเดิมของฟอร์ม) — sync ลง state เมื่อ props เปลี่ยน ด้วยรูปแบบ "ปรับ state ระหว่างเรนเดอร์" ไม่ใช้ effect
+  const [seenAttachments, setSeenAttachments] = useState(article?.attachments);
+  if (article?.attachments !== seenAttachments) { setSeenAttachments(article?.attachments); setAttachments(article?.attachments ?? []); }
   // รูปที่รอครอปก่อนอัปโหลด/เก็บเข้าคิว — ทำทีละไฟล์ (คิวว่างเมื่อ [0] undefined)
   const [cropQueue, setCropQueue] = useState<File[]>([]);
   const cropFile = cropQueue[0] ?? null;
