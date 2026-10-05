@@ -1,16 +1,19 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useRef, useState, useTransition, type CSSProperties } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { toast } from "sonner";
-import { UploadCloud, FileText, X, Loader2, Sparkles, RotateCcw, TriangleAlert } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { ArrowLeft, UploadCloud, FileText, X, Sparkles, RotateCcw } from "lucide-react";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { generateKbDraftFromDoc, type KbAiDraftResult } from "@/lib/actions/kb-ai";
-import { MarkdownView } from "./markdown-view";
+import { NxMarkdown } from "./nx-markdown";
+import "@/styles/nx-theme.css";
+import "@/components/service-desk/nx-requests.css";
+import "@/components/access-requests/nx-access.css";
+import "./nx-kb.css";
 
 const ALLOWED_MIME = new Set(["application/pdf", "image/jpeg", "image/png", "image/webp"]);
 const MAX_FILE_BYTES = 15 * 1024 * 1024;
@@ -35,6 +38,7 @@ function pickFileError(file: File): string | null {
   return null;
 }
 
+/** หน้าสร้างบทความจากคู่มืออุปกรณ์ด้วย AI ในธีม nx (docs/mockups/kb-nx-minimal.html แบบ A) — ตรรกะเดิมทั้งหมด */
 export function GrillWithDocsForm() {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -109,99 +113,94 @@ export function GrillWithDocsForm() {
   }
 
   return (
-    <div className="space-y-5">
-      <Card className="space-y-4 p-5">
-        <div>
-          <p className="mb-2 text-xs font-semibold text-foreground">คู่มืออุปกรณ์ (PDF หรือรูปภาพ)</p>
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="application/pdf,image/jpeg,image/png,image/webp"
-            className="hidden"
-            onChange={(e) => { pickFile(e.target.files?.[0]); if (fileInputRef.current) fileInputRef.current.value = ""; }}
-          />
-          <div
-            onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
-            onDragLeave={() => setDragOver(false)}
-            onDrop={(e) => { e.preventDefault(); setDragOver(false); pickFile(e.dataTransfer.files?.[0]); }}
-            className={cn(
-              "rounded-xl border-2 border-dashed p-4 transition-colors",
-              dragOver ? "border-primary bg-primary/[0.06]" : "border-border-strong"
-            )}
-          >
-            {!file ? (
-              <button type="button" onClick={() => fileInputRef.current?.click()} className="flex w-full flex-col items-center gap-2 py-4 text-center">
-                <UploadCloud className="h-6 w-6 text-muted-foreground" aria-hidden="true" />
-                <span className="text-xs text-muted-foreground">ลากไฟล์มาวาง หรือคลิกเพื่อเลือกไฟล์ (สูงสุด 15MB)</span>
-              </button>
-            ) : (
-              <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-border bg-muted text-muted-foreground">
-                  <FileText className="h-4 w-4" aria-hidden="true" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-xs font-medium text-foreground">{file.name}</p>
-                  <p className="text-2xs text-muted-foreground">{(file.size / 1024 / 1024).toFixed(1)} MB</p>
-                </div>
-                <button type="button" onClick={() => { setFile(null); setFileError(null); }} aria-label="เอาไฟล์นี้ออก"
-                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-border text-muted-foreground hover:text-destructive">
-                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+    <div className="nxr nxk">
+      <div className="nxr-wrap nx-enter nxr-detail">
+        <div className="nxr-dhead">
+          <Link href="/kb" className="nxr-link"><ArrowLeft aria-hidden="true" />กลับคลังความรู้</Link>
+        </div>
+        <div className="nxr-title">
+          <small>คลังความรู้ (KEDB) · ร่างด้วย AI</small>
+          <h1>สร้างบทความจากคู่มืออุปกรณ์</h1>
+        </div>
+
+        <div className="nxk-ai">
+          <section className="nx-card nxk-card" style={{ gap: 20 }}>
+            <div className="grid gap-1.5">
+              <span className="text-[13.5px] text-[var(--nx-soft)]" id="nxk-file-l">คู่มืออุปกรณ์ (PDF หรือรูปภาพ)</span>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="application/pdf,image/jpeg,image/png,image/webp"
+                className="hidden"
+                aria-labelledby="nxk-file-l"
+                onChange={(e) => { pickFile(e.target.files?.[0]); if (fileInputRef.current) fileInputRef.current.value = ""; }}
+              />
+              {!file ? (
+                <button
+                  type="button"
+                  className={cn("nxk-fdrop", dragOver && "over")}
+                  onClick={() => fileInputRef.current?.click()}
+                  onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
+                  onDragLeave={() => setDragOver(false)}
+                  onDrop={(e) => { e.preventDefault(); setDragOver(false); pickFile(e.dataTransfer.files?.[0]); }}
+                >
+                  <UploadCloud aria-hidden="true" />
+                  <span>ลากไฟล์มาวาง หรือคลิกเพื่อเลือกไฟล์ (สูงสุด 15MB)</span>
                 </button>
+              ) : (
+                <div className="nxk-picked">
+                  <span className="nxk-ic"><FileText aria-hidden="true" /></span>
+                  <div style={{ minWidth: 0 }}>
+                    <b>{file.name}</b>
+                    <span>{(file.size / 1024 / 1024).toFixed(1)} MB</span>
+                  </div>
+                  <button type="button" onClick={() => { setFile(null); setFileError(null); }} aria-label="เอาไฟล์นี้ออก"><X aria-hidden="true" /></button>
+                </div>
+              )}
+              {fileError
+                ? <p role="alert" className="nxp-err">{fileError}</p>
+                : <p className="nx-note" style={{ marginTop: 0 }}>รองรับ PDF, JPG, PNG, WEBP</p>}
+            </div>
+
+            <Field label="หัวข้อ/อาการ" required error={topicError} hint={topicError ? undefined : "เช่น กระดาษติด, error E-04 · บอกอาการที่ต้องการให้ AI หาวิธีแก้จากคู่มือ"}>
+              <Input value={topic} onChange={(e) => { setTopic(e.target.value); if (topicError) setTopicError(null); }} placeholder="เช่น กระดาษติด, error E-04" />
+            </Field>
+
+            <div className="nxk-gen">
+              <button type="button" className="nxr-btn pri" onClick={generate} disabled={pending}>
+                {pending ? <><span className="nxk-spin" aria-hidden="true" />กำลังร่างบทความ…</> : <><Sparkles aria-hidden="true" />ร่างบทความด้วย AI</>}
+              </button>
+              {(file || topic || draft) && (
+                <button type="button" className="nxr-btn" onClick={reset} disabled={pending}><RotateCcw aria-hidden="true" />เริ่มใหม่</button>
+              )}
+            </div>
+            {error && !draft && <p role="alert" className="nxp-err">{error}</p>}
+          </section>
+
+          {draft && (
+            <section className="nx-card nxk-card" style={{ gap: 18 }} aria-live="polite">
+              {!draft.grounded && (
+                <div className="nxp-warn">
+                  <span>
+                    <b>AI ไม่พบข้อมูลเรื่องนี้ในเอกสารที่แนบ</b> ผลลัพธ์อาจไม่แม่นยำ โปรดตรวจสอบก่อนบันทึก
+                    {draft.groundingNote && <><br /><span style={{ color: "var(--nx-muted)" } as CSSProperties}>{draft.groundingNote}</span></>}
+                  </span>
+                                </div>
+              )}
+              <div className="nxk-draft"><span className="k">ชื่อเรื่อง</span><span className="v">{draft.title}</span></div>
+              {draft.summary && <div className="nxk-draft"><span className="k">สรุปย่อ</span><span style={{ fontSize: 15, color: "var(--nx-soft)" }}>{draft.summary}</span></div>}
+              <div className="nxk-draft">
+                <span className="k">เนื้อหา</span>
+                <div className="nxk-pane" style={{ minHeight: 0, maxHeight: "none" }}><NxMarkdown content={draft.contentMd} /></div>
               </div>
-            )}
-          </div>
-          {fileError && <p className="mt-1.5 text-2xs text-destructive">{fileError}</p>}
-        </div>
-
-        <Field label="หัวข้อ/อาการ" required error={topicError} hint={topicError ? undefined : "เช่น กระดาษติด, error E-04"}>
-          <Input value={topic} onChange={(e) => { setTopic(e.target.value); if (topicError) setTopicError(null); }} placeholder="เช่น กระดาษติด, error E-04" />
-        </Field>
-
-        <div className="flex gap-2">
-          <Button onClick={generate} disabled={pending} loading={pending} className="gap-1.5">
-            <Sparkles className="h-3.5 w-3.5" aria-hidden="true" /> ร่างบทความด้วย AI
-          </Button>
-          {(file || topic || draft) && (
-            <Button type="button" variant="outline" onClick={reset} disabled={pending} className="gap-1.5">
-              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" /> เริ่มใหม่
-            </Button>
+              <div className="nxk-gen">
+                <button type="button" className="nxr-btn pri" onClick={useDraft}>ใช้ร่างนี้ — ไปที่ฟอร์มเขียนบทความ</button>
+              </div>
+              <p className="nx-note">ร่างจะถูกบันทึกเป็น “ร่าง” ไม่เผยแพร่เอง ต้องตรวจแล้วเปิดเผยแพร่ทีหลัง</p>
+            </section>
           )}
         </div>
-        {error && !draft && <p className="text-xs text-destructive">{error}</p>}
-      </Card>
-
-      {draft && (
-        <Card className="space-y-4 p-5">
-          {!draft.grounded && (
-            <div className="flex items-start gap-2.5 rounded-xl border border-warm/40 bg-warm/10 p-3 text-xs text-warm">
-              <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-              <p>
-                AI ไม่พบข้อมูลเรื่องนี้ในเอกสารที่แนบ ผลลัพธ์อาจไม่แม่นยำ — โปรดตรวจสอบก่อนบันทึก
-                {draft.groundingNote && <span className="block mt-1 text-warm/80">{draft.groundingNote}</span>}
-              </p>
-            </div>
-          )}
-          <div>
-            <p className="text-2xs font-medium uppercase tracking-wider text-muted-foreground">ชื่อเรื่อง</p>
-            <p className="mt-1 text-sm font-semibold text-foreground">{draft.title}</p>
-          </div>
-          {draft.summary && (
-            <div>
-              <p className="text-2xs font-medium uppercase tracking-wider text-muted-foreground">สรุปย่อ</p>
-              <p className="mt-1 text-sm text-muted-foreground">{draft.summary}</p>
-            </div>
-          )}
-          <div>
-            <p className="mb-1.5 text-2xs font-medium uppercase tracking-wider text-muted-foreground">เนื้อหา</p>
-            <div className="rounded-xl border border-border bg-muted/30 p-4">
-              <MarkdownView content={draft.contentMd} />
-            </div>
-          </div>
-          <Button onClick={useDraft} className="gap-1.5">
-            ใช้ร่างนี้ — ไปที่ฟอร์มเขียนบทความ
-          </Button>
-        </Card>
-      )}
+      </div>
     </div>
   );
 }

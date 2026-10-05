@@ -1,6 +1,8 @@
 import { PageShell } from "@/components/layout/page-shell";
 import { prisma } from "@/lib/prisma";
 import { KbArticleForm } from "@/components/kb/kb-article-form";
+import { nxFontVars } from "@/styles/nx-fonts";
+import { NxFx } from "@/components/nx/nx-fx";
 
 export const dynamic = "force-dynamic";
 
@@ -16,11 +18,16 @@ export default async function KbNewPage() {
 
   return (
     <PageShell title="เขียนบทความใหม่" subtitle="คลังความรู้ (KEDB)">
-      <KbArticleForm
-        publicBaseUrl={siteUrl()}
-        categories={categories.map((c) => ({ id: c.id, nameTh: c.name }))}
-        allTags={tags.map((t) => t.name)}
-      />
+      <div className={nxFontVars}>
+        <div className="nasx">
+          <NxFx />
+          <KbArticleForm
+            publicBaseUrl={siteUrl()}
+            categories={categories.map((c) => ({ id: c.id, nameTh: c.name }))}
+            allTags={tags.map((t) => t.name)}
+          />
+        </div>
+      </div>
     </PageShell>
   );
 }

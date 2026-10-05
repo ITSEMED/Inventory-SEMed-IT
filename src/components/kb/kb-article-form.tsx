@@ -1,13 +1,10 @@
 "use client";
 
-import { useMemo, useRef, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition, type CSSProperties } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { toast } from "sonner";
-import { Trash2, Paperclip, FileText, X, Loader2, Eye, Pencil, Tag as TagIcon, UploadCloud } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { BackLink } from "@/components/ui/back-link";
+import { ArrowLeft, Paperclip, FileText, X, Tag as TagIcon, UploadCloud, Trash2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Field } from "@/components/ui/field";
@@ -22,8 +19,12 @@ import { usePageExitGuard } from "@/hooks/use-page-exit-guard";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useFormDraft } from "@/lib/use-form-draft";
 import { cn } from "@/lib/utils";
-import { MarkdownView } from "./markdown-view";
+import { NxMarkdown } from "./nx-markdown";
 import { QrButton } from "./qr-button";
+import "@/styles/nx-theme.css";
+import "@/components/service-desk/nx-requests.css";
+import "@/components/access-requests/nx-access.css";
+import "./nx-kb.css";
 
 export type KbAttachmentItem = { id: number; fileName: string | null; contentType: string | null; url: string | null };
 export type KbCategoryOption = { id: number; nameTh: string };
@@ -54,6 +55,13 @@ type DraftShape = {
   title: string; summary: string; contentMd: string; published: boolean; categoryName: string; tags: string[];
 };
 
+type Errors = { title?: string; content?: string };
+
+/**
+ * ฟอร์มเขียน/แก้ไขบทความในธีม nx (docs/mockups/kb-nx-minimal.html แบบ A) — ฟอร์มยาวหลายส่วนแบบเดียวกับคำขอสิทธิ์
+ * (.nxp-form) แต่ส่วนเนื้อหาเต็มความกว้างให้พิมพ์กับดูตัวอย่างคู่กัน · ตรรกะทั้งหมด (ร่างอัตโนมัติ กันออกจากหน้า ครอปรูป
+ * อัปโหลดทยอยตอนบันทึก) ยกมาจากฟอร์มเดิมโดยไม่เปลี่ยน เปลี่ยนเฉพาะหน้าตาและข้อความผิดพลาดที่ขึ้นใต้ช่อง
+ */
 export function KbArticleForm({
   article, publicBaseUrl, categories, allTags = [],
 }: {
@@ -70,6 +78,10 @@ export function KbArticleForm({
   const [preview, setPreview] = useState(false);
   const attachInputRef = useRef<HTMLInputElement>(null);
   const [dragOver, setDragOver] = useState(false);
+  const [errors, setErrors] = useState<Errors>({});
+  const summaryRef = useRef<HTMLParagraphElement>(null);
+  const errorCount = Object.values(errors).filter(Boolean).length;
+  useEffect(() => { if (errorCount > 0) summaryRef.current?.focus(); }, [errorCount]);
 
   // หมวด — ผู้ใช้พิมพ์/เลือก "ชื่อ" ผ่าน Combobox ไม่ใช่ id โดยตรง แปลงกลับเป็น id ตอน submit
   const catNameById = useMemo(() => new Map(categories.map((c) => [c.id, c.nameTh])), [categories]);
@@ -124,8 +136,11 @@ export function KbArticleForm({
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!title.trim()) { toast.error("กรุณากรอกชื่อเรื่อง"); return; }
-    if (!contentMd.trim()) { toast.error("กรุณากรอกเนื้อหา"); return; }
+    const next: Errors = {};
+    if (!title.trim()) next.title = "กรอกชื่อเรื่อง";
+    if (!contentMd.trim()) next.content = "กรอกเนื้อหา";
+    setErrors(next);
+    if (next.title || next.content) return;
     start(async () => {
       // หมวด: ชื่อที่พิมพ์/เลือกมาอาจเป็นหมวดใหม่ที่ยังไม่มีในระบบ — สร้างให้ก่อนถ้าจำเป็น
       // หมวดเป็นฟิลด์ไม่บังคับ — ถ้าสร้างหมวดใหม่ไม่สำเร็จ (เช่น สิทธิ์ไม่พอ) ให้เตือนแล้วบันทึกต่อ
@@ -240,177 +255,174 @@ export function KbArticleForm({
   // สแกนไม่ได้เพราะไม่มี scheme/host เลย → fallback ไปใช้ origin ของเบราว์เซอร์ปัจจุบันแทน (ฝั่ง client เท่านั้น)
   const base = publicBaseUrl || (typeof window !== "undefined" ? window.location.origin : "");
   const publicUrl = article && base ? `${base}/kb/${article.publicToken}` : "";
+  const backHref = isEdit ? `/kb/article/${article!.id}` : "/kb";
+  const fileCount = isEdit ? attachments.length : pendingFiles.length;
 
   return (
-    <div className="mx-auto max-w-5xl space-y-4 p-6">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <BackLink href="/kb" label="กลับ" />
-        {isEdit && (
-          <button type="button" onClick={onDelete} disabled={pending}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-1.5 text-xs font-medium text-destructive transition-colors hover:bg-destructive/20 disabled:opacity-50">
-            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" /> ลบเอกสาร
-          </button>
-        )}
-      </div>
-
-      <h1 className="font-manrope text-xl font-bold tracking-tight text-foreground">
-        {isEdit ? "แก้ไขเอกสาร" : "เพิ่มเอกสารความรู้ใหม่"}
-      </h1>
-
-      {/* ร่างที่ค้างอยู่ — ไม่เติมให้เอง เพราะผู้ใช้จะงงว่าค่าพวกนี้มาจากไหน ให้กดเลือกเอง */}
-      {draft && (
-        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-primary/30 bg-primary/[0.07] px-3 py-2 text-xs">
-          <span className="text-foreground">มีร่างที่กรอกค้างไว้</span>
-          <button type="button" onClick={applyDraft} className="rounded-lg border border-primary/40 bg-primary/10 px-2 py-1 font-medium text-primary hover:bg-primary/15">
-            กู้คืนร่าง
-          </button>
-          <button type="button" onClick={clearDraft} className="rounded-lg px-2 py-1 text-muted-foreground hover:text-foreground">
-            ทิ้งร่าง
-          </button>
+    <div className="nxr nxk">
+      <div className="nxr-wrap nx-enter nxr-detail">
+        <div className="nxr-dhead">
+          <Link href={backHref} className="nxr-link"><ArrowLeft aria-hidden="true" />กลับ</Link>
         </div>
-      )}
+        <div className="nxr-title">
+          <small>คลังความรู้ (KEDB)</small>
+          <h1>{isEdit ? "แก้ไขเอกสาร" : "เพิ่มเอกสารความรู้ใหม่"}</h1>
+        </div>
 
-      <Card className="p-5">
-        <form onSubmit={submit} className="grid gap-3">
-          <Field label="ชื่อเรื่อง" hint="ตั้งเป็นชื่อรุ่นเครื่อง เช่น Kyocera 5054ci">
-            <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="เช่น Kyocera TASKalfa 5054ci" />
-          </Field>
-          <Field label="สรุปย่อ" hint="ไม่บังคับ — แสดงใต้ชื่อเรื่อง">
-            <Input value={summary} onChange={(e) => setSummary(e.target.value)} placeholder="เช่น เครื่องถ่ายเอกสารส่วนกลาง อาคาร 111" />
-          </Field>
-          <Field label="หมวดคลังความรู้" hint="ไม่บังคับ — เลือกจากหมวดที่มี หรือพิมพ์ชื่อใหม่เพื่อสร้างหมวดทันทีตอนบันทึก">
-            <Combobox value={categoryName} onChange={setCategoryName} options={categoryOptions} placeholder="เลือกหรือพิมพ์ชื่อหมวด…" />
-          </Field>
-          <Field label="แท็ก" hint="ไม่บังคับ — พิมพ์แล้วกด Enter หรือเลือกจากแท็กที่มีอยู่แล้ว">
-            <div className="space-y-2">
-              <Combobox value="" onChange={addTag} options={allTags.filter((t) => !tags.includes(t))} placeholder="พิมพ์เพื่อเพิ่มแท็ก…" clearable={false} />
-              {tags.length > 0 && (
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {tags.map((t) => (
-                    <span key={t} className="inline-flex items-center gap-1 rounded-full border border-border bg-foreground/[0.03] py-1 pl-2.5 pr-1 text-2xs font-medium text-muted-foreground">
-                      <TagIcon className="h-3 w-3" aria-hidden="true" /> {t}
-                      <button type="button" onClick={() => removeTag(t)} aria-label={`เอาแท็ก ${t} ออก`}
-                        className="rounded-full p-0.5 text-muted-foreground hover:bg-foreground/[0.06] hover:text-destructive">
-                        <X className="h-2.5 w-2.5" aria-hidden="true" />
-                      </button>
-                    </span>
-                  ))}
-                </div>
-              )}
-            </div>
-          </Field>
-
-          {isEdit && publicUrl && (
-            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-foreground/[0.02] p-3">
-              <span className="text-xs text-muted-foreground">ลิงก์สาธารณะ (ไม่ต้องล็อกอิน):</span>
-              <a href={publicUrl} target="_blank" rel="noopener noreferrer" className="break-all font-mono text-2xs text-primary hover:underline">{publicUrl}</a>
-              <div className="ml-auto"><QrButton url={publicUrl} title={title} /></div>
-            </div>
-          )}
-
-          <div className="flex items-center justify-between">
-            <p className="text-xs font-semibold text-foreground">เนื้อหา (Markdown)</p>
-            <button type="button" onClick={() => setPreview((v) => !v)}
-              className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-muted-foreground hover:bg-foreground/[0.04] hover:text-foreground lg:hidden">
-              {preview ? <><Pencil className="h-3.5 w-3.5" aria-hidden="true" /> แก้ไข</> : <><Eye className="h-3.5 w-3.5" aria-hidden="true" /> ดูตัวอย่าง</>}
-            </button>
+        {/* ร่างที่ค้างอยู่ — ไม่เติมให้เอง เพราะผู้ใช้จะงงว่าค่าพวกนี้มาจากไหน ให้กดเลือกเอง */}
+        {draft && (
+          <div className="nx-banner nxp-banner" style={{ "--bc": "var(--nx-info)" } as CSSProperties} role="status">
+            <span>มีร่างที่กรอกค้างไว้ ไม่เติมให้เอง กดเลือกเอง</span>
+            <span className="flex flex-wrap gap-2">
+              <button type="button" className="nxr-btn pri nxp-btn44" onClick={applyDraft}>กู้คืนร่าง</button>
+              <button type="button" className="nxr-btn nxp-btn44" onClick={clearDraft}>ทิ้งร่าง</button>
+            </span>
           </div>
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-            <Textarea
-              aria-label="เนื้อหา (Markdown)"
-              value={contentMd} onChange={(e) => setContentMd(e.target.value)} rows={22}
-              className={`font-mono text-xs ${preview ? "hidden lg:block" : ""}`}
-              onKeyDown={(e) => { if ((e.metaKey || e.ctrlKey) && e.key === "Enter") e.currentTarget.form?.requestSubmit(); }}
-            />
-            <div className={`rounded-xl border border-border p-4 ${preview ? "block" : "hidden"} lg:block`}>
-              <MarkdownView content={contentMd} />
-            </div>
-          </div>
+        )}
 
-          <label className="flex w-fit cursor-pointer items-center gap-2 text-xs text-foreground">
-            <input type="checkbox" className="h-4 w-4 accent-[hsl(var(--primary))]" checked={published} onChange={(e) => setPublished(e.target.checked)} />
-            เผยแพร่ (ถ้าปิดไว้ สแกน QR จะขึ้น &ldquo;ไม่พบเอกสาร&rdquo;)
-          </label>
-
-          <div>
-            <div className="mb-2 flex items-center justify-between">
-              <p className="text-xs font-semibold text-foreground">
-                ไฟล์แนบ (รูปประกอบ/คู่มือ PDF) — {isEdit ? attachments.length : pendingFiles.length}
-              </p>
-              <input ref={attachInputRef} type="file" multiple accept="image/*,application/pdf" className="hidden" onChange={onPickAttachment} />
-              <Button type="button" variant="outline" size="sm" className="gap-1 text-xs" disabled={pending} onClick={() => attachInputRef.current?.click()}>
-                {pending ? <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" /> : <Paperclip className="h-3 w-3" aria-hidden="true" />} แนบไฟล์
-              </Button>
-            </div>
-            {!isEdit && (
-              <p className="mb-2 text-2xs text-muted-foreground">เลือกไฟล์ไว้ได้เลย — จะอัปโหลดให้อัตโนมัติตอนกด &ldquo;บันทึก&rdquo;</p>
-            )}
-            {/* ลากไฟล์วางได้ — เลือกได้หลายไฟล์พร้อมกันทั้งจากปุ่มและลากวาง */}
-            <div
-              onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
-              onDragLeave={() => setDragOver(false)}
-              onDrop={onDrop}
-              className={cn(
-                "rounded-xl border-2 border-dashed p-3 transition-colors",
-                dragOver ? "border-primary bg-primary/[0.06]" : "border-border-strong"
-              )}
-            >
-              <div className="mb-2 flex items-center gap-1.5 text-2xs text-muted-foreground">
-                <UploadCloud className="h-3.5 w-3.5" aria-hidden="true" /> ลากไฟล์มาวางตรงนี้ได้ (รูปจะให้ครอปก่อนแนบ)
+        <form className="nxp-form" noValidate onSubmit={submit}>
+          <div className="nx-card nxp-secs">
+            <section className="nxp-sec" aria-labelledby="nxk-s1">
+              <header>
+                <h2 id="nxk-s1">ข้อมูลเอกสาร</h2>
+                <p>ตั้งชื่อเป็น<b>ชื่อรุ่นเครื่อง</b> เช่น Kyocera 5054ci เพื่อให้ค้นเจอจากหน้าเครื่องได้เร็ว</p>
+              </header>
+              <div className="nxp-body">
+                <Field label="ชื่อเรื่อง" required error={errors.title}>
+                  <Input value={title} onChange={(e) => { setTitle(e.target.value); if (errors.title) setErrors((x) => ({ ...x, title: undefined })); }} placeholder="เช่น Kyocera TASKalfa 5054ci" />
+                </Field>
+                <Field label="สรุปย่อ" hint="ไม่บังคับ · แสดงใต้ชื่อเรื่อง">
+                  <Input value={summary} onChange={(e) => setSummary(e.target.value)} placeholder="เช่น เครื่องถ่ายเอกสารส่วนกลาง อาคาร 111" />
+                </Field>
+                <Field label="หมวดคลังความรู้" hint="ไม่บังคับ · เลือกจากหมวดที่มี หรือพิมพ์ชื่อใหม่เพื่อสร้างหมวดทันทีตอนบันทึก">
+                  <Combobox value={categoryName} onChange={setCategoryName} options={categoryOptions} placeholder="เลือกหรือพิมพ์ชื่อหมวด…" />
+                </Field>
+                <Field label="แท็ก" hint="ไม่บังคับ · พิมพ์แล้วกด Enter หรือเลือกจากแท็กที่มีอยู่แล้ว">
+                  <div className="grid gap-2">
+                    <Combobox value="" onChange={addTag} options={allTags.filter((t) => !tags.includes(t))} placeholder="พิมพ์เพื่อเพิ่มแท็ก…" clearable={false} />
+                    {tags.length > 0 && (
+                      <div className="nxk-chips">
+                        {tags.map((t) => (
+                          <span key={t} className="nxr-tag">
+                            <TagIcon aria-hidden="true" style={{ width: 12, height: 12 }} />{t}
+                            <button type="button" onClick={() => removeTag(t)} aria-label={`เอาแท็ก ${t} ออก`}><X aria-hidden="true" /></button>
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </Field>
               </div>
-              <div className="flex flex-wrap gap-2">
-                {isEdit ? (
-                  <>
-                    {attachments.length === 0 && <p className="text-xs text-muted-foreground">ยังไม่มีไฟล์แนบ</p>}
-                    {attachments.map((a) => {
+            </section>
+
+            <section className="nxp-sec nxk-wide" aria-labelledby="nxk-s2">
+              <header>
+                <h2 id="nxk-s2">เนื้อหา (Markdown)</h2>
+                <p>ใช้ <b>#</b> สำหรับหัวข้อ · <b>1.</b> สำหรับขั้นตอน · <b>&gt;</b> สำหรับข้อควรระวัง · <b>Ctrl+Enter</b> เพื่อบันทึก</p>
+              </header>
+              <div className="nxp-body">
+                <div className="nx-seg nxk-edtabs" role="group" aria-label="โหมดเนื้อหา">
+                  <button type="button" aria-pressed={!preview} onClick={() => setPreview(false)}>แก้ไข</button>
+                  <button type="button" aria-pressed={preview} onClick={() => setPreview(true)}>ดูตัวอย่าง</button>
+                </div>
+                <div className="nxk-editor" data-tab={preview ? "view" : "edit"}>
+                  <Textarea
+                    aria-label="เนื้อหา (Markdown)"
+                    aria-invalid={errors.content ? true : undefined}
+                    value={contentMd}
+                    onChange={(e) => { setContentMd(e.target.value); if (errors.content) setErrors((x) => ({ ...x, content: undefined })); }}
+                    rows={22}
+                    className="nxk-mono"
+                    onKeyDown={(e) => { if ((e.metaKey || e.ctrlKey) && e.key === "Enter") e.currentTarget.form?.requestSubmit(); }}
+                  />
+                  <div className="nxk-pane"><NxMarkdown content={contentMd} /></div>
+                </div>
+                {errors.content && <p role="alert" className="nxp-err">{errors.content}</p>}
+              </div>
+            </section>
+
+            <section className="nxp-sec" aria-labelledby="nxk-s3">
+              <header>
+                <h2 id="nxk-s3">ไฟล์แนบ</h2>
+                <p>รูปประกอบหรือคู่มือ PDF · รูปจะให้<b>ครอป</b>ก่อนแนบ{isEdit ? "" : " · อัปโหลดให้อัตโนมัติตอนกดบันทึก"}</p>
+              </header>
+              <div className="nxp-body">
+                {/* ลากไฟล์วางได้ — เลือกได้หลายไฟล์พร้อมกันทั้งจากปุ่มและลากวาง */}
+                <div
+                  onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
+                  onDragLeave={() => setDragOver(false)}
+                  onDrop={onDrop}
+                  className={cn("nxk-drop", dragOver && "over")}
+                >
+                  <p><UploadCloud aria-hidden="true" />ลากไฟล์มาวางตรงนี้ได้ (เลือกได้หลายไฟล์พร้อมกัน)</p>
+                  <div className="nxk-thumbs">
+                    {fileCount === 0 && <span className="nxk-pre" style={{ fontSize: 14 }}>{isEdit ? "ยังไม่มีไฟล์แนบ" : "ยังไม่ได้เลือกไฟล์"}</span>}
+                    {isEdit ? attachments.map((a) => {
                       const isPdf = a.contentType === "application/pdf";
                       return (
-                        <div key={a.id} className="group relative">
-                          <a href={a.url ?? "#"} target="_blank" rel="noopener noreferrer" className="block h-16 w-16 overflow-hidden rounded-lg border border-border bg-muted">
+                        <div key={a.id} className="nxk-thumb">
+                          <a href={a.url ?? "#"} target="_blank" rel="noopener noreferrer" className={isPdf || !a.url ? "nxk-file" : "nxk-file img"} aria-label={a.fileName ?? "ไฟล์แนบ"}>
                             {isPdf || !a.url
-                              ? <div className="flex h-full w-full flex-col items-center justify-center gap-0.5 text-muted-foreground"><FileText className="h-4 w-4" aria-hidden="true" /><span className="text-2xs">{isPdf ? "PDF" : "ไฟล์"}</span></div>
-                              // eslint-disable-next-line @next/next/no-img-element
-                              : <img src={a.url} alt={a.fileName ?? "แนบ"} className="h-full w-full object-cover" />}
+                              ? <><FileText aria-hidden="true" /><span>{isPdf ? "PDF" : "ไฟล์"}</span></>
+                              // eslint-disable-next-line @next/next/no-img-element -- signed URL อายุสั้นจาก Storage ไม่ผ่าน next/image
+                              : <img src={a.url} alt={a.fileName ?? "แนบ"} />}
                           </a>
-                          <button type="button" onClick={() => removeAttachment(a.id)} disabled={pending} aria-label="ลบไฟล์แนบนี้"
-                            className="absolute -right-2 -top-2 flex h-6 w-6 items-center justify-center rounded-full border border-border bg-card text-muted-foreground opacity-0 transition-opacity hover:text-destructive focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 group-hover:opacity-100 [@media(hover:none)]:opacity-100">
-                            <X className="h-3 w-3" aria-hidden="true" />
-                          </button>
+                          <button type="button" onClick={() => removeAttachment(a.id)} disabled={pending} aria-label={`ลบไฟล์แนบ ${a.fileName ?? ""}`.trim()}><X aria-hidden="true" /></button>
                         </div>
                       );
-                    })}
-                  </>
-                ) : (
-                  <>
-                    {pendingFiles.length === 0 && <p className="text-xs text-muted-foreground">ยังไม่ได้เลือกไฟล์</p>}
-                    {pendingFiles.map((f, i) => {
+                    }) : pendingFiles.map((f, i) => {
                       const isPdf = f.type === "application/pdf";
                       return (
-                        <div key={i} className="group relative flex h-16 w-16 flex-col items-center justify-center gap-0.5 rounded-lg border border-dashed border-border bg-muted text-center text-muted-foreground">
-                          <FileText className="h-4 w-4" aria-hidden="true" />
-                          <span className="text-2xs">{isPdf ? "PDF" : "รูป"}</span>
-                          <span className="max-w-[56px] truncate px-1 text-2xs">{f.name}</span>
-                          <button type="button" onClick={() => removePendingFile(i)} aria-label={`เอา ${f.name} ออก`}
-                            className="absolute -right-2 -top-2 flex h-6 w-6 items-center justify-center rounded-full border border-border bg-card text-muted-foreground opacity-0 transition-opacity hover:text-destructive focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 group-hover:opacity-100 [@media(hover:none)]:opacity-100">
-                            <X className="h-3 w-3" aria-hidden="true" />
-                          </button>
+                        <div key={i} className="nxk-thumb">
+                          <span className="nxk-file"><FileText aria-hidden="true" /><span>{isPdf ? "PDF" : "รูป"}</span><span style={{ maxWidth: 80, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{f.name}</span></span>
+                          <button type="button" onClick={() => removePendingFile(i)} aria-label={`เอา ${f.name} ออก`}><X aria-hidden="true" /></button>
                         </div>
                       );
                     })}
-                  </>
-                )}
+                  </div>
+                  <div>
+                    <input ref={attachInputRef} type="file" multiple accept="image/*,application/pdf" className="hidden" onChange={onPickAttachment} aria-label="เลือกไฟล์แนบ" />
+                    <button type="button" className="nxr-btn nxp-btn44" disabled={pending} onClick={() => attachInputRef.current?.click()}>
+                      <Paperclip aria-hidden="true" />{pending ? "กำลังอัปโหลด…" : "แนบไฟล์"}
+                    </button>
+                  </div>
+                </div>
               </div>
-            </div>
+            </section>
           </div>
 
-          <div className="flex justify-end gap-2 border-t border-border pt-4">
-            <Link href="/kb" className="inline-flex h-9 items-center rounded-lg px-4 text-sm font-medium text-muted-foreground transition-colors hover:bg-foreground/[0.04] hover:text-foreground">
-              ยกเลิก
-            </Link>
-            <Button type="submit" variant="primary" loading={pending}>บันทึก</Button>
-          </div>
+          <aside className="nx-card nxp-aside" aria-labelledby="nxk-as">
+            <h2 id="nxk-as">การเผยแพร่</h2>
+            <label className="nxk-switch">
+              <input type="checkbox" checked={published} onChange={(e) => setPublished(e.target.checked)} />
+              <span className="tr" aria-hidden="true" />
+              <span className="t"><b style={{ fontWeight: 500 }}>{published ? "เผยแพร่" : "ร่าง"}</b><small>ถ้าปิดไว้ สแกน QR จะขึ้น “ไม่พบเอกสาร”</small></span>
+            </label>
+            {isEdit && publicUrl && (
+              <>
+                <h2>ลิงก์สาธารณะ</h2>
+                <div className="nxk-share">
+                  <code translate="no">{publicUrl}</code>
+                  <QrButton nx url={publicUrl} title={title || article!.title} label="QR" />
+                  <small>เปิดได้โดยไม่ต้องล็อกอิน</small>
+                </div>
+              </>
+            )}
+            {errorCount > 0 && (
+              <p ref={summaryRef} role="alert" tabIndex={-1} className="nxp-err">ยังบันทึกไม่ได้ มี {errorCount} จุดที่ต้องแก้ ดูข้อความใต้ช่อง</p>
+            )}
+            <div className="nxk-actions">
+              <button type="submit" className="nxr-btn pri" disabled={pending}>{pending ? "กำลังบันทึก…" : "บันทึก"}</button>
+              <Link href={backHref} className="nxr-btn">ยกเลิก</Link>
+              {isEdit && (
+                <button type="button" className="nxr-btn nxr-danger" onClick={onDelete} disabled={pending}>
+                  <Trash2 aria-hidden="true" />ลบเอกสาร
+                </button>
+              )}
+            </div>
+          </aside>
         </form>
-      </Card>
+      </div>
 
       {cropFile && <CropDialog file={cropFile} aspect={4 / 3} onCancel={onCropCancel} onDone={onCropDone} />}
       {dialog}

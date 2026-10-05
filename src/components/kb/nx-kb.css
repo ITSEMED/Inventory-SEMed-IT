@@ -1,0 +1,206 @@
+/*
+ * คลังความรู้ (KEDB) ในธีม nx — ตัวย่อ nxk- · แบบที่ผู้ใช้อนุมัติ: docs/mockups/kb-nx-minimal.html (แบบ A, 2569-10-05)
+ * ป้าย ปุ่ม แถบข้อมูล ใช้คลาส nxr- ร่วมกับคำร้อง (nx-requests.css) · ฟอร์มยาวหลายส่วน (.nxp-form/.nxp-sec/.nxp-aside) มาจาก nx-access.css
+ * ช่องกรอกใช้ Input/Select/Textarea/Combobox/Field กลาง — กรอบและความสูง 44px มาจากกฎ .nxr-detail ใน nx-requests.css
+ * เลย์เอาต์ใช้ @container nxr (ความกว้างเนื้อหา) ตาม DESIGN.md §15
+ */
+.nxk-mono { font-family: var(--nx-mono); font-size: 13px; line-height: 1.7; }
+.nxk-tools { display: flex; flex: 1 1 520px; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: flex-end; }
+.nxk-search { display: inline-flex; flex: 0 1 300px; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.04); min-width: 200px; }
+.nxk-search input { all: unset; flex: 1; min-width: 0; font-size: 14px; color: var(--nx-text); }
+.nxk-search input::placeholder { color: var(--nx-muted); }
+.nxk-search svg { width: 16px; height: 16px; color: var(--nx-muted); flex: none; }
+.nasx .nxk-chip, .nasx .nxk-btn44 { min-height: 44px; }
+.nasx .nxk-new { min-height: 44px; padding-inline: 18px; font-size: 14px; }
+.nxk-chip svg, .nxk-new svg { width: 15px; height: 15px; flex: none; }
+.nxk-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
+.nxk-cats { display: flex; flex-wrap: wrap; gap: 8px; flex: 1 1 360px; }
+.nxk-grid { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 20px; align-items: start; }
+.nxk-grid > * { min-width: 0; }
+
+/* รายการเอกสาร: แถวละเรื่อง กดทั้งแถวเปิดอ่าน */
+.nxk-list { list-style: none; margin: 0; padding: 0; border-radius: 24px; border: 1px solid var(--nx-line); background: linear-gradient(180deg, var(--nx-card-a), var(--nx-card-b)); box-shadow: inset 0 1px 0 var(--nx-top-hi), var(--nx-sh-1); overflow: hidden; }
+.nxk-row { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 6px 16px; padding: 16px 20px; border-top: 1px solid var(--nx-line); cursor: pointer; transition: background .15s; }
+.nxk-row:first-child { border-top: 0; }
+.nxk-row:hover { background: rgb(var(--nx-w) / 0.04); }
+.nxk-ic { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.05); color: var(--nx-soft); }
+.nxk-ic svg { width: 19px; height: 19px; }
+.nxk-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 3px; min-width: 0; }
+.nxk-main h3 { margin: 0; font-size: 15.5px; font-weight: 500; line-height: 1.4; overflow-wrap: anywhere; }
+.nxk-main h3 a { color: inherit; text-decoration: none; }
+.nxk-main h3 a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.nxk-main p { margin: 0; font-size: 14px; color: var(--nx-muted); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.nxk-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-size: 13px; color: var(--nx-muted); }
+.nxk-meta code { font-family: var(--nx-mono); font-size: 13px; }
+.nxk-side { display: flex; align-items: center; gap: 14px; }
+.nxk-stats { display: grid; justify-items: end; gap: 2px; font-size: 13px; color: var(--nx-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.nxk-stats span { display: inline-flex; align-items: center; gap: 6px; }
+.nxk-stats svg { width: 14px; height: 14px; }
+.nxk-acts { display: flex; gap: 8px; }
+.nasx .nxk-acts .nxr-btn { min-height: 40px; }
+.nxk-empty { padding: 44px 20px; text-align: center; color: var(--nx-muted); font-size: 14px; }
+.nxk-rank { list-style: none; margin: 0; padding: 0; display: grid; }
+.nxk-rank li { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--nx-line); font-size: 14.5px; cursor: pointer; }
+.nxk-rank li:first-child { border-top: 0; padding-top: 0; }
+.nxk-rank li:hover b { text-decoration: underline; text-underline-offset: 4px; }
+.nxk-rank i { font-style: normal; font-family: var(--nx-mono); font-size: 13px; color: var(--nx-muted); }
+.nxk-rank a { color: inherit; text-decoration: none; }
+.nxk-rank b { font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nxk-rank em { font-style: normal; font-family: var(--nx-mono); font-size: 13px; color: var(--nx-soft); }
+.nxk-card { padding: 24px; border-radius: 24px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.nxk-card > h2 { margin: 0; }
+
+/* หน้าบทความ */
+.nxk-art { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+.nxk-art > * { min-width: 0; }
+.nxk-aside { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; position: sticky; top: 12px; }
+.nxk-lead { margin: 0; padding: 14px 18px; border-radius: 18px; background: rgb(var(--nx-w) / 0.05); font-size: 15.5px; line-height: 1.7; color: var(--nx-soft); }
+.nxk-body.nx-card { padding: 32px 36px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+.nxk-files { display: flex; flex-wrap: wrap; gap: 10px; padding-top: 18px; border-top: 1px solid var(--nx-line); }
+.nxk-file { display: grid; place-items: center; align-content: center; gap: 4px; width: 96px; height: 96px; border-radius: 18px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.05); color: var(--nx-soft); font-size: 13px; text-align: center; text-decoration: none; padding: 6px; }
+.nxk-file:hover { border-color: var(--nx-text); }
+.nxk-file svg { width: 22px; height: 22px; }
+.nxk-file.img { background: linear-gradient(135deg, rgb(var(--nx-w) / 0.08), rgb(var(--nx-w) / 0.02)); font-family: var(--nx-mono); font-size: 12px; color: var(--nx-muted); }
+.nxk-tags { display: flex; flex-wrap: wrap; gap: 8px; }
+.nxk-tags .nxr-tag { display: inline-flex; align-items: center; gap: 6px; padding: 3px 12px; }
+.nxk-tags svg { width: 12px; height: 12px; }
+.nxk-sw { display: grid; grid-template-columns: 1fr 1fr; padding: 3px; border-radius: 999px; background: rgb(var(--nx-w) / 0.06); border: 1px solid var(--nx-line); }
+/* ปุ่มในการ์ดของ .nxr-detail โดนกฎปุ่มทั่วไปของ nx-requests.css (ขอบ+พื้น+padding 18px) ทับ — ต้องเขียนให้ specificity สูงกว่า (บทเรียนเดียวกับ .nxp-kind) */
+.nasx .nxr-detail .nx-card .nxk-sw button:not(.nxr-do):not([role="combobox"]):not([role="checkbox"]) { min-height: 40px; padding: 0 12px; border: 0; border-radius: 999px; background: none; font-size: 14px; color: var(--nx-soft); transition: background .2s, color .2s; }
+.nasx .nxr-detail .nx-card .nxk-sw button[aria-pressed="true"]:not(.nxr-do):not([role="combobox"]):not([role="checkbox"]) { background: var(--nx-inv); color: var(--nx-inv-text); font-weight: 500; }
+.nasx .nxr-detail .nx-card .nxk-edtabs button:not(.nxr-do):not([role="combobox"]):not([role="checkbox"]) { min-height: 40px; padding: 7px 16px; border: 0; border-radius: 999px; background: none; }
+.nasx .nxr-detail .nx-card .nxk-edtabs button[aria-pressed="true"]:not(.nxr-do):not([role="combobox"]):not([role="checkbox"]) { background: var(--nx-inv); color: var(--nx-inv-text); font-weight: 500; }
+.nasx .nxr-detail .nx-card .nxk-chips button:not(.nxr-do):not([role="combobox"]):not([role="checkbox"]) { min-height: 28px; width: 28px; padding: 0; border: 0; border-radius: 50%; background: none; }
+.nasx .nxr-detail .nx-card .nxk-thumb button:not(.nxr-do):not([role="combobox"]):not([role="checkbox"]) { min-height: 32px; width: 32px; padding: 0; border: 1px solid var(--nx-line-hi); border-radius: 50%; background: var(--nx-surface); }
+.nasx .nxr-detail .nx-card .nxk-picked button:not(.nxr-do):not([role="combobox"]):not([role="checkbox"]) { min-height: 44px; width: 44px; padding: 0; border: 0; border-radius: 50%; background: none; }
+.nasx .nxr-detail .nx-card button.nxk-fdrop:not(.nxr-do):not([role="combobox"]):not([role="checkbox"]) { min-height: 150px; padding: 20px; border: 2px dashed var(--nx-line-hi); border-radius: 22px; background: none; font-size: 14px; }
+.nasx .nxr-detail .nx-card button.nxk-fdrop:hover:not(.nxr-do):not([role="combobox"]):not([role="checkbox"]) { background: color-mix(in srgb, var(--nx-info) 7%, transparent); border-color: var(--nx-info); }
+.nxk-pubnow { display: flex; align-items: center; gap: 10px; font-size: 14px; }
+.nxk-share { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px 12px; padding: 12px 12px 12px 16px; border-radius: 16px; background: rgb(var(--nx-w) / 0.05); }
+.nxk-share code { font-family: var(--nx-mono); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nxk-share small { grid-column: 1 / -1; font-size: 13px; color: var(--nx-muted); line-height: 1.5; }
+
+/* เนื้อหา Markdown แบบอ่านยาว — ตัวแสดง Markdown ของธีม nx (.nxk-md) */
+.nxk-md { font-size: 16px; line-height: 1.85; color: var(--nx-soft); overflow-wrap: anywhere; }
+.nxk-md > * { margin: 0; }
+.nxk-md > * + * { margin-top: 16px; }
+.nxk-md h1, .nxk-md h2, .nxk-md h3 { color: var(--nx-text); font-weight: 500; line-height: 1.4; letter-spacing: -0.01em; text-wrap: balance; }
+.nxk-md h1 { font-size: 26px; margin-top: 32px; }
+.nxk-md h2 { font-size: 21px; margin-top: 30px; padding-top: 18px; border-top: 1px solid var(--nx-line); }
+.nxk-md > h1:first-child, .nxk-md > h2:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+.nxk-md h3 { font-size: 17.5px; margin-top: 24px; }
+.nxk-md strong { color: var(--nx-text); font-weight: 600; }
+.nxk-md a { color: var(--nx-info); text-decoration: underline; text-underline-offset: 3px; }
+.nxk-md ul, .nxk-md ol { list-style: none; padding: 0; display: grid; gap: 10px; }
+.nxk-md ul li { position: relative; padding-left: 22px; }
+.nxk-md ul li::before { content: ""; position: absolute; left: 4px; top: 0.85em; width: 6px; height: 6px; border-radius: 50%; background: var(--nx-muted); }
+.nxk-md ol { counter-reset: s; }
+.nxk-md ol li { counter-increment: s; position: relative; padding-left: 44px; min-height: 30px; }
+.nxk-md ol li::before { content: counter(s); position: absolute; left: 0; top: 0.3em; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.05); color: var(--nx-text); font-family: var(--nx-mono); font-size: 13px; line-height: 1; }
+.nxk-md code { font-family: var(--nx-mono); font-size: 0.86em; padding: 2px 7px; border-radius: 7px; background: rgb(var(--nx-w) / 0.08); color: var(--nx-text); }
+.nxk-md pre { padding: 14px 18px; border-radius: 16px; border: 1px solid var(--nx-line); background: rgb(var(--nx-w) / 0.04); overflow-x: auto; line-height: 1.6; }
+.nxk-md pre code { padding: 0; background: none; font-size: 13.5px; }
+.nxk-md blockquote { padding: 14px 18px; border-radius: 16px; border: 1px solid color-mix(in srgb, var(--nx-warn) 40%, transparent); background: color-mix(in srgb, var(--nx-warn) 8%, transparent); color: var(--nx-text); font-size: 15px; line-height: 1.7; }
+.nxk-md blockquote strong { color: var(--nx-warn); }
+.nxk-md .tw { overflow-x: auto; border-radius: 16px; border: 1px solid var(--nx-line); }
+.nxk-md table { width: 100%; border-collapse: collapse; font-size: 14.5px; min-width: 460px; }
+.nxk-md th { text-align: left; font-weight: 500; font-size: 13px; color: var(--nx-muted); padding: 11px 16px; border-bottom: 1px solid var(--nx-line); white-space: nowrap; }
+.nxk-md td { padding: 11px 16px; border-top: 1px solid var(--nx-line); vertical-align: top; }
+.nxk-md tbody tr:first-child td { border-top: 0; }
+.nxk-md hr { border: 0; border-top: 1px solid var(--nx-line); }
+.nxk-pre { color: var(--nx-muted); }
+
+/* ฟอร์มเขียนบทความ */
+.nxk-formhead { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.nxk-editor { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+.nxk-editor > * { min-width: 0; }
+.nxk-editor textarea { min-height: 440px; }
+.nxk-pane { min-height: 440px; max-height: 640px; overflow: auto; padding: 22px 24px; border-radius: 18px; border: 1px solid var(--nx-line); background: rgb(var(--nx-w) / 0.02); }
+.nxk-edtabs { display: none; }
+.nxk-edtabs button { flex: 1 1 0; }
+.nxk-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.nxk-chips .nxr-tag { display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px 2px 12px; }
+.nxk-chips button { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; color: var(--nx-muted); }
+.nxk-chips button:hover { background: rgb(var(--nx-w) / 0.1); color: var(--nx-crit); }
+.nxk-chips svg { width: 12px; height: 12px; }
+.nxk-drop { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 16px; border-radius: 20px; border: 2px dashed var(--nx-line-hi); transition: border-color .2s, background .2s; }
+.nxk-drop.over { border-color: var(--nx-info); background: color-mix(in srgb, var(--nx-info) 7%, transparent); }
+.nxk-drop > p { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 13.5px; color: var(--nx-muted); }
+.nxk-drop > p svg { width: 16px; height: 16px; flex: none; }
+.nxk-thumbs { display: flex; flex-wrap: wrap; gap: 12px; }
+.nxk-thumb { position: relative; }
+.nxk-thumb .nxk-file { width: 88px; height: 88px; }
+.nxk-thumb button { position: absolute; right: -8px; top: -8px; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--nx-line-hi); background: var(--nx-surface); color: var(--nx-muted); }
+.nxk-thumb button:hover { color: var(--nx-crit); }
+.nxk-thumb button svg { width: 13px; height: 13px; }
+.nxk-switch { position: relative; display: flex; align-items: flex-start; gap: 14px; min-height: 44px; cursor: pointer; font-size: 14.5px; }
+.nxk-switch input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.nxk-switch .tr { flex: none; position: relative; width: 48px; height: 28px; margin-top: 1px; border-radius: 999px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.08); transition: background .2s; }
+.nxk-switch .tr::after { content: ""; position: absolute; left: 3px; top: 3px; width: 20px; height: 20px; border-radius: 50%; background: var(--nx-muted); transition: transform .2s, background .2s; }
+.nxk-switch input:checked + .tr { background: color-mix(in srgb, var(--nx-ok) 28%, transparent); border-color: color-mix(in srgb, var(--nx-ok) 60%, transparent); }
+.nxk-switch input:checked + .tr::after { transform: translateX(20px); background: var(--nx-ok); }
+.nxk-switch input:focus-visible + .tr { outline: 2px solid var(--nx-info); outline-offset: 3px; }
+.nxk-switch span.t { display: grid; gap: 2px; }
+.nxk-switch span.t small { font-size: 13px; color: var(--nx-muted); line-height: 1.5; }
+.nxk-actions { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.nasx .nxk-actions .nxr-btn { min-height: 48px; justify-content: center; font-size: 14.5px; }
+
+/* สร้างจากคู่มือ (AI) */
+.nxk-ai { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; max-width: 900px; width: 100%; }
+.nxk-fdrop { display: grid; place-items: center; gap: 8px; min-height: 150px; padding: 20px; border-radius: 22px; border: 2px dashed var(--nx-line-hi); text-align: center; color: var(--nx-muted); font-size: 14px; width: 100%; transition: border-color .2s, background .2s; }
+.nxk-fdrop:hover, .nxk-fdrop.over { border-color: var(--nx-info); background: color-mix(in srgb, var(--nx-info) 7%, transparent); }
+.nxk-fdrop svg { width: 26px; height: 26px; }
+.nxk-picked { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 20px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.04); }
+.nxk-picked .nxk-ic { width: 48px; height: 48px; border-radius: 14px; }
+.nxk-picked b { display: block; font-weight: 500; font-size: 14.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nxk-picked span { font-size: 13px; color: var(--nx-muted); }
+.nxk-picked button { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; color: var(--nx-muted); }
+.nxk-picked button:hover { color: var(--nx-crit); background: rgb(var(--nx-w) / 0.07); }
+.nxk-picked button svg { width: 16px; height: 16px; }
+.nxk-gen { display: flex; flex-wrap: wrap; gap: 10px; }
+.nasx .nxk-gen .nxr-btn { white-space: normal; text-align: center; justify-content: center; }
+.nasx .nxk-gen .nxr-btn { min-height: 48px; padding-inline: 22px; font-size: 14.5px; }
+.nxk-gen .nxr-btn svg { width: 16px; height: 16px; }
+.nxk-spin { width: 16px; height: 16px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: nxk-spin .8s linear infinite; }
+@keyframes nxk-spin { to { transform: rotate(360deg); } }
+.nxk-draft { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.nxk-draft .k { font-size: 13px; color: var(--nx-muted); }
+.nxk-draft .v { font-size: 17px; font-weight: 500; line-height: 1.5; }
+
+@container nxr (max-width: 1100px) { .nxk-grid { grid-template-columns: minmax(0, 1fr); } .nxk-art { grid-template-columns: minmax(0, 1fr); } .nxk-aside { position: static; } }
+@container nxr (max-width: 860px) {
+  .nxk-tools { justify-content: flex-start; width: 100%; }
+  .nxk-search { flex: 1 1 100%; }
+  .nxk-row { grid-template-columns: 44px minmax(0, 1fr); padding: 16px; }
+  .nxk-side { grid-column: 1 / -1; justify-content: space-between; flex-wrap: wrap; }
+  .nxk-stats { justify-items: start; grid-auto-flow: column; gap: 14px; }
+  .nxk-body.nx-card { padding: 22px 20px; }
+  .nxk-editor { grid-template-columns: minmax(0, 1fr); }
+  .nxk-edtabs { display: inline-flex; }
+  .nxk-editor .nxk-pane, .nxk-editor textarea { display: none; }
+  .nxk-editor[data-tab="edit"] textarea, .nxk-editor[data-tab="view"] .nxk-pane { display: block; }
+  .nxk-editor textarea, .nxk-pane { min-height: 360px; }
+}
+@container nxr (max-width: 560px) { .nxk-md { font-size: 15.5px; } .nxk-md ol li { padding-left: 40px; } }
+@media (max-width: 860px) {
+  .nasx .nxr-detail .nx-card .nxk-chips button:not(.nxr-do):not([role="combobox"]):not([role="checkbox"]), .nasx .nxr-detail .nx-card .nxk-thumb button:not(.nxr-do):not([role="combobox"]):not([role="checkbox"]) { width: 44px; min-height: 44px; }
+  .nasx .nxr-detail .nx-card .nxk-thumb button:not(.nxr-do):not([role="combobox"]):not([role="checkbox"]) { right: -14px; top: -14px; }
+  .nasx .nxr-detail .nx-card .nxk-edtabs button:not(.nxr-do):not([role="combobox"]):not([role="checkbox"]), .nasx .nxr-detail .nx-card .nxk-sw button:not(.nxr-do):not([role="combobox"]):not([role="checkbox"]) { min-height: 44px; }
+  .nxk-chips .nxr-tag { padding-right: 0; }
+}
+@media (max-width: 860px) { .nasx .nxk-bar .nx-seg button, .nasx .nxk-sw button { min-height: 44px; } .nasx .nxk-acts .nxr-btn { min-height: 44px; } }
+
+/* ส่วนเนื้อหาของฟอร์มเต็มความกว้าง (พิมพ์/ดูตัวอย่างคู่กัน) — ไม่แบ่งซ้าย-ขวาแบบส่วนอื่น */
+.nxp-sec.nxk-wide { grid-template-columns: minmax(0, 1fr); }
+.nxk-spin-b { width: 16px; height: 16px; flex: none; }
+@media print {
+  .nxk-noprint { display: none !important; }
+  .nxk-body.nx-card { border: 0; box-shadow: none; padding: 0; background: none; }
+  .nxk-md { font-size: 12pt; color: #000; }
+}
+.nxk-file { position: relative; overflow: hidden; }
+.nxk-file img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.nxk-file.img { padding: 0; }
+.nxk-share .nxr-btn svg, .nxk-card .nxr-btn svg, .nxk-acts .nxr-btn svg { width: 14px; height: 14px; flex: none; }
+.nxk-card > .nxr-btn { justify-self: start; }
+.nxp-sk-sum { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; }

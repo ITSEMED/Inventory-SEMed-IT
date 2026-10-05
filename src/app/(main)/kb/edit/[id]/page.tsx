@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getSignedUrls } from "@/lib/media";
 import { KbArticleForm } from "@/components/kb/kb-article-form";
+import { nxFontVars } from "@/styles/nx-fonts";
+import { NxFx } from "@/components/nx/nx-fx";
 
 export const dynamic = "force-dynamic";
 
@@ -34,17 +36,22 @@ export default async function KbEditPage({ params }: { params: Promise<{ id: str
 
   return (
     <PageShell title="แก้ไขบทความ" subtitle={article.articleCode}>
-      <KbArticleForm
-      publicBaseUrl={siteUrl()}
-      categories={categories.map((c) => ({ id: c.id, nameTh: c.name }))}
-      allTags={tags.map((t) => t.name)}
-      article={{
-        id: article.id, publicToken: article.publicToken, title: article.title, summary: article.summary,
-        contentMd: article.contentMd, published: article.published, kbCategoryId: article.kbCategoryId,
-        attachments: article.attachments.map((a) => ({ id: a.id, fileName: a.fileName, contentType: a.contentType, url: signed[a.filePath] ?? null })),
-        tags: article.tags.map((t) => t.tag.name),
-      }}
-      />
+      <div className={nxFontVars}>
+        <div className="nasx">
+          <NxFx />
+          <KbArticleForm
+            publicBaseUrl={siteUrl()}
+            categories={categories.map((c) => ({ id: c.id, nameTh: c.name }))}
+            allTags={tags.map((t) => t.name)}
+            article={{
+              id: article.id, publicToken: article.publicToken, title: article.title, summary: article.summary,
+              contentMd: article.contentMd, published: article.published, kbCategoryId: article.kbCategoryId,
+              attachments: article.attachments.map((a) => ({ id: a.id, fileName: a.fileName, contentType: a.contentType, url: signed[a.filePath] ?? null })),
+              tags: article.tags.map((t) => t.tag.name),
+            }}
+          />
+        </div>
+      </div>
     </PageShell>
   );
 }

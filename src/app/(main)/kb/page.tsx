@@ -4,6 +4,8 @@ import { PageShell } from "@/components/layout/page-shell";
 import { getSignedUrls } from "@/lib/media";
 import { KbList, type KbArticleCard, type KbCategoryOpt } from "@/components/kb/kb-list";
 import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
+import { nxFontVars } from "@/styles/nx-fonts";
+import { NxFx } from "@/components/nx/nx-fx";
 
 export const dynamic = "force-dynamic";
 
@@ -46,6 +48,7 @@ const getCachedKbData = unstable_cache(
     const cards: CachedKbCard[] = articles.map((a) => ({
       id: a.id, publicToken: a.publicToken, articleCode: a.articleCode, title: a.title, summary: a.summary, contentMd: a.contentMd,
       published: a.published, kbCategoryId: a.kbCategoryId, kbCategoryName: a.kbCategory?.name ?? null, viewCount: a.viewCount,
+      helpfulCount: a.helpfulCount, notHelpfulCount: a.notHelpfulCount,
       attachments: a.attachments.map((x) => ({ id: x.id, fileName: x.fileName, contentType: x.contentType, filePath: x.filePath })),
       tags: a.tags.map((t) => t.tag.name),
     }));
@@ -56,7 +59,7 @@ const getCachedKbData = unstable_cache(
 
     return { cards, categoryOpts };
   },
-  ["kb-list-data"],
+  ["kb-list-data-v2"],
   { revalidate: 60, tags: [PAGE_CACHE_TAGS.kb] }
 );
 
@@ -74,12 +77,17 @@ export default async function KbListPage() {
 
   return (
     <PageShell title="คลังความรู้ (KEDB)" subtitle="เอกสารวิธีแก้ปัญหาต่อรุ่นอุปกรณ์ — ปริ้น QR ไปแปะเครื่องได้ทันที ไม่ต้องล็อกอินสแกน">
-      <KbList
-        articles={cards}
-        categories={categoryOpts}
-        topViewed={topViewed}
-        publicBaseUrl={base}
-      />
+      <div className={nxFontVars}>
+        <div className="nasx">
+          <NxFx />
+          <KbList
+            articles={cards}
+            categories={categoryOpts}
+            topViewed={topViewed}
+            publicBaseUrl={base}
+          />
+        </div>
+      </div>
     </PageShell>
   );
 }

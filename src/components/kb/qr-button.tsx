@@ -5,9 +5,13 @@ import { toast } from "sonner";
 import { QrCode, Printer, Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { NX_DIALOG } from "@/components/design/design-actions";
 
-/** ปุ่มสร้าง QR code สำหรับปริ้นแปะเครื่อง — สแกนแล้วเข้าหน้าเอกสารสาธารณะ /kb/[token] ทันที */
-export function QrButton({ url, title }: { url: string; title: string }) {
+/**
+ * ปุ่มสร้าง QR code สำหรับปริ้นแปะเครื่อง — สแกนแล้วเข้าหน้าเอกสารสาธารณะ /kb/[token] ทันที
+ * `nx` = ใช้ในหน้าธีม nx (ปุ่มแคปซูล .nxr-btn + หน้าต่างสีกลางของธีม) · ไม่ใส่ = หน้าตาเดิม (หน้าสต็อกยังใช้อยู่)
+ */
+export function QrButton({ url, title, nx = false, label = "QR Code" }: { url: string; title: string; nx?: boolean; label?: string }) {
   const [open, setOpen] = useState(false);
   const [dataUrl, setDataUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -41,11 +45,17 @@ export function QrButton({ url, title }: { url: string; title: string }) {
 
   return (
     <>
-      <Button variant="outline" size="sm" className="gap-1.5 text-xs" onClick={openDialog}>
-        <QrCode className="h-3.5 w-3.5" aria-hidden="true" /> QR Code
-      </Button>
+      {nx ? (
+        <button type="button" className="nxr-btn" onClick={openDialog} aria-label={`QR Code ของ ${title}`}>
+          <QrCode aria-hidden="true" />{label}
+        </button>
+      ) : (
+        <Button variant="outline" size="sm" className="gap-1.5 text-xs" onClick={openDialog}>
+          <QrCode className="h-3.5 w-3.5" aria-hidden="true" /> QR Code
+        </Button>
+      )}
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="flex max-w-sm flex-col items-center gap-4">
+        <DialogContent className={nx ? `${NX_DIALOG} flex max-w-sm flex-col items-center gap-4` : "flex max-w-sm flex-col items-center gap-4"}>
           <DialogHeader><DialogTitle>QR Code — {title}</DialogTitle></DialogHeader>
           {loading ? (
             <div className="flex h-64 w-64 items-center justify-center rounded-xl border border-border bg-muted/30 text-xs text-muted-foreground">กำลังสร้าง…</div>
