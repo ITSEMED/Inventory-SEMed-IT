@@ -485,6 +485,8 @@ Single-context: root `CONTEXT.md` + `docs/adr/`. See `docs/agents/domain.md`.
 | แบบที่ผู้ใช้อนุมัติ (mockup) | `docs/mockups/` |
 | **handoff เก่าทั้งหมด (ก.ค.–4 ต.ค. 2569)** — ค้นด้วย `grep` เมื่อต้องการที่มาของงานเก่า ห้ามอ่านทั้งไฟล์ (~950 KB) | `docs/handoff-archive.md` |
 
+คอมเมนต์ในโค้ด/migration ที่เขียนว่า "ดู CLAUDE.md handoff …" หรืออ้างหัวข้อที่ไม่มีในไฟล์นี้ (เช่น "แยกหน้า HIS/CRM", "กลไกหยุดนาฬิกา", "โมดูล KPI ส่วนที่ 3") — เนื้อหานั้นอยู่ใน `docs/handoff-archive.md` ค้นด้วยคำในคอมเมนต์ · ห้ามแก้ไฟล์ migration เก่าเพื่อเปลี่ยนคอมเมนต์ (checksum)
+
 ---
 
 ## กติกาถาวรและกับดัก (สรุปจาก handoff ทุกรอบ — ต้องทำตามเสมอ)
@@ -569,7 +571,7 @@ Single-context: root `CONTEXT.md` + `docs/adr/`. See `docs/agents/domain.md`.
 
 ### 2569-10-05 — งานถัดไป: ย้าย `/design` (งานสั่งทำกราฟิก) เข้าธีม nx
 
-**สถานะ**: ทุกงานก่อนหน้า commit + push แล้ว ไม่มี migration ค้าง · รอบนี้ไม่ได้แก้โค้ด — ย้าย handoff เก่า 72 หัวข้อออกจากไฟล์นี้ไป `docs/handoff-archive.md` (ไฟล์นี้ลดจาก ~990 KB เหลือ ~50 KB)
+**สถานะ**: ทุกงานก่อนหน้า commit + push แล้ว ไม่มี migration ค้าง · รอบนี้ไม่ได้แก้โค้ด — ย้าย handoff เก่า 72 หัวข้อออกจากไฟล์นี้ไป `docs/handoff-archive.md` (ไฟล์นี้ลดจาก ~990 KB เหลือ ~62 KB · ตรวจแล้วข้อความเดิมอยู่ครบทุกบรรทัด)
 
 **หน้าที่ย้ายธีม nx แล้ว**: shell · `/dashboard` · `/today` · `/calendar` · `/alerts` · `/assistant` · `/network/nas` · `/service-desk-overview` · คำร้อง (`/repairs/requests`, `/his`, `/crm` + หน้ารายละเอียด) · `/repairs/dispatch` · ประวัติคำร้อง 3 หน้า
 
