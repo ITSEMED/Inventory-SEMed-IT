@@ -520,20 +520,21 @@ Single-context: root `CONTEXT.md` + `docs/adr/`. See `docs/agents/domain.md`.
 - สิทธิ์ใหม่ต้องมี migration เติมให้บทบาทเดิม
 
 ### หมวดแจ้งเตือน — เพิ่ม 1 หมวดต้องแก้ครบทุกจุด (commit แยก)
-`alerts/registry.ts` + `registry.test.ts` (ตัวเลขจำนวนหมวด) · `alerts.ts` (query ต่อท้าย `Promise.all` **เป็นตัวสุดท้ายเสมอ** — destructuring เป็น positional) · `components/alerts/nx-alerts.tsx` (type `AlertsData`) · `alerts/page.tsx` · `today-board.tsx` + `today/page.tsx` · `actions/alerts.ts` (`getAlertPulse`) · `dashboard/page.tsx` — ห้ามเพิ่ม cron ตัวที่ 3 (Vercel จำกัด 2)
+`alerts/registry.ts` + `registry.test.ts` (ตัวเลขจำนวนหมวด ตอนนี้ 38) · `alerts.ts` (ชนิด `Alerts` + query — ให้เขียนเป็น **query แยกหลัง `Promise.all`** แบบ `waitingPartsRows`; ถ้าจะใส่ใน `Promise.all` ต้องต่อท้ายเป็นตัวสุดท้ายเท่านั้น เพราะ destructuring เป็น positional) · `components/alerts/nx-alerts.tsx` (type `AlertsData`) · `alerts/page.tsx` · `today-board.tsx` + `today/page.tsx` · `actions/alerts.ts` (`getAlertPulse`) · `dashboard/page.tsx` — ห้ามเพิ่ม cron ตัวที่ 3 (Vercel จำกัด 2)
 
 ### เวลา, SLA, คำร้อง (นิยามเต็มใน `CONTEXT.md` → Service desk)
-- เวลาทำการ: `src/lib/business-hours.ts` เป็นแหล่งเดียว (จ.–ส. 09:00–17:00 หักพักเที่ยง = 420 นาที/วัน, วันหยุดกรอกที่ `/settings/service-desk`) **ห้ามคำนวณเวลา SLA เองหรือ hardcode วันหยุด**
-- เส้นตาย: `mergeStreamSla()` (`src/lib/stream-sla.ts`) เท่านั้น หน่วย **นาทีทำการ** · ตอบรับและแก้เสร็จเริ่มนับพร้อมกันที่ `createdAt` · หยุดนาฬิกา: IT ที่ `converted` (`handedOffAt ?? closedAt`), HIS/CRM ที่ `testing`, ช่วงรออะไหล่หักด้วย `work-pause.ts`
+- เวลาทำการ: `src/lib/business-hours.ts` เป็นแหล่งเดียว · ค่าจริงอยู่ใน AppSetting ตั้งที่ `/settings/service-desk` (ตอนนี้ จ.–ส. 09:00–17:00 พัก 12:00–13:00 = 420 นาที/วัน; ค่า default ในโค้ดคือ 08:00–17:00 ไม่มีพัก ใช้เมื่อไม่มีค่าใน DB) · วันหยุดองค์กรกรอกที่หน้าเดียวกัน **ห้ามคำนวณเวลา SLA เองหรือ hardcode วันหยุด/จำนวนนาทีต่อวัน** (ใช้ `minutesPerDay(cfg)`)
+- เส้นตาย: จำนวนนาทีจาก `mergeStreamSla()` (`src/lib/stream-sla.ts`) แล้วคิดวันครบกำหนดด้วย `resolveDueDate()`/`respondDueDate()` (`src/lib/request-priority.ts`) เท่านั้น หน่วย **นาทีทำการ** · ตอบรับและแก้เสร็จเริ่มนับพร้อมกันที่ `createdAt` (ยกเว้นเปลี่ยนความสำคัญแล้วเส้นตายใหม่เลยไปแล้ว → นับจาก `priorityChangedAt` — "Deadline re-basing" ใน `CONTEXT.md`) · หยุดนาฬิกา: IT ที่ `converted` (`handedOffAt ?? closedAt`), HIS/CRM ที่ `testing`, ช่วงรออะไหล่หักด้วย `work-pause.ts`
 - ค่า SLA ที่ผู้ใช้กำหนด (สูง/กลาง/ต่ำ นาที) **ห้ามเปลี่ยน**: IT ตอบรับ 60/120/240 · แก้เสร็จ 120/240/480 | HIS, CRM ตอบรับ 60/120/180 · แก้เสร็จ 480/960/3360
 - ช่องรับงาน: `IT_SUPPORT_STREAM_ID = 1` · `isProgrammerStream()` (`programmer-workflow.ts`) ห้าม hardcode "his"/"crm" · ขั้นตอนต่อกระดานอยู่ที่ `repairs/requests/workflow.tsx` · ปุ่ม "ขั้นถัดไป" อยู่ที่ `quick-actions.ts` · ใบที่ไม่รับ: `src/lib/request-declined.ts`
-- เปิดใบซ่อมได้เฉพาะคำร้อง IT · `waiting_parts` เฉพาะ IT · `testing` เฉพาะ HIS/CRM · ย้ายช่องแล้วเลขที่ใบไม่เปลี่ยน
+- เปิดใบซ่อมได้เฉพาะคำร้อง IT · `waiting_parts` เฉพาะ IT · `testing` เฉพาะ HIS/CRM · ย้ายช่องแล้วเลขที่ใบไม่เปลี่ยน · ใบที่เปิดใบซ่อมแล้วหรือยกระดับเป็นเหตุขัดข้องแล้ว ย้ายช่องไม่ได้
 - ผู้รับผิดชอบ (`assignedToEmail`, `defaultAssigneeEmail`) อ้าง **`AppUser.email`** ไม่ใช่ `Employee.email` (สะกดต่างกันได้)
 - `priority` คำนวณจาก ผลกระทบ × โอกาสลาม (ADR 0018) ไม่มีใครเลือกเอง
-- ฟอร์มสาธารณะ: ไม่มีช่องเบอร์โทร (ผู้ใช้สั่ง) · จำกัดอัตราแยกต่อช่องรับงาน
+- ฟอร์มสาธารณะ: ไม่ถามเบอร์โทร (ผู้ใช้สั่ง 2569-09-28 — ฟอร์มแจ้งซ่อมปิดช่อง `reporterPhone` ไว้ใน `TicketField`, ฟอร์มอื่นตัดออกจากโค้ด; คอลัมน์ใน DB ยังอยู่) · จำกัดอัตราแยกต่อช่องรับงาน
 
 ### KPI (นิยามเต็มใน `CONTEXT.md` → KPI, ADR 0013/0015)
 - สูตรทั้งหมดอยู่ที่ `src/lib/kpi/compute.ts` — รายงาน/แดชบอร์ดต้องเรียก `computeTicketSla`/`computeRequestAckSla`/`slaPercent` **ห้ามคิด % เองจาก `createdAt`/`closedAt`** · เพิ่มสูตรอัตโนมัติต้องแก้ `AUTO_SOURCES` (`definitions.ts`) คู่กับ `AUTO_CALCULATORS`
+- ชุดที่ใช้ตั้งแต่ ก.ย. 2569 (เป้า): M2 ≥90% · M3 ≤30 นาที · M4 · Q1 100% · P1 ≥90% · G1 ≥90% · G3 5 ชิ้น/เดือน · Y1 ≥1 โครงการ/ปี (`targetScope: "year"`) · M1 เลิกใช้แล้ว (`effectiveTo` ส.ค. 2569) · ชุดเก่า `legacy_*` ใช้ถึง ส.ค. 2569 — เป้าแก้ได้จากหน้าเว็บ ค่าจริงอยู่ในตาราง `KpiMetric`
 - **M2** (IT แก้เสร็จใน SLA): ฐาน = คำร้องที่ *แจ้งเข้า* ในเดือนนั้น, เฉพาะ `it_support` · **P1** (HIS+CRM รวมกัน): วัดที่ `respondedAt` · กฎ 3 กอง: ทันเวลา = ผ่าน · เกิน/ยังไม่เสร็จและเลยเส้นตาย = ไม่ผ่าน · ยังไม่เสร็จและยังไม่เลย = ตัดออกทั้งเศษและส่วน
 - **M3**: เวลาเริ่มดำเนินการเฉลี่ย ≤30 นาที นับเฉพาะ network + cloud (ไม่นับ server) ไม่ใช่ MTTR · **G1**: ส่งงานกราฟิกตรงวันที่ยืนยัน เส้นตายขยายตามเวลาที่หยุดนาฬิกา (เพดาน 10 วันทำการต่อครั้ง) · **G3**: นับงานส่งมอบ คืน 0 ได้ (ไม่ใช่ null) · **Y1**: โครงการ `status=done` **และ** `docStatus=approved` ที่ `completedAt` อยู่ในปี เฉพาะแผนกใน AppSetting `kpi_project_department_ids`
 - ตัวหารเป็น 0 → `null` ไม่ใช่ 0% · สรุปทั้งปีคิดจากผลรวมค่าดิบ ไม่ใช่เฉลี่ยของ % · สถานะงวดห้ามยุบรวม (`pass`/`fail`/`empty`/`unavailable`/`future`/`not_effective`/`no_target`/`annual_target`)
@@ -543,10 +544,11 @@ Single-context: root `CONTEXT.md` + `docs/adr/`. See `docs/agents/domain.md`.
 ### โมดูลอื่น
 - งบ/โครงการ: สูตร %Plan/%Result ที่ `src/lib/budget-project-progress.ts` เท่านั้น · ห้ามขยับ `startDate`/`targetDate` อัตโนมัติ · ทุก query ใส่ `deletedAt: null` · อนุมัติแล้วล็อก
 - ใบซ่อม: `estimatedCost` (ตอนเปิดใบ) แยกจาก `cost` (ค่าจริง เขียนตอนปิดงาน) · ค่าอะไหล่จาก `sumPartsCost()` · ผลการซ่อม "ได้ของทดแทน" ต้องมี S/N (guard ฝั่ง server)
+- ผูกร้านจากชื่อที่พิมพ์: `findOrCreateVendorId()` (`src/lib/vendor-resolve.ts`) ที่เดียว
 - ผู้ติดต่อของร้าน: ตาราง `VendorContact` เท่านั้น ดึงด้วย `orderBy [{isPrimary:"desc"},{id:"asc"}]` ห้ามอ่าน `Vendor.contact/phone/email`
 - seat ของซอฟต์แวร์นับสดด้วย `loadSeatConsumers()` · M365 มาจาก `Employee.m365Plan` (นำเข้าพนักงานจาก Excel ไม่ตั้งค่านี้)
 - Agent: `agent-script-template.ts` ต้องเป็น ASCII ล้วน และ bump `AGENT_CURRENT_VERSION` ทุกครั้งที่แก้ · ดิสก์ USB ไม่เข้า BOM · `Asset.manufacturerBarcode` ไม่ใช้ค้นหาเครื่อง
-- ฟอร์ม/ไดอะล็อก: `DESIGN.md` §7 (error ใต้ช่อง, ปุ่มเปิดเสมอ + guard ฝั่ง server) — เทสต์ `ui-conventions.test.ts` ไม่มี allowlist
+- ฟอร์ม/ไดอะล็อก: `DESIGN.md` §7 (error ใต้ช่อง, ปุ่มเปิดเสมอ + guard ฝั่ง server) — เทสต์ของฟอร์มใน `ui-conventions.test.ts` ไม่มี allowlist (มีเฉพาะ `PALETTE_PENDING` ของสี Tailwind ตายตัว ซึ่งห้ามเพิ่ม)
 - มือถือ: `.tap-target`/`.tap-links` ห้ามใช้คู่กับ `truncate`/`overflow-*` ในตัวเดียวกัน · `DataTable` เป็นการ์ดอัตโนมัติเมื่อ ≥4 คอลัมน์ · ห้ามลบ node ของ toast ด้วยสคริปต์ทดสอบ
 
 ---
@@ -557,7 +559,6 @@ Single-context: root `CONTEXT.md` + `docs/adr/`. See `docs/agents/domain.md`.
 - `/repairs/dispatch`: ปุ่มแนะนำคนถืองานน้อยสุดรวมโปรแกรมเมอร์/กราฟิกด้วย — รอผู้ใช้ตัดสินว่าจะจำกัดเฉพาะคนรับงาน IT ไหม
 - คำร้อง: ยังไม่ได้กด "เปิดใบซ่อม" จนจบบน production · การ์ด "งานนี้ปิดแล้ว" ยืดสูงเกิน · โค้ดไม่มีใครใช้ยังไม่ลบ (`.nxr-steps`, `components/repairs/request-tracker.tsx`, `wf.cardTabs`)
 - NAS (ADR 0026): ผู้ใช้ต้องวาง `scripts/nas-collector/nas-status.sh` บน DSM + รัน `setup.ps1` บนเครื่อง 192.168.1.72 · ยังไม่ทำ: แจ้งเตือน (`nasLowSpace`/`nasDegraded`/`nasOffline`), บันทึกเหตุการณ์, พยากรณ์วันเต็ม
-- ผู้ให้บริการ/สัญญา: เหลือเฟส 4.4/4.5, 5 บางส่วน, 6.2–6.4 (แผนที่ `C:\Users\IT\.claude\plans\https-inventory-se-med-it-vercel-app-ven-declarative-canyon.md`)
 - มาตรฐานฟอร์ม: เทสต์ T6 (หาคอลัมน์ตาย) ยังเปิดไม่ได้ — รอตัดสินคอลัมน์ตาย ~14 ตัว
 - รอผู้ใช้: เปลี่ยนรหัสผ่าน `admin@semed.co.th` · rotate Azure client secret · ตั้ง `VAPID_*` บน Vercel (web push) · บัญชีผู้อนุมัติขั้น 2–4 ของใบขอสิทธิ์ · ประเมิน KPI G1 หลังมีข้อมูลจริง
 
@@ -571,7 +572,7 @@ Single-context: root `CONTEXT.md` + `docs/adr/`. See `docs/agents/domain.md`.
 
 ### 2569-10-05 — งานถัดไป: ย้าย `/design` (งานสั่งทำกราฟิก) เข้าธีม nx
 
-**สถานะ**: ทุกงานก่อนหน้า commit + push แล้ว ไม่มี migration ค้าง · รอบนี้ไม่ได้แก้โค้ด — ย้าย handoff เก่า 72 หัวข้อออกจากไฟล์นี้ไป `docs/handoff-archive.md` (ไฟล์นี้ลดจาก ~990 KB เหลือ ~62 KB · ตรวจแล้วข้อความเดิมอยู่ครบทุกบรรทัด)
+**สถานะ**: ทุกงานก่อนหน้า commit + push แล้ว ไม่มี migration ค้าง · รอบนี้ไม่ได้แก้โค้ด — ย้าย handoff เก่า 72 หัวข้อออกจากไฟล์นี้ไป `docs/handoff-archive.md` (ไฟล์นี้ลดจาก ~990 KB เหลือ ~63 KB · ตรวจแล้วข้อความเดิมอยู่ครบทุกบรรทัด และเทียบกติกาถาวรทุกข้อกับโค้ด/ฐานข้อมูลจริงแล้ว (2569-10-05))
 
 **หน้าที่ย้ายธีม nx แล้ว**: shell · `/dashboard` · `/today` · `/calendar` · `/alerts` · `/assistant` · `/network/nas` · `/service-desk-overview` · คำร้อง (`/repairs/requests`, `/his`, `/crm` + หน้ารายละเอียด) · `/repairs/dispatch` · ประวัติคำร้อง 3 หน้า
 
