@@ -31,9 +31,30 @@ const getCachedDispatchData = unstable_cache(
         include: { department: { select: { name: true } }, convertedTicket: { select: { ticketNo: true, status: true } }, stream: { select: { code: true, name: true, accent: true, slaResolveMinutes: true, slaRespondMinutes: true, slaDefaultMinutes: true } }, comments: { where: { authorEmail: null }, orderBy: { createdAt: "desc" }, take: 1, select: { createdAt: true, authorEmail: true } }, pauses: { select: { startedAt: true, endedAt: true }, orderBy: { startedAt: "asc" } } },
         orderBy: { createdAt: "desc" },
       }),
-      prisma.appUser.findMany({ where: { isActive: true }, orderBy: { fullName: "asc" }, select: { email: true, fullName: true, team: true, level: true } }),
+      prisma.appUser.findMany({
+        where: { isActive: true },
+        orderBy: { fullName: "asc" },
+        select: {
+          email: true, fullName: true, team: true, level: true,
+          roleAssignments: { select: { role: { select: { isSystemAdmin: true, capabilities: { where: { capability: "repair:update" }, select: { capability: true } } } } } },
+        },
+      }),
       loadBusinessHours(),
     ]);
+
+    // "คนรับงาน IT" = มีสิทธิ์ repair:update (สัญญาณเดียวกับ defaultPopupCategories ที่ใช้ตัดสินว่าใครรับคิว IT)
+    // และไม่ใช่เจ้าของ/สำรองของช่องอื่น (HIS/CRM...) — ปุ่มแนะนำคนว่างสุดจึงไม่ชี้ไปที่โปรแกรมเมอร์/กราฟิก
+    // ที่งาน IT ไม่เกี่ยวกับเขา (เลือกมอบให้ใครก็ได้ด้วยมือเหมือนเดิม)
+    const streams = await prisma.requestStream.findMany({
+      where: { deletedAt: null, id: { not: IT_SUPPORT_STREAM_ID } },
+      select: { defaultAssigneeEmail: true, backupAssigneeEmail: true },
+    });
+    const otherStreamOwners = new Set(
+      streams.flatMap((s) => [s.defaultAssigneeEmail, s.backupAssigneeEmail]).filter((e): e is string => !!e).map((e) => e.trim().toLowerCase())
+    );
+    const itReceiverEmails = staff
+      .filter((u) => u.email && !otherStreamOwners.has(u.email.toLowerCase()) && u.roleAssignments.some((a) => a.role.isSystemAdmin || a.role.capabilities.length > 0))
+      .map((u) => u.email);
 
     const now = Date.now();
     // ⚠️ ห้ามเซ็น signed URL ของรูปแนบไว้ตรงนี้ (ข้างใน unstable_cache) — โทเคนอายุแค่ 1 ชม. แต่ cache
@@ -47,14 +68,14 @@ const getCachedDispatchData = unstable_cache(
     // ตอนทดสอบ 2569-09-09) แปลงเป็น DTO (array ธรรมดา) ก่อนคืนค่าเสมอ
     const businessHoursDto = toBusinessHoursDto(bh.config);
 
-    return { cfg, staff, businessHoursDto, rows, now };
+    return { cfg, staff: staff.map(({ roleAssignments: _r, ...s }) => s), itReceiverEmails, businessHoursDto, rows, now };
   },
   ["dispatch-board-data"],
   { revalidate: 20, tags: [PAGE_CACHE_TAGS.serviceRequests] }
 );
 
 export default async function DispatchBoardPage() {
-  const { cfg, staff, businessHoursDto, rows: cachedRows, now } = await getCachedDispatchData();
+  const { cfg, staff, itReceiverEmails, businessHoursDto, rows: cachedRows, now } = await getCachedDispatchData();
   // เซ็นรูปแนบนอก cache ทุกคำขอเสมอ (ดูคำเตือนด้านบน)
   const rows = await signRowAttachments(cachedRows);
 
@@ -64,7 +85,7 @@ export default async function DispatchBoardPage() {
         <div className={nxFontVars}>
           <div className="nasx">
             <NxFx />
-            <DispatchBoardView rows={rows} staff={staff} serverNow={now} labels={{ priority: cfg.priorityLabels, status: cfg.statusLabels }} />
+            <DispatchBoardView rows={rows} staff={staff} itReceiverEmails={itReceiverEmails} serverNow={now} labels={{ priority: cfg.priorityLabels, status: cfg.statusLabels }} />
           </div>
         </div>
       </BusinessHoursProvider>

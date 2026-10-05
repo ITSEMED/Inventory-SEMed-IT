@@ -25,8 +25,8 @@ const clockOf = (r: Row) => (r.respondedAt ? { due: r.dueDate, late: r.overdue, 
  * ปุ่มหลักของแต่ละใบมอบให้ "คนที่เลือกทางขวา" ถ้ายังไม่เลือกจะแนะนำคนที่ถืองานน้อยที่สุด
  * ตัวย่อ class ของหน้านี้คือ nxdp- (ป้าย/ปุ่ม/แถบ SLA ใช้ nxr- ร่วมกับกระดานคำร้อง)
  */
-export function DispatchBoardView({ rows, staff, labels, serverNow }: {
-  rows: Row[]; staff: Staff[]; labels: Labels; serverNow: number;
+export function DispatchBoardView({ rows, staff, itReceiverEmails, labels, serverNow }: {
+  rows: Row[]; staff: Staff[]; itReceiverEmails: string[]; labels: Labels; serverNow: number;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -80,11 +80,11 @@ export function DispatchBoardView({ rows, staff, labels, serverNow }: {
   }, [rows, people]);
   const heldTotal = team.reduce((n, p) => n + p.jobs.length, 0);
   const heldLate = team.reduce((n, p) => n + p.jobs.filter((r) => r.overdue).length, 0);
-  // คนที่ถืองานน้อยที่สุดในบรรดาบัญชีที่ใช้งานอยู่ (เท่ากันเรียงตามชื่อ)
+  // คนที่ถืองานน้อยที่สุดในบรรดา "คนรับงาน IT" ที่ใช้งานอยู่ (เท่ากันเรียงตามชื่อ) — ไม่แนะนำโปรแกรมเมอร์/กราฟิก
   const least = useMemo(() => {
-    const active = team.filter((p) => people.some((x) => x.email === p.email));
+    const active = team.filter((p) => itReceiverEmails.includes(p.email) && people.some((x) => x.email === p.email));
     return active.length ? active.reduce((m, p) => (p.jobs.length < m.jobs.length || (p.jobs.length === m.jobs.length && p.i < m.i) ? p : m)).email : null;
-  }, [team, people]);
+  }, [team, people, itReceiverEmails]);
   const target = pick ?? least;
 
   function give(r: Row, email: string) {
