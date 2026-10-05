@@ -33,7 +33,10 @@ async function auditReq(id: number, action: "create" | "update" | "delete", summ
 /** IT คีย์คำขอแทน (source=internal) — พนักงานเดินมาบอก หรือคีย์ตามใบกระดาษเดิม */
 export async function createAccessRequest(input: AccessRequestCreateInput) {
   const op = await requireCap("access:create");
-  return createAccessRequestCore(input, { source: "internal", createdByEmail: op.email, ipAddress: null });
+  const r = await createAccessRequestCore(input, { source: "internal", createdByEmail: op.email, ipAddress: null });
+  // หน้ารายการครอบด้วย unstable_cache (20 วิ) — ไม่ล้างตรงนี้ใบที่เพิ่งสร้างจะไม่โผล่ในรายการจนกว่าแคชหมดอายุ
+  if (r.ok) revalidate();
+  return r;
 }
 
 /** ผูกคำขอเข้ากับพนักงานจริงในทะเบียน (หรือปล่อยว่าง) — พนักงานใหม่มักยังไม่มีแถวใน Employee ตอนยื่น
