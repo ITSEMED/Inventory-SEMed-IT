@@ -68,7 +68,7 @@ const getCachedDispatchData = unstable_cache(
     // ตอนทดสอบ 2569-09-09) แปลงเป็น DTO (array ธรรมดา) ก่อนคืนค่าเสมอ
     const businessHoursDto = toBusinessHoursDto(bh.config);
 
-    return { cfg, staff: staff.map(({ roleAssignments: _r, ...s }) => s), itReceiverEmails, businessHoursDto, rows, now };
+    return { cfg, staff: staff.map((s) => ({ email: s.email, fullName: s.fullName, team: s.team, level: s.level })), itReceiverEmails, businessHoursDto, rows, now };
   },
   ["dispatch-board-data"],
   { revalidate: 20, tags: [PAGE_CACHE_TAGS.serviceRequests] }

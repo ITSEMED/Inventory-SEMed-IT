@@ -67,12 +67,23 @@ function CancelRepairDialog({ id, open, onOpenChange, pending, start, onCancelle
   );
 }
 
+export type RepairActionsApi = {
+  openReturn: () => void;
+  openCancel: () => void;
+  /** สลับ กำลังซ่อม ↔ รออะไหล่ (ใช้ได้เฉพาะใบที่ไม่ใช่สถานะ "รอส่ง") */
+  toggleWaitingParts: () => void;
+  busy: boolean;
+};
+
 export function RepairActions({
   id, estimatedCost, partsTotal = 0, status, receiverNames = [], departments = [], isComponentTicket = false,
   componentLabel, componentSerialNo, componentType = null, componentAlreadyOut = false, operatorEmail = null,
   repairType = null, initialClaimOutcome = null,
-  assetId, assetDbId, categoryCode,
+  assetId, assetDbId, categoryCode, renderTrigger,
 }: {
+  /** หน้าที่วาดปุ่มเอง (ตาราง /repairs ในธีม nx) ส่งฟังก์ชันนี้มาแทนปุ่มชุดเดิม — ได้ตัวเปิดไดอะล็อก/สลับ
+   * สถานะไปผูกกับปุ่มของตัวเอง ไดอะล็อกรับคืน/ยกเลิกทั้งหมดยังอยู่ที่นี่ที่เดียว ไม่ต้องเขียนซ้ำ */
+  renderTrigger?: (api: RepairActionsApi) => React.ReactNode;
   id: number;
   /** ค่าประมาณการตอนเปิดใบ — โชว์เทียบกับค่าใช้จ่ายจริงตอนปิดงาน (ดู CONTEXT.md "Estimated Cost vs Actual Cost") */
   estimatedCost: number | null;
@@ -260,6 +271,10 @@ export function RepairActions({
   // แทนการเขียน dialog ซ้ำอีกชุด (เดิมมี 2 ก้อนโค้ดฟิลด์เดียวกันเป๊ะ เสี่ยงแก้จุดนึงลืมอีกจุด)
   return (
     <div className="flex flex-wrap items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
+      {renderTrigger ? renderTrigger({
+        openReturn: () => setOpen(true), openCancel: () => setConfirmCancel(true), toggleWaitingParts, busy: pending || waitingPending,
+      }) : (
+      <>
       {waitingPartsButton}
       <Button variant="primary" size="sm" className="gap-1 text-xs" onClick={() => setOpen(true)}>
         <PackageCheck className="h-3.5 w-3.5" /> รับคืน
@@ -270,6 +285,8 @@ export function RepairActions({
         onClick={() => setConfirmCancel(true)}>
         <XCircle className="h-3.5 w-3.5" /> ยกเลิกใบ
       </Button>
+      </>
+      )}
 
       {/* ใบซ่อมชิ้นส่วน — ใช้ ReturnComponentDialog ตัวเดียวกับหน้า BOM (component-bom.tsx) แทนการเขียน
           dialog ซ้ำอีกชุด ปุ่ม "รับคืน" ด้านบนเปิด dialog นี้แทนเมื่อ isComponentTicket */}
