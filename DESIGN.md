@@ -711,7 +711,7 @@ AUDIT_BASE_URL=https://<your-deployment>.vercel.app npx tsx audit/run.ts
 ## 15. ธีมดาร์กมินิมอล (nx) — กำลังย้ายทีละหน้า
 
 เหตุผลและขอบเขต: [`docs/adr/0025-dark-minimal-theme-page-by-page.md`](docs/adr/0025-dark-minimal-theme-page-by-page.md)
-หน้าที่ย้ายแล้ว: `/dashboard`, `/network/nas`, `/today`, `/calendar`, `/alerts`, `/assistant`, `/service-desk-overview` · หน้าอื่นยังเป็น §0 · เปลือกแอป (sidebar/TopBar/Dialog) เป็น §0 ทุกหน้า
+หน้าที่ย้ายแล้ว: `/dashboard`, `/network/nas`, `/today`, `/calendar`, `/alerts`, `/assistant`, `/service-desk-overview`, คำร้อง (`/repairs/requests`, `/his`, `/crm` + หน้ารายละเอียด), `/repairs/dispatch`, ประวัติคำร้อง 3 หน้า · หน้าอื่นยังเป็น §0 · ของที่เด้งทับหน้า (Dialog, DatePicker, toast) เป็น §0 ทุกหน้า
 
 **Shell (2569-10-03)**: sidebar/topbar/ท้ายเมนู/แถบล่างมือถือเป็นธีม nx ทุกหน้า (ADR 0025 ภาคผนวก) — `styles/nx-shell.css` + คลาส `.nxs` ที่ `.app-root`
 ของที่เด้งทับหน้า (Dialog, Select, popover) ยังเป็น §0 · พื้นเนื้อหา = `.nxs-main` (พื้นเดียว + แสงเรืองด้านบน) หน้าในธีมไม่มีกล่องกรอบของตัวเอง
@@ -769,4 +769,4 @@ AUDIT_BASE_URL=https://<your-deployment>.vercel.app npx tsx audit/run.ts
 - ข้อบังคับใน §4, §6, §7, §9, §11, §12 ยังใช้ทั้งหมด (grid `minmax(0, …)`, ห้ามสื่อด้วยสีอย่างเดียว, `loading.tsx`, วันที่/เงิน)
 
 **ย้ายหน้าใหม่เข้าธีม**: ทำ mockup HTML ที่ฝัง `nx-theme.css` ทั้งไฟล์ + ตัวเลขจริงจากระบบ ให้ผู้ใช้อนุมัติก่อน แล้วค่อยเขียนโค้ด
-ยังไม่มีแบบของตาราง/ฟอร์มในธีมนี้ — หน้าที่พึ่ง `DataTable` หรือฟอร์มยาวต้องออกแบบส่วนนั้นก่อน
+มีแบบแล้ว: ตาราง (`.nxsd-tbl`, `.nxr-tbl`), กระดาน (`.nxr-board`), รางขั้นของงาน (`.nxr-rail`), แถวตั้งค่า (`.nxr-set`), เมนูเลื่อนลงสีกลาง (ท้าย `nx-theme.css`) · **ยังไม่มี**: Dialog/หน้าต่าง, ตัวเลือกวันที่, ฟอร์มยาว — หน้าที่พึ่งสิ่งเหล่านี้ต้องออกแบบส่วนนั้นก่อน
