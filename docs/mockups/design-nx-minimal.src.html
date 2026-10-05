@@ -1,0 +1,433 @@
+<title>งานกราฟิก nx แบบ A</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* แบบ A: รายการ = ตัวเลขงานที่ยังไม่ส่ง + เส้นกำหนดส่ง 14 วัน + ตาราง · รายละเอียด = โครงเดียวกับหน้าคำร้อง (รางขั้นของงาน + ขั้นถัดไป | กำหนดส่ง) */
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; }
+:root.dark { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding-inline: 16px; padding-block: 16px 56px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/* ───── src/styles/nx-theme.css ของจริงทั้งไฟล์ ───── */
+/*__NX_THEME__*/
+/* ───── src/components/service-desk/nx-requests.css ของจริงทั้งไฟล์ (ป้าย ปุ่ม ราง แถวตั้งค่า ใช้ร่วมกับคำร้อง) ───── */
+/*__NX_REQ__*/
+
+/* ───── โครงของ mockup (ไม่ใช่ส่วนของหน้า) ───── */
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; max-width: 1560px; margin: 0 auto 14px; }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); max-width: 72ch; line-height: 1.6; }
+.mk-bar button { font: inherit; color: inherit; cursor: pointer; background: none; border: 0; }
+.mk-ctl { display: flex; gap: 8px; flex-wrap: wrap; }
+.mk-frame.on { display: grid; grid-template-columns: 272px minmax(0, 1fr); }
+.mk-side { display: none; }
+.mk-frame.on .mk-side { display: block; border-right: 1px solid var(--nx-line); color: var(--nx-muted); font-size: 13px; padding: 20px; }
+@media (max-width: 900px) { .mk-frame.on { display: block; } .mk-frame.on .mk-side { display: none; } }
+.nxr-bg { background: radial-gradient(70% 380px at 50% 0, var(--nx-halo), transparent 72%); min-height: 80vh; padding-top: 8px; }
+
+/* ───── ของหน้านี้ (ตัวย่อ nxg-) ───── */
+[hidden] { display: none !important; }
+.nxr-st { white-space: nowrap; }
+/* ปุ่มขั้นถัดไปไม่ยืดตามความสูงการ์ด — จัดกลุ่มไว้กลางพื้นที่ที่เหลือ */
+.nxr-dt .nx-card.stage .nxr-acts { grid-auto-rows: auto; align-content: center; }
+.nxg-ctl2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; align-items: end; }
+.nxg-ctl2 label { display: grid; gap: 6px; font-size: 13.5px; color: var(--nx-soft); min-width: 0; }
+.nasx .nxg-ctl2 .nxr-btn { width: 100%; justify-content: center; }
+@container nxr (max-width: 560px) { .nxg-ctl2 { grid-template-columns: minmax(0, 1fr); } }
+.nxg-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: flex-end; }
+.nxg-search { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.04); min-width: min(280px, 100%); }
+.nxg-search input { all: unset; flex: 1; min-width: 0; font-size: 14px; color: var(--nx-text); }
+.nxg-search input::placeholder { color: var(--nx-muted); }
+.nxg-search svg { width: 16px; height: 16px; color: var(--nx-muted); flex: none; }
+.nasx .nxg-chip { min-height: 44px; }
+.nxg-stages { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* เส้นกำหนดส่ง */
+.nxg-axis { padding: 24px; display: grid; gap: 14px; }
+.nxg-axh { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px; }
+.nxg-axh h2 { font-size: 14px; font-weight: 500; color: var(--nx-muted); margin: 0; }
+.nxg-axh span { font-size: 13px; color: var(--nx-muted); }
+.nxg-axh b { font-weight: 500; color: var(--nx-text); }
+.nxg-ax { position: relative; height: 92px; }
+.nxg-ax svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.nxg-ax .line { stroke: var(--nx-line-hi); stroke-width: 1; }
+.nxg-ax .tick { stroke: var(--nx-line); stroke-width: 1; }
+.nxg-ax .off { fill: rgb(var(--nx-w) / 0.035); }
+.nxg-ax .late { fill: color-mix(in srgb, var(--nx-crit) 9%, transparent); }
+.nxg-ax .today { stroke: var(--nx-text); stroke-width: 1.5; }
+.nxg-ax text { font-family: var(--nx-mono); font-size: 12px; fill: var(--nx-muted); }
+.nxg-ax text.t { fill: var(--nx-text); font-family: inherit; font-size: 13px; font-weight: 500; }
+.nxg-ax a circle { transition: r .15s; cursor: pointer; }
+.nxg-ax a:hover circle, .nxg-ax a:focus circle { r: 9; }
+.nxg-ax a:focus { outline: none; }
+.nxg-lgd { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--nx-muted); }
+.nxg-lgd span { display: inline-flex; align-items: center; gap: 8px; }
+.nxg-lgd i { width: 9px; height: 9px; border-radius: 50%; background: var(--c); }
+
+/* ตาราง */
+.nxg-tblw { border-radius: 22px; border: 1px solid var(--nx-line); background: linear-gradient(180deg, var(--nx-card-a), var(--nx-card-b)); box-shadow: var(--nx-sh-1); overflow: hidden; }
+.nxg-tbl { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.nxg-tbl th { text-align: left; font-weight: 400; font-size: 13px; color: var(--nx-muted); padding: 14px 16px; border-bottom: 1px solid var(--nx-line); white-space: nowrap; }
+.nxg-tbl td { padding: 14px 16px; border-top: 1px solid var(--nx-line); font-size: 14px; vertical-align: middle; }
+.nxg-tbl tbody tr:first-child td { border-top: 0; }
+.nxg-tbl tbody tr { cursor: pointer; transition: background .15s; }
+.nxg-tbl tbody tr:hover { background: rgb(var(--nx-w) / 0.04); }
+.nxg-tbl .w-job { width: 31%; } .nxg-tbl .w-who { width: 16%; } .nxg-tbl .w-asg { width: 13%; } .nxg-tbl .w-st { width: 150px; } .nxg-tbl .w-due { width: 13%; } .nxg-tbl .w-act { width: 160px; }
+.nxg-job { display: grid; gap: 4px; min-width: 0; }
+.nxg-job b { font-weight: 500; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nxg-job span { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-size: 13px; color: var(--nx-muted); }
+.nxg-job code { font-family: var(--nx-mono); font-size: 13px; }
+.nxg-2 { display: grid; gap: 2px; min-width: 0; }
+.nxg-2 > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nxg-2 small { font-size: 13px; color: var(--nx-muted); }
+.nxg-2 small.crit { color: var(--nx-crit); font-weight: 500; } .nxg-2 small.warn { color: var(--nx-warn); } .nxg-2 small.ok { color: var(--nx-ok); }
+.nxg-none { color: var(--nx-muted); }
+.nxg-tbl .k { display: none; }
+.nxg-tbl td.c-act { text-align: right; }
+.nasx .nxg-tbl .nxr-btn { min-height: 40px; white-space: nowrap; }
+.nxg-foot { display: flex; justify-content: space-between; gap: 12px; padding: 12px 16px; border-top: 1px solid var(--nx-line); font-size: 13px; color: var(--nx-muted); }
+.nxg-empty { padding: 44px 20px; text-align: center; color: var(--nx-muted); font-size: 14px; }
+
+/* รายละเอียด */
+.nxg-due-n { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.nxg-due-n small { font-size: 14px; color: var(--nx-muted); }
+.nxg-span { display: grid; gap: 8px; }
+.nxg-spanbar { position: relative; height: 14px; border-radius: 7px; background: rgb(var(--nx-w) / 0.07); overflow: hidden; }
+.nxg-spanbar i { position: absolute; top: 0; bottom: 0; }
+.nxg-spanbar .run { background: rgb(var(--nx-w) / 0.34); }
+.nxg-spanbar .pau { background: repeating-linear-gradient(135deg, var(--nx-warn) 0 4px, transparent 4px 8px); opacity: .85; }
+.nxg-spanbar .now { width: 2px; background: var(--nx-text); }
+.nxg-spanax { display: flex; justify-content: space-between; font-family: var(--nx-mono); font-size: 12px; color: var(--nx-muted); }
+.nxg-pauses { list-style: none; margin: 0; padding: 0; display: grid; }
+.nxg-pauses li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 14px; align-items: center; padding: 12px 0; border-top: 1px solid var(--nx-line); }
+.nxg-pauses li:first-child { border-top: 0; padding-top: 0; }
+.nxg-pauses b { font-weight: 500; font-size: 14.5px; }
+.nxg-pauses p { margin: 0; font-size: 13.5px; color: var(--nx-muted); line-height: 1.5; grid-column: 1; }
+.nxg-pauses em { font-style: normal; font-family: var(--nx-mono); font-size: 13px; color: var(--nx-soft); white-space: nowrap; }
+.nxg-pauses em.open { color: var(--nx-warn); font-weight: 500; }
+.nxg-desc { margin: 0; font-size: 15px; line-height: 1.7; white-space: pre-wrap; color: var(--nx-soft); }
+.nxg-refs { display: flex; flex-wrap: wrap; gap: 10px; }
+.nxg-refs span { display: grid; place-items: center; width: 88px; height: 88px; border-radius: 16px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.05); font-size: 12px; color: var(--nx-muted); font-family: var(--nx-mono); }
+.nxg-files { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.nxg-files li { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 14px; border: 1px solid var(--nx-line); font-size: 14px; }
+.nxg-files li::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--nx-ok); flex: none; }
+.nxg-sel { position: relative; display: flex; flex: 1 1 0; min-width: 0; }
+.nxg-sel select, .nxg-in { appearance: none; font: inherit; font-size: 14px; color: var(--nx-text); width: 100%; height: 44px; padding: 0 36px 0 14px; border-radius: 14px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.04); }
+.nxg-in { padding-right: 14px; color-scheme: inherit; }
+textarea.nxg-in { height: auto; min-height: 88px; padding: 10px 14px; resize: vertical; line-height: 1.6; }
+.nxg-sel::after { content: ""; position: absolute; right: 15px; top: 50%; width: 7px; height: 7px; border-right: 1.5px solid var(--nx-muted); border-bottom: 1.5px solid var(--nx-muted); transform: translateY(-70%) rotate(45deg); pointer-events: none; }
+.nxg-sel select option { color: #0f1419; background: #fff; }
+.nasx .nxg-dbtn { min-height: 44px; }
+
+/* หน้าต่าง (ข้อเสนอแบบ nx — ตอนนี้ของจริงยังเป็นธีมเดิม) */
+.nxg-ov { position: fixed; inset: 0; z-index: 50; display: none; place-items: center; padding: 16px; background: rgb(0 0 0 / 0.55); backdrop-filter: blur(6px); }
+.nxg-ov.on { display: grid; }
+.nxg-dlg { width: min(480px, 100%); display: grid; gap: 18px; padding: 26px; border-radius: 26px; border: 1px solid var(--nx-line-hi); background: var(--page-bg); background-image: linear-gradient(180deg, var(--nx-card-a), var(--nx-card-b)); box-shadow: var(--nx-sh-pop); color: var(--nx-text); animation: nxg-pop .22s cubic-bezier(.2, .8, .2, 1); }
+@keyframes nxg-pop { from { opacity: 0; transform: translateY(10px) scale(.98); } }
+.nxg-dlg h3 { margin: 0; font-weight: 500; font-size: 18px; }
+.nxg-dlg > p { margin: -10px 0 0; font-size: 14px; color: var(--nx-muted); line-height: 1.6; }
+.nxg-fld { display: grid; gap: 6px; }
+.nxg-fld label { font-size: 13.5px; color: var(--nx-soft); }
+.nxg-fld small { font-size: 13px; color: var(--nx-muted); }
+.nxg-dact { display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
+.nasx .nxg-dact .nxr-btn { min-height: 44px; padding-inline: 20px; }
+.nasx .nxg-dact .nxr-btn.pri { background: var(--nx-inv); color: var(--nx-inv-text); border-color: var(--nx-inv); }
+.nxg-toast { position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 20px); opacity: 0; padding: 12px 20px; border-radius: 999px; background: var(--nx-inv); color: var(--nx-inv-text); font-size: 14px; transition: .25s; z-index: 60; pointer-events: none; }
+.nxg-toast.on { opacity: 1; transform: translate(-50%, 0); }
+
+@container nxr (max-width: 1100px) {
+  .nxg-tbl .w-asg, .nxg-tbl .c-asg { display: none; }
+  .nxg-tbl .w-job { width: 40%; }
+}
+@container nxr (max-width: 860px) {
+  .nxg-tools { justify-content: flex-start; width: 100%; }
+  .nxg-search { flex: 1 1 100%; }
+  .nxg-tblw { border: 0; background: none; box-shadow: none; overflow: visible; }
+  .nxg-tbl, .nxg-tbl tbody { display: grid; gap: 12px; }
+  .nxg-tbl thead { display: none; }
+  .nxg-tbl tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px 16px; padding: 16px; border-radius: 20px; border: 1px solid var(--nx-line); background: linear-gradient(180deg, var(--nx-card-a), var(--nx-card-b)); }
+  .nxg-tbl td { padding: 0; border: 0; }
+  .nxg-tbl td.c-job, .nxg-tbl td.c-act { grid-column: 1 / -1; }
+  .nxg-tbl td.c-asg { display: block; }
+  .nxg-tbl .k { display: block; font-size: 13px; color: var(--nx-muted); margin-bottom: 2px; }
+  .nxg-job b { white-space: normal; }
+  .nasx .nxg-tbl .nxr-btn { width: 100%; min-height: 44px; justify-content: center; }
+  .nxg-foot { padding-inline: 4px; border: 0; }
+  .nxg-axis { padding: 18px 16px; }
+}
+@media (prefers-reduced-motion: reduce) { .nxg-dlg { animation: none; } }
+</style>
+
+<div class="nxs">
+  <div class="mk-bar">
+    <p><b style="color:var(--nx-warn);font-weight:500">แบบ A</b> · <b style="color:var(--nx-text);font-weight:500">งานสั่งทำกราฟิก</b> ในธีมใหม่ · ตอนนี้ระบบจริง<b style="color:var(--nx-text);font-weight:500">ยังไม่มีงานกราฟิกสักใบ</b> งานในหน้านี้จึงเป็นตัวอย่างทั้งหมด (ชื่อผู้รับผิดชอบ แผนก และลักษณะงานเป็นของจริง) · กดแถวเพื่อดูหน้ารายละเอียด กดปุ่มเพื่อดูหน้าต่าง</p>
+    <div class="mk-ctl">
+      <div class="nx-seg" role="group" aria-label="หน้า"><button type="button" id="v-list" aria-pressed="true">หน้ารายการ</button><button type="button" id="v-det" aria-pressed="false">หน้ารายละเอียด</button></div>
+      <div class="nx-seg" role="group" aria-label="โหมดสี"><button type="button" id="m-light" aria-pressed="false">สว่าง</button><button type="button" id="m-dark" aria-pressed="true">มืด</button></div>
+      <div class="nx-seg" role="group" aria-label="กรอบแอป"><button type="button" id="fr" aria-pressed="false">ดูในกรอบแอป (เมนู 272px)</button></div>
+    </div>
+  </div>
+  <div class="mk-frame" id="frame">
+    <aside class="mk-side" aria-hidden="true">แถบเมนูของแอป<br>(กว้าง 272px)</aside>
+    <div class="nasx nxr-bg">
+      <div class="nxr">
+        <div class="nxr-wrap nx-enter" id="list"></div>
+        <div class="nxr-wrap nx-enter nxr-detail" id="detail" hidden></div>
+      </div>
+      <div class="nxg-ov" id="ov" role="dialog" aria-modal="true" aria-labelledby="dlg-h"><div class="nxg-dlg" id="dlg"></div></div>
+    </div>
+  </div>
+  <div class="nxg-toast" id="toast" role="status"></div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const R = document.documentElement;
+const TODAY = new Date(2026, 9, 5);
+const D = (m, d, h = 9, mi = 0) => new Date(2026, m - 1, d, h, mi);
+const MON = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
+const fd = (d) => d ? `${d.getDate()} ${MON[d.getMonth()]} 69` : "";
+const fdt = (d) => `${fd(d)} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+const dayDiff = (a, b) => Math.round((new Date(a.getFullYear(), a.getMonth(), a.getDate()) - new Date(b.getFullYear(), b.getMonth(), b.getDate())) / 864e5);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const ME = "วุฒินันท์ จีนะเทศ";
+const STAFF = ["วุฒินันท์ จีนะเทศ", "รัชชานนท์ เสือสิงห์", "จิรพงษ์ ยนแสง", "ณภัทร แย้มบู่", "ปรเมศวร์ พันธ์เรืองฤทธิ์"];
+const ST = {
+  new: { label: "รอรับงาน", c: "var(--nx-crit)" },
+  accepted: { label: "รับงานแล้ว", c: "var(--nx-info)" },
+  in_progress: { label: "กำลังทำ", c: "var(--nx-info)" },
+  waiting_info: { label: "หยุดรอข้อมูล", c: "var(--nx-warn)" },
+  review: { label: "รอผู้ขอตรวจ", c: "var(--nxr-violet)" },
+  delivered: { label: "ส่งงานแล้ว", c: "var(--nx-ok)" },
+  cancelled: { label: "ยกเลิก", c: "var(--nx-muted)" },
+};
+const STEPS = [["new", "แจ้งงาน"], ["accepted", "รับงาน"], ["in_progress", "กำลังทำ"], ["review", "ผู้ขอตรวจ"], ["delivered", "ส่งงาน"]];
+/* ext = วันทำการที่เส้นตายถูกขยายเพราะหยุดนาฬิกา (สูตรเดียวกับ KPI G1) */
+let JOBS = [
+  { id: 1, no: "DG-20261005-0002", title: "ป้ายไวนิลงานตรวจสุขภาพประจำปี (หน้าอาคาร 115)", type: "ป้ายไวนิล", who: "กนกวรรณ ศรีสุข", dept: "การตลาด", status: "new", asg: null, req: D(10, 12), due: null, created: D(10, 5, 8, 42), size: "3 × 1.5 เมตร", qty: 2, channel: "พิมพ์ติดตั้งหน้าอาคาร", refs: 2, desc: "ขอป้ายไวนิลประชาสัมพันธ์งานตรวจสุขภาพประจำปีของบริษัทคู่สัญญา\nใช้โลโก้โรงพยาบาลและโลโก้บริษัทคู่สัญญาคู่กัน ข้อความตามไฟล์แนบ", pauses: [] },
+  { id: 2, no: "DG-20261005-0001", title: "โปสเตอร์รับสมัครพยาบาลวิชาชีพ", type: "โปสเตอร์", who: "สุภาวดี อินทร์แก้ว", dept: "ทรัพยากรบุคคลและธุรการ", status: "new", asg: null, req: D(10, 9), due: null, created: D(10, 5, 8, 15), size: "A3 แนวตั้ง", qty: 10, channel: "ติดบอร์ด + โพสต์เฟซบุ๊ก", refs: 1, desc: "รับสมัครพยาบาลวิชาชีพ 3 อัตรา รายละเอียดตำแหน่งตามไฟล์แนบ", pauses: [] },
+  { id: 3, no: "DG-20261002-0001", title: "อินโฟกราฟิคขั้นตอนขอสิทธิ์ใช้งานระบบ HIS", type: "อินโฟกราฟิค", who: "ณภัทร แย้มบู่", dept: "เทคโนโลยีสารสนเทศ", status: "accepted", asg: ME, req: D(10, 14), due: D(10, 13), created: D(10, 2, 10, 5), accepted: D(10, 2, 13, 30), size: "1080 × 1350 px", qty: 1, channel: "ส่งทาง LINE กลุ่มพนักงาน", refs: 0, desc: "สรุปขั้นตอนขอสิทธิ์ 4 ขั้น ให้พนักงานใหม่อ่านเข้าใจในภาพเดียว", pauses: [] },
+  { id: 4, no: "DG-20260930-0002", title: "โปสเตอร์รณรงค์วัคซีนไข้หวัดใหญ่ 2569", type: "โปสเตอร์", who: "พรทิพย์ บุญมา", dept: "ส่งเสริมสุขภาพ", status: "in_progress", asg: ME, req: D(10, 7), due: D(10, 7), created: D(9, 30, 14, 20), accepted: D(9, 30, 15, 0), size: "A3 + ขนาดโพสต์ 1080 × 1080", qty: 20, channel: "ติดในโรงพยาบาล + โซเชียล", refs: 3, desc: "รณรงค์ฉีดวัคซีนไข้หวัดใหญ่สำหรับพนักงานและผู้ป่วยกลุ่มเสี่ยง\nช่วงให้บริการ 15–31 ต.ค. 2569", pauses: [] },
+  { id: 5, no: "DG-20260928-0001", title: "แบนเนอร์เว็บไซต์โปรแพ็กเกจตรวจสุขภาพปลายปี", type: "อื่นๆ", who: "กนกวรรณ ศรีสุข", dept: "การตลาด", status: "waiting_info", asg: ME, req: D(10, 6), due: D(10, 6), ext: 2, created: D(9, 28, 9, 10), accepted: D(9, 28, 11, 0), size: "1920 × 600 px", qty: 3, channel: "หน้าแรกเว็บไซต์", refs: 1, desc: "แบนเนอร์ 3 แบบสำหรับแพ็กเกจ 3 ราคา ราคาและเงื่อนไขรอฝ่ายการตลาดยืนยัน", pauses: [{ s: D(10, 2, 10, 30), e: null, reason: "รอข้อมูล/ไฟล์จากผู้ขอ", note: "รอราคาแพ็กเกจที่ผู้บริหารอนุมัติ" }] },
+  { id: 6, no: "DG-20260925-0001", title: "ป้ายบอกทางอาคาร 115 ชั้น 3 (แผนกกายภาพบำบัด)", type: "ป้ายไวนิล", who: "สมชาย ทองดี", dept: "งานอำนวยการและซ่อมบำรุง", status: "review", asg: ME, req: D(10, 5), due: D(10, 5), created: D(9, 25, 13, 0), accepted: D(9, 25, 15, 10), size: "60 × 20 ซม.", qty: 6, channel: "พิมพ์สติกเกอร์ติดผนัง", refs: 2, desc: "ป้ายบอกทางไปห้องกายภาพ 6 จุด ตามผังชั้น 3", pauses: [{ s: D(9, 29, 9, 0), e: D(9, 30, 14, 0), reason: "รออนุมัติเนื้อหา", note: "รอหัวหน้าแผนกยืนยันชื่อห้อง" }] },
+  { id: 7, no: "DG-20260922-0001", title: "แผ่นพับแนะนำคลินิกกายภาพบำบัดและเวชศาสตร์การกีฬา", type: "อื่นๆ", who: "ธนพล วงศ์ใหญ่", dept: "กายภาพบำบัดและกีฬาเวชศาสตร์", status: "in_progress", asg: ME, req: D(10, 1), due: D(10, 2), created: D(9, 22, 10, 0), accepted: D(9, 22, 14, 0), size: "A4 พับ 3 ตอน", qty: 500, channel: "ส่งโรงพิมพ์", refs: 4, desc: "แผ่นพับแนะนำบริการ ราคา และเวลาทำการ", pauses: [] },
+  { id: 8, no: "DG-20260918-0001", title: "อินโฟกราฟิควิธีล้างมือ 7 ขั้นตอน", type: "อินโฟกราฟิค", who: "อรอุมา แสงทอง", dept: "ฝ่ายการพยาบาล", status: "delivered", asg: ME, req: D(10, 2), due: D(10, 2), delivered: D(10, 1, 15, 20), created: D(9, 18, 9, 0), accepted: D(9, 18, 10, 0), size: "A4", qty: 30, channel: "ติดหน้าอ่างล้างมือ", refs: 0, desc: "", files: ["handwash-7steps-A4.pdf", "handwash-7steps-1080.png"], pauses: [] },
+  { id: 9, no: "DG-20260915-0001", title: "ป้ายไวนิลต้อนรับคณะตรวจ ISO", type: "ป้ายไวนิล", who: "วิไลพร จันทร์เพ็ญ", dept: "ระบบคุณภาพ (ISO)", status: "delivered", asg: ME, req: D(9, 26), due: D(9, 26), delivered: D(9, 29, 11, 0), created: D(9, 15, 9, 0), accepted: D(9, 15, 13, 0), size: "4 × 1.2 เมตร", qty: 1, channel: "หน้าห้องประชุม", refs: 1, desc: "", files: ["iso-welcome-4x1.2m.pdf"], pauses: [] },
+  { id: 10, no: "DG-20260912-0001", title: "โปสเตอร์งานเลี้ยงปีใหม่ (เลื่อนไม่มีกำหนด)", type: "โปสเตอร์", who: "สุภาวดี อินทร์แก้ว", dept: "ทรัพยากรบุคคลและธุรการ", status: "cancelled", asg: null, req: D(10, 20), due: null, created: D(9, 12, 9, 0), size: "A3", qty: 5, channel: "ติดบอร์ด", refs: 0, desc: "", pauses: [] },
+];
+const OPEN = (j) => !["delivered", "cancelled"].includes(j.status);
+const addBiz = (d, n) => { const x = new Date(d); while (n > 0) { x.setDate(x.getDate() + 1); if (x.getDay() !== 0) n--; } return x; };
+const effDue = (j) => j.due ? (j.ext ? addBiz(j.due, j.ext) : j.due) : null;
+/* สถานะของกำหนดส่ง: crit เลยแล้ว / warn วันนี้–พรุ่งนี้ / ok */
+function dueInfo(j) {
+  if (j.status === "delivered") { const late = dayDiff(j.delivered, effDue(j)) > 0; return { cls: late ? "crit" : "ok", text: late ? `ส่งช้า ${dayDiff(j.delivered, effDue(j))} วัน` : "ส่งทันกำหนด" }; }
+  if (j.status === "cancelled") return { cls: "", text: "" };
+  if (!j.due) return { cls: "", text: `ขอไว้ ${fd(j.req)}` };
+  const n = dayDiff(effDue(j), TODAY);
+  if (j.status === "waiting_info") return { cls: "warn", text: "นาฬิกาหยุดอยู่" };
+  return n < 0 ? { cls: "crit", text: `เลยกำหนด ${-n} วัน` } : n === 0 ? { cls: "warn", text: "ครบกำหนดวันนี้" } : { cls: n <= 1 ? "warn" : "", text: `เหลือ ${n} วัน` };
+}
+const isLate = (j) => OPEN(j) && j.due && j.status !== "waiting_info" && dayDiff(effDue(j), TODAY) < 0;
+const NEXT = {
+  new: [{ k: "accept", t: "รับงานและยืนยันวันส่ง", s: "รับงาน", d: "ใช้เมื่อดูรายละเอียดแล้วรับทำ ต้องระบุวันที่จะส่งงานจริง" }],
+  accepted: [{ k: "start", t: "เริ่มทำงาน", s: "เริ่มทำ", d: "ใช้เมื่อลงมือออกแบบแล้ว" }, { k: "pause", t: "หยุดนาฬิกา รอข้อมูลจากผู้ขอ", d: "ใช้เมื่อยังเริ่มไม่ได้เพราะขาดข้อมูลหรือไฟล์" }],
+  in_progress: [{ k: "review", t: "ส่งให้ผู้ขอตรวจ", s: "ส่งตรวจ", d: "ใช้เมื่อมีแบบร่างให้ผู้ขอดูและยืนยัน" }, { k: "deliver", t: "ส่งงาน (ปิดงาน)", d: "ใช้เมื่อส่งไฟล์จริงให้ผู้ขอแล้ว ไม่ต้องตรวจอีก" }, { k: "pause", t: "หยุดนาฬิกา รอข้อมูลจากผู้ขอ", d: "ใช้เมื่อทำต่อไม่ได้เพราะรอผู้ขอ เวลาที่รอไม่นับเป็นความล่าช้า" }],
+  review: [{ k: "deliver", t: "ส่งงาน (ปิดงาน)", s: "ส่งงาน", d: "ใช้เมื่อผู้ขอตรวจแล้วไม่มีแก้ และส่งไฟล์จริงแล้ว" }, { k: "back", t: "กลับไปแก้ต่อ", d: "ใช้เมื่อผู้ขอขอแก้ไข" }, { k: "pause", t: "หยุดนาฬิกา รอผู้ขอตอบ", d: "ใช้เมื่อส่งแบบให้ตรวจแล้วผู้ขอยังไม่ตอบ" }],
+  waiting_info: [{ k: "resume", t: "ได้ข้อมูลแล้ว ทำงานต่อ", s: "ทำงานต่อ", d: "นาฬิกาเดินต่อ กำหนดส่งจะถูกเลื่อนตามเวลาที่หยุดไป" }],
+  delivered: [], cancelled: [],
+};
+const ICON = {
+  accept: '<path d="M20 6 9 17l-5-5"/>', start: '<path d="m6 4 14 8-14 8z"/>', review: '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  deliver: '<path d="m22 2-7 20-4-9-9-4z"/>', pause: '<path d="M9 5v14M15 5v14"/>', back: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>', resume: '<path d="m6 4 14 8-14 8z"/>',
+};
+const svg = (p) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+const stBadge = (j) => `<span class="nxr-st" style="--c:${ST[j.status].c}"><span class="nxr-dot" aria-hidden="true"></span>${ST[j.status].label}</span>`;
+
+/* ───────── หน้ารายการ ───────── */
+let F = { stage: "open", mine: false, late: false, q: "" };
+const STAGES = [["open", "ยังไม่ส่ง", (j) => OPEN(j)], ["new", "รอรับงาน", (j) => j.status === "new"], ["doing", "กำลังทำ", (j) => ["accepted", "in_progress"].includes(j.status)], ["waiting_info", "หยุดรอข้อมูล", (j) => j.status === "waiting_info"], ["review", "รอผู้ขอตรวจ", (j) => j.status === "review"], ["delivered", "ส่งแล้ว", (j) => j.status === "delivered"], ["cancelled", "ยกเลิก", (j) => j.status === "cancelled"]];
+function renderList() {
+  const open = JOBS.filter(OPEN), late = open.filter(isLate), fresh = open.filter((j) => j.status === "new"), wait = open.filter((j) => j.status === "waiting_info");
+  const stageFn = STAGES.find((s) => s[0] === F.stage)[2];
+  const rows = JOBS.filter(stageFn).filter((j) => !F.mine || j.asg === ME).filter((j) => !F.late || isLate(j))
+    .filter((j) => !F.q || `${j.no} ${j.title} ${j.type} ${j.who} ${j.dept}`.toLowerCase().includes(F.q.toLowerCase()))
+    .sort((a, b) => (OPEN(a) ? (effDue(a) ?? a.req) : -a.created) - (OPEN(b) ? (effDue(b) ?? b.req) : -b.created));
+  $("list").innerHTML = `
+    <div class="nxr-sum">
+      <div class="nxr-hero ${late.length ? "crit" : ""}"><b>${open.length}</b><div><strong>งานที่ยังไม่ส่ง</strong><span>${late.length ? `เลยกำหนดส่ง ${late.length} งาน` : "ไม่มีงานเลยกำหนด"} · รอรับงาน ${fresh.length} · หยุดรอข้อมูล ${wait.length}</span></div></div>
+      <div class="nxg-tools">
+        <button type="button" class="nxr-chip nxg-chip" data-f="mine" aria-pressed="${F.mine}">งานของฉัน<i>${open.filter((j) => j.asg === ME).length}</i></button>
+        <button type="button" class="nxr-chip nxg-chip ${late.length ? "alert" : ""}" data-f="late" aria-pressed="${F.late}">เลยกำหนดส่ง<i>${late.length}</i></button>
+        <label class="nxg-search"><span class="nx-sr">ค้นหางาน</span>${svg('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>')}<input type="search" id="q" placeholder="ค้นหา เลขที่ ชื่องาน ผู้ขอ" value="${esc(F.q)}"></label>
+      </div>
+    </div>
+    <section class="nx-card nxg-axis" aria-labelledby="axh">
+      <div class="nxg-axh"><h2 id="axh">กำหนดส่ง 14 วันข้างหน้า</h2><span>1 จุด = 1 งาน · ยังไม่ยืนยันวันส่ง <b>${fresh.length}</b> งาน</span></div>
+      <div class="nxg-ax" id="ax"></div>
+      <div class="nxg-lgd"><span><i style="--c:var(--nx-crit)"></i>เลยกำหนด</span><span><i style="--c:var(--nx-warn)"></i>ครบกำหนดวันนี้ หรือนาฬิกาหยุด</span><span><i style="--c:var(--nx-info)"></i>ยังอยู่ในกำหนด</span></div>
+    </section>
+    <div class="nxg-stages" role="group" aria-label="ขั้นของงาน">${STAGES.map(([k, l, fn]) => `<button type="button" class="nxr-chip nxg-chip" data-s="${k}" aria-pressed="${F.stage === k}">${l}<i>${JOBS.filter(fn).length}</i></button>`).join("")}</div>
+    <div class="nxg-tblw">${rows.length ? `
+      <table class="nxg-tbl">
+        <thead><tr><th class="w-job">งาน</th><th class="w-who">ผู้ขอ</th><th class="w-asg">ผู้รับผิดชอบ</th><th class="w-st">สถานะ</th><th class="w-due">กำหนดส่ง</th><th class="w-act"><span class="nx-sr">ขั้นถัดไป</span></th></tr></thead>
+        <tbody>${rows.map((j) => { const di = dueInfo(j), n = NEXT[j.status][0]; const ed = effDue(j);
+          return `<tr data-id="${j.id}" tabindex="0">
+            <td class="c-job"><div class="nxg-job"><b>${esc(j.title)}</b><span><code>${j.no}</code><span class="nxr-tag">${j.type}</span>${j.refs ? `<span class="nxr-tag">ไฟล์อ้างอิง ${j.refs}</span>` : ""}</span></div></td>
+            <td class="c-who"><span class="k">ผู้ขอ</span><div class="nxg-2"><span>${esc(j.who)}</span><small>${esc(j.dept)}</small></div></td>
+            <td class="c-asg"><span class="k">ผู้รับผิดชอบ</span>${j.asg ? `<div class="nxg-2"><span>${j.asg}</span></div>` : `<span class="nxg-none">ยังไม่มี</span>`}</td>
+            <td class="c-st"><span class="k">สถานะ</span>${stBadge(j)}</td>
+            <td class="c-due"><span class="k">กำหนดส่ง</span><div class="nxg-2"><span>${ed ? fd(ed) : `<span class="nxg-none">ยังไม่ยืนยัน</span>`}</span><small class="${di.cls}">${di.text}</small></div></td>
+            <td class="c-act">${n ? `<button type="button" class="nxr-btn" data-act="${n.k}" data-id="${j.id}">${n.s}</button>` : ""}</td>
+          </tr>`; }).join("")}</tbody>
+      </table>
+      <div class="nxg-foot"><span>แสดง ${rows.length} จาก ${JOBS.length} งาน</span><span>เรียงตามกำหนดส่งใกล้สุดก่อน</span></div>` : `<div class="nxg-empty">ไม่มีงานที่ตรงกับตัวกรองนี้</div>`}
+    </div>`;
+  drawAxis();
+}
+function drawAxis() {
+  const el = $("ax"); if (!el || el.clientWidth < 120) return; const w = el.clientWidth, h = 92, padL = 8, padR = 8, back = 4, fwd = 14, n = back + fwd, x0 = padL, step = (w - padL - padR) / n, y = 44;
+  const X = (d) => x0 + (dayDiff(d, TODAY) + back) * step + step / 2;
+  let s = `<rect class="late" x="${x0}" y="${y - 30}" width="${back * step}" height="60" rx="10"/>`;
+  for (let i = 0; i < n; i++) { const d = new Date(TODAY); d.setDate(d.getDate() + i - back); const cx = x0 + i * step;
+    if (d.getDay() === 0) s += `<rect class="off" x="${cx}" y="${y - 30}" width="${step}" height="60"/>`;
+    s += `<line class="tick" x1="${cx}" x2="${cx}" y1="${y - 5}" y2="${y + 5}"/>`;
+    if (step > 30 || i % 2 === 0) s += `<text x="${cx + step / 2}" y="${h - 4}" text-anchor="middle">${d.getDate()}</text>`; }
+  s += `<line class="line" x1="${x0}" x2="${w - padR}" y1="${y}" y2="${y}"/>`;
+  const tx = x0 + back * step + step / 2; s += `<line class="today" x1="${tx}" x2="${tx}" y1="${y - 34}" y2="${y + 14}"/><text class="t" x="${tx}" y="${y - 38}" text-anchor="middle">วันนี้ 5 ต.ค.</text>`;
+  const stack = {};
+  JOBS.filter((j) => OPEN(j) && j.due).forEach((j) => { const ed = effDue(j), k = dayDiff(ed, TODAY); if (k < -back || k >= fwd) return; const i = (stack[k] = (stack[k] ?? 0) + 1) - 1; const di = dueInfo(j);
+    const c = di.cls === "crit" ? "var(--nx-crit)" : di.cls === "warn" ? "var(--nx-warn)" : "var(--nx-info)";
+    s += `<a href="#" data-id="${j.id}" aria-label="${esc(j.title)} กำหนดส่ง ${fd(ed)} ${di.text}"><title>${esc(j.title)} · ${fd(ed)} · ${di.text}</title><circle cx="${X(ed)}" cy="${y - i * 17}" r="7" style="fill:${c};filter:drop-shadow(0 0 6px ${c})"/></a>`; });
+  el.innerHTML = `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="เส้นกำหนดส่งงาน 14 วันข้างหน้า">${s}</svg>`;
+}
+new ResizeObserver(drawAxis).observe(document.querySelector(".nxr"));
+
+/* ───────── หน้ารายละเอียด ───────── */
+let CUR = 5;
+function renderDetail() {
+  const j = JOBS.find((x) => x.id === CUR), di = dueInfo(j), ed = effDue(j), tone = ST[j.status].c, paused = j.status === "waiting_info";
+  const railKey = paused ? "in_progress" : j.status === "cancelled" ? "new" : j.status; const cur = STEPS.findIndex((s) => s[0] === railKey);
+  const done = j.status === "delivered";
+  const times = { new: j.created, accepted: j.accepted, delivered: j.delivered };
+  const acts = NEXT[j.status];
+  const a0 = j.created, a1 = j.delivered ?? (ed && ed > TODAY ? ed : TODAY), span = Math.max(1, a1 - a0), P = (d) => `${Math.max(0, Math.min(100, ((d - a0) / span) * 100))}%`;
+  const big = j.status === "delivered" ? di.text : j.status === "cancelled" ? "ยกเลิกแล้ว" : !j.due ? "ยังไม่ยืนยันวันส่ง" : paused ? "นาฬิกาหยุดอยู่" : di.text;
+  const bigC = di.cls === "crit" ? "var(--nx-crit)" : di.cls === "warn" ? "var(--nx-warn)" : di.cls === "ok" ? "var(--nx-ok)" : "var(--nx-text)";
+  $("detail").innerHTML = `
+    <div class="nxr-dhead">
+      <a href="#" class="nxr-link" id="back">${svg('<path d="M19 12H5M12 19l-7-7 7-7"/>')}กลับรายการงาน</a>
+      <span class="no" translate="no">${j.no}</span>
+    </div>
+    <div class="nxr-title">
+      <small>งานที่ขอ</small>
+      <h1>${esc(j.title)}</h1>
+      <div>${stBadge(j)}<span class="nxr-tag strong">${j.type}</span>${isLate(j) ? `<span class="nxr-tag sig" style="--c:var(--nx-crit)">${di.text}</span>` : ""}${paused ? `<span class="nxr-tag sig" style="--c:var(--nx-warn)">หยุดนาฬิกาตั้งแต่ ${fd(j.pauses.at(-1).s)}</span>` : ""}</div>
+    </div>
+    <dl class="nxr-info">
+      <div><dt>ผู้ขอ</dt><dd>${esc(j.who)}</dd></div>
+      <div><dt>แผนก</dt><dd>${esc(j.dept)}</dd></div>
+      <div><dt>แจ้งเมื่อ</dt><dd>${fdt(j.created)}</dd></div>
+      <div><dt>ขนาด / สเปค</dt><dd>${esc(j.size)}</dd></div>
+      <div><dt>จำนวน</dt><dd>${j.qty}</dd></div>
+      <div><dt>ใช้ที่ไหน</dt><dd>${esc(j.channel)}</dd></div>
+      <div><dt>รหัสติดตามของผู้ขอ</dt><dd class="code"><span translate="no">K7M2-P4XD</span><button type="button" data-toast="คัดลอกลิงก์แล้ว">คัดลอกลิงก์</button></dd></div>
+    </dl>
+    <div class="nxr-dt">
+      <section class="nx-card stage">
+        <h2>ขั้นของงาน</h2>
+        <div class="nxr-rail ${done ? "done" : ""}" style="--c:${j.status === "cancelled" ? "var(--nx-muted)" : tone};--n:${STEPS.length};--f:${(cur / (STEPS.length - 1)) * 100}%">
+          <div class="track" aria-hidden="true"><span class="fill"></span></div>
+          <ol>${STEPS.map(([k, l], i) => { const stt = i < cur ? (k === "review" && !j.reviewed && done ? "skip" : "ok") : i === cur ? "now" : ""; const at = times[k];
+            return `<li class="${stt}" ${i === cur ? 'aria-current="step"' : ""}><i aria-hidden="true"></i><div class="lab"><b>${l}</b><span>${at ? fdt(at) : stt === "ok" ? "ผ่านแล้ว" : stt === "skip" ? "ไม่ได้ใช้ขั้นนี้" : stt === "now" ? (paused ? "หยุดรอข้อมูลอยู่" : "ตอนนี้อยู่ขั้นนี้") : "ยังไม่ถึง"}</span></div></li>`; }).join("")}</ol>
+        </div>
+        <div class="nxr-acts">${acts.length ? `<p><b>ขั้นถัดไป</b> กดปุ่มที่ตรงกับสิ่งที่เกิดขึ้นจริง ระบบจะย้ายขั้นของงานให้</p>` + acts.map((a, i) => `
+          <button type="button" class="nxr-do ${i === 0 ? "pri" : ""}" data-act="${a.k}" data-id="${j.id}"><span class="ic">${svg(ICON[a.k])}</span><span><b>${a.t}</b><span class="d">${a.d}</span></span><span class="go" aria-hidden="true"></span></button>`).join("") : `<p>${j.status === "delivered" ? `ส่งงานแล้วเมื่อ ${fdt(j.delivered)}` : "งานนี้ถูกยกเลิก"}</p>`}
+        </div>
+      </section>
+      <div class="nxr-side" style="grid-template-rows:minmax(0,1fr)">
+        <section class="nx-card">
+          <h2>กำหนดส่งและผู้รับผิดชอบ</h2>
+          <div class="nxr-slabig ${OPEN(j) && j.due ? "" : "quiet"}" style="--c:${bigC}">${big}</div>
+          <div class="nxg-span" aria-hidden="true">
+            <div class="nxg-spanbar"><i class="run" style="left:0;width:${P(j.delivered ?? TODAY)}"></i>${j.pauses.map((p) => `<i class="pau" style="left:${P(p.s)};width:calc(${P(p.e ?? TODAY)} - ${P(p.s)})"></i>`).join("")}${OPEN(j) ? `<i class="now" style="left:${P(TODAY)}"></i>` : ""}</div>
+            <div class="nxg-spanax"><span>แจ้ง ${fd(a0)}</span><span>${j.delivered ? "ส่ง " + fd(j.delivered) : ed && ed > TODAY ? "กำหนด " + fd(ed) : "วันนี้ " + fd(TODAY)}</span></div>
+          </div>
+          <dl class="nxr-kv">
+            <div><dt>ผู้ขออยากได้</dt><dd>${fd(j.req)}</dd></div>
+            <div><dt>วันที่ยืนยันส่ง</dt><dd>${j.due ? fd(j.due) : `<span class="nxg-none">ยังไม่ยืนยัน</span>`}</dd></div>
+            ${j.ext ? `<div><dt>เลื่อนเพราะหยุดนาฬิกา</dt><dd class="warn">+${j.ext} วันทำการ → ${fd(ed)}</dd></div>` : ""}
+            ${j.delivered ? `<div><dt>ส่งจริง</dt><dd class="${di.cls}">${fdt(j.delivered)}</dd></div>` : ""}
+          </dl>
+          <div class="nxg-ctl2">
+            <label>ผู้รับผิดชอบ<span class="nxg-sel"><select aria-label="ผู้รับผิดชอบ" data-toast="เปลี่ยนผู้รับผิดชอบแล้ว"><option value="">ยังไม่มอบหมาย</option>${STAFF.map((s) => `<option ${s === j.asg ? "selected" : ""}>${s}</option>`).join("")}</select></span></label>
+            ${j.due && OPEN(j) ? `<button type="button" class="nxr-btn nxg-dbtn" data-act="due" data-id="${j.id}">แก้วันที่ยืนยันส่ง</button>` : `<span></span>`}
+          </div>
+        </section>
+      </div>
+    </div>
+    <div class="nxr-dt">
+      <section class="nx-card">
+        <h2>รายละเอียดงาน</h2>
+        <p class="nxg-desc">${esc(j.desc || "ผู้ขอไม่ได้ระบุรายละเอียดเพิ่ม")}</p>
+        ${j.refs ? `<h2>ไฟล์อ้างอิงจากผู้ขอ</h2><div class="nxg-refs">${Array.from({ length: j.refs }, (_, i) => `<span>รูป ${i + 1}</span>`).join("")}</div>` : ""}
+        ${j.files ? `<h2>ไฟล์ที่ส่งมอบ</h2><ul class="nxg-files">${j.files.map((f) => `<li>${esc(f)}</li>`).join("")}</ul>` : ""}
+      </section>
+      <section class="nx-card">
+        <h2>ประวัติหยุดนาฬิกา</h2>
+        ${j.pauses.length ? `<ul class="nxg-pauses">${j.pauses.map((p) => `<li><b>${p.reason}</b><em class="${p.e ? "" : "open"}">${fdt(p.s)} → ${p.e ? fdt(p.e) : "ยังหยุดอยู่"}</em><p>${esc(p.note)} · ${ME}</p>${p.e ? `<button type="button" class="nxr-btn" data-act="editpause" data-id="${j.id}">แก้เวลา</button>` : ""}</li>`).join("")}</ul>
+        <p class="nx-note">เวลาที่หยุดไม่นับเป็นความล่าช้า กำหนดส่งถูกเลื่อนตามจำนวนวันทำการที่หยุด (นับได้สูงสุด 10 วันทำการต่อครั้ง)</p>` : `<p class="nx-note">ยังไม่เคยหยุดนาฬิกา · ใช้เมื่อทำต่อไม่ได้เพราะรอข้อมูลจากผู้ขอ เวลาที่รอจะไม่นับเป็นความล่าช้า</p>`}
+      </section>
+    </div>
+    <details class="nx-card nxr-other">
+      <summary><b>การจัดการอื่น</b><span>ยกเลิกงาน · ลบคำร้อง</span></summary>
+      <div class="in">
+        ${OPEN(j) ? `<div class="nxr-set"><div><b>ยกเลิกงาน</b><span>ใช้เมื่อผู้ขอไม่ต้องการงานนี้แล้ว ต้องระบุเหตุผล งานที่ยกเลิกไม่นับใน KPI</span></div><div class="ctl"><button type="button" class="nxr-btn nxg-dbtn" data-act="cancel" data-id="${j.id}">ยกเลิกงานนี้</button></div></div>` : ""}
+        <div class="nxr-set"><div><b>ลบคำร้อง</b><span>สำหรับใบที่คีย์ผิดหรือใบทดสอบ ย้ายไปถังขยะ กู้คืนได้ที่ ตั้งค่า → ถังขยะ</span></div><div class="ctl"><button type="button" class="nxr-btn nxr-danger nxg-dbtn" data-act="delete" data-id="${j.id}">ลบคำร้องนี้</button></div></div>
+      </div>
+    </details>`;
+}
+
+/* ───────── หน้าต่าง ───────── */
+const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const staffSel = (v) => `<span class="nxg-sel"><select id="d-asg">${STAFF.map((s) => `<option ${s === v ? "selected" : ""}>${s}</option>`).join("")}</select></span>`;
+const DLG = {
+  accept: (j) => ({ h: "รับงานและยืนยันวันส่ง", p: `ผู้ขออยากได้งานภายใน ${fd(j.req)} ถ้าทำไม่ทันให้ใส่วันที่ทำได้จริง ผู้ขอจะเห็นวันนี้ในหน้าติดตาม`, body: `<div class="nxg-fld"><label for="d-date">วันที่จะส่งงาน</label><input class="nxg-in" id="d-date" type="date" value="${iso(j.req)}" min="${iso(TODAY)}"><small>วันนี้ใช้วัดผล KPI ส่งงานตรงกำหนด</small></div><div class="nxg-fld"><label for="d-asg">ผู้รับผิดชอบ</label>${staffSel(ME)}</div>`, ok: "ยืนยันรับงาน", run: (j) => { j.status = "accepted"; j.accepted = new Date(2026, 9, 5, 9, 30); j.due = new Date($("d-date").value + "T00:00"); j.asg = $("d-asg").value; return "รับงานแล้ว"; } }),
+  pause: () => ({ h: "หยุดนาฬิกา", p: "เวลาที่หยุดจะไม่นับเป็นความล่าช้า และกำหนดส่งจะถูกเลื่อนให้เมื่อกลับมาทำต่อ", body: `<div class="nxg-fld"><label for="d-r">รออะไรอยู่</label><span class="nxg-sel"><select id="d-r"><option>รอข้อมูล/ไฟล์จากผู้ขอ</option><option>รออนุมัติเนื้อหา</option><option>รอคิวเครื่องพิมพ์/ผู้ผลิต</option><option>อื่นๆ</option></select></span></div><div class="nxg-fld"><label for="d-n">รายละเอียด</label><textarea class="nxg-in" id="d-n" placeholder="เช่น รอไฟล์โลโก้ความละเอียดสูงจากผู้ขอ"></textarea></div>`, ok: "หยุดนาฬิกา", run: (j) => { j.pauses.push({ s: new Date(2026, 9, 5, 9, 30), e: null, reason: $("d-r").value, note: $("d-n").value || "ไม่ได้ระบุ" }); j.status = "waiting_info"; return "หยุดนาฬิกาแล้ว"; } }),
+  deliver: () => ({ h: "ส่งงาน", p: "งานจะถูกปิด และนับเวลาส่งจริงเทียบกับวันที่ยืนยันไว้", body: `<div class="nxg-fld"><label for="d-f">ไฟล์หรือรายการที่ส่งมอบ</label><textarea class="nxg-in" id="d-f" placeholder="บรรทัดละ 1 รายการ เช่น ป้ายไวนิล 3x1.5m.pdf"></textarea><small>ไม่บังคับ</small></div>`, ok: "ยืนยันส่งงาน", run: (j) => { j.status = "delivered"; j.delivered = new Date(2026, 9, 5, 9, 30); j.files = $("d-f").value.split("\n").filter(Boolean); if (!j.files.length) delete j.files; j.pauses.forEach((p) => p.e ??= j.delivered); return "ส่งงานแล้ว"; } }),
+  due: (j) => ({ h: "แก้วันที่ยืนยันส่ง", p: "ใช้เมื่อตกลงวันใหม่กับผู้ขอแล้ว การแก้ไขถูกบันทึกในประวัติ", body: `<div class="nxg-fld"><label for="d-date">วันที่จะส่งงาน</label><input class="nxg-in" id="d-date" type="date" value="${iso(j.due)}"></div>`, ok: "บันทึก", run: (j) => { j.due = new Date($("d-date").value + "T00:00"); return "แก้วันส่งแล้ว"; } }),
+  cancel: () => ({ h: "ยกเลิกงาน", p: "ผู้ขอจะเห็นเหตุผลนี้ในหน้าติดตาม", body: `<div class="nxg-fld"><label for="d-n">เหตุผลที่ยกเลิก</label><textarea class="nxg-in" id="d-n" placeholder="เช่น ผู้ขอยกเลิกเอง"></textarea></div>`, ok: "ยกเลิกงาน", run: (j) => { j.status = "cancelled"; return "ยกเลิกงานแล้ว"; } }),
+  editpause: () => ({ h: "แก้ไขช่วงหยุดนาฬิกา", p: "ใช้เมื่อบันทึกเวลาผิด ต้องระบุเหตุผลที่แก้", body: `<div class="nxg-fld"><label for="d-s">เริ่มหยุด</label><input class="nxg-in" id="d-s" type="datetime-local" value="2026-09-29T09:00"></div><div class="nxg-fld"><label for="d-e">ทำงานต่อ</label><input class="nxg-in" id="d-e" type="datetime-local" value="2026-09-30T14:00"></div><div class="nxg-fld"><label for="d-n">เหตุผลที่แก้ไข</label><textarea class="nxg-in" id="d-n" placeholder="เช่น พิมพ์เวลาผิด แก้ตามจริง"></textarea></div>`, ok: "บันทึก", run: () => "แก้ไขแล้ว" }),
+  delete: (j) => ({ h: "ลบคำร้องนี้?", p: `"${j.title}" จะถูกย้ายไปถังขยะ กู้คืนได้จาก ตั้งค่า → ถังขยะ`, body: "", ok: "ลบ", run: () => "ย้ายไปถังขยะแล้ว (ตัวอย่าง ไม่ได้ลบจริง)" }),
+};
+const DIRECT = { start: (j) => { j.status = "in_progress"; return "เริ่มทำงานแล้ว"; }, review: (j) => { j.status = "review"; j.reviewed = true; return "ส่งให้ผู้ขอตรวจแล้ว"; }, back: (j) => { j.status = "in_progress"; return "กลับไปแก้ต่อ"; }, resume: (j) => { j.pauses.at(-1).e = new Date(2026, 9, 5, 9, 30); j.status = "in_progress"; return "ทำงานต่อแล้ว กำหนดส่งถูกเลื่อนตามเวลาที่หยุด"; } };
+let lastFocus = null;
+function toast(t) { const el = $("toast"); el.textContent = t; el.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove("on"), 2200); }
+function refresh() { renderList(); if (!$("detail").hidden) renderDetail(); }
+function act(k, id, from) {
+  const j = JOBS.find((x) => x.id === +id);
+  if (DIRECT[k]) { toast(DIRECT[k](j)); refresh(); return; }
+  const d = DLG[k](j); lastFocus = from;
+  $("dlg").innerHTML = `<h3 id="dlg-h">${d.h}</h3><p>${d.p}</p>${d.body}<div class="nxg-dact"><button type="button" class="nxr-btn" id="d-x">ยกเลิก</button><button type="button" class="nxr-btn pri" id="d-ok">${d.ok}</button></div>`;
+  $("ov").classList.add("on"); ($("dlg").querySelector("input,select,textarea") ?? $("d-ok")).focus();
+  $("d-x").onclick = closeDlg; $("d-ok").onclick = () => { const m = d.run(j); closeDlg(); toast(m); refresh(); };
+}
+function closeDlg() { $("ov").classList.remove("on"); lastFocus?.focus?.(); }
+$("ov").addEventListener("click", (e) => { if (e.target === $("ov")) closeDlg(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeDlg(); });
+
+/* ───────── การนำทางของ mockup ───────── */
+function show(v, id) { if (id) CUR = +id; $("list").hidden = v !== "list"; $("detail").hidden = v !== "detail"; $("v-list").setAttribute("aria-pressed", v === "list"); $("v-det").setAttribute("aria-pressed", v === "detail"); v === "list" ? renderList() : renderDetail(); window.scrollTo(0, 0); }
+document.addEventListener("click", (e) => {
+  const a = e.target.closest("[data-act]"); if (a) { e.preventDefault(); e.stopPropagation(); act(a.dataset.act, a.dataset.id, a); return; }
+  const t = e.target.closest("[data-toast]"); if (t && t.tagName === "BUTTON") { toast(t.dataset.toast); return; }
+  if (e.target.closest("#back")) { e.preventDefault(); show("list"); return; }
+  const f = e.target.closest("[data-f]"); if (f) { F[f.dataset.f] = !F[f.dataset.f]; renderList(); return; }
+  const s = e.target.closest("[data-s]"); if (s) { F.stage = s.dataset.s; renderList(); return; }
+  const r = e.target.closest("tr[data-id], .nxg-ax a[data-id]"); if (r) { e.preventDefault(); show("detail", r.dataset.id); }
+});
+document.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.matches("tr[data-id]")) show("detail", e.target.dataset.id); });
+document.addEventListener("change", (e) => { if (e.target.dataset.toast) toast(e.target.dataset.toast); });
+document.addEventListener("input", (e) => { if (e.target.id === "q") { F.q = e.target.value; const p = e.target.selectionStart; renderList(); $("q").focus(); $("q").setSelectionRange(p, p); } });
+$("v-list").onclick = () => show("list"); $("v-det").onclick = () => show("detail");
+function mode(d) { R.classList.toggle("dark", d); $("m-dark").setAttribute("aria-pressed", d); $("m-light").setAttribute("aria-pressed", !d); }
+$("m-dark").onclick = () => mode(true); $("m-light").onclick = () => mode(false);
+$("fr").onclick = (e) => { const on = $("frame").classList.toggle("on"); e.currentTarget.setAttribute("aria-pressed", on); };
+const dt = R.getAttribute("data-theme"); mode(dt ? dt === "dark" : true);
+show("list");
+</script>

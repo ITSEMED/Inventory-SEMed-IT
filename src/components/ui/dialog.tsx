@@ -20,7 +20,8 @@ const DialogOverlay = React.forwardRef<
       // z-90: ต้องอยู่เหนือ drawer/overlay กำหนดเองในหน้าต่างๆ ที่ใช้ z-[60..80] เฉพาะกิจ (เช่น
       // ลิ้นชักโปรไฟล์พนักงานใน people-directory.tsx) ไม่งั้น Dialog ที่เปิดจากในลิ้นชักจะเรนเดอร์
       // อยู่หลังฉาก มองไม่เห็นแต่ Radix ยัง trap pointer/focus ทั้งหน้าไว้ กดอะไรไม่ได้จนกว่าจะ refresh
-      "fixed inset-0 z-[90] bg-background/75 backdrop-blur-md data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
+      // dialog-overlay: ให้ธีม nx (styles/nx-theme.css) จับฉากหลังได้เมื่อเปิดจากหน้าธีมใหม่
+      "dialog-overlay fixed inset-0 z-[90] bg-background/75 backdrop-blur-md data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
       className
     )}
     {...props}

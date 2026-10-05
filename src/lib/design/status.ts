@@ -7,7 +7,7 @@ export const DESIGN_STATUS_META: Record<DesignRequestStatus, { label: string; ba
   accepted: { label: "รับงานแล้ว", badge: "active" },
   in_progress: { label: "กำลังทำ", badge: "active" },
   waiting_info: { label: "หยุดรอข้อมูล", badge: "repair" },
-  review: { label: "รอตรวจสอบ", badge: "active" },
+  review: { label: "รอผู้ขอตรวจ", badge: "active" },
   delivered: { label: "ส่งงานแล้ว", badge: "default" },
   cancelled: { label: "ยกเลิก", badge: "cancelled" },
 };

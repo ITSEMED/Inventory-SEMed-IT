@@ -711,7 +711,7 @@ AUDIT_BASE_URL=https://<your-deployment>.vercel.app npx tsx audit/run.ts
 ## 15. ธีมดาร์กมินิมอล (nx) — กำลังย้ายทีละหน้า
 
 เหตุผลและขอบเขต: [`docs/adr/0025-dark-minimal-theme-page-by-page.md`](docs/adr/0025-dark-minimal-theme-page-by-page.md)
-หน้าที่ย้ายแล้ว: `/dashboard`, `/network/nas`, `/today`, `/calendar`, `/alerts`, `/assistant`, `/service-desk-overview`, คำร้อง (`/repairs/requests`, `/his`, `/crm` + หน้ารายละเอียด), `/repairs/dispatch`, ประวัติคำร้อง 3 หน้า · หน้าอื่นยังเป็น §0 · ของที่เด้งทับหน้า (Dialog, DatePicker, toast) เป็น §0 ทุกหน้า
+หน้าที่ย้ายแล้ว: `/dashboard`, `/network/nas`, `/today`, `/calendar`, `/alerts`, `/assistant`, `/service-desk-overview`, คำร้อง (`/repairs/requests`, `/his`, `/crm` + หน้ารายละเอียด), `/repairs/dispatch`, ประวัติคำร้อง 3 หน้า, งานกราฟิก (`/design`, `/design/[id]`) · หน้าอื่นยังเป็น §0 · หน้าต่าง (Dialog) แผงปฏิทิน (DatePicker) และเมนูเลื่อนลง เป็นสีกลางของธีม nx เมื่อเปิดจากหน้าในธีมนี้ (กฎท้าย `nx-theme.css` — ตั้งค่า token ของ §0 ใหม่เฉพาะในกล่องที่เด้ง) ส่วน toast ยังเป็น §0
 
 **Shell (2569-10-03)**: sidebar/topbar/ท้ายเมนู/แถบล่างมือถือเป็นธีม nx ทุกหน้า (ADR 0025 ภาคผนวก) — `styles/nx-shell.css` + คลาส `.nxs` ที่ `.app-root`
 ของที่เด้งทับหน้า (Dialog, Select, popover) ยังเป็น §0 · พื้นเนื้อหา = `.nxs-main` (พื้นเดียว + แสงเรืองด้านบน) หน้าในธีมไม่มีกล่องกรอบของตัวเอง
@@ -753,7 +753,7 @@ AUDIT_BASE_URL=https://<your-deployment>.vercel.app npx tsx audit/run.ts
 - SVG: ห้ามใส่ `var()` ใน attribute (`fill=`, `stopColor=`) ใช้ `style={{ fill: "var(--nx-text)" }}` หรือคลาส
 - กราฟ SVG: วัดความกว้างจริงด้วย `ResizeObserver` แล้ววาด `viewBox` 1:1 — viewBox ตายตัวทำให้ตัวหนังสือถูกย่อเหลือ ~9px ในการ์ดแคบ
 - ภาพเคลื่อนไหวทุกตัวปิดเองเมื่อ `prefers-reduced-motion` (กฎรวมอยู่ใน `nx-theme.css` แล้ว ภาพเคลื่อนไหวนอก `.nasx` ต้องปิดเอง)
-- ของที่เด้งทับหน้า (Dialog, รายการของ Combobox, toast) เป็นของเปลือกแอป จึงยังเป็น §0 แม้เปิดจากหน้าในธีมนี้
+- ของที่เด้งทับหน้าถูก portal ไปนอก `.nasx`: Dialog, DatePicker, เมนูของ Select/DropdownMenu ได้สีกลางจากกฎ `body:has(.nasx) …` ท้าย `nx-theme.css` (ห้ามใช้ `--nx-*` ในกล่องพวกนี้ — ไม่มีค่า) · รายการของ Combobox และ toast ยังเป็น §0
 - พื้นที่กด ≥ 44px ทุกขนาดจอ (`nx-chip` ตั้งต้น 42px — หน้าใหม่ให้ตั้ง `min-height: 44px` ในไฟล์ของหน้า)
 - ระยะห่างของหน้าใช้ชุดเดียว 8 · 12 · 20 · 32 · 48px (ดูตัวแปร `--s1`–`--s5` ใน `nx-today.css`) การ์ดคู่ในแถวเดียวกันสูงเท่ากัน การ์ดที่ไม่มีคู่กว้างเต็มแถว
 - CSS ของหน้าที่ทับค่า reset ของธีม (`margin` ของ `ul`/`p`/`h2`) ต้องมี specificity สูงกว่า `.nasx :where(...)` เช่น `.nxt .nxt-rows` — ลำดับไฟล์ CSS ในบันเดิลไม่แน่นอน
@@ -761,7 +761,7 @@ AUDIT_BASE_URL=https://<your-deployment>.vercel.app npx tsx audit/run.ts
 - **ไม่ใส่แสงเรืองสีหลังตัวเลขพระเอก** — ตัวเลขสะอาดเสมอ (สีสถานะอยู่ที่จุด/ป้าย/แสงด้านบนของหน้า)
 - **อนิเมชันเข้าหน้า (อัตโนมัติ — ผู้ใช้สั่ง 2569-10-03 ให้ใช้ทุกหน้าในธีมและทุกหน้าที่จะย้ายในอนาคต)**: ลูกโดยตรงของ `.nx-wrap` ลอยขึ้นไล่ลำดับเองจากกฎใน `nx-theme.css` ไม่ต้องใส่คลาสเพิ่ม · หน้าที่ใช้กล่องของตัวเองแทน `.nx-wrap` ให้ใส่ `.nx-enter` ที่กล่องเรียงส่วนของหน้า หรือใส่ `nx-rv` + `--i` รายชิ้น · ส่วนที่ไม่ต้องการให้ขยับใส่ `.nx-still` · ห้ามปิดอนิเมชันนี้ทั้งหน้า
 - **เลย์เอาต์ของหน้าใช้ `@container` (ความกว้างเนื้อหา) ไม่ใช่ `@media`** — แถบเมนู 272px ทำให้จอ 1024–1280px เนื้อหากว้างแค่ 700–960px · ตั้ง `container-type: inline-size` ที่รากของหน้า · `@media` ใช้เฉพาะขนาดปุ่มสัมผัส
-- **ตัวย่อหน้าต้องไม่ซ้ำ** — ที่ใช้แล้ว: `nxd-` Dashboard · `nxt-` today · `nxc-` calendar · `nxa-` alerts · `nxb-` assistant · `nxsd-` service-desk-overview · `nxr-` คำร้อง (กระดาน/รายการ/หน้ารายละเอียด — `components/service-desk/nx-requests.css`) · `nxdp-` กระดานมอบหมายงาน (`components/service-desk/nx-dispatch.css` — ป้าย/ปุ่ม/แถบ SLA ใช้ `nxr-` ร่วมกับคำร้อง) · `nxh-` ประวัติคำร้อง IT/HIS/CRM (`components/service-desk/nx-history.css`) · `nxs-` shell · CSS ของทุกหน้าค้างอยู่ในเบราว์เซอร์หลังเปิดผ่าน ชื่อซ้ำ = style ไหลข้ามหน้า (เคยชน 9 class ระหว่าง Dashboard กับ service desk) ตรวจด้วย `grep -oE "\.nx[a-z]+-[a-z0-9-]*"` เทียบกันก่อนตั้งชื่อ
+- **ตัวย่อหน้าต้องไม่ซ้ำ** — ที่ใช้แล้ว: `nxd-` Dashboard · `nxt-` today · `nxc-` calendar · `nxa-` alerts · `nxb-` assistant · `nxsd-` service-desk-overview · `nxr-` คำร้อง (กระดาน/รายการ/หน้ารายละเอียด — `components/service-desk/nx-requests.css`) · `nxdp-` กระดานมอบหมายงาน (`components/service-desk/nx-dispatch.css` — ป้าย/ปุ่ม/แถบ SLA ใช้ `nxr-` ร่วมกับคำร้อง) · `nxh-` ประวัติคำร้อง IT/HIS/CRM (`components/service-desk/nx-history.css`) · `nxg-` งานกราฟิก (`components/design/nx-design.css` — ใช้ `nxr-` ร่วมกับคำร้อง) · `nxs-` shell · CSS ของทุกหน้าค้างอยู่ในเบราว์เซอร์หลังเปิดผ่าน ชื่อซ้ำ = style ไหลข้ามหน้า (เคยชน 9 class ระหว่าง Dashboard กับ service desk) ตรวจด้วย `grep -oE "\.nx[a-z]+-[a-z0-9-]*"` เทียบกันก่อนตั้งชื่อ
 - **ห้ามซ้อนกล่องที่มี `margin-inline: auto` ใน grid** — ลูกของ grid ที่มี margin auto หดเท่าเนื้อหา (การ์ดแคบกว่าแถบหัวหน้า, โครงร่างตอนโหลดหดเป็นเส้น) กล่องเรียงส่วนชั้นในให้ใช้กล่องธรรมดาไม่มี max-width
 - **ความกว้างเนื้อหา**: หน้ากระดาน (Dashboard, /today) กว้างสุด 1560px · หน้าเฉพาะทางอย่าง NAS 1060px · เรียงการ์ดตามความกว้างของกล่องหน้าด้วย container query ไม่ใช่ความกว้างจอ
 - **ขนาดตัวอักษร**: ข้อความไทยไม่เล็กกว่า 13px · 12px เฉพาะ mono (แท็ก ตัวเลขแกนกราฟ) · ข้อความในแถว 15px
@@ -769,4 +769,4 @@ AUDIT_BASE_URL=https://<your-deployment>.vercel.app npx tsx audit/run.ts
 - ข้อบังคับใน §4, §6, §7, §9, §11, §12 ยังใช้ทั้งหมด (grid `minmax(0, …)`, ห้ามสื่อด้วยสีอย่างเดียว, `loading.tsx`, วันที่/เงิน)
 
 **ย้ายหน้าใหม่เข้าธีม**: ทำ mockup HTML ที่ฝัง `nx-theme.css` ทั้งไฟล์ + ตัวเลขจริงจากระบบ ให้ผู้ใช้อนุมัติก่อน แล้วค่อยเขียนโค้ด
-มีแบบแล้ว: ตาราง (`.nxsd-tbl`, `.nxr-tbl`), กระดาน (`.nxr-board`), รางขั้นของงาน (`.nxr-rail`), แถวตั้งค่า (`.nxr-set`), เมนูเลื่อนลงสีกลาง (ท้าย `nx-theme.css`) · **ยังไม่มี**: Dialog/หน้าต่าง, ตัวเลือกวันที่, ฟอร์มยาว — หน้าที่พึ่งสิ่งเหล่านี้ต้องออกแบบส่วนนั้นก่อน
+มีแบบแล้ว: ตาราง (`.nxsd-tbl`, `.nxr-tbl`), กระดาน (`.nxr-board`), รางขั้นของงาน (`.nxr-rail`), แถวตั้งค่า (`.nxr-set`), เมนูเลื่อนลงสีกลาง (ท้าย `nx-theme.css`) , หน้าต่างและแผงปฏิทิน (ใช้ `Dialog`/`DatePicker`/`Field` กลางได้เลย — ส่ง `className={NX_DIALOG}` จาก `components/design/design-actions.tsx` เพื่อให้ได้ฟอนต์ของธีม), เส้นกำหนดส่งแบบจุดบนแกน (`DueAxis` ใน `design-list-view.tsx`) · **ยังไม่มี**: ฟอร์มยาวหลายส่วน

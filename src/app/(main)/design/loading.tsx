@@ -1,14 +1,25 @@
 import { TopBar } from "@/components/layout/topbar";
-import { StatRowSkeleton, TableSkeleton } from "@/components/ui/table-skeleton";
+import { nxFontVars } from "@/styles/nx-fonts";
+import "@/styles/nx-theme.css";
+import "@/components/service-desk/nx-requests.css";
+import "@/components/design/nx-design.css";
 
-/** route นี้ query งานกราฟิกทั้งหมด + pauses ทุกใบ (ยังไม่แบ่งหน้าฝั่ง server) — กันจอว่างระหว่างรอ (DESIGN.md §12) */
+/** โครงร่างตอนโหลดของ /design — จองพื้นที่ตามผังจริง (ตัวเลขใหญ่ + เครื่องมือ → เส้นกำหนดส่ง → ชิปขั้น → ตาราง) */
 export default function Loading() {
   return (
     <div className="flex flex-col">
       <TopBar title="งานสั่งทำกราฟิก" subtitle="กำลังโหลด…" />
-      <div className="flex-1 space-y-6 p-4 md:p-6">
-        <StatRowSkeleton count={4} />
-        <TableSkeleton rows={8} />
+      <div className={`flex-1 p-4 md:p-6 ${nxFontVars}`} aria-busy="true">
+        <div className="nasx" aria-hidden="true">
+          <div className="nxr">
+            <div className="nxr-wrap">
+              <div className="nxg-sk-sum"><span className="nx-sk h-20 w-64" /><span className="nx-sk h-11 w-80 max-w-full" /></div>
+              <span className="nx-sk h-[212px]" />
+              <span className="nx-sk h-11 w-full max-w-2xl" />
+              <span className="nx-sk h-[520px]" />
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   );

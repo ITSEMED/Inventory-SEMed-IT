@@ -1,0 +1,116 @@
+/*
+ * งานสั่งทำกราฟิก (/design, /design/[id]) ในธีม nx — ตัวย่อ nxg-
+ * แบบที่ผู้ใช้อนุมัติ: docs/mockups/design-nx-minimal.html (แบบ A, 2569-10-05)
+ * ป้าย ปุ่ม ราง แถวตั้งค่า แถบข้อมูล ใช้คลาส nxr- ร่วมกับคำร้อง (nx-requests.css) — ไฟล์นี้มีเฉพาะของหน้านี้
+ * เลย์เอาต์ใช้ @container nxr (ความกว้างเนื้อหา) ตาม DESIGN.md §15
+ */
+.nxg .nxr-st { white-space: nowrap; }
+.nasx .nxg-dbtn { min-height: 44px; }
+.nxg-side1 { grid-template-rows: minmax(0, 1fr); }
+/* ปุ่มขั้นถัดไปไม่ยืดตามความสูงการ์ด — จัดกลุ่มไว้กลางพื้นที่ที่เหลือ */
+.nxg .nxr-dt .nx-card.stage .nxr-acts { grid-auto-rows: auto; align-content: center; }
+.nxg-ctl2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; align-items: end; }
+.nxg-ctl2 label { display: grid; gap: 6px; font-size: 13.5px; color: var(--nx-soft); min-width: 0; }
+.nasx .nxg-ctl2 .nxr-btn { width: 100%; justify-content: center; }
+@container nxr (max-width: 560px) { .nxg-ctl2 { grid-template-columns: minmax(0, 1fr); } }
+.nxg-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: flex-end; }
+.nxg-search { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.04); min-width: min(280px, 100%); }
+.nxg-search input { all: unset; flex: 1; min-width: 0; font-size: 14px; color: var(--nx-text); }
+.nxg-search input::placeholder { color: var(--nx-muted); }
+.nxg-search svg { width: 16px; height: 16px; color: var(--nx-muted); flex: none; }
+.nasx .nxg-chip { min-height: 44px; }
+.nxg-stages { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* เส้นกำหนดส่ง */
+.nxg-axis { padding: 24px; display: grid; gap: 14px; }
+.nxg-axh { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px; }
+.nxg-axh h2 { font-size: 14px; font-weight: 500; color: var(--nx-muted); margin: 0; }
+.nxg-axh span { font-size: 13px; color: var(--nx-muted); }
+.nxg-axh b { font-weight: 500; color: var(--nx-text); }
+.nxg-ax { position: relative; height: 92px; }
+.nxg-ax svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.nxg-ax .line { stroke: var(--nx-line-hi); stroke-width: 1; }
+.nxg-ax .tick { stroke: var(--nx-line); stroke-width: 1; }
+.nxg-ax .off { fill: rgb(var(--nx-w) / 0.035); }
+.nxg-ax .late { fill: color-mix(in srgb, var(--nx-crit) 9%, transparent); }
+.nxg-ax .today { stroke: var(--nx-text); stroke-width: 1.5; }
+.nxg-ax text { font-family: var(--nx-mono); font-size: 12px; fill: var(--nx-muted); }
+.nxg-ax text.t { fill: var(--nx-text); font-family: inherit; font-size: 13px; font-weight: 500; }
+.nxg-ax a circle { transition: r .15s; cursor: pointer; }
+.nxg-ax a:hover circle, .nxg-ax a:focus circle { r: 9; }
+.nxg-ax a:focus { outline: none; }
+.nxg-lgd { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--nx-muted); }
+.nxg-lgd span { display: inline-flex; align-items: center; gap: 8px; }
+.nxg-lgd i { width: 9px; height: 9px; border-radius: 50%; background: var(--c); }
+
+/* ตาราง */
+.nxg-tblw { border-radius: 22px; border: 1px solid var(--nx-line); background: linear-gradient(180deg, var(--nx-card-a), var(--nx-card-b)); box-shadow: var(--nx-sh-1); overflow: hidden; }
+.nxg-tbl { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.nxg-tbl th { text-align: left; font-weight: 400; font-size: 13px; color: var(--nx-muted); padding: 14px 16px; border-bottom: 1px solid var(--nx-line); white-space: nowrap; }
+.nxg-tbl td { padding: 14px 16px; border-top: 1px solid var(--nx-line); font-size: 14px; vertical-align: middle; }
+.nxg-tbl tbody tr:first-child td { border-top: 0; }
+.nxg-tbl tbody tr { cursor: pointer; transition: background .15s; }
+.nxg-tbl tbody tr:hover { background: rgb(var(--nx-w) / 0.04); }
+.nxg-tbl .w-job { width: 31%; } .nxg-tbl .w-who { width: 16%; } .nxg-tbl .w-asg { width: 13%; } .nxg-tbl .w-st { width: 150px; } .nxg-tbl .w-due { width: 13%; } .nxg-tbl .w-act { width: 160px; }
+.nxg-job { display: grid; gap: 4px; min-width: 0; }
+.nxg-job b { font-weight: 500; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nxg-job span { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-size: 13px; color: var(--nx-muted); }
+.nxg-job code { font-family: var(--nx-mono); font-size: 13px; }
+.nxg-2 { display: grid; gap: 2px; min-width: 0; }
+.nxg-2 > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nxg-2 small { font-size: 13px; color: var(--nx-muted); }
+.nxg-2 small.crit { color: var(--nx-crit); font-weight: 500; } .nxg-2 small.warn { color: var(--nx-warn); } .nxg-2 small.ok { color: var(--nx-ok); }
+.nxg-none { color: var(--nx-muted); }
+.nxg-tbl .k { display: none; }
+.nxg-tbl td.c-act { text-align: right; }
+.nasx .nxg-tbl .nxr-btn { min-height: 40px; white-space: nowrap; }
+.nxg-foot { display: flex; justify-content: space-between; gap: 12px; padding: 12px 16px; border-top: 1px solid var(--nx-line); font-size: 13px; color: var(--nx-muted); }
+.nxg-empty { padding: 44px 20px; text-align: center; color: var(--nx-muted); font-size: 14px; }
+
+/* รายละเอียด */
+.nxg-due-n { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.nxg-due-n small { font-size: 14px; color: var(--nx-muted); }
+.nxg-span { display: grid; gap: 8px; }
+.nxg-spanbar { position: relative; height: 14px; border-radius: 7px; background: rgb(var(--nx-w) / 0.07); overflow: hidden; }
+.nxg-spanbar i { position: absolute; top: 0; bottom: 0; }
+.nxg-spanbar .run { background: rgb(var(--nx-w) / 0.34); }
+.nxg-spanbar .pau { background: repeating-linear-gradient(135deg, var(--nx-warn) 0 4px, transparent 4px 8px); opacity: .85; }
+.nxg-spanbar .now { width: 2px; background: var(--nx-text); }
+.nxg-spanax { display: flex; justify-content: space-between; font-family: var(--nx-mono); font-size: 12px; color: var(--nx-muted); }
+.nxg-pauses { list-style: none; margin: 0; padding: 0; display: grid; }
+.nxg-pauses li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 14px; align-items: center; padding: 12px 0; border-top: 1px solid var(--nx-line); }
+.nxg-pauses li:first-child { border-top: 0; padding-top: 0; }
+.nxg-pauses b { font-weight: 500; font-size: 14.5px; }
+.nxg-pauses p { margin: 0; font-size: 13.5px; color: var(--nx-muted); line-height: 1.5; grid-column: 1; }
+.nxg-pauses em { font-style: normal; font-family: var(--nx-mono); font-size: 13px; color: var(--nx-soft); white-space: nowrap; }
+.nxg-pauses em.open { color: var(--nx-warn); font-weight: 500; }
+.nxg-desc { margin: 0; font-size: 15px; line-height: 1.7; white-space: pre-wrap; color: var(--nx-soft); }
+.nxg-refs { display: flex; flex-wrap: wrap; gap: 10px; }
+.nxg-refs span { display: grid; place-items: center; width: 88px; height: 88px; border-radius: 16px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.05); font-size: 12px; color: var(--nx-muted); font-family: var(--nx-mono); }
+.nxg-files { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.nxg-files li { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 14px; border: 1px solid var(--nx-line); font-size: 14px; }
+.nxg-files li::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--nx-ok); flex: none; }
+
+@container nxr (max-width: 1100px) {
+  .nxg-tbl .w-asg, .nxg-tbl .c-asg { display: none; }
+  .nxg-tbl .w-job { width: 40%; }
+}
+@container nxr (max-width: 860px) {
+  .nxg-tools { justify-content: flex-start; width: 100%; }
+  .nxg-search { flex: 1 1 100%; }
+  .nxg-tblw { border: 0; background: none; box-shadow: none; overflow: visible; }
+  .nxg-tbl, .nxg-tbl tbody { display: grid; gap: 12px; }
+  .nxg-tbl thead { display: none; }
+  .nxg-tbl tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px 16px; padding: 16px; border-radius: 20px; border: 1px solid var(--nx-line); background: linear-gradient(180deg, var(--nx-card-a), var(--nx-card-b)); }
+  .nxg-tbl td { padding: 0; border: 0; }
+  .nxg-tbl td.c-job, .nxg-tbl td.c-act { grid-column: 1 / -1; }
+  .nxg-tbl td.c-asg { display: block; }
+  .nxg-tbl .k { display: block; font-size: 13px; color: var(--nx-muted); margin-bottom: 2px; }
+  .nxg-job b { white-space: normal; }
+  .nasx .nxg-tbl .nxr-btn { width: 100%; min-height: 44px; justify-content: center; }
+  .nxg-foot { padding-inline: 4px; border: 0; }
+  .nxg-axis { padding: 18px 16px; }
+}
+.nxg-job b a { color: inherit; text-decoration: none; }
+.nxg-job b a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.nxg-sk-sum { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; }
