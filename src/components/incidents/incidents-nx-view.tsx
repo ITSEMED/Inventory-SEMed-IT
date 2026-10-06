@@ -147,7 +147,7 @@ export function IncidentsNxView({ rows, summary, m3, vendors, canWrite, nowMs, t
   const [impV, impU] = big(summary.userImpactCounted ? summary.userImpactTotal : null);
   const [waitV, waitU] = big(summary.vendorWaitCounted ? summary.vendorWaitTotal : null);
   const withinTarget = m3.avg != null && m3.target != null ? m3.avg <= m3.target : null;
-  const cols = 10;
+  const cols = 9;
 
   const th = (key: IncidentSortKey, cls: string) => (
     <th className={cls} aria-sort={sort.key === key ? (sort.dir === 1 ? "ascending" : "descending") : "none"}>
@@ -164,8 +164,8 @@ export function IncidentsNxView({ rows, summary, m3, vendors, canWrite, nowMs, t
       <Fragment key={r.id}>
         <tr className={cn("row", isOpen && "open")}>
           <td className="c-d"><span className="k">เริ่มเกิดเหตุ</span><b>{r.detDate}</b> {r.detTime}</td>
-          <td className="c-t"><Link href={`/incidents/${r.id}`}>{r.title}</Link></td>
-          <td className="c-c"><span className="k">ระบบ</span>{CATEGORY_TH[r.category]}</td>
+          {/* ระบบอยู่บรรทัดรองใต้ชื่อเรื่อง ไม่มีคอลัมน์ของตัวเอง — ตารางที่ความกว้างเนื้อหา ~1100px (จอ 1440) ไม่พอสำหรับ 10 คอลัมน์ */}
+          <td className="c-t"><Link href={`/incidents/${r.id}`}>{r.title}</Link><span className="sys">{CATEGORY_TH[r.category]}</span></td>
           <td className="c-b"><IncidentBarView row={r} nowMs={nowMs} scaleMinutes={scale} /></td>
           <td className={cn("c-n c-a", response == null && "none")}><span className="k">เริ่มลงมือใน</span>{response == null ? "ยังไม่บันทึก" : fmtMinutes(response)}</td>
           <td className="c-n c-u"><span className="k">ผู้ใช้เดือดร้อน</span>{fmtMinutes(impactMinutesNow(r, nowMs))}</td>
@@ -384,7 +384,7 @@ export function IncidentsNxView({ rows, summary, m3, vendors, canWrite, nowMs, t
                 <thead>
                   <tr>
                     {th("detected", "w-d")}
-                    <th>เรื่อง</th><th className="w-c">ระบบ</th><th className="w-b">ช่วงเวลา</th>
+                    <th>เรื่อง</th><th className="w-b">ช่วงเวลา</th>
                     {th("response", "w-n")}{th("impact", "w-n")}{th("wait", "w-n")}
                     <th className="w-w">ต้นเหตุ</th><th className="w-s">สถานะ</th>
                     <th className="w-x"><span className="nx-sr">รายละเอียด</span></th>
