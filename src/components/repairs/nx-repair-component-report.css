@@ -1,0 +1,121 @@
+/* ───── /repairs/component-report อัพเกรด / เปลี่ยนชิ้นส่วน และแบตเตอรี่ UPS (ตัวย่อ nxrp-cp-) ─────
+   แบบที่อนุมัติ: docs/mockups/repair-component-report-nx-minimal-b.html (+ ค่าเริ่มต้นเรียงตามวันที่ และการ์ดเครื่องที่เปลี่ยนมากที่สุด ตามที่ผู้ใช้สั่ง)
+   ใช้คู่กับ nx-repair-report.css (แถบเครื่องมือ ตารางรายการ ป้ายสถานะ ป้ายตัวกรอง) และ nx-repair-device-report.css (แถบจัดอันดับ .nxrp-dv-r)
+   พระเอกลอกหน้าตา nx-num / nxd-seg · แคปซูลอายุแบตเตอรี่ลอก nxd-k ของ Dashboard */
+.nxrp-cp-switch { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; }
+.nxrp-cp-switch > span { font-size: 13px; color: var(--nx-muted); }
+.nxrp-cp-note { margin: 0; font-size: 13.5px; color: var(--nx-muted); }
+
+/* พระเอก — ตัวเลขใหญ่ + ช่องตัวเลข + แถบสัดส่วน (แบบ nx-num / nxd-seg ของ Dashboard) */
+.nxrp-cp-hero { display: grid; gap: 26px; padding: 30px 30px 26px; }
+.nxrp-cp-top { display: grid; grid-template-columns: minmax(0, auto) minmax(0, 1fr); gap: 18px 44px; align-items: end; }
+.nxrp-cp-num { display: flex; align-items: baseline; gap: 14px; }
+.nasx .nxrp-cp-num, .nxrp-cp-num { border: 0; background: none; padding: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.nxrp-cp-num b { font-weight: 200; font-size: clamp(76px, 9cqi, 112px); line-height: 0.86; letter-spacing: -0.045em; font-variant-numeric: tabular-nums; }
+.nxrp-cp-num span { display: grid; gap: 4px; font-size: 15px; color: var(--nx-soft); }
+.nxrp-cp-num span small { font-size: 13.5px; color: var(--nx-muted); }
+.nxrp-cp-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; }
+.nasx .nxrp-cp-stat, .nxrp-cp-stat { display: grid; gap: 4px; align-content: start; min-width: 0; padding: 4px 22px; border: 0; border-left: 1px solid var(--nx-line); border-radius: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.nxrp-cp-stat dt, .nxrp-cp-stat .k { font-size: 13px; color: var(--nx-muted); }
+.nxrp-cp-stat .v { font-size: clamp(22px, 2.5cqi, 28px); font-weight: 300; line-height: 1.25; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nxrp-cp-stat .s { font-size: 13px; color: var(--nx-soft); }
+.nxrp-cp-stat:hover .v, .nxrp-cp-stat[aria-pressed="true"] .v { text-decoration: underline; text-decoration-color: var(--nx-line-hi); text-underline-offset: 6px; }
+.nxrp-cp-seg { display: flex; height: 14px; gap: 3px; border-radius: 999px; overflow: hidden; }
+.nasx .nxrp-cp-seg button, .nxrp-cp-seg button { flex: var(--v) 1 0; min-width: 12px; height: 100%; padding: 0; border: 0; border-radius: 3px; cursor: pointer; background: var(--c); opacity: var(--o, 1); transition: filter .2s, opacity .2s; }
+.nxrp-cp-seg button:hover { filter: brightness(1.2); }
+.nxrp-cp-seg.dim button:not([aria-pressed="true"]) { opacity: .28; }
+.nxrp-cp-legend { display: flex; flex-wrap: wrap; gap: 6px 8px; }
+.nasx .nxrp-cp-legend button, .nxrp-cp-legend button { display: inline-flex; align-items: center; gap: 9px; min-height: 40px; padding: 0 14px; border-radius: 20px; border: 1px solid transparent; background: none; color: var(--nx-soft); font: inherit; font-size: 13.5px; cursor: pointer; }
+.nxrp-cp-legend button:hover { border-color: var(--nx-line); }
+.nxrp-cp-legend button[aria-pressed="true"] { border-color: var(--nx-line-hi); background: rgb(var(--nx-w) / 0.06); color: var(--nx-text); }
+.nxrp-cp-legend i { width: 16px; height: 8px; border-radius: 4px; background: var(--c); opacity: var(--o, 1); }
+.nxrp-cp-legend b { font-weight: 500; color: var(--nx-text); font-variant-numeric: tabular-nums; }
+.nxrp-cp-legend em { font-style: normal; color: var(--nx-muted); font-variant-numeric: tabular-nums; }
+
+/* คำเตือนเปลี่ยนซ้ำ */
+.nxrp-cp-warns { display: grid; gap: 8px; }
+.nasx .nxrp-cp-warn, .nxrp-cp-warn { display: flex; gap: 12px; align-items: center; width: 100%; min-height: 48px; padding: 10px 16px; border-radius: 16px; border: 1px solid color-mix(in srgb, var(--nx-warn) 42%, transparent); background: color-mix(in srgb, var(--nx-warn) 9%, transparent); color: var(--nx-text); font: inherit; font-size: 14.5px; text-align: left; cursor: pointer; }
+.nxrp-cp-warn svg { flex: none; width: 18px; height: 18px; color: var(--nx-warn); }
+.nxrp-cp-warn:hover, .nxrp-cp-warn[aria-pressed="true"] { border-color: var(--nx-warn); }
+
+/* แคปซูลอายุแบตเตอรี่ (แบบ nxd-k ของ Dashboard) — เต็ม = เพิ่งเปลี่ยน ลดลงตามเวลาที่ใช้ไป */
+.nxrp-cp-life { display: grid; gap: 20px; padding: 24px 28px; }
+.nxrp-cp-life header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 16px; align-items: baseline; }
+.nxrp-cp-life header span { font-size: 13px; color: var(--nx-muted); }
+.nxrp-cp-caps { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 18px 10px; }
+.nasx .nxrp-cp-cap, .nxrp-cp-cap { display: grid; justify-items: center; gap: 10px; min-width: 0; padding: 8px 4px; border: 0; border-radius: 16px; background: none; color: inherit; font: inherit; text-align: center; cursor: pointer; }
+.nxrp-cp-cap:hover, .nxrp-cp-cap[aria-pressed="true"] { background: rgb(var(--nx-w) / 0.05); }
+.nxrp-cp-cap .cap { width: 46px; height: 118px; padding: 5px; border-radius: 23px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.03); display: flex; align-items: flex-end; }
+.nxrp-cp-cap .cap i { display: block; width: 100%; height: var(--h); min-height: 8px; border-radius: 18px; background: var(--c); box-shadow: 0 0 14px color-mix(in srgb, var(--c) 55%, transparent); }
+.nxrp-cp-cap b { font-weight: 500; font-size: 14px; line-height: 1.35; overflow-wrap: anywhere; }
+.nxrp-cp-cap span { font-size: 13px; color: var(--nx-muted); }
+.nxrp-cp-cap em { font-style: normal; font-size: 13px; color: var(--nx-soft); font-variant-numeric: tabular-nums; }
+
+/* หัวรายการ + การ์ดต่อเครื่อง */
+.nxrp-cp-lh { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.nxrp-cp-lh h2 { font-size: 15px; color: var(--nx-text); }
+.nxrp-cp-devs { display: grid; gap: 16px; }
+.nxrp-cp-dev { border-radius: 24px; border: 1px solid var(--nx-line); background: linear-gradient(180deg, var(--nx-card-a), var(--nx-card-b)); box-shadow: inset 0 1px 0 var(--nx-top-hi), var(--nx-sh-1); overflow: hidden; }
+.nxrp-cp-dev > header { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 20px; align-items: baseline; padding: 20px 26px 16px; }
+.nxrp-cp-dev > header h3 { margin: 0; font-size: 18px; font-weight: 500; overflow-wrap: anywhere; }
+.nxrp-cp-dev > header h3 a { margin-left: 12px; font-weight: 400; color: var(--nx-muted); text-decoration: underline; text-decoration-color: var(--nx-line-hi); text-underline-offset: 4px; }
+.nxrp-cp-dev > header p { margin: 0; font-size: 14px; color: var(--nx-soft); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.nxrp-cp-dev > header p b { font-weight: 500; color: var(--nx-text); margin-left: 12px; }
+.nxrp-cp-parts { list-style: none; margin: 0; padding: 0; }
+.nxrp-cp-part { display: grid; grid-template-columns: 150px minmax(0, 1.5fr) minmax(0, 1fr) 124px 104px 132px; gap: 6px 20px; align-items: start; padding: 16px 26px; border-top: 1px solid var(--nx-line); }
+.nxrp-cp-part > div { min-width: 0; display: grid; gap: 4px; align-content: start; }
+.nxrp-cp-part .k { font-size: 13px; color: var(--nx-muted); }
+.nxrp-cp-part .v { font-size: 14.5px; line-height: 1.45; overflow-wrap: anywhere; }
+.nxrp-cp-part .v.b { font-weight: 500; }
+.nxrp-cp-part .v.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.nxrp-cp-part small { font-size: 13px; color: var(--nx-muted); overflow-wrap: anywhere; }
+.nxrp-cp-part .nxr-tag { justify-self: start; }
+.nxrp-cp-part.old .v { color: var(--nx-muted); } .nxrp-cp-part.old .v.b { font-weight: 400; text-decoration: line-through; text-decoration-color: var(--nx-line-hi); }
+.nxrp-cp-part a { color: var(--nx-text); text-decoration: underline; text-decoration-color: var(--nx-line-hi); text-underline-offset: 4px; }
+/* สาย "ชิ้นเดิม → ชิ้นที่มาแทน" */
+.nxrp-cp-swap { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding: 12px 26px; border-top: 1px solid var(--nx-line); background: rgb(var(--nx-w) / 0.03); font-size: 13.5px; color: var(--nx-soft); }
+.nxrp-cp-swap svg { flex: none; width: 16px; height: 16px; color: var(--nx-muted); }
+.nxrp-cp-swap s { color: var(--nx-muted); text-decoration-color: var(--nx-line-hi); }
+.nxrp-cp-swap b { font-weight: 500; color: var(--nx-text); }
+
+@container nxr (max-width: 1040px) {
+  .nxrp-cp-top { grid-template-columns: minmax(0, 1fr); }
+  .nxrp-cp-stat:first-child { border-left: 0; padding-left: 0; }
+  .nxrp-cp-part { grid-template-columns: 132px minmax(0, 1fr) 116px 96px 124px; }
+  .nxrp-cp-part > .vend { grid-column: 2; grid-row: 2; }
+}
+@container nxr (max-width: 760px) {
+  .nxrp-cp-hero, .nxrp-cp-life { padding: 22px 16px; }
+  .nxrp-cp-stats { grid-template-columns: minmax(0, 1fr); gap: 14px; } .nxrp-cp-stat { border-left: 0; padding: 0; }
+  .nxrp-cp-dev > header { grid-template-columns: minmax(0, 1fr); padding: 16px 16px 14px; } .nxrp-cp-dev > header p b { margin-left: 10px; }
+  .nxrp-cp-part { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 16px; gap: 12px 16px; }
+  .nxrp-cp-part > .ty { grid-column: 1 / -1; } .nxrp-cp-part > .nm { grid-column: 1 / -1; } .nxrp-cp-part > .vend { grid-column: auto; grid-row: auto; }
+  .nxrp-cp-swap { padding: 12px 16px; }
+  .nxrp-cp-legend button { min-height: 44px; }
+  .nxrp-cp-caps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+/* ── การ์ดจัดอันดับ (เครื่องที่เปลี่ยนมากที่สุด) + ตารางเรียงตามวันที่ ── */
+.nxrp-cp-card { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 10px; padding: 22px 14px 14px; }
+.nxrp-cp-card > h2 { padding-inline: 12px; display: flex; justify-content: space-between; gap: 12px; }
+.nxrp-cp-card > h2 span { font-weight: 400; }
+.nxrp-cp-card .nxrp-dv-rank { padding: 0; align-content: start; }
+.nxrp-cp-card .nxrp-dv-r { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr) 68px 84px; min-height: 52px; }
+.nxrp-cp-card .nxrp-dv-r[aria-pressed="true"] { background: rgb(var(--nx-w) / 0.06); }
+.nxrp-cp-card .nxrp-dv-r[aria-pressed="true"] .t u { background: var(--nx-info); box-shadow: none; }
+/* รายการ: ชิ้นส่วนมี S/N เป็นบรรทัดของตัวเอง · ใบเคลมอยู่ใต้สถานะพร้อมหัวข้อกำกับ */
+.nxrp-list.cp .w-no { width: 124px; } .nxrp-list.cp .w-a { width: 17%; } .nxrp-list.cp .w-v { width: 13%; } .nxrp-list.cp .w-s { width: 150px; }
+.nxrp-list.cp .c-m small { display: block; margin-top: 6px; font-size: 13px; color: var(--nx-muted); overflow-wrap: anywhere; }
+.nxrp-list.cp .c-m .nxr-tag { margin-top: 0; margin-bottom: 8px; }
+.nxrp-list.cp .c-v small, .nxrp-list.cp .c-s small { display: block; margin-top: 4px; font-size: 13px; color: var(--nx-muted); }
+.nxrp-list.cp .c-s small a { position: relative; z-index: 1; color: var(--nx-text); text-decoration: underline; text-decoration-color: var(--nx-line-hi); text-underline-offset: 4px; }
+.nxrp-list.cp .c-s small a { display: block; width: fit-content; margin-top: 2px; white-space: nowrap; }
+.nxrp-list.cp.ups .w-v { width: 19%; } .nxrp-list.cp.ups .w-a { width: 15%; }
+@container nxr (max-width: 860px) { .nxrp-cp-card .nxrp-dv-r { grid-template-columns: minmax(0, 1fr) 70px; } .nxrp-cp-card .nxrp-dv-r .t { grid-column: 1 / -1; grid-row: 2; } .nxrp-cp-card .nxrp-dv-r em.c { grid-column: 2; grid-row: 1; } }
+.nxrp-cp-card .nxrp-dv-rank.two { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 20px; }
+@container nxr (max-width: 900px) { .nxrp-cp-card .nxrp-dv-rank.two { grid-template-columns: minmax(0, 1fr); } }
+.nxrp-cp-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: stretch; }
+@container nxr (max-width: 900px) { .nxrp-cp-pair { grid-template-columns: minmax(0, 1fr); } }
+.nxrp-cp-cap .cap { --c: var(--nx-inv); } .nxrp-cp-cap.warn .cap { --c: var(--nx-warn); } .nxrp-cp-cap.crit .cap { --c: var(--nx-crit); }
+.nxrp-cp-anchor { scroll-margin-top: 16px; }
+.nxrp-cp-num:focus-visible, .nxrp-cp-stat:focus-visible, .nxrp-cp-seg button:focus-visible, .nxrp-cp-legend button:focus-visible, .nxrp-cp-warn:focus-visible, .nxrp-cp-cap:focus-visible { outline: 2px solid var(--nx-info); outline-offset: 2px; }

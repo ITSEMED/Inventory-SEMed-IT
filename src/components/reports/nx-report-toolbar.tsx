@@ -54,16 +54,19 @@ export function NxPdfActions({ pdfSpec, pdfName }: { pdfSpec: ReportSpec; pdfNam
 /**
  * แถบเครื่องมือของหน้ารายงานที่มีช่วงเวลา — ช่วงเวลา (เปลี่ยนแล้วโหลดหน้าใหม่ผ่าน query เหมือน ReportToolbar เดิม) + NxPdfActions
  */
-export function NxReportToolbar({ basePath, period, from, to, pdfSpec, pdfName }: {
+export function NxReportToolbar({ basePath, period, from, to, pdfSpec, pdfName, keepParams }: {
   basePath: string; period: string; from?: string; to?: string;
   pdfSpec: ReportSpec; pdfName: string;
+  /** query อื่นที่ต้องคงไว้ตอนเปลี่ยนช่วงเวลา (เช่น ชนิดรายงาน) — รับเป็น prop ไม่อ่าน useSearchParams() เอง เหมือน ReportToolbar เดิม */
+  keepParams?: Record<string, string | undefined>;
 }) {
   const router = useRouter();
   const [customOpen, setCustomOpen] = useState(period === "custom");
   const [cf, setCf] = useState(from ?? "");
   const [ct, setCt] = useState(to ?? "");
 
-  const go = (p: string, extra = "") => router.push(`${basePath}?period=${p}${extra}`);
+  const kept = Object.entries(keepParams ?? {}).filter(([, v]) => v).map(([k, v]) => `&${k}=${encodeURIComponent(v as string)}`).join("");
+  const go = (p: string, extra = "") => router.push(`${basePath}?period=${p}${extra}${kept}`);
   const customReady = cf !== "" && ct !== "";
 
   return (
