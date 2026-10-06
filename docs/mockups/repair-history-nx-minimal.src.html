@@ -1,0 +1,207 @@
+<title>ประวัติซ่อม nx แบบ A</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* เลย์เอาต์ (โครงเดียวกับหน้าประวัติคำร้องที่อนุมัติแล้ว): แถบกลับ/ค้นหา/ส่งออก → ตัวเลขงานทั้งหมด คู่กับช่วงเวลา
+   → การ์ดสรุป 3 ใบ (รายเดือน · ค่าใช้จ่ายตามชนิดงาน · ยังไม่จบงาน — กดเพื่อกรองตารางได้ทุกใบ) → ตาราง */
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; }
+:root.dark { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding-inline: 16px; padding-block: 16px 56px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/* ───── src/styles/nx-theme.css ของจริงทั้งไฟล์ ───── */
+/*__NX_THEME__*/
+/* ───── src/components/service-desk/nx-requests.css ของจริงทั้งไฟล์ ───── */
+/*__NX_REQ__*/
+/* ───── src/components/service-desk/nx-history.css ของจริงทั้งไฟล์ (ใช้ซ้ำ ไม่แก้) ───── */
+/*__NX_HIST__*/
+
+/* ───── โครงของ mockup (ไม่ใช่ส่วนของหน้า) ───── */
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; max-width: 1560px; margin: 0 auto 14px; }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); max-width: 64ch; }
+.mk-bar button { font: inherit; color: inherit; cursor: pointer; background: none; border: 0; }
+.mk-ctl { display: flex; gap: 8px; flex-wrap: wrap; }
+.mk-frame.on { display: grid; grid-template-columns: 272px minmax(0, 1fr); }
+.mk-side { display: none; }
+.mk-frame.on .mk-side { display: block; border-right: 1px solid var(--nx-line); color: var(--nx-muted); font-size: 13px; padding: 20px; }
+@media (max-width: 900px) { .mk-frame.on { display: block; } .mk-frame.on .mk-side { display: none; } }
+.nxr-bg { background: radial-gradient(70% 380px at 50% 0, var(--nx-halo), transparent 72%); }
+
+/* ───── ของหน้านี้ที่เพิ่มจาก nx-history.css (ตัวย่อ nxhr-) ───── */
+/* ชนิดงาน — แต่ละแถวเป็นปุ่มกรองตาราง */
+.nxhr-kinds { display: grid; gap: 4px; }
+.nasx .nxhr-kind, .nxhr-kind { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 5px 12px; align-items: center; width: calc(100% + 16px); margin-inline: -8px; min-height: 44px; padding: 5px 8px; border: 0; border-radius: 12px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.nxhr-kind:hover { background: rgb(var(--nx-w) / 0.05); }
+.nxhr-kind span { font-size: 13.5px; color: var(--nx-soft); }
+.nxhr-kind em { font-style: normal; font-family: var(--nx-mono); font-size: 13px; color: var(--nx-muted); white-space: nowrap; }
+.nxhr-kind em b { font-family: var(--font-geist), var(--font-noto-thai), sans-serif; font-weight: 500; color: var(--nx-text); margin-right: 8px; }
+.nxhr-kind i { grid-column: 1 / -1; display: block; height: 6px; border-radius: 4px; background: rgb(var(--nx-w) / 0.08); overflow: hidden; }
+.nxhr-kind i::after { content: ""; display: block; height: 100%; width: var(--p); border-radius: 4px; background: rgb(var(--nx-w) / 0.34); transition: width .6s cubic-bezier(.2, .8, .2, 1), background .2s; }
+.nxhr-kind[aria-pressed="true"] { background: rgb(var(--nx-w) / 0.06); }
+.nxhr-kind[aria-pressed="true"] span { color: var(--nx-text); font-weight: 500; }
+.nxhr-kind[aria-pressed="true"] i::after { background: var(--nx-info); }
+.nxhr-kind.zero { opacity: .55; }
+/* งานที่ยังไม่จบ — รายการสั้น ๆ กดเปิดใบได้ */
+.nxhr-open { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.nxhr-open a { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; min-height: 44px; margin-inline: -8px; padding: 4px 8px; border-radius: 12px; color: inherit; text-decoration: none; font-size: 13.5px; }
+.nxhr-open a:hover { background: rgb(var(--nx-w) / 0.05); }
+.nxhr-open a code { font-family: var(--nx-mono); font-size: 13px; color: var(--nx-text); }
+.nxhr-open a span { color: var(--nx-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nxhr-open a em { font-style: normal; font-family: var(--nx-mono); font-size: 13px; color: var(--nx-muted); white-space: nowrap; }
+.nxhr-cost small { display: block; margin: 6px 0 0; }
+.nxhr-body-top { align-content: start; }
+.nxhr-body-top .nx-note { margin-top: 4px; }
+.nxhr-calm { display: grid; align-content: center; min-height: 96px; font-size: 14px; color: var(--nx-muted); }
+/* หัวตาราง: ตัวกรองสถานะอยู่กับจำนวนแถว */
+.nxhr-st { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.nxhr-st .nxr-chip { min-height: 36px; }
+/* ป้ายสถานะในแถว: จุดสี + คำ + ผลการซ่อมบรรทัดรอง */
+.nxhr-pill { display: inline-flex; align-items: center; gap: 7px; font-size: 13.5px; white-space: nowrap; color: var(--nx-text); }
+.nxhr-pill::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--c, var(--nx-muted)); flex: none; }
+.nxhr-out { display: block; margin-top: 2px; padding-left: 15px; font-size: 13px; color: var(--nx-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nxh-tbl .w-st { width: 136px; } .nxh-tbl .w-c { width: 112px; } .nxh-tbl .w-v { width: 17%; }
+.nxh-tbl th.r, .nxh-tbl td.r { text-align: right; }
+.nxh-tbl td.c-v { font-size: 13.5px; color: var(--nx-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@container nxr (min-width: 761px) and (max-width: 1100px) { .nxh-tbl .w-st { width: 124px; } .nxh-tbl .w-c { width: 96px; } .nxh-tbl .w-v { width: 132px; } .nxhr-out { display: none; } }
+@container nxr (max-width: 760px) {
+  .nxh-tbl td.r { text-align: left; } .nxhr-out { display: none; }
+  .nxh-tbl td.c-v { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .nxhr-st .nxr-chip { min-height: 44px; }
+}
+</style>
+
+<div class="nxs">
+  <div class="mk-bar">
+    <p><b style="color:var(--nx-warn);font-weight:500">แบบ A</b> · <b style="color:var(--nx-text);font-weight:500">ประวัติซ่อม / เคลม</b> — โครงเดียวกับหน้าประวัติคำร้องที่อนุมัติแล้ว · ข้อมูลจริง ณ 6 ต.ค. 2569: ใบซ่อม 15 ใบ ยังไม่มีใบช่างเข้าหน้างาน · กดแท่งเดือน แถวชนิดงาน หรือป้ายสถานะ เพื่อกรองตารางได้</p>
+    <div class="mk-ctl">
+      <div class="nx-seg" role="group" aria-label="ชุดข้อมูล"><button type="button" id="d-real" aria-pressed="true">ข้อมูลจริง</button><button type="button" id="d-busy" aria-pressed="false">ตัวอย่าง</button><button type="button" id="d-none" aria-pressed="false">ว่าง</button></div>
+      <div class="nx-seg" role="group" aria-label="โหมดสี"><button type="button" id="m-light" aria-pressed="false">สว่าง</button><button type="button" id="m-dark" aria-pressed="true">มืด</button></div>
+      <div class="nx-seg" role="group" aria-label="กรอบแอป"><button type="button" id="fr" aria-pressed="false">ดูในกรอบแอป (เมนู 272px)</button></div>
+    </div>
+  </div>
+  <div class="mk-frame" id="frame">
+    <aside class="mk-side" aria-hidden="true">แถบเมนูของแอป<br>(กว้าง 272px)</aside>
+    <div class="nasx nxr-bg">
+      <div class="nxr">
+        <div class="nxr-wrap nx-enter">
+          <div class="nxr-bar">
+            <a href="#" class="nxr-link" data-x><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7M19 12H5"/></svg><span>กลับหน้างานซ่อม</span></a>
+            <label class="nxr-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg><input id="q" type="search" placeholder="ค้นหา เลขที่ใบ อุปกรณ์ ผู้ใช้ ร้าน อาการ" aria-label="ค้นหาในประวัติซ่อม"></label>
+            <span class="nxr-sp"></span>
+            <button type="button" class="nxr-link" data-x><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 21h16"/></svg><span>ส่งออก Excel</span></button>
+          </div>
+
+          <div class="nxr-sum">
+            <div class="nxr-hero nxh-hero" id="hero"></div>
+            <div class="nxh-range" role="group" aria-label="ช่วงวันที่เปิดใบ" id="range"></div>
+          </div>
+
+          <div class="nxh-cards" id="cards"></div>
+
+          <div class="nxh-tblw nx-still">
+            <div class="nxh-thead" id="thead"></div>
+            <div id="tbl"></div>
+            <div class="nxh-foot" id="foot"></div>
+          </div>
+          <div class="nxr-toast nx-still" id="toast" role="status" hidden></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id),R=document.documentElement;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const MON=["ม.ค.","ก.พ.","มี.ค.","เม.ย.","พ.ค.","มิ.ย.","ก.ค.","ส.ค.","ก.ย.","ต.ค.","พ.ย.","ธ.ค."];
+const TODAY=new Date(2026,9,6);
+const KIND={internal:"ซ่อมภายใน",repair:"ส่งซ่อมนอก",claim:"เคลม",visit:"ช่างเข้าหน้างาน"},KINDS=["internal","repair","claim","visit"];
+const ST={open:["รอส่ง","var(--nx-info)"],in_progress:["กำลังซ่อม","var(--nx-warn)"],waiting_parts:["รออะไหล่","var(--nx-warn)"],returned:["รับคืนแล้ว","var(--nx-ok)"],completed:["เสร็จสิ้น","var(--nx-ok)"]};
+const OUT={repaired:"ซ่อมสำเร็จ",replaced:"ได้ของทดแทน",unrepairable:"ซ่อมไม่ได้",returned_unfixed:"คืนสภาพเดิม"};
+const isOpen=r=>["open","in_progress","waiting_parts"].includes(r.st);
+// ข้อมูลจริง ณ 6 ต.ค. 2569 — [เลขที่, วันที่เปิด, รหัสอุปกรณ์, ชื่ออุปกรณ์, ผู้ใช้, ชนิด, อาการ, ร้าน, ค่าใช้จ่าย, สถานะ, ผลการซ่อม, เป็นใบชิ้นส่วน]
+const REAL=[
+ ["RP-2569-0023","2026-09-18","14001005","PC-40-05","ลักษิกา รอนไพลิน","internal","พาวเวอร์ซัพพลายเสีย",null,1810,"returned","repaired",0],
+ ["RP-2569-0019","2026-08-27","4248","External HDD","รัชชานนท์ เสือสิงห์","claim","เสียบไม่ขึ้น มีเสียงจานหมุน","Advice",0,"returned","replaced",0],
+ ["RP-2569-0020","2026-08-27","4119","WD","รัชชานนท์ เสือสิงห์","claim","เสียบไม่ขึ้น มีเสียงจานหมุน","Advice",0,"returned","replaced",0],
+ ["RP-2569-0021","2026-08-27","4169","WD","รัชชานนท์ เสือสิงห์","claim","เสียบไม่ขึ้น มีเสียงจานหมุน","Advice",0,"returned","replaced",0],
+ ["RP-2569-0022","2026-08-27","4171","WD","รัชชานนท์ เสือสิงห์","claim","มีเสียงจานหมุน เสียบไม่ขึ้น","Advice",0,"returned","replaced",0],
+ ["RP-2569-0018","2026-08-26","11301003","PC-13-03",null,"claim","ADATA SU650 — S/N 4O4521172782 — เขียน อ่านช้า ผิดปกติ","Advice",0,"returned","replaced",1],
+ ["RP-2569-0016","2026-08-25","11301003","PC-13-03",null,"internal","ADATA SU650 — S/N 4O4521172782 — อ่านช้าค้างบ่อย","Advice",2250,"returned","replaced",1],
+ ["RP-2569-0017","2026-08-25","5066","เครื่องสำรองไฟ",null,"internal","แบตเตอรี่เสื่อมสภาพ",null,null,"waiting_parts",null,0],
+ ["RP-2569-0010","2026-08-24","5064","เครื่องสำรองไฟ","รัชชานนท์ เสือสิงห์","internal","เปลี่ยนแบตเตอรี่",null,3520,"returned","repaired",0],
+ ["RP-2569-0011","2026-08-24","5065","เครื่องสำรองไฟ","รัชชานนท์ เสือสิงห์","internal","แบตเสื่อม",null,1890,"returned","repaired",0],
+ ["RP-2569-0012","2026-08-24","14071","TSC","พิชยา สายโสภา","internal","หัวพิมพ์ความร้อนเสีย",null,1250,"returned","repaired",0],
+ ["RP-2569-0013","2026-08-24","14072","TSC",null,"internal","หัวพิมพ์ความร้อนเสีย",null,1250,"returned","repaired",0],
+ ["RP-2569-0008","2026-08-11","14068","Canon",null,"internal","อาการปริ้นแผ่นแรกได้ปกติ พอขึ้นแผ่นที่สองได้ครึ่งแผ่นก็ค้าง",null,39,"returned",null,0],
+ ["RP-2569-0009","2026-08-11","14045","Canon",null,"repair","ปริ้นไม่ออก","บริษัท พรินเตอร์ เซอร์วิส จำกัด",3500,"returned",null,0],
+ ["RP-2569-0006","2026-07-25","5063","เครื่องสำรองไฟห้องเซิฟเวอร์",null,"internal","แบตเตอรี่เสื่อมสภาพการใช้งานเนื่องจากอายุเกิน 2 ปี","ซ่อมเอง",2880,"returned",null,0]
+].map(a=>({no:a[0],d:new Date(a[1]),aid:a[2],lab:a[3],user:a[4],kind:a[5],t:a[6],vend:a[7],cost:a[8],st:a[9],out:a[10],comp:!!a[11]}));
+// ตัวอย่าง: ใบจริงชุดเดิม + ใบสมมติย้อนหลัง มีช่างเข้าหน้างานและสถานะที่ยังไม่จบหลายแบบ
+function busy(){const r=REAL.map(x=>({...x}));
+ const t=["จอภาพไม่ติด","พัดลมดังผิดปกติ","เปิดไม่ติด","แบตเตอรี่บวม","หัวพิมพ์ตัน","พอร์ต LAN หลวม","ตรวจเช็กตู้แร็คประจำไตรมาส"],v=["Advice","JIB","บริษัท พรินเตอร์ เซอร์วิส จำกัด",null],l=["PC-11-02","NB-33-04","Brother HL-L2370","เครื่องสำรองไฟ","Switch POE ชั้น 3"];
+ let n=0;[[9,3],[8,4],[6,7],[5,5],[4,6]].forEach(([m,c])=>{for(let i=0;i<c;i++){n++;const k=KINDS[n%4],op=m===9&&i<2;
+  r.push({no:(k==="visit"?"MV-2569-00":"RP-2569-01")+String(n).padStart(2,"0"),d:new Date(2026,m,1+i*3),aid:String(11001000+n),lab:l[n%5],user:n%3?"(ตัวอย่าง) ผู้ใช้ "+n:null,kind:k,t:t[n%7],vend:k==="internal"?null:v[n%4]||"JIB",cost:k==="claim"||op?null:[450,1200,2890,6400,990][n%5],st:op?(i?"in_progress":"open"):(k==="visit"?"completed":"returned"),out:op||k==="visit"?null:["repaired","replaced","unrepairable","repaired"][n%4],comp:n%9===0})}});
+ return r.sort((a,b)=>b.d-a.d)}
+let set="real",rows=[],f={q:"",range:"all",month:null,st:"all",kind:null},sort={k:"d",d:"desc"},pg=0;const PER=10;
+const ym=d=>d.getFullYear()*12+d.getMonth();
+const fmtD=d=>d.getDate()+" "+MON[d.getMonth()]+" "+String(d.getFullYear()+543).slice(2);
+const baht=n=>"฿"+Math.round(n).toLocaleString("en-US");
+function inRange(r){if(f.month!=null)return ym(r.d)===f.month;
+ if(f.range==="month")return ym(r.d)===ym(TODAY);if(f.range==="prev")return ym(r.d)===ym(TODAY)-1;
+ if(f.range==="90")return (TODAY-r.d)/864e5<=90;return true}
+// ตัวกรองแบ่ง 2 ชั้น: base = ช่วงเวลา + คำค้น (การ์ดสรุปคิดจากชั้นนี้) · vis = base + ชนิดงาน + สถานะ (ตาราง)
+function base(){const q=f.q.trim().toLowerCase();return rows.filter(r=>inRange(r)&&(!q||[r.no,r.aid,r.lab,r.user,r.t,r.vend,KIND[r.kind]].filter(Boolean).join(" ").toLowerCase().includes(q)))}
+function draw(){
+ const b=base(),tot=rows.length,tk=rows.filter(r=>r.kind!=="visit").length,mon=rows.filter(r=>ym(r.d)===ym(TODAY)).length;
+ $("hero").innerHTML='<b>'+tot+'</b><div><strong>'+(tot?"งานซ่อมและเคลมทั้งหมด":"ยังไม่มีประวัติซ่อม")+'</strong><span>'+(tot?"ใบซ่อม "+tk+" · ช่างเข้าหน้างาน "+(tot-tk)+" · เปิดเดือนนี้ "+mon+" ใบ":"ใบซ่อมและใบช่างเข้าหน้างานจะมาอยู่ที่นี่")+'</span></div>';
+ $("range").innerHTML=[["all","ทั้งหมด"],["month","เดือนนี้"],["prev","เดือนก่อน"],["90","90 วัน"]].map(([k,l])=>'<button type="button" class="nxr-chip" data-r="'+k+'" aria-pressed="'+(f.month==null&&f.range===k)+'">'+l+'</button>').join("")+'<button type="button" class="nxr-chip" data-x>กำหนดเอง</button>';
+ // การ์ด 1: งานรายเดือน (นับจากทั้งหมด — เป็นตัวกรองเสียเอง)
+ const ms=[];for(let i=5;i>=0;i--){const d=new Date(TODAY.getFullYear(),TODAY.getMonth()-i,1);ms.push({key:ym(d),l:MON[d.getMonth()],n:rows.filter(r=>ym(r.d)===ym(d)).length})}
+ const mx=Math.max(1,...ms.map(m=>m.n)),act=ms.filter(m=>m.n).length;
+ const c1='<section class="nx-card nxh-card"><h2>งานที่เปิดรายเดือน</h2><div class="nxh-fig'+(act?'':' none')+'">'+(act?(ms.reduce((s,m)=>s+m.n,0)/act).toFixed(1).replace(".0",""):"—")+'<small>ใบต่อเดือนโดยเฉลี่ย</small></div><div class="nxh-body"><div class="nxh-months">'+ms.map(m=>'<button type="button" class="nxh-m" data-m="'+m.key+'" aria-pressed="'+(f.month===m.key)+'" aria-label="'+m.l+' เปิด '+m.n+' ใบ กดเพื่อกรองตาราง"><span class="n">'+m.n+'</span><span class="bar" style="--h:'+(m.n/mx*100)+'%"></span><span class="l">'+m.l+'</span></button>').join("")+'</div><p class="nx-note">กดแท่งเดือนเพื่อดูเฉพาะใบที่เปิดในเดือนนั้น</p></div></section>';
+ // การ์ด 2: ค่าใช้จ่าย แยกตามชนิดงาน
+ const costed=b.filter(r=>r.cost>0),sum=costed.reduce((s,r)=>s+r.cost,0);
+ const c2='<section class="nx-card nxh-card"><h2>ค่าใช้จ่ายรวม</h2><div class="nxh-fig sm nxhr-cost'+(costed.length?'':' none')+'">'+(costed.length?baht(sum):"—")+'<small>'+(costed.length?"เฉลี่ย "+baht(sum/costed.length)+" ต่อใบ · จาก "+costed.length+" ใบที่ระบุราคา":"ยังไม่มีใบที่ระบุราคา")+'</small></div><div class="nxh-body"><div class="nxhr-kinds">'+KINDS.map(k=>{const g=b.filter(r=>r.kind===k),c=g.reduce((s,r)=>s+(r.cost||0),0);return '<button type="button" class="nxhr-kind'+(g.length?'':' zero')+'" data-k="'+k+'" aria-pressed="'+(f.kind===k)+'" aria-label="'+KIND[k]+' '+g.length+' ใบ กดเพื่อกรองตาราง" style="--p:'+(b.length?g.length/b.length*100:0)+'%"><span>'+KIND[k]+'</span><em><b>'+g.length+' ใบ</b>'+(c?baht(c):"—")+'</em><i></i></button>'}).join("")+'</div></div></section>';
+ // การ์ด 3: ยังไม่จบงาน
+ const op=b.filter(isOpen).sort((x,y)=>x.d-y.d),age=r=>Math.round((TODAY-r.d)/864e5);
+ const c3='<section class="nx-card nxh-card"><h2>ยังไม่จบงาน</h2><div class="nxh-fig'+(op.length?'':' none')+'">'+op.length+'<small>'+(op.length?"ใบ · เก่าสุดเปิดมา "+age(op[0])+" วัน":"ไม่มีงานค้างในช่วงนี้")+'</small></div><div class="nxh-body nxhr-body-top">'+(op.length?'<ul class="nxhr-open">'+op.slice(0,3).map(r=>'<li><a href="#" data-x><code translate="no">'+r.no+'</code><span>'+esc(r.lab)+' · '+ST[r.st][0]+'</span><em>'+age(r)+' วัน</em></a></li>').join("")+'</ul><p class="nx-note">'+(op.length>3?'และอีก '+(op.length-3)+' ใบ · ':'')+'เรียงจากใบที่ค้างนานที่สุด</p>':'<div class="nxhr-calm">ทุกใบในช่วงนี้รับคืนหรือปิดงานแล้ว</div>')+'</div></section>';
+ $("cards").innerHTML=c1+c2+c3;
+ // ตาราง
+ const byKind=b.filter(r=>!f.kind||r.kind===f.kind),v=byKind.filter(r=>f.st==="all"||(f.st==="active")===isOpen(r));
+ const val={no:r=>r.no,d:r=>+r.d,cost:r=>r.cost||0,st:r=>ST[r.st][0]}[sort.k];
+ const s=[...v].sort((x,y)=>{const A=val(x),B=val(y);return (A<B?-1:A>B?1:0)*(sort.d==="asc"?1:-1)});
+ const pages=Math.max(1,Math.ceil(s.length/PER));pg=Math.min(pg,pages-1);const cur=s.slice(pg*PER,pg*PER+PER);
+ const flt=(f.month!=null?"เปิดใน "+MON[f.month%12]+" "+String(Math.floor(f.month/12)+543).slice(2):({all:"ทุกช่วงเวลา",month:"เดือนนี้",prev:"เดือนก่อน","90":"90 วันล่าสุด"})[f.range])+(f.kind?" · "+KIND[f.kind]:"")+(f.q?' · ค้นหา "'+esc(f.q)+'"':'');
+ const any=f.month!=null||f.range!=="all"||f.q||f.kind||f.st!=="all";
+ $("thead").innerHTML='<div class="nxhr-st" role="group" aria-label="สถานะงาน">'+[["all","ทั้งหมด",byKind.length],["active","ยังไม่จบงาน",byKind.filter(isOpen).length],["done","จบแล้ว",byKind.filter(r=>!isOpen(r)).length]].map(([k,l,n])=>'<button type="button" class="nxr-chip" data-st="'+k+'" aria-pressed="'+(f.st===k)+'">'+l+'<i>'+n+'</i></button>').join("")+'</div><span><b>'+s.length+'</b> ใบ · '+flt+(any?' <button type="button" class="nxr-btn" id="clr" style="margin-left:10px">ล้างตัวกรอง</button>':'')+'</span>';
+ const th=(k,l,cls)=>'<th class="'+(cls||'')+'"'+(sort.k===k?' aria-sort="'+(sort.d==="asc"?"ascending":"descending")+'"':'')+'><button type="button" data-s="'+k+'"'+(sort.k===k?' data-dir="'+sort.d+'"':'')+'>'+l+'</button></th>';
+ $("tbl").innerHTML=cur.length?'<table class="nxh-tbl"><thead><tr>'+th("no","เลขที่","w-no")+'<th>อาการ / สรุปงาน</th><th class="w-who">อุปกรณ์ / ผู้ใช้</th>'+th("d","วันที่เปิด","w-d")+th("cost","ค่าใช้จ่าย","w-c r")+'<th class="w-v">ร้าน / ผู้ดำเนินการ</th>'+th("st","สถานะ","w-st")+'</tr></thead><tbody>'+cur.map(r=>
+  '<tr data-x><td class="c-no"><a href="#" data-x translate="no">'+r.no+'</a></td>'+
+  '<td class="c-sub"><b title="'+esc(r.t||"")+'">'+esc(r.t||"ไม่ได้ระบุอาการ")+'</b><span><span class="nxr-tag">'+KIND[r.kind]+'</span>'+(r.comp?'<span class="nxr-tag">เฉพาะชิ้นส่วน</span>':'')+'<span class="who2">'+esc(r.lab)+(r.user?' · '+esc(r.user):'')+'</span></span></td>'+
+  '<td class="c-who"><b>'+esc(r.lab)+'</b><span><a href="#" data-x class="tk" translate="no" style="font-size:13px">'+r.aid+'</a>'+(r.user?' · '+esc(r.user):'')+'</span></td>'+
+  '<td class="num"><span class="k">เปิดเมื่อ</span>'+fmtD(r.d)+'</td>'+
+  '<td class="num r"><span class="k">ค่าใช้จ่าย</span>'+(r.cost>0?baht(r.cost):'<span class="dash">—</span>')+'</td>'+
+  '<td class="c-v" title="'+esc(r.vend||"")+'"><span class="k">ร้าน</span>'+(r.vend?esc(r.vend):'<span class="dash">—</span>')+'</td>'+
+  '<td><span class="nxhr-pill" style="--c:'+ST[r.st][1]+'">'+ST[r.st][0]+'</span>'+(r.out?'<span class="nxhr-out">'+OUT[r.out]+'</span>':'')+'</td></tr>').join("")+'</tbody></table>'
+  :'<div class="nxh-none"><b>'+(tot?"ไม่มีใบที่ตรงกับตัวกรอง":"ยังไม่มีประวัติซ่อม")+'</b>'+(tot?"ลองเปลี่ยนช่วงเวลา ชนิดงาน หรือคำค้นหา":"เปิดใบซ่อมจากหน้างานซ่อม แล้วใบจะมาอยู่ที่นี่")+'</div>';
+ $("foot").innerHTML=s.length?'<span>แสดง '+(pg*PER+1)+'–'+Math.min(s.length,pg*PER+PER)+' จาก '+s.length+' ใบ · ยอดค่าใช้จ่ายของรายการที่แสดง '+baht(s.reduce((a,r)=>a+(r.cost||0),0))+'</span>'+(pages>1?'<div><button type="button" class="nxr-btn" id="pv"'+(pg?'':' disabled')+'>ก่อนหน้า</button><span>หน้า '+(pg+1)+' / '+pages+'</span><button type="button" class="nxr-btn" id="nx"'+(pg<pages-1?'':' disabled')+'>ถัดไป</button></div>':''):'';
+ $("foot").hidden=!s.length;
+}
+let toastT;function toast(m){const t=$("toast");t.textContent=m;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,3000)}
+const blank=()=>({q:"",range:"all",month:null,st:"all",kind:null});
+document.addEventListener("click",e=>{const t=e.target;
+ const m=t.closest("[data-m]");if(m){const k=+m.dataset.m;f.month=f.month===k?null:k;pg=0;draw();return}
+ const r=t.closest("[data-r]");if(r){f.range=r.dataset.r;f.month=null;pg=0;draw();return}
+ const k=t.closest("[data-k]");if(k){f.kind=f.kind===k.dataset.k?null:k.dataset.k;pg=0;draw();return}
+ const st=t.closest("[data-st]");if(st){f.st=st.dataset.st;pg=0;draw();return}
+ const s=t.closest("[data-s]");if(s){const key=s.dataset.s;sort=sort.k===key?{k:key,d:sort.d==="asc"?"desc":"asc"}:{k:key,d:"desc"};draw();return}
+ if(t.id==="clr"){f=blank();$("q").value="";pg=0;draw();return}
+ if(t.id==="pv"){pg--;draw();return}if(t.id==="nx"){pg++;draw();return}
+ const x=t.closest("[data-x]");if(x){e.preventDefault();toast(x.classList.contains("tk")?"ในแอปจริงจะเปิดหน้าอุปกรณ์":t.closest("tr,li")?"ในแอปจริงจะเปิดหน้ารายละเอียดใบซ่อม":"ในแอปจริงปุ่มนี้ใช้งานได้");return}});
+$("q").addEventListener("input",e=>{f.q=e.target.value;pg=0;draw()});
+function load(){rows=set==="real"?REAL.map(x=>({...x})):set==="busy"?busy():[];f=blank();$("q").value="";pg=0;sort={k:"d",d:"desc"};draw()}
+function mode(d){R.classList.toggle("dark",d);$("m-dark").setAttribute("aria-pressed",String(d));$("m-light").setAttribute("aria-pressed",String(!d))}
+$("m-dark").addEventListener("click",()=>mode(true));$("m-light").addEventListener("click",()=>mode(false));
+["real","busy","none"].forEach(k=>$("d-"+k).addEventListener("click",()=>{["real","busy","none"].forEach(j=>$("d-"+j).setAttribute("aria-pressed",String(j===k)));set=k;load()}));
+const dt=R.getAttribute("data-theme");mode(dt?dt==="dark":true);
+$("fr").addEventListener("click",e=>{const on=$("frame").classList.toggle("on");e.currentTarget.setAttribute("aria-pressed",String(on))});
+load();
+</script>
