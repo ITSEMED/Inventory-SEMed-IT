@@ -75,16 +75,20 @@ export async function saveIncident(input: {
     restoredAt,
     responsibility: input.responsibility ?? "undetermined",
     vendorId: input.vendorId ?? null,
-    repairRequestId: input.repairRequestId ?? null,
-    repairTicketId: input.repairTicketId ?? null,
     cause: input.cause?.trim() || null,
     note: input.note?.trim() || null,
   };
 
   try {
+    // ที่มา (คำร้อง/ใบซ่อมต้นทาง): แก้ไขแล้วไม่ส่งมา = คงค่าเดิม — เดิมเขียน null ทับทุกครั้งที่กดบันทึกจากฟอร์ม
+    // เหตุที่ยกระดับมาจากคำร้องจึงหลุดจากคำร้องต้นทางเงียบ ๆ หลังแก้ไขครั้งแรก
+    const links = {
+      ...(input.repairRequestId !== undefined ? { repairRequestId: input.repairRequestId } : {}),
+      ...(input.repairTicketId !== undefined ? { repairTicketId: input.repairTicketId } : {}),
+    };
     const row = input.id
-      ? await prisma.systemIncident.update({ where: { id: input.id }, data })
-      : await prisma.systemIncident.create({ data: { ...data, createdByEmail: op.email } });
+      ? await prisma.systemIncident.update({ where: { id: input.id }, data: { ...data, ...links } })
+      : await prisma.systemIncident.create({ data: { ...data, ...links, createdByEmail: op.email } });
     await logAudit({
       entity: "system_incident",
       entityId: row.id,
@@ -97,6 +101,46 @@ export async function saveIncident(input: {
     return { success: true, id: row.id };
   } catch (e) {
     return { success: false, error: e instanceof Error ? e.message : "บันทึกไม่สำเร็จ" };
+  }
+}
+
+const STAMP_LABEL = {
+  actionStartedAt: "เริ่มลงมือ",
+  mitigatedAt: "ผู้ใช้กลับมาทำงานได้",
+  restoredAt: "ระบบกลับมาปกติจริง",
+} as const;
+
+/**
+ * ลงเวลาจุดถัดไปของเหตุที่ยังไม่จบเป็น "ตอนนี้" (ปุ่มในส่วนสถานะของหน้า /incidents) — ใช้ตอนเหตุกำลังเกิดอยู่
+ * เวลาที่ลงเป็นเวลาของ server · ถ้าเหตุเกิดก่อนหน้านั้นให้แก้เวลาในฟอร์มแก้ไขตามปกติ (กรอกย้อนหลังได้เสมอ)
+ * ลงได้เฉพาะช่องที่ยังว่าง และเฉพาะเหตุที่ระบบยังไม่กลับมาปกติ — ไม่เขียนทับเวลาที่มีคนบันทึกไว้แล้ว
+ */
+export async function stampIncident(id: number, field: keyof typeof STAMP_LABEL): Promise<ActionResult> {
+  const op = await requireCap("kpi:update");
+  if (!Object.hasOwn(STAMP_LABEL, field)) return { success: false, error: "ไม่รู้จักจุดเวลานี้" };
+  try {
+    const row = await prisma.systemIncident.findFirst({
+      where: { id, deletedAt: null },
+      select: { id: true, title: true, detectedAt: true, actionStartedAt: true, mitigatedAt: true, restoredAt: true },
+    });
+    if (!row) return { success: false, error: "ไม่พบเหตุขัดข้องนี้" };
+    if (row.restoredAt) return { success: false, error: "เหตุนี้กลับมาปกติแล้ว แก้เวลาได้ที่ปุ่มแก้ไข" };
+    if (row[field]) return { success: false, error: `ลงเวลา${STAMP_LABEL[field]}ไว้แล้ว แก้เวลาได้ที่ปุ่มแก้ไข` };
+    const now = new Date();
+    if (now < row.detectedAt) return { success: false, error: "เวลาที่รู้เหตุอยู่หลังเวลาปัจจุบัน แก้เวลาที่ปุ่มแก้ไขก่อน" };
+    await prisma.systemIncident.update({ where: { id }, data: { [field]: now } });
+    await logAudit({
+      entity: "system_incident",
+      entityId: id,
+      action: "update",
+      summary: `ลงเวลา${STAMP_LABEL[field]}ของเหตุขัดข้อง: ${row.title}`,
+      byEmail: op.email,
+    });
+    revalidatePath("/incidents");
+    revalidatePath("/kpi");
+    return { success: true, id };
+  } catch (e) {
+    return { success: false, error: e instanceof Error ? e.message : "ลงเวลาไม่สำเร็จ" };
   }
 }
 
