@@ -207,7 +207,7 @@ export function RepairDeviceReportView({ devices, device, tickets, repeatWarning
                           <div><dt>ร้าน / ช่าง</dt><dd>{t.vendor || <span className="nxrp-dash">—</span>}</dd></div>
                           <div>
                             <dt>รับคืน</dt>
-                            <dd className="num">{t.endLabel ? <>{t.endLabel}{used != null && <small>ใช้เวลา {spanLabel(used)}</small>}</> : <span className="nxrp-dash">ยังไม่เสร็จ</span>}</dd>
+                            <dd className="num">{t.endLabel ? <>{t.endLabel}{used != null && <small>{used === 0 ? "รับคืนในวันเดียวกัน" : `ใช้เวลา ${spanLabel(used)}`}</small>}</> : <span className="nxrp-dash">ยังไม่เสร็จ</span>}</dd>
                           </div>
                           <div>
                             <dt>ค่าซ่อม</dt>
