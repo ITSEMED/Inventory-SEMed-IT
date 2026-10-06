@@ -246,12 +246,11 @@ export function VisitDetailNx({ visit, where, assetDbId, vendorNames, expenseCon
                         <div className="nxmv-rch">
                           <em>รอบ {r.roundNo}</em>
                           <b>{dowOf(key)} {shortDateYear(key)}</b>
-                          <span className="sp" />
                           {!closed && (
-                            <>
+                            <span className="acts">
                               <button type="button" className="nxmv-ic" aria-label={`แก้ไขรอบที่ ${r.roundNo}`} onClick={() => setEditRound(r)}><Pencil aria-hidden="true" /></button>
                               <button type="button" className="nxmv-ic" aria-label={`ลบรอบที่ ${r.roundNo}`} disabled={pending} onClick={() => removeRound(r)}><Trash2 aria-hidden="true" /></button>
-                            </>
+                            </span>
                           )}
                         </div>
                         {(r.scheduledTime || r.startTime) && (
@@ -259,7 +258,7 @@ export function VisitDetailNx({ visit, where, assetDbId, vendorNames, expenseCon
                             <span className="ln" />
                             {bar.start != null && bar.end != null && <span className={`on${bar.live ? " live" : ""}`} style={vars({ "--a": `${bar.start}%`, "--b": `${bar.end}%` })} />}
                             {bar.sched != null && <span className="sc" style={vars({ "--a": `${bar.sched}%` })} />}
-                            {bar.ticks.map((t, i) => <span key={t.label} className={`hr${i === 0 ? " f" : i === bar.ticks.length - 1 ? " l" : ""}`} style={vars({ "--a": `${t.pct}%` })}>{t.label}</span>)}
+                            {bar.ticks.map((t, i) => <span key={t.label} className={`hr${i === 0 ? " f" : i === bar.ticks.length - 1 ? " l" : i % 2 ? " m" : ""}`} style={vars({ "--a": `${t.pct}%` })}>{t.label}</span>)}
                           </div>
                         )}
                         <dl className="nxmv-kv">

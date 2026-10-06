@@ -125,7 +125,7 @@
 .nxmv-rch { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
 .nxmv-rch em { font-style: normal; padding: 1px 9px; border-radius: 8px; background: rgb(var(--nx-w) / 0.07); font-size: 13px; color: var(--nx-soft); }
 .nxmv-rch b { font-weight: 500; font-size: 15px; }
-.nxmv-rch .sp { flex: 1 1 0; }
+.nxmv-rch .acts { display: flex; flex: none; margin-left: auto; }
 .nasx .nxmv-ic, .nxmv-ic { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; color: var(--nx-soft); }
 .nxmv-ic:hover { background: rgb(var(--nx-w) / 0.08); } .nxmv-ic svg { width: 16px; height: 16px; }
 /* แถบเวลาของวัน 08:00–18:00: ขีดประ = เวลานัด, แท่ง = ช่วงที่ช่างอยู่หน้างาน */
@@ -161,6 +161,8 @@
 /* ── ส่วนที่เพิ่มตอนลงโค้ดจริง (ไม่มีใน mockup) ── */
 .nasx .nxmv-lnk, .nxmv-lnk { padding: 0; color: var(--nx-text); font: inherit; text-decoration: underline; text-decoration-color: var(--nx-line-hi); text-underline-offset: 4px; cursor: pointer; }
 .nasx a.nxmv-ev { text-decoration: none; }
+.nxmv .nxrp-title > div { min-width: 0; }
+.nxmv .nxrp-title :is(h1, p) { overflow-wrap: anywhere; }
 .nxmv-hint { margin: 0; font-size: 13.5px; color: var(--nx-muted); overflow-wrap: anywhere; }
 .nxmv-sums button { cursor: pointer; transition: background .2s; }
 .nxmv-sums button:hover { background: rgb(var(--nx-w) / 0.04); }
@@ -227,5 +229,6 @@
   .nxmv-pager div { width: 100%; } .nxmv-pager .pg { flex: 1 1 auto; }
 }
 @container nxr (max-width: 620px) {
+  .nxmv-tb .hr.m { display: none; }
   .nxmv-save .nxr-btn { width: 100%; }
 }

@@ -9,7 +9,7 @@ import { VISIT_KIND_LABEL } from "@/lib/maintenance-status";
 import { formatDuration, roundDurationMinutes } from "@/lib/utils/visit-round";
 import {
   buildRibbon, dateKeyOf, dowOf, holdText, needsExpense, roundPhase, shiftKey, shortDate, shortDateYear, visitWait,
-  WAIT_KINDS, WAIT_KIND_META, type VisitWait, type WaitKind, type WaitTone,
+  WAIT_KINDS, WAIT_KIND_META, type VisitWait, type WaitKind, type WaitStep, type WaitTone,
 } from "@/lib/maintenance/visit-view.pure";
 import { CreateVisitDialog, type VendorOption } from "./create-visit-dialog";
 import { VisitStepDialog, type StepRequest } from "./visit-dialogs";
@@ -40,6 +40,7 @@ export type OverviewVisit = {
 };
 
 const TONE: Record<WaitTone, string> = { muted: "var(--nx-muted)", warn: "var(--nx-warn)", crit: "var(--nx-crit)", info: "var(--nx-info)", ok: "var(--nx-ok)" };
+const STEP_ORDER: Record<WaitStep, number> = { missed: 0, onsite: 1, due: 2, unclosed: 3, sign: 4, rebook: 5, close: 6, upcoming: 7, none: 8 };
 const PAGE_SIZE = 25;
 const CLOSED_ID = "nxmv-closed";
 type Period = "all" | "month" | "q" | "year";
@@ -68,7 +69,9 @@ export function MaintenanceOverviewNx({ visits, vendors, todayKey, nowHM }: {
   const [page, setPage] = useState(1);
   const [step, setStep] = useState<StepRequest | null>(null);
 
-  const open = useMemo(() => visits.filter((v) => v.status === "open").map((v) => ({ v, w: visitWait(v.rounds, todayKey, nowHM) })), [visits, todayKey, nowHM]);
+  // เรียงตามความเร่ง: เลยวันนัด → ช่างอยู่หน้างาน → ถึงวันนัด → งานฝั่งเรา → นัดไว้ข้างหน้า (ใกล้สุดก่อน)
+  const open = useMemo(() => visits.filter((v) => v.status === "open").map((v) => ({ v, w: visitWait(v.rounds, todayKey, nowHM) }))
+    .sort((a, b) => STEP_ORDER[a.w.step] - STEP_ORDER[b.w.step] || (a.w.round?.visitDate ?? "").localeCompare(b.w.round?.visitDate ?? "")), [visits, todayKey, nowHM]);
   const closed = useMemo(() => visits.filter((v) => v.status !== "open").sort((a, b) => b.doneKey.localeCompare(a.doneKey)), [visits]);
   const ribbon = useMemo(() => buildRibbon(open.map((x) => x.v), todayKey), [open, todayKey]);
   const missed = open.filter((x) => x.w.step === "missed");
