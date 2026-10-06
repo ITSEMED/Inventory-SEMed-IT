@@ -258,7 +258,9 @@ export default async function ComponentReportPage({ searchParams }: { searchPara
       <div className={nxFontVars}>
         <div className="nasx">
           <NxFx />
+          {/* key: สลับรายงานแล้วให้ตัวกรอง/มุมมองกลับค่าเริ่มต้น (ไม่งั้น state ค้างข้ามรายงานเพราะเป็น route เดียวกัน) */}
           <RepairComponentReportView
+            key={`${mode}-${source}`}
             mode={mode} source={source} rows={rows} warnings={repeats.map((r) => ({ assetId: r.assetId, text: r.ins.text }))}
             title={title} periodLabel={periodLabel} rangeLabel={range.label} generatedAt={generatedAt}
             todayDay={thaiDayParts(now).day} rangeQuery={rangeQuery}
