@@ -361,3 +361,12 @@
 .nasx .nxrc-in, .nasx .nxrc-ta, .nasx .nxrc-sel2 { color: var(--nx-text); font-family: inherit; }
 .nxrc-sel2 { width: 100%; min-height: 44px; padding: 0 12px; border-radius: 14px; border: 1px solid var(--nx-line); background: rgb(var(--nx-w) / 0.03); font-size: 14.5px; }
 .nxrc-ta:disabled, .nxrc-in:disabled, .nxrc-sel2:disabled, .nxrc-chain .q input:disabled { opacity: 1; color: var(--nx-soft); cursor: default; }
+
+/* กริดชั้นในของหน้าเรื่อง/การ์ด: ทุก track ต้องเป็น minmax(0, 1fr) — ช่องพิมพ์ที่สูงตามเนื้อหา (field-sizing: content) มีความกว้างขั้นต่ำเท่าข้อความ
+   ถ้า track เป็น auto ข้อความยาวไม่มีเว้นวรรคจะดันการ์ดกว้างเกินจอ (เจอจริงที่จอ 360 ในการ์ด 5 Why) */
+.nxrc-wcol, .nxrc-p, .nxrc-chain, .nxrc-chain li, .nxrc-fedit, .nxrc-map, .nxrc-cause, .nxrc-next, .nxrc-col, .nxrc-card, .nxrc-queue, .nxrc-c, .nxrc-first, .nxrc-act { grid-template-columns: minmax(0, 1fr); }
+.nxrc-ta, .nxrc-in, .nxrc-sel2 { min-width: 0; max-width: 100%; }
+.nxrc-p > *, .nxrc-chain li > *, .nxrc-act > * { min-width: 0; }
+/* รายการขั้นของเรื่องต้องมีระยะขอบเท่าช่องข้าง ๆ (.nxrc-stg ตั้ง padding: 0 ไว้ทับกฎของ .nxrc-rail > *) */
+.nxrc-rail > .nxrc-stg { padding: 22px 28px; }
+@container nxr (max-width: 720px) { .nxrc-rail > .nxrc-stg { padding: 20px 16px; } }
