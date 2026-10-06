@@ -1,0 +1,295 @@
+<title>อุปกรณ์ชำรุด nx แบบ B</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* เลย์เอาต์แบบ B "สมุดบันทึกตามวัน": แถบช่วงเวลา + ปุ่ม PDF → หัวเรื่อง + ปุ่มแจ้ง → วงแหวนชำรุด/สูญหาย คู่กับกราฟแท่งรายเดือน → แถบสัดส่วนประเภทอุปกรณ์
+   → รายการจัดกลุ่มตามวัน (ค้นหาได้ สลับกลุ่มเป็นประเภท/แผนกเดิมได้) กดแถวเพื่อกางสาเหตุเต็ม ที่ตั้งเดิม ผู้บันทึก และปุ่มจัดการ
+   ชิ้นส่วนสรุปทุกชิ้นกดได้: กรองรายการด้านล่างแล้วเลื่อนลงไปให้ กดซ้ำเพื่อเอาออก */
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; }
+:root.dark { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding-inline: 16px; padding-block: 16px 56px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/* ───── src/styles/nx-theme.css ของจริงทั้งไฟล์ ───── */
+/*__NX_THEME__*/
+/* ───── src/components/service-desk/nx-requests.css ของจริงทั้งไฟล์ ───── */
+/*__NX_REQ__*/
+/* ───── src/components/repairs/nx-repair-report.css ของจริงทั้งไฟล์ (แถบเครื่องมือ วงแหวน ป้ายตัวกรอง) ───── */
+/*__NX_RP__*/
+
+/* ───── โครงของ mockup (ไม่ใช่ส่วนของหน้า) ───── */
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; max-width: 1560px; margin: 0 auto 14px; }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); max-width: 64ch; }
+.mk-bar button { font: inherit; color: inherit; cursor: pointer; background: none; border: 0; }
+.mk-ctl { display: flex; gap: 8px; flex-wrap: wrap; }
+.mk-frame.on { display: grid; grid-template-columns: 272px minmax(0, 1fr); }
+.mk-side { display: none; }
+.mk-frame.on .mk-side { display: block; border-right: 1px solid var(--nx-line); color: var(--nx-muted); font-size: 13px; padding: 20px; }
+@media (max-width: 900px) { .mk-frame.on { display: block; } .mk-frame.on .mk-side { display: none; } }
+.nxr-bg { background: radial-gradient(70% 380px at 50% 0, var(--nx-halo), transparent 72%); }
+
+/* ───── ของหน้านี้ (ตัวย่อ nxdf-) ───── */
+/*__NXDF_START__*/
+.nxdf { caret-color: var(--nx-info); }
+.nxdf-head-r { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; justify-content: flex-end; }
+.nxdf-head-r p { margin: 0; }
+.nasx .nxdf-new, .nxdf-new { min-height: 40px; padding: 0 18px; font-size: 13.5px; }
+.nxdf-new svg { width: 15px; height: 15px; }
+
+/* ส่วนสรุป: วงแหวน | กราฟรายเดือน แล้วแถบสัดส่วนประเภทเต็มความกว้าง */
+.nxdf-sum { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 20px; align-items: stretch; }
+.nxdf-sum > .nxdf-cats { grid-column: 1 / -1; }
+.nxdf-c { display: grid; gap: 20px; align-content: start; padding: 24px 28px; }
+.nxdf-c > header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 20px; align-items: baseline; }
+.nxdf-c > .nxrp-ringrow { align-self: center; }
+.nxdf-c:has(> .nxrp-ringrow) { grid-template-rows: auto minmax(0, 1fr); }
+
+.nxdf-months { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; align-items: end; }
+.nasx .nxdf-mo, .nxdf-mo { display: grid; grid-template-rows: 20px 132px auto 18px; gap: 6px; justify-items: center; min-width: 0; padding: 8px 2px; border: 0; border-radius: 14px; background: none; color: inherit; font: inherit; cursor: pointer; transition: background .15s; }
+.nxdf-mo:disabled { cursor: default; }
+.nxdf-mo:not(:disabled):hover, .nxdf-mo[aria-pressed="true"] { background: rgb(var(--nx-w) / 0.06); }
+.nxdf-mo b { font-weight: 400; font-size: 13px; color: var(--nx-soft); font-variant-numeric: tabular-nums; }
+.nxdf-mo .bar { align-self: end; width: 100%; max-width: 48px; height: var(--h); min-height: 3px; display: flex; flex-direction: column; gap: 2px; border-radius: 8px 8px 3px 3px; overflow: hidden; background: rgb(var(--nx-w) / 0.1); }
+.nxdf-mo .bar i { flex: var(--v) 1 0; background: var(--c); }
+.nxdf-mo span { font-size: 13px; color: var(--nx-muted); white-space: nowrap; }
+.nxdf-mo em { font-style: normal; font-size: 13px; color: var(--nx-muted); font-variant-numeric: tabular-nums; }
+.nxdf-mo.has span, .nxdf-mo[aria-pressed="true"] span { color: var(--nx-text); }
+.nxdf-mo[aria-pressed="true"] span { font-weight: 500; }
+
+.nxdf-seg { display: flex; gap: 3px; height: 16px; border-radius: 8px; overflow: hidden; }
+.nxdf-seg i { flex: var(--v) 1 0; min-width: 6px; background: var(--c); }
+.nxdf-leg { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px 12px; }
+.nasx .nxdf-cat, .nxdf-cat { display: grid; grid-template-columns: auto minmax(0, 1fr) auto 44px; gap: 12px; align-items: center; min-height: 56px; padding: 8px 14px; border: 1px solid var(--nx-line); border-radius: 16px; background: none; color: inherit; font: inherit; font-size: 14px; text-align: left; cursor: pointer; transition: border-color .2s, background .2s; }
+.nxdf-cat:hover { border-color: var(--nx-line-hi); background: rgb(var(--nx-w) / 0.04); }
+.nxdf-cat[aria-pressed="true"] { border-color: var(--nx-text); background: rgb(var(--nx-w) / 0.06); }
+.nxdf-cat > i { width: 10px; height: 10px; border-radius: 3px; background: var(--c); }
+.nxdf-cat .n { display: grid; gap: 1px; min-width: 0; }
+.nxdf-cat .n small { font-size: 13px; color: var(--nx-muted); }
+.nxdf-cat b { font-weight: 500; font-variant-numeric: tabular-nums; }
+.nxdf-cat em { font-style: normal; font-size: 13px; color: var(--nx-muted); text-align: right; font-variant-numeric: tabular-nums; }
+
+/* รายการ */
+.nxdf-tools { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; padding: 0 24px 18px; }
+.nasx .nxdf-q, .nxdf-q { flex: 1 1 240px; max-width: 380px; min-height: 40px; padding: 0 16px; border-radius: 20px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.04); color: var(--nx-text); font: inherit; font-size: 14px; }
+.nxdf-q::placeholder { color: var(--nx-muted); }
+.nxdf-q:focus-visible, .nxdf-mo:focus-visible, .nxdf-cat:focus-visible, .nxdf-tog:focus-visible { outline: 2px solid var(--nx-info); outline-offset: 2px; }
+.nxdf-led { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 14px; }
+.nxdf-led thead th { padding: 12px 14px; text-align: left; font-size: 13px; font-weight: 500; color: var(--nx-muted); border-top: 1px solid var(--nx-line); white-space: nowrap; }
+.nxdf-led td { padding: 16px 14px; border-top: 1px solid var(--nx-line); vertical-align: top; min-width: 0; line-height: 1.45; overflow-wrap: anywhere; }
+.nxdf-led th:first-child, .nxdf-led td:first-child { padding-left: 24px; } .nxdf-led th:last-child, .nxdf-led td:last-child { padding-right: 16px; }
+.nxdf-led .w-d { width: 108px; } .nxdf-led .w-a { width: 17%; } .nxdf-led .w-t { width: 14%; } .nxdf-led .w-s { width: 100px; } .nxdf-led .w-g { width: 16%; } .nxdf-led .w-u { width: 13%; } .nxdf-led .w-x { width: 60px; }
+.nxdf-led tr.grp th { padding: 16px 24px 12px; text-align: left; font-size: 14.5px; font-weight: 500; color: var(--nx-text); border-top: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.035); }
+.nxdf-led tr.grp th span { float: right; font-weight: 400; font-size: 13.5px; color: var(--nx-soft); font-variant-numeric: tabular-nums; }
+.nxdf-led tr.row { position: relative; cursor: pointer; transition: background .15s; }
+.nxdf-led tr.row:hover, .nxdf-led tr.row.open { background: rgb(var(--nx-w) / 0.04); }
+.nxdf-led .c-d { font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--nx-soft); }
+.nxdf-led .c-a b { display: block; font-weight: 500; font-size: 14.5px; }
+.nxdf-led .c-a .nxrp-id { display: block; margin-top: 3px; color: var(--nx-muted); }
+.nxdf-led .c-t, .nxdf-led .c-g, .nxdf-led .c-u, .nxdf-led .c-n { color: var(--nx-soft); }
+.nxdf-led .c-n p { margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nxdf-led .k { display: none; }
+.nasx .nxdf-tog, .nxdf-tog { display: inline-grid; place-items: center; width: 32px; height: 32px; margin: -6px 0; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--nx-muted); cursor: pointer; }
+.nxdf-tog::after { content: ""; position: absolute; inset: 0; }
+.nxdf-tog svg { width: 16px; height: 16px; transition: transform .25s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.nxdf-tog[aria-expanded="true"] svg { transform: rotate(180deg); }
+.nxdf-led tr.more td { padding: 2px 24px 24px; border-top: 0; background: rgb(var(--nx-w) / 0.04); }
+.nxdf-more { display: grid; grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr)); gap: 18px 28px; margin: 0; padding-top: 18px; border-top: 1px dashed var(--nx-line-hi); }
+.nxdf-more dt { margin-bottom: 4px; font-size: 13px; color: var(--nx-muted); }
+.nxdf-more dd { margin: 0; line-height: 1.55; overflow-wrap: anywhere; }
+.nxdf-more-act { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; }
+.nxdf-more-act .nxr-btn { min-height: 40px; padding: 0 16px; font-size: 13.5px; }
+.nasx .nxdf-more-act .nxr-btn.del:hover, .nxdf-more-act .nxr-btn.del:hover { color: var(--nx-crit); border-color: var(--nx-crit); }
+
+/* ตัวแบ่งหน้า — ขึ้นเมื่อรายการมากกว่าจำนวนต่อหน้าที่น้อยที่สุด */
+.nxdf-pager { display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: center; justify-content: space-between; padding: 14px 24px 18px; border-top: 1px solid var(--nx-line); font-size: 13.5px; color: var(--nx-muted); }
+.nxdf-pager p { margin: 0; font-variant-numeric: tabular-nums; }
+.nxdf-pager p b { font-weight: 500; color: var(--nx-text); }
+.nxdf-pager-r { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.nxdf-pager .nxr-btn { min-height: 40px; padding: 0 14px; font-size: 13.5px; }
+.nxdf-pager .nxr-btn svg { width: 15px; height: 15px; }
+.nxdf-pager .pg { min-width: 92px; text-align: center; color: var(--nx-soft); font-variant-numeric: tabular-nums; }
+
+@container nxr (max-width: 1000px) {
+  .nxdf-sum { grid-template-columns: minmax(0, 1fr); }
+  .nxdf-led, .nxdf-led tbody { display: block; } .nxdf-led thead { display: none; }
+  .nxdf-led tr.grp, .nxdf-led tr.grp th, .nxdf-led tr.more, .nxdf-led tr.more td { display: block; }
+  .nxdf-led tr.row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 20px; padding: 18px 24px; border-top: 1px solid var(--nx-line); align-items: start; }
+  .nxdf-led tr.row td, .nxdf-led tr.row td:first-child, .nxdf-led tr.row td:last-child { display: block; padding: 0; border: 0; }
+  .nxdf-led .k { display: block; margin-bottom: 3px; font-size: 13px; color: var(--nx-muted); white-space: normal; }
+  .nxdf-led .c-a { grid-column: 1 / 3; grid-row: 1; } .nxdf-led .c-x { grid-column: 3; grid-row: 1; justify-self: end; }
+  .nxdf-led .c-s { grid-column: 1; grid-row: 2; } .nxdf-led .c-t { grid-column: 2; grid-row: 2; } .nxdf-led .c-d { grid-column: 3; grid-row: 2; }
+  .nxdf-led .c-g { grid-column: 1; grid-row: 3; } .nxdf-led .c-u { grid-column: 2 / -1; grid-row: 3; }
+  .nxdf-led .c-n { grid-column: 1 / -1; grid-row: 4; }
+  .nxdf-led .c-n p { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .nxdf-tog { margin: 0; } .nxdf-led tr.row.open .c-n { display: none; }
+  .nxdf-more { grid-template-columns: repeat(3, minmax(0, 1fr)); } .nxdf-more > div:first-child { grid-column: 1 / -1; }
+}
+@container nxr (max-width: 720px) {
+  .nxdf-c { padding: 20px 16px; }
+  .nxdf-months { grid-auto-flow: row; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px 6px; }
+  .nxdf-mo { grid-template-rows: 20px 72px auto 18px; }
+  .nxdf-tools { padding: 0 16px 16px; } .nxdf-q { max-width: none; min-height: 44px; flex-basis: 100%; }
+  .nxdf-tools .nx-seg { width: 100%; } .nxdf-tools .nx-seg button { flex: 1 1 0; min-height: 44px; padding-inline: 6px; }
+  .nxdf-head-r, .nxdf-new { width: 100%; } .nxdf-new { min-height: 44px; }
+  .nxdf-pager { padding: 14px 16px 16px; } .nxdf-pager-r { width: 100%; } .nxdf-pager .nxr-btn, .nxdf-pager .nxrp-sel { min-height: 44px; }
+  .nxdf-pager .pg { flex: 1 1 auto; } .nxdf-pager .nxrp-sel { flex: 1 1 100%; }
+}
+@container nxr (max-width: 620px) {
+  .nxdf-led tr.row { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 16px; gap: 10px 16px; }
+  .nxdf-led .c-a { grid-column: 1; } .nxdf-led .c-x { grid-column: 2; }
+  .nxdf-led .c-u { grid-column: 2; } .nxdf-led .c-d { grid-column: 1 / -1; grid-row: 4; } .nxdf-led .c-n { grid-row: 5; }
+  .nxdf-led tr.grp th { padding: 14px 16px 10px; }
+  .nxdf-tog { width: 44px; height: 44px; margin: -10px -10px 0 0; }
+  .nxdf-led tr.more td { padding: 0 16px 20px; }
+  .nxdf-more { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 16px; }
+  .nxdf-more-act .nxr-btn { min-height: 44px; flex: 1 1 auto; }
+}
+@media (prefers-reduced-motion: reduce) { .nxdf-tog svg, .nxdf-mo, .nxdf-cat { transition: none; } }
+/*__NXDF_END__*/
+</style>
+
+<div class="nxs">
+  <div class="mk-bar">
+    <p><b style="color:var(--nx-warn);font-weight:500">แบบ B</b> · <b style="color:var(--nx-text);font-weight:500">อุปกรณ์ชำรุด / สูญหาย</b> แบบสมุดบันทึกตามวัน — วงแหวนชำรุด/สูญหาย · กราฟแท่งรายเดือน · แถบสัดส่วนประเภทอุปกรณ์ (ทุกชิ้นกดเพื่อกรอง) · รายการจัดกลุ่มตามวัน ค้นหาได้ กดแถวเพื่อกางรายละเอียดและปุ่มจัดการ · ข้อมูลจริง ณ 6 ต.ค. 2569 (เปิดไว้ที่ "ปีนี้" — ลอง "กำหนดเอง" เพื่อเห็นรายการสูญหาย) · ตัวแบ่งหน้าในแบบนี้ตั้งไว้หน้าละ 10 ให้เห็นการทำงาน ของจริงเริ่มที่หน้าละ 25</p>
+    <div class="mk-ctl">
+      <div class="nx-seg" role="group" aria-label="โหมดสี"><button type="button" id="m-light" aria-pressed="false">สว่าง</button><button type="button" id="m-dark" aria-pressed="true">มืด</button></div>
+      <div class="nx-seg" role="group" aria-label="กรอบแอป"><button type="button" id="fr" aria-pressed="false">ดูในกรอบแอป (เมนู 272px)</button></div>
+    </div>
+  </div>
+  <div class="mk-frame" id="frame">
+    <aside class="mk-side" aria-hidden="true">แถบเมนูของแอป<br>(กว้าง 272px)</aside>
+    <div class="nasx nxr-bg">
+      <div class="nxr nxrp nxdf">
+        <div class="nxr-wrap nx-enter">
+          <div class="nxrp-bar">
+            <div class="nxrp-period" role="group" aria-label="ช่วงเวลาของรายงาน" id="period"></div>
+            <div class="nxrp-out">
+              <select class="nxrp-sel" aria-label="ขนาดตัวอักษรใน PDF" id="pt"><option>ตัวอักษรเล็ก 8pt</option><option selected>ตัวอักษรปกติ 9pt</option><option>ตัวอักษรใหญ่ 10pt</option></select>
+              <div class="nx-seg" role="group" aria-label="โหมดสีของ PDF"><button type="button" id="ink-c" aria-pressed="true">สี</button><button type="button" id="ink-s" aria-pressed="false">ประหยัดหมึก</button></div>
+              <button type="button" class="nxr-btn" data-x="pdf"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v7H6z"/></svg>พิมพ์</button>
+              <button type="button" class="nxr-btn" data-x="pdf"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 21h16"/></svg>ดาวน์โหลด PDF</button>
+            </div>
+          </div>
+          <div class="nxrp-custom nx-still" id="custom" hidden>
+            <label for="cf">ตั้งแต่วันที่<input type="date" id="cf" value="2025-01-01"></label>
+            <label for="ct">ถึงวันที่<input type="date" id="ct" value="2026-10-06"></label>
+            <button type="button" class="nxr-btn" id="capply" style="min-height:40px;padding:0 18px">ใช้ช่วงนี้</button>
+          </div>
+
+          <header class="nxrp-title" id="head"></header>
+          <div class="nxdf-sum" id="top"></div>
+          <section class="nxrp-box nx-still nxrp-list-anchor" id="list" aria-label="รายการอุปกรณ์ชำรุด / สูญหาย">
+            <div class="nxrp-bh" id="lhead"></div>
+            <div class="nxdf-tools">
+              <input type="search" class="nxdf-q" id="q" placeholder="ค้นหารหัส ยี่ห้อ แผนก หรือสาเหตุ" aria-label="ค้นหาในรายการ">
+              <div class="nx-seg" role="group" aria-label="การจัดกลุ่มรายการ" id="grp"></div>
+            </div>
+            <div id="rows"></div>
+          </section>
+          <div class="nxr-toast nx-still" id="toast" role="status" hidden></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id),R=document.documentElement;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const MON=["ม.ค.","ก.พ.","มี.ค.","เม.ย.","พ.ค.","มิ.ย.","ก.ค.","ส.ค.","ก.ย.","ต.ค.","พ.ย.","ธ.ค."];
+const TODAY=new Date(2026,9,6);
+const KIND={retire:["ชำรุด","var(--nx-warn)"],lost:["สูญหาย","var(--nx-crit)"]},KINDS=["retire","lost"];
+const PERIOD=[["today","วันนี้"],["week","สัปดาห์นี้"],["month","เดือนนี้"],["quarter","ไตรมาสนี้"],["year","ปีนี้"],["fiscal","ปีงบประมาณ"],["custom","กำหนดเอง"]];
+const GROUPS=[["date","ตามวันที่"],["cat","ตามประเภท"],["dept","ตามแผนกเดิม"]];
+// ข้อมูลจริง ณ 6 ต.ค. 2569 — จอ 17 เครื่องปลดระวางพร้อมกันวันที่ 1 ก.ย. 2569 และเมาส์ 1 ตัวที่สูญหายเมื่อ 24 เม.ย. 2568
+const NOTE="จอเก่า/ชำรุด ไม่ได้ใช้งานแล้ว ปลดระวางและย้ายเก็บห้องเซิร์ฟเวอร์ อาคาร 111 ตามคำสั่งผู้ใช้ 2569-09-01";
+const MON17=[["2005","Acer"],["2009","Acer"],["2014","Acer"],["2001","Acer"],["2002","Acer"],["2003","Acer"],["2004","Acer"],["2006","Acer"],["2007","Acer"],["2008","Acer"],["2010","Acer"],["2011","Acer"],["2012","Acer"],["2013","Acer"],["2015","Philip"],["2016","Lenovo"],["2017","Dell"]];
+const ROWS=MON17.map(([aid,lab])=>({aid,lab,kind:"retire",d:new Date(2026,8,1),cat:"จอมอนิเตอร์",dept:"เทคโนโลยีสารสนเทศ",emp:"ไม่มีผู้ใช้",loc:"อาคาร 111",by:"itsemed@semed.co.th",rec:new Date(2026,8,1),note:NOTE}))
+ .concat([{aid:"3020",lab:"RAPOO",kind:"lost",d:new Date(2025,3,24),cat:"คีย์บอร์ด / เมาส์",dept:"บริหาร",emp:null,loc:"โน๊ตบุ๊คพี่โต้ง",by:"admin@semed.co.th",rec:new Date(2026,8,5),note:"พนักงานทำหายระหว่างไปพรีเซ็นต์งานลูกค้า"}]);
+const SIZES=[10,25,50];let page=1,size=10,groupBy="date",period="year",cf="2025-01-01",ct="2026-10-06",focus=null,query="",openId=null;
+const ym=d=>d.getFullYear()*12+d.getMonth();
+const fmtD=d=>d.getDate()+" "+MON[d.getMonth()]+" "+String(d.getFullYear()+543).slice(2);
+const fmtL=d=>d.getDate()+" "+MON[d.getMonth()]+" "+(d.getFullYear()+543);
+const monL=k=>MON[k%12]+" "+(Math.floor(k/12)+543);
+const pct=(n,d)=>d?Math.round(n/d*100)+"%":"—";
+function range(){const y=TODAY.getFullYear(),m=TODAY.getMonth(),d=TODAY.getDate();let f;
+ if(period==="today")f=new Date(y,m,d);else if(period==="week")f=new Date(y,m,d-((TODAY.getDay()+6)%7));else if(period==="month")f=new Date(y,m,1);
+ else if(period==="quarter")f=new Date(y,Math.floor(m/3)*3,1);else if(period==="year")f=new Date(y,0,1);else if(period==="fiscal")f=new Date(m>=9?y:y-1,9,1);
+ else return [new Date(cf+"T00:00"),new Date(ct+"T23:59")];return [f,new Date(y,m,d,23,59)]}
+const same=(a,b)=>!!a&&!!b&&a.by===b.by&&a.v===b.v;
+const hit=r=>!focus||(focus.by==="kind"?r.kind===focus.v:focus.by==="cat"?r.cat===focus.v:ym(r.d)===focus.v);
+const find=r=>!query||[r.aid,r.lab,r.cat,r.dept,r.emp,r.note,r.loc].some(x=>x&&x.toLowerCase().includes(query));
+const fLabel=f=>f.by==="kind"?KIND[f.v][0]:f.by==="cat"?f.v:monL(f.v);
+const SHADE=[0.85,0.58,0.42,0.3,0.22,0.16];
+const shade=i=>"rgb(var(--nx-w) / "+SHADE[Math.min(i,SHADE.length-1)]+")";
+const ICON={prev:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>',next:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>',x:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>',warn:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4m0 4h.01M10.3 3.9 2.4 17.5A2 2 0 0 0 4.1 20.5h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>',down:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>',edit:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>',del:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg>',go:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg>'};
+let V=[],CS=[];
+function draw(){
+ const [f,t]=range();V=ROWS.filter(r=>r.d>=f&&r.d<=t).sort((a,b)=>b.d-a.d);
+ const n=V.length,pl=PERIOD.find(p=>p[0]===period)[1],rl=fmtL(f)===fmtL(t)?fmtL(f):fmtL(f)+" – "+fmtL(t);
+ if(focus&&!V.some(hit))focus=null;
+ $("period").innerHTML=PERIOD.map(([k,l])=>'<button type="button" class="nxr-chip" data-p="'+k+'" aria-pressed="'+(period===k)+'">'+l+'</button>').join("");
+ $("custom").hidden=period!=="custom";
+ $("head").innerHTML='<div><h1>อุปกรณ์ชำรุด / สูญหาย</h1><p><b>'+pl+'</b> · '+rl+'</p></div><div class="nxdf-head-r"><p>ข้อมูล ณ 6 ต.ค. 2569 10:42 น.</p><button type="button" class="nxr-btn pri nxdf-new" data-x="new">'+ICON.warn+'แจ้งอุปกรณ์ชำรุด / สูญหาย</button></div>';
+ const cnt=k=>V.filter(r=>r.kind===k).length;
+ const cm=new Map();V.forEach(r=>cm.set(r.cat,(cm.get(r.cat)||0)+1));CS=[...cm.entries()].sort((a,b)=>b[1]-a[1]);
+ const mm=new Map();V.forEach(r=>{const m=mm.get(ym(r.d))||{retire:0,lost:0};m[r.kind]++;mm.set(ym(r.d),m)});
+ let ms=[];const span=ym(t)-ym(f)+1;
+ if(span<=12)for(let k=ym(f);k<=ym(t);k++)ms.push([k,mm.get(k)||{retire:0,lost:0}]);else ms=[...mm.entries()].sort((a,b)=>a[0]-b[0]);
+ const mx=Math.max(1,...ms.map(m=>m[1].retire+m[1].lost));
+ const P=(by,val)=>' data-f="'+by+'" data-v="'+esc(val)+'" aria-pressed="'+same(focus,{by,v:val})+'"';
+ const C=2*Math.PI*80;let acc=0;
+ const seg=k=>{const c=cnt(k);if(!c)return"";const len=c/n*C,dash=Math.max(0,len-(c===n?0:3)),o='<circle cx="100" cy="100" r="80" fill="none" stroke-width="14" stroke="'+KIND[k][1]+'" stroke-dasharray="'+dash+' '+(C-dash)+'" stroke-dashoffset="'+(-acc)+'" transform="rotate(-90 100 100)"/>';acc+=len;return o};
+ $("top").innerHTML=
+  '<section class="nx-card nxdf-c"><h2>ชำรุดกับสูญหาย</h2>'+(n?'<div class="nxrp-ringrow"><div class="nxrp-ring"><svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="80" fill="none" stroke-width="14" style="stroke:rgb(var(--nx-w) / 0.05)"/>'+KINDS.map(seg).join("")+'</svg><div><b>'+n+'</b><span>รายการทั้งหมด</span></div></div>'+
+   '<div class="nxrp-rows">'+KINDS.map(k=>'<button type="button" class="nxrp-row"'+P("kind",k)+'><i style="background:'+KIND[k][1]+'"></i><span>'+KIND[k][0]+'</span><b>'+cnt(k)+'</b><em>'+pct(cnt(k),n)+'</em></button>').join("")+'</div></div>':'<div class="nxrp-empty">ไม่มีรายการในช่วงนี้</div>')+'</section>'+
+  '<section class="nx-card nxdf-c"><header><h2>จำนวนแยกตามเดือน</h2><div class="nxrp-key"><span style="--c:var(--nx-warn)">ชำรุด</span><span style="--c:var(--nx-crit)">สูญหาย</span></div></header>'+(n?'<div class="nxdf-months">'+ms.map(([k,m],i)=>{const c=m.retire+m.lost;return '<button type="button" class="nxdf-mo'+(c?' has':'')+'"'+(c?P("month",k):' disabled')+' title="'+monL(k)+': ชำรุด '+m.retire+' · สูญหาย '+m.lost+'"><b>'+(c||"")+'</b><span class="bar" style="--h:'+(c/mx*100)+'%">'+(m.lost?'<i style="--v:'+m.lost+';--c:var(--nx-crit)"></i>':'')+(m.retire?'<i style="--v:'+m.retire+';--c:var(--nx-warn)"></i>':'')+'</span><span>'+MON[k%12]+'</span><em>'+(i===0||k%12===0||span>12?String(Math.floor(k/12)+543):"")+'</em></button>'}).join("")+'</div>':'<div class="nxrp-empty">ไม่มีรายการในช่วงนี้</div>')+'</section>'+
+  '<section class="nx-card nxdf-c nxdf-cats"><header><h2>ประเภทอุปกรณ์</h2><span style="font-size:13.5px;color:var(--nx-muted)">'+(CS.length?CS.length+' ประเภท':'')+'</span></header>'+(n?'<div class="nxdf-seg" aria-hidden="true">'+CS.map(([,c],i)=>'<i style="--v:'+c+';--c:'+shade(i)+'"></i>').join("")+'</div><div class="nxdf-leg">'+CS.map(([name,c],i)=>'<button type="button" class="nxdf-cat"'+P("cat",name)+'><i style="--c:'+shade(i)+'"></i><span class="n">'+esc(name)+(i===0?'<small>พบมากสุด</small>':'')+'</span><b>'+c+'</b><em>'+pct(c,n)+'</em></button>').join("")+'</div>':'<div class="nxrp-empty">ไม่มีรายการในช่วงนี้</div>')+'</section>';
+ $("grp").innerHTML=GROUPS.map(([k,l])=>'<button type="button" data-l="'+k+'" aria-pressed="'+(groupBy===k)+'">'+l+'</button>').join("");
+ drawList();
+}
+function drawList(){
+ const n=V.length,shown=V.filter(hit).filter(find),some=focus||query;
+ $("lhead").innerHTML='<h2>รายการ · '+(some?shown.length+' จาก '+n+' รายการ':n+' รายการ')+'</h2><div class="nxrp-bh-r">'+(focus?'<button type="button" class="nxrp-fx" data-f="all" aria-label="เอาตัวกรอง '+esc(fLabel(focus))+' ออก">'+esc(fLabel(focus))+ICON.x+'</button>':'')+'</div>';
+ const dash='<span class="nxrp-dash">—</span>',byDate=groupBy==="date",cols=byDate?7:8;
+ const row=r=>{const op=openId===r.aid;return '<tr class="row'+(op?' open':'')+'">'+
+  '<td class="c-a"><b>'+esc(r.lab)+'</b><span class="nxrp-id" translate="no">'+r.aid+'</span></td>'+
+  (byDate?'':'<td class="c-d"><span class="k">วันที่</span>'+fmtD(r.d)+'</td>')+
+  '<td class="c-t"><span class="k">ประเภท</span>'+esc(r.cat)+'</td>'+
+  '<td class="c-s"><span class="k">สถานะ</span><span class="nxrp-pill" style="--c:'+KIND[r.kind][1]+'">'+KIND[r.kind][0]+'</span></td>'+
+  '<td class="c-g"><span class="k">แผนกเดิม</span>'+(r.dept?esc(r.dept):dash)+'</td>'+
+  '<td class="c-u"><span class="k">ผู้ใช้เดิม</span>'+(r.emp?esc(r.emp):dash)+'</td>'+
+  '<td class="c-n"><span class="k">สาเหตุ</span>'+(r.note?'<p>'+esc(r.note)+'</p>':dash)+'</td>'+
+  '<td class="c-x"><button type="button" class="nxdf-tog" data-o="'+r.aid+'" aria-expanded="'+op+'" aria-label="'+(op?'ซ่อน':'ดู')+'รายละเอียดรายการ '+r.aid+'">'+ICON.down+'</button></td></tr>'+
+  (op?'<tr class="more"><td colspan="'+cols+'"><dl class="nxdf-more"><div><dt>สาเหตุ / รายละเอียด</dt><dd>'+(r.note?esc(r.note):dash)+'</dd></div><div><dt>ที่ตั้งเดิม</dt><dd>'+(r.loc?esc(r.loc):dash)+'</dd></div><div><dt>ผู้บันทึก</dt><dd>'+esc(r.by)+'</dd></div><div><dt>บันทึกเมื่อ</dt><dd>'+fmtL(r.rec)+'</dd></div>'+
+   '<div class="nxdf-more-act"><button type="button" class="nxr-btn" data-x="edit">'+ICON.edit+'แก้ไขรายการ</button><button type="button" class="nxr-btn" data-x="asset">'+ICON.go+'เปิดหน้าอุปกรณ์</button><button type="button" class="nxr-btn del" data-x="del">'+ICON.del+'ลบรายการ</button></div></dl></td></tr>':'')};
+ // เรียงทั้งชุดตามมุมมองก่อน แล้วค่อยตัดหน้า — กลุ่มเดียวกันอยู่ติดกันแม้ข้ามหน้า หัวกลุ่มบอกยอดรวมจริงของกลุ่ม
+ const kOf=r=>byDate?r.d.getTime():groupBy==="cat"?r.cat:(r.dept||"ไม่ระบุแผนก");
+ const tot=new Map();shown.forEach(r=>tot.set(kOf(r),(tot.get(kOf(r))||0)+1));
+ const ordered=byDate?shown:[...shown].sort((a,b)=>kOf(a)===kOf(b)?b.d-a.d:(tot.get(kOf(b))-tot.get(kOf(a))||String(kOf(a)).localeCompare(String(kOf(b)),"th")));
+ const pages=Math.max(1,Math.ceil(ordered.length/size));page=Math.min(Math.max(1,page),pages);
+ const start=(page-1)*size,pageRows=ordered.slice(start,start+size);
+ const gs=[];pageRows.forEach(r=>{const k=kOf(r),last=gs[gs.length-1];if(last&&last[0]===k)last[1].push(r);else gs.push([k,[r]])});
+ const pager=ordered.length>SIZES[0]?'<div class="nxdf-pager"><p>แสดง <b>'+(start+1)+'–'+(start+pageRows.length)+'</b> จาก <b>'+ordered.length+'</b> รายการ</p><div class="nxdf-pager-r"><select class="nxrp-sel" id="psize" aria-label="จำนวนรายการต่อหน้า">'+SIZES.map(s=>'<option value="'+s+'"'+(s===size?' selected':'')+'>หน้าละ '+s+' รายการ</option>').join("")+'</select><button type="button" class="nxr-btn" data-pg="'+(page-1)+'"'+(page<=1?' disabled':'')+'>'+ICON.prev+'ก่อนหน้า</button><span class="pg" aria-live="polite">หน้า '+page+' จาก '+pages+'</span><button type="button" class="nxr-btn" data-pg="'+(page+1)+'"'+(page>=pages?' disabled':'')+'>ถัดไป'+ICON.next+'</button></div></div>':'';
+ $("rows").innerHTML=shown.length?'<table class="nxdf-led"><thead><tr><th class="w-a">อุปกรณ์</th>'+(byDate?'':'<th class="w-d">วันที่</th>')+'<th class="w-t">ประเภท</th><th class="w-s">สถานะ</th><th class="w-g">แผนกเดิม</th><th class="w-u">ผู้ใช้เดิม</th><th>สาเหตุ</th><th class="w-x"><span class="sr-only" style="position:absolute;clip:rect(0 0 0 0)">รายละเอียด</span></th></tr></thead><tbody>'+
+   gs.map(([k,g])=>'<tr class="grp"><th colspan="'+cols+'" scope="colgroup">'+(byDate?fmtL(new Date(k)):esc(k))+'<span>'+tot.get(k)+' รายการ</span></th></tr>'+g.map(row).join("")).join("")+'</tbody></table>'+pager
+  :'<div class="nxrp-none"><b>'+(n?'ไม่มีรายการที่ตรงกับที่เลือก':'ไม่มีอุปกรณ์ชำรุดหรือสูญหายในช่วงนี้')+'</b>'+(n?'ลบคำค้นหรือกดปุ่มตัวกรองด้านบนเพื่อเอาออก':'ลองเลือกช่วงเวลาที่กว้างขึ้น เช่น ปีนี้ หรือกำหนดเอง')+'</div>';
+}
+let toastT;function toast(m){const t=$("toast");t.textContent=m;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,3200)}
+const SAY={pdf:"ในแอปจริงจะสร้างไฟล์ PDF ของรายงานนี้ (เอกสารเดียวกับที่ใช้อยู่ตอนนี้)",new:"ในแอปจริงจะเปิดหน้าต่างแจ้งอุปกรณ์ชำรุด / สูญหาย (ฟอร์มเดิม)",edit:"ในแอปจริงจะเปิดหน้าต่างแก้ไขประเภท วันที่ และสาเหตุ",del:"ในแอปจริงจะถามยืนยันก่อน แล้วคืนอุปกรณ์เป็นสถานะสำรอง",asset:"ในแอปจริงจะเปิดหน้ารายละเอียดอุปกรณ์"};
+$("q").addEventListener("input",e=>{query=e.target.value.trim().toLowerCase();page=1;drawList()});
+document.addEventListener("change",e=>{if(e.target.id==="psize"){size=Number(e.target.value);page=1;drawList()}});
+document.addEventListener("click",e=>{const t=e.target;
+ const o=t.closest("[data-o]");if(o){openId=openId===o.dataset.o?null:o.dataset.o;drawList();const b=document.querySelector('[data-o="'+o.dataset.o+'"]');if(b)b.focus();return}
+ const pg=t.closest("[data-pg]");if(pg){page=Number(pg.dataset.pg);openId=null;drawList();$("list").scrollIntoView({block:"start"});return}
+ const l=t.closest("[data-l]");if(l){groupBy=l.dataset.l;page=1;draw();return}
+ const p=t.closest("[data-p]");if(p){period=p.dataset.p;focus=null;openId=null;page=1;draw();return}
+ const g=t.closest("[data-f]");if(g){const by=g.dataset.f,raw=g.dataset.v,next=by==="all"?null:{by,v:by==="month"?Number(raw):raw};focus=same(focus,next)?null:next;page=1;draw();
+  if(focus)$("list").scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"start"});return}
+ if(t.id==="capply"){cf=$("cf").value;ct=$("ct").value;draw();return}
+ if(t.id==="ink-c"||t.id==="ink-s"){$("ink-c").setAttribute("aria-pressed",String(t.id==="ink-c"));$("ink-s").setAttribute("aria-pressed",String(t.id==="ink-s"));return}
+ const x=t.closest("[data-x]");if(x){e.preventDefault();toast(SAY[x.dataset.x]);return}});
+function mode(d){R.classList.toggle("dark",d);$("m-dark").setAttribute("aria-pressed",String(d));$("m-light").setAttribute("aria-pressed",String(!d))}
+$("m-dark").addEventListener("click",()=>mode(true));$("m-light").addEventListener("click",()=>mode(false));
+const dt=R.getAttribute("data-theme");mode(dt?dt==="dark":true);
+$("fr").addEventListener("click",e=>{const on=$("frame").classList.toggle("on");e.currentTarget.setAttribute("aria-pressed",String(on))});
+openId="2005";draw();
+setTimeout(()=>document.querySelector(".nx-enter").classList.remove("nx-enter"),1500);
+</script>
