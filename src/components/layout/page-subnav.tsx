@@ -4,7 +4,6 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
-import { cn } from "@/lib/utils";
 import { ScrollRow } from "@/components/ui/scroll-row";
 
 export type SubnavTab = {
@@ -50,27 +49,16 @@ export function PageSubnav({ tabs, ariaLabel, query, children }: {
       {/* แท็บเยอะ ๆ (เช่น 6 แท็บของงานซ่อม) เลื่อนแนวนอนได้ — ScrollRow ใส่ลูกศรที่ขอบเมื่อมีแท็บซ่อนอยู่
           และเลื่อนแท็บปัจจุบันเข้ามาในจอให้เอง (เดิมใช้ขอบจาง scroll-fade-x ซึ่งอ่านเป็น "ตัวหนังสือถูกตัด"
           ไม่ใช่ "ปัดดูต่อได้" — audit มือถือ 2569-09-26) */}
-      <ScrollRow
-        as="nav"
-        label={ariaLabel}
-        className="-mx-1 max-w-full rounded-xl border border-border bg-card/60"
-        innerClassName="gap-1 p-1"
-      >
+      {/* หน้าตาธีม nx (.nxs-tabs ใน styles/nx-shell.css) — แคปซูลเดียวกับปุ่มสลับ .nx-seg แท็บที่เลือกเป็นพื้นสว่างตัวอักษรเข้ม
+          ใช้ทุกโมดูลเพราะแถบนี้เป็นส่วนของกรอบแอป (ซึ่งเป็นธีม nx ทุกหน้า) · แบบที่อนุมัติ: docs/mockups/repair-parts-subnav-nx.html
+          edge="page": แถบวางบนพื้นหลังหน้าโดยตรง ลูกศรเลื่อนจึงเป็นปุ่มกลมทึบ ไม่ใช่ขอบจางสีการ์ด */}
+      <ScrollRow as="nav" label={ariaLabel} edge="page" className="nxs-tabs max-w-full" innerClassName="nxs-tabs-in">
         {tabs.map((t) => {
           const active = t.href === activeHref;
           return (
-            <Link
-              key={t.href}
-              href={query ? `${t.href}?${query}` : t.href}
-              aria-current={active ? "page" : undefined}
-              className={cn(
-                // เดิม py-1.5 สูงจริงแค่ ~35px ต่ำกว่าเป้ากด 44px มือถือ (DESIGN.md §6)
-                "flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
-                active ? "bg-primary/10 text-primary" : "text-muted-foreground hover:text-foreground"
-              )}
-            >
-              {t.icon ? <t.icon className="h-3.5 w-3.5 shrink-0" aria-hidden /> : null}
-              <span className="whitespace-nowrap">{t.label}</span>
+            <Link key={t.href} href={query ? `${t.href}?${query}` : t.href} aria-current={active ? "page" : undefined} className="nxs-tab">
+              {t.icon ? <t.icon aria-hidden /> : null}
+              <span>{t.label}</span>
             </Link>
           );
         })}

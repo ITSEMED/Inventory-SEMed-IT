@@ -1,0 +1,90 @@
+/*
+ * การ์ดเบิกอะไหล่ (RepairPartsCard) ในธีม nx — แบบที่อนุมัติ: docs/mockups/repair-parts-subnav-nx.html · ตัวย่อ nxvt-pp-
+ * ใช้ 2 ที่ จึงต้องยืนได้เองทั้งสองบริบท:
+ *   1) หน้ารายละเอียดใบซ่อม — อยู่ใน .nasx .nxr-detail .nx-card ซึ่งมีกฎปุ่ม/ช่องกรอกกลางของการ์ด
+ *      ปุ่มของการ์ดนี้จึงมีตัวเลือกคู่ที่ต่อท้าย :not(.nxr-do):not([role="combobox"]):not([role="checkbox"]) ให้ชนะกฎกลาง (DESIGN.md §15)
+ *      — ถ้าไม่ทำ ตัวเลือกในรายการค้นหาจะกลายเป็นปุ่มมีขอบมนแยกกันทุกแถว (บั๊กที่ผู้ใช้แจ้ง 2569-10-06)
+ *   2) ไดอะล็อก "เปิดใบซ่อม" จากคำร้อง — อยู่ใน portal นอก .nxs/.nasx ไม่มี token และไม่มีกฎกลาง
+ *      รากของการ์ดจึงใส่ class nxs (ให้ token) + ตั้งฟอนต์/สี/ช่องกรอก/ปุ่มครบในไฟล์นี้
+ * @container ด้านล่างอ้างรากของการ์ดเอง (container-type) ผลจึงเหมือนกันทั้งสองบริบท
+ */
+.nxvt-pp { container-type: inline-size; display: grid; gap: 16px; min-width: 0; font-family: var(--font-geist), var(--font-noto-thai), system-ui, sans-serif; font-size: 14px; color: var(--nx-text); text-align: left; }
+.nxvt-pp button { font: inherit; color: inherit; cursor: pointer; }
+.nxvt-pp button:disabled { cursor: not-allowed; opacity: .55; }
+.nxvt-pp input, .nasx .nxr-detail .nxvt-pp input:not([type="checkbox"]) { width: 100%; min-height: 44px; padding: 0 14px; border: 1px solid var(--nx-line-hi); border-radius: 14px; background: rgb(var(--nx-w) / 0.04); color: var(--nx-text); font: inherit; font-size: 14px; color-scheme: inherit; }
+.nxvt-pp input::placeholder { color: var(--nx-muted); }
+.nxvt-pp input:focus-visible, .nxvt-pp button:focus-visible { outline: 2px solid var(--nx-info); outline-offset: 2px; }
+
+/* ค้นหา + ซื้อมาใช้กับใบนี้ */
+.nxvt-pp-find { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: start; }
+.nxvt-pp-find.solo { grid-template-columns: minmax(0, 1fr); }
+.nxvt-pp-pick { position: relative; min-width: 0; }
+.nxvt-pp-pick > svg { position: absolute; left: 16px; top: 14px; width: 16px; height: 16px; color: var(--nx-muted); pointer-events: none; }
+.nxvt-pp .nxvt-pp-pick input, .nasx .nxr-detail .nxvt-pp .nxvt-pp-pick input:not([type="checkbox"]) { padding: 0 16px 0 42px; border-radius: 22px; }
+.nxvt-pp .nxvt-pp-btn, .nasx .nxr-detail .nx-card .nxvt-pp .nxvt-pp-btn:not(.nxr-do):not([role="combobox"]):not([role="checkbox"]) { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding-inline: 18px; border-radius: 999px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.04); font-size: 13.5px; white-space: nowrap; }
+.nxvt-pp .nxvt-pp-btn:hover:not(:disabled) { background: rgb(var(--nx-w) / 0.1); }
+.nxvt-pp-btn svg { width: 16px; height: 16px; }
+.nxvt-pp-hint { margin: 0; font-size: 13px; line-height: 1.5; color: var(--nx-muted); }
+
+/* รายการผลค้นหา — แผงทึบแผ่นเดียว ตัวเลือกเป็นแถวเรียบ */
+.nxvt-pp-list { position: absolute; z-index: 20; left: 0; right: 0; top: 50px; max-height: 300px; overflow-y: auto; padding: 6px; border-radius: 18px; border: 1px solid var(--nx-line-hi); background: var(--nx-surface); box-shadow: var(--nx-sh-pop); }
+.nxvt-pp .nxvt-pp-opt, .nasx .nxr-detail .nx-card .nxvt-pp .nxvt-pp-opt:not(.nxr-do):not([role="combobox"]):not([role="checkbox"]) { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 4px 18px; align-items: center; width: 100%; min-height: 48px; padding: 6px 12px; border: 0; border-radius: 12px; background: none; color: var(--nx-text); font-size: 14px; text-align: left; }
+.nxvt-pp .nxvt-pp-opt:hover:not(:disabled), .nasx .nxr-detail .nx-card .nxvt-pp .nxvt-pp-opt:not(.nxr-do):not([role="combobox"]):not([role="checkbox"]):hover:not(:disabled) { background: rgb(var(--nx-w) / 0.07); }
+.nxvt-pp-opt .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nxvt-pp-opt .nm small { margin-left: 8px; font-family: var(--nx-mono); font-size: 13px; color: var(--nx-muted); }
+.nxvt-pp-opt .pr { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.nxvt-pp-opt .st { min-width: 104px; text-align: right; font-size: 13px; color: var(--nx-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.nxvt-pp-opt .st.low { color: var(--nx-warn); }
+.nxvt-pp .nxvt-pp-wide, .nasx .nxr-detail .nx-card .nxvt-pp .nxvt-pp-wide:not(.nxr-do):not([role="combobox"]):not([role="checkbox"]) { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; margin-top: 4px; padding: 6px 12px; border: 0; border-top: 1px solid var(--nx-line); border-radius: 0 0 12px 12px; background: none; color: var(--nx-soft); font-size: 13.5px; text-align: left; }
+.nxvt-pp .nxvt-pp-wide:hover:not(:disabled) { color: var(--nx-text); }
+.nxvt-pp-wide svg { width: 15px; height: 15px; }
+.nxvt-pp-msg { margin: 0; padding: 14px 12px; font-size: 13.5px; color: var(--nx-muted); }
+
+/* รายการที่เลือกไว้ รอยืนยัน */
+.nxvt-pp-stage { display: grid; gap: 16px; padding: 18px; border-radius: 18px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.04); }
+.nxvt-pp-stage header { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: start; }
+.nxvt-pp-stage header b { font-weight: 500; font-size: 15px; line-height: 1.45; overflow-wrap: anywhere; }
+.nxvt-pp-stage header small { display: block; margin-top: 2px; font-size: 13px; font-weight: 400; color: var(--nx-muted); }
+.nxvt-pp .nxvt-pp-x, .nasx .nxr-detail .nx-card .nxvt-pp .nxvt-pp-x:not(.nxr-do):not([role="combobox"]):not([role="checkbox"]) { display: grid; place-items: center; width: 44px; min-height: 44px; padding: 0; border-radius: 50%; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.04); color: var(--nx-muted); }
+.nxvt-pp .nxvt-pp-x:hover:not(:disabled) { color: var(--nx-text); }
+.nxvt-pp-x svg, .nxvt-pp-del svg { width: 16px; height: 16px; }
+.nxvt-pp-fields { display: grid; grid-template-columns: 132px minmax(0, 1fr) 190px; gap: 12px; }
+.nxvt-pp-fields label { display: grid; gap: 6px; font-size: 13px; color: var(--nx-muted); min-width: 0; align-content: start; }
+.nxvt-pp-fields label > span { display: flex; align-items: center; gap: 8px; }
+.nxvt-pp-fields label em { font-style: normal; font-size: 13.5px; color: var(--nx-soft); white-space: nowrap; }
+.nxvt-pp-go { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding-top: 14px; border-top: 1px solid var(--nx-line); }
+.nxvt-pp-go p { margin: 0; font-size: 13.5px; color: var(--nx-muted); font-variant-numeric: tabular-nums; }
+.nxvt-pp-go p b { font-weight: 500; font-size: 17px; color: var(--nx-text); margin-left: 6px; }
+.nxvt-pp .nxvt-pp-pri, .nasx .nxr-detail .nx-card .nxvt-pp .nxvt-pp-pri:not(.nxr-do):not([role="combobox"]):not([role="checkbox"]) { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding-inline: 22px; border-radius: 999px; border: 1px solid var(--nx-inv); background: var(--nx-inv); color: var(--nx-inv-text); font-size: 14px; font-weight: 500; }
+.nxvt-pp .nxvt-pp-pri:hover:not(:disabled), .nasx .nxr-detail .nx-card .nxvt-pp .nxvt-pp-pri:not(.nxr-do):not([role="combobox"]):not([role="checkbox"]):hover:not(:disabled) { background: var(--nx-inv); opacity: .9; }
+.nxvt-pp-pri svg { width: 16px; height: 16px; }
+
+/* รายการที่เบิกแล้ว / รอเบิก — แต่ละค่ามีหัวข้อกำกับ */
+.nxvt-pp-rows { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--nx-line); }
+.nxvt-pp-row { position: relative; display: grid; grid-template-columns: minmax(0, 1.6fr) 84px 104px 104px 44px; gap: 6px 16px; align-items: start; padding: 14px 0; border-bottom: 1px solid var(--nx-line); }
+.nxvt-pp-row > div { display: grid; gap: 3px; min-width: 0; }
+.nxvt-pp-row .k { font-size: 13px; color: var(--nx-muted); }
+.nxvt-pp-row .v { font-size: 14.5px; line-height: 1.45; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.nxvt-pp-row .v.b { font-weight: 500; }
+.nxvt-pp-row small { font-size: 13px; color: var(--nx-muted); overflow-wrap: anywhere; }
+.nxvt-pp-row small.w { display: inline-flex; align-items: center; gap: 6px; color: var(--nx-ok); }
+.nxvt-pp-row small.w svg { width: 14px; height: 14px; flex: none; }
+.nxvt-pp-row .r { text-align: right; }
+.nxvt-pp .nxvt-pp-del, .nasx .nxr-detail .nx-card .nxvt-pp .nxvt-pp-del:not(.nxr-do):not([role="combobox"]):not([role="checkbox"]) { display: grid; place-items: center; width: 44px; min-height: 44px; padding: 0; border: 1px solid transparent; border-radius: 50%; background: none; color: var(--nx-muted); }
+.nxvt-pp .nxvt-pp-del:hover:not(:disabled), .nasx .nxr-detail .nx-card .nxvt-pp .nxvt-pp-del:not(.nxr-do):not([role="combobox"]):not([role="checkbox"]):hover:not(:disabled) { color: var(--nx-crit); background: color-mix(in srgb, var(--nx-crit) 12%, transparent); }
+.nxvt-pp-total { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; margin: 0; font-size: 14px; color: var(--nx-soft); }
+.nxvt-pp-total b { font-weight: 500; font-size: 18px; color: var(--nx-text); font-variant-numeric: tabular-nums; }
+.nxvt-pp-empty { margin: 0; padding: 18px 0 4px; border-top: 1px solid var(--nx-line); font-size: 14px; color: var(--nx-muted); }
+
+@container (max-width: 620px) {
+  .nxvt-pp-find { grid-template-columns: minmax(0, 1fr); }
+  .nxvt-pp-fields { grid-template-columns: minmax(0, 1fr); }
+  .nxvt-pp-row { grid-template-columns: repeat(3, auto); justify-content: space-between; }
+  .nxvt-pp-row > div:first-child { grid-column: 1 / -1; padding-right: 48px; }
+  .nxvt-pp-row > .del { position: absolute; top: 8px; right: -6px; }
+  .nxvt-pp-row .r { text-align: left; }
+  .nxvt-pp-row .v { white-space: nowrap; } .nxvt-pp-row > div:first-child .v { white-space: normal; }
+  .nxvt-pp .nxvt-pp-opt, .nasx .nxr-detail .nx-card .nxvt-pp .nxvt-pp-opt:not(.nxr-do):not([role="combobox"]):not([role="checkbox"]) { grid-template-columns: minmax(0, 1fr) auto; }
+  .nxvt-pp-opt .nm { grid-column: 1 / -1; white-space: normal; } .nxvt-pp-opt .st { text-align: left; min-width: 0; }
+  .nxvt-pp-go { align-items: stretch; } .nxvt-pp-go .nxvt-pp-pri { flex: 1 1 100%; }
+}

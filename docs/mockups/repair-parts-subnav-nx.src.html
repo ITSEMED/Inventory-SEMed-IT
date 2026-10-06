@@ -1,0 +1,183 @@
+<title>อะไหล่ที่เบิกและแถบแท็บ nx</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* สองชิ้นที่ยังเป็นธีมเดิมในหน้าธีม nx: (1) แถบแท็บของโมดูล (PageSubnav) (2) การ์ด "อะไหล่ที่เบิก" ในหน้ารายละเอียดใบซ่อม
+   ชิ้นที่ 2 วางอยู่ใน .nxr-detail .nx-card ของจริง เพื่อพิสูจน์ว่ากฎปุ่มกลางของการ์ดไม่ทับตัวเลือกในรายการอีก */
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; }
+:root.dark { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding-inline: 16px; padding-block: 16px 56px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/* ───── src/styles/nx-theme.css ของจริงทั้งไฟล์ ───── */
+/*__NX_THEME__*/
+/* ───── src/components/service-desk/nx-requests.css ของจริงทั้งไฟล์ ───── */
+/*__NX_REQ__*/
+/* ───── src/components/repairs/nx-repair-ticket.css ของจริงทั้งไฟล์ ───── */
+/*__NX_TK__*/
+
+/* ───── โครงของ mockup (ไม่ใช่ส่วนของหน้า) ───── */
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; max-width: 1100px; margin: 0 auto 14px; }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); max-width: 64ch; }
+.mk-bar button { font: inherit; color: inherit; cursor: pointer; background: none; border: 0; }
+.mk-ctl { display: flex; gap: 8px; flex-wrap: wrap; }
+.mk-wrap { max-width: 1100px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 34px; }
+.mk-wrap > section { min-width: 0; }
+.mk-h { margin: 0 0 12px; font-size: 13px; font-weight: 500; color: var(--nx-muted); }
+.mk-old { opacity: .9; }
+.mk-oldnav { display: inline-flex; gap: 4px; padding: 4px; border-radius: 12px; border: 1px solid rgb(var(--nx-w) / 0.14); background: rgb(var(--nx-w) / 0.03); max-width: 100%; overflow-x: auto; }
+.mk-oldnav span { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border-radius: 8px; font-size: 12px; font-weight: 500; color: var(--nx-muted); white-space: nowrap; }
+.mk-oldnav span.on { background: rgba(16, 185, 129, 0.12); color: #34d399; }
+.mk-card { max-width: 860px; }
+
+/* ───── (1) แถบแท็บของโมดูลในธีม nx (ตัวย่อ nxs-tab) — แคปซูลเดียวกับปุ่มสลับ .nx-seg ───── */
+.nxs-tabs { display: inline-flex; gap: 2px; max-width: 100%; padding: 4px; border-radius: 999px; border: 1px solid var(--nx-line); background: rgb(var(--nx-w) / 0.05); overflow-x: auto; scrollbar-width: none; }
+.nxs-tabs::-webkit-scrollbar { display: none; }
+.nxs-tab { display: inline-flex; align-items: center; gap: 8px; flex: none; min-height: 44px; padding: 0 18px; border-radius: 999px; font-size: 14px; color: var(--nx-soft); text-decoration: none; white-space: nowrap; transition: background .2s, color .2s; }
+.nxs-tab svg { width: 16px; height: 16px; flex: none; }
+.nxs-tab:hover { color: var(--nx-text); background: rgb(var(--nx-w) / 0.06); }
+.nxs-tab[aria-current="page"] { background: var(--nx-inv); color: var(--nx-inv-text); font-weight: 500; }
+.nxs-tab:focus-visible { outline: 2px solid var(--nx-info); outline-offset: 2px; }
+
+/* ───── (2) การ์ดอะไหล่ที่เบิก (ตัวย่อ nxvt-pp-) ─────
+   ปุ่มในการ์ดต้องต่อท้ายตัวเลือกด้วย :not(.nxr-do):not([role="combobox"]):not([role="checkbox"]) ให้ชนะกฎปุ่มกลางของ .nxr-detail .nx-card */
+.nxvt-pp { display: grid; gap: 16px; }
+.nxvt-pp-find { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: start; }
+.nxvt-pp-pick { position: relative; }
+.nxvt-pp-pick > svg { position: absolute; left: 16px; top: 14px; width: 16px; height: 16px; color: var(--nx-muted); pointer-events: none; }
+.nasx .nxr-detail .nxvt-pp-pick input { width: 100%; min-height: 44px; padding: 0 16px 0 42px; border-radius: 22px; }
+.nasx .nxr-detail .nx-card .nxvt-pp-buy:not(.nxr-do):not([role="combobox"]):not([role="checkbox"]) { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; white-space: nowrap; }
+.nxvt-pp-buy svg { width: 16px; height: 16px; }
+.nxvt-pp-hint { margin: 0; font-size: 13px; color: var(--nx-muted); }
+/* รายการผลค้นหา — แผงทึบแผ่นเดียว ตัวเลือกเป็นแถวเรียบ */
+.nxvt-pp-list { position: absolute; z-index: 20; left: 0; right: 0; top: 50px; max-height: 300px; overflow-y: auto; padding: 6px; border-radius: 18px; border: 1px solid var(--nx-line-hi); background: var(--nx-surface); box-shadow: var(--nx-sh-pop); }
+.nasx .nxr-detail .nx-card .nxvt-pp-opt:not(.nxr-do):not([role="combobox"]):not([role="checkbox"]) { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 4px 18px; align-items: center; width: 100%; min-height: 48px; padding: 6px 12px; border: 0; border-radius: 12px; background: none; color: var(--nx-text); font-size: 14px; text-align: left; }
+.nasx .nxr-detail .nx-card .nxvt-pp-opt:not(.nxr-do):not([role="combobox"]):not([role="checkbox"]):hover:not(:disabled) { background: rgb(var(--nx-w) / 0.07); }
+.nxvt-pp-opt .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nxvt-pp-opt .nm small { margin-left: 8px; font-family: var(--nx-mono); font-size: 13px; color: var(--nx-muted); }
+.nxvt-pp-opt .pr { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.nxvt-pp-opt .st { min-width: 104px; text-align: right; font-size: 13px; color: var(--nx-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.nxvt-pp-opt .st.low { color: var(--nx-warn); }
+.nasx .nxr-detail .nx-card .nxvt-pp-wide:not(.nxr-do):not([role="combobox"]):not([role="checkbox"]) { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; margin-top: 4px; padding: 6px 12px; border: 0; border-top: 1px solid var(--nx-line); border-radius: 0 0 12px 12px; background: none; color: var(--nx-soft); font-size: 13.5px; text-align: left; }
+.nxvt-pp-wide svg { width: 15px; height: 15px; }
+.nxvt-pp-msg { margin: 0; padding: 14px 12px; font-size: 13.5px; color: var(--nx-muted); }
+/* รายการที่เลือกไว้ รอยืนยัน */
+.nxvt-pp-stage { display: grid; gap: 16px; padding: 18px; border-radius: 18px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.04); }
+.nxvt-pp-stage header { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: start; }
+.nxvt-pp-stage header b { font-weight: 500; font-size: 15px; line-height: 1.45; overflow-wrap: anywhere; }
+.nxvt-pp-stage header small { display: block; margin-top: 2px; font-size: 13px; font-weight: 400; color: var(--nx-muted); }
+.nasx .nxr-detail .nx-card .nxvt-pp-x:not(.nxr-do):not([role="combobox"]):not([role="checkbox"]) { display: grid; place-items: center; width: 40px; min-height: 40px; padding: 0; border-radius: 50%; color: var(--nx-muted); }
+.nxvt-pp-x svg { width: 16px; height: 16px; }
+.nxvt-pp-fields { display: grid; grid-template-columns: 132px minmax(0, 1fr) 190px; gap: 12px; }
+.nxvt-pp-fields label { display: grid; gap: 6px; font-size: 13px; color: var(--nx-muted); min-width: 0; }
+.nxvt-pp-fields label > span { display: flex; align-items: center; gap: 8px; }
+.nxvt-pp-fields label em { font-style: normal; font-size: 13.5px; color: var(--nx-soft); white-space: nowrap; }
+.nasx .nxr-detail .nxvt-pp-fields input { width: 100%; min-height: 44px; padding: 0 14px; color-scheme: inherit; }
+.nxvt-pp-go { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding-top: 14px; border-top: 1px solid var(--nx-line); }
+.nxvt-pp-go p { margin: 0; font-size: 13.5px; color: var(--nx-muted); font-variant-numeric: tabular-nums; }
+.nxvt-pp-go p b { font-weight: 500; font-size: 17px; color: var(--nx-text); margin-left: 6px; }
+.nasx .nxr-detail .nx-card .nxvt-pp-pri:not(.nxr-do):not([role="combobox"]):not([role="checkbox"]) { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding-inline: 22px; border-color: var(--nx-inv); background: var(--nx-inv); color: var(--nx-inv-text); font-size: 14px; font-weight: 500; }
+.nasx .nxr-detail .nx-card .nxvt-pp-pri:not(.nxr-do):not([role="combobox"]):not([role="checkbox"]):hover:not(:disabled) { background: var(--nx-inv); opacity: .9; }
+.nxvt-pp-pri svg { width: 16px; height: 16px; }
+/* รายการที่เบิกแล้ว — แต่ละค่ามีหัวข้อกำกับ */
+.nxvt-pp-rows { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--nx-line); }
+.nxvt-pp-row { display: grid; grid-template-columns: minmax(0, 1.6fr) 84px 104px 104px 44px; gap: 6px 16px; align-items: start; padding: 14px 0; border-bottom: 1px solid var(--nx-line); }
+.nxvt-pp-row > div { display: grid; gap: 3px; min-width: 0; }
+.nxvt-pp-row .k { font-size: 13px; color: var(--nx-muted); }
+.nxvt-pp-row .v { font-size: 14.5px; line-height: 1.45; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.nxvt-pp-row .v.b { font-weight: 500; }
+.nxvt-pp-row small { font-size: 13px; color: var(--nx-muted); overflow-wrap: anywhere; }
+.nxvt-pp-row small.w { display: inline-flex; align-items: center; gap: 6px; color: var(--nx-ok); }
+.nxvt-pp-row small.w svg { width: 14px; height: 14px; }
+.nxvt-pp-row .r { text-align: right; }
+.nasx .nxr-detail .nx-card .nxvt-pp-del:not(.nxr-do):not([role="combobox"]):not([role="checkbox"]) { display: grid; place-items: center; width: 44px; min-height: 44px; padding: 0; border-color: transparent; background: none; border-radius: 50%; color: var(--nx-muted); }
+.nasx .nxr-detail .nx-card .nxvt-pp-del:not(.nxr-do):not([role="combobox"]):not([role="checkbox"]):hover:not(:disabled) { color: var(--nx-crit); background: color-mix(in srgb, var(--nx-crit) 12%, transparent); }
+.nxvt-pp-del svg { width: 16px; height: 16px; }
+.nxvt-pp-total { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; margin: 0; font-size: 14px; color: var(--nx-soft); }
+.nxvt-pp-total b { font-weight: 500; font-size: 18px; color: var(--nx-text); font-variant-numeric: tabular-nums; }
+.nxvt-pp-empty { margin: 0; padding: 18px 0 4px; border-top: 1px solid var(--nx-line); font-size: 14px; color: var(--nx-muted); }
+@container (max-width: 620px) {
+  .nxvt-pp-find { grid-template-columns: minmax(0, 1fr); }
+  .nxvt-pp-fields { grid-template-columns: minmax(0, 1fr); }
+  .nxvt-pp-row { position: relative; grid-template-columns: repeat(3, auto); justify-content: space-between; } .nxvt-pp-row > div:first-child { grid-column: 1 / -1; padding-right: 48px; } .nxvt-pp-row > .del { position: absolute; top: 8px; right: -6px; }
+  .nxvt-pp-row .v { white-space: nowrap; } .nxvt-pp-row > div:first-child .v { white-space: normal; }
+  .nxvt-pp-row .r { text-align: left; }
+  .nxvt-pp-opt { grid-template-columns: minmax(0, 1fr) auto !important; } .nxvt-pp-opt .nm { grid-column: 1 / -1; white-space: normal; } .nxvt-pp-opt .st { text-align: left; min-width: 0; }
+  .nxvt-pp-go { align-items: stretch; } .nxvt-pp-go .nxvt-pp-pri { flex: 1 1 100%; justify-content: center; }
+}
+</style>
+
+<div class="nxs">
+  <div class="mk-bar">
+    <p><b style="color:var(--nx-text);font-weight:500">สองชิ้นที่ยังเป็นธีมเดิมในหน้าธีม nx</b> — แถบแท็บของโมดูล และการ์ด "อะไหล่ที่เบิก" ในหน้าใบซ่อม · อะไหล่ในตัวอย่างเป็นข้อมูลจริงจากคลัง · สลับสถานะของการ์ดได้ที่ปุ่มด้านขวา</p>
+    <div class="mk-ctl">
+      <div class="nx-seg" role="group" aria-label="สถานะของการ์ด"><button type="button" data-s="empty" aria-pressed="false">ยังไม่เบิก</button><button type="button" data-s="open" aria-pressed="false">กำลังค้นหา</button><button type="button" data-s="stage" aria-pressed="true">เลือกแล้ว</button><button type="button" data-s="done" aria-pressed="false">เบิกแล้ว</button></div>
+      <div class="nx-seg" role="group" aria-label="โหมดสี"><button type="button" id="m-light" aria-pressed="false">สว่าง</button><button type="button" id="m-dark" aria-pressed="true">มืด</button></div>
+    </div>
+  </div>
+
+  <div class="mk-wrap">
+    <section>
+      <p class="mk-h">1 · แถบแท็บของโมดูล — ตอนนี้ (ธีมเดิม พื้นเขียว)</p>
+      <div class="mk-old"><div class="mk-oldnav"><span class="on">งานซ่อม / เคลม</span><span>ประวัติ</span><span>ปฏิทินนัดหมาย</span><span>รายงานซ่อม</span><span>รายงานรายเครื่อง</span><span>อัพเกรด / เปลี่ยนชิ้นส่วน</span></div></div>
+      <p class="mk-h" style="margin-top:22px">1 · แถบแท็บของโมดูล — แบบใหม่ (แคปซูลเดียวกับปุ่มสลับของธีม nx)</p>
+      <div class="nasx"><nav class="nxs-tabs" aria-label="งานซ่อม">
+        <a href="#" class="nxs-tab" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0 5 5L11 20a2.1 2.1 0 0 1-3-3l8.7-8.7Z"/><path d="m14.7 6.3 3-3"/></svg>งานซ่อม / เคลม</a>
+        <a href="#" class="nxs-tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l4 2"/></svg>ประวัติ</a>
+        <a href="#" class="nxs-tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>ปฏิทินนัดหมาย</a>
+        <a href="#" class="nxs-tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6M8 18v-2M12 18v-5M16 18v-3"/></svg>รายงานซ่อม</a>
+        <a href="#" class="nxs-tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>รายงานรายเครื่อง</a>
+        <a href="#" class="nxs-tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></svg>อัพเกรด / เปลี่ยนชิ้นส่วน</a>
+      </nav></div>
+    </section>
+
+    <section>
+      <p class="mk-h">2 · การ์ดอะไหล่ที่เบิก — แบบใหม่ (อยู่ในการ์ดของหน้าใบซ่อมจริง)</p>
+      <div class="nasx"><div class="nxr nxvt"><div class="nxr-detail"><div class="mk-card">
+        <section class="nx-card nxvt-sec" data-state="open">
+          <h2><button type="button" class="nxvt-sech" aria-expanded="true"><span class="t">อะไหล่ที่เบิก <small id="sub"></small></span><span class="chev" aria-hidden="true"></span></button></h2>
+          <div class="in"><div class="nxvt-pp" id="pp"></div></div>
+        </section>
+      </div></div></div></div>
+    </section>
+  </div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id),R=document.documentElement;
+const baht=n=>"฿"+Math.round(n).toLocaleString("en-US");
+// อะไหล่จริงในคลัง (หมวดอะไหล่) — [ชื่อ, รหัส, ราคา, คงเหลือ, หน่วย]
+const STOCK=[["Plug boots CAT6","8859206777603",60,2,"กล่อง"],["หัวพิมพ์ความร้อน TSC TTP244/Plus/244PRO เทียบแท้",null,1250,1,"ชิ้น"],["หัวแลน RJ45 CAT6","8859206785349",100,2,"กล่อง"]];
+const I={search:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>',
+ cart:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="width:16px;height:16px"><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2 3h3l2.6 12.2a1 1 0 0 0 1 .8h8.9a1 1 0 0 0 1-.8L20 7H6"/></svg>',
+ x:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+ plus:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
+ trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/></svg>',
+ layers:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5ZM3 13l9 5 9-5"/></svg>',
+ shield:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 6v6c0 4 3 7 7 9 4-2 7-5 7-9V6l-7-3ZM9 12l2 2 4-4"/></svg>'};
+let state="stage";
+function draw(){
+ const find='<div class="nxvt-pp-find"><div class="nxvt-pp-pick">'+I.search+'<input type="text" role="combobox" aria-expanded="'+(state==="open")+'" aria-controls="pp-list" aria-label="เลือกอะไหล่" placeholder="เลือกจากหมวดอะไหล่ หรือพิมพ์ค้นหา"'+(state==="open"?' autofocus':'')+'>'+
+  (state==="open"?'<div class="nxvt-pp-list" id="pp-list" role="listbox">'+STOCK.map(s=>'<button type="button" class="nxvt-pp-opt" role="option" aria-selected="false" data-pick><span class="nm">'+s[0]+(s[1]?'<small translate="no">'+s[1]+'</small>':'')+'</span><span class="pr">'+baht(s[2])+'</span><span class="st'+(s[3]<=1?' low':'')+'">คงเหลือ '+s[3]+' '+s[4]+'</span></button>').join("")+'<button type="button" class="nxvt-pp-wide" data-x>'+I.layers+'หาไม่เจอในหมวดอะไหล่? ค้นหาทุกหมวด</button></div>':'')+
+  '</div><button type="button" class="nxvt-pp-buy" data-x>'+I.cart+'ซื้อมาใช้กับใบนี้</button></div>'+
+  (state==="open"?'<div style="height:232px" aria-hidden="true"></div>':'<p class="nxvt-pp-hint">เลือกอะไหล่จากคลัง หรือกด "ซื้อมาใช้กับใบนี้" เมื่อเป็นของที่เพิ่งสั่งซื้อมาเฉพาะงานนี้</p>');
+ const stage=state==="stage"?'<div class="nxvt-pp-stage"><header><b>หัวพิมพ์ความร้อน TSC TTP244/Plus/244PRO เทียบแท้<small>คงเหลือในคลัง 1 ชิ้น · '+baht(1250)+' ต่อชิ้น</small></b><button type="button" class="nxvt-pp-x" aria-label="ยกเลิกรายการที่เลือก" data-s="empty">'+I.x+'</button></header>'+
+  '<div class="nxvt-pp-fields"><label>จำนวน<span><input type="number" min="1" value="1" id="qty" aria-label="จำนวน"><em>ชิ้น</em></span></label><label>หมายเหตุ (ไม่บังคับ)<input type="text" placeholder="เช่น เปลี่ยนแทนหัวเดิมที่ไหม้"></label><label>วันหมดประกันอะไหล่ (ไม่บังคับ)<input type="date"></label></div>'+
+  '<div class="nxvt-pp-go"><p>รวม<b id="sum">'+baht(1250)+'</b></p><button type="button" class="nxvt-pp-pri" data-s="done">'+I.plus+'เบิกอะไหล่</button></div></div>':'';
+ const done=state==="done";
+ const list=done?'<ul class="nxvt-pp-rows">'+
+   '<li class="nxvt-pp-row"><div><span class="k">อะไหล่</span><span class="v b">หัวพิมพ์ความร้อน TSC TTP244/Plus/244PRO เทียบแท้</span><small>เบิกเมื่อ 6 ต.ค. 2569 14:20 · เปลี่ยนแทนหัวเดิมที่ไหม้</small><small class="w">'+I.shield+'รับประกันถึง 6 ต.ค. 2570</small></div><div><span class="k">จำนวน</span><span class="v">1 ชิ้น</span></div><div class="r"><span class="k">ราคาต่อหน่วย</span><span class="v">'+baht(1250)+'</span></div><div class="r"><span class="k">รวม</span><span class="v b">'+baht(1250)+'</span></div><div class="del"><button type="button" class="nxvt-pp-del" aria-label="ยกเลิกรายการเบิก หัวพิมพ์ความร้อน" title="ยกเลิกรายการเบิก (คืนยอดเข้าสต็อก)" data-x>'+I.trash+'</button></div></li>'+
+   '<li class="nxvt-pp-row"><div><span class="k">อะไหล่</span><span class="v b">หัวแลน RJ45 CAT6</span><small>เบิกเมื่อ 6 ต.ค. 2569 14:22</small></div><div><span class="k">จำนวน</span><span class="v">2 กล่อง</span></div><div class="r"><span class="k">ราคาต่อหน่วย</span><span class="v">'+baht(100)+'</span></div><div class="r"><span class="k">รวม</span><span class="v b">'+baht(200)+'</span></div><div class="del"><button type="button" class="nxvt-pp-del" aria-label="ยกเลิกรายการเบิก หัวแลน RJ45 CAT6" title="ยกเลิกรายการเบิก (คืนยอดเข้าสต็อก)" data-x>'+I.trash+'</button></div></li>'+
+  '</ul><p class="nxvt-pp-total">รวมค่าอะไหล่ทั้งหมด<b>'+baht(1450)+'</b></p>':'<p class="nxvt-pp-empty">ยังไม่มีการเบิกอะไหล่ในใบนี้</p>';
+ $("pp").innerHTML=find+stage+list;
+ $("sub").textContent=done?"2 รายการ · "+baht(1450):"ยังไม่ได้เบิก";
+ document.querySelectorAll(".mk-ctl [data-s]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.s===state)));
+ const q=$("qty");if(q)q.addEventListener("input",()=>{$("sum").textContent=baht(1250*Math.max(1,parseInt(q.value,10)||1))});
+}
+document.addEventListener("click",e=>{const t=e.target;
+ if(t.closest("[data-pick]")){state="stage";draw();return}
+ const s=t.closest("[data-s]");if(s){state=s.dataset.s;draw();return}
+ if(t.closest(".nxvt-pp-pick input")&&state!=="open"){state="open";draw();return}
+ if(t.closest("[data-x]")||t.closest(".nxs-tab"))e.preventDefault()});
+function mode(d){R.classList.toggle("dark",d);$("m-dark").setAttribute("aria-pressed",String(d));$("m-light").setAttribute("aria-pressed",String(!d))}
+$("m-dark").addEventListener("click",()=>mode(true));$("m-light").addEventListener("click",()=>mode(false));
+const dt=R.getAttribute("data-theme");mode(dt?dt==="dark":true);
+draw();
+</script>

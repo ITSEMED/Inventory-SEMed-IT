@@ -1,7 +1,7 @@
 "use client";
 
 import { VendorNameHint } from "@/components/vendors/vendor-name-hint";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { ShoppingCart } from "lucide-react";
@@ -29,7 +29,11 @@ import { purchasePartForRepair } from "@/lib/actions/stock";
  * ต่างจากปุ่ม "เบิกจากคลัง" ข้าง ๆ ตรงที่ตัวนั้นใช้กับของที่มีอยู่ในคลังแล้ว (ไม่ถามร้าน/ราคา เพราะ
  * บันทึกไว้ตั้งแต่ตอนรับเข้า)
  */
-export function BuyPartDialog({ ticketId, ticketNo }: { ticketId: number; ticketNo: string }) {
+export function BuyPartDialog({ ticketId, ticketNo, renderTrigger }: {
+  ticketId: number; ticketNo: string;
+  /** ปุ่มเปิดไดอะล็อกที่ผู้เรียกวาดเอง (เช่นปุ่มธีม nx ของการ์ดอะไหล่) — ไม่ส่ง = ปุ่มมาตรฐานเดิม */
+  renderTrigger?: (open: () => void) => ReactNode;
+}) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [pending, start] = useTransition();
@@ -96,9 +100,11 @@ export function BuyPartDialog({ ticketId, ticketNo }: { ticketId: number; ticket
 
   return (
     <>
-      <Button variant="outline" size="sm" className="gap-1.5 text-xs" onClick={() => setOpen(true)}>
-        <ShoppingCart className="h-3.5 w-3.5" /> ซื้อมาใช้กับใบนี้
-      </Button>
+      {renderTrigger ? renderTrigger(() => setOpen(true)) : (
+        <Button variant="outline" size="sm" className="gap-1.5 text-xs" onClick={() => setOpen(true)}>
+          <ShoppingCart className="h-3.5 w-3.5" /> ซื้อมาใช้กับใบนี้
+        </Button>
+      )}
       <Dialog open={open} onOpenChange={(o) => { if (!pending) guardClose(o, setOpen); }}>
         <DialogContent className="max-h-[85dvh] overflow-y-auto">
           <DialogHeader><DialogTitle>ซื้ออะไหล่มาใช้กับใบซ่อม {ticketNo}</DialogTitle></DialogHeader>
