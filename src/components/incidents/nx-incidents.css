@@ -119,9 +119,9 @@
 .nxi-led thead th { padding: 12px 12px; text-align: left; font-size: 13px; font-weight: 500; color: var(--nx-muted); border-top: 1px solid var(--nx-line); white-space: nowrap; }
 .nxi-led td { padding: 16px 12px; border-top: 1px solid var(--nx-line); vertical-align: top; min-width: 0; line-height: 1.45; overflow-wrap: anywhere; }
 .nxi-led th:first-child, .nxi-led td:first-child { padding-left: 24px; } .nxi-led th:last-child, .nxi-led td:last-child { padding-right: 14px; }
-/* ความกว้างคอลัมน์: คอลัมน์ "เรื่อง" ไม่ตั้งค่า จึงได้ส่วนที่เหลือ — คอลัมน์อื่นรวมกัน 556px + 28% เหลือให้เรื่อง ~165px
-   ที่ความกว้างเนื้อหา 1001px (จุดที่เริ่มเป็นตาราง) และ ~250px ที่ 1120px (จอ 1440) เพิ่มคอลัมน์หรือขยายความกว้างต้องคิดเลขนี้ใหม่ ไม่งั้นชื่อเรื่องถูกบีบเหลือตัวอักษรละบรรทัด (เจอจริงที่จอ 1440 ที่มีแถบเมนู) */
-.nxi-led .w-d { width: 112px; } .nxi-led .w-b { width: 14%; } .nxi-led .w-n { width: 88px; } .nxi-led .w-w { width: 14%; } .nxi-led .w-s { width: 132px; } .nxi-led .w-x { width: 48px; }
+/* ความกว้างคอลัมน์: คอลัมน์ "เรื่อง" ไม่ตั้งค่า จึงได้ส่วนที่เหลือ — คอลัมน์อื่นรวมกัน 586px + 28% เหลือให้เรื่อง ~135px
+   ที่ความกว้างเนื้อหา 1001px (จุดที่เริ่มเป็นตาราง) และ ~220px ที่ 1120px (จอ 1440) เพิ่มคอลัมน์หรือขยายความกว้างต้องคิดเลขนี้ใหม่ ไม่งั้นชื่อเรื่องถูกบีบเหลือตัวอักษรละบรรทัด (เจอจริงที่จอ 1440 ที่มีแถบเมนู) */
+.nxi-led .w-d { width: 112px; } .nxi-led .w-b { width: 14%; } .nxi-led .w-n { width: 98px; } .nxi-led .w-w { width: 14%; } .nxi-led .w-s { width: 132px; } .nxi-led .w-x { width: 48px; }
 .nasx .nxi-sort, .nxi-sort { display: inline-flex; align-items: center; gap: 5px; margin: -6px -8px; padding: 6px 8px; border: 0; border-radius: 8px; background: none; color: inherit; font: inherit; cursor: pointer; }
 .nxi-sort:hover { color: var(--nx-text); background: rgb(var(--nx-w) / 0.06); }
 .nxi-sort svg { width: 12px; height: 12px; opacity: .45; }
