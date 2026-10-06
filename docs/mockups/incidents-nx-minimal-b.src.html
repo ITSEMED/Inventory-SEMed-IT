@@ -1,0 +1,539 @@
+<title>เหตุขัดข้อง nx แบบ B</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* เลย์เอาต์แบบ B "ห้องเฝ้าระบบ": สถานะตอนนี้ (ปกติมากี่วัน หรือ กำลังขัดข้องอะไร + ลงเวลาจุดถัดไปได้ทันที) คู่กับปฏิทินรายวัน 52 สัปดาห์
+   → เวลา 3 ช่วงแยกตามเจ้าของ (เริ่มลงมือ · ผู้ใช้เดือดร้อน · รอผู้ให้บริการ) ซึ่งเป็นคำอธิบายสีของแถบเวลาในทะเบียนด้วย
+   → ระบบที่ขัดข้อง | ต้นเหตุรายเจ้า → ทะเบียน: ทุกแถวมีแถบเวลาตามสัดส่วนจริง กางแถวเพื่อดู 4 จุดเวลา สาเหตุ และการแก้ไข */
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; }
+:root.dark { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding-inline: 16px; padding-block: 16px 56px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/* ───── src/styles/nx-theme.css ของจริงทั้งไฟล์ ───── */
+/*__NX_THEME__*/
+/* ───── src/components/service-desk/nx-requests.css ของจริงทั้งไฟล์ ───── */
+/*__NX_REQ__*/
+/* ───── src/components/repairs/nx-repair-report.css ของจริงทั้งไฟล์ (หัวเรื่อง กล่องรายการ ป้ายตัวกรอง) ───── */
+/*__NX_RP__*/
+
+/* ───── โครงของ mockup (ไม่ใช่ส่วนของหน้า) ───── */
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; max-width: 1560px; margin: 0 auto 14px; }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); max-width: 70ch; line-height: 1.6; }
+.mk-bar button { font: inherit; color: inherit; cursor: pointer; background: none; border: 0; }
+.mk-ctl { display: flex; gap: 8px; flex-wrap: wrap; }
+.mk-frame.on { display: grid; grid-template-columns: 272px minmax(0, 1fr); }
+.mk-side { display: none; }
+.mk-frame.on .mk-side { display: block; border-right: 1px solid var(--nx-line); color: var(--nx-muted); font-size: 13px; padding: 20px; }
+@media (max-width: 900px) { .mk-frame.on { display: block; } .mk-frame.on .mk-side { display: none; } }
+.nxr-bg { background: radial-gradient(70% 380px at 50% 0, var(--nx-halo), transparent 72%); }
+
+/* ───── ของหน้านี้ (ตัวย่อ nxi-) ───── */
+/*__NXI_START__*/
+.nxi { caret-color: var(--nx-info); --imp: var(--nx-warn); --wait: rgb(var(--nx-w) / 0.34); }
+.nxi ::selection { background: rgb(var(--nx-w) / 0.2); }
+.nxi :is(button, a, input, select, textarea):focus-visible { outline: 2px solid var(--nx-info); outline-offset: 2px; }
+.nxi-head-r { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: flex-end; }
+.nasx .nxi-head-r .nxr-btn, .nxi-head-r .nxr-btn { min-height: 40px; padding: 0 16px; font-size: 13.5px; text-decoration: none; }
+.nxi-head-r .nxr-btn svg { width: 15px; height: 15px; }
+
+/* สถานะตอนนี้ + ปฏิทินรายวัน */
+.nxi-now { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); padding: 0; }
+.nxi-now > * { padding: 26px 28px; min-width: 0; }
+.nxi-now > * + * { border-left: 1px solid var(--nx-line); }
+.nxi-st { display: grid; gap: 14px; align-content: start; }
+.nxi-st h2 { margin: 0; display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 500; color: var(--nx-text); }
+.nxi-st h2::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--tone); box-shadow: 0 0 0 4px color-mix(in srgb, var(--tone) 22%, transparent); }
+.nasx .nxi-days, .nxi-days { display: grid; gap: 6px; justify-items: start; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.nxi-days b { font-weight: 200; font-size: clamp(56px, 7cqi, 84px); line-height: 0.95; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
+.nxi-days b small { margin-left: 10px; font-size: 0.26em; font-weight: 300; letter-spacing: 0; color: var(--nx-soft); }
+.nxi-days span { font-size: 14px; color: var(--nx-soft); line-height: 1.5; }
+.nxi-days u { text-decoration-color: var(--nx-line-hi); text-underline-offset: 4px; }
+/* เหตุที่ยังไม่จบ: ลงเวลาจุดถัดไปได้เลย */
+.nxi-live { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
+.nxi-live li { display: grid; gap: 10px; padding: 16px 0; border-top: 1px solid var(--nx-line); }
+.nxi-live li:first-child { border-top: 0; padding-top: 0; } .nxi-live li:last-child { padding-bottom: 0; }
+.nxi-live a { font-size: 16px; font-weight: 500; color: var(--nx-text); text-decoration: none; }
+.nxi-live a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.nxi-live p { margin: 0; font-size: 14px; color: var(--nx-soft); font-variant-numeric: tabular-nums; }
+.nxi-live p b { font-weight: 500; color: var(--nx-crit); }
+.nxi-marks { display: flex; gap: 6px; }
+.nxi-marks i { flex: 1 1 0; height: 4px; border-radius: 2px; background: rgb(var(--nx-w) / 0.12); }
+.nxi-marks i.on { background: var(--nx-text); }
+.nxi-stamp { display: flex; flex-wrap: wrap; gap: 8px; }
+.nasx .nxi-stamp .nxr-btn, .nxi-stamp .nxr-btn { min-height: 40px; padding: 0 14px; font-size: 13.5px; }
+
+.nxi-calw { display: grid; gap: 14px; align-content: start; }
+.nxi-calw header { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: baseline; justify-content: space-between; }
+.nxi-calw h2 { margin: 0; }
+.nxi-calw header span { font-size: 13.5px; color: var(--nx-soft); font-variant-numeric: tabular-nums; }
+.nxi-cal { display: grid; grid-template-columns: repeat(53, minmax(0, 1fr)); grid-template-rows: repeat(7, auto); grid-auto-flow: column; gap: 3px; }
+.nxi-cal i { aspect-ratio: 1; border-radius: 3px; background: rgb(var(--nx-w) / 0.07); }
+.nxi-cal i.l1 { background: color-mix(in srgb, var(--imp) 42%, transparent); }
+.nxi-cal i.l2 { background: color-mix(in srgb, var(--imp) 72%, transparent); }
+.nxi-cal i.l3 { background: var(--imp); }
+.nxi-cal i.op { background: var(--nx-crit); }
+.nxi-cal i.fu { background: none; }
+.nxi-cal i.dim { opacity: .3; }
+.nxi-mo { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 2px; }
+.nasx .nxi-mo button, .nxi-mo button { min-height: 36px; padding: 0 2px; border: 0; border-radius: 10px; background: none; color: var(--nx-muted); font: inherit; font-size: 13px; cursor: pointer; white-space: nowrap; }
+.nxi-mo button.has { color: var(--nx-text); }
+.nxi-mo button:not(:disabled):hover, .nxi-mo button[aria-pressed="true"] { background: rgb(var(--nx-w) / 0.08); }
+.nxi-mo button[aria-pressed="true"] { font-weight: 500; }
+.nxi-mo button:disabled { cursor: default; }
+.nxi-key { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0; padding: 0; list-style: none; font-size: 13px; color: var(--nx-muted); }
+.nxi-key li { display: inline-flex; align-items: center; gap: 6px; }
+.nxi-key li::before { content: ""; width: 10px; height: 10px; border-radius: 3px; background: var(--c); }
+
+/* เวลา 3 ช่วง แยกตามเจ้าของ — เป็นคำอธิบายสีของแถบเวลาในทะเบียนด้วย */
+.nxi-spans { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 0; overflow: hidden; }
+.nasx .nxi-span, .nxi-span { display: grid; gap: 10px; align-content: start; padding: 22px 28px 24px; border: 0; border-left: 1px solid var(--nx-line); border-radius: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; transition: background .2s; }
+.nxi-span:first-child { border-left: 0; }
+.nxi-span:hover, .nxi-span[aria-pressed="true"] { background: rgb(var(--nx-w) / 0.045); }
+.nxi-span .k { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--nx-soft); }
+.nxi-span .sw { flex: none; width: 26px; height: 8px; border-radius: 4px; }
+.nxi-span .sw.act { background: none; border-left: 2px solid var(--nx-text); border-radius: 0; height: 12px; width: 26px; box-shadow: inset 0 -8px 0 -4px transparent; background: linear-gradient(var(--imp), var(--imp)) 0 50% / 100% 8px no-repeat; }
+.nxi-span .sw.imp { background: var(--imp); }
+.nxi-span .sw.wait { background: repeating-linear-gradient(135deg, var(--wait) 0 3px, transparent 3px 6px); box-shadow: inset 0 0 0 1px var(--wait); }
+.nxi-span .v { font-weight: 200; font-size: clamp(34px, 4.2cqi, 46px); line-height: 1.1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.nxi-span .v small { margin-left: 6px; font-size: 0.42em; font-weight: 300; letter-spacing: 0; color: var(--nx-soft); }
+.nxi-span .s { font-size: 13.5px; color: var(--nx-muted); line-height: 1.5; }
+.nxi-goal { position: relative; height: 6px; margin-top: 2px; border-radius: 3px; background: rgb(var(--nx-w) / 0.1); }
+.nxi-goal i { position: absolute; inset: 0 auto 0 0; width: var(--p); border-radius: inherit; background: var(--tone); }
+.nxi-goal::after { content: ""; position: absolute; left: 50%; top: -4px; bottom: -4px; width: 2px; background: var(--nx-text); }
+
+/* ระบบที่ขัดข้อง | ต้นเหตุ */
+.nxi-two { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 20px; align-items: stretch; }
+.nxi-c { display: grid; gap: 18px; align-content: start; padding: 24px 28px; }
+.nxi-c h2 { margin: 0; }
+.nxi-seg { display: flex; gap: 3px; height: 14px; border-radius: 7px; overflow: hidden; }
+.nxi-seg i { flex: var(--v) 1 0; min-width: 6px; background: var(--c); }
+.nxi-cats { display: grid; gap: 4px; }
+.nasx .nxi-cat, .nxi-cat { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto 48px; gap: 12px; align-items: center; min-height: 44px; margin-inline: -10px; padding: 0 10px; border: 0; border-radius: 12px; background: none; color: inherit; font: inherit; font-size: 14.5px; text-align: left; cursor: pointer; }
+.nxi-cat:not(:disabled):hover, .nxi-cat[aria-pressed="true"], .nxi-who:not(:disabled):hover, .nxi-who[aria-pressed="true"] { background: rgb(var(--nx-w) / 0.06); }
+.nxi-cat:disabled, .nxi-who:disabled { cursor: default; color: var(--nx-muted); }
+.nxi-cat i { width: 12px; height: 12px; border-radius: 4px; background: var(--c); }
+.nxi-cat b, .nxi-who b { font-weight: 500; font-variant-numeric: tabular-nums; text-align: right; }
+.nxi-cat em { font-style: normal; font-size: 13.5px; color: var(--nx-muted); text-align: right; font-variant-numeric: tabular-nums; }
+.nxi-whos { display: grid; gap: 2px; }
+.nxi-whos-h, .nasx .nxi-who, .nxi-who { display: grid; grid-template-columns: minmax(0, 1fr) 56px 110px 110px; gap: 12px; align-items: center; }
+.nxi-whos-h { padding: 0 0 8px; border-bottom: 1px solid var(--nx-line); font-size: 13px; color: var(--nx-muted); }
+.nxi-whos-h span:not(:first-child), .nxi-who span:not(:first-child) { text-align: right; }
+.nasx .nxi-who, .nxi-who { min-height: 48px; margin-inline: -10px; padding: 6px 10px; border: 0; border-radius: 12px; background: none; color: inherit; font: inherit; font-size: 14.5px; text-align: left; cursor: pointer; }
+.nxi-who span { font-variant-numeric: tabular-nums; color: var(--nx-soft); overflow-wrap: anywhere; }
+.nxi-who span:first-child { color: var(--nx-text); }
+.nxi-who.und span:first-child { color: var(--nx-warn); }
+.nxi-who .k { display: none; }
+
+/* ทะเบียน */
+.nxi-tools { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; justify-content: space-between; padding: 0 24px 16px; }
+.nxi-q { flex: 1 1 260px; max-width: 380px; min-height: 40px; padding: 0 16px; border-radius: 20px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.04); color: var(--nx-text); font: inherit; font-size: 14px; }
+.nxi-q::placeholder { color: var(--nx-muted); }
+.nxi-tools-r { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.nasx .nxi-tools .nxr-btn, .nxi-tools .nxr-btn { min-height: 40px; padding: 0 14px; font-size: 13.5px; }
+.nxi-tools .nxr-btn svg { width: 15px; height: 15px; }
+.nxi-todo { display: flex; flex-wrap: wrap; gap: 8px; }
+.nasx .nxi-todo button, .nxi-todo button { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 14px; border: 1px solid var(--nx-line-hi); border-radius: 18px; background: none; color: var(--nx-soft); font: inherit; font-size: 13.5px; cursor: pointer; }
+.nxi-todo button::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--nx-warn); }
+.nxi-todo button b { font-weight: 500; color: var(--nx-text); font-variant-numeric: tabular-nums; }
+.nxi-todo button[aria-pressed="true"] { background: rgb(var(--nx-w) / 0.08); color: var(--nx-text); }
+
+.nxi-led { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 14px; }
+.nxi-led thead th { padding: 12px 12px; text-align: left; font-size: 13px; font-weight: 500; color: var(--nx-muted); border-top: 1px solid var(--nx-line); white-space: nowrap; }
+.nxi-led td { padding: 16px 12px; border-top: 1px solid var(--nx-line); vertical-align: top; min-width: 0; line-height: 1.45; overflow-wrap: anywhere; }
+.nxi-led th:first-child, .nxi-led td:first-child { padding-left: 24px; } .nxi-led th:last-child, .nxi-led td:last-child { padding-right: 14px; }
+.nxi-led .w-d { width: 122px; } .nxi-led .w-c { width: 90px; } .nxi-led .w-b { width: 21%; } .nxi-led .w-n { width: 98px; } .nxi-led .w-w { width: 16%; } .nxi-led .w-s { width: 138px; } .nxi-led .w-x { width: 52px; }
+.nasx .nxi-sort, .nxi-sort { display: inline-flex; align-items: center; gap: 5px; margin: -6px -8px; padding: 6px 8px; border: 0; border-radius: 8px; background: none; color: inherit; font: inherit; cursor: pointer; }
+.nxi-sort:hover { color: var(--nx-text); background: rgb(var(--nx-w) / 0.06); }
+.nxi-sort svg { width: 12px; height: 12px; opacity: .45; }
+th[aria-sort="ascending"] .nxi-sort, th[aria-sort="descending"] .nxi-sort { color: var(--nx-text); }
+th[aria-sort="ascending"] .nxi-sort svg, th[aria-sort="descending"] .nxi-sort svg { opacity: 1; }
+th[aria-sort="ascending"] .nxi-sort svg { transform: rotate(180deg); }
+.nxi-led tr.grp th { padding: 16px 24px 12px; text-align: left; font-size: 14.5px; font-weight: 500; color: var(--nx-text); border-top: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.035); }
+.nxi-led tr.grp th span { float: right; font-weight: 400; font-size: 13.5px; color: var(--nx-soft); font-variant-numeric: tabular-nums; }
+.nxi-led tr.row:hover, .nxi-led tr.row.open { background: rgb(var(--nx-w) / 0.04); }
+.nxi-led .c-d { font-variant-numeric: tabular-nums; color: var(--nx-soft); }
+.nxi-led .c-d b { display: block; font-weight: 400; color: var(--nx-text); white-space: nowrap; }
+.nxi-led .c-t a { font-weight: 500; font-size: 14.5px; color: var(--nx-text); text-decoration: none; }
+.nxi-led .c-t a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.nxi-led .c-c, .nxi-led .c-w { color: var(--nx-soft); }
+.nxi-led .c-w.und { color: var(--nx-warn); }
+.nxi-led .c-n { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.nxi-led .c-n.none { color: var(--nx-warn); white-space: normal; }
+.nxi-led .k { display: none; }
+/* แถบเวลา: ผู้ใช้เดือดร้อน (ทึบ) มีขีดบอกจุดเริ่มลงมือ ต่อด้วยรอผู้ให้บริการ (ลาย) — ความยาวเทียบกับเหตุที่จบแล้วที่นานที่สุดในหน้า เหตุที่ยังไม่จบยาวเต็มช่อง ปลายจาง */
+.nxi-bar { position: relative; display: flex; gap: 2px; height: 10px; margin-top: 5px; width: var(--w); min-width: 14px; }
+.nxi-bar .imp { flex: var(--a) 1 0; min-width: 6px; border-radius: 5px; background: var(--imp); position: relative; }
+.nxi-bar .imp s { position: absolute; left: var(--t); top: -3px; bottom: -3px; width: 2px; background: var(--nx-text); border-radius: 1px; }
+.nxi-bar .wait { flex: var(--b) 1 0; min-width: 6px; border-radius: 5px; background: repeating-linear-gradient(135deg, var(--wait) 0 3px, transparent 3px 6px); box-shadow: inset 0 0 0 1px var(--wait); }
+.nxi-bar.live .imp { background: var(--nx-crit); border-radius: 5px 0 0 5px; }
+.nxi-bar.live::after { content: ""; flex: none; width: 14px; background: linear-gradient(90deg, var(--nx-crit), transparent); }
+.nxi-bar.live.mit .imp { background: var(--imp); border-radius: 5px; } .nxi-bar.live.mit::after { background: linear-gradient(90deg, var(--wait), transparent); }
+.nasx .nxi-tog, .nxi-tog { display: inline-grid; place-items: center; width: 36px; height: 36px; margin: -8px 0; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--nx-muted); cursor: pointer; }
+.nxi-tog:hover { background: rgb(var(--nx-w) / 0.08); color: var(--nx-text); }
+.nxi-tog svg { width: 16px; height: 16px; transition: transform .25s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.nxi-tog[aria-expanded="true"] svg { transform: rotate(180deg); }
+.nxi-led tr.more td { padding: 0 24px 24px; border-top: 0; background: rgb(var(--nx-w) / 0.04); }
+.nxi-more { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 20px 40px; padding-top: 20px; border-top: 1px dashed var(--nx-line-hi); }
+.nxi-pts { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
+.nxi-pts li { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 2px 12px; padding-bottom: 14px; position: relative; font-size: 14px; }
+.nxi-pts li:last-child { padding-bottom: 0; }
+.nxi-pts li::before { content: ""; width: 9px; height: 9px; margin: 6px 5px 0; border-radius: 50%; background: var(--nx-text); }
+.nxi-pts li.no::before { background: none; box-shadow: inset 0 0 0 1.5px var(--nx-muted); }
+.nxi-pts li:not(:last-child)::after { content: ""; position: absolute; left: 9px; top: 20px; bottom: 0; width: 1px; background: var(--nx-line-hi); }
+.nxi-pts time { color: var(--nx-soft); font-variant-numeric: tabular-nums; text-align: right; }
+.nxi-pts li.no time { color: var(--nx-warn); }
+.nxi-kv { display: grid; gap: 14px; margin: 0; align-content: start; }
+.nxi-kv dt { margin-bottom: 4px; font-size: 13px; color: var(--nx-muted); }
+.nxi-kv dd { margin: 0; font-size: 14.5px; line-height: 1.6; }
+.nxi-kv a { color: var(--nx-text); text-underline-offset: 4px; }
+.nxi-more-act { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; }
+.nasx .nxi-more-act .nxr-btn, .nxi-more-act .nxr-btn { min-height: 40px; padding: 0 14px; font-size: 13.5px; text-decoration: none; }
+
+.nxi-pager { display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: center; justify-content: space-between; padding: 14px 24px 18px; border-top: 1px solid var(--nx-line); font-size: 13.5px; color: var(--nx-muted); }
+.nxi-pager p { margin: 0; font-variant-numeric: tabular-nums; } .nxi-pager p b { font-weight: 500; color: var(--nx-text); }
+.nxi-pager-r { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.nasx .nxi-pager .nxr-btn, .nxi-pager .nxr-btn { min-height: 40px; padding: 0 14px; font-size: 13.5px; } .nxi-pager .nxr-btn svg { width: 15px; height: 15px; }
+.nxi-pager .pg { min-width: 92px; text-align: center; color: var(--nx-soft); font-variant-numeric: tabular-nums; }
+.nxi-foot { display: flex; flex-wrap: wrap; gap: 6px 28px; margin: 0; padding: 4px 4px 0; list-style: none; font-size: 13.5px; color: var(--nx-muted); line-height: 1.6; }
+.nxi-foot b { font-weight: 500; color: var(--nx-soft); }
+
+/* หน้าต่างบันทึก/แก้ไข — เรียงตามเวลา 4 จุด แต่ละจุดมีปุ่ม "ตอนนี้" และบอกระยะห่างจากจุดก่อนหน้าทันที */
+.nxi-dlg { width: min(680px, calc(100vw - 24px)); max-height: 88dvh; padding: 0; border: 1px solid var(--nx-line-hi); border-radius: 24px; background: var(--nx-surface); color: var(--nx-text); box-shadow: var(--nx-sh-pop); overflow: auto; }
+.nxi-dlg::backdrop { background: rgb(0 0 0 / 0.6); }
+.nxi-f { display: grid; gap: 22px; padding: 24px; }
+.nxi-f h2 { margin: 0; font-size: 18px; font-weight: 500; }
+.nxi-f > p { margin: -12px 0 0; font-size: 13.5px; color: var(--nx-muted); line-height: 1.6; }
+.nxi-f fieldset { display: grid; gap: 14px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.nxi-f legend { padding: 0; margin-bottom: 6px; font-size: 14px; font-weight: 500; color: var(--nx-text); }
+.nxi-f .g2 { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 14px; }
+.nxi-f .g2e { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.nxi-f label { display: grid; gap: 6px; font-size: 13.5px; color: var(--nx-soft); min-width: 0; }
+.nxi-f :is(input, select, textarea) { width: 100%; min-height: 44px; padding: 10px 14px; border-radius: 14px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.04); color: var(--nx-text); font: inherit; font-size: 14.5px; box-sizing: border-box; }
+.nxi-f textarea { min-height: 72px; resize: vertical; }
+.nxi-f .err { margin: 0; font-size: 13px; color: var(--nx-crit); }
+.nxi-tl { display: grid; gap: 0; }
+.nxi-tl > div { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 0 12px; position: relative; padding-bottom: 16px; }
+.nxi-tl > div:last-child { padding-bottom: 0; }
+.nxi-tl > div::before { content: ""; width: 9px; height: 9px; margin: 6px 5px 0; border-radius: 50%; background: var(--nx-text); }
+.nxi-tl > div.no::before { background: none; box-shadow: inset 0 0 0 1.5px var(--nx-muted); }
+.nxi-tl > div:not(:last-child)::after { content: ""; position: absolute; left: 9px; top: 20px; bottom: 0; width: 1px; background: var(--nx-line-hi); }
+.nxi-tl .in { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+.nasx .nxi-tl .nxr-btn, .nxi-tl .nxr-btn { min-height: 44px; padding: 0 14px; font-size: 13.5px; }
+.nxi-tl output { display: block; margin-top: 6px; font-size: 13px; color: var(--nx-muted); font-variant-numeric: tabular-nums; }
+.nxi-tl output.bad { color: var(--nx-crit); }
+.nxi-f-foot { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.nasx .nxi-f-foot .nxr-btn, .nxi-f-foot .nxr-btn { min-height: 44px; padding: 0 20px; }
+
+/* หน้ารายละเอียด */
+.nxi-back { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; width: fit-content; color: var(--nx-soft); font-size: 14px; text-decoration: none; }
+.nxi-back svg { width: 15px; height: 15px; }
+.nxi-axis { display: grid; gap: 22px; padding: 26px 28px 28px; }
+.nxi-axis h2 { margin: 0; }
+.nxi-axis .nxi-bar { height: 18px; margin: 0; width: 100%; }
+.nxi-axis .nxi-bar .imp, .nxi-axis .nxi-bar .wait { border-radius: 9px; }
+.nxi-axis .nxi-bar .imp s { top: -6px; bottom: -6px; }
+.nxi-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; margin: 0; }
+.nxi-facts > div { padding-left: 20px; border-left: 1px solid var(--nx-line); }
+.nxi-facts > div:first-child { padding-left: 0; border-left: 0; }
+.nxi-facts dt { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; font-size: 13.5px; color: var(--nx-soft); }
+.nxi-facts dd { margin: 0; font-size: clamp(28px, 3.4cqi, 38px); font-weight: 200; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.nxi-facts dd small { display: block; margin-top: 4px; font-size: 13px; font-weight: 400; letter-spacing: 0; color: var(--nx-muted); }
+.nxi-dt { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 20px; align-items: start; }
+.nxi-card { display: grid; gap: 18px; padding: 24px 28px; }
+.nxi-card h2 { margin: 0; }
+
+@container nxr (max-width: 1000px) {
+  .nxi-now, .nxi-two, .nxi-dt { grid-template-columns: minmax(0, 1fr); }
+  .nxi-now > * + * { border-left: 0; border-top: 1px solid var(--nx-line); }
+  .nxi-led, .nxi-led tbody { display: block; } .nxi-led thead { display: none; }
+  .nxi-led tr.grp, .nxi-led tr.grp th, .nxi-led tr.more, .nxi-led tr.more td { display: block; }
+  .nxi-led tr.row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 20px; padding: 18px 24px; border-top: 1px solid var(--nx-line); align-items: start; }
+  .nxi-led tr.row td, .nxi-led tr.row td:first-child, .nxi-led tr.row td:last-child { display: block; padding: 0; border: 0; }
+  .nxi-led .k { display: block; margin-bottom: 3px; font-size: 13px; color: var(--nx-muted); white-space: normal; }
+  .nxi-led .c-t { grid-column: 1 / 3; grid-row: 1; } .nxi-led .c-x { grid-column: 3; grid-row: 1; justify-self: end; }
+  .nxi-led .c-s { grid-column: 1; grid-row: 2; } .nxi-led .c-d { grid-column: 2; grid-row: 2; } .nxi-led .c-c { grid-column: 3; grid-row: 2; }
+  .nxi-led .c-b { grid-column: 1 / -1; grid-row: 3; }
+  .nxi-led .c-a { grid-column: 1; grid-row: 4; } .nxi-led .c-u { grid-column: 2; grid-row: 4; } .nxi-led .c-p { grid-column: 3; grid-row: 4; }
+  .nxi-led .c-w { grid-column: 1 / -1; grid-row: 5; }
+  .nxi-led .c-s .k, .nxi-led .c-x .k, .nxi-led .c-b .k { display: none; } .nxi-led .c-d b { display: inline; }
+  .nasx .nxi-tog, .nxi-tog { margin: 0; } .nxi-bar { margin: 0; }
+  .nxi-sortsel { display: block; }
+}
+@container nxr (min-width: 1001px) { .nxi-sortsel { display: none; } }
+@container nxr (max-width: 720px) {
+  .nxi-spans { grid-template-columns: minmax(0, 1fr); }
+  .nasx .nxi-span, .nxi-span { border-left: 0; border-top: 1px solid var(--nx-line); padding: 18px 16px 20px; } .nasx .nxi-span:first-child, .nxi-span:first-child { border-top: 0; }
+  .nxi-now > * { padding: 20px 16px; } .nxi-c, .nxi-card, .nxi-axis { padding: 20px 16px; }
+  .nxi-cal { gap: 2px; } .nxi-cal i { border-radius: 2px; }
+  .nxi-mo { grid-template-columns: repeat(6, minmax(0, 1fr)); } .nasx .nxi-mo button, .nxi-mo button { min-height: 44px; }
+  .nxi-whos-h { display: none; }
+  .nasx .nxi-who, .nxi-who { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px 12px; padding: 12px 10px; align-items: start; }
+  .nxi-who span:first-child { grid-column: 1 / -1; } .nxi-who span:not(:first-child) { text-align: left; }
+  .nxi-who .k { display: block; font-size: 13px; color: var(--nx-muted); }
+  .nxi-more { grid-template-columns: minmax(0, 1fr); }
+  .nxi-facts { grid-template-columns: minmax(0, 1fr); gap: 18px; } .nxi-facts > div { padding-left: 0; border-left: 0; }
+}
+@container nxr (max-width: 620px) {
+  .nxi-head-r, .nxi-head-r .nxr-btn { width: 100%; } .nxi-head-r .nxr-btn { min-height: 44px; }
+  .nxi-stamp .nxr-btn { min-height: 44px; flex: 1 1 auto; }
+  .nxi-tools { padding: 0 16px 16px; } .nxi-q { max-width: none; min-height: 44px; flex-basis: 100%; }
+  .nxi-tools-r { width: 100%; } .nxi-tools .nx-seg { width: 100%; } .nxi-tools .nx-seg button { flex: 1 1 0; min-height: 44px; padding-inline: 6px; }
+  .nxi-tools .nxr-btn, .nxi-tools .nxrp-sel { min-height: 44px; flex: 1 1 auto; }
+  .nasx .nxi-todo button, .nxi-todo button { min-height: 44px; }
+  .nxi-led tr.row { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 16px; gap: 10px 16px; }
+  .nxi-led .c-t { grid-column: 1; } .nxi-led .c-x { grid-column: 2; }
+  .nxi-led .c-s { grid-column: 1 / -1; grid-row: 2; } .nxi-led .c-d { grid-column: 1; grid-row: 3; } .nxi-led .c-c { grid-column: 2; grid-row: 3; }
+  .nxi-led .c-b { grid-row: 4; } .nxi-led .c-a { grid-column: 1; grid-row: 5; } .nxi-led .c-u { grid-column: 2; grid-row: 5; }
+  .nxi-led .c-p { grid-column: 1; grid-row: 6; } .nxi-led .c-w { grid-column: 2; grid-row: 6; }
+  .nxi-led tr.grp th { padding: 14px 16px 10px; } .nxi-led tr.more td { padding: 0 16px 20px; }
+  .nasx .nxi-tog, .nxi-tog { width: 44px; height: 44px; margin: -10px -10px 0 0; }
+  .nxi-more-act .nxr-btn { min-height: 44px; flex: 1 1 auto; }
+  .nxi-pts li, .nxi-tl .in { grid-template-columns: 20px minmax(0, 1fr); } .nxi-pts time { grid-column: 2; text-align: left; }
+  .nxi-tl .in { grid-template-columns: minmax(0, 1fr); }
+  .nxi-pager { padding: 14px 16px 16px; } .nxi-pager-r { width: 100%; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; }
+  .nxi-pager .nxrp-sel { grid-column: 1 / -1; min-height: 44px; } .nxi-pager .pg { min-width: 0; } .nxi-pager .nxr-btn { min-height: 44px; padding: 0 12px; }
+  .nxi-f { padding: 20px 16px; } .nxi-f .g2, .nxi-f .g2e { grid-template-columns: minmax(0, 1fr); } .nxi-f-foot .nxr-btn { flex: 1 1 auto; }
+}
+@media (prefers-reduced-motion: reduce) { .nxi-tog svg, .nxi-span { transition: none; } }
+/*__NXI_END__*/
+</style>
+
+<div class="nxs">
+  <div class="mk-bar">
+    <p><b style="color:var(--nx-warn);font-weight:500">แบบ B</b> · <b style="color:var(--nx-text);font-weight:500">เหตุขัดข้องของระบบ</b> — ออกแบบจากตัวเหตุขัดข้อง: สถานะตอนนี้ ปฏิทินรายวัน และแถบเวลาที่แยกเวลาของ IT ออกจากเวลารอผู้ให้บริการ ทะเบียนจริงมี 1 รายการ ที่เหลือเป็น<b style="color:var(--nx-text);font-weight:500">ข้อมูลตัวอย่าง</b> สลับดูของจริงได้ที่ปุ่มด้านขวา</p>
+    <div class="mk-ctl">
+      <div class="nx-seg" role="group" aria-label="หน้าที่ดู"><button type="button" id="v-list" aria-pressed="true">ทะเบียน</button><button type="button" id="v-detail" aria-pressed="false">หน้ารายละเอียด</button></div>
+      <div class="nx-seg" role="group" aria-label="ชุดข้อมูล"><button type="button" id="d-demo" aria-pressed="true">ตัวอย่าง 32 รายการ</button><button type="button" id="d-real" aria-pressed="false">ของจริง 1 รายการ</button></div>
+      <div class="nx-seg" role="group" aria-label="โหมดสี"><button type="button" id="m-light" aria-pressed="false">สว่าง</button><button type="button" id="m-dark" aria-pressed="true">มืด</button></div>
+      <div class="nx-seg" role="group" aria-label="กรอบแอป"><button type="button" id="fr" aria-pressed="false">ดูในกรอบแอป (เมนู 272px)</button></div>
+    </div>
+  </div>
+  <div class="mk-frame" id="frame">
+    <aside class="mk-side" aria-hidden="true">แถบเมนูของแอป<br>(กว้าง 272px)</aside>
+    <div class="nasx nxr-bg">
+      <div class="nxr nxrp nxi">
+        <div class="nxr-wrap" id="page"></div>
+        <div class="nxr-toast nx-still" id="toast" role="status" hidden></div>
+        <dialog class="nxi-dlg" id="dlg" aria-labelledby="dlg-h"></dialog>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id),R=document.documentElement;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const MON=["ม.ค.","ก.พ.","มี.ค.","เม.ย.","พ.ค.","มิ.ย.","ก.ค.","ส.ค.","ก.ย.","ต.ค.","พ.ย.","ธ.ค."];
+const CAT={network:"Network",server:"Server",cloud:"Cloud"};
+const RESP={internal:"ภายในองค์กร",external:"ผู้ให้บริการภายนอก",undetermined:"ยังสรุปไม่ได้"};
+const NOW=new Date(2026,9,6,10,42),DAY=86400000;
+const T=(mo,d,h,mi)=>new Date(2026,mo-1,d,h,mi);
+// รายการจริงรายการเดียวในทะเบียน ณ 6 ต.ค. 2569
+const REAL=[{id:7,cat:"cloud",title:"เว็บตรวจแรงงานด้าวล่ม",det:T(9,23,8,50),act:T(9,23,9,0),mit:null,res:T(9,23,9,20),resp:"external",vendor:"Network Technical System Co., Ltd.",req:null,cause:"เซิฟเวอร์ฝั่งผู้ให้บริการมีปัญหา",note:"ผู้ให้บริการดำเนินการแก้ไขให้"}];
+// ข้อมูลตัวอย่าง (ไม่ใช่ของจริง) — ครอบทุกกรณี: ยังไม่จบ · ใช้ทางเลี่ยงอยู่ · ยังไม่บันทึกเวลาเริ่มลงมือ · ยกระดับจากคำร้อง
+const V1="ผู้ให้บริการอินเทอร์เน็ต (ตัวอย่าง)",V2="ผู้ให้บริการคลาวด์ (ตัวอย่าง)";
+const SEED=[ // [ประเภท, เรื่อง, เริ่ม, เริ่มลงมือ(นาที), ผู้ใช้ทำงานได้(นาที), ปกติจริง(นาที), ต้นเหตุ, ผู้ให้บริการ, คำร้อง, สาเหตุ, การแก้ไข]
+ ["network","อินเทอร์เน็ตหลักขาด ทั้งอาคาร 115",[9,30,9,12],8,35,260,"external",V1,"RQ-20260930-0003","สายไฟเบอร์หน้าอาคารขาดจากงานขุดถนน","สลับไปใช้เน็ตสำรอง 4G ระหว่างรอช่างของผู้ให้บริการ"],
+ ["network","Wi-Fi ชั้น 3 อาคาร 115 หลุดทั้งชั้น",[9,26,10,5],12,null,48,"internal",null,null,"สวิตช์ POE จ่ายไฟไม่พอหลังเพิ่ม Access Point","ย้าย Access Point 2 ตัวไปสวิตช์อีกตัว"],
+ ["cloud","ระบบอีเมล Microsoft 365 ส่งออกไม่ได้",[9,18,14,20],6,null,95,"external",V2,null,"ผู้ให้บริการแจ้งเหตุขัดข้องระดับภูมิภาค","แจ้งผู้ใช้ผ่าน LINE ระหว่างรอ"],
+ ["server","เซิร์ฟเวอร์ HIS รีสตาร์ตเอง",[9,9,7,45],5,null,22,"internal",null,"RQ-20260909-0001","หน่วยความจำเต็มจากงานสำรองข้อมูลค้าง","หยุดงานค้างแล้วรีสตาร์ตบริการ"],
+ ["network","อินเทอร์เน็ตสาขานวนครช้ามาก",[8,27,11,30],25,70,310,"external",V1,null,"อุปกรณ์ปลายทางของผู้ให้บริการเสื่อม","เปิดเราเตอร์ 4G สำรองให้เคาน์เตอร์"],
+ ["network","ไฟดับ ตู้แร็คอาคาร 123 ดับ",[8,14,15,10],4,null,40,"internal",null,null,"UPS ตู้แร็คแบตเตอรี่เสื่อม สำรองไฟไม่ถึง 5 นาที","เปลี่ยนแบตเตอรี่ UPS"],
+ ["cloud","ระบบ CRM เข้าไม่ได้",[7,30,9,0],15,null,180,"external",V2,null,"ใบรับรองความปลอดภัยของผู้ให้บริการหมดอายุ",null],
+ ["server","NAS สำรองข้อมูลเข้าไม่ได้",[7,21,13,40],null,null,120,"undetermined",null,null,null,null],
+];
+function buildDemo(){const out=REAL.map(r=>({...r}));
+ // เหตุที่ยังไม่จบ 2 เหตุ: เน็ตสาขาโรจนะใช้ทางเลี่ยงอยู่ และ NAS ที่เพิ่งล่มเมื่อเช้า
+ out.push({id:201,cat:"network",title:"อินเทอร์เน็ตคลินิกสาขาโรจนะขาด",det:T(10,5,14,5),act:T(10,5,14,12),mit:T(10,5,14,50),res:null,resp:"external",vendor:V1,req:"RQ-20261005-0003",cause:"ผู้ให้บริการแจ้งว่าเสาส่งสัญญาณในพื้นที่ขัดข้อง",note:"เปิดเราเตอร์ 4G สำรองให้เคาน์เตอร์ใช้ระหว่างรอ"});
+ out.push({id:202,cat:"server",title:"NAS สำรองข้อมูลเข้าไม่ได้",det:T(10,6,8,26),act:null,mit:null,res:null,resp:"undetermined",vendor:null,req:null,cause:null,note:null});
+ for(let k=0;k<29;k++){const s=SEED[k%SEED.length],lap=Math.floor(k/SEED.length),[mo,d,h,mi]=s[2];
+  const det=new Date(2026,mo-1-lap*3,Math.max(1,d-lap*4),h,mi),add=m=>m==null?null:new Date(det.getTime()+m*60000);
+  out.push({id:100+k,cat:s[0],title:s[1]+(lap?" (ครั้งที่ "+(lap+1)+")":""),det,act:add(s[3]),mit:add(s[4]),res:add(s[5]),resp:s[6],vendor:s[7],req:lap?null:s[8],cause:s[9],note:s[10]})}
+ return out}
+let DEMO=buildDemo();
+let data="demo",view="list",focus=null,q="",groupBy="date",sort={key:"det",dir:-1},pageNo=1,pageSize=25,openId=null,detailId=null;
+const rowsAll=()=>data==="demo"?DEMO:REAL;
+const mins=(a,b)=>a&&b?Math.max(0,(b-a)/60000):null;
+const fm=v=>v==null?"—":v<60?Math.round(v)+" นาที":v<1440?(v/60).toFixed(1)+" ชม.":(v/1440).toFixed(1)+" วัน";
+const fmBig=v=>{if(v==null)return["—",""];if(v<60)return[Math.round(v),"นาที"];if(v<1440)return[(v/60).toFixed(1),"ชม."];return[(v/1440).toFixed(1),"วัน"]};
+const impact=r=>mins(r.det,r.mit||r.res),wait=r=>mins(r.mit,r.res),resp=r=>mins(r.det,r.act);
+const p2=n=>String(n).padStart(2,"0");
+const fmtD=d=>d.getDate()+" "+MON[d.getMonth()]+" "+String(d.getFullYear()+543).slice(2);
+const fmtT=d=>p2(d.getHours())+":"+p2(d.getMinutes())+" น.";
+const fmtDT=d=>fmtD(d)+" "+fmtT(d);
+const dk=d=>d.getFullYear()+"-"+p2(d.getMonth()+1)+"-"+p2(d.getDate()),ym=d=>d.getFullYear()*12+d.getMonth();
+const who=r=>r.resp==="external"?(r.vendor||"ผู้ให้บริการภายนอก (ไม่ระบุชื่อ)"):RESP[r.resp];
+const same=(a,b)=>!!a&&!!b&&a.by===b.by&&String(a.v)===String(b.v);
+const hit=r=>!focus||(focus.by==="cat"?r.cat===focus.v:focus.by==="who"?who(r)===focus.v:focus.by==="open"?!r.res:focus.by==="wait"?wait(r)>0:focus.by==="noact"?!r.act:focus.by==="month"?ym(r.det)===Number(focus.v):true);
+const fLabel=f=>f.by==="cat"?CAT[f.v]:f.by==="who"?f.v:f.by==="open"?"ยังไม่กลับมาปกติ":f.by==="wait"?"มีเวลารอผู้ให้บริการ":f.by==="noact"?"ยังไม่บันทึกเวลาเริ่มลงมือ":MON[f.v%12]+" "+(Math.floor(f.v/12)+543);
+const match=r=>{const s=q.trim().toLowerCase();return !s||[r.title,r.cause,r.note,r.vendor,r.req,CAT[r.cat]].some(v=>v&&v.toLowerCase().includes(s))};
+const I=p=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+p+'</svg>';
+const ICON={edit:I('<path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>'),open:I('<path d="M7 17 17 7M8 7h9v9"/>'),x:I('<path d="M18 6 6 18M6 6l12 12"/>'),plus:I('<path d="M12 5v14M5 12h14"/>'),down:I('<path d="m6 9 6 6 6-6"/>'),left:I('<path d="m15 18-6-6 6-6"/>'),right:I('<path d="m9 18 6-6-6-6"/>'),xls:I('<path d="M12 3v12m0 0-4-4m4 4 4-4M4 21h16"/>'),rep:I('<path d="M6 3h9l4 4v14H6zM9 13h6M9 17h6"/>'),kpi:I('<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'),clock:I('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>')};
+const SORTS={det:["เริ่มเกิดเหตุ",r=>r.det.getTime()],act:["เริ่มลงมือใน",r=>resp(r)],imp:["ผู้ใช้เดือดร้อน",r=>impact(r)],wait:["รอผู้ให้บริการ",r=>wait(r)]};
+const status=r=>r.res?['กลับมาปกติแล้ว','var(--nx-ok)']:r.mit?['ใช้ทางเลี่ยงอยู่','var(--nx-warn)']:['กำลังขัดข้อง','var(--nx-crit)'];
+const total=r=>mins(r.det,r.res||NOW);
+function ordered(list){const f=SORTS[sort.key][1];
+ const by=(a,b)=>{const x=f(a),y=f(b);if(x==null&&y==null)return b.det-a.det;if(x==null)return 1;if(y==null)return -1;return (x-y)*sort.dir||b.det-a.det};
+ if(groupBy==="date")return list.slice().sort(by);
+ const gk=r=>groupBy==="cat"?CAT[r.cat]:who(r),size=new Map();list.forEach(r=>size.set(gk(r),(size.get(gk(r))||0)+1));
+ return list.slice().sort((a,b)=>gk(a)!==gk(b)?(size.get(gk(b))-size.get(gk(a))||gk(a).localeCompare(gk(b),"th")):by(a,b))}
+// แถบเวลาของเหตุหนึ่งเหตุ — w = สัดส่วนเทียบกับเหตุที่นานที่สุด (0–1)
+function bar(r,w){const end=r.res||NOW,all=Math.max(1,mins(r.det,end)),a=mins(r.det,r.mit||end),b=r.mit?mins(r.mit,end):0,t=r.act?Math.min(100,resp(r)/Math.max(1,a)*100):null;
+ const live=!r.res,label='ผู้ใช้เดือดร้อน '+fm(a)+(r.act?' (เริ่มลงมือใน '+fm(resp(r))+')':'')+(b?' · รอผู้ให้บริการ '+fm(b):'')+(live?' · ยังไม่จบ':'');
+ return '<div class="nxi-bar'+(live?' live':'')+(live&&r.mit?' mit':'')+'" style="--w:'+Math.max(4,w*100).toFixed(1)+'%" role="img" aria-label="'+label+'" title="'+label+'"><span class="imp" style="--a:'+a/all+'">'+(t!=null?'<s style="--t:'+t.toFixed(1)+'%"></s>':'')+'</span>'+(b?'<span class="wait" style="--b:'+b/all+'"></span>':'')+'</div>'}
+function points(r){const li=(l,t,none)=>'<li'+(t?'':' class="no"')+'><span>'+l+'</span><time>'+(t?fmtDT(t):none)+'</time></li>';
+ return '<ol class="nxi-pts">'+li("รู้เหตุ",r.det,"")+li("เริ่มลงมือ / แจ้งผู้ให้บริการ",r.act,"ยังไม่บันทึก")+li("ผู้ใช้กลับมาทำงานได้",r.mit,r.res?"ไม่มีทางเลี่ยง":"ยังไม่ได้")+li("ระบบกลับมาปกติจริง",r.res,"ยังไม่กลับมาปกติ")+'</ol>'}
+
+function drawList(){
+ const all=rowsAll(),n=all.length;if(focus&&!all.some(hit))focus=null;
+ const live=all.filter(r=>!r.res).sort((a,b)=>a.det-b.det),noAct=all.filter(r=>!r.act).length,und=all.filter(r=>r.resp==="undetermined").length;
+ const imp=all.filter(r=>r.res||r.mit).map(impact).filter(v=>v!=null),w=all.map(wait).filter(v=>v!=null),rs=all.map(resp).filter(v=>v!=null);
+ const impT=imp.reduce((a,b)=>a+b,0),wT=w.reduce((a,b)=>a+b,0),rAvg=rs.length?rs.reduce((a,b)=>a+b,0)/rs.length:null;
+ const P=(by,val)=>' data-f="'+by+'" data-v="'+esc(val)+'" aria-pressed="'+same(focus,{by,v:val})+'"';
+ // ── สถานะตอนนี้ ──
+ let st;
+ if(live.length){st='<div class="nxi-st" style="--tone:var(--nx-crit)"><h2>กำลังขัดข้อง '+live.length+' เหตุ</h2><ul class="nxi-live">'+live.map(r=>{
+   const marks=[1,r.act,r.mit,r.res].map(m=>'<i'+(m?' class="on"':'')+'></i>').join("");
+   const btn=(k,l)=>'<button type="button" class="nxr-btn" data-stamp="'+k+'" data-id="'+r.id+'">'+ICON.clock+l+'</button>';
+   return '<li><a href="#" data-open="'+r.id+'">'+esc(r.title)+'</a><p>'+(r.mit?'ผู้ใช้ทำงานได้ด้วยทางเลี่ยง รอระบบจริงมาแล้ว <b style="color:var(--nx-warn)">'+fm(mins(r.mit,NOW))+'</b>':'ผู้ใช้เดือดร้อนมาแล้ว <b>'+fm(mins(r.det,NOW))+'</b>')+'</p>'+
+    '<div class="nxi-marks" role="img" aria-label="ลงเวลาแล้ว '+[1,r.act,r.mit,r.res].filter(Boolean).length+' จาก 4 จุด">'+marks+'</div>'+
+    '<div class="nxi-stamp">'+(!r.act?btn("act","เริ่มลงมือแล้ว"):(!r.mit?btn("mit","ผู้ใช้กลับมาทำงานได้แล้ว"):"")+btn("res","ระบบกลับมาปกติแล้ว"))+'</div></li>'}).join("")+'</ul></div>'}
+ else if(n){const last=all.slice().sort((a,b)=>b.res-a.res)[0],days=Math.floor((NOW-last.res)/DAY);
+  st='<div class="nxi-st" style="--tone:var(--nx-ok)"><h2>ระบบส่วนกลางปกติ</h2><button type="button" class="nxi-days" data-open="'+last.id+'"><b>'+days+'<small>วัน</small></b><span>ไม่มีเหตุขัดข้องนับจาก<br><u>'+esc(last.title)+'</u> เมื่อ '+fmtD(last.res)+'</span></button></div>'}
+ else st='<div class="nxi-st" style="--tone:var(--nx-muted)"><h2>ยังไม่มีเหตุขัดข้องที่บันทึกไว้</h2><p style="margin:0;font-size:14px;color:var(--nx-soft);line-height:1.6">บันทึกเมื่อระบบส่วนกลางใช้งานไม่ได้ตั้งแต่ 10 นาทีขึ้นไป</p></div>';
+ // ── ปฏิทิน 52 สัปดาห์ ──
+ const dayMap=new Map();all.forEach(r=>{const k=dk(r.det),v=dayMap.get(k)||{m:0,op:false,n:0};v.m=Math.max(v.m,impact(r)??mins(r.det,NOW));v.op=v.op||!r.res;v.n++;dayMap.set(k,v)});
+ const today=new Date(NOW.getFullYear(),NOW.getMonth(),NOW.getDate()),startW=new Date(today.getTime()-((today.getDay()+6)%7)*DAY-52*7*DAY);
+ let cells="",inYear=0;const fm_=focus&&focus.by==="month"?Number(focus.v):null;
+ for(let i=0;i<53*7;i++){const d=new Date(startW.getFullYear(),startW.getMonth(),startW.getDate()+i);if(d>today){cells+='<i class="fu"></i>';continue}
+  const v=dayMap.get(dk(d));if(v)inYear+=v.n;const cls=v?(v.op?"op":v.m>=120?"l3":v.m>=30?"l2":"l1"):"";
+  cells+='<i class="'+cls+(fm_!=null&&ym(d)!==fm_?' dim':'')+'"'+(v?' title="'+fmtD(d)+': '+v.n+' เหตุ ผู้ใช้เดือดร้อนนานสุด '+fm(v.m)+'"':'')+'></i>'}
+ let mo="";for(let k=ym(today)-11;k<=ym(today);k++){const c=all.filter(r=>ym(r.det)===k).length;mo+='<button type="button"'+(c?' class="has"'+P("month",k):' disabled')+' aria-label="'+MON[k%12]+' '+(Math.floor(k/12)+543)+' '+c+' เหตุ" title="'+MON[k%12]+' '+(Math.floor(k/12)+543)+': '+c+' เหตุ">'+MON[k%12]+'</button>'}
+ // ── เวลา 3 ช่วง ──
+ const [av,au]=fmBig(rAvg),[iv,iu]=fmBig(imp.length?impT:null),[wv,wu]=fmBig(w.length?wT:null);
+ const span=(sw,k,v,u,s,attr,extra)=>'<button type="button" class="nxi-span"'+attr+'><span class="k"><i class="sw '+sw+'"></i>'+k+'</span><span class="v">'+v+(u?'<small>'+u+'</small>':'')+'</span>'+(extra||'')+'<span class="s">'+s+'</span></button>';
+ // ── ระบบที่ขัดข้อง / ต้นเหตุ ──
+ const SH=["rgb(var(--nx-w) / 0.85)","rgb(var(--nx-w) / 0.5)","rgb(var(--nx-w) / 0.26)"];
+ const cats=Object.keys(CAT).map(k=>[k,all.filter(r=>r.cat===k).length]).sort((a,b)=>b[1]-a[1]);
+ const wm=new Map();all.forEach(r=>{const k=who(r),v=wm.get(k)||{n:0,w:0,i:0,und:r.resp==="undetermined",ext:r.resp==="external"};v.n++;v.w+=wait(r)||0;v.i+=(r.res||r.mit)?impact(r)||0:0;wm.set(k,v)});
+ const whos=[...wm.entries()].sort((a,b)=>b[1].n-a[1].n||b[1].w-a[1].w);
+ // ── ทะเบียน ──
+ const shown=ordered(all.filter(r=>hit(r)&&match(r)));
+ const pages=Math.max(1,Math.ceil(shown.length/pageSize));pageNo=Math.min(Math.max(1,pageNo),pages);
+ const start=(pageNo-1)*pageSize,pg=shown.slice(start,start+pageSize),mx=Math.max(1,...pg.filter(r=>r.res).map(total));
+ const gk=r=>groupBy==="cat"?CAT[r.cat]:who(r),tot=new Map();shown.forEach(r=>tot.set(gk(r),(tot.get(gk(r))||0)+1));
+ const dash='<span class="nxrp-dash">—</span>';
+ const row=r=>{const a=resp(r),s=status(r),op=openId===r.id;
+  return '<tr class="row'+(op?' open':'')+'"><td class="c-d"><span class="k">เริ่มเกิดเหตุ</span><b>'+fmtD(r.det)+'</b> '+fmtT(r.det)+'</td>'+
+  '<td class="c-t"><a href="#" data-open="'+r.id+'">'+esc(r.title)+'</a></td>'+
+  '<td class="c-c"><span class="k">ระบบ</span>'+CAT[r.cat]+'</td>'+
+  '<td class="c-b">'+bar(r,Math.min(1,total(r)/mx))+'</td>'+
+  '<td class="c-n c-a'+(a==null?' none':'')+'"><span class="k">เริ่มลงมือใน</span>'+(a==null?'ยังไม่บันทึก':fm(a))+'</td>'+
+  '<td class="c-n c-u"><span class="k">ผู้ใช้เดือดร้อน</span>'+(r.res||r.mit?fm(impact(r)):fm(mins(r.det,NOW)))+'</td>'+
+  '<td class="c-n c-p"><span class="k">รอผู้ให้บริการ</span>'+(r.mit?fm(mins(r.mit,r.res||NOW)):dash)+'</td>'+
+  '<td class="c-w'+(r.resp==="undetermined"?' und':'')+'"><span class="k">ต้นเหตุ</span>'+esc(who(r))+'</td>'+
+  '<td class="c-s"><span class="nxrp-pill" style="--c:'+s[1]+'">'+s[0]+'</span></td>'+
+  '<td class="c-x"><button type="button" class="nxi-tog" data-tog="'+r.id+'" aria-expanded="'+op+'" aria-label="'+(op?'ซ่อน':'ดู')+'รายละเอียด '+esc(r.title)+'">'+ICON.down+'</button></td></tr>'+
+  (op?'<tr class="more"><td colspan="10"><div class="nxi-more">'+points(r)+'<dl class="nxi-kv"><div><dt>สาเหตุ</dt><dd>'+(r.cause?esc(r.cause):'ยังไม่ได้บันทึก')+'</dd></div><div><dt>การแก้ไข / หมายเหตุ</dt><dd>'+(r.note?esc(r.note):'ยังไม่ได้บันทึก')+'</dd></div>'+(r.req?'<div><dt>ที่มา</dt><dd><a href="#" data-x="req">คำร้อง '+r.req+'</a></dd></div>':'')+'</dl>'+
+   '<div class="nxi-more-act"><button type="button" class="nxr-btn" data-edit="'+r.id+'">'+ICON.edit+'แก้ไข</button><a href="#" class="nxr-btn" data-open="'+r.id+'">'+ICON.open+'เปิดหน้ารายละเอียด</a></div></div></td></tr>':'')};
+ const th=(key,cls)=>'<th class="'+cls+'" aria-sort="'+(sort.key===key?(sort.dir>0?"ascending":"descending"):"none")+'"><button type="button" class="nxi-sort" data-sort="'+key+'">'+SORTS[key][0]+ICON.down+'</button></th>';
+ let body="",last=null;pg.forEach(r=>{if(groupBy!=="date"&&gk(r)!==last){last=gk(r);body+='<tr class="grp"><th colspan="10" scope="colgroup">'+esc(last)+'<span>'+tot.get(last)+' รายการ</span></th></tr>'}body+=row(r)});
+ $("page").innerHTML=
+  '<header class="nxrp-title"><div><h1>เหตุขัดข้องของระบบ</h1><p>ทะเบียน downtime ของระบบส่วนกลาง</p></div><div class="nxi-head-r">'+
+   '<a href="#" class="nxr-btn" data-x="report">'+ICON.rep+'รายงานเหตุขัดข้อง</a><a href="#" class="nxr-btn" data-x="kpi">'+ICON.kpi+'ตัวชี้วัด KPI</a>'+
+   '<button type="button" class="nxr-btn pri" data-edit="new">'+ICON.plus+'บันทึกเหตุขัดข้อง</button></div></header>'+
+  '<section class="nx-card nxi-now" aria-label="สถานะตอนนี้">'+st+
+   '<div class="nxi-calw"><header><h2>52 สัปดาห์ล่าสุด</h2><span>'+inYear+' เหตุ</span></header><div class="nxi-cal" aria-hidden="true">'+cells+'</div><div class="nxi-mo" role="group" aria-label="กรองทะเบียนตามเดือน">'+mo+'</div>'+
+   '<ul class="nxi-key" aria-label="ความหมายของสีในปฏิทิน: เวลาที่ผู้ใช้เดือดร้อนนานสุดของวันนั้น"><li style="--c:color-mix(in srgb, var(--imp) 42%, transparent)">ไม่ถึง 30 นาที</li><li style="--c:color-mix(in srgb, var(--imp) 72%, transparent)">30 นาที ถึง 2 ชม.</li><li style="--c:var(--imp)">นานกว่า 2 ชม.</li><li style="--c:var(--nx-crit)">ยังไม่จบ</li></ul></div></section>'+
+  '<section class="nx-card nxi-spans" aria-label="เวลาแยกตามเจ้าของ">'+
+   span("act","เริ่มลงมือเฉลี่ย",av,au,noAct?'ไม่รวม '+noAct+' เหตุที่ยังไม่บันทึกเวลา กดเพื่อดู':'นับจากรู้เหตุ ถึงเริ่มลงมือหรือแจ้งผู้ให้บริการ',P("noact","1"),rAvg!=null?'<span class="nxi-goal" style="--p:'+Math.min(100,rAvg/60*100).toFixed(1)+'%;--tone:'+(rAvg<=30?'var(--nx-ok)':'var(--nx-crit)')+'" role="img" aria-label="'+(rAvg<=30?'อยู่ใน':'เกิน')+'เป้า 30 นาทีของ KPI M3"><i></i></span><span class="s" style="color:var(--nx-soft)">'+(rAvg<=30?'อยู่ในเป้า':'เกินเป้า')+' 30 นาทีของ KPI M3</span>':'')+
+   span("imp","ผู้ใช้เดือดร้อนรวม",iv,iu,'รู้เหตุ ถึงผู้ใช้กลับมาทำงานได้ กดเพื่อเรียงจากนานสุด',' data-sortpod="imp" aria-pressed="'+(sort.key==="imp")+'"')+
+   span("wait","รอผู้ให้บริการรวม",wv,wu,'ผู้ใช้ทำงานได้แล้ว ถึงระบบปกติจริง อยู่นอกมือ IT',P("wait","1"))+'</section>'+
+  '<div class="nxi-two"><section class="nx-card nxi-c"><h2>ระบบที่ขัดข้อง</h2>'+(n?'<div class="nxi-seg" aria-hidden="true">'+cats.filter(c=>c[1]).map((c,i)=>'<i style="--v:'+c[1]+';--c:'+SH[i]+'"></i>').join("")+'</div><div class="nxi-cats">'+cats.map((c,i)=>'<button type="button" class="nxi-cat"'+(c[1]?P("cat",c[0]):' disabled')+'><i style="--c:'+(c[1]?SH[i]:'rgb(var(--nx-w) / 0.1)')+'"></i><span>'+CAT[c[0]]+'</span><b>'+c[1]+'</b><em>'+(n?Math.round(c[1]/n*100):0)+'%</em></button>').join("")+'</div>':'<div class="nxrp-empty">ยังไม่มีรายการ</div>')+'</section>'+
+  '<section class="nx-card nxi-c"><h2>ต้นเหตุ</h2>'+(n?'<div class="nxi-whos"><div class="nxi-whos-h" aria-hidden="true"><span>สาเหตุอยู่ที่</span><span>ครั้ง</span><span>รอผู้ให้บริการ</span><span>ผู้ใช้เดือดร้อน</span></div>'+whos.map(([k,v])=>'<button type="button" class="nxi-who'+(v.und?' und':'')+'"'+P("who",k)+'><span>'+esc(k)+'</span><span><i class="k">ครั้ง</i><b>'+v.n+'</b></span><span><i class="k">รอผู้ให้บริการ</i>'+(v.w?fm(v.w):'—')+'</span><span><i class="k">ผู้ใช้เดือดร้อน</i>'+(v.i?fm(v.i):'—')+'</span></button>').join("")+'</div>':'<div class="nxrp-empty">ยังไม่มีรายการ</div>')+'</section></div>'+
+  '<section class="nxrp-box nx-still nxrp-list-anchor" id="list" aria-label="ทะเบียนเหตุขัดข้อง">'+
+   '<div class="nxrp-bh"><h2>ทะเบียน · '+(focus||q.trim()?shown.length+' จาก '+n+' รายการ':n+' รายการ')+'</h2><div class="nxrp-bh-r">'+
+    (focus&&focus.by!=="noact"&&focus.by!=="who"?'<button type="button" class="nxrp-fx" data-f="all" aria-label="เอาตัวกรอง '+esc(fLabel(focus))+' ออก">'+esc(fLabel(focus))+ICON.x+'</button>':'')+
+    (focus&&focus.by==="who"?'<button type="button" class="nxrp-fx" data-f="all" aria-label="เอาตัวกรอง '+esc(fLabel(focus))+' ออก">'+esc(fLabel(focus))+ICON.x+'</button>':'')+
+    ((noAct||und)?'<div class="nxi-todo" role="group" aria-label="รายการที่ยังกรอกไม่ครบ">'+(noAct?'<button type="button"'+P("noact","1")+'>ยังไม่บันทึกเวลาเริ่มลงมือ <b>'+noAct+'</b></button>':'')+(und?'<button type="button"'+P("who",RESP.undetermined)+'>ยังสรุปสาเหตุไม่ได้ <b>'+und+'</b></button>':'')+'</div>':'')+'</div></div>'+
+   '<div class="nxi-tools"><input type="search" class="nxi-q" id="q" value="'+esc(q)+'" placeholder="ค้นหาเรื่อง สาเหตุ หรือผู้ให้บริการ" aria-label="ค้นหาในทะเบียน">'+
+    '<div class="nxi-tools-r"><select class="nxrp-sel nxi-sortsel" id="sortsel" aria-label="เรียงตาม">'+Object.keys(SORTS).map(k=>'<option value="'+k+'"'+(sort.key===k?' selected':'')+'>เรียงตาม: '+SORTS[k][0]+'</option>').join("")+'</select>'+
+    '<div class="nx-seg" role="group" aria-label="การจัดกลุ่มรายการ">'+[["date","ไม่จัดกลุ่ม"],["cat","ตามระบบ"],["who","ตามต้นเหตุ"]].map(([k,l])=>'<button type="button" data-g="'+k+'" aria-pressed="'+(groupBy===k)+'">'+l+'</button>').join("")+'</div>'+
+    '<button type="button" class="nxr-btn" data-x="xls">'+ICON.xls+'ส่งออก Excel</button></div></div>'+
+   (shown.length?'<table class="nxi-led"><thead><tr>'+th("det","w-d")+'<th>เรื่อง</th><th class="w-c">ระบบ</th><th class="w-b">ช่วงเวลา</th>'+th("act","w-n")+th("imp","w-n")+th("wait","w-n")+'<th class="w-w">ต้นเหตุ</th><th class="w-s">สถานะ</th><th class="w-x"><span class="nx-sr">รายละเอียด</span></th></tr></thead><tbody>'+body+'</tbody></table>'+
+    (shown.length>25?'<div class="nxi-pager"><p>แสดง <b>'+(start+1)+'–'+(start+pg.length)+'</b> จาก <b>'+shown.length+'</b> รายการ</p><div class="nxi-pager-r"><select class="nxrp-sel" id="psize" aria-label="จำนวนรายการต่อหน้า">'+[25,50,100].map(s=>'<option value="'+s+'"'+(pageSize===s?' selected':'')+'>หน้าละ '+s+' รายการ</option>').join("")+'</select>'+
+     '<button type="button" class="nxr-btn" data-pg="'+(pageNo-1)+'"'+(pageNo<=1?' disabled':'')+'>'+ICON.left+'ก่อนหน้า</button><span class="pg">หน้า '+pageNo+' จาก '+pages+'</span><button type="button" class="nxr-btn" data-pg="'+(pageNo+1)+'"'+(pageNo>=pages?' disabled':'')+'>ถัดไป'+ICON.right+'</button></div></div>':'')
+   :'<div class="nxrp-none"><b>'+(n?'ไม่มีรายการที่ตรงกับที่เลือก':'ยังไม่มีเหตุขัดข้องที่บันทึกไว้')+'</b>'+(n?'ลบคำค้นหรือกดป้ายตัวกรองด้านบนเพื่อเอาออก':'กดปุ่ม บันทึกเหตุขัดข้อง เมื่อระบบส่วนกลางใช้งานไม่ได้ตั้งแต่ 10 นาทีขึ้นไป')+'</div>')+
+  '</section>'+
+  '<ul class="nxi-foot nx-still"><li><b>บันทึกเมื่อ</b> ระบบส่วนกลางใช้งานไม่ได้ตั้งแต่ 10 นาทีขึ้นไป</li><li><b>ไม่ต้องบันทึก</b> เครื่องของผู้ใช้รายคนเสีย</li><li><b>หนึ่งสาเหตุ หนึ่งรายการ</b> ระบบอื่นที่ล่มตามให้เขียนไว้ในหมายเหตุ</li></ul>';
+}
+function drawDetail(){
+ const all=rowsAll(),r=all.find(x=>x.id===detailId)||all.find(x=>x.mit&&x.res)||all[0],s=status(r),a=resp(r);
+ const sw=c=>'<i class="sw '+c+'" style="flex:none;width:26px;height:8px;border-radius:4px;'+(c==="wait"?'background:repeating-linear-gradient(135deg,var(--wait) 0 3px,transparent 3px 6px);box-shadow:inset 0 0 0 1px var(--wait)':c==="act"?'width:2px;height:14px;border-radius:1px;background:var(--nx-text)':'background:var(--imp)')+'"></i>';
+ $("page").innerHTML=
+  '<a href="#" class="nxi-back" id="back">'+ICON.left+'ทะเบียนเหตุขัดข้อง</a>'+
+  '<header class="nxrp-title"><div><h1>'+esc(r.title)+'</h1><p><b>เหตุขัดข้อง #'+r.id+'</b> · '+CAT[r.cat]+' · <span class="nxrp-pill" style="--c:'+s[1]+'">'+s[0]+'</span></p></div><div class="nxi-head-r">'+
+   '<button type="button" class="nxr-btn" data-x="rca">'+ICON.rep+'วิเคราะห์สาเหตุราก (RCA)</button><button type="button" class="nxr-btn pri" data-edit="'+r.id+'">'+ICON.edit+'แก้ไขเหตุขัดข้อง</button></div></header>'+
+  '<section class="nx-card nxi-axis"><h2>ช่วงเวลาของเหตุนี้</h2>'+bar(r,1)+'<dl class="nxi-facts">'+
+   '<div><dt>'+sw("act")+'เริ่มลงมือใน</dt><dd>'+(a==null?'—':fm(a))+'<small>'+(a==null?'ยังไม่บันทึกเวลาเริ่มลงมือ':(r.cat==="server"?'Server ไม่นับเข้า KPI M3':'นับเข้า KPI M3 · เป้า 30 นาที'))+'</small></dd></div>'+
+   '<div><dt>'+sw("imp")+'ผู้ใช้เดือดร้อน</dt><dd>'+(r.res||r.mit?fm(impact(r)):fm(mins(r.det,NOW)))+'<small>'+(r.res||r.mit?'รู้เหตุ ถึงผู้ใช้กลับมาทำงานได้':'ยังนับอยู่ ผู้ใช้ยังทำงานไม่ได้')+'</small></dd></div>'+
+   '<div><dt>'+sw("wait")+'รอผู้ให้บริการ</dt><dd>'+(r.mit?fm(mins(r.mit,r.res||NOW)):'—')+'<small>'+(r.mit?(r.res?'ผู้ใช้ทำงานได้แล้ว ถึงระบบปกติจริง':'ยังนับอยู่ ระบบจริงยังไม่กลับมา'):'ไม่มีทางเลี่ยง จึงไม่มีช่วงรอ')+'</small></dd></div></dl></section>'+
+  '<div class="nxi-dt"><section class="nx-card nxi-card"><h2>เวลา 4 จุด</h2>'+points(r)+'</section>'+
+   '<section class="nx-card nxi-card"><h2>สาเหตุและการแก้ไข</h2><dl class="nxi-kv">'+
+    '<div><dt>ต้นเหตุ</dt><dd>'+(r.resp==="external"&&r.vendor?'<a href="#" data-x="vendor">'+esc(r.vendor)+'</a>':esc(who(r)))+'</dd></div>'+
+    '<div><dt>สาเหตุ</dt><dd>'+(r.cause?esc(r.cause):'ยังไม่ได้บันทึก')+'</dd></div><div><dt>การแก้ไข / หมายเหตุ</dt><dd>'+(r.note?esc(r.note):'ยังไม่ได้บันทึก')+'</dd></div>'+
+    (r.req?'<div><dt>ที่มา</dt><dd><a href="#" data-x="req">คำร้อง '+r.req+'</a></dd></div>':'')+'</dl></section></div>';
+}
+function draw(){view==="list"?drawList():drawDetail()}
+const loc=d=>d?d.getFullYear()+"-"+p2(d.getMonth()+1)+"-"+p2(d.getDate())+"T"+p2(d.getHours())+":"+p2(d.getMinutes()):"";
+function openDlg(id){
+ const r=id==="new"?null:rowsAll().find(x=>x.id===Number(id));
+ const opt=(o,sel)=>Object.keys(o).map(k=>'<option value="'+k+'"'+(k===sel?' selected':'')+'>'+o[k]+'</option>').join("");
+ const pt=(k,l,v)=>'<div id="tl-'+k+'"><label for="f-'+k+'">'+l+'<span class="in"><input type="datetime-local" id="f-'+k+'" value="'+loc(v)+'"><button type="button" class="nxr-btn" data-now="'+k+'">ตอนนี้</button></span></label><output id="o-'+k+'" style="grid-column:2"></output></div>';
+ $("dlg").innerHTML='<form class="nxi-f" id="f" novalidate><h2 id="dlg-h">'+(r?'แก้ไขเหตุขัดข้อง #'+r.id:'บันทึกเหตุขัดข้อง')+'</h2>'+(r?'':'<p>กรอกเท่าที่รู้ตอนนี้ จุดเวลาที่เหลือกลับมาลงทีหลังได้</p>')+
+  '<fieldset><legend>อะไรใช้งานไม่ได้</legend><div class="g2"><label for="f-title">เรื่อง<input id="f-title" value="'+esc(r?r.title:"")+'" placeholder="เช่น อินเทอร์เน็ตหลักขาด ทั้งอาคาร 115"></label><label for="f-cat">ระบบ<select id="f-cat">'+opt(CAT,r?r.cat:"network")+'</select></label></div><p class="err" id="f-title-e" hidden>กรอกเรื่องก่อนบันทึก เช่น อินเทอร์เน็ตหลักขาด ทั้งอาคาร 115</p></fieldset>'+
+  '<fieldset><legend>เวลา 4 จุด</legend><div class="nxi-tl">'+pt("det","รู้เหตุ",r?r.det:NOW)+pt("act","เริ่มลงมือ / แจ้งผู้ให้บริการ",r&&r.act)+pt("mit","ผู้ใช้กลับมาทำงานได้ (รวมทางเลี่ยงชั่วคราว)",r&&r.mit)+pt("res","ระบบกลับมาปกติจริง",r&&r.res)+'</div></fieldset>'+
+  '<fieldset><legend>ต้นเหตุ</legend><div class="g2e"><label for="f-resp">สาเหตุอยู่ที่ใคร<select id="f-resp">'+opt(RESP,r?r.resp:"undetermined")+'</select></label>'+
+   '<label for="f-ven">ผู้ให้บริการ<select id="f-ven"><option>ไม่ระบุ</option>'+[REAL[0].vendor,V1,V2].map(v=>'<option'+(r&&r.vendor===v?' selected':'')+'>'+esc(v)+'</option>').join("")+'</select></label></div>'+
+   '<label for="f-cause">สาเหตุ<textarea id="f-cause">'+esc(r&&r.cause||"")+'</textarea></label><label for="f-note">การแก้ไข / หมายเหตุ<textarea id="f-note">'+esc(r&&r.note||"")+'</textarea></label></fieldset>'+
+  '<div class="nxi-f-foot"><button type="button" class="nxr-btn" id="f-cancel">ยกเลิก</button><button type="submit" class="nxr-btn pri">บันทึก</button></div></form>';
+ $("dlg").showModal();calc();
+}
+// ระยะห่างระหว่างจุดเวลา คำนวณทันทีที่กรอก และบอกเมื่อลำดับเวลาผิด
+function calc(){const g=k=>{const v=$("f-"+k).value;return v?new Date(v):null},det=g("det"),act=g("act"),mit=g("mit"),res=g("res");let bad=false;
+ const set=(k,t,isBad)=>{const o=$("o-"+k);o.textContent=t;o.className=isBad?"bad":"";$("tl-"+k).className=g(k)?"":"no";if(isBad)bad=true};
+ set("det","จุดเริ่มจับเวลา",false);
+ set("act",!act?"ยังไม่ลง ช่วงนี้นับเข้า KPI M3":act<det?"ต้องไม่ก่อนเวลาที่รู้เหตุ":"เริ่มลงมือใน "+fm(mins(det,act)),!!act&&act<det);
+ set("mit",!mit?"เว้นว่างได้ถ้าไม่มีทางเลี่ยง":mit<det?"ต้องไม่ก่อนเวลาที่รู้เหตุ":res&&mit>res?"ต้องไม่หลังเวลาที่ระบบกลับมาปกติจริง":"ผู้ใช้เดือดร้อน "+fm(mins(det,mit)),!!mit&&(mit<det||(res&&mit>res)));
+ set("res",!res?"เว้นว่างได้ถ้ายังไม่จบ":res<det?"ต้องไม่ก่อนเวลาที่รู้เหตุ":mit?"รอผู้ให้บริการ "+fm(mins(mit,res)):"ผู้ใช้เดือดร้อน "+fm(mins(det,res)),!!res&&res<det);
+ return !bad}
+let toastT;function toast(m){const t=$("toast");t.textContent=m;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,3600)}
+const SAY={report:"ในแอปจริงจะไปหน้า รายงานเหตุขัดข้อง (เลือกช่วงเวลา แยกผู้ให้บริการ พิมพ์ PDF)",kpi:"ในแอปจริงจะไปหน้า ตัวชี้วัด KPI",xls:"ในแอปจริงจะดาวน์โหลดไฟล์ Excel ของรายการที่กรองอยู่",req:"ในแอปจริงจะเปิดคำร้องต้นทาง",rca:"ในแอปจริงจะเปิดหรือสร้างบันทึก RCA ของเหตุนี้ (ของเดิม)",vendor:"ในแอปจริงจะเปิดหน้าผู้ให้บริการ"};
+const STAMP={act:"เริ่มลงมือ",mit:"ผู้ใช้กลับมาทำงานได้",res:"ระบบกลับมาปกติ"};
+function toList(){$("list")&&$("list").scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"start"})}
+function setView(v){view=v;$("v-list").setAttribute("aria-pressed",String(v==="list"));$("v-detail").setAttribute("aria-pressed",String(v==="detail"));draw();scrollTo(0,0)}
+document.addEventListener("click",e=>{const t=e.target;
+ if(t.id==="f-cancel"){$("dlg").close();return}
+ const nw=t.closest("[data-now]");if(nw){$("f-"+nw.dataset.now).value=loc(NOW);calc();return}
+ if(t.closest("#back")){e.preventDefault();setView("list");return}
+ const sm=t.closest("[data-stamp]");if(sm){const r=rowsAll().find(x=>x.id===Number(sm.dataset.id)),k=sm.dataset.stamp;r[k]=new Date(NOW);draw();toast("ลงเวลา "+STAMP[k]+" เป็น "+fmtT(NOW)+" แล้ว แก้เวลาได้ที่ปุ่มแก้ไขถ้าเหตุเกิดก่อนหน้านี้");return}
+ const ed=t.closest("[data-edit]");if(ed){openDlg(ed.dataset.edit);return}
+ const tg=t.closest("[data-tog]");if(tg){const id=Number(tg.dataset.tog);openId=openId===id?null:id;draw();return}
+ const op=t.closest("[data-open]");if(op){e.preventDefault();detailId=Number(op.dataset.open);setView("detail");return}
+ const so=t.closest("[data-sort]");if(so){const k=so.dataset.sort;sort=sort.key===k?{key:k,dir:-sort.dir}:{key:k,dir:-1};pageNo=1;draw();return}
+ const sp=t.closest("[data-sortpod]");if(sp){sort=sort.key==="imp"?{key:"det",dir:-1}:{key:"imp",dir:-1};pageNo=1;draw();if(sort.key==="imp")toList();return}
+ const g=t.closest("[data-g]");if(g){groupBy=g.dataset.g;pageNo=1;openId=null;draw();return}
+ const pgb=t.closest("[data-pg]");if(pgb){pageNo=Number(pgb.dataset.pg);openId=null;draw();toList();return}
+ const f=t.closest("[data-f]");if(f){const by=f.dataset.f,next=by==="all"?null:{by,v:f.dataset.v};focus=same(focus,next)?null:next;pageNo=1;openId=null;draw();if(focus)toList();return}
+ const x=t.closest("[data-x]");if(x){e.preventDefault();toast(SAY[x.dataset.x]);return}});
+document.addEventListener("input",e=>{if(e.target.id==="q"){q=e.target.value;pageNo=1;const pos=e.target.selectionStart;draw();const n=$("q");n.focus();try{n.setSelectionRange(pos,pos)}catch{}}
+ if(e.target.type==="datetime-local")calc()});
+document.addEventListener("change",e=>{if(e.target.id==="psize"){pageSize=Number(e.target.value);pageNo=1;draw()}if(e.target.id==="sortsel"){sort={key:e.target.value,dir:-1};pageNo=1;draw()}});
+document.addEventListener("submit",e=>{e.preventDefault();const noTitle=!$("f-title").value.trim();$("f-title-e").hidden=!noTitle;if(noTitle){$("f-title").focus();return}if(!calc()){document.querySelector(".nxi-tl output.bad").previousElementSibling.querySelector("input").focus();return}$("dlg").close();toast("ในแอปจริงจะบันทึกลงทะเบียน แล้วสถานะ ปฏิทิน และ KPI จะอัปเดตตาม")});
+function setData(d){data=d;if(d==="demo")DEMO=buildDemo();focus=null;q="";pageNo=1;detailId=null;openId=null;$("d-demo").setAttribute("aria-pressed",String(d==="demo"));$("d-real").setAttribute("aria-pressed",String(d==="real"));draw()}
+$("d-demo").addEventListener("click",()=>setData("demo"));$("d-real").addEventListener("click",()=>setData("real"));
+$("v-list").addEventListener("click",()=>setView("list"));$("v-detail").addEventListener("click",()=>setView("detail"));
+function mode(d){R.classList.toggle("dark",d);$("m-dark").setAttribute("aria-pressed",String(d));$("m-light").setAttribute("aria-pressed",String(!d))}
+$("m-dark").addEventListener("click",()=>mode(true));$("m-light").addEventListener("click",()=>mode(false));
+const dt=R.getAttribute("data-theme");mode(dt?dt==="dark":true);
+$("fr").addEventListener("click",e=>{const on=$("frame").classList.toggle("on");e.currentTarget.setAttribute("aria-pressed",String(on))});
+draw();
+</script>
