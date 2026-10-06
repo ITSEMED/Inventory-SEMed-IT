@@ -510,8 +510,8 @@ const CATEGORY_LABEL: Record<IncidentInput["category"], string> = {
 };
 
 function computeIncidentResponse(input: AutoInput): AutoResult {
-  // ตัดหมวด "server" ออกตั้งแต่ ก.ย. 2569 (ตกลงกับผู้ใช้) — เหตุขัดข้องระดับเซิร์ฟเวอร์ยังบันทึกใน
-  // ทะเบียน /incidents ได้ตามปกติ แค่ไม่ถูกนับเข้าตัวชี้วัดนี้อีกต่อไป (ทั้งจำนวนครั้งและเวลาตอบสนอง)
+  // นับทั้ง network, server และ cloud — เคยมีแผนตัดหมวด "server" ออกตั้งแต่ ก.ย. 2569 แต่ไม่ได้ตัด
+  // (ผู้ใช้ยืนยัน 2569-10-06 · ยังมีเซิร์ฟเวอร์แลป/การตลาด/บัญชี และ NAS ที่ล่มแล้วกระทบทั้งแผนก — docs/adr/0019)
   const rows = (input.incidents ?? []).filter((i) => within(i.detectedAt, input.range));
   const counts = { network: 0, server: 0, cloud: 0 };
   const durations: number[] = [];
