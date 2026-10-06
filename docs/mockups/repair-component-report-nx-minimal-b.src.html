@@ -1,0 +1,254 @@
+<title>รายงานเปลี่ยนชิ้นส่วน nx แบบ B</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* เลย์เอาต์แบบ B "มองเป็นเครื่อง": สลับรายงาน + ช่วงเวลา + PDF
+   → พระเอกแบบ Dashboard: ตัวเลขใหญ่ + ช่องตัวเลข 3 ช่อง + แถบสัดส่วนตามประเภท/ยี่ห้อ (nxd-seg) ที่กดกรองได้
+   → (UPS) แคปซูลอายุแบตเตอรี่ของแต่ละเครื่อง (nxd-k) · คำเตือนเปลี่ยนซ้ำ
+   → การ์ดต่อเครื่อง: ชิ้นส่วนที่เปลี่ยนในเครื่องนั้น พร้อมสาย "ชิ้นเดิม → ชิ้นที่มาแทน" · สลับเป็นตารางเรียงตามวันที่ได้ */
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; }
+:root.dark { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding-inline: 16px; padding-block: 16px 56px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/* ───── src/styles/nx-theme.css ของจริงทั้งไฟล์ ───── */
+/*__NX_THEME__*/
+/* ───── src/components/service-desk/nx-requests.css ของจริงทั้งไฟล์ ───── */
+/*__NX_REQ__*/
+/* ───── src/components/repairs/nx-repair-report.css ของจริงทั้งไฟล์ (ใช้ซ้ำ) ───── */
+/*__NX_RP__*/
+
+/* ───── โครงของ mockup (ไม่ใช่ส่วนของหน้า) ───── */
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; max-width: 1560px; margin: 0 auto 14px; }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); max-width: 64ch; }
+.mk-bar button { font: inherit; color: inherit; cursor: pointer; background: none; border: 0; }
+.mk-ctl { display: flex; gap: 8px; flex-wrap: wrap; }
+.mk-frame.on { display: grid; grid-template-columns: 272px minmax(0, 1fr); }
+.mk-side { display: none; }
+.mk-frame.on .mk-side { display: block; border-right: 1px solid var(--nx-line); color: var(--nx-muted); font-size: 13px; padding: 20px; }
+@media (max-width: 900px) { .mk-frame.on { display: block; } .mk-frame.on .mk-side { display: none; } }
+.nxr-bg { background: radial-gradient(70% 380px at 50% 0, var(--nx-halo), transparent 72%); }
+
+/* ───── ของหน้านี้ (ตัวย่อ nxrp-cp-) ───── */
+.nxrp-cp-switch { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; }
+.nxrp-cp-switch > span { font-size: 13px; color: var(--nx-muted); }
+.nxrp-cp-note { margin: 0; font-size: 13.5px; color: var(--nx-muted); }
+
+/* พระเอก — ตัวเลขใหญ่ + ช่องตัวเลข + แถบสัดส่วน (แบบ nx-num / nxd-seg ของ Dashboard) */
+.nxrp-cp-hero { display: grid; gap: 26px; padding: 30px 30px 26px; }
+.nxrp-cp-top { display: grid; grid-template-columns: minmax(0, auto) minmax(0, 1fr); gap: 18px 44px; align-items: end; }
+.nxrp-cp-num { display: flex; align-items: baseline; gap: 14px; }
+.nasx .nxrp-cp-num, .nxrp-cp-num { border: 0; background: none; padding: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.nxrp-cp-num b { font-weight: 200; font-size: clamp(76px, 9cqi, 112px); line-height: 0.86; letter-spacing: -0.045em; font-variant-numeric: tabular-nums; }
+.nxrp-cp-num span { display: grid; gap: 4px; font-size: 15px; color: var(--nx-soft); }
+.nxrp-cp-num span small { font-size: 13.5px; color: var(--nx-muted); }
+.nxrp-cp-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; }
+.nasx .nxrp-cp-stat, .nxrp-cp-stat { display: grid; gap: 4px; align-content: start; min-width: 0; padding: 4px 22px; border: 0; border-left: 1px solid var(--nx-line); border-radius: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.nxrp-cp-stat dt, .nxrp-cp-stat .k { font-size: 13px; color: var(--nx-muted); }
+.nxrp-cp-stat .v { font-size: clamp(22px, 2.5cqi, 28px); font-weight: 300; line-height: 1.25; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nxrp-cp-stat .s { font-size: 13px; color: var(--nx-soft); }
+.nxrp-cp-stat:hover .v, .nxrp-cp-stat[aria-pressed="true"] .v { text-decoration: underline; text-decoration-color: var(--nx-line-hi); text-underline-offset: 6px; }
+.nxrp-cp-seg { display: flex; height: 14px; gap: 3px; border-radius: 999px; overflow: hidden; }
+.nasx .nxrp-cp-seg button, .nxrp-cp-seg button { flex: var(--v) 1 0; min-width: 12px; height: 100%; padding: 0; border: 0; border-radius: 3px; cursor: pointer; background: var(--c); opacity: var(--o, 1); transition: filter .2s, opacity .2s; }
+.nxrp-cp-seg button:hover { filter: brightness(1.2); }
+.nxrp-cp-seg.dim button:not([aria-pressed="true"]) { opacity: .28; }
+.nxrp-cp-legend { display: flex; flex-wrap: wrap; gap: 6px 8px; }
+.nasx .nxrp-cp-legend button, .nxrp-cp-legend button { display: inline-flex; align-items: center; gap: 9px; min-height: 40px; padding: 0 14px; border-radius: 20px; border: 1px solid transparent; background: none; color: var(--nx-soft); font: inherit; font-size: 13.5px; cursor: pointer; }
+.nxrp-cp-legend button:hover { border-color: var(--nx-line); }
+.nxrp-cp-legend button[aria-pressed="true"] { border-color: var(--nx-line-hi); background: rgb(var(--nx-w) / 0.06); color: var(--nx-text); }
+.nxrp-cp-legend i { width: 16px; height: 8px; border-radius: 4px; background: var(--c); opacity: var(--o, 1); }
+.nxrp-cp-legend b { font-weight: 500; color: var(--nx-text); font-variant-numeric: tabular-nums; }
+.nxrp-cp-legend em { font-style: normal; color: var(--nx-muted); font-variant-numeric: tabular-nums; }
+
+/* คำเตือนเปลี่ยนซ้ำ */
+.nxrp-cp-warns { display: grid; gap: 8px; }
+.nasx .nxrp-cp-warn, .nxrp-cp-warn { display: flex; gap: 12px; align-items: center; width: 100%; min-height: 48px; padding: 10px 16px; border-radius: 16px; border: 1px solid color-mix(in srgb, var(--nx-warn) 42%, transparent); background: color-mix(in srgb, var(--nx-warn) 9%, transparent); color: var(--nx-text); font: inherit; font-size: 14.5px; text-align: left; cursor: pointer; }
+.nxrp-cp-warn svg { flex: none; width: 18px; height: 18px; color: var(--nx-warn); }
+.nxrp-cp-warn:hover, .nxrp-cp-warn[aria-pressed="true"] { border-color: var(--nx-warn); }
+
+/* แคปซูลอายุแบตเตอรี่ (แบบ nxd-k ของ Dashboard) — เต็ม = เพิ่งเปลี่ยน ลดลงตามเวลาที่ใช้ไป */
+.nxrp-cp-life { display: grid; gap: 20px; padding: 24px 28px; }
+.nxrp-cp-life header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 16px; align-items: baseline; }
+.nxrp-cp-life header span { font-size: 13px; color: var(--nx-muted); }
+.nxrp-cp-caps { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 18px 10px; }
+.nasx .nxrp-cp-cap, .nxrp-cp-cap { display: grid; justify-items: center; gap: 10px; min-width: 0; padding: 8px 4px; border: 0; border-radius: 16px; background: none; color: inherit; font: inherit; text-align: center; cursor: pointer; }
+.nxrp-cp-cap:hover, .nxrp-cp-cap[aria-pressed="true"] { background: rgb(var(--nx-w) / 0.05); }
+.nxrp-cp-cap .cap { width: 46px; height: 118px; padding: 5px; border-radius: 23px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.03); display: flex; align-items: flex-end; }
+.nxrp-cp-cap .cap i { display: block; width: 100%; height: var(--h); min-height: 8px; border-radius: 18px; background: var(--c); box-shadow: 0 0 14px color-mix(in srgb, var(--c) 55%, transparent); }
+.nxrp-cp-cap b { font-weight: 500; font-size: 14px; line-height: 1.35; overflow-wrap: anywhere; }
+.nxrp-cp-cap span { font-size: 13px; color: var(--nx-muted); }
+.nxrp-cp-cap em { font-style: normal; font-size: 13px; color: var(--nx-soft); font-variant-numeric: tabular-nums; }
+
+/* หัวรายการ + การ์ดต่อเครื่อง */
+.nxrp-cp-lh { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.nxrp-cp-lh h2 { font-size: 15px; color: var(--nx-text); }
+.nxrp-cp-devs { display: grid; gap: 16px; }
+.nxrp-cp-dev { border-radius: 24px; border: 1px solid var(--nx-line); background: linear-gradient(180deg, var(--nx-card-a), var(--nx-card-b)); box-shadow: inset 0 1px 0 var(--nx-top-hi), var(--nx-sh-1); overflow: hidden; }
+.nxrp-cp-dev > header { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 20px; align-items: baseline; padding: 20px 26px 16px; }
+.nxrp-cp-dev > header h3 { margin: 0; font-size: 18px; font-weight: 500; overflow-wrap: anywhere; }
+.nxrp-cp-dev > header h3 a { margin-left: 12px; font-weight: 400; color: var(--nx-muted); text-decoration: underline; text-decoration-color: var(--nx-line-hi); text-underline-offset: 4px; }
+.nxrp-cp-dev > header p { margin: 0; font-size: 14px; color: var(--nx-soft); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.nxrp-cp-dev > header p b { font-weight: 500; color: var(--nx-text); margin-left: 12px; }
+.nxrp-cp-parts { list-style: none; margin: 0; padding: 0; }
+.nxrp-cp-part { display: grid; grid-template-columns: 150px minmax(0, 1.5fr) minmax(0, 1fr) 124px 104px 132px; gap: 6px 20px; align-items: start; padding: 16px 26px; border-top: 1px solid var(--nx-line); }
+.nxrp-cp-part > div { min-width: 0; display: grid; gap: 4px; align-content: start; }
+.nxrp-cp-part .k { font-size: 13px; color: var(--nx-muted); }
+.nxrp-cp-part .v { font-size: 14.5px; line-height: 1.45; overflow-wrap: anywhere; }
+.nxrp-cp-part .v.b { font-weight: 500; }
+.nxrp-cp-part .v.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.nxrp-cp-part small { font-size: 13px; color: var(--nx-muted); overflow-wrap: anywhere; }
+.nxrp-cp-part .nxr-tag { justify-self: start; }
+.nxrp-cp-part.old .v { color: var(--nx-muted); } .nxrp-cp-part.old .v.b { font-weight: 400; text-decoration: line-through; text-decoration-color: var(--nx-line-hi); }
+.nxrp-cp-part a { color: var(--nx-text); text-decoration: underline; text-decoration-color: var(--nx-line-hi); text-underline-offset: 4px; }
+/* สาย "ชิ้นเดิม → ชิ้นที่มาแทน" */
+.nxrp-cp-swap { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding: 12px 26px; border-top: 1px solid var(--nx-line); background: rgb(var(--nx-w) / 0.03); font-size: 13.5px; color: var(--nx-soft); }
+.nxrp-cp-swap svg { flex: none; width: 16px; height: 16px; color: var(--nx-muted); }
+.nxrp-cp-swap s { color: var(--nx-muted); text-decoration-color: var(--nx-line-hi); }
+.nxrp-cp-swap b { font-weight: 500; color: var(--nx-text); }
+
+@container nxr (max-width: 1040px) {
+  .nxrp-cp-top { grid-template-columns: minmax(0, 1fr); }
+  .nxrp-cp-stat:first-child { border-left: 0; padding-left: 0; }
+  .nxrp-cp-part { grid-template-columns: 132px minmax(0, 1fr) 116px 96px 124px; }
+  .nxrp-cp-part > .vend { grid-column: 2; grid-row: 2; }
+}
+@container nxr (max-width: 760px) {
+  .nxrp-cp-hero, .nxrp-cp-life { padding: 22px 16px; }
+  .nxrp-cp-stats { grid-template-columns: minmax(0, 1fr); gap: 14px; } .nxrp-cp-stat { border-left: 0; padding: 0; }
+  .nxrp-cp-dev > header { grid-template-columns: minmax(0, 1fr); padding: 16px 16px 14px; } .nxrp-cp-dev > header p b { margin-left: 10px; }
+  .nxrp-cp-part { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 16px; gap: 12px 16px; }
+  .nxrp-cp-part > .ty { grid-column: 1 / -1; } .nxrp-cp-part > .nm { grid-column: 1 / -1; } .nxrp-cp-part > .vend { grid-column: auto; grid-row: auto; }
+  .nxrp-cp-swap { padding: 12px 16px; }
+  .nxrp-cp-legend button { min-height: 44px; }
+  .nxrp-cp-caps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+</style>
+
+<div class="nxs">
+  <div class="mk-bar">
+    <p><b style="color:var(--nx-warn);font-weight:500">แบบ B</b> · <b style="color:var(--nx-text);font-weight:500">รายงานอัพเกรด / เปลี่ยนชิ้นส่วน และแบตเตอรี่ UPS</b> แบบมองเป็นเครื่อง — พระเอกแบบ Dashboard · การ์ดต่อเครื่องพร้อมสาย "ชิ้นเดิม → ชิ้นที่มาแทน" · แคปซูลอายุแบตเตอรี่ UPS · ข้อมูลจริง ณ 6 ต.ค. 2569 (เปิดไว้ที่ "ปีนี้") · ปุ่มสลับรายงานใช้งานได้ ช่วงเวลาเป็นภาพนิ่ง</p>
+    <div class="mk-ctl">
+      <div class="nx-seg" role="group" aria-label="โหมดสี"><button type="button" id="m-light" aria-pressed="false">สว่าง</button><button type="button" id="m-dark" aria-pressed="true">มืด</button></div>
+      <div class="nx-seg" role="group" aria-label="กรอบแอป"><button type="button" id="fr" aria-pressed="false">ดูในกรอบแอป (เมนู 272px)</button></div>
+    </div>
+  </div>
+  <div class="mk-frame" id="frame">
+    <aside class="mk-side" aria-hidden="true">แถบเมนูของแอป<br>(กว้าง 272px)</aside>
+    <div class="nasx nxr-bg">
+      <div class="nxr nxrp">
+        <div class="nxr-wrap nx-enter">
+          <div class="nxrp-cp-switch" id="switch"></div>
+          <div class="nxrp-bar">
+            <div class="nxrp-period" role="group" aria-label="ช่วงเวลาของรายงาน"><button type="button" class="nxr-chip" data-x aria-pressed="false">วันนี้</button><button type="button" class="nxr-chip" data-x aria-pressed="false">สัปดาห์นี้</button><button type="button" class="nxr-chip" data-x aria-pressed="false">เดือนนี้</button><button type="button" class="nxr-chip" data-x aria-pressed="false">ไตรมาสนี้</button><button type="button" class="nxr-chip" data-x aria-pressed="true">ปีนี้</button><button type="button" class="nxr-chip" data-x aria-pressed="false">ปีงบประมาณ</button><button type="button" class="nxr-chip" data-x aria-pressed="false">กำหนดเอง</button></div>
+            <div class="nxrp-out"><select class="nxrp-sel" aria-label="ขนาดตัวอักษรใน PDF"><option>ตัวอักษรเล็ก 9pt</option><option selected>ตัวอักษรปกติ 10.5pt</option><option>ตัวอักษรใหญ่ 12pt</option></select><div class="nx-seg" role="group" aria-label="โหมดสีของ PDF"><button type="button" aria-pressed="true">สี</button><button type="button" aria-pressed="false">ประหยัดหมึก</button></div><button type="button" class="nxr-btn" data-x><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v7H6z"/></svg>พิมพ์</button><button type="button" class="nxr-btn pri" data-x><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 21h16"/></svg>ดาวน์โหลด PDF</button></div>
+          </div>
+          <div id="body" style="display:grid;gap:20px"></div>
+          <div class="nxr-toast nx-still" id="toast" role="status" hidden></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id),R=document.documentElement;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const MON=["ม.ค.","ก.พ.","มี.ค.","เม.ย.","พ.ค.","มิ.ย.","ก.ค.","ส.ค.","ก.ย.","ต.ค.","พ.ย.","ธ.ค."];
+const D=s=>new Date(s+"T00:00"),fmtD=s=>{const d=D(s);return d.getDate()+" "+MON[d.getMonth()]+" "+String(d.getFullYear()+543).slice(2)};
+const baht=n=>"฿"+Math.round(n).toLocaleString("en-US");
+const TODAY="2026-10-06",days=(a,b)=>Math.round((D(b)-D(a))/864e5);
+const span=n=>n<31?n+" วัน":n<365?Math.floor(n/30)+" เดือน":Math.floor(n/365)+" ปี "+Math.floor((n%365)/30)+" เดือน";
+const TYPE={cpu:"CPU",ram:"RAM",storage:"Storage / SSD-HDD",gpu:"การ์ดจอ (GPU)",motherboard:"เมนบอร์ด",psu:"Power Supply",other:"อื่นๆ"};
+// ข้อมูลจริง — ชิ้นส่วนที่คนกรอกเอง [id, รหัส, เครื่อง, ประเภท, ยี่ห้อ, รุ่น, S/N, ติดตั้ง, ถอด, ราคา, ร้าน, ใบเคลม, สถานะ, ถูกแทนที่ด้วย id]
+const MANUAL=[
+ [1,"12201002","PC-22-02","ram","SK hynix",null,"HMA82GU6DJR8N","2026-08-27",null,3040,"Advice",[],"active",null],
+ [2,"15001001","PC-50-01","gpu","Gigabyte","NVIDIA GeForce GTX 1650 SUPER",null,"2026-08-26",null,null,null,[],"active",null],
+ [3,"15001001","PC-50-01","ram","Team Group Inc.","TEAMGROUP-UD4-2666","01047E81","2026-08-26",null,null,null,[],"active",null],
+ [4,"15001001","PC-50-01","ram","Team Group Inc.","TEAMGROUP-UD4-2666","01047E83","2026-08-26",null,null,null,[],"active",null],
+ [5,"15001001","PC-50-01","cpu",null,"Intel(R) Core(TM) i5-9600 CPU @ 3.10GHz",null,"2026-08-26",null,null,null,[],"active",null],
+ [6,"11301003","PC-13-03","storage","APACER","AS340X","192542314328","2026-08-25",null,2250,"Advice",[],"active",null],
+ [7,"15001043","PC-50-34","storage","Western Digital","WD BLACK SN7100","P001-060917-1T00","2026-06-09",null,6290,"Advice",[],"active",null],
+ [8,"15001043","PC-50-34","cpu","Intel","LGA 1700","Tray","2026-06-09",null,10590,"Advice",[],"active",null],
+ [9,"11301003","PC-13-03","storage","ADATA","SU650","4O4521172782","2025-02-25","2026-08-25",710,"Advice",["RP-2569-0016","RP-2569-0018"],"replaced",6]
+].map(a=>({id:a[0],aid:a[1],dev:a[2],key:a[3],grp:TYPE[a[3]],name:[a[4],a[5]].filter(Boolean).join(" ")||"ไม่ระบุยี่ห้อ/รุ่น",sn:a[6],d1:a[7],d2:a[8],price:a[9],vend:a[10],claims:a[11],st:a[12],by:a[13]}));
+const AGENT=[
+ [1,"15001013","PC-50-04","storage",null,"Seagate Expansion HDD SCSI Disk Device","00000000NACHRW80","2026-10-03"],
+ [2,"15001041","PC-50-32","cpu",null,"13th Gen Intel(R) Core(TM) i5-13420H",null,"2026-09-29"],
+ [3,"15001041","PC-50-32","ram","ChangXin Memory Technologies Inc","CXMR4E816S6AS-AN1C","B20C8E65","2026-09-29"],
+ [4,"15001041","PC-50-32","storage",null,"UMIS RPEYJ512MML1QWQ","5CDF_B805_9080_70F2.","2026-09-29"],
+ [5,"15001041","PC-50-32","gpu",null,"Intel(R) UHD Graphics",null,"2026-09-29"],
+ [6,"15001002","NB-50-02","ram","Samsung","M471A5244CB0-CWE",null,"2026-09-21"]
+].map(a=>({id:a[0],aid:a[1],dev:a[2],key:a[3],grp:TYPE[a[3]],name:[a[4],a[5]].filter(Boolean).join(" "),sn:a[6],d1:a[7],d2:null,price:null,vend:null,claims:[],st:"active",by:null}));
+// ข้อมูลจริง — เปลี่ยนแบตเตอรี่ UPS [id, รหัส, UPS, ยี่ห้อแบต, S/N, วันเปลี่ยน, ครบกำหนดถัดไป, จำนวนก้อน, ราคา, ร้าน, ผู้ดำเนินการ, ใบซ่อม]
+const UPS=[
+ [1,"5063","เครื่องสำรองไฟห้องเซิฟเวอร์","OD",null,"2026-07-25","2028-07-25",6,2880,"Advice","IT","RP-2569-0006"],
+ [2,"5064","เครื่องสำรองไฟ","OD",null,"2026-07-06","2028-07-06",8,3520,"Advice","รัชชานนท์ เสือสิงห์",null],
+ [3,"5065","เครื่องสำรองไฟ","IPOWER",null,"2026-07-06","2028-07-06",3,1890,"บริษัท ซีอาร์ซี ไทวัสดุ จำกัด","รัชชานนท์ เสือสิงห์","RP-2569-0011"]
+].map(a=>({id:a[0],aid:a[1],dev:a[2],key:a[3],grp:a[3],name:a[3],sn:a[4],d1:a[5],d2:a[6],n:a[7],price:a[8],vend:a[9],who:a[10],tk:a[11],claims:[],st:a[11]?"ticket":"cycle",by:null}));
+const ST={active:["ใช้งานอยู่","var(--nx-ok)"],removed:["ถอดแล้ว","var(--nx-muted)"],replaced:["ถูกแทนที่","var(--nx-warn)"],ticket:["ผูกใบซ่อม","var(--nx-info)"],cycle:["เปลี่ยนตามรอบ","var(--nx-ok)"]};
+let type="component",source="manual",focus=null,byDev=true;
+const WARN='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0ZM12 9v4M12 17h.01"/></svg>';
+const ARROW='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m0 0-5-5m5 5-5 5"/></svg>';
+const XI='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+function draw(){
+ const ups=type==="ups",agent=!ups&&source==="agent_sync",rows=ups?UPS:agent?AGENT:MANUAL,n=rows.length;
+ $("switch").innerHTML='<div class="nx-seg" role="group" aria-label="รายงาน"><button type="button" data-t="component" aria-pressed="'+!ups+'">ชิ้นส่วนคอม</button><button type="button" data-t="ups" aria-pressed="'+ups+'">แบตเตอรี่ UPS</button></div>'+
+  (ups?'':'<div class="nx-seg" role="group" aria-label="แหล่งข้อมูล"><button type="button" data-s="manual" aria-pressed="'+!agent+'">อัพเกรดจริง</button><button type="button" data-s="agent_sync" aria-pressed="'+agent+'">Agent เพิ่มอัตโนมัติ</button></div><span>'+(agent?"รายการที่ agent สแกนเจอแล้วเพิ่มให้เอง ไม่ใช่การอัพเกรด":"เฉพาะที่คนกรอกเอง")+'</span>');
+ const title=ups?"รายงานการเปลี่ยนแบตเตอรี่ UPS":agent?"รายการที่ Agent เพิ่ม BOM อัตโนมัติ":"รายงานอุปกรณ์ที่อัพเกรด / เปลี่ยนชิ้นส่วนภายใน";
+ const total=rows.reduce((s,r)=>s+(r.price||0),0),priced=rows.filter(r=>r.price>0);
+ const G=new Map();rows.forEach(r=>{const g=G.get(r.key)||{key:r.key,label:r.grp,n:0,cost:0};g.n++;g.cost+=r.price||0;G.set(r.key,g)});const gs=[...G.values()].sort((a,b)=>b.n-a.n);
+ const A=new Map();rows.forEach(r=>{const a=A.get(r.aid)||{aid:r.aid,dev:r.dev,n:0,cost:0,last:r.d1,list:[]};a.n++;a.cost+=r.price||0;if(r.d1>a.last)a.last=r.d1;a.list.push(r);A.set(r.aid,a)});
+ const as=[...A.values()].sort((a,b)=>a.last<b.last?1:-1),hot=as.filter(a=>a.n>=3);
+ const fk=focus?focus.join(":"):"",on=v=>fk===v;
+ const match=r=>!focus||(focus[0]==="g"?r.key===focus[1]:focus[0]==="a"?r.aid===focus[1]:r.price>0);
+ const shown=rows.filter(match),noun=ups?"เปลี่ยนแบตเตอรี่":"เปลี่ยนชิ้นส่วน",unit=ups?"ครั้ง":"รายการ";
+ const shade=k=>1-k*0.62/Math.max(1,gs.length);
+ // ── พระเอก ──
+ const hero='<section class="nx-card nxrp-cp-hero"><div class="nxrp-cp-top"><button type="button" class="nxrp-cp-num" data-f="" aria-label="'+n+' '+unit+' กดเพื่อดูทั้งหมด"><b>'+n+'</b><span>'+(ups?"ครั้งที่เปลี่ยนแบตเตอรี่":agent?"รายการที่ agent เพิ่มให้":"รายการที่เปลี่ยน / อัพเกรด")+'<small>ปีนี้ · 1 ม.ค. 2569 – 6 ต.ค. 2569</small></span></button>'+
+  '<div class="nxrp-cp-stats">'+
+   '<button type="button" class="nxrp-cp-stat" data-f="p:1" aria-pressed="'+on("p:1")+'"><span class="k">มูลค่ารวม</span><span class="v">'+(priced.length?baht(total):"—")+'</span><span class="s">'+(priced.length?"จาก "+priced.length+" รายการที่ระบุราคา":"ไม่มีรายการที่ระบุราคา")+'</span></button>'+
+   '<button type="button" class="nxrp-cp-stat" data-go="devs"><span class="k">'+(ups?"UPS ที่ได้รับผลกระทบ":"อุปกรณ์ที่ได้รับผลกระทบ")+'</span><span class="v">'+as.length+' เครื่อง</span><span class="s">'+(hot.length?"เปลี่ยนซ้ำ 3 ครั้งขึ้นไป "+hot.length+" เครื่อง":"ไม่มีเครื่องที่เปลี่ยนซ้ำถี่")+'</span></button>'+
+   (gs[0]?'<button type="button" class="nxrp-cp-stat" data-f="g:'+gs[0].key+'" aria-pressed="'+on("g:"+gs[0].key)+'"><span class="k">'+(ups?"ยี่ห้อที่เปลี่ยนบ่อยสุด":"ประเภทที่เปลี่ยนบ่อยสุด")+'</span><span class="v">'+esc(gs[0].label)+'</span><span class="s">'+gs[0].n+' '+unit+' · '+Math.round(gs[0].n/n*100)+'% ของทั้งหมด</span></button>':'')+
+  '</div></div>'+
+  '<div><div class="nxrp-cp-seg'+(focus&&focus[0]==="g"?' dim':'')+'" role="group" aria-label="สัดส่วนตาม'+(ups?"ยี่ห้อแบตเตอรี่":"ประเภทชิ้นส่วน")+'">'+gs.map((g,k)=>'<button type="button" data-f="g:'+g.key+'" aria-pressed="'+on("g:"+g.key)+'" aria-label="'+esc(g.label)+' '+g.n+' '+unit+'" title="'+esc(g.label)+' · '+g.n+' '+unit+'" style="--v:'+g.n+';--c:var(--nx-fill-b);--o:'+shade(k)+'"></button>').join("")+'</div>'+
+  '<div class="nxrp-cp-legend" style="margin-top:12px">'+gs.map((g,k)=>'<button type="button" data-f="g:'+g.key+'" aria-pressed="'+on("g:"+g.key)+'" style="--c:var(--nx-fill-b);--o:'+shade(k)+'"><i></i>'+esc(g.label)+' <b>'+g.n+'</b><em>'+(g.cost?baht(g.cost):"—")+'</em></button>').join("")+'</div></div></section>';
+ // ── แคปซูลอายุแบตเตอรี่ ──
+ const life=ups?'<section class="nx-card nxrp-cp-life"><header><h2>อายุแบตเตอรี่ที่เหลือของแต่ละเครื่อง</h2><span>เต็มแท่ง = เพิ่งเปลี่ยน · หมดแท่ง = ถึงกำหนดเปลี่ยนครั้งถัดไป</span></header><div class="nxrp-cp-caps">'+[...rows].sort((a,b)=>a.d2<b.d2?-1:1).map(r=>{const all=days(r.d1,r.d2),left=Math.max(0,days(TODAY,r.d2)),p=Math.max(0,Math.min(1,left/all)),c=p<=0.1?"var(--nx-crit)":p<=0.25?"var(--nx-warn)":"var(--nx-inv)";
+   return '<button type="button" class="nxrp-cp-cap" data-f="a:'+r.aid+'" aria-pressed="'+on("a:"+r.aid)+'" aria-label="'+esc(r.dev)+' เหลือ '+span(left)+'"><span class="cap" style="--c:'+c+';--h:'+(p*100)+'%"><i></i></span><b>'+esc(r.dev)+'</b><span class="nxrp-id" translate="no">'+r.aid+'</span><em>เหลือ '+span(left)+'</em><span>ครบกำหนด '+fmtD(r.d2)+'</span></button>'}).join("")+'</div></section>':'';
+ // ── รายการ ──
+ const pill=r=>'<span class="nxrp-pill" style="--c:'+ST[r.st][1]+'">'+ST[r.st][0]+'</span>';
+ const part=r=>'<li class="nxrp-cp-part'+(r.st==="replaced"||r.st==="removed"?' old':'')+'">'+
+  '<div class="ty"><span class="nxr-tag">'+(ups?r.n+" ก้อน":esc(r.grp))+'</span>'+pill(r)+'</div>'+
+  '<div class="nm"><span class="k">'+(ups?"แบตเตอรี่":"ชิ้นส่วน")+'</span><span class="v b">'+esc(r.name)+'</span>'+(r.sn?'<small>S/N <span class="nxrp-id" translate="no">'+esc(r.sn)+'</span></small>':'')+'</div>'+
+  '<div class="vend"><span class="k">ร้าน'+(ups?" / ผู้ดำเนินการ":"")+'</span><span class="v">'+(r.vend?esc(r.vend):'<span class="nxrp-dash">—</span>')+'</span>'+(ups&&r.who?'<small>โดย '+esc(r.who)+'</small>':'')+'</div>'+
+  '<div><span class="k">'+(ups?"เปลี่ยนเมื่อ":"ติดตั้ง")+'</span><span class="v num">'+fmtD(r.d1)+'</span>'+(ups?'':r.d2?'<small>ถอด '+fmtD(r.d2)+'</small>':'')+'</div>'+
+  '<div><span class="k">ราคา</span><span class="v num'+(r.price>0?' b':'')+'">'+(r.price>0?baht(r.price):'<span class="nxrp-dash">—</span>')+'</span></div>'+
+  '<div><span class="k">'+(ups?"ครบกำหนดถัดไป":r.claims.length?"ใบเคลม":"ใบที่เกี่ยวข้อง")+'</span><span class="v num">'+(ups?fmtD(r.d2):r.claims.length?r.claims.map(c=>'<a href="#" data-x class="nxrp-id" translate="no">'+c+'</a>').join("<br>"):'<span class="nxrp-dash">—</span>')+'</span>'+(r.tk?'<small>ใบซ่อม <a href="#" data-x class="nxrp-id" translate="no">'+r.tk+'</a></small>':'')+'</div></li>';
+ const byId=new Map(rows.map(r=>[r.id,r]));
+ const devCard=a=>{const list=a.list.filter(match).sort((x,y)=>x.d1<y.d1?1:-1);if(!list.length)return "";
+  const swaps=list.filter(r=>r.by&&byId.get(r.by));
+  return '<article class="nxrp-cp-dev"><header><h3>'+esc(a.dev)+'<a href="#" data-x class="nxrp-id" translate="no">'+a.aid+'</a></h3><p>'+list.length+' '+unit+'<b>'+(list.reduce((s,r)=>s+(r.price||0),0)?baht(list.reduce((s,r)=>s+(r.price||0),0)):"—")+'</b></p></header>'+
+   swaps.map(r=>{const nw=byId.get(r.by);return '<p class="nxrp-cp-swap">'+esc(r.grp)+' <s>'+esc(r.name)+'</s> '+ARROW+' <b>'+esc(nw.name)+'</b> <span>เปลี่ยนเมื่อ '+fmtD(nw.d1)+' · ชิ้นเดิมใช้มา '+span(days(r.d1,r.d2))+'</span></p>'}).join("")+
+   '<ul class="nxrp-cp-parts">'+list.map(part).join("")+'</ul></article>'};
+ const flat='<section class="nxrp-box nx-still"><table class="nxrp-list"><thead><tr><th class="w-no">รหัสอุปกรณ์</th><th>'+(ups?"แบตเตอรี่":"ชิ้นส่วน")+'</th><th class="w-a">'+(ups?"UPS":"อุปกรณ์")+'</th><th class="w-v">ร้าน</th><th class="w-d">'+(ups?"เปลี่ยน – ครบกำหนด":"ติดตั้ง – ถอด")+'</th><th class="w-c r">ราคา</th><th class="w-s">สถานะ</th></tr></thead><tbody>'+[...shown].sort((x,y)=>x.d1<y.d1?1:-1).map(r=>
+  '<tr class="row'+(r.st==="replaced"?' off':'')+'" data-x><td class="c-no"><a href="#" data-x class="nxrp-id" translate="no">'+r.aid+'</a></td><td class="c-m"><b>'+esc(r.name)+'</b><span class="nxr-tag">'+(ups?r.n+" ก้อน":esc(r.grp))+'</span></td><td class="c-a"><b>'+esc(r.dev)+'</b>'+(r.sn?'<span>S/N '+esc(r.sn)+'</span>':'')+'</td><td class="c-v"><span class="k">ร้าน</span>'+(r.vend?esc(r.vend):'<span class="nxrp-dash">—</span>')+'</td><td class="c-d"><span class="k">ช่วงเวลา</span><span>'+fmtD(r.d1)+'</span><span class="to">'+(ups?'ครบกำหนด '+fmtD(r.d2):r.d2?'ถอด '+fmtD(r.d2):'ยังใช้งานอยู่')+'</span></td><td class="c-c r">'+(r.price>0?baht(r.price):'<span class="nxrp-dash">—</span>')+'</td><td class="c-s">'+pill(r)+'</td></tr>').join("")+'</tbody></table></section>';
+ const fl=focus?(focus[0]==="g"?G.get(focus[1]).label:focus[0]==="a"?focus[1]+" "+A.get(focus[1]).dev:"ระบุราคา"):"";
+ $("body").innerHTML='<header class="nxrp-title"><div><h1>'+title+'</h1></div><p>ข้อมูล ณ 6 ต.ค. 2569 10:42 น.</p></header>'+
+  (agent?'<p class="nxrp-cp-note">mockup แสดง 6 จาก 64 รายการของแหล่งนี้ · รายการเหล่านี้ไม่มีราคาเพราะ agent บันทึกเฉพาะสิ่งที่สแกนเจอ</p>':'')+
+  hero+
+  (hot.length?'<div class="nxrp-cp-warns">'+hot.map(a=>'<button type="button" class="nxrp-cp-warn" data-f="a:'+a.aid+'" aria-pressed="'+on("a:"+a.aid)+'">'+WARN+'<span>'+a.aid+' '+esc(a.dev)+' '+noun+'มาแล้ว '+a.n+' ครั้ง — ควรพิจารณาเปลี่ยนทดแทน</span></button>').join("")+'</div>':'')+
+  life+
+  '<div class="nxrp-cp-lh" id="devs"><h2>'+(byDev?(ups?"แยกตามเครื่อง UPS":"แยกตามเครื่อง"):"เรียงตามวันที่")+' · '+(focus?shown.length+' จาก '+n+' '+unit:n+' '+unit)+'</h2><div class="nxrp-bh-r">'+(focus?'<button type="button" class="nxrp-fx" data-f="'+fk+'">'+esc(fl)+XI+'</button>':'')+'<div class="nx-seg" role="group" aria-label="การจัดรายการ"><button type="button" data-v="1" aria-pressed="'+byDev+'">แยกตามเครื่อง</button><button type="button" data-v="0" aria-pressed="'+!byDev+'">เรียงตามวันที่</button></div></div></div>'+
+  (shown.length?(byDev?'<div class="nxrp-cp-devs">'+as.map(devCard).join("")+'</div>':flat):'<div class="nxrp-none"><b>ไม่มีรายการในกลุ่มที่เลือก</b>กดป้ายตัวกรองด้านบนเพื่อเอาออก</div>');
+}
+let toastT;function toast(m){const t=$("toast");t.textContent=m;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,3000)}
+document.addEventListener("click",e=>{const t=e.target;
+ const ty=t.closest("[data-t]");if(ty){type=ty.dataset.t;focus=null;draw();return}
+ const s=t.closest("[data-s]");if(s){source=s.dataset.s;focus=null;draw();return}
+ const v=t.closest("[data-v]");if(v){byDev=v.dataset.v==="1";draw();return}
+ const g=t.closest("[data-go]");if(g){$("devs").scrollIntoView({behavior:"smooth",block:"start"});return}
+ const f=t.closest("[data-f]");if(f){const val=f.dataset.f,cur=focus?focus.join(":"):"";focus=!val||val===cur?null:[val.slice(0,1),val.slice(2)];draw();if(focus)$("devs").scrollIntoView({behavior:"smooth",block:"start"});return}
+ const x=t.closest("[data-x]");if(x){e.preventDefault();toast(x.closest(".nxrp-period")?"ในแอปจริงจะโหลดรายงานของช่วงเวลานั้น":x.closest(".nxrp-out")?"ในแอปจริงจะสร้างไฟล์ PDF ของรายงานนี้":"ในแอปจริงจะเปิดหน้าอุปกรณ์หรือใบซ่อม");return}});
+function mode(d){R.classList.toggle("dark",d);$("m-dark").setAttribute("aria-pressed",String(d));$("m-light").setAttribute("aria-pressed",String(!d))}
+$("m-dark").addEventListener("click",()=>mode(true));$("m-light").addEventListener("click",()=>mode(false));
+const dt=R.getAttribute("data-theme");mode(dt?dt==="dark":true);
+$("fr").addEventListener("click",e=>{const on=$("frame").classList.toggle("on");e.currentTarget.setAttribute("aria-pressed",String(on))});
+draw();
+</script>
