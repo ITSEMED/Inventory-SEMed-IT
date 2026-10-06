@@ -485,7 +485,7 @@ export function RepairTicketNxView({ data: t, rcaSlot }: { data: RepairTicketVie
               {t.hasRca && (
                 <div className="nxr-set">
                   <div><b>วิเคราะห์สาเหตุราก (RCA / CAPA)</b><span>เปิดเรื่องวิเคราะห์จากใบซ่อมนี้ ใช้เมื่ออาการเดิมเกิดซ้ำ · เรื่องที่ผูกกับใบนี้อยู่แล้วจะแสดงทางขวา</span></div>
-                  <div className="ctl nxvt-rca">{rcaSlot}</div>
+                  <div className="ctl">{rcaSlot}</div>
                 </div>
               )}
               {t.label && (

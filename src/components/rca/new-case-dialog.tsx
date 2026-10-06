@@ -15,6 +15,8 @@ import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guar
 import { FormErrorSummary } from "@/components/ui/form-error-summary";
 import { focusFirstError } from "@/lib/focus-first-error";
 import { createRcaCase } from "@/lib/actions/rca";
+import { NX_DIALOG } from "@/components/design/design-actions";
+import { cn } from "@/lib/utils";
 
 export type RcaPrefill = {
   title?: string;
@@ -34,7 +36,7 @@ export type RcaPrefill = {
  * ลิงก์ต้นเรื่องมากับ prefill (ผู้ใช้เห็นแต่แก้ไม่ได้ในฟอร์มนี้) · ปุ่มเปิดเสมอ + guard ฝั่ง server (DESIGN.md §7)
  */
 export function NewRcaCaseDialog({
-  owners, meEmail, prefill, label = "เปิดเรื่อง RCA", variant = "primary", size = "sm", className,
+  owners, meEmail, prefill, label = "เปิดเรื่อง RCA", variant = "primary", size = "sm", className, nx,
 }: {
   owners: { email: string; name: string }[];
   meEmail: string | null;
@@ -43,6 +45,8 @@ export function NewRcaCaseDialog({
   variant?: "primary" | "outline" | "ghost";
   size?: "sm" | "default";
   className?: string;
+  /** หน้าในธีม nx: ปุ่มเปิดเป็น .nxr-btn และหน้าต่างใช้ฟอนต์ของธีม (variant/size ไม่มีผล) */
+  nx?: boolean;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -90,11 +94,15 @@ export function NewRcaCaseDialog({
 
   return (
     <>
-      <Button variant={variant} size={size} className={className ?? "gap-1.5 text-xs"} onClick={() => setOpen(true)}>
-        <Plus className="h-3.5 w-3.5" aria-hidden="true" /> {label}
-      </Button>
+      {nx ? (
+        <button type="button" className={cn("nxr-btn", className)} onClick={() => setOpen(true)}><Plus aria-hidden="true" />{label}</button>
+      ) : (
+        <Button variant={variant} size={size} className={className ?? "gap-1.5 text-xs"} onClick={() => setOpen(true)}>
+          <Plus className="h-3.5 w-3.5" aria-hidden="true" /> {label}
+        </Button>
+      )}
       <Dialog open={open} onOpenChange={(v) => { if (!pending) guardClose(v, setOpen); }}>
-        <DialogContent>
+        <DialogContent className={nx ? NX_DIALOG : undefined}>
           <DialogHeader>
             <DialogTitle>เปิดเรื่อง RCA ใหม่</DialogTitle>
             <DialogDescription>กรอกแค่ชื่อเรื่อง ปัญหา และผู้รับผิดชอบก่อน — 5 Why / ก้างปลา / สาเหตุราก กรอกต่อในหน้าเรื่อง</DialogDescription>

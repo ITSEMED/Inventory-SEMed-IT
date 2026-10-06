@@ -25,7 +25,7 @@ export default async function IncidentDetailPage({ params }: { params: Promise<{
   const incidentId = Number(id);
   if (!Number.isFinite(incidentId)) notFound();
 
-  const [incident, vendors, canWrite, m3Target] = await Promise.all([
+  const [incident, vendors, canWrite, canDelete, m3Target] = await Promise.all([
     prisma.systemIncident.findFirst({
       where: { id: incidentId, deletedAt: null },
       include: {
@@ -35,6 +35,7 @@ export default async function IncidentDetailPage({ params }: { params: Promise<{
     }),
     prisma.vendor.findMany({ where: { status: "active" }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
     hasCap("kpi:update"),
+    hasCap("kpi:admin"),
     loadIncidentM3Target(),
   ]);
   if (!incident) notFound();
@@ -48,10 +49,12 @@ export default async function IncidentDetailPage({ params }: { params: Promise<{
             row={toIncidentViewRow(incident)}
             vendors={vendors}
             canWrite={canWrite}
+            canDelete={canDelete}
             nowMs={currentTimeMs()}
             m3Target={m3Target}
             rcaSlot={
               <RcaEntry
+                nx
                 className="nxi-rca"
                 where={{ incidentId: incident.id }}
                 prefill={{ title: incident.title, problem: incident.cause ?? incident.title, incidentId: incident.id }}

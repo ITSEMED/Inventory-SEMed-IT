@@ -25,7 +25,7 @@ export default async function IncidentsPage() {
   await requireAuth();
   const now = currentTime();
 
-  const [rows, vendors, canWrite, m3] = await Promise.all([
+  const [rows, vendors, canWrite, canDelete, m3] = await Promise.all([
     prisma.systemIncident.findMany({
       where: { deletedAt: null },
       include: {
@@ -37,6 +37,7 @@ export default async function IncidentsPage() {
     }),
     prisma.vendor.findMany({ where: { status: "active" }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
     hasCap("kpi:update"),
+    hasCap("kpi:admin"),
     loadIncidentM3(now),
   ]);
 
@@ -57,6 +58,7 @@ export default async function IncidentsPage() {
             m3={m3}
             vendors={vendors}
             canWrite={canWrite}
+            canDelete={canDelete}
             nowMs={now.getTime()}
             todayKey={todayISOInThailand(now)}
             capped={rows.length >= CAP ? CAP : null}

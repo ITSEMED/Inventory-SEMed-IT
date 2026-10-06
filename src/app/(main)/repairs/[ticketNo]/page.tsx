@@ -268,7 +268,8 @@ export default async function RepairTicketPage({ params }: { params: Promise<{ t
             data={data}
             rcaSlot={hasRca ? (
               <RcaEntry
-                className="flex flex-wrap items-center justify-end gap-2 text-xs"
+                nx
+                className="nxvt-rca"
                 where={{ repairTicketId: ticket.id }}
                 prefill={{ title: `${ticket.asset.assetId} ${(ticket.symptom ?? "").slice(0, 80)}`.trim(), problem: ticket.symptom ?? undefined, assetId: ticket.asset.id, assetLabel: `${ticket.asset.assetId} · ${assetName}`, repairTicketId: ticket.id }}
               />

@@ -256,6 +256,7 @@ th[aria-sort="ascending"] .nxi-sort svg { transform: rotate(180deg); }
 .nxi-sw.act { width: 2px; height: 14px; border-radius: 1px; background: var(--nx-text); }
 .nxi .nxi-st > p { margin: 0; font-size: 14px; color: var(--nx-soft); line-height: 1.6; }
 /* ทางเข้า RCA ในหน้ารายละเอียด: ลิงก์ไปเรื่องที่ผูกอยู่ + ปุ่มเปิดเรื่องใหม่ */
-.nxi-rca { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.nxi-rca { display: contents; }
+.nasx .nxi .nxr-btn.del:hover, .nxi .nxr-btn.del:hover { color: var(--nx-crit); border-color: var(--nx-crit); }
 .nasx .nxi-rca .nxr-btn, .nxi-rca .nxr-btn { min-height: 40px; padding: 0 14px; font-size: 13.5px; text-decoration: none; }
 .nxi-rca .nxr-btn svg { width: 15px; height: 15px; }

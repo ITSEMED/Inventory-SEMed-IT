@@ -2,11 +2,13 @@
 
 import { useState, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { ChevronLeft, Pencil } from "lucide-react";
 import { CATEGORY_TH, fmtMinutes } from "@/lib/incident-report";
 import { impactMinutesNow, incidentOrigin, incidentState, INCIDENT_STATE_LABEL, responseMinutes, waitMinutesNow, type IncidentViewRow } from "@/lib/incidents-view";
 import { IncidentBarView, IncidentPoints, STATE_COLOR } from "@/components/incidents/incident-parts";
 import { IncidentFormDialog } from "@/components/incidents/incident-form-dialog";
+import { IncidentDeleteButton } from "@/components/incidents/incident-delete-button";
 import "@/styles/nx-theme.css";
 import "@/components/service-desk/nx-requests.css";
 import "@/components/repairs/nx-repair-report.css";
@@ -16,16 +18,19 @@ import "./nx-incidents.css";
  * หน้ารายละเอียดเหตุขัดข้อง (ธีม nx) — แบบที่อนุมัติ: docs/mockups/incidents-nx-minimal-b.html (แท็บ "หน้ารายละเอียด")
  * แถบเวลาเต็มความกว้างของเหตุนี้ คู่กับเวลา 3 ช่วงที่ไม่ถูกบวกรวมกัน (docs/adr/0019) · แก้ไขได้จากหน้านี้ด้วยฟอร์มเดียวกับหน้าทะเบียน
  */
-export function IncidentDetailNx({ row, vendors, canWrite, nowMs, m3Target, rcaSlot }: {
+export function IncidentDetailNx({ row, vendors, canWrite, canDelete, nowMs, m3Target, rcaSlot }: {
   row: IncidentViewRow;
   vendors: { id: number; name: string }[];
   canWrite: boolean;
+  /** มีสิทธิ์ kpi:admin — เห็นปุ่มลบ */
+  canDelete: boolean;
   nowMs: number;
   /** เป้าของ KPI M3 (นาที) — null = ยังไม่ได้ตั้งเป้า */
   m3Target: number | null;
   /** ทางเข้า RCA (server component) */
   rcaSlot: ReactNode;
 }) {
+  const router = useRouter();
   const [editSeq, setEditSeq] = useState(0);
   const [editing, setEditing] = useState(false);
   const state = incidentState(row);
@@ -44,6 +49,7 @@ export function IncidentDetailNx({ row, vendors, canWrite, nowMs, m3Target, rcaS
           </div>
           <div className="nxi-head-r">
             {rcaSlot}
+            {canDelete && <IncidentDeleteButton id={row.id} title={row.title} onDeleted={() => router.push("/incidents")} />}
             {canWrite && <button type="button" className="nxr-btn pri" onClick={() => { setEditSeq((s) => s + 1); setEditing(true); }}><Pencil aria-hidden="true" />แก้ไขเหตุขัดข้อง</button>}
           </div>
         </header>

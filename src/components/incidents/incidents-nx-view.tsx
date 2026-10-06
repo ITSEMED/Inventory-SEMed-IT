@@ -17,6 +17,7 @@ import {
 } from "@/lib/incidents-view";
 import { IncidentBarView, IncidentPoints, STATE_COLOR } from "@/components/incidents/incident-parts";
 import { IncidentFormDialog } from "@/components/incidents/incident-form-dialog";
+import { IncidentDeleteButton } from "@/components/incidents/incident-delete-button";
 import "@/styles/nx-theme.css";
 import "@/components/service-desk/nx-requests.css";
 import "@/components/repairs/nx-repair-report.css";
@@ -62,7 +63,7 @@ export type IncidentM3 = {
  * ตัวเลข การกรอง การเรียง และการแบ่งหน้ามาจาก lib/incidents-view.ts กับ lib/incident-report.ts — ที่นี่ไม่คำนวณเอง
  * วันที่ทุกค่า server จัดรูปตามเวลาไทยมาแล้ว · nowMs/todayKey มาจาก server (ห้ามเรียก Date.now() ตอน render)
  */
-export function IncidentsNxView({ rows, summary, m3, vendors, canWrite, nowMs, todayKey, capped }: {
+export function IncidentsNxView({ rows, summary, m3, vendors, canWrite, canDelete, nowMs, todayKey, capped }: {
   rows: IncidentViewRow[];
   /** สรุปของทั้งทะเบียนจาก summarizeIncidents() */
   summary: IncidentSummary;
@@ -70,6 +71,8 @@ export function IncidentsNxView({ rows, summary, m3, vendors, canWrite, nowMs, t
   vendors: { id: number; name: string }[];
   /** มีสิทธิ์ kpi:update — เห็นปุ่มบันทึก/แก้ไข/ลงเวลา (action ฝั่ง server ตรวจซ้ำ) */
   canWrite: boolean;
+  /** มีสิทธิ์ kpi:admin — เห็นปุ่มลบ (สำหรับรายการที่บันทึกผิด) */
+  canDelete: boolean;
   nowMs: number;
   todayKey: string;
   /** ทะเบียนถูกตัดที่จำนวนนี้ (แสดงเฉพาะรายการล่าสุด) — null = แสดงครบ */
@@ -191,6 +194,7 @@ export function IncidentsNxView({ rows, summary, m3, vendors, canWrite, nowMs, t
                 <div className="nxi-more-act">
                   {canWrite && <button type="button" className="nxr-btn" onClick={() => setEditing((e) => ({ row: r, seq: (e?.seq ?? 0) + 1 }))}><Pencil aria-hidden="true" />แก้ไข</button>}
                   <Link href={`/incidents/${r.id}`} className="nxr-btn"><ArrowUpRight aria-hidden="true" />เปิดหน้ารายละเอียด</Link>
+                  {canDelete && <IncidentDeleteButton id={r.id} title={r.title} onDeleted={() => { setOpenId(null); router.refresh(); }} />}
                 </div>
               </div>
             </td>
