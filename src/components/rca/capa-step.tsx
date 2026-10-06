@@ -16,6 +16,7 @@ import { focusFirstError } from "@/lib/focus-first-error";
 import { transitionCapaAction } from "@/lib/actions/rca";
 import { uploadCapaAttachment } from "@/lib/actions/media";
 import type { CapaKind, CapaStatus } from "@prisma/client";
+import { NX_DIALOG } from "@/components/design/design-actions";
 
 export type CapaStepAction = {
   id: number;
@@ -36,8 +37,8 @@ export type CapaStepMode = "done" | "verify" | "cancel" | "reopen";
  * และในหน้าเรื่อง · ขั้น "ทำเสร็จ" ต้องมีหลักฐาน (หมายเหตุหรือไฟล์) · ขั้น "ตรวจผล" บอกผ่าน/ไม่ผ่านพร้อมหมายเหตุ
  * กติกาจริงอยู่ที่ assessActionTransition ฝั่ง server — ที่นี่แค่ถามข้อมูลที่ต้องใช้และแสดงคำเตือน
  */
-export function CapaStepButton({ action, meEmail, todayKey, size = "sm" }: {
-  action: CapaStepAction; meEmail: string | null; todayKey: string; size?: "sm" | "default";
+export function CapaStepButton({ action, meEmail, todayKey }: {
+  action: CapaStepAction; meEmail: string | null; todayKey: string;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -45,22 +46,22 @@ export function CapaStepButton({ action, meEmail, todayKey, size = "sm" }: {
 
   if (action.status === "pending") {
     return (
-      <Button size={size} variant="outline" className="gap-1.5 text-xs" loading={pending} onClick={() => start(async () => {
+      <button type="button" className="nxr-btn" disabled={pending} aria-label={`เริ่มทำมาตรการ ${action.title}`} onClick={() => start(async () => {
         const r = await transitionCapaAction(action.id, "in_progress");
         if (!r.ok) { toast.error(r.error); return; }
         toast.success("เริ่มทำมาตรการแล้ว");
         router.refresh();
       })}>
-        <Play className="h-3.5 w-3.5" aria-hidden="true" /> เริ่มทำ
-      </Button>
+        <Play aria-hidden="true" />เริ่มทำ
+      </button>
     );
   }
   if (action.status === "in_progress") {
     return (
       <>
-        <Button size={size} variant="outline" className="gap-1.5 text-xs" onClick={() => setMode("done")}>
-          <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" /> ทำเสร็จ
-        </Button>
+        <button type="button" className="nxr-btn" aria-label={`บันทึกว่าทำมาตรการ ${action.title} เสร็จ`} onClick={() => setMode("done")}>
+          <CheckCircle2 aria-hidden="true" />ทำเสร็จ
+        </button>
         <CapaStepDialog action={action} mode={mode} onClose={() => setMode(null)} meEmail={meEmail} todayKey={todayKey} />
       </>
     );
@@ -68,9 +69,9 @@ export function CapaStepButton({ action, meEmail, todayKey, size = "sm" }: {
   if (action.status === "done_pending_verify") {
     return (
       <>
-        <Button size={size} variant="primary" className="gap-1.5 text-xs" onClick={() => setMode("verify")}>
-          <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" /> ตรวจผล
-        </Button>
+        <button type="button" className="nxr-btn" aria-label={`ตรวจผลมาตรการ ${action.title}`} onClick={() => setMode("verify")}>
+          <ShieldCheck aria-hidden="true" />ตรวจผล
+        </button>
         <CapaStepDialog action={action} mode={mode} onClose={() => setMode(null)} meEmail={meEmail} todayKey={todayKey} />
       </>
     );
@@ -143,7 +144,7 @@ export function CapaStepDialog({ action, mode, onClose, meEmail, todayKey }: {
   return (
     <>
     <Dialog open={mode !== null} onOpenChange={(v) => { if (!pending) guardClose(v, (o) => { if (!o) close(); }); }}>
-      <DialogContent>
+      <DialogContent className={NX_DIALOG}>
         {mode && (
           <>
             <DialogHeader>

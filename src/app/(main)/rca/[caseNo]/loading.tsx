@@ -1,13 +1,27 @@
 import { TopBar } from "@/components/layout/topbar";
+import { nxFontVars } from "@/styles/nx-fonts";
+import "@/styles/nx-theme.css";
+import "@/components/service-desk/nx-requests.css";
+import "@/components/repairs/nx-repair-report.css";
+import "@/components/rca/nx-rca.css";
 
-/** หน้าเรื่อง RCA โหลดเรื่อง + มาตรการ + ไฟล์หลักฐาน (เซ็น URL) + ประวัติซ่อม + audit — กันจอว่างระหว่างรอ (DESIGN.md §12) */
+/** โครงร่างตอนโหลด — จองพื้นที่ตามผังของหน้าเรื่อง (หัวเรื่อง → ขั้นของเรื่อง → การวิเคราะห์ | มาตรการ) */
 export default function Loading() {
   return (
     <div className="flex flex-col">
-      <TopBar title="เรื่อง RCA" subtitle="กำลังโหลด…" />
-      <div className="flex-1 space-y-4 p-4 md:p-6">
-        <div className="skeleton h-40 rounded-2xl" />
-        <div className="skeleton h-72 rounded-2xl" />
+      <TopBar title="วิเคราะห์สาเหตุราก (RCA)" subtitle="กำลังโหลด…" />
+      <div className={`flex-1 p-4 md:p-6 ${nxFontVars}`} aria-busy="true">
+        <div className="nasx" aria-hidden="true">
+          <div className="nxr">
+            <div className="nxr-wrap">
+              <span className="nx-sk h-14 w-96 max-w-full" />
+              <span className="nx-sk h-[170px]" />
+              <div className="nxrc-ws">
+                <span className="nx-sk h-[560px]" /><span className="nx-sk h-[560px]" />
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   );

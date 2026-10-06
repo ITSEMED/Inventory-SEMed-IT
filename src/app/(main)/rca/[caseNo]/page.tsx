@@ -1,10 +1,11 @@
 import { notFound } from "next/navigation";
 import { PageShell } from "@/components/layout/page-shell";
-import { BackLink } from "@/components/ui/back-link";
+import { NxFx } from "@/components/nx/nx-fx";
+import { nxFontVars } from "@/styles/nx-fonts";
 import { requireCap } from "@/lib/actions/_session";
 import { getSignedUrls } from "@/lib/media";
 import { listRcaOwners, loadRcaCase, loadRcaSettings } from "@/lib/rca-query";
-import { RcaCaseView } from "./rca-case-view";
+import { RcaCaseNx } from "@/components/rca/rca-case-nx";
 
 export const dynamic = "force-dynamic";
 
@@ -18,8 +19,17 @@ export default async function RcaCasePage({ params }: { params: Promise<{ caseNo
 
   return (
     <PageShell title={data.title} subtitle={`${data.caseNo} · วิเคราะห์สาเหตุราก (RCA)`}>
-      <BackLink href="/rca" label="กลับหน้า RCA" className="w-fit" />
-      <RcaCaseView data={data} owners={owners} categories={settings.fishboneCategories} fileUrls={fileUrls} meEmail={op.email} isAdmin={op.isSystemAdmin} />
+      <div className={nxFontVars}>
+        <div className="nasx">
+          <NxFx />
+          {/* key: เปลี่ยนเรื่องแล้วให้ร่างการวิเคราะห์เริ่มใหม่ (state ของ client ค้างข้าม route เดียวกัน) */}
+          <RcaCaseNx
+            key={data.id}
+            data={data} owners={owners} categories={settings.fishboneCategories} fileUrls={fileUrls} meEmail={op.email} isAdmin={op.isSystemAdmin}
+            watchDays={settings.recurrenceWatchDays} repeatWindowDays={settings.repeatWindowDays}
+          />
+        </div>
+      </div>
     </PageShell>
   );
 }

@@ -1,28 +1,26 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, type CSSProperties } from "react";
 import Link from "next/link";
-import { ArrowRight, BarChart3, Grid3x3, Table2, TriangleAlert } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { SectionCard } from "@/components/ui/section-card";
-import { EmptyState } from "@/components/ui/empty-state";
-import { DataTable, type Column, type StatusFilter } from "@/components/ui/data-table";
+import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { FMEA_SCALE, matrixCounts, matrixLevel, paretoRows, type FmeaLevel } from "@/lib/rca/fmea.pure";
+import { DETECTION_HINT, FMEA_SCALE, matrixCounts, matrixLevel, OCCURRENCE_HINT, paretoRows, SEVERITY_HINT, type FmeaLevel } from "@/lib/rca/fmea.pure";
 import type { FmeaData, FmeaRow } from "@/lib/fmea-query";
 import { FmeaDialog } from "./fmea-dialog";
 
 const LEVEL_LABEL: Record<FmeaLevel, string> = { high: "สูง", medium: "ปานกลาง", low: "ต่ำ" };
-const LEVEL_BADGE: Record<FmeaLevel, "cancelled" | "repair" | "active"> = { high: "cancelled", medium: "repair", low: "active" };
-const CELL_TONE: Record<FmeaLevel, string> = {
-  high: "bg-destructive/20 text-destructive",
-  medium: "bg-warm/20 text-warm",
-  low: "bg-primary/10 text-primary",
-};
-const BAR_TONE: Record<FmeaLevel, string> = { high: "bg-destructive", medium: "bg-warm", low: "bg-primary" };
+const LEVEL_COLOR: Record<FmeaLevel, string> = { high: "var(--nx-crit)", medium: "var(--nx-warn)", low: "var(--nx-ok)" };
+const CELL_CLASS: Record<FmeaLevel, string> = { high: "high", medium: "med", low: "low" };
+const LIST_ID = "nxrc-fmea-list";
+const PARETO_TOP = 8;
 
 type View = "all" | "needs" | "high";
 
+/**
+ * แท็บ FMEA ของหน้า /rca (ธีม nx) — ผังความเสี่ยง S × O (กดช่องเพื่อกรอง) · RPN สูงสุด · รายการ
+ * RPN ระดับความเสี่ยง และ "ยังไม่มีมาตรการ" คำนวณมาจาก lib/fmea-query.ts + lib/rca/fmea.pure.ts แล้ว ที่นี่ไม่คิดเอง
+ * ระดับความเสี่ยงบอกด้วยจุดสีคู่กับตัวเลข RPN และมีข้อความกำกับใน title/aria-label (ไม่สื่อด้วยสีอย่างเดียว)
+ */
 export function FmeaTab({ data, owners, meEmail, canEdit, canDelete, canCreateRca }: {
   data: FmeaData; owners: { email: string; name: string }[]; meEmail: string | null;
   canEdit: boolean; canDelete: boolean; canCreateRca: boolean;
@@ -31,142 +29,127 @@ export function FmeaTab({ data, owners, meEmail, canEdit, canDelete, canCreateRc
   const [selected, setSelected] = useState<FmeaRow | null>(null);
   const [cell, setCell] = useState<{ s: number; o: number } | null>(null);
   const [view, setView] = useState<View>("all");
+  const [query, setQuery] = useState("");
 
   const counts = useMemo(() => matrixCounts(rows), [rows]);
-  const pareto = useMemo(() => paretoRows(rows.map((r) => ({ id: r.id, label: r.failureMode, system: r.system, rpn: r.rpn, level: r.level }))).slice(0, 10), [rows]);
+  const pareto = useMemo(() => paretoRows(rows.map((r) => ({ id: r.id, label: r.failureMode, rpn: r.rpn, level: r.level }))).slice(0, PARETO_TOP), [rows]);
   const maxRpn = Math.max(1, ...pareto.map((p) => p.rpn));
+  const shown = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return rows
+      .filter((r) => {
+        if (cell && !(r.severity === cell.s && r.occurrence === cell.o)) return false;
+        if (view === "needs" && !r.needsAction) return false;
+        if (view === "high" && (r.afterRpn ?? r.rpn) < threshold) return false;
+        return !q || [r.failureMode, r.system, r.effect, r.ownerName].some((v) => v.toLowerCase().includes(q));
+      })
+      .sort((a, b) => b.rpn - a.rpn || a.id - b.id);
+  }, [rows, cell, view, threshold, query]);
 
-  const shown = useMemo(() => rows.filter((r) => {
-    if (cell && !(r.severity === cell.s && r.occurrence === cell.o)) return false;
-    if (view === "needs") return r.needsAction;
-    if (view === "high") return (r.afterRpn ?? r.rpn) >= threshold;
-    return true;
-  }), [rows, cell, view, threshold]);
-
-  const filters: StatusFilter[] = useMemo(() => (["high", "medium", "low"] as FmeaLevel[]).map((l) => ({ key: l, label: `ความเสี่ยง${LEVEL_LABEL[l]}`, count: rows.filter((r) => (r.afterLevel ?? r.level) === l).length })), [rows]);
-
-  const columns: Column<FmeaRow>[] = [
-    {
-      key: "failureMode", label: "โหมดล้มเหลว", sortable: true, sortValue: (r) => r.failureMode, filterText: (r) => `${r.failureMode} ${r.system} ${r.effect}`,
-      render: (r) => (
-        <div className="min-w-0">
-          <p className="truncate font-medium text-foreground">{r.failureMode}</p>
-          <p className="truncate text-xs text-muted-foreground">{r.system}</p>
-        </div>
-      ),
-    },
-    { key: "sod", label: "S · O · D", render: (r) => <span className="whitespace-nowrap text-xs tabular-nums">{r.severity} · {r.occurrence} · {r.detection}</span> },
-    {
-      key: "rpn", label: "RPN", sortable: true, sortValue: (r) => r.rpn, filterText: (r) => String(r.rpn),
-      render: (r) => <Badge variant={LEVEL_BADGE[r.level]} className="tabular-nums">{r.rpn}</Badge>,
-    },
-    {
-      key: "after", label: "หลังมาตรการ", sortable: true, sortValue: (r) => r.afterRpn ?? -1,
-      render: (r) => r.afterRpn == null ? <span className="text-xs text-muted-foreground">-</span>
-        : <span className="flex items-center gap-1 text-xs tabular-nums">{r.rpn}<ArrowRight className="h-3 w-3" aria-hidden="true" /><Badge variant={LEVEL_BADGE[r.afterLevel ?? "low"]} className="tabular-nums">{r.afterRpn}</Badge></span>,
-    },
-    {
-      key: "capa", label: "มาตรการ",
-      render: (r) => r.rcaCase
-        ? <Link href={`/rca/${r.rcaCase.caseNo}`} onClick={(e) => e.stopPropagation()} className="text-xs text-primary hover:underline">{r.rcaCase.caseNo} · ตรวจผล {r.rcaCase.capaVerified}/{r.rcaCase.capaTotal}</Link>
-        : r.needsAction
-          ? <span className="flex items-center gap-1 text-xs font-medium text-destructive"><TriangleAlert className="h-3 w-3" aria-hidden="true" />ยังไม่มีมาตรการ</span>
-          : <span className="text-xs text-muted-foreground">-</span>,
-    },
-    { key: "owner", label: "ผู้รับผิดชอบ", sortable: true, sortValue: (r) => r.ownerName, filterText: (r) => r.ownerName, render: (r) => <span className="text-xs">{r.ownerName}</span> },
-  ];
+  const dash = <span className="nxrp-dash">—</span>;
+  const level = (rpn: number, lv: FmeaLevel) => <span className="nxrc-lv" style={{ "--c": LEVEL_COLOR[lv] } as CSSProperties} title={`ความเสี่ยง${LEVEL_LABEL[lv]}`} aria-label={`${rpn} ความเสี่ยง${LEVEL_LABEL[lv]}`}>{rpn}</span>;
+  const scale = Array.from({ length: FMEA_SCALE.max }, (_, i) => i + 1);
 
   if (rows.length === 0) {
     return (
-      <EmptyState
-        icon={<Grid3x3 className="h-8 w-8" />}
-        title="ยังไม่มีรายการ FMEA"
-        description="FMEA คือการไล่ถามล่วงหน้าว่าระบบ/พื้นที่ไหนใน IT อาจพังแบบไหน กระทบแค่ไหน แล้วให้คะแนนความเสี่ยง (RPN) เพื่อเลือกทำมาตรการจากจุดที่เสี่ยงที่สุดก่อน"
-        action={canEdit ? <FmeaDialog owners={owners} meEmail={meEmail} canEdit canDelete={false} canCreateRca={false} /> : undefined}
-      />
+      <section className="nx-card nxrc-first nx-still">
+        <h2>ยังไม่มีรายการ FMEA</h2>
+        <p>FMEA ทำล่วงหน้าก่อนของจะพัง ไล่ถามว่าระบบไหนอาจล้มเหลวแบบไหน แล้วให้คะแนน 3 ด้าน ด้านละ {FMEA_SCALE.min} ถึง {FMEA_SCALE.max} คะแนนคูณกันเป็น RPN รายการที่ RPN ตั้งแต่ {threshold} ขึ้นไปต้องมีมาตรการ</p>
+        <ol className="nxrc-steps" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))" }}>
+          <li><b>ความรุนแรง (S)</b><span>{SEVERITY_HINT}</span></li>
+          <li><b>โอกาสเกิด (O)</b><span>{OCCURRENCE_HINT}</span></li>
+          <li><b>การตรวจพบ (D)</b><span>{DETECTION_HINT}</span></li>
+        </ol>
+        {canEdit && <div><FmeaDialog owners={owners} meEmail={meEmail} canEdit canDelete={false} canCreateRca={false} /></div>}
+      </section>
     );
   }
 
   return (
     <>
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <SectionCard title="ผังความเสี่ยง ความรุนแรง × โอกาสเกิด" icon={<Grid3x3 className="h-4 w-4" />}>
-          <div className="overflow-x-auto">
-            <div role="group" aria-label="ผังความเสี่ยง ความรุนแรง (แถว) โอกาสเกิด (คอลัมน์)" className="min-w-[22rem]">
-              <div className="grid grid-cols-[1.5rem_repeat(10,minmax(0,1fr))] gap-0.5 text-2xs text-muted-foreground">
-                <span />
-                {Array.from({ length: FMEA_SCALE.max }, (_, i) => <span key={i} className="text-center">O{i + 1}</span>)}
-              </div>
-              {Array.from({ length: FMEA_SCALE.max }, (_, si) => FMEA_SCALE.max - si).map((s) => (
-                <div key={s} className="mt-0.5 grid grid-cols-[1.5rem_repeat(10,minmax(0,1fr))] gap-0.5">
-                  <span className="flex items-center text-2xs text-muted-foreground">S{s}</span>
-                  {Array.from({ length: FMEA_SCALE.max }, (_, i) => i + 1).map((o) => {
-                    const n = counts.get(`${s}-${o}`) ?? 0;
-                    const active = cell?.s === s && cell?.o === o;
-                    return (
-                      <button
-                        key={o} type="button" disabled={n === 0}
-                        onClick={() => setCell(active ? null : { s, o })}
-                        aria-pressed={active}
-                        aria-label={`ความรุนแรง ${s} โอกาสเกิด ${o} — ${n} รายการ`}
-                        className={cn(
-                          "flex aspect-square items-center justify-center rounded-sm text-xs font-semibold tabular-nums transition-colors",
-                          CELL_TONE[matrixLevel(s, o)], n === 0 && "opacity-40", n > 0 && "ring-1 ring-inset ring-current/30 hover:ring-2",
-                          active && "ring-2 ring-primary",
-                        )}
-                      >
-                        {n > 0 ? n : ""}
-                      </button>
-                    );
-                  })}
-                </div>
-              ))}
-            </div>
+      <div className="nxrc-two">
+        <section className="nx-card nxrc-c">
+          <h2>ผังความเสี่ยง</h2>
+          <p>แถวคือความรุนแรง (S) คอลัมน์คือโอกาสเกิด (O) กดช่องที่มีตัวเลขเพื่อกรองรายการ</p>
+          <div className="nxrc-mx" role="group" aria-label="ผังความเสี่ยง ความรุนแรง (แถว) โอกาสเกิด (คอลัมน์)">
+            <span />
+            {scale.map((o) => <span key={o}>O{o}</span>)}
+            {[...scale].reverse().map((s) => (
+              <FmeaMatrixRow key={s} s={s} scale={scale} counts={counts} cell={cell} onPick={(o) => {
+                const next = cell?.s === s && cell?.o === o ? null : { s, o };
+                setCell(next);
+                if (next) document.getElementById(LIST_ID)?.scrollIntoView({ block: "start" });
+              }} />
+            ))}
           </div>
-          <p className="mt-2 text-xs text-muted-foreground">กดช่องที่มีตัวเลขเพื่อกรองตารางด้านล่างเฉพาะช่องนั้น{cell ? ` — กำลังกรอง S${cell.s} × O${cell.o}` : ""}</p>
-        </SectionCard>
+          <ul className="nxrc-mxk" aria-label="ความหมายของสีในผัง">
+            <li style={{ "--c": "color-mix(in srgb, var(--nx-crit) 72%, transparent)" } as CSSProperties}>สูง</li>
+            <li style={{ "--c": "color-mix(in srgb, var(--nx-warn) 62%, transparent)" } as CSSProperties}>ปานกลาง</li>
+            <li style={{ "--c": "rgb(var(--nx-w) / 0.3)" } as CSSProperties}>ต่ำ</li>
+          </ul>
+        </section>
 
-        <SectionCard title="Pareto — RPN สูงสุด 10 อันดับ" icon={<BarChart3 className="h-4 w-4" />}>
-          <ol className="space-y-2">
+        <section className="nx-card nxrc-c">
+          <h2>RPN สูงสุด {pareto.length} อันดับ</h2>
+          <ol className="nxrc-par">
             {pareto.map((p) => (
               <li key={p.id}>
-                <button type="button" onClick={() => setSelected(rows.find((r) => r.id === p.id) ?? null)} className="block w-full text-left">
-                  <div className="flex items-center justify-between gap-2 text-xs">
-                    <span className="min-w-0 truncate text-foreground">{p.label}</span>
-                    <span className="shrink-0 tabular-nums text-muted-foreground">{p.rpn} · สะสม {p.cumulativePct}%</span>
-                  </div>
-                  <div className="mt-1 h-2 overflow-hidden rounded-full bg-muted/40">
-                    <div className={cn("h-full rounded-full", BAR_TONE[p.level])} style={{ width: `${(p.rpn / maxRpn) * 100}%` }} />
-                  </div>
+                <button type="button" onClick={() => setSelected(rows.find((r) => r.id === p.id) ?? null)} aria-label={`${p.label} RPN ${p.rpn} ความเสี่ยง${LEVEL_LABEL[p.level]} สะสม ${p.cumulativePct}%`}>
+                  <span className="n">{p.label}</span><b>{p.rpn}</b>
+                  <span className="t"><i style={{ "--p": `${((p.rpn / maxRpn) * 100).toFixed(1)}%`, "--c": LEVEL_COLOR[p.level] } as CSSProperties} /></span>
                 </button>
               </li>
             ))}
           </ol>
-          <p className="mt-2 text-xs text-muted-foreground">เกณฑ์ความเสี่ยงสูง RPN ≥ {threshold} (ปรับได้ที่ ตั้งค่า → RCA)</p>
-        </SectionCard>
+          <p>RPN = S × O × D · ตั้งแต่ {threshold} ขึ้นไปถือว่าความเสี่ยงสูง ต้องมีมาตรการ (ปรับได้ที่ตั้งค่า RCA)</p>
+        </section>
       </div>
 
-      <SectionCard title="รายการ FMEA" icon={<Table2 className="h-4 w-4" />}
-        actions={canEdit ? <FmeaDialog owners={owners} meEmail={meEmail} canEdit canDelete={false} canCreateRca={false} /> : undefined}>
-        <div className="mb-3 flex flex-wrap gap-1.5" role="group" aria-label="กรองรายการ FMEA">
-          {([["all", `ทั้งหมด (${rows.length})`], ["high", `RPN ≥ ${threshold} (${data.stats.high})`], ["needs", `ยังไม่มีมาตรการ (${data.stats.needsAction})`]] as const).map(([k, label]) => (
-            <button key={k} type="button" aria-pressed={view === k} onClick={() => setView(k)}
-              className={cn("min-h-11 rounded-full border px-3 py-1 text-xs transition-colors sm:min-h-0", view === k ? "neb-pill-active" : "neb-pill")}>
-              {label}
-            </button>
-          ))}
-          {cell && (
-            <button type="button" onClick={() => setCell(null)} className="min-h-11 rounded-full border px-3 py-1 text-xs neb-pill sm:min-h-0">ล้างตัวกรองผัง (S{cell.s} × O{cell.o})</button>
-          )}
+      <section className="nxrp-box nx-still nxrp-list-anchor" id={LIST_ID} aria-label="รายการ FMEA">
+        <div className="nxrp-bh">
+          <h2>รายการ FMEA · {shown.length === rows.length ? `${rows.length} รายการ` : `${shown.length} จาก ${rows.length} รายการ`}</h2>
+          <div className="nxrp-bh-r">
+            {cell && <button type="button" className="nxrp-fx" aria-label={`เอาตัวกรองช่อง S${cell.s} × O${cell.o} ออก`} onClick={() => setCell(null)}>S{cell.s} × O{cell.o}<X aria-hidden="true" /></button>}
+            {canEdit && <FmeaDialog owners={owners} meEmail={meEmail} canEdit canDelete={false} canCreateRca={false} />}
+          </div>
         </div>
-        <DataTable
-          data={shown} columns={columns} getRowKey={(r) => r.id}
-          searchText={(r) => `${r.failureMode} ${r.system} ${r.effect} ${r.ownerName}`} searchPlaceholder="ค้นหาโหมดล้มเหลว/ระบบ/ผู้รับผิดชอบ…"
-          statusOf={(r) => r.afterLevel ?? r.level} statusFilters={filters}
-          onRowClick={(r) => setSelected(r)}
-          emptyText="ไม่พบรายการในตัวกรองนี้" tableId="rca-fmea"
-        />
-      </SectionCard>
+        <div className="nxrc-tools">
+          <input type="search" className="nxrc-q" value={query} placeholder="ค้นหาโหมดล้มเหลว ระบบ หรือผู้รับผิดชอบ" aria-label="ค้นหารายการ FMEA" onChange={(e) => setQuery(e.target.value)} />
+          <div className="nxrc-chips" role="group" aria-label="กรองรายการ FMEA">
+            {([["all", "ทั้งหมด", rows.length], ["high", `RPN ตั้งแต่ ${threshold}`, data.stats.high], ["needs", "ยังไม่มีมาตรการ", data.stats.needsAction]] as const).map(([k, label, n]) => (
+              <button key={k} type="button" aria-pressed={view === k} onClick={() => setView(k)}>{label} <b>{n}</b></button>
+            ))}
+          </div>
+        </div>
+        {shown.length > 0 ? (
+          <table className="nxrc-led">
+            <thead><tr><th>โหมดล้มเหลว</th><th className="w-sod">S · O · D</th><th className="w-n">RPN</th><th className="w-af">หลังมาตรการ</th><th className="w-cp">มาตรการ</th><th className="w-o">ผู้รับผิดชอบ</th></tr></thead>
+            <tbody>
+              {shown.map((r) => (
+                <tr key={r.id} className="row" onClick={() => setSelected(r)}>
+                  <td className="c-t">
+                    <button type="button" className="nxrc-rowbtn" onClick={(e) => { e.stopPropagation(); setSelected(r); }}><b>{r.failureMode}</b></button>
+                    <span className="sub">{r.system}</span>
+                  </td>
+                  <td className="num"><span className="k">S · O · D</span>{r.severity} · {r.occurrence} · {r.detection}</td>
+                  <td><span className="k">RPN</span>{level(r.rpn, r.level)}</td>
+                  <td><span className="k">หลังมาตรการ</span>{r.afterRpn == null ? dash : level(r.afterRpn, r.afterLevel ?? "low")}</td>
+                  <td className="c-cp c-c">
+                    <span className="k">มาตรการ</span>
+                    {r.rcaCase ? (
+                      <>
+                        <Link href={`/rca/${r.rcaCase.caseNo}`} translate="no" onClick={(e) => e.stopPropagation()}>{r.rcaCase.caseNo}</Link>
+                        <span className="sub" style={{ display: "block", fontSize: "13.5px" }}>ตรวจผลแล้ว {r.rcaCase.capaVerified} จาก {r.rcaCase.capaTotal}</span>
+                      </>
+                    ) : r.needsAction ? <span style={{ color: "var(--nx-crit)" }}>ยังไม่มีมาตรการ</span> : dash}
+                  </td>
+                  <td className="c-o"><span className="k">ผู้รับผิดชอบ</span>{r.ownerName}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : <div className="nxrp-none"><b>ไม่พบรายการในตัวกรองนี้</b>เลือกตัวกรองอื่นหรือลบคำค้น</div>}
+      </section>
 
       {selected && (
         <FmeaDialog
@@ -175,6 +158,25 @@ export function FmeaTab({ data, owners, meEmail, canEdit, canDelete, canCreateRc
           canEdit={canEdit} canDelete={canDelete} canCreateRca={canCreateRca}
         />
       )}
+    </>
+  );
+}
+
+function FmeaMatrixRow({ s, scale, counts, cell, onPick }: {
+  s: number; scale: number[]; counts: Map<string, number>; cell: { s: number; o: number } | null; onPick: (o: number) => void;
+}) {
+  return (
+    <>
+      <span>S{s}</span>
+      {scale.map((o) => {
+        const n = counts.get(`${s}-${o}`) ?? 0;
+        return (
+          <button key={o} type="button" disabled={n === 0} className={cn(CELL_CLASS[matrixLevel(s, o)], n > 0 && "has")}
+            aria-pressed={n > 0 ? cell?.s === s && cell?.o === o : undefined} aria-label={`ความรุนแรง ${s} โอกาสเกิด ${o} มี ${n} รายการ`} onClick={() => onPick(o)}>
+            {n > 0 ? n : ""}
+          </button>
+        );
+      })}
     </>
   );
 }

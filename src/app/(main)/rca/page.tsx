@@ -1,8 +1,10 @@
 import { PageShell } from "@/components/layout/page-shell";
+import { NxFx } from "@/components/nx/nx-fx";
+import { nxFontVars } from "@/styles/nx-fonts";
 import { hasCap, requireCap } from "@/lib/actions/_session";
 import { listRcaOwners, loadRcaOverview } from "@/lib/rca-query";
 import { loadFmea } from "@/lib/fmea-query";
-import { RcaOverviewClient } from "./rca-overview-client";
+import { RcaOverviewNx } from "@/components/rca/rca-overview-nx";
 
 export const dynamic = "force-dynamic";
 
@@ -15,7 +17,12 @@ export default async function RcaPage() {
 
   return (
     <PageShell title="วิเคราะห์สาเหตุราก (RCA) และมาตรการ (CAPA)" subtitle="หาต้นเหตุของปัญหาที่เกิดซ้ำ แล้วติดตามมาตรการแก้ไข/ป้องกันจนตรวจผลได้">
-      <RcaOverviewClient overview={overview} owners={owners} meEmail={op.email} fmea={fmea} fmeaCaps={{ canEdit, canDelete, canCreateRca: canCreate }} />
+      <div className={nxFontVars}>
+        <div className="nasx">
+          <NxFx />
+          <RcaOverviewNx overview={overview} owners={owners} meEmail={op.email} fmea={fmea} fmeaCaps={{ canEdit, canDelete, canCreateRca: canCreate }} canCreate={canCreate} />
+        </div>
+      </div>
     </PageShell>
   );
 }

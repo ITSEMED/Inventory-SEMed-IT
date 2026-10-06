@@ -13,6 +13,7 @@ import { FormErrorSummary } from "@/components/ui/form-error-summary";
 import { focusFirstError } from "@/lib/focus-first-error";
 import { transitionRcaCase } from "@/lib/actions/rca";
 import type { RcaStatus } from "@prisma/client";
+import { NX_DIALOG } from "@/components/design/design-actions";
 
 export type CaseTransitionKind = "back" | "close" | "cancel" | "reopen" | "restore";
 
@@ -56,7 +57,7 @@ export function CaseTransitionDialog({ caseId, kind, onClose }: { caseId: number
   return (
     <>
       <Dialog open={kind !== null} onOpenChange={(v) => { if (!pending) guardClose(v, (o) => { if (!o) close(); }); }}>
-        <DialogContent>
+        <DialogContent className={NX_DIALOG}>
           {c && (
             <>
               <DialogHeader>

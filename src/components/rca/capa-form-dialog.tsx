@@ -19,6 +19,7 @@ import { assessActionDraft } from "@/lib/rca/rca.pure";
 import { CAPA_KIND_META } from "@/lib/rca/status";
 import { saveCapaAction } from "@/lib/actions/rca";
 import type { CapaKind } from "@prisma/client";
+import { NX_DIALOG } from "@/components/design/design-actions";
 
 export type CapaFormValue = {
   id?: number;
@@ -35,7 +36,7 @@ export type CapaFormValue = {
 const EMPTY: Omit<CapaFormValue, "ownerEmail"> = { kind: "corrective", title: "", detail: "", addressesCause: "", dueDateKey: "", successCriteria: "", verifyAfterDateKey: "" };
 
 /** เพิ่ม/แก้มาตรการ — preventive บังคับเกณฑ์ว่า "ได้ผล" + วันตรวจผล · แก้กำหนดเสร็จต้องกรอกเหตุผล (เก็บประวัติเลื่อน) */
-export function CapaFormDialog({ caseId, owners, meEmail, causes, initial, open, onOpenChange, trigger }: {
+export function CapaFormDialog({ caseId, owners, meEmail, causes, initial, open, onOpenChange, trigger, presetCause }: {
   caseId: number;
   owners: { email: string; name: string }[];
   meEmail: string | null;
@@ -45,6 +46,8 @@ export function CapaFormDialog({ caseId, owners, meEmail, causes, initial, open,
   onOpenChange?: (o: boolean) => void;
   /** แสดงปุ่ม "เพิ่มมาตรการ" เอง (ใช้ตอนไม่ควบคุม open จากข้างนอก) */
   trigger?: boolean;
+  /** เพิ่มมาตรการใหม่โดยเลือกสาเหตุข้อนี้ไว้ให้แล้ว (จากรายการ "สาเหตุที่ยังไม่มีมาตรการ") — ไม่มีผลเมื่อส่ง initial */
+  presetCause?: string;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -52,7 +55,7 @@ export function CapaFormDialog({ caseId, owners, meEmail, causes, initial, open,
   const isOpen = open ?? selfOpen;
   const setOpen = onOpenChange ?? setSelfOpen;
   const defaultOwner = owners.find((o) => o.email.toLowerCase() === meEmail?.toLowerCase())?.email ?? owners[0]?.email ?? "";
-  const base: CapaFormValue = initial ?? { ...EMPTY, ownerEmail: defaultOwner };
+  const base: CapaFormValue = initial ?? { ...EMPTY, ownerEmail: defaultOwner, addressesCause: (presetCause ?? "").slice(0, 300) };
   const [v, setV] = useState<CapaFormValue>(base);
   const [dueReason, setDueReason] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -100,12 +103,12 @@ export function CapaFormDialog({ caseId, owners, meEmail, causes, initial, open,
   return (
     <>
       {trigger && (
-        <Button variant="outline" size="sm" className="gap-1.5 text-xs" onClick={() => { reset(); setOpen(true); }}>
-          <Plus className="h-3.5 w-3.5" aria-hidden="true" /> เพิ่มมาตรการ
-        </Button>
+        <button type="button" className="nxr-btn" onClick={() => { reset(); setOpen(true); }}>
+          <Plus aria-hidden="true" />เพิ่มมาตรการ
+        </button>
       )}
       <Dialog open={isOpen} onOpenChange={(o) => { if (!pending) guardClose(o, (x) => { setOpen(x); if (!x) reset(); }); }}>
-        <DialogContent>
+        <DialogContent className={NX_DIALOG}>
           <DialogHeader>
             <DialogTitle>{initial ? "แก้ไขมาตรการ" : "เพิ่มมาตรการ"}</DialogTitle>
             <DialogDescription>{CAPA_KIND_META[v.kind].hint}</DialogDescription>

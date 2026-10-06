@@ -19,6 +19,7 @@ import { focusFirstError } from "@/lib/focus-first-error";
 import { deleteFmeaItem, openRcaFromFmea, reassessFmeaItem, saveFmeaItem, unlinkFmeaRca } from "@/lib/actions/fmea";
 import { DETECTION_HINT, FMEA_SCALE, OCCURRENCE_HINT, SEVERITY_HINT, rpnOf, validateFmeaDraft } from "@/lib/rca/fmea.pure";
 import type { FmeaRow } from "@/lib/fmea-query";
+import { NX_DIALOG } from "@/components/design/design-actions";
 
 const SCORES = Array.from({ length: FMEA_SCALE.max }, (_, i) => String(i + 1));
 
@@ -124,12 +125,12 @@ export function FmeaDialog({ owners, meEmail, row, open: openProp, onOpenChange,
   return (
     <>
       {!controlled && (
-        <Button variant="primary" size="sm" className="gap-1.5 text-xs" onClick={() => setOpen(true)}>
-          <Plus className="h-3.5 w-3.5" aria-hidden="true" /> เพิ่มรายการ FMEA
-        </Button>
+        <button type="button" className="nxr-btn" onClick={() => setOpen(true)}>
+          <Plus aria-hidden="true" />เพิ่มรายการ FMEA
+        </button>
       )}
       <Dialog open={open} onOpenChange={(o) => { if (!pending) guardClose(o, setOpen); }}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+        <DialogContent className={`${NX_DIALOG} max-h-[90vh] overflow-y-auto sm:max-w-2xl`}>
           <DialogHeader>
             <DialogTitle>{row ? "รายการ FMEA" : "เพิ่มรายการ FMEA"}</DialogTitle>
             <DialogDescription>ประเมินความเสี่ยงของระบบ/พื้นที่: อะไรอาจพัง → กระทบอะไร → ให้คะแนน 1–10 ทั้ง 3 ด้าน (RPN = คูณกัน ยิ่งสูงยิ่งต้องรีบจัดการ)</DialogDescription>

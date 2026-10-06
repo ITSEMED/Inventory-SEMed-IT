@@ -42,6 +42,16 @@ export type RcaListItem = {
   id: number; caseNo: string; title: string; status: RcaStatus; ownerEmail: string; ownerName: string;
   assetLabel: string | null; createdAt: string; closedAt: string | null;
   actionTotal: number; actionSettled: number; overdueCount: number; awaitingCount: number;
+  /** จำนวนขั้นของ 5 Why ที่ตอบแล้ว และสรุปสาเหตุรากแล้วหรือยัง — จุดบอกความลึกของการวิเคราะห์บนการ์ด */
+  whyCount: number; hasRootCause: boolean;
+  /** yyyy-mm-dd (เวลาไทย) ของวันที่ปิดเรื่อง — ใช้นับช่วงเฝ้าดูหลังปิด */
+  closedDateKey: string | null;
+  /** ที่มาของเรื่อง: ชื่อเครื่อง หรือ "จากเหตุขัดข้อง"/"จากคำร้อง"/"จากใบซ่อม" */
+  sourceLabel: string | null;
+  /** มาตรการที่ไม่ถูกยกเลิก เรียงตามลำดับของเรื่อง — แถบมาตรการ 1 ช่องต่อ 1 ข้อ */
+  actionStates: { status: CapaStatus; overdue: boolean }[];
+  /** มีใบซ่อมใหม่หลังปิดเรื่อง ภายในช่วงเฝ้าดู */
+  recurred: boolean;
 };
 export type CapaListItem = {
   id: number; rcaCaseId: number; caseNo: string; caseTitle: string; caseStatus: RcaStatus;
@@ -50,8 +60,9 @@ export type CapaListItem = {
   /** ใช้ปุ่มขั้นถัดไป (CapaStepButton) ในแท็บมาตรการได้เลยโดยไม่ต้องเปิดเรื่อง */
   successCriteria: string | null; evidenceNote: string | null; attachmentCount: number;
 };
-export type ShouldDoRcaItem = { assetId: number; assetLabel: string; count: number; lastTicketNo: string; lastDateKey: string };
-export type RecurrenceItem = { caseId: number; caseNo: string; assetId: number; assetLabel: string; ticketNo: string; dateKey: string };
+/** dateKeys = วันที่ส่งซ่อมทุกครั้งในช่วงที่นับ (จุดบนแกนเวลา) */
+export type ShouldDoRcaItem = { assetId: number; assetLabel: string; count: number; lastTicketNo: string; lastDateKey: string; dateKeys: string[] };
+export type RecurrenceItem = { caseId: number; caseNo: string; assetId: number; assetLabel: string; ticketNo: string; dateKey: string; closedDateKey: string };
 
 export async function loadRcaOverview(viewerEmail: string | null) {
   const now = new Date();
@@ -61,7 +72,7 @@ export async function loadRcaOverview(viewerEmail: string | null) {
   const [cases, actions] = await Promise.all([
     prisma.rcaCase.findMany({
       where: { deletedAt: null },
-      include: { actions: { select: { status: true, dueDate: true } } },
+      include: { actions: { select: { status: true, dueDate: true }, orderBy: [{ sortOrder: "asc" }, { id: "asc" }] } },
       orderBy: { createdAt: "desc" },
     }),
     // ทุก query มาตรการต้องกรอง rcaCase.deletedAt: null (เรื่องในถังขยะต้องไม่โผล่ในแท็บมาตรการ/ตัวนับ)
@@ -81,6 +92,15 @@ export async function loadRcaOverview(viewerEmail: string | null) {
     actionSettled: c.actions.filter((a) => a.status === "verified").length,
     overdueCount: c.actions.filter((a) => isCapaOverdue({ status: a.status, dueDateKey: keyOfDate(a.dueDate) }, todayKey)).length,
     awaitingCount: c.actions.filter((a) => isAwaitingVerify(a)).length,
+    whyCount: Array.isArray(c.whys) ? (c.whys as { answer?: unknown }[]).filter((w) => typeof w?.answer === "string" && w.answer.trim()).length : 0,
+    hasRootCause: !!c.rootCause?.trim(),
+    closedDateKey: c.closedAt ? thDateKey(c.closedAt) : null,
+    sourceLabel: c.assetLabel ?? (c.incidentId ? "จากเหตุขัดข้อง" : c.repairRequestId ? "จากคำร้อง" : c.repairTicketId ? "จากใบซ่อม" : null),
+    // "เกินกำหนด" นับเฉพาะเรื่องที่อยู่ขั้นดำเนินมาตรการ (นิยามเดียวกับ CapaListItem.overdue ด้านล่าง)
+    actionStates: c.actions.filter((a) => a.status !== "cancelled").map((a) => ({
+      status: a.status, overdue: c.status === "actioning" && isCapaOverdue({ status: a.status, dueDateKey: keyOfDate(a.dueDate) }, todayKey),
+    })),
+    recurred: false, // เติมด้านล่างหลังคำนวณ "เกิดซ้ำหลังปิด"
   }));
 
   const actionItems: CapaListItem[] = actions.map((a) => ({
@@ -127,10 +147,17 @@ export async function loadRcaOverview(viewerEmail: string | null) {
     return a ? `${a.assetId} · ${a.deviceName ?? a.brand ?? ""}`.trim() : `เครื่อง #${id}`;
   };
   const caseNoOf = new Map(cases.map((c) => [c.id, c.caseNo]));
-  const shouldDo: ShouldDoRcaItem[] = repeats.map((r) => ({ assetId: r.assetId, assetLabel: label(r.assetId), count: r.count, lastTicketNo: r.lastTicketNo, lastDateKey: r.lastDateKey }));
+  const repeatSince = shiftDateKey(todayKey, -settings.repeatWindowDays);
+  const shouldDo: ShouldDoRcaItem[] = repeats.map((r) => ({
+    assetId: r.assetId, assetLabel: label(r.assetId), count: r.count, lastTicketNo: r.lastTicketNo, lastDateKey: r.lastDateKey,
+    dateKeys: events.filter((e) => e.assetId === r.assetId && e.dateKey >= repeatSince && e.dateKey <= todayKey).map((e) => e.dateKey).sort(),
+  }));
+  const closedKeyOf = new Map(closed.map((c) => [c.caseId, c.closedDateKey]));
+  const recurredIds = new Set(recur.map((r) => r.caseId));
+  for (const c of caseItems) c.recurred = recurredIds.has(c.id);
   const recurrences: RecurrenceItem[] = recur
     .filter((r) => !hasChild.has(r.caseId))
-    .map((r) => ({ caseId: r.caseId, caseNo: caseNoOf.get(r.caseId) ?? "", assetId: r.assetId, assetLabel: label(r.assetId), ticketNo: r.ticketNo, dateKey: r.dateKey }));
+    .map((r) => ({ caseId: r.caseId, caseNo: caseNoOf.get(r.caseId) ?? "", assetId: r.assetId, assetLabel: label(r.assetId), ticketNo: r.ticketNo, dateKey: r.dateKey, closedDateKey: closedKeyOf.get(r.caseId) ?? r.dateKey }));
 
   stats.recurrences = recurrences.length;
   return { todayKey, settings, cases: caseItems, actions: actionItems, stats, shouldDo, recurrences };
@@ -182,6 +209,8 @@ export async function loadRcaCase(caseNo: string) {
     rootCause: c.rootCause, ownerEmail: c.ownerEmail, ownerName: nm(c.ownerEmail) ?? c.ownerEmail,
     closeSummary: c.closeSummary, cancelReason: c.cancelReason,
     createdAt: c.createdAt.toISOString(), closedAt: c.closedAt?.toISOString() ?? null,
+    /** yyyy-mm-dd (เวลาไทย) ของวันที่ปิดเรื่อง — ใช้นับช่วงเฝ้าดูหลังปิดในหน้าเรื่อง */
+    closedDateKey: c.closedAt ? thDateKey(c.closedAt) : null,
     createdByName: nm(c.createdByEmail), closedByName: nm(c.closedByEmail),
     assetLabel: c.asset ? `${c.asset.assetId} · ${c.asset.deviceName ?? c.asset.brand ?? ""}`.trim() : c.assetLabel,
     assetKey: c.asset?.assetId ?? null,
