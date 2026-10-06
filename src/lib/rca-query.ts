@@ -195,6 +195,24 @@ export async function loadRcaCase(caseNo: string) {
       })
     : [];
 
+  // สัญญาณ "เสียอีกหลังปิดเรื่อง" — กติกาเดียวกับกระดานหน้า /rca (findRecurrenceAfterClose) ไม่งั้นกระดานบอกว่าเสียซ้ำ
+  // แต่หน้าเรื่องยังบอกว่า "เฝ้าดู" จนกว่าจะมีคนเปิดเรื่องลูก
+  let recurredAfterClose = false;
+  if (c.status === "closed" && c.assetId && c.closedAt) {
+    const [settings, after] = await Promise.all([
+      loadRcaSettings(),
+      prisma.repairTicket.findMany({
+        where: { assetId: c.assetId, deletedAt: null, status: { not: "cancelled" }, createdAt: { gte: c.closedAt } },
+        select: { ticketNo: true, assetId: true, createdAt: true, sentDate: true },
+      }),
+    ]);
+    recurredAfterClose = findRecurrenceAfterClose(
+      [{ caseId: c.id, assetId: c.assetId, closedDateKey: thDateKey(c.closedAt) }],
+      after.map((t) => ({ assetId: t.assetId, ticketNo: t.ticketNo, dateKey: thDateKey(t.sentDate ?? t.createdAt) })),
+      { watchDays: settings.recurrenceWatchDays, todayKey },
+    ).length > 0;
+  }
+
   const auditLog = await prisma.auditLog.findMany({
     where: { entityRef: caseNo, entity: { in: ["rca_case", "capa_action"] } },
     orderBy: { createdAt: "desc" },
@@ -218,6 +236,7 @@ export async function loadRcaCase(caseNo: string) {
     problemNote: c.problemNote ? { id: c.problemNote.id, rootCause: c.problemNote.rootCause } : null,
     parentCase: c.parentCase && !c.parentCase.deletedAt ? { caseNo: c.parentCase.caseNo, title: c.parentCase.title } : null,
     recurrences: c.recurrences,
+    recurredAfterClose,
     todayKey,
     actions: c.actions.map((a) => ({
       id: a.id, kind: a.kind, title: a.title, detail: a.detail, addressesCause: a.addressesCause,

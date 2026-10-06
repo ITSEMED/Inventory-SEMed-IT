@@ -92,7 +92,7 @@ export function RcaCaseNx({ data, owners, categories, fileUrls, meEmail, isAdmin
   const stage = caseStage({ status: data.status, closedDateKey: data.closedDateKey }, data.todayKey, watchDays);
   const blocker = caseBlocker({
     status: data.status, hasRootCause: !!data.rootCause?.trim(), actions: liveActions.map((a) => ({ status: a.status, overdue: a.overdue })),
-    closedDateKey: data.closedDateKey, recurred: data.recurrences.length > 0,
+    closedDateKey: data.closedDateKey, recurred: data.recurredAfterClose || data.recurrences.length > 0,
   }, data.todayKey, watchDays);
   const checklist = caseChecklist({ status: data.status, hasRootCause: !!data.rootCause?.trim(), actionStatuses: data.actions.map((a) => a.status) });
 
