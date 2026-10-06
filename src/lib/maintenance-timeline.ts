@@ -65,7 +65,7 @@ export function buildMaintenanceSteps(input: MaintenanceTimelineInput, now: Date
   const firstVisit = asDate(first?.visitDate);
   // "ช่างมาแล้ว" = มีรอบไหนที่เข้าจริงหรือเซ็นแล้ว ไม่ใช่แค่ถึงวันนัด
   const anyStarted = rounds.some((r) => !!r.startTime || !!r.signedAt);
-  const firstSigned = rounds.map((r) => asDate(r.signedAt)).find((d) => d != null) ?? null;
+  const lastSigned = asDate(rounds[rounds.length - 1]?.signedAt);
   const completed = asDate(input.completedDate);
   const isDone = input.status === "completed";
   const isCancelled = input.status === "cancelled";
@@ -73,14 +73,14 @@ export function buildMaintenanceSteps(input: MaintenanceTimelineInput, now: Date
   const reached = [
     true,
     isDone || anyStarted || dayReached(firstVisit, now),
-    isDone || firstSigned != null,
+    isDone || lastSigned != null,
     isDone,
   ];
 
   const labels = ["บันทึกใบงาน", "ช่างเข้าทำงาน", "เซ็นรับงาน", "เสร็จสิ้น"];
   const keys: MaintenanceStep["key"][] = ["created", "onsite", "signed", "done"];
   const lastVisit = asDate(rounds[rounds.length - 1]?.visitDate);
-  const times: (Date | null)[] = [created, firstVisit, firstSigned, completed ?? (isDone ? lastVisit : null)];
+  const times: (Date | null)[] = [created, firstVisit, lastSigned, completed ?? (isDone ? lastVisit : null)];
 
   return keys.map((key, i) => {
     let state: FlowStepState;

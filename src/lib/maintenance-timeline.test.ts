@@ -46,6 +46,15 @@ test("ช่างเซ็นแล้วแต่ยังไม่ปิด�
   );
 });
 
+test("หลายรอบ: รอบแรกเซ็นแล้วแต่รอบล่าสุดยังไม่เซ็น → ยังอยู่ที่ 'ช่างเข้าทำงาน' ไม่ข้ามไป 'เซ็นรับงาน'", () => {
+  const rounds = [
+    round({ roundNo: 1, visitDate: "2026-07-27", startTime: "09:30", endTime: "11:00", signedAt: "2026-07-27T04:04:00.000Z" }),
+    round({ roundNo: 2, visitDate: "2026-08-03", startTime: "13:42" }),
+  ];
+  assert.deepEqual(states({ ...base, rounds }), ["done", "active", "todo", "todo"]);
+  assert.equal(buildMaintenanceSteps({ ...base, rounds }, NOW)[2].at, null);
+});
+
 test("ปิดงานแล้ว: ทุกขั้นเสร็จหมด แม้ไม่มีลายเซ็น (ใบเก่าที่ไม่ได้เก็บลายเซ็น)", () => {
   assert.deepEqual(
     states({ ...base, status: "completed", completedDate: "2026-08-06" }),

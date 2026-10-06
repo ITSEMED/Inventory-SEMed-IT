@@ -42,6 +42,7 @@ const ENTITY: Record<string, { label: string; icon: typeof Package }> = {
   stock_item: { label: "คลังวัสดุ", icon: Boxes },
   stock: { label: "คลังวัสดุ", icon: Boxes },
   repair: { label: "งานซ่อม", icon: Wrench },
+  maintenance_visit: { label: "ช่างเข้าหน้างาน", icon: Wrench },
   repair_request: { label: "คำร้องแจ้งซ่อม", icon: Wrench },
   ticket: { label: "ใบซ่อม", icon: Ticket },
   ticket_upload: { label: "ไฟล์แนบใบซ่อม", icon: Ticket },

@@ -344,6 +344,8 @@ export async function uploadMaintenanceAttachment(
     await prisma.maintenanceAttachment.create({
       data: { visitId, filePath: path, fileName: file.name.slice(0, 200), contentType: file.type || null, kind: kind ?? null, uploadedByEmail: email },
     });
+    const visit = await prisma.maintenanceVisit.findUnique({ where: { id: visitId }, select: { visitNo: true } });
+    await logAudit({ entity: "maintenance_visit", entityId: visitId, entityRef: visit?.visitNo, action: "update", byEmail: email, summary: `แนบไฟล์: ${file.name.slice(0, 120)}` });
     revalidatePath("/maintenance");
     return { ok: true };
   } catch (e) {
@@ -353,10 +355,11 @@ export async function uploadMaintenanceAttachment(
 
 export async function removeMaintenanceAttachment(id: number): Promise<ActionResult> {
   try {
-    await requireCap("repair:update");
-    const att = await prisma.maintenanceAttachment.findUniqueOrThrow({ where: { id } });
+    const { email } = await requireCap("repair:update");
+    const att = await prisma.maintenanceAttachment.findUniqueOrThrow({ where: { id }, include: { visit: { select: { visitNo: true } } } });
     await removeObjects([att.filePath]).catch(() => {});
     await prisma.maintenanceAttachment.delete({ where: { id } });
+    await logAudit({ entity: "maintenance_visit", entityId: att.visitId, entityRef: att.visit.visitNo, action: "update", byEmail: email, summary: `ลบไฟล์แนบ: ${att.fileName ?? ""}`.trim() });
     revalidatePath("/maintenance");
     return { ok: true };
   } catch (e) {
