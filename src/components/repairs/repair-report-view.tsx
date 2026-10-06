@@ -79,7 +79,7 @@ export function RepairReportView({ rows, trend, periodLabel, rangeLabel, generat
   );
   // ปุ่มการ์ดตัวเลข — ฟังก์ชันธรรมดา ไม่ใช่ component (ประกาศ component ในตัว render จะ remount ทุกครั้ง)
   const pod = (tone: string, label: string, value: ReactNode, sub: string, target: ReportFocus | null, opts: { zero?: boolean; money?: boolean; progress?: number } = {}) => (
-    <button type="button" className={cn("nxrp-pod", `c-${tone}`, opts.zero && "zero")} aria-pressed={target ? on(target) : focus === null}
+    <button type="button" className={cn("nxrp-pod", `c-${tone}`, opts.zero && "zero")} aria-pressed={target ? on(target) : undefined}
       aria-label={`${label} ${typeof value === "string" || typeof value === "number" ? value : ""} กดเพื่อ${target ? "ดูเฉพาะรายการกลุ่มนี้" : "ดูรายการทั้งหมด"}`}
       onClick={() => (target ? pick(target) : (setFocus(null), listRef.current?.scrollIntoView({ block: "start" })))}>
       <span className="k">{label}</span>
