@@ -1,0 +1,398 @@
+<title>รายงานซ่อม nx แบบ B</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* เลย์เอาต์แบบ B "อ่านเป็นรายงาน": แถบช่วงเวลา + ปุ่ม PDF → บทสรุปเป็นประโยค + ตัวเลขหลัก 6 ตัว คู่กับ "งานจบอย่างไร" (แถบสัดส่วนสถานะและผลการซ่อม)
+   → กราฟ 12 เดือนใบเดียว (ซ่อม/เคลมซ้อนกัน + ค่าใช้จ่ายใต้แท่ง เดือนนอกช่วงจางลง) → ตารางไขว้ ประเภทอุปกรณ์ × ชนิดงาน → รายการงานจัดกลุ่มตามประเภทอุปกรณ์ */
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; }
+:root.dark { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding-inline: 16px; padding-block: 16px 56px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/* ───── src/styles/nx-theme.css ของจริงทั้งไฟล์ ───── */
+/*__NX_THEME__*/
+/* ───── src/components/service-desk/nx-requests.css ของจริงทั้งไฟล์ ───── */
+/*__NX_REQ__*/
+
+/* ───── โครงของ mockup (ไม่ใช่ส่วนของหน้า) ───── */
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; max-width: 1560px; margin: 0 auto 14px; }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); max-width: 64ch; }
+.mk-bar button { font: inherit; color: inherit; cursor: pointer; background: none; border: 0; }
+.mk-ctl { display: flex; gap: 8px; flex-wrap: wrap; }
+.mk-frame.on { display: grid; grid-template-columns: 272px minmax(0, 1fr); }
+.mk-side { display: none; }
+.mk-frame.on .mk-side { display: block; border-right: 1px solid var(--nx-line); color: var(--nx-muted); font-size: 13px; padding: 20px; }
+@media (max-width: 900px) { .mk-frame.on { display: block; } .mk-frame.on .mk-side { display: none; } }
+.nxr-bg { background: radial-gradient(70% 380px at 50% 0, var(--nx-halo), transparent 72%); }
+
+/* ───── ของหน้านี้ (ตัวย่อ nxrp-) ───── */
+.nxrp ::selection { background: color-mix(in srgb, var(--nx-info) 32%, transparent); }
+.nxrp-id { font-family: var(--nx-mono); font-size: 13px; }
+.nxrp h2 { margin: 0; font-size: 14px; font-weight: 500; color: var(--nx-muted); }
+
+/* แถบเครื่องมือ */
+.nxrp-bar { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: center; justify-content: space-between; }
+.nxrp-period { display: flex; flex-wrap: wrap; gap: 8px; }
+.nxrp-out { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.nasx .nxrp-sel, .nxrp-sel { min-height: 40px; padding: 0 32px 0 14px; border-radius: 20px; border: 1px solid var(--nx-line-hi); background-color: rgb(var(--nx-w) / 0.04); color: var(--nx-text); font: inherit; font-size: 13.5px; appearance: none; cursor: pointer; background-image: linear-gradient(45deg, transparent 50%, var(--nx-muted) 50%), linear-gradient(135deg, var(--nx-muted) 50%, transparent 50%); background-position: calc(100% - 17px) 17px, calc(100% - 12px) 17px; background-size: 5px 5px; background-repeat: no-repeat; }
+.nxrp-out .nxr-btn { min-height: 40px; padding: 0 16px; font-size: 13.5px; }
+.nxrp-out .nxr-btn svg { width: 15px; height: 15px; }
+.nxrp-custom { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
+.nxrp-custom[hidden] { display: none; }
+.nxrp-custom label { display: grid; gap: 4px; font-size: 13px; color: var(--nx-muted); }
+.nasx .nxrp-custom input, .nxrp-custom input { font: inherit; font-size: 14px; color: var(--nx-text); min-height: 40px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.04); color-scheme: inherit; }
+
+/* บทสรุป + งานจบอย่างไร */
+.nxrp-top { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 20px; align-items: stretch; }
+.nxrp-lead { display: grid; gap: 18px; align-content: start; padding: 26px 28px; }
+.nxrp-lead header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; font-size: 13.5px; color: var(--nx-muted); }
+.nxrp-lead header b { font-weight: 500; color: var(--nx-text); }
+.nxrp-say { margin: 0; font-size: clamp(19px, 2.1cqi, 24px); font-weight: 300; line-height: 1.55; letter-spacing: -0.005em; max-width: 34em; text-wrap: pretty; color: var(--nx-soft); }
+.nxrp-say b { font-weight: 500; color: var(--nx-text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.nxrp-keys { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; margin: 0; border-top: 1px solid var(--nx-line); }
+.nxrp-keys div { display: grid; gap: 2px; padding: 14px 16px 12px 0; border-bottom: 1px solid var(--nx-line); }
+.nxrp-keys div:nth-child(n+4) { border-bottom: 0; padding-bottom: 0; }
+.nxrp-keys dt { font-size: 13px; color: var(--nx-muted); }
+.nxrp-keys dd { margin: 0; font-size: 22px; font-weight: 400; line-height: 1.2; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.nxrp-end { display: grid; gap: 20px; align-content: start; padding: 26px 28px; }
+.nxrp-stack { display: flex; gap: 3px; height: 14px; border-radius: 7px; overflow: hidden; margin-top: 10px; }
+.nxrp-stack i { flex: var(--v) 1 0; min-width: 4px; background: var(--c); }
+.nxrp-leg { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; font-size: 14px; }
+.nxrp-leg li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 10px; align-items: baseline; }
+.nxrp-leg li::before { content: ""; width: 9px; height: 9px; border-radius: 3px; background: var(--c); align-self: center; }
+.nxrp-leg span { color: var(--nx-soft); }
+.nxrp-leg b { font-weight: 500; font-variant-numeric: tabular-nums; }
+.nxrp-leg em { font-style: normal; min-width: 40px; text-align: right; font-size: 13px; color: var(--nx-muted); font-variant-numeric: tabular-nums; }
+.nxrp-leg li.zero { opacity: .5; }
+.nxrp-empty { display: grid; place-content: center; min-height: 110px; font-size: 14px; color: var(--nx-muted); text-align: center; }
+
+/* ส่วนสรุป — ใช้ชิ้นส่วนกราฟิกแบบเดียวกับหน้า Dashboard (nxd-pod · nxd-ringwrap/nxd-rows · nxd-bar) */
+.nxrp-sum { display: grid; gap: 20px; }
+.nxrp-title { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 6px 24px; }
+.nxrp-title h1 { margin: 0; font-size: clamp(22px, 2.6cqi, 28px); font-weight: 400; letter-spacing: -0.01em; }
+.nxrp-title p { margin: 6px 0 0; font-size: 14px; color: var(--nx-muted); }
+.nxrp-title p b { font-weight: 500; color: var(--nx-text); }
+.nxrp-pods { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.nxrp-pod { position: relative; overflow: hidden; padding: 20px; border-radius: 22px; border: 1px solid var(--nx-line); background: linear-gradient(180deg, var(--nx-card-a), var(--nx-card-b)); box-shadow: inset 0 1px 0 var(--nx-card-edge); display: grid; gap: 8px; align-content: start; min-width: 0; }
+.nxrp-pod::after { content: ""; position: absolute; right: -30px; top: -30px; width: 110px; height: 110px; border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, var(--c) 35%, transparent), transparent); opacity: 0.7; pointer-events: none; }
+.nxrp-pod .k { display: flex; align-items: center; gap: 8px; color: var(--nx-muted); font-size: 13.5px; }
+.nxrp-pod .k::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--c); box-shadow: 0 0 10px var(--c); }
+.nxrp-pod .v { font-weight: 200; font-size: clamp(44px, 5.4cqi, 60px); line-height: 1; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.nxrp-pod .v.m { font-size: clamp(32px, 3.9cqi, 44px); line-height: 1.36; letter-spacing: -0.03em; }
+.nxrp-pod .s { color: var(--nx-soft); font-size: 13.5px; line-height: 1.5; }
+.nxrp-pod .mini { height: 6px; border-radius: 99px; background: rgb(var(--nx-w) / 0.1); overflow: hidden; margin-top: 2px; }
+.nxrp-pod .mini i { display: block; height: 100%; border-radius: inherit; background: var(--c); box-shadow: 0 0 10px var(--c); }
+.nxrp-pod.zero .v { color: var(--nx-muted); }
+.nxrp .c-ok { --c: var(--nx-ok); } .nxrp .c-warn { --c: var(--nx-warn); } .nxrp .c-crit { --c: var(--nx-crit); } .nxrp .c-info { --c: var(--nx-info); }
+.nxrp-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: stretch; }
+.nxrp-c { display: grid; gap: 20px; align-content: start; padding: 24px 28px; }
+.nxrp-ringrow { display: grid; grid-template-columns: 172px minmax(0, 1fr); gap: 28px; align-items: center; }
+.nxrp-ring { position: relative; }
+.nxrp-ring svg { display: block; width: 100%; height: auto; overflow: visible; }
+.nxrp-ring > div { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; pointer-events: none; }
+.nxrp-ring b { font-weight: 200; font-size: 40px; letter-spacing: -0.03em; line-height: 1; }
+.nxrp-ring span { color: var(--nx-muted); font-size: 13px; margin-top: 6px; }
+.nxrp-rows { display: grid; font-size: 14px; }
+.nxrp-rows div { display: flex; align-items: center; gap: 12px; padding: 11px 0; border-top: 1px solid var(--nx-line); }
+.nxrp-rows div:first-child { border-top: 0; }
+.nxrp-rows i { width: 10px; height: 8px; border-radius: 4px; flex: none; }
+.nxrp-rows span { color: var(--nx-soft); flex: 1; }
+.nxrp-rows b { font-weight: 500; font-variant-numeric: tabular-nums; }
+.nxrp-rows em { font-style: normal; color: var(--nx-muted); font-size: 13px; width: 44px; text-align: right; font-variant-numeric: tabular-nums; }
+.nxrp-bars { display: grid; gap: 12px; }
+.nxrp-barrow { display: grid; grid-template-columns: minmax(0, 116px) minmax(0, 1fr) 28px; gap: 14px; align-items: center; font-size: 14px; }
+.nxrp-barrow > span:first-child { color: var(--nx-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nxrp-barrow .t { height: 14px; border-radius: 99px; background: rgb(var(--nx-w) / 0.07); overflow: hidden; }
+.nxrp-barrow .t i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--nx-fill-a), var(--nx-fill-b)); box-shadow: 0 0 14px rgb(var(--nx-w) / 0.2); }
+.nxrp-barrow b { font-weight: 500; text-align: right; font-variant-numeric: tabular-nums; }
+.nxrp-barrow.zero { opacity: .5; }
+.nxrp-top1 { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 16px; align-items: baseline; padding-top: 18px; border-top: 1px solid var(--nx-line); }
+.nxrp-top1 span { grid-column: 1 / -1; font-size: 13px; color: var(--nx-muted); }
+.nxrp-top1 b { font-size: 18px; font-weight: 500; }
+.nxrp-top1 em { font-style: normal; font-size: 14px; color: var(--nx-soft); font-variant-numeric: tabular-nums; text-align: right; }
+@container nxr (max-width: 1000px) { .nxrp-pods { grid-template-columns: repeat(2, minmax(0, 1fr)); } .nxrp-two { grid-template-columns: minmax(0, 1fr); } }
+@container nxr (max-width: 560px) {
+  .nxrp-pod { padding: 16px; } .nxrp-c { padding: 20px 16px; }
+  .nxrp-ringrow { grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 18px; } .nxrp-ring { width: 168px; } .nxrp-rows { width: 100%; }
+  .nxrp-barrow { grid-template-columns: minmax(0, 100px) minmax(0, 1fr) 24px; gap: 10px; }
+  .nxrp-top1 { grid-template-columns: minmax(0, 1fr); } .nxrp-top1 em { text-align: left; }
+}
+
+/* กราฟ 12 เดือน */
+.nxrp-trend { display: grid; gap: 18px; padding: 24px 28px; }
+.nxrp-trend header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 20px; align-items: baseline; }
+.nxrp-key { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: var(--nx-muted); }
+.nxrp-key span { display: inline-flex; align-items: center; gap: 7px; }
+.nxrp-key span::before { content: ""; width: 9px; height: 9px; border-radius: 3px; background: var(--c); }
+.nxrp-months { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 8px; align-items: end; }
+.nxrp-mo { display: grid; grid-template-rows: auto 148px auto auto; gap: 6px; justify-items: center; min-width: 0; }
+.nxrp-mo.out { opacity: .38; }
+.nxrp-mo b { font-weight: 400; font-size: 13px; color: var(--nx-soft); font-variant-numeric: tabular-nums; }
+.nxrp-mo .bar { align-self: end; width: 100%; max-width: 52px; height: var(--h); min-height: 3px; display: flex; flex-direction: column; gap: 2px; border-radius: 8px 8px 3px 3px; overflow: hidden; background: rgb(var(--nx-w) / 0.1); }
+.nxrp-mo .bar i { flex: var(--v) 1 0; background: var(--c); }
+.nxrp-mo .bar i.rp { background: linear-gradient(0deg, var(--nx-fill-a), var(--nx-fill-b)); box-shadow: 0 0 14px rgb(var(--nx-w) / 0.2); }
+.nxrp-mo span { font-size: 13px; color: var(--nx-muted); white-space: nowrap; }
+.nxrp-mo em { font-style: normal; font-size: 13px; color: var(--nx-soft); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.nxrp-mo.in span { color: var(--nx-text); }
+
+/* ตารางไขว้ + รายการ */
+.nxrp-box { border-radius: 24px; border: 1px solid var(--nx-line); background: linear-gradient(180deg, var(--nx-card-a), var(--nx-card-b)); box-shadow: inset 0 1px 0 var(--nx-top-hi), var(--nx-sh-1); overflow: hidden; }
+.nxrp-bh { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px; padding: 18px 24px 14px; }
+.nxrp-bh span { font-size: 13.5px; color: var(--nx-muted); }
+.nxrp-scroll { overflow-x: auto; }
+.nxrp-x { width: 100%; min-width: 520px; border-collapse: collapse; font-size: 14px; }
+.nxrp-x th, .nxrp-x td { padding: 11px 14px; text-align: right; border-top: 1px solid var(--nx-line); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.nxrp-x th:first-child, .nxrp-x td:first-child { text-align: left; padding-left: 24px; } .nxrp-x th:last-child, .nxrp-x td:last-child { padding-right: 24px; }
+.nxrp-x thead th { font-size: 13px; font-weight: 500; color: var(--nx-muted); }
+.nxrp-x tbody th { font-weight: 400; }
+.nxrp-x td.z { color: var(--nx-muted); opacity: .6; }
+.nxrp-x td.sum, .nxrp-x tfoot td, .nxrp-x tfoot th { font-weight: 500; }
+.nxrp-x tfoot td, .nxrp-x tfoot th { border-top: 1px solid var(--nx-line-hi); }
+.nxrp-x .share { display: inline-block; width: 64px; height: 6px; margin-left: 12px; border-radius: 3px; background: rgb(var(--nx-w) / 0.08); vertical-align: middle; overflow: hidden; }
+.nxrp-x .share::after { content: ""; display: block; height: 100%; width: var(--p); background: rgb(var(--nx-w) / 0.4); }
+
+.nxrp-tbl { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 14px; }
+.nxrp-tbl thead th { padding: 10px 14px; text-align: left; font-size: 13px; font-weight: 500; color: var(--nx-muted); border-top: 1px solid var(--nx-line); white-space: nowrap; }
+.nxrp-tbl td { padding: 12px 14px; border-top: 1px solid var(--nx-line); vertical-align: middle; min-width: 0; }
+.nxrp-tbl th:first-child, .nxrp-tbl td:first-child { padding-left: 24px; } .nxrp-tbl th:last-child, .nxrp-tbl td:last-child { padding-right: 24px; }
+.nxrp-tbl tr.grp th { padding: 16px 24px 10px; text-align: left; font-size: 14px; font-weight: 500; color: var(--nx-text); border-top: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.03); }
+.nxrp-tbl tr.grp th span { float: right; font-weight: 400; font-size: 13.5px; color: var(--nx-soft); font-variant-numeric: tabular-nums; }
+.nxrp-tbl tr.row { position: relative; cursor: pointer; transition: background .15s; }
+.nxrp-tbl tr.row:hover { background: rgb(var(--nx-w) / 0.04); }
+.nxrp-tbl tr.off td { color: var(--nx-muted); } .nxrp-tbl tr.off .c-m b { font-weight: 400; color: var(--nx-soft); }
+.nxrp-tbl .w-no { width: 162px; } .nxrp-tbl .w-d { width: 178px; } .nxrp-tbl .w-c { width: 104px; } .nxrp-tbl .w-s { width: 190px; }
+.nxrp-tbl th.r, .nxrp-tbl td.r { text-align: right; }
+.nxrp-tbl .c-no a { color: var(--nx-text); text-decoration: underline; text-decoration-color: var(--nx-line-hi); text-underline-offset: 4px; }
+.nxrp-tbl .c-no a::after { content: ""; position: absolute; inset: 0; }
+.nxrp-tbl .c-m b { display: block; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nxrp-tbl .c-m p { margin: 4px 0 0; display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; font-size: 13px; color: var(--nx-muted); }
+.nxrp-tbl .num { font-size: 13.5px; color: var(--nx-soft); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.nxrp-tbl td.r.num { font-size: 14.5px; color: var(--nx-text); }
+.nxrp-dash { color: var(--nx-muted); }
+.nxrp-pill { display: inline-flex; align-items: center; gap: 7px; font-size: 13.5px; white-space: nowrap; }
+.nxrp-pill::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--c, var(--nx-muted)); flex: none; }
+.nxrp-o { display: block; margin-top: 2px; padding-left: 15px; font-size: 13px; color: var(--nx-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nxrp-none { padding: 56px 20px; text-align: center; color: var(--nx-muted); font-size: 14px; display: grid; gap: 6px; justify-items: center; }
+.nxrp-none b { font-weight: 500; font-size: 16px; color: var(--nx-text); }
+
+/* รายการงานซ่อม — แต่ละเรื่องมีคอลัมน์ของตัวเอง (อาการ · อุปกรณ์ · ร้าน · ช่วงเวลา · ค่าใช้จ่าย · สถานะ) ไม่ต่อกันในบรรทัดเดียว */
+.nxrp-list { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 14px; }
+.nxrp-list thead th { padding: 12px 16px; text-align: left; font-size: 13px; font-weight: 500; color: var(--nx-muted); border-top: 1px solid var(--nx-line); white-space: nowrap; }
+.nxrp-list td { padding: 18px 16px; border-top: 1px solid var(--nx-line); vertical-align: top; min-width: 0; line-height: 1.45; }
+.nxrp-list th:first-child, .nxrp-list td:first-child { padding-left: 24px; } .nxrp-list th:last-child, .nxrp-list td:last-child { padding-right: 24px; }
+.nxrp-list .w-no { width: 142px; } .nxrp-list .w-a { width: 17%; } .nxrp-list .w-v { width: 12%; } .nxrp-list .w-d { width: 118px; } .nxrp-list .w-c { width: 116px; } .nxrp-list .w-s { width: 148px; }
+.nxrp-list th.r, .nxrp-list td.r { text-align: right; }
+.nxrp-list tr.grp th { padding: 16px 24px 12px; text-align: left; font-size: 14.5px; font-weight: 500; color: var(--nx-text); border-top: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.035); }
+.nxrp-list tr.grp th span { float: right; font-weight: 400; font-size: 13.5px; color: var(--nx-soft); font-variant-numeric: tabular-nums; }
+.nxrp-list tr.row { position: relative; cursor: pointer; transition: background .15s; }
+.nxrp-list tr.row:hover { background: rgb(var(--nx-w) / 0.04); }
+.nxrp-list .c-no a { color: var(--nx-text); text-decoration: underline; text-decoration-color: var(--nx-line-hi); text-underline-offset: 4px; }
+.nxrp-list .c-no a::after { content: ""; position: absolute; inset: 0; }
+.nxrp-list .c-m b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-weight: 500; font-size: 14.5px; }
+.nxrp-list .c-m .nxr-tag { display: inline-block; margin-top: 8px; }
+.nxrp-list .c-a b { display: block; font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nxrp-list .c-a > span { display: block; margin-top: 4px; font-size: 13px; color: var(--nx-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nxrp-list .c-v { color: var(--nx-soft); overflow-wrap: anywhere; }
+.nxrp-list .c-d span { display: block; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--nx-soft); }
+.nxrp-list .c-d .to { margin-top: 4px; font-size: 13px; color: var(--nx-muted); }
+.nxrp-list .c-c { font-size: 14.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.nxrp-list .c-c .nxrp-dash { font-size: 13px; }
+.nxrp-list .k, .nxrp-list .c-d span.k { display: none; }
+.nxrp-list tr.off td, .nxrp-list tr.off .c-a b, .nxrp-list tr.off .c-d span { color: var(--nx-muted); }
+.nxrp-list tr.off .c-m b { font-weight: 400; color: var(--nx-soft); }
+.nxrp-list .nxrp-o { display: block; white-space: normal; }
+/* เนื้อหา ≤1000px: แถวกลายเป็นการ์ด — หัวข้อย่อยกำกับทุกค่า ไม่ต้องเดาว่าอะไรคืออะไร */
+@container nxr (max-width: 1000px) {
+  .nxrp-list, .nxrp-list tbody { display: block; } .nxrp-list thead { display: none; }
+  .nxrp-list tr.grp { display: block; } .nxrp-list tr.grp th { display: block; }
+  .nxrp-list tr.row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 20px; padding: 18px 24px; border-top: 1px solid var(--nx-line); align-items: start; }
+  .nxrp-list td, .nxrp-list td:first-child, .nxrp-list td:last-child { display: block; padding: 0; border: 0; }
+  .nxrp-list .c-no { grid-column: 1 / 3; grid-row: 1; } .nxrp-list .c-s { grid-column: 3; grid-row: 1; justify-self: end; text-align: right; }
+  .nxrp-list .c-m { grid-column: 1 / -1; } .nxrp-list .c-a { grid-column: 1 / -1; }
+  .nxrp-list td.r { text-align: left; }
+  .nxrp-list .k, .nxrp-list .c-c::before { display: block; margin-bottom: 3px; font-size: 13px; color: var(--nx-muted); }
+  .nxrp-list .c-c::before { content: "ค่าใช้จ่าย"; }
+  .nxrp-list .c-d span { display: inline; } .nxrp-list .c-d .to { margin: 0 0 0 6px; } .nxrp-list .c-d span.k { display: block; }
+  .nxrp-list .nxrp-o { padding-left: 0; }
+}
+@container nxr (max-width: 620px) {
+  .nxrp-list tr.row { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 16px; gap: 10px 16px; }
+  .nxrp-list .c-no { grid-column: 1; } .nxrp-list .c-s { grid-column: 2; }
+  .nxrp-list .c-v { grid-column: 1; grid-row: 4; } .nxrp-list .c-c { grid-column: 2; grid-row: 4; } .nxrp-list .c-d { grid-column: 1 / -1; grid-row: 5; }
+  .nxrp-list tr.grp th { padding: 14px 16px 10px; }
+}
+@container nxr (max-width: 1100px) {
+  .nxrp-tbl .w-no { width: 150px; } .nxrp-tbl .w-d { width: 164px; } .nxrp-tbl .w-c { width: 92px; } .nxrp-tbl .w-s { width: 132px; }
+  .nxrp-o { display: none; }
+  .nxrp-mo em { font-size: 12px; }
+}
+@container nxr (max-width: 900px) {
+  .nxrp-top { grid-template-columns: minmax(0, 1fr); }
+  .nxrp-months { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 18px 8px; }
+  .nxrp-mo { grid-template-rows: auto 96px auto auto; }
+}
+@container nxr (max-width: 720px) {
+  .nxrp-lead, .nxrp-end, .nxrp-trend { padding: 20px 16px; }
+  .nxrp-keys { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .nxrp-keys div:nth-child(n+4) { border-bottom: 1px solid var(--nx-line); padding-bottom: 12px; } .nxrp-keys div:nth-child(n+5) { border-bottom: 0; padding-bottom: 0; }
+  .nxrp-bh { padding: 16px 16px 12px; }
+  .nxrp-x th:first-child, .nxrp-x td:first-child { padding-left: 16px; } .nxrp-x th:last-child, .nxrp-x td:last-child { padding-right: 16px; }
+  .nxrp-tbl, .nxrp-tbl tbody { display: block; } .nxrp-tbl thead { display: none; }
+  .nxrp-tbl tr.grp { display: block; } .nxrp-tbl tr.grp th { display: block; padding: 14px 16px 10px; }
+  .nxrp-tbl tr.row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; padding: 14px 16px; border-top: 1px solid var(--nx-line); align-items: baseline; }
+  .nxrp-tbl td, .nxrp-tbl td:first-child, .nxrp-tbl td:last-child { display: block; padding: 0; border: 0; }
+  .nxrp-tbl .c-no { grid-column: 1; grid-row: 1; } .nxrp-tbl .c-s { grid-column: 2; grid-row: 1; justify-self: end; }
+  .nxrp-tbl .c-m { grid-column: 1 / -1; } .nxrp-tbl .c-m b { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-size: 15px; }
+  .nxrp-tbl .c-d { grid-column: 1; grid-row: 3; } .nxrp-tbl td.r { grid-column: 2; grid-row: 3; }
+  .nxrp-period .nxr-chip, .nxrp-out .nxr-btn, .nxrp-sel, .nxrp-out .nx-seg button { min-height: 44px; }
+  .nxrp-out { width: 100%; } .nxrp-out .nxr-btn { flex: 1 1 auto; }
+}
+</style>
+
+<div class="nxs">
+  <div class="mk-bar">
+    <p><b style="color:var(--nx-warn);font-weight:500">แบบ B (ปรับ)</b> · <b style="color:var(--nx-text);font-weight:500">รายงานงานซ่อม / บำรุงรักษา</b> แบบอ่านเป็นรายงาน — ตัวเลขหลัก 4 ใบ · วงแหวนงานจบอย่างไร · แถบผลการซ่อม (ชิ้นส่วนกราฟิกชุดเดียวกับหน้า Dashboard) · กราฟ 12 เดือนใบเดียว · ตารางไขว้ประเภทอุปกรณ์กับชนิดงาน · รายการเรียงตามวันที่ สลับเป็นจัดกลุ่มตามประเภทได้ · ข้อมูลจริง ณ 6 ต.ค. 2569 (เปิดไว้ที่ "ปีนี้")</p>
+    <div class="mk-ctl">
+      <div class="nx-seg" role="group" aria-label="โหมดสี"><button type="button" id="m-light" aria-pressed="false">สว่าง</button><button type="button" id="m-dark" aria-pressed="true">มืด</button></div>
+      <div class="nx-seg" role="group" aria-label="กรอบแอป"><button type="button" id="fr" aria-pressed="false">ดูในกรอบแอป (เมนู 272px)</button></div>
+    </div>
+  </div>
+  <div class="mk-frame" id="frame">
+    <aside class="mk-side" aria-hidden="true">แถบเมนูของแอป<br>(กว้าง 272px)</aside>
+    <div class="nasx nxr-bg">
+      <div class="nxr nxrp">
+        <div class="nxr-wrap nx-enter">
+          <div class="nxrp-bar">
+            <div class="nxrp-period" role="group" aria-label="ช่วงเวลาของรายงาน" id="period"></div>
+            <div class="nxrp-out">
+              <select class="nxrp-sel" aria-label="ขนาดตัวอักษรใน PDF" id="pt"><option>ตัวอักษรเล็ก 8pt</option><option selected>ตัวอักษรปกติ 9pt</option><option>ตัวอักษรใหญ่ 10pt</option></select>
+              <div class="nx-seg" role="group" aria-label="โหมดสีของ PDF"><button type="button" id="ink-c" aria-pressed="true">สี</button><button type="button" id="ink-s" aria-pressed="false">ประหยัดหมึก</button></div>
+              <button type="button" class="nxr-btn" data-x><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v7H6z"/></svg>พิมพ์</button>
+              <button type="button" class="nxr-btn pri" data-x><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 21h16"/></svg>ดาวน์โหลด PDF</button>
+            </div>
+          </div>
+          <div class="nxrp-custom nx-still" id="custom" hidden>
+            <label>ตั้งแต่วันที่<input type="date" id="cf" value="2026-08-01"></label>
+            <label>ถึงวันที่<input type="date" id="ct" value="2026-08-31"></label>
+            <button type="button" class="nxr-btn" id="capply" style="min-height:40px;padding:0 18px">ใช้ช่วงนี้</button>
+          </div>
+
+          <div class="nxrp-sum" id="top"></div>
+          <section class="nx-card nxrp-trend" id="trend"></section>
+          <section class="nxrp-box nx-still" id="cross"></section>
+          <section class="nxrp-box nx-still" id="list"></section>
+          <div class="nxr-toast nx-still" id="toast" role="status" hidden></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id),R=document.documentElement;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const MON=["ม.ค.","ก.พ.","มี.ค.","เม.ย.","พ.ค.","มิ.ย.","ก.ค.","ส.ค.","ก.ย.","ต.ค.","พ.ย.","ธ.ค."];
+const TODAY=new Date(2026,9,6);
+const TYPE={internal:"ซ่อมภายใน",repair:"ส่งซ่อมนอก",claim:"เคลม"},TYPES=["internal","repair","claim"];
+const ST={open:["รอส่ง","var(--nx-info)"],in_progress:["กำลังซ่อม","var(--nx-warn)"],waiting_parts:["รออะไหล่","var(--nx-warn)"],returned:["รับคืนแล้ว","var(--nx-ok)"],cancelled:["ยกเลิก","var(--nx-muted)"]};
+const OUT={repaired:"ซ่อมสำเร็จ",replaced:"ได้ของทดแทน (S/N ใหม่)",unrepairable:"ซ่อมไม่ได้ / ชำรุดถาวร",returned_unfixed:"คืนสภาพเดิม ไม่ได้ซ่อม"};
+const PERIOD=[["today","วันนี้"],["week","สัปดาห์นี้"],["month","เดือนนี้"],["quarter","ไตรมาสนี้"],["year","ปีนี้"],["fiscal","ปีงบประมาณ"],["custom","กำหนดเอง"]];
+// ข้อมูลจริง ณ 6 ต.ค. 2569 — [เลขที่, รหัสอุปกรณ์, ชื่ออุปกรณ์, ชนิด, อาการ, ร้าน, วันส่ง, วันรับคืน, วันเปิดใบ, ค่าใช้จ่าย, สถานะ, ผลการซ่อม, ประเภทอุปกรณ์]
+const ROWS=[
+ ["RP-2569-0023","14001005","PC-40-05","internal","พาวเวอร์ซัพพลายเสีย",null,"2026-09-18","2026-09-18","2026-09-18",1810,"returned","repaired","เครื่องคอมพิวเตอร์"],
+ ["RP-2569-0022","4171","WD","claim","มีเสียงจานหมุน เสียบไม่ขึ้น","Advice","2026-08-27","2026-09-15","2026-08-27",0,"returned","replaced","อุปกรณ์เสริม"],
+ ["RP-2569-0021","4169","WD","claim","เสียบไม่ขึ้น มีเสียงจานหมุน","Advice","2026-08-27","2026-09-15","2026-08-27",0,"returned","replaced","อุปกรณ์เสริม"],
+ ["RP-2569-0020","4119","WD","claim","เสียบไม่ขึ้น มีเสียงจานหมุน","Advice","2026-08-27","2026-09-15","2026-08-27",0,"returned","replaced","อุปกรณ์เสริม"],
+ ["RP-2569-0019","4248","External HDD","claim","เสียบไม่ขึ้น มีเสียงจานหมุน","Advice","2026-08-27","2026-09-15","2026-08-27",0,"returned","replaced","อุปกรณ์เสริม"],
+ ["RP-2569-0018","11301003","PC-13-03","claim","ADATA SU650 — S/N 4O4521172782 — เขียน อ่านช้า ผิดปกติ","Advice","2026-08-26","2026-09-15","2026-08-26",0,"returned","replaced","เครื่องคอมพิวเตอร์"],
+ ["RP-2569-0017","5066","เครื่องสำรองไฟ","internal","แบตเตอรี่เสื่อมสภาพ",null,"2026-08-25",null,"2026-08-25",null,"waiting_parts",null,"เครื่องสำรองไฟ"],
+ ["RP-2569-0016","11301003","PC-13-03","internal","ADATA SU650 — S/N 4O4521172782 — อ่านช้าค้างบ่อย","Advice","2026-08-25","2026-08-25","2026-08-25",2250,"returned","replaced","เครื่องคอมพิวเตอร์"],
+ ["RP-2569-0015","11301003","PC-13-03","internal","SSD เสีย",null,"2026-08-25",null,"2026-08-25",null,"cancelled",null,"เครื่องคอมพิวเตอร์"],
+ ["RP-2569-0014","14073","TSC","internal","หัวพิมพ์ความร้อนเสีย",null,"2026-08-24",null,"2026-08-24",null,"cancelled",null,"เครื่องพิมพ์"],
+ ["RP-2569-0013","14072","TSC","internal","หัวพิมพ์ความร้อนเสีย",null,"2026-08-24","2026-08-25","2026-08-24",1250,"returned","repaired","เครื่องพิมพ์"],
+ ["RP-2569-0012","14071","TSC","internal","หัวพิมพ์ความร้อนเสีย",null,"2026-08-24","2026-09-01","2026-08-24",1250,"returned","repaired","เครื่องพิมพ์"],
+ ["RP-2569-0011","5065","เครื่องสำรองไฟ","internal","แบตเสื่อม",null,"2026-08-24","2026-07-06","2026-08-24",1890,"returned","repaired","เครื่องสำรองไฟ"],
+ ["RP-2569-0010","5064","เครื่องสำรองไฟ","internal","เปลี่ยนแบตเตอรี่",null,"2026-08-24","2026-07-06","2026-08-24",3520,"returned","repaired","เครื่องสำรองไฟ"],
+ ["RP-2569-0009","14045","Canon","repair","ปริ้นไม่ออก","บริษัท พรินเตอร์ เซอร์วิส จำกัด","2026-08-11","2025-06-06","2026-08-11",3500,"returned",null,"เครื่องพิมพ์"],
+ ["RP-2569-0008","14068","Canon","internal","อาการปริ้นแผ่นแรกได้ปกติ พอขึ้นแผ่นที่สองได้ครึ่งแผ่นก็ค้าง",null,"2026-08-11","2026-08-11","2026-08-11",39,"returned",null,"เครื่องพิมพ์"],
+ ["RP-2569-0007","11001001","PC-10-01","repair","เสีย","Advice","2026-07-26",null,"2026-07-26",null,"cancelled",null,"เครื่องคอมพิวเตอร์"],
+ ["RP-2569-0006","5063","เครื่องสำรองไฟห้องเซิฟเวอร์","internal","แบตเตอรี่เสื่อมสภาพการใช้งานเนื่องจากอายุเกิน 2 ปี","ซ่อมเอง","2026-07-25","2026-07-25","2026-07-25",2880,"returned",null,"เครื่องสำรองไฟ"],
+ ["RP-2569-0005","5063","เครื่องสำรองไฟห้องเซิฟเวอร์","claim","แบตเตอรี่เสื่อมสภาพการใช้งานเนื่องจากอายุเกิน 2 ปี","ซ่อมเอง","2026-07-25",null,"2026-07-25",null,"cancelled",null,"เครื่องสำรองไฟ"],
+ ["RP-2569-0004","11011","FL1-03","repair","Hardware — ....",null,"2026-07-23",null,"2026-07-23",null,"cancelled",null,"Access Point Wifi"],
+ ["RP-2569-0003","11001001","PC-10-01","repair","เสีย","ก","2026-07-23",null,"2026-07-23",null,"cancelled",null,"เครื่องคอมพิวเตอร์"],
+ ["RP-2569-0002","11001001","PC-10-01","repair","พัง","advice","2026-07-23",null,"2026-07-23",null,"cancelled",null,"เครื่องคอมพิวเตอร์"],
+ ["RP-2569-0001","11002001","LG","repair","เปิดไม่ติด","advice","2026-07-14",null,"2026-07-14",null,"cancelled",null,"จอมอนิเตอร์"]
+].map(a=>({no:a[0],aid:a[1],lab:a[2],type:a[3],t:a[4],vend:a[5],s:new Date(a[6]+"T00:00"),e:a[7]?new Date(a[7]+"T00:00"):null,cost:a[9],st:a[10],out:a[11],cat:a[12]}));
+let listBy="date",period="year",cf="2026-08-01",ct="2026-08-31";
+const ym=d=>d.getFullYear()*12+d.getMonth();
+const fmtD=d=>d.getDate()+" "+MON[d.getMonth()]+" "+String(d.getFullYear()+543).slice(2);
+const fmtL=d=>d.getDate()+" "+MON[d.getMonth()]+" "+(d.getFullYear()+543);
+const baht=n=>"฿"+Math.round(n).toLocaleString("en-US");
+const sum=a=>a.reduce((s,r)=>s+(r.cost||0),0);
+const pct=(n,d)=>d?Math.round(n/d*100)+"%":"—";
+function range(){const y=TODAY.getFullYear(),m=TODAY.getMonth(),d=TODAY.getDate();let f;
+ if(period==="today")f=new Date(y,m,d);else if(period==="week")f=new Date(y,m,d-((TODAY.getDay()+6)%7));else if(period==="month")f=new Date(y,m,1);
+ else if(period==="quarter")f=new Date(y,Math.floor(m/3)*3,1);else if(period==="year")f=new Date(y,0,1);else if(period==="fiscal")f=new Date(m>=9?y:y-1,9,1);
+ else return [new Date(cf+"T00:00"),new Date(ct+"T23:59")];return [f,new Date(y,m,d,23,59)]}
+const leg=(items,tot)=>'<div class="nxrp-stack" aria-hidden="true">'+items.filter(i=>i[1]).map(i=>'<i style="--v:'+i[1]+';--c:'+i[2]+'"></i>').join("")+'</div><ul class="nxrp-leg">'+items.map(i=>'<li style="--c:'+i[2]+'"'+(i[1]?'':' class="zero"')+'><span>'+i[0]+'</span><b>'+i[1]+'</b><em>'+pct(i[1],tot)+'</em></li>').join("")+'</ul>';
+function draw(){
+ const [f,t]=range(),v=ROWS.filter(r=>r.s>=f&&r.s<=t),n=v.length,pl=PERIOD.find(p=>p[0]===period)[1],rl=fmtL(f)===fmtL(t)?fmtL(f):fmtL(f)+" – "+fmtL(t);
+ $("period").innerHTML=PERIOD.map(([k,l])=>'<button type="button" class="nxr-chip" data-p="'+k+'" aria-pressed="'+(period===k)+'">'+l+'</button>').join("");
+ $("custom").hidden=period!=="custom";
+ const ret=v.filter(r=>r.st==="returned"),can=v.filter(r=>r.st==="cancelled"),act=v.filter(r=>r.st!=="returned"&&r.st!=="cancelled"),claims=v.filter(r=>r.type==="claim").length,cost=sum(v),costed=v.filter(r=>r.cost>0);
+ const cm=new Map();v.forEach(r=>{const c=cm.get(r.cat)||{n:0,cost:0,internal:0,repair:0,claim:0};c.n++;c.cost+=r.cost||0;c[r.type]++;cm.set(r.cat,c)});
+ const cs=[...cm.entries()].sort((a,b)=>b[1].n-a[1].n||b[1].cost-a[1].cost),topCost=[...cm.entries()].sort((a,b)=>b[1].cost-a[1].cost)[0];
+ // บทสรุปเป็นประโยค
+ const say=n?'ช่วงนี้มีงานซ่อม <b>'+n+' งาน</b> รับคืนแล้ว <b>'+ret.length+'</b>'+(act.length?' ยังดำเนินการอยู่ <b>'+act.length+'</b>':'')+(can.length?' และยกเลิก <b>'+can.length+'</b>':'')+' ค่าซ่อมรวม <b>'+baht(cost)+'</b>'+(costed.length?' จาก '+costed.length+' ใบที่มีค่าใช้จ่าย':'')+(topCost&&topCost[1].cost?' หมวดที่จ่ายมากที่สุดคือ <b>'+esc(topCost[0])+'</b> '+baht(topCost[1].cost)+' ('+pct(topCost[1].cost,cost)+' ของทั้งหมด)':'')
+  :'ช่วงนี้ยังไม่มีงานซ่อม ลองเลือกช่วงเวลาที่กว้างขึ้น เช่น <b>ปีนี้</b>';
+ const keys=[["งานทั้งหมด",n],["ซ่อม",n-claims],["เคลมประกัน",claims],["รับคืนแล้ว",ret.length],["ซ่อมไม่ได้",v.filter(r=>r.out==="unrepairable").length],["ค่าซ่อมรวม",baht(cost)]];
+ const o=k=>ret.filter(r=>r.out===k).length;
+ const C=2*Math.PI*80;let acc=0;
+ const ringSeg=(cnt,col)=>{if(!cnt)return "";const len=cnt/n*C,gap=n===cnt?0:3,out='<circle cx="100" cy="100" r="80" fill="none" stroke-width="14" stroke="'+col+'" stroke-dasharray="'+Math.max(0,len-gap)+' '+(C-Math.max(0,len-gap))+'" stroke-dashoffset="'+(-acc)+'" transform="rotate(-90 100 100)"/>';acc+=len;return out};
+ const END=[["รับคืนแล้ว",ret.length,"var(--nx-ok)"],["ยังดำเนินการอยู่",act.length,"var(--nx-warn)"],["ยกเลิก",can.length,"rgb(var(--nx-w) / 0.28)"]];
+ const OUTS=[["ซ่อมสำเร็จ",o("repaired")],["ได้ของทดแทน",o("replaced")],["ซ่อมไม่ได้",o("unrepairable")],["คืนสภาพเดิม",o("returned_unfixed")],["ไม่ได้ระบุผล",ret.filter(r=>!r.out).length]],omx=Math.max(1,...OUTS.map(x=>x[1]));
+ const bad=v.filter(r=>r.out==="unrepairable").length;
+ const pod=(tone,k,val,sub,prog,money)=>'<div class="nxrp-pod c-'+tone+(val===0?' zero':'')+'"><span class="k">'+k+'</span><span class="v'+(money?' m':'')+'">'+val+'</span><span class="s">'+sub+'</span>'+(prog!=null?'<span class="mini" aria-hidden="true"><i style="width:'+Math.round(prog*100)+'%"></i></span>':'')+'</div>';
+ $("top").innerHTML='<header class="nxrp-title"><div><h1>รายงานงานซ่อม / บำรุงรักษา</h1><p><b>'+pl+'</b> · '+rl+'</p></div><p>ข้อมูล ณ 6 ต.ค. 2569 10:42 น.</p></header>'+
+  '<div class="nxrp-pods">'+
+   pod("info","งานทั้งหมด",n,n?'ซ่อม '+(n-claims)+' · เคลมประกัน '+claims:'ไม่มีงานในช่วงนี้')+
+   pod("ok","รับคืนแล้ว",ret.length,n?pct(ret.length,n)+' ของงานทั้งหมด':'—',n?ret.length/n:0)+
+   pod("warn","ค่าซ่อมรวม",costed.length?baht(cost):0,costed.length?'จาก '+costed.length+' ใบ · เฉลี่ย '+baht(cost/costed.length)+' ต่อใบ':'ยังไม่มีใบที่มีค่าใช้จ่าย',null,true)+
+   pod(bad?"crit":"ok","ซ่อมไม่ได้",bad,bad?pct(bad,ret.length)+' ของใบที่รับคืนแล้ว':'ไม่มีเครื่องที่ซ่อมไม่ได้ในช่วงนี้')+
+  '</div>'+
+  '<div class="nxrp-two"><section class="nx-card nxrp-c"><h2>งานจบอย่างไร</h2>'+(n?'<div class="nxrp-ringrow"><div class="nxrp-ring"><svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="80" fill="none" stroke-width="14" style="stroke:rgb(var(--nx-w) / 0.05)"/>'+END.map(e=>ringSeg(e[1],e[2])).join("")+'</svg><div><b>'+pct(ret.length,n)+'</b><span>รับคืนแล้ว</span></div></div>'+
+    '<div class="nxrp-rows">'+END.map(e=>'<div><i style="background:'+e[2]+'"></i><span>'+e[0]+'</span><b>'+e[1]+'</b><em>'+pct(e[1],n)+'</em></div>').join("")+'</div></div>':'<div class="nxrp-empty">ไม่มีงานในช่วงนี้</div>')+'</section>'+
+  '<section class="nx-card nxrp-c"><h2>ผลการซ่อมของใบที่รับคืนแล้ว'+(ret.length?' · '+ret.length+' ใบ':'')+'</h2>'+(ret.length?'<div class="nxrp-bars">'+OUTS.map((x,i)=>'<div class="nxrp-barrow'+(x[1]?'':' zero')+'"><span>'+x[0]+'</span><span class="t"><i style="width:'+(x[1]/omx*100)+'%;--i:'+i+'"></i></span><b>'+x[1]+'</b></div>').join("")+'</div>':'<div class="nxrp-empty">ยังไม่มีใบที่รับคืนในช่วงนี้</div>')+
+   (topCost&&topCost[1].cost?'<div class="nxrp-top1"><span>หมวดที่จ่ายมากที่สุด</span><b>'+esc(topCost[0])+'</b><em>'+baht(topCost[1].cost)+' · '+pct(topCost[1].cost,cost)+' ของค่าซ่อมทั้งหมด</em></div>':'')+'</section></div>';
+ // กราฟ 12 เดือน (ไม่ขึ้นกับช่วงที่เลือก — เดือนในช่วงเข้ม นอกช่วงจาง)
+ const ms=[];for(let i=11;i>=0;i--){const k=ym(TODAY)-i,g=ROWS.filter(r=>ym(r.s)===k);ms.push({k,n:g.length,c:g.filter(r=>r.type==="claim").length,cost:sum(g),inr:k>=ym(f)&&k<=ym(t)})}
+ const mx=Math.max(1,...ms.map(m=>m.n));
+ $("trend").innerHTML='<header><h2>งานซ่อม 12 เดือนล่าสุด ตามวันที่ส่งซ่อม</h2><div class="nxrp-key"><span style="--c:var(--nx-fill-a)">ซ่อม</span><span style="--c:var(--nx-info)">เคลมประกัน</span><span style="--c:transparent">ตัวเลขล่าง = ค่าซ่อมของเดือน · เดือนนอกช่วงที่เลือกจางลง</span></div></header>'+
+  '<div class="nxrp-months">'+ms.map(m=>'<div class="nxrp-mo '+(m.inr?'in':'out')+'" title="'+MON[m.k%12]+' '+(Math.floor(m.k/12)+543)+': '+m.n+' งาน'+(m.c?' (เคลม '+m.c+')':'')+' · '+baht(m.cost)+'"><b>'+(m.n||"")+'</b><div class="bar" style="--h:'+(m.n/mx*100)+'%">'+(m.c?'<i style="--v:'+m.c+';--c:var(--nx-info)"></i>':'')+(m.n-m.c?'<i class="rp" style="--v:'+(m.n-m.c)+'"></i>':'')+'</div><span>'+MON[m.k%12]+' '+String(Math.floor(m.k/12)+543).slice(2)+'</span><em>'+(m.cost?baht(m.cost):"—")+'</em></div>').join("")+'</div>';
+ // ตารางไขว้
+ const cx=Math.max(1,...cs.map(c=>c[1].n)),z=x=>x?'<td>'+x+'</td>':'<td class="z">·</td>',tt=k=>v.filter(r=>r.type===k).length;
+ $("cross").innerHTML='<div class="nxrp-bh"><h2>ประเภทอุปกรณ์ × ชนิดงาน</h2><span>'+cs.length+' ประเภท</span></div>'+(n?'<div class="nxrp-scroll"><table class="nxrp-x"><thead><tr><th scope="col">ประเภทอุปกรณ์</th>'+TYPES.map(k=>'<th scope="col">'+TYPE[k]+'</th>').join("")+'<th scope="col">รวม</th><th scope="col">ค่าซ่อม</th></tr></thead><tbody>'+
+  cs.map(([name,c])=>'<tr><th scope="row">'+esc(name)+'</th>'+TYPES.map(k=>z(c[k])).join("")+'<td class="sum">'+c.n+'<span class="share" style="--p:'+(c.n/cx*100)+'%"></span></td>'+(c.cost?'<td>'+baht(c.cost)+'</td>':'<td class="z">—</td>')+'</tr>').join("")+
+  '</tbody><tfoot><tr><th scope="row">รวม</th>'+TYPES.map(k=>'<td>'+tt(k)+'</td>').join("")+'<td>'+n+'<span class="share" style="--p:0%;visibility:hidden"></span></td><td>'+baht(cost)+'</td></tr></tfoot></table></div>':'<div class="nxrp-none"><b>ไม่มีงานซ่อมในช่วงนี้</b></div>');
+ // รายการ จัดกลุ่มตามประเภทอุปกรณ์
+ const row=r=>'<tr class="row'+(r.st==="cancelled"?' off':'')+'" data-x><td class="c-no"><a href="#" data-x class="nxrp-id" translate="no">'+r.no+'</a></td>'+
+  '<td class="c-m"><b title="'+esc(r.t)+'">'+esc(r.t)+'</b><span class="nxr-tag">'+TYPE[r.type]+'</span></td>'+
+  '<td class="c-a"><b>'+esc(r.lab)+'</b><span><span class="nxrp-id" translate="no">'+r.aid+'</span>'+(listBy==="date"?' · '+esc(r.cat):'')+'</span></td>'+
+  '<td class="c-v"><span class="k">ร้าน / ช่าง</span>'+(r.vend?esc(r.vend):'<span class="nxrp-dash">—</span>')+'</td>'+
+  '<td class="c-d"><span class="k">ช่วงเวลา</span><span>'+fmtD(r.s)+'</span><span class="to">'+(r.e?'ถึง '+fmtD(r.e):'ยังไม่เสร็จ')+'</span></td>'+
+  '<td class="c-c r">'+(r.cost>0?baht(r.cost):r.cost===0?'<span class="nxrp-dash">ไม่มีค่าใช้จ่าย</span>':'<span class="nxrp-dash">—</span>')+'</td>'+
+  '<td class="c-s"><span class="nxrp-pill" style="--c:'+ST[r.st][1]+'">'+ST[r.st][0]+'</span>'+(r.out?'<span class="nxrp-o" title="'+OUT[r.out]+'">'+OUT[r.out]+'</span>':'')+'</td></tr>';
+ $("list").innerHTML='<div class="nxrp-bh"><h2>รายการงานซ่อม · '+n+' รายการ</h2><div class="nx-seg" role="group" aria-label="การเรียงรายการ"><button type="button" data-l="date" aria-pressed="'+(listBy==="date")+'">เรียงตามวันที่</button><button type="button" data-l="cat" aria-pressed="'+(listBy==="cat")+'">จัดกลุ่มตามประเภท</button></div></div>'+(n?'<table class="nxrp-list"><thead><tr><th class="w-no">เลขที่</th><th>อาการ / รายละเอียด</th><th class="w-a">อุปกรณ์</th><th class="w-v">ร้าน / ช่าง</th><th class="w-d">เริ่ม – เสร็จ</th><th class="w-c r">ค่าใช้จ่าย</th><th class="w-s">สถานะ</th></tr></thead><tbody>'+
+  (listBy==="date"?v.map(row).join(""):cs.map(([name,c])=>'<tr class="grp"><th colspan="7" scope="colgroup">'+esc(name)+'<span>'+c.n+' งาน · '+(c.cost?baht(c.cost):"ไม่มีค่าใช้จ่าย")+'</span></th></tr>'+v.filter(r=>r.cat===name).map(row).join("")).join(""))+'</tbody></table>'
+  :'<div class="nxrp-none"><b>ไม่มีงานซ่อมในช่วงนี้</b>ลองเลือกช่วงเวลาที่กว้างขึ้น เช่น ปีนี้</div>');
+}
+let toastT;function toast(m){const t=$("toast");t.textContent=m;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,3000)}
+document.addEventListener("click",e=>{const t=e.target;
+ const l=t.closest("[data-l]");if(l){listBy=l.dataset.l;draw();return}
+ const p=t.closest("[data-p]");if(p){period=p.dataset.p;draw();return}
+ if(t.id==="capply"){cf=$("cf").value;ct=$("ct").value;draw();return}
+ if(t.id==="ink-c"||t.id==="ink-s"){$("ink-c").setAttribute("aria-pressed",String(t.id==="ink-c"));$("ink-s").setAttribute("aria-pressed",String(t.id==="ink-s"));return}
+ const x=t.closest("[data-x]");if(x){e.preventDefault();toast(t.closest("tr")?"ในแอปจริงจะเปิดหน้ารายละเอียดใบซ่อม":"ในแอปจริงจะสร้างไฟล์ PDF ของรายงานนี้ (เอกสารเดียวกับที่ใช้อยู่ตอนนี้)");return}});
+function mode(d){R.classList.toggle("dark",d);$("m-dark").setAttribute("aria-pressed",String(d));$("m-light").setAttribute("aria-pressed",String(!d))}
+$("m-dark").addEventListener("click",()=>mode(true));$("m-light").addEventListener("click",()=>mode(false));
+const dt=R.getAttribute("data-theme");mode(dt?dt==="dark":true);
+$("fr").addEventListener("click",e=>{const on=$("frame").classList.toggle("on");e.currentTarget.setAttribute("aria-pressed",String(on))});
+draw();
+</script>
