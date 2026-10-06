@@ -530,7 +530,6 @@ const PALETTE_PENDING = new Set<string>([
   "src/components/network/rack-elevation.tsx",
   "src/components/network/racks-view.tsx",
   "src/components/profile/signature-card.tsx",
-  "src/components/repairs/repair-approve-button.tsx",
   "src/components/repairs/signature-pad.tsx",
   "src/components/scan/barcode-scanner.tsx",
   "src/components/settings/people-directory.tsx",

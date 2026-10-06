@@ -1,0 +1,200 @@
+/*
+ * รายละเอียดใบซ่อม (/repairs/[ticketNo]) ในธีม nx — แบบที่อนุมัติ: docs/mockups/repair-ticket-nx-minimal-c.html (แบบ C)
+ * ตัวย่อ class ของหน้านี้คือ nxvt- · โครง (หัวหน้า/พาดหัว/ราง/ปุ่มขั้นถัดไป/kv) ใช้ nxr- ร่วมกับหน้ารายละเอียดคำร้อง
+ * ผัง: จอกว้าง >860px = สองคอลัมน์อิสระ (ไม่ยืดให้สูงเท่ากัน) · แคบกว่านั้นรวมเป็นแถวเดียวเรียงด้วย order
+ * ส่วนรองเป็น disclosure (h2 > button + region): เนื้อหากว้าง >560px กางตามค่าเริ่มต้น แคบกว่านั้นพับเป็นแถว
+ * กฎปุ่มทั่วไปของ .nxr-detail .nx-card (nx-requests.css) ทับปุ่มที่เขียนเองในการ์ด — ปุ่มของหน้านี้จึงต่อท้าย
+ * ตัวเลือกด้วย :not(.nxr-do):not([role="combobox"]):not([role="checkbox"]) ให้ specificity สูงกว่า (DESIGN.md §15)
+ */
+.nasx .nxvt ::selection { background: color-mix(in srgb, var(--nx-info) 35%, transparent); }
+.nxvt .nxr-dt { align-items: start; }
+
+/* หัวหน้า */
+.nxvt .nxr-dhead .nxr-link { min-height: 44px; }
+.nxvt-no { display: inline-flex; align-items: center; gap: 4px; margin-right: auto; }
+.nxvt-no .no { margin: 0; }
+.nxvt-tools { display: flex; gap: 8px; flex-wrap: wrap; }
+.nasx .nxvt .nxr-dhead button.nxr-link { background: none; font: inherit; font-size: 13.5px; cursor: pointer; }
+.nasx .nxvt .nxr-dhead .nxvt-cancel { margin-left: 12px; color: var(--nx-crit); border-color: color-mix(in srgb, var(--nx-crit) 45%, var(--nx-line)); }
+.nasx .nxvt .nxr-dhead .nxvt-cancel:hover { background: color-mix(in srgb, var(--nx-crit) 10%, transparent); border-color: var(--nx-crit); }
+/* จอแคบ: หัวหน้าของธีมซ่อนข้อความในปุ่ม — ปุ่มยกเลิกต้องมีข้อความเสมอ และแยกไปชิดขวา */
+.nxvt .nxr-dhead .nxr-link.nxvt-cancel span { display: inline; }
+@container (max-width: 560px) { .nxvt-tools { width: 100%; } .nasx .nxvt .nxr-dhead .nxvt-cancel { margin-left: auto; } }
+
+/* แถบยืนยันยกเลิก — ปุ่มปลอดภัยอยู่ขวาสุด (ใต้ปุ่มที่เพิ่งกด) */
+.nxvt-confirm { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px 24px; align-items: center; padding: 16px 20px; border-radius: 20px; border: 1px solid color-mix(in srgb, var(--nx-crit) 50%, var(--nx-line)); background: color-mix(in srgb, var(--nx-crit) 8%, transparent); }
+.nxvt-confirm > div:first-child { display: grid; gap: 6px; min-width: 0; }
+.nxvt-confirm b { font-weight: 500; font-size: 15px; }
+.nxvt-confirm .sub { font-size: 14px; color: var(--nx-crit); font-weight: 500; }
+.nasx .nxvt-confirm ul { margin: 0; padding-left: 18px; list-style: disc; font-size: 14px; color: var(--nx-soft); display: grid; gap: 2px; }
+@container (max-width: 760px) { .nxvt-confirm { grid-template-columns: minmax(0, 1fr); } .nxvt-confirm .nxvt-btns { justify-content: flex-end; } }
+
+/* ปุ่มของหน้า */
+.nxvt-btns { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.nasx .nxvt-btn, .nasx .nxr-detail .nx-card .nxvt-btn:not(.nxr-do):not([role="combobox"]):not([role="checkbox"]) { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 16px; border-radius: 22px; border: 1px solid var(--nx-line-hi); background: none; color: var(--nx-text); font: inherit; font-size: 14px; cursor: pointer; white-space: nowrap; text-decoration: none; }
+.nasx .nxvt-btn:hover:not(:disabled) { background: rgb(var(--nx-w) / .07); }
+.nasx .nxvt-btn:disabled { opacity: .5; cursor: default; }
+.nasx .nxvt-btn.danger, .nasx .nxr-detail .nx-card .nxvt-btn.danger:not(.nxr-do):not([role="combobox"]):not([role="checkbox"]) { color: var(--nx-crit); border-color: color-mix(in srgb, var(--nx-crit) 45%, var(--nx-line)); }
+.nasx .nxvt-btn.quiet, .nasx .nxr-detail .nx-card .nxvt-btn.quiet:not(.nxr-do):not([role="combobox"]):not([role="checkbox"]) { border-color: transparent; color: var(--nx-soft); min-width: 44px; padding: 0 10px; text-decoration: underline; text-underline-offset: 3px; }
+.nxvt-btn svg { width: 16px; height: 16px; flex: none; }
+/* ปุ่มคัดลอก — พื้นที่กด 44px หน้าตาเล็ก */
+.nasx .nxvt-copy, .nasx .nxr-detail .nx-card .nxvt-copy:not(.nxr-do):not([role="combobox"]):not([role="checkbox"]) { min-width: 44px; min-height: 44px; margin: -12px -8px; padding: 0; display: inline-grid; place-items: center; border: 0; background: none; color: var(--nx-muted); cursor: pointer; border-radius: 12px; vertical-align: middle; }
+.nasx .nxvt-copy:hover, .nasx .nxr-detail .nx-card .nxvt-copy:not(.nxr-do):not([role="combobox"]):not([role="checkbox"]):hover:not(:disabled) { color: var(--nx-text); background: rgb(var(--nx-w) / .08); }
+.nxvt-copy svg { width: 15px; height: 15px; }
+.nasx .nxvt-copy.ok { color: var(--nx-ok); }
+
+/* บรรทัดเครื่อง · S/N · ร้าน ใต้พาดหัว */
+.nxr-title .nxvt-dev { display: grid; gap: 4px; font-size: 16px; }
+.nxvt-dev .who { min-width: 0; overflow-wrap: anywhere; }
+.nxvt-dev .who a { color: inherit; text-decoration: underline; text-decoration-color: var(--nx-line-hi); text-underline-offset: 4px; display: inline-block; min-width: 44px; padding-block: 10px; margin-block: -10px; }
+.nxvt-dev .sub { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; font-size: 14px; color: var(--nx-muted); }
+.nxvt-dev .sn { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; color: var(--nx-soft); }
+.nxvt-mono { font-family: var(--nx-mono, var(--font-geist-mono)), monospace; font-size: 13px; white-space: nowrap; }
+.nasx .nxvt-call { min-height: 44px; display: inline-flex; align-items: center; gap: 8px; padding: 0 16px; border-radius: 22px; border: 1px solid var(--nx-line-hi); color: var(--nx-text); text-decoration: none; font-size: 14.5px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.nasx .nxvt-call:hover { background: rgb(var(--nx-w) / .07); }
+.nxvt-call svg { width: 16px; height: 16px; }
+.nxvt-call small { font-size: 13px; color: var(--nx-muted); }
+/* จุดสถานะหยุดกะพริบเมื่อไม่มีอะไรเดินอยู่ (รออะไหล่ / ปิดแล้ว / ยกเลิก) */
+.nxvt .nxr-st.still .nxr-dot { animation: none; }
+
+/* การ์ดขั้นของงาน */
+.nxr-dt .nx-card.stage.nxvt-stage { grid-template-rows: none; align-content: start; }
+.nxr-dt .nx-card.stage.nxvt-stage .nxr-acts { grid-auto-rows: minmax(64px, auto); align-content: start; width: 100%; }
+.nxvt-now { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px 28px; align-items: end; }
+.nxvt-now .big { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.nxvt-now .big b { font-size: clamp(44px, 7cqi, 64px); font-weight: 200; line-height: 1; letter-spacing: -.035em; font-variant-numeric: tabular-nums; color: var(--c, var(--nx-text)); }
+.nxvt-now .big span { font-size: 16px; font-weight: 500; color: var(--c, var(--nx-text)); }
+.nxvt-now p { margin: 6px 0 0; font-size: 14px; color: var(--nx-soft); }
+.nasx .nxvt-now dl { margin: 0; display: grid; grid-template-columns: auto auto; gap: 4px 16px; font-size: 14px; }
+.nxvt-now dt { color: var(--nx-muted); }
+.nxvt-now dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.nxvt-now dd.crit { color: var(--nx-crit); font-weight: 500; }
+.nxvt-now dd.ok { color: var(--nx-ok); }
+@container (max-width: 700px) { .nxvt-now { grid-template-columns: minmax(0, 1fr); } .nasx .nxvt-now dl { grid-template-columns: auto 1fr; } }
+/* รางบนจอแคบ: ธีมซ่อนบรรทัดรองของขั้นที่ไม่ใช่ปัจจุบัน — ขั้นสุดท้าย (วันคาดว่าได้คืน) ต้องยังเห็น และเป็นคำไทยจึงไม่ใช้ mono */
+.nxvt .nxr-rail li.keep .lab span { display: block; }
+@container (max-width: 700px) { .nxvt .nxr-rail .lab span { font-family: inherit; } }
+.nxvt-msg { margin: 0; padding: 12px 16px; border-radius: 14px; background: color-mix(in srgb, var(--c, var(--nx-warn)) 12%, transparent); color: var(--nx-text); font-size: 14px; }
+.nxvt-wait { display: grid; gap: 2px; padding: 14px 16px; border-radius: 18px; border: 1px dashed var(--nx-line-hi); font-size: 14.5px; }
+.nxvt-wait small { font-size: 13px; color: var(--nx-muted); }
+.nxvt-inline { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; padding: 14px 16px; border-radius: 18px; border: 1px solid var(--nx-line-hi); }
+.nxvt-inline > div { flex: 1 1 200px; min-width: 0; }
+.nxvt-done { display: grid; gap: 14px; padding-top: 18px; border-top: 1px solid var(--nx-line); }
+.nxvt-done .res { margin: 0; font-size: 15px; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
+.nxvt-sign { display: block; width: 180px; max-width: 100%; height: 64px; object-fit: contain; border-radius: 12px; border: 1px solid var(--nx-line-hi); background: #e9ebef; padding: 4px; }
+
+/* การ์ดข้าง */
+.nxvt .nxr-kv dd { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 0 4px; }
+.nxvt .nxr-kv dd small { flex-basis: 100%; font-size: 13px; color: var(--nx-muted); font-weight: 400; }
+.nxvt .nxr-kv dd a { color: inherit; text-decoration: underline; text-decoration-color: var(--nx-line-hi); text-underline-offset: 3px; display: inline-block; padding-block: 12px; margin-block: -12px; }
+.nxvt .nxr-kv dd.dim { color: var(--nx-muted); }
+.nxvt-apr { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; padding-top: 14px; border-top: 1px solid var(--nx-line); font-size: 14px; }
+.nxvt-apr span { min-width: 0; }
+.nxvt-apr small { display: block; font-size: 13px; color: var(--nx-muted); }
+
+/* สองคอลัมน์อิสระ */
+.nxvt-col { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; min-width: 0; align-content: start; }
+@container (max-width: 860px) {
+  .nxvt .nxr-dt.nxvt-cols { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .nxvt-col { display: contents; }
+  .nxvt-stage { order: 1; } .nxvt-cost { order: 2; } #sec-cm { order: 3; } #sec-facts { order: 4; } #sec-parts { order: 5; } #sec-files { order: 6; } #sec-log { order: 7; } #sec-hist { order: 8; }
+}
+
+/* ส่วนรอง (disclosure) */
+.nxvt-sec, .nxr-dt .nx-card.nxvt-sec { padding: 0; border-radius: 24px; display: block; }
+.nasx .nxvt-sec > h2 { margin: 0; font-size: 15px; font-weight: 500; color: var(--nx-text); }
+.nasx .nxvt-sech, .nasx .nxr-detail .nx-card .nxvt-sech:not(.nxr-do):not([role="combobox"]):not([role="checkbox"]) { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 8px 22px; border: 0; border-radius: 24px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.nasx .nxr-detail .nx-card .nxvt-sech:not(.nxr-do):not([role="combobox"]):not([role="checkbox"]):hover:not(:disabled) { background: rgb(var(--nx-w) / .04); }
+.nxvt-sech .t { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; min-width: 0; }
+.nxvt-sech .t small { font-size: 13px; font-weight: 400; color: var(--nx-muted); }
+.nxvt-sech .n { font-family: var(--nx-mono, var(--font-geist-mono)), monospace; font-size: 13px; font-weight: 400; color: var(--nx-soft); padding: 2px 10px; border-radius: 10px; background: rgb(var(--nx-w) / .07); }
+.nxvt-sech .chev { width: 7px; height: 7px; border-right: 1.5px solid var(--nx-muted); border-bottom: 1.5px solid var(--nx-muted); transform: rotate(45deg); transition: transform .2s; margin-right: 4px; }
+.nxvt-sec > .in { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 4px 22px 22px; }
+/* สถานะกาง/พับ: open/closed = ผู้ใช้เลือกหรือวัดความกว้างแล้ว · auto = ก่อน hydrate ให้ CSS ตัดสินจากความกว้าง (กันภาพกระตุก) */
+.nxvt-sec[data-state="closed"] > .in, .nxvt-sec[data-state="auto"][data-wide="0"] > .in { display: none; }
+.nxvt-sec[data-state="open"] .chev, .nxvt-sec[data-state="auto"][data-wide="1"] .chev { transform: rotate(-135deg); }
+@container (max-width: 560px) {
+  .nxvt-sec[data-state="auto"][data-narrow="0"] > .in { display: none; }
+  .nxvt-sec[data-state="auto"][data-narrow="1"] > .in { display: grid; }
+  .nxvt-sec[data-state="auto"][data-narrow="0"] .chev { transform: rotate(45deg); }
+  .nxvt-sec[data-state="auto"][data-narrow="1"] .chev { transform: rotate(-135deg); }
+}
+.nxvt-empty { margin: 0; font-size: 14px; color: var(--nx-muted); }
+
+/* รายการ (อะไหล่ / ประวัติเครื่อง) */
+.nasx .nxvt-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.nxvt-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 16px; align-items: center; padding: 10px 0; border-top: 1px solid var(--nx-line); font-size: 14.5px; }
+.nxvt-list li:first-child { border-top: 0; padding-top: 0; }
+.nxvt-list li > span { min-width: 0; overflow-wrap: anywhere; }
+.nxvt-list small { display: block; font-size: 13px; color: var(--nx-muted); }
+.nxvt-list b { font-weight: 400; font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
+.nxvt-list a { color: inherit; display: inline-block; padding-block: 12px; margin-block: -12px; }
+.nxvt-list u { grid-column: 1 / -1; height: 4px; border-radius: 2px; background: var(--nx-line); text-decoration: none; overflow: hidden; }
+.nxvt-list u s { display: block; height: 100%; border-radius: 2px; background: var(--nx-soft); }
+.nxvt-list li.cur u s { background: var(--nx-info); }
+
+/* ความคิดเห็น */
+.nxvt-cm { display: grid; gap: 10px; }
+.nxvt-cm > div { padding: 12px 14px; border-radius: 16px; background: rgb(var(--nx-w) / .05); font-size: 14.5px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.nxvt-cm > div.pub { background: color-mix(in srgb, var(--nx-info) 9%, transparent); }
+.nxvt-cm .meta { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; margin-bottom: 4px; font-size: 13px; color: var(--nx-muted); white-space: normal; }
+.nxvt-cm .meta .who { margin-right: auto; }
+.nxvt-cm .meta .nxvt-btn { margin-block: -10px; }
+.nxvt-vis { padding: 1px 8px; border-radius: 8px; font-size: 13px; background: rgb(var(--nx-w) / .08); color: var(--nx-soft); white-space: nowrap; }
+/* "ผู้แจ้งเห็น": ตัวหนังสือสีกลาง + จุดสี (สี info บนพื้น info จางไม่ผ่าน 4.5:1 ในโหมดสว่าง) */
+.nxvt-vis.pub { display: inline-flex; align-items: center; gap: 6px; color: var(--nx-text); font-weight: 500; background: color-mix(in srgb, var(--nx-info) 14%, transparent); }
+.nxvt-vis.pub::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--nx-info); }
+.nxvt-write { display: grid; gap: 8px; }
+.nasx .nxr-detail .nxvt-write textarea { min-height: 48px; width: 100%; border-radius: 16px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / .03); color: var(--nx-text); caret-color: var(--nx-info); font: inherit; font-size: 14.5px; padding: 12px 14px; resize: vertical; }
+.nxvt-write textarea::placeholder { color: var(--nx-muted); opacity: 1; }
+.nxvt-write .row { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: space-between; }
+.nxvt-write label { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; font-size: 14px; cursor: pointer; }
+.nasx .nxr-detail .nxvt-write label input { width: 20px; height: 20px; min-height: 0; margin: 0; padding: 0; accent-color: var(--nx-info); }
+.nxvt-write .hint { font-size: 13px; color: var(--nx-muted); }
+
+/* ไฟล์ */
+.nxvt-files { display: flex; flex-wrap: wrap; gap: 8px; }
+.nxvt-file { display: inline-flex; align-items: center; min-height: 44px; border-radius: 14px; border: 1px solid var(--nx-line-hi); font-size: 14px; max-width: 100%; }
+.nxvt-file a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; min-width: 0; padding: 0 6px 0 6px; color: var(--nx-text); text-decoration: none; overflow-wrap: anywhere; }
+.nxvt-file a:hover { text-decoration: underline; }
+.nxvt-file svg { width: 15px; height: 15px; margin-left: 8px; flex: none; }
+.nxvt-file img { width: 34px; height: 34px; border-radius: 9px; object-fit: cover; flex: none; }
+
+/* ประวัติ */
+.nasx .nxvt-log { list-style: none; margin: 0; padding: 0; display: grid; }
+.nxvt-log li { display: grid; grid-template-columns: 148px minmax(0, 1fr); gap: 2px 16px; padding: 11px 0; border-top: 1px solid var(--nx-line); font-size: 14.5px; }
+.nxvt-log li:first-child { border-top: 0; padding-top: 0; }
+.nxvt-log time { font-size: 13px; color: var(--nx-muted); font-variant-numeric: tabular-nums; padding-top: 2px; }
+.nxvt-log small { display: block; font-size: 13px; color: var(--nx-muted); overflow-wrap: anywhere; }
+@container (max-width: 560px) { .nxvt-log li { grid-template-columns: minmax(0, 1fr); } }
+
+/* อะไหล่: RepairPartsCard เดิม (§0) วางในการ์ดของธีม — ปรับขนาดตัวอักษรขั้นต่ำให้เข้ากับหน้า */
+.nasx .nxvt-parts .text-2xs, .nasx .nxvt-parts .text-xs { font-size: 13px; }
+
+/* การจัดการอื่น — ความสูงตอนปิดเท่าแถวพับอื่น */
+.nxvt .nxr-other { padding: 8px 22px; gap: 0; }
+.nxvt .nxr-other summary { min-height: 44px; align-items: center; }
+.nxvt .nxr-other[open] { padding-bottom: 14px; }
+.nxvt .nxr-set a { color: inherit; }
+.nxvt-rca { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: flex-end; }
+
+/* แถบเกาะขอบล่าง (จอแคบ) — portal ไป body (เนื้อหาหน้าอยู่ใน stacking context z-10 ดู FullscreenPortal) วางเหนือแถบเมนูล่างของ shell (68px, <768px) */
+.nxvt-dock { display: none; }
+@media (max-width: 767px) {
+  .nxvt-dock { display: grid; gap: 8px; position: fixed; left: 0; right: 0; bottom: calc(68px + env(safe-area-inset-bottom, 0px)); z-index: 29; padding: 10px 16px; background: color-mix(in srgb, var(--nx-bg) 92%, transparent); backdrop-filter: blur(14px); border-top: 1px solid var(--nx-line); font-family: var(--font-geist), var(--font-noto-thai), system-ui, sans-serif; color: var(--nx-text); }
+  .nxvt-dock[hidden] { display: none; }
+  .nxvt-dock .bar { display: flex; gap: 8px; align-items: center; }
+  .nxvt-dock .nxvt-btn { min-height: 48px; display: inline-flex; align-items: center; justify-content: center; border-radius: 24px; border: 1px solid var(--nx-line-hi); background: none; color: var(--nx-text); font: inherit; font-size: 15px; cursor: pointer; text-decoration: none; }
+  .nxvt-dock .nxvt-btn.pri { flex: 1; background: var(--nx-inv, var(--nx-text)); color: var(--nx-inv-text, var(--nx-bg)); border-color: transparent; font-weight: 500; padding: 0 18px; }
+  .nxvt-dock a.nxvt-btn { width: 52px; flex: none; }
+  .nxvt-dock .nxvt-btn svg { width: 20px; height: 20px; }
+  .nxvt-dock .state { flex: 1; min-width: 0; font-size: 14.5px; }
+  .nxvt-dock .state small { display: block; font-size: 13px; color: var(--nx-muted); }
+  .nxvt-dock .nxvt-msg { font-size: 14px; }
+  .nxvt-dockpad { height: 84px; }
+}
+@media (min-width: 768px) { .nxvt-dockpad { display: none; } }
+
+/* โครงร่างตอนโหลด */
+.nxvt-sk { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 20px; }
+@container (max-width: 860px) { .nxvt-sk { grid-template-columns: minmax(0, 1fr); } }

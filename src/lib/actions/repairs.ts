@@ -532,8 +532,10 @@ export async function cancelRepair(input: { id: number; backToStatus?: "spare" |
 export async function approveRepair(input: { id: number }): Promise<ActionResult> {
   try {
     const op = await requireCap("repair:approve");
-    const ticket = await prisma.repairTicket.findUnique({ where: { id: input.id }, select: { ticketNo: true, cost: true } });
+    const ticket = await prisma.repairTicket.findUnique({ where: { id: input.id }, select: { ticketNo: true, cost: true, estimatedCost: true } });
     if (!ticket) return { ok: false, error: "ไม่พบใบงานซ่อม" };
+    // วงเงินเช็คจากค่าประมาณการระหว่างใบยังเปิด (ค่าจริงยังไม่มี) — log ต้องบันทึกยอดเดียวกับที่ถูกอนุมัติ
+    const approvedAmount = ticket.cost ?? ticket.estimatedCost;
     const approverEmployee = op.email ? await prisma.employee.findUnique({ where: { email: op.email }, select: { id: true } }) : null;
     await prisma.repairTicket.update({
       where: { id: input.id },
@@ -541,7 +543,7 @@ export async function approveRepair(input: { id: number }): Promise<ActionResult
     });
     await logAudit({
       entity: "repair", entityId: input.id, entityRef: ticket.ticketNo, action: "update", byEmail: op.email,
-      summary: `อนุมัติค่าซ่อมเกินวงเงิน (${ticket.cost != null ? Number(ticket.cost).toLocaleString("th-TH") : "-"}฿)`,
+      summary: `อนุมัติค่าซ่อมเกินวงเงิน (${approvedAmount != null ? Number(approvedAmount).toLocaleString("th-TH") : "-"}฿)`,
     });
     revalidateRepairs();
     revalidatePath(`/repairs/${ticket.ticketNo}`);

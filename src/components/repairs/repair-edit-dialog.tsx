@@ -76,7 +76,11 @@ export type RepairEditInit = {
  * ที่คุมวงเงินอนุมัติ สร้าง movement และ sync คำร้องต้นทางให้ครบ ถ้าเปิดให้แก้ตรงนี้
  * จะมีทางลัดปิดงานโดยข้ามการตรวจทั้งหมด
  */
-export function RepairEditDialog({ init }: { init: RepairEditInit }) {
+export function RepairEditDialog({ init, renderTrigger }: {
+  init: RepairEditInit;
+  /** หน้าที่วาดปุ่มเอง (หน้ารายละเอียดใบซ่อมธีม nx) ส่งฟังก์ชันนี้มาแทนปุ่ม "แก้ไข" ชุดเดิม */
+  renderTrigger?: (open: () => void) => React.ReactNode;
+}) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [pending, start] = useTransition();
@@ -207,9 +211,11 @@ export function RepairEditDialog({ init }: { init: RepairEditInit }) {
 
   return (
     <>
-      <Button variant="outline" size="sm" className="gap-1 text-xs" onClick={() => setOpen(true)}>
-        <Pencil className="h-3.5 w-3.5" aria-hidden="true" /> แก้ไข
-      </Button>
+      {renderTrigger ? renderTrigger(() => setOpen(true)) : (
+        <Button variant="outline" size="sm" className="gap-1 text-xs" onClick={() => setOpen(true)}>
+          <Pencil className="h-3.5 w-3.5" aria-hidden="true" /> แก้ไข
+        </Button>
+      )}
 
       <Dialog open={open} onOpenChange={(v) => { if (!pending) guardClose(v, setOpen); }}>
         <DialogContent>
