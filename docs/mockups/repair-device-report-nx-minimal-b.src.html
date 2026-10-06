@@ -1,0 +1,219 @@
+<title>รายงานซ่อมรายเครื่อง nx แบบ B</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* เลย์เอาต์แบบ B "แฟ้มประวัติของเครื่อง": ช่องค้นหา + ปุ่ม PDF
+   → (ยังไม่เลือก) จัดอันดับเครื่องที่ซ่อมบ่อยเป็นแถบไล่เฉดแบบการ์ด "อุปกรณ์ตามประเภท" ของ Dashboard
+   → (เลือกแล้ว) ซ้าย: แฟ้มเครื่อง (ตัวเลขใหญ่ + แถวข้อมูล + คำเตือนซ่อมซ้ำ) เกาะจอ · ขวา: แถบสัดส่วนค่าซ่อมแต่ละครั้ง + เส้นเวลาการซ่อม
+   (เส้นเวลาแบบการ์ด "ความเคลื่อนไหวล่าสุด" ของ Dashboard บอกระยะห่างระหว่างครั้ง — สิ่งที่ตารางบอกไม่ได้) */
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; }
+:root.dark { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding-inline: 16px; padding-block: 16px 56px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/* ───── src/styles/nx-theme.css ของจริงทั้งไฟล์ ───── */
+/*__NX_THEME__*/
+/* ───── src/components/service-desk/nx-requests.css ของจริงทั้งไฟล์ ───── */
+/*__NX_REQ__*/
+/* ───── src/components/repairs/nx-repair-report.css ของจริงทั้งไฟล์ (หน้ารายงานซ่อม — ใช้ซ้ำ) ───── */
+/*__NX_RP__*/
+
+/* ───── โครงของ mockup (ไม่ใช่ส่วนของหน้า) ───── */
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; max-width: 1560px; margin: 0 auto 14px; }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); max-width: 64ch; }
+.mk-bar button { font: inherit; color: inherit; cursor: pointer; background: none; border: 0; }
+.mk-ctl { display: flex; gap: 8px; flex-wrap: wrap; }
+.mk-frame.on { display: grid; grid-template-columns: 272px minmax(0, 1fr); }
+.mk-side { display: none; }
+.mk-frame.on .mk-side { display: block; border-right: 1px solid var(--nx-line); color: var(--nx-muted); font-size: 13px; padding: 20px; }
+@media (max-width: 900px) { .mk-frame.on { display: block; } .mk-frame.on .mk-side { display: none; } }
+.nxr-bg { background: radial-gradient(70% 380px at 50% 0, var(--nx-halo), transparent 72%); }
+
+/* ───── ของหน้านี้ที่เพิ่มจาก nx-repair-report.css (ตัวย่อ nxrp-dv-) ───── */
+.nxrp-dv-find { flex: 1 1 320px; max-width: 520px; }
+.nxrp-dv-pick { display: grid; gap: 14px; }
+.nxrp-dv-pick > h1 { margin: 0; font-size: clamp(22px, 2.6cqi, 28px); font-weight: 400; }
+.nxrp-dv-pick > p { margin: -6px 0 0; font-size: 14px; color: var(--nx-muted); }
+
+/* จัดอันดับเครื่อง — แถบไล่เฉดแบบ nxd-bar ของ Dashboard แต่ละแถวเป็นปุ่มเลือกเครื่อง */
+.nxrp-dv-rank { display: grid; gap: 4px; padding: 8px 12px 16px; }
+.nasx .nxrp-dv-r, .nxrp-dv-r { display: grid; grid-template-columns: 28px minmax(0, 1.1fr) minmax(0, 1fr) 76px 84px; gap: 6px 18px; align-items: center; width: 100%; min-height: 56px; padding: 8px 12px; border: 0; border-radius: 14px; background: none; color: inherit; font: inherit; font-size: 14px; text-align: left; cursor: pointer; transition: background .15s; }
+.nxrp-dv-r:hover { background: rgb(var(--nx-w) / 0.05); }
+.nxrp-dv-r > i { font-style: normal; font-size: 13px; color: var(--nx-muted); font-variant-numeric: tabular-nums; }
+.nxrp-dv-r .who { min-width: 0; display: grid; gap: 2px; }
+.nxrp-dv-r .who b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nxrp-dv-r .who span { font-size: 13px; color: var(--nx-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nxrp-dv-r .t { height: 14px; border-radius: 99px; background: rgb(var(--nx-w) / 0.07); overflow: hidden; }
+.nxrp-dv-r .t u { display: block; height: 100%; width: var(--p); border-radius: inherit; background: linear-gradient(90deg, var(--nx-fill-a), var(--nx-fill-b)); box-shadow: 0 0 14px rgb(var(--nx-w) / 0.2); }
+.nxrp-dv-r em { font-style: normal; font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
+.nxrp-dv-r em.n { font-weight: 500; } .nxrp-dv-r em.c { color: var(--nx-soft); font-size: 13.5px; }
+.nxrp-dv-r.hot em.n { color: var(--nx-crit); }
+
+/* สองคอลัมน์: แฟ้มเครื่อง (เกาะจอ) + เส้นเวลา */
+.nxrp-dv-cols { display: grid; grid-template-columns: 348px minmax(0, 1fr); gap: 24px; align-items: start; }
+.nxrp-dv-file { position: sticky; top: 16px; display: grid; gap: 22px; padding: 26px 26px 22px; }
+.nxrp-dv-file h1 { margin: 0; font-size: 22px; font-weight: 500; line-height: 1.3; overflow-wrap: anywhere; }
+.nxrp-dv-file h1 + p { margin: 6px 0 0; font-size: 13.5px; color: var(--nx-muted); }
+.nxrp-dv-big { display: flex; align-items: baseline; gap: 12px; }
+.nxrp-dv-big b { font-weight: 200; font-size: 84px; line-height: 0.9; letter-spacing: -0.045em; font-variant-numeric: tabular-nums; }
+.nxrp-dv-big span { font-size: 15px; color: var(--nx-soft); line-height: 1.4; }
+.nxrp-dv-warn { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 14px; border: 1px solid color-mix(in srgb, var(--nx-crit) 40%, transparent); background: color-mix(in srgb, var(--nx-crit) 9%, transparent); font-size: 14px; line-height: 1.5; }
+.nxrp-dv-warn svg { flex: none; width: 17px; height: 17px; margin-top: 2px; color: var(--nx-crit); }
+.nxrp-dv-facts { display: grid; margin: 0; }
+.nasx .nxrp-dv-fact, .nxrp-dv-fact { display: flex; align-items: baseline; justify-content: space-between; gap: 14px; width: calc(100% + 16px); margin-inline: -8px; min-height: 44px; padding: 10px 8px; border: 0; border-top: 1px solid var(--nx-line); border-radius: 0; background: none; color: inherit; font: inherit; font-size: 14px; text-align: left; }
+.nxrp-dv-fact:first-child { border-top: 0; }
+.nxrp-dv-fact span { color: var(--nx-muted); }
+.nxrp-dv-fact b { font-weight: 500; font-variant-numeric: tabular-nums; text-align: right; overflow-wrap: anywhere; }
+button.nxrp-dv-fact { cursor: pointer; } button.nxrp-dv-fact:hover, button.nxrp-dv-fact[aria-pressed="true"] { background: rgb(var(--nx-w) / 0.05); }
+button.nxrp-dv-fact b { text-decoration: underline; text-decoration-color: var(--nx-line-hi); text-underline-offset: 4px; }
+.nxrp-dv-sec { margin: 0 0 -10px; font-size: 13px; font-weight: 500; color: var(--nx-muted); }
+
+.nxrp-dv-main { display: grid; gap: 20px; min-width: 0; }
+/* ค่าซ่อมแต่ละครั้ง — แถบสัดส่วนแบบ nxd-seg ของ Dashboard แต่ละช่วงกดแล้วเลื่อนไปครั้งนั้น */
+.nxrp-dv-share { display: grid; gap: 14px; padding: 24px 26px; }
+.nxrp-dv-share header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px; }
+.nxrp-dv-share header b { font-weight: 300; font-size: 26px; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.nxrp-dv-seg { display: flex; height: 14px; gap: 3px; border-radius: 999px; overflow: hidden; }
+.nasx .nxrp-dv-seg button, .nxrp-dv-seg button { flex: var(--v) 1 0; min-width: 10px; height: 100%; padding: 0; border: 0; border-radius: 3px; cursor: pointer; background: linear-gradient(90deg, var(--nx-fill-a), var(--nx-fill-b)); opacity: var(--o, 1); transition: filter .2s; }
+.nxrp-dv-seg button:hover { filter: brightness(1.25); }
+.nxrp-dv-legend { display: flex; flex-wrap: wrap; gap: 8px 22px; font-size: 13.5px; color: var(--nx-soft); }
+.nasx .nxrp-dv-legend button, .nxrp-dv-legend button { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 4px; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; border-radius: 8px; }
+.nxrp-dv-legend button:hover { color: var(--nx-text); }
+.nxrp-dv-legend i { width: 16px; height: 8px; border-radius: 4px; background: linear-gradient(90deg, var(--nx-fill-a), var(--nx-fill-b)); opacity: var(--o, 1); }
+.nxrp-dv-legend b { font-weight: 500; color: var(--nx-text); font-variant-numeric: tabular-nums; }
+
+/* เส้นเวลา — แบบ nxd-tl ของ Dashboard (เส้นตั้ง + จุดเรืองแสงตามสถานะ) */
+.nxrp-dv-tlh { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.nxrp-dv-tl { list-style: none; margin: 0 0 0 8px; padding: 0 0 0 30px; display: grid; gap: 0; border-left: 1px solid var(--nx-line-hi); }
+.nxrp-dv-tl > li { position: relative; }
+.nxrp-dv-tl > li.gap { padding: 12px 0; font-size: 13px; color: var(--nx-muted); }
+.nxrp-dv-tl > li.gap::before { content: ""; position: absolute; left: -34px; top: 50%; width: 7px; height: 1px; background: var(--nx-line-hi); }
+.nxrp-dv-tl > li.ev::before { content: ""; position: absolute; left: -37px; top: 26px; width: 13px; height: 13px; border-radius: 50%; background: var(--nx-bg); border: 2px solid var(--c); box-shadow: 0 0 10px var(--c); }
+.nxrp-dv-ev { position: relative; display: grid; gap: 16px; padding: 20px 24px; border-radius: 22px; border: 1px solid var(--nx-line); background: linear-gradient(180deg, var(--nx-card-a), var(--nx-card-b)); box-shadow: inset 0 1px 0 var(--nx-card-edge); scroll-margin-top: 16px; transition: border-color .3s, box-shadow .3s; }
+.nxrp-dv-ev:hover { border-color: var(--nx-line-hi); }
+.nxrp-dv-ev.hit { border-color: var(--nx-info); box-shadow: inset 0 1px 0 var(--nx-card-edge), 0 0 0 3px color-mix(in srgb, var(--nx-info) 22%, transparent); }
+.nxrp-dv-ev header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; font-size: 13.5px; color: var(--nx-muted); }
+.nxrp-dv-ev header .seq { font-weight: 500; color: var(--nx-text); }
+.nxrp-dv-ev header a { color: var(--nx-text); text-decoration: underline; text-decoration-color: var(--nx-line-hi); text-underline-offset: 4px; }
+.nxrp-dv-ev header a::after { content: ""; position: absolute; inset: 0; border-radius: 22px; }
+.nxrp-dv-ev header .nxrp-pill { margin-left: auto; color: var(--nx-text); }
+.nxrp-dv-ev h3 { margin: 0; font-size: 17px; font-weight: 500; line-height: 1.45; overflow-wrap: anywhere; }
+.nxrp-dv-kv { display: grid; grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr)); gap: 14px 24px; margin: 0; padding-top: 16px; border-top: 1px solid var(--nx-line); }
+.nxrp-dv-kv div { display: grid; gap: 4px; align-content: start; min-width: 0; }
+.nxrp-dv-kv dt { font-size: 13px; color: var(--nx-muted); }
+.nxrp-dv-kv dd { margin: 0; font-size: 14.5px; line-height: 1.5; overflow-wrap: anywhere; }
+.nxrp-dv-kv dd.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.nxrp-dv-kv dd small { display: block; margin-top: 2px; font-size: 13px; color: var(--nx-muted); white-space: nowrap; }
+.nxrp-dv-kv dd.big { font-size: 18px; font-weight: 500; }
+
+@container nxr (max-width: 1040px) { .nxrp-dv-cols { grid-template-columns: 300px minmax(0, 1fr); gap: 18px; } .nxrp-dv-kv { grid-template-columns: repeat(3, minmax(0, 1fr)); } .nxrp-dv-kv div:first-child { grid-column: 1 / -1; } }
+@container nxr (max-width: 860px) {
+  .nxrp-dv-cols { grid-template-columns: minmax(0, 1fr); } .nxrp-dv-file { position: static; }
+  .nxrp-dv-r { grid-template-columns: 24px minmax(0, 1fr) 70px; } .nxrp-dv-r .t { grid-column: 2 / -1; grid-row: 2; height: 8px; } .nxrp-dv-r em.c { grid-column: 3; grid-row: 1; } .nxrp-dv-r em.n { display: none; }
+  .nxrp-dv-find { max-width: none; }
+}
+@container nxr (max-width: 620px) {
+  .nxrp-dv-file, .nxrp-dv-share { padding: 20px 16px; } .nxrp-dv-ev { padding: 16px; border-radius: 18px; }
+  .nxrp-dv-tl { margin-left: 4px; padding-left: 20px; } .nxrp-dv-tl > li.ev::before { left: -27px; } .nxrp-dv-tl > li.gap::before { left: -24px; }
+  .nxrp-dv-kv { grid-template-columns: repeat(2, minmax(0, 1fr)); } .nxrp-dv-big b { font-size: 68px; }
+  .nxrp-dv-legend button { min-height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) { .nxrp-dv-ev { transition: none; } }
+</style>
+
+<div class="nxs">
+  <div class="mk-bar">
+    <p><b style="color:var(--nx-warn);font-weight:500">แบบ B</b> · <b style="color:var(--nx-text);font-weight:500">รายงานประวัติซ่อมรายเครื่อง</b> แบบแฟ้มประวัติ — ซ้ายเป็นแฟ้มเครื่อง ขวาเป็นเส้นเวลาการซ่อมที่บอกระยะห่างระหว่างครั้ง · หน้าเลือกเครื่องจัดอันดับเครื่องที่ซ่อมบ่อย · กราฟิกชุดเดียวกับ Dashboard · ข้อมูลจริง ณ 6 ต.ค. 2569</p>
+    <div class="mk-ctl">
+      <div class="nx-seg" role="group" aria-label="มุมมอง"><button type="button" id="v-none" aria-pressed="false">ยังไม่เลือกเครื่อง</button><button type="button" id="v-real" aria-pressed="false">PC-13-03 (จริง)</button><button type="button" id="v-demo" aria-pressed="true">ตัวอย่างซ่อมซ้ำ</button></div>
+      <div class="nx-seg" role="group" aria-label="โหมดสี"><button type="button" id="m-light" aria-pressed="false">สว่าง</button><button type="button" id="m-dark" aria-pressed="true">มืด</button></div>
+      <div class="nx-seg" role="group" aria-label="กรอบแอป"><button type="button" id="fr" aria-pressed="false">ดูในกรอบแอป (เมนู 272px)</button></div>
+    </div>
+  </div>
+  <div class="mk-frame" id="frame">
+    <aside class="mk-side" aria-hidden="true">แถบเมนูของแอป<br>(กว้าง 272px)</aside>
+    <div class="nasx nxr-bg">
+      <div class="nxr nxrp">
+        <div class="nxr-wrap nx-enter">
+          <div class="nxrp-bar">
+            <label class="nxr-search nxrp-dv-find"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg><input id="q" type="search" placeholder="ค้นหาเครื่อง: รหัส ชื่อ S/N หรือผู้ใช้" aria-label="ค้นหาเครื่องที่มีประวัติซ่อม"></label>
+            <div class="nxrp-out" id="out"></div>
+          </div>
+          <div id="body" style="display:grid;gap:20px"></div>
+          <div class="nxr-toast nx-still" id="toast" role="status" hidden></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id),R=document.documentElement;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const MON=["ม.ค.","ก.พ.","มี.ค.","เม.ย.","พ.ค.","มิ.ย.","ก.ค.","ส.ค.","ก.ย.","ต.ค.","พ.ย.","ธ.ค."];
+const TYPE={internal:"ซ่อมภายใน",repair:"ส่งซ่อมนอก",claim:"เคลม"};
+const ST={open:["รอส่ง","var(--nx-info)"],in_progress:["กำลังซ่อม","var(--nx-warn)"],waiting_parts:["รออะไหล่","var(--nx-warn)"],returned:["รับคืนแล้ว","var(--nx-ok)"]};
+const OUT={repaired:"ซ่อมสำเร็จ",replaced:"ได้ของทดแทน",unrepairable:"ซ่อมไม่ได้",returned_unfixed:"คืนสภาพเดิม"};
+const D=s=>new Date(s+"T00:00"),fmtD=s=>{const d=D(s);return d.getDate()+" "+MON[d.getMonth()]+" "+String(d.getFullYear()+543).slice(2)};
+const baht=n=>"฿"+Math.round(n).toLocaleString("en-US");
+const days=(a,b)=>Math.round((D(b)-D(a))/864e5);
+const span=n=>n<=0?"วันเดียวกัน":n<31?n+" วัน":n<365?Math.floor(n/30)+" เดือน"+(n%30>=5?" "+(n%30)+" วัน":""):(n/365).toFixed(1).replace(".0","")+" ปี";
+// เครื่องที่มีใบซ่อมที่ไม่ถูกยกเลิก (ข้อมูลจริง) — [รหัส, ชื่อ, ประเภท, ผู้ใช้, แผนก, จำนวนงาน, ค่าซ่อมรวม]
+const DEVS=[["11301003","PC-13-03 Custom","เครื่องคอมพิวเตอร์",null,"แผนงาน",2,2250],["14001005","PC-40-05 ASUS","เครื่องคอมพิวเตอร์","ลักษิกา รอนไพลิน","การตลาด",1,1810],["14045","Canon LBP6030","เครื่องพิมพ์",null,"ทะเบียน",1,3500],["14068","Canon LBP6030","เครื่องพิมพ์",null,"ทะเบียน",1,39],["14071","TSC TTP-244 Pro","เครื่องพิมพ์","พิชยา สายโสภา","ทะเบียน",1,1250],["14072","TSC TTP-244 Pro","เครื่องพิมพ์",null,"ทะเบียน",1,1250],["4119","WD My Passport 1TB","อุปกรณ์เสริม","รัชชานนท์ เสือสิงห์","เทคโนโลยีสารสนเทศ",1,0],["4169","WD My Passport 1TB","อุปกรณ์เสริม","รัชชานนท์ เสือสิงห์","เทคโนโลยีสารสนเทศ",1,0],["4171","WD My Passport 1TB","อุปกรณ์เสริม","รัชชานนท์ เสือสิงห์","เทคโนโลยีสารสนเทศ",1,0],["4248","External HDD WD My Passport 2TB","อุปกรณ์เสริม","รัชชานนท์ เสือสิงห์","เทคโนโลยีสารสนเทศ",1,0],["5063","เครื่องสำรองไฟห้องเซิฟเวอร์ Syndome HE-3K-IoT","เครื่องสำรองไฟ",null,"เทคโนโลยีสารสนเทศ",1,2880],["5064","เครื่องสำรองไฟ CHUPHOTIC Venus Ultimate VNU2000 S2.0","เครื่องสำรองไฟ","รัชชานนท์ เสือสิงห์","เทคโนโลยีสารสนเทศ",1,3520],["5065","เครื่องสำรองไฟ Cleanline T-1500","เครื่องสำรองไฟ","รัชชานนท์ เสือสิงห์","เทคโนโลยีสารสนเทศ",1,1890],["5066","เครื่องสำรองไฟ Cleanline T-1000","เครื่องสำรองไฟ",null,"วิทยาศาสตร์การแพทย์",1,0]];
+// ใบซ่อม — [เลขที่, วันส่ง, วันรับคืน, ชนิด, อาการ, ผลการซ่อม, ร้าน, ค่าซ่อม, สถานะ, ผล]
+const REAL={id:"11301003",name:"PC-13-03",cat:"เครื่องคอมพิวเตอร์",user:null,dept:"แผนงาน",t:[
+ ["RP-2569-0016","2026-08-25","2026-08-25","internal","ADATA SU650 — S/N 4O4521172782 — อ่านช้าค้างบ่อย","ซ่อมซื้ออะไหล่ใหม่มาเปลี่ยน","Advice",2250,"returned","replaced"],
+ ["RP-2569-0018","2026-08-26","2026-09-15","claim","ADATA SU650 — S/N 4O4521172782 — เขียน อ่านช้า ผิดปกติ","เคลมได้ตัวใหม่ S/N 4P4520782243 (Advice 40-0141-5002) — ยังไม่ได้ติดตั้ง เก็บไว้เป็นอะไหล่","Advice",0,"returned","replaced"]]};
+const DEMO={id:"14012",name:"(ตัวอย่าง) Brother HL-L2370DN",cat:"เครื่องพิมพ์",user:"(ตัวอย่าง) ผู้ใช้",dept:"ทะเบียน",t:[
+ ["RP-2568-0031","2025-11-04","2025-11-06","internal","กระดาษติดบ่อย","เปลี่ยนลูกยางดึงกระดาษ",null,450,"returned","repaired"],
+ ["RP-2569-0002","2026-02-17","2026-02-25","repair","พิมพ์แล้วมีเส้นดำ","เปลี่ยนชุดดรัม","บริษัท พรินเตอร์ เซอร์วิส จำกัด",2890,"returned","repaired"],
+ ["RP-2569-0014","2026-05-09","2026-05-20","repair","เปิดไม่ติด","เปลี่ยนบอร์ดจ่ายไฟ","บริษัท พรินเตอร์ เซอร์วิส จำกัด",3600,"returned","repaired"],
+ ["RP-2569-0027","2026-08-30","2026-09-02","claim","ฟิวเซอร์ร้อนผิดปกติ","เคลมฟิวเซอร์ใหม่","Advice",0,"returned","replaced"],
+ ["RP-2569-0031","2026-10-01",null,"repair","พิมพ์ไม่ออก ขึ้นไฟแดง",null,"บริษัท พรินเตอร์ เซอร์วิส จำกัด",null,"in_progress",null]]};
+let view="demo",focus=null,newest=true;
+const T=(a,i)=>({i:i+1,no:a[0],s:a[1],e:a[2],type:a[3],sym:a[4],res:a[5],vend:a[6],cost:a[7],st:a[8],out:a[9]});
+const PDF='<select class="nxrp-sel" aria-label="ขนาดตัวอักษรใน PDF"><option>ตัวอักษรเล็ก 9pt</option><option selected>ตัวอักษรปกติ 10.5pt</option><option>ตัวอักษรใหญ่ 12pt</option></select><div class="nx-seg" role="group" aria-label="โหมดสีของ PDF"><button type="button" aria-pressed="true">สี</button><button type="button" aria-pressed="false">ประหยัดหมึก</button></div><button type="button" class="nxr-btn" data-x><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v7H6z"/></svg>พิมพ์</button><button type="button" class="nxr-btn pri" data-x><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 21h16"/></svg>ดาวน์โหลด PDF</button>';
+const TEST={returned:r=>r.st==="returned",claim:r=>r.type==="claim",costed:r=>r.cost>0,open:r=>r.st!=="returned"};
+const LBL={returned:"ซ่อมจบแล้ว",claim:"เคลมประกัน",costed:"มีค่าใช้จ่าย",open:"ยังไม่จบ"};
+function draw(){
+ const q=$("q").value.trim().toLowerCase();
+ if(view==="none"||q){
+  const ds=DEVS.filter(d=>!q||d.join(" ").toLowerCase().includes(q)).sort((a,b)=>b[5]-a[5]||b[6]-a[6]),mx=Math.max(1,...ds.map(d=>d[5]));
+  $("out").innerHTML="";
+  $("body").innerHTML='<div class="nxrp-dv-pick"><h1>รายงานประวัติซ่อมรายเครื่อง</h1><p>เลือกเครื่องเพื่อเปิดแฟ้มประวัติการซ่อม · เรียงจากเครื่องที่ซ่อมบ่อยที่สุด</p>'+
+   '<section class="nxrp-box nx-still"><div class="nxrp-bh"><h2>เครื่องที่มีประวัติซ่อม · '+ds.length+' เครื่อง</h2><span>แถบ = จำนวนครั้งที่ซ่อม · ขวาสุด = ค่าซ่อมรวม</span></div>'+(ds.length?'<div class="nxrp-dv-rank">'+ds.map((d,i)=>'<button type="button" class="nxrp-dv-r'+(d[5]>=3?' hot':'')+'" data-pick><i>'+(i+1)+'</i><span class="who"><b>'+esc(d[1])+'</b><span><span class="nxrp-id" translate="no">'+d[0]+'</span> · '+esc(d[2])+(d[3]?' · '+esc(d[3]):'')+'</span></span><span class="t"><u style="--p:'+(d[5]/mx*100)+'%"></u></span><em class="n">'+d[5]+' ครั้ง</em><em class="c">'+(d[6]?baht(d[6]):"—")+'</em></button>').join("")+'</div>':'<div class="nxrp-none"><b>ไม่พบเครื่องที่ตรงกับคำค้น</b>ลองค้นด้วยรหัสอุปกรณ์หรือชื่อผู้ใช้</div>')+'</section></div>';
+  return}
+ const dv=view==="demo"?DEMO:REAL,ts=dv.t.map(T),n=ts.length,ret=ts.filter(TEST.returned),cost=ts.reduce((s,r)=>s+(r.cost||0),0),costed=ts.filter(TEST.costed),last=ts[n-1];
+ const shown=ts.filter(r=>!focus||TEST[focus](r)),ord=newest?[...shown].reverse():shown;
+ $("out").innerHTML=PDF;
+ const fact=(k,val,f)=>f?'<button type="button" class="nxrp-dv-fact" data-f="'+f+'" aria-pressed="'+(focus===f)+'"><span>'+k+'</span><b>'+val+'</b></button>':'<div class="nxrp-dv-fact"><span>'+k+'</span><b>'+val+'</b></div>';
+ const file='<aside class="nx-card nxrp-dv-file"><div><h1>'+esc(dv.name)+'</h1><p><span class="nxrp-id" translate="no" style="color:var(--nx-text)">'+dv.id+'</span> · '+dv.cat+'</p></div>'+
+  '<div class="nxrp-dv-big"><b>'+ret.length+'</b><span>ครั้งที่ซ่อมจบแล้ว<br>จากงานทั้งหมด '+n+' งาน</span></div>'+
+  (ret.length>=3?'<p class="nxrp-dv-warn" role="status"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0ZM12 9v4M12 17h.01"/></svg><span>เครื่องนี้ซ่อมมาแล้ว '+ret.length+' ครั้ง — ควรพิจารณาเปลี่ยนทดแทน</span></p>':'')+
+  '<p class="nxrp-dv-sec">สรุปการซ่อม · กดเพื่อดูเฉพาะกลุ่ม</p><div class="nxrp-dv-facts">'+
+   fact("ซ่อมจบแล้ว",ret.length+" ครั้ง","returned")+fact("ยังไม่จบ",(n-ret.length)+" งาน",n-ret.length?"open":null)+fact("เคลมประกัน",ts.filter(TEST.claim).length+" ครั้ง",ts.some(TEST.claim)?"claim":null)+
+   fact("ค่าซ่อมรวม",cost?baht(cost):"—",costed.length?"costed":null)+fact("เฉลี่ยต่อใบที่มีค่าใช้จ่าย",costed.length?baht(cost/costed.length):"—")+
+   fact("ซ่อมครั้งแรก",fmtD(ts[0].s))+fact("ครั้งล่าสุด",fmtD(last.s))+(n>1?fact("ระยะห่างเฉลี่ยระหว่างครั้ง",span(Math.round(days(ts[0].s,last.s)/(n-1)))):"")+
+  '</div><p class="nxrp-dv-sec">เครื่องนี้</p><div class="nxrp-dv-facts">'+fact("แผนก",dv.dept)+fact("ผู้ใช้",dv.user?esc(dv.user):"ไม่มีผู้ใช้ประจำ")+'</div></aside>';
+ const share=costed.length?'<section class="nx-card nxrp-dv-share"><header><h2>ค่าซ่อมแต่ละครั้ง · กดเพื่อไปที่ครั้งนั้น</h2><b>'+baht(cost)+'</b></header><div class="nxrp-dv-seg" role="group" aria-label="สัดส่วนค่าซ่อมแต่ละครั้ง">'+costed.map((r,k)=>'<button type="button" data-go="'+r.i+'" aria-label="ครั้งที่ '+r.i+' '+baht(r.cost)+'" title="ครั้งที่ '+r.i+' · '+baht(r.cost)+'" style="--v:'+r.cost+';--o:'+(1-k*0.6/Math.max(1,costed.length))+'"></button>').join("")+'</div><div class="nxrp-dv-legend">'+costed.map((r,k)=>'<button type="button" data-go="'+r.i+'" style="--o:'+(1-k*0.6/Math.max(1,costed.length))+'"><i></i>ครั้งที่ '+r.i+' <b>'+baht(r.cost)+'</b> '+Math.round(r.cost/cost*100)+'%</button>').join("")+'</div></section>':'';
+ let tl="";ord.forEach((r,k)=>{
+  if(k>0){const a=ord[k-1],g=Math.abs(days(a.s,r.s));tl+='<li class="gap">ห่างกัน '+span(g)+'</li>'}
+  tl+='<li class="ev" style="--c:'+ST[r.st][1]+'"><article class="nxrp-dv-ev" id="ev'+r.i+'"><header><span class="seq">ครั้งที่ '+r.i+'</span><span>'+fmtD(r.s)+'</span><a href="#" data-x class="nxrp-id" translate="no">'+r.no+'</a><span class="nxr-tag">'+TYPE[r.type]+'</span><span class="nxrp-pill" style="--c:'+ST[r.st][1]+'">'+ST[r.st][0]+(r.out?' · '+OUT[r.out]:'')+'</span></header><h3>'+esc(r.sym)+'</h3>'+
+   '<dl class="nxrp-dv-kv"><div><dt>ผลการซ่อม</dt><dd>'+(r.res?esc(r.res):'<span class="nxrp-dash">ยังไม่ได้บันทึก</span>')+'</dd></div><div><dt>ร้าน / ช่าง</dt><dd>'+(r.vend?esc(r.vend):'<span class="nxrp-dash">—</span>')+'</dd></div><div><dt>รับคืน</dt><dd class="num">'+(r.e?fmtD(r.e)+'<small>ใช้เวลา '+span(days(r.s,r.e))+'</small>':'<span class="nxrp-dash">ยังไม่เสร็จ</span>')+'</dd></div><div><dt>ค่าซ่อม</dt><dd class="num big">'+(r.cost>0?baht(r.cost):r.cost===0?'<span class="nxrp-dash" style="font-size:14.5px;font-weight:400">ไม่มีค่าใช้จ่าย</span>':'<span class="nxrp-dash">—</span>')+'</dd></div></dl></article></li>'});
+ $("body").innerHTML='<div class="nxrp-dv-cols">'+file+'<div class="nxrp-dv-main">'+share+
+  '<div class="nxrp-dv-tlh"><h2 style="font-size:15px;color:var(--nx-text)">เส้นเวลาการซ่อม · '+(focus?shown.length+' จาก '+n+' ครั้ง':n+' ครั้ง')+'</h2><div class="nxrp-bh-r">'+(focus?'<button type="button" class="nxrp-fx" data-f="'+focus+'">'+LBL[focus]+'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>':'')+'<div class="nx-seg" role="group" aria-label="ลำดับเส้นเวลา"><button type="button" data-o="1" aria-pressed="'+newest+'">ล่าสุดก่อน</button><button type="button" data-o="0" aria-pressed="'+!newest+'">ครั้งแรกก่อน</button></div></div></div>'+
+  (ord.length?'<ol class="nxrp-dv-tl">'+tl+'</ol>':'<div class="nxrp-none"><b>ไม่มีรายการในกลุ่มที่เลือก</b>กดป้ายตัวกรองด้านบนเพื่อเอาออก</div>')+'</div></div>';
+}
+let toastT;function toast(m){const t=$("toast");t.textContent=m;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,3000)}
+function setView(v){view=v;focus=null;$("q").value="";["none","real","demo"].forEach(k=>$("v-"+k).setAttribute("aria-pressed",String(k===v)));draw()}
+document.addEventListener("click",e=>{const t=e.target;
+ if(t.closest("[data-pick]")){setView("real");return}
+ const f=t.closest("[data-f]");if(f){focus=focus===f.dataset.f?null:f.dataset.f;draw();return}
+ const o=t.closest("[data-o]");if(o){newest=o.dataset.o==="1";draw();return}
+ const g=t.closest("[data-go]");if(g){if(focus){focus=null;draw()}const el=$("ev"+g.dataset.go);el.scrollIntoView({behavior:"smooth",block:"center"});el.classList.add("hit");setTimeout(()=>el.classList.remove("hit"),1800);return}
+ const x=t.closest("[data-x]");if(x){e.preventDefault();toast(t.closest(".nxrp-dv-ev")?"ในแอปจริงจะเปิดหน้ารายละเอียดใบซ่อม":"ในแอปจริงจะสร้างไฟล์ PDF ประวัติการซ่อมของเครื่องนี้");return}});
+$("q").addEventListener("input",draw);
+["none","real","demo"].forEach(k=>$("v-"+k).addEventListener("click",()=>setView(k)));
+function mode(d){R.classList.toggle("dark",d);$("m-dark").setAttribute("aria-pressed",String(d));$("m-light").setAttribute("aria-pressed",String(!d))}
+$("m-dark").addEventListener("click",()=>mode(true));$("m-light").addEventListener("click",()=>mode(false));
+const dt=R.getAttribute("data-theme");mode(dt?dt==="dark":true);
+$("fr").addEventListener("click",e=>{const on=$("frame").classList.toggle("on");e.currentTarget.setAttribute("aria-pressed",String(on))});
+draw();
+</script>
