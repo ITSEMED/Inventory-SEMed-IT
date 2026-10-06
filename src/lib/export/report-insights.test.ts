@@ -70,6 +70,11 @@ test("topOutlierInsight: ตัวสูงสุดเกิน minRatioToAvg �
   assert.match(out[0].text, /ร้าน A/);
 });
 
+test("topOutlierInsight: ไม่เติมคำว่าสูงสุดซ้ำกับที่ subject บอกไว้แล้ว", () => {
+  const out = topOutlierInsight([{ name: "UPS", value: 20 }, { name: "จอ", value: 5 }], { subject: "หมวดที่มีค่าซ่อมสูงสุด", unit: "บาท" });
+  assert.ok(out[0].text.startsWith("หมวดที่มีค่าซ่อมสูงสุดคือ \"UPS\" (20 บาท)"), out[0].text);
+});
+
 test("thresholdCountInsight: ต่ำกว่าเกณฑ์ → ไม่เตือน", () => {
   assert.deepEqual(thresholdCountInsight(2, 3, { subject: "ซ่อม" }), []);
 });

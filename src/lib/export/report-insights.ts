@@ -57,7 +57,11 @@ function fmtInsightNum(v: number): string {
   return v.toLocaleString("th-TH", { maximumFractionDigits: 1 });
 }
 
-/** รายการที่โดดเด่นผิดปกติจากกลุ่ม (เช่น ร้านซ่อมที่ช้าที่สุด, แผนกที่เบิกถี่ผิดปกติ) — บอกชื่อ ไม่ใช่แค่ตัวเลข */
+/**
+ * รายการที่โดดเด่นผิดปกติจากกลุ่ม (เช่น ร้านซ่อมที่ช้าที่สุด, แผนกที่เบิกถี่ผิดปกติ) — บอกชื่อ ไม่ใช่แค่ตัวเลข
+ * `subject` ต้องบอกเองว่าจัดอันดับด้วยอะไร (เช่น "หมวดที่มีค่าซ่อมสูงสุด") ข้อความต่อท้ายด้วย "คือ …" เท่านั้น
+ * (เดิมเติม "สูงสุดคือ" ให้ทุกครั้ง รายงานจึงพิมพ์ว่า "ค่าซ่อมสูงสุดสูงสุดคือ")
+ */
 export function topOutlierInsight(items: { name: string; value: number }[], opts: { subject: string; unit?: string; minRatioToAvg?: number }): Insight[] {
   if (items.length < 2) return [];
   const avg = items.reduce((s, i) => s + i.value, 0) / items.length;
@@ -70,6 +74,6 @@ export function topOutlierInsight(items: { name: string; value: number }[], opts
   const unit = opts.unit ?? "";
   return [{
     tone: "warn",
-    text: `${opts.subject}สูงสุดคือ "${top.name}" (${fmtInsightNum(top.value)}${unit ? ` ${unit}` : ""}) — สูงกว่าค่าเฉลี่ยกลุ่ม ${ratio.toFixed(1)} เท่า`,
+    text: `${opts.subject}คือ "${top.name}" (${fmtInsightNum(top.value)}${unit ? ` ${unit}` : ""}) — สูงกว่าค่าเฉลี่ยกลุ่ม ${ratio.toFixed(1)} เท่า`,
   }];
 }
