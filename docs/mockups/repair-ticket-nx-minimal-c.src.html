@@ -1,0 +1,440 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ใบซ่อม nx แบบ C</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* แบบ C (ฉบับปรับหลัง /impeccable critique รอบ 2 · 28/40) — แบบที่ผู้ใช้เลือก
+   โครง: หัวหน้า (กลับ · เลขใบ · พิมพ์ · แก้ไข · ยกเลิกใบงาน) → อาการ (ตัด 3 บรรทัด) + บรรทัดเครื่อง/S/N/ร้าน/โทร → ป้าย
+   → [ขั้นของงาน: ตัวเลขตามสถานะ · ราง · ปุ่มขั้นถัดไป] | [ต้นทุน · ความคิดเห็น] → ส่วนรองแบบพับได้ (ข้อมูลของใบ · อะไหล่ · ไฟล์ · ประวัติใบ · ประวัติเครื่อง) → การจัดการอื่น
+   การตัดสินใจของผู้ใช้ (2569-10-06): ปุ่มยกเลิกใบงานอยู่มุมขวาบน · ตัดของที่ต้องเดา (ตรวจอาการซ้ำ, ขนาดไฟล์, ชื่อผู้มีสิทธิ์อนุมัติ) · แถบล่างบนมือถือแสดงเฉพาะเมื่อมีสิ่งที่ทำได้ · S/N อยู่บรรทัดเครื่อง
+   · สี ok/warn โหมดสว่างของธีมกลางเข้มขึ้น (nx-theme.css) ให้ป้ายผ่าน 4.5:1
+   ข้อความยืนยันยกเลิกสร้างจากสิ่งที่ cancelRepair ทำจริง (เครื่องเป็นสำรอง+ปลดผู้ใช้ · คืนอะไหล่เข้าคลัง · ปิดคำร้องต้นทาง) */
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; }
+:root.dark { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; }
+html { scroll-padding-bottom: 96px; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding-inline: 16px; padding-block: 16px 56px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/*@INLINE*/
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; max-width: 1560px; margin: 0 auto 14px; }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); max-width: 70ch; line-height: 1.6; }
+.mk-bar p b { font-weight: 500; color: var(--nx-text); }
+.mk-bar p b.w { color: var(--nx-warn); }
+.mk-bar button { font: inherit; color: inherit; cursor: pointer; background: none; border: 0; }
+.mk-ctl { display: flex; gap: 8px; flex-wrap: wrap; }
+.mk-ctl .nx-seg { flex-wrap: wrap; border-radius: 22px; }
+.mk-frame { max-width: 1560px; margin: 0 auto; }
+.mk-frame.on { display: grid; grid-template-columns: 272px minmax(0, 1fr); }
+.mk-side { background: var(--nx-surface); border-right: 1px solid var(--nx-line); padding: 20px; font-size: 13px; color: var(--nx-muted); }
+.mk-frame:not(.on) .mk-side { display: none; }
+@media (max-width: 760px) { #fr-wrap { display: none; } }
+
+/* ── หน้าใบซ่อม แบบ C (nxv-c*) ── */
+.nasx .nxv-c ::selection { background: color-mix(in srgb, var(--nx-info) 35%, transparent); }
+.nasx .nxv-c :is(a, button, summary, textarea, input):focus-visible { outline: 2px solid var(--nx-info); outline-offset: 3px; }
+/* หน้านี้ไม่ยืดการ์ดสองคอลัมน์ให้สูงเท่ากัน — ความคิดเห็นยาวแล้วการ์ดขั้นของงานจะกลวง */
+.nxv-c .nxr-dt { align-items: start; }
+.nxr-dhead .nxr-link { min-height: 44px; }
+.nxr-dhead .nxv-cno { display: inline-flex; align-items: center; gap: 4px; margin-right: auto; }
+.nxr-dhead .nxv-cno .no { margin: 0; }
+.nxr-dhead .nxv-ctools { display: flex; gap: 8px; flex-wrap: wrap; }
+.nasx .nxr-dhead .nxv-ccancel { margin-left: 12px; background: none; font: inherit; font-size: 13.5px; cursor: pointer; color: var(--nx-crit); border-color: color-mix(in srgb, var(--nx-crit) 45%, var(--nx-line)); }
+.nasx .nxr-dhead .nxv-ccancel:hover { background: color-mix(in srgb, var(--nx-crit) 10%, transparent); border-color: var(--nx-crit); }
+/* จอแคบ: หัวหน้าของธีมซ่อนข้อความในปุ่ม — ปุ่มยกเลิกต้องมีข้อความเสมอ และแยกไปชิดขวา */
+.nxr-dhead .nxr-link.nxv-ccancel span { display: inline; }
+@container (max-width: 560px) { .nxr-dhead .nxv-ctools { width: 100%; } .nasx .nxr-dhead .nxv-ccancel { margin-left: auto; } }
+
+/* แถบยืนยันยกเลิก — ปุ่มปลอดภัยอยู่ขวาสุด (ใต้ปุ่มที่เพิ่งกด) */
+.nxv-cconfirm { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px 24px; align-items: center; padding: 16px 20px; border-radius: 20px; border: 1px solid color-mix(in srgb, var(--nx-crit) 50%, var(--nx-line)); background: color-mix(in srgb, var(--nx-crit) 8%, transparent); }
+.nxv-cconfirm > div:first-child { display: grid; gap: 6px; min-width: 0; }
+.nxv-cconfirm b { font-weight: 500; font-size: 15px; }
+.nxv-cconfirm .sub { font-size: 14px; color: var(--nx-crit); font-weight: 500; }
+.nasx .nxv-cconfirm ul { margin: 0; padding-left: 18px; list-style: disc; font-size: 14px; color: var(--nx-soft); display: grid; gap: 2px; }
+@container (max-width: 760px) { .nxv-cconfirm { grid-template-columns: minmax(0, 1fr); } .nxv-cconfirm .nxv-cbtns { justify-content: flex-end; } }
+
+/* ปุ่มคัดลอก — พื้นที่กด 44px หน้าตาเล็ก (ต้องชนะกฎปุ่มทั่วไปของ .nxr-detail .nx-card) */
+.nasx .nxv-ccopy, .nasx .nxr-detail .nx-card .nxv-ccopy:not(.nxr-do):not([role="combobox"]):not([role="checkbox"]) { min-width: 44px; min-height: 44px; margin: -12px -8px; padding: 0; display: inline-grid; place-items: center; border: 0; background: none; color: var(--nx-muted); cursor: pointer; border-radius: 12px; vertical-align: middle; }
+.nasx .nxv-ccopy:hover, .nasx .nxr-detail .nx-card .nxv-ccopy:not(.nxr-do):not([role="combobox"]):not([role="checkbox"]):hover:not(:disabled) { color: var(--nx-text); background: rgb(var(--nx-w) / .08); }
+.nxv-ccopy svg { width: 15px; height: 15px; }
+.nasx .nxv-ccopy.ok { color: var(--nx-ok); }
+
+/* บรรทัดเครื่อง · S/N · ร้าน ใต้พาดหัว */
+.nxr-title .nxv-cdev { display: grid; gap: 4px; font-size: 16px; }
+.nxv-cdev .who { min-width: 0; overflow-wrap: anywhere; }
+.nxv-cdev .who a { color: inherit; text-decoration: underline; text-decoration-color: var(--nx-line-hi); text-underline-offset: 4px; display: inline-block; min-width: 44px; padding-block: 10px; margin-block: -10px; }
+.nxv-cdev .sub { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; font-size: 14px; color: var(--nx-muted); }
+.nxv-cdev .sn { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; color: var(--nx-soft); }
+.nxv-cmono { font-family: "Geist Mono", monospace; font-size: 13px; white-space: nowrap; }
+.nasx .nxv-ccall { min-height: 44px; display: inline-flex; align-items: center; gap: 8px; padding: 0 16px; border-radius: 22px; border: 1px solid var(--nx-line-hi); color: var(--nx-text); text-decoration: none; font-size: 14.5px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.nasx .nxv-ccall:hover { background: rgb(var(--nx-w) / .07); }
+.nxv-ccall svg { width: 16px; height: 16px; }
+.nxv-ccall small { font-size: 13px; color: var(--nx-muted); }
+/* จุดสถานะหยุดกะพริบเมื่อไม่มีอะไรเดินอยู่ (รออะไหล่ / ปิดแล้ว) */
+.nxv-c .nxr-st.still .nxr-dot { animation: none; }
+
+/* การ์ดขั้นของงาน */
+.nxr-dt .nx-card.stage.nxv-cstage { grid-template-rows: none; align-content: start; }
+.nxr-dt .nx-card.stage.nxv-cstage .nxr-acts { grid-auto-rows: minmax(64px, auto); align-content: start; }
+.nxv-cnow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px 28px; align-items: end; }
+.nxv-cnow .big { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.nxv-cnow .big b { font-size: clamp(44px, 7cqi, 64px); font-weight: 200; line-height: 1; letter-spacing: -.035em; font-variant-numeric: tabular-nums; color: var(--c, var(--nx-text)); }
+.nxv-cnow .big span { font-size: 16px; font-weight: 500; color: var(--c, var(--nx-text)); }
+.nxv-cnow p { margin: 6px 0 0; font-size: 14px; color: var(--nx-soft); }
+.nxv-cnow dl { margin: 0; display: grid; grid-template-columns: auto auto; gap: 4px 16px; font-size: 14px; }
+.nxv-cnow dt { color: var(--nx-muted); }
+.nxv-cnow dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.nxv-cnow dd.crit { color: var(--nx-crit); font-weight: 500; }
+.nxv-cnow dd.ok { color: var(--nx-ok); }
+@container (max-width: 700px) { .nxv-cnow { grid-template-columns: minmax(0, 1fr); } .nxv-cnow dl { grid-template-columns: auto 1fr; } }
+/* รางบนจอแคบ: ธีมซ่อนบรรทัดรองของขั้นที่ไม่ใช่ปัจจุบัน — ขั้นสุดท้าย (วันคาดว่าได้คืน) ต้องยังเห็น และเป็นคำไทยจึงไม่ใช้ mono */
+.nxv-c .nxr-rail li.keep .lab span { display: block; }
+@container (max-width: 700px) { .nxv-c .nxr-rail .lab span { font-family: inherit; white-space: nowrap; } }
+.nxv-cmsg { margin: 0; padding: 12px 16px; border-radius: 14px; background: color-mix(in srgb, var(--c, var(--nx-warn)) 12%, transparent); color: var(--nx-text); font-size: 14px; }
+.nxv-cmsg[hidden] { display: none; }
+.nxv-cwaitrow { display: grid; gap: 2px; padding: 14px 16px; border-radius: 18px; border: 1px dashed var(--nx-line-hi); font-size: 14.5px; }
+.nxv-cwaitrow small { font-size: 13px; color: var(--nx-muted); }
+.nxv-cdone { display: grid; gap: 14px; padding-top: 18px; border-top: 1px solid var(--nx-line); }
+.nxv-cdone .res { margin: 0; font-size: 15px; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
+.nxv-csign { display: grid; place-items: center; width: 180px; max-width: 100%; height: 64px; border-radius: 12px; border: 1px solid var(--nx-line-hi); background: #e9ebef; color: #333; font-size: 13px; }
+
+/* การ์ดข้าง */
+.nxv-c .nxr-kv dd { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 0 4px; }
+.nxv-c .nxr-kv dd small { flex-basis: 100%; font-size: 13px; color: var(--nx-muted); font-weight: 400; }
+.nxv-c .nxr-kv dd a { color: inherit; text-decoration: underline; text-decoration-color: var(--nx-line-hi); text-underline-offset: 3px; display: inline-block; padding-block: 12px; margin-block: -12px; }
+.nxv-capr { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; padding-top: 14px; border-top: 1px solid var(--nx-line); font-size: 14px; }
+.nxv-capr span { min-width: 0; }
+.nxv-capr small { display: block; font-size: 13px; color: var(--nx-muted); }
+
+/* ส่วนรอง: <details> — เนื้อหากว้าง >560px กางไว้ · แคบกว่านั้นพับเป็นแถว · จอกว้าง >860px เป็นสองคอลัมน์อิสระ (ไม่ยืดให้สูงเท่ากัน ไม่มีช่องโหว่ใต้การ์ดเตี้ย) */
+.nxv-ccol { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; min-width: 0; align-content: start; }
+/* จอแคบ: สองคอลัมน์รวมเป็นแถวเดียว เรียงตามลำดับที่ต้องใช้ (ขั้นของงาน → ต้นทุน → ความคิดเห็น → ที่เหลือ) */
+@container (max-width: 860px) {
+  .nxv-c .nxr-dt.nxv-ccols { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .nxv-ccol { display: contents; }
+  .nxv-cstage { order: 1; } .nxv-ccost { order: 2; } #sec-cm { order: 3; } #sec-facts { order: 4; } #sec-parts { order: 5; } #sec-files { order: 6; } #sec-log { order: 7; } #sec-hist { order: 8; }
+}
+.nxv-csec, .nxr-dt .nx-card.nxv-csec { padding: 0; border-radius: 24px; display: block; }
+.nxv-csec > summary { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 12px; min-height: 60px; padding: 8px 22px; cursor: pointer; list-style: none; border-radius: 24px; }
+.nxv-csec > summary::-webkit-details-marker { display: none; }
+.nasx .nxv-csec > summary h2 { margin: 0; font-size: 15px; font-weight: 500; color: var(--nx-text); display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; }
+.nxv-csec > summary h2 small { font-size: 13px; font-weight: 400; color: var(--nx-muted); }
+.nxv-csec > summary .n { font-family: "Geist Mono", monospace; font-size: 13px; color: var(--nx-soft); padding: 2px 10px; border-radius: 10px; background: rgb(var(--nx-w) / .07); }
+.nxv-csec > summary::after { content: ""; width: 7px; height: 7px; border-right: 1.5px solid var(--nx-muted); border-bottom: 1.5px solid var(--nx-muted); transform: rotate(45deg); transition: transform .2s; margin-right: 4px; }
+.nxv-csec[open] > summary::after { transform: rotate(-135deg); }
+.nxv-csec .in { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 4px 22px 22px; }
+.nxv-cbtns { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.nasx .nxv-cbtn, .nasx .nxr-detail .nx-card .nxv-cbtn:not(.nxr-do):not([role="combobox"]):not([role="checkbox"]) { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 16px; border-radius: 22px; border: 1px solid var(--nx-line-hi); background: none; color: var(--nx-text); font: inherit; font-size: 14px; cursor: pointer; white-space: nowrap; text-decoration: none; }
+.nasx .nxv-cbtn:hover { background: rgb(var(--nx-w) / .07); }
+.nasx .nxv-cbtn.danger, .nasx .nxr-detail .nx-card .nxv-cbtn.danger:not(.nxr-do):not([role="combobox"]):not([role="checkbox"]) { color: var(--nx-crit); border-color: color-mix(in srgb, var(--nx-crit) 45%, var(--nx-line)); }
+.nasx .nxv-cbtn.quiet, .nasx .nxr-detail .nx-card .nxv-cbtn.quiet:not(.nxr-do):not([role="combobox"]):not([role="checkbox"]) { border-color: transparent; color: var(--nx-soft); min-width: 44px; padding: 0 10px; text-decoration: underline; text-underline-offset: 3px; }
+.nxv-cempty { margin: 0; font-size: 14px; color: var(--nx-muted); }
+.nasx .nxv-clist { list-style: none; margin: 0; padding: 0; display: grid; }
+.nxv-clist li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 16px; align-items: center; padding: 10px 0; border-top: 1px solid var(--nx-line); font-size: 14.5px; }
+.nxv-clist li:first-child { border-top: 0; padding-top: 0; }
+.nxv-clist li > span { min-width: 0; overflow-wrap: anywhere; }
+.nxv-clist small { display: block; font-size: 13px; color: var(--nx-muted); }
+.nxv-clist b { font-weight: 400; font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
+.nxv-clist a { color: inherit; display: inline-block; padding-block: 12px; margin-block: -12px; }
+.nxv-clist .act { grid-column: 1 / -1; justify-self: start; margin-left: -10px; }
+.nxv-clist u { grid-column: 1 / -1; height: 4px; border-radius: 2px; background: var(--nx-line); text-decoration: none; overflow: hidden; }
+.nxv-clist u s { display: block; height: 100%; border-radius: 2px; background: var(--nx-soft); }
+.nxv-clist li.cur u s { background: var(--nx-info); }
+/* ความคิดเห็น */
+.nxv-ccm { display: grid; gap: 10px; }
+.nxv-ccm > div { padding: 12px 14px; border-radius: 16px; background: rgb(var(--nx-w) / .05); font-size: 14.5px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.nxv-ccm > div.pub { background: color-mix(in srgb, var(--nx-info) 9%, transparent); }
+.nxv-ccm .meta { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; margin-bottom: 4px; font-size: 13px; color: var(--nx-muted); white-space: normal; }
+.nxv-ccm .meta .who { margin-right: auto; }
+.nxv-cvis { padding: 1px 8px; border-radius: 8px; font-size: 13px; background: rgb(var(--nx-w) / .08); color: var(--nx-soft); white-space: nowrap; }
+/* "ผู้แจ้งเห็น": ตัวหนังสือสีกลาง + จุดสี (สี info บนพื้น info จางไม่ผ่าน 4.5:1 ในโหมดสว่าง) */
+.nxv-cvis.pub { display: inline-flex; align-items: center; gap: 6px; color: var(--nx-text); font-weight: 500; background: color-mix(in srgb, var(--nx-info) 14%, transparent); }
+.nxv-cvis.pub::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--nx-info); }
+.nxv-cwrite { display: grid; gap: 8px; }
+.nasx .nxv-cwrite textarea { min-height: 48px; border-radius: 16px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / .03); color: var(--nx-text); caret-color: var(--nx-info); font: inherit; font-size: 14.5px; padding: 12px 14px; resize: vertical; }
+.nxv-cwrite textarea::placeholder { color: var(--nx-muted); opacity: 1; }
+.nxv-cwrite .row { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: space-between; }
+.nxv-cwrite label { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; font-size: 14px; cursor: pointer; }
+.nxv-cwrite label input { width: 20px; height: 20px; margin: 0; accent-color: var(--nx-info); }
+.nxv-cwrite .hint { font-size: 13px; color: var(--nx-muted); }
+/* ไฟล์ */
+.nxv-cfiles { display: flex; flex-wrap: wrap; gap: 8px; }
+.nxv-cfile { display: inline-flex; align-items: center; min-height: 44px; border-radius: 14px; border: 1px solid var(--nx-line-hi); font-size: 14px; }
+.nxv-cfile a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 6px 0 14px; color: var(--nx-text); text-decoration: none; }
+.nxv-cfile a:hover { text-decoration: underline; }
+.nxv-cfile svg { width: 15px; height: 15px; }
+/* ประวัติ */
+.nasx .nxv-clog { list-style: none; margin: 0; padding: 0; display: grid; }
+.nxv-clog li { display: grid; grid-template-columns: 132px minmax(0, 1fr); gap: 2px 16px; padding: 11px 0; border-top: 1px solid var(--nx-line); font-size: 14.5px; }
+.nxv-clog li:first-child { border-top: 0; padding-top: 0; }
+.nxv-clog time { font-size: 13px; color: var(--nx-muted); font-variant-numeric: tabular-nums; padding-top: 2px; }
+.nxv-clog small { display: block; font-size: 13px; color: var(--nx-muted); }
+@container (max-width: 560px) { .nxv-clog li { grid-template-columns: minmax(0, 1fr); } }
+/* การจัดการอื่น — ความสูงตอนปิดเท่าแถวพับอื่น */
+.nxv-c .nxr-other { padding: 8px 22px; gap: 0; }
+.nxv-c .nxr-other summary { min-height: 44px; align-items: center; }
+.nxv-c .nxr-other[open] { padding-bottom: 14px; }
+.nxv-c .nxr-set a { color: inherit; display: inline-block; padding-block: 13px; margin-block: -13px; }
+
+/* แถบเกาะขอบล่าง (จอแคบ) — มีเฉพาะเมื่อมีสิ่งที่ทำได้ หรือมีสถานะที่ต้องรู้ */
+.nxv-cdock { display: none; }
+@media (max-width: 700px) {
+  .nxv-cdock:not(:empty) { display: grid; gap: 8px; position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; padding: 10px 16px calc(10px + env(safe-area-inset-bottom, 0px)); background: color-mix(in srgb, var(--page-bg) 92%, transparent); backdrop-filter: blur(14px); border-top: 1px solid var(--nx-line); }
+  .nxv-cdock .bar { display: flex; gap: 8px; align-items: center; }
+  .nasx .nxv-cdock .nxv-cbtn { min-height: 48px; }
+  .nasx .nxv-cdock .nxv-cbtn.pri { flex: 1; background: var(--nx-inv, var(--nx-text)); color: var(--nx-inv-text, var(--nx-bg)); border-color: transparent; font-weight: 500; font-size: 15px; }
+  .nasx .nxv-cdock a.nxv-cbtn { width: 52px; padding: 0; flex: none; }
+  .nxv-cdock .nxv-cbtn svg { width: 20px; height: 20px; }
+  .nxv-cdock .state { flex: 1; min-width: 0; font-size: 14.5px; }
+  .nxv-cdock .state small { display: block; font-size: 13px; color: var(--nx-muted); }
+  body { padding-bottom: 104px; }
+}
+</style>
+
+<div class="nxs">
+  <div class="mk-bar">
+    <p><b class="w">แบบ C</b> · <b>รายละเอียดใบซ่อม</b> · ฉบับปรับหลังวิจารณ์รอบ 2 · ใบที่ 1 และ 3 เป็นข้อมูลจริง ใบที่ 2 เป็น<b class="w">ข้อมูลสมมติ</b> · กดลองได้: อนุมัติ ถอนอนุมัติ รับคืน ยกเลิกใบงาน คัดลอก ส่งและลบความคิดเห็น พับ-กางส่วนต่าง ๆ</p>
+    <div class="mk-ctl">
+      <div class="nx-seg" role="group" aria-label="สถานการณ์"><button type="button" data-s="0" aria-pressed="false">รออะไหล่ (จริง)</button><button type="button" data-s="1" aria-pressed="true">ส่งร้าน เลยกำหนด (สมมติ)</button><button type="button" data-s="2" aria-pressed="false">เคลม ปิดแล้ว (จริง)</button></div>
+      <div class="nx-seg" role="group" aria-label="สิทธิ์ของผู้เปิดหน้า"><button type="button" data-r="1" aria-pressed="true">มีสิทธิ์อนุมัติ</button><button type="button" data-r="0" aria-pressed="false">ไม่มีสิทธิ์อนุมัติ</button></div>
+      <div class="nx-seg" role="group" aria-label="โหมดสี"><button type="button" id="m-light" aria-pressed="false">สว่าง</button><button type="button" id="m-dark" aria-pressed="true">มืด</button></div>
+      <div class="nx-seg" role="group" aria-label="กรอบแอป" id="fr-wrap"><button type="button" id="fr" aria-pressed="false">ดูในกรอบแอป (เมนู 272px)</button></div>
+    </div>
+  </div>
+  <div class="mk-frame" id="frame">
+    <aside class="mk-side" aria-hidden="true">แถบเมนูของแอป<br>(กว้าง 272px)</aside>
+    <div class="nasx nxr-bg">
+      <main class="nxr nxv-c" lang="th"><div class="nxr-wrap nxr-detail" id="page"></div></main>
+      <div class="nxv-cdock" id="dock"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const R = document.documentElement;
+R.lang = "th";
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const ic = (p) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+const IC = {
+  back: '<path d="M19 12H5M12 19l-7-7 7-7"/>', print: '<path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v8H6z"/>', pen: '<path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+  box: '<path d="M21 8 12 3 3 8v8l9 5 9-5zM3 8l9 5 9-5M12 13v8"/>', pause: '<circle cx="12" cy="12" r="9"/><path d="M10 9v6M14 9v6"/>', play: '<circle cx="12" cy="12" r="9"/><path d="m10 8 6 4-6 4z"/>', shield: '<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/>',
+  x: '<circle cx="12" cy="12" r="9"/><path d="m15 9-6 6M9 9l6 6"/>', cal: '<path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"/>', copy: '<path d="M9 9h11v11H9z"/><path d="M5 15H4V4h11v1"/>', ok: '<path d="m5 12 5 5 9-10"/>', phone: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a1 1 0 0 1-1 1A16 16 0 0 1 4 5a1 1 0 0 1 1-1z"/>', file: '<path d="m21 11-9 9a5 5 0 0 1-7-7l9-9a3.5 3.5 0 0 1 5 5l-9 9a2 2 0 0 1-3-3l8-8"/>',
+};
+const tag = (t, c) => c ? `<span class="nxr-tag sig" style="--c:var(--nx-${c})">${t}</span>` : `<span class="nxr-tag">${t}</span>`;
+const copy = (v, what, id) => `<button type="button" class="nxv-ccopy" data-copy="${esc(v)}" data-k="copy-${id}" aria-label="คัดลอก${what}">${ic(IC.copy)}</button>`;
+const mono = (v, what, id) => `<span class="nxv-cmono" translate="no">${v}</span>${copy(v, what, id)}`;
+const coarse = matchMedia("(pointer: coarse)").matches;
+const COMMENT_CAP = 3, LOG_CAP = 5;
+
+const S = [
+  { no: "RP-2569-0017", sym: "แบตเตอรี่เสื่อมสภาพ", tone: "warn", st: "รออะไหล่", type: "ซ่อมภายใน", open: 1, still: 1,
+    dev: `<a href="#">5066</a> เครื่องสำรองไฟ Cleanline`, sn: "22TAA00596", where: "ซ่อมในแผนก · ช่าง รัชชานนท์ เสือสิงห์", phone: null,
+    now: { n: "41", u: "วัน เปิดใบมาแล้ว", c: "warn", p: "ติดรออะไหล่ · ระบบเตือนเมื่อรอเกิน 30 วัน", kv: [["เริ่มซ่อม", "25 ส.ค. 2569"], ["คาดว่าจะได้คืน", "ยังไม่ได้ระบุ"]] },
+    steps: [["เปิดใบงาน", "25 ส.ค. 13:44", "ok"], ["เริ่มซ่อม", "25 ส.ค. 2569", "ok"], ["รออะไหล่", "ตอนนี้", "now"], ["รับคืน", "ยังไม่ระบุวัน", ""]], cur: 2,
+    acts: [["play", "อะไหล่มาแล้ว กลับมาซ่อมต่อ", "ย้ายกลับไปขั้นกำลังซ่อม", "pri", "noop"], ["cal", "ตั้งวันคาดว่าจะได้คืน", "ยังไม่ได้ระบุ ตั้งไว้แล้วระบบจะเตือนเมื่อเลยกำหนด", "", "noop"], ["box", "รับคืน ปิดงาน", "บันทึกผลการซ่อม ค่าใช้จ่ายจริง และผู้รับคืน", "", "return"]],
+    cost: [["ค่าประมาณการ", "฿1,800"], ["ค่าอะไหล่ที่เบิก", "ยังไม่เบิก"], ["ค่าใช้จ่ายจริง", "บันทึกตอนรับคืน"]],
+    facts: [["ช่างซ่อม", "รัชชานนท์ เสือสิงห์"], ["เปิดใบโดย", "รัชชานนท์ เสือสิงห์<small>25 ส.ค. 2569 13:44</small>"], ["แก้ไขล่าสุด", "25 ส.ค. 2569 13:44"]],
+    parts: [], comments: [], files: [], req: null,
+    log: [["25 ส.ค. 13:44", "สลับสถานะ 3 ครั้งใน 17 วินาที ล่าสุดเป็น รออะไหล่", "รัชชานนท์ เสือสิงห์ · กำลังซ่อม → รออะไหล่ → กำลังซ่อม → รออะไหล่"], ["25 ส.ค. 13:44", "เปิดใบงานซ่อม", "รัชชานนท์ เสือสิงห์"]],
+    hist: [], rca: [], cancel: ["เครื่อง 5066 จะเป็นสถานะ สำรอง", "ใบนี้ไม่ถูกนับเป็นค่าใช้จ่าย และไม่แสดงในประวัติซ่อมของเครื่อง"] },
+  { no: "RP-2569-0025", sym: "ดึงกระดาษไม่เข้า มีเสียงดังที่ชุดป้อนกระดาษ พิมพ์ได้ทีละแผ่นแล้วติด", tone: "info", st: "กำลังซ่อม", type: "ส่งซ่อมภายนอก", open: 1, over: 1, amount: "฿12,500",
+    dev: `<a href="#">12014007</a> เครื่องพิมพ์ Brother HL-L2370`, sn: "E78234K1N445871", where: "แผนกบัญชี · อยู่ที่ ร้านไอที พลัส", phone: ["081-234-5678", "คุณสมชาย"],
+    now: { n: "3", u: "วัน เลยกำหนดคืน", c: "crit", p: "อยู่ที่ร้านมา 9 วัน", kv: [["ส่งซ่อม", "26 ก.ย. 2569"], ["คาดว่าจะได้คืน", "2 ต.ค. 2569", "crit"]] },
+    steps: [["เปิดใบงาน", "26 ก.ย. 09:12", "ok"], ["ส่งซ่อม", "26 ก.ย. 2569", "ok"], ["กำลังซ่อม", "ตอนนี้", "now"], ["รับคืน", "คาด 2 ต.ค.", ""]], cur: 2,
+    cost: [["ค่าประมาณการ", "฿12,500"], ["ค่าอะไหล่ที่เบิก", "฿450"], ["ค่าใช้จ่ายจริง", "บันทึกตอนรับคืน"]],
+    facts: [["ร้าน / ศูนย์", "ร้านไอที พลัส<small>ผู้ติดต่อ คุณสมชาย</small>"], ["ช่างซ่อม", "รัชชานนท์ เสือสิงห์"], ["IP", mono("192.168.15.42", " IP", "ip")], ["ชิ้นส่วนที่ซ่อม", "ชุดป้อนกระดาษ"], ["ผู้ส่งซ่อม", "วิไลพร ใจดี<small>แผนกบัญชี</small>"], ["เปิดใบโดย", "รัชชานนท์ เสือสิงห์<small>26 ก.ย. 2569 09:12</small>"], ["แก้ไขล่าสุด", "1 ต.ค. 2569 10:20"]],
+    parts: [["ลูกยางป้อนกระดาษ Brother", "เบิก 1 ต.ค. 2569 · ประกันถึง 1 ม.ค. 2570 · หมายเหตุ: เปลี่ยนเองก่อนส่งร้าน", "1 ชิ้น", "฿450"]],
+    comments: [{ who: "รัชชานนท์ เสือสิงห์", at: "1 ต.ค. 10:20", text: "โทรตามร้านแล้ว แจ้งว่ารอชุดป้อนกระดาษจากศูนย์ คาดว่าได้ของวันที่ 6", pub: 0, mine: 1 }, { who: "วิไลพร ใจดี (ผู้แจ้ง จากหน้าติดตาม)", at: "30 ก.ย. 15:02", text: "เครื่องจะได้คืนเมื่อไรคะ ต้องพิมพ์ใบกำกับภาษีสิ้นเดือน", pub: 1, mine: 0 }, { who: "รัชชานนท์ เสือสิงห์", at: "26 ก.ย. 09:20", text: "ส่งเครื่องซ่อมที่ร้านแล้วครับ คาดว่าได้คืนวันที่ 2 ต.ค.", pub: 1, mine: 1 }, { who: "รัชชานนท์ เสือสิงห์", at: "26 ก.ย. 09:14", text: "ร้านรับเครื่องแล้ว แจ้งว่าต้องเปิดดูก่อนประเมินราคา", pub: 0, mine: 1 }],
+    files: ["ใบรับเครื่อง.pdf", "รูปอาการ.jpg"], req: { no: "RQ-2569-0142", who: "วิไลพร ใจดี · แผนกบัญชี · อาคาร 115 ชั้น 3" },
+    log: [["1 ต.ค. 10:14", "เบิกอะไหล่ ลูกยางป้อนกระดาษ Brother 1 ชิ้น", "รัชชานนท์ เสือสิงห์"], ["26 ก.ย. 09:12", "เปิดใบงานซ่อม จากคำร้อง RQ-2569-0142", "รัชชานนท์ เสือสิงห์"]],
+    hist: [["RP-2569-0025", "ดึงกระดาษไม่เข้า", "ใบนี้ · ค่าประมาณการ", "฿12,500", 100, 1], ["RP-2569-0009", "หมึกเลอะกระดาษ", "14 มี.ค. 2569 · ซ่อมสำเร็จ", "฿1,200", 10, 0], ["RP-2568-0031", "ดึงกระดาษไม่เข้า", "2 พ.ย. 2568 · ซ่อมสำเร็จ", "฿800", 6, 0]],
+    rca: [["RCA-2569-0003", "กำลังวิเคราะห์"]], label: 1,
+    cancel: ["เครื่อง 12014007 จะเป็นสถานะ สำรอง และถูกปลดจากแผนกบัญชี", "อะไหล่ที่เบิก 1 รายการ (฿450) คืนเข้าคลัง", "คำร้องต้นทาง RQ-2569-0142 จะถูกปิด", "ใบนี้ไม่ถูกนับเป็นค่าใช้จ่าย และไม่แสดงในประวัติซ่อมของเครื่อง"] },
+  { no: "RP-2569-0021", sym: "เสียบไม่ขึ้น มีเสียงจานหมุน", tone: "ok", st: "รับคืนแล้ว", type: "เคลมประกัน", open: 0, done: 1, still: 1,
+    dev: `<a href="#">4169</a> External HDD WD`, sn: "WX42A14FPUJL", where: "ใช้โดย รัชชานนท์ เสือสิงห์ · เคลมที่ Advice", phone: null,
+    now: { n: "19", u: "วัน จากส่งเคลมถึงรับคืน", c: "", p: "รับคืนตรงวันที่คาดไว้", kv: [["ส่งเคลม", "27 ส.ค. 2569"], ["คาดว่าจะได้คืน", "15 ก.ย. 2569"], ["รับคืนจริง", "15 ก.ย. 2569", "ok"]] },
+    steps: [["เปิดใบงาน", "27 ส.ค. 09:50", "ok"], ["ส่งเคลม", "27 ส.ค. 2569", "ok"], ["กำลังซ่อม", "ผ่านแล้ว", "ok"], ["รับคืน", "15 ก.ย.", "now"]], cur: 3,
+    result: { out: "ได้ของทดแทน (S/N ใหม่)", text: null, by: "รัชชานนท์ เสือสิงห์", at: "15 ก.ย. 2569", sign: 1 },
+    cost: [["ค่าประมาณการ", "฿0"], ["ค่าใช้จ่ายจริง", "ไม่มีค่าใช้จ่าย (เคลม)"]],
+    facts: [["ร้าน / ศูนย์", "Advice"], ["เลขเคลม / RMA", mono("C260107474", "เลขเคลม", "rma")], ["ผลเคลม", "เปลี่ยนเครื่องใหม่"], ["S/N ตัวที่ได้มา", `<span style="color:var(--nx-muted)">ไม่ได้บันทึก</span><small>S/N ด้านบนคือเลขปัจจุบันในทะเบียนอุปกรณ์</small>`], ["เปิดใบโดย", "รัชชานนท์ เสือสิงห์<small>27 ส.ค. 2569 09:50</small>"], ["แก้ไขล่าสุด", "15 ก.ย. 2569 14:53"]],
+    parts: [], comments: [], files: ["ใบรับคืน.jpg"], req: null,
+    log: [["15 ก.ย. 14:53", "รับคืนจากซ่อม ผลการซ่อม: ได้ของทดแทน", "รัชชานนท์ เสือสิงห์"], ["27 ส.ค. 09:50", "เปิดใบงานซ่อม", "รัชชานนท์ เสือสิงห์"]],
+    hist: [], rca: [] },
+];
+/* สถานะของ mockup */
+let si = 1, canApprove = true, approved = false, msg = null, openSec = {}, confirmCancel = false, draft = "", draftPub = false, allCm = false, symOpen = false;
+const state = S.map((s) => ({ comments: [...s.comments] }));
+
+function render(focusKey) {
+  const s = S[si], st = state[si];
+  const cw = $("page").clientWidth;
+  const wide = cw > 560;                      /* เกณฑ์ "กางไว้" แยกจากเกณฑ์ 2 คอลัมน์ (860) */
+  const isOpen = (k, def) => (k in openSec ? openSec[k] : def);
+  const n = s.steps.length, f = (Math.min(s.cur, n - 1) / (n - 1)) * 100;
+  const needs = !!s.over && !approved;
+  const tags = [tag(s.type)];
+  if (s.over) tags.push(approved ? tag("อนุมัติค่าซ่อมแล้ว", "ok") : tag("เกินวงเงิน รออนุมัติ", "warn"));
+  if (s.done) tags.push(tag(s.result.out, "ok"));
+  const longSym = s.sym.length > 140;
+
+  let acts = s.acts || [];
+  const hint = "<b>ขั้นถัดไป</b> กดปุ่มที่ตรงกับสิ่งที่เกิดขึ้นจริง";
+  if (si === 1) {
+    const wait = ["pause", "แจ้งรออะไหล่", "ร้านแจ้งว่าต้องรอของ ระบบจะเตือนเมื่อรอเกิน 30 วัน", "", "noop"];
+    const ret = (pri) => ["box", "รับคืน ปิดงาน", "บันทึกผลการซ่อม ค่าใช้จ่ายจริง และผู้รับคืน", pri, "return"];
+    if (needs && canApprove) acts = [["shield", `อนุมัติค่าซ่อม ${s.amount}`, "วงเงินที่ไม่ต้องอนุมัติคือ ฿5,000", "pri", "approve"], wait, ret("")];
+    else if (needs) acts = [wait, ret("")];
+    else acts = [ret("pri"), wait];
+  }
+  const cms = st.comments, shown = allCm ? cms : cms.slice(0, COMMENT_CAP);
+
+  const sec = (k, title, count, sub, body, def) => `
+    <details class="nx-card nxv-csec" id="sec-${k}" data-sec="${k}"${isOpen(k, def) ? " open" : ""}>
+      <summary data-k="sum-${k}"><h2>${title}${sub ? `<small>${sub}</small>` : ""}</h2>${count ? `<span class="n">${count}<span class="nx-sr"> รายการ</span></span>` : "<span></span>"}</summary>
+      <div class="in">${body}</div>
+    </details>`;
+
+  $("page").innerHTML = `
+  <div class="nxr-dhead">
+    <a href="#" class="nxr-link" aria-label="กลับหน้างานซ่อม">${ic(IC.back)}<span>กลับหน้างานซ่อม</span></a>
+    <span class="nxv-cno"><span class="no" translate="no">${s.no}</span>${copy(s.no, "เลขที่ใบซ่อม", "no")}</span>
+    <span class="nxv-ctools"><a href="#" class="nxr-link" aria-label="พิมพ์ใบซ่อม">${ic(IC.print)}<span>พิมพ์ใบซ่อม</span></a><a href="#" class="nxr-link" aria-label="แก้ไขใบซ่อม">${ic(IC.pen)}<span>แก้ไข</span></a>${s.open ? `<button type="button" class="nxr-link nxv-ccancel" data-act="cancel-ask" data-k="cancel" aria-expanded="${confirmCancel}" aria-controls="cc">${ic(IC.x)}<span>ยกเลิกใบงาน</span></button>` : ""}</span>
+  </div>
+  ${confirmCancel && s.open ? `<div class="nxv-cconfirm" id="cc" role="group" aria-labelledby="cc-t">
+    <div><b id="cc-t">ยกเลิกใบงาน ${s.no}?</b><span class="sub">ย้อนกลับไม่ได้ และจะเกิดสิ่งต่อไปนี้</span><ul>${s.cancel.map((c) => `<li>${c}</li>`).join("")}</ul></div>
+    <div class="nxv-cbtns"><button type="button" class="nxv-cbtn danger" data-act="cancel-yes">ยืนยันยกเลิกใบงาน</button><button type="button" class="nxv-cbtn" data-act="cancel-no" data-k="cc-no">ไม่ยกเลิก</button></div>
+  </div>` : ""}
+
+  <div class="nxr-title">
+    <small>อาการที่แจ้ง</small>
+    <h1${longSym && !symOpen ? ' class="clamp"' : ""}>${esc(s.sym)}</h1>
+    ${longSym ? `<button type="button" class="more" data-act="sym" data-k="sym" aria-expanded="${symOpen}">${symOpen ? "ย่อข้อความ" : "แสดงข้อความทั้งหมด"}</button>` : ""}
+    <div class="nxv-cdev">
+      <span class="who">${s.dev}</span>
+      <span class="sub"><span class="sn">S/N ${mono(s.sn, " S/N", "sn")}</span><span>${s.where}</span>${s.phone ? `<a class="nxv-ccall" href="tel:${s.phone[0].replace(/-/g, "")}">${ic(IC.phone)}${s.phone[0]} <small>${s.phone[1]}</small></a>` : ""}</span>
+    </div>
+    <div><span class="nxr-st${s.still ? " still" : ""}" style="--c:var(--nx-${s.tone})"><span class="nxr-dot" aria-hidden="true"></span>${s.st}</span>${tags.join("")}</div>
+  </div>
+
+  <div class="nxr-dt nxv-ccols">
+   <div class="nxv-ccol">
+    <section class="nx-card stage nxv-cstage" aria-labelledby="h-stage">
+      <h2 id="h-stage">ขั้นของงาน</h2>
+      <div class="nxv-cnow">
+        <div><div class="big"${s.now.c ? ` style="--c:var(--nx-${s.now.c})"` : ""}><b>${s.now.n}</b><span>${s.now.u}</span></div><p>${s.now.p}</p></div>
+        <dl>${s.now.kv.map(([k, v, c]) => `<dt>${k}</dt><dd${c ? ` class="${c}"` : ""}>${v}</dd>`).join("")}</dl>
+      </div>
+      <div class="nxr-rail${s.done || s.still ? " done" : ""}" style="--c:var(--nx-${s.tone});--n:${n};--f:${f}%">
+        <div class="track" aria-hidden="true"><span class="fill"></span></div>
+        <ol>${s.steps.map(([l, t, c], i) => `<li class="${c}${i === n - 1 ? " keep" : ""}"${i === s.cur ? ' aria-current="step"' : ""}><i aria-hidden="true"></i><div class="lab"><b>${l}</b><span>${t}</span></div></li>`).join("")}</ol>
+      </div>
+      ${s.done ? `
+      <div class="nxv-cdone">
+        <dl class="nxr-kv"><div><dt>ผลการซ่อม</dt><dd class="ok">${s.result.out}</dd></div><div><dt>ผู้รับคืน</dt><dd>${s.result.by}<small>${s.result.at}</small></dd></div>${s.result.sign ? `<div><dt>ลายเซ็นผู้รับคืน</dt><dd><span class="nxv-csign" role="img" aria-label="ลายเซ็นของ ${s.result.by}">ลายเซ็น</span></dd></div>` : ""}</dl>
+        ${s.result.text ? `<p class="res">${s.result.text}</p>` : `<div class="nxv-cbtns"><span class="nxv-cempty">รายละเอียดสิ่งที่ทำ: ไม่ได้ระบุ</span><button type="button" class="nxv-cbtn quiet">เพิ่ม</button></div>`}
+      </div>` : `
+      <div class="nxr-acts">
+        <p>${hint}</p>
+        ${si === 1 && needs && !canApprove ? `<div class="nxv-cwaitrow"><span>รออนุมัติค่าซ่อม ${s.amount}</span><small>เกินวงเงิน ฿5,000 · ต้องให้ผู้มีสิทธิ์อนุมัติค่าซ่อมกดอนุมัติก่อนจึงจะปิดงานได้ ระหว่างนี้ทำงานต่อได้ตามปกติ</small></div>` : ""}
+        ${acts.map(([i, t, d, pri, act]) => `<button type="button" class="nxr-do${pri ? " pri" : ""}" data-act="${act}" data-k="act-${act}-${i}"><span class="ic">${ic(IC[i])}</span><span><b>${t}</b><span class="d">${d}</span></span><span class="go" aria-hidden="true"></span></button>`).join("")}
+      </div>`}
+      <p class="nxv-cmsg" id="msg" role="status" aria-live="polite" style="--c:var(--nx-${msg?.tone || "warn"})"${msg ? "" : " hidden"}>${msg?.text || ""}</p>
+    </section>
+    ${sec("facts", "ข้อมูลของใบ", null, s.facts.slice(0, 3).map(([k]) => k).join(" · "),
+      `<dl class="nxr-kv">${s.facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}${s.req ? `<div><dt>มาจากคำร้อง</dt><dd><a href="#">${s.req.no}</a><small>${s.req.who}</small></dd></div>` : ""}</dl>
+       ${s.req ? `<div class="nxv-cbtns"><button type="button" class="nxv-cbtn" data-copy="https://…/track/K7M2-9QXA" data-k="copy-track" data-label="คัดลอกลิงก์ติดตามของผู้แจ้ง">คัดลอกลิงก์ติดตามของผู้แจ้ง</button></div>` : ""}`, wide)}
+    ${sec("parts", "อะไหล่ที่เบิก", s.parts.length, s.parts.length ? "รวม ฿450" : s.open ? "ยังไม่ได้เบิก" : "ไม่ได้เบิกในใบนี้",
+      `${s.parts.length ? `<ul class="nxv-clist">${s.parts.map(([nm, sub, q, p]) => `<li><span>${nm}<small>${sub}</small></span><b>${p}<small>${q}</small></b>${s.open ? `<button type="button" class="nxv-cbtn quiet act">ยกเลิกการเบิก คืนเข้าคลัง</button>` : ""}</li>`).join("")}</ul>` : ""}
+       ${s.open ? `<div class="nxv-cbtns"><button type="button" class="nxv-cbtn">เบิกจากคลัง</button><button type="button" class="nxv-cbtn">ซื้ออะไหล่ใหม่</button></div>` : `<p class="nxv-cempty">ใบนี้ปิดแล้ว เบิกอะไหล่เพิ่มไม่ได้</p>`}`, wide && (s.parts.length > 0 || !!s.open))}
+   </div>
+   <div class="nxv-ccol">
+      <section class="nx-card nxv-ccost" aria-labelledby="h-cost">
+        <h2 id="h-cost">ต้นทุนงานซ่อม</h2>
+        <dl class="nxr-kv">${s.cost.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>
+        ${s.over ? (approved
+          ? `<div class="nxv-capr"><span>อนุมัติแล้ว<small>${canApprove ? "คุณ" : "รัชชานนท์ เสือสิงห์"} · วันนี้ 10:42</small></span>${canApprove ? `<button type="button" class="nxv-cbtn" data-act="revoke" data-k="revoke">ถอนการอนุมัติ</button>` : ""}</div>`
+          : `<div class="nxv-capr"><span>เกินวงเงิน ฿5,000<small>ต้องอนุมัติก่อนจึงจะปิดงานได้</small></span></div>`) : ""}
+      </section>
+      ${sec("cm", "ความคิดเห็น", cms.length, cms.length ? "" : "ยังไม่มี",
+        `${cms.length ? `<div class="nxv-ccm">${shown.map((c, i) => `<div class="${c.pub ? "pub" : ""}"><span class="meta"><span class="who">${esc(c.who)} · ${c.at}</span><span class="nxv-cvis${c.pub ? " pub" : ""}">${c.pub ? "ผู้แจ้งเห็น" : "ภายใน"}</span>${c.mine ? `<button type="button" class="nxv-cbtn quiet" data-del="${i}" data-k="del-${i}" style="min-height:44px;margin-block:-10px" aria-label="ลบความคิดเห็นของคุณ เมื่อ ${c.at}">ลบ</button>` : ""}</span>${esc(c.text)}</div>`).join("")}</div>
+           ${cms.length > COMMENT_CAP ? `<button type="button" class="nxv-cbtn quiet" data-act="allcm" data-k="allcm" style="justify-self:start" aria-expanded="${allCm}">${allCm ? "ย่อ เหลือ 3 ข้อความล่าสุด" : `ดูทั้งหมด ${cms.length} ข้อความ`}</button>` : ""}` : ""}
+         <form class="nxv-cwrite" id="cmf" aria-label="เขียนความคิดเห็น">
+           <textarea rows="2" id="cm" data-k="cm" aria-label="ความคิดเห็น" placeholder="จดผลการตามงาน หรือโน้ตในทีม${coarse ? "" : " (Enter เพื่อส่ง, Shift+Enter ขึ้นบรรทัดใหม่)"}">${esc(draft)}</textarea>
+           <div class="row">${s.req ? `<label><input type="checkbox" id="pub"${draftPub ? " checked" : ""}> ตอบผู้แจ้ง (ผู้แจ้งเห็นข้อความนี้ในหน้าติดตาม)</label>` : `<span class="hint">ใบนี้ไม่ได้มาจากคำร้อง ทุกข้อความเห็นเฉพาะในทีม</span>`}<button type="submit" class="nxv-cbtn" data-k="send">ส่ง</button></div>
+         </form>`, true)}
+    ${sec("files", "ไฟล์แนบ", s.files.length, s.files.length ? "" : "ยังไม่มี",
+      `${s.files.length ? `<div class="nxv-cfiles">${s.files.map((f) => `<span class="nxv-cfile"><a href="#">${ic(IC.file)}${f}</a><button type="button" class="nxv-cbtn quiet" aria-label="ลบไฟล์ ${f}">ลบ</button></span>`).join("")}</div>` : ""}
+       <div class="nxv-cbtns"><button type="button" class="nxv-cbtn">แนบไฟล์ / ถ่ายรูป</button><span class="nxv-cempty">ใบเสร็จ ใบรับเครื่อง หรือรูปอาการ</span></div>`, wide && s.files.length > 0)}
+    ${sec("log", "ประวัติของใบนี้", s.log.length, "",
+      `<ol class="nxv-clog">${s.log.slice(0, LOG_CAP).map(([t, a, w]) => `<li><time>${t}</time><span>${a}<small>${w}</small></span></li>`).join("")}</ol>${s.log.length > LOG_CAP ? `<button type="button" class="nxv-cbtn quiet" style="justify-self:start">ดูทั้งหมด ${s.log.length} รายการ</button>` : ""}`, wide)}
+    ${sec("hist", "ประวัติซ่อมของเครื่องนี้", Math.max(0, s.hist.length - 1), s.hist.length > 1 ? "ใบอื่นของเครื่องนี้" : "ไม่เคยมีใบซ่อมอื่น",
+      s.hist.length > 1 ? `<ul class="nxv-clist">${s.hist.map(([no, sym, sub, cost, w, cur]) => `<li class="${cur ? "cur" : ""}"><span>${cur ? no : `<a href="#">${no}</a>`} · ${sym}<small>${sub}</small></span><b>${cost}</b><u aria-hidden="true"><s style="width:${Math.max(3, w)}%"></s></u></li>`).join("")}</ul>
+        <p class="nxv-cempty">แถบเทียบค่าซ่อมของแต่ละใบ (ใบนี้ใช้ค่าประมาณการ)</p>`
+        : `<p class="nxv-cempty">เครื่องนี้ยังไม่เคยมีใบซ่อมอื่น</p>`, wide && s.hist.length > 1)}
+   </div>
+  </div>
+
+  <details class="nx-card nxr-other">
+    <summary data-k="sum-other"><b>การจัดการอื่น</b><span>${["วิเคราะห์สาเหตุราก (RCA)", s.label ? "พิมพ์ป้ายชิ้นส่วนซ้ำ" : ""].filter(Boolean).join(" · ")}</span></summary>
+    <div class="in">
+      <div class="nxr-set"><div><b>วิเคราะห์สาเหตุราก (RCA / CAPA)</b><span>${s.rca.length ? `มีเรื่องที่ผูกกับใบนี้แล้ว: ${s.rca.map(([no, stt]) => `<a href="#">${no}</a> (${stt})`).join(", ")}` : "ยังไม่มีเรื่อง RCA ที่ผูกกับใบนี้ ใช้เมื่ออาการเดิมเกิดซ้ำ"}</span></div><div class="ctl"><button type="button">${s.rca.length ? "เปิดเรื่อง RCA ใหม่" : "เปิดเรื่อง RCA"}</button></div></div>
+      ${s.label ? `<div class="nxr-set"><div><b>พิมพ์ป้ายชิ้นส่วนซ้ำ</b><span>ป้ายติดชิ้นส่วนที่ส่งซ่อม ใช้เมื่อป้ายเดิมหลุดหรือเลือน</span></div><div class="ctl"><button type="button">พิมพ์ป้าย</button></div></div>` : ""}
+    </div>
+  </details>`;
+
+  /* แถบเกาะขอบล่าง: เฉพาะเมื่อมีสิ่งที่ทำได้ / มีสถานะที่ต้องรู้ · ซ่อนตอนยืนยันยกเลิก */
+  const pri = acts.find((a) => a[3] === "pri");
+  let dock = "";
+  if (!s.done && !confirmCancel) {
+    if (si === 1 && needs && !canApprove) dock = `<div class="bar"><span class="state">รออนุมัติค่าซ่อม ${s.amount}<small>ยังปิดงานไม่ได้จนกว่าจะอนุมัติ</small></span>${s.phone ? `<a class="nxv-cbtn" href="tel:${s.phone[0].replace(/-/g, "")}" aria-label="โทรหา ${s.phone[1]} ${s.phone[0]}">${ic(IC.phone)}</a>` : ""}</div>`;
+    else if (pri) dock = `${msg ? `<p class="nxv-cmsg" style="--c:var(--nx-${msg.tone})">${msg.text}</p>` : ""}<div class="bar"><button type="button" class="nxv-cbtn pri" data-act="${pri[4]}" data-k="dock">${pri[1]}</button></div>`;
+  }
+  $("dock").innerHTML = dock;
+  wire();
+  if (focusKey) (document.querySelector(`#page [data-k="${focusKey}"]`) || document.querySelector(`[data-k="${focusKey}"]`))?.focus({ preventScroll: true });
+}
+
+function keep() { const t = $("cm"); if (t) { draft = t.value; draftPub = !!$("pub")?.checked; } }
+function wire() {
+  document.querySelectorAll("[data-sec]").forEach((d) => d.addEventListener("toggle", () => { openSec[d.dataset.sec] = d.open; }));
+  document.querySelectorAll("[data-act]").forEach((b) => b.onclick = () => {
+    const a = b.dataset.act, s = S[si]; let fk = b.dataset.k; keep();
+    if (a === "cancel-ask") { confirmCancel = !confirmCancel; fk = confirmCancel ? "cc-no" : "cancel"; }
+    else if (a === "cancel-no") { confirmCancel = false; fk = "cancel"; }
+    else if (a === "cancel-yes") { confirmCancel = false; msg = { tone: "info", text: "(ในระบบจริง: ใบถูกยกเลิก แล้วพากลับไปหน้างานซ่อมพร้อมข้อความยืนยัน)" }; fk = "cancel"; }
+    else if (a === "approve") { approved = true; msg = { tone: "ok", text: `อนุมัติค่าซ่อม ${s.amount} แล้ว · ถอนได้ที่การ์ดต้นทุน` }; fk = b.dataset.k === "dock" ? "dock" : "act-return-box"; }
+    else if (a === "revoke") { approved = false; msg = { tone: "warn", text: "ถอนการอนุมัติแล้ว ใบกลับไปรออนุมัติค่าซ่อม" }; fk = "act-approve-shield"; }
+    else if (a === "return") msg = s.over && !approved ? { tone: "warn", text: `ยังปิดงานไม่ได้: ค่าประมาณการ ${s.amount} เกินวงเงิน ฿5,000 ${canApprove ? "กดอนุมัติค่าซ่อมก่อน" : "ต้องให้ผู้มีสิทธิ์อนุมัติก่อน"}` } : { tone: "info", text: "(ในระบบจริง: เปิดหน้าต่างรับคืน — ผลการซ่อม ค่าใช้จ่ายจริง ผู้รับคืน ลายเซ็น)" };
+    else if (a === "noop") msg = { tone: "info", text: "(ในระบบจริง: ทำรายการนี้แล้วแสดงผลตรงนี้)" };
+    else if (a === "allcm") allCm = !allCm;
+    else if (a === "sym") symOpen = !symOpen;
+    render(fk);
+  });
+  document.querySelectorAll("[data-del]").forEach((b) => b.onclick = () => { keep(); state[si].comments.splice(+b.dataset.del, 1); msg = { tone: "info", text: "ลบความคิดเห็นแล้ว" }; render("cm"); });
+  document.querySelectorAll("[data-copy]").forEach((b) => b.onclick = async (e) => {
+    e.preventDefault(); e.stopPropagation();
+    try { await navigator.clipboard.writeText(b.dataset.copy); } catch { /* ไม่มีสิทธิ์คลิปบอร์ดใน mockup */ }
+    const live = $("msg");
+    if (b.dataset.label) { b.textContent = "คัดลอกแล้ว"; setTimeout(() => { b.textContent = b.dataset.label; }, 1400); }
+    else { const label = b.getAttribute("aria-label"); b.classList.add("ok"); b.innerHTML = ic(IC.ok); setTimeout(() => { b.classList.remove("ok"); b.innerHTML = ic(IC.copy); b.setAttribute("aria-label", label); }, 1400); }
+    if (live) { live.hidden = false; live.style.setProperty("--c", "var(--nx-ok)"); live.textContent = "คัดลอก " + b.dataset.copy + " แล้ว"; }
+  });
+  const f = $("cmf");
+  if (f) {
+    const send = () => { const t = $("cm").value.trim(); if (!t) { $("cm").focus(); return; } state[si].comments.unshift({ who: "คุณ", at: "เมื่อสักครู่", text: t, pub: $("pub")?.checked ? 1 : 0, mine: 1 }); draft = ""; draftPub = false; openSec.cm = true; msg = null; render("cm"); };
+    f.onsubmit = (e) => { e.preventDefault(); send(); };
+    /* คีย์บอร์ดบนจอสัมผัส: Enter = ขึ้นบรรทัดใหม่ ส่งด้วยปุ่ม */
+    $("cm").onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey && !coarse) { e.preventDefault(); send(); } };
+  }
+}
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && confirmCancel) { keep(); confirmCancel = false; render("cancel"); } });
+/* ซ่อนแถบล่างระหว่างพิมพ์ (คีย์บอร์ดจอสัมผัสจะดันแถบขึ้นมาบังช่องพิมพ์) */
+document.addEventListener("focusin", (e) => { $("dock").style.visibility = e.target.matches?.("textarea, input[type=text]") ? "hidden" : ""; });
+
+document.querySelectorAll("[data-s]").forEach((b) => b.onclick = () => { si = +b.dataset.s; approved = false; msg = null; openSec = {}; confirmCancel = false; draft = ""; draftPub = false; allCm = false; symOpen = false; document.querySelectorAll("[data-s]").forEach((x) => x.setAttribute("aria-pressed", x === b)); render(); });
+document.querySelectorAll("[data-r]").forEach((b) => b.onclick = () => { canApprove = b.dataset.r === "1"; msg = null; document.querySelectorAll("[data-r]").forEach((x) => x.setAttribute("aria-pressed", x === b)); render(); });
+function mode(dark) { R.classList.toggle("dark", dark); $("m-dark").setAttribute("aria-pressed", dark); $("m-light").setAttribute("aria-pressed", !dark); }
+$("m-dark").onclick = () => mode(true); $("m-light").onclick = () => mode(false);
+$("fr").onclick = () => { const on = $("frame").classList.toggle("on"); $("fr").setAttribute("aria-pressed", on); openSec = {}; render(); };
+const t = R.getAttribute("data-theme");
+mode(t ? t === "dark" : !window.matchMedia("(prefers-color-scheme: light)").matches);
+render();
+</script>

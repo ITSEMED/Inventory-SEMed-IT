@@ -1,0 +1,254 @@
+<meta charset="utf-8">
+<title>ใบซ่อม nx แบบ B</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* แบบ B: ไทม์ไลน์เป็นแกนของหน้า — ซ้าย (กว้าง) = อาการ → แถบ "ขั้นถัดไป" ปุ่มเดียวเด่น → ไทม์ไลน์รวมทุกเหตุการณ์ของใบ
+   (เปิดใบ ส่งซ่อม เปลี่ยนสถานะ เบิกอะไหล่ ความคิดเห็น ไฟล์ รับคืน) กรองตามชนิดได้ ช่องเขียนความคิดเห็นอยู่หัวไทม์ไลน์ ขั้นที่ยังไม่ถึงแสดงจาง ๆ ท้ายเส้น
+   ขวา (ค้างตามจอ) = สรุปเวลา · เครื่องและร้าน · ต้นทุน+อะไหล่ · ไฟล์ · ประวัติเครื่องนี้พร้อมแท่งค่าซ่อม · จอแคบ: คอลัมน์ขวาลงไปต่อท้าย ปุ่มขั้นถัดไปเกาะขอบล่าง */
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; }
+:root.dark { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding-inline: 16px; padding-block: 16px 56px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/*@INLINE*/
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; max-width: 1560px; margin: 0 auto 14px; }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); max-width: 78ch; line-height: 1.6; }
+.mk-bar p b { font-weight: 500; color: var(--nx-text); }
+.mk-bar p b.w { color: var(--nx-warn); }
+.mk-bar button { font: inherit; color: inherit; cursor: pointer; background: none; border: 0; }
+.mk-ctl { display: flex; gap: 8px; flex-wrap: wrap; }
+.mk-ctl .nx-seg { flex-wrap: wrap; border-radius: 22px; }
+.mk-frame { max-width: 1560px; margin: 0 auto; }
+.mk-frame.on { display: grid; grid-template-columns: 272px minmax(0, 1fr); }
+.mk-side { background: var(--nx-surface); border-right: 1px solid var(--nx-line); padding: 20px; font-size: 13px; color: var(--nx-muted); }
+.mk-frame:not(.on) .mk-side { display: none; }
+@media (max-width: 760px) { #fr-wrap { display: none; } }
+
+/* ── หน้าใบซ่อม แบบ B (nxv-b*) ── */
+.nxv-b { container-type: inline-size; }
+.nxv-b .nxv-bpage { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
+.nxr-dhead .nxv-tools { display: flex; gap: 8px; flex-wrap: wrap; }
+.nxv-bcols { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 28px; align-items: start; }
+.nxv-bmain { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; min-width: 0; }
+.nxv-baside { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; position: sticky; top: 16px; min-width: 0; }
+@container (max-width: 1040px) { .nxv-bcols { grid-template-columns: minmax(0, 1fr); } .nxv-baside { position: static; } }
+@container (min-width: 700px) and (max-width: 1040px) { .nxv-baside { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* แถบขั้นถัดไป */
+.nxv-bnext { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px 24px; align-items: center; padding: 20px 24px; border-radius: 24px; border: 1px solid color-mix(in srgb, var(--c, var(--nx-line-hi)) 45%, var(--nx-line)); background: color-mix(in srgb, var(--c, transparent) 6%, transparent); }
+.nxv-bnext small { display: block; font-size: 13px; color: var(--nx-muted); }
+.nxv-bnext b { display: block; margin-top: 2px; font-size: 17px; font-weight: 500; text-wrap: balance; }
+.nxv-bnext p { margin: 4px 0 0; font-size: 14px; color: var(--nx-soft); }
+.nxv-bnext .acts { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.nasx .nxv-bbtn { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 18px; border-radius: 22px; border: 1px solid var(--nx-line-hi); background: none; color: var(--nx-text); font: inherit; font-size: 14px; cursor: pointer; white-space: nowrap; }
+.nasx .nxv-bbtn:hover { background: rgb(var(--nx-w) / .06); }
+.nasx .nxv-bbtn.pri { background: var(--nx-text); color: var(--nx-bg); border-color: var(--nx-text); font-weight: 500; padding: 0 22px; }
+.nasx .nxv-bbtn.sm { min-height: 40px; padding: 0 14px; font-size: 13px; }
+.nasx .nxv-bbtn:disabled { opacity: .45; cursor: default; }
+.nxv-bbtn svg { width: 16px; height: 16px; flex: none; }
+.nasx .nxv-b :is(button, textarea, a):focus-visible { outline: 2px solid var(--nx-info); outline-offset: 2px; }
+@container (max-width: 700px) { .nxv-bnext { grid-template-columns: minmax(0, 1fr); padding: 18px; } .nxv-bnext .acts { justify-content: flex-start; } }
+
+/* ไทม์ไลน์ */
+.nxv-bth { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; }
+.nasx .nxv-bth h2 { margin: 0; font-size: 15px; font-weight: 500; color: var(--nx-text); }
+.nxv-bchips { display: flex; gap: 6px; flex-wrap: wrap; }
+.nasx .nxv-bchip { min-height: 40px; padding: 0 14px; border-radius: 20px; border: 1px solid var(--nx-line); background: none; color: var(--nx-soft); font: inherit; font-size: 13.5px; cursor: pointer; display: inline-flex; align-items: center; gap: 7px; }
+.nasx .nxv-bchip[aria-pressed="true"] { border-color: var(--nx-line-hi); color: var(--nx-text); background: rgb(var(--nx-w) / .08); }
+.nxv-bchip i { font-style: normal; font-family: "Geist Mono", monospace; font-size: 12px; color: var(--nx-muted); }
+.nxv-bwrite { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: end; }
+.nasx .nxv-bwrite textarea { min-height: 48px; border-radius: 18px; border: 1px solid var(--nx-line); background: rgb(var(--nx-w) / .03); color: var(--nx-text); font: inherit; font-size: 14.5px; padding: 12px 16px; resize: vertical; }
+.nxv-bwrite textarea::placeholder { color: var(--nx-muted); }
+.nxv-b .nxv-btl { list-style: none; margin: 0; padding: 0; display: grid; }
+.nxv-btl li { position: relative; display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 0 14px; padding-bottom: 22px; }
+.nxv-btl li::before { content: ""; position: absolute; left: 13px; top: 28px; bottom: 0; width: 2px; border-radius: 2px; background: var(--nx-line); }
+.nxv-btl li:last-child { padding-bottom: 0; } .nxv-btl li:last-child::before { display: none; }
+.nxv-btl .dot { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; border: 1px solid var(--nx-line-hi); background: var(--nx-surface); color: var(--nx-soft); }
+.nxv-btl .dot svg { width: 14px; height: 14px; }
+.nxv-btl li.key .dot { background: var(--nx-text); color: var(--nx-bg); border-color: var(--nx-text); }
+.nxv-btl li.now .dot { background: var(--c); color: var(--nx-bg); border-color: var(--c); box-shadow: 0 0 0 5px color-mix(in srgb, var(--c) 22%, transparent); }
+.nxv-btl li.next .dot { border-style: dashed; background: none; color: var(--nx-muted); }
+.nxv-btl li.next::before, .nxv-btl li.pre-next::before { background: repeating-linear-gradient(180deg, var(--nx-line-hi) 0 4px, transparent 4px 9px); }
+.nxv-btl .body { min-width: 0; padding-top: 3px; }
+.nxv-btl .t { font-size: 15px; overflow-wrap: anywhere; }
+.nxv-btl li.key .t, .nxv-btl li.now .t { font-weight: 500; }
+.nxv-btl li.next .t { color: var(--nx-muted); }
+.nxv-btl .m { display: block; margin-top: 2px; font-size: 13px; color: var(--nx-muted); }
+.nxv-btl .m time { font-family: "Geist Mono", monospace; font-size: 12px; }
+.nxv-btl .say { margin: 8px 0 0; padding: 12px 16px; border-radius: 4px 18px 18px 18px; background: rgb(var(--nx-w) / .06); font-size: 14.5px; line-height: 1.6; }
+.nxv-btl .att { margin-top: 8px; display: flex; gap: 8px; flex-wrap: wrap; }
+.nxv-bfile { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--nx-line); font-size: 13.5px; color: var(--nx-soft); }
+.nxv-bfile svg { width: 15px; height: 15px; }
+.nxv-bempty { margin: 0; font-size: 14px; color: var(--nx-muted); }
+
+/* คอลัมน์สรุป */
+.nxv-bbox { padding: 20px 22px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.nasx .nxv-bbox > h2, .nxv-brow h2 { margin: 0; font-size: 13px; font-weight: 400; color: var(--nx-muted); }
+.nxv-brow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+.nxv-bbig { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.nxv-bbig b { font-size: 56px; font-weight: 200; line-height: 1; letter-spacing: -.035em; font-variant-numeric: tabular-nums; color: var(--c, var(--nx-text)); }
+.nxv-bbig span { font-size: 14px; color: var(--nx-muted); }
+.nxv-bprog { height: 4px; border-radius: 2px; background: var(--nx-line); overflow: hidden; }
+.nxv-bprog i { display: block; height: 100%; border-radius: 2px; background: var(--c, var(--nx-soft)); }
+.nxv-bbox .nxr-kv dd a { color: inherit; text-decoration: underline; text-decoration-color: var(--nx-line-hi); text-underline-offset: 3px; }
+.nxv-bbox .nxr-kv dd small { display: block; font-size: 13px; color: var(--nx-muted); }
+.nxv-btotal { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding-top: 12px; border-top: 1px solid var(--nx-line-hi); font-size: 14px; }
+.nxv-btotal b { font-size: 22px; font-weight: 300; font-variant-numeric: tabular-nums; }
+.nxv-btotal b.muted { font-size: 14px; font-weight: 400; color: var(--nx-muted); }
+.nxv-bhist { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.nxv-bhist li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; font-size: 14px; }
+.nxv-bhist small { display: block; font-size: 13px; color: var(--nx-muted); }
+.nxv-bhist a { color: inherit; }
+.nxv-bhist b { font-weight: 400; font-variant-numeric: tabular-nums; }
+.nxv-bhist u { grid-column: 1 / -1; height: 4px; border-radius: 2px; background: var(--nx-line); text-decoration: none; overflow: hidden; }
+.nxv-bhist u s { display: block; height: 100%; border-radius: 2px; background: var(--nx-soft); }
+.nxv-bhist li.cur u s { background: var(--nx-info); }
+
+/* ปุ่มขั้นถัดไปเกาะขอบล่างบนจอแคบ */
+.nxv-bdock { display: none; }
+@media (max-width: 700px) {
+  .nxv-bdock { display: flex; gap: 8px; position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; padding: 10px 16px calc(10px + env(safe-area-inset-bottom, 0px)); background: color-mix(in srgb, var(--page-bg) 88%, transparent); backdrop-filter: blur(12px); border-top: 1px solid var(--nx-line); }
+  .nxv-bdock .nxv-bbtn.pri { flex: 1; }
+  body { padding-bottom: 96px; }
+  .nxv-bnext .acts { display: none; }
+}
+</style>
+
+<div class="nxs">
+  <div class="mk-bar">
+    <p><b class="w">แบบ B</b> · <b>รายละเอียดใบซ่อม</b> ในธีม nx · ไทม์ไลน์เป็นแกนของหน้า สรุปอยู่คอลัมน์ขวา · ใบที่ 1 และ 3 เป็นข้อมูลจริงในระบบ ใบที่ 2 เป็น<b class="w">ข้อมูลสมมติ</b> · ชิปกรองไทม์ไลน์กดได้</p>
+    <div class="mk-ctl">
+      <div class="nx-seg" role="group" aria-label="สถานการณ์"><button type="button" data-s="0" aria-pressed="false">รออะไหล่ (จริง)</button><button type="button" data-s="1" aria-pressed="true">ส่งร้าน เลยกำหนด (สมมติ)</button><button type="button" data-s="2" aria-pressed="false">เคลม ปิดแล้ว (จริง)</button></div>
+      <div class="nx-seg" role="group" aria-label="โหมดสี"><button type="button" id="m-light" aria-pressed="false">สว่าง</button><button type="button" id="m-dark" aria-pressed="true">มืด</button></div>
+      <div class="nx-seg" role="group" aria-label="กรอบแอป" id="fr-wrap"><button type="button" id="fr" aria-pressed="false">ดูในกรอบแอป (เมนู 272px)</button></div>
+    </div>
+  </div>
+  <div class="mk-frame" id="frame">
+    <aside class="mk-side" aria-hidden="true">แถบเมนูของแอป<br>(กว้าง 272px)</aside>
+    <div class="nasx nxr-bg">
+      <div class="nxr nxv-b"><div class="nxr-wrap"><div class="nxv-bpage" id="page"></div></div></div>
+      <div class="nxv-bdock" id="dock"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const R = document.documentElement;
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const ic = (p) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+const IC = {
+  back: '<path d="M19 12H5M12 19l-7-7 7-7"/>', print: '<path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v8H6z"/>', pen: '<path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+  open: '<path d="M9 3h6v4H9zM6 5H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-1M8 12h8M8 16h5"/>', sent: '<path d="M3 7h11v9H3zM14 10h4l3 3v3h-7zM7 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM17 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"/>',
+  st: '<path d="M4 12h16M14 6l6 6-6 6"/>', part: '<path d="M21 8 12 3 3 8v8l9 5 9-5zM3 8l9 5 9-5M12 13v8"/>', say: '<path d="M21 12a8 8 0 0 1-11.5 7.2L4 20l1-4.6A8 8 0 1 1 21 12z"/>', file: '<path d="m21 11-9 9a5 5 0 0 1-7-7l9-9a3.5 3.5 0 0 1 5 5l-9 9a2 2 0 0 1-3-3l8-8"/>',
+  done: '<path d="m5 12 5 5 9-10"/>', wait: '<path d="M10 8v8M14 8v8"/>', ok: '<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/>', dots: '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
+};
+const tag = (t, c) => c ? `<span class="nxr-tag sig" style="--c:var(--nx-${c})">${t}</span>` : `<span class="nxr-tag">${t}</span>`;
+const mono = (t) => `<span style="font-family:'Geist Mono',monospace;font-size:13px">${t}</span>`;
+/* ev: [ชนิด, ไอคอน, ข้อความ, เวลา, คน, คลาส, ส่วนเสริม]  ชนิด: step | edit | part | say | file */
+const S = [
+  { no: "RP-2569-0017", sym: "แบตเตอรี่เสื่อมสภาพ", tone: "warn", st: "รออะไหล่", tags: [tag("ซ่อมภายใน")], open: 1,
+    next: { c: "warn", k: "ขั้นถัดไป", t: "รออะไหล่มา 41 วันแล้ว", d: "เกินเกณฑ์เตือน 14 วัน ควรตามของ เมื่อได้อะไหล่ให้กดกลับมาซ่อมต่อ", pri: "อะไหล่มาแล้ว", sec: ["รับคืน ปิดงาน"] },
+    big: "41", unit: "วัน ตั้งแต่ส่งซ่อม", c: "warn", prog: null, time: [["ส่งซ่อม", "25 ส.ค. 2569"], ["คาดว่าจะได้คืน", "ไม่ได้ระบุ"]],
+    dev: [["อุปกรณ์", `<a href="#">5066</a> เครื่องสำรองไฟ<small>Cleanline · หมวดเครื่องสำรองไฟ</small>`], ["S/N", mono("22TAA00596")], ["ช่างซ่อม", "รัชชานนท์ เสือสิงห์"]],
+    cost: [["ค่าประมาณการ", "฿1,800"], ["ค่าอะไหล่ที่เบิก", "ยังไม่เบิก"]], total: null, appr: ["ไม่เกินวงเงินอนุมัติ", "ok"], parts: [], files: [],
+    ev: [["step", "wait", "รออะไหล่", "ตอนนี้อยู่ขั้นนี้ · ตั้งแต่ 25 ส.ค. 13:44", "", "now"], ["edit", "st", "เปลี่ยนสถานะ กำลังซ่อม → รออะไหล่", "25 ส.ค. 13:44:48", "รัชชานนท์ เสือสิงห์"], ["edit", "st", "เปลี่ยนสถานะ รออะไหล่ → กำลังซ่อม", "25 ส.ค. 13:44:46", "รัชชานนท์ เสือสิงห์"], ["edit", "st", "เปลี่ยนสถานะ กำลังซ่อม → รออะไหล่", "25 ส.ค. 13:44:42", "รัชชานนท์ เสือสิงห์"], ["step", "sent", "ส่งซ่อม", "25 ส.ค. 2569", "", "key"], ["step", "open", "เปิดใบงานซ่อม", "25 ส.ค. 13:44:31", "รัชชานนท์ เสือสิงห์", "key"]],
+    future: ["รับคืน", "ยังไม่ได้ระบุวันคาดว่าได้คืน"], hist: [["RP-2569-0017", "แบตเตอรี่เสื่อมสภาพ", "ใบนี้ · ประมาณการ", "฿1,800", 100, 1]] },
+  { no: "RP-2569-0025", sym: "ดึงกระดาษไม่เข้า มีเสียงดังที่ชุดป้อนกระดาษ พิมพ์ได้ทีละแผ่นแล้วติด", tone: "info", st: "กำลังซ่อม", tags: [tag("ส่งซ่อมภายนอก"), tag("เลยกำหนดคืน 3 วัน", "crit")], open: 1,
+    next: { c: "warn", k: "ขั้นถัดไป", t: "รออนุมัติค่าซ่อม ฿12,500", d: "เกินวงเงิน ฿5,000 ต้องอนุมัติก่อนจึงจะรับคืนและปิดงานได้", pri: "อนุมัติค่าซ่อม", sec: ["แจ้งรออะไหล่"], dis: "รับคืน ปิดงาน" },
+    big: "9", unit: "วัน ตั้งแต่ส่งซ่อม · เลยกำหนด 3 วัน", c: "crit", prog: 100, time: [["ส่งซ่อม", "26 ก.ย. 2569"], ["คาดว่าจะได้คืน", "2 ต.ค. 2569", "crit"]],
+    dev: [["อุปกรณ์", `<a href="#">12014007</a> เครื่องพิมพ์ Brother HL-L2370<small>หมวดเครื่องพิมพ์ · ใช้โดย แผนกบัญชี</small>`], ["S/N", mono("E78234K1N445871")], ["ร้าน / ศูนย์", `ร้านไอที พลัส<small>คุณสมชาย · <a href="#">081-234-5678</a></small>`], ["ผู้ส่งซ่อม", `วิไลพร ใจดี<small>แผนกบัญชี</small>`], ["มาจากคำร้อง", `<a href="#">RQ-2569-0142</a><small>อาคาร 115 ชั้น 3</small>`]],
+    cost: [["ค่าประมาณการ", "฿12,500"], ["ค่าอะไหล่ที่เบิก", "฿450"]], total: null, appr: ["เกินวงเงิน รออนุมัติ", "warn"],
+    parts: [["ลูกยางป้อนกระดาษ Brother", "1 ชิ้น · ประกันถึง 1 ม.ค. 2570", "฿450"]], files: ["ใบรับเครื่อง.pdf", "รูปอาการ.jpg"],
+    ev: [["step", "st", "กำลังซ่อม", "ตอนนี้อยู่ขั้นนี้ · อยู่ที่ร้านมา 9 วัน", "", "now"], ["say", "say", "ความคิดเห็น", "1 ต.ค. 10:20", "รัชชานนท์ เสือสิงห์", "", { say: "โทรตามร้านแล้ว แจ้งว่ารอชุดป้อนกระดาษจากศูนย์ คาดว่าได้ของวันที่ 6" }], ["part", "part", "เบิกอะไหล่ ลูกยางป้อนกระดาษ Brother 1 ชิ้น · ฿450", "1 ต.ค. 10:14", "รัชชานนท์ เสือสิงห์"], ["file", "file", "แนบไฟล์ 2 ไฟล์", "26 ก.ย. 09:15", "รัชชานนท์ เสือสิงห์", "", { att: ["ใบรับเครื่อง.pdf", "รูปอาการ.jpg"] }], ["step", "sent", "ส่งซ่อมที่ ร้านไอที พลัส", "26 ก.ย. 2569", "ผู้ส่ง วิไลพร ใจดี", "key"], ["step", "open", "เปิดใบงานซ่อม จากคำร้อง RQ-2569-0142", "26 ก.ย. 09:12", "รัชชานนท์ เสือสิงห์", "key"]],
+    future: ["รับคืน", "คาดว่าได้คืน 2 ต.ค. 2569 · เลยมา 3 วัน"], hist: [["RP-2569-0025", "ดึงกระดาษไม่เข้า", "ใบนี้ · ประมาณการ", "฿12,500", 100, 1], ["RP-2569-0009", "หมึกเลอะกระดาษ", "14 มี.ค. 2569 · ซ่อมสำเร็จ", "฿1,200", 10], ["RP-2568-0031", "ดึงกระดาษไม่เข้า", "2 พ.ย. 2568 · ซ่อมสำเร็จ", "฿800", 6]] },
+  { no: "RP-2569-0021", sym: "เสียบไม่ขึ้น มีเสียงจานหมุน", tone: "ok", st: "รับคืนแล้ว", tags: [tag("เคลมประกัน"), tag("ได้ของทดแทน (S/N ใหม่)", "ok")], open: 0,
+    next: { c: "ok", k: "งานนี้ปิดแล้ว", t: "ได้ของทดแทนจาก Advice", d: "รับคืนเมื่อ 15 ก.ย. 2569 โดย รัชชานนท์ เสือสิงห์ · ตรงกำหนด", sec: ["พิมพ์ใบซ่อม"] },
+    big: "19", unit: "วัน จากส่งซ่อมถึงรับคืน", c: "", prog: null, time: [["ส่งซ่อม", "27 ส.ค. 2569"], ["คาดว่าจะได้คืน", "15 ก.ย. 2569"], ["รับคืนจริง", "15 ก.ย. 2569 · ตรงกำหนด", "ok"]],
+    dev: [["อุปกรณ์", `<a href="#">4169</a> WD<small>หมวดอุปกรณ์เสริม · ใช้โดย รัชชานนท์ เสือสิงห์</small>`], ["S/N", mono("WX42A14FPUJL")], ["ร้าน / ศูนย์", "Advice"], ["เลขเคลม / RMA", mono("C260107474")], ["ผลเคลม", "เปลี่ยนตัวใหม่ให้"]],
+    cost: [["ค่าประมาณการ", "฿0"], ["ค่าอะไหล่ที่เบิก", "ไม่มี"]], total: "฿0", appr: ["ไม่เกินวงเงินอนุมัติ", "ok"], parts: [], files: ["ใบรับคืน.jpg"],
+    ev: [["step", "done", "รับคืน · ได้ของทดแทน (S/N ใหม่)", "15 ก.ย. 14:53", "ผู้รับคืน รัชชานนท์ เสือสิงห์ · มีลายเซ็น", "now", { att: ["ใบรับคืน.jpg"] }], ["step", "sent", "ส่งเคลมที่ Advice · เลขเคลม C260107474", "27 ส.ค. 2569", "", "key"], ["step", "open", "เปิดใบงานซ่อม", "27 ส.ค. 09:50", "รัชชานนท์ เสือสิงห์", "key"]],
+    future: null, hist: [["RP-2569-0021", "เสียบไม่ขึ้น มีเสียงจานหมุน", "ใบนี้ · ได้ของทดแทน", "฿0", 4, 1]] },
+];
+const KINDS = [["all", "ทั้งหมด"], ["say", "ความคิดเห็น"], ["part", "อะไหล่"], ["file", "ไฟล์"], ["edit", "การแก้ไข"]];
+let si = 1, kind = "all";
+function render() {
+  const s = S[si], nx = s.next;
+  const evs = s.ev.filter((e) => kind === "all" || e[0] === kind);
+  const cnt = (k) => (k === "all" ? s.ev.length : s.ev.filter((e) => e[0] === k).length);
+  const showFuture = s.future && kind === "all";
+  $("page").innerHTML = `
+  <div class="nxr-dhead">
+    <a href="#" class="nxr-link">${ic(IC.back)}กลับหน้างานซ่อม</a>
+    <span class="no" translate="no">${s.no}</span>
+    <span class="nxv-tools"><a href="#" class="nxr-link">${ic(IC.print)}<span>พิมพ์ใบซ่อม</span></a><a href="#" class="nxr-link">${ic(IC.pen)}<span>แก้ไข</span></a><a href="#" class="nxr-link" aria-label="การจัดการอื่น: เปิดเคส RCA, ยกเลิกใบงาน">${ic(IC.dots)}</a></span>
+  </div>
+  <div class="nxv-bcols">
+    <div class="nxv-bmain">
+      <div class="nxr-title">
+        <small>อาการที่แจ้ง</small>
+        <h1>${esc(s.sym)}</h1>
+        <div><span class="nxr-st" style="--c:var(--nx-${s.tone})"><span class="nxr-dot" aria-hidden="true"></span>${s.st}</span>${s.tags.join("")}</div>
+      </div>
+
+      <section class="nxv-bnext" style="--c:var(--nx-${nx.c})" aria-label="ขั้นถัดไป">
+        <div><small>${nx.k}</small><b>${nx.t}</b><p>${nx.d}</p></div>
+        <div class="acts">
+          ${(nx.sec || []).map((t) => `<button type="button" class="nxv-bbtn">${t}</button>`).join("")}
+          ${nx.dis ? `<button type="button" class="nxv-bbtn" disabled title="ต้องอนุมัติค่าซ่อมก่อน">${nx.dis}</button>` : ""}
+          ${nx.pri ? `<button type="button" class="nxv-bbtn pri">${nx.pri}</button>` : ""}
+        </div>
+      </section>
+
+      <section class="nxv-bmain" style="gap:16px" aria-label="ไทม์ไลน์ของงาน">
+        <div class="nxv-bth"><h2>ไทม์ไลน์ของงาน</h2>
+          <div class="nxv-bchips" role="group" aria-label="กรองไทม์ไลน์">${KINDS.filter(([k]) => k === "all" || cnt(k)).map(([k, l]) => `<button type="button" class="nxv-bchip" data-k="${k}" aria-pressed="${kind === k}">${l}<i>${cnt(k)}</i></button>`).join("")}</div>
+        </div>
+        <div class="nxv-bwrite"><textarea rows="1" id="cm" placeholder="เขียนความคิดเห็น เช่น โทรตามร้านแล้วได้ความว่าอย่างไร" aria-label="ความคิดเห็น"></textarea><button type="button" class="nxv-bbtn">ส่ง</button></div>
+        <ol class="nxv-btl">
+          ${showFuture ? `<li class="next"><span class="dot">${ic(IC.done)}</span><div class="body"><span class="t">${s.future[0]}</span><span class="m">${s.future[1]}</span></div></li>` : ""}
+          ${evs.map(([k, i, t, when, who, cls, x]) => `<li class="${cls || ""}"${cls === "now" ? ` style="--c:var(--nx-${s.tone})"` : ""}>
+            <span class="dot">${ic(IC[i])}</span>
+            <div class="body"><span class="t">${t}</span><span class="m"><time>${when}</time>${who ? ` · ${who}` : ""}</span>
+              ${x?.say ? `<p class="say">${x.say}</p>` : ""}${x?.att ? `<div class="att">${x.att.map((f) => `<span class="nxv-bfile">${ic(IC.file)}${f}</span>`).join("")}</div>` : ""}</div></li>`).join("") || `<li><span class="dot">${ic(IC.dots)}</span><div class="body"><span class="t" style="color:var(--nx-muted)">ไม่มีรายการชนิดนี้</span></div></li>`}
+        </ol>
+      </section>
+    </div>
+
+    <aside class="nxv-baside" aria-label="สรุปใบซ่อม">
+      <section class="nx-card nxv-bbox">
+        <h2>ระยะเวลา</h2>
+        <div class="nxv-bbig"${s.c ? ` style="--c:var(--nx-${s.c})"` : ""}><b>${s.big}</b><span>${s.unit}</span></div>
+        ${s.prog != null ? `<div class="nxv-bprog" style="--c:var(--nx-${s.c})" role="progressbar" aria-label="เวลาที่ใช้เทียบกำหนดคืน" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${s.prog}"><i style="width:${s.prog}%"></i></div>` : ""}
+        <dl class="nxr-kv">${s.time.map(([k, v, c]) => `<div><dt>${k}</dt><dd${c ? ` class="${c}"` : ""}>${v}</dd></div>`).join("")}</dl>
+      </section>
+      <section class="nx-card nxv-bbox">
+        <h2>เครื่องและร้าน</h2>
+        <dl class="nxr-kv">${s.dev.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>
+      </section>
+      <section class="nx-card nxv-bbox">
+        <div class="nxv-brow"><h2>ต้นทุนและอะไหล่</h2>${s.open ? `<span style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="nxv-bbtn sm">เบิกจากคลัง</button><button type="button" class="nxv-bbtn sm">ซื้อใหม่</button></span>` : ""}</div>
+        <dl class="nxr-kv">${s.cost.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}${s.parts.map(([n, sub, p]) => `<div><dt style="flex:1;min-width:0;color:var(--nx-soft)">${n}<small style="display:block;font-size:13px;color:var(--nx-muted)">${sub}</small></dt><dd>${p}</dd></div>`).join("")}</dl>
+        <div class="nxv-btotal"><span>ค่าใช้จ่ายจริง</span>${s.total ? `<b>${s.total}</b>` : `<b class="muted">บันทึกตอนรับคืน</b>`}</div>
+        <span class="nxr-tag sig" style="--c:var(--nx-${s.appr[1]});justify-self:start">${s.appr[0]}</span>
+      </section>
+      <section class="nx-card nxv-bbox">
+        <div class="nxv-brow"><h2>ไฟล์แนบ${s.files.length ? ` (${s.files.length})` : ""}</h2><button type="button" class="nxv-bbtn sm">แนบไฟล์</button></div>
+        ${s.files.length ? `<div style="display:flex;gap:8px;flex-wrap:wrap">${s.files.map((f) => `<span class="nxv-bfile">${ic(IC.file)}${f}</span>`).join("")}</div>` : `<p class="nxv-bempty">ยังไม่มีไฟล์ แนบใบเสร็จ ใบรับเครื่อง หรือรูปอาการได้</p>`}
+      </section>
+      <section class="nx-card nxv-bbox">
+        <h2>ประวัติซ่อมของเครื่องนี้ (${s.hist.length} ใบ)</h2>
+        <ul class="nxv-bhist">${s.hist.map(([no, sym, sub, cost, w, cur]) => `<li class="${cur ? "cur" : ""}"><span>${cur ? no : `<a href="#">${no}</a>`} · ${sym}<small>${sub}</small></span><b>${cost}</b><u aria-hidden="true"><s style="width:${Math.max(3, w)}%"></s></u></li>`).join("")}</ul>
+        ${s.hist.length === 1 ? `<p class="nxv-bempty">เครื่องนี้ยังไม่เคยมีใบซ่อมอื่น</p>` : `<p class="nxv-bempty">แถบเทียบค่าซ่อมของแต่ละใบ · อาการเดิมเกิดซ้ำ 2 ครั้ง ควรเปิดเคส RCA</p>`}
+      </section>
+    </aside>
+  </div>`;
+  $("dock").innerHTML = nx.pri ? `<button type="button" class="nxv-bbtn pri">${nx.pri}</button><button type="button" class="nxv-bbtn" aria-label="ทางเลือกอื่น">${ic(IC.dots)}</button>` : `<button type="button" class="nxv-bbtn pri">พิมพ์ใบซ่อม</button>`;
+  document.querySelectorAll("[data-k]").forEach((b) => b.onclick = () => { kind = b.dataset.k; render(); });
+}
+document.querySelectorAll("[data-s]").forEach((b) => b.onclick = () => { si = +b.dataset.s; kind = "all"; document.querySelectorAll("[data-s]").forEach((x) => x.setAttribute("aria-pressed", x === b)); render(); });
+function mode(dark) { R.classList.toggle("dark", dark); $("m-dark").setAttribute("aria-pressed", dark); $("m-light").setAttribute("aria-pressed", !dark); }
+$("m-dark").onclick = () => mode(true); $("m-light").onclick = () => mode(false);
+$("fr").onclick = () => { const on = $("frame").classList.toggle("on"); $("fr").setAttribute("aria-pressed", on); };
+const t = R.getAttribute("data-theme");
+mode(t ? t === "dark" : !window.matchMedia("(prefers-color-scheme: light)").matches);
+render();
+</script>
