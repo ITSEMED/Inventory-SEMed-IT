@@ -248,38 +248,6 @@ export async function getEmployeeAssets(employeeId: number): Promise<AssetHit[]>
   return rows.map(toAssetHit);
 }
 
-/** ค้นหาเฉพาะอุปกรณ์ที่ "เคยมีประวัติซ่อม" (ไม่นับที่ยกเลิก) — สำหรับรายงานรายเครื่อง */
-export async function searchAssetsWithRepairs(query: string): Promise<
-  { id: number; assetId: string; label: string; category: string; status: string; user: string | null }[]
-> {
-  await requireAuth();
-  const rows = await prisma.asset.findMany({
-    where: {
-      repairTickets: { some: { status: { not: "cancelled" } } },
-      OR: query
-        ? [
-            { assetId: { contains: query, mode: "insensitive" } },
-            { deviceName: { contains: query, mode: "insensitive" } },
-            { brand: { contains: query, mode: "insensitive" } },
-            { serialNo: { contains: query, mode: "insensitive" } },
-            { assignedEmployee: { fullName: { contains: query, mode: "insensitive" } } },
-          ]
-        : undefined,
-    },
-    include: { category: { select: { nameTh: true } }, assignedEmployee: { select: { fullName: true } } },
-    orderBy: { assetId: "asc" },
-    take: 25,
-  });
-  return rows.map((r) => ({
-    id: r.id,
-    assetId: r.assetId,
-    label: [r.deviceName, r.brand, r.series].filter(Boolean).join(" ") || "-",
-    category: r.category.nameTh,
-    status: r.status,
-    user: r.assignedEmployee?.fullName ?? null,
-  }));
-}
-
 /** ค้นหาอุปกรณ์ในหมวดหนึ่ง (ที่ยังไม่ได้ส่งซ่อม) สำหรับเปิดใบงานซ่อม */
 export async function searchAssetsByCategory(categoryCode: string, query: string): Promise<
   { id: number; assetId: string; label: string; serialNo: string | null; ipAddress: string | null; user: string | null; repairCount: number; hasComponents: boolean }[]

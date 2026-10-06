@@ -13,25 +13,15 @@ import { REPORT_FONT_PT_CHOICES } from "@/lib/export/report-font";
 const PERIODS = ["today", "week", "month", "quarter", "year", "fiscal"] as const;
 
 /**
- * แถบเครื่องมือของหน้ารายงานในธีม nx — ช่วงเวลา (เปลี่ยนแล้วโหลดหน้าใหม่ผ่าน query เหมือน ReportToolbar เดิม)
- * + ตัวเลือก PDF (ขนาดตัวอักษร · สี/ประหยัดหมึก) + พิมพ์ / ดาวน์โหลด PDF
- * ตรรกะ PDF เหมือน components/reports/report-toolbar.tsx ทุกอย่าง (เอกสารเดียวกัน) ต่างกันแค่หน้าตา
- * CSS อยู่ที่ components/repairs/nx-repair-report.css (.nxrp-bar … .nxrp-custom) — หน้าที่ใช้ต้อง import ไฟล์นั้น
+ * ปุ่มออกเอกสารของหน้ารายงานในธีม nx — ตัวเลือก PDF (ขนาดตัวอักษร · สี/ประหยัดหมึก) + พิมพ์ / ดาวน์โหลด PDF
+ * ตรรกะเหมือน components/reports/report-toolbar.tsx ทุกอย่าง (เอกสารเดียวกัน) ต่างกันแค่หน้าตา
+ * ใช้เดี่ยว ๆ ได้ในหน้าที่ไม่มีช่วงเวลา (เช่นรายงานรายเครื่อง) — วางในกล่อง .nxrp-bar
+ * CSS อยู่ที่ components/repairs/nx-repair-report.css (.nxrp-out, .nxrp-sel) — หน้าที่ใช้ต้อง import ไฟล์นั้น
  */
-export function NxReportToolbar({ basePath, period, from, to, pdfSpec, pdfName }: {
-  basePath: string; period: string; from?: string; to?: string;
-  pdfSpec: ReportSpec; pdfName: string;
-}) {
-  const router = useRouter();
-  const [customOpen, setCustomOpen] = useState(period === "custom");
-  const [cf, setCf] = useState(from ?? "");
-  const [ct, setCt] = useState(to ?? "");
+export function NxPdfActions({ pdfSpec, pdfName }: { pdfSpec: ReportSpec; pdfName: string }) {
   const [busy, setBusy] = useState(false);
   const [inkSaver, setInkSaver] = useInkSaver();
   const [fontPt, setFontPt] = useReportFontPt();
-
-  const go = (p: string, extra = "") => router.push(`${basePath}?period=${p}${extra}`);
-  const customReady = cf !== "" && ct !== "";
 
   async function run(action: "download" | "print") {
     setBusy(true);
@@ -47,6 +37,36 @@ export function NxReportToolbar({ basePath, period, from, to, pdfSpec, pdfName }
   }
 
   return (
+    <div className="nxrp-out">
+      <select className="nxrp-sel" value={String(fontPt)} onChange={(e) => setFontPt(Number(e.target.value))} aria-label="ขนาดตัวอักษรใน PDF" title="ขนาดตัวอักษรในตารางของ PDF">
+        {REPORT_FONT_PT_CHOICES.map((c) => <option key={c.pt} value={String(c.pt)}>{`ตัวอักษร${c.label} ${c.pt}pt`}</option>)}
+      </select>
+      <div className="nx-seg" role="group" aria-label="โหมดสีของ PDF">
+        <button type="button" aria-pressed={!inkSaver} onClick={() => setInkSaver(false)}>สี</button>
+        <button type="button" aria-pressed={inkSaver} onClick={() => setInkSaver(true)}>ประหยัดหมึก</button>
+      </div>
+      <button type="button" className="nxr-btn" disabled={busy} onClick={() => run("print")}><Printer aria-hidden="true" />พิมพ์</button>
+      <button type="button" className="nxr-btn pri" disabled={busy} onClick={() => run("download")}><Download aria-hidden="true" />{busy ? "กำลังสร้าง…" : "ดาวน์โหลด PDF"}</button>
+    </div>
+  );
+}
+
+/**
+ * แถบเครื่องมือของหน้ารายงานที่มีช่วงเวลา — ช่วงเวลา (เปลี่ยนแล้วโหลดหน้าใหม่ผ่าน query เหมือน ReportToolbar เดิม) + NxPdfActions
+ */
+export function NxReportToolbar({ basePath, period, from, to, pdfSpec, pdfName }: {
+  basePath: string; period: string; from?: string; to?: string;
+  pdfSpec: ReportSpec; pdfName: string;
+}) {
+  const router = useRouter();
+  const [customOpen, setCustomOpen] = useState(period === "custom");
+  const [cf, setCf] = useState(from ?? "");
+  const [ct, setCt] = useState(to ?? "");
+
+  const go = (p: string, extra = "") => router.push(`${basePath}?period=${p}${extra}`);
+  const customReady = cf !== "" && ct !== "";
+
+  return (
     <>
       <div className="nxrp-bar">
         <div className="nxrp-period" role="group" aria-label="ช่วงเวลาของรายงาน">
@@ -55,17 +75,7 @@ export function NxReportToolbar({ basePath, period, from, to, pdfSpec, pdfName }
           ))}
           <button type="button" className="nxr-chip" aria-pressed={customOpen} aria-expanded={customOpen} onClick={() => setCustomOpen((v) => !v)}>กำหนดเอง</button>
         </div>
-        <div className="nxrp-out">
-          <select className="nxrp-sel" value={String(fontPt)} onChange={(e) => setFontPt(Number(e.target.value))} aria-label="ขนาดตัวอักษรใน PDF" title="ขนาดตัวอักษรในตารางของ PDF">
-            {REPORT_FONT_PT_CHOICES.map((c) => <option key={c.pt} value={String(c.pt)}>{`ตัวอักษร${c.label} ${c.pt}pt`}</option>)}
-          </select>
-          <div className="nx-seg" role="group" aria-label="โหมดสีของ PDF">
-            <button type="button" aria-pressed={!inkSaver} onClick={() => setInkSaver(false)}>สี</button>
-            <button type="button" aria-pressed={inkSaver} onClick={() => setInkSaver(true)}>ประหยัดหมึก</button>
-          </div>
-          <button type="button" className="nxr-btn" disabled={busy} onClick={() => run("print")}><Printer aria-hidden="true" />พิมพ์</button>
-          <button type="button" className="nxr-btn pri" disabled={busy} onClick={() => run("download")}><Download aria-hidden="true" />{busy ? "กำลังสร้าง…" : "ดาวน์โหลด PDF"}</button>
-        </div>
+        <NxPdfActions pdfSpec={pdfSpec} pdfName={pdfName} />
       </div>
       {customOpen && (
         <div className="nxrp-custom nx-still">

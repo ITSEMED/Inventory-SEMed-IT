@@ -1,0 +1,93 @@
+/* ───── /repairs/device-report รายงานประวัติซ่อมรายเครื่อง (ตัวย่อ nxrp-dv-) ─────
+   แบบที่อนุมัติ: docs/mockups/repair-device-report-nx-minimal-b.html
+   ใช้คู่กับ nx-repair-report.css (แถบเครื่องมือ ป้ายสถานะ กล่องรายการ ป้ายตัวกรอง) — ไฟล์นี้มีเฉพาะของที่หน้านี้เพิ่ม:
+   แถบจัดอันดับเครื่อง (ลอกหน้าตา nxd-bar) · แฟ้มเครื่อง · แถบสัดส่วนค่าซ่อม (ลอก nxd-seg) · เส้นเวลา (ลอก nxd-tl ของ Dashboard) */
+.nxrp-dv-find { flex: 1 1 320px; max-width: 520px; }
+.nxrp-dv-pick { display: grid; gap: 14px; }
+.nxrp-dv-pick > h1 { margin: 0; font-size: clamp(22px, 2.6cqi, 28px); font-weight: 400; }
+.nxrp-dv-pick > p { margin: -6px 0 0; font-size: 14px; color: var(--nx-muted); }
+
+/* จัดอันดับเครื่อง — แถบไล่เฉดแบบ nxd-bar ของ Dashboard แต่ละแถวเป็นปุ่มเลือกเครื่อง */
+.nxrp-dv-rank { display: grid; gap: 4px; padding: 8px 12px 16px; }
+.nasx .nxrp-dv-r, .nxrp-dv-r { display: grid; grid-template-columns: 28px minmax(0, 1.1fr) minmax(0, 1fr) 76px 84px; gap: 6px 18px; align-items: center; width: 100%; min-height: 56px; padding: 8px 12px; border: 0; border-radius: 14px; background: none; color: inherit; font: inherit; font-size: 14px; text-align: left; cursor: pointer; transition: background .15s; }
+.nxrp-dv-r:hover { background: rgb(var(--nx-w) / 0.05); }
+.nxrp-dv-r > i { font-style: normal; font-size: 13px; color: var(--nx-muted); font-variant-numeric: tabular-nums; }
+.nxrp-dv-r .who { min-width: 0; display: grid; gap: 2px; }
+.nxrp-dv-r .who b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nxrp-dv-r .who span { font-size: 13px; color: var(--nx-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nxrp-dv-r .t { height: 14px; border-radius: 99px; background: rgb(var(--nx-w) / 0.07); overflow: hidden; }
+.nxrp-dv-r .t u { display: block; height: 100%; width: var(--p); border-radius: inherit; background: linear-gradient(90deg, var(--nx-fill-a), var(--nx-fill-b)); box-shadow: 0 0 14px rgb(var(--nx-w) / 0.2); }
+.nxrp-dv-r em { font-style: normal; font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
+.nxrp-dv-r em.n { font-weight: 500; } .nxrp-dv-r em.c { color: var(--nx-soft); font-size: 13.5px; }
+.nxrp-dv-r.hot em.n { color: var(--nx-crit); }
+
+/* สองคอลัมน์: แฟ้มเครื่อง (เกาะจอ) + เส้นเวลา */
+.nxrp-dv-cols { display: grid; grid-template-columns: 348px minmax(0, 1fr); gap: 24px; align-items: start; }
+.nxrp-dv-file { position: sticky; top: 16px; display: grid; gap: 22px; padding: 26px 26px 22px; }
+.nxrp-dv-file h1 { margin: 0; font-size: 22px; font-weight: 500; line-height: 1.3; overflow-wrap: anywhere; }
+.nxrp-dv-file h1 + p { margin: 6px 0 0; font-size: 13.5px; color: var(--nx-muted); }
+.nxrp-dv-big { display: flex; align-items: baseline; gap: 12px; }
+.nxrp-dv-big b { font-weight: 200; font-size: 84px; line-height: 0.9; letter-spacing: -0.045em; font-variant-numeric: tabular-nums; }
+.nxrp-dv-big span { font-size: 15px; color: var(--nx-soft); line-height: 1.4; }
+.nxrp-dv-warn { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 14px; border: 1px solid color-mix(in srgb, var(--nx-crit) 40%, transparent); background: color-mix(in srgb, var(--nx-crit) 9%, transparent); font-size: 14px; line-height: 1.5; }
+.nxrp-dv-warn svg { flex: none; width: 17px; height: 17px; margin-top: 2px; color: var(--nx-crit); }
+.nxrp-dv-facts { display: grid; margin: 0; }
+.nasx .nxrp-dv-fact, .nxrp-dv-fact { display: flex; align-items: baseline; justify-content: space-between; gap: 14px; width: calc(100% + 16px); margin-inline: -8px; min-height: 44px; padding: 10px 8px; border: 0; border-top: 1px solid var(--nx-line); border-radius: 0; background: none; color: inherit; font: inherit; font-size: 14px; text-align: left; }
+.nxrp-dv-fact:first-child { border-top: 0; }
+.nxrp-dv-fact span { color: var(--nx-muted); }
+.nxrp-dv-fact b { font-weight: 500; font-variant-numeric: tabular-nums; text-align: right; overflow-wrap: anywhere; }
+button.nxrp-dv-fact { cursor: pointer; } button.nxrp-dv-fact:hover, button.nxrp-dv-fact[aria-pressed="true"] { background: rgb(var(--nx-w) / 0.05); }
+button.nxrp-dv-fact b { text-decoration: underline; text-decoration-color: var(--nx-line-hi); text-underline-offset: 4px; }
+.nxrp-dv-sec { margin: 0 0 -10px; font-size: 13px; font-weight: 500; color: var(--nx-muted); }
+
+.nxrp-dv-main { display: grid; gap: 20px; min-width: 0; }
+/* ค่าซ่อมแต่ละครั้ง — แถบสัดส่วนแบบ nxd-seg ของ Dashboard แต่ละช่วงกดแล้วเลื่อนไปครั้งนั้น */
+.nxrp-dv-share { display: grid; gap: 14px; padding: 24px 26px; }
+.nxrp-dv-share header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px; }
+.nxrp-dv-share header b { font-weight: 300; font-size: 26px; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.nxrp-dv-seg { display: flex; height: 14px; gap: 3px; border-radius: 999px; overflow: hidden; }
+.nasx .nxrp-dv-seg button, .nxrp-dv-seg button { flex: var(--v) 1 0; min-width: 10px; height: 100%; padding: 0; border: 0; border-radius: 3px; cursor: pointer; background: linear-gradient(90deg, var(--nx-fill-a), var(--nx-fill-b)); opacity: var(--o, 1); transition: filter .2s; }
+.nxrp-dv-seg button:hover { filter: brightness(1.25); }
+.nxrp-dv-legend { display: flex; flex-wrap: wrap; gap: 8px 22px; font-size: 13.5px; color: var(--nx-soft); }
+.nasx .nxrp-dv-legend button, .nxrp-dv-legend button { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 4px; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; border-radius: 8px; }
+.nxrp-dv-legend button:hover { color: var(--nx-text); }
+.nxrp-dv-legend i { width: 16px; height: 8px; border-radius: 4px; background: linear-gradient(90deg, var(--nx-fill-a), var(--nx-fill-b)); opacity: var(--o, 1); }
+.nxrp-dv-legend b { font-weight: 500; color: var(--nx-text); font-variant-numeric: tabular-nums; }
+
+/* เส้นเวลา — แบบ nxd-tl ของ Dashboard (เส้นตั้ง + จุดเรืองแสงตามสถานะ) */
+.nxrp-dv-tlh { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.nxrp-dv-tl { list-style: none; margin: 0 0 0 8px; padding: 0 0 0 30px; display: grid; gap: 0; border-left: 1px solid var(--nx-line-hi); }
+.nxrp-dv-tl > li { position: relative; }
+.nxrp-dv-tl > li.gap { padding: 12px 0; font-size: 13px; color: var(--nx-muted); }
+.nxrp-dv-tl > li.gap::before { content: ""; position: absolute; left: -34px; top: 50%; width: 7px; height: 1px; background: var(--nx-line-hi); }
+.nxrp-dv-tl > li.ev::before { content: ""; position: absolute; left: -37px; top: 26px; width: 13px; height: 13px; border-radius: 50%; background: var(--nx-bg); border: 2px solid var(--c); box-shadow: 0 0 10px var(--c); }
+.nxrp-dv-ev { position: relative; display: grid; gap: 16px; padding: 20px 24px; border-radius: 22px; border: 1px solid var(--nx-line); background: linear-gradient(180deg, var(--nx-card-a), var(--nx-card-b)); box-shadow: inset 0 1px 0 var(--nx-card-edge); scroll-margin-top: 16px; transition: border-color .3s, box-shadow .3s; }
+.nxrp-dv-ev:hover { border-color: var(--nx-line-hi); }
+.nxrp-dv-ev.hit { border-color: var(--nx-info); box-shadow: inset 0 1px 0 var(--nx-card-edge), 0 0 0 3px color-mix(in srgb, var(--nx-info) 22%, transparent); }
+.nxrp-dv-ev header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; font-size: 13.5px; color: var(--nx-muted); }
+.nxrp-dv-ev header .seq { font-weight: 500; color: var(--nx-text); }
+.nxrp-dv-ev header a { color: var(--nx-text); text-decoration: underline; text-decoration-color: var(--nx-line-hi); text-underline-offset: 4px; }
+.nxrp-dv-ev header a::after { content: ""; position: absolute; inset: 0; border-radius: 22px; }
+.nxrp-dv-ev header .nxrp-pill { margin-left: auto; color: var(--nx-text); }
+.nxrp-dv-ev h3 { margin: 0; font-size: 17px; font-weight: 500; line-height: 1.45; overflow-wrap: anywhere; }
+.nxrp-dv-kv { display: grid; grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr)); gap: 14px 24px; margin: 0; padding-top: 16px; border-top: 1px solid var(--nx-line); }
+.nxrp-dv-kv div { display: grid; gap: 4px; align-content: start; min-width: 0; }
+.nxrp-dv-kv dt { font-size: 13px; color: var(--nx-muted); }
+.nxrp-dv-kv dd { margin: 0; font-size: 14.5px; line-height: 1.5; overflow-wrap: anywhere; }
+.nxrp-dv-kv dd.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.nxrp-dv-kv dd small { display: block; margin-top: 2px; font-size: 13px; color: var(--nx-muted); white-space: nowrap; }
+.nxrp-dv-kv dd.big { font-size: 18px; font-weight: 500; }
+
+@container nxr (max-width: 1040px) { .nxrp-dv-cols { grid-template-columns: 300px minmax(0, 1fr); gap: 18px; } .nxrp-dv-kv { grid-template-columns: repeat(3, minmax(0, 1fr)); } .nxrp-dv-kv div:first-child { grid-column: 1 / -1; } }
+@container nxr (max-width: 860px) {
+  .nxrp-dv-cols { grid-template-columns: minmax(0, 1fr); } .nxrp-dv-file { position: static; }
+  .nxrp-dv-r { grid-template-columns: 24px minmax(0, 1fr) 70px; } .nxrp-dv-r .t { grid-column: 2 / -1; grid-row: 2; height: 8px; } .nxrp-dv-r em.c { grid-column: 3; grid-row: 1; } .nxrp-dv-r em.n { display: none; }
+  .nxrp-dv-find { max-width: none; }
+}
+@container nxr (max-width: 620px) {
+  .nxrp-dv-file, .nxrp-dv-share { padding: 20px 16px; } .nxrp-dv-ev { padding: 16px; border-radius: 18px; }
+  .nxrp-dv-tl { margin-left: 4px; padding-left: 20px; } .nxrp-dv-tl > li.ev::before { left: -27px; } .nxrp-dv-tl > li.gap::before { left: -24px; }
+  .nxrp-dv-kv { grid-template-columns: repeat(2, minmax(0, 1fr)); } .nxrp-dv-big b { font-size: 68px; }
+  .nxrp-dv-legend button { min-height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) { .nxrp-dv-ev { transition: none; } }
