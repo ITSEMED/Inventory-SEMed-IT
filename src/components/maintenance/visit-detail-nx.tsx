@@ -34,6 +34,8 @@ const STATUS: Record<VisitDetailFull["status"], { label: string; c: string }> = 
 };
 const vars = (v: Record<string, string | number>) => v as CSSProperties;
 const num = (s: string | number) => Number(s) || 0;
+/** รูปเดียวกับที่ server เก็บ (ตัดช่องว่าง, remark ว่าง = null) — ใช้เทียบว่ามีการแก้ที่ยังไม่บันทึกหรือไม่ */
+const normParts = (parts: VisitPart[]) => JSON.stringify(parts.filter((p) => p.name.trim() !== "").map((p) => [p.name.trim(), Math.max(1, Math.floor(num(p.quantity))), Math.max(0, num(p.unitPrice)), p.remark?.trim() || null]));
 
 /**
  * หน้าใบงานช่างเข้าหน้างาน ธีม nx — แบบที่อนุมัติ: docs/mockups/maintenance-nx-minimal.html (แบบ A)
@@ -72,9 +74,9 @@ export function VisitDetailNx({ visit, where, assetDbId, vendorNames, expenseCon
   const onSite = formatDuration(totalOnSiteMinutes(rounds));
 
   const dirty = !closed && (
-    workSummary !== (visit.workSummary ?? "") ||
-    laborCost !== (visit.laborCost != null ? String(visit.laborCost) : "") ||
-    JSON.stringify(parts) !== JSON.stringify(visit.parts)
+    workSummary.trim() !== (visit.workSummary ?? "") ||
+    (laborCost.trim() === "" ? null : num(laborCost)) !== visit.laborCost ||
+    normParts(parts) !== normParts(visit.parts)
   );
   useEffect(() => {
     if (!dirty) return;
@@ -339,7 +341,6 @@ export function VisitDetailNx({ visit, where, assetDbId, vendorNames, expenseCon
               </div>
               {parts.length === 0 ? <p className="nxmv-hint">ยังไม่มีรายการอะไหล่</p> : (
                 <div className="nxmv-prs">
-                  <div className="nxmv-pr h" aria-hidden="true"><span>อะไหล่ / ชิ้นส่วน</span><span className="r">จำนวน</span><span className="r">ราคา/หน่วย</span><span className="r">รวม</span><span /></div>
                   {parts.map((p, i) => {
                     const line = computeLineTotal(Math.max(1, num(p.quantity)), num(p.unitPrice));
                     return closed ? (

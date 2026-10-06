@@ -140,6 +140,7 @@ test("แถบเวลา: ช่างยังไม่ออก แท่�
   assert.ok(live.end != null && live.start != null && live.end > live.start);
   const late = dayBar({ scheduledTime: "18:30", startTime: "19:00", endTime: "20:15" }, null);
   assert.equal(late.toHour, 21);
+  assert.deepEqual(late.ticks.map((t) => t.label), ["08:00", "12:00", "16:00", "21:00"]);
   assert.ok((late.end ?? 0) <= 100);
   const noNow = dayBar({ scheduledTime: null, startTime: "13:42", endTime: null }, null);
   assert.equal(noNow.end, null);

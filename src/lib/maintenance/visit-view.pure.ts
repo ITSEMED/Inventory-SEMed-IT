@@ -202,6 +202,10 @@ export function dayBar(r: { scheduledTime: string | null; startTime: string | nu
   const step = toHour - fromHour > 12 ? 4 : 2;
   const ticks: DayBar["ticks"] = [];
   for (let h = fromHour; h <= toHour; h += step) ticks.push({ label: `${String(h).padStart(2, "0")}:00`, pct: pct(h * 60) ?? 0 });
+  // ป้ายสุดท้ายต้องเป็นปลายแกนเสมอ — ป้ายที่อยู่ชิดปลายแกนเกินไปตัดทิ้ง ไม่งั้นตัวเลขทับกันบนจอแคบ
+  if (ticks.at(-1)?.pct !== 100) {
+    while (ticks.length > 1 && 100 - ticks[ticks.length - 1].pct < 14) ticks.pop();
+  }
   if (ticks.at(-1)?.pct !== 100) ticks.push({ label: `${String(toHour).padStart(2, "0")}:00`, pct: 100 });
   return { fromHour, toHour, ticks, sched: pct(sch), start: pct(start), end: start != null ? pct(end) : null, live: live && end != null };
 }
