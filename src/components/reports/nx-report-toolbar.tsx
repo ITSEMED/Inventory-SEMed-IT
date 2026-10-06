@@ -18,7 +18,11 @@ const PERIODS = ["today", "week", "month", "quarter", "year", "fiscal"] as const
  * ใช้เดี่ยว ๆ ได้ในหน้าที่ไม่มีช่วงเวลา (เช่นรายงานรายเครื่อง) — วางในกล่อง .nxrp-bar
  * CSS อยู่ที่ components/repairs/nx-repair-report.css (.nxrp-out, .nxrp-sel) — หน้าที่ใช้ต้อง import ไฟล์นั้น
  */
-export function NxPdfActions({ pdfSpec, pdfName }: { pdfSpec: ReportSpec; pdfName: string }) {
+export function NxPdfActions({ pdfSpec, pdfName, quiet }: {
+  pdfSpec: ReportSpec; pdfName: string;
+  /** หน้าที่มีปุ่มหลักของตัวเองอยู่แล้ว (เช่น /defects มีปุ่มแจ้งอุปกรณ์ชำรุด) — ปุ่มดาวน์โหลดเป็นปุ่มโปร่ง หน้าหนึ่งมีปุ่มสีทึบปุ่มเดียว */
+  quiet?: boolean;
+}) {
   const [busy, setBusy] = useState(false);
   const [inkSaver, setInkSaver] = useInkSaver();
   const [fontPt, setFontPt] = useReportFontPt();
@@ -46,7 +50,7 @@ export function NxPdfActions({ pdfSpec, pdfName }: { pdfSpec: ReportSpec; pdfNam
         <button type="button" aria-pressed={inkSaver} onClick={() => setInkSaver(true)}>ประหยัดหมึก</button>
       </div>
       <button type="button" className="nxr-btn" disabled={busy} onClick={() => run("print")}><Printer aria-hidden="true" />พิมพ์</button>
-      <button type="button" className="nxr-btn pri" disabled={busy} onClick={() => run("download")}><Download aria-hidden="true" />{busy ? "กำลังสร้าง…" : "ดาวน์โหลด PDF"}</button>
+      <button type="button" className={quiet ? "nxr-btn" : "nxr-btn pri"} disabled={busy} onClick={() => run("download")}><Download aria-hidden="true" />{busy ? "กำลังสร้าง…" : "ดาวน์โหลด PDF"}</button>
     </div>
   );
 }
@@ -54,11 +58,13 @@ export function NxPdfActions({ pdfSpec, pdfName }: { pdfSpec: ReportSpec; pdfNam
 /**
  * แถบเครื่องมือของหน้ารายงานที่มีช่วงเวลา — ช่วงเวลา (เปลี่ยนแล้วโหลดหน้าใหม่ผ่าน query เหมือน ReportToolbar เดิม) + NxPdfActions
  */
-export function NxReportToolbar({ basePath, period, from, to, pdfSpec, pdfName, keepParams }: {
+export function NxReportToolbar({ basePath, period, from, to, pdfSpec, pdfName, keepParams, pdfQuiet }: {
   basePath: string; period: string; from?: string; to?: string;
   pdfSpec: ReportSpec; pdfName: string;
   /** query อื่นที่ต้องคงไว้ตอนเปลี่ยนช่วงเวลา (เช่น ชนิดรายงาน) — รับเป็น prop ไม่อ่าน useSearchParams() เอง เหมือน ReportToolbar เดิม */
   keepParams?: Record<string, string | undefined>;
+  /** ส่งต่อเป็น quiet ของ NxPdfActions */
+  pdfQuiet?: boolean;
 }) {
   const router = useRouter();
   const [customOpen, setCustomOpen] = useState(period === "custom");
@@ -78,7 +84,7 @@ export function NxReportToolbar({ basePath, period, from, to, pdfSpec, pdfName, 
           ))}
           <button type="button" className="nxr-chip" aria-pressed={customOpen} aria-expanded={customOpen} onClick={() => setCustomOpen((v) => !v)}>กำหนดเอง</button>
         </div>
-        <NxPdfActions pdfSpec={pdfSpec} pdfName={pdfName} />
+        <NxPdfActions pdfSpec={pdfSpec} pdfName={pdfName} quiet={pdfQuiet} />
       </div>
       {customOpen && (
         <div className="nxrp-custom nx-still">

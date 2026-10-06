@@ -119,7 +119,7 @@ export default async function DefectsPage({ searchParams }: { searchParams: Prom
           <DefectsView
             key={`${range.period}|${sp.from ?? ""}|${sp.to ?? ""}`}
             rows={rows} fromMonth={fromMonth} toMonth={toMonth} periodLabel={periodLabel} rangeLabel={range.label} generatedAt={generatedAt} canEdit={canReport}
-            toolbar={<NxReportToolbar basePath="/defects" period={range.period} from={sp.from} to={sp.to} pdfSpec={pdfSpec} pdfName="defects-report" />}
+            toolbar={<NxReportToolbar basePath="/defects" period={range.period} from={sp.from} to={sp.to} pdfSpec={pdfSpec} pdfName="defects-report" pdfQuiet={canReport} />}
             reportAction={canReport ? <ReportDefectDialog categories={categories} /> : null}
           />
         </div>
