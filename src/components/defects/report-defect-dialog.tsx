@@ -96,9 +96,10 @@ export function ReportDefectDialog({ categories }: { categories: Category[] }) {
 
   return (
     <>
-      <Button variant="primary" size="sm" className="gap-1.5 text-xs" onClick={() => setOpen(true)}>
-        <AlertTriangle className="h-3.5 w-3.5" /> แจ้งอุปกรณ์ชำรุด / สูญหาย
-      </Button>
+      {/* ปุ่มธีม nx — หน้า /defects เป็นที่เดียวที่ใช้ไดอะล็อกนี้ */}
+      <button type="button" className="nxr-btn pri nxdf-new" onClick={() => setOpen(true)}>
+        <AlertTriangle aria-hidden="true" />แจ้งอุปกรณ์ชำรุด / สูญหาย
+      </button>
       <Dialog open={open} onOpenChange={(o) => { if (!pending) guardClose(o, (v) => { setOpen(v); if (!v) reset(); }); }}>
         <DialogContent className="max-h-[85dvh] overflow-y-auto">
           <DialogHeader><DialogTitle>แจ้งอุปกรณ์ชำรุด / สูญหาย</DialogTitle></DialogHeader>

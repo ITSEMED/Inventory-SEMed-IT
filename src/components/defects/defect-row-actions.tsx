@@ -39,10 +39,11 @@ export function DefectRowActions({ id, assetTag, notes, movementDate, movementTy
   };
 
   return (
-    <div className="flex items-center gap-1">
+    <>
       {confirmDialog}
-      <Button variant="ghost" size="icon" aria-label={`แก้ไขรายการ ${assetTag}`} title="แก้ไข" onClick={() => setEdit(true)} disabled={pending} className="sm:h-8 sm:w-8"><Pencil className="h-3.5 w-3.5" /></Button>
-      <Button variant="ghost" size="icon" aria-label={`ลบรายการ ${assetTag}`} title="ลบ" onClick={del} disabled={pending} className="text-destructive sm:h-8 sm:w-8"><Trash2 className="h-3.5 w-3.5" /></Button>
+      {/* ปุ่มธีม nx (.nxr-btn) — วางในแถวปุ่มของรายการที่กางออก (.nxdf-more-act ใน defects-view.tsx) */}
+      <button type="button" className="nxr-btn" onClick={() => setEdit(true)} disabled={pending}><Pencil aria-hidden="true" />แก้ไขรายการ</button>
+      <button type="button" className="nxr-btn del" onClick={del} disabled={pending}><Trash2 aria-hidden="true" />ลบรายการ</button>
       <Dialog open={edit} onOpenChange={(o) => { if (!pending) guardClose(o, setEdit); }}>
         <DialogContent className="max-w-md">
           <DialogHeader><DialogTitle>แก้ไขรายการ ({assetTag})</DialogTitle></DialogHeader>
@@ -67,6 +68,6 @@ export function DefectRowActions({ id, assetTag, notes, movementDate, movementTy
           </form>
         </DialogContent>
       </Dialog>
-    </div>
+    </>
   );
 }
