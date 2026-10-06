@@ -1,0 +1,406 @@
+<title>RCA nx แบบ A</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* หน้า /rca ออกแบบจากงานของ RCA: ทำให้ปัญหาเดิมไม่เกิดซ้ำ
+   เรียงตามคำถามของคนเปิดหน้า: (1) อะไรควรถูกหยิบมาวิเคราะห์ — เครื่องที่ซ่อมซ้ำ / เกิดซ้ำหลังปิดเรื่อง (แกนเวลามีจุดบอกวันที่ซ่อม)
+   (2) เรื่องค้างอยู่ขั้นไหน — เส้นทางของเรื่อง 4 ขั้น: วิเคราะห์สาเหตุ → ดำเนินมาตรการ → เฝ้าดูหลังปิด → พ้นช่วงเฝ้าดู
+   (3) มาตรการไหนต้องจัดการ — ของฉัน / เกินกำหนด / รอตรวจผล  (4) ทะเบียนเรื่อง: ทุกแถวมีแถบมาตรการ 1 ช่องต่อ 1 ข้อ
+   มุมมองที่สองคือมาตรการ (CAPA) ทั้งหมด มุมมองที่สามคือ FMEA (ความเสี่ยงล่วงหน้า) */
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; }
+:root.dark { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding-inline: 16px; padding-block: 16px 56px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/* ───── src/styles/nx-theme.css ของจริงทั้งไฟล์ ───── */
+/*__NX_THEME__*/
+/* ───── src/components/service-desk/nx-requests.css ของจริงทั้งไฟล์ ───── */
+/*__NX_REQ__*/
+/* ───── src/components/repairs/nx-repair-report.css ของจริงทั้งไฟล์ (หัวเรื่อง กล่องรายการ ป้ายตัวกรอง) ───── */
+/*__NX_RP__*/
+
+/* ───── โครงของ mockup (ไม่ใช่ส่วนของหน้า) ───── */
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; max-width: 1560px; margin: 0 auto 14px; }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); max-width: 72ch; line-height: 1.6; }
+.mk-bar button { font: inherit; color: inherit; cursor: pointer; background: none; border: 0; }
+.mk-ctl { display: flex; gap: 8px; flex-wrap: wrap; }
+.mk-frame.on { display: grid; grid-template-columns: 272px minmax(0, 1fr); }
+.mk-side { display: none; }
+.mk-frame.on .mk-side { display: block; border-right: 1px solid var(--nx-line); color: var(--nx-muted); font-size: 13px; padding: 20px; }
+@media (max-width: 900px) { .mk-frame.on { display: block; } .mk-frame.on .mk-side { display: none; } }
+.nxr-bg { background: radial-gradient(70% 380px at 50% 0, var(--nx-halo), transparent 72%); }
+
+/* ───── ของหน้านี้ (ตัวย่อ nxrc-) ───── */
+/*__NXRC_START__*/
+.nxrc { caret-color: var(--nx-info); }
+.nxrc ::selection { background: rgb(var(--nx-w) / 0.2); }
+.nxrc :is(button, a, input, select):focus-visible { outline: 2px solid var(--nx-info); outline-offset: 2px; }
+.nxrc-head-r { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: flex-end; }
+.nasx .nxrc-head-r .nxr-btn, .nxrc-head-r .nxr-btn { min-height: 40px; padding: 0 16px; font-size: 13.5px; text-decoration: none; }
+.nxrc-head-r .nxr-btn svg { width: 15px; height: 15px; }
+
+/* สัญญาณ: ควรเปิดเรื่อง */
+.nxrc-sig { display: grid; gap: 0; padding: 0; }
+.nxrc-sig > header { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: baseline; justify-content: space-between; padding: 22px 28px 14px; }
+.nxrc-sig h2 { margin: 0; color: var(--nx-text); font-size: 15px; font-weight: 500; display: flex; align-items: center; gap: 10px; }
+.nxrc-sig h2::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--nx-warn); box-shadow: 0 0 0 4px color-mix(in srgb, var(--nx-warn) 22%, transparent); }
+.nxrc-sig > header span { font-size: 13.5px; color: var(--nx-muted); }
+.nxrc-sigs { margin: 0; padding: 0; list-style: none; }
+.nxrc-sigs li { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 5fr) auto; gap: 14px 28px; align-items: center; padding: 18px 28px; border-top: 1px solid var(--nx-line); }
+.nxrc-sigs b { display: block; font-weight: 500; font-size: 15px; }
+.nxrc-sigs .why { display: block; margin-top: 4px; font-size: 14px; color: var(--nx-soft); }
+.nxrc-sigs .why a { color: var(--nx-text); text-underline-offset: 4px; text-decoration-color: var(--nx-line-hi); }
+.nxrc-sigs li.rec .why { color: var(--nx-crit); }
+.nasx .nxrc-sigs .nxr-btn, .nxrc-sigs .nxr-btn { min-height: 40px; padding: 0 16px; font-size: 13.5px; }
+/* แกนเวลาของช่วงที่นับ — จุดคือวันที่ส่งซ่อม เส้นประคือวันที่ปิดเรื่องเดิม */
+.nxrc-axis { display: grid; gap: 6px; min-width: 0; }
+.nxrc-axis .t { position: relative; height: 22px; }
+.nxrc-axis .t::before { content: ""; position: absolute; left: 0; right: 0; top: 10px; height: 2px; border-radius: 1px; background: rgb(var(--nx-w) / 0.14); }
+.nxrc-axis .t i { position: absolute; top: 5px; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: var(--nx-warn); box-shadow: 0 0 0 3px var(--nx-surface); left: var(--x); }
+.nxrc-axis .t s { position: absolute; top: 0; bottom: 0; width: 0; border-left: 2px dashed var(--nx-soft); left: var(--x); }
+.nxrc-sigs li.rec .nxrc-axis .t i { background: var(--nx-crit); }
+.nxrc-axis .t i.n { top: 1px; width: 20px; height: 20px; margin-left: -10px; display: grid; place-items: center; font-style: normal; font-size: 12px; font-weight: 600; color: var(--nx-bg); font-variant-numeric: tabular-nums; }
+.nxrc-axis .l { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; color: var(--nx-muted); font-variant-numeric: tabular-nums; }
+
+/* เส้นทางของเรื่อง 4 ขั้น + มาตรการที่ต้องจัดการ 3 ช่อง */
+.nxrc-flow { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 0; overflow: hidden; }
+.nxrc-todo { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 0; overflow: hidden; }
+.nasx .nxrc-cell, .nxrc-cell { position: relative; display: grid; gap: 8px; align-content: start; padding: 20px 28px 22px; border: 0; border-left: 1px solid var(--nx-line); border-radius: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; transition: background .2s; }
+.nxrc-cell:first-child { border-left: 0; }
+.nxrc-cell:hover, .nxrc-cell[aria-pressed="true"] { background: rgb(var(--nx-w) / 0.045); }
+.nxrc-cell .k { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--nx-soft); }
+.nxrc-cell .k::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--c, var(--nx-muted)); }
+.nxrc-cell .v { font-weight: 200; font-size: clamp(34px, 4.2cqi, 46px); line-height: 1.1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.nxrc-cell.zero .v { color: var(--nx-muted); }
+.nxrc-cell .s { font-size: 13.5px; color: var(--nx-muted); line-height: 1.5; }
+.nxrc-flow .nxrc-cell:not(:first-child)::before { content: ""; position: absolute; left: -7px; top: 24px; width: 12px; height: 12px; border-top: 1px solid var(--nx-line-hi); border-right: 1px solid var(--nx-line-hi); transform: rotate(45deg); background: var(--nx-surface); }
+.nxrc-flow .nxrc-cell .k::before { display: none; }
+
+.nxrc-tabs { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; justify-content: space-between; }
+.nxrc-tabs .nx-seg button span { margin-left: 6px; font-variant-numeric: tabular-nums; opacity: .65; }
+
+/* เครื่องมือของตาราง */
+.nxrc-tools { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; justify-content: space-between; padding: 0 24px 16px; }
+.nxrc-q { flex: 1 1 260px; max-width: 380px; min-height: 40px; padding: 0 16px; border-radius: 20px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.04); color: var(--nx-text); font: inherit; font-size: 14px; }
+.nxrc-q::placeholder { color: var(--nx-muted); }
+.nxrc-tools-r { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.nxrc-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.nasx .nxrc-chips button, .nxrc-chips button { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 14px; border: 1px solid var(--nx-line-hi); border-radius: 18px; background: none; color: var(--nx-soft); font: inherit; font-size: 13.5px; cursor: pointer; }
+.nxrc-chips button b { font-weight: 500; color: var(--nx-text); font-variant-numeric: tabular-nums; }
+.nxrc-chips button[aria-pressed="true"] { background: rgb(var(--nx-w) / 0.08); color: var(--nx-text); border-color: var(--nx-text); }
+
+/* ตาราง — คอลัมน์แรกที่ไม่ตั้งความกว้างได้ส่วนที่เหลือ (คิดเลขที่ความกว้างเนื้อหา 1120px ของจอ 1440 แล้ว) */
+.nxrc-led { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 14px; }
+.nxrc-led thead th { padding: 12px 12px; text-align: left; font-size: 13px; font-weight: 500; color: var(--nx-muted); border-top: 1px solid var(--nx-line); white-space: nowrap; }
+.nxrc-led td { padding: 16px 12px; border-top: 1px solid var(--nx-line); vertical-align: top; min-width: 0; line-height: 1.45; overflow-wrap: anywhere; }
+.nxrc-led th:first-child, .nxrc-led td:first-child { padding-left: 24px; } .nxrc-led th:last-child, .nxrc-led td:last-child { padding-right: 20px; }
+.nxrc-led tr.row { cursor: pointer; } .nxrc-led tr.row:hover { background: rgb(var(--nx-w) / 0.04); }
+.nxrc-led .w-no { width: 132px; } .nxrc-led .w-o { width: 14%; } .nxrc-led .w-m { width: 21%; } .nxrc-led .w-d { width: 112px; } .nxrc-led .w-s { width: 156px; }
+.nxrc-led .w-c { width: 18%; } .nxrc-led .w-due { width: 136px; } .nxrc-led .w-x { width: 148px; }
+.nxrc-led .w-sod { width: 104px; } .nxrc-led .w-n { width: 84px; } .nxrc-led .w-af { width: 124px; } .nxrc-led .w-cp { width: 19%; }
+.nxrc-led .c-no { font-family: var(--font-geist-mono), monospace; font-size: 13px; color: var(--nx-soft); white-space: nowrap; }
+.nxrc-led .c-t a, .nxrc-led .c-t b { font-weight: 500; font-size: 14.5px; color: var(--nx-text); text-decoration: none; }
+.nxrc-led .c-t a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.nxrc-led .c-t .sub { display: block; margin-top: 3px; font-size: 13.5px; color: var(--nx-soft); }
+.nxrc-led .c-o, .nxrc-led .c-d, .nxrc-led .c-c { color: var(--nx-soft); }
+.nxrc-led .c-c a { color: inherit; text-underline-offset: 4px; text-decoration-color: var(--nx-line-hi); }
+.nxrc-led .c-d { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.nxrc-led .c-due { font-variant-numeric: tabular-nums; }
+.nxrc-led .c-due small { display: block; margin-top: 2px; font-size: 13px; color: var(--nx-muted); }
+.nxrc-led .c-due.late, .nxrc-led .c-due.late small { color: var(--nx-crit); }
+.nxrc-led .k { display: none; }
+.nxrc-led .num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* แถบมาตรการ: 1 ช่องต่อ 1 ข้อ — ตรวจผลแล้ว / รอตรวจผล / กำลังทำ / รอเริ่ม / เกินกำหนด */
+.nxrc-caps { display: flex; gap: 3px; height: 10px; margin: 5px 0 7px; }
+.nxrc-caps i { flex: 1 1 0; max-width: 34px; min-width: 6px; border-radius: 3px; background: rgb(var(--nx-w) / 0.12); }
+.nxrc-caps i.verified { background: var(--nx-ok); }
+.nxrc-caps i.await { background: repeating-linear-gradient(135deg, var(--nx-ok) 0 3px, transparent 3px 6px); box-shadow: inset 0 0 0 1px var(--nx-ok); }
+.nxrc-caps i.doing { background: rgb(var(--nx-w) / 0.6); }
+.nxrc-caps i.late { background: var(--nx-crit); }
+.nxrc-capt { font-size: 13.5px; color: var(--nx-soft); font-variant-numeric: tabular-nums; }
+.nxrc-capt.late { color: var(--nx-crit); }
+.nxrc-capt.none { color: var(--nx-muted); }
+/* ช่วงเฝ้าดูหลังปิด */
+.nxrc-watch { display: grid; gap: 5px; margin-top: 6px; }
+.nxrc-watch .t { height: 4px; border-radius: 2px; background: rgb(var(--nx-w) / 0.12); overflow: hidden; }
+.nxrc-watch .t i { display: block; height: 100%; width: var(--p); background: var(--nx-ok); }
+.nxrc-watch span { font-size: 13px; color: var(--nx-muted); font-variant-numeric: tabular-nums; }
+
+.nxrc-pager { display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: center; justify-content: space-between; padding: 14px 24px 18px; border-top: 1px solid var(--nx-line); font-size: 13.5px; color: var(--nx-muted); }
+.nxrc-pager p { margin: 0; font-variant-numeric: tabular-nums; } .nxrc-pager p b { font-weight: 500; color: var(--nx-text); }
+.nxrc-pager-r { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.nasx .nxrc-pager .nxr-btn, .nxrc-pager .nxr-btn, .nasx .nxrc-led .nxr-btn, .nxrc-led .nxr-btn, .nasx .nxrc-tools .nxr-btn, .nxrc-tools .nxr-btn { min-height: 40px; padding: 0 14px; font-size: 13.5px; }
+.nxrc-pager .nxr-btn svg, .nxrc-led .nxr-btn svg, .nxrc-tools .nxr-btn svg { width: 15px; height: 15px; }
+.nxrc-pager .pg { min-width: 92px; text-align: center; color: var(--nx-soft); font-variant-numeric: tabular-nums; }
+
+/* ยังไม่มีเรื่อง: ขั้นของงาน RCA 4 ขั้น (เป็นลำดับจริง จึงมีเลขกำกับ) */
+.nxrc-first { display: grid; gap: 22px; padding: 28px; }
+.nxrc-first h2 { margin: 0; font-size: 18px; font-weight: 500; color: var(--nx-text); }
+.nxrc-first > p { margin: -12px 0 0; max-width: 62ch; font-size: 14.5px; color: var(--nx-soft); line-height: 1.65; }
+.nxrc-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; margin: 0; padding: 0; list-style: none; counter-reset: st; border-top: 1px solid var(--nx-line); }
+.nxrc-steps li { counter-increment: st; padding: 18px 20px 4px 0; }
+.nxrc-steps li + li { padding-left: 20px; border-left: 1px solid var(--nx-line); }
+.nxrc-steps li::before { content: counter(st); display: block; margin-bottom: 10px; font-size: 13px; color: var(--nx-muted); font-variant-numeric: tabular-nums; }
+.nxrc-steps b { display: block; font-weight: 500; font-size: 15px; }
+.nxrc-steps span { display: block; margin-top: 4px; font-size: 13.5px; color: var(--nx-soft); line-height: 1.55; }
+
+/* FMEA */
+.nxrc-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: stretch; }
+.nxrc-c { display: grid; gap: 16px; align-content: start; padding: 24px 28px; }
+.nxrc-c h2 { margin: 0; }
+.nxrc-c > p { margin: 0; font-size: 13.5px; color: var(--nx-muted); line-height: 1.55; }
+.nxrc-mx { display: grid; grid-template-columns: 28px repeat(10, minmax(0, 1fr)); gap: 3px; font-size: 12px; font-family: var(--font-geist-mono), monospace; color: var(--nx-muted); max-width: 520px; }
+.nxrc-mx span { display: grid; place-items: center; min-height: 18px; }
+.nasx .nxrc-mx button, .nxrc-mx button { aspect-ratio: 1; min-width: 0; padding: 0; border: 0; border-radius: 5px; background: rgb(var(--nx-w) / 0.05); color: var(--nx-text); font: inherit; font-weight: 500; font-size: 13px; cursor: pointer; }
+.nxrc-mx button:disabled { cursor: default; }
+.nxrc-mx button.med { background: color-mix(in srgb, var(--nx-warn) 16%, transparent); }
+.nxrc-mx button.high { background: color-mix(in srgb, var(--nx-crit) 20%, transparent); }
+.nxrc-mx button.has.med { background: color-mix(in srgb, var(--nx-warn) 62%, transparent); }
+.nxrc-mx button.has.high { background: color-mix(in srgb, var(--nx-crit) 72%, transparent); }
+.nxrc-mx button.has.low { background: rgb(var(--nx-w) / 0.3); }
+.nxrc-mx button[aria-pressed="true"] { outline: 2px solid var(--nx-text); outline-offset: 1px; }
+.nxrc-mxk { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0; padding: 0; list-style: none; font-size: 13px; color: var(--nx-muted); }
+.nxrc-mxk li { display: inline-flex; align-items: center; gap: 6px; }
+.nxrc-mxk li::before { content: ""; width: 10px; height: 10px; border-radius: 3px; background: var(--c); }
+.nxrc-par { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.nasx .nxrc-par button, .nxrc-par button { display: grid; grid-template-columns: minmax(0, 1fr) 44px; gap: 6px 12px; width: calc(100% + 16px); margin-inline: -8px; padding: 6px 8px; border: 0; border-radius: 10px; background: none; color: inherit; font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.nxrc-par button:hover { background: rgb(var(--nx-w) / 0.05); }
+.nxrc-par .n { color: var(--nx-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nxrc-par b { font-weight: 500; text-align: right; font-variant-numeric: tabular-nums; }
+.nxrc-par .t { grid-column: 1 / -1; height: 8px; border-radius: 4px; background: rgb(var(--nx-w) / 0.08); overflow: hidden; }
+.nxrc-par .t i { display: block; height: 100%; width: var(--p); border-radius: inherit; background: var(--c); }
+.nxrc-lv { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.nxrc-lv::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
+
+@container nxr (max-width: 1000px) {
+  .nxrc-sigs li { grid-template-columns: minmax(0, 1fr); }
+  .nxrc-two { grid-template-columns: minmax(0, 1fr); }
+  .nxrc-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); } .nxrc-steps li:nth-child(3) { padding-left: 0; border-left: 0; } .nxrc-steps li:nth-child(n+3) { border-top: 1px solid var(--nx-line); }
+  .nxrc-led, .nxrc-led tbody { display: block; } .nxrc-led thead { display: none; }
+  .nxrc-led tr.row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 20px; padding: 18px 24px; border-top: 1px solid var(--nx-line); align-items: start; }
+  .nxrc-led tr.row td, .nxrc-led tr.row td:first-child, .nxrc-led tr.row td:last-child { display: block; padding: 0; border: 0; }
+  .nxrc-led .k { display: block; margin-bottom: 3px; font-size: 13px; color: var(--nx-muted); font-family: var(--font-geist), var(--font-noto-thai), sans-serif; }
+  .nxrc-led .c-t { grid-column: 1 / -1; grid-row: 1; } .nxrc-led .c-s { grid-column: 1; grid-row: 2; } .nxrc-led .c-no { grid-column: 2; grid-row: 2; }
+  .nxrc-led .c-m, .nxrc-led .c-cp { grid-column: 1 / -1; }
+  .nxrc-led .c-x { grid-column: 1 / -1; }
+  .nxrc-led .c-s .k { display: none; }
+}
+@container nxr (max-width: 720px) {
+  .nxrc-flow { grid-template-columns: repeat(2, minmax(0, 1fr)); } .nxrc-todo { grid-template-columns: minmax(0, 1fr); }
+  .nasx .nxrc-cell, .nxrc-cell { padding: 16px 16px 18px; }
+  .nasx .nxrc-flow .nxrc-cell:nth-child(3), .nxrc-flow .nxrc-cell:nth-child(3) { border-left: 0; }
+  .nasx .nxrc-flow .nxrc-cell:nth-child(n+3), .nxrc-flow .nxrc-cell:nth-child(n+3), .nasx .nxrc-todo .nxrc-cell + .nxrc-cell, .nxrc-todo .nxrc-cell + .nxrc-cell { border-top: 1px solid var(--nx-line); }
+  .nasx .nxrc-todo .nxrc-cell, .nxrc-todo .nxrc-cell { border-left: 0; }
+  .nxrc-flow .nxrc-cell:nth-child(3)::before { display: none; }
+  .nxrc-sig > header, .nxrc-sigs li { padding-inline: 16px; } .nxrc-c, .nxrc-first { padding: 20px 16px; }
+  .nxrc-steps { grid-template-columns: minmax(0, 1fr); } .nxrc-steps li, .nxrc-steps li + li { padding: 14px 0 4px; border-left: 0; } .nxrc-steps li + li { border-top: 1px solid var(--nx-line); }
+}
+@container nxr (max-width: 620px) {
+  .nxrc-head-r, .nxrc-head-r .nxr-btn { width: 100%; } .nasx .nxrc-head-r .nxr-btn, .nxrc-head-r .nxr-btn { min-height: 44px; }
+  .nxrc-tabs .nx-seg { width: 100%; } .nxrc-tabs .nx-seg button { flex: 1 1 0; min-height: 44px; padding-inline: 6px; }
+  .nasx .nxrc-sigs .nxr-btn, .nxrc-sigs .nxr-btn { min-height: 44px; width: 100%; }
+  .nxrc-tools { padding: 0 16px 16px; } .nxrc-q { max-width: none; min-height: 44px; flex-basis: 100%; }
+  .nasx .nxrc-chips button, .nxrc-chips button { min-height: 44px; }
+  .nxrc-led tr.row { padding: 16px; gap: 10px 16px; }
+  .nasx .nxrc-led .nxr-btn, .nxrc-led .nxr-btn { min-height: 44px; width: 100%; }
+  .nxrc-pager { padding: 14px 16px 16px; } .nxrc-pager-r { width: 100%; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; }
+  .nxrc-pager .nxrp-sel { grid-column: 1 / -1; min-height: 44px; } .nxrc-pager .pg { min-width: 0; } .nasx .nxrc-pager .nxr-btn, .nxrc-pager .nxr-btn { min-height: 44px; padding: 0 12px; }
+  .nxrc-mx { gap: 2px; grid-template-columns: 22px repeat(10, minmax(0, 1fr)); }
+}
+@media (prefers-reduced-motion: reduce) { .nxrc-cell { transition: none; } }
+/*__NXRC_END__*/
+</style>
+
+<div class="nxs">
+  <div class="mk-bar">
+    <p><b style="color:var(--nx-warn);font-weight:500">แบบ A</b> · <b style="color:var(--nx-text);font-weight:500">วิเคราะห์สาเหตุราก (RCA) และมาตรการ (CAPA)</b> — หน้าภาพรวม <code>/rca</code> ของจริงตอนนี้ยังไม่มีเรื่อง RCA และ FMEA เลย มีสัญญาณเดียวคือ PC-13-03 ที่ซ่อมซ้ำ 2 ครั้ง รายการอื่นเป็น<b style="color:var(--nx-text);font-weight:500">ข้อมูลตัวอย่าง</b> สลับดูของจริงได้ที่ปุ่มด้านขวา</p>
+    <div class="mk-ctl">
+      <div class="nx-seg" role="group" aria-label="ชุดข้อมูล"><button type="button" id="d-demo" aria-pressed="true">ตัวอย่าง</button><button type="button" id="d-real" aria-pressed="false">ของจริง (ยังไม่มีเรื่อง)</button></div>
+      <div class="nx-seg" role="group" aria-label="โหมดสี"><button type="button" id="m-light" aria-pressed="false">สว่าง</button><button type="button" id="m-dark" aria-pressed="true">มืด</button></div>
+      <div class="nx-seg" role="group" aria-label="กรอบแอป"><button type="button" id="fr" aria-pressed="false">ดูในกรอบแอป (เมนู 272px)</button></div>
+    </div>
+  </div>
+  <div class="mk-frame" id="frame">
+    <aside class="mk-side" aria-hidden="true">แถบเมนูของแอป<br>(กว้าง 272px)</aside>
+    <div class="nasx nxr-bg">
+      <div class="nxr nxrp nxrc">
+        <div class="nxr-wrap" id="page"></div>
+        <div class="nxr-toast nx-still" id="toast" role="status" hidden></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id),R=document.documentElement;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const MON=["ม.ค.","ก.พ.","มี.ค.","เม.ย.","พ.ค.","มิ.ย.","ก.ค.","ส.ค.","ก.ย.","ต.ค.","พ.ย.","ธ.ค."];
+const DAY=86400000,TODAY=new Date(2026,9,6);
+const D=(mo,d,y)=>new Date(y||2026,mo-1,d);
+const fmtD=d=>d.getDate()+" "+MON[d.getMonth()]+" "+String(d.getFullYear()+543).slice(2);
+const days=(a,b)=>Math.round((b-a)/DAY);
+const SET={repeatMin:2,repeatDays:180,watchDays:90,rpn:200}; // ค่าจริงจากตั้งค่า RCA (ค่าเริ่มต้น)
+const ME="ก";
+const OWN={"ก":"เจ้าหน้าที่ ก (ฉัน)","ข":"เจ้าหน้าที่ ข","ค":"เจ้าหน้าที่ ค"};
+const CSTAT={analyzing:["วิเคราะห์สาเหตุ","var(--nx-warn)"],actioning:["ดำเนินมาตรการ","var(--nx-info)"],closed:["ปิดเรื่องแล้ว","var(--nx-ok)"],cancelled:["ยกเลิก","var(--nx-muted)"]};
+const ASTAT={pending:"รอเริ่ม",in_progress:"กำลังทำ",done_pending_verify:"ทำเสร็จ รอตรวจผล",verified:"ตรวจผลแล้ว",cancelled:"ยกเลิก"};
+const KIND={corrective:"แก้ไขที่สาเหตุราก",preventive:"ป้องกันการเกิดซ้ำ"};
+// ── ของจริง ณ 6 ต.ค. 2569: ยังไม่มีเรื่อง · สัญญาณเดียวจากใบซ่อม RP-2569-0016 (25 ส.ค.) และ RP-2569-0018 (26 ส.ค.) ──
+const REAL={cases:[],fmea:[],signals:[{kind:"repeat",asset:"11301003 · PC-13-03",count:2,last:"RP-2569-0018",marks:[D(8,25),D(8,26)],note:"SSD ADATA SU650 อ่านเขียนช้า ค้างบ่อย"}]};
+// ── ข้อมูลตัวอย่าง (ไม่ใช่ของจริง) ──
+const A=(kind,title,status,due,owner,extra)=>Object.assign({kind,title,status,due,owner},extra||{});
+const DEMO={
+ signals:[REAL.signals[0],
+  {kind:"repeat",asset:"11405012 · UPS ห้องเซิร์ฟเวอร์ 115",count:3,last:"RP-2569-0021",marks:[D(5,12),D(7,30),D(9,22)],note:"แบตเตอรี่เสื่อม สำรองไฟไม่ถึง 5 นาที"},
+  {kind:"recur",asset:"11314007 · เครื่องพิมพ์ฉลากห้องยา",caseNo:"RCA-2569-0002",closed:D(8,4),ticket:"RP-2569-0022",marks:[D(9,29)],note:"หัวพิมพ์เสียอีกครั้ง 56 วันหลังปิดเรื่อง"}],
+ cases:[
+  {no:"RCA-2569-0009",title:"สวิตช์ชั้น 3 อาคาร 115 จ่ายไฟ POE ไม่พอ",asset:null,src:"จากเหตุขัดข้อง",status:"analyzing",owner:"ก",opened:D(10,1),actions:[]},
+  {no:"RCA-2569-0008",title:"NAS สำรองข้อมูลเข้าไม่ได้เป็นช่วง ๆ",asset:"NAS-01 · Synology DS920+",status:"analyzing",owner:"ข",opened:D(9,24),actions:[A("corrective","เปลี่ยนสายแลนและพอร์ตสวิตช์ของ NAS","pending",D(10,20),"ข")]},
+  {no:"RCA-2569-0007",title:"โน้ตบุ๊กแผนกบัญชีแบตเตอรี่บวมซ้ำ",asset:"11001044 · NB-21-04",status:"actioning",owner:"ก",opened:D(9,2),actions:[A("corrective","เปลี่ยนอะแดปเตอร์เป็นของแท้ทั้งแผนก","verified",D(9,20),"ก"),A("preventive","ตรวจสุขภาพแบตเตอรี่ทุก 6 เดือนในรอบ PM","done_pending_verify",D(9,30),"ข",{verifyAfter:D(10,30)}),A("preventive","ตั้งค่าจำกัดการชาร์จที่ 80%","in_progress",D(10,3),"ก"),A("preventive","เพิ่มรายการตรวจแบตในใบรับเครื่องใหม่","pending",D(10,25),"ค")]},
+  {no:"RCA-2569-0006",title:"เครื่องสแกนลายนิ้วมือประตูหลังหลุดเครือข่าย",asset:"11410003 · Access Control ประตูหลัง",status:"actioning",owner:"ค",opened:D(8,18),actions:[A("corrective","เดินสายแลนใหม่แทนสายที่หนูกัด","verified",D(8,30),"ค"),A("preventive","ร้อยท่อสายแลนช่วงใต้ฝ้า","in_progress",D(9,28),"ค")]},
+  {no:"RCA-2569-0005",title:"อินเทอร์เน็ตสาขานวนครหลุดช่วงบ่าย",asset:null,src:"จากเหตุขัดข้อง",status:"actioning",owner:"ข",opened:D(8,10),actions:[A("corrective","ให้ผู้ให้บริการเปลี่ยนอุปกรณ์ปลายทาง","verified",D(8,25),"ข"),A("preventive","ติดตั้งเราเตอร์ 4G สำรองสลับอัตโนมัติ","done_pending_verify",D(9,15),"ข",{verifyAfter:D(10,1)}),A("preventive","เพิ่มสาขานี้ในรายการตรวจระบบประจำวัน","verified",D(9,1),"ก")]},
+  {no:"RCA-2569-0004",title:"PC ห้องตรวจ 2 ค้างเมื่อเปิดระบบ HIS",asset:"11001019 · PC-32-02",status:"closed",owner:"ก",opened:D(7,6),closed:D(9,12),actions:[A("corrective","เพิ่ม RAM เป็น 16 GB","verified",D(7,20),"ก"),A("preventive","กำหนดสเปกขั้นต่ำของเครื่องห้องตรวจ","verified",D(8,15),"ก")]},
+  {no:"RCA-2569-0003",title:"UPS ตู้แร็คอาคาร 123 ไฟตกแล้วดับ",asset:"11405031 · UPS ตู้แร็ค 123",status:"closed",owner:"ค",opened:D(6,2),closed:D(8,20),actions:[A("corrective","เปลี่ยนแบตเตอรี่ UPS","verified",D(6,20),"ค"),A("preventive","ตั้งแจ้งเตือนวันเปลี่ยนแบตล่วงหน้า 30 วัน","verified",D(7,10),"ก"),A("preventive","ทดสอบสำรองไฟจริงทุกไตรมาส","verified",D(8,1),"ค")]},
+  {no:"RCA-2569-0002",title:"เครื่องพิมพ์ฉลากห้องยาหัวพิมพ์เสียซ้ำ",asset:"11314007 · เครื่องพิมพ์ฉลากห้องยา",status:"closed",owner:"ข",opened:D(5,14),closed:D(8,4),actions:[A("corrective","เปลี่ยนหัวพิมพ์","verified",D(5,30),"ข"),A("preventive","สอนวิธีทำความสะอาดหัวพิมพ์ให้ผู้ใช้","verified",D(6,20),"ข")]},
+  {no:"RCA-2569-0001",title:"เมาส์ไร้สายแผนกการตลาดสัญญาณขาด",asset:null,status:"cancelled",owner:"ก",opened:D(4,22),actions:[]},
+ ],
+ fmea:[
+  ["เครือข่ายหลัก","ลิงก์อินเทอร์เน็ตหลักขาด",9,5,3,null,null,"RCA-2569-0005","ข"],["ห้องเซิร์ฟเวอร์ 115","UPS สำรองไฟไม่ถึงเวลาที่ต้องการ",9,4,7,null,null,null,"ค"],
+  ["ระบบ HIS","ฐานข้อมูลเต็มจากงานสำรองค้าง",10,3,6,2,3,"RCA-2569-0004","ก"],["NAS สำรองข้อมูล","ดิสก์เสียพร้อมกัน 2 ลูก",10,2,8,null,null,null,"ข"],
+  ["Wi-Fi อาคาร 115","Access Point จ่ายไฟไม่พอ",6,6,5,null,null,"RCA-2569-0009","ก"],["Access Control","เครื่องสแกนหลุดเครือข่าย",7,5,4,3,3,"RCA-2569-0006","ค"],
+  ["เครื่องพิมพ์ฉลากห้องยา","หัวพิมพ์เสีย",6,6,3,null,null,"RCA-2569-0002","ข"],["Microsoft 365","บัญชีผู้ดูแลถูกล็อก",8,2,5,null,null,null,"ก"],
+  ["โน้ตบุ๊กพนักงาน","แบตเตอรี่บวม",7,4,6,null,null,"RCA-2569-0007","ก"],["CCTV","NVR ดิสก์เต็ม บันทึกทับ",5,5,7,null,null,null,"ค"],
+  ["เครือข่ายสาขา","เราเตอร์สาขาค้าง",6,4,4,null,null,null,"ข"],["เครื่องสำรองไฟโต๊ะ","แบตเสื่อมไม่มีใครรู้",4,7,8,null,null,null,"ค"],
+ ].map((f,i)=>({id:i+1,sys:f[0],mode:f[1],s:f[2],o:f[3],d:f[4],ao:f[5],ad:f[6],caseNo:f[7],owner:f[8]})),
+};
+let data="demo",tab="cases",stage=null,afilter="all",q="",pageNo=1,pageSize=25,cell=null,fview="all";
+const src=()=>data==="demo"?DEMO:REAL;
+// ── นิยามเดียวกับ lib/rca/rca.pure.ts ──
+const live=a=>a.status!=="cancelled";
+const isLate=(a,c)=>c.status==="actioning"&&(a.status==="pending"||a.status==="in_progress")&&a.due<TODAY;
+const watchDay=c=>c.status==="closed"?days(c.closed,TODAY):null;
+const inWatch=c=>c.status==="closed"&&watchDay(c)<=SET.watchDays;
+const stageOf=c=>c.status==="closed"?(inWatch(c)?"watch":"settled"):c.status;
+const allActions=()=>src().cases.flatMap(c=>c.actions.map(a=>({...a,c})));
+const I=p=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+p+'</svg>';
+const ICON={plus:I('<path d="M12 5v14M5 12h14"/>'),x:I('<path d="M18 6 6 18M6 6l12 12"/>'),left:I('<path d="m15 18-6-6 6-6"/>'),right:I('<path d="m9 18 6-6-6-6"/>'),set:I('<circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.5-2-3.4-2.3 1a7 7 0 0 0-2-1.2L14 3h-4l-.6 2.7a7 7 0 0 0-2 1.2l-2.3-1-2 3.4 2 1.5A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.5 2 3.4 2.3-1a7 7 0 0 0 2 1.2L10 21h4l.6-2.7a7 7 0 0 0 2-1.2l2.3 1 2-3.4-2-1.5c.1-.4.1-.8.1-1.2z"/>'),play:I('<path d="m7 5 12 7-12 7z"/>'),check:I('<path d="m5 12 5 5 9-10"/>'),shield:I('<path d="M12 3 5 6v6c0 4 3 7 7 9 4-2 7-5 7-9V6z"/><path d="m9 12 2 2 4-4"/>')};
+const pill=(l,c)=>'<span class="nxrp-pill" style="--c:'+c+'">'+l+'</span>';
+const dash='<span class="nxrp-dash">—</span>';
+function capsBar(c){const acts=c.actions.filter(live);if(!acts.length)return '<span class="nxrc-capt none">'+(c.status==="analyzing"?'ยังไม่มีมาตรการ':'ไม่มีมาตรการ')+'</span>';
+ const cls=a=>a.status==="verified"?"verified":a.status==="done_pending_verify"?"await":isLate(a,c)?"late":a.status==="in_progress"?"doing":"";
+ const v=acts.filter(a=>a.status==="verified").length,late=acts.filter(a=>isLate(a,c)).length,aw=acts.filter(a=>a.status==="done_pending_verify").length;
+ const label='มาตรการ '+acts.length+' ข้อ: ตรวจผลแล้ว '+v+(aw?' รอตรวจผล '+aw:'')+(late?' เกินกำหนด '+late:'');
+ return '<div class="nxrc-caps" role="img" aria-label="'+label+'" title="'+label+'">'+acts.map(a=>'<i class="'+cls(a)+'"></i>').join("")+'</div><span class="nxrc-capt'+(late?' late':'')+'">'+(late?'เกินกำหนด '+late+' ข้อ':aw?'รอตรวจผล '+aw+' ข้อ':'ตรวจผลแล้ว '+v+' จาก '+acts.length)+'</span>'}
+function axis(s){let from,to,marks=s.marks,extra="";
+ if(s.kind==="repeat"){to=TODAY;from=new Date(TODAY-SET.repeatDays*DAY)}else{from=s.closed;to=new Date(s.closed.getTime()+SET.watchDays*DAY);extra='<s style="--x:0%"></s>'}
+ const x=d=>Math.min(100,Math.max(0,(d-from)/(to-from)*100)).toFixed(1)+"%";
+ const groups=[];marks.slice().sort((a,b)=>a-b).forEach(d=>{const v=parseFloat(x(d)),g=groups[groups.length-1];if(g&&v-g.x<4)g.n++;else groups.push({x:v,n:1})});
+ const label=s.kind==="repeat"?'ส่งซ่อม '+marks.map(fmtD).join(" และ "):'ปิดเรื่อง '+fmtD(s.closed)+' แล้วส่งซ่อมอีก '+marks.map(fmtD).join(", ");
+ return '<div class="nxrc-axis" role="img" aria-label="'+label+'" title="'+label+'"><div class="t">'+extra+groups.map(g=>'<i'+(g.n>1?' class="n"':'')+' style="--x:'+g.x.toFixed(1)+'%">'+(g.n>1?g.n:'')+'</i>').join("")+'</div><div class="l"><span>'+(s.kind==="repeat"?fmtD(from):'ปิดเรื่อง '+fmtD(from))+'</span><span>'+(s.kind==="repeat"?'วันนี้':'ครบ '+SET.watchDays+' วัน '+fmtD(to))+'</span></div></div>'}
+
+function draw(){
+ const S=src(),cases=S.cases,acts=allActions(),n=cases.length;
+ const cnt=k=>cases.filter(c=>stageOf(c)===k).length;
+ const liveActs=acts.filter(a=>a.c.status==="actioning");
+ const mine=liveActs.filter(a=>a.owner===ME&&(a.status==="pending"||a.status==="in_progress")),late=liveActs.filter(a=>isLate(a,a.c)),aw=liveActs.filter(a=>a.status==="done_pending_verify");
+ const rpn=f=>f.s*f.o*f.d,arpn=f=>f.ao!=null?f.s*f.ao*f.ad:null,lv=v=>v>=SET.rpn?"high":v>=SET.rpn/2?"med":"low";
+ const LV={high:["สูง","var(--nx-crit)"],med:["ปานกลาง","var(--nx-warn)"],low:["ต่ำ","var(--nx-ok)"]};
+ const cellBtn=(k,v,s,attr,c)=>'<button type="button" class="nxrc-cell'+(v?'':' zero')+'"'+attr+' style="--c:'+(c||'var(--nx-muted)')+'"><span class="k">'+k+'</span><span class="v">'+v+'</span><span class="s">'+s+'</span></button>';
+ let html='<header class="nxrp-title"><div><h1>วิเคราะห์สาเหตุราก (RCA)</h1><p>หาต้นเหตุของปัญหาที่เกิดซ้ำ แล้วติดตามมาตรการจนตรวจผลได้</p></div><div class="nxrc-head-r">'+
+  '<a href="#" class="nxr-btn" data-x="set">'+ICON.set+'ตั้งค่า RCA</a><button type="button" class="nxr-btn pri" data-x="new">'+ICON.plus+'เปิดเรื่อง RCA</button></div></header>';
+ // ── สัญญาณ ──
+ if(S.signals.length)html+='<section class="nx-card nxrc-sig" aria-label="ควรเปิดเรื่อง RCA"><header><h2>ควรเปิดเรื่อง RCA '+S.signals.length+' รายการ</h2><span>ซ่อมตั้งแต่ '+SET.repeatMin+' ครั้งใน '+SET.repeatDays+' วัน หรือเสียอีกภายใน '+SET.watchDays+' วันหลังปิดเรื่อง</span></header><ul class="nxrc-sigs">'+
+  S.signals.map(s=>'<li'+(s.kind==="recur"?' class="rec"':'')+'><div><b>'+esc(s.asset)+'</b><span class="why">'+(s.kind==="repeat"?'ซ่อม '+s.count+' ครั้งใน '+SET.repeatDays+' วัน ยังไม่มีเรื่อง RCA':'เกิดซ้ำหลังปิดเรื่อง <a href="#" data-x="case">'+s.caseNo+'</a> มาตรการอาจยังไม่ได้ผล')+'</span><span class="why" style="color:var(--nx-muted)">'+esc(s.note)+'</span></div>'+axis(s)+
+   '<button type="button" class="nxr-btn" data-x="'+(s.kind==="repeat"?'newsig':'newrec')+'">'+ICON.plus+(s.kind==="repeat"?'เปิดเรื่อง':'เปิดเรื่องใหม่ (เกิดซ้ำ)')+'</button></li>').join("")+'</ul></section>';
+ // ── เส้นทางของเรื่อง + มาตรการที่ต้องจัดการ ──
+ const P=k=>' data-stage="'+k+'" aria-pressed="'+(tab==="cases"&&stage===k)+'"';
+ html+='<section class="nx-card nxrc-flow" aria-label="เรื่อง RCA แยกตามขั้น">'+
+  cellBtn("วิเคราะห์สาเหตุ",cnt("analyzing"),"ไล่ 5 Why และก้างปลา หาสาเหตุราก",P("analyzing"))+
+  cellBtn("ดำเนินมาตรการ",cnt("actioning"),"ยืนยันสาเหตุแล้ว กำลังแก้ไขและป้องกัน",P("actioning"))+
+  cellBtn("เฝ้าดูหลังปิด",cnt("watch"),"ปิดแล้วไม่เกิน "+SET.watchDays+" วัน ดูว่าเกิดซ้ำไหม",P("watch"))+
+  cellBtn("พ้นช่วงเฝ้าดู",cnt("settled"),"ปิดเกิน "+SET.watchDays+" วัน ไม่เกิดซ้ำ",P("settled"))+'</section>';
+ const Q=k=>' data-af="'+k+'" aria-pressed="'+(tab==="actions"&&afilter===k)+'"';
+ html+='<section class="nx-card nxrc-todo" aria-label="มาตรการที่ต้องจัดการ">'+
+  cellBtn("มาตรการของฉัน",mine.length,"ที่ต้องเริ่มหรือทำให้เสร็จ",Q("mine"),"var(--nx-info)")+
+  cellBtn("เกินกำหนด",late.length,late.length?"เลยวันกำหนดเสร็จแล้วยังไม่เสร็จ":"ไม่มีมาตรการเกินกำหนด",Q("overdue"),late.length?"var(--nx-crit)":"var(--nx-ok)")+
+  cellBtn("รอตรวจผล",aw.length,"ทำเสร็จแล้ว รอตรวจว่าได้ผลจริง",Q("awaiting"),"var(--nx-warn)")+'</section>';
+ // ── มุมมอง ──
+ html+='<div class="nxrc-tabs nx-still"><div class="nx-seg" role="group" aria-label="มุมมอง">'+[["cases","เรื่อง RCA",n],["actions","มาตรการ (CAPA)",acts.length],["fmea","FMEA",S.fmea.length]].map(([k,l,c])=>'<button type="button" data-tab="'+k+'" aria-pressed="'+(tab===k)+'">'+l+'<span>'+c+'</span></button>').join("")+'</div></div>';
+ const pager=(len,start,shown)=>len>25?'<div class="nxrc-pager"><p>แสดง <b>'+(start+1)+'–'+(start+shown)+'</b> จาก <b>'+len+'</b> รายการ</p><div class="nxrc-pager-r"><select class="nxrp-sel" id="psize" aria-label="จำนวนรายการต่อหน้า">'+[25,50,100].map(s=>'<option'+(pageSize===s?' selected':'')+' value="'+s+'">หน้าละ '+s+' รายการ</option>').join("")+'</select><button type="button" class="nxr-btn" data-pg="'+(pageNo-1)+'"'+(pageNo<=1?' disabled':'')+'>'+ICON.left+'ก่อนหน้า</button><span class="pg">หน้า '+pageNo+' จาก '+Math.ceil(len/pageSize)+'</span><button type="button" class="nxr-btn" data-pg="'+(pageNo+1)+'"'+(pageNo>=Math.ceil(len/pageSize)?' disabled':'')+'>ถัดไป'+ICON.right+'</button></div></div>':'';
+ const has=(s,...v)=>!s||v.some(x=>x&&String(x).toLowerCase().includes(s));
+ const s=q.trim().toLowerCase();
+ if(tab==="cases"){
+  if(!n){html+='<section class="nx-card nxrc-first nx-still"><h2>ยังไม่มีเรื่อง RCA</h2><p>RCA ใช้กับปัญหาที่เกิดซ้ำ เช่น เครื่องเดิมเสียหลายครั้ง การซ่อมแต่ละครั้งอยู่ในใบซ่อมแล้ว เรื่อง RCA มีไว้หาว่าทำไมมันถึงเสียอีก</p>'+
+   '<ol class="nxrc-steps"><li><b>เปิดเรื่อง</b><span>จากรายการด้านบน หน้าอุปกรณ์ ใบซ่อม หรือเหตุขัดข้อง</span></li><li><b>หาสาเหตุราก</b><span>ไล่ถามทำไมทีละขั้น (5 Why) และแยกสาเหตุด้วยก้างปลา</span></li><li><b>กำหนดมาตรการ</b><span>แก้ที่สาเหตุราก และป้องกันไม่ให้เกิดกับเครื่องอื่น</span></li><li><b>ตรวจผลแล้วปิด</b><span>ปิดได้เมื่อมีมาตรการที่ตรวจผลแล้ว จากนั้นระบบเฝ้าดูต่ออีก '+SET.watchDays+' วัน</span></li></ol></section>'}
+  else{
+   const STG={analyzing:"วิเคราะห์สาเหตุ",actioning:"ดำเนินมาตรการ",watch:"เฝ้าดูหลังปิด",settled:"พ้นช่วงเฝ้าดู"};
+   const shown=cases.filter(c=>(!stage||stageOf(c)===stage)&&has(s,c.no,c.title,c.asset,OWN[c.owner]));
+   const start=(pageNo-1)*pageSize,pg=shown.slice(start,start+pageSize);
+   html+='<section class="nxrp-box nx-still nxrp-list-anchor" id="list" aria-label="เรื่อง RCA"><div class="nxrp-bh"><h2>เรื่อง RCA · '+(stage||s?shown.length+' จาก '+n+' เรื่อง':n+' เรื่อง')+'</h2><div class="nxrp-bh-r">'+(stage?'<button type="button" class="nxrp-fx" data-stage="'+stage+'" aria-label="เอาตัวกรอง '+STG[stage]+' ออก">'+STG[stage]+ICON.x+'</button>':'')+'</div></div>'+
+    '<div class="nxrc-tools"><input type="search" class="nxrc-q" id="q" value="'+esc(q)+'" placeholder="ค้นหาเลขที่ เรื่อง เครื่อง หรือผู้รับผิดชอบ" aria-label="ค้นหาเรื่อง RCA"></div>'+
+    (shown.length?'<table class="nxrc-led"><thead><tr><th class="w-no">เลขที่</th><th>เรื่อง</th><th class="w-o">ผู้รับผิดชอบ</th><th class="w-m">มาตรการ</th><th class="w-d">เปิดเมื่อ</th><th class="w-s">สถานะ</th></tr></thead><tbody>'+pg.map(c=>{const w=watchDay(c);
+     return '<tr class="row" data-x="case"><td class="c-no"><span class="k">เลขที่</span>'+c.no+'</td><td class="c-t"><a href="#" data-x="case">'+esc(c.title)+'</a>'+(c.asset||c.src?'<span class="sub">'+esc(c.asset||c.src)+'</span>':'')+'</td>'+
+      '<td class="c-o"><span class="k">ผู้รับผิดชอบ</span>'+OWN[c.owner]+'</td><td class="c-m"><span class="k">มาตรการ</span>'+capsBar(c)+'</td><td class="c-d"><span class="k">เปิดเมื่อ</span>'+fmtD(c.opened)+'</td>'+
+      '<td class="c-s">'+pill(CSTAT[c.status][0],CSTAT[c.status][1])+(c.status==="closed"?(inWatch(c)?'<div class="nxrc-watch" role="img" aria-label="ปิดมาแล้ว '+w+' วัน จากช่วงเฝ้าดู '+SET.watchDays+' วัน"><div class="t"><i style="--p:'+Math.round(w/SET.watchDays*100)+'%"></i></div><span>เฝ้าดูวันที่ '+w+' จาก '+SET.watchDays+'</span></div>':'<div class="nxrc-watch"><span>ไม่เกิดซ้ำใน '+SET.watchDays+' วัน</span></div>'):'')+'</td></tr>'}).join("")+'</tbody></table>'+pager(shown.length,start,pg.length)
+     :'<div class="nxrp-none"><b>ไม่มีเรื่องที่ตรงกับที่เลือก</b>ลบคำค้นหรือกดป้ายตัวกรองด้านบนเพื่อเอาออก</div>')+'</section>'}
+ }
+ if(tab==="actions"){
+  const F={all:["ทั้งหมด",acts.filter(live).length],mine:["ของฉัน",mine.length],overdue:["เกินกำหนด",late.length],awaiting:["รอตรวจผล",aw.length]};
+  const pass=a=>afilter==="all"?live(a):afilter==="mine"?mine.includes(a):afilter==="overdue"?late.includes(a):aw.includes(a);
+  const sel={mine,overdue:late,awaiting:aw};
+  const rank=a=>isLate(a,a.c)?0:a.c.status==="actioning"&&(a.status==="pending"||a.status==="in_progress")?1:a.status==="done_pending_verify"?2:a.status==="verified"?4:3;
+  const list=(afilter==="all"?acts.filter(live):sel[afilter]).filter(a=>has(s,a.title,a.c.no,a.c.title,OWN[a.owner])).sort((x,y)=>rank(x)-rank(y)||x.due-y.due);
+  const start=(pageNo-1)*pageSize,pg=list.slice(start,start+pageSize);
+  const next=a=>a.c.status!=="actioning"?"":a.status==="pending"?'<button type="button" class="nxr-btn" data-x="start">'+ICON.play+'เริ่มทำ</button>':a.status==="in_progress"?'<button type="button" class="nxr-btn" data-x="done">'+ICON.check+'ทำเสร็จ</button>':a.status==="done_pending_verify"?'<button type="button" class="nxr-btn" data-x="verify">'+ICON.shield+'ตรวจผล</button>':"";
+  const ac=a=>a.status==="verified"?"var(--nx-ok)":a.status==="done_pending_verify"?"var(--nx-warn)":isLate(a,a.c)?"var(--nx-crit)":a.status==="in_progress"?"var(--nx-info)":"var(--nx-muted)";
+  html+='<section class="nxrp-box nx-still nxrp-list-anchor" id="list" aria-label="มาตรการแก้ไขและป้องกัน"><div class="nxrp-bh"><h2>มาตรการ (CAPA) · '+list.length+' ข้อ</h2></div>'+
+   '<div class="nxrc-tools"><input type="search" class="nxrc-q" id="q" value="'+esc(q)+'" placeholder="ค้นหามาตรการ เรื่อง หรือผู้รับผิดชอบ" aria-label="ค้นหามาตรการ"><div class="nxrc-chips" role="group" aria-label="กรองมาตรการ">'+Object.keys(F).map(k=>'<button type="button" data-af="'+k+'" aria-pressed="'+(afilter===k)+'">'+F[k][0]+' <b>'+F[k][1]+'</b></button>').join("")+'</div></div>'+
+   (list.length?'<table class="nxrc-led"><thead><tr><th>มาตรการ</th><th class="w-c">เรื่อง</th><th class="w-o">ผู้รับผิดชอบ</th><th class="w-due">กำหนดเสร็จ</th><th class="w-s">สถานะ</th><th class="w-x">ขั้นถัดไป</th></tr></thead><tbody>'+pg.map(a=>{const l=isLate(a,a.c),dd=days(TODAY,a.due),open=a.status==="pending"||a.status==="in_progress";
+    return '<tr class="row" data-x="case"><td class="c-t"><b>'+esc(a.title)+'</b><span class="sub">'+KIND[a.kind]+'</span></td><td class="c-c"><span class="k">เรื่อง</span><a href="#" data-x="case">'+a.c.no+'</a><span class="sub" style="display:block;font-size:13.5px">'+esc(a.c.title)+'</span></td>'+
+     '<td class="c-o"><span class="k">ผู้รับผิดชอบ</span>'+OWN[a.owner]+'</td><td class="c-due'+(l?' late':'')+'"><span class="k">กำหนดเสร็จ</span>'+fmtD(a.due)+(open&&a.c.status==="actioning"?'<small>'+(l?'เกินมา '+(-dd)+' วัน':dd===0?'ครบกำหนดวันนี้':'อีก '+dd+' วัน')+'</small>':a.status==="done_pending_verify"&&a.verifyAfter?'<small>ตรวจผลได้ตั้งแต่ '+fmtD(a.verifyAfter)+'</small>':'')+'</td>'+
+     '<td class="c-s">'+pill(l?'เกินกำหนด':ASTAT[a.status],ac(a))+'</td><td class="c-x"><span class="k">ขั้นถัดไป</span>'+(next(a)||dash)+'</td></tr>'}).join("")+'</tbody></table>'+pager(list.length,start,pg.length)
+    :'<div class="nxrp-none"><b>'+(acts.length?'ไม่มีมาตรการในตัวกรองนี้':'ยังไม่มีมาตรการ')+'</b>'+(acts.length?'เลือกตัวกรองอื่นหรือลบคำค้น':'มาตรการเพิ่มได้ในหน้าเรื่อง RCA หลังวิเคราะห์สาเหตุ')+'</div>')+'</section>'}
+ if(tab==="fmea"){
+  const rows=S.fmea;
+  if(!rows.length){html+='<section class="nx-card nxrc-first nx-still"><h2>ยังไม่มีรายการ FMEA</h2><p>FMEA ทำล่วงหน้าก่อนของจะพัง ไล่ถามว่าระบบไหนอาจล้มเหลวแบบไหน แล้วให้คะแนน 3 ด้าน ด้านละ 1 ถึง 10 คะแนนคูณกันเป็น RPN รายการที่ RPN ตั้งแต่ '+SET.rpn+' ขึ้นไปต้องมีมาตรการ</p>'+
+   '<ol class="nxrc-steps" style="grid-template-columns:repeat(3,minmax(0,1fr))"><li><b>ความรุนแรง (S)</b><span>ถ้าเกิดแล้วกระทบแค่ไหน 10 คือบริการหยุดหรือข้อมูลเสียหาย</span></li><li><b>โอกาสเกิด (O)</b><span>เกิดบ่อยแค่ไหน 10 คือเกิดเกือบทุกวัน</span></li><li><b>การตรวจพบ (D)</b><span>รู้ก่อนเกิดได้ไหม 10 คือไม่มีทางรู้ล่วงหน้า</span></li></ol></section>'}
+  else{
+   const key=new Map();rows.forEach(f=>key.set(f.s+"-"+f.o,(key.get(f.s+"-"+f.o)||0)+1));
+   const ml=(sv,o)=>sv*o>=50?"high":sv*o>=20?"med":"low";
+   let mx='<span></span>'+Array.from({length:10},(_,i)=>'<span>O'+(i+1)+'</span>').join("");
+   for(let sv=10;sv>=1;sv--){mx+='<span>S'+sv+'</span>';for(let o=1;o<=10;o++){const c=key.get(sv+"-"+o)||0;mx+='<button type="button" class="'+ml(sv,o)+(c?' has':'')+'"'+(c?' data-cell="'+sv+'-'+o+'" aria-pressed="'+(cell===sv+"-"+o)+'"':' disabled')+' aria-label="ความรุนแรง '+sv+' โอกาสเกิด '+o+' มี '+c+' รายการ">'+(c||"")+'</button>'}}
+   const par=rows.slice().sort((a,b)=>rpn(b)-rpn(a)).slice(0,8),pmx=rpn(par[0]);
+   const high=rows.filter(f=>(arpn(f)??rpn(f))>=SET.rpn),needs=high.filter(f=>!f.caseNo);
+   const FV={all:["ทั้งหมด",rows.length],high:["RPN ตั้งแต่ "+SET.rpn,high.length],needs:["ยังไม่มีมาตรการ",needs.length]};
+   const list=rows.filter(f=>(!cell||cell===f.s+"-"+f.o)&&(fview==="all"||(fview==="high"?high:needs).includes(f))&&has(s,f.mode,f.sys,OWN[f.owner])).sort((a,b)=>rpn(b)-rpn(a));
+   html+='<div class="nxrc-two"><section class="nx-card nxrc-c"><h2>ผังความเสี่ยง</h2><p>แถวคือความรุนแรง (S) คอลัมน์คือโอกาสเกิด (O) กดช่องที่มีตัวเลขเพื่อกรองรายการ</p><div class="nxrc-mx">'+mx+'</div>'+
+    '<ul class="nxrc-mxk"><li style="--c:color-mix(in srgb, var(--nx-crit) 72%, transparent)">สูง</li><li style="--c:color-mix(in srgb, var(--nx-warn) 62%, transparent)">ปานกลาง</li><li style="--c:rgb(var(--nx-w) / 0.3)">ต่ำ</li></ul></section>'+
+    '<section class="nx-card nxrc-c"><h2>RPN สูงสุด '+par.length+' อันดับ</h2><ol class="nxrc-par">'+par.map(f=>'<li><button type="button" data-x="fmea"><span class="n">'+esc(f.mode)+'</span><b>'+rpn(f)+'</b><span class="t"><i style="--p:'+(rpn(f)/pmx*100).toFixed(1)+'%;--c:'+LV[lv(rpn(f))][1]+'"></i></span></button></li>').join("")+'</ol><p>RPN = S × O × D · ตั้งแต่ '+SET.rpn+' ขึ้นไปถือว่าความเสี่ยงสูง ต้องมีมาตรการ</p></section></div>'+
+    '<section class="nxrp-box nx-still nxrp-list-anchor" id="list" aria-label="รายการ FMEA"><div class="nxrp-bh"><h2>รายการ FMEA · '+list.length+' รายการ</h2><div class="nxrp-bh-r">'+(cell?'<button type="button" class="nxrp-fx" data-cell="'+cell+'" aria-label="เอาตัวกรองช่องผังออก">S'+cell.replace("-"," × O")+ICON.x+'</button>':'')+'<button type="button" class="nxr-btn" data-x="newfmea" style="min-height:40px;padding:0 14px;font-size:13.5px">'+ICON.plus+'เพิ่มรายการ</button></div></div>'+
+    '<div class="nxrc-tools"><input type="search" class="nxrc-q" id="q" value="'+esc(q)+'" placeholder="ค้นหาโหมดล้มเหลว ระบบ หรือผู้รับผิดชอบ" aria-label="ค้นหารายการ FMEA"><div class="nxrc-chips" role="group" aria-label="กรองรายการ FMEA">'+Object.keys(FV).map(k=>'<button type="button" data-fv="'+k+'" aria-pressed="'+(fview===k)+'">'+FV[k][0]+' <b>'+FV[k][1]+'</b></button>').join("")+'</div></div>'+
+    (list.length?'<table class="nxrc-led"><thead><tr><th>โหมดล้มเหลว</th><th class="w-sod">S · O · D</th><th class="w-n">RPN</th><th class="w-af">หลังมาตรการ</th><th class="w-cp">มาตรการ</th><th class="w-o">ผู้รับผิดชอบ</th></tr></thead><tbody>'+list.map(f=>{const r=rpn(f),ar=arpn(f);
+     return '<tr class="row" data-x="fmea"><td class="c-t"><b>'+esc(f.mode)+'</b><span class="sub">'+esc(f.sys)+'</span></td><td class="num"><span class="k">S · O · D</span>'+f.s+' · '+f.o+' · '+f.d+'</td>'+
+      '<td><span class="k">RPN</span><span class="nxrc-lv" style="--c:'+LV[lv(r)][1]+'" title="ความเสี่ยง'+LV[lv(r)][0]+'">'+r+'</span></td><td><span class="k">หลังมาตรการ</span>'+(ar==null?dash:'<span class="nxrc-lv" style="--c:'+LV[lv(ar)][1]+'" title="ความเสี่ยง'+LV[lv(ar)][0]+'">'+ar+'</span>')+'</td>'+
+      '<td class="c-cp c-c"><span class="k">มาตรการ</span>'+(f.caseNo?'<a href="#" data-x="case">'+f.caseNo+'</a>':(ar??r)>=SET.rpn?'<span style="color:var(--nx-crit)">ยังไม่มีมาตรการ</span>':dash)+'</td><td class="c-o"><span class="k">ผู้รับผิดชอบ</span>'+OWN[f.owner]+'</td></tr>'}).join("")+'</tbody></table>'
+     :'<div class="nxrp-none"><b>ไม่พบรายการในตัวกรองนี้</b>เลือกตัวกรองอื่นหรือลบคำค้น</div>')+'</section>'}
+ }
+ $("page").innerHTML=html;
+}
+let toastT;function toast(m){const t=$("toast");t.textContent=m;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,3400)}
+const SAY={set:"ในแอปจริงจะไปหน้า ตั้งค่า → RCA (เกณฑ์ซ่อมซ้ำ ช่วงเฝ้าดู เกณฑ์ RPN หมวดก้างปลา)",new:"ในแอปจริงจะเปิดหน้าต่างเปิดเรื่อง RCA (ฟอร์มเดิม: ชื่อเรื่อง ปัญหา ผู้รับผิดชอบ)",newsig:"ในแอปจริงจะเปิดหน้าต่างเปิดเรื่อง โดยกรอกชื่อเครื่องและจำนวนครั้งที่ซ่อมให้แล้ว",newrec:"ในแอปจริงจะเปิดเรื่องใหม่ที่ลิงก์กลับไปเรื่องเดิม",case:"ในแอปจริงจะเปิดหน้าเรื่อง RCA (5 Why ก้างปลา มาตรการ) — หน้านั้นจะทำ mockup แยกเป็นลำดับถัดไป",start:"ในแอปจริงจะเปลี่ยนมาตรการเป็น กำลังทำ",done:"ในแอปจริงจะถามหลักฐานว่าทำจริง แล้วเปลี่ยนเป็น ทำเสร็จ รอตรวจผล",verify:"ในแอปจริงจะเปิดหน้าต่างตรวจผลตามเกณฑ์ที่ตั้งไว้",fmea:"ในแอปจริงจะเปิดหน้าต่างรายการ FMEA (แก้ไข ประเมินใหม่หลังมาตรการ เปิดเรื่อง RCA)",newfmea:"ในแอปจริงจะเปิดหน้าต่างเพิ่มรายการ FMEA"};
+function toList(){$("list")&&$("list").scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"start"})}
+document.addEventListener("click",e=>{const t=e.target;
+ const tb=t.closest("[data-tab]");if(tb){tab=tb.dataset.tab;q="";pageNo=1;draw();return}
+ const st=t.closest("[data-stage]");if(st){const k=st.dataset.stage;tab="cases";stage=stage===k?null:k;q="";pageNo=1;draw();if(stage)toList();return}
+ const af=t.closest("[data-af]");if(af){const k=af.dataset.af,was=tab==="actions"&&afilter===k;tab="actions";afilter=was&&af.classList.contains("nxrc-cell")?"all":k;q="";pageNo=1;draw();if(af.classList.contains("nxrc-cell")&&!was)toList();return}
+ const fv=t.closest("[data-fv]");if(fv){fview=fv.dataset.fv;draw();return}
+ const ce=t.closest("[data-cell]");if(ce){cell=cell===ce.dataset.cell?null:ce.dataset.cell;draw();if(cell)toList();return}
+ const pg=t.closest("[data-pg]");if(pg){pageNo=Number(pg.dataset.pg);draw();toList();return}
+ const x=t.closest("[data-x]");if(x){e.preventDefault();e.stopPropagation();toast(SAY[x.dataset.x]);return}});
+document.addEventListener("input",e=>{if(e.target.id==="q"){q=e.target.value;pageNo=1;const pos=e.target.selectionStart;draw();const n=$("q");n.focus();try{n.setSelectionRange(pos,pos)}catch{}}});
+document.addEventListener("change",e=>{if(e.target.id==="psize"){pageSize=Number(e.target.value);pageNo=1;draw()}});
+function setData(d){data=d;stage=null;afilter="all";q="";cell=null;fview="all";pageNo=1;$("d-demo").setAttribute("aria-pressed",String(d==="demo"));$("d-real").setAttribute("aria-pressed",String(d==="real"));draw()}
+$("d-demo").addEventListener("click",()=>setData("demo"));$("d-real").addEventListener("click",()=>setData("real"));
+function mode(d){R.classList.toggle("dark",d);$("m-dark").setAttribute("aria-pressed",String(d));$("m-light").setAttribute("aria-pressed",String(!d))}
+$("m-dark").addEventListener("click",()=>mode(true));$("m-light").addEventListener("click",()=>mode(false));
+const dt=R.getAttribute("data-theme");mode(dt?dt==="dark":true);
+$("fr").addEventListener("click",e=>{const on=$("frame").classList.toggle("on");e.currentTarget.setAttribute("aria-pressed",String(on))});
+draw();
+</script>
