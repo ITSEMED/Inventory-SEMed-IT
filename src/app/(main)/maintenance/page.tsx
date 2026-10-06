@@ -1,79 +1,72 @@
-import { VISIT_ROUND_SELECT, VISIT_ROUND_ORDER, toVisitRounds, roundSignaturePaths } from "@/lib/queries/visit-rounds";
+import { VISIT_ROUND_SELECT, VISIT_ROUND_ORDER, toVisitRounds } from "@/lib/queries/visit-rounds";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/actions/_session";
-import { TopBar } from "@/components/layout/topbar";
-import { MaintenanceList, type VisitRow } from "@/components/maintenance/maintenance-list";
+import { PageShell } from "@/components/layout/page-shell";
+import { NxFx } from "@/components/nx/nx-fx";
+import { nxFontVars } from "@/styles/nx-fonts";
+import { TH_TIME_ZONE } from "@/lib/utils";
+import { thDateKey } from "@/lib/business-hours";
+import { MaintenanceOverviewNx, type OverviewVisit } from "@/components/maintenance/maintenance-overview-nx";
 import type { VendorOption } from "@/components/maintenance/create-visit-dialog";
-import { getSignedUrls } from "@/lib/media";
-import { getNameMap } from "@/lib/user-names.server";
-import { resolveName } from "@/lib/user-names";
 
 export const dynamic = "force-dynamic";
 
 // งานที่ยังเปิดอยู่ = เอาหมดไม่จำกัดอายุ (ต้องเห็นต่อให้ค้างมานาน) · งานที่ปิดแล้ว = เอาแค่ 18 เดือนล่าสุด
-// (เดิม query ทุกใบไม่จำกัดจำนวน แล้ว sign URL ไฟล์แนบของทุกใบทุก request — โหลดช้าขึ้นเรื่อยๆ ตามข้อมูลสะสม)
 const CLOSED_CUTOFF = new Date(Date.now() - 18 * 30 * 86400000);
 
 export default async function MaintenancePage() {
   await requireAuth();
 
-  // ไม่ดึงอุปกรณ์ทั้งทะเบียนมาให้หน้าต่างบันทึกการเข้าซ่อมแล้ว — ใช้ AssetPicker ค้นจาก server ตอนพิมพ์แทน
+  // หน้ารายการไม่แสดงรูปลายเซ็น/ไฟล์แนบ จึงไม่ดึงและไม่ sign URL (ของพวกนั้นอยู่ที่หน้าใบงาน)
   const [visits, vendors] = await Promise.all([
     prisma.maintenanceVisit.findMany({
       where: { deletedAt: null, OR: [{ status: "open" }, { visitDate: { gte: CLOSED_CUTOFF } }] },
-      include: {
-        asset: { select: { assetId: true, deviceName: true, brand: true, category: { select: { code: true, nameTh: true } } } },
-        parts: true,
+      select: {
+        id: true, visitNo: true, kind: true, status: true, visitDate: true, completedDate: true, vendorName: true,
+        laborCost: true, partsCost: true, totalCost: true,
+        asset: { select: { assetId: true, deviceName: true, brand: true, location: true, category: { select: { nameTh: true } } } },
         rounds: { select: VISIT_ROUND_SELECT, orderBy: VISIT_ROUND_ORDER },
-        attachments: { orderBy: { createdAt: "desc" } },
+        expenses: { where: { deletedAt: null }, select: { id: true } },
       },
       orderBy: { visitDate: "desc" },
     }),
     prisma.vendor.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
   ]);
-  const mediaPaths = [
-    ...visits.map((v) => v.signaturePath).filter((p): p is string => !!p),
-    ...visits.flatMap((v) => roundSignaturePaths(v.rounds)),
-    ...visits.flatMap((v) => v.attachments.map((a) => a.filePath)),
-  ];
-  // getSignedUrls กับ getNameMap ไม่ขึ้นกับกันเอง (ต่างพึ่ง visits ที่มีอยู่แล้ว) — รันขนานแทนเรียงต่อกัน
-  const [signed, nameMap] = await Promise.all([
-    getSignedUrls(mediaPaths),
-    getNameMap(visits.map((v) => v.createdByEmail)),
-  ]);
 
-  const visitRows: VisitRow[] = visits.map((v) => ({
-    id: v.id,
-    visitNo: v.visitNo,
-    assetId: v.asset.assetId,
-    assetLabel: v.asset.deviceName ?? v.asset.brand ?? v.asset.category.nameTh,
-    categoryNameTh: v.asset.category.nameTh,
-    visitDate: v.visitDate.toISOString(),
-    completedDate: v.completedDate ? v.completedDate.toISOString() : null,
-    kind: v.kind,
-    status: v.status,
-    vendorName: v.vendorName,
-    technicianName: v.technicianName,
-    signaturePath: v.signaturePath,
-    signatureUrl: v.signaturePath ? (signed[v.signaturePath] ?? null) : null,
-    signedAt: v.signedAt ? v.signedAt.toISOString() : null,
-    workSummary: v.workSummary,
-    laborCost: v.laborCost != null ? Number(v.laborCost) : null,
-    totalCost: v.totalCost != null ? Number(v.totalCost) : null,
-    parts: v.parts.map((p) => ({ name: p.name, quantity: p.quantity, unitPrice: Number(p.unitPrice), remark: p.remark })),
-    rounds: toVisitRounds(v.rounds, signed),
-    attachments: v.attachments.map((a) => ({ id: a.id, fileName: a.fileName, contentType: a.contentType, url: signed[a.filePath] ?? null })),
-    createdByEmail: v.createdByEmail,
-    createdByName: resolveName(nameMap, v.createdByEmail),
-    createdAt: v.createdAt.toISOString(),
-  }));
+  const now = new Date();
+  const todayKey = thDateKey(now);
+  const nowHM = new Intl.DateTimeFormat("en-GB", { timeZone: TH_TIME_ZONE, hour: "2-digit", minute: "2-digit", hour12: false }).format(now);
 
+  const rows: OverviewVisit[] = visits.map((v) => {
+    const rounds = toVisitRounds(v.rounds, {});
+    const lastRound = rounds[rounds.length - 1];
+    return {
+      id: v.id,
+      visitNo: v.visitNo,
+      assetId: v.asset.assetId,
+      assetLabel: v.asset.deviceName ?? v.asset.brand ?? v.asset.category.nameTh,
+      where: v.asset.location,
+      kind: v.kind,
+      status: v.status,
+      vendorName: v.vendorName,
+      doneKey: (v.completedDate ?? (lastRound ? new Date(lastRound.visitDate) : v.visitDate)).toISOString().slice(0, 10),
+      rounds,
+      partsCost: v.partsCost != null ? Number(v.partsCost) : 0,
+      laborCost: v.laborCost != null ? Number(v.laborCost) : 0,
+      totalCost: v.totalCost != null ? Number(v.totalCost) : null,
+      expenseCount: v.expenses.length,
+    };
+  });
   const vendorOptions: VendorOption[] = vendors;
 
   return (
-    <div className="flex flex-col">
-      <TopBar title="ช่างเข้าซ่อมบำรุง (on-site)" subtitle={`ทั้งหมด ${visitRows.length} รายการ`} />
-      <MaintenanceList visits={visitRows} vendors={vendorOptions} />
-    </div>
+    <PageShell title="ช่างเข้าซ่อมบำรุง (on-site)" subtitle={`ทั้งหมด ${rows.length} รายการ`}>
+      <div className={nxFontVars}>
+        <div className="nasx">
+          <NxFx />
+          <MaintenanceOverviewNx visits={rows} vendors={vendorOptions} todayKey={todayKey} nowHM={nowHM} />
+        </div>
+      </div>
+    </PageShell>
   );
 }

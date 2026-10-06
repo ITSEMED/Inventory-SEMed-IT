@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useRef, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Receipt, TriangleAlert } from "lucide-react";
@@ -44,7 +44,11 @@ export type ExpensePrefill = {
  * ไม่ auto-create เงียบๆ — หมวดงบ (BudgetCategory) ไม่มี default ตายตัว ต้องให้ IT เลือกเองทุกครั้ง
  * (ยืนยันกับผู้ใช้แล้วว่าไม่มีหมวดที่ใช้ประจำ)
  */
-export function CreateExpenseFromVisitButton({ ctx, prefill }: { ctx: ExpenseCreateContext; prefill: ExpensePrefill }) {
+export function CreateExpenseFromVisitButton({ ctx, prefill, renderTrigger }: {
+  ctx: ExpenseCreateContext; prefill: ExpensePrefill;
+  /** วาดปุ่มเปิดเอง (หน้าในธีม nx ใช้ปุ่มของธีม) */
+  renderTrigger?: (open: () => void) => ReactNode;
+}) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [pending, start] = useTransition();
@@ -105,9 +109,11 @@ export function CreateExpenseFromVisitButton({ ctx, prefill }: { ctx: ExpenseCre
 
   return (
     <>
-      <Button variant="outline" size="sm" className="gap-1.5 text-xs" onClick={() => setOpen(true)}>
-        <Receipt className="h-3.5 w-3.5" aria-hidden="true" /> สร้างใบเบิกจ่ายจาก visit นี้
-      </Button>
+      {renderTrigger ? renderTrigger(() => setOpen(true)) : (
+        <Button variant="outline" size="sm" className="gap-1.5 text-xs" onClick={() => setOpen(true)}>
+          <Receipt className="h-3.5 w-3.5" aria-hidden="true" /> สร้างใบเบิกจ่ายจาก visit นี้
+        </Button>
+      )}
       <Dialog open={open} onOpenChange={(o) => { if (!pending) guardClose(o, (v) => { setOpen(v); if (!v) reset(); }); }}>
         <DialogContent className="max-h-[85dvh] overflow-y-auto">
           <DialogHeader>

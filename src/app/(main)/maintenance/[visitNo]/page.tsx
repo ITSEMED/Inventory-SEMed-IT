@@ -1,25 +1,25 @@
-import { Breadcrumb } from "@/components/layout/breadcrumb";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/actions/_session";
 import { PageShell } from "@/components/layout/page-shell";
-import { BackButton } from "@/components/assets/back-button";
+import { NxFx } from "@/components/nx/nx-fx";
+import { nxFontVars } from "@/styles/nx-fonts";
+import { TH_TIME_ZONE } from "@/lib/utils";
+import { thDateKey } from "@/lib/business-hours";
 import { getSignedUrls } from "@/lib/media";
 import { getVendors } from "@/lib/lookups";
 import { getNameMap } from "@/lib/user-names.server";
 import { resolveName } from "@/lib/user-names";
-import { VisitDetailHeader, type VisitDetailFull } from "@/components/maintenance/visit-detail-body";
-import { MaintenanceTracker } from "@/components/maintenance/maintenance-tracker";
+import type { VisitDetailFull } from "@/components/maintenance/visit-detail-body";
+import { VisitDetailNx } from "@/components/maintenance/visit-detail-nx";
 import { VISIT_ROUND_SELECT, VISIT_ROUND_ORDER, toVisitRounds, roundSignaturePaths } from "@/lib/queries/visit-rounds";
 import { getExpenseCreateContext } from "@/lib/queries/expense-context";
-import { VisitPageBody } from "./visit-page-body";
 
 export const dynamic = "force-dynamic";
 
 /**
- * หน้าเต็มของใบงานเข้าซ่อมบำรุงหนึ่งใบ — เดิมดูได้แค่ผ่าน dialog popup เท่านั้น ส่งลิงก์ให้เพื่อนร่วมทีมไม่ได้
- * (ที่มา: /repairs/history ลิงก์ไป /maintenance?visit={id} ซึ่งไม่มีโค้ดตรงไหนอ่าน query นี้เลย — ตายทุกครั้ง)
- * ใช้ VisitDetailBody ตัวเดียวกับ dialog (visit-detail-dialog.tsx) เพื่อไม่ให้พฤติกรรมสองที่เพี้ยนไปจากกัน
+ * หน้าเต็มของใบงานช่างเข้าหน้างานหนึ่งใบ (ธีม nx) — มี URL ส่งให้เพื่อนร่วมทีมได้
+ * หน้าต่างดูเร็วในหน้าอุปกรณ์ (visit-detail-dialog.tsx) ยังใช้ VisitDetailBody เดิม · action ทุกตัวเป็นชุดเดียวกัน
  */
 export default async function MaintenanceVisitPage({ params }: { params: Promise<{ visitNo: string }> }) {
   await requireAuth();
@@ -28,7 +28,7 @@ export default async function MaintenanceVisitPage({ params }: { params: Promise
   const visit = await prisma.maintenanceVisit.findUnique({
     where: { visitNo },
     include: {
-      asset: { select: { id: true, assetId: true, deviceName: true, brand: true, category: { select: { nameTh: true } } } },
+      asset: { select: { id: true, assetId: true, deviceName: true, brand: true, location: true, category: { select: { nameTh: true } } } },
       parts: true,
       rounds: { select: VISIT_ROUND_SELECT, orderBy: VISIT_ROUND_ORDER },
       attachments: { orderBy: { createdAt: "desc" } },
@@ -63,25 +63,18 @@ export default async function MaintenanceVisitPage({ params }: { params: Promise
     createdByEmail: visit.createdByEmail, createdByName: resolveName(nameMap, visit.createdByEmail), createdAt: visit.createdAt.toISOString(),
   };
 
+  const now = new Date();
+  const nowHM = new Intl.DateTimeFormat("en-GB", { timeZone: TH_TIME_ZONE, hour: "2-digit", minute: "2-digit", hour12: false }).format(now);
+
   return (
     <PageShell title={`ใบงานเข้าหน้างาน ${visit.visitNo}`} subtitle={full.assetLabel}>
-      <Breadcrumb items={[{ label: "ช่างเข้าซ่อมบำรุง", href: "/maintenance" }, { label: visit.visitNo }]} />
-      <BackButton fallback="/maintenance" label="กลับรายการช่างเข้าหน้างาน" />
-      {/* stepper กลางตัวเดียวกับใบยืม/ใบซ่อม/คำร้อง — เดิมหน้านี้มีแค่ badge บอกสถานะ */}
-      <MaintenanceTracker
-        visit={{
-          status: full.status,
-          createdAt: full.createdAt,
-          completedDate: full.completedDate,
-          rounds: full.rounds,
-        }}
-      />
-      <div className="surface overflow-hidden rounded-2xl p-0">
-        <VisitDetailHeader visit={full} />
-        <div className="p-6 pt-4">
-          <VisitPageBody
-            visit={full} vendorNames={vendors.map((v) => v.name)}
-            assetDbId={visit.asset.id} expenseContext={expenseContext}
+      <div className={nxFontVars}>
+        <div className="nasx">
+          <NxFx />
+          <VisitDetailNx
+            visit={full} where={visit.asset.location} assetDbId={visit.asset.id}
+            vendorNames={vendors.map((v) => v.name)} expenseContext={expenseContext}
+            todayKey={thDateKey(now)} nowHM={nowHM}
           />
         </div>
       </div>

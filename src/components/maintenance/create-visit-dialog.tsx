@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Plus, Check } from "lucide-react";
@@ -10,6 +10,7 @@ import { AssetPicker, AssetHitStatus, assetHitWhere, type AssetHit } from "@/com
 import { Field } from "@/components/ui/field";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
+import { NX_DIALOG } from "@/components/design/design-actions";
 import { VisitFields, emptyVisitForm, validateVisitForm, submitVisitForm, type VisitForm, type VendorOption } from "./visit-fields";
 
 /** เครื่องที่ส่งเข้ามาล่วงหน้า (หน้ารายละเอียดอุปกรณ์) — ต้องการแค่ id/รหัส/ชื่อ ไม่ต้องครบทุกช่องของ AssetHit */
@@ -22,11 +23,17 @@ export function CreateVisitDialog({
   prefillAsset,
   triggerLabel,
   triggerVariant = "primary",
+  renderTrigger,
+  nx,
 }: {
   vendors: VendorOption[];
   prefillAsset?: AssetOption;
   triggerLabel?: string;
   triggerVariant?: "primary" | "outline";
+  /** วาดปุ่มเปิดเอง (หน้าในธีม nx ใช้ปุ่มของธีม) */
+  renderTrigger?: (open: () => void) => ReactNode;
+  /** เปิดจากหน้าในธีม nx — หน้าต่างใช้ฟอนต์ของธีม */
+  nx?: boolean;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -67,11 +74,11 @@ export function CreateVisitDialog({
 
   return (
     <>
-      <Button variant={triggerVariant} size="sm" className="gap-1.5 text-xs" onClick={() => setOpen(true)}>
+      {renderTrigger ? renderTrigger(() => setOpen(true)) : <Button variant={triggerVariant} size="sm" className="gap-1.5 text-xs" onClick={() => setOpen(true)}>
         <Plus className="h-3.5 w-3.5" /> {triggerLabel ?? "บันทึกการเข้าซ่อม"}
-      </Button>
+      </Button>}
       <Dialog open={open} onOpenChange={(o) => { if (!pending) guardClose(o, (v) => { setOpen(v); if (!v) reset(); }); }}>
-        <DialogContent className="max-h-[85dvh] overflow-y-auto">
+        <DialogContent className={`max-h-[85dvh] overflow-y-auto${nx ? ` ${NX_DIALOG}` : ""}`}>
           <DialogHeader><DialogTitle>บันทึกการเข้าซ่อมบำรุง (on-site)</DialogTitle></DialogHeader>
           <form onSubmit={submit} className="contents">
           <div className="grid gap-3">
