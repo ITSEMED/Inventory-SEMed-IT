@@ -148,7 +148,8 @@ export function AssetDeviceMap({ map, selfName, source, actions }: {
   const diskSum = map.disks.reduce((s, d) => s + (d.size ?? 0), 0);
   return (
     <section className="nx-card nxai-mapc" aria-label="ผังของเครื่อง">
-      <div className="nxai-sech"><h2>ผังของเครื่อง</h2><small>{source}</small></div>
+      {/* ปุ่มของผังอยู่ที่หัวการ์ด — วางท้ายการ์ดแล้วเหลือแถวว่างใต้ผังทั้งแถวเพื่อปุ่มเดียว */}
+      <div className="nxai-sech mid"><div><h2>ผังของเครื่อง</h2><small>{source}</small></div>{actions && <div className="nxai-row">{actions}</div>}</div>
       <div className={cn("nxai-map", map.left.length + map.right.length === 0 && "solo")}>
         <div className="nxai-side l">{map.left.map((n) => <Node key={n.assetId} n={n} />)}</div>
         <div className="nxai-box">
@@ -194,7 +195,6 @@ export function AssetDeviceMap({ map, selfName, source, actions }: {
           </div>
         )}
       </div>
-      {actions && <div className="nxai-row">{actions}</div>}
     </section>
   );
 }

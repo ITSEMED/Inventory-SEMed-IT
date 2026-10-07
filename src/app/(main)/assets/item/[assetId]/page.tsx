@@ -528,11 +528,10 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
     ? `ใช้มา ${ageLabel}${dep?.status === "refresh" ? " · ครบอายุใช้งานที่กำหนดแล้ว" : dep?.status === "warn" ? " · ใกล้ครบอายุใช้งาน" : ""}`
     : null;
 
-  // สเปคที่บันทึกไว้ (กรอกเอง) — ช่องที่ผังของเครื่องแสดงอยู่แล้วไม่ตั้งแถวซ้ำ ยกเว้นเมื่อผังใช้ค่าจาก Agent (ค่าที่กรอกเองจะไม่มีที่ไหนให้ดู)
+  // สเปคที่บันทึกไว้ (กรอกเอง) — CPU/RAM/VGA/Storage/เมนบอร์ด ไม่ตั้งแถว: ผังของเครื่องแสดงอยู่แล้ว (ผู้ใช้ตัดสิน 2569-10-07)
+  // เครื่องที่ผูก Agent ผังใช้ค่าที่อ่านจากเครื่อง ค่าที่กรอกเองของ 5 ช่องนี้ดูได้ในหน้าต่าง "แก้ไข"
   // storage/motherboard/psu/caseChassis/cooler/otherSpec sync มาจาก BOM ที่ active เท่านั้น (ดู syncComponentSpec)
   const specRows = spec ? rows([
-    agentDevice && ["CPU", spec.cpu], agentDevice && ["RAM", spec.ram], agentDevice && ["VGA", spec.vga],
-    agentDevice && ["Storage/SSD", spec.storage], agentDevice && ["เมนบอร์ด", spec.motherboard],
     ["Power Supply", spec.psu], ["เคส", spec.caseChassis], ["ชุดระบายความร้อน", spec.cooler], ["ชิ้นส่วนอื่น", spec.otherSpec],
     ["จอ (ข้อความ)", spec.monitorInfo],
     ["ผลตรวจสอบปีงบ 2567", spec.inspection2567], ["ผลตรวจสอบปีงบ 2568", spec.inspection2568], ["หมายเหตุอื่น ๆ", spec.etcNote],
@@ -578,6 +577,39 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
     ].filter((f): f is { label: string; value: string } => !!f),
   } : null;
   const customData = (asset.customData as Record<string, unknown> | null) ?? {};
+
+  const registryCard = (
+                            <AssetSection id="info" title="ข้อมูลทะเบียน" note={blankCount > 0 ? `ยังไม่ระบุ ${blankCount} ช่อง` : "กรอกครบทุกช่อง"}>
+                              <dl className="nxai-kv">
+                                {!isBlankValue(asset.deviceName) && <Kv label="ชื่ออุปกรณ์">{asset.deviceName}</Kv>}
+                                {brandModel ? <Kv label="ยี่ห้อ / รุ่น">{brandModel}</Kv> : <KvBlank label="ยี่ห้อ / รุ่น" />}
+                                {asset.serialNo ? <Kv label="Serial No.">{mono(asset.serialNo)}</Kv> : <KvBlank label="Serial No." />}
+                                {!isComputer && asset.itemType && <Kv label="ประเภท">{asset.itemType}</Kv>}
+                                {showScreen && asset.screenSize && <Kv label="ขนาดหน้าจอ">{asset.screenSize}</Kv>}
+                                {asset.color && <Kv label="สี">{asset.color}</Kv>}
+                                {asset.site && <Kv label="สาขา">{asset.site.name}</Kv>}
+                                {asset.department && <Kv label="แผนก">{asset.department.name}</Kv>}
+                                {asset.dateAdded
+                                  ? <Kv label="วันที่รับเข้า" note={ageNote}>{formatDate(asset.dateAdded)}</Kv>
+                                  : <KvBlank label="วันที่รับเข้า" note="ไม่มีวันที่ จึงยังคิดอายุเครื่องไม่ได้" />}
+                                {asset.warrantyEnd
+                                  ? <Kv label={isComputer ? "ประกันตัวเครื่อง" : "ประกันหมด"} note={warNow.head}>{formatDate(asset.warrantyEnd)}</Kv>
+                                  : <KvBlank label={isComputer ? "ประกันตัวเครื่อง" : "ประกันหมด"} />}
+                                {asset.purchasePrice != null
+                                  ? <Kv label="ราคาซื้อ" note={dep ? `มูลค่าคงเหลือ ${formatCurrency(dep.nbv)}` : null}>{formatCurrency(Number(asset.purchasePrice))}</Kv>
+                                  : <KvBlank label="ราคาซื้อ" note="ไม่มีราคา จึงยังคิดต้นทุนรวมและมูลค่าคงเหลือไม่ได้" />}
+                                {asset.vendor ? <Kv label="ผู้ขาย">{asset.vendor.name}</Kv> : <KvBlank label="ผู้ขาย" />}
+                                {asset.acquisitionSource && <Kv label="วิธีได้มา">{ACQUISITION_TH[asset.acquisitionSource] ?? asset.acquisitionSource}</Kv>}
+                                {asset.warrantyAdvice && <Kv label="เลข Advice / เลขรับประกัน (ร้าน)">{asset.warrantyAdvice}</Kv>}
+                                {asset.manufacturerBarcode && <Kv label="บาร์โค้ดผู้ผลิต (บนกล่อง)">{mono(asset.manufacturerBarcode)}</Kv>}
+                                <Kv label="Label">{asset.labelAttached ? "ติดแล้ว" : "ยังไม่ติด"}</Kv>
+                                <Kv label="แผน PM ประจำปี">{asset.pmRequired ? "อยู่ในแผน" : "ไม่อยู่ในแผน"}</Kv>
+                                {asset.remark && <Kv label="หมายเหตุ">{asset.remark}</Kv>}
+                              </dl>
+                              {blankExtras.length > 0 && <p className="nxai-rest">ยังไม่ได้กรอก: {blankExtras.join(" · ")}</p>}
+                            </AssetSection>
+
+  );
 
   return (
     <PageShell title={`${asset.assetId} · ${asset.category.nameTh}`} subtitle={asset.deviceName ?? asset.brand ?? undefined}
@@ -775,7 +807,12 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
                               actions={<LinkDeviceDialog parentAssetId={asset.id} revalidatePath={revalidatePath} />} />
                           )}
 
-                          <div className="nxai-pair flow">
+                          <div className="nxai-pair">
+                            {/* สองกองอิสระ ไม่ยืดการ์ดให้สูงเท่ากัน: คอมพิวเตอร์ = ระบบ/สเปค | ทะเบียน/ของเฉพาะหมวด · หมวดอื่น = ทะเบียน | ของเฉพาะหมวด
+                                กองขวาว่าง (ไม่มีของเฉพาะหมวด) → กองซ้ายกว้างเต็ม (กฎ :empty ใน nx-asset-item.css) */}
+                            <div className="nxai-col">
+                              {isComputer ? (
+                                <>
                             {/* ระบบและลิขสิทธิ์ — ค่าจาก Agent (ถ้าผูกอยู่และมีสิทธิ์ดู) คู่กับค่าที่กรอกเองในทะเบียน
                                 EDR มีสองแถวโดยตั้งใจ: Agent ตรวจจับเอง กับที่บันทึกมือ อาจไม่ตรงกัน */}
                             {isComputer && (spec || agentDevice) && (
@@ -830,36 +867,30 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
                               </AssetSection>
                             )}
 
-                            <AssetSection id="info" title="ข้อมูลทะเบียน" note={blankCount > 0 ? `ยังไม่ระบุ ${blankCount} ช่อง` : "กรอกครบทุกช่อง"}>
-                              <dl className="nxai-kv">
-                                {!isBlankValue(asset.deviceName) && <Kv label="ชื่ออุปกรณ์">{asset.deviceName}</Kv>}
-                                {brandModel ? <Kv label="ยี่ห้อ / รุ่น">{brandModel}</Kv> : <KvBlank label="ยี่ห้อ / รุ่น" />}
-                                {asset.serialNo ? <Kv label="Serial No.">{mono(asset.serialNo)}</Kv> : <KvBlank label="Serial No." />}
-                                {!isComputer && asset.itemType && <Kv label="ประเภท">{asset.itemType}</Kv>}
-                                {showScreen && asset.screenSize && <Kv label="ขนาดหน้าจอ">{asset.screenSize}</Kv>}
-                                {asset.color && <Kv label="สี">{asset.color}</Kv>}
-                                {asset.site && <Kv label="สาขา">{asset.site.name}</Kv>}
-                                {asset.department && <Kv label="แผนก">{asset.department.name}</Kv>}
-                                {asset.dateAdded
-                                  ? <Kv label="วันที่รับเข้า" note={ageNote}>{formatDate(asset.dateAdded)}</Kv>
-                                  : <KvBlank label="วันที่รับเข้า" note="ไม่มีวันที่ จึงยังคิดอายุเครื่องไม่ได้" />}
-                                {asset.warrantyEnd
-                                  ? <Kv label={isComputer ? "ประกันตัวเครื่อง" : "ประกันหมด"} note={warNow.head}>{formatDate(asset.warrantyEnd)}</Kv>
-                                  : <KvBlank label={isComputer ? "ประกันตัวเครื่อง" : "ประกันหมด"} />}
-                                {asset.purchasePrice != null
-                                  ? <Kv label="ราคาซื้อ" note={dep ? `มูลค่าคงเหลือ ${formatCurrency(dep.nbv)}` : null}>{formatCurrency(Number(asset.purchasePrice))}</Kv>
-                                  : <KvBlank label="ราคาซื้อ" note="ไม่มีราคา จึงยังคิดต้นทุนรวมและมูลค่าคงเหลือไม่ได้" />}
-                                {asset.vendor ? <Kv label="ผู้ขาย">{asset.vendor.name}</Kv> : <KvBlank label="ผู้ขาย" />}
-                                {asset.acquisitionSource && <Kv label="วิธีได้มา">{ACQUISITION_TH[asset.acquisitionSource] ?? asset.acquisitionSource}</Kv>}
-                                {asset.warrantyAdvice && <Kv label="เลข Advice / เลขรับประกัน (ร้าน)">{asset.warrantyAdvice}</Kv>}
-                                {asset.manufacturerBarcode && <Kv label="บาร์โค้ดผู้ผลิต (บนกล่อง)">{mono(asset.manufacturerBarcode)}</Kv>}
-                                <Kv label="Label">{asset.labelAttached ? "ติดแล้ว" : "ยังไม่ติด"}</Kv>
-                                <Kv label="แผน PM ประจำปี">{asset.pmRequired ? "อยู่ในแผน" : "ไม่อยู่ในแผน"}</Kv>
-                                {asset.remark && <Kv label="หมายเหตุ">{asset.remark}</Kv>}
-                              </dl>
-                              {blankExtras.length > 0 && <p className="nxai-rest">ยังไม่ได้กรอก: {blankExtras.join(" · ")}</p>}
-                            </AssetSection>
+                            {specRows.length > 0 && (
+                              <AssetSection title="สเปคที่บันทึกไว้เพิ่มเติม" note="ค่าที่กรอกเอง">
+                                <dl className="nxai-kv">{specRows.map(([l, v], i) => <Kv key={i} label={l}>{v}</Kv>)}</dl>
+                              </AssetSection>
+                            )}
 
+                            {/* ประกันรายชิ้นส่วน — เมื่อมีชิ้นส่วนที่ประกันคนละเวลา (กันสับสนกับประกันตัวเครื่อง) */}
+                            {isComputer && componentWarranties.length > 0 && (
+                              <AssetSection title="ประกันรายชิ้นส่วน" note="แยกจากประกันตัวเครื่อง">
+                                <dl className="nxai-kv">
+                                  {componentWarranties.map((c) => (
+                                    <Kv key={c.id} label={c.label}>
+                                      <span>{formatDate(c.warrantyEnd)}{c.serialNo && <span className="nxai-mono nxai-dim"> · {c.serialNo}</span>}</span>
+                                      <span className={cn("nxai-pill", c.daysLeft < 0 ? "crit" : c.daysLeft < 90 ? "warn" : "ok")}>{c.daysLeft >= 0 ? `เหลือ ${c.daysLeft} วัน` : "หมดแล้ว"}</span>
+                                    </Kv>
+                                  ))}
+                                </dl>
+                              </AssetSection>
+                            )}
+                                </>
+                              ) : registryCard}
+                            </div>
+                            <div className="nxai-col">
+                              {isComputer && registryCard}
                             {(catRows.length > 0 || hasLogin || !!net?.hikconnectPassEnc || ispRows.length > 0) && (
                               <AssetSection title={`ข้อมูลเฉพาะของ${asset.category.nameTh}`}>
                                 {catRows.length > 0 && <dl className="nxai-kv">{catRows.map(([l, v, n], i) => <Kv key={i} label={l} note={n}>{v}</Kv>)}</dl>}
@@ -900,39 +931,8 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
                               </AssetSection>
                             )}
 
-                            {specRows.length > 0 && (
-                              <AssetSection title="สเปคที่บันทึกไว้" note={agentDevice ? "ค่าที่กรอกเอง · ผังด้านบนใช้ค่าจาก Agent" : "ค่าที่กรอกเอง"}>
-                                <dl className="nxai-kv">{specRows.map(([l, v], i) => <Kv key={i} label={l}>{v}</Kv>)}</dl>
-                              </AssetSection>
-                            )}
-
-                            {/* ประกันรายชิ้นส่วน — เมื่อมีชิ้นส่วนที่ประกันคนละเวลา (กันสับสนกับประกันตัวเครื่อง) */}
-                            {isComputer && componentWarranties.length > 0 && (
-                              <AssetSection title="ประกันรายชิ้นส่วน" note="แยกจากประกันตัวเครื่อง">
-                                <dl className="nxai-kv">
-                                  {componentWarranties.map((c) => (
-                                    <Kv key={c.id} label={c.label}>
-                                      <span>{formatDate(c.warrantyEnd)}{c.serialNo && <span className="nxai-mono nxai-dim"> · {c.serialNo}</span>}</span>
-                                      <span className={cn("nxai-pill", c.daysLeft < 0 ? "crit" : c.daysLeft < 90 ? "warn" : "ok")}>{c.daysLeft >= 0 ? `เหลือ ${c.daysLeft} วัน` : "หมดแล้ว"}</span>
-                                    </Kv>
-                                  ))}
-                                </dl>
-                              </AssetSection>
-                            )}
+                            </div>
                           </div>
-
-                          {/* ข้อมูลจาก Agent ฉบับเต็ม (ฮาร์ดแวร์ + ความปลอดภัย ชุดเดียวกับหน้า /agent-computers/[id]) — พับไว้
-                              เพราะผังของเครื่องกับการ์ดระบบสรุปส่วนที่ใช้บ่อยแล้ว · แผงสองตัวนี้ยังเป็นคอมโพเนนต์ธีมเดิม */}
-                          {agentDevice && (
-                            <details className="nx-card nxai-sec nxai-fold">
-                              <summary>ข้อมูลจาก Agent ทั้งหมด<small>{agentDevice.online ? "ออนไลน์" : "ออฟไลน์"} · Heartbeat ล่าสุด {formatDateTime(agentDevice.lastHeartbeatAt)}</small></summary>
-                              <div className="nxai-foldb">
-                                <div className="nxai-row"><Link className="nxai-btn sm" href={`/agent-computers/${agentDevice.id}`}>เปิดหน้า Agent ของเครื่องนี้</Link></div>
-                                <AgentHardwarePanel device={agentDevice} canWrite={false} />
-                                <AgentSecurityPanel device={agentDevice} />
-                              </div>
-                            </details>
-                          )}
                         </div>
 
                         <aside className="nxai-col">
@@ -1288,6 +1288,21 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
               </div>
             ),
           },
+          // ข้อมูลจาก Agent ฉบับเต็ม (ฮาร์ดแวร์ + ความปลอดภัย ชุดเดียวกับหน้า /agent-computers/[id]) — แท็บของตัวเอง เพราะยาวมาก
+          // ขึ้นเฉพาะเครื่องที่ผูก Agent และผู้ใช้มีสิทธิ์ agent:view · แผงสองตัวนี้ยังเป็นคอมโพเนนต์ธีมเดิม
+          ...(agentDevice ? [{
+            key: "agent", label: "ข้อมูลจาก Agent",
+            content: (
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-foreground/[0.02] px-3 py-2 text-xs text-muted-foreground">
+                  <span>{agentDevice.online ? "ออนไลน์" : "ออฟไลน์"} · Heartbeat ล่าสุด {formatDateTime(agentDevice.lastHeartbeatAt)}</span>
+                  <Link href={`/agent-computers/${agentDevice.id}`} className="font-medium text-primary hover:underline">ดูเต็ม →</Link>
+                </div>
+                <AgentHardwarePanel device={agentDevice} canWrite={false} />
+                <AgentSecurityPanel device={agentDevice} />
+              </div>
+            ),
+          }] : []),
           {
             key: "docs", label: "เอกสาร & สัญญา", count: assetDocs.length + relatedContracts.length,
             content: (

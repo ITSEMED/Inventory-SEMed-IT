@@ -236,7 +236,7 @@
 /* ── แท็บ "ภาพรวม" (รอบที่ 2) ── แถบแท็บและเนื้อหาของแท็บอยู่ใน .nasx คนละก้อนกับส่วนบน: ตัด padding ที่ซ้อนกัน */
 .nasx.nxai-top { padding-bottom: 0; }
 .nasx.nxai-bar { padding-block: 0; }
-.nasx.nxai-pane { padding-top: 4px; }
+.nasx.nxai-pane { padding-top: 18px; }
 .nasx .nxai-tab { transition: background .2s, color .2s, border-color .2s; }
 /* ปุ่มของไดอะล็อกกลางที่วางในแถวปุ่มของการ์ด (ผูกอุปกรณ์) — แคปซูลของธีม สูง 44px เหมือนปุ่มในหัวหน้า */
 .nasx .nxai-row > button:not(.nxai-btn) { min-height: 44px; height: auto; padding: 0 14px; border: 1px solid var(--nx-line-hi); border-radius: 22px; background: none; color: var(--nx-text); font-size: 14px; white-space: nowrap; }
@@ -259,15 +259,10 @@ img.nxai-av { object-fit: cover; object-position: center top; }
 /* หัวข้อย่อยในการ์ด (รหัสล็อกอิน · อินเทอร์เน็ต) และบรรทัดช่องที่ยังไม่ได้กรอก */
 .nasx .nxai-sub { margin: 6px 0 -4px; font-size: 13px; font-weight: 400; color: var(--nx-muted); }
 .nxai-rest { margin: 0; font-size: 13.5px; color: var(--nx-muted); line-height: 1.7; }
-/* ส่วนพับ: ข้อมูลจาก Agent ฉบับเต็ม (แผงเดิมของหน้า Agent — ยังเป็นธีมเดิม) */
-.nxai-fold > summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; cursor: pointer; list-style: none; font-size: 16px; font-weight: 500; }
-.nxai-fold > summary::-webkit-details-marker { display: none; }
-.nxai-fold > summary::after { content: ""; width: 8px; height: 8px; margin-right: 6px; border-right: 1.5px solid var(--nx-soft); border-bottom: 1.5px solid var(--nx-soft); rotate: 45deg; transition: rotate .2s; flex: none; }
-.nxai-fold[open] > summary::after { rotate: 225deg; }
-.nxai-fold > summary small { margin-left: auto; font-size: 13px; font-weight: 400; color: var(--nx-muted); }
-.nxai-foldb { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding-top: 14px; }
-/* การ์ดคู่ของแท็บภาพรวมสูงไม่เท่ากัน — สองคอลัมน์แบบไหลต่อกัน (multi-column) ไม่เหลือช่องโหว่ใต้การ์ดที่เตี้ยกว่า */
-@container nxr (min-width: 900px) and (max-width: 1100px) { .nasx .nxai-pair.flow { display: block; columns: 2; column-gap: var(--s3); margin-bottom: calc(var(--s3) * -1); } .nasx .nxai-pair.flow > * { break-inside: avoid; margin-bottom: var(--s3); } }
-@container nxr (min-width: 1400px) { .nasx .nxai-pair.flow { display: block; columns: 2; column-gap: var(--s3); margin-bottom: calc(var(--s3) * -1); } .nasx .nxai-pair.flow > * { break-inside: avoid; margin-bottom: var(--s3); } }
+/* การ์ดคู่ของแท็บภาพรวม = สองกองอิสระ (.nxai-col สองก้อน) ไม่ยืดให้สูงเท่ากัน · กองขวาว่าง → กองซ้ายกว้างเต็ม */
+.nasx .nxai-pair > .nxai-col:empty { display: none; }
+.nasx .nxai-pair:has(> .nxai-col:empty) { grid-template-columns: minmax(0, 1fr); }
+.nxai-sech.mid { align-items: center; }
+.nxai-sech.mid small { display: block; }
 /* ตอนเลือกห้อง: ช่องค้นหากินเต็มความกว้างของการ์ด (ชื่อห้องยาว เช่น "อาคาร 115 ชั้น 3 · บัญชี") */
 .nasx .nxai-kv dd:has(> .nxai-roomed) { grid-column: 1 / -1; border-top: 0; padding-top: 0; }
