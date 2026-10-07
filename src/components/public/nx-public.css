@@ -514,3 +514,12 @@
 .nasx .nxsf-main.has-aside .nxsf-bar.nxii-nav { display: grid; }
 .nasx .nxii-nav .nxsf-send { width: 100%; }
 .nasx .nxsf-kv dd.nxii-said { font-family: inherit; text-align: right; overflow-wrap: anywhere; min-width: 0; }
+
+/* ── แก้หลังทดสอบรวม (2569-10-07) ── */
+/* ส่งสำเร็จแล้ว: ช่องปุ่มส่งในการ์ดข้าง (ว่างแล้ว) และกล่อง "หลังกดส่ง" ไม่ต้องอยู่ต่อ หน้าเหลือคอลัมน์เดียว */
+.nasx .nxsf-todo:empty { display: none; }
+.nasx .nxsf-main:has(.nxsf-done) .nxsf-aside { display: none; }
+.nasx .nxsf-main.has-aside:has(.nxsf-done) { grid-template-columns: minmax(0, 1fr); }
+/* กล่องเลือกชื่อในแถวไอเดีย: ข้อความบรรทัดเดียวของตัวเลือกชื่อเคยดันกล่องกว้างเกินแถวบนจอ 360px */
+.nasx .nxii-who { grid-template-columns: minmax(0, 1fr); min-width: 0; }
+.nasx .nxii-who > * { min-width: 0; }

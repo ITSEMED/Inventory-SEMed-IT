@@ -86,6 +86,8 @@ export default async function ReportIssuePage({ searchParams }: { searchParams: 
   const heroSubtitle = isItSupport ? t.form_subtitle : "แจ้งปัญหาการใช้งานระบบ ให้ผู้ดูแลระบบเข้าดำเนินการแก้ไข";
   const footerNote = isItSupport ? t.form_footer : "ระบบนี้ไม่ต้องเข้าสู่ระบบ ข้อมูลจะถูกส่งตรงถึงผู้ดูแลระบบที่รับผิดชอบระบบนี้";
   const responderLabel = isItSupport ? "ฝ่าย IT" : "ผู้ดูแลระบบ";
+  // ใช้ตรงที่ต่อกับคำไทยทันที — "ฝ่าย IT" ลงท้ายด้วยอักษรละตินต้องเว้นวรรค (เคยขึ้น "ฝ่าย ITได้รับเรื่อง")
+  const responderLead = isItSupport ? "ฝ่าย IT " : "ผู้ดูแลระบบ";
   // ⚠️ ห้ามเขียนว่า "เลือกระดับนี้แล้วจะได้รับการตอบรับภายใน X" อีก — ตั้งแต่ 2569-09-21 ระดับความสำคัญ
   // ไม่ได้มาจากช่องนี้ช่องเดียวแล้ว แต่มาจากผลกระทบ (ผู้แจ้ง) × โอกาสลาม (IT) จึงสัญญาเวลาตรงนี้ไม่ได้
   // (docs/adr/0018) · บอกแค่กรอบเวลาตอบรับที่เร็วที่สุดซึ่งเป็นความจริงเสมอไม่ว่าผลจะออกมาระดับไหน
@@ -103,12 +105,12 @@ export default async function ReportIssuePage({ searchParams }: { searchParams: 
 
       <ServicePanel service={serviceKey} bare aside={<AfterSubmit steps={[
         <>ได้ <b>รหัสติดตาม 8 ตัว</b> ทันที ใช้ดูสถานะได้โดยไม่ต้องเข้าสู่ระบบ</>,
-        <>{responderLabel}ตอบรับเร็วที่สุด <b>ภายใน {fmtMinutes(stream.sla.respondMinutes.high)}</b> ในเวลาทำการ</>,
-        <>เปิดดูความคืบหน้าและข้อความจาก{responderLabel}ได้ที่หน้าติดตาม</>,
+        <>{responderLead}ตอบรับเร็วที่สุด <b>ภายใน {fmtMinutes(stream.sla.respondMinutes.high)}</b> ในเวลาทำการ</>,
+        <>เปิดดูความคืบหน้าและข้อความจาก{responderLead}ได้ที่หน้าติดตาม</>,
       ]} />}>
         <ReportForm
           departments={departments} sites={sites} fields={fieldDTO} maxFiles={cfg.maxFiles}
-          priorityLabels={cfg.priorityLabels} slaNote={slaNote} responderLabel={responderLabel} employees={employees}
+          priorityLabels={cfg.priorityLabels} slaNote={slaNote} responderLabel={responderLead} employees={employees}
           streamCode={stream.code}
           // ผูกเครื่องได้เฉพาะคำร้อง IT (HIS/CRM เป็นงานระบบ ไม่เกี่ยวกับตัวเครื่อง)
           scannedDevice={isItSupport && scannedDevice ? { token: scannedDevice.token, label: scannedDevice.label } : null}

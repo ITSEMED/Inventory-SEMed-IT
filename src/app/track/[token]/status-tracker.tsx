@@ -182,7 +182,8 @@ function buildProgrammerSteps(request: RequestWithRelations, assignedToName: str
  * เพิ่มขั้นใหม่ต้องเพิ่มประโยคที่นี่ด้วย (ขั้นที่ไม่มีประโยคจะใช้ชื่อขั้นแทน)
  */
 function headline(request: RequestWithRelations, current: Step, programmer: boolean, waitingPartsLabel: string): string {
-  const who = programmer ? "ผู้ดูแลระบบ" : "ฝ่าย IT";
+  // "ฝ่าย IT" ลงท้ายด้วยอักษรละติน ต่อกับคำไทยต้องเว้นวรรค (เคยขึ้น "รอฝ่าย ITรับเรื่อง")
+  const who = programmer ? "ผู้ดูแลระบบ" : "ฝ่าย IT ";
   if (request.declined) return `${who}ไม่รับดำเนินการเรื่องนี้`;
   switch (current.key) {
     case "submitted": return `ส่งเรื่องแล้ว รอ${who}รับเรื่อง`;
