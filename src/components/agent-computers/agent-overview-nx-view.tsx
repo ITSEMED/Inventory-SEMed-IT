@@ -57,6 +57,8 @@ function HeartbeatChart({ startMs, counts, total }: { startMs: number; counts: n
     if (!el) return;
     const ro = new ResizeObserver(() => setW(el.clientWidth));
     ro.observe(el);
+    // แท็บที่เปิดไว้เบื้องหลัง ResizeObserver ยังไม่ทำงาน — วัดครั้งแรกเองให้กราฟพร้อมตอนสลับมาดู
+    setW(el.clientWidth);
     return () => ro.disconnect();
   }, []);
 
