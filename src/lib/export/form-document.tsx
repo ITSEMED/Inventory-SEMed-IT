@@ -60,6 +60,9 @@ export type FormSpec = {
   accent?: string;
   /** ทิศทางกระดาษ — ไม่ใส่ = portrait เดิม (ค่าเริ่มต้นของฟอร์มส่วนใหญ่) */
   orientation?: "portrait" | "landscape";
+  /** ให้ช่องเซ็นขึ้นหน้าใหม่พร้อมเนื้อหาชิ้นสุดท้ายเสมอ (ส่วนข้อความทั้งส่วน หรือแถวสุดท้ายของตาราง)
+   *  ไม่ใส่ = พฤติกรรมเดิม: เนื้อหาเต็มหน้าพอดีแล้วช่องเซ็นตกไปอยู่หน้าถัดไปลำพัง ไม่มีเนื้อหากำกับ */
+  keepSignaturesWithLastSection?: boolean;
 };
 
 const DOTS = "................................................";
@@ -164,15 +167,21 @@ function TableCellView({ cell, styles, align, bold, fontSize }: { cell: FormTabl
   return <Text style={{ fontSize: fs, lineHeight: 1.4, textAlign: align ?? "left", fontWeight: bold ? "bold" : "normal" }}>{safeText(cell || "-")}</Text>;
 }
 
-function TableSection({ columns, rows, styles, emphasisRows, compact }: { columns: FormTableColumn[]; rows: FormTableRow[]; styles: Styles; emphasisRows?: number[]; compact?: boolean }) {
+/** part: "head" = หัวตาราง + ทุกแถวยกเว้นแถวสุดท้าย (ไม่ปิดขอบล่าง) · "tail" = แถวสุดท้ายแถวเดียว ไม่มีหัวตาราง
+ *  ใช้คู่กันตอนต้องยึดแถวสุดท้ายไว้กับช่องเซ็น (keepSignaturesWithLastSection) — วางต่อกันแล้วหน้าตาเท่าตารางเดียว */
+function TableSection({ columns, rows, styles, emphasisRows, compact, part }: { columns: FormTableColumn[]; rows: FormTableRow[]; styles: Styles; emphasisRows?: number[]; compact?: boolean; part?: "head" | "tail" }) {
+  const offset = part === "tail" ? rows.length - 1 : 0;
+  const shown = part === "tail" ? rows.slice(-1) : part === "head" ? rows.slice(0, -1) : rows;
   return (
-    <View style={styles.table}>
-      <View style={styles.theadRow}>
-        {columns.map((c) => (
-          <Text key={c.key} style={[compact ? styles.thCompact : styles.th, { flex: c.width ? undefined : 1, width: c.width, textAlign: c.align ?? "left" }]}>{safeText(c.label)}</Text>
-        ))}
-      </View>
-      {rows.map((row, ri) => (
+    <View style={part === "head" ? [styles.table, { marginBottom: 0, borderBottomWidth: 0, borderBottomLeftRadius: 0, borderBottomRightRadius: 0 }] : styles.table}>
+      {part === "tail" ? null : (
+        <View style={styles.theadRow}>
+          {columns.map((c) => (
+            <Text key={c.key} style={[compact ? styles.thCompact : styles.th, { flex: c.width ? undefined : 1, width: c.width, textAlign: c.align ?? "left" }]}>{safeText(c.label)}</Text>
+          ))}
+        </View>
+      )}
+      {shown.map((row, i) => ({ row, ri: i + offset })).map(({ row, ri }) => (
         // wrap={false}: แถวไม่ถูกตัดครึ่งกลางหน้า (แถวหลายบรรทัดอย่างราคาต่อหน่วย+รวม+ส่วนต่าง ถูกตัดแล้วอ่านไม่ได้)
         <View key={ri} style={emphasisRows?.includes(ri) ? styles.trowEmph : styles.trow} wrap={false}>
           {columns.map((c) => (
@@ -196,11 +205,70 @@ function splitPages(sections: FormSection[]): FormSection[][] {
   return pages;
 }
 
+/** หน้านี้วาดช่องเซ็นรวมกับเนื้อหาชิ้นสุดท้ายไปแล้วหรือไม่ (keepSignaturesWithLastSection) — เงื่อนไขเดียวกับ tailKind ใน FormDoc */
+function keptWithTail(spec: FormSpec, pageSections: FormSection[], pi: number, lastPageIndex: number): boolean {
+  if (!spec.keepSignaturesWithLastSection || spec.signatureNote) return false;
+  if (!spec.signatures.some((s) => (s.page ?? lastPageIndex) === pi)) return false;
+  const last = pageSections[pageSections.length - 1];
+  return !!last && (last.type === "text" || (last.type === "table" && last.rows.length > 0));
+}
+
 function FormDoc({ spec }: { spec: FormSpec }) {
   const accent = resolveFormAccent(spec.accent);
   const st = buildStyles(spec.inkSaver, accent);
   const pages = splitPages(spec.sections);
   const lastPageIndex = pages.length - 1;
+
+  const renderSection = (sec: FormSection, i: number, tablePart?: "head" | "tail") => {
+    if (sec.type === "fields") {
+      return (
+        <View key={i}>
+          {sec.heading ? <Text style={st.sectionHead}>{safeText(sec.heading)}</Text> : null}
+          <FieldsGrid fields={sec.fields} styles={st} />
+        </View>
+      );
+    }
+    if (sec.type === "table") {
+      return (
+        <View key={`${i}${tablePart ?? ""}`}>
+          {sec.heading && tablePart !== "tail" ? <Text style={st.sectionHead}>{safeText(sec.heading)}</Text> : null}
+          <TableSection columns={sec.columns} rows={sec.rows} styles={st} emphasisRows={sec.emphasisRows} compact={sec.compact} part={tablePart} />
+        </View>
+      );
+    }
+    if (sec.type === "box") {
+      return (
+        <View key={i} style={sec.grow ? { flexGrow: 1 } : undefined}>
+          <Text style={[st.sectionHead, { borderBottomWidth: 0 }]}>{safeText(sec.label)}</Text>
+          <View style={[st.box, { minHeight: sec.height ?? 60 }, sec.grow ? { flexGrow: 1 } : {}]} />
+        </View>
+      );
+    }
+    if (sec.type === "text") {
+      return (
+        <View key={i}>
+          <Text style={[st.sectionHead, { borderBottomWidth: 0 }]}>{safeText(sec.heading)}</Text>
+          <View style={[st.textBox, { minHeight: sec.minHeight ?? 60 }]}>
+            <Text style={sec.emphasis ? [st.textValue, { fontWeight: "bold" }] : st.textValue}>{safeText(sec.value || "-")}</Text>
+          </View>
+        </View>
+      );
+    }
+    // terms
+    return (
+      <View key={i} wrap={sec.keepTogether ? false : undefined}>
+        <Text style={st.sectionHead}>{safeText(sec.heading)}</Text>
+        <View style={st.termsWrap}>
+          {sec.items.map((it, ti) => (
+            <View key={ti} style={st.termItem}>
+              <Text style={st.termNo}>{ti + 1}.</Text>
+              <Text style={{ flex: 1 }}>{safeText(it)}</Text>
+            </View>
+          ))}
+        </View>
+      </View>
+    );
+  };
 
   return (
     <Document title={spec.title} author={spec.org}>
@@ -233,66 +301,37 @@ function FormDoc({ spec }: { spec: FormSpec }) {
             </View>
           </View>
 
-          {pageSections.map((sec, i) => {
-            if (sec.type === "fields") {
-              return (
-                <View key={i}>
-                  {sec.heading ? <Text style={st.sectionHead}>{safeText(sec.heading)}</Text> : null}
-                  <FieldsGrid fields={sec.fields} styles={st} />
-                </View>
-              );
-            }
-            if (sec.type === "table") {
-              return (
-                <View key={i}>
-                  {sec.heading ? <Text style={st.sectionHead}>{safeText(sec.heading)}</Text> : null}
-                  <TableSection columns={sec.columns} rows={sec.rows} styles={st} emphasisRows={sec.emphasisRows} compact={sec.compact} />
-                </View>
-              );
-            }
-            if (sec.type === "box") {
-              return (
-                <View key={i} style={sec.grow ? { flexGrow: 1 } : undefined}>
-                  <Text style={[st.sectionHead, { borderBottomWidth: 0 }]}>{safeText(sec.label)}</Text>
-                  <View style={[st.box, { minHeight: sec.height ?? 60 }, sec.grow ? { flexGrow: 1 } : {}]} />
-                </View>
-              );
-            }
-            if (sec.type === "text") {
-              return (
-                <View key={i}>
-                  <Text style={[st.sectionHead, { borderBottomWidth: 0 }]}>{safeText(sec.heading)}</Text>
-                  <View style={[st.textBox, { minHeight: sec.minHeight ?? 60 }]}>
-                    <Text style={sec.emphasis ? [st.textValue, { fontWeight: "bold" }] : st.textValue}>{safeText(sec.value || "-")}</Text>
-                  </View>
-                </View>
-              );
-            }
-            // terms
+          {(() => {
+            const sigs = spec.signatures.filter((s) => (s.page ?? lastPageIndex) === pi);
+            const last = pageSections[pageSections.length - 1];
+            // ยึดเนื้อหาชิ้นสุดท้ายไว้กับช่องเซ็น: ส่วนข้อความยึดทั้งส่วน ตารางยึดเฉพาะแถวสุดท้าย (ตารางยาวห้าม wrap={false} ทั้งก้อน)
+            const tailKind = spec.keepSignaturesWithLastSection && !spec.signatureNote && sigs.length > 0 && last
+              ? last.type === "text" ? "section" : last.type === "table" && last.rows.length > 0 ? (last.rows.length > 1 ? "row" : "section") : null
+              : null;
+            if (!tailKind || !last) return pageSections.map((sec, i) => renderSection(sec, i));
+            const li = pageSections.length - 1;
             return (
-              <View key={i} wrap={sec.keepTogether ? false : undefined}>
-                <Text style={st.sectionHead}>{safeText(sec.heading)}</Text>
-                <View style={st.termsWrap}>
-                  {sec.items.map((it, ti) => (
-                    <View key={ti} style={st.termItem}>
-                      <Text style={st.termNo}>{ti + 1}.</Text>
-                      <Text style={{ flex: 1 }}>{safeText(it)}</Text>
-                    </View>
-                  ))}
+              <>
+                {pageSections.slice(0, li).map((sec, i) => renderSection(sec, i))}
+                {tailKind === "row" ? renderSection(last, li, "head") : null}
+                <View wrap={false} style={{ flexGrow: 1 }}>
+                  {renderSection(last, li, tailKind === "row" ? "tail" : undefined)}
+                  <View style={{ flex: 1 }} />
+                  <SignatureRows signatures={sigs} {...resolveFormPalette(spec.inkSaver)} accent={accent ?? undefined} />
                 </View>
-              </View>
+              </>
             );
-          })}
+          })()}
 
           {/* ดันบล็อกลายเซ็นให้ชิดก้นหน้าเสมอ — กันไม่ให้เอกสารสั้นเหลือช่องว่างโดดเดี่ยวใต้ลายเซ็น
               (ยุบเป็น 0 เองถ้าเนื้อหายาวจนเต็มหน้าอยู่แล้ว ไม่ต้องเช็คเงื่อนไขเพิ่ม) */}
           {/* หน้าที่มีกล่อง grow ให้กล่องกินพื้นที่ว่างแทน ไม่งั้นตัวดันนี้แย่งพื้นที่ครึ่งหนึ่งไป */}
-          {pageSections.some((sec) => sec.type === "box" && sec.grow) ? null : <View style={{ flex: 1 }} />}
+          {pageSections.some((sec) => sec.type === "box" && sec.grow) || keptWithTail(spec, pageSections, pi, lastPageIndex) ? null : <View style={{ flex: 1 }} />}
 
           {/* ช่องเซ็นของหน้านี้เท่านั้น — ไม่ระบุ page = ผูกกับหน้าสุดท้ายเสมอ (ค่าเริ่มต้นของฟอร์มหน้าเดียว)
               มี signatureNote = ห่อข้อความรับรอง+ลายเซ็นเป็นก้อนเดียว wrap={false} — ถ้าเนื้อหายาวจนลายเซ็นต้อง
               ขึ้นหน้าใหม่ ข้อความรับรองต้องตามไปด้วยเสมอ ไม่ใช่ค้างอยู่ท้ายหน้าเดิมโดยไม่มีใครเซ็นใต้มัน */}
-          {spec.signatureNote && pi === lastPageIndex ? (
+          {keptWithTail(spec, pageSections, pi, lastPageIndex) ? null : spec.signatureNote && pi === lastPageIndex ? (
             <View wrap={false}>
               <Text style={{ fontSize: 10.5, lineHeight: 1.5, marginTop: 10, textAlign: "center" }}>
                 {safeText(spec.signatureNote)}

@@ -59,8 +59,9 @@ export function buildRcaSummarySpec(d: RcaCaseDetail, preparedBy: { name: string
         { key: "kind", label: "ประเภท", width: 78 },
         { key: "title", label: "มาตรการ / เกณฑ์ได้ผล" },
         { key: "owner", label: "ผู้รับผิดชอบ", width: 84 },
-        { key: "due", label: "กำหนด", width: 62 },
-        { key: "result", label: "ผล", width: 150 },
+        // 74pt: "31 ต.ค. 2569" ต้องอยู่บรรทัดเดียว — ที่ 62pt ถูกตัดกลาง "ต.ค."
+        { key: "due", label: "กำหนด", width: 74 },
+        { key: "result", label: "ผล", width: 138 },
       ],
       rows: d.actions.map((a, i) => ({
         no: String(i + 1),
@@ -101,6 +102,7 @@ export function buildRcaSummarySpec(d: RcaCaseDetail, preparedBy: { name: string
     date: formatDate(printedAt),
     logo: true,
     accent: RCA_SUMMARY_ACCENT,
+    keepSignaturesWithLastSection: true,
     sections,
     signatures,
     footer: `${d.caseNo} · โรงพยาบาลซีเมดลีฟวิ่งแคร์ · ฝ่าย IT · พิมพ์จากระบบ SEMed Nexus`,
