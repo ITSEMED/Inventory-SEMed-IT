@@ -1,9 +1,14 @@
 import { Suspense } from "react";
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import LoginClient from "./login-client";
 
 export const metadata: Metadata = {
   title: "เข้าสู่ระบบ · SEMed Nexus",
+};
+
+/** หน้านี้มืดเสมอ — ทับ themeColor ของ layout.tsx ไม่ให้แถบ URL บนมือถือเป็นสีขาว (ค่า = --nx-bg โหมดมืด) */
+export const viewport: Viewport = {
+  themeColor: "#060709",
 };
 
 /**

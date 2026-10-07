@@ -1,6 +1,6 @@
 /**
  * ข้อมูลกลางของฉาก "circuit" (ไดกลาง + 10 แพดโมดูล) — ใช้ร่วมกันโดย 2 renderer ที่วาดคนละวิธี:
- *   - src/components/auth/circuit-scene.tsx — canvas 2D, เคลื่อนไหว, ใช้ที่หน้า /login
+ *   - (เลิกใช้ 2569-10-07) components/auth/circuit-scene.tsx — canvas 2D ของหน้า /login เดิม ถูกแทนด้วย login-network.tsx
  *   - src/components/layout/nebula-ambient.tsx — SVG นิ่ง, ใช้ที่กลุ่มหน้าสาธารณะ (report-issue,
  *     procurement-request, loan-request, track, kb, pm, service)
  *
@@ -39,7 +39,7 @@ export const CIRCUIT_MODULES: { label: string; icon: CircuitIconKind }[] = [
 ];
 
 /** Lumen Console (DESIGN.md §0) — mint/glow/hub มาจาก --primary #10b981 กับ die-gradient #34d399→#0ea56f
- *  ตรงกับ token ใน src/app/login/login-circuit.css (ห้ามให้ไฟล์เหล่านี้เพี้ยนไปคนละเฉด) */
+ *  (เดิมต้องตรงกับ login-circuit.css ของหน้า /login ซึ่งลบไปแล้ว — ตอนนี้ใช้ที่ nebula-ambient.tsx ที่เดียว) */
 export const CIRCUIT_COLORS = {
   dark: { mint: "#34d399", lime: "#6ee7b7", dim: "rgba(196,236,219,.72)", glow: "52,211,153", hub: "16,185,129", die2: "#0ea56f", chip: "#04140c" },
   light: { mint: "#0ea56f", lime: "#059669", dim: "rgba(4,90,64,.72)", glow: "11,122,85", hub: "11,122,85", die2: "#047857", chip: "#fff" },
