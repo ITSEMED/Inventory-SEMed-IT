@@ -123,7 +123,7 @@ export type TermWindow = { startMs: number; endMs: number; todayPct: number; tic
 
 /**
  * ช่วงเวลาที่แกนอายุสิทธิ์แสดง: จากวันเริ่มสิทธิ์ที่เก่าสุด (ย้อนไม่เกิน 400 วัน อย่างน้อย 90 วัน) ถึงวันหมดอายุที่ไกลสุด
- * (อย่างน้อย 120 วันข้างหน้า) · ขีดเดือนวางทุก 2 เดือน (ช่วงยาวเกิน 500 วันวางทุก 3 เดือน)
+ * (อย่างน้อย 120 วันข้างหน้า) · ขีดเดือนวางให้ได้ไม่เกิน ~7 ป้าย (อย่างน้อยทุก 2 เดือน) ป้ายจะได้ไม่ทับกันในการ์ดแคบ
  */
 export function termWindow(all: Pick<LicenseCore, "startISO" | "endISO">[], todayISO: string): TermWindow {
   const today = ms(todayISO);
@@ -134,7 +134,7 @@ export function termWindow(all: Pick<LicenseCore, "startISO" | "endISO">[], toda
   const endMs = Math.max(...ends, today + 120 * DAY);
   const span = endMs - startMs;
   const pct = (t: number) => Math.max(0, Math.min(100, ((t - startMs) / span) * 100));
-  const step = span / DAY > 500 ? 3 : 2;
+  const step = Math.max(2, Math.ceil(span / DAY / 30.4 / 7));
   const ticks: TermWindow["ticks"] = [];
   const first = new Date(startMs);
   let y = first.getUTCFullYear();

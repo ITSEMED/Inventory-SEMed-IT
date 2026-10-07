@@ -413,7 +413,8 @@ export function SoftwareDetailNxView({ detail: d, departments, computers, licens
                   {pf != null && ` ของแผน ${d.plans[pf].name}`}
                 </span>
                 <span className="eq">
-                  {scopeEntitled == null ? "ไม่ได้ระบุจำนวนสิทธิ์ที่ซื้อ" : `ใช้อยู่ ${scopeUsed}${scopeFree ? ` + ยังว่าง ${scopeFree}` : ""}`}
+                  {/* ใช้เกินสิทธิ์: ใช้อยู่ + ยังว่าง ไม่เท่ากับสิทธิ์ที่ซื้อ (แผนที่ว่างชดเชยแผนที่เกินไม่ได้) — บอกสองตัวเลขตรง ๆ */}
+                  {scopeEntitled == null ? "ไม่ได้ระบุจำนวนสิทธิ์ที่ซื้อ" : scopeOver > 0 ? `ใช้อยู่ ${scopeUsed} · สิทธิ์ที่ซื้อ ${scopeEntitled}` : `ใช้อยู่ ${scopeUsed}${scopeFree ? ` + ยังว่าง ${scopeFree}` : ""}`}
                 </span>
                 <span className="cn">{scopeEntitled ?? scopeUsed}<small>{unit}</small></span>
                 <span className="cm">{scopeYearly != null ? `${money(scopeYearly)} ต่อปี` : "—"}</span>

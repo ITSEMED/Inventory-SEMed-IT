@@ -158,7 +158,7 @@ export function SoftwareNxView({ cards, todayISO, departments, computers, licens
                     const tone = c.cancelled ? "rgb(var(--nx-w) / 0.3)" : termTone(c.daysToExpiry);
                     return (
                       <Link key={c.id} href={`/software/${c.id}`} className="nxsw-term" aria-label={`${c.name} ${c.endLabel ? `หมดอายุ ${c.endLabel}` : "ไม่มีวันหมดอายุ"}`}>
-                        <span className="nm">{c.name}<small>{daysText(c.daysToExpiry, c.cancelled)}</small></span>
+                        <span className="nm"><span>{c.name}</span><small>{daysText(c.daysToExpiry, c.cancelled)}</small></span>
                         <span className="tr">
                           <span className={`bar${bar.expired ? " exp" : bar.open ? " inf" : ""}`} style={{ left: `${bar.left}%`, width: `${bar.width}%` }}>
                             {bar.remainPct > 0 && <i style={vars({ width: `${bar.remainPct}%`, ...(tone ? { "--c": tone } : {}) })} />}

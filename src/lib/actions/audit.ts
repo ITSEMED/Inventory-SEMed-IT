@@ -19,7 +19,9 @@ export async function logAudit(input: {
       data: {
         entity: input.entity,
         entityId: input.entityId ?? null,
-        entityRef: input.entityRef ?? null,
+        // คอลัมน์เป็น VarChar(60) — ชื่อที่ยาวกว่านั้น (เช่น ชื่อซอฟต์แวร์ยาวได้ 200) เดิมทำให้ insert ล้มแล้วถูก catch ด้านล่างกลืน
+        // = mutation สำเร็จแต่ไม่มีแถว audit เลย · ตัดให้พอดีคอลัมน์ ข้อความเต็มยังอยู่ใน summary
+        entityRef: input.entityRef ? input.entityRef.slice(0, 60) : null,
         action: input.action,
         summary: input.summary ?? null,
         byEmail: input.byEmail ?? null,

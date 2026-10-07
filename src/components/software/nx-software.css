@@ -25,7 +25,9 @@
 .nxsw-ticks i.now span { color: var(--nx-text); font-family: inherit; font-size: 13px; font-weight: 500; top: auto; bottom: -22px; left: 0; translate: -50% 0; }
 .nasx .nxsw-term { position: relative; display: grid; color: inherit; text-decoration: none; grid-template-columns: var(--lab, 190px) minmax(0, 1fr); align-items: center; min-height: 44px; border-radius: 12px; text-align: left; transition: background 0.2s; }
 .nasx .nxsw-term:hover { background: rgb(var(--nx-w) / 0.05); }
-.nxsw-term .nm { padding: 0 14px 0 8px; font-size: 14px; overflow-wrap: anywhere; line-height: 1.3; }
+.nxsw-term .nm { padding: 0 14px 0 8px; font-size: 14px; overflow-wrap: anywhere; line-height: 1.3; min-width: 0; }
+/* ชื่อยาวตัดที่ 2 บรรทัด — แถวของแกนเวลาต้องสูงใกล้กัน ชื่อเต็มอยู่ในใบสิทธิ์ด้านล่างและใน aria-label ของแถว */
+.nxsw-term .nm > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .nxsw-term .nm small { display: block; font-size: 13px; color: var(--nx-muted); }
 .nxsw-term .tr { position: relative; height: 16px; margin-right: var(--pad); }
 .nxsw-term .bar { position: absolute; top: 0; bottom: 0; border-radius: 8px; background: rgb(var(--nx-w) / 0.16); overflow: hidden; min-width: 6px; }
@@ -82,8 +84,8 @@
 .nasx .nxsw-who { margin-top: 10px; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 4px; font-size: 13.5px; color: var(--nx-soft); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--nx-line-hi); }
 .nasx .nxsw-who:hover { color: var(--nx-text); }
 .nxsw-life .dates { display: flex; justify-content: space-between; gap: 12px; font-family: var(--nxsw-mono); font-size: 13px; color: var(--nx-soft); margin-top: 8px; }
-.nxsw-life .left { margin-top: 12px; font-size: 26px; font-weight: 300; letter-spacing: -0.015em; font-variant-numeric: tabular-nums; }
-.nxsw-life .left small { font-size: 13.5px; font-weight: 400; color: var(--nx-soft); margin-left: 8px; letter-spacing: 0; }
+.nxsw-life .left { margin-top: 12px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; font-size: 26px; font-weight: 300; letter-spacing: -0.015em; font-variant-numeric: tabular-nums; }
+.nxsw-life .left small { font-size: 13.5px; font-weight: 400; color: var(--nx-soft); letter-spacing: 0; white-space: nowrap; }
 .nxsw-span { position: relative; height: 12px; border-radius: 6px; background: rgb(var(--nx-w) / 0.16); }
 .nxsw-span i { position: absolute; right: 0; top: 0; bottom: 0; border-radius: 0 6px 6px 0; background: var(--c, rgb(var(--nx-w) / 0.82)); }
 .nxsw-span.exp { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--nx-crit) 70%, transparent) 0 3px, transparent 3px 7px); box-shadow: inset 0 0 0 1px var(--nx-crit); }
@@ -268,7 +270,9 @@
 }
 /* ── เพิ่มในแบบ C ── */
 .nxsw-ltools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; padding: 0 28px 16px; }
-.nxsw-ltools .nx-seg button { min-height: 44px; }
+.nxsw-ltools .nx-seg button { min-height: 44px; white-space: nowrap; }
+/* ใบที่มีหลายแผน ปุ่มสลับแผนยาวเกินจอแคบ — เลื่อนแนวนอนในกรอบของตัวเอง ไม่ดันหน้าให้ล้น */
+.nxsw-ltools .nx-seg { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
 .nxsw-ltools .nxr-search { flex: 1 1 220px; max-width: 320px; }
 .nxsw-ltools .nxr-search input { height: 44px; }
 .nxsw-lh { padding-bottom: 14px; }
