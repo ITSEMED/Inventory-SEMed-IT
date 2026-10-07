@@ -4,6 +4,7 @@ import { DocumentPreview } from "@/components/assets/document-preview";
 import { formatDate, formatDateTime } from "@/lib/utils";
 import { PRIORITY_META, STATUS_META } from "../../shared";
 import { isProgrammerStream } from "@/lib/programmer-workflow";
+import { getTicketConfig } from "@/lib/ticket-config";
 import type { FormSpec, FormField } from "@/lib/export/form-document";
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "";
@@ -30,6 +31,7 @@ export default async function RequestReceiptPrintPage({ params }: { params: Prom
   // จากวันเวลา (เช่น "REQ-20260918-1119") มาแปะหัวกระดาษ/ท้ายกระดาษ ทั้งที่ในตารางก็พิมพ์เลขจริงอยู่แล้ว
   // คนถือกระดาษจึงเห็นเลขขึ้นต้นเหมือนกันสองชุดในใบเดียว (ดู CONTEXT.md "เลขที่เอกสาร" — แก้ 2569-09-18)
   const docNo = request.requestNo;
+  const { priorityLabels } = await getTicketConfig();
   // หัวกระดาษต้องบอกว่าเป็นใบของระบบไหน — เดิม hardcode "ใบรับแจ้งปัญหา IT" ทุก stream ทำให้ใบของ
   // HIS/CRM พิมพ์ออกมาแล้วอ้างฝ่ายผิด (ผู้แจ้งเอาไปยื่นให้โปรแกรมเมอร์ แต่กระดาษเขียนว่าฝ่าย IT)
   const programmerStream = isProgrammerStream(request.stream.code);
@@ -49,7 +51,8 @@ export default async function RequestReceiptPrintPage({ params }: { params: Prom
   const detailFields: FormField[] = [
     { label: "วันที่แจ้ง", value: formatDateTime(request.createdAt) },
     { label: "ผู้แจ้ง", value: reporterName },
-    { label: "เบอร์ติดต่อ", value: request.reporterPhone ?? "-" },
+    // ฟอร์มสาธารณะเลิกถามเบอร์แล้ว (2569-09-28) — พิมพ์แถวนี้เฉพาะใบเก่าที่มีเบอร์จริง ไม่พิมพ์ช่องว่าง
+    ...(request.reporterPhone ? [{ label: "เบอร์ติดต่อ", value: request.reporterPhone }] : []),
     { label: "แผนก", value: request.department?.name ?? "-" },
     // HIS/CRM ไม่เก็บสถานที่/ประเภทปัญหาตั้งแต่ในฟอร์มแล้ว (TicketField.streamCode) — ไม่ต้องพิมพ์ช่องว่าง
     ...(programmerStream ? [] : [
@@ -59,7 +62,8 @@ export default async function RequestReceiptPrintPage({ params }: { params: Prom
     ...(programmerStream ? [] : [
       { label: "ประเภทปัญหา", value: request.problemTypes.map((t) => PROBLEM_TYPE_LABELS[t] ?? t).join(", ") || "-" },
     ]),
-    { label: "ความเร่งด่วน", value: PRIORITY_META[request.priority]?.label ?? request.priority },
+    // priority คือความสำคัญที่คำนวณจาก ผลกระทบ × โอกาสลาม (ADR 0018) ใช้ป้ายที่แอดมินตั้งไว้ เหมือนหน้ารายละเอียดคำร้อง
+    { label: "ความสำคัญ", value: priorityLabels[request.priority as keyof typeof priorityLabels] ?? PRIORITY_META[request.priority]?.short ?? request.priority },
     { label: "สถานะปัจจุบัน", value: STATUS_META[request.status]?.label ?? request.status },
     { label: "รูปแนบ", value: request.attachments.length ? `${request.attachments.length} รูป (ดูในระบบ)` : "ไม่มี" },
   ];
