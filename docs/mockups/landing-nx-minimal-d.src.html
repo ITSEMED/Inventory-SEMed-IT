@@ -1,0 +1,282 @@
+<meta charset="utf-8">
+<title>หน้าเลือกระบบ nx แบบ D</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<script>document.documentElement.classList.add("dark");</script>
+<style>
+/* แบบ D "หน้าต่างสองบานลอยในห้อง" (แนว Spatial UI + Dimensional Layering)
+   แต่ละระบบเป็นหน้าต่างกระจกบานใหญ่ ลอยเอียงเข้าหากันในมิติ 3D
+   ในหน้าต่างคือ "ตัวอย่างของสิ่งที่อยู่ข้างใน" ไม่ใช่ภาพประกอบ:
+     - Checkpoint = วงแหวนของวัน (เวลาจริง) + รายการตรวจ 4 ข้อพร้อมรหัสแบบฟอร์มจริง
+     - Nexus      = แผนที่โมดูลของระบบ ต่อเข้าจุดกลาง
+   ชี้บานไหน บานนั้นลอยเข้ามาหาและหันตรง อีกบานถอยไปข้างหลังและเบลอ (ระยะชัดลึก)
+   ทั้งห้องเอียงตามเมาส์เล็กน้อย · มืดเสมอ · สีครามของ Checkpoint กับสีกลางของ Nexus ตามที่ตกลงไว้
+   ไม่มีเรดาร์ ไม่มีวงแผ่จากจุดกลาง ไม่มีไฟวิ่งบนเส้น และไม่มีข้อความสถานะระบบ */
+:root { --page-bg: #060709; --page-fg: #f4f5f7; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/*__NX_THEME__*/
+
+/* ── ของเฉพาะแบบ D (ตัวย่อ nxlpd-) ── */
+.nasx.nxlpd { --acc: 129 140 248; --sig: 34 211 238; position: relative; isolation: isolate; overflow: hidden; box-sizing: border-box; min-height: 100dvh; padding: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); background-color: var(--nx-bg); background-image: radial-gradient(70% 380px at 50% 0, var(--nx-halo), transparent 72%), radial-gradient(60% 34% at 50% 104%, rgb(var(--nx-w) / 0.07), transparent 70%); background-repeat: no-repeat; }
+.nxlpd ::selection { background: var(--nx-inv); color: var(--nx-inv-text); }
+/* ห้อง: ก้อนแสงสองก้อน (ครามฝั่ง Checkpoint · เงินฝั่ง Nexus) + เนื้อฟิล์ม */
+.nxlpd-env, .nxlpd-env::before, .nxlpd-env::after { position: absolute; pointer-events: none; }
+.nxlpd-env { inset: 0; z-index: -1; }
+.nxlpd-env::before, .nxlpd-env::after { content: ""; top: 8%; width: 46%; aspect-ratio: 1; border-radius: 50%; filter: blur(90px); opacity: .55; transition: opacity .9s cubic-bezier(.16, 1, .3, 1); animation: nxlpd-orb 24s ease-in-out infinite alternate; }
+.nxlpd-env::before { left: 2%; background: conic-gradient(from 200deg, rgb(99 102 241 / .6), rgb(34 211 238 / .32), rgb(129 140 248 / .08), rgb(99 102 241 / .6)); }
+.nxlpd-env::after { right: 2%; background: conic-gradient(from 20deg, rgb(255 255 255 / .2), rgb(150 168 200 / .15), rgb(255 255 255 / .03), rgb(255 255 255 / .2)); animation-direction: alternate-reverse; animation-duration: 30s; }
+.nxlpd[data-on="l"] .nxlpd-env::before, .nxlpd[data-on="r"] .nxlpd-env::after { opacity: .95; }
+.nxlpd[data-on="r"] .nxlpd-env::before, .nxlpd[data-on="l"] .nxlpd-env::after { opacity: .25; }
+@keyframes nxlpd-orb { from { transform: translate(-6%, -4%) rotate(0deg) scale(1); } to { transform: translate(6%, 6%) rotate(60deg) scale(1.14); } }
+.nxlpd-grain { position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: .07; background-size: 200px 200px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+
+.nxlpd-head { position: relative; z-index: 2; display: flex; align-items: center; gap: 12px; padding: 16px 20px 0; }
+.nxlpd-head img { flex: none; width: 40px; height: 40px; image-rendering: pixelated; filter: grayscale(1) contrast(1.45) brightness(0.78) drop-shadow(0 0 12px rgb(200 212 235 / 0.22)); }
+.nxlpd-head h1 { margin: 0; font-size: 16px; font-weight: 500; letter-spacing: -0.01em; line-height: 1.3; }
+.nxlpd-head p { color: var(--nx-muted); font-size: 13px; line-height: 1.4; }
+.nxlpd-head p b { font-weight: 500; color: var(--nx-text); }
+.nxlpd-clock { position: absolute; z-index: 2; top: 20px; right: 20px; display: grid; justify-items: end; gap: 2px; pointer-events: none; }
+.nxlpd-time { font-family: var(--nx-mono); font-size: 18px; font-weight: 500; letter-spacing: 0.02em; font-variant-numeric: tabular-nums; }
+.nxlpd-time i { display: none; font-style: normal; color: var(--nx-muted); }
+.nxlpd-date { display: none; color: var(--nx-muted); font-size: 13px; }
+
+/* ── เวที 3D และหน้าต่างสองบาน ── */
+.nxlpd-stage { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-content: start; width: 100%; max-width: 1360px; margin-inline: auto; padding: 16px 16px 28px; box-sizing: border-box; }
+.nxlpd .nxlpd-win { --ry: 0deg; --tz: 0px; container: nxlpdwin / inline-size; display: flex; flex-direction: column; gap: 16px; padding: 20px; border-radius: 30px; color: inherit; text-decoration: none; -webkit-backdrop-filter: blur(26px) saturate(1.4); backdrop-filter: blur(26px) saturate(1.4); background: linear-gradient(180deg, rgb(var(--nx-w) / 0.085), rgb(var(--nx-w) / 0.02)); border-color: rgb(var(--nx-w) / 0.16); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.2), 0 40px 80px -30px rgb(0 0 0 / 0.9), 0 12px 30px -14px rgb(0 0 0 / 0.7); transform: translateZ(var(--tz)) rotateY(calc(var(--ry) + var(--tx, 0deg))) rotateX(var(--ty, 0deg)); transition: transform .8s cubic-bezier(.16, 1, .3, 1), opacity .6s, filter .6s; will-change: transform; }
+.nxlpd .nxlpd-win:focus-visible { border-radius: 30px; outline-offset: 4px; }
+.nxlpd .nxlpd-win.l { border-color: rgb(var(--acc) / 0.28); background: linear-gradient(180deg, rgb(var(--acc) / 0.13), rgb(var(--nx-w) / 0.02)); }
+
+/* ส่วนบนของหน้าต่าง = ตัวอย่างของข้างใน (ขยับสวนเมาส์เล็กน้อยให้ดูลอยเหนือกระจก) */
+.nxlpd-fig { position: relative; flex: none; height: 132px; transform: translate(calc(var(--px, 0) * -12px), calc(var(--py, 0) * -8px)); transition: transform .5s cubic-bezier(.16, 1, .3, 1); }
+
+/* Checkpoint: วงแหวนของวัน + รายการตรวจ */
+.nxlpd-day { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 16px; height: 100%; }
+.nxlpd-ring { position: relative; width: 120px; height: 120px; }
+.nxlpd-ring svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.nxlpd-ring .tk { fill: none; stroke: rgb(var(--nx-w) / 0.34); stroke-width: 5; stroke-dasharray: 1 24.39; }
+.nxlpd-ring .tr { fill: none; stroke: rgb(var(--nx-w) / 0.08); stroke-width: 8; }
+.nxlpd-ring .pg { fill: none; stroke: url(#nxlpd-g); stroke-width: 8; stroke-linecap: round; filter: drop-shadow(0 0 8px rgb(var(--acc) / 0.8)); transition: stroke-dashoffset 1.6s cubic-bezier(.16, 1, .3, 1); }
+.nxlpd-ring-c { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 2px; }
+.nxlpd-ring-c b { font-family: var(--nx-mono); font-size: 19px; font-weight: 500; letter-spacing: 0.02em; font-variant-numeric: tabular-nums; }
+.nxlpd-ring-c span { color: var(--nx-muted); font-size: 13px; }
+.nxlpd .nxlpd-steps { list-style: none; display: grid; gap: 4px; }
+.nxlpd-steps li { display: flex; align-items: center; gap: 10px; min-height: 30px; padding: 2px 10px; border-radius: 12px; font-size: 14px; color: var(--nx-soft); animation: nxlpd-step 6.4s linear infinite; animation-delay: calc(var(--n) * 1.6s); }
+.nxlpd-steps li::before { content: ""; flex: none; width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid rgb(var(--nx-w) / 0.4); box-sizing: border-box; animation: nxlpd-stepdot 6.4s linear infinite; animation-delay: calc(var(--n) * 1.6s); }
+.nxlpd-steps code { display: none; margin-left: auto; font-family: var(--nx-mono); font-size: 12px; color: rgb(var(--acc)); white-space: nowrap; }
+/* แสงเลื่อนลงทีละข้อ = ลำดับของรอบตรวจ (ไม่ได้บอกว่าข้อไหนตรวจแล้ว จึงไม่มีเครื่องหมายถูก) */
+@keyframes nxlpd-step { 0%, 22% { background: rgb(var(--sig) / 0.1); color: var(--nx-text); } 28%, 100% { background: transparent; color: var(--nx-soft); } }
+@keyframes nxlpd-stepdot { 0%, 22% { border-color: rgb(var(--sig)); box-shadow: 0 0 10px rgb(var(--sig) / 0.7); } 28%, 100% { border-color: rgb(var(--nx-w) / 0.4); box-shadow: none; } }
+
+/* Nexus: แผนที่โมดูล (เส้นเป็น SVG ยืดตามกล่อง · จุดและป้ายเป็น HTML วางด้วย %) */
+.nxlpd-net { position: absolute; inset: 0; }
+.nxlpd-net svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.nxlpd-net line { stroke: rgb(var(--nx-w) / 0.26); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.nxlpd-net line.s { stroke: rgb(var(--nx-w) / 0.14); }
+.nxlpd-nd { position: absolute; left: var(--x); top: var(--y); transform: translate(-50%, -50%); display: grid; justify-items: center; }
+.nxlpd-nd i { width: 13px; height: 13px; border-radius: 50%; border: 1px solid rgb(var(--nx-w) / 0.85); background: var(--nx-surface); box-sizing: border-box; box-shadow: inset 0 0 0 3.5px var(--nx-surface), inset 0 0 0 7px rgb(var(--nx-w) / 0.9); }
+.nxlpd-nd span { position: absolute; top: 18px; font-size: 14px; font-weight: 500; white-space: nowrap; }
+.nxlpd-nd.up span { top: auto; bottom: 18px; }
+.nxlpd-nd.s { display: none; }
+.nxlpd-nd.s i { width: 7px; height: 7px; border-color: rgb(var(--nx-w) / 0.55); box-shadow: none; }
+.nxlpd-nd.s span { top: 50%; left: 12px; transform: translateY(-50%); font-size: 13px; font-weight: 400; color: var(--nx-muted); }
+.nxlpd-nd.s.lt span { left: auto; right: 12px; }
+.nxlpd-hub { position: absolute; left: 50%; top: 50%; width: 24px; height: 24px; transform: translate(-50%, -50%); border-radius: 50%; border: 1px solid rgb(var(--nx-w) / 0.9); background: var(--nx-surface); box-shadow: 0 0 0 10px rgb(var(--nx-w) / 0.04), 0 0 40px 6px rgb(var(--nx-w) / 0.14); }
+.nxlpd-hub::after { content: ""; position: absolute; inset: 7px; border-radius: 50%; background: var(--nx-text); box-shadow: 0 0 14px rgb(200 212 235 / 0.9); }
+/* แสงวิ่งจากโมดูลเข้าหาจุดกลาง */
+.nxlpd-fl { position: absolute; width: 4px; height: 4px; margin: -2px; border-radius: 50%; background: var(--nx-text); box-shadow: 0 0 8px rgb(200 212 235 / 0.9); left: var(--x); top: var(--y); opacity: 0; animation: nxlpd-flow 3.6s cubic-bezier(.5, 0, .5, 1) infinite; animation-delay: calc(var(--n) * -0.9s); }
+@keyframes nxlpd-flow { 0% { left: var(--x); top: var(--y); opacity: 0; } 15%, 80% { opacity: 1; } 100% { left: 50%; top: 50%; opacity: 0; } }
+
+/* ส่วนล่างของหน้าต่าง = ชื่อระบบ คำอธิบาย ปุ่ม */
+.nxlpd .nxlpd-name { display: grid; font-weight: 400; letter-spacing: 0; color: inherit; }
+.nxlpd-name small { font-size: 16px; font-weight: 400; color: var(--nx-soft); }
+.nxlpd .nxlpd-name b { justify-self: start; font-weight: 200; font-size: clamp(46px, 15cqi, 92px); line-height: 1.1; letter-spacing: -0.04em; background-image: linear-gradient(100deg, transparent 44%, #fff 50%, transparent 56%), linear-gradient(180deg, var(--nx-num-a) 25%, var(--nb, var(--nx-num-b)) 100%); background-size: 300% 100%, 100% 100%; background-position: 150% 0, 0 0; background-repeat: no-repeat; -webkit-background-clip: text; background-clip: text; color: transparent; }
+.nxlpd-win.l { --nb: #7f88d8; }
+.nxlpd[data-on="l"] .nxlpd-win.l .nxlpd-name b, .nxlpd[data-on="r"] .nxlpd-win.r .nxlpd-name b { animation: nxlpd-sheen 1.3s cubic-bezier(.16, 1, .3, 1); }
+@keyframes nxlpd-sheen { from { background-position: 150% 0, 0 0; } to { background-position: -50% 0, 0 0; } }
+.nxlpd .nxlpd-lede { margin-top: 6px; max-width: 46ch; color: var(--nx-soft); font-size: 15px; text-wrap: pretty; overflow-wrap: anywhere; }
+.nxlpd-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; margin-top: 18px; }
+.nxlpd-go { display: inline-flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 24px; border-radius: 999px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.06); box-shadow: inset 0 1px 0 var(--nx-top-hi); font-size: 15px; font-weight: 500; transition: background .3s, color .3s, border-color .3s; }
+.nxlpd-go svg { flex: none; transition: transform .3s cubic-bezier(.16, 1, .3, 1); }
+.nxlpd-note { display: inline-flex; align-items: center; gap: 8px; color: var(--nx-muted); font-size: 13px; }
+.nxlpd-note svg { flex: none; }
+.nxlpd[data-on="r"] .nxlpd-win.r .nxlpd-go { background: var(--nx-inv); color: var(--nx-inv-text); border-color: var(--nx-inv); }
+.nxlpd[data-on="l"] .nxlpd-win.l .nxlpd-go { background: #818cf8; color: #0a0e1a; border-color: #818cf8; }
+.nxlpd[data-on="l"] .nxlpd-win.l .nxlpd-go svg, .nxlpd[data-on="r"] .nxlpd-win.r .nxlpd-go svg { transform: translateX(4px); }
+
+@container nxlpdwin (min-width: 430px) {
+  .nxlpd-steps code { display: inline; }
+  .nxlpd-nd.s { display: grid; }
+  .nxlpd-day { gap: 28px; }
+  .nxlpd-steps li { min-height: 38px; font-size: 15px; }
+}
+
+/* จอกว้าง: สองบานข้างกัน เอียงเข้าหากัน */
+@media (min-width: 900px) {
+  .nxlpd-head { position: absolute; top: 22px; left: 0; right: 0; width: fit-content; margin-inline: auto; flex-direction: column; gap: 6px; padding: 0; text-align: center; }
+  .nxlpd-head img { width: 44px; height: 44px; margin-bottom: 2px; }
+  .nxlpd-head h1 { font-size: 18px; }
+  .nxlpd-clock { top: 26px; right: 32px; }
+  .nxlpd-time { font-size: 30px; }
+  .nxlpd-time i, .nxlpd-date { display: inline; }
+  .nasx.nxlpd { height: 100dvh; min-height: 640px; grid-template-rows: minmax(0, 1fr); }
+  .nxlpd-stage { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(20px, 3vw, 52px); align-content: center; padding: 132px clamp(24px, 4vw, 64px) 44px; perspective: 1700px; perspective-origin: 50% 46%; }
+  .nxlpd .nxlpd-win { height: min(100%, 640px); min-height: 430px; padding: clamp(24px, 2.4vw, 36px); gap: 22px; }
+  .nxlpd .nxlpd-win.l { --ry: 13deg; transform-origin: 100% 50%; }
+  .nxlpd .nxlpd-win.r { --ry: -13deg; transform-origin: 0% 50%; text-align: right; }
+  .nxlpd .nxlpd-win.r .nxlpd-name b { justify-self: end; }
+  .nxlpd .nxlpd-win.r .nxlpd-lede { margin-left: auto; }
+  .nxlpd .nxlpd-win.r .nxlpd-foot { flex-direction: row-reverse; }
+  .nxlpd-fig { flex: 1; height: auto; min-height: 132px; }
+  .nxlpd-day { grid-template-rows: minmax(0, 1fr); }
+  .nxlpd-ring-c b { font-size: 30px; }
+  .nxlpd-ring { width: auto; height: 100%; max-height: 220px; aspect-ratio: 1; }
+  /* ชี้บานไหน บานนั้นหันตรงและลอยเข้ามา · อีกบานถอยและเบลอ */
+  .nxlpd[data-on="l"] .nxlpd-win.l, .nxlpd[data-on="r"] .nxlpd-win.r { --tz: 70px; }
+  .nxlpd[data-on="l"] .nxlpd-win.l { --ry: 4deg; }
+  .nxlpd[data-on="r"] .nxlpd-win.r { --ry: -4deg; }
+  .nxlpd[data-on="l"] .nxlpd-win.r, .nxlpd[data-on="r"] .nxlpd-win.l { --tz: -90px; opacity: .5; filter: blur(3px) saturate(.6); }
+  .nxlpd[data-on="l"] .nxlpd-win.r { --ry: -19deg; }
+  .nxlpd[data-on="r"] .nxlpd-win.l { --ry: 19deg; }
+}
+</style>
+
+<div class="nasx nxlpd" id="nxlpd" data-on="">
+  <i class="nxlpd-env" aria-hidden="true"></i>
+  <i class="nxlpd-grain" aria-hidden="true"></i>
+
+  <header class="nxlpd-head">
+    <img src="__LOGO__" alt="" width="44" height="44">
+    <div>
+      <h1 translate="no">SEMed Inteligent System</h1>
+      <p><b id="nxlpd-greet">สวัสดี</b> เลือกระบบที่จะเข้าใช้งาน</p>
+    </div>
+  </header>
+  <div class="nxlpd-clock" aria-hidden="true">
+    <span class="nxlpd-time"><span id="nxlpd-hm">--:--</span><i id="nxlpd-ss">:--</i></span>
+    <span class="nxlpd-date" id="nxlpd-date"></span>
+  </div>
+
+  <main class="nxlpd-stage nx-enter">
+    <a class="nx-card nxlpd-win l" data-side="l" href="https://semed-it-daily-check.vercel.app/" aria-label="เข้าสู่ระบบ SEMed Checkpoint">
+      <div class="nxlpd-fig" aria-hidden="true">
+        <div class="nxlpd-day">
+          <div class="nxlpd-ring">
+            <svg viewBox="0 0 200 200">
+              <defs><linearGradient id="nxlpd-g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22d3ee"/><stop offset="1" stop-color="#818cf8"/></linearGradient></defs>
+              <circle class="tk" cx="100" cy="100" r="97"/>
+              <circle class="tr" cx="100" cy="100" r="82"/>
+              <circle class="pg" id="nxlpd-pg" cx="100" cy="100" r="82" transform="rotate(-90 100 100)" stroke-dasharray="515.2" stroke-dashoffset="515.2"/>
+            </svg>
+            <div class="nxlpd-ring-c"><b id="nxlpd-now">--:--</b><span id="nxlpd-day">วันนี้</span></div>
+          </div>
+          <ul class="nxlpd-steps">
+            <li style="--n:0">ห้องเซิร์ฟเวอร์<code>FM-IT-04</code></li>
+            <li style="--n:1">ฐานข้อมูล</li>
+            <li style="--n:2">สำรองข้อมูล<code>FM-IT-05 / 06 / 07</code></li>
+            <li style="--n:3">อนุมัติ</li>
+          </ul>
+        </div>
+      </div>
+      <div>
+        <h2 class="nxlpd-name" translate="no"><small>SEMed</small><b>Checkpoint</b></h2>
+        <p class="nxlpd-lede">ระบบตรวจเช็คระบบ IT ประจำวัน ครบทั้งห้องเซิร์ฟเวอร์ ฐานข้อมูล งานสำรองข้อมูล และขั้นตอนอนุมัติ</p>
+        <div class="nxlpd-foot">
+          <span class="nxlpd-go">เข้าสู่ระบบ Checkpoint
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+          </span>
+          <span class="nxlpd-note">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><path d="M15 3h6v6M10 14 21 3"/></svg>
+            กดเพื่อเข้าใช้งานระบบ
+          </span>
+        </div>
+      </div>
+    </a>
+
+    <a class="nx-card nxlpd-win r" data-side="r" data-mock href="#nexus" aria-label="เข้าสู่ระบบ SEMed Nexus">
+      <div class="nxlpd-fig" aria-hidden="true">
+        <div class="nxlpd-net">
+          <svg viewBox="0 0 100 100" preserveAspectRatio="none">
+            <line x1="50" y1="50" x2="27" y2="26"/><line x1="50" y1="50" x2="73" y2="22"/><line x1="50" y1="50" x2="25" y2="76"/><line x1="50" y1="50" x2="75" y2="78"/>
+            <line class="s" x1="27" y1="26" x2="6" y2="12"/><line class="s" x1="27" y1="26" x2="7" y2="44"/><line class="s" x1="27" y1="26" x2="42" y2="5"/>
+            <line class="s" x1="73" y1="22" x2="58" y2="3"/><line class="s" x1="73" y1="22" x2="93" y2="12"/>
+            <line class="s" x1="25" y1="76" x2="6" y2="92"/><line class="s" x1="75" y1="78" x2="93" y2="94"/><line class="s" x1="75" y1="78" x2="94" y2="54"/>
+          </svg>
+          <i class="nxlpd-fl" style="--x:27%;--y:26%;--n:0"></i><i class="nxlpd-fl" style="--x:73%;--y:22%;--n:1"></i>
+          <i class="nxlpd-fl" style="--x:25%;--y:76%;--n:2"></i><i class="nxlpd-fl" style="--x:75%;--y:78%;--n:3"></i>
+          <span class="nxlpd-nd s" style="--x:6%;--y:12%"><i></i><span>ยืม-คืน</span></span>
+          <span class="nxlpd-nd s" style="--x:7%;--y:44%"><i></i><span>ซอฟต์แวร์</span></span>
+          <span class="nxlpd-nd s lt" style="--x:42%;--y:5%"><i></i><span>เครือข่าย</span></span>
+          <span class="nxlpd-nd s lt" style="--x:58%;--y:3%"><i></i><span>คำร้อง</span></span>
+          <span class="nxlpd-nd s lt" style="--x:93%;--y:12%"><i></i><span>PM</span></span>
+          <span class="nxlpd-nd s" style="--x:6%;--y:92%"><i></i><span>คลัง</span></span>
+          <span class="nxlpd-nd s lt" style="--x:93%;--y:94%"><i></i><span>โครงการ</span></span>
+          <span class="nxlpd-nd s lt" style="--x:94%;--y:54%"><i></i><span>KPI</span></span>
+          <span class="nxlpd-nd up" style="--x:27%;--y:26%"><i></i><span>อุปกรณ์</span></span>
+          <span class="nxlpd-nd up" style="--x:73%;--y:22%"><i></i><span>งานซ่อม</span></span>
+          <span class="nxlpd-nd" style="--x:25%;--y:76%"><i></i><span>จัดซื้อ</span></span>
+          <span class="nxlpd-nd" style="--x:75%;--y:78%"><i></i><span>งบประมาณ</span></span>
+          <i class="nxlpd-hub"></i>
+        </div>
+      </div>
+      <div>
+        <h2 class="nxlpd-name" translate="no"><small>SEMed</small><b>Nexus</b></h2>
+        <p class="nxlpd-lede">แพลตฟอร์มศูนย์รวมโครงสร้างพื้นฐานและการจัดการสินทรัพย์อัจฉริยะ ครบทั้งอุปกรณ์ งานซ่อม จัดซื้อ และงบประมาณ</p>
+        <div class="nxlpd-foot">
+          <span class="nxlpd-go">เข้าสู่ระบบ Nexus
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+          </span>
+          <span class="nxlpd-note">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10.5" width="16" height="10.5" rx="2"/><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5"/></svg>
+            กดเพื่อเข้าใช้งานระบบ
+          </span>
+        </div>
+      </div>
+    </a>
+  </main>
+</div>
+
+<script>
+(function () {
+  var root = document.getElementById("nxlpd"), stage = root.querySelector(".nxlpd-stage");
+  var wins = root.querySelectorAll(".nxlpd-win");
+  var reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var wide = matchMedia("(min-width: 900px)");
+  var $ = function (id) { return document.getElementById(id); };
+
+  /* นาฬิกา วันที่ คำทัก และวงแหวนของวัน — เวลาไทยจริง */
+  var TZ = "Asia/Bangkok";
+  var fT = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false, timeZone: TZ });
+  var fLong = new Intl.DateTimeFormat("th-TH", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: TZ });
+  var fShort = new Intl.DateTimeFormat("th-TH", { day: "numeric", month: "short", year: "numeric", timeZone: TZ });
+  var C = 2 * Math.PI * 82;
+  function tick() {
+    var d = new Date(), q = fT.format(d).split(":"), h = +q[0] % 24;
+    $("nxlpd-hm").textContent = q[0] + ":" + q[1]; $("nxlpd-ss").textContent = ":" + q[2];
+    $("nxlpd-date").textContent = fLong.format(d); $("nxlpd-now").textContent = q[0] + ":" + q[1]; $("nxlpd-day").textContent = fShort.format(d);
+    $("nxlpd-greet").textContent = h >= 5 && h < 12 ? "อรุณสวัสดิ์" : h >= 12 && h < 18 ? "สวัสดีตอนบ่าย" : "สวัสดีตอนค่ำ";
+    $("nxlpd-pg").style.strokeDashoffset = (C * (1 - (h * 3600 + +q[1] * 60 + +q[2]) / 86400)).toFixed(1);
+  }
+  setTimeout(tick, 350); setInterval(tick, 1000);
+
+  function on(side) { root.dataset.on = side; }
+  wins.forEach(function (el) {
+    var k = el.dataset.side;
+    el.addEventListener("pointerenter", function (e) { if (e.pointerType === "mouse") on(k); });
+    el.addEventListener("pointerleave", function (e) { if (e.pointerType === "mouse") on(""); });
+    el.addEventListener("focus", function () { if (el.matches(":focus-visible")) on(k); });
+    el.addEventListener("blur", function () { on(""); });
+    /* สปอตไลต์บนกระจกของ .nx-card (ในแอปจริงคือ <NxFx />) */
+    el.addEventListener("pointermove", function (e) {
+      var r = el.getBoundingClientRect();
+      el.style.setProperty("--mx", (e.clientX - r.left) + "px"); el.style.setProperty("--my", (e.clientY - r.top) + "px");
+    });
+  });
+  /* ทั้งห้องเอียงตามเมาส์เล็กน้อย + ของในหน้าต่างขยับสวนทาง */
+  root.addEventListener("pointermove", function (e) {
+    if (e.pointerType !== "mouse" || reduce || !wide.matches) return;
+    var r = root.getBoundingClientRect(), px = ((e.clientX - r.left) / r.width - 0.5) * 2, py = ((e.clientY - r.top) / r.height - 0.5) * 2;
+    stage.style.setProperty("--tx", (px * 3.5).toFixed(2) + "deg"); stage.style.setProperty("--ty", (py * -3).toFixed(2) + "deg");
+    stage.style.setProperty("--px", px.toFixed(3)); stage.style.setProperty("--py", py.toFixed(3));
+  });
+  document.querySelectorAll("[data-mock]").forEach(function (a) { a.addEventListener("click", function (e) { e.preventDefault(); }); });
+})();
+</script>
