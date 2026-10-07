@@ -19,7 +19,7 @@ import { AddAssetDialog } from "./add-asset-dialog";
 import type { AssetRow } from "./asset-list-table";
 import type { RowVariant } from "./asset-row-config";
 import {
-  buildMix, careItems, commonSiteOf, detailLines, detailWorthColumn, exportRow, extrasFor, filterRows, hasName, isSortKey, mixAxisOf, modelOf, nameModeOf, nameOf, panelFacts,
+  buildMix, careItems, commonSiteOf, detailLines, detailWorthColumn, exportRow, extrasFor, filterRows, hasName, isSortKey, mixAxisOf, modelOf, nameModeOf, nameOf, panelFacts, panelTitle,
   SORT_LABEL, sortRows, STATUS_TONE, statusLabel, typeBadgeOf, warrantyInfo, whoWhere,
   type CareItem, type ListFilter, type SortKey,
 } from "./asset-list-nx.pure";
@@ -506,20 +506,20 @@ function AssetPanel({ r, variant, nowMs, care, departments, revalidatePath, need
   const who = whoWhere(r, null);
   const todo = care.filter((c) => c.key !== "unassigned" && c.match(r, nowMs));
   const facts = panelFacts(variant, r, nowMs);
-  const name = nameOf(r);
+  const name = nameOf(r), head = panelTitle(r);
   return (
     <aside className="nx-card nxas-p nx-still" aria-label={`ข้อมูลของ ${name}`}>
       <div className="nxas-pl">
         <div className="nxas-ph">
-          <h2>{name}</h2>
+          <h2>{head.title}</h2>
           <button type="button" className="nxas-pclose" aria-label="ปิดแผงของอุปกรณ์" onClick={onClose}><X aria-hidden="true" /></button>
           <p>
             <span className={cn("nxas-pill", STATUS_TONE[r.status])}>{statusLabel(r.status)}</span>
-            <span><span className="nxas-mono">{r.assetId}</span>{modelOf(r) ? ` · ${modelOf(r)}` : ""}</span>
+            <span><span className="nxas-mono">{r.assetId}</span>{head.line ? ` · ${head.line}` : ""}</span>
           </p>
         </div>
         <div className="nxas-pw">
-          <small>{who.kind === "user" ? "อยู่กับ" : "อยู่ที่"}</small>
+          <small>{who.kind === "user" ? "อยู่กับ" : who.kind === "place" ? "อยู่ที่" : "ที่อยู่"}</small>
           <b>{who.main}</b>
           {who.sub && <span>{who.sub}</span>}
         </div>

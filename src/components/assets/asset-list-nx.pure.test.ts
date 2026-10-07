@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { AssetRow } from "./asset-list-table";
-import { buildMix, careItems, commonSiteOf, detailLines, detailWorthColumn, filterRows, matchMix, mixAxisOf, MIX_OTHER, nameModeOf, panelFacts, sortRows, warrantyInfo, whoWhere } from "./asset-list-nx.pure";
+import { panelTitle, buildMix, careItems, commonSiteOf, detailLines, detailWorthColumn, filterRows, matchMix, mixAxisOf, MIX_OTHER, nameModeOf, panelFacts, sortRows, warrantyInfo, whoWhere } from "./asset-list-nx.pure";
 
 const NOW = Date.parse("2026-10-07T05:00:00Z");
 const row = (p: Partial<AssetRow>): AssetRow => ({
@@ -86,6 +86,13 @@ test("แผงเครื่อง: ช่องที่ไม่มีค่
   assert.ok(facts.includes("CPU"));
   assert.ok(!facts.includes("RAM"));
   assert.ok(facts.includes("ประกัน") && facts.includes("ประวัติซ่อม"));
+  // จอ: ชนิดคือขนาดหน้าจอ ไม่ขึ้นซ้ำสองบรรทัด · ค่า "-" ไม่ขึ้น
+  const mon = panelFacts("monitor", row({ screenSize: "19 นิ้ว", serialNo: "-", remark: "-" }), NOW).map((f) => f.label);
+  assert.deepEqual(mon, ["ชนิด", "ประกัน", "ประวัติซ่อม"]);
+  // หัวแผง: มีชื่อใช้ชื่อ ไม่มีใช้ยี่ห้อ/รุ่น ไม่มีทั้งคู่ใช้รหัส
+  assert.deepEqual(panelTitle(row({ deviceName: "PC-1", brand: "Dell" })), { title: "PC-1", line: "Dell" });
+  assert.deepEqual(panelTitle(row({ brand: "Acer", series: "V19" })), { title: "Acer V19", line: "" });
+  assert.deepEqual(panelTitle(row({ deviceName: "-" })), { title: "11001001", line: "" });
 });
 
 test("หมวดที่ไม่ได้ตั้งชื่ออุปกรณ์: รหัสเป็นตัวหลัก และเรียงตามรหัส", () => {
