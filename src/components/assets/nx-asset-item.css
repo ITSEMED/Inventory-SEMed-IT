@@ -281,3 +281,30 @@ img.nxai-av { object-fit: cover; object-position: center top; }
   .nasx .nxai-life h2 { position: static; width: auto; height: auto; clip-path: none; margin: 0 0 8px; }
   .nasx .nxai-lifemore { text-align: left; margin-top: 6px; }
 }
+
+/* ── แท็บ "ซ่อม & บำรุง" (รอบที่ 3) ── */
+/* ตัวเลขสรุป 4 ช่อง (ใช้โครงเดียวกับแถบ "ตอนนี้") */
+.nasx .nxai-now.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@container nxr (max-width: 1100px) {
+  .nasx .nxai-now.four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .nasx .nxai-now.four .nxai-nc:nth-child(3) { border-left: 0; }
+  .nasx .nxai-now.four .nxai-nc:nth-child(n + 3) { border-top: 1px solid var(--nx-line); }
+}
+@container nxr (max-width: 520px) { .nasx .nxai-now.four { grid-template-columns: minmax(0, 1fr); } .nasx .nxai-now.four .nxai-nc + .nxai-nc { border-left: 0; border-top: 1px solid var(--nx-line); } }
+/* การ์ดคู่ของแท็บที่ไม่มีแถบข้าง: สองกองตั้งแต่ 900px */
+@container nxr (min-width: 900px) { .nasx .nxai-pair.wide { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* รายการในการ์ด: ใบซ่อม · ช่างเข้าหน้างาน · ปีที่ตรวจ — เนื้อหาซ้าย ปุ่มขวา จอแคบปุ่มลงบรรทัดใหม่ */
+.nxai .nxai-items { list-style: none; margin: 0; padding: 0; display: grid; }
+.nxai-items > li { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; padding: 12px 0; }
+.nxai-items > li + li { border-top: 1px solid var(--nx-line); }
+.nxai-items > li:first-child { padding-top: 0; }
+.nxai-items > li:last-child { padding-bottom: 0; }
+.nxai-item-m { flex: 1 1 240px; min-width: 0; display: grid; gap: 2px; }
+.nasx .nxai-item-m > p { display: flex; flex-wrap: wrap; gap: 2px 12px; align-items: center; font-size: 15px; }
+.nxai-item-m > span { font-size: 13.5px; color: var(--nx-muted); overflow-wrap: anywhere; }
+.nxai-item-m > b { font-size: 14px; font-weight: 500; }
+.nxai-item-m .nxai-dim { font-size: 13.5px; }
+/* ปุ่มของไดอะล็อกกลางในแถวปุ่ม อาจมีกล่องครอบหนึ่งชั้น (RepairActions) — ให้เป็นแคปซูลของธีมเหมือนกัน */
+.nasx .nxai-row > div > button:not(.nxai-btn) { min-height: 44px; height: auto; padding: 0 14px; border-radius: 22px; font-size: 14px; white-space: nowrap; }
+/* แผงของธีมเดิมที่ยังไม่ได้ย้าย (สาเหตุที่แท้จริง · แบต UPS · หมึก) วางในการ์ดของธีม: หัวข้อใช้ขนาดเดียวกับการ์ดอื่น */
+.nasx .nxai-legacy h2 { font-family: inherit; font-size: 16px; font-weight: 500; color: var(--nx-text); letter-spacing: 0; }

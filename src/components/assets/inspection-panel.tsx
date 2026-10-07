@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
-import { CheckCircle2, Circle, Loader2, ChevronDown } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { markInspection, removeInspection } from "@/lib/actions/inspections";
 import { formatDate } from "@/lib/utils";
 
@@ -38,69 +38,42 @@ export function InspectionPanel({
     });
   }
 
+  // ธีม nx (หน้ารายละเอียดอุปกรณ์เป็นที่เดียวที่ใช้) — ปุ่มเป็นคำ สูง 44px ไม่ใช่ไอคอนวงกลมที่ต้องเดาว่ากดได้
   return (
-    <div className="space-y-1.5">
+    <ul className="nxai-items">
       {allYears.map((year) => {
         const insp = byYear.get(year);
         const done = !!insp;
         const canToggle = toggleYears.includes(year);
-        const hasDetail = !!(insp && (insp.notes || insp.inspectionDate || insp.result || insp.inspectedByName));
+        const hasDetail = !!(insp && (insp.notes || insp.inspectedByName));
         const expanded = openYear === year;
         return (
-          <div
-            key={year}
-            className={`rounded-xl border ${done ? "border-primary/25 bg-primary/[0.06]" : "border-border bg-card/40"}`}
-          >
-            <div className="flex items-center gap-2 px-3 py-2">
-              {/* toggle (เฉพาะปีปัจจุบัน/ย้อนหลัง) */}
-              {canToggle ? (
-                <button
-                  type="button"
-                  disabled={pending}
-                  onClick={() => toggle(year, done)}
-                  title={done ? "คลิกเพื่อยกเลิกบันทึก" : "คลิกเพื่อบันทึกว่าตรวจแล้ว"}
-                  aria-label={done ? `ยกเลิกบันทึกตรวจปี ${year}` : `บันทึกตรวจปี ${year}`}
-                  className="flex items-center gap-1.5 rounded-lg text-xs text-foreground transition-colors disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-                >
-                  {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : done ? <CheckCircle2 className="h-4 w-4 text-primary" /> : <Circle className="h-4 w-4 text-muted-foreground" />}
+          <li key={year}>
+            <div className="nxai-item-m">
+              <p>
+                <span className="nxai-mono">ปี {year}</span>
+                {done ? <span className="nxai-pill ok">{insp?.result || "ตรวจแล้ว"}</span> : <span className="nxai-dim">ยังไม่ตรวจ</span>}
+                {done && insp?.inspectionDate && <span className="nxai-dim">{formatDate(insp.inspectionDate)}</span>}
+              </p>
+              {expanded && hasDetail && (
+                <span>{[insp?.inspectedByName ? `ผู้ตรวจ: ${insp.inspectedByName}` : null, insp?.notes].filter(Boolean).join(" · ")}</span>
+              )}
+            </div>
+            <div className="nxai-row">
+              {hasDetail && (
+                <button type="button" className="nxai-btn sm" onClick={() => setOpenYear(expanded ? null : year)} aria-expanded={expanded} aria-label={`รายละเอียดการตรวจปี ${year}`}>
+                  {expanded ? "ซ่อนรายละเอียด" : "รายละเอียด"}
                 </button>
-              ) : (
-                <CheckCircle2 className="h-4 w-4 shrink-0 text-primary" aria-hidden />
               )}
-
-              <span className="text-xs font-semibold tabular-nums text-foreground">ปี {year}</span>
-
-              {done && insp?.result && (
-                <span className="rounded-md border border-primary/25 bg-primary/10 px-1.5 py-0.5 text-2xs font-medium text-primary">
-                  {insp.result}
-                </span>
-              )}
-              {done && insp?.inspectionDate && (
-                <span className="text-2xs text-muted-foreground">{formatDate(insp.inspectionDate)}</span>
-              )}
-              {!done && <span className="text-2xs text-muted-foreground">ยังไม่ตรวจ</span>}
-
-              {hasDetail && (insp?.notes || insp?.inspectedByName) && (
-                <button
-                  type="button"
-                  onClick={() => setOpenYear(expanded ? null : year)}
-                  aria-expanded={expanded}
-                  aria-label={`รายละเอียดการตรวจปี ${year}`}
-                  className="ml-auto flex items-center gap-0.5 rounded-lg text-2xs text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-                >
-                  รายละเอียด <ChevronDown className={`h-3 w-3 transition-transform ${expanded ? "rotate-180" : ""}`} />
+              {canToggle && (
+                <button type="button" className="nxai-btn sm" disabled={pending} onClick={() => toggle(year, done)} aria-label={done ? `ยกเลิกบันทึกตรวจปี ${year}` : `บันทึกตรวจปี ${year}`}>
+                  {pending && <Loader2 className="animate-spin" aria-hidden="true" />}{done ? "ยกเลิกบันทึก" : "บันทึกว่าตรวจแล้ว"}
                 </button>
               )}
             </div>
-            {expanded && (insp?.notes || insp?.inspectedByName) && (
-              <div className="space-y-1 border-t border-border/60 px-3 py-2 text-xs leading-relaxed text-muted-foreground">
-                {insp?.inspectedByName && <p>ผู้ตรวจ: {insp.inspectedByName}</p>}
-                {insp?.notes && <p>{insp.notes}</p>}
-              </div>
-            )}
-          </div>
+          </li>
         );
       })}
-    </div>
+    </ul>
   );
 }

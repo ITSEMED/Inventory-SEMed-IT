@@ -3,7 +3,7 @@ import { getExpenseCreateContext } from "@/lib/queries/expense-context";
 import { assetCategoryHref } from "@/lib/asset-category-routes";
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { History, UserRound, HardHat, Wrench, Trash2 as Trash2Icon } from "lucide-react";
+import { History, UserRound, Trash2 as Trash2Icon } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { getDepartments, getVendors, getComponentBrands, getComponentModels, getActiveEmployees, getAssetCategories, getItEmployees, getRoomsForSite, getUpsBatteryBrands } from "@/lib/lookups";
 import { needsRelation, type CategoryRelation } from "@/lib/assets/category-relations";
@@ -12,8 +12,7 @@ import { AssetItemTabs } from "@/components/assets/asset-item-tabs";
 import { VisibleOnce } from "@/components/ui/visible-once";
 import { Card } from "@/components/ui/card";
 import { AssetActions } from "@/components/assets/asset-actions";
-import { RepairCountBadge } from "@/components/assets/repair-count-badge";
-import { REPAIR_TYPE_LABEL_SHORT, REPAIR_TYPE_BADGE_CLASS } from "@/lib/repair-type";
+import { REPAIR_TYPE_LABEL_SHORT } from "@/lib/repair-type";
 import { CLAIM_OUTCOME_LABEL } from "@/lib/claim-outcome";
 import { REPAIR_STATUS_LABEL, isOpenRepairStatus, OPEN_TICKET_WHERE } from "@/lib/repair-status";
 import { LinkDeviceDialog } from "@/components/assets/link-device-dialog";
@@ -52,8 +51,6 @@ import { AssetRepairTrendChart } from "@/components/assets/lazy-charts";
 import { AssetRepairTrendTable } from "@/components/assets/asset-repair-trend-table";
 import { SectionCard } from "@/components/ui/section-card";
 import { AuditTrailList } from "@/components/audit/audit-trail-list";
-import { StatTile, STAT_TILE_ACCENTS } from "@/components/ui/stat-tile";
-import { Receipt, Timer, TrendingUp } from "lucide-react";
 import { formatDate, formatDateTime, formatCurrency, currentFiscalYearBE, cn, employeeDisplayName } from "@/lib/utils";
 import { timeAgo } from "@/lib/utils/time-ago";
 import { formatAge } from "@/lib/age-format";
@@ -84,15 +81,14 @@ const COMPONENT_LABEL = COMPONENT_TYPE_LABEL;
 const MV_KIND_TH: Record<string, string> = { corrective: "ซ่อมเสีย", preventive: "บำรุงรักษา" };
 const MV_STATUS_TH: Record<string, string> = { open: "กำลังดำเนินการ", completed: "เสร็จสิ้น", cancelled: "ยกเลิก" };
 
-/** ประวัติช่างเข้าซ่อมบำรุง (on-site) — เด่นเป็นพิเศษสำหรับเครื่องพิมพ์ (หมวด 14) ที่ต้องเข้าซ่อมบ่อย */
+/** ประวัติช่างเข้าซ่อมบำรุง (on-site) ในธีม nx — เครื่องพิมพ์ (หมวด 14) วางไว้บนสุดของกอง เพราะต้องเข้าซ่อมบ่อย */
 function MaintenanceHistoryCard({
-  assetDbId, assetIdStr, assetLabel, visits, vendors, expenseContexts, prominent,
+  assetDbId, assetIdStr, assetLabel, visits, vendors, expenseContexts,
 }: {
   assetDbId: number; assetIdStr: string; assetLabel: string;
   visits: import("@/components/maintenance/visit-detail-dialog").VisitDetailFull[];
   vendors: { id: number; name: string }[];
   expenseContexts: Map<number, import("@/components/maintenance/create-expense-from-visit-button").ExpenseCreateContext>;
-  prominent: boolean;
 }) {
   // "ล่าสุด X วันที่แล้ว" — เอาวันจริงของรอบล่าสุด (ไม่ใช่ visitDate ของหัวใบซึ่งเป็นวันของรอบแรกเสมอ)
   // ข้ามใบที่ยกเลิกไปแล้ว เพราะไม่ได้แปลว่าช่างมาจริง — ไม่คำนวณ/เตือนล่วงหน้า แค่บอกว่าผ่านมากี่วัน
@@ -104,53 +100,41 @@ function MaintenanceHistoryCard({
     : null;
 
   return (
-    <Card className={prominent ? "space-y-3 border-warm/30 bg-gradient-to-br from-warm/[0.08] via-card to-card p-5" : "space-y-3 p-5"}>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="flex items-center gap-2 font-manrope text-sm font-semibold">
-          <HardHat className={prominent ? "h-4 w-4 text-warm" : "h-4 w-4 text-muted-foreground"} aria-hidden="true" />
-          ประวัติช่างเข้าซ่อม
-          {prominent && <span className="rounded-full bg-warm/15 px-2 py-0.5 text-2xs font-semibold text-warm">เครื่องพิมพ์ — ดูแลบ่อย</span>}
-          <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-normal text-muted-foreground">{visits.length}</span>
-          {lastVisitAgo && (
-            <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-normal text-muted-foreground">ล่าสุด {lastVisitAgo}</span>
-          )}
-        </h2>
-        <CreateVisitDialog
-          vendors={vendors}
-          prefillAsset={{ id: assetDbId, assetId: assetIdStr, label: assetLabel }}
-          triggerLabel="บันทึกการเข้าซ่อม"
-          triggerVariant={prominent ? "primary" : "outline"}
-        />
-      </div>
+    <AssetSection id="maintenance" title="ช่างเข้าหน้างาน"
+      note={visits.length === 0 ? "ยังไม่มี" : `${visits.length} ครั้ง${lastVisitAgo ? ` · ล่าสุด ${lastVisitAgo}` : ""}`}>
       {visits.length === 0 ? (
-        <p className="text-sm text-muted-foreground">ยังไม่มีประวัติช่างเข้าซ่อม</p>
+        <p className="nxai-empty">ยังไม่มีประวัติช่างเข้าซ่อมหรือบำรุงที่หน้างาน</p>
       ) : (
-        <div className="space-y-2">
+        <ul className="nxai-items">
           {visits.map((v) => (
-            <div key={v.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border px-3 py-2 text-sm">
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                  <span className="font-mono text-primary">{v.visitNo}</span>
-                  <span className="rounded bg-muted px-1.5 py-0.5 text-2xs text-muted-foreground">{MV_KIND_TH[v.kind] ?? v.kind}</span>
-                  <span className="text-muted-foreground">{formatDate(v.visitDate)}</span>
-                  {v.status === "open" && <span className="rounded px-1.5 py-0.5 text-2xs bg-warm/15 text-warm">กำลังดำเนินการ</span>}
-                </div>
-                <p className="mt-0.5 truncate text-muted-foreground">{[v.technicianName, v.vendorName].filter(Boolean).join(" · ") || "-"}</p>
+            <li key={v.id}>
+              <div className="nxai-item-m">
+                <p>
+                  <span className="nxai-mono">{v.visitNo}</span>
+                  <span className={cn("nxai-pill", v.status === "open" ? "warn" : v.status === "completed" ? "ok" : "")}>{MV_STATUS_TH[v.status] ?? v.status}</span>
+                  <span className="nxai-dim">{MV_KIND_TH[v.kind] ?? v.kind} · {formatDate(v.visitDate)}</span>
+                </p>
+                <span>{[v.technicianName, v.vendorName].filter(Boolean).join(" · ") || "ไม่ระบุช่าง"}</span>
               </div>
-              <div className="flex shrink-0 items-center gap-2">
-                <div className="text-right">
-                  <p className="text-muted-foreground">{MV_STATUS_TH[v.status] ?? v.status}</p>
-                </div>
+              <div className="nxai-row">
                 <VisitDetailDialog
                   visit={v} vendorNames={vendors.map((vd) => vd.name)}
                   assetDbId={assetDbId} expenseContext={expenseContexts.get(v.id)} triggerLabel="ดู"
                 />
               </div>
-            </div>
+            </li>
           ))}
-        </div>
+        </ul>
       )}
-    </Card>
+      <div className="nxai-row">
+        <CreateVisitDialog
+          vendors={vendors}
+          prefillAsset={{ id: assetDbId, assetId: assetIdStr, label: assetLabel }}
+          triggerLabel="บันทึกการเข้าซ่อม"
+          triggerVariant="outline"
+        />
+      </div>
+    </AssetSection>
   );
 }
 
@@ -977,175 +961,148 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
           {
             key: "maintenance", label: "ซ่อม & บำรุง", count: asset.repairTickets.length + asset.maintenanceVisits.length,
             content: (
-              <div className="space-y-5">
-        {/* การ์ดสรุป 4 ใบ — งานซ่อมสะสม / ค่าซ่อมสะสม / MTTR / TCO
-            ย้ายมาจากบนสุดของหน้า (2569-10-07): เครื่องส่วนใหญ่ไม่มีประวัติซ่อมและไม่มีราคา การ์ดจึงเป็น 0 / ฿0 / — เกือบทุกเครื่อง
-            ขึ้นเฉพาะเมื่อมีอะไรให้ดูจริง */}
-        {(repairAgg.repairCount > 0 || Number(asset.purchasePrice ?? 0) > 0) && (
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <StatTile
-            label="งานซ่อมสะสม" value={String(repairAgg.repairCount)}
-            sub="ตลอดอายุการใช้งาน" icon={Wrench} accent={STAT_TILE_ACCENTS.primary}
-          />
-          <StatTile
-            label="ค่าซ่อมสะสม" value={formatCurrency(repairAgg.totalCost)}
-            sub={asset.purchasePrice && Number(asset.purchasePrice) > 0
-              ? `${((repairAgg.totalCost / Number(asset.purchasePrice)) * 100).toFixed(0)}% ของราคาซื้อ`
-              : "รวมใบซ่อม + ช่างนอก + วัสดุสิ้นเปลือง"}
-            icon={Receipt} accent={STAT_TILE_ACCENTS.violet}
-          />
-          <StatTile
-            label="MTTR (เวลาซ่อมเฉลี่ย)"
-            value={mttrReport.overall.count > 0 ? `${mttrReport.overall.mean!.toFixed(1)} วัน` : "—"}
-            sub={mttrReport.overall.count > 0 ? `จากใบที่ปิดแล้ว ${mttrReport.overall.count} ใบ` : "ยังไม่มีใบซ่อมที่ปิดงาน"}
-            icon={Timer} accent={STAT_TILE_ACCENTS.amber}
-          />
-          <StatTile
-            label="ต้นทุนรวม (TCO)" value={formatCurrency(tco)}
-            sub={dep ? `มูลค่าคงเหลือ (NBV) ${formatCurrency(dep.nbv)}` : "ราคาซื้อ + ค่าซ่อมสะสม"}
-            icon={TrendingUp} accent={STAT_TILE_ACCENTS.emerald}
-          />
-        </div>
-        )}
-        {/* เครื่องพิมพ์ต้องการช่างเข้าซ่อมบำรุงบ่อย — เด่นไว้บนสุด */}
-        {isPrinter && (
-          <div id="maintenance" className="scroll-mt-28">
-          <MaintenanceHistoryCard
-            assetDbId={asset.id} assetIdStr={asset.assetId} assetLabel={assetLabel}
-            visits={maintenanceVisits} vendors={vendors} expenseContexts={expenseContexts} prominent
-          />
-          </div>
-        )}
-        {/* แนวโน้มงานซ่อมและค่าใช้จ่าย — กราฟ 12 เดือน (จอ) + ตารางเดียวกัน (สั่งพิมพ์หน้านี้)
-            ⚠️ กราฟต้องเป็น .screen-only เสมอ (ไม่ว่าหน้านี้จะมีปุ่ม "พิมพ์" เองหรือไม่ ผู้ใช้ยังกด
-            Ctrl+P เบราว์เซอร์ได้อยู่ดี) — Recharts ที่ไม่มีความกว้างจริงตอนพิมพ์จะวาดว่าง/ผิดสัดส่วน
-            (แบบอย่างเดียวกันที่ /reports/executive) */}
-        <div id="repair-trend" className="scroll-mt-28">
-          <SectionCard title="แนวโน้มงานซ่อมและค่าใช้จ่าย" contentClassName="space-y-3">
-            <VisibleOnce className="screen-only">
-              <AssetRepairTrendChart points={repairTrendPoints} />
-            </VisibleOnce>
-            <div className="print-only">
-              <AssetRepairTrendTable points={repairTrendPoints} />
-            </div>
-          </SectionCard>
-        </div>
-        {/* ตรวจเช็คประจำปี + งานซ่อม */}
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-          <Card id="inspection" className="scroll-mt-28 space-y-3 p-5">
-            <h2 className="font-manrope text-sm font-semibold">การตรวจเช็คประจำปี</h2>
-            <p className="text-sm text-muted-foreground">คลิกปีเพื่อบันทึกว่าตรวจแล้ว/ยกเลิก</p>
-            <InspectionPanel
-              assetId={asset.id}
-              inspections={asset.inspections.map((i) => ({ fiscalYear: i.fiscalYear, result: i.result, inspectionDate: i.inspectionDate ? i.inspectionDate.toISOString() : null, notes: i.notes, inspectedByName: i.inspector?.fullName ?? null }))}
-              currentBEYear={currentFiscalYearBE()}
-            />
-          </Card>
-          <Card id="repairs" className="scroll-mt-28 space-y-3 p-5">
-            {/* ต้อง flex-wrap ทั้งแถวแม่และกลุ่มปุ่ม: ชิปนับซ่อม + ปุ่มเปิดเคลม + ปุ่มลบประวัติ
-                เป็น whitespace-nowrap ทุกตัว รวมกันแล้วกว้างเกินจอ 375px แล้วทะลุการ์ดออกไป
-                (แบบเดียวกับแถว breadcrumb ด้านบนที่แก้ไปแล้ว) */}
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="font-manrope text-sm font-semibold">งานซ่อม / เคลม</h2>
-              <div className="flex min-w-0 flex-wrap items-center gap-2">
-                {/* ตัวเลขเดียวกับคอลัมน์ "ซ่อม" ในตารางรายการ + dashboard เครื่องเสียเยอะ (getAssetRepairAggregates) —
-                    นับทุกใบที่ไม่ยกเลิก (รวมที่กำลังซ่อมอยู่) + visit corrective ไม่กรองด้วยค่าใช้จ่าย */}
-                <RepairCountBadge n={repairAgg.repairCount} cost={repairAgg.repairCost} />
-                <OpenRepairDialog
-                  categories={repairCats}
-                  prefillAsset={{ id: asset.id, assetId: asset.assetId, label: asset.deviceName ?? asset.brand ?? asset.category.nameTh }}
-                  defaultType="claim"
-                  triggerLabel="เปิดเคลมประกัน"
-                  vendorNames={vendors.map((v) => v.name)}
-                  vendors={vendors}
-                  departments={departments.map((d) => ({ id: d.id, name: d.name }))}
-                />
-                {asset.repairTickets.length > 0 && <DeleteRepairHistoryButton assetId={asset.id} label={asset.assetId} />}
-              </div>
-            </div>
-            {asset.repairTickets.length === 0 ? (
-              <p className="text-sm text-muted-foreground">ยังไม่มีประวัติซ่อม</p>
-            ) : (
-              <div className="space-y-2">
-                {asset.repairTickets.map((t) => {
-                  const active = isOpenRepairStatus(t.status);
-                  return (
-                  <div key={t.id} className="flex flex-wrap items-start justify-between gap-3 rounded-lg border border-border px-3 py-2 text-sm">
-                    {/* flex-1 ต้องมาคู่ min-w-0 ไม่งั้น truncate ของบรรทัดอาการ/ร้านด้านล่างไม่ทำงาน */}
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                        <Link href={`/repairs/${t.ticketNo}`} className="font-mono text-primary hover:underline">{t.ticketNo}</Link>
-                        <span className={`rounded px-1.5 py-0.5 text-2xs ${REPAIR_TYPE_BADGE_CLASS[t.type] ?? "bg-muted text-muted-foreground"}`}>{REPAIR_TYPE_LABEL_SHORT[t.type] ?? t.type}</span>
-                        {t.type === "claim" && t.claimOutcome && (
-                          <span className="rounded bg-violet/10 px-1.5 py-0.5 text-2xs text-violet">{CLAIM_OUTCOME_LABEL[t.claimOutcome]}</span>
-                        )}
-                        <span className="text-muted-foreground">{t.sentDate ? formatDate(t.sentDate) : formatDate(t.createdAt)}</span>
-                        {active && <span className="rounded px-1.5 py-0.5 text-2xs bg-warm/15 text-warm">รอรับคืน</span>}
+              <div className={nxFontVars}>
+                <div className="nasx nxai-pane">
+                  <div className="nxr nxai">
+                    <div className="nxr-wrap">
+                      {/* ตัวเลขสรุป — งานซ่อมสะสม / ค่าซ่อมสะสม / MTTR / TCO
+                          ขึ้นเฉพาะเมื่อมีอะไรให้ดูจริง: เครื่องส่วนใหญ่ไม่มีประวัติซ่อมและไม่มีราคา ตัวเลขจะเป็น 0 / ฿0 / — เกือบทุกเครื่อง */}
+                      {(repairAgg.repairCount > 0 || Number(asset.purchasePrice ?? 0) > 0) && (
+                        <section className="nx-card nxai-now four" aria-label="สรุปงานซ่อมและต้นทุน">
+                          <NowCell title="งานซ่อมสะสม" head={`${repairAgg.repairCount} ครั้ง`} lines={["ตลอดอายุการใช้งาน"]} />
+                          <NowCell title="ค่าซ่อมสะสม" head={formatCurrency(repairAgg.totalCost)} lines={[
+                            asset.purchasePrice && Number(asset.purchasePrice) > 0
+                              ? `${((repairAgg.totalCost / Number(asset.purchasePrice)) * 100).toFixed(0)}% ของราคาซื้อ`
+                              : "รวมใบซ่อม ช่างนอก และวัสดุสิ้นเปลือง",
+                          ]} />
+                          <NowCell title="เวลาซ่อมเฉลี่ย (MTTR)"
+                            head={mttrReport.overall.count > 0 ? `${mttrReport.overall.mean!.toFixed(1)} วัน` : "ยังไม่มี"}
+                            lines={[mttrReport.overall.count > 0 ? `จากใบที่ปิดแล้ว ${mttrReport.overall.count} ใบ` : "ยังไม่มีใบซ่อมที่ปิดงาน"]} />
+                          <NowCell title="ต้นทุนรวม (TCO)" head={formatCurrency(tco)}
+                            lines={[dep ? `มูลค่าคงเหลือ (NBV) ${formatCurrency(dep.nbv)}` : "ราคาซื้อ + ค่าซ่อมสะสม"]} />
+                        </section>
+                      )}
+
+                      {/* สองกองอิสระ: งานที่เกิดขึ้นกับเครื่อง (ใบซ่อม · ช่างเข้าหน้างาน) | การตรวจและสาเหตุ (ตรวจประจำปี · สาเหตุที่แท้จริง) */}
+                      <div className="nxai-pair wide">
+                        <div className="nxai-col">
+                          {/* เครื่องพิมพ์ต้องการช่างเข้าซ่อมบำรุงบ่อย — ขึ้นก่อนใบซ่อม */}
+                          {isPrinter && (
+                            <MaintenanceHistoryCard assetDbId={asset.id} assetIdStr={asset.assetId} assetLabel={assetLabel}
+                              visits={maintenanceVisits} vendors={vendors} expenseContexts={expenseContexts} />
+                          )}
+                          {/* ตัวเลขในหัวการ์ดเป็นตัวเดียวกับคอลัมน์ "ซ่อม" ในตารางรายการ + dashboard เครื่องเสียเยอะ (getAssetRepairAggregates) —
+                              นับทุกใบที่ไม่ยกเลิก (รวมที่กำลังซ่อมอยู่) + visit corrective ไม่กรองด้วยค่าใช้จ่าย */}
+                          <AssetSection id="repairs" title="งานซ่อม / เคลม"
+                            note={repairAgg.repairCount > 0 ? `ซ่อม ${repairAgg.repairCount} ครั้ง${repairAgg.repairCost > 0 ? ` · ${formatCurrency(repairAgg.repairCost)}` : ""}` : "ยังไม่เคยซ่อม"}>
+                            {asset.repairTickets.length === 0 ? (
+                              <p className="nxai-empty">เครื่องนี้ยังไม่มีใบซ่อมหรือใบเคลม</p>
+                            ) : (
+                              <ul className="nxai-items">
+                                {asset.repairTickets.map((t) => {
+                                  const active = isOpenRepairStatus(t.status);
+                                  // ใบซ่อมเฉพาะชิ้นส่วน — ต้องส่งข้อมูลชิ้นให้ครบ ไม่งั้นปุ่ม "รับคืน" เปิดหน้าต่างของทั้งเครื่อง
+                                  // แล้ว closeRepair ปฏิเสธใบชิ้นส่วน (ทางตัน) — ส่งชุดเดียวกับหน้าใบซ่อม /repairs/[ticketNo]
+                                  const comp = t.assetComponentId != null ? asset.components.find((c) => c.id === t.assetComponentId) ?? null : null;
+                                  return (
+                                    <li key={t.id}>
+                                      <div className="nxai-item-m">
+                                        <p>
+                                          <Link className="nxai-add nxai-mono" href={`/repairs/${t.ticketNo}`}>{t.ticketNo}</Link>
+                                          <span className={cn("nxai-pill", active ? "warn" : t.status === "returned" ? "ok" : "")}>{active ? "รอรับคืน" : REPAIR_STATUS_LABEL[t.status] ?? t.status}</span>
+                                          <span className="nxai-dim">
+                                            {[REPAIR_TYPE_LABEL_SHORT[t.type] ?? t.type, t.type === "claim" && t.claimOutcome ? CLAIM_OUTCOME_LABEL[t.claimOutcome] : null, formatDate(t.sentDate ?? t.createdAt)].filter(Boolean).join(" · ")}
+                                          </span>
+                                        </p>
+                                        <span>{[t.symptom, t.vendorName].filter(Boolean).join(" · ") || "ไม่ได้ระบุอาการ"}</span>
+                                        {/* ตั๋วปิดแล้วโชว์ค่าจริง — ยังเปิดอยู่โชว์ค่าประมาณการ (คนละฟิลด์ ดู CONTEXT.md "Estimated Cost vs Actual Cost") */}
+                                        {t.status === "returned"
+                                          ? t.cost != null && <b>{formatCurrency(Number(t.cost))}</b>
+                                          : t.estimatedCost != null && <span>ประมาณ {formatCurrency(Number(t.estimatedCost))}</span>}
+                                      </div>
+                                      <div className="nxai-row">
+                                        <RepairDetailDialog ticket={repairFull.get(t.id)!} />
+                                        {active && (
+                                          <RepairActions id={t.id} estimatedCost={t.estimatedCost != null ? Number(t.estimatedCost) : null} receiverNames={receiverNames} departments={departments.map((d) => ({ id: d.id, name: d.name }))} repairType={t.type} initialClaimOutcome={t.claimOutcome} assetDbId={asset.id} categoryCode={asset.category.code}
+                                            status={t.status === "open" || t.status === "in_progress" || t.status === "waiting_parts" ? t.status : undefined}
+                                            isComponentTicket={t.assetComponentId != null}
+                                            componentLabel={comp ? [COMPONENT_LABEL[comp.componentType] ?? comp.componentType, comp.brand, comp.model].filter(Boolean).join(" ") : null}
+                                            componentSerialNo={comp?.serialNo ?? null}
+                                            componentType={comp?.componentType ?? null}
+                                            componentAlreadyOut={comp != null && comp.status !== "active"}
+                                            operatorEmail={operator.email} />
+                                        )}
+                                      </div>
+                                    </li>
+                                  );
+                                })}
+                              </ul>
+                            )}
+                            <div className="nxai-row">
+                              <OpenRepairDialog
+                                categories={repairCats}
+                                prefillAsset={{ id: asset.id, assetId: asset.assetId, label: asset.deviceName ?? asset.brand ?? asset.category.nameTh }}
+                                defaultType="claim"
+                                triggerLabel="เปิดเคลมประกัน"
+                                triggerVariant="ghost"
+                                vendorNames={vendors.map((v) => v.name)}
+                                vendors={vendors}
+                                departments={departments.map((d) => ({ id: d.id, name: d.name }))}
+                              />
+                              {asset.repairTickets.length > 0 && <DeleteRepairHistoryButton assetId={asset.id} label={asset.assetId} />}
+                            </div>
+                          </AssetSection>
+                          {!isPrinter && (
+                            <MaintenanceHistoryCard assetDbId={asset.id} assetIdStr={asset.assetId} assetLabel={assetLabel}
+                              visits={maintenanceVisits} vendors={vendors} expenseContexts={expenseContexts} />
+                          )}
+                        </div>
+
+                        <div className="nxai-col">
+                          <AssetSection id="inspection" title="การตรวจเช็คประจำปี"
+                            note={asset.inspections.length > 0 ? `ตรวจแล้ว ${asset.inspections.length} ปีงบประมาณ` : "ยังไม่มีผลตรวจ"}>
+                            <InspectionPanel
+                              assetId={asset.id}
+                              inspections={asset.inspections.map((i) => ({ fiscalYear: i.fiscalYear, result: i.result, inspectionDate: i.inspectionDate ? i.inspectionDate.toISOString() : null, notes: i.notes, inspectedByName: i.inspector?.fullName ?? null }))}
+                              currentBEYear={currentFiscalYearBE()}
+                            />
+                          </AssetSection>
+                          {/* สาเหตุที่แท้จริง — เอาไว้ใช้กับเครื่องที่ซ่อมซ้ำๆ · แผงนี้ยังเป็นคอมโพเนนต์ธีมเดิม วางในการ์ดของธีม */}
+                          <section id="problem-notes" className="nx-card nxai-sec nxai-legacy">
+                            <ProblemNotesCard
+                              assetId={asset.id}
+                              assetIdStr={asset.assetId}
+                              notes={asset.problemNotes.map((n) => ({
+                                id: n.id, kind: n.kind, rootCause: n.rootCause, permanentFix: n.permanentFix, resolved: n.resolved,
+                                recordedByEmail: n.recordedByEmail, createdAt: n.createdAt.toISOString(),
+                              }))}
+                            />
+                            <RcaEntry
+                              className="flex flex-wrap items-center gap-2 border-t border-border pt-4 text-xs"
+                              where={{ assetId: asset.id }}
+                              prefill={{ title: `${asset.assetId} เสียซ้ำ`, assetId: asset.id, assetLabel: `${asset.assetId} · ${asset.deviceName ?? asset.brand ?? ""}`.trim() }}
+                            />
+                          </section>
+                        </div>
                       </div>
-                      <p className="mt-0.5 truncate text-muted-foreground">{[t.symptom, t.vendorName].filter(Boolean).join(" · ") || "-"}</p>
-                    </div>
-                    <div className="flex shrink-0 items-center gap-2">
-                      <div className="text-right">
-                        <p className="text-muted-foreground">{REPAIR_STATUS_LABEL[t.status] ?? t.status}</p>
-                        {/* ตั๋วปิดแล้วโชว์ค่าจริง — ยังเปิดอยู่โชว์ค่าประมาณการ (คนละฟิลด์ ดู CONTEXT.md "Estimated Cost vs Actual Cost") */}
-                        {t.status === "returned"
-                          ? t.cost != null && <p className="tabular-nums text-foreground">{formatCurrency(Number(t.cost))}</p>
-                          : t.estimatedCost != null && <p className="tabular-nums text-muted-foreground">~{formatCurrency(Number(t.estimatedCost))}</p>}
-                      </div>
-                      <div className="flex items-center gap-1.5">
-                        <RepairDetailDialog ticket={repairFull.get(t.id)!} />
-                        {active && (() => {
-                          // ใบซ่อมเฉพาะชิ้นส่วน — ต้องส่งข้อมูลชิ้นให้ครบ ไม่งั้นปุ่ม "รับคืน" เปิดหน้าต่างของทั้งเครื่อง
-                          // แล้ว closeRepair ปฏิเสธใบชิ้นส่วน (ทางตัน) — ส่งชุดเดียวกับหน้าใบซ่อม /repairs/[ticketNo]
-                          const comp = t.assetComponentId != null ? asset.components.find((c) => c.id === t.assetComponentId) ?? null : null;
-                          return (
-                            <RepairActions id={t.id} estimatedCost={t.estimatedCost != null ? Number(t.estimatedCost) : null} receiverNames={receiverNames} departments={departments.map((d) => ({ id: d.id, name: d.name }))} repairType={t.type} initialClaimOutcome={t.claimOutcome} assetDbId={asset.id} categoryCode={asset.category.code}
-                              status={t.status === "open" || t.status === "in_progress" || t.status === "waiting_parts" ? t.status : undefined}
-                              isComponentTicket={t.assetComponentId != null}
-                              componentLabel={comp ? [COMPONENT_LABEL[comp.componentType] ?? comp.componentType, comp.brand, comp.model].filter(Boolean).join(" ") : null}
-                              componentSerialNo={comp?.serialNo ?? null}
-                              componentType={comp?.componentType ?? null}
-                              componentAlreadyOut={comp != null && comp.status !== "active"}
-                              operatorEmail={operator.email} />
-                          );
-                        })()}
-                      </div>
-                    </div>
-                  </div>
-                  );
-                })}
-              </div>
-            )}
-          </Card>
-        </div>
-        {/* สาเหตุที่แท้จริง — เอาไว้ใช้กับเครื่องที่ซ่อมซ้ำๆ (ดูเลข "ซ่อม N ครั้ง" ด้านบนประกอบ) */}
-        <Card id="problem-notes" className="scroll-mt-28 p-5">
-          <ProblemNotesCard
-            assetId={asset.id}
-            assetIdStr={asset.assetId}
-            notes={asset.problemNotes.map((n) => ({
-              id: n.id, kind: n.kind, rootCause: n.rootCause, permanentFix: n.permanentFix, resolved: n.resolved,
-              recordedByEmail: n.recordedByEmail, createdAt: n.createdAt.toISOString(),
-            }))}
-          />
-          <RcaEntry
-            className="mt-4 flex flex-wrap items-center gap-2 border-t border-border pt-4 text-xs"
-            where={{ assetId: asset.id }}
-            prefill={{ title: `${asset.assetId} เสียซ้ำ`, assetId: asset.id, assetLabel: `${asset.assetId} · ${asset.deviceName ?? asset.brand ?? ""}`.trim() }}
-          />
-        </Card>
-        {/* ประวัติช่างเข้าซ่อม — เครื่องพิมพ์แสดงเด่นด้านบนแล้ว ที่นี่แสดงแบบปกติสำหรับอุปกรณ์อื่น */}
-        {!isPrinter && (
-          <div id="maintenance" className="scroll-mt-28">
-          <MaintenanceHistoryCard
-            assetDbId={asset.id} assetIdStr={asset.assetId} assetLabel={assetLabel}
-            visits={maintenanceVisits} vendors={vendors} expenseContexts={expenseContexts} prominent={false}
-          />
-          </div>
-        )}
+
+                      {/* แนวโน้มงานซ่อมและค่าใช้จ่าย — กราฟ 12 เดือน (จอ) + ตารางเดียวกัน (สั่งพิมพ์หน้านี้)
+                          ⚠️ กราฟต้องเป็น .screen-only เสมอ — Recharts ที่ไม่มีความกว้างจริงตอนพิมพ์จะวาดว่าง/ผิดสัดส่วน
+                          ไม่มีงานและไม่มีค่าใช้จ่ายทั้ง 12 เดือน = ไม่ตั้งการ์ด (กราฟเส้นแบนที่ศูนย์ไม่ได้บอกอะไร) */}
+                      {repairTrendPoints.some((pt) => pt.count > 0 || pt.cost > 0) && (
+                        <AssetSection id="repair-trend" title="แนวโน้มงานซ่อมและค่าใช้จ่าย" note="12 เดือนล่าสุด">
+                          <VisibleOnce className="screen-only">
+                            <AssetRepairTrendChart points={repairTrendPoints} />
+                          </VisibleOnce>
+                          <div className="print-only">
+                            <AssetRepairTrendTable points={repairTrendPoints} />
+                          </div>
+                        </AssetSection>
+                      )}
+
         {/* UPS Battery Replacement History */}
         {asset.upsDetails && (
-          <Card id="ups-battery" className="scroll-mt-28 p-5">
+          <section id="ups-battery" className="nx-card nxai-sec nxai-legacy">
             <UpsBatteryHistory
               assetId={asset.id}
               assetIdStr={asset.assetId}
@@ -1181,11 +1138,11 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
               employees={(itEmployees.length ? itEmployees : employees).map((e) => ({ id: e.id, name: e.fullName }))}
               allTickets={allRepairTickets}
             />
-          </Card>
+          </section>
         )}
         {/* Printer Toner Replacement History */}
         {asset.category.code === "14" && (
-          <Card id="toner" className="scroll-mt-28 p-5">
+          <section id="toner" className="nx-card nxai-sec nxai-legacy">
             <PrinterTonerHistory
               assetId={asset.id}
               history={asset.printerTonerReplacements.map((h) => ({
@@ -1205,8 +1162,11 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
               vendors={vendors}
               openTickets={openTickets}
             />
-          </Card>
+          </section>
         )}
+                    </div>
+                  </div>
+                </div>
               </div>
             ),
           },
