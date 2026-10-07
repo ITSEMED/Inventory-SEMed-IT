@@ -79,3 +79,13 @@ test("จัดอันดับเครื่อง: ซ่อมบ่อย
   assert.deepEqual(rankDevices(list, " สมชาย ").map((x) => x.id), [4]);
   assert.equal(rankDevices(list, "ไม่มี").length, 0);
 });
+
+test("summarizeDevice: ใบช่างเข้าหน้างานนับเป็นครั้งซ่อมและรวมค่าใช้จ่าย แต่ไม่นับเป็นเคลม", () => {
+  const withVisit = [...TICKETS, ticket(6, "2026-10-05", { type: "visit", typeLabel: "ช่างเข้าหน้างาน", status: "completed", cost: 1500, endDay: "2026-10-06" })];
+  const s = summarizeDevice(withVisit);
+  assert.equal(s.n, 6);
+  assert.equal(s.returned, 5);
+  assert.equal(s.claims, 1);
+  assert.equal(s.cost, 450 + 2890 + 3600 + 1500);
+  assert.equal(s.last?.seq, 6);
+});

@@ -13,7 +13,8 @@ export type DeviceTicket = {
   seq: number;
   no: string;
   href: string;
-  type: RepairType;
+  /** "visit" = ใบช่างเข้าหน้างาน (MaintenanceVisit ชนิดซ่อมเสีย) — นับเป็นครั้งซ่อมของเครื่องเหมือนใบซ่อม */
+  type: RepairType | "visit";
   typeLabel: string;
   symptom: string | null;
   resolution: string | null;

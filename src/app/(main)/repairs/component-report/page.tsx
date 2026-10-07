@@ -217,7 +217,10 @@ export default async function ComponentReportPage({ searchParams }: { searchPara
   } else {
     title = source === "manual" ? "รายงานอุปกรณ์ที่อัพเกรด / เปลี่ยนชิ้นส่วนภายใน" : "รายการที่ Agent เพิ่ม BOM อัตโนมัติ";
     pdfName = "component-report";
-    const byMonth = monthlyCounts(components.map((c) => c.installedDate));
+    // ชิ้นที่เข้ารายงานเพราะ "ถอดในช่วงนี้" (ติดตั้งมาก่อนช่วงที่เลือก) ให้นับที่เดือนที่ถอด —
+    // ถ้านับที่วันติดตั้งเสมอ กราฟจะมีแท่งของเดือนที่อยู่นอกช่วงที่เลือก
+    const inRange = (d: Date) => d >= range.from && d <= range.to;
+    const byMonth = monthlyCounts(components.map((c) => (inRange(c.installedDate) || !c.removedDate ? c.installedDate : c.removedDate)));
     const topKey = sum.groups[0];
     pdfSpec = {
       ...pdfBase,

@@ -19,7 +19,7 @@ import "./nx-repair-device-report.css";
 export type ReportDevice = { assetId: string; name: string; category: string; department: string | null; user: string | null };
 
 const baht = (n: number) => `฿${Math.round(n).toLocaleString("en-US")}`;
-const STATUS_TONE: Record<string, string> = { open: "var(--nx-info)", in_progress: "var(--nx-warn)", waiting_parts: "var(--nx-warn)", returned: "var(--nx-ok)" };
+const STATUS_TONE: Record<string, string> = { open: "var(--nx-info)", in_progress: "var(--nx-warn)", waiting_parts: "var(--nx-warn)", returned: "var(--nx-ok)", completed: "var(--nx-ok)" };
 const tone = (status: string) => STATUS_TONE[status] ?? "var(--nx-muted)";
 
 /**
@@ -29,7 +29,7 @@ const tone = (status: string) => STATUS_TONE[status] ?? "var(--nx-muted)";
  * วันที่ทุกค่า server จัดรูปตามเวลาไทยมาแล้ว (ticket.startLabel / endLabel)
  */
 export function RepairDeviceReportView({ devices, device, tickets, repeatWarning, generatedAt, pdfActions }: {
-  /** เครื่องทั้งหมดที่มีใบซ่อม (ไม่นับใบที่ยกเลิก/ลบ) — ใช้ทั้งหน้าเลือกเครื่องและตอนค้นหาเปลี่ยนเครื่อง */
+  /** เครื่องทั้งหมดที่มีใบซ่อมหรือใบช่างเข้าหน้างาน (ไม่นับใบที่ยกเลิก/ลบ) — ใช้ทั้งหน้าเลือกเครื่องและตอนค้นหาเปลี่ยนเครื่อง */
   devices: DeviceListItem[];
   device: ReportDevice | null;
   /** เรียงจากครั้งแรกไปล่าสุด (seq 1 → n) */
@@ -98,7 +98,7 @@ export function RepairDeviceReportView({ devices, device, tickets, repeatWarning
               ) : (
                 <div className="nxrp-none">
                   <b>{devices.length ? "ไม่พบเครื่องที่ตรงกับคำค้น" : "ยังไม่มีเครื่องที่มีประวัติซ่อม"}</b>
-                  {devices.length ? "ลองค้นด้วยรหัสอุปกรณ์หรือชื่อผู้ใช้" : "เปิดใบซ่อมจากหน้างานซ่อม แล้วเครื่องจะมาอยู่ที่นี่"}
+                  {devices.length ? "ลองค้นด้วยรหัสอุปกรณ์หรือชื่อผู้ใช้" : "เปิดใบซ่อมหรือใบช่างเข้าหน้างาน แล้วเครื่องจะมาอยู่ที่นี่"}
                 </div>
               )}
             </section>
@@ -224,7 +224,7 @@ export function RepairDeviceReportView({ devices, device, tickets, repeatWarning
             ) : (
               <div className="nxrp-none">
                 <b>{sum.n ? "ไม่มีรายการในกลุ่มที่เลือก" : "เครื่องนี้ยังไม่มีประวัติการซ่อม"}</b>
-                {sum.n ? "กดป้ายตัวกรองด้านบนเพื่อเอาออก" : "ใบซ่อมที่ถูกยกเลิกไม่นับเป็นประวัติ"}
+                {sum.n ? "กดป้ายตัวกรองด้านบนเพื่อเอาออก" : "ใบที่ถูกยกเลิกไม่นับเป็นประวัติ"}
               </div>
             )}
           </div>
