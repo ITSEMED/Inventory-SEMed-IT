@@ -70,7 +70,6 @@
 .nxsk-track u { position: absolute; top: -4px; bottom: -4px; width: 2px; border-radius: 2px; background: var(--nx-text); }
 .nxsk-gauge > small { font-size: 13px; color: var(--nx-muted); }
 .nxsk-card.low .nxsk-track { --f: var(--nx-warn); } .nxsk-card.out .nxsk-track { --f: var(--nx-crit); }
-@container (max-width: 1100px) { .nxsk-card { grid-template-columns: minmax(0, 1fr) minmax(200px, 240px) auto; } .nxsk-loc { grid-column: 1; grid-row: 2; } }
 @container (max-width: 760px) { .nxsk-card { grid-template-columns: minmax(0, 1fr); padding: 16px; } .nxsk-loc { grid-row: auto; display: flex; flex-wrap: wrap; gap: 2px 14px; justify-content: space-between; } .nxsk-loc small { display: inline; } .nxsk-rowacts { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 44px; } .nxsk-rowacts .nxsk-btn:not(.ic) { padding-inline: 8px; } }
 
 .nxsk-pager { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; font-size: 13.5px; color: var(--nx-muted); }
@@ -173,7 +172,7 @@
 
 /* ชั้นวาง = กล่องเดียว คั่นด้วยเส้น (แถวเตี้ยลง เห็นได้มากขึ้นในจอเดียว) */
 .nxsk-shelf { gap: 0; border: 1px solid var(--nx-line); border-radius: 16px; background: var(--nx-surface); }
-.nxsk-card { grid-template-columns: 28px minmax(0, 1fr) minmax(240px, 300px) minmax(0, 150px) auto; gap: 6px 20px; padding: 12px 16px; border: 0; border-top: 1px solid var(--nx-line); border-radius: 0; background: none; }
+.nxsk-card { grid-template-columns: 28px minmax(0, 1fr) minmax(200px, 280px) minmax(0, 140px) auto; gap: 6px 20px; padding: 12px 16px; border: 0; border-top: 1px solid var(--nx-line); border-radius: 0; background: none; }
 .nxsk-card:first-child { border-top: 0; border-radius: 16px 16px 0 0; }
 .nxsk-card:last-child { border-radius: 0 0 16px 16px; }
 .nxsk-card:hover { background: rgb(var(--nx-w) / .03); }
@@ -193,7 +192,7 @@
 .nxsk-card.low .nxsk-bul, .nxsk-now.low .nxsk-bul { --f: var(--nx-warn); } .nxsk-card.out .nxsk-bul, .nxsk-now.out .nxsk-bul { --f: var(--nx-crit); }
 .nxsk-bl { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; color: var(--nx-muted); font-variant-numeric: tabular-nums; }
 .nxsk-bl b { font-weight: 500; color: var(--nx-soft); }
-@container (max-width: 1100px) { .nxsk-card { grid-template-columns: 28px minmax(0, 1fr) minmax(220px, 260px) auto; } .nxsk-loc { grid-column: 2; grid-row: 2; display: flex; gap: 14px; } .nxsk-loc small { display: inline; } }
+@container (max-width: 940px) { .nxsk-card { grid-template-columns: 28px minmax(0, 1fr) minmax(220px, 260px) auto; } .nxsk-loc { grid-column: 2; grid-row: 2; display: flex; gap: 14px; } .nxsk-loc small { display: inline; } }
 @container (max-width: 760px) {
   .nxsk-card { grid-template-columns: 28px minmax(0, 1fr); padding: 14px 14px; }
   .nxsk-chk { grid-row: 1; align-self: start; }
@@ -254,3 +253,29 @@ button.nxsk-kv[aria-pressed="true"] b { text-decoration: underline; text-underli
 .nxsk-unl a { color: inherit; text-underline-offset: 3px; }
 .nxsk-sub { padding: 14px 18px 10px; font-size: 14px; color: var(--nx-soft); border-top: 1px solid var(--nx-line); }
 .nxsk-sub b { color: var(--nx-text); font-weight: 500; }
+
+/* บัตรของรายการ: การ์ดข้าง (ตัวเลือกอื่น ราคาแต่ละร้าน อุปกรณ์ที่ขึ้นทะเบียน QR) */
+.nxsk-side-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; }
+.nxsk-side-card h2 { margin-bottom: 10px; }
+.nxsk-li { display: flex; gap: 14px; align-items: center; justify-content: space-between; min-height: 48px; padding: 8px 0; border-top: 1px solid var(--nx-line); font-size: 14.5px; color: inherit; text-decoration: none; }
+a.nxsk-li:hover b { text-decoration: underline; text-underline-offset: 3px; }
+.nxsk-li b { display: block; font-weight: 500; overflow-wrap: anywhere; }
+.nxsk-li small { display: block; font-size: 13px; color: var(--nx-muted); }
+.nxsk-li > span:last-child { flex: none; text-align: right; font-variant-numeric: tabular-nums; }
+.nxsk-lseg button { min-height: 44px; }
+.nxsk-lseg i { font-style: normal; margin-left: 6px; font-size: 13px; opacity: .75; }
+/* ตัวควบคุมกลางที่ยังเขียนด้วย token ของธีมเดิม (รูปของรายการ ปุ่ม QR) — ตั้งค่า token ใหม่เป็นสีกลางเฉพาะในกล่องนี้ แบบเดียวกับหน้าต่างใน nx-theme.css */
+.nxsk-legacy {
+  --primary: 220 22% 11%; --primary-foreground: 0 0% 100%; --primary-soft: 220 22% 11%; --primary-bright: 220 22% 11%;
+  --ring: 216 76% 46%; --accent-foreground: 220 22% 11%;
+  --card: 0 0% 100%; --popover: 0 0% 100%; --background: 216 24% 96%;
+  --foreground: 216 25% 8%; --card-foreground: 216 25% 8%; --muted-foreground: 217 13% 39%;
+  --border: 220 14% 84%; --border-strong: 220 12% 70%; --input: 220 12% 62%;
+}
+.dark .nxsk-legacy {
+  --primary: 220 10% 96%; --primary-foreground: 220 22% 8%; --primary-soft: 220 10% 96%; --primary-bright: 220 10% 96%;
+  --ring: 213 94% 68%; --accent-foreground: 220 10% 96%;
+  --card: 220 12% 9%; --popover: 220 12% 9%; --background: 220 14% 4%;
+  --foreground: 220 10% 96%; --card-foreground: 220 10% 96%; --muted-foreground: 222 7% 57%;
+  --border: 220 6% 22%; --border-strong: 220 6% 32%; --input: 220 6% 38%;
+}

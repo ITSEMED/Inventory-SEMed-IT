@@ -201,7 +201,10 @@ export function StockNxView({
   }
 
   const orderPicked = reorder.rows.filter((r) => r.suggested > 0 && !skipped.has(r.stockItemId));
-  const orderSum = orderPicked.reduce((s, r) => s + r.suggested * (r.lastUnitPrice ?? 0), 0);
+  // ราคาสำหรับประมาณยอด: ราคาที่รับเข้าครั้งล่าสุด ถ้าไม่มี (รับเข้าโดยไม่ระบุร้าน) ใช้ราคาต่อหน่วยที่ตั้งไว้ในรายการ
+  const priceById = useMemo(() => new Map(rows.map((r) => [r.id, r.unitPrice])), [rows]);
+  const priceOf = (r: ReorderRow) => r.lastUnitPrice ?? priceById.get(r.stockItemId) ?? null;
+  const orderSum = orderPicked.reduce((s, r) => s + r.suggested * (priceOf(r) ?? 0), 0);
   const filterName: Partial<Record<StockFilter, string>> = { ok: "มีของพอ", low: "ถึงจุดสั่งซื้อ", out: "หมด", noreorder: "ยังไม่ตั้งจุดสั่งซื้อ", all: "ทั้งหมด" };
   const seg = (k: StockLevel, label: string) => counts[k] > 0 && (
     <button type="button" className={`nxsk-seg ${k}`} style={{ ["--n" as string]: counts[k] }} aria-pressed={view === "shelf" && filter === k} onClick={() => pickFilter(k)}>
@@ -362,8 +365,8 @@ export function StockNxView({
                   </div>
                   <div className="q">{r.suggested > 0 ? <><b>{r.suggested.toLocaleString()}</b> {r.unit}<small>ควรสั่ง</small></> : <small>ยังไม่ได้ตั้งจุดสั่งซื้อ จึงคิดยอดให้ไม่ได้</small>}</div>
                   <div className="p">
-                    {r.suggested > 0 && r.lastUnitPrice != null
-                      ? <>{formatCurrency(r.suggested * r.lastUnitPrice)}<small>{formatCurrency(r.lastUnitPrice)} / {r.unit}{r.lastVendor ? ` · ${r.lastVendor}` : ""}</small></>
+                    {r.suggested > 0 && priceOf(r) != null
+                      ? <>{formatCurrency(r.suggested * priceOf(r)!)}<small>{formatCurrency(priceOf(r)!)} / {r.unit}{r.lastVendor ? ` · ${r.lastVendor}` : ""}</small></>
                       : <small>{r.lastVendor ?? "ยังไม่มีราคา"}</small>}
                   </div>
                   <button type="button" className="nxsk-btn sm" aria-label={`รับเข้า ${r.name}`} onClick={() => setReceiving(r)}><ArrowDown aria-hidden="true" />รับ</button>
@@ -372,7 +375,7 @@ export function StockNxView({
             })}
             {reorder.rows.length > 0 && (
               <div className="nxsk-ofoot">
-                <span>เลือก <b>{orderPicked.length.toLocaleString()}</b> รายการ · ประมาณ <b>{formatCurrency(orderSum)}</b> จากราคาครั้งล่าสุด</span>
+                <span>เลือก <b>{orderPicked.length.toLocaleString()}</b> รายการ · ประมาณ <b>{formatCurrency(orderSum)}</b> จากราคาล่าสุดของรายการ</span>
                 <button type="button" className="nxsk-btn" disabled={orderPicked.length === 0} onClick={() => exportPr(orderPicked)}>ส่งออกใบขอซื้อ (Excel)</button>
               </div>
             )}
