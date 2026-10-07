@@ -1,0 +1,247 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>สติ๊กเกอร์ PM nx</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&family=Sarabun:wght@400;600&display=swap">
+<style>
+/* แบบ A "ม้วนที่จะพิมพ์"
+   งานของหน้านี้คือ พิมพ์สติ๊กเกอร์ QR เป็นชุด แล้วเดินไปติดที่เครื่อง (ติดครั้งเดียวตลอดอายุเครื่อง) คนเปิดหน้านี้ถาม 3 อย่าง:
+     1. ยังเหลือเครื่องไหนที่ไม่มีสติ๊กเกอร์ อยู่แผนกไหน/ที่ไหน → รายการจัดกลุ่มตามแผนก หมวด หรือที่ตั้ง แต่ละกลุ่มบอก "ยังไม่พิมพ์ n จาก m"
+     2. รอบนี้จะพิมพ์อะไร กี่ดวง ใช้ม้วนกี่แถว             → การ์ด "ม้วนที่จะพิมพ์" ทางขวา วาดดวงจริงตามสัดส่วน 40×30 มม. 2 ดวงต่อแถว
+     3. ดวงเดียวที่ชำรุดจะพิมพ์ซ้ำ / QR พาไปหน้าไหน        → ปุ่มท้ายแถวของแต่ละเครื่อง
+   ติ๊กทั้งกลุ่มได้จากหัวกลุ่ม (เลือกเฉพาะเครื่องที่ยังไม่เคยพิมพ์) จำนวนดวงเป็นเลขคี่ = แถวสุดท้ายของม้วนเหลือว่าง 1 ช่อง บอกไว้ก่อนพิมพ์ */
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; }
+:root.dark { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding-inline: 16px; padding-block: 16px 56px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/*__NX_THEME__*/
+/*__NX_REQ__*/
+/*__NX_RP__*/
+/*__NX_PM__*/
+
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; max-width: 1560px; margin: 0 auto 14px; }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); max-width: 76ch; line-height: 1.6; }
+.mk-bar p b { color: var(--nx-text); font-weight: 500; }
+.mk-bar button { font: inherit; color: inherit; cursor: pointer; background: none; border: 0; }
+.mk-ctl { display: flex; gap: 8px; flex-wrap: wrap; }
+.mk-frame.on { display: grid; grid-template-columns: 272px minmax(0, 1fr); }
+.mk-side { display: none; }
+.mk-frame.on .mk-side { display: block; border-right: 1px solid var(--nx-line); color: var(--nx-muted); font-size: 13px; padding: 20px; }
+@media (max-width: 900px) { .mk-frame.on { display: block; } .mk-frame.on .mk-side { display: none; } }
+.nxr-bg { background: radial-gradient(70% 380px at 50% 0, var(--nx-halo), transparent 72%); }
+
+/*__NXLB_START__*/
+/*
+ * พิมพ์สติ๊กเกอร์ QR ของ PM — ธีม nx · ตัวย่อ nxlb-
+ * ใช้คู่กับ nx-theme.css + nx-requests.css (.nxr ราก/ปุ่ม/ค้นหา/ป้าย) + nx-repair-report.css (.nxrp-title) + nx-pm.css (.nxpm-panel)
+ * เลย์เอาต์ใช้ @container nxr (ความกว้างเนื้อหา) · กริดทุกตัวเป็น minmax(0, …)
+ */
+.nasx .nxlb .nxr-btn { min-height: 44px; padding: 0 16px; font-size: 13.5px; text-decoration: none; }
+.nxlb-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.nxlb-tools { display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: center; }
+.nxlb-tools .nxr-search { flex: 1 1 240px; } .nxlb-tools .nxr-search input { height: 44px; }
+.nasx .nxlb .nx-seg button { min-height: 44px; }
+.nxlb-seg { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13.5px; color: var(--nx-muted); }
+.nxlb-filt { display: flex; flex-wrap: wrap; gap: 8px; }
+.nasx .nxlb-filt button { min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--nx-line-hi); font-size: 13.5px; color: var(--nx-soft); white-space: nowrap; }
+.nasx .nxlb-filt button b { margin-left: 6px; font-weight: 500; color: var(--nx-text); font-variant-numeric: tabular-nums; }
+.nasx .nxlb-filt button:hover { background: rgb(var(--nx-w) / 0.07); }
+.nasx .nxlb-filt button[aria-pressed="true"] { background: var(--nx-inv); border-color: var(--nx-inv); color: var(--nx-inv-text); }
+.nasx .nxlb-filt button[aria-pressed="true"] b { color: inherit; }
+
+.nxlb-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 400px); gap: 20px; align-items: start; }
+
+/* ── รายการเครื่อง จัดกลุ่ม ── */
+.nxlb-g { border-top: 1px solid var(--nx-line); }
+.nxlb-g:first-child { border-top: 0; }
+.nxlb-gh { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 0 8px; padding: 6px 12px 6px 8px; }
+.nasx .nxlb-gt, .nxlb-gt { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 150px) 20px; align-items: center; gap: 4px 16px; min-height: 60px; padding: 8px; border-radius: 14px; font: inherit; text-align: left; color: var(--nx-text); cursor: pointer; }
+.nxlb-gt:hover { background: rgb(var(--nx-w) / 0.05); }
+.nxlb-gt .nm { display: grid; gap: 2px; min-width: 0; }
+.nxlb-gt .nm b { font-weight: 500; font-size: 15px; overflow-wrap: anywhere; }
+.nxlb-gt .nm span { font-size: 13px; color: var(--nx-muted); font-variant-numeric: tabular-nums; }
+.nxlb-gt > svg { width: 16px; height: 16px; color: var(--nx-muted); transition: rotate .2s; }
+.nxlb-gt[aria-expanded="true"] > svg { rotate: 180deg; }
+/* สัดส่วนที่พิมพ์แล้วของกลุ่ม */
+.nxlb-prop { display: block; height: 6px; border-radius: 999px; background: rgb(var(--nx-w) / 0.1); overflow: hidden; }
+.nxlb-prop u { display: block; height: 100%; width: var(--p); border-radius: inherit; background: var(--nx-ok); }
+/* กล่องติ๊ก */
+.nasx .nxlb-ck, .nxlb-ck { display: inline-grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; cursor: pointer; }
+.nxlb-ck::before { content: ""; width: 20px; height: 20px; border-radius: 7px; border: 1.5px solid var(--nx-soft); background: transparent center / 14px no-repeat; transition: background-color .15s, border-color .15s; }
+.nxlb-ck:hover::before { border-color: var(--nx-text); }
+.nxlb-ck[aria-checked="true"]::before, .nxlb-ck[aria-checked="mixed"]::before { background-color: var(--nx-inv); border-color: var(--nx-inv); }
+.nxlb-ck[aria-checked="true"]::before { background-image: var(--nxlb-tick); }
+.nxlb-ck[aria-checked="mixed"]::before { background-image: var(--nxlb-dash); }
+.nxlb { --nxlb-tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12.5 4.5 4.5L19 7.5'/%3E%3C/svg%3E"); --nxlb-dash: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3.2' stroke-linecap='round'%3E%3Cpath d='M6 12h12'/%3E%3C/svg%3E"); }
+:root.dark .nxlb { --nxlb-tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23060709' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12.5 4.5 4.5L19 7.5'/%3E%3C/svg%3E"); --nxlb-dash: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23060709' stroke-width='3.2' stroke-linecap='round'%3E%3Cpath d='M6 12h12'/%3E%3C/svg%3E"); }
+.nxlb-pick { font-size: 13px; color: var(--nx-muted); white-space: nowrap; padding-right: 8px; }
+.nxlb-rows { padding: 0 12px 10px 8px; }
+.nxlb-row { display: grid; grid-template-columns: 44px minmax(0, 1.1fr) minmax(0, 1fr) auto auto; align-items: center; gap: 4px 12px; min-height: 56px; padding: 4px 0; border-top: 1px solid var(--nx-line); }
+.nxlb-row .who { display: grid; gap: 1px; min-width: 0; cursor: pointer; }
+.nxlb-row .who b { font-weight: 400; font-size: 15px; overflow-wrap: anywhere; }
+.nxlb-row .who code { font-family: var(--font-geist-mono), monospace; font-size: 12.5px; color: var(--nx-soft); }
+.nxlb-row .at { font-size: 13.5px; color: var(--nx-muted); min-width: 0; overflow-wrap: anywhere; }
+.nxlb-row .st { font-size: 13px; color: var(--nx-muted); white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; }
+.nxlb-row .st.done { color: var(--nx-soft); }
+.nxlb-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--c); flex: none; }
+.nxlb-ops { display: flex; gap: 4px; }
+.nasx .nxlb-ic, .nxlb-ic { display: inline-grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--nx-line); color: var(--nx-soft); cursor: pointer; }
+.nxlb-ic:hover { background: rgb(var(--nx-w) / 0.07); color: var(--nx-text); }
+.nxlb-ic svg { width: 16px; height: 16px; }
+.nasx .nxlb-more, .nxlb-more { width: 100%; min-height: 44px; margin-top: 4px; border-radius: 12px; border: 1px dashed var(--nx-line-hi); font: inherit; font-size: 13.5px; color: var(--nx-soft); cursor: pointer; }
+.nxlb-more:hover { background: rgb(var(--nx-w) / 0.05); color: var(--nx-text); }
+.nxlb-none { padding: 40px 20px; text-align: center; font-size: 14px; color: var(--nx-muted); }
+.nxlb-none b { display: block; margin-bottom: 4px; font-weight: 500; color: var(--nx-text); }
+
+/* ── ม้วนที่จะพิมพ์ ── */
+.nxlb-tray { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; position: sticky; top: 16px; }
+.nxlb-tray h2 { margin: 0; font-size: 14px; font-weight: 500; color: var(--nx-muted); }
+.nxlb-count { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 14px; }
+.nxlb-count b { font-weight: 200; font-size: 64px; line-height: .95; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
+.nxlb-count b small { margin-left: 8px; font-size: 18px; font-weight: 300; letter-spacing: 0; color: var(--nx-soft); }
+.nxlb-count span { font-size: 14px; color: var(--nx-muted); line-height: 1.5; }
+.nxlb-count span b { all: unset; font-weight: 500; color: var(--nx-text); }
+/* ม้วน: กระดาษขาวเสมอ (เป็นภาพของงานพิมพ์ ไม่ตามโหมดสี) — 1 มม. = --mm */
+.nxlb-roll { --mm: 4.2px; display: grid; gap: calc(var(--mm) * 1.5); justify-content: center; padding: 14px 0 0; border-radius: 16px; background: repeating-linear-gradient(180deg, rgb(var(--nx-w) / 0.05) 0 1px, transparent 1px 9px); overflow: hidden; }
+.nxlb-strip { display: grid; grid-template-columns: repeat(2, calc(var(--mm) * 40)); height: calc(var(--mm) * 30); border-radius: calc(var(--mm) * 1.2); background: #fbfbf8; color: #111418; box-shadow: var(--nx-sh-1); }
+.nxlb-strip.cut { height: calc(var(--mm) * 13); border-bottom-left-radius: 0; border-bottom-right-radius: 0; overflow: hidden; opacity: .55; }
+.nxlb-lab { display: grid; grid-template-columns: calc(var(--mm) * 16) minmax(0, 1fr); gap: calc(var(--mm) * 2); align-items: center; padding: calc(var(--mm) * 2); min-width: 0; font-family: "Sarabun", "Noto Sans Thai", sans-serif; }
+.nxlb-lab + .nxlb-lab { border-left: 1px dashed #c9ccd2; }
+.nxlb-lab svg { width: calc(var(--mm) * 16); height: calc(var(--mm) * 16); display: block; }
+.nxlb-lab div { display: grid; align-content: center; min-width: 0; height: calc(var(--mm) * 26); overflow: hidden; }
+.nxlb-lab b { font-size: calc(var(--mm) * 3); font-weight: 600; line-height: 1.15; }
+.nxlb-lab span { font-size: calc(var(--mm) * 2.3); line-height: 1.2; overflow-wrap: anywhere; }
+.nxlb-lab em { margin-top: calc(var(--mm) * 0.7); font-style: normal; font-size: calc(var(--mm) * 1.95); line-height: 1.2; color: #6b7280; }
+.nxlb-lab.blank { display: grid; place-items: center; grid-template-columns: minmax(0, 1fr); font-family: inherit; font-size: 12.5px; color: #8a8f98; }
+.nxlb-rest { margin: 0; text-align: center; font-size: 13.5px; color: var(--nx-muted); }
+.nxlb-mix { display: flex; flex-wrap: wrap; gap: 6px; }
+.nxlb-do { display: grid; gap: 8px; }
+.nasx .nxlb .nxlb-do .nxr-btn { width: 100%; min-height: 48px; font-size: 14.5px; }
+.nxlb-do div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.nxlb-note { margin: 0; padding-top: 14px; border-top: 1px solid var(--nx-line); font-size: 13.5px; line-height: 1.6; color: var(--nx-muted); }
+.nxlb-note b { font-weight: 500; color: var(--nx-text); }
+.nxlb-bar { display: none; }
+
+@container nxr (max-width: 980px) {
+  .nxlb-cols { grid-template-columns: minmax(0, 1fr); }
+  .nxlb-tray { position: static; order: -1; }
+  .nxlb-row { grid-template-columns: 44px minmax(0, 1fr) auto; }
+  .nxlb-row .at { grid-column: 2; grid-row: 2; } .nxlb-row .st { grid-column: 2; grid-row: 3; padding-bottom: 6px; }
+  .nxlb-row .nxlb-ops { grid-column: 3; grid-row: 1 / span 3; flex-direction: column; }
+  .nxlb-row .nxlb-ck { grid-row: 1 / span 3; align-self: start; }
+  .nasx .nxlb-gt { grid-template-columns: minmax(0, 1fr) 20px; } .nxlb-gt .nxlb-prop { grid-column: 1; grid-row: 2; }
+  .nxlb-pick { display: none; }
+}
+@container nxr (max-width: 640px) {
+  .nxlb-roll { --mm: 3.5px; }
+  .nxlb-tray .nxlb-do { display: none; }
+  /* จอแคบ: ปุ่มพิมพ์เกาะขอบล่าง (ของจริงต้อง portal ออกไป body และวางเหนือแถบเมนูล่างของแอป) */
+  .nxlb-bar { position: sticky; bottom: 8px; z-index: 3; display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 10px 10px 10px 18px; border-radius: 20px; border: 1px solid var(--nx-line-hi); background: var(--nx-surface); box-shadow: var(--nx-sh-pop); font-size: 14px; }
+  .nxlb-bar b { font-weight: 500; }
+  .nasx .nxlb .nxlb-bar .nxr-btn { min-height: 46px; padding: 0 22px; }
+}
+/*__NXLB_END__*/
+</style>
+
+<div class="nxs">
+  <div class="mk-bar">
+    <p><b style="color:var(--nx-info)">แบบ A</b> · <b>ม้วนที่จะพิมพ์</b> — ซ้ายคือเครื่องที่ยังไม่มีสติ๊กเกอร์ จัดกลุ่มตามแผนก หมวด หรือที่ตั้ง ติ๊กทั้งกลุ่มได้ · ขวาคือม้วนที่จะออกจากเครื่องพิมพ์ วาดตามสัดส่วนจริง 2 ดวงต่อแถว บอกจำนวนแถวและช่องว่างที่เหลือก่อนพิมพ์</p>
+    <div class="mk-ctl">
+      <div class="nx-seg" role="group" aria-label="ชุดที่เลือก"><button type="button" id="d-some" aria-pressed="true">เลือกไว้ 15 เครื่อง</button><button type="button" id="d-none" aria-pressed="false">ยังไม่เลือก</button></div>
+      <div class="nx-seg" role="group" aria-label="โหมดสี"><button type="button" id="m-light" aria-pressed="false">สว่าง</button><button type="button" id="m-dark" aria-pressed="true">มืด</button></div>
+      <div class="nx-seg" role="group" aria-label="กรอบแอป"><button type="button" id="fr" aria-pressed="false">ดูในกรอบแอป (เมนู 272px)</button></div>
+    </div>
+  </div>
+  <div class="mk-frame" id="frame">
+    <aside class="mk-side" aria-hidden="true">แถบเมนูของแอป<br>(กว้าง 272px)</aside>
+    <div class="nasx nxr-bg">
+      <div class="nxr nxrp nxpm nxlb">
+        <div class="nxr-wrap" id="page"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id),R=document.documentElement;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const I=p=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+p+'</svg>';
+const ICON={left:I('<path d="m15 18-6-6 6-6"/>'),down:I('<path d="m6 9 6 6 6-6"/>'),print:I('<path d="M6 9V3h12v6M6 18H4v-7h16v7h-2M8 14h8v7H8z"/>'),dl:I('<path d="M12 3v12m0 0-4-4m4 4 4-4M4 19h16"/>'),ext:I('<path d="M14 4h6v6M20 4l-9 9M18 13v6H5V6h6"/>'),search:I('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>')};
+
+// ── ข้อมูลจริงจากระบบ ณ 7 ต.ค. 2569: 335 เครื่อง (หมวด 01/10/11/12/13/14 ที่ยังใช้งาน) · [รหัส, ชื่อ, ที่ตั้ง, หมวด, แผนก, เคยพิมพ์] ──
+const RAW=/*__DATA__*/[];
+const CAT={"01":"เครื่องคอมพิวเตอร์","10":"ระบบควบคุมการเข้าออก","11":"Access Point Wifi","12":"กล้องวงจรปิด","13":"อุปกรณ์เครือข่าย","14":"เครื่องพิมพ์"};
+const A=RAW.map(r=>({id:r[0],name:r[1],loc:r[2],cat:r[3],dept:r[4],done:!!r[5]}));
+const BY={dept:["แผนก",a=>a.dept||"ไม่ระบุแผนก"],cat:["หมวด",a=>CAT[a.cat]],loc:["ที่ตั้ง",a=>a.loc||"ไม่ระบุที่ตั้ง"]};
+const FILT=[["todo","ยังไม่เคยพิมพ์",a=>!a.done],["done","เคยพิมพ์แล้ว",a=>a.done],["all","ทั้งหมด",()=>true]];
+const PAGE=12;
+
+let by="dept",filt="todo",q="",sel=new Set(),open=new Set(["รังสีวิทยา"]),more={};
+const preset=()=>{sel=new Set(A.filter(a=>a.dept==="รังสีวิทยา"&&!a.done).map(a=>a.id))};preset();
+
+// ภาพแทน QR สำหรับตัวอย่าง (รหัสจริงออกตอนกดพิมพ์ครั้งแรก) — ลายคงที่ต่อรหัสอุปกรณ์
+function qr(seed){let h=2166136261;for(const c of seed)h=Math.imul(h^c.charCodeAt(0),16777619)>>>0;const n=21;let d="";
+ const fin=(x,y)=>(x<7&&y<7)||(x>n-8&&y<7)||(x<7&&y>n-8);
+ for(let y=0;y<n;y++)for(let x=0;x<n;x++){if(fin(x,y))continue;h=Math.imul(h^(x*31+y),16777619)>>>0;if(h&1)d+="M"+x+" "+y+"h1v1h-1z"}
+ const eye=(x,y)=>'<path d="M'+x+" "+y+'h7v7h-7z" fill="#111418"/><path d="M'+(x+1)+" "+(y+1)+'h5v5h-5z" fill="#fbfbf8"/><path d="M'+(x+2)+" "+(y+2)+'h3v3h-3z" fill="#111418"/>';
+ return '<svg viewBox="-1 -1 '+(n+2)+" "+(n+2)+'" aria-hidden="true"><path d="'+d+'" fill="#111418"/>'+eye(0,0)+eye(n-7,0)+eye(0,n-7)+'</svg>'}
+// ชื่อบนดวง: ตามของจริง (pm-label-pdf.tsx) เครื่องที่ไม่มีชื่อพิมพ์รหัสซ้ำ — ตัดไว้ 2 บรรทัด
+const lab=a=>a?'<div class="nxlb-lab">'+qr(a.id)+'<div><b>'+esc(a.id)+'</b><span>'+esc((a.name||a.id).slice(0,24))+'</span><em>สแกนดูประวัติ<br>การตรวจเช็ค</em></div></div>':'<div class="nxlb-lab blank">ช่องว่าง</div>';
+
+function tray(){const list=A.filter(a=>sel.has(a.id)),n=list.length,rows=Math.ceil(n/2),odd=n%2===1;
+ const sample=n?list:[A.find(a=>!a.done)];
+ let roll='<div class="nxlb-strip">'+lab(sample[0])+lab(sample[1]||null)+'</div>';
+ if(n>2)roll+='<div class="nxlb-strip">'+lab(list[2])+lab(list[3]||null)+'</div>';
+ if(n>4)roll+='<div class="nxlb-strip cut">'+lab(list[4])+lab(list[5]||null)+'</div>';
+ const mix={};list.forEach(a=>{const k=BY[by][1](a);mix[k]=(mix[k]||0)+1});
+ return '<aside class="nx-card nxlb-tray nx-still" aria-label="ม้วนที่จะพิมพ์"><h2>'+(n?"ม้วนที่จะพิมพ์":"ตัวอย่างสติ๊กเกอร์")+'</h2>'
+  +'<div class="nxlb-count"><b>'+n+'<small>ดวง</small></b><span>'+(n?'ใช้ม้วน <b>'+rows+' แถว</b>'+(odd?'<br>แถวสุดท้ายเหลือว่าง 1 ช่อง':'<br>เต็มทุกแถว'):'ติ๊กเครื่องจากรายการ<br>หรือติ๊กทั้งกลุ่มที่หัวกลุ่ม')+'</span></div>'
+  +'<div class="nxlb-roll" role="img" aria-label="'+(n?"ภาพม้วนสติ๊กเกอร์ "+rows+" แถว แถวละ 2 ดวง":"ภาพตัวอย่างสติ๊กเกอร์ 1 ดวง")+'">'+roll+'</div>'
+  +(n>6?'<p class="nxlb-rest">และอีก '+(rows-3)+' แถว</p>':'')
+  +(n?'<div class="nxlb-mix">'+Object.keys(mix).sort((a,b)=>mix[b]-mix[a]).slice(0,6).map(k=>'<span class="nxr-tag">'+esc(k)+' '+mix[k]+'</span>').join("")+'</div>':'')
+  +'<div class="nxlb-do"><button type="button" class="nxr-btn pri">'+ICON.print+(n?'พิมพ์ '+n+' ดวง':'พิมพ์')+'</button><div><button type="button" class="nxr-btn">'+ICON.dl+'ดาวน์โหลด PDF</button><button type="button" class="nxr-btn" data-clear'+(n?"":" disabled")+'>ล้างที่เลือก</button></div></div>'
+  +'<p class="nxlb-note">ม้วน <b>80 × 30 มม.</b> แบ่ง 2 ดวงต่อแถว · ตั้งเครื่องพิมพ์ที่ <b>ขนาดจริง 100%</b> ให้ตรงรอยปรุ · พิมพ์แล้วเครื่องจะถูกนับเป็น "เคยพิมพ์แล้ว"</p></aside>'}
+
+function listPanel(){const f=FILT.find(x=>x[0]===filt)[2],ql=q.trim().toLowerCase();
+ const rows=A.filter(a=>f(a)&&(!ql||(a.id+" "+a.name+" "+a.loc+" "+a.dept+" "+CAT[a.cat]).toLowerCase().includes(ql)));
+ if(!rows.length)return '<div class="nxlb-none"><b>'+(filt==="todo"&&!ql?"ทุกเครื่องมีสติ๊กเกอร์แล้ว":"ไม่พบเครื่องที่ตรงกับตัวกรอง")+'</b>'+(ql?"ลองค้นด้วยรหัสอุปกรณ์ ชื่อเครื่อง หรือที่ตั้ง":"สลับไปดู \"เคยพิมพ์แล้ว\" เพื่อพิมพ์ซ้ำดวงที่ชำรุด")+'</div>';
+ const key=BY[by][1],groups=new Map();rows.forEach(a=>{const k=key(a);(groups.get(k)||groups.set(k,[]).get(k)).push(a)});
+ const order=[...groups.keys()].sort((a,b)=>groups.get(b).length-groups.get(a).length||a.localeCompare(b,"th"));
+ return order.map(k=>{const g=groups.get(k),whole=A.filter(a=>key(a)===k),doneN=whole.filter(a=>a.done).length;
+  const pickable=g.filter(a=>!a.done),target=pickable.length?pickable:g,picked=target.filter(a=>sel.has(a.id)).length;
+  const state=picked===0?"false":picked===target.length?"true":"mixed",on=open.has(k)||!!ql,lim=more[k]||PAGE;
+  let h='<div class="nxlb-g"><div class="nxlb-gh"><button type="button" class="nxlb-ck" role="checkbox" aria-checked="'+state+'" data-gck="'+esc(k)+'" aria-label="เลือก'+(pickable.length?"เครื่องที่ยังไม่เคยพิมพ์":"ทุกเครื่อง")+'ของ '+esc(k)+' '+target.length+' เครื่อง"></button>'
+   +'<button type="button" class="nxlb-gt" data-g="'+esc(k)+'" aria-expanded="'+on+'"><span class="nm"><b>'+esc(k)+'</b><span>ยังไม่พิมพ์ '+(whole.length-doneN)+' จาก '+whole.length+' เครื่อง</span></span><span class="nxlb-prop" role="img" aria-label="พิมพ์แล้ว '+doneN+' จาก '+whole.length+'" style="--p:'+(doneN/whole.length*100)+'%"><u></u></span>'+ICON.down+'</button>'
+   +'<span class="nxlb-pick">'+(picked?'เลือกแล้ว '+picked:'')+'</span></div>';
+  if(on){h+='<div class="nxlb-rows">'+g.slice(0,lim).map(a=>'<div class="nxlb-row"><button type="button" class="nxlb-ck" role="checkbox" aria-checked="'+sel.has(a.id)+'" data-ck="'+a.id+'" aria-label="เลือก '+esc(a.id)+' '+esc(a.name)+'"></button>'
+    +'<span class="who" data-ck="'+a.id+'"><b>'+esc(a.name||(by==="cat"?"ไม่มีชื่อเครื่อง":CAT[a.cat]))+'</b><code translate="no">'+a.id+'</code></span>'
+    +'<span class="at">'+esc([by!=="loc"?a.loc:"",by!=="dept"?a.dept:"",by==="loc"||(a.name&&by!=="cat")?CAT[a.cat]:""].filter(Boolean).join(" · ")||"ไม่ระบุที่ตั้ง")+'</span>'
+    +'<span class="st'+(a.done?" done":"")+'"><i class="nxlb-dot" style="--c:var('+(a.done?"--nx-ok":"--nx-muted")+')"></i>'+(a.done?"เคยพิมพ์แล้ว":"ยังไม่เคยพิมพ์")+'</span>'
+    +'<span class="nxlb-ops"><button type="button" class="nxlb-ic" aria-label="พิมพ์สติ๊กเกอร์ '+a.id+' ดวงเดียว">'+ICON.print+'</button><button type="button" class="nxlb-ic" aria-label="เปิดหน้าที่ QR ของ '+a.id+' พาไป">'+ICON.ext+'</button></span></div>').join("")
+    +(g.length>lim?'<button type="button" class="nxlb-more" data-more="'+esc(k)+'">แสดงอีก '+Math.min(PAGE*2,g.length-lim)+' จาก '+(g.length-lim)+' เครื่อง</button>':'')+'</div>'}
+  return h+'</div>'}).join("")}
+
+function page(){const todo=A.filter(a=>!a.done).length;
+ let h='<div class="nxrp-title"><div><h1>สติ๊กเกอร์ QR ของ PM</h1><p><b>'+todo+'</b> จาก <b>'+A.length+'</b> เครื่องยังไม่เคยพิมพ์ · ติดครั้งเดียวตลอดอายุเครื่อง</p></div><div class="nxlb-acts"><a class="nxr-btn" href="#">'+ICON.left+'แผน PM</a></div></div>';
+ h+='<div class="nxlb-tools"><label class="nxr-search">'+ICON.search+'<input type="search" id="q" value="'+esc(q)+'" placeholder="ค้นหารหัส ชื่อเครื่อง ที่ตั้ง หรือแผนก" aria-label="ค้นหาเครื่อง"></label>'
+  +'<div class="nxlb-filt" role="group" aria-label="กรองตามสติ๊กเกอร์">'+FILT.map(([k,l,fn])=>'<button type="button" data-f="'+k+'" aria-pressed="'+(filt===k)+'">'+l+'<b>'+A.filter(fn).length+'</b></button>').join("")+'</div>'
+  +'<div class="nxlb-seg"><span>จัดกลุ่มตาม</span><div class="nx-seg" role="group" aria-label="จัดกลุ่มตาม">'+Object.keys(BY).map(k=>'<button type="button" data-by="'+k+'" aria-pressed="'+(by===k)+'">'+BY[k][0]+'</button>').join("")+'</div></div></div>';
+ h+='<div class="nxlb-cols"><section class="nxpm-panel nx-still" aria-label="เครื่องที่พิมพ์สติ๊กเกอร์ได้">'+listPanel()+'</section>'+tray()+'</div>';
+ h+='<div class="nxlb-bar nx-still"><span>เลือกแล้ว <b>'+sel.size+' ดวง</b></span><button type="button" class="nxr-btn pri">'+ICON.print+'พิมพ์</button></div>';
+ return h}
+function render(keep){const y=window.scrollY;$("page").innerHTML=page();window.scrollTo(0,y);if(keep){const el=document.querySelector(keep);if(el){el.focus();const n=el.value.length;el.setSelectionRange(n,n)}}}
+$("page").addEventListener("click",e=>{const b=e.target.closest("[data-ck],[data-gck],[data-g],[data-f],[data-by],[data-more],[data-clear]");if(!b)return;if(b.matches("a"))e.preventDefault();const d=b.dataset;
+ if(d.ck){sel.has(d.ck)?sel.delete(d.ck):sel.add(d.ck)}
+ else if(d.gck!=null){const key=BY[by][1],f=FILT.find(x=>x[0]===filt)[2],g=A.filter(a=>key(a)===d.gck&&f(a)),p=g.filter(a=>!a.done),t=p.length?p:g,all=t.every(a=>sel.has(a.id));t.forEach(a=>all?sel.delete(a.id):sel.add(a.id))}
+ else if(d.g!=null){open.has(d.g)?open.delete(d.g):open.add(d.g)}
+ else if(d.f){filt=d.f}
+ else if(d.by){by=d.by;open=new Set();more={}}
+ else if(d.more!=null){more[d.more]=(more[d.more]||PAGE)+PAGE*2}
+ else if("clear" in d){sel=new Set()}
+ render()});
+$("page").addEventListener("input",e=>{if(e.target.id==="q"){q=e.target.value;render("#q")}});
+const setSel=some=>{some?preset():sel=new Set();if(some){open=new Set(["รังสีวิทยา"]);by="dept"}$("d-some").setAttribute("aria-pressed",some);$("d-none").setAttribute("aria-pressed",!some);render()};
+$("d-some").onclick=()=>setSel(true);$("d-none").onclick=()=>setSel(false);
+const setMode=dark=>{R.classList.toggle("dark",dark);$("m-dark").setAttribute("aria-pressed",dark);$("m-light").setAttribute("aria-pressed",!dark)};
+$("m-dark").onclick=()=>setMode(true);$("m-light").onclick=()=>setMode(false);
+$("fr").onclick=()=>{const on=$("frame").classList.toggle("on");$("fr").setAttribute("aria-pressed",on)};
+setMode(true);render();
+</script>
