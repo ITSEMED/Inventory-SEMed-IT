@@ -64,6 +64,70 @@ export function AssetTodo({ items }: { items: TodoItem[] }) {
   );
 }
 
+/** แถวของรายการ ชื่อช่อง → ค่า (`<dl className="nxai-kv">`) — `note` คือบรรทัดเล็กต่อท้ายค่า */
+export function Kv({ label, children, note }: { label: string; children: ReactNode; note?: ReactNode }) {
+  return (
+    <>
+      <dt>{label}</dt>
+      <dd>{typeof children === "string" || typeof children === "number" ? <span>{children}</span> : children}{note ? <small>{note}</small> : null}</dd>
+    </>
+  );
+}
+
+/** ค่าที่ยังไม่ได้กรอกของช่องทะเบียนหลัก — บอกตรง ๆ ไม่ซ่อนและไม่ขึ้นขีด */
+export function KvBlank({ label, note }: { label: string; note?: ReactNode }) {
+  return <Kv label={label} note={note}><span className="nxai-dim">ยังไม่ระบุ</span></Kv>;
+}
+
+/** การ์ดหนึ่งส่วนของแท็บ: หัวข้อ + บรรทัดสรุปด้านขวา */
+export function AssetSection({ title, note, children, id }: { title: string; note?: ReactNode; children: ReactNode; id?: string }) {
+  return (
+    <section className="nx-card nxai-sec" id={id} aria-label={title}>
+      <div className="nxai-sech"><h2>{title}</h2>{note ? <small>{note}</small> : null}</div>
+      {children}
+    </section>
+  );
+}
+
+export type HolderView = {
+  name: string; sub: string; photoUrl: string | null; active: boolean;
+  /** บรรทัดติดต่อ: รหัสพนักงาน โทร อีเมล จำนวนอุปกรณ์ที่ถือ — เฉพาะที่มีค่า */
+  facts: { label: string; value: string }[];
+};
+const initials = (name: string) => { const p = name.trim().split(/\s+/); return ((p[0]?.[0] ?? "") + (p[1]?.[0] ?? "")).toUpperCase() || "?"; };
+
+/** ผู้ถือครอง — พนักงานที่ผูกไว้ หรือชื่อที่พิมพ์ตอนเบิก (`typedName`) หรือไม่มี */
+export function AssetHolder({ holder, typedName }: { holder: HolderView | null; typedName: string | null }) {
+  return (
+    <AssetSection title="ผู้ถือครอง" note={holder && !holder.active ? "พนักงานคนนี้ปิดใช้งานแล้ว" : undefined}>
+      {holder ? (
+        <>
+          <div className="nxai-who">
+            {holder.photoUrl
+              // eslint-disable-next-line @next/next/no-img-element
+              ? <img className="nxai-av" src={holder.photoUrl} alt="" />
+              : <span className="nxai-av" aria-hidden="true">{initials(holder.name)}</span>}
+            <b>{holder.name}</b>
+            {holder.sub && <span>{holder.sub}</span>}
+          </div>
+          {holder.facts.length > 0 && (
+            <dl className="nxai-kv">{holder.facts.map((f) => <Kv key={f.label} label={f.label}>{f.value}</Kv>)}</dl>
+          )}
+          <div className="nxai-row"><Link className="nxai-btn sm" href="/settings?tab=emp">ดูทะเบียนพนักงาน</Link></div>
+        </>
+      ) : typedName ? (
+        <div className="nxai-who">
+          <span className="nxai-av" aria-hidden="true">{initials(typedName)}</span>
+          <b>{typedName}</b>
+          <span>ชื่อที่พิมพ์ไว้ตอนเบิก ไม่ได้ผูกกับทะเบียนพนักงาน</span>
+        </div>
+      ) : (
+        <p className="nxai-empty">ไม่มีผู้ถือครอง</p>
+      )}
+    </AssetSection>
+  );
+}
+
 function Node({ n }: { n: DeviceMap["left"][number] }) {
   return (
     <Link className="nxai-node" href={`/assets/item/${n.assetId}`}>

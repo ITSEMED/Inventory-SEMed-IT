@@ -524,7 +524,6 @@ const PALETTE_PENDING = new Set<string>([
   "src/app/report-issue/report-form.tsx",
   "src/components/assets/asset-card-grid.tsx",
   "src/components/assets/document-preview.tsx",
-  "src/components/assets/loanable-toggle.tsx",
   "src/components/kb/qr-button.tsx",
   "src/components/network/rack-cabinet.tsx",
   "src/components/network/rack-elevation.tsx",

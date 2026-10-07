@@ -232,3 +232,37 @@
 .nasx .nxai-acts button { min-height: 44px; height: auto; padding: 0 16px; border: 1px solid var(--nx-line-hi); border-radius: 22px; background: none; color: var(--nx-text); font-size: 14px; white-space: nowrap; }
 .nasx .nxai-acts button:hover { background: rgb(var(--nx-w) / .06); }
 .nasx .nxai-acts button svg { width: 16px; height: 16px; }
+
+/* ── แท็บ "ภาพรวม" (รอบที่ 2) ── แถบแท็บและเนื้อหาของแท็บอยู่ใน .nasx คนละก้อนกับส่วนบน: ตัด padding ที่ซ้อนกัน */
+.nasx.nxai-top { padding-bottom: 0; }
+.nasx.nxai-bar { padding-block: 0; }
+.nasx.nxai-pane { padding-top: 4px; }
+.nasx .nxai-tab { transition: background .2s, color .2s, border-color .2s; }
+/* ปุ่มของไดอะล็อกกลางที่วางในแถวปุ่มของการ์ด (ผูกอุปกรณ์) — แคปซูลของธีม สูง 44px เหมือนปุ่มในหัวหน้า */
+.nasx .nxai-row > button:not(.nxai-btn) { min-height: 44px; height: auto; padding: 0 14px; border: 1px solid var(--nx-line-hi); border-radius: 22px; background: none; color: var(--nx-text); font-size: 14px; white-space: nowrap; }
+.nasx .nxai-row > button:not(.nxai-btn):hover { background: rgb(var(--nx-w) / .06); }
+.nasx .nxai-btn:disabled { opacity: .5; cursor: default; }
+.nasx a.nxai-add:hover { color: var(--nx-text); }
+/* ค่าที่มีปุ่มต่อท้าย: รหัสลับ (แสดง/คัดลอก) */
+.nxai-rv { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; justify-content: space-between; width: 100%; min-width: 0; }
+.nxai-rv > .nxai-mono { overflow-wrap: anywhere; min-width: 0; }
+/* แถวเลือกห้อง: ช่องค้นหาเต็มความกว้างของค่า แล้วปุ่มอยู่บรรทัดถัดไป */
+.nxai-roomed { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; width: 100%; }
+.nxai-acc { display: grid; gap: 8px; padding-top: 14px; border-top: 1px solid var(--nx-line); font-size: 13.5px; }
+/* รูปประจำเครื่อง · รูปผู้ถือครอง */
+.nxai-photo { position: relative; aspect-ratio: 4 / 3; border-radius: 16px; overflow: hidden; border: 1px solid var(--nx-line); background: rgb(var(--nx-w) / .04); }
+.nxai-photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.nxai-photo-wait { position: absolute; inset: 0; display: grid; place-items: center; background: color-mix(in srgb, var(--nx-bg) 60%, transparent); }
+.nxai-photo-wait svg { width: 24px; height: 24px; }
+img.nxai-av { object-fit: cover; object-position: center top; }
+.nxai-who > b:last-child { grid-row: span 2; }
+/* หัวข้อย่อยในการ์ด (รหัสล็อกอิน · อินเทอร์เน็ต) และบรรทัดช่องที่ยังไม่ได้กรอก */
+.nasx .nxai-sub { margin: 6px 0 -4px; font-size: 13px; font-weight: 400; color: var(--nx-muted); }
+.nxai-rest { margin: 0; font-size: 13.5px; color: var(--nx-muted); line-height: 1.7; }
+/* ส่วนพับ: ข้อมูลจาก Agent ฉบับเต็ม (แผงเดิมของหน้า Agent — ยังเป็นธีมเดิม) */
+.nxai-fold > summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; cursor: pointer; list-style: none; font-size: 16px; font-weight: 500; }
+.nxai-fold > summary::-webkit-details-marker { display: none; }
+.nxai-fold > summary::after { content: ""; width: 8px; height: 8px; margin-right: 6px; border-right: 1.5px solid var(--nx-soft); border-bottom: 1.5px solid var(--nx-soft); rotate: 45deg; transition: rotate .2s; flex: none; }
+.nxai-fold[open] > summary::after { rotate: 225deg; }
+.nxai-fold > summary small { margin-left: auto; font-size: 13px; font-weight: 400; color: var(--nx-muted); }
+.nxai-foldb { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding-top: 14px; }

@@ -3,12 +3,12 @@ import { getExpenseCreateContext } from "@/lib/queries/expense-context";
 import { assetCategoryHref } from "@/lib/asset-category-routes";
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { Cpu, Monitor, Package, Zap, Link2, KeyRound, Globe, History, UserRound, HardHat, Wrench, Trash2 as Trash2Icon, Network as NetworkIcon } from "lucide-react";
+import { History, UserRound, HardHat, Wrench, Trash2 as Trash2Icon } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { getDepartments, getVendors, getComponentBrands, getComponentModels, getActiveEmployees, getAssetCategories, getItEmployees, getRoomsForSite, getUpsBatteryBrands } from "@/lib/lookups";
 import { needsRelation, type CategoryRelation } from "@/lib/assets/category-relations";
 import { PageShell } from "@/components/layout/page-shell";
-import { UrlTabs } from "@/components/ui/url-tabs";
+import { AssetItemTabs } from "@/components/assets/asset-item-tabs";
 import { VisibleOnce } from "@/components/ui/visible-once";
 import { Card } from "@/components/ui/card";
 import { AssetActions } from "@/components/assets/asset-actions";
@@ -28,8 +28,6 @@ import { MovementHistoryCard } from "@/components/assets/movement-history-card";
 import { hasCap, getOperator } from "@/lib/actions/_session";
 import { getAssetFieldOptions } from "@/lib/actions/assets";
 import { AssetPhoto } from "@/components/assets/asset-photo";
-import { AssetInfoFields, type InfoFieldItem } from "@/components/assets/asset-info-fields";
-import { AssignedEmployeeCard } from "@/components/assets/assigned-employee-card";
 import { AssetDocuments } from "@/components/assets/asset-documents";
 import { AssetEditDialog } from "@/components/assets/asset-edit-dialog";
 import { CopyAssetButton } from "@/components/assets/copy-asset-button";
@@ -67,52 +65,20 @@ import { LoanableToggle } from "@/components/assets/loanable-toggle";
 import { WIPE_METHOD_LABEL, WIPE_METHOD_BADGE } from "@/lib/wipe-method";
 import { getNameMap } from "@/lib/user-names.server";
 import { resolveName } from "@/lib/user-names";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { getAgentDevice } from "@/lib/agent-computers-query";
 import { AgentHardwarePanel } from "@/components/agent-computers/agent-hardware-panel";
 import { AgentSecurityPanel } from "@/components/agent-computers/agent-security-panel";
 import { ChevronLeft } from "lucide-react";
 import { nxFontVars } from "@/styles/nx-fonts";
 import { NxFx } from "@/components/nx/nx-fx";
-import { AssetDeviceMap, AssetLifeline, AssetTodo, NowCell } from "@/components/assets/asset-item-nx";
+import { AssetDeviceMap, AssetHolder, AssetLifeline, AssetSection, AssetTodo, Kv, KvBlank, NowCell, type HolderView } from "@/components/assets/asset-item-nx";
 import { deviceMap, fmtShort, lifeline, todoItems, warrantyNow, type AgentLite } from "@/components/assets/asset-item-nx.pure";
 import { STATUS_TONE, statusLabel, isBlankValue } from "@/components/assets/asset-list-nx.pure";
 import { COMPONENT_TYPE_LABEL } from "@/lib/asset-component-spec";
 
-const CAT_ICON: Record<string, typeof Cpu> = {
-  "01": Cpu, "02": Monitor, "05": Zap,
-};
-
 const ACQUISITION_TH: Record<string, string> = {
   purchase: "ซื้อ (จัดซื้อ)", from_stock: "แปลงจากคลัง", donation: "รับบริจาค", transfer: "โอนย้าย",
 };
-
-/** ป้ายภาพรวมด่วน — สี tone: neutral/good/warn/bad */
-function Chip({ label, value, tone = "neutral" }: { label: string; value: React.ReactNode; tone?: "neutral" | "good" | "warn" | "bad" }) {
-  const cls = {
-    neutral: "border-border bg-foreground/[0.03] text-foreground",
-    good: "border-primary/25 bg-primary/10 text-primary",
-    warn: "border-warm/25 bg-warm/10 text-warm",
-    bad: "border-destructive/25 bg-destructive/10 text-destructive",
-  }[tone];
-  return (
-    <div className={`rounded-xl border px-3 py-2 ${cls}`}>
-      <p className="text-2xs uppercase tracking-wider opacity-70">{label}</p>
-      <p className="mt-0.5 font-manrope text-sm font-bold tabular-nums">{value}</p>
-    </div>
-  );
-}
-
-/** Fact — คู่ "ป้าย: ค่า" แบบอ่านอย่างเดียว คนละเรื่องกับ <Field> ของฟอร์ม (ui/field.tsx) ที่ใช้ครอบ
- *  control ให้กรอกได้ — เดิมชื่อ Field เหมือนกันจนอ่านเผินๆ แยกไม่ออก (เปลี่ยนชื่อ 2569-09-16) */
-function Fact({ label, value }: { label: string; value: React.ReactNode }) {
-  return (
-    <div>
-      <p className="text-xs uppercase tracking-wider text-muted-foreground">{label}</p>
-      <p className="text-sm text-foreground">{value ?? "-"}</p>
-    </div>
-  );
-}
 
 const COMPONENT_LABEL = COMPONENT_TYPE_LABEL;
 const MV_KIND_TH: Record<string, string> = { corrective: "ซ่อมเสีย", preventive: "บำรุงรักษา" };
@@ -414,9 +380,6 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
     ? calcNBV(Number(asset.purchasePrice), asset.dateAdded, getUsefulLife(asset.category.code, asset.itemType))
     : null;
   const ageLabel = formatAge(asset.dateAdded); // "2 ปี 3 เดือน 15 วัน" — อ่านง่ายกว่าทศนิยม
-  const warrantyDays = asset.warrantyEnd
-    ? Math.round((new Date(new Date(asset.warrantyEnd).toDateString()).getTime() - new Date(new Date().toDateString()).getTime()) / 86400000)
-    : null;
 
   // ── แนวโน้มงานซ่อมและค่าใช้จ่าย (การ์ดสรุป 4 ใบ + กราฟ 12 เดือน) ──
   const repairTrendPoints = buildAssetRepairTrend(repairHistoryRows, nowMs);
@@ -498,97 +461,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
   }
   usageSegments.reverse(); // ล่าสุดขึ้นก่อน
 
-  // เนื้อหาสเปคที่กรอกเอง — แยกเป็นตัวแปรเพื่อใช้ซ้ำได้ทั้งตอนไม่มี Agent ผูก (แสดงตรงๆ) และตอนมี Agent ผูก
-  // (แสดงในแท็บ "สเปคที่บันทึกไว้" คู่กับแท็บ "ข้อมูลจาก Agent") กันไม่ให้ต้องเขียน JSX ก้อนนี้ซ้ำสองที่
-  const manualSpecContent = spec && (
-    <>
-      <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-        <Fact label="ประเภท" value={spec.deviceType} />
-        <Fact label="CPU" value={spec.cpu} />
-        <Fact label="RAM" value={spec.ram} />
-        <Fact label="VGA" value={spec.vga} />
-        {/* storage/motherboard/psu/caseChassis/cooler/otherSpec sync มาจาก BOM ที่ active เท่านั้น
-            (ดู syncComponentSpec) — ซ่อนไว้ถ้าไม่มีค่า กันหน้ารกสำหรับเครื่องที่ไม่ได้ track BOM */}
-        {spec.storage && <Fact label="Storage/SSD" value={spec.storage} />}
-        {spec.motherboard && <Fact label="เมนบอร์ด" value={spec.motherboard} />}
-        {spec.psu && <Fact label="Power Supply" value={spec.psu} />}
-        {spec.caseChassis && <Fact label="เคส" value={spec.caseChassis} />}
-        {spec.cooler && <Fact label="ชุดระบายความร้อน" value={spec.cooler} />}
-        {spec.otherSpec && <Fact label="ชิ้นส่วนอื่น" value={spec.otherSpec} />}
-        <Fact label="จอ (ข้อความ)" value={spec.monitorInfo} />
-        <Fact label="OS License" value={spec.osLicenseType} />
-        {spec.inspection2567 && <Fact label="ผลตรวจสอบปีงบ 2567" value={spec.inspection2567} />}
-        {spec.inspection2568 && <Fact label="ผลตรวจสอบปีงบ 2568" value={spec.inspection2568} />}
-        {spec.etcNote && <Fact label="หมายเหตุอื่น ๆ" value={spec.etcNote} />}
-        {/* ข้อมูล UPS เดิม (นำเข้าจาก Excel ตอนแรก, ก่อนมี "อุปกรณ์ที่ผูกกับรายการนี้") — ประวัติ
-            อย่างเดียว ไม่มีช่องแก้ไข ผูก UPS จริงใช้บล็อก "อุปกรณ์ที่ผูกกับรายการนี้" ด้านล่างแทน */}
-        {legacyUpsAsset && (
-          <Fact label="UPS ที่ผูกไว้เดิม" value={
-            <Link href={`/assets/item/${legacyUpsAsset.assetId}`} className="text-primary hover:underline">
-              {legacyUpsAsset.assetId}{legacyUpsAsset.deviceName ? ` — ${legacyUpsAsset.deviceName}` : ""}
-            </Link>
-          } />
-        )}
-        {spec.upsBatteryExp && <Fact label="แบต UPS หมดอายุ (บันทึกเดิม)" value={formatDate(spec.upsBatteryExp)} />}
-        {/* กรอกเองแยกต่างหากจาก EDR ที่ Agent ตรวจจับอัตโนมัติ (แท็บ "ข้อมูลจาก Agent" ถ้ามีผูกไว้) —
-            อาจไม่ตรงกัน ระบุ "(บันทึกเอง)" กันสับสนว่าเป็นค่าเดียวกัน */}
-        <Fact label="EDR (บันทึกเอง)" value={spec.edrInstalled ? "ติดตั้งแล้ว" : "ยังไม่ติดตั้ง"} />
-        <Fact label="AnyDesk ID" value={spec.anyDeskId} />
-      </div>
-      <div className="rounded-xl border border-border bg-foreground/[0.02] p-4">
-        <p className="mb-3 text-xs uppercase tracking-wider text-muted-foreground">ข้อมูลลับ (เข้ารหัส)</p>
-        {/* แสดงเฉพาะช่องที่มีค่า — เดิมโชว์ "-" ครบ 6 ช่องแม้ไม่มีอะไรบันทึกเลย กินจอมือถือเปล่า ๆ (audit 2569-09-28)
-            แก้/เพิ่มค่ายังทำได้ที่ปุ่ม "แก้ไข" เหมือนเดิม */}
-        {(() => {
-          const secrets = ([
-            ["Windows Key", "osProductKey", spec.osProductKey], ["MS Product Key", "msProductKey", spec.msProductKey],
-            ["AnyDesk Pass", "anyDeskPass", spec.anyDeskPass], ["Ubuntu Pass", "ubuntuPass", spec.ubuntuPass],
-            ["OM ID", "omId", spec.omId], ["OM Pass", "omPass", spec.omPass],
-          ] as const).filter(([, , v]) => !!v);
-          return secrets.length === 0 ? (
-            <p className="text-sm text-muted-foreground">ยังไม่มีข้อมูลลับบันทึกไว้</p>
-          ) : (
-            <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
-              {secrets.map(([label, field]) => (
-                <Fact key={field} label={label} value={<RevealField assetId={asset.id} field={field} hasValue />} />
-              ))}
-            </div>
-          );
-        })()}
-      </div>
-    </>
-  );
-
   const revalidatePath = `/assets/item/${assetId}`;
-  const Icon = CAT_ICON[asset.category.code] ?? Package;
-
-  // ── ฟิลด์ข้อมูลอุปกรณ์ 2 ชั้น: primary แสดงเสมอ (ถึงว่างก็โชว์ "+ ยังไม่ระบุ") · secondary ซ่อนเมื่อว่าง ──
-  const primaryFields: InfoFieldItem[] = [
-    { key: "assetId", label: "Asset ID", value: <span className="font-mono text-primary">{asset.assetId}</span>, empty: false },
-    { key: "deviceName", label: "ชื่ออุปกรณ์", value: asset.deviceName, empty: !asset.deviceName },
-    { key: "brand", label: "ยี่ห้อ", value: asset.brand, empty: !asset.brand },
-    { key: "series", label: "รุ่น / Series", value: asset.series, empty: !asset.series },
-    { key: "serialNo", label: "Serial No.", value: asset.serialNo, empty: !asset.serialNo },
-    { key: "assignedEmployee", label: "ผู้ใช้งาน / ผู้เบิก", value: asset.assignedEmployee ? employeeDisplayName(asset.assignedEmployee.fullName, asset.assignedEmployee.nickname) : null, empty: !asset.assignedEmployee },
-    { key: "department", label: "แผนก", value: asset.department?.name, empty: !asset.department },
-    { key: "location", label: "สถานที่", value: asset.location, empty: !asset.location },
-    { key: "dateAdded", label: "วันที่รับเข้า", value: asset.dateAdded ? formatDate(asset.dateAdded) : null, empty: !asset.dateAdded },
-    { key: "warrantyEnd", label: isComputer ? "ประกันตัวเครื่อง" : "ประกันหมด", value: asset.warrantyEnd ? formatDate(asset.warrantyEnd) : null, empty: !asset.warrantyEnd },
-  ];
-  const secondaryFields: InfoFieldItem[] = [
-    { key: "itemType", label: "ประเภท", value: asset.itemType, empty: !asset.itemType },
-    { key: "site", label: "สาขา", value: asset.site?.name, empty: !asset.site },
-    { key: "price", label: "ราคา", value: asset.purchasePrice ? formatCurrency(Number(asset.purchasePrice)) : null, empty: !asset.purchasePrice },
-    { key: "vendor", label: "ผู้ขาย", value: asset.vendor?.name, empty: !asset.vendor },
-    { key: "acquisition", label: "วิธีได้มา", value: asset.acquisitionSource ? ACQUISITION_TH[asset.acquisitionSource] : null, empty: !asset.acquisitionSource },
-    { key: "warrantyAdvice", label: "เลข Advice / เลขรับประกัน (ร้าน)", value: asset.warrantyAdvice, empty: !asset.warrantyAdvice },
-    { key: "manufacturerBarcode", label: "บาร์โค้ดผู้ผลิต (บนกล่อง)", value: asset.manufacturerBarcode, empty: !asset.manufacturerBarcode },
-    // แก้ไขได้ทั้งจอ (02) และทีวี (08) มาแต่เดิม (asset-form.tsx showScreen) แต่หน้านี้เคยล็อกโชว์แค่จอ — ทีวีเลยกรอกได้แต่ไม่เห็นค่า
-    ...(["02", "08"].includes(asset.category.code) ? [{ key: "screenSize", label: "ขนาดหน้าจอ", value: asset.screenSize as React.ReactNode, empty: !asset.screenSize }] : []),
-    { key: "color", label: "สี", value: asset.color, empty: !asset.color },
-    { key: "labelAttached", label: "ติด Label แล้ว", value: asset.labelAttached ? "ติดแล้ว" : "ยังไม่ติด", empty: false },
-    { key: "pmRequired", label: "แผน PM ประจำปี", value: asset.pmRequired ? "อยู่ในแผน" : "ไม่อยู่ในแผน", empty: false },
-  ];
 
   // ── ส่วนบนของหน้าในธีม nx (แบบ D) — ตรรกะอยู่ที่ components/assets/asset-item-nx.pure.ts ──
   const liveMoves = asset.movements.filter((m) => m.voidedAt == null); // เรียงใหม่→เก่า
@@ -636,15 +509,84 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
     : isComputer ? "จากชิ้นส่วนและสเปคที่บันทึกไว้" : "อุปกรณ์ที่ผูกกับรายการนี้";
   const agentSeen = agentDevice?.lastHeartbeatAt ? (timeAgo(agentDevice.lastHeartbeatAt.toISOString()) ?? formatDateTime(agentDevice.lastHeartbeatAt)) : null;
 
+  // ── แท็บ "ภาพรวม" ในธีม nx (แบบ D) — การ์ดเรียงตามคำถามของคนเปิดหน้า: ระบบ/ลิขสิทธิ์ → ทะเบียน → ของเฉพาะหมวด ──
+  const mono = (v: React.ReactNode) => <span className="nxai-mono">{v}</span>;
+  type Row = [label: string, value: React.ReactNode, note?: React.ReactNode];
+  const rows = (list: (Row | null | undefined | false | "")[]) => list.filter((r): r is Row => !!r && r[1] != null && r[1] !== "" && r[1] !== false);
+  const brandModel = [asset.brand, asset.series].filter((v) => !isBlankValue(v)).join(" ");
+  // แก้ไขได้ทั้งจอ (02) และทีวี (08) (asset-form.tsx showScreen)
+  const showScreen = ["02", "08"].includes(asset.category.code);
+  // ช่องรองที่ยังว่าง: ไม่ตั้งแถวเปล่าให้ทุกช่อง บอกรวมเป็นบรรทัดเดียวท้ายการ์ด
+  const blankExtras = [
+    isBlankValue(asset.deviceName) && "ชื่ออุปกรณ์", !isComputer && !asset.itemType && "ประเภท", !asset.site && "สาขา",
+    !asset.acquisitionSource && "วิธีได้มา", !asset.warrantyAdvice && "เลข Advice / เลขรับประกัน (ร้าน)",
+    !asset.manufacturerBarcode && "บาร์โค้ดผู้ผลิต (บนกล่อง)", showScreen && !asset.screenSize && "ขนาดหน้าจอ", !asset.color && "สี",
+  ].filter((x): x is string => !!x);
+  const blankCount = missingFields.length + (brandModel ? 0 : 1) + (asset.warrantyEnd ? 0 : 1) + blankExtras.length;
+  const ageNote = asset.dateAdded
+    ? `ใช้มา ${ageLabel}${dep?.status === "refresh" ? " · ครบอายุใช้งานที่กำหนดแล้ว" : dep?.status === "warn" ? " · ใกล้ครบอายุใช้งาน" : ""}`
+    : null;
+
+  // สเปคที่บันทึกไว้ (กรอกเอง) — ช่องที่ผังของเครื่องแสดงอยู่แล้วไม่ตั้งแถวซ้ำ ยกเว้นเมื่อผังใช้ค่าจาก Agent (ค่าที่กรอกเองจะไม่มีที่ไหนให้ดู)
+  // storage/motherboard/psu/caseChassis/cooler/otherSpec sync มาจาก BOM ที่ active เท่านั้น (ดู syncComponentSpec)
+  const specRows = spec ? rows([
+    agentDevice && ["CPU", spec.cpu], agentDevice && ["RAM", spec.ram], agentDevice && ["VGA", spec.vga],
+    agentDevice && ["Storage/SSD", spec.storage], agentDevice && ["เมนบอร์ด", spec.motherboard],
+    ["Power Supply", spec.psu], ["เคส", spec.caseChassis], ["ชุดระบายความร้อน", spec.cooler], ["ชิ้นส่วนอื่น", spec.otherSpec],
+    ["จอ (ข้อความ)", spec.monitorInfo],
+    ["ผลตรวจสอบปีงบ 2567", spec.inspection2567], ["ผลตรวจสอบปีงบ 2568", spec.inspection2568], ["หมายเหตุอื่น ๆ", spec.etcNote],
+    // ข้อมูล UPS เดิม (นำเข้าจาก Excel ก่อนมี "อุปกรณ์ที่ผูกกับรายการนี้") — ประวัติอย่างเดียว ไม่มีช่องแก้ไข
+    legacyUpsAsset && ["UPS ที่ผูกไว้เดิม", <Link key="ups" className="nxai-add" href={`/assets/item/${legacyUpsAsset.assetId}`}>{legacyUpsAsset.assetId}{legacyUpsAsset.deviceName ? ` · ${legacyUpsAsset.deviceName}` : ""}</Link>],
+    spec.upsBatteryExp && ["แบต UPS หมดอายุ (บันทึกเดิม)", formatDate(spec.upsBatteryExp)],
+  ]) : [];
+
+  // ของเฉพาะหมวด: เครื่องพิมพ์ · มือถือ/แท็บเล็ต · โทรศัพท์ตั้งโต๊ะ · เครือข่าย/access control
+  const net = asset.networkDetails, mob = asset.mobileDetails;
+  const catRows = rows([
+    ["รุ่นตลับหมึกที่ใช้อยู่", asset.printerDetails?.tonerCartridges],
+    mob && ["NO", mob.numberLabel],
+    mob && ["เบอร์โทรศัพท์", mob.phoneNumber ?? <span className="nxai-dim">ยังไม่ระบุ</span>],
+    mob && ["IMEI", mob.imei ? mono(mob.imei) : <span className="nxai-dim">ยังไม่ระบุ</span>],
+    mob?.simPackage && ["แพ็คเกจซิม", mob.simPackage,
+      mob.simPackagePrice ? `${formatCurrency(Number(mob.simPackagePrice))}${mob.simBillingCycle === "monthly" ? "/เดือน" : mob.simBillingCycle === "yearly" ? "/ปี" : ""}` : null],
+    ["เบอร์โทรศัพท์", asset.phoneDetails?.phoneNumber],
+    net && ["Label", net.label], net?.ipAddress && ["IP Address", mono(net.ipAddress)], net?.publicIp && ["Public IP", mono(net.publicIp)],
+    net?.dhcpRange && ["DHCP Range", mono(net.dhcpRange)], net?.macAddress && ["MAC", mono(net.macAddress)],
+    net && ["Firmware", net.firmwareVersion], net?.port != null && ["Port", String(net.port)],
+    net && ["เบอร์ซิม", net.simNumber], net?.simRenewalDate && ["วันต่ออายุซิม", formatDate(net.simRenewalDate)],
+  ]);
+  const hasLogin = !!net && (!!net.loginUser || !!net.loginPassEnc);
+  const ispRows = net?.ispProvider ? rows([
+    ["ผู้ให้บริการ", net.ispProvider], ["แพ็คเกจ", net.ispPackage],
+    net.ispMonthlyPrice != null && ["ราคา/เดือน", formatCurrency(Number(net.ispMonthlyPrice))],
+    (net.ispSpeedDown || net.ispSpeedUp) && ["ความเร็ว (DL/UL)", `${net.ispSpeedDown ?? "-"} / ${net.ispSpeedUp ?? "-"}`],
+    net.ispContractMonths != null && ["ระยะสัญญา", `${net.ispContractMonths} เดือน`],
+    net.ispContractEnd && ["หมดสัญญา", formatDate(net.ispContractEnd)],
+  ]) : [];
+
+  const emp = asset.assignedEmployee;
+  const holderView: HolderView | null = emp ? {
+    name: employeeDisplayName(emp.fullName, emp.nickname),
+    sub: [emp.jobTitle, emp.department?.name].filter(Boolean).join(" · "),
+    photoUrl: empPhotoUrl, active: emp.isActive,
+    facts: [
+      emp.employeeCode && { label: "รหัสพนักงาน", value: emp.employeeCode },
+      emp.phone && { label: "โทร", value: emp.phone },
+      emp.email && { label: "อีเมล", value: emp.email },
+      { label: "อุปกรณ์ที่ถือ", value: `${emp._count.assignedAssets} ชิ้น` },
+    ].filter((f): f is { label: string; value: string } => !!f),
+  } : null;
+  const customData = (asset.customData as Record<string, unknown> | null) ?? {};
+
   return (
     <PageShell title={`${asset.assetId} · ${asset.category.nameTh}`} subtitle={asset.deviceName ?? asset.brand ?? undefined}
       // ระยะห่างเดิมของหน้านี้ต่างจากมาตรฐาน (space-y-4) — คงไว้ก่อนเพื่อไม่ให้หน้าตาเปลี่ยนพร้อมการกวาด
       className="space-y-5 p-4 md:p-6">
         {/* ── ส่วนบนในธีม nx (แบบ D: docs/mockups/asset-item-nx-minimal-d.html) ──
-            หัวหน้า + ปุ่มจัดการ → แถบ "ตอนนี้" → แถบส่งซ่อม → เส้นเวลา → ผังของเครื่อง + รายการต้องดู
-            ปุ่มจัดการเป็นชุดเดิมทั้งหมด (ไดอะล็อกเดิม) · แท็บด้านล่างยังเป็นธีมเดิม จึงอยู่นอก .nasx */}
+            หัวหน้า + ปุ่มจัดการ → แถบ "ตอนนี้" → แถบส่งซ่อม → เส้นเวลา → แถบแท็บ (AssetItemTabs)
+            ปุ่มจัดการเป็นชุดเดิมทั้งหมด (ไดอะล็อกเดิม) · แท็บ "ภาพรวม" อยู่ในธีม nx แล้ว แท็บที่เหลือยังเป็นธีมเดิมและอยู่นอก .nasx */}
         <div className={nxFontVars}>
-          <div className="nasx">
+          <div className="nasx nxai-top">
             <NxFx />
             <div className="nxr nxai">
               <div className="nxr-wrap nx-enter">
@@ -809,15 +751,6 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
                 })()}
 
                 {life && <AssetLifeline events={life.events} okTo={life.okTo} outFrom={life.outFrom} />}
-
-                {machineMap ? (
-                  <div className="nxai-cols">
-                    <div className="nxai-col"><AssetDeviceMap map={machineMap} selfName={headName} source={mapSource} /></div>
-                    <aside className="nxai-col"><AssetTodo items={todo} /></aside>
-                  </div>
-                ) : (
-                  <div className="nxai-solo"><AssetTodo items={todo} /></div>
-                )}
               </div>
             </div>
           </div>
@@ -826,258 +759,217 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
         {/* แท็บหัวข้อ — เดิมหน้านี้เป็นการ์ดเรียงยาว 16 ส่วน (เดสก์ท็อป ~3.7 จอ / มือถือ ~8 จอ) ต้องเลื่อนอ่านทั้งหน้า
             หัวอุปกรณ์ + ปุ่มดำเนินการ + การ์ดสรุป + แบนเนอร์ส่งซ่อม อยู่เหนือแท็บเสมอ · แท็บอยู่ใน URL (?tab=)
             ทุกแท็บเรนเดอร์พร้อมกันแล้วสลับ hidden — พิมพ์ (Ctrl+P) ได้เฉพาะแท็บที่เปิด · กราฟในแท็บซ่อนต้องครอบ <VisibleOnce> */}
-        <UrlTabs label="หัวข้อข้อมูลอุปกรณ์" tabs={[
+        <AssetItemTabs label="หัวข้อข้อมูลอุปกรณ์" tabs={[
           {
             key: "overview", label: "ภาพรวม",
             content: (
-              <div className="space-y-5">
-                <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-5">
-                  <div className="space-y-5 lg:col-span-3">
-          {/* Main info */}
-          <Card id="info" className="scroll-mt-28 space-y-4 p-5">
-            <div className="flex items-center gap-2">
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-muted">
-                <Icon className="h-4 w-4 text-muted-foreground" />
-              </div>
-              <h2 className="font-manrope text-sm font-semibold">ข้อมูลอุปกรณ์</h2>
-            </div>
-            <AssetInfoFields primary={primaryFields} secondary={secondaryFields} />
-            {(asset.mobileDetails || asset.phoneDetails?.phoneNumber || asset.networkDetails || asset.printerDetails?.tonerCartridges) && (
-            <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
-              {/* เครื่องพิมพ์ */}
-              {asset.printerDetails?.tonerCartridges && <Fact label="รุ่นตลับหมึกที่ใช้อยู่" value={asset.printerDetails.tonerCartridges} />}
-              {/* มือถือ / แท็บเล็ต */}
-              {asset.mobileDetails && (
-                <>
-                  {asset.mobileDetails.numberLabel && <Fact label="NO" value={asset.mobileDetails.numberLabel} />}
-                  <Fact label="เบอร์โทรศัพท์" value={asset.mobileDetails.phoneNumber} />
-                  <Fact label="IMEI" value={<span className="font-mono text-sm">{asset.mobileDetails.imei ?? "-"}</span>} />
-                  {asset.mobileDetails.simPackage && (
-                    <Fact label="แพ็คเกจซิม" value={`${asset.mobileDetails.simPackage}${asset.mobileDetails.simPackagePrice ? ` · ${formatCurrency(Number(asset.mobileDetails.simPackagePrice))}` : ""}${asset.mobileDetails.simBillingCycle === "monthly" ? "/เดือน" : asset.mobileDetails.simBillingCycle === "yearly" ? "/ปี" : ""}`} />
-                  )}
-                </>
-              )}
-              {/* โทรศัพท์ตั้งโต๊ะ */}
-              {asset.phoneDetails?.phoneNumber && <Fact label="เบอร์โทรศัพท์" value={asset.phoneDetails.phoneNumber} />}
-              {/* เครือข่าย / access control */}
-              {asset.networkDetails && (
-                <>
-                  {asset.networkDetails.label && <Fact label="Label" value={asset.networkDetails.label} />}
-                  {asset.networkDetails.ipAddress && <Fact label="IP Address" value={<span className="font-mono text-sm">{asset.networkDetails.ipAddress}</span>} />}
-                  {asset.networkDetails.publicIp && <Fact label="Public IP" value={<span className="font-mono text-sm">{asset.networkDetails.publicIp}</span>} />}
-                  {asset.networkDetails.dhcpRange && <Fact label="DHCP Range" value={<span className="font-mono text-sm">{asset.networkDetails.dhcpRange}</span>} />}
-                  {asset.networkDetails.macAddress && <Fact label="MAC" value={<span className="font-mono text-sm">{asset.networkDetails.macAddress}</span>} />}
-                  {asset.networkDetails.firmwareVersion && <Fact label="Firmware" value={asset.networkDetails.firmwareVersion} />}
-                  {asset.networkDetails.port != null && <Fact label="Port" value={asset.networkDetails.port} />}
-                  {asset.networkDetails.simNumber && <Fact label="เบอร์ซิม" value={asset.networkDetails.simNumber} />}
-                  {asset.networkDetails.simRenewalDate && <Fact label="วันต่ออายุซิม" value={formatDate(asset.networkDetails.simRenewalDate)} />}
-                </>
-              )}
-            </div>
-            )}
+              <div className={nxFontVars}>
+                <div className="nasx nxai-pane">
+                  <div className="nxr nxai">
+                    <div className="nxr-wrap">
+                      <div className="nxai-cols">
+                        <div className="nxai-col">
+                          {machineMap && (
+                            <AssetDeviceMap map={machineMap} selfName={headName} source={mapSource}
+                              actions={<LinkDeviceDialog parentAssetId={asset.id} revalidatePath={revalidatePath} />} />
+                          )}
 
-            {/* ภาพรวมด่วน — อายุ / ประกัน (NBV/TCO ย้ายไปการ์ดสรุปด้านบนแล้ว ดูแถว StatTile ก่อน jump-nav) */}
-            {(ageLabel != null || warrantyDays != null) && (
-              <div className="grid grid-cols-2 gap-2">
-                {ageLabel != null && (
-                  <Chip label="อายุใช้งาน" value={ageLabel} tone={dep?.status === "refresh" ? "bad" : dep?.status === "warn" ? "warn" : "neutral"} />
-                )}
-                {warrantyDays != null && (
-                  <Chip label="เหลือประกัน" value={warrantyDays < 0 ? "หมดแล้ว" : `${warrantyDays} วัน`} tone={warrantyDays < 0 ? "bad" : warrantyDays < 90 ? "warn" : "good"} />
-                )}
-              </div>
-            )}
+                          <div className="nxai-pair">
+                            {/* ระบบและลิขสิทธิ์ — ค่าจาก Agent (ถ้าผูกอยู่และมีสิทธิ์ดู) คู่กับค่าที่กรอกเองในทะเบียน
+                                EDR มีสองแถวโดยตั้งใจ: Agent ตรวจจับเอง กับที่บันทึกมือ อาจไม่ตรงกัน */}
+                            {isComputer && (spec || agentDevice) && (
+                              <AssetSection id="spec" title="ระบบและลิขสิทธิ์"
+                                note={agentDevice?.lastPatchAt ? `แพตช์ล่าสุด ${[agentDevice.lastPatchKb, fmtShort(agentDevice.lastPatchAt)].filter(Boolean).join(" · ")}` : agentDevice ? "จาก Agent และทะเบียน" : "ตามที่บันทึกไว้ในทะเบียน"}>
+                                <dl className="nxai-kv">
+                                  {agentDevice?.osName && (
+                                    <Kv label="Windows" note={[
+                                      agentDevice.osBuild ? `build ${agentDevice.osBuild}${agentDevice.osUbr != null ? `.${agentDevice.osUbr}` : ""}` : null,
+                                      agentDevice.osGenuine === true ? "ลิขสิทธิ์แท้" : agentDevice.osGenuine === false ? "ไม่ผ่านการตรวจลิขสิทธิ์" : null,
+                                      agentDevice.osLicenseChannel,
+                                    ].filter(Boolean).join(" · ")}>
+                                      {[agentDevice.osName.replace(/^Microsoft /, ""), agentDevice.osRelease].filter(Boolean).join(" ")}
+                                    </Kv>
+                                  )}
+                                  {spec?.osLicenseType && <Kv label="OS License (ทะเบียน)">{spec.osLicenseType}</Kv>}
+                                  {spec?.osProductKey && <Kv label="Windows Key"><RevealField assetId={asset.id} field="osProductKey" hasValue /></Kv>}
+                                  {agentDevice?.officeName && (
+                                    <Kv label="Office" note={[agentDevice.officeGenuine === false ? "ไม่ผ่านการตรวจลิขสิทธิ์" : null, agentDevice.officeChannel].filter(Boolean).join(" · ")}>
+                                      {agentDevice.officeName}
+                                    </Kv>
+                                  )}
+                                  {spec?.msProductKey && <Kv label="MS Product Key"><RevealField assetId={asset.id} field="msProductKey" hasValue /></Kv>}
+                                  {agentDevice && (
+                                    <Kv label="ป้องกันไวรัส" note={agentDevice.firewallEnabled == null ? null : agentDevice.firewallEnabled ? "ไฟร์วอลล์เปิด" : "ไฟร์วอลล์ปิด"}>
+                                      <span className={cn("nxai-pill", agentDevice.edrInstalled ? "ok" : "warn")}>
+                                        {agentDevice.edrInstalled ? `${agentDevice.edrProductName ?? "EDR"} ติดตั้งแล้ว` : "Agent ไม่พบ EDR"}
+                                      </span>
+                                    </Kv>
+                                  )}
+                                  {spec && <Kv label="EDR (บันทึกเอง)">{spec.edrInstalled ? "ติดตั้งแล้ว" : "ยังไม่ติดตั้ง"}</Kv>}
+                                  {agentDevice?.bitlockerStatus && (
+                                    <Kv label="เข้ารหัสดิสก์" note={agentDevice.tpmPresent === false ? "เครื่องไม่มี TPM" : agentDevice.tpmVersion ? `TPM ${agentDevice.tpmVersion}` : null}>
+                                      {agentDevice.bitlockerStatus === "FullyEncrypted" ? <span className="nxai-pill ok">BitLocker เปิดอยู่</span>
+                                        : agentDevice.bitlockerStatus === "FullyDecrypted" ? <span className="nxai-pill warn">BitLocker ยังไม่เปิด</span>
+                                        : <span>{agentDevice.bitlockerStatus}</span>}
+                                    </Kv>
+                                  )}
+                                  {spec?.anyDeskId && <Kv label="AnyDesk ID">{mono(spec.anyDeskId)}</Kv>}
+                                  {spec?.anyDeskPass && <Kv label="AnyDesk Pass"><RevealField assetId={asset.id} field="anyDeskPass" hasValue /></Kv>}
+                                  {spec?.ubuntuId && <Kv label="Ubuntu ID">{mono(spec.ubuntuId)}</Kv>}
+                                  {spec?.ubuntuPass && <Kv label="Ubuntu Pass"><RevealField assetId={asset.id} field="ubuntuPass" hasValue /></Kv>}
+                                  {spec?.omId && <Kv label="OM ID"><RevealField assetId={asset.id} field="omId" hasValue /></Kv>}
+                                  {spec?.omPass && <Kv label="OM Pass"><RevealField assetId={asset.id} field="omPass" hasValue /></Kv>}
+                                </dl>
+                              </AssetSection>
+                            )}
+                            {/* คอมพิวเตอร์ที่ยังไม่มีสเปค */}
+                            {isComputer && !spec && !agentDevice && (
+                              <AssetSection id="spec" title="ระบบและลิขสิทธิ์" note="ยังไม่มีข้อมูล">
+                                <p className="nxai-empty">ยังไม่มีข้อมูลสเปคเครื่อง (CPU / RAM / VGA / OS) กด “แก้ไข” ด้านบนเพื่อเพิ่ม ช่วยให้รายงานอัปเกรดและการตรวจสอบครบถ้วน</p>
+                              </AssetSection>
+                            )}
 
-            {/* ประกันรายชิ้นส่วน — เมื่อมีชิ้นส่วนที่ประกันคนละเวลา (กันสับสนกับประกันตัวเครื่อง) */}
-            {isComputer && componentWarranties.length > 0 && (
-              <div className="rounded-xl border border-border bg-foreground/[0.02] p-3">
-                <p className="mb-1.5 text-xs font-medium text-muted-foreground">ประกันรายชิ้นส่วน</p>
-                <div className="grid grid-cols-1 gap-x-4 gap-y-1.5 sm:grid-cols-2">
-                  {componentWarranties.map((c) => (
-                    <div key={c.id} className="flex items-center justify-between gap-2 text-sm">
-                      <span className="min-w-0 truncate text-foreground">
-                        {c.label}
-                        {c.serialNo && <span className="ml-1.5 font-mono text-xs text-muted-foreground">{c.serialNo}</span>}
-                      </span>
-                      <span className={cn("shrink-0 tabular-nums", c.daysLeft < 0 ? "text-destructive" : c.daysLeft < 90 ? "text-warm" : "text-muted-foreground")}>
-                        {formatDate(c.warrantyEnd)} {c.daysLeft >= 0 ? `· เหลือ ${c.daysLeft} วัน` : "· หมดแล้ว"}
-                      </span>
+                            <AssetSection id="info" title="ข้อมูลทะเบียน" note={blankCount > 0 ? `ยังไม่ระบุ ${blankCount} ช่อง` : "กรอกครบทุกช่อง"}>
+                              <dl className="nxai-kv">
+                                {!isBlankValue(asset.deviceName) && <Kv label="ชื่ออุปกรณ์">{asset.deviceName}</Kv>}
+                                {brandModel ? <Kv label="ยี่ห้อ / รุ่น">{brandModel}</Kv> : <KvBlank label="ยี่ห้อ / รุ่น" />}
+                                {asset.serialNo ? <Kv label="Serial No.">{mono(asset.serialNo)}</Kv> : <KvBlank label="Serial No." />}
+                                {!isComputer && asset.itemType && <Kv label="ประเภท">{asset.itemType}</Kv>}
+                                {showScreen && asset.screenSize && <Kv label="ขนาดหน้าจอ">{asset.screenSize}</Kv>}
+                                {asset.color && <Kv label="สี">{asset.color}</Kv>}
+                                {asset.site && <Kv label="สาขา">{asset.site.name}</Kv>}
+                                {asset.department && <Kv label="แผนก">{asset.department.name}</Kv>}
+                                {asset.dateAdded
+                                  ? <Kv label="วันที่รับเข้า" note={ageNote}>{formatDate(asset.dateAdded)}</Kv>
+                                  : <KvBlank label="วันที่รับเข้า" note="ไม่มีวันที่ จึงยังคิดอายุเครื่องไม่ได้" />}
+                                {asset.warrantyEnd
+                                  ? <Kv label={isComputer ? "ประกันตัวเครื่อง" : "ประกันหมด"} note={warNow.head}>{formatDate(asset.warrantyEnd)}</Kv>
+                                  : <KvBlank label={isComputer ? "ประกันตัวเครื่อง" : "ประกันหมด"} />}
+                                {asset.purchasePrice != null
+                                  ? <Kv label="ราคาซื้อ" note={dep ? `มูลค่าคงเหลือ ${formatCurrency(dep.nbv)}` : null}>{formatCurrency(Number(asset.purchasePrice))}</Kv>
+                                  : <KvBlank label="ราคาซื้อ" note="ไม่มีราคา จึงยังคิดต้นทุนรวมและมูลค่าคงเหลือไม่ได้" />}
+                                {asset.vendor ? <Kv label="ผู้ขาย">{asset.vendor.name}</Kv> : <KvBlank label="ผู้ขาย" />}
+                                {asset.acquisitionSource && <Kv label="วิธีได้มา">{ACQUISITION_TH[asset.acquisitionSource] ?? asset.acquisitionSource}</Kv>}
+                                {asset.warrantyAdvice && <Kv label="เลข Advice / เลขรับประกัน (ร้าน)">{asset.warrantyAdvice}</Kv>}
+                                {asset.manufacturerBarcode && <Kv label="บาร์โค้ดผู้ผลิต (บนกล่อง)">{mono(asset.manufacturerBarcode)}</Kv>}
+                                <Kv label="Label">{asset.labelAttached ? "ติดแล้ว" : "ยังไม่ติด"}</Kv>
+                                <Kv label="แผน PM ประจำปี">{asset.pmRequired ? "อยู่ในแผน" : "ไม่อยู่ในแผน"}</Kv>
+                                {asset.remark && <Kv label="หมายเหตุ">{asset.remark}</Kv>}
+                              </dl>
+                              {blankExtras.length > 0 && <p className="nxai-rest">ยังไม่ได้กรอก: {blankExtras.join(" · ")}</p>}
+                            </AssetSection>
+
+                            {(catRows.length > 0 || hasLogin || !!net?.hikconnectPassEnc || ispRows.length > 0) && (
+                              <AssetSection title={`ข้อมูลเฉพาะของ${asset.category.nameTh}`}>
+                                {catRows.length > 0 && <dl className="nxai-kv">{catRows.map(([l, v, n], i) => <Kv key={i} label={l} note={n}>{v}</Kv>)}</dl>}
+                                {/* รหัสล็อกอิน + ISP (คลินิก/เครือข่าย) */}
+                                {hasLogin && net && (
+                                  <>
+                                    <h3 className="nxai-sub">รหัสล็อกอินอุปกรณ์</h3>
+                                    <dl className="nxai-kv">
+                                      {net.loginUser && <Kv label="ผู้ใช้">{mono(net.loginUser)}</Kv>}
+                                      <Kv label="รหัสผ่าน"><RevealField assetId={asset.id} source="network" hasValue={!!net.loginPassEnc} /></Kv>
+                                    </dl>
+                                  </>
+                                )}
+                                {net?.hikconnectPassEnc && (
+                                  <>
+                                    <h3 className="nxai-sub">Hikconnect</h3>
+                                    <dl className="nxai-kv"><Kv label="รหัสผ่าน"><RevealField assetId={asset.id} source="hikconnect" hasValue /></Kv></dl>
+                                  </>
+                                )}
+                                {ispRows.length > 0 && (
+                                  <>
+                                    <h3 className="nxai-sub">อินเทอร์เน็ต / ISP</h3>
+                                    <dl className="nxai-kv">{ispRows.map(([l, v], i) => <Kv key={i} label={l}>{v}</Kv>)}</dl>
+                                  </>
+                                )}
+                              </AssetSection>
+                            )}
+
+                            {/* Custom fields (category-specific) */}
+                            {asset.category.customFields.length > 0 && (
+                              <AssetSection title="ข้อมูลเพิ่มเติม">
+                                <dl className="nxai-kv">
+                                  {asset.category.customFields.map((def) => {
+                                    const v = customData[def.key];
+                                    return v == null || v === "" ? <KvBlank key={def.key} label={def.label} /> : <Kv key={def.key} label={def.label}>{String(v)}</Kv>;
+                                  })}
+                                </dl>
+                              </AssetSection>
+                            )}
+
+                            {specRows.length > 0 && (
+                              <AssetSection title="สเปคที่บันทึกไว้" note={agentDevice ? "ค่าที่กรอกเอง · ผังด้านบนใช้ค่าจาก Agent" : "ค่าที่กรอกเอง"}>
+                                <dl className="nxai-kv">{specRows.map(([l, v], i) => <Kv key={i} label={l}>{v}</Kv>)}</dl>
+                              </AssetSection>
+                            )}
+
+                            {/* ประกันรายชิ้นส่วน — เมื่อมีชิ้นส่วนที่ประกันคนละเวลา (กันสับสนกับประกันตัวเครื่อง) */}
+                            {isComputer && componentWarranties.length > 0 && (
+                              <AssetSection title="ประกันรายชิ้นส่วน" note="แยกจากประกันตัวเครื่อง">
+                                <dl className="nxai-kv">
+                                  {componentWarranties.map((c) => (
+                                    <Kv key={c.id} label={c.label}>
+                                      <span>{formatDate(c.warrantyEnd)}{c.serialNo && <span className="nxai-mono nxai-dim"> · {c.serialNo}</span>}</span>
+                                      <span className={cn("nxai-pill", c.daysLeft < 0 ? "crit" : c.daysLeft < 90 ? "warn" : "ok")}>{c.daysLeft >= 0 ? `เหลือ ${c.daysLeft} วัน` : "หมดแล้ว"}</span>
+                                    </Kv>
+                                  ))}
+                                </dl>
+                              </AssetSection>
+                            )}
+                          </div>
+
+                          {/* ข้อมูลจาก Agent ฉบับเต็ม (ฮาร์ดแวร์ + ความปลอดภัย ชุดเดียวกับหน้า /agent-computers/[id]) — พับไว้
+                              เพราะผังของเครื่องกับการ์ดระบบสรุปส่วนที่ใช้บ่อยแล้ว · แผงสองตัวนี้ยังเป็นคอมโพเนนต์ธีมเดิม */}
+                          {agentDevice && (
+                            <details className="nx-card nxai-sec nxai-fold">
+                              <summary>ข้อมูลจาก Agent ทั้งหมด<small>{agentDevice.online ? "ออนไลน์" : "ออฟไลน์"} · Heartbeat ล่าสุด {formatDateTime(agentDevice.lastHeartbeatAt)}</small></summary>
+                              <div className="nxai-foldb">
+                                <div className="nxai-row"><Link className="nxai-btn sm" href={`/agent-computers/${agentDevice.id}`}>เปิดหน้า Agent ของเครื่องนี้</Link></div>
+                                <AgentHardwarePanel device={agentDevice} canWrite={false} />
+                                <AgentSecurityPanel device={agentDevice} />
+                              </div>
+                            </details>
+                          )}
+                        </div>
+
+                        <aside className="nxai-col">
+                          <AssetTodo items={todo} />
+                          <AssetHolder holder={holderView} typedName={typedHolder} />
+                          {/* ห้อง + ยืม-คืน: ค่าที่คนเดินตรวจแก้บ่อย อยู่แถบข้างให้เห็นตั้งแต่จอแรก */}
+                          <AssetSection id="location" title="ที่ตั้งและการยืม">
+                            <dl className="nxai-kv">
+                              {placeText ? <Kv label="สถานที่">{placeText}</Kv> : <KvBlank label="สถานที่" />}
+                              <Kv label="ห้องในผังชั้น">
+                                <RoomSelector
+                                  assetId={asset.id}
+                                  currentRoomId={asset.floorRoom?.id ?? null}
+                                  currentRoomLabel={asset.floorRoom ? `${asset.floorRoom.floorPlan.name} · ${asset.floorRoom.label ?? "(ไม่ตั้งชื่อ)"}` : null}
+                                  rooms={roomOptions}
+                                />
+                              </Kv>
+                              {portConnection && (
+                                <Kv label="พอร์ตเครือข่าย" note={[portConnection.roomLabel, portConnection.wallJack].filter(Boolean).join(" · ")}>
+                                  <span>
+                                    พอร์ต {portConnection.portNumber} ของ{" "}
+                                    <Link className="nxai-add" href={`/assets/item/${portConnection.switchAsset.assetId}`}>
+                                      {[portConnection.switchAsset.assetId, portConnection.switchAsset.deviceName ?? portConnection.switchAsset.brand].filter(Boolean).join(" · ")}
+                                    </Link>
+                                  </span>
+                                </Kv>
+                              )}
+                            </dl>
+                            <LoanableToggle assetId={asset.id} isLoanable={asset.isLoanable} loanAccessories={asset.loanAccessories} />
+                          </AssetSection>
+                          <AssetSection title="รูปประจำเครื่อง">
+                            <AssetPhoto assetId={asset.id} imageUrl={photoUrl} />
+                          </AssetSection>
+                        </aside>
+                      </div>
                     </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* คอมพิวเตอร์ที่ยังไม่มีสเปค */}
-            {isComputer && !spec && (
-              <div className="rounded-xl border border-dashed border-border bg-foreground/[0.02] p-3 text-center">
-                <p className="text-sm text-muted-foreground">ยังไม่มีข้อมูลสเปคเครื่อง (CPU / RAM / VGA / OS)</p>
-                <p className="mt-0.5 text-sm text-muted-foreground">กด “แก้ไข” ด้านบนเพื่อเพิ่มสเปค — ช่วยให้รายงานอัปเกรด/ตรวจสอบครบถ้วน</p>
-              </div>
-            )}
-
-            {/* รหัสล็อกอิน + ISP (คลินิก/เครือข่าย) */}
-            {asset.networkDetails && (asset.networkDetails.loginUser || asset.networkDetails.loginPassEnc || asset.networkDetails.hikconnectPassEnc || asset.networkDetails.ispProvider) && (
-              <div className="grid grid-cols-2 gap-4 rounded-xl border border-border bg-foreground/[0.02] p-4 md:grid-cols-3">
-                {(asset.networkDetails.loginUser || asset.networkDetails.loginPassEnc) && (
-                  <>
-                    <p className="col-span-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground md:col-span-3">
-                      <KeyRound className="h-3 w-3" /> รหัสล็อกอินอุปกรณ์
-                    </p>
-                    {asset.networkDetails.loginUser && <Fact label="ผู้ใช้" value={<span className="font-mono text-sm">{asset.networkDetails.loginUser}</span>} />}
-                    <Fact label="รหัสผ่าน" value={<RevealField assetId={asset.id} source="network" hasValue={!!asset.networkDetails.loginPassEnc} />} />
-                  </>
-                )}
-                {asset.networkDetails.hikconnectPassEnc && (
-                  <>
-                    <p className="col-span-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground md:col-span-3">
-                      <KeyRound className="h-3 w-3" /> Hikconnect
-                    </p>
-                    <Fact label="รหัสผ่าน" value={<RevealField assetId={asset.id} source="hikconnect" hasValue={!!asset.networkDetails.hikconnectPassEnc} />} />
-                  </>
-                )}
-                {asset.networkDetails.ispProvider && (
-                  <>
-                    <p className="col-span-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground md:col-span-3">
-                      <Globe className="h-3 w-3" /> อินเทอร์เน็ต / ISP
-                    </p>
-                    <Fact label="ผู้ให้บริการ" value={asset.networkDetails.ispProvider} />
-                    {asset.networkDetails.ispPackage && <Fact label="แพ็คเกจ" value={asset.networkDetails.ispPackage} />}
-                    {asset.networkDetails.ispMonthlyPrice != null && <Fact label="ราคา/เดือน" value={formatCurrency(Number(asset.networkDetails.ispMonthlyPrice))} />}
-                    {(asset.networkDetails.ispSpeedDown || asset.networkDetails.ispSpeedUp) && (
-                      <Fact label="ความเร็ว (DL/UL)" value={`${asset.networkDetails.ispSpeedDown ?? "-"} / ${asset.networkDetails.ispSpeedUp ?? "-"}`} />
-                    )}
-                    {asset.networkDetails.ispContractMonths != null && <Fact label="ระยะสัญญา" value={`${asset.networkDetails.ispContractMonths} เดือน`} />}
-                    {asset.networkDetails.ispContractEnd && <Fact label="หมดสัญญา" value={formatDate(asset.networkDetails.ispContractEnd)} />}
-                  </>
-                )}
-              </div>
-            )}
-
-            {/* อุปกรณ์หลักที่ผูกอยู่ (ผูกได้ทุกหมวด — เดิมจำกัดแค่คอมพิวเตอร์) */}
-            {asset.parentAsset && (
-              <div className="rounded-xl border border-border bg-foreground/[0.02] p-1 pt-3">
-                <p className="mb-1 flex items-center gap-1.5 px-2 text-xs uppercase tracking-wider text-muted-foreground">
-                  <Link2 className="h-3 w-3" /> ผูกกับอุปกรณ์หลัก
-                </p>
-                <LinkedAssetCard asset={toLinkedAssetSummary(asset.parentAsset)} nowMs={nowMs} />
-              </div>
-            )}
-
-            {asset.remark && (
-              <div>
-                <p className="text-xs uppercase tracking-wider text-muted-foreground">หมายเหตุ</p>
-                <p className="text-sm text-foreground">{asset.remark}</p>
-              </div>
-            )}
-          </Card>
-
-          {/* Custom fields (category-specific) */}
-          {asset.category.customFields.length > 0 && (
-            <Card className="p-5">
-              <h2 className="mb-3 text-sm font-semibold">ข้อมูลเพิ่มเติม</h2>
-              <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
-                {asset.category.customFields.map((def) => (
-                  <Fact key={def.key} label={def.label} value={(asset.customData as Record<string, unknown> | null)?.[def.key] as React.ReactNode ?? "-"} />
-                ))}
-              </div>
-            </Card>
-          )}
-
-          {/* Computer spec + secrets — ย้ายมาไว้คอลัมน์ซ้ายเพื่อความสมดุล
-              มี Agent (telemetry) ผูกอยู่และมีสิทธิ์ agent:read ด้วย → ห่อด้วย Tabs โชว์ "ข้อมูลจาก Agent"
-              (ฮาร์ดแวร์+ความปลอดภัยแบบเต็ม เหมือนหน้า /agent-computers/[id] เป๊ะ) คู่กับสเปคที่กรอกเอง
-              ไม่มี Agent ผูก → โชว์แค่สเปคที่กรอกเองตรงๆ เหมือนเดิม ไม่มี Tabs ให้เห็นเปล่าๆ */}
-          {isComputer && spec && (
-            <Card id="spec" className="scroll-mt-28 space-y-4 p-5">
-              <h2 className="font-manrope text-sm font-semibold">สเปคเครื่อง</h2>
-              {agentDevice ? (
-                <Tabs defaultValue="manual">
-                  <TabsList>
-                    <TabsTrigger value="manual">สเปคที่บันทึกไว้</TabsTrigger>
-                    <TabsTrigger value="agent">ข้อมูลจาก Agent</TabsTrigger>
-                  </TabsList>
-                  <TabsContent value="manual" className="space-y-4">
-                    {manualSpecContent}
-                  </TabsContent>
-                  <TabsContent value="agent" className="space-y-4">
-                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-foreground/[0.02] px-3 py-2 text-xs text-muted-foreground">
-                      <span>
-                        {agentDevice.online ? "ออนไลน์" : "ออฟไลน์"} · Heartbeat ล่าสุด {formatDateTime(agentDevice.lastHeartbeatAt)}
-                      </span>
-                      <Link href={`/agent-computers/${agentDevice.id}`} className="font-medium text-primary hover:underline">
-                        ดูเต็ม →
-                      </Link>
-                    </div>
-                    <AgentHardwarePanel device={agentDevice} canWrite={false} />
-                    <AgentSecurityPanel device={agentDevice} />
-                  </TabsContent>
-                </Tabs>
-              ) : (
-                manualSpecContent
-              )}
-            </Card>
-          )}
-                  </div>
-                  <div className="space-y-5 lg:col-span-2">
-            <Card className="space-y-3 p-5">
-              <h2 className="font-manrope text-sm font-semibold">รูปประจำเครื่อง</h2>
-              <AssetPhoto assetId={asset.id} imageUrl={photoUrl} />
-            </Card>
-
-            {/* ห้อง + ยืม-คืน รวมเป็นการ์ดเดียว (2569-08-28) — เดิมสองคอนโทรลเดี่ยวๆ นี้เป็นการ์ดเต็มความกว้าง
-                แยกกันคนละใบอยู่เกือบท้ายหน้า ทั้งที่เป็นค่าที่คนเดินตรวจแก้บ่อย ย้ายขึ้นมาไว้ในคอลัมน์ข้าง
-                ให้เห็นทันทีตั้งแต่จอแรกเหมือนรูปเครื่อง (ผู้ใช้แจ้ง 2569-08-28) */}
-            <Card id="location" className="scroll-mt-28 divide-y divide-border p-0">
-              <div className="p-4">
-                <RoomSelector
-                  assetId={asset.id}
-                  currentRoomId={asset.floorRoom?.id ?? null}
-                  currentRoomLabel={asset.floorRoom ? `${asset.floorRoom.floorPlan.name} · ${asset.floorRoom.label ?? "(ไม่ตั้งชื่อ)"}` : null}
-                  rooms={roomOptions}
-                />
-              </div>
-              <div className="p-4">
-                <LoanableToggle assetId={asset.id} isLoanable={asset.isLoanable} loanAccessories={asset.loanAccessories} />
-              </div>
-            </Card>
-
-            {asset.assignedEmployee && (
-              <AssignedEmployeeCard
-                emp={{
-                  fullName: asset.assignedEmployee.fullName,
-                  nickname: asset.assignedEmployee.nickname,
-                  jobTitle: asset.assignedEmployee.jobTitle,
-                  department: asset.assignedEmployee.department?.name ?? null,
-                  employeeCode: asset.assignedEmployee.employeeCode,
-                  phone: asset.assignedEmployee.phone,
-                  email: asset.assignedEmployee.email,
-                  deviceCount: asset.assignedEmployee._count.assignedAssets,
-                  isActive: asset.assignedEmployee.isActive,
-                  photoUrl: empPhotoUrl,
-                }}
-              />
-            )}
                   </div>
                 </div>
-        {portConnection && (
-          <Card className="flex items-center gap-3 p-4">
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-violet/25 bg-violet/10">
-              <NetworkIcon className="h-4 w-4 text-violet" aria-hidden="true" />
-            </span>
-            <div className="min-w-0 flex-1 text-sm">
-              <p className="font-semibold text-foreground">จุดเชื่อมต่อเครือข่าย</p>
-              <p className="text-muted-foreground">
-                เสียบพอร์ต {portConnection.portNumber} ของ{" "}
-                <Link href={`/assets/item/${portConnection.switchAsset.assetId}`} className="text-primary hover:underline">
-                  {portConnection.switchAsset.assetId} · {portConnection.switchAsset.deviceName ?? portConnection.switchAsset.brand ?? ""}
-                </Link>
-                {portConnection.roomLabel ? ` · ${portConnection.roomLabel}` : ""}
-                {portConnection.wallJack ? ` (${portConnection.wallJack})` : ""}
-              </p>
-            </div>
-          </Card>
-        )}
               </div>
             ),
           },

@@ -22,7 +22,7 @@ export function RevealField({
   const [shown, setShown] = useState(false);
   const [pending, startTransition] = useTransition();
 
-  if (!hasValue) return <span className="text-xs text-muted-foreground">-</span>;
+  if (!hasValue) return <span className="nxai-dim">-</span>;
 
   function toggle() {
     if (shown) { setShown(false); return; }
@@ -38,22 +38,21 @@ export function RevealField({
     });
   }
 
+  // ธีม nx (หน้ารายละเอียดอุปกรณ์เป็นที่เดียวที่ใช้) — ปุ่มเป็นคำ ไม่ใช่ไอคอนอย่างเดียว และสูง 44px
   return (
-    <span className="inline-flex items-center gap-1.5">
-      <span className="font-mono text-xs text-foreground">
-        {shown ? (value ?? "-") : "••••••••"}
-      </span>
-      <button onClick={toggle} className="text-muted-foreground hover:text-foreground" title={shown ? "ซ่อน" : "แสดง"}>
-        {pending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : shown ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-      </button>
-      {shown && value && (
-        <button
-          onClick={() => { navigator.clipboard.writeText(value); toast.success("คัดลอกแล้ว"); }}
-          className="text-muted-foreground hover:text-foreground" title="คัดลอก"
-        >
-          <Copy className="h-3.5 w-3.5" />
+    <span className="nxai-rv">
+      <span className="nxai-mono">{shown ? (value ?? "-") : "••••••••"}</span>
+      <span className="nxai-row">
+        {shown && value && (
+          <button type="button" className="nxai-btn sm" onClick={() => { navigator.clipboard.writeText(value); toast.success("คัดลอกแล้ว"); }}>
+            <Copy aria-hidden="true" />คัดลอก
+          </button>
+        )}
+        <button type="button" className="nxai-btn sm" onClick={toggle} disabled={pending} aria-pressed={shown}>
+          {pending ? <Loader2 className="animate-spin" aria-hidden="true" /> : shown ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
+          {shown ? "ซ่อน" : "แสดง"}
         </button>
-      )}
+      </span>
     </span>
   );
 }

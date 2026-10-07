@@ -4,8 +4,7 @@ import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { toast } from "sonner";
-import { DoorOpen, Loader2 } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Loader2 } from "lucide-react";
 import { Combobox } from "@/components/ui/combobox";
 import { setAssetRoom } from "@/lib/actions/asset-room";
 import type { RoomOption } from "@/lib/actions/asset-room";
@@ -56,41 +55,30 @@ export function RoomSelector({ assetId, currentRoomId, currentRoomLabel, rooms }
     });
   }
 
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <div className="flex items-center gap-2">
-        <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-muted">
-          <DoorOpen className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-        </div>
-        <div>
-          <p className="text-xs font-semibold text-foreground">ห้องที่ติดตั้ง</p>
-          <p className="mt-0.5 text-2xs text-muted-foreground">
-            {currentRoomId != null && currentRoomLabel ? (
-              <Link href={`/rooms/${currentRoomId}`} className="text-primary hover:underline">{currentRoomLabel}</Link>
-            ) : (
-              "ยังไม่ระบุห้อง"
-            )}
-          </p>
-        </div>
-      </div>
+  const reset = () => { setEditing(false); setValue(currentRoomId != null ? (labelById.get(currentRoomId) ?? UNSET_LABEL) : UNSET_LABEL); };
 
-      {editing ? (
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="min-w-[16rem]">
-            <Combobox value={value} onChange={setValue} options={options} allowCreate={false} placeholder="ค้นหาห้อง..." />
-          </div>
-          <Button size="sm" onClick={save} disabled={pending} className="gap-1.5">
-            {pending && <Loader2 className="h-3.5 w-3.5 animate-spin" />} บันทึก
-          </Button>
-          <Button size="sm" variant="ghost" onClick={() => { setEditing(false); setValue(currentRoomId != null ? (labelById.get(currentRoomId) ?? UNSET_LABEL) : UNSET_LABEL); }} disabled={pending}>
-            ยกเลิก
-          </Button>
-        </div>
-      ) : (
-        <Button size="sm" variant="outline" onClick={() => setEditing(true)} disabled={rooms.length === 0}>
-          {rooms.length === 0 ? "ยังไม่มีห้องในแผนผัง" : "เปลี่ยนห้อง"}
-        </Button>
-      )}
-    </div>
+  // ธีม nx — เป็นค่าของแถว "ห้องในผังชั้น" ในการ์ดที่ตั้ง (หน้ารายละเอียดอุปกรณ์เป็นที่เดียวที่ใช้)
+  if (editing) {
+    return (
+      <div className="nxai-roomed">
+        <Combobox value={value} onChange={setValue} options={options} allowCreate={false} placeholder="ค้นหาห้อง..." aria-label="ห้องในผังชั้น" />
+        <span className="nxai-row">
+          <button type="button" className="nxai-btn sm pri" onClick={save} disabled={pending}>
+            {pending && <Loader2 className="animate-spin" aria-hidden="true" />}บันทึก
+          </button>
+          <button type="button" className="nxai-btn sm" onClick={reset} disabled={pending}>ยกเลิก</button>
+        </span>
+      </div>
+    );
+  }
+  return (
+    <>
+      {currentRoomId != null && currentRoomLabel
+        ? <Link className="nxai-add" href={`/rooms/${currentRoomId}`}>{currentRoomLabel}</Link>
+        : <span className="nxai-dim">ยังไม่ผูกห้อง</span>}
+      {rooms.length === 0
+        ? <small>ยังไม่มีห้องในแผนผัง</small>
+        : <button type="button" className="nxai-btn sm" onClick={() => setEditing(true)}>{currentRoomId != null ? "เปลี่ยนห้อง" : "เลือกห้อง"}</button>}
+    </>
   );
 }
