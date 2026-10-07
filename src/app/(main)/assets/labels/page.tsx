@@ -1,5 +1,7 @@
 import { prisma } from "@/lib/prisma";
-import { TopBar } from "@/components/layout/topbar";
+import { PageShell } from "@/components/layout/page-shell";
+import { nxFontVars } from "@/styles/nx-fonts";
+import { NxFx } from "@/components/nx/nx-fx";
 import { LabelGenerator, type LabelAssetRow } from "./label-generator";
 
 export const dynamic = "force-dynamic";
@@ -36,13 +38,15 @@ export default async function AssetLabelsPage() {
 
   const categoryOptions = categories.map((c) => c.nameTh);
 
+  // ธีม nx — แบบที่อนุมัติ: docs/mockups/asset-labels-nx-minimal.html (แบบ A "เทปที่กำลังจะออกจากเครื่อง")
   return (
-    <div className="flex flex-col">
-      <TopBar
-        title="พิมพ์ป้าย Barcode (Code 39)"
-        subtitle="สร้าง Barcode Code 39 สำหรับติดอุปกรณ์ + Export สำหรับ Brother P-touch"
-      />
-      <LabelGenerator rows={rows} categories={categoryOptions} />
-    </div>
+    <PageShell title="พิมพ์ป้าย Barcode (Code 39)" subtitle={`ทั้งทะเบียน ${rows.length} ชิ้น · เทป Brother 40×18 มม.`}>
+      <div className={nxFontVars}>
+        <div className="nasx">
+          <NxFx />
+          <LabelGenerator rows={rows} categories={categoryOptions} />
+        </div>
+      </div>
+    </PageShell>
   );
 }

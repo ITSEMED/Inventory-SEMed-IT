@@ -4,23 +4,14 @@ import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { useSearchParams } from "next/navigation";
 import JsBarcode from "jsbarcode";
-import {
-  Barcode,
-  Printer,
-  Download,
-  FileSpreadsheet,
-  FileText,
-  Loader2,
-  AlertTriangle,
-  CheckSquare,
-  Square,
-} from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Select } from "@/components/ui/select";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { cn, formatDate, todayISOInThailand } from "@/lib/utils";
+import { Loader2 } from "lucide-react";
+import { formatDate, todayISOInThailand } from "@/lib/utils";
 // สูตรเดียวกับที่ PDF ใช้จัดหน้า — แยกไว้คนละไฟล์กับ label-pdf.tsx เพื่อไม่ให้ @react-pdf ติดเข้า bundle แรก
 import { labelLayout } from "@/lib/export/label-layout";
+import "@/styles/nx-theme.css";
+import "@/components/service-desk/nx-requests.css";
+import "@/components/assets/nx-asset-item.css";
+import "@/components/assets/nx-asset-labels.css";
 
 export interface LabelAssetRow {
   assetId: string;
@@ -124,6 +115,8 @@ export function LabelGenerator({ rows, categories }: Props) {
   const preselectId = searchParams.get("preselect");
 
   const [category, setCategory] = useState<string>("");
+  /** รายการยาว (ทั้งทะเบียน ~900 ชิ้น) แสดงทีละ 50 */
+  const [limit, setLimit] = useState(50);
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<Set<string>>(new Set());
 
@@ -138,8 +131,6 @@ export function LabelGenerator({ rows, categories }: Props) {
   const [barWidth, setBarWidth] = useState(1.5);
   const [fontSize, setFontSize] = useState(11);
   const [logoSize, setLogoSize] = useState(38);
-  const [spacing, setSpacing] = useState(4);
-  const [columns, setColumns] = useState<2 | 3>(2);
   const [fields, setFields] = useState<FieldKey[]>(DEFAULT_FIELDS);
   const [includeLogo, setIncludeLogo] = useState(true);
 
@@ -355,8 +346,21 @@ export function LabelGenerator({ rows, categories }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fields, fontSize, logoSize, barHeight, includeLogo, selectedRows]);
 
+  // จำนวนต่อหมวด (ชิปตัวกรอง) — นับจากทั้งทะเบียน ไม่ขึ้นกับคำค้น
+  const categoryCounts = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const r of rows) m.set(r.category, (m.get(r.category) ?? 0) + 1);
+    return m;
+  }, [rows]);
+  const visibleRows = filteredRows.slice(0, limit);
+  // ป้ายละ 40 มม. — บอกความยาวเทปที่จะใช้ จะได้รู้ว่าตลับเทปพอไหมก่อนสั่งพิมพ์
+  const tapeCm = selectedRows.length * 4;
+  const tapeLength = tapeCm >= 100 ? `${(tapeCm / 100).toFixed(2)} ม.` : `${tapeCm} ซม.`;
+  // ตัวอย่างบนจอวาดที่ 8px ต่อ 1 มม. — แปลงค่าแถบเลื่อน (หน่วยเดิมของหน้า) ให้เข้ากับมาตราส่วนนี้
+  const tagFont = fontSize * 1.15, tagLogo = logoSize * 1.1, tagBar = barHeight * 0.72;
+
   return (
-    <div className="flex-1 space-y-6 p-6">
+    <div className="nxr nxai">
       <style>{`
         @media print {
           /* เทป Brother แนวนอน กว้าง 18mm ยาว 40mm ขอบ 2mm */
@@ -391,395 +395,143 @@ export function LabelGenerator({ rows, categories }: Props) {
           .label-barcode-img { width: 92% !important; height: auto !important; }
         }
       `}</style>
+      <div className="nxr-wrap nx-enter">
+        <header className="nxlb-head print:hidden">
+          <div>
+            <h2 className="nxlb-title">พิมพ์ป้ายอุปกรณ์</h2>
+            <p>Barcode Code 39 ลงเทป Brother 40×18 มม. · หนึ่งป้ายต่อหนึ่งหน้า สั่งพิมพ์ที่ 100% (Actual size)</p>
+          </div>
+          <div className="nxai-row">
+            <button type="button" className="nxai-btn" onClick={() => runLabelPdf("download")} disabled={selectedRows.length === 0 || pdfLoading}>ดาวน์โหลด PDF</button>
+            <button type="button" className="nxai-btn" onClick={exportExcel} disabled={selectedRows.length === 0}>Excel สำหรับ P-touch</button>
+            <button type="button" className="nxai-btn" onClick={exportCSV} disabled={selectedRows.length === 0}>CSV</button>
+            <button type="button" className="nxai-btn pri" onClick={() => runLabelPdf("print")} disabled={selectedRows.length === 0 || pdfLoading}>
+              {pdfLoading && <Loader2 className="animate-spin" aria-hidden="true" />}
+              {pdfLoading ? "กำลังสร้าง…" : selectedRows.length > 0 ? `พิมพ์เทป Brother ${selectedRows.length} ป้าย` : "พิมพ์เทป Brother"}
+            </button>
+          </div>
+        </header>
 
-      {/* ── Toolbar ── */}
-      <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
-        <p className="text-xs text-muted-foreground">
-          เลือกแล้ว{" "}
-          <span className="font-semibold text-foreground tabular-nums">
-            {selectedRows.length}
-          </span>{" "}
-          รายการ · ทั้งหมด{" "}
-          <span className="font-semibold text-foreground tabular-nums">
-            {rows.length}
-          </span>{" "}
-          รายการ
-        </p>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={exportCSV}
-            disabled={selectedRows.length === 0}
-          >
-            <Download className="h-3.5 w-3.5" /> Export CSV
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={exportExcel}
-            disabled={selectedRows.length === 0}
-          >
-            <FileSpreadsheet className="h-3.5 w-3.5" /> Export Excel (สำหรับ
-            P-touch)
-          </Button>
-          <Button
-            variant="primary"
-            size="sm"
-            onClick={() => runLabelPdf("print")}
-            disabled={selectedRows.length === 0 || pdfLoading}
-          >
-            {pdfLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Printer className="h-3.5 w-3.5" />}
-            {pdfLoading ? "กำลังสร้าง…" : "พิมพ์เทป Brother"}
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => runLabelPdf("download")}
-            disabled={selectedRows.length === 0 || pdfLoading}
-          >
-            <FileText className="h-3.5 w-3.5" /> ดาวน์โหลด PDF (40×18mm)
-          </Button>
-        </div>
-      </div>
-      <p className="-mt-3 text-xs text-muted-foreground print:hidden">
-        แนะนำ: กดปุ่ม <span className="font-medium text-foreground">PDF เทป Brother</span> แล้วสั่งพิมพ์ที่{" "}
-        <span className="font-medium text-foreground">100% / Actual size</span> ลงเครื่องพิมพ์ Brother
-        (หนึ่งป้าย = หนึ่งหน้าขนาด 40×18mm ขอบ 2mm — ตรงกับเทปพอดี) · Export Excel ไว้สำหรับ P-touch Editor (mail merge) ·
-        หากต้องการโลโก้จริงในป้าย ให้วางไฟล์{" "}
-        <span className="font-mono text-foreground">semed-logo.png</span> ไว้ในโฟลเดอร์{" "}
-        <span className="font-mono text-foreground">public/</span> (ถ้าไม่มีจะแสดงข้อความ SEMed แทน)
-      </p>
-
-      {/* minmax(0, ...) กัน bare fr ดันล้นแนวนอน (DESIGN.md §5) */}
-      <div className="grid gap-6 lg:grid-cols-[320px_minmax(0,1fr)] print:hidden">
-        {/* ── Left panel: Asset selection ── */}
-        <Card>
-          <CardHeader className="pb-3">
-            <CardTitle className="text-sm">
-              เลือกอุปกรณ์ ({selectedRows.length} รายการ)
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3 pt-0">
-            <Select
-              className="h-9 w-full rounded-lg border border-border bg-muted/50 px-3 text-xs focus:border-primary/50 focus:outline-none"
-              value={category}
-              onChange={(e) => setCategory(e.target.value)}
-            >
-              <option value="">ทุกประเภท</option>
-              {categories.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </Select>
-
-            <input
-              type="text"
-              placeholder="ค้นหา รหัส / ชื่อ / S/N..."
-              className="h-9 w-full rounded-lg border border-border bg-muted/50 px-3 text-xs focus:border-primary/50 focus:outline-none"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-
-            {/* min-w-0 — ปุ่ม flex-1 มี min-width:auto โดยดีฟอลต์ (เท่ากับ content ตัวเอง) ไม่ยอมหด
-                แคบกว่าข้อความ "เลือกทั้งหมด"/"ยกเลิกทั้งหมด" รวมไอคอน ดันทั้งการ์ดกว้างเกินจอมือถือ
-                320-412px จนล้นขอบขวา (ผู้ใช้แจ้ง 2569-08-28 — สแกนหน้านี้) */}
-            <div className="flex items-center gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                className="min-w-0 flex-1"
-                onClick={selectAllFiltered}
-              >
-                <CheckSquare className="h-3.5 w-3.5 shrink-0" /> <span className="truncate">เลือกทั้งหมด</span>
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                className="min-w-0 flex-1"
-                onClick={clearAll}
-              >
-                <Square className="h-3.5 w-3.5 shrink-0" /> <span className="truncate">ยกเลิกทั้งหมด</span>
-              </Button>
-            </div>
-
-            <div className="max-h-[420px] space-y-0.5 overflow-y-auto rounded-lg border border-border">
-              {filteredRows.length === 0 ? (
-                <p className="py-8 text-center text-xs text-muted-foreground">
-                  ไม่พบอุปกรณ์
-                </p>
-              ) : (
-                filteredRows.map((r) => {
-                  const checked = selected.has(r.assetId);
-                  return (
-                    <label
-                      key={r.assetId}
-                      className={cn(
-                        // ทั้งแถว label เป็นพื้นที่แตะ — บังคับสูง 44px บนมือถือตาม DESIGN.md §6
-                        // (sm: ขึ้นไปคืนความหนาแน่นเดิม เดสก์ท็อปไม่เปลี่ยน)
-                        "flex min-h-11 cursor-pointer touch-manipulation items-center gap-2.5 border-b border-border/50 px-2.5 py-2 text-xs last:border-b-0 hover:bg-muted/50 sm:min-h-0",
-                        checked && "bg-primary/10"
-                      )}
-                    >
-                      <input
-                        type="checkbox"
-                        className="h-5 w-5 shrink-0 accent-primary sm:h-3.5 sm:w-3.5"
-                        checked={checked}
-                        onChange={() => toggleRow(r.assetId)}
-                      />
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate font-medium text-foreground">
-                          {r.assetId}
-                        </span>
-                        <span className="block truncate text-xs text-muted-foreground">
-                          {r.deviceName || "-"}
-                        </span>
-                      </span>
-                    </label>
-                  );
-                })
-              )}
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* ── Right panel: Label settings ── */}
-        <Card>
-          <CardHeader className="pb-3">
-            <CardTitle className="text-sm">ตั้งค่าป้าย</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-5 pt-0">
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div>
-                <label className="mb-1.5 flex items-center justify-between text-xs text-muted-foreground">
-                  <span>ความสูงบาร์โค้ด</span>
-                  <span className="tabular-nums text-foreground">{barHeight}px</span>
-                </label>
-                <input
-                  type="range"
-                  aria-label="ความสูงบาร์โค้ด"
-                  min={30}
-                  max={60}
-                  step={2}
-                  value={barHeight}
-                  onChange={(e) => setBarHeight(Number(e.target.value))}
-                  className="w-full accent-primary"
-                />
-              </div>
-
-              <div>
-                <label className="mb-1.5 flex items-center justify-between text-xs text-muted-foreground">
-                  <span>ความกว้างเส้น</span>
-                  <span className="tabular-nums text-foreground">{barWidth}x</span>
-                </label>
-                <input
-                  type="range"
-                  aria-label="ความกว้างเส้น"
-                  min={1}
-                  max={3}
-                  step={0.5}
-                  value={barWidth}
-                  onChange={(e) => setBarWidth(Number(e.target.value))}
-                  className="w-full accent-primary"
-                />
-              </div>
-
-              <div>
-                <label className="mb-1.5 flex items-center justify-between text-xs text-muted-foreground">
-                  <span>ขนาดตัวอักษร</span>
-                  <span className="tabular-nums text-foreground">{fontSize}px</span>
-                </label>
-                <input
-                  type="range"
-                  aria-label="ขนาดตัวอักษร"
-                  min={7}
-                  max={16}
-                  step={1}
-                  value={fontSize}
-                  onChange={(e) => setFontSize(Number(e.target.value))}
-                  className="w-full accent-primary"
-                />
-              </div>
-
-              <div>
-                <label className="mb-1.5 flex items-center justify-between text-xs text-muted-foreground">
-                  <span>ขนาดโลโก้</span>
-                  <span className="tabular-nums text-foreground">{logoSize}px</span>
-                </label>
-                <input
-                  type="range"
-                  aria-label="ขนาดโลโก้"
-                  min={24}
-                  max={60}
-                  step={2}
-                  value={logoSize}
-                  onChange={(e) => setLogoSize(Number(e.target.value))}
-                  className="w-full accent-primary"
-                />
-              </div>
-
-              <div>
-                <label className="mb-1.5 flex items-center justify-between text-xs text-muted-foreground">
-                  <span>ระยะห่าง บาร์โค้ด - ข้อความ</span>
-                  <span className="tabular-nums text-foreground">{spacing}px</span>
-                </label>
-                <input
-                  type="range"
-                  aria-label="ระยะห่าง บาร์โค้ด - ข้อความ"
-                  min={0}
-                  max={20}
-                  step={1}
-                  value={spacing}
-                  onChange={(e) => setSpacing(Number(e.target.value))}
-                  className="w-full accent-primary"
-                />
-              </div>
-
-              <div>
-                <label className="mb-1.5 block text-xs text-muted-foreground">
-                  จำนวนคอลัมน์ต่อแถว
-                </label>
-                <div className="flex gap-2">
-                  {([2, 3] as const).map((n) => (
-                    <button
-                      key={n}
-                      type="button"
-                      onClick={() => setColumns(n)}
-                      className={cn(
-                        "h-9 flex-1 rounded-lg border text-xs font-medium transition-colors",
-                        columns === n
-                          ? "border-primary bg-primary/10 text-primary"
-                          : "border-border bg-muted/50 text-muted-foreground hover:text-foreground"
-                      )}
-                    >
-                      {n} คอลัมน์
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            {labelFit.cut > 0 && (
-              <div role="status" className="flex items-start gap-2.5 rounded-xl border border-warm/30 bg-warm/[0.08] px-3.5 py-2.5 text-xs leading-relaxed text-warm">
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-                <span>
-                  <b>เนื้อหาเกินขนาดป้าย — จะถูกตัด {labelFit.cut} บรรทัด</b>
-                  <br />
-                  ป้าย 40×18mm ใส่ได้ {labelFit.maxLines} บรรทัด แต่ตอนนี้เลือกไว้ {labelFit.worst} บรรทัด ·
-                  แก้ได้โดย <b>เอาข้อมูลบางช่องออก</b> · <b>ลดขนาดตัวอักษร</b> · หรือ <b>ลดความสูงบาร์โค้ด</b>
-                  <br />
-                  <span className="opacity-80">(ลดขนาดโลโก้ไม่ช่วย เพราะโลโก้ยุบเองอัตโนมัติอยู่แล้วและไม่ได้แย่งพื้นที่แนวตั้งจากข้อความ)</span>
-                </span>
-              </div>
-            )}
-
-            <div>
-              <label className="mb-1.5 block text-xs text-muted-foreground">
-                ข้อมูลที่แสดงบนป้าย
-              </label>
-              <div className="grid grid-cols-2 gap-1.5">
-                {FIELD_DEFS.map((f) => {
-                  const checked = fields.includes(f.key);
-                  return (
-                    <label
-                      key={f.key}
-                      // ทั้ง label เป็นพื้นที่แตะ 44px บนมือถือตาม DESIGN.md §6 (sm: ขึ้นไปเท่าเดิม)
-                      className="flex min-h-11 cursor-pointer touch-manipulation items-center gap-2 rounded-lg px-2 py-1.5 text-xs text-foreground hover:bg-muted/50 sm:min-h-0"
-                    >
-                      <input
-                        type="checkbox"
-                        className="h-5 w-5 shrink-0 accent-primary sm:h-3.5 sm:w-3.5"
-                        checked={checked}
-                        onChange={() => toggleField(f.key)}
-                      />
-                      {f.label}
-                    </label>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* พื้นที่แตะ 44px บนมือถือตาม DESIGN.md §6 — sm: ขึ้นไปคืนขนาดเดิม */}
-            <label className="flex min-h-11 cursor-pointer touch-manipulation items-center gap-2 rounded-lg px-2 py-1.5 text-xs text-foreground hover:bg-muted/50 sm:min-h-0">
-              <input
-                type="checkbox"
-                className="h-5 w-5 shrink-0 accent-primary sm:h-3.5 sm:w-3.5"
-                checked={includeLogo}
-                onChange={(e) => setIncludeLogo(e.target.checked)}
-              />
-              แสดงโลโก้ + ชื่อบริษัท (SEMed)
-            </label>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* ── Preview / print grid ── */}
-      <Card className="print:border-0 print:bg-transparent print:shadow-none">
-        <CardHeader className="pb-3 print:hidden">
-          <CardTitle className="flex items-center gap-2 text-sm">
-            <Barcode className="h-4 w-4 text-primary" /> ตัวอย่างป้าย (
-            {selectedRows.length} ป้าย)
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="pt-0 print:p-0">
-          {selectedRows.length === 0 ? (
-            <p className="py-16 text-center text-xs text-muted-foreground print:hidden">
-              เลือกอุปกรณ์อย่างน้อยหนึ่งรายการเพื่อดูตัวอย่างป้าย
-            </p>
-          ) : (
-            <div
-              className="label-grid print-area grid gap-3"
-              style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
-            >
-              {selectedRows.map((r) => (
-                <div
-                  key={r.assetId}
-                  className="label-item flex aspect-[1.57/0.70] w-full flex-col justify-between overflow-hidden rounded-lg border border-border bg-white p-2 text-black break-inside-avoid print:border-black/30"
-                >
-                  {/* ── Top: logo (left) + fields (right) ── */}
-                  <div className="flex min-h-0 flex-1 items-start gap-2">
-                    {includeLogo && (
-                      <div className="label-logo flex shrink-0 items-center" style={{ minWidth: logoSize }}>
-                        <LogoMark size={logoSize} />
-                      </div>
-                    )}
-                    <div className="label-fields min-w-0 flex-1 leading-tight" style={{ fontSize }}>
-                      {activeFieldDefs.map((f) => {
-                        const val = fieldValue(r, f.key);
-                        if (!val) return null;
-                        return (
-                          <div key={f.key} className="truncate">
-                            <span className="font-semibold">{f.tagLabel} :</span> {val}
-                          </div>
-                        );
-                      })}
+        {/* เทป: ป้ายเรียงตามลำดับที่จะพิมพ์ วาดตามสัดส่วนจริง — .print-area/.label-* คือชื่อที่กฎ @media print ด้านบนใช้ */}
+        <section className="nx-card nxlb-tapec" aria-label="ตัวอย่างเทปที่จะพิมพ์">
+          <div className="nxlb-tapeh print:hidden">
+            <b>{selectedRows.length}<small>ป้าย</small></b>
+            <span>{selectedRows.length > 0 ? `ใช้เทปยาว ${tapeLength} · ป้ายละ 4 ซม. · พิมพ์ตามลำดับจากซ้ายไปขวา` : "ติ๊กเลือกอุปกรณ์ด้านล่าง ป้ายจะขึ้นบนเทปนี้"}</span>
+          </div>
+          <div className="nxlb-run" tabIndex={0} role="group" aria-label="เทป เลื่อนดูได้">
+            <span className="nxlb-mouth" aria-hidden="true" />
+            <div className="nxlb-tape label-grid print-area">
+              {selectedRows.length === 0 ? (
+                <div className="nxlb-tag blank print:hidden">ยังไม่ได้เลือกอุปกรณ์</div>
+              ) : selectedRows.map((r) => (
+                <div key={r.assetId} className="nxlb-tag label-item">
+                  <div className="nxlb-tagtop">
+                    {includeLogo && <div className="label-logo"><LogoMark size={tagLogo} /></div>}
+                    {/* ตัดบรรทัดที่เกินตามสูตรเดียวกับ PDF — ตัวอย่างต้องไม่โชว์บรรทัดที่กระดาษจริงไม่มี */}
+                    <div className="nxlb-lines label-fields" style={{ fontSize: tagFont }}>
+                      {activeFieldDefs.map((f) => ({ f, val: fieldValue(r, f.key) })).filter((x) => x.val).slice(0, labelFit.maxLines).map(({ f, val }) => (
+                        <div key={f.key}><b>{f.tagLabel} :</b> {val}</div>
+                      ))}
                     </div>
                   </div>
-
-                  {/* ── Bottom: barcode centered ── */}
-                  <div className="label-barcode flex justify-center" style={{ paddingTop: spacing }}>
-                    {barcodeDataUrls[r.assetId] ? (
+                  <div className="nxlb-bar label-barcode">
+                    {barcodeDataUrls[r.assetId]
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={barcodeDataUrls[r.assetId]}
-                        alt={r.assetId}
-                        className="label-barcode-img"
-                        style={{ maxHeight: barHeight, maxWidth: "88%", width: "auto", height: "auto" }}
-                      />
-                    ) : (
-                      <div
-                        className="w-3/4 animate-pulse bg-gray-200"
-                        style={{ height: barHeight }}
-                      />
-                    )}
+                      ? <img src={barcodeDataUrls[r.assetId]} alt={r.assetId} className="label-barcode-img" style={{ maxHeight: tagBar }} />
+                      : <i style={{ height: tagBar }} />}
                   </div>
                 </div>
               ))}
             </div>
-          )}
-        </CardContent>
-      </Card>
+          </div>
+          <div className="nxlb-tapef print:hidden">
+            <small className={labelFit.cut > 0 ? "nxai-crit" : undefined}>
+              {labelFit.cut > 0
+                ? `ป้ายใส่ได้ ${labelFit.maxLines} บรรทัด เลือกไว้ ${labelFit.worst} จะถูกตัด ${labelFit.cut} บรรทัด`
+                : `ป้ายใส่ได้ ${labelFit.maxLines} บรรทัด ตอนนี้ใช้ ${labelFit.worst} บรรทัด`}
+            </small>
+            <button type="button" className="nxai-btn sm" onClick={clearAll} disabled={selectedRows.length === 0}>ล้างที่เลือกทั้งหมด</button>
+          </div>
+        </section>
+
+        <div className="nxlb-cols print:hidden">
+          <section className="nx-card nxai-sec" aria-label="เลือกอุปกรณ์">
+            <div className="nxai-sech">
+              <h2>เลือกอุปกรณ์</h2>
+              <small>แสดง {visibleRows.length} จาก {filteredRows.length} ชิ้น{category || search ? ` · ทั้งทะเบียน ${rows.length} ชิ้น` : ""}</small>
+            </div>
+            <div className="nxlb-tools">
+              <input className="nxlb-search" type="search" placeholder="ค้นรหัส ชื่อเครื่อง หรือ S/N" aria-label="ค้นหาอุปกรณ์"
+                value={search} onChange={(e) => { setSearch(e.target.value); setLimit(50); }} />
+              <button type="button" className="nxai-btn sm" onClick={selectAllFiltered} disabled={filteredRows.length === 0}>
+                เลือกทั้งหมด {filteredRows.length} ชิ้น
+              </button>
+            </div>
+            <div className="nxlb-chips" role="group" aria-label="หมวดอุปกรณ์">
+              <button type="button" className="nxlb-chip" aria-pressed={category === ""} onClick={() => { setCategory(""); setLimit(50); }}>ทุกหมวด<i>{rows.length}</i></button>
+              {categories.filter((c) => (categoryCounts.get(c) ?? 0) > 0).map((c) => (
+                <button key={c} type="button" className="nxlb-chip" aria-pressed={category === c} onClick={() => { setCategory(c); setLimit(50); }}>
+                  {c}<i>{categoryCounts.get(c)}</i>
+                </button>
+              ))}
+            </div>
+            {filteredRows.length === 0 ? (
+              <p className="nxai-empty">ไม่พบอุปกรณ์ที่ตรงกับคำค้นหรือหมวดที่เลือก</p>
+            ) : (
+              <ul className="nxlb-list">
+                {visibleRows.map((r) => (
+                  <li key={r.assetId}>
+                    <button type="button" className="nxlb-row" aria-pressed={selected.has(r.assetId)} onClick={() => toggleRow(r.assetId)}>
+                      <span className="box" aria-hidden="true" />
+                      <span className="id">{r.assetId}</span>
+                      <span className="nm">{r.deviceName || [r.brand, r.series].filter(Boolean).join(" ") || "ไม่มีชื่อ"}{r.deviceName && (r.brand || r.series) ? <small>{[r.brand, r.series].filter(Boolean).join(" ")}</small> : null}</span>
+                      <span className="dp">{r.department || r.category}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {filteredRows.length > limit && (
+              <div className="nxai-row">
+                <button type="button" className="nxai-btn sm" onClick={() => setLimit((n) => n + 50)}>แสดงอีก {Math.min(50, filteredRows.length - limit)} ชิ้น</button>
+              </div>
+            )}
+          </section>
+
+          <section className="nx-card nxai-sec" aria-label="ตั้งค่าป้าย">
+            <div className="nxai-sech"><h2>บนป้ายมีอะไร</h2><small>เลขคือลำดับที่ขึ้นบนป้าย</small></div>
+            <div className="nxlb-fields" role="group" aria-label="ช่องที่ขึ้นบนป้าย">
+              {FIELD_DEFS.map((f) => {
+                const order = activeFieldDefs.findIndex((x) => x.key === f.key);
+                return (
+                  <button key={f.key} type="button" className="nxlb-f" aria-pressed={order >= 0} onClick={() => toggleField(f.key)}>
+                    {order >= 0 && <i>{order + 1}</i>}{f.label}
+                  </button>
+                );
+              })}
+            </div>
+            {/* เตือนก่อนพิมพ์ว่าเนื้อหาจะถูกตัด — ป้ายที่ข้อมูลหายเงียบ ๆ แย่กว่าป้ายที่พิมพ์ไม่ออก */}
+            {labelFit.cut > 0 && (
+              <div className="nxlb-warn" role="status">
+                <b>เนื้อหาเกินขนาดป้าย จะถูกตัด {labelFit.cut} บรรทัด</b>
+                <span>ป้าย 40×18 มม. ใส่ได้ {labelFit.maxLines} บรรทัดที่ขนาดตัวอักษรนี้ เอาช่องออก หรือลดขนาดตัวอักษร</span>
+              </div>
+            )}
+            <div className="nxai-sw">
+              <span>โลโก้โรงพยาบาล<small>อยู่ด้านซ้ายของป้าย</small></span>
+              <button type="button" aria-pressed={includeLogo} aria-label="โลโก้โรงพยาบาล" onClick={() => setIncludeLogo((v) => !v)} />
+            </div>
+            <label className="nxlb-sl"><span>ขนาดตัวอักษร</span><output>{fontSize}</output>
+              <input type="range" min={7} max={16} step={1} value={fontSize} onChange={(e) => setFontSize(Number(e.target.value))} /></label>
+            <label className="nxlb-sl"><span>ความสูงบาร์โค้ด</span><output>{barHeight}</output>
+              <input type="range" min={30} max={60} step={1} value={barHeight} onChange={(e) => setBarHeight(Number(e.target.value))} /></label>
+            <label className="nxlb-sl"><span>ความหนาเส้นบาร์โค้ด</span><output>{barWidth}</output>
+              <input type="range" min={1} max={3} step={0.5} value={barWidth} onChange={(e) => setBarWidth(Number(e.target.value))} /></label>
+            <label className="nxlb-sl"><span>ขนาดโลโก้</span><output>{logoSize}</output>
+              <input type="range" min={24} max={60} step={1} value={logoSize} onChange={(e) => setLogoSize(Number(e.target.value))} /></label>
+          </section>
+        </div>
+      </div>
     </div>
   );
 }
