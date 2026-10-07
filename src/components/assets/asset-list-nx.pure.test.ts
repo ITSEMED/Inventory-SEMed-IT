@@ -74,6 +74,11 @@ test("กรอง: ช่องต้องดูแลใช้กฎเดิ
   assert.deepEqual(filterRows(rows, { ...NO_FILTER, q: "ประชุม" }, "computer", NOW, mix, "type").map((r) => r.assetId), ["A1"]);
   assert.equal(careItems("computer").find((c) => c.key === "unassigned")!.label, "ไม่มีผู้ถือครอง");
   assert.equal(careItems("network").some((c) => c.key === "unassigned"), false);
+  // ทีวีและกล้องใช้ variant generic ร่วมกับเครื่องพิมพ์ แต่ไม่มีผู้ถือครองเป็นคน
+  assert.equal(careItems("generic", "08").some((c) => c.key === "unassigned"), false);
+  assert.equal(careItems("generic", "12").some((c) => c.key === "unassigned"), false);
+  assert.equal(careItems("generic", "14").some((c) => c.key === "unassigned"), true);
+  assert.deepEqual(detailLines("generic", row({ serialNo: "-" }), NOW), []);
 });
 
 test("แผงเครื่อง: ช่องที่ไม่มีค่าไม่ขึ้น และมีประกันกับประวัติซ่อมเสมอ", () => {

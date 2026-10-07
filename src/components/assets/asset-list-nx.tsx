@@ -147,7 +147,7 @@ export function AssetListNx({
   const axis = useMemo(() => mixAxisOf(rows, variant), [rows, variant]);
   const nameMode = useMemo(() => nameModeOf(rows), [rows]);
   const showDetailCol = useMemo(() => detailWorthColumn(rows, variant, nowMs), [rows, variant, nowMs]);
-  const care = useMemo(() => careItems(variant).map((c) => ({ ...c, count: rows.filter((r) => c.match(r, nowMs)).length })), [rows, variant, nowMs]);
+  const care = useMemo(() => careItems(variant, categoryCode).map((c) => ({ ...c, count: rows.filter((r) => c.match(r, nowMs)).length })), [rows, variant, categoryCode, nowMs]);
   const visible = useMemo(
     () => sortRows(filterRows(rows, s, variant, nowMs, mix, axis), s.sort, s.dir, commonSite, nameMode),
     [rows, s, variant, nowMs, mix, axis, commonSite, nameMode],

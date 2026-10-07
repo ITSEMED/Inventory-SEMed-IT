@@ -93,14 +93,18 @@ export function detailLines(variant: RowVariant, r: AssetRow, nowMs: number): { 
     return out;
   }
   const chips = ROW_CONFIG[variant]?.chips(r, nowMs) ?? [];
-  return chips.filter((c) => c.label !== r.deviceName).map((c) => ({ text: c.label, tone: c.tone === "bad" ? "crit" : "" }));
+  // ข้อมูลเก่าหลายแถวกรอก "-" แทนการเว้นว่าง (เช่น Serial No.) — ไม่นับเป็นค่า
+  return chips.filter((c) => c.label !== r.deviceName && !/^[-–—\s]*$/.test(c.label)).map((c) => ({ text: c.label, tone: c.tone === "bad" ? "crit" : "" }));
 }
 
 /** เรื่องที่ต้องดูแลของหมวด — กฎเดิม (ROW_CONFIG.care) เปลี่ยนเฉพาะป้ายและโทนให้เข้ากับหน้านี้ */
 export type CareItem = { key: string; label: string; tone: Tone; match: CareRule["match"] };
 const CARE_TONE: Record<CareRule["tone"], Tone> = { red: "crit", orange: "warn", amber: "info", slate: "" };
-export function careItems(variant: RowVariant): CareItem[] {
-  return (ROW_CONFIG[variant]?.care ?? []).map((c) => ({
+/** หมวดที่ไม่มีทางมีผู้ถือครองเป็นคน (ติดผนัง/เพดาน) — กฎข้อ 2 ใน CLAUDE.md · ไม่นับ "ไม่มีผู้ถือครอง" เป็นเรื่องต้องดูแล */
+const NO_HOLDER_CODES = new Set(["08", "12"]);
+export function careItems(variant: RowVariant, categoryCode?: string): CareItem[] {
+  const rules = (ROW_CONFIG[variant]?.care ?? []).filter((c) => !(c.key === "unassigned" && categoryCode != null && NO_HOLDER_CODES.has(categoryCode)));
+  return rules.map((c) => ({
     key: c.key,
     // ไม่มีผู้ถือครองเป็นเรื่องปกติของเครื่องประจำจุด ไม่ใช่ข้อมูลหาย จึงไม่ใช้คำว่า "ยังไม่ผูก"
     label: c.key === "unassigned" ? "ไม่มีผู้ถือครอง" : c.label,
