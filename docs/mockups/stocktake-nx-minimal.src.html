@@ -1,0 +1,405 @@
+<title>ตรวจนับทรัพย์สิน แบบ A</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* แบบ A "เส้นทางเดินนับ" — /stocktake, /stocktake/[sessionId], /stocktake/[sessionId]/count
+   คนเปิดหน้านี้: IT ที่ต้องเดินไปทีละจุดแล้วยืนยันว่าเครื่องยังอยู่จริง ปีละรอบ เป็นหลักฐาน ISO
+   สิ่งที่ข้อมูลจริงบอก (7 ต.ค. 2569): มีรอบเดียว (ปี 2569 เปิด 18 ส.ค.) นับแล้ว 0 จาก 870 · 799 เครื่องอยู่สาขาเดียว (โรงพยาบาล)
+     แถบ "ตามสาขา" จึงแทบไม่บอกอะไร · ที่ตั้งในทะเบียนมี 47 ค่า และ 279 เครื่องยังไม่ระบุที่ตั้ง (ว่าง 202 + "N/A" 77)
+   ของที่เฉพาะกับงานนี้: งานคือ "เดิน" → แกนของหน้าคือจุดที่ต้องไป (ที่ตั้งในทะเบียน) ไม่ใช่สาขา
+     กดจุด = เห็นเครื่องที่เหลือของจุดนั้น และเริ่มนับโดยไม่ต้องพิมพ์ที่ตั้งเอง
+   ปุ่มทุกปุ่มคือของเดิม: เปิดรอบ · เริ่ม/นับต่อ · ปิดรอบ · ยืนยันย้าย · ส่งออก · สแกน/เลือกจากรายการ/พิมพ์รหัส
+   เลย์เอาต์: หัวหน้า → การ์ดความคืบหน้า (ตัวเลขกดกรองได้) → จุดที่ต้องไป | รายการเครื่อง */
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; } }
+:root[data-theme="dark"] { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding-inline: 16px; padding-block: 16px 56px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/*__NX_THEME__*/
+
+[hidden] { display: none !important; }
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; max-width: 1560px; margin: 0 auto 14px; }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); max-width: 70ch; line-height: 1.6; flex: 1 1 320px; }
+.mk-bar p b { color: var(--nx-text); font-weight: 500; }
+.mk-ctl { display: flex; flex-wrap: wrap; gap: 8px; }
+.mk-bar .nx-seg button { min-height: 44px; }
+.nxst-bg { background: radial-gradient(70% 380px at 50% 0, var(--nx-halo), transparent 72%); border-radius: 28px; }
+
+/*__STOCKTAKE_START__*/
+/* ตรวจนับทรัพย์สินประจำปี — ตัวย่อ class: nxst- */
+.nxst { container-type: inline-size; --s1: 8px; --s2: 12px; --s3: 20px; --s4: 32px; --s5: 48px; max-width: 1560px; margin-inline: auto; }
+.nxst-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s4); }
+.nxst-head { display: flex; flex-wrap: wrap; gap: 14px 24px; align-items: flex-end; justify-content: space-between; }
+.nasx .nxst-head h1 { margin: 0; font-size: clamp(28px, 5cqi, 44px); font-weight: 200; letter-spacing: -.03em; line-height: 1.15; text-wrap: balance; }
+.nxst-head p { margin: 8px 0 0; font-size: 14px; color: var(--nx-muted); }
+.nxst-back { display: inline-flex; align-items: center; min-height: 44px; color: var(--nx-soft); font-size: 14px; text-decoration: none; }
+.nxst-back:hover { color: var(--nx-text); }
+.nxst-acts { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.nxst-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 8px 20px; border-radius: 999px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / .04); color: var(--nx-text); font-size: 14.5px; font-weight: 500; text-decoration: none; box-shadow: var(--nx-sh-btn); transition: background .2s, transform .12s; }
+.nxst-btn:hover { background: rgb(var(--nx-w) / .1); }
+.nxst-btn:active { transform: translateY(1px); }
+.nxst-btn.solid { background: var(--nx-inv); color: var(--nx-inv-text); border-color: transparent; }
+.nxst-btn.solid:hover { background: var(--nx-inv); opacity: .9; }
+.nxst-btn.sm { padding: 6px 14px; font-size: 13.5px; }
+.nxst-btn.ic { padding: 8px; width: 44px; }
+
+/* การ์ดความคืบหน้าของรอบ */
+.nasx .nxst-prog { display: grid; gap: var(--s3); }
+.nxst-pt { display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: center; justify-content: space-between; }
+.nxst-pt h2 { font-size: 17px !important; color: var(--nx-text) !important; }
+.nxst-pt span { font-size: 13.5px; color: var(--nx-muted); }
+.nxst-fig { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; }
+.nxst-fig b { font-weight: 200; font-size: clamp(56px, 13cqi, 112px); letter-spacing: -.045em; line-height: .95; font-variant-numeric: tabular-nums; background: linear-gradient(180deg, var(--nx-num-a) 25%, var(--nx-num-b) 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.nxst-fig span { font-size: clamp(17px, 3cqi, 24px); font-weight: 300; color: var(--nx-muted); font-variant-numeric: tabular-nums; }
+.nxst-fig em { font-style: normal; margin-left: auto; font-size: 15px; color: var(--nx-soft); }
+.nxst-bar { display: flex; height: 10px; border-radius: 999px; overflow: hidden; background: rgb(var(--nx-w) / .1); }
+.nxst-bar i { display: block; height: 100%; }
+.nxst-bar .ok { background: var(--nx-ok); }
+.nxst-bar .mm { background: var(--nx-warn); }
+.nxst-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s2); }
+.nxst-stat { display: grid; gap: 2px; text-align: left; padding: 14px 18px; min-height: 76px; border-radius: 18px; border: 1px solid var(--nx-line); background: rgb(var(--nx-w) / .03); text-decoration: none; color: inherit; transition: background .2s, border-color .2s; }
+.nxst-stat:hover { background: rgb(var(--nx-w) / .07); }
+.nxst-stat[aria-pressed="true"] { border-color: var(--nx-text); background: rgb(var(--nx-w) / .08); }
+.nxst-stat b { font-size: 28px; font-weight: 300; letter-spacing: -.02em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.nxst-stat span { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--nx-soft); }
+.nxst-stat span::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--c, rgb(var(--nx-w) / .3)); }
+.nxst-stat.mm { --c: var(--nx-warn); }
+.nxst-stat.un { --c: var(--nx-crit); }
+@container (max-width: 560px) { .nxst-stats { grid-template-columns: minmax(0, 1fr); } .nxst-stat { grid-template-columns: auto 1fr; align-items: center; gap: 14px; min-height: 56px; padding: 10px 16px; } }
+
+/* รอบที่ปิดแล้ว */
+.nxst-rounds { display: grid; gap: var(--s2); }
+.nxst-rounds > h2 { font-size: 14px; font-weight: 500; color: var(--nx-muted); }
+.nxst-round { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto; gap: 8px 20px; align-items: center; padding: 16px 22px; min-height: 64px; border-radius: 20px; border: 1px solid var(--nx-line); background: var(--nx-surface); color: inherit; text-decoration: none; }
+.nxst-round:hover { background: rgb(var(--nx-w) / .045); }
+.nxst-round b { font-weight: 500; display: block; }
+.nxst-round span { font-size: 13.5px; color: var(--nx-muted); }
+.nxst-round .n { font-variant-numeric: tabular-nums; color: var(--nx-soft); font-size: 14px; }
+@container (max-width: 640px) { .nxst-round { grid-template-columns: minmax(0, 1fr) auto; } .nxst-round .n { grid-column: 1; } }
+.nxst-empty { padding: 28px 22px; border-radius: 20px; border: 1px dashed var(--nx-line-hi); color: var(--nx-muted); font-size: 14px; text-align: center; }
+.nxst-empty b { display: block; color: var(--nx-text); font-weight: 500; font-size: 15px; margin-bottom: 4px; }
+
+/* หน้ารอบ: จุดที่ต้องไป | รายการเครื่อง */
+.nxst-split { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s3); align-items: start; }
+@container (min-width: 1000px) { .nxst-split { grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); } }
+.nasx .nxst-places { padding: 22px 0 10px; }
+.nxst-ph { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; justify-content: space-between; padding: 0 22px 12px; }
+.nxst-ph span { font-size: 13px; color: var(--nx-muted); }
+.nxst-place { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; align-items: center; width: 100%; text-align: left; padding: 12px 22px; min-height: 60px; border-top: 1px solid var(--nx-line); transition: background .15s; }
+.nxst-place:hover { background: rgb(var(--nx-w) / .045); }
+.nxst-place[aria-pressed="true"] { background: rgb(var(--nx-w) / .08); box-shadow: inset 3px 0 0 var(--nx-text); }
+.nxst-place b { font-weight: 500; font-size: 15px; overflow-wrap: anywhere; }
+.nxst-place .n { font-size: 13.5px; color: var(--nx-soft); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.nxst-place .nxst-bar { grid-column: 1 / -1; height: 4px; }
+.nxst-place.done b { color: var(--nx-muted); }
+.nxst-place small { display: block; font-size: 13px; color: var(--nx-muted); font-weight: 400; }
+.nxst-more { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 48px; border-top: 1px solid var(--nx-line); font-size: 14px; color: var(--nx-soft); }
+.nxst-places .nxst-more { display: none; }
+@container (max-width: 999px) { .nxst-places .nxst-more { display: flex; } .nxst-places.short .nxst-place:nth-of-type(n + 6) { display: none; } }
+
+.nasx .nxst-list { padding: 22px 0 6px; min-width: 0; }
+.nxst-lh { display: grid; gap: var(--s2); padding: 0 22px 14px; }
+.nxst-lt { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; }
+.nxst-lt h2 { font-size: 16px !important; color: var(--nx-text) !important; }
+.nxst-lt h2 small { font-weight: 400; color: var(--nx-muted); font-size: 14px; margin-left: 6px; }
+.nxst-tools { display: flex; flex-wrap: wrap; gap: 8px; }
+.nxst-in { flex: 1 1 220px; min-width: 0; min-height: 44px; padding: 8px 16px; border-radius: 14px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / .03); color: var(--nx-text); font: inherit; font-size: 15px; }
+.nxst-in::placeholder { color: var(--nx-muted); }
+select.nxst-in { flex: 0 1 190px; }
+.nxst-tag { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 8px 6px 16px; border-radius: 999px; background: rgb(var(--nx-w) / .08); font-size: 14px; }
+.nxst-tag button { width: 32px; height: 32px; border-radius: 50%; color: var(--nx-soft); font-size: 18px; line-height: 1; }
+.nxst-tbl { width: 100%; border-collapse: collapse; font-size: 14.5px; }
+.nxst-tbl th { text-align: left; font-weight: 500; font-size: 13px; color: var(--nx-muted); padding: 10px 12px; border-top: 1px solid var(--nx-line); white-space: nowrap; }
+.nxst-tbl td { padding: 12px; border-top: 1px solid var(--nx-line); vertical-align: middle; overflow-wrap: anywhere; }
+.nxst-tbl th:first-child, .nxst-tbl td:first-child { padding-left: 22px; }
+.nxst-tbl th:last-child, .nxst-tbl td:last-child { padding-right: 22px; }
+.nxst-tbl tr:hover td { background: rgb(var(--nx-w) / .035); }
+.nxst-id { font-family: var(--nx-mono); font-size: 13.5px; color: var(--nx-text); text-decoration: none; white-space: nowrap; }
+.nxst-id:hover { text-decoration: underline; }
+.nxst-tbl .mu { color: var(--nx-muted); font-size: 13.5px; }
+.nxst-st { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 500; color: var(--c); white-space: nowrap; }
+.nxst-st::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.nxst-st.ok { --c: var(--nx-ok); } .nxst-st.mm { --c: var(--nx-warn); } .nxst-st.un { --c: var(--nx-crit); }
+@container (max-width: 760px) {
+  .nxst-tbl thead { display: none; }
+  .nxst-tbl, .nxst-tbl tbody { display: block; }
+  .nxst-tbl tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 12px 22px; border-top: 1px solid var(--nx-line); }
+  .nxst-tbl td { display: block; padding: 0 !important; border: 0; }
+  .nxst-tbl td.c2 { grid-column: 1 / -1; }
+  .nxst-tbl td.act { grid-column: 1 / -1; padding-top: 8px !important; }
+}
+.nxst-pager { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; padding: 12px 22px; border-top: 1px solid var(--nx-line); font-size: 13.5px; color: var(--nx-muted); }
+.nxst-pager div { display: flex; gap: 8px; }
+
+/* เมนู … */
+.nxst-menu { position: relative; }
+.nxst-pop { position: absolute; right: 0; top: calc(100% + 6px); z-index: 5; min-width: 230px; padding: 6px; border-radius: 18px; border: 1px solid var(--nx-line-hi); background: var(--nx-surface); box-shadow: var(--nx-sh-pop); display: grid; }
+.nxst-pop button { text-align: left; min-height: 44px; padding: 8px 14px; border-radius: 12px; font-size: 14.5px; }
+.nxst-pop button:hover { background: rgb(var(--nx-w) / .07); }
+.nxst-pop small { display: block; color: var(--nx-muted); font-size: 13px; }
+
+/* หน้าเดินนับ (มือถือเป็นหลัก) */
+.nxst-walk { display: grid; gap: var(--s3); max-width: 560px; margin-inline: auto; width: 100%; }
+@container (min-width: 1000px) { .nxst-walk { max-width: none; grid-template-columns: minmax(0, 520px) minmax(0, 1fr); align-items: start; } .nxst-walk > .nxst-wtop { grid-column: 1 / -1; } }
+.nxst-wtop { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; }
+.nxst-wtop .n { font-size: 14px; color: var(--nx-soft); font-variant-numeric: tabular-nums; }
+.nxst-col { display: grid; gap: var(--s3); min-width: 0; }
+.nasx .nxst-here { display: grid; gap: var(--s2); padding: 20px; }
+.nxst-here label { font-size: 13.5px; color: var(--nx-muted); }
+.nxst-here .nxst-in { flex: none; width: 100%; font-size: 17px; font-weight: 500; }
+.nxst-sug { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: thin; }
+.nxst-sug button { flex: none; min-height: 44px; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--nx-line); font-size: 13.5px; color: var(--nx-soft); white-space: nowrap; }
+.nxst-sug button:hover { background: rgb(var(--nx-w) / .07); color: var(--nx-text); }
+.nxst-tally { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); text-align: center; border-radius: 18px; border: 1px solid var(--nx-line); background: rgb(var(--nx-w) / .03); }
+.nxst-tally div { padding: 12px 6px; }
+.nxst-tally div + div { border-left: 1px solid var(--nx-line); }
+.nxst-tally b { display: block; font-size: 30px; font-weight: 200; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.nxst-tally span { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--nx-soft); }
+.nxst-tally span::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--c); }
+.nxst-wseg { display: grid; grid-template-columns: 1fr 1fr; }
+.nxst-wseg button { min-height: 44px; }
+.nxst-cam { position: relative; aspect-ratio: 4 / 3; max-width: 100%; border-radius: 24px; overflow: hidden; border: 1px solid var(--nx-line-hi); background: #0b0d11; display: grid; place-items: center; }
+.nxst-cam i { position: absolute; inset: 22% 14%; border-radius: 14px; border: 2px solid rgb(255 255 255 / .75); box-shadow: 0 0 0 999px rgb(0 0 0 / .35); }
+.nxst-cam span { position: relative; margin-top: 62%; font-size: 14px; color: #f4f5f7; background: rgb(0 0 0 / .5); padding: 6px 14px; border-radius: 999px; }
+.nxst-manual { display: flex; gap: 8px; }
+.nxst-feed { padding: 20px 0 6px !important; }
+.nxst-feed h2 { padding: 0 20px 10px; }
+.nxst-frow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; align-items: center; padding: 12px 20px; min-height: 60px; border-top: 1px solid var(--nx-line); }
+.nxst-frow b { font-weight: 500; font-size: 15px; }
+.nxst-frow small { grid-column: 1; font-size: 13px; color: var(--nx-muted); }
+.nxst-frow .nxst-btn, .nxst-frow .nxst-st { grid-row: 1 / span 2; grid-column: 2; }
+/*__STOCKTAKE_END__*/
+</style>
+
+<div class="mk-wrap nasx" style="padding:0">
+  <div class="mk-bar">
+    <p><b>แบบ A "เส้นทางเดินนับ"</b> · ตัวเลขรวมเป็นของจริงจากระบบวันนี้ แถวในตารางและโหมด "ตัวอย่างระหว่างนับ" เป็นข้อมูลสมมติเพื่อให้เห็นหน้าตาตอนมีผลนับ</p>
+    <div class="mk-ctl">
+      <div class="nx-seg" role="group" aria-label="หน้า">
+        <button type="button" data-scr="list" aria-pressed="true">รายการรอบ</button>
+        <button type="button" data-scr="round" aria-pressed="false">หน้ารอบ</button>
+        <button type="button" data-scr="walk" aria-pressed="false">เดินนับ</button>
+      </div>
+      <div class="nx-seg" role="group" aria-label="ข้อมูล">
+        <button type="button" data-mode="real" aria-pressed="true">ข้อมูลจริงวันนี้</button>
+        <button type="button" data-mode="demo" aria-pressed="false">ตัวอย่างระหว่างนับ</button>
+      </div>
+      <div class="nx-seg" role="group" aria-label="โหมดสี">
+        <button type="button" data-th="dark" aria-pressed="false">มืด</button>
+        <button type="button" data-th="light" aria-pressed="false">สว่าง</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="nasx nxst-bg">
+  <div class="nxst"><div id="app" class="nxst-page nx-enter"></div></div>
+</div>
+
+<script>
+(function () {
+  var root = document.documentElement;
+  var state = { scr: "list", mode: "real", view: "pending", place: null, q: "", site: "", cat: "", page: 1, menu: false, allPlaces: false, wmode: "scan", here: "" };
+  var TOTAL = 870;
+  // ที่ตั้งในทะเบียน (ค่าจริง 7 ต.ค. 2569) — [ชื่อ, จำนวนเครื่อง, นับแล้วในโหมดตัวอย่าง, ตำแหน่งไม่ตรงในโหมดตัวอย่าง]
+  var PLACES = [
+    ["อาคาร 115 ชั้น 3", 120, 120, 4], ["อาคาร 115 ชั้น 4", 90, 71, 2], ["อาคาร 111 ชั้น 1", 50, 50, 1], ["อาคาร 111 ชั้น 2", 31, 12, 0],
+    ["IT", 21, 21, 0], ["อาคาร 115", 15, 0, 0], ["คลัง IT", 14, 14, 0], ["อาคาร 115 ชั้น 1", 13, 13, 2], ["อาคาร 111", 9, 0, 0],
+    ["อาคาร 115 ชั้น 5", 7, 7, 0], ["อาคาร 123", 7, 0, 0], ["ออกหน่วย", 7, 0, 0], ["ลงทะเบียน", 7, 4, 0],
+    ["หน้างาน", 139, 0, 0], ["อีก 31 จุด", 61, 0, 0], ["ยังไม่ระบุที่ตั้งในทะเบียน", 279, 0, 0]
+  ];
+  var SITES = ["โรงพยาบาลซีเมดลีฟวิ่งแคร์", "คลินิกลาดกระบัง", "คลินิกสาขานวนคร", "คลินิกสาขาเดอะไนน์เซ็นเตอร์ติวานนท์", "คลินิกโรจนะ", "โรงเรียนซีเมดการบริบาล"];
+  var CATS = [["อุปกรณ์เสริม", 211, "15004", ["Logitech C270", "WD Elements 1TB", "TP-Link UH400"]], ["เครื่องคอมพิวเตอร์", 191, "11001", ["Dell OptiPlex 3080", "Lenovo ThinkCentre M70q", "HP ProBook 440 G8"]], ["จอมอนิเตอร์", 75, "11002", ["Dell E2222H", "LG 22MK430H"]], ["เครื่องพิมพ์", 72, "11014", ["Brother HL-L2370DN", "Zebra ZD230"]], ["คีย์บอร์ด / เมาส์", 65, "11003", ["Logitech MK120"]], ["เครื่องสำรองไฟ", 65, "11005", ["APC BX800LI-MS", "Syndome ECO II-800"]], ["โทรศัพท์มือถือ", 37, "11009", ["Samsung Galaxy A15"]], ["แท็บเล็ต", 33, "11007", ["Samsung Galaxy Tab A9"]], ["Access Point Wifi", 31, "11011", ["UniFi U6 Lite"]], ["โทรศัพท์ตั้งโต๊ะ", 28, "11006", ["Yealink T31P"]], ["โทรทัศน์", 21, "11008", ["Samsung UA43"]], ["ระบบควบคุมการเข้าออก", 15, "10", ["ZKTeco MultiBio 800", "ZKTeco F20"]], ["อุปกรณ์เครือข่าย", 14, "11013", ["Cisco CBS250-24P"]], ["กล้องวงจรปิด", 12, "11012", ["Hikvision DS-2CD1023"]]];
+
+  // แถวสมมติ 870 แถว กระจายตามจำนวนจริงของหมวดและที่ตั้ง
+  var ROWS = [];
+  (function () {
+    var pi = 0, left = PLACES[0][1];
+    CATS.forEach(function (c) {
+      for (var i = 1; i <= c[1]; i++) {
+        while (left === 0) { pi++; left = PLACES[pi][1]; }
+        left--;
+        var n = ROWS.length;
+        ROWS.push({ id: c[2] + String(i).padStart(3, "0"), dev: c[3][i % c[3].length], cat: c[0], place: PLACES[pi][0], pi: pi, site: n % 13 === 5 ? SITES[1 + (n % 5)] : SITES[0], n: n });
+      }
+    });
+    // โหมดตัวอย่าง: แถวแรก ๆ ของแต่ละจุดถือว่านับแล้ว
+    var seen = {};
+    ROWS.sort(function (a, b) { return a.pi - b.pi || a.n - b.n; }).forEach(function (r) {
+      seen[r.pi] = (seen[r.pi] || 0) + 1;
+      r.counted = seen[r.pi] <= PLACES[r.pi][2];
+      r.mm = seen[r.pi] <= PLACES[r.pi][3];
+    });
+  })();
+  var MOVED = ["อาคาร 115 ชั้น 4", "ห้องประชุม ชั้น 3", "เคาน์เตอร์การเงิน", "ห้องจ่ายยา", "อาคาร 111 ชั้น 2", "คลัง IT", "ห้องแพทย์ 2", "ห้องสำนักงาน", "อาคาร 123 ชั้น 1"];
+  var UNREG = [["1100109X", "อาคาร 115 ชั้น 3", "3 ต.ค. 2569 10:42"], ["SN-5CD0412KLM", "อาคาร 115 ชั้น 4", "3 ต.ค. 2569 14:05"], ["11014777", "อาคาร 111 ชั้น 1", "4 ต.ค. 2569 09:18"]];
+
+  function demo() { return state.mode === "demo"; }
+  function nf(n) { return n.toLocaleString("en-US"); }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function tot() {
+    if (!demo()) return { counted: 0, mm: 0, un: 0 };
+    var c = 0, m = 0; PLACES.forEach(function (p) { c += p[2]; m += p[3]; });
+    return { counted: c, mm: m, un: UNREG.length };
+  }
+  function bar(ok, mm, all) { return '<div class="nxst-bar" role="img" aria-label="นับแล้วตรง ' + ok + ' ตำแหน่งไม่ตรง ' + mm + ' ยังไม่นับ ' + (all - ok - mm) + '"><i class="ok" style="width:' + (ok / all * 100) + '%"></i><i class="mm" style="width:' + (mm / all * 100) + '%"></i></div>'; }
+
+  function progCard(link) {
+    var t = tot(), pct = Math.round(t.counted / TOTAL * 100), tag = link ? "a" : "button";
+    function stat(cls, key, n, label) {
+      var attr = link ? ' href="#" data-go="round" data-view="' + key + '"' : ' type="button" data-view="' + key + '" aria-pressed="' + (state.view === key && !state.place) + '"';
+      return '<' + tag + ' class="nxst-stat ' + cls + '"' + attr + '><b>' + nf(n) + '</b><span>' + label + '</span></' + tag + '>';
+    }
+    return '<section class="nx-card nxst-prog">' +
+      '<div class="nxst-pt"><h2>' + (link ? "รอบตรวจนับปี 2569" : "ความคืบหน้า") + '</h2><span class="nx-pill">กำลังนับ</span></div>' +
+      '<div class="nxst-fig"><b>' + nf(t.counted) + '</b><span>/ ' + nf(TOTAL) + ' เครื่อง</span><em>' + pct + '% · เปิดมา 50 วัน</em></div>' +
+      bar(t.counted - t.mm, t.mm, TOTAL) +
+      '<div class="nx-lgd" style="margin-top:0"><span><i style="background:var(--nx-ok)"></i>นับแล้ว ตำแหน่งตรง</span><span><i style="background:var(--nx-warn)"></i>นับแล้ว ตำแหน่งไม่ตรง</span><span><i class="nx-dd"></i>ยังไม่นับ</span></div>' +
+      '<div class="nxst-stats">' + stat("", "pending", TOTAL - t.counted, "ยังไม่นับ") + stat("mm", "mismatch", t.mm, "ตำแหน่งไม่ตรง") + stat("un", "unreg", t.un, "ไม่มีในระบบ") + '</div>' +
+      (link ? '<div class="nxst-acts"><a class="nxst-btn solid" href="#" data-go="walk">' + (t.counted ? "นับต่อ" : "เริ่มนับ") + '</a><a class="nxst-btn" href="#" data-go="round">ดูรายการของรอบนี้</a></div>' : "") +
+      '</section>';
+  }
+
+  function scrList() {
+    var closed = demo()
+      ? '<a class="nxst-round" href="#"><div><b>รอบตรวจนับปี 2568</b><span>ปิดเมื่อ 28 ก.ย. 2568 · ตัวเลข ณ วันปิดรอบ</span></div><span class="n">นับได้ 842 / 851 เครื่อง · หาไม่เจอ 9</span><span class="nx-meta">ดูหลักฐาน →</span></a>' +
+        '<a class="nxst-round" href="#"><div><b>รอบตรวจนับปี 2567</b><span>ปิดเมื่อ 30 ก.ย. 2567 · ตัวเลข ณ วันปิดรอบ</span></div><span class="n">นับได้ 790 / 804 เครื่อง · หาไม่เจอ 14</span><span class="nx-meta">ดูหลักฐาน →</span></a>'
+      : '<div class="nxst-empty"><b>ยังไม่มีรอบที่ปิดแล้ว</b>รอบปี 2569 เป็นรอบแรก ปิดรอบแล้วผลนับจะเก็บไว้ที่นี่เป็นหลักฐาน ISO</div>';
+    return '<header class="nxst-head"><div><h1>ตรวจนับทรัพย์สินประจำปี</h1><p>เดินยืนยันว่าอุปกรณ์ยังอยู่จริง ปีละรอบ ทั้งองค์กร</p></div>' +
+      '<div class="nxst-acts"><button type="button" class="nxst-btn">เปิดรอบใหม่</button></div></header>' +
+      progCard(true) +
+      '<section class="nxst-rounds"><h2>รอบที่ปิดแล้ว</h2>' + closed + '</section>';
+  }
+
+  function rowsFor() {
+    var rows;
+    if (state.view === "pending") rows = ROWS.filter(function (r) { return !(demo() && r.counted); });
+    else if (state.view === "mismatch") rows = demo() ? ROWS.filter(function (r) { return r.mm; }) : [];
+    else rows = demo() ? UNREG.map(function (u) { return { id: u[0], place: u[1], when: u[2], dev: "", cat: "", site: "" }; }) : [];
+    if (state.place) rows = rows.filter(function (r) { return r.place === state.place; });
+    if (state.site) rows = rows.filter(function (r) { return r.site === state.site; });
+    if (state.cat) rows = rows.filter(function (r) { return r.cat === state.cat; });
+    var q = state.q.trim().toLowerCase();
+    if (q) rows = rows.filter(function (r) { return (r.id + " " + r.dev + " " + r.cat + " " + r.place).toLowerCase().indexOf(q) >= 0; });
+    return rows;
+  }
+
+  function scrRound() {
+    var t = tot();
+    var places = PLACES.map(function (p) {
+      var c = demo() ? p[2] : 0, m = demo() ? p[3] : 0, leftN = p[1] - c, done = leftN === 0;
+      var sub = p[0] === "หน้างาน" ? "<small>ทะเบียนเขียนไว้แบบนี้ ไม่บอกว่าจุดไหน</small>" : p[0].indexOf("ยังไม่ระบุ") === 0 ? "<small>นับเจอที่ไหน ระบบจะถามให้บันทึกที่ตั้งนั้น</small>" : "";
+      return '<button type="button" class="nxst-place' + (done ? " done" : "") + '" data-place="' + esc(p[0]) + '" aria-pressed="' + (state.place === p[0]) + '"><b>' + esc(p[0]) + sub + '</b><span class="n">' + (done ? "ครบ " + nf(p[1]) : "เหลือ " + nf(leftN) + " / " + nf(p[1])) + '</span>' + bar(c - m, m, p[1]) + '</button>';
+    }).join("");
+    var rows = rowsFor(), per = 20, pages = Math.max(1, Math.ceil(rows.length / per));
+    if (state.page > pages) state.page = pages;
+    var slice = rows.slice((state.page - 1) * per, state.page * per);
+    var title = state.view === "pending" ? "ยังไม่นับ" : state.view === "mismatch" ? "ตำแหน่งไม่ตรง" : "ไม่มีในระบบ";
+    var head, body;
+    if (state.view === "pending") {
+      head = "<th>รหัส</th><th>อุปกรณ์</th><th>ที่ตั้งในทะเบียน</th><th>สาขา</th>";
+      body = slice.map(function (r) { return '<tr><td><a class="nxst-id" href="#">' + r.id + '</a></td><td class="c2">' + esc(r.dev) + '<div class="mu">' + esc(r.cat) + '</div></td><td class="c2 mu">' + esc(r.place) + '</td><td class="c2 mu">' + esc(r.site) + '</td></tr>'; }).join("");
+    } else if (state.view === "mismatch") {
+      head = "<th>รหัส</th><th>ทะเบียนบันทึกไว้</th><th>เจอจริงที่</th><th>ผู้นับ</th><th></th>";
+      body = slice.map(function (r, i) { var done = i % 3 === 0; return '<tr><td><a class="nxst-id" href="#">' + r.id + '</a><div class="mu">' + esc(r.dev) + '</div></td><td class="c2 mu">' + esc(r.place) + '</td><td class="c2">' + esc(MOVED[r.n % MOVED.length]) + '</td><td class="c2 mu">รัชชานนท์</td><td class="act">' + (done ? '<span class="nxst-st ok">ปรับทะเบียนแล้ว</span>' : '<button type="button" class="nxst-btn sm">ยืนยันย้าย</button>') + '</td></tr>'; }).join("");
+    } else {
+      head = "<th>รหัสที่สแกน</th><th>เจอที่</th><th>เมื่อ</th><th>ผู้สแกน</th>";
+      body = slice.map(function (r) { return '<tr><td><span class="nxst-id">' + esc(r.id) + '</span></td><td class="c2">' + esc(r.place) + '</td><td class="c2 mu">' + r.when + '</td><td class="c2 mu">รัชชานนท์</td></tr>'; }).join("");
+    }
+    var emptyMsg = state.view === "pending" ? "<b>นับครบทุกเครื่องแล้ว</b>ไม่มีอุปกรณ์ที่ยังไม่ถูกนับตามตัวกรองนี้" : state.view === "mismatch" ? "<b>ยังไม่มีตำแหน่งที่ต่างจากทะเบียน</b>เครื่องที่นับเจอคนละที่กับทะเบียนจะมาอยู่ที่นี่ รอยืนยันย้าย" : "<b>ยังไม่มีรหัสที่สแกนแล้วไม่พบในระบบ</b>รหัสที่สแกนได้แต่ไม่มีในทะเบียนจะมาอยู่ที่นี่";
+    var filterTools = state.view === "unreg" ? "" :
+      '<select class="nxst-in" id="f-site" aria-label="สาขา"><option value="">ทุกสาขา</option>' + SITES.map(function (s) { return '<option' + (state.site === s ? " selected" : "") + '>' + s + '</option>'; }).join("") + '</select>' +
+      '<select class="nxst-in" id="f-cat" aria-label="หมวด"><option value="">ทุกหมวด</option>' + CATS.map(function (c) { return '<option' + (state.cat === c[0] ? " selected" : "") + '>' + c[0] + '</option>'; }).join("") + '</select>';
+    return '<header class="nxst-head"><div><a class="nxst-back" href="#" data-go="list">← รอบทั้งหมด</a><h1>รอบตรวจนับปี 2569</h1><p>ปีงบประมาณ 2569 · เปิดเมื่อ 18 ส.ค. 2569 โดย ผู้ดูแลระบบ</p></div>' +
+      '<div class="nxst-acts"><a class="nxst-btn solid" href="#" data-go="walk">' + (t.counted ? "นับต่อ" : "เริ่มนับ") + '</a>' +
+      '<div class="nxst-menu"><button type="button" class="nxst-btn ic" id="menu-btn" aria-label="เพิ่มเติม" aria-expanded="' + state.menu + '">⋯</button>' +
+      (state.menu ? '<div class="nxst-pop" role="menu"><button type="button" role="menuitem">ส่งออก Excel<small>รายการที่กรองอยู่ตอนนี้</small></button><button type="button" role="menuitem">ปิดรอบ<small>ยังเหลือ ' + nf(TOTAL - t.counted) + ' เครื่อง จะถูกบันทึกว่า "หาไม่เจอ"</small></button></div>' : "") +
+      '</div></div></header>' +
+      progCard(false) +
+      '<div class="nxst-split">' +
+      '<section class="nx-card nxst-places' + (state.allPlaces ? "" : " short") + '"><div class="nxst-ph"><h2>จุดที่ต้องไป</h2><span>ตามที่ตั้งในทะเบียน · กดเพื่อดูเครื่องของจุดนั้น</span></div>' + places + '<button type="button" class="nxst-more" id="more-places" aria-expanded="' + state.allPlaces + '">' + (state.allPlaces ? "ย่อรายการ" : "ดูทั้ง " + PLACES.length + " จุด") + '</button></section>' +
+      '<section class="nx-card nxst-list"><div class="nxst-lh"><div class="nxst-lt"><h2>' + title + '<small>' + nf(rows.length) + ' รายการ</small></h2>' +
+      (state.place ? '<span class="nxst-tag">' + esc(state.place) + '<button type="button" id="clr-place" aria-label="เลิกกรองจุดนี้">×</button></span>' : "") + '</div>' +
+      '<div class="nxst-tools"><input class="nxst-in" id="f-q" type="search" placeholder="ค้นหารหัส ชื่อ หมวด ที่ตั้ง" value="' + esc(state.q) + '" aria-label="ค้นหา">' + filterTools +
+      (state.place && state.view === "pending" ? '<a class="nxst-btn" href="#" data-go="walk" data-here="' + esc(state.place) + '">นับที่จุดนี้</a>' : "") + '</div></div>' +
+      (rows.length ? '<table class="nxst-tbl"><thead><tr>' + head + '</tr></thead><tbody>' + body + '</tbody></table>' +
+        '<div class="nxst-pager"><span>' + nf((state.page - 1) * per + 1) + '–' + nf(Math.min(state.page * per, rows.length)) + ' จาก ' + nf(rows.length) + '</span><div><button type="button" class="nxst-btn sm" data-pg="-1"' + (state.page === 1 ? " disabled" : "") + '>ก่อนหน้า</button><button type="button" class="nxst-btn sm" data-pg="1"' + (state.page === pages ? " disabled" : "") + '>ถัดไป</button></div></div>'
+        : '<div style="padding:0 22px 16px"><div class="nxst-empty">' + emptyMsg + '</div></div>') +
+      '</section></div>';
+  }
+
+  function scrWalk() {
+    var t = tot(), here = state.here;
+    var p = PLACES.filter(function (x) { return x[0] === here; })[0];
+    var pend = here ? ROWS.filter(function (r) { return r.place === here && !(demo() && r.counted); }) : [];
+    var sug = PLACES.slice(0, 8).filter(function (x) { return !(demo() && x[2] === x[1]); }).map(function (x) { return '<button type="button" data-here="' + esc(x[0]) + '">' + esc(x[0]) + ' · เหลือ ' + (x[1] - (demo() ? x[2] : 0)) + '</button>'; }).join("");
+    var feed = demo()
+      ? '<div class="nxst-frow"><b>11001042 · Dell OptiPlex 3080</b><small>เมื่อสักครู่ · อาคาร 115 ชั้น 4</small><span class="nxst-st ok">ตรงทะเบียน</span></div>' +
+        '<div class="nxst-frow"><b>11002017 · Dell E2222H</b><small>1 นาทีที่แล้ว · ทะเบียน: อาคาร 115 ชั้น 3</small><button type="button" class="nxst-btn sm">ยืนยันย้าย</button></div>' +
+        '<div class="nxst-frow"><b>SN-5CD0412KLM</b><small>3 นาทีที่แล้ว · สแกนได้แต่ไม่มีในทะเบียน</small><span class="nxst-st un">ไม่มีในระบบ</span></div>'
+      : '<div style="padding:0 20px 14px"><div class="nxst-empty"><b>ยังไม่ได้นับเครื่องไหน</b>เครื่องที่เพิ่งนับจะขึ้นที่นี่ พร้อมผลว่าตรงทะเบียนหรือไม่</div></div>';
+    var scan = state.wmode === "scan"
+      ? '<div class="nxst-cam"><i></i><span>เล็งสติ๊กเกอร์อุปกรณ์</span></div>' +
+        '<div class="nxst-manual"><input class="nxst-in" id="w-code" inputmode="numeric" placeholder="หรือพิมพ์รหัสเอง เช่น 11001002" aria-label="พิมพ์รหัสอุปกรณ์"><button type="button" class="nxst-btn solid">นับ</button></div>'
+      : '<input class="nxst-in" style="flex:none;width:100%" id="w-find" type="search" placeholder="ค้นชื่อ รหัส หรือ S/N ทั้งทะเบียน" aria-label="ค้นหาอุปกรณ์">';
+    var pendList = !here
+      ? '<div style="padding:0 20px 14px"><div class="nxst-empty"><b>เลือกจุดที่กำลังนับก่อน</b>เลือกแล้วรายการเครื่องที่ทะเบียนบอกว่าอยู่จุดนั้นจะขึ้นที่นี่ กดนับได้เลยโดยไม่ต้องสแกน</div></div>'
+      : pend.length ? pend.slice(0, 8).map(function (r) { return '<div class="nxst-frow"><b>' + r.id + ' · ' + esc(r.dev) + '</b><small>' + esc(r.cat) + '</small><button type="button" class="nxst-btn sm">นับ</button></div>'; }).join("") + (pend.length > 8 ? '<button type="button" class="nxst-more">ดูอีก ' + (pend.length - 8) + ' เครื่อง</button>' : "")
+      : '<div style="padding:0 20px 14px"><div class="nxst-empty"><b>' + (p ? "จุดนี้นับครบแล้ว" : "ทะเบียนไม่มีเครื่องที่จุดนี้") + '</b>' + (p ? "ไปจุดถัดไปได้เลย" : "สแกนได้ตามปกติ ระบบจะถามก่อนย้ายที่ตั้งให้") + '</div></div>';
+    return '<div class="nxst-walk nx-still">' +
+      '<div class="nxst-wtop"><a class="nxst-back" href="#" data-go="round">← รอบตรวจนับปี 2569</a><span class="n">นับแล้ว ' + nf(t.counted) + ' / ' + nf(TOTAL) + '</span></div>' +
+      '<div class="nxst-col">' +
+      '<section class="nx-card nxst-here"><label for="w-here">กำลังนับที่</label><input class="nxst-in" id="w-here" placeholder="เช่น อาคาร 115 ชั้น 4 หรือ ห้องจ่ายยา" value="' + esc(here) + '">' +
+      '<div class="nxst-sug" aria-label="จุดที่ยังเหลือ">' + sug + '</div></section>' +
+      '<div class="nxst-tally"><div><b>' + (demo() ? 18 : 0) + '</b><span style="--c:var(--nx-ok)">ตรงทะเบียน</span></div><div><b>' + (demo() ? 2 : 0) + '</b><span style="--c:var(--nx-warn)">ตำแหน่งต่าง</span></div><div><b>' + (demo() ? 1 : 0) + '</b><span style="--c:var(--nx-crit)">ไม่มีในระบบ</span></div></div>' +
+      '<div class="nx-seg nxst-wseg" role="group" aria-label="วิธีนับ"><button type="button" data-wmode="scan" aria-pressed="' + (state.wmode === "scan") + '">สแกน</button><button type="button" data-wmode="list" aria-pressed="' + (state.wmode === "list") + '">ค้นจากทะเบียน</button></div>' +
+      scan + '</div>' +
+      '<div class="nxst-col">' +
+      '<section class="nx-card nxst-feed"><h2>เพิ่งนับ</h2>' + feed + '</section>' +
+      '<section class="nx-card nxst-feed"><h2>ยังไม่นับที่จุดนี้' + (here && pend.length ? " · " + pend.length + " เครื่อง" : "") + '</h2>' + pendList + '</section>' +
+      '</div></div>';
+  }
+
+  var app = document.getElementById("app");
+  function render(keepFocus) {
+    var id = keepFocus && document.activeElement ? document.activeElement.id : null, pos = id && document.activeElement.selectionStart;
+    app.innerHTML = state.scr === "list" ? scrList() : state.scr === "round" ? scrRound() : scrWalk();
+    if (id) { var el = document.getElementById(id); if (el) { el.focus(); try { el.setSelectionRange(pos, pos); } catch (e) {} } }
+    document.querySelectorAll("[data-scr]").forEach(function (b) { b.setAttribute("aria-pressed", b.dataset.scr === state.scr); });
+    document.querySelectorAll("[data-mode]").forEach(function (b) { b.setAttribute("aria-pressed", b.dataset.mode === state.mode); });
+  }
+  function go(scr) { state.scr = scr; state.menu = false; app.classList.remove("nx-enter"); void app.offsetWidth; app.classList.add("nx-enter"); render(); window.scrollTo(0, 0); }
+
+  document.addEventListener("click", function (e) {
+    var el = e.target.closest("[data-scr],[data-mode],[data-th],[data-go],[data-view],[data-place],[data-pg],[data-wmode],[data-here],#menu-btn,#clr-place,#more-places");
+    if (!el) { if (state.menu) { state.menu = false; render(); } return; }
+    if (el.tagName === "A") e.preventDefault();
+    if (el.dataset.th) { setTheme(el.dataset.th); return; }
+    if (el.dataset.scr) return go(el.dataset.scr);
+    if (el.dataset.mode) { state.mode = el.dataset.mode; state.page = 1; return render(); }
+    if (el.dataset.view && !el.dataset.go) { state.view = el.dataset.view; state.place = null; state.page = 1; return render(); }
+    if (el.dataset.go) { if (el.dataset.view) { state.view = el.dataset.view; state.place = null; } if (el.dataset.here) state.here = el.dataset.here; return go(el.dataset.go); }
+    if (el.dataset.place) { state.place = state.place === el.dataset.place ? null : el.dataset.place; state.view = "pending"; state.page = 1; return render(); }
+    if (el.dataset.pg) { state.page += Number(el.dataset.pg); return render(); }
+    if (el.dataset.wmode) { state.wmode = el.dataset.wmode; return render(); }
+    if (el.dataset.here) { state.here = el.dataset.here; return render(); }
+    if (el.id === "menu-btn") { state.menu = !state.menu; return render(); }
+    if (el.id === "more-places") { state.allPlaces = !state.allPlaces; return render(); }
+    if (el.id === "clr-place") { state.place = null; state.page = 1; return render(); }
+  });
+  document.addEventListener("input", function (e) {
+    if (e.target.id === "f-q") { state.q = e.target.value; state.page = 1; render(true); }
+    if (e.target.id === "w-here") { state.here = e.target.value; render(true); }
+  });
+  document.addEventListener("change", function (e) {
+    if (e.target.id === "f-site") { state.site = e.target.value; state.page = 1; render(); }
+    if (e.target.id === "f-cat") { state.cat = e.target.value; state.page = 1; render(); }
+  });
+
+  // โหมดสี: ตามผู้ชม (data-theme หรือระบบ) แล้วสลับเองได้ — ธีม nx ใช้คลาส .dark
+  function isDark() { var t = root.getAttribute("data-theme"); return t ? t === "dark" : matchMedia("(prefers-color-scheme: dark)").matches; }
+  function sync() { var d = isDark(); root.classList.toggle("dark", d); document.querySelectorAll("[data-th]").forEach(function (b) { b.setAttribute("aria-pressed", (b.dataset.th === "dark") === d); }); }
+  function setTheme(t) { root.setAttribute("data-theme", t); sync(); }
+  new MutationObserver(sync).observe(root, { attributes: true, attributeFilter: ["data-theme"] });
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", sync);
+  sync(); render();
+})();
+</script>

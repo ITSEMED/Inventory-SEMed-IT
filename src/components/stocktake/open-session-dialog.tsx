@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Plus, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
+import { NX_DIALOG } from "@/components/design/design-actions";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -15,7 +16,8 @@ import { openSession } from "@/lib/actions/stocktake";
 // ปีงบประมาณไทยปัจจุบัน (พ.ศ.) — ใช้เป็นค่าตั้งต้นให้กรอกน้อยที่สุด ยังแก้เองได้
 const CURRENT_FISCAL_YEAR = new Date().getFullYear() + 543;
 
-export function OpenSessionDialog() {
+/** solid = เป็นปุ่มหลักของหน้า (ใช้เมื่อไม่มีรอบเปิดอยู่) — ปุ่มใช้คลาสของธีม nx เพราะหน้าที่เรียกอยู่ใต้ .nasx */
+export function OpenSessionDialog({ solid = false }: { solid?: boolean }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [fiscalYear, setFiscalYear] = useState(String(CURRENT_FISCAL_YEAR));
@@ -49,11 +51,9 @@ export function OpenSessionDialog() {
 
   return (
     <>
-      <Button variant="primary" className="gap-1.5 shrink-0" onClick={() => setOpen(true)}>
-        <Plus className="h-4 w-4" /> เปิดรอบใหม่
-      </Button>
+      <button type="button" className={`nxst-btn${solid ? " solid" : ""}`} onClick={() => setOpen(true)}>เปิดรอบใหม่</button>
       <Dialog open={open} onOpenChange={(v) => { if (!submitting) guardClose(v, setOpen); }}>
-        <DialogContent className="max-w-sm">
+        <DialogContent className={`max-w-sm ${NX_DIALOG}`}>
           <DialogHeader>
             <DialogTitle>เปิดรอบตรวจนับใหม่</DialogTitle>
             <DialogDescription>ครอบคลุมทั้งองค์กรทุกอุปกรณ์ที่ใช้งาน/สำรองอยู่</DialogDescription>

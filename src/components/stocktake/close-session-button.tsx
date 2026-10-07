@@ -3,17 +3,20 @@
 import { useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Lock, Loader2 } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { closeSession } from "@/lib/actions/stocktake";
 
-export function CloseSessionButton({ sessionId, notFoundCount }: { sessionId: number; notFoundCount: number }) {
+/**
+ * ปิดรอบตรวจนับ — หน้ารอบ (ธีม nx) เรียกจากเมนู "…" จึงเป็น hook: วาง `dialog` ไว้ในหน้า แล้วเรียก `run()` จากปุ่มไหนก็ได้
+ * ถามก่อนเสมอและบอกสิ่งที่จะเกิดจริง (ปิดแล้วนับเพิ่มไม่ได้)
+ */
+export function useCloseSession(sessionId: number, notFoundCount: number) {
   const router = useRouter();
   const { confirm, dialog } = useConfirm();
   const [pending, start] = useTransition();
 
-  async function handleClose() {
+  async function run() {
+    // ถามให้จบก่อนค่อยเริ่ม transition — เรียก confirm() ใน startTransition แล้วหน้าต่างไม่เปิด (React 19)
     const ok = await confirm({
       title: "ปิดรอบตรวจนับ?",
       description: notFoundCount > 0
@@ -31,13 +34,5 @@ export function CloseSessionButton({ sessionId, notFoundCount }: { sessionId: nu
     });
   }
 
-  return (
-    <>
-      {dialog}
-      <Button variant="outline" className="gap-1.5" onClick={handleClose} disabled={pending}>
-        {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Lock className="h-4 w-4" />}
-        ปิดรอบ
-      </Button>
-    </>
-  );
+  return { dialog, run, pending };
 }

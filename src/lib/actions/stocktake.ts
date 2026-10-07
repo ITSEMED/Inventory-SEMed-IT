@@ -7,6 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { requireCap, requireAuth } from "./_session";
 import { logAudit } from "./audit";
 import { resolveScan } from "./lookups";
+import { buildPlaces, type StocktakePlace } from "@/lib/stocktake/stocktake-view.pure";
 
 type ActionResult = { ok: boolean; error?: string };
 
@@ -232,6 +233,7 @@ export async function closeSession(input: { sessionId: number }): Promise<Action
           takenAt: new Date().toISOString(),
           progress: await computeProgress(tx, input.sessionId),
           notFound: await computeNotFound(tx, input.sessionId),
+          places: await computePlaces(tx, input.sessionId),
         };
         const closed = await tx.stocktakeSession.updateMany({
           where: { id: input.sessionId, status: "open" },
@@ -301,7 +303,8 @@ async function computeProgress(db: Prisma.TransactionClient | typeof prisma, ses
 }
 
 /** รอบที่ปิดแล้วอ่านจากภาพนิ่งตอนปิด (S6) — ไม่คำนวณใหม่จากทะเบียนวันนี้ ไม่งั้นตัวเลขหลักฐาน ISO เลื่อนตามทะเบียน */
-type StocktakeSnapshot = { takenAt: string; progress: StocktakeProgress; notFound: StocktakeNotFoundRow[] };
+/** places = จุดที่ต้องไป ณ วันปิดรอบ — รอบที่ปิดก่อนมีช่องนี้ไม่มีค่า (หน้ารอบจะไม่แสดงแผงจุด) */
+type StocktakeSnapshot = { takenAt: string; progress: StocktakeProgress; notFound: StocktakeNotFoundRow[]; places?: StocktakePlace[] };
 
 async function readSnapshot(sessionId: number): Promise<StocktakeSnapshot | null> {
   const row = await prisma.stocktakeSession.findUnique({ where: { id: sessionId }, select: { status: true, snapshot: true } });
@@ -316,8 +319,9 @@ export async function getSessionProgress(sessionId: number): Promise<StocktakePr
   return computeProgress(prisma, sessionId);
 }
 
-export type StocktakeNotFoundRow = { assetId: number; assetIdStr: string; deviceName: string | null; siteLabel: string | null; categoryLabel: string | null };
-export type StocktakeMismatchRow = { scanId: number; assetIdStr: string; previousLocation: string | null; scannedLocation: string; confirmed: boolean; scannedByEmail: string | null };
+/** location = ที่ตั้งในทะเบียน (ดิบ) ใช้จัดกลุ่มเป็นจุดที่ต้องไป — ภาพนิ่งของรอบที่ปิดก่อนมีช่องนี้ไม่มีค่า */
+export type StocktakeNotFoundRow = { assetId: number; assetIdStr: string; deviceName: string | null; siteLabel: string | null; categoryLabel: string | null; location?: string | null };
+export type StocktakeMismatchRow = { scanId: number; assetIdStr: string; deviceName: string | null; previousLocation: string | null; scannedLocation: string; confirmed: boolean; scannedByEmail: string | null };
 export type StocktakeUnregisteredRow = { scanId: number; rawCode: string; scannedLocation: string; scannedAt: Date; scannedByEmail: string | null };
 
 /** รายการที่ยังไม่ถูกนับ ณ ตอนนี้ — แยกออกมาเพื่อใช้ทั้งหน้าจอและภาพนิ่งตอนปิดรอบ */
@@ -329,15 +333,15 @@ async function computeNotFound(db: Prisma.TransactionClient | typeof prisma, ses
   });
   const assets = await db.asset.findMany({
     where: { status: { in: ["active", "spare"] }, id: { notIn: counted.map((c) => c.assetId!) } },
-    select: { id: true, assetId: true, deviceName: true, brand: true, series: true, site: { select: { name: true } }, category: { select: { nameTh: true } } },
+    select: { id: true, assetId: true, deviceName: true, brand: true, series: true, location: true, site: { select: { name: true } }, category: { select: { nameTh: true } } },
     orderBy: { assetId: "asc" },
   });
   // ชื่อเครื่องว่างเกือบทั้งหมด (ทะเบียนส่วนใหญ่ไม่ได้ตั้งชื่อเครื่อง) — ถอยไปใช้ ยี่ห้อ+รุ่น
   // เพื่อให้คนเดินนับรู้ว่าต้องหาอะไร แทนที่จะเห็นแต่ Asset ID กับ "-"
   return assets.map((a) => ({
     assetId: a.id, assetIdStr: a.assetId,
-    deviceName: a.deviceName?.trim() || [a.brand, a.series].filter(Boolean).join(" ").trim() || null,
-    siteLabel: a.site?.name ?? null, categoryLabel: a.category?.nameTh ?? null,
+    deviceName: assetLabelOf(a),
+    siteLabel: a.site?.name ?? null, categoryLabel: a.category?.nameTh ?? null, location: a.location,
   }));
 }
 
@@ -349,7 +353,7 @@ export async function getDiscrepancies(sessionId: number): Promise<{
   await requireAuth();
   const scans = await prisma.stocktakeScan.findMany({
     where: { sessionId },
-    include: { asset: { select: { id: true, assetId: true } } },
+    include: { asset: { select: { id: true, assetId: true, deviceName: true, brand: true, series: true } } },
   });
   const snap = await readSnapshot(sessionId);
   const notFound = snap ? snap.notFound : await computeNotFound(prisma, sessionId);
@@ -371,7 +375,7 @@ export async function getDiscrepancies(sessionId: number): Promise<{
   return {
     notFound,
     mismatch: [...latestMismatchByAsset.values()]
-      .map((s) => ({ scanId: s.id, assetIdStr: s.asset!.assetId, previousLocation: s.previousLocation, scannedLocation: s.scannedLocation, confirmed: s.locationConfirmed, scannedByEmail: s.scannedByEmail })),
+      .map((s) => ({ scanId: s.id, assetIdStr: s.asset!.assetId, deviceName: assetLabelOf(s.asset!), previousLocation: s.previousLocation, scannedLocation: s.scannedLocation, confirmed: s.locationConfirmed, scannedByEmail: s.scannedByEmail })),
     unregistered: scans
       .filter((s) => s.result === "unregistered")
       .map((s) => ({ scanId: s.id, rawCode: s.rawCode, scannedLocation: s.scannedLocation, scannedAt: s.createdAt, scannedByEmail: s.scannedByEmail })),
@@ -400,4 +404,60 @@ export async function listSessions(): Promise<StocktakeSessionCard[]> {
       return { ...r, summary: { totalExpected, totalCounted, totalMismatch, totalUnregistered } };
     }),
   );
+}
+
+/** ชื่อที่คนเดินนับใช้หาเครื่อง — ชื่อเครื่องว่างเกือบทั้งทะเบียน จึงถอยไปใช้ ยี่ห้อ+รุ่น */
+function assetLabelOf(a: { deviceName: string | null; brand: string | null; series: string | null }): string | null {
+  return a.deviceName?.trim() || [a.brand, a.series].filter(Boolean).join(" ").trim() || null;
+}
+
+/** จุดที่ต้องไป (ที่ตั้งในทะเบียน) พร้อมจำนวนที่นับแล้ว — สูตรอยู่ที่ buildPlaces (lib/stocktake/stocktake-view.pure.ts) */
+async function computePlaces(db: Prisma.TransactionClient | typeof prisma, sessionId: number): Promise<StocktakePlace[]> {
+  const [assets, scans] = await Promise.all([
+    db.asset.findMany({ where: { status: { in: ["active", "spare"] } }, select: { id: true, location: true } }),
+    db.stocktakeScan.findMany({ where: { sessionId, result: { not: "unregistered" }, assetId: { not: null } }, select: { assetId: true, result: true } }),
+  ]);
+  return buildPlaces(assets, scans.map((x) => x.assetId!), scans.filter((x) => x.result === "mismatch").map((x) => x.assetId!));
+}
+
+/** รอบที่ปิดแล้วอ่านจากภาพนิ่ง · null = รอบที่ปิดก่อนมีการเก็บจุดไว้ในภาพนิ่ง (ไม่คำนวณใหม่ เพราะจะเลื่อนตามทะเบียนวันนี้) */
+export async function getSessionPlaces(sessionId: number): Promise<StocktakePlace[] | null> {
+  await requireAuth();
+  const row = await prisma.stocktakeSession.findUnique({ where: { id: sessionId }, select: { status: true, snapshot: true } });
+  if (!row) return null;
+  if (row.status === "closed") return (row.snapshot as unknown as StocktakeSnapshot | null)?.places ?? null;
+  return computePlaces(prisma, sessionId);
+}
+
+export type StocktakeRecentScan = {
+  scanId: number;
+  /** null เมื่อสแกนได้รหัสแต่ไม่มีในทะเบียน */
+  assetIdStr: string | null;
+  label: string;
+  result: StocktakeScanResult;
+  previousLocation: string | null;
+  scannedLocation: string;
+  confirmed: boolean;
+  scannedAt: Date;
+};
+
+/** การนับล่าสุดของรอบ — ให้คนเดินนับเห็นผลของเครื่องที่เพิ่งนับโดยไม่ต้องพึ่งข้อความแจ้งที่หายไปเอง */
+export async function getRecentScans(sessionId: number, limit = 8): Promise<StocktakeRecentScan[]> {
+  await requireAuth();
+  const scans = await prisma.stocktakeScan.findMany({
+    where: { sessionId },
+    orderBy: { id: "desc" },
+    take: Math.min(Math.max(limit, 1), 50),
+    include: { asset: { select: { assetId: true, deviceName: true, brand: true, series: true } } },
+  });
+  return scans.map((x) => ({
+    scanId: x.id,
+    assetIdStr: x.asset?.assetId ?? null,
+    label: x.asset ? [x.asset.assetId, assetLabelOf(x.asset)].filter(Boolean).join(" · ") : x.rawCode,
+    result: x.result,
+    previousLocation: x.previousLocation,
+    scannedLocation: x.scannedLocation,
+    confirmed: x.locationConfirmed,
+    scannedAt: x.createdAt,
+  }));
 }

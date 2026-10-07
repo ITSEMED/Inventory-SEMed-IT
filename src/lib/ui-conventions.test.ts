@@ -526,7 +526,6 @@ const PALETTE_PENDING = new Set<string>([
   "src/components/repairs/signature-pad.tsx",
   "src/components/scan/barcode-scanner.tsx",
   "src/components/settings/people-directory.tsx",
-  "src/components/stocktake/count-screen.tsx",
 ]);
 /**
  * ครอบทุกตระกูลสี Tailwind (ไม่ใช่แค่โทนเทาแบบ PALETTE_RE ของ ROOM_GLOBS ด้านบน)
