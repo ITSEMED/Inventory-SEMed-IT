@@ -8,6 +8,8 @@ import { logAudit } from "./audit";
 
 type ActionResult = { ok: boolean; error?: string };
 
+const assetRef = async (id: number) => (await prisma.asset.findUnique({ where: { id }, select: { assetId: true } }))?.assetId ?? null;
+
 /** บันทึกการตรวจเช็คประจำปี (ปีงบประมาณ พ.ศ.) — upsert ต่อ (asset, ปี) */
 export async function markInspection(input: {
   assetId: number;
@@ -32,7 +34,8 @@ export async function markInspection(input: {
         notes: input.notes ?? null,
       },
     });
-    await logAudit({ entity: "asset", entityId: input.assetId, action: "update", byEmail: email, summary: `ตรวจเช็คประจำปี ${input.fiscalYear}` });
+    // entityRef = รหัสอุปกรณ์ — หน้ารายละเอียดอุปกรณ์ดึง "ประวัติการแก้ไขข้อมูล" ด้วยค่านี้ ไม่ใส่ = แถวไม่ขึ้นในหน้าเครื่อง
+    await logAudit({ entity: "asset", entityId: input.assetId, entityRef: await assetRef(input.assetId), action: "update", byEmail: email, summary: `ตรวจเช็คประจำปี ${input.fiscalYear}` });
     revalidatePath("/assets/item/[assetId]", "page");
     return { ok: true };
   } catch (e) {
@@ -42,10 +45,11 @@ export async function markInspection(input: {
 
 export async function removeInspection(input: { assetId: number; fiscalYear: number }): Promise<ActionResult> {
   try {
-    await requireCap("asset:update");
+    const { email } = await requireCap("asset:update");
     await prisma.assetInspection.delete({
       where: { assetId_fiscalYear: { assetId: input.assetId, fiscalYear: input.fiscalYear } },
     });
+    await logAudit({ entity: "asset", entityId: input.assetId, entityRef: await assetRef(input.assetId), action: "update", byEmail: email, summary: `ยกเลิกผลตรวจเช็คประจำปี ${input.fiscalYear}` });
     revalidatePath("/assets/item/[assetId]", "page");
     return { ok: true };
   } catch (e) {

@@ -91,18 +91,19 @@ async function removeObjects(paths: string[]): Promise<void> {
 // ─── รูปประจำเครื่อง ───────────────────────────────────────────────────────────
 export async function uploadAssetPhoto(assetId: number, formData: FormData): Promise<ActionResult> {
   try {
-    await requireCap("asset:create");
+    const { email } = await requireCap("asset:create");
     const file = formData.get("file") as File | null;
     if (!file || file.size === 0) return { ok: false, error: "ไม่พบไฟล์" };
     if (!IMAGE_TYPES.includes(file.type)) return { ok: false, error: "รองรับเฉพาะรูปภาพ (PNG/JPG/WebP/GIF)" };
     if (file.size > 5 * MB) return { ok: false, error: "ไฟล์ต้องไม่เกิน 5MB" };
 
-    const asset = await prisma.asset.findUniqueOrThrow({ where: { id: assetId }, select: { imageUrl: true } });
+    const asset = await prisma.asset.findUniqueOrThrow({ where: { id: assetId }, select: { imageUrl: true, assetId: true } });
     const path = `assets/${assetId}/primary-${Date.now()}.${extFor(file)}`;
     await uploadObject(path, file, "image");
     // remove old object after successful upload
     if (asset.imageUrl && asset.imageUrl !== path) await removeObjects([asset.imageUrl]).catch(() => {});
     await prisma.asset.update({ where: { id: assetId }, data: { imageUrl: path } });
+    await logAudit({ entity: "asset", entityId: assetId, entityRef: asset.assetId, action: "update", byEmail: email, summary: asset.imageUrl ? "เปลี่ยนรูปประจำเครื่อง" : "เพิ่มรูปประจำเครื่อง" });
 
     revalidatePath("/assets/item/[assetId]", "page");
     return { ok: true };
@@ -113,10 +114,11 @@ export async function uploadAssetPhoto(assetId: number, formData: FormData): Pro
 
 export async function removeAssetPhoto(assetId: number): Promise<ActionResult> {
   try {
-    await requireCap("asset:update");
-    const asset = await prisma.asset.findUniqueOrThrow({ where: { id: assetId }, select: { imageUrl: true } });
+    const { email } = await requireCap("asset:update");
+    const asset = await prisma.asset.findUniqueOrThrow({ where: { id: assetId }, select: { imageUrl: true, assetId: true } });
     if (asset.imageUrl) await removeObjects([asset.imageUrl]).catch(() => {});
     await prisma.asset.update({ where: { id: assetId }, data: { imageUrl: null } });
+    if (asset.imageUrl) await logAudit({ entity: "asset", entityId: assetId, entityRef: asset.assetId, action: "update", byEmail: email, summary: "ลบรูปประจำเครื่อง" });
     revalidatePath("/assets/item/[assetId]", "page");
     return { ok: true };
   } catch (e) {
@@ -628,6 +630,8 @@ export async function uploadAssetAttachment(
         uploadedByEmail: email,
       },
     });
+    const owner = await prisma.asset.findUnique({ where: { id: assetId }, select: { assetId: true } });
+    await logAudit({ entity: "asset", entityId: assetId, entityRef: owner?.assetId, action: "update", byEmail: email, summary: `แนบเอกสาร ${file.name.slice(0, 120)}` });
     revalidatePath("/assets/item/[assetId]", "page");
     return { ok: true };
   } catch (e) {
@@ -637,10 +641,11 @@ export async function uploadAssetAttachment(
 
 export async function removeAssetAttachment(id: number): Promise<ActionResult> {
   try {
-    await requireCap("asset:update");
-    const att = await prisma.assetAttachment.findUniqueOrThrow({ where: { id } });
+    const { email } = await requireCap("asset:update");
+    const att = await prisma.assetAttachment.findUniqueOrThrow({ where: { id }, include: { asset: { select: { assetId: true } } } });
     await removeObjects([att.filePath]).catch(() => {});
     await prisma.assetAttachment.delete({ where: { id } });
+    await logAudit({ entity: "asset", entityId: att.assetId, entityRef: att.asset.assetId, action: "update", byEmail: email, summary: `ลบเอกสารแนบ ${(att.fileName ?? "ไฟล์ไม่มีชื่อ").slice(0, 120)}` });
     revalidatePath("/assets/item/[assetId]", "page");
     return { ok: true };
   } catch (e) {

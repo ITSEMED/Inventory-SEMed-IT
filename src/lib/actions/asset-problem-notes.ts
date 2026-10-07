@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireCap } from "./_session";
+import { logAudit } from "./audit";
 
 type ActionResult = { ok: boolean; error?: string };
 
@@ -28,6 +29,7 @@ export async function createProblemNote(input: {
         recordedByEmail: email,
       },
     });
+    await logAudit({ entity: "asset", entityId: input.assetId, entityRef: input.assetIdStr, action: "update", byEmail: email, summary: `${kind === "note" ? "เพิ่มโน้ต" : "บันทึกสาเหตุที่แท้จริง"}: ${rootCause.slice(0, 120)}` });
     revalidatePath(`/assets/item/${input.assetIdStr}`);
     return { ok: true };
   } catch (e) {
@@ -42,8 +44,9 @@ export async function markProblemNoteResolved(input: {
   resolved: boolean;
 }): Promise<ActionResult> {
   try {
-    await requireCap("asset:update");
-    await prisma.assetProblemNote.update({ where: { id: input.id }, data: { resolved: input.resolved } });
+    const { email } = await requireCap("asset:update");
+    const note = await prisma.assetProblemNote.update({ where: { id: input.id }, data: { resolved: input.resolved }, select: { assetId: true, rootCause: true } });
+    await logAudit({ entity: "asset", entityId: note.assetId, entityRef: input.assetIdStr, action: "update", byEmail: email, summary: `${input.resolved ? "ทำเครื่องหมายแก้ถาวรแล้ว" : "ยกเลิกเครื่องหมายแก้ถาวร"}: ${note.rootCause.slice(0, 120)}` });
     revalidatePath(`/assets/item/${input.assetIdStr}`);
     return { ok: true };
   } catch (e) {

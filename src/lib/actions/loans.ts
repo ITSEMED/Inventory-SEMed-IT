@@ -4,6 +4,7 @@ import { revalidatePath, updateTag } from "next/cache";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireCap } from "./_session";
+import { logAudit } from "./audit";
 import { nextLoanNo, parseLoanRunning } from "@/lib/utils/loan-no";
 import { assetHasLoanConflict } from "@/lib/queries/loan-conflicts";
 import { createAdminClient, MEDIA_BUCKET } from "@/lib/supabase/admin";
@@ -259,9 +260,12 @@ export async function markLoanReturned(id: number, input: LoanCustodyInput): Pro
 /** ตั้งค่าว่าเครื่องนี้ให้ยืมชั่วคราวได้ไหม — ใช้ทีละเครื่องหรือ bulk ก็ได้ (ส่ง assetIds หลายตัว) */
 export async function setAssetsLoanable(assetIds: number[], isLoanable: boolean): Promise<ActionResult> {
   try {
-    await requireCap("asset:update");
+    const { email } = await requireCap("asset:update");
     if (assetIds.length === 0) return { success: false, error: "ไม่ได้เลือกเครื่อง" };
+    // ลง audit เฉพาะเครื่องที่ค่าเปลี่ยนจริง (เลือกหลายเครื่องแล้วบางเครื่องเปิดอยู่แล้ว ไม่นับเป็นการแก้)
+    const changed = await prisma.asset.findMany({ where: { id: { in: assetIds }, isLoanable: !isLoanable }, select: { id: true, assetId: true } });
     await prisma.asset.updateMany({ where: { id: { in: assetIds } }, data: { isLoanable } });
+    await Promise.all(changed.map((a) => logAudit({ entity: "asset", entityId: a.id, entityRef: a.assetId, action: "update", byEmail: email, summary: isLoanable ? "เปิดให้ยืมได้" : "ปิดไม่ให้ยืม" })));
     revalidateAll();
     revalidatePath("/assets/item/[assetId]", "page");
     return { success: true };
@@ -273,9 +277,10 @@ export async function setAssetsLoanable(assetIds: number[], isLoanable: boolean)
 /** แก้รายการของแถมเริ่มต้นของเครื่อง (ใบยืมที่สร้างไปแล้วเก็บสำเนาของตัวเอง ไม่เปลี่ยนตามอันนี้) */
 export async function setAssetLoanAccessories(assetId: number, items: string[]): Promise<ActionResult> {
   try {
-    await requireCap("asset:update");
+    const { email } = await requireCap("asset:update");
     const cleaned = items.map((s) => s.trim()).filter(Boolean);
-    await prisma.asset.update({ where: { id: assetId }, data: { loanAccessories: cleaned } });
+    const asset = await prisma.asset.update({ where: { id: assetId }, data: { loanAccessories: cleaned }, select: { assetId: true } });
+    await logAudit({ entity: "asset", entityId: assetId, entityRef: asset.assetId, action: "update", byEmail: email, summary: cleaned.length > 0 ? `ของที่ส่งไปพร้อมเครื่องตอนให้ยืม: ${cleaned.join(", ").slice(0, 200)}` : "ล้างรายการของที่ส่งไปพร้อมเครื่องตอนให้ยืม" });
     updateTag(LOOKUP_TAGS.loanAccessories);
     revalidatePath("/assets/item/[assetId]", "page");
     return { success: true };

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireCap, requireAuth } from "./_session";
 import { wouldCreateCycle } from "@/lib/assets/link-cycle";
+import { logAudit } from "./audit";
 
 type ActionResult = { ok: boolean; error?: string };
 
@@ -19,7 +20,7 @@ export async function linkAssetToParent(input: {
   revalidatePaths?: string[];
 }): Promise<ActionResult> {
   try {
-    await requireCap("asset:update");
+    const { email } = await requireCap("asset:update");
     if (input.childAssetId === input.parentAssetId) {
       return { ok: false, error: "ไม่สามารถผูกอุปกรณ์กับตัวเองได้" };
     }
@@ -30,10 +31,15 @@ export async function linkAssetToParent(input: {
     );
     if (cycle === "cycle") return { ok: false, error: "ผูกแล้วจะวนกลับมาหาตัวเอง (A → B → A) — ปลดการผูกเดิมก่อน" };
     if (cycle === "too-deep") return { ok: false, error: "ผูกซ้อนกันลึกเกินไป — ปลดการผูกบางชั้นก่อน" };
-    await prisma.asset.update({
+    const child = await prisma.asset.update({
       where: { id: input.childAssetId },
       data: { parentAssetId: input.parentAssetId },
+      select: { assetId: true, parentAsset: { select: { assetId: true } } },
     });
+    // ลงทั้งสองฝั่ง — เปิดหน้าเครื่องไหนก็เห็นว่าถูกผูกกับอะไร เมื่อไร
+    const parentRef = child.parentAsset?.assetId ?? null;
+    await logAudit({ entity: "asset", entityId: input.parentAssetId, entityRef: parentRef, action: "update", byEmail: email, summary: `ผูกอุปกรณ์ ${child.assetId} เข้ากับเครื่องนี้` });
+    await logAudit({ entity: "asset", entityId: input.childAssetId, entityRef: child.assetId, action: "update", byEmail: email, summary: `ผูกเข้ากับ ${parentRef ?? "อุปกรณ์หลัก"}` });
     for (const p of input.revalidatePaths ?? []) revalidatePath(p);
     return { ok: true };
   } catch (e) {
@@ -46,11 +52,20 @@ export async function unlinkDevice(input: {
   revalidatePaths?: string[];
 }): Promise<ActionResult> {
   try {
-    await requireCap("asset:update");
+    const { email } = await requireCap("asset:update");
+    const before = await prisma.asset.findUnique({
+      where: { id: input.childAssetId },
+      select: { assetId: true, parentAssetId: true, parentAsset: { select: { assetId: true } } },
+    });
     await prisma.asset.update({
       where: { id: input.childAssetId },
       data: { parentAssetId: null },
     });
+    if (before?.parentAssetId != null) {
+      const parentRef = before.parentAsset?.assetId ?? null;
+      await logAudit({ entity: "asset", entityId: before.parentAssetId, entityRef: parentRef, action: "update", byEmail: email, summary: `ยกเลิกการผูกอุปกรณ์ ${before.assetId}` });
+      await logAudit({ entity: "asset", entityId: input.childAssetId, entityRef: before.assetId, action: "update", byEmail: email, summary: `ยกเลิกการผูกกับ ${parentRef ?? "อุปกรณ์หลัก"}` });
+    }
     for (const p of input.revalidatePaths ?? []) revalidatePath(p);
     return { ok: true };
   } catch (e) {
