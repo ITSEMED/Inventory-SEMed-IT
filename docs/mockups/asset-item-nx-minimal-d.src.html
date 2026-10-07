@@ -1,0 +1,491 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>รายละเอียดเครื่อง nx แบบ D</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* แบบ D = แบบ A ทั้งหน้า เปลี่ยนเฉพาะการ์ด "ชุดเครื่อง" + "สเปคเครื่อง" เป็นผังของเครื่องจากแบบ B (ผู้ใช้เลือก 2569-10-07)
+   ── คำอธิบายเดิมของแบบ A ── "บัตรประจำเครื่อง" — หน้ารายละเอียดอุปกรณ์ /assets/item/[assetId] (ต้นแบบ: คอมพิวเตอร์ PC-50-01 ข้อมูลจริง 7 ต.ค. 2569)
+   คนเปิดหน้านี้มี 3 แบบ และถามคนละคำถาม:
+     1. ช่างยืนอยู่หน้าเครื่อง (สแกนสติ๊กเกอร์มา จอมือถือ) — เครื่องนี้ของใคร อยู่ถูกที่ไหม จะเบิก/คืน/ส่งซ่อมตรงนี้เลย
+     2. IT ที่โต๊ะ — แก้ทะเบียน ดูสเปค ลิขสิทธิ์ รหัสรีโมต เอกสาร
+     3. คนตัดสินใจ ซ่อมต่อหรือเปลี่ยน — อายุ ประกัน ซ่อมมากี่ครั้ง เสียเงินไปเท่าไร
+   สิ่งที่ข้อมูลจริงบอก: เครื่องส่วนใหญ่ไม่มีประวัติซ่อม ไม่มีราคา ไม่มีวันที่รับเข้า (เครื่องนี้: ซ่อม 0 ครั้ง ราคาไม่ระบุ)
+     → ไม่เปิดหน้าด้วยการ์ดตัวเลข 4 ใบที่เป็น 0 / ฿0 / — เกือบทุกเครื่อง · เปิดด้วย "ตอนนี้เครื่องเป็นอย่างไร" แทน
+     → ช่องที่ยังไม่มีข้อมูลบอกตรง ๆ ว่ายังไม่ระบุ พร้อมทางเติม ไม่ซ่อนและไม่ขึ้นเลขศูนย์
+   ของที่เฉพาะกับคอมพิวเตอร์: เครื่องหนึ่งคือ "ชุด" (ตัวเครื่อง + จอ + UPS) · Agent รายงานสภาพจริงทุกวัน (RAM เต็ม รอรีสตาร์ต แพตช์ล่าสุด)
+   ทุกปุ่มและทุกส่วนคือของเดิมของหน้า จัดลำดับใหม่ ไม่มีการกระทำใหม่ */
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; }
+:root.dark { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding-inline: 16px; padding-block: 16px 56px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/*__NX_THEME__*/
+/*__NX_REQ__*/
+
+[hidden] { display: none !important; }
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; max-width: 1560px; margin: 0 auto 14px; }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); max-width: 78ch; line-height: 1.6; }
+.mk-bar p b { color: var(--nx-text); font-weight: 500; }
+.mk-bar button { font: inherit; color: inherit; cursor: pointer; background: none; border: 0; }
+.mk-ctl { display: flex; gap: 8px; flex-wrap: wrap; }
+.mk-frame.on { display: grid; grid-template-columns: 272px minmax(0, 1fr); }
+.mk-side { display: none; }
+.mk-frame.on .mk-side { display: block; border-right: 1px solid var(--nx-line); color: var(--nx-muted); font-size: 13px; padding: 20px; }
+@media (max-width: 900px) { .mk-frame.on { display: block; } .mk-frame.on .mk-side { display: none; } }
+.nxr-bg { background: radial-gradient(70% 380px at 50% 0, var(--nx-halo), transparent 72%); }
+
+/*__NXAI_START__*/
+/* รายละเอียดอุปกรณ์ — ตัวย่อ class: nxai- · รากใช้ .nxr (container) + .nxr-wrap ร่วมกับคำร้อง
+   เนื้อหา >1100px สองคอลัมน์ (เนื้อหา + แถบข้าง 380px) · ≤1100 คอลัมน์เดียว แถบข้างขึ้นก่อนเนื้อหา · ≤700 ปุ่มหลักเกาะขอบล่าง */
+.nxai { --s1: 8px; --s2: 12px; --s3: 20px; --s4: 32px; }
+.nxai-mono { font-family: var(--font-geist-mono), monospace; }
+.nasx .nxai :is(button, input, select, a, summary):focus-visible { outline: 2px solid var(--nx-info); outline-offset: 2px; }
+.nasx .nxai-btn { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 18px; border-radius: 22px; border: 1px solid var(--nx-line-hi); background: none; color: var(--nx-text); font: inherit; font-size: 14px; text-decoration: none; cursor: pointer; white-space: nowrap; transition: background .2s, opacity .2s; }
+.nasx .nxai-btn:hover { background: rgb(var(--nx-w) / .06); }
+.nasx .nxai-btn.pri { background: var(--nx-inv); color: var(--nx-inv-text); border-color: var(--nx-inv); font-weight: 500; }
+.nasx .nxai-btn.pri:hover { opacity: .88; }
+.nasx .nxai-btn.ico { width: 44px; padding: 0; flex: none; }
+.nasx .nxai-btn.sm { padding: 0 14px; }
+.nxai-btn svg { width: 16px; height: 16px; flex: none; }
+.nxai-pill { display: inline-flex; align-items: center; gap: 7px; font-size: 14px; white-space: nowrap; }
+.nxai-pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--t, var(--nx-muted)); flex: none; }
+.nxai-pill.ok { --t: var(--nx-ok); } .nxai-pill.warn { --t: var(--nx-warn); } .nxai-pill.crit { --t: var(--nx-crit); } .nxai-pill.info { --t: var(--nx-info); }
+.nxai-dim { color: var(--nx-muted); }
+.nasx .nxai-add { display: inline-flex; align-items: center; min-height: 44px; margin-block: -11px; color: var(--nx-soft); font-size: 14px; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--nx-line-hi); }
+
+/* หัวหน้า: เส้นทางกลับ → ชื่อเครื่อง + สถานะ → ปุ่ม */
+.nasx .nxai-back { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin-left: -6px; padding: 0 6px; color: var(--nx-muted); font-size: 14px; text-decoration: none; }
+.nasx .nxai-back:hover { color: var(--nx-text); }
+.nxai-back svg { width: 16px; height: 16px; }
+.nxai-head { display: flex; flex-wrap: wrap; gap: 16px 24px; align-items: flex-end; justify-content: space-between; }
+.nxai-id { min-width: 0; }
+.nasx .nxai-id h1 { margin: 0; font-size: clamp(34px, 6cqi, 52px); font-weight: 200; line-height: 1.05; letter-spacing: -.03em; overflow-wrap: anywhere; }
+.nxai-id p { margin: 10px 0 0; display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; font-size: 14px; color: var(--nx-muted); }
+.nxai-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* แถบ "ตอนนี้" — การ์ดเดียว 3 ช่อง */
+.nasx .nxai-now { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 1fr); padding: 0; overflow: hidden; }
+.nxai-nc { display: grid; align-content: start; gap: 4px; padding: 20px 22px; min-width: 0; }
+.nxai-nc + .nxai-nc { border-left: 1px solid var(--nx-line); }
+.nasx .nxai-nc h2 { margin: 0 0 4px; font-size: 13px; font-weight: 400; color: var(--nx-muted); }
+.nxai-nc b { font-size: 20px; font-weight: 400; line-height: 1.3; overflow-wrap: anywhere; }
+.nxai-nc b.l { color: var(--nx-crit); }
+.nxai-nc span { font-size: 14px; color: var(--nx-soft); overflow-wrap: anywhere; }
+.nxai-nc small { font-size: 13px; color: var(--nx-muted); }
+@container nxr (max-width: 860px) {
+  .nasx .nxai-now { grid-template-columns: minmax(0, 1fr); }
+  .nasx .nxai-nc + .nxai-nc { border-left: 0; border-top: 1px solid var(--nx-line); }
+  .nasx .nxai-nc { padding: 16px 18px; }
+}
+
+/* เส้นเวลาของเครื่อง */
+.nasx .nxai-life { padding: 18px 22px 16px; }
+.nasx .nxai-life h2 { margin: 0 0 14px; font-size: 13px; font-weight: 400; color: var(--nx-muted); }
+.nxai-axis { position: relative; height: 64px; margin: 0 8px; }
+.nxai-axis::before { content: ""; position: absolute; left: 0; right: 0; top: 9px; height: 2px; border-radius: 1px; background: var(--nx-line-hi); }
+.nxai-axis .seg { position: absolute; top: 9px; height: 2px; background: var(--nx-ok); }
+.nxai-axis .seg.out { background: repeating-linear-gradient(90deg, var(--nx-crit) 0 6px, transparent 6px 11px); }
+.nxai-ev { position: absolute; top: 0; translate: -50% 0; display: grid; justify-items: center; gap: 8px; }
+.nxai-ev i { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; background: var(--nx-surface); border: 1.5px solid var(--t, var(--nx-soft)); }
+.nxai-ev i::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--t, var(--nx-soft)); }
+.nxai-ev span { font-size: 13px; color: var(--nx-soft); white-space: nowrap; text-align: center; line-height: 1.35; }
+.nxai-ev span small { display: block; font-family: var(--font-geist-mono), monospace; font-size: 12px; color: var(--nx-muted); }
+.nxai-ev.crit { --t: var(--nx-crit); } .nxai-ev.now { --t: var(--nx-text); } .nxai-ev.first { translate: 0 0; justify-items: start; } .nxai-ev.first span { text-align: left; } .nxai-ev.last { translate: -100% 0; justify-items: end; } .nxai-ev.last span { text-align: right; }
+.nxai-lifelist { display: none; }
+@container nxr (max-width: 700px) {
+  .nasx .nxai-axis { display: none; }
+  .nasx .nxai-lifelist { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
+  .nasx .nxai-lifelist li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; min-height: 40px; font-size: 14px; }
+  .nasx .nxai-lifelist li + li { border-top: 1px solid var(--nx-line); }
+  .nasx .nxai-lifelist i { width: 8px; height: 8px; border-radius: 50%; background: var(--t, var(--nx-soft)); }
+  .nasx .nxai-lifelist time { font-family: var(--font-geist-mono), monospace; font-size: 12.5px; color: var(--nx-muted); }
+}
+
+/* แท็บ */
+.nxai-tabs { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 3px 32px 3px 3px; margin: -3px; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 32px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 32px), transparent); }
+.nxai-tabs::-webkit-scrollbar { display: none; }
+.nasx .nxai-tab { min-height: 44px; display: inline-flex; align-items: center; gap: 8px; padding: 0 18px; border-radius: 22px; border: 1px solid transparent; background: none; color: var(--nx-soft); font: inherit; font-size: 15px; cursor: pointer; white-space: nowrap; flex: none; }
+.nasx .nxai-tab:hover { color: var(--nx-text); }
+.nasx .nxai-tab[aria-selected="true"] { border-color: var(--nx-line-hi); background: rgb(var(--nx-w) / .08); color: var(--nx-text); }
+.nxai-tab i { font-style: normal; font-family: var(--font-geist-mono), monospace; font-size: 12px; color: var(--nx-muted); }
+
+/* โครงสองคอลัมน์ */
+.nxai-cols { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: var(--s3); align-items: start; }
+.nxai-col { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s3); }
+@container nxr (max-width: 1100px) { .nasx .nxai-cols { grid-template-columns: minmax(0, 1fr); } .nasx .nxai-cols > aside { order: -1; grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@container nxr (max-width: 700px) { .nasx .nxai-cols > aside { grid-template-columns: minmax(0, 1fr); } }
+/* สเปค คู่กับ ระบบและลิขสิทธิ์ — วางคู่เมื่อคอลัมน์เนื้อหากว้างพอ */
+.nxai-pair { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s3); align-items: start; }
+@container nxr (min-width: 900px) and (max-width: 1100px) { .nasx .nxai-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@container nxr (min-width: 1400px) { .nasx .nxai-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.nasx .nxai-sec { padding: 20px 22px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-content: start; }
+.nxai-sech { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: baseline; justify-content: space-between; }
+.nasx .nxai-sech h2 { margin: 0; font-size: 16px; font-weight: 500; }
+.nxai-sech small { font-size: 13px; color: var(--nx-muted); }
+@container nxr (max-width: 520px) { .nasx .nxai-sec { padding: 16px; } }
+
+/* ชุดเครื่อง — ตัวเครื่อง + อุปกรณ์ที่ผูก */
+.nxai-set { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 10px; }
+.nasx .nxai-dev { display: grid; gap: 2px; align-content: start; min-height: 44px; padding: 14px 16px; border-radius: 16px; border: 1px solid var(--nx-line); color: var(--nx-text); text-decoration: none; transition: background .2s, border-color .2s; }
+.nasx a.nxai-dev:hover { background: rgb(var(--nx-w) / .05); border-color: var(--nx-line-hi); }
+.nasx .nxai-dev.self { border-color: var(--nx-line-hi); background: rgb(var(--nx-w) / .06); }
+.nxai-dev small { font-size: 13px; color: var(--nx-muted); }
+.nxai-dev b { font-size: 15px; font-weight: 500; overflow-wrap: anywhere; }
+.nxai-dev span { font-size: 13px; color: var(--nx-soft); }
+.nxai-dev svg { width: 18px; height: 18px; color: var(--nx-muted); margin-bottom: 6px; }
+
+/* รายการ ชื่อช่อง → ค่า */
+.nxai .nxai-kv { margin: 0; display: grid; grid-template-columns: minmax(120px, auto) minmax(0, 1fr); gap: 0 20px; font-size: 15px; }
+.nxai-kv dt { padding: 10px 0; color: var(--nx-muted); font-size: 14px; border-top: 1px solid var(--nx-line); }
+.nxai-kv dd { margin: 0; padding: 10px 0; border-top: 1px solid var(--nx-line); overflow-wrap: anywhere; display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; justify-content: space-between; }
+.nxai-kv dt:first-of-type, .nxai-kv dd:first-of-type { border-top: 0; padding-top: 0; }
+.nxai-kv dd small { font-size: 13px; color: var(--nx-muted); }
+.nxai-kv dd > span { min-width: 0; }
+@container nxr (max-width: 520px) { .nxai .nxai-kv { grid-template-columns: minmax(0, 1fr); } .nasx .nxai-kv dt { padding-bottom: 0; } .nasx .nxai-kv dd { border-top: 0; padding-top: 2px; } .nasx .nxai-kv dt:first-of-type { padding-top: 0; } }
+
+/* ช่อง RAM · แถบดิสก์ */
+.nxai-slots { display: inline-flex; gap: 4px; vertical-align: middle; }
+.nxai-slots i { width: 22px; height: 12px; border-radius: 3px; border: 1px dashed var(--nx-line-hi); }
+.nxai-slots i.on { border: 1px solid transparent; background: var(--nx-soft); }
+.nxai-meter { display: block; width: 100%; height: 4px; border-radius: 2px; background: var(--nx-line); overflow: hidden; }
+.nxai-meter s { display: block; height: 100%; border-radius: 2px; background: var(--nx-soft); }
+.nxai-meter s.w { background: var(--nx-warn); }
+
+/* แถบข้าง: รายการที่ต้องดู · ผู้ถือครอง */
+.nxai .nxai-todo { list-style: none; margin: 0; padding: 0; display: grid; }
+.nxai-todo li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; padding: 12px 0; }
+.nxai-todo li + li { border-top: 1px solid var(--nx-line); }
+.nxai-todo li::before { content: ""; width: 8px; height: 8px; margin-top: 8px; border-radius: 50%; background: var(--t, var(--nx-line-hi)); grid-row: span 2; }
+.nxai-todo li.crit { --t: var(--nx-crit); } .nxai-todo li.warn { --t: var(--nx-warn); }
+.nxai-todo b { font-size: 15px; font-weight: 500; }
+.nxai-todo span { font-size: 13.5px; color: var(--nx-muted); }
+.nxai-who { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 14px; align-items: center; }
+.nxai-av { grid-row: span 2; width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; background: rgb(var(--nx-w) / .1); font-size: 17px; font-weight: 500; }
+.nxai-who b { font-size: 16px; font-weight: 500; overflow-wrap: anywhere; }
+.nxai-who span { font-size: 13.5px; color: var(--nx-muted); }
+.nxai-who .nxai-av { font-size: 17px; color: var(--nx-text); }
+.nxai-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.nxai-sw { display: flex; gap: 14px; align-items: center; justify-content: space-between; min-height: 44px; font-size: 15px; }
+.nasx .nxai-sw button { width: 52px; height: 44px; border: 0; background: none; position: relative; cursor: pointer; flex: none; }
+.nxai-sw button::before { content: ""; position: absolute; left: 3px; top: 8px; width: 46px; height: 28px; box-sizing: border-box; border-radius: 14px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / .06); transition: background .2s; }
+.nxai-sw button::after { content: ""; position: absolute; left: 7px; top: 12px; width: 20px; height: 20px; border-radius: 50%; background: var(--nx-soft); transition: translate .2s; }
+.nxai-sw button[aria-pressed="true"]::before { background: var(--nx-inv); border-color: var(--nx-inv); }
+.nxai-sw button[aria-pressed="true"]::after { translate: 18px 0; background: var(--nx-inv-text); }
+.nxai-sw small { display: block; font-size: 13px; color: var(--nx-muted); }
+
+/* ตารางชิ้นส่วน · ปีตรวจ · ว่าง */
+.nxai .nxai-tbl { width: 100%; border-collapse: collapse; font-size: 15px; }
+.nxai-tbl th { padding: 0 12px 10px 0; text-align: left; font-size: 13px; font-weight: 400; color: var(--nx-muted); border-bottom: 1px solid var(--nx-line); white-space: nowrap; }
+.nxai-tbl td { padding: 12px 12px 12px 0; border-bottom: 1px solid var(--nx-line); vertical-align: top; }
+.nxai-tbl tr:last-child td { border-bottom: 0; }
+.nxai-tbl td small { display: block; font-size: 13px; color: var(--nx-muted); }
+@container nxr (max-width: 700px) {
+  .nasx .nxai-tbl thead { display: none; }
+  .nasx .nxai-tbl, .nasx .nxai-tbl tbody, .nasx .nxai-tbl tr { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .nasx .nxai-tbl tr { padding: 12px 0; border-bottom: 1px solid var(--nx-line); gap: 2px; }
+  .nasx .nxai-tbl tr:last-child { border-bottom: 0; }
+  .nasx .nxai-tbl td { padding: 0; border: 0; }
+  .nasx .nxai-tbl td[data-l]::before { content: attr(data-l) " "; color: var(--nx-muted); font-size: 13px; }
+}
+.nxai .nxai-years { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.nxai-years li { display: grid; gap: 8px; justify-items: center; }
+.nxai-years i { width: 100%; height: 40px; border-radius: 12px; border: 1px dashed var(--nx-line-hi); }
+.nxai-years b { font-family: var(--font-geist-mono), monospace; font-weight: 400; font-size: 12.5px; color: var(--nx-muted); }
+.nxai-empty { margin: 0; font-size: 15px; color: var(--nx-muted); line-height: 1.7; }
+
+/* จอแคบ: ปุ่มหลักเกาะขอบล่าง */
+.nxai-dock { display: none; }
+@container nxr (max-width: 700px) {
+  .nasx .nxai-acts .hide-s { display: none; }
+}
+@media (max-width: 700px) {
+  .nxai-dock { display: flex; gap: 8px; position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; padding: 10px 16px calc(10px + env(safe-area-inset-bottom, 0px)); background: color-mix(in srgb, var(--nx-bg) 92%, transparent); border-top: 1px solid var(--nx-line); backdrop-filter: blur(10px); }
+  .nasx .nxai-dock .nxai-btn { flex: 1 1 0; padding: 0 10px; }
+  .nasx .nxai-dock .nxai-btn.ico { flex: none; }
+  .nxai-pad { height: 72px; }
+}
+
+/* ── ผังของเครื่อง (จากแบบ B) ── */
+/* ผังของเครื่อง */
+.nasx .nxai-mapc { padding: 22px; display: grid; gap: 18px; }
+.nxai-map { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr) minmax(0, 1fr); gap: 0 34px; align-items: center; }
+.nxai-side { display: grid; gap: 12px; }
+.nasx .nxai-node { position: relative; display: grid; gap: 2px; min-height: 44px; padding: 14px 16px; border-radius: 16px; border: 1px solid var(--nx-line); background: var(--nx-surface); color: var(--nx-text); text-decoration: none; transition: border-color .2s, background .2s; }
+.nasx a.nxai-node:hover { border-color: var(--nx-line-hi); background: rgb(var(--nx-w) / .05); }
+.nxai-node small { font-size: 13px; color: var(--nx-muted); }
+.nxai-node b { font-size: 15px; font-weight: 500; overflow-wrap: anywhere; }
+.nxai-node span { font-size: 13px; color: var(--nx-soft); }
+/* เส้นต่อจากอุปกรณ์รอบข้างเข้าตัวเครื่อง */
+.nxai-side.l .nxai-node::after, .nxai-side.r .nxai-node::after { content: ""; position: absolute; top: 50%; width: 34px; height: 1px; background: var(--nx-line-hi); }
+.nxai-side.l .nxai-node::after { left: 100%; } .nxai-side.r .nxai-node::after { right: 100%; }
+.nxai-side.l .nxai-node::before, .nxai-side.r .nxai-node::before { content: ""; position: absolute; top: calc(50% - 3px); width: 7px; height: 7px; border-radius: 50%; background: var(--nx-soft); z-index: 1; }
+.nxai-side.l .nxai-node::before { left: calc(100% + 30px); } .nxai-side.r .nxai-node::before { right: calc(100% + 30px); }
+.nxai-box { border-radius: 22px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / .04); padding: 18px 20px; display: grid; gap: 14px; }
+.nxai-boxh { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; justify-content: space-between; }
+.nxai-boxh b { font-size: 17px; font-weight: 500; } .nxai-boxh small { font-size: 13px; color: var(--nx-muted); }
+.nxai-part { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 4px 14px; align-items: center; padding-top: 12px; border-top: 1px solid var(--nx-line); }
+.nxai-part > small { font-size: 13px; color: var(--nx-muted); }
+.nxai-part > div { min-width: 0; display: grid; gap: 6px; font-size: 15px; }
+.nxai-part em { font-style: normal; font-size: 13px; color: var(--nx-muted); }
+.nxai-ram { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.nxai-ram i { display: grid; place-items: center; height: 34px; border-radius: 8px; border: 1px dashed var(--nx-line-hi); font-style: normal; font-size: 13px; color: var(--nx-muted); }
+.nxai-ram i.on { border: 1px solid transparent; background: rgb(var(--nx-w) / .16); color: var(--nx-text); }
+.nxai-disk { display: flex; gap: 6px; }
+.nxai-disk i { display: grid; place-items: center; height: 34px; border-radius: 8px; background: rgb(var(--nx-w) / .16); font-style: normal; font-size: 13px; white-space: nowrap; min-width: max-content; padding: 0 8px; }
+.nxai-net { justify-self: center; position: relative; margin-top: 30px; grid-column: 2; min-width: min(100%, 320px); }
+.nxai-net::after { content: ""; position: absolute; left: 50%; bottom: 100%; width: 1px; height: 30px; background: var(--nx-line-hi); }
+.nxai-net::before { content: ""; position: absolute; left: calc(50% - 3px); bottom: calc(100% + 26px); width: 7px; height: 7px; border-radius: 50%; background: var(--nx-soft); z-index: 1; }
+@container nxr (max-width: 1340px) {
+  .nasx .nxai-map { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .nasx .nxai-box { order: -1; }
+  .nasx .nxai-side { grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); }
+  .nasx .nxai-side .nxai-node::before, .nasx .nxai-side .nxai-node::after, .nasx .nxai-net::before, .nasx .nxai-net::after { display: none; }
+  .nasx .nxai-net { grid-column: auto; margin-top: 0; justify-self: stretch; }
+}
+@container nxr (max-width: 520px) { .nasx .nxai-part { grid-template-columns: minmax(0, 1fr); } .nasx .nxai-mapc { padding: 16px; } }
+
+/*__NXAI_END__*/
+</style>
+
+<div class="nxs">
+  <div class="mk-bar">
+    <p><b style="color:var(--nx-info)">แบบ D</b> · <b>แบบ A ทั้งหน้า + ผังของเครื่องจากแบบ B</b> — ทุกอย่างเหมือนแบบ A (หัวหน้า แถบ "ตอนนี้" เส้นเวลา แท็บ รายการต้องดูในแถบข้าง) เปลี่ยนจุดเดียว: การ์ด "ชุดเครื่อง" กับ "สเปคเครื่อง" ในแท็บภาพรวม เป็นผังของเครื่องแบบ B · แท็บกดสลับได้ · ข้อมูลจริงของ PC-50-01 ณ 7 ต.ค. 2569</p>
+    <div class="mk-ctl">
+      <div class="nx-seg" role="group" aria-label="โหมดสี"><button type="button" id="m-light" aria-pressed="false">สว่าง</button><button type="button" id="m-dark" aria-pressed="true">มืด</button></div>
+      <div class="nx-seg" role="group" aria-label="กรอบแอป"><button type="button" id="fr" aria-pressed="false">ดูในกรอบแอป (เมนู 272px)</button></div>
+    </div>
+  </div>
+  <div class="mk-frame" id="frame">
+    <aside class="mk-side" aria-hidden="true">แถบเมนูของแอป<br>(กว้าง 272px)</aside>
+    <div class="nasx nxr-bg">
+      <div class="nxr nxai">
+        <div class="nxr-wrap">
+
+          <div>
+            <a class="nxai-back" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>คอมพิวเตอร์</a>
+            <header class="nxai-head">
+              <div class="nxai-id">
+                <h1>PC-50-01</h1>
+                <p><span class="nxai-pill ok">ใช้งาน</span><span class="nxai-mono">15001001</span><span>เครื่องคอมพิวเตอร์ · PC ประกอบเอง</span></p>
+              </div>
+              <div class="nxai-acts">
+                <button type="button" class="nxai-btn hide-s">คืน</button>
+                <button type="button" class="nxai-btn hide-s">โอนให้คนอื่น</button>
+                <button type="button" class="nxai-btn hide-s">ส่งซ่อม/เคลม</button>
+                <button type="button" class="nxai-btn ico hide-s" aria-label="การจัดการอื่น: แจ้งชำรุด สูญหาย คัดลอก ลบ"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button>
+                <button type="button" class="nxai-btn pri"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/></svg>แก้ไขข้อมูล</button>
+              </div>
+            </header>
+          </div>
+
+          <section class="nx-card nxai-now" aria-label="สถานะตอนนี้">
+            <div class="nxai-nc">
+              <h2>อยู่กับ</h2>
+              <b>รัชชานนท์ เสือสิงห์ (นนท์)</b>
+              <span>เทคโนโลยีสารสนเทศ · อาคาร 115 ชั้น 3</span>
+              <small>โรงพยาบาลซีเมดลีฟวิ่งแคร์</small>
+            </div>
+            <div class="nxai-nc">
+              <h2>ประกันตัวเครื่อง</h2>
+              <b class="l">หมดแล้ว</b>
+              <span>หมด 31 ต.ค. 2567</span>
+              <small>เกินมา 1 ปี 11 เดือน</small>
+            </div>
+            <div class="nxai-nc">
+              <h2>สภาพจาก Agent</h2>
+              <b>รายงานวันนี้ 15:34 น.</b>
+              <span><span class="nxai-pill warn">RAM ใช้ 90%</span> &nbsp; <span class="nxai-pill warn">รอรีสตาร์ต</span></span>
+              <small>เปิดเครื่องล่าสุด 6 ต.ค. 13:44 น. · Agent 1.7.4</small>
+            </div>
+          </section>
+
+          <section class="nx-card nxai-life" aria-label="เส้นเวลาของเครื่อง">
+            <h2>เส้นเวลาของเครื่อง · จากข้อมูลที่ระบบมี</h2>
+            <div class="nxai-axis" aria-hidden="true">
+              <span class="seg" style="left:0;width:58.2%"></span><span class="seg out" style="left:58.2%;width:41.8%"></span>
+              <span class="nxai-ev first" style="left:0"><i></i><span>ติดตั้ง Windows<small>18 ก.พ. 65</small></span></span>
+              <span class="nxai-ev crit" style="left:58.2%"><i></i><span>ประกันหมด<small>31 ต.ค. 67</small></span></span>
+              <span class="nxai-ev now last" style="left:100%"><i></i><span>วันนี้<small>7 ต.ค. 69</small></span></span>
+            </div>
+            <ul class="nxai-lifelist">
+              <li><i></i><span>ติดตั้ง Windows</span><time>18 ก.พ. 65</time></li>
+              <li style="--t:var(--nx-crit)"><i></i><span>ประกันหมด</span><time>31 ต.ค. 67</time></li>
+              <li style="--t:var(--nx-text)"><i></i><span>วันนี้</span><time>7 ต.ค. 69</time></li>
+            </ul>
+          </section>
+
+          <div class="nxai-tabs nx-still" role="tablist" aria-label="หัวข้อข้อมูลอุปกรณ์">
+            <button type="button" class="nxai-tab" role="tab" aria-selected="true" data-tab="overview">ภาพรวม</button>
+            <button type="button" class="nxai-tab" role="tab" aria-selected="false" data-tab="maint">ซ่อม &amp; บำรุง <i>0</i></button>
+            <button type="button" class="nxai-tab" role="tab" aria-selected="false" data-tab="parts">ชิ้นส่วน <i>9</i></button>
+            <button type="button" class="nxai-tab" role="tab" aria-selected="false" data-tab="docs">เอกสาร &amp; สัญญา <i>0</i></button>
+            <button type="button" class="nxai-tab" role="tab" aria-selected="false" data-tab="history">ประวัติ <i>0</i></button>
+          </div>
+
+          <!-- ภาพรวม -->
+          <div class="nxai-cols" data-panel="overview">
+            <div class="nxai-col">
+              <section class="nx-card nxai-mapc" aria-label="ผังของเครื่อง">
+                <div class="nxai-sech"><h2>ผังของเครื่อง</h2><small>ชิ้นส่วนอ่านจากเครื่องโดย Agent · 7 ต.ค. 69</small></div>
+                <div class="nxai-map">
+                  <div class="nxai-side l">
+                    <a class="nxai-node" href="#"><small>จอมอนิเตอร์ · <span class="nxai-mono">15002008</span></small><b>AOC 24G4/67</b><span>23.8 นิ้ว · ใช้งาน</span></a>
+                    <a class="nxai-node" href="#"><small>จอมอนิเตอร์ · <span class="nxai-mono">15002009</span></small><b>AOC 24G4/67</b><span>23.8 นิ้ว · ใช้งาน</span></a>
+                  </div>
+                  <div class="nxai-box">
+                    <div class="nxai-boxh"><b>ตัวเครื่อง</b><small>ASUS ROG STRIX B365-G GAMING · BIOS 0803</small></div>
+                    <div class="nxai-part"><small>CPU</small><div>Intel Core i5-9600 @ 3.10GHz<em>6 คอร์ · LGA1151</em></div></div>
+                    <div class="nxai-part"><small>RAM 16 GB</small><div><span class="nxai-ram"><i class="on">8GB</i><i class="on">8GB</i><i>ว่าง</i><i>ว่าง</i></span><span class="nxai-meter" role="img" aria-label="ใช้อยู่ 90%"><s class="w" style="width:90%"></s></span><em>2666MHz · ใช้อยู่ 90%</em></div></div>
+                    <div class="nxai-part"><small>ดิสก์ 680 GB</small><div><span class="nxai-disk"><i style="flex:447">SSD 447GB</i><i style="flex:233">SSD 233GB</i></span><em>GIGABYTE GP-GSTFS31480GNTD · Samsung 970 EVO Plus</em></div></div>
+                    <div class="nxai-part"><small>การ์ดจอ</small><div>NVIDIA GeForce GTX 1650 SUPER<em>Gigabyte</em></div></div>
+                  </div>
+                  <div class="nxai-side r">
+                    <a class="nxai-node" href="#"><small>เครื่องสำรองไฟ · <span class="nxai-mono">5006</span></small><b>APC 1200VA</b><span>ใช้งาน</span></a>
+                  </div>
+                  <div class="nxai-node nxai-net"><small>เครือข่าย</small><b class="nxai-mono">192.168.1.72</b><span>IP คงที่ · 1000 Mbps · <span class="nxai-mono">D4:5D:64:25:BC:E5</span></span></div>
+                </div>
+                <div class="nxai-row"><button type="button" class="nxai-btn sm">ผูกอุปกรณ์เพิ่ม</button><button type="button" class="nxai-btn sm">เพิ่มชิ้นส่วน</button></div>
+              </section>
+
+              <div class="nxai-pair">
+              <section class="nx-card nxai-sec">
+                <div class="nxai-sech"><h2>ระบบและลิขสิทธิ์</h2><small>แพตช์ล่าสุด KB5126256 · 9 ก.ย. 69</small></div>
+                <dl class="nxai-kv">
+                  <dt>Windows</dt><dd><span>Windows 10 Pro 22H2</span><small>build 19045.6466 · ลิขสิทธิ์แท้ แบบ FPP (กล่อง)</small></dd>
+                  <dt>Product key</dt><dd><span class="nxai-mono">•••••-•••••-•••••-•••••-•••••</span><button type="button" class="nxai-btn sm">แสดง</button></dd>
+                  <dt>Office</dt><dd><span>Office 2021 Project Pro</span><small>Volume (KMS)</small></dd>
+                  <dt>ป้องกันไวรัส</dt><dd><span class="nxai-pill ok">Athena EPP ติดตั้งแล้ว</span><small>ไฟร์วอลล์เปิด</small></dd>
+                  <dt>เข้ารหัสดิสก์</dt><dd><span class="nxai-pill warn">BitLocker ยังไม่เปิด</span><small>เครื่องไม่มี TPM</small></dd>
+                </dl>
+              </section>
+
+              <section class="nx-card nxai-sec">
+                <div class="nxai-sech"><h2>ข้อมูลทะเบียน</h2><small>ยังไม่ระบุ 4 ช่อง</small></div>
+                <dl class="nxai-kv">
+                  <dt>ยี่ห้อ / รุ่น</dt><dd><span>Custom (ประกอบเอง)</span></dd>
+                  <dt>Serial No.</dt><dd><a class="nxai-add" href="#">ยังไม่ระบุ เพิ่ม</a></dd>
+                  <dt>วันที่รับเข้า</dt><dd><a class="nxai-add" href="#">ยังไม่ระบุ เพิ่ม</a><small>ไม่มีวันที่ จึงยังคิดอายุเครื่องไม่ได้</small></dd>
+                  <dt>ราคาซื้อ</dt><dd><a class="nxai-add" href="#">ยังไม่ระบุ เพิ่ม</a><small>ไม่มีราคา จึงยังคิดต้นทุนรวมและมูลค่าคงเหลือไม่ได้</small></dd>
+                  <dt>ผู้ขาย</dt><dd><a class="nxai-add" href="#">ยังไม่ระบุ เพิ่ม</a></dd>
+                  <dt>วิธีได้มา</dt><dd><span>ซื้อ</span></dd>
+                  <dt>แผน PM ประจำปี</dt><dd><span>อยู่ในแผน</span></dd>
+                  <dt>หมายเหตุ</dt><dd><span>Windows login: (บัญชีอีเมลของผู้ใช้)</span></dd>
+                </dl>
+              </section>
+              </div>
+            </div>
+
+            <aside class="nxai-col">
+              <section class="nx-card nxai-sec">
+                <div class="nxai-sech"><h2>ต้องดูของเครื่องนี้</h2><small>4 เรื่อง</small></div>
+                <ul class="nxai-todo">
+                  <li class="crit"><b>ประกันหมดอายุ</b><span>หมดตั้งแต่ 31 ต.ค. 2567 ซ่อมครั้งถัดไปมีค่าใช้จ่าย</span></li>
+                  <li class="warn"><b>RAM ใช้ 90%</b><span>มีช่องว่างอีก 2 ช่อง เพิ่มได้โดยไม่ต้องเปลี่ยนของเดิม</span></li>
+                  <li class="warn"><b>รอรีสตาร์ตหลังอัปเดต</b><span>เปิดเครื่องต่อเนื่องมาตั้งแต่ 6 ต.ค.</span></li>
+                  <li><b>ยังไม่ติด Label</b><span>พิมพ์ป้ายแล้วติดที่ตัวเครื่อง</span></li>
+                </ul>
+              </section>
+
+              <section class="nx-card nxai-sec">
+                <div class="nxai-sech"><h2>ผู้ถือครอง</h2></div>
+                <div class="nxai-who"><span class="nxai-av" aria-hidden="true">รช</span><b>รัชชานนท์ เสือสิงห์ (นนท์)</b><span>เจ้าหน้าที่เทคโนโลยีสารสนเทศ · เทคโนโลยีสารสนเทศ</span></div>
+                <div class="nxai-row"><button type="button" class="nxai-btn sm">ดูอุปกรณ์ทั้งหมดของคนนี้</button></div>
+              </section>
+
+              <section class="nx-card nxai-sec">
+                <div class="nxai-sech"><h2>ที่ตั้งและการยืม</h2></div>
+                <dl class="nxai-kv">
+                  <dt>สถานที่</dt><dd><span>อาคาร 115 ชั้น 3</span></dd>
+                  <dt>ห้องในผังชั้น</dt><dd><a class="nxai-add" href="#">ยังไม่ผูกห้อง เลือกห้อง</a></dd>
+                </dl>
+                <div class="nxai-sw"><span>ให้ยืมได้<small>ปิดอยู่ เครื่องนี้ไม่ขึ้นในรายการขอยืม</small></span><button type="button" aria-pressed="false" aria-label="ให้ยืมได้" onclick="this.setAttribute('aria-pressed', this.getAttribute('aria-pressed') !== 'true')"></button></div>
+              </section>
+
+              <section class="nx-card nxai-sec">
+                <div class="nxai-sech"><h2>รูปประจำเครื่อง</h2></div>
+                <p class="nxai-empty">ยังไม่มีรูป</p>
+                <div class="nxai-row"><button type="button" class="nxai-btn sm">เพิ่มรูป</button></div>
+              </section>
+            </aside>
+          </div>
+
+          <!-- ซ่อม & บำรุง -->
+          <div class="nxai-col" data-panel="maint" hidden>
+            <section class="nx-card nxai-sec">
+              <div class="nxai-sech"><h2>การตรวจเช็คประจำปี</h2><small>ย้อนหลัง 5 ปีงบประมาณ · ยังไม่มีผลตรวจ</small></div>
+              <ul class="nxai-years"><li><i></i><b>2566</b></li><li><i></i><b>2567</b></li><li><i></i><b>2568</b></li><li><i></i><b>2569</b></li><li><i></i><b>2570</b></li></ul>
+              <div class="nxai-row"><button type="button" class="nxai-btn sm">บันทึกผลตรวจปี 2570</button></div>
+            </section>
+            <section class="nx-card nxai-sec">
+              <div class="nxai-sech"><h2>งานซ่อม / เคลม</h2><small>ยังไม่เคยซ่อม</small></div>
+              <p class="nxai-empty">เครื่องนี้ยังไม่มีใบซ่อมและยังไม่มีช่างเข้าหน้างาน เมื่อมีแล้ว ส่วนนี้จะแสดงรายการใบซ่อม ค่าซ่อมสะสมเทียบกับราคาซื้อ และเวลาซ่อมเฉลี่ย</p>
+              <div class="nxai-row"><button type="button" class="nxai-btn sm">เปิดใบซ่อม / เคลม</button><button type="button" class="nxai-btn sm">นัดช่างเข้าหน้างาน</button><button type="button" class="nxai-btn sm">จดอาการที่พบ</button></div>
+            </section>
+          </div>
+
+          <!-- ชิ้นส่วน -->
+          <div class="nxai-col" data-panel="parts" hidden>
+            <section class="nx-card nxai-sec">
+              <div class="nxai-sech"><h2>ชิ้นส่วนในเครื่อง</h2><small>6 ชิ้น · ยังไม่ระบุประกันรายชิ้น</small></div>
+              <table class="nxai-tbl">
+                <thead><tr><th>ชิ้นส่วน</th><th>รุ่น</th><th>สเปค</th><th>ที่มา</th><th>ประกัน</th></tr></thead>
+                <tbody>
+                  <tr><td>CPU</td><td>Intel Core i5-9600 @ 3.10GHz</td><td data-l="สเปค">6 คอร์</td><td data-l="ที่มา">กรอกเอง</td><td data-l="ประกัน" class="nxai-dim">ไม่ระบุ</td></tr>
+                  <tr><td>RAM</td><td>TEAMGROUP-UD4-2666<small>Team Group Inc.</small></td><td data-l="สเปค">8GB 2666MHz</td><td data-l="ที่มา">กรอกเอง</td><td data-l="ประกัน" class="nxai-dim">ไม่ระบุ</td></tr>
+                  <tr><td>RAM</td><td>TEAMGROUP-UD4-2666<small>Team Group Inc.</small></td><td data-l="สเปค">8GB 2666MHz</td><td data-l="ที่มา">กรอกเอง</td><td data-l="ประกัน" class="nxai-dim">ไม่ระบุ</td></tr>
+                  <tr><td>ที่เก็บข้อมูล</td><td>GIGABYTE GP-GSTFS31480GNTD</td><td data-l="สเปค">447GB</td><td data-l="ที่มา">Agent</td><td data-l="ประกัน" class="nxai-dim">ไม่ระบุ</td></tr>
+                  <tr><td>ที่เก็บข้อมูล</td><td>Samsung SSD 970 EVO Plus 250GB</td><td data-l="สเปค">233GB</td><td data-l="ที่มา">Agent</td><td data-l="ประกัน" class="nxai-dim">ไม่ระบุ</td></tr>
+                  <tr><td>การ์ดจอ</td><td>NVIDIA GeForce GTX 1650 SUPER<small>Gigabyte</small></td><td data-l="สเปค">—</td><td data-l="ที่มา">กรอกเอง</td><td data-l="ประกัน" class="nxai-dim">ไม่ระบุ</td></tr>
+                </tbody>
+              </table>
+              <div class="nxai-row"><button type="button" class="nxai-btn sm">เพิ่มชิ้นส่วน</button></div>
+            </section>
+            <section class="nx-card nxai-sec">
+              <div class="nxai-sech"><h2>อุปกรณ์ที่ผูกกับเครื่องนี้</h2><small>3 ชิ้น</small></div>
+              <div class="nxai-set">
+                <a class="nxai-dev" href="#"><small>จอมอนิเตอร์ · <span class="nxai-mono">15002008</span></small><b>AOC 24G4/67</b><span>23.8 นิ้ว · ใช้งาน</span></a>
+                <a class="nxai-dev" href="#"><small>จอมอนิเตอร์ · <span class="nxai-mono">15002009</span></small><b>AOC 24G4/67</b><span>23.8 นิ้ว · ใช้งาน</span></a>
+                <a class="nxai-dev" href="#"><small>เครื่องสำรองไฟ · <span class="nxai-mono">5006</span></small><b>APC 1200VA</b><span>ใช้งาน</span></a>
+              </div>
+            </section>
+          </div>
+
+          <!-- เอกสาร -->
+          <div class="nxai-col" data-panel="docs" hidden>
+            <section class="nx-card nxai-sec">
+              <div class="nxai-sech"><h2>เอกสารและสัญญา</h2><small>ยังไม่มี</small></div>
+              <p class="nxai-empty">ยังไม่มีใบเสร็จ ใบรับประกัน หรือสัญญาที่ผูกกับเครื่องนี้</p>
+              <div class="nxai-row"><button type="button" class="nxai-btn sm">แนบเอกสาร</button></div>
+            </section>
+          </div>
+
+          <!-- ประวัติ -->
+          <div class="nxai-col" data-panel="history" hidden>
+            <section class="nx-card nxai-sec">
+              <div class="nxai-sech"><h2>ผู้เคยใช้งานและการเคลื่อนย้าย</h2><small>ยังไม่มีรายการ</small></div>
+              <p class="nxai-empty">เครื่องนี้ถูกนำเข้าจากทะเบียนเดิมพร้อมผู้ถือครองปัจจุบัน จึงยังไม่มีรายการเบิก คืน หรือโอนในระบบ รายการถัดไปจะเริ่มนับจากนี้</p>
+            </section>
+            <section class="nx-card nxai-sec">
+              <div class="nxai-sech"><h2>ประวัติการแก้ไขข้อมูล</h2><small>ใครแก้อะไร เมื่อไร</small></div>
+              <p class="nxai-empty">ยังไม่มีการแก้ไขข้อมูลของเครื่องนี้</p>
+            </section>
+          </div>
+
+          <div class="nxai-pad" aria-hidden="true"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="nasx" style="padding:0"><div class="nxai-dock nxai"><button type="button" class="nxai-btn">คืน</button><button type="button" class="nxai-btn">ส่งซ่อม</button><button type="button" class="nxai-btn ico" aria-label="การจัดการอื่น"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="width:16px;height:16px"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button></div></div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id),R=document.documentElement;
+document.querySelectorAll(".nxai-tab").forEach(t=>t.addEventListener("click",()=>{
+  document.querySelectorAll(".nxai-tab").forEach(x=>x.setAttribute("aria-selected",x===t));
+  document.querySelectorAll("[data-panel]").forEach(p=>p.hidden=p.dataset.panel!==t.dataset.tab);
+}));
+const mode=d=>{R.classList.toggle("dark",d);$("m-dark").setAttribute("aria-pressed",d);$("m-light").setAttribute("aria-pressed",!d)};
+$("m-light").onclick=()=>mode(false);$("m-dark").onclick=()=>mode(true);
+$("fr").onclick=()=>{const on=$("frame").classList.toggle("on");$("fr").setAttribute("aria-pressed",on)};
+if(new URLSearchParams(location.search).get("frame"))$("fr").click();
+mode(!new URLSearchParams(location.search).get("light"));
+</script>
