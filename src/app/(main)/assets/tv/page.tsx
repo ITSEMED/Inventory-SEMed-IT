@@ -1,21 +1,6 @@
 export const dynamic = "force-dynamic";
-import { PageShell } from "@/components/layout/page-shell";
-import { AssetCategoryNav } from "@/components/assets/asset-category-nav";
-import { AssetListTable } from "@/components/assets/asset-list-table";
-import { getCategoryAssets } from "@/lib/assets-query";
+import { AssetCategoryPage } from "@/components/assets/asset-category-page";
 
-export default async function TvPage() {
-  const { rows, departments, stats } = await getCategoryAssets("08");
-  return (
-    <PageShell subnav={<AssetCategoryNav />} title="โทรทัศน์" subtitle={`ทั้งหมด ${stats.total} เครื่อง`}>
-      <AssetListTable
-        nowMs={Date.now()}
-        data={rows}
-        departments={departments}
-        revalidatePath="/assets/tv"
-        variant="generic"
-        categoryCode="08"
-      />
-    </PageShell>
-  );
+export default function TvPage() {
+  return <AssetCategoryPage code="08" variant="generic" path="/assets/tv" title="โทรทัศน์" unit="เครื่อง" />;
 }

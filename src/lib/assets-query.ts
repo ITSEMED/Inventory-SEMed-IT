@@ -19,6 +19,8 @@ const NEEDS: Record<string, readonly string[]> = {
   mobileDetails:  ["07", "09"],
   networkDetails: ["10", "11", "13"],
   phoneDetails:   ["06"],
+  // ที่ตั้งของทีวีอยู่ในตารางย่อย (AssetTvDetail.locationDesc) ไม่ใช่ Asset.location — ดูกฎข้อ 2 ใน CLAUDE.md
+  tvDetails:      ["08"],
   // จอที่ผูกกับคอม — คอลัมน์นี้เป็นฟีเจอร์เฉพาะตารางคอมพิวเตอร์ (โชว์ "จอที่ผูก" ในแถวคอม)
   // ไม่ใช่การผูกอุปกรณ์ทั่วไป (นั่นคือ parentAsset ด้านล่าง ซึ่งผูกได้ทุกหมวดแล้ว) — อย่าขยายให้หมวดอื่น
   // ใช้ด้วยเข้าใจผิดว่าเป็นเรื่องเดียวกัน
@@ -62,6 +64,7 @@ const getCachedCategoryAssets = unstable_cache(
         ...(needs("mobileDetails", code) && { mobileDetails: { select: { phoneNumber: true, imei: true, simPackage: true, simPackagePrice: true, simBillingCycle: true, numberLabel: true } } }),
         ...(needs("networkDetails", code) && { networkDetails: { select: { ipAddress: true, port: true, deviceNumber: true, label: true } } }),
         ...(needs("phoneDetails", code) && { phoneDetails: { select: { phoneNumber: true } } }),
+        ...(needs("tvDetails", code) && { tvDetails: { select: { locationDesc: true } } }),
         // อุปกรณ์หลักที่ผูกอยู่ — ผูกได้ทุกหมวดแล้ว (เดิมจำกัดแค่จอมอนิเตอร์) เลยดึงทุกหมวดเสมอ
         parentAsset: { select: { assetId: true, deviceName: true, category: { select: { nameTh: true } } } },
         // จอ/อุปกรณ์ที่ผูกกับเครื่องนี้ (แสดงในหน้าคอมพิวเตอร์) — เฉพาะจอมอนิเตอร์ (หมวด 02)
@@ -90,6 +93,7 @@ const getCachedCategoryAssets = unstable_cache(
     mobileDetails: { phoneNumber: string | null; imei: string | null; simPackage: string | null; simPackagePrice: unknown; simBillingCycle: string | null; numberLabel: string | null } | null;
     networkDetails: { ipAddress: string | null; port: number | null; deviceNumber: number | null; label: string | null } | null;
     phoneDetails: { phoneNumber: string | null } | null;
+    tvDetails: { locationDesc: string | null } | null;
     agentDevice: { lastHeartbeatAt: Date | null } | null;
     linkedChildren: { assetId: string; brand: string | null; series: string | null; screenSize: string | null }[];
   }>;
@@ -102,7 +106,7 @@ const getCachedCategoryAssets = unstable_cache(
     brand: a.brand,
     series: a.series,
     serialNo: a.serialNo,
-    location: a.location,
+    location: a.location ?? a.tvDetails?.locationDesc ?? null,
     status: a.status,
     warrantyEnd: a.warrantyEnd,
     assignedDate: a.assignedDate,

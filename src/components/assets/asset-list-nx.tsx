@@ -491,7 +491,7 @@ export function AssetListNx({
   );
 }
 
-/** แผงของเครื่องที่เลือก — อยู่กับใคร ที่ไหน เรื่องที่ต้องดูแล ปุ่มทำรายการครบชุด และข้อมูลของเครื่อง */
+/** แผงของอุปกรณ์ที่เลือก — อยู่กับใคร ที่ไหน เรื่องที่ต้องดูแล ปุ่มทำรายการครบชุด และข้อมูลของเครื่อง */
 function AssetPanel({ r, variant, nowMs, care, departments, revalidatePath, needsDisposal, onClose }: {
   r: AssetRow; variant: RowVariant; nowMs: number; care: (CareItem & { count: number })[];
   departments: Dept[]; revalidatePath: string; needsDisposal: boolean; onClose: () => void;
@@ -506,7 +506,7 @@ function AssetPanel({ r, variant, nowMs, care, departments, revalidatePath, need
       <div className="nxas-pl">
         <div className="nxas-ph">
           <h2>{name}</h2>
-          <button type="button" className="nxas-pclose" aria-label="ปิดแผงของเครื่อง" onClick={onClose}><X aria-hidden="true" /></button>
+          <button type="button" className="nxas-pclose" aria-label="ปิดแผงของอุปกรณ์" onClick={onClose}><X aria-hidden="true" /></button>
           <p>
             <span className={cn("nxas-pill", STATUS_TONE[r.status])}>{statusLabel(r.status)}</span>
             <span><span className="nxas-mono">{r.assetId}</span>{modelOf(r) ? ` · ${modelOf(r)}` : ""}</span>
@@ -528,7 +528,7 @@ function AssetPanel({ r, variant, nowMs, care, departments, revalidatePath, need
           hasUser={!!r.assignedEmployee} departments={departments} revalidatePaths={[revalidatePath]}
           openRepair={r.openRepair ? { ticketNo: r.openRepair.ticketNo, type: r.openRepair.type } : null}
           needsDisposal={needsDisposal} nx />
-        <Link href={`/assets/item/${r.assetId}`} className="nxas-plink">เปิดหน้ารายละเอียดของเครื่อง<ExternalLink aria-hidden="true" /></Link>
+        <Link href={`/assets/item/${r.assetId}`} className="nxas-plink">เปิดหน้ารายละเอียดของอุปกรณ์<ExternalLink aria-hidden="true" /></Link>
       </div>
       <dl className="nxas-kv">
         {facts.map((f) => <Fragment key={f.label}><dt>{f.label}</dt><dd className={f.late ? "l" : undefined}>{f.value}</dd></Fragment>)}

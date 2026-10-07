@@ -1,21 +1,6 @@
 export const dynamic = "force-dynamic";
-import { PageShell } from "@/components/layout/page-shell";
-import { AssetCategoryNav } from "@/components/assets/asset-category-nav";
-import { AssetListTable } from "@/components/assets/asset-list-table";
-import { getCategoryAssets } from "@/lib/assets-query";
+import { AssetCategoryPage } from "@/components/assets/asset-category-page";
 
-export default async function PeripheralsPage() {
-  const { rows, departments, stats } = await getCategoryAssets("03");
-  return (
-    <PageShell subnav={<AssetCategoryNav />} title="คีย์บอร์ด / เมาส์" subtitle={`ทั้งหมด ${stats.total} รายการ · เบิก-จ่ายให้พนักงาน`}>
-      <AssetListTable
-        nowMs={Date.now()}
-        data={rows}
-        departments={departments}
-        revalidatePath="/assets/peripherals"
-        variant="peripheral"
-        categoryCode="03"
-      />
-    </PageShell>
-  );
+export default function PeripheralsPage() {
+  return <AssetCategoryPage code="03" variant="peripheral" path="/assets/peripherals" title="คีย์บอร์ด / เมาส์" unit="รายการ" note="เบิก-จ่ายให้พนักงาน" />;
 }
