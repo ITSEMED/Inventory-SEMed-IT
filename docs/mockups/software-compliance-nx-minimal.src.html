@@ -1,0 +1,219 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Software Compliance nx แบบ A</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* แบบ A "ใบตรวจ" — ออกแบบจากงานของรายงาน Compliance
+   หน้านี้ไม่ใช่ทะเบียน (นั่นคือ /software) แต่เป็นเอกสารที่ IT ยื่นให้ผู้ตรวจ Software Audit / ISO 9001 และใช้ตรวจตัวเองก่อนวันตรวจ
+   คำถามของคนเปิดหน้านี้: ถ้าผู้ตรวจมาวันนี้ผ่านไหม · ถ้าไม่ผ่านต้องแก้อะไร · มีอะไรยืนยันว่ามีสิทธิ์จริง · ตัวเลขนับมาอย่างไร
+     1. ผ่านไหม            → ตัวเลขพระเอก = ข้อที่ไม่เป็นไปตามสิทธิ์ คู่กับผลตรวจรายข้อ (1 ช่อง = 1 ใบสิทธิ์)
+     2. ต้องแก้อะไร        → สิ่งที่ตรวจพบ เรียงตามความร้ายแรง บอกสิ่งที่ต้องทำ
+     3. หลักฐานรายใบ       → ตารางผลตรวจรายใบ: สิทธิ์เทียบที่ใช้รายแผน · อายุสิทธิ์ · หลักฐาน · ผล (ตารางเดียวกับใน PDF)
+     4. นับมาอย่างไร       → ขอบเขตและวิธีนับ ท้ายตาราง */
+:root { --page-bg: #f3f5f8; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; color-scheme: light; }
+:root.dark { --page-bg: #07080a; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); }
+/*__NX_THEME__*/
+/*__NX_REQ__*/
+/*__NX_RP__*/
+/*__NX_SW__*/
+.mk { padding: 14px 16px 40px; }
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; max-width: 1560px; margin: 0 auto 14px; }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); max-width: 74ch; line-height: 1.6; }
+.mk-bar p b { color: var(--nx-text); font-weight: 500; }
+.mk-ctl { display: flex; gap: 8px; flex-wrap: wrap; }
+.mk-frame.on { display: grid; grid-template-columns: 272px minmax(0, 1fr); }
+.mk-side { display: none; }
+.mk-frame.on .mk-side { display: block; border-right: 1px solid var(--nx-line); color: var(--nx-muted); font-size: 13px; padding: 20px; }
+@media (max-width: 900px) { .mk-frame.on { display: block; } .mk-frame.on .mk-side { display: none; } .mk-bar p { display: none; } }
+.mk-bg { background: radial-gradient(70% 380px at 50% 0, var(--nx-halo), transparent 72%); padding: 8px 0 0; }
+.mk-frame.on .mk-bg { padding-left: 24px; }
+.mk-tabs { display: flex; gap: 6px; flex-wrap: wrap; max-width: 1560px; margin: 0 auto 18px; }
+.mk-tabs span { padding: 9px 14px; border-radius: 999px; border: 1px solid var(--nx-line); font-size: 13.5px; color: var(--nx-muted); }
+.mk-tabs span.on { color: var(--nx-text); border-color: var(--nx-line-hi); background: rgb(var(--nx-w) / 0.06); }
+
+/*__NXSWC_START__*/
+/* รายงาน Compliance /software/compliance — ตัวย่อ nxswc- (ใช้คู่กับ nxr-/nxrp-/nxsw-) */
+.nxswc-asof { font-size: 14px; color: var(--nx-soft); }
+.nxswc-asof b { font-weight: 500; color: var(--nx-text); }
+.nxsw .nxrp-out .nxr-btn { min-height: 44px; }
+.nxsw .nxrp-out .nxrp-sel { min-height: 44px; background-position: calc(100% - 17px) 19px, calc(100% - 12px) 19px; }
+.nxsw .nxrp-out .nx-seg button { min-height: 38px; }
+
+/* ผลตรวจรายข้อ: 1 แถว = 1 ข้อตรวจ · 1 ช่อง = 1 ใบสิทธิ์ */
+.nxswc-checks { display: grid; grid-template-rows: auto 1fr; gap: 10px; }
+.nxswc-list { display: grid; align-content: center; }
+.nasx .nxswc-chk { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(128px, auto); align-items: center; gap: 6px 24px; width: calc(100% + 24px); margin-inline: -12px; min-height: 68px; padding: 10px 12px; border-top: 1px solid var(--nx-line); border-radius: 0; text-align: left; transition: background 0.2s; }
+.nasx .nxswc-chk:first-child { border-top: 0; }
+.nasx .nxswc-chk:hover, .nasx .nxswc-chk[aria-pressed="true"] { background: rgb(var(--nx-w) / 0.05); border-radius: 12px; }
+.nxswc-chk .q { font-size: 15px; line-height: 1.35; }
+.nxswc-chk .q small { display: block; font-size: 13px; color: var(--nx-muted); }
+.nxswc-cells { display: flex; flex-wrap: wrap; gap: 4px; }
+.nxswc-cells i { flex: 0 1 30px; min-width: 10px; height: 14px; border-radius: 4px; background: rgb(var(--nx-w) / 0.82); }
+.nxswc-cells i.note { background: none; box-shadow: inset 0 0 0 2px var(--nx-warn); }
+.nxswc-cells i.fail { background: repeating-linear-gradient(135deg, var(--nx-crit) 0 3px, transparent 3px 6px); box-shadow: inset 0 0 0 1.5px var(--nx-crit); }
+.nxswc-st { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; white-space: nowrap; justify-self: end; font-variant-numeric: tabular-nums; }
+.nxswc-st::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--c, var(--nx-ok)); flex: none; }
+.nxswc-st.note { --c: var(--nx-warn); } .nxswc-st.fail { --c: var(--nx-crit); }
+.nxswc-key { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; color: var(--nx-muted); }
+.nxswc-key span { display: inline-flex; align-items: center; gap: 6px; }
+.nxswc-key .nxswc-cells i { flex: none; width: 16px; height: 10px; }
+
+/* สิ่งที่ตรวจพบ */
+.nxswc-find, .nxswc-led { padding: 0; overflow: hidden; }
+.nxswc-h { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; padding: 24px 28px 16px; }
+.nxswc-h h2 { margin: 0; }
+.nxswc-h > span { font-size: 13.5px; color: var(--nx-soft); }
+.nxswc-f { display: grid; grid-template-columns: 172px minmax(0, 1.1fr) minmax(0, 1fr) auto; align-items: center; gap: 4px 24px; min-height: 68px; padding: 10px 28px; border-top: 1px solid var(--nx-line); }
+.nxswc-f .w { font-size: 15px; line-height: 1.4; overflow-wrap: anywhere; }
+.nxswc-f .w small { display: block; font-size: 13.5px; color: var(--nx-soft); }
+.nxswc-f .do { font-size: 14px; color: var(--nx-soft); line-height: 1.5; }
+.nxswc-f .do small { display: block; font-size: 13px; color: var(--nx-muted); }
+.nxswc-none { display: flex; align-items: center; gap: 12px; padding: 18px 28px 22px; font-size: 15px; color: var(--nx-soft); border-top: 1px solid var(--nx-line); }
+
+/* ผลตรวจรายใบ */
+.nxswc-filters { display: flex; flex-wrap: wrap; gap: 8px; }
+.nxswc-filters .nxr-chip { min-height: 44px; }
+.nxswc-hd, .nasx .nxswc-row { display: grid; grid-template-columns: minmax(190px, 1fr) minmax(0, 1.7fr) minmax(140px, 0.72fr) minmax(150px, 0.72fr) minmax(170px, auto); gap: 8px 28px; padding: 16px 28px; border-top: 1px solid var(--nx-line); align-items: center; }
+.nxswc-hd { padding-block: 10px; font-size: 13px; color: var(--nx-muted); background: rgb(var(--nx-w) / 0.025); }
+.nasx .nxswc-row { color: inherit; text-decoration: none; transition: background 0.2s; }
+.nasx .nxswc-row:hover { background: rgb(var(--nx-w) / 0.04); }
+.nxswc-row .lb { display: none; font-size: 13px; color: var(--nx-muted); margin-bottom: 6px; }
+.nxswc-id { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; align-items: center; }
+.nxswc-id .nxsw-logo { width: 40px; height: 40px; border-radius: 12px; font-size: 13px; }
+.nxswc-id b { display: block; font-size: 15.5px; font-weight: 500; overflow-wrap: anywhere; line-height: 1.3; }
+.nxswc-id small { font-size: 13px; color: var(--nx-muted); }
+.nxswc-row .nxsw-plan { padding: 6px 0; }
+.nxswc-term b { display: block; font-size: 15px; font-weight: 400; font-variant-numeric: tabular-nums; }
+.nxswc-term small { font-size: 13.5px; color: var(--c, var(--nx-soft)); }
+.nxswc-ev { display: grid; gap: 4px; font-size: 14px; }
+.nxswc-ev span { display: inline-flex; align-items: center; gap: 8px; }
+.nxswc-ev span.n { color: var(--nx-muted); }
+.nxswc-ev span.n svg { color: var(--nx-warn); }
+.nxswc-row .nxsw-verdict { justify-self: end; white-space: nowrap; order: 5; }
+.nxswc-meth { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid var(--nx-line); background: rgb(var(--nx-w) / 0.025); }
+.nxswc-meth div { display: grid; gap: 3px; align-content: start; padding: 16px 28px; border-left: 1px solid var(--nx-line); min-width: 0; }
+.nxswc-meth div:first-child { border-left: 0; }
+.nxswc-meth small { font-size: 13px; color: var(--nx-muted); }
+.nxswc-meth span { font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+
+@container nxr (max-width: 1040px) {
+  .nxswc-f { grid-template-columns: minmax(0, 1fr) auto; padding-inline: 24px; }
+  .nxswc-f .nxswc-st { grid-column: 1 / -1; justify-self: start; }
+  .nxswc-f .do { grid-column: 1; }
+  .nxswc-f .nxr-btn { grid-column: 2; grid-row: 2 / span 2; }
+  .nxswc-h, .nxswc-none { padding-inline: 24px; }
+  .nxswc-hd { display: none; }
+  .nasx .nxswc-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); padding: 20px 24px; gap: 18px 28px; align-items: start; }
+  .nxswc-row .lb { display: block; }
+  .nxswc-row .nxsw-verdict { align-self: center; order: 0; }
+  .nxswc-row .pl { grid-column: 1 / -1; }
+  .nxswc-meth { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .nxswc-meth div { padding-inline: 24px; }
+  .nxswc-meth div:nth-child(odd) { border-left: 0; }
+  .nxswc-meth div:nth-child(n + 3) { border-top: 1px solid var(--nx-line); }
+}
+@container nxr (max-width: 700px) {
+  .nasx .nxswc-chk { grid-template-columns: minmax(0, 1fr) auto; }
+  .nxswc-chk .nxswc-cells { grid-column: 1 / -1; grid-row: 2; }
+  .nxswc-f { grid-template-columns: minmax(0, 1fr); padding-inline: 20px; padding-block: 14px; gap: 8px; }
+  .nxswc-f .nxr-btn { grid-column: 1; grid-row: auto; min-height: 44px; }
+  .nxswc-h, .nxswc-none { padding-inline: 20px; }
+  .nxswc-filters { width: 100%; }
+  .nxswc-filters .nxr-chip { flex: 1 1 auto; justify-content: center; }
+  .nasx .nxswc-row { grid-template-columns: minmax(0, 1fr); padding: 20px; gap: 16px; }
+  .nxswc-row .nxsw-verdict { justify-self: start; }
+  .nxswc-meth { grid-template-columns: minmax(0, 1fr); }
+  .nxswc-meth div { border-left: 0; padding-inline: 20px; }
+  .nxswc-meth div:nth-child(n + 2) { border-top: 1px solid var(--nx-line); }
+  .nxswc-asof { flex-basis: 100%; }
+}
+/*__NXSWC_END__*/
+</style>
+
+<div class="nasx mk">
+  <div class="mk-bar">
+    <p><b style="color:var(--nx-info)">แบบ A</b> · <b>ใบตรวจ</b> — บนสุดตอบว่าถ้าผู้ตรวจมาวันนี้มีข้อที่ไม่เป็นไปตามสิทธิ์กี่ข้อ คู่กับผลตรวจรายข้อ (1 ช่อง = 1 ใบสิทธิ์) · ถัดมาคือสิ่งที่ต้องแก้ · ตารางผลตรวจรายใบพร้อมหลักฐาน และวิธีนับท้ายตาราง</p>
+    <div class="mk-ctl">
+      <div class="nx-seg" role="group" aria-label="ข้อมูล"><button type="button" id="d-real" aria-pressed="true">ข้อมูลจริงตอนนี้ (2 ใบ)</button><button type="button" id="d-demo" aria-pressed="false">ตัวอย่างเมื่อมีข้อที่ไม่ผ่าน</button></div>
+      <div class="nx-seg" role="group" aria-label="โหมดสี"><button type="button" id="m-light" aria-pressed="false">สว่าง</button><button type="button" id="m-dark" aria-pressed="true">มืด</button></div>
+      <div class="nx-seg" role="group" aria-label="กรอบแอป"><button type="button" id="fr" aria-pressed="false">ดูในกรอบแอป (เมนู 272px)</button></div>
+    </div>
+  </div>
+  <div class="mk-frame" id="frame">
+    <aside class="mk-side" aria-hidden="true">แถบเมนูของแอป<br>(กว้าง 272px)</aside>
+    <div class="mk-bg">
+      <div class="mk-tabs" aria-hidden="true"><span>Software Licenses (SAM)</span><span class="on">Compliance Report</span><span>ทะเบียนซอฟต์แวร์ ISO</span></div>
+      <div class="nxr nxrp nxsw"><div class="nxr-wrap" id="page"></div></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id),R=document.documentElement,esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const svg=p=>'<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">'+p+'</svg>';
+const I={yes:svg('<path d="m5 12.5 4.5 4.5L19 7.5"/>'),no:svg('<path d="M6 12h12"/>'),dl:svg('<path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/>'),pr:svg('<path d="M7 9V4h10v5M7 17H5a1 1 0 0 1-1-1v-5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v5a1 1 0 0 1-1 1h-2M7 14h10v6H7z"/>')};
+const TODAY=new Date("2026-10-07T00:00:00Z"),DAY=864e5,TM=["ม.ค.","ก.พ.","มี.ค.","เม.ย.","พ.ค.","มิ.ย.","ก.ค.","ส.ค.","ก.ย.","ต.ค.","พ.ย.","ธ.ค."];
+const D=s=>s?new Date(s+"T00:00:00Z"):null,fmt=d=>d?d.getUTCDate()+" "+TM[d.getUTCMonth()]+" "+(d.getUTCFullYear()+543):"—";
+/* ข้อมูลจริง (อ่านจากระบบ 7 ต.ค. 2569) — ทั้งสองใบผูกสัญญาแล้ว มีคีย์ แต่ยังไม่ได้ผูกกับรายการในทะเบียนซอฟต์แวร์ ISO */
+const REAL=[
+ {id:2,name:"Microsoft 365",logo:"M3",pub:"Microsoft",type:"Subscription · รายปี",end:"2027-04-02",basis:"พนักงานที่ใช้ M365 แต่ละแผน และที่นั่งที่บันทึกมือ",contract:1,keys:1,iso:null,plans:[{n:"Basic",used:117,total:123},{n:"Standard",used:16,total:17}]},
+ {id:1,name:"Sangfor Athena EPP",logo:"SA",pub:"Sangfor",type:"Subscription · รายปี",end:"2027-04-04",basis:"เครื่องที่ติดตั้ง EDR",contract:1,keys:1,iso:null,plans:[{n:"ที่นั่ง",used:105,total:120}]}];
+/* ข้อมูลสมมติ ใช้ดูหน้าตาตอนมีข้อที่ไม่ผ่านและข้อสังเกตหลายแบบ */
+const DEMO=[REAL[0],{...REAL[1],iso:"SW-EXT-SYS-004"},
+ {id:92,name:"AutoCAD LT",logo:"AC",pub:"Autodesk",type:"Subscription · รายปี",end:"2026-12-15",basis:null,contract:1,keys:3,iso:"SW-EXT-APP-021",plans:[{n:"ที่นั่ง",used:4,total:3}],demo:1},
+ {id:93,name:"Veeam Backup Essentials",logo:"VB",pub:"Veeam",type:"Subscription · รายปี",end:"2026-09-25",basis:null,contract:1,keys:1,iso:"SW-EXT-SYS-002",plans:[{n:"ที่นั่ง",used:2,total:2}],demo:1},
+ {id:91,name:"Zoom Workplace Pro",logo:"ZO",pub:"Zoom",type:"Subscription · รายปี",end:"2026-10-28",basis:null,contract:0,keys:0,iso:null,plans:[{n:"ที่นั่ง",used:8,total:10}],demo:1},
+ {id:96,name:"Canva Teams",logo:"CA",pub:"Canva",type:"Subscription · รายเดือน",end:"2027-01-31",basis:null,contract:1,keys:0,iso:"SW-EXT-APP-033",plans:[{n:"ที่นั่ง",used:6,total:null}],demo:1},
+ {id:94,name:"Microsoft Office LTSC 2021",logo:"OF",pub:"Microsoft",type:"Perpetual · ซื้อขาด",end:null,basis:null,contract:1,keys:25,iso:"SW-EXT-APP-002",plans:[{n:"ที่นั่ง",used:21,total:25}],demo:1}];
+let data=REAL,cancelled=0,filter="all";
+const days=l=>l.end?Math.round((D(l.end)-TODAY)/DAY):null;
+/* ข้อตรวจ 3 ข้อ — คืน pass | note | fail ต่อใบ */
+const CHECKS=[
+ {k:"c1",q:"ใช้ไม่เกินสิทธิ์ที่ซื้อ",d:"เทียบที่นั่งที่ใช้จริงกับสิทธิ์ รายแผน",f:l=>l.plans.some(p=>p.total!=null&&p.used>p.total)?"fail":l.plans.some(p=>p.total==null)?"note":"pass"},
+ {k:"c2",q:"สิทธิ์ยังไม่หมดอายุ",d:"ใกล้หมดอายุ = เหลือไม่เกิน 90 วัน",f:l=>{const d=days(l);return d==null?"pass":d<0?"fail":d<=90?"note":"pass"}},
+ {k:"c3",q:"มีหลักฐานการได้สิทธิ์",d:"สัญญาหรือคีย์ และรายการในทะเบียน ISO",f:l=>(l.contract||l.keys)&&l.iso?"pass":"note"}];
+const res=l=>{const r=CHECKS.map(c=>c.f(l));return r.includes("fail")?"fail":r.includes("note")?"note":"pass"};
+const RES={fail:["ไม่ผ่าน","var(--nx-crit)"],note:["ผ่าน · มีข้อสังเกต","var(--nx-warn)"],pass:["ผ่านทุกข้อ","var(--nx-ok)"]};
+function findings(){const out=[];for(const l of data){const d=days(l);
+ for(const p of l.plans){if(p.total!=null&&p.used>p.total)out.push({s:"fail",l,w:"ใช้ "+p.used+" จากสิทธิ์ "+p.total+" เกิน "+(p.used-p.total)+" ที่นั่ง"+(l.plans.length>1?" (แผน "+p.n+")":""),a:"ซื้อสิทธิ์เพิ่ม หรือถอนการใช้ให้ไม่เกินสิทธิ์"});if(p.total==null)out.push({s:"note",l,w:"ไม่ได้ระบุจำนวนสิทธิ์ จึงเทียบกับที่ใช้ "+p.used+" ที่นั่งไม่ได้",a:"กรอกจำนวนสิทธิ์ที่ซื้อในใบสิทธิ์"})}
+ if(d!=null&&d<0)out.push({s:"fail",l,w:"สิทธิ์หมดอายุเมื่อ "+fmt(D(l.end))+" ผ่านมา "+(-d)+" วัน",a:"ต่ออายุ หรือยกเลิกการใช้งานในทะเบียน"});
+ else if(d!=null&&d<=90)out.push({s:"note",l,w:"สิทธิ์จะหมดอายุ "+fmt(D(l.end))+" อีก "+d+" วัน",a:"เตรียมต่ออายุก่อนวันหมดอายุ"});
+ if(!l.contract&&!l.keys)out.push({s:"note",l,w:"ไม่มีสัญญาหรือคีย์บันทึกไว้เป็นหลักฐาน",a:"ผูกสัญญา/ใบสั่งซื้อ หรือบันทึกคีย์"});
+ if(!l.iso)out.push({s:"note",l,w:"ยังไม่ได้ผูกกับรายการในทะเบียนซอฟต์แวร์ ISO",a:"เลือกรายการในทะเบียน ISO ให้ใบสิทธิ์นี้"})}
+ return out.sort((a,b)=>(a.s==="fail"?0:1)-(b.s==="fail"?0:1))}
+function row(l){const d=days(l),r=res(l),tone=d==null?null:d<0?"var(--nx-crit)":d<=30?"var(--nx-crit)":d<=90?"var(--nx-warn)":null,multi=l.plans.length>1;
+ const plans=l.plans.map((p,i)=>{const dot=multi?'<i class="dot '+["","b","c"][Math.min(i,2)]+'"></i>':"";if(p.total==null)return '<div class="nxsw-plan"><span class="pn">'+dot+esc(p.n)+'</span><span></span><span class="pv">'+p.used+'<small>ไม่ได้ระบุจำนวนสิทธิ์</small></span></div>';
+  const max=Math.max(p.used,p.total)*1.04,ov=p.used>p.total;return '<div class="nxsw-plan"><span class="pn">'+dot+esc(p.n)+'</span><span class="nxsw-meter" role="img" aria-label="ใช้ '+p.used+' จากสิทธิ์ '+p.total+'"><i class="'+["","b","c"][Math.min(i,2)]+'" style="width:'+Math.min(p.used,p.total)/max*100+'%"></i>'+(ov?'<i class="over" style="left:'+p.total/max*100+'%;width:'+(p.used-p.total)/max*100+'%"></i>':'')+'<u style="left:'+p.total/max*100+'%"></u></span><span class="pv">'+p.used+' / '+p.total+(ov?'<small class="over">เกิน '+(p.used-p.total)+'</small>':'<small>ว่าง '+(p.total-p.used)+'</small>')+'</span></div>'}).join("");
+ const ev=(ok,t)=>'<span class="'+(ok?"y":"n")+'">'+(ok?I.yes:I.no)+t+'</span>';
+ return '<a class="nxswc-row'+(multi?" nxsw-hue":"")+'" href="#" aria-label="เปิดใบสิทธิ์ '+esc(l.name)+' ผล '+RES[r][0]+'">'
+ +'<div class="nxswc-id"><span class="nxsw-logo" aria-hidden="true">'+l.logo+'</span><div><b>'+esc(l.name)+'</b><small>'+esc(l.pub)+' · '+l.type+(l.demo?' · สมมติ':'')+'</small></div></div>'
+ +'<span class="nxsw-verdict" style="--c:'+RES[r][1]+'">'+RES[r][0]+'</span>'
+ +'<div class="pl"><p class="lb">สิทธิ์ที่ซื้อเทียบกับที่ใช้</p>'+plans+'</div>'
+ +'<div class="nxswc-term"><p class="lb">อายุสิทธิ์</p><b>'+(l.end?"ถึง "+fmt(D(l.end)):"ไม่มีวันหมดอายุ")+'</b><small'+(tone?' style="--c:'+tone+'"':'')+'>'+(d==null?"ซื้อขาด":d<0?"หมดอายุแล้ว "+(-d)+" วัน":"เหลือ "+d+" วัน")+'</small></div>'
+ +'<div class="nxswc-ev"><p class="lb">หลักฐาน</p>'+ev(l.contract,l.contract?"สัญญา / ใบสั่งซื้อ":"ไม่มีสัญญา")+ev(l.keys,l.keys?"คีย์ "+l.keys+" รายการ":"ไม่มีคีย์")+ev(l.iso,l.iso?"ทะเบียน ISO "+l.iso:"ยังไม่ผูกทะเบียน ISO")+'</div></a>'}
+function page(){const F=findings(),fails=F.filter(f=>f.s==="fail"),notes=F.filter(f=>f.s==="note"),plansN=data.reduce((s,l)=>s+l.plans.length,0);
+ const cnt={all:data.length,fail:data.filter(l=>res(l)==="fail").length,note:data.filter(l=>res(l)==="note").length,pass:data.filter(l=>res(l)==="pass").length};
+ const chk=CHECKS.find(c=>c.k===filter),rows=data.filter(l=>filter==="all"?true:chk?chk.f(l)!=="pass":res(l)===filter);
+ const bases=[...new Set(data.map(l=>l.basis).filter(Boolean))];
+ return '<header class="nxrp-title nx-still"><div><h1>รายงาน Software Compliance</h1><p>ใช้ซอฟต์แวร์ตรงตามสิทธิ์ที่ซื้อหรือไม่ · สำหรับ Software Audit และ ISO 9001</p></div></header>'
+ +'<div class="nxrp-bar nx-still"><span class="nxswc-asof">ตรวจ ณ วันที่ <b>7 ต.ค. 2569</b> · ใบสิทธิ์ที่ใช้งานอยู่ <b>'+data.length+'</b> ใบ <b>'+plansN+'</b> แผน</span><div class="nxrp-out"><select class="nxrp-sel" id="pt" aria-label="ขนาดตัวอักษรใน PDF"><option>ตัวอักษรปกติ 10.5pt</option><option>ตัวอักษรใหญ่ 12pt</option></select><div class="nx-seg" role="group" aria-label="โหมดสีของ PDF"><button type="button" aria-pressed="true">สี</button><button type="button" aria-pressed="false">ประหยัดหมึก</button></div><button type="button" class="nxr-btn">CSV</button><button type="button" class="nxr-btn">'+I.pr+'พิมพ์</button><button type="button" class="nxr-btn pri">'+I.dl+'ดาวน์โหลด PDF</button></div></div>'
+ +'<div class="nxsw-top nx-still"><section class="nx-hero" aria-label="ผลตรวจรวม"><p class="nx-k">ข้อที่ไม่เป็นไปตามสิทธิ์</p><p class="nx-num'+(fails.length?" low":"")+'"><b>'+fails.length+'</b><span>ข้อ</span></p><p class="nx-sub">'+(fails.length?'<span style="color:var(--nx-crit)">ต้องแก้ก่อนรับการตรวจ</span>':'<span>ไม่มีใบที่ใช้เกินสิทธิ์หรือหมดอายุ</span>')+(notes.length?'<span style="color:var(--nx-warn)">ข้อสังเกต '+notes.length+' ข้อ</span>':'')+'</p></section>'
+ +'<section class="nx-card nxswc-checks"><div class="nxsw-th"><h2>ผลตรวจรายข้อ</h2><div class="nxswc-key" aria-hidden="true"><span>1 ช่อง = 1 ใบสิทธิ์</span><span class="nxswc-cells"><i></i>ผ่าน</span><span class="nxswc-cells"><i class="note"></i>ข้อสังเกต</span><span class="nxswc-cells"><i class="fail"></i>ไม่ผ่าน</span></div></div><div class="nxswc-list">'
+ +CHECKS.map(c=>{const r=data.map(l=>c.f(l)),f=r.filter(x=>x==="fail").length,n=r.filter(x=>x==="note").length,st=f?"fail":n?"note":"";return '<button type="button" class="nxswc-chk" data-f="'+c.k+'" aria-pressed="'+(filter===c.k)+'" title="กดเพื่อดูเฉพาะใบที่ยังไม่ผ่านข้อนี้"><span class="q">'+c.q+'<small>'+c.d+'</small></span><span class="nxswc-cells" aria-hidden="true">'+r.map(x=>'<i class="'+(x==="pass"?"":x)+'"></i>').join("")+'</span><span class="nxswc-st '+st+'">'+(f?"ไม่ผ่าน "+f+" ใบ":n?"ข้อสังเกต "+n+" ใบ":"ผ่านทั้ง "+data.length+" ใบ")+'</span></button>'}).join("")+'</div></section></div>'
+ +'<section class="nx-card nxswc-find nx-still"><div class="nxswc-h"><h2>สิ่งที่ตรวจพบ</h2><span>'+(F.length?"ไม่เป็นไปตามสิทธิ์ "+fails.length+" · ข้อสังเกต "+notes.length:"")+'</span></div>'
+ +(F.length?F.map(f=>'<div class="nxswc-f"><span class="nxswc-st '+f.s+'" style="justify-self:start">'+(f.s==="fail"?"ไม่เป็นไปตามสิทธิ์":"ข้อสังเกต")+'</span><span class="w">'+esc(f.l.name)+'<small>'+f.w+'</small></span><span class="do"><small>สิ่งที่ต้องทำ</small>'+f.a+'</span><a href="#" class="nxr-btn">เปิดใบสิทธิ์</a></div>').join(""):'<p class="nxswc-none"><span class="nxswc-st"></span>ไม่พบข้อที่ไม่เป็นไปตามสิทธิ์และไม่มีข้อสังเกต</p>')+'</section>'
+ +'<section class="nx-card nxswc-led nx-still"><div class="nxswc-h"><h2>ผลตรวจรายใบ</h2><div class="nxswc-filters" role="group" aria-label="กรองตามผลตรวจ">'+[["all","ทั้งหมด"],["fail","ไม่ผ่าน"],["note","มีข้อสังเกต"],["pass","ผ่านทุกข้อ"]].map(([k,t])=>'<button type="button" class="nxr-chip" data-f="'+k+'" aria-pressed="'+(filter===k)+'">'+t+'<i>'+cnt[k]+'</i></button>').join("")+(chk?'<button type="button" class="nxr-chip" data-f="all" aria-pressed="true">ยังไม่ผ่าน: '+chk.q+' ✕</button>':'')+'</div></div>'
+ +'<div class="nxswc-hd" aria-hidden="true"><span>ใบสิทธิ์</span><span>สิทธิ์ที่ซื้อเทียบกับที่ใช้</span><span>อายุสิทธิ์</span><span>หลักฐาน</span><span style="text-align:right">ผล</span></div>'
+ +(rows.length?rows.map(row).join(""):'<p class="nxswc-none">'+(chk?"ทุกใบผ่านข้อนี้":"ไม่มีใบสิทธิ์ในกลุ่มนี้")+'</p>')
+ +'<div class="nxswc-meth"><div><small>ขอบเขต</small><span>ใบสิทธิ์ที่ใช้งานอยู่ '+data.length+' ใบ · ไม่รวมที่ยกเลิกแล้ว '+cancelled+' ใบ</span></div><div><small>นับที่นั่งที่ใช้จาก</small><span>'+(bases.length?bases.map(esc).join(" · "):"ที่นั่งที่บันทึกมือในใบสิทธิ์")+'</span></div><div><small>เกณฑ์ใกล้หมดอายุ</small><span>เหลือไม่เกิน 90 วัน นับตามเวลาไทย</span></div><div><small>แผนของใบเดียวกัน</small><span>ตรวจแยกรายแผน แผนที่ว่างชดเชยแผนที่เกินไม่ได้</span></div></div></section>'}
+function render(){const y=window.scrollY;$("page").innerHTML=page();window.scrollTo(0,y)}
+$("page").addEventListener("click",e=>{const f=e.target.closest("[data-f]");if(f){filter=filter===f.dataset.f?"all":f.dataset.f;render();if(f.classList.contains("nxswc-chk"))document.querySelector(".nxswc-led").scrollIntoView({behavior:"smooth",block:"start"});return}
+ if(e.target.closest("a"))e.preventDefault()});
+const setData=d=>{data=d==="demo"?DEMO:REAL;cancelled=d==="demo"?1:0;filter="all";$("d-real").setAttribute("aria-pressed",d!=="demo");$("d-demo").setAttribute("aria-pressed",d==="demo");render()};
+$("d-real").onclick=()=>setData("real");$("d-demo").onclick=()=>setData("demo");
+const setMode=dark=>{R.classList.toggle("dark",dark);$("m-dark").setAttribute("aria-pressed",dark);$("m-light").setAttribute("aria-pressed",!dark)};
+$("m-dark").onclick=()=>setMode(true);$("m-light").onclick=()=>setMode(false);
+$("fr").onclick=()=>{const on=$("frame").classList.toggle("on");$("fr").setAttribute("aria-pressed",on)};
+setMode(true);render();
+</script>

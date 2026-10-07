@@ -1,98 +1,84 @@
 export const dynamic = "force-dynamic";
 
-import { daysUntil } from "@/lib/utils";
+import { daysUntil, formatDate, todayISOInThailand } from "@/lib/utils";
 import { prisma } from "@/lib/prisma";
-import { TopBar } from "@/components/layout/topbar";
+import { PageShell } from "@/components/layout/page-shell";
 import { SoftwareSubnav } from "@/components/layout/module-subnavs";
+import { NxFx } from "@/components/nx/nx-fx";
+import { nxFontVars } from "@/styles/nx-fonts";
+import { getSignedUrls } from "@/lib/media";
 import { loadSeatConsumers } from "@/lib/software/seat-usage";
-import { ComplianceReport } from "./compliance-report";
-import type { ComplianceRow, ComplianceSummary } from "./compliance-report";
+import { SEAT_SOURCE_LABEL } from "@/lib/software/seat-source";
+import { BILLING_CYCLE_TH } from "@/lib/software/annual-cost";
+import { groupLicensePlans } from "@/lib/software/license-view.pure";
+import { SoftwareComplianceNxView, type ComplianceRow } from "@/components/software/software-compliance-nx-view";
+
+/** คอลัมน์ @db.Date เก็บเป็นเที่ยงคืน UTC ของวันนั้น — ตัดเอาส่วนวันที่ตรง ๆ ได้ (ไม่ใช่การหา "วันนี้") */
+const dateISO = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
 
 export default async function SoftwareCompliancePage() {
-  // สูตรนับ seat อยู่ที่ lib/software/seat-usage.ts แหล่งเดียว — เดิมหน้านี้คิดเองจาก
-  // installations.length อย่างเดียว (ตารางที่ไม่เคยมีที่เขียนเลย) ทำให้ usedSeats เป็น 0 เสมอ
-  // ไม่ตรงกับหน้า /software ที่ใช้สูตรถูกต้องอยู่แล้ว — เจอระหว่างถอด LicenseInstallation ทิ้ง
-  // (ดู B กลุ่ม C ใน vectorized-marinating-thimble.md)
   const [licenses, consumersFor] = await Promise.all([
     prisma.softwareLicense.findMany({
-      include: { department: true },
+      where: { deletedAt: null },
+      include: { registerEntry: { select: { registrationNo: true } }, _count: { select: { keys: true } } },
       orderBy: { softwareName: "asc" },
     }),
+    // สูตรนับ seat อยู่ที่ lib/software/seat-usage.ts แหล่งเดียว — หน้าทะเบียนและหน้ารายละเอียดใช้ตัวเดียวกัน
     loadSeatConsumers(),
   ]);
 
-  const rows: ComplianceRow[] = licenses.map((lic) => {
-    const usedSeats = consumersFor(lic.id, lic.seatSource).length;
-    const totalSeats = lic.totalSeats;
+  // ใบสิทธิ์ = ใบแม่ + แผนย่อย (ชุดเดียวกับหน้า /software) · ใบที่ยกเลิกการใช้งานแล้วไม่อยู่ในขอบเขตของรายงาน
+  const groups = groupLicensePlans(licenses);
+  const active = groups.filter((g) => g.parent.cancelledAt == null);
+  const signed = await getSignedUrls(active.map((g) => g.parent.logoUrl).filter((v): v is string => !!v));
 
-    let complianceStatus: ComplianceRow["complianceStatus"];
-    if (totalSeats == null) {
-      complianceStatus = "untracked";
-    } else if (usedSeats > totalSeats) {
-      complianceStatus = "over-deployed";
-    } else {
-      complianceStatus = "compliant";
-    }
-
-    let expired = false;
-    let daysToExpiry: number | null = null;
-    if (lic.expiryDate) {
-      daysToExpiry = daysUntil(lic.expiryDate);
-      expired = daysToExpiry != null && daysToExpiry < 0;
-    }
-
+  const rows: ComplianceRow[] = active.map(({ parent, children }) => {
+    const members = [parent, ...children];
+    const multi = children.length > 0;
     return {
-      id: lic.id,
-      softwareName: lic.softwareName,
-      licenseType: lic.licenseType,
-      publisher: lic.publisher,
-      version: lic.version,
-      totalSeats,
-      usedSeats,
-      complianceStatus,
-      expired,
-      daysToExpiry,
-      expiryDate: lic.expiryDate,
-      purchasePrice: lic.purchasePrice != null ? Number(lic.purchasePrice) : null,
-      department: lic.department ? { id: lic.department.id, name: lic.department.name } : null,
+      id: parent.id,
+      cancelled: false,
+      startISO: dateISO(parent.purchaseDate),
+      endISO: dateISO(parent.expiryDate),
+      daysToExpiry: daysUntil(parent.expiryDate),
+      plans: members.map((m) => ({
+        id: m.id,
+        name: multi ? m.version?.trim() || (m.id === parent.id ? "แผนหลัก" : `แผน #${m.id}`) : "ที่นั่ง",
+        used: consumersFor(m.id, m.seatSource).length,
+        total: m.totalSeats,
+        perSeatYear: null,
+      })),
+      yearly: null,
+      name: parent.softwareName ?? `#${parent.id}`,
+      endLabel: parent.expiryDate ? formatDate(parent.expiryDate) : null,
+      hasContract: members.some((m) => m.contractId != null),
+      // คีย์แบบเก่าที่เก็บในตัวลิขสิทธิ์มักเป็นคีย์เดียวกับในคลังคีย์ — นับเฉพาะเมื่อคลังคีย์ว่าง ไม่บวกซ้ำ
+      keyCount: members.reduce((s, m) => s + m._count.keys, 0) || (members.some((m) => !!m.licenseKey) ? 1 : 0),
+      isoNo: members.map((m) => m.registerEntry?.registrationNo).find((v) => !!v) ?? null,
+      logoUrl: parent.logoUrl ? signed[parent.logoUrl] ?? null : null,
+      kindLabel: [parent.publisher, parent.licenseType, parent.billingCycle ? BILLING_CYCLE_TH[parent.billingCycle] ?? parent.billingCycle : null].filter(Boolean).join(" · "),
     };
   });
 
-  const trackable = rows.filter((r) => r.complianceStatus !== "untracked");
-  const compliantCount = rows.filter((r) => r.complianceStatus === "compliant").length;
-  const overDeployedCount = rows.filter((r) => r.complianceStatus === "over-deployed").length;
-  const expiredCount = rows.filter((r) => r.expired).length;
-  const untrackedCount = rows.filter((r) => r.complianceStatus === "untracked").length;
-
-  const totalSeatsOwned = rows.reduce((sum, r) => sum + (r.totalSeats ?? 0), 0);
-  const totalSeatsUsed = rows.reduce((sum, r) => sum + r.usedSeats, 0);
-  const totalSpend = rows.reduce((sum, r) => sum + (r.purchasePrice ?? 0), 0);
-
-  const overallCompliancePct =
-    trackable.length > 0 ? Math.round((compliantCount / trackable.length) * 100) : 100;
-
-  const summary: ComplianceSummary = {
-    totalLicenses: rows.length,
-    compliantCount,
-    overDeployedCount,
-    expiredCount,
-    untrackedCount,
-    trackableCount: trackable.length,
-    totalSeatsOwned,
-    totalSeatsUsed,
-    totalSpend,
-    overallCompliancePct,
-  };
+  // ฐานที่ใช้นับที่นั่งของใบในรายงาน — พิมพ์ท้ายตารางให้ผู้ตรวจรู้ว่าตัวเลข "ที่ใช้" มาจากไหน
+  const seatBases = [...new Set(active.flatMap((g) => [g.parent, ...g.children]).map((m) => (m.seatSource ? SEAT_SOURCE_LABEL[m.seatSource] : null)).filter((v): v is string => !!v))]
+    .map((s) => s.replace(/^นับจาก/, ""));
 
   return (
-    <div className="flex flex-col">
-      <TopBar
-        title="รายงาน Software Compliance"
-        subtitle="สำหรับตรวจสอบ Software Audit / ISO 9001"
-      />
-      {/* หน้านี้ยังไม่ได้ย้ายมาใช้ <PageShell> — จัดระยะให้ตรงกับ p-4/md:p-6 ของ PageShell */}
-      <div className="no-print px-4 pt-4 md:px-6"><SoftwareSubnav /></div>
-      <ComplianceReport summary={summary} rows={rows} />
-    </div>
+    <PageShell subnav={<SoftwareSubnav />} title="รายงาน Software Compliance" subtitle="สำหรับตรวจสอบ Software Audit / ISO 9001">
+      <div className={nxFontVars}>
+        <div className="nasx">
+          <NxFx />
+          <SoftwareComplianceNxView
+            rows={rows}
+            cancelledCount={groups.length - active.length}
+            seatBases={seatBases}
+            // "วันนี้" คิดฝั่ง server ตามเวลาไทย แล้วส่งลง client (ห้ามใช้เวลาของเบราว์เซอร์ตอน render)
+            asOfLabel={formatDate(new Date())}
+            todayISO={todayISOInThailand()}
+          />
+        </div>
+      </div>
+    </PageShell>
   );
 }
