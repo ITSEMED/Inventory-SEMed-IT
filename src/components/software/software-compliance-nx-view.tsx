@@ -66,7 +66,7 @@ export function SoftwareComplianceNxView({ rows, cancelledCount, seatBases, asOf
   const notes = findings.filter((f) => f.severity === "note");
 
   const pdfSpec: ReportSpec = useMemo(() => ({
-    title: "รายงาน Software Compliance",
+    title: "รายงานตรวจลิขสิทธิ์ซอฟต์แวร์",
     org: "โรงพยาบาลซีเมดลีฟวิ่งแคร์ · Software Audit / ISO 9001",
     docSlug: "software-compliance",
     generatedAt: asOfLabel,
@@ -130,7 +130,7 @@ export function SoftwareComplianceNxView({ rows, cancelledCount, seatBases, asOf
     return (
       <div className="nxr nxrp nxsw">
         <div className="nxr-wrap nx-enter">
-          <header className="nxrp-title"><div><h1>รายงาน Software Compliance</h1><p>ใช้ซอฟต์แวร์ตรงตามสิทธิ์ที่ซื้อหรือไม่ · สำหรับ Software Audit และ ISO 9001</p></div></header>
+          <header className="nxrp-title"><div><h1>รายงานตรวจลิขสิทธิ์ซอฟต์แวร์</h1><p>ใช้ซอฟต์แวร์ตรงตามสิทธิ์ที่ซื้อหรือไม่ · สำหรับ Software Audit และ ISO 9001</p></div></header>
           <p className="nx-card nxsw-empty">
             ยังไม่มีใบสิทธิ์ที่ใช้งานอยู่ให้ตรวจ{cancelledCount > 0 ? ` (ยกเลิกแล้ว ${cancelledCount} ใบ)` : ""} · <Link href="/software" className="nxsw-lnk">ไปที่ทะเบียนลิขสิทธิ์</Link>
           </p>
@@ -144,7 +144,7 @@ export function SoftwareComplianceNxView({ rows, cancelledCount, seatBases, asOf
       <div className="nxr-wrap nx-enter">
         <header className="nxrp-title">
           <div>
-            <h1>รายงาน Software Compliance</h1>
+            <h1>รายงานตรวจลิขสิทธิ์ซอฟต์แวร์</h1>
             <p>ใช้ซอฟต์แวร์ตรงตามสิทธิ์ที่ซื้อหรือไม่ · สำหรับ Software Audit และ ISO 9001</p>
           </div>
         </header>

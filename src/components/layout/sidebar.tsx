@@ -107,7 +107,7 @@ const navGroups = [
     items: [
       // 14 หมวด (คอมพิวเตอร์/จอ/UPS/เครือข่าย/CCTV/…) → ชิปหมวดบนหน้า ไม่ใช่ 14 ลิงก์ในเมนูนี้
       { href: ASSET_CATEGORY_ROUTES["01"], label: "ทะเบียนอุปกรณ์", icon: Cpu },
-      { href: "/software",  label: "Software Licenses (SAM)", icon: KeyRound },
+      { href: "/software",  label: "ลิขสิทธิ์ซอฟต์แวร์", icon: KeyRound },
       { href: "/rooms",     label: "อุปกรณ์ตามห้อง / แผนที่",  icon: DoorOpen },
       { href: "/stocktake", label: "ตรวจนับทรัพย์สินประจำปี",  icon: ListChecks },
       { href: "/agent-computers", label: "Agent เก็บข้อมูลเครื่อง", icon: MonitorCog },

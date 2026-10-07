@@ -43,8 +43,8 @@ export const STOCK_TABS: readonly SubnavTab[] = [
 ];
 
 export const SOFTWARE_TABS: readonly SubnavTab[] = [
-  { href: "/software", label: "Software Licenses (SAM)", icon: KeyRound, exact: true },
-  { href: "/software/compliance", label: "Compliance Report", icon: ShieldAlert },
+  { href: "/software", label: "ลิขสิทธิ์ซอฟต์แวร์", icon: KeyRound, exact: true },
+  { href: "/software/compliance", label: "รายงานตรวจลิขสิทธิ์", icon: ShieldAlert },
   { href: "/software/register", label: "ทะเบียนซอฟต์แวร์ ISO", icon: FileCheck2 },
 ];
 

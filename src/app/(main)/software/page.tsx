@@ -128,7 +128,7 @@ export default async function SoftwarePage() {
       : `บริหารจัดการลิขสิทธิ์ซอฟต์แวร์ · ทั้งหมด ${cards.length} รายการ`;
 
   return (
-    <PageShell subnav={<SoftwareSubnav />} title="Software Asset Management" subtitle={subtitle}>
+    <PageShell subnav={<SoftwareSubnav />} title="ลิขสิทธิ์ซอฟต์แวร์" subtitle={subtitle}>
       <div className={nxFontVars}>
         <div className="nasx">
           <NxFx />

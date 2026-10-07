@@ -222,7 +222,7 @@ export function SoftwareFormDialog({
         </Button>
       ) : (
         <Button variant="primary" size="sm" className="gap-1.5" onClick={() => setOpen(true)}>
-          <Plus className="h-4 w-4" /> เพิ่ม Software
+          <Plus className="h-4 w-4" /> เพิ่มลิขสิทธิ์
         </Button>
       )}
       <Dialog open={open} onOpenChange={(v) => { if (!pending) guardClose(v, setOpen); }}>

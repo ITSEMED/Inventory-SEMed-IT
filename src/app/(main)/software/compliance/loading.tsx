@@ -9,7 +9,7 @@ import "@/components/software/nx-software.css";
 export default function Loading() {
   return (
     <div className="flex flex-col">
-      <TopBar title="รายงาน Software Compliance" subtitle="กำลังโหลด…" />
+      <TopBar title="รายงานตรวจลิขสิทธิ์ซอฟต์แวร์" subtitle="กำลังโหลด…" />
       <div className={`flex-1 p-4 md:p-6 ${nxFontVars}`} aria-busy="true">
         <div className="nasx" aria-hidden="true">
           <div className="nxr nxrp nxsw">

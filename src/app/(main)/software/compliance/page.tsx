@@ -65,7 +65,7 @@ export default async function SoftwareCompliancePage() {
     .map((s) => s.replace(/^นับจาก/, ""));
 
   return (
-    <PageShell subnav={<SoftwareSubnav />} title="รายงาน Software Compliance" subtitle="สำหรับตรวจสอบ Software Audit / ISO 9001">
+    <PageShell subnav={<SoftwareSubnav />} title="รายงานตรวจลิขสิทธิ์ซอฟต์แวร์" subtitle="สำหรับตรวจสอบ Software Audit / ISO 9001">
       <div className={nxFontVars}>
         <div className="nasx">
           <NxFx />
