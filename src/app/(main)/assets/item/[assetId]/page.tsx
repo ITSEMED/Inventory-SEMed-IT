@@ -3,21 +3,18 @@ import { getExpenseCreateContext } from "@/lib/queries/expense-context";
 import { assetCategoryHref } from "@/lib/asset-category-routes";
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { History, UserRound, Trash2 as Trash2Icon } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { getDepartments, getVendors, getComponentBrands, getComponentModels, getActiveEmployees, getAssetCategories, getItEmployees, getRoomsForSite, getUpsBatteryBrands } from "@/lib/lookups";
 import { needsRelation, type CategoryRelation } from "@/lib/assets/category-relations";
 import { PageShell } from "@/components/layout/page-shell";
 import { AssetItemTabs } from "@/components/assets/asset-item-tabs";
 import { VisibleOnce } from "@/components/ui/visible-once";
-import { Card } from "@/components/ui/card";
 import { AssetActions } from "@/components/assets/asset-actions";
 import { REPAIR_TYPE_LABEL_SHORT } from "@/lib/repair-type";
 import { CLAIM_OUTCOME_LABEL } from "@/lib/claim-outcome";
 import { REPAIR_STATUS_LABEL, isOpenRepairStatus, OPEN_TICKET_WHERE } from "@/lib/repair-status";
 import { LinkDeviceDialog } from "@/components/assets/link-device-dialog";
 import { UnlinkButton } from "@/components/assets/unlink-button";
-import { LinkedAssetCard } from "@/components/assets/linked-asset-card";
 import { overdueDaysOf } from "@/components/assets/open-repair-chip";
 import { LINKED_ASSET_SELECT, toLinkedAssetSummary } from "@/lib/assets/linked-asset-summary";
 import { RevealField } from "@/components/assets/reveal-field";
@@ -49,17 +46,18 @@ import { buildAssetRepairTrend } from "@/lib/asset-repair-trend";
 import { buildMttrReport } from "@/lib/utils/mttr";
 import { AssetRepairTrendChart } from "@/components/assets/lazy-charts";
 import { AssetRepairTrendTable } from "@/components/assets/asset-repair-trend-table";
-import { SectionCard } from "@/components/ui/section-card";
-import { AuditTrailList } from "@/components/audit/audit-trail-list";
+import { AUDIT_ACTION_LABEL } from "@/components/audit/audit-trail-list";
 import { formatDate, formatDateTime, formatCurrency, currentFiscalYearBE, cn, employeeDisplayName } from "@/lib/utils";
 import { timeAgo } from "@/lib/utils/time-ago";
 import { formatAge } from "@/lib/age-format";
 import { getUsefulLife, calcNBV } from "@/lib/utils/depreciation";
 import { RcaEntry } from "@/components/rca/rca-entry";
 import { ProblemNotesCard } from "@/components/assets/problem-note-dialog";
-import { RelatedContractsCard } from "@/components/contracts/related-contracts-card";
+import { CONTRACT_KIND_LABEL } from "@/lib/contract-kind";
+import { CONTRACT_EXPIRY_WINDOW_DAYS } from "@/lib/utils/alert-throttle";
+import { ROW_CONFIG, CODE_TO_ROW_VARIANT, isExpired } from "@/components/assets/asset-row-config";
 import { LoanableToggle } from "@/components/assets/loanable-toggle";
-import { WIPE_METHOD_LABEL, WIPE_METHOD_BADGE } from "@/lib/wipe-method";
+import { WIPE_METHOD_LABEL } from "@/lib/wipe-method";
 import { getNameMap } from "@/lib/user-names.server";
 import { resolveName } from "@/lib/user-names";
 import { getAgentDevice } from "@/lib/agent-computers-query";
@@ -1173,10 +1171,13 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
           {
             key: "parts", label: "ชิ้นส่วน", count: (isComputer ? asset.components.length : 0) + asset.linkedChildren.length,
             content: (
-              <div className="space-y-5">
-        {/* Computer components / BOM (custom-build parts with per-part warranty & serial) */}
-        {isComputer && (
-          <Card id="bom" className="scroll-mt-28 space-y-4 p-5">
+              <div className={nxFontVars}>
+                <div className="nasx nxai-pane">
+                  <div className="nxr nxai">
+                    <div className="nxr-wrap">
+                      {/* ชิ้นส่วนในเครื่อง (BOM: ประกันและ S/N รายชิ้น) — ตารางและฟอร์มยังเป็นคอมโพเนนต์ธีมเดิม วางในการ์ดของธีม */}
+                      {isComputer && (
+                        <section id="bom" className="nx-card nxai-sec nxai-legacy">
             <ComponentBom
               assetId={asset.id}
               assetIdStr={asset.assetId}
@@ -1221,30 +1222,54 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
                 caseChassis: spec?.caseChassis ?? null, cooler: spec?.cooler ?? null, otherSpec: spec?.otherSpec ?? null,
               }}
             />
-          </Card>
-        )}
-        {/* อุปกรณ์ที่ผูกกับรายการนี้ — ผูกได้ทุกหมวด ไม่จำกัดแค่คอมพิวเตอร์แล้ว
-            (เช่น บาร์โค้ดสแกนเนอร์ ↔ แท็บเล็ต ที่จับคู่กันเองโดยธรรมชาติ) */}
-        <Card id="linked-devices" className="scroll-mt-28 space-y-4 p-5">
-          <div className="flex items-center justify-between">
-            <h2 className="font-manrope text-sm font-semibold">อุปกรณ์ที่ผูกกับรายการนี้ ({asset.linkedChildren.length})</h2>
-            <LinkDeviceDialog parentAssetId={asset.id} revalidatePath={revalidatePath} />
-          </div>
-          {asset.linkedChildren.length === 0 ? (
-            <p className="text-sm text-muted-foreground">ยังไม่มีอุปกรณ์ที่ผูก — กด “ผูกอุปกรณ์” เพื่อเพิ่ม</p>
-          ) : (
-            <div className="divide-y divide-border rounded-xl border border-border">
-              {asset.linkedChildren.map((c) => (
-                <LinkedAssetCard
-                  key={c.id}
-                  asset={toLinkedAssetSummary(c)}
-                  nowMs={nowMs}
-                  action={<UnlinkButton childAssetId={c.id} revalidatePath={revalidatePath} />}
-                />
-              ))}
-            </div>
-          )}
-        </Card>
+                        </section>
+                      )}
+                      {/* อุปกรณ์ที่ผูกกับรายการนี้ — ผูกได้ทุกหมวด (เช่น บาร์โค้ดสแกนเนอร์ ↔ แท็บเล็ต)
+                          ชิปเฉพาะหมวดดึงจาก ROW_CONFIG ชุดเดียวกับหน้ารายการ เพิ่มชิปที่นั่นแล้วที่นี่ได้ตามเอง */}
+                      <AssetSection id="linked-devices" title="อุปกรณ์ที่ผูกกับรายการนี้" note={asset.linkedChildren.length === 0 ? "ยังไม่มี" : `${asset.linkedChildren.length} ชิ้น`}>
+                        {asset.linkedChildren.length === 0 ? (
+                          <p className="nxai-empty">ยังไม่มีอุปกรณ์ที่ผูก เช่น จอ เครื่องสำรองไฟ หรืออุปกรณ์ที่ใช้คู่กัน</p>
+                        ) : (
+                          <ul className="nxai-items">
+                            {asset.linkedChildren.map((raw) => {
+                              const l = toLinkedAssetSummary(raw);
+                              const chips = ROW_CONFIG[CODE_TO_ROW_VARIANT[l.categoryCode] ?? "generic"]?.chips(l, nowMs) ?? [];
+                              const owner = l.assignedEmployee ? employeeDisplayName(l.assignedEmployee.fullName, l.assignedEmployee.nickname) : null;
+                              const warExpired = isExpired(l.warrantyEnd, nowMs);
+                              return (
+                                <li key={raw.id}>
+                                  <div className="nxai-item-m">
+                                    <p>
+                                      <Link className="nxai-add nxai-mono" href={`/assets/item/${l.assetId}`}>{l.assetId}</Link>
+                                      <span className={cn("nxai-pill", STATUS_TONE[l.status])}>{statusLabel(l.status)}</span>
+                                      <span className="nxai-dim">{l.categoryName}</span>
+                                    </p>
+                                    <b>{[l.brand, l.series].filter(Boolean).join(" ") || l.deviceName || "ไม่ระบุรุ่น"}</b>
+                                    {(chips.length > 0 || l.serialNo) && (
+                                      <span className="nxai-chips">
+                                        {chips.map((ch, i) => <span key={i} className={ch.tone === "bad" ? "bad" : undefined}>{ch.label}</span>)}
+                                        {l.serialNo && <span className="nxai-mono">S/N {l.serialNo}</span>}
+                                      </span>
+                                    )}
+                                    <span>
+                                      {[owner, l.department?.name, l.placeText].filter(Boolean).join(" · ")}
+                                      {(owner || l.department || l.placeText) ? " · " : ""}
+                                      <span className={warExpired ? "nxai-crit" : undefined}>
+                                        {l.warrantyEnd ? `ประกัน${warExpired ? "หมดอายุ" : "ถึง"} ${formatDate(l.warrantyEnd)}` : "ไม่มีข้อมูลประกัน"}
+                                      </span>
+                                    </span>
+                                  </div>
+                                  <div className="nxai-row"><UnlinkButton childAssetId={raw.id} revalidatePath={revalidatePath} /></div>
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        )}
+                        <div className="nxai-row"><LinkDeviceDialog parentAssetId={asset.id} revalidatePath={revalidatePath} /></div>
+                      </AssetSection>
+                    </div>
+                  </div>
+                </div>
               </div>
             ),
           },
@@ -1253,115 +1278,153 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
           ...(agentDevice ? [{
             key: "agent", label: "ข้อมูลจาก Agent",
             content: (
-              <div className="space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-foreground/[0.02] px-3 py-2 text-xs text-muted-foreground">
-                  <span>{agentDevice.online ? "ออนไลน์" : "ออฟไลน์"} · Heartbeat ล่าสุด {formatDateTime(agentDevice.lastHeartbeatAt)}</span>
-                  <Link href={`/agent-computers/${agentDevice.id}`} className="font-medium text-primary hover:underline">ดูเต็ม →</Link>
+              <div className={nxFontVars}>
+                <div className="nasx nxai-pane">
+                  <div className="nxr nxai">
+                    <div className="nxr-wrap">
+                      <div className={cn("nxai-ban", "plain")} role="status">
+                        <span className={cn("nxai-pill", agentDevice.online ? "ok" : "")}>{agentDevice.online ? "ออนไลน์" : "ออฟไลน์"}</span>
+                        <span>Heartbeat ล่าสุด {formatDateTime(agentDevice.lastHeartbeatAt)}</span>
+                        <Link href={`/agent-computers/${agentDevice.id}`}>เปิดหน้า Agent ของเครื่องนี้</Link>
+                      </div>
+                      {/* แผงฮาร์ดแวร์และความปลอดภัยชุดเดียวกับหน้า /agent-computers/[id] — ยังเป็นคอมโพเนนต์ธีมเดิม (ย้ายพร้อมหมวดเครื่องมือ IT) */}
+                      <div className="nxai-legacy nxai-col">
+                        <AgentHardwarePanel device={agentDevice} canWrite={false} />
+                        <AgentSecurityPanel device={agentDevice} />
+                      </div>
+                    </div>
+                  </div>
                 </div>
-                <AgentHardwarePanel device={agentDevice} canWrite={false} />
-                <AgentSecurityPanel device={agentDevice} />
               </div>
             ),
           }] : []),
           {
             key: "docs", label: "เอกสาร & สัญญา", count: assetDocs.length + relatedContracts.length,
             content: (
-              <div className="space-y-5">
-            <AssetDocuments assetId={asset.id} docs={assetDocs} />
-        <div id="contracts" className="scroll-mt-28">
-        <RelatedContractsCard
-          contracts={relatedContracts.map((c) => ({
-            id: c.id, contractNo: c.contractNo, title: c.title, kind: c.kind,
-            vendorId: c.vendorId, vendorLabel: c.vendor?.name ?? c.vendorName ?? "",
-            endDate: c.endDate.toISOString(), daysLeft: daysTo(c.endDate),
-            contactName: c.contactName, contactPhone: c.contactPhone, contactEmail: c.contactEmail,
-          }))}
-        />
-        </div>
+              <div className={nxFontVars}>
+                <div className="nasx nxai-pane">
+                  <div className="nxr nxai">
+                    <div className="nxr-wrap">
+                      <div className="nxai-pair wide">
+                        <div className="nxai-col"><AssetDocuments assetId={asset.id} docs={assetDocs} /></div>
+                        <div className="nxai-col">
+                          {/* เฉพาะสัญญาที่ผูกกับเครื่องนี้จริง (ContractAsset) — ดูคอมเมนต์ที่ query ด้านบน */}
+                          <AssetSection id="contracts" title="สัญญาที่เกี่ยวข้อง" note={relatedContracts.length === 0 ? "ยังไม่มี" : `${relatedContracts.length} ฉบับ`}>
+                            {relatedContracts.length === 0 ? (
+                              <p className="nxai-empty">ยังไม่มีสัญญาที่ผูกกับเครื่องนี้ ผูกได้จากหน้าสัญญา</p>
+                            ) : (
+                              <ul className="nxai-items">
+                                {relatedContracts.map((ct) => {
+                                  const left = daysTo(ct.endDate);
+                                  const vendorLabel = ct.vendor?.name ?? ct.vendorName ?? "";
+                                  return (
+                                    <li key={ct.id}>
+                                      <div className="nxai-item-m">
+                                        <p>
+                                          <Link className="nxai-add nxai-mono" href={`/contracts/${ct.contractNo}`}>{ct.contractNo}</Link>
+                                          <span className={cn("nxai-pill", left < 0 ? "crit" : left <= CONTRACT_EXPIRY_WINDOW_DAYS ? "warn" : "ok")}>
+                                            {left < 0 ? `หมดแล้ว ${Math.abs(left)} วัน` : `หมด ${formatDate(ct.endDate)}`}
+                                          </span>
+                                        </p>
+                                        <b>{ct.title}</b>
+                                        <span>{[CONTRACT_KIND_LABEL[ct.kind], vendorLabel].filter(Boolean).join(" · ")}</span>
+                                        {(ct.contactName || ct.contactPhone || ct.contactEmail) && (
+                                          <span>
+                                            {ct.contactName}{ct.contactName && (ct.contactPhone || ct.contactEmail) ? " · " : ""}
+                                            {ct.contactPhone && <a className="nxai-add" href={`tel:${ct.contactPhone}`}>{ct.contactPhone}</a>}
+                                            {ct.contactPhone && ct.contactEmail ? " · " : ""}
+                                            {ct.contactEmail && <a className="nxai-add" href={`mailto:${ct.contactEmail}`}>{ct.contactEmail}</a>}
+                                          </span>
+                                        )}
+                                      </div>
+                                    </li>
+                                  );
+                                })}
+                              </ul>
+                            )}
+                          </AssetSection>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
               </div>
             ),
           },
           {
             key: "history", label: "ประวัติ", count: movementItems.length + usageSegments.length,
             content: (
-              <div className="space-y-5">
-          {/* ผู้เคยใช้งาน — ไทม์ไลน์ว่าเครื่องนี้ผ่านใครมาบ้าง
-              (ย้ายมาคอลัมน์ซ้าย (กว้างกว่า) พร้อมประวัติเคลื่อนไหว — เดิมอยู่คอลัมน์ขวาแคบๆ ทำให้รายการ
-              ที่ยาวอยู่แล้วอ่านอึดอัด และคอลัมน์ขวา (รูป+ผู้ใช้+เอกสาร สั้นๆ) จบเร็วกว่าจนเหลือช่องว่างลอยด้านล่าง) */}
-          <Card id="usage" className="scroll-mt-28 space-y-3 p-5">
-            <h2 className="flex items-center gap-2 font-manrope text-sm font-semibold">
-              <History className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> ผู้เคยใช้งาน
-              <span className="ml-auto rounded-full bg-muted px-2 py-0.5 text-xs font-normal text-muted-foreground">
-                {usageSegments.length}
-              </span>
-            </h2>
-            {usageSegments.length === 0 ? (
-              <p className="text-sm text-muted-foreground">ยังไม่มีประวัติการเบิกจ่ายให้ผู้ใช้</p>
-            ) : (
-              <ol className="space-y-2">
-                {usageSegments.map((s, i) => (
-                  <li key={i} className="flex items-start gap-2.5">
-                    <div className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${s.end == null ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground"}`}>
-                      <UserRound className="h-3.5 w-3.5" aria-hidden="true" />
+              <div className={nxFontVars}>
+                <div className="nasx nxai-pane">
+                  <div className="nxr nxai">
+                    <div className="nxr-wrap">
+                      <div className="nxai-pair wide">
+                        <div className="nxai-col">
+                          <div id="movements">
+                            <MovementHistoryCard movements={movementItems} canCorrect={canCorrect} canDelete={canDelete} assetId={asset.assetId} departments={departments.map((d) => ({ id: d.id, name: d.name }))} locations={assetLocations} />
+                          </div>
+                          {/* ประวัติการปลดระวาง — โชว์เฉพาะเครื่องที่เคยปลดระวางมาก่อน (retire) */}
+                          {asset.disposals.length > 0 && (
+                            <AssetSection title="ประวัติการปลดระวาง" note={`${asset.disposals.length} ครั้ง`}>
+                              <ul className="nxai-items">
+                                {asset.disposals.map((d) => (
+                                  <li key={d.id}>
+                                    <div className="nxai-item-m">
+                                      <p><span>{WIPE_METHOD_LABEL[d.wipeMethod] ?? d.wipeMethod}</span><span className="nxai-dim">{formatDateTime(d.createdAt)}</span></p>
+                                      {d.destination && <span>ปลายทาง: {d.destination}</span>}
+                                      <span>ผู้ทำ {d.performedByEmail ?? "-"}{d.verifiedByEmail ? ` · ผู้ตรวจสอบ ${d.verifiedByEmail}` : ""}</span>
+                                      {d.notes && <span>{d.notes}</span>}
+                                    </div>
+                                    <div className="nxai-row">
+                                      <DisposalRowActions id={d.id} wipeMethod={d.wipeMethod} destination={d.destination} verifiedByEmail={d.verifiedByEmail} notes={d.notes} />
+                                    </div>
+                                  </li>
+                                ))}
+                              </ul>
+                            </AssetSection>
+                          )}
+                        </div>
+                        <div className="nxai-col">
+                          {/* ผู้เคยใช้งาน — สรุปช่วงการถือครองจากรายการเบิก/คืน (ไม่นับรายการที่ถูกยกเลิก) */}
+                          <AssetSection id="usage" title="ผู้เคยใช้งาน" note={usageSegments.length === 0 ? "ยังไม่มี" : `${usageSegments.length} ช่วง`}>
+                            {usageSegments.length === 0 ? (
+                              <p className="nxai-empty">ยังไม่มีรายการเบิกให้ผู้ใช้ในระบบ เครื่องที่นำเข้าจากทะเบียนเดิมพร้อมผู้ถือครองจะเริ่มนับจากการเบิกครั้งถัดไป</p>
+                            ) : (
+                              <ul className="nxai-items">
+                                {usageSegments.map((seg, i) => (
+                                  <li key={i}>
+                                    <div className="nxai-item-m">
+                                      <p><span>{seg.name}</span>{seg.end == null && <span className="nxai-pill ok">ปัจจุบัน</span>}</p>
+                                      <span>{seg.dept ? `${seg.dept} · ` : ""}{formatDate(seg.start)} ถึง {seg.end ? formatDate(seg.end) : "ปัจจุบัน"}</span>
+                                    </div>
+                                  </li>
+                                ))}
+                              </ul>
+                            )}
+                          </AssetSection>
+                          {/* ประวัติการแก้ไขข้อมูล — คนละเรื่องกับประวัติเคลื่อนไหว (ของย้ายมือ) อันนี้คือใครแก้ค่าอะไรในทะเบียนเมื่อไร
+                              เช่นเปลี่ยน S/N ตอนเคลมได้เครื่องใหม่ */}
+                          <AssetSection id="audit" title="ประวัติการแก้ไขข้อมูล" note={auditLog.length === 0 ? "ยังไม่มี" : auditLog.length >= 50 ? "50 รายการล่าสุด" : `${auditLog.length} รายการ`}>
+                            {auditLog.length === 0 ? (
+                              <p className="nxai-empty">ยังไม่มีการแก้ไขข้อมูลของเครื่องนี้</p>
+                            ) : (
+                              <ul className="nxai-items">
+                                {auditLog.map((l) => (
+                                  <li key={l.id}>
+                                    <div className="nxai-item-m">
+                                      <p>{AUDIT_ACTION_LABEL[l.action] ?? l.action} · {l.summary ?? "-"}</p>
+                                      <span>{l.byEmail ?? "ระบบ"} · {formatDateTime(l.createdAt)}</span>
+                                    </div>
+                                  </li>
+                                ))}
+                              </ul>
+                            )}
+                          </AssetSection>
+                        </div>
+                      </div>
                     </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm text-foreground">
-                        {s.name}
-                        {s.end == null && <span className="ml-1.5 rounded-full bg-primary/15 px-1.5 py-0.5 text-2xs font-medium text-primary">ปัจจุบัน</span>}
-                      </p>
-                      <p className="truncate text-xs text-muted-foreground">
-                        {s.dept ? `${s.dept} · ` : ""}
-                        {formatDate(s.start)} – {s.end ? formatDate(s.end) : "ปัจจุบัน"}
-                      </p>
-                    </div>
-                  </li>
-                ))}
-              </ol>
-            )}
-          </Card>
-
-          <div id="movements" className="scroll-mt-28">
-          <MovementHistoryCard movements={movementItems} canCorrect={canCorrect} canDelete={canDelete} assetId={asset.assetId} departments={departments.map((d) => ({ id: d.id, name: d.name }))} locations={assetLocations} />
-          </div>
-
-          {/* ประวัติการแก้ไขข้อมูล — คนละเรื่องกับ "ประวัติเคลื่อนไหว" ด้านบน (อันนั้นคือของย้ายมือ
-              เปลี่ยนเจ้าของ/สถานะ) อันนี้คือใครแก้ค่าอะไรในทะเบียนเมื่อไหร่ เช่นเปลี่ยน S/N ตอนเคลม
-              ได้เครื่องใหม่ — เดิมดูได้เฉพาะแอดมินที่ /logs เท่านั้น */}
-          <div id="audit" className="scroll-mt-28">
-            <SectionCard title="ประวัติการแก้ไข" contentClassName="space-y-2">
-              <p className="text-xs text-muted-foreground">การเปลี่ยนแปลงข้อมูลในทะเบียน (50 รายการล่าสุด)</p>
-              <AuditTrailList rows={auditLog} emptyText="ยังไม่มีการแก้ไขข้อมูลเครื่องนี้" />
-            </SectionCard>
-          </div>
-        {/* ประวัติการปลดระวาง — โชว์เฉพาะเครื่องที่เคยปลดระวางมาก่อน (retire) */}
-        {asset.disposals.length > 0 && (
-          <Card className="space-y-3 p-5">
-            <h2 className="flex items-center gap-2 font-manrope text-sm font-semibold">
-              <Trash2Icon className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> ประวัติการปลดระวาง
-            </h2>
-            <ol className="space-y-2">
-              {asset.disposals.map((d) => (
-                <li key={d.id} className="group rounded-lg border border-border px-3 py-2 text-sm">
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                    <span className={`rounded px-1.5 py-0.5 text-2xs font-medium ${WIPE_METHOD_BADGE[d.wipeMethod] ?? "bg-muted text-muted-foreground"}`}>
-                      {WIPE_METHOD_LABEL[d.wipeMethod] ?? d.wipeMethod}
-                    </span>
-                    <span className="text-muted-foreground">{formatDateTime(d.createdAt)}</span>
-                    <DisposalRowActions
-                      id={d.id} wipeMethod={d.wipeMethod} destination={d.destination}
-                      verifiedByEmail={d.verifiedByEmail} notes={d.notes}
-                    />
                   </div>
-                  {d.destination && <p className="mt-0.5 text-foreground">ปลายทาง: {d.destination}</p>}
-                  <p className="mt-0.5 text-muted-foreground">
-                    ผู้ทำ {d.performedByEmail ?? "-"}{d.verifiedByEmail ? ` · ผู้ตรวจสอบ ${d.verifiedByEmail}` : ""}
-                  </p>
-                  {d.notes && <p className="mt-0.5 text-muted-foreground">{d.notes}</p>}
-                </li>
-              ))}
-            </ol>
-          </Card>
-        )}
+                </div>
               </div>
             ),
           },
