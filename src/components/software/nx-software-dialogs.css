@@ -1,0 +1,85 @@
+/* หน้าต่างฟอร์มของหมวดลิขสิทธิ์ซอฟต์แวร์ — ตัวย่อ nxsf- ใช้คู่กับ nxpw- (components/pm/nx-pm-dialogs.css) และ NX_DIALOG
+   หน้าต่างถูก portal ไปนอก .nasx จึงใช้ token กลาง ห้ามใช้ --nx-* */
+.nxsf-seg { display: inline-flex; max-width: 100%; border-radius: 14px; border: 1px solid hsl(var(--input)); overflow: hidden; background: hsl(var(--card) / 0.6); }
+.nxsf-seg button { flex: 1 1 auto; min-height: 42px; padding: 0 16px; font: inherit; font-size: 14px; color: hsl(var(--muted-foreground)); background: none; border: 0; border-left: 1px solid hsl(var(--border)); cursor: pointer; white-space: nowrap; }
+.nxsf-seg button:first-child { border-left: 0; }
+.nxsf-seg button:hover { background: hsl(var(--foreground) / 0.05); }
+.nxsf-seg button[aria-pressed="true"] { background: hsl(var(--foreground)); color: hsl(var(--card)); font-weight: 500; }
+.nxsf-seg.full { display: flex; }
+.nxsf-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.nxsf-chips button { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid hsl(var(--input)); background: hsl(var(--card) / 0.6); font: inherit; font-size: 14px; color: hsl(var(--muted-foreground)); cursor: pointer; }
+.nxsf-chips button::before { content: ""; width: 14px; height: 14px; border-radius: 4px; box-shadow: inset 0 0 0 1.5px hsl(var(--border-strong)); }
+.nxsf-chips button[aria-pressed="true"] { color: hsl(var(--foreground)); border-color: hsl(var(--border-strong)); background: hsl(var(--foreground) / 0.07); }
+.nxsf-chips button[aria-pressed="true"]::before { background: hsl(var(--foreground)); box-shadow: none; }
+/* เลขทะเบียนที่จะออก */
+.nxsf-no { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 10px 16px; border-radius: 14px; border: 1px dashed hsl(var(--border-strong)); }
+.nxsf-no code { font-family: var(--font-geist-mono), ui-monospace, monospace; font-size: 15px; letter-spacing: 0.02em; color: hsl(var(--foreground)); }
+.nxsf-no code i { font-style: normal; color: hsl(var(--muted-foreground)); }
+.nxsf-no span { font-size: 13px; color: hsl(var(--muted-foreground)); }
+/* ผลที่คิดให้จากช่องที่กรอก */
+.nxsf-sum { display: flex; flex-wrap: wrap; gap: 4px 24px; padding: 12px 16px; border-radius: 14px; background: hsl(var(--foreground) / 0.04); font-size: 14px; color: hsl(var(--muted-foreground)); }
+.nxsf-sum b { font-weight: 500; color: hsl(var(--foreground)); font-variant-numeric: tabular-nums; }
+/* โลโก้ */
+.nxsf-logo { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 12px; border-radius: 16px; border: 1px dashed hsl(var(--border-strong)); }
+.nxsf-logo .pic { width: 64px; height: 64px; border-radius: 14px; border: 1px solid hsl(var(--border)); background: hsl(var(--foreground) / 0.04); display: grid; place-items: center; font-size: 13px; color: hsl(var(--muted-foreground)); }
+.nxsf-logo p { font-size: 14px; } .nxsf-logo small { display: block; font-size: 13px; color: hsl(var(--muted-foreground)); }
+/* ส่วนพับ */
+.nxsf-fold { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 4px 0 0; }
+/* ยกเลิกใช้งาน */
+.nxsf-danger { display: grid; gap: 12px; padding: 16px; border-radius: 16px; border: 1px solid hsl(var(--destructive) / 0.35); background: hsl(var(--destructive) / 0.05); }
+.nxsf-danger h3 { font-size: 15px; font-weight: 500; color: hsl(var(--destructive)); }
+.nxsf-danger p { font-size: 13px; color: hsl(var(--muted-foreground)); }
+/* คีย์ลิขสิทธิ์ */
+.nxsf-keys { border: 1px solid hsl(var(--border)); border-radius: 16px; overflow: hidden; }
+.nxsf-key { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px 12px; padding: 10px 10px 10px 16px; border-top: 1px solid hsl(var(--border) / 0.6); }
+.nxsf-key:first-child { border-top: 0; }
+.nxsf-key .k { display: grid; gap: 2px; min-width: 0; }
+.nxsf-key code { font-family: var(--font-geist-mono), ui-monospace, monospace; font-size: 14px; letter-spacing: 0.03em; overflow-wrap: anywhere; color: hsl(var(--foreground)); }
+.nxsf-key small { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; color: hsl(var(--muted-foreground)); overflow-wrap: anywhere; }
+.nxsf-key small::before { content: ""; width: 7px; height: 7px; border-radius: 50%; flex: none; box-shadow: inset 0 0 0 1.5px hsl(var(--muted-foreground)); }
+.nxsf-key small.used::before { background: hsl(var(--foreground)); box-shadow: none; }
+.nxsf-key .a { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; }
+.nxsf-tb { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border-radius: 12px; border: 0; background: none; font: inherit; font-size: 13.5px; color: hsl(var(--muted-foreground)); cursor: pointer; white-space: nowrap; }
+.nxsf-tb:hover { background: hsl(var(--foreground) / 0.06); color: hsl(var(--foreground)); }
+.nxsf-tb.dng:hover { color: hsl(var(--destructive)); }
+.nxsf-pick { grid-column: 1 / -1; display: grid; gap: 8px; padding: 4px 6px 6px 0; }
+.nxsf-count { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border: 1px solid hsl(var(--border)); border-radius: 16px; overflow: hidden; }
+.nxsf-count div { display: grid; gap: 1px; padding: 10px 16px; border-left: 1px solid hsl(var(--border)); }
+.nxsf-count div:first-child { border-left: 0; }
+.nxsf-count b { font-size: 22px; font-weight: 300; font-variant-numeric: tabular-nums; line-height: 1.15; color: hsl(var(--foreground)); }
+.nxsf-count span { font-size: 13px; color: hsl(var(--muted-foreground)); }
+@media (max-width: 560px) {
+  .nxsf-seg { display: flex; }
+  .nxsf-seg button { padding: 0 10px; }
+  .nxsf-logo { grid-template-columns: 64px minmax(0, 1fr); }
+  .nxsf-logo > button { grid-column: 1 / -1; }
+  .nxsf-key { grid-template-columns: minmax(0, 1fr); padding: 12px 8px 8px 14px; }
+  .nxsf-key .a { justify-content: flex-start; margin-left: -10px; }
+}
+.nxsf .nxpw-sec + .nxpw-sec { padding-top: 20px; border-top: 1px solid hsl(var(--border)); }
+.nxsf-logo .pic img { width: 100%; height: 100%; object-fit: contain; border-radius: inherit; }
+.nxsf-logo .pic { overflow: hidden; }
+.nxsf-logo.over { border-color: hsl(var(--foreground) / 0.6); background: hsl(var(--foreground) / 0.05); }
+.nxsf-logo .btns { display: flex; flex-wrap: wrap; gap: 6px; }
+.nxsf-inline { display: inline-flex; align-items: center; gap: 8px; min-height: 28px; font-size: 13px; color: hsl(var(--muted-foreground)); cursor: pointer; }
+.nxsf-inline input, .nxsf-check input { width: 18px; height: 18px; margin: 0; accent-color: hsl(var(--primary)); }
+.nxsf-check { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 14px; border-radius: 14px; border: 1px solid hsl(var(--input)); cursor: pointer; }
+.nxsf-seg button:disabled { cursor: default; opacity: 0.6; }
+.nxsf-seg button:disabled:hover { background: none; }
+.nxsf-seg button[aria-pressed="true"]:disabled:hover { background: hsl(var(--foreground)); }
+.nxsf-linked { font-size: 13px; color: hsl(var(--muted-foreground)); }
+.nxsf-hint { font-size: 13px; color: hsl(var(--muted-foreground)); }
+.nxsf-pcrow { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 7px 14px; text-align: left; border-top: 1px solid hsl(var(--border) / 0.6); }
+.nxsf-pcrow:first-child { border-top: 0; }
+.nxsf-pcrow:hover { background: hsl(var(--foreground) / 0.04); }
+.nxsf-pcrow code { font-family: var(--font-geist-mono), ui-monospace, monospace; font-size: 13px; }
+.nxsf-addrow { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+.nxsf-addrow b { font-weight: 500; color: hsl(var(--foreground)); }
+.nxsf-mono { font-family: var(--font-geist-mono), ui-monospace, monospace; }
+
+.nxsf-danger.quiet { border-color: hsl(var(--border)); background: hsl(var(--foreground) / 0.03); }
+.nxsf-danger.quiet h3 { color: hsl(var(--foreground)); }
+.nxsf-link { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin-block: -12px; font-size: 13.5px; color: hsl(var(--muted-foreground)); text-decoration: underline; text-underline-offset: 3px; }
+.nxsf-link:hover { color: hsl(var(--foreground)); }
+.nxsf-none { border: 1px dashed hsl(var(--border-strong)); border-radius: 16px; }
+.nxsf-tb:disabled { opacity: 0.5; cursor: default; }

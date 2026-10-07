@@ -3,11 +3,16 @@
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { KeyRound, Plus, Eye, EyeOff, Trash2, Link2, Unlink, Search, X } from "lucide-react";
+import { Eye, EyeOff, KeyRound, Link2, Plus, Trash2, Unlink } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useConfirm } from "@/components/ui/use-confirm";
+import { NX_DIALOG } from "@/components/design/design-actions";
+import { cn } from "@/lib/utils";
+import "@/components/pm/nx-pm-dialogs.css";
+import "@/components/software/nx-software-dialogs.css";
 import {
   addLicenseKeys, assignLicenseKey, unassignLicenseKey, deleteLicenseKey, revealLicenseKey,
 } from "@/lib/actions/license-keys";
@@ -80,6 +85,10 @@ export function LicenseKeysDialog({
     start(async () => { const r = await deleteLicenseKey(id); if (r.ok) { toast.success("ลบแล้ว"); router.refresh(); } else toast.error(r.error ?? "ผิดพลาด"); });
   };
 
+  const pasteCount = paste.split("\n").filter((l) => l.trim()).length;
+  // คีย์ว่างขึ้นก่อน (เป็นของที่หยิบไปใช้ต่อได้) แล้วตามด้วยคีย์ที่ผูกเครื่องแล้ว
+  const ordered = [...available, ...assigned];
+
   return (
     <>
       {confirmDialog}
@@ -91,90 +100,90 @@ export function LicenseKeysDialog({
       )}
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-h-[85dvh] max-w-lg overflow-y-auto">
+        <DialogContent className={cn(NX_DIALOG, "nxpw nxsf max-w-[560px]")}>
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2"><KeyRound className="h-4 w-4 text-primary" /> คลังคีย์ — {softwareName ?? "-"}</DialogTitle>
+            <DialogTitle>คีย์ลิขสิทธิ์</DialogTitle>
+            <DialogDescription>{softwareName ?? "-"} · คีย์ถูกเข้ารหัส AES-256 ก่อนเก็บ</DialogDescription>
           </DialogHeader>
 
-          {/* เพิ่มคีย์ */}
-          <div className="rounded-xl border border-border p-3">
-            <p className="mb-1.5 text-xs font-semibold text-foreground">เพิ่มคีย์เข้าคลัง</p>
-            <Textarea value={paste} onChange={(e) => setPaste(e.target.value)} rows={3}
-              placeholder={"วางคีย์ได้หลายอัน — บรรทัดละ 1 คีย์\nXXXXX-XXXXX-XXXXX-XXXXX-XXXXX\nYYYYY-YYYYY-YYYYY-YYYYY-YYYYY"}
-              className="font-mono text-xs" />
-            <div className="mt-2 flex items-center justify-between">
-              <span className="text-2xs text-muted-foreground">คีย์จะถูกเข้ารหัส AES-256 ก่อนเก็บ</span>
-              <Button variant="primary" size="sm" className="gap-1 text-xs" disabled={pending || !paste.trim()} onClick={doAdd}>
-                <Plus className="h-3 w-3" /> เพิ่มเข้าคลัง
+          <div className="nxsf-count">
+            <div><b>{keys.length}</b><span>คีย์ทั้งหมด</span></div>
+            <div><b>{available.length}</b><span>ยังว่าง</span></div>
+            <div><b>{assigned.length}</b><span>ผูกเครื่องแล้ว</span></div>
+          </div>
+
+          <section className="nxpw-sec">
+            <div className="nxpw-sh"><h3>เพิ่มคีย์เข้าคลัง</h3><span>บรรทัดละ 1 คีย์</span></div>
+            <Textarea value={paste} onChange={(e) => setPaste(e.target.value)} rows={3} aria-label="คีย์ที่จะเพิ่ม บรรทัดละ 1 คีย์"
+              placeholder={"XXXXX-XXXXX-XXXXX-XXXXX-XXXXX\nYYYYY-YYYYY-YYYYY-YYYYY-YYYYY"} className="nxsf-mono" />
+            <div className="nxsf-addrow">
+              <span className="nxsf-hint">{pasteCount > 0 ? <>พบ <b>{pasteCount}</b> คีย์</> : "วางคีย์ได้หลายอันในครั้งเดียว"}</span>
+              <Button type="button" variant="outline" disabled={pending || pasteCount === 0} onClick={doAdd}>
+                <Plus className="h-4 w-4" /> {pasteCount > 0 ? `เพิ่ม ${pasteCount} คีย์เข้าคลัง` : "เพิ่มเข้าคลัง"}
               </Button>
             </div>
-          </div>
+          </section>
 
-          {/* คลัง (ว่าง) */}
-          <div>
-            <p className="mb-1.5 text-xs font-semibold text-primary">ในคลัง · ว่าง ({available.length})</p>
-            <div className="space-y-1">
-              {available.length === 0 && <p className="rounded-lg border border-dashed border-border px-3 py-3 text-center text-xs text-muted-foreground">ยังไม่มีคีย์ว่างในคลัง</p>}
-              {available.map((k) => (
-                <div key={k.id} className="rounded-lg border border-border bg-card px-3 py-2">
-                  <div className="flex items-center gap-2">
-                    <span className="flex-1 font-mono text-xs text-foreground">{revealed[k.id] ?? `••••• ${k.masked}`}</span>
-                    <button onClick={() => doReveal(k.id)} className="rounded p-1 text-muted-foreground hover:text-foreground" title="ดูคีย์">
-                      {revealed[k.id] ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-                    </button>
-                    <button onClick={() => { setAssigning(assigning === k.id ? null : k.id); setPcQuery(""); }} className="rounded p-1 text-primary hover:bg-primary/10" title="ผูกกับเครื่อง">
-                      <Link2 className="h-3.5 w-3.5" />
-                    </button>
-                    <button onClick={() => doDelete(k.id)} className="rounded p-1 text-destructive hover:bg-destructive/10" title="ลบ"><Trash2 className="h-3.5 w-3.5" /></button>
-                  </div>
-                  {assigning === k.id && (
-                    <div className="mt-2 border-t border-border pt-2">
-                      <div className="relative mb-1.5">
-                        <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-                        <input autoFocus value={pcQuery} onChange={(e) => setPcQuery(e.target.value)} placeholder="ค้นหาเครื่อง (Asset ID / ชื่อ)..."
-                          className="h-8 w-full rounded-lg border border-border bg-background pl-8 pr-2 text-xs focus:outline-none focus:ring-1 focus:ring-primary/50" />
+          <section className="nxpw-sec">
+            <div className="nxpw-sh">
+              <h3>คีย์ในคลัง</h3>
+              {keys.length > 0 && <span>ว่าง <b>{available.length}</b> · ผูกเครื่อง <b>{assigned.length}</b></span>}
+            </div>
+            {keys.length === 0 ? (
+              <p className="nxpw-empty nxsf-none">ยังไม่มีคีย์ในคลัง วางคีย์ในช่องด้านบนเพื่อเพิ่มคีย์แรก</p>
+            ) : (
+              <div className="nxsf-keys">
+                {ordered.map((k) => {
+                  const used = k.status === "assigned";
+                  const shown = revealed[k.id];
+                  return (
+                    <div key={k.id} className="nxsf-key">
+                      <div className="k">
+                        <code>{shown ?? `••••• ${k.masked}`}</code>
+                        <small className={used ? "used" : undefined}>{used ? `ผูกกับ ${k.assetId ?? "-"}${k.deviceName ? ` · ${k.deviceName}` : ""}` : "ยังว่าง"}</small>
                       </div>
-                      <div className="max-h-40 space-y-0.5 overflow-y-auto">
-                        {filteredPc.map((c) => (
-                          <button key={c.id} onClick={() => doAssign(k.id, c.id)} disabled={pending}
-                            className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs hover:bg-foreground/[0.04]">
-                            <span className="font-mono text-primary">{c.assetId}</span>
-                            <span className="truncate text-muted-foreground">{c.deviceName ?? "-"}</span>
-                          </button>
-                        ))}
-                        {filteredPc.length === 0 && <p className="px-2 py-2 text-xs text-muted-foreground">ไม่พบเครื่อง</p>}
+                      <div className="a">
+                        <button type="button" className="nxsf-tb" disabled={pending} onClick={() => doReveal(k.id)}>
+                          {shown ? <EyeOff className="nxpw-ico" aria-hidden="true" /> : <Eye className="nxpw-ico" aria-hidden="true" />}{shown ? "ซ่อน" : "แสดง"}
+                        </button>
+                        {used ? (
+                          <button type="button" className="nxsf-tb" disabled={pending} onClick={() => doUnassign(k.id)}><Unlink className="nxpw-ico" aria-hidden="true" />ถอดกลับคลัง</button>
+                        ) : (
+                          <>
+                            <button type="button" className="nxsf-tb" aria-expanded={assigning === k.id} onClick={() => { setAssigning(assigning === k.id ? null : k.id); setPcQuery(""); }}>
+                              <Link2 className="nxpw-ico" aria-hidden="true" />ผูกกับเครื่อง
+                            </button>
+                            <button type="button" className="nxsf-tb dng" disabled={pending} onClick={() => void doDelete(k.id)}><Trash2 className="nxpw-ico" aria-hidden="true" />ลบ</button>
+                          </>
+                        )}
                       </div>
+                      {assigning === k.id && (
+                        <div className="nxsf-pick">
+                          <Input autoFocus value={pcQuery} onChange={(e) => setPcQuery(e.target.value)} placeholder="ค้นหาเครื่อง พิมพ์รหัสอุปกรณ์หรือชื่อเครื่อง" aria-label="ค้นหาเครื่องที่จะผูกคีย์" />
+                          <div className="nxpw-list scroll" style={{ maxHeight: 220 }}>
+                            {filteredPc.map((c) => (
+                              <button key={c.id} type="button" className="nxsf-pcrow" disabled={pending} onClick={() => doAssign(k.id, c.id)}>
+                                <code>{c.assetId}</code>
+                                <span>{c.deviceName ?? "-"}</span>
+                              </button>
+                            ))}
+                            {filteredPc.length === 0 && <p className="nxpw-empty">ไม่พบเครื่อง</p>}
+                          </div>
+                        </div>
+                      )}
                     </div>
-                  )}
-                </div>
-              ))}
+                  );
+                })}
+              </div>
+            )}
+          </section>
+
+          <div className="nxpw-foot">
+            <div className="nxpw-out"><span>การเพิ่ม ผูก และลบคีย์มีผลทันที</span></div>
+            <div className="nxpw-acts">
+              <Button type="button" variant="primary" onClick={() => setOpen(false)}>เสร็จสิ้น</Button>
             </div>
           </div>
-
-          {/* ใช้แล้ว (ผูกเครื่อง) */}
-          <div>
-            <p className="mb-1.5 text-xs font-semibold text-muted-foreground">ใช้แล้ว · ผูกเครื่อง ({assigned.length})</p>
-            <div className="space-y-1">
-              {assigned.length === 0 && <p className="rounded-lg border border-dashed border-border px-3 py-3 text-center text-xs text-muted-foreground">ยังไม่มีคีย์ที่ผูกกับเครื่อง</p>}
-              {assigned.map((k) => (
-                <div key={k.id} className="flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-2">
-                  <span className="font-mono text-xs text-foreground">{revealed[k.id] ?? `••••• ${k.masked}`}</span>
-                  <button onClick={() => doReveal(k.id)} className="rounded p-1 text-muted-foreground hover:text-foreground">
-                    {revealed[k.id] ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-                  </button>
-                  <span className="ml-auto flex items-center gap-1 text-xs">
-                    <span className="font-mono text-primary">{k.assetId}</span>
-                    <span className="max-w-[110px] truncate text-muted-foreground">{k.deviceName ?? ""}</span>
-                  </span>
-                  <button onClick={() => doUnassign(k.id)} className="rounded p-1 text-warm hover:bg-warm/10" title="ถอดกลับคลัง"><Unlink className="h-3.5 w-3.5" /></button>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <button onClick={() => setOpen(false)} className="mt-1 flex items-center justify-center gap-1 rounded-lg border border-border py-2 text-xs text-muted-foreground hover:bg-foreground/[0.03]">
-            <X className="h-3.5 w-3.5" /> ปิด
-          </button>
         </DialogContent>
       </Dialog>
     </>

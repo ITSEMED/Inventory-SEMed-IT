@@ -1,0 +1,174 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>หน้าต่างฟอร์มหมวดซอฟต์แวร์ nx แบบ A</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* แบบ A "ตอบเฉพาะที่ต้องตอบ" — หน้าต่างฟอร์ม 3 ตัวของหมวดลิขสิทธิ์ซอฟต์แวร์ ใช้แนวเดียวกับหน้าต่างสร้างแผน PM (nxpw-)
+   หลัก: จัดช่องเป็นกลุ่มตามเรื่อง · ตัวเลือกที่มีไม่กี่ค่าเป็นปุ่มเลือก ไม่ต้องเปิดเมนู · ของที่นาน ๆ ใช้พับไว้ · แถบล่างเกาะขอบหน้าต่างบอกผลของการกดบันทึก
+     ขึ้นทะเบียนโปรแกรม (FM-IT-12) → เรียงตามช่องของแบบฟอร์มกระดาษ เห็นเลขทะเบียนที่จะออกระหว่างกรอก · หน่วยงานเป็นแถวพับที่บอกจำนวน · ยกเลิกใช้งานแยกเป็นส่วนท้าย
+     เพิ่ม/แก้ไขลิขสิทธิ์          → ซอฟต์แวร์ → สิทธิ์และการนับ → สัญญาและราคา (คิดค่าใช้จ่ายต่อปีให้เห็นทันที) → ผู้ขาย · ที่เหลือพับ
+     คีย์ลิขสิทธิ์                 → เพิ่มคีย์ (นับจำนวนที่วาง) · รายการเดียว บอกว่าคีย์ไหนว่าง คีย์ไหนผูกเครื่องอะไร ปุ่มมีข้อความกำกับ */
+/*__NX_THEME__*/
+/*__MK_HARNESS__*/
+/*__NX_PW__*/
+.nxpw { gap: 22px; }
+.nxpw-sec + .nxpw-sec { padding-top: 20px; border-top: 1px solid hsl(var(--border)); }
+.nxpw-g2 > .full { grid-column: 1 / -1; }
+
+/*__NXSF_START__*/
+/* หน้าต่างฟอร์มของหมวดลิขสิทธิ์ซอฟต์แวร์ — ตัวย่อ nxsf- ใช้คู่กับ nxpw- (components/pm/nx-pm-dialogs.css) และ NX_DIALOG
+   หน้าต่างถูก portal ไปนอก .nasx จึงใช้ token กลาง ห้ามใช้ --nx-* */
+.nxsf-seg { display: inline-flex; max-width: 100%; border-radius: 14px; border: 1px solid hsl(var(--input)); overflow: hidden; background: hsl(var(--card) / 0.6); }
+.nxsf-seg button { flex: 1 1 auto; min-height: 42px; padding: 0 16px; font: inherit; font-size: 14px; color: hsl(var(--muted-foreground)); background: none; border: 0; border-left: 1px solid hsl(var(--border)); cursor: pointer; white-space: nowrap; }
+.nxsf-seg button:first-child { border-left: 0; }
+.nxsf-seg button:hover { background: hsl(var(--foreground) / 0.05); }
+.nxsf-seg button[aria-pressed="true"] { background: hsl(var(--foreground)); color: hsl(var(--card)); font-weight: 500; }
+.nxsf-seg.full { display: flex; }
+.nxsf-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.nxsf-chips button { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid hsl(var(--input)); background: hsl(var(--card) / 0.6); font: inherit; font-size: 14px; color: hsl(var(--muted-foreground)); cursor: pointer; }
+.nxsf-chips button::before { content: ""; width: 14px; height: 14px; border-radius: 4px; box-shadow: inset 0 0 0 1.5px hsl(var(--border-strong)); }
+.nxsf-chips button[aria-pressed="true"] { color: hsl(var(--foreground)); border-color: hsl(var(--border-strong)); background: hsl(var(--foreground) / 0.07); }
+.nxsf-chips button[aria-pressed="true"]::before { background: hsl(var(--foreground)); box-shadow: none; }
+/* เลขทะเบียนที่จะออก */
+.nxsf-no { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 10px 16px; border-radius: 14px; border: 1px dashed hsl(var(--border-strong)); }
+.nxsf-no code { font-family: var(--font-geist-mono), ui-monospace, monospace; font-size: 15px; letter-spacing: 0.02em; color: hsl(var(--foreground)); }
+.nxsf-no code i { font-style: normal; color: hsl(var(--muted-foreground)); }
+.nxsf-no span { font-size: 13px; color: hsl(var(--muted-foreground)); }
+/* ผลที่คิดให้จากช่องที่กรอก */
+.nxsf-sum { display: flex; flex-wrap: wrap; gap: 4px 24px; padding: 12px 16px; border-radius: 14px; background: hsl(var(--foreground) / 0.04); font-size: 14px; color: hsl(var(--muted-foreground)); }
+.nxsf-sum b { font-weight: 500; color: hsl(var(--foreground)); font-variant-numeric: tabular-nums; }
+/* โลโก้ */
+.nxsf-logo { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 12px; border-radius: 16px; border: 1px dashed hsl(var(--border-strong)); }
+.nxsf-logo .pic { width: 64px; height: 64px; border-radius: 14px; border: 1px solid hsl(var(--border)); background: hsl(var(--foreground) / 0.04); display: grid; place-items: center; font-size: 13px; color: hsl(var(--muted-foreground)); }
+.nxsf-logo p { font-size: 14px; } .nxsf-logo small { display: block; font-size: 13px; color: hsl(var(--muted-foreground)); }
+/* ส่วนพับ */
+.nxsf-fold { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 4px 0 0; }
+/* ยกเลิกใช้งาน */
+.nxsf-danger { display: grid; gap: 12px; padding: 16px; border-radius: 16px; border: 1px solid hsl(var(--destructive) / 0.35); background: hsl(var(--destructive) / 0.05); }
+.nxsf-danger h3 { font-size: 15px; font-weight: 500; color: hsl(var(--destructive)); }
+.nxsf-danger p { font-size: 13px; color: hsl(var(--muted-foreground)); }
+/* คีย์ลิขสิทธิ์ */
+.nxsf-keys { border: 1px solid hsl(var(--border)); border-radius: 16px; overflow: hidden; }
+.nxsf-key { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px 12px; padding: 10px 10px 10px 16px; border-top: 1px solid hsl(var(--border) / 0.6); }
+.nxsf-key:first-child { border-top: 0; }
+.nxsf-key .k { display: grid; gap: 2px; min-width: 0; }
+.nxsf-key code { font-family: var(--font-geist-mono), ui-monospace, monospace; font-size: 14px; letter-spacing: 0.03em; overflow-wrap: anywhere; color: hsl(var(--foreground)); }
+.nxsf-key small { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; color: hsl(var(--muted-foreground)); overflow-wrap: anywhere; }
+.nxsf-key small::before { content: ""; width: 7px; height: 7px; border-radius: 50%; flex: none; box-shadow: inset 0 0 0 1.5px hsl(var(--muted-foreground)); }
+.nxsf-key small.used::before { background: hsl(var(--foreground)); box-shadow: none; }
+.nxsf-key .a { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; }
+.nxsf-tb { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border-radius: 12px; border: 0; background: none; font: inherit; font-size: 13.5px; color: hsl(var(--muted-foreground)); cursor: pointer; white-space: nowrap; }
+.nxsf-tb:hover { background: hsl(var(--foreground) / 0.06); color: hsl(var(--foreground)); }
+.nxsf-tb.dng:hover { color: hsl(var(--destructive)); }
+.nxsf-pick { grid-column: 1 / -1; display: grid; gap: 8px; padding: 4px 6px 6px 0; }
+.nxsf-count { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border: 1px solid hsl(var(--border)); border-radius: 16px; overflow: hidden; }
+.nxsf-count div { display: grid; gap: 1px; padding: 10px 16px; border-left: 1px solid hsl(var(--border)); }
+.nxsf-count div:first-child { border-left: 0; }
+.nxsf-count b { font-size: 22px; font-weight: 300; font-variant-numeric: tabular-nums; line-height: 1.15; color: hsl(var(--foreground)); }
+.nxsf-count span { font-size: 13px; color: hsl(var(--muted-foreground)); }
+@media (max-width: 560px) {
+  .nxsf-seg { display: flex; }
+  .nxsf-seg button { padding: 0 10px; }
+  .nxsf-logo { grid-template-columns: 64px minmax(0, 1fr); }
+  .nxsf-logo > button { grid-column: 1 / -1; }
+  .nxsf-key { grid-template-columns: minmax(0, 1fr); padding: 12px 8px 8px 14px; }
+  .nxsf-key .a { justify-content: flex-start; margin-left: -10px; }
+}
+/*__NXSF_END__*/
+</style>
+
+<div class="nasx mk-root">
+  <div class="mk-bar">
+    <p><b style="color:var(--nx-info)">แบบ A</b> · <b>ตอบเฉพาะที่ต้องตอบ</b> — ช่องจัดเป็นกลุ่มตามเรื่อง ตัวเลือกที่มีไม่กี่ค่าเป็นปุ่มเลือก ของที่นาน ๆ ใช้พับไว้ แถบล่างบอกผลของการบันทึก · กดปุ่มเลือก ติ๊กแผนก และกางส่วนพับได้จริง</p>
+    <div class="mk-ctl">
+      <div class="nx-seg" role="group" aria-label="หน้าต่าง"><button type="button" data-dlg="reg" aria-pressed="true">ขึ้นทะเบียนโปรแกรม</button><button type="button" data-dlg="sw" aria-pressed="false">ลิขสิทธิ์</button><button type="button" data-dlg="key" aria-pressed="false">คีย์ลิขสิทธิ์</button></div>
+      <div class="nx-seg" role="group" aria-label="สถานะ" id="states"></div>
+      <div class="nx-seg" role="group" aria-label="โหมดสี"><button type="button" id="m-light" aria-pressed="false">สว่าง</button><button type="button" id="m-dark" aria-pressed="true">มืด</button></div>
+    </div>
+  </div>
+  <div class="mk-stage">
+    <div class="mk-page" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <div class="dialog-overlay"></div>
+    <div class="dialog-content nx-dlg nxpw" id="dlg" role="dialog" aria-modal="true" aria-labelledby="dlg-h"></div>
+  </div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id),R=document.documentElement,esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const svg=p=>'<svg class="nxpw-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+p+'</svg>';
+const I={dn:svg('<path d="m6 9 6 6 6-6"/>'),eye:svg('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/>'),link:svg('<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3A4 4 0 0 0 11 18.7l1-1"/>'),unlink:svg('<path d="m18 13 1-1a4 4 0 0 0-5.7-5.7l-1 1M6 11l-1 1a4 4 0 0 0 5.7 5.7l1-1M4 4l16 16"/>'),bin:svg('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>'),plus:svg('<path d="M12 5v14M5 12h14"/>')};
+const DEPTS=["การตลาด","คลังสินค้า","ควบคุมและประกันคุณภาพ","งานอำนวยการและซ่อมบำรุง","จัดซื้อจัดจ้าง","ฐานข้อมูล","ทรัพยากรบุคคลและธุรการ","ทะเบียน","เทคโนโลยีสารสนเทศ","บริหาร","บัญชีและการเงิน","ประมวลผลและวิเคราะห์ข้อมูล","แผนงาน","แผนงานและการพยาบาล","ฝึกอบรมและกิจกรรมพิเศษ","ยานพาหนะ","ระบบคุณภาพ (ISO)","รังสีวิทยา","วิทยาศาสตร์การแพทย์","ส่งเสริมสุขภาพ","สื่อสารองค์กรและกิจกรรมพิเศษ","หน่วยแพทย์","อาชีวอนามัย"];
+const STATES={reg:[["ok","กรอกแล้ว"],["blank","เพิ่งเปิด"],["err","กดบันทึกทั้งที่ไม่ครบ"],["edit","แก้ไขรายการ"],["off","รายการที่ยกเลิกแล้ว"]],sw:[["edit","แก้ไข Microsoft 365 Basic"],["blank","เพิ่มลิขสิทธิ์ใหม่"],["perp","ซื้อขาด"],["err","กดบันทึกทั้งที่ไม่ครบ"]],key:[["some","มีคีย์ในคลัง"],["pick","กำลังผูกกับเครื่อง"],["none","ยังไม่มีคีย์"]]};
+let dlg="reg",st="ok",S;
+function init(){
+ if(dlg==="reg"){const f=st!=="blank"&&st!=="err";S={type:"EXT",cat:"APP",name:f?(st==="edit"||st==="off"?"Sangfor Endpoint Secure":"Canva Teams"):"",desc:f?(st==="ok"?"โปรแกรมออกแบบสื่อและงานนำเสนอ":"โปรแกรมแอนตี้ไวรัส"):"",lt:f?"ลิขสิทธิ์รายปี":"",price:st==="ok"?"4,290 บาท/ปี":"",ins:f?(st==="ok"?"7 ต.ค. 2569":"1 ม.ค. 2568"):"",approx:st==="edit"||st==="off",term:"date",exp:f?(st==="ok"?"6 ต.ค. 2570":"4 เม.ย. 2569"):"",rr:false,on:new Set(st==="ok"?["Cloud"]:st==="edit"||st==="off"?["PC","Server"]:[]),dp:new Set(st==="ok"?["การตลาด","สื่อสารองค์กรและกิจกรรมพิเศษ"]:st==="edit"||st==="off"?DEPTS.filter((_,i)=>i%2===0).slice(0,9):[]),open:new Set(st==="err"?["dp"]:[]),err:st==="err"};if(st==="edit"||st==="off")S.type="EXT",S.cat="UTL"}
+ if(dlg==="sw"){const e=st==="edit",p=st==="perp";S={name:e?"Microsoft 365":p?"Microsoft Office LTSC 2021":"",pub:e||p?"Microsoft":"",ver:e?"Basic":"",lt:e?"Subscription":p?"Volume":"",seats:e?"123":p?"25":"",src:e?"m365_basic":"",parent:"",cycle:e?"annual":p?"perpetual":"",start:e?"3 เม.ย. 2569":p?"1 มี.ค. 2567":"",end:e?"2 เม.ย. 2570":"",per:e?"1030":p?"16500":"",vendor:e||p?"บริษัท ซีเคียวร์ เซอร์ฟ จำกัด":"",vc:"",open:new Set(),err:st==="err",edit:e}}
+ if(dlg==="key"){S={keys:st==="none"?[]:[{id:1,m:"••••• 7KQ2M",used:null},{id:2,m:"••••• X9P4D",used:null},{id:3,m:"••••• B3T8W",used:["11001005","NB-10-05"]}],paste:st==="none"?"":"",pick:st==="pick"?1:null,show:new Set()}}}
+const fld=(label,req,inner,hint,err,cls)=>'<div class="mk-f'+(cls?" "+cls:"")+'"><span class="lb">'+label+(req?' <b>*</b>':'')+'</span>'+inner+(err?'<small class="err">'+err+'</small>':hint?'<small>'+hint+'</small>':'')+'</div>';
+const inp=(k,ph,bad)=>'<input class="mk-in'+(bad?" bad":"")+'" data-k="'+k+'" value="'+esc(S[k])+'" placeholder="'+esc(ph||"")+'">';
+const date=(k,ph)=>'<button type="button" class="mk-date">'+(S[k]?esc(S[k]):'<span>'+(ph||"เลือกวันที่")+'</span>')+'<span>▾</span></button>';
+const seg=(k,opts,full)=>'<div class="nxsf-seg'+(full?" full":"")+'" role="group">'+opts.map(([v,l])=>'<button type="button" data-seg="'+k+'" data-v="'+v+'" aria-pressed="'+(S[k]===v)+'">'+l+'</button>').join("")+'</div>';
+const sel=(k,opts)=>'<select class="mk-sel" data-k="'+k+'">'+opts.map(([v,l])=>'<option value="'+v+'"'+(S[k]===v?" selected":"")+'>'+l+'</option>').join("")+'</select>';
+const fold=(k,title,sub,n,body)=>'<button type="button" class="nxpw-dis'+(n?"":" slim")+'" data-fold="'+k+'" aria-expanded="'+S.open.has(k)+'"><span class="a"><b>'+title+'</b><small>'+sub+'</small></span>'+(n?'<span class="n">'+n+'</span>':'')+I.dn+'</button>'+(S.open.has(k)?'<div class="nxsf-fold">'+body+'</div>':'');
+const baht=n=>"฿"+Math.round(n).toLocaleString("en-US");
+function reg(){const edit=st==="edit"||st==="off",no=S.type+"-"+S.cat+"-2569-",bad=S.err&&!S.name.trim(),nd=S.dp.size;
+ const head='<div class="mk-hd"><h2 id="dlg-h">'+(edit?"แก้ไข EXT-UTL-2569-0002":"ขึ้นทะเบียนโปรแกรม")+'</h2><p>'+(edit?"แก้ข้อมูลของรายการในทะเบียนซอฟต์แวร์":"แบบฟอร์มการจดทะเบียน Software (FM-IT-12)")+'</p></div>';
+ const sum=bad?'<div class="mk-sum"><b>ยังบันทึกไม่ได้</b><ul><li>ยังไม่ได้ระบุชื่อโปรแกรม</li></ul></div>':'';
+ const s1='<section class="nxpw-sec"><div class="nxpw-sh"><h3>โปรแกรม</h3></div><div class="nxpw-g2">'+fld("ประเภท",0,seg("type",[["EXT","ภายนอก"],["INT","ภายใน (พัฒนาเอง)"]],1),edit?"แก้ไขได้ แต่เลขทะเบียนไม่เปลี่ยน":"")+fld("หมวด",0,seg("cat",[["APP","แอพพลิเคชั่น"],["UTL","Utility"],["SYS","SYSTEM"]],1))+'</div>'
+  +(edit?'':'<div class="nxsf-no"><code>'+no+'<i>xxxx</i></code><span>เลขทะเบียนจะออกให้อัตโนมัติเมื่อบันทึก</span></div>')
+  +fld("ชื่อโปรแกรม",1,inp("name","เช่น Microsoft 365",bad),"",bad?"กรุณาระบุชื่อโปรแกรม":"")+fld("รายละเอียดการใช้งาน",0,'<textarea class="mk-in" rows="2" data-k="desc" placeholder="โปรแกรมนี้ใช้ทำอะไร">'+esc(S.desc)+'</textarea>')+'</section>';
+ const s2='<section class="nxpw-sec"><div class="nxpw-sh"><h3>สิทธิ์การใช้งาน</h3></div><div class="nxpw-g2">'+fld("ประเภทสิทธิ์การใช้งาน",0,inp("lt","เลือกหรือพิมพ์ใหม่ เช่น ลิขสิทธิ์รายปี ฟรี ตลอดชีพ"))+fld("ราคาค่าบริการ",0,inp("price","เช่น 90,000 บาท/ปี"))
+  +fld("วันที่ติดตั้ง",0,date("ins"),'<label style="display:inline-flex;gap:8px;align-items:center;min-height:28px"><input type="checkbox" data-chk="approx"'+(S.approx?" checked":"")+'> ทราบเฉพาะปี</label>')
+  +fld("วันหมดอายุ",0,seg("term",[["date","มีวันหมดอายุ"],["perp","ตลอดชีพ"]],1))+(S.term==="date"?fld("หมดอายุวันที่",0,date("exp"),"","","")+fld("การต่ออายุ",0,'<label class="nxpw-row" style="border:1px solid hsl(var(--input));border-radius:14px;grid-template-columns:auto minmax(0,1fr)"><input type="checkbox" data-chk="rr"'+(S.rr?" checked":"")+'><span class="t">แจ้งขอต่ออายุแล้ว</span></label>'):'')+'</div>'
+  +fld("ใช้งานบน",0,'<div class="nxsf-chips" role="group">'+["PC","Cloud","Server"].map(o=>'<button type="button" data-on="'+o+'" aria-pressed="'+S.on.has(o)+'">'+o+'</button>').join("")+'</div>')+'</section>';
+ const dpBody='<div class="nxpw-list scroll">'+DEPTS.map(d=>'<label class="nxpw-row" style="grid-template-columns:auto minmax(0,1fr)"><input type="checkbox" data-dp="'+esc(d)+'"'+(S.dp.has(d)?" checked":"")+'><span class="t">'+esc(d)+'</span></label>').join("")+'</div><div><button type="button" class="nxpw-more" data-dpall="1">'+(nd===DEPTS.length?"ไม่เลือกเลย":"เลือกทุกแผนก")+'</button></div>';
+ const s3='<section class="nxpw-sec"><div class="nxpw-sh"><h3>หน่วยงานที่ใช้โปรแกรม</h3></div>'+fold("dp",nd?[...S.dp].slice(0,3).join(" · ")+(nd>3?" และอีก "+(nd-3)+" แผนก":""):"ยังไม่ได้เลือกแผนก","กดเพื่อเลือกแผนก",'<b>'+nd+'</b> จาก '+DEPTS.length,dpBody)+'</section>';
+ const more='<div class="nxsf-logo"><span class="pic">โลโก้</span><div><p>ลากรูปโลโก้มาวางที่นี่</p><small>หรือวางจากคลิปบอร์ด (Ctrl+V) · PNG JPG WEBP GIF SVG ไม่เกิน 2MB</small></div><button type="button" class="mk-btn">เลือกไฟล์</button></div>'+fld("ผูกกับใบสิทธิ์ในทะเบียนลิขสิทธิ์",0,'<select class="mk-sel"><option>ไม่ผูก</option><option>Microsoft 365 · ใช้ 133 จาก 140</option><option>Sangfor Athena EPP · ใช้ 105 จาก 120</option></select>',"ผูกแล้วรายงาน Compliance จะนับว่าใบสิทธิ์นั้นมีทะเบียน ISO")+fld("หมายเหตุ",0,'<textarea class="mk-in" rows="2"></textarea>');
+ const s4='<section class="nxpw-sec">'+fold("more","โลโก้ ใบสิทธิ์ที่ผูก และหมายเหตุ","ไม่บังคับ","",more)+'</section>';
+ const s5=st==="edit"?'<section class="nxpw-sec">'+fold("off","ยกเลิกใช้งานรายการนี้","เลิกใช้โปรแกรมนี้แล้ว รายการยังอยู่ในทะเบียน","",'<div class="nxsf-danger"><h3>ยกเลิกใช้งาน</h3><div class="nxpw-g2">'+fld("วันที่ยกเลิก",1,'<button type="button" class="mk-date">7 ต.ค. 2569<span>▾</span></button>')+fld("เหตุผลที่ยกเลิก",1,'<input class="mk-in" placeholder="เช่น เปลี่ยนไปใช้โปรแกรมอื่น">')+'</div><p>รายการจะเปลี่ยนสถานะเป็น “ยกเลิกใช้งาน” และเปิดใช้งานอีกครั้งได้ภายหลัง</p><div><button type="button" class="mk-btn" style="border-color:hsl(var(--destructive)/0.5);color:hsl(var(--destructive))">ยืนยันยกเลิกใช้งาน</button></div></div>')+'</section>'
+  :st==="off"?'<section class="nxpw-sec"><div class="nxsf-danger" style="border-color:hsl(var(--border));background:hsl(var(--foreground)/0.03)"><h3 style="color:hsl(var(--foreground))">รายการนี้ยกเลิกใช้งานแล้ว</h3><p>ยกเลิกเมื่อ 7 ต.ค. 2569 · เหตุผล: เปลี่ยนไปใช้ Sangfor Athena EPP</p><div><button type="button" class="mk-btn">เปิดใช้งานอีกครั้ง</button></div></div></section>':'';
+ const foot='<div class="nxpw-foot"><div class="nxpw-out">'+(bad?'<span class="no">ยังขาดชื่อโปรแกรม</span>':(edit?'<span>บันทึกการแก้ไขของ <b>EXT-UTL-2569-0002</b></span>':'<span>จะออกเลขทะเบียน <b>'+no+'xxxx</b></span>')+'<span><b>'+nd+'</b> แผนก</span><span>'+(S.term==="perp"?"ตลอดชีพ":S.exp?"หมดอายุ <b>"+esc(S.exp)+"</b>":"ยังไม่ระบุวันหมดอายุ")+'</span>')+'</div><div class="nxpw-acts"><button type="button" class="mk-btn">ยกเลิก</button><button type="button" class="mk-btn pri">'+(edit?"บันทึกการแก้ไข":"ขึ้นทะเบียน")+'</button></div></div>';
+ return head+sum+s1+s2+s3+s4+s5+foot}
+function sw(){const bad=S.err&&!S.name.trim(),seats=+S.seats||0,per=+S.per||0,tot=seats*per,yr=S.cycle==="annual"?tot:S.cycle==="monthly"?tot*12:null;
+ const head='<div class="mk-hd"><h2 id="dlg-h">'+(S.edit?"แก้ไขลิขสิทธิ์":"เพิ่มลิขสิทธิ์")+'</h2><p>'+(S.edit?"Microsoft 365 · แผน Basic":"สิทธิ์ที่ซื้อ จำนวนที่นั่ง และอายุของสิทธิ์")+'</p></div>';
+ const sum=bad?'<div class="mk-sum"><b>ยังบันทึกไม่ได้</b><ul><li>ยังไม่ได้ระบุชื่อซอฟต์แวร์</li></ul></div>':'';
+ const s1='<section class="nxpw-sec"><div class="nxpw-sh"><h3>ซอฟต์แวร์</h3></div>'+fld("ชื่อซอฟต์แวร์",1,inp("name","เช่น Adobe Acrobat Pro",bad),"",bad?"กรุณาระบุชื่อซอฟต์แวร์":"")+'<div class="nxpw-g2">'+fld("ผู้ผลิต",0,inp("pub","เลือกหรือพิมพ์ผู้ผลิต"))+fld("รุ่น / ชื่อแผน",0,inp("ver","เช่น Basic, Pro, 2021"))+'</div>'+fld("ประเภทลิขสิทธิ์",0,inp("lt","ได้สิทธิ์มาแบบไหน เช่น Subscription, OEM, Volume"))+'</section>';
+ const s2='<section class="nxpw-sec"><div class="nxpw-sh"><h3>สิทธิ์และการนับ</h3></div><div class="nxpw-g2">'+fld("จำนวนที่นั่งที่ซื้อ",0,inp("seats","เช่น 25"),"เว้นว่าง = ไม่ได้ระบุจำนวนสิทธิ์")+fld("นับที่นั่งที่ใช้จาก",0,sel("src",[["","บันทึกมือเท่านั้น"],["edr","เครื่องที่ติดตั้ง EDR"],["m365_basic","พนักงานที่ใช้ M365 Basic"],["m365_standard","พนักงานที่ใช้ M365 Standard"]]),"ที่นั่งที่บันทึกมือจะถูกนับเพิ่มเสมอ")+'</div>'
+  +fld("เป็นแผนย่อยของ",0,sel("parent",[["","ไม่ใช่แผนย่อยของใบไหน"],["1","Sangfor Athena EPP"]]),"ใช้กับซับสคริปชันที่ซื้อหลายแผน เช่น Microsoft 365 Basic + Standard หน้าทะเบียนจะรวมเป็นใบเดียว")+'</section>';
+ const s3='<section class="nxpw-sec"><div class="nxpw-sh"><h3>สัญญาและราคา</h3></div>'+fld("รอบการจ่าย",0,seg("cycle",[["","ยังไม่ระบุ"],["perpetual","ซื้อขาด"],["annual","รายปี"],["monthly","รายเดือน"]],1))
+  +'<div class="nxpw-g2">'+fld("วันเริ่มสิทธิ์ (วันที่ซื้อ)",0,date("start"))+(S.cycle==="perpetual"?fld("วันหมดอายุ",0,'<button type="button" class="mk-date" disabled style="opacity:.55"><span>ซื้อขาด ไม่มีวันหมดอายุ</span></button>'):fld("วันหมดอายุ",0,date("end")))
+  +fld("ราคาต่อที่นั่ง (บาท)",0,inp("per","เช่น 1050"),S.cycle==="monthly"?"ราคาต่อเดือน":S.cycle==="annual"?"ราคาต่อปี":"")+'</div>'
+  +(tot?'<div class="nxsf-sum"><span>ยอดรวม <b>'+baht(tot)+'</b> ('+seats+' ที่นั่ง × '+baht(per)+')</span>'+(yr!=null?'<span>ค่าใช้จ่ายต่อปี <b>'+baht(yr)+'</b>'+(S.cycle==="monthly"?" (รายเดือน × 12)":"")+'</span>':S.cycle==="perpetual"?'<span>จ่ายครั้งเดียว ไม่นับเป็นค่าใช้จ่ายประจำปี</span>':'<span>เลือกรอบการจ่ายเพื่อคิดค่าใช้จ่ายต่อปี</span>')+'</div>':'')+'</section>';
+ const s4='<section class="nxpw-sec"><div class="nxpw-sh"><h3>ผู้ขาย</h3></div><div class="nxpw-g2">'+fld("ผู้ขาย",0,inp("vendor","เลือกหรือพิมพ์ผู้ขาย"))+fld("เบอร์ติดต่อผู้ขาย",0,inp("vc",""))+'</div></section>';
+ const more='<div class="nxsf-logo"><span class="pic">โลโก้</span><div><p>ลากรูปโลโก้มาวางที่นี่</p><small>หรือวางจากคลิปบอร์ด (Ctrl+V) · PNG JPG WEBP GIF SVG ไม่เกิน 2MB</small></div><button type="button" class="mk-btn">เลือกไฟล์</button></div>'
+  +fld("คีย์ลิขสิทธิ์",0,'<input class="mk-in" placeholder="'+(S.edit?"●●●●●● มีค่าอยู่แล้ว เว้นว่าง = ไม่เปลี่ยน":"กรอกคีย์")+'">',"คีย์หลายอันให้เพิ่มในคลังคีย์ของใบสิทธิ์แทน")+'<div class="nxpw-g2">'+fld("แผนกเจ้าของ",0,'<select class="mk-sel"><option>ไม่ระบุ</option>'+DEPTS.map(d=>'<option>'+esc(d)+'</option>').join("")+'</select>')+fld("ผูกกับเครื่องเดียว",0,'<select class="mk-sel"><option>ไม่ผูก</option><option>11001005 · NB-10-05</option></select>',"เฉพาะลิขสิทธิ์รายเครื่อง เช่น dongle")+'</div>'+fld("หมายเหตุ",0,'<textarea class="mk-in" rows="2"></textarea>');
+ const s5='<section class="nxpw-sec">'+fold("more","โลโก้ คีย์ แผนกเจ้าของ และหมายเหตุ","ไม่บังคับ","",more)+'</section>';
+ const foot='<div class="nxpw-foot"><div class="nxpw-out">'+(bad?'<span class="no">ยังขาดชื่อซอฟต์แวร์</span>':'<span>'+(seats?'<b>'+seats+'</b> ที่นั่ง':"ไม่ได้ระบุจำนวนสิทธิ์")+'</span>'+(yr!=null&&tot?'<span><b>'+baht(yr)+'</b> ต่อปี</span>':'')+'<span>'+(S.cycle==="perpetual"?"ไม่มีวันหมดอายุ":S.end?"หมดอายุ <b>"+esc(S.end)+"</b>":"ยังไม่ระบุวันหมดอายุ")+'</span>')+'</div><div class="nxpw-acts"><button type="button" class="mk-btn">ยกเลิก</button><button type="button" class="mk-btn pri">'+(S.edit?"บันทึกการแก้ไข":"เพิ่มลิขสิทธิ์")+'</button></div></div>';
+ return head+sum+s1+s2+s3+s4+s5+foot}
+function key(){const free=S.keys.filter(k=>!k.used).length,used=S.keys.length-free,lines=S.paste.split("\n").filter(l=>l.trim()).length;
+ const head='<div class="mk-hd"><h2 id="dlg-h">คีย์ลิขสิทธิ์</h2><p>Microsoft Office LTSC 2021 · คีย์ถูกเข้ารหัส AES-256 ก่อนเก็บ</p></div>';
+ const cnt='<div class="nxsf-count"><div><b>'+S.keys.length+'</b><span>คีย์ทั้งหมด</span></div><div><b>'+free+'</b><span>ยังว่าง</span></div><div><b>'+used+'</b><span>ผูกเครื่องแล้ว</span></div></div>';
+ const add='<section class="nxpw-sec"><div class="nxpw-sh"><h3>เพิ่มคีย์เข้าคลัง</h3><span>บรรทัดละ 1 คีย์</span></div><textarea class="mk-in" rows="3" data-k="paste" style="font-family:var(--font-geist-mono),monospace" placeholder="XXXXX-XXXXX-XXXXX-XXXXX-XXXXX">'+esc(S.paste)+'</textarea><div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between"><span style="font-size:13px;color:hsl(var(--muted-foreground))">'+(lines?"พบ <b style=\"color:hsl(var(--foreground))\">"+lines+"</b> คีย์":"วางคีย์ได้หลายอันในครั้งเดียว")+'</span><button type="button" class="mk-btn"'+(lines?"":" disabled")+'>'+I.plus+'เพิ่ม'+(lines?" "+lines+" คีย์":"")+'เข้าคลัง</button></div></section>';
+ const list='<section class="nxpw-sec"><div class="nxpw-sh"><h3>คีย์ในคลัง</h3>'+(S.keys.length?'<span>ว่าง <b>'+free+'</b> · ผูกเครื่อง <b>'+used+'</b></span>':'')+'</div>'+(S.keys.length?'<div class="nxsf-keys">'+S.keys.map(k=>'<div class="nxsf-key"><div class="k"><code>'+(S.show.has(k.id)?k.m.replace(/•/g,"X"):k.m)+'</code><small class="'+(k.used?"used":"")+'">'+(k.used?"ผูกกับ "+k.used[0]+" · "+k.used[1]:"ยังว่าง")+'</small></div><div class="a"><button type="button" class="nxsf-tb" data-show="'+k.id+'">'+I.eye+(S.show.has(k.id)?"ซ่อน":"แสดง")+'</button>'+(k.used?'<button type="button" class="nxsf-tb">'+I.unlink+'ถอดกลับคลัง</button>':'<button type="button" class="nxsf-tb" data-pick="'+k.id+'" aria-expanded="'+(S.pick===k.id)+'">'+I.link+'ผูกกับเครื่อง</button><button type="button" class="nxsf-tb dng">'+I.bin+'ลบ</button>')+'</div>'
+  +(S.pick===k.id?'<div class="nxsf-pick"><input class="mk-in" placeholder="ค้นหาเครื่อง พิมพ์รหัสอุปกรณ์หรือชื่อเครื่อง"><div class="nxpw-list scroll" style="max-height:176px">'+[["11001001","PC-10-01"],["11001002","PC-10-02"],["11001003","PC-10-03"],["11001004","PC-10-04"],["11001006","PC-10-05"]].map(c=>'<button type="button" class="nxpw-row" style="width:100%;grid-template-columns:auto minmax(0,1fr);text-align:left;background:none;border-left:0;border-right:0;border-bottom:0;font:inherit;color:inherit"><code>'+c[0]+'</code><span class="t">'+c[1]+'</span></button>').join("")+'</div></div>':'')+'</div>').join("")+'</div>':'<p class="nxpw-empty" style="border:1px dashed hsl(var(--border-strong));border-radius:16px">ยังไม่มีคีย์ในคลัง วางคีย์ในช่องด้านบนเพื่อเพิ่มคีย์แรก</p>')+'</section>';
+ const foot='<div class="nxpw-foot"><div class="nxpw-out"><span>การเพิ่ม ผูก และลบคีย์มีผลทันที</span></div><div class="nxpw-acts"><button type="button" class="mk-btn pri">เสร็จสิ้น</button></div></div>';
+ return head+cnt+add+list+foot}
+function render(keep){const d=$("dlg"),y=d.scrollTop;d.style.maxWidth=dlg==="key"?"560px":"720px";d.innerHTML='<button type="button" class="mk-x" aria-label="ปิด">✕</button>'+(dlg==="reg"?reg():dlg==="sw"?sw():key());d.scrollTop=y;
+ $("states").innerHTML=STATES[dlg].map(([k,l])=>'<button type="button" data-st="'+k+'" aria-pressed="'+(k===st)+'">'+l+'</button>').join("");
+ document.querySelectorAll("[data-dlg]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.dlg===dlg));
+ if(keep){const el=d.querySelector('[data-k="'+keep+'"]');if(el){el.focus();const n=el.value.length;try{el.setSelectionRange(n,n)}catch(_){}}}}
+document.addEventListener("click",e=>{const t=e.target,c=s=>t.closest(s);let x;
+ if(x=c("[data-dlg]")){dlg=x.dataset.dlg;st=STATES[dlg][0][0];init();$("dlg").scrollTop=0;return render()}
+ if(x=c("[data-st]")){st=x.dataset.st;init();$("dlg").scrollTop=0;return render()}
+ if(x=c("[data-seg]")){S[x.dataset.seg]=x.dataset.v;return render()}
+ if(x=c("[data-on]")){S.on.has(x.dataset.on)?S.on.delete(x.dataset.on):S.on.add(x.dataset.on);return render()}
+ if(x=c("[data-fold]")){const k=x.dataset.fold;S.open.has(k)?S.open.delete(k):S.open.add(k);return render()}
+ if(x=c("[data-dpall]")){S.dp=S.dp.size===DEPTS.length?new Set():new Set(DEPTS);return render()}
+ if(x=c("[data-show]")){const k=+x.dataset.show;S.show.has(k)?S.show.delete(k):S.show.add(k);return render()}
+ if(x=c("[data-pick]")){const k=+x.dataset.pick;S.pick=S.pick===k?null:k;return render()}});
+document.addEventListener("change",e=>{const t=e.target;if(t.dataset.dp){t.checked?S.dp.add(t.dataset.dp):S.dp.delete(t.dataset.dp);render()}else if(t.dataset.chk){S[t.dataset.chk]=t.checked;render()}else if(t.tagName==="SELECT"&&t.dataset.k){S[t.dataset.k]=t.value;render()}});
+document.addEventListener("input",e=>{const t=e.target;if(t.dataset.k&&t.tagName!=="SELECT"){S[t.dataset.k]=t.value;if(S.err)S.err=false;render(t.dataset.k)}});
+const setMode=dark=>{R.classList.toggle("dark",dark);$("m-dark").setAttribute("aria-pressed",dark);$("m-light").setAttribute("aria-pressed",!dark)};
+$("m-dark").onclick=()=>setMode(true);$("m-light").onclick=()=>setMode(false);
+setMode(true);init();render();
+</script>

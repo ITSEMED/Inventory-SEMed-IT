@@ -3,14 +3,13 @@
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Plus, Pencil, ImagePlus, Trash2, Loader2 } from "lucide-react";
+import { ChevronDown, ImagePlus, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Field } from "@/components/ui/field";
-import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Combobox } from "@/components/ui/combobox";
 import { useConfirm } from "@/components/ui/use-confirm";
@@ -19,6 +18,10 @@ import { createSoftwareRegisterEntry, updateSoftwareRegisterEntry, cancelSoftwar
 import { formatDate, todayISOInThailand } from "@/lib/utils";
 import { LICENSE_TYPE_PRESETS } from "@/lib/utils/software-license-types";
 import type { RegisterRow, RegisterLicenseOption } from "./register-types";
+import { NX_DIALOG } from "@/components/design/design-actions";
+import { cn } from "@/lib/utils";
+import "@/components/pm/nx-pm-dialogs.css";
+import "@/components/software/nx-software-dialogs.css";
 
 const EMPTY: SoftwareRegisterInput & { installedDate: string; expiryDate: string } = {
   type: "external", category: "APP", name: "", description: "", licenseType: "",
@@ -64,6 +67,8 @@ export function RegisterFormDialog({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [cancelError, setCancelError] = useState<string | null>(null);
   const [dragOver, setDragOver] = useState(false);
+  const [fold, setFold] = useState<{ dept: boolean; more: boolean; off: boolean }>({ dept: false, more: false, off: false });
+  const toggleFold = (k: keyof typeof fold) => setFold((s) => ({ ...s, [k]: !s[k] }));
   const inputRef = useRef<HTMLInputElement>(null);
   const LOGO_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif", "image/svg+xml"];
   const { confirm, dialog: confirmDialog } = useConfirm();
@@ -138,6 +143,17 @@ export function RegisterFormDialog({
     });
   }
 
+  const regPrefix = `${f.type === "internal" ? "INT" : "EXT"}-${f.category}-${Number(todayISOInThailand().slice(0, 4)) + 543}-`;
+  const pickedDepts = departments.filter((d) => f.departmentIds.includes(d.id));
+  const deptSummary = pickedDepts.length === 0
+    ? "ยังไม่ได้เลือกแผนก"
+    : `${pickedDepts.slice(0, 3).map((d) => d.name).join(" · ")}${pickedDepts.length > 3 ? ` และอีก ${pickedDepts.length - 3} แผนก` : ""}`;
+  const allDepts = departments.length > 0 && pickedDepts.length === departments.length;
+  const linked = f.softwareLicenseId != null ? licenses.find((l) => l.id === f.softwareLicenseId) ?? null : null;
+  const hasLogo = !!(logoPreview || init?.logoUrl);
+  const moreSummary = [hasLogo && "มีโลโก้", linked && "ผูกใบสิทธิ์แล้ว", f.notes?.trim() && "มีหมายเหตุ"].filter(Boolean).join(" · ") || "ไม่บังคับ";
+  const expiryText = f.isPerpetual ? "ตลอดชีพ" : f.expiryDate ? `หมดอายุ ${formatDate(f.expiryDate)}` : "ยังไม่ระบุวันหมดอายุ";
+
   return (
     <>
     <Dialog open={open} onOpenChange={(v) => { if (!pending) guardClose(v, setOpen); }}>
@@ -146,200 +162,244 @@ export function RegisterFormDialog({
         {triggerContent ?? (trigger === "add" ? <><Plus className="mr-1 h-4 w-4" />เพิ่มรายการ</> : <Pencil className="h-4 w-4" />)}
       </Button>
       )}
-      <DialogContent className="max-w-2xl">
+      <DialogContent className={cn(NX_DIALOG, "nxpw nxsf max-w-[720px]")}>
         <DialogHeader>
-          <DialogTitle>{editing ? `แก้ไข ${init!.registrationNo}` : "เพิ่มรายการทะเบียนซอฟต์แวร์"}</DialogTitle>
+          <DialogTitle>{editing ? `แก้ไข ${init!.registrationNo}` : "ขึ้นทะเบียนโปรแกรม"}</DialogTitle>
+          <DialogDescription>{editing ? "แก้ข้อมูลของรายการในทะเบียนซอฟต์แวร์" : "แบบฟอร์มการจดทะเบียน Software (FM-IT-12)"}</DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={submit} className="contents">
-        <div
-          onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
-          onDragLeave={() => setDragOver(false)}
-          onDrop={onDropLogo}
-          onPaste={onPasteLogo}
-          tabIndex={0}
-          role="group"
-          aria-label="โลโก้ซอฟต์แวร์ — ลากรูปมาวาง วางจากคลิปบอร์ด หรือคลิกเลือกไฟล์"
-          className={`flex w-full items-center gap-4 rounded-xl border border-dashed p-4 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${dragOver ? "border-primary/70 bg-primary/[0.08]" : "border-border hover:border-primary/35"}`}
-        >
-          <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border bg-muted">
-            {logoPreview || init?.logoUrl
-              // eslint-disable-next-line @next/next/no-img-element
-              ? <img src={logoPreview ?? init?.logoUrl ?? ""} alt="โลโก้ซอฟต์แวร์" className="h-full w-full object-contain" />
-              : <ImagePlus className="h-7 w-7 text-muted-foreground" />}
-          </div>
-          <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-            <input ref={inputRef} type="file" accept={LOGO_TYPES.join(",")} className="hidden" onChange={onPickLogo} />
-            <p className="text-sm font-medium text-foreground">{logoPreview || init?.logoUrl ? "เปลี่ยนโลโก้" : "ลากรูปโลโก้มาวางที่นี่"}</p>
-            <p className={logoError ? "text-xs text-destructive" : "text-xs text-muted-foreground"}>
-              {logoError ?? <>หรือวางจากคลิปบอร์ด (Ctrl+V) · PNG / JPG / WEBP / GIF / SVG ไม่เกิน 2MB
-              {!editing && " · บันทึกแล้วโลโก้จะถูกอัปโหลด"}</>}
-            </p>
-            <div className="flex gap-1.5 pt-0.5">
-              <Button type="button" variant="outline" size="sm" className="gap-1 text-xs" disabled={pending} onClick={() => inputRef.current?.click()}>
-                {pending ? <Loader2 className="h-3 w-3 animate-spin" /> : <ImagePlus className="h-3 w-3" />} เลือกไฟล์
-              </Button>
-              {(logoPreview || init?.logoUrl) && (
-                <Button type="button" variant="ghost" size="sm" className="gap-1 text-xs text-destructive" disabled={pending}
-                  onClick={() => {
-                    if (logoPreview) { URL.revokeObjectURL(logoPreview); setLogoFile(null); setLogoPreview(null); if (inputRef.current) inputRef.current.value = ""; return; }
-                    if (init?.id) start(async () => { const r = await removeSoftwareRegisterLogo(init.id!); if (r.ok) router.refresh(); });
-                  }}>
-                  <Trash2 className="h-3 w-3" /> ลบ
-                </Button>
+        <form onSubmit={submit} className="contents" noValidate>
+          <section className="nxpw-sec">
+            <div className="nxpw-sh"><h3>โปรแกรม</h3></div>
+            <div className="nxpw-g2">
+              <Field label="ประเภท" group hint={editing ? "แก้ไม่ได้ เพราะเป็นส่วนหนึ่งของเลขทะเบียน" : undefined}>
+                <div className="nxsf-seg full">
+                  {([["external", "ภายนอก"], ["internal", "ภายใน (พัฒนาเอง)"]] as const).map(([v, l]) => (
+                    <button key={v} type="button" aria-pressed={f.type === v} disabled={editing} onClick={() => set("type", v)}>{l}</button>
+                  ))}
+                </div>
+              </Field>
+              <Field label="หมวด" group>
+                <div className="nxsf-seg full">
+                  {([["APP", "แอพพลิเคชั่น"], ["UTL", "Utility"], ["SYS", "SYSTEM"]] as const).map(([v, l]) => (
+                    <button key={v} type="button" aria-pressed={f.category === v} disabled={editing} onClick={() => set("category", v)}>{l}</button>
+                  ))}
+                </div>
+              </Field>
+            </div>
+            {!editing && (
+              <div className="nxsf-no">
+                <code>{regPrefix}<i>xxxx</i></code>
+                <span>เลขทะเบียนจะออกให้อัตโนมัติเมื่อบันทึก</span>
+              </div>
+            )}
+            <Field label="ชื่อโปรแกรม" required error={errors.name} id="reg-name">
+              <Input value={f.name} onChange={(e) => { set("name", e.target.value); if (errors.name) setErrors({}); }} placeholder="เช่น Microsoft 365" />
+            </Field>
+            <Field label="รายละเอียดการใช้งาน">
+              <Textarea value={f.description ?? ""} onChange={(e) => set("description", e.target.value)} rows={2} placeholder="โปรแกรมนี้ใช้ทำอะไร" />
+            </Field>
+          </section>
+
+          <section className="nxpw-sec">
+            <div className="nxpw-sh"><h3>สิทธิ์การใช้งาน</h3></div>
+            <div className="nxpw-g2">
+              <Field label="ประเภทสิทธิ์การใช้งาน">
+                <Combobox
+                  value={f.licenseType ?? ""}
+                  onChange={(v) => set("licenseType", v)}
+                  options={[...LICENSE_TYPE_PRESETS, ...licenseTypes]}
+                  placeholder="เลือกหรือพิมพ์ใหม่…"
+                  aria-label="ประเภทสิทธิ์การใช้งาน"
+                />
+              </Field>
+              <Field label="ราคาค่าบริการ">
+                <Input value={f.priceNote ?? ""} onChange={(e) => set("priceNote", e.target.value)} placeholder="เช่น 90,000 บาท/ปี" />
+              </Field>
+              <div className="nxpw-sec">
+                <Field label="วันที่ติดตั้ง">
+                  <DatePicker value={f.installedDate} onChange={(v) => set("installedDate", v)} />
+                </Field>
+                <label className="nxsf-inline">
+                  <input type="checkbox" checked={f.installedDateApprox} onChange={(e) => set("installedDateApprox", e.target.checked)} />
+                  ทราบเฉพาะปี
+                </label>
+              </div>
+              <Field label="วันหมดอายุ" group>
+                <div className="nxsf-seg full">
+                  <button type="button" aria-pressed={!f.isPerpetual} onClick={() => set("isPerpetual", false)}>มีวันหมดอายุ</button>
+                  <button type="button" aria-pressed={f.isPerpetual} onClick={() => set("isPerpetual", true)}>ตลอดชีพ</button>
+                </div>
+              </Field>
+              {!f.isPerpetual && (
+                <>
+                  <Field label="หมดอายุวันที่">
+                    <DatePicker value={f.expiryDate} onChange={(v) => set("expiryDate", v)} />
+                  </Field>
+                  <Field label="การต่ออายุ" group>
+                    <label className="nxsf-check">
+                      <input type="checkbox" checked={f.renewalRequested} onChange={(e) => set("renewalRequested", e.target.checked)} />
+                      แจ้งขอต่ออายุแล้ว
+                    </label>
+                  </Field>
+                </>
               )}
             </div>
-          </div>
-        </div>
+            <Field label="ใช้งานบน" group>
+              <div className="nxsf-chips">
+                {(["onPc", "onCloud", "onServer"] as const).map((k) => (
+                  <button key={k} type="button" aria-pressed={f[k]} onClick={() => set(k, !f[k])}>
+                    {k === "onPc" ? "PC" : k === "onCloud" ? "Cloud" : "Server"}
+                  </button>
+                ))}
+              </div>
+            </Field>
+          </section>
 
-        <div className="grid gap-4">
-          {!editing && (
-            <div className="rounded-lg border bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
-              เลขทะเบียนจะออกให้อัตโนมัติเมื่อกดบันทึก ({f.type === "internal" ? "INT" : "EXT"}-{f.category}-{new Date().getFullYear() + 543}-xxxx)
-            </div>
-          )}
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <Label htmlFor="reg-type">ประเภท</Label>
-              <Select id="reg-type" value={f.type} onChange={(e) => set("type", e.target.value as typeof f.type)} disabled={editing}>
-                <option value="internal">ภายใน (พัฒนาเอง)</option>
-                <option value="external">ภายนอก</option>
-              </Select>
-            </div>
-            <div>
-              <Label htmlFor="reg-category">หมวด</Label>
-              <Select id="reg-category" value={f.category} onChange={(e) => set("category", e.target.value as typeof f.category)} disabled={editing}>
-                <option value="APP">Application</option>
-                <option value="UTL">Utility</option>
-                <option value="SYS">System</option>
-              </Select>
-            </div>
-          </div>
-
-          <div>
-            <Label htmlFor="reg-name">ชื่อโปรแกรม</Label>
-            <Input id="reg-name" value={f.name} onChange={(e) => set("name", e.target.value)} placeholder="เช่น Microsoft 365" aria-invalid={!!errors.name} />
-            {errors.name && <p className="mt-1 text-2xs text-destructive">{errors.name}</p>}
-          </div>
-
-          <div>
-            <Label htmlFor="reg-desc">รายละเอียดการใช้งาน</Label>
-            <Textarea id="reg-desc" value={f.description ?? ""} onChange={(e) => set("description", e.target.value)} rows={2} />
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <Label htmlFor="reg-license-type">ประเภทสิทธิ์การใช้งาน</Label>
-              <Combobox
-                id="reg-license-type"
-                value={f.licenseType ?? ""}
-                onChange={(v) => set("licenseType", v)}
-                options={[...LICENSE_TYPE_PRESETS, ...licenseTypes]}
-                placeholder="เลือกหรือพิมพ์ใหม่…"
-                aria-label="ประเภทสิทธิ์การใช้งาน"
-              />
-            </div>
-            <div>
-              <Label htmlFor="reg-price">ราคาค่าบริการ</Label>
-              <Input id="reg-price" value={f.priceNote ?? ""} onChange={(e) => set("priceNote", e.target.value)} placeholder="เช่น 90,000 บาท/ปี" />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <Label htmlFor="reg-installed">วันที่ติดตั้ง</Label>
-              <DatePicker id="reg-installed" value={f.installedDate} onChange={(v) => set("installedDate", v)} />
-            </div>
-            <div className="flex flex-col gap-1">
-              <Label htmlFor="reg-expiry">วันหมดอายุ</Label>
-              <DatePicker id="reg-expiry" value={f.expiryDate} onChange={(v) => set("expiryDate", v)} disabled={f.isPerpetual} />
-              <label className="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
-                <input type="checkbox" className="h-3.5 w-3.5 accent-primary" checked={f.isPerpetual} onChange={(e) => set("isPerpetual", e.target.checked)} />
-                ตลอดชีพ / ไม่มีวันหมดอายุ
-              </label>
-            </div>
-          </div>
-
-          <Field label="ใช้งานบน" group>
-            <div className="flex gap-4 pt-1">
-              {(["onPc", "onCloud", "onServer"] as const).map((k) => (
-                <label key={k} className="flex cursor-pointer items-center gap-1.5 text-sm">
-                  <input type="checkbox" className="h-3.5 w-3.5 accent-primary" checked={f[k]} onChange={(e) => set(k, e.target.checked)} />
-                  {k === "onPc" ? "PC" : k === "onCloud" ? "Cloud" : "Server"}
-                </label>
-              ))}
-            </div>
-          </Field>
-
-          <label className="flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm">
-            <input type="checkbox" className="h-3.5 w-3.5 accent-primary" checked={f.renewalRequested} onChange={(e) => set("renewalRequested", e.target.checked)} />
-            แจ้งขอต่ออายุแล้ว
-          </label>
-
-          <div>
-            <Label htmlFor="reg-license-link">ผูกกับ License ที่มีอยู่ (ถ้ามี)</Label>
-            <Select id="reg-license-link" value={f.softwareLicenseId ?? ""} onChange={(e) => set("softwareLicenseId", e.target.value ? Number(e.target.value) : null)}>
-              <option value="">— ไม่ผูก —</option>
-              {licenses.map((l) => <option key={l.id} value={l.id}>{l.softwareName}</option>)}
-            </Select>
-            {f.softwareLicenseId != null && (() => {
-              const linked = licenses.find((l) => l.id === f.softwareLicenseId);
-              if (!linked) return null;
-              return (
-                <div className="mt-1.5 rounded-lg border bg-muted/30 px-3 py-1.5 text-xs text-muted-foreground">
-                  Seats: {linked.totalSeats ?? "—"} · ลงจริง {linked.installedCount} เครื่อง · หมดอายุ: {formatDate(linked.expiryDate)}
+          <section className="nxpw-sec">
+            <div className="nxpw-sh"><h3>หน่วยงานที่ใช้โปรแกรม</h3></div>
+            <button type="button" className="nxpw-dis" aria-expanded={fold.dept} onClick={() => toggleFold("dept")}>
+              <span className="a"><b>{deptSummary}</b><small>กดเพื่อเลือกแผนก</small></span>
+              <span className="n"><b>{pickedDepts.length}</b> จาก {departments.length}</span>
+              <ChevronDown className="nxpw-ico" aria-hidden="true" />
+            </button>
+            {fold.dept && (
+              <div className="nxsf-fold">
+                <div className="nxpw-list scroll" role="group" aria-label="แผนกที่ใช้โปรแกรม">
+                  {departments.map((d) => (
+                    <label key={d.id} className="nxpw-row" style={{ gridTemplateColumns: "auto minmax(0, 1fr)" }}>
+                      <input type="checkbox" checked={f.departmentIds.includes(d.id)} onChange={() => toggleDept(d.id)} />
+                      <span className="t">{d.name}</span>
+                    </label>
+                  ))}
                 </div>
-              );
-            })()}
-          </div>
+                <div>
+                  <button type="button" className="nxpw-more" onClick={() => set("departmentIds", allDepts ? [] : departments.map((d) => d.id))}>
+                    {allDepts ? "ไม่เลือกเลย" : "เลือกทุกแผนก"}
+                  </button>
+                </div>
+              </div>
+            )}
+          </section>
 
-          <Field label="แผนกที่ใช้งาน" group>
-            <div className="grid grid-cols-3 gap-1.5 rounded-lg border p-2">
-              {departments.map((d) => {
-                const checked = f.departmentIds.includes(d.id);
-                return (
-                  <label key={d.id} className="flex cursor-pointer items-center gap-2 rounded px-2 py-1 text-xs hover:bg-muted/50">
-                    <input type="checkbox" className="h-3.5 w-3.5 accent-primary" checked={checked} onChange={() => toggleDept(d.id)} />
-                    {d.name}
-                  </label>
-                );
-              })}
-            </div>
-          </Field>
+          <section className="nxpw-sec">
+            <button type="button" className="nxpw-dis slim" aria-expanded={fold.more} onClick={() => toggleFold("more")}>
+              <span className="a"><b>โลโก้ ใบสิทธิ์ที่ผูก และหมายเหตุ</b><small>{moreSummary}</small></span>
+              <ChevronDown className="nxpw-ico" aria-hidden="true" />
+            </button>
+            {fold.more && (
+              <div className="nxsf-fold">
+                <div
+                  onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
+                  onDragLeave={() => setDragOver(false)}
+                  onDrop={onDropLogo}
+                  onPaste={onPasteLogo}
+                  tabIndex={0}
+                  role="group"
+                  aria-label="โลโก้ซอฟต์แวร์ — ลากรูปมาวาง วางจากคลิปบอร์ด หรือคลิกเลือกไฟล์"
+                  className={cn("nxsf-logo", dragOver && "over")}
+                >
+                  <span className="pic">
+                    {hasLogo
+                      // eslint-disable-next-line @next/next/no-img-element
+                      ? <img src={logoPreview ?? init?.logoUrl ?? ""} alt="โลโก้ซอฟต์แวร์" />
+                      : <ImagePlus className="nxpw-ico" aria-hidden="true" />}
+                  </span>
+                  <div>
+                    <input ref={inputRef} type="file" accept={LOGO_TYPES.join(",")} hidden onChange={onPickLogo} />
+                    <p>{hasLogo ? "เปลี่ยนโลโก้" : "ลากรูปโลโก้มาวางที่นี่"}</p>
+                    <small className={logoError ? "nxpw-err" : undefined}>
+                      {logoError ?? <>หรือวางจากคลิปบอร์ด (Ctrl+V) · PNG JPG WEBP GIF SVG ไม่เกิน 2MB{!editing && " · บันทึกแล้วโลโก้จะถูกอัปโหลด"}</>}
+                    </small>
+                  </div>
+                  <div className="btns">
+                    <Button type="button" variant="outline" disabled={pending} onClick={() => inputRef.current?.click()}>
+                      {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <ImagePlus className="h-4 w-4" />} เลือกไฟล์
+                    </Button>
+                    {hasLogo && (
+                      <Button type="button" variant="ghost" disabled={pending}
+                        onClick={() => {
+                          if (logoPreview) { URL.revokeObjectURL(logoPreview); setLogoFile(null); setLogoPreview(null); if (inputRef.current) inputRef.current.value = ""; return; }
+                          if (init?.id) start(async () => { const r = await removeSoftwareRegisterLogo(init.id!); if (r.ok) router.refresh(); });
+                        }}>
+                        <Trash2 className="h-4 w-4" /> ลบ
+                      </Button>
+                    )}
+                  </div>
+                </div>
 
-          <div>
-            <Label htmlFor="reg-notes">หมายเหตุ</Label>
-            <Textarea id="reg-notes" value={f.notes ?? ""} onChange={(e) => set("notes", e.target.value)} rows={2} />
-          </div>
+                <Field label="ผูกกับใบสิทธิ์ในทะเบียนลิขสิทธิ์" hint="ผูกแล้วรายงาน Compliance จะนับว่าใบสิทธิ์นั้นมีทะเบียน ISO">
+                  <Select value={f.softwareLicenseId ?? ""} onChange={(e) => set("softwareLicenseId", e.target.value ? Number(e.target.value) : null)}>
+                    <option value="">ไม่ผูก</option>
+                    {licenses.map((l) => <option key={l.id} value={l.id}>{l.softwareName}</option>)}
+                  </Select>
+                </Field>
+                {linked && (
+                  <p className="nxsf-linked">
+                    สิทธิ์ {linked.totalSeats ?? "ไม่ระบุ"} ที่นั่ง · ใช้อยู่ {linked.installedCount} · หมดอายุ {formatDate(linked.expiryDate)}
+                  </p>
+                )}
+                <Field label="หมายเหตุ">
+                  <Textarea value={f.notes ?? ""} onChange={(e) => set("notes", e.target.value)} rows={2} />
+                </Field>
+              </div>
+            )}
+          </section>
 
           {editing && init!.status === "active" && (
-            <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-3">
-              <Label className="text-destructive">ยกเลิกใช้งาน</Label>
-              <div className="mt-2 grid grid-cols-2 gap-2">
-                <DatePicker value={cancelDate} onChange={setCancelDate} />
-                <Input placeholder="เหตุผลที่ยกเลิก…" value={cancelReason} onChange={(e) => setCancelReason(e.target.value)} aria-invalid={!!cancelError} />
-              </div>
-              {cancelError && <p className="mt-1 text-2xs text-destructive">{cancelError}</p>}
-              <Button type="button" variant="destructive" size="sm" className="mt-2" disabled={pending} onClick={submitCancel}>
-                ยืนยันยกเลิกใช้งาน
-              </Button>
-            </div>
+            <section className="nxpw-sec">
+              <button type="button" className="nxpw-dis slim" aria-expanded={fold.off} onClick={() => toggleFold("off")}>
+                <span className="a"><b>ยกเลิกใช้งานรายการนี้</b><small>เลิกใช้โปรแกรมนี้แล้ว รายการยังอยู่ในทะเบียน</small></span>
+                <ChevronDown className="nxpw-ico" aria-hidden="true" />
+              </button>
+              {fold.off && (
+                <div className="nxsf-danger">
+                  <h3>ยกเลิกใช้งาน</h3>
+                  <div className="nxpw-g2">
+                    <Field label="วันที่ยกเลิก" required>
+                      <DatePicker value={cancelDate} onChange={setCancelDate} />
+                    </Field>
+                    <Field label="เหตุผลที่ยกเลิก" required error={cancelError ?? undefined}>
+                      <Input placeholder="เช่น เปลี่ยนไปใช้โปรแกรมอื่น" value={cancelReason} onChange={(e) => { setCancelReason(e.target.value); if (cancelError) setCancelError(null); }} />
+                    </Field>
+                  </div>
+                  <p>รายการจะเปลี่ยนสถานะเป็น “ยกเลิกใช้งาน” และเปิดใช้งานอีกครั้งได้ภายหลัง</p>
+                  <div>
+                    <Button type="button" variant="destructive" disabled={pending} onClick={submitCancel}>ยืนยันยกเลิกใช้งาน</Button>
+                  </div>
+                </div>
+              )}
+            </section>
           )}
           {editing && init!.status === "cancelled" && (
-            <div className="rounded-lg border p-3 text-sm text-muted-foreground">
-              ยกเลิกใช้งานเมื่อ {formatDate(init!.cancelledAt)} — {init!.cancelledReason}
-              <Button type="button" variant="outline" size="sm" className="mt-2 block" disabled={pending} onClick={submitReactivate}>
-                เปิดใช้งานอีกครั้ง
-              </Button>
-            </div>
+            <section className="nxpw-sec">
+              <div className="nxsf-danger quiet">
+                <h3>รายการนี้ยกเลิกใช้งานแล้ว</h3>
+                <p>ยกเลิกเมื่อ {init!.cancelledAt ? formatDate(init!.cancelledAt) : "ไม่ได้ระบุวันที่"} · เหตุผล: {init!.cancelledReason?.trim() || "ไม่ได้ระบุ"}</p>
+                <div>
+                  <Button type="button" variant="outline" disabled={pending} onClick={submitReactivate}>เปิดใช้งานอีกครั้ง</Button>
+                </div>
+              </div>
+            </section>
           )}
-        </div>
 
-        <DialogFooter>
-          <Button type="button" variant="outline" onClick={() => guardClose(false, setOpen)}>ยกเลิก</Button>
-          <Button type="submit" variant="primary" disabled={pending}>{pending ? "กำลังบันทึก…" : "บันทึก"}</Button>
-        </DialogFooter>
+          <div className="nxpw-foot">
+            <div className="nxpw-out">
+              {errors.name ? (
+                <span className="no">ยังขาดชื่อโปรแกรม</span>
+              ) : (
+                <>
+                  {editing ? <span>บันทึกการแก้ไขของ <b>{init!.registrationNo}</b></span> : <span>จะออกเลขทะเบียน <b>{regPrefix}xxxx</b></span>}
+                  <span><b>{pickedDepts.length}</b> แผนก</span>
+                  <span>{expiryText}</span>
+                </>
+              )}
+            </div>
+            <div className="nxpw-acts">
+              <Button type="button" variant="outline" onClick={() => guardClose(false, setOpen)} disabled={pending}>ยกเลิก</Button>
+              <Button type="submit" variant="primary" loading={pending}>{editing ? "บันทึกการแก้ไข" : "ขึ้นทะเบียน"}</Button>
+            </div>
+          </div>
         </form>
       </DialogContent>
     </Dialog>

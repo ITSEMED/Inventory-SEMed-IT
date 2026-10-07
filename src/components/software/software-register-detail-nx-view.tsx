@@ -198,7 +198,9 @@ export function SoftwareRegisterDetailNxView({ detail, departments, licenses, li
                 <h2>หลักฐานอนุมัติ</h2>
                 <span><b>{detail.attachments.length}</b> ไฟล์ · สแกนเอกสารที่มีลายเซ็นผู้อนุมัติ</span>
               </div>
-              {detail.attachments.length === 0 ? (
+              {detail.attachments.length === 0 && cancelled ? (
+                <p className="nxsg-quiet">ไม่มีไฟล์หลักฐานแนบไว้</p>
+              ) : detail.attachments.length === 0 ? (
                 <p className="nxsg-noproof">
                   <b>ยังไม่มีหลักฐานอนุมัติ</b>
                   <span>แนบสแกนแบบฟอร์มจดทะเบียนที่มีลายเซ็นผู้ตรวจสอบและผู้อนุมัติ รายการนี้จะหลุดจากกลุ่ม “ยังไม่แนบหลักฐาน” ในทะเบียน</span>
