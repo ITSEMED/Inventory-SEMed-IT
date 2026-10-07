@@ -379,14 +379,12 @@ body:has(.nasx) .dialog-content.nx-dlg h2 { font-family: inherit; }
 .nxlg-alert svg { flex: none; margin-top: 3px; color: var(--tone); }
 /* ── ตกแต่งแผ่นฟอร์ม ──
    1) แสงวิ่งรอบขอบแผ่นช้า ๆ (เร็วขึ้นตอนกำลังตรวจและตอนผ่าน)
-   2) จุดเชื่อมที่ขอบซ้ายของแผ่น มีเส้นจากชิปกลางต่อเข้ามา = ฟอร์มนี้คือทางเข้าสู่โครงข่าย
    3) ช่องกรอกตอนโฟกัส: ขอบสว่าง มีวงแสงจางรอบช่อง ไอคอนหน้าช่องสว่างขึ้น
    4) คำทักตามช่วงเวลาเหนือหัวข้อ (แบบเดียวกับหน้าเลือกระบบ) */
 @property --nxlg-ang { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
 .nxlg-edge { position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none; opacity: .65; background: conic-gradient(from var(--nxlg-ang), transparent 0 76%, rgb(255 255 255 / .8) 90%, transparent 100%); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); animation: nxlg-edge 11s linear infinite; transition: opacity .4s; }
 @keyframes nxlg-edge { to { --nxlg-ang: 360deg; } }
 .nxlg.busy .nxlg-edge, .nxlg.ok .nxlg-edge { opacity: 1; animation-duration: 2.4s; }
-.nxlg-port { display: none; }
 .nxlg .nxlg-hi { color: var(--nx-soft); font-size: 15px; margin-bottom: 2px; }
 .nxlg-in:focus-within > svg { color: var(--nx-text); }
 .nxlg-in > svg { transition: color .2s; }
@@ -413,10 +411,6 @@ body:has(.nasx) .dialog-content.nx-dlg h2 { font-family: inherit; }
   .nxlg-side { grid-column: 2; grid-row: 1 / span 2; padding: 24px 24px 24px 0; display: grid; }
   .nxlg .nxlg-card { padding: clamp(26px, 2.3vw, 36px); justify-content: center; gap: 26px; }
   .nxlg-back { position: absolute; top: clamp(28px, 2.6vw, 40px); left: clamp(28px, 2.6vw, 40px); }
-  .nxlg-port { display: block; position: absolute; left: -17px; top: 50%; width: 34px; height: 34px; margin-top: -17px; border-radius: 50%; border: 1px solid rgb(var(--nx-w) / 0.55); background: radial-gradient(circle at 34% 26%, #23262c, #0c0d10 72%); box-shadow: 0 0 0 5px rgb(6 7 9 / 0.6); transition: border-color .4s, box-shadow .4s; }
-  .nxlg-port::after { content: ""; position: absolute; inset: 12px; border-radius: 50%; background: var(--nx-text); opacity: .7; transition: opacity .4s, box-shadow .4s; }
-  .nxlg.awake .nxlg-port, .nxlg.ok .nxlg-port { border-color: #fff; }
-  .nxlg.awake .nxlg-port::after, .nxlg.ok .nxlg-port::after { opacity: 1; box-shadow: 0 0 16px rgb(200 212 235 / 0.9); }
   .nxlg-org { position: absolute; left: 0; right: 0; bottom: clamp(24px, 2.4vw, 34px); margin: 0; }
   .nxlg .nxlg-card h1 { font-size: 36px; }
   .mk { left: auto; right: 40px; bottom: auto; top: 0; }
@@ -471,7 +465,6 @@ body:has(.nasx) .dialog-content.nx-dlg h2 { font-family: inherit; }
     <main class="nx-card nxlg-card">
       <a class="nxlg-back" href="#home" data-mock><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>หน้าหลัก</a>
       <i class="nxlg-edge" aria-hidden="true"></i>
-      <i class="nxlg-port" aria-hidden="true"></i>
       <div>
         <p class="nxlg-hi" id="nxlg-greet">สวัสดี</p>
         <h1>เข้าสู่ระบบ</h1>
@@ -517,7 +510,7 @@ body:has(.nasx) .dialog-content.nx-dlg h2 { font-family: inherit; }
   var c = cv.getContext("2d"), W = 0, H = 0, dpr = 1, TAU = Math.PI * 2, TAIL = 70, seed = 11;
   var HUB = [50,50], PRIM = [[27,31],[72,29],[80,63],[58,81]], SEC = [[6,19,0],[5,49,0],[33,12,0],[57,12,1],[94,15,1],[96,42,2],[96,78,2],[81,92,3]];
   var hub = [0, 0], P = [], Q = [], dust = [], web = [], flows = [], outs = [], stars = [], web2 = [], R = 0, on = false;
-  var success = false, dock = null, port = root.querySelector(".nxlg-port");
+  var success = false, dock = null;
   var hov = null, wake = 0, wakeT = 0, bursts = [], ox = 0, oy = 0, tox = 0, toy = 0, orb = 0, last = 0, t0 = performance.now();
   function rnd() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
   function mk(pts, i) {
@@ -558,7 +551,7 @@ body:has(.nasx) .dialog-content.nx-dlg h2 { font-family: inherit; }
     web2 = dust.filter(function (d) { return !d.far; }).map(function (d) { return d.to; }).sort(function (a, b) { return Math.atan2(a[1] - hub[1], a[0] - hub[0]) - Math.atan2(b[1] - hub[1], b[0] - hub[0]); });
     if (!stars.length) for (i = 0; i < 170; i++) stars.push({ x: rnd(), y: rnd(), z: 0.25 + rnd() * 0.75, ph: rnd() * 6.3 });
     /* จุดเชื่อมที่ขอบซ้ายของแผ่นฟอร์ม (มีเฉพาะจอกว้าง) */
-    var pr = port.getBoundingClientRect(); dock = on && pr.width ? [pr.left + pr.width / 2 - rr.left, pr.top + pr.height / 2 - rr.top] : null;
+    dock = null;
     /* ทางเดินของสัญญาณ: โมดูลย่อย → โมดูลหลัก → ชิป */
     SEC.forEach(function (q, k) { if (on) { flows.push(mk([Q[k], P[q[2]], hub], k)); outs.push(mk([hub, P[q[2]], Q[k]], k)); } });
   }
