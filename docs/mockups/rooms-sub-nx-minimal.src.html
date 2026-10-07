@@ -1,0 +1,270 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>หน้าย่อยอุปกรณ์ตามห้อง nx</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* แบบ A ของหน้าย่อย 2 หน้าในหมวด "อุปกรณ์ตามห้อง" — ออกแบบจากงานของแต่ละหน้า
+   /rooms/unassigned  งาน: หาเครื่องที่ยังไม่มีห้อง แล้วใส่ห้องให้ทีละหลายเครื่อง
+     ข้อมูลจริง 869 เครื่อง: 653 เครื่องไม่มีชื่อเครื่อง 701 เครื่องไม่มีผู้ถือครอง → ตัวตนของแถว = รหัส + ยี่ห้อ/รุ่น + หมวด
+     - ตัวกรองกลุ่มเบาะแสชุดเดียวกับหน้า /rooms (ตัวเลขตรงกัน) · เลือก "ระบุชั้นได้" แล้วเลือกชั้นต่อได้
+     - กดแถว = เลือกเครื่อง · แถบด้านล่างบอกจำนวนที่เลือก ให้เลือกห้อง แล้วระบุทีเดียว
+     - แบ่งหน้า 25 แถว (เดิมแสดง 869 แถวรวด บนมือถือยาว 122,000px)
+   /rooms/[roomId]  งาน: ดูว่าห้องนี้มีอะไร พิมพ์ใบตรวจนับไปเดินตรวจ และเติม/เอาเครื่องออกให้ตรงของจริง
+     - เครื่องในห้อง + ปุ่มนำออกรายเครื่อง · ปุ่มพิมพ์ใบตรวจนับ (กระดาษยังเป็นตารางมีช่องติ๊กแบบเดิม)
+     - "เครื่องที่ช่องสถานที่เดิมบอกว่าอยู่ชั้นนี้" ติ๊กแล้วย้ายเข้าห้องได้เลย ไม่ต้องออกไปหน้าอื่น
+     - ห้องก่อนหน้า / ถัดไป ตามลำดับเดินตรวจของชั้น */
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; color-scheme: light; }
+:root.dark { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding-inline: 16px; padding-block: 16px 56px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/*__NX_THEME__*/
+/*__NX_REQ__*/
+/*__NXRM__*/
+
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; max-width: 1560px; margin: 0 auto 14px; }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); max-width: 76ch; line-height: 1.6; }
+.mk-bar p b { color: var(--nx-text); font-weight: 500; }
+.mk-bar button { font: inherit; color: inherit; cursor: pointer; background: none; border: 0; }
+.mk-ctl { display: flex; gap: 8px; flex-wrap: wrap; }
+.mk-frame.on { display: grid; grid-template-columns: 272px minmax(0, 1fr); }
+.mk-side { display: none; }
+.mk-frame.on .mk-side { display: block; border-right: 1px solid var(--nx-line); color: var(--nx-muted); font-size: 13px; padding: 20px; }
+@media (max-width: 900px) { .mk-frame.on { display: block; } .mk-frame.on .mk-side { display: none; } }
+.nxr-bg { background: radial-gradient(70% 380px at 50% 0, var(--nx-halo), transparent 72%); }
+
+/*__NXRM2_START__*/
+/* ── หน้าย่อย: /rooms/unassigned และ /rooms/[roomId] ──
+   ความกว้างของเนื้อหา: >980 ครบทุกคอลัมน์ · ≤980 ซ่อน S/N · ≤720 แถว = การ์ด */
+.nasx .nxrm ::selection { background: rgb(var(--nx-w) / .22); }
+.nxrm-back { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: 13.5px; color: var(--nx-soft); }
+.nasx .nxrm a.nxrm-back:hover { color: var(--nx-text); }
+.nxrm-back svg { width: 16px; height: 16px; }
+
+/* ตัวกรองกลุ่ม: ปุ่มละ 1 กลุ่มเบาะแส พร้อมจำนวนเครื่อง */
+.nxrm-flt { display: flex; flex-wrap: wrap; gap: 8px; }
+.nasx .nxrm .nxrm-fb { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / .04); font-size: 13.5px; white-space: nowrap; box-shadow: var(--nx-sh-btn); }
+.nasx .nxrm .nxrm-fb:hover { background: rgb(var(--nx-w) / .1); }
+.nasx .nxrm .nxrm-fb[aria-pressed="true"] { background: var(--nx-inv); color: var(--nx-inv-text); border-color: var(--nx-inv); font-weight: 500; }
+.nxrm-fb em { font-style: normal; font-variant-numeric: tabular-nums; opacity: .72; }
+.nxrm-flt.sub .nxrm-fb { box-shadow: none; background: none; border-color: var(--nx-line); }
+
+.nxrm-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.nxrm-tools .nxrm-in { width: auto; flex: 0 1 240px; border-radius: 999px; padding: 0 18px; }
+.nxrm-tools .nxrm-in[type="search"] { flex: 1 1 260px; max-width: 420px; }
+.nxrm-in::placeholder { color: var(--nx-muted); }
+.nxrm-in { caret-color: var(--nx-text); }
+.nxrm-cnt { margin-left: auto; font-size: 13.5px; color: var(--nx-muted); font-variant-numeric: tabular-nums; }
+
+/* ตารางเครื่อง: กดแถว = เลือก */
+.nxrm .nxrm-tc { padding: 0; overflow: clip; container-type: inline-size; container-name: nxrmt; }
+.nxrm-tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
+.nxrm-tbl th { padding: 12px 12px; text-align: left; font-size: 13px; font-weight: 500; color: var(--nx-muted); border-bottom: 1px solid var(--nx-line); white-space: nowrap; }
+.nxrm-tbl td { padding: 10px 12px; border-bottom: 1px solid var(--nx-line); vertical-align: middle; line-height: 1.4; }
+.nxrm-tbl tbody tr { cursor: pointer; transition: background .15s; }
+.nxrm-tbl tbody tr:hover { background: rgb(var(--nx-w) / .04); }
+.nxrm-tbl tbody tr[aria-selected="true"] { background: rgb(var(--nx-w) / .09); }
+.nxrm-tbl tbody tr:last-child td { border-bottom: 0; }
+.nxrm-tbl .c-ck { width: 52px; padding: 0 0 0 8px; }
+.nxrm-tbl .c-act { width: 1%; white-space: nowrap; text-align: right; padding-right: 16px; }
+.nxrm-box { display: grid; place-items: center; width: 44px; height: 44px; cursor: pointer; }
+.nxrm-box input { width: 18px; height: 18px; accent-color: var(--nx-inv); cursor: pointer; }
+.nasx .nxrm a.nxrm-id { font-family: var(--font-geist-mono), monospace; font-size: 13px; color: var(--nx-soft); text-decoration: underline; text-decoration-color: var(--nx-line-hi); text-underline-offset: 4px; display: inline-flex; align-items: center; min-height: 44px; }
+.nasx .nxrm a.nxrm-id:hover { color: var(--nx-text); }
+.nxrm-dv b { display: block; font-weight: 500; overflow-wrap: anywhere; }
+.nxrm-dv small, .nxrm-who small { display: block; font-size: 13px; color: var(--nx-muted); overflow-wrap: anywhere; }
+.nxrm-who span { display: block; overflow-wrap: anywhere; }
+.nxrm-tbl .c-loc { color: var(--nx-soft); overflow-wrap: anywhere; }
+.nxrm-tbl .c-sn { font-family: var(--font-geist-mono), monospace; font-size: 12px; color: var(--nx-muted); overflow-wrap: anywhere; }
+.nxrm-dim { color: var(--nx-muted); }
+.nxrm-sp { display: inline-block; margin-left: 8px; padding: 0 8px; border-radius: 8px; background: rgb(var(--nx-w) / .08); font-size: 13px; font-weight: 400; color: var(--nx-soft); white-space: nowrap; }
+.nxrm-tfoot { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; padding: 12px 16px; border-top: 1px solid var(--nx-line); font-size: 13.5px; color: var(--nx-muted); }
+.nxrm-pager { display: flex; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; }
+.nasx .nxrm .nxrm-pb { min-width: 44px; min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--nx-line-hi); font-size: 13.5px; color: var(--nx-text); }
+.nasx .nxrm .nxrm-pb:hover:not([aria-disabled="true"]) { background: rgb(var(--nx-w) / .08); }
+.nasx .nxrm .nxrm-pb[aria-disabled="true"] { color: var(--nx-muted); border-color: var(--nx-line); cursor: default; }
+.nasx .nxrm .nxrm-all { min-height: 44px; padding: 0 4px; font-size: 13.5px; color: var(--nx-text); text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--nx-line-hi); }
+.nxrm-empty { padding: 40px 20px; text-align: center; color: var(--nx-muted); font-size: 14px; }
+
+/* แถบของที่เลือก: เกาะขอบล่าง บอกจำนวน เลือกห้อง แล้วทำ */
+.nxrm-dock { position: sticky; bottom: 12px; z-index: 5; display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding: 10px 10px 10px 20px; border-radius: 24px; border: 1px solid var(--nx-line-hi); background: var(--nx-surface); box-shadow: var(--nx-sh-pop); }
+.nxrm-dock > b { font-weight: 500; font-size: 14.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.nasx .nxrm .nxrm-dock .nxrm-clr { min-height: 44px; padding: 0 6px; font-size: 13.5px; color: var(--nx-soft); text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--nx-line-hi); }
+.nxrm-dock .nxrm-dsel { flex: 1 1 220px; display: grid; gap: 4px; min-width: 0; margin-left: auto; max-width: 340px; }
+.nxrm-dock .nxrm-in { border-radius: 999px; padding: 0 18px; }
+.nasx .nxrm .nxrm-dock .nxrm-go { flex: 0 0 auto; white-space: nowrap; }
+.nxrm-dock .nxrm-err { padding-left: 18px; }
+
+/* หน้าห้อง */
+.nxrm-rnav { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+.nxrm-walk { display: flex; gap: 8px; flex-wrap: wrap; }
+.nxrm-walk .nxrm-lk { max-width: 100%; }
+.nxrm-walk small { color: var(--nx-muted); font-size: 13px; }
+.nxrm-sec { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; padding: 16px 20px 12px; }
+.nasx .nxrm .nxrm-sec h2 { font-size: 15px; font-weight: 500; color: var(--nx-text); letter-spacing: 0; }
+.nxrm-sec p { font-size: 13.5px; color: var(--nx-muted); }
+.nxrm-secr { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.nasx .nxrm .nxrm-out { min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--nx-line-hi); font-size: 13.5px; white-space: nowrap; }
+.nasx .nxrm .nxrm-out:hover { background: rgb(var(--nx-w) / .08); }
+.nxrm-tc .nxrm-flt { padding: 0 20px 12px; }
+.nxrm-tc .nxrm-dock { margin: 12px; }
+
+@container nxrmt (max-width: 980px) {
+  .nxrm-tbl .c-sn { display: none; }
+}
+@container nxrmt (max-width: 720px) {
+  .nxrm-tbl thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .nxrm-tbl, .nxrm-tbl tbody { display: block; }
+  .nxrm-tbl tbody tr { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 0 8px; padding: 8px 12px 12px 4px; border-bottom: 1px solid var(--nx-line); }
+  .nxrm-tbl tbody tr:last-child { border-bottom: 0; }
+  .nxrm-tbl td { display: block; padding: 0; border: 0; }
+  .nxrm-tbl .c-ck { grid-row: 1 / span 4; width: auto; padding: 0; }
+  .nxrm-tbl .c-id { grid-column: 3; grid-row: 1; text-align: right; }
+  .nxrm-tbl .c-dv { grid-column: 2; grid-row: 1; align-self: center; }
+  .nxrm-tbl .c-who, .nxrm-tbl .c-loc { grid-column: 2 / -1; font-size: 13.5px; }
+  .nxrm-tbl .c-who span, .nxrm-tbl .c-who small { display: inline; }
+  .nxrm-tbl .c-who small::before { content: " · "; }
+  .nxrm-tbl .c-loc::before { content: "สถานที่เดิม: "; color: var(--nx-muted); }
+  .nxrm-tbl .c-act { grid-column: 2 / -1; width: auto; text-align: left; padding: 8px 0 0; }
+  .nxrm-tbl.noc tbody tr { grid-template-columns: minmax(0, 1fr) auto; padding-left: 16px; }
+  .nxrm-tbl.noc .c-dv { grid-column: 1; }
+  .nxrm-tbl.noc .c-id { grid-column: 2; }
+  .nxrm-tbl.noc .c-who, .nxrm-tbl.noc .c-loc, .nxrm-tbl.noc .c-act { grid-column: 1 / -1; }
+  .nxrm-sec { padding: 16px 16px 12px; }
+  .nxrm-tc .nxrm-flt { padding: 0 16px 12px; }
+}
+@container nxr (max-width: 640px) {
+  .nxrm-flt { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: -16px; padding-inline: 16px; }
+  .nxrm-tc .nxrm-flt { margin-inline: 0; }
+  .nasx .nxrm .nxrm-fb { flex: none; }
+  .nxrm-tools .nxrm-in, .nxrm-tools .nxrm-in[type="search"] { flex: 1 1 100%; max-width: none; }
+  .nxrm-cnt { margin-left: 0; }
+  .nxrm-dock { padding: 12px; border-radius: 20px; }
+  .nxrm-dock .nxrm-dsel { flex-basis: 100%; max-width: none; margin-left: 0; }
+  .nasx .nxrm .nxrm-dock .nxrm-go { flex: 1 1 100%; }
+  .nxrm-walk { width: 100%; }
+  .nxrm-walk .nxrm-lk { flex: 1 1 0; min-width: 0; padding: 6px 12px; white-space: normal; text-align: center; line-height: 1.35; }
+}
+/*__NXRM2_END__*/
+</style>
+
+<div class="nxs">
+  <div class="mk-bar">
+    <p><b style="color:var(--nx-info)">แบบ A</b> · <b>หน้าย่อยของอุปกรณ์ตามห้อง</b> — สลับดู 2 หน้าได้จากปุ่มทางขวา · กดแถวเพื่อเลือกเครื่อง เลือกห้องในแถบล่าง แล้วกดระบุ ตัวเลขจะลดลงจริง · ข้อมูลจริง 869 เครื่อง ณ 7 ต.ค. 2569</p>
+    <div class="mk-ctl">
+      <div class="nx-seg" role="group" aria-label="หน้า"><button type="button" id="s-un" aria-pressed="true">ยังไม่ระบุห้อง</button><button type="button" id="s-rm" aria-pressed="false">หน้าห้อง</button></div>
+      <div class="nx-seg" role="group" aria-label="โหมดสี"><button type="button" id="m-light" aria-pressed="false">สว่าง</button><button type="button" id="m-dark" aria-pressed="true">มืด</button></div>
+      <div class="nx-seg" role="group" aria-label="กรอบแอป"><button type="button" id="fr" aria-pressed="false">ดูในกรอบแอป (เมนู 272px)</button></div>
+    </div>
+  </div>
+  <div class="mk-frame" id="frame">
+    <aside class="mk-side" aria-hidden="true">แถบเมนูของแอป<br>(กว้าง 272px)</aside>
+    <div class="nasx nxr-bg">
+      <div class="nxr nxrm">
+        <div class="nxr-wrap" id="page"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id),R=document.documentElement;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const BACK='<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3.5 5.5 8l4.5 4.5"/></svg>';
+// แถวจริง: [รหัส, ชื่อเครื่อง, ยี่ห้อ/รุ่น, หมวด, S/N, แผนก, ผู้ถือครอง, ช่องสถานที่เดิม, สำรอง, กลุ่มเบาะแส, id ผังชั้น, อาคาร, สาขา]
+let DATA=/*__DATA__*/[];
+const FLOORS={3:"อาคาร 115 · ชั้น 3",5:"อาคาร 115 · ชั้น 5",4:"อาคาร 115 · ชั้น 4",2:"อาคาร 115 · ชั้น 2",1:"อาคาร 115 · ชั้น 1",6:"อาคาร 111 · ชั้น 1",7:"อาคาร 111 · ชั้น 2",8:"อาคาร 123 · ชั้น 1",9:"อาคาร 123 · ชั้น 2"};
+const R111=["ห้องฉุกเฉิน","ห้องเก็บความเย็น","ห้องทำงานแลป","ห้องเก็บตัวอย่าง","ห้องเก็บเครื่องมือ","ห้องทำงานแลป","ห้องจ่ายยา","ห้องการเงิน","ห้องเก็บของ","ห้องพักผู้ป่วย","ห้องน้ำชาย","ห้องน้ำหญิง","ห้องน้ำผู้พิการ","ห้องพบแพทย์","ห้องเวชระเบียน","ห้องตรวจการได้ยิน","ห้องแลป","ห้องเก็บตัวอย่าง","ห้องทำงานพยาบาล","ห้องควบคุมไฟฟ้า","ห้องพักเวร","ห้องโถง"];
+const KIND=[["floor","ระบุชั้นได้"],["building","ระบุแค่อาคาร"],["field","หน้างาน / ออกหน่วย"],["other","ข้อความอื่น"],["none","ไม่มีเบาะแส"],["branch","สาขาอื่น"]];
+const PER=25,ME=14; // ห้องของหน้าห้อง = ห้องเวชระเบียน (ลำดับที่ 15 ของชั้น)
+let screen="un",kind="all",floor=0,dept="",q="",page=0,sel=new Set(),room="",err="";
+let inRoom=[["18101019","NB-81-19","ASUS X509F","เครื่องคอมพิวเตอร์","K5N0CX02L61219A","ทะเบียน","","หน้างาน",0]];
+let cDept="",cSel=new Set(),cPage=0;
+
+const title=r=>r[1]&&r[1]!=="-"?r[1]:(r[2]||r[3]);
+const sub=r=>r[1]&&r[1]!=="-"?[r[3],r[2]].filter(Boolean).join(" · "):(r[2]?r[3]:"");
+const loc=r=>r[7]&&r[7]!=="-"?esc(r[7]):'<span class="nxrm-dim">ไม่ได้กรอก</span>';
+function row(r,on,opt={}){
+ return `<tr data-r="${r[0]}" aria-selected="${on}">${opt.nock?"":`<td class="c-ck"><label class="nxrm-box"><input type="checkbox" data-ck="${r[0]}"${on?" checked":""} aria-label="เลือก ${r[0]} ${esc(title(r))}"></label></td>`}
+ <td class="c-id"><a class="nxrm-id" href="#">${r[0]}</a></td>
+ <td class="c-dv nxrm-dv"><b>${esc(title(r))}${r[8]?'<span class="nxrm-sp">สำรอง</span>':""}</b>${sub(r)?`<small>${esc(sub(r))}</small>`:""}</td>
+ <td class="c-who nxrm-who"><span>${r[5]?esc(r[5]):'<span class="nxrm-dim">ไม่ระบุแผนก</span>'}</span>${r[6]?`<small>${esc(r[6])}</small>`:""}</td>
+ <td class="c-loc">${loc(r)}</td>
+ <td class="c-sn">${r[4]&&r[4]!=="-"?esc(r[4]):""}</td>${opt.act?`<td class="c-act">${opt.act}</td>`:""}</tr>`;
+}
+const thead=(ck,act)=>`<thead><tr>${ck==null?"":`<th class="c-ck">${ck}</th>`}<th>รหัส</th><th>อุปกรณ์</th><th>แผนก / ผู้ถือครอง</th><th>ช่องสถานที่เดิม</th><th class="c-sn">S/N</th>${act?'<th class="c-act"><span class="nx-sr">การทำรายการ</span></th>':""}</tr></thead>`;
+const roomOpts=()=>`<option value="">เลือกห้อง</option><optgroup label="อาคาร 111 · ชั้น 1">${R111.map((n,i)=>`<option value="${i}"${String(i)===room?" selected":""}>${esc(n)}</option>`).join("")}</optgroup><optgroup label="โรงพยาบาล · ชั้น 1"><option value="lab"${room==="lab"?" selected":""}>ห้องแลป</option></optgroup>`;
+
+function filtered(){const s=q.trim().toLowerCase();
+ return DATA.filter(r=>(kind==="all"||r[9]===kind)&&(!floor||r[10]===floor)&&(!dept||r[5]===dept)&&(!s||(r[0]+" "+r[1]+" "+r[2]+" "+r[4]+" "+r[6]+" "+r[7]).toLowerCase().includes(s)));}
+
+function unassigned(){
+ const list=filtered(),pages=Math.max(1,Math.ceil(list.length/PER));if(page>=pages)page=pages-1;
+ const shown=list.slice(page*PER,page*PER+PER),allOn=shown.length>0&&shown.every(r=>sel.has(r[0]));
+ const cnt=k=>DATA.filter(r=>r[9]===k).length;
+ const fl=Object.entries(DATA.filter(r=>r[9]==="floor").reduce((m,r)=>(m[r[10]]=(m[r[10]]||0)+1,m),{})).sort((a,b)=>b[1]-a[1]);
+ const depts=[...new Set(DATA.map(r=>r[5]).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"th"));
+ const label=kind==="all"?"เครื่องยังไม่ระบุห้อง":floor?FLOORS[floor]:KIND.find(k=>k[0]===kind)[1];
+ return `<a class="nxrm-back" href="#">${BACK}อุปกรณ์ตามห้อง</a>
+ <header class="nxrm-top"><div class="nxrm-hero"><b>${list.length}</b><div><h1>อุปกรณ์ที่ยังไม่ระบุห้อง</h1><span>${kind==="all"&&!dept&&!q?"เครื่องยังไม่ระบุห้อง":`${esc(label)} · จากทั้งหมด ${DATA.length} เครื่อง`}</span></div></div></header>
+ <div class="nxrm-flt" role="group" aria-label="กลุ่มเบาะแสจากช่องสถานที่เดิม"><button type="button" class="nxrm-fb" data-k="all" aria-pressed="${kind==="all"}">ทั้งหมด<em>${DATA.length}</em></button>${KIND.map(([k,l])=>`<button type="button" class="nxrm-fb" data-k="${k}" aria-pressed="${kind===k}">${l}<em>${cnt(k)}</em></button>`).join("")}</div>
+ ${kind==="floor"?`<div class="nxrm-flt sub" role="group" aria-label="ชั้น"><button type="button" class="nxrm-fb" data-fl="0" aria-pressed="${!floor}">ทุกชั้น</button>${fl.map(([id,n])=>`<button type="button" class="nxrm-fb" data-fl="${id}" aria-pressed="${floor===+id}">${FLOORS[id]}<em>${n}</em></button>`).join("")}</div>`:""}
+ <div class="nxrm-tools"><input class="nxrm-in" type="search" id="q" value="${esc(q)}" placeholder="ค้นรหัส ชื่อเครื่อง ยี่ห้อ S/N ผู้ถือครอง" aria-label="ค้นหาเครื่อง"><select class="nxrm-in" id="dept" aria-label="แผนก"><option value="">ทุกแผนก</option>${depts.map(d=>`<option${d===dept?" selected":""}>${esc(d)}</option>`).join("")}</select></div>
+ <section class="nx-card nxrm-tc" aria-label="รายการเครื่อง">${list.length?`<table class="nxrm-tbl">${thead(`<label class="nxrm-box"><input type="checkbox" id="pg"${allOn?" checked":""} aria-label="เลือกทั้งหน้านี้"></label>`)}<tbody>${shown.map(r=>row(r,sel.has(r[0]))).join("")}</tbody></table>`:`<p class="nxrm-empty">ไม่มีเครื่องที่ตรงกับตัวกรองนี้</p>`}
+ <div class="nxrm-tfoot"><span>${list.length?`${page*PER+1}–${page*PER+shown.length} จาก ${list.length} เครื่อง`:"0 เครื่อง"}${allOn&&list.length>shown.length&&!list.every(r=>sel.has(r[0]))?` · <button type="button" class="nxrm-all" id="all">เลือกทั้ง ${list.length} เครื่องที่กรองอยู่</button>`:""}</span>
+ <span class="nxrm-pager"><button type="button" class="nxrm-pb" id="prev" aria-disabled="${page===0}">ก่อนหน้า</button><span>หน้า ${page+1} / ${pages}</span><button type="button" class="nxrm-pb" id="next" aria-disabled="${page>=pages-1}">ถัดไป</button></span></div></section>
+ ${sel.size?`<div class="nxrm-dock" role="region" aria-label="เครื่องที่เลือก"><b>เลือก ${sel.size} เครื่อง</b><button type="button" class="nxrm-clr" id="clr">ล้างที่เลือก</button><div class="nxrm-dsel"><select class="nxrm-in" id="room" aria-label="ห้องปลายทาง" aria-invalid="${!!err}">${roomOpts()}</select>${err?`<span class="nxrm-err">${err}</span>`:""}</div><button type="button" class="nxrm-go" id="go">ระบุห้องให้ ${sel.size} เครื่อง</button></div>`:""}`;
+}
+
+function roomPage(){
+ const cand=DATA.filter(r=>r[10]===6),cd=Object.entries(cand.reduce((m,r)=>(m[r[5]||"ไม่ระบุแผนก"]=(m[r[5]||"ไม่ระบุแผนก"]||0)+1,m),{})).sort((a,b)=>b[1]-a[1]);
+ const list=cand.filter(r=>!cDept||(r[5]||"ไม่ระบุแผนก")===cDept),cPages=Math.max(1,Math.ceil(list.length/PER));if(cPage>=cPages)cPage=cPages-1;const cShown=list.slice(cPage*PER,cPage*PER+PER);
+ return `<a class="nxrm-back" href="#">${BACK}อุปกรณ์ตามห้อง</a>
+ <header class="nxrm-top"><div class="nxrm-hero"><b>${inRoom.length}</b><div><h1>${R111[ME]}</h1><span>อาคาร 111 · ชั้น 1 · เครื่องในห้องนี้</span></div></div>
+ <div class="nxrm-walk"><a class="nxrm-lk" href="#">← ${R111[ME-1]}</a><a class="nxrm-lk" href="#">${R111[ME+1]} →</a></div></header>
+ <section class="nx-card nxrm-tc" aria-labelledby="h-in"><div class="nxrm-sec"><div><h2 id="h-in">เครื่องในห้องนี้</h2><p>ห้องที่ ${ME+1} จาก ${R111.length} ตามลำดับเดินตรวจของชั้น</p></div><div class="nxrm-secr"><button type="button" class="nxrm-out" id="print">พิมพ์ใบตรวจนับ</button></div></div>
+ ${inRoom.length?`<table class="nxrm-tbl noc">${thead(null,true)}<tbody>${inRoom.map(r=>row(r,false,{nock:1,act:`<button type="button" class="nxrm-out" data-out="${r[0]}">นำออกจากห้อง</button>`})).join("")}</tbody></table>`:`<p class="nxrm-empty">ยังไม่มีเครื่องในห้องนี้ เลือกจากรายการข้างล่างเพื่อย้ายเข้า</p>`}</section>
+ <section class="nx-card nxrm-tc" aria-labelledby="h-c"><div class="nxrm-sec"><div><h2 id="h-c">เครื่องที่ช่องสถานที่เดิมบอกว่าอยู่ชั้นนี้ · ${cand.length} เครื่อง</h2><p>ติ๊กเครื่องที่อยู่ในห้องนี้จริง แล้วย้ายเข้า</p></div><div class="nxrm-secr"><a class="nxrm-lk" href="#">ค้นจากทุกเครื่องที่ยังไม่ระบุห้อง</a></div></div>
+ <div class="nxrm-flt sub" role="group" aria-label="แผนก"><button type="button" class="nxrm-fb" data-cd="" aria-pressed="${!cDept}">ทุกแผนก<em>${cand.length}</em></button>${cd.map(([d,n])=>`<button type="button" class="nxrm-fb" data-cd="${esc(d)}" aria-pressed="${cDept===d}">${esc(d)}<em>${n}</em></button>`).join("")}</div>
+ ${list.length?`<table class="nxrm-tbl">${thead(`<label class="nxrm-box"><input type="checkbox" id="cpg"${list.every(r=>cSel.has(r[0]))?" checked":""} aria-label="เลือกทั้งหมดที่แสดง"></label>`)}<tbody>${cShown.map(r=>row(r,cSel.has(r[0]))).join("")}</tbody></table><div class="nxrm-tfoot"><span>${cPage*PER+1}–${cPage*PER+cShown.length} จาก ${list.length} เครื่อง</span><span class="nxrm-pager"><button type="button" class="nxrm-pb" id="cprev" aria-disabled="${cPage===0}">ก่อนหน้า</button><span>หน้า ${cPage+1} / ${cPages}</span><button type="button" class="nxrm-pb" id="cnext" aria-disabled="${cPage>=cPages-1}">ถัดไป</button></span></div>`:`<p class="nxrm-empty">ไม่มีเครื่องที่รออยู่บนชั้นนี้แล้ว</p>`}
+ ${cSel.size?`<div class="nxrm-dock" role="region" aria-label="เครื่องที่เลือก"><b>เลือก ${cSel.size} เครื่อง</b><button type="button" class="nxrm-clr" id="cclr">ล้างที่เลือก</button><button type="button" class="nxrm-go" id="cgo" style="margin-left:auto">ย้ายเข้า${R111[ME]} ${cSel.size} เครื่อง</button></div>`:""}</section>`;
+}
+
+function render(){const keep=document.activeElement&&document.activeElement.id,pos=keep==="q"?$("q").selectionStart:null;
+ $("page").innerHTML=screen==="un"?unassigned():roomPage();
+ if(keep&&$(keep)){$(keep).focus();if(pos!=null)$(keep).setSelectionRange(pos,pos)}}
+
+$("page").addEventListener("click",e=>{
+ const t=e.target;
+ if(t.closest("a")){e.preventDefault();if(!t.closest("a.nxrm-id"))return;return}
+ const b=t.closest("button");
+ if(b){
+  if(b.dataset.k!=null){kind=b.dataset.k;floor=0;page=0}
+  else if(b.dataset.fl!=null){floor=+b.dataset.fl;page=0}
+  else if(b.dataset.cd!=null){cDept=b.dataset.cd;cPage=0}
+  else if(b.id==="cprev"){if(cPage>0)cPage--}else if(b.id==="cnext"){if(b.getAttribute("aria-disabled")!=="true")cPage++}
+  else if(b.id==="prev"){if(page>0)page--}else if(b.id==="next"){if(b.getAttribute("aria-disabled")!=="true")page++}
+  else if(b.id==="all"){filtered().forEach(r=>sel.add(r[0]))}
+  else if(b.id==="clr"){sel.clear();err=""}else if(b.id==="cclr"){cSel.clear()}
+  else if(b.id==="go"){if(room==="")err="เลือกห้องก่อน";else{const moved=DATA.filter(r=>sel.has(r[0]));DATA=DATA.filter(r=>!sel.has(r[0]));if(room===String(ME))inRoom=inRoom.concat(moved);sel.clear();err=""}}
+  else if(b.id==="cgo"){const moved=DATA.filter(r=>cSel.has(r[0]));DATA=DATA.filter(r=>!cSel.has(r[0]));inRoom=inRoom.concat(moved);cSel.clear()}
+  else if(b.dataset.out){const r=inRoom.find(x=>x[0]===b.dataset.out);inRoom=inRoom.filter(x=>x!==r);DATA=[[...r,"floor",6,"111",""].slice(0,13)].concat(DATA)}
+  else return;
+  return render()}
+ if(t.id==="pg"||t.id==="cpg")return;
+ const tr=t.closest("tr[data-r]");if(!tr||!tr.querySelector("[data-ck]"))return;
+ const s=screen==="un"?sel:cSel,id=tr.dataset.r;s.has(id)?s.delete(id):s.add(id);if(!t.matches("input"))e.preventDefault();render()});
+$("page").addEventListener("change",e=>{const t=e.target;
+ if(t.id==="pg"){const l=filtered().slice(page*PER,page*PER+PER);l.forEach(r=>t.checked?sel.add(r[0]):sel.delete(r[0]))}
+ else if(t.id==="cpg"){DATA.filter(r=>r[10]===6&&(!cDept||(r[5]||"ไม่ระบุแผนก")===cDept)).forEach(r=>t.checked?cSel.add(r[0]):cSel.delete(r[0]))}
+ else if(t.id==="dept"){dept=t.value;page=0}else if(t.id==="room"){room=t.value;err=""}else return;render()});
+$("page").addEventListener("input",e=>{if(e.target.id==="q"){q=e.target.value;page=0;render()}});
+
+const scr=s=>{screen=s;$("s-un").setAttribute("aria-pressed",s==="un");$("s-rm").setAttribute("aria-pressed",s==="rm");render()};
+$("s-un").onclick=()=>scr("un");$("s-rm").onclick=()=>scr("rm");
+const mode=d=>{R.classList.toggle("dark",d);$("m-dark").setAttribute("aria-pressed",d);$("m-light").setAttribute("aria-pressed",!d)};
+$("m-light").onclick=()=>mode(false);$("m-dark").onclick=()=>mode(true);
+$("fr").onclick=()=>{const on=$("frame").classList.toggle("on");$("fr").setAttribute("aria-pressed",on)};
+const P=new URLSearchParams(location.search);
+if(P.get("frame"))$("fr").click();
+mode(!P.get("light"));
+scr(P.get("room")?"rm":"un");
+</script>
