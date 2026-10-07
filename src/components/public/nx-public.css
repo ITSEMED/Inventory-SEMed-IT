@@ -615,3 +615,103 @@
 .nasx .nxkp-vb:disabled { opacity: 0.6; cursor: default; }
 @container (max-width: 560px) { .nasx.nxsf-root .nxk-md { font-size: 15.5px; } .nasx.nxsf-root .nxk-md ol li { padding-left: 40px; } .nasx.nxsf-root .nxk-md h1 { font-size: 23px; } .nasx.nxsf-root .nxk-md h2 { font-size: 19.5px; } }
 @media (prefers-reduced-motion: reduce) { .nasx .nxkp-file, .nasx .nxkp-row, .nasx .nxkp-row > svg { transition: none; } }
+
+/* ════ ชิ้นส่วนเฉพาะของฟอร์มยืม เบิก และลายเซ็น (แบบ: docs/mockups/service-parts-nx-minimal.html แบบ A — ยืม ลายเซ็น แนบรูป · เบิกคงวิธีเลือกทีละรายการ) ════ */
+/* ── ยืม: เครื่องละแถว กดได้ทั้งแถว (ช่องติ๊กจริงซ่อนใต้แถว เหมือน .nxsf-opt) ── */
+.nasx .nxsf-lend { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s1); }
+.nasx .nxsf-lend label { position: relative; display: grid; grid-template-columns: 22px 52px minmax(0, 1fr); align-items: center; gap: 12px; min-height: 76px; padding: 12px 14px; border-radius: 16px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.03); cursor: pointer; transition: background .15s, border-color .15s; }
+.nasx .nxsf-lend input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; min-height: 0; border: 0; }
+.nasx .nxsf-lend label > i { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 7px; border: 1.5px solid var(--nx-line-hi); color: transparent; transition: background .15s, border-color .15s; }
+.nasx .nxsf-lend label > i svg { width: 14px; height: 14px; }
+.nasx .nxsf-lend .pic { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 13px; border: 1px solid var(--nx-line); background: rgb(var(--nx-w) / 0.05); color: var(--nx-soft); overflow: hidden; }
+.nasx .nxsf-lend .pic svg { width: 24px; height: 24px; }
+.nasx .nxsf-lend .pic img { width: 100%; height: 100%; object-fit: cover; }
+.nasx .nxsf-lend .tx { display: grid; gap: 1px; min-width: 0; }
+.nasx .nxsf-lend b { font-weight: 500; font-size: 15.5px; line-height: 1.4; overflow-wrap: anywhere; }
+.nasx .nxsf-lend small { color: var(--nx-soft); font-size: 13.5px; overflow-wrap: anywhere; }
+.nasx .nxsf-lend .st { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin-top: 3px; color: var(--nx-soft); font-size: 13.5px; }
+.nasx .nxsf-lend .st span { display: inline-flex; align-items: baseline; gap: 7px; }
+.nasx .nxsf-lend .st span::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--tone, var(--nx-ok)); transform: translateY(-1px); }
+.nasx .nxsf-lend .st span.busy { --tone: var(--nx-warn); }
+.nasx .nxsf-lend .st code { font-family: var(--nx-mono); font-size: 12.5px; letter-spacing: 0.04em; color: var(--nx-muted); }
+.nasx .nxsf-lend label:hover { background: rgb(var(--nx-w) / 0.06); }
+.nasx .nxsf-lend label:has(input:checked) { border-color: color-mix(in srgb, var(--c) 70%, var(--nx-line)); background: color-mix(in srgb, var(--c) 11%, transparent); }
+.nasx .nxsf-lend label:has(input:checked) > i { border-color: var(--c); background: var(--c); color: var(--nx-bg); }
+.nasx .nxsf-lend label:has(input:focus-visible) { outline: 2px solid var(--c); outline-offset: 2px; }
+.nasx .nxsf-picked { color: var(--nx-soft); font-size: 14.5px; }
+.nasx .nxsf-picked b { color: var(--nx-text); font-weight: 500; }
+.nasx .nxsf-none { padding: 18px 16px; border-radius: 16px; border: 1px dashed var(--nx-line-hi); color: var(--nx-soft); font-size: 15px; line-height: 1.6; }
+
+/* ปุ่มย่อยในชิ้นส่วนเหล่านี้ไม่มีคลาส nx… จึงไม่ได้ reset ของธีมใต้ .nxsf-wrap — ตั้งพื้น ฟอนต์ และเคอร์เซอร์เอง */
+.nasx :is(.nxsf-step, .nxsf-sig-tools, .nxsf-stock, .nxsf-menu) button, .nasx button.nxsf-more { appearance: none; background: none; font: inherit; cursor: pointer; }
+.nasx .nxsf-step { display: inline-grid; grid-template-columns: 44px minmax(30px, auto) 44px; align-items: center; border-radius: 14px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.04); }
+.nasx .nxsf-step button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 13px; color: var(--nx-text); }
+.nasx .nxsf-step button:hover { background: rgb(var(--nx-w) / 0.08); }
+.nasx .nxsf-step button:disabled { color: var(--nx-muted); opacity: 0.45; cursor: default; background: none; }
+.nasx .nxsf-step button svg { width: 17px; height: 17px; }
+.nasx .nxsf-step output { min-width: 30px; text-align: center; font-family: var(--nx-mono); font-size: 16px; font-variant-numeric: tabular-nums; color: var(--nx-muted); }
+
+/* ── ลายเซ็น: กระดาษขาวเสมอ (ภาพลายเซ็นถูกพิมพ์ลงเอกสารจริง ไม่ตามโหมดสี) เซ็นแล้วใช้ได้เลย ── */
+.nasx .nxsf-sig { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s1); }
+.nasx .nxsf-sig-paper { position: relative; height: 168px; border-radius: 16px; border: 1px solid var(--nx-line-hi); background: #fff; overflow: hidden; }
+.nasx .nxsf-sig-paper canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
+.nasx .nxsf-sig-paper::before { content: ""; position: absolute; left: 22px; right: 22px; bottom: 44px; border-bottom: 1.5px dashed #c3c9d2; pointer-events: none; }
+.nasx .nxsf-sig-paper p { position: absolute; inset: auto 0 14px 0; margin: 0; text-align: center; color: #5b6472; font-size: 13.5px; pointer-events: none; }
+.nasx .nxsf-sig-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.nasx .nxsf-sig-tools button { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--nx-line-hi); color: var(--nx-soft); font-size: 14px; }
+.nasx .nxsf-sig-tools button:hover { background: rgb(var(--nx-w) / 0.07); color: var(--nx-text); }
+.nasx .nxsf-sig-tools button:disabled { opacity: 0.45; cursor: default; background: none; }
+.nasx .nxsf-sig-tools button svg { width: 16px; height: 16px; }
+.nasx .nxsf-sig-tools .ok { margin-left: auto; display: inline-flex; align-items: baseline; gap: 7px; color: var(--nx-soft); font-size: 14px; }
+.nasx .nxsf-sig-tools .ok::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--nx-ok); transform: translateY(-1px); }
+/* เซ็นเต็มจอ: แผ่นกระดาษเต็มจอ + แถบเครื่องมือของธีม (portal ไป body — สีเขียนตรงเพราะอยู่นอก .nasx) */
+.nxsf-sig-full { position: fixed; inset: 0; z-index: 200; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; background: #fff; color: #0f1419; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+.nxsf-sig-full header, .nxsf-sig-full footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; }
+.nxsf-sig-full header { border-bottom: 1px solid #dfe3e9; }
+.nxsf-sig-full footer { border-top: 1px solid #dfe3e9; }
+.nxsf-sig-full header b { font-size: 15.5px; font-weight: 600; }
+.nxsf-sig-full header small { display: block; color: #5b6472; font-size: 13px; font-weight: 400; }
+.nxsf-sig-full .area { position: relative; min-height: 0; }
+.nxsf-sig-full .area canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
+.nxsf-sig-full .area::before { content: ""; position: absolute; left: 8%; right: 8%; bottom: 28%; border-bottom: 1.5px dashed #c3c9d2; pointer-events: none; }
+.nxsf-sig-full button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 48px; padding: 0 16px; border-radius: 14px; border: 1px solid #c3c9d2; background: #fff; color: #2b323c; font: inherit; font-size: 15px; cursor: pointer; }
+.nxsf-sig-full button:disabled { opacity: 0.45; cursor: default; }
+.nxsf-sig-full button.go { border-color: #0f1419; background: #0f1419; color: #fff; font-weight: 500; padding-inline: 24px; }
+.nxsf-sig-full button svg { width: 17px; height: 17px; }
+.nxsf-sig-full .grp { display: flex; gap: 6px; }
+@media (prefers-reduced-motion: reduce) { .nasx .nxsf-lend label, .nasx .nxsf-lend label > i { transition: none; } }
+/* ── เบิก: เลือกของจากรายการทีละอย่าง (วิธีเดิมตามที่ผู้ใช้สั่ง 2569-10-07) กด "เพิ่มรายการ" เมื่อจะขอหลายอย่าง ── */
+.nasx .nxsf-items { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s2); }
+.nasx .nxsf-item { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s2); padding: 8px 14px 16px; border-radius: 18px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.03); }
+.nasx .nxsf-item .hd { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); min-height: 44px; margin-right: -8px; color: var(--nx-muted); font-size: 13.5px; }
+.nasx .nxsf-item .ctl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s2); align-items: end; }
+.nasx .nxsf-item .ctl .nxsf-lb { font-size: 13.5px; font-weight: 400; color: var(--nx-soft); }
+.nasx .nxsf-item .ctl .nxsf-step { height: 52px; }
+.nasx .nxsf-item .ctl .nxsf-step button { height: 50px; }
+.nasx .nxsf-more { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 52px; padding: 0 18px; border-radius: 16px; border: 1px dashed var(--nx-line-hi); color: var(--nx-soft); font-size: 15.5px; }
+.nasx .nxsf-more:hover { background: rgb(var(--nx-w) / 0.06); color: var(--nx-text); }
+.nasx .nxsf-more svg { width: 18px; height: 18px; }
+.nasx .nxsf-stock { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s1); }
+.nasx .nxsf-stock > .nxsf-in { padding-right: 112px; text-overflow: ellipsis; }
+.nasx .nxsf-stock .end { position: absolute; top: 4px; right: 4px; display: flex; align-items: center; gap: 6px; height: 44px; }
+.nasx .nxsf-stock .end .ok { width: 18px; height: 18px; color: var(--c); }
+.nasx .nxsf-stock .end .tag { padding: 3px 10px; border-radius: 999px; border: 1px solid var(--nx-line-hi); color: var(--nx-soft); font-size: 13px; white-space: nowrap; }
+.nasx .nxsf-stock .end button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 12px; color: var(--nx-muted); }
+.nasx .nxsf-stock .end button:hover { background: rgb(var(--nx-w) / 0.07); color: var(--nx-text); }
+.nasx .nxsf-stock .end button svg { width: 17px; height: 17px; }
+.nasx .nxsf-menu { position: absolute; z-index: 30; left: 0; right: 0; top: 58px; max-height: 320px; overflow-y: auto; overscroll-behavior: contain; padding: 6px; border-radius: 16px; border: 1px solid var(--nx-line-hi); background: var(--nx-surface); box-shadow: var(--nx-sh-pop); }
+.nasx .nxsf-menu > p { padding: 12px; color: var(--nx-soft); font-size: 14.5px; }
+.nasx .nxsf-menu button { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 8px 12px; border: 0; border-radius: 11px; color: var(--nx-text); text-align: left; }
+.nasx .nxsf-menu button > span { display: grid; min-width: 0; }
+.nasx .nxsf-menu button b { font-weight: 400; font-size: 15px; line-height: 1.4; overflow-wrap: anywhere; }
+.nasx .nxsf-menu button small { color: var(--nx-muted); font-size: 13px; }
+.nasx .nxsf-menu button em { font-style: normal; color: var(--nx-muted); font-size: 13px; white-space: nowrap; }
+.nasx .nxsf-menu button svg { width: 17px; height: 17px; color: var(--c); }
+.nasx .nxsf-menu button:hover, .nasx .nxsf-menu button:focus-visible { background: rgb(var(--nx-w) / 0.07); }
+.nasx .nxsf-menu button[aria-selected="true"] { background: color-mix(in srgb, var(--c) 12%, transparent); }
+.nasx .nxsf-menu button[aria-selected="true"] b { font-weight: 500; }
+.nasx .nxsf-menu button:disabled { cursor: default; background: none; }
+.nasx .nxsf-menu button:disabled b { color: var(--nx-muted); }
+.nasx .nxsf-menu button.new { margin-bottom: 4px; border: 1px dashed color-mix(in srgb, var(--c) 60%, var(--nx-line-hi)); }
+.nasx .nxsf-menu button.new b { font-weight: 500; }
+.nasx .nxsf-sig-paper[data-invalid] { border-color: var(--nx-crit); }

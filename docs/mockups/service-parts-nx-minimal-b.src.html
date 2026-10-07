@@ -1,0 +1,280 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ชิ้นส่วนในฟอร์มบริการ แบบ B</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+:root { --page-bg: #060709; --page-fg: #f4f5f7; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; color-scheme: dark; }
+:root.light { --page-bg: #f3f5f8; --page-fg: #0f1419; color-scheme: light; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/*__NX_THEME__*/
+/*__NXSF__*/
+
+.mk-top { padding: 16px 16px 0; }
+.mk-bar { display: grid; gap: 12px; max-width: 1060px; margin: 0 auto; padding-bottom: 16px; border-bottom: 1px dashed var(--nx-line-hi); }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); line-height: 1.6; max-width: 84ch; }
+.mk-bar p b { color: var(--nx-text); font-weight: 500; }
+.mk-ctl { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.mk-ctl .nx-seg { flex-wrap: wrap; border-radius: 22px; }
+.mk-ctl .nx-seg button { min-height: 44px; }
+.nasx.mk-nasx { padding: 0; }
+.nasx .nxsf-rm { position: absolute; top: 0; right: 0; display: grid; place-items: center; width: 44px; height: 44px; color: #fff; }
+.nasx .nxsf-rm svg { width: 22px; height: 22px; padding: 4px; border-radius: 50%; background: rgb(0 0 0 / 0.62); }
+
+/*__NEW_START__*/
+/* ════ ชิ้นส่วนเฉพาะของฟอร์มเบิก ยืม ลายเซ็น แนบรูป — แบบ B (docs/mockups/service-parts-nx-minimal-b.html) ════
+   แนวคิดคนละแบบกับ A:
+     - เบิก "ใบเบิก": ของที่เลือกคือสิ่งที่อยู่บนหน้า (A วางของทั้งคลังให้เห็น 10 แถว) ของในคลังเป็นป้ายสั้นให้กดหยิบ
+     - ยืม "วันว่าง": เครื่องละแถวพร้อมแถบ 14 วันข้างหน้า 1 ช่อง = 1 วัน (A บอกแค่ว่าง/ติดจองถึงวันไหน)
+     - ลายเซ็น "เส้นเซ็น": บนฟอร์มเป็นเส้นให้แตะ เปิดแผ่นเซ็นเต็มจอทุกครั้ง (A เซ็นในกรอบบนหน้าได้เลย)
+     - แนบรูป "แผ่นอ้างอิง": รูปใหญ่พอดูออก เรียงเป็นตาราง มีขีด 1 ขีด = 1 รูป (A รูปย่อ 96px ในกล่องเส้นประ) */
+/* ปุ่มย่อยไม่มีคลาส nx… จึงไม่ได้ reset ของธีมใต้ .nxsf-wrap — ตั้งพื้น ฟอนต์ และเคอร์เซอร์เอง */
+.nasx :is(.nxsf-slip, .nxsf-pool, .nxsf-step, .nxsf-sigline, .nxsf-refs) button { appearance: none; background: none; font: inherit; cursor: pointer; }
+
+/* ── เบิก: ใบเบิก ── */
+.nasx .nxsf-slip { border-radius: 18px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.03); overflow: hidden; }
+.nasx .nxsf-f.bad .nxsf-slip { border-color: var(--nx-crit); }
+.nasx .nxsf-slip > p { padding: 22px 16px; color: var(--nx-soft); font-size: 15px; }
+.nasx .nxsf-slip ul { list-style: none; margin: 0; padding: 0; }
+.nasx .nxsf-slip li { display: grid; grid-template-columns: minmax(0, 1fr) 44px; grid-template-areas: "nm rm" "ctl ctl"; gap: 8px 8px; align-items: center; padding: 12px 8px 14px 16px; border-bottom: 1px solid var(--nx-line); }
+.nasx .nxsf-slip .nm { grid-area: nm; display: grid; min-width: 0; }
+.nasx .nxsf-slip .nm b { font-weight: 500; font-size: 15.5px; line-height: 1.4; overflow-wrap: anywhere; }
+.nasx .nxsf-slip .nm small { color: var(--nx-soft); font-size: 13.5px; }
+.nasx .nxsf-slip .rm { grid-area: rm; display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 12px; color: var(--nx-muted); }
+.nasx .nxsf-slip .rm:hover { background: rgb(var(--nx-w) / 0.07); color: var(--nx-text); }
+.nasx .nxsf-slip .rm svg { width: 18px; height: 18px; }
+.nasx .nxsf-slip .ctl { grid-area: ctl; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; padding-right: 8px; }
+.nasx .nxsf-slip select { width: 100%; min-height: 46px; padding: 0 38px 0 14px; border-radius: 14px; border: 1px solid var(--nx-line-hi); background-color: rgb(var(--nx-w) / 0.04); color: var(--nx-text); font: inherit; font-size: 15px; appearance: none; background-image: linear-gradient(45deg, transparent 50%, var(--nx-muted) 50%), linear-gradient(135deg, var(--nx-muted) 50%, transparent 50%); background-position: calc(100% - 20px) 20px, calc(100% - 14px) 20px; background-size: 6px 6px; background-repeat: no-repeat; }
+.nasx .nxsf-slip select:focus-visible { outline: 2px solid var(--c); outline-offset: 2px; }
+.nasx .nxsf-slip footer { display: flex; justify-content: space-between; gap: var(--s2); padding: 12px 16px; color: var(--nx-soft); font-size: 14.5px; }
+.nasx .nxsf-slip footer b { color: var(--nx-text); font-weight: 500; font-variant-numeric: tabular-nums; }
+.nasx .nxsf-step { display: inline-grid; grid-template-columns: 44px minmax(30px, auto) 44px; align-items: center; border-radius: 14px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.04); }
+.nasx .nxsf-step button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 13px; color: var(--nx-text); }
+.nasx .nxsf-step button:hover { background: rgb(var(--nx-w) / 0.08); }
+.nasx .nxsf-step button:disabled { color: var(--nx-muted); opacity: 0.45; cursor: default; background: none; }
+.nasx .nxsf-step button svg { width: 17px; height: 17px; }
+.nasx .nxsf-step output { min-width: 30px; text-align: center; font-family: var(--nx-mono); font-size: 16px; font-weight: 500; font-variant-numeric: tabular-nums; }
+/* ของในคลัง: ป้ายสั้น กด = หยิบใส่ใบเบิก */
+.nasx .nxsf-pool { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.nasx .nxsf-pool button { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; max-width: 100%; padding: 6px 14px 6px 10px; border-radius: 14px; border: 1px solid var(--nx-line-hi); color: var(--nx-text); font-size: 14.5px; line-height: 1.35; text-align: left; overflow-wrap: anywhere; }
+.nasx .nxsf-pool button:hover { background: rgb(var(--nx-w) / 0.07); }
+.nasx .nxsf-pool button svg { width: 16px; height: 16px; flex: none; color: var(--nx-muted); }
+.nasx .nxsf-pool button[aria-pressed="true"] { border-color: color-mix(in srgb, var(--c) 70%, var(--nx-line)); background: color-mix(in srgb, var(--c) 12%, transparent); }
+.nasx .nxsf-pool button[aria-pressed="true"] svg { color: var(--c); }
+.nasx .nxsf-pool button:disabled { color: var(--nx-muted); border-style: dashed; cursor: default; background: none; }
+.nasx .nxsf-pool button small { color: var(--nx-muted); font-size: 13px; white-space: nowrap; }
+.nasx .nxsf-pool .new { border-style: dashed; border-color: color-mix(in srgb, var(--c) 60%, var(--nx-line-hi)); }
+
+/* ── ยืม: วันว่าง ── */
+.nasx .nxsf-cal { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s1); }
+.nasx .nxsf-cal label { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 26px; gap: 10px 12px; align-items: start; padding: 14px 14px 12px 16px; border-radius: 18px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.03); cursor: pointer; transition: background .15s, border-color .15s; }
+.nasx .nxsf-cal input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; min-height: 0; border: 0; }
+.nasx .nxsf-cal .tx { display: grid; gap: 1px; min-width: 0; }
+.nasx .nxsf-cal b { font-weight: 500; font-size: 16px; line-height: 1.4; overflow-wrap: anywhere; }
+.nasx .nxsf-cal small { color: var(--nx-soft); font-size: 13.5px; overflow-wrap: anywhere; }
+.nasx .nxsf-cal small code { font-family: var(--nx-mono); font-size: 12.5px; letter-spacing: 0.04em; color: var(--nx-muted); }
+.nasx .nxsf-cal label > i { display: grid; place-items: center; width: 26px; height: 26px; margin-top: 2px; border-radius: 8px; border: 1.5px solid var(--nx-line-hi); color: transparent; transition: background .15s, border-color .15s; }
+.nasx .nxsf-cal label > i svg { width: 16px; height: 16px; }
+.nasx .nxsf-cal .days { grid-column: 1 / -1; display: grid; gap: 6px; }
+.nasx .nxsf-cal .cells { display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); gap: 3px; }
+.nasx .nxsf-cal .cells span { height: 14px; border-radius: 4px; background: rgb(var(--nx-w) / 0.13); }
+.nasx .nxsf-cal .cells span.busy { background: repeating-linear-gradient(135deg, var(--nx-warn) 0 3px, color-mix(in srgb, var(--nx-warn) 45%, transparent) 3px 6px); }
+.nasx .nxsf-cal .cap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; color: var(--nx-soft); font-size: 13.5px; }
+.nasx .nxsf-cal .cap time { font-family: var(--nx-mono); font-size: 12.5px; color: var(--nx-muted); }
+.nasx .nxsf-cal label:hover { background: rgb(var(--nx-w) / 0.06); }
+.nasx .nxsf-cal label:has(input:checked) { border-color: color-mix(in srgb, var(--c) 70%, var(--nx-line)); background: color-mix(in srgb, var(--c) 11%, transparent); }
+.nasx .nxsf-cal label:has(input:checked) > i { border-color: var(--c); background: var(--c); color: var(--nx-bg); }
+.nasx .nxsf-cal label:has(input:focus-visible) { outline: 2px solid var(--c); outline-offset: 2px; }
+.nasx .nxsf-picked { color: var(--nx-soft); font-size: 14.5px; }
+.nasx .nxsf-picked b { color: var(--nx-text); font-weight: 500; }
+.nasx .nxsf-none { padding: 18px 16px; border-radius: 16px; border: 1px dashed var(--nx-line-hi); color: var(--nx-soft); font-size: 15px; line-height: 1.6; }
+
+/* ── ลายเซ็น: เส้นเซ็น (กระดาษขาวเสมอ ภาพถูกพิมพ์ลงเอกสารจริง) ── */
+.nasx .nxsf-sigline { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s1); }
+.nasx .nxsf-sigline .paper { position: relative; display: block; width: 100%; height: 112px; padding: 0; border-radius: 16px; border: 1px solid var(--nx-line-hi); background: #fff; color: #2b323c; overflow: hidden; text-align: left; }
+.nasx .nxsf-f.bad .nxsf-sigline .paper { border-color: var(--nx-crit); }
+.nasx .nxsf-sigline .paper::before { content: ""; position: absolute; left: 52px; right: 22px; bottom: 36px; border-bottom: 1.5px solid #9aa3af; }
+.nasx .nxsf-sigline .paper .x { position: absolute; left: 22px; bottom: 30px; width: 20px; height: 20px; color: #5b6472; }
+.nasx .nxsf-sigline .paper .hint { position: absolute; left: 52px; bottom: 9px; color: #5b6472; font-size: 13.5px; }
+.nasx .nxsf-sigline .paper .cta { position: absolute; left: 52px; bottom: 48px; display: inline-flex; align-items: center; gap: 8px; font-size: 17px; font-weight: 500; color: #0f1419; }
+.nasx .nxsf-sigline .paper .cta svg { width: 19px; height: 19px; }
+.nasx .nxsf-sigline button.paper:hover { background: #f3f5f8; }
+.nasx .nxsf-sigline button.paper:focus-visible { outline: 2px solid var(--c); outline-offset: 2px; }
+.nasx .nxsf-sigline canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.nasx .nxsf-sigline .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
+.nasx .nxsf-sigline .ok { display: inline-flex; align-items: baseline; gap: 7px; color: var(--nx-soft); font-size: 14px; }
+.nasx .nxsf-sigline .ok::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--nx-ok); transform: translateY(-1px); }
+.nasx .nxsf-sigline .re { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--nx-line-hi); color: var(--nx-soft); font-size: 14px; }
+.nasx .nxsf-sigline .re:hover { background: rgb(var(--nx-w) / 0.07); color: var(--nx-text); }
+.nasx .nxsf-sigline .re svg { width: 16px; height: 16px; }
+/* แผ่นเซ็น: มือถือเต็มจอ · จอกว้างเป็นแผ่นกลางจอบนพื้นหรี่ (portal ไป body — สีเขียนตรงเพราะอยู่นอก .nasx) */
+.nxsf-sig-veil { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; background: rgb(6 7 9 / 0.72); font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+.nxsf-sig-full { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; width: 100%; height: 100%; background: #fff; color: #0f1419; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+.nxsf-sig-full header, .nxsf-sig-full footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; }
+.nxsf-sig-full header { border-bottom: 1px solid #dfe3e9; }
+.nxsf-sig-full footer { border-top: 1px solid #dfe3e9; }
+.nxsf-sig-full header b { font-size: 15.5px; font-weight: 600; }
+.nxsf-sig-full header small { display: block; color: #5b6472; font-size: 13px; font-weight: 400; }
+.nxsf-sig-full .area { position: relative; min-height: 0; }
+.nxsf-sig-full .area canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
+.nxsf-sig-full .area::before { content: ""; position: absolute; left: 8%; right: 8%; bottom: 28%; border-bottom: 1.5px solid #9aa3af; pointer-events: none; }
+.nxsf-sig-full .area p { position: absolute; left: 8%; bottom: calc(28% - 30px); margin: 0; color: #5b6472; font-size: 14px; pointer-events: none; }
+.nxsf-sig-full button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-width: 48px; min-height: 48px; padding: 0 16px; border-radius: 14px; border: 1px solid #c3c9d2; background: #fff; color: #2b323c; font: inherit; font-size: 15px; cursor: pointer; }
+.nxsf-sig-full button:disabled { opacity: 0.45; cursor: default; }
+.nxsf-sig-full button.go { border-color: #0f1419; background: #0f1419; color: #fff; font-weight: 500; padding-inline: 24px; }
+.nxsf-sig-full button svg { width: 17px; height: 17px; }
+.nxsf-sig-full .grp { display: flex; gap: 6px; }
+@media (min-width: 768px) and (min-height: 560px) { .nxsf-sig-full { width: min(880px, calc(100% - 64px)); height: min(500px, calc(100% - 64px)); border-radius: 22px; overflow: hidden; box-shadow: 0 30px 80px -20px rgb(0 0 0 / 0.6); } .nxsf-sig-full header small { display: none; } }
+
+/* ── แนบรูป: แผ่นอ้างอิง ── */
+.nasx .nxsf-refs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s1); }
+.nasx .nxsf-refs .ph { position: relative; aspect-ratio: 4 / 3; border-radius: 16px; border: 1px solid var(--nx-line-hi); overflow: hidden; background: repeating-linear-gradient(135deg, rgb(var(--nx-w) / 0.10) 0 8px, rgb(var(--nx-w) / 0.04) 8px 16px); }
+.nasx .nxsf-refs .ph img { width: 100%; height: 100%; object-fit: cover; }
+.nasx .nxsf-refs .ph small { position: absolute; left: 8px; bottom: 8px; padding: 2px 8px; border-radius: 8px; background: rgb(0 0 0 / 0.62); color: #fff; font-family: var(--nx-mono); font-size: 12px; }
+.nasx .nxsf-refs .ph button { position: absolute; top: 0; right: 0; display: grid; place-items: center; width: 44px; height: 44px; border: 0; color: #fff; }
+.nasx .nxsf-refs .ph button svg { width: 24px; height: 24px; padding: 4px; border-radius: 50%; background: rgb(0 0 0 / 0.62); }
+.nasx .nxsf-refs .add { display: grid; place-items: center; align-content: center; gap: 6px; aspect-ratio: 4 / 3; padding: 10px; border-radius: 16px; border: 1px dashed var(--nx-line-hi); color: var(--nx-soft); font-size: 14.5px; text-align: center; cursor: pointer; transition: background .15s, border-color .15s; }
+.nasx .nxsf-refs .add:hover, .nasx .nxsf-refs.over .add { background: color-mix(in srgb, var(--c) 7%, transparent); border-color: var(--c); color: var(--nx-text); }
+.nasx .nxsf-refs .add svg { width: 26px; height: 26px; color: var(--c); }
+.nasx .nxsf-refs .add small { color: var(--nx-muted); font-size: 13px; }
+.nasx .nxsf-refs .add.wide { grid-column: 1 / -1; aspect-ratio: auto; min-height: 132px; }
+.nasx .nxsf-refcount { display: grid; gap: 7px; }
+.nasx .nxsf-refcount span { color: var(--nx-soft); font-size: 13.5px; }
+.nasx .nxsf-refcount span b { color: var(--nx-text); font-weight: 500; }
+@container (min-width: 620px) { .nasx .nxsf-refs { grid-template-columns: repeat(3, minmax(0, 1fr)); } .nasx .nxsf-slip li { grid-template-columns: minmax(0, 1fr) auto 44px; grid-template-areas: "nm ctl rm"; padding-block: 10px; } .nasx .nxsf-slip .ctl { grid-template-columns: auto 168px; padding-right: 0; } }
+@media (prefers-reduced-motion: reduce) { .nasx .nxsf-cal label, .nasx .nxsf-cal label > i, .nasx .nxsf-refs .add { transition: none; } }
+
+/*__NEW_END__*/
+</style>
+
+<div class="mk-top"><div class="nasx mk-nasx">
+  <div class="mk-bar">
+    <p id="mk-note"></p>
+    <div class="mk-ctl">
+      <div class="nx-seg" role="group" aria-label="โหมดสี"><button type="button" id="m-light" aria-pressed="false">สว่าง</button><button type="button" id="m-dark" aria-pressed="true">มืด</button></div>
+      <div class="nx-seg" role="group" aria-label="ชิ้นส่วน" id="pg-seg"></div>
+    </div>
+    <div class="mk-ctl"><div class="nx-seg" role="group" aria-label="สถานะ" id="st-seg"></div></div>
+  </div>
+</div></div>
+
+<div class="nasx nxsf-root" id="root">
+  <div class="nxsf">
+    <div class="nxsf-wrap nx-enter w-2xl" id="page"></div>
+  </div>
+</div>
+<div id="full"></div>
+
+<script>
+const $=id=>document.getElementById(id),R=document.documentElement;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const I=(p,w)=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="'+(w||2)+'" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+p+'</svg>';
+const IC={ok:I('<path d="M20 6 9 17l-5-5"/>',2.4),plus:I('<path d="M5 12h14"/><path d="M12 5v14"/>'),minus:I('<path d="M5 12h14"/>'),x:I('<path d="M18 6 6 18"/><path d="m6 6 12 12"/>'),
+ laptop:I('<path d="M18 5a2 2 0 0 1 2 2v8.526a2 2 0 0 0 .212.897l1.068 2.127a1 1 0 0 1-.9 1.45H3.62a1 1 0 0 1-.9-1.45l1.068-2.127A2 2 0 0 0 4 15.526V7a2 2 0 0 1 2-2z"/><path d="M20.054 15.987H3.946"/>',1.7),
+ tablet:I('<rect width="16" height="20" x="4" y="2" rx="2"/><path d="M12 18h.01"/>',1.7),tv:I('<path d="m17 2-5 5-5-5"/><rect width="20" height="15" x="2" y="7" rx="2"/>',1.7),
+ max:I('<path d="M15 3h6v6"/><path d="m21 3-7 7"/><path d="m3 21 7-7"/><path d="M9 21H3v-6"/>'),undo:I('<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>'),erase:I('<path d="M21 21H8a2 2 0 0 1-1.42-.587l-3.994-3.999a2 2 0 0 1 0-2.828l10-10a2 2 0 0 1 2.829 0l5.999 6a2 2 0 0 1 0 2.828L12.834 21"/><path d="m5.082 11.090 8.828 8.828"/>'),
+ cam:I('<path d="M13.997 4a2 2 0 0 1 1.760 1.050l.486.900A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z"/><circle cx="12" cy="13" r="3"/>',1.7)};
+const sec=(h,small,body)=>'<section class="nxsf-sec"><h2>'+h+(small?' <small>'+small+'</small>':'')+'</h2>'+body+'</section>';
+
+const ICB={pen:I('<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.830l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.320a2 2 0 0 0 .830-.497z"/><path d="m15 5 4 4"/>',1.8),
+ xmark:I('<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',1.6),redo:I('<path d="M3 12a9 9 0 1 0 9-9 9.750 9.750 0 0 0-6.740 2.740L3 8"/><path d="M3 3v5h5"/>')};
+
+/* ───────── เบิก: ใบเบิก ───────── */
+// คลังจริง 10 รายการ (2569-10-07) — มีชื่อซ้ำกัน 1 คู่ตามข้อมูลจริง
+const STOCK=[["Plug boots CAT6","อะไหล่",1],["หัวแลน RJ45 CAT6","อะไหล่",1],["หัวพิมพ์ความร้อน TSC TTP244/Plus/244PRO เทียบแท้","อะไหล่",1],["SET Mouse + Keyboard AOC KM230","คีย์บอร์ด / เมาส์",1],["เมาส์ RAPOO X130PRO","คีย์บอร์ด / เมาส์",1],["เมาส์ไร้สาย Signo WM-121","คีย์บอร์ด / เมาส์",0],["USB TO RJ45 Gigabit Ethernet Network Adapter","อุปกรณ์เสริม",1],["USB TO RJ45 Gigabit Ethernet Network Adapter","อุปกรณ์เสริม",0],["แฟลช์ไดร์ฟ DataTraveler Exodia USB 3.2 64 GB","อุปกรณ์เสริม",1],["สายรัดสายไฟ แบบหนามเตย ยาว 3 เมตร","อุปกรณ์เสริม",1]];
+const WHY=[["new","เบิกใหม่"],["replace_broken","แทนของเสีย"],["replace_lost","แทนของหาย"]];
+// lines: [stockIndex | null, ชื่อ, จำนวน, เหตุผล]
+const PR={empty:{tab:"คลังจริง ยังไม่เลือก",lines:[]},pick:{tab:"เลือก 2 อย่าง + ของนอกคลัง",lines:[[4,"",2,"replace_broken"],[8,"",1,"new"],[null,"ฮับ USB-C 7 พอร์ต",1,"new"]]},find:{tab:"พิมพ์หาของที่ไม่มี",lines:[],q:"ปลั๊กพ่วง"},bad:{tab:"กดส่งโดยไม่เลือก",lines:[],err:1}};
+let pst=null;
+function proc(s){$("root").dataset.s="procurement";
+  if(!pst||pst.src!==s)pst={src:s,lines:s.lines.map(l=>[...l]),q:s.q||""};
+  const L=pst.lines,pcs=L.reduce((a,l)=>a+l[2],0);
+  const slip='<div class="nxsf-slip">'+(L.length?'<ul>'+L.map((l,i)=>{const name=l[0]==null?l[1]:STOCK[l[0]][0];
+      return '<li><span class="nm"><b>'+esc(name)+'</b>'+(l[0]==null?'<small>ไม่มีในคลัง ฝ่าย IT จัดหาก่อนจ่าย</small>':"")+'</span>'
+       +'<span class="ctl"><span class="nxsf-step"><button type="button" data-ln="'+i+'" data-d="-1"'+(l[2]>1?"":" disabled")+' aria-label="ลดจำนวน '+esc(name)+'">'+IC.minus+'</button><output aria-label="จำนวน">'+l[2]+'</output><button type="button" data-ln="'+i+'" data-d="1" aria-label="เพิ่มจำนวน '+esc(name)+'">'+IC.plus+'</button></span>'
+       +'<select data-why="'+i+'" aria-label="เหตุผลที่เบิก '+esc(name)+'">'+WHY.map(w=>'<option value="'+w[0]+'"'+(l[3]===w[0]?" selected":"")+'>'+w[1]+'</option>').join("")+'</select></span>'
+       +'<button type="button" class="rm" data-rm="'+i+'" aria-label="เอา '+esc(name)+' ออก">'+IC.x+'</button></li>';}).join("")+'</ul><footer><span>รวม</span><span><b>'+L.length+' รายการ</b> · <b>'+pcs+' ชิ้น</b></span></footer>'
+    :'<p>ใบเบิกยังว่าง กดเลือกของจากรายการด้านล่าง</p>')+'</div>';
+  const q=pst.q.trim().toLowerCase();
+  const pool=STOCK.map((it,i)=>[it,i]).filter(x=>!q||x[0][0].toLowerCase().includes(q)||x[0][1].toLowerCase().includes(q));
+  const exact=STOCK.some(it=>it[0].toLowerCase()===q);
+  const chips='<ul class="nxsf-pool">'+pool.map(([it,i])=>{const on=L.some(l=>l[0]===i);
+      return '<li><button type="button" data-add="'+i+'" aria-pressed="'+on+'"'+(it[2]?"":" disabled")+'>'+(it[2]?(on?IC.ok:IC.plus):"")+esc(it[0])+(it[2]?"":' <small>ของหมด</small>')+'</button></li>';}).join("")
+    +(q&&!exact?'<li><button type="button" class="new" id="pr-new">'+IC.plus+'ขอ “'+esc(pst.q.trim())+'” <small>ไม่มีในคลัง</small></button></li>':"")+'</ul>';
+  return sec("รายการที่ขอ","",'<div class="nxsf-f'+(s.err&&!L.length?" bad":"")+'">'+slip+(s.err&&!L.length?'<p class="nxsf-err">เลือกของอย่างน้อย 1 รายการ</p>':"")+'</div>'
+   +'<div class="nxsf-f"><label class="nxsf-lb" for="pr-q">ของในคลัง <small>กดเพื่อใส่ในใบเบิก หรือพิมพ์หา</small></label><input class="nxsf-in" id="pr-q" value="'+esc(pst.q)+'" placeholder="พิมพ์ชื่อของ เช่น เมาส์">'+chips+(q&&!pool.length?'<p class="nxsf-help">ไม่มีของชื่อนี้ในคลัง กดปุ่มด้านบนเพื่อขอให้ฝ่าย IT จัดหา</p>':"")+'</div>');
+}
+
+/* ───────── ยืม: วันว่าง ───────── */
+const D0=7; // วันนี้ 7 ต.ค. 2569 · แถบ 14 วัน = 7–20 ต.ค.
+const REAL_DEV=[{id:"17001020",name:"โน้ตบุ๊ก",sub:"ASUS vivobook 15 · NB-70-10"}];
+const EX_DEV=[...REAL_DEV,{id:"17001021",name:"โน้ตบุ๊ก",sub:"Lenovo ThinkPad E14 · NB-70-11",until:12},{id:"17007004",name:"แท็บเล็ต",sub:"Samsung Galaxy Tab A9"},{id:"17008002",name:"ทีวี 55 นิ้ว",sub:"TCL 55P635 พร้อมขาตั้งล้อเลื่อน",until:25}];
+const LN={real:{tab:"ข้อมูลจริง 1 เครื่อง",dev:REAL_DEV,on:[]},pick:{tab:"ตัวอย่าง 4 เครื่อง เลือก 2",dev:EX_DEV,on:["17001020","17007004"]},bad:{tab:"กดส่งโดยไม่เลือก",dev:EX_DEV,on:[],err:1},none:{tab:"ไม่มีเครื่องให้ยืม",dev:[],on:[]}};
+function loan(s){$("root").dataset.s="loan";
+  if(!s.dev.length)return sec("อุปกรณ์ที่ต้องการยืม","",'<p class="nxsf-none">ตอนนี้ยังไม่มีอุปกรณ์ที่เปิดให้ยืม ติดต่อฝ่าย IT โดยตรง</p>');
+  const rows='<ul class="nxsf-cal" role="group" aria-label="อุปกรณ์ที่ต้องการยืม">'+s.dev.map(d=>{const n=d.until?Math.min(14,d.until-D0+1):0;
+    const cap=!d.until?"ว่างตลอด 14 วันข้างหน้า":n>=14?"ติดจองถึง "+d.until+" ต.ค. 2569":"ติดจองถึง "+d.until+" ต.ค. ว่างตั้งแต่ "+(d.until+1)+" ต.ค.";
+    return '<li><label><input type="checkbox" data-dev="'+d.id+'"'+(s.on.includes(d.id)?" checked":"")+'><span class="tx"><b>'+esc(d.name)+'</b><small>'+esc(d.sub)+'</small><small><code>'+d.id+'</code></small></span><i>'+IC.ok+'</i>'
+     +'<span class="days"><span class="cells" aria-hidden="true">'+Array.from({length:14},(_,i)=>'<span class="'+(i<n?"busy":"")+'"></span>').join("")+'</span><span class="cap"><span>'+cap+'</span><time>7–20 ต.ค.</time></span></span></label></li>';}).join("")+'</ul>';
+  const on=s.dev.filter(d=>s.on.includes(d.id));
+  return sec("อุปกรณ์ที่ต้องการยืม","เลือกได้มากกว่า 1 ชิ้น",'<div class="nxsf-f'+(s.err?" bad":"")+'">'+rows+(on.length?'<p class="nxsf-picked" aria-live="polite">เลือกแล้ว <b>'+on.length+' เครื่อง</b></p>':"")+(s.err?'<p class="nxsf-err">เลือกอุปกรณ์อย่างน้อย 1 เครื่อง</p>':"")+'<p class="nxsf-help">แถบ 1 ช่อง = 1 วัน ช่องลาย = ติดจอง · เครื่องที่ติดจองยังเลือกได้ ฝ่าย IT ตรวจวันที่ชนกันตอนอนุมัติ</p></div>');
+}
+
+/* ───────── ลายเซ็น: เส้นเซ็น ───────── */
+const SG={empty:{tab:"ยังไม่เซ็น"},signed:{tab:"เซ็นแล้ว",pre:1},bad:{tab:"กดส่งโดยไม่เซ็น",err:1},full:{tab:"แผ่นเซ็น",full:1}};
+let strokes=[],sgSrc=null;
+const PRE=[[[.18,.62],[.2,.4],[.23,.3],[.26,.45],[.24,.66],[.28,.5],[.32,.42],[.34,.6],[.38,.48],[.42,.58],[.47,.44],[.5,.6]],[[.54,.52],[.58,.4],[.6,.62],[.65,.46],[.7,.6],[.78,.42],[.84,.55]]];
+function draw(cv){const r=cv.getBoundingClientRect(),d=devicePixelRatio||1;cv.width=r.width*d;cv.height=r.height*d;const x=cv.getContext("2d");x.scale(d,d);x.lineCap=x.lineJoin="round";x.strokeStyle="#0f172a";x.lineWidth=Math.max(2,Math.min(r.width,r.height)*.012);
+  for(const s of strokes){if(!s.length)continue;x.beginPath();x.moveTo(s[0][0]*r.width,s[0][1]*r.height);for(const p of s.slice(1))x.lineTo(p[0]*r.width,p[1]*r.height);if(s.length===1)x.lineTo(s[0][0]*r.width+.01,s[0][1]*r.height);x.stroke();}}
+function bind(cv,after){let cur=null;const pt=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height];};
+  cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);cur=[pt(e)];strokes.push(cur);draw(cv);after();};cv.onpointermove=e=>{if(cur){cur.push(pt(e));draw(cv);}};cv.onpointerup=cv.onpointercancel=()=>{cur=null;};draw(cv);}
+function sign(s){$("root").dataset.s="access";
+  if(sgSrc!==s){sgSrc=s;strokes=s.pre?PRE.map(a=>a.map(p=>[...p])):[];}
+  const has=strokes.length>0;
+  const body=has
+   ?'<div class="paper"><canvas id="sg" role="img" aria-label="ลายเซ็นของคุณ"></canvas></div><div class="row"><span class="ok" role="status">เซ็นแล้ว</span><button type="button" class="re" id="sg-open">'+ICB.redo+'เซ็นใหม่</button></div>'
+   :'<button type="button" class="paper" id="sg-open"><span class="x">'+ICB.xmark+'</span><span class="cta">'+ICB.pen+'แตะเพื่อเซ็นชื่อ</span><span class="hint">เปิดแผ่นเซ็นเต็มจอ</span></button>';
+  return sec("ลายเซ็นผู้ขออนุมัติ","",'<div class="nxsf-f'+(s.err&&!has?" bad":"")+'"><div class="nxsf-sigline">'+body+'</div>'+(s.err&&!has?'<p class="nxsf-err">เซ็นชื่อก่อนส่งคำขอ</p>':"")+'</div>');
+}
+function fullOpen(fresh){const keep=strokes.map(a=>a.map(p=>[...p]));if(fresh)strokes=[];const has=()=>strokes.length>0;
+  $("full").innerHTML='<div class="nxsf-sig-veil"><div class="nxsf-sig-full" role="dialog" aria-modal="true" aria-label="เซ็นชื่อ"><header><span><b>เซ็นชื่อ</b><small>หมุนโทรศัพท์เป็นแนวนอนจะเซ็นได้ถนัดกว่า</small></span><button type="button" id="fu-x" aria-label="ยกเลิก ปิดแผ่นเซ็น">'+IC.x+'</button></header><div class="area"><canvas id="fu-cv"></canvas><p id="fu-hint">เซ็นบนเส้นนี้ ด้วยนิ้วหรือเมาส์</p></div><footer><span class="grp"><button type="button" id="fu-undo">'+IC.undo+'เลิกทำ</button><button type="button" id="fu-clear">'+IC.erase+'ล้าง</button></span><button type="button" class="go" id="fu-ok">ใช้ลายเซ็นนี้</button></footer></div></div>';
+  const cv=$("fu-cv"),sync=()=>{$("fu-undo").disabled=$("fu-clear").disabled=$("fu-ok").disabled=!has();$("fu-hint").hidden=has();};bind(cv,sync);sync();
+  $("fu-undo").onclick=()=>{strokes.pop();draw(cv);sync();};$("fu-clear").onclick=()=>{strokes=[];draw(cv);sync();};
+  $("fu-x").onclick=()=>{strokes=keep;$("full").innerHTML="";render();};$("fu-ok").onclick=()=>{$("full").innerHTML="";render();};}
+
+/* ───────── แนบรูป: แผ่นอ้างอิง ───────── */
+const AT={empty:{tab:"ยังไม่แนบ",n:0},two:{tab:"แนบแล้ว 2 รูป",n:2},max:{tab:"ครบ 6 รูป",n:6}};
+function attach(s){$("root").dataset.s="design";
+  const ph=Array.from({length:s.n},(_,i)=>'<div class="ph"><small>'+(180+i*37)+'KB</small><button type="button" aria-label="ลบรูปที่ '+(i+1)+'">'+IC.x+'</button></div>').join("");
+  const add=s.n<6?'<label class="add'+(s.n?"":" wide")+'" tabindex="0">'+IC.cam+(s.n?"เพิ่มรูป":'<span>ลากรูปมาวาง วางจากคลิปบอร์ด หรือกดเพื่อเลือกรูป</span><small>โลโก้ ภาพตัวอย่าง หรืองานเดิมที่อยากให้ใกล้เคียง</small>')+'</label>':"";
+  const count='<div class="nxsf-refcount"><div class="nxsf-segs" aria-hidden="true">'+Array.from({length:6},(_,i)=>'<i class="'+(i<s.n?"on":"")+'"></i>').join("")+'</div><span><b>'+s.n+' จาก 6 รูป</b>'+(s.n>=6?" ครบแล้ว ลบรูปเดิมก่อนถ้าจะเปลี่ยน":"")+'</span></div>';
+  return sec("รายละเอียดงาน","",'<div class="nxsf-f"><span class="nxsf-lb">รูปอ้างอิงหรือโลโก้ <small>ไม่บังคับ · สูงสุด 6 รูป</small></span><div class="nxsf-refs">'+ph+add+'</div>'+(s.n?count:"")+'</div>');
+}
+
+const PAGES={
+ pr:{tab:"เบิก: รายการที่ขอ",S:PR,fn:proc,cur:"pick",note:'<b style="color:var(--nx-info)">แบบ B</b> · <b>ฟอร์มเบิก "ใบเบิก"</b> — สิ่งที่อยู่บนหน้าคือของที่เลือกแล้ว (แบบ A วางของทั้งคลัง 10 แถวพร้อมเลข 0) · ของในคลังเป็นป้ายสั้น กด = ใส่ในใบเบิก กดซ้ำ = เอาออก · พิมพ์ในช่องเพื่อกรองป้าย ถ้าไม่มีในคลังจะมีป้าย "ขอ …" ให้กด · จำนวนและเหตุผลอยู่ในบรรทัดของใบเบิก · สั้นกว่าแบบ A เมื่อเลือกไม่กี่อย่าง และไม่ยาวขึ้นมากเมื่อคลังโต แต่เลือกของ 1 อย่างต้องกด 1 ครั้งก่อนถึงจะปรับจำนวนได้ · <b>กดได้จริง</b>'},
+ ln:{tab:"ยืม: เลือกเครื่อง",S:LN,fn:loan,cur:"pick",note:'<b style="color:var(--nx-info)">แบบ B</b> · <b>ฟอร์มยืม "วันว่าง"</b> — แต่ละเครื่องมีแถบ 14 วันข้างหน้า 1 ช่อง = 1 วัน ช่องลาย = ติดจอง เห็นว่าเครื่องว่างเมื่อไรโดยไม่ต้องคิดจากวันที่ (แบบ A บอกแค่ "ติดจองถึงวันที่ …") · ไม่มีช่องรูป/ไอคอน · ข้อจำกัด: ระบบรู้เฉพาะใบยืมที่กำลังใช้อยู่ของแต่ละเครื่อง แถบจึงแสดงได้เฉพาะช่วงนั้น · แท็บแรกเป็นเครื่องจริงเครื่องเดียวในระบบ'},
+ sg:{tab:"ลายเซ็น",S:SG,fn:sign,cur:"empty",note:'<b style="color:var(--nx-info)">แบบ B</b> · <b>แผ่นเซ็นชื่อ "เส้นเซ็น"</b> — บนฟอร์มเป็นเส้นให้แตะ แล้วเปิดแผ่นเซ็นทุกครั้ง: มือถือเต็มจอ จอกว้างเป็นแผ่นกลางจอ (แบบ A เซ็นในกรอบสูง 168px บนหน้าได้เลย) · เหตุผล: เซ็นด้วยนิ้วในกรอบเล็กบนหน้าที่เลื่อนได้ ลายเซ็นมักเล็กและเบี้ยว · กด "ใช้ลายเซ็นนี้" แล้วลายเซ็นขึ้นบนเส้น ไม่มีปุ่มบันทึกแยก · ข้อแลก: ทุกคนต้องกดเพิ่ม 1 ครั้งเพื่อเปิดแผ่นเซ็น · <b>กดและเซ็นได้จริง</b>'},
+ at:{tab:"กราฟิก: แนบรูป",S:AT,fn:attach,cur:"two",note:'<b style="color:var(--nx-info)">แบบ B</b> · <b>กล่องแนบรูป "แผ่นอ้างอิง"</b> — รูปใหญ่พอดูออกว่าเป็นรูปอะไร เรียง 2 คอลัมน์บนมือถือ 3 คอลัมน์บนจอกว้าง มีขีด 1 ขีด = 1 รูปจาก 6 (แบบ A รูปย่อ 96px ในกล่องเส้นประ กล่องเดียวกับฟอร์มแจ้งปัญหา) · ข้อแลก: เป็นชิ้นส่วนใหม่ที่ต่างจากฟอร์มแจ้งปัญหา และกินที่แนวตั้งมากกว่า'}
+};
+let pg="pr";
+function render(){const P=PAGES[pg],s=P.S[P.cur];$("mk-note").innerHTML=P.note;$("page").innerHTML=P.fn(s);
+  $("st-seg").innerHTML=Object.keys(P.S).map(k=>'<button type="button" data-v="'+k+'" aria-pressed="'+(k===P.cur)+'">'+esc(P.S[k].tab)+'</button>').join("");
+  $("st-seg").querySelectorAll("button").forEach(b=>b.onclick=()=>{P.cur=b.dataset.v;pst=null;sgSrc=null;window.__noFull=0;render();});
+  if(pg==="pr"){const L=pst.lines;
+    document.querySelectorAll("[data-ln]").forEach(b=>b.onclick=()=>{const l=L[+b.dataset.ln];l[2]=Math.max(1,Math.min(99,l[2]+(+b.dataset.d)));render();});
+    document.querySelectorAll("[data-rm]").forEach(b=>b.onclick=()=>{L.splice(+b.dataset.rm,1);render();});
+    document.querySelectorAll("[data-why]").forEach(x=>x.onchange=()=>{L[+x.dataset.why][3]=x.value;});
+    document.querySelectorAll("[data-add]").forEach(b=>b.onclick=()=>{const i=+b.dataset.add,at=L.findIndex(l=>l[0]===i);at>=0?L.splice(at,1):L.push([i,"",1,"new"]);render();});
+    const qi=$("pr-q");qi.oninput=()=>{pst.q=qi.value;const p=qi.selectionStart;render();const n=$("pr-q");n.focus();n.setSelectionRange(p,p);};
+    const nw=$("pr-new");if(nw)nw.onclick=()=>{L.push([null,pst.q.trim(),1,"new"]);pst.q="";render();};}
+  if(pg==="ln")document.querySelectorAll("[data-dev]").forEach(c=>c.onchange=()=>{const on=new Set(s.on);c.checked?on.add(c.dataset.dev):on.delete(c.dataset.dev);P.S[P.cur]={...s,on:[...on],err:0};render();});
+  if(pg==="sg"){const cv=$("sg");if(cv)draw(cv);$("sg-open").onclick=()=>fullOpen(true);if(s.full&&!window.__noFull){window.__noFull=1;fullOpen(true);strokes=PRE.map(a=>a.map(p=>[...p]));draw($("fu-cv"));$("fu-undo").disabled=$("fu-clear").disabled=$("fu-ok").disabled=false;$("fu-hint").hidden=true;}}
+}
+$("pg-seg").innerHTML=Object.keys(PAGES).map(k=>'<button type="button" data-v="'+k+'" aria-pressed="'+(k===pg)+'">'+PAGES[k].tab+'</button>').join("");
+$("pg-seg").querySelectorAll("button").forEach(b=>b.onclick=()=>{pg=b.dataset.v;pst=null;sgSrc=null;window.__noFull=0;$("pg-seg").querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b));render();});
+function mode(dark){R.classList.toggle("dark",dark);R.classList.toggle("light",!dark);$("m-dark").setAttribute("aria-pressed",dark);$("m-light").setAttribute("aria-pressed",!dark);}
+$("m-dark").onclick=()=>mode(true);$("m-light").onclick=()=>mode(false);
+const q=new URLSearchParams(location.search);if(q.get("pg")&&PAGES[q.get("pg")]){pg=q.get("pg");if(q.get("st"))PAGES[pg].cur=q.get("st");$("pg-seg").querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x.dataset.v===pg));}
+mode(q.get("mode")!=="light");render();
+
+</script>

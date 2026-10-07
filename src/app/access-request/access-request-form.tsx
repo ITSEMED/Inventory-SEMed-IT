@@ -16,7 +16,7 @@ import { Combobox } from "@/components/ui/combobox";
 import { usePageExitGuard } from "@/hooks/use-page-exit-guard";
 import { departmentLabel, DEPARTMENT_PLACEHOLDER, TITLE_PREFIXES, type DepartmentOption } from "@/lib/public-form-options";
 import { accessRequestKindLabel } from "@/lib/access-request-flow";
-import { SignaturePad } from "@/components/repairs/signature-pad";
+import { SignatureField } from "@/components/public/signature-field";
 import type { AccessRequestKind } from "@prisma/client";
 
 type SystemOption = { id: number; nameTh: string; isOther: boolean; forGrant: boolean; forModify: boolean };
@@ -299,26 +299,8 @@ export function AccessRequestForm({ departments, systemOptions, jobTitleOptions 
 
       <FormSection title="ลายเซ็นผู้ขออนุมัติ">
         <div id="signature" className="space-y-1.5">
-          {signature ? (
-            <div className="flex items-center gap-3 rounded-xl border border-[hsl(var(--svc)/0.3)] bg-[hsl(var(--svc)/0.05)] px-3 py-2.5">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={signature} alt="ลายเซ็นของคุณ" className="h-14 w-32 rounded-lg border border-border bg-white object-contain" />
-              <p className="flex-1 text-xs font-medium text-[hsl(var(--svc))]">เซ็นแล้ว</p>
-              <button type="button" onClick={() => setSignature(null)} className="text-xs font-medium text-muted-foreground underline-offset-2 hover:text-foreground hover:underline">เซ็นใหม่</button>
-            </div>
-          ) : (
-            // กรอบรอบ SignaturePad — เดิมกระดาษขาวลอยอยู่กลางพื้นมืดดูแปลกแยกจากธีมทั้งหน้า มุมแบบ HUD
-            // (corner brackets) ทำให้กระดาษเหมือน "จุดที่ถูกไฟฉายส่อง" ตั้งใจให้เด่นแทนที่จะรู้สึกเป็นจุดพลาด
-            // — ตัว canvas เองยังคง bg-white ไว้เหมือนเดิม (จำเป็นสำหรับความถูกต้องตอนพิมพ์ลงกระดาษจริง)
-            <div className="relative">
-              <span aria-hidden="true" className="pointer-events-none absolute -left-1 -top-1 h-4 w-4 border-l-2 border-t-2 border-[hsl(var(--svc)/0.5)]" />
-              <span aria-hidden="true" className="pointer-events-none absolute -right-1 -top-1 h-4 w-4 border-r-2 border-t-2 border-[hsl(var(--svc)/0.5)]" />
-              <span aria-hidden="true" className="pointer-events-none absolute -bottom-1 -left-1 h-4 w-4 border-b-2 border-l-2 border-[hsl(var(--svc)/0.5)]" />
-              <span aria-hidden="true" className="pointer-events-none absolute -bottom-1 -right-1 h-4 w-4 border-b-2 border-r-2 border-[hsl(var(--svc)/0.5)]" />
-              <SignaturePad onSave={setSignature} />
-            </div>
-          )}
-          {errors.signature && <p role="alert" className="text-xs text-destructive">{errors.signature}</p>}
+          <SignatureField onChange={setSignature} invalid={!!errors.signature} />
+          {errors.signature && <p role="alert" className="nxsf-err">{errors.signature}</p>}
         </div>
       </FormSection>
 

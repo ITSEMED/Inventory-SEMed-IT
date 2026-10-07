@@ -1,7 +1,7 @@
 "use client";
 
 import { Laptop, Monitor, Tablet, Tv, Printer, Smartphone, Package, Check, type LucideIcon } from "lucide-react";
-import { formatDate, cn } from "@/lib/utils";
+import { formatDate } from "@/lib/utils";
 import type { LoanDeviceIconKey } from "@/lib/utils/loan-device-label";
 
 export type LoanableAsset = {
@@ -28,82 +28,47 @@ const ICON: Record<LoanDeviceIconKey, LucideIcon> = {
 };
 
 /**
- * เลือกอุปกรณ์ได้หลายชิ้นด้วยการ์ด checkbox — ใช้ checkbox จริงซ่อนไว้ใต้ label เพื่อ keyboard navigation
+ * เลือกอุปกรณ์ได้หลายชิ้น — เครื่องละแถว กดได้ทั้งแถว (ธีม nx · .nxsf-lend ใน components/public/nx-public.css
+ * แบบ: docs/mockups/service-parts-nx-minimal.html แบบ A ผู้ใช้เลือก 2569-10-07)
+ * ช่องติ๊กจริงซ่อนอยู่ใต้แถวเพื่อให้ใช้คีย์บอร์ดได้ สถานะเลือกแสดงด้วยกล่องติ๊ก + ขอบ ไม่ใช่สีอย่างเดียว
  * เครื่องที่ติดจองยังเลือกได้ ไม่ disable — การเช็คชนจริงทำฝั่ง server ตอน submit ต่อเครื่อง
  */
 export function LoanDevicePicker({
   assets, value, onToggle,
 }: { assets: LoanableAsset[]; value: Set<number>; onToggle: (id: number) => void }) {
   if (assets.length === 0) {
-    return (
-      <p className="rounded-xl border border-border bg-foreground/[0.02] px-3 py-6 text-center text-sm text-muted-foreground">
-        ตอนนี้ยังไม่มีอุปกรณ์ที่เปิดให้ยืม — กรุณาติดต่อฝ่าย IT โดยตรง
-      </p>
-    );
+    return <p className="nxsf-none">ตอนนี้ยังไม่มีอุปกรณ์ที่เปิดให้ยืม ติดต่อฝ่าย IT โดยตรง</p>;
   }
 
   return (
-    /* base grid-cols-1 ต้องมีเสมอ — เดิมมีแต่ grid-cols-2 ตายตัว ที่ 412px การ์ดเหลือ ~160px
-       ชื่ออุปกรณ์ห่อ 3-4 บรรทัด (DESIGN.md §5 "grid ที่ไม่มี base") */
-    <div role="group" aria-label="อุปกรณ์ที่ต้องการยืม (เลือกได้มากกว่า 1 ชิ้น)" className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+    <ul role="group" aria-label="อุปกรณ์ที่ต้องการยืม (เลือกได้มากกว่า 1 ชิ้น)" className="nxsf-lend">
       {assets.map((a) => {
         const Icon = ICON[a.iconKey];
-        const selected = value.has(a.id);
         return (
-          <label
-            key={a.id}
-            className={cn(
-              "flex cursor-pointer flex-col rounded-xl border p-3 transition-colors",
-              "focus-within:ring-2 focus-within:ring-primary/40",
-              selected ? "border-primary bg-primary/[0.07]" : "border-border bg-foreground/[0.02] hover:border-primary/40"
-            )}
-          >
-            <input
-              type="checkbox"
-              checked={selected}
-              onChange={() => onToggle(a.id)}
-              className="sr-only"
-            />
-            <span className="mb-2 flex h-14 items-center justify-center overflow-hidden rounded-lg bg-foreground/[0.04]">
-              {a.imageUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={a.imageUrl} alt="" className="h-full w-full object-cover" />
-              ) : (
-                <Icon className="h-6 w-6 text-muted-foreground" aria-hidden="true" />
-              )}
-            </span>
-            {/* กล่องติ๊กที่มองเห็นจริง — input จริงเป็น sr-only (คงไว้เพื่อ keyboard/AT) เดิมสถานะ "เลือกแล้ว"
-                สื่อด้วยสีขอบ/พื้นอย่างเดียว ซึ่งแทบมองไม่ออกในโหมดมืดและผิดกฎ "ห้ามสื่อสถานะด้วยสีอย่างเดียว"
-                แพตเทิร์นเดียวกับ access-request-form.tsx (rounded-[5px] ตายตัว ไม่ใช้ --radius ที่กลมจน
-                ดูเป็น radio) */}
-            <span className="mb-1 flex items-center gap-2">
-              <span
-                aria-hidden="true"
-                className={cn(
-                  "flex h-5 w-5 shrink-0 items-center justify-center rounded-[5px] border transition-colors",
-                  selected ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background/60"
+          <li key={a.id}>
+            <label>
+              <input type="checkbox" checked={value.has(a.id)} onChange={() => onToggle(a.id)} />
+              <i aria-hidden="true"><Check strokeWidth={2.4} /></i>
+              <span className="pic" aria-hidden="true">
+                {a.imageUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={a.imageUrl} alt="" />
+                ) : (
+                  <Icon strokeWidth={1.7} />
                 )}
-              >
-                {selected && <Check className="h-3.5 w-3.5" />}
               </span>
-              <span className="min-w-0 flex-1 text-sm font-bold text-foreground">{a.label}</span>
-            </span>
-            {a.sublabel && <span className="mt-0.5 text-xs text-muted-foreground">{a.sublabel}</span>}
-            <span className="mt-1.5 flex flex-wrap items-center gap-1.5">
-              {a.bookedUntil ? (
-                <span className="rounded px-1.5 py-0.5 text-2xs font-semibold text-warm bg-warm/15">
-                  ติดจองถึง {formatDate(a.bookedUntil)}
+              <span className="tx">
+                <b>{a.label}</b>
+                {a.sublabel && <small>{a.sublabel}</small>}
+                <span className="st">
+                  {a.bookedUntil ? <span className="busy">ติดจองถึง {formatDate(a.bookedUntil)}</span> : <span>ว่าง</span>}
+                  <code>{a.assetId}</code>
                 </span>
-              ) : (
-                <span className="rounded bg-primary/15 px-1.5 py-0.5 text-2xs font-semibold text-primary">
-                  ว่าง
-                </span>
-              )}
-              <span className="font-mono text-2xs text-muted-foreground">{a.assetId}</span>
-            </span>
-          </label>
+              </span>
+            </label>
+          </li>
         );
       })}
-    </div>
+    </ul>
   );
 }

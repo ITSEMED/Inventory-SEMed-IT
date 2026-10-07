@@ -129,3 +129,96 @@ export function StockItemPicker({
     </div>
   );
 }
+
+/**
+ * ตัวเลือกของจากคลังแบบธีม nx — ใช้ในฟอร์มเบิกสาธารณะ (.nxsf-stock / .nxsf-menu ใน components/public/nx-public.css)
+ * พฤติกรรมเดียวกับ StockItemPicker ข้างบน (เลือกจากคลัง หรือพิมพ์ชื่อแล้วกดยืนยันขอของนอกคลัง)
+ * ต่างกันที่หน้าตา และตายตัวสำหรับหน้าสาธารณะ: เลือกของหมดไม่ได้ ไม่บอกยอดคงเหลือ
+ */
+export function NxStockItemPicker({ items, value, onChange, label }: {
+  items: PickItem[];
+  value: PickValue;
+  onChange: (v: PickValue) => void;
+  /** ชื่อของช่องสำหรับโปรแกรมอ่านจอ (แต่ละแถวของฟอร์มมีช่องนี้ของตัวเอง) */
+  label: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const wrapRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    function onDoc(e: MouseEvent) {
+      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) setOpen(false);
+    }
+    document.addEventListener("mousedown", onDoc);
+    return () => document.removeEventListener("mousedown", onDoc);
+  }, []);
+
+  const raw = value.itemDescription.trim();
+  const q = raw.toLowerCase();
+  const byStockThenName = (a: PickItem, b: PickItem) => (b.inStock ? 1 : 0) - (a.inStock ? 1 : 0) || a.name.localeCompare(b.name);
+  // เลือกแล้ว (ชื่อในช่องคือรายการที่เลือก) เปิดรายการอีกครั้งให้เห็นทั้งคลัง ไม่กรองเหลือรายการเดียว
+  const filtering = q !== "" && value.stockItemId == null;
+  const matches = (filtering
+    ? items.filter((it) => it.name.toLowerCase().includes(q) || (it.category ?? "").toLowerCase().includes(q))
+    : items
+  ).slice().sort(byStockThenName).slice(0, 30);
+  const exact = items.some((it) => it.name.toLowerCase() === q);
+  const showConfirm = raw !== "" && !exact && !value.custom;
+  const chosen = value.stockItemId != null || value.custom;
+
+  return (
+    <div ref={wrapRef} className="nxsf-stock">
+      <input
+        className="nxsf-in" aria-label={label} role="combobox" aria-expanded={open} aria-autocomplete="list" autoComplete="off"
+        value={value.itemDescription}
+        onChange={(e) => { onChange({ stockItemId: null, itemDescription: e.target.value, custom: false }); setOpen(true); }}
+        onFocus={() => setOpen(true)}
+        onKeyDown={(e) => { if (e.key === "Escape") setOpen(false); }}
+        placeholder="เลือกจากคลัง หรือพิมพ์ชื่อของ"
+      />
+      <span className="end">
+        {value.stockItemId != null && <Check className="ok" aria-hidden="true" />}
+        {value.custom && <span className="tag">นอกคลัง</span>}
+        {value.itemDescription ? (
+          <button type="button" aria-label="ล้างช่องนี้" onClick={() => { onChange({ stockItemId: null, itemDescription: "", custom: false }); setOpen(false); }}>
+            <X aria-hidden="true" />
+          </button>
+        ) : (
+          <button type="button" tabIndex={-1} aria-hidden="true" onClick={() => setOpen((o) => !o)}>
+            <ChevronDown aria-hidden="true" />
+          </button>
+        )}
+      </span>
+
+      {open && (
+        <div className="nxsf-menu" role="listbox" aria-label="ของในคลัง">
+          {showConfirm && (
+            <button type="button" className="new" onClick={() => { onChange({ stockItemId: null, itemDescription: raw, custom: true }); setOpen(false); }}>
+              <span>
+                <b>ขอ “{raw}”</b>
+                <small>ไม่มีในคลัง ฝ่าย IT จัดหาหรือรับเข้าก่อนจ่าย</small>
+              </span>
+              <PackagePlus aria-hidden="true" />
+            </button>
+          )}
+          {matches.length === 0 && !showConfirm && <p>ไม่มีของในคลัง พิมพ์ชื่อของที่ต้องการได้เลย</p>}
+          {matches.map((it) => (
+            <button
+              type="button" key={it.id} role="option" aria-selected={it.id === value.stockItemId} disabled={!it.inStock}
+              onClick={() => { onChange({ stockItemId: it.id, itemDescription: it.name, custom: false }); setOpen(false); }}
+            >
+              <span>
+                <b>{it.name}</b>
+                {it.category && <small>{it.category}</small>}
+              </span>
+              {it.id === value.stockItemId ? <Check aria-hidden="true" /> : !it.inStock ? <em>ของหมด</em> : null}
+            </button>
+          ))}
+        </div>
+      )}
+      {!chosen && value.itemDescription && !open && (
+        <p className="nxsf-help">ยังไม่ได้เลือก กดที่ช่องแล้วเลือกจากคลัง หรือกด “ขอ …” ถ้าไม่มีในคลัง</p>
+      )}
+    </div>
+  );
+}

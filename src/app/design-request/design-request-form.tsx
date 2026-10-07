@@ -238,7 +238,8 @@ export function DesignRequestForm({ departments, employees, workTypes }: DesignR
         <p className="mt-1.5 text-xs text-muted-foreground">วันที่นี้คือความต้องการเบื้องต้น — ฝ่ายกราฟิกจะยืนยันวันส่งจริงหลังรับงาน</p>
       </Field>
 
-      <Field size="lg" id="f-attach" label={`แนบไฟล์อ้างอิง/โลโก้ (ไม่บังคับ · สูงสุด ${MAX_FILES} รูป)`}>
+      <Field size="lg" id="f-attach" label={`รูปอ้างอิงหรือโลโก้ (ไม่บังคับ · สูงสุด ${MAX_FILES} รูป)`}>
+        {/* กล่องเดียวกับฟอร์มแจ้งปัญหา (.nxsf-drop ใน nx-public.css) — แบบ A ของ docs/mockups/service-parts-nx-minimal.html */}
         <div
           onDragOver={(e) => { e.preventDefault(); if (files.length < MAX_FILES) setDragOver(true); }}
           onDragLeave={() => setDragOver(false)}
@@ -247,46 +248,33 @@ export function DesignRequestForm({ departments, employees, workTypes }: DesignR
           id="f-attach"
           tabIndex={0}
           aria-label="แนบรูปภาพ — ถ่ายรูป เลือกไฟล์ ลากมาวาง หรือวางจากคลิปบอร์ด"
-          className={cn(
-            "rounded-2xl border border-dashed transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--svc)/0.4)]",
-            dragOver ? "border-[hsl(var(--svc)/0.7)] bg-[hsl(var(--svc)/0.08)]" : "border-border hover:border-[hsl(var(--svc)/0.35)]"
-          )}
+          className={cn("nxsf-drop", dragOver && "over")}
         >
-          {files.length === 0 ? (
-            <label className={cn("flex cursor-pointer flex-col items-center justify-center gap-2 px-4 py-7 text-center", uploading && "pointer-events-none opacity-60")}>
-              <span className="flex h-14 w-14 items-center justify-center rounded-2xl border border-[hsl(var(--svc)/0.25)] bg-[hsl(var(--svc)/0.1)] text-[hsl(var(--svc))]">
-                {uploading ? <Loader2 className="h-7 w-7 animate-spin" /> : <ImagePlus className="h-7 w-7" />}
-              </span>
-              <span className="text-sm font-medium text-foreground">{uploading ? "กำลังอัปโหลด…" : "เพิ่มรูปภาพ"}</span>
-              <span className="text-sm text-muted-foreground"><span className="sm:hidden">แตะเพื่อถ่ายรูป หรือเลือกจากคลังรูปในเครื่อง</span><span className="hidden sm:inline">ลากรูปมาวาง · วางจากคลิปบอร์ด (Ctrl+V) · หรือคลิกเพื่อเลือกไฟล์</span></span>
+          {files.map((f, i) => (
+            <div key={f.path} className="nxsf-ph">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={f.preview} alt={`รูปแนบ ${i + 1}`} />
+              <small>{f.sizeKB}KB</small>
+              <button type="button" className="nxsf-rm" aria-label={`ลบรูปที่ ${i + 1}`} onClick={() => removeFile(f.path)}><X aria-hidden /></button>
+            </div>
+          ))}
+          {files.length < MAX_FILES && (
+            <label className={cn("nxsf-add", uploading && "busy")}>
+              {uploading ? <Loader2 className="spin" aria-hidden /> : <ImagePlus aria-hidden />}
+              {uploading ? "กำลังอัปโหลด…" : files.length ? "เพิ่มรูป" : (
+                <>
+                  <span className="sm:hidden">ถ่ายรูป หรือเลือกรูปจากเครื่อง</span>
+                  <span className="hidden sm:inline">ลากรูปมาวาง วางจากคลิปบอร์ด (Ctrl+V) หรือคลิกเพื่อเลือกไฟล์</span>
+                  <small>โลโก้ ภาพตัวอย่าง หรืองานเดิมที่อยากให้ใกล้เคียง</small>
+                </>
+              )}
               <input type="file" accept="image/*" multiple className="hidden" onChange={(e) => { if (e.target.files) uploadFiles(e.target.files); e.target.value = ""; }} />
             </label>
-          ) : (
-            <div className="p-3">
-              <div className="flex flex-wrap gap-2.5">
-                {files.map((f, i) => (
-                  <div key={f.path} className="group relative h-24 w-24 overflow-hidden rounded-xl border border-[hsl(var(--svc)/0.25)] bg-[hsl(var(--svc)/0.05)]">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={f.preview} alt={`รูปแนบ ${i + 1}`} className="h-full w-full object-cover" />
-                    <span className="absolute inset-x-0 bottom-0 bg-black/55 py-0.5 text-center text-2xs tabular-nums text-white">{f.sizeKB}KB</span>
-                    <button type="button" aria-label={`ลบรูปที่ ${i + 1}`} onClick={() => removeFile(f.path)} className="absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded-full border border-border bg-background/90 text-muted-foreground shadow-sm backdrop-blur-sm transition-colors hover:border-destructive/50 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive/40"><X className="h-3.5 w-3.5" /></button>
-                  </div>
-                ))}
-                {files.length < MAX_FILES && (
-                  <label className={cn("flex h-24 w-24 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-border text-xs text-muted-foreground transition-colors hover:border-[hsl(var(--svc)/0.45)] hover:bg-[hsl(var(--svc)/0.06)] hover:text-[hsl(var(--svc))]", uploading && "pointer-events-none opacity-60")}>
-                    {uploading ? <Loader2 className="h-7 w-7 animate-spin" /> : <ImagePlus className="h-7 w-7" />}
-                    {uploading ? "กำลังอัป…" : "เพิ่มรูป"}
-                    <input type="file" accept="image/*" multiple className="hidden" onChange={(e) => { if (e.target.files) uploadFiles(e.target.files); e.target.value = ""; }} />
-                  </label>
-                )}
-              </div>
-              <p className="mt-2.5 text-sm text-muted-foreground">
-                {files.length}/{MAX_FILES} รูป<span className="hidden sm:inline"> · ลากมาวางหรือกด Ctrl+V เพื่อเพิ่ม</span>
-              </p>
-            </div>
           )}
         </div>
+        {files.length > 0 && <p className="nxsf-help">{files.length} จาก {MAX_FILES} รูป</p>}
       </Field>
+
 
       </section>
 

@@ -15,14 +15,15 @@ interface SignaturePadProps {
  * เพื่อให้ย้ายไปวาดบนกรอบขนาดอื่น (เต็มจอ / หมุนจอ / ปรับขนาดหน้าต่าง) แล้วเส้นไม่หาย
  */
 type Point = { x: number; y: number };
-type Stroke = Point[];
+export type Stroke = Point[];
 
 const INK = "#0f172a";
 /** ความหนาเส้นคิดจากด้านที่สั้นกว่าของกรอบ — กรอบเล็กเส้นบาง กรอบใหญ่เส้นหนาขึ้นตามสัดส่วน */
 const strokeWidthFor = (w: number, h: number) => Math.max(2, Math.min(w, h) * 0.008);
 
-/** พื้นที่วาดจริง — ปรับขนาดตามกล่องแม่ × devicePixelRatio และวาดเส้นใหม่ทุกครั้งที่ขนาดเปลี่ยน */
-function SignatureCanvas({
+/** พื้นที่วาดจริง — ปรับขนาดตามกล่องแม่ × devicePixelRatio และวาดเส้นใหม่ทุกครั้งที่ขนาดเปลี่ยน
+ *  (export ให้ components/public/signature-field.tsx ของฟอร์มสาธารณะใช้ตัวเดียวกัน) */
+export function SignatureCanvas({
   strokes,
   onStrokesChange,
   className,
@@ -138,7 +139,7 @@ function SignatureCanvas({
 }
 
 /** แปลงเส้นเป็น PNG ขนาดคงที่ เพื่อให้ไฟล์ที่บันทึกมีขนาดเท่ากันเสมอไม่ว่าเซ็นบนจอไหน */
-function strokesToDataUrl(strokes: Stroke[], width = 1000, height = 400): string | null {
+export function strokesToDataUrl(strokes: Stroke[], width = 1000, height = 400): string | null {
   if (strokes.length === 0) return null;
   const canvas = document.createElement("canvas");
   canvas.width = width;

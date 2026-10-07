@@ -10,7 +10,7 @@ import { Select } from "@/components/ui/select";
 import { Combobox } from "@/components/ui/combobox";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Field } from "@/components/ui/field";
-import { SignaturePad } from "@/components/repairs/signature-pad";
+import { SignatureField } from "@/components/public/signature-field";
 import { usePageExitGuard } from "@/hooks/use-page-exit-guard";
 import { LoanDevicePicker, type LoanableAsset } from "./loan-device-picker";
 import { departmentLabel, departmentIdForEmployee, DEPARTMENT_PLACEHOLDER_OPTIONAL, type DepartmentOption, type EmployeeOption } from "@/lib/public-form-options";
@@ -146,12 +146,9 @@ export function LoanRequestForm({ assets, departments, employees }: { assets: Lo
       <h2>อุปกรณ์ที่ต้องการยืม <small>เลือกได้มากกว่า 1 ชิ้น</small></h2>
       <div id="f-assets">
         <LoanDevicePicker assets={assets} value={assetIds} onToggle={toggleAsset} />
-        {assetIds.size > 0 && (
-          <p className="mt-2 text-xs text-[hsl(var(--svc))]">
-            เลือกแล้ว {assetIds.size} เครื่อง: {assets.filter((a) => assetIds.has(a.id)).map((a) => a.label).join(", ")}
-          </p>
-        )}
-        {errors.assets && <p role="alert" className="mt-2 text-sm text-destructive">{errors.assets}</p>}
+        {assetIds.size > 0 && <p className="nxsf-picked" aria-live="polite">เลือกแล้ว <b>{assetIds.size} เครื่อง</b></p>}
+        {errors.assets && <p role="alert" className="nxsf-err">{errors.assets}</p>}
+        <p className="nxsf-help">เครื่องที่ติดจองยังเลือกได้ ฝ่าย IT ตรวจวันที่ชนกันตอนอนุมัติ</p>
       </div>
 
       </section>
@@ -176,18 +173,9 @@ export function LoanRequestForm({ assets, departments, employees }: { assets: Lo
         <div id="f-endDate"><Field label="วันที่คืน" error={errors.endDate}><DatePicker value={endDate} onChange={setEndDate} min={startDate || todayISO()} /></Field></div>
       </div>
 
-      <div className="rounded-xl border border-border bg-foreground/[0.02] p-3">
-        <p className="mb-2 text-xs font-semibold text-foreground">ลายเซ็นผู้ยืม (ไม่บังคับ)</p>
-        {signature ? (
-          <div className="flex items-center gap-3 rounded-xl border border-[hsl(var(--svc)/0.3)] bg-[hsl(var(--svc)/0.05)] px-3 py-2">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={signature} alt="ลายเซ็น" className="h-12 w-28 rounded-lg border border-border bg-white object-contain" />
-            <span className="flex-1 text-xs text-[hsl(var(--svc))]">เซ็นแล้ว</span>
-            <button type="button" onClick={() => setSignature(null)} className="text-xs text-muted-foreground hover:text-foreground">เซ็นใหม่</button>
-          </div>
-        ) : (
-          <SignaturePad onSave={setSignature} />
-        )}
+      <div className="nxsf-f">
+        <span className="nxsf-lb">ลายเซ็นผู้ยืม <small>ไม่บังคับ</small></span>
+        <SignatureField onChange={setSignature} />
       </div>
 
       </section>

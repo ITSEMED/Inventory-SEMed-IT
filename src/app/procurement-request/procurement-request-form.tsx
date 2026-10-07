@@ -12,7 +12,8 @@ import { focusFirstError } from "@/lib/focus-first-error";
 import { Combobox } from "@/components/ui/combobox";
 import { DatePicker } from "@/components/ui/date-picker";
 import { type PickItem } from "@/components/procurement/stock-item-picker";
-import { ItemRowsEditor, blankItemRow, type ProcItemDraft } from "@/app/(main)/procurement/item-rows-editor";
+import { blankItemRow, type ProcItemDraft } from "@/app/(main)/procurement/item-rows-editor";
+import { RequestItemRows } from "./request-item-rows";
 import { validateItems } from "@/lib/procurement";
 import { usePageExitGuard } from "@/hooks/use-page-exit-guard";
 import { departmentLabel, departmentIdForEmployee, DEPARTMENT_PLACEHOLDER, type DepartmentOption, type EmployeeOption } from "@/lib/public-form-options";
@@ -205,8 +206,8 @@ export function ProcurementRequestForm({ departments, stockItems, employees }: {
       <section className="nxsf-sec">
       <h2>รายการที่ขอ</h2>
       <Field size="lg" id="items" label="อุปกรณ์ที่ต้องการ" required error={errors.items}>
-        <ItemRowsEditor value={items} onChange={setItems} stockItems={stockItems} showCategory={false} showOldAsset={false} disallowOutOfStock maxRows={10} />
-        <p className="mt-1 text-xs text-muted-foreground">เลือกจากคลังที่มี หรือพิมพ์ชื่อของที่ไม่มีในคลังแล้วกดยืนยัน · ขอหลายอย่างในใบเดียวได้</p>
+        <RequestItemRows value={items} onChange={setItems} stockItems={stockItems} maxRows={10} />
+        <p className="nxsf-help">เลือกจากคลัง หรือพิมพ์ชื่อของที่ไม่มีในคลังแล้วกด “ขอ …” · ขอหลายอย่างในใบเดียวได้</p>
       </Field>
 
       <Field size="lg" id="neededByDate" label="ต้องการใช้ภายในวันที่">
