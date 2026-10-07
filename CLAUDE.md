@@ -590,7 +590,7 @@ Single-context: root `CONTEXT.md` + `docs/adr/`. See `docs/agents/domain.md`.
 - ฟอร์มแจ้งซ่อมที่ผูกเครื่อง (ของรอบ 20) ทดสอบผ่านหน้าจอครบแล้ว: กรอกจนส่งที่ 360px, แถว "เครื่องที่แจ้ง" ในหน้ารายละเอียดคำร้อง (1440 และ 360) และในใบรับแจ้ง PDF, หน้า `/track` ไม่หลุดชื่อหรือรหัสเครื่อง · ผู้ใช้ยืนยันว่าแถวเครื่องขึ้นในข้อความ Discord · ใบรับแจ้ง PDF: แถวเบอร์ติดต่อพิมพ์เฉพาะใบที่มีเบอร์ และช่องความเร่งด่วนเปลี่ยนเป็น "ความสำคัญ" ใช้ป้ายที่แอดมินตั้ง · ลบ `components/pm/pm-table.tsx` (ไม่มีใครใช้) แล้ว
 
 **งานถัดไป (ยังธีมเดิม ยังไม่มี mockup ยังไม่ได้อ่านโค้ด)**
-1. หน้าย่อยของ `/software` ที่ยังธีมเดิม: `/software/compliance`, `/software/register` (+ `[registrationNo]`) และหน้าต่าง `software-form-dialog`, `license-keys-dialog` (ยังไม่ได้ใส่ `NX_DIALOG`)
+1. **อ่าน `docs/handoff-software.md` ก่อน** (handoff เฉพาะหมวดลิขสิทธิ์ซอฟต์แวร์ เขียน 2569-10-07) — หน้าย่อยของ `/software` ที่ยังธีมเดิม: `/software/compliance`, `/software/register` (+ `[registrationNo]`) และหน้าต่าง `software-form-dialog`, `license-keys-dialog` (ยังไม่ได้ใส่ `NX_DIALOG`)
 1. หมวดทะเบียนอุปกรณ์มี session อื่นทำอยู่ (mockup `assets-list-nx-minimal*`) เช็ก `ListAgents`/`git log` ก่อนแตะ · แล้วคลัง & เบิก-ยืม → …
 2. ตัวแก้ไขลากวางของ `/kpi/settings` และ `/settings/access-approval` ยังธีมเดิม ใช้ `nxpf-` เป็นต้นแบบ · หน้าสาธารณะที่เหลือ (`/report-issue`, `/track`, `/service`, `/kb/[token]` ฯลฯ) ยังธีมเดิมทั้งหมด
 
