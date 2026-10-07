@@ -27,7 +27,7 @@ type Category = { id: number; code: string; nameTh: string };
 
 const NUMERIC_ONLY = /^\d+$/;
 
-export function NewStockItem({ categories, brands = [], units = [], locations = [], variantLabels = [] }: { categories: Category[]; brands?: string[]; units?: string[]; locations?: string[]; variantLabels?: string[] }) {
+export function NewStockItem({ categories, brands = [], units = [], locations = [], variantLabels = [], triggerClassName }: { /** หน้าในธีม nx ส่งคลาสปุ่มของธีมมาแทน (ปุ่มกลางถูก reset ของ .nasx ล้างกรอบ) */ triggerClassName?: string; categories: Category[]; brands?: string[]; units?: string[]; locations?: string[]; variantLabels?: string[] }) {
   const [open, setOpen] = useState(false);
   const [pending, startTransition] = useTransition();
   const [name, setName] = useState("");
@@ -91,9 +91,13 @@ export function NewStockItem({ categories, brands = [], units = [], locations = 
 
   return (
     <>
-      <Button variant="primary" size="sm" className="gap-1.5 text-xs" onClick={() => setOpen(true)}>
-        <Plus className="h-3.5 w-3.5" /> เพิ่มรายการ
-      </Button>
+      {triggerClassName ? (
+        <button type="button" className={triggerClassName} onClick={() => setOpen(true)}><Plus aria-hidden="true" />เพิ่มรายการ</button>
+      ) : (
+        <Button variant="primary" size="sm" className="gap-1.5 text-xs" onClick={() => setOpen(true)}>
+          <Plus className="h-3.5 w-3.5" /> เพิ่มรายการ
+        </Button>
+      )}
       <Dialog open={open} onOpenChange={(v) => { if (!pending) guardClose(v, setOpen); }}>
         <DialogContent>
           <DialogHeader>

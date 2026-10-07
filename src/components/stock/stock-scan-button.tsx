@@ -16,13 +16,17 @@ const BarcodeScanner = dynamic(() => import("@/components/scan/barcode-scanner")
  * ปุ่ม "สแกน" บนหน้าคลัง — เปิด BarcodeScanner ตัวเดียวกับหน้า /scan ใน dialog
  * ต้องให้ Dialog ถอด component ออกตอนปิด (พฤติกรรมปกติของ Radix) กล้องจะได้ถูกปิดตาม cleanup ของ scanner
  */
-export function StockScanButton() {
+export function StockScanButton({ triggerClassName }: { /** หน้าในธีม nx ส่งคลาสปุ่มของธีมมาแทน */ triggerClassName?: string } = {}) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button variant="outline" size="sm" className="gap-1.5 text-xs" onClick={() => setOpen(true)}>
-        <ScanLine className="h-3.5 w-3.5" aria-hidden="true" /> สแกน
-      </Button>
+      {triggerClassName ? (
+        <button type="button" className={triggerClassName} aria-label="สแกนบาร์โค้ด" onClick={() => setOpen(true)}><ScanLine aria-hidden="true" /><span>สแกน</span></button>
+      ) : (
+        <Button variant="outline" size="sm" className="gap-1.5 text-xs" onClick={() => setOpen(true)}>
+          <ScanLine className="h-3.5 w-3.5" aria-hidden="true" /> สแกน
+        </Button>
+      )}
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-w-md">
           <DialogHeader>

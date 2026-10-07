@@ -1,14 +1,12 @@
-import Link from "next/link";
 import { unstable_cache } from "next/cache";
-import { FileBarChart, Building2 } from "lucide-react";
 import { PageShell } from "@/components/layout/page-shell";
 import { StockSubnav } from "@/components/layout/module-subnavs";
+import { NxFx } from "@/components/nx/nx-fx";
+import { nxFontVars } from "@/styles/nx-fonts";
 import { prisma } from "@/lib/prisma";
-import { type StockRow } from "@/components/stock/stock-table";
-import { StockDashboard, type StockStats, type StockIssueRow, type StockLists } from "@/components/stock/stock-dashboard";
-import { StockScanButton } from "@/components/stock/stock-scan-button";
-import { type RestockItem } from "@/components/stock/restock-banner";
-import { formatCurrency, formatDate, todayISOInThailand } from "@/lib/utils";
+import { StockNxView, type StockMoveRow } from "@/components/stock/stock-nx-view";
+import type { StockRow } from "@/lib/stock/stock-view.pure";
+import { formatDate } from "@/lib/utils";
 import { getStockBrands, getStockUnits, getStockLocations, getStockVariantLabels } from "@/lib/lookups";
 import { buildReorderRows } from "@/lib/stock-reorder";
 import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
@@ -25,10 +23,7 @@ const UNIT_PRESETS = ["ชิ้น", "กล่อง", "ม้วน", "แพ
 // กันตัวเลขคงคลังค้างนานเกินไปหลังมีคนเบิก/รับของ
 const getCachedStockData = unstable_cache(
   async () => {
-    // ต้นเดือนตามเวลาไทย (เทียบกับ createdAt ซึ่งเป็นเวลาจริง) — Vercel เป็น UTC ถ้าใช้เที่ยงคืนของเครื่องจะเหลื่อมไป 7 ชั่วโมง
-    const monthStart = new Date(`${todayISOInThailand().slice(0, 7)}-01T00:00:00+07:00`);
-
-    const [items, departments, categories, employees, sites, issueTxns, monthTxns, vendors, latestReceives, pendingItems] = await Promise.all([
+    const [items, departments, categories, employees, sites, recentTxns, vendors, latestReceives, pendingItems] = await Promise.all([
       prisma.stockItem.findMany({
         where: { isActive: true },
         include: { category: { select: { nameTh: true } } },
@@ -38,22 +33,18 @@ const getCachedStockData = unstable_cache(
       prisma.assetCategory.findMany({ select: { id: true, code: true, nameTh: true }, orderBy: { code: "asc" } }),
       prisma.employee.findMany({ where: { isActive: true }, select: { id: true, fullName: true, department: { select: { name: true } } }, orderBy: { fullName: "asc" } }),
       prisma.site.findMany({ select: { id: true, code: true, name: true }, orderBy: { code: "asc" } }),
-      // ดึงชุดเดียว 100 รายการ — แท็บ "ประวัติเบิกจ่าย" ใช้ทั้งชุด ส่วนการ์ด "การเบิกจ่ายล่าสุด" ตัดเอา 10 แรก
-      // (ประวัติเต็มระบบอยู่ที่ /movements ซึ่งมี pagination อยู่แล้ว ไม่ต้องทำซ้ำที่นี่)
+      // รับ-จ่ายล่าสุดทุกชนิด (รับเข้า จ่ายออก คืน ปรับยอด) — มุมมอง "รับ-จ่ายล่าสุด" · ประวัติเต็มอยู่ที่ /movements ซึ่งแบ่งหน้าอยู่แล้ว
       prisma.stockTransaction.findMany({
-        where: { txnType: "issue" },
         orderBy: { createdAt: "desc" },
-        take: 100,
-        include: {
+        take: 40,
+        select: {
+          id: true, txnType: true, quantity: true, issueType: true, txnDate: true, recipientName: true, recipientOrg: true, stockItemId: true,
           stockItem: { select: { name: true, unit: true } },
           employee: { select: { fullName: true } },
           department: { select: { name: true } },
+          vendor: { select: { name: true } },
           createdAsset: { select: { assetId: true } },
         },
-      }),
-      prisma.stockTransaction.findMany({
-        where: { txnType: "issue", createdAt: { gte: monthStart } },
-        select: { issueType: true, quantity: true, stockItem: { select: { name: true, unit: true } } },
       }),
       prisma.vendor.findMany({ select: { name: true }, orderBy: { name: "asc" } }),
       // ร้านที่ซื้อล่าสุดต่อรายการ — ให้ DB คัดแถว receive ล่าสุดของแต่ละ stockItemId มาให้เลย (distinct
@@ -89,7 +80,20 @@ const getCachedStockData = unstable_cache(
     const itemsSafe = items.map((i) => ({ ...i, warrantyEnd: i.warrantyEnd ? i.warrantyEnd.toISOString().slice(0, 10) : null }));
     // Decimal → number ตรงนี้ด้วย เหตุผลเดียวกับ warrantyEnd (JSON round-trip ของ unstable_cache)
     const latestReceivesSafe = latestReceives.map((t) => ({ ...t, unitPrice: t.unitPrice != null ? Number(t.unitPrice) : null }));
-    return { items: itemsSafe, departments, categories, employees, sites, issueTxns, monthTxns, vendors, latestReceives: latestReceivesSafe, pendingItems };
+    // วันที่จัดรูปเป็นข้อความตรงนี้ (เวลาไทย) — ค่าที่ออกจากฟังก์ชันแคชต้องเป็น JSON ล้วน
+    const moves: StockMoveRow[] = recentTxns.map((t) => ({
+      id: t.id,
+      type: t.txnType,
+      quantity: t.quantity,
+      unit: t.stockItem?.unit ?? "",
+      itemId: t.stockItemId,
+      itemName: t.stockItem?.name ?? "รายการที่ถูกลบ",
+      detail: (t.txnType === "issue"
+        ? [t.issueType === "customer" ? `ให้ลูกค้า ${t.recipientOrg ?? ""}`.trim() : "ใช้ในองค์กร", t.employee?.fullName ?? t.recipientName, t.department?.name, t.createdAsset ? `ขึ้นทะเบียนเป็น ${t.createdAsset.assetId}` : null]
+        : [t.vendor?.name, t.employee?.fullName]).filter(Boolean).join(" · "),
+      date: formatDate(t.txnDate),
+    }));
+    return { items: itemsSafe, departments, categories, employees, sites, moves, vendors, latestReceives: latestReceivesSafe, pendingItems };
   },
   ["stock-page-data"],
   { revalidate: 60, tags: [PAGE_CACHE_TAGS.stock] }
@@ -97,7 +101,7 @@ const getCachedStockData = unstable_cache(
 
 export default async function StockPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const { tab } = await searchParams;
-  const [{ items, departments, categories, employees, sites, issueTxns, monthTxns, vendors, latestReceives, pendingItems }, stockBrands, stockUnits, stockLocations, stockVariantLabels] = await Promise.all([
+  const [{ items, departments, categories, employees, sites, moves, vendors, latestReceives, pendingItems }, stockBrands, stockUnits, stockLocations, stockVariantLabels] = await Promise.all([
     getCachedStockData(),
     getStockBrands(),
     getStockUnits(),
@@ -112,7 +116,7 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
   }
 
   // จับกลุ่ม "สินค้าเดียวกัน คนละตัวเลือก (สี/ขนาด)" ด้วย name+brand+model normalize แบบเดียวกับ
-  // ตัวกันสร้างซ้ำใน createStockItem — ใช้นับ siblingCount ติดป้าย "+N ตัวเลือก" ในตาราง ไม่ต้อง query เพิ่ม
+  // ตัวกันสร้างซ้ำใน createStockItem — ใช้นับ siblingCount ติดข้อความ "มีอีก N ตัวเลือก" ในแถว ไม่ต้อง query เพิ่ม
   const productKey = (i: { name: string; brand: string | null; model: string | null }) =>
     `${i.name.trim().toLowerCase()}|${(i.brand ?? "").trim().toLowerCase()}|${(i.model ?? "").trim().toLowerCase()}`;
   const groupSize = new Map<string, number>();
@@ -139,13 +143,7 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
     siblingCount: (groupSize.get(productKey(i)) ?? 1) - 1,
   }));
 
-  const lowCount = rows.filter((r) => r.onHand <= 0 || (r.reorderLevel > 0 && r.onHand <= r.reorderLevel)).length;
-  // แถบ "ต้องเติมสต็อก" — หมดก่อน แล้วค่อยใกล้หมด, เรียงคงเหลือน้อยสุดก่อนในแต่ละกลุ่ม
-  const restockItems: RestockItem[] = rows
-    .filter((r) => r.onHand <= 0 || (r.reorderLevel > 0 && r.onHand <= r.reorderLevel))
-    .map((r) => ({ id: r.id, name: r.name, unit: r.unit, onHand: r.onHand, reorderLevel: r.reorderLevel, status: r.onHand <= 0 ? ("out" as const) : ("low" as const) }))
-    .sort((a, b) => (a.status === b.status ? a.onHand - b.onHand : a.status === "out" ? -1 : 1));
-  // แท็บ "ต้องสั่ง" — ยอดสำหรับเขียน PR (สูตรอยู่ lib/stock-reorder.ts ที่เดียว)
+  // มุมมอง "ต้องสั่ง" — ยอดสำหรับเขียน PR (สูตรอยู่ lib/stock-reorder.ts ที่เดียว)
   const reorder = buildReorderRows(
     items.map((i) => ({ id: i.id, name: i.name, unit: i.unit, onHand: i.onHand, reorderLevel: i.reorderLevel, brand: i.brand, model: i.model, categoryName: i.category?.nameTh ?? null })),
     pendingItems.filter((i) => i.status === "awaiting_stock").map((i) => ({
@@ -155,96 +153,27 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
     })),
     latestReceives.map((t) => ({ stockItemId: t.stockItemId, vendorName: t.vendor?.name ?? null, unitPrice: t.unitPrice })),
   );
-  const employeeOptions = employees.map((e) => ({ id: e.id, fullName: e.fullName, department: e.department?.name ?? null }));
-
-  const inventoryValue = items.reduce((sum, i) => sum + i.onHand * (i.unitPrice ? Number(i.unitPrice) : 0), 0);
-  const issueHistory: StockIssueRow[] = issueTxns.map((t) => ({
-    id: t.id,
-    itemName: t.stockItem?.name ?? "-",
-    quantity: t.quantity,
-    unit: t.stockItem?.unit ?? "",
-    issueType: t.issueType,
-    recipient: t.issueType === "customer" ? (t.recipientOrg ?? "-") : (t.employee?.fullName ?? t.recipientName ?? t.department?.name ?? "-"),
-    createdAssetId: t.createdAsset?.assetId ?? null,
-    txnDate: t.txnDate,
-  }));
-  const recentIssues = issueHistory.slice(0, 10);
-  // เบิกบ่อยเดือนนี้ — รวมจำนวนและนับครั้งต่อรายการ (ตรรกะเดียวกับ byItem ใน /stock/report แต่จำกัดเดือนปัจจุบัน)
-  const issuedMap = new Map<string, { qty: number; times: number }>();
-  for (const t of monthTxns) {
-    const k = t.stockItem?.name ?? "-";
-    const cur = issuedMap.get(k) ?? { qty: 0, times: 0 };
-    issuedMap.set(k, { qty: cur.qty + t.quantity, times: cur.times + 1 });
-  }
-  const topIssued = Array.from(issuedMap.entries())
-    .map(([name, v]) => ({ name, qty: v.qty, times: v.times }))
-    .sort((a, b) => b.qty - a.qty)
-    .slice(0, 5);
-
-  const stats: StockStats = {
-    totalItems: rows.length,
-    lowCount,
-    inventoryValue,
-    monthIssueCount: monthTxns.length,
-    monthCustomer: monthTxns.filter((t) => t.issueType === "customer").length,
-    monthInternal: monthTxns.filter((t) => t.issueType !== "customer").length,
-    recentIssues,
-    pendingIssueCount: pendingItems.filter((i) => i.status === "pending").length,
-    awaitingStockCount: pendingItems.filter((i) => i.status === "awaiting_stock").length,
-    topIssued,
-  };
-
-  // รายการเบื้องหลังตัวเลข (คลิกการ์ด → popup)
-  const itemToStat = (r: StockRow) => ({
-    id: r.id, href: `/stock/${r.id}`,
-    primary: r.name,
-    secondary: [r.categoryName, r.brand].filter(Boolean).join(" · ") || null,
-    meta: `${r.onHand} ${r.unit}`,
-  });
-  const stockLists: StockLists = {
-    all: rows.map(itemToStat),
-    low: rows.filter((r) => r.onHand <= 0 || (r.reorderLevel > 0 && r.onHand <= r.reorderLevel))
-      .map((r) => ({ ...itemToStat(r), badge: r.onHand <= 0 ? "หมด" : "ใกล้หมด" })),
-    value: [...rows].map((r) => ({ r, v: r.onHand * (r.unitPrice ?? 0) }))
-      .sort((a, b) => b.v - a.v)
-      .map(({ r, v }) => ({ ...itemToStat(r), meta: formatCurrency(v) })),
-    issues: recentIssues.map((t) => ({
-      id: t.id,
-      primary: `${t.itemName} −${t.quantity} ${t.unit}`,
-      secondary: `${t.issueType === "customer" ? "ให้ลูกค้า" : "ใช้ในองค์กร"} · ${t.recipient}${t.createdAssetId ? ` → ${t.createdAssetId}` : ""}`,
-      meta: formatDate(t.txnDate),
-      href: t.createdAssetId ? `/assets/item/${t.createdAssetId}` : undefined,
-    })),
-    pending: pendingItems.map((i) => ({
-      id: i.id,
-      primary: `${i.itemDescription} ×${i.quantity}`,
-      secondary: `${i.request.requestNo} · ${i.request.reporterName}${i.request.department ? ` (${i.request.department.name})` : ""}`,
-      meta: i.status === "pending" ? "พร้อมจ่าย" : "รอของเข้า",
-      badge: i.status === "pending" ? "พร้อมจ่าย" : "รอของเข้า",
-      href: `/procurement/${i.request.requestNo}`,
-    })),
-  };
+  const lowCount = reorder.rows.length;
 
   return (
     <PageShell subnav={<StockSubnav />}
       title="คลังอุปกรณ์สิ้นเปลือง"
-      subtitle={`${rows.length} รายการ${lowCount > 0 ? ` · ${lowCount} รายการใกล้หมด/หมด` : ""}`}
+      subtitle={`${rows.length} รายการ${lowCount > 0 ? ` · ${lowCount} รายการต้องสั่ง` : ""}`}
     >
-      <div className="mb-4 flex flex-wrap items-center justify-end gap-2">
-        <StockScanButton />
-        <Link href="/stock/report/by-department" className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card/50 px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground">
-          <Building2 className="h-3.5 w-3.5" /> เบิกรายแผนก / รายคน
-        </Link>
-        <Link href="/stock/report" className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card/50 px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground">
-          <FileBarChart className="h-3.5 w-3.5" /> รายงาน PDF
-        </Link>
+      <div className={nxFontVars}>
+        <div className="nasx">
+          <NxFx />
+          <StockNxView
+            rows={rows} reorder={reorder} moves={moves}
+            pendingReady={pendingItems.filter((i) => i.status === "pending").length}
+            pendingWaiting={pendingItems.filter((i) => i.status === "awaiting_stock").length}
+            initialView={tab === "reorder" ? "order" : tab === "moves" ? "moves" : "shelf"}
+            departments={departments} categories={categories}
+            employees={employees.map((e) => ({ id: e.id, fullName: e.fullName, department: e.department?.name ?? null }))} sites={sites}
+            vendorNames={vendors.map((v) => v.name)} brands={stockBrands} units={unitOptions} locations={stockLocations} variantLabels={stockVariantLabels}
+          />
+        </div>
       </div>
-      <StockDashboard
-        stats={stats} lists={stockLists} rows={rows} restockItems={restockItems} issueHistory={issueHistory}
-        reorder={reorder} initialTab={tab === "reorder" ? "low" : undefined}
-        departments={departments} categories={categories} employees={employeeOptions} sites={sites}
-        vendorNames={vendors.map((v) => v.name)} brands={stockBrands} units={unitOptions} locations={stockLocations} variantLabels={stockVariantLabels}
-      />
     </PageShell>
   );
 }

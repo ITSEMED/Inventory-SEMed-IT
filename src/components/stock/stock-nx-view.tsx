@@ -1,0 +1,445 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import { ArrowDown, ArrowRight, MoreHorizontal, Search } from "lucide-react";
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
+import { useConfirm } from "@/components/ui/use-confirm";
+import { deleteStockTransaction } from "@/lib/actions/stock";
+import { downloadXlsxSingle } from "@/lib/export/xlsx";
+import { formatCurrency, todayISOInThailand } from "@/lib/utils";
+import type { ReorderRow, UnlinkedWaiting } from "@/lib/stock-reorder";
+import {
+  bulletScale, compareStock, countLevels, inventoryValue, matchesStockFilter, stockLevel, stockTarget,
+  STOCK_LEVEL_LABEL, STOCK_SORT_LABEL, type StockFilter, type StockLevel, type StockRow, type StockSort,
+} from "@/lib/stock/stock-view.pure";
+import { NewStockItem } from "./new-stock-item";
+import { EditStockItem } from "./edit-stock-item";
+import { StockRowActions } from "./stock-row-actions";
+import { StockScanButton } from "./stock-scan-button";
+import { ReceiveStockDialog } from "./receive-stock-dialog";
+import "@/styles/nx-theme.css";
+import "./nx-stock.css";
+
+/**
+ * หน้าคลังอุปกรณ์สิ้นเปลืองในธีม nx — แบบ C (docs/mockups/stock-nx-minimal-c.html) + แถบฐานะคลังของแบบ B (ผู้ใช้เลือก 2569-10-08)
+ * แถบฐานะคลัง → ช่องค้นหา → 3 มุมมอง (ของในคลัง · ต้องสั่ง · รับ-จ่ายล่าสุด) · ของหนึ่งอย่างเป็นหนึ่งแถว มีปุ่มจ่าย/รับในแถว
+ * ระดับของ ตัวกรอง การเรียง และสัดส่วนของแท่งมาจาก lib/stock/stock-view.pure.ts · ยอดควรสั่งมาจาก lib/stock-reorder.ts ห้ามคิดเองในไฟล์นี้
+ */
+
+type Dept = { id: number; name: string };
+type Category = { id: number; code: string; nameTh: string };
+type Emp = { id: number; fullName: string; department: string | null };
+type SiteOpt = { id: number; code: string; name: string };
+
+export type StockMoveRow = {
+  id: number;
+  type: "receive" | "issue" | "return" | "adjust";
+  quantity: number;
+  unit: string;
+  itemId: number;
+  itemName: string;
+  /** ผู้รับ / ร้าน / หมายเหตุ รวมเป็นบรรทัดเดียว */
+  detail: string;
+  date: string;
+};
+
+type View = "shelf" | "order" | "moves";
+const PER_PAGE = 25;
+const MOVE_LABEL: Record<StockMoveRow["type"], string> = { receive: "รับเข้า", issue: "จ่ายออก", return: "คืนเข้าคลัง", adjust: "ปรับยอด" };
+const REASON_LABEL: Record<ReorderRow["reason"], string> = { waiting: "มีคนรอ", out: "หมด", low: "ถึงจุดสั่งซื้อ" };
+const REASON_LEVEL: Record<ReorderRow["reason"], StockLevel | "info"> = { waiting: "info", out: "out", low: "low" };
+
+/** แท่งคงเหลือเทียบจุดสั่งซื้อ — มีตัวเลขกำกับใต้แท่งเสมอ ไม่สื่อด้วยสีอย่างเดียว */
+export function StockBullet({ onHand, reorderLevel, unit }: { onHand: number; reorderLevel: number; unit: string }) {
+  const b = bulletScale(onHand, reorderLevel);
+  const target = stockTarget(reorderLevel);
+  return (
+    <>
+      <div className="nxsk-bul" role="img" aria-label={`คงเหลือ ${onHand} ${unit}${reorderLevel > 0 ? ` จุดสั่งซื้อ ${reorderLevel} เป้า ${target}` : " ยังไม่ได้ตั้งจุดสั่งซื้อ"}`}>
+        {b.markPct != null && <span className="z" style={{ width: `${b.markPct}%` }} />}
+        <i style={{ width: `${b.fillPct}%` }} />
+        {b.markPct != null && <u style={{ left: `calc(${b.markPct}% - 1px)` }} />}
+      </div>
+      <div className="nxsk-bl">
+        {reorderLevel > 0
+          ? <><span>จุดสั่งซื้อ <b>{reorderLevel.toLocaleString()}</b></span><span>เป้า <b>{target.toLocaleString()}</b></span></>
+          : <span>ยังไม่ได้ตั้งจุดสั่งซื้อ</span>}
+      </div>
+    </>
+  );
+}
+
+export function StockNxView({
+  rows, reorder, moves, pendingReady, pendingWaiting, initialView,
+  departments, categories, employees, sites, vendorNames, brands, units, locations, variantLabels,
+}: {
+  rows: StockRow[];
+  reorder: { rows: ReorderRow[]; unlinked: UnlinkedWaiting[] };
+  moves: StockMoveRow[];
+  /** คำขอเบิกรายชิ้นที่พร้อมจ่าย / ที่รอของเข้า */
+  pendingReady: number;
+  pendingWaiting: number;
+  initialView: View;
+  departments: Dept[];
+  categories: Category[];
+  employees: Emp[];
+  sites: SiteOpt[];
+  vendorNames: string[];
+  brands: string[];
+  units: string[];
+  locations: string[];
+  variantLabels: string[];
+}) {
+  const router = useRouter();
+  const { confirm, dialog: confirmDialog } = useConfirm();
+  const [, startTransition] = useTransition();
+  const [view, setView] = useState<View>(initialView);
+  // มุมมองเริ่มต้นคือ "มีของ" ไม่ใช่ทั้งหมด (docs/adr/0017) — ของหมดดูได้จากแถบฐานะคลังและปุ่ม "ทั้งหมด"
+  const [filter, setFilter] = useState<StockFilter>("instock");
+  const [category, setCategory] = useState("");
+  const [query, setQuery] = useState("");
+  const [sort, setSort] = useState<StockSort>("need");
+  const [page, setPage] = useState(1);
+  const [picked, setPicked] = useState<Set<number>>(new Set());
+  /** รายการในมุมมองต้องสั่งที่ถูกติ๊กออก (ค่าเริ่มต้น = เลือกทุกรายการที่คิดยอดได้) */
+  const [skipped, setSkipped] = useState<Set<number>>(new Set());
+  const [receiving, setReceiving] = useState<ReorderRow | null>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+
+  // ปุ่มลัด "/" ไปช่องค้นหา (ไม่ทำงานตอนกำลังพิมพ์อยู่ในช่องอื่น)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = document.activeElement;
+      if (e.key !== "/" || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (el instanceof HTMLElement && (/^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName) || el.isContentEditable)) return;
+      e.preventDefault();
+      searchRef.current?.focus();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
+
+  const counts = useMemo(() => countLevels(rows), [rows]);
+  const totalValue = useMemo(() => rows.reduce((s, r) => s + inventoryValue(r), 0), [rows]);
+  const categoryOptions = useMemo(() => [...new Set(rows.map((r) => r.categoryName ?? "ไม่ระบุหมวด"))].sort((a, b) => a.localeCompare(b, "th")), [rows]);
+  const reorderById = useMemo(() => new Map(reorder.rows.map((r) => [r.stockItemId, r])), [reorder.rows]);
+
+  const q = query.trim().toLowerCase();
+  const shown = useMemo(() => rows
+    .filter((r) => matchesStockFilter(r, filter)
+      && (!category || (r.categoryName ?? "ไม่ระบุหมวด") === category)
+      && (!q || [r.name, r.sku, r.barcode, r.brand, r.model, r.variantLabel, r.categoryName, r.location, r.latestVendor].filter(Boolean).join(" ").toLowerCase().includes(q)))
+    .sort(compareStock(sort)), [rows, filter, category, q, sort]);
+  const pages = Math.max(1, Math.ceil(shown.length / PER_PAGE));
+  const current = Math.min(page, pages);
+  const slice = shown.slice((current - 1) * PER_PAGE, current * PER_PAGE);
+  const pickedRows = rows.filter((r) => picked.has(r.id));
+
+  function pickFilter(f: StockFilter) { setFilter((cur) => (cur === f ? "instock" : f)); setView("shelf"); setPage(1); }
+  function togglePick(id: number, on: boolean) { setPicked((cur) => { const n = new Set(cur); if (on) n.add(id); else n.delete(id); return n; }); }
+
+  function exportStock(list: StockRow[]) {
+    downloadXlsxSingle(`stock-${todayISOInThailand()}.xlsx`, "คลังอุปกรณ์", list.map((r) => ({
+      SKU: r.sku ?? "",
+      รายการ: r.name,
+      ยี่ห้อ: r.brand ?? "",
+      รุ่น: r.model ?? "",
+      หมวดหมู่: r.categoryName ?? "",
+      คงเหลือ: r.onHand,
+      หน่วย: r.unit,
+      จุดสั่งซื้อ: r.reorderLevel,
+      ที่จัดเก็บ: r.location ?? "",
+      "ราคา/หน่วย": r.unitPrice ?? "",
+      มูลค่าคงคลัง: r.unitPrice != null ? r.onHand * r.unitPrice : "",
+      ร้านที่ซื้อล่าสุด: r.latestVendor ?? "",
+    })));
+  }
+  /** ใบสำหรับเขียน PR — IT ไม่ได้เปิด PO เอง ส่งรายการให้ฝ่ายจัดซื้อ */
+  function exportPr(list: ReorderRow[]) {
+    if (list.length === 0) { toast.error("ยังไม่ได้เลือกรายการที่จะสั่ง"); return; }
+    downloadXlsxSingle("รายการสำหรับเขียน-PR", "ต้องสั่ง", list.map((r, i) => ({
+      "ลำดับ": i + 1,
+      "รายการ": r.name,
+      "รายละเอียด": r.detail ?? "",
+      // 0 = คำนวณไม่ได้ (ไม่ได้ตั้งจุดสั่งซื้อและไม่มีคนรอ) — เว้นว่างให้กรอกเอง ไม่ใช่ 0 ชิ้น
+      "จำนวนที่สั่ง": r.suggested > 0 ? r.suggested : "",
+      "หน่วย": r.unit,
+      "ราคา/หน่วย (ครั้งล่าสุด)": r.lastUnitPrice ?? "",
+      "รวมโดยประมาณ": r.lastUnitPrice != null && r.suggested > 0 ? r.lastUnitPrice * r.suggested : "",
+      "ร้านที่ซื้อล่าสุด": r.lastVendor ?? "",
+      "เหตุผล": [
+        r.waitingQty > 0 ? `คำขอรอ ${r.waitingQty} ${r.unit} (${r.waitingRequests.map((w) => w.requestNo).join(", ")})` : null,
+        r.onHand <= 0 ? "ของหมด" : r.reorderLevel > 0 && r.onHand <= r.reorderLevel ? `คงเหลือ ${r.onHand} ต่ำกว่าจุดสั่งซื้อ ${r.reorderLevel}` : null,
+      ].filter(Boolean).join(" · "),
+    })));
+  }
+  /** รายการที่เลือกในชั้นวาง → แถวใบขอซื้อ (รายการที่ยังไม่ถึงจุดสั่งซื้อก็ใส่ได้ เว้นจำนวนให้กรอกเอง) */
+  function prRowsOf(list: StockRow[]): ReorderRow[] {
+    return list.map((r) => reorderById.get(r.id) ?? {
+      stockItemId: r.id, name: r.name, detail: [r.brand, r.model, r.variantLabel].filter(Boolean).join(" · ") || null, unit: r.unit,
+      onHand: r.onHand, reorderLevel: r.reorderLevel, waitingQty: 0, waitingRequests: [], suggested: 0, reason: "low" as const,
+      lastVendor: r.latestVendor, lastUnitPrice: r.unitPrice,
+    });
+  }
+
+  async function cancelIssue(m: StockMoveRow) {
+    // ถามให้จบก่อนค่อยเริ่ม transition — เรียก confirm() ใน startTransition แล้วหน้าต่างไม่เปิด (React 19)
+    const ok = await confirm({
+      title: "ยกเลิกรายการเบิกนี้?",
+      description: `จะลบรายการจ่ายออก “${m.itemName}” ${m.quantity} ${m.unit} ออกจากประวัติ และคืนยอด ${m.quantity} ${m.unit} กลับเข้าคลัง`,
+      confirmLabel: "ยกเลิกรายการ",
+    });
+    if (!ok) return;
+    startTransition(async () => {
+      const res = await deleteStockTransaction(m.id);
+      if (res.ok) { toast.success("ยกเลิกรายการเบิกแล้ว — คืนยอดเข้าคลังเรียบร้อย"); router.refresh(); }
+      else toast.error(res.error ?? "เกิดข้อผิดพลาด");
+    });
+  }
+
+  const orderPicked = reorder.rows.filter((r) => r.suggested > 0 && !skipped.has(r.stockItemId));
+  const orderSum = orderPicked.reduce((s, r) => s + r.suggested * (r.lastUnitPrice ?? 0), 0);
+  const filterName: Partial<Record<StockFilter, string>> = { ok: "มีของพอ", low: "ถึงจุดสั่งซื้อ", out: "หมด", noreorder: "ยังไม่ตั้งจุดสั่งซื้อ", all: "ทั้งหมด" };
+  const seg = (k: StockLevel, label: string) => counts[k] > 0 && (
+    <button type="button" className={`nxsk-seg ${k}`} style={{ ["--n" as string]: counts[k] }} aria-pressed={view === "shelf" && filter === k} onClick={() => pickFilter(k)}>
+      <i /><span><b>{counts[k].toLocaleString()}</b>{label}</span>
+    </button>
+  );
+
+  return (
+    <div className="nxsk">
+      {confirmDialog}
+      <div className="nxsk-page nx-enter">
+        <header className="nxsk-head">
+          <div>
+            <h1>คลังอุปกรณ์สิ้นเปลือง</h1>
+            <p>{rows.length.toLocaleString()} รายการในคลัง IT</p>
+          </div>
+          <div className="nxsk-acts">
+            <NewStockItem triggerClassName="nxsk-btn solid" categories={categories} brands={brands} units={units} locations={locations} variantLabels={variantLabels} />
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button type="button" className="nxsk-btn ic" aria-label="เพิ่มเติม"><MoreHorizontal aria-hidden="true" /></button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onSelect={() => exportStock(rows)}>ส่งออก Excel ทั้งคลัง</DropdownMenuItem>
+                <DropdownMenuItem asChild><Link href="/stock/report">รายงานคลัง (PDF)</Link></DropdownMenuItem>
+                <DropdownMenuItem asChild><Link href="/stock/report/by-department">เบิกรายแผนก / รายคน</Link></DropdownMenuItem>
+                <DropdownMenuItem asChild><Link href="/stock/count">นับสต็อก</Link></DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        </header>
+
+        <section className="nxsk-box nxsk-pos" aria-label="ฐานะคลัง">
+          <div className="nxsk-segs">{seg("ok", "มีของพอ")}{seg("low", "ถึงจุดสั่งซื้อ")}{seg("out", "หมด")}</div>
+          <div className="nxsk-side">
+            <div className="nxsk-kv"><small>มูลค่าคงคลัง</small><b>{formatCurrency(totalValue)}</b></div>
+            <button type="button" className="nxsk-kv" aria-pressed={view === "shelf" && filter === "noreorder"} onClick={() => pickFilter("noreorder")}>
+              <small>ยังไม่ตั้งจุดสั่งซื้อ</small><b>{counts.noReorder.toLocaleString()} รายการ</b>
+            </button>
+            <Link className="nxsk-kv" href="/procurement">
+              <small>คำขอเบิกรอจ่าย</small><b>{pendingReady.toLocaleString()} ชิ้น{pendingWaiting > 0 ? ` · รอของ ${pendingWaiting.toLocaleString()}` : ""}</b>
+            </Link>
+          </div>
+        </section>
+
+        <div className="nxsk-find">
+          <Search aria-hidden="true" />
+          <input ref={searchRef} className="nxsk-in" type="search" value={query} onChange={(e) => { setQuery(e.target.value); setView("shelf"); setPage(1); }}
+            placeholder="หาของ: พิมพ์ชื่อ ยี่ห้อ รุ่น หรือที่เก็บ" aria-label="ค้นหารายการในคลัง" aria-keyshortcuts="/" />
+          <kbd aria-hidden="true">/</kbd>
+          <StockScanButton triggerClassName="nxsk-btn" />
+        </div>
+
+        <div className="nxsk-bar">
+          <div className="nx-seg" role="group" aria-label="มุมมอง">
+            <button type="button" aria-pressed={view === "shelf"} onClick={() => setView("shelf")}>ของในคลัง<i>{rows.length.toLocaleString()}</i></button>
+            <button type="button" aria-pressed={view === "order"} onClick={() => setView("order")}>ต้องสั่ง<i>{reorder.rows.length.toLocaleString()}</i></button>
+            <button type="button" aria-pressed={view === "moves"} onClick={() => setView("moves")}>รับ-จ่ายล่าสุด</button>
+          </div>
+          {view === "shelf" && (
+            <div className="nxsk-filters">
+              <button type="button" className="nxsk-pick" aria-pressed={filter === "instock"} onClick={() => { setFilter("instock"); setPage(1); }}>มีของ<i>{(counts.ok + counts.low).toLocaleString()}</i></button>
+              <button type="button" className="nxsk-pick" aria-pressed={filter === "all"} onClick={() => { setFilter("all"); setPage(1); }}>ทั้งหมด<i>{rows.length.toLocaleString()}</i></button>
+              {filter !== "instock" && filter !== "all" && (
+                <button type="button" className="nxsk-clear" onClick={() => { setFilter("instock"); setPage(1); }}>กำลังดู: {filterName[filter]} · ล้าง</button>
+              )}
+              <select className="nxsk-in" value={category} onChange={(e) => { setCategory(e.target.value); setPage(1); }} aria-label="หมวด">
+                <option value="">ทุกหมวด</option>
+                {categoryOptions.map((c) => <option key={c} value={c}>{c}</option>)}
+              </select>
+              <select className="nxsk-in" value={sort} onChange={(e) => { setSort(e.target.value as StockSort); setPage(1); }} aria-label="เรียงตาม">
+                {(Object.keys(STOCK_SORT_LABEL) as StockSort[]).map((s) => <option key={s} value={s}>เรียง: {STOCK_SORT_LABEL[s]}</option>)}
+              </select>
+            </div>
+          )}
+        </div>
+
+        {view === "shelf" && (shown.length === 0 ? (
+          <div className="nxsk-empty">
+            <b>{rows.length === 0 ? "ยังไม่มีรายการในคลัง" : "ไม่พบรายการตามที่ค้นหา"}</b>
+            {rows.length === 0 ? "กดเพิ่มรายการเพื่อเริ่มคุมของชิ้นแรก" : "ลองพิมพ์คำอื่น เปลี่ยนตัวกรอง หรือกดเพิ่มรายการถ้าเป็นของใหม่"}
+          </div>
+        ) : (
+          <>
+            <div className="nxsk-shelf">
+              {slice.map((r) => {
+                const lv = stockLevel(r.onHand, r.reorderLevel);
+                const on = picked.has(r.id);
+                return (
+                  <article key={r.id} className={`nxsk-card ${lv}${on ? " sel" : ""}`}>
+                    <label className="nxsk-chk"><input type="checkbox" checked={on} onChange={(e) => togglePick(r.id, e.target.checked)} aria-label={`เลือก ${r.name}`} /></label>
+                    <div className="nxsk-nm">
+                      <Link href={`/stock/${r.id}`}>{r.name}</Link>
+                      {r.variantLabel && <em>{r.variantLabel}</em>}
+                      <span>{[r.brand, r.model].filter(Boolean).join(" · ") || "ไม่ระบุยี่ห้อ"} · {r.categoryName ?? "ไม่ระบุหมวด"}{r.siblingCount > 0 ? ` · มีอีก ${r.siblingCount} ตัวเลือก` : ""}</span>
+                    </div>
+                    <div className="nxsk-gauge">
+                      <div className="nxsk-gt">
+                        <b>{r.onHand.toLocaleString()}<small>{r.unit}</small></b>
+                        <span className={`nxsk-st ${lv}`}>{STOCK_LEVEL_LABEL[lv]}</span>
+                      </div>
+                      <StockBullet onHand={r.onHand} reorderLevel={r.reorderLevel} unit={r.unit} />
+                    </div>
+                    <div className="nxsk-loc">
+                      {r.location ? r.location : <span className="nxsk-cnt">ยังไม่ระบุที่เก็บ</span>}
+                      <small>{r.unitPrice != null ? `${formatCurrency(r.unitPrice)} / ${r.unit}` : "ยังไม่มีราคา"}</small>
+                    </div>
+                    <StockRowActions
+                      variant="nx" stockItemId={r.id} unit={r.unit} onHand={r.onHand} itemName={r.name} warrantyEnd={r.warrantyEnd}
+                      departments={departments} canConvertToAsset={r.canConvertToAsset} employees={employees} sites={sites} vendorNames={vendorNames}
+                      extraMenuItems={<EditStockItem asMenuItem item={r} categories={categories} brands={brands} units={units} locations={locations} variantLabels={variantLabels} />}
+                    />
+                  </article>
+                );
+              })}
+            </div>
+            {pickedRows.length > 0 && (
+              <div className="nxsk-sel" role="region" aria-label="รายการที่เลือก">
+                <span>เลือกไว้ <b>{pickedRows.length.toLocaleString()}</b> รายการ</span>
+                <div>
+                  <button type="button" className="nxsk-btn sm" onClick={() => exportPr(prRowsOf(pickedRows))}>ส่งออกใบขอซื้อ</button>
+                  <button type="button" className="nxsk-btn sm" onClick={() => exportStock(pickedRows)}>ส่งออก Excel</button>
+                  <button type="button" className="nxsk-btn sm" onClick={() => setPicked(new Set())}>ยกเลิกการเลือก</button>
+                </div>
+              </div>
+            )}
+            {pages > 1 && (
+              <div className="nxsk-pager">
+                <span>{((current - 1) * PER_PAGE + 1).toLocaleString()}–{Math.min(current * PER_PAGE, shown.length).toLocaleString()} จาก {shown.length.toLocaleString()}</span>
+                <div>
+                  <button type="button" className="nxsk-btn sm" disabled={current === 1} onClick={() => setPage(current - 1)}>ก่อนหน้า</button>
+                  <button type="button" className="nxsk-btn sm" disabled={current === pages} onClick={() => setPage(current + 1)}>ถัดไป</button>
+                </div>
+              </div>
+            )}
+          </>
+        ))}
+
+        {view === "order" && (reorder.rows.length === 0 && reorder.unlinked.length === 0 ? (
+          <div className="nxsk-empty"><b>ไม่มีอะไรต้องสั่ง</b>คลังพอและไม่มีคำขอรอของ</div>
+        ) : (
+          <section className="nx-card nxsk-order">
+            <div className="nxsk-oh"><h2>ต้องสั่งรอบนี้</h2><span>ควรสั่ง = เติมให้ถึงเป้า (2 เท่าของจุดสั่งซื้อ) + ที่มีคนรอ</span></div>
+            {reorder.rows.map((r) => {
+              const on = r.suggested > 0 && !skipped.has(r.stockItemId);
+              const lv = REASON_LEVEL[r.reason];
+              return (
+                <div key={r.stockItemId} className="nxsk-orow">
+                  <label className="nxsk-chk">
+                    <input type="checkbox" checked={on} disabled={r.suggested <= 0} aria-label={`เลือกสั่ง ${r.name}`}
+                      onChange={(e) => setSkipped((cur) => { const n = new Set(cur); if (e.target.checked) n.delete(r.stockItemId); else n.add(r.stockItemId); return n; })} />
+                  </label>
+                  <div className="nxsk-nm"><Link href={`/stock/${r.stockItemId}`}>{r.name}</Link>{r.detail && <span>{r.detail}</span>}</div>
+                  <div className="why">
+                    <span className={`nxsk-st ${lv === "info" ? "none" : lv}`}>{REASON_LABEL[r.reason]}</span> · เหลือ {r.onHand.toLocaleString()} {r.unit}
+                    {r.reorderLevel > 0 ? ` จุดสั่งซื้อ ${r.reorderLevel.toLocaleString()}` : ""}
+                    {r.waitingQty > 0 ? ` · คำขอรอ ${r.waitingQty.toLocaleString()} ${r.unit} (${r.waitingRequests.map((w) => w.requestNo).join(", ")})` : ""}
+                  </div>
+                  <div className="q">{r.suggested > 0 ? <><b>{r.suggested.toLocaleString()}</b> {r.unit}<small>ควรสั่ง</small></> : <small>ยังไม่ได้ตั้งจุดสั่งซื้อ จึงคิดยอดให้ไม่ได้</small>}</div>
+                  <div className="p">
+                    {r.suggested > 0 && r.lastUnitPrice != null
+                      ? <>{formatCurrency(r.suggested * r.lastUnitPrice)}<small>{formatCurrency(r.lastUnitPrice)} / {r.unit}{r.lastVendor ? ` · ${r.lastVendor}` : ""}</small></>
+                      : <small>{r.lastVendor ?? "ยังไม่มีราคา"}</small>}
+                  </div>
+                  <button type="button" className="nxsk-btn sm" aria-label={`รับเข้า ${r.name}`} onClick={() => setReceiving(r)}><ArrowDown aria-hidden="true" />รับ</button>
+                </div>
+              );
+            })}
+            {reorder.rows.length > 0 && (
+              <div className="nxsk-ofoot">
+                <span>เลือก <b>{orderPicked.length.toLocaleString()}</b> รายการ · ประมาณ <b>{formatCurrency(orderSum)}</b> จากราคาครั้งล่าสุด</span>
+                <button type="button" className="nxsk-btn" disabled={orderPicked.length === 0} onClick={() => exportPr(orderPicked)}>ส่งออกใบขอซื้อ (Excel)</button>
+              </div>
+            )}
+            {reorder.unlinked.length > 0 && (
+              <>
+                <p className="nxsk-sub"><b>ของที่ยังไม่มีในทะเบียนคลัง {reorder.unlinked.length.toLocaleString()} รายการ</b> — คำขอพิมพ์เป็นข้อความ จึงรวมยอดกับรายการข้างบนไม่ได้</p>
+                <ul className="nxsk-unl">
+                  {reorder.unlinked.map((u, i) => (
+                    <li key={`${u.requestNo}-${i}`}>
+                      <span>{u.itemDescription} ×{u.qty.toLocaleString()}</span>
+                      <span className="nxsk-cnt">{u.reporterName} · <Link href={`/procurement/${u.requestNo}`}>{u.requestNo}</Link></span>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </section>
+        ))}
+
+        {view === "moves" && (
+          <section className="nx-card nxsk-ledger">
+            <div className="nxsk-oh"><h2>รับ-จ่ายล่าสุด</h2><Link className="nxsk-back" href="/movements">ดูประวัติทั้งหมด<ArrowRight aria-hidden="true" /></Link></div>
+            {moves.length === 0 ? (
+              <div style={{ padding: "0 18px 16px" }}><div className="nxsk-empty"><b>ยังไม่มีการรับหรือจ่าย</b>รับของเข้าหรือจ่ายออกแล้วรายการจะขึ้นที่นี่</div></div>
+            ) : (
+              <table className="nxsk-tbl">
+                <thead><tr><th>วันที่</th><th>รายการ</th><th>ใคร / ไปไหน</th><th className="num">รับ</th><th className="num">จ่าย</th><th><span className="nx-sr">เพิ่มเติม</span></th></tr></thead>
+                <tbody>
+                  {moves.map((m) => {
+                    const plus = m.type === "receive" || m.type === "return" || (m.type === "adjust" && m.quantity > 0);
+                    const n = Math.abs(m.quantity).toLocaleString();
+                    return (
+                      <tr key={m.id}>
+                        <td className="c2 mu">{m.date}</td>
+                        <td className="c2"><Link href={`/stock/${m.itemId}`} style={{ color: "inherit" }}>{m.itemName}</Link></td>
+                        <td className="c2 mu">{[MOVE_LABEL[m.type], m.detail].filter(Boolean).join(" · ")}</td>
+                        <td className="num in" data-l="รับ">{plus ? `+${n} ${m.unit}` : ""}</td>
+                        <td className="num out" data-l="จ่าย">{plus ? "" : `−${n} ${m.unit}`}</td>
+                        <td className="act">
+                          {m.type === "issue" && (
+                            <DropdownMenu>
+                              <DropdownMenuTrigger asChild>
+                                <button type="button" className="nxsk-btn ic" aria-label={`เพิ่มเติม ${m.itemName}`}><MoreHorizontal aria-hidden="true" /></button>
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent align="end">
+                                <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => { void cancelIssue(m); }}>ยกเลิกรายการเบิกนี้ (คืนยอดเข้าคลัง)</DropdownMenuItem>
+                              </DropdownMenuContent>
+                            </DropdownMenu>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            )}
+          </section>
+        )}
+      </div>
+
+      {receiving && (
+        <ReceiveStockDialog
+          open onOpenChange={(o) => { if (!o) setReceiving(null); }}
+          stockItemId={receiving.stockItemId} unit={receiving.unit} onHand={receiving.onHand} vendorNames={vendorNames}
+          onSuccess={() => setReceiving(null)}
+        />
+      )}
+    </div>
+  );
+}

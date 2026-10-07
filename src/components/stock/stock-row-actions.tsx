@@ -3,7 +3,7 @@
 import { useRef, useState, useTransition, useMemo, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { ArrowDownToLine, ArrowUpFromLine, Undo2, SlidersHorizontal, Trash2, EyeOff, MoreVertical, MoreHorizontal } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowDownToLine, ArrowUpFromLine, Undo2, SlidersHorizontal, Trash2, EyeOff, MoreVertical, MoreHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
@@ -53,7 +53,8 @@ export function StockRowActions({
   itemName?: string;
   warrantyEnd?: string | null;
   /** compact = แถวปุ่มเล็กในตาราง/แถบล่างมือถือ (ของเดิม) · grid = การ์ดปุ่มใหญ่ 2x2 สำหรับ "การจัดการด่วน" หน้ารายละเอียด */
-  variant?: "compact" | "grid";
+  /** nx / nx-head = ปุ่มของธีม nx (หน้าคลังแบบ C): แถวรายการ / หัวหน้าบัตรของรายการ — คืนของและปรับยอดอยู่ในเมนู */
+  variant?: "compact" | "grid" | "nx" | "nx-head";
   /**
    * รายการเมนูเพิ่มเติม (เช่นปุ่ม "แก้ไข") ที่อยากรวมเข้าเมนู "⋮ เพิ่มเติม" เดียวกัน — ใช้ในตาราง /stock
    * ที่เดิมปุ่ม "แก้ไข" แยกอยู่นอกกลุ่มเป็นไอคอนที่ 6 ท้ายแถว ทำให้แถวปุ่มยาวและแยกไอคอนยากขึ้นไปอีก
@@ -202,7 +203,42 @@ export function StockRowActions({
 
   return (
     <div onClick={(e) => e.stopPropagation()}>
-      {variant === "grid" ? (
+      {variant === "nx" || variant === "nx-head" ? (
+        <div className={variant === "nx-head" ? "nxsk-acts" : "nxsk-rowacts"}>
+          <button type="button" className={variant === "nx-head" ? "nxsk-btn solid" : "nxsk-btn sm"} disabled={onHand <= 0}
+            title={onHand <= 0 ? "ของหมด จ่ายออกไม่ได้" : undefined} aria-label={itemName ? `จ่ายออก ${itemName}` : "จ่ายออก"}
+            onClick={() => { setIssueForm(emptyIssueForm); setOpen("issue"); }}>
+            <ArrowUp aria-hidden="true" />{variant === "nx-head" ? "จ่ายออก" : "จ่าย"}
+          </button>
+          <button type="button" className={variant === "nx-head" ? "nxsk-btn" : "nxsk-btn sm"} aria-label={itemName ? `รับเข้า ${itemName}` : "รับเข้า"} onClick={() => setOpen("receive")}>
+            <ArrowDown aria-hidden="true" />{variant === "nx-head" ? "รับเข้า" : "รับ"}
+          </button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button type="button" className="nxsk-btn ic" aria-label={itemName ? `เพิ่มเติม ${itemName}` : "เพิ่มเติม"}><MoreHorizontal aria-hidden="true" /></button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onSelect={() => setOpen("return")}>
+                <Undo2 className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" /> คืนของเข้าคลัง
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => { setNewOnHand(String(onHand)); setOpen("adjust"); }}>
+                <SlidersHorizontal className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" /> ปรับยอดให้ตรงของจริง
+              </DropdownMenuItem>
+              {extraMenuItems}
+              {itemName && (
+                <>
+                  <DropdownMenuItem onSelect={() => { void onDeactivate(); }}>
+                    <EyeOff className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" /> เลิกใช้รายการนี้
+                  </DropdownMenuItem>
+                  <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => { void onDeleteForever(); }}>
+                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" /> ลบถาวร
+                  </DropdownMenuItem>
+                </>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+      ) : variant === "grid" ? (
         <div className="grid grid-cols-2 gap-2">
           <button type="button" onClick={() => { setIssueForm(emptyIssueForm); setOpen("issue"); }}
             className="flex flex-col items-start gap-0.5 rounded-xl bg-gradient-to-br from-primary to-violet p-3 text-left text-primary-foreground shadow-sm">
