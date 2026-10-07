@@ -279,3 +279,4 @@ a.nxsk-li:hover b { text-decoration: underline; text-underline-offset: 3px; }
   --foreground: 220 10% 96%; --card-foreground: 220 10% 96%; --muted-foreground: 222 7% 57%;
   --border: 220 6% 22%; --border-strong: 220 6% 32%; --input: 220 6% 38%;
 }
+.nxsk-legacy button { min-height: 44px; }
