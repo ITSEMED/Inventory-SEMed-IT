@@ -1,38 +1,51 @@
 import { prisma } from "@/lib/prisma";
 import { PageShell } from "@/components/layout/page-shell";
-import { BackLink } from "@/components/ui/back-link";
+import { NxFx } from "@/components/nx/nx-fx";
+import { nxFontVars } from "@/styles/nx-fonts";
 import { hasCap } from "@/lib/actions/_session";
-import { TemplatesTable, type TemplateRow } from "./templates-table";
+import { PmChecklistsNx } from "@/components/pm/pm-checklists-nx";
+import type { TemplateView } from "@/lib/pm/pm-checklists-view.pure";
 
 export const dynamic = "force-dynamic";
 
+const num = (v: { toString(): string } | null) => (v == null ? "" : String(Number(v)));
+
+/**
+ * รายการแม่แบบ Checklist ของ PM — หน้าจอ: components/pm/pm-checklists-nx.tsx · ตรรกะ: lib/pm/pm-checklists-view.pure.ts
+ * ดึงข้อตรวจของทุกแม่แบบมาด้วย เพราะหน้านี้แสดงใบตรวจของแม่แบบที่เลือกทันที (แม่แบบมีหลักสิบ ข้อรวมหลักร้อย)
+ */
 export default async function PmChecklistsPage() {
-  const [templates, usage, canCreate, canUpdate] = await Promise.all([
+  const [rows, usage, canCreate, canUpdate] = await Promise.all([
     prisma.pmChecklistTemplate.findMany({
       orderBy: [{ deviceType: "asc" }, { code: "asc" }],
-      include: { _count: { select: { items: true } } },
+      include: { items: { orderBy: { sortOrder: "asc" } } },
     }),
     prisma.pmSchedule.groupBy({ by: ["templateId"], where: { templateId: { not: null }, deletedAt: null }, _count: { _all: true } }),
     hasCap("pm:create"),
     hasCap("pm:update"),
   ]);
   const usageById = new Map(usage.map((u) => [u.templateId as number, u._count._all]));
-  const rows: TemplateRow[] = templates.map((t) => ({
+  const templates: TemplateView[] = rows.map((t) => ({
     id: t.id,
     code: t.code,
     name: t.name,
+    description: t.description ?? "",
     deviceType: t.deviceType,
     cycle: t.cycle,
     version: t.version,
-    itemCount: t._count.items,
-    usage: usageById.get(t.id) ?? 0,
     isActive: t.isActive,
+    usage: usageById.get(t.id) ?? 0,
+    items: t.items.map((i) => ({ kind: i.kind, label: i.label, unit: i.unit, min: num(i.minValue), max: num(i.maxValue), required: i.required, ruleKey: i.ruleKey })),
   }));
 
   return (
-    <PageShell title="แม่แบบ Checklist PM" subtitle="กำหนดรายการตรวจที่ใช้ซ้ำตอนสร้างงาน PM — ข้อผ่าน/ไม่ผ่าน/N/A, ค่าตัวเลขพร้อมเกณฑ์, ข้อบังคับ">
-      <BackLink href="/pm" label="กลับแผน PM" />
-      <TemplatesTable rows={rows} canCreate={canCreate} canUpdate={canUpdate} />
+    <PageShell title="แม่แบบ Checklist PM" subtitle="ใบตรวจต้นฉบับของแต่ละชนิดอุปกรณ์ ใช้ซ้ำตอนสร้างงาน PM">
+      <div className={nxFontVars}>
+        <div className="nasx">
+          <NxFx />
+          <PmChecklistsNx templates={templates} canCreate={canCreate} canUpdate={canUpdate} />
+        </div>
+      </div>
     </PageShell>
   );
 }

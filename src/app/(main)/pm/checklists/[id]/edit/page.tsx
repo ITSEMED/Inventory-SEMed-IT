@@ -1,7 +1,8 @@
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { PageShell } from "@/components/layout/page-shell";
-import { BackLink } from "@/components/ui/back-link";
+import { NxFx } from "@/components/nx/nx-fx";
+import { nxFontVars } from "@/styles/nx-fonts";
 import { requireCap } from "@/lib/actions/_session";
 import { TemplateEditor, type EditorInit } from "../../template-editor";
 
@@ -37,8 +38,12 @@ export default async function EditTemplatePage({ params }: { params: Promise<{ i
 
   return (
     <PageShell title={`แก้ไขแม่แบบ ${t.code}`} subtitle={t.name}>
-      <BackLink href="/pm/checklists" label="กลับรายการแม่แบบ" />
-      <TemplateEditor mode="edit" templateId={t.id} init={init} usage={usage} version={t.version} />
+      <div className={nxFontVars}>
+        <div className="nasx">
+          <NxFx />
+          <TemplateEditor mode="edit" templateId={t.id} init={init} usage={usage} version={t.version} />
+        </div>
+      </div>
     </PageShell>
   );
 }

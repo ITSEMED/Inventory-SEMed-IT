@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { PageShell } from "@/components/layout/page-shell";
-import { BackLink } from "@/components/ui/back-link";
+import { NxFx } from "@/components/nx/nx-fx";
+import { nxFontVars } from "@/styles/nx-fonts";
 import { requireCap } from "@/lib/actions/_session";
 import { TemplateEditor, type EditorInit } from "../template-editor";
 
@@ -36,8 +37,12 @@ export default async function NewTemplatePage({ searchParams }: { searchParams: 
 
   return (
     <PageShell title="สร้างแม่แบบ Checklist" subtitle={src ? `ทำสำเนาจาก ${src.code}` : "กำหนดรายการตรวจ PM ที่ใช้ซ้ำได้"}>
-      <BackLink href="/pm/checklists" label="กลับรายการแม่แบบ" />
-      <TemplateEditor mode="create" init={init} />
+      <div className={nxFontVars}>
+        <div className="nasx">
+          <NxFx />
+          <TemplateEditor mode="create" init={init} sourceCode={src?.code} />
+        </div>
+      </div>
     </PageShell>
   );
 }

@@ -1,0 +1,156 @@
+/*
+ * แม่แบบ Checklist ของ PM — ธีม nx · ตัวย่อ nxcl-
+ * ใช้คู่กับ nx-theme.css + nx-requests.css (.nxr ราก/ปุ่ม/ค้นหา/ป้าย) + nx-repair-report.css (.nxrp-title) + nx-pm.css (.nxpm-panel)
+ * เลย์เอาต์ใช้ @container nxr (ความกว้างเนื้อหา) · กริดทุกตัวเป็น minmax(0, …)
+ */
+.nxcl-tools { display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: center; }
+.nxcl-tools .nxr-search { flex: 1 1 240px; } .nxcl-tools .nxr-search input { height: 44px; }
+.nxcl-filt { display: flex; flex-wrap: wrap; gap: 8px; }
+.nasx .nxcl-filt button { min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--nx-line-hi); font-size: 13.5px; color: var(--nx-soft); white-space: nowrap; }
+.nasx .nxcl-filt button b { margin-left: 6px; font-weight: 500; color: var(--nx-text); font-variant-numeric: tabular-nums; }
+.nasx .nxcl-filt button:hover { background: rgb(var(--nx-w) / 0.07); }
+.nasx .nxcl-filt button[aria-pressed="true"] { background: var(--nx-inv); border-color: var(--nx-inv); color: var(--nx-inv-text); }
+.nasx .nxcl-filt button[aria-pressed="true"] b { color: inherit; }
+.nasx .nxcl-filt button:disabled { opacity: .45; cursor: not-allowed; }
+
+.nxcl-cols { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 20px; align-items: start; }
+
+/* ── รายการแม่แบบ: 1 แถว = 1 ใบตรวจ ── */
+.nxcl-grp { padding: 14px 20px 6px; font-size: 13px; color: var(--nx-muted); display: flex; justify-content: space-between; gap: 12px; }
+.nxcl-grp + .nxcl-row { border-top: 0; }
+.nasx .nxcl-row, .nxcl-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 16px; align-items: center; width: 100%; min-height: 72px; padding: 12px 20px; border-top: 1px solid var(--nx-line); text-align: left; font: inherit; color: var(--nx-text); cursor: pointer; position: relative; }
+.nxcl-row:hover { background: rgb(var(--nx-w) / 0.04); }
+.nxcl-row[aria-pressed="true"] { background: rgb(var(--nx-w) / 0.07); }
+.nxcl-row[aria-pressed="true"]::before { content: ""; position: absolute; left: 0; top: 12px; bottom: 12px; width: 3px; border-radius: 3px; background: var(--nx-text); }
+.nxcl-row .nm { display: grid; gap: 3px; min-width: 0; }
+.nxcl-row .nm b { font-weight: 500; font-size: 15px; overflow-wrap: anywhere; }
+.nxcl-row .nm span { font-size: 13px; color: var(--nx-muted); }
+.nxcl-row .nm code { font-family: var(--font-geist-mono), monospace; font-size: 12.5px; color: var(--nx-soft); }
+.nxcl-row .ct { font-size: 13.5px; color: var(--nx-soft); font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
+.nxcl-row .fp { grid-column: 1 / -1; }
+.nxcl-row.off .nm b { color: var(--nx-muted); }
+/* แถบช่อง: 1 ช่อง = 1 ข้อตรวจ รูปของช่องบอกชนิดข้อ */
+.nxcl-fp { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.nxcl-fp i { flex: none; width: 14px; height: 14px; border-radius: 4px; background: rgb(var(--nx-w) / 0.26); }
+.nxcl-fp i.ag { background: var(--nx-info); }
+.nxcl-fp i.num { background: repeating-linear-gradient(135deg, rgb(var(--nx-w) / 0.6) 0 2px, rgb(var(--nx-w) / 0.14) 2px 5px); }
+.nxcl-fp i.txt { background: none; box-shadow: inset 0 0 0 1.5px var(--nx-soft); }
+.nxcl-fp i.opt { opacity: .55; }
+.nxcl-fp s { flex: none; width: 1px; height: 14px; margin-inline: 3px; background: var(--nx-line-hi); }
+.nxcl-lgd { display: flex; flex-wrap: wrap; gap: 6px 18px; padding: 14px 20px 16px; border-top: 1px solid var(--nx-line); font-size: 13px; color: var(--nx-muted); }
+.nxcl-lgd span { display: inline-flex; align-items: center; gap: 7px; }
+.nxcl-none { padding: 40px 20px; text-align: center; font-size: 14px; color: var(--nx-muted); }
+.nxcl-none b { display: block; margin-bottom: 4px; font-weight: 500; color: var(--nx-text); }
+
+/* ── ใบตรวจของแม่แบบที่เลือก ── */
+.nxcl-doc { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; position: sticky; top: 16px; }
+.nxcl-dh { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.nxcl-dh .nxcl-acts { justify-content: flex-start; }
+.nxcl .nxr-tag { display: inline-flex; align-items: center; }
+.nxcl .nxr-tag .nxcl-dot { vertical-align: 0; }
+.nxcl-dh h2 { margin: 0; font-size: 22px; font-weight: 400; color: var(--nx-text); letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.nxcl-dh p { margin: 8px 0 0; font-size: 14px; line-height: 1.6; color: var(--nx-muted); }
+.nxcl-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.nxcl-tags code { font-family: var(--font-geist-mono), monospace; }
+.nxcl-dot { display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: var(--c); vertical-align: 1px; }
+.nxcl-acts { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.nxcl-facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-block: 1px solid var(--nx-line); }
+.nxcl-facts div { display: grid; gap: 2px; padding: 14px 16px; border-left: 1px solid var(--nx-line); min-width: 0; }
+.nxcl-facts div:first-child { border-left: 0; padding-left: 0; }
+.nxcl-facts span { font-size: 13px; color: var(--nx-muted); }
+.nxcl-facts b { font-weight: 300; font-size: 26px; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.nxcl-facts b small { margin-left: 6px; font-size: 13px; font-weight: 400; letter-spacing: 0; color: var(--nx-soft); }
+.nxcl-sect { margin: 0; padding: 16px 0 8px; font-size: 13.5px; font-weight: 500; color: var(--nx-muted); display: flex; justify-content: space-between; gap: 12px; }
+.nxcl-items { display: grid; grid-template-columns: minmax(0, 1fr); }
+.nxcl-it { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 6px 14px; align-items: center; padding: 12px 0; border-top: 1px solid var(--nx-line); }
+.nxcl-it > i { font-style: normal; font-family: var(--font-geist-mono), monospace; font-size: 12.5px; color: var(--nx-muted); }
+.nxcl-it .q { display: grid; gap: 6px; min-width: 0; }
+.nxcl-it .q b { font-weight: 400; font-size: 15px; overflow-wrap: anywhere; }
+.nxcl-it .q b em { font-style: normal; margin-left: 8px; font-size: 13px; color: var(--nx-muted); }
+.nxcl-it .q span { display: flex; flex-wrap: wrap; gap: 6px; }
+.nxcl-ans { display: flex; gap: 5px; align-items: center; font-size: 13px; color: var(--nx-muted); white-space: nowrap; }
+.nxcl-ans u { text-decoration: none; padding: 5px 10px; border-radius: 10px; border: 1px solid var(--nx-line-hi); color: var(--nx-soft); }
+.nxcl-ans u.val { min-width: 84px; text-align: right; font-family: var(--font-geist-mono), monospace; font-size: 12.5px; }
+.nxcl-foot { margin: 0; padding-top: 14px; border-top: 1px solid var(--nx-line); font-size: 13.5px; line-height: 1.6; color: var(--nx-muted); }
+.nxcl-foot b { font-weight: 500; color: var(--nx-text); }
+.nasx .nxcl .nxr-btn { min-height: 44px; padding: 0 16px; font-size: 13.5px; text-decoration: none; }
+.nasx .nxcl .nxr-btn.dng { color: var(--nx-crit); border-color: color-mix(in srgb, var(--nx-crit) 45%, transparent); }
+
+/* ── หน้าแก้ไข: แก้บนตัวใบตรวจ ── */
+.nxcl-edit { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 380px); gap: 20px; align-items: start; }
+.nxcl-eh { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; }
+.nxcl-eh h2 { margin: 0; font-size: 14px; font-weight: 500; color: var(--nx-muted); }
+.nxcl-eh h2 b { margin-left: 8px; font-weight: 300; font-size: 20px; color: var(--nx-text); }
+.nxcl-er { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 8px 10px; align-items: center; padding: 12px 0; border-top: 1px solid var(--nx-line); }
+.nxcl-er.sec { margin-top: 12px; border-top: 0; }
+.nxcl-er.sec:first-child { margin-top: 0; }
+.nxcl-er > i { font-style: normal; font-family: var(--font-geist-mono), monospace; font-size: 12.5px; color: var(--nx-muted); }
+.nxcl-er .ex { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; font-size: 13px; color: var(--nx-muted); min-width: 0; }
+.nxcl-er .ex select.nxcl-in { flex: 0 1 230px; width: auto; }
+.nxcl-er .ex label { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.nxcl-er .ex label input.nxcl-in { width: 84px; padding: 0 10px; text-align: center; }
+.nasx .nxcl .nx-seg button { min-height: 44px; }
+.nxcl-in, .nasx .nxcl-in { width: 100%; height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.04); color: var(--nx-text); font: inherit; font-size: 14.5px; min-width: 0; }
+textarea.nxcl-in { height: auto; padding: 10px 14px; line-height: 1.6; resize: vertical; }
+.nxcl-in:disabled { color: var(--nx-muted); background: rgb(var(--nx-w) / 0.02); }
+.nasx .nxcl-in:focus-visible { outline: none; border-color: var(--nx-info); box-shadow: 0 0 0 3px color-mix(in srgb, var(--nx-info) 25%, transparent); }
+.nxcl-er.sec .nxcl-in { font-weight: 500; }
+.nxcl-er.bad .nxcl-in.lb { border-color: var(--nx-crit); }
+.nxcl-err { grid-column: 2 / -1; margin: 0; font-size: 13px; color: var(--nx-crit); }
+.nasx .nxcl-sw, .nxcl-sw { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--nx-line-hi); font: inherit; font-size: 13.5px; color: var(--nx-soft); white-space: nowrap; cursor: pointer; }
+.nxcl-sw::before { content: ""; width: 26px; height: 16px; border-radius: 999px; background: radial-gradient(circle at 8px 8px, var(--nx-soft) 5px, transparent 5.5px), rgb(var(--nx-w) / 0.12); }
+.nxcl-sw[aria-pressed="true"] { color: var(--nx-text); }
+.nxcl-sw[aria-pressed="true"]::before { background: radial-gradient(circle at 18px 8px, var(--nx-inv-text) 5px, transparent 5.5px), var(--nx-inv); }
+.nxcl-ops { display: flex; gap: 4px; }
+.nasx .nxcl-ic, .nxcl-ic { display: inline-grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--nx-line); color: var(--nx-soft); cursor: pointer; }
+.nxcl-ic:hover { background: rgb(var(--nx-w) / 0.07); color: var(--nx-text); }
+.nxcl-ic.dng:hover { color: var(--nx-crit); border-color: color-mix(in srgb, var(--nx-crit) 45%, transparent); }
+.nxcl-ic:disabled { opacity: .35; cursor: not-allowed; }
+.nxcl-ic svg { width: 16px; height: 16px; }
+.nxcl-add { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 16px; margin-top: 8px; border-top: 1px solid var(--nx-line); }
+.nxcl-side { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; position: sticky; top: 16px; }
+.nxcl-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.nxcl-form label { display: grid; gap: 6px; font-size: 13.5px; color: var(--nx-soft); min-width: 0; }
+.nxcl-form label small { font-size: 13px; color: var(--nx-muted); }
+.nxcl-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.nxcl-save { display: grid; gap: 10px; }
+.nxcl-save p { margin: 0; font-size: 13.5px; line-height: 1.6; color: var(--nx-muted); }
+.nxcl-save p b { font-weight: 500; color: var(--nx-text); }
+.nasx .nxcl .nxcl-save .nxr-btn { width: 100%; min-height: 48px; font-size: 14.5px; }
+
+@container nxr (max-width: 1040px) {
+  .nxcl-edit { grid-template-columns: minmax(0, 1fr); } .nxcl-side { display: contents; } .nxcl-side > section:first-child { order: -1; }
+}
+@container nxr (max-width: 900px) {
+  .nxcl-cols { grid-template-columns: minmax(0, 1fr); } .nxcl-doc { position: static; }
+  .nxcl-acts { justify-content: flex-start; }
+}
+@container nxr (max-width: 640px) {
+  .nxcl-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .nxcl-facts div:nth-child(odd) { border-left: 0; padding-left: 0; } .nxcl-facts div:nth-child(n+3) { border-top: 1px solid var(--nx-line); }
+  .nxcl-it { grid-template-columns: 28px minmax(0, 1fr); } .nxcl-ans { grid-column: 2; flex-wrap: wrap; white-space: normal; }
+  .nxcl-er > .nxcl-in.lb { grid-column: 2 / -1; } .nxcl-er > .nxcl-ops { grid-column: 2 / -1; justify-content: flex-end; }
+  .nxcl-er .ex select.nxcl-in { flex: 1 1 160px; } .nxcl-er .ex label input.nxcl-in { width: 72px; }
+  .nxcl-acts .nxr-btn, .nxcl-add .nxr-btn { flex: 1 1 auto; }
+  .nxcl-two { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ── ที่ต่างจาก mockup: ช่องรายการตรวจขยายหลายบรรทัด (ข้อความยาวบนจอแคบไม่ถูกตัด) + ช่องของฟอร์มข้อมูลแม่แบบ ── */
+textarea.nxcl-in.lb { min-height: 44px; padding: 10px 14px; line-height: 1.5; resize: none; field-sizing: content; }
+.nxcl-er > i svg { width: 14px; height: 14px; }
+.nxcl-fld { display: grid; gap: 6px; min-width: 0; font-size: 13.5px; color: var(--nx-soft); }
+.nxcl-fld small { font-size: 13px; color: var(--nx-muted); }
+.nxcl-fld .nxcl-err, .nxcl-items-err { grid-column: auto; margin: 0; font-size: 13px; color: var(--nx-crit); }
+.nxcl-in[aria-invalid="true"] { border-color: var(--nx-crit); }
+.nxcl-er .ex select.nxcl-in:disabled { opacity: .6; }
+
+.nxcl-body { margin-top: 16px; }
+.nxcl-body:focus-visible { outline: none; }
+.nasx .nxcl .nxcl-h { margin: 0 0 14px; }
+.nxcl-fld label { color: var(--nx-soft); }
+.nxcl-sum { padding: 14px 18px; border-radius: 18px; border: 1px solid color-mix(in srgb, var(--nx-crit) 45%, transparent); background: color-mix(in srgb, var(--nx-crit) 8%, transparent); }
+.nxcl-sum:focus-visible { outline: 2px solid var(--nx-crit); outline-offset: 2px; }
+.nasx .nxcl-sum p { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 14px; font-weight: 500; color: var(--nx-crit); }
+.nxcl-sum p svg { width: 16px; height: 16px; flex: none; }
+.nasx .nxcl-sum ul { display: grid; gap: 2px; margin: 8px 0 0; padding: 0; list-style: none; }
+.nasx .nxcl-sum button { min-height: 44px; text-align: left; font-size: 14px; color: var(--nx-text); text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--nx-crit); }
