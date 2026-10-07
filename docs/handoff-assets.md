@@ -31,7 +31,7 @@ push + deploy แล้ว คอมมิตล่าสุดของหม�
 
 ## งานถัดไป
 
-1. **รอผู้ใช้เลือกแบบ**: mockup แบบ A ของแผง 5 ตัว (`ComponentBom` · `MovementTimeline` · `ProblemNotesCard` · `UpsBatteryHistory` · `PrinterTonerHistory`) อยู่ที่ `docs/mockups/asset-item-panels-nx-minimal.html` (+`.src.html`, CSS ใหม่อยู่ระหว่าง `/*__PANELS_START__*/` กับ `/*__PANELS_END__*/`) วัด 6 ขนาดจอแล้วไม่ล้น · ยังไม่ได้ทำ mockup ของแผง Agent (ใช้ร่วมกับ `/agent-computers/[id]` ควรย้ายพร้อมหมวดเครื่องมือ IT) และไดอะล็อกของปุ่มจัดการ
+1. **รอผู้ใช้เลือกแบบ**: mockup แบบ A ของแผง 5 ตัว (`ComponentBom` · `MovementTimeline` · `ProblemNotesCard` · `UpsBatteryHistory` · `PrinterTonerHistory`) อยู่ที่ `docs/mockups/asset-item-panels-nx-minimal.html` (+`.src.html`, CSS ใหม่อยู่ระหว่าง `/*__PANELS_START__*/` กับ `/*__PANELS_END__*/`) วัด 6 ขนาดจอแล้วไม่ล้น · **แบบ B** (วาดตามของจริง: ช่องใส่ชิ้นส่วน · สายการถือครองตามสัดส่วนเวลา · ปัญหาคู่วิธีแก้ · ก้อนแบต · ช่องตลับหมึก 4 สี) อยู่ที่ `asset-item-panels-nx-minimal-b.html` วัด 6 ขนาดจอแล้วไม่ล้น — แบบ B ต้องมีข้อมูลเพิ่มจากที่แผงเดิมแสดง: จำนวนช่อง RAM ทั้งหมด (มีเฉพาะเครื่องที่ผูก Agent), ระยะเวลาถือครองคิดจากรายการเคลื่อนไหว, จำนวนแผ่นต่อตลับคิดจากมิเตอร์ · ยังไม่ได้ทำ mockup ของแผง Agent (ใช้ร่วมกับ `/agent-computers/[id]` ควรย้ายพร้อมหมวดเครื่องมือ IT) และไดอะล็อกของปุ่มจัดการ
    - กับดักการทดสอบ: ห้ามกดพิกัดในหน้าต่าง "ผูกอุปกรณ์" โดยไม่ดูจอก่อน — ถ้าช่องค้นหาไม่ได้โฟกัส รายการจะเป็นเครื่องจริงทั้งหมด
 2. ปุ่มเกาะขอบล่างบนมือถือ (`.nxai-dock` มีใน CSS) — ต้อง `createPortal` ไป `document.body` ตามกติกาใน DESIGN.md §15 · ช่อง "ยังไม่ระบุ" ของการ์ดทะเบียนกดแล้วเปิดช่องแก้ไข
 3. `/assets/labels` ยังธีมเดิม ยังไม่มี mockup · แล้วหมวดคลัง & เบิก-ยืม
