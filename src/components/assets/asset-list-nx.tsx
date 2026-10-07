@@ -73,11 +73,18 @@ function writeCols(key: string, v: string) {
 const subscribeCols = (cb: () => void) => { colListeners.add(cb); return () => { colListeners.delete(cb); }; };
 
 type ListState = ListFilter & { sort: SortKey; dir: 1 | -1; page: number; view: "list" | "cards" };
-function readState(sp: URLSearchParams): ListState {
+/**
+ * ค่าที่ไม่ใช่ของหมวดนี้ถูกทิ้งตั้งแต่ตอนอ่าน (เช่นลิงก์ที่มี edr=… เปิดในหมวดจอ) — ไม่งั้นจะค้างอยู่ใน URL
+ * ตลอดโดยไม่มีป้ายให้กดเอาออก
+ */
+function readState(sp: URLSearchParams, variant: RowVariant, categoryCode: string): ListState {
   const s = sp.get("sort"), p = Number(sp.get("p"));
+  const moreKeys = new Set(moreFiltersFor(variant).map((f) => f.key));
+  const care = sp.get("care") ?? "";
   return {
-    q: sp.get("q") ?? "", st: sp.get("st") ?? "", type: sp.get("type") ?? "", care: sp.get("care") ?? "",
-    more: Object.fromEntries(MORE_KEYS.map((k) => [k, sp.get(k) ?? ""] as const).filter(([, v]) => v)),
+    q: sp.get("q") ?? "", st: sp.get("st") ?? "", type: sp.get("type") ?? "",
+    care: careItems(variant, categoryCode).some((c) => c.key === care) ? care : "",
+    more: Object.fromEntries(MORE_KEYS.filter((k) => moreKeys.has(k)).map((k) => [k, sp.get(k) ?? ""] as const).filter(([, v]) => v)),
     sort: isSortKey(s) ? s : "name", dir: sp.get("dir") === "desc" ? -1 : 1,
     page: Number.isInteger(p) && p > 0 ? p - 1 : 0, view: sp.get("v") === "cards" ? "cards" : "list",
   };
@@ -115,7 +122,7 @@ export function AssetListNx({
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [s, setS] = useState<ListState>(() => readState(new URLSearchParams(searchParams.toString())));
+  const [s, setS] = useState<ListState>(() => readState(new URLSearchParams(searchParams.toString()), variant, categoryCode));
   const update = (patch: Partial<ListState>) => { const n = { ...s, ...patch }; setS(n); writeState(n); };
   /** เปลี่ยนตัวกรอง = กลับไปหน้าแรกเสมอ */
   const filter = (patch: Partial<ListFilter>) => update({ ...patch, page: 0 });
