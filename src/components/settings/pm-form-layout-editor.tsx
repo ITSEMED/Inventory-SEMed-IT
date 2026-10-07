@@ -1,33 +1,44 @@
 "use client";
 
 import { useEffect, useRef, useState, useCallback } from "react";
+import Link from "next/link";
 import { toast } from "sonner";
-import { Upload, Trash2, Plus, Save, X, Loader2, Undo2, ZoomIn, ZoomOut } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Select } from "@/components/ui/select";
+import { Check, ChevronLeft, Loader2, Plus, Save, Search, Trash2, Undo2, Upload, X, ZoomIn, ZoomOut } from "lucide-react";
 import {
   getPmFormTemplateData, uploadPmFormTemplate, deletePmFormTemplate, savePmFieldPlacements,
   type PmFormTemplateData, type PmFieldPlacementInput,
 } from "@/lib/actions/pm-form-templates";
 import { useConfirm } from "@/components/ui/use-confirm";
+import { cn } from "@/lib/utils";
+import { PM_FORM_FIELDS } from "@/lib/pm-form-fields";
+import { ghostRowOffsets, pageSizeLabel, setupSteps, unsavedCount } from "@/lib/pm/pm-form-settings-view.pure";
+import "@/styles/nx-theme.css";
+import "@/components/service-desk/nx-requests.css";
+import "@/components/repairs/nx-repair-report.css";
+import "@/components/pm/nx-pm.css";
+import "@/components/pm/nx-pm-form-settings.css";
 
-const CANVAS_WIDTH_PX = 700;
+const CANVAS_WIDTH_PX = 620;
 const ZOOM_MIN = 0.5;
 const ZOOM_MAX = 3;
 const ZOOM_STEP = 0.25;
-/** เพดานจำนวนแถวของ checklist ที่ยาวที่สุดเท่าที่ระบบเคยกำหนด (checklist ปัจจุบันยาวสุด 7 ข้อ)
+/** เพดานจำนวนแถวของ checklist ที่ยาวที่สุดเท่าที่ระบบเคยกำหนด (checklist ปัจจุบันยาวสุด 8 ข้อ)
  *  เผื่อไว้กว้างกว่านั้นสำหรับ checklist กำหนดเองที่ยาวขึ้นได้ในอนาคต */
 const MAX_ROW_COUNT = 30;
 
+const GROUPS = ["header", "row", "signature"] as const;
 const GROUP_LABEL: Record<string, string> = {
-  header: "หัวใบ", row: "รายการ checklist (วางตำแหน่งรายการที่ 1)", signature: "บล็อกพิมพ์/ลงชื่อ",
+  header: "หัวใบ", row: "รายการ checklist (วางตำแหน่งรายการที่ 1)", signature: "บล็อกพิมพ์ / ลงชื่อ",
 };
 
 /**
- * ตัวแก้ไขตำแหน่งช่องข้อมูลบนแม่แบบใบบันทึกผล PM — มิเรอร์ KpiFormLayoutEditor
- * (kpi-form-layout-editor.tsx) ทุกประการ ต่างกันแค่:
- *  1. ไม่มี dynamic-split column (checklist ไม่ต้องแบ่งคอลัมน์ย่อยแบบ "ค่าข้อมูลที่ใช้คำนวณ" ของ KPI)
- *  2. ช่องกลุ่ม "row" ซ้ำตามจำนวน checklist item จริง (ไม่ใช่ 12 เดือนตายตัว) — เพดาน MAX_ROW_COUNT
+ * หน้าตั้งค่าแม่แบบใบบันทึกผล PM (ธีม nx) — แบบที่อนุมัติ: docs/mockups/pm-settings-nx-minimal.html
+ * บนสุด = 3 ขั้นของการตั้งค่า (setupSteps) · ซ้าย = กระดาษ ลากกล่องวางตำแหน่ง · ขวา = ช่องที่เลือก ปุ่มบันทึก รายการช่องทั้งหมด ไฟล์ต้นฉบับ
+ *
+ * ตรรกะลากวาง/เลิกทำ/บันทึกเป็นของเดิม (มิเรอร์ KpiFormLayoutEditor) — รอบเข้าธีม nx เปลี่ยนเฉพาะหน้าตา ยกเว้น:
+ *  1. รายการช่องแสดงทุกช่อง (วางแล้วกดเพื่อชี้บนกระดาษ · ยังไม่วางกดเพื่อวาง) เดิมแสดงเฉพาะที่ยังไม่วาง
+ *  2. แถวที่ซ้ำของ checklist วาดเป็นเงาบนกระดาษ และป้ายบอกจำนวนแถวจริง (เดิมพิมพ์ "×1" เสมอ)
+ * ต่างจากตัวแก้ไขของ KPI: ไม่มี dynamic-split column และช่องกลุ่ม "row" ซ้ำตามจำนวน checklist item จริง (เพดาน MAX_ROW_COUNT)
  */
 export function PmFormLayoutEditor() {
   const [data, setData] = useState<PmFormTemplateData | null | undefined>(undefined);
@@ -55,7 +66,8 @@ export function PmFormLayoutEditor() {
     setCanUndo(undoStackRef.current.length > 0);
   }
 
-  const dirty = JSON.stringify(placements) !== JSON.stringify(savedPlacements);
+  const unsaved = unsavedCount(placements, savedPlacements);
+  const dirty = unsaved > 0;
 
   const load = useCallback(() => {
     setData(undefined);
@@ -97,7 +109,7 @@ export function PmFormLayoutEditor() {
   }
 
   async function handleDeleteTemplate() {
-    const ok = await confirm({ title: "ลบแม่แบบฟอร์มนี้?", description: "ตำแหน่งช่องที่วางไว้ทั้งหมดจะหายไปด้วย", tone: "destructive" });
+    const ok = await confirm({ title: "ลบแม่แบบฟอร์มนี้?", description: "ตำแหน่งช่องที่วางไว้ทั้งหมดจะหายไปด้วย และปุ่มพิมพ์ใบบันทึกผลในหน้าลงผลจะใช้ไม่ได้จนกว่าจะอัปโหลดใหม่", confirmLabel: "ลบแม่แบบ", tone: "destructive" });
     if (!ok) return;
     const r = await deletePmFormTemplate();
     if (r.ok) { toast.success("ลบแล้ว"); load(); } else toast.error(r.error ?? "ลบไม่สำเร็จ");
@@ -139,28 +151,104 @@ export function PmFormLayoutEditor() {
     if (r.ok) { toast.success("บันทึกตำแหน่งช่องแล้ว"); setSavedPlacements(placements); } else toast.error(r.error ?? "บันทึกไม่สำเร็จ");
   }
 
+  const registry = data?.fieldRegistry ?? [];
+  const placedCount = Object.keys(placements).length;
+  const steps = setupSteps({
+    hasTemplate: !!data,
+    pageLabel: data ? pageSizeLabel(data.pageWidth, data.pageHeight) : undefined,
+    placed: placedCount, total: registry.length || PM_FORM_FIELDS.length, saved: Object.keys(savedPlacements).length, dirty,
+  });
+
+  const title = (
+    <div className="nxrp-title">
+      <div>
+        <h1>แม่แบบใบบันทึกผล PM</h1>
+        <p>พิมพ์ผลการตรวจทับลงบนฟอร์ม PDF ต้นฉบับ · ใบเดียวใช้ได้ทุกประเภทงาน PM</p>
+      </div>
+      <div className="nxpf-acts"><Link className="nxr-btn" href="/pm"><ChevronLeft aria-hidden="true" />แผน PM</Link></div>
+    </div>
+  );
+  const uploadButton = (label: string, primary?: boolean) => (
+    <label className={cn("nxr-btn nxpf-up", primary && "pri")} aria-disabled={uploading}>
+      {uploading ? <Loader2 className="nxpf-spin" aria-hidden="true" /> : <Upload aria-hidden="true" />}
+      {label}
+      <input type="file" accept="application/pdf" className="sr-only" disabled={uploading} onChange={handleUpload} />
+    </label>
+  );
+
   if (loadError) {
     return (
-      <div className="space-y-3 rounded-xl border border-dashed border-destructive/40 p-6 text-center">
-        <p className="text-sm font-medium text-destructive">โหลดข้อมูลไม่สำเร็จ</p>
-        <p className="text-xs text-muted-foreground">{loadError}</p>
-        <Button size="sm" variant="outline" onClick={load}>ลองใหม่</Button>
+      <div className="nxr nxrp nxpm nxpf">
+        <div className="nxr-wrap">
+          {title}
+          <section className="nx-card nx-still nxpf-drop" role="alert">
+            <h3>โหลดข้อมูลแม่แบบไม่สำเร็จ</h3>
+            <p>{loadError}</p>
+            <button type="button" className="nxr-btn" onClick={load}>ลองใหม่</button>
+          </section>
+        </div>
       </div>
     );
   }
 
-  if (data === undefined) return <p className="text-sm text-muted-foreground">กำลังโหลด…</p>;
+  if (data === undefined) {
+    return (
+      <div className="nxr nxrp nxpm nxpf" aria-busy="true">
+        <div className="nxr-wrap">
+          {title}
+          <span className="nx-sk h-[76px]" aria-hidden="true" />
+          <span className="nx-sk h-[420px]" aria-hidden="true" />
+          <span className="sr-only" role="status">กำลังโหลดแม่แบบ…</span>
+        </div>
+      </div>
+    );
+  }
+
+  const stepStrip = (
+    <section className="nxpm-panel nx-still nxpf-steps" aria-label="ขั้นของการตั้งค่า">
+      {steps.map((s, i) => (
+        <div key={s.key} className={cn("nxpf-step", s.state)}>
+          <i aria-hidden="true">{s.state === "done" ? <Check /> : i + 1}</i>
+          <b>{s.title}<span className="sr-only"> — {s.state === "done" ? "เสร็จแล้ว" : s.state === "now" ? "ขั้นที่ต้องทำตอนนี้" : "ยังทำไม่ได้"}</span></b>
+          <span>{s.detail}</span>
+        </div>
+      ))}
+    </section>
+  );
 
   if (data === null) {
     return (
-      <div className="space-y-3 rounded-xl border border-dashed border-border p-6 text-center">
-        <p className="text-sm text-foreground">ยังไม่มีแม่แบบ PDF สำหรับใบบันทึกผล PM</p>
-        <p className="text-xs text-muted-foreground">อัปโหลดไฟล์ PDF ต้นฉบับว่างที่ QMR อนุมัติแล้ว — ระบบจะพิมพ์โดยวางค่าทับไฟล์นี้ตรง ๆ แทนการวาดฟอร์มขึ้นใหม่ (ใบเดียวใช้ได้ทุกประเภทงาน PM)</p>
-        <label className="mx-auto inline-flex w-fit cursor-pointer items-center gap-2 rounded-xl border border-input bg-card/60 px-4 py-2 text-sm font-medium text-foreground hover:bg-muted/30 aria-disabled:pointer-events-none aria-disabled:opacity-50" aria-disabled={uploading}>
-          {uploading ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Upload className="h-4 w-4" aria-hidden />}
-          เลือกไฟล์ PDF
-          <input type="file" accept="application/pdf" className="hidden" disabled={uploading} onChange={handleUpload} />
-        </label>
+      <div className="nxr nxrp nxpm nxpf">
+        <div className="nxr-wrap">
+          {title}
+          {stepStrip}
+          <div className="nxpf-empty">
+            <section className="nx-card nx-still nxpf-drop">
+              <h3>ยังไม่มีแม่แบบของใบบันทึกผล PM</h3>
+              <p>อัปโหลดไฟล์ PDF ฟอร์มเปล่าที่ QMR อนุมัติแล้ว ระบบจะพิมพ์ค่าทับลงบนไฟล์นี้ตรง ๆ ไม่วาดฟอร์มขึ้นใหม่ เอกสารที่ออกจากระบบจึงหน้าตาเหมือนฟอร์มที่ใช้อยู่ทุกจุด</p>
+              <ul>
+                <li>ใบเดียวใช้ได้กับงาน PM ทุกประเภท</li>
+                <li>ไฟล์ PDF ไม่เกิน 20 MB</li>
+                <li>ถ้าไฟล์มีหลายหน้า วางช่องได้เฉพาะหน้าแรก</li>
+              </ul>
+              {uploadButton("เลือกไฟล์ PDF", true)}
+            </section>
+            {/* ยังไม่มีแม่แบบ: บอกก่อนว่าระบบเติมอะไรให้ได้ ผู้ใช้จะได้รู้ว่าฟอร์มควรมีช่องอะไร */}
+            <section className="nx-card nx-still">
+              <div className="nxpf-fh"><h2>ช่องข้อมูลที่ระบบเติมให้</h2><span>{PM_FORM_FIELDS.length} ช่อง</span></div>
+              {GROUPS.map((group) => {
+                const items = PM_FORM_FIELDS.filter((f) => f.group === group);
+                return (
+                  <div key={group}>
+                    <p className="nxpf-gl">{GROUP_LABEL[group]} · {items.length} ช่อง</p>
+                    <ul className="nxpf-reg">{items.map((f) => <li key={f.key}>{f.label}</li>)}</ul>
+                  </div>
+                );
+              })}
+            </section>
+          </div>
+        </div>
+        {dialog}
       </div>
     );
   }
@@ -168,172 +256,148 @@ export function PmFormLayoutEditor() {
   const canvasWidthPx = CANVAS_WIDTH_PX * zoom;
   const scale = canvasWidthPx / data.pageWidth;
   const canvasHeightPx = data.pageHeight * scale;
-  const unplaced = data.fieldRegistry.filter((f) => !placements[f.key]);
-  const placed = data.fieldRegistry.filter((f) => placements[f.key]);
-  const selectedGroup = selected ? data.fieldRegistry.find((f) => f.key === selected)?.group : null;
+  const placed = registry.filter((f) => placements[f.key]);
+  const selectedDef = selected ? registry.find((f) => f.key === selected) : undefined;
+  const sel = selected ? placements[selected] : undefined;
+  const term = search.trim().toLowerCase();
 
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-xs text-muted-foreground">
-          ลากกล่องเพื่อย้าย · ลากมุมล่างขวาเพื่อปรับขนาด (หรือโฟกัสกล่องแล้วใช้ลูกศร · Shift+ลูกศรปรับขนาด) · พิกัดหน่วย pt ของ PDF จริง
-          {dirty && <span className="ml-2 font-medium text-warm">· มีการแก้ไขที่ยังไม่ได้บันทึก</span>}
-        </p>
-        <div className="flex items-center gap-2">
-          <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground aria-disabled:pointer-events-none aria-disabled:opacity-50" aria-disabled={uploading}>
-            {uploading ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : <Upload className="h-3.5 w-3.5" aria-hidden />} อัปโหลดใหม่
-            <input type="file" accept="application/pdf" className="hidden" disabled={uploading} onChange={handleUpload} />
-          </label>
-          <button type="button" onClick={handleDeleteTemplate} className="text-xs text-muted-foreground hover:text-destructive">ลบแม่แบบ</button>
-          <Button size="sm" variant="outline" onClick={undo} disabled={!canUndo} title="เลิกทำ (Ctrl/Cmd+Z)"><Undo2 className="h-3.5 w-3.5" /> เลิกทำ</Button>
-          <Button size="sm" onClick={handleSave} loading={saving}><Save className="h-3.5 w-3.5" /> บันทึกตำแหน่ง</Button>
-        </div>
-      </div>
+    <div className="nxr nxrp nxpm nxpf">
+      <div className="nxr-wrap">
+        {title}
+        {stepStrip}
 
-      <div className="flex items-center gap-1.5">
-        <Button size="icon" variant="outline" onClick={() => setZoom((z) => Math.max(ZOOM_MIN, +(z - ZOOM_STEP).toFixed(2)))} disabled={zoom <= ZOOM_MIN} aria-label="ซูมออก">
-          <ZoomOut className="h-3.5 w-3.5" />
-        </Button>
-        <button type="button" onClick={() => setZoom(1)} className="w-14 rounded-lg border border-border px-2 py-1 text-center text-xs text-muted-foreground hover:text-foreground" title="รีเซ็ตเป็น 100%">
-          {Math.round(zoom * 100)}%
-        </button>
-        <Button size="icon" variant="outline" onClick={() => setZoom((z) => Math.min(ZOOM_MAX, +(z + ZOOM_STEP).toFixed(2)))} disabled={zoom >= ZOOM_MAX} aria-label="ซูมเข้า">
-          <ZoomIn className="h-3.5 w-3.5" />
-        </Button>
-      </div>
-
-      <div
-        className="flex flex-wrap gap-4"
-        onKeyDownCapture={(e) => {
-          if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") { e.preventDefault(); undo(); }
-        }}
-      >
-        <div className="max-h-[75dvh] max-w-full overflow-auto rounded-lg border border-border">
-          <div ref={canvasRef} className="relative shrink-0 bg-card shadow-sm" style={{ width: canvasWidthPx, height: canvasHeightPx }}>
-            {data.pdfUrl && <PdfPageImage pdfUrl={data.pdfUrl} widthPx={canvasWidthPx} heightPx={canvasHeightPx} />}
-            {placed.map((f) => {
-              const p = placements[f.key];
-              return (
-                <FieldBox
-                  key={f.key}
-                  label={f.label}
-                  selected={selected === f.key}
-                  repeating={p.rowCount > 1}
-                  xPx={p.x * scale} yPx={p.y * scale} widthPx={p.width * scale} heightPx={p.height * scale} xPt={p.x} yPt={p.y}
-                  fontSizePx={p.fontSize * scale} align={p.align}
-                  onSelect={() => setSelected(f.key)}
-                  onDragStart={pushHistory}
-                  onMove={(dxPx, dyPx) => updateField(f.key, { x: p.x + dxPx / scale, y: p.y + dyPx / scale })}
-                  onResize={(dwPx, dhPx) => updateField(f.key, { width: Math.max(20, p.width + dwPx / scale), height: Math.max(12, p.height + dhPx / scale) })}
-                  canvasWidthPx={canvasWidthPx}
-                  canvasHeightPx={canvasHeightPx}
-                />
-              );
-            })}
-          </div>
-        </div>
-
-        <div className="min-w-[220px] flex-1 space-y-3">
-          {selected && placements[selected] && (
-            <div className="space-y-3 rounded-xl border border-primary/30 bg-primary/[0.04] p-3">
-              <div className="flex items-center justify-between">
-                <p className="text-xs font-semibold text-foreground">{data.fieldRegistry.find((f) => f.key === selected)?.label}</p>
-                <button type="button" onClick={() => setSelected(null)} aria-label="ปิด" className="text-muted-foreground hover:text-foreground"><X className="h-3.5 w-3.5" /></button>
+        <div
+          className="nxpf-cols"
+          onKeyDownCapture={(e) => {
+            if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") { e.preventDefault(); undo(); }
+          }}
+        >
+          <section className="nxpm-panel nx-still nxpf-sheet" aria-label="กระดาษของแม่แบบ">
+            <div className="nxpf-bar">
+              <div className="nxpf-zoom">
+                <button type="button" className="nxpf-ic" onClick={() => setZoom((z) => Math.max(ZOOM_MIN, +(z - ZOOM_STEP).toFixed(2)))} disabled={zoom <= ZOOM_MIN} aria-label="ซูมออก"><ZoomOut aria-hidden="true" /></button>
+                <button type="button" className="nxpf-ic" onClick={() => setZoom(1)} aria-label={`ซูม ${Math.round(zoom * 100)}% กดเพื่อรีเซ็ตเป็น 100%`}>{Math.round(zoom * 100)}%</button>
+                <button type="button" className="nxpf-ic" onClick={() => setZoom((z) => Math.min(ZOOM_MAX, +(z + ZOOM_STEP).toFixed(2)))} disabled={zoom >= ZOOM_MAX} aria-label="ซูมเข้า"><ZoomIn aria-hidden="true" /></button>
               </div>
-
-              <div className="space-y-1">
-                <p className="text-2xs font-medium uppercase tracking-wide text-muted-foreground">ตำแหน่ง</p>
-                <div className="grid grid-cols-2 gap-2 text-xs">
-                  <label className="space-y-1"><span className="text-muted-foreground">X (pt)</span><NumInput value={placements[selected].x} onFocus={pushHistory} onChange={(v) => updateFieldClamped(selected, "x", v)} /></label>
-                  <label className="space-y-1"><span className="text-muted-foreground">Y (pt)</span><NumInput value={placements[selected].y} onFocus={pushHistory} onChange={(v) => updateFieldClamped(selected, "y", v)} /></label>
-                </div>
+              <span className="nxpf-dirty" role="status">
+                <i className="nxpf-dot" style={{ "--c": `var(${dirty ? "--nx-warn" : "--nx-ok"})` } as React.CSSProperties} />
+                {dirty ? "มีการแก้ไขที่ยังไม่ได้บันทึก" : "บันทึกแล้วทั้งหมด"}
+              </span>
+            </div>
+            <div className="nxpf-scroll">
+              <div ref={canvasRef} className="nxpf-page" style={{ width: canvasWidthPx, height: canvasHeightPx }}>
+                {data.pdfUrl && <PdfPageImage pdfUrl={data.pdfUrl} widthPx={canvasWidthPx} heightPx={canvasHeightPx} />}
+                {placed.map((f) => {
+                  const p = placements[f.key];
+                  return (
+                    <FieldBox
+                      key={f.key}
+                      label={f.label}
+                      selected={selected === f.key}
+                      rowCount={p.rowCount}
+                      ghostOffsetsPx={ghostRowOffsets(p.rowCount, p.rowHeight).map((o) => o * scale)}
+                      xPx={p.x * scale} yPx={p.y * scale} widthPx={p.width * scale} heightPx={p.height * scale} xPt={p.x} yPt={p.y}
+                      fontSizePx={p.fontSize * scale} align={p.align}
+                      onSelect={() => setSelected(f.key)}
+                      onDragStart={pushHistory}
+                      onMove={(dxPx, dyPx) => updateField(f.key, { x: p.x + dxPx / scale, y: p.y + dyPx / scale })}
+                      onResize={(dwPx, dhPx) => updateField(f.key, { width: Math.max(20, p.width + dwPx / scale), height: Math.max(12, p.height + dhPx / scale) })}
+                      canvasWidthPx={canvasWidthPx}
+                      canvasHeightPx={canvasHeightPx}
+                    />
+                  );
+                })}
               </div>
+            </div>
+            <p className="nxpf-hint">ลากกล่องเพื่อย้าย ลากมุมล่างขวาเพื่อปรับขนาด · โฟกัสกล่องแล้วกดลูกศรเพื่อย้ายทีละจุด Shift + ลูกศรเพื่อปรับขนาด · พิกัดเป็นหน่วย pt ของไฟล์ PDF จริง</p>
+          </section>
 
-              <div className="space-y-1">
-                <p className="text-2xs font-medium uppercase tracking-wide text-muted-foreground">ขนาด</p>
-                <div className="grid grid-cols-2 gap-2 text-xs">
-                  <label className="space-y-1"><span className="text-muted-foreground">กว้าง (pt)</span><NumInput value={placements[selected].width} onFocus={pushHistory} onChange={(v) => updateFieldClamped(selected, "width", v)} /></label>
-                  <label className="space-y-1"><span className="text-muted-foreground">สูง (pt)</span><NumInput value={placements[selected].height} onFocus={pushHistory} onChange={(v) => updateFieldClamped(selected, "height", v)} /></label>
-                </div>
-              </div>
-
-              <div className="space-y-1">
-                <p className="text-2xs font-medium uppercase tracking-wide text-muted-foreground">ตัวอักษร</p>
-                <div className="grid grid-cols-2 gap-2 text-xs">
-                  <label className="space-y-1"><span className="text-muted-foreground">ขนาด</span><NumInput value={placements[selected].fontSize} onFocus={pushHistory} onChange={(v) => updateFieldClamped(selected, "fontSize", v)} /></label>
-                  <label className="space-y-1">
-                    <span className="text-muted-foreground">จัดแนว</span>
-                    <Select value={placements[selected].align} onChange={(e) => { pushHistory(); updateField(selected, { align: e.target.value as PmFieldPlacementInput["align"] }); }}>
+          <aside className="nxpf-rail">
+            {selected && sel && selectedDef && (
+              <section className="nx-card nx-still nxpf-insp" aria-label="ช่องที่เลือก">
+                <header>
+                  <div><h2>ช่องที่เลือก</h2><b>{selectedDef.label}</b></div>
+                  <button type="button" className="nxpf-ic" onClick={() => setSelected(null)} aria-label="เลิกเลือกช่องนี้"><X aria-hidden="true" /></button>
+                </header>
+                <div className="nxpf-grid">
+                  <label>X (pt)<NumInput value={sel.x} onFocus={pushHistory} onChange={(v) => updateFieldClamped(selected, "x", v)} /></label>
+                  <label>Y (pt)<NumInput value={sel.y} onFocus={pushHistory} onChange={(v) => updateFieldClamped(selected, "y", v)} /></label>
+                  <label>กว้าง (pt)<NumInput value={sel.width} onFocus={pushHistory} onChange={(v) => updateFieldClamped(selected, "width", v)} /></label>
+                  <label>สูง (pt)<NumInput value={sel.height} onFocus={pushHistory} onChange={(v) => updateFieldClamped(selected, "height", v)} /></label>
+                  <label>ขนาดตัวอักษร<NumInput value={sel.fontSize} onFocus={pushHistory} onChange={(v) => updateFieldClamped(selected, "fontSize", v)} /></label>
+                  <label>
+                    จัดแนว
+                    <select className="nxpf-in" value={sel.align} onChange={(e) => { pushHistory(); updateField(selected, { align: e.target.value as PmFieldPlacementInput["align"] }); }}>
                       <option value="left">ซ้าย</option>
                       <option value="center">กลาง</option>
                       <option value="right">ขวา</option>
-                    </Select>
+                    </select>
                   </label>
                 </div>
-              </div>
-
-              {/* เฉพาะช่องกลุ่ม "row" (checklist) เท่านั้นที่ซ้ำได้ — วางแค่ตำแหน่งรายการที่ 1 แล้วตั้ง
-                  จำนวนแถว+ระยะห่างตรงนี้ ระบบคำนวณตำแหน่งรายการถัดไปเองตอนพิมพ์ (pm-form-render.ts)
-                  ตั้งจำนวนแถวให้พอกับ checklist ที่ยาวที่สุดที่จะใช้จริง (รายการที่เกินจะไม่ถูกพิมพ์) */}
-              {selectedGroup === "row" && (
-                <div className="space-y-1 rounded-lg border border-primary/20 bg-primary/[0.03] p-2">
-                  <p className="text-2xs font-medium uppercase tracking-wide text-muted-foreground">แถวซ้ำ (รายการ checklist)</p>
-                  <div className="grid grid-cols-2 gap-2 text-xs">
-                    <label className="space-y-1"><span className="text-muted-foreground">จำนวนแถว</span><NumInput value={placements[selected].rowCount} onFocus={pushHistory} onChange={(v) => updateFieldClamped(selected, "rowCount", v)} /></label>
-                    <label className="space-y-1"><span className="text-muted-foreground">ระยะห่างแถว (pt)</span><NumInput value={placements[selected].rowHeight} onFocus={pushHistory} onChange={(v) => updateFieldClamped(selected, "rowHeight", v)} /></label>
+                {/* เฉพาะช่องกลุ่ม "row" (checklist) เท่านั้นที่ซ้ำได้ — วางแค่ตำแหน่งรายการที่ 1 แล้วตั้งจำนวนแถว+ระยะห่างตรงนี้
+                    ระบบคำนวณตำแหน่งรายการถัดไปเองตอนพิมพ์ (pm-form-render.ts) รายการที่เกินจำนวนแถวจะไม่ถูกพิมพ์ */}
+                {selectedDef.group === "row" && (
+                  <div className="nxpf-rep">
+                    <div className="nxpf-grid">
+                      <label>จำนวนแถว<NumInput value={sel.rowCount} onFocus={pushHistory} onChange={(v) => updateFieldClamped(selected, "rowCount", v)} /></label>
+                      <label>ระยะห่างแถว (pt)<NumInput value={sel.rowHeight} onFocus={pushHistory} onChange={(v) => updateFieldClamped(selected, "rowHeight", v)} /></label>
+                    </div>
+                    <p>วางเฉพาะรายการที่ 1 ระบบพิมพ์รายการถัดไปลงมาตามระยะห่างนี้ · ตอนนี้ครอบ <b>{sel.rowCount} แถว</b> รายการที่เกินจำนวนนี้จะไม่ถูกพิมพ์ (ตั้งได้สูงสุด {MAX_ROW_COUNT})</p>
                   </div>
-                  <p className="text-2xs text-muted-foreground">1 = แถวเดียว (ยังไม่ซ้ำ) · ตั้งให้พอกับ checklist ที่ยาวที่สุด (สูงสุด {MAX_ROW_COUNT})</p>
-                </div>
-              )}
+                )}
+                <button type="button" className="nxr-btn dng" onClick={() => removeField(selected)}><Trash2 aria-hidden="true" />เอาช่องนี้ออกจากกระดาษ</button>
+              </section>
+            )}
 
-              <button type="button" onClick={() => removeField(selected)} className="flex items-center gap-1 text-xs text-destructive hover:underline"><Trash2 className="h-3 w-3" /> เอาช่องนี้ออกจากฟอร์ม</button>
-            </div>
-          )}
+            <section className="nx-card nx-still nxpf-save">
+              <p>วางแล้ว <b>{placedCount} จาก {registry.length} ช่อง</b>{dirty ? <> · ยังไม่ได้บันทึก <b>{unsaved} ช่อง</b></> : " · บันทึกแล้วทั้งหมด"}</p>
+              <button type="button" className="nxr-btn pri" onClick={handleSave} disabled={saving}>
+                {saving ? <Loader2 className="nxpf-spin" aria-hidden="true" /> : <Save aria-hidden="true" />}บันทึกตำแหน่ง
+              </button>
+              <button type="button" className="nxr-btn" onClick={undo} disabled={!canUndo} title="เลิกทำ (Ctrl/Cmd+Z)"><Undo2 aria-hidden="true" />เลิกทำ</button>
+            </section>
 
-          {data.fieldRegistry.length > 0 && (
-            <div className="space-y-1.5">
-              <p className="text-xs font-medium text-muted-foreground">ช่องที่ยังไม่ได้วาง ({unplaced.length})</p>
-              {data.fieldRegistry.length > 6 && (
-                <input
-                  value={search} onChange={(e) => setSearch(e.target.value)}
-                  placeholder="ค้นหาช่อง…" spellCheck={false} autoComplete="off"
-                  className="w-full rounded-lg border border-input bg-background/60 px-2.5 py-1.5 text-xs"
-                />
-              )}
-              {unplaced.length === 0 ? (
-                <p className="text-2xs text-muted-foreground">วางครบทุกช่องแล้ว</p>
-              ) : (
-                ["header", "row", "signature"].map((group) => (
-                  <UnplacedGroup
-                    key={group}
-                    group={group}
-                    items={unplaced.filter((f) => f.group === group && f.label.toLowerCase().includes(search.trim().toLowerCase()))}
-                    onAdd={addField}
-                  />
-                ))
-              )}
-            </div>
-          )}
+            <section className="nx-card nx-still">
+              <div className="nxpf-fh"><h2>ช่องข้อมูลที่ระบบเติมให้</h2><span>วางแล้ว {placedCount} จาก {registry.length}</span></div>
+              <label className="nxr-search nxpf-find">
+                <Search aria-hidden="true" />
+                <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="ค้นหาช่อง" aria-label="ค้นหาช่องข้อมูล" spellCheck={false} autoComplete="off" />
+              </label>
+              {GROUPS.map((group) => {
+                const items = registry.filter((f) => f.group === group && (!term || f.label.toLowerCase().includes(term)));
+                if (items.length === 0) return null;
+                return (
+                  <div key={group}>
+                    <p className="nxpf-gl">{GROUP_LABEL[group]}</p>
+                    {items.map((f) => {
+                      const on = !!placements[f.key];
+                      return (
+                        <button
+                          key={f.key} type="button" className={cn("nxpf-f", !on && "todo")} aria-pressed={selected === f.key}
+                          aria-label={on ? `${f.label} วางแล้ว กดเพื่อเลือกบนกระดาษ` : `วางช่อง ${f.label} ลงบนกระดาษ`}
+                          onClick={() => (on ? setSelected(f.key) : addField(f.key))}
+                        >
+                          <b>{f.label}</b>
+                          <span>{on ? <><i className="nxpf-dot" style={{ "--c": "var(--nx-ok)" } as React.CSSProperties} />วางแล้ว</> : <><Plus aria-hidden="true" />วาง</>}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                );
+              })}
+              {term && !registry.some((f) => f.label.toLowerCase().includes(term)) && <p className="nxpf-gl">ไม่พบช่องที่ตรงกับคำค้น</p>}
+            </section>
+
+            <section className="nx-card nx-still nxpf-file">
+              <h2>ไฟล์ต้นฉบับ</h2>
+              <div className="nxpf-set"><span>เปลี่ยนไฟล์ PDF<small>ตำแหน่งช่องที่วางไว้ยังอยู่</small></span>{uploadButton("อัปโหลดใหม่")}</div>
+              <div className="nxpf-set"><span>ลบแม่แบบ<small>ตำแหน่งช่องทั้งหมดหายไปด้วย ปุ่มพิมพ์จะใช้ไม่ได้</small></span><button type="button" className="nxr-btn dng" onClick={handleDeleteTemplate}><Trash2 aria-hidden="true" />ลบ</button></div>
+            </section>
+          </aside>
         </div>
       </div>
       {dialog}
-    </div>
-  );
-}
-
-/** กลุ่มช่องที่ยังไม่ได้วาง แยกตาม group (header/row/signature) — คืน null ถ้ากลุ่มนั้นว่าง */
-function UnplacedGroup({ group, items, onAdd }: { group: string; items: { key: string; label: string }[]; onAdd: (key: string) => void }) {
-  if (items.length === 0) return null;
-  return (
-    <div className="space-y-1">
-      <p className="text-2xs text-muted-foreground">{GROUP_LABEL[group]}</p>
-      <div className="flex flex-wrap gap-1.5">
-        {items.map((f) => (
-          <button key={f.key} type="button" onClick={() => onAdd(f.key)} className="inline-flex items-center gap-1 rounded-full border border-dashed border-border px-2.5 py-1 text-xs text-muted-foreground hover:border-primary/40 hover:text-foreground">
-            <Plus className="h-3 w-3" /> {f.label}
-          </button>
-        ))}
-      </div>
     </div>
   );
 }
@@ -345,7 +409,7 @@ function NumInput({ value, onChange, onFocus }: { value: number; onChange: (v: n
       value={Math.round(value * 10) / 10}
       onFocus={onFocus}
       onChange={(e) => onChange(Number(e.target.value) || 0)}
-      className="w-full rounded-lg border border-input bg-background/60 px-2 py-1 text-xs"
+      className="nxpf-in"
     />
   );
 }
@@ -381,9 +445,9 @@ function PdfPageImage({ pdfUrl, widthPx, heightPx }: { pdfUrl: string; widthPx: 
   }, [pdfUrl, widthPx]);
   if (error) {
     return (
-      <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 bg-muted/20 p-4 text-center">
-        <p className="text-xs font-medium text-destructive">แสดงตัวอย่าง PDF ไม่สำเร็จ</p>
-        <p className="text-2xs text-muted-foreground">{error}</p>
+      <div className="nxpf-pdferr" role="alert">
+        <b>แสดงตัวอย่าง PDF ไม่สำเร็จ</b>
+        <span>{error}</span>
       </div>
     );
   }
@@ -393,9 +457,9 @@ function PdfPageImage({ pdfUrl, widthPx, heightPx }: { pdfUrl: string; widthPx: 
 const KEY_STEP_PX = 1;
 
 function FieldBox({
-  label, selected, repeating, xPx, yPx, widthPx, heightPx, xPt, yPt, fontSizePx, align, onSelect, onDragStart, onMove, onResize, canvasWidthPx, canvasHeightPx,
+  label, selected, rowCount, ghostOffsetsPx, xPx, yPx, widthPx, heightPx, xPt, yPt, fontSizePx, align, onSelect, onDragStart, onMove, onResize, canvasWidthPx, canvasHeightPx,
 }: {
-  label: string; selected: boolean; repeating: boolean; xPx: number; yPx: number; widthPx: number; heightPx: number; xPt: number; yPt: number;
+  label: string; selected: boolean; rowCount: number; ghostOffsetsPx: number[]; xPx: number; yPx: number; widthPx: number; heightPx: number; xPt: number; yPt: number;
   fontSizePx: number; align: "left" | "center" | "right";
   onSelect: () => void; onDragStart: () => void; onMove: (dx: number, dy: number) => void; onResize: (dw: number, dh: number) => void;
   canvasWidthPx: number; canvasHeightPx: number;
@@ -450,41 +514,42 @@ function FieldBox({
     }
   }
 
+  const repeating = rowCount > 1;
+
   return (
-    <div
-      role="button"
-      tabIndex={0}
-      aria-label={`ช่อง ${label} — ตำแหน่งปัจจุบัน x ${Math.round(xPt)} y ${Math.round(yPt)} pt — ลูกศรย้าย, Shift+ลูกศรปรับขนาด`}
-      onPointerDown={onPointerDownBox}
-      onPointerMove={onPointerMove}
-      onPointerUp={onPointerUp}
-      onFocus={onSelect}
-      onKeyDown={onKeyDown}
-      style={{ left: xPx, top: yPx, width: widthPx, height: heightPx, touchAction: "none" }}
-      className={`absolute cursor-move select-none overflow-hidden rounded-sm border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 ${selected ? "border-primary bg-primary/15 text-primary" : repeating ? "border-violet/50 bg-violet/[0.08] text-violet/80 hover:bg-violet/15" : "border-primary/50 bg-primary/[0.08] text-primary/80 hover:bg-primary/15"}`}
-    >
-      <span className="absolute -top-4 left-0 max-w-full truncate rounded-sm bg-card px-1 text-2xs leading-tight text-muted-foreground">
-        {label}{repeating && ` ×${1}`}
-      </span>
+    <>
+      {/* แถวที่ซ้ำของ checklist — เงาเส้นประ ให้เห็นว่าจะลงตรงเส้นของฟอร์มไหม (ตำแหน่งจาก ghostRowOffsets) */}
+      {ghostOffsetsPx.map((o, i) => (
+        <i key={i} aria-hidden="true" className={cn("nxpf-ghost", selected && "on")} style={{ left: xPx, top: yPx + o, width: widthPx, height: heightPx }} />
+      ))}
       <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 truncate px-0.5 text-foreground/70"
-        style={{ fontSize: fontSizePx, lineHeight: `${fontSizePx}px`, textAlign: align }}
-      >
-        {label}
-      </div>
-      <div
-        onPointerDown={onPointerDownHandle}
+        role="button"
+        tabIndex={0}
+        aria-pressed={selected}
+        aria-label={`ช่อง ${label} — ตำแหน่งปัจจุบัน x ${Math.round(xPt)} y ${Math.round(yPt)} pt${repeating ? ` ซ้ำ ${rowCount} แถว` : ""} — ลูกศรย้าย, Shift+ลูกศรปรับขนาด`}
+        onPointerDown={onPointerDownBox}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
-        aria-hidden="true"
-        title="ลากเพื่อปรับขนาด"
-        style={{ touchAction: "none" }}
-        className="absolute -bottom-2.5 -right-2.5 flex h-6 w-6 cursor-nwse-resize items-center justify-center"
+        onFocus={onSelect}
+        onKeyDown={onKeyDown}
+        style={{ left: xPx, top: yPx, width: widthPx, height: heightPx, touchAction: "none" }}
+        className="nxpf-box"
       >
-        <span className="h-3 w-3 rounded-sm border border-primary bg-card" />
+        {selected && <em aria-hidden="true">{label}{repeating && ` × ${rowCount} แถว`}</em>}
+        <u aria-hidden="true" style={{ fontSize: fontSizePx, lineHeight: `${fontSizePx}px`, textAlign: align }}>{label}</u>
+        <div
+          onPointerDown={onPointerDownHandle}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerUp}
+          aria-hidden="true"
+          title="ลากเพื่อปรับขนาด"
+          style={{ touchAction: "none" }}
+          className="nxpf-grip"
+        >
+          <s />
+        </div>
+        <span role="status" aria-live="polite" className="sr-only">{liveAnnouncement}</span>
       </div>
-      <span role="status" aria-live="polite" className="sr-only">{liveAnnouncement}</span>
-    </div>
+    </>
   );
 }

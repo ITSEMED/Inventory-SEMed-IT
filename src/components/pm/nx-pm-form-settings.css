@@ -1,0 +1,117 @@
+/*
+ * ตั้งค่าแม่แบบใบบันทึกผล PM — ธีม nx · ตัวย่อ nxpf-
+ * ใช้คู่กับ nx-theme.css + nx-requests.css (.nxr ราก/ปุ่ม/ค้นหา/ป้าย) + nx-repair-report.css (.nxrp-title) + nx-pm.css (.nxpm-panel)
+ * เลย์เอาต์ใช้ @container nxr (ความกว้างเนื้อหา) · กริดทุกตัวเป็น minmax(0, …)
+ */
+.nasx .nxpf .nxr-btn { min-height: 44px; padding: 0 16px; font-size: 13.5px; text-decoration: none; }
+.nasx .nxpf .nxr-btn.dng { color: var(--nx-crit); border-color: color-mix(in srgb, var(--nx-crit) 45%, transparent); }
+.nxpf-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.nxpf h2 { margin: 0; font-size: 14px; font-weight: 500; color: var(--nx-muted); }
+
+/* ── 3 ขั้นของการตั้งค่า ── */
+.nxpf-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.nxpf-step { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 14px; align-items: center; padding: 18px 22px; border-left: 1px solid var(--nx-line); min-width: 0; }
+.nxpf-step:first-child { border-left: 0; }
+.nxpf-step > i { grid-row: 1 / span 2; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; border: 1.5px solid var(--nx-line-hi); font-style: normal; font-size: 13.5px; font-family: var(--font-geist-mono), monospace; color: var(--nx-muted); }
+.nxpf-step > i svg { width: 16px; height: 16px; }
+.nxpf-step b { font-weight: 500; font-size: 15px; }
+.nxpf-step span { font-size: 13.5px; color: var(--nx-muted); overflow-wrap: anywhere; }
+.nxpf-step.done > i { border-color: var(--nx-ok); color: var(--nx-ok); }
+.nxpf-step.now > i { border-color: var(--nx-text); color: var(--nx-text); }
+.nxpf-step.wait b { color: var(--nx-muted); }
+
+/* ── ยังไม่มีแม่แบบ ── */
+.nxpf-empty { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 20px; align-items: start; }
+.nxpf-drop { display: grid; gap: 14px; justify-items: start; }
+.nxpf-reg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 24px; margin: 0; padding: 0; list-style: none; }
+.nxpf-reg li { padding: 9px 0; border-top: 1px solid var(--nx-line); font-size: 14.5px; overflow-wrap: anywhere; }
+.nxpf-drop h3 { margin: 0; font-size: 22px; font-weight: 400; letter-spacing: -0.01em; }
+.nxpf-drop p { margin: 0; font-size: 14.5px; line-height: 1.65; color: var(--nx-muted); max-width: 52ch; }
+.nxpf-drop ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; font-size: 14px; color: var(--nx-soft); }
+.nxpf-drop li { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 10px; align-items: start; line-height: 1.5; }
+.nxpf-drop li::before { content: ""; width: 5px; height: 5px; margin-top: 9px; border-radius: 50%; background: var(--nx-soft); justify-self: center; }
+.nasx .nxpf .nxpf-drop .nxr-btn { min-height: 48px; padding: 0 24px; font-size: 14.5px; }
+
+/* ── มีแม่แบบแล้ว: กระดาษ + ราง ── */
+.nxpf-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 360px); gap: 20px; align-items: start; }
+.nxpf-sheet { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 18px; }
+.nxpf-bar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; }
+.nxpf-zoom { display: inline-flex; align-items: center; gap: 4px; }
+.nasx .nxpf-ic, .nxpf-ic { display: inline-grid; place-items: center; min-width: 44px; height: 44px; padding: 0 10px; border-radius: 12px; border: 1px solid var(--nx-line); font: inherit; font-size: 13.5px; color: var(--nx-soft); cursor: pointer; font-variant-numeric: tabular-nums; }
+.nxpf-ic:hover { background: rgb(var(--nx-w) / 0.07); color: var(--nx-text); }
+.nxpf-ic:disabled { opacity: .4; cursor: not-allowed; }
+.nxpf-ic svg { width: 16px; height: 16px; }
+.nxpf-dirty { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--nx-soft); }
+.nxpf-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--c); flex: none; }
+/* กรอบเลื่อนของกระดาษ — กระดาษขาวเสมอ (เป็นภาพของไฟล์ PDF จริง ไม่ตามโหมดสี) */
+.nxpf-scroll { max-height: 78dvh; overflow: auto; border-radius: 14px; background: rgb(var(--nx-w) / 0.05); padding: 16px; }
+.nxpf-page { position: relative; margin-inline: auto; background: #fff; box-shadow: var(--nx-sh-2); --k: 1; }
+/* กล่องช่องบนกระดาษ: สีเข้มบนพื้นขาว ช่องที่เลือกเป็นสีน้ำเงิน แถวที่ซ้ำเป็นเส้นประ */
+.nxpf-box { position: absolute; border: 1.5px solid #3a4250; background: rgb(58 66 80 / 0.07); border-radius: 3px; cursor: move; color: #1f2530; font-family: "Sarabun", "Noto Sans Thai", sans-serif; overflow: visible; }
+.nxpf-box > u { position: absolute; inset: 0; overflow: hidden; text-decoration: none; white-space: nowrap; padding-inline: 2px; }
+.nxpf-box > em { position: absolute; left: -1.5px; bottom: 100%; max-width: 220px; padding: 1px 6px; border-radius: 4px 4px 0 0; background: #3a4250; color: #fff; font-style: normal; font-family: var(--font-geist), var(--font-noto-thai), sans-serif; font-size: 12.5px; line-height: 1.5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nxpf-box[aria-pressed="true"] { border-color: #1d5fd6; background: rgb(29 95 214 / 0.12); z-index: 2; }
+.nxpf-box[aria-pressed="true"] > em { background: #1d5fd6; }
+/* มุมปรับขนาด: พื้นที่จับ 24px (ใหญ่กว่าสี่เหลี่ยมที่เห็น) แสดงเฉพาะช่องที่เลือก */
+.nxpf-grip { position: absolute; right: -12px; bottom: -12px; width: 24px; height: 24px; display: none; place-items: center; cursor: nwse-resize; }
+.nxpf-box[aria-pressed="true"] > .nxpf-grip { display: grid; }
+.nxpf-grip s { width: 13px; height: 13px; border-radius: 3px; border: 1.5px solid #1d5fd6; background: #fff; }
+.nxpf-box:focus-visible { outline: 2px solid #1d5fd6; outline-offset: 2px; }
+.nxpf-ghost { position: absolute; border: 1.5px dashed #6b7686; border-radius: 3px; pointer-events: none; }
+.nxpf-ghost.on { border-color: #1d5fd6; }
+.nxpf-hint { margin: 0; font-size: 13.5px; line-height: 1.6; color: var(--nx-muted); }
+
+.nxpf-rail { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; position: sticky; top: 16px; }
+.nxpf-insp { display: grid; gap: 14px; }
+.nxpf-insp header { display: flex; justify-content: space-between; align-items: start; gap: 12px; }
+.nxpf-insp header b { font-weight: 500; font-size: 16px; overflow-wrap: anywhere; }
+.nxpf-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.nxpf-grid label { display: grid; gap: 6px; font-size: 13.5px; color: var(--nx-soft); min-width: 0; }
+.nxpf-in, .nasx .nxpf-in { width: 100%; height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.04); color: var(--nx-text); font: inherit; font-size: 14.5px; font-variant-numeric: tabular-nums; min-width: 0; }
+.nasx .nxpf-in:focus-visible { outline: none; border-color: var(--nx-info); box-shadow: 0 0 0 3px color-mix(in srgb, var(--nx-info) 25%, transparent); }
+.nxpf-rep { display: grid; gap: 12px; padding: 14px; border-radius: 16px; background: rgb(var(--nx-w) / 0.045); }
+.nxpf-rep p { margin: 0; font-size: 13.5px; line-height: 1.6; color: var(--nx-muted); }
+.nxpf-rep p b { font-weight: 500; color: var(--nx-text); }
+.nxpf-fh { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 12px; }
+.nxpf-fh span { font-size: 13.5px; color: var(--nx-muted); font-variant-numeric: tabular-nums; }
+.nxpf-gl { margin: 14px 0 4px; font-size: 13px; color: var(--nx-muted); }
+.nasx .nxpf-f, .nxpf-f { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; width: 100%; min-height: 46px; padding: 6px 10px; margin-inline: -10px; width: calc(100% + 20px); border-radius: 12px; font: inherit; text-align: left; color: var(--nx-text); cursor: pointer; }
+.nxpf-f:hover { background: rgb(var(--nx-w) / 0.06); }
+.nxpf-f[aria-pressed="true"] { background: rgb(var(--nx-w) / 0.09); }
+.nxpf-f b { font-weight: 400; font-size: 14.5px; overflow-wrap: anywhere; }
+.nxpf-f span { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--nx-muted); white-space: nowrap; }
+.nxpf-f span svg { width: 14px; height: 14px; }
+.nxpf-f.todo span { color: var(--nx-text); }
+.nxpf-save { display: grid; gap: 10px; }
+.nxpf-save p { margin: 0; font-size: 13.5px; line-height: 1.6; color: var(--nx-muted); }
+.nxpf-save p b { font-weight: 500; color: var(--nx-text); }
+.nasx .nxpf .nxpf-save .nxr-btn.pri { width: 100%; min-height: 48px; font-size: 14.5px; }
+.nxpf-file { display: grid; gap: 0; }
+.nxpf-set { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 16px; align-items: center; padding: 14px 0; border-top: 1px solid var(--nx-line); }
+.nxpf-set:first-of-type { border-top: 0; padding-top: 4px; }
+.nxpf-set span { display: grid; gap: 2px; font-size: 14.5px; min-width: 0; }
+.nxpf-set span small { font-size: 13px; color: var(--nx-muted); line-height: 1.5; }
+
+@container nxr (max-width: 1000px) {
+  .nxpf-cols { grid-template-columns: minmax(0, 1fr); } .nxpf-rail { position: static; }
+  .nxpf-empty { grid-template-columns: minmax(0, 1fr); }
+}
+@container nxr (max-width: 720px) {
+  .nxpf-steps { grid-template-columns: minmax(0, 1fr); }
+  .nxpf-step { border-left: 0; border-top: 1px solid var(--nx-line); padding: 14px 18px; } .nxpf-step:first-child { border-top: 0; }
+  .nxpf-sheet { padding: 12px; } .nxpf-scroll { padding: 10px; }
+  .nxpf-reg { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ── ที่ต่างจาก mockup: ชิ้นส่วนที่ของจริงต้องมี ── */
+.nasx .nxpf label.nxpf-up { cursor: pointer; }
+.nasx .nxpf label.nxpf-up[aria-disabled="true"] { opacity: .5; pointer-events: none; }
+.nasx .nxpf label.nxpf-up:focus-within { outline: 2px solid var(--nx-info); outline-offset: 2px; }
+.nxpf-spin { animation: nxpf-spin .8s linear infinite; }
+@keyframes nxpf-spin { to { rotate: 360deg; } }
+.nasx .nxpf :is(.nxr-btn, .nxpf-ic):disabled { opacity: .45; cursor: not-allowed; }
+.nxpf-find { display: block; max-width: none; }
+.nxpf-find input { height: 44px; }
+.nxpf-file h2 { margin-bottom: 8px; }
+.nxpf-pdferr { position: absolute; inset: 0; display: grid; place-content: center; gap: 6px; padding: 16px; text-align: center; font-size: 13.5px; color: #5c626b; }
+.nxpf-pdferr b { font-weight: 500; color: #b42318; }
