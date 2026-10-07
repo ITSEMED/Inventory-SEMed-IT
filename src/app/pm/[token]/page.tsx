@@ -1,16 +1,23 @@
+import type { AssetStatus } from "@prisma/client";
+import type { CSSProperties } from "react";
+import { Wrench } from "lucide-react";
 import { prisma } from "@/lib/prisma";
-import { formatDate, daysUntil, employeeDisplayName } from "@/lib/utils";
-import { ShieldCheck, SearchX, Wrench } from "lucide-react";
-import { NebulaAmbient } from "@/components/layout/nebula-ambient";
+import { formatDate, daysUntil, employeeDisplayName, currentFiscalYearBE } from "@/lib/utils";
 import { ASSET_STATUS_LABEL } from "@/lib/asset-status";
-import { Fact, FactGrid, Section } from "./_components/asset-facts";
+import { PM_PUBLIC_TOKEN_RE, ageText, cleanValue, publicDeviceTitle, toServiceEntries } from "@/lib/pm/pm-public-view.pure";
+import { NxFx } from "@/components/nx/nx-fx";
+import { nxFontVars } from "@/styles/nx-fonts";
+import { Fact, FactList } from "./_components/asset-facts";
+import { InspectionCard } from "./_components/inspection-card";
 import { ServiceHistory } from "./_components/service-history";
+import "@/styles/nx-theme.css";
+import "./pm-public-nx.css";
 
 export const dynamic = "force-dynamic";
 
 export const metadata = {
-  title: "ประวัติการตรวจเช็ค (PM) — SEMed IT",
-  description: "ประวัติการตรวจเช็คประจำปีของอุปกรณ์เครื่องนี้",
+  title: "ข้อมูลเครื่องและประวัติการตรวจเช็ค — SEMed IT",
+  description: "ข้อมูลของอุปกรณ์เครื่องนี้ ประวัติการตรวจเช็คประจำปี และงานซ่อม",
 };
 
 const OS_LICENSE_LABEL: Record<string, string> = {
@@ -18,20 +25,25 @@ const OS_LICENSE_LABEL: Record<string, string> = {
   PRO: "Windows Pro", VOLUME: "Volume License", LINUX: "Linux", NONE: "ไม่มีลิขสิทธิ์",
 };
 
-function warrantyText(end: Date | null) {
+// สีของจุดสถานะ — มีข้อความกำกับเสมอ (ASSET_STATUS_LABEL)
+const STATUS_TONE: Record<AssetStatus, string> = {
+  active: "var(--nx-ok)", spare: "var(--nx-warn)", repair: "var(--nx-warn)", retired: "var(--nx-crit)", lost: "var(--nx-crit)",
+};
+
+function warranty(end: Date | null): { value: string; note: string } | null {
   if (!end) return null;
   const left = daysUntil(end);
-  if (left == null) return formatDate(end);
-  return left < 0 ? `หมดประกันแล้ว · ${formatDate(end)}` : `เหลือ ${left} วัน · ถึง ${formatDate(end)}`;
+  if (left == null) return null;
+  return left < 0
+    ? { value: "หมดแล้ว", note: `สิ้นสุด ${formatDate(end)}` }
+    : { value: `เหลือ ${left} วัน`, note: `ถึง ${formatDate(end)}` };
 }
 
-function ageText(from: Date | null) {
-  if (!from) return null;
-  const months = Math.max(0, Math.floor((Date.now() - from.getTime()) / (1000 * 60 * 60 * 24 * 30.44)));
-  const y = Math.floor(months / 12);
-  return y > 0 ? `${y} ปี ${months % 12} เดือน` : `${months} เดือน`;
-}
-
+/**
+ * หน้าที่ขึ้นเมื่อสแกนสติ๊กเกอร์ QR บนตัวเครื่อง — ธีม nx (ตัวย่อ nxq-, แบบ docs/mockups/pm-public-nx-minimal.html)
+ * เรียงตามคำถามของคนที่ยืนอยู่หน้าเครื่อง: เครื่องไหน อยู่ที่ไหน ของใคร → ปีงบนี้ตรวจแล้วหรือยัง → เคยซ่อมอะไร → ข้อมูลเครื่อง
+ * ปุ่มสีทึบมีปุ่มเดียวคือ "แจ้งปัญหาของเครื่องนี้" (จอแคบเกาะขอบล่าง) ส่งรหัสสติ๊กเกอร์ไปให้ฟอร์มแจ้งซ่อมผูกเครื่องให้
+ */
 export default async function PmPublicPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
 
@@ -39,7 +51,7 @@ export default async function PmPublicPage({ params }: { params: Promise<{ token
   // จึงเปิดข้อมูลระดับ "คนที่ยืนอยู่หน้าเครื่องควรรู้" ได้ แต่ยังห้ามหลุดสิ่งที่รั่วแล้วเสียหายจริง:
   // ห้าม select product key/รหัสผ่านทุกตัว, ราคา/ค่าซ่อม/vendor, IP-port, อีเมลผู้ทำรายการ, notes ภายในของใบซ่อม
   // ใช้ select ระบุทีละฟิลด์เสมอ (ห้าม include) — ฟิลด์ใหม่ในอนาคตจะได้ไม่หลุดออกมาเอง
-  const asset = token.length === 8
+  const asset = PM_PUBLIC_TOKEN_RE.test(token)
     ? await prisma.asset.findUnique({
         where: { pmPublicToken: token },
         select: {
@@ -70,14 +82,15 @@ export default async function PmPublicPage({ params }: { params: Promise<{ token
             take: 1,
             select: { dueDate: true, status: true },
           },
+          // ใบที่ยกเลิกไม่ขึ้นหน้านี้ — กรองตั้งแต่ query ให้ take: 10 ได้ครบ 10 ใบที่ใช้จริง (toServiceEntries กรองซ้ำอีกชั้น)
           repairTickets: {
-            where: { deletedAt: null },
+            where: { deletedAt: null, status: { not: "cancelled" } },
             orderBy: { createdAt: "desc" },
             take: 10,
             select: { ticketNo: true, type: true, status: true, symptom: true, sentDate: true, returnedDate: true, createdAt: true },
           },
           maintenanceVisits: {
-            where: { deletedAt: null },
+            where: { deletedAt: null, status: { not: "cancelled" } },
             orderBy: { visitDate: "desc" },
             take: 10,
             select: { visitNo: true, kind: true, status: true, visitDate: true, completedDate: true, workSummary: true },
@@ -86,155 +99,130 @@ export default async function PmPublicPage({ params }: { params: Promise<{ token
       })
     : null;
 
-  const spec = asset?.computerSpecs;
-  const nextPm = asset?.pmSchedules[0];
-  const roomText = [asset?.floorRoom?.floorPlan.name, asset?.floorRoom?.label].filter(Boolean).join(" · ") || null;
+  const brand = (
+    <div className="nxq-brand nx-still">
+      <b>SEMed IT</b>
+      <span>ข้อมูลจากสติ๊กเกอร์บนตัวเครื่อง</span>
+    </div>
+  );
 
-  return (
-    <div className="relative flex min-h-screen min-h-dvh justify-center overflow-hidden bg-background px-4 py-10">
-      <NebulaAmbient />
-      <div className="relative z-10 w-full max-w-2xl">
-        <div className="mb-6 flex flex-col items-center gap-3 text-center">
-          <div className="relative flex h-14 w-14 items-center justify-center rounded-2xl border border-primary/25 bg-primary/10">
-            <div className="absolute inset-0 rounded-2xl bg-primary/15 blur-md" />
-            <ShieldCheck className="relative z-10 h-7 w-7 text-primary" />
-          </div>
-          <p className="text-xs tracking-wide text-muted-foreground">ประวัติการตรวจเช็ค (PM) · SEMed IT</p>
-        </div>
-
-        <div className="surface hairline-top relative overflow-hidden rounded-2xl p-6 sm:p-8">
-          <div className="pointer-events-none absolute -top-16 -right-16 h-40 w-40 rounded-full bg-primary/10 blur-3xl" />
-          {asset ? (
-            <>
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="flex min-w-0 items-center gap-3">
-                  {asset.imageUrl && (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={asset.imageUrl}
-                      alt=""
-                      width={56}
-                      height={56}
-                      className="h-14 w-14 shrink-0 rounded-xl border border-border object-cover"
-                    />
-                  )}
-                  <div className="min-w-0">
-                    <p className="text-xs font-medium uppercase tracking-wide text-primary">{asset.category.nameTh}</p>
-                    <h1 className="font-manrope text-xl font-bold tracking-tight text-foreground">{asset.deviceName ?? asset.assetId}</h1>
-                    <p className="mt-0.5 font-mono text-xs text-muted-foreground" translate="no">{asset.assetId}</p>
-                  </div>
+  if (!asset) {
+    return (
+      <div className={nxFontVars}>
+        <div className="nasx nxq-root">
+          <div className="nxq">
+            <div className="nxq-wrap nx-enter">
+              {brand}
+              <div className="nxq-nf">
+                <h1>ไม่พบเครื่องของสติ๊กเกอร์นี้</h1>
+                <p>สาเหตุที่เป็นไปได้</p>
+                <ul>
+                  <li>สติ๊กเกอร์ชำรุด กล้องอ่านรหัสได้ไม่ครบ</li>
+                  <li>เครื่องถูกนำออกจากทะเบียนแล้ว</li>
+                </ul>
+                <p>ถ้าเครื่องมีปัญหา แจ้งฝ่าย IT ได้จากปุ่มแจ้งปัญหา โดยบอกรหัสที่พิมพ์อยู่บนสติ๊กเกอร์</p>
+                <div className="nxq-act">
+                  <a className="nxq-cta" href="/report-issue"><Wrench aria-hidden="true" />แจ้งปัญหา</a>
                 </div>
-                {asset.status !== "active" && (
-                  <span className="shrink-0 rounded-full border border-warm/30 bg-warm/10 px-2.5 py-1 text-2xs font-medium text-warm">
-                    {ASSET_STATUS_LABEL[asset.status]}
-                  </span>
-                )}
-              </div>
-
-              <Section title="ประวัติการตรวจเช็คประจำปี">
-                {nextPm && (
-                  <p className="rounded-xl border border-primary/25 bg-primary/[0.06] px-3 py-2 text-xs text-foreground">
-                    รอบตรวจถัดไป: <span className="font-semibold tabular-nums">{formatDate(nextPm.dueDate)}</span>
-                    {nextPm.status === "in_progress" && " · กำลังดำเนินการ"}
-                  </p>
-                )}
-                {asset.inspections.length === 0 ? (
-                  <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-border py-8 text-center">
-                    <Wrench className="h-6 w-6 text-muted-foreground" aria-hidden="true" />
-                    <p className="text-sm text-muted-foreground">ยังไม่มีประวัติการตรวจเช็ค</p>
-                  </div>
-                ) : (
-                  <ul className="space-y-2">
-                    {asset.inspections.map((i) => (
-                      <li key={i.fiscalYear} className="rounded-xl border border-border p-3">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="text-sm font-semibold tabular-nums text-foreground">ปีงบ {i.fiscalYear}</span>
-                          <span
-                            className={`rounded-full px-2 py-0.5 text-2xs font-medium ${
-                              i.result === "ผ่าน"
-                                ? "bg-primary/10 text-primary"
-                                : i.result === "ไม่ผ่าน"
-                                  ? "bg-destructive/10 text-destructive"
-                                  : "bg-foreground/10 text-muted-foreground"
-                            }`}
-                          >
-                            {i.result ?? "ไม่ระบุผล"}
-                          </span>
-                        </div>
-                        <p className="mt-1 text-xs text-muted-foreground">
-                          {i.inspectionDate ? formatDate(i.inspectionDate) : "ไม่ระบุวันที่"}
-                          {i.inspector?.fullName ? ` · โดย ${i.inspector.fullName}` : ""}
-                        </p>
-                        {i.notes && <p className="mt-1 break-words text-xs text-foreground/80">{i.notes}</p>}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </Section>
-
-              <Section title="ข้อมูลอุปกรณ์">
-                <FactGrid>
-                  <Fact label="ยี่ห้อ" value={asset.brand} />
-                  <Fact label="รุ่น" value={asset.series} />
-                  <Fact label="Serial No." value={asset.serialNo} mono />
-                  <Fact label="ประเภท" value={asset.itemType} />
-                  <Fact label="ขนาดจอ" value={asset.screenSize} />
-                  <Fact label="แผนก" value={asset.department?.name} />
-                  <Fact label="สาขา" value={asset.site?.name} />
-                  <Fact label="ห้อง" value={roomText} />
-                  <Fact label="สถานที่" value={asset.location} />
-                  <Fact label="ผู้ใช้งาน" value={asset.assignedEmployee ? employeeDisplayName(asset.assignedEmployee.fullName, asset.assignedEmployee.nickname) : null} />
-                  <Fact label="วันที่รับเข้า" value={asset.dateAdded ? formatDate(asset.dateAdded) : null} />
-                  <Fact label="อายุใช้งาน" value={ageText(asset.dateAdded)} />
-                  <Fact label="ประกัน" value={warrantyText(asset.warrantyEnd)} />
-                  <Fact label="สถานะ" value={ASSET_STATUS_LABEL[asset.status]} />
-                </FactGrid>
-              </Section>
-
-              {spec && (
-                <Section title="สเปคเครื่อง">
-                  <FactGrid>
-                    <Fact label="ชนิดเครื่อง" value={spec.deviceType} />
-                    <Fact label="CPU" value={spec.cpu} />
-                    <Fact label="RAM" value={spec.ram} />
-                    <Fact label="การ์ดจอ" value={spec.vga} />
-                    <Fact label="จอที่ใช้" value={spec.monitorInfo} />
-                    <Fact
-                      label="ระบบปฏิบัติการ"
-                      value={spec.osLicenseType ? `${OS_LICENSE_LABEL[spec.osLicenseType]}${spec.osGenuine ? " · ลิขสิทธิ์แท้" : ""}` : null}
-                    />
-                    <Fact label="โปรแกรมป้องกันไวรัส (EDR)" value={spec.edrInstalled ? "ติดตั้งแล้ว" : "ยังไม่ติดตั้ง"} />
-                  </FactGrid>
-                </Section>
-              )}
-
-              {(asset.repairTickets.length > 0 || asset.maintenanceVisits.length > 0) && (
-                <Section title="ประวัติการซ่อม / บำรุงรักษา">
-                  <ServiceHistory repairs={asset.repairTickets} visits={asset.maintenanceVisits} />
-                </Section>
-              )}
-
-              <div className="mt-6">
-                <a
-                  href="/report-issue"
-                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-primary/30 bg-primary/10 px-4 py-2.5 text-sm font-medium text-primary transition-colors hover:bg-primary/15"
-                >
-                  <Wrench className="h-4 w-4" aria-hidden="true" /> แจ้งซ่อม
-                </a>
-              </div>
-            </>
-          ) : (
-            <div className="flex flex-col items-center gap-4 py-10 text-center">
-              <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-destructive/25 bg-destructive/10">
-                <SearchX className="h-8 w-8 text-destructive" />
-              </div>
-              <div>
-                <h2 className="font-manrope text-lg font-semibold text-foreground">ไม่พบอุปกรณ์นี้</h2>
-                <p className="mt-1 text-sm text-muted-foreground">ลิงก์อาจไม่ถูกต้อง หรืออุปกรณ์นี้ถูกลบออกจากระบบ</p>
               </div>
             </div>
-          )}
+          </div>
         </div>
+      </div>
+    );
+  }
+
+  const spec = asset.computerSpecs;
+  const roomText = [asset.floorRoom?.floorPlan.name, asset.floorRoom?.label].filter(Boolean).join(" · ") || null;
+  const place = [cleanValue(asset.location), roomText].filter(Boolean).join(" · ") || null;
+  const user = asset.assignedEmployee ? employeeDisplayName(asset.assignedEmployee.fullName, asset.assignedEmployee.nickname) : null;
+  const wr = warranty(asset.warrantyEnd);
+  const age = ageText(asset.dateAdded, new Date());
+  const entries = toServiceEntries(asset.repairTickets, asset.maintenanceVisits);
+  const reportHref = `/report-issue?asset=${token}`;
+  const cta = <a className="nxq-cta" href={reportHref}><Wrench aria-hidden="true" />แจ้งปัญหาของเครื่องนี้</a>;
+
+  return (
+    <div className={nxFontVars}>
+      <NxFx />
+      <div className="nasx nxq-root">
+        <div className="nxq">
+          <div className="nxq-wrap nx-enter">
+            {brand}
+
+            <header className="nxq-id">
+              <div className="nxq-head">
+                {asset.imageUrl && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img className="nxq-img" src={asset.imageUrl} alt="" width={64} height={64} />
+                )}
+                <p className="nxq-eyebrow">{asset.category.nameTh}</p>
+                <h1>{publicDeviceTitle(asset)}</h1>
+                <div className="nxq-tags">
+                  <span className="nxq-plate">
+                    <span>รหัสเครื่อง</span>
+                    <b translate="no">{asset.assetId}</b>
+                  </span>
+                  <span className="nx-pill" style={{ "--nx-tone": STATUS_TONE[asset.status] } as CSSProperties}>
+                    {ASSET_STATUS_LABEL[asset.status]}
+                  </span>
+                </div>
+              </div>
+              <dl className="nxq-where">
+                <div><dt>ที่ตั้ง</dt><dd className={place ? undefined : "none"}>{place ?? "ไม่ได้ระบุ"}</dd></div>
+                <div><dt>แผนก</dt><dd className={asset.department ? undefined : "none"}>{asset.department?.name ?? "ไม่ได้ระบุ"}</dd></div>
+                <div><dt>ผู้ใช้งาน</dt><dd className={user ? undefined : "none"}>{user ?? "ไม่มีผู้ใช้ประจำ"}</dd></div>
+              </dl>
+              <div className="nxq-act">
+                {cta}
+                <p>เครื่องเสีย ใช้งานไม่ได้ หรือข้อมูลบนหน้านี้ไม่ตรงกับเครื่องจริง</p>
+              </div>
+            </header>
+
+            <div className="nxq-cols">
+              <div className="nxq-col">
+                <InspectionCard inspections={asset.inspections} currentFy={currentFiscalYearBE()} nextPm={asset.pmSchedules[0]} />
+                <ServiceHistory entries={entries} />
+              </div>
+              <div className="nxq-col">
+                <section className="nx-card nxq-card">
+                  <h2>ข้อมูลเครื่อง</h2>
+                  <FactList>
+                    <Fact label="ยี่ห้อ" value={asset.brand} />
+                    <Fact label="รุ่น" value={asset.series} />
+                    <Fact label="Serial No." value={asset.serialNo} mono />
+                    <Fact label="ประเภท" value={asset.itemType} />
+                    <Fact label="ขนาดจอ" value={asset.screenSize} />
+                    <Fact label="สาขา" value={asset.site?.name} />
+                    <Fact label="วันที่รับเข้า" value={asset.dateAdded ? formatDate(asset.dateAdded) : null} note={age ? `ใช้งานมา ${age}` : null} />
+                    <Fact label="ประกัน" value={wr?.value} note={wr?.note} />
+                  </FactList>
+                  {spec && (
+                    <>
+                      <h3 className="nxq-h3">สเปคเครื่อง</h3>
+                      <FactList>
+                        <Fact label="ชนิดเครื่อง" value={spec.deviceType} />
+                        <Fact label="CPU" value={spec.cpu} />
+                        <Fact label="RAM" value={spec.ram} />
+                        <Fact label="การ์ดจอ" value={spec.vga} />
+                        <Fact label="จอที่ใช้" value={spec.monitorInfo} />
+                        <Fact
+                          label="ระบบปฏิบัติการ"
+                          value={spec.osLicenseType ? OS_LICENSE_LABEL[spec.osLicenseType] : null}
+                          note={spec.osLicenseType && spec.osGenuine ? "ลิขสิทธิ์แท้" : null}
+                        />
+                        <Fact label="โปรแกรมป้องกันไวรัส (EDR)" value={spec.edrInstalled ? "ติดตั้งแล้ว" : "ยังไม่ติดตั้ง"} />
+                      </FactList>
+                    </>
+                  )}
+                </section>
+              </div>
+            </div>
+
+            <p className="nxq-foot">เปิดหน้านี้ได้จากสติ๊กเกอร์บนตัวเครื่องเท่านั้น</p>
+          </div>
+        </div>
+        <div className="nxq-dock">{cta}</div>
       </div>
     </div>
   );

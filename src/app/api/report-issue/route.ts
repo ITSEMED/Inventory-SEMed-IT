@@ -11,6 +11,7 @@ import { parseDateInput } from "@/lib/utils";
 import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
 import { sendPopupPush } from "@/lib/send-popup-push";
 import { STREAM_CODE_TO_POPUP_CATEGORY } from "@/lib/notify-popup";
+import { resolveScannedDevice, SCANNED_DEVICE_EXTRA_KEY, SCANNED_DEVICE_EXTRA_LABEL } from "@/lib/pm/scanned-device";
 
 export const runtime = "nodejs";
 
@@ -33,6 +34,8 @@ interface ReportIssueBody {
   website?: string; // honeypot
   /** RequestStream.code ปลายทาง — ไม่ส่งมา/ไม่ตรงกับ stream ที่ active = fallback "it_support" */
   streamCode?: string;
+  /** รหัสสติ๊กเกอร์ของเครื่องที่ผู้แจ้งสแกนมา (Asset.pmPublicToken) — หาเครื่องเองที่นี่ ไม่รับชื่อเครื่องจากเบราว์เซอร์ */
+  assetToken?: string;
 }
 
 /** ดู clientIp() ใน api/report-issue/upload/route.ts — เหตุผลเดียวกัน: x-real-ip ก่อน แล้วค่อย fallback
@@ -152,6 +155,14 @@ export async function POST(request: NextRequest) {
       ? await prisma.appUser.findFirst({ where: { email: autoAssigneeEmail, isActive: true }, select: { email: true } })
       : null;
 
+    // เครื่องที่สแกนสติ๊กเกอร์มา (เฉพาะคำร้อง IT) → แนบเป็นรายการหนึ่งใน extraData ใต้คีย์ของระบบ
+    // คีย์นี้เขียนได้จากที่นี่เท่านั้น: ลบของที่เบราว์เซอร์ส่งมาในคีย์เดียวกันทิ้งก่อนเสมอ กันปลอมชื่อเครื่อง
+    const extraData: Record<string, unknown> = body.extraData && typeof body.extraData === "object" ? { ...body.extraData } : {};
+    delete extraData[SCANNED_DEVICE_EXTRA_KEY];
+    const scanned = stream.code === "it_support" ? await resolveScannedDevice(body.assetToken) : null;
+    if (scanned) extraData[SCANNED_DEVICE_EXTRA_KEY] = { label: SCANNED_DEVICE_EXTRA_LABEL, value: scanned.label };
+    const hasExtra = Object.keys(extraData).length > 0;
+
     const data: Omit<Prisma.RepairRequestCreateInput, "requestNo"> = {
       reporterName: body.reporterName!.trim(),
       reporterSurname: body.reporterSurname?.trim() || null,
@@ -168,7 +179,7 @@ export async function POST(request: NextRequest) {
       // ซึ่งตารางให้ผลเท่ากับ impact พอดี ค่าที่ได้จึงเหมือนพฤติกรรมเดิมทุกประการ (docs/adr/0018)
       impact: body.priority as (typeof VALID_PRIORITIES)[number],
       priority: computePriority(body.priority as (typeof VALID_PRIORITIES)[number], null),
-      extraData: body.extraData && typeof body.extraData === "object" ? (body.extraData as Prisma.InputJsonValue) : undefined,
+      extraData: hasExtra ? (extraData as Prisma.InputJsonValue) : undefined,
       attachments,
       ipAddress: ip,
       stream: { connect: { id: stream.id } },
@@ -216,7 +227,7 @@ export async function POST(request: NextRequest) {
       const loc = (body.location ?? "").trim();
       // ฟิลด์ custom ที่แอดมินเพิ่มเองผ่าน /settings/ticket-form (ไม่มี mapsTo) เก็บใน extraData เป็น
       // { [key]: { label, value } } — ต่อท้ายเป็น field แยกทุกรายการที่มีค่าจริง (checkbox/array คั่น ", ")
-      const extraFields: [string, string | null | undefined][] = Object.values(body.extraData ?? {})
+      const extraFields: [string, string | null | undefined][] = Object.values(extraData)
         .filter((e): e is { label?: string; value?: unknown } => !!e && typeof e === "object")
         .map((e) => [e.label ?? "-", Array.isArray(e.value) ? e.value.join(", ") : String(e.value ?? "").trim()]);
       after(async () => {

@@ -1,0 +1,260 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>หน้าสแกน QR ของเครื่อง</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* แบบ A "ป้ายเครื่อง"
+   หน้านี้เปิดจากการสแกนสติ๊กเกอร์บนตัวเครื่องด้วยมือถือ ไม่ต้องล็อกอิน คนที่ยืนอยู่หน้าเครื่องมี 3 แบบ ถามคนละคำถาม:
+     1. พนักงานที่เครื่องมีปัญหา   "แจ้งซ่อมเครื่องนี้ตรงไหน"                  → ปุ่มสีทึบปุ่มเดียวของหน้า เกาะขอบล่างบนมือถือ
+     2. ช่าง IT                   "เครื่องนี้ตรงกับสติ๊กเกอร์ไหม เคยซ่อมอะไร"   → รหัสเครื่องแบบเดียวกับที่พิมพ์บนสติ๊กเกอร์ + ที่ตั้ง แผนก ผู้ใช้ + เส้นประวัติงานซ่อม
+     3. ผู้ตรวจ ISO               "ปีงบนี้ตรวจแล้วหรือยัง ย้อนหลังเป็นอย่างไร"  → คำตอบเป็นประโยค + แถบ 1 ช่อง = 1 ปีงบ ย้อนหลัง 5 ปี
+   ข้อมูลจริง ณ 7 ต.ค. 2569: เครื่องที่มีรหัส QR 12 เครื่อง ยังไม่มีบันทึกการตรวจเลยสักเครื่อง 8 เครื่องไม่มีชื่อเครื่อง มีประวัติซ่อม 3 เครื่อง
+   หน้าจึงต้องอ่านรู้เรื่องตอนว่าง: ช่องปีงบโปร่งบอกว่า "ไม่มีบันทึก" ตรง ๆ ส่วนที่ไม่มีข้อมูลเหลือบรรทัดเดียว ไม่มีกล่องว่างใหญ่ */
+:root { --page-bg: #060709; --page-fg: #f4f5f7; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; color-scheme: dark; }
+:root.light { --page-bg: #f3f5f8; --page-fg: #0f1419; color-scheme: light; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding-inline: 16px; padding-block: 16px 0; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/*__NX_THEME__*/
+
+.mk-bar { display: grid; gap: 12px; max-width: 1060px; margin: 0 auto 8px; padding-bottom: 16px; border-bottom: 1px dashed var(--nx-line-hi); }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); line-height: 1.6; max-width: 76ch; }
+.mk-bar p b { color: var(--nx-text); font-weight: 500; }
+.mk-bar button { font: inherit; color: inherit; cursor: pointer; background: none; border: 0; }
+.mk-ctl { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.mk-ctl .nx-seg { flex-wrap: wrap; border-radius: 22px; }
+.mk-ctl .nx-seg button { min-height: 44px; }
+.mk-page { background: radial-gradient(70% 380px at 50% 0, var(--nx-halo), transparent 72%) no-repeat; margin-inline: -16px; padding-inline: 16px; }
+.nasx.mk-nasx { padding-inline: 0; }
+
+/*__NXQ_START__*/
+/*
+ * หน้าสาธารณะของสติ๊กเกอร์ QR บนตัวเครื่อง (/pm/[token]) — ธีม nx · ตัวย่อ nxq-
+ * แบบ: docs/mockups/pm-public-nx-minimal.html · import styles/nx-theme.css ก่อนไฟล์นี้
+ * หน้านี้ไม่มี shell ของแอป: พื้นและแสงด้านบนตั้งเองที่ .nxq-bg · ปุ่มเกาะขอบล่างเป็นลูกของ .nasx โดยตรง
+ *   (อยู่นอกกล่องที่มีอนิเมชันเข้าหน้า เพราะ transform ของกล่องแม่ทำให้ position: fixed เพี้ยน)
+ * กฎใน @container ต้องขึ้นต้น .nasx เสมอ (กฎฐานเขียน .nasx .x มี specificity สูงกว่า)
+ */
+.nxq { container-type: inline-size; --s1: 8px; --s2: 12px; --s3: 20px; --s4: 32px; --s5: 48px; }
+.nasx .nxq-wrap { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s3); max-width: 1060px; margin-inline: auto; padding-bottom: 96px; }
+.nasx .nxq-brand { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); color: var(--nx-muted); font-size: 13px; }
+.nasx .nxq-brand b { font-weight: 500; color: var(--nx-soft); letter-spacing: 0.02em; }
+
+/* ── ป้ายเครื่อง: หมวด → ชื่อ → รหัสแบบเดียวกับบนสติ๊กเกอร์ → อยู่ที่ไหน ของใคร ── */
+.nasx .nxq-id { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s3); padding-block: var(--s2) var(--s1); }
+.nasx .nxq-head { display: grid; gap: var(--s1); min-width: 0; }
+.nasx .nxq-eyebrow { color: var(--nx-muted); font-size: 13.5px; letter-spacing: 0.03em; }
+.nasx .nxq-id h1 { margin: 0; font-size: clamp(30px, 8.4cqi, 46px); font-weight: 300; letter-spacing: -0.02em; line-height: 1.16; overflow-wrap: anywhere; text-wrap: balance; }
+.nasx .nxq-tags { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s2); margin-top: 4px; }
+.nasx .nxq-plate { display: inline-flex; align-items: baseline; gap: 10px; padding: 7px 14px; border-radius: 10px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.04); }
+.nasx .nxq-plate span { color: var(--nx-muted); font-size: 13px; }
+.nasx .nxq-plate b { font-family: var(--nx-mono); font-weight: 500; font-size: 16px; letter-spacing: 0.08em; }
+.nasx .nxq-where { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 0 var(--s4); margin: 0; border-top: 1px solid var(--nx-line); }
+.nasx .nxq-where div { display: grid; gap: 2px; min-width: 0; padding: 14px 0; border-bottom: 1px solid var(--nx-line); }
+.nasx .nxq-where dt { color: var(--nx-muted); font-size: 13px; }
+.nasx .nxq-where dd { margin: 0; font-size: 16px; overflow-wrap: anywhere; }
+.nasx .nxq-where dd.none { color: var(--nx-muted); }
+
+/* ── ปุ่มเดียวของหน้า ── */
+.nasx .nxq-cta { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 50px; padding: 0 24px; border-radius: 999px; background: var(--nx-inv); color: var(--nx-inv-text); font-size: 16px; font-weight: 500; text-decoration: none; box-shadow: var(--nx-sh-btn); transition: transform .12s, opacity .2s; }
+.nasx .nxq-cta:hover { opacity: 0.9; }
+.nasx .nxq-cta:active { transform: translateY(1px) scale(.99); }
+.nasx .nxq-cta svg { width: 18px; height: 18px; flex: none; }
+.nasx .nxq-act { display: none; align-items: center; gap: var(--s3); flex-wrap: wrap; }
+.nasx .nxq-act p { color: var(--nx-muted); font-size: 13.5px; max-width: 44ch; }
+.nasx .nxq-dock { position: fixed; inset: auto 0 0 0; z-index: 20; display: grid; padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px)); background: color-mix(in srgb, var(--nx-bg) 86%, transparent); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); border-top: 1px solid var(--nx-line); }
+@media (min-width: 900px) {
+  .nasx .nxq-dock { display: none; }
+  .nasx .nxq-act { display: flex; }
+  .nasx .nxq-wrap { padding-bottom: var(--s5); }
+}
+
+/* ── การ์ด ── */
+.nasx .nxq-cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s3); align-items: start; }
+.nasx .nxq-col { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s3); min-width: 0; }
+.nasx .nxq-card h2 { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s2); }
+.nasx .nxq-card h2 small { font-size: 13px; font-weight: 400; color: var(--nx-muted); font-family: var(--nx-mono); }
+.nasx .nxq-h3 { margin: var(--s4) 0 0; font-size: 14px; font-weight: 500; color: var(--nx-muted); letter-spacing: 0.02em; }
+.nasx .nxq-empty { margin-top: var(--s2); color: var(--nx-soft); font-size: 15px; }
+
+/* สถานะ = จุดสี + ข้อความเสมอ */
+.nasx .nxq-st { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 500; color: var(--c, var(--nx-soft)); white-space: nowrap; }
+.nasx .nxq-st::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex: none; }
+.nasx .nxq-st.ok { --c: var(--nx-ok); }
+.nasx .nxq-st.warn { --c: var(--nx-warn); }
+.nasx .nxq-st.crit { --c: var(--nx-crit); }
+.nasx .nxq-st.mute { --c: var(--nx-muted); }
+
+/* ── การตรวจเช็คประจำปี: คำตอบเป็นประโยค → 1 ช่อง = 1 ปีงบ → รอบถัดไป → บันทึกรายปี ── */
+.nasx .nxq-verdict { margin-top: 10px; font-size: clamp(25px, 7cqi, 34px); font-weight: 300; letter-spacing: -0.015em; line-height: 1.22; text-wrap: balance; }
+.nasx .nxq-verdict + p { margin-top: 6px; color: var(--nx-soft); font-size: 15px; }
+.nasx .nxq-years { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--s1); margin-top: var(--s3); list-style: none; }
+.nasx .nxq-y { display: grid; gap: 8px; justify-items: center; min-width: 0; }
+.nasx .nxq-y i { display: grid; place-items: center; width: 100%; height: 40px; border-radius: 12px; border: 1px dashed var(--nx-line-hi); color: var(--nx-muted); }
+.nasx .nxq-y i svg { width: 18px; height: 18px; }
+.nasx .nxq-y.pass i { border: 1px solid transparent; background: var(--nx-ok); color: var(--nx-bg); }
+.nasx .nxq-y.fail i { border: 1px solid var(--nx-crit); background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--nx-crit) 26%, transparent) 0 5px, transparent 5px 10px); color: var(--nx-crit); }
+.nasx .nxq-y b { font-family: var(--nx-mono); font-weight: 400; font-size: 12.5px; color: var(--nx-muted); }
+.nasx .nxq-y.now i { outline: 1.5px solid var(--nx-text); outline-offset: 3px; }
+.nasx .nxq-y.now b { color: var(--nx-text); font-weight: 500; }
+.nasx .nxq-key { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: var(--s3); color: var(--nx-muted); font-size: 13px; }
+.nasx .nxq-key span { display: inline-flex; align-items: center; gap: 7px; }
+.nasx .nxq-key svg { width: 14px; height: 14px; color: var(--nx-soft); }
+.nasx .nxq-next { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px var(--s2); margin-top: var(--s3); padding: 14px 16px; border-radius: 16px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.04); }
+.nasx .nxq-next span { color: var(--nx-muted); font-size: 13.5px; }
+.nasx .nxq-next b { font-weight: 500; font-size: 16px; }
+.nasx .nxq-recs { list-style: none; margin-top: var(--s2); }
+.nasx .nxq-recs li { display: grid; gap: 4px; padding: 14px 0; border-top: 1px solid var(--nx-line); }
+.nasx .nxq-recs li:first-child { border-top: 0; }
+.nasx .nxq-rtop { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px var(--s2); }
+.nasx .nxq-rtop b { font-weight: 500; font-size: 15px; }
+.nasx .nxq-recs p { color: var(--nx-muted); font-size: 13.5px; }
+.nasx .nxq-recs p.note { color: var(--nx-soft); font-size: 14.5px; overflow-wrap: anywhere; }
+
+/* ── เส้นประวัติงานซ่อมและบำรุงรักษา (ใหม่อยู่บน) ── */
+.nasx .nxq-tl { list-style: none; margin: var(--s3) 0 0; padding: 0; }
+.nasx .nxq-tl li { position: relative; display: grid; gap: 4px; padding: 0 0 22px 28px; }
+.nasx .nxq-tl li:last-child { padding-bottom: 0; }
+.nasx .nxq-tl li::before { content: ""; position: absolute; left: 3px; top: 7px; width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--nx-soft); background: var(--nx-surface); z-index: 1; }
+.nasx .nxq-tl li::after { content: ""; position: absolute; left: 7px; top: 18px; bottom: -6px; width: 1px; background: var(--nx-line-hi); }
+.nasx .nxq-tl li:last-child::after { display: none; }
+.nasx .nxq-tl li.open::before { border-color: var(--nx-warn); background: var(--nx-warn); }
+.nasx .nxq-tl time { font-family: var(--nx-mono); font-size: 12.5px; color: var(--nx-muted); }
+.nasx .nxq-tl h3 { margin: 0; font-size: 15.5px; font-weight: 500; }
+.nasx .nxq-tl p { color: var(--nx-soft); font-size: 14.5px; overflow-wrap: anywhere; }
+.nasx .nxq-tl li.dead h3, .nasx .nxq-tl li.dead p { color: var(--nx-muted); font-weight: 400; }
+
+/* ── ข้อมูลเครื่อง: ชื่อซ้าย ค่าขวา ── */
+.nasx .nxq-kv { margin: var(--s1) 0 0; }
+.nasx .nxq-kv div { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s3); padding: 12px 0; border-top: 1px solid var(--nx-line); }
+.nasx .nxq-kv div:first-child { border-top: 0; }
+.nasx .nxq-kv dt { flex: none; max-width: 46%; color: var(--nx-muted); font-size: 14px; }
+.nasx .nxq-kv dd { margin: 0; min-width: 0; text-align: right; font-size: 15px; overflow-wrap: anywhere; }
+.nasx .nxq-kv dd.mono { font-family: var(--nx-mono); font-size: 13.5px; letter-spacing: 0.02em; }
+.nasx .nxq-kv dd small { display: block; color: var(--nx-muted); font-size: 13px; }
+
+/* ── ไม่พบเครื่อง ── */
+.nasx .nxq-nf { display: grid; gap: var(--s2); justify-items: start; padding-block: var(--s5) var(--s4); max-width: 52ch; }
+.nasx .nxq-nf h1 { margin: 0; font-size: clamp(28px, 8cqi, 40px); font-weight: 300; letter-spacing: -0.02em; line-height: 1.2; }
+.nasx .nxq-nf p { color: var(--nx-soft); font-size: 15.5px; }
+.nasx .nxq-nf ul { list-style: none; display: grid; gap: 6px; color: var(--nx-soft); font-size: 15px; }
+.nasx .nxq-nf li { padding-left: 16px; position: relative; }
+.nasx .nxq-nf li::before { content: ""; position: absolute; left: 0; top: 0.72em; width: 6px; height: 1px; background: var(--nx-muted); }
+.nasx .nxq-foot { color: var(--nx-muted); font-size: 13px; }
+
+@container (min-width: 860px) {
+  .nasx .nxq-id { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); align-items: start; gap: var(--s3) var(--s5); }
+  .nasx .nxq-where { grid-template-columns: minmax(0, 1fr); }
+  .nasx .nxq-act { grid-column: 1 / -1; }
+  .nasx .nxq-cols { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
+}
+/*__NXQ_END__*/
+</style>
+
+<div class="nasx mk-nasx">
+  <div class="mk-bar">
+    <p><b style="color:var(--nx-info)">แบบ A</b> · <b>ป้ายเครื่อง</b> — หน้าที่ขึ้นเมื่อสแกนสติ๊กเกอร์บนตัวเครื่อง บนสุดบอกว่านี่คือเครื่องไหน อยู่ที่ไหน ของใคร ถัดมาตอบว่าปีงบนี้ตรวจแล้วหรือยังพร้อมแถบย้อนหลัง 5 ปีงบ แล้วเป็นประวัติงานซ่อมกับข้อมูลเครื่อง ปุ่มแจ้งปัญหาเกาะขอบล่างบนมือถือ เลือกเครื่องด้านล่างเพื่อดูแต่ละกรณี</p>
+    <div class="mk-ctl">
+      <div class="nx-seg" role="group" aria-label="เครื่องตัวอย่าง" id="pick"></div>
+      <div class="nx-seg" role="group" aria-label="โหมดสี"><button type="button" id="m-light" aria-pressed="false">สว่าง</button><button type="button" id="m-dark" aria-pressed="true">มืด</button></div>
+    </div>
+  </div>
+</div>
+
+<div class="mk-page">
+  <div class="nasx mk-nasx nxq-bg">
+    <div class="nxq">
+      <div class="nxq-wrap nx-enter" id="page"></div>
+    </div>
+    <div class="nxq-dock" id="dock"></div>
+  </div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id),R=document.documentElement;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const I=p=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+p+'</svg>';
+const ICON={ok:I('<path d="m5 12.5 4.5 4.5L19 7.5"/>'),no:I('<path d="M6 6l12 12M18 6 6 18"/>'),none:I('<path d="M7 12h10"/>'),tool:I('<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/>')};
+const FY=2570; // ปีงบปัจจุบัน ณ 7 ต.ค. 2569 (ขึ้นปีงบใหม่ 1 ต.ค.)
+
+// ── เครื่องจริงที่มีรหัส QR ณ 7 ต.ค. 2569 (อ่านจากระบบ) · ตัวสุดท้าย 2 ตัวเป็นกรณีที่ยังไม่มีในข้อมูลจริง ──
+const D={
+ pc:{tab:"คอมที่มีผู้ใช้",cat:"เครื่องคอมพิวเตอร์",name:"PC-40-05",id:"14001005",status:"active",
+  loc:"IT",dept:"การตลาด",user:"ลักษิกา รอนไพลิน (เตย)",
+  insp:[],hist:[{d:"18 ก.ย. 2569",h:"ซ่อมภายใน",s:"รับคืนแล้ว",k:"done",t:"พาวเวอร์ซัพพลายเสีย"}],
+  facts:[["ยี่ห้อ","ASUS"],["ประเภท","PC"],["สาขา","โรงพยาบาลซีเมดลีฟวิ่งแคร์"],["ประกัน","หมดแล้ว","สิ้นสุด 1 ก.พ. 2566"]],
+  spec:[["CPU","Intel Core i5-11400 @ 2.6 GHz"],["RAM","DDR4 8GB"],["ระบบปฏิบัติการ","Windows FPP","ลิขสิทธิ์แท้"],["โปรแกรมป้องกันไวรัส (EDR)","ติดตั้งแล้ว"]]},
+ ac:{tab:"เครื่องสแกนนิ้ว (ไม่มีชื่อ)",cat:"ระบบควบคุมการเข้าออก",name:"ZKTeco MultiBio 800",id:"1002",status:"active",
+  loc:"อาคาร 115 IT",dept:"เทคโนโลยีสารสนเทศ",user:null,
+  insp:[],hist:[],
+  facts:[["ยี่ห้อ","ZKTeco"],["รุ่น","MultiBio 800"],["Serial No.","AJFF193860044",null,1],["ประเภท","Access Conrtol"],["สาขา","โรงพยาบาลซีเมดลีฟวิ่งแคร์"]]},
+ pr:{tab:"เครื่องพิมพ์สำรอง",cat:"เครื่องพิมพ์",name:"Canon LBP6030",id:"14068",status:"spare",
+  loc:"ออกหน่วย",dept:"ทะเบียน",user:null,
+  insp:[],hist:[{d:"11 ส.ค. 2569",h:"ซ่อมภายใน",s:"รับคืนแล้ว",k:"done",t:"อาการปริ้นแผ่นแรกได้ปกติ พอขึ้นแผ่นที่สองได้ครึ่งแผ่นก็ค้าง"}],
+  facts:[["ยี่ห้อ","Canon"],["รุ่น","LBP6030"],["Serial No.","NJXA367647",null,1],["ประเภท","Laser Printer"],["สาขา","โรงพยาบาลซีเมดลีฟวิ่งแคร์"],["วันที่รับเข้า","11 ส.ค. 2569","ใช้งานมา 1 เดือน"],["ประกัน","หมดแล้ว","สิ้นสุด 16 ต.ค. 2567"]]},
+ old:{tab:"ใบซ่อมถูกยกเลิก 3 ใบ",cat:"เครื่องคอมพิวเตอร์",name:"PC-10-01",id:"11001001",status:"active",
+  loc:"คลัง",dept:"ระบบคุณภาพ (ISO)",user:null,
+  insp:[],hist:[{d:"26 ก.ค. 2569",h:"ส่งซ่อมภายนอก",s:"ยกเลิก",k:"dead",t:"เสีย"},{d:"23 ก.ค. 2569",h:"ส่งซ่อมภายนอก",s:"ยกเลิก",k:"dead",t:"เสีย"},{d:"23 ก.ค. 2569",h:"ส่งซ่อมภายนอก",s:"ยกเลิก",k:"dead",t:"พัง"}],
+  facts:[["ยี่ห้อ","Custom"],["ประเภท","PC"],["สาขา","โรงพยาบาลซีเมดลีฟวิ่งแคร์"]],
+  spec:[["CPU","intel Core 2 Duo E8200 @ 2.66Ghz"],["RAM","DDR2 2GB"],["ระบบปฏิบัติการ","ไม่มีลิขสิทธิ์"],["โปรแกรมป้องกันไวรัส (EDR)","ยังไม่ติดตั้ง"]]},
+ ex:{tab:"สมมติ: มีผลตรวจแล้ว",fake:1,cat:"เครื่องคอมพิวเตอร์",name:"PC-50-04",id:"15001013",status:"active",
+  loc:"อาคาร 115 ชั้น 3",dept:"เทคโนโลยีสารสนเทศ",user:"วุฒินันท์ จีนะเทศ (นัท)",
+  next:{d:"15 พ.ย. 2569",left:"อีก 39 วัน",doing:false},
+  insp:[{y:2569,r:"ไม่ผ่าน",d:"12 ก.ย. 2569",by:"ผู้ตรวจตัวอย่าง",n:"พัดลมระบายความร้อนมีเสียงดัง เปิดใบซ่อมแล้ว"},{y:2568,r:"ผ่าน",d:"3 ก.ย. 2568",by:"ผู้ตรวจตัวอย่าง",n:null}],
+  hist:[{d:"14 ก.ย. 2569",h:"ซ่อมภายใน",s:"กำลังซ่อม",k:"open",t:"เปลี่ยนพัดลมระบายความร้อน"},{d:"2 มี.ค. 2569",h:"ช่างเข้าบำรุงรักษา",s:"จบงานแล้ว",k:"done",t:"เป่าฝุ่น เปลี่ยนซิลิโคน"}],
+  facts:[["ยี่ห้อ","Custom"],["ประเภท","PC"],["สาขา","โรงพยาบาลซีเมดลีฟวิ่งแคร์"],["วันที่รับเข้า","31 ส.ค. 2568","ใช้งานมา 1 ปี 1 เดือน"]],
+  spec:[["CPU","12th Gen Intel(R) Core(TM) i5-12400"],["RAM","32GB รวม — 16GB 3200MHz + 16GB 3200MHz"],["การ์ดจอ","AMD Radeon RX 6600"],["ระบบปฏิบัติการ","ไม่มีลิขสิทธิ์"],["โปรแกรมป้องกันไวรัส (EDR)","ติดตั้งแล้ว"]]},
+ nf:{tab:"ไม่พบเครื่อง",nf:1}
+};
+const STATUS={active:["ok","ใช้งาน"],spare:["warn","สำรอง"],repair:["warn","ส่งซ่อม"],retired:["crit","ยกเลิก"],lost:["crit","สูญหาย"]};
+const HK={done:"ok",open:"warn",dead:"mute"};
+
+function years(a){
+  const by=Object.fromEntries(a.insp.map(i=>[i.y,i.r]));
+  return '<ul class="nxq-years" aria-label="ผลตรวจย้อนหลัง 5 ปีงบ">'+[4,3,2,1,0].map(n=>{
+    const y=FY-n,r=by[y],k=r==="ผ่าน"?"pass":r==="ไม่ผ่าน"?"fail":"none",txt=r||(r===undefined?"ไม่มีบันทึก":"ไม่ระบุผล");
+    return '<li class="nxq-y '+k+(n?"":" now")+'"><i>'+ICON[k==="pass"?"ok":k==="fail"?"no":"none"]+'</i><b>'+y+'</b><span class="nx-sr">ปีงบ '+y+' '+txt+(n?"":" (ปีงบปัจจุบัน)")+'</span></li>';
+  }).join("")+'</ul><p class="nxq-key"><span>'+ICON.ok+'ผ่าน</span><span>'+ICON.no+'ไม่ผ่าน</span><span>'+ICON.none+'ไม่มีบันทึก</span><span>กรอบ = ปีงบนี้</span></p>';
+}
+function inspect(a){
+  const cur=a.insp.find(i=>i.y===FY),last=a.insp[0];
+  let v,sub;
+  if(cur){v="ตรวจแล้ว ผล"+cur.r;sub="ตรวจเมื่อ "+cur.d+(cur.by?" โดย "+cur.by:"");}
+  else if(last){v="ปีงบ "+FY+" ยังไม่ได้ตรวจ";sub="ตรวจล่าสุดปีงบ "+last.y+" ผล"+last.r+" เมื่อ "+last.d;}
+  else{v="ยังไม่มีบันทึกการตรวจ";sub="เครื่องนี้ยังไม่เคยถูกบันทึกผลตรวจเช็คประจำปีในระบบ";}
+  return '<section class="nx-card nxq-card"><h2>การตรวจเช็คประจำปี <small>ปีงบ '+FY+'</small></h2><p class="nxq-verdict">'+v+'</p><p>'+sub+'</p>'+years(a)
+   +(a.next?'<div class="nxq-next"><span>รอบตรวจถัดไป'+(a.next.doing?" · กำลังดำเนินการ":"")+'</span><b>'+a.next.d+' <span>'+a.next.left+'</span></b></div>':'')
+   +(a.insp.length?'<h3 class="nxq-h3">บันทึกรายปี</h3><ul class="nxq-recs">'+a.insp.map(i=>'<li><div class="nxq-rtop"><b>ปีงบ '+i.y+'</b><span class="nxq-st '+(i.r==="ผ่าน"?"ok":i.r==="ไม่ผ่าน"?"crit":"mute")+'">'+(i.r||"ไม่ระบุผล")+'</span></div><p>'+i.d+(i.by?" · โดย "+esc(i.by):"")+'</p>'+(i.n?'<p class="note">'+esc(i.n)+'</p>':'')+'</li>').join("")+'</ul>':'')
+   +'</section>';
+}
+function history(a){
+  return '<section class="nx-card nxq-card"><h2>งานซ่อมและบำรุงรักษา'+(a.hist.length?' <small>'+a.hist.length+' รายการ</small>':'')+'</h2>'
+   +(a.hist.length?'<ol class="nxq-tl">'+a.hist.map(h=>'<li class="'+h.k+'"><div class="nxq-rtop"><time>'+h.d+'</time><span class="nxq-st '+HK[h.k]+'">'+h.s+'</span></div><h3>'+h.h+'</h3>'+(h.t?'<p>'+esc(h.t)+'</p>':'')+'</li>').join("")+'</ol>'
+    :'<p class="nxq-empty">ยังไม่มีงานซ่อมหรืองานบำรุงรักษาของเครื่องนี้</p>')+'</section>';
+}
+const kv=rows=>'<dl class="nxq-kv">'+rows.map(r=>'<div><dt>'+r[0]+'</dt><dd'+(r[3]?' class="mono" translate="no"':'')+'>'+esc(r[1])+(r[2]?'<small>'+r[2]+'</small>':'')+'</dd></div>').join("")+'</dl>';
+function facts(a){
+  return '<section class="nx-card nxq-card"><h2>ข้อมูลเครื่อง</h2>'+kv(a.facts)+(a.spec?'<h3 class="nxq-h3">สเปคเครื่อง</h3>'+kv(a.spec):'')+'</section>';
+}
+const cta=(label)=>'<a class="nxq-cta" href="#report">'+ICON.tool+label+'</a>';
+function render(key){
+  const a=D[key],brand='<div class="nxq-brand nx-still"><b>SEMed IT</b><span>ข้อมูลจากสติ๊กเกอร์บนตัวเครื่อง</span></div>';
+  if(a.nf){
+    $("page").innerHTML=brand+'<div class="nxq-nf"><h1>ไม่พบเครื่องของสติ๊กเกอร์นี้</h1><p>สาเหตุที่เป็นไปได้</p><ul><li>สติ๊กเกอร์ชำรุด กล้องอ่านรหัสได้ไม่ครบ</li><li>เครื่องถูกนำออกจากทะเบียนแล้ว</li></ul><p>ถ้าเครื่องมีปัญหา แจ้งฝ่าย IT ได้จากปุ่มแจ้งปัญหา โดยบอกรหัสที่พิมพ์อยู่บนสติ๊กเกอร์</p><div class="nxq-act" style="display:flex">'+cta("แจ้งปัญหา")+'</div></div>';
+    $("dock").innerHTML="";$("dock").hidden=true;return;
+  }
+  const st=STATUS[a.status];
+  $("page").innerHTML=brand
+   +'<header class="nxq-id"><div class="nxq-head"><p class="nxq-eyebrow">'+a.cat+'</p><h1>'+esc(a.name)+'</h1><div class="nxq-tags"><span class="nxq-plate"><span>รหัสเครื่อง</span><b translate="no">'+a.id+'</b></span><span class="nx-pill" style="--nx-tone:var(--nx-'+st[0]+')">'+st[1]+'</span></div></div>'
+   +'<dl class="nxq-where"><div><dt>ที่ตั้ง</dt><dd>'+esc(a.loc)+'</dd></div><div><dt>แผนก</dt><dd>'+esc(a.dept)+'</dd></div><div><dt>ผู้ใช้งาน</dt><dd'+(a.user?'>'+esc(a.user):' class="none">ไม่มีผู้ใช้ประจำ')+'</dd></div></dl>'
+   +'<div class="nxq-act">'+cta("แจ้งปัญหาของเครื่องนี้")+'<p>เครื่องเสีย ใช้งานไม่ได้ หรือข้อมูลบนหน้านี้ไม่ตรงกับเครื่องจริง</p></div></header>'
+   +'<div class="nxq-cols"><div class="nxq-col">'+inspect(a)+history(a)+'</div><div class="nxq-col">'+facts(a)+'</div></div>'
+   +'<p class="nxq-foot">'+(a.fake?'กรณีนี้เป็นข้อมูลสมมติ ใช้ดูหน้าตาเมื่อมีผลตรวจและรอบถัดไป (ระบบจริงยังไม่มีบันทึกการตรวจ) · ':'')+'เปิดหน้านี้ได้จากสติ๊กเกอร์บนตัวเครื่องเท่านั้น</p>';
+  $("dock").hidden=false;$("dock").innerHTML=cta("แจ้งปัญหาของเครื่องนี้");
+}
+let cur="pc";
+$("pick").innerHTML=Object.entries(D).map(([k,a])=>'<button type="button" data-k="'+k+'" aria-pressed="'+(k===cur)+'">'+a.tab+'</button>').join("");
+$("pick").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;cur=b.dataset.k;[...$("pick").children].forEach(x=>x.setAttribute("aria-pressed",x===b));render(cur);});
+function mode(dark){R.classList.toggle("dark",dark);R.classList.toggle("light",!dark);$("m-dark").setAttribute("aria-pressed",dark);$("m-light").setAttribute("aria-pressed",!dark);}
+$("m-dark").onclick=()=>mode(true);$("m-light").onclick=()=>mode(false);
+mode(R.dataset.theme?R.dataset.theme==="dark":true);
+render(cur);
+</script>

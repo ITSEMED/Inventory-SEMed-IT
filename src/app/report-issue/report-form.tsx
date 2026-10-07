@@ -36,6 +36,8 @@ interface ReportFormProps {
   streamCode: string;
   /** มีให้เลือกเองก็ต่อเมื่อมี stream active มากกว่า 1 (ตอนนี้ยังมีแค่ it_support) */
   streamOptions?: { code: string; name: string }[];
+  /** เครื่องที่ผู้แจ้งสแกนสติ๊กเกอร์มา (จาก /pm/[token]) — ส่งรหัสสติ๊กเกอร์ไปกับคำร้อง ฝั่ง server หาเครื่องและแนบชื่อเอง */
+  scannedDevice?: { token: string; label: string } | null;
 }
 
 const OTHER = "__OTHER__";
@@ -64,7 +66,7 @@ function todayISO(): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
-export function ReportForm({ departments, sites, fields, maxFiles, priorityLabels, slaNote, employees, streamCode, streamOptions }: ReportFormProps) {
+export function ReportForm({ departments, sites, fields, maxFiles, priorityLabels, slaNote, employees, streamCode, streamOptions, scannedDevice = null }: ReportFormProps) {
   const MAX_FILES = maxFiles;
   const router = useRouter();
   // เปลี่ยน stream → router.push ไป searchParams ใหม่ (ไม่ใช่ window.location.href) เพราะ:
@@ -75,6 +77,8 @@ export function ReportForm({ departments, sites, fields, maxFiles, priorityLabel
   //     เอง (ไม่ใช่กล่องสวยของแอป) ทั้งที่แค่จะสลับประเภทคำร้อง — router.push เป็น client-side
   //     transition ไม่ trigger beforeunload เลย ผลพลอยได้: ข้อความ/รูปที่กรอกไว้ก่อนสลับไม่หายด้วย
   const [pendingStream, setPendingStream] = useState(streamCode);
+  // ผู้แจ้งกดเอาออกได้ (สแกนผิดเครื่อง หรือจะแจ้งเรื่องอื่น) — เอาออกแล้วคำร้องไม่ผูกกับเครื่อง
+  const [device, setDevice] = useState(scannedDevice);
   const [values, setValues] = useState<Record<string, string | string[]>>({});
   const [others, setOthers] = useState<Record<string, string>>({}); // ค่า "อื่นๆ" ต่อ field
   const [files, setFiles] = useState<{ path: string; sizeKB: number; preview: string }[]>([]);
@@ -236,6 +240,7 @@ export function ReportForm({ departments, sites, fields, maxFiles, priorityLabel
           attachments: files.map((f) => f.path),
           website: honeypot,
           streamCode,
+          assetToken: device?.token,
         }),
       });
       const data = await res.json();
@@ -254,7 +259,7 @@ export function ReportForm({ departments, sites, fields, maxFiles, priorityLabel
   /** เดินสำรวจตึกรอบเดียวแล้วเจอของเสียหลายจุด — แจ้งซ้ำได้จากหน้าเดิมโดยไม่ต้องย้อนกลับ /service เอง */
   function resetForm() {
     setValues({}); setOthers({}); setFiles([]); setErrors({}); setSubmitError("");
-    setRequestNo(null); setTrackToken("");
+    setRequestNo(null); setTrackToken(""); setDevice(null); // ปัญหาถัดไปมักเป็นคนละเครื่อง
     try { localStorage.removeItem(DRAFT_KEY); } catch { /* ignore */ }
   }
 
@@ -316,6 +321,19 @@ export function ReportForm({ departments, sites, fields, maxFiles, priorityLabel
 
       <RequiredProgress total={fields.filter((f) => f.required).length} missing={Object.keys(validate()).length} />
       <FormErrorSummary ref={summaryRef} errors={errors} />
+
+      {device && (
+        <div className="flex items-center justify-between gap-3 rounded-xl border border-[hsl(var(--svc)/0.3)] bg-[hsl(var(--svc)/0.06)] py-1.5 pl-4 pr-1.5">
+          <p className="min-w-0 break-words text-sm text-foreground">
+            <span className="block text-xs text-muted-foreground">แจ้งปัญหาของเครื่อง</span>
+            <span className="font-medium">{device.label}</span>
+          </p>
+          <button type="button" onClick={() => setDevice(null)} aria-label={`ไม่ผูกคำร้องนี้กับเครื่อง ${device.label}`}
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--svc)/0.4)]">
+            <X className="h-4 w-4" aria-hidden />
+          </button>
+        </div>
+      )}
 
       {/* เลือกประเภทคำร้อง — โผล่เฉพาะตอนมี stream เปิดใช้งานมากกว่า 1 ตัว (ตอนนี้ยังมีแค่ it_support) */}
       {streamOptions && streamOptions.length > 1 && (

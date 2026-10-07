@@ -10,6 +10,7 @@ import { ServiceHero } from "@/components/public/service-hero";
 import { ServicePanel } from "@/components/public/service-panel";
 import { PUBLIC_SERVICES, type ServiceKey } from "@/lib/public-services";
 import type { Priority } from "@/lib/stream-config";
+import { resolveScannedDevice } from "@/lib/pm/scanned-device";
 
 export const dynamic = "force-dynamic";
 
@@ -35,9 +36,9 @@ function fmtMinutes(min: number): string {
   return min < 60 ? `${min} นาที` : `${Math.round(min / 60)} ชม.`;
 }
 
-export default async function ReportIssuePage({ searchParams }: { searchParams: Promise<{ stream?: string }> }) {
+export default async function ReportIssuePage({ searchParams }: { searchParams: Promise<{ stream?: string; asset?: string }> }) {
   const sp = await searchParams;
-  const [departments, sites, texts, cfg, employeeRows] = await Promise.all([
+  const [departments, sites, texts, cfg, employeeRows, scannedDevice] = await Promise.all([
     getDepartments(),
     prisma.site.findMany({ orderBy: { code: "asc" } }),
     getAppSettings(["form_title", "form_subtitle", "form_footer"]),
@@ -50,6 +51,8 @@ export default async function ReportIssuePage({ searchParams }: { searchParams: 
       orderBy: { fullName: "asc" },
       select: { id: true, fullName: true, department: { select: { name: true } } },
     }),
+    // มาจากปุ่ม "แจ้งปัญหาของเครื่องนี้" ของหน้าสแกนสติ๊กเกอร์ (/pm/[token]) — รหัสไม่ถูกหรือไม่พบเครื่อง = ฟอร์มเปล่าตามปกติ
+    resolveScannedDevice(sp.asset),
   ]);
 
   // เลือก stream ปลายทาง — จาก ?stream=<code> ถ้ามีและเปิดใช้งานอยู่จริง ไม่งั้น fallback เป็น IT
@@ -103,6 +106,8 @@ export default async function ReportIssuePage({ searchParams }: { searchParams: 
           departments={departments} sites={sites} fields={fieldDTO} maxFiles={cfg.maxFiles}
           priorityLabels={cfg.priorityLabels} slaNote={slaNote} employees={employees}
           streamCode={stream.code}
+          // ผูกเครื่องได้เฉพาะคำร้อง IT (HIS/CRM เป็นงานระบบ ไม่เกี่ยวกับตัวเครื่อง)
+          scannedDevice={isItSupport && scannedDevice ? { token: scannedDevice.token, label: scannedDevice.label } : null}
           streamOptions={activeStreams.length > 1 ? activeStreams.map((s) => ({ code: s.code, name: s.name })) : undefined}
         />
       </ServicePanel>
