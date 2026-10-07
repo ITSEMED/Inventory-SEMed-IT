@@ -257,6 +257,14 @@ export const PUBLIC_SERVICES: Record<ServiceKey, PublicServiceDef> = {
  *  "idea" อยู่ท้ายสุด (การ์ดใบที่ 8, T-I) — เป็นการ "เสนอ" ไม่ใช่ "แจ้ง/ขอ" แบบ 7 ใบข้างหน้า */
 export const SERVICE_ORDER: ServiceKey[] = ["repair", "his", "crm", "design", "procurement", "loan", "access", "idea"];
 
+/** กลุ่มของป้ายบริการบนหน้า /service (ธีม nx แบบ B) — จัดตามสิ่งที่ผู้แจ้งจะทำ ไม่ใช่ตามทีมที่รับเรื่อง
+ *  ต้องครอบคลุมทุกบริการและเรียงตรงกับ SERVICE_ORDER (มีเทสต์บังคับใน service-hub-hours.pure.test.ts) */
+export const SERVICE_GROUPS: { key: string; title: string; hint: string; services: ServiceKey[] }[] = [
+  { key: "report", title: "แจ้งปัญหา", hint: "มีอะไรเสีย หรือใช้งานไม่ได้", services: ["repair", "his", "crm"] },
+  { key: "request", title: "ขอใช้บริการ", hint: "ขอของ ขอสิทธิ์ หรือขอให้ทำงานให้", services: ["design", "procurement", "loan", "access"] },
+  { key: "suggest", title: "เสนอแนะ", hint: "อยากให้ระบบดีขึ้นตรงไหน", services: ["idea"] },
+];
+
 /** ช่วยตั้ง CSS custom property --svc/--svc-soft ให้ subtree — ต้อง cast เป็น React.CSSProperties
  * เสมอ (TS ไม่มี index signature ให้ property ที่ขึ้นต้นด้วย -- โดยกำเนิด) ใช้ค่าเดียวกันทั้งคู่เพราะ
  * ที่ alpha 0.14-0.35 สีอ่อน/เข้มแทบแยกไม่ออกอยู่แล้ว ไม่คุ้มสร้าง token "-soft" ใหม่ 4 ตัว */

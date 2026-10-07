@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
+import type { CSSProperties } from "react";
 import { useRouter } from "next/navigation";
-import { Search, ArrowRight, SearchX } from "lucide-react";
+import { ArrowRight, ChevronDown } from "lucide-react";
 import { normalizeTrackToken, formatTrackToken, TRACK_TOKEN_LENGTH } from "@/lib/track-token";
 import { resolveTrackToken, type TrackKind } from "@/lib/actions/track-lookup";
 
@@ -18,58 +19,98 @@ const ROUTE_PREFIX: Record<TrackKind, string> = {
 /**
  * ช่องค้นหารหัสติดตามรวม — เดิมผู้แจ้งต้องรู้ก่อนว่าเรื่องของตัวเอง "แจ้งซ่อม/ขอเบิก/ขอยืม" ถึงจะเลือก
  * การ์ดถูก ทั้งที่รหัสหน้าตาเหมือนกันหมด รวมเป็นช่องเดียว ให้ระบบเดาประเภทให้แทน
+ *
+ * ธีม nx (แบบ docs/mockups/service-hub-nx-minimal-b.html): จอแคบพับเป็นปุ่มแถวเดียว กดแล้วกางช่องกรอก
+ * (ป้ายแจ้งปัญหาขึ้นจอแรกของมือถือ) จอกว้างช่องเปิดอยู่เสมอด้วย CSS · ปุ่ม "ดูสถานะ" กดได้เสมอ
+ * รหัสไม่ครบหรือไม่พบ บอกสาเหตุใต้ช่อง (DESIGN.md §7)
  */
 export function CombinedTrackLookup() {
   const router = useRouter();
+  const inputRef = useRef<HTMLInputElement>(null);
   const [raw, setRaw] = useState("");
-  const [notFound, setNotFound] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
 
   const normalized = normalizeTrackToken(raw);
   const ready = normalized.length === TRACK_TOKEN_LENGTH;
 
+  function fail(message: string) {
+    setError(message);
+    inputRef.current?.focus();
+  }
+
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!ready || pending) return;
-    setNotFound(false);
+    if (pending) return;
+    if (normalized.length === 0) return fail("พิมพ์รหัสติดตามก่อน");
+    if (!ready) return fail(`รหัสติดตามมี ${TRACK_TOKEN_LENGTH} ตัว ที่พิมพ์มามี ${normalized.length} ตัว`);
+    setError(null);
     start(async () => {
       const result = await resolveTrackToken(normalized);
       if (result.kind) router.push(`${ROUTE_PREFIX[result.kind]}/${normalized}`);
-      else setNotFound(true);
+      else fail(`ไม่พบเรื่องที่ใช้รหัส ${formatTrackToken(normalized)} ตรวจตัวอักษรกับรหัสที่ได้รับอีกครั้ง`);
     });
   }
 
+  function expand() {
+    setExpanded(true);
+    // ช่องยังไม่ขึ้นจอจนกว่าจะ render รอบถัดไป — โฟกัสหลังจากนั้น
+    requestAnimationFrame(() => inputRef.current?.focus());
+  }
+
   return (
-    <form onSubmit={submit} className="space-y-3">
-      <label htmlFor="track-code" className="block text-sm font-medium text-foreground">รหัสติดตาม</label>
-      <div className="relative">
-        <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-        <input
-          id="track-code"
-          value={raw}
-          onChange={(e) => { setRaw(e.target.value); setNotFound(false); }}
-          placeholder="เช่น K7M2-P9X4"
-          autoComplete="off"
-          autoCapitalize="characters"
-          spellCheck={false}
-          maxLength={12}
-          aria-describedby="track-code-hint"
-          className="w-full rounded-xl border border-border bg-background/60 py-3 pl-10 pr-3.5 text-base font-mono uppercase tracking-widest text-foreground placeholder:font-sans placeholder:normal-case placeholder:tracking-normal placeholder:text-muted-foreground focus:border-primary/40 focus:outline-none focus:ring-2 focus:ring-primary/20"
-        />
-      </div>
-      <p id="track-code-hint" className="text-sm text-muted-foreground">
-        รหัส 8 ตัวที่ได้ตอนแจ้งซ่อม / แจ้งงานกราฟิก / ขอเบิก / ขอยืม / ขอสิทธิ์ใช้งานระบบ · พิมพ์ตัวเล็กหรือไม่ใส่ขีดก็ได้
-        {normalized.length > 0 && !ready && <span className="ml-1 text-warm">(ยังไม่ครบ {TRACK_TOKEN_LENGTH} ตัว)</span>}
-        {ready && !notFound && <span className="ml-1 text-primary">→ {formatTrackToken(normalized)}</span>}
-      </p>
-      {notFound && (
-        <p className="flex items-center gap-1.5 rounded-lg border border-destructive/25 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-          <SearchX className="h-3.5 w-3.5 shrink-0" aria-hidden /> ไม่พบเรื่องนี้ในระบบ ตรวจสอบรหัสอีกครั้ง
-        </p>
-      )}
-      <button type="submit" disabled={!ready || pending} className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary py-3.5 text-base font-semibold text-primary-foreground transition-[filter] hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60 glow-primary">
-        {pending ? "กำลังค้นหา…" : <>ติดตามสถานะ <ArrowRight className="h-4 w-4" aria-hidden /></>}
+    <form onSubmit={submit} className="nxhb-track nx-rv" style={{ "--i": 2 } as CSSProperties} data-open={expanded} noValidate>
+      <button type="button" className="nxhb-tk-open" aria-expanded={expanded} aria-controls="track-body" onClick={expand}>
+        <span>แจ้งไว้แล้ว มีรหัสติดตาม</span>
+        <b>
+          ดูสถานะ <ChevronDown aria-hidden />
+        </b>
       </button>
+      <div className="nxhb-tk-body" id="track-body">
+        <label htmlFor="track-code">แจ้งไว้แล้ว ดูว่าถึงไหน</label>
+        <div className="nxhb-field">
+          <input
+            ref={inputRef}
+            id="track-code"
+            className="nxhb-in"
+            value={raw}
+            onChange={(e) => {
+              setRaw(e.target.value);
+              setError(null);
+            }}
+            placeholder={`รหัสติดตาม ${TRACK_TOKEN_LENGTH} ตัว`}
+            autoComplete="off"
+            autoCapitalize="characters"
+            spellCheck={false}
+            maxLength={12}
+            aria-invalid={error ? true : undefined}
+            aria-describedby="track-msg"
+          />
+          <button type="submit" className="nxhb-go" aria-busy={pending || undefined}>
+            {pending ? "กำลังค้นหา…" : (
+              <>
+                ดูสถานะ <ArrowRight aria-hidden />
+              </>
+            )}
+          </button>
+        </div>
+        {/* 1 ขีด = 1 ตัวอักษรของรหัส (ข้อความใต้ช่องบอกจำนวนเป็นตัวหนังสือซ้ำอยู่แล้ว) */}
+        <div className="nxhb-slots" aria-hidden="true">
+          {Array.from({ length: TRACK_TOKEN_LENGTH }, (_, i) => (
+            <i key={i} className={i < normalized.length ? "on" : undefined} style={i === TRACK_TOKEN_LENGTH / 2 ? { gridColumnStart: TRACK_TOKEN_LENGTH / 2 + 2 } : undefined} />
+          ))}
+        </div>
+        <div id="track-msg" aria-live="polite">
+          {error ? (
+            <p className="nxhb-err" role="alert">{error}</p>
+          ) : ready ? (
+            <p className="nxhb-hint">รหัสครบแล้ว <b>{formatTrackToken(normalized)}</b></p>
+          ) : (
+            <p className="nxhb-hint">รหัสที่ได้ตอนส่งเรื่อง พิมพ์ตัวเล็กหรือไม่ใส่ขีดก็ได้</p>
+          )}
+        </div>
+      </div>
     </form>
   );
 }

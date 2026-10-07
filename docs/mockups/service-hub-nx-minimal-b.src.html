@@ -1,0 +1,245 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>หน้ารับเรื่อง SEMed IT แบบ B</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* แบบ B "ป้ายบริการ"
+   คนส่วนใหญ่แจ้งจากมือถือ และต้องแยกให้ออกในแวบเดียวว่าเรื่องของตัวเองคือแถวไหน:
+     - แต่ละบริการเป็นป้ายของตัวเอง แยกใบ มีสีประจำบริการ (ชุดเดียวกับหน้าฟอร์มปลายทาง) ที่ช่องไอคอนสีทึบ พื้นป้าย ขอบ และลูกศร
+     - หัวกลุ่มใหญ่ขึ้นและมีคำอธิบายภาษาคน: แจ้งปัญหา = มีอะไรเสียหรือใช้ไม่ได้ · ขอใช้บริการ = ขอของ ขอสิทธิ์ ขอให้ทำงานให้
+     - จอแคบ: ช่องรหัสติดตามพับเป็นปุ่มแถวเดียว ป้ายแจ้งปัญหาทั้ง 3 ใบขึ้นจอแรกของมือถือ 360×686 · จอกว้างช่องเปิดอยู่เสมอ
+   ข้อมูลจริง ณ 7 ต.ค. 2569 (90 วันล่าสุด): แจ้งซ่อม IT 14 · ขอเบิก 7 · ขอยืม 4 · ขอสิทธิ์ 2 · HIS 1 · CRM, กราฟิก, ไอเดีย 0 */
+:root { --page-bg: #060709; --page-fg: #f4f5f7; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; color-scheme: dark; }
+:root.light { --page-bg: #f3f5f8; --page-fg: #0f1419; color-scheme: light; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/*__NX_THEME__*/
+
+.mk-top { padding: 16px 16px 0; }
+.mk-bar { display: grid; gap: 12px; max-width: 1060px; margin: 0 auto; padding-bottom: 16px; border-bottom: 1px dashed var(--nx-line-hi); }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); line-height: 1.6; max-width: 80ch; }
+.mk-bar p b { color: var(--nx-text); font-weight: 500; }
+.mk-ctl { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.mk-ctl .nx-seg { flex-wrap: wrap; border-radius: 22px; }
+.mk-ctl .nx-seg button { min-height: 44px; }
+.nasx.mk-nasx { padding: 0; }
+
+/*__NXHB_START__*/
+/*
+ * หน้ารับเรื่องสาธารณะ (/service) — ธีม nx · ตัวย่อ nxhb-
+ * แบบ: docs/mockups/service-hub-nx-minimal.html · import styles/nx-theme.css ก่อนไฟล์นี้
+ * หน้านี้ไม่มี shell ของแอป: พื้นและแสงด้านบนตั้งเองที่ .nxhb-root
+ * กฎใน @container ต้องขึ้นต้น .nasx เสมอ (กฎฐานเขียน .nasx .x มี specificity สูงกว่า)
+ */
+.nxhb { container-type: inline-size; --s1: 8px; --s2: 12px; --s3: 20px; --s4: 32px; --s5: 48px; }
+.nasx.nxhb-root { min-height: 100vh; min-height: 100dvh; padding: 20px 16px 0; background-color: var(--nx-bg); background-image: radial-gradient(70% 380px at 50% 0, var(--nx-halo), transparent 72%); background-repeat: no-repeat; }
+.nasx .nxhb-wrap { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s3); max-width: 1060px; margin-inline: auto; padding-bottom: var(--s4); }
+.nasx .nxhb-brand { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px var(--s2); color: var(--nx-muted); font-size: 13px; }
+.nasx .nxhb-brand b { font-weight: 500; color: var(--nx-soft); letter-spacing: 0.02em; }
+
+/* จอแคบ: หัวเรื่อง → ช่องรหัสติดตาม → บริการ → เวลาทำการ (กล่อง .nxhb-lead เป็น display: contents แล้วเรียงด้วย order) */
+.nasx .nxhb-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s3); }
+.nasx .nxhb-lead { display: contents; }
+.nasx .nxhb-head { order: 1; display: grid; gap: var(--s1); padding-top: var(--s1); }
+.nasx .nxhb-track { order: 2; }
+.nasx .nxhb-svc { order: 3; }
+.nasx .nxhb-hours { order: 4; }
+.nasx .nxhb-head h1 { margin: 0; font-size: clamp(29px, 8.2cqi, 46px); font-weight: 300; letter-spacing: -0.02em; line-height: 1.2; text-wrap: balance; }
+.nasx .nxhb-head p { color: var(--nx-soft); font-size: 15px; max-width: 46ch; }
+
+/* ── ช่องรหัสติดตาม: ช่องกรอก + ปุ่มสีทึบปุ่มเดียวของหน้า + ขีด 8 ช่อง (1 ช่อง = 1 ตัวอักษร) ── */
+.nasx .nxhb-track { display: grid; gap: var(--s1); }
+.nasx .nxhb-tk-open { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 52px; padding: 0 14px 0 18px; border-radius: 16px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.04); font-size: 15px; text-align: left; transition: background .15s; }
+.nasx .nxhb-tk-open:hover { background: rgb(var(--nx-w) / 0.08); }
+.nasx .nxhb-tk-open span { color: var(--nx-soft); }
+.nasx .nxhb-tk-open b { display: inline-flex; align-items: center; gap: 6px; font-weight: 500; white-space: nowrap; }
+.nasx .nxhb-tk-open svg { width: 17px; height: 17px; }
+.nasx .nxhb-tk-body { display: none; grid-template-columns: minmax(0, 1fr); gap: var(--s1); }
+.nasx .nxhb-track[data-open="true"] .nxhb-tk-body { display: grid; }
+.nasx .nxhb-track[data-open="true"] .nxhb-tk-open { display: none; }
+.nasx .nxhb-in { caret-color: var(--nx-text); }
+.nasx ::selection { background: rgb(var(--nx-w) / 0.22); }
+.nasx .nxhb-track label { color: var(--nx-soft); font-size: 14px; font-weight: 500; }
+.nasx .nxhb-field { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s1); }
+.nasx .nxhb-in { width: 100%; min-height: 54px; padding: 0 18px; border-radius: 16px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.04); color: var(--nx-text); font-family: var(--nx-mono); font-size: 18px; letter-spacing: 0.14em; text-transform: uppercase; outline: none; transition: border-color .15s, background .15s; }
+.nasx .nxhb-in::placeholder { color: var(--nx-muted); font-family: var(--font-geist), var(--font-noto-thai), system-ui, sans-serif; font-size: 15px; letter-spacing: 0; text-transform: none; }
+.nasx .nxhb-in:focus-visible { border-color: var(--nx-text); background: rgb(var(--nx-w) / 0.07); outline: 2px solid var(--nx-info); outline-offset: 2px; border-radius: 16px; }
+.nasx .nxhb-in[aria-invalid="true"] { border-color: var(--nx-crit); }
+.nasx .nxhb-go { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 54px; padding: 0 20px; border-radius: 16px; background: var(--nx-inv); color: var(--nx-inv-text); font-size: 15.5px; font-weight: 500; white-space: nowrap; box-shadow: var(--nx-sh-btn); transition: transform .12s, opacity .2s; }
+.nasx .nxhb-go:hover { opacity: 0.9; }
+.nasx .nxhb-go:active { transform: translateY(1px) scale(.99); }
+.nasx .nxhb-go svg { width: 17px; height: 17px; flex: none; }
+.nasx .nxhb-go[aria-busy="true"] { opacity: 0.7; cursor: progress; }
+.nasx .nxhb-slots { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) 10px repeat(4, minmax(0, 1fr)); gap: 5px; padding-inline: 2px; }
+.nasx .nxhb-slots i { height: 3px; border-radius: 2px; background: rgb(var(--nx-w) / 0.14); transition: background .15s; }
+.nasx .nxhb-slots i.on { background: var(--nx-text); }
+.nasx .nxhb-hint { color: var(--nx-muted); font-size: 13.5px; }
+.nasx .nxhb-hint b { font-family: var(--nx-mono); font-weight: 500; color: var(--nx-text); letter-spacing: 0.06em; }
+.nasx .nxhb-err { display: flex; gap: 8px; align-items: baseline; color: var(--nx-crit); font-size: 14px; font-weight: 500; }
+.nasx .nxhb-err::before { content: ""; flex: none; width: 7px; height: 7px; border-radius: 50%; background: currentColor; transform: translateY(-1px); }
+
+/* ── บริการ: ป้ายแยกใบ สีประจำบริการชุดเดียวกับหน้าฟอร์มปลายทาง (globals.css --warm/--teal/--lime/--magenta/--violet/--primary/--sky/--gold) ──
+   สีในหน้านี้บอกว่าเป็นบริการไหน ไม่ใช่สถานะ · ทุกป้ายมีไอคอนและชื่อกำกับ ไม่สื่อด้วยสีอย่างเดียว */
+.nasx .nxhb-svc { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px;
+  --nxhb-ink: #ffffff;
+  --nxhb-repair: 28 90% 31%; --nxhb-his: 185 75% 26%; --nxhb-crm: 95 60% 26%; --nxhb-design: 330 62% 40%;
+  --nxhb-procurement: 262 52% 48%; --nxhb-loan: 160 84% 25%; --nxhb-access: 214 82% 40%; --nxhb-idea: 52 85% 26%; }
+.dark .nasx .nxhb-svc { --nxhb-ink: #0a0c0f;
+  --nxhb-repair: 38 92% 50%; --nxhb-his: 185 70% 48%; --nxhb-crm: 95 55% 50%; --nxhb-design: 330 80% 68%;
+  --nxhb-procurement: 262 55% 68%; --nxhb-loan: 160 84% 39%; --nxhb-access: 217 91% 60%; --nxhb-idea: 50 90% 52%; }
+.nasx .nxhb-grp { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s2); }
+.nasx .nxhb-grp h2 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; padding-inline: 4px; font-size: 18px; font-weight: 600; color: var(--nx-text); letter-spacing: -0.005em; }
+.nasx .nxhb-grp h2 small { font-size: 14px; font-weight: 400; color: var(--nx-muted); letter-spacing: 0; }
+.nasx .nxhb-list { list-style: none; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s1); }
+.nasx .nxhb-row { --c: color-mix(in srgb, hsl(var(--h)) 62%, var(--nx-soft)); display: grid; grid-template-columns: 52px minmax(0, 1fr) 20px; align-items: center; gap: 14px; min-height: 80px; padding: 13px 14px; border-radius: 20px; border: 1px solid color-mix(in srgb, var(--c) 16%, var(--nx-line)); background: linear-gradient(180deg, color-mix(in srgb, var(--c) 5%, var(--nx-card-a)), color-mix(in srgb, var(--c) 3%, var(--nx-card-b))); box-shadow: inset 0 1px 0 var(--nx-top-hi), var(--nx-sh-1); color: inherit; text-decoration: none; transition: background .18s cubic-bezier(.2,.8,.2,1), border-color .18s, transform .12s; }
+.nasx .nxhb-row:hover { background: color-mix(in srgb, var(--c) 9%, var(--nx-surface)); border-color: color-mix(in srgb, var(--c) 42%, var(--nx-line)); }
+.nasx .nxhb-row:active { transform: scale(.985); }
+.nasx .nxhb-row:focus-visible { outline: 2px solid var(--c); outline-offset: 3px; border-radius: 20px; }
+.nasx .nxhb-row[data-s="repair"] { --h: var(--nxhb-repair); }
+.nasx .nxhb-row[data-s="his"] { --h: var(--nxhb-his); }
+.nasx .nxhb-row[data-s="crm"] { --h: var(--nxhb-crm); }
+.nasx .nxhb-row[data-s="design"] { --h: var(--nxhb-design); }
+.nasx .nxhb-row[data-s="procurement"] { --h: var(--nxhb-procurement); }
+.nasx .nxhb-row[data-s="loan"] { --h: var(--nxhb-loan); }
+.nasx .nxhb-row[data-s="access"] { --h: var(--nxhb-access); }
+.nasx .nxhb-row[data-s="idea"] { --h: var(--nxhb-idea); }
+.nasx .nxhb-ic { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 16px; border: 1px solid color-mix(in srgb, var(--c) 30%, transparent); background: color-mix(in srgb, var(--c) 15%, transparent); color: var(--c); }
+.nasx .nxhb-ic svg { width: 25px; height: 25px; }
+.nasx .nxhb-tx { display: grid; gap: 1px; min-width: 0; }
+.nasx .nxhb-tx b { font-size: 16.5px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
+.nasx .nxhb-tx span { color: var(--nx-soft); font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+.nasx .nxhb-ch { width: 20px; height: 20px; color: color-mix(in srgb, var(--c) 70%, var(--nx-muted)); transition: transform .18s cubic-bezier(.2,.8,.2,1); }
+.nasx .nxhb-row:hover .nxhb-ch { transform: translateX(3px); }
+
+/* ── เวลาทำการ: จุดสี + ข้อความเสมอ ── */
+.nasx .nxhb-hours { display: grid; gap: 4px; padding: 16px 18px; border-radius: 18px; border: 1px solid var(--nx-line); }
+.nasx .nxhb-st { display: inline-flex; align-items: center; gap: 8px; font-size: 14.5px; font-weight: 500; color: var(--nx-text); }
+.nasx .nxhb-st::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--c, var(--nx-muted)); flex: none; }
+.nasx .nxhb-st.ok { --c: var(--nx-ok); }
+.nasx .nxhb-st.warn { --c: var(--nx-warn); }
+.nasx .nxhb-hours p { color: var(--nx-soft); font-size: 14px; }
+.nasx .nxhb-hours p.dim { color: var(--nx-muted); font-size: 13.5px; }
+.nasx .nxhb-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px var(--s3); padding-top: var(--s2); color: var(--nx-muted); font-size: 13px; }
+.nasx .nxhb-foot a { color: var(--nx-soft); text-underline-offset: 3px; display: inline-flex; align-items: center; min-height: 44px; margin-block: -12px; }
+
+@container (min-width: 860px) {
+  .nasx .nxhb-wrap { gap: var(--s4); }
+  .nasx .nxhb-main { grid-template-columns: minmax(0, 0.84fr) minmax(0, 1fr); gap: var(--s5); align-items: start; }
+  .nasx .nxhb-lead { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s4); position: sticky; top: 28px; }
+  .nasx .nxhb-head { padding-top: var(--s3); gap: var(--s2); }
+  .nasx .nxhb-head p { font-size: 16px; }
+  .nasx .nxhb-tk-open { display: none; }
+  .nasx .nxhb-tk-body { display: grid; }
+}
+@media (prefers-reduced-motion: reduce) { .nasx .nxhb-row, .nasx .nxhb-ch, .nasx .nxhb-go { transition: none; } }
+/*__NXHB_END__*/
+</style>
+
+<div class="mk-top"><div class="nasx mk-nasx">
+  <div class="mk-bar">
+    <p><b style="color:var(--nx-info)">แบบ B</b> · <b>ป้ายบริการ</b> — แต่ละบริการเป็นป้ายแยกใบ สีประจำบริการหม่นลงและใช้เป็นสีย้อมจาง (ไอคอน ช่องไอคอน ขอบ) พื้นป้ายเกือบเป็นสีกลางของธีม · หัวกลุ่มมีคำอธิบายภาษาคน · จอมือถือ: ช่องรหัสติดตามพับเป็นปุ่มแถวเดียว ป้ายแจ้งปัญหาทั้ง 3 ใบขึ้นจอแรก (จอกว้างช่องเปิดเสมอ) · ลองพิมพ์รหัส <b>k7m2-p9x4</b> (พบ) หรือรหัสอื่น (ไม่พบ)</p>
+    <div class="mk-ctl">
+      <div class="nx-seg" role="group" aria-label="โหมดสี"><button type="button" id="m-light" aria-pressed="false">สว่าง</button><button type="button" id="m-dark" aria-pressed="true">มืด</button></div>
+      <div class="nx-seg" role="group" aria-label="เวลา" id="hr-seg"><button type="button" data-h="open" aria-pressed="true">ในเวลาทำการ</button><button type="button" data-h="lunch" aria-pressed="false">พักเที่ยง</button><button type="button" data-h="closed" aria-pressed="false">นอกเวลา</button></div>
+      <div class="nx-seg" role="group" aria-label="ข้อความ" id="tx-seg"><button type="button" data-t="def" aria-pressed="true">ข้อความจริง</button><button type="button" data-t="long" aria-pressed="false">ยาวสุดที่ตั้งได้</button></div>
+    </div>
+  </div>
+</div></div>
+
+<div class="nasx nxhb-root">
+  <div class="nxhb">
+    <div class="nxhb-wrap">
+      <div class="nxhb-brand nx-rv" style="--i:0"><b>SEMed IT</b><span>โรงพยาบาลซีเมดลีฟวิ่งแคร์</span></div>
+      <main class="nxhb-main">
+        <div class="nxhb-lead">
+          <header class="nxhb-head nx-rv" style="--i:1">
+            <h1>วันนี้ให้ฝ่าย IT ช่วยเรื่องอะไร</h1>
+            <p>เลือกเรื่อง กรอกแบบฟอร์ม แล้วรับรหัสติดตาม ไม่ต้องเข้าสู่ระบบ</p>
+          </header>
+          <form class="nxhb-track nx-rv" style="--i:2" id="track" data-open="false" novalidate>
+            <button type="button" class="nxhb-tk-open" id="tk-open" aria-expanded="false" aria-controls="tk-body"><span>แจ้งไว้แล้ว มีรหัสติดตาม</span><b>ดูสถานะ <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></b></button>
+            <div class="nxhb-tk-body" id="tk-body">
+            <label for="track-code">แจ้งไว้แล้ว ดูว่าถึงไหน</label>
+            <div class="nxhb-field">
+              <input class="nxhb-in" id="track-code" placeholder="รหัสติดตาม 8 ตัว" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" aria-describedby="track-msg">
+              <button class="nxhb-go" type="submit" id="track-go">ดูสถานะ <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></button>
+            </div>
+            <div class="nxhb-slots" id="slots" aria-hidden="true"><i></i><i></i><i></i><i></i><span></span><i></i><i></i><i></i><i></i></div>
+            <div id="track-msg" aria-live="polite"></div>
+            </div>
+          </form>
+          <section class="nxhb-hours nx-rv" style="--i:3" id="hours" aria-label="เวลาทำการของฝ่าย IT"></section>
+        </div>
+        <div class="nxhb-svc" id="svc"></div>
+      </main>
+      <footer class="nxhb-foot nx-rv" style="--i:6"><span>ฝ่ายเทคโนโลยีสารสนเทศ · หน้านี้ไม่ต้องเข้าสู่ระบบ</span><a href="#">เจ้าหน้าที่ IT เข้าสู่ระบบ</a></footer>
+    </div>
+  </div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id),R=document.documentElement;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const I=p=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+p+'</svg>';
+const ICON=/*__ICONS__*/{};
+
+// ข้อความจริงจาก src/lib/public-services.ts (ยังไม่มี override ในระบบ)
+const GROUPS=[
+ {h:"แจ้งปัญหา",n:"มีอะไรเสีย หรือใช้งานไม่ได้",items:[
+  ["repair","wrench","แจ้งซ่อม / ปัญหาคอมพิวเตอร์","เครื่องเสีย ปริ้นเตอร์ไม่ทำงาน เน็ตหลุด เข้าโปรแกรมไม่ได้"],
+  ["his","stethoscope","ปัญหาระบบ HIS","โปรแกรมโรงพยาบาล (HIS) — เข้าไม่ได้ ค้าง บันทึกข้อมูลไม่ได้"],
+  ["crm","contact","ปัญหาระบบ CRM","ระบบลูกค้าสัมพันธ์ (CRM) — เข้าไม่ได้ ค้าง ข้อมูลผิดพลาด"]]},
+ {h:"ขอใช้บริการ",n:"ขอของ ขอสิทธิ์ หรือขอให้ทำงานให้",items:[
+  ["design","palette","ขอออกแบบงานกราฟิก","ป้ายไวนิล อินโฟกราฟิก สื่อประชาสัมพันธ์ และสิ่งพิมพ์อื่นๆ"],
+  ["procurement","shopping-cart","ขอเบิกอุปกรณ์","ขอเบิกของสิ้นเปลืองหรืออุปกรณ์ IT ใหม่"],
+  ["loan","laptop","ขอยืมอุปกรณ์","ยืมโน้ตบุ๊ก แท็บเล็ต หรืออุปกรณ์สำรองชั่วคราว"],
+  ["access","key-round","ขอสิทธิ์เข้าใช้งานโปรแกรม","ขอ user/รหัสผ่าน หรือขอเพิ่มสิทธิ์ในโปรแกรมที่ใช้ทำงาน"]]},
+ {h:"เสนอแนะ",n:"อยากให้ระบบดีขึ้นตรงไหน",items:[
+  ["idea","lightbulb","เสนอไอเดียปรับปรุงพัฒนาระบบ","อยากให้ระบบไหนทำอะไรเพิ่ม เสนอได้ที่นี่ — เก็บไว้พิจารณา ไม่มีกำหนดตอบ"]]}
+];
+// ความยาวสูงสุดที่ /settings/service-hub ยอมให้ตั้ง: ชื่อ 60 ตัว คำอธิบาย 160 ตัว
+const LONG_T="แจ้งซ่อมเครื่องคอมพิวเตอร์ เครื่องพิมพ์ และอุปกรณ์ต่อพ่วงทุกชนิดของแผนก";
+const LONG_D="เครื่องเปิดไม่ติด จอไม่ขึ้นภาพ ปริ้นเตอร์ไม่ทำงานหรือกระดาษติด อินเทอร์เน็ตหลุดบ่อย เข้าโปรแกรมไม่ได้ ลืมรหัสผ่านเข้าเครื่อง อีเมลส่งไม่ออก หรือปัญหาอื่นที่ไม่แน่ใจว่าเป็นของระบบไหน";
+let longText=false;
+function svc(){
+  $("svc").innerHTML=GROUPS.map((g,gi)=>'<section class="nxhb-grp nx-rv" style="--i:'+(gi+2)+'"><h2>'+g.h+' <small>'+g.n+'</small></h2><ul class="nxhb-list">'+g.items.map((it,ii)=>{
+    const t=longText&&gi===0&&ii===0?LONG_T:it[2],d=longText&&gi===0&&ii===0?LONG_D:it[3];
+    return '<li><a class="nxhb-row" data-s="'+it[0]+'" href="#"><span class="nxhb-ic">'+I(ICON[it[1]])+'</span><span class="nxhb-tx"><b>'+esc(t)+'</b><span>'+esc(d)+'</span></span>'+'<svg class="nxhb-ch" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></a></li>';
+  }).join("")+'</ul></section>').join("");
+}
+
+// เวลาทำการ — ของจริงคิดฝั่ง server จาก business-hours.ts (รวมวันหยุดองค์กร) ตัวอย่างนี้ตรึงวันที่ 7 ต.ค. 2569 (วันพุธ)
+const HOURS={
+ open:'<span class="nxhb-st ok">ฝ่าย IT อยู่ในเวลาทำการ</span><p>จันทร์–เสาร์ 09:00–17:00 น. พักเที่ยง 12:00–13:00 น.</p>',
+ lunch:'<span class="nxhb-st warn">ฝ่าย IT พักเที่ยง กลับมา 13:00 น.</span><p>จันทร์–เสาร์ 09:00–17:00 น. พักเที่ยง 12:00–13:00 น.</p><p class="dim">ส่งเรื่องได้เลย ไม่ต้องรอ</p>',
+ closed:'<span class="nxhb-st">ตอนนี้นอกเวลาทำการ</span><p>จันทร์–เสาร์ 09:00–17:00 น. พักเที่ยง 12:00–13:00 น.</p><p class="dim">ส่งเรื่องได้ตลอด ฝ่าย IT เริ่มดำเนินการวันพฤหัสบดีที่ 8 ต.ค. เวลา 09:00 น.</p>'
+};
+function seg(id,attr,fn){$(id).querySelectorAll("button").forEach(b=>b.onclick=()=>{$(id).querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b));fn(b.dataset[attr]);});}
+seg("hr-seg","h",k=>$("hours").innerHTML=HOURS[k]);
+seg("tx-seg","t",k=>{longText=k==="long";svc();});
+
+// รหัสติดตาม — กติกาเดียวกับ src/lib/track-token.ts (ตัด I L O U · I,L → 1 · O → 0)
+const AB="0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+const norm=s=>{let o="";for(const c of s.toUpperCase().replace(/[IL]/g,"1").replace(/O/g,"0")){if(AB.includes(c))o+=c;if(o.length===8)break;}return o;};
+const fmt=t=>t.length===8?t.slice(0,4)+"-"+t.slice(4):t;
+const inp=$("track-code"),msg=$("track-msg"),slots=[...$("slots").querySelectorAll("i")];
+function hint(){
+  const n=norm(inp.value);slots.forEach((s,i)=>s.classList.toggle("on",i<n.length));inp.removeAttribute("aria-invalid");
+  msg.innerHTML=n.length===8?'<p class="nxhb-hint">รหัสครบแล้ว <b>'+fmt(n)+'</b></p>':'<p class="nxhb-hint">รหัสที่ได้ตอนส่งเรื่อง พิมพ์ตัวเล็กหรือไม่ใส่ขีดก็ได้</p>';
+}
+inp.oninput=hint;
+$("tk-open").onclick=()=>{$("track").dataset.open="true";$("tk-open").setAttribute("aria-expanded","true");inp.focus();};
+$("track").onsubmit=e=>{
+  e.preventDefault();const n=norm(inp.value);
+  const err=t=>{inp.setAttribute("aria-invalid","true");msg.innerHTML='<p class="nxhb-err" role="alert">'+t+'</p>';inp.focus();};
+  if(!n.length)return err("พิมพ์รหัสติดตามก่อน");
+  if(n.length<8)return err("รหัสติดตามมี 8 ตัว ที่พิมพ์มามี "+n.length+" ตัว");
+  const go=$("track-go");go.setAttribute("aria-busy","true");
+  setTimeout(()=>{go.removeAttribute("aria-busy");
+    if(n==="K7M2P9X4")msg.innerHTML='<p class="nxhb-hint">พบเรื่องนี้แล้ว <b>'+fmt(n)+'</b> (ของจริงจะเปิดหน้าติดตามทันที)</p>';
+    else err("ไม่พบเรื่องที่ใช้รหัส "+fmt(n)+" ตรวจตัวอักษรกับรหัสที่ได้รับอีกครั้ง");
+  },500);
+};
+function mode(dark){R.classList.toggle("dark",dark);R.classList.toggle("light",!dark);$("m-dark").setAttribute("aria-pressed",dark);$("m-light").setAttribute("aria-pressed",!dark);}
+$("m-dark").onclick=()=>mode(true);$("m-light").onclick=()=>mode(false);
+mode(true);svc();$("hours").innerHTML=HOURS.open;hint();
+</script>
