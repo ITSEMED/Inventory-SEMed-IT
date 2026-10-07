@@ -86,7 +86,7 @@ async function validateParentLicense(selfId: number | null, parentLicenseId: num
 
 export async function createSoftware(input: SoftwareInput): Promise<ActionResult> {
   try {
-    await requireCap("software:create");
+    const { email } = await requireCap("software:create");
     if (!input.softwareName?.trim()) return { ok: false, error: "กรุณาระบุชื่อซอฟต์แวร์" };
     const parentErr = await validateParentLicense(null, input.parentLicenseId);
     if (parentErr) return { ok: false, error: parentErr };
@@ -100,7 +100,7 @@ export async function createSoftware(input: SoftwareInput): Promise<ActionResult
     });
     if (dup) return { ok: false, error: `มีซอฟต์แวร์ "${input.softwareName.trim()}"${input.version ? ` เวอร์ชัน ${input.version}` : ""} อยู่แล้ว — แก้ไขรายการเดิมแทน` };
     const lic = await prisma.softwareLicense.create({ data: { ...toData(input), ...licenseKeyPatch(input) } });
-    await logAudit({ action: "create", entity: "software", entityRef: lic.softwareName ?? `#${lic.id}`, summary: `เพิ่มซอฟต์แวร์ ${lic.softwareName ?? ""}` });
+    await logAudit({ action: "create", entity: "software", entityId: lic.id, entityRef: lic.softwareName ?? `#${lic.id}`, summary: `เพิ่มซอฟต์แวร์ ${lic.softwareName ?? ""}`, byEmail: email });
     revalidatePath("/software");
     updateTag(LOOKUP_TAGS.softwarePublishers);
     return { ok: true, id: lic.id };
@@ -111,7 +111,7 @@ export async function createSoftware(input: SoftwareInput): Promise<ActionResult
 
 export async function updateSoftware(id: number, input: SoftwareInput): Promise<ActionResult> {
   try {
-    await requireCap("software:update");
+    const { email } = await requireCap("software:update");
     if (!input.softwareName?.trim()) return { ok: false, error: "กรุณาระบุชื่อซอฟต์แวร์" };
     const parentErr = await validateParentLicense(id, input.parentLicenseId);
     if (parentErr) return { ok: false, error: parentErr };
@@ -121,7 +121,7 @@ export async function updateSoftware(id: number, input: SoftwareInput): Promise<
       if (ownChild) return { ok: false, error: "ลิขสิทธิ์นี้มีแผนย่อยของตัวเองอยู่แล้ว ตั้งเป็นแผนย่อยของอันอื่นไม่ได้" };
     }
     const lic = await prisma.softwareLicense.update({ where: { id }, data: { ...toData(input), ...licenseKeyPatch(input) } });
-    await logAudit({ action: "update", entity: "software", entityRef: lic.softwareName ?? `#${lic.id}`, summary: `แก้ไขซอฟต์แวร์ ${lic.softwareName ?? ""}` });
+    await logAudit({ action: "update", entity: "software", entityId: lic.id, entityRef: lic.softwareName ?? `#${lic.id}`, summary: `แก้ไขซอฟต์แวร์ ${lic.softwareName ?? ""}`, byEmail: email });
     revalidatePath("/software");
     updateTag(LOOKUP_TAGS.softwarePublishers);
     return { ok: true, id: lic.id };
@@ -133,13 +133,13 @@ export async function updateSoftware(id: number, input: SoftwareInput): Promise<
 /** ยกเลิก/เปิดใช้งานลิขสิทธิ์ (ยังอยู่ในรายการ ต่างจากลบ) */
 export async function setSoftwareCancelled(id: number, cancelled: boolean): Promise<ActionResult> {
   try {
-    await requireCap("software:update");
+    const { email } = await requireCap("software:update");
     const lic = await prisma.softwareLicense.update({
       where: { id },
       data: { cancelledAt: cancelled ? new Date() : null },
       select: { softwareName: true },
     });
-    await logAudit({ action: "update", entity: "software", entityRef: lic.softwareName ?? `#${id}`, summary: `${cancelled ? "ยกเลิกการใช้งาน" : "เปิดใช้งานอีกครั้ง"} ${lic.softwareName ?? ""}` });
+    await logAudit({ action: "update", entity: "software", entityId: id, entityRef: lic.softwareName ?? `#${id}`, summary: `${cancelled ? "ยกเลิกการใช้งาน" : "เปิดใช้งานอีกครั้ง"} ${lic.softwareName ?? ""}`, byEmail: email });
     revalidatePath("/software");
     return { ok: true };
   } catch (e) {
@@ -149,11 +149,11 @@ export async function setSoftwareCancelled(id: number, cancelled: boolean): Prom
 
 export async function deleteSoftware(id: number): Promise<ActionResult> {
   try {
-    await requireCap("software:delete");
+    const { email } = await requireCap("software:delete");
     const lic = await prisma.softwareLicense.findUnique({ where: { id }, select: { softwareName: true } });
     // soft-delete: ซ่อน (กู้คืนได้จากถังขยะ) — คงโลโก้ไว้เผื่อกู้
     await prisma.softwareLicense.update({ where: { id }, data: { deletedAt: new Date() } });
-    await logAudit({ action: "delete", entity: "software", entityRef: lic?.softwareName ?? `#${id}`, summary: `ลบซอฟต์แวร์ ${lic?.softwareName ?? ""} (ถังขยะ)` });
+    await logAudit({ action: "delete", entity: "software", entityId: id, entityRef: lic?.softwareName ?? `#${id}`, summary: `ลบซอฟต์แวร์ ${lic?.softwareName ?? ""} (ถังขยะ)`, byEmail: email });
     revalidatePath("/software");
     return { ok: true };
   } catch (e) {
@@ -226,7 +226,7 @@ export async function removeSoftwareLogo(id: number): Promise<ActionResult> {
 
 export async function addLicenseManualSeat(licenseId: number, label: string, note?: string | null): Promise<ActionResult> {
   try {
-    await requireCap("software:create");
+    const { email } = await requireCap("software:create");
     const clean = label.trim();
     if (!clean) return { ok: false, error: "กรุณาระบุชื่อหรืออีเมลที่ถือ seat นี้" };
     const lic = await prisma.softwareLicense.findUnique({ where: { id: licenseId }, select: { softwareName: true, deletedAt: true } });
@@ -236,7 +236,7 @@ export async function addLicenseManualSeat(licenseId: number, label: string, not
     if (dup) return { ok: false, error: `"${clean}" ถูกบันทึกไว้ในลิขสิทธิ์นี้แล้ว` };
 
     const row = await prisma.licenseManualSeat.create({ data: { licenseId, label: clean, note: note?.trim() || null } });
-    await logAudit({ entity: "software", entityId: licenseId, action: "update", entityRef: lic.softwareName ?? `#${licenseId}`, summary: `เพิ่มที่นั่งที่บันทึกมือ: ${clean}` });
+    await logAudit({ entity: "software", entityId: licenseId, action: "update", entityRef: lic.softwareName ?? `#${licenseId}`, summary: `เพิ่มที่นั่งที่บันทึกมือ: ${clean}`, byEmail: email });
     revalidatePath("/software");
     revalidatePath(`/software/${licenseId}`);
     return { ok: true, id: row.id };
@@ -247,11 +247,11 @@ export async function addLicenseManualSeat(licenseId: number, label: string, not
 
 export async function deleteLicenseManualSeat(id: number): Promise<ActionResult> {
   try {
-    await requireCap("software:delete");
+    const { email } = await requireCap("software:delete");
     const row = await prisma.licenseManualSeat.findUnique({ where: { id }, select: { licenseId: true, label: true, license: { select: { softwareName: true } } } });
     if (!row) return { ok: false, error: "ไม่พบรายการ" };
     await prisma.licenseManualSeat.delete({ where: { id } });
-    await logAudit({ entity: "software", entityId: row.licenseId, action: "update", entityRef: row.license.softwareName ?? `#${row.licenseId}`, summary: `ลบที่นั่งที่บันทึกมือ: ${row.label}` });
+    await logAudit({ entity: "software", entityId: row.licenseId, action: "update", entityRef: row.license.softwareName ?? `#${row.licenseId}`, summary: `ลบที่นั่งที่บันทึกมือ: ${row.label}`, byEmail: email });
     revalidatePath("/software");
     revalidatePath(`/software/${row.licenseId}`);
     return { ok: true };
