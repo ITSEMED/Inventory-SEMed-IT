@@ -1,0 +1,182 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>หน้าอนุมัติสิทธิ์ แบบ B</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* แบบ B "เซ็นในสาย" — /approve-access/[token] แนวคิดคนละแบบกับ A
+   แบบ A เป็นใบเอกสาร: อ่านลงมาทีละส่วน (ระบบทีละแถว → สายอนุมัติ → ส่วนตัดสินท้ายหน้า) มือถือยาวราว 2 จอ
+   แบบ B ถือว่าหน้านี้มีคำถามเดียว จึงตั้งคำถามนั้นเป็นหัวเรื่อง และวางปุ่มตัดสิน "ในสายอนุมัติ" ตรงขั้นของผู้เปิดลิงก์:
+     - หัวเรื่อง = คำถามที่ต้องตอบ ("อนุมัติให้ … ใช้ 5 ระบบนี้ไหม")
+     - ระบบที่ขอเป็นป้ายสั้นเรียงต่อกัน ปุ่มตัดสินจึงอยู่ในจอแรกของมือถือ 360×686
+     - สายอนุมัติเป็นรางเดียว: ขั้นที่ผ่านแล้วเป็นบรรทัดที่เซ็นแล้ว · ขั้นของคุณเป็นกล่องที่มีปุ่ม · ขั้นถัดไปจาง
+     - กดแล้วผลขึ้นในรางเดิม: กล่องของคุณกลายเป็นบรรทัดที่เซ็นแล้ว และขั้นถัดไปกลายเป็นขั้นปัจจุบัน (ไม่เปลี่ยนไปหน้าขอบคุณ)
+     - ช่องหมายเหตุไม่อยู่บนหน้าตั้งแต่แรก: กด "ไม่อนุมัติ" แล้วช่องเหตุผลกางออกพร้อมปุ่มยืนยัน (ไม่อนุมัติจึงกดสองครั้ง) อนุมัติกดครั้งเดียวเหมือนเดิม
+   คลาสใหม่ nxap- · ใช้เปลือก nxsf- และปุ่ม .nxsf-send / .nxsf-alt ของหมวดบริการ */
+:root { --page-bg: #060709; --page-fg: #f4f5f7; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; color-scheme: dark; }
+:root.light { --page-bg: #f3f5f8; --page-fg: #0f1419; color-scheme: light; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/*__NX_THEME__*/
+/*__NXSF__*/
+
+.mk-top { padding: 16px 16px 0; }
+.mk-bar { display: grid; gap: 12px; max-width: 1060px; margin: 0 auto; padding-bottom: 16px; border-bottom: 1px dashed var(--nx-line-hi); }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); line-height: 1.6; max-width: 84ch; }
+.mk-bar p b { color: var(--nx-text); font-weight: 500; }
+.mk-ctl { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.mk-ctl .nx-seg { flex-wrap: wrap; border-radius: 22px; }
+.mk-ctl .nx-seg button { min-height: 44px; }
+.nasx.mk-nasx { padding: 0; }
+
+/*__NEW_START__*/
+/* ════ หน้าอนุมัติคำขอสิทธิ์ผ่านลิงก์ (/approve-access/[token]) แบบ B · nxap- ════ */
+.nasx .nxap-q { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s2); padding-top: var(--s3); }
+.nasx .nxap-q h1 { margin: 0; font-size: clamp(27px, 7.6cqi, 40px); font-weight: 300; letter-spacing: -0.02em; line-height: 1.22; text-wrap: balance; }
+.nasx .nxap-q h1 b { display: inline-block; max-width: 100%; font-weight: 500; }
+.nasx .nxap-who { color: var(--nx-soft); font-size: 15px; }
+.nasx .nxap-who b { font-family: var(--nx-mono); font-weight: 500; font-size: 14px; letter-spacing: 0.05em; color: var(--nx-text); white-space: nowrap; }
+.nasx .nxap-chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.nasx .nxap-chips li { padding: 7px 12px; border-radius: 11px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.04); font-size: 14.5px; line-height: 1.4; overflow-wrap: anywhere; }
+.nasx .nxap-why { padding-left: 14px; border-left: 1px solid var(--nx-line-hi); color: var(--nx-soft); font-size: 15px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.nasx .nxap-why b { display: block; color: var(--nx-muted); font-size: 13px; font-weight: 400; }
+
+/* รางสายอนุมัติ: เซ็นแล้ว = จุดทึบ + เส้นทึบ · ขั้นของคุณ = กล่องที่มีปุ่ม · ยังไม่ถึง = วงประ */
+.nasx .nxap-rail { list-style: none; margin: 0; padding: 0; }
+.nasx .nxap-rail > li { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; padding: 0 0 20px 34px; }
+.nasx .nxap-rail > li:last-child { padding-bottom: 0; }
+.nasx .nxap-rail > li::before { content: ""; position: absolute; left: 3px; top: 3px; width: 16px; height: 16px; border-radius: 50%; border: 1.5px dashed var(--nx-line-hi); background: var(--nx-bg); z-index: 1; }
+.nasx .nxap-rail > li::after { content: ""; position: absolute; left: 10.5px; top: 22px; bottom: -2px; border-left: 1.5px dashed var(--nx-line-hi); }
+.nasx .nxap-rail > li:last-child::after { display: none; }
+.nasx .nxap-rail > li.done::before { border: 1.5px solid var(--nx-soft); background: var(--nx-soft); box-shadow: inset 0 0 0 3px var(--nx-bg); }
+.nasx .nxap-rail > li.done::after { border-left-style: solid; border-left-color: var(--nx-soft); }
+.nasx .nxap-rail > li.now::before { border: 2px solid var(--c); background: var(--c); box-shadow: inset 0 0 0 3px var(--nx-bg), 0 0 0 4px color-mix(in srgb, var(--c) 20%, transparent); }
+.nasx .nxap-rail > li.stop::before { border: 1.5px solid var(--nx-crit); background: var(--nx-crit); box-shadow: inset 0 0 0 3px var(--nx-bg); }
+.nasx .nxap-rail > li.stop::after { display: none; }
+.nasx .nxap-rail > li > b { font-weight: 500; font-size: 15.5px; line-height: 1.4; }
+.nasx .nxap-rail > li.todo > b { color: var(--nx-muted); font-weight: 400; }
+.nasx .nxap-rail > li.off > b { color: var(--nx-muted); font-weight: 400; text-decoration: line-through; text-decoration-color: var(--nx-line-hi); }
+.nasx .nxap-rail > li > small { color: var(--nx-soft); font-size: 13.5px; }
+.nasx .nxap-rail > li > small time { font-family: var(--nx-mono); font-size: 12.5px; color: var(--nx-muted); }
+.nasx .nxap-rail > li > q { quotes: none; color: var(--nx-soft); font-size: 14.5px; line-height: 1.55; overflow-wrap: anywhere; }
+.nasx .nxap-rail > li.mine > b { font-weight: 600; }
+/* บรรทัดที่เพิ่งเซ็น: จุดของรางค่อย ๆ ตั้งขึ้นครั้งเดียว (ภาพเคลื่อนไหวเดียวของหน้า) */
+.nasx .nxap-rail > li.fresh::before { animation: nxap-stamp 0.7s cubic-bezier(0.16, 1, 0.3, 1) backwards; }
+.nasx .nxap-rail > li.fresh > * { animation: nxap-ink 0.6s cubic-bezier(0.16, 1, 0.3, 1) 0.12s backwards; }
+@keyframes nxap-stamp { from { transform: scale(2.4); opacity: 0; } }
+@keyframes nxap-ink { from { opacity: 0; transform: translateY(4px); } }
+
+/* กล่องขั้นของคุณ (อยู่ในราง) */
+.nasx .nxap-turn { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s2); margin: -10px 0 0 -8px; padding: 16px; border-radius: 20px; border: 1px solid color-mix(in srgb, var(--c) 55%, var(--nx-line)); background: color-mix(in srgb, var(--c) 9%, var(--nx-surface)); box-shadow: var(--nx-sh-1); }
+.nasx .nxap-turn h2 { font-size: 16.5px; font-weight: 600; line-height: 1.4; color: var(--nx-text); }
+.nasx .nxap-turn h2 small { display: block; font-size: 13px; font-weight: 400; color: var(--nx-soft); }
+.nasx .nxap-btns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: var(--s1); }
+.nasx .nxap-btns.one { grid-template-columns: minmax(0, 1fr); }
+.nasx .nxap-btns :is(.nxsf-send, .nxsf-alt) { width: 100%; padding-inline: 10px; gap: 8px; white-space: nowrap; }
+.nasx .nxap-btns .nxsf-alt svg { width: 18px; height: 18px; flex: none; }
+.nasx .nxap-btns :is(.nxsf-send, .nxsf-alt):disabled { opacity: 0.6; cursor: not-allowed; }
+.nasx .nxap-more { justify-self: start; display: inline-flex; align-items: center; min-height: 44px; color: var(--nx-soft); font-size: 14px; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--nx-line-hi); }
+.nasx .nxap-more:hover { color: var(--nx-text); }
+.nasx .nxap-turn textarea.nxsf-in { min-height: 88px; }
+.nasx .nxap-fine { color: var(--nx-soft); font-size: 13.5px; }
+.nasx .nxap-end { display: grid; gap: var(--s2); justify-items: start; padding-block: var(--s4); max-width: 52ch; }
+.nasx .nxap-end h1 { margin: 0; font-size: clamp(27px, 7.6cqi, 40px); font-weight: 300; letter-spacing: -0.02em; line-height: 1.2; text-wrap: balance; }
+.nasx .nxap-end p { color: var(--nx-soft); font-size: 15.5px; }
+@container (min-width: 520px) { .nasx .nxap-turn { padding: 20px; } .nasx .nxap-rail > li { padding-left: 40px; } }
+@media (prefers-reduced-motion: reduce) { .nasx .nxap-rail > li.fresh::before, .nasx .nxap-rail > li.fresh > * { animation: none; } }
+/*__NEW_END__*/
+</style>
+
+<div class="mk-top"><div class="nasx mk-nasx">
+  <div class="mk-bar">
+    <p><b style="color:var(--nx-info)">แบบ B</b> · <b>/approve-access/[token] "เซ็นในสาย"</b> — หัวเรื่องเป็นคำถามที่ต้องตอบ · ระบบที่ขอเป็นป้ายสั้น ปุ่มตัดสินจึงอยู่ในจอแรกของมือถือ · ปุ่มอยู่ในสายอนุมัติตรงขั้นของผู้เปิดลิงก์ · กดแล้วผลขึ้นในสายเดิม (กล่องกลายเป็นบรรทัดที่เซ็นแล้ว ขั้นถัดไปเป็นขั้นปัจจุบัน) · "ไม่อนุมัติ" กดแล้วช่องเหตุผลกางออกให้ยืนยันอีกครั้ง "อนุมัติ" กดครั้งเดียวเหมือนเดิม · <b>ปุ่มในหน้านี้กดได้จริง</b> ลองกดดูลำดับได้เลย · ใบจริง FM-IT-01-0-0004 ชื่อคนและเหตุผลเป็นตัวอย่าง</p>
+    <div class="mk-ctl">
+      <div class="nx-seg" role="group" aria-label="โหมดสี"><button type="button" id="m-light" aria-pressed="false">สว่าง</button><button type="button" id="m-dark" aria-pressed="true">มืด</button></div>
+    </div>
+    <div class="mk-ctl"><div class="nx-seg" role="group" aria-label="สถานะ" id="st-seg"></div></div>
+  </div>
+</div></div>
+
+<div class="nasx nxsf-root" id="root" data-s="access">
+  <div class="nxsf">
+    <div class="nxsf-wrap nx-enter w-lg" id="page"></div>
+  </div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id),R=document.documentElement;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const I=(p,w)=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="'+(w||2)+'" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+p+'</svg>';
+const IC={ok:I('<path d="M20 6 9 17l-5-5"/>'),no:I('<path d="M18 6 6 18"/><path d="m6 6 12 12"/>')};
+const foot='<p class="nxsf-foot">โรงพยาบาลซีเมดลีฟวิ่งแคร์ · IT Department<br>ลิงก์นี้ส่งให้เฉพาะบุคคล กรุณาอย่าส่งต่อ</p>';
+const SYS=["Network Attached Storage (NAS)","อีเมล Microsoft 365","ลายนิ้วมือเครื่องสแกน ZKTeco","HIS","CRM"];
+const CHAIN=["แผนกเทคโนโลยีสารสนเทศ ผู้ตรวจสอบ","ผู้บังคับบัญชา / ผู้ตรวจสอบ","แผนกทรัพยากรบุคคลและธุรการ ผู้ตรวจสอบ","กรรมการผู้จัดการ ผู้อนุมัติ"];
+const DATES=["26 ส.ค. 2569 13:55","26 ส.ค. 2569 14:10","27 ส.ค. 2569 09:02"],NAMES=["วุฒินันท์ จีนะเทศ","สมชาย ใจดี","อรทัย มั่นคง"];
+const NO="FM-IT-01-0-0004",WHO="ลักษิกา รอนไพลิน",NOW="7 ต.ค. 2569 10:12";
+// step = ขั้นของผู้เปิดลิงก์ · phase: ask | note (กางช่องหมายเหตุ) | reject (กางช่องเหตุผล) | rejectErr | ok | rej
+const S={
+ s2:{tab:"ขั้น 2 จาก 4",step:2,mode:"approve_reject",phase:"ask",reason:"พนักงานเข้าใหม่ เริ่มงาน 1 ก.ย. 2569 ต้องใช้ HIS และ CRM ในงานเวชระเบียน"},
+ s4:{tab:"ขั้นสุดท้าย",step:4,mode:"approve_reject",phase:"ask"},
+ sign:{tab:"ลงนามรับทราบ",step:3,mode:"sign_only",phase:"ask"},
+ rjt:{tab:"กดไม่อนุมัติ",step:2,mode:"approve_reject",phase:"reject"},
+ err:{tab:"ยืนยันโดยไม่กรอกเหตุผล",step:2,mode:"approve_reject",phase:"rejectErr"},
+ okd:{tab:"อนุมัติแล้ว",step:2,mode:"approve_reject",phase:"ok"},
+ okl:{tab:"อนุมัติขั้นสุดท้ายแล้ว",step:4,mode:"approve_reject",phase:"ok"},
+ rej:{tab:"ไม่อนุมัติแล้ว",step:2,mode:"approve_reject",phase:"rej",note:"ตำแหน่งนี้ไม่ต้องใช้ CRM ขอให้ยื่นใหม่โดยตัด CRM ออก"},
+ exp:{tab:"ลิงก์หมดอายุ",bad:["ลิงก์นี้หมดอายุแล้ว","ติดต่อฝ่าย IT ให้ออกลิงก์ใหม่"]},
+ used:{tab:"ลิงก์ใช้ไปแล้ว",bad:["ลิงก์นี้ถูกใช้ไปแล้ว","ลิงก์อนุมัติใช้ได้ครั้งเดียว ผลการตัดสินถูกบันทึกไว้กับใบคำขอแล้ว"]},
+ turn:{tab:"ยังไม่ถึงคิว",bad:["ยังไม่ถึงขั้นของคุณ","ต้องรอขั้นก่อนหน้าอนุมัติก่อน เปิดลิงก์นี้อีกครั้งเมื่อได้รับแจ้ง"]}
+};
+let cur="s2",live=null; // live = สถานะที่เกิดจากการกดปุ่มในหน้า (ทับสถานะที่เลือกจากแถบ)
+
+function view(s){
+  if(s.bad)return '<section class="nxap-end"><h1>'+s.bad[0]+'</h1><p>'+s.bad[1]+'</p></section>'+foot;
+  const sign=s.mode==="sign_only",last=s.step===CHAIN.length,done=s.phase==="ok"||s.phase==="rej";
+  const h=s.phase==="ok"?(sign?"คุณลงนามรับทราบคำขอนี้แล้ว":"คุณอนุมัติคำขอนี้แล้ว"):s.phase==="rej"?"คุณไม่อนุมัติคำขอนี้"
+    :sign?'รับทราบคำขอของ <b>'+WHO+'</b> ที่ขอใช้ '+SYS.length+' ระบบนี้':'อนุมัติให้ <b>'+WHO+'</b> ใช้ '+SYS.length+' ระบบนี้ไหม';
+  const sub=s.phase==="ok"?(last?"อนุมัติครบทุกขั้นแล้ว ฝ่าย IT ดำเนินการเปิดสิทธิ์ต่อ":"ใบคำขอไปต่อที่ขั้น "+(s.step+1)+" จาก "+CHAIN.length):s.phase==="rej"?"ใบคำขอหยุดที่ขั้นนี้ เหตุผลของคุณถูกบันทึกไว้กับใบคำขอ":"";
+  const top='<header class="nxap-q"><h1>'+h+'</h1>'+(sub?'<p class="nxap-who">'+sub+'</p>':"")+'<p class="nxap-who">'+(done?WHO+" · ":"")+'แผนกเทคโนโลยีสารสนเทศ · ขอสิทธิ์ใหม่ · <b>'+NO+'</b></p>'
+   +'<ul class="nxap-chips" aria-label="ระบบที่ขอ">'+SYS.map(x=>'<li>'+esc(x)+'</li>').join("")+'</ul>'
+   +(s.reason?'<p class="nxap-why"><b>เหตุผลที่ขอ</b>'+esc(s.reason)+'</p>':"")+'</header>';
+  const rows=CHAIN.map((c,i)=>{const n=i+1;
+    if(n<s.step)return '<li class="done"><b>'+esc(c)+'<span class="nx-sr"> (อนุมัติแล้ว)</span></b><small>'+NAMES[i]+' · <time>'+DATES[i]+'</time></small></li>';
+    if(n>s.step){
+      if(s.phase==="rej")return '<li class="todo off"><b>'+esc(c)+'<span class="nx-sr"> (ไม่ไปต่อ)</span></b></li>';
+      if(s.phase==="ok"&&n===s.step+1)return '<li class="now"><b>'+esc(c)+'<span class="nx-sr"> (ขั้นปัจจุบัน)</span></b><small>รอขั้นนี้ตัดสิน</small></li>';
+      return '<li class="todo"><b>'+esc(c)+'<span class="nx-sr"> (ยังไม่ถึง)</span></b></li>';}
+    // ขั้นของผู้เปิดลิงก์
+    if(s.phase==="ok")return '<li class="done mine fresh"><b>'+esc(c)+'</b><small>คุณ'+(sign?"ลงนามรับทราบ":"อนุมัติ")+' · <time>'+NOW+'</time></small>'+(s.note?'<q>'+esc(s.note)+'</q>':"")+'</li>';
+    if(s.phase==="rej")return '<li class="stop mine fresh"><b>'+esc(c)+'</b><small>คุณไม่อนุมัติ · <time>'+NOW+'</time></small><q>'+esc(s.note||"")+'</q></li>';
+    let inner='<h2>ขั้นของคุณ<small>'+esc(c)+'</small></h2>';
+    if(s.phase==="reject"||s.phase==="rejectErr"){const bad=s.phase==="rejectErr";
+      inner+='<div class="nxsf-f'+(bad?" bad":"")+'"><label class="nxsf-lb" for="ap-note">เหตุผลที่ไม่อนุมัติ</label><textarea class="nxsf-in" id="ap-note" rows="3"'+(bad?' aria-invalid="true" aria-describedby="ap-err"':"")+'></textarea>'
+       +(bad?'<p class="nxsf-err" id="ap-err">กรอกเหตุผลก่อน ผู้ขอและฝ่าย IT ต้องรู้ว่าต้องแก้อะไร</p>':'<p class="nxsf-help">ผู้ขอและฝ่าย IT เห็นข้อความนี้</p>')+'</div>'
+       +'<div class="nxap-btns"><button type="button" class="nxsf-alt" data-a="back">ย้อนกลับ</button><button type="button" class="nxsf-send" data-a="reject-go">ยืนยันไม่อนุมัติ</button></div>';
+    }else{
+      if(s.phase==="note")inner+='<div class="nxsf-f"><label class="nxsf-lb" for="ap-note">หมายเหตุ <small>ไม่บังคับ</small></label><textarea class="nxsf-in" id="ap-note" rows="3"></textarea></div>';
+      inner+='<div class="nxap-btns'+(sign?" one":"")+'">'+(sign?"":'<button type="button" class="nxsf-alt" data-a="reject">'+IC.no+'ไม่อนุมัติ</button>')+'<button type="button" class="nxsf-send" data-a="ok">'+IC.ok+(sign?"ยืนยันรับทราบ":"อนุมัติ")+'</button></div>'
+       +(s.phase==="note"?"":'<button type="button" class="nxap-more" data-a="note">เพิ่มหมายเหตุ</button>');
+    }
+    return '<li class="now mine"><div class="nxap-turn">'+inner+'</div></li>';
+  }).join("");
+  const fine=done?'<p class="nxap-fine">ปิดหน้านี้ได้เลย ลิงก์นี้ใช้ซ้ำไม่ได้แล้ว</p>':'<p class="nxap-fine">'+(sign?"กดยืนยันแล้วบันทึกทันที":"กดอนุมัติแล้วบันทึกทันที")+' แก้ไขภายหลังไม่ได้</p>';
+  return top+'<ol class="nxap-rail" aria-label="สายอนุมัติ">'+rows+'</ol>'+fine+foot;
+}
+function render(){
+  const s=live||S[cur];$("page").innerHTML=view(s);
+  $("st-seg").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",!live&&b.dataset.v===cur));
+  $("page").querySelectorAll("[data-a]").forEach(b=>b.onclick=()=>{
+    const a=b.dataset.a,note=($("ap-note")||{}).value||"",base=live||S[cur];
+    if(a==="note")live={...base,phase:"note"};
+    else if(a==="reject")live={...base,phase:"reject"};
+    else if(a==="back")live={...base,phase:"ask"};
+    else if(a==="reject-go")live=note.trim()?{...base,phase:"rej",note:note.trim()}:{...base,phase:"rejectErr"};
+    else if(a==="ok")live={...base,phase:"ok",note:note.trim()};
+    render();const t=$("ap-note");if(t&&(a==="note"||a==="reject"||a==="reject-go"))t.focus();
+  });
+}
+$("st-seg").innerHTML=Object.keys(S).map(k=>'<button type="button" data-v="'+k+'">'+esc(S[k].tab)+'</button>').join("");
+$("st-seg").querySelectorAll("button").forEach(b=>b.onclick=()=>{cur=b.dataset.v;live=null;render();});
+function mode(dark){R.classList.toggle("dark",dark);R.classList.toggle("light",!dark);$("m-dark").setAttribute("aria-pressed",dark);$("m-light").setAttribute("aria-pressed",!dark);}
+$("m-dark").onclick=()=>mode(true);$("m-light").onclick=()=>mode(false);
+const q=new URLSearchParams(location.search);if(q.get("st")&&S[q.get("st")])cur=q.get("st");
+mode(q.get("mode")!=="light");render();
+</script>

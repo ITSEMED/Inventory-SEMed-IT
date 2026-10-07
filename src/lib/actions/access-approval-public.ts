@@ -19,6 +19,7 @@ type ActionResult = { ok: boolean; error?: string };
  */
 export type PublicApprovalView = {
   requestNo: string;
+  kind: "grant" | "modify" | "revoke";
   kindLabel: string;
   fullName: string;
   departmentName: string | null;
@@ -28,6 +29,8 @@ export type PublicApprovalView = {
   stepLabel: string;
   mode: "approve_reject" | "sign_only";
   priorSteps: { label: string; decidedByName: string | null; decidedAt: string | null }[];
+  /** ขั้นที่ยังไม่ถึง — ชื่อขั้นอย่างเดียว ให้ผู้อนุมัติเห็นสายอนุมัติทั้งสาย */
+  laterSteps: { label: string }[];
 };
 
 export type LoadApprovalResult =
@@ -64,6 +67,7 @@ export async function loadApprovalByToken(rawToken: string): Promise<LoadApprova
     ok: true,
     view: {
       requestNo: request.requestNo,
+      kind: request.kind,
       kindLabel: accessRequestKindLabel(request.kind),
       fullName: `${request.titlePrefix ?? ""} ${request.firstName} ${request.lastName}`.trim(),
       departmentName: request.department?.name ?? request.departmentName,
@@ -75,6 +79,7 @@ export async function loadApprovalByToken(rawToken: string): Promise<LoadApprova
       priorSteps: request.steps
         .filter((s) => s.stepNo < step.stepNo)
         .map((s) => ({ label: s.label, decidedByName: s.decidedByName, decidedAt: s.decidedAt?.toISOString() ?? null })),
+      laterSteps: request.steps.filter((s) => s.stepNo > step.stepNo).map((s) => ({ label: s.label })),
     },
   };
 }

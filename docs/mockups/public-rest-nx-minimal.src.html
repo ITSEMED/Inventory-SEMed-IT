@@ -1,0 +1,217 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>หน้าสาธารณะ 3 หน้า</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* แบบ A ของหน้าสาธารณะ 3 หน้าที่ยังธีมเดิม: /approve-access/[token] · /kb/[token] · /kb/category/[code]
+   ออกแบบจากคนที่เปิดหน้า:
+     - อนุมัติสิทธิ์ "ใบเซ็น": ผู้อนุมัติเปิดจากลิงก์ใน LINE บนมือถือ ต้องรู้ว่าใครขออะไร ผ่านใครมาแล้ว แล้วตัดสิน
+     - บทความ "คู่มือหน้าเครื่อง": พนักงานสแกน QR ที่ตัวเครื่อง ยืนอยู่หน้าเครื่องที่มีปัญหา ต้องการขั้นตอนและคู่มือ
+     - เลือกเอกสาร: เครื่องชนิดเดียวมีหลายเอกสาร เลือกหนึ่งเรื่อง
+   ใช้เปลือกและชิ้นส่วนของหมวดบริการ (nxsf- / nxtk-) + ตัวแสดง Markdown ของ /kb (.nxk-md) ที่มีอยู่แล้ว
+   คลาสใหม่: nxap- (อนุมัติ) · nxkp- (คลังความรู้สาธารณะ) */
+:root { --page-bg: #060709; --page-fg: #f4f5f7; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; color-scheme: dark; }
+:root.light { --page-bg: #f3f5f8; --page-fg: #0f1419; color-scheme: light; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/*__NX_THEME__*/
+/*__NXSF__*/
+/*__NXK_MD__*/
+
+.mk-top { padding: 16px 16px 0; }
+.mk-bar { display: grid; gap: 12px; max-width: 1060px; margin: 0 auto; padding-bottom: 16px; border-bottom: 1px dashed var(--nx-line-hi); }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); line-height: 1.6; max-width: 84ch; }
+.mk-bar p b { color: var(--nx-text); font-weight: 500; }
+.mk-ctl { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.mk-ctl .nx-seg { flex-wrap: wrap; border-radius: 22px; }
+.mk-ctl .nx-seg button { min-height: 44px; }
+.nasx.mk-nasx { padding: 0; }
+
+/*__NEW_START__*/
+/* ════ หน้าอนุมัติคำขอสิทธิ์ผ่านลิงก์ (/approve-access/[token]) · nxap- ════ */
+/* ใช้ nxtk-top / nxtk-plate / nxtk-meter / nxtk-items / nxtk-tl / nxtk-act ร่วมกับหน้าติดตาม — ที่นี่มีเฉพาะส่วนตัดสิน */
+.nasx .nxap-reason { font-size: 15.5px; line-height: 1.6; color: var(--nx-text); white-space: pre-wrap; overflow-wrap: anywhere; }
+.nasx .nxap-btns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--s2); }
+.nasx .nxap-btns.one { grid-template-columns: minmax(0, 1fr); }
+.nasx .nxap-btns .nxsf-send, .nasx .nxap-btns .nxsf-alt { width: 100%; padding-inline: 12px; gap: 8px; }
+.nasx .nxap-btns .nxsf-alt svg { width: 18px; height: 18px; }
+.nasx .nxap-btns :is(.nxsf-send, .nxsf-alt):disabled { opacity: 0.6; cursor: not-allowed; }
+.nasx .nxap-end { display: grid; gap: var(--s2); justify-items: start; padding-block: var(--s4); max-width: 52ch; }
+.nasx .nxap-end h1 { margin: 0; font-size: clamp(27px, 7.6cqi, 40px); font-weight: 300; letter-spacing: -0.02em; line-height: 1.2; text-wrap: balance; }
+.nasx .nxap-end p { color: var(--nx-soft); font-size: 15.5px; }
+.nasx .nxap-end p b { color: var(--nx-text); font-weight: 500; }
+
+/* ════ คลังความรู้ หน้าสาธารณะ (/kb/[token], /kb/category/[code]) · nxkp- ════ */
+.nasx .nxkp-meta { font-family: var(--nx-mono); font-size: 12.5px; letter-spacing: 0.04em; color: var(--nx-muted); }
+.nasx .nxkp-files { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s1); }
+.nasx .nxkp-file { display: grid; grid-template-columns: 44px minmax(0, 1fr) 20px; align-items: center; gap: 12px; min-height: 68px; padding: 10px 14px 10px 12px; border-radius: 18px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.04); color: var(--nx-text); text-decoration: none; transition: background .15s; }
+.nasx .nxkp-file:hover { background: rgb(var(--nx-w) / 0.08); }
+.nasx .nxkp-file > i { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 13px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.05); color: var(--nx-text); }
+.nasx .nxkp-file > i svg { width: 21px; height: 21px; }
+.nasx .nxkp-file > span { display: grid; min-width: 0; }
+.nasx .nxkp-file b { font-weight: 500; font-size: 15.5px; overflow-wrap: anywhere; }
+.nasx .nxkp-file small { color: var(--nx-muted); font-size: 13px; }
+.nasx .nxkp-file > svg { width: 18px; height: 18px; color: var(--nx-muted); }
+.nasx .nxkp-pics { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: var(--s1); }
+.nasx .nxkp-pics a { display: block; aspect-ratio: 4 / 3; border-radius: 14px; border: 1px solid var(--nx-line-hi); overflow: hidden; background: repeating-linear-gradient(135deg, rgb(var(--nx-w) / 0.10) 0 8px, rgb(var(--nx-w) / 0.04) 8px 16px); }
+.nasx .nxkp-pics img { width: 100%; height: 100%; object-fit: cover; }
+.nasx .nxkp-vote { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--s2); }
+.nasx .nxkp-vb { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 52px; padding: 0 12px; border-radius: 16px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.04); color: var(--nx-text); font-size: 15.5px; }
+.nasx .nxkp-vb:hover { background: rgb(var(--nx-w) / 0.09); }
+.nasx .nxkp-vb svg { width: 18px; height: 18px; flex: none; }
+.nasx .nxkp-vb small { font-family: var(--nx-mono); font-size: 13px; color: var(--nx-muted); }
+.nasx .nxkp-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s1); }
+.nasx .nxkp-row { display: grid; grid-template-columns: minmax(0, 1fr) 20px; align-items: center; gap: 12px; min-height: 72px; padding: 14px 14px 14px 18px; border-radius: 20px; border: 1px solid var(--nx-line); background: linear-gradient(180deg, var(--nx-card-a), var(--nx-card-b)); box-shadow: inset 0 1px 0 var(--nx-top-hi), var(--nx-sh-1); color: var(--nx-text); text-decoration: none; transition: border-color .15s; }
+.nasx .nxkp-row:hover { border-color: var(--nx-line-hi); }
+.nasx .nxkp-row > span { display: grid; gap: 2px; min-width: 0; }
+.nasx .nxkp-row b { font-weight: 500; font-size: 16.5px; line-height: 1.4; overflow-wrap: anywhere; }
+.nasx .nxkp-row em { font-style: normal; color: var(--nx-soft); font-size: 14.5px; line-height: 1.5; overflow-wrap: anywhere; }
+.nasx .nxkp-row small { color: var(--nx-muted); font-size: 13px; }
+.nasx .nxkp-row > svg { width: 18px; height: 18px; color: var(--nx-muted); transition: transform .15s; }
+.nasx .nxkp-row:hover > svg { transform: translateX(2px); color: var(--nx-text); }
+.nasx .nxk-md td code { white-space: nowrap; }
+@container (max-width: 560px) { .nasx .nxk-md { font-size: 15.5px; } .nasx .nxk-md ol li { padding-left: 40px; } .nasx .nxk-md h1 { font-size: 23px; } .nasx .nxk-md h2 { font-size: 19.5px; } }
+@media (prefers-reduced-motion: reduce) { .nasx .nxkp-file, .nasx .nxkp-row, .nasx .nxkp-row > svg { transition: none; } }
+/*__NEW_END__*/
+</style>
+
+<div class="mk-top"><div class="nasx mk-nasx">
+  <div class="mk-bar">
+    <p id="mk-note"></p>
+    <div class="mk-ctl">
+      <div class="nx-seg" role="group" aria-label="โหมดสี"><button type="button" id="m-light" aria-pressed="false">สว่าง</button><button type="button" id="m-dark" aria-pressed="true">มืด</button></div>
+      <div class="nx-seg" role="group" aria-label="หน้า" id="pg-seg"></div>
+    </div>
+    <div class="mk-ctl"><div class="nx-seg" role="group" aria-label="สถานะ" id="st-seg"></div></div>
+  </div>
+</div></div>
+
+<div class="nasx nxsf-root" id="root">
+  <div class="nxsf">
+    <div class="nxsf-wrap nx-enter w-lg" id="page"></div>
+  </div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id),R=document.documentElement;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const I=(p,w)=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="'+(w||2)+'" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+p+'</svg>';
+const IC={
+ key:I('<path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/>',1.9),
+ book:I('<path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/>',1.9),
+ file:I('<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>',1.8),
+ ok:I('<path d="M20 6 9 17l-5-5"/>'),no:I('<path d="M18 6 6 18"/><path d="m6 6 12 12"/>'),
+ next:I('<path d="m9 18 6-6-6-6"/>'),back:I('<path d="m15 18-6-6 6-6"/>'),go:I('<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>'),
+ out:I('<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>')};
+const foot=n=>'<p class="nxsf-foot">โรงพยาบาลซีเมดลีฟวิ่งแคร์ · IT Department<br>'+n+'</p>';
+const tl=steps=>'<ol class="nxtk-tl">'+steps.map(x=>{const k={d:"done",n:"now",t:"todo"}[x[0]],sr={d:"ถึงแล้ว",n:"ขั้นปัจจุบัน",t:"ยังไม่ถึง"}[x[0]];
+  return '<li class="'+k+'"><b>'+esc(x[1])+'<span class="nx-sr"> ('+sr+')</span></b>'+(x[2]?'<time>'+x[2]+'</time>':"")+(x[3]?(x[0]==="t"?'<em>'+esc(x[3])+'</em>':'<span>'+esc(x[3])+'</span>'):"")+'</li>';}).join("")+'</ol>';
+
+/* ───────── อนุมัติสิทธิ์ ───────── */
+// ใบจริง FM-IT-01-0-0004: 5 ระบบ ขั้น 1–2 ผ่านแล้ว รอขั้น 3 · ชื่อคนเป็นตัวอย่าง
+const SYS=["Network Attached Storage (NAS)","อีเมล Microsoft 365","ลายนิ้วมือเครื่องสแกน ZKTeco","HIS","CRM"];
+const CHAIN=["แผนกเทคโนโลยีสารสนเทศ ผู้ตรวจสอบ","ผู้บังคับบัญชา / ผู้ตรวจสอบ","แผนกทรัพยากรบุคคลและธุรการ ผู้ตรวจสอบ","กรรมการผู้จัดการ ผู้อนุมัติ"];
+const AP={
+ s2:{tab:"ขั้น 2 จาก 4",step:2,mode:"approve_reject",reason:"พนักงานเข้าใหม่ เริ่มงาน 1 ก.ย. 2569 ต้องใช้ HIS และ CRM ในงานเวชระเบียน"},
+ s4:{tab:"ขั้นสุดท้าย",step:4,mode:"approve_reject"},
+ sign:{tab:"ลงนามรับทราบ",step:3,mode:"sign_only"},
+ err:{tab:"กดไม่อนุมัติโดยไม่กรอกเหตุผล",step:2,mode:"approve_reject",bad:1},
+ okd:{tab:"อนุมัติแล้ว",step:2,end:"ok"},
+ okl:{tab:"อนุมัติขั้นสุดท้ายแล้ว",step:4,end:"ok"},
+ rej:{tab:"ไม่อนุมัติแล้ว",step:2,end:"rej"},
+ exp:{tab:"ลิงก์หมดอายุ",bad_link:["ลิงก์นี้หมดอายุแล้ว","ติดต่อฝ่าย IT ให้ออกลิงก์ใหม่"]},
+ used:{tab:"ลิงก์ใช้ไปแล้ว",bad_link:["ลิงก์นี้ถูกใช้ไปแล้ว","ลิงก์อนุมัติใช้ได้ครั้งเดียว ผลการตัดสินถูกบันทึกไว้กับใบคำขอแล้ว"]},
+ turn:{tab:"ยังไม่ถึงคิว",bad_link:["ยังไม่ถึงขั้นของคุณ","ต้องรอขั้นก่อนหน้าอนุมัติก่อน เปิดลิงก์นี้อีกครั้งเมื่อได้รับแจ้ง"]}
+};
+const DATES=["26 ส.ค. 2569 13:55","26 ส.ค. 2569 14:10","27 ส.ค. 2569 09:02"],NAMES=["วุฒินันท์ จีนะเทศ","สมชาย ใจดี","อรทัย มั่นคง"];
+function approve(s){
+  $("root").dataset.s="access";$("page").className="nxsf-wrap nx-enter w-lg";
+  const NO="FM-IT-01-0-0004";
+  if(s.bad_link)return '<section class="nxap-end"><h1>'+s.bad_link[0]+'</h1><p>'+s.bad_link[1]+'</p></section>'+foot("ลิงก์นี้ส่งให้เฉพาะบุคคล กรุณาอย่าส่งต่อ");
+  if(s.end){const last=s.step===CHAIN.length;
+    const h=s.end==="ok"?"อนุมัติแล้ว":"บันทึกไม่อนุมัติแล้ว";
+    const p=s.end==="rej"?'ใบคำขอ <b>'+NO+'</b> หยุดที่ขั้นนี้ เหตุผลของคุณถูกบันทึกไว้กับใบคำขอ'
+      :last?'ใบคำขอ <b>'+NO+'</b> อนุมัติครบทุกขั้นแล้ว ฝ่าย IT ดำเนินการเปิดสิทธิ์ต่อ'
+      :'ใบคำขอ <b>'+NO+'</b> ไปต่อที่ขั้น '+(s.step+1)+' <b>'+CHAIN[s.step]+'</b>';
+    return '<section class="nxap-end"><h1>'+h+'</h1><p>'+p+'</p><p>ปิดหน้านี้ได้เลย ลิงก์นี้ใช้ซ้ำไม่ได้แล้ว</p></section>'+foot("ลิงก์นี้ส่งให้เฉพาะบุคคล กรุณาอย่าส่งต่อ");}
+  const steps=CHAIN.map((c,i)=>i+1<s.step?["d",c,DATES[i],NAMES[i]]:i+1===s.step?["n",c,"","รอคุณตัดสิน"]:["t",c]);
+  const top='<header class="nxtk-top"><span class="nxtk-kind"><i>'+IC.key+'</i>ขออนุมัติ · ขอสิทธิ์ใช้งานระบบ (FM-IT-01)</span><h1>ลักษิกา รอนไพลิน ขอสิทธิ์ใช้ '+SYS.length+' ระบบ</h1><p>แผนกเทคโนโลยีสารสนเทศ</p><div class="nxtk-ids"><span class="nxtk-plate"><span>เลขที่</span><b>'+NO+'</b></span></div></header>';
+  const meter='<div class="nxtk-meter"><div class="nxtk-segs" aria-hidden="true">'+steps.map(x=>'<i class="'+({d:"done",n:"now",t:""}[x[0]])+'"></i>').join("")+'</div><div class="nxtk-where"><span>ขั้น <b>'+s.step+' จาก '+CHAIN.length+'</b> · ขั้นของคุณ</span></div></div>';
+  const sys='<section class="nxtk-sec"><h2>ระบบที่ขอ</h2><ul class="nxtk-items">'+SYS.map(x=>'<li><b>'+esc(x)+'</b></li>').join("")+'</ul></section>';
+  const why=s.reason?'<section class="nxtk-sec"><h2>เหตุผลที่ขอ</h2><p class="nxap-reason">'+esc(s.reason)+'</p></section>':"";
+  const chain='<section class="nxtk-sec"><h2>สายอนุมัติ</h2>'+tl(steps).replace('class="nxtk-tl"','class="nxtk-tl" style="margin-top:8px"')+'</section>';
+  const sign=s.mode==="sign_only";
+  const act='<section class="nxtk-act"><h2>ขั้นของคุณ: '+esc(CHAIN[s.step-1])+'</h2>'
+   +'<div class="nxsf-f'+(s.bad?" bad":"")+'"><label class="nxsf-lb" for="ap-note">'+(sign?"หมายเหตุ":"หมายเหตุ หรือเหตุผลที่ไม่อนุมัติ")+' <small>'+(sign?"ไม่บังคับ":"ต้องกรอกเมื่อไม่อนุมัติ")+'</small></label>'
+   +'<textarea class="nxsf-in" id="ap-note" rows="2" style="min-height:84px"'+(s.bad?' aria-invalid="true" aria-describedby="ap-err"':"")+'></textarea>'
+   +(s.bad?'<p class="nxsf-err" id="ap-err">กรอกเหตุผลที่ไม่อนุมัติก่อน ผู้ขอและฝ่าย IT ต้องรู้ว่าต้องแก้อะไร</p>':"")+'</div>'
+   +'<div class="nxap-btns'+(sign?" one":"")+'">'+(sign?"":'<button type="button" class="nxsf-alt">'+IC.no+'ไม่อนุมัติ</button>')+'<button type="button" class="nxsf-send">'+IC.ok+(sign?"ยืนยันรับทราบ":"อนุมัติ")+'</button></div>'
+   +'<p>กดแล้วบันทึกทันที แก้ไขภายหลังไม่ได้</p></section>';
+  return top+meter+sys+why+chain+act+foot("ลิงก์นี้ส่งให้เฉพาะบุคคล กรุณาอย่าส่งต่อ");
+}
+
+/* ───────── บทความ ───────── */
+const MD_REAL='<h1>ปัญหาที่เจอบ่อย</h1><h2>อาการ</h2><p>อธิบายอาการที่พบ…</p><h2>วิธีแก้</h2><ol><li>ขั้นตอนที่ 1</li><li>ขั้นตอนที่ 2</li></ol>';
+const MD_FULL='<h2>อาการ</h2><p>สั่งพิมพ์แล้วกระดาษออกมาครึ่งแผ่นแล้วค้าง หน้าจอเครื่องขึ้นรหัส <code>J-4201</code> และไฟสีส้มกะพริบ</p>'
+ +'<h2>วิธีแก้</h2><ol><li>เปิดฝาด้านขวาของเครื่อง <strong>ดึงคันโยกสีเขียวลง</strong> แล้วดึงกระดาษออกตามทิศที่กระดาษเดิน</li><li>ดึงถาดกระดาษถาด 1 ออกมา เคาะปึกกระดาษให้เสมอกัน ใส่กลับไม่เกินขีดบนสุด</li><li>ปิดฝาให้ได้ยินเสียงคลิก รอจนหน้าจอขึ้นว่า "พร้อมพิมพ์"</li><li>สั่งพิมพ์ทดสอบ 1 แผ่น</li></ol>'
+ +'<blockquote><strong>ระวัง</strong> ชุดความร้อนด้านในร้อนมาก อย่าจับแกนโลหะหลังเครื่องเพิ่งพิมพ์เสร็จ</blockquote>'
+ +'<h2>รหัสที่เจอบ่อย</h2><div class="tw"><table><thead><tr><th>รหัส</th><th>ความหมาย</th><th>ทำอย่างไร</th></tr></thead><tbody><tr><td><code>J-4201</code></td><td>กระดาษติดที่ฝาขวา</td><td>ทำตามขั้นตอนด้านบน</td></tr><tr><td><code>J-0501</code></td><td>กระดาษติดที่ถาด 1</td><td>ดึงถาดออกแล้วนำกระดาษที่ยับออก</td></tr><tr><td><code>C-7990</code></td><td>กล่องผงหมึกเสียเต็ม</td><td>แจ้งฝ่าย IT เปลี่ยนกล่อง</td></tr></tbody></table></div>';
+const KB={
+ real:{tab:"บทความจริง KB-2569-00001",cat:"วิธีการแก้ปัญหา",title:"Brochure Kyocera 5054ci",sum:"สเปคเครื่องปริ้น 115",code:"KB-2569-00001",upd:"5 ต.ค. 2569",md:MD_REAL,pdf:["QUICK GUIDE color.pdf"],pics:0,tags:[],yes:1,no:0},
+ full:{tab:"ตัวอย่างเนื้อหาเต็ม",cat:"เครื่องพิมพ์ Kyocera 5054ci",catN:3,title:"กระดาษติดในเครื่องพิมพ์ Kyocera 5054ci",sum:"ใช้เวลาประมาณ 3 นาที ไม่ต้องใช้เครื่องมือ",code:"KB-2569-00002",upd:"6 ต.ค. 2569",md:MD_FULL,pdf:["QUICK GUIDE color.pdf"],pics:3,tags:["เครื่องพิมพ์","กระดาษติด"],yes:12,no:2},
+ yes:{tab:"กด \"แก้ได้แล้ว\"",base:"full",voted:"yes"},
+ no:{tab:"กด \"ยังแก้ไม่ได้\"",base:"full",voted:"no"},
+ nf:{tab:"ไม่พบเอกสาร",nf:1}
+};
+const kbNav=(l)=>'<nav class="nxsf-nav" aria-label="ทางออก"><a href="#">'+IC.back+esc(l)+'</a><a href="#">แจ้งปัญหา</a></nav>';
+function article(s0){
+  delete $("root").dataset.s;
+  if(s0.nf){$("page").className="nxsf-wrap nx-enter w-md";
+    return kbNav("บริการทั้งหมด")+'<section class="nxtk-nf"><h1>ไม่พบเอกสารนี้</h1><p>เอกสารอาจถูกลบ หรือยังไม่ได้เผยแพร่ ถ้าเครื่องมีปัญหา แจ้งฝ่าย IT ได้เลย</p><div class="nxsf-acts"><a class="nxsf-send" href="#">แจ้งปัญหาให้ฝ่าย IT '+IC.go+'</a><a class="nxsf-alt" href="#">บริการทั้งหมด</a></div></section>'+foot("หน้านี้ไม่ต้องเข้าสู่ระบบ");}
+  const s=s0.base?{...KB[s0.base],voted:s0.voted}:s0;
+  $("page").className="nxsf-wrap nx-enter w-2xl";
+  const top='<header class="nxtk-top"><span class="nxtk-kind"><i>'+IC.book+'</i>คลังความรู้ IT · '+esc(s.cat)+'</span><h1>'+esc(s.title)+'</h1>'+(s.sum?'<p>'+esc(s.sum)+'</p>':"")+'<span class="nxkp-meta">'+s.code+' · ปรับปรุง '+s.upd+'</span></header>';
+  const pdf=s.pdf.length?'<section class="nxtk-sec"><h2>คู่มือ</h2><ul class="nxkp-files">'+s.pdf.map(f=>'<li><a class="nxkp-file" href="#"><i>'+IC.file+'</i><span><b>'+esc(f)+'</b><small>PDF · เปิดในแท็บใหม่</small></span>'+IC.out+'</a></li>').join("")+'</ul></section>':"";
+  const body='<article class="nxsf-panel"><div class="nxk-md">'+s.md+'</div></article>';
+  const pics=s.pics?'<section class="nxtk-sec"><h2>รูปประกอบ '+s.pics+' รูป</h2><ul class="nxkp-pics">'+Array.from({length:s.pics},(_,i)=>'<li><a href="#" aria-label="รูปประกอบ '+(i+1)+'"></a></li>').join("")+'</ul></section>':"";
+  let vote;
+  if(s.voted==="yes")vote='<section class="nxtk-act"><h2>ขอบคุณ บันทึกแล้วว่าวิธีนี้แก้ได้</h2><p>'+(s.yes+1)+' คนบอกว่าวิธีนี้แก้ได้</p></section>';
+  else if(s.voted==="no")vote='<section class="nxtk-act"><h2>ยังแก้ไม่ได้ ให้ฝ่าย IT มาดู</h2><p>แจ้งปัญหาได้เลยโดยไม่ต้องเข้าสู่ระบบ บอกในใบแจ้งว่าลองทำตาม '+s.code+' แล้ว</p><a class="nxsf-send" href="#">แจ้งปัญหาให้ฝ่าย IT '+IC.go+'</a></section>';
+  else vote='<section class="nxtk-act"><h2>วิธีนี้แก้ปัญหาได้ไหม</h2><div class="nxkp-vote"><button type="button" class="nxkp-vb">'+IC.ok+'แก้ได้แล้ว <small>'+s.yes+'</small></button><button type="button" class="nxkp-vb">'+IC.no+'ยังแก้ไม่ได้ <small>'+s.no+'</small></button></div></section>';
+  const more=s.catN?'<ul class="nxkp-rows"><li><a class="nxkp-row" href="#"><span><b>เอกสารอื่นของ'+esc(s.cat)+'</b><small>อีก '+(s.catN-1)+' เรื่อง</small></span>'+IC.next+'</a></li></ul>':"";
+  const tags=s.tags.length?'<div class="nxtk-tags" style="margin-top:0">'+s.tags.map(t=>'<span>'+esc(t)+'</span>').join("")+'</div>':"";
+  return kbNav(s.catN?s.cat:"บริการทั้งหมด")+top+pdf+body+pics+vote+more+tags+foot("หน้านี้ไม่ต้องเข้าสู่ระบบ");
+}
+
+/* ───────── เลือกเอกสาร ───────── */
+const CT={
+ list:{tab:"มี 3 เรื่อง (ตัวอย่าง)",name:"เครื่องพิมพ์ Kyocera 5054ci",rows:[["กระดาษติดในเครื่องพิมพ์ Kyocera 5054ci","ใช้เวลาประมาณ 3 นาที ไม่ต้องใช้เครื่องมือ","มีคู่มือ PDF · รูป 3 รูป"],["เปลี่ยนตลับหมึก Kyocera 5054ci","ตลับ TK-8517 สี C M Y K เปลี่ยนเองได้เมื่อหน้าจอแจ้งหมึกหมด",""],["Brochure Kyocera 5054ci","สเปคเครื่องปริ้น 115","มีคู่มือ PDF"]]},
+ one:{tab:"หมวดจริง มี 1 เรื่อง",name:"วิธีการแก้ปัญหา",rows:[["Brochure Kyocera 5054ci","สเปคเครื่องปริ้น 115","มีคู่มือ PDF"]]},
+ empty:{tab:"ยังไม่มีเอกสาร",name:"วิธีการแก้ปัญหา",rows:[]},
+ nf:{tab:"ไม่พบหมวด",nf:1}
+};
+function category(s){
+  delete $("root").dataset.s;$("page").className="nxsf-wrap nx-enter w-lg";
+  const acts='<div class="nxsf-acts"><a class="nxsf-send" href="#">แจ้งปัญหาให้ฝ่าย IT '+IC.go+'</a><a class="nxsf-alt" href="#">บริการทั้งหมด</a></div>';
+  if(s.nf)return kbNav("บริการทั้งหมด")+'<section class="nxtk-nf"><h1>ไม่พบหมวดนี้</h1><p>QR อาจไม่ถูกต้อง หรือหมวดถูกลบไปแล้ว ถ้าเครื่องมีปัญหา แจ้งฝ่าย IT ได้เลย</p>'+acts+'</section>'+foot("หน้านี้ไม่ต้องเข้าสู่ระบบ");
+  if(!s.rows.length)return kbNav("บริการทั้งหมด")+'<section class="nxtk-nf"><h1>หมวด'+esc(s.name)+'ยังไม่มีเอกสาร</h1><p>เอกสารของเครื่องนี้ยังไม่ได้เผยแพร่ ถ้าเครื่องมีปัญหา แจ้งฝ่าย IT ได้เลย</p>'+acts+'</section>'+foot("หน้านี้ไม่ต้องเข้าสู่ระบบ");
+  const top='<header class="nxtk-top"><span class="nxtk-kind"><i>'+IC.book+'</i>คลังความรู้ IT</span><h1>'+esc(s.name)+'</h1><p>เลือกเอกสารที่ต้องการ '+s.rows.length+' เรื่อง</p></header>';
+  const rows='<ul class="nxkp-rows">'+s.rows.map(r=>'<li><a class="nxkp-row" href="#"><span><b>'+esc(r[0])+'</b>'+(r[1]?'<em>'+esc(r[1])+'</em>':"")+(r[2]?'<small>'+r[2]+'</small>':"")+'</span>'+IC.next+'</a></li>').join("")+'</ul>';
+  return kbNav("บริการทั้งหมด")+top+rows+foot("หน้านี้ไม่ต้องเข้าสู่ระบบ");
+}
+
+const PAGES={
+ ap:{tab:"อนุมัติสิทธิ์",S:AP,fn:approve,cur:"s2",note:'<b style="color:var(--nx-info)">แบบ A</b> · <b>/approve-access/[token] "ใบเซ็น"</b> — ผู้อนุมัติเปิดจากลิงก์ใน LINE: บนสุดบอกว่าใครขออะไรเป็นประโยค → แถบ 1 ช่องต่อ 1 ขั้นของสายอนุมัติ → ระบบที่ขอทีละแถว (เดิมต่อกันด้วยจุลภาค) → สายอนุมัติทั้งสาย รวมขั้นที่ยังไม่ถึง (เดิมเห็นเฉพาะขั้นที่ผ่านแล้ว) → ส่วนตัดสินอยู่ท้ายหน้า ไม่เกาะขอบจอ เพราะกดแล้วย้อนไม่ได้ · หลังกดบอกว่าใบคำขอไปต่อที่ขั้นไหน · ข้อมูลเป็นใบจริง FM-IT-01-0-0004 ชื่อคนและเหตุผลเป็นตัวอย่าง'},
+ kb:{tab:"บทความ KB",S:KB,fn:article,cur:"full",note:'<b style="color:var(--nx-info)">แบบ A</b> · <b>/kb/[token] "คู่มือหน้าเครื่อง"</b> — คนสแกน QR ยืนอยู่หน้าเครื่อง: ชื่อเรื่อง → คู่มือ PDF เป็นแถวใหญ่ขึ้นก่อนเนื้อหา (บทความจริงเรื่องเดียวในระบบตอนนี้ สาระอยู่ในไฟล์ PDF) → เนื้อหาใช้ตัวแสดงเดียวกับ /kb ฝั่งเจ้าหน้าที่ ขั้นตอนเป็นเลขในวง → รูปประกอบ → ถามว่าแก้ได้ไหม ถ้ายัง ปุ่มแจ้งฝ่าย IT ขึ้นทันที · เพิ่ม: เลขบทความ วันที่ปรับปรุง ชื่อหมวด และทางไปเอกสารอื่นของหมวดเดียวกัน (ขึ้นเมื่อหมวดมีรหัส QR และมีมากกว่า 1 เรื่อง) · สีกลาง ไม่มีสีประจำบริการ'},
+ ct:{tab:"เลือกเอกสาร",S:CT,fn:category,cur:"list",note:'<b style="color:var(--nx-info)">แบบ A</b> · <b>/kb/category/[code]</b> — ชื่อหมวดเป็นหัวเรื่อง เอกสารเรื่องละป้าย กดได้ทั้งใบ ชื่อและคำอธิบายขึ้นบรรทัดใหม่ได้ (เดิมตัดด้วยจุดไข่ปลา) บอกว่าเรื่องไหนมีคู่มือ PDF หรือรูป · หน้าไม่พบ/ยังไม่มีเอกสาร มีทางไปแจ้งปัญหา · ตอนนี้ในระบบจริงยังไม่มีหมวดไหนตั้งรหัส QR หน้านี้จึงยังไม่มีใครเปิดได้ ข้อมูลในแท็บแรกเป็นตัวอย่าง'}
+};
+let pg="ap";
+function render(){const P=PAGES[pg];$("mk-note").innerHTML=P.note;$("page").innerHTML=P.fn(P.S[P.cur]);
+  $("st-seg").innerHTML=Object.keys(P.S).map(k=>'<button type="button" data-v="'+k+'" aria-pressed="'+(k===P.cur)+'">'+esc(P.S[k].tab)+'</button>').join("");
+  $("st-seg").querySelectorAll("button").forEach(b=>b.onclick=()=>{P.cur=b.dataset.v;render();});}
+$("pg-seg").innerHTML=Object.keys(PAGES).map(k=>'<button type="button" data-v="'+k+'" aria-pressed="'+(k===pg)+'">'+PAGES[k].tab+'</button>').join("");
+$("pg-seg").querySelectorAll("button").forEach(b=>b.onclick=()=>{pg=b.dataset.v;$("pg-seg").querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b));render();});
+function mode(dark){R.classList.toggle("dark",dark);R.classList.toggle("light",!dark);$("m-dark").setAttribute("aria-pressed",dark);$("m-light").setAttribute("aria-pressed",!dark);}
+$("m-dark").onclick=()=>mode(true);$("m-light").onclick=()=>mode(false);
+const q=new URLSearchParams(location.search);if(q.get("pg")&&PAGES[q.get("pg")]){pg=q.get("pg");if(q.get("st"))PAGES[pg].cur=q.get("st");$("pg-seg").querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x.dataset.v===pg));}
+mode(q.get("mode")!=="light");render();
+</script>

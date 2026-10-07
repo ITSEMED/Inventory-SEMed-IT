@@ -1,11 +1,13 @@
+import Link from "next/link";
+import { BookOpen, ChevronRight, ExternalLink, FileText } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { getSignedUrls } from "@/lib/media";
-import { BookOpen, SearchX } from "lucide-react";
-import { NebulaAmbient } from "@/components/layout/nebula-ambient";
-import { MarkdownView } from "@/components/kb/markdown-view";
-import { KbAttachmentGrid } from "@/components/kb/kb-attachment-grid";
-import { KbTagChips } from "@/components/kb/kb-tag-chips";
+import { formatDate } from "@/lib/utils";
+import { PublicShell } from "@/components/public/public-shell";
+import { PublicFooter } from "@/components/public/public-footer";
+import { NxMarkdown } from "@/components/kb/nx-markdown";
 import { KbFeedbackWidget } from "@/components/kb/kb-feedback-widget";
+import { KbPublicEmpty, KbPublicNav } from "@/components/kb/kb-public-nav";
 
 export const dynamic = "force-dynamic";
 
@@ -14,6 +16,11 @@ export const metadata = {
   description: "เอกสารวิธีแก้ปัญหาที่เจอบ่อยของอุปกรณ์รุ่นนี้",
 };
 
+/**
+ * บทความคลังความรู้ที่เปิดจาก QR บนตัวเครื่อง — ธีม nx · ตัวย่อ nxkp- (CSS ท้าย components/public/nx-public.css)
+ * แบบ: docs/mockups/public-rest-nx-minimal.html "คู่มือหน้าเครื่อง" (ผู้ใช้เลือกแบบ A 2569-10-07)
+ * ลำดับ: ชื่อเรื่อง → คู่มือ PDF → เนื้อหา → รูปประกอบ → แก้ได้ไหม → เอกสารอื่นของหมวด
+ */
 export default async function KbPublicPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
 
@@ -23,64 +30,124 @@ export default async function KbPublicPage({ params }: { params: Promise<{ token
     ? await prisma.kbArticle.findUnique({
         where: { publicToken: token, published: true, deletedAt: null },
         select: {
-          title: true, summary: true, contentMd: true, updatedAt: true,
+          articleCode: true, title: true, summary: true, contentMd: true, updatedAt: true,
           helpfulCount: true, notHelpfulCount: true,
-          attachments: { orderBy: { createdAt: "asc" }, select: { id: true, filePath: true, fileName: true, contentType: true, kind: true } },
+          attachments: { orderBy: { createdAt: "asc" }, select: { id: true, filePath: true, fileName: true, contentType: true } },
           tags: { select: { tag: { select: { name: true } } } },
+          kbCategory: {
+            select: { name: true, code: true, _count: { select: { articles: { where: { published: true, deletedAt: null } } } } },
+          },
         },
       })
     : null;
 
-  const paths = article?.attachments.map((a) => a.filePath) ?? [];
-  const signed = paths.length ? await getSignedUrls(paths) : {};
-
-  // นับ view count แบบ fire-and-forget — ไม่ await กันหน้าโหลดช้าเพราะรอเขียน DB
-  if (article) {
-    void prisma.kbArticle.update({ where: { publicToken: token }, data: { viewCount: { increment: 1 } } }).catch(() => {});
+  if (!article) {
+    return (
+      <PublicShell width="md">
+        <KbPublicNav />
+        <KbPublicEmpty title="ไม่พบเอกสารนี้" body="เอกสารอาจถูกลบ หรือยังไม่ได้เผยแพร่" />
+        <PublicFooter />
+      </PublicShell>
+    );
   }
 
+  const paths = article.attachments.map((a) => a.filePath);
+  const signed = paths.length ? await getSignedUrls(paths) : {};
+  const files = article.attachments
+    .map((a) => ({ id: a.id, fileName: a.fileName, isPdf: a.contentType === "application/pdf", url: signed[a.filePath] ?? null }))
+    .filter((a): a is typeof a & { url: string } => a.url != null);
+  const pdfs = files.filter((a) => a.isPdf);
+  const pics = files.filter((a) => !a.isPdf);
+
+  // นับ view count แบบ fire-and-forget — ไม่ await กันหน้าโหลดช้าเพราะรอเขียน DB
+  void prisma.kbArticle.update({ where: { publicToken: token }, data: { viewCount: { increment: 1 } } }).catch(() => {});
+
+  // หมวดที่มีรหัส QR และมีเอกสารมากกว่า 1 เรื่อง = มีหน้าเลือกเอกสารให้กลับไป
+  const cat = article.kbCategory;
+  const others = cat?.code ? cat._count.articles - 1 : 0;
+  const catHref = cat?.code && others > 0 ? `/kb/category/${cat.code}` : null;
+  const tags = article.tags.map((t) => t.tag.name);
+
   return (
-    <div className="relative flex min-h-screen min-h-dvh justify-center overflow-hidden bg-background px-4 py-10">
-      <NebulaAmbient />
-      <div className="relative z-10 w-full max-w-2xl">
-        <div className="mb-6 flex flex-col items-center gap-3 text-center">
-          <div className="relative flex h-14 w-14 items-center justify-center rounded-2xl border border-primary/25 bg-primary/10">
-            <div className="absolute inset-0 rounded-2xl bg-primary/15 blur-md" />
-            <BookOpen className="relative z-10 h-7 w-7 text-primary" />
-          </div>
-          <p className="text-xs tracking-wide text-muted-foreground">คลังความรู้ IT · โรงพยาบาลซีเมดลีฟวิ่งแคร์</p>
+    <PublicShell width="2xl">
+      {catHref && cat ? <KbPublicNav backHref={catHref} backLabel={cat.name} /> : <KbPublicNav />}
+
+      <header className="nxtk-top">
+        <span className="nxtk-kind">
+          <i><BookOpen strokeWidth={1.9} aria-hidden="true" /></i>
+          คลังความรู้ IT{cat ? ` · ${cat.name}` : ""}
+        </span>
+        <h1>{article.title}</h1>
+        {article.summary && <p>{article.summary}</p>}
+        <span className="nxkp-meta">{article.articleCode} · ปรับปรุง {formatDate(article.updatedAt)}</span>
+      </header>
+
+      {pdfs.length > 0 && (
+        <section className="nxtk-sec">
+          <h2>คู่มือ</h2>
+          <ul className="nxkp-files">
+            {pdfs.map((a) => (
+              <li key={a.id}>
+                <a className="nxkp-file" href={a.url} target="_blank" rel="noopener noreferrer">
+                  <i><FileText strokeWidth={1.8} aria-hidden="true" /></i>
+                  <span>
+                    <b>{a.fileName ?? "คู่มือ PDF"}</b>
+                    <small>PDF · เปิดในแท็บใหม่</small>
+                  </span>
+                  <ExternalLink aria-hidden="true" />
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <article className="nxsf-panel">
+        <NxMarkdown content={article.contentMd} />
+      </article>
+
+      {pics.length > 0 && (
+        <section className="nxtk-sec">
+          <h2>รูปประกอบ {pics.length} รูป</h2>
+          <ul className="nxkp-pics">
+            {pics.map((a, i) => (
+              <li key={a.id}>
+                <a href={a.url} target="_blank" rel="noopener noreferrer">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={a.url} alt={a.fileName ?? `รูปประกอบ ${i + 1}`} loading="lazy" />
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <KbFeedbackWidget
+        publicToken={token} articleCode={article.articleCode}
+        helpfulCount={article.helpfulCount} notHelpfulCount={article.notHelpfulCount}
+      />
+
+      {catHref && cat && (
+        <ul className="nxkp-rows">
+          <li>
+            <Link className="nxkp-row" href={catHref}>
+              <span>
+                <b>เอกสารอื่นของ{cat.name}</b>
+                <small>อีก {others} เรื่อง</small>
+              </span>
+              <ChevronRight aria-hidden="true" />
+            </Link>
+          </li>
+        </ul>
+      )}
+
+      {tags.length > 0 && (
+        <div className="nxtk-tags nxkp-tags">
+          {tags.map((t) => <span key={t}>{t}</span>)}
         </div>
+      )}
 
-        <div className="surface hairline-top relative overflow-hidden rounded-2xl p-6 sm:p-8">
-          <div className="pointer-events-none absolute -top-16 -right-16 h-40 w-40 rounded-full bg-primary/10 blur-3xl" />
-          {article ? (
-            <>
-              <h1 className="font-manrope text-xl font-bold tracking-tight text-display">{article.title}</h1>
-              {article.summary && <p className="mt-1 text-sm text-muted-foreground">{article.summary}</p>}
-              <div className="mt-5"><MarkdownView content={article.contentMd} /></div>
-
-              <div className="mt-6">
-                <KbAttachmentGrid attachments={article.attachments.map((a) => ({ id: a.id, fileName: a.fileName, contentType: a.contentType, url: signed[a.filePath] ?? null }))} />
-              </div>
-
-              <div className="mt-6 space-y-4">
-                <KbTagChips tags={article.tags.map((t) => t.tag.name)} />
-                <KbFeedbackWidget publicToken={token} helpfulCount={article.helpfulCount} notHelpfulCount={article.notHelpfulCount} />
-              </div>
-            </>
-          ) : (
-            <div className="flex flex-col items-center gap-4 py-10 text-center">
-              <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-destructive/25 bg-destructive/10">
-                <SearchX className="h-8 w-8 text-destructive" />
-              </div>
-              <div>
-                <h2 className="font-manrope text-lg font-semibold text-foreground">ไม่พบเอกสารนี้</h2>
-                <p className="mt-1 text-sm text-muted-foreground">เอกสารอาจถูกลบ หรือยังไม่ได้เผยแพร่</p>
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
-    </div>
+      <PublicFooter />
+    </PublicShell>
   );
 }

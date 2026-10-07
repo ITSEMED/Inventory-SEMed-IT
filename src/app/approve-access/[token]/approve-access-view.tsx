@@ -1,113 +1,179 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Check, X, CheckCircle2, XCircle, AlertCircle } from "lucide-react";
+import { Check, X } from "lucide-react";
 import { decideByToken, type PublicApprovalView } from "@/lib/actions/access-approval-public";
-import { TH_TIME_ZONE } from "@/lib/utils";
+import { formatDateTime } from "@/lib/utils";
 
-function fmt(iso: string | null): string {
-  if (!iso) return "-";
-  return new Date(iso).toLocaleString("th-TH", { dateStyle: "medium", timeStyle: "short", timeZone: TH_TIME_ZONE });
+/**
+ * เนื้อหาของหน้าอนุมัติผ่านลิงก์ — แบบ B "เซ็นในสาย" (docs/mockups/public-approve-nx-minimal-b.html)
+ * หัวเรื่องเป็นคำถามที่ต้องตอบ · ปุ่มตัดสินอยู่ในสายอนุมัติตรงขั้นของผู้เปิดลิงก์ · ผลขึ้นในสายเดิม
+ * อนุมัติกดครั้งเดียว (ตกลงกับผู้ใช้ไว้: เปิดลิงก์แล้วกดได้เลย) · ไม่อนุมัติกางช่องเหตุผลให้ยืนยันอีกครั้ง
+ */
+type Phase = "ask" | "note" | "reject";
+type Result = { approved: boolean; at: string; note: string };
+
+function question(view: PublicApprovalView): React.ReactNode {
+  const who = <b>{view.fullName}</b>;
+  const n = view.systems.length;
+  if (view.mode === "sign_only") return <>รับทราบคำขอของ {who}</>;
+  if (view.kind === "modify") return <>อนุมัติให้แก้ไขสิทธิ์ของ {who} ใน {n} ระบบนี้ไหม</>;
+  if (view.kind === "revoke") return <>อนุมัติให้ยกเลิกสิทธิ์ของ {who} ใน {n} ระบบนี้ไหม</>;
+  return <>อนุมัติให้ {who} ใช้ {n} ระบบนี้ไหม</>;
 }
 
 export function ApproveAccessView({ token, view }: { token: string; view: PublicApprovalView }) {
   const [pending, start] = useTransition();
-  const [result, setResult] = useState<"approved" | "rejected" | null>(null);
+  const [phase, setPhase] = useState<Phase>("ask");
+  const [result, setResult] = useState<Result | null>(null);
   const [error, setError] = useState("");
+  const [noteError, setNoteError] = useState("");
   const [note, setNote] = useState("");
+
+  const sign = view.mode === "sign_only";
+  const total = view.priorSteps.length + 1 + view.laterSteps.length;
+  const isLast = view.laterSteps.length === 0;
 
   function decide(approve: boolean) {
     setError("");
+    setNoteError("");
     // ไม่อนุมัติต้องบอกเหตุผล — ผู้ขอและ IT ต้องรู้ว่าต้องแก้อะไรก่อนยื่นใหม่ (server เช็คซ้ำอีกชั้น)
-    if (!approve && !note.trim()) { setError("กรอกเหตุผลที่ไม่อนุมัติในช่องหมายเหตุก่อน"); return; }
+    if (!approve && !note.trim()) {
+      setNoteError("กรอกเหตุผลที่ไม่อนุมัติก่อน");
+      document.getElementById("ap-note")?.focus();
+      return;
+    }
     start(async () => {
       const r = await decideByToken({ rawToken: token, approve, note: note.trim() || undefined });
-      if (r.ok) setResult(approve ? "approved" : "rejected");
+      if (r.ok) setResult({ approved: approve, at: new Date().toISOString(), note: note.trim() });
       else setError(r.error ?? "เกิดข้อผิดพลาด");
     });
   }
 
-  if (result) {
-    return (
-      <div className="flex flex-col items-center gap-4 py-6 text-center">
-        <div className={`flex h-16 w-16 items-center justify-center rounded-2xl border ${result === "approved" ? "border-primary/25 bg-primary/10" : "border-destructive/25 bg-destructive/10"}`}>
-          {result === "approved" ? <CheckCircle2 className="h-8 w-8 text-primary" /> : <XCircle className="h-8 w-8 text-destructive" />}
-        </div>
-        <div>
-          <h2 className="font-manrope text-lg font-semibold text-foreground">{result === "approved" ? "อนุมัติแล้ว" : "บันทึกไม่อนุมัติแล้ว"}</h2>
-          <p className="mt-1 text-sm text-muted-foreground">ขอบคุณครับ ระบบจะดำเนินการขั้นถัดไปเอง</p>
-        </div>
-      </div>
-    );
-  }
+  const heading = result
+    ? result.approved
+      ? sign ? "คุณลงนามรับทราบคำขอนี้แล้ว" : "คุณอนุมัติคำขอนี้แล้ว"
+      : "คุณไม่อนุมัติคำขอนี้"
+    : question(view);
+  const outcome = result
+    ? result.approved
+      ? isLast ? "อนุมัติครบทุกขั้นแล้ว ฝ่าย IT ดำเนินการต่อ" : `ใบคำขอไปต่อที่ขั้น ${view.stepNo + 1} จาก ${total}`
+      : "ใบคำขอหยุดที่ขั้นนี้ เหตุผลของคุณถูกบันทึกไว้กับใบคำขอ"
+    : null;
 
   return (
-    <div className="flex flex-col gap-5">
-      <div className="grid gap-2 rounded-xl border border-border bg-muted/20 p-4 text-sm">
-        <Row label="เลขที่คำขอ" value={view.requestNo} />
-        <Row label="ประเภท" value={view.kindLabel} />
-        <Row label="ผู้ขอ" value={`${view.fullName}${view.departmentName ? ` · ${view.departmentName}` : ""}`} />
-        <Row label="ระบบที่ขอ" value={view.systems.join(", ") || "-"} />
-        {view.reason && <Row label="เหตุผล" value={view.reason} />}
-      </div>
-
-      {view.priorSteps.length > 0 && (
-        <div className="space-y-1.5">
-          <p className="text-xs font-medium text-muted-foreground">ผ่านการอนุมัติมาแล้ว</p>
-          <ul className="space-y-1 text-sm">
-            {view.priorSteps.map((s, i) => (
-              <li key={i} className="flex items-center justify-between gap-2 text-muted-foreground">
-                <span>✓ {s.label}{s.decidedByName ? ` — ${s.decidedByName}` : ""}</span>
-                <span className="tabular-nums text-xs">{fmt(s.decidedAt)}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-
-      <div className="rounded-xl border border-sky/25 bg-sky/[0.06] p-4">
-        <p className="text-sm font-semibold text-foreground">ขั้นของคุณ: {view.stepLabel}</p>
-        <p className="mt-1 text-xs text-muted-foreground">
-          {view.mode === "sign_only" ? "กดยืนยันเพื่อลงนามรับทราบ" : "กดอนุมัติหรือไม่อนุมัติคำขอนี้"}
+    <>
+      <header className="nxap-q">
+        <h1>{heading}</h1>
+        {outcome && <p className="nxap-who" role="status">{outcome}</p>}
+        <p className="nxap-who">
+          {result ? `${view.fullName} · ` : ""}
+          {view.departmentName ? `${view.departmentName} · ` : ""}
+          {view.kindLabel} · <b>{view.requestNo}</b>
         </p>
-      </div>
-
-      <textarea
-        value={note} onChange={(e) => setNote(e.target.value)} rows={2} placeholder={view.mode === "approve_reject" ? "หมายเหตุ (ไม่บังคับ · ต้องกรอกถ้ากดไม่อนุมัติ)" : "หมายเหตุ (ไม่บังคับ)"}
-        className="w-full rounded-xl border border-border bg-background/60 px-3.5 py-3 text-sm text-foreground placeholder:text-muted-foreground focus:border-sky/40 focus:outline-none focus:ring-2 focus:ring-sky/20"
-      />
-
-      {error && (
-        <div className="flex items-center gap-2 rounded-xl border border-destructive/25 bg-destructive/10 px-3.5 py-2.5">
-          <AlertCircle className="h-4 w-4 shrink-0 text-destructive" /><p className="text-sm text-destructive">{error}</p>
-        </div>
-      )}
-
-      <div className="flex gap-2">
-        <button
-          type="button" onClick={() => decide(true)} disabled={pending}
-          className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-primary py-3 text-sm font-semibold text-primary-foreground transition-[filter] hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60"
-        >
-          <Check className="h-4 w-4" /> {view.mode === "sign_only" ? "ยืนยันรับทราบ" : "อนุมัติ"}
-        </button>
-        {view.mode === "approve_reject" && (
-          <button
-            type="button" onClick={() => decide(false)} disabled={pending}
-            className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-destructive/30 bg-destructive/10 py-3 text-sm font-semibold text-destructive transition-colors hover:bg-destructive/15 disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            <X className="h-4 w-4" /> ไม่อนุมัติ
-          </button>
+        {view.systems.length > 0 && (
+          <ul className="nxap-chips" aria-label="ระบบที่ขอ">
+            {view.systems.map((s) => <li key={s}>{s}</li>)}
+          </ul>
         )}
-      </div>
-    </div>
-  );
-}
+        {view.reason && (
+          <p className="nxap-why">
+            <b>เหตุผลที่ขอ</b>
+            {view.reason}
+          </p>
+        )}
+      </header>
 
-function Row({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex items-start justify-between gap-3">
-      <span className="shrink-0 text-xs text-muted-foreground">{label}</span>
-      <span className="min-w-0 flex-1 break-words text-right text-foreground">{value}</span>
-    </div>
+      <ol className="nxap-rail" aria-label="สายอนุมัติ">
+        {view.priorSteps.map((s, i) => (
+          <li key={`p${i}`} className="done">
+            <b>{s.label}<span className="nx-sr"> (อนุมัติแล้ว)</span></b>
+            <small>
+              {s.decidedByName ? `${s.decidedByName} · ` : ""}
+              <time>{formatDateTime(s.decidedAt)}</time>
+            </small>
+          </li>
+        ))}
+
+        {result ? (
+          <li className={`${result.approved ? "done" : "stop"} mine fresh`}>
+            <b>{view.stepLabel}</b>
+            <small>
+              คุณ{result.approved ? (sign ? "ลงนามรับทราบ" : "อนุมัติ") : "ไม่อนุมัติ"} · <time>{formatDateTime(result.at)}</time>
+            </small>
+            {result.note && <q>{result.note}</q>}
+          </li>
+        ) : (
+          <li className="now mine">
+            <div className="nxap-turn">
+              <h2>
+                ขั้นของคุณ
+                <small>{view.stepLabel}</small>
+              </h2>
+              {phase !== "ask" && (
+                <div className={noteError ? "nxsf-f bad" : "nxsf-f"}>
+                  <label className="nxsf-lb" htmlFor="ap-note">
+                    {phase === "reject" ? "เหตุผลที่ไม่อนุมัติ" : <>หมายเหตุ <small>ไม่บังคับ</small></>}
+                  </label>
+                  <textarea
+                    id="ap-note" className="nxsf-in" rows={3} autoFocus value={note}
+                    onChange={(e) => { setNote(e.target.value); if (noteError) setNoteError(""); }}
+                    aria-invalid={noteError ? true : undefined} aria-describedby={phase === "reject" ? "ap-note-msg" : undefined}
+                  />
+                  {phase === "reject" && (noteError
+                    ? <p className="nxsf-err" id="ap-note-msg">{noteError}</p>
+                    : <p className="nxsf-help" id="ap-note-msg">เหตุผลนี้ถูกบันทึกไว้กับใบคำขอ</p>)}
+                </div>
+              )}
+              {phase === "reject" ? (
+                <div className="nxap-btns">
+                  <button type="button" className="nxsf-alt" disabled={pending} onClick={() => { setPhase("ask"); setNoteError(""); }}>ย้อนกลับ</button>
+                  <button type="button" className="nxsf-send" disabled={pending} onClick={() => decide(false)}>
+                    {pending ? "กำลังบันทึก…" : "ยืนยันไม่อนุมัติ"}
+                  </button>
+                </div>
+              ) : (
+                <div className={sign ? "nxap-btns one" : "nxap-btns"}>
+                  {!sign && (
+                    <button type="button" className="nxsf-alt" disabled={pending} onClick={() => setPhase("reject")}>
+                      <X aria-hidden="true" />ไม่อนุมัติ
+                    </button>
+                  )}
+                  <button type="button" className="nxsf-send" disabled={pending} onClick={() => decide(true)}>
+                    <Check aria-hidden="true" />
+                    {pending ? "กำลังบันทึก…" : sign ? "ยืนยันรับทราบ" : "อนุมัติ"}
+                  </button>
+                </div>
+              )}
+              {phase === "ask" && (
+                <button type="button" className="nxap-more" onClick={() => setPhase("note")}>เพิ่มหมายเหตุ</button>
+              )}
+              {error && <p className="nxsf-err" role="alert">{error}</p>}
+            </div>
+          </li>
+        )}
+
+        {view.laterSteps.map((s, i) => {
+          if (result && !result.approved) {
+            return <li key={`l${i}`} className="todo off"><b>{s.label}<span className="nx-sr"> (ไม่ไปต่อ)</span></b></li>;
+          }
+          if (result && i === 0) {
+            return (
+              <li key={`l${i}`} className="now">
+                <b>{s.label}<span className="nx-sr"> (ขั้นปัจจุบัน)</span></b>
+                <small>รอขั้นนี้ตัดสิน</small>
+              </li>
+            );
+          }
+          return <li key={`l${i}`} className="todo"><b>{s.label}<span className="nx-sr"> (ยังไม่ถึง)</span></b></li>;
+        })}
+      </ol>
+
+      <p className="nxap-fine">
+        {result
+          ? "ปิดหน้านี้ได้เลย ลิงก์นี้ใช้ซ้ำไม่ได้แล้ว"
+          : `${sign ? "กดยืนยัน" : "กดอนุมัติ"}แล้วบันทึกทันที แก้ไขภายหลังไม่ได้`}
+      </p>
+    </>
   );
 }

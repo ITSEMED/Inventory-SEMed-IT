@@ -1,7 +1,9 @@
 import Link from "next/link";
+import { BookOpen, ChevronRight } from "lucide-react";
 import { prisma } from "@/lib/prisma";
-import { BookOpen, SearchX, ChevronRight } from "lucide-react";
-import { NebulaAmbient } from "@/components/layout/nebula-ambient";
+import { PublicShell } from "@/components/public/public-shell";
+import { PublicFooter } from "@/components/public/public-footer";
+import { KbPublicEmpty, KbPublicNav } from "@/components/kb/kb-public-nav";
 
 export const dynamic = "force-dynamic";
 
@@ -10,9 +12,18 @@ export const metadata = {
   description: "เลือกเอกสารวิธีแก้ปัญหาของอุปกรณ์รุ่นนี้",
 };
 
+/** บรรทัดบอกว่าเรื่องนี้มีอะไรแนบ — "มีคู่มือ PDF · รูป 3 รูป" */
+function attachmentNote(types: (string | null)[]): string | null {
+  const pdf = types.some((t) => t === "application/pdf");
+  const pics = types.filter((t) => t !== "application/pdf").length;
+  const parts = [pdf ? "มีคู่มือ PDF" : null, pics > 0 ? `รูป ${pics} รูป` : null].filter(Boolean);
+  return parts.length ? parts.join(" · ") : null;
+}
+
 /**
  * หน้าเลือกเอกสาร — ใช้ตอนอุปกรณ์ชนิดเดียวกันมีมากกว่า 1 เอกสาร (เช่น "วิธีใช้งาน" กับ "วิธีแก้ปัญหา")
  * แอดมินปริ้น QR ของหมวดนี้แทน QR รายเอกสารเดียว — สแกนแล้วมาเลือกอีกทีที่นี่ ไม่ต้องแปะหลาย QR บนเครื่องเดียว
+ * ธีม nx · ตัวย่อ nxkp- · แบบ: docs/mockups/public-rest-nx-minimal.html (ผู้ใช้เลือกแบบ A 2569-10-07)
  */
 export default async function KbCategoryPage({ params }: { params: Promise<{ code: string }> }) {
   const { code } = await params;
@@ -21,68 +32,54 @@ export default async function KbCategoryPage({ params }: { params: Promise<{ cod
   const articles = category
     ? await prisma.kbArticle.findMany({
         where: { kbCategory: { code }, published: true, deletedAt: null },
-        select: { publicToken: true, title: true, summary: true },
+        select: { publicToken: true, title: true, summary: true, attachments: { select: { contentType: true } } },
         orderBy: { title: "asc" },
       })
     : [];
 
-  return (
-    <div className="relative flex min-h-screen min-h-dvh justify-center overflow-hidden bg-background px-4 py-10">
-      <NebulaAmbient />
-      <div className="relative z-10 w-full max-w-2xl">
-        <div className="mb-6 flex flex-col items-center gap-3 text-center">
-          <div className="relative flex h-14 w-14 items-center justify-center rounded-2xl border border-primary/25 bg-primary/10">
-            <div className="absolute inset-0 rounded-2xl bg-primary/15 blur-md" />
-            <BookOpen className="relative z-10 h-7 w-7 text-primary" />
-          </div>
-          <p className="text-xs tracking-wide text-muted-foreground">คลังความรู้ IT · โรงพยาบาลซีเมดลีฟวิ่งแคร์</p>
-        </div>
+  if (!category || articles.length === 0) {
+    return (
+      <PublicShell width="md">
+        <KbPublicNav />
+        {category ? (
+          <KbPublicEmpty title={`หมวด${category.name}ยังไม่มีเอกสาร`} body="เอกสารของเครื่องนี้ยังไม่ได้เผยแพร่" />
+        ) : (
+          <KbPublicEmpty title="ไม่พบหมวดนี้" body="QR อาจไม่ถูกต้อง หรือหมวดถูกลบไปแล้ว" />
+        )}
+        <PublicFooter />
+      </PublicShell>
+    );
+  }
 
-        <div className="surface hairline-top relative overflow-hidden rounded-2xl p-6 sm:p-8">
-          <div className="pointer-events-none absolute -top-16 -right-16 h-40 w-40 rounded-full bg-primary/10 blur-3xl" />
-          {!category ? (
-            <div className="flex flex-col items-center gap-4 py-10 text-center">
-              <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-destructive/25 bg-destructive/10">
-                <SearchX className="h-8 w-8 text-destructive" />
-              </div>
-              <div>
-                <h2 className="font-manrope text-lg font-semibold text-foreground">ไม่พบหมวดนี้</h2>
-                <p className="mt-1 text-sm text-muted-foreground">QR อาจไม่ถูกต้อง หรือหมวดถูกลบไปแล้ว</p>
-              </div>
-            </div>
-          ) : articles.length === 0 ? (
-            <div className="flex flex-col items-center gap-4 py-10 text-center">
-              <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-border bg-muted/30">
-                <BookOpen className="h-8 w-8 text-muted-foreground" />
-              </div>
-              <div>
-                <h2 className="font-manrope text-lg font-semibold text-foreground">ยังไม่มีเอกสารในหมวด{category.name}</h2>
-                <p className="mt-1 text-sm text-muted-foreground">เอกสารอาจยังไม่ได้เผยแพร่</p>
-              </div>
-            </div>
-          ) : (
-            <>
-              <h1 className="font-manrope text-xl font-bold tracking-tight text-display">{category.name}</h1>
-              <p className="mt-1 text-sm text-muted-foreground">เลือกเอกสารที่ต้องการ — {articles.length} เรื่อง</p>
-              <div className="mt-5 space-y-2">
-                {articles.map((a) => (
-                  <Link
-                    key={a.publicToken}
-                    href={`/kb/${a.publicToken}`}
-                    className="group flex items-center gap-3 rounded-xl border border-border bg-foreground/[0.02] p-4 transition-colors hover:border-primary/40 hover:bg-primary/5"
-                  >
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-semibold text-foreground group-hover:text-primary">{a.title}</p>
-                      {a.summary && <p className="mt-0.5 truncate text-xs text-muted-foreground">{a.summary}</p>}
-                    </div>
-                    <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-primary" aria-hidden="true" />
-                  </Link>
-                ))}
-              </div>
-            </>
-          )}
-        </div>
-      </div>
-    </div>
+  return (
+    <PublicShell width="lg">
+      <KbPublicNav />
+      <header className="nxtk-top">
+        <span className="nxtk-kind">
+          <i><BookOpen strokeWidth={1.9} aria-hidden="true" /></i>
+          คลังความรู้ IT
+        </span>
+        <h1>{category.name}</h1>
+        <p>เลือกเอกสารที่ต้องการ {articles.length} เรื่อง</p>
+      </header>
+      <ul className="nxkp-rows">
+        {articles.map((a) => {
+          const note = attachmentNote(a.attachments.map((x) => x.contentType));
+          return (
+            <li key={a.publicToken}>
+              <Link className="nxkp-row" href={`/kb/${a.publicToken}`}>
+                <span>
+                  <b>{a.title}</b>
+                  {a.summary && <em>{a.summary}</em>}
+                  {note && <small>{note}</small>}
+                </span>
+                <ChevronRight aria-hidden="true" />
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+      <PublicFooter />
+    </PublicShell>
   );
 }
