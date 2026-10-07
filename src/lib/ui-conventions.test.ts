@@ -521,7 +521,6 @@ const PALETTE_PENDING = new Set<string>([
   "src/app/loan-request/loan-request-form.tsx",
   // login/page.tsx ออกจากรายการแล้ว — เขียนใหม่เป็นทิศทาง CIRCUIT ไม่มี Tailwind palette utility เหลือ
   // (ชุดสีของหน้านั้นอยู่ใน src/app/login/login-nx.css เป็นตัวแปร CSS ของธีม nx ไม่ใช่ utility)
-  "src/app/report-issue/report-form.tsx",
   "src/components/assets/asset-card-grid.tsx",
   "src/components/assets/document-preview.tsx",
   "src/components/kb/qr-button.tsx",
