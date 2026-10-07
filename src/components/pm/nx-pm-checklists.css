@@ -154,3 +154,5 @@ textarea.nxcl-in.lb { min-height: 44px; padding: 10px 14px; line-height: 1.5; re
 .nxcl-sum p svg { width: 16px; height: 16px; flex: none; }
 .nasx .nxcl-sum ul { display: grid; gap: 2px; margin: 8px 0 0; padding: 0; list-style: none; }
 .nasx .nxcl-sum button { min-height: 44px; text-align: left; font-size: 14px; color: var(--nx-text); text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--nx-crit); }
+/* กฎ .nasx .nxcl-in ตั้งความสูง 44px ให้ทุกช่อง — ช่องหลายบรรทัดต้องปลดคืน (specificity ต้องสูงกว่า) */
+.nasx textarea.nxcl-in { height: auto; }
