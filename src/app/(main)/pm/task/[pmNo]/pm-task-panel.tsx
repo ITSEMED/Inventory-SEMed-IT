@@ -542,6 +542,8 @@ function ItemRow(props: {
   // ตอนกรอกดูจากค่าที่พิมพ์อยู่ ตอนอ่านอย่างเดียวดูจากค่าที่บันทึกแล้ว
   const shownNum = editable ? (draftNum != null && Number.isFinite(draftNum) ? draftNum : null) : item.valueNumber;
   const range = rangeText(item);
+  // หมายเหตุเสริมของข้อที่ไม่ได้ไม่ผ่าน (ข้อที่ไม่ผ่านมีช่องสาเหตุบังคับของตัวเอง)
+  const canNote = editable && item.kind !== "text" && item.result !== "fail";
 
   return (
     <div className={cn("nxpm-item", props.isNext && "next")}>
@@ -549,6 +551,11 @@ function ItemRow(props: {
         <b>{item.label}{!item.required && <sup>ไม่บังคับ</sup>}</b>
         {props.previous && <span>รอบก่อน: {props.previous.value}{props.previous.unit ? ` ${props.previous.unit}` : ""} ({formatDate(props.previous.date)})</span>}
         {item.autoTicked && <span className="auto"><Bot aria-hidden="true" />ระบบติ๊กให้อัตโนมัติจากข้อมูล Agent</span>}
+        {canNote && (
+          <button type="button" className="nxpm-notebtn" aria-expanded={props.noteOpen} onClick={props.onToggleNote}>
+            {props.noteOpen ? <ChevronDown aria-hidden="true" /> : <ChevronRight aria-hidden="true" />}หมายเหตุ
+          </button>
+        )}
       </div>
 
       {item.kind === "passfail" && (editable ? (
@@ -616,12 +623,9 @@ function ItemRow(props: {
             {props.repairSlot}
           </div>
         </div>
-      ) : editable && item.kind !== "text" ? (
+      ) : canNote && props.noteOpen ? (
         <div className="nxpm-wide">
-          <button type="button" className="nxpm-notebtn" aria-expanded={props.noteOpen} onClick={props.onToggleNote}>
-            {props.noteOpen ? <ChevronDown aria-hidden="true" /> : <ChevronRight aria-hidden="true" />}หมายเหตุ
-          </button>
-          {props.noteOpen && <textarea className="nxpm-ta" aria-label={`หมายเหตุของข้อ ${item.label}`} value={props.noteDraft} onChange={(e) => props.onNoteDraft(e.target.value)} onBlur={props.onNoteBlur} placeholder="หมายเหตุเพิ่มเติม (ไม่บังคับ)" />}
+          <textarea className="nxpm-ta" aria-label={`หมายเหตุของข้อ ${item.label}`} value={props.noteDraft} onChange={(e) => props.onNoteDraft(e.target.value)} onBlur={props.onNoteBlur} placeholder="หมายเหตุเพิ่มเติม (ไม่บังคับ)" />
         </div>
       ) : null}
       {!editable && item.result !== "fail" && item.note && <p className="nxpm-rotext nxpm-wide" style={{ color: "var(--nx-muted)" }}>หมายเหตุ: {item.note}</p>}

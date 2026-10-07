@@ -51,7 +51,7 @@ const CELL_COLOR: Record<PmCell, string> = { ok: TONE.ok, bad: TONE.crit, live: 
 const QUEUE: [QueueFilter, string][] = [["all", "ทั้งหมด"], ["late", "เลยกำหนด"], ["soon", "ภายใน 7 วัน"], ["live", "ตรวจค้างไว้"], ["mine", "ของฉัน"]];
 type CovKey = "done" | "bad" | "wait" | "none";
 type ResKey = "" | "pass" | "fail" | "noticket";
-const SPOT_LIMIT = 8, ROUND_LIMIT = 12;
+const SPOT_LIMIT = 8, ROUND_LIMIT = 12, DEPT_LIMIT = 10;
 const vars = (v: Record<string, string | number>) => v as CSSProperties;
 const taskHref = (pmNo: string) => `/pm/task/${encodeURIComponent(pmNo)}`;
 
@@ -106,6 +106,7 @@ export function PmOverviewNx({
   const [allSpots, setAllSpots] = useState(false);
   const [roundOpen, setRoundOpen] = useState<number | null>(null);
   const [allRounds, setAllRounds] = useState(false);
+  const [allDepts, setAllDepts] = useState(false);
   const [res, setRes] = useState<ResKey>("");
   const [pageNo, setPageNo] = useState(1);
   const [pageSize, setPageSize] = useState(10);
@@ -332,9 +333,10 @@ export function PmOverviewNx({
               <div className="nxpm-unplan">
                 <p><b>ยังไม่ได้ลงแผน {coverage.none} เครื่อง</b>{canCreate ? " · กดแผนกเพื่อสร้างรอบ PM ให้เครื่องของแผนกนั้น" : ""}</p>
                 <div className="nxpm-chips">
-                  {unplanned.map((d) => (
+                  {(allDepts ? unplanned : unplanned.slice(0, DEPT_LIMIT)).map((d) => (
                     <button key={d.id ?? "-"} type="button" disabled={!canCreate} onClick={() => openBulk(d.id != null ? String(d.id) : "", d.id != null ? d.name : "")}>{d.name} <b>{d.none}</b></button>
                   ))}
+                  {unplanned.length > DEPT_LIMIT && <button type="button" aria-expanded={allDepts} onClick={() => setAllDepts(!allDepts)}>{allDepts ? `แสดงเฉพาะ ${DEPT_LIMIT} แผนกแรก` : `อีก ${unplanned.length - DEPT_LIMIT} แผนก`}</button>}
                 </div>
               </div>
             )}

@@ -165,7 +165,7 @@
   .nxpm-item { grid-template-columns: minmax(0, 1fr); padding: 16px; }
   .nxpm-pick { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .nxpm-num { justify-content: start; grid-template-columns: minmax(0, 1fr) auto; } .nxpm-num small { justify-self: start; }
-  .nxpm-acts, .nxpm-acts .nxr-btn { width: 100%; }
+  .nxpm-acts { width: 100%; } .nxpm-acts > * { flex: 1 1 130px; } .nxpm-acts > .pri { flex-basis: 100%; }
   .nxpm-pager div { width: 100%; } .nxpm-pager .pg { flex: 1 1 auto; }
   .nxpm-tools .nxpm-sel { flex: 1 1 100%; }
   .nxpm-nowt .nxr-btn, .nxpm-box > .nxr-btn { width: 100%; }
@@ -270,6 +270,8 @@
 .nxpm-rotext { margin: 0; font-size: 14.5px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .nasx .nxpm-notebtn, .nxpm-notebtn { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; width: fit-content; padding: 0; font: inherit; font-size: 13.5px; color: var(--nx-muted); cursor: pointer; }
 .nxpm-notebtn svg { width: 14px; height: 14px; }
+.nxpm-q .nxpm-notebtn { margin-top: -4px; }
+.nasx .nxpm :is(.nxpm-set, .nxpm-acts) > button:not(.nxr-btn) { min-height: 44px; }
 .nxpm-item:focus-within { background: rgb(var(--nx-w) / 0.025); }
 .nxpm-pick:focus-visible, .nxpm-item [tabindex="-1"]:focus-visible { outline: none; }
 @container nxr (max-width: 640px) { .nxpm-ro { justify-content: flex-start; } }
