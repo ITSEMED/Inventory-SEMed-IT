@@ -137,6 +137,22 @@
   .nxlg .nxlg-hi { display: none; }
   .nxlg-back { margin-bottom: 0; }
 }
+@media (min-width: 1600px) and (min-height: 900px) {
+  .nasx.nxlg { grid-template-columns: minmax(0, 1fr) 508px; }
+  .nxlg .nxlg-card { padding: 44px; gap: 32px; }
+  .nxlg-back { margin-bottom: 12px; }
+  .nxlg .nxlg-card h1 { font-size: 42px; }
+  .nxlg .nxlg-hi { font-size: 16.5px; }
+  .nxlg .nxlg-card h1 + p { font-size: 16px; }
+  .nxlg-form { gap: 22px; }
+  .nxlg-fld label { font-size: 14px; }
+  .nxlg .nxlg-link { font-size: 14px; }
+  .nxlg-in input { height: 58px; font-size: 17px; }
+  .nxlg .nxlg-eye { top: 7px; }
+  .nxlg .nxlg-go, .nxlg-ms { min-height: 58px; font-size: 17px; }
+  .nxlg-ms { font-size: 16px; }
+  .nxlg-org { font-size: 14px; }
+}
 @media (min-width: 1400px) {
   .nxlg .nxlg-lede { max-width: 48ch; }
   .nxlg-pub { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 16px; }
