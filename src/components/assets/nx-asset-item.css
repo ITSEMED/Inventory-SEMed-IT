@@ -308,3 +308,4 @@ img.nxai-av { object-fit: cover; object-position: center top; }
 .nasx .nxai-row > div > button:not(.nxai-btn) { min-height: 44px; height: auto; padding: 0 14px; border-radius: 22px; font-size: 14px; white-space: nowrap; }
 /* แผงของธีมเดิมที่ยังไม่ได้ย้าย (สาเหตุที่แท้จริง · แบต UPS · หมึก) วางในการ์ดของธีม: หัวข้อใช้ขนาดเดียวกับการ์ดอื่น */
 .nasx .nxai-legacy h2 { font-family: inherit; font-size: 16px; font-weight: 500; color: var(--nx-text); letter-spacing: 0; }
+.nasx .nxai-legacy button:not([role]) { min-height: 44px; }
