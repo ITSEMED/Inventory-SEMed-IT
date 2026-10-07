@@ -1,93 +1,166 @@
 /*
  * หน้าเลือกระบบ ( / ) ในธีมดาร์กมินิมอล (ADR 0025 · DESIGN.md §15) — ตัวย่อ nxlp-
- * แบบที่อนุมัติ: docs/mockups/landing-nx-minimal-b.html
- * ใช้ token จาก src/styles/nx-theme.css (import ก่อนไฟล์นี้เสมอ)
+ * แบบที่อนุมัติ: docs/mockups/landing-nx-minimal-f.html ("หน้าต่างกระจกสองบานลอยในห้อง")
+ * ใช้ token จาก src/styles/nx-theme.css (import ก่อนไฟล์นี้เสมอ) · ส่วนที่ขยับด้วย JS อยู่ใน portal-stage.tsx
  *
  * ข้อยกเว้นของหน้านี้หน้าเดียว (ผู้ใช้อนุมัติ 2569-10-07) — ห้ามลอกไปหน้าอื่นในธีม nx:
  *   1) มืดเสมอ ไม่ตามโหมดของแอป (page.tsx ครอบด้วย .dark)
- *   2) ซีก Checkpoint ใช้สีคราม/ฟ้าของแอปปลายทาง (semed-it-daily-check: --accent #818CF8, --lp-signal #22D3EE)
- *      ซีก Nexus เป็นแสงขาวสีกลางของธีม nx — สีในหน้านี้บอกว่าปลายทางคือระบบไหน ไม่ใช่สถานะ
- * ภาพหลังทั้งหมดวาดด้วย canvas ใน portal-field.tsx · เส้นแบ่งซีกเลื่อนตาม --split ที่ JS เขียน
+ *   2) บาน Checkpoint ใช้สีคราม/ฟ้าของแอปปลายทาง (semed-it-daily-check: --accent #818CF8, --lp-signal #22D3EE)
+ *      บาน Nexus เป็นสีกลางของธีม nx — สีในหน้านี้บอกว่าปลายทางคือระบบไหน ไม่ใช่สถานะ
+ *   3) blur ขนาดใหญ่ (กระจกของบาน + ก้อนแสง) และ box-shadow ดิบของบาน เป็นส่วนของแบบที่อนุมัติ
  */
 :root:has(.nxlp) { color-scheme: dark !important; }
-
-.nasx.nxlp { --split: 50%; --nxlp-sheen: #ffffff; position: relative; isolation: isolate; overflow: hidden; box-sizing: border-box; padding: 0; min-height: 100dvh; background-color: var(--nx-bg); background-image: radial-gradient(70% 380px at 50% 0, var(--nx-halo), transparent 72%); background-repeat: no-repeat; }
+.nasx.nxlp { --acc: 129 140 248; --sig: 34 211 238; position: relative; isolation: isolate; overflow: hidden; box-sizing: border-box; min-height: 100dvh; padding: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); background-color: var(--nx-bg); background-image: radial-gradient(70% 380px at 50% 0, var(--nx-halo), transparent 72%), radial-gradient(60% 34% at 50% 104%, rgb(var(--nx-w) / 0.07), transparent 70%); background-repeat: no-repeat; }
 .nxlp ::selection { background: var(--nx-inv); color: var(--nx-inv-text); }
-.nxlp-cv { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
-.nxlp-seam { display: none; }
-/* เนื้อฟิล์ม + ขอบจอมืดลง */
-.nxlp-grain { position: absolute; inset: 0; z-index: 0; pointer-events: none; opacity: .07; background-size: 200px 200px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
-.nxlp-grain::after { content: ""; position: absolute; inset: 0; background: radial-gradient(120% 90% at 50% 45%, transparent 55%, rgb(0 0 0 / 0.55)); }
+/* ห้อง: ก้อนแสงสองก้อน (ครามฝั่ง Checkpoint · เงินฝั่ง Nexus) + เนื้อฟิล์ม */
+.nxlp-env, .nxlp-env::before, .nxlp-env::after { position: absolute; pointer-events: none; }
+.nxlp-env { inset: 0; z-index: -1; }
+.nxlp-env::before, .nxlp-env::after { content: ""; top: 8%; width: 46%; aspect-ratio: 1; border-radius: 50%; filter: blur(90px); opacity: .55; transition: opacity .9s cubic-bezier(.16, 1, .3, 1); animation: nxlp-orb 24s ease-in-out infinite alternate; }
+.nxlp-env::before { left: 2%; background: conic-gradient(from 200deg, rgb(99 102 241 / .6), rgb(34 211 238 / .32), rgb(129 140 248 / .08), rgb(99 102 241 / .6)); }
+.nxlp-env::after { right: 2%; background: conic-gradient(from 20deg, rgb(255 255 255 / .2), rgb(150 168 200 / .15), rgb(255 255 255 / .03), rgb(255 255 255 / .2)); animation-direction: alternate-reverse; animation-duration: 30s; }
+.nxlp[data-on="l"] .nxlp-env::before, .nxlp[data-on="r"] .nxlp-env::after { opacity: .95; }
+.nxlp[data-on="r"] .nxlp-env::before, .nxlp[data-on="l"] .nxlp-env::after { opacity: .25; }
+@keyframes nxlp-orb { from { transform: translate(-6%, -4%) rotate(0deg) scale(1); } to { transform: translate(6%, 6%) rotate(60deg) scale(1.14); } }
+.nxlp-grain { position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: .07; background-size: 200px 200px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
 
-.nxlp-head { position: relative; z-index: 2; display: flex; align-items: center; gap: 12px; padding: calc(16px + env(safe-area-inset-top)) 20px 0; pointer-events: none; }
-.nxlp-head img { flex: none; width: 40px; height: 40px; image-rendering: pixelated; }
+.nxlp-head { position: relative; z-index: 2; display: flex; align-items: center; gap: 12px; padding: 16px 20px 0; }
+.nxlp-head img { flex: none; width: 40px; height: 40px; image-rendering: pixelated; filter: grayscale(1) contrast(1.45) brightness(0.78) drop-shadow(0 0 12px rgb(200 212 235 / 0.22)); }
 .nxlp-head h1 { margin: 0; font-size: 16px; font-weight: 500; letter-spacing: -0.01em; line-height: 1.3; }
 .nxlp-head p { color: var(--nx-muted); font-size: 13px; line-height: 1.4; }
 .nxlp-head p b { font-weight: 500; color: var(--nx-text); }
-/* โลโก้โทนมืด: ไฟล์เดิม (เขียวพิกเซล) ตัดสีและเพิ่มคอนทราสต์ — เขียวสดเป็นสีที่สามของหน้า และในธีม nx เขียวแปลว่า "ปกติดี"
-   แสงเรืองรอบตัวกันตัวเพชรสีดำกลืนกับพื้นหลัง · ผู้ใช้เลือกแบบนี้ 2569-10-07 */
-.nxlp-head img { filter: grayscale(1) contrast(1.45) brightness(0.78) drop-shadow(0 0 12px rgb(200 212 235 / 0.22)); }
-/* นาฬิกาตัวเลขแบบ Dashboard (portal-clock.tsx) — จอแคบเหลือ ชม.:นาที */
-.nxlp-clock { position: absolute; z-index: 2; top: calc(20px + env(safe-area-inset-top)); right: calc(20px + env(safe-area-inset-right)); display: grid; justify-items: end; gap: 2px; pointer-events: none; }
+.nxlp-clock { position: absolute; z-index: 2; top: 20px; right: 20px; display: grid; justify-items: end; gap: 2px; pointer-events: none; }
 .nxlp-time { font-family: var(--nx-mono); font-size: 18px; font-weight: 500; letter-spacing: 0.02em; font-variant-numeric: tabular-nums; }
 .nxlp-time i { display: none; font-style: normal; color: var(--nx-muted); }
 .nxlp-date { display: none; color: var(--nx-muted); font-size: 13px; }
 
-/* ── ซีก (เป็นลิงก์ทั้งซีก) ── */
-.nxlp .nxlp-half { position: relative; z-index: 1; display: flex; flex-direction: column; justify-content: flex-end; min-height: 392px; padding: 0 calc(20px + env(safe-area-inset-right)) 24px calc(20px + env(safe-area-inset-left)); color: inherit; text-decoration: none; overflow: hidden; }
-.nxlp .nxlp-half.l { --nxlp-nb: #7f88d8; --nxlp-halo: rgb(99 102 241 / 0.16); }
-.nxlp .nxlp-half.r { --nxlp-halo: rgb(var(--nx-w) / 0.035); border-top: 1px solid var(--nx-line); padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
-.nxlp .nxlp-half:focus-visible { outline: 2px solid var(--nx-info); outline-offset: -8px; border-radius: 20px; }
-/* แสงประจำซีก: วงแสงนิ่ง + ก้อนแสงนุ่มลอยช้า (ชี้ซีกไหน ก้อนแสงซีกนั้นสว่างขึ้น) */
-.nxlp .nxlp-half::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: radial-gradient(70% 60% at 50% 46%, var(--nxlp-halo), transparent 70%); }
-.nxlp .nxlp-half::after { content: ""; position: absolute; z-index: -1; left: 12%; top: 6%; width: 76%; aspect-ratio: 1; border-radius: 50%; pointer-events: none; filter: blur(80px); opacity: .6; transition: opacity .9s cubic-bezier(.16, 1, .3, 1); animation: nxlp-orb 22s ease-in-out infinite alternate; }
-.nxlp .nxlp-half.l::after { background: conic-gradient(from 200deg, rgb(99 102 241 / .55), rgb(34 211 238 / .32), rgb(129 140 248 / .08), rgb(99 102 241 / .55)); }
-.nxlp .nxlp-half.r::after { background: conic-gradient(from 20deg, rgb(var(--nx-w) / .2), rgb(150 168 200 / .14), rgb(var(--nx-w) / .03), rgb(var(--nx-w) / .2)); animation-duration: 28s; animation-direction: alternate-reverse; }
-.nxlp[data-on="l"] .nxlp-half.l::after, .nxlp[data-on="r"] .nxlp-half.r::after { opacity: .95; }
-@keyframes nxlp-orb { from { transform: translate(-7%, -4%) rotate(0deg) scale(1); } to { transform: translate(7%, 6%) rotate(60deg) scale(1.14); } }
+/* ── เวที 3D และหน้าต่างสองบาน ── */
+.nxlp-stage { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-content: start; width: 100%; max-width: 1360px; margin-inline: auto; padding: 16px 16px 28px; box-sizing: border-box; }
+.nxlp .nxlp-win { --ry: 0deg; --tz: 0px; container: nxlpwin / inline-size; display: flex; flex-direction: column; gap: 16px; padding: 20px; border-radius: 30px; color: inherit; text-decoration: none; -webkit-backdrop-filter: blur(26px) saturate(1.4); backdrop-filter: blur(26px) saturate(1.4); background: linear-gradient(180deg, rgb(var(--nx-w) / 0.085), rgb(var(--nx-w) / 0.02)); border-color: rgb(var(--nx-w) / 0.16); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.2), 0 40px 80px -30px rgb(0 0 0 / 0.9), 0 12px 30px -14px rgb(0 0 0 / 0.7); transform: translateZ(var(--tz)) rotateY(calc(var(--ry) + var(--tx, 0deg))) rotateX(var(--ty, 0deg)); transition: transform .8s cubic-bezier(.16, 1, .3, 1), opacity .6s, filter .6s; will-change: transform; }
+.nxlp .nxlp-win:focus-visible { border-radius: 30px; outline-offset: 4px; }
+.nxlp .nxlp-win.l { border-color: rgb(var(--acc) / 0.28); background: linear-gradient(180deg, rgb(var(--acc) / 0.13), rgb(var(--nx-w) / 0.02)); }
 
-.nxlp-body { display: grid; grid-template-columns: minmax(0, 1fr); max-width: 640px; transition: opacity .5s cubic-bezier(.16, 1, .3, 1); }
-.nxlp .nxlp-name { display: grid; font-size: inherit; font-weight: 400; letter-spacing: 0; color: inherit; }
+/* ส่วนบนของหน้าต่าง = ตัวอย่างของข้างใน (ขยับสวนเมาส์เล็กน้อยให้ดูลอยเหนือกระจก) */
+.nxlp-fig { position: relative; flex: none; height: 132px; transform: translate(calc(var(--px, 0) * -12px), calc(var(--py, 0) * -8px)); transition: transform .5s cubic-bezier(.16, 1, .3, 1); }
+
+/* Checkpoint: วงแหวนของวัน + รายการตรวจ */
+.nxlp-day { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 16px; height: 100%; }
+.nxlp-ring { position: relative; width: 120px; height: 120px; }
+.nxlp-ring svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.nxlp-ring .tk { fill: none; stroke: rgb(var(--nx-w) / 0.34); stroke-width: 5; stroke-dasharray: 1 24.39; }
+.nxlp-ring .tr { fill: none; stroke: rgb(var(--nx-w) / 0.08); stroke-width: 8; }
+.nxlp-ring .pg { fill: none; stroke: url(#nxlp-g); stroke-width: 8; stroke-linecap: round; filter: drop-shadow(0 0 8px rgb(var(--acc) / 0.8)); transition: stroke-dashoffset 1.6s cubic-bezier(.16, 1, .3, 1); }
+.nxlp-ring-c { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 2px; }
+.nxlp-ring-c b { font-family: var(--nx-mono); font-size: 19px; font-weight: 500; letter-spacing: 0.02em; font-variant-numeric: tabular-nums; }
+.nxlp-ring-c span { color: var(--nx-muted); font-size: 13px; }
+.nxlp .nxlp-steps { list-style: none; display: grid; gap: 4px; }
+.nxlp-steps li { display: flex; align-items: center; gap: 10px; min-height: 30px; padding: 2px 10px; border-radius: 12px; font-size: 14px; color: var(--nx-soft); animation: nxlp-step 6.4s linear infinite; animation-delay: calc(var(--n) * 1.6s); }
+.nxlp-steps li::before { content: ""; flex: none; width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid rgb(var(--nx-w) / 0.4); box-sizing: border-box; animation: nxlp-stepdot 6.4s linear infinite; animation-delay: calc(var(--n) * 1.6s); }
+.nxlp-steps code { display: none; margin-left: auto; font-family: var(--nx-mono); font-size: 12px; color: rgb(var(--acc)); white-space: nowrap; }
+/* แสงเลื่อนลงทีละข้อ = ลำดับของรอบตรวจ (ไม่ได้บอกว่าข้อไหนตรวจแล้ว จึงไม่มีเครื่องหมายถูก) */
+@keyframes nxlp-step { 0%, 22% { background: rgb(var(--sig) / 0.1); color: var(--nx-text); } 28%, 100% { background: transparent; color: var(--nx-soft); } }
+@keyframes nxlp-stepdot { 0%, 22% { border-color: rgb(var(--sig)); box-shadow: 0 0 10px rgb(var(--sig) / 0.7); } 28%, 100% { border-color: rgb(var(--nx-w) / 0.4); box-shadow: none; } }
+
+/* Nexus: แผนที่โมดูล (เส้นเป็น SVG ยืดตามกล่อง · จุดและป้ายเป็น HTML วางด้วย %) */
+.nxlp-net { position: absolute; inset: 0; }
+.nxlp-net svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.nxlp-net line { stroke: rgb(var(--nx-w) / 0.26); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.nxlp-net line.s { stroke: rgb(var(--nx-w) / 0.14); }
+.nxlp-nd { position: absolute; left: var(--x); top: var(--y); transform: translate(-50%, -50%); display: grid; justify-items: center; }
+.nxlp-nd i { width: 13px; height: 13px; border-radius: 50%; border: 1px solid rgb(var(--nx-w) / 0.85); background: var(--nx-surface); box-sizing: border-box; box-shadow: inset 0 0 0 3.5px var(--nx-surface), inset 0 0 0 7px rgb(var(--nx-w) / 0.9); }
+.nxlp-nd span { position: absolute; top: 18px; font-size: 14px; font-weight: 500; white-space: nowrap; }
+.nxlp-nd.up span { top: auto; bottom: 18px; }
+.nxlp-nd.s { display: none; }
+.nxlp-nd.s i { width: 7px; height: 7px; border-color: rgb(var(--nx-w) / 0.55); box-shadow: none; }
+.nxlp-nd.s span { top: 50%; left: 12px; transform: translateY(-50%); font-size: 13px; font-weight: 400; color: var(--nx-muted); }
+.nxlp-nd.s.lt span { left: auto; right: 12px; }
+.nxlp-hub { position: absolute; left: 50%; top: 50%; width: 24px; height: 24px; transform: translate(-50%, -50%); border-radius: 50%; border: 1px solid rgb(var(--nx-w) / 0.9); background: var(--nx-surface); box-shadow: 0 0 0 10px rgb(var(--nx-w) / 0.04), 0 0 40px 6px rgb(var(--nx-w) / 0.14); }
+.nxlp-hub::after { content: ""; position: absolute; inset: 7px; border-radius: 50%; background: var(--nx-text); box-shadow: 0 0 14px rgb(200 212 235 / 0.9); }
+/* แสงวิ่งจากโมดูลเข้าหาจุดกลาง */
+.nxlp-fl { position: absolute; width: 4px; height: 4px; margin: -2px; border-radius: 50%; background: var(--nx-text); box-shadow: 0 0 8px rgb(200 212 235 / 0.9); left: var(--x); top: var(--y); opacity: 0; animation: nxlp-flow 3.6s cubic-bezier(.5, 0, .5, 1) infinite; animation-delay: calc(var(--n) * -0.9s); }
+@keyframes nxlp-flow { 0% { left: var(--x); top: var(--y); opacity: 0; } 15%, 80% { opacity: 1; } 100% { left: 50%; top: 50%; opacity: 0; } }
+
+/* ส่วนล่างของหน้าต่าง = ชื่อระบบ คำอธิบาย ปุ่ม */
+.nxlp .nxlp-name { display: grid; font-weight: 400; letter-spacing: 0; color: inherit; }
 .nxlp-name small { font-size: 16px; font-weight: 400; color: var(--nx-soft); }
-/* ชื่อระบบ = พระเอกของหน้า (น้ำหนัก 200 แบบ nx-num) · ชั้นบนของพื้นหลังคือแถบแสงที่กวาดผ่านตอนชี้ */
-.nxlp .nxlp-name b { font-weight: 200; font-size: clamp(52px, 15vw, 80px); line-height: 1.1; letter-spacing: -0.04em; background-image: linear-gradient(100deg, transparent 44%, var(--nxlp-sheen) 50%, transparent 56%), linear-gradient(180deg, var(--nx-num-a) 25%, var(--nxlp-nb, var(--nx-num-b)) 100%); background-size: 300% 100%, 100% 100%; background-position: 150% 0, 0 0; background-repeat: no-repeat; -webkit-background-clip: text; background-clip: text; color: transparent; }
-.nxlp[data-on="l"] .nxlp-half.l .nxlp-name b, .nxlp[data-on="r"] .nxlp-half.r .nxlp-name b { animation: nxlp-sheen 1.3s cubic-bezier(.16, 1, .3, 1); }
+.nxlp .nxlp-name b { justify-self: start; font-weight: 200; font-size: clamp(46px, 15cqi, 92px); line-height: 1.1; letter-spacing: -0.04em; background-image: linear-gradient(100deg, transparent 44%, #fff 50%, transparent 56%), linear-gradient(180deg, var(--nx-num-a) 25%, var(--nb, var(--nx-num-b)) 100%); background-size: 300% 100%, 100% 100%; background-position: 150% 0, 0 0; background-repeat: no-repeat; -webkit-background-clip: text; background-clip: text; color: transparent; }
+.nxlp-win.l { --nb: #7f88d8; }
+.nxlp[data-on="l"] .nxlp-win.l .nxlp-name b, .nxlp[data-on="r"] .nxlp-win.r .nxlp-name b { animation: nxlp-sheen 1.3s cubic-bezier(.16, 1, .3, 1); }
 @keyframes nxlp-sheen { from { background-position: 150% 0, 0 0; } to { background-position: -50% 0, 0 0; } }
-/* ชื่อระบบเปิดตัวจากเบลอเป็นคม — อยู่ที่ h2 ไม่ใช่ b เพราะ b ใช้ animation กับแถบแสงไปแล้ว (ใส่ซ้อนกันจะเล่นซ้ำทุกครั้งที่เลิกชี้) */
-.nxlp .nxlp-body > .nxlp-name { animation: nxlp-reveal 1.8s cubic-bezier(.16, 1, .3, 1) .15s backwards; }
-.nxlp .nxlp-half.r .nxlp-body > .nxlp-name { animation-delay: .3s; }
-@keyframes nxlp-reveal { from { opacity: 0; filter: blur(18px); transform: translateY(14px) scale(1.03); letter-spacing: .03em; } }
-.nxlp .nxlp-lede { margin-top: 8px; max-width: 44ch; color: var(--nx-soft); font-size: 15px; text-wrap: pretty; overflow-wrap: anywhere; }
-
-.nxlp-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-top: 20px; }
-/* ปุ่มเป็น span ที่หน้าตาเหมือนปุ่ม — ตัวลิงก์จริงคือทั้งซีก ห้ามซ้อนลิงก์ในลิงก์ · กระจกฝ้าเพราะมีภาพขยับอยู่ข้างหลัง */
-.nxlp .nxlp-go { display: inline-flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 24px; border-radius: 999px; border: 1px solid var(--nx-line-hi); -webkit-backdrop-filter: blur(16px) saturate(1.5); backdrop-filter: blur(16px) saturate(1.5); background: linear-gradient(180deg, rgb(var(--nx-w) / 0.11), rgb(var(--nx-w) / 0.03)); box-shadow: inset 0 1px 0 var(--nx-top-hi), var(--nx-sh-1); font-size: 15px; font-weight: 500; transition: background .3s, color .3s, border-color .3s; }
+.nxlp .nxlp-lede { margin-top: 6px; max-width: 46ch; color: var(--nx-soft); font-size: 15px; text-wrap: pretty; overflow-wrap: anywhere; }
+.nxlp-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; margin-top: 18px; }
+.nxlp-go { display: inline-flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 24px; border-radius: 999px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.06); box-shadow: inset 0 1px 0 var(--nx-top-hi); font-size: 15px; font-weight: 500; transition: background .3s, color .3s, border-color .3s; }
 .nxlp-go svg { flex: none; transition: transform .3s cubic-bezier(.16, 1, .3, 1); }
 .nxlp-note { display: inline-flex; align-items: center; gap: 8px; color: var(--nx-muted); font-size: 13px; }
 .nxlp-note svg { flex: none; }
-.nasx.nxlp[data-on="r"] .nxlp-half.r .nxlp-go { background: var(--nx-inv); color: var(--nx-inv-text); border-color: var(--nx-inv); }
-.nasx.nxlp[data-on="l"] .nxlp-half.l .nxlp-go { background: #818cf8; color: #0a0e1a; border-color: #818cf8; }
-.nxlp[data-on="l"] .nxlp-half.l .nxlp-go svg, .nxlp[data-on="r"] .nxlp-half.r .nxlp-go svg { transform: translateX(4px); }
-.nxlp-half:active .nxlp-go { transform: translateY(1px); }
+.nxlp[data-on="r"] .nxlp-win.r .nxlp-go { background: var(--nx-inv); color: var(--nx-inv-text); border-color: var(--nx-inv); }
+.nxlp[data-on="l"] .nxlp-win.l .nxlp-go { background: #818cf8; color: #0a0e1a; border-color: #818cf8; }
+.nxlp[data-on="l"] .nxlp-win.l .nxlp-go svg, .nxlp[data-on="r"] .nxlp-win.r .nxlp-go svg { transform: translateX(4px); }
 
-/* จอกว้าง: สองซีกเต็มจอ เส้นแบ่งเลื่อนตาม --split */
-@media (min-width: 821px) {
-  .nasx.nxlp { height: 100dvh; min-height: 620px; }
-  .nxlp-seam { display: block; position: absolute; z-index: 0; top: 18%; bottom: 0; left: var(--split); width: 320px; margin-left: -160px; pointer-events: none; background: linear-gradient(90deg, transparent, var(--nx-halo), transparent); opacity: .5; -webkit-mask-image: linear-gradient(180deg, transparent, #000 30%, #000 70%, transparent); mask-image: linear-gradient(180deg, transparent, #000 30%, #000 70%, transparent); }
-  .nxlp-head { position: absolute; top: calc(26px + env(safe-area-inset-top)); left: 0; right: 0; width: fit-content; margin-inline: auto; flex-direction: column; gap: 6px; padding: 0; text-align: center; }
-  .nxlp-head img { width: 48px; height: 48px; margin-bottom: 4px; }
-  .nxlp-clock { top: calc(26px + env(safe-area-inset-top)); right: calc(32px + env(safe-area-inset-right)); }
+@container nxlpwin (min-width: 430px) {
+  .nxlp-steps code { display: inline; }
+  .nxlp-nd.s { display: grid; }
+  .nxlp-day { gap: 28px; }
+  .nxlp-steps li { min-height: 38px; font-size: 15px; }
+}
+
+/* จอกว้าง: สองบานข้างกัน เอียงเข้าหากัน */
+@media (min-width: 900px) {
+  .nxlp-head { position: absolute; top: 22px; left: 0; right: 0; width: fit-content; margin-inline: auto; flex-direction: column; gap: 6px; padding: 0; text-align: center; }
+  .nxlp-head img { width: 44px; height: 44px; margin-bottom: 2px; }
+  .nxlp-head h1 { font-size: 18px; }
+  .nxlp-clock { top: 26px; right: 32px; }
   .nxlp-time { font-size: 30px; }
   .nxlp-time i, .nxlp-date { display: inline; }
-  .nxlp-head h1 { font-size: 18px; }
-  .nxlp .nxlp-half { position: absolute; top: 0; bottom: 0; min-height: 0; padding: 0 clamp(28px, 4vw, 64px) calc(clamp(32px, 6vh, 60px) + env(safe-area-inset-bottom)); }
-  .nxlp .nxlp-half.l { left: 0; width: var(--split); }
-  /* ต้องตั้ง padding-bottom ซ้ำที่นี่ — กฎ .r ของจอแคบ (specificity สูงกว่ากฎ padding รวมข้างบน) จะทับ ทำให้ซีกขวาต่ำกว่าซีกซ้าย */
-  .nxlp .nxlp-half.r { left: var(--split); right: 0; border-top: 0; align-items: flex-end; text-align: right; padding-bottom: calc(clamp(32px, 6vh, 60px) + env(safe-area-inset-bottom)); }
-  .nxlp .nxlp-name b { font-size: clamp(64px, min(7.6vw, 17vh), 150px); }
-  .nxlp-half.r .nxlp-name b { justify-self: end; }
-  .nxlp .nxlp-half.r .nxlp-lede { margin-left: auto; }
-  .nxlp-half.r .nxlp-foot { flex-direction: row-reverse; }
-  .nxlp-foot { margin-top: 28px; }
-  .nxlp[data-on="l"] .nxlp-half.r .nxlp-body, .nxlp[data-on="r"] .nxlp-half.l .nxlp-body { opacity: .3; }
+  .nasx.nxlp { height: 100dvh; min-height: 640px; grid-template-rows: minmax(0, 1fr); }
+  .nxlp-stage { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(20px, 3vw, 52px); align-content: center; padding: 132px clamp(24px, 4vw, 64px) 44px; perspective: 1700px; perspective-origin: 50% 46%; }
+  .nxlp .nxlp-win { height: min(100%, 640px); min-height: 430px; padding: clamp(24px, 2.4vw, 36px); gap: 22px; }
+  .nxlp .nxlp-win.l { --ry: 13deg; transform-origin: 100% 50%; }
+  .nxlp .nxlp-win.r { --ry: -13deg; transform-origin: 0% 50%; text-align: right; }
+  .nxlp .nxlp-win.r .nxlp-name b { justify-self: end; }
+  .nxlp .nxlp-win.r .nxlp-lede { margin-left: auto; }
+  .nxlp .nxlp-win.r .nxlp-foot { flex-direction: row-reverse; }
+  .nxlp-fig { flex: 1; height: auto; min-height: 132px; }
+  .nxlp-day { grid-template-rows: minmax(0, 1fr); }
+  .nxlp-ring-c b { font-size: 30px; }
+  .nxlp-ring { width: auto; height: 100%; max-height: 220px; aspect-ratio: 1; }
+  /* ชี้บานไหน บานนั้นหันตรงและลอยเข้ามา · อีกบานถอยและเบลอ */
+  .nxlp[data-on="l"] .nxlp-win.l, .nxlp[data-on="r"] .nxlp-win.r { --tz: 70px; }
+  .nxlp[data-on="l"] .nxlp-win.l { --ry: 4deg; }
+  .nxlp[data-on="r"] .nxlp-win.r { --ry: -4deg; }
+  .nxlp[data-on="l"] .nxlp-win.r, .nxlp[data-on="r"] .nxlp-win.l { --tz: -90px; opacity: .5; filter: blur(3px) saturate(.6); }
+  .nxlp[data-on="l"] .nxlp-win.r { --ry: -19deg; }
+  .nxlp[data-on="r"] .nxlp-win.l { --ry: 19deg; }
 }
+
+/* ── แบบ F: ลายพื้นของ Checkpoint และเส้นแสงของ Nexus ── */
+.nxlp-win > div { position: relative; z-index: 1; }
+.nxlp-tex { --cx: 26%; --cy: 30%; position: absolute; inset: 0; z-index: 0; border-radius: inherit; overflow: hidden; pointer-events: none;
+  -webkit-mask-image: radial-gradient(130% 105% at var(--cx) var(--cy), #000 0, #000 14%, rgba(0, 0, 0, .22) 46%, transparent 78%);
+  mask-image: radial-gradient(130% 105% at var(--cx) var(--cy), #000 0, #000 14%, rgba(0, 0, 0, .22) 46%, transparent 78%); }
+/* ตารางจุด (ขยับช้ามาก) + วงซ้อนที่แผ่ต่อจากหน้าปัด — เป็นลายนิ่ง ไม่ใช่วงที่ขยายออก */
+.nxlp-tex::before { content: ""; position: absolute; inset: 0; transform: translate(calc(var(--px, 0) * 7px), calc(var(--py, 0) * 5px));
+  background-image: radial-gradient(rgb(var(--acc) / .26) 1px, transparent 1.5px), none;
+  background-size: 22px 22px, 100% 100%; animation: nxlp-drift 46s linear infinite; }
+@keyframes nxlp-drift { to { background-position: 22px 22px, 0 0; } }
+/* ขีดสเกลตามขอบบนและขอบซ้าย แบบเครื่องมือวัด */
+.nxlp-tex::after { content: none; position: absolute; inset: 14px 26px 26px 14px; background:
+  repeating-linear-gradient(90deg, rgb(var(--nx-w) / .26) 0 1px, transparent 1px 12px) 0 0 / 100% 6px no-repeat,
+  repeating-linear-gradient(90deg, rgb(var(--nx-w) / .5) 0 1px, transparent 1px 60px) 0 0 / 100% 12px no-repeat,
+  repeating-linear-gradient(0deg, rgb(var(--nx-w) / .26) 0 1px, transparent 1px 12px) 0 0 / 6px 100% no-repeat,
+  repeating-linear-gradient(0deg, rgb(var(--nx-w) / .5) 0 1px, transparent 1px 60px) 0 0 / 12px 100% no-repeat; }
+/* พื้นห้อง (จอกว้างเท่านั้น): เงาสะท้อนของสองบานบนพื้น + เส้นขอบพื้นเส้นเดียว — บอกว่าบานลอยอยู่เหนือพื้น ไม่ใช่ลาย
+   เงาสะท้อนเป็นภาพจริงของบาน จึงขยับตามตอนชี้ · เบราว์เซอร์ที่ไม่รองรับ box-reflect (Firefox) จะเห็นแค่เส้นกับแสงพื้น */
+.nxlp-floor, .nxlp-refl { display: none; }
+@media (min-width: 900px) {
+  .nxlp-stage { position: relative; }
+  .nxlp-refl { display: block; position: absolute; left: 0; right: 0; top: calc(100% + 14px); height: 170px; border-radius: 30px 30px 0 0; pointer-events: none; border-top: 1px solid rgb(var(--nx-w) / .22); background: linear-gradient(180deg, rgb(var(--rf, var(--nx-w)) / .16), rgb(var(--rf, var(--nx-w)) / .04) 40%, transparent 78%); -webkit-mask-image: linear-gradient(180deg, #000, transparent 82%); mask-image: linear-gradient(180deg, #000, transparent 82%); }
+  .nxlp-win.l .nxlp-refl { --rf: var(--acc); }
+  .nxlp-refl::before { content: ""; position: absolute; top: 26px; left: clamp(24px, 2.4vw, 36px); width: 210px; height: 48px; border-radius: 999px; border: 1px solid rgb(var(--nx-w) / .16); background: rgb(var(--nx-w) / .03); filter: blur(1.5px); }
+  .nxlp-win.r .nxlp-refl::before { left: auto; right: clamp(24px, 2.4vw, 36px); width: 180px; }
+  .nxlp-floor { display: block; position: absolute; left: 3%; right: 3%; top: var(--fy, 100%); height: 1px; pointer-events: none; }
+  .nxlp-floor::after { content: ""; position: absolute; left: 6%; right: 6%; top: 0; height: 130px; background: radial-gradient(50% 100% at 50% 0, rgb(var(--nx-w) / .055), transparent); }
+}
+/* โครงข่ายเส้นแสงของ Nexus: เต็มบาน อยู่ใต้เนื้อหา ครึ่งล่าง (ใต้ตัวหนังสือ) จางหาย */
+.nxlp-wire { position: absolute; inset: 0; z-index: 0; width: 100%; height: 100%; border-radius: inherit; pointer-events: none;
+  -webkit-mask-image: linear-gradient(180deg, #000 0, #000 46%, rgba(0, 0, 0, .42) 66%, rgba(0, 0, 0, .14) 86%, transparent 100%);
+  mask-image: linear-gradient(180deg, #000 0, #000 46%, rgba(0, 0, 0, .42) 66%, rgba(0, 0, 0, .14) 86%, transparent 100%); }

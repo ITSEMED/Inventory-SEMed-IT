@@ -1,24 +1,25 @@
 import type { Metadata, Viewport } from "next";
+import type { CSSProperties, ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import "@/styles/nx-theme.css";
 import "@/components/portal/nx-portal.css";
 import { nxFontVars } from "@/styles/nx-fonts";
-import { PortalField } from "@/components/portal/portal-field";
-import { PortalClock, PortalGreeting } from "@/components/portal/portal-clock";
+import { PortalWire } from "@/components/portal/portal-stage";
+import { PortalClock, PortalDayRing, PortalGreeting } from "@/components/portal/portal-clock";
 
 /**
  * หน้า Landing / System Portal — ให้ผู้ใช้เลือกเข้าระบบใดระบบหนึ่งใน 2 ระบบ
- * ธีมดาร์กมินิมอล (nx) แบบ B "หน้าปัดของวัน กับ แผนที่ของระบบ" — docs/mockups/landing-nx-minimal-b.html
+ * ธีมดาร์กมินิมอล (nx) แบบ F "หน้าต่างกระจกสองบานลอยในห้อง" — docs/mockups/landing-nx-minimal-f.html
  *
- * - เต็มจอสองซีก ซ้าย = SEMed Checkpoint (แอปอีกตัว คนละ deployment) · ขวา = SEMed Nexus (แอปนี้)
- * - ทั้งซีกเป็นลิงก์ ไม่ใช่แค่ปุ่ม — หน้านี้มีหน้าที่เดียวคือ "เลือก 1 ใน 2" เป้ากดจึงเต็มซีก
- *   ปุ่มข้างในเป็น <span> ที่หน้าตาเหมือนปุ่ม (ห้ามซ้อนลิงก์ในลิงก์)
- * - ภาพหลังและการขยายซีกตอนชี้อยู่ใน <PortalField /> (client) ที่เหลือเป็น server component
- * - มืดเสมอ ไม่ตามโหมดของแอป: ครอบด้วย .dark ให้ token ของ .nasx เป็นชุดมืด
- *   (ข้อยกเว้นของหน้านี้ รวมถึงสีครามของซีก Checkpoint — ดูหัวไฟล์ nx-portal.css)
+ * - แต่ละระบบเป็นหน้าต่างกระจกบานใหญ่ เอียงเข้าหากันในมิติ 3D · ซ้าย = SEMed Checkpoint (แอปอีกตัว คนละ deployment)
+ *   ขวา = SEMed Nexus (แอปนี้) · ในบานคือตัวอย่างของสิ่งที่อยู่ข้างใน (วงแหวนของวัน + รอบตรวจ / แผนที่โมดูล)
+ * - ทั้งบานเป็นลิงก์ ไม่ใช่แค่ปุ่ม — หน้านี้มีหน้าที่เดียวคือ "เลือก 1 ใน 2" · ปุ่มข้างในเป็น <span> (ห้ามซ้อนลิงก์ในลิงก์)
+ * - ส่วนที่ขยับอยู่ใน client component: portal-stage.tsx (ชี้บาน เอียงตามเมาส์ เส้นแสง) และ portal-clock.tsx (เวลา)
+ * - มืดเสมอ ไม่ตามโหมดของแอป: ครอบด้วย .dark ให้ token ของ .nasx เป็นชุดมืด (ข้อยกเว้นของหน้านี้ — ดูหัวไฟล์ nx-portal.css)
  * - ไม่มีข้อความสถานะระบบ: หน้านี้ไม่ได้ต่อ health check อะไร และไม่มีทางรู้ว่า Checkpoint ขึ้นอยู่จริงไหม
- *   ถ้าจะแสดงสถานะสด ต้องต่อ health endpoint ก่อน
+ *   รายการ 4 ข้อของ Checkpoint เป็นลำดับของรอบตรวจ ไม่ใช่ผลตรวจ จึงไม่มีเครื่องหมายถูก
+ * - จอแคบ: ตัวอย่างอยู่เหนือชื่อระบบ ชื่อ "Nexus" จึงอยู่ใต้ขอบจอแรกที่ 360×686 — ผู้ใช้เลือกคงไว้แบบนี้ (2569-10-07)
  */
 
 export const metadata: Metadata = {
@@ -38,6 +39,36 @@ export const viewport: Viewport = {
 const INSPECTION_URL = process.env.NEXT_PUBLIC_INSPECTION_URL ?? "https://semed-it-daily-check.vercel.app/";
 const INVENTORY_URL = "/dashboard";
 
+/** ตัวแปร CSS ที่ส่งผ่าน style (--x/--y = ตำแหน่งเป็น % ของกล่องรูป · --n = ลำดับ) */
+const vars = (v: Record<string, string | number>) => v as CSSProperties;
+
+/** รอบตรวจของ Checkpoint ตามลำดับ · code = รหัสแบบฟอร์มจริง (FM-IT-04 ตรวจห้องเซิร์ฟเวอร์ประจำวัน · 05/06/07 สำรองข้อมูล) */
+const CHECK_STEPS: { label: string; code?: string }[] = [
+  { label: "ห้องเซิร์ฟเวอร์", code: "FM-IT-04" },
+  { label: "ฐานข้อมูล" },
+  { label: "สำรองข้อมูล", code: "FM-IT-05 / 06 / 07" },
+  { label: "อนุมัติ" },
+];
+
+/** โมดูลหลักของ Nexus — ตำแหน่งต้องตรงกับ MAIN ใน portal-stage.tsx (เส้นแสงต่อออกจากจุดเหล่านี้) */
+const NEXUS_MAIN: { x: number; y: number; label: string; up?: boolean }[] = [
+  { x: 27, y: 26, label: "อุปกรณ์", up: true },
+  { x: 73, y: 22, label: "งานซ่อม", up: true },
+  { x: 25, y: 76, label: "จัดซื้อ" },
+  { x: 75, y: 78, label: "งบประมาณ" },
+];
+/** โมดูลย่อย — from = ลำดับของโมดูลหลักที่ต่ออยู่ · lt = ป้ายอยู่ซ้ายของจุด */
+const NEXUS_SUB: { x: number; y: number; label: string; from: number; lt?: boolean }[] = [
+  { x: 6, y: 12, label: "ยืม-คืน", from: 0 },
+  { x: 7, y: 44, label: "ซอฟต์แวร์", from: 0 },
+  { x: 42, y: 5, label: "เครือข่าย", from: 0, lt: true },
+  { x: 58, y: 3, label: "คำร้อง", from: 1, lt: true },
+  { x: 93, y: 12, label: "PM", from: 1, lt: true },
+  { x: 6, y: 92, label: "คลัง", from: 2 },
+  { x: 93, y: 94, label: "โครงการ", from: 3, lt: true },
+  { x: 94, y: 54, label: "KPI", from: 3, lt: true },
+];
+
 const ARROW = (
   <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
     <line x1="5" y1="12" x2="19" y2="12" />
@@ -46,13 +77,13 @@ const ARROW = (
 );
 
 /**
- * เนื้อหาในซีก · ข้อความ "กดเพื่อเข้าใช้งานระบบ" เขียนเหมือนกันสองซีกตามที่ผู้ใช้ขอ
- * ความต่างของพฤติกรรมจริง (ซีกซ้ายออกไปเว็บอื่น · ซีกขวาต้องล็อกอิน) บอกด้วยไอคอน
+ * ชื่อระบบ คำอธิบาย ปุ่ม · ข้อความ "กดเพื่อเข้าใช้งานระบบ" เขียนเหมือนกันสองบานตามที่ผู้ใช้ขอ
+ * ความต่างของพฤติกรรมจริง (บานซ้ายออกไปเว็บอื่น · บานขวาต้องล็อกอิน) บอกด้วยไอคอน
  * คำอธิบายของ Nexus ต้องตรงกับแท็กไลน์ที่ตกลงกันไว้ ห้ามแต่งใหม่ (ดู login-client.tsx)
  */
-function SideBody({ name, lede, cta, noteIcon }: { name: string; lede: string; cta: string; noteIcon: React.ReactNode }) {
+function WinText({ name, lede, cta, noteIcon }: { name: string; lede: string; cta: string; noteIcon: ReactNode }) {
   return (
-    <div className="nxlp-body nx-enter">
+    <div>
       <h2 className="nxlp-name" translate="no">
         <small>SEMed</small>
         <b>{name}</b>
@@ -75,14 +106,12 @@ function SideBody({ name, lede, cta, noteIcon }: { name: string; lede: string; c
 export default function Portal() {
   return (
     <div className={`dark ${nxFontVars}`}>
-      <main className="nasx nxlp" data-on="">
-        <i className="nxlp-seam" aria-hidden />
+      <div className="nasx nxlp" data-on="">
+        <i className="nxlp-env" aria-hidden />
         <i className="nxlp-grain" aria-hidden />
-        <PortalField />
 
-        {/* h1 ต้องมาก่อน h2 ของแต่ละซีกใน DOM · ตำแหน่งบนจอกว้างไม่ขึ้นกับลำดับนี้ (position:absolute) */}
         <header className="nxlp-head">
-          <Image src="/semed-nexus-badge.png" alt="" width={48} height={48} priority aria-hidden />
+          <Image src="/semed-nexus-badge.png" alt="" width={44} height={44} priority aria-hidden />
           <div>
             {/* สะกด "Inteligent" ตามแบรนด์เดิมของลูกค้า — ตั้งใจไม่แก้เป็น Intelligent */}
             <h1 translate="no">SEMed Inteligent System</h1>
@@ -93,34 +122,82 @@ export default function Portal() {
         </header>
         <PortalClock />
 
-        <a className="nxlp-half l" href={INSPECTION_URL} aria-label="เข้าสู่ระบบ SEMed Checkpoint">
-          <SideBody
-            name="Checkpoint"
-            lede="ระบบตรวจเช็คระบบ IT ประจำวัน ครบทั้งห้องเซิร์ฟเวอร์ ฐานข้อมูล งานสำรองข้อมูล และขั้นตอนอนุมัติ"
-            cta="เข้าสู่ระบบ Checkpoint"
-            noteIcon={
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
-                <path d="M15 3h6v6M10 14 21 3" />
-              </svg>
-            }
-          />
-        </a>
+        <main className="nxlp-stage nx-enter">
+          <a className="nx-card nxlp-win l" href={INSPECTION_URL} aria-label="เข้าสู่ระบบ SEMed Checkpoint">
+            <i className="nxlp-tex" aria-hidden />
+            <i className="nxlp-refl" aria-hidden />
+            <div className="nxlp-fig" aria-hidden>
+              <div className="nxlp-day">
+                <PortalDayRing />
+                <ul className="nxlp-steps">
+                  {CHECK_STEPS.map((s, i) => (
+                    <li key={s.label} style={vars({ "--n": i })}>
+                      {s.label}
+                      {s.code && <code>{s.code}</code>}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+            <WinText
+              name="Checkpoint"
+              lede="ระบบตรวจเช็คระบบ IT ประจำวัน ครบทั้งห้องเซิร์ฟเวอร์ ฐานข้อมูล งานสำรองข้อมูล และขั้นตอนอนุมัติ"
+              cta="เข้าสู่ระบบ Checkpoint"
+              noteIcon={
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                  <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+                  <path d="M15 3h6v6M10 14 21 3" />
+                </svg>
+              }
+            />
+          </a>
 
-        <Link className="nxlp-half r" href={INVENTORY_URL} aria-label="เข้าสู่ระบบ SEMed Nexus">
-          <SideBody
-            name="Nexus"
-            lede="แพลตฟอร์มศูนย์รวมโครงสร้างพื้นฐานและการจัดการสินทรัพย์อัจฉริยะ ครบทั้งอุปกรณ์ งานซ่อม จัดซื้อ และงบประมาณ"
-            cta="เข้าสู่ระบบ Nexus"
-            noteIcon={
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                <rect x="4" y="10.5" width="16" height="10.5" rx="2" />
-                <path d="M8 10.5V7a4 4 0 0 1 8 0v3.5" />
-              </svg>
-            }
-          />
-        </Link>
-      </main>
+          <Link className="nx-card nxlp-win r" href={INVENTORY_URL} aria-label="เข้าสู่ระบบ SEMed Nexus">
+            <PortalWire />
+            <i className="nxlp-refl" aria-hidden />
+            <div className="nxlp-fig" aria-hidden>
+              <div className="nxlp-net">
+                <svg viewBox="0 0 100 100" preserveAspectRatio="none">
+                  {NEXUS_MAIN.map((n) => (
+                    <line key={n.label} x1="50" y1="50" x2={n.x} y2={n.y} />
+                  ))}
+                  {NEXUS_SUB.map((n) => (
+                    <line key={n.label} className="s" x1={NEXUS_MAIN[n.from].x} y1={NEXUS_MAIN[n.from].y} x2={n.x} y2={n.y} />
+                  ))}
+                </svg>
+                {NEXUS_MAIN.map((n, i) => (
+                  <i key={n.label} className="nxlp-fl" style={vars({ "--x": `${n.x}%`, "--y": `${n.y}%`, "--n": i })} />
+                ))}
+                {NEXUS_SUB.map((n) => (
+                  <span key={n.label} className={`nxlp-nd s${n.lt ? " lt" : ""}`} style={vars({ "--x": `${n.x}%`, "--y": `${n.y}%` })}>
+                    <i />
+                    <span>{n.label}</span>
+                  </span>
+                ))}
+                {NEXUS_MAIN.map((n) => (
+                  <span key={n.label} className={`nxlp-nd${n.up ? " up" : ""}`} style={vars({ "--x": `${n.x}%`, "--y": `${n.y}%` })}>
+                    <i />
+                    <span>{n.label}</span>
+                  </span>
+                ))}
+                <i className="nxlp-hub" />
+              </div>
+            </div>
+            <WinText
+              name="Nexus"
+              lede="แพลตฟอร์มศูนย์รวมโครงสร้างพื้นฐานและการจัดการสินทรัพย์อัจฉริยะ ครบทั้งอุปกรณ์ งานซ่อม จัดซื้อ และงบประมาณ"
+              cta="เข้าสู่ระบบ Nexus"
+              noteIcon={
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                  <rect x="4" y="10.5" width="16" height="10.5" rx="2" />
+                  <path d="M8 10.5V7a4 4 0 0 1 8 0v3.5" />
+                </svg>
+              }
+            />
+          </Link>
+          <i className="nxlp-floor nx-still" aria-hidden />
+        </main>
+      </div>
     </div>
   );
 }
