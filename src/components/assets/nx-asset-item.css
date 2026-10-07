@@ -309,3 +309,24 @@ img.nxai-av { object-fit: cover; object-position: center top; }
 /* แผงของธีมเดิมที่ยังไม่ได้ย้าย (สาเหตุที่แท้จริง · แบต UPS · หมึก) วางในการ์ดของธีม: หัวข้อใช้ขนาดเดียวกับการ์ดอื่น */
 .nasx .nxai-legacy h2 { font-family: inherit; font-size: 16px; font-weight: 500; color: var(--nx-text); letter-spacing: 0; }
 .nasx .nxai-legacy button:not([role]) { min-height: 44px; }
+
+/* ── แท็บ ชิ้นส่วน · ข้อมูลจาก Agent · เอกสาร & สัญญา · ประวัติ (รอบที่ 4) ── */
+.nxai-chips { display: flex; flex-wrap: wrap; gap: 4px 6px; }
+.nxai-chips > span { padding: 1px 8px; border-radius: 8px; border: 1px solid var(--nx-line); font-size: 12.5px; color: var(--nx-soft); }
+.nxai-chips > span.bad { border-color: color-mix(in srgb, var(--nx-crit) 45%, var(--nx-line)); color: var(--nx-crit); }
+.nxai-crit { color: var(--nx-crit); }
+.nasx .nxai-item-m .nxai-add { margin-block: -11px; }
+/* แถบสถานะแบบกลาง (ไม่ใช่คำเตือน): Agent ออนไลน์/ออฟไลน์ */
+.nxai-ban.plain { border-color: var(--nx-line); background: rgb(var(--nx-w) / .03); }
+/* เอกสารแนบ: รูปย่อ + ชื่อไฟล์ เป็นลิงก์เปิดไฟล์ */
+.nasx .nxai-doc { flex: 1 1 220px; min-width: 0; display: flex; gap: 12px; align-items: center; min-height: 44px; color: var(--nx-text); text-decoration: none; }
+.nxai-thumb { flex: none; width: 48px; height: 48px; border-radius: 12px; overflow: hidden; display: grid; place-items: center; border: 1px solid var(--nx-line); background: rgb(var(--nx-w) / .04); color: var(--nx-muted); }
+.nxai-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.nxai-thumb svg { width: 20px; height: 20px; }
+.nasx a.nxai-doc:hover p { text-decoration: underline; text-underline-offset: 3px; }
+/* หัวการ์ดที่เป็นปุ่มพับ (h2 > button) */
+.nasx .nxai-foldh { margin: 0; }
+.nasx .nxai-foldh > button { width: 100%; min-height: 44px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; text-align: left; font-size: 16px; font-weight: 500; color: var(--nx-text); }
+.nxai-foldh small { margin-left: auto; font-size: 13px; font-weight: 400; color: var(--nx-muted); }
+.nxai-foldh svg { width: 16px; height: 16px; color: var(--nx-soft); transition: rotate .2s; }
+.nxai-foldh svg.open { rotate: 180deg; }

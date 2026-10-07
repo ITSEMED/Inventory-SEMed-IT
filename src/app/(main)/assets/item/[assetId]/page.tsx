@@ -462,7 +462,11 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
     nowMs, dateAdded: asset.dateAdded, osInstalledAt: agentDevice?.osInstalledAt, warrantyEnd: asset.warrantyEnd,
     movements: liveMoves.map((m) => ({ type: m.movementType, date: m.movementDate, who: m.toEmployee?.fullName ?? m.recipientName ?? null })),
   });
-  const missingFields = [!asset.serialNo && "Serial No.", !asset.dateAdded && "วันที่รับเข้า", asset.purchasePrice == null && "ราคาซื้อ", !asset.vendor && "ผู้ขาย"]
+  // ชุดเดียวกับแถวที่ขึ้น "ยังไม่ระบุ" ในการ์ดข้อมูลทะเบียน — ตัวเลขในหัวการ์ดกับรายการต้องดูต้องตรงกัน
+  const missingFields = [
+    [asset.brand, asset.series].every((v) => isBlankValue(v)) && "ยี่ห้อ / รุ่น", !asset.serialNo && "Serial No.", !asset.dateAdded && "วันที่รับเข้า",
+    !asset.warrantyEnd && "วันหมดประกัน", asset.purchasePrice == null && "ราคาซื้อ", !asset.vendor && "ผู้ขาย",
+  ]
     .filter((x): x is string => !!x);
   const todo = todoItems({
     nowMs, warrantyEnd: asset.warrantyEnd,
@@ -505,7 +509,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
     !asset.manufacturerBarcode && "บาร์โค้ดผู้ผลิต (บนกล่อง)", showScreen && !asset.screenSize && "ขนาดหน้าจอ", !asset.color && "สี",
   ].filter((x): x is string => !!x);
   // นับเฉพาะช่องหลักที่ขึ้น "ยังไม่ระบุ" ในการ์ด — ช่องรองอยู่ในบรรทัดท้ายการ์ด
-  const blankCount = missingFields.length + (brandModel ? 0 : 1) + (asset.warrantyEnd ? 0 : 1);
+  const blankCount = missingFields.length;
   const ageNote = asset.dateAdded
     ? `ใช้มา ${ageLabel}${dep?.status === "refresh" ? " · ครบอายุใช้งานที่กำหนดแล้ว" : dep?.status === "warn" ? " · ใกล้ครบอายุใช้งาน" : ""}`
     : null;
