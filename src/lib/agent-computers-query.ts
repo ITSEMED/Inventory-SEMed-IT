@@ -4,7 +4,8 @@ import type { AgentChangeKind, AgentChangeSeverity } from "@prisma/client";
 import { isStalePatch } from "@/lib/agent-computers/change-detection";
 import { AGENT_CURRENT_VERSION } from "@/lib/agent-computers/agent-script-template";
 import { AGENT_HEALTH_THRESHOLDS_KEY, parseAgentHealthThresholds, type AgentHealthThresholds } from "@/lib/agent-computers/health-thresholds";
-import { countByDeviceType, resolveDeviceType, type ResolvedDeviceType } from "@/lib/agent-computers/device-type";
+import { resolveDeviceType } from "@/lib/agent-computers/device-type";
+import type { OverviewDevice } from "@/lib/agent-computers/overview-view.pure";
 
 /** ~2x heartbeat cadence (20-30 min) — code constant, not a DB column, so it can be tuned freely. */
 export const ONLINE_THRESHOLD_MINUTES = 45;
@@ -86,43 +87,6 @@ export async function getAgentDevices(): Promise<AgentDeviceRow[]> {
   }));
 }
 
-export type AgentOverviewStats = {
-  total: number;
-  online: number;
-  offline: number;
-  edrMissing: number;
-  blacklistedSoftwareCount: number;
-  licenseNotGenuineCount: number;
-  stalePatchCount: number;
-  criticalChangesLast7d: number;
-  agentOutdatedCount: number;
-};
-
-/** สำหรับการ์ด "ต้องดำเนินการ" บนหน้าภาพรวม */
-export async function getAgentOverviewStats(): Promise<AgentOverviewStats> {
-  const [devices, blacklistedSoftwareCount, criticalChangesLast7d] = await Promise.all([
-    prisma.agentDevice.findMany({
-      select: { lastHeartbeatAt: true, edrInstalled: true, osGenuine: true, officeGenuine: true, lastPatchAt: true, agentVersion: true },
-    }),
-    prisma.agentDeviceFlag.count({ where: { kind: "blacklisted_software" } }),
-    prisma.agentDeviceChange.count({
-      where: { severity: "critical", createdAt: { gte: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000) } },
-    }),
-  ]);
-
-  const online = devices.filter((d) => isOnline(d.lastHeartbeatAt)).length;
-  return {
-    total: devices.length,
-    online,
-    offline: devices.length - online,
-    edrMissing: devices.filter((d) => !d.edrInstalled).length,
-    blacklistedSoftwareCount,
-    licenseNotGenuineCount: devices.filter((d) => d.osGenuine === false || d.officeGenuine === false).length,
-    stalePatchCount: devices.filter((d) => isStalePatch(d.lastPatchAt)).length,
-    criticalChangesLast7d,
-    agentOutdatedCount: devices.filter((d) => d.agentVersion != null && d.agentVersion !== AGENT_CURRENT_VERSION).length,
-  };
-}
 
 export type RolloutCoverageRow = {
   id: number;
@@ -183,32 +147,6 @@ export async function getRolloutCoverage(): Promise<{ covered: number; total: nu
   return { covered, total: assets.length, rows };
 }
 
-export type HeartbeatHourPoint = { hour: Date; count: number };
-
-/** จุดข้อมูลสำหรับกราฟ "เครื่องออนไลน์ย้อนหลัง 72 ชม." — เติมชั่วโมงที่ไม่มีข้อมูลเป็น 0 */
-export async function getHeartbeatSeries72h(): Promise<HeartbeatHourPoint[]> {
-  const since = new Date(Date.now() - 72 * 60 * 60 * 1000);
-  const buckets = await prisma.agentHeartbeatBucket.findMany({
-    where: { hourBucket: { gte: since } },
-    select: { hourBucket: true, deviceId: true },
-  });
-
-  const countByHour = new Map<number, Set<number>>();
-  for (const b of buckets) {
-    const key = b.hourBucket.getTime();
-    if (!countByHour.has(key)) countByHour.set(key, new Set());
-    countByHour.get(key)!.add(b.deviceId);
-  }
-
-  const now = new Date();
-  now.setMinutes(0, 0, 0);
-  const points: HeartbeatHourPoint[] = [];
-  for (let i = 71; i >= 0; i--) {
-    const hour = new Date(now.getTime() - i * 60 * 60 * 1000);
-    points.push({ hour, count: countByHour.get(hour.getTime())?.size ?? 0 });
-  }
-  return points;
-}
 
 export type AgentChangeRow = {
   id: number;
@@ -311,82 +249,6 @@ export function offlineTierOf(lastHeartbeatAt: Date | null): OfflineTier {
   return "offline_over_72h";
 }
 
-export type FleetDeviceRef = { id: number; hostname: string };
-
-export type WindowsVersionGroup = {
-  /** เดียวกับ AgentDevice.osName เป๊ะ (เช่น "Microsoft Windows 11 Pro") — ไม่ parse/ย่อ เพราะข้อมูลสะอาดพอกลุ่มตรงๆ ได้ */
-  osName: string;
-  count: number;
-  online: number;
-  offline: number;
-  /** จำนวนเครื่องในกลุ่มที่หมดการสนับสนุน (ดู os-support.ts) */
-  eosCount: number;
-  devices: FleetDeviceRef[];
-};
-
-export type AgentFleetSummary = {
-  total: number;
-  manufacturerCount: number;
-  modelCount: number;
-  /** firstSeenAt ภายใน 48 ชม.ที่ผ่านมา */
-  newIn48h: number;
-  offlineTierCounts: Record<OfflineTier, number>;
-  /** รายชื่อเครื่องต่อระดับ — ใช้เปิด popup ดูรายละเอียดตอนกดการ์ดสถานะ (เดียวกับที่ Windows version ทำ) */
-  offlineTierDevices: Record<OfflineTier, FleetDeviceRef[]>;
-  /** ไม่มี osName เลย (ยังไม่เคย full scan สำเร็จ) แยกไว้ต่างหาก ไม่ปนกับกลุ่ม Windows จริง */
-  unknownOsCount: number;
-  windowsVersions: WindowsVersionGroup[];
-};
-
-/** สรุปฝูงเครื่องสำหรับหน้าภาพรวม — Windows version breakdown + ระดับความเงียบ (ดู offlineTierOf)
- * ยี่ห้อ/รุ่นเป็นแค่ตัวเลขสรุป (นับ distinct) ไม่ทำ breakdown ราย item ตามที่ตกลงกันไว้ */
-export async function getAgentFleetSummary(): Promise<AgentFleetSummary> {
-  const devices = await prisma.agentDevice.findMany({
-    select: { id: true, hostname: true, manufacturer: true, model: true, osName: true, osRelease: true, lastHeartbeatAt: true, firstSeenAt: true },
-  });
-
-  const offlineTierCounts: Record<OfflineTier, number> = {
-    online: 0, offline_under_24h: 0, offline_24_48h: 0, offline_48_72h: 0, offline_over_72h: 0,
-  };
-  const offlineTierDevices: Record<OfflineTier, FleetDeviceRef[]> = {
-    online: [], offline_under_24h: [], offline_24_48h: [], offline_48_72h: [], offline_over_72h: [],
-  };
-  const manufacturers = new Set<string>();
-  const models = new Set<string>();
-  const groups = new Map<string, WindowsVersionGroup>();
-  let unknownOsCount = 0;
-  const newIn48hCutoff = Date.now() - 48 * 60 * 60 * 1000;
-  let newIn48h = 0;
-
-  for (const d of devices) {
-    const tier = offlineTierOf(d.lastHeartbeatAt);
-    offlineTierCounts[tier]++;
-    offlineTierDevices[tier].push({ id: d.id, hostname: d.hostname });
-    if (d.manufacturer) manufacturers.add(d.manufacturer.trim());
-    if (d.model) models.add(d.model.trim());
-    if (d.firstSeenAt && d.firstSeenAt.getTime() >= newIn48hCutoff) newIn48h++;
-
-    if (!d.osName) { unknownOsCount++; continue; }
-    const online = tier === "online";
-    const g = groups.get(d.osName) ?? { osName: d.osName, count: 0, online: 0, offline: 0, eosCount: 0, devices: [] };
-    g.count++;
-    if (osSupportStatus(d.osName, d.osRelease) === "eos") g.eosCount++;
-    if (online) g.online++; else g.offline++;
-    g.devices.push({ id: d.id, hostname: d.hostname });
-    groups.set(d.osName, g);
-  }
-
-  return {
-    total: devices.length,
-    manufacturerCount: manufacturers.size,
-    modelCount: models.size,
-    newIn48h,
-    offlineTierCounts,
-    offlineTierDevices,
-    unknownOsCount,
-    windowsVersions: Array.from(groups.values()).sort((a, b) => b.count - a.count),
-  };
-}
 
 export type AgentEdrMissingRow = { id: number; hostname: string };
 
@@ -412,112 +274,91 @@ export async function getRecentCriticalChanges(): Promise<AgentCriticalChangeRow
   return rows.map((r) => ({ id: r.id, deviceId: r.deviceId, hostname: r.device.hostname, detail: r.detail, createdAt: r.createdAt }));
 }
 
-// ───────────────────────────── สุขภาพฮาร์ดแวร์ (การ์ดบนหน้าภาพรวม) ─────────────────────────────
 
-/** ข้อมูลเก่ากว่านี้ยัง **นับเข้าการ์ดตามปกติ** แค่ติดป้ายเตือนในรายชื่อ — RAM/สุขภาพแบตเป็นข้อเท็จจริง
- *  เชิงฮาร์ดแวร์ที่เปลี่ยนช้ามาก การซ่อนเครื่องที่เงียบนานคือการซ่อนกลุ่มเสี่ยงที่สุดทิ้ง (ต่างจาก
- *  STALE_OFFLINE_DAYS ที่เป็นเกณฑ์ "ควรปลุกคนไหม" และ PM auto-check ที่เอาไปติ๊กใบงานแทนคนจริงๆ) */
-export const HARDWARE_STALE_WARN_DAYS = 7;
+// ───────────────────────────── หน้าภาพรวม (/agent-computers) ─────────────────────────────
 
-export type HardwareHealthDevice = {
-  id: number;
-  hostname: string;
-  deviceType: ResolvedDeviceType;
-  /** % สุขภาพแบต หรือ RAM รวม (MB) แล้วแต่การ์ด */
-  value: number;
-  /** จำนวนวันตั้งแต่ full scan ล่าสุด — คำนวณเป็น "ตัวเลข" ตรงนี้เสมอ ห้ามส่ง Date ดิบออกไป
-   *  เพราะผู้เรียกครอบด้วย unstable_cache ซึ่งแปลง Date เป็น string เงียบๆ ตอน cache hit
-   *  null = สดพอ (ไม่ถึง HARDWARE_STALE_WARN_DAYS) หรือไม่เคยสแกนเต็มเลย */
-  staleDays: number | null;
-  /** ยังไม่เคย full scan สำเร็จสักครั้ง — ต่างจาก staleDays=null ที่แปลว่าข้อมูลสด */
-  neverScanned: boolean;
-};
-
-export type HardwareHealthGroup = {
-  count: number;
-  byType: { type: ResolvedDeviceType; label: string; count: number }[];
-  devices: HardwareHealthDevice[];
-};
-
-export type AgentHardwareHealth = {
+export type AgentOverviewData = {
+  devices: OverviewDevice[];
   thresholds: AgentHealthThresholds;
-  battery: HardwareHealthGroup & {
-    /** มีแบตจริงแต่อ่านสุขภาพไม่ได้ (Unreadable Battery Health ใน CONTEXT.md) — ไม่นับเข้า count
-     *  และไม่นับเป็น "ปกติ" ด้วย แสดงแยกเสมอ ไม่งั้นยอดรวมจะถูกอ่านผิดว่าสำรวจครบทั้งฝูงแล้ว */
-    unreadableCount: number;
-    /** เครื่องที่รายงานว่ามีแบตทั้งหมด (ตัวหารของ "รู้ผลกี่เครื่องจากกี่เครื่อง") */
-    withBatteryCount: number;
-  };
-  ram: HardwareHealthGroup;
+  currentAgentVersion: string;
+  /** เครื่องคอมพิวเตอร์ในทะเบียนที่ยังใช้งาน (ไม่นับ retired/lost) และจำนวนที่มี Agent ผูกอยู่ — นิยามเดียวกับ getRolloutCoverage */
+  registryTotal: number;
+  registryInstalled: number;
+  criticalChangesLast7d: number;
+  /** จำนวนเครื่องที่รายงานตัวรายชั่วโมง 72 ชม.ล่าสุด เฉพาะชั่วโมงที่จบแล้ว — startMs คือต้นชั่วโมงของจุดแรก */
+  heartbeat: { startMs: number; counts: number[] };
 };
 
-/** การ์ด "สุขภาพฮาร์ดแวร์" บนหน้าภาพรวม — อ่านอย่างเดียว ไม่เขียนอะไรกลับ ไม่ติ๊ก checklist ให้ใคร */
-export async function getAgentHardwareHealth(): Promise<AgentHardwareHealth> {
-  const [devices, setting] = await Promise.all([
+/**
+ * ข้อมูลทั้งหมดของหน้าภาพรวม — อ่านอย่างเดียว · **ค่าที่คืนต้องเป็น JSON ล้วน (ไม่มี Date/Set/Map)**
+ * เพราะผู้เรียกครอบด้วย unstable_cache: เวลาทุกตัวแปลงเป็นจำนวนนาที/วัน/มิลลิวินาทีตรงนี้
+ * กฎของโดเมนตัดสินที่นี่ที่เดียว (ออนไลน์/ระดับความเงียบ, ค้างแพตช์, หมดการสนับสนุน, Agent เก่า) หน้าจอแค่นับและเรียง
+ */
+export async function getAgentOverviewData(): Promise<AgentOverviewData> {
+  const HOUR = 60 * 60 * 1000;
+  const now = Date.now();
+  const lastFullHour = Math.floor(now / HOUR) * HOUR - HOUR;
+  const startMs = lastFullHour - 71 * HOUR;
+
+  const [devices, setting, criticalChangesLast7d, registryTotal, registryInstalled, buckets] = await Promise.all([
     prisma.agentDevice.findMany({
       select: {
-        id: true,
-        hostname: true,
-        chassisType: true,
-        ramTotalMb: true,
-        batteryPresent: true,
-        batteryHealthPercent: true,
-        lastFullScanAt: true,
+        id: true, hostname: true, osName: true, osRelease: true, osGenuine: true, officeGenuine: true, edrInstalled: true,
+        lastPatchAt: true, lastHeartbeatAt: true, lastFullScanAt: true, agentVersion: true, assetId: true,
+        chassisType: true, ramTotalMb: true, batteryPresent: true, batteryHealthPercent: true,
         asset: { select: { computerSpecs: { select: { deviceType: true } } } },
+        _count: { select: { flags: { where: { kind: "blacklisted_software" } } } },
       },
       orderBy: { hostname: "asc" },
     }),
     prisma.appSetting.findUnique({ where: { key: AGENT_HEALTH_THRESHOLDS_KEY }, select: { value: true } }),
+    prisma.agentDeviceChange.count({ where: { severity: "critical", createdAt: { gte: new Date(now - 7 * 24 * HOUR) } } }),
+    prisma.asset.count({ where: { category: { code: "01" }, status: { notIn: ["retired", "lost"] } } }),
+    prisma.asset.count({ where: { category: { code: "01" }, status: { notIn: ["retired", "lost"] }, agentDevice: { isNot: null } } }),
+    prisma.agentHeartbeatBucket.findMany({
+      where: { hourBucket: { gte: new Date(startMs), lte: new Date(lastFullHour) } },
+      select: { hourBucket: true, deviceId: true },
+    }),
   ]);
 
-  const thresholds = parseAgentHealthThresholds(setting?.value ?? null);
-  const now = Date.now();
-
-  const batteryDevices: HardwareHealthDevice[] = [];
-  const ramDevices: HardwareHealthDevice[] = [];
-  let unreadableCount = 0;
-  let withBatteryCount = 0;
-
-  for (const d of devices) {
-    const deviceType = resolveDeviceType(d.asset?.computerSpecs?.deviceType, d.chassisType);
-    const ageDays = d.lastFullScanAt ? Math.floor((now - d.lastFullScanAt.getTime()) / (24 * 60 * 60 * 1000)) : null;
-    const base = {
-      id: d.id,
-      hostname: d.hostname,
-      deviceType,
-      staleDays: ageDays != null && ageDays >= HARDWARE_STALE_WARN_DAYS ? ageDays : null,
-      neverScanned: d.lastFullScanAt == null,
-    };
-
-    if (d.batteryPresent) {
-      withBatteryCount++;
-      if (d.batteryHealthPercent == null) unreadableCount++;
-      else if (d.batteryHealthPercent < thresholds.batteryHealthMinPercent) batteryDevices.push({ ...base, value: d.batteryHealthPercent });
-    }
-
-    // ไม่กรองประเภทเครื่องโดยเจตนา — RAM ต่ำกว่าเกณฑ์เป็นปัญหาไม่ว่าเครื่องแบบไหน และการกรองด้วย
-    // chassisType จะทำให้ AIO/Mini PC หลุดหายเงียบๆ (ดู device-type.ts) ประเภทใช้แยกถังนับเท่านั้น
-    if (d.ramTotalMb != null && d.ramTotalMb < thresholds.ramMinMb) ramDevices.push({ ...base, value: d.ramTotalMb });
+  const perHour = new Map<number, Set<number>>();
+  for (const b of buckets) {
+    const key = b.hourBucket.getTime();
+    if (!perHour.has(key)) perHour.set(key, new Set());
+    perHour.get(key)!.add(b.deviceId);
   }
+  const counts = Array.from({ length: 72 }, (_, i) => perHour.get(startMs + i * HOUR)?.size ?? 0);
 
-  // แย่ที่สุดขึ้นก่อนเสมอ (% น้อยสุด / RAM น้อยสุด) แล้วค่อยเรียงชื่อกันลำดับสลับไปมาเวลาค่าเท่ากัน
-  const worstFirst = (a: HardwareHealthDevice, b: HardwareHealthDevice) => a.value - b.value || a.hostname.localeCompare(b.hostname);
-  batteryDevices.sort(worstFirst);
-  ramDevices.sort(worstFirst);
+  const days = (d: Date | null) => (d ? Math.floor((now - d.getTime()) / (24 * HOUR)) : null);
 
   return {
-    thresholds,
-    battery: {
-      count: batteryDevices.length,
-      byType: countByDeviceType(batteryDevices.map((d) => d.deviceType)),
-      devices: batteryDevices,
-      unreadableCount,
-      withBatteryCount,
-    },
-    ram: {
-      count: ramDevices.length,
-      byType: countByDeviceType(ramDevices.map((d) => d.deviceType)),
-      devices: ramDevices,
-    },
+    devices: devices.map((d) => ({
+      id: d.id,
+      hostname: d.hostname,
+      tier: offlineTierOf(d.lastHeartbeatAt),
+      silentMinutes: d.lastHeartbeatAt ? Math.max(0, Math.floor((now - d.lastHeartbeatAt.getTime()) / 60000)) : null,
+      osName: d.osName,
+      eos: osSupportStatus(d.osName, d.osRelease) === "eos",
+      osGenuine: d.osGenuine,
+      officeGenuine: d.officeGenuine,
+      edrInstalled: d.edrInstalled,
+      stalePatch: isStalePatch(d.lastPatchAt),
+      patchDays: days(d.lastPatchAt),
+      blacklistedCount: d._count.flags,
+      agentVersion: d.agentVersion,
+      agentOutdated: d.agentVersion != null && d.agentVersion !== AGENT_CURRENT_VERSION,
+      linked: d.assetId != null,
+      deviceType: resolveDeviceType(d.asset?.computerSpecs?.deviceType, d.chassisType),
+      ramMb: d.ramTotalMb,
+      batteryPresent: d.batteryPresent === true,
+      batteryHealth: d.batteryHealthPercent,
+      scanDays: days(d.lastFullScanAt),
+    })),
+    thresholds: parseAgentHealthThresholds(setting?.value ?? null),
+    currentAgentVersion: AGENT_CURRENT_VERSION,
+    registryTotal,
+    registryInstalled,
+    criticalChangesLast7d,
+    heartbeat: { startMs, counts },
   };
 }

@@ -1,0 +1,338 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent Computers nx แบบ A</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* แบบ A "สัญญาณชีพ" — ออกแบบจากงานของ Agent
+   Agent คือระบบที่เครื่องรายงานตัวเองเข้ามาตลอดปี (heartbeat ทุก ~20 นาที, สแกนเต็มวันละครั้ง) หน้านี้คือหน้าเฝ้าฝูงเครื่อง
+   คำถามของคนเปิดหน้านี้:
+     1. ตอนนี้มีกี่เครื่องรายงานตัว เครื่องที่เงียบ เงียบมานานแค่ไหน  → ตัวเลขพระเอก + จังหวะ 72 ชม. คู่กับ "เงียบมานานแค่ไหน" (1 ช่อง = 1 เครื่อง)
+     2. มีอะไรต้องจัดการวันนี้ และเครื่องไหน                              → "ต้องจัดการ" กดข้อซ้าย รายชื่อเครื่องขึ้นขวา (เดิมกดแล้วไปหน้ารายการที่ไม่มีตัวกรอง)
+     3. ตัวเลขทั้งหน้านี้พูดถึงกี่เครื่องจากทั้งองค์กร                      → แถบความครอบคลุม: ติดตั้งแล้วกี่เครื่องจากทะเบียน
+     4. ข้อมูลสำหรับวางแผน (ไม่ใช่งานวันนี้)                               → Windows ที่หมดการสนับสนุน · แบตเสื่อม · RAM น้อย */
+:root { --page-bg: #f3f5f8; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; color-scheme: light; }
+:root.dark { --page-bg: #07080a; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); }
+/*__NX_THEME__*/
+.mk { padding: 14px 16px 40px; }
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; max-width: 1320px; margin: 0 auto 14px; }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); max-width: 74ch; line-height: 1.6; }
+.mk-bar p b { color: var(--nx-text); font-weight: 500; }
+.mk-ctl { display: flex; gap: 8px; flex-wrap: wrap; }
+.mk-frame.on { display: grid; grid-template-columns: 272px minmax(0, 1fr); }
+.mk-side { display: none; }
+.mk-frame.on .mk-side { display: block; border-right: 1px solid var(--nx-line); color: var(--nx-muted); font-size: 13px; padding: 20px; }
+@media (max-width: 900px) { .mk-frame.on { display: block; } .mk-frame.on .mk-side { display: none; } .mk-bar p { display: none; } }
+.mk-bg { background: radial-gradient(70% 380px at 50% 0, var(--nx-halo), transparent 72%); padding: 8px 0 0; }
+.mk-frame.on .mk-bg { padding-left: 24px; }
+.mk-tabs { display: flex; gap: 6px; flex-wrap: wrap; max-width: 1320px; margin: 0 auto 18px; }
+.mk-tabs span { padding: 9px 14px; border-radius: 999px; border: 1px solid var(--nx-line); font-size: 13.5px; color: var(--nx-muted); }
+.mk-tabs span.on { color: var(--nx-text); border-color: var(--nx-line-hi); background: rgb(var(--nx-w) / 0.06); }
+
+/*__NXAG_START__*/
+/* ภาพรวม Agent (/agent-computers) · แบบ docs/mockups/agent-overview-nx-minimal.html · ตัวย่อ class: nxag-
+   เลย์เอาต์ตามความกว้างของเนื้อหา (@container nxag): >940 สองคอลัมน์ · ≤940 คอลัมน์เดียว · ≤560 แถวย่อเป็นสองบรรทัด */
+.nxag { container-type: inline-size; container-name: nxag; }
+.nxag-wrap { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; max-width: 1320px; margin-inline: auto; }
+.nasx .nxag a { color: inherit; text-decoration: none; }
+.nxag .nx-card { padding: 24px; border-radius: 24px; }
+.nxag-mono { font-family: var(--nx-mono); font-variant-numeric: tabular-nums; }
+.nxag-ic { width: 15px; height: 15px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+/* หัวหน้า + ความครอบคลุม */
+.nxag-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 8px 20px; }
+.nasx .nxag-head h1 { margin: 0; font-size: 22px; font-weight: 500; letter-spacing: -0.01em; line-height: 1.3; }
+.nxag-head p { font-size: 14px; color: var(--nx-muted); }
+.nxag-cov { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px 28px; padding: 16px 24px; border-radius: 22px; border: 1px solid var(--nx-line); background: rgb(var(--nx-w) / 0.025); }
+.nxag-cov .t { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; font-size: 14.5px; color: var(--nx-soft); }
+.nxag-cov .t b { font-weight: 500; color: var(--nx-text); font-variant-numeric: tabular-nums; }
+.nxag-cov .t small { font-size: 13px; color: var(--nx-muted); }
+.nxag-meter { display: block; height: 8px; margin-top: 10px; border-radius: 99px; background: rgb(var(--nx-w) / 0.1); overflow: hidden; }
+.nxag-meter i { display: block; height: 100%; min-width: 6px; border-radius: inherit; background: var(--nx-inv); }
+.nxag-lks { display: flex; flex-wrap: wrap; gap: 8px; }
+.nxag-lk { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.04); font-size: 13.5px; box-shadow: var(--nx-sh-btn); white-space: nowrap; transition: background 0.2s; }
+.nxag-lk:hover { background: rgb(var(--nx-w) / 0.1); }
+.nxag-lk b { font-weight: 500; font-variant-numeric: tabular-nums; }
+
+/* แถวบน: ตอนนี้ + เงียบมานานแค่ไหน */
+.nxag-top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 20px; align-items: stretch; }
+.nxag-now { display: grid; grid-template-rows: 1fr auto; gap: 20px; padding: 12px 0 0; min-width: 0; }
+.nxag-now .nx-hero { align-content: center; gap: 12px; }
+.nxag-now .nx-num b { font-size: clamp(96px, 15cqi, 168px); }
+.nxag-now .nx-num span { font-size: clamp(22px, 3cqi, 32px); }
+.nxag-now .nx-sub { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 16px; font-size: 15px; }
+.nxag-hb { position: relative; }
+.nxag-hb h2 { display: flex; justify-content: space-between; gap: 12px; font-size: 13.5px; font-weight: 400; color: var(--nx-muted); }
+.nxag-hb h2 b { font-weight: 400; color: var(--nx-soft); }
+.nxag-hb svg { display: block; width: 100%; height: 116px; margin-top: 6px; overflow: visible; }
+.nxag-hb .ln { fill: none; stroke: var(--nx-text); stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
+.nxag-hb .ar { fill: url(#nxag-g); }
+.nxag-hb .gd { stroke: rgb(var(--nx-w) / 0.1); stroke-width: 1; }
+.nxag-hb .cap { stroke: rgb(var(--nx-w) / 0.28); stroke-width: 1; stroke-dasharray: 3 5; }
+.nxag-hb .pt { fill: var(--nx-text); }
+.nxag-ax { position: relative; height: 20px; margin-top: 4px; font-size: 13px; color: var(--nx-muted); }
+.nxag-ax span { position: absolute; top: 0; white-space: nowrap; }
+.nxag-ax span:last-child { right: 0; color: var(--nx-soft); }
+
+.nxag-sil { display: grid; grid-template-rows: auto auto 1fr; gap: 12px; }
+.nxag-ch { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
+.nxag-ch > span { font-size: 13px; color: var(--nx-muted); }
+.nasx .nxag-tier, .nasx .nxag-os { display: grid; align-items: center; gap: 6px 20px; width: calc(100% + 24px); margin-inline: -12px; min-height: 48px; padding: 8px 12px; border-top: 1px solid var(--nx-line); text-align: left; transition: background 0.2s; }
+.nasx .nxag-tier { grid-template-columns: 148px minmax(0, 1fr) 76px; }
+.nasx :is(.nxag-tier, .nxag-os):first-child { border-top-color: transparent; }
+.nasx :is(.nxag-tier, .nxag-os, .nxag-chk):is(:hover, [aria-pressed="true"]) { background: rgb(var(--nx-w) / 0.055); border-radius: 12px; border-top-color: transparent; }
+.nasx :is(.nxag-tier, .nxag-os)[aria-pressed="true"] + :is(.nxag-tier, .nxag-os), .nasx :is(.nxag-tier, .nxag-os):hover + :is(.nxag-tier, .nxag-os) { border-top-color: transparent; }
+.nxag-tier .l { font-size: 14.5px; }
+.nxag-tier .n, .nxag-os .n { justify-self: end; font-size: 14.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.nxag-tier .n small, .nxag-os .n small { font-size: 13px; color: var(--nx-muted); margin-left: 4px; }
+.nxag-tier.z .l, .nxag-tier.z .n { color: var(--nx-muted); }
+.nxag-cells { display: flex; flex-wrap: wrap; gap: 4px; }
+.nxag-cells i { flex: 0 1 16px; min-width: 6px; height: 16px; border-radius: 5px; background: rgb(var(--nx-w) / 0.82); }
+.nxag-cells.dense i { flex-basis: 8px; height: 12px; border-radius: 3px; gap: 3px; }
+.nxag-cells i.u24 { background: rgb(var(--nx-w) / 0.3); }
+.nxag-cells i.d2 { background: none; box-shadow: inset 0 0 0 2px var(--nx-warn); }
+.nxag-cells i.d3 { background: var(--nx-warn); }
+.nxag-cells i.d4, .nxag-cells i.bad { background: repeating-linear-gradient(135deg, var(--nx-crit) 0 3px, transparent 3px 6px); box-shadow: inset 0 0 0 1.5px var(--nx-crit); }
+.nxag-cells i.none { background: none; box-shadow: inset 0 0 0 1px var(--nx-line-hi); }
+
+/* รายชื่อเครื่องของข้อที่เลือก (ใช้ร่วมกันทุกการ์ด) */
+.nxag-pick { display: grid; align-content: start; gap: 10px; padding-top: 14px; border-top: 1px solid var(--nx-line); }
+.nxag-pick .ph { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; font-size: 14px; color: var(--nx-soft); }
+.nxag-pick .ph b { font-weight: 500; color: var(--nx-text); }
+.nxag-pick .ph small { font-size: 13px; color: var(--nx-muted); }
+.nxag-hosts { display: flex; flex-wrap: wrap; gap: 8px; }
+.nasx .nxag-host { display: inline-flex; flex-direction: column; justify-content: center; min-height: 48px; padding: 5px 14px; border-radius: 14px; border: 1px solid var(--nx-line); background: rgb(var(--nx-w) / 0.03); line-height: 1.3; transition: background 0.2s, border-color 0.2s; }
+.nasx .nxag-host:hover { background: rgb(var(--nx-w) / 0.09); border-color: var(--nx-line-hi); }
+.nxag-host b { font-family: var(--nx-mono); font-size: 13.5px; font-weight: 500; }
+.nxag-host small { font-size: 13px; color: var(--c, var(--nx-muted)); }
+.nasx .nxag-more { display: inline-flex; align-items: center; gap: 6px; min-height: 48px; padding: 0 14px; border-radius: 14px; font-size: 13.5px; color: var(--nx-soft); border: 1px dashed var(--nx-line-hi); }
+.nasx .nxag-more:hover { color: var(--nx-text); background: rgb(var(--nx-w) / 0.06); }
+.nxag-okline { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--nx-soft); }
+.nxag-okline::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--nx-ok); }
+
+/* ต้องจัดการ: ข้อซ้าย · เครื่องขวา */
+.nxag .nxag-att { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); padding: 0; overflow: hidden; }
+.nxag-al { display: grid; align-content: start; gap: 0; padding: 24px; }
+.nxag-al .nxag-ch { margin-bottom: 8px; }
+.nasx .nxag-chk { display: grid; grid-template-columns: minmax(0, 1fr) 96px 52px 16px; align-items: center; gap: 4px 16px; width: calc(100% + 24px); margin-inline: -12px; min-height: 68px; padding: 10px 12px; border-top: 1px solid var(--nx-line); text-align: left; transition: background 0.2s; }
+.nasx .nxag-chk[aria-pressed="true"] + .nxag-chk, .nasx .nxag-chk:hover + .nxag-chk { border-top-color: transparent; }
+.nxag-chk .q { font-size: 15px; line-height: 1.35; }
+.nxag-chk .q small { display: block; font-size: 13px; color: var(--nx-muted); }
+.nxag-chk .nxag-meter { margin: 0; height: 6px; }
+.nxag-chk .nxag-meter i { background: var(--nx-crit); min-width: 4px; }
+.nxag-chk .c { justify-self: end; font-size: 26px; font-weight: 200; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; line-height: 1; }
+.nxag-chk .nxag-ic { color: var(--nx-muted); }
+.nxag-al .nxag-okline { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--nx-line); }
+.nxag-ad { display: grid; align-content: start; gap: 0; padding: 24px; border-left: 1px solid var(--nx-line); background: rgb(var(--nx-w) / 0.022); min-width: 0; }
+.nxag-ad .ph { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
+.nxag-ad .ph b { font-size: 16px; font-weight: 500; }
+.nxag-ad .ph small { font-size: 13.5px; color: var(--nx-muted); }
+.nxag-ad .do { margin: 6px 0 12px; font-size: 14px; color: var(--nx-soft); }
+.nxag-ad .do small { font-size: 13px; color: var(--nx-muted); margin-right: 8px; }
+.nasx .nxag-dv { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr) auto 16px; align-items: center; gap: 2px 16px; min-height: 48px; padding: 6px 0; border-top: 1px solid var(--nx-line); }
+.nasx .nxag-dv:hover { background: rgb(var(--nx-w) / 0.045); }
+.nxag-dv b { font-family: var(--nx-mono); font-size: 13.5px; font-weight: 500; overflow-wrap: anywhere; }
+.nxag-dv .v { font-size: 14px; color: var(--nx-soft); }
+.nxag-st { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--nx-muted); white-space: nowrap; justify-self: end; }
+.nxag-st::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: rgb(var(--nx-w) / 0.3); flex: none; }
+.nxag-st.on { color: var(--nx-text); }
+.nxag-st.on::before { background: var(--nx-ok); box-shadow: 0 0 8px var(--nx-ok); }
+.nxag-dv .nxag-ic { color: var(--nx-muted); }
+.nasx .nxag-all { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; margin-top: 8px; border-radius: 999px; border: 1px solid var(--nx-line-hi); font-size: 13.5px; color: var(--nx-soft); }
+.nasx .nxag-all:hover { color: var(--nx-text); background: rgb(var(--nx-w) / 0.06); }
+
+/* แถวล่าง: Windows + ฮาร์ดแวร์ */
+.nxag-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: stretch; }
+.nxag-two > .nx-card { display: grid; grid-template-rows: auto auto 1fr; gap: 12px; }
+.nxag-lead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.nxag-lead b { font-size: 44px; font-weight: 200; letter-spacing: -0.03em; line-height: 1; font-variant-numeric: tabular-nums; }
+.nxag-lead span { font-size: 14.5px; color: var(--nx-soft); }
+.nxag-lead span.crit { color: var(--nx-crit); }
+.nasx .nxag-os { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) 40px; }
+.nxag-os .l { font-size: 14.5px; line-height: 1.35; overflow-wrap: anywhere; }
+.nxag-os .l small { display: block; font-size: 13px; color: var(--nx-muted); }
+.nxag-os .l small.eos { color: var(--nx-crit); }
+.nxag-bar { display: flex; gap: 2px; height: 10px; }
+.nxag-bar i { height: 100%; border-radius: 3px; background: var(--nx-inv); }
+.nxag-bar i.off { background: rgb(var(--nx-w) / 0.22); }
+.nxag-hw { display: grid; gap: 0; }
+.nasx .nxag-hwb { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; width: calc(100% + 24px); margin-inline: -12px; padding: 12px; border-radius: 14px; text-align: left; transition: background 0.2s; }
+.nasx .nxag-hwb:is(:hover, [aria-pressed="true"]) { background: rgb(var(--nx-w) / 0.055); }
+.nxag-hwb .hh { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 14px; font-size: 14.5px; }
+.nxag-hwb .hh small { font-size: 13px; color: var(--nx-muted); }
+.nxag-hwb .hh .c { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.nxag-hwb .hh .c.bad { color: var(--nx-crit); }
+.nxag-plot { position: relative; height: 26px; }
+.nxag-plot .trk { position: absolute; inset: 9px 0 auto; height: 8px; border-radius: 99px; background: rgb(var(--nx-w) / 0.1); overflow: hidden; }
+.nxag-plot .trk i { position: absolute; inset: 0 auto 0 0; background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--nx-crit) 55%, transparent) 0 3px, transparent 3px 7px); }
+.nxag-plot u { position: absolute; top: 2px; width: 2px; height: 22px; margin-left: -1px; border-radius: 2px; background: var(--nx-text); }
+.nxag-plot b { position: absolute; top: 6px; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: var(--nx-inv); box-shadow: 0 0 0 2px var(--nx-surface); }
+.nxag-plot b.bad { background: var(--nx-crit); }
+.nxag-scale { position: relative; height: 20px; font-size: 13px; color: var(--nx-muted); }
+.nxag-scale span { position: absolute; top: 0; white-space: nowrap; }
+.nxag-scale span.m { transform: translateX(-50%); color: var(--nx-soft); }
+.nxag-scale span:last-child { right: 0; }
+.nxag-ram { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: flex-end; }
+.nxag-ram div { display: grid; gap: 4px; }
+.nxag-ram small { font-size: 13px; color: var(--nx-muted); white-space: nowrap; }
+.nxag-ram .lim { align-self: stretch; width: 2px; border-radius: 2px; background: var(--nx-text); }
+
+@container nxag (max-width: 940px) {
+  .nxag-top, .nxag-two, .nxag .nxag-att { grid-template-columns: minmax(0, 1fr); }
+  .nxag-ad { border-left: 0; border-top: 1px solid var(--nx-line); }
+  .nxag-now { padding-top: 0; }
+}
+@container nxag (max-width: 560px) {
+  .nxag .nx-card { padding: 20px; }
+  .nxag-al, .nxag-ad { padding: 20px; }
+  .nxag-cov { grid-template-columns: minmax(0, 1fr); padding: 16px 20px; }
+  .nxag-lks { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .nxag-lk { justify-content: space-between; }
+  .nasx .nxag-tier { grid-template-columns: minmax(0, 1fr) auto; }
+  .nxag-tier .nxag-cells { grid-column: 1 / -1; grid-row: 2; }
+  .nxag-tier.z { min-height: 44px; }
+  .nasx .nxag-chk { grid-template-columns: minmax(0, 1fr) 44px 16px; }
+  .nxag-chk .nxag-meter { grid-column: 1 / -1; grid-row: 2; }
+  .nasx .nxag-dv { grid-template-columns: minmax(0, 1fr) auto 16px; padding: 8px 0; }
+  .nxag-dv .v { grid-column: 1 / 3; grid-row: 2; }
+  .nxag-dv .nxag-ic { grid-row: 1 / span 2; grid-column: 3; }
+  .nasx .nxag-os { grid-template-columns: minmax(0, 1fr) 40px; }
+  .nxag-os .nxag-bar { grid-column: 1 / -1; grid-row: 2; }
+  .nxag-hosts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .nxag-host b { overflow-wrap: anywhere; }
+}
+/*__NXAG_END__*/
+</style>
+
+<div class="nasx mk">
+  <div class="mk-bar">
+    <p><b style="color:var(--nx-info)">แบบ A</b> · <b>สัญญาณชีพ</b> — บนสุดบอกว่าตัวเลขทั้งหน้านี้พูดถึงกี่เครื่องจากทะเบียน · ตอนนี้รายงานตัวกี่เครื่อง และเครื่องที่เงียบ เงียบมานานแค่ไหน (1 ช่อง = 1 เครื่อง) · "ต้องจัดการ" กดข้อซ้ายแล้วเห็นเครื่องทางขวา · ท้ายหน้าเป็นข้อมูลวางแผน</p>
+    <div class="mk-ctl">
+      <div class="nx-seg" role="group" aria-label="ข้อมูล"><button type="button" id="d-real" aria-pressed="true">ข้อมูลจริงตอนนี้ (17 เครื่อง)</button><button type="button" id="d-demo" aria-pressed="false">ตัวอย่างเมื่อติดตั้งครบ 188 เครื่อง</button></div>
+      <div class="nx-seg" role="group" aria-label="โหมดสี"><button type="button" id="m-light" aria-pressed="false">สว่าง</button><button type="button" id="m-dark" aria-pressed="true">มืด</button></div>
+      <div class="nx-seg" role="group" aria-label="กรอบแอป"><button type="button" id="fr" aria-pressed="false">ดูในกรอบแอป (เมนู 272px)</button></div>
+    </div>
+  </div>
+  <div class="mk-frame" id="frame">
+    <aside class="mk-side" aria-hidden="true">แถบเมนูของแอป<br>(กว้าง 272px)</aside>
+    <div class="mk-bg">
+      <div class="mk-tabs" aria-hidden="true"><span class="on">ภาพรวม</span><span>รายการเครื่อง</span><span>ความคืบหน้าติดตั้ง</span><span>ผูกเครื่อง</span><span>การเปลี่ยนแปลงล่าสุด</span><span>Blacklist / EDR Settings</span></div>
+      <div class="nxag"><div class="nxag-wrap nx-enter" id="page"></div></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id),R=document.documentElement,esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const IC='<svg class="nxag-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
+const CUR="1.7.4",BAT_MIN=70,RAM_MIN=8;
+/* ข้อมูลจริง อ่านจากระบบ 7 ต.ค. 2569 20:13 น. — h ชื่อเครื่อง · os/rel · eos หมดการสนับสนุน · wg/og Windows/Office แท้ (null = ไม่ทราบ) · edr · pd วันตั้งแต่แพตช์ล่าสุด · hb นาทีตั้งแต่ heartbeat ล่าสุด
+   sd วันตั้งแต่สแกนเต็ม · v รุ่น Agent · reg ผูกทะเบียนแล้ว · ty ประเภท · ram GB · bat % สุขภาพแบต (undefined = ไม่มีแบต, null = อ่านไม่ได้) */
+const REAL=[
+{h:"DESKTOP-ODLSGF8",os:"Windows 10 Pro",eos:1,wg:true,og:null,edr:0,pd:27,hb:1204,sd:2,v:CUR,reg:0,ty:"โน้ตบุ๊ก",ram:20,bat:22},
+{h:"LAPTOP-JDOUOQQ4",os:"Windows 11 Home Single Language",eos:0,wg:true,og:false,edr:0,pd:12,hb:15914,sd:11,v:CUR,reg:0,ty:"โน้ตบุ๊ก",ram:16,bat:91},
+{h:"NB-50-02",os:"Windows 11 Pro",eos:0,wg:true,og:true,edr:1,pd:47,hb:5913,sd:16,v:CUR,reg:1,ty:"โน้ตบุ๊ก",ram:8,bat:51},
+{h:"NB-50-03",os:"Windows 11 Pro",eos:1,wg:true,og:null,edr:1,pd:285,hb:6,sd:0,v:CUR,reg:1,ty:"โน้ตบุ๊ก",ram:8,bat:78},
+{h:"NB-81-19",os:"Windows 10 Home Single Language",eos:1,wg:true,og:false,edr:0,pd:28,hb:30307,sd:21,v:CUR,reg:1,ty:"โน้ตบุ๊ก",ram:4,bat:68},
+{h:"NB-81-20",os:"Windows 10 Home Single Language",eos:1,wg:true,og:null,edr:0,pd:1038,hb:30982,sd:23,v:CUR,reg:1,ty:"โน้ตบุ๊ก",ram:4,bat:null},
+{h:"NB-81-21",os:"Windows 10 Home Single Language",eos:1,wg:true,og:null,edr:0,pd:1038,hb:30227,sd:23,v:CUR,reg:1,ty:"โน้ตบุ๊ก",ram:4,bat:null},
+{h:"NB-81-22",os:"Windows 10 Home Single Language",eos:1,wg:true,og:false,edr:0,pd:22,hb:3283,sd:2,v:CUR,reg:1,ty:"โน้ตบุ๊ก",ram:4,bat:66},
+{h:"PC-22-02",os:"Windows 10 Pro",eos:1,wg:true,og:true,edr:1,pd:217,hb:172,sd:0,v:CUR,reg:1,ty:"PC",ram:24},
+{h:"PC-40-11",os:"Windows 11 Home Single Language",eos:0,wg:true,og:false,edr:0,pd:21,hb:17,sd:0,v:CUR,reg:1,ty:"PC",ram:32},
+{h:"PC-50-01",os:"Windows 10 Pro",eos:1,wg:true,og:true,edr:1,pd:28,hb:18,sd:0,v:CUR,reg:1,ty:"PC",ram:16},
+{h:"PC-50-05",os:"Windows 11 Home Single Language",eos:0,wg:true,og:false,edr:0,pd:22,hb:15,sd:0,v:CUR,reg:1,ty:"PC",ram:16},
+{h:"PC-50-23",os:"Windows 11 Home Single Language",eos:0,wg:true,og:false,edr:0,pd:37,hb:17679,sd:36,v:CUR,reg:1,ty:"AIO",ram:16},
+{h:"PC-50-32",os:"Windows 11 Home Single Language",eos:0,wg:true,og:false,edr:0,pd:16,hb:189,sd:1,v:CUR,reg:1,ty:"AIO",ram:16},
+{h:"PC-50-34",os:"Windows 11 Home",eos:0,wg:false,og:false,edr:1,pd:22,hb:0,sd:0,v:CUR,reg:1,ty:"PC",ram:32},
+{h:"PC-CLICKUP",os:"Windows 11 Pro",eos:0,wg:true,og:false,edr:1,pd:216,hb:17,sd:0,v:CUR,reg:1,ty:"PC",ram:32},
+{h:"RATCHANON-PC",os:"Windows 10 Pro",eos:1,wg:true,og:null,edr:0,pd:null,hb:61852,sd:50,v:"1.0.0",reg:0,ty:"ไม่ทราบประเภท",ram:48}];
+/* เครื่องรายงานตัวรายชั่วโมง 72 ชม. (ชั่วโมงแรก = 4 ต.ค. 21:00 น. เวลาไทย) — ชั่วโมงที่ยังไม่จบไม่นับ */
+const REAL_S=[0,0,0,1,0,0,0,0,0,0,0,4,7,7,5,6,6,6,6,6,6,6,5,5,5,4,4,4,4,4,4,4,4,4,5,6,6,6,6,6,6,6,6,6,5,4,4,4,5,5,5,5,4,4,4,4,4,4,4,7,7,7,7,6,7,7,7,8,8,6,6];
+/* ข้อมูลสมมติ ใช้ดูหน้าตาเมื่อติดตั้งครบทั้งทะเบียน */
+function demo(){let s=7;const r=()=>(s=(s*16807)%2147483647)/2147483647,out=[];const OS=[["Windows 11 Pro",0],["Windows 11 Home Single Language",0],["Windows 10 Pro",1],["Windows 10 Home Single Language",1],["Windows 11 Home",0]];
+ for(let i=0;i<188;i++){const nb=r()<.32,dep=[10,11,21,22,31,33,40,50,60,81,90][Math.floor(r()*11)],o=OS[Math.floor(r()*r()*5)],t=r();
+  out.push({h:(nb?"NB-":"PC-")+dep+"-"+String(1+Math.floor(r()*40)).padStart(2,"0"),os:o[0],eos:o[1],wg:r()>.04,og:r()>.2,edr:r()>.12?1:0,pd:r()<.1?61+Math.floor(r()*300):Math.floor(r()*40),
+   hb:t<.71?Math.floor(r()*40):t<.86?60+Math.floor(r()*1300):t<.9?1500+Math.floor(r()*1300):t<.93?2900+Math.floor(r()*1300):4400+Math.floor(r()*40000),sd:Math.floor(r()*9),v:r()>.06?CUR:"1.7.2",reg:r()>.03?1:0,ty:nb?"โน้ตบุ๊ก":r()<.2?"AIO":"PC",ram:[4,8,8,8,16,16,16,32][Math.floor(r()*8)],bat:nb?(r()<.4?null:30+Math.floor(r()*70)):undefined,bl:r()<.02})}
+ return out}
+const DEMO=demo(),DEMO_S=REAL_S.map((v,i)=>{const hr=(21+i)%24;return Math.round((hr>=8&&hr<18?128:hr>=6&&hr<21?70:22)+Math.sin(i*1.7)*6)});
+let D=REAL,S=REAL_S,REG=192,tier="d4",chk=null,os="auto",hw="bat",more=false,drawn=false;
+const tierOf=d=>d.hb==null?"d4":d.hb<45?"on":d.hb<1440?"u24":d.hb<2880?"d2":d.hb<4320?"d3":"d4";
+const TIERS=[["on","ออนไลน์","รายงานตัวภายใน 45 นาที"],["u24","เงียบไม่ถึง 24 ชม.","เงียบไม่ถึง 24 ชม."],["d2","เงียบ 24–48 ชม.","เงียบ 24–48 ชม."],["d3","เงียบ 48–72 ชม.","เงียบ 48–72 ชม."],["d4","เงียบเกิน 72 ชม.","เงียบเกิน 72 ชม."]];
+const ago=m=>m==null?"ไม่เคยรายงาน":m<1?"เมื่อครู่":m<60?m+" นาทีที่แล้ว":m<1440?Math.floor(m/60)+" ชม.ที่แล้ว":Math.floor(m/1440)+" วันที่แล้ว";
+const sil=m=>m<60?m+" นาที":m<1440?Math.floor(m/60)+" ชม.":Math.floor(m/1440)+" วัน";
+const st=d=>d.hb<45?'<span class="nxag-st on">ออนไลน์</span>':'<span class="nxag-st">เงียบ '+sil(d.hb)+'</span>';
+const CHECKS=[
+ {k:"edr",t:"ไม่มี EDR ติดตั้ง",d:"เครื่องที่ไม่พบโปรแกรมป้องกัน",a:"ติดตั้ง EDR ให้เครื่องเหล่านี้",f:d=>!d.edr,v:()=>"ไม่พบ EDR"},
+ {k:"lic",t:"Windows / Office ไม่แท้",d:"สถานะลิขสิทธิ์ที่เครื่องรายงาน",a:"ตรวจคีย์และเปิดใช้งานให้ถูกต้อง",f:d=>d.wg===false||d.og===false,v:d=>[d.wg===false&&"Windows",d.og===false&&"Office"].filter(Boolean).join(" และ ")+" ไม่แท้"},
+ {k:"patch",t:"ค้างแพตช์เกิน 60 วัน",d:"ไม่ได้ติดตั้ง Windows Update นาน",a:"สั่ง Windows Update แล้วรอสแกนเต็มรอบถัดไป",f:d=>d.pd!=null&&d.pd>60,v:d=>"ไม่ได้อัปเดต "+d.pd.toLocaleString()+" วัน"},
+ {k:"bl",t:"พบซอฟต์แวร์ต้องสงสัย",d:"ตรงกับคำใน Blacklist",a:"ถอนโปรแกรม หรือแก้รายการ Blacklist ถ้าเป็นของที่อนุญาต",f:d=>d.bl,v:()=>"พบ 1 โปรแกรม"},
+ {k:"ver",t:"Agent เวอร์ชันเก่า",d:"ยังไม่ใช่รุ่นล่าสุด "+CUR,a:"เครื่องอัปเดตเองเมื่อออนไลน์ ถ้าเงียบนานต้องติดตั้งใหม่",f:d=>d.v!==CUR,v:d=>"รุ่น "+d.v+" → "+CUR}];
+const byReach=(a,b)=>a.hb-b.hb;
+const host=(d,sub,c)=>'<a class="nxag-host" href="#"'+(c?' style="--c:'+c+'"':'')+'><b>'+esc(d.h)+'</b><small>'+sub+'</small></a>';
+function hosts(list,sub,cap,tone){cap=cap||12;const sh=list.slice(0,cap);return '<div class="nxag-hosts">'+sh.map(d=>host(d,sub(d),tone&&tone(d))).join("")+(list.length>cap?'<a class="nxag-more" href="#">อีก '+(list.length-cap)+' เครื่อง ในรายการเครื่อง'+IC+'</a>':'')+'</div>'}
+function page(){
+ const N=D.length,T=Object.fromEntries(TIERS.map(t=>[t[0],D.filter(d=>tierOf(d)===t[0]).sort((a,b)=>b.hb-a.hb)])),on=T.on.length,dense=N>60;
+ const inst=D.filter(d=>d.reg).length,unreg=N-inst,pct=Math.round(inst/REG*100);
+ if(!T[tier].length)tier=TIERS.slice().reverse().find(t=>T[t[0]].length)[0];
+ const peak=Math.max(...S),lowT=TIERS.find(t=>t[0]===tier);
+ /* แถวบน */
+ const top='<div class="nxag-top"><section class="nxag-now" aria-label="สถานะตอนนี้"><div class="nx-hero"><p class="nx-k">รายงานตัวอยู่ตอนนี้</p><p class="nx-num"><b>'+on+'</b><span>จาก '+N+' เครื่อง</span></p><p class="nx-sub"><span>เงียบอยู่ <b>'+(N-on)+'</b> เครื่อง</span>'+(T.d4.length?'<span style="color:var(--nx-crit)">เกิน 72 ชม. '+T.d4.length+' เครื่อง</span>':'')+'</p></div>'
+  +'<div class="nxag-hb"><h2><span>เครื่องที่รายงานตัว ย้อนหลัง 72 ชม.</span><b>สูงสุด '+peak+' เครื่อง</b></h2><svg id="hb" role="img" aria-label="กราฟจำนวนเครื่องที่รายงานตัวรายชั่วโมงย้อนหลัง 72 ชั่วโมง สูงสุด '+peak+' จาก '+N+' เครื่อง"></svg><div class="nxag-ax" id="hbx" aria-hidden="true"></div></div></section>'
+  +'<section class="nx-card nxag-sil"><div class="nxag-ch"><h2>เงียบมานานแค่ไหน</h2><span>1 ช่อง = 1 เครื่อง · กดแถวเพื่อดูชื่อเครื่อง</span></div><div>'
+  +TIERS.map(([k,l])=>{const n=T[k].length;return '<button type="button" class="nxag-tier'+(n?"":" z")+'" data-tier="'+k+'" aria-pressed="'+(tier===k)+'"'+(n?"":" disabled")+'><span class="l">'+l+'</span><span class="nxag-cells'+(dense?" dense":"")+'" aria-hidden="true">'+(n?T[k].map(()=>'<i class="'+(k==="on"?"":k)+'"></i>').join(""):'<i class="none"></i>')+'</span><span class="n">'+n+'<small>เครื่อง</small></span></button>'}).join("")
+  +'</div><div class="nxag-pick"><p class="ph"><b>'+lowT[2]+' · '+T[tier].length+' เครื่อง</b><small>'+(tier==="on"?"เรียงตามชื่อ":"เงียบนานสุดขึ้นก่อน")+'</small></p>'+hosts(tier==="on"?T.on.slice().sort((a,b)=>a.h.localeCompare(b.h)):T[tier],d=>tier==="on"?d.ty:"ล่าสุด "+ago(d.hb),dense?8:12)+'</div></section></div>';
+ /* ต้องจัดการ */
+ const C=CHECKS.map(c=>({...c,list:D.filter(c.f).sort(byReach)})),bad=C.filter(c=>c.list.length).sort((a,b)=>b.list.length-a.list.length),good=C.filter(c=>!c.list.length);
+ if(!bad.find(c=>c.k===chk))chk=bad[0]&&bad[0].k;const cur=bad.find(c=>c.k===chk),cap=8;
+ const att='<section class="nx-card nxag-att" aria-label="ต้องจัดการ"><div class="nxag-al"><div class="nxag-ch"><h2>ต้องจัดการ</h2><span>'+bad.length+' ข้อ · กดข้อเพื่อดูเครื่อง</span></div>'
+  +bad.map(c=>'<button type="button" class="nxag-chk" data-chk="'+c.k+'" aria-pressed="'+(chk===c.k)+'"><span class="q">'+c.t+'<small>'+c.d+'</small></span><span class="nxag-meter" role="img" aria-label="'+c.list.length+' จาก '+N+' เครื่อง"><i style="width:'+c.list.length/N*100+'%"></i></span><span class="c">'+c.list.length+'</span>'+IC+'</button>').join("")
+  +'<p class="nxag-okline">ไม่พบ: '+[...good.map(c=>c.t.replace("พบ","")),"การเปลี่ยนแปลงระดับ critical ใน 7 วัน"].join(" · ")+'</p></div>'
+  +(cur?'<div class="nxag-ad"><p class="ph"><b>'+cur.t+'</b><small>'+cur.list.length+' จาก '+N+' เครื่อง · ออนไลน์อยู่ '+cur.list.filter(d=>d.hb<45).length+'</small></p><p class="do"><small>สิ่งที่ต้องทำ</small>'+cur.a+'</p>'
+   +cur.list.slice(0,more?40:cap).map(d=>'<a class="nxag-dv" href="#" aria-label="เปิดเครื่อง '+esc(d.h)+'"><b>'+esc(d.h)+'</b><span class="v">'+cur.v(d)+'</span>'+st(d)+IC+'</a>').join("")
+   +(cur.list.length>cap?(more&&cur.list.length>40?'<a class="nxag-all" href="#">ดูทั้ง '+cur.list.length+' เครื่องในรายการเครื่อง'+IC+'</a>':more?'':'<button type="button" class="nxag-all" data-more>แสดงอีก '+(Math.min(cur.list.length,40)-cap)+' เครื่อง</button>'):'')+'</div>':'<div class="nxag-ad"><p class="nxag-okline">ไม่มีข้อที่ต้องจัดการ</p></div>')+'</section>';
+ /* Windows */
+ const G=[...new Set(D.map(d=>d.os))].map(n=>{const l=D.filter(d=>d.os===n);return{n,l,on:l.filter(d=>d.hb<45).length,eos:l.filter(d=>d.eos).length}}).sort((a,b)=>b.l.length-a.l.length),mx=G[0].l.length,eosN=D.filter(d=>d.eos).length;
+ if(os==="auto")os=(G.find(g=>g.eos)||G[0]).n;const og=G.find(g=>g.n===os);
+ const win='<section class="nx-card"><div class="nxag-ch"><h2>Windows ที่ใช้อยู่</h2><span>แถบเข้ม = ออนไลน์อยู่</span></div><p class="nxag-lead"><b>'+eosN+'</b><span class="'+(eosN?"crit":"")+'">จาก '+N+' เครื่อง หมดการสนับสนุนแล้ว</span></p><div style="display:grid;align-content:start"><div>'
+  +G.map(g=>'<button type="button" class="nxag-os" data-os="'+esc(g.n)+'" aria-pressed="'+(os===g.n)+'"><span class="l">'+esc(g.n)+(g.eos?'<small class="eos">หมดการสนับสนุน'+(g.eos===g.l.length?"":" "+g.eos+" เครื่อง")+'</small>':'<small>ยังได้รับการสนับสนุน</small>')+'</span><span class="nxag-bar" role="img" aria-label="ออนไลน์ '+g.on+' เงียบ '+(g.l.length-g.on)+'" style="width:'+g.l.length/mx*100+'%">'+(g.on?'<i style="flex:'+g.on+'"></i>':'')+(g.l.length-g.on?'<i class="off" style="flex:'+(g.l.length-g.on)+'"></i>':'')+'</span><span class="n">'+g.l.length+'</span></button>').join("")
+  +'</div>'+(og?'<div class="nxag-pick" style="margin-top:12px"><p class="ph"><b>'+esc(og.n)+' · '+og.l.length+' เครื่อง</b><small>ออนไลน์ '+og.on+'</small></p>'+hosts(og.l.slice().sort(byReach),d=>d.hb<45?"ออนไลน์":"เงียบ "+sil(d.hb),8)+'</div>':'')+'</div></section>';
+ /* ฮาร์ดแวร์ */
+ const wb=D.filter(d=>d.bat!==undefined),rd=wb.filter(d=>d.bat!=null),bb=rd.filter(d=>d.bat<BAT_MIN).sort((a,b)=>a.bat-b.bat),unr=wb.length-rd.length;
+ const rg=[...new Set(D.map(d=>d.ram))].sort((a,b)=>a-b).map(g=>[g,D.filter(d=>d.ram===g)]),rb=D.filter(d=>d.ram<RAM_MIN).sort(byReach);
+ const stale=d=>d.sd>=7?" · ข้อมูล "+d.sd+" วันที่แล้ว":"";
+ const hwp=hw==="bat"?'<p class="ph"><b>สุขภาพแบตต่ำกว่า '+BAT_MIN+'% · '+bb.length+' เครื่อง</b><small>แย่สุดขึ้นก่อน</small></p>'+(bb.length?hosts(bb,d=>"เหลือ "+d.bat+"%"+stale(d),8):'<p class="nxag-okline">ไม่มีเครื่องที่ต่ำกว่าเกณฑ์</p>')
+  :'<p class="ph"><b>RAM ต่ำกว่า '+RAM_MIN+' GB · '+rb.length+' เครื่อง</b><small>นับทุกประเภทเครื่อง</small></p>'+(rb.length?hosts(rb,d=>d.ram+" GB · "+d.ty+stale(d),8):'<p class="nxag-okline">ไม่มีเครื่องที่ต่ำกว่าเกณฑ์</p>');
+ const hwc='<section class="nx-card"><div class="nxag-ch"><h2>สุขภาพฮาร์ดแวร์</h2><span>ข้อมูลสำหรับตั้งงบ ไม่ใช่งานวันนี้</span></div><div class="nxag-hw">'
+  +'<button type="button" class="nxag-hwb" data-hw="bat" aria-pressed="'+(hw==="bat")+'"><span class="hh"><span>สุขภาพแบตเตอรี่<small> · 1 จุด = 1 เครื่อง</small></span><span class="c'+(bb.length?" bad":"")+'">ต่ำกว่าเกณฑ์ '+bb.length+' เครื่อง</span></span>'
+  +'<span class="nxag-plot" role="img" aria-label="สุขภาพแบตของ '+rd.length+' เครื่องที่อ่านค่าได้ ต่ำกว่า '+BAT_MIN+'% '+bb.length+' เครื่อง"><span class="trk"><i style="width:'+BAT_MIN+'%"></i></span><u style="left:'+BAT_MIN+'%"></u>'+rd.map(d=>'<b class="'+(d.bat<BAT_MIN?"bad":"")+'" style="left:'+d.bat+'%"></b>').join("")+'</span>'
+  +'<span class="nxag-scale" aria-hidden="true"><span>0%</span><span class="m" style="left:'+BAT_MIN+'%">เกณฑ์ '+BAT_MIN+'%</span><span>100%</span></span>'
+  +'<span class="hh"><small>อ่านค่าได้ '+rd.length+' จาก '+wb.length+' เครื่องที่มีแบต'+(unr?' · อีก '+unr+' เครื่องเฟิร์มแวร์ไม่รายงานค่า (ไม่นับว่าปกติ)':'')+'</small></span></button>'
+  +'<button type="button" class="nxag-hwb" data-hw="ram" aria-pressed="'+(hw==="ram")+'"><span class="hh"><span>RAM ที่ติดตั้ง<small> · 1 ช่อง = 1 เครื่อง</small></span><span class="c'+(rb.length?" bad":"")+'">ต่ำกว่าเกณฑ์ '+rb.length+' เครื่อง</span></span>'
+  +'<span class="nxag-ram">'+rg.map(([g,l],i)=>(i&&g>=RAM_MIN&&rg[i-1][0]<RAM_MIN?'<span class="lim" title="เกณฑ์ '+RAM_MIN+' GB"></span>':'')+'<div><span class="nxag-cells'+(dense?" dense":"")+'" aria-hidden="true" style="max-width:'+(dense?132:200)+'px">'+l.map(()=>'<i class="'+(g<RAM_MIN?"bad":"")+'"></i>').join("")+'</span><small>'+g+' GB · '+l.length+'</small></div>').join("")+'</span>'
+  +'<span class="hh"><small>เส้นตั้ง = เกณฑ์ '+RAM_MIN+' GB · เกณฑ์ทั้งสองตั้งได้ในแท็บ Settings</small></span></button></div>'
+  +'<div class="nxag-pick">'+hwp+'</div></section>';
+ return '<header class="nxag-head"><div><h1>Agent Computers</h1><p>เครื่องคอมพิวเตอร์ที่รายงานตัวเข้าระบบเอง · ออนไลน์ = มี heartbeat ภายใน 45 นาที</p></div></header>'
+  +'<section class="nxag-cov" aria-label="ความครอบคลุมของ Agent"><div><p class="t"><span>ติดตั้ง Agent แล้ว <b>'+inst+'</b> จาก <b>'+REG+'</b> เครื่องในทะเบียน</span><small>'+pct+'% · ตัวเลขในหน้านี้มาจากเครื่องที่ติดตั้งแล้วเท่านั้น</small></p><span class="nxag-meter" role="img" aria-label="ติดตั้งแล้ว '+pct+'%"><i style="width:'+inst/REG*100+'%"></i></span></div>'
+  +'<div class="nxag-lks">'+(REG-inst?'<a class="nxag-lk" href="#"><span>ยังไม่ติดตั้ง <b>'+(REG-inst)+'</b> เครื่อง</span>'+IC+'</a>':'')+(unreg?'<a class="nxag-lk" href="#"><span>รายงานตัวแล้วแต่ยังไม่ผูกทะเบียน <b>'+unreg+'</b> เครื่อง</span>'+IC+'</a>':'')+'</div></section>'
+  +top+att+'<div class="nxag-two">'+win+hwc+'</div>'}
+/* กราฟ: วัดความกว้างจริงแล้ววาด 1:1 (ตัวหนังสือแกนเป็น HTML ขนาดคงที่) */
+function chart(){const el=$("hb");if(!el)return;const W=el.clientWidth,H=116,pt=8,N=D.length,mx=Math.max(N,...S),x=i=>i*W/(S.length-1),y=v=>pt+(H-pt-1)*(1-v/mx);
+ const ln=S.map((v,i)=>(i?"L":"M")+x(i).toFixed(1)+" "+y(v).toFixed(1)).join(" "),mid=S.map((_,i)=>i).filter(i=>(21+i)%24===0);
+ el.setAttribute("viewBox","0 0 "+W+" "+H);
+ el.innerHTML='<defs><linearGradient id="nxag-g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--nx-text);stop-opacity:.2"/><stop offset="1" style="stop-color:var(--nx-text);stop-opacity:0"/></linearGradient></defs>'
+  +'<line class="cap" x1="0" x2="'+W+'" y1="'+y(N)+'" y2="'+y(N)+'"/><line class="gd" x1="0" x2="'+W+'" y1="'+(H-.5)+'" y2="'+(H-.5)+'"/>'+mid.map(i=>'<line class="gd" x1="'+x(i)+'" x2="'+x(i)+'" y1="'+pt+'" y2="'+H+'"/>').join("")
+  +'<path class="ar" d="'+ln+' L'+W+' '+H+' L0 '+H+' Z"/><path class="ln" d="'+ln+'"/><circle class="pt" r="3.5" cx="'+(W-1)+'" cy="'+y(S[S.length-1])+'"/>';
+ const DN=["อา.","จ.","อ.","พ.","พฤ.","ศ.","ส."];
+ $("hbx").innerHTML=mid.map((i,k)=>'<span style="left:'+(x(i)+6)+'px">'+DN[(1+k)%7]+" "+(5+k)+" ต.ค."+'</span>').join("")+'<span>ตอนนี้</span>'}
+function render(){const y=window.scrollY,p=$("page");p.innerHTML=page();if(drawn)[...p.children].forEach(c=>c.classList.add("nx-still"));drawn=true;chart();window.scrollTo(0,y)}
+$("page").addEventListener("click",e=>{const b=e.target.closest("button");
+ if(b){if(b.dataset.tier)tier=b.dataset.tier;else if(b.dataset.chk){chk=b.dataset.chk;more=false}else if(b.dataset.os)os=os===b.dataset.os?null:b.dataset.os;else if(b.dataset.hw)hw=b.dataset.hw;else if("more" in b.dataset)more=true;render();return}
+ if(e.target.closest("a"))e.preventDefault()});
+const setData=d=>{D=d==="demo"?DEMO:REAL;S=d==="demo"?DEMO_S:REAL_S;tier="d4";chk=null;os="auto";more=false;$("d-real").setAttribute("aria-pressed",d!=="demo");$("d-demo").setAttribute("aria-pressed",d==="demo");render()};
+$("d-real").onclick=()=>setData("real");$("d-demo").onclick=()=>setData("demo");
+const setMode=dark=>{R.classList.toggle("dark",dark);$("m-dark").setAttribute("aria-pressed",dark);$("m-light").setAttribute("aria-pressed",!dark)};
+$("m-dark").onclick=()=>setMode(true);$("m-light").onclick=()=>setMode(false);
+$("fr").onclick=()=>{const on=$("frame").classList.toggle("on");$("fr").setAttribute("aria-pressed",on);chart()};
+new ResizeObserver(()=>chart()).observe($("page"));
+setMode(true);render();
+</script>
