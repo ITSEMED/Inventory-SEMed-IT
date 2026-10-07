@@ -1,5 +1,5 @@
 /**
- * ชนิดข้อมูล + ป้ายของ "แหล่งนับ seat" — ไม่มี `server-only` เพราะทั้งหน้า client (SamTable)
+ * ชนิดข้อมูล + ป้ายของ "แหล่งนับ seat" — ไม่มี `server-only` เพราะทั้งหน้า client (SoftwareNxView)
  * และฝั่ง server ใช้ร่วมกัน ส่วนตัว query อยู่ที่ seat-usage.ts (server-only)
  */
 /** "manual" = ที่นั่งที่บันทึกมือ (LicenseManualSeat) เช่น mailbox ส่วนกลางของแผนก — ไม่ใช่คนและไม่ใช่เครื่อง */

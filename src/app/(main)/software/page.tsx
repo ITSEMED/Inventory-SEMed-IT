@@ -1,13 +1,20 @@
 export const dynamic = "force-dynamic";
 
-import { daysUntil } from "@/lib/utils";
+import { daysUntil, formatDate, todayISOInThailand } from "@/lib/utils";
 import { prisma } from "@/lib/prisma";
-import { TopBar } from "@/components/layout/topbar";
+import { PageShell } from "@/components/layout/page-shell";
 import { SoftwareSubnav } from "@/components/layout/module-subnavs";
+import { NxFx } from "@/components/nx/nx-fx";
+import { nxFontVars } from "@/styles/nx-fonts";
 import { getSignedUrls } from "@/lib/media";
 import { loadSeatConsumers } from "@/lib/software/seat-usage";
-import { SamTable } from "./sam-table";
-import type { SamLicenseRow } from "./sam-table";
+import { SEAT_SOURCE_LABEL } from "@/lib/software/seat-source";
+import { annualCost, costBase, BILLING_CYCLE_TH } from "@/lib/software/annual-cost";
+import { groupLicensePlans, isExpiring } from "@/lib/software/license-view.pure";
+import { SoftwareNxView, type LicenseCard } from "@/components/software/software-nx-view";
+
+/** คอลัมน์ @db.Date เก็บเป็นเที่ยงคืน UTC ของวันนั้น — ตัดเอาส่วนวันที่ตรง ๆ ได้ (ไม่ใช่การหา "วันนี้") */
+const dateISO = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
 
 export default async function SoftwarePage() {
   const [licenses, departments, computers, consumersFor] = await Promise.all([
@@ -30,83 +37,105 @@ export default async function SoftwarePage() {
     loadSeatConsumers(),
   ]);
 
-
   // sign logo URLs in batch
   const logoPaths = licenses.map((l) => l.logoUrl).filter((v): v is string => !!v);
   const signed = await getSignedUrls(logoPaths);
+  const todayISO = todayISOInThailand();
 
-  const computerById = new Map(computers.map((c) => [c.id, c]));
-
-  const rows: SamLicenseRow[] = licenses.map((lic) => {
-    const seatConsumers = consumersFor(lic.id, lic.seatSource);
-    const assignedAssetInfo = lic.assignedAsset != null ? computerById.get(lic.assignedAsset) ?? null : null;
-    // consumersFor รวม LicenseManualSeat (mailbox ส่วนกลาง ฯลฯ) มาให้แล้วทุก seatSource รวมทั้ง null
-    // (เดิมบวก LicenseInstallation.length ด้วย แต่ตารางนั้นถูกถอดทิ้งแล้ว — ไม่เคยมีที่เขียนเลยตั้งแต่
-    // ต้น ใช้ LicenseManualSeat แทนมานานแล้ว ดู B(กลุ่มC) ใน vectorized-marinating-thimble.md)
-    const usedSeats = seatConsumers.length;
-
-    const daysToExpiry = daysUntil(lic.expiryDate);
-    const sincePurchase = daysUntil(lic.purchaseDate);
-    const daysSincePurchase = sincePurchase == null ? null : Math.max(0, -sincePurchase);
+  /**
+   * ลิขสิทธิ์ที่ซื้อหลายแผนในซับสคริปชันเดียว (M365 Basic + Standard) เป็นใบสิทธิ์ใบเดียว แผนย่อยเป็นแถวในใบ
+   * (ผู้ใช้มองว่าเป็น "ซอฟต์แวร์เดียวกัน" — 2569-09-01) อายุสิทธิ์ ผู้ขาย และสถานะยกเลิกยึดตามใบแม่
+   * รายละเอียดแยกตามแผน (ใครใช้ ราคาต่อแผน) ดูได้ที่หน้า /software/[id] ของใบแม่
+   */
+  const cards: LicenseCard[] = groupLicensePlans(licenses).map(({ parent, children }) => {
+    const members = [parent, ...children];
+    const multi = children.length > 0;
+    const plans = members.map((m) => {
+      const consumers = consumersFor(m.id, m.seatSource);
+      const price = m.purchasePrice != null ? Number(m.purchasePrice) : null;
+      const perSeat = m.pricePerSeat != null ? Number(m.pricePerSeat) : price != null && m.totalSeats ? price / m.totalSeats : null;
+      const cost = { pricePerSeat: m.pricePerSeat != null ? Number(m.pricePerSeat) : null, totalSeats: m.totalSeats, purchasePrice: price, billingCycle: m.billingCycle };
+      return {
+        id: m.id,
+        name: multi ? m.version?.trim() || (m.id === parent.id ? "แผนหลัก" : `แผน #${m.id}`) : "ที่นั่ง",
+        used: consumers.length,
+        total: m.totalSeats,
+        perSeatYear: perSeat == null ? null : m.billingCycle === "monthly" ? perSeat * 12 : m.billingCycle === "annual" ? perSeat : null,
+        yearly: annualCost(cost),
+        oneTime: m.billingCycle === "perpetual" ? costBase(cost) || null : null,
+        source: m.seatSource,
+        consumers,
+      };
+    });
+    const yearlyParts = plans.map((p) => p.yearly).filter((v): v is number => v != null);
+    const oneTimeParts = plans.map((p) => p.oneTime).filter((v): v is number => v != null);
+    const basis = [...new Set(plans.map((p) => (p.source ? SEAT_SOURCE_LABEL[p.source] ?? null : null)).filter((v): v is string => !!v))]
+      .map((s) => s.replace(/^นับจาก/, "")).join(" · ");
+    const keys = members.flatMap((m) => m.keys);
+    const name = parent.softwareName ?? `#${parent.id}`;
 
     return {
-      id: lic.id,
-      assetId: lic.assetId,
-      softwareName: lic.softwareName,
-      licenseType: lic.licenseType,
-      // ไม่ส่งค่าจริงไป client เลย (เข้ารหัสอยู่ก็จริง แต่ก็ไม่ควรอยู่ใน page props โดยไม่จำเป็น) —
-      // แค่บอกว่ามีคีย์ตั้งไว้แล้วหรือไม่ ดูค่าจริงต้องผ่าน revealSoftwareLicenseKey (secret:reveal)
-      hasLicenseKey: !!lic.licenseKey,
-      totalSeats: lic.totalSeats,
-      publisher: lic.publisher,
-      version: lic.version,
-      logoUrl: lic.logoUrl ? signed[lic.logoUrl] ?? null : null,
-      vendorName: lic.vendorName,
-      vendorContact: lic.vendorContact,
-      expiryDate: lic.expiryDate ? lic.expiryDate.toISOString() : null,
-      purchaseDate: lic.purchaseDate ? lic.purchaseDate.toISOString() : null,
-      purchasePrice: lic.purchasePrice != null ? Number(lic.purchasePrice) : null,
-      pricePerSeat: lic.pricePerSeat != null ? Number(lic.pricePerSeat) : null,
-      seatSource: lic.seatSource,
-      parentLicenseId: lic.parentLicenseId,
-      billingCycle: lic.billingCycle,
-      cancelledAt: lic.cancelledAt ? lic.cancelledAt.toISOString() : null,
-      notes: lic.notes,
-      departmentId: lic.departmentId,
-      department: lic.department ? { id: lic.department.id, name: lic.department.name } : null,
-      assignedAsset: lic.assignedAsset,
-      assignedAssetLabel: assignedAssetInfo
-        ? `${assignedAssetInfo.assetId}${assignedAssetInfo.deviceName ? ` — ${assignedAssetInfo.deviceName}` : ""}`
-        : null,
-      usedSeats,
-      daysToExpiry,
-      daysSincePurchase,
-      seatConsumers,
-      keys: lic.keys.map((k) => ({
+      id: parent.id,
+      cancelled: parent.cancelledAt != null,
+      startISO: dateISO(parent.purchaseDate),
+      endISO: dateISO(parent.expiryDate),
+      daysToExpiry: daysUntil(parent.expiryDate),
+      plans: plans.map(({ id, name: planName, used, total, perSeatYear }) => ({ id, name: planName, used, total, perSeatYear })),
+      yearly: yearlyParts.length ? yearlyParts.reduce((s, v) => s + v, 0) : null,
+      name,
+      optionLabel: `${name}${parent.version ? ` (${parent.version})` : ""}`,
+      logoUrl: parent.logoUrl ? signed[parent.logoUrl] ?? null : null,
+      publisher: parent.publisher,
+      licenseType: parent.licenseType,
+      cycleLabel: parent.billingCycle ? BILLING_CYCLE_TH[parent.billingCycle] ?? parent.billingCycle : null,
+      vendor: parent.vendorName,
+      startLabel: parent.purchaseDate ? formatDate(parent.purchaseDate) : null,
+      endLabel: parent.expiryDate ? formatDate(parent.expiryDate) : null,
+      oneTime: oneTimeParts.length ? oneTimeParts.reduce((s, v) => s + v, 0) : null,
+      basis: basis || null,
+      // ไม่ส่งค่าคีย์จริงไป client — ส่งแค่รูปปิดบัง ดูค่าจริงต้องผ่าน revealLicenseKey (secret:reveal)
+      keys: keys.map((k) => ({
         id: k.id,
         masked: k.keyMasked ?? "•••••",
         status: k.status as "available" | "assigned",
         assetId: k.asset?.assetId ?? null,
         deviceName: k.asset?.deviceName ?? null,
       })),
+      hasLegacyKey: members.some((m) => !!m.licenseKey),
+      seatLists: plans.filter((p) => p.source).map((p) => ({ plan: p.name, consumers: p.consumers })),
+      form: {
+        id: parent.id, softwareName: parent.softwareName, publisher: parent.publisher, version: parent.version,
+        licenseType: parent.licenseType, hasLicenseKey: !!parent.licenseKey, totalSeats: parent.totalSeats,
+        vendorName: parent.vendorName, vendorContact: parent.vendorContact, departmentId: parent.departmentId,
+        assignedAsset: parent.assignedAsset,
+        purchaseDate: parent.purchaseDate ? parent.purchaseDate.toISOString() : null,
+        expiryDate: parent.expiryDate ? parent.expiryDate.toISOString() : null,
+        purchasePrice: parent.purchasePrice != null ? Number(parent.purchasePrice) : null,
+        pricePerSeat: parent.pricePerSeat != null ? Number(parent.pricePerSeat) : null,
+        seatSource: parent.seatSource, parentLicenseId: parent.parentLicenseId, billingCycle: parent.billingCycle,
+        notes: parent.notes, logoUrl: parent.logoUrl ? signed[parent.logoUrl] ?? null : null,
+      },
+      hasChildren: multi,
     };
   });
 
   // ค่าประเภทลิขสิทธิ์ที่มีอยู่ (สำหรับ dropdown + พิมพ์เพิ่มใหม่ได้)
   const licenseTypes = Array.from(new Set(licenses.map((l) => l.licenseType).filter((v): v is string => !!v))).sort();
 
-  const expiringSoon = rows.filter((r) => r.cancelledAt == null && r.daysToExpiry !== null && r.daysToExpiry >= 0 && r.daysToExpiry <= 90).length;
+  const expiringSoon = cards.filter(isExpiring).length;
   const subtitle =
     expiringSoon > 0
-      ? `ทั้งหมด ${rows.length} รายการ · ใกล้หมดอายุ (90 วัน) ${expiringSoon} รายการ`
-      : `บริหารจัดการลิขสิทธิ์ซอฟต์แวร์ · ทั้งหมด ${rows.length} รายการ`;
+      ? `ทั้งหมด ${cards.length} รายการ · ใกล้หมดอายุ ${expiringSoon} รายการ`
+      : `บริหารจัดการลิขสิทธิ์ซอฟต์แวร์ · ทั้งหมด ${cards.length} รายการ`;
 
   return (
-    <div className="flex flex-col">
-      <TopBar title="Software Asset Management" subtitle={subtitle} />
-      {/* หน้านี้ยังไม่ได้ย้ายมาใช้ <PageShell> (SamTable คุม padding เอง) — จัดระยะให้ตรงกับ p-4/md:p-6 ของ PageShell */}
-      <div className="px-4 pt-4 md:px-6"><SoftwareSubnav /></div>
-      <SamTable licenses={rows} departments={departments} computers={computers} licenseTypes={licenseTypes} />
-    </div>
+    <PageShell subnav={<SoftwareSubnav />} title="Software Asset Management" subtitle={subtitle}>
+      <div className={nxFontVars}>
+        <div className="nasx">
+          <NxFx />
+          <SoftwareNxView cards={cards} todayISO={todayISO} departments={departments} computers={computers} licenseTypes={licenseTypes} />
+        </div>
+      </div>
+    </PageShell>
   );
 }

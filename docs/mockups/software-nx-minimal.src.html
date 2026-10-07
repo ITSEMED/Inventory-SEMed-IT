@@ -1,0 +1,249 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ลิขสิทธิ์ซอฟต์แวร์ nx</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* แบบ A "ที่นั่งกับวันต่ออายุ"
+   หน้านี้มีลิขสิทธิ์จริง 3 รายการ (Microsoft 365 สองแผน + Sangfor EPP) หน้าเดิมเป็นแดชบอร์ด 4 การ์ด + กราฟแท่ง + กราฟวงกลม + ตาราง 9 คอลัมน์
+   คนดูแลลิขสิทธิ์เปิดหน้านี้เพื่อถาม 3 อย่าง:
+     1. ต้องต่ออายุอะไร เมื่อไร เป็นเงินเท่าไร         → ตัวเลขพระเอก = วันที่เหลือถึงการต่ออายุครั้งถัดไป + แกน 12 เดือนข้างหน้าท้ายหน้า (เงินที่ต้องเตรียมรายเดือน)
+     2. ที่นั่งพอไหม เกินสิทธิ์หรือจ่ายเกินใช้หรือเปล่า    → ผังที่นั่ง 1 ช่อง = 1 ที่นั่ง แยกตามแผน · ที่นั่งว่างคิดเป็นเงินต่อปี
+     3. รายการไหนต้องจัดการ                             → แถบตัวกรอง 5 ช่อง (กดกรองรายการ) + รายการลิขสิทธิ์แถวละใบ
+   ตัดออก: กราฟวงกลมประเภทลิขสิทธิ์ (ทุกรายการเป็น Subscription) และกราฟแท่งผู้ผลิต (เหลือเป็นแถบสัดส่วนในการ์ดค่าลิขสิทธิ์) */
+:root { --page-bg: #f3f5f8; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; color-scheme: light; }
+:root.dark { --page-bg: #07080a; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); }
+/*__NX_THEME__*/
+/*__NX_REQ__*/
+/*__NX_RP__*/
+.mk { padding: 14px 16px 40px; }
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; max-width: 1560px; margin: 0 auto 14px; }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); max-width: 74ch; line-height: 1.6; }
+.mk-bar p b { color: var(--nx-text); font-weight: 500; }
+.mk-ctl { display: flex; gap: 8px; flex-wrap: wrap; }
+.mk-frame.on { display: grid; grid-template-columns: 272px minmax(0, 1fr); }
+.mk-side { display: none; }
+.mk-frame.on .mk-side { display: block; border-right: 1px solid var(--nx-line); color: var(--nx-muted); font-size: 13px; padding: 20px; }
+@media (max-width: 900px) { .mk-frame.on { display: block; } .mk-frame.on .mk-side { display: none; } .mk-bar p { display: none; } }
+.mk-bg { background: radial-gradient(70% 380px at 50% 0, var(--nx-halo), transparent 72%); padding: 8px 0 0; }
+.mk-tabs { display: flex; gap: 6px; flex-wrap: wrap; max-width: 1560px; margin: 0 auto 18px; }
+.mk-tabs span { padding: 9px 14px; border-radius: 999px; border: 1px solid var(--nx-line); font-size: 13.5px; color: var(--nx-muted); }
+.mk-tabs span.on { color: var(--nx-text); border-color: var(--nx-line-hi); background: rgb(var(--nx-w) / 0.06); }
+
+/*__NXSW_START__*/
+.nxsw { --s1: 8px; --s2: 12px; --s3: 20px; --s4: 32px; }
+.nxsw .nxsw-acts { display: flex; gap: 8px; flex-wrap: wrap; }
+.nxsw .nxr-btn { min-height: 44px; padding: 0 16px; font-size: 14px; }
+
+/* แถวบน: ตัวเลขพระเอก + การ์ดคู่ (สูงเท่ากัน) */
+.nxsw-top { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) minmax(0, 1fr); gap: var(--s3); align-items: stretch; }
+.nxsw-top > .nx-hero { align-content: center; padding: var(--s3) var(--s2); gap: 12px; }
+.nxsw .nx-num b { font-size: clamp(76px, 10cqi, 136px); }
+.nxsw .nx-big { font-size: clamp(34px, 4.2cqi, 54px); }
+.nxsw .nx-sub { font-size: 15px; }
+.nxsw .nx-big small { font-size: max(13.5px, 0.34em); }
+.nxsw-top .nx-card { display: grid; grid-template-rows: auto auto 1fr; gap: 0; }
+.nxsw-split { display: flex; height: 10px; gap: 3px; margin-top: 22px; }
+.nxsw-split i { border-radius: 5px; min-width: 6px; background: rgb(var(--nx-w) / 0.78); }
+.nxsw-split i:nth-child(2) { background: rgb(var(--nx-w) / 0.42); }
+.nxsw-split i:nth-child(3) { background: rgb(var(--nx-w) / 0.24); }
+.nxsw-split i:nth-child(n + 4) { background: rgb(var(--nx-w) / 0.14); }
+.nxsw-split i.free { background: none; box-shadow: inset 0 0 0 1px var(--nx-line-hi); }
+.nxsw-lg { align-self: end; display: grid; gap: 6px; margin-top: 16px; font-size: 13.5px; color: var(--nx-soft); }
+.nxsw-lg li { display: flex; justify-content: space-between; gap: 12px; }
+.nxsw-lg li span:first-child { display: inline-flex; align-items: center; gap: 8px; min-width: 0; overflow-wrap: anywhere; }
+.nxsw-lg li span:first-child::before { content: ""; width: 9px; height: 9px; border-radius: 3px; flex: none; background: rgb(var(--nx-w) / 0.78); }
+.nxsw-lg li:nth-child(2) span:first-child::before { background: rgb(var(--nx-w) / 0.42); }
+.nxsw-lg li:nth-child(3) span:first-child::before { background: rgb(var(--nx-w) / 0.24); }
+.nxsw-lg li.free span:first-child::before { background: none; box-shadow: inset 0 0 0 1px var(--nx-line-hi); }
+.nxsw-lg b { font-weight: 500; color: var(--nx-text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* แกน 12 เดือนข้างหน้า: 1 ช่อง = 1 เดือน แท่ง = เงินที่ต้องต่ออายุในเดือนนั้น */
+.nxsw-yh { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 20px; }
+.nxsw-yh span { font-size: 13.5px; color: var(--nx-soft); }
+.nxsw-yh span b { font-weight: 500; color: var(--nx-text); }
+.nxsw-year { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 6px; margin-top: 22px; }
+.nxsw-mo { display: grid; grid-template-rows: 22px 72px auto 18px; gap: 6px; justify-items: center; text-align: center; min-width: 0; }
+.nxsw-mo .amt { font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--nx-text); align-self: end; }
+.nxsw-mo .col { position: relative; width: 100%; border-radius: 10px; background: rgb(var(--nx-w) / 0.035); display: flex; align-items: flex-end; overflow: hidden; }
+.nxsw-mo .col i { display: block; width: 100%; border-radius: 10px 10px 0 0; background: linear-gradient(180deg, var(--c, rgb(var(--nx-w) / 0.8)), color-mix(in srgb, var(--c, rgb(var(--nx-w) / 0.8)) 35%, transparent)); }
+.nxsw-mo .lb { font-size: 13px; color: var(--nx-muted); white-space: nowrap; }
+.nxsw-mo .ct { font-size: 13px; color: var(--nx-soft); white-space: nowrap; }
+.nxsw-mo.now .lb { color: var(--nx-text); font-weight: 500; }
+.nxsw-mo.now .col { box-shadow: inset 0 0 0 1px var(--nx-line-hi); }
+.nxsw-due { margin-top: 18px; border-top: 1px solid var(--nx-line); }
+.nxsw-due li { display: grid; grid-template-columns: 108px minmax(0, 1fr) auto auto; gap: 14px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--nx-line); font-size: 14.5px; }
+.nxsw-due li:last-child { border-bottom: 0; padding-bottom: 0; }
+.nxsw-due .d { font-family: var(--font-geist-mono), monospace; font-size: 13px; color: var(--nx-soft); }
+.nxsw-due .n { min-width: 0; overflow-wrap: anywhere; }
+.nxsw-due .m { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* แถบตัวกรอง: การ์ดเดียว 5 ช่อง กดกรองรายการ */
+.nxsw-bar { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: stretch; justify-content: space-between; }
+.nxsw-strip { flex: 1 1 520px; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); padding: 0; overflow: hidden; border-radius: 22px; }
+.nasx .nxsw-strip > button { display: grid; gap: 2px; min-height: 64px; padding: 10px 18px; text-align: left; border-left: 1px solid var(--nx-line); transition: background 0.2s; }
+.nasx .nxsw-strip > button:first-child { border-left: 0; }
+.nasx .nxsw-strip > button:hover, .nasx .nxsw-strip > button[aria-pressed="true"] { background: rgb(var(--nx-w) / 0.06); }
+.nxsw-strip b { font-size: 24px; font-weight: 300; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.nxsw-strip span { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; color: var(--nx-muted); }
+.nxsw-strip span::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--c, var(--nx-muted)); flex: none; }
+.nxsw-strip button[aria-pressed="true"] span { color: var(--nx-text); }
+.nxsw .nxr-search { flex: 1 1 240px; max-width: 340px; align-self: center; }
+.nxsw .nxr-search input { height: 44px; }
+
+/* รายการลิขสิทธิ์: แถวละใบ */
+.nxsw-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s2); }
+.nxsw-lic { position: relative; display: grid; grid-template-columns: minmax(200px, 1.05fr) minmax(0, 1.9fr) minmax(150px, 0.8fr) minmax(150px, 0.8fr) auto; gap: 16px 28px; align-items: center; padding: 22px 24px; }
+.nxsw-lic.off { opacity: 0.6; }
+.nxsw-lic > a.hit { position: absolute; inset: 0; border-radius: inherit; }
+.nxsw-lic > :not(.hit) { position: relative; pointer-events: none; }
+.nxsw-lic :is(button, a):not(.hit) { pointer-events: auto; }
+.nxsw-who { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.nxsw-logo { flex: none; width: 46px; height: 46px; border-radius: 14px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.05); display: grid; place-items: center; font-size: 14px; font-weight: 500; color: var(--nx-soft); letter-spacing: 0.02em; }
+.nxsw-who div { min-width: 0; display: grid; gap: 2px; }
+.nxsw-who b { font-size: 16px; font-weight: 500; overflow-wrap: anywhere; }
+.nxsw-who small { font-size: 13px; color: var(--nx-muted); overflow-wrap: anywhere; }
+.nxsw-seats { display: grid; gap: 8px; min-width: 0; }
+.nxsw-sh { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 14px; font-size: 13.5px; color: var(--nx-soft); }
+.nxsw-sh b { font-weight: 500; color: var(--nx-text); font-variant-numeric: tabular-nums; }
+.nxsw-sh .warn { color: var(--nx-crit); font-weight: 500; }
+.nxsw-map { display: flex; flex-wrap: wrap; gap: 3px; }
+.nxsw-map i { width: 8px; height: 8px; border-radius: 2.5px; background: rgb(var(--nx-w) / 0.74); }
+.nxsw-map i.b { background: rgb(var(--nx-w) / 0.42); }
+.nxsw-map i.f { background: none; box-shadow: inset 0 0 0 1px var(--nx-line-hi); }
+.nxsw-map i.x { background: var(--nx-crit); }
+.nxsw-map i.gap { width: 6px; background: none; }
+.nxsw-plans { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; color: var(--nx-muted); }
+.nxsw-plans span { display: inline-flex; align-items: center; gap: 6px; }
+.nxsw-plans span::before { content: ""; width: 8px; height: 8px; border-radius: 2.5px; background: rgb(var(--nx-w) / 0.74); }
+.nxsw-plans span.b::before { background: rgb(var(--nx-w) / 0.42); }
+.nasx .nxsw-plans button { color: var(--nx-text); text-decoration: underline; text-underline-offset: 3px; min-height: 44px; margin: -12px 0; padding: 0 2px; font-size: 13px; }
+.nxsw-kv { display: grid; gap: 2px; min-width: 0; }
+.nxsw-kv b { font-size: 16px; font-weight: 400; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.nxsw-kv small { font-size: 13px; color: var(--nx-muted); }
+.nxsw-kv .nxrp-pill { font-size: 13px; }
+.nxsw-do { display: flex; gap: 6px; justify-self: end; }
+.nasx .nxsw-more { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--nx-line-hi); display: grid; place-items: center; font-size: 18px; letter-spacing: 1px; color: var(--nx-soft); }
+.nasx .nxsw-more:hover { background: rgb(var(--nx-w) / 0.08); color: var(--nx-text); }
+.nxsw-menu { position: absolute; right: 24px; top: calc(50% + 28px); z-index: 5; min-width: 220px; padding: 6px; border-radius: 16px; border: 1px solid var(--nx-line-hi); background: var(--nx-card-b); box-shadow: var(--nx-sh-pop); display: grid; pointer-events: auto !important; }
+.nasx .nxsw-menu button { min-height: 44px; padding: 0 12px; border-radius: 10px; text-align: left; font-size: 14px; }
+.nasx .nxsw-menu button:hover { background: rgb(var(--nx-w) / 0.07); }
+.nasx .nxsw-menu button.dng { color: var(--nx-crit); }
+.nxsw-empty { padding: 40px 20px; text-align: center; color: var(--nx-muted); font-size: 15px; }
+
+@container nxr (max-width: 940px) {
+  .nxsw-top { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .nxsw-top > .nx-hero { grid-column: 1 / -1; }
+}
+@container nxr (max-width: 1180px) {
+  .nxsw-lic { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr) auto; }
+  .nxsw-seats { grid-column: 1 / -1; grid-row: 2; }
+}
+@container nxr (max-width: 760px) {
+  .nxsw-top { grid-template-columns: minmax(0, 1fr); }
+  .nxsw-year { grid-template-columns: repeat(6, minmax(0, 1fr)); row-gap: 16px; }
+  .nxsw-mo { grid-template-rows: 22px 52px auto 18px; }
+  .nxsw-strip { grid-template-columns: repeat(6, minmax(0, 1fr)); flex-basis: 100%; }
+  .nasx .nxsw-strip > button { grid-column: span 2; padding: 10px 14px; border-top: 1px solid var(--nx-line); }
+  .nasx .nxsw-strip > button:nth-child(-n + 3) { border-top: 0; }
+  .nasx .nxsw-strip > button:nth-child(4) { border-left: 0; grid-column: span 3; }
+  .nasx .nxsw-strip > button:nth-child(5) { grid-column: span 3; }
+  .nxsw .nxr-search { max-width: none; flex-basis: 100%; }
+  .nxsw-lic { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); padding: 20px; gap: 16px; }
+  .nxsw-who { grid-column: 1 / -1; padding-right: 52px; }
+  .nxsw-seats { grid-row: auto; }
+  .nxsw-do { position: absolute !important; top: 18px; right: 16px; }
+  .nxsw-do .nxr-btn { display: none; }
+  .nxsw-menu { top: 68px; right: 16px; }
+  .nxsw-due li { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; }
+  .nxsw-due .d { grid-column: 1; }
+  .nxsw-due .n { grid-column: 1; grid-row: 1; }
+  .nxsw-due .m { grid-column: 2; grid-row: 1; }
+  .nxsw-due .p { grid-column: 2; grid-row: 2; justify-self: end; }
+}
+/*__NXSW_END__*/
+</style>
+
+<div class="nasx mk">
+  <div class="mk-bar">
+    <p><b style="color:var(--nx-info)">แบบ A</b> · <b>ที่นั่งกับวันต่ออายุ</b> — บนสุดบอกว่าต้องต่ออายุอะไรอีกกี่วัน · แต่ละลิขสิทธิ์มีผังที่นั่ง 1 ช่อง = 1 ที่นั่ง · ท้ายหน้าเป็นแกน 12 เดือนบอกเงินที่ต้องเตรียม · กดช่องในแถบตัวกรอง ค้นหา และเมนู … ได้</p>
+    <div class="mk-ctl">
+      <div class="nx-seg" role="group" aria-label="ข้อมูล"><button type="button" id="d-real" aria-pressed="true">ข้อมูลจริงตอนนี้ (3 รายการ)</button><button type="button" id="d-demo" aria-pressed="false">ตัวอย่างเมื่อมีเรื่องต้องจัดการ</button></div>
+      <div class="nx-seg" role="group" aria-label="โหมดสี"><button type="button" id="m-light" aria-pressed="false">สว่าง</button><button type="button" id="m-dark" aria-pressed="true">มืด</button></div>
+      <div class="nx-seg" role="group" aria-label="กรอบแอป"><button type="button" id="fr" aria-pressed="false">ดูในกรอบแอป (เมนู 272px)</button></div>
+    </div>
+  </div>
+  <div class="mk-frame" id="frame">
+    <aside class="mk-side" aria-hidden="true">แถบเมนูของแอป<br>(กว้าง 272px)</aside>
+    <div class="mk-bg">
+      <div class="mk-tabs" aria-hidden="true"><span class="on">Software Licenses (SAM)</span><span>Compliance Report</span><span>ทะเบียนซอฟต์แวร์ ISO</span></div>
+      <div class="nxr nxrp nxsw"><div class="nxr-wrap" id="page"></div></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id),R=document.documentElement,esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const baht=n=>"฿"+Math.round(n).toLocaleString("en-US");
+/* ข้อมูลจริง (อ่านจากระบบ 7 ต.ค. 2569): Microsoft 365 เป็นซับสคริปชันเดียว 2 แผน ตารางรวมเป็นแถวเดียว */
+const REAL=[
+ {id:2,name:"Microsoft 365",logo:"M3",pub:"Microsoft",type:"Subscription",cycle:"รายปี",vendor:"บริษัท ซีเคียวร์ เซอร์ฟ จำกัด",exp:"2 เม.ย. 2570",expMo:6,days:177,src:1,
+  plans:[{n:"Basic",used:117,total:123,per:1030,price:126690},{n:"Standard",used:16,total:17,per:3450,price:58650}]},
+ {id:1,name:"Sangfor Athena EPP",logo:"SA",pub:"Sangfor",type:"Subscription",cycle:"รายปี",vendor:"Secureserve",exp:"4 เม.ย. 2570",expMo:6,days:179,src:1,
+  plans:[{n:"",used:105,total:120,per:850,price:102000}]}];
+/* ข้อมูลสมมติ ใช้ดูหน้าตาตอนมีรายการใกล้หมดอายุ หมดอายุ เกินโควต้า และยกเลิกแล้ว */
+const DEMO=REAL.concat([
+ {id:91,name:"Zoom Workplace Pro",logo:"ZO",pub:"Zoom",type:"Subscription",cycle:"รายปี",vendor:"SiS Distribution",exp:"28 ต.ค. 2569",expMo:0,days:21,src:0,plans:[{n:"",used:8,total:10,per:5400,price:54000}],demo:1},
+ {id:92,name:"AutoCAD LT",logo:"AC",pub:"Autodesk",type:"Subscription",cycle:"รายปี",vendor:"VR Digital",exp:"15 ธ.ค. 2569",expMo:2,days:69,src:0,plans:[{n:"",used:4,total:3,per:15900,price:47700}],demo:1},
+ {id:93,name:"Veeam Backup Essentials",logo:"VB",pub:"Veeam",type:"Subscription",cycle:"รายปี",vendor:"Secureserve",exp:"25 ก.ย. 2569",expMo:-1,days:-12,src:0,plans:[{n:"",used:2,total:2,per:19500,price:39000}],demo:1},
+ {id:94,name:"Microsoft Office LTSC 2021",logo:"OF",pub:"Microsoft",type:"Perpetual",cycle:"ซื้อขาด",vendor:"บริษัท ซีเคียวร์ เซอร์ฟ จำกัด",exp:null,expMo:null,days:null,src:0,plans:[{n:"",used:21,total:25,per:null,price:412500}],demo:1},
+ {id:95,name:"TeamViewer Business",logo:"TV",pub:"TeamViewer",type:"Subscription",cycle:"รายปี",vendor:"—",exp:"1 มี.ค. 2570",expMo:5,days:145,src:0,plans:[{n:"",used:0,total:1,per:14900,price:14900}],cancelled:1,demo:1}]);
+const MONTHS=["ต.ค.","พ.ย.","ธ.ค.","ม.ค.","ก.พ.","มี.ค.","เม.ย.","พ.ค.","มิ.ย.","ก.ค.","ส.ค.","ก.ย."];
+let data=REAL,filter="all",q="",menu=null;
+const sum=(a,f)=>a.reduce((s,x)=>s+f(x),0);
+const used=l=>sum(l.plans,p=>p.used),total=l=>sum(l.plans,p=>p.total),price=l=>sum(l.plans,p=>p.price);
+const isSub=l=>l.days!=null;
+const tone=d=>d==null?"var(--nx-muted)":d<0?"var(--nx-crit)":d<=30?"var(--nx-crit)":d<=90?"var(--nx-warn)":"var(--nx-ok)";
+const dayText=d=>d==null?"ไม่มีวันหมดอายุ":d<0?"หมดอายุแล้ว "+(-d)+" วัน":"เหลือ "+d+" วัน";
+const F={all:l=>true,expiring:l=>!l.cancelled&&l.days!=null&&l.days>=0&&l.days<=90,expired:l=>!l.cancelled&&l.days!=null&&l.days<0,over:l=>!l.cancelled&&used(l)>total(l),cancelled:l=>!!l.cancelled};
+function hero(act){const exp=act.filter(F.expired),next=act.filter(l=>l.days!=null&&l.days>=0).sort((a,b)=>a.days-b.days)[0];
+ if(exp.length)return '<section class="nx-hero"><p class="nx-k">หมดอายุแล้ว ยังไม่ได้ต่อ</p><p class="nx-num low"><b>'+exp.length+'</b><span>รายการ</span></p><p class="nx-sub"><b>'+esc(exp[0].name)+'</b> · '+dayText(exp[0].days)+(next?' · ถัดไป '+esc(next.name)+' อีก '+next.days+' วัน':'')+'</p></section>';
+ if(!next)return '<section class="nx-hero"><p class="nx-k">ต่ออายุครั้งถัดไป</p><p class="nx-num"><b>—</b></p><p class="nx-sub">ไม่มีลิขสิทธิ์ที่มีวันหมดอายุ</p></section>';
+ return '<section class="nx-hero"><p class="nx-k">ต่ออายุครั้งถัดไป</p><p class="nx-num'+(next.days<=30?" low":next.days<=90?" watch":"")+'"><b>'+next.days+'</b><span>วัน</span></p><p class="nx-sub"><b>'+esc(next.name)+'</b> · '+next.exp+' · '+baht(price(next))+'</p></section>'}
+function cost(act){const subs=act.filter(isSub),tot=sum(subs,price),by={};subs.forEach(l=>by[l.pub]=(by[l.pub]||0)+price(l));const rows=Object.entries(by).sort((a,b)=>b[1]-a[1]);
+ return '<section class="nx-card"><h2>ค่าลิขสิทธิ์ที่ต้องต่อทุกปี</h2><p class="nx-big">'+baht(tot)+'<small>ต่อปี</small></p><div><div class="nxsw-split" aria-hidden="true">'+rows.map(r=>'<i style="flex:'+r[1]+'"></i>').join("")+'</div><ul class="nxsw-lg">'+rows.slice(0,4).map(r=>'<li><span>'+esc(r[0])+'</span><b>'+baht(r[1])+' · '+Math.round(r[1]/tot*100)+'%</b></li>').join("")+'</ul></div></section>'}
+function seats(act){const u=sum(act,used),t=sum(act,total),free=sum(act,l=>sum(l.plans,p=>Math.max(0,p.total-p.used))),waste=sum(act,l=>sum(l.plans,p=>p.per?Math.max(0,p.total-p.used)*p.per:0)),over=act.filter(F.over);
+ return '<section class="nx-card"><h2>ที่นั่งที่ใช้อยู่</h2><p class="nx-big">'+u+'<small>จาก '+t+' ที่นั่ง</small></p><div><div class="nxsw-split" aria-hidden="true"><i style="flex:'+u+'"></i><i class="free" style="flex:'+Math.max(free,1)+'"></i></div><ul class="nxsw-lg"><li class="free"><span>ว่าง '+free+' ที่นั่ง</span><b>'+baht(waste)+' ต่อปี</b></li>'+(over.length?'<li><span style="color:var(--nx-crit)">เกินโควต้า '+over.length+' รายการ</span><b>'+over.map(l=>esc(l.name)).join(", ")+'</b></li>':'<li><span>เกินโควต้า</span><b>ไม่มี</b></li>')+'</ul></div></section>'}
+function year(act){const subs=act.filter(l=>l.days!=null&&l.days>=0&&l.expMo!=null),per=MONTHS.map((m,i)=>subs.filter(l=>l.expMo===i)),max=Math.max(1,...per.map(a=>sum(a,price))),tot=sum(subs,price);
+ let h='<section class="nx-card"><div class="nxsw-yh"><h2>ต่ออายุใน 12 เดือนข้างหน้า</h2><span><b>'+subs.length+'</b> รายการ · รวม <b>'+baht(tot)+'</b></span></div><div class="nxsw-year" role="img" aria-label="เงินที่ต้องต่ออายุรายเดือน">';
+ per.forEach((a,i)=>{const v=sum(a,price),worst=a.length?Math.min(...a.map(l=>l.days)):null;h+='<div class="nxsw-mo'+(i===0?" now":"")+'"><span class="amt">'+(v?baht(v):"")+'</span><span class="col"'+(worst!=null&&worst<=90?' style="--c:'+tone(worst)+'"':'')+'>'+(v?'<i style="height:'+Math.max(8,Math.round(v/max*100))+'%"></i>':'')+'</span><span class="lb">'+MONTHS[i]+'</span><span class="ct">'+(a.length?a.length+" รายการ":i===0?"เดือนนี้":"")+'</span></div>'});
+ h+='</div></section>';return h}
+function lic(l){const u=used(l),t=total(l),over=u>t,multi=l.plans.length>1,pers=l.plans.map(p=>p.per).filter(Boolean);
+ let map='';l.plans.forEach((p,pi)=>{if(pi)map+='<i class="gap"></i>';for(let i=0;i<Math.max(p.used,p.total);i++)map+='<i class="'+(i>=p.total?"x":i>=p.used?"f":pi?"b":"")+'"></i>'});
+ return '<article class="nx-card nxsw-lic'+(l.cancelled?" off":"")+'"><a class="hit" href="#" aria-label="เปิดรายละเอียด '+esc(l.name)+'"></a>'
+ +'<div class="nxsw-who"><span class="nxsw-logo" aria-hidden="true">'+l.logo+'</span><div><b>'+esc(l.name)+(l.demo?' <small style="display:inline">(สมมติ)</small>':'')+'</b><small>'+esc(l.pub)+' · '+l.type+' · '+l.cycle+'</small><small>ผู้ขาย '+esc(l.vendor)+'</small></div></div>'
+ +'<div class="nxsw-seats"><div class="nxsw-sh"><span><b>'+u+'</b> จาก '+t+' ที่นั่ง</span>'+(over?'<span class="warn">เกินโควต้า '+(u-t)+' ที่นั่ง</span>':'<span>ว่าง '+(t-u)+'</span>')+'</div><div class="nxsw-map" role="img" aria-label="ใช้ '+u+' จาก '+t+' ที่นั่ง">'+map+'</div><div class="nxsw-plans">'+(multi?l.plans.map((p,pi)=>'<span'+(pi?' class="b"':'')+'>'+p.n+' '+p.used+'/'+p.total+'</span>').join(""):'')+(l.src?'<button type="button">ดูรายชื่อผู้ใช้ที่นั่ง</button>':'')+'</div></div>'
+ +'<div class="nxsw-kv"><small>'+(l.days==null?"ราคาที่ซื้อ":"ค่าลิขสิทธิ์ต่อปี")+'</small><b>'+baht(price(l))+'</b><small>'+(pers.length?(pers.length>1?baht(Math.min(...pers))+"–"+baht(Math.max(...pers)):baht(pers[0]))+' ต่อที่นั่ง':'&nbsp;')+'</small></div>'
+ +'<div class="nxsw-kv"><small>'+(l.cancelled?"ยกเลิกการใช้งานแล้ว":"วันหมดอายุ")+'</small><b>'+(l.exp||"—")+'</b><span class="nxrp-pill" style="--c:'+(l.cancelled?"var(--nx-muted)":tone(l.days))+'">'+(l.cancelled?"ไม่นับในยอดรวม":dayText(l.days))+'</span></div>'
+ +'<div class="nxsw-do"><button type="button" class="nxr-btn">รายละเอียด</button><button type="button" class="nxsw-more" data-menu="'+l.id+'" aria-haspopup="menu" aria-expanded="'+(menu===l.id)+'" aria-label="การจัดการอื่นของ '+esc(l.name)+'">⋯</button></div>'
+ +(menu===l.id?'<div class="nxsw-menu" role="menu"><button type="button" role="menuitem">คีย์ลิขสิทธิ์</button><button type="button" role="menuitem">แก้ไขข้อมูล</button><button type="button" role="menuitem">'+(l.cancelled?"เปิดใช้งานอีกครั้ง":"ยกเลิกการใช้งาน")+'</button><button type="button" role="menuitem" class="dng">ลบ (ย้ายไปถังขยะ)</button></div>':'')+'</article>'}
+function page(){const act=data.filter(l=>!l.cancelled),ql=q.trim().toLowerCase(),rows=data.filter(F[filter]).filter(l=>!ql||(l.name+" "+l.pub+" "+l.type).toLowerCase().includes(ql));
+ const C={all:["ทั้งหมด",data.length,"var(--nx-muted)"],expiring:["ใกล้หมดอายุ 90 วัน",data.filter(F.expiring).length,"var(--nx-warn)"],expired:["หมดอายุแล้ว",data.filter(F.expired).length,"var(--nx-crit)"],over:["เกินโควต้า",data.filter(F.over).length,"var(--nx-crit)"],cancelled:["ยกเลิกแล้ว",data.filter(F.cancelled).length,"var(--nx-muted)"]};
+ return '<header class="nxrp-title nx-still"><div><h1>ลิขสิทธิ์ซอฟต์แวร์</h1><p><b>'+act.length+'</b> ซอฟต์แวร์ที่ใช้งานอยู่ · <b>'+sum(act,total)+'</b> ที่นั่ง</p></div><div class="nxsw-acts"><button type="button" class="nxr-btn pri">+ เพิ่มซอฟต์แวร์</button></div></header>'
+ +'<div class="nxsw-top nx-still">'+hero(act)+cost(act)+seats(act)+'</div>'
+ +'<div class="nxsw-bar nx-still"><div class="nx-card nxsw-strip" role="group" aria-label="กรองรายการ">'+Object.entries(C).map(([k,v])=>'<button type="button" data-f="'+k+'" aria-pressed="'+(filter===k)+'"><b>'+v[1]+'</b><span style="--c:'+(v[1]||k==="all"?v[2]:"var(--nx-muted)")+'">'+v[0]+'</span></button>').join("")+'</div><label class="nxr-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" type="search" placeholder="ค้นหาชื่อ ผู้ผลิต หรือประเภท" aria-label="ค้นหาซอฟต์แวร์" value="'+esc(q)+'"></label></div>'
+ +'<div class="nxsw-list nx-still">'+(rows.length?rows.map(lic).join(""):'<p class="nx-card nxsw-empty">'+(ql?"ไม่พบซอฟต์แวร์ที่ตรงกับคำค้น":"ไม่มีรายการในกลุ่มนี้")+'</p>')+'</div>'+year(act).replace('class="nx-card"','class="nx-card nx-still"')}
+function render(keep){const y=window.scrollY;$("page").innerHTML=page();window.scrollTo(0,y);if(keep){const el=$(keep);if(el){el.focus();const n=el.value.length;try{el.setSelectionRange(n,n)}catch(_){}}}}
+$("page").addEventListener("click",e=>{const f=e.target.closest("[data-f]"),m=e.target.closest("[data-menu]");
+ if(f){filter=filter===f.dataset.f&&filter!=="all"?"all":f.dataset.f;menu=null;render();return}
+ if(m){const id=+m.dataset.menu;menu=menu===id?null:id;render();return}
+ if(e.target.closest("a.hit"))e.preventDefault();
+ if(menu!=null&&!e.target.closest(".nxsw-menu")){menu=null;render()}});
+$("page").addEventListener("input",e=>{if(e.target.id==="q"){q=e.target.value;render("q")}});
+const setData=d=>{data=d==="demo"?DEMO:REAL;filter="all";menu=null;$("d-real").setAttribute("aria-pressed",d!=="demo");$("d-demo").setAttribute("aria-pressed",d==="demo");render()};
+$("d-real").onclick=()=>setData("real");$("d-demo").onclick=()=>setData("demo");
+const setMode=dark=>{R.classList.toggle("dark",dark);$("m-dark").setAttribute("aria-pressed",dark);$("m-light").setAttribute("aria-pressed",!dark)};
+$("m-dark").onclick=()=>setMode(true);$("m-light").onclick=()=>setMode(false);
+$("fr").onclick=()=>{const on=$("frame").classList.toggle("on");$("fr").setAttribute("aria-pressed",on)};
+setMode(true);render();
+</script>

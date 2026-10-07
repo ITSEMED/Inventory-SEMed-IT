@@ -75,6 +75,8 @@ export function SoftwareFormDialog({
   trigger,
   parentOptions = [],
   computers = [],
+  open: openProp,
+  onOpenChange,
 }: {
   init?: SoftwareFormInit;
   departments: { id: number; name: string }[];
@@ -84,10 +86,16 @@ export function SoftwareFormDialog({
   parentOptions?: { id: number; label: string }[];
   /** ตัวเลือกผูกกับอุปกรณ์เครื่องเดียว (assignedAsset) — คอมพิวเตอร์เท่านั้น เหมือน LicenseKeysDialog */
   computers?: { id: number; assetId: string; deviceName: string | null }[];
+  /** ส่งมา = ผู้เรียกคุมการเปิดปิดเอง (เปิดจากเมนูของใบสิทธิ์ในหน้า /software) และไม่วาดปุ่มเปิดของตัวเอง */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }) {
   const router = useRouter();
   const editing = !!init?.id;
-  const [open, setOpen] = useState(false);
+  const [openState, setOpenState] = useState(false);
+  const controlled = openProp !== undefined;
+  const open = controlled ? openProp : openState;
+  const setOpen = (v: boolean) => { if (!controlled) setOpenState(v); onOpenChange?.(v); };
   const [pending, start] = useTransition();
   const inputRef = useRef<HTMLInputElement>(null);
   const base = init ?? EMPTY;
@@ -193,7 +201,7 @@ export function SoftwareFormDialog({
 
   return (
     <>
-      {editing ? (
+      {controlled ? null : editing ? (
         <Button variant="outline" size="sm" className="gap-1 text-xs" onClick={() => setOpen(true)}>
           <Pencil className="h-3.5 w-3.5" /> แก้ไข
         </Button>

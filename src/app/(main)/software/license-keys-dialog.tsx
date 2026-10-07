@@ -22,15 +22,21 @@ export type KeyLite = {
 type Computer = { id: number; assetId: string; deviceName: string | null };
 
 export function LicenseKeysDialog({
-  licenseId, softwareName, keys, computers,
+  licenseId, softwareName, keys, computers, open: openProp, onOpenChange,
 }: {
   licenseId: number;
   softwareName: string | null;
   keys: KeyLite[];
   computers: Computer[];
+  /** ส่งมา = ผู้เรียกคุมการเปิดปิดเอง (เปิดจากเมนูของใบสิทธิ์ในหน้า /software) และไม่วาดปุ่มเปิดของตัวเอง */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }) {
   const router = useRouter();
-  const [open, setOpen] = useState(false);
+  const [openState, setOpenState] = useState(false);
+  const controlled = openProp !== undefined;
+  const open = controlled ? openProp : openState;
+  const setOpen = (v: boolean) => { if (!controlled) setOpenState(v); onOpenChange?.(v); };
   const [pending, start] = useTransition();
   const [paste, setPaste] = useState("");
   const [revealed, setRevealed] = useState<Record<number, string>>({});
@@ -77,10 +83,12 @@ export function LicenseKeysDialog({
   return (
     <>
       {confirmDialog}
-      <Button variant="outline" size="sm" className="gap-1 text-xs" onClick={() => setOpen(true)}>
-        <KeyRound className="h-3.5 w-3.5" /> คีย์
-        {keys.length > 0 && <span className="ml-0.5 rounded bg-primary/15 px-1 text-2xs text-primary">{available.length}/{keys.length}</span>}
-      </Button>
+      {!controlled && (
+        <Button variant="outline" size="sm" className="gap-1 text-xs" onClick={() => setOpen(true)}>
+          <KeyRound className="h-3.5 w-3.5" /> คีย์
+          {keys.length > 0 && <span className="ml-0.5 rounded bg-primary/15 px-1 text-2xs text-primary">{available.length}/{keys.length}</span>}
+        </Button>
+      )}
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-h-[85dvh] max-w-lg overflow-y-auto">
