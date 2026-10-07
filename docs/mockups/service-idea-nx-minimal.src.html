@@ -1,0 +1,223 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ฟอร์มเสนอไอเดีย SEMed IT</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* แบบ A "นับหัว" — หน้าเสนอไอเดียปรับปรุงพัฒนาระบบ (/improvement-ideas)
+   ของเฉพาะของหน้านี้คือ "จำนวนคนที่เจอปัญหาเดียวกัน" — ไม่ใช่ปุ่มไลก์ กดได้ทางเดียว ถอนไม่ได้ IT ใช้ตัวเลขนี้จัดลำดับ
+     - ขั้น 0: ตัวเลขนับหัวเป็นของชิ้นใหญ่ที่สุดของแต่ละแถว และเป็นปุ่มกดเอง ("ฉันก็เจอ") เรียงมากไปน้อย
+     - ปุ่ม "เล่าไอเดียใหม่" เกาะขอบล่างของจอ (เดิมอยู่ใต้กล่องรายการ ต้องเลื่อนผ่านทั้งกล่องก่อน)
+     - ขั้น 1–3: การ์ดละขั้น มีแถบ 3 ช่องบอกว่าอยู่ขั้นไหน ปุ่มกลับ/ถัดไปเกาะขอบล่าง ตัวเลือกระบบเป็นปุ่มใหญ่
+   สิ่งที่ตกลงไว้แล้วและคงไว้ทุกข้อ: เป็น wizard ทีละขั้น · รายการไอเดียโชว์ทั้งหมดในกล่องเลื่อนสูงคงที่ · ถามชื่อตอนกดสนับสนุนครั้งแรกเท่านั้น
+     · ไม่จำชื่อข้ามการเปิดหน้า · ไม่มีข้อความที่สื่อว่ามีกำหนดตอบ · ไม่โชว์ชื่อผู้เสนอ โชว์แค่แผนก
+   ไอเดียในรายการเป็นตัวอย่าง (ระบบจริงยังไม่มีไอเดียที่เปิดเผย) */
+:root { --page-bg: #060709; --page-fg: #f4f5f7; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; color-scheme: dark; }
+:root.light { --page-bg: #f3f5f8; --page-fg: #0f1419; color-scheme: light; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/*__NX_THEME__*/
+/*__NXSF__*/
+
+.mk-top { padding: 16px 16px 0; }
+.mk-bar { display: grid; gap: 12px; max-width: 1060px; margin: 0 auto; padding-bottom: 16px; border-bottom: 1px dashed var(--nx-line-hi); }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); line-height: 1.6; max-width: 84ch; }
+.mk-bar p b { color: var(--nx-text); font-weight: 500; }
+.mk-ctl { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.mk-ctl .nx-seg { flex-wrap: wrap; border-radius: 22px; }
+.mk-ctl .nx-seg button { min-height: 44px; }
+.nasx.mk-nasx { padding: 0; }
+
+/*__NXII_START__*/
+/*
+ * หน้าเสนอไอเดีย (/improvement-ideas) — ธีม nx · ตัวย่อ nxii- (ใช้คู่กับ nxsf- ใน nx-public.css)
+ * แบบ: docs/mockups/service-idea-nx-minimal.html
+ */
+.nasx .nxii-lead { display: grid; gap: 4px; }
+.nasx .nxii-lead h2 { font-size: 18px; font-weight: 600; color: var(--nx-text); }
+.nasx .nxii-lead p { color: var(--nx-soft); font-size: 14.5px; }
+.nasx .nxii-me { color: var(--nx-soft); font-size: 14px; }
+.nasx .nxii-me b { color: var(--nx-text); font-weight: 500; }
+.nasx .nxii-link { display: inline-flex; align-items: center; min-height: 44px; padding: 0 6px; color: var(--nx-soft); font-size: 14px; text-decoration: underline; text-underline-offset: 3px; }
+.nasx .nxii-search { position: relative; }
+.nasx .nxii-search svg { position: absolute; left: 16px; top: 50%; width: 18px; height: 18px; transform: translateY(-50%); color: var(--nx-muted); pointer-events: none; }
+.nasx.nxsf-root .nxii-search .nxsf-in { padding-left: 46px; }
+
+/* รายการไอเดีย: กล่องเลื่อนสูงคงที่ (ความสูงหน้าไม่ขยายตามจำนวน) เงาไล่สีที่ขอบล่างขึ้นเมื่อยังเลื่อนได้อีก */
+.nasx .nxii-box { position: relative; }
+.nasx .nxii-scroll { max-height: 420px; overflow-y: auto; overscroll-behavior: contain; border-radius: 18px; }
+.nasx .nxii-box.more::after { content: ""; position: absolute; inset: auto 0 0 0; height: 44px; border-radius: 0 0 18px 18px; background: linear-gradient(0deg, var(--nx-surface), transparent); pointer-events: none; }
+.nasx .nxii-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s1); }
+.nasx .nxii-row { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 14px; align-items: stretch; padding: 10px 14px 10px 10px; border-radius: 18px; border: 1px solid var(--nx-line); background: rgb(var(--nx-w) / 0.025); }
+/* ตัวเลขนับหัว = ปุ่ม "ฉันก็เจอ" (กดได้ทางเดียว) */
+.nasx .nxii-count { display: grid; align-content: center; justify-items: center; gap: 0; min-height: 76px; border-radius: 14px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.04); transition: background .18s cubic-bezier(.2,.8,.2,1), border-color .18s, transform .12s; }
+.nasx .nxii-count b { font-size: 28px; font-weight: 300; line-height: 1.1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.nasx .nxii-count small { color: var(--nx-muted); font-size: 13px; }
+.nasx .nxii-count:hover:not([aria-pressed="true"]) { background: rgb(var(--nx-w) / 0.09); border-color: var(--nx-text); }
+.nasx .nxii-count:active:not([aria-pressed="true"]) { transform: scale(.96); }
+.nasx .nxii-count[aria-pressed="true"] { border-color: color-mix(in srgb, var(--c) 70%, var(--nx-line)); background: color-mix(in srgb, var(--c) 16%, transparent); cursor: default; }
+.nasx .nxii-count[aria-pressed="true"] b { color: var(--c); font-weight: 500; }
+.nasx .nxii-count[aria-pressed="true"] small { color: var(--nx-soft); }
+.nasx .nxii-body { display: grid; align-content: center; gap: 4px; min-width: 0; text-align: left; }
+.nasx .nxii-body b { font-weight: 500; font-size: 15.5px; line-height: 1.45; overflow-wrap: anywhere; }
+.nasx .nxii-body > span:not(.nxii-meta) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; color: var(--nx-soft); font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+.nasx .nxii-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; color: var(--nx-muted); font-size: 13px; }
+.nasx .nxii-st { display: inline-flex; align-items: center; gap: 6px; color: var(--nx-soft); }
+.nasx .nxii-st::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--tone, var(--nx-muted)); }
+.nasx .nxii-st.reviewing { --tone: var(--nx-warn); }
+.nasx .nxii-st.promoted { --tone: var(--nx-ok); }
+.nasx .nxii-st.new { --tone: var(--nx-info); }
+.nasx .nxii-who { grid-column: 1 / -1; display: grid; gap: var(--s1); padding: 12px; border-radius: 14px; border: 1px solid color-mix(in srgb, var(--c) 45%, var(--nx-line)); background: color-mix(in srgb, var(--c) 7%, transparent); }
+.nasx .nxii-who label { font-size: 14.5px; font-weight: 500; }
+.nasx .nxii-who .row { display: flex; flex-wrap: wrap; gap: var(--s1); }
+.nasx .nxii-who .row .nxsf-in { flex: 1 1 180px; }
+.nasx .nxii-who .nxsf-alt { flex: 0 0 auto; min-height: 52px; }
+.nasx .nxii-none { padding: 24px 16px; border-radius: 18px; border: 1px dashed var(--nx-line-hi); color: var(--nx-soft); font-size: 15px; text-align: center; }
+
+/* ขั้น 1–3 */
+.nasx .nxii-step { display: grid; gap: 8px; }
+.nasx .nxii-step .nxsf-segs i { height: 5px; }
+.nasx .nxii-step .nxsf-segs i.now { background: var(--c); box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 20%, transparent); }
+.nasx .nxii-step .nxsf-segs i.done { background: var(--nx-soft); }
+.nasx .nxii-step span { color: var(--nx-soft); font-size: 14px; }
+.nasx .nxii-step span b { color: var(--nx-text); font-weight: 500; }
+.nasx .nxii-q { display: grid; gap: 4px; }
+.nasx .nxii-q h2 { font-size: clamp(21px, 5.6cqi, 26px); font-weight: 400; letter-spacing: -0.01em; line-height: 1.3; color: var(--nx-text); text-wrap: balance; }
+.nasx .nxii-q p { color: var(--nx-soft); font-size: 14.5px; }
+.nasx .nxsf-opts.c3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.nasx .nxsf-opts.c3 .nxsf-opt { gap: 8px; padding-inline: 10px; }
+.nasx .nxsf-opts.c3 .nxsf-opt b { white-space: nowrap; }
+.nasx .nxii-nav .nxsf-alt { gap: 6px; }
+.nasx .nxii-nav .nxsf-alt svg { width: 17px; height: 17px; }
+.nasx .nxii-nav { grid-template-columns: auto minmax(0, 1fr); }
+.nasx .nxii-nav .nxsf-alt { flex: none; min-height: 52px; padding: 0 18px; }
+.nasx .nxii-new { grid-template-columns: minmax(0, 1fr) auto; }
+.nasx .nxii-new > span { color: var(--nx-soft); font-size: 14px; line-height: 1.35; }
+.nasx .nxii-side { display: grid; gap: var(--s2); padding: 18px; border-radius: 20px; border: 1px solid var(--nx-line); }
+.nasx .nxii-side h2 { font-size: 15px; font-weight: 600; color: var(--nx-text); }
+.nasx .nxii-side p { color: var(--nx-soft); font-size: 14.5px; line-height: 1.55; }
+.nasx .nxii-side .nxsf-send { width: 100%; }
+.nasx .nxii-wide { display: none; }
+@container (min-width: 900px) {
+  .nasx .nxii-wide { display: grid; }
+  .nasx .nxii-narrow { display: none; }
+  .nasx .nxii-scroll { max-height: 520px; }
+}
+@media (prefers-reduced-motion: reduce) { .nasx .nxii-count { transition: none; } }
+/*__NXII_END__*/
+</style>
+
+<div class="mk-top"><div class="nasx mk-nasx">
+  <div class="mk-bar">
+    <p><b style="color:var(--nx-info)">แบบ A</b> · <b>นับหัว</b> — จำนวนคนที่เจอปัญหาเดียวกันเป็นของชิ้นใหญ่ที่สุดของแต่ละแถว และกดได้ตรงนั้นเลย · ปุ่ม "เล่าไอเดียใหม่" และปุ่มกลับ/ถัดไปของทุกขั้นเกาะขอบล่างของจอ · ลองกดตัวเลขเพื่อสนับสนุน (ครั้งแรกจะถามชื่อ) และเดินฟอร์มครบ 3 ขั้นได้ · ไอเดียในรายการเป็นตัวอย่าง</p>
+    <div class="mk-ctl">
+      <div class="nx-seg" role="group" aria-label="โหมดสี"><button type="button" id="m-light" aria-pressed="false">สว่าง</button><button type="button" id="m-dark" aria-pressed="true">มืด</button></div>
+      <div class="nx-seg" role="group" aria-label="หน้าจอ" id="st-seg"></div>
+    </div>
+  </div>
+</div></div>
+
+<div class="nasx nxsf-root" id="root" data-s="idea">
+  <div class="nxsf">
+    <div class="nxsf-wrap nx-enter w-form" id="page"></div>
+  </div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id),R=document.documentElement;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const I=(p,w)=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="'+(w||2)+'" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+p+'</svg>';
+const ICON=/*__ICONS__*/{};
+const IC={back:I('<path d="m15 18-6-6 6-6"/>'),go:I('<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>'),ok:I('<path d="m5 12.5 4.5 4.5L19 7.5"/>',3),search:I('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>'),copy:I('<rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>')};
+const SYS={his:"HIS",crm:"CRM",other:"อื่น ๆ"};
+const ST={new:"ใหม่",reviewing:"กำลังพิจารณา",parked:"อยู่ในคลัง รอโอกาส",promoted:"กำลังทำอยู่"};
+// ไอเดียตัวอย่าง (ระบบจริงยังไม่มีไอเดียที่เปิดเผย) — โชว์แผนก ไม่โชว์ชื่อผู้เสนอ ตามกติกาเดิม
+const IDEAS0=[
+ {id:1,n:14,t:"อยากให้ HIS แจ้งเตือนยาใกล้หมดสต๊อก",d:"ตอนนี้รู้ว่ายาหมดก็ตอนจะจ่ายให้คนไข้ ต้องโทรถามคลังทุกครั้ง อยากให้ขึ้นเตือนตั้งแต่เหลือน้อย",sys:"his",dept:"เภสัชกรรม",st:"reviewing"},
+ {id:2,n:9,t:"ขอปุ่มพิมพ์ใบนัดซ้ำจากหน้าประวัติคนไข้",d:"คนไข้ทำใบนัดหายบ่อย ต้องเข้าไปสร้างนัดใหม่ทั้งที่แค่จะพิมพ์ซ้ำ",sys:"his",dept:"พยาบาล",st:"promoted"},
+ {id:3,n:6,t:"CRM ควรรวมประวัติการโทรของลูกค้าไว้หน้าเดียว",d:"ตอนนี้ต้องเปิดดูทีละแคมเปญ ถ้าลูกค้าเคยคุยหลายเรื่องจะไล่ไม่ทัน",sys:"crm",dept:"การตลาด",st:"new"},
+ {id:4,n:4,t:"ฟอร์มขอเบิกอยากให้จำรายการที่เบิกประจำ",d:"แผนกเบิกหมึกรุ่นเดิมทุกเดือน ต้องค้นใหม่ทุกครั้ง",sys:"other",dept:"บัญชี",st:"parked"},
+ {id:5,n:3,t:"อยากดูคิวห้องตรวจจากมือถือได้",d:"พยาบาลหน้าห้องต้องเดินมาดูที่เคาน์เตอร์ทุกครั้ง",sys:"his",dept:"พยาบาล",st:"new"},
+ {id:6,n:1,t:"รายงานยอดสมัครสมาชิกแยกตามสาขา",d:"ตอนนี้ได้แต่ยอดรวม ต้องมานั่งแยกเองใน Excel",sys:"crm",dept:"แผนงาน",st:"new"}
+];
+const TABS=[["list","ขั้น 0 ดูไอเดียที่มี"],["ask","กดสนับสนุนครั้งแรก"],["empty","ยังไม่มีไอเดีย"],["s1","ขั้น 1"],["s1e","ขั้น 1 ยังไม่ครบ"],["s2","ขั้น 2"],["s3","ขั้น 3"],["done","ส่งสำเร็จ"]];
+let ideas,screen="list",me=null,askId=null,supported,q="",F,errs;
+function resetAll(){ideas=IDEAS0.map(x=>({...x}));me=null;askId=null;supported=new Set();q="";F={sys:"",title:"",desc:"",freq:"",work:""};errs={};}
+resetAll();
+
+const head=(sub)=>'<nav class="nxsf-nav" aria-label="ทางออก"><a href="#">'+IC.back+'บริการทั้งหมด</a><a href="#">มีรหัสติดตามแล้ว</a></nav>'
+ +'<header class="nxsf-head"><span class="nxsf-ic">'+I(ICON.lightbulb,1.9)+'</span><div><h1>เสนอไอเดียปรับปรุงพัฒนาระบบ</h1><p>'+sub+'</p></div></header>';
+const SUB="อยากให้ระบบไหนทำอะไรเพิ่ม เก็บไว้พิจารณาตามลำดับความจำเป็นจริง";
+
+function listScreen(){
+  const rows=[...ideas].sort((a,b)=>b.n-a.n).filter(i=>!q||(i.t+i.d).toLowerCase().includes(q.toLowerCase()));
+  const empty=screen==="empty";
+  const list=empty||!rows.length?'<p class="nxii-none">'+(empty?"ยังไม่มีไอเดียในคลัง เป็นคนแรกที่เสนอได้เลย":"ไม่เจอไอเดียที่ตรงกับที่ค้น ลองคำอื่น หรือเล่าไอเดียใหม่")+'</p>'
+   :'<div class="nxii-box more"><div class="nxii-scroll" tabindex="0" role="region" aria-label="รายการไอเดียที่มีอยู่แล้ว เลื่อนดูเพิ่มเติมได้"><ul class="nxii-list">'+rows.map(i=>{
+     const on=supported.has(i.id);
+     return '<li class="nxii-row"><button type="button" class="nxii-count" data-sup="'+i.id+'" aria-pressed="'+on+'" aria-label="'+(on?"นับคุณแล้ว ":"ฉันก็เจอปัญหานี้ ")+esc(i.t)+' ตอนนี้ '+i.n+' คน"><b>'+i.n+'</b><small>'+(on?"นับคุณแล้ว":"คนเจอ")+'</small></button>'
+      +'<button type="button" class="nxii-body" aria-label="ดูรายละเอียด '+esc(i.t)+'"><b>'+esc(i.t)+'</b><span>'+esc(i.d)+'</span><span class="nxii-meta"><span>'+SYS[i.sys]+'</span><span>'+esc(i.dept)+'</span><span class="nxii-st '+i.st+'">'+ST[i.st]+'</span></span></button>'
+      +(askId===i.id?'<div class="nxii-who"><label for="who">เลือกชื่อคุณก่อน เพื่อนับคุณเป็น 1 คนที่เจอปัญหานี้</label><div class="row"><input class="nxsf-in" id="who" placeholder="พิมพ์ชื่อเพื่อค้นหาในทะเบียนพนักงาน…" value="ลักษิกา รอนไพลิน"><button type="button" class="nxsf-send" id="who-ok">นับฉันด้วย</button><button type="button" class="nxsf-alt" id="who-x">ยกเลิก</button></div><p class="nxsf-help">กดแล้วถอนไม่ได้ ตัวเลขนี้คือจำนวนคนที่เจอปัญหาเดียวกัน</p></div>':"")+'</li>';}).join("")+'</ul></div></div>';
+  const meLine=me?'<p class="nxii-me">กำลังนับในนาม <b>'+esc(me)+'</b> <button type="button" class="nxii-link" id="me-x">ไม่ใช่คุณ</button></p>':"";
+  const main='<div class="nxsf-form"><section class="nxsf-sec"><div class="nxii-lead"><h2>เจอปัญหานี้อยู่แล้วหรือยัง</h2><p>ถ้าตรงกับที่คุณอยากเสนอ กดตัวเลขเพื่อบอกว่าคุณก็เจอ ไม่ต้องเล่าใหม่ เรียงจากคนเจอมากไปน้อย</p></div>'+meLine
+   +(empty?"":'<div class="nxii-search">'+IC.search+'<input class="nxsf-in" id="q" aria-label="ค้นไอเดียที่มีอยู่แล้ว" placeholder="ค้นไอเดียที่มีอยู่แล้ว…" value="'+esc(q)+'"></div>')+list+'</section>'
+   +'<div class="nxsf-bar nxii-new nxii-narrow"><span>ไม่เจอที่ตรงใจ</span><button type="button" class="nxsf-send" data-go="s1">เล่าไอเดียใหม่ '+IC.go+'</button></div></div>';
+  const aside='<aside class="nxsf-aside"><section class="nxii-side nxii-wide"><h2>ไม่เจอที่ตรงใจ</h2><p>เล่าเป็นคำพูดปกติได้เลย ใช้ 3 ขั้นสั้น ๆ</p><button type="button" class="nxsf-send" data-go="s1">เล่าไอเดียใหม่ '+IC.go+'</button></section>'
+   +'<section class="nxsf-next"><h2>ไอเดียไปไหนต่อ</h2><ol><li><span>ฝ่าย IT <b>เก็บไว้พิจารณา</b> ตามลำดับความจำเป็นจริง</span></li><li><span>ไอเดียที่ <b>คนเจอมาก</b> ถูกหยิบมาดูก่อน</span></li><li><span>ติดตามสถานะได้ด้วย <b>รหัสอ้างอิง</b> ที่ได้หลังส่ง</span></li></ol></section></aside>';
+  $("page").innerHTML=head(SUB)+'<div class="nxsf-main has-aside">'+main+aside+'</div><p class="nxsf-foot">ระบบนี้ไม่ต้องเข้าสู่ระบบ ไอเดียของท่านจะถูกส่งตรงถึงฝ่าย IT</p>';
+  if($("q"))$("q").oninput=e=>{q=e.target.value;const p=e.target.selectionStart;listScreen();$("q").focus();$("q").setSelectionRange(p,p);};
+  document.querySelectorAll("[data-sup]").forEach(b=>b.onclick=()=>{const id=+b.dataset.sup;if(supported.has(id))return;if(!me){askId=id;listScreen();$("who").focus();return;}bump(id);});
+  if($("who-ok"))$("who-ok").onclick=()=>{me=$("who").value.trim()||"ลักษิกา รอนไพลิน";const id=askId;askId=null;bump(id);};
+  if($("who-x"))$("who-x").onclick=()=>{askId=null;listScreen();};
+  if($("me-x"))$("me-x").onclick=()=>{me=null;listScreen();};
+  bindGo();
+}
+function bump(id){ideas.find(i=>i.id===id).n++;supported.add(id);listScreen();}
+
+function stepScreen(n){
+  const fld=(k,label,hint,ctl)=>'<div class="nxsf-f'+(errs[k]?" bad":"")+'"><label class="nxsf-lb" for="i-'+k+'">'+label+(hint?' <small>'+hint+'</small>':"")+'</label>'+ctl+(errs[k]?'<p class="nxsf-err" role="alert">'+errs[k]+'</p>':"")+'</div>';
+  let body="",q1="",p1="";
+  if(n===1){q1="อยากให้ระบบไหนทำอะไรเพิ่ม";p1="เล่าเป็นคำพูดปกติได้เลย ไม่ต้องเป็นทางการ";
+    body='<div class="nxsf-f'+(errs.sys?" bad":"")+'"><div class="nxsf-lb">เรื่องนี้เกี่ยวกับระบบไหน</div><div class="nxsf-opts c3" role="radiogroup" aria-label="เรื่องนี้เกี่ยวกับระบบไหน">'+Object.keys(SYS).map(k=>'<label class="nxsf-opt radio"><input type="radio" name="sys" value="'+k+'"'+(F.sys===k?" checked":"")+'><i>'+IC.ok+'</i><span><b>'+SYS[k]+'</b></span></label>').join("")+'</div>'+(errs.sys?'<p class="nxsf-err" role="alert">'+errs.sys+'</p>':"")+'</div>'
+     +fld("title","อยากให้ระบบทำอะไรเพิ่ม","สูงสุด 200 ตัวอักษร",'<input class="nxsf-in" id="i-title" maxlength="200" placeholder="สรุปสั้น ๆ 1 บรรทัด เช่น อยากให้ HIS แจ้งเตือนยาใกล้หมดสต๊อก" value="'+esc(F.title)+'">')
+     +fld("desc","เล่ารายละเอียดให้ IT ตัดสินใจได้","",'<textarea class="nxsf-in" id="i-desc" placeholder="ปัญหาวันนี้คืออะไร เจอตอนไหน เล่ามาให้ครบที่สุดที่ทำได้">'+esc(F.desc)+'</textarea>');}
+  if(n===2){q1="เจอปัญหานี้บ่อยแค่ไหน";p1="ไม่บังคับตอบทั้งสองข้อ แต่ช่วย IT จัดลำดับความสำคัญได้มาก";
+    body=fld("freq","เจอบ่อยแค่ไหน","ไม่บังคับ",'<input class="nxsf-in" id="i-freq" placeholder="เช่น เกือบทุกวัน, สัปดาห์ละ 2-3 ครั้ง" value="'+esc(F.freq)+'">')
+     +fld("work","ตอนนี้ทำอย่างไรแทน","ไม่บังคับ",'<input class="nxsf-in" id="i-work" placeholder="เช่น โทรเตือนคนไข้เอง, จดในสมุด" value="'+esc(F.work)+'">');}
+  if(n===3){q1="คุณคือใคร";p1="ใช้กันการเสนอซ้ำ และให้ IT ติดต่อกลับถ้าต้องถามเพิ่ม ชื่อคุณไม่ขึ้นในรายการไอเดีย";
+    body=fld("who","ชื่อผู้เสนอ","เลือกจากทะเบียนพนักงาน",'<input class="nxsf-in" id="i-who" placeholder="พิมพ์ชื่อเพื่อค้นหาในทะเบียนพนักงาน…" value="'+esc(me||"")+'">');}
+  const meter='<div class="nxii-step"><div class="nxsf-segs" aria-hidden="true">'+[1,2,3].map(i=>'<i class="'+(i<n?"done":i===n?"now":"")+'"></i>').join("")+'</div><span>ขั้น <b>'+n+' จาก 3</b></span></div>';
+  const nextLabel=n===3?"ส่งไอเดีย":"ถัดไป";
+  const main='<div class="nxsf-form"><section class="nxsf-sec">'+meter+'<div class="nxii-q"><h2>'+q1+'</h2><p>'+p1+'</p></div>'+body+'</section>'
+   +'<div class="nxsf-bar nxii-nav"><button type="button" class="nxsf-alt" data-back="1">'+IC.back+' กลับ</button><button type="button" class="nxsf-send" data-next="1">'+nextLabel+' '+IC.go+'</button></div></div>';
+  const said=[["ระบบ",SYS[F.sys]],["ไอเดีย",F.title],["เจอบ่อย",F.freq],["ทำแทน",F.work]].filter(r=>r[1]);
+  const aside='<aside class="nxsf-aside"><section class="nxsf-next"><h2>ที่คุณเล่ามาแล้ว</h2>'+(said.length?'<dl class="nxsf-kv">'+said.map(r=>'<div><dt>'+r[0]+'</dt><dd style="font-family:inherit;text-align:right;overflow-wrap:anywhere">'+esc(r[1])+'</dd></div>').join("")+'</dl>':'<p class="nxsf-help">ยังไม่ได้กรอก ค่าที่กรอกจะอยู่ครบเมื่อกดกลับ</p>')+'</section></aside>';
+  $("page").innerHTML=head(SUB)+'<div class="nxsf-main has-aside">'+main+aside+'</div><p class="nxsf-foot">ระบบนี้ไม่ต้องเข้าสู่ระบบ ไอเดียของท่านจะถูกส่งตรงถึงฝ่าย IT</p>';
+  document.querySelectorAll('input[name="sys"]').forEach(r=>r.onchange=()=>{F.sys=r.value;});
+  [["title","i-title"],["desc","i-desc"],["freq","i-freq"],["work","i-work"]].forEach(([k,id])=>{if($(id))$(id).oninput=e=>F[k]=e.target.value;});
+  if($("i-who"))$("i-who").oninput=e=>me=e.target.value;
+  document.querySelector("[data-back]").onclick=()=>{errs={};go(n===1?"list":"s"+(n-1));};
+  document.querySelector("[data-next]").onclick=()=>{errs={};
+    if(n===1){if(!F.sys)errs.sys="กรุณาเลือกระบบที่เกี่ยวข้อง";if(!F.title.trim())errs.title="กรุณาสรุปไอเดียของท่าน";if(!F.desc.trim())errs.desc="กรุณาเล่ารายละเอียด";}
+    if(n===3&&!(me||"").trim())errs.who="กรุณาเลือกชื่อจากทะเบียนพนักงาน";
+    if(Object.keys(errs).length){stepScreen(n);const f=document.querySelector(".nxsf-f.bad input,.nxsf-f.bad textarea");if(f)f.focus();return;}
+    go(n===3?"done":"s"+(n+1));};
+}
+function doneScreen(){
+  $("page").innerHTML=head(SUB)+'<section class="nxsf-done" role="status"><div><h2 tabindex="-1">ส่งไอเดียแล้ว ขอบคุณครับ</h2><p>ระบบบันทึกไอเดียของท่านไว้พิจารณาแล้ว</p></div>'
+   +'<div class="nxsf-code"><span>รหัสอ้างอิงไอเดียนี้ เก็บไว้ติดตามสถานะได้ทุกเมื่อ</span><div><b>4QE3-QBHE</b><button type="button" class="nxsf-copy">'+IC.copy+'คัดลอก</button></div></div>'
+   +'<dl class="nxsf-kv"><div><dt>เลขที่ไอเดีย</dt><dd>IDEA-2569-0001</dd></div></dl>'
+   +'<div class="nxsf-acts"><a class="nxsf-send" href="#">ดูสถานะไอเดีย '+IC.go+'</a><button type="button" class="nxsf-alt" data-go="list">ส่งไอเดียอื่นอีก</button></div></section>'
+   +'<p class="nxsf-foot">ระบบนี้ไม่ต้องเข้าสู่ระบบ ไอเดียของท่านจะถูกส่งตรงถึงฝ่าย IT</p>';
+  bindGo();
+}
+function bindGo(){document.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>go(b.dataset.go));}
+function go(s){screen=s;$("st-seg").querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x.dataset.v===s));
+  if(s==="list"||s==="empty"||s==="ask"){if(s==="ask"){me=null;askId=1;}listScreen();}
+  else if(s==="done")doneScreen();
+  else if(s==="s1e"){errs={sys:"กรุณาเลือกระบบที่เกี่ยวข้อง",title:"กรุณาสรุปไอเดียของท่าน",desc:"กรุณาเล่ารายละเอียด"};F.sys="";F.title="";F.desc="";stepScreen(1);}
+  else stepScreen(+s[1]);}
+$("st-seg").innerHTML=TABS.map(t=>'<button type="button" data-v="'+t[0]+'" aria-pressed="'+(t[0]===screen)+'">'+t[1]+'</button>').join("");
+$("st-seg").querySelectorAll("button").forEach(b=>b.onclick=()=>{const v=b.dataset.v;resetAll();if(v==="s2"||v==="s3"){F={sys:"his",title:"อยากให้ HIS แจ้งเตือนยาใกล้หมดสต๊อก",desc:"ตอนนี้รู้ว่ายาหมดก็ตอนจะจ่ายให้คนไข้",freq:v==="s3"?"เกือบทุกวัน":"",work:""};}go(v);});
+function mode(dark){R.classList.toggle("dark",dark);R.classList.toggle("light",!dark);$("m-dark").setAttribute("aria-pressed",dark);$("m-light").setAttribute("aria-pressed",!dark);}
+$("m-dark").onclick=()=>mode(true);$("m-light").onclick=()=>mode(false);
+mode(true);go("list");
+</script>

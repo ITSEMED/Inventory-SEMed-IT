@@ -64,7 +64,7 @@ export default async function ImprovementIdeasPage() {
   }));
 
   return (
-    <PublicShell width="2xl" accentVar={SERVICE.skin.varRef}>
+    <PublicShell width="form" accentVar={SERVICE.skin.varRef}>
       <ServiceHero
         service="idea"
         variant="form"
@@ -72,7 +72,7 @@ export default async function ImprovementIdeasPage() {
         subtitle="อยากให้ระบบไหนทำอะไรเพิ่ม เก็บไว้พิจารณาตามลำดับความจำเป็นจริง — ไม่มีกำหนดตอบ"
       />
 
-      <ServicePanel service="idea">
+      <ServicePanel service="idea" bare>
         <ImprovementIdeasClient ideas={ideas} employees={employees} />
       </ServicePanel>
 

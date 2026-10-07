@@ -2,12 +2,10 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { ThumbsUp, Search } from "lucide-react";
+import { ArrowRight, Search } from "lucide-react";
 import { Combobox } from "@/components/ui/combobox";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import { cn } from "@/lib/utils";
 import type { EmployeeOption } from "@/lib/public-form-options";
 
 /**
@@ -47,18 +45,15 @@ export type PublicIdeaRow = {
   createdAtIso: string;
 };
 
-const STATUS_META: Record<PublicIdeaRow["status"], { label: string; className: string }> = {
-  new: { label: "ใหม่", className: "border-sky/25 bg-sky/10 text-sky" },
-  reviewing: { label: "กำลังพิจารณา", className: "border-warm/25 bg-warm/10 text-warm" },
-  parked: { label: "อยู่ในคลัง รอโอกาส", className: "border-border-strong/40 bg-muted text-muted-foreground" },
-  rejected: { label: "ปฏิเสธ", className: "border-destructive/25 bg-destructive/10 text-destructive" },
-  promoted: { label: "กำลังทำอยู่", className: "border-primary/25 bg-primary/10 text-primary" },
+const STATUS_META: Record<PublicIdeaRow["status"], { label: string }> = {
+  new: { label: "ใหม่" },
+  reviewing: { label: "กำลังพิจารณา" },
+  parked: { label: "อยู่ในคลัง รอโอกาส" },
+  rejected: { label: "ปฏิเสธ" },
+  promoted: { label: "กำลังทำอยู่" },
 };
 
 const SYSTEM_LABEL: Record<PublicIdeaRow["systemTag"], string> = { his: "HIS", crm: "CRM", other: "อื่น ๆ" };
-
-// ความสูงกล่องเลื่อน — เผื่อให้การ์ดถัดไปโผล่มา "บางส่วน" เป็นสัญญาณว่าเลื่อนได้อีก (ไม่ใช่พอดีตัดเป๊ะ)
-const LIST_MAX_HEIGHT_PX = 400;
 
 export function ImprovementIdeaListing({
   ideas, employees, identity, onIdentityChange, onRequestOpenForm,
@@ -165,8 +160,8 @@ export function ImprovementIdeaListing({
   // จึงมีที่ว่างด้านล่างเสมอ) ตอนนี้ใช้ร่วมกับบริบทในป็อปอัพด้วยแล้ว ไม่มีเหตุผลให้ปิด collision detection
   function renderNamePicker(onCancel: () => void) {
     return (
-      <div className="mt-3 rounded-lg border border-border bg-foreground/[0.02] p-2.5">
-        <p className="mb-1.5 text-xs font-medium text-foreground">เลือกชื่อคุณก่อนสนับสนุน</p>
+      <div className="nxii-who">
+        <p className="nxii-wholb">เลือกชื่อคุณก่อน เพื่อนับคุณเป็น 1 คนที่เจอปัญหานี้</p>
         <Combobox
           value={pickerValue}
           onChange={confirmPendingLike}
@@ -175,157 +170,125 @@ export function ImprovementIdeaListing({
           placeholder="พิมพ์ชื่อเพื่อค้นหาในทะเบียนพนักงาน…"
           openDirection="auto"
         />
-        <button type="button" onClick={onCancel} className="mt-1.5 text-xs text-muted-foreground underline-offset-2 hover:underline">
-          ยกเลิก
-        </button>
+        <p className="nxsf-help">กดแล้วถอนไม่ได้ ตัวเลขนี้คือจำนวนคนที่เจอปัญหาเดียวกัน</p>
+        <button type="button" onClick={onCancel} className="nxii-link">ยกเลิก</button>
       </div>
     );
   }
 
   return (
-    <div className="mb-2">
-      <div className="mb-3 flex items-center gap-2 text-sm font-semibold text-foreground">
-        <Search className="h-4 w-4 text-[hsl(var(--svc))]" aria-hidden="true" />
-        เจอปัญหานี้อยู่แล้วหรือยัง?
-      </div>
-      <p className="mb-4 text-xs text-muted-foreground">
-        ลองดูก่อน — ถ้าตรงกับที่คุณอยากเสนอ กดสนับสนุนได้เลย ไม่ต้องเล่าใหม่ (เรียงตามจำนวนคนที่เจอปัญหาเดียวกันมากสุดก่อน)
-      </p>
-
-      {identity && (
-        <p className="mb-4 text-xs text-muted-foreground">
-          กำลังสนับสนุนในนาม <span className="font-medium text-foreground">{identity.fullName}</span>{" "}
-          <button type="button" onClick={() => onIdentityChange(null)} className="text-[hsl(var(--svc))] underline-offset-2 hover:underline">
-            (เปลี่ยน)
-          </button>
-        </p>
-      )}
-
-      <div className="relative mb-4">
-        {/* Input ของระบบ (ไม่ใช่ <input> เขียนเอง) — บังคับ text-base (16px) บนมือถือกันปัญหาจริงที่
-            ผู้ใช้เจอ: iOS Safari ซูมหน้าเข้าอัตโนมัติทุกครั้งที่โฟกัส input ที่ font-size < 16px แล้ว
-            ค้างซูมอยู่อย่างนั้น ทำให้ทุกกล่อง/กรอบดู "เกินขอบหน้า" (2569-09-14) */}
-        <Search className="pointer-events-none absolute left-3.5 top-1/2 z-10 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-        <Input
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="ไม่ตรงใจ? ลองค้นดูไอเดียอื่นที่มีอยู่แล้ว…"
-          className="pl-10"
-        />
-      </div>
-
-      {visible.length === 0 ? (
-        <p className="rounded-xl border border-border bg-foreground/[0.02] p-4 text-center text-sm text-muted-foreground">
-          {q ? "ไม่เจอไอเดียที่ตรงกับที่ค้น" : "ยังไม่มีไอเดียในคลัง"} — เป็นคนแรกที่เสนอได้เลย
-        </p>
-      ) : (
-        <div className="relative">
-          {/* กล่องเลื่อน — ความสูงคงที่ไม่ว่าคลังจะมีกี่ไอเดีย (ดูคอมเมนต์หัวไฟล์) tabIndex ให้คีย์บอร์ด
-              เลื่อนได้ + role="region" ประกาศว่าเป็นพื้นที่เลื่อนแยกจากหน้า */}
-          <div
-            ref={listScrollRef}
-            role="region"
-            aria-label="รายการไอเดียที่มีอยู่แล้ว เลื่อนดูเพิ่มเติมได้"
-            tabIndex={0}
-            style={{ maxHeight: LIST_MAX_HEIGHT_PX }}
-            className="overflow-y-auto overscroll-contain rounded-xl pr-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-          >
-            <ul className="flex flex-col gap-2.5">
-              {visible.map((idea) => {
-                const count = counts[idea.id] ?? idea.supporterCount;
-                const supported = supportedIds.has(idea.id);
-                const status = STATUS_META[idea.status];
-                const pickingForThis = pendingLikeId === idea.id;
-                return (
-                  <li key={idea.id} className="rounded-xl border border-border-strong/40 bg-background/50 p-3.5">
-                    {/* หัวข้อเต็มความกว้างคนเดียว (ไม่แชร์แถวกับปุ่มโหวตอีกต่อไป — ผู้ใช้ส่งภาพจริงมา
-                        2569-09-14 (ต่อ 4): หัวข้อยาวถูกบีบจนขึ้นหลายบรรทัดเพราะปุ่มโหวตแย่งพื้นที่แนวนอน
-                        กดได้ทั้งปุ่ม เปิดป็อปอัพดูรายละเอียดเต็ม กันข้อความยาวโดน line-clamp ตัดจนอ่านไม่ครบ) */}
-                    <button
-                      type="button"
-                      onClick={() => setDetailId(idea.id)}
-                      className="block w-full rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-                    >
-                      <p className="break-words text-sm font-semibold text-foreground">{idea.title}</p>
-                    </button>
-                    <button type="button" onClick={() => setDetailId(idea.id)} className="mt-1.5 block w-full text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
-                      <p className="line-clamp-2 break-words text-xs text-muted-foreground">{idea.description}</p>
-                      <span className="mt-0.5 inline-block text-[11px] font-semibold text-[hsl(var(--svc))] underline-offset-2 hover:underline">
-                        ดูเพิ่มเติม
-                      </span>
-                    </button>
-                    {/* ปุ่มโหวตย้ายมารวมกับแถวป้ายท้ายการ์ดแล้ว (เดิมอยู่มุมขวาบนคู่กับหัวข้อ) — การ์ดไม่สูงขึ้น
-                        เลยไม่ว่าจะมีกี่ไอเดียในคลัง พื้นที่กด 40×72px ยังผ่านเกณฑ์ขั้นต่ำ 44px ของปุ่มกดด้วยนิ้ว
-                        (WCAG 2.5.5 นับพื้นที่รวม ไม่ใช่แค่ความสูง) — ยืนยันแบบนี้กับผู้ใช้แล้วผ่าน mockup */}
-                    <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
-                        {idea.department && <span>🏷 {idea.department}</span>}
-                        <span>· {SYSTEM_LABEL[idea.systemTag]}</span>
-                        <span className={cn("rounded-full border px-2 py-0.5 font-semibold", status.className)}>{status.label}</span>
-                      </div>
-                      <button
-                        type="button"
-                        aria-pressed={supported}
-                        disabled={supported || pending === idea.id}
-                        onClick={() => onSupportClick(idea.id)}
-                        aria-label={`สนับสนุนไอเดีย "${idea.title}"`}
-                        className={cn(
-                          "flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold whitespace-nowrap transition-colors",
-                          supported
-                            ? "border-[hsl(var(--svc))] bg-[hsl(var(--svc))] text-[hsl(var(--svc-ink))]"
-                            : "border-[hsl(var(--svc)/0.45)] bg-[hsl(var(--svc)/0.1)] text-[hsl(var(--svc))] hover:bg-[hsl(var(--svc)/0.18)]",
-                          pending === idea.id && "opacity-60",
-                        )}
-                      >
-                        <ThumbsUp className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span className="tabular-nums">{count}</span>
-                      </button>
-                    </div>
-
-                    {pickingForThis && renderNamePicker(() => setPendingLikeId(null))}
-                  </li>
-                );
-              })}
-            </ul>
+    <div className="nxsf-main has-aside">
+      <div className="nxsf-form">
+        <section className="nxsf-sec">
+          <div className="nxii-lead">
+            <h2>เจอปัญหานี้อยู่แล้วหรือยัง</h2>
+            <p>ถ้าตรงกับที่คุณอยากเสนอ กดตัวเลขเพื่อบอกว่าคุณก็เจอ ไม่ต้องเล่าใหม่ เรียงจากคนเจอมากไปน้อย</p>
           </div>
-          {/* เงาไล่สีที่ขอบล่าง — สัญญาณภาพว่ากล่องยังเลื่อนได้อีก โผล่เฉพาะตอน canScrollMore จริง
-              (pointer-events-none กันบังการกดการ์ดที่โผล่บางส่วนอยู่ข้างใต้) */}
-          {canScrollMore && (
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-x-0 bottom-0 h-10 rounded-b-xl bg-gradient-to-t from-background to-transparent"
-            />
-          )}
-        </div>
-      )}
 
-      <div className="mt-4 text-center">
-        <Button type="button" variant="primary" onClick={onRequestOpenForm}
-          className="bg-[hsl(var(--svc))] text-[hsl(var(--svc-ink))] dark:bg-none dark:bg-[hsl(var(--svc))]">
-          ไม่เจอที่ตรงใจ เล่าไอเดียใหม่ →
-        </Button>
+          {identity && (
+            <p className="nxii-me">
+              กำลังนับในนาม <b>{identity.fullName}</b>{" "}
+              <button type="button" onClick={() => onIdentityChange(null)} className="nxii-link">ไม่ใช่คุณ</button>
+            </p>
+          )}
+
+          {ideas.length > 0 && (
+            <div className="nxii-search">
+              <Search aria-hidden="true" />
+              {/* ตัวอักษร 16px (จาก .nxsf-in) — iOS Safari ซูมหน้าเข้าเองทุกครั้งที่โฟกัส input ที่เล็กกว่า 16px */}
+              <input className="nxsf-in" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="ค้นไอเดียที่มีอยู่แล้ว" placeholder="ค้นไอเดียที่มีอยู่แล้ว…" />
+            </div>
+          )}
+
+          {visible.length === 0 ? (
+            <p className="nxii-none">
+              {q ? "ไม่เจอไอเดียที่ตรงกับที่ค้น ลองคำอื่น หรือเล่าไอเดียใหม่" : "ยังไม่มีไอเดียในคลัง เป็นคนแรกที่เสนอได้เลย"}
+            </p>
+          ) : (
+            <div className={canScrollMore ? "nxii-box more" : "nxii-box"}>
+              <div ref={listScrollRef} className="nxii-scroll" tabIndex={0} role="region" aria-label="รายการไอเดียที่มีอยู่แล้ว เลื่อนดูเพิ่มเติมได้">
+                <ul className="nxii-list">
+                  {visible.map((idea) => {
+                    const supported = supportedIds.has(idea.id);
+                    return (
+                      <li key={idea.id} className="nxii-row">
+                        {/* ตัวเลขนับหัว = ปุ่ม "ฉันก็เจอ" — กดได้ทางเดียว ถอนไม่ได้ (T-D) */}
+                        <button
+                          type="button"
+                          className="nxii-count"
+                          aria-pressed={supported}
+                          disabled={pending === idea.id}
+                          onClick={() => { if (!supported) onSupportClick(idea.id); }}
+                          aria-label={`${supported ? "นับคุณแล้ว" : "ฉันก็เจอปัญหานี้"} ${idea.title} ตอนนี้ ${idea.count} คน`}
+                        >
+                          <b>{idea.count}</b>
+                          <small>{supported ? "นับคุณแล้ว" : "คนเจอ"}</small>
+                        </button>
+                        <button type="button" className="nxii-body" onClick={() => setDetailId(idea.id)} aria-label={`ดูรายละเอียด ${idea.title}`}>
+                          <b>{idea.title}</b>
+                          <span>{idea.description}</span>
+                          <span className="nxii-meta">
+                            <span>{SYSTEM_LABEL[idea.systemTag]}</span>
+                            {idea.department && <span>{idea.department}</span>}
+                            <span className={`nxii-st ${idea.status}`}>{STATUS_META[idea.status].label}</span>
+                          </span>
+                        </button>
+                        {pendingLikeId === idea.id && detailId == null && renderNamePicker(() => setPendingLikeId(null))}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            </div>
+          )}
+        </section>
+
+        <div className="nxsf-bar nxii-new nxii-narrow">
+          <span>ไม่เจอที่ตรงใจ</span>
+          <button type="button" className="nxsf-send" onClick={onRequestOpenForm}>
+            เล่าไอเดียใหม่ <ArrowRight aria-hidden />
+          </button>
+        </div>
       </div>
 
-      {/* ป็อปอัพดูรายละเอียดเต็ม — เปิดจากปุ่มหัวข้อ/ปุ่ม "ดูเพิ่มเติม" ในการ์ด (2569-09-14 ผู้ใช้ส่งภาพ
-          จริงบนมือถือว่า line-clamp-2 ตัดข้อความจนอ่านไม่ครบ) โชว์ title/description เต็ม +
-          frequency/workaround ถ้ามี + ปุ่มสนับสนุนตัวเดียวกับในการ์ด กันต้องปิดป็อปอัพก่อนค่อยโหวต */}
-      <Dialog open={detailIdea != null} onOpenChange={(open) => !open && setDetailId(null)}>
+      <aside className="nxsf-aside">
+        <section className="nxii-side nxii-wide">
+          <h2>ไม่เจอที่ตรงใจ</h2>
+          <p>เล่าเป็นคำพูดปกติได้เลย ใช้ 3 ขั้นสั้น ๆ</p>
+          <button type="button" className="nxsf-send" onClick={onRequestOpenForm}>
+            เล่าไอเดียใหม่ <ArrowRight aria-hidden />
+          </button>
+        </section>
+        {/* ⚠️ ห้ามเขียนข้อความที่สื่อว่ามีกำหนดตอบหรือกรอบเวลา (T-K) — คลังไอเดียไม่มี SLA โดยนิยาม */}
+        <section className="nxsf-next">
+          <h2>ไอเดียไปไหนต่อ</h2>
+          <ol>
+            <li><span>ฝ่าย IT <b>เก็บไว้พิจารณา</b> ตามลำดับความจำเป็นจริง</span></li>
+            <li><span>ไอเดียที่ <b>คนเจอมาก</b> ถูกหยิบมาดูก่อน</span></li>
+            <li><span>ติดตามสถานะได้ด้วย <b>รหัสอ้างอิง</b> ที่ได้หลังส่ง</span></li>
+          </ol>
+        </section>
+      </aside>
+
+      {/* หน้าต่างดูรายละเอียดเต็ม — เปิดจากการแตะชื่อ/คำอธิบายในแถว (คำอธิบายในแถวตัดเหลือ 2 บรรทัด)
+          โชว์ title/description เต็ม + frequency/workaround ถ้ามี + ปุ่มสนับสนุนตัวเดียวกับในแถว
+          หน้าต่างถูก portal ไปนอก .nasx: ใช้คลาส token กลาง (ธีม nx ตั้งค่าใหม่ให้ในกล่อง) ไม่ใช้ --nx-* */}
+      <Dialog open={detailIdea != null} onOpenChange={(open) => { if (!open) { setDetailId(null); setPendingLikeId(null); } }}>
         <DialogContent>
           {detailIdea && (() => {
             const dCount = counts[detailIdea.id] ?? detailIdea.supporterCount;
             const dSupported = supportedIds.has(detailIdea.id);
-            const dStatus = STATUS_META[detailIdea.status];
             const dPicking = pendingLikeId === detailIdea.id;
             return (
               <>
                 <DialogTitle className="break-words pr-6 text-left text-base">{detailIdea.title}</DialogTitle>
                 <DialogDescription className="sr-only">รายละเอียดเต็มของไอเดียที่เสนอ</DialogDescription>
 
-                <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
-                  {detailIdea.department && <span>🏷 {detailIdea.department}</span>}
-                  <span>· {SYSTEM_LABEL[detailIdea.systemTag]}</span>
-                  <span className={cn("rounded-full border px-2 py-0.5 font-semibold", dStatus.className)}>{dStatus.label}</span>
-                </div>
+                <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+                  <span>{SYSTEM_LABEL[detailIdea.systemTag]}</span>
+                  {detailIdea.department && <span>{detailIdea.department}</span>}
+                  <span>สถานะ: {STATUS_META[detailIdea.status].label}</span>
+                </p>
 
                 <p className="whitespace-pre-wrap break-words text-sm text-foreground">{detailIdea.description}</p>
 
@@ -333,37 +296,44 @@ export function ImprovementIdeaListing({
                   <div className="grid grid-cols-1 gap-3 border-t border-border pt-3 sm:grid-cols-2">
                     {detailIdea.frequency && (
                       <div className="min-w-0">
-                        <p className="text-xs text-muted-foreground">เจอบ่อยแค่ไหน</p>
+                        <p className="text-sm text-muted-foreground">เจอบ่อยแค่ไหน</p>
                         <p className="break-words text-sm text-foreground">{detailIdea.frequency}</p>
                       </div>
                     )}
                     {detailIdea.workaround && (
                       <div className="min-w-0">
-                        <p className="text-xs text-muted-foreground">ตอนนี้ทำอย่างไรแทน</p>
+                        <p className="text-sm text-muted-foreground">ตอนนี้ทำอย่างไรแทน</p>
                         <p className="break-words text-sm text-foreground">{detailIdea.workaround}</p>
                       </div>
                     )}
                   </div>
                 )}
 
-                <button
+                <Button
                   type="button"
+                  variant={dSupported ? "outline" : "primary"}
                   aria-pressed={dSupported}
                   disabled={dSupported || pending === detailIdea.id}
                   onClick={() => onSupportClick(detailIdea.id)}
-                  className={cn(
-                    "flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-full border text-sm font-bold transition-colors",
-                    dSupported
-                      ? "border-[hsl(var(--svc))] bg-[hsl(var(--svc))] text-[hsl(var(--svc-ink))]"
-                      : "border-[hsl(var(--svc)/0.45)] bg-[hsl(var(--svc)/0.1)] text-[hsl(var(--svc))] hover:bg-[hsl(var(--svc)/0.18)]",
-                    pending === detailIdea.id && "opacity-60",
-                  )}
+                  className="min-h-[44px] w-full"
                 >
-                  <ThumbsUp className="h-4 w-4" aria-hidden="true" />
-                  {dSupported ? "สนับสนุนแล้ว" : "สนับสนุนไอเดียนี้"} <span className="tabular-nums">({dCount})</span>
-                </button>
+                  {dSupported ? `นับคุณแล้ว (${dCount} คน)` : `ฉันก็เจอปัญหานี้ (${dCount} คน)`}
+                </Button>
 
-                {dPicking && renderNamePicker(() => setPendingLikeId(null))}
+                {dPicking && (
+                  <div className="grid gap-2 rounded-xl border border-border p-3">
+                    <p className="text-sm font-medium text-foreground">เลือกชื่อคุณก่อน เพื่อนับคุณเป็น 1 คนที่เจอปัญหานี้</p>
+                    <Combobox
+                      value={pickerValue}
+                      onChange={confirmPendingLike}
+                      options={employees.map((e) => e.fullName)}
+                      allowCreate={false}
+                      placeholder="พิมพ์ชื่อเพื่อค้นหาในทะเบียนพนักงาน…"
+                      openDirection="auto"
+                    />
+                    <p className="text-sm text-muted-foreground">กดแล้วถอนไม่ได้</p>
+                  </div>
+                )}
               </>
             );
           })()}
