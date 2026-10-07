@@ -5,6 +5,7 @@ import "@/styles/nx-theme.css";
 import "@/components/portal/nx-portal.css";
 import { nxFontVars } from "@/styles/nx-fonts";
 import { PortalField } from "@/components/portal/portal-field";
+import { PortalClock, PortalGreeting } from "@/components/portal/portal-clock";
 
 /**
  * หน้า Landing / System Portal — ให้ผู้ใช้เลือกเข้าระบบใดระบบหนึ่งใน 2 ระบบ
@@ -85,9 +86,12 @@ export default function Portal() {
           <div>
             {/* สะกด "Inteligent" ตามแบรนด์เดิมของลูกค้า — ตั้งใจไม่แก้เป็น Intelligent */}
             <h1 translate="no">SEMed Inteligent System</h1>
-            <p>เลือกระบบที่จะเข้าใช้งาน</p>
+            <p>
+              <PortalGreeting /> เลือกระบบที่จะเข้าใช้งาน
+            </p>
           </div>
         </header>
+        <PortalClock />
 
         <a className="nxlp-half l" href={INSPECTION_URL} aria-label="เข้าสู่ระบบ SEMed Checkpoint">
           <SideBody

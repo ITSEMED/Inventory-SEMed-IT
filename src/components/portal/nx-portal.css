@@ -23,6 +23,15 @@
 .nxlp-head img { flex: none; width: 40px; height: 40px; image-rendering: pixelated; }
 .nxlp-head h1 { margin: 0; font-size: 16px; font-weight: 500; letter-spacing: -0.01em; line-height: 1.3; }
 .nxlp-head p { color: var(--nx-muted); font-size: 13px; line-height: 1.4; }
+.nxlp-head p b { font-weight: 500; color: var(--nx-text); }
+/* โลโก้โทนมืด: ไฟล์เดิม (เขียวพิกเซล) ตัดสีและเพิ่มคอนทราสต์ — เขียวสดเป็นสีที่สามของหน้า และในธีม nx เขียวแปลว่า "ปกติดี"
+   แสงเรืองรอบตัวกันตัวเพชรสีดำกลืนกับพื้นหลัง · ผู้ใช้เลือกแบบนี้ 2569-10-07 */
+.nxlp-head img { filter: grayscale(1) contrast(1.45) brightness(0.78) drop-shadow(0 0 12px rgb(200 212 235 / 0.22)); }
+/* นาฬิกาตัวเลขแบบ Dashboard (portal-clock.tsx) — จอแคบเหลือ ชม.:นาที */
+.nxlp-clock { position: absolute; z-index: 2; top: calc(20px + env(safe-area-inset-top)); right: calc(20px + env(safe-area-inset-right)); display: grid; justify-items: end; gap: 2px; pointer-events: none; }
+.nxlp-time { font-family: var(--nx-mono); font-size: 18px; font-weight: 500; letter-spacing: 0.02em; font-variant-numeric: tabular-nums; }
+.nxlp-time i { display: none; font-style: normal; color: var(--nx-muted); }
+.nxlp-date { display: none; color: var(--nx-muted); font-size: 13px; }
 
 /* ── ซีก (เป็นลิงก์ทั้งซีก) ── */
 .nxlp .nxlp-half { position: relative; z-index: 1; display: flex; flex-direction: column; justify-content: flex-end; min-height: 392px; padding: 0 calc(20px + env(safe-area-inset-right)) 24px calc(20px + env(safe-area-inset-left)); color: inherit; text-decoration: none; overflow: hidden; }
@@ -67,6 +76,9 @@
   .nxlp-seam { display: block; position: absolute; z-index: 0; top: 18%; bottom: 0; left: var(--split); width: 320px; margin-left: -160px; pointer-events: none; background: linear-gradient(90deg, transparent, var(--nx-halo), transparent); opacity: .5; -webkit-mask-image: linear-gradient(180deg, transparent, #000 30%, #000 70%, transparent); mask-image: linear-gradient(180deg, transparent, #000 30%, #000 70%, transparent); }
   .nxlp-head { position: absolute; top: calc(26px + env(safe-area-inset-top)); left: 0; right: 0; width: fit-content; margin-inline: auto; flex-direction: column; gap: 6px; padding: 0; text-align: center; }
   .nxlp-head img { width: 48px; height: 48px; margin-bottom: 4px; }
+  .nxlp-clock { top: calc(26px + env(safe-area-inset-top)); right: calc(32px + env(safe-area-inset-right)); }
+  .nxlp-time { font-size: 30px; }
+  .nxlp-time i, .nxlp-date { display: inline; }
   .nxlp-head h1 { font-size: 18px; }
   .nxlp .nxlp-half { position: absolute; top: 0; bottom: 0; min-height: 0; padding: 0 clamp(28px, 4vw, 64px) calc(clamp(32px, 6vh, 60px) + env(safe-area-inset-bottom)); }
   .nxlp .nxlp-half.l { left: 0; width: var(--split); }

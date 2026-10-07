@@ -232,25 +232,41 @@ export function PortalField() {
         });
       }
       // ส่วนของวันที่ผ่านมาแล้ว สว่างขึ้นเรื่อย ๆ จนถึงตอนนี้
-      const n = nowTH(), rr = R - 22, an = TOP + n.frac * TAU * p, N = 72;
-      ctx.strokeStyle = ink(0.09 * b);
+      const n = nowTH(), rr = R - 26, an = TOP + n.frac * TAU * p;
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = ink(0.07 * b);
       dot(ox, oy, rr);
       ctx.stroke();
-      ctx.lineWidth = 1.6;
-      for (let i = 0; i < N; i++) {
-        ctx.strokeStyle = acc((0.1 + 0.9 * Math.pow(i / N, 2.2)) * b);
+      if (an - TOP > 0.004) {
+        // วงแหวนหนาแบบการ์ด "สถานะอุปกรณ์" ของ Dashboard · ไล่ความเข้มด้วย conic gradient เส้นเดียว
+        // (วาดเป็นท่อนสั้นไล่ alpha แล้วเส้นหนา 5px จะเห็นรอยต่อเป็นท่อน ๆ)
+        const cg = ctx.createConicGradient(TOP, ox, oy);
+        const stop = Math.min(1, (an - TOP) / TAU);
+        cg.addColorStop(0, acc(0.1 * b));
+        cg.addColorStop(stop * 0.6, acc(0.4 * b));
+        cg.addColorStop(stop, acc(b));
+        cg.addColorStop(Math.min(1, stop + 0.0005), acc(0));
+        ctx.strokeStyle = cg;
         ctx.beginPath();
-        ctx.arc(ox, oy, rr, TOP + ((an - TOP) * i) / N, TOP + ((an - TOP) * (i + 1)) / N + 0.004);
+        ctx.arc(ox, oy, rr, TOP, an);
         ctx.stroke();
+        glow(18, acc(0.95));
+        ctx.lineCap = "round";
+        ctx.strokeStyle = acc(0.9 * b);
+        ctx.beginPath();
+        ctx.arc(ox, oy, rr, Math.max(TOP, an - 0.3), an);
+        ctx.stroke();
+        ctx.lineCap = "butt";
+        glow(0);
       }
       const nx = ox + Math.cos(an) * rr, ny = oy + Math.sin(an) * rr, ph = reduce ? 0.4 : (t * 0.5) % 1;
       ctx.lineWidth = 1;
       ctx.strokeStyle = acc((1 - ph) * 0.7 * b);
-      dot(nx, ny, 5 + ph * 16);
+      dot(nx, ny, 8 + ph * 18);
       ctx.stroke();
       glow(20, acc(1));
       ctx.fillStyle = ink(b);
-      dot(nx, ny, 3.6);
+      dot(nx, ny, 5.5);
       ctx.fill();
       glow(0);
       if (big && ny < cut - 20) {
@@ -559,22 +575,7 @@ export function PortalField() {
         ctx.moveTo(sx, top);
         ctx.lineTo(sx, H);
         ctx.stroke();
-        if (!reduce) {
-          // ลำแสงวิ่งลงตามเส้นแบ่ง
-          const y = top + ((t * 0.16) % 1) * (H - top + 140) - 140;
-          const sg = ctx.createLinearGradient(0, y, 0, y + 140);
-          sg.addColorStop(0, ink(0));
-          sg.addColorStop(0.85, ink(0.85));
-          sg.addColorStop(1, ink(0));
-          glow(8);
-          ctx.strokeStyle = sg;
-          ctx.lineWidth = 1.5;
-          ctx.beginPath();
-          ctx.moveTo(sx, Math.max(top, y));
-          ctx.lineTo(sx, y + 140);
-          ctx.stroke();
-          glow(0);
-        }
+        // เส้นแบ่งเป็นเส้นนิ่ง — ผู้ใช้สั่งเอาลำแสงที่วิ่งลงตามเส้นออก (2569-10-07) ห้ามใส่กลับ
       }
       if (!reduce) raf = requestAnimationFrame(frame);
     }
