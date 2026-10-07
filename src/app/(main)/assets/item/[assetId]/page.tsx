@@ -1,11 +1,9 @@
 import { VISIT_ROUND_SELECT, VISIT_ROUND_ORDER, toVisitRounds, roundSignaturePaths } from "@/lib/queries/visit-rounds";
 import { getExpenseCreateContext } from "@/lib/queries/expense-context";
-import { Breadcrumb } from "@/components/layout/breadcrumb";
 import { assetCategoryHref } from "@/lib/asset-category-routes";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { Cpu, Monitor, Package, Zap, Link2, KeyRound, Globe, History, UserRound, HardHat, Wrench, Trash2 as Trash2Icon, Network as NetworkIcon } from "lucide-react";
-import { BackButton } from "@/components/assets/back-button";
 import { prisma } from "@/lib/prisma";
 import { getDepartments, getVendors, getComponentBrands, getComponentModels, getActiveEmployees, getAssetCategories, getItEmployees, getRoomsForSite, getUpsBatteryBrands } from "@/lib/lookups";
 import { needsRelation, type CategoryRelation } from "@/lib/assets/category-relations";
@@ -13,7 +11,6 @@ import { PageShell } from "@/components/layout/page-shell";
 import { UrlTabs } from "@/components/ui/url-tabs";
 import { VisibleOnce } from "@/components/ui/visible-once";
 import { Card } from "@/components/ui/card";
-import { StatusBadge } from "@/components/assets/asset-table-shared";
 import { AssetActions } from "@/components/assets/asset-actions";
 import { RepairCountBadge } from "@/components/assets/repair-count-badge";
 import { REPAIR_TYPE_LABEL_SHORT, REPAIR_TYPE_BADGE_CLASS } from "@/lib/repair-type";
@@ -58,7 +55,7 @@ import { AssetRepairTrendTable } from "@/components/assets/asset-repair-trend-ta
 import { SectionCard } from "@/components/ui/section-card";
 import { AuditTrailList } from "@/components/audit/audit-trail-list";
 import { StatTile, STAT_TILE_ACCENTS } from "@/components/ui/stat-tile";
-import { Receipt, Timer, TrendingUp, ShieldCheck } from "lucide-react";
+import { Receipt, Timer, TrendingUp } from "lucide-react";
 import { formatDate, formatDateTime, formatCurrency, currentFiscalYearBE, cn, employeeDisplayName } from "@/lib/utils";
 import { timeAgo } from "@/lib/utils/time-ago";
 import { formatAge } from "@/lib/age-format";
@@ -74,6 +71,12 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { getAgentDevice } from "@/lib/agent-computers-query";
 import { AgentHardwarePanel } from "@/components/agent-computers/agent-hardware-panel";
 import { AgentSecurityPanel } from "@/components/agent-computers/agent-security-panel";
+import { ChevronLeft } from "lucide-react";
+import { nxFontVars } from "@/styles/nx-fonts";
+import { NxFx } from "@/components/nx/nx-fx";
+import { AssetDeviceMap, AssetLifeline, AssetTodo, NowCell } from "@/components/assets/asset-item-nx";
+import { deviceMap, fmtShort, lifeline, todoItems, warrantyNow, type AgentLite } from "@/components/assets/asset-item-nx.pure";
+import { STATUS_TONE, statusLabel } from "@/components/assets/asset-list-nx.pure";
 import { COMPONENT_TYPE_LABEL } from "@/lib/asset-component-spec";
 
 const CAT_ICON: Record<string, typeof Cpu> = {
@@ -587,32 +590,72 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
     { key: "pmRequired", label: "แผน PM ประจำปี", value: asset.pmRequired ? "อยู่ในแผน" : "ไม่อยู่ในแผน", empty: false },
   ];
 
+  // ── ส่วนบนของหน้าในธีม nx (แบบ D) — ตรรกะอยู่ที่ components/assets/asset-item-nx.pure.ts ──
+  const liveMoves = asset.movements.filter((m) => m.voidedAt == null); // เรียงใหม่→เก่า
+  // ผู้เบิกที่พิมพ์ชื่อเอง (ไม่ผูกพนักงาน): รายการ เบิก/โอน/คืน ล่าสุดเป็นเบิกหรือโอนที่มีชื่อ — กติกาเดียวกับหน้ารายการ (assets-query.ts)
+  const lastHold = liveMoves.find((m) => ["assign", "transfer", "return"].includes(m.movementType));
+  const typedHolder = asset.status === "active" && !asset.assignedEmployee && lastHold && lastHold.movementType !== "return"
+    ? lastHold.recipientName?.trim() || null : null;
+  const holderName = asset.assignedEmployee ? employeeDisplayName(asset.assignedEmployee.fullName, asset.assignedEmployee.nickname) : typedHolder;
+  const placeText = asset.location?.trim() || asset.tvDetails?.locationDesc?.trim() || null;
+  const headName = asset.deviceName?.trim() || [asset.brand, asset.series].filter(Boolean).join(" ") || asset.assetId;
+  const typeText = (isComputer ? spec?.deviceType : asset.itemType) ?? null;
+  const warNow = warrantyNow(asset.warrantyEnd, nowMs);
+  const agentLite: AgentLite | null = agentDevice;
+  const life = lifeline({
+    nowMs, dateAdded: asset.dateAdded, osInstalledAt: agentDevice?.osInstalledAt, warrantyEnd: asset.warrantyEnd,
+    movements: liveMoves.map((m) => ({ type: m.movementType, date: m.movementDate, who: m.toEmployee?.fullName ?? m.recipientName ?? null })),
+  });
+  const missingFields = [!asset.serialNo && "Serial No.", !asset.dateAdded && "วันที่รับเข้า", asset.purchasePrice == null && "ราคาซื้อ", !asset.vendor && "ผู้ขาย"]
+    .filter((x): x is string => !!x);
+  const todo = todoItems({
+    nowMs, warrantyEnd: asset.warrantyEnd,
+    openRepair: openWholeMachineTicket ? { ticketNo: openWholeMachineTicket.ticketNo, overdueDays: overdueDaysOf(openWholeMachineTicket.expectedReturn, nowMs) } : null,
+    agent: agentLite, isComputer, edrManual: spec ? spec.edrInstalled : null, labelAttached: asset.labelAttached,
+    componentWarranties: componentWarranties.map((c) => ({ label: c.label, daysLeft: c.daysLeft })), missing: missingFields,
+  });
+  const machineMap = deviceMap({
+    agent: agentLite,
+    spec: spec ? { cpu: spec.cpu, ram: spec.ram, vga: spec.vga, storage: spec.storage, motherboard: spec.motherboard } : null,
+    components: isComputer ? asset.components.map((c) => ({ type: c.componentType, brand: c.brand, model: c.model, spec: c.spec, active: c.status === "active" })) : [],
+    children: asset.linkedChildren.map((c) => ({
+      assetId: c.assetId, categoryCode: c.category.code, categoryName: c.category.nameTh,
+      model: [c.brand, c.series].filter(Boolean).join(" "), detail: [c.screenSize, statusLabel(c.status)].filter(Boolean).join(" · "),
+    })),
+    network: asset.networkDetails?.ipAddress ? { ip: asset.networkDetails.ipAddress, mac: asset.networkDetails.macAddress } : null,
+  });
+  const mapSource = agentDevice?.lastHeartbeatAt ? `ชิ้นส่วนอ่านจากเครื่องโดย Agent · ${fmtShort(agentDevice.lastHeartbeatAt)}`
+    : isComputer ? "จากชิ้นส่วนและสเปคที่บันทึกไว้" : "อุปกรณ์ที่ผูกกับรายการนี้";
+  const agentSeen = agentDevice?.lastHeartbeatAt ? (timeAgo(agentDevice.lastHeartbeatAt.toISOString()) ?? formatDateTime(agentDevice.lastHeartbeatAt)) : null;
+
   return (
     <PageShell title={`${asset.assetId} · ${asset.category.nameTh}`} subtitle={asset.deviceName ?? asset.brand ?? undefined}
       // ระยะห่างเดิมของหน้านี้ต่างจากมาตรฐาน (space-y-4) — คงไว้ก่อนเพื่อไม่ให้หน้าตาเปลี่ยนพร้อมการกวาด
       className="space-y-5 p-4 md:p-6">
-        {/* จอแคบ: breadcrumb + ปุ่มกลับ + แถวปุ่มจัดการ อัดอยู่บรรทัดเดียวจนป้ายสถานะถูกบีบ
-            เป็นวงรีแคบ ๆ ตัวหนังสือซ้อนกัน และปุ่มท้ายแถวล้นออกนอกจอ — ให้ตกบรรทัดได้
-            เดิมปุ่มกลับเป็นลูกที่ 2 จาก 3 ใน justify-between เลยลอยไปกลางแถว — จับกลุ่มกับ breadcrumb
-            ไว้ด้วยกันฝั่งซ้าย ปุ่มจัดการฝั่งขวา (กลุ่มซ้ายมี flex-wrap ของตัวเอง กันไม่ตัดบรรทัดตามแม่) */}
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <BackButton />
-            <Breadcrumb items={[{ label: asset.category.nameTh, href: assetCategoryHref(asset.category.code) }, { label: asset.assetId }]} />
-          </div>
-          {/* ลำดับความสำคัญของปุ่มบนมือถือ (<640px) — เดิมแถวนี้มีตัวควบคุมถึง 9 ตัวใน 2 แถวที่ wrap
-              กันเองคนละที ตกบรรทัดมั่วจนหาปุ่มที่ต้องการไม่เจอ (ไม่ได้ล้นจอ แต่อ่านไม่รู้เรื่อง)
-              คนที่เปิดหน้านี้บนมือถือคือช่างที่ยืนอยู่หน้าเครื่องจริง (สแกนบาร์โค้ดมา) งานที่ทำคือ
-              จ่าย/รับคืน · ส่งซ่อม · แจ้งชำรุด — ทั้งหมดอยู่ใน AssetActions อยู่แล้ว จอเล็กจึงเหลือ
-              แค่ 3 อย่าง: ป้ายสถานะ (ข้อมูล ไม่ใช่ปุ่ม) · ปุ่มหลักตาม planAssetActions + เมนู "…" ·
-              "แก้ไข" (order-1 ดันไปท้ายแถวเฉพาะจอเล็ก เพื่อไม่ให้แทรกหน้าปุ่มหลัก — ลำดับ DOM
-              ต้องคงเดิมไว้ให้จอใหญ่)
-              "คัดลอก" (สร้างรายการใหม่จากเครื่องนี้) กับ "ลบ" ซ่อนที่จอเล็ก: ทั้งคู่เป็นงานแก้ทะเบียน
-              ที่โต๊ะ ไม่ใช่งานหน้าเครื่อง และ "ลบ" ยังเป็นงานทำลายข้อมูล (gate ด้วย cap asset:delete
-              = แอดมิน ใช้เฉพาะรายการที่คีย์ผิด/ซ้ำ) ไม่ควรอยู่ติดปุ่มงานประจำวันบนจอที่กดพลาดง่าย
-              — ทั้งสองปุ่มยังใช้ได้ครบเหมือนเดิมที่ >=640px */}
-          <div className="flex flex-wrap items-center gap-2">
-            <StatusBadge status={asset.status} />
+        {/* ── ส่วนบนในธีม nx (แบบ D: docs/mockups/asset-item-nx-minimal-d.html) ──
+            หัวหน้า + ปุ่มจัดการ → แถบ "ตอนนี้" → แถบส่งซ่อม → เส้นเวลา → ผังของเครื่อง + รายการต้องดู
+            ปุ่มจัดการเป็นชุดเดิมทั้งหมด (ไดอะล็อกเดิม) · แท็บด้านล่างยังเป็นธีมเดิม จึงอยู่นอก .nasx */}
+        <div className={nxFontVars}>
+          <div className="nasx">
+            <NxFx />
+            <div className="nxr nxai">
+              <div className="nxr-wrap nx-enter">
+                <div>
+                  <Link className="nxai-back" href={assetCategoryHref(asset.category.code) ?? "/assets/computers"}>
+                    <ChevronLeft aria-hidden="true" />{asset.category.nameTh}
+                  </Link>
+                  <header className="nxai-head">
+                    <div className="nxai-id">
+                      <h2 className="nxai-name">{headName}</h2>
+                      <p>
+                        <span className={cn("nxai-pill", STATUS_TONE[asset.status])}>{statusLabel(asset.status)}</span>
+                        <span className="nxai-mono">{asset.assetId}</span>
+                        <span>{asset.category.nameTh}{typeText ? ` · ${typeText}` : ""}</span>
+                      </p>
+                    </div>
+                    {/* ลำดับความสำคัญของปุ่มบนมือถือ (<640px): ปุ่มหลักตาม planAssetActions + เมนู "…" · "แก้ไข" ท้ายแถว
+                        "คัดลอก" กับ "ลบ" ซ่อนที่จอเล็ก (งานแก้ทะเบียนที่โต๊ะ ไม่ใช่งานหน้าเครื่อง) */}
+                    <div className="nxai-acts">
             <div className="hidden sm:contents">
             <CopyAssetButton categoryCode={asset.category.code} data={{
               itemType: asset.itemType ?? "", brand: asset.brand ?? "", series: asset.series ?? "",
@@ -705,77 +748,71 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
                 <DeleteAssetButton assetId={asset.id} assetIdCode={asset.assetId} categoryHref={assetCategoryHref(asset.category.code)} />
               </div>
             )}
-          </div>
-        </div>
+                    </div>
+                  </header>
+                </div>
 
+                <section className="nx-card nxai-now" aria-label="สถานะตอนนี้">
+                  <NowCell
+                    title={holderName ? "อยู่กับ" : "อยู่ที่"}
+                    head={holderName ?? placeText ?? asset.department?.name ?? "ยังไม่ระบุที่อยู่"}
+                    lines={[
+                      [holderName ? placeText : null, holderName || placeText ? asset.department?.name : null].filter(Boolean).join(" · "),
+                      asset.site?.name,
+                    ]}
+                  />
+                  <NowCell title={isComputer ? "ประกันตัวเครื่อง" : "ประกัน"} head={warNow.head} tone={warNow.tone} lines={warNow.lines} />
+                  {agentDevice ? (
+                    <NowCell
+                      title="สภาพจาก Agent"
+                      head={agentSeen ? `รายงานล่าสุด ${agentSeen}` : "ยังไม่เคยรายงาน"}
+                      lines={[
+                        [agentDevice.osName?.replace(/^Microsoft /, ""), agentDevice.osRelease].filter(Boolean).join(" "),
+                        [agentDevice.lastBootAt ? `เปิดเครื่องล่าสุด ${formatDateTime(agentDevice.lastBootAt)}` : null, agentDevice.agentVersion ? `Agent ${agentDevice.agentVersion}` : null].filter(Boolean).join(" · "),
+                      ]}
+                    />
+                  ) : (
+                    <NowCell
+                      title="การใช้งาน"
+                      head={asset.dateAdded ? `ใช้มา ${ageLabel}` : "ยังไม่ระบุวันที่รับเข้า"}
+                      lines={[
+                        repairAgg.repairCount > 0 ? `ซ่อมมาแล้ว ${repairAgg.repairCount} ครั้ง · ${formatCurrency(repairAgg.totalCost)}` : "ยังไม่เคยซ่อม",
+                        asset.dateAdded ? `รับเข้า ${formatDate(asset.dateAdded)}` : "ไม่มีวันที่ จึงยังคิดอายุเครื่องไม่ได้",
+                      ]}
+                    />
+                  )}
+                </section>
 
-        {/* การ์ดสรุป 4 ใบ — งานซ่อมสะสม / ค่าซ่อมสะสม / MTTR / TCO (repairAgg คำนวณขนานด้านบนแล้ว) */}
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <StatTile
-            label="งานซ่อมสะสม" value={String(repairAgg.repairCount)}
-            sub="ตลอดอายุการใช้งาน" icon={Wrench} accent={STAT_TILE_ACCENTS.primary}
-          />
-          <StatTile
-            label="ค่าซ่อมสะสม" value={formatCurrency(repairAgg.totalCost)}
-            sub={asset.purchasePrice && Number(asset.purchasePrice) > 0
-              ? `${((repairAgg.totalCost / Number(asset.purchasePrice)) * 100).toFixed(0)}% ของราคาซื้อ`
-              : "รวมใบซ่อม + ช่างนอก + วัสดุสิ้นเปลือง"}
-            icon={Receipt} accent={STAT_TILE_ACCENTS.violet}
-          />
-          <StatTile
-            label="MTTR (เวลาซ่อมเฉลี่ย)"
-            value={mttrReport.overall.count > 0 ? `${mttrReport.overall.mean!.toFixed(1)} วัน` : "—"}
-            sub={mttrReport.overall.count > 0 ? `จากใบที่ปิดแล้ว ${mttrReport.overall.count} ใบ` : "ยังไม่มีใบซ่อมที่ปิดงาน"}
-            icon={Timer} accent={STAT_TILE_ACCENTS.amber}
-          />
-          <StatTile
-            label="ต้นทุนรวม (TCO)" value={formatCurrency(tco)}
-            sub={dep ? `มูลค่าคงเหลือ (NBV) ${formatCurrency(dep.nbv)}` : "ราคาซื้อ + ค่าซ่อมสะสม"}
-            icon={TrendingUp} accent={STAT_TILE_ACCENTS.emerald}
-          />
-        </div>
+                {/* แถบ "กำลังส่งซ่อม" — อนุมานจากใบซ่อมที่เปิดอยู่ ไม่ใช่ asset.status
+                    (มีเคสจริงที่เครื่องถูกตีกลับเป็น spare ทั้งที่ใบยังเปิด แล้วไม่มีที่ไหนบอกว่าเครื่องอยู่ที่ร้าน) */}
+                {openWholeMachineTicket && (() => {
+                  const overdue = overdueDaysOf(openWholeMachineTicket.expectedReturn, nowMs);
+                  return (
+                    <div className={cn("nxai-ban", overdue > 0 && "crit")} role="status">
+                      <b>เครื่องนี้กำลังส่งซ่อม</b>
+                      <span className="nxai-mono">{openWholeMachineTicket.ticketNo}</span>
+                      {openWholeMachineTicket.sentDate && <span>ส่ง {formatDate(openWholeMachineTicket.sentDate)}</span>}
+                      {openWholeMachineTicket.expectedReturn && (
+                        <span>คาดคืน {formatDate(openWholeMachineTicket.expectedReturn)}{overdue > 0 && <b> · เกินกำหนด {overdue} วัน</b>}</span>
+                      )}
+                      <Link href={`/repairs/${openWholeMachineTicket.ticketNo}`}>ดูใบซ่อม</Link>
+                    </div>
+                  );
+                })()}
 
-        {/* แถบ "กำลังส่งซ่อม" — อนุมานจากใบซ่อมที่เปิดอยู่ ไม่ใช่ asset.status
-            มีเคสจริงที่เครื่องถูกตีกลับเป็น spare ทั้งที่ใบยังเปิด แล้วไม่มีที่ไหนบอกว่าเครื่องอยู่ที่ร้าน */}
-        {openWholeMachineTicket && (() => {
-          const overdue = overdueDaysOf(openWholeMachineTicket.expectedReturn, nowMs);
-          return (
-            <div className={cn(
-              "flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border px-4 py-3 text-sm",
-              overdue > 0
-                ? "border-destructive/30 bg-destructive/10 text-destructive"
-                : "border-warm/30 bg-warm/10 text-warm",
-            )}>
-              <Wrench className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span className="font-semibold">เครื่องนี้กำลังส่งซ่อม</span>
-              <span className="font-mono">{openWholeMachineTicket.ticketNo}</span>
-              {openWholeMachineTicket.sentDate && <span>· ส่ง {formatDate(openWholeMachineTicket.sentDate)}</span>}
-              {openWholeMachineTicket.expectedReturn && (
-                <span>· คาดคืน {formatDate(openWholeMachineTicket.expectedReturn)}{overdue > 0 && <b className="ml-1">(เกินกำหนด {overdue} วัน)</b>}</span>
-              )}
-              <Link href={`/repairs/${openWholeMachineTicket.ticketNo}`} className="ml-auto shrink-0 font-medium underline underline-offset-2">
-                ดูใบซ่อม
-              </Link>
+                {life && <AssetLifeline events={life.events} okTo={life.okTo} outFrom={life.outFrom} />}
+
+                {machineMap ? (
+                  <div className="nxai-cols">
+                    <div className="nxai-col"><AssetDeviceMap map={machineMap} selfName={headName} source={mapSource} /></div>
+                    <aside className="nxai-col"><AssetTodo items={todo} /></aside>
+                  </div>
+                ) : (
+                  <div className="nxai-solo"><AssetTodo items={todo} /></div>
+                )}
+              </div>
             </div>
-          );
-        })()}
-
-        {/* I4: สิ่งที่ต้องเห็นโดยไม่กดแท็บ — ผู้ใช้ปัจจุบัน + ประกัน (แบนเนอร์ส่งซ่อมอยู่ด้านบนแล้ว) */}
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-muted-foreground">
-          <span className="inline-flex items-center gap-1.5">
-            <UserRound className="h-3.5 w-3.5" aria-hidden="true" />
-            ผู้ใช้ปัจจุบัน:{" "}
-            <span className="font-medium text-foreground">
-              {asset.assignedEmployee ? employeeDisplayName(asset.assignedEmployee.fullName, asset.assignedEmployee.nickname) : "ยังไม่ระบุผู้ใช้"}
-            </span>
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-            ประกัน:{" "}
-            <span className={cn("font-medium", warrantyDays != null && warrantyDays < 0 ? "text-destructive" : warrantyDays != null && warrantyDays <= 90 ? "text-warm" : "text-foreground")}>
-              {warrantyDays == null ? "ไม่ระบุ" : warrantyDays < 0 ? `หมดแล้ว (${formatDate(asset.warrantyEnd!)})` : `เหลือ ${warrantyDays} วัน (หมด ${formatDate(asset.warrantyEnd!)})`}
-            </span>
-          </span>
+          </div>
         </div>
 
         {/* แท็บหัวข้อ — เดิมหน้านี้เป็นการ์ดเรียงยาว 16 ส่วน (เดสก์ท็อป ~3.7 จอ / มือถือ ~8 จอ) ต้องเลื่อนอ่านทั้งหน้า
@@ -1040,6 +1077,35 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
             key: "maintenance", label: "ซ่อม & บำรุง", count: asset.repairTickets.length + asset.maintenanceVisits.length,
             content: (
               <div className="space-y-5">
+        {/* การ์ดสรุป 4 ใบ — งานซ่อมสะสม / ค่าซ่อมสะสม / MTTR / TCO
+            ย้ายมาจากบนสุดของหน้า (2569-10-07): เครื่องส่วนใหญ่ไม่มีประวัติซ่อมและไม่มีราคา การ์ดจึงเป็น 0 / ฿0 / — เกือบทุกเครื่อง
+            ขึ้นเฉพาะเมื่อมีอะไรให้ดูจริง */}
+        {(repairAgg.repairCount > 0 || Number(asset.purchasePrice ?? 0) > 0) && (
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <StatTile
+            label="งานซ่อมสะสม" value={String(repairAgg.repairCount)}
+            sub="ตลอดอายุการใช้งาน" icon={Wrench} accent={STAT_TILE_ACCENTS.primary}
+          />
+          <StatTile
+            label="ค่าซ่อมสะสม" value={formatCurrency(repairAgg.totalCost)}
+            sub={asset.purchasePrice && Number(asset.purchasePrice) > 0
+              ? `${((repairAgg.totalCost / Number(asset.purchasePrice)) * 100).toFixed(0)}% ของราคาซื้อ`
+              : "รวมใบซ่อม + ช่างนอก + วัสดุสิ้นเปลือง"}
+            icon={Receipt} accent={STAT_TILE_ACCENTS.violet}
+          />
+          <StatTile
+            label="MTTR (เวลาซ่อมเฉลี่ย)"
+            value={mttrReport.overall.count > 0 ? `${mttrReport.overall.mean!.toFixed(1)} วัน` : "—"}
+            sub={mttrReport.overall.count > 0 ? `จากใบที่ปิดแล้ว ${mttrReport.overall.count} ใบ` : "ยังไม่มีใบซ่อมที่ปิดงาน"}
+            icon={Timer} accent={STAT_TILE_ACCENTS.amber}
+          />
+          <StatTile
+            label="ต้นทุนรวม (TCO)" value={formatCurrency(tco)}
+            sub={dep ? `มูลค่าคงเหลือ (NBV) ${formatCurrency(dep.nbv)}` : "ราคาซื้อ + ค่าซ่อมสะสม"}
+            icon={TrendingUp} accent={STAT_TILE_ACCENTS.emerald}
+          />
+        </div>
+        )}
         {/* เครื่องพิมพ์ต้องการช่างเข้าซ่อมบำรุงบ่อย — เด่นไว้บนสุด */}
         {isPrinter && (
           <div id="maintenance" className="scroll-mt-28">

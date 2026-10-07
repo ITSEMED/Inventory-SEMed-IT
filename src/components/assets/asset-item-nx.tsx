@@ -1,0 +1,136 @@
+import Link from "next/link";
+import type { CSSProperties, ReactNode } from "react";
+import { cn } from "@/lib/utils";
+import { fmtShort, type DeviceMap, type LifeEvent, type TodoItem, type Tone } from "./asset-item-nx.pure";
+import "@/styles/nx-theme.css";
+import "@/components/service-desk/nx-requests.css";
+import "./nx-asset-item.css";
+
+/**
+ * ส่วนบนของหน้ารายละเอียดอุปกรณ์ในธีม nx — แบบที่อนุมัติ: docs/mockups/asset-item-nx-minimal-d.html
+ *
+ * ไฟล์นี้เป็นชิ้นส่วนแสดงผลล้วน (ไม่มี state ไม่ใช่ client component) — ตรรกะอยู่ที่ asset-item-nx.pure.ts
+ * แท็บด้านล่างของหน้ายังเป็นคอมโพเนนต์ธีมเดิม และอยู่นอก `.nasx` (ย้ายทีละแท็บในรอบถัดไป)
+ */
+
+/** ช่องหนึ่งของแถบ "ตอนนี้" */
+export function NowCell({ title, head, tone, lines }: { title: string; head: ReactNode; tone?: Tone; lines: (ReactNode | null | undefined | false)[] }) {
+  const shown = lines.filter(Boolean);
+  return (
+    <div className="nxai-nc">
+      <h2>{title}</h2>
+      <b className={tone === "crit" ? "l" : undefined}>{head}</b>
+      {shown.map((l, i) => (i === 0 ? <span key={i}>{l}</span> : <small key={i}>{l}</small>))}
+    </div>
+  );
+}
+
+export function AssetLifeline({ events, okTo, outFrom }: { events: LifeEvent[]; okTo: number | null; outFrom: number | null }) {
+  const toneVar = (t: Tone): CSSProperties | undefined => (t === "crit" ? { "--t": "var(--nx-crit)" } : t === "info" ? { "--t": "var(--nx-text)" } : undefined) as CSSProperties | undefined;
+  const hidden = events.filter((e) => !e.showLabel).length;
+  return (
+    <section className="nx-card nxai-life" aria-label="เส้นเวลาของเครื่อง">
+      <h2>เส้นเวลาของเครื่อง · จากข้อมูลที่ระบบมี{hidden > 0 ? ` · อีก ${hidden} รายการอยู่ในแท็บประวัติ` : ""}</h2>
+      {/* จอกว้าง: แกนตามสัดส่วนเวลาจริง (ภาพประกอบ — เนื้อหาเดียวกันอยู่ในรายการข้างล่างสำหรับจอแคบและโปรแกรมอ่านจอ) */}
+      <div className="nxai-axis" aria-hidden="true">
+        {okTo != null && <span className="seg" style={{ left: 0, width: `${outFrom ?? okTo}%` }} />}
+        {outFrom != null && <span className="seg out" style={{ left: `${outFrom}%`, width: `${100 - outFrom}%` }} />}
+        {events.map((e) => (
+          <span key={e.key} className={cn("nxai-ev", e.edge)} style={{ left: `${e.pos}%`, ...toneVar(e.tone) }} title={`${e.label} ${fmtShort(e.at)}`}>
+            <i />
+            {e.showLabel && <span>{e.label}<small>{fmtShort(e.at)}</small></span>}
+          </span>
+        ))}
+      </div>
+      <ul className="nxai-lifelist">
+        {events.map((e) => <li key={e.key} style={toneVar(e.tone)}><i /><span>{e.label}</span><time>{fmtShort(e.at)}</time></li>)}
+      </ul>
+    </section>
+  );
+}
+
+export function AssetTodo({ items }: { items: TodoItem[] }) {
+  return (
+    <section className="nx-card nxai-sec" aria-label="ต้องดูของเครื่องนี้">
+      <div className="nxai-sech"><h2>ต้องดูของเครื่องนี้</h2><small>{items.length > 0 ? `${items.length} เรื่อง` : "ไม่มีเรื่องค้าง"}</small></div>
+      {items.length === 0 ? (
+        <p className="nxai-empty">ไม่มีเรื่องที่ต้องตามสำหรับเครื่องนี้</p>
+      ) : (
+        <ul className="nxai-todo">
+          {items.map((t) => <li key={t.key} className={t.tone || undefined}><b>{t.title}</b><span>{t.note}</span></li>)}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function Node({ n }: { n: DeviceMap["left"][number] }) {
+  return (
+    <Link className="nxai-node" href={`/assets/item/${n.assetId}`}>
+      <small>{n.kind} · <span className="nxai-mono">{n.assetId}</span></small>
+      <b>{n.title}</b>
+      {n.sub && <span>{n.sub}</span>}
+    </Link>
+  );
+}
+
+export function AssetDeviceMap({ map, selfName, source, actions }: {
+  map: DeviceMap; selfName: string;
+  /** ที่มาของข้อมูลชิ้นส่วน เช่น "อ่านจากเครื่องโดย Agent · 7 ต.ค. 69" */
+  source: string;
+  actions?: ReactNode;
+}) {
+  const hasChassis = map.parts.length > 0 || map.ram != null || map.disks.length > 0;
+  const diskSum = map.disks.reduce((s, d) => s + (d.size ?? 0), 0);
+  return (
+    <section className="nx-card nxai-mapc" aria-label="ผังของเครื่อง">
+      <div className="nxai-sech"><h2>ผังของเครื่อง</h2><small>{source}</small></div>
+      <div className="nxai-map">
+        <div className="nxai-side l">{map.left.map((n) => <Node key={n.assetId} n={n} />)}</div>
+        <div className="nxai-box">
+          <div className="nxai-boxh"><b>{hasChassis ? "ตัวเครื่อง" : selfName}</b>{map.board && <small>{map.board}</small>}</div>
+          {map.parts.filter((p) => p.key === "cpu").map((p) => (
+            <div key={p.key} className="nxai-part"><small>{p.label}</small><div>{p.main}{p.sub && <em>{p.sub}</em>}</div></div>
+          ))}
+          {map.ram && (
+            <div className="nxai-part">
+              <small>RAM{map.ram.total ? ` ${map.ram.total}` : ""}</small>
+              <div>
+                <span className="nxai-ram" style={{ gridTemplateColumns: `repeat(${Math.max(1, map.ram.slots.length)}, minmax(0, 1fr))` }}>
+                  {map.ram.slots.map((s, i) => <i key={i} className={s ? "on" : undefined}>{s ?? "ว่าง"}</i>)}
+                </span>
+                {map.ram.usedPercent != null && (
+                  <span className="nxai-meter" role="img" aria-label={`ใช้อยู่ ${Math.round(map.ram.usedPercent)}%`}>
+                    <s className={map.ram.usedPercent >= 85 ? "w" : undefined} style={{ width: `${Math.min(100, map.ram.usedPercent)}%` }} />
+                  </span>
+                )}
+                {map.ram.note && <em>{map.ram.note}</em>}
+              </div>
+            </div>
+          )}
+          {map.disks.length > 0 && (
+            <div className="nxai-part">
+              <small>ดิสก์{map.diskTotal ? ` ${map.diskTotal}` : ""}</small>
+              <div>
+                <span className="nxai-disk">
+                  {map.disks.map((d, i) => <i key={i} style={{ flex: diskSum > 0 ? Math.max(d.size ?? 0, diskSum * 0.12) : 1 }}>{d.label}</i>)}
+                </span>
+                {map.diskNote && <em>{map.diskNote}</em>}
+              </div>
+            </div>
+          )}
+          {map.parts.filter((p) => p.key !== "cpu").map((p) => (
+            <div key={p.key} className="nxai-part"><small>{p.label}</small><div>{p.main}{p.sub && <em>{p.sub}</em>}</div></div>
+          ))}
+        </div>
+        <div className="nxai-side r">{map.right.map((n) => <Node key={n.assetId} n={n} />)}</div>
+        {map.net && (
+          <div className="nxai-node nxai-net">
+            <small>เครือข่าย</small><b className="nxai-mono">{map.net.ip}</b>{map.net.note && <span>{map.net.note}</span>}
+          </div>
+        )}
+      </div>
+      {actions && <div className="nxai-row">{actions}</div>}
+    </section>
+  );
+}
