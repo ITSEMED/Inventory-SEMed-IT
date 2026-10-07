@@ -330,3 +330,5 @@ img.nxai-av { object-fit: cover; object-position: center top; }
 .nxai-foldh small { margin-left: auto; font-size: 13px; font-weight: 400; color: var(--nx-muted); }
 .nxai-foldh svg { width: 16px; height: 16px; color: var(--nx-soft); transition: rotate .2s; }
 .nxai-foldh svg.open { rotate: 180deg; }
+/* แผงธีมเดิม: ข้อความยาวไม่มีช่องว่าง (MAC, serial) ตัดบรรทัดได้ ไม่ดันการ์ดล้นบนจอแคบ */
+.nasx .nxai-legacy { min-width: 0; overflow-wrap: anywhere; }
