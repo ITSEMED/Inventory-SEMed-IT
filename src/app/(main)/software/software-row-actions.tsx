@@ -13,7 +13,7 @@ import { deleteSoftware, setSoftwareCancelled } from "@/lib/actions/software";
  * ลบ/ยกเลิกใช้งานลิขสิทธิ์ — ตรรกะอยู่ใน hook ให้ทั้งปุ่มไอคอน (การ์ดแยกแผนที่หน้า /software/[id])
  * และเมนู "…" ของใบสิทธิ์ที่หน้า /software เรียกชุดเดียวกัน ไม่ copy-paste ซ้ำ
  */
-export function useDeleteSoftware() {
+export function useDeleteSoftware(onDone?: () => void) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const { confirm, dialog } = useConfirm();
@@ -22,7 +22,8 @@ export function useDeleteSoftware() {
     if (!(await confirm({ title: `ลบซอฟต์แวร์ "${name ?? ""}"?`, description: "กู้คืนได้จากถังขยะ", tone: "destructive" }))) return;
     start(async () => {
       const r = await deleteSoftware(id);
-      if (r.ok) { toast.success("ลบแล้ว"); router.refresh(); } else toast.error(r.error ?? "ผิดพลาด");
+      // onDone: หน้ารายละเอียดของใบที่เพิ่งลบต้องพาออกไปหน้าทะเบียน (refresh อยู่ที่เดิมจะเจอ 404)
+      if (r.ok) { toast.success("ลบแล้ว"); if (onDone) onDone(); else router.refresh(); } else toast.error(r.error ?? "ผิดพลาด");
     });
   };
   return { remove, pending, dialog };

@@ -1,0 +1,198 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ใบสิทธิ์ซอฟต์แวร์ nx แบบ B</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* แบบ B "บัญชีที่นั่งรายแผนก"
+   แบบ A วางรายชื่อคนเป็นแกนหลัก แผนกเป็นแค่ตัวกรอง และใบที่นับจากเครื่องไม่มีแผนกเลย
+   แบบ B ถามว่า "สิทธิ์ที่ซื้อมาไปอยู่ที่ใคร" แล้วตอบเป็นบัญชี: แผนกเป็นแกนหลักของทุกใบ (ใบที่นับจากเครื่องใช้แผนกของเครื่อง)
+     1. สิทธิ์ทั้งใบไปอยู่ที่แผนกไหนเท่าไร คิดเป็นเงินเท่าไร  → บัญชีที่นั่ง: 1 แถว = 1 แผนก · 1 ช่อง = 1 ที่นั่ง แยกสีตามแผน · ค่าใช้จ่ายต่อปีของแผนกนั้น
+                                                             ปิดบัญชีด้วยแถว "ยังว่าง" และยอดรวมที่เท่ากับสิทธิ์ที่ซื้อพอดี
+     2. ในแผนกนั้นใครถือ                                   → กดแถวกางรายชื่อ (คน หรือเครื่อง + ผู้ใช้ + ที่ตั้ง) · ค้นหาแล้วกางแผนกที่ตรงให้เอง
+     3. อายุ ค่าใช้จ่าย แผน                                → หัวใบแบบแถบเดียว เตี้ยกว่าแบบ A ให้บัญชีขึ้นมาอยู่ในจอแรก
+   คีย์ · สิ่งที่ยืนยันสิทธิ์ · ที่นั่งที่บันทึกมือ เป็นการ์ด 3 ใบท้ายหน้า */
+:root { --page-bg: #f3f5f8; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; color-scheme: light; }
+:root.dark { --page-bg: #07080a; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); }
+/*__NX_THEME__*/
+/*__NX_REQ__*/
+/*__NX_RP__*/
+/*__NX_SW__*/
+/*__NXSWD_A__*/
+.mk { padding: 14px 16px 40px; }
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; max-width: 1560px; margin: 0 auto 14px; }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); max-width: 74ch; line-height: 1.6; }
+.mk-bar p b { color: var(--nx-text); font-weight: 500; }
+.mk-ctl { display: flex; gap: 8px; flex-wrap: wrap; }
+.mk-frame.on { display: grid; grid-template-columns: 272px minmax(0, 1fr); }
+.mk-side { display: none; }
+.mk-frame.on .mk-side { display: block; border-right: 1px solid var(--nx-line); color: var(--nx-muted); font-size: 13px; padding: 20px; }
+@media (max-width: 900px) { .mk-frame.on { display: block; } .mk-frame.on .mk-side { display: none; } .mk-bar p { display: none; } }
+.mk-bg { background: radial-gradient(70% 380px at 50% 0, var(--nx-halo), transparent 72%); padding: 8px 0 0; }
+.mk-frame.on .mk-bg { padding-left: 24px; }
+
+/*__NXSWB_START__*/
+/* หัวใบแบบแถบเดียว */
+.nxsw-band { display: grid; grid-template-columns: minmax(240px, 1fr) minmax(0, 1.25fr) auto; gap: 20px 40px; align-items: center; padding: 24px 28px; }
+.nxsw-band .nxsw-id { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 16px; }
+.nxsw-band .nxsw-id h1 { margin: 0; font-size: 24px; font-weight: 400; letter-spacing: -0.012em; line-height: 1.25; overflow-wrap: anywhere; }
+.nxsw-band .nxsw-id p { margin: 4px 0 8px; font-size: 14px; color: var(--nx-muted); }
+.nxsw-band .nxsw-logo { width: 56px; height: 56px; border-radius: 16px; font-size: 16px; }
+.nxsw-band .nxsw-verdict { padding: 5px 11px 5px 9px; font-size: 13px; }
+.nxsw-band .nxsw-life .nxsw-h { margin-bottom: 8px; }
+.nxsw-band .nxsw-life .nxsw-h b { font-size: 17px; font-weight: 500; color: var(--nx-text); }
+.nxsw-band .nxsw-money { grid-template-columns: repeat(2, auto); gap: 8px 36px; }
+.nxsw-bplans { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr)); border-top: 1px solid var(--nx-line); margin: 0 -28px -24px; grid-column: 1 / -1; }
+.nxsw-bplans .nxsw-prow { grid-template-columns: minmax(70px, auto) minmax(0, 1fr) auto auto; padding: 10px 14px 10px 28px; border-top: 0; border-left: 1px solid var(--nx-line); }
+.nxsw-bplans .nxsw-prow:first-child { border-left: 0; }
+.nxsw-bplans .nxsw-prow .pp { grid-column: 2 / 4; grid-row: 2; text-align: left; font-size: 13px; color: var(--nx-muted); }
+.nxsw-bplans .nxsw-prow .pa { grid-row: 1 / 3; grid-column: 4; }
+.nxsw-bplans .nxsw-prow .pn { grid-row: 1 / 3; }
+.nxsw-bplans .nxsw-prow i.dot { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 8px; background: rgb(var(--nx-w) / 0.82); }
+.nxsw-bplans .nxsw-prow:nth-child(2) i.dot { background: rgb(var(--nx-w) / 0.42); }
+.nasx .nxsw-bplans .nxsw-addp { margin: 0; padding: 0 28px; border-left: 1px solid var(--nx-line); border-radius: 0; min-height: 68px; }
+
+/* บัญชีที่นั่งรายแผนก: 1 แถว = 1 แผนก · 1 ช่อง = 1 ที่นั่ง */
+.nxsw-ledger { padding: 0; overflow: hidden; }
+.nxsw-lh { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; padding: 24px 28px 18px; }
+.nxsw-lh h2 { margin: 0; }
+.nxsw-lh p { margin: 4px 0 0; font-size: 13.5px; color: var(--nx-soft); }
+.nxsw-lh .nxr-search { flex: 0 1 320px; }
+.nxsw-lh .nxr-search input { height: 44px; }
+.nxsw-lkey { display: flex; flex-wrap: wrap; gap: 6px 18px; padding: 0 28px 14px; font-size: 13px; color: var(--nx-muted); }
+.nxsw-lkey span { display: inline-flex; align-items: center; gap: 7px; }
+.nxsw-lkey i, .nxsw-cellrow i { width: 9px; height: 9px; border-radius: 3px; background: rgb(var(--nx-w) / 0.82); flex: none; }
+.nxsw-lkey i.b, .nxsw-cellrow i.b { background: rgb(var(--nx-w) / 0.42); }
+.nxsw-lkey i.m, .nxsw-cellrow i.m { background: none; box-shadow: inset 0 0 0 1.5px rgb(var(--nx-w) / 0.7); }
+.nxsw-lkey i.f, .nxsw-cellrow i.f { background: none; box-shadow: inset 0 0 0 1px var(--nx-line-hi); }
+.nasx .nxsw-lrow { display: grid; grid-template-columns: 24px minmax(150px, 0.9fr) minmax(0, 2fr) 96px 132px; align-items: center; gap: 4px 16px; width: 100%; min-height: 52px; padding: 8px 28px; border-top: 1px solid var(--nx-line); text-align: left; transition: background 0.2s; }
+.nasx button.nxsw-lrow:hover, .nasx .nxsw-lrow[aria-expanded="true"] { background: rgb(var(--nx-w) / 0.04); }
+.nxsw-lrow > svg { color: var(--nx-muted); transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.nxsw-lrow[aria-expanded="true"] > svg { transform: rotate(90deg); }
+.nxsw-lrow .dn { font-size: 15px; overflow-wrap: anywhere; line-height: 1.35; }
+.nxsw-cellrow { display: flex; flex-wrap: wrap; gap: 3px; }
+.nxsw-lrow .cn { font-size: 15px; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.nxsw-lrow .cn small { font-size: 13px; color: var(--nx-muted); margin-left: 4px; }
+.nxsw-lrow .cm { font-size: 14px; color: var(--nx-soft); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.nxsw-lrow.free .dn, .nxsw-lrow.free .cn { color: var(--nx-soft); }
+.nxsw-lrow.sum { background: rgb(var(--nx-w) / 0.03); min-height: 60px; }
+.nxsw-lrow.sum .dn, .nxsw-lrow.sum .cn, .nxsw-lrow.sum .cm { font-weight: 500; color: var(--nx-text); }
+.nxsw-lrow.sum .eq { font-size: 13.5px; color: var(--nx-muted); }
+.nxsw-hold { padding: 4px 28px 14px 68px; background: rgb(var(--nx-w) / 0.04); display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 0 28px; }
+.nxsw-hold li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 2px 10px; min-height: 48px; padding: 5px 0; border-top: 1px solid var(--nx-line); }
+.nxsw-hold .who { font-size: 14.5px; overflow-wrap: anywhere; line-height: 1.35; min-width: 0; }
+.nxsw-hold .who small { display: block; font-size: 13px; color: var(--nx-muted); }
+.nxsw-hold .pl { font-size: 13px; color: var(--nx-muted); white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; }
+.nxsw-hold .more { color: var(--nx-muted); font-size: 13.5px; }
+.nxsw-three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s3); align-items: start; }
+.nxsw-three .nxsw-manual { margin: 0; padding: 0; border: 0; }
+.nxsw-three .nxsw-mform { grid-template-columns: minmax(0, 1fr); }
+
+@container nxr (max-width: 1040px) {
+  .nxsw-band { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); padding: 22px 24px; }
+  .nxsw-band .nxsw-id { grid-column: 1 / -1; }
+  .nxsw-bplans { margin: 0 -24px -22px; }
+  .nxsw-bplans .nxsw-prow { padding-left: 24px; }
+  .nxsw-three { grid-template-columns: minmax(0, 1fr); }
+  .nasx .nxsw-lrow { grid-template-columns: 24px minmax(130px, 1fr) minmax(0, 1.4fr) 84px 110px; padding-inline: 24px; }
+  .nxsw-lh, .nxsw-lkey { padding-inline: 24px; }
+}
+@container nxr (max-width: 700px) {
+  .nxsw-band { grid-template-columns: minmax(0, 1fr); padding: 20px; }
+  .nxsw-band .nxsw-money { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .nxsw-bplans { margin: 0 -20px -20px; grid-template-columns: minmax(0, 1fr); }
+  .nxsw-bplans .nxsw-prow { padding: 12px 8px 12px 20px; border-left: 0; border-top: 1px solid var(--nx-line); grid-template-columns: minmax(0, 1fr) auto auto; }
+  .nxsw-bplans .nxsw-prow:first-child { border-top: 0; }
+  .nxsw-bplans .nxsw-prow .pn { grid-row: 1; grid-column: 1; }
+  .nxsw-bplans .nxsw-prow .nxsw-meter { grid-row: 2; grid-column: 1 / -1; }
+  .nxsw-bplans .nxsw-prow .pv { grid-row: 1; grid-column: 2; }
+  .nxsw-bplans .nxsw-prow .pp { grid-row: 3; grid-column: 1 / 3; }
+  .nxsw-bplans .nxsw-prow .pa { grid-row: 1; grid-column: 3; }
+  .nasx .nxsw-bplans .nxsw-addp { border-left: 0; border-top: 1px solid var(--nx-line); padding: 0 20px; min-height: 52px; }
+  .nxsw-lh, .nxsw-lkey { padding-inline: 20px; }
+  .nxsw-lh .nxr-search { flex-basis: 100%; }
+  .nasx .nxsw-lrow { grid-template-columns: 20px minmax(0, 1fr) auto; padding: 10px 20px; gap: 6px 10px; }
+  .nxsw-lrow .nxsw-cellrow { grid-column: 2 / -1; grid-row: 2; }
+  .nxsw-lrow .cn { grid-column: 3; grid-row: 1; }
+  .nxsw-lrow .cm { grid-column: 2 / -1; grid-row: 3; text-align: left; font-size: 13px; }
+  .nxsw-lrow.sum .eq { display: none; }
+  .nxsw-hold { padding: 4px 20px 12px 50px; }
+}
+/*__NXSWB_END__*/
+</style>
+
+<div class="nasx mk">
+  <div class="mk-bar">
+    <p><b style="color:var(--nx-info)">แบบ B</b> · <b>บัญชีที่นั่งรายแผนก</b> — หัวใบเป็นแถบเดียว · ตัวหน้าเป็นบัญชี: 1 แถว = 1 แผนก 1 ช่อง = 1 ที่นั่ง พร้อมค่าใช้จ่ายต่อปีของแผนกนั้น ปิดด้วยแถวยังว่างและยอดรวมที่เท่ากับสิทธิ์ที่ซื้อ · กดแถวเพื่อดูว่าใครถือ · ใบที่นับจากเครื่องใช้แผนกของเครื่อง</p>
+    <div class="mk-ctl">
+      <div class="nx-seg" role="group" aria-label="ใบ"><button type="button" id="d-m365" aria-pressed="true">Microsoft 365 (2 แผน)</button><button type="button" id="d-epp" aria-pressed="false">Sangfor EPP (นับจากเครื่อง)</button></div>
+      <div class="nx-seg" role="group" aria-label="โหมดสี"><button type="button" id="m-light" aria-pressed="false">สว่าง</button><button type="button" id="m-dark" aria-pressed="true">มืด</button></div>
+      <div class="nx-seg" role="group" aria-label="กรอบแอป"><button type="button" id="fr" aria-pressed="false">ดูในกรอบแอป (เมนู 272px)</button></div>
+    </div>
+  </div>
+  <div class="mk-frame" id="frame">
+    <aside class="mk-side" aria-hidden="true">แถบเมนูของแอป<br>(กว้าง 272px)</aside>
+    <div class="mk-bg"><div class="nxr nxrp nxsw"><div class="nxr-wrap" id="page"></div></div></div>
+  </div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id),R=document.documentElement,esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const baht=n=>"฿"+Math.round(n).toLocaleString("en-US");
+const svg=p=>'<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">'+p+'</svg>';
+const I={back:svg('<path d="M15 6l-6 6 6 6"/>'),chev:svg('<path d="M9 6l6 6-6 6"/>'),edit:svg('<path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/>'),trash:svg('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/>'),plus:svg('<path d="M12 5v14M5 12h14"/>'),key:svg('<circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M16 7l3 3M14 9l2 2"/>'),more:svg('<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>'),eye:svg('<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>')};
+/* ข้อมูลจริงจากระบบ (อ่านอย่างเดียว 7 ต.ค. 2569) — จำนวนต่อแผนกครบทุกแผนก · รายชื่อใน mockup มีแผนกละไม่เกิน 4 ชื่อแรก */
+const M365={name:"Microsoft 365",logo:"M3",sub:"Microsoft · Subscription · รายปี",start:"3 เม.ย. 2569",end:"2 เม.ย. 2570",left:"เหลือ 177 วัน",el:51.4,yearly:185340,unit:"ที่นั่ง",
+ plans:[{n:"Basic",used:117,total:123,per:1030,price:126690},{n:"Standard",used:16,total:17,per:3450,price:58650}],
+ depts:[["วิทยาศาสตร์การแพทย์",17,0,["จารุวรรณ เปรมจิตต์ (ครีม)","จุทาทิตย์ คนแคล่ว (เค้ก)","ชรินรัตน์ ตาพ้ว (มาร์ค)","ชาลียา นุสเพิล (ชา)"]],["ส่งเสริมสุขภาพ",16,0,["คณิตา พูลเพิ่ม (แพรว)","จรรยพร สิงห์ทอง (ทราย)","ชุติมา ป้องโล่ห์ (น้ำฝน)","ณัฐกานต์ ชัยพิพัฒน์ (โฟร์)"]],["บริหาร",10,0,["เกศรินทร์ หลักคำ (เอ๋)","ชัชวาล สุดโสม (เบียร์)","ชาญณรงค์ เนตรสว่าง (นัททิว)","นลินี เหลืองพิบูลย์กิจ"]],["อาชีวอนามัย",9,0,["จิรวรรณ ผาพรม (บี)","ธันย์ชนก ชนะภู (มด)","พรธีรา สังคะลุน (พิมพ์)","ภัทรจาริน ศรีสม (บาส)"]],["ทะเบียน",2,6,["ขจรศักดิ์ อ้นชาวนา (อ๊อด)|s","พิชยา สายโสภา (อ้อม)","ภัทรนันท์ เทียมวงค์ (อาร์ม)|s","ภัทราพร พลศิริ (กิ๊ฟ)|s"]],["การตลาด",8,0,["คุณัชญ์ ม่วงน้อย (ฟลุ๊ค)","ณัฐชนก ขรรค์วิไลกุล (อ้น)","พรเทพ โฉมจุ้ย (บิ๊ก)","ลลิตา มาศวรรณา (เหมย)"]],["ประมวลผลและวิเคราะห์ข้อมูล",0,7,["กล้าณรงค์ พันธกูล (ชูก้า)|s","จิรพงษ์ ยนแสง (ต๊ะ)|s","จิราภรณ์ นุกิจ (เนย)|s","พีรพล สวนสมุทร (พี)|s"]],["รังสีวิทยา",7,0,["เกวลิน แสนท้าว (ลิน)","ณัฐพร ตระกูลฟูพงศ์ (บีม)","ธัญชนก ศรีพงษ์วิไลยกุล (ตาล)","ธัญญชนก ดิษฐสอน (ไอซ์)"]],["ทรัพยากรบุคคลและธุรการ",6,0,["กรษณ แสงมณี (ยุทธ)","เจนจิรา นุกิจ (แหม่ม)","ณรงค์ แฉ่งหัวป่า (แฉ่ง)","ณัฐกานต์ เนียรศิริ (อี๊ฟ)"]],["ยานพาหนะ",6,0,["เกษมพงศ์ สร้อยสีดำ (ต้น)","คำนวณ เกิดศิริ (ปัน)","ธนกร บุตรวิชา (น๊อต)","นิติภูมิ เขียวสีทอง (เก็ท)"]],["เทคโนโลยีสารสนเทศ",4,0,["ณภัทร แย้มบู่ (เจเจ)","ปรเมศวร์ พันธ์เรืองฤทธิ์ (โฟล์ค)","รัชชานนท์ เสือสิงห์ (นนท์)","วุฒินันท์ จีนะเทศ (นัท)"]],["แผนงานและการพยาบาล",4,0,["ณัฐณิชา ทองเขียน (ผักแต้ว)","วิภาพร พวงไธสงค์ (หมวย)","อรยา พรวิจิตร (นุช)","อาริยา ภูสวัสดิ์ (จุ๋ม)"]],["บัญชีและการเงิน",3,0,["ชนม์นิภา ชาชำนาญ (มะเหมี่ยว)","บุษบา ฤกษ์ดี (บุษ)","ปิยาภรณ์ ชาเหลา (ตาต้า)"]],["ควบคุมและประกันคุณภาพ",1,2,["วีรภัทรา ชามนตรี (ภัทร)|s","ศิรินภา วิชิต (หมิว)","สุจิตตรา เหยือกเงิน (นิ่ม)|s"]],["แผนงาน",2,0,["กฤษณา เลือดสงคราม (นุ้ย)","วราภรณ์ อัศวินนิวัต (พลอย)"]],["คลังสินค้า",1,0,["เกรียงศักดิ์ เอี่ยมสะอาด (บีม)"]],["จัดซื้อจัดจ้าง",1,0,["ชาตรี ศรีประยูร (กอล์ฟ)"]],["งานอำนวยการและซ่อมบำรุง",1,0,["มัรอีมูฮำหมัด นูรซัม (มะระ)"]],["สื่อสารองค์กรและกิจกรรมพิเศษ",1,0,["อนุวัฒน์ มีมาสุข (เม่น)"]],["ฐานข้อมูล",1,0,["อภิมุข มหาสถิตย์ธรรม (ต๊อป)"]]],
+ manual:[17,1,["academic@semed.co.th|เมลกลาง งานวิชาการ","account@semed.co.th|เมลกลาง แผนกบัญชี","executive@semed.co.th|เมลกลาง ผู้บริหาร","hr@semed.co.th|เมลกลาง ทรัพยากรบุคคล","academic2@semed.co.th|เมลกลาง แผนกควบคุมและประกันคุณภาพ|s"]],
+ keys:[["…054de","ยังอยู่ในคลัง"]],contract:["CT-2569-0003","Microsoft 365 (Business Basic + Standard) — สนับสนุน/ต่ออายุลิขสิทธิ์รายปี"],vendor:"บริษัท ซีเคียวร์ เซอร์ฟ จำกัด",
+ note:"จำนวน seat 17 = ที่ใช้จริงใน M365 ตอนเปิดทะเบียนนี้ (2569-09-01) — พนักงาน 16 คน + เมลแผนก academic2@ 1 บัญชี ยังไม่ได้เทียบกับใบเสร็จ Secureserve ว่าซื้อไว้กี่ seat ถ้าได้ใบเสร็จแล้วให้แก้เลขนี้ให้ตรง"};
+const EPP={name:"Sangfor Athena EPP",logo:"SA",sub:"Sangfor · Subscription · รายปี",start:"15 เม.ย. 2569",end:"4 เม.ย. 2570",left:"เหลือ 179 วัน",el:49.4,yearly:102000,unit:"เครื่อง",machine:1,
+ plans:[{n:"ที่นั่ง",used:105,total:120,per:850,price:102000}],
+ depts:[["ทะเบียน",17,0,["18101002 · PC-81-2|ภัทรนันท์ เทียมวงค์ · อาคาร 111 ชั้น 1","18101003 · PC-81-3|ขจรศักดิ์ อ้นชาวนา · อาคาร 111 ชั้น 1","18101013 · NB-81-13|ไม่ได้ระบุผู้ใช้ · หน้างาน"]],["ส่งเสริมสุขภาพ",15,0,["17001002 · PC-70-02|ไม่ได้ระบุผู้ใช้ · อาคาร 115 ชั้น 4","17001004 · PC-70-04|ไม่ได้ระบุผู้ใช้ · อาคาร 115 ชั้น 4","17001005 · PC-70-05|จรรยพร สิงห์ทอง · อาคาร 115 ชั้น 4"]],["การตลาด",12,0,["14001001 · PC-40-01|อนุวัฒน์ มีมาสุข · อาคาร 115 ชั้น 3","14001002 · PC-40-02|สนธิ ยิ่งยวด · อาคาร 115 ชั้น 3","14001003 · PC-40-03|อนุวัฒน์ วงค์กระจ่าง · อาคาร 115 ชั้น 3"]],["อาชีวอนามัย",11,0,["11201001 · NB-12-01|สิริยากร สระทองแพ · อาคาร 111 ชั้น 2","11201002 · NB-12-02|ไม่ได้ระบุผู้ใช้ · อาคาร 111 ชั้น 1","11201003 · PC-12-03|ไม่ได้ระบุผู้ใช้ · คลัง IT"]],["วิทยาศาสตร์การแพทย์",8,0,["13001006 · PC-30-06|เนติพงศ์ เพชรมณี · อาคาร 111 ชั้น 1","13001007 · PC-30-07|ไม่ได้ระบุผู้ใช้ · อาคาร 111 ชั้น 2","13001010 · PC-30-10|วิรวรรณ จันทร์วงษ์ · อาคาร 111 ชั้น 1"]],["ประมวลผลและวิเคราะห์ข้อมูล",7,0,["16001003 · PC-60-03|จิราภรณ์ นุกิจ · อาคาร 115 ชั้น 4","16001004 · PC-60-04|พีรพล สวนสมุทร · อาคาร 115 ชั้น 4","16001006 · PC-60-06|ไม่ได้ระบุผู้ใช้ · คลัง IT"]],["เทคโนโลยีสารสนเทศ",6,0,["15001001 · PC-50-01|รัชชานนท์ เสือสิงห์ · อาคาร 115 ชั้น 3","15001002 · NB-50-02|ไม่ได้ระบุผู้ใช้ · อาคาร 115 ชั้น 3","15001003 · NB-50-03|ไม่ได้ระบุผู้ใช้ · อาคาร 115 ชั้น 5"]],["รังสีวิทยา",5,0,["13101001 · PC-31-01|ณัฐพร ตระกูลฟูพงศ์ · อาคาร 115 ชั้น 4","13101002 · PC-31-02|สนธิ ยิ่งยวด · อาคาร 115 ชั้น 4","13101014 · PC-31-04|ไม่ได้ระบุผู้ใช้ · อาคาร 115 ชั้น 4"]],["บริหาร",4,0,["11001002 · PC-10-02|อนุรักษณ์ วงค์รัตนมนตรี · อาคาร 115 ชั้น 3","11001003 · PC-10-03|เกศรินทร์ หลักคำ · อาคาร 111 ชั้น 2","11001005 · NB-10-05|พันธุ์สิทธิ์ ขลิบทอง · อาคาร 115 ชั้น 3"]],["แผนงานและการพยาบาล",4,0,["13301001 · PC-33-01|ไม่ได้ระบุผู้ใช้ · อาคาร 111 ชั้น 1","13301002 · PC-33-02|อรยา พรวิจิตร · อาคาร 111 ชั้น 1","13301003 · PC-33-03|ไม่ได้ระบุผู้ใช้ · อาคาร 111 ชั้น 2"]],["แผนงาน",3,0,["11301001 · PC-13-01|เกวลิน แสนท้าว · อาคาร 115 ชั้น 4","11301002 · PC-13-02|ภัทรจาริน ศรีสม · อาคาร 111 ชั้น 2","11301003 · PC-13-03|ไม่ได้ระบุผู้ใช้ · อาคาร 115 ชั้น 3"]],["ควบคุมและประกันคุณภาพ",3,0,["11401001 · PC-14-01|ศิรินภา วิชิต · อาคาร 115 ชั้น 3","11401002 · PC-14-02|สุจิตตรา เหยือกเงิน · อาคาร 115 ชั้น 3","11401003 · PC-14-03|วิรวรรณ จันทร์วงษ์ · อาคาร 115 ชั้น 3"]],["บัญชีและการเงิน",3,0,["12101001 · PC-21-01|ชัชวาล สุดโสม · อาคาร 115 ชั้น 3","12101002 · PC-21-02|รุจน์ รักกิจ · อาคาร 115 ชั้น 3","12101003 · PC-21-03|บุษบา ฤกษ์ดี · อาคาร 115 ชั้น 3"]],["ทรัพยากรบุคคลและธุรการ",2,0,["11101001 · PC-11-01|ณัฐกานต์ เนียรศิริ · อาคาร 115 ชั้น 3","11101002 · PC-11-02|พงศ์ปณต แปงใจ · อาคาร 115 ชั้น 3"]],["หน่วยแพทย์",2,0,["18001012 · PC-80-01|พรธีรา สังคะลุน · อาคาร 111 ชั้น 2","18001013 · PC-80-02|ศุภวรรณ มิ่งขวัญ · อาคาร 111 ชั้น 2"]],["ฝึกอบรมและกิจกรรมพิเศษ",1,0,["11201013 · PC-12-07|ไม่ได้ระบุผู้ใช้ · อาคาร 115 ชั้น 1"]],["คลังสินค้า",1,0,["12201001 · PC-22-01|มานน์ มีศิล · อาคาร 115 ชั้น 3"]],["จัดซื้อจัดจ้าง",1,0,["12201002 · PC-22-02|ชาตรี ศรีประยูร · อาคาร 115 ชั้น 3"]]],
+ manual:[0,0,[]],keys:[["…E30B4","ยังอยู่ในคลัง"]],contract:["CT-2569-0002","Sangfor Athena EPP — สนับสนุน/ต่ออายุลิขสิทธิ์รายปี"],vendor:"Secureserve",note:null};
+let L=M365,open=new Set(),q="",addOpen=false;
+const sum=(a,f)=>a.reduce((s,x)=>s+f(x),0);
+function meter(p){const max=Math.max(p.used,p.total)*1.04;return '<span class="nxsw-meter" role="img" aria-label="ใช้ '+p.used+' จากสิทธิ์ '+p.total+'"><i style="width:'+Math.min(p.used,p.total)/max*100+'%"></i><u style="left:'+p.total/max*100+'%"></u></span>'}
+function band(){const multi=L.plans.length>1,u=sum(L.plans,p=>p.used),t=sum(L.plans,p=>p.total);
+ return '<section class="nx-card nxsw-band nx-still"><div class="nxsw-id"><span class="nxsw-logo" aria-hidden="true">'+L.logo+'</span><div><h1>'+esc(L.name)+'</h1><p>'+L.sub+'</p><span class="nxsw-verdict" style="--c:var(--nx-ok)">อยู่ในสิทธิ์</span></div></div>'
+ +'<div class="nxsw-life"><p class="nxsw-h"><span>อายุสิทธิ์</span><b>'+L.left+'</b></p><div class="nxsw-span" role="img" aria-label="อายุสิทธิ์ผ่านไป '+Math.round(L.el)+'%"><i style="left:'+L.el+'%"></i><u style="left:'+L.el+'%"></u></div><div class="dates"><span>'+L.start+'</span><span>'+L.end+'</span></div></div>'
+ +'<div class="nxsw-money"><div><small>ค่าลิขสิทธิ์ต่อปี</small><b>'+baht(L.yearly)+'</b></div><div><small>ใช้อยู่</small><b>'+u+' <span>จากสิทธิ์ '+t+'</span></b></div></div>'
+ +'<div class="nxsw-bplans">'+L.plans.map(p=>'<div class="nxsw-prow"><span class="pn">'+(multi?'<i class="dot" aria-hidden="true"></i>':'')+esc(multi?p.n:"สิทธิ์ที่ซื้อ")+'</span>'+meter(p)+'<span class="pv">'+p.used+' / '+p.total+'<small>ว่าง '+(p.total-p.used)+'</small></span><span class="pp">'+baht(p.price)+' ต่อปี · '+baht(p.per)+' ต่อที่นั่ง</span>'+(multi?'<span class="pa"><button type="button" class="nxsw-icon" aria-label="แก้ไขแผน '+esc(p.n)+'">'+I.edit+'</button><button type="button" class="nxsw-icon dng" aria-label="ลบแผน '+esc(p.n)+'">'+I.trash+'</button></span>':'<span class="pa"></span>')+'</div>').join("")+'<button type="button" class="nxsw-addp">'+I.plus+'เพิ่มแผน</button></div></section>'}
+const cells=(a,b,m,f)=>'<span class="nxsw-cellrow" aria-hidden="true">'+"<i></i>".repeat(a)+'<i class="b"></i>'.repeat(b)+'<i class="m"></i>'.repeat(m||0)+'<i class="f"></i>'.repeat(f||0)+'</span>';
+function ledger(){const multi=L.plans.length>1,pa=L.plans[0],pb=L.plans[1]||{per:0,total:0,used:0},ql=q.trim().toLowerCase();
+ const cost=(a,b)=>a*pa.per+b*pb.per,man=L.manual[0]+L.manual[1],fa=pa.total-pa.used,fb=pb.total-pb.used,used=sum(L.plans,p=>p.used),tot=sum(L.plans,p=>p.total);
+ const row=(key,name,a,b,m,f,names,cls)=>{const hit=ql&&names&&names.some(x=>x.toLowerCase().includes(ql)),ex=names&&(open.has(key)||hit),n=a+b+(m||0)+(f||0),people=a+b+(m||0);
+  if(ql&&names&&!hit&&!name.toLowerCase().includes(ql))return "";
+  const c=f?cost(fa,fb):m?cost(L.manual[0],L.manual[1]):cost(a,b);
+  let h='<'+(names?'button type="button" data-row="'+esc(key)+'" aria-expanded="'+!!ex+'"':'div')+' class="nxsw-lrow'+(cls?" "+cls:"")+'">'+(names?I.chev:'<span></span>')+'<span class="dn">'+esc(name)+'</span>'+cells(m?0:f?0:a,m?0:f?0:b,m,f)+'<span class="cn">'+n+'<small>'+L.unit+'</small></span><span class="cm">'+baht(c)+' ต่อปี</span></'+(names?"button":"div")+'>';
+  if(ex){const list=ql?names.filter(x=>x.toLowerCase().includes(ql)):names;h+='<ul class="nxsw-hold">'+list.map(x=>{const[w,s2,s3]=x.split("|"),std=s2==="s"||s3==="s",sub=s2&&s2!=="s"?s2:"";return '<li><span class="who">'+esc(w)+(sub?'<small>'+esc(sub)+'</small>':'')+'</span>'+(multi?'<span class="pl"><i class="'+(m?"m":std?"b":"")+'" style="width:9px;height:9px;border-radius:3px;'+(m?"box-shadow:inset 0 0 0 1.5px rgb(var(--nx-w) / .7)":std?"background:rgb(var(--nx-w) / .42)":"background:rgb(var(--nx-w) / .82)")+'"></i>'+(std?"Standard":"Basic")+'</span>':'<span></span>')+(m?'<button type="button" class="nxsw-icon dng" aria-label="ลบ '+esc(w)+' ออกจากที่นั่ง">'+I.trash+'</button>':'<span></span>')+'</li>'}).join("")+(!ql&&people>list.length?'<li><span class="who more">และอีก '+(people-list.length)+' '+(L.machine?"เครื่อง":"รายการ")+' (mockup มีเฉพาะชื่อแรก ๆ)</span><span></span><span></span></li>':'')+'</ul>'}
+  return h};
+ let h='<section class="nx-card nxsw-ledger nx-still"><div class="nxsw-lh"><div><h2>'+(L.machine?"สิทธิ์ไปอยู่ที่เครื่องของแผนกไหน":"สิทธิ์ไปอยู่ที่แผนกไหน")+'</h2><p>'+L.depts.length+' แผนก · นับจาก'+(L.machine?"เครื่องที่ติดตั้ง EDR ใช้แผนกของเครื่องในทะเบียนอุปกรณ์":"พนักงานที่ใช้ M365 และเมลกลางที่บันทึกมือ")+'</p></div><label class="nxr-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" type="search" placeholder="ค้นหา'+(L.machine?"เครื่อง ผู้ใช้":"ชื่อ")+' หรือแผนก" aria-label="ค้นหาผู้ถือที่นั่ง" value="'+esc(q)+'"></label></div>'
+ +'<div class="nxsw-lkey"><span>1 ช่อง = 1 ที่นั่ง</span>'+(multi?'<span><i></i>Basic</span><span><i class="b"></i>Standard</span>':'<span><i></i>ใช้อยู่</span>')+(man?'<span><i class="m"></i>บันทึกมือ</span>':'')+'<span><i class="f"></i>ยังว่าง</span></div>';
+ h+=L.depts.map(d=>row(d[0],d[0],d[1],d[2],0,0,d[3])).join("");
+ if(man)h+=row("__m","เมลกลางที่บันทึกมือ",0,0,man,0,L.manual[2]);
+ if(!ql){h+=row("__f","ยังว่าง",0,0,0,fa+fb,null,"free");
+  h+='<div class="nxsw-lrow sum"><span></span><span class="dn">รวมเท่ากับสิทธิ์ที่ซื้อ</span><span class="eq">ใช้อยู่ '+used+' + ยังว่าง '+(tot-used)+'</span><span class="cn">'+tot+'<small>'+L.unit+'</small></span><span class="cm">'+baht(L.yearly)+' ต่อปี</span></div>'}
+ return h+'</section>'}
+function three(){return '<div class="nxsw-three nx-still">'
+ +'<section class="nx-card"><div class="nxsw-ch"><h2>คีย์ลิขสิทธิ์</h2><span><b>'+L.keys.length+'</b> คีย์ในคลัง · ว่าง '+L.keys.length+'</span></div><ul class="nxsw-keys">'+L.keys.map(k=>'<li><code>•••••-'+k[0]+'</code><small>'+k[1]+'</small></li>').join("")+'<li><span><code>••••••••</code><small style="display:block">คีย์ที่บันทึกในตัวลิขสิทธิ์</small></span><button type="button" class="nxsw-icon" aria-label="แสดงคีย์ที่บันทึกในตัวลิขสิทธิ์">'+I.eye+'</button></li></ul><div class="nxsw-cfoot"><button type="button" class="nxr-btn">'+I.key+'จัดการคีย์</button></div></section>'
+ +'<section class="nx-card"><div class="nxsw-ch"><h2>สิ่งที่ยืนยันสิทธิ์</h2></div><dl class="nxsw-facts"><div><dt>สัญญา / เอกสารซื้อ</dt><dd><a href="#">'+L.contract[0]+'</a><small>'+esc(L.contract[1])+'</small></dd></div><div><dt>ทะเบียน ISO</dt><dd>ยังไม่ได้ขึ้นทะเบียน<small><a href="#">ไปเพิ่มในทะเบียนซอฟต์แวร์</a></small></dd></div><div><dt>ผู้ขาย</dt><dd>'+esc(L.vendor)+'</dd></div></dl></section>'
+ +'<section class="nx-card"><div class="nxsw-ch"><h2>ที่นั่งที่บันทึกมือ</h2><span><b>'+(L.manual[0]+L.manual[1])+'</b> รายการ</span></div><div class="nxsw-manual"><p>ใช้กับที่นั่งที่ไม่ใช่พนักงานและไม่ใช่เครื่อง เช่น เมลกลางของแผนก ซึ่งกินสิทธิ์จริงแต่นับจากทะเบียนไม่ได้ รายการที่เพิ่มจะขึ้นในบัญชีด้านบน</p>'+(addOpen?'<div class="nxsw-mform"><input class="nxsw-in" id="ms-l" placeholder="อีเมลหรือชื่อที่ถือที่นั่ง" aria-label="ชื่อหรืออีเมลที่ถือที่นั่ง"><input class="nxsw-in" placeholder="หมายเหตุ (ไม่บังคับ)" aria-label="หมายเหตุ"><button type="button" class="nxr-btn">เพิ่มที่นั่ง</button></div>':'<div><button type="button" class="nxr-btn" data-add>'+I.plus+'เพิ่มที่นั่งที่บันทึกมือ</button></div>')+'</div></section></div>'
+ +(L.note?'<section class="nx-card nx-still"><div class="nxsw-ch"><h2>หมายเหตุของแผน Standard</h2></div><p class="nxsw-note">'+esc(L.note)+'</p></section>':'')}
+function page(){return '<div class="nxsw-back nx-still"><div class="nxsw-crumb"><button type="button" class="nxr-btn">'+I.back+'กลับทะเบียนลิขสิทธิ์</button><span>ลิขสิทธิ์ซอฟต์แวร์ / <b>'+esc(L.name)+'</b></span></div><div class="nxsw-acts"><button type="button" class="nxr-btn">'+I.edit+'แก้ไขข้อมูล</button><button type="button" class="nxsw-more" aria-label="การจัดการอื่น">'+I.more+'</button></div></div>'+band()+ledger()+three()}
+function render(keep){const y=window.scrollY;$("page").innerHTML=page();window.scrollTo(0,y);if(keep){const el=$(keep);if(el){el.focus();const n=el.value.length;try{el.setSelectionRange(n,n)}catch(_){}}}}
+$("page").addEventListener("click",e=>{const r=e.target.closest("[data-row]");
+ if(e.target.closest(".nxsw-hold"))return;
+ if(r){const k=r.dataset.row;open.has(k)?open.delete(k):open.add(k);render();return}
+ if(e.target.closest("[data-add]")){addOpen=true;render("ms-l");return}
+ if(e.target.closest("a"))e.preventDefault()});
+$("page").addEventListener("input",e=>{if(e.target.id==="q"){q=e.target.value;render("q")}});
+const setL=x=>{L=x;open=new Set([x.depts[0][0]]);q="";addOpen=false;$("d-m365").setAttribute("aria-pressed",x===M365);$("d-epp").setAttribute("aria-pressed",x===EPP);render()};
+$("d-m365").onclick=()=>setL(M365);$("d-epp").onclick=()=>setL(EPP);
+const setMode=dark=>{R.classList.toggle("dark",dark);$("m-dark").setAttribute("aria-pressed",dark);$("m-light").setAttribute("aria-pressed",!dark)};
+$("m-dark").onclick=()=>setMode(true);$("m-light").onclick=()=>setMode(false);
+$("fr").onclick=()=>{const on=$("frame").classList.toggle("on");$("fr").setAttribute("aria-pressed",on)};
+setMode(true);setL(M365);
+</script>

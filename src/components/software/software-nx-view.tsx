@@ -49,6 +49,9 @@ type Computer = { id: number; assetId: string; deviceName: string | null };
 
 const money = (n: number) => `฿${n.toLocaleString("th-TH", { maximumFractionDigits: 0 })}`;
 const vars = (v: Record<string, string>) => v as CSSProperties;
+/** คลาสของจุด/แถบ ตามลำดับแผนของใบ — สีจริงอยู่ที่ .nxsw-hue ใน nx-software.css (ใช้เฉพาะใบที่มีมากกว่า 1 แผน) */
+const PLAN_CLASS = ["", "b", "c"];
+const planClass = (i: number) => PLAN_CLASS[Math.min(i, PLAN_CLASS.length - 1)];
 const TONE: Record<LicenseVerdictKind, string> = {
   ok: "var(--nx-ok)", expiring: "var(--nx-warn)", over: "var(--nx-crit)", expired: "var(--nx-crit)", cancelled: "var(--nx-muted)",
 };
@@ -210,7 +213,7 @@ export function SoftwareNxView({ cards, todayISO, departments, computers, licens
             return (
               <article
                 key={c.id}
-                className={`nx-card nxsw-lic${c.cancelled ? " off" : ""}`}
+                className={`nx-card nxsw-lic${c.cancelled ? " off" : ""}${c.plans.length > 1 ? " nxsw-hue" : ""}`}
                 // กดที่ว่างของใบ = เปิดรายละเอียด (ปุ่ม "รายละเอียด" คือทางเข้าของคีย์บอร์ด) · เมนูถูก portal ออกไปแต่ event ของ React ยังไหลขึ้นมา จึงต้องกัน role=menu ด้วย
                 onClick={(e) => {
                   if ((e.target as HTMLElement).closest("button,a,input,[role=menu],[role=menuitem],[role=dialog]")) return;
@@ -240,11 +243,12 @@ export function SoftwareNxView({ cards, todayISO, departments, computers, licens
                       <span>สิทธิ์ที่ซื้อเทียบกับที่ใช้</span>
                       <span><b>{used}</b>{entitled != null ? ` จาก ${entitled} ที่นั่ง` : " ที่นั่ง"}</span>
                     </p>
-                    {c.plans.map((p) => {
+                    {c.plans.map((p, pi) => {
+                      const dot = c.plans.length > 1 ? <i className={`dot ${planClass(pi)}`.trim()} aria-hidden="true" /> : null;
                       if (p.total == null) {
                         return (
                           <div key={p.id} className="nxsw-plan">
-                            <span className="pn">{p.name}</span>
+                            <span className="pn">{dot}{p.name}</span>
                             <span />
                             <span className="pv">{p.used}<small>ไม่ได้ระบุจำนวนสิทธิ์</small></span>
                           </div>
@@ -254,9 +258,9 @@ export function SoftwareNxView({ cards, todayISO, departments, computers, licens
                       const over = p.used > p.total;
                       return (
                         <div key={p.id} className="nxsw-plan">
-                          <span className="pn">{p.name}</span>
+                          <span className="pn">{dot}{p.name}</span>
                           <span className="nxsw-meter" role="img" aria-label={`ใช้ ${p.used} จากสิทธิ์ ${p.total}`}>
-                            <i style={{ width: `${(Math.min(p.used, p.total) / max) * 100}%` }} />
+                            <i className={planClass(pi) || undefined} style={{ width: `${(Math.min(p.used, p.total) / max) * 100}%` }} />
                             {over && <i className="over" style={{ left: `${(p.total / max) * 100}%`, width: `${((p.used - p.total) / max) * 100}%` }} />}
                             <u style={{ left: `${(p.total / max) * 100}%` }} />
                           </span>

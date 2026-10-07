@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  entitledSeats, freeSeats, groupLicensePlans, joinSeatBases, licenseVerdict, matchesLicenseFilter, overBy, shortThaiDate,
+  buildSeatLedger, entitledSeats, freeSeats, groupLicensePlans, joinSeatBases, licenseVerdict, matchesLicenseFilter, overBy, shortThaiDate,
   summarizeLicenses, termBar, termElapsedPct, termWindow, usedSeats, type LicenseCore,
 } from "./license-view.pure";
 
@@ -143,4 +143,40 @@ test("ฐานนับที่นั่งของหลายแผน: ค
   assert.equal(joinSeatBases(["เครื่องที่ติดตั้ง EDR", "เครื่องที่ติดตั้ง EDR"]), "เครื่องที่ติดตั้ง EDR");
   assert.equal(joinSeatBases(["เครื่องที่ติดตั้ง EDR", "พนักงานที่ใช้ M365 Basic"]), "เครื่องที่ติดตั้ง EDR · พนักงานที่ใช้ M365 Basic");
   assert.equal(joinSeatBases([]), null);
+});
+
+const seat = (dept: string | null, label = "x", kind: "employee" | "computer" | "manual" = "employee", extra: object = {}) => ({ kind, label, detail: null, dept, ...extra });
+
+test("บัญชีที่นั่ง: 1 แถว = 1 แผนก เรียงมากไปน้อย นับแยกตามแผน และคิดค่าใช้จ่ายตามราคาของแต่ละแผน", () => {
+  const l = buildSeatLedger([
+    { name: "Basic", total: 6, perSeatYear: 1030, seats: [seat("ทะเบียน"), seat("ทะเบียน"), seat("บริหาร"), seat(null, "hr@", "manual", { manualId: 9 })] },
+    { name: "Standard", total: 4, perSeatYear: 3450, seats: [seat("ทะเบียน"), seat("ข้อมูล"), seat("ข้อมูล")] },
+  ]);
+  assert.deepEqual(l.rows.map((r) => [r.name, r.counts, r.total, r.costYear]), [
+    ["ทะเบียน", [2, 1], 3, 2 * 1030 + 3450],
+    ["ข้อมูล", [0, 2], 2, 2 * 3450],
+    ["บริหาร", [1, 0], 1, 1030],
+  ]);
+  assert.deepEqual([l.manual?.counts, l.manual?.costYear, l.manual?.holders[0].manualId], [[1, 0], 1030, 9]);
+  assert.deepEqual([l.free, l.freeTotal, l.freeCostYear, l.overBy, l.used, l.entitled], [[2, 1], 3, 2 * 1030 + 3450, 0, 7, 10]);
+  // ปิดบัญชี: ใช้อยู่ + ยังว่าง = สิทธิ์ที่ซื้อ และเงินทุกแถวรวมกันเท่ากับค่าลิขสิทธิ์ทั้งใบ
+  assert.equal(l.used + l.freeTotal, l.entitled);
+  const money = [...l.rows, l.manual!].reduce((s, r) => s + (r.costYear ?? 0), 0) + (l.freeCostYear ?? 0);
+  assert.equal(money, 6 * 1030 + 4 * 3450);
+});
+
+test("บัญชีที่นั่ง: ไม่มีแผนกรวมเป็นแถวเดียว · จำนวนเท่ากันเรียงตามชื่อ · ผู้ถือเก็บลำดับแผนไว้", () => {
+  const l = buildSeatLedger([{ name: "ที่นั่ง", total: 5, perSeatYear: 850, seats: [seat(null, "PC-1", "computer"), seat("  ", "PC-2", "computer"), seat("ข", "PC-3", "computer"), seat("ก", "PC-4", "computer")] }]);
+  assert.deepEqual(l.rows.map((r) => [r.name, r.total]), [["ไม่ระบุแผนก", 2], ["ก", 1], ["ข", 1]]);
+  assert.deepEqual(l.rows[0].holders.map((h) => [h.label, h.plan]), [["PC-1", 0], ["PC-2", 0]]);
+  assert.equal(l.manual, null);
+});
+
+test("บัญชีที่นั่ง: ใช้เกินสิทธิ์ไม่มีที่นั่งว่างติดลบ · ไม่รู้ราคาต่อที่นั่งค่าใช้จ่ายเป็น null · ไม่ระบุจำนวนสิทธิ์ปิดบัญชีไม่ได้", () => {
+  const over = buildSeatLedger([{ name: "ที่นั่ง", total: 1, perSeatYear: null, seats: [seat("ก"), seat("ก"), seat("ก")] }]);
+  assert.deepEqual([over.free, over.overBy, over.rows[0].costYear, over.freeCostYear], [[0], 2, null, 0]);
+  const open = buildSeatLedger([{ name: "ที่นั่ง", total: null, perSeatYear: 100, seats: [seat("ก")] }]);
+  assert.deepEqual([open.entitled, open.freeTotal, open.overBy, open.rows[0].costYear], [null, 0, 0, 100]);
+  const empty = buildSeatLedger([{ name: "ที่นั่ง", total: 3, perSeatYear: 100, seats: [] }]);
+  assert.deepEqual([empty.rows.length, empty.manual, empty.freeTotal, empty.freeCostYear, empty.used], [0, null, 3, 300, 0]);
 });

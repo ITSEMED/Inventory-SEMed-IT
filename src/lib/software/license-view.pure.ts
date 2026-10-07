@@ -207,3 +207,88 @@ export function groupLicensePlans<T extends { id: number; parentLicenseId: numbe
     .filter((r) => r.parentLicenseId == null || !ids.has(r.parentLicenseId))
     .map((parent) => ({ parent, children: rows.filter((c) => c.parentLicenseId === parent.id) }));
 }
+
+// ── บัญชีที่นั่งรายแผนก (หน้ารายละเอียดของใบ /software/[id]) ──
+
+export const NO_DEPT_LABEL = "ไม่ระบุแผนก";
+
+export type LedgerSeat = {
+  kind: "employee" | "computer" | "manual";
+  label: string;
+  /** บรรทัดรองใต้ชื่อ — เครื่อง: ผู้ใช้ · ที่ตั้ง · ที่นั่งที่บันทึกมือ: หมายเหตุ */
+  detail: string | null;
+  dept: string | null;
+  manualId?: number;
+};
+export type LedgerPlanInput = { name: string; total: number | null; perSeatYear: number | null; seats: LedgerSeat[] };
+
+export type LedgerHolder = { label: string; detail: string | null; plan: number; manualId?: number };
+export type LedgerRow = {
+  key: string;
+  name: string;
+  /** จำนวนที่นั่งต่อแผน เรียงตามลำดับแผนของใบ */
+  counts: number[];
+  total: number;
+  /** ค่าใช้จ่ายต่อปีของแถวนี้ · null = มีแผนที่ไม่รู้ราคาต่อที่นั่ง */
+  costYear: number | null;
+  holders: LedgerHolder[];
+};
+export type SeatLedger = {
+  /** แผนกที่ถือที่นั่ง เรียงจากมากไปน้อย */
+  rows: LedgerRow[];
+  /** ที่นั่งที่บันทึกมือ (เมลกลาง ฯลฯ) — ไม่มีแผนก จึงเป็นแถวของตัวเอง · null = ไม่มี */
+  manual: LedgerRow | null;
+  /** สิทธิ์ที่ซื้อแล้วยังว่าง ต่อแผน */
+  free: number[];
+  freeTotal: number;
+  freeCostYear: number | null;
+  /** ใช้เกินสิทธิ์รวมกี่ที่นั่ง (นับรายแผน) */
+  overBy: number;
+  used: number;
+  /** สิทธิ์รวม · null = มีแผนที่ไม่ได้ระบุจำนวนสิทธิ์ (ปิดบัญชีเทียบกับสิทธิ์ไม่ได้) */
+  entitled: number | null;
+};
+
+function cost(counts: number[], plans: LedgerPlanInput[]): number | null {
+  let total = 0;
+  for (let i = 0; i < counts.length; i++) {
+    if (!counts[i]) continue;
+    const per = plans[i].perSeatYear;
+    if (per == null) return null;
+    total += counts[i] * per;
+  }
+  return total;
+}
+
+/**
+ * สิทธิ์ที่ซื้อมาไปอยู่ที่แผนกไหนเท่าไร — 1 แถว = 1 แผนก · ปิดบัญชีด้วยที่นั่งที่ยังว่าง
+ * (ใช้อยู่ + ยังว่าง = สิทธิ์ที่ซื้อ เมื่อไม่มีแผนไหนใช้เกินสิทธิ์)
+ */
+export function buildSeatLedger(plans: LedgerPlanInput[]): SeatLedger {
+  const zero = () => plans.map(() => 0);
+  const byDept = new Map<string, LedgerRow>();
+  const manual: LedgerRow = { key: "__manual", name: "ที่นั่งที่บันทึกมือ", counts: zero(), total: 0, costYear: 0, holders: [] };
+  plans.forEach((p, pi) => {
+    for (const s of p.seats) {
+      const holder: LedgerHolder = { label: s.label, detail: s.detail, plan: pi, ...(s.manualId != null ? { manualId: s.manualId } : {}) };
+      if (s.kind === "manual") { manual.counts[pi]++; manual.total++; manual.holders.push(holder); continue; }
+      const name = s.dept?.trim() || NO_DEPT_LABEL;
+      let row = byDept.get(name);
+      if (!row) { row = { key: name, name, counts: zero(), total: 0, costYear: 0, holders: [] }; byDept.set(name, row); }
+      row.counts[pi]++; row.total++; row.holders.push(holder);
+    }
+  });
+  const rows = [...byDept.values()].sort((a, b) => b.total - a.total || a.name.localeCompare(b.name, "th"));
+  for (const r of [...rows, manual]) r.costYear = cost(r.counts, plans);
+  const free = plans.map((p) => (p.total != null ? Math.max(0, p.total - p.seats.length) : 0));
+  return {
+    rows,
+    manual: manual.total ? manual : null,
+    free,
+    freeTotal: free.reduce((s, n) => s + n, 0),
+    freeCostYear: cost(free, plans),
+    overBy: plans.reduce((s, p) => s + (p.total != null ? Math.max(0, p.seats.length - p.total) : 0), 0),
+    used: plans.reduce((s, p) => s + p.seats.length, 0),
+    entitled: plans.every((p) => p.total != null) ? plans.reduce((s, p) => s + (p.total ?? 0), 0) : null,
+  };
+}

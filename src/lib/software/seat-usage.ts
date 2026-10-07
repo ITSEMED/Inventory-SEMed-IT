@@ -28,7 +28,7 @@ export async function loadSeatConsumers(): Promise<SeatConsumerIndex> {
   const [edrComputers, m365Emps, manualSeats] = await Promise.all([
     prisma.asset.findMany({
       where: { computerSpecs: { edrInstalled: true }, status: { notIn: ["retired", "lost"] } },
-      select: { assetId: true, deviceName: true, assignedEmployee: { select: { fullName: true } } },
+      select: { assetId: true, deviceName: true, location: true, department: { select: { name: true } }, assignedEmployee: { select: { fullName: true } } },
       orderBy: { assetId: "asc" },
     }),
     prisma.employee.findMany({
@@ -43,11 +43,14 @@ export async function loadSeatConsumers(): Promise<SeatConsumerIndex> {
     kind: "computer",
     label: `${c.assetId}${c.deviceName ? ` · ${c.deviceName}` : ""}`,
     sub: c.assignedEmployee?.fullName ?? null,
+    dept: c.department?.name ?? null,
+    place: c.location,
   }));
   const emp = (e: (typeof m365Emps)[number]): SeatConsumer => ({
     kind: "employee",
     label: `${e.fullName}${e.nickname ? ` (${e.nickname})` : ""}`,
     sub: e.department?.name ?? null,
+    dept: e.department?.name ?? null,
   });
   const basic = m365Emps.filter((e) => e.m365Plan === "basic").map(emp);
   const standard = m365Emps.filter((e) => e.m365Plan === "standard").map(emp);
@@ -55,7 +58,7 @@ export async function loadSeatConsumers(): Promise<SeatConsumerIndex> {
   const manualByLicense = new Map<number, SeatConsumer[]>();
   for (const s of manualSeats) {
     const list = manualByLicense.get(s.licenseId) ?? [];
-    list.push({ kind: "manual", label: s.label, sub: s.note });
+    list.push({ kind: "manual", label: s.label, sub: s.note, manualId: s.id });
     manualByLicense.set(s.licenseId, list);
   }
 
