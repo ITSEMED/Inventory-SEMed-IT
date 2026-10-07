@@ -65,11 +65,11 @@ function daysText(days: number | null, cancelled: boolean): string {
   return days < 0 ? `หมดอายุแล้ว ${-days} วัน` : `เหลือ ${days} วัน`;
 }
 
-const FILTERS: { key: LicenseFilter; label: string; tone: string }[] = [
+const FILTERS: { key: LicenseFilter; label: string; tone: string; hint?: string }[] = [
   { key: "all", label: "ทั้งหมด", tone: "var(--nx-muted)" },
   { key: "over", label: "ใช้เกินสิทธิ์", tone: "var(--nx-crit)" },
   { key: "expired", label: "หมดอายุแล้ว", tone: "var(--nx-crit)" },
-  { key: "expiring", label: `ใกล้หมดอายุ ${LICENSE_EXPIRING_DAYS} วัน`, tone: "var(--nx-warn)" },
+  { key: "expiring", label: "ใกล้หมดอายุ", tone: "var(--nx-warn)", hint: `เหลือไม่เกิน ${LICENSE_EXPIRING_DAYS} วัน` },
   { key: "cancelled", label: "ยกเลิกแล้ว", tone: "var(--nx-muted)" },
 ];
 
@@ -181,7 +181,7 @@ export function SoftwareNxView({ cards, todayISO, departments, computers, licens
             {FILTERS.map((f) => {
               const n = cards.filter((c) => matchesLicenseFilter(c, f.key)).length;
               return (
-                <button key={f.key} type="button" aria-pressed={filter === f.key} onClick={() => setFilter(filter === f.key && f.key !== "all" ? "all" : f.key)}>
+                <button key={f.key} type="button" title={f.hint} aria-pressed={filter === f.key} onClick={() => setFilter(filter === f.key && f.key !== "all" ? "all" : f.key)}>
                   <b>{n}</b>
                   <span style={vars({ "--c": n > 0 || f.key === "all" ? f.tone : "var(--nx-muted)" })}>{f.label}</span>
                 </button>

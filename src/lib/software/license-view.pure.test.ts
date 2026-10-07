@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  entitledSeats, freeSeats, groupLicensePlans, licenseVerdict, matchesLicenseFilter, overBy, shortThaiDate,
+  entitledSeats, freeSeats, groupLicensePlans, joinSeatBases, licenseVerdict, matchesLicenseFilter, overBy, shortThaiDate,
   summarizeLicenses, termBar, termElapsedPct, termWindow, usedSeats, type LicenseCore,
 } from "./license-view.pure";
 
@@ -135,4 +135,12 @@ test("รวมแผนย่อย: แผนย่อยเข้าใบแ
   ];
   const g = groupLicensePlans(rows);
   assert.deepEqual(g.map((x) => [x.parent.id, x.children.map((c) => c.id)]), [[2, [3]], [1, []], [9, []]]);
+});
+
+test("ฐานนับที่นั่งของหลายแผน: คำขึ้นต้นที่ซ้ำกันเขียนครั้งเดียว", () => {
+  assert.equal(joinSeatBases(["พนักงานที่ใช้ M365 Basic", "พนักงานที่ใช้ M365 Standard"]), "พนักงานที่ใช้ M365 Basic / Standard");
+  assert.equal(joinSeatBases(["เครื่องที่ติดตั้ง EDR"]), "เครื่องที่ติดตั้ง EDR");
+  assert.equal(joinSeatBases(["เครื่องที่ติดตั้ง EDR", "เครื่องที่ติดตั้ง EDR"]), "เครื่องที่ติดตั้ง EDR");
+  assert.equal(joinSeatBases(["เครื่องที่ติดตั้ง EDR", "พนักงานที่ใช้ M365 Basic"]), "เครื่องที่ติดตั้ง EDR · พนักงานที่ใช้ M365 Basic");
+  assert.equal(joinSeatBases([]), null);
 });

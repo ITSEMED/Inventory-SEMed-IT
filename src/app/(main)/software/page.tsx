@@ -10,7 +10,7 @@ import { getSignedUrls } from "@/lib/media";
 import { loadSeatConsumers } from "@/lib/software/seat-usage";
 import { SEAT_SOURCE_LABEL } from "@/lib/software/seat-source";
 import { annualCost, costBase, BILLING_CYCLE_TH } from "@/lib/software/annual-cost";
-import { groupLicensePlans, isExpiring } from "@/lib/software/license-view.pure";
+import { groupLicensePlans, isExpiring, joinSeatBases } from "@/lib/software/license-view.pure";
 import { SoftwareNxView, type LicenseCard } from "@/components/software/software-nx-view";
 
 /** คอลัมน์ @db.Date เก็บเป็นเที่ยงคืน UTC ของวันนั้น — ตัดเอาส่วนวันที่ตรง ๆ ได้ (ไม่ใช่การหา "วันนี้") */
@@ -69,8 +69,7 @@ export default async function SoftwarePage() {
     });
     const yearlyParts = plans.map((p) => p.yearly).filter((v): v is number => v != null);
     const oneTimeParts = plans.map((p) => p.oneTime).filter((v): v is number => v != null);
-    const basis = [...new Set(plans.map((p) => (p.source ? SEAT_SOURCE_LABEL[p.source] ?? null : null)).filter((v): v is string => !!v))]
-      .map((s) => s.replace(/^นับจาก/, "")).join(" · ");
+    const basis = joinSeatBases(plans.map((p) => (p.source ? SEAT_SOURCE_LABEL[p.source] ?? "" : "")).map((s) => s.replace(/^นับจาก/, "")));
     const keys = members.flatMap((m) => m.keys);
     const name = parent.softwareName ?? `#${parent.id}`;
 
@@ -92,7 +91,7 @@ export default async function SoftwarePage() {
       startLabel: parent.purchaseDate ? formatDate(parent.purchaseDate) : null,
       endLabel: parent.expiryDate ? formatDate(parent.expiryDate) : null,
       oneTime: oneTimeParts.length ? oneTimeParts.reduce((s, v) => s + v, 0) : null,
-      basis: basis || null,
+      basis,
       // ไม่ส่งค่าคีย์จริงไป client — ส่งแค่รูปปิดบัง ดูค่าจริงต้องผ่าน revealLicenseKey (secret:reveal)
       keys: keys.map((k) => ({
         id: k.id,

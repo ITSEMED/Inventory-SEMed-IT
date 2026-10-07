@@ -183,6 +183,21 @@ export function termElapsedPct(l: Pick<LicenseCore, "startISO" | "endISO">, toda
 // ── รวมแผนย่อยเข้ากับใบแม่ ──
 
 /**
+ * รวมป้าย "ฐานที่ใช้นับที่นั่ง" ของหลายแผนเป็นข้อความเดียว — คำขึ้นต้นที่ซ้ำกันเขียนครั้งเดียว
+ * ["พนักงานที่ใช้ M365 Basic", "พนักงานที่ใช้ M365 Standard"] → "พนักงานที่ใช้ M365 Basic / Standard"
+ */
+export function joinSeatBases(labels: string[]): string | null {
+  const uniq = [...new Set(labels.map((s) => s.trim()).filter(Boolean))];
+  if (uniq.length === 0) return null;
+  if (uniq.length === 1) return uniq[0];
+  const words = uniq.map((s) => s.split(" "));
+  let n = 0;
+  while (words.every((w) => w.length > n + 1 && w[n] === words[0][n])) n++;
+  if (n === 0) return uniq.join(" · ");
+  return `${words[0].slice(0, n).join(" ")} ${words.map((w) => w.slice(n).join(" ")).join(" / ")}`;
+}
+
+/**
  * ลิขสิทธิ์ที่ซื้อหลายแผนในซับสคริปชันเดียว (เช่น M365 Basic + Standard) แสดงเป็นใบเดียว แผนย่อยเป็นแถวในใบ
  * คืนลำดับเดิมของใบแม่ · แผนย่อยที่หาใบแม่ไม่เจอ (ใบแม่ถูกลบ) ขึ้นเป็นใบเดี่ยว ไม่หายไปจากทะเบียน
  */
