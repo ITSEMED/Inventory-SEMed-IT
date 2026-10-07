@@ -6,11 +6,10 @@ import { toast } from "sonner";
 import { formatDate, formatTime } from "@/lib/utils";
 import { useConfirm, usePrompt } from "@/components/ui/use-confirm";
 import { deleteMovementHard } from "@/lib/actions/assets";
-import { HelpCircle, ChevronDown, ChevronUp, Ban, PencilLine, ArrowRight, Paperclip, Trash2 } from "lucide-react";
 import { MovementAttachments, type Attachment } from "./movement-attachments";
 import { CorrectMovementDialog } from "./correct-movement-dialog";
-import { MOVEMENT_TYPE_LABEL, MOVEMENT_TYPE_ICON, MOVEMENT_TYPE_PILL } from "@/lib/movement-type";
-import { journeySides, initials, holdSpans, backdatedNote, type JourneySide } from "@/lib/movement-journey";
+import { MOVEMENT_TYPE_LABEL } from "@/lib/movement-type";
+import { journeySides, holdSpans, backdatedNote, custodySegments, custodySpanLabel } from "@/lib/movement-journey";
 import type { MovementType } from "@prisma/client";
 
 /** จำนวนรายการที่โชว์ก่อนพับ — เครื่องที่มีประวัติเคลื่อนไหวเยอะ (เบิก/คืน/ซ่อมถี่ๆ) จะได้ไม่ทำหน้ายาวจนต้องเลื่อนไม่รู้จบ */
@@ -45,33 +44,12 @@ const toDate = (v: string | Date | null | undefined): Date | null => {
   return isNaN(d.getTime()) ? null : d;
 };
 
-/** ชิปคน/สถานที่ — คนมีวงกลมอักษรย่อนำหน้า จะได้แยกออกจากสถานที่โดยไม่ต้องพึ่งสี */
-function SideChip({ side }: { side: JourneySide }) {
-  if (!side) return null;
-  const person = side.kind === "person";
-  return (
-    <span
-      className={`inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs ${
-        person ? "border-border bg-card text-foreground" : "border-border bg-muted/60 text-muted-foreground"
-      }`}
-    >
-      {person && (
-        <span
-          aria-hidden="true"
-          className="flex h-[1.125rem] w-[1.125rem] shrink-0 items-center justify-center rounded-full bg-primary/15 text-2xs font-bold text-primary"
-        >
-          {initials(side.label)}
-        </span>
-      )}
-      <span className="truncate">{side.label}</span>
-    </span>
-  );
-}
-
 export function MovementTimeline({
-  movements, canCorrect = false, canDelete = false, departments = [], locations = [], assetId,
+  movements, canCorrect = false, canDelete = false, departments = [], locations = [], assetId, nowMs,
 }: {
   movements: MovementItem[];
+  /** เวลาจาก server (หน้าอ่านนาฬิกาครั้งเดียว) — ใช้คิดว่าผู้ถือปัจจุบันถือมากี่วัน · ไม่ส่ง = ไม่วาดแถบสายการถือครอง */
+  nowMs?: number;
   /** มีสิทธิ์ asset:write — ปุ่มแก้ไขโผล่เฉพาะคนที่ทำได้จริง */
   canCorrect?: boolean;
   /** มีสิทธิ์ asset:delete (แอดมิน) — ปุ่มลบถาวรสำหรับล้างข้อมูลที่คีย์ตอนทดสอบระบบ */
@@ -123,21 +101,45 @@ export function MovementTimeline({
   );
 
   if (movements.length === 0) {
-    return <p className="text-xs text-muted-foreground">ยังไม่มีประวัติการเคลื่อนไหว</p>;
+    return <p className="nxai-empty">ยังไม่มีประวัติการเคลื่อนไหว</p>;
   }
   const hiddenCount = source.length - COLLAPSED_COUNT;
   const visible = showAll || hiddenCount <= 0 ? source : source.slice(0, COLLAPSED_COUNT);
 
+  // สายการถือครอง (แบบ B: docs/mockups/asset-item-panels-nx-minimal-b.html) — แถบตามสัดส่วนเวลา คิดจากรายการที่ยังมีผลทั้งหมด
+  const chain = nowMs == null ? [] : custodySegments(
+    live.map((m) => ({ movementType: m.movementType, movementDate: toDate(m.movementDate) ?? new Date(0), who: m.toEmployee?.fullName ?? m.recipientName ?? null })),
+    nowMs,
+  );
+  const sumDays = (k: string) => chain.filter((x) => x.kind === k).reduce((t, x) => t + x.days, 0);
+  const firstDate = live.length > 0 ? toDate(live[live.length - 1].movementDate) : null;
+
   return (
     <>
-      <ul className="divide-y divide-border/60">
+      {chain.length > 0 && (
+        <div className="nxai-chain">
+          <div className="strip" role="img" aria-label={`สายการถือครอง: ${chain.map((x) => `${x.label} ${custodySpanLabel(x.days)}`).join(" แล้ว ")}`}>
+            {chain.map((x, i) => (
+              <span key={i} className={x.current ? "now" : x.kind === "user" ? undefined : x.kind} style={{ flex: Math.max(x.days, 1) }} title={`${x.label} · ${custodySpanLabel(x.days)}`}>
+                {x.kind === "stock" ? "" : x.label}
+              </span>
+            ))}
+          </div>
+          <div className="scale"><span>{firstDate ? formatDate(firstDate) : ""}</span><span>{chain[chain.length - 1].current ? "วันนี้" : "สิ้นสุด"}</span></div>
+          <ul className="nxai-keys">
+            <li><i />อยู่กับผู้ใช้ {custodySpanLabel(sumDays("user"))}</li>
+            {chain.some((x) => x.current) && <li><i className="now" />ผู้ถือปัจจุบัน</li>}
+            {sumDays("shop") > 0 && <li><i className="shop" />อยู่ร้านซ่อม {custodySpanLabel(sumDays("shop"))}</li>}
+            {chain.some((x) => x.kind === "stock") && <li><i className="stock" />อยู่คลัง {custodySpanLabel(sumDays("stock"))}</li>}
+          </ul>
+        </div>
+      )}
+
+      <ol className="nxai-log">
         {visible.map((m) => {
           const voided = Boolean(m.voidedAt);
           const key = m.movementType as MovementType;
-          const known = Boolean(MOVEMENT_TYPE_LABEL[key]);
-          const label = known ? MOVEMENT_TYPE_LABEL[key] : m.movementType;
-          const Icon = known ? MOVEMENT_TYPE_ICON[key] : HelpCircle;
-          const pill = known ? MOVEMENT_TYPE_PILL[key] : "text-muted-foreground border-border bg-muted/60";
+          const label = MOVEMENT_TYPE_LABEL[key] ?? m.movementType;
 
           const eventDate = toDate(m.movementDate);
           const created = toDate(m.createdAt);
@@ -152,136 +154,62 @@ export function MovementTimeline({
           });
           const held = spans.get(m.id);
           const attachments = m.attachments ?? [];
+          // เส้นทาง: ต้นทาง ไป ปลายทาง (+ แผนก/สถานที่ประกอบ)
+          const way = [from?.label, to?.label].filter(Boolean).join(" ไป ");
+          const tags = [
+            m.documentNo ? `เอกสาร ${m.documentNo}` : null,
+            attachments.length > 0 ? `แนบไฟล์ ${attachments.length} รายการ` : null,
+            // ป้ายกำกับด้วยคำ ไม่ใช่แค่จางลง — ต้องอ่านออกโดยไม่พึ่งสี (DESIGN.md §6)
+            voided ? "ยกเลิกแล้ว" : m.correctsMovementId != null ? "แก้ไขแล้ว" : null,
+          ].filter(Boolean).join(" · ");
+          const foot = [
+            // คำนวณจากผลต่างของสองรายการที่ติดกัน — ไม่ต้องเก็บข้อมูลเพิ่มในฐานข้อมูล
+            !voided && held != null ? `ห่างจากรายการก่อนหน้า ${held} วัน` : null,
+            m.performedByEmail ? `บันทึกโดย ${m.performedByEmail}` : null,
+            // เวลาที่แสดงมาจาก createdAt (ตอนคีย์) ส่วน movementDate ไม่มีเวลา — ถ้าคนละวันต้องกำกับ
+            backdated,
+          ].filter(Boolean).join(" · ");
 
           return (
-            <li
-              key={m.id}
-              className={`grid grid-cols-[4.75rem_minmax(0,1fr)] gap-x-3 py-3 sm:grid-cols-[6.25rem_minmax(0,1fr)] sm:gap-x-4 ${voided ? "opacity-60" : ""}`}
-            >
-              {/* คอลัมน์เวลา — ชิดขวา ตัวเลขตรงกันทุกแถวด้วย tabular-nums จึงกวาดตาไล่เวลาได้ในครั้งเดียว */}
-              <div className="pt-0.5 text-right">
-                <p className="text-xs font-semibold tabular-nums leading-tight text-foreground">
-                  {formatDate(m.movementDate)}
-                </p>
-                {created && (
-                  <p className="text-2xs tabular-nums text-muted-foreground">{formatTime(created)} น.</p>
+            <li key={m.id} className={voided ? "void" : undefined}>
+              <time>{formatDate(m.movementDate)}{created && <small>{formatTime(created)} น.</small>}</time>
+              <b>{label}{to?.kind === "person" && !voided ? ` ${to.label}` : ""}{tags && <small>{tags}</small>}</b>
+              <span>
+                {voided
+                  ? `${m.voidReason ?? "ยกเลิกรายการ"}${m.voidedByEmail ? ` · โดย ${m.voidedByEmail}` : ""}`
+                  : [way, ...extras].filter(Boolean).join(" · ") || "ไม่ระบุต้นทางและปลายทาง"}
+                {m.notes && <small>{m.notes}</small>}
+                {foot && <small>{foot}</small>}
+              </span>
+              <div className="nxai-row">
+                {canCorrect && !voided && (
+                  <button type="button" className="nxai-btn sm ghost" onClick={() => setCorrecting(m)} aria-label={`แก้รายการ ${label} วันที่ ${formatDate(m.movementDate)}`}>แก้ไข</button>
+                )}
+                {/* ลบถาวร — แอดมินเท่านั้น สำหรับล้างข้อมูลที่คีย์ตอนทดสอบระบบ */}
+                {canDelete && (
+                  <button type="button" className="nxai-btn sm ghost danger" onClick={() => onDelete(m, label)} aria-label={`ลบรายการ ${label} วันที่ ${formatDate(m.movementDate)} ถาวร`}>ลบ</button>
                 )}
               </div>
-
-              <div className="min-w-0 space-y-1.5">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs font-semibold ${voided ? "border-border bg-muted/60 text-muted-foreground" : pill}`}>
-                    {voided ? <Ban className="h-3 w-3" aria-hidden="true" /> : <Icon className="h-3 w-3" aria-hidden="true" />}
-                    <span className={voided ? "line-through" : ""}>{label}</span>
-                  </span>
-
-                  {m.documentNo && (
-                    <span className="rounded-md bg-muted px-1.5 py-0.5 text-2xs tabular-nums text-muted-foreground" translate="no">
-                      {m.documentNo}
-                    </span>
-                  )}
-                  {attachments.length > 0 && (
-                    <span className="inline-flex items-center gap-1 rounded-md border border-border px-1.5 py-0.5 text-2xs text-muted-foreground">
-                      <Paperclip className="h-3 w-3" aria-hidden="true" />
-                      <span className="tabular-nums">{attachments.length}</span>
-                    </span>
-                  )}
-                  {/* ป้ายกำกับด้วยคำ ไม่ใช่แค่จางลง — ต้องอ่านออกโดยไม่พึ่งสี (DESIGN.md §6) */}
-                  {voided && (
-                    <span className="rounded-md border border-border px-1.5 py-0.5 text-2xs font-medium text-muted-foreground">ยกเลิกแล้ว</span>
-                  )}
-                  {m.correctsMovementId != null && !voided && (
-                    <span className="rounded-md border border-primary/30 bg-primary/10 px-1.5 py-0.5 text-2xs font-medium text-primary">แก้ไขแล้ว</span>
-                  )}
-
-                  {canCorrect && !voided && (
-                    <button
-                      type="button"
-                      onClick={() => setCorrecting(m)}
-                      aria-label={`แก้รายการ ${label} วันที่ ${formatDate(m.movementDate)}`}
-                      className="ml-auto inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-2xs font-medium text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-                    >
-                      <PencilLine className="h-3 w-3" aria-hidden="true" /> แก้ไข
-                    </button>
-                  )}
-                  {/* ลบถาวร — แอดมินเท่านั้น สำหรับล้างข้อมูลที่คีย์ตอนทดสอบระบบ
-                      ไม่มี ml-auto เพราะปุ่ม "แก้ไข" ดันมาแล้ว (ถ้าไม่มีสิทธิ์แก้ ตัวนี้ดันเอง) */}
-                  {canDelete && (
-                    <button
-                      type="button"
-                      onClick={() => onDelete(m, label)}
-                      aria-label={`ลบรายการ ${label} วันที่ ${formatDate(m.movementDate)} ถาวร`}
-                      className={`${canCorrect && !voided ? "" : "ml-auto "}inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-2xs font-medium text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive/40`}
-                    >
-                      <Trash2 className="h-3 w-3" aria-hidden="true" /> ลบ
-                    </button>
-                  )}
-                </div>
-
-                {/* เส้นทาง: ต้นทาง → ปลายทาง — ข้อมูลที่ตารางเก็บไว้ครบแต่หน้าจอเดิมไม่เคยแสดง */}
-                {!voided && (from || to) && (
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <SideChip side={from} />
-                    {from && to && <ArrowRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />}
-                    <SideChip side={to} />
-                    {extras.map((e) => (
-                      <span key={e} className="inline-flex max-w-full items-center rounded-full border border-border bg-muted/60 px-2 py-0.5 text-xs text-muted-foreground">
-                        <span className="truncate">{e}</span>
-                      </span>
-                    ))}
-                  </div>
-                )}
-
-                {voided && (
-                  <p className="text-xs text-muted-foreground">
-                    {m.voidReason ?? "ยกเลิกรายการ"}{m.voidedByEmail ? ` · โดย ${m.voidedByEmail}` : ""}
-                  </p>
-                )}
-
-                {m.notes && <p className="text-xs text-muted-foreground">{m.notes}</p>}
-
-                <p className="text-2xs text-muted-foreground">
-                  {/* คำนวณจากผลต่างของสองรายการที่ติดกัน — ไม่ต้องเก็บข้อมูลเพิ่มในฐานข้อมูลเลย */}
-                  {!voided && held != null && (
-                    <span className="text-muted-foreground">
-                      ห่างจากรายการก่อนหน้า <span className="font-semibold tabular-nums">{held}</span> วัน
-                    </span>
-                  )}
-                  {!voided && held != null && (m.performedByEmail || backdated) && " · "}
-                  {m.performedByEmail && <span>บันทึกโดย {m.performedByEmail}</span>}
-                  {/* เวลาที่แสดงมาจาก createdAt (ตอนคีย์) ส่วน movementDate ไม่มีเวลา — ถ้าคนละวันต้องกำกับ ไม่งั้นเข้าใจผิด */}
-                  {backdated && <span className="text-warm"> · {backdated}</span>}
-                </p>
-
-                {attachments.length > 0 && <MovementAttachments movementId={m.id} attachments={attachments} />}
-              </div>
+              {attachments.length > 0 && <div className="nxai-logfiles"><MovementAttachments movementId={m.id} attachments={attachments} /></div>}
             </li>
           );
         })}
-      </ul>
+      </ol>
 
-      <div className="mt-3 flex flex-wrap items-center gap-4">
-        {hiddenCount > 0 && (
-          <button
-            type="button"
-            onClick={() => setShowAll((v) => !v)}
-            className="flex items-center gap-1 text-xs font-medium text-primary hover:underline"
-          >
-            {showAll ? <>แสดงน้อยลง <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" /></> : <>แสดงทั้งหมด ({source.length}) <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" /></>}
-          </button>
-        )}
-        {voidedCount > 0 && (
-          <button
-            type="button"
-            onClick={() => setShowVoided((v) => !v)}
-            aria-pressed={showVoided}
-            className="flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground hover:underline"
-          >
-            <Ban className="h-3.5 w-3.5" aria-hidden="true" />
-            {showVoided ? "ซ่อนรายการที่ยกเลิก" : `แสดงรายการที่ยกเลิก (${voidedCount})`}
-          </button>
-        )}
-      </div>
+      {(hiddenCount > 0 || voidedCount > 0) && (
+        <div className="nxai-row">
+          {hiddenCount > 0 && (
+            <button type="button" className="nxai-btn sm ghost" onClick={() => setShowAll((v) => !v)} aria-expanded={showAll}>
+              {showAll ? "แสดงน้อยลง" : `แสดงทั้งหมด ${source.length} รายการ`}
+            </button>
+          )}
+          {voidedCount > 0 && (
+            <button type="button" className="nxai-btn sm ghost" onClick={() => setShowVoided((v) => !v)} aria-pressed={showVoided}>
+              {showVoided ? "ซ่อนรายการที่ยกเลิก" : `แสดงรายการที่ยกเลิก ${voidedCount} รายการ`}
+            </button>
+          )}
+        </div>
+      )}
 
       {canCorrect && (
         <CorrectMovementDialog movement={correcting} departments={departments} locations={locations} onOpenChange={(v) => { if (!v) setCorrecting(null); }} />

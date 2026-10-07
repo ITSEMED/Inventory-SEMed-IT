@@ -1070,7 +1070,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
                             />
                           </AssetSection>
                           {/* สาเหตุที่แท้จริง — เอาไว้ใช้กับเครื่องที่ซ่อมซ้ำๆ · แผงนี้ยังเป็นคอมโพเนนต์ธีมเดิม วางในการ์ดของธีม */}
-                          <section id="problem-notes" className="nx-card nxai-sec nxai-legacy">
+                          <section id="problem-notes" className="nx-card nxai-sec" aria-label="ปัญหาและวิธีแก้">
                             <ProblemNotesCard
                               assetId={asset.id}
                               assetIdStr={asset.assetId}
@@ -1104,7 +1104,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
 
         {/* UPS Battery Replacement History */}
         {asset.upsDetails && (
-          <section id="ups-battery" className="nx-card nxai-sec nxai-legacy">
+          <section id="ups-battery" className="nx-card nxai-sec" aria-label="ชุดแบตเตอรี่">
             <UpsBatteryHistory
               assetId={asset.id}
               assetIdStr={asset.assetId}
@@ -1144,7 +1144,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
         )}
         {/* Printer Toner Replacement History */}
         {asset.category.code === "14" && (
-          <section id="toner" className="nx-card nxai-sec nxai-legacy">
+          <section id="toner" className="nx-card nxai-sec" aria-label="ตลับหมึก">
             <PrinterTonerHistory
               assetId={asset.id}
               history={asset.printerTonerReplacements.map((h) => ({
@@ -1181,7 +1181,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
                     <div className="nxr-wrap">
                       {/* ชิ้นส่วนในเครื่อง (BOM: ประกันและ S/N รายชิ้น) — ตารางและฟอร์มยังเป็นคอมโพเนนต์ธีมเดิม วางในการ์ดของธีม */}
                       {isComputer && (
-                        <section id="bom" className="nx-card nxai-sec nxai-legacy">
+                        <section id="bom" className="nx-card nxai-sec" aria-label="ภายในเครื่อง">
             <ComponentBom
               assetId={asset.id}
               assetIdStr={asset.assetId}
@@ -1216,6 +1216,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
                 replacedBySerial: c.replacedBy?.serialNo ?? null,
               })) satisfies ComponentRow[]}
               vendors={vendors}
+              ramSlotsTotal={agentDevice?.ramSlotsTotal ?? null}
               operatorEmail={operator.email}
               // BOM Reconciliation Gate (ดู docs/adr/0007-bom-owns-spec-once-tracked.md) — ต้องรู้ค่า
               // สเปคเครื่องปัจจุบันตอนเพิ่ม component ตัวแรกของประเภทนั้น เพื่อเตือนก่อนที่ค่านี้จะถูก
@@ -1365,7 +1366,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
                       <div className="nxai-pair wide">
                         <div className="nxai-col">
                           <div id="movements">
-                            <MovementHistoryCard movements={movementItems} canCorrect={canCorrect} canDelete={canDelete} assetId={asset.assetId} departments={departments.map((d) => ({ id: d.id, name: d.name }))} locations={assetLocations} />
+                            <MovementHistoryCard nowMs={nowMs} movements={movementItems} canCorrect={canCorrect} canDelete={canDelete} assetId={asset.assetId} departments={departments.map((d) => ({ id: d.id, name: d.name }))} locations={assetLocations} />
                           </div>
                           {/* ประวัติการปลดระวาง — โชว์เฉพาะเครื่องที่เคยปลดระวางมาก่อน (retire) */}
                           {asset.disposals.length > 0 && (

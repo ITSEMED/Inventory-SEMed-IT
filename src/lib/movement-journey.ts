@@ -94,3 +94,49 @@ export function backdatedNote(movementDate: Date, createdAt: Date | null | undef
   if (ymd(movementDate) === ymd(createdAt)) return null;
   return `บันทึก ${formatDate(createdAt)}`;
 }
+
+export type CustodyKind = "user" | "stock" | "shop" | "end";
+export type CustodySegment = { kind: CustodyKind; label: string; days: number; current: boolean };
+export type CustodyRow = { movementType: string; movementDate: Date; who?: string | null };
+
+const DAY_MS = 86_400_000;
+const CUSTODY_AFTER: Record<string, CustodyKind> = {
+  assign: "user", transfer: "user", repair_out: "shop", repair_in: "stock", return: "stock", receive: "stock", retire: "end", lost: "end",
+};
+const CUSTODY_LABEL: Record<CustodyKind, string> = { user: "ผู้ใช้", stock: "คลัง", shop: "ร้านซ่อม", end: "สิ้นสุด" };
+
+/**
+ * สายการถือครอง — เครื่องอยู่กับใคร/ที่ไหน นานกี่วัน ตั้งแต่รายการแรกถึงวันนี้ (แถบตามสัดส่วนเวลาในแท็บประวัติ)
+ *
+ * รับรายการที่ยังมีผล (ไม่นับที่ยกเลิก) ลำดับใดก็ได้ · ช่วงหนึ่ง = จากรายการหนึ่งถึงรายการถัดไป (รายการสุดท้ายถึง `nowMs`)
+ * ช่วงติดกันที่เป็นคนเดียวกัน/ที่เดียวกันรวมเป็นช่วงเดียว · ปลดระวาง/สูญหายจบสาย ไม่ลากต่อถึงวันนี้
+ * คืน [] เมื่อไม่มีรายการ หรือทั้งสายสั้นกว่า 1 วัน (ไม่มีสัดส่วนให้วาด)
+ */
+export function custodySegments(rows: CustodyRow[], nowMs: number): CustodySegment[] {
+  const sorted = rows.filter((r) => CUSTODY_AFTER[r.movementType]).sort((a, b) => a.movementDate.getTime() - b.movementDate.getTime());
+  if (sorted.length === 0) return [];
+  const out: CustodySegment[] = [];
+  for (let i = 0; i < sorted.length; i++) {
+    const r = sorted[i];
+    const kind = CUSTODY_AFTER[r.movementType];
+    if (kind === "end") break;
+    const until = sorted[i + 1]?.movementDate.getTime() ?? nowMs;
+    const days = Math.max(0, Math.round((until - r.movementDate.getTime()) / DAY_MS));
+    const label = kind === "user" ? (r.who?.trim() || CUSTODY_LABEL.user) : CUSTODY_LABEL[kind];
+    const last = out[out.length - 1];
+    if (last && last.kind === kind && last.label === label) last.days += days;
+    else out.push({ kind, label, days, current: false });
+  }
+  if (out.reduce((s, x) => s + x.days, 0) < 1) return [];
+  const ended = sorted.some((r) => CUSTODY_AFTER[r.movementType] === "end");
+  if (!ended && out.length > 0) out[out.length - 1].current = true;
+  return out;
+}
+
+/** ระยะเวลาเป็นคำสำหรับสรุปสายการถือครอง: "12 วัน" · "5 เดือน" · "1 ปี 7 เดือน" */
+export function custodySpanLabel(days: number): string {
+  if (days < 31) return `${days} วัน`;
+  const months = Math.floor(days / 30.44);
+  const y = Math.floor(months / 12), m = months % 12;
+  return y === 0 ? `${m} เดือน` : m === 0 ? `${y} ปี` : `${y} ปี ${m} เดือน`;
+}

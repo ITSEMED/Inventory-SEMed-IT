@@ -332,3 +332,123 @@ img.nxai-av { object-fit: cover; object-position: center top; }
 .nxai-foldh svg.open { rotate: 180deg; }
 /* แผงธีมเดิม: ข้อความยาวไม่มีช่องว่าง (MAC, serial) ตัดบรรทัดได้ ไม่ดันการ์ดล้นบนจอแคบ */
 .nasx .nxai-legacy { min-width: 0; overflow-wrap: anywhere; }
+
+/* ── แผงในแท็บ (รอบที่ 5 · แบบ B: docs/mockups/asset-item-panels-nx-minimal-b.html) — วาดตาม "ของจริง" ที่แผงนั้นพูดถึง ── */
+.nasx .nxai-btn.ghost { border-color: transparent; color: var(--nx-soft); }
+.nasx .nxai-btn.ghost:hover { border-color: var(--nx-line-hi); color: var(--nx-text); }
+.nasx .nxai-btn.danger:hover { border-color: color-mix(in srgb, var(--nx-crit) 50%, var(--nx-line)); color: var(--nx-crit); }
+.nxai-more { border-top: 1px solid var(--nx-line); padding-top: 6px; }
+.nxai-more > summary { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; list-style: none; font-size: 14px; color: var(--nx-soft); }
+.nxai-more > summary::-webkit-details-marker { display: none; }
+.nxai-more > summary::before { content: ""; width: 7px; height: 7px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; rotate: -45deg; transition: rotate .2s; flex: none; }
+.nxai-more[open] > summary::before { rotate: 45deg; }
+
+/* 1) ภายในเครื่อง: ช่องใส่ของ (bay) จัดตามตำแหน่งบนเมนบอร์ด — ช่องว่างก็วาด เพราะ "เพิ่มได้อีกกี่ช่อง" คือคำตอบที่ช่างต้องการ */
+.nxai-bays { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 12px; }
+.nxai-bay { grid-column: span 4; display: grid; align-content: start; gap: 10px; padding: 16px; border-radius: 18px; border: 1px solid var(--nx-line); background: rgb(var(--nx-w) / .025); min-width: 0; }
+.nxai-bay.w6 { grid-column: span 6; } .nxai-bay.w8 { grid-column: span 8; } .nxai-bay.w12 { grid-column: 1 / -1; }
+.nxai-bay > header { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; justify-content: space-between; }
+.nasx .nxai-bay h3 { margin: 0; font-size: 13px; font-weight: 400; color: var(--nx-muted); letter-spacing: .03em; }
+.nxai-bay header small { font-size: 13px; color: var(--nx-muted); }
+.nxai-slotrow { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 8px; }
+.nxai-slot { display: grid; gap: 3px; align-content: start; min-height: 96px; padding: 12px 14px; border-radius: 12px; border: 1px solid transparent; background: rgb(var(--nx-w) / .09); min-width: 0; }
+.nxai-slot.free { background: none; border: 1px dashed var(--nx-line-hi); place-content: center; text-align: center; color: var(--nx-muted); font-size: 14px; }
+.nxai-slot.claim { background: color-mix(in srgb, var(--nx-warn) 12%, transparent); border-color: color-mix(in srgb, var(--nx-warn) 40%, var(--nx-line)); }
+.nxai-slot b { font-size: 15px; font-weight: 500; overflow-wrap: anywhere; line-height: 1.4; }
+.nxai-slot span { font-size: 13.5px; color: var(--nx-soft); overflow-wrap: anywhere; }
+.nxai-slot small { font-size: 12.5px; color: var(--nx-muted); overflow-wrap: anywhere; }
+.nxai-slot .nxai-row { margin-top: 6px; gap: 6px; }
+.nasx .nxai-slot .nxai-btn { min-height: 44px; padding: 0 12px; }
+@container nxr (max-width: 900px) { .nasx .nxai-bay, .nasx .nxai-bay.w6, .nasx .nxai-bay.w8 { grid-column: 1 / -1; } }
+@container nxr (max-width: 520px) { .nasx .nxai-slot.free { min-height: 52px; } .nasx .nxai-slotrow { grid-template-columns: minmax(0, 1fr); } .nasx .nxai-slotrow:has(.free) { grid-template-columns: repeat(2, minmax(0, 1fr)); } .nasx .nxai-slotrow:has(.free) > :not(.free) { grid-column: 1 / -1; } }
+
+/* 2) สายการถือครอง: แถบตามสัดส่วนเวลา ใครถือเครื่องนานแค่ไหน ช่วงไหนอยู่คลัง ช่วงไหนอยู่ร้านซ่อม — แล้วจึงเป็นรายการ */
+.nxai-chain { display: grid; gap: 8px; }
+.nxai-chain .strip { display: flex; height: 44px; border-radius: 12px; overflow: hidden; gap: 2px; }
+.nxai-chain .strip > span { min-width: 6px; display: grid; align-content: center; padding: 0 12px; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: clip; background: rgb(var(--nx-w) / .16); color: var(--nx-text); }
+.nxai-chain .strip > span.stock { background: rgb(var(--nx-w) / .05); color: var(--nx-muted); }
+.nxai-chain .strip > span.shop { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--nx-warn) 34%, transparent) 0 6px, color-mix(in srgb, var(--nx-warn) 14%, transparent) 6px 12px); }
+.nxai-chain .strip > span.now { background: var(--nx-inv); color: var(--nx-inv-text); font-weight: 500; }
+.nxai-chain .scale { display: flex; justify-content: space-between; font-family: var(--font-geist-mono), monospace; font-size: 12.5px; color: var(--nx-muted); }
+.nxai .nxai-keys { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 13px; color: var(--nx-muted); }
+.nxai-keys li { display: inline-flex; align-items: center; gap: 7px; }
+.nxai-keys i { width: 14px; height: 10px; border-radius: 3px; background: rgb(var(--nx-w) / .16); }
+.nxai-keys i.stock { background: rgb(var(--nx-w) / .05); border: 1px solid var(--nx-line); } .nxai-keys i.shop { background: color-mix(in srgb, var(--nx-warn) 34%, transparent); } .nxai-keys i.now { background: var(--nx-inv); }
+/* รายการใต้แถบ: ตาราง 4 คอลัมน์ วันที่ · เหตุการณ์ · จาก→ไป · ปุ่ม */
+.nxai .nxai-log { list-style: none; margin: 0; padding: 0; display: grid; }
+.nxai-log > li { display: grid; grid-template-columns: 112px minmax(0, 1.1fr) minmax(0, 1.4fr) auto; gap: 4px 18px; align-items: center; padding: 10px 0; border-top: 1px solid var(--nx-line); }
+.nxai-log time { font-size: 14px; }
+.nxai-log time small { display: block; font-family: var(--font-geist-mono), monospace; font-size: 12.5px; color: var(--nx-muted); }
+.nxai-log b { font-size: 15px; font-weight: 500; overflow-wrap: anywhere; }
+.nxai-log b small, .nxai-log span small { display: block; font-size: 13px; font-weight: 400; color: var(--nx-muted); }
+.nxai-log > li > span { font-size: 14px; color: var(--nx-soft); overflow-wrap: anywhere; }
+.nxai-log li.void > :not(.nxai-row) { opacity: .55; text-decoration: line-through; text-decoration-color: var(--nx-line-hi); }
+@container nxr (max-width: 820px) { .nasx .nxai-log > li { grid-template-columns: minmax(0, 1fr); padding: 14px 0; } .nasx .nxai-log time { display: flex; gap: 8px; align-items: baseline; } }
+@container nxr (max-width: 620px) { .nasx .nxai-chain .strip > span { padding: 0 6px; font-size: 0; } .nasx .nxai-chain .strip > span.now { font-size: 12.5px; } }
+
+/* 3) ปัญหากับวิธีแก้: วางคู่กันเป็นสองฝั่ง "เสียเพราะ" → "แก้ถาวรด้วย" ยังไม่มีวิธีแก้ = ฝั่งขวาว่างให้เห็น */
+.nxai .nxai-pairs { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.nxai-pairs > li { display: grid; grid-template-columns: minmax(0, 1fr) 28px minmax(0, 1fr); border-radius: 18px; border: 1px solid var(--nx-line); overflow: hidden; }
+.nxai-pairs .side { display: grid; align-content: start; gap: 6px; padding: 16px 18px; min-width: 0; }
+.nxai-pairs .side + .arrow + .side { background: rgb(var(--nx-w) / .04); }
+.nxai-pairs .side small { font-size: 13px; color: var(--nx-muted); }
+.nxai-pairs .side b { font-size: 15px; font-weight: 500; line-height: 1.5; overflow-wrap: anywhere; }
+.nxai-pairs .side p { margin: 0; font-size: 14.5px; line-height: 1.6; color: var(--nx-soft); overflow-wrap: anywhere; }
+.nxai-pairs .arrow { display: grid; place-items: center; color: var(--nx-muted); }
+.nxai-pairs .arrow::before { content: ""; width: 9px; height: 9px; border-top: 1.5px solid currentColor; border-right: 1.5px solid currentColor; rotate: 45deg; }
+.nxai-pairs li.done { border-color: color-mix(in srgb, var(--nx-ok) 35%, var(--nx-line)); }
+.nxai-pairs .side .nxai-sw { margin-top: 4px; }
+@container nxr (max-width: 700px) { .nasx .nxai-pairs > li { grid-template-columns: minmax(0, 1fr); } .nasx .nxai-pairs .arrow { height: 22px; } .nasx .nxai-pairs .arrow::before { rotate: 135deg; } }
+.nxai .nxai-memo { list-style: none; margin: 0; padding: 0; display: grid; }
+.nxai-memo li { display: grid; gap: 2px; padding: 12px 0 12px 16px; border-left: 2px solid var(--nx-line-hi); }
+.nxai-memo li + li { margin-top: 10px; }
+.nxai-memo b { font-size: 15px; font-weight: 400; line-height: 1.6; }
+.nxai-memo span { font-size: 13px; color: var(--nx-muted); }
+.nasx .nxai-h3 { margin: 6px 0 -4px; font-size: 13px; font-weight: 400; color: var(--nx-muted); }
+
+/* 4) ชุดแบตเตอรี่: ก้อนแบตวาดเป็นก้อน เรียงตามจำนวนจริงในเครื่อง ระดับในก้อน = อายุที่เหลือก่อนครบกำหนดเปลี่ยน */
+.nxai-pack { display: grid; grid-template-columns: minmax(0, 260px) minmax(0, 1fr); gap: 20px 28px; align-items: start; }
+.nxai-pack .life { display: grid; gap: 4px; }
+.nxai-pack .life b { font-size: clamp(40px, 9cqi, 60px); font-weight: 200; letter-spacing: -.03em; line-height: 1; }
+.nxai-pack .life b small { font-size: 16px; font-weight: 400; letter-spacing: 0; color: var(--nx-muted); margin-left: 6px; }
+.nxai-pack .life span { font-size: 14px; color: var(--nx-soft); }
+.nxai-pack .life small { font-size: 13px; color: var(--nx-muted); }
+.nxai-cells { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 128px), 1fr)); gap: 10px; }
+.nxai-cell { position: relative; display: grid; gap: 2px; align-content: end; min-height: 124px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--nx-line-hi); overflow: hidden; isolation: isolate; min-width: 0; }
+.nxai-cell::before { content: ""; position: absolute; left: 50%; top: -1px; width: 34px; height: 6px; translate: -50% 0; border-radius: 0 0 4px 4px; background: var(--nx-line-hi); }
+.nxai-cell::after { content: ""; position: absolute; inset: auto 0 0 0; height: var(--lv, 90%); background: color-mix(in srgb, var(--t, var(--nx-ok)) 16%, transparent); border-top: 1px solid color-mix(in srgb, var(--t, var(--nx-ok)) 55%, transparent); z-index: -1; }
+.nxai-cell i { font-style: normal; font-size: 13px; color: var(--nx-muted); }
+.nxai-cell b { font-family: var(--font-geist-mono), monospace; font-weight: 400; font-size: 13.5px; overflow-wrap: anywhere; }
+.nxai-cell small { font-size: 12.5px; color: var(--nx-soft); overflow-wrap: anywhere; }
+@container nxr (max-width: 760px) { .nasx .nxai-pack { grid-template-columns: minmax(0, 1fr); } }
+
+/* 5) ช่องตลับหมึก: 4 ช่องตามสีจริงของเครื่อง — แต่ละช่องบอกว่าเปลี่ยนครั้งล่าสุดเมื่อไร พิมพ์ไปแล้วกี่แผ่นตั้งแต่นั้น */
+.nxai-carts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.nxai-cart { display: grid; gap: 4px; align-content: start; padding: 14px 16px 16px; border-radius: 14px; border: 1px solid var(--nx-line); border-top: 5px solid var(--ink); background: rgb(var(--nx-w) / .03); min-width: 0; }
+.nxai-cart.k { --ink: #2a2f38; } .nxai-cart.c { --ink: #19a7ce; } .nxai-cart.m { --ink: #d6336c; } .nxai-cart.y { --ink: #f2c200; }
+.dark .nxai-cart.k { --ink: #8a8f99; }
+.nxai-cart i { font-style: normal; font-size: 13px; color: var(--nx-muted); }
+.nxai-cart b { font-size: 22px; font-weight: 300; letter-spacing: -.01em; line-height: 1.2; }
+.nxai-cart b small { font-size: 13px; font-weight: 400; color: var(--nx-muted); margin-left: 4px; letter-spacing: 0; }
+.nxai-cart span { font-size: 13.5px; color: var(--nx-soft); overflow-wrap: anywhere; }
+.nxai-cart small { font-size: 12.5px; color: var(--nx-muted); }
+@container nxr (max-width: 760px) { .nasx .nxai-carts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.nxai .nxai-figs { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 14px 24px; }
+.nxai-figs dt { font-size: 13px; color: var(--nx-muted); }
+.nxai-figs dd { margin: 2px 0 0; font-size: 17px; overflow-wrap: anywhere; }
+.nxai-ink { display: inline-flex; align-items: center; gap: 8px; }
+.nxai-ink::before { content: ""; width: 12px; height: 12px; border-radius: 50%; background: var(--ink, #2a2f38); border: 1px solid var(--nx-line-hi); flex: none; }
+.nxai-ink.c { --ink: #19a7ce; } .nxai-ink.m { --ink: #d6336c; } .nxai-ink.y { --ink: #f2c200; } .nxai-ink.k { --ink: #2a2f38; }
+/* ส่วนที่โค้ดจริงมีเพิ่มจาก mockup */
+.nxai .nxai-cells { list-style: none; margin: 0; padding: 0; }
+.nxai-cell { align-content: end; padding-top: 22px; }
+.nxai-cell.warn { --t: var(--nx-warn); } .nxai-cell.crit { --t: var(--nx-crit); }
+.nxai-cell .nxai-row { margin: 6px -8px -6px; gap: 0; }
+.nasx .nxai-cell .nxai-btn { padding: 0 10px; }
+.nxai-celledit { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 8px; align-items: center; padding: 12px; border-radius: 12px; border: 1px solid var(--nx-line-hi); list-style: none; }
+.nxai-items > li.nxai-celledit { padding: 12px; }
+.nxai-inline { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; }
+.nxai .nxai-sublist { flex: 1 1 100%; padding-left: 16px; border-left: 2px solid var(--nx-line); }
+.nxai-log .nxai-logfiles { grid-column: 1 / -1; }
+.nxai-log .nxai-row { justify-content: flex-end; }
+@container nxr (max-width: 820px) { .nasx .nxai-log .nxai-row { justify-content: flex-start; } }

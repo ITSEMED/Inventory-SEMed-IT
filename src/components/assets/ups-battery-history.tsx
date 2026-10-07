@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { BatteryCharging, Plus, Trash2, AlertTriangle, Loader2, Pencil, Check, X, BatteryWarning } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
@@ -46,24 +46,20 @@ function UpsTypeTile({ assetId, upsType }: { assetId: number; upsType: string | 
 
   if (editing) {
     return (
-      <div>
-        <p className="text-xs uppercase tracking-wider text-muted-foreground">ชนิด UPS</p>
-        <div className="mt-0.5 flex items-center gap-1">
-          <Input value={value} onChange={(e) => setValue(e.target.value)} placeholder="เช่น Line Interactive" className="h-7 px-2 text-xs" autoFocus />
-          <button type="button" onClick={save} disabled={pending} aria-label="บันทึกชนิด UPS" className="shrink-0 rounded p-1 text-primary hover:bg-primary/10 disabled:opacity-50"><Check className="h-3.5 w-3.5" /></button>
-          <button type="button" onClick={() => { setValue(upsType ?? ""); setEditing(false); }} disabled={pending} aria-label="ยกเลิกแก้ไขชนิด UPS" className="shrink-0 rounded p-1 text-muted-foreground hover:bg-foreground/10"><X className="h-3.5 w-3.5" /></button>
-        </div>
+      <div className="nxai-roomed">
+        <Input value={value} onChange={(e) => setValue(e.target.value)} placeholder="เช่น Line Interactive" aria-label="ชนิด UPS" autoFocus />
+        <span className="nxai-row">
+          <button type="button" className="nxai-btn sm pri" onClick={save} disabled={pending}>บันทึก</button>
+          <button type="button" className="nxai-btn sm" onClick={() => { setValue(upsType ?? ""); setEditing(false); }} disabled={pending}>ยกเลิก</button>
+        </span>
       </div>
     );
   }
   return (
-    <div className="group">
-      <p className="text-xs uppercase tracking-wider text-muted-foreground">ชนิด UPS</p>
-      <p className="flex items-center gap-1 text-sm text-foreground">
-        {upsType ?? "-"}
-        <button type="button" onClick={() => setEditing(true)} aria-label="แก้ไขชนิด UPS" className="rounded p-0.5 text-muted-foreground opacity-0 transition-opacity hover:bg-foreground/10 hover:text-foreground group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100"><Pencil className="h-3 w-3" /></button>
-      </p>
-    </div>
+    <small className="nxai-inline">
+      ชนิด UPS: {upsType ?? "ยังไม่ระบุ"}
+      <button type="button" className="nxai-btn sm ghost" onClick={() => setEditing(true)} aria-label="แก้ไขชนิด UPS">แก้ไข</button>
+    </small>
   );
 }
 
@@ -98,8 +94,12 @@ const emptyForm = {
 
 /** แถวแบตรายก้อน — แก้ไข/ลบเฉพาะก้อนนี้ได้ ไม่ต้องลบทั้งชุดแล้วเพิ่มใหม่ */
 function BatteryUnitRow({
-  battery, index, assetId, onChanged,
+  battery, index, assetId, onChanged, variant = "cell", level, tone,
 }: {
+  /** cell = ก้อนในชุดปัจจุบัน (วาดเป็นก้อน ระดับ = อายุที่เหลือของชุด) · line = บรรทัดในชุดก่อนหน้า */
+  variant?: "cell" | "line";
+  level?: number | null;
+  tone?: "warn" | "crit" | null;
   battery: { id: number; serialNo: string | null; warrantyNo: string | null; warrantyEnd: string | null; price: number | null };
   index: number;
   assetId: number;
@@ -137,37 +137,52 @@ function BatteryUnitRow({
     return (
       <>
         {confirmDialog}
-        <li className="mt-1 grid grid-cols-1 gap-1.5 rounded-lg border border-primary/30 bg-primary/[0.03] p-2 sm:grid-cols-4">
-          <Input value={serialNo} onChange={(e) => setSerialNo(e.target.value)} placeholder="S/N" aria-label="S/N" className="h-7 px-2 text-xs" />
-          <Input value={warrantyNo} onChange={(e) => setWarrantyNo(e.target.value)} placeholder="เลขประกัน" aria-label="เลขประกัน" className="h-7 px-2 text-xs" />
+        <li className="nxai-celledit">
+          <Input value={serialNo} onChange={(e) => setSerialNo(e.target.value)} placeholder="S/N" aria-label={`S/N ของแบตก้อน ${index + 1}`} />
+          <Input value={warrantyNo} onChange={(e) => setWarrantyNo(e.target.value)} placeholder="เลขประกัน" aria-label={`เลขประกันของแบตก้อน ${index + 1}`} />
           <DatePicker value={warrantyEnd} onChange={setWarrantyEnd} />
-          <div className="flex items-center gap-1">
-            <Input type="number" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="ราคา" aria-label="ราคา" className="h-7 px-2 text-xs" />
-            <button type="button" onClick={save} disabled={pending} aria-label="บันทึก" className="shrink-0 rounded p-1 text-primary hover:bg-primary/10 disabled:opacity-50"><Check className="h-3.5 w-3.5" /></button>
-            <button type="button" onClick={() => setEditing(false)} disabled={pending} aria-label="ยกเลิกแก้ไข" className="shrink-0 rounded p-1 text-muted-foreground hover:bg-foreground/10"><X className="h-3.5 w-3.5" /></button>
-          </div>
+          <Input type="number" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="ราคา" aria-label={`ราคาของแบตก้อน ${index + 1}`} />
+          <span className="nxai-row">
+            <button type="button" className="nxai-btn sm pri" onClick={save} disabled={pending}>บันทึก</button>
+            <button type="button" className="nxai-btn sm" onClick={() => setEditing(false)} disabled={pending}>ยกเลิก</button>
+          </span>
         </li>
       </>
     );
   }
 
+  const head = `ก้อน ${index + 1}${battery.price != null ? ` · ${formatCurrency(battery.price)}` : ""}`;
+  const warranty = [battery.warrantyNo ? `ประกัน ${battery.warrantyNo}` : null, battery.warrantyEnd ? `ถึง ${formatDate(battery.warrantyEnd)}` : null].filter(Boolean).join(" ");
+  const actions = (
+    <span className="nxai-row">
+      <button type="button" className="nxai-btn sm ghost" onClick={() => setEditing(true)} aria-label={`แก้ไขแบตก้อน ${index + 1}`}>แก้ไข</button>
+      {/* type="button" ห้ามตกหล่นที่ปุ่มลบ — <button> ไม่ระบุ type คือ submit ตามสเปก HTML */}
+      <button type="button" className="nxai-btn sm ghost danger" onClick={remove} disabled={pending} aria-label={`ลบแบตก้อน ${index + 1}`}>ลบ</button>
+    </span>
+  );
+  if (variant === "line") {
+    return (
+      <>
+        {confirmDialog}
+        <li>
+          <div className="nxai-item-m">
+            <p><span>{head}</span>{battery.serialNo && <span className="nxai-mono nxai-dim">S/N {battery.serialNo}</span>}</p>
+            {warranty && <span>{warranty}</span>}
+          </div>
+          {actions}
+        </li>
+      </>
+    );
+  }
   return (
     <>
       {confirmDialog}
-      <li className="group flex items-center justify-between gap-2 text-xs text-muted-foreground">
-        <span>
-          <span className="text-muted-foreground">ก้อน {index + 1}:</span>
-          {battery.serialNo && <span className="ml-1 font-mono text-primary">S/N {battery.serialNo}</span>}
-          {battery.warrantyNo && <span className="ml-2">เลขประกัน {battery.warrantyNo}</span>}
-          {battery.warrantyEnd && <span className="ml-2">ประกันถึง {formatDate(battery.warrantyEnd)}</span>}
-          {battery.price != null && <span className="ml-2 tabular-nums">{formatCurrency(battery.price)}</span>}
-        </span>
-        <span className="flex shrink-0 items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100">
-          <button type="button" onClick={() => setEditing(true)} aria-label={`แก้ไขแบตก้อน ${index + 1}`} className="rounded p-1 hover:bg-foreground/10 hover:text-foreground"><Pencil className="h-3 w-3" /></button>
-          {/* type="button" ห้ามตกหล่นที่ปุ่มลบ — <button> ไม่ระบุ type คือ submit ตามสเปก HTML
-              ถ้าถูกย้ายเข้าฟอร์มเมื่อไหร่ คลิกเดียวจะทั้งลบและ submit ฟอร์มพร้อมกัน */}
-          <button type="button" onClick={remove} disabled={pending} aria-label={`ลบแบตก้อน ${index + 1}`} className="rounded p-1 hover:bg-destructive/10 hover:text-destructive disabled:opacity-50"><Trash2 className="h-3 w-3" /></button>
-        </span>
+      <li className={cn("nxai-cell", tone)} style={level != null ? ({ "--lv": `${Math.round(level)}%` } as React.CSSProperties) : undefined}>
+        <i>{head}</i>
+        {/* ขึ้นคำว่า S/N นำหน้าเสมอ — ตัวเลขล้วนอ่านแล้วไม่รู้ว่าเป็นเลขอะไร (ผู้ใช้ขอ 2569-10-07) */}
+        <b>{battery.serialNo ? `S/N ${battery.serialNo}` : "ยังไม่ระบุ S/N"}</b>
+        <small>{warranty || "ไม่ระบุประกัน"}</small>
+        {actions}
       </li>
     </>
   );
@@ -220,14 +235,7 @@ function AddForgottenBatteryButton({
 
   return (
     <>
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary"
-        title="เพิ่มแบตที่ลืมใส่"
-      >
-        <BatteryWarning className="h-3.5 w-3.5" />
-      </button>
+      <button type="button" className="nxai-btn sm ghost" onClick={() => setOpen(true)}>เพิ่มก้อนที่ลืมใส่</button>
       <Dialog open={open} onOpenChange={(v) => { if (!pending) guardClose(v, setOpen); }}>
         <DialogContent>
           <DialogHeader>
@@ -329,7 +337,6 @@ export function UpsBatteryHistory({
   const batteryTotal = batteries.reduce((s, b) => s + (b.price ? Number(b.price) : 0), 0);
 
   const dueInDays = daysUntil(currentDetail.nextBatteryChangeDate);
-  const isDueSoon = dueInDays != null && dueInDays <= 30;
 
   function update<K extends keyof typeof emptyForm>(key: K, value: string) {
     setForm((f) => ({ ...f, [key]: value }));
@@ -400,55 +407,33 @@ export function UpsBatteryHistory({
     });
   }
 
-  return (
-    <div className="space-y-4">
-      {confirmDialog}
-      <div className="flex items-center justify-between">
-        <h2 className="flex items-center gap-2 font-manrope text-sm font-semibold">
-          <BatteryCharging className="h-4 w-4 text-primary" /> ประวัติการเปลี่ยนแบตเตอรี่ UPS
-        </h2>
-        <Button size="sm" className="gap-1.5 text-xs" onClick={() => setOpen(true)}>
-          <Plus className="h-3.5 w-3.5" /> บันทึกการเปลี่ยนแบต
-        </Button>
-      </div>
-
-      {/* Summary strip */}
-      <div className="grid grid-cols-2 gap-3 rounded-xl border border-border bg-foreground/[0.02] p-4 md:grid-cols-5">
-        <UpsTypeTile assetId={assetId} upsType={currentDetail.upsType} />
-        <div>
-          <p className="text-xs uppercase tracking-wider text-muted-foreground">Serial แบตปัจจุบัน</p>
-          <p className="text-sm text-foreground">{currentDetail.batterySerialNo ?? "-"}</p>
-        </div>
-        <div>
-          <p className="text-xs uppercase tracking-wider text-muted-foreground">จำนวนครั้งที่เปลี่ยน</p>
-          <p className="text-sm text-foreground">{currentDetail.batteryReplacementCount}</p>
-        </div>
-        <div>
-          <p className="text-xs uppercase tracking-wider text-muted-foreground">เปลี่ยนล่าสุด</p>
-          <p className="text-sm text-foreground">{currentDetail.lastBatteryChangeDate ? formatDate(currentDetail.lastBatteryChangeDate) : "-"}</p>
-        </div>
-        <div>
-          <p className="text-xs uppercase tracking-wider text-muted-foreground">ครบกำหนดครั้งถัดไป</p>
-          <p
-            className={cn(
-              "flex items-center gap-1 text-sm",
-              isDueSoon ? (dueInDays! < 0 ? "text-destructive" : "text-warm") : "text-foreground"
-            )}
-          >
-            {isDueSoon && <AlertTriangle className="h-3.5 w-3.5" />}
-            {currentDetail.nextBatteryChangeDate ? formatDate(currentDetail.nextBatteryChangeDate) : "-"}
-          </p>
-        </div>
-      </div>
-
-      {/* Timeline */}
-      {history.length === 0 ? (
-        <p className="text-xs text-muted-foreground">ยังไม่มีประวัติการเปลี่ยนแบต</p>
-      ) : (
-        <div className="divide-y divide-border rounded-xl border border-border">
-          {history.map((h) => (
-            <div key={h.id} className="px-4 py-3">
-              {editingId === h.id ? (
+  // แบบ B "ชุดแบตเตอรี่" (docs/mockups/asset-item-panels-nx-minimal-b.html): ชุดล่าสุดวาดเป็นก้อนตามจำนวนจริง
+  // ระดับในก้อน = อายุที่เหลือของชุดก่อนครบกำหนดเปลี่ยน · ชุดก่อนหน้าพับไว้ท้ายการ์ด
+  const current = history[0] ?? null;
+  const older = history.slice(1);
+  const lifeDays = currentDetail.lastBatteryChangeDate && currentDetail.nextBatteryChangeDate
+    ? Math.round((new Date(currentDetail.nextBatteryChangeDate).getTime() - new Date(currentDetail.lastBatteryChangeDate).getTime()) / 86_400_000)
+    : null;
+  const leftPct = lifeDays && lifeDays > 0 && dueInDays != null ? Math.max(0, Math.min(100, (dueInDays / lifeDays) * 100)) : null;
+  const tone = dueInDays == null ? null : dueInDays < 0 ? "crit" : dueInDays <= 30 ? "warn" : null;
+  const span = (days: number) => {
+    if (days < 31) return `${days} วัน`;
+    const months = Math.floor(days / 30.44), y = Math.floor(months / 12), mo = months % 12;
+    return y === 0 ? `${mo} เดือน` : mo === 0 ? `${y} ปี` : `${y} ปี ${mo} เดือน`;
+  };
+  const entryActions = (h: HistoryItem) => (
+    <div className="nxai-row">
+      <AddForgottenBatteryButton replacementId={h.id} assetId={assetId} onAdded={() => router.refresh()} />
+      <button type="button" className="nxai-btn sm ghost" onClick={() => startEdit(h)} aria-label={`แก้ไขรายการเปลี่ยนแบตวันที่ ${formatDate(h.replacedDate)}`}>แก้ไข</button>
+      {/* type="button" ห้ามตกหล่นที่ปุ่มลบ — ไฟล์นี้มีฟอร์มบันทึกการเปลี่ยนแบตอยู่ด้วย */}
+      <button type="button" className="nxai-btn sm ghost danger" disabled={pending} onClick={() => remove(h.id)} aria-label={`ลบรายการเปลี่ยนแบตวันที่ ${formatDate(h.replacedDate)} ทั้งชุด`}>ลบทั้งชุด</button>
+    </div>
+  );
+  const entryMeta = (h: HistoryItem) => [
+    h.vendorName ? `ผู้จำหน่าย ${h.vendorName}` : null, h.performerName ? `ผู้ดำเนินการ ${h.performerName}` : null,
+    h.repairTicketNo ? `ใบซ่อม ${h.repairTicketNo}` : null,
+  ].filter(Boolean).join(" · ");
+  const editFormEl = (
                 <div className="grid grid-cols-1 gap-2 rounded-lg border border-primary/30 bg-primary/[0.03] p-3 sm:grid-cols-3">
                   <Field label="วันที่เปลี่ยน"><DatePicker value={editForm.replacedDate} onChange={(v) => setEditForm((f) => ({ ...f, replacedDate: v }))} /></Field>
                   <Field label="ยี่ห้อแบต"><Input value={editForm.batteryBrand} onChange={(e) => setEditForm((f) => ({ ...f, batteryBrand: e.target.value }))} /></Field>
@@ -474,62 +459,87 @@ export function UpsBatteryHistory({
                     <Button size="sm" onClick={() => saveEdit(assetId)} disabled={pending} className="gap-1.5">{pending && <Loader2 className="h-3.5 w-3.5 animate-spin" />} บันทึก</Button>
                   </div>
                 </div>
-              ) : (
-                <div className="flex items-start justify-between gap-3">
-                  <div className="space-y-0.5">
-                    <p className="text-sm font-medium text-foreground">
-                      {formatDate(h.replacedDate)}
-                      {h.batteryBrand && <span className="ml-2 text-xs text-muted-foreground">{h.batteryBrand}</span>}
-                      {h.batterySerialNo && <span className="ml-2 font-mono text-xs text-primary">{h.batterySerialNo}</span>}
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      {h.price != null && <>ราคา {formatCurrency(h.price)} · </>}
-                      {h.vendorName && <>ผู้จำหน่าย: {h.vendorName} · </>}
-                      {h.performerName && <>ผู้ดำเนินการ: {h.performerName} · </>}
-                      {h.repairTicketNo && <>ใบซ่อม: {h.repairTicketNo} · </>}
-                      {h.nextDueDate && <>ครบกำหนดถัดไป: {formatDate(h.nextDueDate)}</>}
-                    </p>
-                    {h.notes && <p className="text-xs text-muted-foreground">หมายเหตุ: {h.notes}</p>}
-                    {h.batteries && h.batteries.length > 0 && (
-                      <ul className="mt-1 space-y-0.5">
-                        {h.batteries.map((b, i) => (
-                          <BatteryUnitRow key={b.id} battery={b} index={i} assetId={assetId} onChanged={() => router.refresh()} />
-                        ))}
-                      </ul>
-                    )}
-                  </div>
-                  <div className="flex shrink-0 items-center gap-1">
-                    <AddForgottenBatteryButton
-                      replacementId={h.id}
-                      assetId={assetId}
-                      onAdded={() => router.refresh()}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => startEdit(h)}
-                      className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground"
-                      title="แก้ไขรายการนี้"
-                    >
-                      <Pencil className="h-3.5 w-3.5" />
-                    </button>
-                    {/* type="button" ห้ามตกหล่นที่ปุ่มลบ — ไฟล์นี้มีฟอร์มบันทึกการเปลี่ยนแบตอยู่ด้วย
-                        ปุ่มลบที่ไม่ระบุ type จะกลายเป็น submit ทันทีถ้าถูกย้ายเข้าไปในฟอร์มนั้น */}
-                    <button
-                      type="button"
-                      disabled={pending}
-                      onClick={() => remove(h.id)}
-                      className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive disabled:opacity-50"
-                      title="ลบประวัตินี้ทั้งชุด"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-          ))}
+  );
+
+  return (
+    <>
+      {confirmDialog}
+      <div className="nxai-sech">
+        <h2>ชุดแบตเตอรี่</h2>
+        <small>
+          {current
+            ? [`ชุดที่ ${history.length}`, current.batteryBrand ? `ยี่ห้อ ${current.batteryBrand}` : null, current.batteries?.length ? `${current.batteries.length} ก้อน` : null, current.price != null ? formatCurrency(current.price) : null].filter(Boolean).join(" · ")
+            : `เปลี่ยนมาแล้ว ${currentDetail.batteryReplacementCount} ครั้ง`}
+        </small>
+      </div>
+
+      {!current ? (
+        <>
+          <p className="nxai-empty">
+            ยังไม่มีประวัติการเปลี่ยนแบต
+            {currentDetail.batterySerialNo ? ` · แบตปัจจุบัน S/N ${currentDetail.batterySerialNo}` : ""}
+            {currentDetail.nextBatteryChangeDate ? ` · ครบกำหนดเปลี่ยน ${formatDate(currentDetail.nextBatteryChangeDate)}` : ""}
+          </p>
+          <UpsTypeTile assetId={assetId} upsType={currentDetail.upsType} />
+        </>
+      ) : editingId === current.id ? editFormEl : (
+        <div className="nxai-pack">
+          <div className="life">
+            {leftPct != null
+              ? <b className={tone === "crit" ? "nxai-crit" : undefined}>{Math.round(leftPct)}%<small>ของอายุชุดนี้</small></b>
+              : <b><small>ยังไม่ระบุวันครบกำหนดเปลี่ยน</small></b>}
+            {dueInDays != null && currentDetail.nextBatteryChangeDate && (
+              <span>
+                {dueInDays < 0 ? `เลยกำหนดเปลี่ยนมา ${span(Math.abs(dueInDays))}` : `เหลืออีก ${span(dueInDays)}`} ครบกำหนดเปลี่ยน {formatDate(currentDetail.nextBatteryChangeDate)}
+              </span>
+            )}
+            <small>เปลี่ยนเมื่อ {formatDate(current.replacedDate)}{lifeDays != null && dueInDays != null ? ` · ใช้มา ${span(Math.max(0, lifeDays - dueInDays))}` : ""}</small>
+            {entryMeta(current) && <small>{entryMeta(current)}</small>}
+            {current.notes && <small>หมายเหตุ: {current.notes}</small>}
+            <UpsTypeTile assetId={assetId} upsType={currentDetail.upsType} />
+            {entryActions(current)}
+          </div>
+          {current.batteries && current.batteries.length > 0 ? (
+            <ul className="nxai-cells" aria-label={`แบตเตอรี่ ${current.batteries.length} ก้อน`}>
+              {current.batteries.map((b, i) => (
+                <BatteryUnitRow key={b.id} battery={b} index={i} assetId={assetId} onChanged={() => router.refresh()} level={leftPct} tone={tone} />
+              ))}
+            </ul>
+          ) : (
+            <p className="nxai-empty">
+              ยังไม่ได้บันทึกแบตรายก้อนของชุดนี้
+              {current.batterySerialNo ? ` · S/N ${current.batterySerialNo}` : ""}
+            </p>
+          )}
         </div>
       )}
+
+      {older.length > 0 && (
+        <details className="nxai-more">
+          <summary>ชุดก่อนหน้า {older.length} ชุด</summary>
+          <ul className="nxai-items">
+            {older.map((h, n) => editingId === h.id ? <li key={h.id}>{editFormEl}</li> : (
+              <li key={h.id}>
+                <div className="nxai-item-m">
+                  <p>
+                    <span>ชุดที่ {history.length - 1 - n} · เปลี่ยน {formatDate(h.replacedDate)}</span>
+                    <span className="nxai-dim">{[h.batteryBrand, h.price != null ? formatCurrency(h.price) : null, h.batterySerialNo ? `S/N ${h.batterySerialNo}` : null].filter(Boolean).join(" · ")}</span>
+                  </p>
+                  {entryMeta(h) && <span>{entryMeta(h)}</span>}
+                  {h.notes && <span>หมายเหตุ: {h.notes}</span>}
+                </div>
+                {entryActions(h)}
+                {h.batteries && h.batteries.length > 0 && (
+                  <ul className="nxai-items nxai-sublist">
+                    {h.batteries.map((b, i) => <BatteryUnitRow key={b.id} variant="line" battery={b} index={i} assetId={assetId} onChanged={() => router.refresh()} />)}
+                  </ul>
+                )}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+      <div className="nxai-row"><button type="button" className="nxai-btn sm" onClick={() => setOpen(true)}>บันทึกการเปลี่ยนแบต</button></div>
 
       <Dialog open={open} onOpenChange={(v) => { if (!pending) guardClose(v, setOpen); }}>
         <DialogContent>
@@ -586,6 +596,6 @@ export function UpsBatteryHistory({
           </form>
         </DialogContent>
       </Dialog>
-    </div>
+    </>
   );
 }

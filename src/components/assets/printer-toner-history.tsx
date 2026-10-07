@@ -3,7 +3,7 @@
 import { useState, useEffect, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Droplet, Plus, Trash2, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -14,7 +14,7 @@ import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
-import { formatDate, formatCurrency } from "@/lib/utils";
+import { cn, formatDate, formatCurrency, daysUntil } from "@/lib/utils";
 import { addTonerReplacement, deleteTonerReplacement } from "@/lib/actions/printer-toner";
 import { listTonerCartridgeModels, searchItDeptEmployees } from "@/lib/actions/lookups";
 import { EmployeeCombobox, type Emp } from "@/components/assets/employee-combobox";
@@ -125,69 +125,88 @@ export function PrinterTonerHistory({
     });
   }
 
+  // แบบ B "ตลับหมึก" (docs/mockups/asset-item-panels-nx-minimal-b.html): ช่องตลับตามสีที่เครื่องนี้เคยเปลี่ยน
+  // แต่ละช่อง = ครั้งล่าสุดของสีนั้น + พิมพ์ไปแล้วกี่แผ่นตั้งแต่นั้น (จากมิเตอร์ที่กรอกตอนเปลี่ยน) · รายการเต็มอยู่ข้างล่าง
+  const INK = [["Black", "k"], ["Cyan", "c"], ["Magenta", "m"], ["Yellow", "y"]] as const;
+  const inkClass = (color: string | null) => INK.find(([name]) => name === color)?.[1] ?? "k";
+  const latestMeter = history.find((h) => h.pageCount != null)?.pageCount ?? null;
+  const carts = INK.map(([name, cls]) => {
+    const rows = history.filter((h) => h.color === name); // history เรียงใหม่→เก่า
+    const last = rows[0];
+    if (!last) return null;
+    const since = daysUntil(last.replacedDate);
+    const prev = rows[1];
+    return {
+      name, cls, last, count: rows.reduce((t, r) => t + (r.quantity || 1), 0),
+      daysSince: since == null ? null : Math.max(0, -since),
+      printed: latestMeter != null && last.pageCount != null ? latestMeter - last.pageCount : null,
+      prevYield: prev && prev.pageCount != null && last.pageCount != null ? last.pageCount - prev.pageCount : null,
+    };
+  }).filter((x): x is NonNullable<typeof x> => x != null);
+
   return (
-    <div className="space-y-4">
+    <>
       {confirmDialog}
-      <div className="flex items-center justify-between">
-        <h2 className="flex items-center gap-2 font-manrope text-sm font-semibold">
-          <Droplet className="h-4 w-4 text-primary" /> ประวัติการเปลี่ยนหมึก
-        </h2>
-        <Button size="sm" className="gap-1.5 text-xs" onClick={() => setOpen(true)}>
-          <Plus className="h-3.5 w-3.5" /> บันทึกการเปลี่ยนหมึก
-        </Button>
+      <div className="nxai-sech">
+        <h2>ตลับหมึก</h2>
+        <small>
+          {history.length === 0 ? "ยังไม่มีประวัติ"
+            : [`ต้นทุนสะสม ${formatCurrency(totalCost)}`, `${totalCartridges} ตลับ`, latestMeter != null ? `มิเตอร์ล่าสุด ${latestMeter.toLocaleString("th-TH")} แผ่น` : null].filter(Boolean).join(" · ")}
+        </small>
       </div>
 
-      {/* Summary strip */}
-      <div className="grid grid-cols-3 gap-3 rounded-xl border border-border bg-foreground/[0.02] p-4">
-        <div>
-          <p className="text-xs uppercase tracking-wider text-muted-foreground">ต้นทุนหมึกสะสม</p>
-          <p className="font-manrope text-lg font-bold tabular-nums text-foreground">{formatCurrency(totalCost)}</p>
-        </div>
-        <div>
-          <p className="text-xs uppercase tracking-wider text-muted-foreground">จำนวนตลับสะสม</p>
-          <p className="font-manrope text-lg font-bold tabular-nums text-foreground">{totalCartridges}</p>
-        </div>
-        <div>
-          <p className="text-xs uppercase tracking-wider text-muted-foreground">เปลี่ยนล่าสุด</p>
-          <p className="text-sm text-foreground">{history[0] ? formatDate(history[0].replacedDate) : "-"}</p>
-        </div>
-      </div>
-
-      {/* Timeline */}
       {history.length === 0 ? (
-        <p className="text-xs text-muted-foreground">ยังไม่มีประวัติการเปลี่ยนหมึก</p>
+        <p className="nxai-empty">ยังไม่มีประวัติการเปลี่ยนหมึก บันทึกทุกครั้งที่เปลี่ยนเพื่อคิดต้นทุนหมึกและจำนวนแผ่นต่อตลับของเครื่องนี้</p>
       ) : (
-        <div className="divide-y divide-border rounded-xl border border-border">
-          {history.map((h) => (
-            <div key={h.id} className="flex items-start justify-between gap-3 px-4 py-3">
-              <div className="space-y-0.5">
-                <p className="text-sm font-medium text-foreground">
-                  {formatDate(h.replacedDate)}
-                  {h.cartridgeModel && <span className="ml-2 text-xs text-muted-foreground">{h.cartridgeModel}</span>}
-                  {h.color && <span className="ml-2 rounded-md bg-muted px-1.5 py-0.5 text-2xs text-muted-foreground">{h.color}</span>}
-                  {h.quantity > 1 && <span className="ml-2 text-xs text-muted-foreground">×{h.quantity}</span>}
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  {h.price != null && <>ราคา {formatCurrency(h.price)} · </>}
-                  {h.serialNo && <>S/N {h.serialNo} · </>}
-                  {h.pageCount != null && <>มิเตอร์ {h.pageCount.toLocaleString("th-TH")} · </>}
-                  {h.vendorName && <>ผู้จำหน่าย: {h.vendorName} · </>}
-                  {h.performerName && <>ผู้ดำเนินการ: {h.performerName}</>}
-                  {h.repairTicketNo && <> · ใบซ่อม: {h.repairTicketNo}</>}
-                </p>
-                {h.notes && <p className="text-xs text-muted-foreground">หมายเหตุ: {h.notes}</p>}
-              </div>
-              {/* type="button" ห้ามตกหล่น — ปุ่มลบที่ไม่ระบุ type คือ submit ตามสเปก HTML ถ้าวันหนึ่ง
-                  ถูกย้ายเข้าไปในฟอร์มเพิ่มประวัติข้างล่าง จะทั้งลบและบันทึกฟอร์มพร้อมกันในคลิกเดียว
-                  (บั๊กจริงแบบเดียวกันเคยสร้างใบซ่อมผิดเครื่องมาแล้วที่ open-repair-dialog.tsx) */}
-              <button type="button" disabled={pending} onClick={() => remove(h.id)} title="ลบประวัตินี้"
-                className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive disabled:opacity-50">
-                <Trash2 className="h-3.5 w-3.5" />
-              </button>
+        <>
+          {carts.length > 0 && (
+            <div className="nxai-carts">
+              {carts.map((ct) => (
+                <div key={ct.name} className={cn("nxai-cart", ct.cls)}>
+                  <i>{ct.name}{ct.last.cartridgeModel ? ` · ${ct.last.cartridgeModel}` : ""}</i>
+                  <b>{ct.daysSince != null ? `${ct.daysSince} วัน` : formatDate(ct.last.replacedDate)}{ct.daysSince != null && <small>ตั้งแต่เปลี่ยน</small>}</b>
+                  <span>เปลี่ยน {formatDate(ct.last.replacedDate)}{ct.last.pageCount != null ? ` ที่ ${ct.last.pageCount.toLocaleString("th-TH")} แผ่น` : ""}</span>
+                  <small>
+                    เปลี่ยนมาแล้ว {ct.count} ตลับ
+                    {ct.printed != null && ct.printed > 0 ? ` · พิมพ์ไปแล้ว ${ct.printed.toLocaleString("th-TH")} แผ่น` : ""}
+                    {ct.prevYield != null && ct.prevYield > 0 ? ` · ตลับก่อนพิมพ์ได้ ${ct.prevYield.toLocaleString("th-TH")} แผ่น` : ""}
+                  </small>
+                </div>
+              ))}
             </div>
-          ))}
-        </div>
+          )}
+          <details className="nxai-more" open={carts.length === 0 || history.length <= 6}>
+            <summary>รายการเปลี่ยนทั้งหมด {history.length} ครั้ง</summary>
+            <ul className="nxai-items">
+              {history.map((h) => (
+                <li key={h.id}>
+                  <div className="nxai-item-m">
+                    <p>
+                      <span>{formatDate(h.replacedDate)}</span>
+                      {h.color && <span className={cn("nxai-ink", inkClass(h.color))}>{h.color}</span>}
+                      <span className="nxai-dim">{[h.cartridgeModel, h.quantity > 1 ? `${h.quantity} ตลับ` : null, h.price != null ? formatCurrency(h.price) : null].filter(Boolean).join(" · ")}</span>
+                    </p>
+                    <span>
+                      {[
+                        h.pageCount != null ? `มิเตอร์ ${h.pageCount.toLocaleString("th-TH")} แผ่น` : null, h.serialNo ? `S/N ${h.serialNo}` : null,
+                        h.vendorName ? `ผู้จำหน่าย ${h.vendorName}` : null, h.performerName ? `ผู้ดำเนินการ ${h.performerName}` : null,
+                        h.repairTicketNo ? `ใบซ่อม ${h.repairTicketNo}` : null,
+                      ].filter(Boolean).join(" · ") || "ไม่มีรายละเอียดเพิ่ม"}
+                    </span>
+                    {h.notes && <span>หมายเหตุ: {h.notes}</span>}
+                  </div>
+                  {/* type="button" ห้ามตกหล่น — ปุ่มลบที่ไม่ระบุ type คือ submit ตามสเปก HTML
+                      (บั๊กจริงแบบเดียวกันเคยสร้างใบซ่อมผิดเครื่องมาแล้วที่ open-repair-dialog.tsx) */}
+                  <div className="nxai-row">
+                    <button type="button" className="nxai-btn sm ghost danger" disabled={pending} onClick={() => remove(h.id)} aria-label={`ลบประวัติเปลี่ยนหมึกวันที่ ${formatDate(h.replacedDate)}`}>ลบ</button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </details>
+        </>
       )}
+      <div className="nxai-row"><button type="button" className="nxai-btn sm" onClick={() => setOpen(true)}>บันทึกการเปลี่ยนหมึก</button></div>
 
       <Dialog open={open} onOpenChange={(v) => { if (!pending) guardClose(v, setOpen); }}>
         <DialogContent>
@@ -270,6 +289,6 @@ export function PrinterTonerHistory({
           </form>
         </DialogContent>
       </Dialog>
-    </div>
+    </>
   );
 }

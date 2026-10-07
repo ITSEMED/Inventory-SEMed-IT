@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { journeySides, initials, holdSpans, backdatedNote, type JourneyInput } from "./movement-journey";
+import { journeySides, initials, holdSpans, backdatedNote, custodySegments, custodySpanLabel, type JourneyInput } from "./movement-journey";
 
 const base: JourneyInput = { movementType: "assign", movementDate: new Date("2026-07-02") };
 
@@ -119,4 +119,42 @@ test("คีย์ย้อนหลังต้องบอกว่าบั�
 
 test("ไม่มี createdAt ก็ไม่ต้องกำกับ", () => {
   assert.equal(backdatedNote(new Date("2026-07-02"), null), null);
+});
+
+// ── สายการถือครอง (แถบตามสัดส่วนเวลา) ─────────────────────────────────────────
+
+const D = (iso: string) => new Date(`${iso}T05:00:00Z`);
+const NOW = D("2026-10-07").getTime();
+
+test("สายการถือครอง: ผู้ใช้ → ร้านซ่อม → คลัง → ผู้ถือปัจจุบัน ตามจำนวนวันจริง", () => {
+  const seg = custodySegments([
+    { movementType: "assign", movementDate: D("2026-10-03"), who: "นนท์" },
+    { movementType: "repair_in", movementDate: D("2026-09-30") },
+    { movementType: "repair_out", movementDate: D("2026-08-26") },
+    { movementType: "return", movementDate: D("2026-08-25") },
+    { movementType: "assign", movementDate: D("2025-01-12"), who: "สมหญิง" },
+  ], NOW);
+  assert.deepEqual(seg.map((x) => [x.kind, x.label, x.days, x.current]), [
+    ["user", "สมหญิง", 590, false], ["stock", "คลัง", 1, false], ["shop", "ร้านซ่อม", 35, false], ["stock", "คลัง", 3, false], ["user", "นนท์", 4, true],
+  ]);
+});
+
+test("สายการถือครอง: โอนให้คนเดิมซ้ำรวมเป็นช่วงเดียว · ปลดระวางจบสาย ไม่มีผู้ถือปัจจุบัน", () => {
+  const seg = custodySegments([
+    { movementType: "assign", movementDate: D("2026-01-01"), who: "ก" },
+    { movementType: "transfer", movementDate: D("2026-01-11"), who: "ก" },
+    { movementType: "retire", movementDate: D("2026-01-21") },
+  ], NOW);
+  assert.deepEqual(seg.map((x) => [x.label, x.days, x.current]), [["ก", 20, false]]);
+});
+
+test("สายการถือครอง: ไม่มีรายการ หรือสั้นกว่า 1 วัน = ไม่มีแถบ", () => {
+  assert.deepEqual(custodySegments([], NOW), []);
+  assert.deepEqual(custodySegments([{ movementType: "assign", movementDate: new Date(NOW - 3_600_000), who: "ก" }], NOW), []);
+});
+
+test("ระยะเวลาเป็นคำ", () => {
+  assert.equal(custodySpanLabel(12), "12 วัน");
+  assert.equal(custodySpanLabel(590), "1 ปี 7 เดือน");
+  assert.equal(custodySpanLabel(365), "11 เดือน");
 });

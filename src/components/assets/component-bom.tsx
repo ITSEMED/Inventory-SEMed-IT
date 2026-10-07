@@ -3,10 +3,7 @@
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import {
-  Cpu, MemoryStick, HardDrive, CircuitBoard, Zap, Box, Fan, Monitor, Package,
-  Plus, Pencil, PackageMinus, PackagePlus, Trash2, Wrench, PackageCheck, MoreHorizontal,
-} from "lucide-react";
+import { Pencil, PackageMinus, PackagePlus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
@@ -36,19 +33,6 @@ import {
 import { SPEC_FIELD_BY_COMPONENT_TYPE } from "@/lib/asset-component-spec";
 import { ReturnComponentDialog } from "@/components/repairs/return-component-dialog";
 import { PrintComponentLabelButton } from "@/components/repairs/print-component-label-button";
-
-const TYPE_ICON: Record<string, typeof Cpu> = {
-  cpu: Cpu,
-  ram: MemoryStick,
-  storage: HardDrive,
-  gpu: CircuitBoard,
-  motherboard: CircuitBoard,
-  psu: Zap,
-  case_chassis: Box,
-  cooler: Fan,
-  monitor: Monitor,
-  other: Package,
-};
 
 export type ComponentRow = {
   id: number;
@@ -102,25 +86,22 @@ function rowToForm(r: ComponentRow, vendors: VendorOpt[]): ComponentFormState {
   };
 }
 
-function warrantyBadgeClass(warrantyEnd: string | null): string {
-  if (!warrantyEnd) return "text-muted-foreground";
-  const days = daysUntil(warrantyEnd);
-  if (days == null) return "text-muted-foreground";
-  if (days < 0) return "text-destructive font-semibold";
-  if (days <= 30) return "text-destructive font-semibold";
-  if (days <= 90) return "text-warm font-semibold";
-  return "text-foreground";
+/** ป้ายประกันของชิ้นส่วน — วันที่อย่างเดียวบังคับให้คนอ่านคำนวณในหัวเอง บอกจำนวนวันไปเลย */
+function warrantyState(warrantyEnd: string | null): { tone: "ok" | "warn" | "crit"; text: string } | null {
+  if (!warrantyEnd) return null;
+  const d = daysUntil(warrantyEnd);
+  if (d == null) return null;
+  if (d < 0) return { tone: "crit", text: `ประกันหมดแล้ว ${Math.abs(d)} วัน` };
+  if (d === 0) return { tone: "crit", text: "ประกันหมดวันนี้" };
+  if (d <= 30) return { tone: "crit", text: `ประกันเหลือ ${d} วัน` };
+  if (d <= 90) return { tone: "warn", text: `ประกันเหลือ ${d} วัน` };
+  return { tone: "ok", text: `ประกันถึง ${formatDate(warrantyEnd)}` };
 }
 
-/**
- * เดิมนิยามซ้อนอยู่ในตัว ComponentBom แล้วปิดคลุม pending/setSendTarget/setReturnTarget/openEdit/
- * remove/reactivate/remove_delete จาก closure — React เห็นเป็นฟังก์ชันคนละตัวทุกครั้งที่ parent
- * re-render (พิมพ์ในฟอร์ม/เปลี่ยน pending) จึง unmount+remount ทุกแถวของตารางใหม่หมดโดยไม่จำเป็น
- * ย้ายออกมาเป็น component ระดับโมดูล รับ callback เป็น prop (curry ค่า row ไว้ตอนเรียกแทน)
- */
-function Row({ row, isRemoved, pending, onSendClaim, onReceiveBack, onEdit, onRemove, onReactivate, onDeletePermanent }: {
-  row: ComponentRow;
-  isRemoved: boolean;
+/** ลำดับช่องตามที่ช่างเปิดฝาเครื่องแล้วมอง: ซีพียู → แรม → ที่เก็บข้อมูล → การ์ดจอ → ที่เหลือ */
+const BAY_ORDER = ["cpu", "ram", "storage", "gpu", "motherboard", "psu", "cooler", "case_chassis", "monitor", "other"];
+
+type RowHandlers = {
   pending: boolean;
   onSendClaim: () => void;
   onReceiveBack: () => void;
@@ -128,104 +109,91 @@ function Row({ row, isRemoved, pending, onSendClaim, onReceiveBack, onEdit, onRe
   onRemove: () => void;
   onReactivate: () => void;
   onDeletePermanent: () => void;
-}) {
-  const Icon = TYPE_ICON[row.componentType] ?? Package;
+};
+
+/** เมนู "เพิ่มเติม" ของชิ้นส่วนหนึ่งชิ้น (แก้ไข/ถอดออก หรือ ใส่กลับ · ลบถาวร) */
+function PartMenu({ row, isRemoved, pending, onEdit, onRemove, onReactivate, onDeletePermanent }: { row: ComponentRow; isRemoved: boolean } & RowHandlers) {
   return (
-    <div
-      className={cn(
-        "grid grid-cols-12 items-center gap-2 px-3 py-2.5 text-xs",
-        isRemoved && "opacity-50"
-      )}
-    >
-      <div className="col-span-2 flex items-center gap-2">
-        <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-border bg-muted">
-          <Icon className="h-3 w-3 text-muted-foreground" />
-        </div>
-        <span className={cn(isRemoved && "line-through")}>{TYPE_LABEL[row.componentType] ?? row.componentType}</span>
-      </div>
-      <div className={cn("col-span-2", isRemoved && "line-through")}>
-        {[row.brand, row.model].filter(Boolean).join(" ") || "-"}
-        {/* "กำลังส่งซ่อม" อนุมานจากใบซ่อมที่ยังเปิด ไม่ได้เก็บเป็นสถานะซ้ำใน DB
-            ยกเลิกใบซ่อมเมื่อไหร่ ป้ายนี้หายเองทันที ไม่มีทาง desync */}
-        {row.openTicketNo && (
-          <span className="ml-2 inline-flex items-center gap-1 rounded-md border border-violet/30 bg-violet/10 px-1.5 py-0.5 text-2xs font-medium text-violet">
-            <Wrench className="h-3 w-3" /> กำลังส่งซ่อม · {row.openTicketNo}
-          </span>
-        )}
-        {isRemoved && row.replacedBySerial && (
-          <span className="ml-2 text-2xs font-normal text-muted-foreground">→ แทนด้วย S/N {row.replacedBySerial}</span>
-        )}
-      </div>
-      <div className="col-span-1 font-mono text-xs text-muted-foreground">{row.serialNo ?? "-"}</div>
-      <div className="col-span-2 text-xs text-muted-foreground">{row.spec ?? "-"}</div>
-      <div className="col-span-1 text-xs text-muted-foreground">
-        {formatDate(row.installedDate)}
-        {isRemoved && row.removedDate && (
-          <span className="mt-0.5 block text-2xs font-normal">ถอดออก {formatDate(row.removedDate)}</span>
-        )}
-      </div>
-      <div className={cn("col-span-1 text-xs", !isRemoved && warrantyBadgeClass(row.warrantyEnd))}>
-        {row.warrantyEnd ? formatDate(row.warrantyEnd) : "-"}
-        {/* วันที่อย่างเดียวบังคับให้คนอ่านคำนวณในหัวเอง — บอกจำนวนวันไปเลย
-            (ชิ้นที่ถอดออกแล้วไม่ต้องบอก ประกันไม่เกี่ยวแล้ว) */}
-        {!isRemoved && row.warrantyEnd && (() => {
-          const d = daysUntil(row.warrantyEnd);
-          if (d == null) return null;
-          return (
-            <span className="mt-0.5 block text-2xs font-normal opacity-80">
-              {d < 0 ? `หมดแล้ว ${Math.abs(d)} วัน` : d === 0 ? "หมดวันนี้" : `เหลือ ${d} วัน`}
-            </span>
-          );
-        })()}
-        {/* Advice เดิมเคยมีคอลัมน์แยก — ย้ายมาเป็นบรรทัดที่ 2 ตรงนี้เพื่อคืนพื้นที่ col-span ให้คอลัมน์
-            "การกระทำ" (ต้องกว้างขึ้นเพื่อใส่ปุ่มมีตัวหนังสือ ไม่ใช่ไอคอนล้วนอีกต่อไป) */}
-        {row.warrantyAdvice && (
-          <span className="mt-0.5 block text-2xs font-normal text-muted-foreground">Advice: {row.warrantyAdvice}</span>
-        )}
-      </div>
-      <div className="col-span-1 text-xs text-muted-foreground">{row.price != null ? formatCurrency(row.price) : "-"}</div>
-      <div className="col-span-2 flex items-center justify-end gap-1">
-        {/* ปุ่มหลักมีตัวหนังสือ (เดิมเป็นไอคอนล้วน + tooltip เท่านั้น ทำให้ "ส่งเคลม" ของชิ้นที่ถอดออก
-            ไปแล้วดูไม่ออกว่าต้องกดปุ่มไหน) ปุ่มเดียวเปลี่ยนความหมายตามว่ามีใบซ่อมเปิดค้างอยู่ไหม
-            ที่เหลือ (แก้ไข/ถอดออก/คืนสถานะ/ลบถาวร) ยุบเข้าเมนู "…" ตามแพทเทิร์นเดียวกับ asset-actions.tsx */}
-        {row.openTicketNo ? (
-          <Button type="button" variant="ghost" size="sm" className="gap-1 text-xs text-violet hover:text-violet"
-            title={`รับคืนจากใบ ${row.openTicketNo}`} onClick={onReceiveBack} disabled={pending}>
-            <PackageCheck className="h-3.5 w-3.5" aria-hidden="true" /> รับคืน
-          </Button>
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button type="button" className="nxai-btn sm ghost" disabled={pending}
+          aria-label={`การจัดการอื่นของชิ้นส่วน ${TYPE_LABEL[row.componentType] ?? row.componentType}${row.serialNo ? ` S/N ${row.serialNo}` : ""}`}>
+          เพิ่มเติม
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        {!isRemoved ? (
+          <>
+            <DropdownMenuItem onSelect={onEdit}><Pencil className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> แก้ไข</DropdownMenuItem>
+            <DropdownMenuItem onSelect={onRemove}><PackageMinus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> ถอดออก</DropdownMenuItem>
+          </>
         ) : (
-          <Button type="button" variant="ghost" size="sm" className="gap-1 text-xs text-muted-foreground hover:text-violet"
-            onClick={onSendClaim} disabled={pending}>
-            <Wrench className="h-3.5 w-3.5" aria-hidden="true" /> ส่งเคลม
-          </Button>
+          <DropdownMenuItem onSelect={onReactivate}><PackagePlus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> ใส่กลับ (คืนสถานะ)</DropdownMenuItem>
         )}
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button type="button" variant="ghost" size="sm" className="h-11 w-11 shrink-0 p-0 text-muted-foreground sm:h-8 sm:w-8"
-              aria-label={`การจัดการอื่นของชิ้นส่วน ${TYPE_LABEL[row.componentType] ?? row.componentType}${row.serialNo ? ` S/N ${row.serialNo}` : ""}`}
-              disabled={pending}>
-              <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            {!isRemoved ? (
-              <>
-                <DropdownMenuItem onSelect={onEdit}><Pencil className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> แก้ไข</DropdownMenuItem>
-                <DropdownMenuItem onSelect={onRemove}><PackageMinus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> ถอดออก</DropdownMenuItem>
-              </>
-            ) : (
-              <DropdownMenuItem onSelect={onReactivate}><PackagePlus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> คืนสถานะ</DropdownMenuItem>
-            )}
-            {/* บั๊กเดิม: ปุ่มนี้ไม่มี aria-label มาตั้งแต่แรก แต่ scanner (ui-conventions.test.ts) จับไม่เจอ
-                เพราะ onClick={() => remove_delete(row.id)} เดิมมี "=>" ไปลวง regex ให้ตัด attrs สั้นเกินจริง
-                พอย้าย callback ออกมาเป็น curried prop (ไม่มี "=>" ในนี้แล้ว) scanner จับได้ถูกต้อง — แก้ของจริง */}
-            <DropdownMenuItem onSelect={onDeletePermanent} className="text-muted-foreground focus:text-destructive">
-              <Trash2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> ลบถาวร (ข้อมูลผิดพลาด)
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <DropdownMenuItem onSelect={onDeletePermanent} className="text-muted-foreground focus:text-destructive">
+          <Trash2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> ลบถาวร (ข้อมูลผิดพลาด)
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+/**
+ * ชิ้นส่วนหนึ่งชิ้นในช่องของมัน (แบบ B: docs/mockups/asset-item-panels-nx-minimal-b.html)
+ * component ระดับโมดูล รับ callback เป็น prop — นิยามซ้อนใน ComponentBom จะถูก unmount+remount ทุกครั้งที่ parent re-render
+ */
+function Slot(props: { row: ComponentRow } & RowHandlers) {
+  const { row, pending, onSendClaim, onReceiveBack } = props;
+  const name = [row.brand, row.model].filter(Boolean).join(" ");
+  const war = warrantyState(row.warrantyEnd);
+  return (
+    <div className={cn("nxai-slot", row.openTicketNo && "claim")}>
+      <b>{row.spec || name || TYPE_LABEL[row.componentType] || row.componentType}</b>
+      {row.spec && name && <span>{name}</span>}
+      {row.serialNo && <small className="nxai-mono">S/N {row.serialNo}</small>}
+      <small>
+        ติดตั้ง {formatDate(row.installedDate)}
+        {row.price != null ? ` · ${formatCurrency(row.price)}` : ""}
+        {row.warrantyAdvice ? ` · Advice ${row.warrantyAdvice}` : ""}
+      </small>
+      {/* "กำลังส่งซ่อม" อนุมานจากใบซ่อมที่ยังเปิด ไม่ได้เก็บเป็นสถานะซ้ำใน DB — ยกเลิกใบซ่อมเมื่อไร ป้ายนี้หายเอง */}
+      {row.openTicketNo
+        ? <small><span className="nxai-pill warn">กำลังส่งซ่อม</span> <span className="nxai-mono">{row.openTicketNo}</span></small>
+        : war ? <small><span className={cn("nxai-pill", war.tone)}>{war.text}</span></small> : <small>ประกันไม่ระบุ</small>}
+      <div className="nxai-row">
+        {/* ปุ่มเดียวเปลี่ยนความหมายตามว่ามีใบซ่อมเปิดค้างอยู่ไหม */}
+        {row.openTicketNo
+          ? <button type="button" className="nxai-btn sm" onClick={onReceiveBack} disabled={pending}>รับคืน</button>
+          : <button type="button" className="nxai-btn sm" onClick={onSendClaim} disabled={pending}>ส่งเคลม</button>}
+        <PartMenu isRemoved={false} {...props} />
       </div>
     </div>
+  );
+}
+
+/** ชิ้นส่วนที่ถอดออกแล้ว — แถวในรายการพับท้ายการ์ด */
+function RemovedRow(props: { row: ComponentRow } & RowHandlers) {
+  const { row, pending, onSendClaim, onReceiveBack } = props;
+  return (
+    <li>
+      <div className="nxai-item-m">
+        <p>
+          <span>{TYPE_LABEL[row.componentType] ?? row.componentType} · {[row.brand, row.model].filter(Boolean).join(" ") || row.spec || "ไม่ระบุรุ่น"}</span>
+          {row.serialNo && <span className="nxai-dim nxai-mono">S/N {row.serialNo}</span>}
+        </p>
+        <span>
+          {row.removedDate ? `ถอดออก ${formatDate(row.removedDate)}` : "ถอดออกแล้ว"}
+          {row.replacedBySerial ? ` · แทนด้วย S/N ${row.replacedBySerial}` : ""}
+          {row.openTicketNo ? ` · กำลังส่งซ่อม ${row.openTicketNo}` : ""}
+        </span>
+      </div>
+      <div className="nxai-row">
+        {row.openTicketNo
+          ? <button type="button" className="nxai-btn sm" onClick={onReceiveBack} disabled={pending}>รับคืน</button>
+          : <button type="button" className="nxai-btn sm" onClick={onSendClaim} disabled={pending}>ส่งเคลม</button>}
+        <PartMenu isRemoved {...props} />
+      </div>
+    </li>
   );
 }
 
@@ -238,6 +206,7 @@ export function ComponentBom({
   knownModels = {},
   computerSpec,
   operatorEmail = null,
+  ramSlotsTotal = null,
 }: {
   assetId: number;
   assetIdStr: string;
@@ -249,6 +218,8 @@ export function ComponentBom({
   knownModels?: Record<string, string[]>;
   /** อีเมลผู้ใช้ปัจจุบัน — prefill ช่อง "ผู้ตรวจสอบยืนยัน" ใน ReturnComponentDialog ตอนเลือกผล "เคลมไม่ผ่าน" */
   operatorEmail?: string | null;
+  /** จำนวนช่อง RAM ทั้งหมดบนเมนบอร์ด (จาก Agent) — มีค่าจึงวาดช่องว่างได้ ไม่มี = วาดเฉพาะแผงที่มี */
+  ramSlotsTotal?: number | null;
   /** ค่าปัจจุบันของสเปคเครื่อง (cpu/ram/vga/...) — ใช้เช็ค BOM Reconciliation Gate ตอนเพิ่ม component
    * ตัวแรกของประเภทนั้น (ดู docs/adr/0007-bom-owns-spec-once-tracked.md) */
   computerSpec?: Partial<Record<"cpu" | "ram" | "vga" | "storage" | "motherboard" | "psu" | "caseChassis" | "cooler" | "otherSpec", string | null>>;
@@ -258,7 +229,6 @@ export function ComponentBom({
   const [form, setForm] = useState<ComponentFormState>(emptyComponentForm());
   const [initialForm, setInitialForm] = useState<ComponentFormState>(emptyComponentForm());
   const [pending, startTransition] = useTransition();
-  const [showHistory, setShowHistory] = useState(false);
   const [sendTarget, setSendTarget] = useState<ComponentRow | null>(null);
   const [returnTarget, setReturnTarget] = useState<ComponentRow | null>(null);
   const { confirm, dialog: confirmDialog } = useConfirm();
@@ -277,6 +247,15 @@ export function ComponentBom({
 
   const active = useMemo(() => components.filter((c) => c.status === "active"), [components]);
   const removed = useMemo(() => components.filter((c) => c.status !== "active"), [components]);
+  // ช่องของแบบ B: จัดชิ้นที่ใช้งานอยู่ตามชนิด เรียงตาม BAY_ORDER · ช่อง RAM ว่าง = ช่องทั้งหมด (จาก Agent) − แผงที่บันทึกไว้
+  const bays = useMemo(() => {
+    const byType = new Map<string, ComponentRow[]>();
+    for (const c of active) byType.set(c.componentType, [...(byType.get(c.componentType) ?? []), c]);
+    const rank = (t: string) => { const i = BAY_ORDER.indexOf(t); return i < 0 ? BAY_ORDER.length : i; };
+    return [...byType.entries()].sort((x, y) => rank(x[0]) - rank(y[0]));
+  }, [active]);
+  const ramCount = active.filter((c) => c.componentType === "ram").length;
+  const ramFree = ramSlotsTotal && ramCount > 0 ? Math.max(0, Math.min(ramSlotsTotal, 8) - ramCount) : 0;
 
   const set = (k: keyof ComponentFormState, v: string) => setForm((s) => ({ ...s, [k]: v }));
 
@@ -376,69 +355,61 @@ export function ComponentBom({
   return (
     <>
       {confirmDialog}
-      <div className="flex items-center justify-between">
-        <h2 className="font-manrope text-sm font-semibold">ชิ้นส่วนคอมพิวเตอร์ (BOM) ({active.length})</h2>
-        <Button variant="outline" size="sm" className="gap-1.5 text-xs" onClick={openAdd}>
-          <Plus className="h-3.5 w-3.5" /> เพิ่มชิ้นส่วน
-        </Button>
+      {/* แบบ B "ภายในเครื่อง": ชิ้นส่วนจัดเป็นช่องตามชนิด ช่อง RAM ที่ว่างก็วาด (รู้จำนวนช่องเมื่อเครื่องผูก Agent) */}
+      <div className="nxai-sech">
+        <h2>ภายในเครื่อง</h2>
+        <small>
+          {active.length === 0 ? "ยังไม่มีชิ้นส่วน" : `${active.length} ชิ้น`}
+          {ramFree > 0 ? ` · ช่อง RAM ว่าง ${ramFree} ช่อง` : ""}
+          {active.length > 0 && active.every((c) => !c.warrantyEnd) ? " · ยังไม่ระบุประกันรายชิ้น" : ""}
+        </small>
       </div>
 
       {components.length === 0 ? (
-        <p className="text-xs text-muted-foreground">
-          ยังไม่มีข้อมูลชิ้นส่วน — เหมาะสำหรับคอมพิวเตอร์ที่ประกอบเอง (custom build) ที่แต่ละชิ้นมีประกันและ Serial ต่างกัน กด &quot;+ เพิ่มชิ้นส่วน&quot; เพื่อเริ่มบันทึก
-        </p>
+        <p className="nxai-empty">ยังไม่มีข้อมูลชิ้นส่วน เหมาะสำหรับคอมพิวเตอร์ประกอบเองที่แต่ละชิ้นมีประกันและ Serial ต่างกัน</p>
+      ) : active.length === 0 ? (
+        <p className="nxai-empty">ไม่มีชิ้นส่วนที่ใช้งานอยู่</p>
       ) : (
-        // แถวมีปุ่มมีตัวหนังสือ (ไม่ใช่ไอคอนล้วนเหมือนเดิม) กว้างขึ้นจนจอแคบบีบตารางจนอ่านยาก —
-        // ห่อ overflow-x-auto + บังคับความกว้างขั้นต่ำให้เลื่อนแนวนอนแทนที่จะบีบคอลัมน์จนตัวหนังสือชนกัน
-        <div className="overflow-x-auto">
-        <div className="min-w-[900px] rounded-xl border border-border">
-          <div className="grid grid-cols-12 gap-2 border-b border-border bg-foreground/[0.02] px-3 py-2 text-2xs uppercase tracking-wider text-muted-foreground">
-            <div className="col-span-2">ประเภท</div>
-            <div className="col-span-2">ยี่ห้อ/รุ่น</div>
-            <div className="col-span-1">Serial No.</div>
-            <div className="col-span-2">สเปค</div>
-            <div className="col-span-1">วันที่ติดตั้ง</div>
-            <div className="col-span-1">ประกันหมด</div>
-            <div className="col-span-1">ราคา</div>
-            <div className="col-span-2 text-right">การกระทำ</div>
-          </div>
-          <div className="divide-y divide-border">
-            {active.length === 0 ? (
-              <p className="px-3 py-3 text-xs text-muted-foreground">ไม่มีชิ้นส่วนที่ใช้งานอยู่</p>
-            ) : (
-              active.map((r) => (
-                <Row key={r.id} row={r} isRemoved={false} pending={pending}
-                  onSendClaim={() => setSendTarget(r)} onReceiveBack={() => setReturnTarget(r)}
-                  onEdit={() => openEdit(r)} onRemove={() => remove(r.id)}
-                  onReactivate={() => reactivate(r.id)} onDeletePermanent={() => remove_delete(r.id)} />
-              ))
-            )}
-          </div>
-
-          {removed.length > 0 && (
-            <div className="border-t border-border">
-              <button
-                type="button"
-                className="w-full px-3 py-2 text-left text-xs text-muted-foreground hover:text-foreground"
-                onClick={() => setShowHistory((s) => !s)}
-              >
-                {showHistory ? "▾" : "▸"} ประวัติชิ้นส่วนที่ถอดออก ({removed.length})
-              </button>
-              {showHistory && (
-                <div className="divide-y divide-border border-t border-border">
-                  {removed.map((r) => (
-                    <Row key={r.id} row={r} isRemoved pending={pending}
+        <div className="nxai-bays">
+          {bays.map(([type, rows]) => {
+            const free = type === "ram" ? ramFree : 0;
+            return (
+              <div key={type} className={cn("nxai-bay", rows.length + free >= 2 && "w8")}>
+                <header>
+                  <h3>{TYPE_LABEL[type] ?? type}</h3>
+                  <small>
+                    {type === "ram" && ramSlotsTotal ? `ใช้ ${rows.length} จาก ${ramSlotsTotal} ช่อง` : rows.length > 1 ? `${rows.length} ชิ้น` : ""}
+                  </small>
+                </header>
+                <div className="nxai-slotrow">
+                  {rows.map((r) => (
+                    <Slot key={r.id} row={r} pending={pending}
                       onSendClaim={() => setSendTarget(r)} onReceiveBack={() => setReturnTarget(r)}
                       onEdit={() => openEdit(r)} onRemove={() => remove(r.id)}
                       onReactivate={() => reactivate(r.id)} onDeletePermanent={() => remove_delete(r.id)} />
                   ))}
+                  {Array.from({ length: free }, (_, i) => <div key={`free-${i}`} className="nxai-slot free">ช่องว่าง</div>)}
                 </div>
-              )}
-            </div>
-          )}
-        </div>
+              </div>
+            );
+          })}
         </div>
       )}
+
+      {removed.length > 0 && (
+        <details className="nxai-more">
+          <summary>ถอดออกแล้ว {removed.length} ชิ้น</summary>
+          <ul className="nxai-items">
+            {removed.map((r) => (
+              <RemovedRow key={r.id} row={r} pending={pending}
+                onSendClaim={() => setSendTarget(r)} onReceiveBack={() => setReturnTarget(r)}
+                onEdit={() => openEdit(r)} onRemove={() => remove(r.id)}
+                onReactivate={() => reactivate(r.id)} onDeletePermanent={() => remove_delete(r.id)} />
+            ))}
+          </ul>
+        </details>
+      )}
+      <div className="nxai-row"><button type="button" className="nxai-btn sm" onClick={openAdd}>เพิ่มชิ้นส่วน</button></div>
 
       <Dialog open={open} onOpenChange={(v) => { if (!pending) guardClose(v, setOpen); }}>
         <DialogContent className="max-h-[85dvh] max-w-2xl overflow-y-auto">

@@ -3,7 +3,6 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { AlertOctagon, StickyNote, Plus, CheckCircle2, Circle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/field";
@@ -72,63 +71,64 @@ export function ProblemNotesCard({ assetId, assetIdStr, notes }: { assetId: numb
     });
   }
 
+  // แบบ B "ปัญหาและวิธีแก้" (docs/mockups/asset-item-panels-nx-minimal-b.html): "เสียเพราะ" คู่กับ "แก้ถาวรด้วย" สองฝั่ง
+  // ฝั่งขวาว่าง = ยังไม่มีวิธีแก้ · โน้ตทั่วไปแยกไว้ข้างล่าง (ไม่ใช่ปัญหา ไม่มีสถานะแก้/ไม่แก้)
+  const problems = notes.filter((n) => n.kind !== "note");
+  const memos = notes.filter((n) => n.kind === "note");
+  const open_ = problems.filter((n) => !n.resolved).length;
+
   return (
-    <div className="space-y-3">
-      {/* flex-wrap — หัวข้อ + ปุ่ม "เพิ่มโน้ต"/"บันทึกสาเหตุ" ไม่ wrap เดิม กว้างเกินจอมือถือ
-          320-412px ปุ่มท้ายแถวล้นขอบขวาแล้วโดน overflow-hidden ของ layout ตัดหายเงียบๆ
-          (ผู้ใช้แจ้ง 2569-08-28 — สแกนหน้า /assets/item/[id] ที่ 320-412px) */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="flex items-center gap-2 font-manrope text-sm font-semibold">
-          <AlertOctagon className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> สาเหตุที่แท้จริง & โน้ตภายใน
-        </h2>
-        <div className="flex gap-1.5">
-          <Button variant="outline" size="sm" className="gap-1 text-xs" onClick={() => openDialog("note")}>
-            <StickyNote className="h-3.5 w-3.5" aria-hidden="true" /> เพิ่มโน้ต
-          </Button>
-          <Button variant="outline" size="sm" className="gap-1 text-xs" onClick={() => openDialog("problem")}>
-            <Plus className="h-3.5 w-3.5" aria-hidden="true" /> บันทึกสาเหตุ
-          </Button>
-        </div>
+    <>
+      <div className="nxai-sech">
+        <h2>ปัญหาและวิธีแก้</h2>
+        <small>
+          {notes.length === 0 ? "ยังไม่มีบันทึก"
+            : [problems.length > 0 ? (open_ > 0 ? `ยังไม่แก้ถาวร ${open_} เรื่อง` : `แก้ถาวรครบ ${problems.length} เรื่อง`) : null, memos.length > 0 ? `โน้ต ${memos.length}` : null].filter(Boolean).join(" · ")}
+        </small>
       </div>
 
-      {notes.length === 0 ? (
-        <p className="text-xs text-muted-foreground">
-          ยังไม่มีบันทึก — ถ้าเครื่องนี้เสียซ้ำๆ ลองบันทึกสาเหตุที่แท้จริงไว้ หรือถ้ามีเรื่องอื่นต้องจดจำเฉพาะเครื่อง (เช่น &ldquo;user คนนี้บ่นเรื่อง WiFi ช้า เช็คทุกเดือน&rdquo;) ใช้ &ldquo;เพิ่มโน้ต&rdquo; ได้เลย
-        </p>
-      ) : (
-        <ol className="space-y-2">
-          {notes.map((n) => (
-            <li key={n.id} className="rounded-lg border border-border px-3 py-2 text-xs">
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0 flex-1">
-                  <span className="mb-1 inline-flex items-center gap-1 rounded-full border border-border px-1.5 py-0.5 text-2xs font-medium text-muted-foreground">
-                    {n.kind === "note" ? <StickyNote className="h-2.5 w-2.5" aria-hidden="true" /> : <AlertOctagon className="h-2.5 w-2.5" aria-hidden="true" />}
-                    {n.kind === "note" ? "โน้ต" : "สาเหตุที่แท้จริง"}
-                  </span>
-                  <p className="font-medium text-foreground">{n.rootCause}</p>
-                  {n.permanentFix && <p className="mt-0.5 text-muted-foreground">แนวทางแก้ถาวร: {n.permanentFix}</p>}
-                </div>
-                {n.kind === "problem" && (
-                  <button
-                    type="button"
-                    onClick={() => toggleResolved(n.id, !n.resolved)}
-                    disabled={pending}
-                    className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-2xs font-medium transition-colors ${
-                      n.resolved
-                        ? "border-primary/30 bg-primary/15 text-primary"
-                        : "border-border text-muted-foreground hover:text-foreground"
-                    }`}
-                  >
-                    {n.resolved ? <CheckCircle2 className="h-3 w-3" aria-hidden="true" /> : <Circle className="h-3 w-3" aria-hidden="true" />}
-                    {n.resolved ? "แก้ถาวรแล้ว" : "ยังไม่แก้ถาวร"}
-                  </button>
-                )}
+      {notes.length === 0 && (
+        <p className="nxai-empty">ถ้าเครื่องนี้เสียซ้ำ ๆ บันทึกสาเหตุที่แท้จริงไว้ หรือถ้ามีเรื่องอื่นต้องจดจำเฉพาะเครื่อง (เช่น ผู้ใช้คนนี้บ่นเรื่อง WiFi ช้า เช็กทุกเดือน) ใช้ “เพิ่มโน้ต”</p>
+      )}
+
+      {problems.length > 0 && (
+        <ul className="nxai-pairs">
+          {problems.map((n) => (
+            <li key={n.id} className={n.resolved ? "done" : undefined}>
+              <div className="side">
+                <small>เสียเพราะ · {formatDateTime(n.createdAt)}</small>
+                <b>{n.rootCause}</b>
+                <small>บันทึกโดย {n.recordedByEmail ?? "-"}</small>
               </div>
-              <p className="mt-1 text-2xs text-muted-foreground">{n.recordedByEmail ?? "-"} · {formatDateTime(n.createdAt)}</p>
+              <span className="arrow" aria-hidden="true" />
+              <div className="side">
+                <small>แก้ถาวรด้วย</small>
+                {n.permanentFix ? <p>{n.permanentFix}</p> : <p className="nxai-dim">ยังไม่ได้บันทึกวิธีแก้ถาวร</p>}
+                <div className="nxai-sw">
+                  <span>แก้ถาวรแล้ว<small>{n.resolved ? "ทำแล้ว" : "ยังไม่ได้ทำ"}</small></span>
+                  <button type="button" aria-pressed={n.resolved} aria-label={`แก้ถาวรแล้ว: ${n.rootCause.slice(0, 60)}`} disabled={pending} onClick={() => toggleResolved(n.id, !n.resolved)} />
+                </div>
+              </div>
             </li>
           ))}
-        </ol>
+        </ul>
       )}
+
+      {memos.length > 0 && (
+        <>
+          <h3 className="nxai-h3">โน้ตภายใน</h3>
+          <ul className="nxai-memo">
+            {memos.map((n) => (
+              <li key={n.id}><b>{n.rootCause}</b><span>{n.recordedByEmail ?? "-"} · {formatDateTime(n.createdAt)}</span></li>
+            ))}
+          </ul>
+        </>
+      )}
+
+      <div className="nxai-row">
+        <button type="button" className="nxai-btn sm" onClick={() => openDialog("problem")}>บันทึกสาเหตุ</button>
+        <button type="button" className="nxai-btn sm" onClick={() => openDialog("note")}>เพิ่มโน้ต</button>
+      </div>
 
       <Dialog open={open} onOpenChange={(o) => { if (!pending) guardClose(o, setOpen); }}>
         <DialogContent>
@@ -170,6 +170,6 @@ export function ProblemNotesCard({ assetId, assetIdStr, notes }: { assetId: numb
         </DialogContent>
       </Dialog>
       {confirmDialog}
-    </div>
+    </>
   );
 }

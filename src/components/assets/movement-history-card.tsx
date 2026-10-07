@@ -18,16 +18,17 @@ export function MovementHistoryCard(props: {
   departments?: { id: number; name: string }[];
   locations?: string[];
   assetId?: string;
+  nowMs?: number;
 }) {
   const [open, setOpen] = useState(true);
   const count = props.movements.length;
 
   // ธีม nx — หัวการ์ดเป็นปุ่มพับ (h2 > button ตาม DESIGN.md §15) · ไทม์ไลน์ข้างในยังเป็นคอมโพเนนต์ธีมเดิม
   return (
-    <section className="nx-card nxai-sec nxai-legacy" aria-label="ประวัติเบิก-จ่ายและการเคลื่อนไหว">
+    <section className="nx-card nxai-sec" aria-label="สายการถือครอง">
       <h2 className="nxai-foldh">
         <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
-          <span>ประวัติเบิก-จ่าย / เคลื่อนไหว</span>
+          <span>สายการถือครอง</span>
           <small>{count === 0 ? "ยังไม่มีรายการ" : `${count} รายการ`}</small>
           <ChevronDown className={cn(open && "open")} aria-hidden="true" />
         </button>
@@ -40,6 +41,7 @@ export function MovementHistoryCard(props: {
           departments={props.departments}
           locations={props.locations}
           assetId={props.assetId}
+          nowMs={props.nowMs}
         />
       )}
     </section>
