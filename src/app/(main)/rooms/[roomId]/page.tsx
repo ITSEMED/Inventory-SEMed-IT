@@ -55,6 +55,8 @@ export default async function RoomRosterPage({ params }: { params: Promise<{ roo
   const at = siblings.findIndex((r) => r.id === id);
   const near = (r: (typeof siblings)[number] | undefined) => (r ? { id: r.id, label: name(r.label) } : null);
   const roomTitle = name(room.label);
+  // ชื่อห้องส่วนใหญ่ขึ้นต้นด้วย "ห้อง" อยู่แล้ว — ไม่เติมซ้ำเป็น "ห้อง ห้องเวชระเบียน"
+  const roomHeading = roomTitle.startsWith("ห้อง") ? roomTitle : `ห้อง ${roomTitle}`;
   const note = floorNote(fp.name);
   const place = `${fp.site.name} · ชั้น ${fp.floorNo}${note ? ` · ${note}` : ""}`;
 
@@ -66,7 +68,7 @@ export default async function RoomRosterPage({ params }: { params: Promise<{ roo
   }));
 
   return (
-    <PageShell title={`ห้อง ${roomTitle}`} subtitle={`${place} · ${inRoom.length} เครื่อง`}>
+    <PageShell title={roomHeading} subtitle={`${place} · ${inRoom.length} เครื่อง`}>
       <div className={nxFontVars}>
         <div className="nasx">
           <NxFx />
@@ -79,7 +81,7 @@ export default async function RoomRosterPage({ params }: { params: Promise<{ roo
 
       <div className="print-only print-root space-y-3">
         <div>
-          <h1 className="font-manrope text-lg font-bold">ใบตรวจนับอุปกรณ์ · ห้อง {roomTitle}</h1>
+          <h1 className="font-manrope text-lg font-bold">ใบตรวจนับอุปกรณ์ · {roomHeading}</h1>
           <p className="text-xs text-muted-foreground">{place} · พิมพ์เมื่อ {formatDateTime(new Date())}</p>
         </div>
         <RoomRosterTable rows={printRows} />
