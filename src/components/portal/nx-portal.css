@@ -82,7 +82,8 @@
   .nxlp-head h1 { font-size: 18px; }
   .nxlp .nxlp-half { position: absolute; top: 0; bottom: 0; min-height: 0; padding: 0 clamp(28px, 4vw, 64px) calc(clamp(32px, 6vh, 60px) + env(safe-area-inset-bottom)); }
   .nxlp .nxlp-half.l { left: 0; width: var(--split); }
-  .nxlp .nxlp-half.r { left: var(--split); right: 0; border-top: 0; align-items: flex-end; text-align: right; }
+  /* ต้องตั้ง padding-bottom ซ้ำที่นี่ — กฎ .r ของจอแคบ (specificity สูงกว่ากฎ padding รวมข้างบน) จะทับ ทำให้ซีกขวาต่ำกว่าซีกซ้าย */
+  .nxlp .nxlp-half.r { left: var(--split); right: 0; border-top: 0; align-items: flex-end; text-align: right; padding-bottom: calc(clamp(32px, 6vh, 60px) + env(safe-area-inset-bottom)); }
   .nxlp .nxlp-name b { font-size: clamp(64px, min(7.6vw, 17vh), 150px); }
   .nxlp-half.r .nxlp-name b { justify-self: end; }
   .nxlp .nxlp-half.r .nxlp-lede { margin-left: auto; }
