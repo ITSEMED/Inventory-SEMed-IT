@@ -28,8 +28,8 @@ test("กองที่เลยกำหนดขึ้นก่อน แล�
 
 test("คำร้อง: บอกจำนวนที่เลยกำหนด หรือบอกว่าอยู่ในกำหนดทั้งหมด และลิงก์ไปกระดานของช่องนั้น", () => {
   const [late, ok] = buildMyWork({ ...none, requests: [it(4, 1), { code: "crm", name: "CRM", href: "/crm", open: 2, late: 0 }] }, 0).rows;
-  assert.deepEqual([late.label, late.note, late.tone, late.href], ["คำร้อง IT ของคุณ", "เลยกำหนด 1 ใบ", "late", "/repairs/requests"]);
-  assert.deepEqual([ok.label, ok.note, ok.tone, ok.href], ["คำร้อง CRM ของคุณ", "ยังอยู่ในกำหนดทั้งหมด", "", "/crm"]);
+  assert.deepEqual([late.label, late.note, late.tone, late.href], ["IT", "คำร้องของคุณ · เลยกำหนด 1 ใบ", "late", "/repairs/requests"]);
+  assert.deepEqual([ok.label, ok.note, ok.tone, ok.href], ["CRM", "คำร้องของคุณ · อยู่ในกำหนดทั้งหมด", "", "/crm"]);
 });
 
 test("PM: นับเลยกำหนด + วันนี้ + ภายใน 7 วัน และหมายเหตุบอกเรื่องที่เร่งที่สุด", () => {

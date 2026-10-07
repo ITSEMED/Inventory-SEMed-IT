@@ -31,8 +31,9 @@ export function buildMyWork(c: MyWorkCounts, teamTotal: number): MyWork {
   for (const s of c.requests) {
     if (s.open <= 0) continue;
     rows.push({
-      key: `request:${s.code}`, icon: "request", label: `คำร้อง ${s.name} ของคุณ`, count: s.open, href: s.href,
-      note: s.late > 0 ? `เลยกำหนด ${s.late} ใบ` : "ยังอยู่ในกำหนดทั้งหมด",
+      key: `request:${s.code}`, icon: "request", label: s.name, count: s.open, href: s.href,
+      // ชื่อช่องรับงานยาวได้ (เช่น "แจ้งปัญหา IT ทั่วไปภายในองค์กร") จึงใช้ชื่อช่องเป็นหัวแถวตรง ๆ แล้วบอกว่าเป็นของผู้ใช้ในหมายเหตุ
+      note: s.late > 0 ? `คำร้องของคุณ · เลยกำหนด ${s.late} ใบ` : "คำร้องของคุณ · อยู่ในกำหนดทั้งหมด",
       tone: s.late > 0 ? "late" : "",
     });
   }
