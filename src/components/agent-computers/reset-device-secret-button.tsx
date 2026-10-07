@@ -2,8 +2,6 @@
 
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
-import { KeyRound } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { resetAgentDeviceSecret } from "@/lib/actions/agent-computers";
 
@@ -28,9 +26,7 @@ export function ResetDeviceSecretButton({ deviceId, hostname }: { deviceId: numb
 
   return (
     <>
-      <Button variant="outline" size="sm" className="gap-1.5 text-xs" onClick={() => setOpen(true)}>
-        <KeyRound className="h-3.5 w-3.5" /> รีเซ็ต Token
-      </Button>
+      <button type="button" className="nxag-btn" onClick={() => setOpen(true)}>รีเซ็ต token</button>
       <ConfirmDialog
         open={open}
         onOpenChange={setOpen}

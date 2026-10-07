@@ -1,158 +1,131 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Search } from "lucide-react";
-import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Input } from "@/components/ui/input";
-import { formatDateTime } from "@/lib/utils";
+import "@/styles/nx-theme.css";
+import "./nx-agent.css";
 
-type SoftwareRow = {
-  id: number;
-  name: string;
-  version: string | null;
-  publisher: string | null;
-  installDate: string | null;
-  isBlacklisted: boolean;
-  matchedTerm: string | null;
-};
+/**
+ * แท็บ "ซอฟต์แวร์" ของหน้ารายละเอียดเครื่อง ในธีม nx (docs/mockups/agent-device-nx-minimal.html)
+ * 3 ตาราง: โปรแกรมที่ติดตั้ง · Windows Update · โปรแกรมที่เปิดเองตอนเริ่มเครื่อง — ค้นหาได้ทุกตาราง แบ่งหน้าละ 25
+ * (รายการเปิดเองของบางเครื่องมี 500 แถว เดิมวาดทั้งหมดในกล่องเลื่อน)
+ */
+type SoftwareRow = { id: number; name: string; version: string | null; publisher: string | null; installDate: string | null; isBlacklisted: boolean; matchedTerm: string | null };
+/** วันที่จัดรูปเป็นข้อความฝั่ง server แล้ว */
+type PatchRow = { id: number; kb: string; description: string | null; installedOnLabel: string };
+type AutostartRow = { id: number; name: string | null; command: string | null; location: string | null };
 
-type PatchRow = {
-  id: number;
-  kb: string;
-  description: string | null;
-  installedOn: Date | null;
-};
+const PAGE_SIZE = 25;
 
-export function DeviceSoftwareTab({ software, patches }: { software: SoftwareRow[]; patches: PatchRow[] }) {
-  const [softwareQuery, setSoftwareQuery] = useState("");
-  const [patchQuery, setPatchQuery] = useState("");
+/** "20260911" → "11 ก.ย. 2569" (ค่าจาก registry ของ Windows) — รูปแบบอื่นคืนค่าเดิม */
+function installDateLabel(raw: string | null): string {
+  if (!raw) return "ไม่ทราบ";
+  const m = /^(\d{4})(\d{2})(\d{2})$/.exec(raw);
+  if (!m) return raw;
+  const months = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
+  const month = months[Number(m[2]) - 1];
+  return month ? `${Number(m[3])} ${month} ${Number(m[1]) + 543}` : raw;
+}
 
-  const filteredSoftware = useMemo(() => {
-    const q = softwareQuery.trim().toLowerCase();
-    if (!q) return software;
-    return software.filter((s) =>
-      s.name.toLowerCase().includes(q) || (s.publisher ?? "").toLowerCase().includes(q)
-    );
-  }, [software, softwareQuery]);
+function usePaged<T>(rows: T[], match: (row: T, q: string) => boolean) {
+  const [query, setQuery] = useState("");
+  const [page, setPage] = useState(0);
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return q ? rows.filter((r) => match(r, q)) : rows;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- match เป็นฟังก์ชันคงที่ของแต่ละตาราง
+  }, [rows, query]);
+  const pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const cur = Math.min(page, pages - 1);
+  return {
+    query, setQuery: (v: string) => { setQuery(v); setPage(0); },
+    filtered, shown: filtered.slice(cur * PAGE_SIZE, (cur + 1) * PAGE_SIZE), cur, pages, setPage,
+  };
+}
 
-  const filteredPatches = useMemo(() => {
-    const q = patchQuery.trim().toLowerCase();
-    if (!q) return patches;
-    return patches.filter((p) =>
-      p.kb.toLowerCase().includes(q) || (p.description ?? "").toLowerCase().includes(q)
-    );
-  }, [patches, patchQuery]);
+function Foot({ total, all, cur, pages, shown, setPage, unit, note }: { total: number; all: number; cur: number; pages: number; shown: number; setPage: (n: number) => void; unit: string; note?: string }) {
+  return (
+    <div className="nxag-foot">
+      <span>
+        {total === 0 ? `0 ${unit}` : `แสดง ${cur * PAGE_SIZE + 1}–${cur * PAGE_SIZE + shown} จาก ${total.toLocaleString("en-US")} ${unit}`}
+        {total !== all && ` (ทั้งหมด ${all.toLocaleString("en-US")})`}{note ? ` · ${note}` : ""}
+      </span>
+      {pages > 1 && (
+        <div>
+          <button type="button" className="nxag-btn" disabled={cur === 0} onClick={() => setPage(cur - 1)}>ก่อนหน้า</button>
+          <button type="button" className="nxag-btn" disabled={cur >= pages - 1} onClick={() => setPage(cur + 1)}>ถัดไป</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function DeviceSoftwareTab({ software, patches, autostarts }: { software: SoftwareRow[]; patches: PatchRow[]; autostarts: AutostartRow[] }) {
+  const sw = usePaged(software, (s, q) => s.name.toLowerCase().includes(q) || (s.publisher ?? "").toLowerCase().includes(q));
+  const pt = usePaged(patches, (p, q) => p.kb.toLowerCase().includes(q) || (p.description ?? "").toLowerCase().includes(q));
+  const au = usePaged(autostarts, (a, q) => `${a.name ?? ""} ${a.command ?? ""} ${a.location ?? ""}`.toLowerCase().includes(q));
+  const blacklisted = software.filter((s) => s.isBlacklisted).length;
 
   return (
-    <>
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between gap-3 space-y-0">
-          <CardTitle className="text-sm">ซอฟต์แวร์ที่ติดตั้ง ({filteredSoftware.length}/{software.length})</CardTitle>
-          <div className="relative w-56">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              value={softwareQuery}
-              onChange={(e) => setSoftwareQuery(e.target.value)}
-              placeholder="ค้นหาชื่อ/ผู้พัฒนา"
-              className="h-8 pl-8 text-xs"
-            />
+    <div className="nxag">
+      <div className="nxag-panel">
+        <section className="nx-card nxag-tbl nxag-swt" aria-label="โปรแกรมที่ติดตั้ง">
+          <div className="nxag-hd">
+            <h2>โปรแกรมที่ติดตั้ง · {software.length}</h2>
+            <input className="nxag-in nxag-search" type="search" placeholder="ค้นหาชื่อ / ผู้พัฒนา" aria-label="ค้นหาโปรแกรม" value={sw.query} onChange={(e) => sw.setQuery(e.target.value)} />
           </div>
-        </CardHeader>
-        <CardContent>
-          {/* ตาราง (≥sm) — จอแคบสลับไปการ์ดข้างล่างแทน (Group B); ชื่อซอฟต์แวร์บางตัวยาวมาก
-              (เช่น "Microsoft Visual C++ 2015-2022 Redistributable (x64)") ล้นได้แม้แค่ 4 คอลัมน์ */}
-          <div className="hidden max-h-[28rem] overflow-auto sm:block">
-            <table className="w-full min-w-[480px] text-sm">
-              <thead className="sticky top-0 bg-card text-xs text-muted-foreground">
-                <tr className="text-left">
-                  <th className="py-1.5 pr-2">ชื่อ</th>
-                  <th className="py-1.5 pr-2">เวอร์ชัน</th>
-                  <th className="py-1.5 pr-2">ผู้พัฒนา</th>
-                  <th className="py-1.5">วันที่ติดตั้ง</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredSoftware.map((s) => (
-                  <tr key={s.id} className={s.isBlacklisted ? "bg-destructive/5" : ""}>
-                    <td className="py-1.5 pr-2">
-                      <span title={s.isBlacklisted ? `ตรงกับคำต้องสงสัย: ${s.matchedTerm}` : undefined}>{s.name}</span>
-                      {s.isBlacklisted && <Badge variant="destructive" className="ml-1.5">ต้องสงสัย</Badge>}
-                    </td>
-                    <td className="py-1.5 pr-2 text-muted-foreground">{s.version ?? "-"}</td>
-                    <td className="py-1.5 pr-2 text-muted-foreground">{s.publisher ?? "-"}</td>
-                    <td className="py-1.5 text-muted-foreground">{s.installDate ?? "-"}</td>
-                  </tr>
-                ))}
-                {software.length === 0 && (
-                  <tr><td colSpan={4} className="py-4 text-center text-muted-foreground">ยังไม่มีข้อมูลซอฟต์แวร์ — รอ full scan ครั้งแรก</td></tr>
-                )}
-                {software.length > 0 && filteredSoftware.length === 0 && (
-                  <tr><td colSpan={4} className="py-4 text-center text-muted-foreground">ไม่พบซอฟต์แวร์ที่ตรงกับ &quot;{softwareQuery}&quot;</td></tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-          {/* การ์ด (<sm) */}
-          <div className="max-h-[28rem] space-y-2 overflow-auto sm:hidden">
-            {software.length === 0 ? (
-              <p className="py-4 text-center text-sm text-muted-foreground">ยังไม่มีข้อมูลซอฟต์แวร์ — รอ full scan ครั้งแรก</p>
-            ) : filteredSoftware.length === 0 ? (
-              <p className="py-4 text-center text-sm text-muted-foreground">ไม่พบซอฟต์แวร์ที่ตรงกับ &quot;{softwareQuery}&quot;</p>
-            ) : (
-              filteredSoftware.map((s) => (
-                <div key={s.id} className={`space-y-1 rounded-xl border border-border p-3 text-sm ${s.isBlacklisted ? "bg-destructive/5" : ""}`}>
-                  <div className="flex items-start justify-between gap-2">
-                    <span className="min-w-0 break-words font-medium">{s.name}</span>
-                    {s.isBlacklisted && <Badge variant="destructive" className="shrink-0">ต้องสงสัย</Badge>}
-                  </div>
-                  <p className="text-xs text-muted-foreground">{s.publisher ?? "-"} {s.version ? `· v${s.version}` : ""}</p>
-                  <p className="text-xs text-muted-foreground">ติดตั้ง {s.installDate ?? "-"}</p>
-                </div>
-              ))
-            )}
-          </div>
-        </CardContent>
-      </Card>
+          <div className="nxag-th" aria-hidden="true"><span>ชื่อ</span><span>เวอร์ชัน</span><span>ผู้พัฒนา</span><span>ติดตั้งเมื่อ</span></div>
+          {sw.shown.map((s) => (
+            <div key={s.id} className="nxag-tr">
+              <span className="h">
+                <b style={{ fontFamily: "inherit" }}>{s.name}</b>
+                {s.isBlacklisted && <span className="nxag-tag crit">ต้องสงสัย{s.matchedTerm ? ` · ตรงกับคำว่า "${s.matchedTerm}"` : ""}</span>}
+              </span>
+              <span className="t m"><span className="lb">เวอร์ชัน</span>{s.version ?? "ไม่ทราบ"}</span>
+              <span className="t"><span className="lb">ผู้พัฒนา</span>{s.publisher ?? "ไม่ทราบ"}</span>
+              <span className="t"><span className="lb">ติดตั้งเมื่อ</span>{installDateLabel(s.installDate)}</span>
+            </div>
+          ))}
+          {sw.filtered.length === 0 && <p className="nxag-none">{software.length === 0 ? "ยังไม่มีข้อมูลซอฟต์แวร์ รอสแกนเต็มครั้งแรก" : `ไม่พบโปรแกรมที่ตรงกับ "${sw.query}"`}</p>}
+          <Foot total={sw.filtered.length} all={software.length} cur={sw.cur} pages={sw.pages} shown={sw.shown.length} setPage={sw.setPage} unit="โปรแกรม"
+            note={software.length === 0 ? undefined : blacklisted > 0 ? `ตรงกับ Blacklist ${blacklisted} โปรแกรม` : "ไม่พบโปรแกรมที่ตรงกับ Blacklist"} />
+        </section>
 
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between gap-3 space-y-0">
-          <CardTitle className="text-sm">Windows Update ({filteredPatches.length}/{patches.length} KB)</CardTitle>
-          <div className="relative w-56">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              value={patchQuery}
-              onChange={(e) => setPatchQuery(e.target.value)}
-              placeholder="ค้นหา KB/คำอธิบาย"
-              className="h-8 pl-8 text-xs"
-            />
-          </div>
-        </CardHeader>
-        <CardContent>
-          <div className="max-h-72 overflow-auto">
-            <table className="w-full min-w-[360px] text-sm">
-              <thead className="sticky top-0 bg-card text-xs text-muted-foreground">
-                <tr className="text-left"><th className="py-1.5 pr-2">KB</th><th className="py-1.5 pr-2">คำอธิบาย</th><th className="py-1.5">วันที่ติดตั้ง</th></tr>
-              </thead>
-              <tbody>
-                {filteredPatches.map((p) => (
-                  <tr key={p.id}>
-                    <td className="py-1.5 pr-2 font-medium">{p.kb}</td>
-                    <td className="py-1.5 pr-2 text-muted-foreground">{p.description ?? "-"}</td>
-                    <td className="py-1.5 text-muted-foreground">{formatDateTime(p.installedOn)}</td>
-                  </tr>
-                ))}
-                {patches.length === 0 && (
-                  <tr><td colSpan={3} className="py-4 text-center text-muted-foreground">ยังไม่มีข้อมูล Windows Update</td></tr>
-                )}
-                {patches.length > 0 && filteredPatches.length === 0 && (
-                  <tr><td colSpan={3} className="py-4 text-center text-muted-foreground">ไม่พบรายการที่ตรงกับ &quot;{patchQuery}&quot;</td></tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </CardContent>
-      </Card>
-    </>
+        <div className="nxag-secs">
+          <section className="nx-card nxag-tbl nxag-ptt" aria-label="Windows Update">
+            <div className="nxag-hd">
+              <h2>Windows Update · {patches.length}</h2>
+              <input className="nxag-in nxag-search" type="search" placeholder="ค้นหา KB / ประเภท" aria-label="ค้นหา KB" value={pt.query} onChange={(e) => pt.setQuery(e.target.value)} />
+            </div>
+            <div className="nxag-th" aria-hidden="true"><span>KB</span><span>ประเภท</span><span>ติดตั้งเมื่อ</span></div>
+            {pt.shown.map((p) => (
+              <div key={p.id} className="nxag-tr">
+                <span className="h"><b>{p.kb}</b></span>
+                <span className="t"><span className="lb">ประเภท</span>{p.description ?? "ไม่ระบุ"}</span>
+                <span className="t"><span className="lb">ติดตั้งเมื่อ</span>{p.installedOnLabel}</span>
+              </div>
+            ))}
+            {pt.filtered.length === 0 && <p className="nxag-none">{patches.length === 0 ? "ยังไม่มีข้อมูล Windows Update" : `ไม่พบรายการที่ตรงกับ "${pt.query}"`}</p>}
+            <Foot total={pt.filtered.length} all={patches.length} cur={pt.cur} pages={pt.pages} shown={pt.shown.length} setPage={pt.setPage} unit="รายการ" />
+          </section>
+
+          <section className="nx-card nxag-tbl nxag-ast" aria-label="โปรแกรมที่เปิดเองตอนเริ่มเครื่อง">
+            <div className="nxag-hd">
+              <h2>เปิดเองตอนเริ่มเครื่อง · {autostarts.length}</h2>
+              <input className="nxag-in nxag-search" type="search" placeholder="ค้นหาชื่อ / คำสั่ง" aria-label="ค้นหาโปรแกรมที่เปิดเอง" value={au.query} onChange={(e) => au.setQuery(e.target.value)} />
+            </div>
+            <div className="nxag-th" aria-hidden="true"><span>ชื่อ</span><span>คำสั่ง</span><span>ตำแหน่ง</span></div>
+            {au.shown.map((a) => (
+              <div key={a.id} className="nxag-tr">
+                <span className="h"><b style={{ fontFamily: "inherit" }}>{a.name ?? "ไม่มีชื่อ"}</b></span>
+                <span className="t m"><span className="lb">คำสั่ง</span>{a.command ?? "ไม่ทราบ"}</span>
+                <span className="t"><span className="lb">ตำแหน่ง</span>{a.location ?? "ไม่ทราบ"}</span>
+              </div>
+            ))}
+            {au.filtered.length === 0 && <p className="nxag-none">{autostarts.length === 0 ? "ไม่มีข้อมูล" : `ไม่พบรายการที่ตรงกับ "${au.query}"`}</p>}
+            <Foot total={au.filtered.length} all={autostarts.length} cur={au.cur} pages={au.pages} shown={au.shown.length} setPage={au.setPage} unit="รายการ" />
+          </section>
+        </div>
+      </div>
+    </div>
   );
 }

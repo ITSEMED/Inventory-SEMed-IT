@@ -1,0 +1,203 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent Device nx แบบ A</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* แบบ A "แฟ้มเครื่อง" — หน้ารายละเอียดของเครื่องหนึ่งเครื่อง (/agent-computers/[deviceId])
+   คนเปิดหน้านี้มาจากรายการเครื่องหรือจากข้อ "ต้องจัดการ" คำถามคือ:
+     1. เครื่องนี้ติดต่อได้ตอนนี้ไหม ข้อมูลสดแค่ไหน         → แถบตัวตน + ชีพจร (รายงานตัว / สแกนเต็ม / บูต / รุ่น Agent / ผู้ใช้)
+     2. ต้องทำอะไรกับเครื่องนี้                              → "ต้องจัดการกับเครื่องนี้" ทุกข้อของเครื่องนี้ในที่เดียว พร้อมสิ่งที่ต้องทำ (เดิมกระจายอยู่ 4 แท็บ)
+     3. ตอนนี้เครื่องทำงานหนักไหม                           → มาตรวัด 4 ตัว: CPU · RAM · ดิสก์ C: · แบต
+     4. ข้างในมีอะไร ลงอะไรไว้ ตั้งค่าความปลอดภัยอย่างไร อะไรเปลี่ยน → แท็บ ฮาร์ดแวร์ · ซอฟต์แวร์ · ความปลอดภัย · การเปลี่ยนแปลง */
+:root { --page-bg: #f3f5f8; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; color-scheme: light; }
+:root.dark { --page-bg: #07080a; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); }
+/*__NX_THEME__*/
+/*__NX_AGENT__*/
+.mk { padding: 14px 16px 40px; }
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; max-width: 1320px; margin: 0 auto 14px; }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); max-width: 74ch; line-height: 1.6; }
+.mk-bar p b { color: var(--nx-text); font-weight: 500; }
+.mk-ctl { display: flex; gap: 8px; flex-wrap: wrap; }
+.mk-frame.on { display: grid; grid-template-columns: 272px minmax(0, 1fr); }
+.mk-side { display: none; }
+.mk-frame.on .mk-side { display: block; border-right: 1px solid var(--nx-line); color: var(--nx-muted); font-size: 13px; padding: 20px; }
+@media (max-width: 900px) { .mk-frame.on { display: block; } .mk-frame.on .mk-side { display: none; } .mk-bar p { display: none; } }
+.mk-bg { background: radial-gradient(70% 380px at 50% 0, var(--nx-halo), transparent 72%); padding: 16px 0 0; }
+.mk-frame.on .mk-bg { padding-left: 24px; }
+
+/*__NXAG4_START__*/
+/* ── หน้ารายละเอียดเครื่อง (/agent-computers/[deviceId]) · แบบ docs/mockups/agent-device-nx-minimal.html ── */
+.nxag-back { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-size: 14px; color: var(--nx-soft); }
+.nxag-back .nxag-ic { transform: rotate(180deg); }
+.nasx .nxag-back:hover { color: var(--nx-text); }
+.nxag-id { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 16px 28px; }
+.nxag-id .who { display: grid; gap: 6px; min-width: 0; }
+.nasx .nxag-id h1 { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; font-family: var(--nx-mono); font-size: clamp(26px, 4cqi, 38px); font-weight: 500; letter-spacing: -0.02em; line-height: 1.15; overflow-wrap: anywhere; }
+.nxag-id h1 .nxag-st { font-family: var(--font-geist), var(--font-noto-thai), sans-serif; font-size: 14.5px; font-weight: 400; letter-spacing: 0; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--nx-line-hi); }
+.nxag-id .who p { font-size: 14.5px; color: var(--nx-soft); overflow-wrap: anywhere; }
+.nxag-id .who p a { color: var(--nx-text); border-bottom: 1px solid var(--nx-line-hi); }
+.nxag-id .nxag-acts { margin: 0; justify-content: flex-end; }
+.nasx .nxag-btn.danger { color: var(--nx-crit); border-color: color-mix(in srgb, var(--nx-crit) 45%, transparent); }
+.nxag-vit { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border: 1px solid var(--nx-line); border-radius: 22px; background: rgb(var(--nx-w) / 0.025); overflow: hidden; }
+.nxag-vit div { display: grid; gap: 2px; align-content: start; padding: 14px 20px; border-left: 1px solid var(--nx-line); min-width: 0; }
+.nxag-vit div:first-child { border-left: 0; }
+.nxag-vit small { font-size: 13px; color: var(--nx-muted); }
+.nxag-vit b { font-size: 15.5px; font-weight: 500; overflow-wrap: anywhere; line-height: 1.35; }
+.nxag-vit span { font-size: 13px; color: var(--c, var(--nx-muted)); }
+
+/* ต้องจัดการกับเครื่องนี้ + มาตรวัด */
+.nxag-dtop { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 20px; align-items: stretch; }
+.nxag-dtop > .nx-card { display: grid; align-content: start; gap: 6px; }
+.nxag-ir { display: grid; grid-template-columns: 10px minmax(0, 1fr); gap: 2px 14px; padding: 11px 0; border-top: 1px solid var(--nx-line); }
+.nxag-ir:first-of-type { border-top: 0; }
+.nxag-ir i { width: 9px; height: 9px; margin-top: 8px; border-radius: 50%; background: var(--nx-crit); box-shadow: 0 0 8px var(--nx-crit); }
+.nxag-ir.warn i { background: var(--nx-warn); box-shadow: none; }
+.nxag-ir b { font-size: 15px; font-weight: 500; }
+.nxag-ir span { grid-column: 2; font-size: 13.5px; color: var(--nx-soft); line-height: 1.5; }
+.nxag-gz { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0; margin: 4px -8px 0; }
+.nxag-gz > div { display: grid; gap: 6px; align-content: start; padding: 14px 8px; border-top: 1px solid var(--nx-line); min-width: 0; }
+.nxag-gz > div:nth-child(-n + 2) { border-top: 0; }
+.nxag-gz small { font-size: 13px; color: var(--nx-muted); }
+.nxag-gz b { font-size: 34px; font-weight: 200; letter-spacing: -0.03em; line-height: 1; font-variant-numeric: tabular-nums; }
+.nxag-gz b em { font-style: normal; font-size: 14px; font-weight: 400; color: var(--nx-soft); letter-spacing: 0; margin-left: 4px; }
+.nxag-gz .nxag-meter { margin: 0; height: 6px; position: relative; overflow: visible; }
+.nxag-gz .nxag-meter i { border-radius: 99px; }
+.nxag-gz .nxag-meter.bad i { background: var(--nx-crit); }
+.nxag-gz .nxag-meter u { position: absolute; top: -4px; width: 2px; height: 14px; background: var(--nx-text); border-radius: 2px; }
+.nxag-gz span { font-size: 13px; color: var(--c, var(--nx-muted)); }
+
+/* แท็บของหน้า + ส่วนเนื้อหา */
+.nxag-tabs { display: flex; flex-wrap: wrap; gap: 6px; padding-bottom: 2px; }
+.nxag-secs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; }
+.nxag-secs > .wide { grid-column: 1 / -1; }
+.nxag-secs > .nx-card { display: grid; gap: 4px; align-content: start; }
+.nxag-kr { display: grid; grid-template-columns: minmax(110px, 0.7fr) minmax(0, 1.3fr); gap: 2px 16px; padding: 9px 0; border-top: 1px solid var(--nx-line); font-size: 14px; align-items: baseline; }
+.nxag-ch + .nxag-kr { border-top: 0; margin-top: 4px; }
+.nxag-kr > span:first-child { color: var(--nx-muted); font-size: 13.5px; }
+.nxag-kr > span:last-child { overflow-wrap: anywhere; line-height: 1.45; }
+.nxag-kr .m { font-family: var(--nx-mono); font-size: 13.5px; }
+.nxag-kr small { display: block; font-size: 13px; color: var(--nx-muted); }
+.nxag-slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; margin-top: 10px; }
+.nxag-slot { display: grid; gap: 2px; padding: 14px 16px; border-radius: 16px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.04); min-width: 0; }
+.nxag-slot.empty { border-style: dashed; background: none; color: var(--nx-muted); }
+.nxag-slot small { font-size: 13px; color: var(--nx-muted); }
+.nxag-slot b { font-size: 20px; font-weight: 300; letter-spacing: -0.01em; }
+.nxag-slot span { font-size: 13px; color: var(--nx-soft); overflow-wrap: anywhere; }
+.nxag-vol { display: grid; gap: 6px; padding: 10px 0; border-top: 1px solid var(--nx-line); font-size: 14px; }
+.nxag-vol p { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 16px; }
+.nxag-vol p span { font-size: 13.5px; color: var(--nx-soft); }
+.nxag-vol .nxag-meter { margin: 0; }
+.nxag-swt :is(.nxag-th, .nxag-tr) { grid-template-columns: minmax(0, 1.7fr) minmax(0, 0.9fr) minmax(0, 1fr) 120px; }
+.nxag-ptt :is(.nxag-th, .nxag-tr) { grid-template-columns: 130px minmax(0, 1fr) 150px; }
+.nxag-ast :is(.nxag-th, .nxag-tr) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) 150px; }
+.nasx div.nxag-tr { min-height: 48px; }
+.nxag-tbl .nxag-hd { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding: 18px 24px 14px; }
+.nxag-tbl .nxag-hd h2 { margin: 0; }
+.nxag-tbl .nxag-hd .nxag-search { flex: 0 1 280px; }
+.nxag-tr .t.m { font-family: var(--nx-mono); font-size: 13.5px; }
+.nxag-day { display: flex; align-items: baseline; gap: 10px; padding: 14px 0 6px; font-size: 13.5px; color: var(--nx-muted); border-top: 1px solid var(--nx-line); }
+.nxag-ch + .nxag-day { border-top: 0; }
+.nxag-day b { font-weight: 500; font-size: 14.5px; color: var(--nx-text); }
+.nxag-evr { display: grid; grid-template-columns: 14px minmax(0, 1fr); gap: 0 12px; padding: 8px 0; align-items: start; }
+.nxag-evr i { width: 9px; height: 9px; margin-top: 7px; border-radius: 50%; background: rgb(var(--nx-w) / 0.3); justify-self: center; }
+.nxag-evr i.warn { background: var(--nx-warn); } .nxag-evr i.crit { background: var(--nx-crit); box-shadow: 0 0 8px var(--nx-crit); }
+.nxag-evr .t { font-size: 14px; color: var(--nx-text); line-height: 1.5; overflow-wrap: anywhere; }
+.nxag-evr .t small { display: block; font-size: 13px; color: var(--nx-muted); }
+
+@container nxag (max-width: 940px) {
+  .nxag-id, .nxag-dtop, .nxag-secs { grid-template-columns: minmax(0, 1fr); }
+  .nxag-id .nxag-acts { justify-content: flex-start; }
+  .nxag-vit { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .nxag-vit div { border-top: 1px solid var(--nx-line); }
+  .nxag-vit div:nth-child(-n + 2) { border-top: 0; }
+  .nxag-vit div:nth-child(odd) { border-left: 0; }
+  .nxag-vit div:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .nxag-tbl .nxag-hd { padding-inline: 20px; }
+}
+@container nxag (max-width: 560px) {
+  .nxag-vit { grid-template-columns: minmax(0, 1fr); }
+  .nxag-vit div { border-left: 0; border-top: 1px solid var(--nx-line) !important; padding: 12px 18px; }
+  .nxag-vit div:first-child { border-top: 0 !important; }
+  .nxag-kr { grid-template-columns: minmax(0, 1fr); }
+  .nxag-id .nxag-acts .nxag-btn { flex: 1 1 100%; }
+  .nxag-tabs .nxag-fc { flex: 1 1 auto; justify-content: center; }
+  .nxag-tbl .nxag-hd .nxag-search { flex-basis: 100%; max-width: none; }
+}
+/*__NXAG4_END__*/
+</style>
+
+<div class="nasx mk">
+  <div class="mk-bar">
+    <p><b style="color:var(--nx-info)">แบบ A</b> · <b>แฟ้มเครื่อง</b> — หน้ารายละเอียดเครื่อง ข้อมูลจริงของ NB-81-22 (7 ต.ค. 2569) · ทุกข้อที่ต้องจัดการกับเครื่องนี้อยู่บนสุดในที่เดียว · <b>กดแท็บเพื่อดูส่วนอื่น</b> · รายการที่ยาวแสดงเฉพาะบางแถวในแบบร่าง</p>
+    <div class="mk-ctl">
+      <div class="nx-seg" role="group" aria-label="โหมดสี"><button type="button" id="m-light" aria-pressed="false">สว่าง</button><button type="button" id="m-dark" aria-pressed="true">มืด</button></div>
+      <div class="nx-seg" role="group" aria-label="กรอบแอป"><button type="button" id="fr" aria-pressed="false">ดูในกรอบแอป (เมนู 272px)</button></div>
+    </div>
+  </div>
+  <div class="mk-frame" id="frame">
+    <aside class="mk-side" aria-hidden="true">แถบเมนูของแอป<br>(กว้าง 272px)</aside>
+    <div class="mk-bg"><div class="nxag"><div class="nxag-wrap" id="page"></div></div></div>
+  </div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id),R=document.documentElement;
+const IC='<svg class="nxag-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
+let tab="ov",first=true;
+const kr=(k,v,cls)=>'<div class="nxag-kr"><span>'+k+'</span><span'+(cls?' class="'+cls+'"':'')+'>'+v+'</span></div>';
+const TABS=[["ov","ภาพรวม"],["hw","ฮาร์ดแวร์"],["sw","ซอฟต์แวร์ 14"],["sec","ความปลอดภัย"],["cg","การเปลี่ยนแปลง 10"]];
+const head='<a class="nxag-back" href="#">'+IC+'รายการเครื่อง</a>'
+ +'<header class="nxag-id"><div class="who"><h1>NB-81-22<span class="nxag-st">เงียบ 2 วัน</span></h1><p>ASUS VivoBook X515DAP · โน้ตบุ๊ก · ผูกกับทะเบียน <a href="#">18101022 NB-81-22</a> (ยืนยันโดยคน)</p></div>'
+ +'<div class="nxag-acts"><button type="button" class="nxag-btn">ขอสแกนข้อมูลล่าสุด</button><button type="button" class="nxag-btn">รีเซ็ต token</button><button type="button" class="nxag-btn danger">ลบเครื่อง</button></div></header>'
+ +'<section class="nxag-vit" aria-label="ชีพจรของเครื่อง"><div><small>รายงานตัวล่าสุด</small><b>2 วันที่แล้ว</b><span>5 ต.ค. 2569 12:26 น.</span></div><div><small>สแกนเต็มล่าสุด</small><b>2 วันที่แล้ว</b><span>5 ต.ค. 2569 08:53 น.</span></div><div><small>เปิดเครื่องต่อเนื่อง</small><b>23 วัน</b><span style="--c:var(--nx-warn)">ค้างรีสตาร์ตหลังอัปเดต</span></div><div><small>รุ่น Agent</small><b>1.7.4</b><span>รุ่นล่าสุด · เห็นครั้งแรก 26 วันก่อน</span></div><div><small>ผู้ใช้ที่ล็อกอิน</small><b>NB-81-22\\NB-81-22</b><span>WORKGROUP · ไม่ได้ join โดเมน</span></div></section>';
+const todo='<section class="nx-card"><div class="nxag-ch"><h2>ต้องจัดการกับเครื่องนี้</h2><span>4 ข้อ · ข้อมูลวางแผน 2 ข้อ</span></div>'
+ +'<div class="nxag-ir"><i></i><b>ไม่มี EDR ติดตั้ง</b><span>Windows เห็นเฉพาะ Windows Defender · ติดตั้ง Sangfor ให้เครื่องนี้</span></div>'
+ +'<div class="nxag-ir"><i></i><b>Office ไม่แท้</b><span>Office 16 ProPlus (Retail) · ตรวจคีย์และเปิดใช้งานให้ถูกต้อง</span></div>'
+ +'<div class="nxag-ir warn"><i></i><b>Windows หมดการสนับสนุน</b><span>Windows 10 Home Single Language 22H2 · วางแผนอัปเกรดหรือเปลี่ยนเครื่อง</span></div>'
+ +'<div class="nxag-ir warn"><i></i><b>ค้างรีสตาร์ต</b><span>เปิดเครื่องต่อเนื่อง 23 วัน มีอัปเดตรอรีสตาร์ต · แจ้งผู้ใช้ให้รีสตาร์ต</span></div>'
+ +'<p class="nxag-okline" style="margin-top:8px;padding-top:12px;border-top:1px solid var(--nx-line)">ผ่าน: แพตช์ล่าสุด 22 วันก่อน · Agent รุ่นล่าสุด · ไม่พบซอฟต์แวร์ต้องสงสัย · Windows แท้</p></section>';
+const gz='<section class="nx-card"><div class="nxag-ch"><h2>ตอนสแกนล่าสุด</h2><span>2 วันที่แล้ว</span></div><div class="nxag-gz">'
+ +'<div><small>CPU ที่ใช้</small><b>10<em>%</em></b><span class="nxag-meter" role="img" aria-label="CPU 10%"><i style="width:10%"></i></span><span>Ryzen 3 3250U · 2 คอร์ 4 เธรด</span></div>'
+ +'<div><small>RAM ที่ใช้</small><b>73<em>% ของ 4 GB</em></b><span class="nxag-meter" role="img" aria-label="RAM 73%"><i style="width:73%"></i></span><span style="--c:var(--nx-crit)">RAM ต่ำกว่าเกณฑ์ 8 GB</span></div>'
+ +'<div><small>ดิสก์ C: ที่ใช้</small><b>49<em>จาก 476 GB</em></b><span class="nxag-meter" role="img" aria-label="ดิสก์ 10%"><i style="width:10.3%"></i></span><span>ว่าง 427 GB · สุขภาพดิสก์ปกติ</span></div>'
+ +'<div><small>สุขภาพแบตเตอรี่</small><b>66<em>%</em></b><span class="nxag-meter bad" role="img" aria-label="สุขภาพแบต 66% เกณฑ์ 70%"><i style="width:66%"></i><u style="left:70%"></u></span><span style="--c:var(--nx-crit)">ต่ำกว่าเกณฑ์ 70% · ชาร์จแล้ว 105 รอบ</span></div></div></section>';
+function overview(){return '<div class="nxag-dtop">'+todo+gz+'</div><div class="nxag-secs">'
+ +'<section class="nx-card"><div class="nxag-ch"><h2>สเปกโดยย่อ</h2><span>รายละเอียดอยู่ในแท็บฮาร์ดแวร์</span></div>'+kr("CPU","AMD Ryzen 3 3250U with Radeon Graphics")+kr("RAM","4 GB · ใช้ 1 จาก 2 ช่อง")+kr("ที่เก็บข้อมูล","477 GB · KINGSTON OM8PCP3512F-AB")+kr("การ์ดจอ","AMD Radeon(TM) Graphics")+kr("Serial","MAN0CV05W036418","m")+'</section>'
+ +'<section class="nx-card"><div class="nxag-ch"><h2>ระบบและเครือข่าย</h2><span></span></div>'+kr("Windows","Windows 10 Home Single Language 22H2<small>build 19045.6456 · ติดตั้งเมื่อ 25 วันก่อน</small>")+kr("แพตช์ล่าสุด","KB5071982<small>15 ก.ย. 2569 · ติดตั้งแล้ว 9 รายการ</small>")+kr("IP","192.168.0.101 · DHCP","m")+kr("MAC","90:E8:68:E8:01:47","m")+kr("การเชื่อมต่อ","Wi-Fi · 72 Mbps")+'</section></div>'}
+function hardware(){return '<div class="nxag-secs">'
+ +'<section class="nx-card"><div class="nxag-ch"><h2>ตัวเครื่อง</h2><span>ASUSTeK COMPUTER INC.</span></div>'+kr("รุ่น","VivoBook_ASUSLaptop X515DAP_M515DA")+kr("ประเภท","โน้ตบุ๊ก (Laptop)")+kr("Serial เครื่อง","MAN0CV05W036418","m")+kr("Mainboard","ASUSTeK X515DAP")+kr("Serial Mainboard","MA40NBCV0029PHMB","m")+kr("BIOS","American Megatrends X515DAP.306<small>29 มี.ค. 2564</small>")+'<div class="nxag-acts"><button type="button" class="nxag-btn">แก้ Serial ที่ BIOS ไม่รายงาน</button></div></section>'
+ +'<section class="nx-card"><div class="nxag-ch"><h2>CPU และการ์ดจอ</h2><span></span></div>'+kr("CPU","AMD Ryzen 3 3250U with Radeon Graphics")+kr("คอร์ / เธรด","2 / 4<small>จำนวนคอร์อาจนับต่ำกว่าจริงบน CPU รุ่นใหม่</small>")+kr("สัญญาณนาฬิกา","2,600 MHz · Socket FP5 · แคช L3 4 MB")+kr("อุณหภูมิ CPU","อ่านไม่ได้บนเครื่องนี้")+kr("การ์ดจอ","ASUS · AMD Radeon(TM) Graphics<small>VRAM 0.5 GB · driver 27.20.11044.5003</small>")+kr("จอ","BOE (จอในตัว)")+'</section>'
+ +'<section class="nx-card wide"><div class="nxag-ch"><h2>RAM · 4 GB</h2><span>ใช้ 1 จาก 2 ช่อง · เพิ่มได้อีก 1 แถว</span></div><div class="nxag-slots"><div class="nxag-slot"><small>DIMM 0</small><b>4 GB</b><span>Micron · 3200 MHz</span><span class="nxag-mono">4ATF51264HZ-3G2J1</span></div><div class="nxag-slot empty"><small>ช่องที่ 2</small><b>ว่าง</b><span>ใส่เพิ่มได้</span></div></div></section>'
+ +'<section class="nx-card"><div class="nxag-ch"><h2>ดิสก์ · 1 ลูก 477 GB</h2><span></span></div>'+kr("รุ่น","KINGSTON OM8PCP3512F-AB<small>SSD · SCSI · GPT · firmware ECFK52.3</small>")+kr("สุขภาพ",'<span class="nxag-tag">ปกติ</span><small>46°C · ชั่วโมงใช้งานและการสึกหรออ่านไม่ได้</small>')+kr("Serial","0026_B768_4A08_3455.","m")+'<div class="nxag-vol"><p><b style="font-weight:500">C:</b><span>ใช้ 49 จาก 476 GB · ว่าง 427 GB · NTFS</span></p><span class="nxag-meter" role="img" aria-label="ใช้ 10%"><i style="width:10.3%"></i></span></div></section>'
+ +'<section class="nx-card"><div class="nxag-ch"><h2>แบตเตอรี่</h2><span>สถานะการชาร์จไม่ทราบ</span></div>'+kr("สุขภาพ",'<span class="nxag-tag crit">66% ต่ำกว่าเกณฑ์ 70%</span>')+kr("ประจุตอนสแกน","24%")+kr("ความจุ","24.4 จาก 37.1 Wh ที่ออกแบบไว้")+kr("รอบชาร์จ","105 รอบ")+'</section>'
+ +'<section class="nx-card"><div class="nxag-ch"><h2>เครือข่าย · 1 adapter</h2><span></span></div>'+kr("Realtek 8821CE Wireless LAN 802.11ac",'<span class="nxag-tag">ใช้งานหลัก</span><small>Wireless · 72 Mbps · DHCP</small>')+kr("IP","192.168.0.101","m")+kr("MAC","90:E8:68:E8:01:47","m")+'</section>'
+ +'<section class="nx-card"><div class="nxag-ch"><h2>อุปกรณ์ต่อพ่วง · 10</h2><span>เครื่องพิมพ์ 8 · อื่น ๆ 2</span></div>'+kr("เครื่องพิมพ์","Canon LBP6030/6040/6018L<small>USB001</small>")+kr("เครื่องพิมพ์","TSC TTP-244 Pro<small>USB002</small>")+kr("สแกนเนอร์","HP ScanJet Flow N7000 snw1")+kr("USB","USB Composite Device")+'<div class="nxag-acts"><button type="button" class="nxag-btn">แสดงอีก 6 รายการ (เครื่องพิมพ์เสมือน)</button></div></section></div>'}
+const SW=[["Foxit PDF Editor","11.1.0.52543","Foxit Software Inc.","11 ก.ย. 2569"],["Google Chrome","153.0.8010.37","Google LLC","11 ก.ย. 2569"],["Microsoft Edge","153.0.4234.32","Microsoft Corporation","15 ก.ย. 2569"],["Microsoft Edge WebView2 Runtime","153.0.4234.32","Microsoft Corporation","15 ก.ย. 2569"],["Microsoft Office Professional Plus 2016 - th-th","16.0.19029.20208","Microsoft Corporation","ไม่ทราบ"],["Microsoft Teams Meeting Add-in for Microsoft Office","1.26.21803","Microsoft","11 ก.ย. 2569"],["Microsoft Update Health Tools","3.74.0.0","Microsoft Corporation","11 ก.ย. 2569"],["Office 16 Click-to-Run Extensibility Component","16.0.19029.20208","Microsoft Corporation","11 ก.ย. 2569"]];
+const PT=[["KB5071982","Security Update","15 ก.ย. 2569"],["KB5071959","Security Update","15 ก.ย. 2569"],["KB5066130","Update","11 ก.ย. 2569"],["KB5066790","Security Update","11 ก.ย. 2569"],["KB5066135","Update","11 ก.ย. 2569"]];
+function software(){return '<section class="nx-card nxag-tbl nxag-swt"><div class="nxag-hd"><h2>โปรแกรมที่ติดตั้ง · 14</h2><input class="nxag-in nxag-search" type="search" placeholder="ค้นหาชื่อ / ผู้พัฒนา" aria-label="ค้นหาโปรแกรม"></div><div class="nxag-th" aria-hidden="true"><span>ชื่อ</span><span>เวอร์ชัน</span><span>ผู้พัฒนา</span><span>ติดตั้งเมื่อ</span></div>'
+ +SW.map(s=>'<div class="nxag-tr"><span class="h" style="grid-column:1"><b style="font-family:inherit;font-weight:500">'+s[0]+'</b></span><span class="t m"><span class="lb">เวอร์ชัน</span>'+s[1]+'</span><span class="t"><span class="lb">ผู้พัฒนา</span>'+s[2]+'</span><span class="t"><span class="lb">ติดตั้งเมื่อ</span>'+s[3]+'</span></div>').join("")+'<div class="nxag-foot"><span>แบบร่างแสดง 8 จาก 14 โปรแกรม · ไม่พบโปรแกรมที่ตรงกับ Blacklist</span></div></section>'
+ +'<div class="nxag-secs"><section class="nx-card nxag-tbl nxag-ptt"><div class="nxag-hd"><h2>Windows Update · 9</h2><input class="nxag-in nxag-search" type="search" placeholder="ค้นหา KB" aria-label="ค้นหา KB"></div><div class="nxag-th" aria-hidden="true"><span>KB</span><span>ประเภท</span><span>ติดตั้งเมื่อ</span></div>'
+ +PT.map(p=>'<div class="nxag-tr"><span class="h" style="grid-column:1"><b>'+p[0]+'</b></span><span class="t">'+p[1]+'</span><span class="t">'+p[2]+'</span></div>').join("")+'<div class="nxag-foot"><span>แบบร่างแสดง 5 จาก 9 รายการ</span></div></section>'
+ +'<section class="nx-card nxag-tbl nxag-ast"><div class="nxag-hd"><h2>เปิดเองตอนเริ่มเครื่อง · 500</h2><input class="nxag-in nxag-search" type="search" placeholder="ค้นหาชื่อ / คำสั่ง" aria-label="ค้นหาโปรแกรมที่เปิดเอง"></div><div class="nxag-th" aria-hidden="true"><span>ชื่อ</span><span>คำสั่ง</span><span>ตำแหน่ง</span></div>'
+ +[["SecurityHealth","%windir%\\system32\\SecurityHealthSystray.exe","HKLM Run"],["CNAP3 Launcher","C:\\Program Files\\Canon\\CNAP3LAK.EXE","HKLM Run"],["Seagull Drivers","ssdal_nc.exe startup","HKLM Run"],["PSDrive","C:\\Program Files\\PSDrive\\psdrive.exe","HKLM Run"]].map(a=>'<div class="nxag-tr"><span class="h" style="grid-column:1"><b style="font-family:inherit;font-weight:500">'+a[0]+'</b></span><span class="t m"><span class="lb">คำสั่ง</span>'+a[1]+'</span><span class="t"><span class="lb">ตำแหน่ง</span>'+a[2]+'</span></div>').join("")+'<div class="nxag-foot"><span>แสดง 1–4 จาก 500 (คำสั่งเป็นตัวอย่าง) · หน้าละ 25</span><div><button type="button" class="nxag-btn" disabled>ก่อนหน้า</button><button type="button" class="nxag-btn">ถัดไป</button></div></div></section></div>'}
+function security(){return '<div class="nxag-secs">'
+ +'<section class="nx-card"><div class="nxag-ch"><h2>โปรแกรมป้องกัน</h2><span></span></div>'+kr("EDR ที่ระบบรู้จัก",'<span class="nxag-tag crit">ไม่พบ</span>')+kr("Windows Security Center เห็น","Windows Defender<small>ถามตรงจาก Windows เชื่อถือได้กว่าการเทียบชื่อโปรแกรม</small>")+kr("Windows Defender",'<span class="nxag-tag">เปิด · ฐานข้อมูลล่าสุด</span>')+kr("Firewall",'<span class="nxag-tag">เปิด</span>')+'</section>'
+ +'<section class="nx-card"><div class="nxag-ch"><h2>ลิขสิทธิ์</h2><span></span></div>'+kr("Windows",'<span class="nxag-tag">แท้</span><small>OEM:DM · มีคีย์บางส่วนบันทึกไว้</small>')+kr("Office",'<span class="nxag-tag crit">ไม่แท้</span><small>Office 16 ProPlus · Retail · มีคีย์บางส่วนบันทึกไว้</small>')+'</section>'
+ +'<section class="nx-card"><div class="nxag-ch"><h2>การป้องกันระดับเครื่อง</h2><span></span></div>'+kr("TPM",'<span class="nxag-tag">มี · รุ่น 2.0</span>')+kr("Secure Boot",'<span class="nxag-tag">เปิด</span>')+kr("BitLocker",'<span class="nxag-tag mute">ไม่ได้เข้ารหัส (FullyDecrypted)</span><small>Windows Home ไม่มี BitLocker เต็มรูปแบบ</small>')+'</section>'
+ +'<section class="nx-card"><div class="nxag-ch"><h2>ผู้ดูแลเครื่อง (Local Administrators) · 2</h2><span></span></div>'+kr("NB-81-22\\Administrator","Local","")+kr("NB-81-22\\NB-81-22","Local · บัญชีที่ล็อกอินอยู่","")+'</section></div>'}
+function changes(){const ev=(tone,t,s)=>'<div class="nxag-evr"><i class="'+tone+'"></i><span class="t">'+t+'<small>'+s+'</small></span></div>';
+ return '<section class="nx-card"><div class="nxag-ch"><h2>การเปลี่ยนแปลงของเครื่องนี้ · 90 วันล่าสุด</h2><span>10 รายการ</span></div>'
+ +'<p class="nxag-day"><b>2 วันก่อน</b>5 ต.ค. 2569 · 2 รายการ</p>'+ev("","ติดตั้งแพตช์ใหม่: KB5071982","ทั่วไป · แพตช์ Windows")+ev("warn","ตรวจสอบการ์ดจอในทะเบียน — agent เห็น: AMD Radeon(TM) Graphics · ในทะเบียนมี: Microsoft Basic Display Adapter","ควรตรวจสอบ · ฮาร์ดแวร์ (การ์ดจอ) · เกิดซ้ำ 2 ครั้ง")
+ +'<p class="nxag-day"><b>22 วันก่อน</b>15 ก.ย. 2569 · 4 รายการ</p>'+ev("","ติดตั้งแพตช์ใหม่: KB5066790","ทั่วไป · แพตช์ Windows")+ev("","ลงซอฟต์แวร์ใหม่ 5 รายการ: PrintAgent 2.1.2 และอื่น ๆ","ทั่วไป · ลงซอฟต์แวร์")+ev("","ถอนซอฟต์แวร์ 4 รายการ: Update for Windows 10 for x64-based Systems (KB5001716) และอื่น ๆ","ทั่วไป · ถอนซอฟต์แวร์")+ev("warn","ดิสก์ถูกถอดออก (serial: 040165dc90a8c6fca1bd)","ควรตรวจสอบ · ฮาร์ดแวร์ (ดิสก์)")
+ +'<p class="nxag-day"><b>26 วันก่อน</b>11 ก.ย. 2569 · 3 รายการ · วันที่เห็นเครื่องครั้งแรก</p>'+ev("","พบ Storage ใหม่ เพิ่มลงทะเบียนชิ้นส่วนอัตโนมัติ: KINGSTON OM8PCP3512F-AB","ทั่วไป · ฮาร์ดแวร์ (ดิสก์)")+ev("","พบการ์ดจอใหม่ เพิ่มลงทะเบียนชิ้นส่วนอัตโนมัติ: Microsoft Basic Display Adapter","ทั่วไป · ฮาร์ดแวร์ (การ์ดจอ)")+ev("","พบ CPU ใหม่ เพิ่มลงทะเบียนชิ้นส่วนอัตโนมัติ: AMD Ryzen 3 3250U with Radeon Graphics","ทั่วไป · ฮาร์ดแวร์ (CPU)")+'</section>'}
+const VIEW={ov:overview,hw:hardware,sw:software,sec:security,cg:changes};
+function render(){const y=window.scrollY,p=$("page");p.classList.toggle("nx-enter",first);
+ p.innerHTML=head+'<div class="nxag-tabs" role="tablist" aria-label="ส่วนของหน้า">'+TABS.map(t=>'<button type="button" role="tab" class="nxag-fc" data-tab="'+t[0]+'" aria-pressed="'+(tab===t[0])+'" aria-selected="'+(tab===t[0])+'">'+t[1].replace(/ (\d+)$/,'<i>$1</i>')+'</button>').join("")+'</div>'+VIEW[tab]();
+ if(!first)window.scrollTo(0,y);first=false}
+$("page").addEventListener("click",e=>{const b=e.target.closest("[data-tab]");if(b){tab=b.dataset.tab;render();return}if(e.target.closest("a"))e.preventDefault()});
+const setMode=dark=>{R.classList.toggle("dark",dark);$("m-dark").setAttribute("aria-pressed",dark);$("m-light").setAttribute("aria-pressed",!dark)};
+$("m-dark").onclick=()=>setMode(true);$("m-light").onclick=()=>setMode(false);
+$("fr").onclick=()=>{const on=$("frame").classList.toggle("on");$("fr").setAttribute("aria-pressed",on)};
+setMode(true);render();
+</script>

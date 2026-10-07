@@ -3,8 +3,6 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Trash2 } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { deleteAgentDevice } from "@/lib/actions/agent-computers";
 
@@ -29,9 +27,7 @@ export function DeleteDeviceButton({ deviceId, hostname }: { deviceId: number; h
 
   return (
     <>
-      <Button variant="outline" size="sm" className="gap-1.5 text-xs text-destructive hover:bg-destructive/10" onClick={() => setOpen(true)}>
-        <Trash2 className="h-3.5 w-3.5" /> ลบเครื่องนี้
-      </Button>
+      <button type="button" className="nxag-btn danger" onClick={() => setOpen(true)}>ลบเครื่อง</button>
       <ConfirmDialog
         open={open}
         onOpenChange={setOpen}

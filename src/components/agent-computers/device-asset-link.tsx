@@ -1,8 +1,6 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Check, Link2, Unlink } from "lucide-react";
-import { cn } from "@/lib/utils";
 import { linkAgentDeviceToAsset, unlinkAgentDeviceFromAsset } from "@/lib/actions/agent-computers";
 import type { AssetLinkSuggestion } from "@/lib/agent-computers/asset-link";
 import { AssetPicker, type AssetHit } from "@/components/agent-computers/asset-picker";
@@ -12,98 +10,60 @@ const CONFIDENCE_LABEL: Record<AssetLinkSuggestion["confidence"], string> = {
   medium: "น่าจะใช่",
   low: "อาจจะใช่",
 };
-const CONFIDENCE_CLASS: Record<AssetLinkSuggestion["confidence"], string> = {
-  high: "border-active/40 bg-active/5",
-  medium: "border-primary/30 bg-primary/5",
-  low: "border-border bg-muted/30",
-};
+const CONFIDENCE_TONE: Record<AssetLinkSuggestion["confidence"], string> = { high: "", medium: "warn", low: "mute" };
 
-export function DeviceAssetLink({
-  deviceId,
-  linkedAsset,
-  linkedVia,
-  suggestions = [],
-}: {
-  deviceId: number;
-  linkedAsset: { id: number; assetId: string; deviceName: string | null } | null;
-  linkedVia: string | null;
-  suggestions?: AssetLinkSuggestion[];
-}) {
-  const [pending, startTransition] = useTransition();
+/** ปุ่ม "ถอนการผูก" ข้างชื่อเครื่องในทะเบียน (หัวหน้าของหน้ารายละเอียดเครื่อง) */
+export function DeviceUnlinkButton({ deviceId }: { deviceId: number }) {
+  const [pending, start] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <>
+      <button
+        type="button" className="nxag-linkbtn" disabled={pending}
+        onClick={() => start(async () => {
+          const r = await unlinkAgentDeviceFromAsset(deviceId);
+          setError(r.ok ? null : r.error ?? "ถอนไม่สำเร็จ");
+        })}
+      >
+        {pending ? "กำลังถอน…" : "ถอนการผูก"}
+      </button>
+      {error && <span className="nxag-err" role="alert">{error}</span>}
+    </>
+  );
+}
+
+/** การ์ดผูกเครื่องกับทะเบียน — แสดงเมื่อเครื่องยังไม่ผูก: เครื่องที่ระบบเสนอ (กดยืนยัน) หรือค้นหาเอง */
+export function DeviceAssetLink({ deviceId, suggestions = [] }: { deviceId: number; suggestions?: AssetLinkSuggestion[] }) {
+  const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
-  function handlePick(asset: AssetHit) {
+  function handlePick(asset: Pick<AssetHit, "id">) {
     setError(null);
-    startTransition(async () => {
+    start(async () => {
       const r = await linkAgentDeviceToAsset(deviceId, asset.id);
       if (!r.ok) setError(r.error ?? "ผูกไม่สำเร็จ");
     });
   }
 
-  function handleUnlink() {
-    setError(null);
-    startTransition(async () => {
-      const r = await unlinkAgentDeviceFromAsset(deviceId);
-      if (!r.ok) setError(r.error ?? "ถอนไม่สำเร็จ");
-    });
-  }
-
-  if (linkedAsset) {
-    return (
-      <div className="space-y-1.5 text-sm">
-        <div className="flex items-center justify-between">
-          <a href={`/assets/item/${linkedAsset.assetId}`} className="flex items-center gap-1.5 font-medium text-primary hover:underline">
-            <Link2 className="h-3.5 w-3.5" /> {linkedAsset.assetId} {linkedAsset.deviceName ?? ""}
-          </a>
-          <button
-            type="button"
-            onClick={handleUnlink}
-            disabled={pending}
-            className={cn("flex items-center gap-1 text-xs text-muted-foreground hover:text-destructive", pending && "opacity-50")}
-          >
-            <Unlink className="h-3 w-3" /> ถอนการผูก
-          </button>
-        </div>
-        <p className="text-2xs text-muted-foreground">
-          {linkedVia === "auto_serial" ? "จับคู่อัตโนมัติ (serial ตรงกัน)" : "ยืนยันโดยคน"} — ถ้าเครื่องนี้ยังไม่ track RAM ผ่าน BOM ช่อง RAM ในทะเบียนจะอัปเดตอัตโนมัติตามที่ agent ตรวจพบจริงทุกรอบสแกน (ถ้า track ผ่าน BOM แล้วให้แก้ผ่านหน้า BOM แทน)
-        </p>
-        {error && <p className="text-xs text-destructive">{error}</p>}
-      </div>
-    );
-  }
-
   return (
-    <div className="space-y-3">
-      {suggestions.length > 0 && (
-        <div className="space-y-1.5">
-          <p className="text-xs text-muted-foreground">เครื่องที่น่าจะใช่ — กดยืนยันถ้าถูกต้อง</p>
-          {suggestions.map((s) => (
-            <div key={s.assetId} className={cn("flex items-center justify-between rounded-lg border px-3 py-2 text-sm", CONFIDENCE_CLASS[s.confidence])}>
-              <div>
-                <p className="font-medium">{s.assetCode} <span className="font-normal text-muted-foreground">{s.deviceName ?? ""}</span></p>
-                <p className="text-xs text-muted-foreground">{CONFIDENCE_LABEL[s.confidence]} — {s.reason}</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => handlePick({ id: s.assetId, assetId: s.assetCode, label: s.deviceName ?? "", serialNo: s.serialNo })}
-                disabled={pending}
-                className="shrink-0 rounded-lg border border-primary/30 bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary hover:bg-primary/20 disabled:opacity-50"
-              >
-                ใช่เครื่องนี้
-              </button>
-            </div>
-          ))}
+    // z-index: รายการของช่องค้นหาต้องลอยทับการ์ดที่ตามมา
+    <section className="nx-card" style={{ zIndex: 20 }} aria-label="ผูกกับทะเบียนอุปกรณ์">
+      <div className="nxag-ch"><h2>ยังไม่ผูกกับทะเบียนอุปกรณ์</h2><span>ผูกแล้วสเปกในทะเบียนจะอัปเดตตามที่ Agent เห็น</span></div>
+      {suggestions.map((s) => (
+        <div key={s.assetId} className="nxag-sug">
+          <div>
+            <b>{s.assetCode}</b>
+            <span>{s.deviceName ?? "ไม่มีชื่อเครื่อง"}</span>{" "}
+            <span className={`nxag-tag ${CONFIDENCE_TONE[s.confidence]}`} style={{ whiteSpace: "normal" }}>{CONFIDENCE_LABEL[s.confidence]} — {s.reason}</span>
+          </div>
+          <button type="button" className="nxag-btn" disabled={pending} onClick={() => handlePick({ id: s.assetId })}>ใช่เครื่องนี้</button>
         </div>
-      )}
-      <div className="space-y-1.5">
-        <p className="text-xs text-muted-foreground">{suggestions.length > 0 ? "หรือค้นหาเอง" : "ค้นหา asset เอง"}</p>
-        <AssetPicker onPick={handlePick} />
+      ))}
+      <div style={{ maxWidth: 420, marginTop: suggestions.length ? 12 : 8 }}>
+        <AssetPicker onPick={handlePick} placeholder={suggestions.length > 0 ? "หรือค้นหาเครื่องอื่นในทะเบียน…" : "ค้นหารหัส / ชื่อเครื่อง / serial…"} triggerClassName="nxag-pick-btn" />
       </div>
-      <p className="text-2xs text-muted-foreground">
-        <Check className="mr-1 inline h-3 w-3" /> เครื่องนี้ยังไม่ได้ผูกกับ Asset ในทะเบียน
-      </p>
-      {error && <p className="text-xs text-destructive">{error}</p>}
-      {pending && <p className="text-xs text-muted-foreground">กำลังผูก...</p>}
-    </div>
+      {pending && <p className="nx-note" role="status">กำลังผูก…</p>}
+      {error && <p className="nxag-err" role="alert">{error}</p>}
+    </section>
   );
 }

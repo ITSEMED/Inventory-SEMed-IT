@@ -2,8 +2,6 @@
 
 import { useTransition } from "react";
 import { toast } from "sonner";
-import { RefreshCw } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { requestFullScan } from "@/lib/actions/agent-computers";
 
 /**
@@ -23,8 +21,6 @@ export function RequestFullScanButton({ deviceId }: { deviceId: number }) {
   }
 
   return (
-    <Button variant="outline" size="sm" className="gap-1.5 text-xs" onClick={onClick} disabled={pending}>
-      <RefreshCw className={`h-3.5 w-3.5 ${pending ? "animate-spin" : ""}`} /> ขอสแกนข้อมูลล่าสุด
-    </Button>
+    <button type="button" className="nxag-btn" onClick={onClick} disabled={pending}>{pending ? "กำลังส่งคำขอ…" : "ขอสแกนข้อมูลล่าสุด"}</button>
   );
 }

@@ -1,15 +1,11 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Pencil, X, Check } from "lucide-react";
-import { Field } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
 import { updateAgentDeviceSerial } from "@/lib/actions/agent-computers";
 
 /**
- * Serial เครื่อง/mainboard เดี๋ยวเดียวก็หายได้ตอน full-scan รอบถัดไป ถ้า agent อ่านไม่ได้แล้วส่ง null มา
- * ซึ่งฝั่ง API เขียนกันไว้แล้วว่าจะไม่เขียนทับค่าที่กรอกเองทิ้ง (ดู full-scan/route.ts) — ฟอร์มนี้แค่รับ input
+ * Serial เครื่อง/mainboard เดี๋ยวเดียวก็หายได้ตอน full-scan รอบถัดไป ถ้า agent อ่านไม่ได้แล้วเขียนทับ
+ * ซึ่งฝั่ง API เขียนกันไว้แล้วว่าจะไม่เขียนทับค่าที่กรอกเองทิ้ง (ดู full-scan/route.ts)
  */
 export function DeviceSerialForm({
   deviceId,
@@ -28,17 +24,14 @@ export function DeviceSerialForm({
 
   if (!editing) {
     return (
-      <button
-        type="button"
-        onClick={() => setEditing(true)}
-        className="inline-flex items-center gap-1 text-2xs text-muted-foreground underline decoration-dotted hover:text-foreground"
-      >
-        <Pencil className="h-3 w-3" /> แก้ serial
-      </button>
+      <div className="nxag-acts">
+        <button type="button" className="nxag-btn" onClick={() => setEditing(true)}>แก้ Serial ที่ BIOS ไม่รายงาน</button>
+      </div>
     );
   }
 
-  function handleSave() {
+  function handleSave(e: React.FormEvent) {
+    e.preventDefault();
     startTransition(async () => {
       const res = await updateAgentDeviceSerial(deviceId, { serialNo: serial, baseboardSerial: boardSerial });
       if (!res.ok) { setError(res.error ?? "บันทึกไม่สำเร็จ"); return; }
@@ -48,20 +41,22 @@ export function DeviceSerialForm({
   }
 
   return (
-    <div className="col-span-full space-y-2 rounded-lg border border-border bg-muted/30 p-3">
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-        <Field label="Serial เครื่อง">
-          <Input value={serial} onChange={(e) => setSerial(e.target.value)} placeholder="กรอกเอง เช่น จากสติกเกอร์ตัวเครื่อง" />
-        </Field>
-        <Field label="Serial Mainboard">
-          <Input value={boardSerial} onChange={(e) => setBoardSerial(e.target.value)} placeholder="กรอกเอง เช่น จากสติกเกอร์บอร์ด" />
-        </Field>
+    <form className="nxag-edit" onSubmit={handleSave} noValidate>
+      <div className="nxag-flds">
+        <div className="nxag-fld">
+          <label htmlFor="nxag-serial">Serial เครื่อง</label>
+          <input id="nxag-serial" className="nxag-in sq" value={serial} onChange={(e) => setSerial(e.target.value)} placeholder="จากสติกเกอร์ตัวเครื่อง" />
+        </div>
+        <div className="nxag-fld">
+          <label htmlFor="nxag-board-serial">Serial Mainboard</label>
+          <input id="nxag-board-serial" className="nxag-in sq" value={boardSerial} onChange={(e) => setBoardSerial(e.target.value)} placeholder="จากสติกเกอร์บอร์ด" />
+        </div>
       </div>
-      {error && <p className="text-xs text-destructive">{error}</p>}
-      <div className="flex items-center gap-2">
-        <Button size="sm" onClick={handleSave} disabled={isPending}><Check className="h-3.5 w-3.5" /> บันทึก</Button>
-        <Button size="sm" variant="outline" onClick={() => setEditing(false)} disabled={isPending}><X className="h-3.5 w-3.5" /> ยกเลิก</Button>
+      {error && <p className="nxag-err" role="alert">{error}</p>}
+      <div className="nxag-acts" style={{ margin: 0 }}>
+        <button type="submit" className="nxag-btn pri" disabled={isPending}>{isPending ? "กำลังบันทึก…" : "บันทึก Serial"}</button>
+        <button type="button" className="nxag-btn" onClick={() => setEditing(false)} disabled={isPending}>ยกเลิก</button>
       </div>
-    </div>
+    </form>
   );
 }
