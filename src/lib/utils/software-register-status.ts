@@ -4,13 +4,9 @@
  */
 export type DerivedRegisterStatus = "active" | "nearExpiry" | "pendingRenewal" | "expired" | "cancelled";
 
-const MS_PER_DAY = 86_400_000;
-
 /** วันคงเหลือถึง expiryDate นับจากเที่ยงคืนของ `now` (local) — สูตรเดียวกับ daysUntil()/daysTo() ในระบบ ("src/lib/utils.ts","src/lib/alerts.ts") แค่รับ now เป็นพารามิเตอร์แทนการเรียก new Date() เอง */
 export function daysToRegisterExpiry(expiryDate: Date, now: Date): number {
-  const today = new Date(now);
-  today.setHours(0, 0, 0, 0);
-  return Math.ceil((expiryDate.getTime() - today.getTime()) / MS_PER_DAY);
+  return daysUntil(expiryDate, now) ?? 0;
 }
 
 export function deriveRegisterStatus(
@@ -37,4 +33,5 @@ export const REGISTER_STATUS_LABEL: Record<DerivedRegisterStatus, string> = {
 /** ชื่อ variant ของ <Badge> ตรงกับ key ของ DerivedRegisterStatus พอดี (ดู badge.tsx) */
 export const REGISTER_STATUS_BADGE_VARIANT: Record<DerivedRegisterStatus, DerivedRegisterStatus> = {
   active: "active", nearExpiry: "nearExpiry", pendingRenewal: "pendingRenewal", expired: "expired", cancelled: "cancelled",
-};
+};import { daysUntil } from "@/lib/utils";
+

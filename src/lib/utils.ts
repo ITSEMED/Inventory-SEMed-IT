@@ -28,6 +28,18 @@ export function todayISOInThailand(now: Date = new Date()): string {
   return now.toLocaleDateString("en-CA", { timeZone: TH_TIME_ZONE });
 }
 
+/**
+ * "วันนี้" ตามเวลาไทย เป็น Date ที่ชี้เที่ยงคืน UTC ของวันนั้น — รูปเดียวกับที่คอลัมน์ `@db.Date` เก็บและอ่านกลับมา
+ *
+ * ใช้ทุกครั้งที่ฝั่ง server ต้องการ "วันนี้" เพื่อ (1) เขียนลงคอลัมน์วันที่ หรือ (2) เทียบกับคอลัมน์วันที่ (เลยกำหนด/ใกล้หมดอายุ)
+ * ห้ามใช้ `new Date()` ตรง ๆ หรือ `setHours(0, 0, 0, 0)`: Vercel รัน UTC ช่วง 00:00–06:59 น. เวลาไทยจะได้วันที่ของเมื่อวาน
+ * (เจอจริง 2569-10-07: ปลดระวางเครื่องตอน 00:11 น. แล้วรายการขึ้นเป็นวันที่ 6)
+ * ค่าเวลาจริง (createdAt ฯลฯ) ยังใช้ `new Date()` ตามเดิม — ฟังก์ชันนี้มีไว้สำหรับ "วันที่" เท่านั้น
+ */
+export function thTodayDate(now: Date = new Date()): Date {
+  return new Date(`${todayISOInThailand(now)}T00:00:00.000Z`);
+}
+
 export function formatDate(date: Date | string | null | undefined): string {
   if (!date) return "-";
   const d = typeof date === "string" ? new Date(date) : date;
@@ -74,18 +86,20 @@ export function employeeDisplayName(fullName: string, nickname?: string | null):
   return nickname ? `${fullName} (${nickname})` : fullName;
 }
 
-export function daysUntil(date: Date | string | null | undefined): number | null {
+/** อีกกี่วันจะถึงวันที่นั้น (0 = วันนี้ · ติดลบ = เลยมาแล้ว) นับตามปฏิทินไทย */
+export function daysUntil(date: Date | string | null | undefined, now: Date = new Date()): number | null {
   if (!date) return null;
   const d = typeof date === "string" ? new Date(date) : date;
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  return Math.ceil((d.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+  if (isNaN(d.getTime())) return null;
+  // นับเป็นจำนวนวันตามปฏิทินไทยของทั้งสองฝั่ง — ได้ค่าเดียวกันไม่ว่ารันบน server (UTC) หรือเบราว์เซอร์
+  return Math.round((thTodayDate(d).getTime() - thTodayDate(now).getTime()) / 86400000);
 }
 
 /** ปีงบประมาณไทย (พ.ศ.) — ขึ้นปีใหม่ 1 ต.ค. (เดือน index ≥ 9) */
 export function currentFiscalYearBE(now: Date = new Date()): number {
-  const greg = now.getMonth() >= 9 ? now.getFullYear() + 1 : now.getFullYear();
-  return greg + 543;
+  // เดือนและปีตามเวลาไทย ไม่ใช่ของเครื่องที่รัน (Vercel เป็น UTC — เช้ามืดวันที่ 1 ต.ค. ยังได้ปีงบเก่า)
+  const [y, m] = todayISOInThailand(now).split("-").map(Number);
+  return (m >= 10 ? y + 1 : y) + 543;
 }
 
 /**

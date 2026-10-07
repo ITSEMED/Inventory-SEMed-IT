@@ -1,3 +1,4 @@
+import { todayISOInThailand } from "@/lib/utils";
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/actions/_session";
 import { buildFullBackupZip } from "@/lib/backup";
@@ -14,7 +15,7 @@ export async function GET() {
 
   try {
     const zip = await buildFullBackupZip();
-    const ts = new Date().toISOString().slice(0, 10);
+    const ts = todayISOInThailand();
     return new NextResponse(new Uint8Array(zip), {
       status: 200,
       headers: {

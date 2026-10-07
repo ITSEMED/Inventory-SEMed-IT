@@ -10,7 +10,7 @@ import { generateTrackToken } from "@/lib/track-token-server";
 import { logAudit } from "./audit";
 import { issueStockToInternal, issueStockToCustomer, issueStock, receiveStock, createStockItem } from "./stock";
 import { createAsset, issueAsset } from "./assets";
-import { parseDateInput } from "@/lib/utils";
+import { parseDateInput, todayISOInThailand } from "@/lib/utils";
 import { nextLineNo, rollupRequestStatus, validateItems, type ItemStatus, type IssueMode } from "@/lib/procurement";
 
 type ActionResult = { success: boolean; error?: string };
@@ -370,7 +370,7 @@ export async function issueRequestItem(itemId: number, input: IssueItemInput): P
           data: {
             deviceName: a.deviceName ?? null, brand: a.brand ?? null, series: a.series ?? null,
             serialNo: a.serialNo ?? null, departmentId: input.departmentId ?? req.departmentId ?? null,
-            dateAdded: new Date().toISOString().slice(0, 10),
+            dateAdded: todayISOInThailand(),
             warrantyEnd: a.warrantyEnd ?? null, purchasePrice: a.purchasePrice ?? null,
             vendorName: a.vendorName ?? null,
             status: input.employeeId ? "active" : "spare",

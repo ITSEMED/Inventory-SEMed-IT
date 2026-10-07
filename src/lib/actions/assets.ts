@@ -8,7 +8,7 @@ import { getOperator, requireCap, requireAuth } from "./_session";
 import { logAudit, diffFields } from "./audit";
 import { encrypt } from "@/lib/crypto";
 import { computeNextAssetId } from "@/lib/asset-id";
-import { parseDateInput } from "@/lib/utils";
+import { parseDateInput, thTodayDate } from "@/lib/utils";
 import { validateAndCleanCustomData } from "@/lib/assets/custom-data";
 import { normSerial } from "@/lib/data-quality/predicates";
 import { findActiveSerialClash } from "@/lib/assets/serial-clash";
@@ -89,7 +89,7 @@ export async function issueAsset(input: {
           toDepartmentId: input.toDepartmentId ?? null,
           fromLocation: asset.location,
           toLocation: input.toLocation ?? null,
-          movementDate: input.movementDate ? (parseDateInput(input.movementDate) ?? new Date()) : new Date(),
+          movementDate: input.movementDate ? (parseDateInput(input.movementDate) ?? thTodayDate()) : thTodayDate(),
           performedByEmail: email,
           documentNo: input.documentNo ?? null,
           notes: input.note ?? null,
@@ -100,7 +100,7 @@ export async function issueAsset(input: {
         data: {
           status: "active",
           assignedTo: input.toEmployeeId ?? null,
-          assignedDate: input.movementDate ? (parseDateInput(input.movementDate) ?? new Date()) : new Date(),
+          assignedDate: input.movementDate ? (parseDateInput(input.movementDate) ?? thTodayDate()) : thTodayDate(),
           departmentId: input.toDepartmentId ?? asset.departmentId,
           location: input.toLocation ?? asset.location,
         },
@@ -141,7 +141,7 @@ export async function returnAsset(input: {
           fromDepartmentId: asset.departmentId,
           fromLocation: asset.location,
           toLocation,
-          movementDate: input.movementDate ? (parseDateInput(input.movementDate) ?? new Date()) : new Date(),
+          movementDate: input.movementDate ? (parseDateInput(input.movementDate) ?? thTodayDate()) : thTodayDate(),
           performedByEmail: email,
           documentNo: input.documentNo ?? null,
           notes: input.note ?? null,
@@ -190,7 +190,7 @@ export async function markAssetLost(input: {
           fromEmployeeId: asset.assignedTo,
           fromDepartmentId: asset.departmentId,
           fromLocation: asset.location,
-          movementDate: input.movementDate ? (parseDateInput(input.movementDate) ?? new Date()) : new Date(),
+          movementDate: input.movementDate ? (parseDateInput(input.movementDate) ?? thTodayDate()) : thTodayDate(),
           performedByEmail: email,
           documentNo: input.documentNo ?? null,
           notes: input.note ?? "แจ้งสูญหาย",
@@ -225,7 +225,7 @@ export async function receiveAsset(input: {
           assetId: asset.id,
           movementType: "receive",
           toLocation: asset.location,
-          movementDate: input.movementDate ? (parseDateInput(input.movementDate) ?? new Date()) : new Date(),
+          movementDate: input.movementDate ? (parseDateInput(input.movementDate) ?? thTodayDate()) : thTodayDate(),
           performedByEmail: email,
           documentNo: input.documentNo ?? null,
           notes: input.note ?? null,
@@ -324,7 +324,7 @@ export async function retireAsset(input: {
           fromEmployeeId: asset.assignedTo,
           fromDepartmentId: asset.departmentId,
           fromLocation: asset.location,
-          movementDate: new Date(),
+          movementDate: thTodayDate(),
           performedByEmail: email,
           documentNo: input.documentNo ?? null,
           notes: input.note ?? null,
@@ -417,7 +417,7 @@ async function simpleStatusMove(
           fromEmployeeId: asset.assignedTo,
           fromDepartmentId: asset.departmentId,
           fromLocation: asset.location,
-          movementDate: new Date(),
+          movementDate: thTodayDate(),
           performedByEmail: email,
           documentNo: input.documentNo ?? null,
           notes: input.note ?? null,
@@ -514,7 +514,7 @@ async function insertAssetTx(
   });
   if (categoryCode === "01") await db.assetComputerSpec.create({ data: { assetId: created.id, deviceType: d.deviceType || null } });
   if (categoryCode === "05") await db.assetUpsDetail.create({ data: { assetId: created.id } });
-  await db.assetMovement.create({ data: { assetId: created.id, movementType: "receive", movementDate: new Date(), performedByEmail: email, notes: "เพิ่มอุปกรณ์เข้าระบบ" } });
+  await db.assetMovement.create({ data: { assetId: created.id, movementType: "receive", movementDate: thTodayDate(), performedByEmail: email, notes: "เพิ่มอุปกรณ์เข้าระบบ" } });
   return { id: created.id, assetId };
 }
 
@@ -895,7 +895,7 @@ export async function updateAsset(input: {
             fromEmployeeId: before.assignedTo,
             fromDepartmentId: before.departmentId,
             fromLocation: before.location,
-            movementDate: new Date(),
+            movementDate: thTodayDate(),
             performedByEmail: email,
             notes: `แก้ไขสถานะเป็น ${d.status}`,
           },
@@ -980,7 +980,7 @@ export async function bulkChangeStatus(input: {
             fromEmployeeId: a.assignedTo,
             fromDepartmentId: a.departmentId,
             fromLocation: a.location,
-            movementDate: new Date(),
+            movementDate: thTodayDate(),
             performedByEmail: email,
             notes: `เปลี่ยนสถานะเป็น ${input.status} (กลุ่ม)`,
           },
@@ -1005,8 +1005,8 @@ export async function bulkInspect(input: { assetIds: number[]; fiscalYear: numbe
       input.assetIds.map((id) =>
         prisma.assetInspection.upsert({
           where: { assetId_fiscalYear: { assetId: id, fiscalYear: input.fiscalYear } },
-          create: { assetId: id, fiscalYear: input.fiscalYear, inspectionDate: new Date(), result: "ผ่าน" },
-          update: { inspectionDate: new Date(), result: "ผ่าน" },
+          create: { assetId: id, fiscalYear: input.fiscalYear, inspectionDate: thTodayDate(), result: "ผ่าน" },
+          update: { inspectionDate: thTodayDate(), result: "ผ่าน" },
         })
       )
     );
@@ -1050,7 +1050,7 @@ export async function changeStatus(input: {
           fromEmployeeId: asset.assignedTo,
           fromDepartmentId: asset.departmentId,
           fromLocation: asset.location,
-          movementDate: new Date(),
+          movementDate: thTodayDate(),
           performedByEmail: email,
           notes: `เปลี่ยนสถานะเป็น ${input.status}`,
         },

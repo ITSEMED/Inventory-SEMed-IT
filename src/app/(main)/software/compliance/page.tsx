@@ -1,5 +1,6 @@
 export const dynamic = "force-dynamic";
 
+import { daysUntil } from "@/lib/utils";
 import { prisma } from "@/lib/prisma";
 import { TopBar } from "@/components/layout/topbar";
 import { SoftwareSubnav } from "@/components/layout/module-subnavs";
@@ -20,9 +21,6 @@ export default async function SoftwareCompliancePage() {
     loadSeatConsumers(),
   ]);
 
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-
   const rows: ComplianceRow[] = licenses.map((lic) => {
     const usedSeats = consumersFor(lic.id, lic.seatSource).length;
     const totalSeats = lic.totalSeats;
@@ -39,10 +37,8 @@ export default async function SoftwareCompliancePage() {
     let expired = false;
     let daysToExpiry: number | null = null;
     if (lic.expiryDate) {
-      const exp = new Date(lic.expiryDate);
-      exp.setHours(0, 0, 0, 0);
-      daysToExpiry = Math.ceil((exp.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
-      expired = exp.getTime() < today.getTime();
+      daysToExpiry = daysUntil(lic.expiryDate);
+      expired = daysToExpiry != null && daysToExpiry < 0;
     }
 
     return {

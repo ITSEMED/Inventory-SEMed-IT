@@ -8,7 +8,7 @@ import { logAudit } from "./audit";
 import { openRepair } from "./repairs";
 import { sumPartsCost } from "@/lib/repair-parts-cost";
 import { syncRequestFromTicket } from "@/lib/request-sync";
-import { parseDateInput } from "@/lib/utils";
+import { parseDateInput, thTodayDate } from "@/lib/utils";
 import { OPEN_TICKET_WHERE, isOpenRepairStatus } from "@/lib/repair-status";
 import { syncComponentSpec } from "@/lib/assets/component-spec-sync";
 import { getRepairApprovalThreshold, needsRepairApproval } from "@/lib/repair-approval";
@@ -84,7 +84,7 @@ export async function addComponentAndLinkTicket(input: {
           warrantyAdvice: input.warrantyAdvice || null,
           price: input.price != null ? input.price : null,
           vendorId: input.vendorId ?? null,
-          installedDate: input.installedDate ? parseDateInput(input.installedDate) ?? new Date() : new Date(),
+          installedDate: input.installedDate ? parseDateInput(input.installedDate) ?? thTodayDate() : thTodayDate(),
           notes: input.notes || null,
           status: "active",
         },
@@ -283,7 +283,7 @@ export async function returnComponentFromRepair(input: {
     }
 
     const old = ticket.assetComponent;
-    const returned = input.returnedDate ? parseDateInput(input.returnedDate) ?? new Date() : new Date();
+    const returned = input.returnedDate ? parseDateInput(input.returnedDate) ?? thTodayDate() : thTodayDate();
     let newComponentId: number | undefined;
     // ใบนี้เปิดกับชิ้นที่ถูกถอดออกจากเครื่องไปแล้วตั้งแต่ต้น (เช่น ส่งของเก่ากลับไปเคลม/ขอคืนเงินกับร้าน
     // หลังเปลี่ยนของใหม่ผ่านใบอื่นไปแล้ว) — ไม่มี "ช่อง active" ให้แทนที่/ปิดซ้ำอีก ไม่ว่าเลือกผลลัพธ์ไหน

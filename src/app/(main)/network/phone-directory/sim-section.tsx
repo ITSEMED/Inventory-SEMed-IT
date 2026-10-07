@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DataTable, type Column } from "@/components/ui/data-table";
-import { cn, TH_TIME_ZONE } from "@/lib/utils";
+import { cn, TH_TIME_ZONE, daysUntil } from "@/lib/utils";
 import { deleteSim } from "@/lib/actions/sim";
 import { SimDialog, type SimAssetOption } from "./sim-dialog";
 import { SimDetailDrawer } from "./sim-detail-drawer";
@@ -34,8 +34,7 @@ const STATUS_LABEL: Record<string, string> = { active: "ใช้งานอย
 const STATUS_BADGE: Record<string, "active" | "spare" | "lost" | "retired"> = { active: "active", spare: "spare", lost: "lost", inactive: "retired" };
 
 function daysTo(d: string): number {
-  const today = new Date(); today.setHours(0, 0, 0, 0);
-  return Math.ceil((new Date(d).getTime() - today.getTime()) / 86400000);
+  return daysUntil(d) ?? 0;
 }
 
 function fmtExpiry(d: string) {

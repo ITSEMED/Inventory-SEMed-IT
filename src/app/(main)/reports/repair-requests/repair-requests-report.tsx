@@ -10,7 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Select } from "@/components/ui/select";
 import { DatePicker } from "@/components/ui/date-picker";
-import { cn, formatDate, TH_TIME_ZONE } from "@/lib/utils";
+import { cn, formatDate, TH_TIME_ZONE, todayISOInThailand } from "@/lib/utils";
 import { downloadCsv } from "@/lib/export/csv";
 import { downloadXlsxSingle } from "@/lib/export/xlsx";
 import { useInkSaver } from "@/lib/export/use-ink-saver";
@@ -283,7 +283,7 @@ export function RepairRequestsReport({
     return Array.from(map.entries()).map(([name, value]) => ({ name, value }));
   }, [filtered]);
 
-  const fileStamp = () => new Date().toISOString().slice(0, 10);
+  const fileStamp = () => todayISOInThailand();
 
   function exportCsv() {
     const headers = ["เลขที่คำร้อง", "ผู้แจ้ง", "เบอร์โทร", "แผนก", "ประเภทปัญหา", "รายละเอียด", "สถานที่", "ความเร่งด่วน", "สถานะ", "วันที่แจ้ง", "ผลการซ่อม"];

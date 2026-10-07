@@ -1,5 +1,6 @@
 "use client";
 
+import { todayISOInThailand } from "@/lib/utils";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -65,7 +66,7 @@ export function PmLabelPicker({ rows }: { rows: PmLabelAssetRow[] }) {
       const items = await buildLabelItems(targets);
       if (items.length === 0) { toast.error("ไม่มีเครื่องที่สร้างสติ๊กเกอร์ได้"); return; }
       const { downloadPmLabelPdf } = await import("@/lib/export/pm-label-pdf");
-      await downloadPmLabelPdf(items, {}, `pm-labels-${new Date().toISOString().slice(0, 10)}`);
+      await downloadPmLabelPdf(items, {}, `pm-labels-${todayISOInThailand()}`);
       toast.success(`สร้างสติ๊กเกอร์ ${items.length} ใบแล้ว`);
       router.refresh();
     } catch (e) {

@@ -2,7 +2,7 @@ import "server-only";
 import { unstable_cache } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { listPendingKpiPeriods } from "@/lib/kpi/pending";
-import { currentFiscalYearBE } from "@/lib/utils";
+import { currentFiscalYearBE, daysUntil, thTodayDate } from "@/lib/utils";
 import { pendingRequestAgeDays } from "@/lib/utils/pending-request-age";
 import { UNTRACEABLE_ASSET_WHERE, UNTRACEABLE_ASSET_REASON } from "@/lib/untraceable-asset";
 import { countRedTier, type AlertCategoryKey } from "@/lib/alerts/registry";
@@ -126,9 +126,7 @@ async function applyAcks<T extends Record<string, AlertItem[]>>(
 
 /** วันคงเหลือ (นับจากเที่ยงคืนวันนี้) — ให้ตรงกับ daysUntil ที่ dashboard ใช้ */
 function daysTo(d: Date): number {
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  return Math.ceil((d.getTime() - today.getTime()) / 86400000);
+  return daysUntil(d) ?? 0;
 }
 
 /**
@@ -158,8 +156,9 @@ export async function getAlerts(): Promise<Alerts> {
   const in90 = new Date(Date.now() + 90 * 86400000);
   const in30 = new Date(Date.now() + 30 * 86400000);
   const currentBE = currentFiscalYearBE(now);
-  const todayStart = new Date(); todayStart.setHours(0, 0, 0, 0);
-  const todayEnd = new Date(); todayEnd.setHours(23, 59, 59, 999);
+  const todayStart = thTodayDate();
+  // คอลัมน์ที่เทียบเป็นวันที่ล้วน (เที่ยงคืน UTC ของวันนั้น) — ปลายช่วงของ "วันนี้" จึงนับจาก todayStart ไม่ใช่นาฬิกาของเครื่อง
+  const todayEnd = new Date(todayStart.getTime() + 86400000 - 1);
   const in60 = new Date(Date.now() + CONTRACT_EXPIRY_WINDOW_DAYS * 86400000);
 
   const [warrantyRows, warrantyExpiredRows, upsRows, simRows, netSimRows, softwareRows, stockRows, noOwnerRows, overdueRepairRows, dueTodayRepairRows, pendingRequestRows, pmOverdueRows, pmDueTodayRows, ispRows, componentWarrantyRows, contractRows, activeCount, inspectedCount, overdueLoanRows, softwareRegisterRows, pendingAccessRequestRows, agentOfflineRows, agentEdrMissingRows, agentCriticalChangeRows, m365OrphanRows, m365VanishedRows, projectOverdueRows, projectChangeRequestPendingRows, programmerPendingRequestRows, designPendingRequestRows, designOverdueRows, reporterConfirmedRows, reporterRepliedRows, unacknowledgedRows, pendingProcurementRequestRows, pendingLoanRequestRows, awaitingStockItemRows] = await Promise.all([

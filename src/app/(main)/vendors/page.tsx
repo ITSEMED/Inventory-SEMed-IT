@@ -1,3 +1,4 @@
+import { daysUntil } from "@/lib/utils";
 import { unstable_cache } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { PageShell } from "@/components/layout/page-shell";
@@ -10,9 +11,7 @@ import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
 export const dynamic = "force-dynamic";
 
 function daysTo(d: Date): number {
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  return Math.ceil((d.getTime() - today.getTime()) / 86400000);
+  return daysUntil(d) ?? 0;
 }
 
 /** แถวผู้ให้บริการอย่างที่เก็บลง cache — เก็บ "path" ของโลโก้ไว้เฉย ๆ ยังไม่เซ็นเป็น signed URL */

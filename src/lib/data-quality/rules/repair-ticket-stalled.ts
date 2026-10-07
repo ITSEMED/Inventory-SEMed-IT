@@ -1,16 +1,14 @@
 import "server-only";
 import { prisma } from "@/lib/prisma";
 import { OPEN_TICKET_WHERE } from "@/lib/repair-status";
-import { formatDate } from "@/lib/utils";
+import { formatDate, daysUntil } from "@/lib/utils";
 import type { Rule } from "../types";
 
 const FALLBACK_DAYS = 30; // ไม่มี expectedReturn — นับจาก sentDate (หรือ createdAt ถ้ายังไม่ส่งเลย)
 
 /** วันคงเหลือ (นับจากเที่ยงคืนวันนี้) — ให้ตรงกับ daysTo ที่ lib/alerts.ts ใช้ */
 function daysSince(d: Date): number {
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  return Math.floor((today.getTime() - d.getTime()) / 86400000);
+  return -(daysUntil(d) ?? 0);
 }
 
 /**

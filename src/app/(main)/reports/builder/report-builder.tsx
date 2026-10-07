@@ -1,5 +1,5 @@
 "use client";
-import { TH_TIME_ZONE } from "@/lib/utils";
+import { TH_TIME_ZONE, todayISOInThailand } from "@/lib/utils";
 
 import { Suspense, useCallback, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -140,7 +140,7 @@ export function ReportBuilder({ rows, categories, departments, sites }: Props) {
 
   const [pdfLoading, setPdfLoading] = useState(false);
   const [inkSaver, setInkSaver] = useInkSaver();
-  const stamp = () => new Date().toISOString().slice(0, 10);
+  const stamp = () => todayISOInThailand();
 
   function exportCSV() {
     const { header, body } = buildExportTable({ view, rows: exportRows, activeColumns, groupBy, agg });

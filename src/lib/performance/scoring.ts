@@ -1,3 +1,4 @@
+import { todayISOInThailand } from "@/lib/utils";
 import type { LeaveType } from "@prisma/client";
 import {
   GRADE_THRESHOLDS,
@@ -57,13 +58,14 @@ export function gradeOf(total: number): string {
 }
 
 /** ลาอยู่ ณ วันนี้หรือไม่ (date <= today < date + days) */
-export function isAwayToday(entries: LeaveEntryLike[], today: Date = new Date()): boolean {
-  const t = toDateKey(today);
+export function isAwayToday(entries: LeaveEntryLike[], todayKey: string = todayISOInThailand()): boolean {
+  const t = todayKey;
   return entries.some((e) => {
     const start = toDateKey(e.date);
     if (start > t) return false;
-    const end = new Date(start + "T00:00:00");
-    end.setDate(end.getDate() + e.days);
+    // คิดวันสิ้นสุดด้วย UTC ล้วน — แปลงผ่านเวลาของเครื่องแล้ววันจะถอยไปหนึ่งวันบนเครื่องที่อยู่โซนไทย
+    const end = new Date(start + "T00:00:00.000Z");
+    end.setUTCDate(end.getUTCDate() + e.days);
     return t < toDateKey(end);
   });
 }

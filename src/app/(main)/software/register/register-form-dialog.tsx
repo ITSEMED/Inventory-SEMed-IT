@@ -16,7 +16,7 @@ import { Combobox } from "@/components/ui/combobox";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 import { createSoftwareRegisterEntry, updateSoftwareRegisterEntry, cancelSoftwareRegisterEntry, reactivateSoftwareRegisterEntry, uploadSoftwareRegisterLogo, removeSoftwareRegisterLogo, type SoftwareRegisterInput } from "@/lib/actions/software-register";
-import { formatDate } from "@/lib/utils";
+import { formatDate, todayISOInThailand } from "@/lib/utils";
 import { LICENSE_TYPE_PRESETS } from "@/lib/utils/software-license-types";
 import type { RegisterRow, RegisterLicenseOption } from "./register-table";
 
@@ -51,7 +51,7 @@ export function RegisterFormDialog({
   } : EMPTY);
   const [initialF] = useState(f);
   const [cancelReason, setCancelReason] = useState("");
-  const [cancelDate, setCancelDate] = useState(new Date().toISOString().slice(0, 10));
+  const [cancelDate, setCancelDate] = useState(todayISOInThailand());
   const [logoFile, setLogoFile] = useState<File | null>(null);
   const [logoPreview, setLogoPreview] = useState<string | null>(null);
   const [logoError, setLogoError] = useState<string | null>(null);

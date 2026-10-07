@@ -12,7 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { Select } from "@/components/ui/select";
 import { DatePicker } from "@/components/ui/date-picker";
 import { DataTable, type Column } from "@/components/ui/data-table";
-import { cn, formatDate, TH_TIME_ZONE } from "@/lib/utils";
+import { cn, formatDate, TH_TIME_ZONE, todayISOInThailand } from "@/lib/utils";
 import { downloadCsv } from "@/lib/export/csv";
 import { downloadXlsxSingle } from "@/lib/export/xlsx";
 import { useInkSaver } from "@/lib/export/use-ink-saver";
@@ -320,7 +320,7 @@ export function AccessRequestsReport({ rows, departments }: Props) {
     return KIND_ORDER.filter((k) => map.has(k)).map((k) => ({ name: accessRequestKindLabel(k), value: map.get(k) ?? 0 }));
   }, [filtered]);
 
-  const fileStamp = () => new Date().toISOString().slice(0, 10);
+  const fileStamp = () => todayISOInThailand();
 
   function exportCsv() {
     const headers = ["เลขที่คำขอ", "ประเภท", "ผู้ขอ", "แผนก", "ตำแหน่ง", "ระบบที่ขอ", "สถานะ", "วันที่ยื่น", "วันที่ตัดสินขั้นสุดท้าย", "วันที่เสร็จสิ้น"];

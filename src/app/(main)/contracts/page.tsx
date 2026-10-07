@@ -1,3 +1,4 @@
+import { daysUntil } from "@/lib/utils";
 import { unstable_cache } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { PageShell } from "@/components/layout/page-shell";
@@ -9,9 +10,7 @@ import { ContractsListView, type ContractListRow } from "./contracts-list-view";
 export const dynamic = "force-dynamic";
 
 function daysTo(d: Date): number {
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  return Math.ceil((d.getTime() - today.getTime()) / 86400000);
+  return daysUntil(d) ?? 0;
 }
 
 // ครอบเฉพาะ query หนัก — ไม่ผูกกับผู้ใช้คนใดคนหนึ่ง ทุกคนเห็นชุดเดียวกัน จึงแชร์ cache ข้าม request ได้

@@ -1,5 +1,6 @@
 "use server";
 
+import { thTodayDate } from "@/lib/utils";
 import { getAlerts } from "@/lib/alerts";
 import type { AlertItem } from "@/lib/alerts";
 import { prisma } from "@/lib/prisma";
@@ -43,8 +44,9 @@ export async function getAlertPulse(): Promise<AlertPulseResult> {
     // เทียบกับเที่ยงคืนวันนี้ ไม่ใช่ now ตรงๆ — expectedReturn/dueDate เป็น @db.Date (เที่ยงคืน UTC)
     // เทียบกับ now ตรงๆ จะนับใบที่ครบกำหนด "วันนี้" เป็นเกินกำหนดไปด้วยทั้งวัน (ดู src/lib/alerts.ts)
     const now = new Date();
-    const todayStart = new Date(); todayStart.setHours(0, 0, 0, 0);
-    const todayEnd = new Date(); todayEnd.setHours(23, 59, 59, 999);
+    const todayStart = thTodayDate();
+    // คอลัมน์ที่เทียบเป็นวันที่ล้วน (เที่ยงคืน UTC ของวันนั้น) — ปลายช่วงของ "วันนี้" จึงนับจาก todayStart ไม่ใช่นาฬิกาของเครื่อง
+    const todayEnd = new Date(todayStart.getTime() + 86400000 - 1);
     const redWindow = new Date(Date.now() + RED_TIER_DAYS * 86400000);
     const openTicket = OPEN_TICKET_WHERE satisfies Prisma.RepairTicketWhereInput;
 

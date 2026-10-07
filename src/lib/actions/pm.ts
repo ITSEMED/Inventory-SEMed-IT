@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireCap } from "./_session";
 import { logAudit } from "./audit";
-import { currentFiscalYearBE, parseDateInput } from "@/lib/utils";
+import { currentFiscalYearBE, parseDateInput, thTodayDate } from "@/lib/utils";
 import { Prisma, type PmDeviceType } from "@prisma/client";
 import { PM_TYPE_MAP, CHECKLIST_RULE_KEY_BY_LABEL } from "@/lib/pm-types";
 import { planPmCopy, suggestNextDate, type CopySkip } from "@/lib/pm-copy-plan";
@@ -139,7 +139,7 @@ async function writeInspectionFromPm(
   if (failed.length) parts.push(`ไม่ผ่าน: ${failed.join("; ")}`);
   if (task.notes?.trim()) parts.push(`หมายเหตุ: ${task.notes.trim()}`);
   const notes = parts.join(" · ") || null;
-  const inspectionDate = task.completedDate ?? new Date();
+  const inspectionDate = task.completedDate ?? thTodayDate();
   await tx.assetInspection.upsert({
     where: { assetId_fiscalYear: { assetId: task.assetId, fiscalYear } },
     update: { inspectionDate, result, notes, inspectedBy: task.assignedToId ?? undefined, source: "pm" },
@@ -386,7 +386,7 @@ export async function completePmSchedule(
 ): Promise<ActionResult & { overall?: "ผ่าน" | "ไม่ผ่าน"; missingIds?: number[]; noteIds?: number[] }> {
   try {
     const { email } = await requireCap("pm:update");
-    const completedDate = new Date();
+    const completedDate = thTodayDate();
     const incompleteReason = opts?.incompleteReason?.trim() || "";
     let pmNo = "";
     let overall: "ผ่าน" | "ไม่ผ่าน" = "ผ่าน";

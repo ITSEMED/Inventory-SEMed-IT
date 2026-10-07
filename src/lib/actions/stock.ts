@@ -7,7 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { requireCap } from "./_session";
 import { logAudit } from "./audit";
 import { computeNextAssetId } from "@/lib/asset-id";
-import { parseDateInput } from "@/lib/utils";
+import { parseDateInput, thTodayDate } from "@/lib/utils";
 import { LOOKUP_TAGS } from "@/lib/lookups";
 import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
 import { createAdminClient, MEDIA_BUCKET } from "@/lib/supabase/admin";
@@ -491,7 +491,7 @@ export async function issueStockToCustomer(input: {
           employeeId: input.employeeId ?? null,
           performedByEmail: email,
           documentNo: input.documentNo ?? null,
-          txnDate: input.txnDate ? parseDateInput(input.txnDate) ?? new Date() : new Date(),
+          txnDate: input.txnDate ? parseDateInput(input.txnDate) ?? thTodayDate() : thTodayDate(),
           note: input.note ?? null,
           departmentId: input.departmentId ?? null,
           issueType: "customer",
@@ -551,7 +551,7 @@ export async function issueStockToInternal(input: {
     const pieceList = input.pieces && input.pieces.length > 0
       ? input.pieces
       : [{ label: null, serialNo: input.serialNo ?? null }];
-    const when = input.txnDate ? parseDateInput(input.txnDate) ?? new Date() : new Date();
+    const when = input.txnDate ? parseDateInput(input.txnDate) ?? thTodayDate() : thTodayDate();
 
     const firstAssetId = await prisma.$transaction(async (tx) => {
       const item = await tx.stockItem.findUniqueOrThrow({ where: { id: input.stockItemId } });
@@ -797,7 +797,7 @@ async function moveStock(input: {
           departmentId: input.departmentId ?? null,
           performedByEmail: email,
           documentNo: input.documentNo ?? null,
-          txnDate: input.txnDate ? parseDateInput(input.txnDate) ?? new Date() : new Date(),
+          txnDate: input.txnDate ? parseDateInput(input.txnDate) ?? thTodayDate() : thTodayDate(),
           note: input.note ?? null,
           vendorId: input.vendorId ?? null,
           unitPrice: txnUnitPrice,
@@ -835,7 +835,7 @@ async function syncLowStockAlert(stockItemId: number) {
       data: {
         alertType: "low_stock",
         stockItemId,
-        alertDate: new Date(),
+        alertDate: thTodayDate(),
         daysBefore: 0,
       },
     });

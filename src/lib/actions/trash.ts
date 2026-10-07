@@ -7,7 +7,7 @@ import { logAudit } from "./audit";
 import { purgeMedia } from "@/lib/storage-cleanup";
 import { accessRequestKindLabel } from "@/lib/access-request-flow";
 import { expenseNet } from "@/lib/budget-expense-totals";
-import { formatCurrency } from "@/lib/utils";
+import { formatCurrency, thTodayDate } from "@/lib/utils";
 
 type ActionResult = { ok: boolean; error?: string };
 export type TrashKind = "employee" | "department" | "software" | "request" | "procurement" | "asset" | "access_request" | "design_request" | "idea" | "budget_project" | "expense" | "budget_line" | "pm_batch" | "pm_schedule" | "contract" | "rca_case" | "price_comparison";
@@ -306,7 +306,7 @@ async function restoreAssetSnapshot(snapshotId: number, email: string | null): P
       });
     }
     await tx.assetMovement.create({
-      data: { assetId: created.id, movementType: "receive", movementDate: new Date(), performedByEmail: email, notes: "กู้คืนอุปกรณ์จากถังขยะ" },
+      data: { assetId: created.id, movementType: "receive", movementDate: thTodayDate(), performedByEmail: email, notes: "กู้คืนอุปกรณ์จากถังขยะ" },
     });
     await tx.deletedAssetSnapshot.delete({ where: { id: snapshotId } });
     return created;

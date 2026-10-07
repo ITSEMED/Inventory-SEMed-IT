@@ -18,7 +18,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { cn, formatDate } from "@/lib/utils";
+import { cn, formatDate, todayISOInThailand } from "@/lib/utils";
 // สูตรเดียวกับที่ PDF ใช้จัดหน้า — แยกไว้คนละไฟล์กับ label-pdf.tsx เพื่อไม่ให้ @react-pdf ติดเข้า bundle แรก
 import { labelLayout } from "@/lib/export/label-layout";
 
@@ -243,7 +243,7 @@ export function LabelGenerator({ rows, categories }: Props) {
   }, [selectedRows, barHeight, barWidth]);
 
   function fileStamp() {
-    return new Date().toISOString().slice(0, 10);
+    return todayISOInThailand();
   }
 
   function exportRows(): Record<string, string>[] {

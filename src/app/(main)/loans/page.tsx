@@ -1,3 +1,4 @@
+import { thTodayDate } from "@/lib/utils";
 import { prisma } from "@/lib/prisma";
 import { PageShell } from "@/components/layout/page-shell";
 import { LoanSubnav } from "@/components/layout/module-subnavs";
@@ -62,7 +63,7 @@ export default async function LoansPage() {
     attachments: l.attachments.map((a) => ({ id: a.id, phase: a.phase, fileName: a.fileName, contentType: a.contentType, url: signed[a.filePath] ?? null })),
   }));
 
-  const todayStart = new Date(); todayStart.setHours(0, 0, 0, 0);
+  const todayStart = thTodayDate();
   const stats: LoanStats = {
     overdue: loans.filter((l) => l.status === "picked_up" && l.endDate < todayStart).length,
     outstanding: loans.filter((l) => l.status === "picked_up" && l.endDate >= todayStart).length,

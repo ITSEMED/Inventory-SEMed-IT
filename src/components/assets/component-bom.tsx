@@ -21,7 +21,7 @@ import { Combobox } from "@/components/ui/combobox";
 import { Textarea } from "@/components/ui/textarea";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
-import { cn, formatDate, formatCurrency, daysUntil } from "@/lib/utils";
+import { cn, formatDate, formatCurrency, daysUntil, todayISOInThailand } from "@/lib/utils";
 import {
   addComponent, updateComponent, markComponentRemoved, reactivateComponent, deleteComponent,
 } from "@/lib/actions/asset-components";
@@ -97,7 +97,7 @@ function rowToForm(r: ComponentRow, vendors: VendorOpt[]): ComponentFormState {
     warrantyAdvice: r.warrantyAdvice ?? "",
     price: r.price != null ? String(r.price) : "",
     vendorId: vendor ? String(vendor.id) : "",
-    installedDate: toDateInput(r.installedDate) || new Date().toISOString().slice(0, 10),
+    installedDate: toDateInput(r.installedDate) || todayISOInThailand(),
     notes: r.notes ?? "",
   };
 }

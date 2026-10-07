@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireCap } from "./_session";
-import { parseDateInput } from "@/lib/utils";
+import { parseDateInput, thTodayDate } from "@/lib/utils";
 import { SPEC_FIELD_BY_COMPONENT_TYPE } from "@/lib/asset-component-spec";
 import { syncComponentSpec } from "@/lib/assets/component-spec-sync";
 import type { ComponentType } from "@prisma/client";
@@ -138,7 +138,7 @@ export async function markComponentRemoved(id: number, removedDate?: string | nu
     await requireCap("asset:update");
     const row = await prisma.assetComponent.update({
       where: { id },
-      data: { status: "removed", removedDate: toDate(removedDate) ?? new Date() },
+      data: { status: "removed", removedDate: toDate(removedDate) ?? thTodayDate() },
     });
     await syncComponentSpec(prisma, row.assetId, row.componentType);
     revalidatePath("/assets/item/[assetId]", "page");

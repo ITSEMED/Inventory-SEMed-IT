@@ -8,7 +8,7 @@ import { type StockRow } from "@/components/stock/stock-table";
 import { StockDashboard, type StockStats, type StockIssueRow, type StockLists } from "@/components/stock/stock-dashboard";
 import { StockScanButton } from "@/components/stock/stock-scan-button";
 import { type RestockItem } from "@/components/stock/restock-banner";
-import { formatCurrency, formatDate } from "@/lib/utils";
+import { formatCurrency, formatDate, todayISOInThailand } from "@/lib/utils";
 import { getStockBrands, getStockUnits, getStockLocations, getStockVariantLabels } from "@/lib/lookups";
 import { buildReorderRows } from "@/lib/stock-reorder";
 import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
@@ -25,9 +25,8 @@ const UNIT_PRESETS = ["ชิ้น", "กล่อง", "ม้วน", "แพ
 // กันตัวเลขคงคลังค้างนานเกินไปหลังมีคนเบิก/รับของ
 const getCachedStockData = unstable_cache(
   async () => {
-    const monthStart = new Date();
-    monthStart.setDate(1);
-    monthStart.setHours(0, 0, 0, 0);
+    // ต้นเดือนตามเวลาไทย (เทียบกับ createdAt ซึ่งเป็นเวลาจริง) — Vercel เป็น UTC ถ้าใช้เที่ยงคืนของเครื่องจะเหลื่อมไป 7 ชั่วโมง
+    const monthStart = new Date(`${todayISOInThailand().slice(0, 7)}-01T00:00:00+07:00`);
 
     const [items, departments, categories, employees, sites, issueTxns, monthTxns, vendors, latestReceives, pendingItems] = await Promise.all([
       prisma.stockItem.findMany({

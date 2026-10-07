@@ -1,3 +1,4 @@
+import { thTodayDate } from "@/lib/utils";
 import "server-only";
 
 import type { Prisma } from "@prisma/client";
@@ -30,7 +31,7 @@ export async function unassignAndSoftDeleteEmployee(
         fromDepartmentId: a.departmentId,
         fromLocation: a.location,
         toLocation: "คลัง IT",
-        movementDate: new Date(),
+        movementDate: thTodayDate(),
         performedByEmail,
         notes: "คืนอัตโนมัติเพราะพนักงานลาออก",
       },

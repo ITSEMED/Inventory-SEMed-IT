@@ -1,5 +1,6 @@
 "use server";
 
+import { thTodayDate } from "@/lib/utils";
 import { revalidatePath } from "next/cache";
 import { Prisma, type StocktakeScanResult } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -220,8 +221,8 @@ export async function closeSession(input: { sessionId: number }): Promise<Action
         for (const { assetId } of countedAssetIds) {
           await tx.assetInspection.upsert({
             where: { assetId_fiscalYear: { assetId: assetId!, fiscalYear: session.fiscalYear } },
-            create: { assetId: assetId!, fiscalYear: session.fiscalYear, inspectionDate: new Date(), result: "ผ่าน", notes: `นับในรอบตรวจนับ #${session.id}` },
-            update: { inspectionDate: new Date(), result: "ผ่าน", notes: `นับในรอบตรวจนับ #${session.id}` },
+            create: { assetId: assetId!, fiscalYear: session.fiscalYear, inspectionDate: thTodayDate(), result: "ผ่าน", notes: `นับในรอบตรวจนับ #${session.id}` },
+            update: { inspectionDate: thTodayDate(), result: "ผ่าน", notes: `นับในรอบตรวจนับ #${session.id}` },
           });
         }
         // WHERE status:"open" ในเงื่อนไข update เดิมไม่มี — ถึงเช็คด้านบนผ่านแล้วก็ยังควรกำกับตรงนี้

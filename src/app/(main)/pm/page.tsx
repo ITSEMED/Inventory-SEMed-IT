@@ -88,7 +88,7 @@ export default async function PmPage({ searchParams }: { searchParams: Promise<{
   const typeLabel = new Map(pmCategories.map((c) => [c.key, c.label]));
 
   const todayKey = thTodayKey();
-  const fyBE = currentFiscalYearBE(new Date(`${todayKey}T12:00:00`));
+  const fyBE = currentFiscalYearBE();
   const fy = fiscalYearKeys(fyBE);
 
   const tasks: PmTaskView[] = schedules.map((s) => {

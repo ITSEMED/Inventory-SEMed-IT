@@ -1,5 +1,6 @@
 "use client";
 
+import { todayISOInThailand } from "@/lib/utils";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -170,7 +171,7 @@ export function BulkWorkbookImport() {
       const data = await getBulkExportData(scope);
       const sheets = [...data.assetSheets, ...(data.employeeSheet ? [data.employeeSheet] : [])];
       const suffix = scope === "assets" ? "assets" : scope === "employees" ? "employees" : "all";
-      await downloadXlsx(`bulk-export-${suffix}-${new Date().toISOString().slice(0, 10)}.xlsx`, sheets);
+      await downloadXlsx(`bulk-export-${suffix}-${todayISOInThailand()}.xlsx`, sheets);
     } catch (e) {
       toast.error("ส่งออกไม่สำเร็จ: " + (e as Error).message);
     } finally {

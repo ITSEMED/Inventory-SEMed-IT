@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { cn } from "@/lib/utils";
+import { cn, todayISOInThailand } from "@/lib/utils";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { runManualBackup, downloadBackup, removeBackup, fetchBackupList } from "@/lib/actions/backup";
 import type { BackupFile, CategoryBreakdownRow } from "@/lib/backup";
@@ -63,7 +63,7 @@ export function BackupManager({ initialBackups, categoryBreakdown }: Props) {
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `full-backup-${new Date().toISOString().slice(0, 10)}.zip`;
+      a.download = `full-backup-${todayISOInThailand()}.zip`;
       a.click();
       URL.revokeObjectURL(url);
       setMessage({ type: "success", text: "ดาวน์โหลด Full Backup (ZIP) สำเร็จ" });

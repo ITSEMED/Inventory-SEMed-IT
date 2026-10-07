@@ -1,3 +1,4 @@
+import { todayISOInThailand } from "@/lib/utils";
 import { NextResponse, type NextRequest } from "next/server";
 import sharp from "sharp";
 import { prisma } from "@/lib/prisma";
@@ -59,7 +60,7 @@ export async function POST(request: NextRequest) {
 
     // prefix design/ แยกจาก tickets/ ของ report-issue โดยตั้งใจ (ตามแผน — งานกราฟิกเป็นคนละหมวดข้อมูล)
     const rand = Math.random().toString(36).slice(2, 10);
-    const path = `design/${new Date().toISOString().slice(0, 10)}/${Date.now()}-${rand}.webp`;
+    const path = `design/${todayISOInThailand()}/${Date.now()}-${rand}.webp`;
     const admin = createAdminClient();
     const { error } = await admin.storage.from(MEDIA_BUCKET).upload(path, out, { contentType: "image/webp", upsert: false });
     if (error) return NextResponse.json({ error: "อัปโหลดไม่สำเร็จ" }, { status: 500 });

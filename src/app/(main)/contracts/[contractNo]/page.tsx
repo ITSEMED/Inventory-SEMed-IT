@@ -6,7 +6,7 @@ import { BackLink } from "@/components/ui/back-link";
 import { Breadcrumb } from "@/components/layout/breadcrumb";
 import { Badge } from "@/components/ui/badge";
 import { getSignedUrls } from "@/lib/media";
-import { formatDate } from "@/lib/utils";
+import { formatDate, daysUntil } from "@/lib/utils";
 import { ASSET_STATUS_LABEL, ASSET_STATUS_BADGE_VARIANT } from "@/lib/asset-status";
 import { AuditTrailList } from "@/components/audit/audit-trail-list";
 import { ContractFacts, ContractStatusBadges, type ContractFactsData } from "@/components/contracts/contract-facts";
@@ -63,9 +63,7 @@ export default async function ContractDetailPage({ params }: { params: Promise<{
   const nowMs = currentTimeMs();
 
   function daysTo(d: Date): number {
-    const today = new Date(nowMs);
-    today.setHours(0, 0, 0, 0);
-    return Math.ceil((d.getTime() - today.getTime()) / 86400000);
+    return daysUntil(d, new Date(nowMs)) ?? 0;
   }
 
   const facts: ContractFactsData = {

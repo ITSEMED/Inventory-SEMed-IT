@@ -1,3 +1,4 @@
+import { todayISOInThailand } from "@/lib/utils";
 import { NextResponse, type NextRequest } from "next/server";
 import sharp from "sharp";
 import { prisma } from "@/lib/prisma";
@@ -64,7 +65,7 @@ export async function POST(request: NextRequest) {
     }
 
     const rand = Math.random().toString(36).slice(2, 10);
-    const path = `tickets/${new Date().toISOString().slice(0, 10)}/${Date.now()}-${rand}.webp`;
+    const path = `tickets/${todayISOInThailand()}/${Date.now()}-${rand}.webp`;
     const admin = createAdminClient();
     const { error } = await admin.storage.from(MEDIA_BUCKET).upload(path, out, { contentType: "image/webp", upsert: false });
     if (error) return NextResponse.json({ error: "อัปโหลดไม่สำเร็จ" }, { status: 500 });

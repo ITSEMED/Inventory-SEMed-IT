@@ -8,7 +8,7 @@ import { prisma } from "@/lib/prisma";
 import { requireCap } from "./_session";
 import { logAudit, diffFields } from "./audit";
 import { createAdminClient, MEDIA_BUCKET } from "@/lib/supabase/admin";
-import { parseDateInput } from "@/lib/utils";
+import { parseDateInput, thTodayDate } from "@/lib/utils";
 import { getRepairApprovalThreshold, needsRepairApproval } from "@/lib/repair-approval";
 import { sumPartsCost } from "@/lib/repair-parts-cost";
 import { findActiveSerialClash } from "@/lib/assets/serial-clash";
@@ -125,7 +125,7 @@ export async function openRepair(input: {
               claimOutcome: input.claimOutcome ?? (input.type === "claim" ? "pending" : null),
               replacementSerial: input.replacementSerial ?? null,
               assetComponentId: input.assetComponentId ?? null,
-              sentDate: input.sentDate ? parseDateInput(input.sentDate) ?? new Date() : new Date(),
+              sentDate: input.sentDate ? parseDateInput(input.sentDate) ?? thTodayDate() : thTodayDate(),
               expectedReturn: input.expectedReturn ? parseDateInput(input.expectedReturn) : null,
               technicianName: input.technicianName?.trim() || null,
               createdByEmail: email,
@@ -145,7 +145,7 @@ export async function openRepair(input: {
                 movementType: "repair_out",
                 fromEmployeeId: asset.assignedTo,
                 fromLocation: asset.location,
-                movementDate: new Date(),
+                movementDate: thTodayDate(),
                 performedByEmail: email,
                 documentNo: ticketNo,
                 notes: input.symptom ?? null,
@@ -325,7 +325,7 @@ export async function closeRepair(input: {
     if (needsRepairApproval(finalCost, threshold) && !preCheck?.approvedAt) {
       return { ok: false, error: `ค่าซ่อม ${finalCost!.toLocaleString("th-TH")}฿ เกินวงเงินอนุมัติ (${threshold.toLocaleString("th-TH")}฿) — ต้องให้ผู้มีสิทธิ์อนุมัติก่อนจึงจะปิดงานได้` };
     }
-    const returned = input.returnedDate ? parseDateInput(input.returnedDate) ?? new Date() : new Date();
+    const returned = input.returnedDate ? parseDateInput(input.returnedDate) ?? thTodayDate() : thTodayDate();
     // อัปโหลดก่อนเข้าทรานแซกชัน (storage อยู่นอก DB rollback ไม่ได้อยู่แล้ว) —
     // ถ้า DB ล้มทีหลัง ไฟล์จะถูกลบทิ้งใน catch ด้านล่าง
     const signaturePath = await uploadRepairSignature(input.id, input.signatureDataUrl);

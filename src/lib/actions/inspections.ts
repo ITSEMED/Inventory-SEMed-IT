@@ -1,5 +1,6 @@
 "use server";
 
+import { thTodayDate } from "@/lib/utils";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireCap } from "./_session";
@@ -21,12 +22,12 @@ export async function markInspection(input: {
       create: {
         assetId: input.assetId,
         fiscalYear: input.fiscalYear,
-        inspectionDate: new Date(),
+        inspectionDate: thTodayDate(),
         result: input.result ?? "ผ่าน",
         notes: input.notes ?? null,
       },
       update: {
-        inspectionDate: new Date(),
+        inspectionDate: thTodayDate(),
         result: input.result ?? "ผ่าน",
         notes: input.notes ?? null,
       },

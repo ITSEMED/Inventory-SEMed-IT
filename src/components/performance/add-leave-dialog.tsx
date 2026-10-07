@@ -1,5 +1,6 @@
 "use client";
 
+import { todayISOInThailand } from "@/lib/utils";
 import { useId, useState } from "react";
 import type { LeaveType } from "@prisma/client";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
@@ -24,7 +25,7 @@ export function AddLeaveDialog({
   onSubmit: (input: { type: LeaveType; date: string; days: number; planned: boolean; note: string }) => Promise<boolean>;
 }) {
   const id = useId();
-  const initialDate = new Date().toISOString().slice(0, 10);
+  const initialDate = todayISOInThailand();
   const [type, setType] = useState<LeaveType>(defaultType);
   const [date, setDate] = useState(initialDate);
   const [days, setDays] = useState(1);
@@ -32,7 +33,7 @@ export function AddLeaveDialog({
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
 
-  const reset = () => { setType(defaultType); setDate(new Date().toISOString().slice(0, 10)); setDays(1); setPlanned(true); setNote(""); };
+  const reset = () => { setType(defaultType); setDate(todayISOInThailand()); setDays(1); setPlanned(true); setNote(""); };
 
   const isDirty = open && (type !== defaultType || date !== initialDate || days !== 1 || !planned || note !== "");
   const { confirm, dialog: confirmDialog } = useConfirm();

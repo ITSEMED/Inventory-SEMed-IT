@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
-import { cn, formatDate, formatCurrency } from "@/lib/utils";
+import { cn, formatDate, formatCurrency, todayISOInThailand } from "@/lib/utils";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -124,7 +124,7 @@ export function ComplianceReport({
 
   const riskRows = rows.filter((r) => r.complianceStatus === "over-deployed" || r.expired);
 
-  const stamp = () => new Date().toISOString().slice(0, 10);
+  const stamp = () => todayISOInThailand();
 
   function handleExportCsv() {
     const headers = ["Software", "Publisher", "Version", "License Type", "Used Seats", "Total Seats", "Department", "Expiry Date", "Compliance Status", "Expired", "Purchase Price"];

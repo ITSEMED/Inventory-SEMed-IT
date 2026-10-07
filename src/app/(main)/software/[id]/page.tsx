@@ -12,7 +12,7 @@ import { BackButton } from "@/components/assets/back-button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { getSignedUrls } from "@/lib/media";
-import { cn, formatDate } from "@/lib/utils";
+import { cn, formatDate, daysUntil } from "@/lib/utils";
 import { annualCost, costBase, BILLING_CYCLE_TH } from "@/lib/software/annual-cost";
 import { loadSeatConsumers } from "@/lib/software/seat-usage";
 import { ManualSeats } from "./manual-seats";
@@ -106,15 +106,7 @@ export default async function SoftwareDetailPage({ params }: { params: Promise<{
   const licenseTypes = Array.from(new Set(licenseTypeRows.map((l) => l.licenseType).filter((v): v is string => !!v))).sort();
   const logo = license.logoUrl ? signedLogo[license.logoUrl] ?? null : null;
 
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const DAY = 86400000;
-  const dayDiff = (d: Date | null) => {
-    if (!d) return null;
-    const x = new Date(d);
-    x.setHours(0, 0, 0, 0);
-    return Math.ceil((x.getTime() - today.getTime()) / DAY);
-  };
+  const dayDiff = (d: Date | null) => daysUntil(d);
   const daysToExpiry = dayDiff(license.expiryDate);
   const daysSincePurchase = license.purchaseDate ? Math.max(0, -(dayDiff(license.purchaseDate) ?? 0)) : null;
 

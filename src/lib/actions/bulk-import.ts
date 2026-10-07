@@ -8,7 +8,7 @@ import { logAudit } from "./audit";
 import { unassignAndSoftDeleteEmployee } from "@/lib/employees/unassign";
 import { STATUS_MOVE, clearsOwner, type StatusValue } from "@/lib/asset-status-rules";
 import { computeNextAssetId } from "@/lib/asset-id";
-import { parseDateInput } from "@/lib/utils";
+import { parseDateInput, thTodayDate } from "@/lib/utils";
 
 // ─── ชนิดข้อมูลแถวที่ parse มาจากไฟล์ (ฝั่ง client ส่งมาแบบนี้) ────────────────────
 
@@ -448,12 +448,12 @@ export async function applyBulkImport(input: { assets: ParsedAssetRow[]; employe
             status,
           },
         });
-        await tx.assetMovement.create({ data: { assetId: created.id, movementType: "receive", movementDate: new Date(), performedByEmail: email, notes: "เพิ่มอุปกรณ์ผ่าน bulk import" } });
+        await tx.assetMovement.create({ data: { assetId: created.id, movementType: "receive", movementDate: thTodayDate(), performedByEmail: email, notes: "เพิ่มอุปกรณ์ผ่าน bulk import" } });
         if (assignedTo != null) {
           await tx.assetMovement.create({
             data: {
               assetId: created.id, movementType: STATUS_MOVE[status], toEmployeeId: assignedTo,
-              movementDate: new Date(), performedByEmail: email, notes: "เพิ่มอุปกรณ์ผ่าน bulk import",
+              movementDate: thTodayDate(), performedByEmail: email, notes: "เพิ่มอุปกรณ์ผ่าน bulk import",
             },
           });
         }
@@ -511,7 +511,7 @@ export async function applyBulkImport(input: { assets: ParsedAssetRow[]; employe
               assetId: existing.id, movementType: STATUS_MOVE[status],
               fromEmployeeId: existing.assignedTo, toEmployeeId: assignedTo,
               fromDepartmentId: existing.departmentId, fromLocation: existing.location,
-              movementDate: new Date(), performedByEmail: email, notes: `เปลี่ยนสถานะเป็น ${status} ผ่าน bulk import`,
+              movementDate: thTodayDate(), performedByEmail: email, notes: `เปลี่ยนสถานะเป็น ${status} ผ่าน bulk import`,
             },
           });
         } else if (assignedTo !== existing.assignedTo) {
@@ -521,7 +521,7 @@ export async function applyBulkImport(input: { assets: ParsedAssetRow[]; employe
               movementType: assignedTo == null ? "return" : existing.assignedTo == null ? "assign" : "transfer",
               fromEmployeeId: existing.assignedTo, toEmployeeId: assignedTo,
               fromDepartmentId: existing.departmentId, fromLocation: existing.location,
-              movementDate: new Date(), performedByEmail: email, notes: "เปลี่ยนผู้ใช้งานผ่าน bulk import",
+              movementDate: thTodayDate(), performedByEmail: email, notes: "เปลี่ยนผู้ใช้งานผ่าน bulk import",
             },
           });
         }

@@ -1,5 +1,6 @@
 "use client";
 
+import { todayISOInThailand } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Field } from "@/components/ui/field";
@@ -79,7 +80,7 @@ export function emptyComponentForm(): ComponentFormState {
     warrantyAdvice: "",
     price: "",
     vendorId: "",
-    installedDate: new Date().toISOString().slice(0, 10),
+    installedDate: todayISOInThailand(),
     notes: "",
   };
 }

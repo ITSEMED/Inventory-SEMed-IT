@@ -6,7 +6,7 @@ import { generateTrackToken } from "@/lib/track-token-server";
 import { nextLoanNo, parseLoanRunning } from "@/lib/utils/loan-no";
 import { assetHasLoanConflict, LOANABLE_ASSET_STATUSES } from "@/lib/queries/loan-conflicts";
 import { loanDeviceLabel } from "@/lib/utils/loan-device-label";
-import { parseDateInput } from "@/lib/utils";
+import { parseDateInput, thTodayDate } from "@/lib/utils";
 
 export const runtime = "nodejs";
 
@@ -117,7 +117,7 @@ export async function POST(request: NextRequest) {
     if (!startDate || !endDate) errors.push("กรุณาเลือกวันที่จะใช้และวันที่คืน");
     if (startDate && endDate && endDate < startDate) errors.push("วันที่คืนต้องไม่ก่อนวันที่จะใช้");
     if (startDate) {
-      const todayStart = new Date(); todayStart.setHours(0, 0, 0, 0);
+      const todayStart = thTodayDate();
       if (startDate < todayStart) errors.push("วันที่จะใช้ต้องไม่ใช่วันที่ผ่านมาแล้ว");
     }
     if (errors.length > 0) return NextResponse.json({ success: false, error: errors.join(", ") }, { status: 400 });

@@ -8,7 +8,7 @@ import {
   Boxes, AlertTriangle, Wallet, ArrowUpFromLine, Building2, Users, ClipboardList,
   ChevronDown, Trash2, FileBarChart, FileSpreadsheet, ArrowRight, History,
 } from "lucide-react";
-import { formatCurrency, formatDate, cn } from "@/lib/utils";
+import { formatCurrency, formatDate, cn, todayISOInThailand } from "@/lib/utils";
 import { StatDetailDialog, type StatItem } from "@/components/dashboard/stat-detail-dialog";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Card } from "@/components/ui/card";
@@ -179,7 +179,7 @@ export function StockDashboard({
   }
 
   function exportXlsx() {
-    downloadXlsxSingle(`stock-${new Date().toISOString().slice(0, 10)}.xlsx`, "คลังอุปกรณ์", rows.map((r) => ({
+    downloadXlsxSingle(`stock-${todayISOInThailand()}.xlsx`, "คลังอุปกรณ์", rows.map((r) => ({
       SKU: r.sku ?? "",
       รายการ: r.name,
       ยี่ห้อ: r.brand ?? "",

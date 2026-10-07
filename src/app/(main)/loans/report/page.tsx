@@ -7,7 +7,7 @@ import { loanReportWhere } from "@/lib/utils/loan-report-range";
 import { ReportToolbar } from "@/components/reports/report-toolbar";
 import { ReportStatCard } from "@/components/reports/report-stat-card";
 import { LoanSubnav } from "@/components/layout/module-subnavs";
-import { formatDate, formatDateTime } from "@/lib/utils";
+import { formatDate, formatDateTime, thTodayDate } from "@/lib/utils";
 import { pendingShareInsight } from "@/lib/export/report-insights";
 import { ORG } from "@/lib/export/pdf-theme";
 import { getOperator } from "@/lib/actions/_session";
@@ -47,7 +47,7 @@ export default async function LoanReportPage({ searchParams }: { searchParams: P
 
   // เกินกำหนดคืน = ยังถือเครื่องอยู่ (picked_up) และเลยวันคืนแล้ว — เทียบเที่ยงคืนวันนี้ (endDate เป็น @db.Date)
   // เกณฑ์เดียวกับ overdueLoan ใน src/lib/alerts.ts
-  const todayStart = new Date(); todayStart.setHours(0, 0, 0, 0);
+  const todayStart = thTodayDate();
   const isOverdue = (l: (typeof loans)[number]) => l.status === "picked_up" && l.endDate < todayStart;
 
   const returned = loans.filter((l) => l.status === "returned").length;

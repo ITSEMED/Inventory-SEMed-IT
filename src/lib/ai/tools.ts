@@ -1,3 +1,4 @@
+import { daysUntil, thTodayDate } from "@/lib/utils";
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@prisma/client";
 
@@ -32,12 +33,6 @@ function toISODate(d: Date | null | undefined): string | null {
   return d.toISOString().slice(0, 10);
 }
 
-function daysUntil(d: Date | null | undefined): number | null {
-  if (!d) return null;
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  return Math.ceil((d.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
-}
 
 // ─── Tool Definitions ────────────────────────────────────────────────────────
 
@@ -295,10 +290,9 @@ async function findByUser(input: { userName: string }) {
 
 async function warrantyExpiring(input: { days?: number }) {
   const days = clampLimit(input.days, 90, 3650);
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
+  const today = thTodayDate();
   const until = new Date(today);
-  until.setDate(until.getDate() + days);
+  until.setUTCDate(until.getUTCDate() + days);
 
   const rows = await prisma.asset.findMany({
     where: { warrantyEnd: { gte: today, lte: until } },

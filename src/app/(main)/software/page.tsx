@@ -1,5 +1,6 @@
 export const dynamic = "force-dynamic";
 
+import { daysUntil } from "@/lib/utils";
 import { prisma } from "@/lib/prisma";
 import { TopBar } from "@/components/layout/topbar";
 import { SoftwareSubnav } from "@/components/layout/module-subnavs";
@@ -29,9 +30,6 @@ export default async function SoftwarePage() {
     loadSeatConsumers(),
   ]);
 
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const DAY = 1000 * 60 * 60 * 24;
 
   // sign logo URLs in batch
   const logoPaths = licenses.map((l) => l.logoUrl).filter((v): v is string => !!v);
@@ -47,18 +45,9 @@ export default async function SoftwarePage() {
     // ต้น ใช้ LicenseManualSeat แทนมานานแล้ว ดู B(กลุ่มC) ใน vectorized-marinating-thimble.md)
     const usedSeats = seatConsumers.length;
 
-    let daysToExpiry: number | null = null;
-    if (lic.expiryDate) {
-      const exp = new Date(lic.expiryDate);
-      exp.setHours(0, 0, 0, 0);
-      daysToExpiry = Math.ceil((exp.getTime() - today.getTime()) / DAY);
-    }
-    let daysSincePurchase: number | null = null;
-    if (lic.purchaseDate) {
-      const p = new Date(lic.purchaseDate);
-      p.setHours(0, 0, 0, 0);
-      daysSincePurchase = Math.max(0, Math.floor((today.getTime() - p.getTime()) / DAY));
-    }
+    const daysToExpiry = daysUntil(lic.expiryDate);
+    const sincePurchase = daysUntil(lic.purchaseDate);
+    const daysSincePurchase = sincePurchase == null ? null : Math.max(0, -sincePurchase);
 
     return {
       id: lic.id,
