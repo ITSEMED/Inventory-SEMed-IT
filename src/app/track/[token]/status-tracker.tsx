@@ -3,10 +3,9 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { RequestStatus, RepairStatus, RepairType } from "@prisma/client";
-import { CheckCircle2, Circle, Clock, Wrench, Truck, PackageCheck, Loader2, MessageSquare, Send, ThumbsUp } from "lucide-react";
-import { cn, formatDate, formatDateTime } from "@/lib/utils";
-import { RefreshButton } from "@/components/ui/refresh-button";
-import { StepTracker, type StepItem } from "@/components/ui/step-tracker";
+import { CheckCircle2, Circle, Clock, Wrench, Truck, PackageCheck, Loader2, ArrowUp, ThumbsUp } from "lucide-react";
+import { formatDate, formatDateTime } from "@/lib/utils";
+import { TrackHeader, TrackMeter, TrackTimeline, TrackFolds, TrackFold, type TrackStep } from "@/components/public/track-frame";
 import { isOpenRepairStatus } from "@/lib/repair-status";
 import { isProgrammerStream } from "@/lib/programmer-workflow";
 import { RatingWidget } from "@/components/public/rating-widget";
@@ -178,110 +177,114 @@ function buildProgrammerSteps(request: RequestWithRelations, assignedToName: str
   ];
 }
 
-export function StatusTracker({ request, assignedToName, waitingPartsLabel, comments }: { request: RequestWithRelations; assignedToName: string | null; waitingPartsLabel: string; comments: PublicComment[] }) {
+/**
+ * ประโยคคำตอบบนสุดของหน้า ("เรื่องของฉันถึงไหนแล้ว") — คิดจากขั้นล่าสุดที่ถึงแล้วของ buildSteps/buildProgrammerSteps
+ * เพิ่มขั้นใหม่ต้องเพิ่มประโยคที่นี่ด้วย (ขั้นที่ไม่มีประโยคจะใช้ชื่อขั้นแทน)
+ */
+function headline(request: RequestWithRelations, current: Step, programmer: boolean, waitingPartsLabel: string): string {
+  const who = programmer ? "ผู้ดูแลระบบ" : "ฝ่าย IT";
+  if (request.declined) return `${who}ไม่รับดำเนินการเรื่องนี้`;
+  switch (current.key) {
+    case "submitted": return `ส่งเรื่องแล้ว รอ${who}รับเรื่อง`;
+    case "received": return `${who}รับเรื่องแล้ว`;
+    case "in_progress": return request.status === "waiting_parts" ? `กำลังดำเนินการ ${waitingPartsLabel}` : "กำลังดำเนินการ";
+    case "sent_out": return request.convertedTicket?.type === "internal" ? "ทีม IT กำลังซ่อมเครื่องอยู่" : "เครื่องอยู่ระหว่างซ่อมที่ร้าน";
+    case "working": return "กำลังแก้ไข";
+    case "awaiting": return request.reporterConfirmedAt ? "คุณยืนยันแล้ว รอเจ้าหน้าที่ปิดงาน" : "แก้เสร็จแล้ว รอคุณยืนยัน";
+    case "completed": return programmer ? "ปิดงานแล้ว" : "ดำเนินการเสร็จแล้ว";
+    default: return current.title;
+  }
+}
+
+export function StatusTracker({ request, assignedToName, waitingPartsLabel, comments, kind }: { request: RequestWithRelations; assignedToName: string | null; waitingPartsLabel: string; comments: PublicComment[]; /** ชื่อบริการที่แสดงเหนือประโยคคำตอบ (ชื่อเดียวกับป้ายบน /service) */ kind: string }) {
   const programmer = isProgrammerStream(request.streamCode);
   const steps = programmer ? buildProgrammerSteps(request, assignedToName) : buildSteps(request, assignedToName);
   const completed = steps[steps.length - 1].reached;
   const reporter = [request.reporterName, request.reporterSurname].filter(Boolean).join(" ");
 
-  const stepItems: StepItem[] = steps.map((step, idx) => {
-    const isLast = idx === steps.length - 1;
-    const nextReached = isLast ? true : steps[idx + 1].reached;
-    const state: StepItem["state"] = !step.reached ? "todo" : nextReached ? "done" : "active";
-    return {
-      key: step.key,
-      label: step.title,
-      state,
-      icon: isLast ? <PackageCheck className="h-4 w-4" /> : undefined,
-    };
-  });
-  const stepsWithTimestamp = steps.filter((step) => step.timestamp);
+  // ขั้นปัจจุบัน = ขั้นล่าสุดที่ถึงแล้ว (ขั้นแรกถึงเสมอ)
+  const currentIdx = steps.reduce((last, s, i) => (s.reached ? i : last), 0);
+  const current = steps[currentIdx];
+  const trackSteps: TrackStep[] = steps.map((s, i) => ({
+    key: s.key,
+    title: s.title,
+    state: !s.reached ? "todo" : i === currentIdx ? "now" : "done",
+    date: s.timestamp ? formatDate(s.timestamp) : null,
+    note: s.subtitle,
+  }));
+
+  // บรรทัดรองใต้ประโยคคำตอบ: ผู้ดูแล และกำหนดที่โปรแกรมเมอร์ประเมินเอง (โชว์ตราบที่ยังไม่ปิดงาน — ดู docs/adr/0012)
+  const sub = [
+    request.declined ? "ดูเหตุผลในข้อความจากเจ้าหน้าที่" : null,
+    !request.declined && assignedToName ? `ผู้ดูแล: ${assignedToName}` : null,
+    programmer && !completed && request.committedDueDate ? `คาดว่าจะแก้เสร็จ: ${formatDate(request.committedDueDate)}` : null,
+  ].filter(Boolean).join(" · ");
 
   return (
-    <div className="space-y-6">
-      {/* Summary */}
-      <div className="space-y-2 rounded-xl border border-border bg-background/60 p-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="font-mono text-xs font-semibold text-primary">{request.requestNo}</span>
-          <RefreshButton />
-        </div>
-        {/* ผู้แจ้ง */}
-        <div className="rounded-lg border border-border/70 bg-muted/20 px-3 py-2">
-          <p className="text-xs text-muted-foreground">ผู้แจ้ง</p>
-          <p className="text-sm font-semibold text-foreground">{reporter || "-"}</p>
-          <p className="text-xs text-muted-foreground">{request.department ? `แผนก ${request.department.name}` : "ไม่ระบุแผนก"}{request.reporterPhone ? ` · ☎ ${request.reporterPhone}` : ""}</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-          {/* HIS/CRM ไม่เก็บสถานที่ตั้งแต่ในฟอร์มแล้ว — โชว์ "สถานที่: " เปล่า ๆ ดูเหมือนข้อมูลหาย */}
-          {!programmer && <span>สถานที่: {request.location}</span>}
-          <span>แจ้งเมื่อ: {formatDate(request.createdAt)}</span>
-        </div>
+    <div className="nxtk-main">
+      <div className="nxtk-side">
+        <TrackHeader
+          service={request.streamCode === "his" ? "his" : request.streamCode === "crm" ? "crm" : "repair"}
+          kind={kind}
+          heading={headline(request, current, programmer, waitingPartsLabel)}
+          sub={sub || null}
+          requestNo={request.requestNo}
+          trackToken={request.trackToken}
+        />
+        <TrackMeter steps={trackSteps} />
+
         {request.status === "waiting_parts" && (
-          <p className="rounded-lg border border-warm/25 bg-warm/10 px-3 py-2 text-xs text-warm">⏸ สถานะ: {waitingPartsLabel} — เจ้าหน้าที่จะอัปเดตความคืบหน้าให้ทราบ</p>
-        )}
-        {/* กำหนดส่งคืนที่โปรแกรมเมอร์ประเมินเอง — โชว์ตลอดตราบใดที่ยังไม่ปิดงาน ไม่ผูกกับขั้นไหนขั้นหนึ่ง
-            เพราะประเมินได้ตั้งแต่ยังไม่ทันกดรับเรื่องเป็นทางการก็ได้ (ดู docs/adr/0012) */}
-        {programmer && !completed && request.committedDueDate && (
-          <p className="rounded-lg border border-primary/25 bg-primary/10 px-3 py-2 text-xs text-primary">
-            📅 คาดว่าจะแก้เสร็จ: {formatDate(request.committedDueDate)}
+          <p className="nxtk-note warn">
+            <span><b>{waitingPartsLabel}</b> เจ้าหน้าที่จะอัปเดตความคืบหน้าให้ทราบ</span>
           </p>
         )}
-        <div className="flex flex-wrap gap-1.5">
-          {request.problemTypes.map((pt) => (
-            <span
-              key={pt}
-              className="rounded-lg border border-border bg-muted/30 px-2 py-0.5 text-xs text-muted-foreground"
-            >
-              {PROBLEM_TYPE_LABELS[pt] ?? pt}
-            </span>
-          ))}
-        </div>
-        <p className="text-sm text-foreground">{request.description}</p>
+
+        {/* ยืนยันว่าใช้งานได้แล้ว — เฉพาะขั้น "รอทดสอบ/ยืนยัน" ซึ่งเป็นขั้นเดียวที่คำถามนี้มีความหมาย
+            ไม่ปิดใบเอง เป็นการส่งสัญญาณให้ทีมเท่านั้น (ดู docs/adr/0011) */}
+        {request.status === "testing" && request.trackToken && (
+          <ConfirmWidget trackToken={request.trackToken} confirmedAt={request.reporterConfirmedAt} />
+        )}
+
+        {completed && !request.declined && request.trackToken && (
+          <RatingWidget
+            endpoint={`/api/track/${request.trackToken}/rate`}
+            existingRating={request.rating}
+            existingComment={request.ratingComment}
+          />
+        )}
+
+        <TrackFolds>
+          <TrackFold id="track-steps" title="ขั้นของงานทั้งหมด" openOnWide>
+            <TrackTimeline steps={trackSteps} />
+          </TrackFold>
+          <TrackFold id="track-detail" title="เรื่องที่แจ้งไว้">
+            <p className="nxtk-desc">{request.description}</p>
+            {request.problemTypes.length > 0 && (
+              <div className="nxtk-tags">
+                {request.problemTypes.map((pt) => <span key={pt}>{PROBLEM_TYPE_LABELS[pt] ?? pt}</span>)}
+              </div>
+            )}
+            <dl className="nxtk-kv">
+              <div><dt>ผู้แจ้ง</dt><dd>{reporter || "-"}</dd></div>
+              <div><dt>แผนก</dt><dd>{request.department?.name ?? "ไม่ระบุแผนก"}</dd></div>
+              {/* HIS/CRM ไม่เก็บสถานที่ตั้งแต่ในฟอร์มแล้ว — โชว์ "สถานที่" เปล่า ๆ ดูเหมือนข้อมูลหาย */}
+              {!programmer && request.location && <div><dt>สถานที่</dt><dd>{request.location}</dd></div>}
+              <div><dt>แจ้งเมื่อ</dt><dd>{formatDate(request.createdAt)}</dd></div>
+            </dl>
+          </TrackFold>
+        </TrackFolds>
       </div>
 
-      {/* Stepper สถานะ (แนวนอน) */}
-      <StepTracker steps={stepItems} />
-
-      {/* รายละเอียดวันที่/ผู้ดูแลของแต่ละขั้นตอนที่ถึงแล้ว */}
-      {stepsWithTimestamp.length > 0 && (
-        <div className="space-y-2 rounded-xl border border-border bg-muted/20 p-4">
-          {stepsWithTimestamp.map((step) => (
-            <div key={step.key} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
-              <p className="text-sm font-semibold text-foreground">{step.title}</p>
-              <div className="flex flex-wrap items-baseline gap-x-2 text-xs text-muted-foreground">
-                <span>{formatDate(step.timestamp)}</span>
-                {step.subtitle && <span>{step.subtitle}</span>}
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {/* ยืนยันว่าใช้งานได้แล้ว — เฉพาะขั้น "รอทดสอบ/ยืนยัน" ซึ่งเป็นขั้นเดียวที่คำถามนี้มีความหมาย
-          ไม่ปิดใบเอง เป็นการส่งสัญญาณให้ทีมเท่านั้น (ดู docs/adr/0011) */}
-      {request.status === "testing" && request.trackToken && (
-        <ConfirmWidget trackToken={request.trackToken} confirmedAt={request.reporterConfirmedAt} />
-      )}
-
-      {/* กล่องคุยกับเจ้าหน้าที่ — เปิดทุก stream เพราะคนแจ้งซ่อม IT เจอทางตันเดียวกัน
+      {/* ห้องคุยกับเจ้าหน้าที่ — เปิดทุก stream เพราะคนแจ้งซ่อม IT เจอทางตันเดียวกัน
           (เครื่องยังไม่หายดีหลังรับคืน แล้วไม่มีที่พิมพ์บอก) */}
       {request.trackToken && <ReplyThread trackToken={request.trackToken} comments={comments} />}
-
-      {/* Rating widget */}
-      {completed && !request.declined && request.trackToken && (
-        <RatingWidget
-          endpoint={`/api/track/${request.trackToken}/rate`}
-          existingRating={request.rating}
-          existingComment={request.ratingComment}
-        />
-      )}
     </div>
   );
 }
 
 /**
  * ปุ่ม "ใช้งานได้แล้ว" — ตั้งธงอย่างเดียว ไม่เปลี่ยนสถานะ
- * ตั้งใจไม่มีปุ่ม "ยังไม่หาย" คู่กัน: คนที่ยังไม่หายพิมพ์บอกได้ที่กล่องคุยด้านล่าง ซึ่งไม่ไปยุ่งกับขั้นของงาน
+ * ตั้งใจไม่มีปุ่ม "ยังไม่หาย" คู่กัน: คนที่ยังไม่หายพิมพ์บอกได้ที่ห้องคุย ซึ่งไม่ไปยุ่งกับขั้นของงาน
  * ที่เป็นของเจ้าหน้าที่ (ตัดสินใจร่วมกับผู้ใช้ 2569-09-06 — ดู docs/adr/0011)
  */
 function ConfirmWidget({ trackToken, confirmedAt }: { trackToken: string; confirmedAt: Date | null }) {
@@ -292,10 +295,9 @@ function ConfirmWidget({ trackToken, confirmedAt }: { trackToken: string; confir
 
   if (confirmedAt || done) {
     return (
-      <div className="flex items-center gap-2 rounded-xl border border-primary/25 bg-primary/10 p-4 text-sm text-primary">
-        <ThumbsUp className="h-4 w-4 shrink-0" aria-hidden />
-        <span>คุณยืนยันแล้วว่าใช้งานได้ — รอเจ้าหน้าที่ตรวจสอบและปิดงาน</span>
-      </div>
+      <p className="nxtk-note">
+        <span><b>คุณยืนยันแล้วว่าใช้งานได้</b> รอเจ้าหน้าที่ตรวจสอบและปิดงาน</span>
+      </p>
     );
   }
 
@@ -319,26 +321,19 @@ function ConfirmWidget({ trackToken, confirmedAt }: { trackToken: string; confir
   }
 
   return (
-    <div className="space-y-2 rounded-xl border border-primary/25 bg-primary/5 p-4">
-      <p className="text-sm font-semibold text-foreground">เจ้าหน้าที่แก้ไขเสร็จแล้ว ใช้งานได้ปกติไหม</p>
-      <p className="text-xs text-muted-foreground">
-        ถ้าใช้งานได้แล้ว กดยืนยันเพื่อให้เจ้าหน้าที่ปิดงาน · ถ้ายังไม่หาย พิมพ์บอกได้ที่กล่องข้อความด้านล่าง
-      </p>
-      {error && <p className="text-xs text-destructive">{error}</p>}
-      <button
-        type="button"
-        onClick={submit}
-        disabled={loading}
-        className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary py-2.5 text-sm font-semibold text-primary-foreground transition-all hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60"
-      >
-        {loading ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <ThumbsUp className="h-4 w-4" aria-hidden />}
-        {loading ? "กำลังส่ง..." : "ใช้งานได้แล้ว"}
+    <section className="nxtk-act">
+      <h2>เจ้าหน้าที่แก้ไขเสร็จแล้ว ใช้งานได้ปกติไหม</h2>
+      <p>ถ้าใช้งานได้แล้ว กดยืนยันเพื่อให้เจ้าหน้าที่ปิดงาน ถ้ายังไม่หาย พิมพ์บอกในช่องข้อความ</p>
+      {error && <p className="nxtk-err" role="alert">{error}</p>}
+      <button type="button" className="nxsf-send" onClick={submit} disabled={loading} aria-busy={loading || undefined}>
+        {loading ? <Loader2 className="spin" aria-hidden /> : <ThumbsUp aria-hidden />}
+        {loading ? "กำลังส่ง…" : "ใช้งานได้แล้ว"}
       </button>
-    </div>
+    </section>
   );
 }
 
-/** กล่องคุยระหว่างผู้แจ้งกับเจ้าหน้าที่ — ผู้แจ้งเห็นเฉพาะข้อความที่เจ้าหน้าที่ติ๊ก "ตอบผู้แจ้ง" (internal=false) */
+/** ห้องคุยระหว่างผู้แจ้งกับเจ้าหน้าที่ — ผู้แจ้งเห็นเฉพาะข้อความที่เจ้าหน้าที่ติ๊ก "ตอบผู้แจ้ง" (internal=false) */
 function ReplyThread({ trackToken, comments }: { trackToken: string; comments: PublicComment[] }) {
   const router = useRouter();
   const [body, setBody] = useState("");
@@ -374,54 +369,41 @@ function ReplyThread({ trackToken, comments }: { trackToken: string; comments: P
   }
 
   return (
-    <div className="space-y-3 rounded-xl border border-border bg-background/60 p-4">
-      <p className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
-        <MessageSquare className="h-4 w-4 text-muted-foreground" aria-hidden /> คุยกับเจ้าหน้าที่
-      </p>
+    <section className="nxtk-room">
+      <h2>คุยกับเจ้าหน้าที่</h2>
 
-      {comments.length > 0 && (
-        <ol className="space-y-2">
+      {comments.length > 0 ? (
+        <ol className="nxtk-msgs">
           {comments.map((c) => (
-            <li
-              key={c.id}
-              className={cn(
-                "rounded-lg border px-3 py-2 text-sm",
-                c.fromReporter ? "border-border bg-muted/30" : "border-primary/25 bg-primary/[0.07]"
-              )}
-            >
-              <p className="whitespace-pre-wrap text-foreground">{c.body}</p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                {c.fromReporter ? "คุณ" : "เจ้าหน้าที่"} · {formatDateTime(c.createdAt)}
-              </p>
+            <li key={c.id} className={c.fromReporter ? "me" : undefined}>
+              <p>{c.body}</p>
+              <small>{c.fromReporter ? "คุณ" : "เจ้าหน้าที่"} · {formatDateTime(c.createdAt)}</small>
             </li>
           ))}
         </ol>
+      ) : (
+        <p className="nxtk-empty">ยังไม่มีข้อความ ถ้ามีรายละเอียดเพิ่ม พิมพ์บอกได้เลย</p>
       )}
 
-      <label className="sr-only" htmlFor="track-reply">ข้อความถึงเจ้าหน้าที่</label>
-      <textarea
-        id="track-reply"
-        value={body}
-        onChange={(e) => setBody(e.target.value)}
-        placeholder="พิมพ์ข้อความถึงเจ้าหน้าที่ เช่น อาการที่ยังเจออยู่…"
-        rows={3}
-        maxLength={1000}
-        className="w-full rounded-xl border border-border bg-background/60 px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted-foreground transition-all focus:border-primary/40 focus:outline-none focus:ring-2 focus:ring-primary/15"
-      />
-      {error && <p className="text-xs text-destructive">{error}</p>}
-      {sent && !error && <p className="text-xs text-primary">ส่งข้อความแล้ว เจ้าหน้าที่จะได้รับแจ้งเตือน</p>}
-      <button
-        type="button"
-        onClick={submit}
-        disabled={loading || !body.trim()}
-        className="flex w-full items-center justify-center gap-2 rounded-xl border border-border py-2.5 text-sm font-semibold text-foreground transition-colors hover:border-primary/40 disabled:cursor-not-allowed disabled:opacity-60"
-      >
-        {loading ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Send className="h-4 w-4" aria-hidden />}
-        {loading ? "กำลังส่ง..." : "ส่งข้อความ"}
-      </button>
-      <p className="text-xs text-muted-foreground">
-        ข้อความนี้ไม่เปลี่ยนสถานะงาน — เจ้าหน้าที่จะเป็นคนอัปเดตสถานะให้เอง
-      </p>
-    </div>
+      <div className="nxtk-dockbar">
+        <div className="nxtk-compose">
+          <textarea
+            id="track-reply"
+            className="nxsf-in"
+            aria-label="ข้อความถึงเจ้าหน้าที่"
+            value={body}
+            onChange={(e) => { setBody(e.target.value); setSent(false); }}
+            placeholder="พิมพ์ข้อความถึงเจ้าหน้าที่…"
+            maxLength={1000}
+          />
+          <button type="button" className="nxtk-go" onClick={submit} disabled={loading || !body.trim()} aria-label="ส่งข้อความ">
+            {loading ? <Loader2 className="nxtk-spin" aria-hidden /> : <ArrowUp aria-hidden />}
+          </button>
+        </div>
+      </div>
+      {error && <p className="nxtk-err" role="alert">{error}</p>}
+      {sent && !error && <p className="nxtk-ok" role="status">ส่งข้อความแล้ว เจ้าหน้าที่จะได้รับแจ้งเตือน</p>}
+      <p className="nxtk-help">ข้อความไม่เปลี่ยนสถานะงาน เจ้าหน้าที่เป็นคนอัปเดตสถานะ</p>
+    </section>
   );
 }

@@ -1,0 +1,205 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>หน้าติดตามคำร้อง SEMed IT</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* แบบ A "ถึงไหนแล้ว" — หน้าผลการติดตาม ตัวอย่างคือ /track/[รหัส] (แจ้งซ่อม IT และ HIS/CRM) โครงเดียวกันใช้กับเบิก ยืม สิทธิ์ กราฟิก ไอเดีย
+   คนที่เปิดหน้านี้ถือมือถือและมีคำถามเดียว: "เรื่องของฉันถึงไหนแล้ว แล้วฉันต้องทำอะไรไหม"
+     - บนสุดคือคำตอบเป็นประโยค (ตัวหนังสือใหญ่สุดของหน้า) ไม่ใช่ชื่อโรงพยาบาล
+     - ถ้ามีสิ่งที่ผู้แจ้งต้องทำ (ยืนยันว่าใช้ได้ / ให้คะแนน) อยู่ถัดลงมาทันที และเป็นปุ่มสีทึบปุ่มเดียวของหน้า
+     - ขั้นของงานเป็นเส้นแนวตั้ง อ่านบนลงล่าง (เดิมเป็นแถบแนวนอน 5 ขั้นที่บีบกันบนจอ 360px) ขั้นที่ยังไม่ถึงเป็นเส้นประ
+     - คุยกับเจ้าหน้าที่เป็นฟองข้อความ ของเจ้าหน้าที่ซ้าย ของคุณขวา
+     - เรื่องที่แจ้งไว้ (ของที่ผู้แจ้งรู้อยู่แล้ว) อยู่ล่างสุด
+   ขั้นของงานและเงื่อนไขทุกสถานะตรงกับโค้ดปัจจุบัน (buildSteps / buildProgrammerSteps) · ชื่อคนและข้อความในหน้านี้เป็นตัวอย่าง */
+:root { --page-bg: #060709; --page-fg: #f4f5f7; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; color-scheme: dark; }
+:root.light { --page-bg: #f3f5f8; --page-fg: #0f1419; color-scheme: light; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/*__NX_THEME__*/
+/*__NXSF__*/
+
+.mk-top { padding: 16px 16px 0; }
+.mk-bar { display: grid; gap: 12px; max-width: 1060px; margin: 0 auto; padding-bottom: 16px; border-bottom: 1px dashed var(--nx-line-hi); }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); line-height: 1.6; max-width: 84ch; }
+.mk-bar p b { color: var(--nx-text); font-weight: 500; }
+.mk-ctl { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.mk-ctl .nx-seg { flex-wrap: wrap; border-radius: 22px; }
+.mk-ctl .nx-seg button { min-height: 44px; }
+.nasx.mk-nasx { padding: 0; }
+
+/*__NXTK_START__*/
+/*
+ * หน้าผลการติดตามของหมวดบริการ — ธีม nx · ตัวย่อ nxtk- (ใช้คู่กับ nxsf- ใน nx-public.css: ราก สีบริการ แถวทางออก ปุ่ม)
+ * แบบ: docs/mockups/service-track-nx-minimal.html
+ */
+.nasx .nxtk-top { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s2); padding-top: var(--s1); }
+.nasx .nxtk-kind { display: inline-flex; align-items: center; gap: 10px; color: var(--nx-soft); font-size: 14.5px; }
+.nasx .nxtk-kind i { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 11px; border: 1px solid color-mix(in srgb, var(--c) 30%, transparent); background: color-mix(in srgb, var(--c) 15%, transparent); color: var(--c); }
+.nasx .nxtk-kind svg { width: 18px; height: 18px; }
+.nasx .nxtk-top h1 { margin: 0; font-size: clamp(27px, 7.6cqi, 42px); font-weight: 300; letter-spacing: -0.02em; line-height: 1.2; text-wrap: balance; }
+.nasx .nxtk-top h1 + p { color: var(--nx-soft); font-size: 15.5px; max-width: 52ch; }
+.nasx .nxtk-ids { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s2); margin-top: 4px; }
+.nasx .nxtk-plate { display: inline-flex; align-items: baseline; gap: 10px; min-height: 40px; padding: 8px 14px; border-radius: 12px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.04); }
+.nasx .nxtk-plate span { color: var(--nx-muted); font-size: 13px; }
+.nasx .nxtk-plate b { font-family: var(--nx-mono); font-weight: 500; font-size: 15px; letter-spacing: 0.06em; }
+.nasx .nxtk-ref { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 14px; border-radius: 12px; color: var(--nx-soft); font-size: 14px; }
+.nasx .nxtk-ref:hover { background: rgb(var(--nx-w) / 0.06); color: var(--nx-text); }
+.nasx .nxtk-ref svg { width: 16px; height: 16px; }
+
+.nasx .nxtk-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s3); align-items: start; }
+/* จอแคบ: ขั้นของงาน → คุยกับเจ้าหน้าที่ → เรื่องที่แจ้งไว้ (คอลัมน์เป็น display: contents แล้วเรียงด้วย order) */
+.nasx .nxtk-col { display: contents; }
+.nasx .nxtk-o1 { order: 1; } .nasx .nxtk-o2 { order: 2; } .nasx .nxtk-o3 { order: 3; }
+.nasx .nxtk-card { min-width: 0; padding: 20px 18px; border-radius: 22px; border: 1px solid var(--nx-line); background: linear-gradient(180deg, var(--nx-card-a), var(--nx-card-b)); box-shadow: inset 0 1px 0 var(--nx-top-hi), var(--nx-sh-1); }
+.nasx .nxtk-card > h2 { font-size: 15px; font-weight: 600; color: var(--nx-text); }
+
+/* สิ่งที่ผู้แจ้งต้องทำ — มีเฉพาะตอนที่ต้องทำจริง */
+.nasx .nxtk-act { display: grid; gap: var(--s2); padding: 18px; border-radius: 22px; border: 1px solid color-mix(in srgb, var(--c) 55%, var(--nx-line)); background: color-mix(in srgb, var(--c) 9%, var(--nx-surface)); }
+.nasx .nxtk-act h2 { font-size: 18px; font-weight: 600; color: var(--nx-text); line-height: 1.35; }
+.nasx .nxtk-act p { color: var(--nx-soft); font-size: 14.5px; }
+.nasx .nxtk-act .nxsf-send { width: 100%; }
+.nasx .nxtk-note { display: flex; gap: 10px; align-items: baseline; padding: 14px 16px; border-radius: 16px; border: 1px solid var(--nx-line-hi); color: var(--nx-soft); font-size: 14.5px; }
+.nasx .nxtk-note::before { content: ""; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--tone, var(--nx-muted)); transform: translateY(-1px); }
+.nasx .nxtk-note.warn { --tone: var(--nx-warn); }
+.nasx .nxtk-note b { color: var(--nx-text); font-weight: 500; }
+.nasx .nxtk-stars { display: flex; gap: 4px; }
+.nasx .nxtk-stars button { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 14px; color: var(--nx-muted); }
+.nasx .nxtk-stars button svg { width: 28px; height: 28px; }
+.nasx .nxtk-stars button.on { color: var(--c); }
+.nasx .nxtk-stars button.on svg { fill: currentColor; }
+.nasx .nxtk-stars button:hover { background: rgb(var(--nx-w) / 0.06); }
+
+/* ขั้นของงาน: เส้นแนวตั้ง · ถึงแล้ว = จุดทึบ · ขั้นปัจจุบัน = วงสีบริการ · ยังไม่ถึง = เส้นประ */
+.nasx .nxtk-tl { list-style: none; margin: var(--s3) 0 0; padding: 0; }
+.nasx .nxtk-tl li { position: relative; display: grid; gap: 2px; padding: 0 0 22px 36px; min-height: 44px; }
+.nasx .nxtk-tl li:last-child { padding-bottom: 0; min-height: 0; }
+.nasx .nxtk-tl li::before { content: ""; position: absolute; left: 4px; top: 3px; width: 16px; height: 16px; border-radius: 50%; border: 1.5px dashed var(--nx-line-hi); background: var(--nx-surface); z-index: 1; }
+.nasx .nxtk-tl li::after { content: ""; position: absolute; left: 11.5px; top: 22px; bottom: -2px; border-left: 1.5px dashed var(--nx-line-hi); }
+.nasx .nxtk-tl li:last-child::after { display: none; }
+.nasx .nxtk-tl li.done::before { border: 1.5px solid var(--nx-soft); background: var(--nx-soft); box-shadow: inset 0 0 0 3px var(--nx-surface); }
+.nasx .nxtk-tl li.done::after { border-left-style: solid; border-left-color: var(--nx-soft); }
+.nasx .nxtk-tl li.now::before { border: 2px solid var(--c); background: var(--c); box-shadow: inset 0 0 0 3px var(--nx-surface), 0 0 0 4px color-mix(in srgb, var(--c) 20%, transparent); }
+.nasx .nxtk-tl b { font-weight: 500; font-size: 16px; line-height: 1.4; }
+.nasx .nxtk-tl li.todo b { color: var(--nx-muted); font-weight: 400; }
+.nasx .nxtk-tl li.now b { font-weight: 600; }
+.nasx .nxtk-tl time { font-family: var(--nx-mono); font-size: 12.5px; color: var(--nx-muted); }
+.nasx .nxtk-tl span { color: var(--nx-soft); font-size: 14.5px; }
+.nasx .nxtk-tl em { font-style: normal; color: var(--nx-muted); font-size: 13.5px; }
+
+/* คุยกับเจ้าหน้าที่ */
+.nasx .nxtk-chat { display: grid; gap: var(--s2); margin-top: var(--s2); }
+.nasx .nxtk-msgs { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.nasx .nxtk-msgs li { display: grid; gap: 3px; max-width: 88%; justify-self: start; }
+.nasx .nxtk-msgs li.me { justify-self: end; justify-items: end; }
+.nasx .nxtk-msgs p { padding: 10px 14px; border-radius: 16px 16px 16px 6px; background: rgb(var(--nx-w) / 0.07); font-size: 15px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+.nasx .nxtk-msgs li.me p { border-radius: 16px 16px 6px 16px; background: color-mix(in srgb, var(--c) 18%, transparent); }
+.nasx .nxtk-msgs small { color: var(--nx-muted); font-size: 13px; padding-inline: 4px; }
+.nasx .nxtk-empty { color: var(--nx-muted); font-size: 14.5px; }
+.nasx .nxtk-compose { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s1); align-items: end; }
+.nasx .nxtk-compose textarea { min-height: 52px; height: 52px; resize: none; }
+.nasx .nxtk-go { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 14px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.05); color: var(--nx-text); }
+.nasx .nxtk-go:hover { background: rgb(var(--nx-w) / 0.1); }
+.nasx .nxtk-go svg { width: 20px; height: 20px; }
+.nasx .nxtk-help { color: var(--nx-muted); font-size: 13px; }
+
+/* เรื่องที่แจ้งไว้ */
+.nasx .nxtk-desc { margin-top: var(--s2); font-size: 15.5px; line-height: 1.6; overflow-wrap: anywhere; }
+.nasx .nxtk-kv { margin: var(--s2) 0 0; }
+.nasx .nxtk-kv div { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s3); padding: 11px 0; border-top: 1px solid var(--nx-line); }
+.nasx .nxtk-kv dt { flex: none; color: var(--nx-muted); font-size: 14px; }
+.nasx .nxtk-kv dd { margin: 0; min-width: 0; text-align: right; font-size: 15px; overflow-wrap: anywhere; }
+
+/* ไม่พบ */
+.nasx .nxtk-nf { display: grid; gap: var(--s2); justify-items: start; padding-block: var(--s4); max-width: 52ch; }
+.nasx .nxtk-nf h1 { margin: 0; font-size: clamp(27px, 7.6cqi, 40px); font-weight: 300; letter-spacing: -0.02em; line-height: 1.2; }
+.nasx .nxtk-nf p { color: var(--nx-soft); font-size: 15.5px; }
+.nasx .nxtk-nf .nxsf-acts { margin-top: var(--s1); width: 100%; }
+
+@container (min-width: 900px) {
+  .nasx .nxtk-main { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--s4); }
+  .nasx .nxtk-col { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s3); min-width: 0; }
+  .nasx .nxtk-card { padding: 24px; }
+  .nasx .nxtk-act .nxsf-send { width: auto; justify-self: start; }
+}
+/*__NXTK_END__*/
+</style>
+
+<div class="mk-top"><div class="nasx mk-nasx">
+  <div class="mk-bar">
+    <p><b style="color:var(--nx-info)">แบบ A</b> · <b>ถึงไหนแล้ว</b> — บนสุดคือคำตอบเป็นประโยค ถัดมาคือสิ่งที่คุณต้องทำ (ถ้ามี) แล้วเป็นขั้นของงานแนวตั้ง คุยกับเจ้าหน้าที่ และเรื่องที่แจ้งไว้ · สลับสถานะด้านล่างเพื่อดูครบทุกกรณี · ชื่อคนและข้อความเป็นตัวอย่าง</p>
+    <div class="mk-ctl">
+      <div class="nx-seg" role="group" aria-label="โหมดสี"><button type="button" id="m-light" aria-pressed="false">สว่าง</button><button type="button" id="m-dark" aria-pressed="true">มืด</button></div>
+      <div class="nx-seg" role="group" aria-label="สถานะ" id="st-seg"></div>
+    </div>
+  </div>
+</div></div>
+
+<div class="nasx nxsf-root" id="root" data-s="repair">
+  <div class="nxsf">
+    <div class="nxsf-wrap nx-enter w-form" id="page"></div>
+  </div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id),R=document.documentElement;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const I=(p,w)=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="'+(w||2)+'" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+p+'</svg>';
+const ICON=/*__ICONS__*/{};
+const IC={back:I('<path d="m15 18-6-6 6-6"/>'),ref:I('<path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/>'),send:I('<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>'),up:I('<path d="M12 19V5"/><path d="m5 12 7-7 7 7"/>'),star:I('<path d="M12 3.5l2.6 5.3 5.9.9-4.2 4.1 1 5.8L12 16.9l-5.3 2.7 1-5.8L3.500 9.7l5.900-.9z"/>',1.6),ok:I('<path d="M7 11v9H4v-9zM7 11l4-8a2.500 2.500 0 0 1 2.500 2.500V9h5a2 2 0 0 1 2 2.300l-1.200 7a2 2 0 0 1-2 1.700H7"/>',1.8)};
+
+const IT_DESC="เครื่องพิมพ์ชั้น 3 กระดาษติดทุกครั้งที่สั่งพิมพ์เกิน 2 แผ่น ลองปิดเปิดแล้วไม่หาย";
+const HIS_DESC="บันทึกผลตรวจในหน้า OPD ไม่ได้ ขึ้นข้อความว่าหมดเวลาเชื่อมต่อทุกครั้งที่กดบันทึก";
+const itBase={svc:"repair",kind:"แจ้งซ่อม / ปัญหาคอมพิวเตอร์",no:"RQ-2569-0015",code:"K7M2-P9X4",desc:IT_DESC,kv:[["ผู้แจ้ง","ลักษิกา รอนไพลิน"],["แผนก","การตลาด"],["สถานที่","โรงพยาบาลซีเมดลีฟวิ่งแคร์"],["ประเภทปัญหา","Hardware"],["แจ้งเมื่อ","6 ต.ค. 2569"]]};
+const hisBase={svc:"his",kind:"ปัญหาระบบ HIS",no:"HIS-2569-0002",code:"T4QW-8N2D",desc:HIS_DESC,kv:[["ผู้แจ้ง","ลักษิกา รอนไพลิน"],["แผนก","พยาบาล"],["แจ้งเมื่อ","5 ต.ค. 2569"]]};
+// d=ถึงแล้ว n=ขั้นปัจจุบัน t=ยังไม่ถึง · [สถานะ, ชื่อขั้น, วันที่, บรรทัดรอง]
+const S={
+ new:{tab:"เพิ่งส่ง",...itBase,h:"ส่งเรื่องแล้ว รอฝ่าย IT รับเรื่อง",p:"ฝ่าย IT ตอบรับเร็วที่สุดภายใน 1 ชม. ในเวลาทำการ",
+  steps:[["n","ส่งแจ้งซ่อม","6 ต.ค. 2569"],["t","รับเรื่องแล้ว","","รอดำเนินการ"],["t","กำลังดำเนินการ"],["t","ส่งซ่อมอยู่"],["t","ดำเนินการเสร็จสิ้น"]],msgs:[]},
+ recv:{tab:"รับเรื่องแล้ว",...itBase,h:"ฝ่าย IT รับเรื่องแล้ว",p:"ผู้ดูแล: วุฒินันท์ จีนะเทศ",
+  steps:[["d","ส่งแจ้งซ่อม","6 ต.ค. 2569"],["n","รับเรื่องแล้ว","6 ต.ค. 2569","ผู้ดูแล: วุฒินันท์ จีนะเทศ"],["t","กำลังดำเนินการ"],["t","ส่งซ่อมอยู่"],["t","ดำเนินการเสร็จสิ้น"]],
+  msgs:[[0,"รับเรื่องแล้วครับ บ่ายนี้จะขึ้นไปดูเครื่องให้","6 ต.ค. 10:42"]]},
+ parts:{tab:"รออะไหล่",...itBase,h:"กำลังดำเนินการ รออะไหล่",p:"ผู้ดูแล: วุฒินันท์ จีนะเทศ",note:["warn","<b>รออะไหล่</b> เจ้าหน้าที่จะอัปเดตความคืบหน้าให้ทราบ"],
+  steps:[["d","ส่งแจ้งซ่อม","6 ต.ค. 2569"],["d","รับเรื่องแล้ว","6 ต.ค. 2569","ผู้ดูแล: วุฒินันท์ จีนะเทศ"],["n","กำลังดำเนินการ","7 ต.ค. 2569","รออะไหล่"],["t","ส่งซ่อมอยู่"],["t","ดำเนินการเสร็จสิ้น"]],
+  msgs:[[0,"รับเรื่องแล้วครับ บ่ายนี้จะขึ้นไปดูเครื่องให้","6 ต.ค. 10:42"],[0,"ลูกยางดึงกระดาษสึก สั่งอะไหล่แล้วครับ ระหว่างนี้ใช้เครื่องที่ห้องธุรการไปก่อนได้","7 ต.ค. 09:15"],[1,"รับทราบค่ะ ขอบคุณค่ะ","7 ต.ค. 09:20"]]},
+ out:{tab:"ส่งซ่อมที่ร้าน",...itBase,h:"เครื่องอยู่ระหว่างซ่อมที่ร้าน",p:"ผู้ดูแล: วุฒินันท์ จีนะเทศ",
+  steps:[["d","ส่งแจ้งซ่อม","6 ต.ค. 2569"],["d","รับเรื่องแล้ว","6 ต.ค. 2569","ผู้ดูแล: วุฒินันท์ จีนะเทศ"],["d","กำลังดำเนินการ","7 ต.ค. 2569"],["n","ส่งซ่อมอยู่","7 ต.ค. 2569","อยู่ระหว่างซ่อมที่ร้าน"],["t","ดำเนินการเสร็จสิ้น"]],
+  msgs:[[0,"ส่งเครื่องเข้าร้านแล้วครับ ได้เครื่องคืนเมื่อไรจะแจ้งอีกที","7 ต.ค. 13:05"]]},
+ done:{tab:"เสร็จแล้ว ให้คะแนน",...itBase,h:"ดำเนินการเสร็จแล้ว",p:"ปิดงานเมื่อ 9 ต.ค. 2569",rate:1,
+  steps:[["d","ส่งแจ้งซ่อม","6 ต.ค. 2569"],["d","รับเรื่องแล้ว","6 ต.ค. 2569","ผู้ดูแล: วุฒินันท์ จีนะเทศ"],["d","กำลังดำเนินการ","7 ต.ค. 2569"],["d","ส่งซ่อมอยู่","7 ต.ค. 2569"],["n","ดำเนินการเสร็จสิ้น","9 ต.ค. 2569"]],
+  msgs:[[0,"เปลี่ยนลูกยางและนำเครื่องกลับมาติดตั้งแล้วครับ ทดสอบพิมพ์ 20 แผ่นผ่าน","9 ต.ค. 11:30"]]},
+ declined:{tab:"ไม่รับดำเนินการ",...itBase,h:"ฝ่าย IT ไม่รับดำเนินการเรื่องนี้",p:"ดูเหตุผลในข้อความจากเจ้าหน้าที่",
+  steps:[["d","ส่งแจ้งซ่อม","6 ต.ค. 2569"],["d","รับเรื่องแล้ว","6 ต.ค. 2569","รับเรื่องโดยฝ่าย IT"],["n","ไม่รับดำเนินการ","6 ต.ค. 2569","ดูเหตุผลในกล่องข้อความด้านล่าง"]],
+  msgs:[[0,"เครื่องนี้เป็นของบริษัทผู้ให้เช่า ต้องแจ้งซ่อมกับผู้ให้เช่าโดยตรงครับ เบอร์ติดต่ออยู่บนสติ๊กเกอร์หน้าเครื่อง","6 ต.ค. 11:02"]]},
+ testing:{tab:"HIS: รอคุณยืนยัน",...hisBase,h:"แก้เสร็จแล้ว รอคุณยืนยัน",p:"ผู้ดูแล: ณภัทร แย้มบู่",confirm:1,
+  steps:[["d","ส่งคำร้อง","5 ต.ค. 2569"],["d","รับเรื่องแล้ว","5 ต.ค. 2569","ผู้ดูแล: ณภัทร แย้มบู่"],["d","กำลังแก้ไข","6 ต.ค. 2569"],["n","รอคุณยืนยัน","7 ต.ค. 2569","แก้เสร็จแล้ว รบกวนช่วยตรวจสอบ"],["t","ปิดงาน"]],
+  msgs:[[0,"แก้เรื่องหมดเวลาเชื่อมต่อแล้วครับ ลองบันทึกผลตรวจอีกครั้งได้เลย","7 ต.ค. 14:20"]]},
+ nf:{tab:"ไม่พบรหัส",nf:1,svc:"repair"}
+};
+let cur="parts",rated=0;
+
+function render(){
+  const s=S[cur];$("root").dataset.s=s.svc;
+  const nav='<nav class="nxsf-nav" aria-label="ทางออก"><a href="#">'+IC.back+'บริการทั้งหมด</a><a href="#">ค้นรหัสอื่น</a></nav>';
+  if(s.nf){$("page").className="nxsf-wrap nx-enter w-md";
+    $("page").innerHTML=nav+'<section class="nxtk-nf"><h1>ไม่พบเรื่องที่ใช้รหัสนี้</h1><p>รหัสที่เปิดคือ <b style="font-family:var(--nx-mono);letter-spacing:.06em">ZZZZ-9999</b> ตรวจตัวอักษรกับรหัสที่ได้รับตอนส่งเรื่องอีกครั้ง</p><div class="nxsf-acts"><a class="nxsf-send" href="#">ใส่รหัสใหม่ '+IC.send+'</a><a class="nxsf-alt" href="#">แจ้งปัญหาใหม่</a></div></section>';return;}
+  $("page").className="nxsf-wrap nx-enter w-form";
+  const top='<header class="nxtk-top"><span class="nxtk-kind"><i>'+I(ICON[s.svc==="his"?"stethoscope":"wrench"],1.9)+'</i>'+esc(s.kind)+'</span><h1>'+esc(s.h)+'</h1><p>'+esc(s.p)+'</p>'
+   +'<div class="nxtk-ids"><span class="nxtk-plate"><span>เลขที่</span><b>'+s.no+'</b></span><span class="nxtk-plate"><span>รหัสติดตาม</span><b>'+s.code+'</b></span><button type="button" class="nxtk-ref">'+IC.ref+'อัปเดตสถานะ</button></div></header>';
+  let act="";
+  if(s.confirm)act='<section class="nxtk-act"><h2>เจ้าหน้าที่แก้ไขเสร็จแล้ว ใช้งานได้ปกติไหม</h2><p>ถ้าใช้งานได้แล้ว กดยืนยันเพื่อให้เจ้าหน้าที่ปิดงาน ถ้ายังไม่หาย พิมพ์บอกในช่องข้อความ</p><button type="button" class="nxsf-send">'+IC.ok+'ใช้งานได้แล้ว</button></section>';
+  if(s.rate)act='<section class="nxtk-act"><h2>งานนี้เป็นอย่างไรบ้าง</h2><p>ให้คะแนนการบริการครั้งนี้ ฝ่าย IT ใช้ปรับปรุงงาน</p><div class="nxtk-stars" role="group" aria-label="คะแนน">'+[1,2,3,4,5].map(n=>'<button type="button" data-star="'+n+'" class="'+(n<=rated?"on":"")+'" aria-label="'+n+' ดาว" aria-pressed="'+(n<=rated)+'">'+IC.star+'</button>').join("")+'</div>'+(rated?'<button type="button" class="nxsf-send">ส่งคะแนน '+rated+' ดาว '+IC.send+'</button>':"")+'</section>';
+  if(s.note)act='<p class="nxtk-note '+s.note[0]+'"><span>'+s.note[1]+'</span></p>';
+  const tl='<section class="nxtk-card nxtk-o1"><h2>ขั้นของงาน</h2><ol class="nxtk-tl">'+s.steps.map(x=>{const k={d:"done",n:"now",t:"todo"}[x[0]],sr={d:"ถึงแล้ว",n:"ขั้นปัจจุบัน",t:"ยังไม่ถึง"}[x[0]];
+    return '<li class="'+k+'"><b>'+esc(x[1])+'<span class="nx-sr"> ('+sr+')</span></b>'+(x[2]?'<time>'+x[2]+'</time>':"")+(x[3]?(x[0]==="t"?'<em>'+esc(x[3])+'</em>':'<span>'+esc(x[3])+'</span>'):"")+'</li>';}).join("")+'</ol></section>';
+  const chat='<section class="nxtk-card nxtk-o2"><h2>คุยกับเจ้าหน้าที่</h2><div class="nxtk-chat">'
+   +(s.msgs.length?'<ol class="nxtk-msgs">'+s.msgs.map(m=>'<li class="'+(m[0]?"me":"")+'"><p>'+esc(m[1])+'</p><small>'+(m[0]?"คุณ":"เจ้าหน้าที่")+' · '+m[2]+'</small></li>').join("")+'</ol>':'<p class="nxtk-empty">ยังไม่มีข้อความ ถ้ามีรายละเอียดเพิ่ม พิมพ์บอกได้เลย</p>')
+   +'<div class="nxtk-compose"><textarea class="nxsf-in" id="track-reply" aria-label="ข้อความถึงเจ้าหน้าที่" placeholder="พิมพ์ข้อความถึงเจ้าหน้าที่…"></textarea><button type="button" class="nxtk-go" aria-label="ส่งข้อความ">'+IC.up+'</button></div><p class="nxtk-help">ข้อความไม่เปลี่ยนสถานะงาน เจ้าหน้าที่เป็นคนอัปเดตสถานะ</p></div></section>';
+  const det='<section class="nxtk-card nxtk-o3"><h2>เรื่องที่แจ้งไว้</h2><p class="nxtk-desc">'+esc(s.desc)+'</p><dl class="nxtk-kv">'+s.kv.map(r=>'<div><dt>'+r[0]+'</dt><dd>'+esc(r[1])+'</dd></div>').join("")+'</dl></section>';
+  $("page").innerHTML=nav+top+act+'<div class="nxtk-main"><div class="nxtk-col">'+tl+det+'</div><div class="nxtk-col">'+chat+'</div></div><p class="nxsf-foot">หน้านี้ไม่ต้องเข้าสู่ระบบ ใครมีรหัสติดตามก็เปิดดูได้</p>';
+  document.querySelectorAll("[data-star]").forEach(b=>b.onclick=()=>{rated=+b.dataset.star;render();});
+}
+$("st-seg").innerHTML=Object.keys(S).map(k=>'<button type="button" data-v="'+k+'" aria-pressed="'+(k===cur)+'">'+S[k].tab+'</button>').join("");
+$("st-seg").querySelectorAll("button").forEach(b=>b.onclick=()=>{cur=b.dataset.v;rated=0;$("st-seg").querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b));render();});
+function mode(dark){R.classList.toggle("dark",dark);R.classList.toggle("light",!dark);$("m-dark").setAttribute("aria-pressed",dark);$("m-light").setAttribute("aria-pressed",!dark);}
+$("m-dark").onclick=()=>mode(true);$("m-light").onclick=()=>mode(false);
+mode(true);render();
+</script>
