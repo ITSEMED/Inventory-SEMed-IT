@@ -1080,7 +1080,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
                               }))}
                             />
                             <RcaEntry
-                              className="flex flex-wrap items-center gap-2 border-t border-border pt-4 text-xs"
+                              className="nxai-legacy flex flex-wrap items-center gap-2 border-t border-border pt-4 text-xs"
                               where={{ assetId: asset.id }}
                               prefill={{ title: `${asset.assetId} เสียซ้ำ`, assetId: asset.id, assetLabel: `${asset.assetId} · ${asset.deviceName ?? asset.brand ?? ""}`.trim() }}
                             />

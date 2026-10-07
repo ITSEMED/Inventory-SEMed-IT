@@ -99,6 +99,10 @@ function warrantyState(warrantyEnd: string | null): { tone: "ok" | "warn" | "cri
 }
 
 /** ลำดับช่องตามที่ช่างเปิดฝาเครื่องแล้วมอง: ซีพียู → แรม → ที่เก็บข้อมูล → การ์ดจอ → ที่เหลือ */
+/** ข้อความเดียวกันหรืออันหนึ่งมีอีกอันอยู่ข้างใน (ไม่สนตัวพิมพ์ เครื่องหมาย (R)(TM) และช่องว่าง) */
+const norm = (t: string) => t.toLowerCase().replace(/\((r|tm)\)/g, "").replace(/cpu/g, "").replace(/\s+/g, " ").trim();
+const sameText = (a: string, b: string) => { const x = norm(a), y = norm(b); return x.includes(y) || y.includes(x); };
+
 const BAY_ORDER = ["cpu", "ram", "storage", "gpu", "motherboard", "psu", "cooler", "case_chassis", "monitor", "other"];
 
 type RowHandlers = {
@@ -149,7 +153,8 @@ function Slot(props: { row: ComponentRow } & RowHandlers) {
   return (
     <div className={cn("nxai-slot", row.openTicketNo && "claim")}>
       <b>{row.spec || name || TYPE_LABEL[row.componentType] || row.componentType}</b>
-      {row.spec && name && <span>{name}</span>}
+      {/* รุ่นซ้ำกับสเปค (ชิ้นที่ Agent กรอกให้มักใส่ชื่อเดียวกันทั้งสองช่อง) ไม่ขึ้นสองบรรทัด */}
+      {row.spec && name && !sameText(name, row.spec) && <span>{name}</span>}
       {row.serialNo && <small className="nxai-mono">S/N {row.serialNo}</small>}
       <small>
         ติดตั้ง {formatDate(row.installedDate)}

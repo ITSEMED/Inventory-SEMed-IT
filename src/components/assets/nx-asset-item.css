@@ -452,3 +452,13 @@ img.nxai-av { object-fit: cover; object-position: center top; }
 .nxai-log .nxai-logfiles { grid-column: 1 / -1; }
 .nxai-log .nxai-row { justify-content: flex-end; }
 @container nxr (max-width: 820px) { .nasx .nxai-log .nxai-row { justify-content: flex-start; } }
+/* ปรับหลังเห็นกับข้อมูลจริง: ช่องตลับเต็มแถวตามจำนวนสีที่มี · รายการเคลื่อนไหวเป็น 3 คอลัมน์ (วันที่ | เหตุการณ์+เส้นทาง | ปุ่ม) เพราะการ์ดอยู่ในกองครึ่งหน้า */
+.nasx .nxai-carts { grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); }
+.nxai-log > li { grid-template-columns: 112px minmax(0, 1fr) auto; align-items: start; }
+.nxai-log > li > time, .nxai-log > li > .nxai-row { grid-row: 1 / span 2; }
+.nxai-log > li > b, .nxai-log > li > span { grid-column: 2; }
+.nxai-log > li > .nxai-row { grid-column: 3; }
+@container nxr (max-width: 820px) {
+  .nasx .nxai-log > li > time, .nasx .nxai-log > li > .nxai-row { grid-row: auto; }
+  .nasx .nxai-log > li > b, .nasx .nxai-log > li > span, .nasx .nxai-log > li > .nxai-row { grid-column: 1; }
+}
