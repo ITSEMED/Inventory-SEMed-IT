@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { AlertCircle } from "lucide-react";
+import { Check } from "lucide-react";
 import { ServiceDone } from "@/components/public/service-done";
 import { FormSubmitBar, SERVICE_FORM_ID } from "@/components/public/form-submit-bar";
 import { cn } from "@/lib/utils";
@@ -182,11 +182,13 @@ export function ProcurementRequestForm({ departments, stockItems, employees }: {
   }
 
   return (
-    <form id={SERVICE_FORM_ID} onSubmit={handleSubmit} className="space-y-5" noValidate>
+    <form id={SERVICE_FORM_ID} onSubmit={handleSubmit} className="nxsf-form" noValidate>
       <input type="text" name="website" value={honeypot} onChange={(e) => setHoneypot(e.target.value)} className="absolute -left-[9999px] h-0 w-0 opacity-0" tabIndex={-1} autoComplete="off" aria-hidden />
 
       <FormErrorSummary ref={summaryRef} errors={errors} idPrefix="" />
 
+      <section className="nxsf-sec">
+      <h2>ข้อมูลผู้ขอ</h2>
       <Field size="lg" id="reporterName" label="ชื่อผู้ขอ" required error={errors.reporterName}>
         <Combobox value={reporterName} onChange={pickEmployee} options={employeeNames} allowCreate={false} placeholder="เลือกชื่อพนักงาน…" openDirection="down" />
       </Field>
@@ -198,6 +200,10 @@ export function ProcurementRequestForm({ departments, stockItems, employees }: {
         </Select>
       </Field>
 
+      </section>
+
+      <section className="nxsf-sec">
+      <h2>รายการที่ขอ</h2>
       <Field size="lg" id="items" label="อุปกรณ์ที่ต้องการ" required error={errors.items}>
         <ItemRowsEditor value={items} onChange={setItems} stockItems={stockItems} showCategory={false} showOldAsset={false} disallowOutOfStock maxRows={10} />
         <p className="mt-1 text-xs text-muted-foreground">เลือกจากคลังที่มี หรือพิมพ์ชื่อของที่ไม่มีในคลังแล้วกดยืนยัน · ขอหลายอย่างในใบเดียวได้</p>
@@ -212,24 +218,20 @@ export function ProcurementRequestForm({ departments, stockItems, employees }: {
       </Field>
 
       <Field size="lg" id="priority" label="ความเร่งด่วน" group>
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-          {(["low", "medium", "high"] as const).map((p) => {
-            const on = priority === p;
-            return (
-              <label key={p} className={cn("flex min-h-[44px] cursor-pointer items-center justify-start gap-2 rounded-xl sm:justify-center border px-3 py-2.5 text-sm transition-colors", on ? "border-[hsl(var(--svc)/0.4)] bg-[hsl(var(--svc)/0.1)] text-foreground" : "border-border bg-background/60 text-muted-foreground hover:bg-muted/40")}>
-                <input type="radio" name="priority" checked={on} onChange={() => setPriority(p)} className="h-4 w-4 accent-[hsl(var(--svc))]" />
-                {PRIORITY_LABELS[p]}
-              </label>
-            );
-          })}
+        <div className="nxsf-opts col r3">
+          {(["low", "medium", "high"] as const).map((p) => (
+            <label key={p} className="nxsf-opt radio">
+              <input type="radio" name="priority" checked={priority === p} onChange={() => setPriority(p)} />
+              <i><Check aria-hidden strokeWidth={3} /></i>
+              <span><b>{PRIORITY_LABELS[p]}</b></span>
+            </label>
+          ))}
         </div>
       </Field>
 
-      {submitError && (
-        <div className="flex items-center gap-2 rounded-xl border border-destructive/25 bg-destructive/10 px-3.5 py-2.5">
-          <AlertCircle className="h-4 w-4 shrink-0 text-destructive" /><p className="text-sm text-destructive">{submitError}</p>
-        </div>
-      )}
+      </section>
+
+      {submitError && <p className="nxsf-err" role="alert">{submitError}</p>}
 
       <FormSubmitBar label="ส่งคำร้อง" loading={loading} />
       {guardDialog}

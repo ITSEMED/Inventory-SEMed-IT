@@ -417,3 +417,12 @@
 .nasx.nxsf-root [class~="sm:h-9"] { height: auto; min-height: 48px; font-size: 16px; border-radius: 14px; border-color: var(--nx-line-hi); background-color: rgb(var(--nx-w) / 0.04); }
 .nasx.nxsf-root [role="alert"] li button { min-height: 44px; }
 .nasx.nxsf-root .public-footer a { min-height: 44px; }
+
+/* ── ฟอร์มกราฟิก เบิก ยืม สิทธิ์ ตาม mockup ── */
+.nasx .nxsf-sec > h2 small { margin-left: 8px; font-size: 13.5px; font-weight: 400; color: var(--nx-muted); }
+/* ตัวเลือกที่เป็นปุ่ม (ไม่มีช่องติ๊กจริง): สถานะเลือกมาจาก .on + aria-pressed */
+.nasx .nxsf-pick { width: 100%; text-align: left; font: inherit; color: inherit; }
+.nasx .nxsf-pick.on { border-color: color-mix(in srgb, var(--c) 70%, var(--nx-line)); background: color-mix(in srgb, var(--c) 11%, transparent); }
+.nasx .nxsf-pick.on i { border-color: var(--c); background: var(--c); color: var(--nx-bg); }
+.nasx .nxsf-pick:focus-visible { outline: 2px solid var(--c); outline-offset: 2px; border-radius: 14px; }
+@container (max-width: 520px) { .nasx .nxsf-opts:has(.nxsf-opt:nth-child(5)) { grid-template-columns: minmax(0, 1fr); } }

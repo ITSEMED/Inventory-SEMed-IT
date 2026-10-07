@@ -60,7 +60,7 @@ export default async function LoanRequestPage() {
         subtitle="เลือกเครื่อง ระบุวันที่ใช้-คืน แล้วรอ IT อนุมัติ"
       />
 
-      <ServicePanel service="loan" aside={<AfterSubmit steps={[
+      <ServicePanel service="loan" bare aside={<AfterSubmit steps={[
         <>ได้ <b>รหัสติดตาม 8 ตัว</b> ทันที ใช้ดูสถานะได้โดยไม่ต้องเข้าสู่ระบบ</>,
         <>รอฝ่าย IT <b>ตรวจสอบและอนุมัติ</b></>,
         <>เปิดดูสถานะของทุกเครื่องในคำขอได้ที่หน้าติดตาม</>,

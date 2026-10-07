@@ -38,7 +38,7 @@ export default async function DesignRequestPage() {
     <PublicShell width="form" accentVar={SERVICE.skin.varRef}>
       <ServiceHero service="design" variant="form" title="แจ้งงานสั่งทำกราฟิก" subtitle={subtitle} />
 
-      <ServicePanel service="design" aside={<AfterSubmit steps={[
+      <ServicePanel service="design" bare aside={<AfterSubmit steps={[
         <>ได้ <b>รหัสติดตาม 8 ตัว</b> ทันที ใช้ดูสถานะได้โดยไม่ต้องเข้าสู่ระบบ</>,
         <>ฝ่ายกราฟิกติดต่อกลับเพื่อ <b>ยืนยันวันส่งงาน</b></>,
         <>เปิดดูความคืบหน้าของงานได้ที่หน้าติดตาม</>,

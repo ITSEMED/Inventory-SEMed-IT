@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { AlertCircle, Check, UserRound, ListChecks, PenLine } from "lucide-react";
+import { Check } from "lucide-react";
 import { ServiceDone } from "@/components/public/service-done";
 import { FormSubmitBar, SERVICE_FORM_ID } from "@/components/public/form-submit-bar";
 import { cn } from "@/lib/utils";
@@ -43,8 +43,6 @@ export function AccessRequestForm({ departments, systemOptions, jobTitleOptions 
   const [submitError, setSubmitError] = useState("");
   const [requestNo, setRequestNo] = useState<string | null>(null);
   const [trackToken, setTrackToken] = useState("");
-  const [copied, setCopied] = useState<"no" | "code" | null>(null);
-  const successHeadingRef = useRef<HTMLHeadingElement>(null);
 
   const relevantSystems = systemOptions.filter((s) => (kind === "grant" ? s.forGrant : s.forModify));
   const otherOption = relevantSystems.find((s) => s.isOther);
@@ -178,7 +176,7 @@ export function AccessRequestForm({ departments, systemOptions, jobTitleOptions 
   }
 
   return (
-    <form id={SERVICE_FORM_ID} onSubmit={handleSubmit} className="space-y-7" noValidate>
+    <form id={SERVICE_FORM_ID} onSubmit={handleSubmit} className="nxsf-form" noValidate>
       <input type="text" name="website" value={honeypot} onChange={(e) => setHoneypot(e.target.value)} className="absolute -left-[9999px] h-0 w-0 opacity-0" tabIndex={-1} autoComplete="off" aria-hidden />
 
       {/* นับช่องที่จำเป็นตามประเภทคำขอ: ชื่อ/นามสกุล/แผนก/ระบบ/เลขบัตร/ลายเซ็น + 1 ช่องเฉพาะประเภท
@@ -186,25 +184,21 @@ export function AccessRequestForm({ departments, systemOptions, jobTitleOptions 
 
       <FormErrorSummary ref={summaryRef} errors={errors} idPrefix="" />
 
-      <div className="reveal-up" style={{ animationDelay: "0ms" }}>
+      <section className="nxsf-sec">
         <Field size="lg" id="kind" label="ประเภทคำขอ" group>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="nxsf-opts">
             {(["grant", "modify"] as const).map((k) => (
-              <button
-                key={k} type="button" onClick={() => { setKind(k); setSystemIds(new Set()); }}
-                className={cn(
-                  "min-h-[44px] rounded-xl border px-3 py-2.5 text-sm font-medium transition-colors",
-                  kind === k ? "border-sky/40 bg-sky/10 text-foreground" : "border-border bg-background/60 text-muted-foreground",
-                )}
-              >
-                {accessRequestKindLabel(k)}
+              <button key={k} type="button" className={cn("nxsf-opt radio nxsf-pick", kind === k && "on")} aria-pressed={kind === k}
+                onClick={() => { setKind(k); setSystemIds(new Set()); }}>
+                <i><Check aria-hidden strokeWidth={3} /></i>
+                <span><b>{accessRequestKindLabel(k)}</b></span>
               </button>
             ))}
           </div>
         </Field>
-      </div>
+      </section>
 
-      <FormSection title="ข้อมูลผู้ขอ" icon={UserRound} delayMs={80}>
+      <FormSection title="ข้อมูลผู้ขอ">
         <div className="space-y-5">
           {/* เดิม "คำนำหน้า" ซ่อนอยู่ในคอลัมน์เดียวกับ "ชื่อ" (แบ่งพื้นที่กันเอง) ทำให้กล่อง "ชื่อ" แคบกว่า
               "นามสกุล" อย่างเห็นได้ชัดทั้งที่ควรกว้างเท่ากัน (ผู้ใช้ทักว่าไม่สมมาตร 2569-08-26) — แยกคำนำหน้า
@@ -252,7 +246,7 @@ export function AccessRequestForm({ departments, systemOptions, jobTitleOptions 
         </div>
       </FormSection>
 
-      <FormSection title={kind === "grant" ? "รายละเอียดคำขอสิทธิ์" : "รายละเอียดการแก้ไขสิทธิ์"} icon={ListChecks} delayMs={140}>
+      <FormSection title={kind === "grant" ? "รายละเอียดคำขอสิทธิ์" : "รายละเอียดการแก้ไขสิทธิ์"}>
         <div className="space-y-5">
           {kind === "grant" && (
             <Field size="lg" id="requestedUsername" label="ชื่อผู้ใช้งานที่ต้องการ" required error={errors.requestedUsername}>
@@ -267,35 +261,14 @@ export function AccessRequestForm({ departments, systemOptions, jobTitleOptions 
           )}
 
           <Field size="lg" id="systems" label={kind === "grant" ? "ระบบที่ต้องการขอสิทธิ์" : "ระบบที่ต้องการแก้ไข"} required error={errors.systems} group>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <div className="nxsf-opts">
               {relevantSystems.map((s) => {
                 const checked = systemIds.has(s.id);
                 return (
-                  <label
-                    key={s.id}
-                    className={cn(
-                      "flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-xl border px-3.5 py-2.5 text-sm transition-colors",
-                      // input จริงเป็น sr-only (ซ่อนแค่ภาพ ยัง tab ถึงได้ปกติ) — ring โฟกัสของมันเลยมองไม่เห็น
-                      // ไปด้วย ใช้ has-[:focus-visible] ส่งมาโผล่ที่ label แทน (input เป็นลูก ไม่ใช่พี่น้อง
-                      // ของ label เลยใช้ peer ไม่ได้ ต้อง has() เท่านั้น) ไม่งั้นคนใช้คีย์บอร์ด tab มาแล้วไม่เห็น
-                      "has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-sky/50 has-[:focus-visible]:ring-offset-2 has-[:focus-visible]:ring-offset-background",
-                      checked ? "border-[hsl(var(--svc)/0.4)] bg-[hsl(var(--svc)/0.1)] text-foreground" : "border-border bg-background/60 text-muted-foreground hover:bg-muted/40",
-                    )}
-                  >
-                    <input type="checkbox" checked={checked} onChange={() => toggleSystem(s.id)} className="sr-only" />
-                    {/* rounded-[5px] ตายตัว ไม่ใช้ rounded-md — --radius ของธีมนี้ตั้งไว้ 1rem (กลมมาก
-                        ทั้งระบบโดยตั้งใจ) กล่อง 20px กับโค้งตาม token เลยกลมจนดูเหมือนปุ่ม radio (เลือกได้
-                        อันเดียว) ทั้งที่จริงเลือกได้หลายอัน (checkbox) ต้องคุมโค้งเองให้เป็นเหลี่ยมพอมองออก */}
-                    <span
-                      aria-hidden="true"
-                      className={cn(
-                        "flex h-5 w-5 shrink-0 items-center justify-center rounded-[5px] border transition-colors",
-                        checked ? "border-[hsl(var(--svc))] bg-[hsl(var(--svc))] text-[hsl(var(--svc-ink))]" : "border-border bg-background/60",
-                      )}
-                    >
-                      {checked && <Check className="h-3.5 w-3.5" />}
-                    </span>
-                    <span className={checked ? "text-foreground" : undefined}>{s.nameTh}</span>
+                  <label key={s.id} className="nxsf-opt">
+                    <input type="checkbox" checked={checked} onChange={() => toggleSystem(s.id)} />
+                    <i><Check aria-hidden strokeWidth={3} /></i>
+                    <span><b>{s.nameTh}</b></span>
                   </label>
                 );
               })}
@@ -324,7 +297,7 @@ export function AccessRequestForm({ departments, systemOptions, jobTitleOptions 
         </div>
       </FormSection>
 
-      <FormSection title="ลายเซ็นผู้ขออนุมัติ" icon={PenLine} delayMs={200}>
+      <FormSection title="ลายเซ็นผู้ขออนุมัติ">
         <div id="signature" className="space-y-1.5">
           {signature ? (
             <div className="flex items-center gap-3 rounded-xl border border-[hsl(var(--svc)/0.3)] bg-[hsl(var(--svc)/0.05)] px-3 py-2.5">
@@ -349,11 +322,7 @@ export function AccessRequestForm({ departments, systemOptions, jobTitleOptions 
         </div>
       </FormSection>
 
-      {submitError && (
-        <div className="flex items-center gap-2 rounded-xl border border-destructive/25 bg-destructive/10 px-3.5 py-2.5">
-          <AlertCircle className="h-4 w-4 shrink-0 text-destructive" /><p className="text-sm text-destructive">{submitError}</p>
-        </div>
-      )}
+      {submitError && <p className="nxsf-err" role="alert">{submitError}</p>}
 
       {/* นับช่องที่จำเป็นตามประเภทคำขอ: 7 ช่อง + ชื่อระบบอื่น ๆ เมื่อติ๊ก "อื่น ๆ" */}
       <FormSubmitBar label="ส่งคำขอ" loading={loading}
@@ -363,22 +332,13 @@ export function AccessRequestForm({ departments, systemOptions, jobTitleOptions 
   );
 }
 
-/** กลุ่มฟิลด์ที่เกี่ยวข้องกัน — เดิมฟอร์มยาวเป็นคอลัมน์เดียวยาวสิบกว่าช่องไม่มีจุดพัก แบ่งเป็นหมวดให้อ่าน/
- *  กรอกง่ายขึ้น (ผู้ใช้ขอ 2569-08-26) — ใช้เส้นคั่นบางๆ + หัวข้อสไตล์ .section-title ของระบบ ไม่ทำการ์ด
- *  ซ้อนการ์ดเพราะฟอร์มทั้งก้อนอยู่ใน .surface ของ page.tsx อยู่แล้ว */
-function FormSection({ title, icon: Icon, delayMs = 0, children }: {
-  title: string; icon: React.ComponentType<{ className?: string }>; delayMs?: number; children: React.ReactNode;
-}) {
+/** กลุ่มฟิลด์ที่เกี่ยวข้องกัน = การ์ดหนึ่งใบของฟอร์ม (ธีม nx · .nxsf-sec ตาม docs/mockups/service-form-nx-minimal.html) */
+function FormSection({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div className="reveal-up space-y-4 border-t border-border pt-6 first:border-t-0 first:pt-0" style={{ animationDelay: `${delayMs}ms` }}>
-      <h2 className="flex items-center gap-2 font-manrope text-sm font-semibold text-foreground">
-        <span aria-hidden="true" className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[hsl(var(--svc)/0.25)] bg-[hsl(var(--svc)/0.1)] text-[hsl(var(--svc))]">
-          <Icon className="h-3.5 w-3.5" />
-        </span>
-        {title}
-      </h2>
+    <section className="nxsf-sec">
+      <h2>{title}</h2>
       {children}
-    </div>
+    </section>
   );
 }
 

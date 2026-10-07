@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { AlertCircle, Loader2, ImagePlus, X } from "lucide-react";
+import { Loader2, ImagePlus, X } from "lucide-react";
 import { ServiceDone } from "@/components/public/service-done";
 import { FormSubmitBar, SERVICE_FORM_ID } from "@/components/public/form-submit-bar";
 import { cn } from "@/lib/utils";
@@ -189,12 +189,13 @@ export function DesignRequestForm({ departments, employees, workTypes }: DesignR
   }
 
   return (
-    <form id={SERVICE_FORM_ID} onSubmit={handleSubmit} className="space-y-5" noValidate>
+    <form id={SERVICE_FORM_ID} onSubmit={handleSubmit} className="nxsf-form" noValidate>
       <input type="text" name="website" value={honeypot} onChange={(e) => setHoneypot(e.target.value)} className="absolute -left-[9999px] h-0 w-0 opacity-0" tabIndex={-1} autoComplete="off" aria-hidden />
 
       <FormErrorSummary ref={summaryRef} errors={errors} />
 
-      <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">ข้อมูลผู้ขอ</h2>
+      <section className="nxsf-sec">
+      <h2>ข้อมูลผู้ขอ</h2>
       <Field size="lg" id="f-requesterName" label="ชื่อ-นามสกุล" required error={errors.requesterName}>
         <Combobox id="f-requesterName" value={v.requesterName} onChange={pickRequesterName}
           options={employeeNames} placeholder="พิมพ์ค้นหา หรือเลือกชื่อ…" openDirection="down" />
@@ -207,7 +208,10 @@ export function DesignRequestForm({ departments, employees, workTypes }: DesignR
       </Field>
       {/* ไม่ถามเบอร์โทรแล้ว (ผู้ใช้สั่ง 2569-09-28) — คอลัมน์ requesterPhone ยังอยู่เพื่อข้อมูลเก่า */}
 
-      <h2 className="pt-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">รายละเอียดงาน</h2>
+      </section>
+
+      <section className="nxsf-sec">
+      <h2>รายละเอียดงาน</h2>
       <Field size="lg" id="f-workType" label="ลักษณะงาน" required error={errors.workType}>
         <Select id="f-workType" aria-label="ลักษณะงาน" aria-invalid={!!errors.workType} value={v.workType} onChange={(e) => set("workType", e.target.value)} className={inputClass(!!errors.workType)}>
           <option value="">— เลือก —</option>
@@ -284,11 +288,9 @@ export function DesignRequestForm({ departments, employees, workTypes }: DesignR
         </div>
       </Field>
 
-      {submitError && (
-        <div role="alert" className="flex items-center gap-2 rounded-xl border border-destructive/25 bg-destructive/10 px-3.5 py-2.5">
-          <AlertCircle className="h-4 w-4 shrink-0 text-destructive" /><p className="text-sm text-destructive">{submitError}</p>
-        </div>
-      )}
+      </section>
+
+      {submitError && <p className="nxsf-err" role="alert">{submitError}</p>}
 
       <FormSubmitBar label="ส่งคำร้อง" loading={loading} disabled={uploading} total={5} missing={Object.keys(validate()).length} />
       {guardDialog}

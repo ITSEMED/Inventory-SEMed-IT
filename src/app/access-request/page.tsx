@@ -39,7 +39,7 @@ export default async function AccessRequestPage() {
         subtitle="FM-IT-01 / FM-IT-09 · ส่งให้ฝ่าย IT ตรวจสอบและดำเนินสายอนุมัติต่อ"
       />
 
-      <ServicePanel service="access" aside={<AfterSubmit steps={[
+      <ServicePanel service="access" bare aside={<AfterSubmit steps={[
         <>ได้ <b>รหัสติดตาม 8 ตัว</b> ทันที ใช้ดูสถานะได้โดยไม่ต้องเข้าสู่ระบบ</>,
         <>ฝ่าย IT ตรวจสอบแล้วส่งเข้า <b>สายอนุมัติ</b></>,
         <>เปิดดูว่าคำขออยู่ที่ขั้นไหนได้ที่หน้าติดตาม</>,

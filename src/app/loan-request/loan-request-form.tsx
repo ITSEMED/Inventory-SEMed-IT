@@ -139,11 +139,12 @@ export function LoanRequestForm({ assets, departments, employees }: { assets: Lo
   }
 
   return (
-    <form id={SERVICE_FORM_ID} onSubmit={submit} className="grid gap-3">
+    <form id={SERVICE_FORM_ID} onSubmit={submit} className="nxsf-form">
       <input type="text" name="website" value={honeypot} onChange={(e) => setHoneypot(e.target.value)} className="absolute -left-[9999px] h-0 w-0 opacity-0" tabIndex={-1} autoComplete="off" aria-hidden />
 
+      <section className="nxsf-sec">
+      <h2>อุปกรณ์ที่ต้องการยืม <small>เลือกได้มากกว่า 1 ชิ้น</small></h2>
       <div id="f-assets">
-        <p className="mb-1.5 text-sm font-medium text-foreground">อุปกรณ์ที่ต้องการยืม (เลือกได้มากกว่า 1 ชิ้น)</p>
         <LoanDevicePicker assets={assets} value={assetIds} onToggle={toggleAsset} />
         {assetIds.size > 0 && (
           <p className="mt-2 text-xs text-[hsl(var(--svc))]">
@@ -153,6 +154,10 @@ export function LoanRequestForm({ assets, departments, employees }: { assets: Lo
         {errors.assets && <p role="alert" className="mt-2 text-sm text-destructive">{errors.assets}</p>}
       </div>
 
+      </section>
+
+      <section className="nxsf-sec">
+      <h2>ผู้ขอและการใช้งาน</h2>
       <div id="f-borrowerName">
         <Field label="ชื่อผู้ขอ" error={errors.borrowerName} hint="เลือกจากรายชื่อ หรือพิมพ์ชื่อ-นามสกุลเอง">
           <Combobox value={borrowerName} onChange={pickBorrower} options={employees.map((e) => e.fullName)} placeholder="เลือกชื่อพนักงาน หรือพิมพ์เอง…" openDirection="down" />
@@ -184,6 +189,8 @@ export function LoanRequestForm({ assets, departments, employees }: { assets: Lo
           <SignaturePad onSave={setSignature} />
         )}
       </div>
+
+      </section>
 
       <FormSubmitBar label="ส่งคำขอยืม" loading={submitting} />
       {guardDialog}

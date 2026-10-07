@@ -50,7 +50,7 @@ export default async function ProcurementRequestPage() {
         subtitle="กรอกขอเบิกอุปกรณ์ออนไลน์ ให้ฝ่าย IT ตรวจสอบและจ่ายให้"
       />
 
-      <ServicePanel service="procurement" aside={<AfterSubmit steps={[
+      <ServicePanel service="procurement" bare aside={<AfterSubmit steps={[
         <>ได้ <b>รหัสติดตาม 8 ตัว</b> ทันที ใช้ดูสถานะได้โดยไม่ต้องเข้าสู่ระบบ</>,
         <>ฝ่าย IT <b>ตรวจสอบรายการ</b> แล้วจ่ายให้</>,
         <>เปิดดูสถานะของแต่ละรายการได้ที่หน้าติดตาม</>,
