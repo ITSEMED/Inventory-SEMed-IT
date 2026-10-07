@@ -248,7 +248,8 @@ export function CountScreen({
 
           {mode === "scan" ? (
             <>
-              <div className="nxst-cam"><div id="stocktake-reader" className="nxst-reader" /></div>
+              {/* เปิดกล้องไม่ได้ (เครื่องไม่มีกล้อง/ไม่อนุญาต) = ซ่อนกรอบกล้อง ให้ช่องพิมพ์รหัสขึ้นมาอยู่ในจอแรก — กล่อง reader ต้องยังอยู่ให้ cleanup ล้างได้ */}
+              <div className="nxst-cam" hidden={cameraStatus === "error"}><div id="stocktake-reader" className="nxst-reader" /></div>
               <p className={`nxst-camst${cameraStatus === "error" ? " err" : ""}`} role="status">
                 {busy ? "กำลังบันทึก…"
                   : cameraStatus === "starting" ? "กำลังเปิดกล้อง…"

@@ -167,3 +167,5 @@ select.nxst-in { flex: 0 1 190px; }
 }
 .nxst-legacy input { min-height: 44px; }
 .nxst-sug button[aria-pressed="true"] { background: var(--nx-inv); color: var(--nx-inv-text); border-color: transparent; }
+/* display: grid ของคลาสทับ attribute hidden — ต้องสั่งซ่อนเอง */
+.nxst-cam[hidden] { display: none; }
