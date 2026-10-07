@@ -1,16 +1,17 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Clock, ShieldCheck, XCircle, KeyRound, X } from "lucide-react";
-import { StepTracker, type StepItem } from "@/components/ui/step-tracker";
-import { RefreshButton } from "@/components/ui/refresh-button";
+import { Check, Loader2 } from "lucide-react";
 import { buildAccessSteps, accessRequestKindLabel } from "@/lib/access-request-flow";
 import { acknowledgeAccessRequest } from "@/lib/actions/access-requests";
 import { TH_TIME_ZONE } from "@/lib/utils";
 import type { AccessRequestKind, AccessRequestStatus, AccessStepDecision } from "@prisma/client";
+import { TrackHeader, TrackMeter, TrackTimeline, TrackFolds, TrackFold, TrackSolo, TrackNote, type TrackStep } from "@/components/public/track-frame";
 
 type StepRow = { stepNo: number; label: string; decision: AccessStepDecision; decidedAt: Date | null; decidedByName: string | null };
 
+/** ฟิลด์ที่หน้านี้ใช้จริงเท่านั้น — หน้าแม่ต้องประกอบ object นี้ทีละฟิลด์ ห้ามส่งทั้งแถวของ AccessRequest
+ *  (เป็น client component ทุก prop ถูกเขียนลง RSC payload ของหน้าสาธารณะ) */
 export type AccessReqView = {
   requestNo: string;
   kind: AccessRequestKind;
@@ -26,87 +27,90 @@ export type AccessReqView = {
   trackToken: string | null;
 };
 
-function fmt(d: Date | null): string {
-  if (!d) return "-";
+function fmt(d: Date | null): string | null {
+  if (!d) return null;
   return d.toLocaleString("th-TH", { dateStyle: "medium", timeStyle: "short", timeZone: TH_TIME_ZONE });
 }
 
 const STATUS_TH: Record<AccessRequestStatus, string> = {
-  draft: "ร่าง", pending: "รออนุมัติ", rejected: "ไม่อนุมัติ", approved: "อนุมัติแล้ว",
-  provisioning: "IT กำลังดำเนินการ", completed: "เสร็จสิ้น", cancelled: "ยกเลิกแล้ว",
+  draft: "ร่าง", pending: "รออนุมัติ", rejected: "คำขอไม่ได้รับการอนุมัติ", approved: "อนุมัติแล้ว",
+  provisioning: "IT กำลังดำเนินการ", completed: "ดำเนินการเสร็จแล้ว", cancelled: "คำขอถูกยกเลิกแล้ว",
 };
 
+/**
+ * สถานะคำขอสิทธิ์ใช้งานระบบฝั่งผู้ขอ (หน้าติดตามสาธารณะ /track-access/[token]) — ธีม nx (nxtk-, โครงเดียวกับ /track)
+ * ขั้นมาจาก buildAccessSteps (สายอนุมัติของใบนั้น) · ขั้นที่ไม่อนุมัติแสดงเป็นขั้นที่ยังไม่ผ่านพร้อมคำว่า "ไม่อนุมัติ"
+ * ปุ่มสีทึบปุ่มเดียวของหน้า = "รับทราบแล้ว" ขึ้นเมื่อแจ้งผลอนุมัติแล้วและผู้ขอยังไม่กด
+ */
 export function AccessRequestStatusView({ req }: { req: AccessReqView }) {
   const [pending, start] = useTransition();
   const [acked, setAcked] = useState(!!req.acknowledgedAt);
-  const negative = req.status === "rejected" || req.status === "cancelled";
-  const done = req.status === "completed";
+  const [error, setError] = useState("");
 
   const stepStates = buildAccessSteps(req.steps);
-  const steps: StepItem[] = stepStates.map((s, i) => {
-    const row = req.steps[i];
-    if (s.state === "rejected") {
-      return { key: s.key, label: s.label, state: "todo", icon: <X className="h-4 w-4" />, hint: "ไม่อนุมัติ" };
-    }
-    return { key: s.key, label: s.label, state: s.state, hint: row?.decidedAt ? fmt(row.decidedAt) : undefined };
-  });
+  const sorted = [...req.steps].sort((a, b) => a.stepNo - b.stepNo);
+  const steps: TrackStep[] = stepStates.map((s, i) => ({
+    key: s.key,
+    title: s.label,
+    state: s.state === "done" ? "done" : s.state === "active" ? "now" : "todo",
+    date: fmt(sorted[i]?.decidedAt ?? null),
+    note: s.state === "rejected" ? "ไม่อนุมัติ" : undefined,
+  }));
+  const waiting = stepStates.find((s) => s.state === "active");
+  const heading = req.status === "pending" && waiting ? `รออนุมัติ: ${waiting.label}` : STATUS_TH[req.status];
 
   function handleAck() {
     if (!req.trackToken) return;
+    setError("");
     start(async () => {
       const r = await acknowledgeAccessRequest(req.trackToken!);
       if (r.ok) setAcked(true);
+      else setError("บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง");
     });
   }
 
   return (
-    <div className="flex flex-col gap-5">
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <div className={`flex h-14 w-14 items-center justify-center rounded-2xl border ${done ? "border-primary/25 bg-primary/10" : negative ? "border-destructive/25 bg-destructive/10" : "border-sky/25 bg-sky/10"}`}>
-            {done ? <ShieldCheck className="h-7 w-7 text-primary" /> : negative ? <XCircle className="h-7 w-7 text-destructive" /> : <Clock className="h-7 w-7 text-sky" />}
-          </div>
-          <div>
-            <p className="font-mono text-sm font-semibold text-foreground">{req.requestNo}</p>
-            <p className="text-sm text-muted-foreground">{accessRequestKindLabel(req.kind)} · สถานะ: <span className="font-medium text-foreground">{STATUS_TH[req.status]}</span></p>
-          </div>
-        </div>
-        <RefreshButton />
-      </div>
+    <TrackSolo>
+      <TrackHeader
+        service="access"
+        kind={accessRequestKindLabel(req.kind)}
+        heading={heading}
+        sub={`ผู้ขอ: ${req.firstName} ${req.lastName}${req.departmentName ? ` · ${req.departmentName}` : ""}`}
+        requestNo={req.requestNo}
+        trackToken={req.trackToken}
+      />
+      {steps.length > 0 && <TrackMeter steps={steps} />}
 
-      <div className="grid gap-2 rounded-xl border border-border bg-muted/20 p-4 text-sm">
-        <Row label="ผู้ขอ" value={`${req.firstName} ${req.lastName}${req.departmentName ? ` · ${req.departmentName}` : ""}`} />
-        <Row label="ระบบที่ขอ" value={req.systems.map((s) => s.labelSnapshot).join(", ") || "-"} />
-      </div>
-
-      <StepTracker steps={steps} />
-
-      {req.outcomeApproved != null && (
-        <div className={`rounded-xl border p-4 text-sm ${req.outcomeApproved ? "border-primary/25 bg-primary/[0.06]" : "border-destructive/25 bg-destructive/[0.06]"}`}>
-          <p className="flex items-center gap-2 font-medium text-foreground">
-            <KeyRound className="h-4 w-4" /> {req.outcomeApproved ? "อนุมัติแล้ว" : "ไม่อนุมัติ"}
-          </p>
-          {!req.outcomeApproved && req.outcomeReason && <p className="mt-1 text-muted-foreground">เหตุผล: {req.outcomeReason}</p>}
-          {req.outcomeApproved && !acked && req.trackToken && (
-            <button
-              type="button" disabled={pending} onClick={handleAck}
-              className="mt-3 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-[filter] hover:brightness-110 disabled:opacity-60"
-            >
-              {pending ? "กำลังบันทึก…" : "รับทราบแล้ว"}
-            </button>
-          )}
-          {req.outcomeApproved && acked && <p className="mt-2 text-xs text-primary">✓ รับทราบแล้ว</p>}
-        </div>
+      {req.outcomeApproved === false && (
+        <TrackNote tone="crit"><b>ไม่อนุมัติ</b>{req.outcomeReason ? ` เหตุผล: ${req.outcomeReason}` : ""}</TrackNote>
       )}
-    </div>
-  );
-}
+      {req.outcomeApproved && !acked && req.trackToken && (
+        <section className="nxtk-act">
+          <h2>คำขอของคุณได้รับอนุมัติแล้ว</h2>
+          <p>กดรับทราบเพื่อบันทึกว่าคุณเห็นผลการพิจารณาแล้ว</p>
+          {error && <p className="nxtk-err" role="alert">{error}</p>}
+          <button type="button" className="nxsf-send" disabled={pending} aria-busy={pending || undefined} onClick={handleAck}>
+            {pending ? <Loader2 className="spin" aria-hidden /> : <Check aria-hidden />}
+            {pending ? "กำลังบันทึก…" : "รับทราบแล้ว"}
+          </button>
+        </section>
+      )}
+      {req.outcomeApproved && acked && <TrackNote tone="ok"><b>อนุมัติแล้ว</b> คุณกดรับทราบแล้ว</TrackNote>}
 
-function Row({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex items-start justify-between gap-3">
-      <span className="shrink-0 text-xs text-muted-foreground">{label}</span>
-      <span className="min-w-0 flex-1 break-words text-right text-foreground">{value}</span>
-    </div>
+      <TrackFolds>
+        {steps.length > 0 && (
+          <TrackFold id="track-steps" title="สายอนุมัติทั้งหมด" openOnWide>
+            <TrackTimeline steps={steps} />
+          </TrackFold>
+        )}
+        <TrackFold id="track-detail" title="เรื่องที่ขอ" openOnWide>
+          <dl className="nxtk-kv">
+            <div><dt>ผู้ขอ</dt><dd>{req.firstName} {req.lastName}</dd></div>
+            <div><dt>แผนก</dt><dd>{req.departmentName ?? "ไม่ระบุแผนก"}</dd></div>
+            <div><dt>ระบบที่ขอ</dt><dd>{req.systems.map((s) => s.labelSnapshot).join(", ") || "-"}</dd></div>
+          </dl>
+        </TrackFold>
+      </TrackFolds>
+    </TrackSolo>
   );
 }

@@ -82,10 +82,12 @@ export function TrackHeader({
 }
 
 /** แถบ 1 ช่อง = 1 ขั้นของงาน + "ขั้น 3 จาก 5 · ถัดไป: …" + ปุ่มอัปเดตสถานะ (โหลดข้อมูลของหน้าใหม่) */
-export function TrackMeter({ steps }: { steps: TrackStep[] }) {
+export function TrackMeter({ steps, refresh = true }: { steps: TrackStep[]; /** หน้าที่มีหลายแถบ (ยืมหลายเครื่อง) ให้มีปุ่มอัปเดตที่แถบแรกแถบเดียว */ refresh?: boolean }) {
   const router = useRouter();
   const [pending, start] = useTransition();
-  const idx = Math.max(0, steps.findIndex((s) => s.state === "now"));
+  // ไม่มีขั้นปัจจุบัน = ถึงขั้นสุดท้ายแล้ว (หรือเรื่องหยุดกลางทาง) → ชี้ขั้นล่าสุดที่ถึงแล้ว
+  const nowIdx = steps.findIndex((s) => s.state === "now");
+  const idx = nowIdx >= 0 ? nowIdx : Math.max(0, steps.map((s) => s.state).lastIndexOf("done"));
   const next = steps[idx + 1];
   return (
     <div className="nxtk-meter">
@@ -99,10 +101,12 @@ export function TrackMeter({ steps }: { steps: TrackStep[] }) {
           ขั้น <b>{idx + 1} จาก {steps.length}</b>
           {next ? ` · ถัดไป: ${next.title}` : " · ขั้นสุดท้าย"}
         </span>
-        <button type="button" className="nxtk-ref" onClick={() => start(() => router.refresh())} aria-busy={pending || undefined}>
-          <RefreshCw aria-hidden className={pending ? "nxtk-spin" : undefined} />
-          {pending ? "กำลังอัปเดต…" : "อัปเดตสถานะ"}
-        </button>
+        {refresh && (
+          <button type="button" className="nxtk-ref" onClick={() => start(() => router.refresh())} aria-busy={pending || undefined}>
+            <RefreshCw aria-hidden className={pending ? "nxtk-spin" : undefined} />
+            {pending ? "กำลังอัปเดต…" : "อัปเดตสถานะ"}
+          </button>
+        )}
       </div>
     </div>
   );
@@ -179,5 +183,19 @@ export function TrackNotFound({ token, newHref, newLabel }: { token: string; new
         </Link>
       </div>
     </section>
+  );
+}
+
+/** หน้าติดตามที่ไม่มีห้องคุย (เบิก ยืม สิทธิ์ กราฟิก ไอเดีย) — คอลัมน์เดียว เรียงส่วนบนลงล่าง */
+export function TrackSolo({ children }: { children: React.ReactNode }) {
+  return <div className="nxtk-solo">{children}</div>;
+}
+
+/** บรรทัดแจ้ง: จุดสี + ข้อความเสมอ (warn = รอ, crit = ไม่อนุมัติ/ยกเลิก, ไม่ระบุ = ข้อมูลทั่วไป) */
+export function TrackNote({ tone, children }: { tone?: "warn" | "crit" | "ok"; children: React.ReactNode }) {
+  return (
+    <p className={tone ? `nxtk-note ${tone}` : "nxtk-note"}>
+      <span>{children}</span>
+    </p>
   );
 }

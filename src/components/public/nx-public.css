@@ -378,3 +378,23 @@
 .nasx .nxtk-stars span svg { width: 26px; height: 26px; }
 .nasx .nxtk-stars span.on { color: var(--c); }
 .nasx .nxtk-stars span.on svg { fill: currentColor; }
+
+/* ── หน้าติดตามที่ไม่มีห้องคุย + รายการในใบ ── */
+.nasx .nxtk-solo { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s3); }
+.nasx .nxtk-note.crit { --tone: var(--nx-crit); }
+.nasx .nxtk-note.ok { --tone: var(--nx-ok); }
+.nasx .nxtk-sec { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s2); }
+.nasx .nxtk-sec > h2 { font-size: 15px; font-weight: 600; color: var(--nx-text); }
+.nasx .nxtk-items { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--nx-line); }
+.nasx .nxtk-items li { display: grid; gap: 4px; padding: 14px 0; border-bottom: 1px solid var(--nx-line); }
+.nasx .nxtk-items .top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px var(--s2); }
+.nasx .nxtk-items b { font-weight: 500; font-size: 15.5px; overflow-wrap: anywhere; }
+.nasx .nxtk-items .tag { padding: 2px 10px; border-radius: 999px; font-size: 13px; font-weight: 500; white-space: nowrap; }
+.nasx .nxtk-items small { color: var(--nx-muted); font-size: 13.5px; overflow-wrap: anywhere; }
+.nasx .nxtk-items small.mono { font-family: var(--nx-mono); letter-spacing: 0.04em; }
+.nasx .nxtk-card > h2 small { display: block; margin-top: 2px; font-family: var(--nx-mono); font-size: 13px; font-weight: 400; color: var(--nx-muted); letter-spacing: 0.04em; }
+.nasx .nxtk-card .nxtk-meter { margin-top: var(--s3); }
+.nasx .nxtk-card .nxtk-kv { margin-top: var(--s3); }
+.nasx .nxtk-kv div:last-child { border-bottom: 1px solid var(--nx-line); }
+.nasx .nxtk-fold .nxtk-kv div:last-child { border-bottom: 0; }
+.nasx .nxtk-pre { white-space: pre-wrap; }

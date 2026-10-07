@@ -1,11 +1,9 @@
 import { prisma } from "@/lib/prisma";
 import { normalizeTrackToken, TRACK_TOKEN_LENGTH } from "@/lib/track-token";
-import { Palette, SearchX, Search } from "lucide-react";
 import { PublicShell } from "@/components/public/public-shell";
 import { PublicFooter } from "@/components/public/public-footer";
-import { TrackPill } from "@/components/public/track-pill";
-import { StepTracker, type StepItem } from "@/components/ui/step-tracker";
-import { RefreshButton } from "@/components/ui/refresh-button";
+import { TrackNav, TrackNotFound, TrackHeader, TrackMeter, TrackTimeline, TrackFolds, TrackFold, TrackSolo, TrackNote } from "@/components/public/track-frame";
+import { toTrackSteps } from "@/components/public/track-steps";
 import { formatDate } from "@/lib/utils";
 import { DESIGN_STATUS_META } from "@/lib/design/status";
 import { RatingWidget } from "@/components/public/rating-widget";
@@ -39,94 +37,64 @@ export default async function TrackDesignStatusPage({ params }: { params: Promis
     : null;
 
   const currentIndex = req ? (req.status === "cancelled" ? -1 : req.status === "review" ? STEP_ORDER.indexOf("in_progress") : STEP_ORDER.indexOf(req.status as (typeof STEP_ORDER)[number])) : -1;
-  const stepItems: StepItem[] = STEP_ORDER.map((s, i) => ({
+  const stepItems = STEP_ORDER.map((s, i) => ({
     key: s,
     label: s === "new" ? "แจ้งงาน" : s === "accepted" ? "รับงานแล้ว" : s === "in_progress" ? "กำลังทำ" : "ส่งงานแล้ว",
     state: currentIndex < 0 ? "todo" : i < currentIndex ? "done" : i === currentIndex ? "active" : "todo",
   }));
 
+  const cancelled = req?.status === "cancelled";
+  const steps = toTrackSteps(stepItems.map((s) => ({
+    ...s,
+    date: s.key === "new" && req ? formatDate(req.createdAt) : s.key === "delivered" && req?.deliveredAt ? formatDate(req.deliveredAt) : null,
+  })));
+  // ส่งงานแล้ว = ถึงขั้นสุดท้าย ไม่มีขั้นที่กำลังรอ
+  if (req?.status === "delivered") steps.forEach((s) => { s.state = "done"; });
+
   return (
-    <PublicShell width="2xl" service="design">
-      <div className="mb-8 flex flex-col items-center gap-4">
-        <div className="relative flex h-16 w-16 items-center justify-center rounded-2xl border border-primary/25 bg-primary/10">
-          <div className="absolute inset-0 rounded-2xl bg-primary/15 blur-md" />
-          <Palette className="relative z-10 h-8 w-8 text-primary" />
-        </div>
-        <div className="text-center">
-          <h1 className="font-manrope text-2xl font-bold tracking-tight text-display">ติดตามงานสั่งทำกราฟิก</h1>
-          <p className="mt-1 text-xs tracking-wide text-muted-foreground">สถานะงานสั่งทำกราฟิก</p>
-        </div>
-        <TrackPill label="ค้นหาด้วยรหัสอื่น" direction="back" />
-      </div>
+    <PublicShell width={req ? "2xl" : "md"} service="design">
+      <TrackNav />
+      {req ? (
+        <TrackSolo>
+          <TrackHeader
+            service="design"
+            kind="งานสั่งทำกราฟิก"
+            heading={cancelled ? "งานนี้ถูกยกเลิกแล้ว" : req.status === "delivered" ? "ส่งงานแล้ว" : DESIGN_STATUS_META[req.status].label}
+            sub={cancelled ? null : req.committedDueDate ? `กำหนดส่ง: ${formatDate(req.committedDueDate)}` : `วันที่ขอ (เบื้องต้น): ${formatDate(req.requestedDueDate)} — รอฝ่ายกราฟิกยืนยันวันส่งจริง`}
+            requestNo={req.requestNo}
+            trackToken={req.trackToken}
+          />
+          {!cancelled && <TrackMeter steps={steps} />}
+          {cancelled && <TrackNote tone="crit"><b>ยกเลิกแล้ว</b> งานนี้ไม่ได้ดำเนินการต่อ</TrackNote>}
 
-      <div className="surface hairline-top relative overflow-hidden rounded-2xl p-6 sm:p-8">
-        <div className="pointer-events-none absolute -top-16 -right-16 h-40 w-40 rounded-full bg-primary/10 blur-3xl" />
-        {req ? (
-          <div className="space-y-6">
-            <div className="space-y-2 rounded-xl border border-border bg-background/60 p-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-mono text-xs font-semibold text-primary">{req.requestNo}</span>
-                <RefreshButton />
-              </div>
-              <div className="rounded-lg border border-border/70 bg-muted/20 px-3 py-2">
-                <p className="text-xs text-muted-foreground">ผู้ขอ</p>
-                <p className="text-sm font-semibold text-foreground">{req.requesterName}</p>
-                <p className="text-xs text-muted-foreground">{req.department ? `แผนก ${req.department.name}` : "ไม่ระบุแผนก"}{req.requesterPhone ? ` · ☎ ${req.requesterPhone}` : ""}</p>
-              </div>
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                <span>ลักษณะงาน: {req.workType}</span>
-                <span>แจ้งเมื่อ: {formatDate(req.createdAt)}</span>
-              </div>
-              {req.status === "cancelled" && (
-                <p className="rounded-lg border border-destructive/25 bg-destructive/10 px-3 py-2 text-xs text-destructive">งานนี้ถูกยกเลิกแล้ว</p>
-              )}
-              {req.status !== "cancelled" && (
-                <p className="text-xs text-muted-foreground">
-                  {req.committedDueDate ? `กำหนดส่ง: ${formatDate(req.committedDueDate)}` : `วันที่ขอ (เบื้องต้น): ${formatDate(req.requestedDueDate)} — รอฝ่ายกราฟิกยืนยันวันส่งจริง`}
-                </p>
-              )}
-              <p className="text-sm text-foreground">{req.title}</p>
-            </div>
+          {req.status === "delivered" && req.trackToken && (
+            <RatingWidget
+              endpoint={`/api/track-design/${req.trackToken}/rate`}
+              existingRating={req.rating}
+              existingComment={req.ratingComment}
+            />
+          )}
 
-            {req.status !== "cancelled" && <StepTracker steps={stepItems} />}
-
-            {req.status === "delivered" && req.deliveredAt && (
-              <p className="rounded-xl border border-primary/25 bg-primary/10 px-4 py-3 text-sm text-primary">ส่งงานแล้วเมื่อ {formatDate(req.deliveredAt)}</p>
+          <TrackFolds>
+            {!cancelled && (
+              <TrackFold id="track-steps" title="ขั้นของงานทั้งหมด" openOnWide>
+                <TrackTimeline steps={steps} />
+              </TrackFold>
             )}
-            {req.status !== "cancelled" && req.status !== "delivered" && (
-              <p className="rounded-xl border border-border bg-muted/20 px-4 py-3 text-sm text-muted-foreground">สถานะปัจจุบัน: {DESIGN_STATUS_META[req.status].label}</p>
-            )}
-
-            {req.status === "delivered" && req.trackToken && (
-              <RatingWidget
-                endpoint={`/api/track-design/${req.trackToken}/rate`}
-                existingRating={req.rating}
-                existingComment={req.ratingComment}
-              />
-            )}
-          </div>
-        ) : (
-          <div className="flex flex-col items-center gap-4 py-10 text-center">
-            <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-destructive/25 bg-destructive/10">
-              <SearchX className="h-8 w-8 text-destructive" />
-            </div>
-            <div>
-              <h2 className="font-manrope text-lg font-semibold text-foreground">ไม่พบงานนี้</h2>
-              <p className="mt-1 text-sm text-muted-foreground">กรุณาตรวจสอบรหัสติดตามอีกครั้ง</p>
-            </div>
-            <p className="break-all font-mono text-xs text-muted-foreground">{token.slice(0, 40)}</p>
-            <div className="mt-1 flex flex-wrap items-center justify-center gap-2">
-              <a href="/service" className="inline-flex items-center gap-1.5 rounded-xl border border-primary/30 bg-primary/10 px-4 py-2 text-sm font-medium text-primary transition-colors hover:bg-primary/15">
-                <Search className="h-3.5 w-3.5" /> ลองใส่รหัสใหม่
-              </a>
-              <a href="/design-request" className="inline-flex items-center gap-1.5 rounded-xl border border-border px-4 py-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">
-                แจ้งงานใหม่ →
-              </a>
-            </div>
-          </div>
-        )}
-      </div>
-
+            <TrackFold id="track-detail" title="งานที่แจ้งไว้" openOnWide>
+              <p className="nxtk-desc">{req.title}</p>
+              <dl className="nxtk-kv">
+                <div><dt>ลักษณะงาน</dt><dd>{req.workType}</dd></div>
+                <div><dt>ผู้ขอ</dt><dd>{req.requesterName}</dd></div>
+                <div><dt>แผนก</dt><dd>{req.department?.name ?? "ไม่ระบุแผนก"}</dd></div>
+                <div><dt>แจ้งเมื่อ</dt><dd>{formatDate(req.createdAt)}</dd></div>
+              </dl>
+            </TrackFold>
+          </TrackFolds>
+        </TrackSolo>
+      ) : (
+        <TrackNotFound token={token} newHref="/design-request" newLabel="แจ้งงานใหม่" />
+      )}
       <PublicFooter />
     </PublicShell>
   );
