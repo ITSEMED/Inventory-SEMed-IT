@@ -52,7 +52,7 @@ export function FormSubmitBar({
       <span>
         {left > 0 ? (
           <>
-            เหลือที่ต้องกรอกอีก <b>{left} ช่อง</b>
+            ต้องกรอกอีก <b>{left} ช่อง</b>
           </>
         ) : (
           <>

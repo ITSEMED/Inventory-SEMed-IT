@@ -20,11 +20,17 @@ const ROUTE_PREFIX: Record<TrackKind, string> = {
  * ช่องค้นหารหัสติดตามรวม — เดิมผู้แจ้งต้องรู้ก่อนว่าเรื่องของตัวเอง "แจ้งซ่อม/ขอเบิก/ขอยืม" ถึงจะเลือก
  * การ์ดถูก ทั้งที่รหัสหน้าตาเหมือนกันหมด รวมเป็นช่องเดียว ให้ระบบเดาประเภทให้แทน
  *
+ * ใช้ทั้งบน /service และหน้าค้นรหัสแยกประเภท (/track, /track-request, /track-loan, /track-design, /track-idea)
+ * ซึ่งเดิมมีช่องค้นของตัวเอง 5 ชุดที่ค้นได้เฉพาะประเภทเดียว — ช่องนี้ค้นได้ทุกประเภทจากทุกหน้า
+ *
  * ธีม nx (แบบ docs/mockups/service-hub-nx-minimal-b.html): จอแคบพับเป็นปุ่มแถวเดียว กดแล้วกางช่องกรอก
  * (ป้ายแจ้งปัญหาขึ้นจอแรกของมือถือ) จอกว้างช่องเปิดอยู่เสมอด้วย CSS · ปุ่ม "ดูสถานะ" กดได้เสมอ
  * รหัสไม่ครบหรือไม่พบ บอกสาเหตุใต้ช่อง (DESIGN.md §7)
  */
-export function CombinedTrackLookup() {
+export function CombinedTrackLookup({ alwaysOpen = false }: {
+  /** หน้าค้นรหัส (/track ฯลฯ) ไม่มีอย่างอื่นให้ทำ ช่องจึงเปิดอยู่เสมอ · หน้า /service จอแคบพับไว้ให้ป้ายบริการขึ้นจอแรก */
+  alwaysOpen?: boolean;
+} = {}) {
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
   const [raw, setRaw] = useState("");
@@ -60,7 +66,7 @@ export function CombinedTrackLookup() {
   }
 
   return (
-    <form onSubmit={submit} className="nxhb-track nx-rv" style={{ "--i": 2 } as CSSProperties} data-open={expanded} noValidate>
+    <form onSubmit={submit} className="nxhb-track nx-rv" style={{ "--i": 2 } as CSSProperties} data-open={alwaysOpen || expanded} noValidate>
       <button type="button" className="nxhb-tk-open" aria-expanded={expanded} aria-controls="track-body" onClick={expand}>
         <span>แจ้งไว้แล้ว มีรหัสติดตาม</span>
         <b>
@@ -68,7 +74,7 @@ export function CombinedTrackLookup() {
         </b>
       </button>
       <div className="nxhb-tk-body" id="track-body">
-        <label htmlFor="track-code">แจ้งไว้แล้ว ดูว่าถึงไหน</label>
+        <label htmlFor="track-code">{alwaysOpen ? "รหัสติดตาม" : "แจ้งไว้แล้ว ดูว่าถึงไหน"}</label>
         <div className="nxhb-field">
           <input
             ref={inputRef}

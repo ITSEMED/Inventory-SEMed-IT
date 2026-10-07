@@ -12,7 +12,7 @@ export function PublicFooter({
   children?: React.ReactNode;
 }) {
   return (
-    <div className="mt-6 flex flex-col items-center gap-1.5 text-center text-xs tracking-tight text-muted-foreground">
+    <div className="public-footer mt-6 flex flex-col items-center gap-1.5 text-center text-xs tracking-tight text-muted-foreground">
       <div className="flex items-center gap-1.5">
         <ShieldCheck className="h-3.5 w-3.5 text-primary/70" aria-hidden="true" />
         โรงพยาบาลซีเมดลีฟวิ่งแคร์ · IT Department

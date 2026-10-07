@@ -224,3 +224,14 @@
 }
 @media (prefers-reduced-motion: reduce) { .nasx .nxsf-send .spin { animation: none; } }
 
+/* ── แก้หลังเห็นหน้าจริง (2569-10-07) ── */
+/* ช่องกรอกของธีมเดิมใช้พื้นเดียวกับการ์ดและขอบจาง บนการ์ดของ nx จึงมองไม่เห็นกรอบ — ใช้ขอบและพื้นแบบช่องกรอกของ nx */
+.nasx.nxsf-root :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), textarea, [role="combobox"], button[aria-haspopup="dialog"]) { border: 1px solid var(--nx-line-hi); background-color: rgb(var(--nx-w) / 0.04); }
+.nasx.nxsf-root :is(input, textarea, [role="combobox"])[aria-invalid="true"] { border-color: var(--nx-crit); }
+.nasx.nxsf-root :is(input[type="checkbox"], input[type="radio"]) { accent-color: var(--c); }
+/* ข้อความความคืบหน้าบนแถบแคบ: ขึ้นบรรทัดใหม่ได้ ไม่ตัดด้วยจุดไข่ปลา */
+.nasx .nxsf-bar .nxsf-prog span { white-space: normal; line-height: 1.35; }
+/* ท้ายหน้า (PublicFooter) ชิดซ้ายแนวเดียวกับหัวเรื่อง */
+.nasx.nxsf-root .public-footer { align-items: flex-start; text-align: left; margin-top: 0; font-size: 13px; }
+/* ช่องรหัสรวม (CombinedTrackLookup) เมื่อวางในการ์ดของหน้าค้นรหัส */
+.nasx .nxsf-panel .nxhb-track { animation: none; }

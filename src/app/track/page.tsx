@@ -1,5 +1,6 @@
 import { getAppSettings } from "@/lib/actions/app-settings";
-import { TrackLookup } from "./track-lookup";
+import { CombinedTrackLookup } from "@/app/service/combined-track-lookup";
+import "@/app/service/service-hub-nx.css";
 import { PublicShell } from "@/components/public/public-shell";
 import { PublicFooter } from "@/components/public/public-footer";
 import { ServiceHero } from "@/components/public/service-hero";
@@ -28,7 +29,7 @@ export default async function TrackLandingPage() {
       <ServiceHero service="repair" variant="landing" title={t.title} subtitle={t.subtitle} />
 
       <ServicePanel service="repair">
-        <TrackLookup />
+        <CombinedTrackLookup alwaysOpen />
       </ServicePanel>
 
       <PublicFooter note={t.footer}>
