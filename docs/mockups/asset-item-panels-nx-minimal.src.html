@@ -1,0 +1,279 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>แผงในหน้ารายละเอียดอุปกรณ์</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* แบบ A ของแผง 5 ตัวที่ยังเป็นหน้าตาเดิมในหน้ารายละเอียดอุปกรณ์ /assets/item/[assetId] (ต่อจากแบบ D ที่อนุมัติแล้ว)
+   แผงทั้งห้าวางในการ์ดของธีมอยู่แล้ว (.nxai-legacy) แต่เนื้อในยังเป็นคอมโพเนนต์เดิม: ตัวอักษร 11–12px ปุ่มไอคอนเล็ก ตารางกว้างตายตัว 900px
+   คำถามที่แต่ละแผงต้องตอบ:
+     ชิ้นส่วนในเครื่อง  — ในเครื่องมีอะไร ชิ้นไหนยังอยู่ในประกัน ชิ้นไหนกำลังส่งเคลม (งานของช่างที่เปิดฝาเครื่อง)
+     ประวัติเบิก-จ่าย    — เครื่องผ่านมือใครมา จากไหนไปไหน เมื่อไร (เรียงเวลา ล่าสุดอยู่บน)
+     สาเหตุและโน้ต      — เครื่องนี้เคยเสียเพราะอะไร แก้ถาวรแล้วหรือยัง
+     แบตเตอรี่ UPS      — แบตชุดนี้ใช้มานานแค่ไหนแล้ว เหลืออีกเท่าไรก่อนครบกำหนดเปลี่ยน
+     หมึกเครื่องพิมพ์    — เปลี่ยนตลับไหนไปเมื่อไร หมดเงินไปเท่าไร
+   ทุกปุ่มคือของเดิมของแผง ไม่มีการกระทำใหม่ · ข้อมูล: ชิ้นส่วนของ PC-50-01 และแบตของ UPS 5063 เป็นข้อมูลจริง ณ 7 ต.ค. 2569
+   ส่วนที่ระบบยังไม่มีข้อมูลจริง (รายการเคลื่อนไหว สาเหตุ หมึก) เป็นตัวอย่างและติดป้าย "ตัวอย่าง" ไว้ */
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; }
+:root.dark { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding-inline: 16px; padding-block: 16px 56px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/*__NX_THEME__*/
+/*__NX_REQ__*/
+/*__NXAI__*/
+
+[hidden] { display: none !important; }
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; max-width: 1560px; margin: 0 auto 14px; }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); max-width: 78ch; line-height: 1.6; }
+.mk-bar p b { color: var(--nx-text); font-weight: 500; }
+.mk-bar button { font: inherit; color: inherit; cursor: pointer; background: none; border: 0; }
+.nxr-bg { background: radial-gradient(70% 380px at 50% 0, var(--nx-halo), transparent 72%); }
+.nasx .mk-tab { margin: 18px 0 -8px; font-size: 13px; font-weight: 400; color: var(--nx-muted); letter-spacing: .04em; }
+.mk-tab:first-child { margin-top: 0; }
+.mk-ex { display: inline-block; margin-left: 8px; padding: 0 8px; border-radius: 8px; border: 1px dashed var(--nx-line-hi); font-size: 12.5px; color: var(--nx-muted); vertical-align: 1px; }
+
+/*__PANELS_START__*/
+/* ── แผงในแท็บของหน้ารายละเอียดอุปกรณ์ (ต่อจาก nx-asset-item.css ตัวย่อเดิม nxai-) ── */
+/* ปุ่มไอคอนพร้อมคำ: เมนูของแถว */
+.nasx .nxai-btn.ghost { border-color: transparent; color: var(--nx-soft); }
+.nasx .nxai-btn.ghost:hover { border-color: var(--nx-line-hi); color: var(--nx-text); }
+.nasx .nxai-btn.danger:hover { border-color: color-mix(in srgb, var(--nx-crit) 50%, var(--nx-line)); color: var(--nx-crit); }
+
+/* ชิ้นส่วนในเครื่อง: ตารางของธีม (.nxai-tbl) — คอลัมน์สุดท้ายเป็นปุ่ม ชิดขวา · จอ ≤700px แต่ละชิ้นเป็นกล่องเรียงลง */
+.nxai-tbl td.act { text-align: right; white-space: nowrap; padding-right: 0; }
+.nxai-tbl td.act .nxai-row { justify-content: flex-end; flex-wrap: nowrap; }
+.nxai-tbl td b { font-weight: 500; }
+.nxai-tbl tr.out td { color: var(--nx-muted); }
+.nxai-tbl .nxai-mono { font-size: 13px; color: var(--nx-soft); overflow-wrap: anywhere; }
+@container nxr (max-width: 700px) { .nasx .nxai-tbl td.act { text-align: left; padding-top: 8px; } .nasx .nxai-tbl td.act .nxai-row { justify-content: flex-start; flex-wrap: wrap; } }
+/* กลุ่มที่พับได้ในการ์ด: ชิ้นส่วนที่ถอดออกแล้ว · รายการที่ยกเลิก */
+.nxai-more { border-top: 1px solid var(--nx-line); padding-top: 6px; }
+.nxai-more > summary { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; list-style: none; font-size: 14px; color: var(--nx-soft); }
+.nxai-more > summary::-webkit-details-marker { display: none; }
+.nxai-more > summary::before { content: ""; width: 7px; height: 7px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; rotate: -45deg; transition: rotate .2s; flex: none; }
+.nxai-more[open] > summary::before { rotate: 45deg; }
+
+/* เส้นเวลาเบิก-จ่าย: วันที่ซ้าย · จุดบนเส้น · เนื้อหา · ปุ่มขวา — ล่าสุดอยู่บน */
+.nxai .nxai-tl { list-style: none; margin: 0; padding: 0; display: grid; }
+.nxai-tl > li { position: relative; display: grid; grid-template-columns: 96px 20px minmax(0, 1fr) auto; gap: 0 14px; padding-bottom: 22px; }
+.nxai-tl > li:last-child { padding-bottom: 0; }
+.nxai-tl time { padding-top: 1px; font-size: 14px; line-height: 1.45; text-align: right; }
+.nxai-tl time small { display: block; font-family: var(--font-geist-mono), monospace; font-size: 12.5px; color: var(--nx-muted); }
+.nxai-tl .dot { position: relative; justify-self: center; width: 12px; height: 12px; margin-top: 5px; border-radius: 50%; border: 2px solid var(--t, var(--nx-soft)); background: var(--nx-surface); }
+.nxai-tl > li:not(:last-child) .dot::after { content: ""; position: absolute; left: 50%; top: 14px; width: 1px; height: calc(100% + 400px); max-height: 600px; translate: -50% 0; background: var(--nx-line-hi); }
+.nxai-tl > li { overflow: hidden; }
+.nxai-tl .in { --t: var(--nx-ok); } .nxai-tl .out { --t: var(--nx-info); } .nxai-tl .fix { --t: var(--nx-warn); } .nxai-tl .end { --t: var(--nx-crit); }
+.nxai-tl .body { display: grid; gap: 3px; min-width: 0; }
+.nxai-tl .body > b { font-size: 15px; font-weight: 500; }
+.nxai-tl .body > span { font-size: 13.5px; color: var(--nx-muted); overflow-wrap: anywhere; }
+.nxai-way { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; font-size: 14.5px; }
+.nxai-way i { font-style: normal; color: var(--nx-muted); }
+.nxai-tl > li.void .body, .nxai-tl > li.void time { opacity: .55; text-decoration: line-through; text-decoration-color: var(--nx-line-hi); }
+@container nxr (max-width: 620px) {
+  .nasx .nxai-tl > li { grid-template-columns: 20px minmax(0, 1fr); gap: 2px 12px; }
+  .nasx .nxai-tl time { grid-column: 2; text-align: left; display: flex; gap: 8px; align-items: baseline; }
+  .nasx .nxai-tl .dot { grid-row: 1 / span 3; }
+  .nasx .nxai-tl .body, .nasx .nxai-tl .nxai-row { grid-column: 2; }
+  .nasx .nxai-tl .nxai-row { padding-top: 6px; }
+}
+
+/* สาเหตุและโน้ต */
+.nxai-cause { display: grid; gap: 4px; min-width: 0; flex: 1 1 260px; }
+.nxai-cause > b { font-size: 15px; font-weight: 500; line-height: 1.5; }
+.nxai-cause > span { font-size: 13.5px; color: var(--nx-muted); }
+.nxai-cause .fixline { font-size: 14px; color: var(--nx-soft); }
+
+/* อายุแบตเตอรี่: แถบจากวันที่เปลี่ยนล่าสุดถึงวันครบกำหนด มีขีดวันนี้ */
+.nxai-batt { display: grid; gap: 10px; }
+.nxai-batt .bar { position: relative; height: 14px; border-radius: 7px; background: rgb(var(--nx-w) / .08); overflow: visible; }
+.nxai-batt .bar s { position: absolute; inset: 0 auto 0 0; border-radius: 7px; background: var(--nx-ok); }
+.nxai-batt .bar s.w { background: var(--nx-warn); } .nxai-batt .bar s.c { background: var(--nx-crit); }
+.nxai-batt .bar i { position: absolute; top: -5px; bottom: -5px; width: 2px; border-radius: 1px; background: var(--nx-text); }
+.nxai-batt .ends { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; color: var(--nx-muted); }
+.nxai-batt .ends b { display: block; font-size: 15px; font-weight: 400; color: var(--nx-text); }
+.nxai-batt .ends > :last-child { text-align: right; }
+.nxai-batt > p { margin: 0; font-size: 20px; font-weight: 400; }
+.nxai-batt > p small { font-size: 14px; color: var(--nx-muted); margin-left: 8px; }
+/* ตัวเลขสรุปในการ์ด (ไม่ใช่การ์ดซ้อนการ์ด): เส้นคั่น ไม่มีกรอบ */
+.nxai .nxai-figs { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 14px 24px; }
+.nxai-figs dt { font-size: 13px; color: var(--nx-muted); }
+.nxai-figs dd { margin: 2px 0 0; font-size: 17px; overflow-wrap: anywhere; }
+/* ตลับหมึก: จุดสีของตลับ (สีบอกว่าตลับไหน ไม่ใช่สถานะ) */
+.nxai-ink { display: inline-flex; align-items: center; gap: 8px; }
+.nxai-ink::before { content: ""; width: 12px; height: 12px; border-radius: 50%; background: var(--ink, #1b1b1b); border: 1px solid var(--nx-line-hi); flex: none; }
+.nxai-ink.c { --ink: #19a7ce; } .nxai-ink.m { --ink: #d6336c; } .nxai-ink.y { --ink: #f2c200; } .nxai-ink.k { --ink: #1b1b1b; }
+/*__PANELS_END__*/
+</style>
+
+<div class="nxs">
+  <div class="mk-bar">
+    <p><b style="color:var(--nx-info)">แบบ A</b> · <b>แผง 5 ตัวที่ยังเป็นหน้าตาเดิม</b> ในหน้ารายละเอียดอุปกรณ์ — ชิ้นส่วนในเครื่อง · ประวัติเบิก-จ่าย · สาเหตุและโน้ต · แบตเตอรี่ UPS · หมึกเครื่องพิมพ์ · เรียงตามแท็บที่แผงนั้นอยู่ · ปุ่มทุกปุ่มคือของเดิม</p>
+    <div class="nx-seg" role="group" aria-label="โหมดสี"><button type="button" id="m-light" aria-pressed="false">สว่าง</button><button type="button" id="m-dark" aria-pressed="true">มืด</button></div>
+  </div>
+  <div class="nasx nxr-bg">
+    <div class="nxr nxai">
+      <div class="nxr-wrap">
+
+        <h2 class="mk-tab">แท็บ ชิ้นส่วน · เครื่อง PC-50-01 (ข้อมูลจริง)</h2>
+        <section class="nx-card nxai-sec" aria-label="ชิ้นส่วนในเครื่อง">
+          <div class="nxai-sech"><h2>ชิ้นส่วนในเครื่อง</h2><small>6 ชิ้น · ยังไม่ระบุประกันรายชิ้น</small></div>
+          <table class="nxai-tbl">
+            <thead><tr><th>ชิ้นส่วน</th><th>ยี่ห้อ / รุ่น</th><th>สเปค</th><th>ติดตั้ง</th><th>ประกัน</th><th><span class="nx-sr">การจัดการ</span></th></tr></thead>
+            <tbody>
+              <tr><td><b>CPU</b></td><td>Intel Core i5-9600 @ 3.10GHz</td><td data-l="สเปค">6 คอร์</td><td data-l="ติดตั้ง">26 ส.ค. 2569</td><td data-l="ประกัน" class="nxai-dim">ไม่ระบุ</td><td class="act"><div class="nxai-row"><button type="button" class="nxai-btn sm">ส่งเคลม</button><button type="button" class="nxai-btn sm ghost" aria-label="แก้ไข ถอดออก หรือลบ CPU">เพิ่มเติม</button></div></td></tr>
+              <tr><td><b>RAM</b></td><td>Team Group TEAMGROUP-UD4-2666<small class="nxai-mono">S/N 01047E83</small></td><td data-l="สเปค">8GB 2666MHz</td><td data-l="ติดตั้ง">26 ส.ค. 2569</td><td data-l="ประกัน" class="nxai-dim">ไม่ระบุ</td><td class="act"><div class="nxai-row"><button type="button" class="nxai-btn sm">ส่งเคลม</button><button type="button" class="nxai-btn sm ghost" aria-label="แก้ไข ถอดออก หรือลบ RAM">เพิ่มเติม</button></div></td></tr>
+              <tr><td><b>RAM</b></td><td>Team Group TEAMGROUP-UD4-2666<small class="nxai-mono">S/N 01047E81</small></td><td data-l="สเปค">8GB 2666MHz</td><td data-l="ติดตั้ง">26 ส.ค. 2569</td><td data-l="ประกัน" class="nxai-dim">ไม่ระบุ</td><td class="act"><div class="nxai-row"><button type="button" class="nxai-btn sm">ส่งเคลม</button><button type="button" class="nxai-btn sm ghost" aria-label="แก้ไข ถอดออก หรือลบ RAM">เพิ่มเติม</button></div></td></tr>
+              <tr><td><b>ที่เก็บข้อมูล</b></td><td>GIGABYTE GP-GSTFS31480GNTD<small class="nxai-mono">S/N SN234508950397</small></td><td data-l="สเปค">447GB IDE</td><td data-l="ติดตั้ง">26 ส.ค. 2569</td><td data-l="ประกัน"><span class="nxai-pill warn">กำลังส่งเคลม</span><small class="nxai-mono">RP-2569-0018</small><span class="mk-ex">ตัวอย่าง</span></td><td class="act"><div class="nxai-row"><button type="button" class="nxai-btn sm">ดูใบเคลม</button><button type="button" class="nxai-btn sm ghost" aria-label="แก้ไข ถอดออก หรือลบ ที่เก็บข้อมูล">เพิ่มเติม</button></div></td></tr>
+              <tr><td><b>ที่เก็บข้อมูล</b></td><td>Samsung SSD 970 EVO Plus 250GB<small class="nxai-mono">S/N 0025_3854_0144_8930</small></td><td data-l="สเปค">233GB SCSI</td><td data-l="ติดตั้ง">26 ส.ค. 2569</td><td data-l="ประกัน"><span class="nxai-pill ok">ถึง 26 ส.ค. 2574</span><span class="mk-ex">ตัวอย่าง</span></td><td class="act"><div class="nxai-row"><button type="button" class="nxai-btn sm">ส่งเคลม</button><button type="button" class="nxai-btn sm ghost" aria-label="แก้ไข ถอดออก หรือลบ ที่เก็บข้อมูล">เพิ่มเติม</button></div></td></tr>
+              <tr><td><b>การ์ดจอ</b></td><td>Gigabyte NVIDIA GeForce GTX 1650 SUPER</td><td data-l="สเปค" class="nxai-dim">ไม่ระบุ</td><td data-l="ติดตั้ง">26 ส.ค. 2569</td><td data-l="ประกัน" class="nxai-dim">ไม่ระบุ</td><td class="act"><div class="nxai-row"><button type="button" class="nxai-btn sm">ส่งเคลม</button><button type="button" class="nxai-btn sm ghost" aria-label="แก้ไข ถอดออก หรือลบ การ์ดจอ">เพิ่มเติม</button></div></td></tr>
+            </tbody>
+          </table>
+          <details class="nxai-more">
+            <summary>ชิ้นส่วนที่ถอดออกแล้ว 1 ชิ้น<span class="mk-ex">ตัวอย่าง</span></summary>
+            <table class="nxai-tbl">
+              <tbody>
+                <tr class="out"><td><b>ที่เก็บข้อมูล</b></td><td>ADATA SU650 240GB<small class="nxai-mono">S/N 4O4521172782</small></td><td data-l="ถอดออก">ถอดออก 26 ส.ค. 2569 · เคลมได้ของทดแทน</td><td class="act"><div class="nxai-row"><button type="button" class="nxai-btn sm">ใส่กลับ</button><button type="button" class="nxai-btn sm ghost danger">ลบถาวร</button></div></td></tr>
+              </tbody>
+            </table>
+          </details>
+          <div class="nxai-row"><button type="button" class="nxai-btn sm">เพิ่มชิ้นส่วน</button></div>
+        </section>
+
+        <h2 class="mk-tab">แท็บ ประวัติ<span class="mk-ex">รายการตัวอย่าง</span></h2>
+        <section class="nx-card nxai-sec" aria-label="ประวัติเบิก-จ่ายและการเคลื่อนไหว">
+          <div class="nxai-sech"><h2>ประวัติเบิก-จ่าย / เคลื่อนไหว</h2><small>5 รายการ · ล่าสุดอยู่บน</small></div>
+          <ol class="nxai-tl">
+            <li class="out">
+              <time>3 ต.ค. 2569<small>09:14 น.</small></time><span class="dot" aria-hidden="true"></span>
+              <div class="body"><b>เบิกให้ รัชชานนท์ เสือสิงห์ (นนท์)</b><div class="nxai-way"><span>คลัง IT</span><i>ไป</i><span>เทคโนโลยีสารสนเทศ · อาคาร 115 ชั้น 3</span></div><span>เอกสาร IT-2569-041 · บันทึกโดย admin@semed.co.th · แนบไฟล์ 1 รายการ</span></div>
+              <div class="nxai-row"><button type="button" class="nxai-btn sm ghost">แก้ไข</button><button type="button" class="nxai-btn sm ghost danger">ลบ</button></div>
+            </li>
+            <li class="in">
+              <time>30 ก.ย. 2569<small>16:02 น.</small></time><span class="dot" aria-hidden="true"></span>
+              <div class="body"><b>รับกลับจากซ่อม</b><div class="nxai-way"><span>ร้าน Advice</span><i>ไป</i><span>คลัง IT</span></div><span>ใบซ่อม RP-2569-0018 · เปลี่ยน SSD ได้ของทดแทน</span></div>
+              <div class="nxai-row"><button type="button" class="nxai-btn sm ghost">แก้ไข</button><button type="button" class="nxai-btn sm ghost danger">ลบ</button></div>
+            </li>
+            <li class="fix">
+              <time>26 ส.ค. 2569<small>10:40 น.</small></time><span class="dot" aria-hidden="true"></span>
+              <div class="body"><b>ส่งซ่อม</b><div class="nxai-way"><span>คลัง IT</span><i>ไป</i><span>ร้าน Advice</span></div><span>อาการ: เขียนอ่านช้าผิดปกติ</span></div>
+              <div class="nxai-row"><button type="button" class="nxai-btn sm ghost">แก้ไข</button><button type="button" class="nxai-btn sm ghost danger">ลบ</button></div>
+            </li>
+            <li class="in">
+              <time>25 ส.ค. 2569<small>14:20 น.</small></time><span class="dot" aria-hidden="true"></span>
+              <div class="body"><b>คืนเข้าคลัง</b><div class="nxai-way"><span>สมหญิง ใจดี · บัญชี</span><i>ไป</i><span>คลัง IT</span></div><span>แจ้งว่าเครื่องค้างบ่อย</span></div>
+              <div class="nxai-row"><button type="button" class="nxai-btn sm ghost">แก้ไข</button><button type="button" class="nxai-btn sm ghost danger">ลบ</button></div>
+            </li>
+            <li class="out">
+              <time>12 ม.ค. 2568<small>11:05 น.</small></time><span class="dot" aria-hidden="true"></span>
+              <div class="body"><b>เบิกให้ สมหญิง ใจดี</b><div class="nxai-way"><span>คลัง IT</span><i>ไป</i><span>บัญชี · อาคาร 115 ชั้น 2</span></div></div>
+              <div class="nxai-row"><button type="button" class="nxai-btn sm ghost">แก้ไข</button><button type="button" class="nxai-btn sm ghost danger">ลบ</button></div>
+            </li>
+          </ol>
+          <details class="nxai-more">
+            <summary>รายการที่ยกเลิก 1 รายการ</summary>
+            <ol class="nxai-tl">
+              <li class="void out">
+                <time>2 ต.ค. 2569<small>15:31 น.</small></time><span class="dot" aria-hidden="true"></span>
+                <div class="body"><b>เบิกให้ สมชาย ทดสอบ</b><span>ยกเลิกเพราะ: บันทึกผิดเครื่อง</span></div>
+              </li>
+            </ol>
+          </details>
+        </section>
+
+        <h2 class="mk-tab">แท็บ ซ่อม &amp; บำรุง<span class="mk-ex">รายการตัวอย่าง</span></h2>
+        <section class="nx-card nxai-sec" aria-label="สาเหตุที่แท้จริงและโน้ตภายใน">
+          <div class="nxai-sech"><h2>สาเหตุที่แท้จริงและโน้ตภายใน</h2><small>สาเหตุ 1 · โน้ต 1</small></div>
+          <ul class="nxai-items">
+            <li>
+              <div class="nxai-cause">
+                <b>SSD ADATA SU650 เสื่อม เขียนอ่านผิดปกติ ทำให้เครื่องค้าง</b>
+                <span class="fixline">วิธีแก้ถาวร: เคลมเปลี่ยนเป็น SSD ตัวใหม่ และย้ายระบบไปลูกที่เป็น NVMe</span>
+                <span><span class="nxai-pill warn">สาเหตุ ยังไม่แก้ถาวร</span> &nbsp; admin@semed.co.th · 26 ส.ค. 2569</span>
+              </div>
+              <div class="nxai-sw"><span>แก้ถาวรแล้ว</span><button type="button" aria-pressed="false" aria-label="แก้ถาวรแล้ว" onclick="this.setAttribute('aria-pressed', this.getAttribute('aria-pressed') !== 'true')"></button></div>
+            </li>
+            <li>
+              <div class="nxai-cause">
+                <b>ผู้ใช้เปิดโปรแกรมบัญชีค้างไว้ข้ามคืนเป็นประจำ ควรแนะนำให้รีสตาร์ตสัปดาห์ละครั้ง</b>
+                <span><span class="nxai-pill">โน้ต</span> &nbsp; admin@semed.co.th · 25 ส.ค. 2569</span>
+              </div>
+            </li>
+          </ul>
+          <div class="nxai-row"><button type="button" class="nxai-btn sm">บันทึกสาเหตุ</button><button type="button" class="nxai-btn sm">เพิ่มโน้ต</button><button type="button" class="nxai-btn sm ghost">เปิดเรื่อง RCA (วิเคราะห์สาเหตุราก)</button></div>
+        </section>
+
+        <h2 class="mk-tab">แท็บ ซ่อม &amp; บำรุง ของเครื่องสำรองไฟ · UPS 5063 (ข้อมูลจริง)</h2>
+        <section class="nx-card nxai-sec" aria-label="แบตเตอรี่ของเครื่องสำรองไฟ">
+          <div class="nxai-sech"><h2>แบตเตอรี่</h2><small>เปลี่ยนมาแล้ว 1 ครั้ง · แบตปัจจุบัน S/N <span class="nxai-mono">2608171597</span></small></div>
+          <div class="nxai-batt">
+            <p>ใช้มา 2 เดือน<small>เหลืออีก 1 ปี 9 เดือนก่อนครบกำหนดเปลี่ยน</small></p>
+            <div class="bar" role="img" aria-label="ใช้อายุแบตไปแล้ว 10%"><s style="width:10.1%"></s><i style="left:10.1%"></i></div>
+            <div class="ends"><span>เปลี่ยนล่าสุด<b>25 ก.ค. 2569</b></span><span>ครบกำหนดเปลี่ยน<b>25 ก.ค. 2571</b></span></div>
+          </div>
+          <ul class="nxai-items">
+            <li>
+              <div class="nxai-item-m">
+                <p><span>25 ก.ค. 2569</span><span class="nxai-dim">ยี่ห้อ OD · 6 ก้อน · ฿2,880</span></p>
+                <span>ผู้จำหน่าย Advice · ผู้ดำเนินการ IT · ใบซ่อม <span class="nxai-mono">RP-2569-0006</span> · ครบกำหนดถัดไป 25 ก.ค. 2571</span>
+              </div>
+              <div class="nxai-row"><button type="button" class="nxai-btn sm ghost">ผูกใบซ่อม</button><button type="button" class="nxai-btn sm ghost">แก้ไข</button><button type="button" class="nxai-btn sm ghost danger">ลบ</button></div>
+              <table class="nxai-tbl" style="flex: 1 1 100%">
+                <thead><tr><th>ก้อน</th><th>Serial No.</th><th>เลขประกัน</th><th>ประกันถึง</th><th>ราคา</th></tr></thead>
+                <tbody>
+                  <tr><td>1</td><td class="nxai-mono" data-l="S/N">2608171597</td><td class="nxai-mono" data-l="เลขประกัน">3301385005</td><td data-l="ประกันถึง">2 ก.ค. 2571</td><td data-l="ราคา">฿480</td></tr>
+                  <tr><td>2</td><td class="nxai-mono" data-l="S/N">2608170966</td><td class="nxai-mono" data-l="เลขประกัน">3301385008</td><td data-l="ประกันถึง">2 ก.ค. 2571</td><td data-l="ราคา">฿480</td></tr>
+                  <tr><td>3</td><td class="nxai-mono" data-l="S/N">2608170963</td><td class="nxai-mono" data-l="เลขประกัน">3301385004</td><td data-l="ประกันถึง">2 ก.ค. 2571</td><td data-l="ราคา">฿480</td></tr>
+                  <tr><td>4</td><td class="nxai-mono" data-l="S/N">2608170965</td><td class="nxai-mono" data-l="เลขประกัน">3301385006</td><td data-l="ประกันถึง">2 ก.ค. 2571</td><td data-l="ราคา">฿480</td></tr>
+                  <tr><td>5</td><td class="nxai-mono" data-l="S/N">2608170969</td><td class="nxai-mono" data-l="เลขประกัน">3301385008</td><td data-l="ประกันถึง">2 ก.ค. 2571</td><td data-l="ราคา">฿480</td></tr>
+                  <tr><td>6</td><td class="nxai-mono" data-l="S/N">2608170970</td><td class="nxai-mono" data-l="เลขประกัน">3301385010</td><td data-l="ประกันถึง">2 ก.ค. 2571</td><td data-l="ราคา">฿480</td></tr>
+                </tbody>
+              </table>
+            </li>
+          </ul>
+          <div class="nxai-row"><button type="button" class="nxai-btn sm">บันทึกการเปลี่ยนแบต</button></div>
+        </section>
+
+        <h2 class="mk-tab">แท็บ ซ่อม &amp; บำรุง ของเครื่องพิมพ์<span class="mk-ex">รายการตัวอย่าง</span></h2>
+        <section class="nx-card nxai-sec" aria-label="หมึกของเครื่องพิมพ์">
+          <div class="nxai-sech"><h2>หมึก</h2><small>เปลี่ยนล่าสุด 18 ก.ย. 2569</small></div>
+          <dl class="nxai-figs">
+            <div><dt>ต้นทุนหมึกสะสม</dt><dd>฿7,460</dd></div>
+            <div><dt>จำนวนตลับสะสม</dt><dd>5 ตลับ</dd></div>
+            <div><dt>มิเตอร์ล่าสุด</dt><dd>48,210 แผ่น</dd></div>
+          </dl>
+          <ul class="nxai-items">
+            <li>
+              <div class="nxai-item-m">
+                <p><span>18 ก.ย. 2569</span><span class="nxai-ink k">Black</span><span class="nxai-dim">Canon 057 · ฿1,890</span></p>
+                <span>มิเตอร์ 48,210 แผ่น · ผู้จำหน่าย Advice · ผู้ดำเนินการ รัชชานนท์</span>
+              </div>
+              <div class="nxai-row"><button type="button" class="nxai-btn sm ghost danger">ลบ</button></div>
+            </li>
+            <li>
+              <div class="nxai-item-m">
+                <p><span>2 ก.ค. 2569</span><span class="nxai-ink c">Cyan</span><span class="nxai-ink m">Magenta</span><span class="nxai-ink y">Yellow</span><span class="nxai-dim">Canon 054 · 3 ตลับ · ฿3,680</span></p>
+                <span>มิเตอร์ 41,902 แผ่น · ผู้จำหน่าย Advice · ใบซ่อม <span class="nxai-mono">RP-2569-0008</span></span>
+              </div>
+              <div class="nxai-row"><button type="button" class="nxai-btn sm ghost danger">ลบ</button></div>
+            </li>
+            <li>
+              <div class="nxai-item-m">
+                <p><span>11 มี.ค. 2569</span><span class="nxai-ink k">Black</span><span class="nxai-dim">Canon 057 · ฿1,890</span></p>
+                <span>มิเตอร์ 35,440 แผ่น · หมายเหตุ: ตลับเดิมพิมพ์เป็นเส้น</span>
+              </div>
+              <div class="nxai-row"><button type="button" class="nxai-btn sm ghost danger">ลบ</button></div>
+            </li>
+          </ul>
+          <div class="nxai-row"><button type="button" class="nxai-btn sm">บันทึกการเปลี่ยนหมึก</button></div>
+        </section>
+
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id),R=document.documentElement;
+const mode=d=>{R.classList.toggle("dark",d);$("m-dark").setAttribute("aria-pressed",d);$("m-light").setAttribute("aria-pressed",!d)};
+$("m-light").onclick=()=>mode(false);$("m-dark").onclick=()=>mode(true);
+const t=R.getAttribute("data-theme");
+mode(t?t==="dark":!matchMedia("(prefers-color-scheme: light)").matches);
+</script>
