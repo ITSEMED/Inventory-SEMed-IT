@@ -76,6 +76,13 @@ const getCachedCategoryAssets = unstable_cache(
           },
         }),
         inspections: { select: { fiscalYear: true } },
+        // รายการ เบิก/โอน/คืน ล่าสุดที่ยังไม่ถูกยกเลิก — ใช้หาชื่อผู้เบิกที่พิมพ์เอง (ไม่ได้ผูกพนักงาน)
+        movements: {
+          where: { voidedAt: null, movementType: { in: ["assign", "transfer", "return"] } },
+          orderBy: [{ movementDate: "desc" }, { id: "desc" }],
+          take: 1,
+          select: { movementType: true, recipientName: true },
+        },
       },
       orderBy: { assetId: "asc" },
     }),
@@ -114,6 +121,9 @@ const getCachedCategoryAssets = unstable_cache(
     remark: a.remark,
     screenSize: a.screenSize,
     assignedEmployee: a.assignedEmployee,
+    // ถือโดยคนที่พิมพ์ชื่อเอง: ใช้งานอยู่ ไม่ผูกพนักงาน และรายการล่าสุดในกลุ่ม เบิก/โอน/คืน คือเบิกหรือโอนที่มีชื่อ
+    recipientName: a.status === "active" && !a.assignedEmployee && a.movements[0] && a.movements[0].movementType !== "return"
+      ? a.movements[0].recipientName?.trim() || null : null,
     department: a.department,
     vendorName: a.vendor?.name ?? null,
     siteName: a.site?.name ?? null,

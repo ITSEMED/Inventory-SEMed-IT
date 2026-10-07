@@ -145,3 +145,16 @@ test("ตัวกรองเพิ่มเติม: ตัวเลือก
   assert.equal(moreFiltersFor("monitor").some((f) => f.key === "os" || f.key === "edr"), false);
   assert.equal(filterRows(rows, { ...NO_FILTER, more: { edr: "ไม่มี EDR" } }, "monitor", NOW, mix, "type").length, 3);
 });
+
+test("ผู้เบิกที่พิมพ์ชื่อเอง: นับเป็นผู้ถือครอง ขึ้นในคอลัมน์ ค้นหาเจอ และไม่อยู่ในกลุ่มไม่มีผู้ถือครอง", () => {
+  const typed = row({ id: 1, assetId: "A1", recipientName: "ช่างภายนอก สมศักดิ์", location: "ห้องประชุม" });
+  const none = row({ id: 2, assetId: "A2", location: "คลัง IT" });
+  assert.deepEqual(whoWhere(typed, null), { main: "ช่างภายนอก สมศักดิ์", kind: "user", sub: "ห้องประชุม" });
+  const rows = [typed, none], mix = buildMix(rows, "generic");
+  const unassigned = careItems("generic").find((c) => c.key === "unassigned")!;
+  assert.deepEqual(rows.filter((r) => unassigned.match(r, NOW)).map((r) => r.assetId), ["A2"]);
+  assert.deepEqual(filterRows(rows, { ...NO_FILTER, q: "สมศักดิ์" }, "generic", NOW, mix, "type").map((r) => r.assetId), ["A1"]);
+  assert.deepEqual(filterRows(rows, { ...NO_FILTER, more: { holder: "มีผู้ถือครอง" } }, "generic", NOW, mix, "type").map((r) => r.assetId), ["A1"]);
+  // พนักงานที่ผูกไว้มาก่อนชื่อที่พิมพ์เอง
+  assert.match(whoWhere(row({ recipientName: "ก", assignedEmployee: { fullName: "สมชาย ใจดี", nickname: null } }), null).main, /สมชาย/);
+});

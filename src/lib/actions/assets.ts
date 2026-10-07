@@ -68,6 +68,8 @@ export async function issueAsset(input: {
       return { ok: false, error: "ต้องระบุผู้เบิกหรือแผนกอย่างน้อยหนึ่งอย่าง" };
     }
     const { email } = await getOperator();
+    // สำหรับ audit log หลัง commit (logAudit ใช้ prisma ตรง ๆ ร่วม transaction ไม่ได้)
+    let audit: { ref: string; summary: string } | null = null;
     await prisma.$transaction(async (tx) => {
       const asset = await tx.asset.findUniqueOrThrow({ where: { id: input.assetId } });
       if (input.requireUnassigned && asset.assignedTo != null) {
@@ -78,6 +80,11 @@ export async function issueAsset(input: {
         asset.assignedTo != null &&
         input.toEmployeeId != null &&
         input.toEmployeeId !== asset.assignedTo;
+      const toEmployee = input.toEmployeeId ? await tx.employee.findUnique({ where: { id: input.toEmployeeId }, select: { fullName: true } }) : null;
+      const toDept = !input.toEmployeeId && !input.recipientName && input.toDepartmentId
+        ? await tx.department.findUnique({ where: { id: input.toDepartmentId }, select: { name: true } }) : null;
+      const target = toEmployee?.fullName ?? input.recipientName?.trim() ?? (toDept ? `แผนก${toDept.name}` : "ไม่ระบุผู้รับ");
+      audit = { ref: asset.assetId, summary: `${isTransfer ? "โอน" : "เบิก"}ให้ ${target}${input.toLocation?.trim() ? ` · ${input.toLocation.trim()}` : ""}` };
       await tx.assetMovement.create({
         data: {
           assetId: asset.id,
@@ -106,6 +113,8 @@ export async function issueAsset(input: {
         },
       });
     });
+    const a = audit as { ref: string; summary: string } | null;
+    if (a) await logAudit({ entity: "asset", entityId: input.assetId, entityRef: a.ref, action: "update", byEmail: email, summary: a.summary });
     revalidate(input.revalidatePaths ?? []);
     updateTag("dashboard-alerts");
     return { ok: true };
@@ -131,8 +140,10 @@ export async function returnAsset(input: {
     // เดิม movement เขียน "คลัง IT" เป็นค่า default แต่ asset คงที่เดิมไว้ → ประวัติบอกว่าของกลับเข้าคลัง
     // แต่ทะเบียนยังบอกว่าอยู่โต๊ะเดิม (เจอจริงจากปุ่ม "ยกเลิกถือครอง" ในหน้า settings ที่ไม่ส่ง toLocation)
     const toLocation = input.toLocation?.trim() || "คลัง IT";
+    let assetRef: string | null = null;
     await prisma.$transaction(async (tx) => {
       const asset = await tx.asset.findUniqueOrThrow({ where: { id: input.assetId } });
+      assetRef = asset.assetId;
       await tx.assetMovement.create({
         data: {
           assetId: asset.id,
@@ -157,6 +168,7 @@ export async function returnAsset(input: {
         },
       });
     });
+    await logAudit({ entity: "asset", entityId: input.assetId, entityRef: assetRef ?? undefined, action: "update", byEmail: email, summary: `คืนเข้า ${toLocation}` });
     revalidate(input.revalidatePaths ?? []);
     return { ok: true };
   } catch (e) {

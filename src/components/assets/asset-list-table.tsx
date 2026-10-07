@@ -34,6 +34,11 @@ export type AssetRow = {
   remark: string | null;
   screenSize?: string | null;
   assignedEmployee: { fullName: string; nickname: string | null } | null;
+  /**
+   * ผู้เบิกแบบพิมพ์ชื่อเอง (ไม่ผูกกับพนักงานในระบบ) — มาจากรายการเบิก/โอนล่าสุดที่ยังไม่ถูกคืน
+   * มีค่าเฉพาะเมื่อเครื่องใช้งานอยู่และ assignedEmployee ว่าง (ดู assets-query.ts)
+   */
+  recipientName?: string | null;
   department: { name: string } | null;
   vendorName?: string | null;
   siteName?: string | null;

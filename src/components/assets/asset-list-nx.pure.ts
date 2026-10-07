@@ -23,6 +23,10 @@ export const osLabel = (v: string | null | undefined): string | null => (v ? OS_
 export const STATUS_TONE: Record<string, Tone> = { active: "ok", spare: "info", repair: "warn", retired: "", lost: "crit" };
 export const statusLabel = (s: string): string => (ASSET_STATUS_LABEL as Record<string, string>)[s] ?? s;
 
+/** คนที่ถือเครื่องอยู่ — พนักงานที่ผูกไว้ หรือชื่อผู้เบิกที่พิมพ์เองตอนเบิก (ไม่ได้ผูกกับพนักงานในระบบ) */
+export const holderOf = (r: AssetRow): string | null =>
+  r.assignedEmployee ? employeeDisplayName(r.assignedEmployee.fullName, r.assignedEmployee.nickname) : r.recipientName?.trim() || null;
+
 /** ชื่อที่คนใช้เรียกเครื่อง — ไม่มีชื่อใช้รหัสแทน */
 /** ข้อมูลเก่าหลายแถวกรอก "-" แทนการเว้นว่าง — ไม่นับเป็นค่า */
 const isBlank = (v: string | null | undefined): boolean => !v || /^[-–—\s]*$/.test(v);
@@ -56,7 +60,7 @@ export function fmtShort(d: string | Date): string {
  * `commonSite` = สาขาที่อุปกรณ์ส่วนใหญ่ของหมวดอยู่ — ไม่ขึ้นซ้ำทุกแถว ขึ้นเฉพาะแถวที่อยู่สาขาอื่น
  */
 export function whoWhere(r: AssetRow, commonSite: string | null): { main: string; kind: "user" | "place" | "none"; sub: string } {
-  const user = r.assignedEmployee ? employeeDisplayName(r.assignedEmployee.fullName, r.assignedEmployee.nickname) : null;
+  const user = holderOf(r);
   const site = r.siteName && r.siteName !== commonSite ? r.siteName : null;
   const loc = r.location?.trim() || null;
   if (user) return { main: user, kind: "user", sub: [loc, r.department?.name, site].filter(Boolean).join(" · ") };
@@ -111,7 +115,8 @@ export function careItems(variant: RowVariant, categoryCode?: string): CareItem[
     // ไม่มีผู้ถือครองเป็นเรื่องปกติของเครื่องประจำจุด ไม่ใช่ข้อมูลหาย จึงไม่ใช้คำว่า "ยังไม่ผูก"
     label: c.key === "unassigned" ? "ไม่มีผู้ถือครอง" : c.label,
     tone: CARE_TONE[c.tone],
-    match: c.match,
+    // เครื่องที่เบิกให้คนที่พิมพ์ชื่อเองก็มีผู้ถือครองแล้ว (กฎเดิมดูแค่พนักงานที่ผูกไว้)
+    match: c.key === "unassigned" ? (r) => holderOf(r) == null : c.match,
   }));
 }
 
@@ -175,7 +180,7 @@ export function sortRows(rows: AssetRow[], key: SortKey, dir: 1 | -1, commonSite
 }
 
 export const searchTextOf = (r: AssetRow): string =>
-  [r.assetId, r.itemType, r.deviceName, r.brand, r.series, r.serialNo, r.assignedEmployee?.fullName, r.assignedEmployee?.nickname,
+  [r.assetId, r.itemType, r.deviceName, r.brand, r.series, r.serialNo, r.assignedEmployee?.fullName, r.assignedEmployee?.nickname, r.recipientName,
     r.department?.name, r.location, r.siteName, r.phoneNumber, r.deskPhoneNumber, r.imei, r.ipAddress, r.label].filter(Boolean).join(" ").toLowerCase();
 
 /**
@@ -199,7 +204,7 @@ export function moreFiltersFor(variant: RowVariant): MoreFilter[] {
     list.push({ key: "os", label: "ระบบปฏิบัติการ", get: (r) => osLabel(r.osLicenseType) });
     list.push({ key: "edr", label: "EDR", get: (r) => (r.edrInstalled === true ? "มี EDR" : r.edrInstalled === false ? "ไม่มี EDR" : null) });
   }
-  list.push({ key: "holder", label: "ผู้ถือครอง", get: (r) => (r.assignedEmployee ? "มีผู้ถือครอง" : "ไม่มีผู้ถือครอง") });
+  list.push({ key: "holder", label: "ผู้ถือครอง", get: (r) => (holderOf(r) ? "มีผู้ถือครอง" : "ไม่มีผู้ถือครอง") });
   return list;
 }
 /** ทุกคีย์ที่อาจมี (ทุกหมวดรวมกัน) — ใช้อ่านค่าจาก URL */
@@ -300,7 +305,7 @@ export function exportRow(variant: RowVariant, r: AssetRow, nowMs: number): Reco
     "ประเภท": r.itemType ?? r.deviceType ?? "",
     "ยี่ห้อ": r.brand ?? "",
     "รุ่น": r.series ?? "",
-    "ผู้ถือครอง": r.assignedEmployee ? employeeDisplayName(r.assignedEmployee.fullName, r.assignedEmployee.nickname) : "",
+    "ผู้ถือครอง": holderOf(r) ?? "",
     "แผนก": r.department?.name ?? "",
     "สถานที่": r.location ?? "",
     "สาขา": r.siteName ?? "",
