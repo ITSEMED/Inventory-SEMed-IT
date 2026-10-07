@@ -222,3 +222,13 @@
 /* หน้านี้ไม่มีผัง (อุปกรณ์ที่ไม่มีชิ้นส่วนและไม่ได้ผูกอะไร): รายการต้องดูกว้างเต็ม */
 .nxai-solo { display: grid; grid-template-columns: minmax(0, 1fr); }
 
+
+/* ผังที่ไม่มีอุปกรณ์ผูกอยู่: ตัวเครื่องกว้างเต็มการ์ด ไม่เหลือคอลัมน์ว่างสองข้าง */
+.nasx .nxai-map.solo { grid-template-columns: minmax(0, 1fr); }
+.nasx .nxai-map.solo .nxai-side { display: none; }
+.nasx .nxai-map.solo .nxai-net { grid-column: auto; margin-top: 12px; justify-self: stretch; }
+.nasx .nxai-map.solo .nxai-net::before, .nasx .nxai-map.solo .nxai-net::after { display: none; }
+/* ปุ่มจัดการในหัวหน้าเป็นปุ่มกลางของแอป — reset ของ .nasx ลบกรอบไป ใส่คืนให้เป็นแคปซูลของธีมและสูง 44px */
+.nasx .nxai-acts button { min-height: 44px; height: auto; padding: 0 16px; border: 1px solid var(--nx-line-hi); border-radius: 22px; background: none; color: var(--nx-text); font-size: 14px; white-space: nowrap; }
+.nasx .nxai-acts button:hover { background: rgb(var(--nx-w) / .06); }
+.nasx .nxai-acts button svg { width: 16px; height: 16px; }

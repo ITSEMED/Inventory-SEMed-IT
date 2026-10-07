@@ -76,7 +76,7 @@ import { nxFontVars } from "@/styles/nx-fonts";
 import { NxFx } from "@/components/nx/nx-fx";
 import { AssetDeviceMap, AssetLifeline, AssetTodo, NowCell } from "@/components/assets/asset-item-nx";
 import { deviceMap, fmtShort, lifeline, todoItems, warrantyNow, type AgentLite } from "@/components/assets/asset-item-nx.pure";
-import { STATUS_TONE, statusLabel } from "@/components/assets/asset-list-nx.pure";
+import { STATUS_TONE, statusLabel, isBlankValue } from "@/components/assets/asset-list-nx.pure";
 import { COMPONENT_TYPE_LABEL } from "@/lib/asset-component-spec";
 
 const CAT_ICON: Record<string, typeof Cpu> = {
@@ -598,7 +598,8 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
     ? lastHold.recipientName?.trim() || null : null;
   const holderName = asset.assignedEmployee ? employeeDisplayName(asset.assignedEmployee.fullName, asset.assignedEmployee.nickname) : typedHolder;
   const placeText = asset.location?.trim() || asset.tvDetails?.locationDesc?.trim() || null;
-  const headName = asset.deviceName?.trim() || [asset.brand, asset.series].filter(Boolean).join(" ") || asset.assetId;
+  // ชื่อที่กรอกเป็น "-" ไม่นับเป็นชื่อ (ข้อมูลเก่า) — ใช้ยี่ห้อ/รุ่น แล้วจึงเป็นรหัส
+  const headName = (!isBlankValue(asset.deviceName) ? asset.deviceName!.trim() : "") || [asset.brand, asset.series].filter((v) => !isBlankValue(v)).join(" ") || asset.assetId;
   const typeText = (isComputer ? spec?.deviceType : asset.itemType) ?? null;
   const warNow = warrantyNow(asset.warrantyEnd, nowMs);
   const agentLite: AgentLite | null = agentDevice;
@@ -618,10 +619,17 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
     agent: agentLite,
     spec: spec ? { cpu: spec.cpu, ram: spec.ram, vga: spec.vga, storage: spec.storage, motherboard: spec.motherboard } : null,
     components: isComputer ? asset.components.map((c) => ({ type: c.componentType, brand: c.brand, model: c.model, spec: c.spec, active: c.status === "active" })) : [],
-    children: asset.linkedChildren.map((c) => ({
-      assetId: c.assetId, categoryCode: c.category.code, categoryName: c.category.nameTh,
-      model: [c.brand, c.series].filter(Boolean).join(" "), detail: [c.screenSize, statusLabel(c.status)].filter(Boolean).join(" · "),
-    })),
+    children: [
+      // อุปกรณ์หลักที่รายการนี้ผูกอยู่ (เช่น จอ → คอมพิวเตอร์) ขึ้นในผังด้วย — ฝั่งลูกจะได้เห็นว่าตัวเองอยู่ในชุดไหน
+      ...(asset.parentAsset ? [{
+        assetId: asset.parentAsset.assetId, categoryCode: "parent", categoryName: `ผูกอยู่กับ ${asset.parentAsset.category.nameTh}`,
+        model: asset.parentAsset.deviceName?.trim() || [asset.parentAsset.brand, asset.parentAsset.series].filter(Boolean).join(" "), detail: statusLabel(asset.parentAsset.status),
+      }] : []),
+      ...asset.linkedChildren.map((c) => ({
+        assetId: c.assetId, categoryCode: c.category.code, categoryName: c.category.nameTh,
+        model: [c.brand, c.series].filter(Boolean).join(" "), detail: [c.screenSize, statusLabel(c.status)].filter(Boolean).join(" · "),
+      })),
+    ],
     network: asset.networkDetails?.ipAddress ? { ip: asset.networkDetails.ipAddress, mac: asset.networkDetails.macAddress } : null,
   });
   const mapSource = agentDevice?.lastHeartbeatAt ? `ชิ้นส่วนอ่านจากเครื่องโดย Agent · ${fmtShort(agentDevice.lastHeartbeatAt)}`

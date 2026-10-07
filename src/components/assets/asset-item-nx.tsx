@@ -85,7 +85,7 @@ export function AssetDeviceMap({ map, selfName, source, actions }: {
   return (
     <section className="nx-card nxai-mapc" aria-label="ผังของเครื่อง">
       <div className="nxai-sech"><h2>ผังของเครื่อง</h2><small>{source}</small></div>
-      <div className="nxai-map">
+      <div className={cn("nxai-map", map.left.length + map.right.length === 0 && "solo")}>
         <div className="nxai-side l">{map.left.map((n) => <Node key={n.assetId} n={n} />)}</div>
         <div className="nxai-box">
           <div className="nxai-boxh"><b>{hasChassis ? "ตัวเครื่อง" : selfName}</b>{map.board && <small>{map.board}</small>}</div>
