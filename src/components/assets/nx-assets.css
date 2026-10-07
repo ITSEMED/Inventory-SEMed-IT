@@ -243,6 +243,11 @@
   .nasx .nxas-tcard .nxas-inl .nxas-pw { display: none; }
 }
 
+/* หมวดที่คอลัมน์รายละเอียดว่างเกือบทั้งหมด: ไม่มีคอลัมน์ ค่าที่มีอยู่บรรทัดรองใต้ยี่ห้อ/รุ่น */
+.nasx .nxas-tbl.nosec .c-sec { display: none; }
+.nasx .nxas-tbl.nosec .nxas-only.s { display: inline; }
+/* หมวดที่รหัสเป็นตัวหลัก: ชื่อ (ถ้ามี) เป็นบรรทัดรอง ตัดบรรทัดได้ */
+.nasx .nxas-tbl .c-id .nxas-sub.t { white-space: normal; max-width: 24ch; }
 /* คอลัมน์ที่เปิดเพิ่มจากเมนู "คอลัมน์" — บรรทัด "ชื่อช่อง ค่า" ใต้ยี่ห้อ/รุ่น */
 .nxas-exs { display: flex; flex-wrap: wrap; gap: 2px 14px; margin-top: 4px; font-size: 13px; color: var(--nx-soft); }
 .nxas-exs span { overflow-wrap: anywhere; }

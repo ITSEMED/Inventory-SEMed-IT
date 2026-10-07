@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { AssetRow } from "./asset-list-table";
-import { buildMix, careItems, commonSiteOf, detailLines, filterRows, matchMix, MIX_OTHER, panelFacts, sortRows, warrantyInfo, whoWhere } from "./asset-list-nx.pure";
+import { buildMix, careItems, commonSiteOf, detailLines, detailWorthColumn, filterRows, matchMix, mixAxisOf, MIX_OTHER, nameModeOf, panelFacts, sortRows, warrantyInfo, whoWhere } from "./asset-list-nx.pure";
 
 const NOW = Date.parse("2026-10-07T05:00:00Z");
 const row = (p: Partial<AssetRow>): AssetRow => ({
@@ -52,7 +52,7 @@ test("แถบสัดส่วน: เกิน 6 กลุ่มรวมท
   assert.equal(mix.length, 6);
   assert.equal(mix.at(-1)!.key, MIX_OTHER);
   assert.equal(mix.reduce((s, m) => s + m.count, 0), rows.length);
-  assert.equal(rows.filter((r) => matchMix("generic", r, MIX_OTHER, mix)).length, mix.at(-1)!.count);
+  assert.equal(rows.filter((r) => matchMix("generic", r, MIX_OTHER, mix, "type")).length, mix.at(-1)!.count);
   assert.equal(buildMix(rows.slice(0, 6), "generic").some((m) => m.key === MIX_OTHER), false);
 });
 
@@ -69,9 +69,9 @@ test("กรอง: ช่องต้องดูแลใช้กฎเดิ
     row({ id: 2, assetId: "A2", edrInstalled: true, warrantyEnd: "2020-01-01" }),
   ];
   const mix = buildMix(rows, "computer");
-  assert.deepEqual(filterRows(rows, { ...NO_FILTER, care: "noEdr" }, "computer", NOW, mix).map((r) => r.assetId), ["A1"]);
-  assert.deepEqual(filterRows(rows, { ...NO_FILTER, care: "warrantyExpired" }, "computer", NOW, mix).map((r) => r.assetId), ["A2"]);
-  assert.deepEqual(filterRows(rows, { ...NO_FILTER, q: "ประชุม" }, "computer", NOW, mix).map((r) => r.assetId), ["A1"]);
+  assert.deepEqual(filterRows(rows, { ...NO_FILTER, care: "noEdr" }, "computer", NOW, mix, "type").map((r) => r.assetId), ["A1"]);
+  assert.deepEqual(filterRows(rows, { ...NO_FILTER, care: "warrantyExpired" }, "computer", NOW, mix, "type").map((r) => r.assetId), ["A2"]);
+  assert.deepEqual(filterRows(rows, { ...NO_FILTER, q: "ประชุม" }, "computer", NOW, mix, "type").map((r) => r.assetId), ["A1"]);
   assert.equal(careItems("computer").find((c) => c.key === "unassigned")!.label, "ไม่มีผู้ถือครอง");
   assert.equal(careItems("network").some((c) => c.key === "unassigned"), false);
 });
@@ -81,4 +81,28 @@ test("แผงเครื่อง: ช่องที่ไม่มีค่
   assert.ok(facts.includes("CPU"));
   assert.ok(!facts.includes("RAM"));
   assert.ok(facts.includes("ประกัน") && facts.includes("ประวัติซ่อม"));
+});
+
+test("หมวดที่ไม่ได้ตั้งชื่ออุปกรณ์: รหัสเป็นตัวหลัก และเรียงตามรหัส", () => {
+  const rows = [row({ assetId: "B2" }), row({ assetId: "B1" }), row({ assetId: "B3", deviceName: "เมาส์สำรอง" })];
+  assert.equal(nameModeOf(rows), "id");
+  assert.equal(nameModeOf([row({ deviceName: "PC-1" }), row({})]), "name");
+  assert.equal(nameModeOf([]), "id");
+  assert.deepEqual(sortRows(rows, "name", 1, null, "id").map((r) => r.assetId), ["B1", "B2", "B3"]);
+});
+
+test("แถบสัดส่วน: ช่องประเภทว่างเกินครึ่งให้แบ่งตามยี่ห้อ และตัวกรองใช้แกนเดียวกัน", () => {
+  const rows = [row({ id: 1, brand: "APC" }), row({ id: 2, brand: "APC" }), row({ id: 3, brand: "CHUPHOTIC", itemType: "เครื่องสำรองไฟ" })];
+  assert.equal(mixAxisOf(rows, "ups"), "brand");
+  const mix = buildMix(rows, "ups");
+  assert.deepEqual(mix, [{ key: "APC", count: 2 }, { key: "CHUPHOTIC", count: 1 }]);
+  assert.equal(filterRows(rows, { ...NO_FILTER, type: "APC" }, "ups", NOW, mix, mixAxisOf(rows, "ups")).length, 2);
+  assert.equal(mixAxisOf([row({ itemType: "Switch" }), row({})], "network"), "type");
+});
+
+test("คอลัมน์รายละเอียด: มีค่าน้อยกว่า 1 ใน 5 ของหมวดไม่คุ้มเป็นคอลัมน์", () => {
+  const sparse = [row({ serialNo: "S1" }), ...Array.from({ length: 9 }, (_, i) => row({ id: i + 2 }))];
+  assert.equal(detailWorthColumn(sparse, "generic", NOW), false);
+  assert.equal(detailWorthColumn(sparse.slice(0, 4), "generic", NOW), true);
+  assert.equal(detailWorthColumn([row({})], "computer", NOW), true);
 });

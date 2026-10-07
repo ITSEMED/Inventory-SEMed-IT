@@ -19,7 +19,7 @@ import { AddAssetDialog } from "./add-asset-dialog";
 import type { AssetRow } from "./asset-list-table";
 import type { RowVariant } from "./asset-row-config";
 import {
-  buildMix, careItems, commonSiteOf, detailLines, exportRow, extrasFor, filterRows, hasName, isSortKey, modelOf, nameOf, panelFacts,
+  buildMix, careItems, commonSiteOf, detailLines, detailWorthColumn, exportRow, extrasFor, filterRows, hasName, isSortKey, mixAxisOf, modelOf, nameModeOf, nameOf, panelFacts,
   SORT_LABEL, sortRows, STATUS_TONE, statusLabel, typeBadgeOf, warrantyInfo, whoWhere,
   type CareItem, type ListFilter, type SortKey,
 } from "./asset-list-nx.pure";
@@ -144,10 +144,13 @@ export function AssetListNx({
 
   const commonSite = useMemo(() => commonSiteOf(rows), [rows]);
   const mix = useMemo(() => buildMix(rows, variant), [rows, variant]);
+  const axis = useMemo(() => mixAxisOf(rows, variant), [rows, variant]);
+  const nameMode = useMemo(() => nameModeOf(rows), [rows]);
+  const showDetailCol = useMemo(() => detailWorthColumn(rows, variant, nowMs), [rows, variant, nowMs]);
   const care = useMemo(() => careItems(variant).map((c) => ({ ...c, count: rows.filter((r) => c.match(r, nowMs)).length })), [rows, variant, nowMs]);
   const visible = useMemo(
-    () => sortRows(filterRows(rows, s, variant, nowMs, mix), s.sort, s.dir, commonSite),
-    [rows, s, variant, nowMs, mix, commonSite],
+    () => sortRows(filterRows(rows, s, variant, nowMs, mix, axis), s.sort, s.dir, commonSite, nameMode),
+    [rows, s, variant, nowMs, mix, axis, commonSite, nameMode],
   );
   const pages = Math.max(1, Math.ceil(visible.length / PAGE_SIZE));
   const page = Math.min(s.page, pages - 1);
@@ -219,7 +222,7 @@ export function AssetListNx({
       </th>
     );
   };
-  const nameHead = variant === "computer" ? "ชื่อเครื่อง" : SORT_LABEL.name;
+  const nameHead = nameMode === "id" ? "รหัส" : variant === "computer" ? "ชื่อเครื่อง" : "ชื่อ";
   const detailHead = variant === "computer" ? "ระบบ" : "รายละเอียด";
   const panelProps = { variant, nowMs, care, departments, revalidatePath, needsDisposal: categoryCode === "01", onClose: () => setCurId(null) };
   const side = cur != null && wide === true;
@@ -267,7 +270,7 @@ export function AssetListNx({
             </button>
             <div className="nxas-ovb">
               <div className="nxas-mix">
-                <h2>{variant === "computer" ? "ชนิดเครื่อง" : "แบ่งตามประเภท"} · กดเพื่อกรอง</h2>
+                <h2>{axis === "brand" ? "แบ่งตามยี่ห้อ" : variant === "computer" ? "ชนิดเครื่อง" : variant === "monitor" ? "แบ่งตามขนาดจอ" : "แบ่งตามประเภท"} · กดเพื่อกรอง</h2>
                 <div className={cn("nxas-mixbar", s.type && "has")} aria-hidden="true">
                   {mix.map((m, i) => <s key={m.key} className={s.type === m.key ? "on" : undefined} style={{ flex: m.count, "--a": SHADES[i] ?? "12%" } as CSSProperties} />)}
                 </div>
@@ -390,7 +393,7 @@ export function AssetListNx({
                     {rows.length === 0 ? `ยังไม่มี${title}ในทะเบียน กด “เพิ่มอุปกรณ์” เพื่อเริ่มรายการแรก` : "ไม่พบรายการที่ตรงกับตัวกรอง ลองเอาตัวกรองออกทีละตัว หรือกด “ล้างทั้งหมด”"}
                   </p>
                 ) : (
-                  <table className="nxas-tbl">
+                  <table className={cn("nxas-tbl", !showDetailCol && "nosec")}>
                     <thead>
                       <tr>
                         <th className="c-sel"><label className="nxas-ck"><input type="checkbox" checked={allPicked} aria-label="เลือกทุกรายการในหน้านี้" onChange={toggleAll} /></label></th>
@@ -417,8 +420,11 @@ export function AssetListNx({
                               <td className="c-id">
                                 <button type="button" className="nxas-name" aria-expanded={isCur} aria-label={`ดูข้อมูลของ ${name}`}
                                   onClick={(e) => { e.stopPropagation(); select(r.id); }}>
-                                  <span>{name}</span>
-                                  {hasName(r) ? <span className="nxas-sub">{r.assetId}</span> : <span className="nxas-sub t">ยังไม่ตั้งชื่อ</span>}
+                                  {nameMode === "id" ? (
+                                    <><span className="nxas-mono">{r.assetId}</span>{hasName(r) && <span className="nxas-sub t">{r.deviceName}</span>}</>
+                                  ) : (
+                                    <><span>{name}</span>{hasName(r) ? <span className="nxas-sub">{r.assetId}</span> : <span className="nxas-sub t">ยังไม่ตั้งชื่อ</span>}</>
+                                  )}
                                 </button>
                               </td>
                               <td className="c-dev">

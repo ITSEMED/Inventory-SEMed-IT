@@ -28,6 +28,18 @@ export const nameOf = (r: AssetRow): string => r.deviceName?.trim() || r.assetId
 export const hasName = (r: AssetRow): boolean => !!r.deviceName?.trim();
 export const modelOf = (r: AssetRow): string => [r.brand, r.series].filter(Boolean).join(" ");
 
+/**
+ * หมวดนี้เรียกอุปกรณ์ด้วยอะไร — "name" เมื่ออย่างน้อยครึ่งหนึ่งตั้งชื่อไว้ (คอมพิวเตอร์: PC-50-30)
+ * ไม่ถึงครึ่งใช้ "id": รหัสเป็นตัวหลักของแถว ชื่อ (ถ้ามี) เป็นบรรทัดรอง — ไม่ขึ้น "ยังไม่ตั้งชื่อ" ซ้ำทุกแถว
+ * ในหมวดที่ไม่ได้ใช้ชื่ออยู่แล้ว (จอ เมาส์ อุปกรณ์เสริม)
+ */
+export type NameMode = "name" | "id";
+export const nameModeOf = (rows: AssetRow[]): NameMode => (rows.length > 0 && rows.filter(hasName).length * 2 >= rows.length ? "name" : "id");
+
+/** คอลัมน์รายละเอียดคุ้มที่จะมีไหม — ต่ำกว่า 1 ใน 5 ของหมวดที่มีค่า ให้ย้ายไปบรรทัดรองแทนคอลัมน์ที่ว่างเกือบทั้งแถว */
+export const detailWorthColumn = (rows: AssetRow[], variant: RowVariant, nowMs: number): boolean =>
+  rows.filter((r) => detailLines(variant, r, nowMs).length > 0).length * 5 >= rows.length;
+
 export function fmtShort(d: string | Date): string {
   try { return new Date(d).toLocaleDateString("th-TH", { year: "2-digit", month: "short", day: "numeric", timeZone: TH_TIME_ZONE }); }
   catch { return String(d); }
@@ -97,11 +109,20 @@ export function careItems(variant: RowVariant): CareItem[] {
   }));
 }
 
-/** แกนที่ใช้แบ่งสัดส่วนของหมวด (แถบบนสุดของหน้า) */
-export function mixKeyOf(variant: RowVariant, r: AssetRow): string {
-  const v = variant === "computer" ? r.deviceType
+/**
+ * แกนที่ใช้แบ่งสัดส่วนของหมวด (แถบบนสุดของหน้า) — "type" = ช่องประเภทของหมวดนั้น · "brand" = ยี่ห้อ
+ * หมวดที่ช่องประเภทว่างเกินครึ่ง (เช่น UPS) แบ่งตามยี่ห้อแทน ไม่งั้นแถบเหลือกลุ่มเดียวชื่อ "ไม่ระบุ"
+ */
+export type MixAxis = "type" | "brand";
+export function mixAxisOf(rows: AssetRow[], variant: RowVariant): MixAxis {
+  if (variant === "mobile" || variant === "tablet") return "brand";
+  const blank = rows.filter((r) => mixKeyOf(variant, r, "type") === "ไม่ระบุ").length;
+  return blank * 2 > rows.length ? "brand" : "type";
+}
+export function mixKeyOf(variant: RowVariant, r: AssetRow, axis: MixAxis): string {
+  const v = axis === "brand" ? r.brand
+    : variant === "computer" ? r.deviceType
     : variant === "monitor" ? r.screenSize
-    : variant === "mobile" || variant === "tablet" ? r.brand
     : r.itemType;
   const t = v?.trim();
   if (!t) return "ไม่ระบุ";
@@ -110,14 +131,14 @@ export function mixKeyOf(variant: RowVariant, r: AssetRow): string {
 export const MIX_OTHER = "อื่น ๆ";
 /** 5 กลุ่มที่มากที่สุด ที่เหลือรวมเป็น "อื่น ๆ" */
 export function buildMix(rows: AssetRow[], variant: RowVariant, top = 5): { key: string; count: number }[] {
-  const n = new Map<string, number>();
-  for (const r of rows) { const k = mixKeyOf(variant, r); n.set(k, (n.get(k) ?? 0) + 1); }
+  const n = new Map<string, number>(), axis = mixAxisOf(rows, variant);
+  for (const r of rows) { const k = mixKeyOf(variant, r, axis); n.set(k, (n.get(k) ?? 0) + 1); }
   const all = [...n].map(([key, count]) => ({ key, count })).sort((a, b) => b.count - a.count || a.key.localeCompare(b.key, "th"));
   if (all.length <= top + 1) return all;
   return [...all.slice(0, top), { key: MIX_OTHER, count: all.slice(top).reduce((s, x) => s + x.count, 0) }];
 }
-export function matchMix(variant: RowVariant, r: AssetRow, key: string, mix: { key: string }[]): boolean {
-  const k = mixKeyOf(variant, r);
+export function matchMix(variant: RowVariant, r: AssetRow, key: string, mix: { key: string }[], axis: MixAxis): boolean {
+  const k = mixKeyOf(variant, r, axis);
   return key === MIX_OTHER ? !mix.some((m) => m.key === k) : k === key;
 }
 
@@ -126,10 +147,10 @@ export const SORT_LABEL: Record<SortKey, string> = { name: "ชื่อ / ร�
 export const isSortKey = (v: string | null): v is SortKey => v != null && v in SORT_LABEL;
 
 /** เรียงตามคอลัมน์ — แถวที่ไม่มีค่าอยู่ท้ายเสมอไม่ว่าเรียงทิศไหน (เครื่องที่ยังไม่ตั้งชื่อ ไม่ระบุประกัน) */
-export function sortRows(rows: AssetRow[], key: SortKey, dir: 1 | -1, commonSite: string | null): AssetRow[] {
+export function sortRows(rows: AssetRow[], key: SortKey, dir: 1 | -1, commonSite: string | null, mode: NameMode = "name"): AssetRow[] {
   const val = (r: AssetRow): string | null => {
     switch (key) {
-      case "name": return hasName(r) ? nameOf(r) : null;
+      case "name": return mode === "id" ? r.assetId : hasName(r) ? nameOf(r) : null;
       case "dev": return modelOf(r) || null;
       case "who": { const w = whoWhere(r, commonSite); return w.kind === "none" ? null : w.main; }
       case "war": {
@@ -152,12 +173,12 @@ export const searchTextOf = (r: AssetRow): string =>
     r.department?.name, r.location, r.siteName, r.phoneNumber, r.deskPhoneNumber, r.imei, r.ipAddress, r.label].filter(Boolean).join(" ").toLowerCase();
 
 export type ListFilter = { q: string; st: string; type: string; care: string; dept: string; site: string; brand: string };
-export function filterRows(rows: AssetRow[], f: ListFilter, variant: RowVariant, nowMs: number, mix: { key: string }[]): AssetRow[] {
+export function filterRows(rows: AssetRow[], f: ListFilter, variant: RowVariant, nowMs: number, mix: { key: string }[], axis: MixAxis): AssetRow[] {
   const needle = f.q.trim().toLowerCase();
   const rule = f.care ? careItems(variant).find((c) => c.key === f.care) : undefined;
   return rows.filter((r) =>
     (!f.st || r.status === f.st) &&
-    (!f.type || matchMix(variant, r, f.type, mix)) &&
+    (!f.type || matchMix(variant, r, f.type, mix, axis)) &&
     (!rule || rule.match(r, nowMs)) &&
     (!f.dept || (r.department?.name ?? "") === f.dept) &&
     (!f.site || (r.siteName ?? "") === f.site) &&
