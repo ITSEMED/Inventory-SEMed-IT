@@ -19,7 +19,7 @@ import { AddAssetDialog } from "./add-asset-dialog";
 import type { AssetRow } from "./asset-list-table";
 import type { RowVariant } from "./asset-row-config";
 import {
-  buildMix, careItems, commonSiteOf, detailLines, detailWorthColumn, exportRow, extrasFor, filterRows, hasName, isSortKey, mixAxisOf, modelOf, nameModeOf, nameOf, panelFacts, panelTitle,
+  buildMix, careItems, commonSiteOf, detailLines, detailWorthColumn, exportRow, extrasFor, filterOptions, filterRows, hasName, isBlankValue, isSortKey, MORE_KEYS, moreFiltersFor, NONE_LABEL, NONE_VALUE, mixAxisOf, modelOf, nameModeOf, nameOf, panelFacts, panelTitle,
   SORT_LABEL, sortRows, STATUS_TONE, statusLabel, typeBadgeOf, warrantyInfo, whoWhere,
   type CareItem, type ListFilter, type SortKey,
 } from "./asset-list-nx.pure";
@@ -72,15 +72,12 @@ function writeCols(key: string, v: string) {
 }
 const subscribeCols = (cb: () => void) => { colListeners.add(cb); return () => { colListeners.delete(cb); }; };
 
-const uniqOf = (rows: AssetRow[], get: (r: AssetRow) => string | null | undefined): string[] =>
-  [...new Set(rows.map(get).filter((v): v is string => !!v))].sort((a, b) => a.localeCompare(b, "th"));
-
 type ListState = ListFilter & { sort: SortKey; dir: 1 | -1; page: number; view: "list" | "cards" };
 function readState(sp: URLSearchParams): ListState {
   const s = sp.get("sort"), p = Number(sp.get("p"));
   return {
     q: sp.get("q") ?? "", st: sp.get("st") ?? "", type: sp.get("type") ?? "", care: sp.get("care") ?? "",
-    dept: sp.get("dept") ?? "", site: sp.get("site") ?? "", brand: sp.get("brand") ?? "",
+    more: Object.fromEntries(MORE_KEYS.map((k) => [k, sp.get(k) ?? ""] as const).filter(([, v]) => v)),
     sort: isSortKey(s) ? s : "name", dir: sp.get("dir") === "desc" ? -1 : 1,
     page: Number.isInteger(p) && p > 0 ? p - 1 : 0, view: sp.get("v") === "cards" ? "cards" : "list",
   };
@@ -88,7 +85,8 @@ function readState(sp: URLSearchParams): ListState {
 /** เก็บตัวกรอง/การเรียง/หน้า ไว้ใน URL — เปิดหน้าเครื่องแล้วกดกลับมายังเห็นชุดเดิม และส่งลิงก์ต่อได้ */
 function writeState(s: ListState) {
   const sp = new URLSearchParams();
-  for (const k of ["q", "st", "type", "care", "dept", "site", "brand"] as const) if (s[k]) sp.set(k, s[k]);
+  for (const k of ["q", "st", "type", "care"] as const) if (s[k]) sp.set(k, s[k]);
+  for (const [k, v] of Object.entries(s.more)) if (v) sp.set(k, v);
   if (s.sort !== "name") sp.set("sort", s.sort);
   if (s.dir === -1) sp.set("dir", "desc");
   if (s.page > 0) sp.set("p", String(s.page + 1));
@@ -159,27 +157,34 @@ export function AssetListNx({
 
   const countOf = (st: string) => rows.filter((r) => r.status === st).length;
   const statuses = (["active", "spare", "repair", "retired", "lost"] as const).filter((st) => countOf(st) > 0);
-  const deptNames = useMemo(() => uniqOf(rows, (r) => r.department?.name), [rows]);
-  const siteNames = useMemo(() => uniqOf(rows, (r) => r.siteName), [rows]);
-  const brandNames = useMemo(() => uniqOf(rows, (r) => r.brand), [rows]);
-  const moreCount = [s.dept, s.site, s.brand].filter(Boolean).length;
+  // ตัวกรองที่มีตัวเลือกเดียว (ทั้งหมวดค่าเดียวกัน) ไม่ขึ้น — เลือกแล้วไม่ได้คัดอะไรออก
+  const moreFilters = useMemo(
+    () => moreFiltersFor(variant).map((f) => ({ ...f, options: filterOptions(rows, f) })).filter((f) => f.options.length >= 2),
+    [rows, variant],
+  );
+  const moreCount = moreFilters.filter((f) => s.more[f.key]).length;
+  const setMore = (key: string, value: string) => update({ more: { ...s.more, [key]: value }, page: 0 });
 
-  const pickedRows = rows.filter((r) => picked.has(r.id));
+  // เฉพาะแถวที่เลือกและยังอยู่ในชุดที่กรองอยู่ — เปลี่ยนสถานะหลายเครื่องต้องไม่โดนเครื่องที่มองไม่เห็นบนจอแล้ว
+  const pickedRows = visible.filter((r) => picked.has(r.id));
   const allPicked = pageRows.length > 0 && pageRows.every((r) => picked.has(r.id));
   const togglePick = (id: number) => setPicked((p) => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const toggleAll = () => setPicked((p) => { const n = new Set(p); for (const r of pageRows) { if (allPicked) n.delete(r.id); else n.add(r.id); } return n; });
   const toggleSort = (key: SortKey) => update(s.sort === key ? { dir: s.dir === 1 ? -1 : 1 } : { sort: key, dir: 1 });
   const select = (id: number) => setCurId((c) => (c === id ? null : id));
 
-  const tags: { key: keyof ListFilter; label: string }[] = [];
-  if (s.type) tags.push({ key: "type", label: s.type });
-  if (s.care) tags.push({ key: "care", label: care.find((c) => c.key === s.care)?.label ?? s.care });
-  if (s.st) tags.push({ key: "st", label: statusLabel(s.st) });
-  if (s.dept) tags.push({ key: "dept", label: s.dept });
-  if (s.site) tags.push({ key: "site", label: s.site });
-  if (s.brand) tags.push({ key: "brand", label: s.brand });
-  if (s.q.trim()) tags.push({ key: "q", label: `ค้นหา “${s.q.trim()}”` });
-  const clearAll = () => filter({ q: "", st: "", type: "", care: "", dept: "", site: "", brand: "" });
+  const tags: { id: string; label: string; clear: () => void }[] = [];
+  if (s.type) tags.push({ id: "type", label: s.type, clear: () => filter({ type: "" }) });
+  // ค่าที่ค้างใน URL จากหมวดอื่น (เช่น care=noEdr ในหมวดจอ) ไม่ได้กรองอะไร จึงไม่ขึ้นป้าย
+  const careNow = care.find((c) => c.key === s.care);
+  if (careNow) tags.push({ id: "care", label: careNow.label, clear: () => filter({ care: "" }) });
+  if (s.st) tags.push({ id: "st", label: statusLabel(s.st), clear: () => filter({ st: "" }) });
+  for (const f of moreFiltersFor(variant)) {
+    const v = s.more[f.key];
+    if (v) tags.push({ id: f.key, label: v === NONE_VALUE ? `${f.label}: ${NONE_LABEL}` : v, clear: () => setMore(f.key, "") });
+  }
+  if (s.q.trim()) tags.push({ id: "q", label: `ค้นหา “${s.q.trim()}”`, clear: () => filter({ q: "" }) });
+  const clearAll = () => filter({ q: "", st: "", type: "", care: "", more: {} });
 
   const fiscalYear = currentFiscalYearBE(new Date(nowMs));
   async function bulkStatus(v: string) {
@@ -347,11 +352,11 @@ export function AssetListNx({
 
           {moreOpen && (
             <div className="nxas-more">
-              {([["dept", "แผนก", "ทุกแผนก", deptNames], ["site", "สาขา", "ทุกสาขา", siteNames], ["brand", "ยี่ห้อ", "ทุกยี่ห้อ", brandNames]] as const).map(([key, label, all, list]) => (
-                <label key={key}>{label}
-                  <select className="nxas-in" value={s[key]} onChange={(e) => filter({ [key]: e.target.value })}>
-                    <option value="">{all}</option>
-                    {list.map((v) => <option key={v} value={v}>{v}</option>)}
+              {moreFilters.map((f) => (
+                <label key={f.key}>{f.label}
+                  <select className="nxas-in" value={s.more[f.key] ?? ""} onChange={(e) => setMore(f.key, e.target.value)}>
+                    <option value="">ทั้งหมด</option>
+                    {f.options.map((v) => <option key={v} value={v}>{v === NONE_VALUE ? NONE_LABEL : v}</option>)}
                   </select>
                 </label>
               ))}
@@ -362,7 +367,7 @@ export function AssetListNx({
             <p className="nxas-now" aria-live="polite">
               <span>แสดง <b>{visible.length}</b> จาก {rows.length} {unit}</span>
               {tags.map((t) => (
-                <button key={t.key} type="button" className="nxas-x" aria-label={`เอาตัวกรอง ${t.label} ออก`} onClick={() => filter({ [t.key]: "" })}>{t.label}<X aria-hidden="true" /></button>
+                <button key={t.id} type="button" className="nxas-x" aria-label={`เอาตัวกรอง ${t.label} ออก`} onClick={t.clear}>{t.label}<X aria-hidden="true" /></button>
               ))}
               {tags.length > 1 && <button type="button" className="nxas-clear" onClick={clearAll}>ล้างทั้งหมด</button>}
             </p>
@@ -434,7 +439,7 @@ export function AssetListNx({
                                 )}
                                 {shownExtras.length > 0 && (
                                   <span className="nxas-exs">
-                                    {shownExtras.map((e) => { const v = e.get(r, nowMs); return v ? <span key={e.key}><i>{e.label}</i> {v}</span> : null; })}
+                                    {shownExtras.map((e) => { const v = e.get(r, nowMs); return isBlankValue(v) ? null : <span key={e.key}><i>{e.label}</i> {v}</span>; })}
                                   </span>
                                 )}
                               </td>

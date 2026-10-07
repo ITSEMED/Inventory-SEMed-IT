@@ -26,6 +26,7 @@ export const statusLabel = (s: string): string => (ASSET_STATUS_LABEL as Record<
 /** ชื่อที่คนใช้เรียกเครื่อง — ไม่มีชื่อใช้รหัสแทน */
 /** ข้อมูลเก่าหลายแถวกรอก "-" แทนการเว้นว่าง — ไม่นับเป็นค่า */
 const isBlank = (v: string | null | undefined): boolean => !v || /^[-–—\s]*$/.test(v);
+export const isBlankValue = isBlank;
 export const hasName = (r: AssetRow): boolean => !isBlank(r.deviceName);
 export const nameOf = (r: AssetRow): string => (hasName(r) ? r.deviceName!.trim() : r.assetId);
 export const modelOf = (r: AssetRow): string => [r.brand, r.series].filter(Boolean).join(" ");
@@ -177,17 +178,53 @@ export const searchTextOf = (r: AssetRow): string =>
   [r.assetId, r.itemType, r.deviceName, r.brand, r.series, r.serialNo, r.assignedEmployee?.fullName, r.assignedEmployee?.nickname,
     r.department?.name, r.location, r.siteName, r.phoneNumber, r.deskPhoneNumber, r.imei, r.ipAddress, r.label].filter(Boolean).join(" ").toLowerCase();
 
-export type ListFilter = { q: string; st: string; type: string; care: string; dept: string; site: string; brand: string };
+/**
+ * ตัวกรองในแผง "ตัวกรอง" — หนึ่งรายการ = หนึ่งช่องเลือก ตัวเลือกมาจากค่าที่มีจริงในหมวด (filterOptions)
+ * แถวที่ช่องนั้นว่างเลือกได้ด้วยตัวเลือก "ไม่ระบุ" (NONE_VALUE) — ใช้ตามหาข้อมูลที่ยังกรอกไม่ครบ
+ * คีย์ของแต่ละตัวเป็นชื่อพารามิเตอร์ใน URL ด้วย ห้ามซ้ำกับ q/st/type/care/sort/dir/p/v
+ */
+export type MoreFilter = { key: string; label: string; get: (r: AssetRow) => string | null | undefined };
+export const NONE_VALUE = "__none__";
+export const NONE_LABEL = "ไม่ระบุ";
+const kindOf = (variant: RowVariant, r: AssetRow): string | null => { const k = mixKeyOf(variant, r, "type"); return k === "ไม่ระบุ" ? null : k; };
+export function moreFiltersFor(variant: RowVariant): MoreFilter[] {
+  const list: MoreFilter[] = [
+    { key: "dept", label: "แผนก", get: (r) => r.department?.name },
+    { key: "site", label: "สาขา", get: (r) => r.siteName },
+    { key: "loc", label: "ที่ตั้ง", get: (r) => r.location },
+    { key: "brand", label: "ยี่ห้อ", get: (r) => r.brand },
+    { key: "kind", label: variant === "computer" ? "ชนิดเครื่อง" : variant === "monitor" ? "ขนาดจอ" : "ประเภท", get: (r) => kindOf(variant, r) },
+  ];
+  if (variant === "computer") {
+    list.push({ key: "os", label: "ระบบปฏิบัติการ", get: (r) => osLabel(r.osLicenseType) });
+    list.push({ key: "edr", label: "EDR", get: (r) => (r.edrInstalled === true ? "มี EDR" : r.edrInstalled === false ? "ไม่มี EDR" : null) });
+  }
+  list.push({ key: "holder", label: "ผู้ถือครอง", get: (r) => (r.assignedEmployee ? "มีผู้ถือครอง" : "ไม่มีผู้ถือครอง") });
+  return list;
+}
+/** ทุกคีย์ที่อาจมี (ทุกหมวดรวมกัน) — ใช้อ่านค่าจาก URL */
+export const MORE_KEYS = ["dept", "site", "loc", "brand", "kind", "os", "edr", "holder"] as const;
+const norm = (v: string | null | undefined): string => (isBlank(v) ? "" : v!.trim());
+/** ค่าที่มีจริงเรียงตามตัวอักษร ต่อท้ายด้วย NONE_VALUE เมื่อมีแถวที่ช่องนี้ว่าง */
+export function filterOptions(rows: AssetRow[], f: MoreFilter): string[] {
+  const seen = new Set<string>();
+  let blank = false;
+  for (const r of rows) { const v = norm(f.get(r)); if (v) seen.add(v); else blank = true; }
+  const list = [...seen].sort((a, b) => a.localeCompare(b, "th", { numeric: true }));
+  return blank ? [...list, NONE_VALUE] : list;
+}
+export const matchMore = (r: AssetRow, f: MoreFilter, value: string): boolean => (value === NONE_VALUE ? norm(f.get(r)) === "" : norm(f.get(r)) === value);
+
+export type ListFilter = { q: string; st: string; type: string; care: string; more: Record<string, string> };
 export function filterRows(rows: AssetRow[], f: ListFilter, variant: RowVariant, nowMs: number, mix: { key: string }[], axis: MixAxis): AssetRow[] {
   const needle = f.q.trim().toLowerCase();
   const rule = f.care ? careItems(variant).find((c) => c.key === f.care) : undefined;
+  const more = moreFiltersFor(variant).filter((m) => f.more[m.key]);
   return rows.filter((r) =>
     (!f.st || r.status === f.st) &&
     (!f.type || matchMix(variant, r, f.type, mix, axis)) &&
     (!rule || rule.match(r, nowMs)) &&
-    (!f.dept || (r.department?.name ?? "") === f.dept) &&
-    (!f.site || (r.siteName ?? "") === f.site) &&
-    (!f.brand || (r.brand ?? "") === f.brand) &&
+    more.every((m) => matchMore(r, m, f.more[m.key])) &&
     (!needle || searchTextOf(r).includes(needle)));
 }
 
@@ -210,6 +247,9 @@ export const EXTRAS: Extra[] = [
   { key: "ip", label: "IP / Port", get: (r) => [r.ipAddress, r.port != null ? `port ${r.port}` : null, r.deviceNumber != null ? `#${r.deviceNumber}` : null].filter(Boolean).join(" · ") },
   { key: "label", label: "Label", get: (r) => r.label ?? "" },
   { key: "battery", label: "เปลี่ยนแบตถัดไป", get: (r) => (r.upsNextBattery ? formatDate(r.upsNextBattery) : "") },
+  { key: "numberLabel", label: "NO", get: (r) => r.numberLabel ?? "" },
+  { key: "site", label: "สาขา", get: (r) => r.siteName ?? "" },
+  { key: "assignedDate", label: "วันที่เบิก", get: (r) => (r.assignedDate ? formatDate(r.assignedDate) : "") },
   { key: "dateAdded", label: "วันที่เพิ่ม", get: (r) => (r.dateAdded ? formatDate(r.dateAdded) : "") },
   { key: "price", label: "ราคา", get: (r) => (r.purchasePrice != null ? formatCurrency(r.purchasePrice) : "") },
   { key: "vendor", label: "ผู้ขาย", get: (r) => r.vendorName ?? "" },
@@ -239,7 +279,7 @@ export function panelFacts(variant: RowVariant, r: AssetRow, nowMs: number): { l
     out.push({ label: "EDR", value: r.edrInstalled === true ? "ติดตั้งแล้ว" : r.edrInstalled === false ? "ยังไม่ติดตั้ง" : "ไม่ระบุ" });
   }
   for (const e of EXTRAS) {
-    if (e.key === "agent" || e.key === "remark") continue;
+    if (e.key === "agent" || e.key === "remark" || e.key === "site") continue;
     const v = e.get(r, nowMs);
     // ค่าที่กรอกเป็น "-" ไม่ขึ้น · ค่าที่ซ้ำกับบรรทัด "ชนิด" ไม่ขึ้นซ้ำ (จอ: ชนิดคือขนาดหน้าจอ)
     if (!isBlank(v) && v !== type) out.push({ label: e.label, value: v });
@@ -271,7 +311,7 @@ export function exportRow(variant: RowVariant, r: AssetRow, nowMs: number): Reco
     row["ระบบปฏิบัติการ"] = osLabel(r.osLicenseType) ?? "";
     row["EDR"] = r.edrInstalled === true ? "มี" : r.edrInstalled === false ? "ไม่มี" : "";
   }
-  for (const e of EXTRAS) row[e.label] = e.get(r, nowMs);
+  for (const e of EXTRAS) if (e.key !== "site") row[e.label] = e.get(r, nowMs);
   row["ซ่อม (ครั้ง)"] = r.repairCount ?? 0;
   row["ใบซ่อมที่เปิดอยู่"] = r.openRepair?.ticketNo ?? "";
   return row;

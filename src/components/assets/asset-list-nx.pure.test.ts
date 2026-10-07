@@ -1,14 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { AssetRow } from "./asset-list-table";
-import { panelTitle, buildMix, careItems, commonSiteOf, detailLines, detailWorthColumn, filterRows, matchMix, mixAxisOf, MIX_OTHER, nameModeOf, panelFacts, sortRows, warrantyInfo, whoWhere } from "./asset-list-nx.pure";
+import { filterOptions, moreFiltersFor, NONE_VALUE, panelTitle, buildMix, careItems, commonSiteOf, detailLines, detailWorthColumn, filterRows, matchMix, mixAxisOf, MIX_OTHER, nameModeOf, panelFacts, sortRows, warrantyInfo, whoWhere } from "./asset-list-nx.pure";
 
 const NOW = Date.parse("2026-10-07T05:00:00Z");
 const row = (p: Partial<AssetRow>): AssetRow => ({
   id: 1, assetId: "11001001", itemType: null, deviceName: null, brand: null, series: null, serialNo: null, location: null,
   status: "active", warrantyEnd: null, assignedDate: null, purchasePrice: null, remark: null, assignedEmployee: null, department: null, ...p,
 });
-const NO_FILTER = { q: "", st: "", type: "", care: "", dept: "", site: "", brand: "" };
+const NO_FILTER = { q: "", st: "", type: "", care: "", more: {} as Record<string, string> };
 
 test("อยู่กับใคร / ที่ไหน: มีคนถือขึ้นชื่อคน ไม่มีขึ้นที่ตั้ง ไม่มีทั้งคู่ขึ้นแผนก", () => {
   const held = whoWhere(row({ assignedEmployee: { fullName: "สมชาย ใจดี", nickname: "ชาย" }, location: "อาคาร 115 ชั้น 3", department: { name: "บัญชี" } }), null);
@@ -119,4 +119,29 @@ test("คอลัมน์รายละเอียด: มีค่าน้
   assert.equal(detailWorthColumn(sparse, "generic", NOW), false);
   assert.equal(detailWorthColumn(sparse.slice(0, 4), "generic", NOW), true);
   assert.equal(detailWorthColumn([row({})], "computer", NOW), true);
+});
+
+test("ตัวกรองเพิ่มเติม: ตัวเลือกมาจากค่าที่มีจริง แถวที่ว่างเลือกได้ด้วย ไม่ระบุ และซ้อนกันหลายตัวได้", () => {
+  const rows = [
+    row({ id: 1, assetId: "A1", brand: "Dell", department: { name: "บัญชี" }, location: "ชั้น 2", osLicenseType: "HOME", edrInstalled: true, deviceType: "PC" }),
+    row({ id: 2, assetId: "A2", brand: "Dell", department: { name: "ทะเบียน" }, location: "-", osLicenseType: "NONE", edrInstalled: false, deviceType: "Notebook", assignedEmployee: { fullName: "ก", nickname: null } }),
+    row({ id: 3, assetId: "A3", brand: null, department: null, osLicenseType: null, edrInstalled: null, deviceType: "PC" }),
+  ];
+  const fs = moreFiltersFor("computer"), by = (k: string) => fs.find((f) => f.key === k)!;
+  assert.deepEqual(fs.map((f) => f.key), ["dept", "site", "loc", "brand", "kind", "os", "edr", "holder"]);
+  assert.deepEqual(filterOptions(rows, by("brand")), ["Dell", NONE_VALUE]);
+  assert.deepEqual(filterOptions(rows, by("loc")), ["ชั้น 2", NONE_VALUE]);
+  assert.deepEqual(filterOptions(rows, by("kind")), ["Notebook", "PC"]);
+  assert.deepEqual(filterOptions(rows, by("edr")), ["มี EDR", "ไม่มี EDR", NONE_VALUE]);
+  const mix = buildMix(rows, "computer"), run = (more: Record<string, string>) => filterRows(rows, { ...NO_FILTER, more }, "computer", NOW, mix, "type").map((r) => r.assetId);
+  assert.deepEqual(run({ brand: "Dell" }), ["A1", "A2"]);
+  assert.deepEqual(run({ brand: NONE_VALUE }), ["A3"]);
+  assert.deepEqual(run({ loc: NONE_VALUE }), ["A2", "A3"]);
+  assert.deepEqual(run({ brand: "Dell", edr: "ไม่มี EDR" }), ["A2"]);
+  assert.deepEqual(run({ holder: "มีผู้ถือครอง" }), ["A2"]);
+  assert.deepEqual(run({ os: "Windows Home", kind: "PC" }), ["A1"]);
+  assert.deepEqual(run({ dept: "ไม่มีแผนกนี้" }), []);
+  // หมวดอื่นไม่มีตัวกรองระบบปฏิบัติการ/EDR และค่าที่ค้างใน URL จากหมวดคอมพิวเตอร์ไม่ทำให้รายการว่าง
+  assert.equal(moreFiltersFor("monitor").some((f) => f.key === "os" || f.key === "edr"), false);
+  assert.equal(filterRows(rows, { ...NO_FILTER, more: { edr: "ไม่มี EDR" } }, "monitor", NOW, mix, "type").length, 3);
 });
