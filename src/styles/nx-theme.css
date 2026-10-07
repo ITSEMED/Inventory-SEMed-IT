@@ -96,7 +96,9 @@
 }
 .nasx * { box-sizing: border-box; }
 .nasx :where(h2, p, ul) { margin: 0; padding: 0; }
-.nasx :where(button) { font: inherit; color: inherit; cursor: pointer; background: none; border: 0; }
+/* ยกเว้นปุ่มของเนื้อในที่ยังเขียนด้วยคลาส Tailwind ในหน้าหมวดบริการ (.nxsf-wrap, ปุ่มที่ไม่มีคลาส nx…):
+   ตัวเลือกนี้มี specificity เท่ากับคลาส Tailwind 1 ตัว (.nasx นับ) และไฟล์นี้โหลดทีหลัง จึงเคยล้างพื้น/ขอบ/สีของปุ่มพวกนั้นทิ้ง */
+.nasx :where(button:not(.nxsf-wrap button:not([class*="nx"]))) { font: inherit; color: inherit; cursor: pointer; background: none; border: 0; }
 .nasx :focus-visible { outline: 2px solid var(--nx-info); outline-offset: 3px; border-radius: 8px; }
 .nx-wrap { display: grid; grid-template-columns: minmax(0, 1fr); gap: clamp(44px, 7vw, 80px); max-width: 1060px; margin-inline: auto; }
 

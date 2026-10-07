@@ -2,14 +2,14 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Star, Loader2 } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { ArrowRight, Loader2, Star } from "lucide-react";
 
 /**
  * ให้คะแนนการบริการ — ใช้ร่วมกันทั้งหน้าติดตามคำร้องแจ้งปัญหา (/track) และงานกราฟิก (/track-design)
- * เดิมมีแค่ก็อปเดียวใน status-tracker.tsx ผูกกับ endpoint ของ RepairRequest ตรงๆ — แยกออกมาให้ endpoint
- * เป็น prop แทน (ดู B กลุ่ม C ใน vectorized-marinating-thimble.md: DesignRequest.rating/ratingComment/
- * ratedAt เก็บไว้ตั้งแต่ต้นแต่ไม่เคยมี UI ให้กรอกเลย)
+ * endpoint เป็น prop (เดิมมีก็อปเดียวใน status-tracker.tsx ผูกกับ endpoint ของ RepairRequest ตรงๆ)
+ *
+ * ธีม nx (nxtk-act / nxtk-stars ใน components/public/nx-public.css — ทั้งสองหน้าอยู่ใต้ .nxsf-root)
+ * ดาว 1 ดวง = ปุ่ม 48px มีชื่อกำกับ ("3 ดาว") · ปุ่มส่งขึ้นเมื่อเลือกคะแนนแล้ว และบอกจำนวนดาวที่จะส่ง
  */
 export function RatingWidget({
   endpoint,
@@ -23,7 +23,6 @@ export function RatingWidget({
 }) {
   const router = useRouter();
   const [rating, setRating] = useState(0);
-  const [hover, setHover] = useState(0);
   const [comment, setComment] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -33,24 +32,23 @@ export function RatingWidget({
     const finalRating = submitted ? rating : existingRating!;
     const finalComment = submitted ? comment : existingComment;
     return (
-      <div className="space-y-2 rounded-xl border border-primary/25 bg-primary/10 p-4">
-        <div className="flex items-center gap-1">
+      <section className="nxtk-act">
+        <h2>ขอบคุณสำหรับการให้คะแนน</h2>
+        <div className="nxtk-stars" role="img" aria-label={`${finalRating} จาก 5 ดาว`}>
           {[1, 2, 3, 4, 5].map((n) => (
-            <Star
-              key={n}
-              className={cn("h-5 w-5", n <= finalRating ? "fill-warm text-warm" : "text-muted-foreground")}
-            />
+            <span key={n} className={n <= finalRating ? "on" : undefined}>
+              <Star aria-hidden />
+            </span>
           ))}
         </div>
-        {finalComment && <p className="text-sm text-foreground">{finalComment}</p>}
-        <p className="text-xs text-primary">ขอบคุณสำหรับการให้คะแนน</p>
-      </div>
+        {finalComment && <p>{finalComment}</p>}
+      </section>
     );
   }
 
   async function handleSubmit() {
     if (rating < 1 || rating > 5) {
-      setError("กรุณาเลือกคะแนน");
+      setError("เลือกคะแนนก่อน");
       return;
     }
     setLoading(true);
@@ -76,44 +74,33 @@ export function RatingWidget({
   }
 
   return (
-    <div className="space-y-3 rounded-xl border border-primary/25 bg-primary/5 p-4">
-      <p className="text-sm font-semibold text-foreground">ให้คะแนนการบริการ</p>
-      <div className="flex items-center gap-1">
+    <section className="nxtk-act">
+      <h2>งานนี้เป็นอย่างไรบ้าง</h2>
+      <p>ให้คะแนนการบริการครั้งนี้</p>
+      <div className="nxtk-stars" role="group" aria-label="คะแนน">
         {[1, 2, 3, 4, 5].map((n) => (
-          <button
-            key={n}
-            type="button"
-            onClick={() => setRating(n)}
-            onMouseEnter={() => setHover(n)}
-            onMouseLeave={() => setHover(0)}
-            className="transition-transform hover:scale-110"
-          >
-            <Star
-              className={cn(
-                "h-7 w-7",
-                n <= (hover || rating) ? "fill-warm text-warm" : "text-muted-foreground"
-              )}
-            />
+          <button key={n} type="button" className={n <= rating ? "on" : undefined} aria-label={`${n} ดาว`} aria-pressed={n <= rating} onClick={() => { setRating(n); setError(""); }}>
+            <Star aria-hidden />
           </button>
         ))}
       </div>
-      <textarea
-        value={comment}
-        onChange={(e) => setComment(e.target.value)}
-        placeholder="ความคิดเห็นเพิ่มเติม (ถ้ามี)"
-        rows={3}
-        className="w-full rounded-xl border border-border bg-background/60 px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted-foreground transition-all focus:outline-none focus:ring-2 focus:ring-primary/15 focus:border-primary/40"
-      />
-      {error && <p className="text-xs text-destructive">{error}</p>}
-      <button
-        type="button"
-        onClick={handleSubmit}
-        disabled={loading}
-        className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary py-2.5 text-sm font-semibold text-primary-foreground transition-all hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60"
-      >
-        {loading && <Loader2 className="h-4 w-4 animate-spin" />}
-        {loading ? "กำลังส่ง..." : "ส่งคะแนน"}
-      </button>
-    </div>
+      {rating > 0 && (
+        <textarea
+          className="nxsf-in"
+          aria-label="ความคิดเห็นเพิ่มเติม"
+          value={comment}
+          onChange={(e) => setComment(e.target.value)}
+          placeholder="ความคิดเห็นเพิ่มเติม (ถ้ามี)"
+          rows={3}
+        />
+      )}
+      {error && <p className="nxtk-err" role="alert">{error}</p>}
+      {rating > 0 && (
+        <button type="button" className="nxsf-send" onClick={handleSubmit} disabled={loading} aria-busy={loading || undefined}>
+          {loading ? <Loader2 className="spin" aria-hidden /> : null}
+          {loading ? "กำลังส่ง…" : <>ส่งคะแนน {rating} ดาว <ArrowRight aria-hidden /></>}
+        </button>
+      )}
+    </section>
   );
 }

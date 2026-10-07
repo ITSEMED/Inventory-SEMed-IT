@@ -374,3 +374,7 @@
 .nasx .nxtk-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: var(--s2); }
 .nasx .nxtk-tags span { padding: 3px 10px; border-radius: 999px; border: 1px solid var(--nx-line-hi); color: var(--nx-soft); font-size: 13px; }
 @media (prefers-reduced-motion: reduce) { .nasx .nxtk-spin { animation: none; } }
+.nasx .nxtk-stars span { display: grid; place-items: center; width: 40px; height: 40px; color: var(--nx-muted); }
+.nasx .nxtk-stars span svg { width: 26px; height: 26px; }
+.nasx .nxtk-stars span.on { color: var(--c); }
+.nasx .nxtk-stars span.on svg { fill: currentColor; }
