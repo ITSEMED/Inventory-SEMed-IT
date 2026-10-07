@@ -52,10 +52,25 @@ body { margin: 0; background: var(--page-bg); color: var(--page-fg); font-family
 .nxlp-cv { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
 
 .nxlp-head { position: relative; z-index: 2; display: flex; align-items: center; gap: 12px; padding: 16px 20px 0; pointer-events: none; }
-.nxlp-head img { flex: none; width: 40px; height: 40px; image-rendering: pixelated; }
+.nxlp-head img { flex: none; width: 40px; height: 40px; image-rendering: pixelated; filter: grayscale(1) contrast(1.45) brightness(0.78) drop-shadow(0 0 12px rgb(200 212 235 / 0.22)); }
 .nxlp-head h1 { margin: 0; font-size: 16px; font-weight: 500; letter-spacing: -0.01em; line-height: 1.3; }
 .nxlp-head p { color: var(--nx-muted); font-size: 13px; line-height: 1.4; }
 
+/* ── ของที่ยกมาจาก Dashboard: ตราในกรอบมุมมน · คำทักตามช่วงเวลา · นาฬิกาตัวเลข ── */
+.nxlp-head .nxlp-mark { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; border: 1px solid var(--nx-line-hi); background: linear-gradient(180deg, rgb(var(--nx-w) / 0.09), rgb(var(--nx-w) / 0.02)); box-shadow: inset 0 1px 0 var(--nx-top-hi), var(--nx-sh-1); }
+.nxlp-head .nxlp-mark img { width: 28px; height: 28px; margin: 0; }
+.nxlp-head p b { font-weight: 500; color: var(--nx-text); }
+.nxlp-clock { position: absolute; z-index: 2; top: 20px; right: 20px; display: grid; justify-items: end; gap: 2px; pointer-events: none; }
+.nxlp-time { font-family: var(--nx-mono); font-size: 18px; font-weight: 500; letter-spacing: 0.02em; font-variant-numeric: tabular-nums; }
+.nxlp-time i { font-style: normal; color: var(--nx-muted); display: none; }
+.nxlp-date { display: none; color: var(--nx-muted); font-size: 13px; }
+@media (min-width: 821px) {
+  .nxlp-head .nxlp-mark { width: 56px; height: 56px; border-radius: 17px; margin-bottom: 6px; }
+  .nxlp-head .nxlp-mark img { width: 36px; height: 36px; }
+  .nxlp-clock { top: 26px; right: 32px; }
+  .nxlp-time { font-size: 30px; }
+  .nxlp-time i, .nxlp-date { display: inline; }
+}
 .nxlp .nxlp-half { position: relative; z-index: 1; display: flex; flex-direction: column; justify-content: flex-end; min-height: 392px; padding: 0 20px 24px; color: inherit; text-decoration: none; overflow: hidden; }
 .nxlp .nxlp-half.r { border-top: 1px solid var(--nx-line); }
 .nxlp .nxlp-half:focus-visible { outline: 2px solid var(--nx-info); outline-offset: -8px; border-radius: 20px; }
@@ -105,9 +120,13 @@ body { margin: 0; background: var(--page-bg); color: var(--page-fg); font-family
     <img src="__LOGO__" alt="" width="48" height="48">
     <div>
       <h1 translate="no">SEMed Inteligent System</h1>
-      <p>เลือกระบบที่จะเข้าใช้งาน</p>
+      <p><b id="nxlp-greet">สวัสดี</b> เลือกระบบที่จะเข้าใช้งาน</p>
     </div>
   </header>
+  <div class="nxlp-clock" aria-hidden="true">
+    <span class="nxlp-time"><span id="nxlp-hm">--:--</span><i id="nxlp-ss">:--</i></span>
+    <span class="nxlp-date" id="nxlp-date"></span>
+  </div>
 
   <a class="nxlp-half l" data-side="l" href="https://semed-it-daily-check.vercel.app/" aria-label="เข้าสู่ระบบ SEMed Checkpoint">
     <div class="nxlp-body nx-enter">
@@ -228,16 +247,17 @@ body { margin: 0; background: var(--page-bg); color: var(--page-fg); font-family
       ["00", "06", "12", "18"].forEach(function (s, k) { a = TOP + k * TAU / 4; if (oy + Math.sin(a) * (R - 46) < cut - 20) ctx.fillText(s, ox + Math.cos(a) * (R - 46), oy + Math.sin(a) * (R - 46)); });
     }
     /* ส่วนของวันที่ผ่านมาแล้ว สว่างขึ้นเรื่อย ๆ จนถึงตอนนี้ */
-    var n = nowTH(), rr = R - 22, an = TOP + n.frac * TAU * p, N = 72;
-    ctx.strokeStyle = ink(0.09 * b); ctx.beginPath(); ctx.arc(ox, oy, rr, 0, TAU); ctx.stroke();
-    ctx.lineWidth = 1.6;
-    for (i = 0; i < N; i++) {
-      ctx.strokeStyle = acc((0.1 + 0.9 * Math.pow(i / N, 2.2)) * b);
-      ctx.beginPath(); ctx.arc(ox, oy, rr, TOP + (an - TOP) * i / N, TOP + (an - TOP) * (i + 1) / N + 0.004); ctx.stroke();
+    var n = nowTH(), rr = R - 26, an = TOP + n.frac * TAU * p, N = 72;
+    ctx.lineWidth = 5; ctx.strokeStyle = ink(0.07 * b); ctx.beginPath(); ctx.arc(ox, oy, rr, 0, TAU); ctx.stroke();
+    if (an - TOP > 0.004) {
+      var cgr = ctx.createConicGradient(TOP, ox, oy), stp = Math.min(1, (an - TOP) / TAU);
+      cgr.addColorStop(0, acc(0.1 * b)); cgr.addColorStop(stp * 0.6, acc(0.4 * b)); cgr.addColorStop(stp, acc(b)); cgr.addColorStop(Math.min(1, stp + 0.0005), acc(0));
+      ctx.strokeStyle = cgr; ctx.beginPath(); ctx.arc(ox, oy, rr, TOP, an); ctx.stroke();
     }
+    if (an - TOP > 0.02) { glow(18, acc(0.95)); ctx.lineCap = "round"; ctx.strokeStyle = acc(0.9 * b); ctx.beginPath(); ctx.arc(ox, oy, rr, Math.max(TOP, an - 0.3), an); ctx.stroke(); ctx.lineCap = "butt"; glow(0); }
     var nx = ox + Math.cos(an) * rr, ny = oy + Math.sin(an) * rr, ph = (t * 0.5) % 1;
-    ctx.lineWidth = 1; ctx.strokeStyle = acc((1 - ph) * 0.7 * b); ctx.beginPath(); ctx.arc(nx, ny, 5 + ph * 16, 0, TAU); ctx.stroke();
-    glow(20, acc(1)); ctx.fillStyle = ink(b); ctx.beginPath(); ctx.arc(nx, ny, 3.6, 0, TAU); ctx.fill(); glow(0);
+    ctx.lineWidth = 1; ctx.strokeStyle = acc((1 - ph) * 0.7 * b); ctx.beginPath(); ctx.arc(nx, ny, 8 + ph * 18, 0, TAU); ctx.stroke();
+    glow(20, acc(1)); ctx.fillStyle = ink(b); ctx.beginPath(); ctx.arc(nx, ny, 5.5, 0, TAU); ctx.fill(); glow(0);
     if (big && ny < cut - 20) {
       ctx.font = "500 13px " + MONO; ctx.fillStyle = ink(0.95 * b * seg(p, 0.85, 1));
       ctx.fillText(n.hm, ox + Math.cos(an) * (rr - 58), oy + Math.sin(an) * (rr - 58));
@@ -438,7 +458,7 @@ body { margin: 0; background: var(--page-bg); color: var(--page-fg); font-family
       lg.addColorStop(0, ink(0)); lg.addColorStop(0.4, ink((0.4 + moving * 0.4) * p)); lg.addColorStop(1, ink(0.04));
       ctx.strokeStyle = lg; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(Math.round(sx) + 0.5, top); ctx.lineTo(Math.round(sx) + 0.5, H); ctx.stroke();
       /* ลำแสงวิ่งลงตามเส้นแบ่ง */
-      if (!reduce) {
+      if (0) {
         var sy2 = top + ((t * 0.16) % 1) * (H - top + 140) - 140, sg = ctx.createLinearGradient(0, sy2, 0, sy2 + 140);
         sg.addColorStop(0, ink(0)); sg.addColorStop(0.85, ink(0.85)); sg.addColorStop(1, ink(0));
         glow(8); ctx.strokeStyle = sg; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(Math.round(sx) + 0.5, Math.max(top, sy2)); ctx.lineTo(Math.round(sx) + 0.5, sy2 + 140); ctx.stroke(); glow(0);
@@ -475,6 +495,16 @@ body { margin: 0; background: var(--page-bg); color: var(--page-fg); font-family
   });
   window.addEventListener("resize", function () { resize(); redraw(); });
   if (window.ResizeObserver) new ResizeObserver(function () { resize(); redraw(); }).observe(root);
+
+  /* นาฬิกา วันที่ และคำทักตามช่วงเวลา (เวลาไทย) */
+  var fmtLong = new Intl.DateTimeFormat("th-TH", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Bangkok" });
+  var elHm = document.getElementById("nxlp-hm"), elSs = document.getElementById("nxlp-ss"), elDate = document.getElementById("nxlp-date"), elGreet = document.getElementById("nxlp-greet");
+  function tick() {
+    var d = new Date(), q = fmtT.format(d).split(":"), h = +q[0] % 24;
+    elHm.textContent = q[0] + ":" + q[1]; elSs.textContent = ":" + q[2]; elDate.textContent = fmtLong.format(d);
+    elGreet.textContent = h >= 5 && h < 12 ? "อรุณสวัสดิ์" : h >= 12 && h < 18 ? "สวัสดีตอนบ่าย" : "สวัสดีตอนค่ำ";
+  }
+  tick(); setInterval(tick, 1000);
 
   readTheme(); resize();
   function start() { S.t0 = performance.now(); if (reduce) frame(S.t0); else requestAnimationFrame(frame); }
