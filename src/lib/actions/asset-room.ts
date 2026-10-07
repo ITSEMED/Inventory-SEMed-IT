@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireCap } from "./_session";
 import { logAudit } from "./audit";
+import { buildPlanIndex, isCampusSite, placeAsset } from "@/lib/rooms/room-view.pure";
 
 type ActionResult = { success: boolean; error?: string; count?: number };
 
@@ -46,39 +47,61 @@ export async function listRoomOptions(siteId?: number | null): Promise<RoomOptio
  * (ไม่งั้นต้องไล่กรอกทีละตัวเกือบพันรายการ)
  *
  * onlyEmpty = true (ค่าเริ่มต้น) → ไม่ทับของที่กรอกไว้แล้ว ทำให้กดซ้ำได้อย่างปลอดภัย
+ *
+ * ขอบเขตของเครื่อง (2569-10-07): เดิมกรองด้วย Asset.siteId เทียบกับ site ของห้อง ซึ่งใช้ไม่ได้ตั้งแต่เครื่อง
+ * ในอาคาร 111/115/123 ย้าย siteId ไปรวมที่สาขา HOSPITAL (อาคารเหลือเฉพาะผังชั้น) — เลือกอาคารได้ 1 เครื่อง
+ * เลือก "ทุกอาคาร" กวาดเครื่องของแผนกที่คลินิกสาขามาด้วย ตอนนี้ขอบเขตมาจากห้องปลายทางเอง:
+ *   - ห้องของอาคาร → เฉพาะเครื่องในพื้นที่ที่มีอาคาร (อาคาร + สาขาที่อาคารสังกัด) ไม่แตะสาขาอื่น
+ *   - onlyFloorClue = true (ค่าเริ่มต้น) → เฉพาะเครื่องที่ช่องสถานที่เดิมชี้มาอาคาร+ชั้นของห้องนี้
+ * ตรรกะอ่านช่องสถานที่อยู่ที่ lib/rooms/room-view.pure.ts ตัวเดียวกับที่หน้า /rooms ใช้นับ
+ * จำนวนบนปุ่มจึงเท่ากับจำนวนที่ถูกแก้จริง
  */
 export async function bulkAssignRoomByDepartment(input: {
   departmentId: number;
-  siteId?: number | null;
   floorRoomId: number;
   onlyEmpty?: boolean;
+  onlyFloorClue?: boolean;
 }): Promise<ActionResult> {
   try {
     const { email } = await requireCap("masterdata:manage");
     if (!input.departmentId || Number.isNaN(input.departmentId)) return { success: false, error: "กรุณาเลือกแผนกก่อน" };
     if (!input.floorRoomId || Number.isNaN(input.floorRoomId)) return { success: false, error: "กรุณาเลือกห้องก่อน" };
     const onlyEmpty = input.onlyEmpty ?? true;
+    const onlyFloorClue = input.onlyFloorClue ?? true;
 
-    const room = await prisma.floorRoom.findUnique({
-      where: { id: input.floorRoomId },
-      select: { id: true, label: true, floorPlan: { select: { siteId: true, name: true } } },
-    });
-    if (!room) return { success: false, error: "ไม่พบห้องนี้" };
+    const [room, sites] = await Promise.all([
+      prisma.floorRoom.findUnique({
+        where: { id: input.floorRoomId },
+        select: {
+          id: true, label: true, kind: true,
+          floorPlan: { select: { id: true, siteId: true, floorNo: true, name: true, site: { select: { code: true, kind: true } } } },
+        },
+      }),
+      prisma.site.findMany({ select: { id: true, code: true, name: true, kind: true } }),
+    ]);
+    if (!room || room.kind !== "room") return { success: false, error: "ไม่พบห้องนี้" };
 
-    // กันผูกข้ามอาคาร — ห้อง "บัญชี ชั้น 2" ของอาคาร 111 กับ 115 คนละห้องกัน
-    if (input.siteId != null && room.floorPlan.siteId !== input.siteId) {
-      return { success: false, error: "ห้องที่เลือกไม่ได้อยู่ในอาคารเดียวกับที่กรองไว้" };
-    }
+    const roomSite = room.floorPlan.site;
+    const scopeSiteIds = isCampusSite(roomSite) ? sites.filter(isCampusSite).map((s) => s.id) : [room.floorPlan.siteId];
 
-    const res = await prisma.asset.updateMany({
+    const candidates = await prisma.asset.findMany({
       where: {
         departmentId: input.departmentId,
         status: { in: ["active", "spare"] },
-        ...(input.siteId != null ? { siteId: input.siteId } : {}),
+        siteId: { in: scopeSiteIds },
         ...(onlyEmpty ? { floorRoomId: null } : {}),
       },
-      data: { floorRoomId: input.floorRoomId },
+      select: { id: true, siteId: true, location: true },
     });
+    const index = buildPlanIndex(sites, [{ id: room.floorPlan.id, siteId: room.floorPlan.siteId, floorNo: room.floorPlan.floorNo, name: room.floorPlan.name }]);
+    const ids = (onlyFloorClue
+      ? candidates.filter((a) => { const p = placeAsset(a, index); return p.kind === "floor" && p.floorId === room.floorPlan.id; })
+      : candidates
+    ).map((a) => a.id);
+
+    const res = ids.length
+      ? await prisma.asset.updateMany({ where: { id: { in: ids } }, data: { floorRoomId: input.floorRoomId } })
+      : { count: 0 };
 
     if (res.count > 0) {
       await logAudit({
@@ -86,7 +109,7 @@ export async function bulkAssignRoomByDepartment(input: {
         entityId: input.floorRoomId,
         action: "update",
         byEmail: email,
-        summary: `กำหนดห้อง "${room.floorPlan.name} · ${room.label ?? "-"}" ให้อุปกรณ์ ${res.count} รายการ (ทั้งแผนก)`,
+        summary: `กำหนดห้อง "${room.floorPlan.name} · ${room.label ?? "-"}" ให้อุปกรณ์ ${res.count} รายการ (ทั้งแผนก${onlyFloorClue ? " เฉพาะที่ช่องสถานที่เดิมระบุชั้นนี้" : ""})`,
       });
     }
 
