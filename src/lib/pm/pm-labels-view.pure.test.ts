@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  groupCheckState, groupKeyOf, groupLabelRows, groupTargets, matchLabelFilter, matchLabelSearch, rollOf, selectionMix, type LabelRow,
+  groupCheckState, groupKeyOf, groupLabelRows, groupTargets, labelSecondLine, matchLabelFilter, matchLabelSearch, rollOf, selectionMix, type LabelRow,
 } from "./pm-labels-view.pure";
 
 let seq = 0;
@@ -53,6 +53,12 @@ test("groupCheckState: ว่าง · บางส่วน · ครบ", () =
   assert.deepEqual(groupCheckState(targets, new Set()), { state: "false", picked: 0 });
   assert.deepEqual(groupCheckState(targets, new Set([targets[0].id])), { state: "mixed", picked: 1 });
   assert.deepEqual(groupCheckState(targets, new Set([targets[0].id, targets[1].id, 999])), { state: "true", picked: 2 });
+});
+
+test("labelSecondLine: ชื่อเครื่อง → ที่ตั้ง → หมวด ไม่พิมพ์รหัสซ้ำ", () => {
+  assert.equal(labelSecondLine({ name: "PC-31-01", location: "อาคาร 115 ชั้น 4", category: "เครื่องคอมพิวเตอร์" }), "PC-31-01");
+  assert.equal(labelSecondLine({ name: " ", location: "อาคาร 115 FL3", category: "ระบบควบคุมการเข้าออก" }), "อาคาร 115 FL3");
+  assert.equal(labelSecondLine({ name: "", location: "", category: "เครื่องพิมพ์" }), "เครื่องพิมพ์");
 });
 
 test("rollOf: 2 ดวงต่อแถว จำนวนคี่เหลือว่าง 1 ช่อง", () => {
