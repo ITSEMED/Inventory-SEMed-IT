@@ -3,7 +3,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
 <script>document.documentElement.classList.add("dark");</script>
 <style>
-/* แบบ A "เดินเข้าไปในบาน Nexus" (รอบ 3: โครงข่ายเส้นตรงเต็มหน้า ซ้อนใต้ตัวหนังสือ · โมดูลมีไอคอนกับชื่อชัดเจน · ไม่มีชื่อมุมซ้ายบน)
+/* แบบ A "เดินเข้าไปในบาน Nexus" (รอบ 4: โครงข่ายสองชั้นแบบบาน Nexus ของแบบ B อยู่กลางฉาก กระจายรอบทิศ เส้นหักที่โมดูลหลักและมีใยเชื่อมรอบนอก)
    หน้านี้ต่อจากหน้าเลือกระบบ: ผู้ใช้เพิ่งกดบาน Nexus เข้ามา จึงใช้ฉากเดียวกับในบานนั้น ขยายเต็มจอ
      - ซ้าย  = แผนที่โมดูลกับเส้นแสงชุดเดียวกับบาน Nexus + ชื่อระบบตัวใหญ่บาง
      - ขวา   = แผ่นกระจกถือฟอร์ม (ฟอร์มคือพระเอกของหน้า ปุ่มสีทึบมีปุ่มเดียวคือ "เข้าสู่ระบบ")
@@ -34,6 +34,8 @@ body { margin: 0; background: var(--page-bg); color: var(--page-fg); font-family
 .nxlg-nd span { position: absolute; top: 48px; padding: 1px 8px; border-radius: 999px; background: rgb(6 7 9 / 0.72); font-size: 14px; font-weight: 500; color: var(--nx-text); white-space: nowrap; }
 .nxlg-chip { position: absolute; left: var(--x); top: var(--y); width: 66px; height: 66px; transform: translate(-50%, -50%); display: grid; place-items: center; border-radius: 17px; border: 1px solid rgb(var(--nx-w) / 0.75); background: linear-gradient(180deg, #23262c, #121317); color: var(--nx-text); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.22), 0 0 0 9px rgb(var(--nx-w) / 0.035), 0 0 54px 6px rgb(200 212 235 / 0.2), 0 18px 34px -14px rgb(0 0 0 / 0.95); }
 .nxlg-chip svg { animation: nx-breathe 2.6s ease-in-out infinite; }
+.nxlg-nd.s i { width: 34px; height: 34px; border-radius: 10px; border-color: rgb(var(--nx-w) / 0.3); }
+.nxlg-nd.s span { top: 41px; font-size: 13px; font-weight: 400; color: var(--nx-soft); }
 .nxlg-id { display: none; }
 .nxlg .nxlg-name { display: grid; font-weight: 400; letter-spacing: 0; color: inherit; }
 .nxlg-name small { font-size: 16px; color: var(--nx-soft); }
@@ -94,8 +96,9 @@ body { margin: 0; background: var(--page-bg); color: var(--page-fg); font-family
 @media (min-width: 960px) {
   .nasx.nxlg { height: 100dvh; min-height: 680px; grid-template-columns: minmax(0, 1fr) clamp(400px, 31vw, 470px); grid-template-rows: minmax(0, 1fr) auto; }
   .nxlg-scene { grid-row: 1; padding: 18px clamp(28px, 4vw, 56px) 0; }
-  .nxlg-map { flex: 1; min-height: 300px; height: auto; visibility: visible; margin-bottom: 34px; }
-  .nxlg-id { position: relative; display: grid; gap: 10px; margin-top: auto; }
+  .nxlg-map { position: absolute; inset: 0; height: auto; visibility: visible; }
+  .nxlg-id { position: relative; display: grid; gap: 10px; margin-top: auto; align-self: flex-start; }
+  .nxlg .nxlg-lede { max-width: 34ch; }
   .nxlg-pub { grid-row: 2; grid-column: 1; gap: 12px; padding: 22px clamp(28px, 4vw, 56px) 30px; }
   .nxlg-side { grid-column: 2; grid-row: 1 / span 2; padding: 24px 24px 24px 0; display: grid; }
   .nxlg .nxlg-card { padding: clamp(28px, 2.6vw, 40px); justify-content: center; gap: 28px; }
@@ -106,6 +109,7 @@ body { margin: 0; background: var(--page-bg); color: var(--page-fg); font-family
   .nxlg .mk.nx-chip { min-height: 22px; padding: 0 12px; font-size: 11.5px; border-radius: 0 0 10px 10px; }
 }
 @media (min-width: 1400px) {
+  .nxlg .nxlg-lede { max-width: 48ch; }
   .nxlg-pub { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 16px; }
 }
 </style>
@@ -117,17 +121,19 @@ body { margin: 0; background: var(--page-bg); color: var(--page-fg); font-family
 
   <section class="nxlg-scene">
     <div class="nxlg-map" aria-hidden="true">
-      <span class="nxlg-nd" style="--x:50%;--y:7%"><i><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="16" y="16" width="6" height="6" rx="1"/><path d="M12 8v4M5 16v-2a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v2"/></svg></i><span>เครือข่าย</span></span>
-      <span class="nxlg-nd" style="--x:24%;--y:14%"><i><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg></i><span>คลัง</span></span>
-      <span class="nxlg-nd" style="--x:77%;--y:13%"><i><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m8 8-4 4 4 4M16 8l4 4-4 4M13 5l-2 14"/></svg></i><span>ซอฟต์แวร์</span></span>
-      <span class="nxlg-nd" style="--x:8%;--y:38%"><i><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/></svg></i><span>ยืม-คืน</span></span>
-      <span class="nxlg-nd" style="--x:92%;--y:34%"><i><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.5 7.2L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg></i><span>คำร้อง</span></span>
-      <span class="nxlg-nd" style="--x:13%;--y:66%"><i><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></i><span>อุปกรณ์</span></span>
-      <span class="nxlg-nd" style="--x:90%;--y:62%"><i><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.8-3.8a6 6 0 0 1-7.9 7.9l-6.9 6.9a2.1 2.1 0 0 1-3-3l6.9-6.9a6 6 0 0 1 7.9-7.9z"/></svg></i><span>งานซ่อม</span></span>
-      <span class="nxlg-nd" style="--x:34%;--y:80%"><i><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M9 15l2 2 4-4"/></svg></i><span>PM</span></span>
-      <span class="nxlg-nd" style="--x:80%;--y:82%"><i><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M16 15h2"/></svg></i><span>งบประมาณ</span></span>
-      <span class="nxlg-nd" style="--x:60%;--y:76%"><i><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2 3h3l2.6 12h11l2-8H6"/></svg></i><span>จัดซื้อ</span></span>
-      <i class="nxlg-chip" style="--x:50%;--y:44%"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2"/><rect x="10" y="10" width="4" height="4"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg></i>
+      <span class="nxlg-nd s" style="--x:9%;--y:20%"><i><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/></svg></i><span>ยืม-คืน</span></span>
+      <span class="nxlg-nd s" style="--x:11%;--y:47%"><i><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m8 8-4 4 4 4M16 8l4 4-4 4M13 5l-2 14"/></svg></i><span>ซอฟต์แวร์</span></span>
+      <span class="nxlg-nd s" style="--x:30%;--y:7%"><i><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="16" y="16" width="6" height="6" rx="1"/><path d="M12 8v4M5 16v-2a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v2"/></svg></i><span>เครือข่าย</span></span>
+      <span class="nxlg-nd s" style="--x:57%;--y:7%"><i><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.5 7.2L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg></i><span>คำร้อง</span></span>
+      <span class="nxlg-nd s" style="--x:91%;--y:15%"><i><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M9 15l2 2 4-4"/></svg></i><span>PM</span></span>
+      <span class="nxlg-nd s" style="--x:94%;--y:41%"><i><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/></svg></i><span>KPI</span></span>
+      <span class="nxlg-nd s" style="--x:95%;--y:67%"><i><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></svg></i><span>โครงการ</span></span>
+      <span class="nxlg-nd s" style="--x:88%;--y:85%"><i><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg></i><span>คลัง</span></span>
+      <span class="nxlg-nd" style="--x:31%;--y:30%"><i><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></i><span>อุปกรณ์</span></span>
+      <span class="nxlg-nd" style="--x:69%;--y:27%"><i><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.8-3.8a6 6 0 0 1-7.9 7.9l-6.9 6.9a2.1 2.1 0 0 1-3-3l6.9-6.9a6 6 0 0 1 7.9-7.9z"/></svg></i><span>งานซ่อม</span></span>
+      <span class="nxlg-nd" style="--x:79%;--y:57%"><i><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M16 15h2"/></svg></i><span>งบประมาณ</span></span>
+      <span class="nxlg-nd" style="--x:63%;--y:74%"><i><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2 3h3l2.6 12h11l2-8H6"/></svg></i><span>จัดซื้อ</span></span>
+      <i class="nxlg-chip" style="--x:50%;--y:46%"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2"/><rect x="10" y="10" width="4" height="4"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg></i>
     </div>
     <div class="nxlg-id">
       <div>
@@ -188,15 +194,16 @@ body { margin: 0; background: var(--page-bg); color: var(--page-fg); font-family
   var root = document.getElementById("nxlg"), cv = root.querySelector(".nxlg-wire"), map = root.querySelector(".nxlg-map"), card = root.querySelector(".nxlg-card");
   var reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  /* โครงข่ายเต็มหน้า: เส้นตรงจากโมดูลแต่ละตัวเข้าชิปกลาง (ชัด) · เส้นต่อเลยโมดูลออกไปถึงขอบจอ และเส้นรอบทิศ (จาง)
-     สัญญาณวิ่งจากโมดูลเข้าชิป และจากชิปกลับออกไป (จางกว่า) */
-  var c = cv.getContext("2d"), W = 0, H = 0, dpr = 1, links = [], rays = [], seed = 11, TAU = Math.PI * 2, TAIL = 64;
-  var HUB = [50,44], NODES = [[50,7],[24,14],[77,13],[8,38],[92,34],[13,66],[90,62],[34,80],[80,82],[60,76]];
+  /* โครงข่ายแบบบาน Nexus ของหน้าเลือกระบบ (แบบ B): ชิปกลาง → โมดูลหลัก 4 ตัว → โมดูลย่อย → จุดปลาย
+     เส้นจึงหักที่โมดูลหลัก มีใยเชื่อมโมดูลย่อยรอบนอก วงโคจรหมุนรอบชิป และสัญญาณวิ่งจากโมดูลย่อยผ่านโมดูลหลักเข้าชิป */
+  var c = cv.getContext("2d"), W = 0, H = 0, dpr = 1, TAU = Math.PI * 2, TAIL = 70, seed = 11;
+  var HUB = [50,46], PRIM = [[31,30],[69,27],[79,57],[63,74]], SEC = [[9,20,0],[11,47,0],[30,7,0],[57,7,1],[91,15,1],[94,41,2],[95,67,2],[88,85,3]];
+  var hub = [0, 0], P = [], Q = [], dust = [], web = [], flows = [], R = 0, on = false;
   function rnd() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
-  function mk(pts) {
-    var cum = [0], i;
-    for (i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
-    return { pts: pts, cum: cum, total: cum[cum.length - 1], sp: 60 + rnd() * 50, ph: rnd() * 900, gap: 320 + rnd() * 420, br: rnd() * 6.3 };
+  function mk(pts, i) {
+    var cum = [0], k;
+    for (k = 1; k < pts.length; k++) cum.push(cum[k - 1] + Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]));
+    return { pts: pts, cum: cum, total: cum[cum.length - 1], sp: 70 + rnd() * 50, ph: i * 173 + rnd() * 200, gap: 260 + rnd() * 380 };
   }
   function at(p, d) {
     d = Math.max(0, Math.min(p.total, d));
@@ -210,53 +217,58 @@ body { margin: 0; background: var(--page-bg); color: var(--page-fg); font-family
     var rr = root.getBoundingClientRect(), mr = map.getBoundingClientRect(), i;
     W = rr.width; H = rr.height; dpr = Math.min(window.devicePixelRatio || 1, 2);
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
-    var on = mr.height > 10, fx = mr.left - rr.left, fy = mr.top - rr.top, fw = mr.width, fh = mr.height;
-    var hub = on ? [fx + fw * HUB[0] / 100, fy + fh * HUB[1] / 100] : [W * 0.84, 60];
-    seed = 11; links = []; rays = [];
-    if (on) NODES.forEach(function (q) {
-      var n = [fx + fw * q[0] / 100, fy + fh * q[1] / 100], a = Math.atan2(n[1] - hub[1], n[0] - hub[0]), a2 = a + (rnd() - 0.5) * 0.9, L = Math.max(W, H) * (0.3 + rnd() * 0.4);
-      links.push(mk([n, hub]));
-      rays.push(mk([n, [n[0] + Math.cos(a2) * L, n[1] + Math.sin(a2) * L]]));
+    on = mr.height > 10;
+    var fx = mr.left - rr.left, fy = mr.top - rr.top, fw = on ? mr.width : W, fh = on ? mr.height : H;
+    function px(q) { return [fx + fw * q[0] / 100, fy + fh * q[1] / 100]; }
+    hub = on ? px(HUB) : [W * 0.84, 60]; R = Math.min(fw, fh) * 0.5;
+    P = on ? PRIM.map(px) : []; Q = on ? SEC.map(px) : [];
+    seed = 11; dust = []; flows = [];
+    /* จุดปลาย: ต่อออกจากโมดูลย่อยไปทางด้านนอก (จอแคบไม่มีแผนที่ ให้แตกจากจุดกลางแทน) */
+    var src = on ? Q : [hub, hub, hub, hub, hub, hub];
+    src.forEach(function (q, k) {
+      for (i = 0; i < 2; i++) {
+        var a = (on ? Math.atan2(q[1] - hub[1], q[0] - hub[0]) : k / 6 * TAU + 1.2) + (rnd() - 0.5) * 1.5, L = (on ? 90 : 160) + rnd() * 240;
+        dust.push({ from: q, to: [q[0] + Math.cos(a) * L, q[1] + Math.sin(a) * L] });
+      }
     });
-    for (i = 0; i < 8; i++) {
-      var b1 = i / 8 * TAU + rnd() * 0.4, b2 = b1 + (rnd() - 0.5) * 1.2, R = Math.max(W, H) * (0.6 + rnd() * 0.5), f = 0.3 + rnd() * 0.3;
-      var m = [hub[0] + Math.cos(b1) * R * f, hub[1] + Math.sin(b1) * R * f];
-      rays.push(mk([hub, m, [m[0] + Math.cos(b2) * R * (1 - f), m[1] + Math.sin(b2) * R * (1 - f)]]));
-    }
+    /* ใยรอบนอก: เชื่อมโมดูลย่อยตามลำดับมุมรอบชิป */
+    web = Q.map(function (q, k) { return k; }).sort(function (a, b) { return Math.atan2(Q[a][1] - hub[1], Q[a][0] - hub[0]) - Math.atan2(Q[b][1] - hub[1], Q[b][0] - hub[0]); });
+    /* ทางเดินของสัญญาณ: โมดูลย่อย → โมดูลหลัก → ชิป */
+    SEC.forEach(function (q, k) { if (on) flows.push(mk([Q[k], P[q[2]], hub], k)); });
   }
-  function line(p, alpha, w) {
-    c.lineWidth = w; c.strokeStyle = "rgba(255,255,255," + alpha.toFixed(3) + ")";
-    c.beginPath(); c.moveTo(p.pts[0][0], p.pts[0][1]);
-    for (var j = 1; j < p.pts.length; j++) c.lineTo(p.pts[j][0], p.pts[j][1]);
-    c.stroke();
-  }
-  function pulse(p, head, bright, w) {
+  function ln(A, B, a, w) { c.lineWidth = w || 1; c.strokeStyle = "rgba(255,255,255," + a.toFixed(3) + ")"; c.beginPath(); c.moveTo(A[0], A[1]); c.lineTo(B[0], B[1]); c.stroke(); }
+  function pulse(p, head, bright) {
     if (head < 0 || head > p.total + TAIL) return;
-    c.lineWidth = w;
-    for (var j = 0; j < 8; j++) {
-      var d2 = head - TAIL * j / 8, d1 = head - TAIL * (j + 1) / 8;
+    c.lineWidth = 1.5;
+    for (var j = 0; j < 9; j++) {
+      var d2 = head - TAIL * j / 9, d1 = head - TAIL * (j + 1) / 9;
       if (d2 < 0 || d1 > p.total) continue;
-      var A = at(p, d1), B = at(p, d2);
-      c.strokeStyle = "rgba(255,255,255," + (bright * Math.pow(1 - j / 8, 1.7)).toFixed(3) + ")";
-      c.beginPath(); c.moveTo(A[0], A[1]); c.lineTo(B[0], B[1]); c.stroke();
+      /* ท่อนที่คร่อมจุดหักต้องวาดผ่านจุดหัก ไม่ตัดมุม */
+      var A = at(p, d1), B = at(p, d2), k, mid = null;
+      for (k = 1; k < p.cum.length - 1; k++) if (p.cum[k] > d1 && p.cum[k] < d2) mid = p.pts[k];
+      c.strokeStyle = "rgba(255,255,255," + (bright * Math.pow(1 - j / 9, 1.7)).toFixed(3) + ")";
+      c.beginPath(); c.moveTo(A[0], A[1]); if (mid) c.lineTo(mid[0], mid[1]); c.lineTo(B[0], B[1]); c.stroke();
     }
-    if (head <= p.total) { var q = at(p, head); c.shadowColor = "rgba(200,212,235,.95)"; c.shadowBlur = 10; c.fillStyle = "rgba(255,255,255," + Math.min(1, bright + 0.2).toFixed(3) + ")"; c.beginPath(); c.arc(q[0], q[1], 2, 0, TAU); c.fill(); c.shadowBlur = 0; }
+    if (head <= p.total) { var q = at(p, head); c.shadowColor = "rgba(200,212,235,.95)"; c.shadowBlur = 10; c.fillStyle = "rgba(255,255,255,.95)"; c.beginPath(); c.arc(q[0], q[1], 2, 0, TAU); c.fill(); c.shadowBlur = 0; }
   }
   function draw(now) {
-    var t = now / 1000, i, p;
-    c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H); c.lineCap = "round";
-    for (i = 0; i < rays.length; i++) {
-      p = rays[i]; line(p, 0.06 * (0.7 + 0.3 * Math.sin(t * 0.5 + p.br)), 1);
-      c.fillStyle = "rgba(255,255,255,0.2)"; c.beginPath(); c.arc(p.pts[p.pts.length - 1][0], p.pts[p.pts.length - 1][1], 1.5, 0, TAU); c.fill();
-      if (!reduce && i % 3 === 0) pulse(p, p.total - ((t * p.sp * 0.5 + p.ph) % (p.total + TAIL + 1200)), 0.4, 1.2);
+    var t = now / 1000, i, k, a;
+    c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H); c.lineCap = "round"; c.lineJoin = "round"; c.lineWidth = 1;
+    if (on) {
+      /* วงรอบชิป: วงจาง วงประ และวงโคจรหมุนสองชั้น */
+      c.strokeStyle = "rgba(255,255,255,0.07)"; c.beginPath(); c.arc(hub[0], hub[1], R * 0.45, 0, TAU); c.stroke();
+      c.setLineDash([2, 8]); c.lineDashOffset = -t * 4; c.beginPath(); c.arc(hub[0], hub[1], R * 0.92, 0, TAU); c.stroke(); c.setLineDash([]);
+      c.strokeStyle = "rgba(255,255,255,0.2)";
+      for (k = 0; k < 3; k++) { a = t * 0.09 + k * TAU / 3; c.beginPath(); c.arc(hub[0], hub[1], R * 0.68, a, a + 0.55); c.stroke(); }
+      for (k = 0; k < 5; k++) { a = -t * 0.05 + k * TAU / 5; c.beginPath(); c.arc(hub[0], hub[1], R * 1.16, a, a + 0.3); c.stroke(); }
+      /* ใยรอบนอก */
+      c.strokeStyle = "rgba(255,255,255,0.09)"; c.beginPath();
+      web.forEach(function (qi, n) { if (n === 0) c.moveTo(Q[qi][0], Q[qi][1]); else c.lineTo(Q[qi][0], Q[qi][1]); }); c.closePath(); c.stroke();
     }
-    for (i = 0; i < links.length; i++) {
-      p = links[i]; line(p, 0.3, 1);
-      if (!reduce) {
-        pulse(p, (t * p.sp + p.ph) % (p.total + TAIL + p.gap), 0.9, 1.6);
-        pulse(p, p.total - ((t * p.sp * 0.8 + p.ph * 1.7 + 300) % (p.total + TAIL + p.gap * 1.8)) + TAIL, 0.28, 1.2);
-      }
-    }
+    for (i = 0; i < dust.length; i++) { ln(dust[i].from, dust[i].to, 0.1); c.fillStyle = "rgba(255,255,255,0.3)"; c.beginPath(); c.arc(dust[i].to[0], dust[i].to[1], 1.4, 0, TAU); c.fill(); }
+    for (i = 0; i < Q.length; i++) ln(Q[i], P[SEC[i][2]], 0.22);
+    for (i = 0; i < P.length; i++) ln(P[i], hub, 0.36);
+    if (!reduce) for (i = 0; i < flows.length; i++) pulse(flows[i], (t * flows[i].sp + flows[i].ph) % (flows[i].total + TAIL + flows[i].gap), 0.9);
     if (!reduce) requestAnimationFrame(draw);
   }
   build();
