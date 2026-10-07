@@ -1,10 +1,10 @@
 "use client";
 
 import { IMPACT_META, type PriorityLevel } from "@/lib/request-priority";
-import { Fragment, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Site, TicketFieldType } from "@prisma/client";
-import { AlertCircle, Loader2, ImagePlus, X } from "lucide-react";
+import { Camera, Check, Loader2, X } from "lucide-react";
 import { ServiceDone } from "@/components/public/service-done";
 import { FormSubmitBar, SERVICE_FORM_ID } from "@/components/public/form-submit-bar";
 import { cn } from "@/lib/utils";
@@ -269,172 +269,164 @@ export function ReportForm({ departments, sites, fields, maxFiles, priorityLabel
     );
   }
 
-  return (
-    <form id={SERVICE_FORM_ID} onSubmit={handleSubmit} className="space-y-5" noValidate>
-      <input type="text" name="website" value={honeypot} onChange={(e) => setHoneypot(e.target.value)} className="absolute -left-[9999px] h-0 w-0 opacity-0" tabIndex={-1} autoComplete="off" aria-hidden />
+  // จัดช่องเป็นกลุ่มตามหัวข้อ (ช่องติดกันที่อยู่หัวข้อเดียวกัน = การ์ดเดียว) — ลำดับช่องยังเป็นของแอดมิน
+  const groups: { section: SectionKey; fields: FieldDTO[] }[] = [];
+  for (const f of fields) {
+    const section = sectionOf(f);
+    const last = groups[groups.length - 1];
+    if (last && last.section === section) last.fields.push(f);
+    else groups.push({ section, fields: [f] });
+  }
+  // แนบรูปอยู่ท้ายการ์ด "รายละเอียดปัญหา" (ไม่มีการ์ดนั้น = ท้ายการ์ดสุดท้าย)
+  const attachAt = Math.max(0, groups.findIndex((g) => g.section === "problem") === -1 ? groups.length - 1 : groups.findIndex((g) => g.section === "problem"));
 
+  function renderField(f: FieldDTO) {
+    const hasError = !!errors[f.key];
+    const describedBy = hasError ? fieldErrorId(`f-${f.key}`) : undefined;
+    return (
+      <Field key={f.key} size="lg" id={`f-${f.key}`} label={f.label} required={f.required} error={errors[f.key]} group={f.type === "checkbox" || f.type === "radio"}>
+        {f.type === "text" && f.mapsTo === "reporterName" ? (
+          // พิมพ์ค้นหา/เลือกจากทะเบียนพนักงานได้ (เลือกแล้วดึงแผนกให้อัตโนมัติ) แต่ยังพิมพ์ชื่อเองได้เสมอ
+          // ถ้าหาไม่เจอในลิสต์ — allowCreate เปิดไว้ ต่างจาก procurement-request ที่บังคับเลือกจากลิสต์
+          <Combobox id={`f-${f.key}`} value={getStr(f.key)} onChange={(v) => pickReporterName(f.key, v)}
+            options={employeeNames} placeholder={f.placeholder || "พิมพ์ค้นหา หรือเลือกชื่อ…"} openDirection="down" />
+        ) : (f.type === "text" || f.type === "tel") && (
+          <input id={`f-${f.key}`} type={f.type === "tel" ? "tel" : "text"} inputMode={f.type === "tel" ? "tel" : undefined}
+            aria-invalid={hasError} aria-describedby={describedBy}
+            value={getStr(f.key)} onChange={(e) => setStr(f.key, e.target.value)} placeholder={f.placeholder ?? ""} className="nxsf-in" />
+        )}
+        {f.type === "date" && (
+          <DatePicker
+            id={`f-${f.key}`}
+            value={getStr(f.key)}
+            onChange={(v) => setStr(f.key, v)}
+            max={todayISO()}
+            placeholder={f.placeholder || "เลือกวันที่"}
+            className={cn("h-auto py-3 text-base", hasError && "border-destructive/60")}
+          />
+        )}
+        {f.type === "textarea" && (
+          <textarea id={`f-${f.key}`} aria-invalid={hasError} aria-describedby={describedBy}
+            value={getStr(f.key)} onChange={(e) => setStr(f.key, e.target.value)} placeholder={f.placeholder ?? ""} rows={4} className="nxsf-in" />
+        )}
+        {f.type === "select" && (
+          <>
+            {/* aria-label ชัดเจนต่อฟิลด์ — ไม่งั้น Select ใช้ placeholder "— เลือก —" เป็นชื่อสำรอง
+                ซึ่งซ้ำกันทุกฟิลด์แบบ select ทำให้ screen reader แยกแผนกกับสถานที่ไม่ออก */}
+            <Select id={`f-${f.key}`} aria-label={f.label} aria-invalid={hasError} value={getStr(f.key)} onChange={(e) => setStr(f.key, e.target.value)} className={inputClass(hasError)}>
+              <option value="">{f.source === "department" ? DEPARTMENT_PLACEHOLDER : "— เลือก —"}</option>
+              {optionsFor(f).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+            </Select>
+            {getStr(f.key) === OTHER && (
+              <input type="text" aria-label={`ระบุ${f.label}`} value={others[f.key] ?? ""} onChange={(e) => setOthers((p) => ({ ...p, [f.key]: e.target.value }))} placeholder="ระบุ…" className="nxsf-in mt-2" />
+            )}
+          </>
+        )}
+        {(f.type === "checkbox" || f.type === "radio") && (
+          <>
+            {/* ตัวเลือกเป็นปุ่มใหญ่ทั้งใบ — ช่องติ๊ก/วงกลมของจริงซ่อนไว้ใต้ปุ่ม (ยังใช้คีย์บอร์ดและโปรแกรมอ่านจอได้) */}
+            <div className={cn("nxsf-opts", f.type === "radio" && "col r3")}>
+              {optionsFor(f).map((o) => {
+                const on = f.type === "checkbox" ? getArr(f.key).includes(o.value) : getStr(f.key) === o.value;
+                return (
+                  <label key={o.value} className={cn("nxsf-opt", f.type === "radio" && "radio")}>
+                    <input type={f.type} name={f.key} checked={on} onChange={() => (f.type === "checkbox" ? toggleArr(f.key, o.value) : setStr(f.key, o.value))} />
+                    <i><Check aria-hidden strokeWidth={3} /></i>
+                    <span>
+                      <b>{o.label}</b>
+                      {o.hint && <small>{o.hint}</small>}
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+            {/* ระดับความเร่งด่วนไม่มีทางรู้ได้เองว่า "ปานกลาง" ต่างจาก "สูง" ยังไง — ใช้ SLA ตอบรับจริง
+                (ค่าเดียวกับที่ทีม IT ผูกพันไว้ใน /settings) แทนคำอธิบายที่แต่งขึ้นเอง จะได้ไม่โกหกผู้แจ้ง */}
+            {f.mapsTo === "priority" && <p className="nxsf-help">{slaNote}</p>}
+          </>
+        )}
+      </Field>
+    );
+  }
+
+  // แนบรูป (ไม่บังคับ) — ถ่ายรูป / เลือกไฟล์ / ลาก-วาง / วางจากคลิปบอร์ด
+  const attach = (
+    <Field size="lg" id="f-attach" label={`แนบรูปหน้าจอ/รูปปัญหา (ไม่บังคับ · ${files.length} จาก ${MAX_FILES} รูป)`}>
+      <div
+        onDragOver={(e) => { e.preventDefault(); if (files.length < MAX_FILES) setDragOver(true); }}
+        onDragLeave={() => setDragOver(false)}
+        onDrop={onDropFiles}
+        onPaste={onPasteFiles}
+        id="f-attach"
+        tabIndex={0}
+        aria-label="แนบรูปภาพ — ถ่ายรูป เลือกไฟล์ ลากมาวาง หรือวางจากคลิปบอร์ด"
+        className={cn("nxsf-drop", dragOver && "over")}
+      >
+        {files.map((f, i) => (
+          <div key={f.path} className="nxsf-ph">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={f.preview} alt={`รูปแนบ ${i + 1}`} />
+            <small>{f.sizeKB}KB</small>
+            <button type="button" className="nxsf-rm" aria-label={`ลบรูปที่ ${i + 1}`} onClick={() => removeFile(f.path)}><X aria-hidden /></button>
+          </div>
+        ))}
+        {files.length < MAX_FILES && (
+          <label className={cn("nxsf-add", uploading && "busy")}>
+            {uploading ? <Loader2 className="spin" aria-hidden /> : <Camera aria-hidden />}
+            {uploading ? "กำลังอัปโหลด…" : files.length ? "เพิ่มรูป" : (
+              <>
+                <span className="sm:hidden">ถ่ายรูป หรือเลือกรูปจากเครื่อง</span>
+                <span className="hidden sm:inline">ลากรูปมาวาง วางจากคลิปบอร์ด (Ctrl+V) หรือคลิกเพื่อเลือกไฟล์</span>
+                <small>รูปช่วยให้แก้ได้เร็วขึ้น</small>
+              </>
+            )}
+            <input type="file" accept="image/*" multiple className="hidden" onChange={(e) => { if (e.target.files) uploadFiles(e.target.files); e.target.value = ""; }} />
+          </label>
+        )}
+      </div>
+    </Field>
+  );
+
+  return (
+    <form id={SERVICE_FORM_ID} onSubmit={handleSubmit} className="nxsf-form" noValidate>
+      <input type="text" name="website" value={honeypot} onChange={(e) => setHoneypot(e.target.value)} className="absolute -left-[9999px] h-0 w-0 opacity-0" tabIndex={-1} autoComplete="off" aria-hidden />
 
       <FormErrorSummary ref={summaryRef} errors={errors} />
 
       {device && (
-        <div className="flex items-center justify-between gap-3 rounded-xl border border-[hsl(var(--svc)/0.3)] bg-[hsl(var(--svc)/0.06)] py-1.5 pl-4 pr-1.5">
-          <p className="min-w-0 break-words text-sm text-foreground">
-            <span className="block text-xs text-muted-foreground">แจ้งปัญหาของเครื่อง</span>
-            <span className="font-medium">{device.label}</span>
+        <div className="nxsf-dev">
+          <p>
+            <small>แจ้งปัญหาของเครื่อง</small>
+            {device.label}
           </p>
-          <button type="button" onClick={() => setDevice(null)} aria-label={`ไม่ผูกคำร้องนี้กับเครื่อง ${device.label}`}
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--svc)/0.4)]">
-            <X className="h-4 w-4" aria-hidden />
+          <button type="button" className="nxsf-x" onClick={() => setDevice(null)} aria-label={`ไม่ผูกคำร้องนี้กับเครื่อง ${device.label}`}>
+            <X aria-hidden />
           </button>
         </div>
       )}
 
-      {/* เลือกประเภทคำร้อง — โผล่เฉพาะตอนมี stream เปิดใช้งานมากกว่า 1 ตัว (ตอนนี้ยังมีแค่ it_support) */}
-      {streamOptions && streamOptions.length > 1 && (
-        <Field size="lg" id="f-stream" label="ประเภทคำร้อง" required>
-          <Select id="f-stream" aria-label="ประเภทคำร้อง" value={pendingStream}
-            onChange={(e) => { setPendingStream(e.target.value); router.push(`/report-issue?stream=${e.target.value}`); }}
-            className={inputClass(false)}>
-            {streamOptions.map((s) => <option key={s.code} value={s.code}>{s.name}</option>)}
-          </Select>
-        </Field>
-      )}
-
-      {fields.map((f, i) => {
-        const hasError = !!errors[f.key];
-        const describedBy = hasError ? fieldErrorId(`f-${f.key}`) : undefined;
-        // ขึ้นหัวข้อกลุ่มเฉพาะตอนเปลี่ยนกลุ่มจากฟิลด์ก่อนหน้า — แบ่งฟอร์มยาวให้เห็นว่าเหลืออีกกี่ช่วง
-        const section = sectionOf(f);
-        const showHeading = i === 0 || sectionOf(fields[i - 1]) !== section;
-        return (
-        <Fragment key={f.key}>
-        {showHeading && (
-          <h2 className="nxsf-h2">
-            {SECTION_LABEL[section]}
-          </h2>
-        )}
-        <Field size="lg" id={`f-${f.key}`} label={f.label} required={f.required} error={errors[f.key]} group={f.type === "checkbox" || f.type === "radio"}>
-          {f.type === "text" && f.mapsTo === "reporterName" ? (
-            // พิมพ์ค้นหา/เลือกจากทะเบียนพนักงานได้ (เลือกแล้วดึงแผนกให้อัตโนมัติ) แต่ยังพิมพ์ชื่อเองได้เสมอ
-            // ถ้าหาไม่เจอในลิสต์ — allowCreate เปิดไว้ ต่างจาก procurement-request ที่บังคับเลือกจากลิสต์
-            <Combobox id={`f-${f.key}`} value={getStr(f.key)} onChange={(v) => pickReporterName(f.key, v)}
-              options={employeeNames} placeholder={f.placeholder || "พิมพ์ค้นหา หรือเลือกชื่อ…"} openDirection="down" />
-          ) : (f.type === "text" || f.type === "tel") && (
-            <input id={`f-${f.key}`} type={f.type === "tel" ? "tel" : "text"} inputMode={f.type === "tel" ? "tel" : undefined}
-              aria-invalid={hasError} aria-describedby={describedBy}
-              value={getStr(f.key)} onChange={(e) => setStr(f.key, e.target.value)} placeholder={f.placeholder ?? ""} className={inputClass(hasError)} />
-          )}
-          {f.type === "date" && (
-            <DatePicker
-              id={`f-${f.key}`}
-              value={getStr(f.key)}
-              onChange={(v) => setStr(f.key, v)}
-              max={todayISO()}
-              placeholder={f.placeholder || "เลือกวันที่"}
-              className={cn("h-auto py-3 text-base", hasError && "border-destructive/60")}
-            />
-          )}
-          {f.type === "textarea" && (
-            <textarea id={`f-${f.key}`} aria-invalid={hasError} aria-describedby={describedBy}
-              value={getStr(f.key)} onChange={(e) => setStr(f.key, e.target.value)} placeholder={f.placeholder ?? ""} rows={4} className={inputClass(hasError)} />
-          )}
-          {f.type === "select" && (
-            <>
-              {/* aria-label ชัดเจนต่อฟิลด์ — ไม่งั้น Select ใช้ placeholder "— เลือก —" เป็นชื่อสำรอง
-                  ซึ่งซ้ำกันทุกฟิลด์แบบ select ทำให้ screen reader แยกแผนกกับสถานที่ไม่ออก */}
-              <Select id={`f-${f.key}`} aria-label={f.label} aria-invalid={hasError} value={getStr(f.key)} onChange={(e) => setStr(f.key, e.target.value)} className={inputClass(hasError)}>
-                <option value="">{f.source === "department" ? DEPARTMENT_PLACEHOLDER : "— เลือก —"}</option>
-                {optionsFor(f).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+      {groups.map((g, gi) => (
+        <section key={`${g.section}-${gi}`} className="nxsf-sec">
+          <h2>{SECTION_LABEL[g.section]}</h2>
+          {/* เลือกประเภทคำร้อง — โผล่เฉพาะตอนมี stream เปิดใช้งานมากกว่า 1 ตัว อยู่ในการ์ดแรก */}
+          {gi === 0 && streamOptions && streamOptions.length > 1 && (
+            <Field size="lg" id="f-stream" label="ประเภทคำร้อง" required>
+              <Select id="f-stream" aria-label="ประเภทคำร้อง" value={pendingStream}
+                onChange={(e) => { setPendingStream(e.target.value); router.push(`/report-issue?stream=${e.target.value}`); }}
+                className={inputClass(false)}>
+                {streamOptions.map((s) => <option key={s.code} value={s.code}>{s.name}</option>)}
               </Select>
-              {getStr(f.key) === OTHER && (
-                <input type="text" value={others[f.key] ?? ""} onChange={(e) => setOthers((p) => ({ ...p, [f.key]: e.target.value }))} placeholder="ระบุ…" className={cn(inputClass(hasError), "mt-2")} />
-              )}
-            </>
+            </Field>
           )}
-          {(f.type === "checkbox" || f.type === "radio") && (
-            <>
-              <div className={cn("grid grid-cols-1 gap-2", f.type === "radio" ? "grid-cols-1 sm:grid-cols-3" : "grid-cols-1 sm:grid-cols-2")}>
-                {optionsFor(f).map((o) => {
-                  const on = f.type === "checkbox" ? getArr(f.key).includes(o.value) : getStr(f.key) === o.value;
-                  return (
-                    <label key={o.value} className={cn("flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-xl border px-3.5 py-2.5 text-sm transition-colors", on ? "border-[hsl(var(--svc)/0.4)] bg-[hsl(var(--svc)/0.1)] text-foreground" : "border-border bg-background/60 text-muted-foreground hover:bg-muted/40")}>
-                      <input type={f.type} name={f.key} checked={on} onChange={() => (f.type === "checkbox" ? toggleArr(f.key, o.value) : setStr(f.key, o.value))} className="h-4 w-4 accent-[hsl(var(--svc))]" />
-                      <span className="min-w-0">
-                        {o.label}
-                        {o.hint && <span className="block text-2xs text-muted-foreground">{o.hint}</span>}
-                      </span>
-                    </label>
-                  );
-                })}
-              </div>
-              {/* ระดับความเร่งด่วนไม่มีทางรู้ได้เองว่า "ปานกลาง" ต่างจาก "สูง" ยังไง — ใช้ SLA ตอบรับจริง
-                  (ค่าเดียวกับที่ทีม IT ผูกพันไว้ใน /settings) แทนคำอธิบายที่แต่งขึ้นเอง จะได้ไม่โกหกผู้แจ้ง */}
-              {f.mapsTo === "priority" && (
-                <p className="mt-1.5 text-xs text-muted-foreground">{slaNote}</p>
-              )}
-            </>
-          )}
-        </Field>
-        </Fragment>
-        );
-      })}
-
-      {/* แนบรูป (ไม่บังคับ) — ลาก-วาง / วางจาก clipboard / คลิกเลือก */}
-      <Field size="lg" id="f-attach" label={`แนบรูปหน้าจอ/รูปปัญหา (ไม่บังคับ · สูงสุด ${MAX_FILES} รูป)`}>
-        <div
-          onDragOver={(e) => { e.preventDefault(); if (files.length < MAX_FILES) setDragOver(true); }}
-          onDragLeave={() => setDragOver(false)}
-          onDrop={onDropFiles}
-          onPaste={onPasteFiles}
-          id="f-attach"
-          tabIndex={0}
-          aria-label="แนบรูปภาพ — ถ่ายรูป เลือกไฟล์ ลากมาวาง หรือวางจากคลิปบอร์ด"
-          className={cn(
-            "rounded-2xl border border-dashed transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--svc)/0.4)]",
-            dragOver ? "border-[hsl(var(--svc)/0.7)] bg-[hsl(var(--svc)/0.08)]" : "border-border hover:border-[hsl(var(--svc)/0.35)]"
-          )}
-        >
-          {files.length === 0 ? (
-            /* ยังไม่มีรูป — empty state เต็มกล่อง กดตรงไหนก็เลือกไฟล์ได้ */
-            <label className={cn("flex cursor-pointer flex-col items-center justify-center gap-2 px-4 py-7 text-center", uploading && "pointer-events-none opacity-60")}>
-              <span className="flex h-14 w-14 items-center justify-center rounded-2xl border border-[hsl(var(--svc)/0.25)] bg-[hsl(var(--svc)/0.1)] text-[hsl(var(--svc))]">
-                {uploading ? <Loader2 className="h-7 w-7 animate-spin" /> : <ImagePlus className="h-7 w-7" />}
-              </span>
-              <span className="text-sm font-medium text-foreground">{uploading ? "กำลังอัปโหลด…" : "เพิ่มรูปภาพ"}</span>
-              <span className="text-sm text-muted-foreground"><span className="sm:hidden">แตะเพื่อถ่ายรูป หรือเลือกจากคลังรูปในเครื่อง</span><span className="hidden sm:inline">ลากรูปมาวาง · วางจากคลิปบอร์ด (Ctrl+V) · หรือคลิกเพื่อเลือกไฟล์</span></span>
-              <input type="file" accept="image/*" multiple className="hidden" onChange={(e) => { if (e.target.files) uploadFiles(e.target.files); e.target.value = ""; }} />
-            </label>
-          ) : (
-            <div className="p-3">
-              <div className="flex flex-wrap gap-2.5">
-                {files.map((f, i) => (
-                  <div key={f.path} className="group relative h-24 w-24 overflow-hidden rounded-xl border border-[hsl(var(--svc)/0.25)] bg-[hsl(var(--svc)/0.05)]">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={f.preview} alt={`รูปแนบ ${i + 1}`} className="h-full w-full object-cover" />
-                    <span className="absolute inset-x-0 bottom-0 bg-black/55 py-0.5 text-center text-2xs tabular-nums text-white">{f.sizeKB}KB</span>
-                    <button type="button" aria-label={`ลบรูปที่ ${i + 1}`} onClick={() => removeFile(f.path)} className="absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded-full border border-border bg-background/90 text-muted-foreground shadow-sm backdrop-blur-sm transition-colors hover:border-destructive/50 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive/40"><X className="h-3.5 w-3.5" /></button>
-                  </div>
-                ))}
-                {files.length < MAX_FILES && (
-                  <label className={cn("flex h-24 w-24 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-border text-xs text-muted-foreground transition-colors hover:border-[hsl(var(--svc)/0.45)] hover:bg-[hsl(var(--svc)/0.06)] hover:text-[hsl(var(--svc))]", uploading && "pointer-events-none opacity-60")}>
-                    {uploading ? <Loader2 className="h-7 w-7 animate-spin" /> : <ImagePlus className="h-7 w-7" />}
-                    {uploading ? "กำลังอัป…" : "เพิ่มรูป"}
-                    <input type="file" accept="image/*" multiple className="hidden" onChange={(e) => { if (e.target.files) uploadFiles(e.target.files); e.target.value = ""; }} />
-                  </label>
-                )}
-              </div>
-              <p className="mt-2.5 text-sm text-muted-foreground">
-                {files.length}/{MAX_FILES} รูป<span className="hidden sm:inline"> · ลากมาวางหรือกด Ctrl+V เพื่อเพิ่ม</span>
-              </p>
-            </div>
-          )}
-        </div>
-      </Field>
+          {g.section === "reporter" && g.fields.length === 2
+            ? <div className="nxsf-pair">{g.fields.map(renderField)}</div>
+            : g.fields.map(renderField)}
+          {gi === attachAt && attach}
+        </section>
+      ))}
 
       {submitError && (
-        <div role="alert" className="flex items-center gap-2 rounded-xl border border-destructive/25 bg-destructive/10 px-3.5 py-2.5">
-          <AlertCircle className="h-4 w-4 shrink-0 text-destructive" /><p className="text-sm text-destructive">{submitError}</p>
-        </div>
+        <p className="nxsf-err" role="alert">{submitError}</p>
       )}
 
       <FormSubmitBar label="ส่งคำร้อง" loading={loading} disabled={uploading}

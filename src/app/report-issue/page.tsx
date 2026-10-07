@@ -101,7 +101,7 @@ export default async function ReportIssuePage({ searchParams }: { searchParams: 
     <PublicShell width="form" accentVar={SERVICE.skin.varRef}>
       <ServiceHero service={serviceKey} variant="form" title={heroTitle} subtitle={heroSubtitle} />
 
-      <ServicePanel service={serviceKey} aside={<AfterSubmit steps={[
+      <ServicePanel service={serviceKey} bare aside={<AfterSubmit steps={[
         <>ได้ <b>รหัสติดตาม 8 ตัว</b> ทันที ใช้ดูสถานะได้โดยไม่ต้องเข้าสู่ระบบ</>,
         <>{responderLabel}ตอบรับเร็วที่สุด <b>ภายใน {fmtMinutes(stream.sla.respondMinutes.high)}</b> ในเวลาทำการ</>,
         <>เปิดดูความคืบหน้าและข้อความจาก{responderLabel}ได้ที่หน้าติดตาม</>,

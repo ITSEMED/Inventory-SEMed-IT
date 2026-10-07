@@ -21,11 +21,14 @@ export function ServicePanel({
   service,
   className,
   aside,
+  bare = false,
   children,
 }: {
   service: ServiceKey;
   className?: string;
   aside?: React.ReactNode;
+  /** ฟอร์มที่แบ่งการ์ดตามหัวข้อเอง (.nxsf-sec) ไม่ต้องมีการ์ดครอบอีกชั้น */
+  bare?: boolean;
   children: React.ReactNode;
 }) {
   useEffect(() => {
@@ -36,7 +39,7 @@ export function ServicePanel({
     };
   }, [service]);
 
-  const panel = <div className={cn("nxsf-panel", className)}>{children}</div>;
+  const panel = <div className={cn(bare ? "nxsf-bare" : "nxsf-panel", className)}>{children}</div>;
   if (!aside) return panel;
   return (
     <div className="nxsf-main has-aside">
