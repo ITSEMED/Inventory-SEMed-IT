@@ -1,0 +1,241 @@
+import type { AssetRow } from "./asset-list-table";
+import { ROW_CONFIG, isExpired, type CareRule, type RowVariant } from "./asset-row-config";
+import { ASSET_STATUS_LABEL } from "@/lib/asset-status";
+import { TH_TIME_ZONE, employeeDisplayName, formatCurrency, formatDate } from "@/lib/utils";
+
+/**
+ * ตรรกะของหน้ารายการทะเบียนอุปกรณ์ในธีม nx (asset-list-nx.tsx) — แยกเป็นไฟล์ธรรมดาเพื่อให้เทสต์ได้
+ *
+ * ทุกฟังก์ชันที่เกี่ยวกับ "ตอนนี้" รับ `nowMs` เข้ามา ห้ามอ่านนาฬิกาเอง (หน้านี้ SSR แล้ว hydrate —
+ * อ่านสองรอบได้คนละค่า = React #418 เหตุผลเดียวกับ asset-row-config.ts)
+ */
+
+const DAY = 86_400_000;
+export type Tone = "ok" | "warn" | "crit" | "info" | "";
+
+/** ป้ายของชนิดลิขสิทธิ์ Windows — คำเดียวกับหน้าสแกนสติ๊กเกอร์ (app/pm/[token]/page.tsx) */
+const OS_LABEL: Record<string, string> = {
+  OEM: "Windows OEM", FPP: "Windows FPP", HOME: "Windows Home", HOME_OEM: "Windows Home (OEM)",
+  PRO: "Windows Pro", VOLUME: "Windows Volume", LINUX: "Linux", NONE: "ไม่มีลิขสิทธิ์",
+};
+export const osLabel = (v: string | null | undefined): string | null => (v ? OS_LABEL[v] ?? v : null);
+
+export const STATUS_TONE: Record<string, Tone> = { active: "ok", spare: "info", repair: "warn", retired: "", lost: "crit" };
+export const statusLabel = (s: string): string => (ASSET_STATUS_LABEL as Record<string, string>)[s] ?? s;
+
+/** ชื่อที่คนใช้เรียกเครื่อง — ไม่มีชื่อใช้รหัสแทน */
+export const nameOf = (r: AssetRow): string => r.deviceName?.trim() || r.assetId;
+export const hasName = (r: AssetRow): boolean => !!r.deviceName?.trim();
+export const modelOf = (r: AssetRow): string => [r.brand, r.series].filter(Boolean).join(" ");
+
+export function fmtShort(d: string | Date): string {
+  try { return new Date(d).toLocaleDateString("th-TH", { year: "2-digit", month: "short", day: "numeric", timeZone: TH_TIME_ZONE }); }
+  catch { return String(d); }
+}
+
+/**
+ * เครื่องอยู่กับใคร หรืออยู่ที่ไหน — คอลัมน์เดียว
+ *
+ * อุปกรณ์จำนวนมากไม่มีผู้ถือครองเพราะเป็นเครื่องประจำจุด (กฎข้อ 2 ใน CLAUDE.md: ใช้งานอยู่ต้อง "ตามหาตัวได้"
+ * = มีผู้ถือ หรือมีที่ตั้ง/แผนก) จึงขึ้นชื่อคนเมื่อมีคนถือ ไม่มีก็ขึ้นที่ตั้ง
+ * `commonSite` = สาขาที่อุปกรณ์ส่วนใหญ่ของหมวดอยู่ — ไม่ขึ้นซ้ำทุกแถว ขึ้นเฉพาะแถวที่อยู่สาขาอื่น
+ */
+export function whoWhere(r: AssetRow, commonSite: string | null): { main: string; kind: "user" | "place" | "none"; sub: string } {
+  const user = r.assignedEmployee ? employeeDisplayName(r.assignedEmployee.fullName, r.assignedEmployee.nickname) : null;
+  const site = r.siteName && r.siteName !== commonSite ? r.siteName : null;
+  const loc = r.location?.trim() || null;
+  if (user) return { main: user, kind: "user", sub: [loc, r.department?.name, site].filter(Boolean).join(" · ") };
+  if (loc) return { main: loc, kind: "place", sub: [r.department?.name, site].filter(Boolean).join(" · ") };
+  return { main: r.department?.name ?? "ยังไม่ระบุที่อยู่", kind: r.department ? "place" : "none", sub: site ?? "" };
+}
+
+/** สาขาที่พบมากที่สุดในหมวด (null เมื่อไม่มีข้อมูลสาขาเลย) */
+export function commonSiteOf(rows: AssetRow[]): string | null {
+  const n = new Map<string, number>();
+  for (const r of rows) if (r.siteName) n.set(r.siteName, (n.get(r.siteName) ?? 0) + 1);
+  let best: string | null = null, max = 0;
+  for (const [k, v] of n) if (v > max) { best = k; max = v; }
+  return best;
+}
+
+export function warrantyInfo(r: AssetRow, nowMs: number): { text: string; late: boolean; known: boolean } {
+  if (!r.warrantyEnd) return { text: "ไม่ระบุ", late: false, known: false };
+  if (isExpired(r.warrantyEnd, nowMs)) return { text: `หมด ${fmtShort(r.warrantyEnd)}`, late: true, known: true };
+  const left = Math.ceil((new Date(r.warrantyEnd).getTime() - nowMs) / DAY);
+  if (left <= 30) return { text: `เหลือ ${left} วัน`, late: true, known: true };
+  return { text: fmtShort(r.warrantyEnd), late: false, known: true };
+}
+
+/** ป้ายชนิดใต้ยี่ห้อ/รุ่น — ใช้กติกาเดิมของหมวด (ROW_CONFIG.typeBadge) */
+export const typeBadgeOf = (variant: RowVariant, r: AssetRow): string | null => ROW_CONFIG[variant]?.typeBadge?.(r) ?? null;
+
+/**
+ * บรรทัดของคอลัมน์รายละเอียด — คอมพิวเตอร์: ระบบปฏิบัติการ + EDR · หมวดอื่น: ชิปเดิมของหมวด (ROW_CONFIG.chips)
+ * ตัดชื่ออุปกรณ์ออก เพราะเป็นตัวหลักของแถวอยู่แล้ว
+ */
+export function detailLines(variant: RowVariant, r: AssetRow, nowMs: number): { text: string; tone: Tone }[] {
+  if (variant === "computer") {
+    const out: { text: string; tone: Tone }[] = [{ text: osLabel(r.osLicenseType) ?? "ไม่ระบุ OS", tone: "" }];
+    if (r.edrInstalled === true) out.push({ text: "EDR", tone: "ok" });
+    else if (r.edrInstalled === false) out.push({ text: "ไม่มี EDR", tone: "warn" });
+    return out;
+  }
+  const chips = ROW_CONFIG[variant]?.chips(r, nowMs) ?? [];
+  return chips.filter((c) => c.label !== r.deviceName).map((c) => ({ text: c.label, tone: c.tone === "bad" ? "crit" : "" }));
+}
+
+/** เรื่องที่ต้องดูแลของหมวด — กฎเดิม (ROW_CONFIG.care) เปลี่ยนเฉพาะป้ายและโทนให้เข้ากับหน้านี้ */
+export type CareItem = { key: string; label: string; tone: Tone; match: CareRule["match"] };
+const CARE_TONE: Record<CareRule["tone"], Tone> = { red: "crit", orange: "warn", amber: "info", slate: "" };
+export function careItems(variant: RowVariant): CareItem[] {
+  return (ROW_CONFIG[variant]?.care ?? []).map((c) => ({
+    key: c.key,
+    // ไม่มีผู้ถือครองเป็นเรื่องปกติของเครื่องประจำจุด ไม่ใช่ข้อมูลหาย จึงไม่ใช้คำว่า "ยังไม่ผูก"
+    label: c.key === "unassigned" ? "ไม่มีผู้ถือครอง" : c.label,
+    tone: CARE_TONE[c.tone],
+    match: c.match,
+  }));
+}
+
+/** แกนที่ใช้แบ่งสัดส่วนของหมวด (แถบบนสุดของหน้า) */
+export function mixKeyOf(variant: RowVariant, r: AssetRow): string {
+  const v = variant === "computer" ? r.deviceType
+    : variant === "monitor" ? r.screenSize
+    : variant === "mobile" || variant === "tablet" ? r.brand
+    : r.itemType;
+  const t = v?.trim();
+  if (!t) return "ไม่ระบุ";
+  return t === "SERVER" ? "Server" : t;
+}
+export const MIX_OTHER = "อื่น ๆ";
+/** 5 กลุ่มที่มากที่สุด ที่เหลือรวมเป็น "อื่น ๆ" */
+export function buildMix(rows: AssetRow[], variant: RowVariant, top = 5): { key: string; count: number }[] {
+  const n = new Map<string, number>();
+  for (const r of rows) { const k = mixKeyOf(variant, r); n.set(k, (n.get(k) ?? 0) + 1); }
+  const all = [...n].map(([key, count]) => ({ key, count })).sort((a, b) => b.count - a.count || a.key.localeCompare(b.key, "th"));
+  if (all.length <= top + 1) return all;
+  return [...all.slice(0, top), { key: MIX_OTHER, count: all.slice(top).reduce((s, x) => s + x.count, 0) }];
+}
+export function matchMix(variant: RowVariant, r: AssetRow, key: string, mix: { key: string }[]): boolean {
+  const k = mixKeyOf(variant, r);
+  return key === MIX_OTHER ? !mix.some((m) => m.key === k) : k === key;
+}
+
+export type SortKey = "name" | "dev" | "who" | "war" | "st";
+export const SORT_LABEL: Record<SortKey, string> = { name: "ชื่อ / รหัส", dev: "ยี่ห้อ / รุ่น", who: "อยู่กับใคร / ที่ไหน", war: "ประกัน", st: "สถานะ" };
+export const isSortKey = (v: string | null): v is SortKey => v != null && v in SORT_LABEL;
+
+/** เรียงตามคอลัมน์ — แถวที่ไม่มีค่าอยู่ท้ายเสมอไม่ว่าเรียงทิศไหน (เครื่องที่ยังไม่ตั้งชื่อ ไม่ระบุประกัน) */
+export function sortRows(rows: AssetRow[], key: SortKey, dir: 1 | -1, commonSite: string | null): AssetRow[] {
+  const val = (r: AssetRow): string | null => {
+    switch (key) {
+      case "name": return hasName(r) ? nameOf(r) : null;
+      case "dev": return modelOf(r) || null;
+      case "who": { const w = whoWhere(r, commonSite); return w.kind === "none" ? null : w.main; }
+      case "war": {
+        // เลขเวลาเติมศูนย์ให้ยาวเท่ากัน (เทียบเป็นข้อความได้) — ไม่ใช้ toISOString() ที่โยน error เมื่อวันที่อ่านไม่ออก
+        const t = r.warrantyEnd ? new Date(r.warrantyEnd).getTime() : NaN;
+        return Number.isFinite(t) && t >= 0 ? String(t).padStart(15, "0") : null;
+      }
+      case "st": return statusLabel(r.status);
+    }
+  };
+  return [...rows].sort((a, b) => {
+    const x = val(a), y = val(b);
+    if (x == null || y == null) return x == null && y == null ? a.assetId.localeCompare(b.assetId) : x == null ? 1 : -1;
+    return dir * x.localeCompare(y, "th", { numeric: true }) || a.assetId.localeCompare(b.assetId);
+  });
+}
+
+export const searchTextOf = (r: AssetRow): string =>
+  [r.assetId, r.itemType, r.deviceName, r.brand, r.series, r.serialNo, r.assignedEmployee?.fullName, r.assignedEmployee?.nickname,
+    r.department?.name, r.location, r.siteName, r.phoneNumber, r.deskPhoneNumber, r.imei, r.ipAddress, r.label].filter(Boolean).join(" ").toLowerCase();
+
+export type ListFilter = { q: string; st: string; type: string; care: string; dept: string; site: string; brand: string };
+export function filterRows(rows: AssetRow[], f: ListFilter, variant: RowVariant, nowMs: number, mix: { key: string }[]): AssetRow[] {
+  const needle = f.q.trim().toLowerCase();
+  const rule = f.care ? careItems(variant).find((c) => c.key === f.care) : undefined;
+  return rows.filter((r) =>
+    (!f.st || r.status === f.st) &&
+    (!f.type || matchMix(variant, r, f.type, mix)) &&
+    (!rule || rule.match(r, nowMs)) &&
+    (!f.dept || (r.department?.name ?? "") === f.dept) &&
+    (!f.site || (r.siteName ?? "") === f.site) &&
+    (!f.brand || (r.brand ?? "") === f.brand) &&
+    (!needle || searchTextOf(r).includes(needle)));
+}
+
+/**
+ * ช่องเพิ่มเติมของอุปกรณ์ — ใช้ทั้งเมนู "คอลัมน์" (เปิดแล้วขึ้นเป็นบรรทัดใต้ยี่ห้อ/รุ่น) แผงเครื่อง และไฟล์ส่งออก
+ * หมวดไหนไม่มีค่าเลยในช่องใด ช่องนั้นไม่ขึ้นในเมนู (ดู extrasFor)
+ */
+export type Extra = { key: string; label: string; get: (r: AssetRow, nowMs: number) => string };
+export const EXTRAS: Extra[] = [
+  { key: "serialNo", label: "Serial No.", get: (r) => r.serialNo ?? "" },
+  { key: "cpu", label: "CPU", get: (r) => r.cpu ?? "" },
+  { key: "ram", label: "RAM", get: (r) => r.ram ?? "" },
+  { key: "screenSize", label: "ขนาดหน้าจอ", get: (r) => r.screenSize ?? "" },
+  { key: "monitors", label: "จอที่ผูก", get: (r) => (r.linkedMonitors ?? []).map((m) => [m.assetId, m.brand, m.screenSize].filter(Boolean).join(" ")).join(", ") },
+  { key: "parent", label: "ผูกกับ", get: (r) => (r.parentAsset ? [r.parentAsset.assetId, r.parentAsset.deviceName].filter(Boolean).join(" ") : "") },
+  { key: "phone", label: "เบอร์โทร", get: (r) => r.phoneNumber ?? "" },
+  { key: "imei", label: "IMEI", get: (r) => r.imei ?? "" },
+  { key: "sim", label: "แพ็คเกจซิม", get: (r) => [r.simPackage, r.simPackagePrice != null ? formatCurrency(r.simPackagePrice) + (r.simBillingCycle === "monthly" ? "/เดือน" : r.simBillingCycle === "yearly" ? "/ปี" : "") : null].filter(Boolean).join(" · ") },
+  { key: "deskPhone", label: "เบอร์โต๊ะ", get: (r) => r.deskPhoneNumber ?? "" },
+  { key: "ip", label: "IP / Port", get: (r) => [r.ipAddress, r.port != null ? `port ${r.port}` : null, r.deviceNumber != null ? `#${r.deviceNumber}` : null].filter(Boolean).join(" · ") },
+  { key: "label", label: "Label", get: (r) => r.label ?? "" },
+  { key: "battery", label: "เปลี่ยนแบตถัดไป", get: (r) => (r.upsNextBattery ? formatDate(r.upsNextBattery) : "") },
+  { key: "dateAdded", label: "วันที่เพิ่ม", get: (r) => (r.dateAdded ? formatDate(r.dateAdded) : "") },
+  { key: "price", label: "ราคา", get: (r) => (r.purchasePrice != null ? formatCurrency(r.purchasePrice) : "") },
+  { key: "vendor", label: "ผู้ขาย", get: (r) => r.vendorName ?? "" },
+  { key: "agent", label: "Agent รายงานล่าสุด", get: (r) => (r.agentLastSeen ? formatDate(r.agentLastSeen) : "") },
+  { key: "remark", label: "หมายเหตุ", get: (r) => r.remark ?? "" },
+];
+export const extrasFor = (rows: AssetRow[], nowMs: number): Extra[] => EXTRAS.filter((e) => rows.some((r) => e.get(r, nowMs) !== ""));
+
+/** รายการ "ชื่อช่อง → ค่า" ของแผงเครื่อง — ช่องที่ไม่มีค่าไม่ขึ้น */
+export function panelFacts(variant: RowVariant, r: AssetRow, nowMs: number): { label: string; value: string; late?: boolean }[] {
+  const war = warrantyInfo(r, nowMs);
+  const out: { label: string; value: string; late?: boolean }[] = [];
+  const type = typeBadgeOf(variant, r);
+  if (type) out.push({ label: "ชนิด", value: type === "SERVER" ? "Server" : type });
+  if (variant === "computer") {
+    out.push({ label: "ระบบปฏิบัติการ", value: osLabel(r.osLicenseType) ?? "ไม่ระบุ" });
+    out.push({ label: "EDR", value: r.edrInstalled === true ? "ติดตั้งแล้ว" : r.edrInstalled === false ? "ยังไม่ติดตั้ง" : "ไม่ระบุ" });
+  }
+  for (const e of EXTRAS) {
+    if (e.key === "agent" || e.key === "remark") continue;
+    const v = e.get(r, nowMs);
+    if (v) out.push({ label: e.label, value: v });
+  }
+  out.push({ label: "ประกัน", value: war.text, late: war.late });
+  if (variant === "computer") out.push({ label: "Agent รายงานล่าสุด", value: r.agentLastSeen ? formatDate(r.agentLastSeen) : "ไม่ได้ผูก Agent" });
+  const n = r.repairCount ?? 0;
+  out.push({ label: "ประวัติซ่อม", value: n > 0 ? `${n} ครั้ง${r.repairCost ? ` · ${formatCurrency(r.repairCost)}` : ""}` : "ยังไม่เคยซ่อม" });
+  if (r.remark) out.push({ label: "หมายเหตุ", value: r.remark });
+  return out;
+}
+
+/** แถวของไฟล์ส่งออก — ทุกช่องเสมอ ไม่ขึ้นกับคอลัมน์ที่เปิดอยู่บนจอ */
+export function exportRow(variant: RowVariant, r: AssetRow, nowMs: number): Record<string, string | number> {
+  const row: Record<string, string | number> = {
+    "รหัสอุปกรณ์": r.assetId,
+    "ชื่ออุปกรณ์": r.deviceName ?? "",
+    "ประเภท": r.itemType ?? r.deviceType ?? "",
+    "ยี่ห้อ": r.brand ?? "",
+    "รุ่น": r.series ?? "",
+    "ผู้ถือครอง": r.assignedEmployee ? employeeDisplayName(r.assignedEmployee.fullName, r.assignedEmployee.nickname) : "",
+    "แผนก": r.department?.name ?? "",
+    "สถานที่": r.location ?? "",
+    "สาขา": r.siteName ?? "",
+    "สถานะ": statusLabel(r.status),
+    "ประกันหมด": r.warrantyEnd ? formatDate(r.warrantyEnd) : "",
+  };
+  if (variant === "computer") {
+    row["ระบบปฏิบัติการ"] = osLabel(r.osLicenseType) ?? "";
+    row["EDR"] = r.edrInstalled === true ? "มี" : r.edrInstalled === false ? "ไม่มี" : "";
+  }
+  for (const e of EXTRAS) row[e.label] = e.get(r, nowMs);
+  row["ซ่อม (ครั้ง)"] = r.repairCount ?? 0;
+  row["ใบซ่อมที่เปิดอยู่"] = r.openRepair?.ticketNo ?? "";
+  return row;
+}

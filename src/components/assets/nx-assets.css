@@ -1,0 +1,254 @@
+/*
+ * ทะเบียนอุปกรณ์ — หน้ารายการของหมวด (/assets/<หมวด>) ในธีม nx
+ * แบบที่อนุมัติ: docs/mockups/assets-list-nx-minimal-c.html (แบบ C = ตารางของ A + แผงเครื่องของ B)
+ * ตัวย่อ class ของหน้านี้คือ nxas- · รากของหน้าใช้ .nxr (container + .nxr-wrap) ร่วมกับคำร้อง
+ * ความกว้างของ "รายการ" (container nxast): >1060 ครบทุกคอลัมน์ · ≤1060 ซ่อนคอลัมน์รายละเอียด · ≤900 ซ่อน "ประกัน"
+ * (ค่าย้ายไปบรรทัดรอง ผ่าน .nxas-only) · ≤800 แถว = การ์ด
+ * แผงเครื่อง: เนื้อหาหน้า ≥1280px อยู่ทางขวา (.nxas-split.on) · แคบกว่านั้นกางใต้แถว (tr.nxas-inl)
+ */
+.nxas-mono { font-family: var(--font-geist-mono), monospace; }
+.nasx .nxas :is(button, input, select, a):focus-visible { outline: 2px solid var(--nx-info); outline-offset: 2px; }
+
+/* หัวหน้า */
+.nxas-top { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: flex-end; justify-content: space-between; }
+.nxas-hero { display: flex; align-items: center; gap: 16px; min-width: 0; }
+.nxas-hero b { font-size: clamp(56px, 9cqi, 76px); font-weight: 200; line-height: .9; letter-spacing: -.04em; font-variant-numeric: tabular-nums; background: linear-gradient(180deg, var(--nx-num-a) 25%, var(--nx-num-b) 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.nxas-hero strong { display: block; font-size: 19px; font-weight: 500; line-height: 1.3; }
+.nxas-hero span { display: block; margin-top: 4px; font-size: 14px; color: var(--nx-muted); }
+.nxas-acts { display: flex; gap: 8px; flex-wrap: wrap; }
+.nasx .nxas-btn { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 18px; border-radius: 22px; border: 1px solid var(--nx-line-hi); background: none; color: var(--nx-text); font: inherit; font-size: 14px; text-decoration: none; cursor: pointer; white-space: nowrap; transition: background .2s, opacity .2s; }
+.nasx .nxas-btn:hover { background: rgb(var(--nx-w) / .06); }
+.nasx .nxas-btn:disabled { opacity: .45; cursor: default; }
+.nasx .nxas-btn.pri { background: var(--nx-inv); color: var(--nx-inv-text); border-color: var(--nx-inv); font-weight: 500; }
+.nasx .nxas-btn.pri:hover { opacity: .88; }
+.nasx .nxas-btn.ico { width: 44px; padding: 0; flex: none; }
+.nxas-btn svg { width: 16px; height: 16px; flex: none; }
+
+/* แถวหมวด — แถวเดียวเลื่อนแนวนอนได้ */
+.nxas-cats { display: flex; align-items: center; gap: 4px; overflow-x: auto; scrollbar-width: none; padding: 3px; margin: -3px; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 40px), transparent); }
+.nxas-cats::-webkit-scrollbar { display: none; }
+.nxas-catg { display: flex; align-items: center; gap: 4px; flex: none; }
+.nxas-catg + .nxas-catg { margin-left: 8px; padding-left: 12px; border-left: 1px solid var(--nx-line); }
+.nxas-catg:last-child { padding-right: 40px; }
+.nasx .nxas-cat { min-height: 44px; display: inline-flex; align-items: center; gap: 8px; padding: 0 14px; border-radius: 22px; border: 1px solid transparent; color: var(--nx-soft); font-size: 14px; text-decoration: none; white-space: nowrap; transition: background .2s, color .2s; }
+.nasx .nxas-cat:hover { color: var(--nx-text); background: rgb(var(--nx-w) / .05); }
+.nasx .nxas-cat[aria-current="page"] { border-color: var(--nx-line-hi); background: rgb(var(--nx-w) / .08); color: var(--nx-text); }
+.nxas-cat svg { width: 16px; height: 16px; flex: none; opacity: .8; }
+.nxas-cat i { font-style: normal; font-family: var(--font-geist-mono), monospace; font-size: 12px; color: var(--nx-muted); }
+
+/* ภาพรวมของหมวด — การ์ดเดียว ซ้ายชนิดเครื่อง ขวาเรื่องที่ต้องดูแล */
+.nasx .nxas-ov { padding: 0; overflow: hidden; }
+.nxas-ovb { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
+.nasx .nxas-ovt { display: none; width: 100%; min-height: 56px; align-items: center; justify-content: space-between; gap: 12px; padding: 0 18px; border: 0; background: none; color: var(--nx-text); font: inherit; font-size: 15px; text-align: left; cursor: pointer; }
+.nxas-ovt > span { display: grid; gap: 1px; padding-block: 8px; }
+.nxas-ovt small { color: var(--nx-muted); font-size: 13px; }
+.nxas-ovt svg { width: 16px; height: 16px; flex: none; color: var(--nx-muted); transition: rotate .2s; }
+.nxas-ovt[aria-expanded="true"] svg { rotate: 180deg; }
+.nasx .nxas-ov h2 { margin: 0; font-size: 13px; font-weight: 400; color: var(--nx-muted); }
+.nxas-mix { display: grid; gap: 14px; align-content: start; padding: 20px 22px; }
+.nxas-mixbar { display: flex; gap: 3px; height: 14px; }
+.nxas-mixbar s { display: block; min-width: 5px; border-radius: 4px; background: color-mix(in srgb, var(--nx-text) var(--a), transparent); text-decoration: none; transition: opacity .2s; }
+.nxas-mixbar.has s:not(.on) { opacity: .28; }
+.nxas-legend { display: flex; flex-wrap: wrap; gap: 6px; }
+.nasx .nxas-lg { min-height: 44px; display: inline-flex; align-items: center; gap: 8px; padding: 0 12px; border-radius: 22px; border: 1px solid var(--nx-line); background: none; color: var(--nx-soft); font: inherit; font-size: 14px; cursor: pointer; white-space: nowrap; }
+.nxas-lg::before { content: ""; width: 9px; height: 9px; border-radius: 3px; background: color-mix(in srgb, var(--nx-text) var(--a), transparent); flex: none; }
+.nxas-lg b { font-weight: 400; color: var(--nx-text); font-variant-numeric: tabular-nums; }
+.nasx .nxas-lg:hover, .nasx .nxas-lg[aria-pressed="true"] { border-color: var(--nx-line-hi); background: rgb(var(--nx-w) / .08); color: var(--nx-text); }
+.nxas-care { display: grid; grid-template-rows: auto minmax(0, 1fr); border-left: 1px solid var(--nx-line); }
+.nasx .nxas-care h2 { padding: 20px 22px 0; }
+.nxas-cells { display: grid; grid-template-columns: repeat(var(--n, 5), minmax(0, 1fr)); }
+.nasx .nxas-cell { display: grid; align-content: start; justify-items: start; min-height: 44px; padding: 12px 10px 18px 22px; border: 0; border-radius: 0; background: none; color: inherit; font: inherit; text-align: left; transition: background .2s; }
+.nasx button.nxas-cell { cursor: pointer; }
+.nasx button.nxas-cell:hover, .nasx .nxas-cell[aria-pressed="true"] { background: rgb(var(--nx-w) / .06); }
+.nxas-cell .n { display: block; font-size: 34px; font-weight: 200; line-height: 1.1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; color: var(--nx-text); }
+.nxas-cell .k { display: flex; align-items: baseline; gap: 7px; margin-top: 6px; font-size: 14px; color: var(--nx-soft); line-height: 1.35; }
+.nxas-cell .k::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--t, var(--nx-line-hi)); flex: none; translate: 0 -1px; }
+.nxas-cell .s { display: block; margin-top: 2px; padding-left: 14px; font-size: 13px; color: var(--nx-muted); }
+.nxas-cell.crit { --t: var(--nx-crit); } .nxas-cell.warn { --t: var(--nx-warn); } .nxas-cell.info { --t: var(--nx-info); }
+.nxas-cell.zero .n { color: var(--nx-muted); }
+@container nxr (max-width: 860px) {
+  .nasx .nxas-ovt { display: flex; }
+  .nasx .nxas-ov:not(.open) .nxas-ovb { display: none; }
+  .nasx .nxas-ovb { grid-template-columns: minmax(0, 1fr); border-top: 1px solid var(--nx-line); }
+  .nasx .nxas-care { border-left: 0; border-top: 1px solid var(--nx-line); }
+}
+@container nxr (max-width: 640px) {
+  .nasx .nxas-cells { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .nasx .nxas-cell { padding: 12px 10px 14px 16px; border-top: 1px solid var(--nx-line); }
+  .nasx .nxas-cell:nth-child(-n+2) { border-top: 0; }
+  .nasx .nxas-cell:nth-child(even) { border-left: 1px solid var(--nx-line); }
+  .nasx .nxas-cell:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .nasx .nxas-mix { padding: 16px; } .nasx .nxas-care h2 { padding: 16px 16px 4px; }
+  .nasx .nxas-cell .n { font-size: 28px; }
+}
+
+/* แถบเครื่องมือ */
+.nxas-work { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.nxas-tools { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.nxas-search { position: relative; flex: 1 1 280px; min-width: 0; }
+.nxas-search svg { position: absolute; left: 16px; top: 50%; translate: 0 -50%; width: 16px; height: 16px; color: var(--nx-muted); pointer-events: none; }
+.nasx .nxas-search input { width: 100%; box-sizing: border-box; min-height: 44px; padding: 0 16px 0 42px; border-radius: 22px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / .04); color: var(--nx-text); font: inherit; font-size: 15px; }
+.nxas-search input::placeholder { color: var(--nx-muted); }
+.nxas-sts { display: flex; gap: 6px; flex-wrap: wrap; }
+.nasx .nxas-chip { min-height: 44px; display: inline-flex; align-items: center; gap: 8px; padding: 0 16px; border-radius: 22px; border: 1px solid var(--nx-line); background: none; color: var(--nx-soft); font: inherit; font-size: 14px; cursor: pointer; white-space: nowrap; }
+.nasx .nxas-chip:hover { color: var(--nx-text); border-color: var(--nx-line-hi); }
+.nasx .nxas-chip[aria-pressed="true"], .nasx .nxas-chip[aria-expanded="true"] { border-color: var(--nx-line-hi); color: var(--nx-text); background: rgb(var(--nx-w) / .08); }
+.nxas-chip i { font-style: normal; font-family: var(--font-geist-mono), monospace; font-size: 12px; color: var(--nx-muted); }
+.nxas-chip svg { width: 16px; height: 16px; flex: none; }
+.nasx .nxas-in { min-height: 44px; border-radius: 22px; border: 1px solid var(--nx-line); background: none; color: var(--nx-text); font: inherit; font-size: 14px; padding: 0 34px 0 16px; min-width: 0; appearance: none; background-image: linear-gradient(45deg, transparent 50%, var(--nx-muted) 50%), linear-gradient(135deg, var(--nx-muted) 50%, transparent 50%); background-position: calc(100% - 19px) 20px, calc(100% - 14px) 20px; background-size: 5px 5px; background-repeat: no-repeat; }
+.nasx .nxas-in option { background: var(--nx-surface); color: var(--nx-text); }
+.nxas-sortsel { display: none; }
+.nasx .nxas-view button { min-height: 44px; }
+.nxas-more { display: flex; flex-wrap: wrap; gap: 8px 16px; padding: 14px 18px; border-radius: 22px; border: 1px solid var(--nx-line); }
+.nxas-more label { display: grid; gap: 4px; font-size: 13px; color: var(--nx-muted); flex: 1 1 200px; min-width: 0; }
+.nxas-now { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0; font-size: 14px; color: var(--nx-muted); }
+.nxas-now b { font-weight: 500; color: var(--nx-text); font-variant-numeric: tabular-nums; }
+.nasx .nxas-x { min-height: 44px; display: inline-flex; align-items: center; gap: 8px; padding: 0 12px 0 14px; border-radius: 22px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / .06); color: var(--nx-text); font: inherit; font-size: 14px; cursor: pointer; }
+.nxas-x svg { width: 14px; height: 14px; opacity: .7; }
+.nasx .nxas-clear { min-height: 44px; padding: 0 10px; border: 0; background: none; color: var(--nx-soft); font: inherit; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.nxas-bulk { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: space-between; padding: 8px 8px 8px 20px; border-radius: 26px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / .06); font-size: 14px; }
+.nxas-bulk > div { display: flex; gap: 8px; flex-wrap: wrap; }
+.nxas-bulk b { font-weight: 500; }
+
+/* ตาราง */
+.nasx .nxas-tcard { padding: 4px 6px 0; }
+.nxas .nxas-tbl { width: 100%; border-collapse: collapse; font-size: 15px; }
+.nxas-tbl th { padding: 0 12px; height: 46px; text-align: left; font-size: 13px; font-weight: 400; color: var(--nx-muted); border-bottom: 1px solid var(--nx-line); white-space: nowrap; }
+.nxas-tbl td { padding: 12px; border-bottom: 1px solid var(--nx-line); vertical-align: middle; }
+.nxas-tbl tbody tr { cursor: pointer; transition: background .15s; }
+.nxas-tbl tbody tr:hover { background: rgb(var(--nx-w) / .04); }
+.nxas-tbl tbody tr.sel { background: rgb(var(--nx-w) / .07); }
+.nasx .nxas-sort { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin: 0 -8px; padding: 0 8px; border: 0; border-radius: 10px; background: none; color: inherit; font: inherit; cursor: pointer; }
+.nasx .nxas-sort:hover { color: var(--nx-text); }
+.nxas-sort svg { width: 13px; height: 13px; opacity: .5; }
+.nxas-tbl th[aria-sort="ascending"] .nxas-sort, .nxas-tbl th[aria-sort="descending"] .nxas-sort { color: var(--nx-text); }
+.nxas-tbl th[aria-sort="ascending"] .nxas-sort svg, .nxas-tbl th[aria-sort="descending"] .nxas-sort svg { opacity: 1; }
+.nxas-tbl .c-sel { width: 44px; }
+.nasx .nxas-ck { width: 44px; height: 44px; display: grid; place-items: center; margin: -8px -10px; cursor: pointer; }
+.nxas-ck input { width: 18px; height: 18px; margin: 0; accent-color: var(--nx-text); cursor: pointer; }
+.nxas-tbl .c-id { white-space: nowrap; }
+.nasx .nxas-name { display: grid; align-content: center; justify-items: start; min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 500; text-align: left; cursor: pointer; }
+.nasx .nxas-name:hover > span:first-child { text-decoration: underline; text-underline-offset: 3px; }
+.nxas-sub { display: block; margin-top: 2px; font-size: 13px; color: var(--nx-muted); overflow-wrap: anywhere; }
+.nxas-tbl .c-id .nxas-sub { margin-top: 0; font-family: var(--font-geist-mono), monospace; font-size: 12.5px; font-weight: 400; }
+.nxas-tbl .c-id .nxas-sub.t { font-family: inherit; font-size: 13px; }
+.nxas-tbl .c-dev b, .nxas-tbl .c-who b { display: block; font-weight: 400; overflow-wrap: anywhere; }
+.nxas-tag { display: inline-block; padding: 0 8px; border-radius: 8px; background: rgb(var(--nx-w) / .07); color: var(--nx-soft); font-size: 13px; line-height: 1.7; white-space: nowrap; }
+.nxas-dim { color: var(--nx-muted); }
+.nxas-pill { display: inline-flex; align-items: center; gap: 7px; font-size: 14px; white-space: nowrap; }
+.nxas-pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--t, var(--nx-muted)); flex: none; }
+.nxas-pill.ok { --t: var(--nx-ok); } .nxas-pill.warn { --t: var(--nx-warn); } .nxas-pill.info { --t: var(--nx-info); } .nxas-pill.crit { --t: var(--nx-crit); }
+.nxas-tbl .c-war { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.nxas-tbl .c-war.l { color: var(--nx-crit); }
+.nxas-tbl .c-act { width: 1%; }
+.nxas-rowact { position: relative; display: flex; gap: 8px; justify-content: flex-end; }
+.nasx .nxas-rowact .nxas-btn { min-width: 76px; padding: 0 14px; }
+.nasx .nxas-rowact .nxas-btn.ico { min-width: 0; }
+.nxas-only { display: none; }
+.nxas-empty { padding: 44px 16px; text-align: center; font-size: 15px; color: var(--nx-muted); }
+.nxas-pager { display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: center; justify-content: space-between; padding: 12px 14px 14px; font-size: 14px; color: var(--nx-muted); }
+.nxas-pager p { margin: 0; font-variant-numeric: tabular-nums; }
+.nxas-pager p b { font-weight: 500; color: var(--nx-text); }
+.nxas-pager div { display: flex; gap: 8px; align-items: center; }
+.nxas-pager .pg { min-width: 84px; text-align: center; color: var(--nx-soft); font-variant-numeric: tabular-nums; }
+
+@container nxast (max-width: 1060px) { .nasx .nxas-tbl .c-sec { display: none; } .nasx .nxas-only.s { display: inline; } }
+@container nxast (max-width: 900px) { .nasx .nxas-tbl .c-war { display: none; } .nasx .nxas-only.w { display: block; } .nasx .nxas-tbl th, .nasx .nxas-tbl td { padding-inline: 9px; } }
+
+/* จอแคบ หรือมุมมองการ์ด: แถว = การ์ด */
+.nasx .nxas-tcard.cards { padding: 0; border: 0; background: none; box-shadow: none; }
+.nasx .nxas-tcard.cards::before, .nasx .nxas-tcard.cards::after { display: none; }
+.nasx .nxas-tcard.cards .nxas-tbl, .nasx .nxas-tcard.cards .nxas-tbl tbody { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 12px; }
+.nasx .nxas-tcard.cards .nxas-tbl { grid-template-columns: minmax(0, 1fr); }
+.nasx .nxas-tcard.cards thead { display: none; }
+.nasx .nxas-tcard.cards tbody tr { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "sel id st" "dev dev dev" "who who who" "act act act"; gap: 8px 12px; align-items: center; align-content: start; padding: 14px 16px; border: 1px solid var(--nx-line); border-radius: 18px; background: var(--nx-surface); }
+.nasx .nxas-tcard.cards td { display: block; padding: 0; border: 0; width: auto; }
+.nasx .nxas-tcard.cards td.c-sec, .nasx .nxas-tcard.cards td.c-war { display: none; }
+.nasx .nxas-tcard.cards .nxas-only.s { display: inline; } .nasx .nxas-tcard.cards .nxas-only.w { display: block; }
+.nasx .nxas-tcard.cards .c-sel { grid-area: sel; } .nasx .nxas-tcard.cards .c-id { grid-area: id; } .nasx .nxas-tcard.cards .c-st { grid-area: st; justify-self: end; text-align: right; }
+.nasx .nxas-tcard.cards .c-dev { grid-area: dev; } .nasx .nxas-tcard.cards .c-who { grid-area: who; } .nasx .nxas-tcard.cards .c-act { grid-area: act; align-self: end; padding-top: 10px; border-top: 1px solid var(--nx-line); }
+.nasx .nxas-tcard.cards .nxas-name > span:first-child { font-size: 16px; }
+.nasx .nxas-tcard.cards .nxas-rowact { justify-content: stretch; }
+.nasx .nxas-tcard.cards .nxas-rowact .nxas-btn:not(.ico) { flex: 1 1 auto; }
+.nasx .nxas-tcard.cards .nxas-ck { margin: -12px -10px -12px -12px; }
+.nasx .nxas-tcard.cards .nxas-pager { padding: 14px 2px 0; }
+@container nxr (max-width: 860px) {
+  .nasx .nxas-sortsel { display: block; flex: 1 1 180px; }
+  .nasx .nxas-view { display: none; }
+  .nasx .nxas-pager div { flex: 1 1 100%; } .nasx .nxas-pager .pg { flex: 1 1 auto; }
+}
+
+/* แผงเครื่อง (จากแบบ B) */
+.nxas-list { min-width: 0; container-type: inline-size; container-name: nxast; }
+.nxas-split.on { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 20px; align-items: start; }
+.nxas-tbl tbody tr.cur { background: rgb(var(--nx-w) / .08); }
+.nasx .nxas-p { position: sticky; top: 16px; padding: 22px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
+.nxas-pl { display: grid; gap: 16px; align-content: start; min-width: 0; }
+.nxas-ph { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; align-items: start; }
+.nasx .nxas-ph h2 { margin: 0; padding-top: 6px; font-size: 26px; font-weight: 300; line-height: 1.2; letter-spacing: -.01em; color: var(--nx-text); overflow-wrap: anywhere; }
+.nxas-ph p { grid-column: 1 / -1; margin: 0; display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; font-size: 14px; color: var(--nx-muted); }
+.nasx .nxas-pclose { width: 44px; height: 44px; margin: -4px -8px 0 0; display: grid; place-items: center; border: 0; border-radius: 50%; background: none; color: var(--nx-muted); cursor: pointer; }
+.nasx .nxas-pclose:hover { background: rgb(var(--nx-w) / .08); color: var(--nx-text); }
+.nxas-pclose svg { width: 16px; height: 16px; }
+.nxas-pw { display: grid; gap: 2px; padding: 14px 16px; border-radius: 16px; background: rgb(var(--nx-w) / .05); }
+.nxas-pw small { font-size: 13px; color: var(--nx-muted); }
+.nxas-pw b { font-size: 17px; font-weight: 500; overflow-wrap: anywhere; }
+.nxas-pw span { font-size: 14px; color: var(--nx-soft); }
+.nxas .nxas-todo { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 14px; }
+.nxas-pa { display: flex; flex-wrap: wrap; gap: 8px; }
+.nasx .nxas-pa .nxas-btn { flex: 1 1 auto; }
+.nasx .nxas-pa .nxas-btn.danger { color: var(--nx-crit); border-color: color-mix(in srgb, var(--nx-crit) 45%, var(--nx-line)); }
+.nasx .nxas-plink { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; color: var(--nx-soft); font-size: 14px; text-underline-offset: 3px; }
+.nxas-plink svg { width: 15px; height: 15px; }
+.nxas .nxas-kv { margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 16px; align-content: start; font-size: 14px; }
+.nxas-kv dt { padding: 8px 0; color: var(--nx-muted); border-top: 1px solid var(--nx-line); white-space: nowrap; }
+.nxas-kv dd { margin: 0; padding: 8px 0; text-align: right; border-top: 1px solid var(--nx-line); overflow-wrap: anywhere; }
+.nxas-kv dt:first-of-type, .nxas-kv dd:first-of-type { border-top: 0; }
+.nxas-kv dd.l { color: var(--nx-crit); }
+/* แผงกางใต้แถว */
+.nasx .nxas-tbl tbody tr.nxas-inl { cursor: default; background: none; }
+.nasx .nxas-tbl tr.nxas-inl > td { padding: 0 8px 14px; }
+.nasx .nxas-inl .nxas-p { position: static; padding: 18px 20px; border: 1px solid var(--nx-line); border-radius: 18px; background: rgb(var(--nx-w) / .04); box-shadow: none; }
+.nasx .nxas-inl .nxas-p::before, .nasx .nxas-inl .nxas-p::after { display: none; }
+.nasx .nxas-inl .nxas-ph h2 { font-size: 20px; font-weight: 400; }
+@container nxast (min-width: 720px) { .nasx .nxas-inl .nxas-p { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px 32px; } }
+.nasx .nxas-tcard.cards tbody tr.cur { border-radius: 18px 18px 0 0; border-bottom-color: transparent; }
+.nasx .nxas-tcard.cards tbody tr.nxas-inl { display: block; grid-column: 1 / -1; margin-top: -12px; padding: 0 8px 8px; border-top: 0; border-radius: 0 0 18px 18px; }
+.nasx .nxas-tcard.cards tr.nxas-inl > td { padding: 0; }
+.nasx .nxas-tcard.cards .nxas-inl .nxas-p { padding: 14px; }
+/* การ์ดของแถวบอกที่อยู่ไปแล้ว ไม่ซ้ำในแผงที่กางใต้การ์ด */
+.nasx .nxas-tcard.cards .nxas-inl .nxas-pw { display: none; }
+/* จอแคบ: กฎเดียวกับ .cards ข้างบน ตัดสินด้วยความกว้างของรายการ (แก้คู่กันเสมอ) */
+@container nxast (max-width: 800px) {
+  .nasx .nxas-tcard { padding: 0; border: 0; background: none; box-shadow: none; }
+  .nasx .nxas-tcard::before, .nasx .nxas-tcard::after { display: none; }
+  .nasx .nxas-tcard .nxas-tbl, .nasx .nxas-tcard .nxas-tbl tbody { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 12px; }
+  .nasx .nxas-tcard .nxas-tbl { grid-template-columns: minmax(0, 1fr); }
+  .nasx .nxas-tcard thead { display: none; }
+  .nasx .nxas-tcard tbody tr { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "sel id st" "dev dev dev" "who who who" "act act act"; gap: 8px 12px; align-items: center; align-content: start; padding: 14px 16px; border: 1px solid var(--nx-line); border-radius: 18px; background: var(--nx-surface); }
+  .nasx .nxas-tcard td { display: block; padding: 0; border: 0; width: auto; }
+  .nasx .nxas-tcard td.c-sec, .nasx .nxas-tcard td.c-war { display: none; }
+  .nasx .nxas-tcard .nxas-only.s { display: inline; } .nasx .nxas-tcard .nxas-only.w { display: block; }
+  .nasx .nxas-tcard .c-sel { grid-area: sel; } .nasx .nxas-tcard .c-id { grid-area: id; } .nasx .nxas-tcard .c-st { grid-area: st; justify-self: end; text-align: right; }
+  .nasx .nxas-tcard .c-dev { grid-area: dev; } .nasx .nxas-tcard .c-who { grid-area: who; } .nasx .nxas-tcard .c-act { grid-area: act; align-self: end; padding-top: 10px; border-top: 1px solid var(--nx-line); }
+  .nasx .nxas-tcard .nxas-name > span:first-child { font-size: 16px; }
+  .nasx .nxas-tcard .nxas-rowact { justify-content: stretch; }
+  .nasx .nxas-tcard .nxas-rowact .nxas-btn:not(.ico) { flex: 1 1 auto; }
+  .nasx .nxas-tcard .nxas-ck { margin: -12px -10px -12px -12px; }
+  .nasx .nxas-tcard .nxas-pager { padding: 14px 2px 0; }
+  .nasx .nxas-tcard tbody tr.cur { border-radius: 18px 18px 0 0; border-bottom-color: transparent; }
+  .nasx .nxas-tcard tbody tr.nxas-inl { display: block; grid-column: 1 / -1; margin-top: -12px; padding: 0 8px 8px; border-top: 0; border-radius: 0 0 18px 18px; }
+  .nasx .nxas-tcard tr.nxas-inl > td { padding: 0; }
+  .nasx .nxas-tcard .nxas-inl .nxas-p { padding: 14px; }
+  .nasx .nxas-tcard .nxas-inl .nxas-pw { display: none; }
+}
+
+/* คอลัมน์ที่เปิดเพิ่มจากเมนู "คอลัมน์" — บรรทัด "ชื่อช่อง ค่า" ใต้ยี่ห้อ/รุ่น */
+.nxas-exs { display: flex; flex-wrap: wrap; gap: 2px 14px; margin-top: 4px; font-size: 13px; color: var(--nx-soft); }
+.nxas-exs span { overflow-wrap: anywhere; }
+.nxas-exs i { font-style: normal; color: var(--nx-muted); }
+.nasx .nxas-fix { color: var(--nx-warn); text-decoration: underline; text-underline-offset: 3px; }
+.nxas-line { display: block; }
+.nxas-sk-top { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; justify-content: space-between; }
+@media (prefers-reduced-motion: reduce) { .nxas-ovt svg, .nxas-mixbar s { transition: none; } }
+

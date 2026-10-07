@@ -92,7 +92,11 @@ function buildNetworkDetailData(f: AssetFormState, isRouter: boolean) {
   };
 }
 
-export function AddAssetDialog({ categoryCode, departments }: { categoryCode: string; departments: Dept[] }) {
+export function AddAssetDialog({ categoryCode, departments, triggerClassName }: {
+  categoryCode: string; departments: Dept[];
+  /** ส่งมา = ปุ่มเปิดเป็น <button> ธรรมดาด้วยคลาสนี้ (หน้าธีม nx ใช้ `nxas-btn pri`) แทนปุ่มกลางของธีมเดิม */
+  triggerClassName?: string;
+}) {
   const { isComputer, isMobile, showIp, showLogin, showHik } = assetFieldFlags(categoryCode);
   const isRouter = ["10", "11", "13"].includes(categoryCode);
   const hasNetSection = showIp || showLogin || showHik;
@@ -398,9 +402,13 @@ export function AddAssetDialog({ categoryCode, departments }: { categoryCode: st
 
   return (
     <>
-      <Button variant="primary" size="sm" className="gap-1.5 text-xs" onClick={() => setOpen(true)}>
-        <Plus className="h-3.5 w-3.5" /> เพิ่มอุปกรณ์
-      </Button>
+      {triggerClassName ? (
+        <button type="button" className={triggerClassName} onClick={() => setOpen(true)}><Plus aria-hidden="true" /> เพิ่มอุปกรณ์</button>
+      ) : (
+        <Button variant="primary" size="sm" className="gap-1.5 text-xs" onClick={() => setOpen(true)}>
+          <Plus className="h-3.5 w-3.5" /> เพิ่มอุปกรณ์
+        </Button>
+      )}
       <Dialog open={open} onOpenChange={(o) => { if (!pending) guardClose(o, (v) => { if (!v) cancelDialog(); }); }}>
         <DialogContent className="max-h-[85dvh] max-w-2xl overflow-y-auto">
           <DialogHeader><DialogTitle>เพิ่มอุปกรณ์ใหม่</DialogTitle></DialogHeader>

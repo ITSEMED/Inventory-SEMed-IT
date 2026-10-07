@@ -48,6 +48,7 @@ export function AssetActions({
   receiverNames = [],
   locations = [],
   compact = false,
+  nx = false,
   needsDisposal = false,
   openRepair = null,
 }: {
@@ -82,6 +83,11 @@ export function AssetActions({
    * `assets/item/[assetId]/page.tsx`)
    */
   compact?: boolean | "mobile";
+  /**
+   * ปุ่มหน้าตาธีม nx (คลาส `nxas-*` ใน nx-assets.css) — ใช้ในหน้ารายการทะเบียนอุปกรณ์ที่ย้ายเข้าธีมแล้ว
+   * เปลี่ยนเฉพาะหน้าตาของปุ่ม ไดอะล็อกและกติกาว่าสถานะไหนทำอะไรได้ยังเป็นชุดเดียวกัน
+   */
+  nx?: boolean;
 }) {
   const [open, setOpen] = useState<null | "issue" | "return" | "receive" | "lost" | "retire">(null);
   const [repairOpen, setRepairOpen] = useState(false);
@@ -306,9 +312,10 @@ export function AssetActions({
       // แต่บนจอมือถือความกว้างจำกัดกว่าจำนวนปุ่มเต็มชุดอยู่ดี (คืน/โอนให้คนอื่น/ส่งซ่อม/แจ้งชำรุด/
       // สูญหาย) ไม่ wrap แล้วโดน overflow-x-hidden ที่ (main)/layout.tsx ตัดทิ้งเงียบๆ ปุ่มท้ายแถว
       // กดไม่ได้เลยแม้จะยังมองเห็นบางส่วน (ผู้ใช้แจ้ง 2569-08-28 ที่หน้า /assets/item/[id])
-      <div className={cn("flex-wrap items-center gap-1.5", className)} onClick={(e) => e.stopPropagation()}>
+      <div className={nx ? (isCompact ? "nxas-rowact" : "nxas-pa") : cn("flex-wrap items-center gap-1.5", className)} onClick={(e) => e.stopPropagation()}>
         {leadKey && (() => {
           const a = META[leadKey];
+          if (nx) return <button type="button" className="nxas-btn" onClick={a.run} title={a.title}>{a.label}</button>;
           return (
             <Button type="button" variant={a.variant} size="sm" className="gap-1 text-xs" onClick={a.run} title={a.title}>
               <a.icon className="h-3.5 w-3.5" aria-hidden="true" /> {a.label}
@@ -320,6 +327,11 @@ export function AssetActions({
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 {/* type="button" ชัดเจน — <button> ที่ไม่ระบุ type คือ submit ถ้าวันหนึ่งปุ่มนี้ไปอยู่ในฟอร์ม */}
+                {nx ? (
+                  <button type="button" className="nxas-btn ico" aria-label={`การจัดการอื่นของอุปกรณ์ ${assetName}`} title={`การจัดการอื่นของอุปกรณ์ ${assetName}`}>
+                    <MoreHorizontal aria-hidden="true" />
+                  </button>
+                ) : (
                 <Button
                   type="button"
                   variant="ghost"
@@ -330,6 +342,7 @@ export function AssetActions({
                 >
                   <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
                 </Button>
+                )}
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
                 {restKeys.map((k) => {
@@ -338,7 +351,7 @@ export function AssetActions({
                     <DropdownMenuItem
                       key={k}
                       onSelect={a.run}
-                      className={a.danger ? "text-muted-foreground focus:text-destructive" : undefined}
+                      className={cn(nx && "min-h-11 text-sm", a.danger && "text-muted-foreground focus:text-destructive") || undefined}
                     >
                       <a.icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> {a.label}
                     </DropdownMenuItem>
@@ -349,6 +362,7 @@ export function AssetActions({
           )
           : restKeys.map((k) => {
             const a = META[k];
+            if (nx) return <button key={k} type="button" className={cn("nxas-btn", a.danger && "danger")} onClick={a.run} title={a.title}>{a.label}</button>;
             return (
               <Button
                 key={k}

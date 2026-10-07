@@ -179,3 +179,22 @@ export async function getCategoryAssets(code: string): Promise<{
   }));
   return { rows, departments, stats };
 }
+
+/**
+ * จำนวนอุปกรณ์ต่อหมวด (คีย์ = AssetCategory.code) — ใช้กับตัวเลขบนชิปหมวดของหน้ารายการในธีม nx
+ *
+ * นับสดจากฐานข้อมูล (ชิปหมวดของธีมเดิมไม่มีตัวเลข เพราะเคยเป็นเลขตายตัวจาก CLAUDE.md ที่ไม่ตรงของจริง)
+ * คืน object ธรรมดา ไม่มี Date/Map — ผ่าน unstable_cache ได้
+ */
+export const getAssetCategoryCounts = unstable_cache(
+  async (): Promise<Record<string, number>> => {
+    const [cats, groups] = await Promise.all([
+      prisma.assetCategory.findMany({ select: { id: true, code: true } }),
+      prisma.asset.groupBy({ by: ["categoryId"], _count: { _all: true } }),
+    ]);
+    const byId = new Map(groups.map((g) => [g.categoryId, g._count._all]));
+    return Object.fromEntries(cats.map((c) => [c.code, byId.get(c.id) ?? 0]));
+  },
+  ["asset-category-counts"],
+  { revalidate: 60, tags: [PAGE_CACHE_TAGS.assets] }
+);

@@ -1,0 +1,84 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import type { AssetRow } from "./asset-list-table";
+import { buildMix, careItems, commonSiteOf, detailLines, filterRows, matchMix, MIX_OTHER, panelFacts, sortRows, warrantyInfo, whoWhere } from "./asset-list-nx.pure";
+
+const NOW = Date.parse("2026-10-07T05:00:00Z");
+const row = (p: Partial<AssetRow>): AssetRow => ({
+  id: 1, assetId: "11001001", itemType: null, deviceName: null, brand: null, series: null, serialNo: null, location: null,
+  status: "active", warrantyEnd: null, assignedDate: null, purchasePrice: null, remark: null, assignedEmployee: null, department: null, ...p,
+});
+const NO_FILTER = { q: "", st: "", type: "", care: "", dept: "", site: "", brand: "" };
+
+test("อยู่กับใคร / ที่ไหน: มีคนถือขึ้นชื่อคน ไม่มีขึ้นที่ตั้ง ไม่มีทั้งคู่ขึ้นแผนก", () => {
+  const held = whoWhere(row({ assignedEmployee: { fullName: "สมชาย ใจดี", nickname: "ชาย" }, location: "อาคาร 115 ชั้น 3", department: { name: "บัญชี" } }), null);
+  assert.equal(held.kind, "user");
+  assert.match(held.main, /สมชาย/);
+  assert.equal(held.sub, "อาคาร 115 ชั้น 3 · บัญชี");
+
+  const fixed = whoWhere(row({ location: "ห้องตรวจ 2", department: { name: "รังสีวิทยา" } }), null);
+  assert.deepEqual(fixed, { main: "ห้องตรวจ 2", kind: "place", sub: "รังสีวิทยา" });
+
+  assert.equal(whoWhere(row({ department: { name: "ทะเบียน" } }), null).main, "ทะเบียน");
+  assert.equal(whoWhere(row({}), null).kind, "none");
+});
+
+test("สาขาขึ้นเฉพาะแถวที่ไม่ได้อยู่สาขาหลักของหมวด", () => {
+  const rows = [row({ siteName: "โรงพยาบาล" }), row({ siteName: "โรงพยาบาล" }), row({ siteName: "คลินิกนวนคร" })];
+  const common = commonSiteOf(rows);
+  assert.equal(common, "โรงพยาบาล");
+  assert.equal(whoWhere(row({ location: "ชั้น 1", siteName: "โรงพยาบาล" }), common).sub, "");
+  assert.equal(whoWhere(row({ location: "ชั้น 1", siteName: "คลินิกนวนคร" }), common).sub, "คลินิกนวนคร");
+});
+
+test("ประกัน: ไม่ระบุ / หมดแล้ว / เหลือไม่เกิน 30 วัน / ยังอีกนาน", () => {
+  assert.deepEqual(warrantyInfo(row({}), NOW), { text: "ไม่ระบุ", late: false, known: false });
+  assert.equal(warrantyInfo(row({ warrantyEnd: "2025-03-21" }), NOW).late, true);
+  assert.match(warrantyInfo(row({ warrantyEnd: "2025-03-21" }), NOW).text, /^หมด /);
+  assert.equal(warrantyInfo(row({ warrantyEnd: "2026-10-20" }), NOW).text, "เหลือ 13 วัน");
+  assert.equal(warrantyInfo(row({ warrantyEnd: "2029-01-31" }), NOW).late, false);
+});
+
+test("เรียงตามชื่อ: เครื่องที่ยังไม่ตั้งชื่ออยู่ท้ายทั้งสองทิศ และ PC-2 มาก่อน PC-10", () => {
+  const rows = [row({ assetId: "A1" }), row({ assetId: "A2", deviceName: "PC-10" }), row({ assetId: "A3", deviceName: "PC-2" })];
+  assert.deepEqual(sortRows(rows, "name", 1, null).map((r) => r.assetId), ["A3", "A2", "A1"]);
+  assert.deepEqual(sortRows(rows, "name", -1, null).map((r) => r.assetId), ["A2", "A3", "A1"]);
+});
+
+test("แถบสัดส่วน: เกิน 6 กลุ่มรวมที่เหลือเป็น อื่น ๆ และยอดรวมเท่าจำนวนแถว", () => {
+  const types = ["ก", "ก", "ก", "ข", "ข", "ค", "ง", "จ", "ฉ", "ช"];
+  const rows = types.map((t, i) => row({ id: i, itemType: t }));
+  const mix = buildMix(rows, "generic");
+  assert.equal(mix.length, 6);
+  assert.equal(mix.at(-1)!.key, MIX_OTHER);
+  assert.equal(mix.reduce((s, m) => s + m.count, 0), rows.length);
+  assert.equal(rows.filter((r) => matchMix("generic", r, MIX_OTHER, mix)).length, mix.at(-1)!.count);
+  assert.equal(buildMix(rows.slice(0, 6), "generic").some((m) => m.key === MIX_OTHER), false);
+});
+
+test("คอมพิวเตอร์: SERVER แสดงเป็น Server และคอลัมน์รายละเอียดเป็นระบบปฏิบัติการ + EDR", () => {
+  assert.equal(buildMix([row({ deviceType: "SERVER" })], "computer")[0].key, "Server");
+  assert.deepEqual(detailLines("computer", row({ osLicenseType: "HOME_OEM", edrInstalled: false }), NOW),
+    [{ text: "Windows Home (OEM)", tone: "" }, { text: "ไม่มี EDR", tone: "warn" }]);
+  assert.equal(detailLines("generic", row({ deviceName: "ปริ้นเตอร์หน้าห้อง", serialNo: "SN1" }), NOW).some((l) => l.text === "ปริ้นเตอร์หน้าห้อง"), false);
+});
+
+test("กรอง: ช่องต้องดูแลใช้กฎเดิมของหมวด และค้นหาเจอจากที่ตั้ง", () => {
+  const rows = [
+    row({ id: 1, assetId: "A1", edrInstalled: false, location: "ห้องประชุมใหญ่" }),
+    row({ id: 2, assetId: "A2", edrInstalled: true, warrantyEnd: "2020-01-01" }),
+  ];
+  const mix = buildMix(rows, "computer");
+  assert.deepEqual(filterRows(rows, { ...NO_FILTER, care: "noEdr" }, "computer", NOW, mix).map((r) => r.assetId), ["A1"]);
+  assert.deepEqual(filterRows(rows, { ...NO_FILTER, care: "warrantyExpired" }, "computer", NOW, mix).map((r) => r.assetId), ["A2"]);
+  assert.deepEqual(filterRows(rows, { ...NO_FILTER, q: "ประชุม" }, "computer", NOW, mix).map((r) => r.assetId), ["A1"]);
+  assert.equal(careItems("computer").find((c) => c.key === "unassigned")!.label, "ไม่มีผู้ถือครอง");
+  assert.equal(careItems("network").some((c) => c.key === "unassigned"), false);
+});
+
+test("แผงเครื่อง: ช่องที่ไม่มีค่าไม่ขึ้น และมีประกันกับประวัติซ่อมเสมอ", () => {
+  const facts = panelFacts("computer", row({ cpu: "i5", deviceType: "PC" }), NOW).map((f) => f.label);
+  assert.ok(facts.includes("CPU"));
+  assert.ok(!facts.includes("RAM"));
+  assert.ok(facts.includes("ประกัน") && facts.includes("ประวัติซ่อม"));
+});
