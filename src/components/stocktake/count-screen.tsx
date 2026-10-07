@@ -146,12 +146,21 @@ export function CountScreen({
         (decoded) => { if (!cancelled) handleResolved(decoded, "scan"); },
         () => {}
       )
-      .then(() => { if (!cancelled) setCameraStatus("scanning"); })
+      .then(() => {
+        // สลับโหมด/ออกจากหน้าไปแล้วระหว่างที่กล้องยังเปิดไม่เสร็จ — ปิดกล้องตรงนี้ ไม่งั้นกล้องค้างเปิด
+        if (cancelled) { scanner.stop().then(() => scanner.clear()).catch(() => {}); return; }
+        setCameraStatus("scanning");
+      })
       .catch(() => { if (!cancelled) setCameraStatus("error"); });
 
     return () => {
       cancelled = true;
-      scanner.stop().then(() => scanner.clear()).catch(() => {});
+      // stop() โยน error แบบ synchronous เมื่อกล้องไม่ได้ทำงานอยู่ (เปิดกล้องไม่ได้ หรือยังเปิดไม่เสร็จ) — ไม่ใช่ promise ที่ reject
+      // ถ้าไม่ดักตรงนี้ cleanup จะล้มและทั้งหน้ากลายเป็นหน้าข้อผิดพลาดตอนสลับไป "ค้นจากทะเบียน" (เจอบน production 2569-10-07)
+      try {
+        if (scanner.isScanning) scanner.stop().then(() => scanner.clear()).catch(() => {});
+        else scanner.clear();
+      } catch { /* กล้องยังไม่เริ่ม ไม่มีอะไรให้ปิด */ }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode, sessionOpen]);
