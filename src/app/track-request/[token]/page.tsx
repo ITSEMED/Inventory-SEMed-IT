@@ -50,7 +50,7 @@ export default async function TrackRequestStatusPage({ params }: { params: Promi
     : null;
 
   return (
-    <PublicShell width="2xl">
+    <PublicShell width="2xl" service="procurement">
       <div className="mb-8 flex flex-col items-center gap-4">
         <div className="relative flex h-16 w-16 items-center justify-center rounded-2xl border border-primary/25 bg-primary/10">
           <div className="absolute inset-0 rounded-2xl bg-primary/15 blur-md" />

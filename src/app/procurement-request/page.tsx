@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { PublicShell } from "@/components/public/public-shell";
 import { PublicFooter } from "@/components/public/public-footer";
 import { ServiceHero } from "@/components/public/service-hero";
+import { AfterSubmit } from "@/components/public/after-submit";
 import { ServicePanel } from "@/components/public/service-panel";
 import { PUBLIC_SERVICES } from "@/lib/public-services";
 import { ProcurementRequestForm } from "./procurement-request-form";
@@ -41,7 +42,7 @@ export default async function ProcurementRequestPage() {
   }));
 
   return (
-    <PublicShell width="2xl" accentVar={SERVICE.skin.varRef}>
+    <PublicShell width="form" accentVar={SERVICE.skin.varRef}>
       <ServiceHero
         service="procurement"
         variant="form"
@@ -49,7 +50,11 @@ export default async function ProcurementRequestPage() {
         subtitle="กรอกขอเบิกอุปกรณ์ออนไลน์ ให้ฝ่าย IT ตรวจสอบและจ่ายให้"
       />
 
-      <ServicePanel service="procurement">
+      <ServicePanel service="procurement" aside={<AfterSubmit steps={[
+        <>ได้ <b>รหัสติดตาม 8 ตัว</b> ทันที ใช้ดูสถานะได้โดยไม่ต้องเข้าสู่ระบบ</>,
+        <>ฝ่าย IT <b>ตรวจสอบรายการ</b> แล้วจ่ายให้</>,
+        <>เปิดดูสถานะของแต่ละรายการได้ที่หน้าติดตาม</>,
+      ]} />}>
         <ProcurementRequestForm departments={departments} stockItems={stockItems} employees={employees} />
       </ServicePanel>
 

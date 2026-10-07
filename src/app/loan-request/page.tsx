@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { PublicShell } from "@/components/public/public-shell";
 import { PublicFooter } from "@/components/public/public-footer";
 import { ServiceHero } from "@/components/public/service-hero";
+import { AfterSubmit } from "@/components/public/after-submit";
 import { ServicePanel } from "@/components/public/service-panel";
 import { PUBLIC_SERVICES } from "@/lib/public-services";
 import { getLoanableAssetsWithBookings } from "@/lib/queries/loan-conflicts";
@@ -51,7 +52,7 @@ export default async function LoanRequestPage() {
   }));
 
   return (
-    <PublicShell width="2xl" accentVar={SERVICE.skin.varRef}>
+    <PublicShell width="form" accentVar={SERVICE.skin.varRef}>
       <ServiceHero
         service="loan"
         variant="form"
@@ -59,7 +60,11 @@ export default async function LoanRequestPage() {
         subtitle="เลือกเครื่อง ระบุวันที่ใช้-คืน แล้วรอ IT อนุมัติ"
       />
 
-      <ServicePanel service="loan">
+      <ServicePanel service="loan" aside={<AfterSubmit steps={[
+        <>ได้ <b>รหัสติดตาม 8 ตัว</b> ทันที ใช้ดูสถานะได้โดยไม่ต้องเข้าสู่ระบบ</>,
+        <>รอฝ่าย IT <b>ตรวจสอบและอนุมัติ</b></>,
+        <>เปิดดูสถานะของทุกเครื่องในคำขอได้ที่หน้าติดตาม</>,
+      ]} />}>
         <LoanRequestForm assets={assets} departments={departments} employees={employees} />
       </ServicePanel>
 

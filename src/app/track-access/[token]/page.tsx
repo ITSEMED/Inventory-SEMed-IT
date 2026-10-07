@@ -29,7 +29,7 @@ export default async function TrackAccessStatusPage({ params }: { params: Promis
     : null;
 
   return (
-    <PublicShell width="2xl">
+    <PublicShell width="2xl" service="access">
       <div className="mb-8 flex flex-col items-center gap-4">
         <div className="relative flex h-16 w-16 items-center justify-center rounded-2xl border border-sky/25 bg-sky/10">
           <div className="absolute inset-0 rounded-2xl bg-sky/15 blur-md" />

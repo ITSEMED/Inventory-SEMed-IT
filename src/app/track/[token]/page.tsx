@@ -109,7 +109,7 @@ export default async function TrackPage({
   }));
 
   return (
-    <PublicShell width="2xl">
+    <PublicShell width="2xl" service="repair">
       {/* Logo / header */}
       <div className="mb-8 flex flex-col items-center gap-4">
         <div className="relative flex h-16 w-16 items-center justify-center rounded-2xl border border-primary/25 bg-primary/10">

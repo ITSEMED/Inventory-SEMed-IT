@@ -7,9 +7,9 @@ import { getDepartments } from "@/lib/lookups";
 import { PublicShell } from "@/components/public/public-shell";
 import { PublicFooter } from "@/components/public/public-footer";
 import { ServiceHero } from "@/components/public/service-hero";
+import { AfterSubmit } from "@/components/public/after-submit";
 import { ServicePanel } from "@/components/public/service-panel";
 import { PUBLIC_SERVICES, type ServiceKey } from "@/lib/public-services";
-import type { Priority } from "@/lib/stream-config";
 import { resolveScannedDevice } from "@/lib/pm/scanned-device";
 
 export const dynamic = "force-dynamic";
@@ -98,13 +98,17 @@ export default async function ReportIssuePage({ searchParams }: { searchParams: 
   }));
 
   return (
-    <PublicShell width="2xl" accentVar={SERVICE.skin.varRef}>
+    <PublicShell width="form" accentVar={SERVICE.skin.varRef}>
       <ServiceHero service={serviceKey} variant="form" title={heroTitle} subtitle={heroSubtitle} />
 
-      <ServicePanel service={serviceKey}>
+      <ServicePanel service={serviceKey} aside={<AfterSubmit steps={[
+        <>ได้ <b>รหัสติดตาม 8 ตัว</b> ทันที ใช้ดูสถานะได้โดยไม่ต้องเข้าสู่ระบบ</>,
+        <>{responderLabel}ตอบรับเร็วที่สุด <b>ภายใน {fmtMinutes(stream.sla.respondMinutes.high)}</b> ในเวลาทำการ</>,
+        <>เปิดดูความคืบหน้าและข้อความจาก{responderLabel}ได้ที่หน้าติดตาม</>,
+      ]} />}>
         <ReportForm
           departments={departments} sites={sites} fields={fieldDTO} maxFiles={cfg.maxFiles}
-          priorityLabels={cfg.priorityLabels} slaNote={slaNote} employees={employees}
+          priorityLabels={cfg.priorityLabels} slaNote={slaNote} responderLabel={responderLabel} employees={employees}
           streamCode={stream.code}
           // ผูกเครื่องได้เฉพาะคำร้อง IT (HIS/CRM เป็นงานระบบ ไม่เกี่ยวกับตัวเครื่อง)
           scannedDevice={isItSupport && scannedDevice ? { token: scannedDevice.token, label: scannedDevice.label } : null}

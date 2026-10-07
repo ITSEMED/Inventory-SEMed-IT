@@ -5,6 +5,7 @@ import { getDesignWorkTypes } from "@/lib/design/work-types-server";
 import { PublicShell } from "@/components/public/public-shell";
 import { PublicFooter } from "@/components/public/public-footer";
 import { ServiceHero } from "@/components/public/service-hero";
+import { AfterSubmit } from "@/components/public/after-submit";
 import { ServicePanel } from "@/components/public/service-panel";
 import { PUBLIC_SERVICES } from "@/lib/public-services";
 
@@ -34,10 +35,14 @@ export default async function DesignRequestPage() {
   const subtitle = workTypes.filter((w) => w !== "อื่นๆ").slice(0, 4).join(" · ") || "งานออกแบบและสื่อประชาสัมพันธ์";
 
   return (
-    <PublicShell width="2xl" accentVar={SERVICE.skin.varRef}>
+    <PublicShell width="form" accentVar={SERVICE.skin.varRef}>
       <ServiceHero service="design" variant="form" title="แจ้งงานสั่งทำกราฟิก" subtitle={subtitle} />
 
-      <ServicePanel service="design">
+      <ServicePanel service="design" aside={<AfterSubmit steps={[
+        <>ได้ <b>รหัสติดตาม 8 ตัว</b> ทันที ใช้ดูสถานะได้โดยไม่ต้องเข้าสู่ระบบ</>,
+        <>ฝ่ายกราฟิกติดต่อกลับเพื่อ <b>ยืนยันวันส่งงาน</b></>,
+        <>เปิดดูความคืบหน้าของงานได้ที่หน้าติดตาม</>,
+      ]} />}>
         <DesignRequestForm departments={departments} employees={employees} workTypes={workTypes} />
       </ServicePanel>
 

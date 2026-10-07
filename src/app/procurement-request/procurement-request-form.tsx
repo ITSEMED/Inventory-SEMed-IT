@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { AlertCircle, Loader2, Copy, Check, Camera } from "lucide-react";
-import { ServiceSuccessIcon } from "@/components/public/service-success-panel";
+import { AlertCircle } from "lucide-react";
+import { ServiceDone } from "@/components/public/service-done";
+import { FormSubmitBar, SERVICE_FORM_ID } from "@/components/public/form-submit-bar";
 import { cn } from "@/lib/utils";
 import { Select } from "@/components/ui/select";
 import { Field } from "@/components/ui/field";
@@ -13,7 +14,6 @@ import { DatePicker } from "@/components/ui/date-picker";
 import { type PickItem } from "@/components/procurement/stock-item-picker";
 import { ItemRowsEditor, blankItemRow, type ProcItemDraft } from "@/app/(main)/procurement/item-rows-editor";
 import { validateItems } from "@/lib/procurement";
-import { formatTrackToken } from "@/lib/track-token";
 import { usePageExitGuard } from "@/hooks/use-page-exit-guard";
 import { departmentLabel, departmentIdForEmployee, DEPARTMENT_PLACEHOLDER, type DepartmentOption, type EmployeeOption } from "@/lib/public-form-options";
 
@@ -60,13 +60,10 @@ export function ProcurementRequestForm({ departments, stockItems, employees }: {
   const [submitError, setSubmitError] = useState("");
   const [requestNo, setRequestNo] = useState<string | null>(null);
   const [trackToken, setTrackToken] = useState("");
-  const [copied, setCopied] = useState<"no" | "code" | null>(null);
-  const successHeadingRef = useRef<HTMLHeadingElement>(null);
 
-  // ย้ายโฟกัสไปหัวข้อผลลัพธ์ตอนส่งสำเร็จ — ไม่งั้นเลขคำร้อง+รหัสติดตามเงียบสำหรับ screen reader
-  useEffect(() => {
-    if (requestNo) successHeadingRef.current?.focus();
-  }, [requestNo]);
+
+
+
 
   // กู้ draft ตอน mount (ข้อความเท่านั้น) — ทำใน effect ไม่ใช่ lazy init กัน render แรกตรงกับฝั่ง server
   useEffect(() => {
@@ -162,15 +159,6 @@ export function ProcurementRequestForm({ departments, stockItems, employees }: {
     }
   }
 
-  async function copy(text: string, which: "no" | "code") {
-    if (!text) return;
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopied(which);
-      setTimeout(() => setCopied(null), 1500);
-    } catch { /* ignore */ }
-  }
-
   /** ขอเพิ่มอีกรายการได้จากหน้าเดิม โดยไม่ต้องย้อนกลับ /service เอง */
   function resetForm() {
     setReporterName(""); setRequesterEmployeeId(null); setDepartmentId("");
@@ -181,57 +169,20 @@ export function ProcurementRequestForm({ departments, stockItems, employees }: {
 
   if (requestNo) {
     return (
-      <div role="status" aria-live="polite" className="flex flex-col items-center gap-5 py-6 text-center">
-        <ServiceSuccessIcon service="procurement" />
-        <div>
-          <h2 ref={successHeadingRef} tabIndex={-1} className="font-manrope text-lg font-semibold text-foreground outline-none">ส่งคำร้องเรียบร้อยแล้ว</h2>
-          <p className="mt-1 text-sm text-muted-foreground">ฝ่าย IT จะตรวจสอบและดำเนินการต่อไป</p>
-        </div>
-
-        <div className="w-full max-w-sm space-y-2">
-          <div className="flex items-center justify-between gap-2 rounded-xl border border-border bg-muted/20 px-4 py-2.5">
-            <span className="text-xs text-muted-foreground">เลขที่คำร้อง</span>
-            <span className="flex items-center gap-1.5">
-              <span className="font-mono text-sm font-semibold text-foreground">{requestNo}</span>
-              <button type="button" onClick={() => copy(requestNo, "no")} aria-label="คัดลอกเลขที่คำร้อง" className="flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--svc)/0.4)]">
-                {copied === "no" ? <Check className="h-3.5 w-3.5 text-[hsl(var(--svc))]" /> : <Copy className="h-3.5 w-3.5" />}
-              </button>
-            </span>
-          </div>
-
-          {trackToken && (
-            <div className="flex items-center justify-between gap-2 rounded-xl border border-[hsl(var(--svc)/0.3)] bg-[hsl(var(--svc)/0.06)] px-4 py-2.5">
-              <span className="text-xs text-muted-foreground">รหัสติดตาม</span>
-              <span className="flex items-center gap-1.5">
-                <span className="font-mono text-base font-bold tracking-widest text-[hsl(var(--svc))]">{formatTrackToken(trackToken)}</span>
-                <button type="button" onClick={() => copy(trackToken, "code")} aria-label="คัดลอกรหัสติดตาม" className="flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--svc)/0.4)]">
-                  {copied === "code" ? <Check className="h-3.5 w-3.5 text-[hsl(var(--svc))]" /> : <Copy className="h-3.5 w-3.5" />}
-                </button>
-              </span>
-            </div>
-          )}
-        </div>
-
-        <div className="flex items-start gap-2.5 rounded-xl border border-warm/25 bg-warm/[0.08] px-4 py-3 text-left text-xs leading-relaxed text-warm">
-          <Camera className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-          <span><b>แคปหน้าจอเก็บรหัสติดตามไว้</b> ใช้เปิดดูสถานะได้ตลอดโดยไม่ต้องเข้าสู่ระบบ</span>
-        </div>
-
-        {trackToken && (
-          <a href={`/track-request/${trackToken}`} target="_blank" rel="noopener noreferrer" className="mt-1 flex items-center gap-1.5 rounded-xl border border-[hsl(var(--svc)/0.3)] bg-[hsl(var(--svc)/0.1)] px-4 py-2.5 text-sm font-medium text-[hsl(var(--svc))] transition-colors hover:bg-[hsl(var(--svc)/0.15)]">
-            ติดตามสถานะคำร้อง
-          </a>
-        )}
-
-        <button type="button" onClick={resetForm} className="mt-1 text-sm font-medium text-muted-foreground underline-offset-2 transition-colors hover:text-foreground hover:underline">
-          ขอเพิ่มอีกรายการ →
-        </button>
-      </div>
+      <ServiceDone
+        heading="ส่งคำร้องแล้ว"
+        sub="ฝ่าย IT จะตรวจสอบและดำเนินการต่อไป"
+        trackToken={trackToken}
+        requestNo={requestNo}
+        keepNote={<><b>แคปหน้าจอนี้เก็บไว้</b> ถ้าทำรหัสหาย แจ้งเลขที่คำร้องกับฝ่าย IT ทางไลน์ได้</>}
+        trackHref={trackToken ? `/track-request/${trackToken}` : undefined}
+        again={{ label: "ขอเพิ่มอีกรายการ", onClick: resetForm }}
+      />
     );
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-5" noValidate>
+    <form id={SERVICE_FORM_ID} onSubmit={handleSubmit} className="space-y-5" noValidate>
       <input type="text" name="website" value={honeypot} onChange={(e) => setHoneypot(e.target.value)} className="absolute -left-[9999px] h-0 w-0 opacity-0" tabIndex={-1} autoComplete="off" aria-hidden />
 
       <FormErrorSummary ref={summaryRef} errors={errors} idPrefix="" />
@@ -280,9 +231,7 @@ export function ProcurementRequestForm({ departments, stockItems, employees }: {
         </div>
       )}
 
-      <button type="submit" disabled={loading} className="flex w-full items-center justify-center gap-2 rounded-xl bg-[hsl(var(--svc))] py-3.5 text-base font-semibold tracking-tight text-[hsl(var(--svc-ink))] transition-[filter] hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60 glow-primary">
-        {loading && <Loader2 className="h-4 w-4 animate-spin" />}{loading ? "กำลังส่ง…" : "ส่งคำร้อง"}
-      </button>
+      <FormSubmitBar label="ส่งคำร้อง" loading={loading} />
       {guardDialog}
     </form>
   );

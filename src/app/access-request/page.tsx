@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { PublicShell } from "@/components/public/public-shell";
 import { PublicFooter } from "@/components/public/public-footer";
 import { ServiceHero } from "@/components/public/service-hero";
+import { AfterSubmit } from "@/components/public/after-submit";
 import { ServicePanel } from "@/components/public/service-panel";
 import { PUBLIC_SERVICES } from "@/lib/public-services";
 import { AccessRequestForm } from "./access-request-form";
@@ -30,7 +31,7 @@ export default async function AccessRequestPage() {
   ]);
 
   return (
-    <PublicShell width="2xl" accentVar={SERVICE.skin.varRef}>
+    <PublicShell width="form" accentVar={SERVICE.skin.varRef}>
       <ServiceHero
         service="access"
         variant="form"
@@ -38,7 +39,11 @@ export default async function AccessRequestPage() {
         subtitle="FM-IT-01 / FM-IT-09 · ส่งให้ฝ่าย IT ตรวจสอบและดำเนินสายอนุมัติต่อ"
       />
 
-      <ServicePanel service="access">
+      <ServicePanel service="access" aside={<AfterSubmit steps={[
+        <>ได้ <b>รหัสติดตาม 8 ตัว</b> ทันที ใช้ดูสถานะได้โดยไม่ต้องเข้าสู่ระบบ</>,
+        <>ฝ่าย IT ตรวจสอบแล้วส่งเข้า <b>สายอนุมัติ</b></>,
+        <>เปิดดูว่าคำขออยู่ที่ขั้นไหนได้ที่หน้าติดตาม</>,
+      ]} />}>
         <AccessRequestForm departments={departments} systemOptions={systemOptions} jobTitleOptions={positions.map((p) => p.name)} />
       </ServicePanel>
 

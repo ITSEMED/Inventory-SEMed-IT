@@ -1,18 +1,18 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { AlertCircle, Loader2, Copy, Check, Camera, UserRound, ListChecks, PenLine } from "lucide-react";
-import { ServiceSuccessIcon } from "@/components/public/service-success-panel";
+import { AlertCircle, Check, UserRound, ListChecks, PenLine } from "lucide-react";
+import { ServiceDone } from "@/components/public/service-done";
+import { FormSubmitBar, SERVICE_FORM_ID } from "@/components/public/form-submit-bar";
 import { cn } from "@/lib/utils";
 import { Select } from "@/components/ui/select";
 import { Field } from "@/components/ui/field";
-import { RequiredProgress } from "@/components/public/required-progress";
+
 import { FormErrorSummary } from "@/components/ui/form-error-summary";
 import { focusFirstError } from "@/lib/focus-first-error";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Combobox } from "@/components/ui/combobox";
-import { formatTrackToken } from "@/lib/track-token";
 import { usePageExitGuard } from "@/hooks/use-page-exit-guard";
 import { departmentLabel, DEPARTMENT_PLACEHOLDER, TITLE_PREFIXES, type DepartmentOption } from "@/lib/public-form-options";
 import { accessRequestKindLabel } from "@/lib/access-request-flow";
@@ -48,10 +48,6 @@ export function AccessRequestForm({ departments, systemOptions, jobTitleOptions 
 
   const relevantSystems = systemOptions.filter((s) => (kind === "grant" ? s.forGrant : s.forModify));
   const otherOption = relevantSystems.find((s) => s.isOther);
-
-  useEffect(() => {
-    if (requestNo) successHeadingRef.current?.focus();
-  }, [requestNo]);
 
   useEffect(() => {
     try {
@@ -156,15 +152,6 @@ export function AccessRequestForm({ departments, systemOptions, jobTitleOptions 
     }
   }
 
-  async function copy(text: string, which: "no" | "code") {
-    if (!text) return;
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopied(which);
-      setTimeout(() => setCopied(null), 1500);
-    } catch { /* ignore */ }
-  }
-
   function resetForm() {
     setKind("grant");
     setTitlePrefix("นาย"); setFirstName(""); setLastName(""); setJobTitle(""); setDepartmentId("");
@@ -176,62 +163,27 @@ export function AccessRequestForm({ departments, systemOptions, jobTitleOptions 
 
   if (requestNo) {
     return (
-      <div role="status" aria-live="polite" className="flex flex-col items-center gap-5 py-6 text-center">
-        <ServiceSuccessIcon service="access" />
-        <div>
-          <h2 ref={successHeadingRef} tabIndex={-1} className="font-manrope text-lg font-semibold text-foreground outline-none">ส่งคำขอเรียบร้อยแล้ว</h2>
-          <p className="mt-1 text-sm text-muted-foreground">ฝ่าย IT จะตรวจสอบและดำเนินสายอนุมัติต่อไป</p>
-        </div>
-
-        <div className="w-full max-w-sm space-y-2">
-          <div className="flex items-center justify-between gap-2 rounded-xl border border-border bg-muted/20 px-4 py-2.5">
-            <span className="text-xs text-muted-foreground">เลขที่คำขอ</span>
-            <span className="flex items-center gap-1.5">
-              <span className="font-mono text-sm font-semibold text-foreground">{requestNo}</span>
-              <button type="button" onClick={() => copy(requestNo, "no")} aria-label="คัดลอกเลขที่คำขอ" className="flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--svc)/0.4)]">
-                {copied === "no" ? <Check className="h-3.5 w-3.5 text-[hsl(var(--svc))]" /> : <Copy className="h-3.5 w-3.5" />}
-              </button>
-            </span>
-          </div>
-
-          {trackToken && (
-            <div className="flex items-center justify-between gap-2 rounded-xl border border-sky/30 bg-sky/[0.06] px-4 py-2.5">
-              <span className="text-xs text-muted-foreground">รหัสติดตาม</span>
-              <span className="flex items-center gap-1.5">
-                <span className="font-mono text-base font-bold tracking-widest text-sky">{formatTrackToken(trackToken)}</span>
-                <button type="button" onClick={() => copy(trackToken, "code")} aria-label="คัดลอกรหัสติดตาม" className="flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--svc)/0.4)]">
-                  {copied === "code" ? <Check className="h-3.5 w-3.5 text-[hsl(var(--svc))]" /> : <Copy className="h-3.5 w-3.5" />}
-                </button>
-              </span>
-            </div>
-          )}
-        </div>
-
-        <div className="flex items-start gap-2.5 rounded-xl border border-warm/25 bg-warm/[0.08] px-4 py-3 text-left text-xs leading-relaxed text-warm">
-          <Camera className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-          <span><b>แคปหน้าจอเก็บรหัสติดตามไว้</b> ใช้เปิดดูสถานะได้ตลอดโดยไม่ต้องเข้าสู่ระบบ</span>
-        </div>
-
-        {trackToken && (
-          <a href={`/track-access/${trackToken}`} target="_blank" rel="noopener noreferrer" className="mt-1 flex items-center gap-1.5 rounded-xl border border-sky/30 bg-sky/10 px-4 py-2.5 text-sm font-medium text-sky transition-colors hover:bg-sky/15">
-            ติดตามสถานะคำขอ
-          </a>
-        )}
-
-        <button type="button" onClick={resetForm} className="mt-1 text-sm font-medium text-muted-foreground underline-offset-2 transition-colors hover:text-foreground hover:underline">
-          ยื่นคำขออีกใบ →
-        </button>
-      </div>
+      <ServiceDone
+        heading="ส่งคำขอแล้ว"
+        sub="ฝ่าย IT จะตรวจสอบและดำเนินสายอนุมัติต่อไป"
+        trackToken={trackToken}
+        requestNo={requestNo}
+        requestNoLabel="เลขที่คำขอ"
+        keepNote={<><b>แคปหน้าจอนี้เก็บไว้</b> ถ้าทำรหัสหาย แจ้งเลขที่คำขอกับฝ่าย IT ทางไลน์ได้</>}
+        trackHref={trackToken ? `/track-access/${trackToken}` : undefined}
+        trackCta="ดูสถานะคำขอ"
+        again={{ label: "ยื่นคำขออีกใบ", onClick: resetForm }}
+      />
     );
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-7" noValidate>
+    <form id={SERVICE_FORM_ID} onSubmit={handleSubmit} className="space-y-7" noValidate>
       <input type="text" name="website" value={honeypot} onChange={(e) => setHoneypot(e.target.value)} className="absolute -left-[9999px] h-0 w-0 opacity-0" tabIndex={-1} autoComplete="off" aria-hidden />
 
       {/* นับช่องที่จำเป็นตามประเภทคำขอ: ชื่อ/นามสกุล/แผนก/ระบบ/เลขบัตร/ลายเซ็น + 1 ช่องเฉพาะประเภท
           (grant=ชื่อผู้ใช้ที่ต้องการ, modify=วัตถุประสงค์) + ชื่อระบบอื่น ๆ เมื่อติ๊กตัวเลือกนั้น */}
-      <RequiredProgress total={7 + (otherOption && systemIds.has(otherOption.id) ? 1 : 0)} missing={Object.keys(validate()).length} />
+
       <FormErrorSummary ref={summaryRef} errors={errors} idPrefix="" />
 
       <div className="reveal-up" style={{ animationDelay: "0ms" }}>
@@ -403,9 +355,9 @@ export function AccessRequestForm({ departments, systemOptions, jobTitleOptions 
         </div>
       )}
 
-      <button type="submit" disabled={loading} className="flex w-full items-center justify-center gap-2 rounded-xl bg-[hsl(var(--svc))] py-3.5 text-base font-semibold tracking-tight text-[hsl(var(--svc-ink))] transition-[filter] hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60 glow-primary">
-        {loading && <Loader2 className="h-4 w-4 animate-spin" />}{loading ? "กำลังส่ง…" : "ส่งคำขอ"}
-      </button>
+      {/* นับช่องที่จำเป็นตามประเภทคำขอ: 7 ช่อง + ชื่อระบบอื่น ๆ เมื่อติ๊ก "อื่น ๆ" */}
+      <FormSubmitBar label="ส่งคำขอ" loading={loading}
+        total={7 + (otherOption && systemIds.has(otherOption.id) ? 1 : 0)} missing={Object.keys(validate()).length} />
       {guardDialog}
     </form>
   );

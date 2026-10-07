@@ -1,13 +1,11 @@
 "use client";
 
-import { useEffect, useRef } from "react";
-import { ServiceSuccessIcon } from "@/components/public/service-success-panel";
+import { ServiceDone } from "@/components/public/service-done";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Combobox } from "@/components/ui/combobox";
 import { Field } from "@/components/ui/field";
-import { formatTrackToken } from "@/lib/track-token";
 import { usePageExitGuard } from "@/hooks/use-page-exit-guard";
 import type { EmployeeOption } from "@/lib/public-form-options";
 import { cn } from "@/lib/utils";
@@ -60,11 +58,7 @@ export function ImprovementIdeaForm({
   onSubmit: () => void;
   onReset: () => void;
 }) {
-  const successHeadingRef = useRef<HTMLHeadingElement>(null);
 
-  useEffect(() => {
-    if (result) successHeadingRef.current?.focus();
-  }, [result]);
 
   const dirty = !result && step > 0 && (!!systemTag || !!title.trim() || !!description.trim() || !!frequency.trim() || !!workaround.trim());
   const guardDialog = usePageExitGuard(dirty);
@@ -76,33 +70,17 @@ export function ImprovementIdeaForm({
 
   if (result) {
     return (
-      <div role="status" aria-live="polite" className="flex flex-col items-center gap-4 py-6 text-center">
-        <ServiceSuccessIcon service="idea" />
-        <div>
-          <h2 ref={successHeadingRef} tabIndex={-1} className="font-manrope text-lg font-semibold text-foreground outline-none">
-            ส่งไอเดียเรียบร้อย ขอบคุณครับ
-          </h2>
-          <p className="mt-1 max-w-[34ch] text-sm text-muted-foreground">
-            ระบบได้บันทึกข้อมูลไอเดียของท่านไว้พิจารณาแล้ว ขอบคุณสำหรับข้อมูลเพื่อพัฒนาองค์กรให้ดียิ่งขึ้น
-          </p>
-        </div>
-
-        {result.trackToken && (
-          <div className="w-full rounded-xl border border-[hsl(var(--svc)/0.25)] bg-[hsl(var(--svc)/0.06)] p-4">
-            <p className="text-xs text-muted-foreground">รหัสอ้างอิงไอเดียนี้</p>
-            <p className="mt-1 font-mono text-2xl font-bold tracking-widest text-[hsl(var(--svc))]">{formatTrackToken(result.trackToken)}</p>
-            <p className="mt-2 text-xs text-muted-foreground">เลขที่ไอเดีย {result.ideaNo} — เก็บโค้ดนี้ไว้ติดตามสถานะได้ทุกเมื่อ</p>
-          </div>
-        )}
-
-        {result.trackToken && (
-          <a href={`/track-idea/${result.trackToken}`} target="_blank" rel="noopener noreferrer" className="mt-1 flex items-center gap-1.5 rounded-xl border border-[hsl(var(--svc)/0.3)] bg-[hsl(var(--svc)/0.1)] px-4 py-2.5 text-sm font-medium text-[hsl(var(--svc))] transition-colors hover:bg-[hsl(var(--svc)/0.15)]">เปิดหน้าติดตาม →</a>
-        )}
-
-        <Button type="button" variant="ghost" size="sm" onClick={onReset} className="mt-2">
-          ส่งไอเดียอื่นอีก
-        </Button>
-      </div>
+      <ServiceDone
+        heading="ส่งไอเดียแล้ว ขอบคุณครับ"
+        sub="ระบบบันทึกไอเดียของท่านไว้พิจารณาแล้ว"
+        trackToken={result.trackToken}
+        trackLabel="รหัสอ้างอิงไอเดียนี้ เก็บไว้ติดตามสถานะได้ทุกเมื่อ"
+        requestNo={result.ideaNo}
+        requestNoLabel="เลขที่ไอเดีย"
+        trackHref={result.trackToken ? `/track-idea/${result.trackToken}` : undefined}
+        trackCta="ดูสถานะไอเดีย"
+        again={{ label: "ส่งไอเดียอื่นอีก", onClick: onReset }}
+      />
     );
   }
 

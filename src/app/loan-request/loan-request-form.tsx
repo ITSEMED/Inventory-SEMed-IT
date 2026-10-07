@@ -1,18 +1,16 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 import { focusFirstError } from "@/lib/focus-first-error";
-import { ServiceSuccessIcon } from "@/components/public/service-success-panel";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { ServiceDone } from "@/components/public/service-done";
+import { FormSubmitBar, SERVICE_FORM_ID } from "@/components/public/form-submit-bar";
 import { Textarea } from "@/components/ui/textarea";
 import { Select } from "@/components/ui/select";
 import { Combobox } from "@/components/ui/combobox";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Field } from "@/components/ui/field";
 import { SignaturePad } from "@/components/repairs/signature-pad";
-import { formatTrackToken } from "@/lib/track-token";
 import { usePageExitGuard } from "@/hooks/use-page-exit-guard";
 import { LoanDevicePicker, type LoanableAsset } from "./loan-device-picker";
 import { departmentLabel, departmentIdForEmployee, DEPARTMENT_PLACEHOLDER_OPTIONAL, type DepartmentOption, type EmployeeOption } from "@/lib/public-form-options";
@@ -57,12 +55,9 @@ export function LoanRequestForm({ assets, departments, employees }: { assets: Lo
   const [endDate, setEndDate] = useState("");
   const [signature, setSignature] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const successHeadingRef = useRef<HTMLHeadingElement>(null);
 
-  // ย้ายโฟกัสไปหัวข้อผลลัพธ์ตอนส่งสำเร็จ — ไม่งั้นรายการเครื่อง+รหัสติดตามเงียบสำหรับ screen reader
-  useEffect(() => {
-    if (result) successHeadingRef.current?.focus();
-  }, [result]);
+
+
 
   // เตือนก่อนออกถ้ากรอกไว้แล้วแต่ยังไม่ส่ง — ปุ่ม "กลับหน้าบริการ" ที่เพิ่งเพิ่มทำให้ออกจากหน้านี้ได้ง่ายขึ้น
   // ปิดเงื่อนไขทันทีที่ส่งสำเร็จ (มี result) ไม่งั้นกดลิงก์ในการ์ดผลลัพธ์จะโดนถามซ้ำ ไม่นับ startDate เพราะ default เป็นวันนี้อยู่แล้ว
@@ -116,47 +111,35 @@ export function LoanRequestForm({ assets, departments, employees }: { assets: Lo
 
   if (result) {
     return (
-      <div role="status" aria-live="polite" className="flex flex-col items-center gap-4 py-6 text-center">
-        <ServiceSuccessIcon service="loan" />
-        <div>
-          <h2 ref={successHeadingRef} tabIndex={-1} className="font-manrope text-lg font-semibold text-foreground outline-none">
-            ส่งคำขอยืมแล้ว {result.created.length} เครื่อง
-          </h2>
-          <ul className="mt-1 space-y-0.5 text-sm text-muted-foreground">
-            {result.created.map((c) => (
-              <li key={c.loanNo}><span className="font-mono text-[hsl(var(--svc))]">{c.loanNo}</span> · {c.assetLabel}</li>
-            ))}
-          </ul>
-        </div>
-
+      <ServiceDone
+        heading={`ส่งคำขอยืมแล้ว ${result.created.length} เครื่อง`}
+        sub="รอ IT ตรวจสอบและอนุมัติ"
+        trackToken={result.requestGroupToken}
+        trackLabel="รหัสติดตาม เก็บไว้ใช้ดูสถานะทุกเครื่องในคำขอนี้"
+        trackHref={result.requestGroupToken ? `/track-loan/${result.requestGroupToken}` : undefined}
+        trackCta="ดูสถานะคำขอยืม"
+      >
+        <ul className="grid gap-1 text-sm text-muted-foreground">
+          {result.created.map((c) => (
+            <li key={c.loanNo}><span className="font-mono text-foreground">{c.loanNo}</span> · {c.assetLabel}</li>
+          ))}
+        </ul>
         {result.skipped.length > 0 && (
-          <div className="w-full rounded-xl border border-warm/25 bg-warm/[0.06] p-3 text-left">
-            <p className="text-xs font-medium text-warm">
+          <div className="rounded-xl border border-warm/25 bg-warm/[0.06] p-3 text-left">
+            <p className="text-sm font-medium text-warm">
               {result.skipped.length} เครื่องไม่ได้ถูกส่งคำขอ — เหตุผลแยกตามเครื่อง
             </p>
-            <ul className="mt-1 text-xs text-muted-foreground">
+            <ul className="mt-1 text-sm text-muted-foreground">
               {result.skipped.map((s, i) => <li key={i}>· {s.assetLabel} — {s.reason}</li>)}
             </ul>
           </div>
         )}
-
-        {result.requestGroupToken && (
-          <div className="w-full rounded-xl border border-[hsl(var(--svc)/0.25)] bg-[hsl(var(--svc)/0.06)] p-4">
-            <p className="text-xs text-muted-foreground">รหัสติดตาม — เก็บไว้ใช้ดูสถานะทุกเครื่องในคำขอนี้</p>
-            <p className="mt-1 font-mono text-2xl font-bold tracking-widest text-[hsl(var(--svc))]">{formatTrackToken(result.requestGroupToken)}</p>
-            <a href={`/track-loan/${result.requestGroupToken}`} className="mt-2 inline-block text-xs text-[hsl(var(--svc))] underline-offset-2 hover:underline">
-              เปิดหน้าติดตามสถานะ →
-            </a>
-          </div>
-        )}
-
-        <p className="text-xs text-muted-foreground">รอ IT ตรวจสอบและอนุมัติ</p>
-      </div>
+      </ServiceDone>
     );
   }
 
   return (
-    <form onSubmit={submit} className="grid gap-3">
+    <form id={SERVICE_FORM_ID} onSubmit={submit} className="grid gap-3">
       <input type="text" name="website" value={honeypot} onChange={(e) => setHoneypot(e.target.value)} className="absolute -left-[9999px] h-0 w-0 opacity-0" tabIndex={-1} autoComplete="off" aria-hidden />
 
       <div id="f-assets">
@@ -202,10 +185,7 @@ export function LoanRequestForm({ assets, departments, employees }: { assets: Lo
         )}
       </div>
 
-      {/* บังคับพื้นเป็นสีบริการแบน ๆ ให้ตรงกับปุ่มส่งของอีก 4 ฟอร์ม — variant="primary" เดิมมี gradient
-          เขียว→ม่วงเฉพาะโหมดมืด ทำให้ฟอร์มนี้หน้าตาไม่เหมือนเพื่อน (dark:bg-none ถอด gradient ทิ้ง) */}
-      <Button type="submit" variant="primary" loading={submitting}
-        className="mt-1 bg-[hsl(var(--svc))] text-[hsl(var(--svc-ink))] dark:bg-none dark:bg-[hsl(var(--svc))]">ส่งคำขอยืม</Button>
+      <FormSubmitBar label="ส่งคำขอยืม" loading={submitting} />
       {guardDialog}
     </form>
   );

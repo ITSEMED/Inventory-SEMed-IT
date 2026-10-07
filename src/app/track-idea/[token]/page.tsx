@@ -54,7 +54,7 @@ export default async function TrackIdeaStatusPage({ params }: { params: Promise<
   }));
 
   return (
-    <PublicShell width="2xl">
+    <PublicShell width="2xl" service="idea">
       <div className="mb-8 flex flex-col items-center gap-4">
         <div className="relative flex h-16 w-16 items-center justify-center rounded-2xl border border-gold/25 bg-gold/10">
           <div className="absolute inset-0 rounded-2xl bg-gold/15 blur-md" />
