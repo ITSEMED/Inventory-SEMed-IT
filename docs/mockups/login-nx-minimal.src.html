@@ -3,7 +3,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
 <script>document.documentElement.classList.add("dark");</script>
 <style>
-/* แบบ A "เดินเข้าไปในบาน Nexus" (รอบ 4: โครงข่ายสองชั้นแบบบาน Nexus ของแบบ B อยู่กลางฉาก กระจายรอบทิศ เส้นหักที่โมดูลหลักและมีใยเชื่อมรอบนอก)
+/* แบบ A "เดินเข้าไปในบาน Nexus" (รอบ 5: + ลูกเล่น — เส้นงอกตอนเปิดหน้า ชี้โมดูลแล้วเส้นทางสว่าง ฟอร์มคุยกับโครงข่าย เลื่อนสวนเมาส์ เตือน Caps Lock)
    หน้านี้ต่อจากหน้าเลือกระบบ: ผู้ใช้เพิ่งกดบาน Nexus เข้ามา จึงใช้ฉากเดียวกับในบานนั้น ขยายเต็มจอ
      - ซ้าย  = แผนที่โมดูลกับเส้นแสงชุดเดียวกับบาน Nexus + ชื่อระบบตัวใหญ่บาง
      - ขวา   = แผ่นกระจกถือฟอร์ม (ฟอร์มคือพระเอกของหน้า ปุ่มสีทึบมีปุ่มเดียวคือ "เข้าสู่ระบบ")
@@ -36,6 +36,20 @@ body { margin: 0; background: var(--page-bg); color: var(--page-fg); font-family
 .nxlg-chip svg { animation: nx-breathe 2.6s ease-in-out infinite; }
 .nxlg-nd.s i { width: 34px; height: 34px; border-radius: 10px; border-color: rgb(var(--nx-w) / 0.3); }
 .nxlg-nd.s span { top: 41px; font-size: 13px; font-weight: 400; color: var(--nx-soft); }
+/* ลูกเล่น: โมดูลผุดขึ้นไล่ลำดับตอนเปิดหน้า · ชี้โมดูลแล้วเส้นทางของมันสว่าง ที่เหลือหรี่ · ชิปสว่างขึ้นตอนกำลังกรอกฟอร์ม */
+.nxlg-nd, .nxlg-chip { animation: nxlg-pop .8s cubic-bezier(.16, 1, .3, 1) backwards; animation-delay: calc(.5s + var(--i, 0) * .06s); transition: opacity .35s; }
+.nxlg-chip { animation-delay: .1s; transition: box-shadow .6s, border-color .6s; }
+@keyframes nxlg-pop { from { opacity: 0; transform: translate(-50%, -50%) scale(.5); } }
+.nxlg-nd i { transition: border-color .3s, box-shadow .3s; }
+.nxlg-map.hov .nxlg-nd:not(.on) { opacity: .34; }
+.nxlg-nd.on i { border-color: rgb(var(--nx-w) / 0.95); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.2), 0 0 0 5px rgb(var(--nx-w) / 0.07), 0 0 26px rgb(200 212 235 / 0.4); }
+.nxlg-nd.on span { color: var(--nx-text); }
+.nxlg-map.awake .nxlg-chip { border-color: #fff; box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.3), 0 0 0 11px rgb(var(--nx-w) / 0.06), 0 0 80px 14px rgb(200 212 235 / 0.34), 0 18px 34px -14px rgb(0 0 0 / 0.95); }
+.nxlg .nxlg-caps { display: flex; gap: 8px; align-items: center; color: var(--nx-warn); font-size: 13.5px; }
+.nxlg .nxlg-caps[hidden] { display: none; }
+.nxlg .nxlg-go.busy { pointer-events: none; opacity: .78; }
+.nxlg-go.busy svg { display: none; }
+@keyframes nxlg-spin { to { transform: rotate(360deg); } }
 .nxlg-id { display: none; }
 .nxlg .nxlg-name { display: grid; font-weight: 400; letter-spacing: 0; color: inherit; }
 .nxlg-name small { font-size: 16px; color: var(--nx-soft); }
@@ -176,6 +190,7 @@ body { margin: 0; background: var(--page-bg); color: var(--page-fg); font-family
             <input id="nxlg-pass" type="password" autocomplete="current-password" placeholder="รหัสผ่าน" aria-describedby="nxlg-err">
             <button type="button" class="nxlg-eye" id="nxlg-eye" aria-label="แสดงรหัสผ่าน"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
           </div>
+          <p class="nxlg-caps" id="nxlg-caps" hidden><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4 4 13h4v4h8v-4h4z"/><path d="M8 21h8"/></svg><span>เปิด Caps Lock อยู่</span></p>
           <p class="nxlg-err" id="nxlg-err" role="alert" hidden><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5v.01"/></svg><span>อีเมลหรือรหัสผ่านไม่ถูกต้อง (ข้อความตัวอย่าง)</span></p>
         </div>
         <button type="submit" class="nxlg-go">เข้าสู่ระบบ<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg></button>
@@ -198,7 +213,8 @@ body { margin: 0; background: var(--page-bg); color: var(--page-fg); font-family
      เส้นจึงหักที่โมดูลหลัก มีใยเชื่อมโมดูลย่อยรอบนอก วงโคจรหมุนรอบชิป และสัญญาณวิ่งจากโมดูลย่อยผ่านโมดูลหลักเข้าชิป */
   var c = cv.getContext("2d"), W = 0, H = 0, dpr = 1, TAU = Math.PI * 2, TAIL = 70, seed = 11;
   var HUB = [50,46], PRIM = [[31,30],[69,27],[79,57],[63,74]], SEC = [[9,20,0],[11,47,0],[30,7,0],[57,7,1],[91,15,1],[94,41,2],[95,67,2],[88,85,3]];
-  var hub = [0, 0], P = [], Q = [], dust = [], web = [], flows = [], R = 0, on = false;
+  var hub = [0, 0], P = [], Q = [], dust = [], web = [], flows = [], outs = [], R = 0, on = false;
+  var hov = null, wake = 0, wakeT = 0, bursts = [], ox = 0, oy = 0, tox = 0, toy = 0, orb = 0, last = 0, t0 = performance.now();
   function rnd() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
   function mk(pts, i) {
     var cum = [0], k;
@@ -218,11 +234,11 @@ body { margin: 0; background: var(--page-bg); color: var(--page-fg); font-family
     W = rr.width; H = rr.height; dpr = Math.min(window.devicePixelRatio || 1, 2);
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
     on = mr.height > 10;
-    var fx = mr.left - rr.left, fy = mr.top - rr.top, fw = on ? mr.width : W, fh = on ? mr.height : H;
+    var fx = mr.left - rr.left - ox, fy = mr.top - rr.top - oy, fw = on ? mr.width : W, fh = on ? mr.height : H;
     function px(q) { return [fx + fw * q[0] / 100, fy + fh * q[1] / 100]; }
     hub = on ? px(HUB) : [W * 0.84, 60]; R = Math.min(fw, fh) * 0.5;
     P = on ? PRIM.map(px) : []; Q = on ? SEC.map(px) : [];
-    seed = 11; dust = []; flows = [];
+    seed = 11; dust = []; flows = []; outs = [];
     /* จุดปลาย: ต่อออกจากโมดูลย่อยไปทางด้านนอก (จอแคบไม่มีแผนที่ ให้แตกจากจุดกลางแทน) */
     var src = on ? Q : [hub, hub, hub, hub, hub, hub];
     src.forEach(function (q, k) {
@@ -234,7 +250,7 @@ body { margin: 0; background: var(--page-bg); color: var(--page-fg); font-family
     /* ใยรอบนอก: เชื่อมโมดูลย่อยตามลำดับมุมรอบชิป */
     web = Q.map(function (q, k) { return k; }).sort(function (a, b) { return Math.atan2(Q[a][1] - hub[1], Q[a][0] - hub[0]) - Math.atan2(Q[b][1] - hub[1], Q[b][0] - hub[0]); });
     /* ทางเดินของสัญญาณ: โมดูลย่อย → โมดูลหลัก → ชิป */
-    SEC.forEach(function (q, k) { if (on) flows.push(mk([Q[k], P[q[2]], hub], k)); });
+    SEC.forEach(function (q, k) { if (on) { flows.push(mk([Q[k], P[q[2]], hub], k)); outs.push(mk([hub, P[q[2]], Q[k]], k)); } });
   }
   function ln(A, B, a, w) { c.lineWidth = w || 1; c.strokeStyle = "rgba(255,255,255," + a.toFixed(3) + ")"; c.beginPath(); c.moveTo(A[0], A[1]); c.lineTo(B[0], B[1]); c.stroke(); }
   function pulse(p, head, bright) {
@@ -251,29 +267,89 @@ body { margin: 0; background: var(--page-bg); color: var(--page-fg); font-family
     }
     if (head <= p.total) { var q = at(p, head); c.shadowColor = "rgba(200,212,235,.95)"; c.shadowBlur = 10; c.fillStyle = "rgba(255,255,255,.95)"; c.beginPath(); c.arc(q[0], q[1], 2, 0, TAU); c.fill(); c.shadowBlur = 0; }
   }
+  /* ── ลูกเล่น ──
+     1) เปิดหน้า: เส้นงอกออกจากชิป โมดูลผุดขึ้นไล่ลำดับ
+     2) ชี้โมดูล: เส้นทางจากโมดูลนั้นถึงชิปสว่างและมีสัญญาณวิ่งถี่ ที่เหลือหรี่ (ชี้โมดูลหลัก = สว่างทั้งกิ่ง)
+     3) โฟกัสช่องกรอก: ทั้งโครงข่าย "ตื่น" (เส้นสว่างขึ้น วงโคจรหมุนเร็วขึ้น ชิปเรืองขึ้น)
+     4) พิมพ์: ทุกครั้งที่กดคีย์ มีสัญญาณวิ่งจากชิปออกไปหาโมดูลหนึ่งตัว (ไม่ผูกกับตัวอักษรที่พิมพ์)
+     5) กดเข้าสู่ระบบ: สัญญาณจากทุกโมดูลวิ่งเข้าชิปพร้อมกัน
+     6) เมาส์ขยับ: โครงข่ายเลื่อนสวนทางเล็กน้อย จุดปลายเลื่อนมากกว่า (มีระยะลึก)
+     ผู้ใช้ที่ตั้งลดการเคลื่อนไหว: ไม่มีข้อ 1, 4, 5, 6 และไม่มีสัญญาณวิ่ง */
+  var ndEls = [].slice.call(map.querySelectorAll(".nxlg-nd")), NS = SEC.length;
+  function related(k, j) { if (k === j) return true; if (k < NS) return j === NS + SEC[k][2]; return j < NS && SEC[j][2] === k - NS; }
+  function litSec(i) { return hov !== null && (hov === i || (hov >= NS && SEC[i][2] === hov - NS)); }
+  function litPrim(i) { return hov !== null && (hov === NS + i || (hov < NS && SEC[hov][2] === i)); }
+  function setHov(k) {
+    hov = k; map.classList.toggle("hov", k !== null);
+    ndEls.forEach(function (el, j) { el.classList.toggle("on", k !== null && related(k, j)); });
+    if (reduce) draw(performance.now());
+  }
+  ndEls.forEach(function (el, k) {
+    el.style.setProperty("--i", k >= NS ? k - NS : k + 4);
+    el.addEventListener("pointerenter", function () { setHov(k); });
+    el.addEventListener("pointerleave", function () { setHov(null); });
+  });
+  function sg(p, a, b) { return Math.max(0, Math.min(1, (p - a) / (b - a))); }
+  function grow(A, B, g, a, w) { if (g > 0) ln(A, [A[0] + (B[0] - A[0]) * g, A[1] + (B[1] - A[1]) * g], a, w); }
   function draw(now) {
-    var t = now / 1000, i, k, a;
-    c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H); c.lineCap = "round"; c.lineJoin = "round"; c.lineWidth = 1;
-    if (on) {
-      /* วงรอบชิป: วงจาง วงประ และวงโคจรหมุนสองชั้น */
-      c.strokeStyle = "rgba(255,255,255,0.07)"; c.beginPath(); c.arc(hub[0], hub[1], R * 0.45, 0, TAU); c.stroke();
-      c.setLineDash([2, 8]); c.lineDashOffset = -t * 4; c.beginPath(); c.arc(hub[0], hub[1], R * 0.92, 0, TAU); c.stroke(); c.setLineDash([]);
-      c.strokeStyle = "rgba(255,255,255,0.2)";
-      for (k = 0; k < 3; k++) { a = t * 0.09 + k * TAU / 3; c.beginPath(); c.arc(hub[0], hub[1], R * 0.68, a, a + 0.55); c.stroke(); }
-      for (k = 0; k < 5; k++) { a = -t * 0.05 + k * TAU / 5; c.beginPath(); c.arc(hub[0], hub[1], R * 1.16, a, a + 0.3); c.stroke(); }
-      /* ใยรอบนอก */
-      c.strokeStyle = "rgba(255,255,255,0.09)"; c.beginPath();
-      web.forEach(function (qi, n) { if (n === 0) c.moveTo(Q[qi][0], Q[qi][1]); else c.lineTo(Q[qi][0], Q[qi][1]); }); c.closePath(); c.stroke();
+    var t = now / 1000, p = reduce ? 1 : Math.min(1, (now - t0) / 1800), i, k, a, lit, dim, f;
+    p = 1 - Math.pow(1 - p, 3);
+    var dt = last ? Math.min(0.05, (now - last) / 1000) : 0; last = now;
+    wake += (wakeT - wake) * 0.06; ox += (tox - ox) * 0.06; oy += (toy - oy) * 0.06; orb += dt * (1 + wake * 2.2);
+    map.style.transform = "translate(" + ox.toFixed(2) + "px," + oy.toFixed(2) + "px)";
+    var boost = 1 + wake * 0.7, some = hov !== null;
+    c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H); c.lineCap = "round"; c.lineJoin = "round";
+    c.save(); c.translate(ox * 1.9, oy * 1.9);
+    for (i = 0; i < dust.length; i++) {
+      f = sg(p, 0.6, 1); grow(dust[i].from, dust[i].to, f, (some ? 0.05 : 0.1) * boost);
+      if (f >= 1) { c.fillStyle = "rgba(255,255,255," + (some ? 0.15 : 0.3) + ")"; c.beginPath(); c.arc(dust[i].to[0], dust[i].to[1], 1.4, 0, TAU); c.fill(); }
     }
-    for (i = 0; i < dust.length; i++) { ln(dust[i].from, dust[i].to, 0.1); c.fillStyle = "rgba(255,255,255,0.3)"; c.beginPath(); c.arc(dust[i].to[0], dust[i].to[1], 1.4, 0, TAU); c.fill(); }
-    for (i = 0; i < Q.length; i++) ln(Q[i], P[SEC[i][2]], 0.22);
-    for (i = 0; i < P.length; i++) ln(P[i], hub, 0.36);
-    if (!reduce) for (i = 0; i < flows.length; i++) pulse(flows[i], (t * flows[i].sp + flows[i].ph) % (flows[i].total + TAIL + flows[i].gap), 0.9);
+    c.restore();
+    c.save(); c.translate(ox, oy);
+    if (on) {
+      c.lineWidth = 1; c.strokeStyle = "rgba(255,255,255," + (0.07 * p * boost).toFixed(3) + ")"; c.beginPath(); c.arc(hub[0], hub[1], R * 0.45, 0, TAU); c.stroke();
+      c.setLineDash([2, 8]); c.lineDashOffset = -orb * 4; c.beginPath(); c.arc(hub[0], hub[1], R * 0.92, 0, TAU); c.stroke(); c.setLineDash([]);
+      c.strokeStyle = "rgba(255,255,255," + (0.2 * p * boost).toFixed(3) + ")";
+      for (k = 0; k < 3; k++) { a = orb * 0.09 + k * TAU / 3; c.beginPath(); c.arc(hub[0], hub[1], R * 0.68, a, a + 0.55); c.stroke(); }
+      for (k = 0; k < 5; k++) { a = -orb * 0.05 + k * TAU / 5; c.beginPath(); c.arc(hub[0], hub[1], R * 1.16, a, a + 0.3); c.stroke(); }
+      if (p > 0.7) {
+        c.strokeStyle = "rgba(255,255,255," + ((some ? 0.04 : 0.09) * sg(p, 0.7, 1) * boost).toFixed(3) + ")"; c.beginPath();
+        web.forEach(function (qi, n) { if (n === 0) c.moveTo(Q[qi][0], Q[qi][1]); else c.lineTo(Q[qi][0], Q[qi][1]); }); c.closePath(); c.stroke();
+      }
+    }
+    for (i = 0; i < Q.length; i++) { lit = litSec(i); dim = some && !lit; grow(P[SEC[i][2]], Q[i], sg(p, 0.35, 0.85), lit ? 0.9 : dim ? 0.07 : 0.22 * boost, lit ? 1.6 : 1); }
+    for (i = 0; i < P.length; i++) { lit = litPrim(i); dim = some && !lit; grow(hub, P[i], sg(p, 0, 0.5), lit ? 0.95 : dim ? 0.1 : 0.36 * boost, lit ? 1.7 : 1); }
+    if (!reduce && p >= 1) {
+      for (i = 0; i < flows.length; i++) {
+        lit = litSec(i);
+        if (some && !lit) continue;
+        pulse(flows[i], (t * flows[i].sp * (1 + wake * 0.6) + flows[i].ph) % (flows[i].total + TAIL + flows[i].gap), 0.9);
+        if (lit) pulse(flows[i], (t * 300 + i * 90) % (flows[i].total + TAIL + 40), 1);
+      }
+      for (i = bursts.length - 1; i >= 0; i--) {
+        f = (now - bursts[i].t0) / bursts[i].dur;
+        if (f > 1) { bursts.splice(i, 1); continue; }
+        if (f >= 0) pulse(bursts[i].p, f * (bursts[i].p.total + TAIL), 1);
+      }
+    }
+    c.restore();
     if (!reduce) requestAnimationFrame(draw);
   }
   build();
-  if (window.ResizeObserver) new ResizeObserver(function () { build(); if (reduce) draw(0); }).observe(root);
-  if (reduce) draw(0); else requestAnimationFrame(draw);
+  if (window.ResizeObserver) new ResizeObserver(function () { build(); if (reduce) draw(performance.now()); }).observe(root);
+  if (reduce) draw(performance.now()); else requestAnimationFrame(draw);
+
+  /* ฟอร์มคุยกับโครงข่าย */
+  var fields = [document.getElementById("nxlg-email"), document.getElementById("nxlg-pass")];
+  fields.forEach(function (el) {
+    el.addEventListener("focus", function () { wakeT = 1; map.classList.add("awake"); });
+    el.addEventListener("blur", function () { setTimeout(function () { if (fields.indexOf(document.activeElement) < 0) { wakeT = 0; map.classList.remove("awake"); } }, 0); });
+    el.addEventListener("input", function () { if (!reduce && outs.length && bursts.length < 14) bursts.push({ p: outs[Math.floor(Math.random() * outs.length)], t0: performance.now(), dur: 620 }); });
+  });
+  root.addEventListener("pointermove", function (e) {
+    if (e.pointerType !== "mouse" || reduce || !on) return;
+    var r = root.getBoundingClientRect(); tox = ((e.clientX - r.left) / r.width - 0.5) * -18; toy = ((e.clientY - r.top) / r.height - 0.5) * -14;
+  });
 
   /* สปอตไลต์บนแผ่นกระจกของ .nx-card */
   card.addEventListener("pointermove", function (e) {
@@ -286,7 +362,15 @@ body { margin: 0; background: var(--page-bg); color: var(--page-fg); font-family
   eye.addEventListener("click", function () { var show = pass.type === "password"; pass.type = show ? "text" : "password"; eye.setAttribute("aria-label", show ? "ซ่อนรหัสผ่าน" : "แสดงรหัสผ่าน"); });
   function setErr(on) { err.hidden = !on; pass.setAttribute("aria-invalid", on ? "true" : "false"); mkb.textContent = on ? "mockup: ซ่อนข้อความผิดพลาด" : "mockup: ดูตัวอย่างข้อความผิดพลาด"; }
   mkb.addEventListener("click", function () { setErr(err.hidden); });
-  document.getElementById("nxlg-form").addEventListener("submit", function (e) { e.preventDefault(); setErr(true); });
+  var go = root.querySelector(".nxlg-go"), goText = go.firstChild, caps = document.getElementById("nxlg-caps");
+  document.getElementById("nxlg-form").addEventListener("submit", function (e) {
+    e.preventDefault(); setErr(false);
+    if (!reduce) flows.forEach(function (f, k) { bursts.push({ p: f, t0: performance.now() + k * 45, dur: 850 }); });
+    go.classList.add("busy"); goText.textContent = "กำลังตรวจสอบ…";
+    setTimeout(function () { go.classList.remove("busy"); goText.textContent = "เข้าสู่ระบบ"; setErr(true); }, 1500);
+  });
+  ["keydown", "keyup"].forEach(function (ev) { pass.addEventListener(ev, function (e) { if (e.getModifierState) caps.hidden = !e.getModifierState("CapsLock"); }); });
+  pass.addEventListener("blur", function () { caps.hidden = true; });
   document.querySelectorAll("[data-mock]").forEach(function (a) { a.addEventListener("click", function (e) { e.preventDefault(); }); });
 })();
 </script>
