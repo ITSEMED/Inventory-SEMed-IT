@@ -686,13 +686,19 @@
 .nasx .nxsf-item .hd { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); min-height: 44px; margin-right: -8px; color: var(--nx-muted); font-size: 13.5px; }
 .nasx .nxsf-item .ctl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s2); align-items: end; }
 .nasx .nxsf-item .ctl .nxsf-lb { font-size: 13.5px; font-weight: 400; color: var(--nx-soft); }
-.nasx .nxsf-item .ctl .nxsf-step { height: 52px; }
+.nasx .nxsf-item .ctl .nxsf-step { height: 52px; justify-self: start; }
+.nasx .nxsf-item .nxsf-step output { color: var(--nx-text); font-weight: 500; }
+/* จอแคบ: จำนวนกับประเภทคนละบรรทัด ช่องประเภทกว้างพอให้อ่านคำเต็ม */
+@container (max-width: 460px) { .nasx .nxsf-item .ctl { grid-template-columns: minmax(0, 1fr); } }
 .nasx .nxsf-item .ctl .nxsf-step button { height: 50px; }
 .nasx .nxsf-more { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 52px; padding: 0 18px; border-radius: 16px; border: 1px dashed var(--nx-line-hi); color: var(--nx-soft); font-size: 15.5px; }
 .nasx .nxsf-more:hover { background: rgb(var(--nx-w) / 0.06); color: var(--nx-text); }
 .nasx .nxsf-more svg { width: 18px; height: 18px; }
 .nasx .nxsf-stock { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s1); }
-.nasx .nxsf-stock > .nxsf-in { padding-right: 112px; text-overflow: ellipsis; }
+/* กฎ .nasx.nxsf-root :is(input, textarea).nxsf-in ตั้ง padding ทับ จึงต้องเจาะจงกว่า · เว้นที่ท้ายช่องเท่าของที่อยู่ตรงนั้นจริง (ปุ่ม / ปุ่ม+เครื่องหมายถูก / ปุ่ม+ป้ายนอกคลัง) */
+.nasx.nxsf-root .nxsf-stock > input.nxsf-in { padding-right: 52px; text-overflow: ellipsis; }
+.nasx.nxsf-root .nxsf-stock:has(.end .ok) > input.nxsf-in { padding-right: 78px; }
+.nasx.nxsf-root .nxsf-stock:has(.end .tag) > input.nxsf-in { padding-right: 132px; }
 .nasx .nxsf-stock .end { position: absolute; top: 4px; right: 4px; display: flex; align-items: center; gap: 6px; height: 44px; }
 .nasx .nxsf-stock .end .ok { width: 18px; height: 18px; color: var(--c); }
 .nasx .nxsf-stock .end .tag { padding: 3px 10px; border-radius: 999px; border: 1px solid var(--nx-line-hi); color: var(--nx-soft); font-size: 13px; white-space: nowrap; }
