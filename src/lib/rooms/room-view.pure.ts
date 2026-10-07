@@ -2,7 +2,7 @@
  * ตรรกะของหน้า "อุปกรณ์ตามห้อง" (/rooms) — แหล่งเดียวของการอ่าน "เบาะแส" จากช่องสถานที่แบบข้อความเดิม
  * (Asset.location) ว่าเครื่องที่ยังไม่ระบุห้องน่าจะอยู่อาคาร/ชั้นไหน
  *
- * ใช้ร่วมกัน 3 ที่ ต้องได้ผลตรงกันเสมอ: ตัวเลขในหน้า /rooms · ตัวกรองของ /rooms/unassigned ·
+ * ใช้ร่วมกัน 3 ที่ ต้องได้ผลตรงกันเสมอ: ตัวเลขในหน้า /rooms · กลุ่มของแถวใน /rooms/unassigned และ /rooms/[roomId] ·
  * action กำหนดห้องทั้งแผนก (lib/actions/asset-room.ts) — จำนวนที่ปุ่มบอกจึงเท่ากับจำนวนที่ถูกแก้จริง
  */
 
@@ -237,14 +237,4 @@ export function defaultFloorId(view: RoomsView): number | null {
   const pick = (list: FloorView[]) => [...list].sort((a, b) => b.waiting - a.waiting)[0];
   const withRooms = floors.filter((f) => f.rooms.length > 0);
   return (pick(withRooms) ?? pick(floors))?.id ?? null;
-}
-
-/** ตัวกรองของ /rooms/unassigned จาก query string: ?clue=<กลุ่ม>[&b=<รหัสอาคาร>][&floor=<id ผังชั้น>] */
-export type UnassignedFilter = { clue: ClueKind; building?: string; floorId?: number };
-
-export function matchesUnassignedFilter(place: AssetPlace, filter: UnassignedFilter): boolean {
-  if (place.kind !== filter.clue) return false;
-  if (filter.building && (place.kind === "floor" || place.kind === "building") && place.building !== filter.building) return false;
-  if (filter.floorId != null && place.kind === "floor" && place.floorId !== filter.floorId) return false;
-  return true;
 }

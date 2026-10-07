@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
-  buildPlanIndex, buildRoomsView, defaultFloorId, floorNote, isCampusSite, matchesUnassignedFilter,
+  buildPlanIndex, buildRoomsView, defaultFloorId, floorNote, isCampusSite,
   parseLocationClue, placeAsset, type FloorLite, type SiteLite,
 } from "./room-view.pure";
 
@@ -125,18 +125,5 @@ describe("buildRoomsView", () => {
 
   it("เปิดชั้นที่มีห้องก่อน แม้ชั้นอื่นรอเท่ากัน", () => {
     assert.equal(defaultFloorId(view), 10);
-  });
-});
-
-describe("matchesUnassignedFilter", () => {
-  it("กรองตามกลุ่ม อาคาร และชั้น", () => {
-    const p = placeAsset({ siteId: 14, location: "อาคาร 115 ชั้น 3" }, index);
-    assert.equal(matchesUnassignedFilter(p, { clue: "floor" }), true);
-    assert.equal(matchesUnassignedFilter(p, { clue: "floor", floorId: 20 }), true);
-    assert.equal(matchesUnassignedFilter(p, { clue: "floor", floorId: 10 }), false);
-    assert.equal(matchesUnassignedFilter(p, { clue: "building", building: "115" }), false);
-    const b = placeAsset({ siteId: 14, location: "อาคาร 115" }, index);
-    assert.equal(matchesUnassignedFilter(b, { clue: "building", building: "115" }), true);
-    assert.equal(matchesUnassignedFilter(b, { clue: "building", building: "111" }), false);
   });
 });

@@ -1,73 +1,88 @@
 export const dynamic = "force-dynamic";
 
 import { notFound } from "next/navigation";
-import { Printer } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { PageShell } from "@/components/layout/page-shell";
-import { BackLink } from "@/components/ui/back-link";
+import { NxFx } from "@/components/nx/nx-fx";
+import { nxFontVars } from "@/styles/nx-fonts";
 import { RoomRosterTable, type RosterRow } from "@/components/rooms/room-roster-table";
-import { formatDateTime, employeeDisplayName } from "@/lib/utils";
-import { requireAuth } from "@/lib/actions/_session";
+import { RoomNxView } from "@/components/rooms/rooms-sub-nx-view";
+import { formatDateTime } from "@/lib/utils";
+import { requireAuth, hasCap } from "@/lib/actions/_session";
+import { buildPlanIndex, floorNote } from "@/lib/rooms/room-view.pure";
+import { ROOM_ASSET_SELECT, toRoomAssetRow } from "@/lib/rooms/room-asset-row";
 
 export default async function RoomRosterPage({ params }: { params: Promise<{ roomId: string }> }) {
   // เดิมหน้านี้ไม่มี auth guard เลย พึ่ง middleware อย่างเดียว (bypassable — CVE-2025-29927)
   await requireAuth();
   const { roomId } = await params;
   const id = Number(roomId);
-  if (!Number.isFinite(id)) notFound();
+  if (!Number.isInteger(id) || id <= 0) notFound();
 
-  // room กับ assets ขึ้นกับ id เดียวกัน ไม่ขึ้นต่อกันเอง — ยิงคู่ขนาน
-  const [room, assets] = await Promise.all([
-    prisma.floorRoom.findUnique({
-      where: { id },
-      select: {
-        id: true, label: true,
-        floorPlan: { select: { name: true, site: { select: { code: true, name: true } } } },
-      },
-    }),
-    prisma.asset.findMany({
-      where: { floorRoomId: id },
-      select: {
-        assetId: true, deviceName: true, brand: true, serialNo: true, location: true, status: true,
-        category: { select: { nameTh: true } },
-        department: { select: { name: true } },
-        assignedEmployee: { select: { fullName: true, nickname: true } },
-      },
-      orderBy: { assetId: "asc" },
-    }),
-  ]);
+  const room = await prisma.floorRoom.findUnique({
+    where: { id },
+    select: {
+      id: true, label: true, floorPlanId: true,
+      floorPlan: { select: { id: true, siteId: true, floorNo: true, name: true, site: { select: { code: true, name: true } } } },
+    },
+  });
   if (!room) notFound();
 
-  const rows: RosterRow[] = assets.map((a) => ({
-    assetId: a.assetId,
-    deviceName: a.deviceName,
-    brand: a.brand,
-    serialNo: a.serialNo,
-    categoryName: a.category.nameTh,
-    departmentName: a.department?.name ?? null,
-    ownerName: a.assignedEmployee ? employeeDisplayName(a.assignedEmployee.fullName, a.assignedEmployee.nickname) : null,
-    location: a.location,
-    status: a.status,
+  const [canAssign, assets, waiting, sites, siblings] = await Promise.all([
+    hasCap("asset:update"),
+    prisma.asset.findMany({ where: { floorRoomId: id }, select: ROOM_ASSET_SELECT, orderBy: { assetId: "asc" } }),
+    // เครื่องที่ยังไม่ระบุห้อง — คัดเฉพาะที่ช่องสถานที่เดิมชี้มาชั้นนี้ด้วย placeAsset ข้างล่าง
+    prisma.asset.findMany({
+      where: { status: { in: ["active", "spare"] }, floorRoomId: null },
+      select: ROOM_ASSET_SELECT,
+      orderBy: { assetId: "asc" },
+    }),
+    prisma.site.findMany({ select: { id: true, code: true, name: true, kind: true } }),
+    // ห้องของชั้นเดียวกัน ตามลำดับเดินตรวจ — เรียงแบบเดียวกับหน้า /rooms
+    prisma.floorRoom.findMany({
+      where: { floorPlanId: room.floorPlanId, kind: "room" },
+      select: { id: true, label: true },
+      orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
+    }),
+  ]);
+
+  const fp = room.floorPlan;
+  const index = buildPlanIndex(sites, [{ id: fp.id, siteId: fp.siteId, floorNo: fp.floorNo, name: fp.name }]);
+  const inRoom = assets.map((a) => toRoomAssetRow(a, index));
+  const candidates = waiting.map((a) => toRoomAssetRow(a, index)).filter((r) => r.kind === "floor" && r.floorId === fp.id);
+
+  const name = (label: string | null) => label?.trim() || "(ไม่ตั้งชื่อ)";
+  const at = siblings.findIndex((r) => r.id === id);
+  const near = (r: (typeof siblings)[number] | undefined) => (r ? { id: r.id, label: name(r.label) } : null);
+  const roomTitle = name(room.label);
+  const note = floorNote(fp.name);
+  const place = `${fp.site.name} · ชั้น ${fp.floorNo}${note ? ` · ${note}` : ""}`;
+
+  // ใบตรวจนับบนกระดาษ: ตารางมีช่องติ๊กแบบเดิม (แสดงเฉพาะตอนพิมพ์)
+  const printRows: RosterRow[] = inRoom.map((r) => ({
+    assetId: r.assetId, deviceName: r.deviceName, brand: r.model || null, serialNo: r.serialNo,
+    categoryName: r.category, departmentName: r.department, ownerName: r.owner, location: r.location,
+    status: assets.find((a) => a.assetId === r.assetId)?.status ?? "active",
   }));
 
-  const roomTitle = room.label ?? "(ไม่ตั้งชื่อ)";
-  const siteLabel = `${room.floorPlan.site.code} · ${room.floorPlan.site.name}`;
-
   return (
-    <PageShell title={`ห้อง ${roomTitle}`} subtitle={`${siteLabel} · ${room.floorPlan.name} · ${rows.length} เครื่อง`}>
-      <div className="no-print flex flex-wrap items-center justify-between gap-3">
-        <BackLink href="/rooms" label="กลับรายการห้อง" />
-        <span className="inline-flex items-center gap-1.5 text-2xs text-muted-foreground">
-          <Printer className="h-3.5 w-3.5" /> สั่งพิมพ์หน้านี้ไปเดินตรวจนับได้ (มีช่องติ๊ก)
-        </span>
+    <PageShell title={`ห้อง ${roomTitle}`} subtitle={`${place} · ${inRoom.length} เครื่อง`}>
+      <div className={nxFontVars}>
+        <div className="nasx">
+          <NxFx />
+          <RoomNxView
+            room={{ id, label: roomTitle, place, order: at + 1, total: siblings.length, prev: near(siblings[at - 1]), next: near(siblings[at + 1]) }}
+            inRoom={inRoom} candidates={candidates} canAssign={canAssign}
+          />
+        </div>
       </div>
 
-      <div className="print-root space-y-3">
-        <div className="hidden print:block">
+      <div className="print-only print-root space-y-3">
+        <div>
           <h1 className="font-manrope text-lg font-bold">ใบตรวจนับอุปกรณ์ · ห้อง {roomTitle}</h1>
-          <p className="text-xs text-muted-foreground">{siteLabel} · {room.floorPlan.name} · พิมพ์เมื่อ {formatDateTime(new Date())}</p>
+          <p className="text-xs text-muted-foreground">{place} · พิมพ์เมื่อ {formatDateTime(new Date())}</p>
         </div>
-        <RoomRosterTable rows={rows} />
+        <RoomRosterTable rows={printRows} />
       </div>
     </PageShell>
   );

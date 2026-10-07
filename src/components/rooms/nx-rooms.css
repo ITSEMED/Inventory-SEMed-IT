@@ -117,3 +117,118 @@
   .nxrm-rooms { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .nxrm-r { flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; }
 }
+
+/* ── หน้าย่อย: /rooms/unassigned และ /rooms/[roomId] ──
+   ความกว้างของเนื้อหา: >980 ครบทุกคอลัมน์ · ≤980 ซ่อน S/N · ≤720 แถว = การ์ด */
+.nasx .nxrm ::selection { background: rgb(var(--nx-w) / .22); }
+.nxrm-back { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: 13.5px; color: var(--nx-soft); }
+.nasx .nxrm a.nxrm-back:hover { color: var(--nx-text); }
+.nxrm-back svg { width: 16px; height: 16px; }
+
+/* ตัวกรองกลุ่ม: ปุ่มละ 1 กลุ่มเบาะแส พร้อมจำนวนเครื่อง */
+.nxrm-flt { display: flex; flex-wrap: wrap; gap: 8px; }
+.nasx .nxrm .nxrm-fb { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / .04); font-size: 13.5px; white-space: nowrap; box-shadow: var(--nx-sh-btn); }
+.nasx .nxrm .nxrm-fb:hover { background: rgb(var(--nx-w) / .1); }
+.nasx .nxrm .nxrm-fb[aria-pressed="true"] { background: var(--nx-inv); color: var(--nx-inv-text); border-color: var(--nx-inv); font-weight: 500; }
+.nxrm-fb em { font-style: normal; font-variant-numeric: tabular-nums; opacity: .72; }
+.nxrm-flt.sub .nxrm-fb { box-shadow: none; background: none; border-color: var(--nx-line); }
+
+.nxrm-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.nxrm-tools .nxrm-in { width: auto; flex: 0 1 240px; border-radius: 999px; padding: 0 18px; }
+.nxrm-tools .nxrm-in[type="search"] { flex: 1 1 260px; max-width: 420px; }
+.nxrm-in::placeholder { color: var(--nx-muted); }
+.nxrm-in { caret-color: var(--nx-text); }
+.nxrm-cnt { margin-left: auto; font-size: 13.5px; color: var(--nx-muted); font-variant-numeric: tabular-nums; }
+
+/* ตารางเครื่อง: กดแถว = เลือก */
+.nxrm .nxrm-tc { padding: 0; overflow: clip; container-type: inline-size; container-name: nxrmt; }
+.nxrm-tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
+.nxrm-tbl th { padding: 12px 12px; text-align: left; font-size: 13px; font-weight: 500; color: var(--nx-muted); border-bottom: 1px solid var(--nx-line); white-space: nowrap; }
+.nxrm-tbl td { padding: 10px 12px; border-bottom: 1px solid var(--nx-line); vertical-align: middle; line-height: 1.4; }
+.nxrm-tbl tbody tr { cursor: pointer; transition: background .15s; }
+.nxrm-tbl tbody tr:hover { background: rgb(var(--nx-w) / .04); }
+.nxrm-tbl tbody tr[aria-selected="true"] { background: rgb(var(--nx-w) / .09); }
+.nxrm-tbl tbody tr:last-child td { border-bottom: 0; }
+.nxrm-tbl .c-ck { width: 52px; padding: 0 0 0 8px; }
+.nxrm-tbl .c-act { width: 1%; white-space: nowrap; text-align: right; padding-right: 16px; }
+.nxrm-box { display: grid; place-items: center; width: 44px; height: 44px; cursor: pointer; }
+.nxrm-box input { width: 18px; height: 18px; accent-color: var(--nx-inv); cursor: pointer; }
+.nasx .nxrm a.nxrm-id { font-family: var(--font-geist-mono), monospace; font-size: 13px; color: var(--nx-soft); text-decoration: underline; text-decoration-color: var(--nx-line-hi); text-underline-offset: 4px; display: inline-flex; align-items: center; min-height: 44px; }
+.nasx .nxrm a.nxrm-id:hover { color: var(--nx-text); }
+.nxrm-dv b { display: block; font-weight: 500; overflow-wrap: anywhere; }
+.nxrm-dv small, .nxrm-who small { display: block; font-size: 13px; color: var(--nx-muted); overflow-wrap: anywhere; }
+.nxrm-who span { display: block; overflow-wrap: anywhere; }
+.nxrm-tbl .c-loc { color: var(--nx-soft); overflow-wrap: anywhere; }
+.nxrm-tbl .c-sn { font-family: var(--font-geist-mono), monospace; font-size: 12px; color: var(--nx-muted); overflow-wrap: anywhere; }
+.nxrm-dim { color: var(--nx-muted); }
+.nxrm-sp { display: inline-block; margin-left: 8px; padding: 0 8px; border-radius: 8px; background: rgb(var(--nx-w) / .08); font-size: 13px; font-weight: 400; color: var(--nx-soft); white-space: nowrap; }
+.nxrm-tfoot { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; padding: 12px 16px; border-top: 1px solid var(--nx-line); font-size: 13.5px; color: var(--nx-muted); }
+.nxrm-pager { display: flex; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; }
+.nasx .nxrm .nxrm-pb { min-width: 44px; min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--nx-line-hi); font-size: 13.5px; color: var(--nx-text); }
+.nasx .nxrm .nxrm-pb:hover:not([aria-disabled="true"]) { background: rgb(var(--nx-w) / .08); }
+.nasx .nxrm .nxrm-pb[aria-disabled="true"] { color: var(--nx-muted); border-color: var(--nx-line); cursor: default; }
+.nasx .nxrm .nxrm-all { min-height: 44px; padding: 0 4px; font-size: 13.5px; color: var(--nx-text); text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--nx-line-hi); }
+.nxrm-empty { padding: 40px 20px; text-align: center; color: var(--nx-muted); font-size: 14px; }
+
+/* แถบของที่เลือก: เกาะขอบล่าง บอกจำนวน เลือกห้อง แล้วทำ */
+.nxrm-dock { position: sticky; bottom: 12px; z-index: 5; display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding: 10px 10px 10px 20px; border-radius: 24px; border: 1px solid var(--nx-line-hi); background: var(--nx-surface); box-shadow: var(--nx-sh-pop); }
+.nxrm-dock > b { font-weight: 500; font-size: 14.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.nasx .nxrm .nxrm-dock .nxrm-clr { min-height: 44px; padding: 0 6px; font-size: 13.5px; color: var(--nx-soft); text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--nx-line-hi); }
+.nxrm-dock .nxrm-dsel { flex: 1 1 220px; display: grid; gap: 4px; min-width: 0; margin-left: auto; max-width: 340px; }
+.nxrm-dock .nxrm-in { border-radius: 999px; padding: 0 18px; }
+.nasx .nxrm .nxrm-dock .nxrm-go { flex: 0 0 auto; white-space: nowrap; }
+.nxrm-dock .nxrm-err { padding-left: 18px; }
+
+/* หน้าห้อง */
+.nxrm-rnav { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+.nxrm-walk { display: flex; gap: 8px; flex-wrap: wrap; }
+.nxrm-walk .nxrm-lk { max-width: 100%; }
+.nxrm-walk small { color: var(--nx-muted); font-size: 13px; }
+.nxrm-sec { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; padding: 16px 20px 12px; }
+.nasx .nxrm .nxrm-sec h2 { font-size: 15px; font-weight: 500; color: var(--nx-text); letter-spacing: 0; }
+.nxrm-sec p { font-size: 13.5px; color: var(--nx-muted); }
+.nxrm-secr { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.nasx .nxrm .nxrm-out { min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--nx-line-hi); font-size: 13.5px; white-space: nowrap; }
+.nasx .nxrm .nxrm-out:hover { background: rgb(var(--nx-w) / .08); }
+.nxrm-tc .nxrm-flt { padding: 0 20px 12px; }
+.nxrm-tc .nxrm-dock { margin: 12px; }
+
+@container nxrmt (max-width: 980px) {
+  .nxrm-tbl .c-sn { display: none; }
+}
+@container nxrmt (max-width: 720px) {
+  .nxrm-tbl thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .nxrm-tbl, .nxrm-tbl tbody { display: block; }
+  .nxrm-tbl tbody tr { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 0 8px; padding: 8px 12px 12px 4px; border-bottom: 1px solid var(--nx-line); }
+  .nxrm-tbl tbody tr:last-child { border-bottom: 0; }
+  .nxrm-tbl td { display: block; padding: 0; border: 0; }
+  .nxrm-tbl .c-ck { grid-row: 1 / span 4; width: auto; padding: 0; }
+  .nxrm-tbl .c-id { grid-column: 3; grid-row: 1; text-align: right; }
+  .nxrm-tbl .c-dv { grid-column: 2; grid-row: 1; align-self: center; }
+  .nxrm-tbl .c-who, .nxrm-tbl .c-loc { grid-column: 2 / -1; font-size: 13.5px; }
+  .nxrm-tbl .c-who span, .nxrm-tbl .c-who small { display: inline; }
+  .nxrm-tbl .c-who small::before { content: " · "; }
+  .nxrm-tbl .c-loc::before { content: "สถานที่เดิม: "; color: var(--nx-muted); }
+  .nxrm-tbl .c-act { grid-column: 2 / -1; width: auto; text-align: left; padding: 8px 0 0; }
+  .nxrm-tbl.noc tbody tr { grid-template-columns: minmax(0, 1fr) auto; padding-left: 16px; }
+  .nxrm-tbl.noc .c-dv { grid-column: 1; }
+  .nxrm-tbl.noc .c-id { grid-column: 2; }
+  .nxrm-tbl.noc .c-who, .nxrm-tbl.noc .c-loc, .nxrm-tbl.noc .c-act { grid-column: 1 / -1; }
+  .nxrm-sec { padding: 16px 16px 12px; }
+  .nxrm-tc .nxrm-flt { padding: 0 16px 12px; }
+}
+@container nxr (max-width: 640px) {
+  .nxrm-flt { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: -16px; padding-inline: 16px; }
+  .nxrm-tc .nxrm-flt { margin-inline: 0; }
+  .nasx .nxrm .nxrm-fb { flex: none; }
+  .nxrm-tools .nxrm-in, .nxrm-tools .nxrm-in[type="search"] { flex: 1 1 100%; max-width: none; }
+  .nxrm-cnt { margin-left: 0; }
+  .nxrm-dock { padding: 12px; border-radius: 20px; }
+  .nxrm-dock .nxrm-dsel { flex-basis: 100%; max-width: none; margin-left: 0; }
+  .nasx .nxrm .nxrm-dock .nxrm-go { flex: 1 1 100%; }
+  .nxrm-walk { width: 100%; }
+  .nxrm-walk .nxrm-lk { flex: 1 1 0; min-width: 0; padding: 6px 12px; white-space: normal; text-align: center; line-height: 1.35; }
+}
+/* มือถือ: แถบเมนูล่างของ shell (68px) ทับขอบล่างของเนื้อหา — ยกแถบของที่เลือกให้พ้น */
+@media (max-width: 767px) { .nxrm-dock { bottom: calc(80px + env(safe-area-inset-bottom, 0px)); } }
+@media print { .nxrm-noprint { display: none !important; } }

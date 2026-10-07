@@ -122,6 +122,48 @@ export async function bulkAssignRoomByDepartment(input: {
   }
 }
 
+/** จำนวนเครื่องสูงสุดต่อการระบุห้องหนึ่งครั้ง — เกินนี้ถือว่าผิดปกติ (เครื่องใช้งาน/สำรองทั้งระบบมีไม่ถึงพัน) */
+const MAX_ASSIGN_BATCH = 1000;
+
+/**
+ * ระบุห้องให้เครื่องที่เลือกหลายเครื่องในครั้งเดียว — ใช้ที่ /rooms/unassigned (เลือกแถวแล้วเลือกห้อง)
+ * และหน้าห้อง /rooms/[roomId] (ย้ายเครื่องที่รออยู่บนชั้นเข้าห้องนี้) · รับรหัสอุปกรณ์ (Asset.assetId)
+ */
+export async function assignAssetsToRoom(assetIds: string[], floorRoomId: number): Promise<ActionResult> {
+  try {
+    const { email } = await requireCap("asset:update");
+    const ids = [...new Set((Array.isArray(assetIds) ? assetIds : []).filter((v): v is string => typeof v === "string" && v.length > 0))];
+    if (ids.length === 0) return { success: false, error: "ยังไม่ได้เลือกเครื่อง" };
+    if (ids.length > MAX_ASSIGN_BATCH) return { success: false, error: `เลือกได้ครั้งละไม่เกิน ${MAX_ASSIGN_BATCH} เครื่อง` };
+    if (!Number.isInteger(floorRoomId) || floorRoomId <= 0) return { success: false, error: "กรุณาเลือกห้องก่อน" };
+
+    const room = await prisma.floorRoom.findUnique({
+      where: { id: floorRoomId },
+      select: { label: true, kind: true, floorPlan: { select: { name: true, site: { select: { name: true } } } } },
+    });
+    if (!room || room.kind !== "room") return { success: false, error: "ไม่พบห้องนี้" };
+
+    const res = await prisma.asset.updateMany({ where: { assetId: { in: ids } }, data: { floorRoomId } });
+    if (res.count > 0) {
+      const shown = ids.slice(0, 20).join(", ");
+      await logAudit({
+        entity: "asset",
+        entityId: floorRoomId,
+        action: "update",
+        byEmail: email,
+        summary: `กำหนดห้อง "${room.floorPlan.site.name} · ${room.floorPlan.name} · ${room.label ?? "-"}" ให้อุปกรณ์ ${res.count} รายการ (${shown}${ids.length > 20 ? ` และอีก ${ids.length - 20} รายการ` : ""})`,
+      });
+    }
+
+    revalidatePath("/assets");
+    revalidatePath("/network/floorplan");
+    revalidatePath("/rooms");
+    return { success: true, count: res.count };
+  } catch (e) {
+    return { success: false, error: (e as Error).message };
+  }
+}
+
 /** เปลี่ยนห้องของอุปกรณ์ตัวเดียว (ใช้ตอนเดินตรวจแล้วเจอว่าย้ายที่) */
 export async function setAssetRoom(assetId: number, floorRoomId: number | null): Promise<ActionResult> {
   try {
