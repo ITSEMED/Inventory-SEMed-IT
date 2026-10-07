@@ -93,6 +93,8 @@ test("หมวดที่ไม่ได้ตั้งชื่ออุป�
   assert.equal(nameModeOf(rows), "id");
   assert.equal(nameModeOf([row({ deviceName: "PC-1" }), row({})]), "name");
   assert.equal(nameModeOf([]), "id");
+  // ชื่อที่กรอกเป็น "-" ไม่นับว่าตั้งชื่อแล้ว
+  assert.equal(nameModeOf([row({ deviceName: "-" }), row({ deviceName: " " })]), "id");
   assert.deepEqual(sortRows(rows, "name", 1, null, "id").map((r) => r.assetId), ["B1", "B2", "B3"]);
 });
 

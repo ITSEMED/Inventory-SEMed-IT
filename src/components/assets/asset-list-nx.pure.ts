@@ -24,8 +24,10 @@ export const STATUS_TONE: Record<string, Tone> = { active: "ok", spare: "info", 
 export const statusLabel = (s: string): string => (ASSET_STATUS_LABEL as Record<string, string>)[s] ?? s;
 
 /** ชื่อที่คนใช้เรียกเครื่อง — ไม่มีชื่อใช้รหัสแทน */
-export const nameOf = (r: AssetRow): string => r.deviceName?.trim() || r.assetId;
-export const hasName = (r: AssetRow): boolean => !!r.deviceName?.trim();
+/** ข้อมูลเก่าหลายแถวกรอก "-" แทนการเว้นว่าง — ไม่นับเป็นค่า */
+const isBlank = (v: string | null | undefined): boolean => !v || /^[-–—\s]*$/.test(v);
+export const hasName = (r: AssetRow): boolean => !isBlank(r.deviceName);
+export const nameOf = (r: AssetRow): string => (hasName(r) ? r.deviceName!.trim() : r.assetId);
 export const modelOf = (r: AssetRow): string => [r.brand, r.series].filter(Boolean).join(" ");
 
 /**
@@ -93,8 +95,7 @@ export function detailLines(variant: RowVariant, r: AssetRow, nowMs: number): { 
     return out;
   }
   const chips = ROW_CONFIG[variant]?.chips(r, nowMs) ?? [];
-  // ข้อมูลเก่าหลายแถวกรอก "-" แทนการเว้นว่าง (เช่น Serial No.) — ไม่นับเป็นค่า
-  return chips.filter((c) => c.label !== r.deviceName && !/^[-–—\s]*$/.test(c.label)).map((c) => ({ text: c.label, tone: c.tone === "bad" ? "crit" : "" }));
+  return chips.filter((c) => c.label !== r.deviceName && !isBlank(c.label)).map((c) => ({ text: c.label, tone: c.tone === "bad" ? "crit" : "" }));
 }
 
 /** เรื่องที่ต้องดูแลของหมวด — กฎเดิม (ROW_CONFIG.care) เปลี่ยนเฉพาะป้ายและโทนให้เข้ากับหน้านี้ */
