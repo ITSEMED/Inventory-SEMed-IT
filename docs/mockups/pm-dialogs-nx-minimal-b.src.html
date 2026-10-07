@@ -1,0 +1,345 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>หน้าต่างสร้างแผน PM แบบ B</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* แบบ B "ค่าตั้งต้นทำงานให้ แสดงเฉพาะสิ่งที่ต้องตัดสินใจ"
+   แผน PM เกือบทุกแผนใช้รายการตรวจตามแม่แบบโดยไม่แก้ และไม่มีหมายเหตุ — แบบ A กางทุกอย่างออกจนหน้าต่างยาว 2 จอ
+   แบบ B พับสิ่งที่มีค่าตั้งต้นอยู่แล้ว (รายการตรวจ หมายเหตุ รายชื่องานที่จะสร้าง) เหลือสิ่งที่ต้องตอบจริง: เครื่องไหน ใคร วันไหน
+     เพิ่มแผน PM      → พอดีจอเดียว รายการตรวจเป็นแถวเดียวพร้อมแถบ 1 ช่อง = 1 ข้อ กดเปิดเมื่อจะปรับ
+     สร้างรอบ PM      → เครื่องเป็นงานหลักอยู่ซ้าย จัดกลุ่มตามแผนก ติ๊กหัวกลุ่ม = ทั้งแผนก · ตั้งค่าของรอบอยู่ขวา
+     สร้างรอบถัดไป    → ขึ้นต้นด้วยวันของรอบเดิม → วันของรอบใหม่ · แสดงเฉพาะเครื่องที่ข้าม งานที่จะสร้างพับไว้ */
+/*__NX_THEME__*/
+
+/* ── ของ mockup เท่านั้น: ฉาก แถบควบคุม และตัวควบคุมกลาง (Input/Select/Button/Field) ที่ของจริงมาจาก components/ui ── */
+html { color-scheme: light; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; --mk-bg: #eef1f5; --destructive: 2 62% 40%; --warm: 28 90% 31%; --btn-inv: #151a22; --btn-inv-fg: #ffffff; --btn-w: 15 20 30; --btn-sh: 0 1px 2px rgb(15 20 30 / 0.10); }
+html.dark { color-scheme: dark; --mk-bg: #07080a; --destructive: 0 84% 66%; --warm: 38 92% 56%; --btn-inv: #f4f5f7; --btn-inv-fg: #0a0a0a; --btn-w: 255 255 255; --btn-sh: 0 1px 0 rgb(255 255 255 / 0.07) inset; }
+body { background: var(--mk-bg); margin: 0; }
+.mk-root.nasx { min-height: 100dvh; display: flex; flex-direction: column; background: var(--nx-bg); }
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; padding: 12px 16px; border-bottom: 1px solid var(--nx-line); }
+.mk-bar p { font-size: 14px; color: var(--nx-muted); max-width: 70ch; line-height: 1.6; }
+.mk-bar p b { color: var(--nx-text); font-weight: 500; }
+@media (max-width: 640px) { .mk-bar p { display: none; } .mk-stage { height: calc(100dvh - 190px); } }
+.mk-ctl { display: flex; gap: 8px; flex-wrap: wrap; }
+.mk-ctl .nx-seg button { min-height: 40px; }
+.mk-stage { position: relative; flex: 1; min-height: 620px; height: calc(100dvh - 150px); overflow: hidden; background: radial-gradient(70% 380px at 50% 0, var(--nx-halo), transparent 72%); }
+.mk-page { padding: 28px 24px; display: grid; gap: 16px; max-width: 1100px; margin: 0 auto; }
+.mk-page i { display: block; border-radius: 20px; border: 1px solid var(--nx-line); height: 96px; }
+.mk-page i:first-child { height: 150px; }
+.dialog-overlay { position: absolute; inset: 0; }
+.dialog-content { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: calc(100% - 32px); max-height: 90%; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; display: grid; grid-template-columns: minmax(0, 1fr); font-size: 14px; line-height: 1.5; }
+.dialog-content * { box-sizing: border-box; }
+.dialog-content :where(h2, h3, p, ul, ol) { margin: 0; padding: 0; }
+.dialog-content :where(ul, ol) { list-style: none; }
+.dialog-content :focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 2px; }
+.mk-x { position: absolute; right: 14px; top: 14px; width: 44px; height: 44px; border: 0; background: none; border-radius: 12px; color: hsl(var(--muted-foreground)); cursor: pointer; font-size: 18px; }
+.mk-hd { display: grid; gap: 4px; padding-right: 44px; }
+.mk-hd p { font-size: 14px; color: hsl(var(--muted-foreground)); }
+.mk-f { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; align-content: start; min-width: 0; }
+.mk-f > label, .mk-f > .lb { font-size: 13px; font-weight: 500; color: hsl(var(--muted-foreground)); }
+.mk-f > label b, .mk-f > .lb b { color: hsl(var(--destructive)); font-weight: 500; }
+.mk-f > small { font-size: 13px; color: hsl(var(--muted-foreground)); }
+.mk-f > small.err { color: hsl(var(--destructive)); }
+.mk-in, .mk-sel, .mk-date { width: 100%; min-height: 44px; border-radius: 14px; border: 1px solid hsl(var(--input)); background: hsl(var(--card) / 0.6); color: hsl(var(--foreground)); font: inherit; font-size: 14px; padding: 0 14px; }
+textarea.mk-in { padding: 11px 14px; resize: vertical; min-height: 44px; }
+.mk-in::placeholder { color: hsl(var(--muted-foreground)); }
+.mk-sel { appearance: none; background-image: linear-gradient(45deg, transparent 50%, hsl(var(--muted-foreground)) 50%), linear-gradient(135deg, hsl(var(--muted-foreground)) 50%, transparent 50%); background-position: calc(100% - 19px) 20px, calc(100% - 14px) 20px; background-size: 5px 5px; background-repeat: no-repeat; padding-right: 36px; text-overflow: ellipsis; }
+.mk-date { display: flex; align-items: center; justify-content: space-between; gap: 8px; cursor: pointer; text-align: left; }
+.mk-date span { color: hsl(var(--muted-foreground)); font-size: 13px; }
+.mk-in.bad, .mk-sel.bad, .mk-date.bad { border-color: hsl(var(--destructive)); }
+@media (max-width: 639px) { .mk-in, .mk-sel, .mk-date { font-size: 16px; } }
+.mk-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: 999px; font: inherit; font-size: 14px; font-weight: 500; white-space: nowrap; cursor: pointer; border: 1px solid rgb(var(--btn-w) / 0.24); background: rgb(var(--btn-w) / 0.04); color: hsl(var(--foreground)); box-shadow: var(--btn-sh); }
+.mk-btn.pri { background: var(--btn-inv); color: var(--btn-inv-fg); border-color: transparent; font-weight: 600; }
+.mk-btn[disabled] { opacity: 0.5; cursor: default; }
+.mk-sum { border: 1px solid hsl(var(--destructive) / 0.4); background: hsl(var(--destructive) / 0.07); border-radius: 16px; padding: 12px 16px; font-size: 14px; }
+.mk-sum b { font-weight: 500; color: hsl(var(--destructive)); }
+.mk-sum ul { margin-top: 4px; padding-left: 18px; list-style: disc; }
+.mk-note { font-size: 13px; color: var(--nx-muted); padding: 10px 16px 14px; border-top: 1px solid var(--nx-line); line-height: 1.7; }
+.mk-note b { color: var(--nx-text); font-weight: 500; }
+
+/* ── ของจริง: ย้ายไป src/components/pm/nx-pm-dialogs.css (ตัวย่อ nxpw-) ── */
+/*__NXPW_START__*/
+.nxpw { gap: 22px; }
+.nxpw-sec { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; align-content: start; }
+.nxpw-sec + .nxpw-sec, .nxpw-two + .nxpw-sec { padding-top: 20px; border-top: 1px solid hsl(var(--border)); }
+.nxpw-sh { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.nxpw-sh h3 { font-size: 15px; font-weight: 500; color: hsl(var(--foreground)); }
+.nxpw-sh span { font-size: 13px; color: hsl(var(--muted-foreground)); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.nxpw-sh span b { color: hsl(var(--foreground)); font-weight: 500; }
+.nxpw-g2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.nxpw-g2 > .full { grid-column: 1 / -1; }
+
+/* ป้ายเครื่องที่เลือกจากทะเบียน */
+.nxpw-plate { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 8px 8px 8px 16px; border-radius: 16px; border: 1px solid hsl(var(--border-strong)); background: hsl(var(--foreground) / 0.04); }
+.nxpw-plate code { font-family: var(--font-geist-mono), ui-monospace, monospace; font-size: 13px; padding: 4px 9px; border-radius: 8px; border: 1px solid hsl(var(--border-strong)); letter-spacing: 0.02em; }
+.nxpw-plate div { min-width: 0; display: grid; }
+.nxpw-plate div b { font-weight: 500; overflow-wrap: anywhere; }
+.nxpw-plate div span { font-size: 13px; color: hsl(var(--muted-foreground)); overflow-wrap: anywhere; }
+.nxpw-rm { width: 44px; height: 44px; border: 0; background: none; border-radius: 12px; color: hsl(var(--muted-foreground)); cursor: pointer; font-size: 17px; }
+.nxpw-rm:hover { background: hsl(var(--foreground) / 0.06); color: hsl(var(--foreground)); }
+.nxpw-hits { border: 1px solid hsl(var(--border)); border-radius: 16px; overflow: hidden; }
+
+/* รายการติ๊ก: ข้อตรวจ และเครื่องในรอบ ใช้แถวแบบเดียวกัน */
+.nxpw-list { border: 1px solid hsl(var(--border)); border-radius: 16px; overflow: hidden; }
+.nxpw-list.scroll { overflow-y: auto; overscroll-behavior: contain; max-height: 300px; }
+.nxpw-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: 44px; padding: 7px 14px; cursor: pointer; border-top: 1px solid hsl(var(--border) / 0.6); }
+.nxpw-row:first-child { border-top: 0; }
+.nxpw-row:hover { background: hsl(var(--foreground) / 0.04); }
+.nxpw-row input { width: 18px; height: 18px; margin: 0; accent-color: hsl(var(--primary)); }
+.nxpw-row .t { min-width: 0; overflow-wrap: anywhere; }
+.nxpw-row .t i { font-style: normal; color: hsl(var(--destructive)); }
+.nxpw-row .t small { display: block; font-size: 13px; color: hsl(var(--muted-foreground)); }
+.nxpw-row .k { font-size: 13px; color: hsl(var(--muted-foreground)); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.nxpw-row:has(input:not(:checked)) .t { color: hsl(var(--muted-foreground)); }
+.nxpw-row code { font-family: var(--font-geist-mono), ui-monospace, monospace; font-size: 13px; color: hsl(var(--foreground)); }
+.nxpw-grp { padding: 12px 14px 6px; font-size: 13px; font-weight: 500; color: hsl(var(--muted-foreground)); border-top: 1px solid hsl(var(--border) / 0.6); }
+.nxpw-grp:first-child { border-top: 0; }
+.nxpw-add { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; padding: 10px; border-top: 1px solid hsl(var(--border) / 0.6); }
+.nxpw-empty { padding: 28px 16px; text-align: center; color: hsl(var(--muted-foreground)); font-size: 14px; }
+.nxpw-tools { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+.nxpw-link { min-height: 44px; padding: 0 12px; border: 0; background: none; border-radius: 12px; font: inherit; font-size: 14px; color: hsl(var(--foreground)); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; white-space: nowrap; }
+.nxpw-err { font-size: 13px; color: hsl(var(--destructive)); }
+
+/* สร้างรอบ: ตั้งค่าของรอบซ้าย เครื่องในรอบขวา เมื่อหน้าต่างกว้างพอ */
+.nxpw-cq { container-type: inline-size; display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; min-width: 0; }
+.nxpw-two { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+.nxpw-two > .nxpw-sec + .nxpw-sec { padding-top: 20px; }
+.nxpw-cq .nxpw-ck2 .nxpw-row { border-top: 1px solid hsl(var(--border) / 0.6); }
+@container (min-width: 760px) {
+  .nxpw-two { grid-template-columns: 320px minmax(0, 1fr); gap: 28px; align-items: stretch; }
+  .nxpw-two > .nxpw-sec + .nxpw-sec { padding-top: 0; border-top: 0; grid-template-rows: auto auto minmax(0, 1fr); }
+  .nxpw-two .nxpw-list.scroll { max-height: none; height: 0; min-height: 100%; }
+  .nxpw-ck2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .nxpw-ck2 > .nxpw-add, .nxpw-ck2 > .nxpw-grp { grid-column: 1 / -1; }
+  .nxpw-ck2 > .nxpw-row:nth-child(odd of .nxpw-row) { border-right: 1px solid hsl(var(--border) / 0.6); }
+  .nxpw-ck2 > .nxpw-row:nth-child(-n + 2 of .nxpw-row) { border-top: 0; }
+}
+.nxpw-row .w { font-size: 13px; color: hsl(var(--muted-foreground)); text-align: right; max-width: 220px; overflow-wrap: anywhere; }
+@container (max-width: 560px) { .nxpw-row .w { display: none; } }
+@container (min-width: 561px) { .nxpw-row .t small.w2 { display: none; } }
+
+/* สร้างรอบถัดไป: ตัวเลขนำ + ช่อง 1 ช่อง = 1 เครื่อง */
+.nxpw-lead { display: grid; gap: 12px; }
+.nxpw-big { font-size: 40px; font-weight: 200; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.nxpw-big small { font-size: 15px; font-weight: 400; color: hsl(var(--muted-foreground)); letter-spacing: 0; margin-left: 8px; }
+.nxpw-cells { display: flex; flex-wrap: wrap; gap: 5px; }
+.nxpw-cells i { width: 18px; height: 18px; border-radius: 5px; background: hsl(var(--foreground) / 0.78); }
+.nxpw-cells i.skip { background: repeating-linear-gradient(135deg, hsl(var(--warm) / 0.85) 0 2px, transparent 2px 5px); box-shadow: inset 0 0 0 1px hsl(var(--warm)); }
+.nxpw-lg { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: hsl(var(--muted-foreground)); }
+.nxpw-lg span { display: inline-flex; align-items: center; gap: 7px; }
+.nxpw-lg i { width: 12px; height: 12px; border-radius: 4px; background: hsl(var(--foreground) / 0.78); }
+.nxpw-lg i.skip { background: repeating-linear-gradient(135deg, hsl(var(--warm) / 0.85) 0 2px, transparent 2px 5px); box-shadow: inset 0 0 0 1px hsl(var(--warm)); }
+.nxpw-names li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; padding: 9px 14px; border-top: 1px solid hsl(var(--border) / 0.6); }
+.nxpw-names li:first-child { border-top: 0; }
+.nxpw-names li span { overflow-wrap: anywhere; min-width: 0; }
+.nxpw-names li em { font-style: normal; font-size: 13px; color: hsl(var(--warm)); text-align: right; }
+.nxpw-names li.more { color: hsl(var(--muted-foreground)); font-size: 13px; }
+.nxpw-wait { display: flex; align-items: center; gap: 10px; color: hsl(var(--muted-foreground)); padding: 20px 0; }
+.nxpw-wait i { width: 16px; height: 16px; border-radius: 50%; border: 2px solid hsl(var(--border-strong)); border-top-color: hsl(var(--foreground)); animation: nxpw-spin 0.8s linear infinite; }
+@keyframes nxpw-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .nxpw-wait i { animation: none; } }
+
+/* แถบล่างเกาะขอบล่างของหน้าต่าง: กดแล้วได้อะไร + ปุ่ม */
+.nxpw-foot { position: sticky; bottom: -26px; z-index: 2; margin: 0 -26px -26px; padding: 14px 26px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; background: hsl(var(--card)); border-top: 1px solid hsl(var(--border)); }
+.nxpw-out { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 14px; color: hsl(var(--muted-foreground)); min-width: 0; }
+.nxpw-out b { color: hsl(var(--foreground)); font-weight: 500; font-variant-numeric: tabular-nums; }
+.nxpw-out .no { color: hsl(var(--destructive)); }
+.nxpw-acts { display: flex; gap: 8px; margin-left: auto; }
+@media (max-width: 520px) {
+  body:has(.nasx) .dialog-content.nxpw { padding: 20px 18px; }
+  .nxpw-foot { bottom: -20px; margin: 0 -18px -20px; padding: 12px 18px; }
+  .nxpw-acts { width: 100%; }
+  .nxpw-acts > * { flex: 1; }
+  .nxpw-g2 { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ── เพิ่มในแบบ B ── */
+.nxpw-ico { width: 16px; height: 16px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.mk-x, .nxpw-rm { display: grid; place-items: center; }
+.nxpw.b { gap: 18px; }
+.nxpw.b > .nxpw-sec + .nxpw-sec { padding-top: 0; border-top: 0; }
+.nxpw.b ::selection { background: hsl(var(--foreground) / 0.18); }
+/* แถวพับ: หัวเรื่อง + ค่าปัจจุบัน + แถบ 1 ช่อง = 1 ข้อตรวจ */
+.nxpw-dis { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 8px 14px; width: 100%; min-height: 56px; padding: 11px 14px 11px 16px; border-radius: 16px; border: 1px solid hsl(var(--border)); background: hsl(var(--foreground) / 0.03); font: inherit; color: inherit; text-align: left; cursor: pointer; transition: background-color 0.18s, border-color 0.18s; }
+.nxpw-dis:hover { background: hsl(var(--foreground) / 0.06); border-color: hsl(var(--border-strong)); }
+.nxpw-dis .a { display: grid; min-width: 0; }
+.nxpw-dis .a b { font-weight: 500; overflow-wrap: anywhere; }
+.nxpw-dis .a small { font-size: 13px; color: hsl(var(--muted-foreground)); overflow-wrap: anywhere; }
+.nxpw-dis .n { font-size: 13px; color: hsl(var(--muted-foreground)); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.nxpw-dis .n b { color: hsl(var(--foreground)); font-weight: 500; }
+.nxpw-dis > .nxpw-ico { color: hsl(var(--muted-foreground)); transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.nxpw-dis[aria-expanded="true"] > .nxpw-ico { transform: rotate(180deg); }
+.nxpw-dis.slim { grid-template-columns: minmax(0, 1fr) auto; }
+.nxpw-fp { grid-column: 1 / -1; display: flex; gap: 3px; }
+.nxpw-fp i { flex: 1; max-width: 30px; height: 5px; border-radius: 3px; background: hsl(var(--foreground) / 0.72); }
+.nxpw-fp i.off { background: none; box-shadow: inset 0 0 0 1px hsl(var(--border-strong)); }
+.nxpw-more { display: inline-flex; align-items: center; gap: 8px; justify-self: start; text-decoration: none; padding-left: 4px; color: hsl(var(--muted-foreground)); }
+.nxpw-more:hover { color: hsl(var(--foreground)); }
+@media (prefers-reduced-motion: reduce) { .nxpw-dis, .nxpw-dis > .nxpw-ico { transition: none; } }
+/* สร้างรอบ: เครื่อง (จัดกลุ่มตามแผนก) ซ้าย · ตั้งค่าของรอบขวา */
+.nxpw-gh { position: sticky; top: 0; z-index: 1; background: hsl(var(--card)); box-shadow: 0 1px 0 hsl(var(--border) / 0.6); }
+.nxpw-gh:hover { background: hsl(var(--card)); }
+.nxpw-gh .t b { font-weight: 500; }
+.nxpw-gh ~ .nxpw-row:not(.nxpw-gh) { padding-left: 28px; }
+.nxpw-row:has(input:not(:checked)).nxpw-gh .t { color: hsl(var(--foreground)); }
+.nxpw-toolsb { display: grid; grid-template-columns: minmax(0, 230px) minmax(0, 1fr); gap: 8px; }
+@container (max-width: 560px) { .nxpw-toolsb { grid-template-columns: minmax(0, 1fr); } }
+@container (min-width: 760px) {
+  .nxpw-two.b { grid-template-columns: minmax(0, 1fr) 320px; }
+  .nxpw-two.b > .nxpw-sec:first-child { grid-template-rows: auto auto minmax(0, 1fr); }
+  .nxpw-two.b > .nxpw-sec + .nxpw-sec { grid-template-rows: none; }
+  .nxpw-two.b .nxpw-list.scroll { min-height: max(100%, 300px); }
+}
+/* สร้างรอบถัดไป: วันของรอบเดิม → วันของรอบใหม่ */
+.nxpw-ax { display: grid; grid-template-columns: auto minmax(60px, 1fr) minmax(0, 190px); align-items: end; gap: 14px; }
+.nxpw-ax .from { display: grid; gap: 6px; }
+.nxpw-ax .from small { font-size: 13px; font-weight: 500; color: hsl(var(--muted-foreground)); }
+.nxpw-ax .from b { font-weight: 500; min-height: 44px; display: flex; align-items: center; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.nxpw-ax .ln { position: relative; height: 44px; display: grid; place-items: center; }
+.nxpw-ax .ln::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; border-top: 1px dashed hsl(var(--border-strong)); }
+.nxpw-ax .ln span { position: relative; background: hsl(var(--card)); padding: 3px 11px; border-radius: 999px; border: 1px solid hsl(var(--border)); font-size: 13px; color: hsl(var(--muted-foreground)); white-space: nowrap; }
+@media (max-width: 560px) {
+  .nxpw-ax { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .nxpw-ax .from { grid-template-columns: auto auto; justify-content: start; align-items: center; gap: 10px; }
+  .nxpw-ax .from b { min-height: 0; }
+  .nxpw-ax .ln { height: auto; justify-items: start; }
+  .nxpw-ax .ln::before { display: none; }
+}
+/*__NXPW_END__*/
+</style>
+
+<div class="nasx mk-root">
+  <div class="mk-bar">
+    <p><b style="color:var(--nx-info)">แบบ B</b> · <b>ค่าตั้งต้นทำงานให้ แสดงเฉพาะสิ่งที่ต้องตัดสินใจ</b> — รายการตรวจและหมายเหตุพับไว้ หน้าต่างพอดีจอ · รอบ PM เลือกเครื่องทีละแผนก · mockup นี้ติ๊ก ค้นหา และเลือกเครื่องได้จริง ปฏิทินและการบันทึกยังกดไม่ได้</p>
+    <div class="mk-ctl">
+      <div class="nx-seg" role="group" aria-label="หน้าต่าง"><button type="button" data-dlg="add" aria-pressed="true">เพิ่มแผน PM</button><button type="button" data-dlg="bulk" aria-pressed="false">สร้างรอบ PM</button><button type="button" data-dlg="copy" aria-pressed="false">สร้างรอบถัดไป</button></div>
+      <div class="nx-seg" role="group" aria-label="สถานะ" id="states"></div>
+      <div class="nx-seg" role="group" aria-label="โหมดสี"><button type="button" id="m-light" aria-pressed="false">สว่าง</button><button type="button" id="m-dark" aria-pressed="true">มืด</button></div>
+    </div>
+  </div>
+  <div class="mk-stage">
+    <div class="mk-page" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <div class="dialog-overlay"></div>
+    <div class="dialog-content nx-dlg nxpw b" id="dlg" role="dialog" aria-modal="true" aria-labelledby="dlg-h"></div>
+  </div>
+  <p class="mk-note" id="note"></p>
+</div>
+
+<script>
+const $=id=>document.getElementById(id),R=document.documentElement,esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+/* ข้อมูลจริงจากระบบ (อ่านอย่างเดียว 7 ต.ค. 2569): แม่แบบ Checklist และเครื่องคอมพิวเตอร์ 14 เครื่องแรกจาก 191 */
+const TYPES=[["computer","01 · เครื่องคอมพิวเตอร์"],["server","01 · เซิร์ฟเวอร์"],["ups","05 · เครื่องสำรองไฟ"],["printer","14 · เครื่องพิมพ์"],["custom","กำหนดเอง"]];
+const P=l=>({k:"p",l,r:1});
+const TPL={computer:[{code:"CL-PC-Y",name:"PM คอมพิวเตอร์ รายปี",cy:"รายปี",v:1,items:["แสกนไวรัส","ทำความสะอาดเครื่อง","ตรวจสอบพื้นที่ Disk","อัพเดท Windows","ไม่มีซอฟต์แวร์ต้องห้าม","ตรวจสอบ Hardware","สำรองข้อมูล"].map(P)}],
+ server:[{code:"CL-SRV-M",name:"ตรวจเช็คเซิร์ฟเวอร์ประจำเดือน",cy:"รายเดือน",v:1,items:[{k:"s",l:"ฮาร์ดแวร์"},P("ไฟสถานะ iLO/iDRAC ปกติ ไม่มี Alert"),P("Power Supply ทั้ง 2 ชุดทำงาน (Redundant)"),{k:"n",l:"อุณหภูมิ Inlet",r:1,h:"ตัวเลข 18–27 °C"},{k:"n",l:"พื้นที่ดิสก์คงเหลือ",r:1,h:"ตัวเลข 20–100 %"},{k:"s",l:"ซอฟต์แวร์และความปลอดภัย"},P("Backup ล่าสุดสำเร็จ (Veeam/Acronis)"),P("ตรวจสอบ Log ไม่พบเหตุผิดปกติ"),P("อัพเดท Security Patch"),{k:"t",l:"ข้อสังเกตเพิ่มเติม",h:"ข้อความ"}]},
+  {code:"CL-SRV-Y",name:"PM เซิร์ฟเวอร์ รายปี",cy:"รายปี",v:1,items:["ตรวจสอบ Log","ตรวจสอบพื้นที่จัดเก็บ","สำรองข้อมูล","ตรวจสอบอุณหภูมิ/พัดลม","อัพเดท Security Patch"].map(P)}],
+ ups:[{code:"CL-UPS-Y",name:"PM เครื่องสำรองไฟ (UPS) รายปี",cy:"รายปี",v:1,items:["ตรวจสอบสถานะแบตเตอรี่","ทดสอบตัดไฟจำลอง (self-test)","ตรวจสอบพัดลมระบายความร้อน","ทำความสะอาดตัวเครื่อง/ช่องระบายอากาศ","บันทึกรอบเปลี่ยนแบตเตอรี่ครั้งถัดไป"].map(P)}],
+ printer:[{code:"CL-PRT-Y",name:"PM เครื่องพิมพ์ รายปี",cy:"รายปี",v:1,items:["ทำความสะอาดหัวพิมพ์","ตรวจสอบระดับหมึก/โทนเนอร์","ทำความสะอาดลูกกลิ้ง","ตรวจสอบการทำงานเครือข่าย"].map(P)}],custom:[]};
+const DEV=[["11001001","PC-10-01","คลัง","ระบบคุณภาพ (ISO)"],["11001002","PC-10-02","อาคาร 115 ชั้น 3","บริหาร"],["11001003","PC-10-03","อาคาร 111 ชั้น 2","บริหาร"],["11001004","PC-10-04","อาคาร 115 ชั้น 4","บริหาร"],["11001005","NB-10-05","อาคาร 115 ชั้น 3","บริหาร"],["11001006","PC-10-05","อาคาร 115 ชั้น 3","บริหาร"],["11101001","PC-11-01","อาคาร 115 ชั้น 3","ทรัพยากรบุคคลและธุรการ"],["11101002","PC-11-02","อาคาร 115 ชั้น 3","ทรัพยากรบุคคลและธุรการ"],["11201001","NB-12-01","อาคาร 111 ชั้น 2","อาชีวอนามัย"],["11201004","PC-12-04","อาคาร 111 ชั้น 1","อาชีวอนามัย"],["11201005","PC-12-05","อาคาร 111 ชั้น 2","อาชีวอนามัย"],["11201006","PC-12-06","อาคาร 111 ชั้น 2","อาชีวอนามัย"],["11201007","NB-12-03","อาคาร 123","อาชีวอนามัย"],["11201008","NB-12-04","อาคาร 123","อาชีวอนามัย"]].map(([id,n,loc,dep])=>({id,n,loc,dep}));
+const TOTAL=191,STAFF=["ณภัทร แย้มบู่","ปรเมศวร์ พันธ์เรืองฤทธิ์","รัชชานนท์ เสือสิงห์","วุฒินันท์ จีนะเทศ"],DEPTS=["บริหาร","ทรัพยากรบุคคลและธุรการ","อาชีวอนามัย","ระบบคุณภาพ (ISO)"];
+const STATES={add:[["ok","กรอกครบ"],["blank","เพิ่งเปิด"],["err","กดบันทึกทั้งที่ไม่ครบ"]],bulk:[["ok","กรอกครบ"],["dept","เปิดจากปุ่มของแผนก"],["err","กดสร้างทั้งที่ไม่ครบ"]],copy:[["batch","ทั้งรอบ (มีเครื่องที่ข้าม)"],["one","PM เดี่ยว 1 งาน"],["wait","กำลังตรวจรายการ"]]};
+let dlg="add",st="ok",S;
+function init(){const filled=st==="ok"||st==="dept";
+ S={type:"computer",tpl:0,off:new Set(),extra:[],exOff:new Set(),q:st==="dept"?"บริหาร":"",aq:"",
+  asset:dlg==="add"&&st==="ok"?DEV[2]:null,name:dlg==="add"&&st==="ok"?"PC-10-03":"",loc:"",
+  title:st==="ok"?"PM คอมพิวเตอร์ ฝ่ายบริหาร ประจำปี 2570":"",dept:st==="ok"||st==="dept"?"บริหาร":"",fy:"2570",
+  who:st==="ok"?STAFF[0]:"",date:st==="ok"?"15 ต.ค. 2569":"",
+  sel:new Set(st==="ok"&&dlg==="bulk"?["11001002","11001003","11001004","11001005","11001006"]:[]),err:st==="err"};}
+const tpls=()=>TPL[S.type],tpl=()=>tpls()[S.tpl]||null;
+const nCheck=()=>{const t=tpl();return (t?t.items.filter((i,x)=>i.k!=="s"&&!S.off.has(x)).length:0)+S.extra.filter(e=>!S.exOff.has(e)).length};
+const nAll=()=>{const t=tpl();return (t?t.items.filter(i=>i.k!=="s").length:0)+S.extra.length};
+const fld=(label,req,inner,hint,err,cls)=>'<div class="mk-f'+(cls?" "+cls:"")+'"><span class="lb">'+label+(req?' <b>*</b>':'')+'</span>'+inner+(err?'<small class="err">'+err+'</small>':hint?'<small>'+hint+'</small>':'')+'</div>';
+const sel=(id,val,opts,ph,bad)=>'<select class="mk-sel'+(bad?" bad":"")+'" id="'+id+'" data-bind="'+id+'" aria-label="'+id+'">'+(ph?'<option value="">'+ph+'</option>':'')+opts.map(o=>{const[v,l]=Array.isArray(o)?o:[o,o];return '<option value="'+esc(v)+'"'+(v===val?" selected":"")+'>'+esc(l)+'</option>'}).join("")+'</select>';
+const inp=(id,val,ph,bad)=>'<input class="mk-in'+(bad?" bad":"")+'" id="'+id+'" data-bind="'+id+'" value="'+esc(val)+'" placeholder="'+esc(ph)+'">';
+const svg=p=>'<svg class="nxpw-ico" viewBox="0 0 24 24" aria-hidden="true">'+p+'</svg>';
+const I={x:svg('<path d="M6 6l12 12M18 6L6 18"/>'),cal:svg('<rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/>'),chev:svg('<path d="M6 9l6 6 6-6"/>'),plus:svg('<path d="M12 5v14M5 12h14"/>')};
+const date=(val,bad)=>'<button type="button" class="mk-date'+(bad?" bad":"")+'">'+(val?esc(val):'<span>เลือกวันที่</span>')+'<span aria-hidden="true">'+I.cal+'</span></button>';
+/* รายการตรวจพับไว้: ส่วนใหญ่ใช้ตามแม่แบบ ไม่ต้องแตะ · แถบ 1 ช่อง = 1 ข้อตรวจ (แบบเดียวกับหน้าแม่แบบ Checklist) */
+function ckline(){const t=tpl(),many=tpls().length>1,n=nCheck(),all=nAll(),open=S.ckOpen||(S.err&&n===0)||(!t&&!S.extra.length);
+ const cells=(t?t.items.map((it,x)=>it.k==="s"?'':'<i'+(S.off.has(x)?' class="off"':'')+'></i>').join(""):'')+S.extra.map(e=>'<i'+(S.exOff.has(e)?' class="off"':'')+'></i>').join("");
+ let h='<section class="nxpw-sec"><button type="button" class="nxpw-dis" data-act="ck" aria-expanded="'+open+'" aria-controls="ckbody"><span class="a"><b>รายการตรวจ</b><small>'+(t?t.code+' · '+esc(t.name):'ไม่มีแม่แบบของหมวดนี้')+'</small></span><span class="n"><b>'+n+'</b> จาก '+all+' ข้อ</span>'+I.chev+(cells?'<span class="nxpw-fp" aria-hidden="true">'+cells+'</span>':'')+'</button>';
+ if(open){h+='<div id="ckbody" class="nxpw-sec">';
+  if(many)h+=fld("แม่แบบ Checklist",0,sel("tpl",String(S.tpl),tpls().map((x,i)=>[String(i),x.code+" · "+x.name+" ("+x.cy+")"])));
+  h+='<div class="nxpw-list">';
+  if(t)t.items.forEach((it,x)=>{h+=it.k==="s"?'<p class="nxpw-grp">'+esc(it.l)+'</p>':'<label class="nxpw-row"><input type="checkbox" data-it="'+x+'"'+(S.off.has(x)?"":" checked")+'><span class="t">'+esc(it.l)+(it.r?' <i>*</i>':'')+'</span><span class="k">'+(it.h||"ผ่าน / ไม่ผ่าน / N/A")+'</span></label>'});
+  else if(!S.extra.length)h+='<p class="nxpw-empty">พิมพ์ข้อตรวจเองในช่องด้านล่าง</p>';
+  S.extra.forEach(e=>{h+='<label class="nxpw-row"><input type="checkbox" data-ex="'+esc(e)+'"'+(S.exOff.has(e)?"":" checked")+'><span class="t">'+esc(e)+'</span><span class="k">เพิ่มเอง</span></label>'});
+  h+='<div class="nxpw-add"><input class="mk-in" id="newit" placeholder="เพิ่มข้อตรวจเอง" aria-label="เพิ่มข้อตรวจเอง"><button type="button" class="mk-btn" data-act="addit">เพิ่ม</button></div></div></div>'}
+ if(S.err&&n===0)h+='<p class="nxpw-err">กรุณาเลือกอย่างน้อย 1 รายการงาน</p>';
+ return h+'</section>'}
+const note=ph=>S.noteOpen?fld("หมายเหตุ",0,'<textarea class="mk-in" id="notes" rows="2" placeholder="'+ph+'"></textarea>'):'<button type="button" class="nxpw-link nxpw-more" data-act="note">'+I.plus+'เพิ่มหมายเหตุ</button>';
+function head(t,d){return '<div class="mk-hd"><h2 id="dlg-h">'+t+'</h2><p>'+d+'</p></div><button type="button" class="mk-x" aria-label="ปิด">'+I.x+'</button>'}
+function foot(out,btn,dis){return '<div class="nxpw-foot"><div class="nxpw-out">'+out+'</div><div class="nxpw-acts"><button type="button" class="mk-btn">ยกเลิก</button><button type="button" class="mk-btn pri"'+(dis?" disabled":"")+'>'+btn+'</button></div></div>'}
+function errs(list){return list.length?'<div class="mk-sum" role="alert"><b>ยังบันทึกไม่ได้ มี '+list.length+' ช่องที่ต้องแก้</b><ul>'+list.map(e=>'<li>'+e+'</li>').join("")+'</ul></div>':''}
+
+function add(){const e=S.err,E={name:e&&!S.name.trim()&&"กรุณาระบุชื่ออุปกรณ์/พื้นที่",who:e&&!S.who&&"กรุณาเลือกผู้รับผิดชอบ",date:e&&!S.date&&"กรุณาระบุวันที่กำหนด PM"};
+ const q=S.aq.trim().toLowerCase(),hits=q.length>=2?DEV.filter(d=>(d.id+" "+d.n+" "+d.loc+" "+d.dep).toLowerCase().includes(q)).slice(0,4):[];
+ let h=head("เพิ่มแผน PM","แผนตรวจบำรุงรักษาของเครื่อง 1 เครื่อง หรือพื้นที่ 1 จุด")+errs(Object.values(E).filter(Boolean));
+ h+='<section class="nxpw-sec">'+(S.asset?'<div class="nxpw-plate"><code>'+S.asset.id+'</code><div><b>'+esc(S.asset.n)+'</b><span>'+esc(S.asset.loc+" · "+S.asset.dep)+'</span></div><button type="button" class="nxpw-rm" data-act="unpick" aria-label="ไม่ผูกแผนนี้กับเครื่อง '+esc(S.asset.n)+'">'+I.x+'</button></div>'
+  :fld("ค้นหาเครื่องในทะเบียน",0,inp("aq",S.aq,"รหัสเครื่อง ชื่อ หรือ S/N (พิมพ์ 2 ตัวขึ้นไป)")+(hits.length?'<div class="nxpw-hits">'+hits.map(d=>'<label class="nxpw-row" data-pick="'+d.id+'"><span></span><span class="t"><code>'+d.id+'</code> '+esc(d.n)+'<small>'+esc(d.loc+" · "+d.dep)+'</small></span><span class="k">เลือก</span></label>').join("")+'</div>':''),"ไม่บังคับ เครื่องที่ยังไม่ลงทะเบียนให้พิมพ์ชื่อเองในช่องถัดไป"))
+  +'<div class="nxpw-g2">'+fld("ชื่ออุปกรณ์/พื้นที่",1,inp("name",S.name,"เช่น คอมพิวเตอร์ห้องบัญชี",E.name),"",E.name)+fld("สถานที่",0,inp("loc",S.loc,"เช่น อาคาร 111 ชั้น 2"))+'</div>'
+  +'<div class="nxpw-g2">'+fld("ผู้รับผิดชอบ",1,sel("who",S.who,STAFF,"เลือกผู้รับผิดชอบ",E.who),"",E.who)+fld("วันที่กำหนด PM",1,date(S.date,E.date),"",E.date)+'</div>'
+  +fld("ประเภทอุปกรณ์",0,sel("type",S.type,TYPES))+'</section>';
+ h+=ckline()+note("รายละเอียดเพิ่มเติม (ถ้ามี)");
+ const n=nCheck();
+ return h+foot('<span>ตรวจ <b'+(n?'':' class="no"')+'>'+n+' ข้อ</b></span><span>กำหนด <b>'+(S.date||"ยังไม่ระบุ")+'</b></span>',"บันทึกแผน PM")}
+
+function bulk(){const e=S.err,E={title:e&&!S.title.trim()&&"กรุณาตั้งชื่อรอบ PM",sel:e&&!S.sel.size&&"กรุณาเลือกอย่างน้อย 1 เครื่อง",who:e&&!S.who&&"กรุณาเลือกผู้รับผิดชอบ",date:e&&!S.date&&"กรุณาระบุวันที่ทำ PM"};
+ const q=S.q.trim().toLowerCase(),list=S.type==="computer"?DEV.filter(d=>!q||(d.id+" "+d.n+" "+d.loc+" "+d.dep).toLowerCase().includes(q)):[];
+ const groups=[...new Set(list.map(d=>d.dep))].map(dep=>({dep,rows:list.filter(d=>d.dep===dep)}));
+ let h=head("สร้างรอบ PM","1 รอบ = เครื่องหลายเครื่อง วันเดียวกัน ผู้รับผิดชอบคนเดียวกัน · ปิดงานแต่ละเครื่องแล้วระบบบันทึกการตรวจประจำปีให้")+errs(Object.values(E).filter(Boolean));
+ h+='<div class="nxpw-cq"><div class="nxpw-two b"><section class="nxpw-sec"><div class="nxpw-sh"><h3>เครื่องในรอบ</h3><span>เลือก <b>'+S.sel.size+'</b> · แสดง '+list.length+' จาก '+(S.type==="computer"?TOTAL:0)+' เครื่อง</span></div>'
+  +'<div><div class="nxpw-toolsb">'+sel("type",S.type,TYPES)+'<input class="mk-in" id="q" data-bind="q" value="'+esc(S.q)+'" placeholder="ค้นหารหัส ชื่อ สถานที่ หรือแผนก" aria-label="ค้นหาเครื่อง"></div>'+(E.sel?'<p class="nxpw-err" style="margin-top:6px">'+E.sel+'</p>':'')+'</div>'
+  +'<div class="nxpw-list scroll">'+(groups.length?groups.map(g=>{const on=g.rows.filter(d=>S.sel.has(d.id)).length;return '<label class="nxpw-row nxpw-gh"><input type="checkbox" data-grp="'+esc(g.dep)+'" data-on="'+on+'" data-all="'+g.rows.length+'"'+(on===g.rows.length?" checked":"")+' aria-label="เลือกทุกเครื่องของ '+esc(g.dep)+'"><span class="t"><b>'+esc(g.dep)+'</b></span><span class="k">'+on+' จาก '+g.rows.length+'</span></label>'+g.rows.map(d=>'<label class="nxpw-row"><input type="checkbox" data-dev="'+d.id+'"'+(S.sel.has(d.id)?" checked":"")+'><span class="t"><code>'+d.id+'</code> '+esc(d.n)+'<small class="w2">'+esc(d.loc)+'</small></span><span class="w">'+esc(d.loc)+'</span></label>').join("")}).join(""):'<p class="nxpw-empty">'+(S.type==="computer"?"ไม่พบเครื่องที่ตรงกับคำค้น":"mockup นี้มีรายการเครื่องเฉพาะหมวดคอมพิวเตอร์")+'</p>')+'</div></section>';
+ h+='<section class="nxpw-sec">'+fld("ชื่อรอบ PM",1,inp("title",S.title,"เช่น PM คอมพิวเตอร์ แผนกไอที ประจำปี 2570",E.title),"",E.title)
+  +'<div class="nxpw-g2">'+fld("แผนกเป้าหมาย",0,sel("dept",S.dept,DEPTS,"ทุกแผนก / ไม่ระบุ"))+fld("ปีงบประมาณ (พ.ศ.)",1,inp("fy",S.fy,"2570"))+'</div>'
+  +fld("ผู้รับผิดชอบ",1,sel("who",S.who,STAFF,"เลือกผู้รับผิดชอบ",E.who),"",E.who)+fld("วันที่ทำ PM",1,date(S.date,E.date),"",E.date)
+  +ckline()+note("ใช้กับทุกเครื่องในรอบ (ถ้ามี)")+'</section></div></div>';
+ const n=nCheck(),by=[...new Set(DEV.filter(d=>S.sel.has(d.id)).map(d=>d.dep))].map(dep=>esc(dep)+' '+DEV.filter(d=>d.dep===dep&&S.sel.has(d.id)).length).join(" · ");
+ return h+foot('<span><b'+(S.sel.size?'':' class="no"')+'>'+S.sel.size+' เครื่อง</b> × <b'+(n?'':' class="no"')+'>'+n+' ข้อตรวจ</b></span>'+(by?'<span>'+by+'</span>':'')+'<span>ทำวันที่ <b>'+(S.date||"ยังไม่ระบุ")+'</b></span>',"สร้างรอบ PM")}
+
+function copy(){const batch=st!=="one",mk=["PC-10-02","PC-10-03","NB-10-05","PC-10-05","PC-11-01","PC-11-02","NB-12-01","PC-12-04","PC-12-05"].map(n=>DEV.find(d=>d.n===n)).map(d=>d.id+" · "+d.n),skip=[["11001004 · PC-10-04","ปลดระวางแล้ว"],["11201006 · PC-12-06","มีแผน PM ค้างอยู่แล้ว (PM-0031)"]];
+ const will=batch?mk:[mk[1]],sk=batch?skip:[];
+ let h=head("สร้างรอบถัดไป","คัดลอกจาก "+(batch?"PMB-0004 PM คอมพิวเตอร์ ประจำปี 2570":"PM-0027")+" · เครื่อง ผู้รับผิดชอบ และรายการตรวจเหมือนรอบเดิม");
+ if(st==="wait")return h+'<p class="nxpw-wait"><i aria-hidden="true"></i>กำลังตรวจรายการ…</p>'+foot('<span>รอตรวจรายการ</span>',"สร้างรอบถัดไป",true);
+ h+='<section class="nxpw-sec"><div class="nxpw-ax"><div class="from"><small>รอบเดิม</small><b>15 ต.ค. 2569</b></div><div class="ln"><span>+1 ปี (รายปี)</span></div>'+fld("รอบใหม่",1,date("15 ต.ค. 2570"))+'</div>'+(batch?fld("ปีงบประมาณของรอบใหม่ (พ.ศ.)",1,inp("fy2","2571","2571")):"")+'</section>';
+ h+='<section class="nxpw-sec"><div class="nxpw-sh"><h3>สร้าง '+will.length+' งาน'+(sk.length?' · ข้าม '+sk.length+' เครื่อง':'')+'</h3>'+(batch?'<span>1 ช่อง = 1 เครื่อง</span>':'')+'</div>';
+ if(batch)h+='<div class="nxpw-cells" role="img" aria-label="จะสร้าง '+will.length+' งาน ข้าม '+sk.length+' เครื่อง">'+will.map(()=>'<i></i>').join("")+sk.map(()=>'<i class="skip"></i>').join("")+'</div>';
+ if(sk.length)h+='<ul class="nxpw-list nxpw-names">'+sk.map(s=>'<li><span>'+esc(s[0])+'</span><em>ข้าม: '+esc(s[1])+'</em></li>').join("")+'</ul>';
+ h+='<button type="button" class="nxpw-dis slim" data-act="more" aria-expanded="'+!!S.moreOpen+'"><span class="a"><b>'+(will.length>1?'ดูงานที่จะสร้างทั้ง '+will.length+' งาน':will[0])+'</b><small>ใช้แม่แบบ CL-PC-Y เวอร์ชันล่าสุด (ข้อที่เพิ่มเองรอบก่อนจะติดไปด้วย)</small></span>'+(will.length>1?I.chev:'')+'</button>';
+ if(S.moreOpen&&will.length>1)h+='<ul class="nxpw-list nxpw-names">'+will.map(n=>'<li><span>'+esc(n)+'</span></li>').join("")+'</ul>';
+ h+='</section>';
+ return h+foot('<span>สร้าง <b>'+will.length+' งาน</b></span><span>กำหนด <b>15 ต.ค. 2570</b></span>',"สร้างรอบถัดไป")}
+
+const MW={add:"600px",bulk:"1040px",copy:"520px"};
+const NOTE={add:"<b>ต่างจากแบบ A</b>: รายการตรวจพับเป็นแถวเดียว (ชื่อแม่แบบ + แถบ 1 ช่อง = 1 ข้อ) กดเปิดเมื่อจะติ๊กออกหรือเพิ่มข้อ · หมายเหตุซ่อนไว้หลังปุ่ม · ไม่มีหัวข้อส่วน หน้าต่างแคบลง (672 → 600px) และพอดีจอโดยไม่ต้องเลื่อน · ประเภทอุปกรณ์ย้ายไปอยู่เหนือรายการตรวจที่มันกำหนด",
+ bulk:"<b>ต่างจากแบบ A</b>: รายการเครื่องอยู่ซ้ายเป็นงานหลัก และจัดกลุ่มตามแผนก ติ๊กหัวกลุ่ม = เลือกทั้งแผนก (รอบ PM จริงมักทำทีละแผนก) · หมวดอุปกรณ์อยู่คู่กับช่องค้นหาเพราะเป็นตัวกรองของรายการ · ช่องตั้งค่าของรอบอยู่ขวา รายการตรวจพับไว้ · แถบล่างบอกจำนวนเครื่องแยกตามแผนก · <b>การจัดกลุ่มตามแผนกและติ๊กทั้งกลุ่มเป็นของใหม่ ของเดิมไม่มี</b>",
+ copy:"<b>ต่างจากแบบ A</b>: ขึ้นต้นด้วยสิ่งเดียวที่ต้องตัดสินใจ คือวันของรอบใหม่ เทียบกับวันของรอบเดิม · เครื่องที่ข้ามแสดงเสมอ งานที่จะสร้างพับไว้ · พอดีจอโดยไม่ต้องเลื่อน · <b>วันของรอบเดิมต้องให้ระบบส่งมาเพิ่ม (ตอนนี้ส่งมาแค่วันที่แนะนำ)</b> · ชื่อรอบ เลข PM และเครื่องที่ข้ามเป็นข้อมูลสมมติ (ระบบยังไม่มีแผน PM)"};
+function render(keep){const d=$("dlg"),y=d.scrollTop,inner=d.querySelector(".nxpw-list.scroll"),iy=inner?inner.scrollTop:0;d.style.maxWidth=MW[dlg];d.innerHTML=({add,bulk,copy})[dlg]();d.scrollTop=y;const ni=d.querySelector(".nxpw-list.scroll");if(ni)ni.scrollTop=iy;$("note").innerHTML=NOTE[dlg];d.querySelectorAll("[data-grp]").forEach(c=>{c.indeterminate=+c.dataset.on>0&&+c.dataset.on<+c.dataset.all});
+ if(keep){const el=$(keep);if(el){el.focus();const n=el.value.length;try{el.setSelectionRange(n,n)}catch(_){}}}}
+function bar(){document.querySelectorAll("[data-dlg]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.dlg===dlg));$("states").innerHTML=STATES[dlg].map(([k,l])=>'<button type="button" data-st="'+k+'" aria-pressed="'+(k===st)+'">'+l+'</button>').join("")}
+document.querySelector(".mk-ctl").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;if(b.dataset.dlg){dlg=b.dataset.dlg;st=STATES[dlg][0][0]}else if(b.dataset.st)st=b.dataset.st;else return;init();bar();$("dlg").scrollTop=0;render()});
+$("dlg").addEventListener("input",e=>{const k=e.target.dataset.bind;if(!k||e.target.tagName==="SELECT")return;S[k]=e.target.value;if(k==="q"||k==="aq")render(k)});
+$("dlg").addEventListener("change",e=>{const t=e.target,d=t.dataset;
+ if(d.bind&&t.tagName==="SELECT"){if(d.bind==="type"){S.type=t.value;S.tpl=0;S.off=new Set();S.extra=[];S.exOff=new Set()}else if(d.bind==="tpl"){S.tpl=+t.value;S.off=new Set()}else S[d.bind]=t.value}
+ else if(d.it!=null){const x=+d.it;S.off.has(x)?S.off.delete(x):S.off.add(x)}
+ else if(d.ex!=null){S.exOff.has(d.ex)?S.exOff.delete(d.ex):S.exOff.add(d.ex)}
+ else if(d.grp!=null){const rows=DEV.filter(x=>x.dep===d.grp),all=rows.every(x=>S.sel.has(x.id));rows.forEach(x=>all?S.sel.delete(x.id):S.sel.add(x.id))}
+ else if(d.dev){S.sel.has(d.dev)?S.sel.delete(d.dev):S.sel.add(d.dev)}
+ else return;render()});
+$("dlg").addEventListener("click",e=>{const p=e.target.closest("[data-pick]"),b=e.target.closest("[data-act]");
+ if(p){S.asset=DEV.find(d=>d.id===p.dataset.pick);if(!S.name.trim())S.name=S.asset.n;S.aq="";render();return}
+ if(!b)return;const a=b.dataset.act;
+ if(a==="unpick")S.asset=null;
+ else if(a==="ck")S.ckOpen=!S.ckOpen;
+ else if(a==="note")S.noteOpen=true;
+ else if(a==="more")S.moreOpen=!S.moreOpen;
+ else if(a==="addit"){const v=$("newit").value.trim();if(!v)return;S.extra.push(v)}
+ else if(a==="all"){const q=S.q.trim().toLowerCase(),list=DEV.filter(d=>!q||(d.id+" "+d.n+" "+d.loc+" "+d.dep).toLowerCase().includes(q)),all=list.every(d=>S.sel.has(d.id));list.forEach(d=>all?S.sel.delete(d.id):S.sel.add(d.id))}
+ render()});
+$("dlg").addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.id==="newit"){e.preventDefault();const v=e.target.value.trim();if(v){S.extra.push(v);render("newit")}}});
+const setMode=dark=>{R.classList.toggle("dark",dark);$("m-dark").setAttribute("aria-pressed",dark);$("m-light").setAttribute("aria-pressed",!dark)};
+$("m-dark").onclick=()=>setMode(true);$("m-light").onclick=()=>setMode(false);
+if(location.hash==="#bulk"||location.hash==="#copy"){dlg=location.hash.slice(1);st=STATES[dlg][0][0]}
+setMode(true);init();bar();render();
+</script>

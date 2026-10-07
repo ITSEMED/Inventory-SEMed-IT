@@ -3,37 +3,40 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { CalendarPlus, Loader2 } from "lucide-react";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { CalendarPlus, ChevronDown, Loader2 } from "lucide-react";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { FormPanel } from "@/components/ui/form-panel";
 import { FormErrorSummary } from "@/components/ui/form-error-summary";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guard";
 import { focusFirstError } from "@/lib/focus-first-error";
+import { cn, formatDate } from "@/lib/utils";
+import { NX_DIALOG } from "@/components/design/design-actions";
 import { copyPmRound, previewPmCopy, type PmCopyRef } from "@/lib/actions/pm";
 import type { CopySkip } from "@/lib/pm-copy-plan";
+import "./nx-pm-dialogs.css";
 
 type Preview = {
   title: string;
   sourceRef: string;
   isBatch: boolean;
   suggestedDate: string;
+  sourceDate: string;
+  stepLabel: string;
   fiscalYear: number;
   willCreate: string[];
   skipped: CopySkip[];
   templateNote: string;
 };
 
-const SHOWN = 6;
-
 /**
- * "สร้างรอบถัดไป" — คัดลอกงาน/รอบ PM เดิมเป็นรอบใหม่ (ADR 0024) แสดงตัวอย่างก่อนยืนยันเสมอ:
- * จะสร้างกี่งาน, ข้ามเครื่องไหนเพราะอะไร (ปลดระวาง/มี PM ค้าง), วันที่แนะนำตามรอบของแม่แบบ
- * ใช้ได้กับรอบ (batch) ทั้งรอบ หรือ PM เดี่ยวหนึ่งงาน
+ * "สร้างรอบถัดไป" — คัดลอกงาน/รอบ PM เดิมเป็นรอบใหม่ (ADR 0024) แสดงตัวอย่างก่อนยืนยันเสมอ
+ * ขึ้นต้นด้วยสิ่งเดียวที่ต้องตัดสินใจ: วันของรอบใหม่ เทียบกับวันของรอบเดิม · เครื่องที่ข้ามแสดงเสมอพร้อมเหตุผล
+ * (ปลดระวาง/มี PM ค้าง) รายชื่องานที่จะสร้างพับไว้ · ใช้ได้กับรอบ (batch) ทั้งรอบ หรือ PM เดี่ยวหนึ่งงาน
+ * แบบ: docs/mockups/pm-dialogs-nx-minimal-b.html
  */
 export function CopyPmRoundDialog({
   source,
@@ -52,6 +55,7 @@ export function CopyPmRoundDialog({
   const [preview, setPreview] = useState<Preview | null>(null);
   const [dueDate, setDueDate] = useState("");
   const [fiscalYear, setFiscalYear] = useState("");
+  const [listOpen, setListOpen] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [pending, start] = useTransition();
   const summaryRef = useRef<HTMLDivElement | null>(null);
@@ -71,6 +75,8 @@ export function CopyPmRoundDialog({
             sourceRef: r.sourceRef ?? "",
             isBatch: !!r.isBatch,
             suggestedDate: r.suggestedDate,
+            sourceDate: r.sourceDate ?? "",
+            stepLabel: r.stepLabel ?? "",
             fiscalYear: r.fiscalYear ?? 0,
             willCreate: r.willCreate ?? [],
             skipped: r.skipped ?? [],
@@ -95,6 +101,7 @@ export function CopyPmRoundDialog({
     setOpen(v);
     if (!v) {
       setPreview(null);
+      setListOpen(false);
       setErrors({});
     }
   };
@@ -116,12 +123,17 @@ export function CopyPmRoundDialog({
         toast.success(`สร้างรอบถัดไปแล้ว ${r.created} งาน${r.skipped?.length ? ` (ข้าม ${r.skipped.length})` : ""}`);
         setOpen(false);
         setPreview(null);
+        setListOpen(false);
         router.refresh();
       } else {
         toast.error(r.error ?? "สร้างรอบถัดไปไม่สำเร็จ");
       }
     });
   }
+
+  const nCreate = preview?.willCreate.length ?? 0;
+  const nSkip = preview?.skipped.length ?? 0;
+  const many = nCreate > 1;
 
   return (
     <>
@@ -145,70 +157,107 @@ export function CopyPmRoundDialog({
       )}
 
       <Dialog open={open} onOpenChange={(v) => { if (!pending) void guardClose(v, applyOpen); }}>
-        <DialogContent className="max-w-lg">
+        <DialogContent className={cn(NX_DIALOG, "nxpw max-w-[520px]")}>
           <DialogHeader>
             <DialogTitle>สร้างรอบถัดไป</DialogTitle>
-            <DialogDescription>คัดลอกจาก {subject} — เครื่อง ผู้รับผิดชอบ และรายการตรวจเหมือนรอบเดิม ตั้งวันที่ใหม่</DialogDescription>
+            <DialogDescription>คัดลอกจาก {subject} · เครื่อง ผู้รับผิดชอบ และรายการตรวจเหมือนรอบเดิม</DialogDescription>
           </DialogHeader>
 
           <form onSubmit={submit} className="contents">
-            <div className="space-y-4">
-              <FormErrorSummary ref={summaryRef} errors={errors} />
+            <FormErrorSummary ref={summaryRef} errors={errors} />
 
-              {loading && (
-                <p className="inline-flex items-center gap-2 text-sm text-muted-foreground">
-                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> กำลังตรวจรายการ…
-                </p>
-              )}
-              {loadError && <p role="alert" className="text-sm text-destructive">{loadError}</p>}
+            {loading && (
+              <p className="nxpw-wait">
+                <Loader2 className="nxpw-ico animate-spin" aria-hidden /> กำลังตรวจรายการ…
+              </p>
+            )}
+            {loadError && <p role="alert" className="nxpw-err">{loadError}</p>}
 
-              {preview && (
-                <>
-                  <div className="space-y-1.5 rounded-xl border border-border p-3 text-sm">
-                    <p className="font-medium text-foreground">จะสร้าง {preview.willCreate.length} งาน</p>
-                    <ul className="space-y-0.5 text-xs text-muted-foreground">
-                      {preview.willCreate.slice(0, SHOWN).map((n, i) => (
-                        <li key={i} className="truncate">• {n}</li>
-                      ))}
-                      {preview.willCreate.length > SHOWN && <li>และอีก {preview.willCreate.length - SHOWN} งาน</li>}
-                    </ul>
-                    <p className="text-xs text-muted-foreground">{preview.templateNote}</p>
-                  </div>
-
-                  {preview.skipped.length > 0 && (
-                    <FormPanel tone="warm" title={`ข้าม ${preview.skipped.length} เครื่อง`}>
-                      <ul className="space-y-0.5 text-xs text-foreground">
-                        {preview.skipped.map((s, i) => (
-                          <li key={i}>
-                            <span className="font-medium">{s.deviceName}</span> — {s.reason}
-                          </li>
-                        ))}
-                      </ul>
-                    </FormPanel>
-                  )}
-
-                  <div className={preview.isBatch ? "grid grid-cols-1 gap-3 sm:grid-cols-2" : "grid grid-cols-1 gap-3"}>
-                    <Field label="วันที่กำหนดของรอบใหม่" required error={errors.dueDate} id="f-dueDate" hint="แนะนำตามรอบของแม่แบบ — แก้ได้">
+            {preview && (
+              <>
+                <section className="nxpw-sec">
+                  <div className="nxpw-ax">
+                    <div className="from">
+                      <small>รอบเดิม</small>
+                      <b>{preview.sourceDate ? formatDate(preview.sourceDate) : "—"}</b>
+                    </div>
+                    <div className="ln">{preview.stepLabel && <span>{preview.stepLabel}</span>}</div>
+                    <Field label="รอบใหม่" required error={errors.dueDate} id="f-dueDate">
                       <DatePicker value={dueDate} onChange={setDueDate} />
                     </Field>
-                    {preview.isBatch && (
-                      <Field label="ปีงบประมาณ (พ.ศ.)" required error={errors.fiscalYear} id="f-fiscalYear">
-                        <Input inputMode="numeric" value={fiscalYear} onChange={(e) => setFiscalYear(e.target.value)} />
-                      </Field>
-                    )}
                   </div>
-                </>
-              )}
-            </div>
+                  {preview.isBatch && (
+                    <Field label="ปีงบประมาณของรอบใหม่ (พ.ศ.)" required error={errors.fiscalYear} id="f-fiscalYear">
+                      <Input inputMode="numeric" value={fiscalYear} onChange={(e) => setFiscalYear(e.target.value)} />
+                    </Field>
+                  )}
+                </section>
 
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => void guardClose(false, applyOpen)}>
-                ยกเลิก
-              </Button>
-              <Button type="submit" variant="primary" disabled={pending || !preview}>
-                {pending && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />} สร้างรอบถัดไป
-              </Button>
-            </DialogFooter>
+                <section className="nxpw-sec">
+                  <div className="nxpw-sh">
+                    <h3>
+                      สร้าง {nCreate} งาน{nSkip > 0 && ` · ข้าม ${nSkip} เครื่อง`}
+                    </h3>
+                    {nCreate + nSkip > 1 && <span>1 ช่อง = 1 เครื่อง</span>}
+                  </div>
+                  {nCreate + nSkip > 1 && (
+                    <div className="nxpw-cells" role="img" aria-label={`จะสร้าง ${nCreate} งาน ข้าม ${nSkip} เครื่อง`}>
+                      {preview.willCreate.map((_, i) => <i key={`c${i}`} />)}
+                      {preview.skipped.map((_, i) => <i key={`s${i}`} className="skip" />)}
+                    </div>
+                  )}
+                  {nSkip > 0 && (
+                    <ul className="nxpw-list nxpw-names">
+                      {preview.skipped.map((s, i) => (
+                        <li key={i}>
+                          <span>{s.deviceName}</span>
+                          <em>ข้าม: {s.reason}</em>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  {nCreate > 0 && (
+                    <button type="button" className="nxpw-dis slim" aria-expanded={many ? listOpen : undefined} disabled={!many} onClick={() => setListOpen((v) => !v)}>
+                      <span className="a">
+                        <b>{many ? `ดูงานที่จะสร้างทั้ง ${nCreate} งาน` : preview.willCreate[0]}</b>
+                        <small>{preview.templateNote}</small>
+                      </span>
+                      {many && <ChevronDown className="nxpw-ico" aria-hidden />}
+                    </button>
+                  )}
+                  {many && listOpen && (
+                    <ul className="nxpw-list nxpw-names">
+                      {preview.willCreate.map((n, i) => (
+                        <li key={i}>
+                          <span>{n}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </section>
+              </>
+            )}
+
+            <div className="nxpw-foot">
+              <div className="nxpw-out">
+                {preview ? (
+                  <>
+                    <span>สร้าง <b className={nCreate ? undefined : "no"}>{nCreate} งาน</b></span>
+                    <span>กำหนด <b>{dueDate ? formatDate(dueDate) : "ยังไม่ระบุ"}</b></span>
+                  </>
+                ) : (
+                  <span>{loadError ? "ตรวจรายการไม่สำเร็จ" : "รอตรวจรายการ"}</span>
+                )}
+              </div>
+              <div className="nxpw-acts">
+                <Button type="button" variant="outline" onClick={() => void guardClose(false, applyOpen)}>
+                  ยกเลิก
+                </Button>
+                <Button type="submit" variant="primary" loading={pending} disabled={!preview}>
+                  สร้างรอบถัดไป
+                </Button>
+              </div>
+            </div>
           </form>
         </DialogContent>
       </Dialog>

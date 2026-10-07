@@ -56,3 +56,11 @@ export function suggestNextDate(due: Date, cycle: string | null | undefined): st
   const d = new Date(Date.UTC(y, m, Math.min(due.getUTCDate(), lastDay)));
   return d.toISOString().slice(0, 10);
 }
+
+/** ป้ายระยะห่างจากรอบเดิมถึงวันที่แนะนำ — ต้องตรงกับ MONTHS_BY_CYCLE ที่ suggestNextDate ใช้ (ไม่มีแม่แบบ/รายครั้ง = 1 ปี) */
+export function cycleStepLabel(cycle: string | null | undefined): string {
+  const add = MONTHS_BY_CYCLE[cycle ?? ""] ?? 12;
+  if (add === 1) return "+1 เดือน (รายเดือน)";
+  if (add === 3) return "+3 เดือน (รายไตรมาส)";
+  return cycle === "yearly" ? "+1 ปี (รายปี)" : "+1 ปี";
+}

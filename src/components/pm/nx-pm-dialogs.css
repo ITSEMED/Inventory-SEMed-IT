@@ -1,0 +1,120 @@
+/* หน้าต่างสร้างแผน PM 3 ตัว (เพิ่มแผน · สร้างรอบ · สร้างรอบถัดไป) — ตัวย่อ nxpw-
+   แบบที่ผู้ใช้เลือก: docs/mockups/pm-dialogs-nx-minimal-b.html (2569-10-07)
+   หน้าต่างถูก portal ไปนอก .nasx จึงใช้ token กลางที่ nx-theme.css ตั้งค่าใหม่ให้ในกล่อง (--foreground, --border …)
+   ห้ามใช้ --nx-* ในไฟล์นี้ (ไม่มีค่า) · ใช้คู่กับ NX_DIALOG เสมอ (ระยะ padding 26px ของแถบล่างอิงกฎของธีม) */
+.nxpw { font-size: 14px; line-height: 1.5; }
+.nxpw ::selection { background: hsl(var(--foreground) / 0.18); }
+.nxpw-sec { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; align-content: start; }
+.nxpw-sh { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.nxpw-sh h3 { font-size: 15px; font-weight: 500; color: hsl(var(--foreground)); }
+.nxpw-sh span { font-size: 13px; color: hsl(var(--muted-foreground)); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.nxpw-sh span b { color: hsl(var(--foreground)); font-weight: 500; }
+.nxpw-g2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.nxpw-ico { width: 16px; height: 16px; flex: none; }
+
+/* ป้ายเครื่องที่เลือกจากทะเบียน */
+.nxpw-plate { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 8px 8px 8px 16px; border-radius: 16px; border: 1px solid hsl(var(--border-strong)); background: hsl(var(--foreground) / 0.04); }
+.nxpw-plate code { font-family: var(--font-geist-mono), ui-monospace, monospace; font-size: 13px; padding: 4px 9px; border-radius: 8px; border: 1px solid hsl(var(--border-strong)); letter-spacing: 0.02em; }
+.nxpw-plate div { min-width: 0; display: grid; }
+.nxpw-plate div b { font-weight: 500; overflow-wrap: anywhere; }
+.nxpw-plate div span { font-size: 13px; color: hsl(var(--muted-foreground)); overflow-wrap: anywhere; }
+.nxpw-rm { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; color: hsl(var(--muted-foreground)); }
+.nxpw-rm:hover { background: hsl(var(--foreground) / 0.06); color: hsl(var(--foreground)); }
+
+/* รายการติ๊ก: ข้อตรวจ และเครื่องในรอบ ใช้แถวแบบเดียวกัน */
+.nxpw-list { border: 1px solid hsl(var(--border)); border-radius: 16px; overflow: hidden; }
+.nxpw-list.scroll { overflow-y: auto; overscroll-behavior: contain; max-height: 300px; }
+.nxpw-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: 44px; padding: 7px 14px; cursor: pointer; border-top: 1px solid hsl(var(--border) / 0.6); }
+.nxpw-row:first-child { border-top: 0; }
+.nxpw-row:hover { background: hsl(var(--foreground) / 0.04); }
+.nxpw-row input { width: 18px; height: 18px; margin: 0; accent-color: hsl(var(--primary)); }
+.nxpw-row .t { min-width: 0; overflow-wrap: anywhere; }
+.nxpw-row .t i { font-style: normal; color: hsl(var(--destructive)); }
+.nxpw-row .t small { display: block; font-size: 13px; color: hsl(var(--muted-foreground)); }
+.nxpw-row .k { font-size: 13px; color: hsl(var(--muted-foreground)); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.nxpw-row .w { font-size: 13px; color: hsl(var(--muted-foreground)); text-align: right; max-width: 220px; overflow-wrap: anywhere; }
+.nxpw-row:has(input:not(:checked)):not(.nxpw-gh) .t { color: hsl(var(--muted-foreground)); }
+.nxpw-row code { font-family: var(--font-geist-mono), ui-monospace, monospace; font-size: 13px; color: hsl(var(--foreground)); }
+.nxpw-grp { padding: 12px 14px 6px; font-size: 13px; font-weight: 500; color: hsl(var(--muted-foreground)); border-top: 1px solid hsl(var(--border) / 0.6); }
+.nxpw-grp:first-child { border-top: 0; }
+.nxpw-add { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; padding: 10px; border-top: 1px solid hsl(var(--border) / 0.6); }
+.nxpw-add button { min-height: 44px; }
+.nxpw-empty { padding: 28px 16px; text-align: center; color: hsl(var(--muted-foreground)); }
+.nxpw-err { font-size: 13px; color: hsl(var(--destructive)); }
+
+/* แถวพับ: หัวเรื่อง + ค่าปัจจุบัน + แถบ 1 ช่อง = 1 ข้อตรวจ (แบบเดียวกับหน้าแม่แบบ Checklist) */
+.nxpw-dis { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 8px 14px; width: 100%; min-height: 56px; padding: 11px 14px 11px 16px; border-radius: 16px; border: 1px solid hsl(var(--border)); background: hsl(var(--foreground) / 0.03); text-align: left; transition: background-color 0.18s, border-color 0.18s; }
+.nxpw-dis:hover { background: hsl(var(--foreground) / 0.06); border-color: hsl(var(--border-strong)); }
+.nxpw-dis .a { display: grid; min-width: 0; }
+.nxpw-dis .a b { font-weight: 500; overflow-wrap: anywhere; }
+.nxpw-dis .a small { font-size: 13px; color: hsl(var(--muted-foreground)); overflow-wrap: anywhere; }
+.nxpw-dis .n { font-size: 13px; color: hsl(var(--muted-foreground)); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.nxpw-dis .n b { color: hsl(var(--foreground)); font-weight: 500; }
+.nxpw-dis > .nxpw-ico { color: hsl(var(--muted-foreground)); transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.nxpw-dis[aria-expanded="true"] > .nxpw-ico { transform: rotate(180deg); }
+.nxpw-dis.slim { grid-template-columns: minmax(0, 1fr) auto; }
+.nxpw-dis:disabled { cursor: default; }
+.nxpw-dis:disabled:hover { background: hsl(var(--foreground) / 0.03); border-color: hsl(var(--border)); }
+.nxpw-fp { grid-column: 1 / -1; display: flex; gap: 3px; }
+.nxpw-fp i { flex: 1; max-width: 30px; height: 5px; border-radius: 3px; background: hsl(var(--foreground) / 0.72); }
+.nxpw-fp i.off { background: none; box-shadow: inset 0 0 0 1px hsl(var(--border-strong)); }
+.nxpw-more { display: inline-flex; align-items: center; gap: 8px; justify-self: start; min-height: 44px; padding: 0 12px 0 4px; border-radius: 12px; color: hsl(var(--muted-foreground)); }
+.nxpw-more:hover { color: hsl(var(--foreground)); }
+
+/* สร้างรอบ: เครื่อง (จัดกลุ่มตามแผนก) ซ้าย · ตั้งค่าของรอบขวา เมื่อหน้าต่างกว้างพอ */
+.nxpw-cq { container-type: inline-size; min-width: 0; }
+.nxpw-two { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+.nxpw-gh { position: sticky; top: 0; z-index: 1; background: hsl(var(--card)); box-shadow: 0 1px 0 hsl(var(--border) / 0.6); }
+.nxpw-gh:hover { background: hsl(var(--card)); }
+.nxpw-gh .t b { font-weight: 500; }
+.nxpw-gh ~ .nxpw-row:not(.nxpw-gh) { padding-left: 28px; }
+.nxpw-tools { display: grid; grid-template-columns: minmax(0, 230px) minmax(0, 1fr); gap: 8px; }
+@container (max-width: 560px) {
+  .nxpw-tools { grid-template-columns: minmax(0, 1fr); }
+  .nxpw-row .w { display: none; }
+}
+@container (min-width: 561px) { .nxpw-row .t small.w2 { display: none; } }
+@container (min-width: 760px) {
+  .nxpw-two { grid-template-columns: minmax(0, 1fr) 320px; gap: 28px; align-items: stretch; }
+  .nxpw-two > .nxpw-sec:first-child { grid-template-rows: auto auto minmax(0, 1fr); }
+  .nxpw-two .nxpw-list.scroll { max-height: none; height: 0; min-height: max(100%, 300px); }
+}
+
+/* สร้างรอบถัดไป: วันของรอบเดิม → วันของรอบใหม่ · ช่อง 1 ช่อง = 1 เครื่อง */
+.nxpw-ax { display: grid; grid-template-columns: auto minmax(60px, 1fr) minmax(0, 190px); align-items: end; gap: 14px; }
+.nxpw-ax .from { display: grid; gap: 6px; }
+.nxpw-ax .from small { font-size: 13px; font-weight: 500; color: hsl(var(--muted-foreground)); }
+.nxpw-ax .from b { font-weight: 500; min-height: 44px; display: flex; align-items: center; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.nxpw-ax .ln { position: relative; height: 44px; display: grid; place-items: center; }
+.nxpw-ax .ln::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; border-top: 1px dashed hsl(var(--border-strong)); }
+.nxpw-ax .ln span { position: relative; background: hsl(var(--card)); padding: 3px 11px; border-radius: 999px; border: 1px solid hsl(var(--border)); font-size: 13px; color: hsl(var(--muted-foreground)); white-space: nowrap; }
+.nxpw-cells { display: flex; flex-wrap: wrap; gap: 5px; }
+.nxpw-cells i { width: 18px; height: 18px; border-radius: 5px; background: hsl(var(--foreground) / 0.78); }
+.nxpw-cells i.skip { background: repeating-linear-gradient(135deg, hsl(var(--warm) / 0.85) 0 2px, transparent 2px 5px); box-shadow: inset 0 0 0 1px hsl(var(--warm)); }
+.nxpw-names li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; padding: 9px 14px; border-top: 1px solid hsl(var(--border) / 0.6); }
+.nxpw-names li:first-child { border-top: 0; }
+.nxpw-names li span { overflow-wrap: anywhere; min-width: 0; }
+.nxpw-names li em { font-style: normal; font-size: 13px; color: hsl(var(--warm)); text-align: right; }
+.nxpw-wait { display: flex; align-items: center; gap: 10px; color: hsl(var(--muted-foreground)); padding: 20px 0; }
+
+/* แถบล่างเกาะขอบล่างของหน้าต่าง: กดแล้วได้อะไร + ปุ่ม (ระยะติดลบ = padding ของหน้าต่างในธีม nx) */
+.nxpw-foot { position: sticky; bottom: -26px; z-index: 2; margin: 0 -26px -26px; padding: 14px 26px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; background: hsl(var(--card)); border-top: 1px solid hsl(var(--border)); }
+.nxpw-out { display: flex; flex-wrap: wrap; gap: 4px 18px; color: hsl(var(--muted-foreground)); min-width: 0; }
+.nxpw-out b { color: hsl(var(--foreground)); font-weight: 500; font-variant-numeric: tabular-nums; }
+.nxpw-out .no { color: hsl(var(--destructive)); }
+.nxpw-acts { display: flex; gap: 8px; margin-left: auto; }
+.nxpw-acts button { min-height: 44px; }
+
+@media (max-width: 560px) {
+  body:has(.nasx) .dialog-content.nx-dlg.nxpw { padding: 20px 18px; }
+  .nxpw-foot { bottom: -20px; margin: 0 -18px -20px; padding: 12px 18px; }
+  .nxpw-acts { width: 100%; }
+  .nxpw-acts > * { flex: 1; }
+  .nxpw-g2 { grid-template-columns: minmax(0, 1fr); }
+  .nxpw-ax { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .nxpw-ax .from { grid-template-columns: auto auto; justify-content: start; align-items: center; gap: 10px; }
+  .nxpw-ax .from b { min-height: 0; }
+  .nxpw-ax .ln { height: auto; justify-items: start; }
+  .nxpw-ax .ln::before { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .nxpw-dis, .nxpw-dis > .nxpw-ico { transition: none; } }

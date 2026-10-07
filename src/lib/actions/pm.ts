@@ -7,7 +7,7 @@ import { logAudit } from "./audit";
 import { currentFiscalYearBE, parseDateInput, thTodayDate } from "@/lib/utils";
 import { Prisma, type PmDeviceType } from "@prisma/client";
 import { PM_TYPE_MAP, CHECKLIST_RULE_KEY_BY_LABEL } from "@/lib/pm-types";
-import { planPmCopy, suggestNextDate, type CopySkip } from "@/lib/pm-copy-plan";
+import { cycleStepLabel, planPmCopy, suggestNextDate, type CopySkip } from "@/lib/pm-copy-plan";
 import {
   evaluateClose,
   resolveAnswer,
@@ -699,7 +699,7 @@ async function planCopy(ctx: CopyContext) {
 
 /** ตัวอย่างก่อนสร้างรอบถัดไป — จะสร้างกี่งาน/ข้ามเครื่องไหนเพราะอะไร + วันที่แนะนำตามรอบของแม่แบบ (ไม่เขียนอะไรเลย) */
 export async function previewPmCopy(ref: PmCopyRef): Promise<
-  ActionResult & { title?: string; sourceRef?: string; isBatch?: boolean; suggestedDate?: string; fiscalYear?: number; willCreate?: string[]; skipped?: CopySkip[]; templateNote?: string }
+  ActionResult & { title?: string; sourceRef?: string; isBatch?: boolean; suggestedDate?: string; sourceDate?: string; stepLabel?: string; fiscalYear?: number; willCreate?: string[]; skipped?: CopySkip[]; templateNote?: string }
 > {
   try {
     await requireCap("pm:create");
@@ -717,6 +717,8 @@ export async function previewPmCopy(ref: PmCopyRef): Promise<
         : `แม่แบบ ${first.code} ถูกปิดใช้งานแล้ว — ใช้รายการตรวจชุดเดียวกับรอบเดิม`;
     return {
       success: true, title: ctx.title, sourceRef: ctx.sourceRef, isBatch: ctx.isBatch, suggestedDate,
+      // วันของรอบเดิม (คอลัมน์ @db.Date = เที่ยงคืน UTC ของวันนั้น) และระยะห่างถึงวันที่แนะนำ — หน้าต่างแสดงคู่กันให้เห็นว่าเลื่อนไปเท่าไร
+      sourceDate: ctx.sourceDue.toISOString().slice(0, 10), stepLabel: cycleStepLabel(first?.cycle),
       fiscalYear: currentFiscalYearBE(parseDateInput(suggestedDate) ?? new Date()),
       willCreate: plan.create.map((t) => t.deviceName), skipped: plan.skipped, templateNote,
     };
