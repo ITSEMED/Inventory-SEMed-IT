@@ -7,6 +7,7 @@ import { mergeStreamSla, slaMinutesFor } from "@/lib/stream-sla";
 import { computePausedBusinessMinutes, computeRequestPausedMinutes } from "@/lib/work-pause";
 import { computeEffectiveDueDate } from "@/lib/design/pause";
 import { isProgrammerStream, streamBoardHref } from "@/lib/programmer-workflow";
+import { isRequestOverdue, REQUEST_CLOCK_STOPPED_STATUSES, type OverdueRequestInput } from "@/lib/request-overdue";
 import { DESIGN_STATUS_META, DESIGN_STATUS_ORDER } from "@/lib/design/status";
 import { TH_TIME_ZONE } from "@/lib/utils";
 import { monthKeyTh, trailingMonthKeysTh, type ReportRange } from "@/lib/report-range";
@@ -158,7 +159,7 @@ export type ServiceDeskOverview = {
 // แล้วรอฝ่ายอื่นยืนยัน ไม่ใช่ความล่าช้าของทีมที่ดูแล stream นั้นอีกต่อไป — เก็บแยกจาก "ค้างจริง"
 // (open) เป็นเลขคนละตัว (handedOff) ไม่ใช่ isOpenish ของบอร์ด (shared.ts) ที่ไม่รวม converted/testing
 // อยู่แล้วแต่ก็ไม่รวม on_hold เข้ามาด้วย — ที่นี่ไม่เอา on_hold เข้ามาเลยเช่นกัน (สถานะเลิกใช้แล้ว)
-const CLOCK_STOPPED_STATUSES = new Set(["converted", "testing"]);
+const CLOCK_STOPPED_STATUSES = REQUEST_CLOCK_STOPPED_STATUSES;
 
 /** สีของแต่ละขั้นบนแถบสัดส่วน — คีย์เดียวกับ ACCENT ของกระดาน (repairs/requests/shared.ts) */
 const STATUS_ACCENT: Record<string, string> = {
@@ -359,27 +360,8 @@ export async function loadServiceDeskOverview(range: ReportRange): Promise<Servi
   // จึงอ่านผ่านตัวช่วยนี้แทนการ index ตรง ๆ
   const statusLabels = cfg.statusLabels as Record<string, string | undefined>;
 
-  type SlaStream = { code: string; slaResolveMinutes: unknown; slaRespondMinutes: unknown; slaDefaultMinutes: number | null };
-
-  /** เกินกำหนดจริงไหม — ใช้ mergeStreamSla ตัวเดียวกับกระดาน/KPI เสมอ it_support วัดที่เส้นตายแก้เสร็จ
-   *  (M2) · HIS/CRM วัดที่เส้นตายตอบรับ (P1) — ตรงกับชิปบนบอร์ดจริง ห้ามคำนวณ SLA เองแยกจากนี้ */
-  function isOverdue(r: {
-    priority: string; createdAt: Date; respondedAt: Date | null;
-    stream: SlaStream; pauses: { startedAt: Date; endedAt: Date | null }[]; finishedAt: Date | null;
-  }): boolean {
-    const sla = mergeStreamSla(r.stream, cfg);
-    if (isProgrammerStream(r.stream.code)) {
-      // P1 ไม่หักเวลาหยุดนาฬิกา (การรับเรื่องเกิดก่อนจะรู้ว่าต้องหยุดรออะไร)
-      const due = addBusinessMinutes(r.createdAt, slaMinutesFor(sla.respondMinutes, r.priority, sla.defaultMinutes), bh.config).getTime();
-      if (r.respondedAt) return r.respondedAt.getTime() > due;
-      return now > due;
-    }
-    const pausedMinutes = computeRequestPausedMinutes(r.pauses, { hardStop: r.finishedAt ?? new Date(now), cfg: bh.config });
-    const rawDue = addBusinessMinutes(r.createdAt, slaMinutesFor(sla.resolveMinutes, r.priority, sla.defaultMinutes), bh.config);
-    const due = (pausedMinutes > 0 ? addBusinessMinutes(rawDue, pausedMinutes, bh.config) : rawDue).getTime();
-    if (r.finishedAt) return r.finishedAt.getTime() > due;
-    return now > due;
-  }
+  /** เกินกำหนดจริงไหม — กติกาอยู่ที่ isRequestOverdue (request-overdue.ts) ที่เดียว ใช้ร่วมกับการ์ดต้อนรับ (my-work.ts) */
+  const isOverdue = (r: OverdueRequestInput): boolean => isRequestOverdue(r, { cfg, bh: bh.config, now });
 
   // ---- สรุปต่อ stream (สด — ไม่ผูก range) ----
   const stats = new Map<string, StreamStat>();

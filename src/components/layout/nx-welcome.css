@@ -1,0 +1,90 @@
+/* การ์ดต้อนรับหลังล็อกอิน (components/layout/welcome-toast.tsx) ในธีม nx — แบบ A "บัตรผ่านเข้า Nexus + งานที่รอคุณอยู่"
+   หน้าที่ของการ์ด (ผู้ใช้สั่งเพิ่ม 2569-10-07): ยืนยันว่าเข้าระบบด้วยบัญชีไหน แล้วบอกว่ามีงานอะไรค้างอยู่ กดไปที่งานนั้นได้เลย
+   ซ้าย = ตัวตน (รูป ชื่อ สิทธิ์) · ขวา = งานที่มอบหมายให้คนนี้ แต่ละแถวเป็นลิงก์ · จอแคบเรียงบนลงล่าง
+   ต่อเนื่องจากหน้า login: แผ่นกระจกเดียวกัน แสงวิ่งรอบขอบเดียวกัน ชื่อใหญ่ตัวบาง
+   ตามโหมดสว่าง/มืดของแอป (ต่างจากหน้า login ที่มืดเสมอ) เพราะการ์ดนี้ลอยอยู่บนแอปแล้ว
+   ปิดเอง: เฉพาะเมื่อไม่มีงานค้าง (ไม่มีอะไรให้อ่าน) · มีงานค้างแล้วการ์ดอยู่จนกว่าจะกดเลือกหรือปิด */
+/* ── การ์ดต้อนรับ (ตัวย่อ nxwc-) ── */
+.nasx.nxwc { position: fixed; inset: 0; z-index: 200; display: grid; place-items: safe center; padding: 16px; overflow-y: auto; background: color-mix(in srgb, var(--nx-bg) 62%, transparent); -webkit-backdrop-filter: blur(14px) saturate(1.1); backdrop-filter: blur(14px) saturate(1.1); animation: nxwc-fade .35s ease backwards; --nxwc-floor: var(--nx-card-b); }
+.dark .nasx.nxwc { --nxwc-floor: #0f1114; }
+.nasx.nxwc.out { animation: nxwc-fade .38s ease reverse forwards; }
+@keyframes nxwc-fade { from { opacity: 0; } }
+@property --nxwc-ang { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+.nxwc .nxwc-card { width: min(400px, 100%); padding: 0; border-radius: 30px; overflow: hidden; display: grid; grid-template-columns: minmax(0, 1fr); box-shadow: inset 0 1px 0 var(--nx-top-hi), var(--nx-sh-pop); animation: nxwc-pop .6s cubic-bezier(.16, 1, .3, 1) backwards; }
+@keyframes nxwc-pop { from { opacity: 0; transform: translateY(18px) scale(.965); } }
+.dark .nxwc .nxwc-card { -webkit-backdrop-filter: blur(26px) saturate(1.4); backdrop-filter: blur(26px) saturate(1.4); background: radial-gradient(130% 46% at 50% 0, rgb(255 255 255 / 0.09), transparent 70%), linear-gradient(180deg, rgb(22 24 29 / 0.94), rgb(11 12 15 / 0.97)); border-color: rgb(var(--nx-w) / 0.22); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.34), 0 40px 80px -30px rgb(0 0 0 / 0.9), 0 12px 30px -14px rgb(0 0 0 / 0.7); }
+/* แสงวิ่งรอบขอบ — ชิ้นเดียวกับแผ่นฟอร์มของหน้า login */
+.nxwc-edge { position: absolute; z-index: 3; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none; opacity: .95; background: conic-gradient(from var(--nxwc-ang), transparent 0 64%, rgb(var(--nx-w) / .3) 80%, rgb(var(--nx-w) / .95) 91%, transparent 100%); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); animation: nxwc-edge 6s linear infinite; }
+@keyframes nxwc-edge { to { --nxwc-ang: 360deg; } }
+
+.nxwc [hidden] { display: none !important; }
+
+/* ── ฝั่งตัวตน ── */
+.nxwc-me { position: relative; min-width: 0; display: flex; flex-direction: column; }
+.nxwc-photo { position: relative; height: 230px; background: #0e1014; }
+.nxwc-photo img, .nxwc-photo svg.ph { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 18%; }
+.nxwc-photo::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(to bottom, transparent 40%, color-mix(in srgb, var(--nxwc-floor) 62%, transparent) 70%, var(--nxwc-floor) 100%); }
+/* ไม่มีรูป: วงแหวนอักษรย่อ */
+.nxwc-photo.none { height: 150px; display: grid; place-items: center; background: radial-gradient(60% 80% at 50% 45%, rgb(var(--nx-w) / 0.07), transparent 70%); }
+.nxwc-photo.none::after { display: none; }
+.nxwc-ini { display: grid; place-items: center; width: 84px; height: 84px; border-radius: 50%; border: 1px solid rgb(var(--nx-w) / 0.5); background: radial-gradient(circle at 34% 26%, var(--nx-card-a), var(--nx-card-b) 72%); box-shadow: inset 0 1px 0 var(--nx-top-hi), 0 0 0 8px rgb(var(--nx-w) / 0.04); font-size: 30px; font-weight: 300; color: var(--nx-text); }
+.dark .nxwc-ini { background: radial-gradient(circle at 34% 26%, #22262d, #0b0c0f 72%); }
+.nxwc-tag { position: absolute; z-index: 2; top: 14px; left: 14px; display: inline-flex; align-items: center; gap: 7px; min-height: 32px; padding: 0 12px 0 10px; border-radius: 999px; border: 1px solid var(--nx-line-hi); background: color-mix(in srgb, var(--nx-surface) 78%, transparent); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); font-size: 13px; font-weight: 500; color: var(--nx-text); }
+.dark .nxwc-tag { background: rgb(8 9 12 / 0.62); }
+.nxwc-tag svg { flex: none; color: var(--nx-muted); }
+.nxwc-who { position: relative; z-index: 1; margin-top: -74px; padding: 0 24px 4px; }
+.nxwc-photo.none + .nxwc-who { margin-top: 0; text-align: center; }
+.nxwc .nxwc-hi { color: var(--nx-soft); font-size: 15px; }
+.nxwc .nxwc-who h2 { margin: 2px 0 0; font-size: 28px; font-weight: 300; letter-spacing: -0.02em; line-height: 1.22; color: var(--nx-text); text-wrap: balance; overflow-wrap: anywhere; }
+.nxwc .nxwc-who h2 + p { margin-top: 6px; color: var(--nx-soft); font-size: 14px; line-height: 1.5; }
+.nxwc .nxwc-mail { margin-top: 2px; color: var(--nx-muted); font-size: 13px; overflow-wrap: anywhere; }
+
+/* ── ฝั่งงาน ── */
+.nxwc-work { min-width: 0; padding: 18px 24px 22px; display: flex; flex-direction: column; gap: 14px; }
+.nxwc .nxwc-work h3 { margin: 0; display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-size: 14px; font-weight: 500; color: var(--nx-muted); }
+.nxwc .nxwc-work h3 b { font-size: 14px; font-weight: 500; color: var(--nx-text); font-variant-numeric: tabular-nums; }
+.nxwc-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+/* แถวงาน = ลิงก์ทั้งแถว: ชื่อกอง · หมายเหตุความเร่ง · จำนวน · ลูกศร */
+.nxwc .nxwc-row { display: grid; grid-template-columns: 38px minmax(0, 1fr) auto 18px; align-items: center; gap: 12px; min-height: 60px; padding: 8px 12px 8px 10px; border-radius: 16px; border: 1px solid var(--nx-line); background: rgb(var(--nx-w) / 0.03); color: var(--nx-text); text-decoration: none; transition: background .2s, border-color .2s, transform .12s; }
+.nxwc .nxwc-row:hover { background: rgb(var(--nx-w) / 0.08); border-color: var(--nx-line-hi); }
+.nxwc .nxwc-row:active { transform: translateY(1px); }
+.nxwc-row > i { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; border: 1px solid rgb(var(--nx-w) / 0.3); color: var(--nx-soft); }
+.nxwc-row > span { min-width: 0; display: grid; }
+.nxwc-row > span > b { font-size: 15px; font-weight: 500; overflow-wrap: anywhere; }
+.nxwc-row > span > small { font-size: 13px; color: var(--nx-muted); overflow-wrap: anywhere; }
+.nxwc-row > span > small.late { color: var(--nx-crit); }
+.nxwc-row > span > small.due { color: var(--nx-warn); }
+.nxwc-row > em { font-style: normal; font-size: 22px; font-weight: 300; font-variant-numeric: tabular-nums; color: var(--nx-text); }
+.nxwc-row > svg { color: var(--nx-muted); transition: transform .3s cubic-bezier(.16, 1, .3, 1); }
+.nxwc-row:hover > svg { transform: translateX(3px); color: var(--nx-text); }
+.nxwc-row.late { border-color: color-mix(in srgb, var(--nx-crit) 42%, transparent); }
+.nxwc-row.late > i { border-color: color-mix(in srgb, var(--nx-crit) 55%, transparent); color: var(--nx-crit); }
+/* ไม่มีงานค้าง */
+.nxwc .nxwc-none { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 8px 14px; border-radius: 16px; border: 1px dashed var(--nx-line-hi); color: var(--nx-soft); font-size: 14.5px; }
+.nxwc-none svg { flex: none; color: var(--nx-ok); }
+.nxwc .nxwc-team { align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: 14px; color: var(--nx-info); text-decoration: underline; text-underline-offset: 3px; }
+.nxwc-foot { margin-top: auto; display: grid; gap: 12px; }
+.nxwc .nxwc-go { display: inline-flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 50px; border-radius: 999px; background: var(--nx-inv); color: var(--nx-inv-text); font-size: 16px; font-weight: 500; box-shadow: var(--nx-sh-2); transition: transform .12s, opacity .2s; }
+.nxwc .nxwc-go:hover { opacity: .92; }
+.nxwc .nxwc-go:active { transform: translateY(1px) scale(.99); }
+/* เส้นนับเวลาปิดเอง (เฉพาะตอนไม่มีงานค้าง): หดใน 4.3 วินาที · ชี้หรือโฟกัสในการ์ดแล้วหยุดนับ */
+.nxwc-timer { height: 2px; border-radius: 2px; background: var(--nx-line); overflow: hidden; }
+.nxwc-timer i { display: block; height: 100%; border-radius: inherit; background: rgb(var(--nx-w) / 0.7); transform-origin: 0 50%; animation: nxwc-drain 4.3s linear forwards; }
+.nxwc-card:hover .nxwc-timer i, .nxwc-card:has(:focus-visible) .nxwc-timer i { animation-play-state: paused; }
+@keyframes nxwc-drain { to { transform: scaleX(0); } }
+
+/* ── จอกว้าง: สองฝั่งเคียงกัน รูปเต็มความสูงของการ์ด ── */
+@media (min-width: 820px) {
+  .nxwc .nxwc-card { width: min(800px, 100%); grid-template-columns: 318px minmax(0, 1fr); }
+  .nxwc-me { border-right: 1px solid var(--nx-line); }
+  .nxwc-photo { flex: 1; height: auto; min-height: 320px; }
+  .nxwc-photo.none { flex: 1; height: auto; min-height: 200px; }
+  .nxwc-who { padding: 0 26px 26px; margin-top: -96px; }
+  .nxwc-photo.none + .nxwc-who { padding-top: 0; }
+  .nxwc .nxwc-who h2 { font-size: 30px; }
+  .nxwc-work { padding: 28px 28px 26px; gap: 16px; min-height: 470px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nasx.nxwc, .nxwc .nxwc-card, .nxwc-edge { animation: none; }
+  .nxwc-timer { display: none; }
+}
