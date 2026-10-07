@@ -33,6 +33,7 @@
 .nxswc-h h2 { margin: 0; }
 .nxswc-h > span { font-size: 13.5px; color: var(--nx-soft); }
 .nxswc-f { display: grid; grid-template-columns: 172px minmax(0, 1.1fr) minmax(0, 1fr) auto; align-items: center; gap: 4px 24px; min-height: 68px; padding: 10px 28px; border-top: 1px solid var(--nx-line); }
+.nxswc-f > .nxswc-st { justify-self: start; }
 .nxswc-f .w { font-size: 15px; line-height: 1.4; overflow-wrap: anywhere; }
 .nxswc-f .w small { display: block; font-size: 13.5px; color: var(--nx-soft); }
 .nxswc-f .do { font-size: 14px; color: var(--nx-soft); line-height: 1.5; }

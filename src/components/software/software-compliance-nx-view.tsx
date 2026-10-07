@@ -203,7 +203,7 @@ export function SoftwareComplianceNxView({ rows, cancelledCount, seatBases, asOf
             <p className="nxswc-none"><span className="nxswc-st" aria-hidden="true" />ไม่พบข้อที่ไม่เป็นไปตามสิทธิ์และไม่มีข้อสังเกต</p>
           ) : findings.map((f, i) => (
             <div key={i} className="nxswc-f">
-              <span className={`nxswc-st ${f.severity} justify-self-start`}>{f.severity === "fail" ? "ไม่เป็นไปตามสิทธิ์" : "ข้อสังเกต"}</span>
+              <span className={`nxswc-st ${f.severity}`}>{f.severity === "fail" ? "ไม่เป็นไปตามสิทธิ์" : "ข้อสังเกต"}</span>
               <span className="w">{f.licenseName}<small>{f.what}</small></span>
               <span className="do"><small>สิ่งที่ต้องทำ</small>{f.action}</span>
               <Link href={`/software/${f.licenseId}`} className="nxr-btn" aria-label={`เปิดใบสิทธิ์ ${f.licenseName}`}>เปิดใบสิทธิ์</Link>
