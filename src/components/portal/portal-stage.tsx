@@ -1,16 +1,21 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { NEXUS_MAIN, NEXUS_SUB } from "./portal-net-data";
 
 /**
- * ส่วนที่ขยับของหน้าเลือกระบบ ( / ) — แบบที่อนุมัติ: docs/mockups/landing-nx-minimal-f.html · CSS: nx-portal.css
+ * ส่วนที่ขยับของหน้าเลือกระบบ ( / ) — แบบที่อนุมัติ: docs/mockups/landing-nx-minimal-f.html (บาน Nexus: -g.html) · CSS: nx-portal.css
  *
  * คอมโพเนนต์นี้ render แค่ <canvas> เส้นแสงของบาน Nexus แล้วไปเกาะ element ของ server component ผ่าน class:
  *   .nxlp (ราก · เขียน data-on = "l" | "r" | "") · .nxlp-stage (เขียน --tx/--ty/--px/--py/--fy) · .nxlp-win · .nxlp-fig
+ *   .nxlp-net (เขียน class hov) · .nxlp-nd และ .nxlp-links line (เขียน class on) · .nxlp-flow (canvas ของสัญญาณ)
  * หน้าที่:
  *   1) ชี้/โฟกัสบานไหน → data-on ของราก (CSS ทำให้บานนั้นหันตรงและลอยเข้ามา อีกบานถอยและเบลอ)
  *   2) ทั้งห้องเอียงตามเมาส์เล็กน้อย + สปอตไลต์บนกระจกของ .nx-card (หน้านี้ไม่มี <NxFx />)
  *   3) โครงข่ายเส้นแสงของ Nexus: เส้นจาง ๆ แตกจากจุดกลางไปทั่วบาน มีหัวแสงวิ่งจากปลายเส้นเข้าหาจุดกลาง
+ *   4) แผนที่โมดูล (ชุดเดียวกับหน้าเข้าสู่ระบบ ผู้ใช้อนุมัติ 2569-10-07): สัญญาณวิ่ง โมดูลย่อย → โมดูลหลัก → ชิป ·
+ *      ชี้โมดูลแล้วเส้นทางถึงชิปสว่าง ที่เหลือหรี่ · ชี้บาน Nexus แล้วสัญญาณวิ่งถี่ขึ้น · การเปิดหน้า (เส้นงอก โมดูลผุด) เป็น CSS
+ *      จอแคบไม่แสดงโมดูลย่อย สัญญาณจึงวิ่งจากโมดูลหลักเข้าชิปโดยตรง
  *
  * เส้นแสงเป็นโครงของระบบ ไม่ใช่ข้อมูลจริง — ห้ามเติมอะไรที่อ่านเป็นสถานะระบบ และห้ามใส่วงที่แผ่ออกจากจุดกลาง
  * ความหนาแน่น (11 เส้น ความเร็ว ช่วงเว้น) เป็นค่าที่ผู้ใช้ปรับลงมาแล้วเพราะ "เยอะไป" — อย่าเพิ่มเองโดยไม่ถาม
@@ -20,10 +25,13 @@ import { useEffect, useRef } from "react";
 type Pt = [number, number];
 type Path = { pts: Pt[]; cum: number[]; total: number; a: number; sp: number; ph: number; br: number };
 
+type Flow = Path & { gap: number };
+
 const TAU = Math.PI * 2;
 const TAIL = 76;
-/** ตำแหน่งโมดูลหลัก 4 จุด เป็น % ของกล่อง .nxlp-fig — ต้องตรงกับจุดบนแผนที่ใน page.tsx (NEXUS_MAIN) */
-const MAIN: Pt[] = [[27, 26], [73, 22], [25, 76], [75, 78]];
+/** ความยาวหางของสัญญาณบนแผนที่โมดูล (กล่องเล็กกว่าทั้งบาน หางจึงสั้นกว่าเส้นแสง) */
+const FLOW_TAIL = 44;
+const NS = NEXUS_SUB.length;
 
 export function PortalWire() {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -111,8 +119,8 @@ export function PortalWire() {
       seed = 11;
       paths = [];
       // เส้นที่ต่อออกจากโมดูลหลัก 4 จุด
-      for (const q of MAIN) {
-        const x = fx + (fw * q[0]) / 100, y = fy + (fh * q[1]) / 100, a = Math.atan2(y - hub[1], x - hub[0]);
+      for (const q of NEXUS_MAIN) {
+        const x = fx + (fw * q.x) / 100, y = fy + (fh * q.y) / 100, a = Math.atan2(y - hub[1], x - hub[0]);
         const a1 = a + (rnd() - 0.5) * 1.7, a2 = a1 + (rnd() - 0.5) * 1.1, L = Math.max(W, H) * (0.3 + rnd() * 0.45);
         const m: Pt = [x + Math.cos(a1) * L * 0.5, y + Math.sin(a1) * L * 0.5];
         paths.push(mk([hub, [x, y], m, [m[0] + Math.cos(a2) * L * 0.6, m[1] + Math.sin(a2) * L * 0.6]], 0.075));
@@ -123,6 +131,94 @@ export function PortalWire() {
         const n: Pt = [hub[0] + Math.cos(b1) * R * f, hub[1] + Math.sin(b1) * R * f];
         paths.push(mk([hub, n, [n[0] + Math.cos(b2) * R * (1 - f), n[1] + Math.sin(b2) * R * (1 - f)]], 0.045));
       }
+      buildFlows();
+    }
+
+    // ── 4) แผนที่โมดูล: สัญญาณวิ่งและการชี้โมดูล ──
+    // canvas ของสัญญาณอยู่ในกล่องรูป (.nxlp-net) จึงขยับตามเมาส์ไปพร้อมกับเส้นและไอคอน พิกัดเป็นของกล่องรูป
+    const net = fig.querySelector<HTMLElement>(".nxlp-net");
+    const fcv = net?.querySelector<HTMLCanvasElement>(".nxlp-flow") ?? null;
+    const fc = fcv?.getContext("2d") ?? null;
+    const lns = Array.from(net?.querySelectorAll<SVGLineElement>(".nxlp-links line") ?? []); // หลัก 4 แล้วย่อย 8
+    const nds = Array.from(net?.querySelectorAll<HTMLElement>(".nxlp-nd") ?? []); // ย่อย 8 แล้วหลัก 4
+    let flows: Flow[] = [], subsOn = true, hov = -1, FW = 0, FH = 0, ft = 0, last = 0;
+    const born = performance.now();
+    // ดัชนีของโมดูล: 0..NS-1 = ย่อย · NS.. = หลัก
+    const related = (k: number, j: number) => k === j || (k < NS ? j === NS + NEXUS_SUB[k].parent : j < NS && NEXUS_SUB[j].parent === k - NS);
+    const lit = (i: number) =>
+      hov >= 0 && (subsOn ? hov === i || (hov >= NS && NEXUS_SUB[i].parent === hov - NS) : hov === NS + i || (hov < NS && NEXUS_SUB[hov].parent === i));
+    const setHov = (k: number) => {
+      hov = k;
+      net?.classList.toggle("hov", k >= 0);
+      nds.forEach((el, j) => el.classList.toggle("on", k >= 0 && related(k, j)));
+      lns.forEach((el, i) => {
+        const m = NEXUS_MAIN.length;
+        el.classList.toggle("on", k >= 0 && (i < m ? (k >= NS ? i === k - NS : i === NEXUS_SUB[k].parent) : k < NS ? i - m === k : NEXUS_SUB[i - m].parent === k - NS));
+      });
+    };
+    nds.forEach((el, k) => {
+      el.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") setHov(k); }, opt);
+      el.addEventListener("pointerleave", () => setHov(-1), opt);
+    });
+
+    function buildFlows() {
+      if (!fcv || !nds.length) return;
+      FW = fig.offsetWidth;
+      FH = fig.offsetHeight;
+      fcv.width = Math.round(FW * dpr);
+      fcv.height = Math.round(FH * dpr);
+      const P = (q: { x: number; y: number }): Pt => [(FW * q.x) / 100, (FH * q.y) / 100];
+      const hb: Pt = [FW / 2, FH / 2];
+      subsOn = getComputedStyle(nds[0]).display !== "none";
+      const routes: Pt[][] = subsOn ? NEXUS_SUB.map((q) => [P(q), P(NEXUS_MAIN[q.parent]), hb]) : NEXUS_MAIN.map((q) => [P(q), hb]);
+      flows = routes.map((pts, k) => ({ ...mk(pts, 0), sp: 44 + rnd() * 30, ph: k * 157 + rnd() * 200, gap: 380 + rnd() * 460 }));
+    }
+    function pulse(g: CanvasRenderingContext2D, p: Path, head: number, bright: number) {
+      if (head < 0 || head > p.total + FLOW_TAIL) return;
+      g.lineWidth = 1.4;
+      for (let j = 0; j < 8; j++) {
+        const d2 = head - (FLOW_TAIL * j) / 8, d1 = head - (FLOW_TAIL * (j + 1)) / 8;
+        if (d2 < 0 || d1 > p.total) continue;
+        // ท่อนที่คร่อมจุดหักต้องวาดผ่านจุดหัก ไม่ตัดมุม
+        let mid: Pt | null = null;
+        for (let k = 1; k < p.cum.length - 1; k++) if (p.cum[k] > d1 && p.cum[k] < d2) mid = p.pts[k];
+        const A = at(p, d1), B = at(p, d2);
+        g.strokeStyle = `rgba(255,255,255,${(bright * Math.pow(1 - j / 8, 1.7)).toFixed(3)})`;
+        g.beginPath();
+        g.moveTo(A[0], A[1]);
+        if (mid) g.lineTo(mid[0], mid[1]);
+        g.lineTo(B[0], B[1]);
+        g.stroke();
+      }
+      if (head <= p.total) {
+        const q = at(p, head);
+        g.shadowColor = "rgba(200,212,235,.95)";
+        g.shadowBlur = 8;
+        g.fillStyle = "rgba(255,255,255,.95)";
+        g.beginPath();
+        g.arc(q[0], q[1], 1.7, 0, TAU);
+        g.fill();
+        g.shadowBlur = 0;
+      }
+    }
+    function drawFlows(now: number) {
+      if (!fc) return;
+      const dt = last ? Math.min(0.05, (now - last) / 1000) : 0;
+      last = now;
+      // นาฬิกาของสัญญาณเดินเร็วขึ้นเมื่อชี้บาน Nexus (สะสมเอง ไม่คูณเวลาจริง ตำแหน่งจึงไม่กระโดดตอนเปลี่ยนความเร็ว)
+      ft += dt * (root.dataset.on === "r" ? 1.7 : 1);
+      fc.setTransform(dpr, 0, 0, dpr, 0, 0);
+      fc.clearRect(0, 0, FW, FH);
+      fc.lineCap = "round";
+      fc.lineJoin = "round";
+      // รอให้การเปิดหน้า (เส้นงอก โมดูลผุด — CSS) จบก่อน
+      if (reduce || now - born < 1700) return;
+      flows.forEach((f, i) => {
+        const on = lit(i);
+        if (hov >= 0 && !on) return;
+        pulse(fc, f, (ft * f.sp + f.ph) % (f.total + FLOW_TAIL + f.gap), 0.9);
+        if (on) pulse(fc, f, ((now / 1000) * 230 + i * 70) % (f.total + FLOW_TAIL + 30), 1);
+      });
     }
 
     function draw(now: number) {
@@ -172,6 +268,7 @@ export function PortalWire() {
           c.fill();
         }
       }
+      drawFlows(now);
       if (!reduce) raf = requestAnimationFrame(draw);
     }
 

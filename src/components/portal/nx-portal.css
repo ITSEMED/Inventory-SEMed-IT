@@ -40,7 +40,7 @@
 .nxlp .nxlp-win.l { border-color: rgb(var(--acc) / 0.28); background: linear-gradient(180deg, rgb(var(--acc) / 0.13), rgb(var(--nx-w) / 0.02)); }
 
 /* ส่วนบนของหน้าต่าง = ตัวอย่างของข้างใน (ขยับสวนเมาส์เล็กน้อยให้ดูลอยเหนือกระจก) */
-.nxlp-fig { position: relative; flex: none; height: 132px; transform: translate(calc(var(--px, 0) * -12px), calc(var(--py, 0) * -8px)); transition: transform .5s cubic-bezier(.16, 1, .3, 1); }
+.nxlp-fig { position: relative; flex: none; height: 172px; transform: translate(calc(var(--px, 0) * -12px), calc(var(--py, 0) * -8px)); transition: transform .5s cubic-bezier(.16, 1, .3, 1); }
 
 /* Checkpoint: วงแหวนของวัน + รายการตรวจ */
 .nxlp-day { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 16px; height: 100%; }
@@ -62,22 +62,40 @@
 
 /* Nexus: แผนที่โมดูล (เส้นเป็น SVG ยืดตามกล่อง · จุดและป้ายเป็น HTML วางด้วย %) */
 .nxlp-net { position: absolute; inset: 0; }
-.nxlp-net svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.nxlp-links { position: absolute; inset: 0; width: 100%; height: 100%; }
+.nxlp-net svg .d { fill: currentColor; stroke: none; }
 .nxlp-net line { stroke: rgb(var(--nx-w) / 0.26); stroke-width: 1; vector-effect: non-scaling-stroke; }
 .nxlp-net line.s { stroke: rgb(var(--nx-w) / 0.14); }
 .nxlp-nd { position: absolute; left: var(--x); top: var(--y); transform: translate(-50%, -50%); display: grid; justify-items: center; }
-.nxlp-nd i { width: 13px; height: 13px; border-radius: 50%; border: 1px solid rgb(var(--nx-w) / 0.85); background: var(--nx-surface); box-sizing: border-box; box-shadow: inset 0 0 0 3.5px var(--nx-surface), inset 0 0 0 7px rgb(var(--nx-w) / 0.9); }
-.nxlp-nd span { position: absolute; top: 18px; font-size: 14px; font-weight: 500; white-space: nowrap; }
-.nxlp-nd.up span { top: auto; bottom: 18px; }
+.nxlp-nd i { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; border: 1px solid rgb(var(--nx-w) / 0.5); background: radial-gradient(circle at 34% 26%, #1d2026, #0b0c0f 72%); box-sizing: border-box; box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.1), 0 0 0 3px rgb(6 7 9 / 0.5); color: var(--nx-text); }
+.nxlp-nd span { position: absolute; top: 31px; padding: 0 6px; border-radius: 999px; background: rgb(6 7 9 / 0.6); font-size: 13.5px; font-weight: 500; white-space: nowrap; }
+.nxlp-nd.up span { top: auto; bottom: 31px; }
 .nxlp-nd.s { display: none; }
-.nxlp-nd.s i { width: 7px; height: 7px; border-color: rgb(var(--nx-w) / 0.55); box-shadow: none; }
-.nxlp-nd.s span { top: 50%; left: 12px; transform: translateY(-50%); font-size: 13px; font-weight: 400; color: var(--nx-muted); }
+.nxlp-nd.s i { display: block; width: 7px; height: 7px; border-color: rgb(var(--nx-w) / 0.55); background: var(--nx-surface); box-shadow: none; }
+.nxlp-nd.s span { top: 50%; left: 12px; padding: 0; background: none; transform: translateY(-50%); font-size: 13px; font-weight: 400; color: rgb(var(--nx-w) / 0.9); }
 .nxlp-nd.s.lt span { left: auto; right: 12px; }
-.nxlp-hub { position: absolute; left: 50%; top: 50%; width: 24px; height: 24px; transform: translate(-50%, -50%); border-radius: 50%; border: 1px solid rgb(var(--nx-w) / 0.9); background: var(--nx-surface); box-shadow: 0 0 0 10px rgb(var(--nx-w) / 0.04), 0 0 40px 6px rgb(var(--nx-w) / 0.14); }
-.nxlp-hub::after { content: ""; position: absolute; inset: 7px; border-radius: 50%; background: var(--nx-text); box-shadow: 0 0 14px rgb(200 212 235 / 0.9); }
+.nxlp-hub { position: absolute; left: 50%; top: 50%; display: grid; place-items: center; width: 34px; height: 34px; transform: translate(-50%, -50%); border-radius: 50%; border: 1px solid rgb(var(--nx-w) / 0.9); background: radial-gradient(circle at 34% 26%, #22262d, #0b0c0f 72%); color: var(--nx-text); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.16), 0 0 0 6px rgb(var(--nx-w) / 0.04), 0 0 34px 5px rgb(var(--nx-w) / 0.14); }
 /* แสงวิ่งจากโมดูลเข้าหาจุดกลาง */
-.nxlp-fl { position: absolute; width: 4px; height: 4px; margin: -2px; border-radius: 50%; background: var(--nx-text); box-shadow: 0 0 8px rgb(200 212 235 / 0.9); left: var(--x); top: var(--y); opacity: 0; animation: nxlp-flow 3.6s cubic-bezier(.5, 0, .5, 1) infinite; animation-delay: calc(var(--n) * -0.9s); }
-@keyframes nxlp-flow { 0% { left: var(--x); top: var(--y); opacity: 0; } 15%, 80% { opacity: 1; } 100% { left: 50%; top: 50%; opacity: 0; } }
+/* อนิเมชั่นชุดเดียวกับหน้าเข้าสู่ระบบ: (1) เปิดหน้า เส้นงอกจากชิป โมดูลผุดไล่ลำดับ (2) สัญญาณวิ่ง โมดูลย่อย → โมดูลหลัก → ชิป
+   (3) ชี้โมดูล เส้นทางถึงชิปสว่าง ที่เหลือหรี่ (4) ชี้บานแล้วสัญญาณวิ่งถี่ขึ้น · ไม่มีวงที่แผ่ออกจากชิป */
+.nxlp-flow { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.nxlp-links { transform-origin: 50% 50%; animation: nxlp-grow 1.2s cubic-bezier(.16, 1, .3, 1) .3s backwards; }
+@keyframes nxlp-grow { from { transform: scale(.1); opacity: 0; } }
+.nxlp-nd, .nxlp-hub { animation: nxlp-pop .75s cubic-bezier(.16, 1, .3, 1) .55s backwards; }
+.nxlp-hub { animation-delay: .2s; }
+.nxlp-nd:not(.s):nth-of-type(2n) { animation-delay: .65s; }
+.nxlp-nd.s { animation-delay: .85s; }
+.nxlp-nd.s:nth-of-type(2n) { animation-delay: .98s; }
+@keyframes nxlp-pop { from { opacity: 0; transform: translate(-50%, -50%) scale(.5); } }
+.nxlp-nd { transition: opacity .3s; }
+.nxlp-nd i { transition: border-color .3s, box-shadow .3s; }
+.nxlp-net line { transition: stroke .3s; }
+.nxlp-net.hov .nxlp-nd:not(.on) { opacity: .36; }
+.nxlp-net.hov line { stroke: rgb(var(--nx-w) / 0.08); }
+.nxlp-net.hov line.on { stroke: rgb(var(--nx-w) / 0.95); stroke-width: 1.6; }
+.nxlp-nd.on:not(.s) i { border-color: rgb(var(--nx-w) / 0.95); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.2), 0 0 0 4px rgb(var(--nx-w) / 0.07), 0 0 20px rgb(200 212 235 / 0.4); }
+.nxlp-nd.s.on i { border-color: rgb(var(--nx-w) / 0.95); background: var(--nx-text); }
+@media (prefers-reduced-motion: reduce) { .nxlp-links, .nxlp-nd, .nxlp-hub { animation: none; } }
 
 /* ส่วนล่างของหน้าต่าง = ชื่อระบบ คำอธิบาย ปุ่ม */
 .nxlp .nxlp-name { display: grid; font-weight: 400; letter-spacing: 0; color: inherit; }
@@ -99,6 +117,10 @@
 @container nxlpwin (min-width: 430px) {
   .nxlp-steps code { display: inline; }
   .nxlp-nd.s { display: grid; }
+  .nxlp .nxlp-nd:not(.s) i { width: 30px; height: 30px; }
+  .nxlp .nxlp-nd:not(.s) span { top: 33px; }
+  .nxlp .nxlp-nd.up span { top: auto; bottom: 33px; }
+  .nxlp .nxlp-hub { width: 38px; height: 38px; }
   .nxlp-day { gap: 28px; }
   .nxlp-steps li { min-height: 38px; font-size: 15px; }
 }

@@ -6,11 +6,13 @@ import "@/styles/nx-theme.css";
 import "@/components/portal/nx-portal.css";
 import { nxFontVars } from "@/styles/nx-fonts";
 import { PortalWire } from "@/components/portal/portal-stage";
+import { NEXUS_CORE_ICON, NEXUS_MAIN, NEXUS_SUB } from "@/components/portal/portal-net-data";
 import { PortalClock, PortalDayRing, PortalGreeting } from "@/components/portal/portal-clock";
 
 /**
  * หน้า Landing / System Portal — ให้ผู้ใช้เลือกเข้าระบบใดระบบหนึ่งใน 2 ระบบ
  * ธีมดาร์กมินิมอล (nx) แบบ F "หน้าต่างกระจกสองบานลอยในห้อง" — docs/mockups/landing-nx-minimal-f.html
+ * บาน Nexus ปรับเป็นแบบ G (docs/mockups/landing-nx-minimal-g.html): ไอคอน ชิปกลาง ทิศของโมดูล และอนิเมชั่นชุดเดียวกับหน้าเข้าสู่ระบบ
  *
  * - แต่ละระบบเป็นหน้าต่างกระจกบานใหญ่ เอียงเข้าหากันในมิติ 3D · ซ้าย = SEMed Checkpoint (แอปอีกตัว คนละ deployment)
  *   ขวา = SEMed Nexus (แอปนี้) · ในบานคือตัวอย่างของสิ่งที่อยู่ข้างใน (วงแหวนของวัน + รอบตรวจ / แผนที่โมดูล)
@@ -50,24 +52,8 @@ const CHECK_STEPS: { label: string; code?: string }[] = [
   { label: "อนุมัติ" },
 ];
 
-/** โมดูลหลักของ Nexus — ตำแหน่งต้องตรงกับ MAIN ใน portal-stage.tsx (เส้นแสงต่อออกจากจุดเหล่านี้) */
-const NEXUS_MAIN: { x: number; y: number; label: string; up?: boolean }[] = [
-  { x: 27, y: 26, label: "อุปกรณ์", up: true },
-  { x: 73, y: 22, label: "งานซ่อม", up: true },
-  { x: 25, y: 76, label: "จัดซื้อ" },
-  { x: 75, y: 78, label: "งบประมาณ" },
-];
-/** โมดูลย่อย — from = ลำดับของโมดูลหลักที่ต่ออยู่ · lt = ป้ายอยู่ซ้ายของจุด */
-const NEXUS_SUB: { x: number; y: number; label: string; from: number; lt?: boolean }[] = [
-  { x: 6, y: 12, label: "ยืม-คืน", from: 0 },
-  { x: 7, y: 44, label: "ซอฟต์แวร์", from: 0 },
-  { x: 42, y: 5, label: "เครือข่าย", from: 0, lt: true },
-  { x: 58, y: 3, label: "คำร้อง", from: 1, lt: true },
-  { x: 93, y: 12, label: "PM", from: 1, lt: true },
-  { x: 6, y: 92, label: "คลัง", from: 2 },
-  { x: 93, y: 94, label: "โครงการ", from: 3, lt: true },
-  { x: 94, y: 54, label: "KPI", from: 3, lt: true },
-];
+/** ไอคอนโมดูลชุดเดียวกับหน้าเข้าสู่ระบบ (ข้อความ SVG ด้านในเป็นค่าคงที่ในโค้ด — ดู login-network-data.ts) */
+const MODULE_ICON = { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round" } as const;
 
 const ARROW = (
   <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -157,17 +143,16 @@ export default function Portal() {
             <i className="nxlp-refl" aria-hidden />
             <div className="nxlp-fig" aria-hidden>
               <div className="nxlp-net">
-                <svg viewBox="0 0 100 100" preserveAspectRatio="none">
+                {/* ลำดับ element ในกล่องนี้ห้ามสลับ: portal-stage.tsx จับเส้นและโมดูลตามลำดับ (หลัก 4 แล้วย่อย 8 ของเส้น · ย่อย 8 แล้วหลัก 4 ของโมดูล) */}
+                <svg className="nxlp-links" viewBox="0 0 100 100" preserveAspectRatio="none">
                   {NEXUS_MAIN.map((n) => (
                     <line key={n.label} x1="50" y1="50" x2={n.x} y2={n.y} />
                   ))}
                   {NEXUS_SUB.map((n) => (
-                    <line key={n.label} className="s" x1={NEXUS_MAIN[n.from].x} y1={NEXUS_MAIN[n.from].y} x2={n.x} y2={n.y} />
+                    <line key={n.label} className="s" x1={NEXUS_MAIN[n.parent].x} y1={NEXUS_MAIN[n.parent].y} x2={n.x} y2={n.y} />
                   ))}
                 </svg>
-                {NEXUS_MAIN.map((n, i) => (
-                  <i key={n.label} className="nxlp-fl" style={vars({ "--x": `${n.x}%`, "--y": `${n.y}%`, "--n": i })} />
-                ))}
+                <canvas className="nxlp-flow" />
                 {NEXUS_SUB.map((n) => (
                   <span key={n.label} className={`nxlp-nd s${n.lt ? " lt" : ""}`} style={vars({ "--x": `${n.x}%`, "--y": `${n.y}%` })}>
                     <i />
@@ -175,12 +160,16 @@ export default function Portal() {
                   </span>
                 ))}
                 {NEXUS_MAIN.map((n) => (
-                  <span key={n.label} className={`nxlp-nd${n.up ? " up" : ""}`} style={vars({ "--x": `${n.x}%`, "--y": `${n.y}%` })}>
-                    <i />
+                  <span key={n.label} className="nxlp-nd" style={vars({ "--x": `${n.x}%`, "--y": `${n.y}%` })}>
+                    <i>
+                      <svg {...MODULE_ICON} width="15" height="15" strokeWidth="1.5" dangerouslySetInnerHTML={{ __html: n.icon }} />
+                    </i>
                     <span>{n.label}</span>
                   </span>
                 ))}
-                <i className="nxlp-hub" />
+                <i className="nxlp-hub">
+                  <svg {...MODULE_ICON} width="19" height="19" strokeWidth="1.4" dangerouslySetInnerHTML={{ __html: NEXUS_CORE_ICON }} />
+                </i>
               </div>
             </div>
             <WinText
