@@ -1,0 +1,185 @@
+<meta charset="utf-8">
+<title>หน้าเลือกระบบ nx แบบ A</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<script>document.documentElement.classList.add("dark");</script>
+<style>
+/* แบบ A "วงรอบ กับ จุดเชื่อม"
+   หน้านี้มีหน้าที่เดียว: ให้คนเลือก 1 ใน 2 ระบบ แล้วไปต่อ
+     - Checkpoint = งานตรวจที่เดินเป็นรอบทุกวัน   → รูปวงรอบ 4 จุดตรวจ
+     - Nexus      = ที่รวมงานหลายเรื่องไว้จุดเดียว → รูปจุดกลางต่อออก 4 ทาง
+   สองระบบต่างกันด้วยรูปทรง ไม่ใช่ด้วยสี (กติกา nx: สีสดใช้บอกสถานะเท่านั้น)
+   พระเอกของหน้า = ชื่อระบบตัวใหญ่บาง (น้ำหนัก 200 แบบเดียวกับ nx-num)
+   ไม่มีข้อความสถานะระบบ เพราะหน้านี้ไม่ได้ต่อ health check ของระบบไหนเลย */
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; color-scheme: light; }
+:root.dark { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/*__NX_THEME__*/
+
+/* ── ของเฉพาะหน้านี้ (ตัวย่อ nxlp-) ── */
+.nasx.nxlp-bg { box-sizing: border-box; min-height: 100dvh; display: flex; flex-direction: column; padding: 12px max(16px, 3vw) 32px; background-color: var(--nx-bg); background-image: radial-gradient(70% 380px at 50% 0, var(--nx-halo), transparent 72%); background-repeat: no-repeat; }
+.nxlp { container-type: inline-size; width: 100%; max-width: 1180px; margin: auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 32px; padding-block: 20px; }
+
+.nxlp-head { display: grid; justify-items: center; gap: 8px; text-align: center; }
+.nxlp-head img { width: 56px; height: 56px; display: block; margin-bottom: 4px; image-rendering: pixelated; }
+.nxlp-head h1 { margin: 0; font-size: 20px; font-weight: 500; letter-spacing: -0.01em; }
+.nxlp-head p { color: var(--nx-muted); font-size: 14px; }
+
+.nxlp-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+
+.nxlp .nxlp-sys { container: nxlpsys / inline-size; display: flex; flex-direction: column; padding: 36px; color: inherit; text-decoration: none; }
+.nxlp .nxlp-sys:focus-visible { border-radius: 28px; }
+.nxlp .nxlp-name { display: grid; gap: 2px; font-weight: 400; letter-spacing: 0; color: inherit; }
+.nxlp-name small { font-size: 16px; font-weight: 400; color: var(--nx-soft); }
+.nxlp-name b { justify-self: start; font-weight: 200; font-size: clamp(44px, 17cqi, 92px); line-height: 1.12; letter-spacing: -0.045em; background: linear-gradient(180deg, var(--nx-num-a) 25%, var(--nx-num-b) 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.nxlp .nxlp-lede { margin-top: 12px; max-width: 46ch; min-height: 3.2em; color: var(--nx-soft); font-size: 15px; text-wrap: pretty; overflow-wrap: anywhere; }
+
+/* รูปของระบบ: แคปซูล 4 ใบชุดเดียวกัน ต่างกันที่เส้นที่โยงมัน */
+.nxlp-fig { position: relative; height: 132px; margin-block: 28px; }
+.nxlp-nd { position: absolute; transform: translate(-50%, -50%); padding: 5px 14px; border: 1px solid var(--nx-line-hi); border-radius: 999px; background: var(--nx-surface); color: var(--nx-soft); font-size: 13px; white-space: nowrap; transition: color .3s, border-color .3s; }
+.nxlp-sys:hover .nxlp-nd, .nxlp-sys:focus-visible .nxlp-nd { color: var(--nx-text); }
+.nxlp-nd.a { left: 16%; top: 18px; } .nxlp-nd.b { left: 84%; top: 18px; }
+.nxlp-nd.c { left: 84%; top: calc(100% - 18px); } .nxlp-nd.d { left: 16%; top: calc(100% - 18px); }
+
+.nxlp-trk { position: absolute; inset: 18px 0; border: 1px solid var(--nx-line-hi); border-radius: 999px; }
+.nxlp-loop .nxlp-nd.a, .nxlp-loop .nxlp-nd.d { left: 28%; }
+.nxlp-loop .nxlp-nd.b, .nxlp-loop .nxlp-nd.c { left: 72%; }
+/* หัวลูกศรบอกทิศของรอบ: ขวาลง ซ้ายขึ้น */
+.nxlp-trk::before, .nxlp-trk::after { content: ""; position: absolute; top: 50%; width: 7px; height: 7px; border: solid var(--nx-muted); border-width: 0 1.5px 1.5px 0; background: none; }
+.nxlp-trk::before { right: -4.5px; transform: translateY(-70%) rotate(45deg); }
+.nxlp-trk::after { left: -4.5px; transform: translateY(-30%) rotate(-135deg); }
+.nxlp-run { display: none; }
+@supports (offset-path: inset(0 round 10px)) {
+  .nxlp-run { display: block; position: absolute; top: 0; left: 0; width: 7px; height: 7px; border-radius: 50%; background: var(--nx-text); opacity: 0; offset-path: inset(0 round 999px); offset-distance: 12%; }
+  .nxlp-sys:hover .nxlp-run, .nxlp-sys:focus-visible .nxlp-run { opacity: 1; animation: nxlp-run 4.2s linear infinite; }
+}
+@keyframes nxlp-run { from { offset-distance: 12%; } to { offset-distance: 112%; } }
+
+.nxlp-spk { position: absolute; inset: 0; width: 100%; height: 100%; }
+.nxlp-spk line { stroke: var(--nx-line-hi); stroke-width: 1; vector-effect: non-scaling-stroke; transition: stroke .3s; }
+.nxlp-sys:hover .nxlp-spk line, .nxlp-sys:focus-visible .nxlp-spk line { stroke: var(--nx-muted); }
+.nxlp-core { position: absolute; left: 50%; top: 50%; width: 18px; height: 18px; transform: translate(-50%, -50%); border-radius: 50%; border: 1px solid var(--nx-text); background: var(--nx-surface); }
+.nxlp-core::after { content: ""; position: absolute; inset: 5px; border-radius: 50%; background: var(--nx-text); }
+.nxlp-sys:hover .nxlp-core::after, .nxlp-sys:focus-visible .nxlp-core::after { animation: nx-breathe 1.8s ease-in-out infinite; }
+
+.nxlp-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; margin-top: auto; }
+.nxlp-go { display: inline-flex; align-items: center; gap: 10px; min-height: 46px; padding: 0 22px; border-radius: 999px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.04); box-shadow: var(--nx-sh-btn); font-size: 15px; font-weight: 500; transition: background .25s, color .25s, border-color .25s; }
+.nxlp-go svg { transition: transform .25s; }
+.nxlp-note { display: inline-flex; align-items: center; gap: 8px; color: var(--nx-muted); font-size: 13px; }
+.nxlp-note svg, .nxlp-go svg { flex: none; }
+@media (hover: hover) {
+  .nxlp-sys:hover .nxlp-go { background: var(--nx-inv); color: var(--nx-inv-text); border-color: var(--nx-inv); }
+  .nxlp-sys:hover .nxlp-go svg { transform: translateX(3px); }
+}
+.nxlp-sys:focus-visible .nxlp-go { background: var(--nx-inv); color: var(--nx-inv-text); border-color: var(--nx-inv); }
+.nxlp-sys:active .nxlp-go { transform: translateY(1px); }
+
+/* การ์ดแคบ: รูปของระบบไม่พอที่ ตัดออก เหลือชื่อ คำอธิบาย ปุ่ม */
+@container nxlpsys (max-width: 340px) {
+  .nxlp-fig { display: none; }
+  .nxlp .nxlp-lede { min-height: 0; }
+  .nxlp-foot { margin-top: 20px; }
+}
+@container (max-width: 760px) {
+  .nxlp-pair { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .nxlp .nxlp-sys { padding: 20px; }
+  .nxlp { gap: 20px; padding-block: 8px; }
+  .nxlp-head { grid-template-columns: auto minmax(0, 1fr); justify-items: start; text-align: left; column-gap: 12px; row-gap: 0; align-items: center; }
+  .nxlp-head img { grid-row: span 2; width: 44px; height: 44px; margin: 0; }
+  .nxlp-head h1 { font-size: 17px; align-self: end; }
+  .nxlp-head p { font-size: 13px; align-self: start; }
+}
+/* จอเตี้ย (โน้ตบุ๊ก 1366×768): ตัดรูปของระบบออกให้จบในจอเดียว */
+@media (max-height: 720px) and (min-width: 800px) {
+  .nxlp-fig { height: 104px; margin-block: 20px; }
+  .nxlp .nxlp-sys { padding: 28px; }
+}
+
+/* แถบของ mockup (ไม่ใช่ส่วนของหน้าจริง) */
+.mk-bar { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; width: 100%; max-width: 1180px; margin-inline: auto; }
+.mk-bar p { color: var(--nx-muted); font-size: 13px; }
+.mk-bar .nx-chip { min-height: 36px; padding-block: 4px; }
+</style>
+
+<div class="nasx nxlp-bg">
+  <div class="mk-bar">
+    <p>mockup แบบ A · หน้าเลือกระบบ ( / ) ในธีม nx</p>
+    <button type="button" class="nx-chip" id="mk-theme">สลับเป็นโหมดสว่าง</button>
+  </div>
+
+  <main class="nxlp nx-enter">
+    <header class="nxlp-head">
+      <img src="__LOGO__" alt="" width="56" height="56">
+      <h1 translate="no">SEMed Inteligent System</h1>
+      <p>เลือกระบบที่จะเข้าใช้งาน</p>
+    </header>
+
+    <div class="nxlp-pair">
+      <a class="nx-card nxlp-sys" href="https://semed-it-daily-check.vercel.app/" aria-label="เข้าสู่ระบบ SEMed Checkpoint">
+        <h2 class="nxlp-name" translate="no"><small>SEMed</small><b>Checkpoint</b></h2>
+        <p class="nxlp-lede">ระบบตรวจเช็คระบบ IT ประจำวัน ครบทั้งห้องเซิร์ฟเวอร์ ฐานข้อมูล งานสำรองข้อมูล และขั้นตอนอนุมัติ</p>
+        <div class="nxlp-fig nxlp-loop" aria-hidden="true">
+          <div class="nxlp-trk"><i class="nxlp-run"></i></div>
+          <span class="nxlp-nd a">ห้องเซิร์ฟเวอร์</span>
+          <span class="nxlp-nd b">ฐานข้อมูล</span>
+          <span class="nxlp-nd c">สำรองข้อมูล</span>
+          <span class="nxlp-nd d">อนุมัติ</span>
+        </div>
+        <div class="nxlp-foot">
+          <span class="nxlp-go">เข้าสู่ระบบ Checkpoint
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+          </span>
+          <span class="nxlp-note">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><path d="M15 3h6v6M10 14 21 3"/></svg>
+            กดเพื่อเข้าใช้งานระบบ
+          </span>
+        </div>
+      </a>
+
+      <a class="nx-card nxlp-sys" href="#nexus" data-mock aria-label="เข้าสู่ระบบ SEMed Nexus">
+        <h2 class="nxlp-name" translate="no"><small>SEMed</small><b>Nexus</b></h2>
+        <p class="nxlp-lede">แพลตฟอร์มศูนย์รวมโครงสร้างพื้นฐานและการจัดการสินทรัพย์อัจฉริยะ ครบทั้งอุปกรณ์ งานซ่อม จัดซื้อ และงบประมาณ</p>
+        <div class="nxlp-fig nxlp-hub" aria-hidden="true">
+          <svg class="nxlp-spk" viewBox="0 0 100 100" preserveAspectRatio="none">
+            <line x1="50" y1="50" x2="16" y2="13.6"/><line x1="50" y1="50" x2="84" y2="13.6"/>
+            <line x1="50" y1="50" x2="84" y2="86.4"/><line x1="50" y1="50" x2="16" y2="86.4"/>
+          </svg>
+          <i class="nxlp-core"></i>
+          <span class="nxlp-nd a">อุปกรณ์</span>
+          <span class="nxlp-nd b">งานซ่อม</span>
+          <span class="nxlp-nd c">จัดซื้อ</span>
+          <span class="nxlp-nd d">งบประมาณ</span>
+        </div>
+        <div class="nxlp-foot">
+          <span class="nxlp-go">เข้าสู่ระบบ Nexus
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+          </span>
+          <span class="nxlp-note">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10.5" width="16" height="10.5" rx="2"/><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5"/></svg>
+            กดเพื่อเข้าใช้งานระบบ
+          </span>
+        </div>
+      </a>
+    </div>
+  </main>
+</div>
+
+<script>
+(function () {
+  var root = document.documentElement, btn = document.getElementById("mk-theme");
+  btn.addEventListener("click", function () {
+    var dark = root.classList.toggle("dark");
+    btn.textContent = dark ? "สลับเป็นโหมดสว่าง" : "สลับเป็นโหมดมืด";
+  });
+  document.querySelectorAll("[data-mock]").forEach(function (a) {
+    a.addEventListener("click", function (e) { e.preventDefault(); });
+  });
+  /* สปอตไลต์ตามเมาส์ของ .nx-card (ในแอปจริงคือ <NxFx />) */
+  document.querySelectorAll(".nx-card").forEach(function (c) {
+    c.addEventListener("pointermove", function (e) {
+      var r = c.getBoundingClientRect();
+      c.style.setProperty("--mx", (e.clientX - r.left) + "px");
+      c.style.setProperty("--my", (e.clientY - r.top) + "px");
+    });
+  });
+})();
+</script>

@@ -1,0 +1,483 @@
+<meta charset="utf-8">
+<title>หน้าเลือกระบบ nx แบบ B</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<script>document.documentElement.classList.add("dark");</script>
+<style>
+/* แบบ B "หน้าปัดของวัน กับ แผนที่ของระบบ"
+   เต็มจอสองซีกแบบหน้าเดิม แต่วาดด้วยแสงสีกลางของธีม nx (ไม่มีสีประจำซีก)
+     - Checkpoint = หน้าปัด 24 ชั่วโมงของวันนี้ (เข็มอยู่ที่เวลาจริง) + วงรอบ 4 จุดตรวจ
+     - Nexus      = แผนที่โมดูลจริงของระบบ ต่อเข้าจุดกลางจุดเดียว
+   ภาพวาดสดด้วย canvas ขยับตามเมาส์ · ชี้ซีกไหน ซีกนั้นขยายและสว่างขึ้น อีกซีกหรี่
+   พระเอก = ชื่อระบบตัวใหญ่บาง (น้ำหนัก 200 แบบ nx-num) วางทับขอบล่างของภาพ
+   ไม่มีข้อความสถานะระบบ — ของที่ขยับได้มีแต่เวลาจริงกับโครงสร้างจริง */
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; color-scheme: light; }
+:root.dark { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/*__NX_THEME__*/
+
+/* ── ของเฉพาะหน้านี้ (ตัวย่อ nxlp-) ── */
+.nasx.nxlp { --split: 50%; position: relative; isolation: isolate; overflow: hidden; box-sizing: border-box; padding: 0; min-height: 100dvh; background-color: var(--nx-bg); background-image: radial-gradient(70% 380px at 50% 0, var(--nx-halo), transparent 72%); background-repeat: no-repeat; }
+.nxlp ::selection { background: var(--nx-inv); color: var(--nx-inv-text); }
+.nxlp-seam { display: none; }
+@media (min-width: 821px) {
+  .dark .nxlp-seam { display: block; position: absolute; z-index: 0; top: 18%; bottom: 0; left: var(--split); width: 320px; margin-left: -160px; pointer-events: none; background: linear-gradient(90deg, transparent, var(--nx-halo), transparent); opacity: .5; -webkit-mask-image: linear-gradient(180deg, transparent, #000 30%, #000 70%, transparent); mask-image: linear-gradient(180deg, transparent, #000 30%, #000 70%, transparent); }
+}
+/* เนื้อฟิล์ม + ขอบจอมืดลง (เฉพาะโหมดมืด) */
+.nxlp-grain { position: absolute; inset: 0; z-index: 0; pointer-events: none; opacity: .035; background-size: 200px 200px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+.dark .nxlp-grain { opacity: .07; }
+.dark .nxlp-grain::after { content: ""; position: absolute; inset: 0; background: radial-gradient(120% 90% at 50% 45%, transparent 55%, rgb(0 0 0 / 0.55)); }
+/* แสงกวาดผ่านชื่อระบบตอนชี้ */
+.nasx.nxlp { --nxlp-sheen: #6f7b8e; }
+.dark .nasx.nxlp { --nxlp-sheen: #ffffff; }
+/* บุคลิกของแต่ละซีก: Checkpoint ได้แสงครามของแอปปลายทาง · Nexus เป็นแสงขาวสีกลางของธีม nx */
+.nxlp .nxlp-half.l { --nxlp-nb: #6b74c4; --nxlp-go-bg: #4f46e5; --nxlp-go-fg: #ffffff; --nxlp-halo: rgb(79 70 229 / 0.07); }
+.dark .nxlp .nxlp-half.l { --nxlp-nb: #7f88d8; --nxlp-go-bg: #818cf8; --nxlp-go-fg: #0a0e1a; --nxlp-halo: rgb(99 102 241 / 0.16); }
+.nxlp .nxlp-half.r { --nxlp-halo: rgb(var(--nx-w) / 0.035); }
+.nxlp .nxlp-half::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: radial-gradient(70% 60% at 50% 46%, var(--nxlp-halo), transparent 70%); }
+.nasx.nxlp[data-on="l"] .nxlp-half.l .nxlp-go { background: var(--nxlp-go-bg); color: var(--nxlp-go-fg); border-color: var(--nxlp-go-bg); }
+.nxlp .nxlp-name b { background-image: linear-gradient(100deg, transparent 44%, var(--nxlp-sheen) 50%, transparent 56%), linear-gradient(180deg, var(--nx-num-a) 25%, var(--nxlp-nb, var(--nx-num-b)) 100%); background-size: 300% 100%, 100% 100%; background-position: 150% 0, 0 0; background-repeat: no-repeat; }
+.nxlp[data-on="l"] .nxlp-half.l .nxlp-name b, .nxlp[data-on="r"] .nxlp-half.r .nxlp-name b { animation: nxlp-sheen 1.3s cubic-bezier(.16, 1, .3, 1); }
+@keyframes nxlp-sheen { from { background-position: 150% 0, 0 0; } to { background-position: -50% 0, 0 0; } }
+/* ── ความหรู: ก้อนแสงนุ่มลอยช้าหลังภาพ · ปุ่มกระจก · ชื่อระบบคมชัดขึ้นจากเบลอ ── */
+.nxlp .nxlp-half::after { content: ""; position: absolute; z-index: -1; left: 12%; top: 6%; width: 76%; aspect-ratio: 1; border-radius: 50%; pointer-events: none; filter: blur(80px); opacity: .32; transition: opacity .9s cubic-bezier(.16, 1, .3, 1); animation: nxlp-orb 22s ease-in-out infinite alternate; }
+.nxlp .nxlp-half.l::after { background: conic-gradient(from 200deg, rgb(99 102 241 / .55), rgb(34 211 238 / .32), rgb(129 140 248 / .08), rgb(99 102 241 / .55)); }
+.nxlp .nxlp-half.r::after { background: conic-gradient(from 20deg, rgb(var(--nx-w) / .2), rgb(150 168 200 / .14), rgb(var(--nx-w) / .03), rgb(var(--nx-w) / .2)); animation-duration: 28s; animation-direction: alternate-reverse; }
+.dark .nxlp .nxlp-half::after { opacity: .6; }
+.dark .nxlp[data-on="l"] .nxlp-half.l::after, .dark .nxlp[data-on="r"] .nxlp-half.r::after { opacity: .95; }
+@keyframes nxlp-orb { from { transform: translate(-7%, -4%) rotate(0deg) scale(1); } to { transform: translate(7%, 6%) rotate(60deg) scale(1.14); } }
+.nxlp .nxlp-go { -webkit-backdrop-filter: blur(16px) saturate(1.5); backdrop-filter: blur(16px) saturate(1.5); background: linear-gradient(180deg, rgb(var(--nx-w) / 0.11), rgb(var(--nx-w) / 0.03)); box-shadow: inset 0 1px 0 var(--nx-top-hi), var(--nx-sh-1); }
+.nxlp .nxlp-body > .nxlp-name { animation: nxlp-reveal 1.8s cubic-bezier(.16, 1, .3, 1) .15s backwards; }
+.nxlp .nxlp-half.r .nxlp-body > .nxlp-name { animation-delay: .3s; }
+@keyframes nxlp-reveal { from { opacity: 0; filter: blur(18px); transform: translateY(14px) scale(1.03); letter-spacing: .03em; } }
+.nxlp-cv { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
+
+.nxlp-head { position: relative; z-index: 2; display: flex; align-items: center; gap: 12px; padding: 16px 20px 0; pointer-events: none; }
+.nxlp-head img { flex: none; width: 40px; height: 40px; image-rendering: pixelated; }
+.nxlp-head h1 { margin: 0; font-size: 16px; font-weight: 500; letter-spacing: -0.01em; line-height: 1.3; }
+.nxlp-head p { color: var(--nx-muted); font-size: 13px; line-height: 1.4; }
+
+.nxlp .nxlp-half { position: relative; z-index: 1; display: flex; flex-direction: column; justify-content: flex-end; min-height: 392px; padding: 0 20px 24px; color: inherit; text-decoration: none; overflow: hidden; }
+.nxlp .nxlp-half.r { border-top: 1px solid var(--nx-line); }
+.nxlp .nxlp-half:focus-visible { outline: 2px solid var(--nx-info); outline-offset: -8px; border-radius: 20px; }
+.nxlp-body { display: grid; grid-template-columns: minmax(0, 1fr); max-width: 640px; transition: opacity .5s cubic-bezier(.16, 1, .3, 1); }
+
+.nxlp .nxlp-name { display: grid; font-weight: 400; letter-spacing: 0; color: inherit; }
+.nxlp-name small { font-size: 16px; font-weight: 400; color: var(--nx-soft); }
+.nxlp-name b { font-weight: 200; font-size: clamp(52px, 15vw, 80px); line-height: 1.1; letter-spacing: -0.04em; background: linear-gradient(180deg, var(--nx-num-a) 25%, var(--nx-num-b) 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.nxlp .nxlp-lede { margin-top: 8px; max-width: 44ch; color: var(--nx-soft); font-size: 15px; text-wrap: pretty; overflow-wrap: anywhere; }
+.nxlp-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-top: 20px; }
+.nxlp-go { display: inline-flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 24px; border-radius: 999px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.04); box-shadow: var(--nx-sh-btn); font-size: 15px; font-weight: 500; transition: background .3s, color .3s, border-color .3s; }
+.nxlp-go svg { flex: none; transition: transform .3s cubic-bezier(.16, 1, .3, 1); }
+.nxlp-note { display: inline-flex; align-items: center; gap: 8px; color: var(--nx-muted); font-size: 13px; }
+.nxlp-note svg { flex: none; }
+.nxlp[data-on="l"] .nxlp-half.l .nxlp-go, .nxlp[data-on="r"] .nxlp-half.r .nxlp-go { background: var(--nx-inv); color: var(--nx-inv-text); border-color: var(--nx-inv); }
+.nxlp[data-on="l"] .nxlp-half.l .nxlp-go svg, .nxlp[data-on="r"] .nxlp-half.r .nxlp-go svg { transform: translateX(4px); }
+.nxlp-half:active .nxlp-go { transform: translateY(1px); }
+
+.mk-theme { position: relative; z-index: 3; margin: 16px 20px; }
+.nxlp .mk-theme.nx-chip { min-height: 44px; }
+
+/* จอกว้าง: สองซีกเต็มจอ เส้นแบ่งเลื่อนตาม --split (JS เป็นคนขยับ) */
+@media (min-width: 821px) {
+  .nasx.nxlp { height: 100dvh; min-height: 620px; }
+  .nxlp-head { position: absolute; top: 26px; left: 0; right: 0; width: fit-content; margin-inline: auto; flex-direction: column; gap: 6px; padding: 0; text-align: center; }
+  .nxlp-head img { width: 48px; height: 48px; margin-bottom: 4px; }
+  .nxlp-head h1 { font-size: 18px; }
+  .nxlp .nxlp-half { position: absolute; top: 0; bottom: 0; min-height: 0; padding: 0 clamp(28px, 4vw, 64px) clamp(32px, 6vh, 60px); }
+  .nxlp .nxlp-half.l { left: 0; width: var(--split); }
+  .nxlp .nxlp-half.r { left: var(--split); right: 0; border-top: 0; align-items: flex-end; text-align: right; }
+  .nxlp-name b { font-size: clamp(64px, min(7.6vw, 17vh), 150px); }
+  .nxlp-half.r .nxlp-name b { justify-self: end; }
+  .nxlp .nxlp-half.r .nxlp-lede { margin-left: auto; }
+  .nxlp-half.r .nxlp-foot { flex-direction: row-reverse; }
+  .nxlp-foot { margin-top: 28px; }
+  .nxlp[data-on="l"] .nxlp-half.r .nxlp-body, .nxlp[data-on="r"] .nxlp-half.l .nxlp-body { opacity: .3; }
+  .mk-theme { position: absolute; top: 14px; right: 16px; margin: 0; }
+}
+</style>
+
+<div class="nasx nxlp" id="nxlp" data-on="">
+  <i class="nxlp-seam" aria-hidden="true"></i>
+  <i class="nxlp-grain" aria-hidden="true"></i>
+  <canvas class="nxlp-cv" aria-hidden="true"></canvas>
+
+  <header class="nxlp-head">
+    <img src="__LOGO__" alt="" width="48" height="48">
+    <div>
+      <h1 translate="no">SEMed Inteligent System</h1>
+      <p>เลือกระบบที่จะเข้าใช้งาน</p>
+    </div>
+  </header>
+
+  <a class="nxlp-half l" data-side="l" href="https://semed-it-daily-check.vercel.app/" aria-label="เข้าสู่ระบบ SEMed Checkpoint">
+    <div class="nxlp-body nx-enter">
+      <h2 class="nxlp-name" translate="no"><small>SEMed</small><b>Checkpoint</b></h2>
+      <p class="nxlp-lede">ระบบตรวจเช็คระบบ IT ประจำวัน ครบทั้งห้องเซิร์ฟเวอร์ ฐานข้อมูล งานสำรองข้อมูล และขั้นตอนอนุมัติ</p>
+      <div class="nxlp-foot">
+        <span class="nxlp-go">เข้าสู่ระบบ Checkpoint
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+        </span>
+        <span class="nxlp-note">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><path d="M15 3h6v6M10 14 21 3"/></svg>
+          กดเพื่อเข้าใช้งานระบบ
+        </span>
+      </div>
+    </div>
+  </a>
+
+  <a class="nxlp-half r" data-side="r" data-mock href="#nexus" aria-label="เข้าสู่ระบบ SEMed Nexus">
+    <div class="nxlp-body nx-enter">
+      <h2 class="nxlp-name" translate="no"><small>SEMed</small><b>Nexus</b></h2>
+      <p class="nxlp-lede">แพลตฟอร์มศูนย์รวมโครงสร้างพื้นฐานและการจัดการสินทรัพย์อัจฉริยะ ครบทั้งอุปกรณ์ งานซ่อม จัดซื้อ และงบประมาณ</p>
+      <div class="nxlp-foot">
+        <span class="nxlp-go">เข้าสู่ระบบ Nexus
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+        </span>
+        <span class="nxlp-note">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10.5" width="16" height="10.5" rx="2"/><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5"/></svg>
+          กดเพื่อเข้าใช้งานระบบ
+        </span>
+      </div>
+    </div>
+  </a>
+
+</div>
+
+<script>
+(function () {
+  var root = document.getElementById("nxlp"), cv = root.querySelector("canvas"), ctx = cv.getContext("2d");
+  var halves = { l: root.querySelector(".nxlp-half.l"), r: root.querySelector(".nxlp-half.r") };
+  var bodies = { l: halves.l.querySelector(".nxlp-body"), r: halves.r.querySelector(".nxlp-body") };
+  var reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var wide = matchMedia("(min-width: 821px)");
+  var TAU = Math.PI * 2, TOP = -Math.PI / 2;
+  var S = { split: 0.5, target: 0.5, bl: 0.78, br: 0.78, tbl: 0.78, tbr: 0.78, mx: 0.5, my: 0.5, tmx: 0.5, tmy: 0.5, W: 0, H: 0, dpr: 1, ink: "255,255,255", bg: "#060709", dark: true, t0: performance.now() };
+  var TH_FONT = '"Noto Sans Thai", "Geist", sans-serif', MONO = '"Geist Mono", ui-monospace, monospace';
+
+  function readTheme() {
+    var cs = getComputedStyle(root);
+    S.ink = cs.getPropertyValue("--nx-w").trim().split(/\s+/).join(",");
+    S.bg = cs.getPropertyValue("--nx-bg").trim();
+    S.dark = document.documentElement.classList.contains("dark");
+  }
+  function ink(a) { return "rgba(" + S.ink + "," + Math.max(0, Math.min(1, a)).toFixed(3) + ")"; }
+  function glow(v, c) { if (S.dark && v) { ctx.shadowColor = c || "rgba(200,212,235,.9)"; ctx.shadowBlur = v; } else { ctx.shadowBlur = 0; } }
+  /* สีของ Checkpoint เอง (คราม = สีหลัก, ฟ้า = สีสัญญาณ ของแอปปลายทาง) ใช้เฉพาะในซีกซ้าย */
+  function rgba(c, a) { return "rgba(" + c + "," + Math.max(0, Math.min(1, a)).toFixed(3) + ")"; }
+  function acc(a) { return rgba(S.dark ? "129,140,248" : "79,70,229", a); }
+  function sig(a) { return rgba(S.dark ? "34,211,238" : "8,125,160", a); }
+  function grid(x0, y0, w, h, cx, cy, R, b, px, py, p) {
+    var sp = 30, gx0 = cx - px * 6, gy0 = cy - py * 4, i, j, x, y, d, fall, nb, major, s;
+    for (i = -Math.ceil((gx0 - x0) / sp); i <= Math.ceil((x0 + w - gx0) / sp); i++) {
+      for (j = -Math.ceil((gy0 - y0) / sp); j <= Math.ceil((y0 + h - gy0) / sp); j++) {
+        x = gx0 + i * sp; y = gy0 + j * sp; d = Math.sqrt(i * i + j * j) * sp;
+        fall = Math.max(0, 1 - d / (R * 1.9)); nb = near(x, y, 150); major = i % 4 === 0 && j % 4 === 0;
+        s = (major ? 2.4 : 1.5) + nb * 1.6;
+        ctx.fillStyle = nb > 0.05 ? acc((0.2 + nb * 0.75) * b * p) : ink((0.12 + (major ? 0.6 : 0.32) * fall) * b * p);
+        ctx.fillRect(x - s / 2, y - s / 2, s, s);
+      }
+    }
+  }
+  function seg(p, a, b) { return Math.max(0, Math.min(1, (p - a) / (b - a))); }
+  function resize() {
+    var r = root.getBoundingClientRect();
+    S.dpr = Math.min(window.devicePixelRatio || 1, 2); S.W = r.width; S.H = r.height;
+    cv.width = Math.round(S.W * S.dpr); cv.height = Math.round(S.H * S.dpr);
+  }
+
+  /* เวลาและวันที่จริง ตามเวลาไทย */
+  var fmtT = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false, timeZone: "Asia/Bangkok" });
+  var fmtD = new Intl.DateTimeFormat("th-TH", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Bangkok" });
+  function nowTH() {
+    var d = new Date(), p = fmtT.format(d).split(":");
+    var h = +p[0] % 24, m = +p[1], s = +p[2];
+    return { frac: (h * 3600 + m * 60 + s) / 86400, hm: p[0] + ":" + p[1], date: fmtD.format(d) };
+  }
+
+  /* ── Checkpoint: หน้าปัด 24 ชม. + วงรอบ 4 จุดตรวจ ── */
+  var STOPS = ["ห้องเซิร์ฟเวอร์", "ฐานข้อมูล", "สำรองข้อมูล", "อนุมัติ"];
+  var CODES = ["FM-IT-04", "", "FM-IT-05 / 06 / 07", ""];
+  function dial(cx, cy, R, b, t, p, px, py, cut) {
+    var big = R >= 150, i, a;
+    var ox = cx - px * 14, oy = cy - py * 10;
+    ctx.lineWidth = 1; ctx.lineCap = "butt";
+    for (i = 0; i < 96; i++) {
+      if (i / 96 > p) break;
+      a = TOP + (i / 96) * TAU;
+      var six = i % 24 === 0, hour = i % 4 === 0, len = six ? 13 : hour ? 7 : 3;
+      var nb = near(ox + Math.cos(a) * R, oy + Math.sin(a) * R, 170); len += nb * 12;
+      ctx.strokeStyle = ink(((six ? 0.7 : hour ? 0.36 : 0.16) + nb * 0.6) * b);
+      ctx.beginPath(); ctx.moveTo(ox + Math.cos(a) * (R - len), oy + Math.sin(a) * (R - len)); ctx.lineTo(ox + Math.cos(a) * R, oy + Math.sin(a) * R); ctx.stroke();
+    }
+    /* เส้นเล็ง + วงนอกหมุนช้า + วงสเกลหมุนสวน + เข็มวินาทีจริง */
+    ctx.strokeStyle = ink(0.06 * b * p);
+    ctx.beginPath(); ctx.moveTo(ox - R * 1.4, oy); ctx.lineTo(ox + R * 1.4, oy); ctx.moveTo(ox, oy - R * 1.4); ctx.lineTo(ox, oy + R * 1.4); ctx.stroke();
+    ctx.setLineDash([1, 9]); ctx.lineDashOffset = -t * 7; ctx.strokeStyle = ink(0.32 * b * p);
+    ctx.beginPath(); ctx.arc(ox, oy, R * 1.09, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+    ctx.strokeStyle = ink(0.17 * b * p);
+    for (i = 0; i < 12; i++) { a = -t * 0.06 + i * TAU / 12; ctx.beginPath(); ctx.arc(ox, oy, R * 0.79, a, a + 0.2); ctx.stroke(); }
+    /* เข็มวินาทีเดินเป็นจังหวะทีละขีดแบบนาฬิกา ไม่ไหลเรียบ */
+    var ss = (Date.now() % 60000) / 1000, sf = Math.floor(ss), sfr = Math.min(1, (ss - sf) / 0.22);
+    var sa = TOP + ((sf + (reduce ? 0 : 1 - Math.pow(1 - sfr, 3))) / 60) * TAU;
+    ctx.lineWidth = 1.4;
+    for (i = 0; i < 14; i++) { ctx.strokeStyle = sig(0.8 * Math.pow(i / 14, 2) * b * p); ctx.beginPath(); ctx.arc(ox, oy, R + 9, sa - 0.22 * (1 - i / 14), sa - 0.22 * (1 - (i + 1) / 14) + 0.003); ctx.stroke(); }
+    glow(12, sig(0.9)); ctx.fillStyle = sig(0.95 * b * p); ctx.beginPath(); ctx.arc(ox + Math.cos(sa) * (R + 9), oy + Math.sin(sa) * (R + 9), 2, 0, TAU); ctx.fill(); glow(0);
+    ctx.lineWidth = 1;
+    if (big) {
+      ctx.font = "12px " + MONO; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = ink(0.55 * b * seg(p, 0.6, 1));
+      ["00", "06", "12", "18"].forEach(function (s, k) { a = TOP + k * TAU / 4; if (oy + Math.sin(a) * (R - 46) < cut - 20) ctx.fillText(s, ox + Math.cos(a) * (R - 46), oy + Math.sin(a) * (R - 46)); });
+    }
+    /* ส่วนของวันที่ผ่านมาแล้ว สว่างขึ้นเรื่อย ๆ จนถึงตอนนี้ */
+    var n = nowTH(), rr = R - 22, an = TOP + n.frac * TAU * p, N = 72;
+    ctx.strokeStyle = ink(0.09 * b); ctx.beginPath(); ctx.arc(ox, oy, rr, 0, TAU); ctx.stroke();
+    ctx.lineWidth = 1.6;
+    for (i = 0; i < N; i++) {
+      ctx.strokeStyle = acc((0.1 + 0.9 * Math.pow(i / N, 2.2)) * b);
+      ctx.beginPath(); ctx.arc(ox, oy, rr, TOP + (an - TOP) * i / N, TOP + (an - TOP) * (i + 1) / N + 0.004); ctx.stroke();
+    }
+    var nx = ox + Math.cos(an) * rr, ny = oy + Math.sin(an) * rr, ph = (t * 0.5) % 1;
+    ctx.lineWidth = 1; ctx.strokeStyle = acc((1 - ph) * 0.7 * b); ctx.beginPath(); ctx.arc(nx, ny, 5 + ph * 16, 0, TAU); ctx.stroke();
+    glow(20, acc(1)); ctx.fillStyle = ink(b); ctx.beginPath(); ctx.arc(nx, ny, 3.6, 0, TAU); ctx.fill(); glow(0);
+    if (big && ny < cut - 20) {
+      ctx.font = "500 13px " + MONO; ctx.fillStyle = ink(0.95 * b * seg(p, 0.85, 1));
+      ctx.fillText(n.hm, ox + Math.cos(an) * (rr - 58), oy + Math.sin(an) * (rr - 58));
+    }
+
+    /* วงรอบ 4 จุดตรวจ มีแสงวิ่งวน ผ่านจุดไหนจุดนั้นสว่าง */
+    var ix = cx - px * 28, iy = cy - py * 20, r = R * 0.54, ca = TOP + t * 0.5;
+    if (0) {
+      var cg = ctx.createConicGradient(ca, ix, iy);
+      cg.addColorStop(0, ink(0)); cg.addColorStop(0.72, ink(0)); cg.addColorStop(1, sig((S.dark ? 0.17 : 0.12) * b * p));
+      ctx.fillStyle = cg; ctx.beginPath(); ctx.arc(ix, iy, r, 0, TAU); ctx.fill();
+    }
+    /* หน้าปัดเป็นแผ่นแก้ว: แสงตกจากซ้ายบน ขอบบนสว่าง ขอบล่างจาง */
+    var dg = ctx.createRadialGradient(ix - r * 0.4, iy - r * 0.55, 0, ix, iy, r);
+    dg.addColorStop(0, ink((S.dark ? 0.085 : 0.05) * b * p)); dg.addColorStop(0.7, ink(0.012 * b * p)); dg.addColorStop(1, ink(0));
+    ctx.fillStyle = dg; ctx.beginPath(); ctx.arc(ix, iy, r, 0, TAU); ctx.fill();
+    var rim = ctx.createLinearGradient(ix - r, iy - r, ix + r, iy + r);
+    rim.addColorStop(0, ink(0.75 * b * p)); rim.addColorStop(0.45, ink(0.12 * b * p)); rim.addColorStop(1, ink(0.3 * b * p));
+    ctx.strokeStyle = rim; ctx.lineWidth = 1.3; ctx.beginPath(); ctx.arc(ix, iy, r, 0, TAU); ctx.stroke();
+    var rim2 = ctx.createLinearGradient(ox - R, oy - R, ox + R, oy + R);
+    rim2.addColorStop(0, ink(0.5 * b * p)); rim2.addColorStop(0.5, ink(0.05 * b * p)); rim2.addColorStop(1, ink(0.22 * b * p));
+    ctx.strokeStyle = rim2; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(ox, oy, R + 1, 0, TAU); ctx.stroke();
+    ctx.strokeStyle = ink(0.2 * b); ctx.beginPath(); ctx.arc(ix, iy, r, TOP, TOP + TAU * p); ctx.stroke();
+    ctx.setLineDash([2, 7]); ctx.lineDashOffset = t * 5; ctx.strokeStyle = ink(0.22 * b * p);
+    ctx.beginPath(); ctx.arc(ix, iy, r * 0.44, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+    ctx.lineWidth = 1.6;
+    for (i = 0; i < 28; i++) {
+      ctx.strokeStyle = sig(0.95 * Math.pow(i / 28, 2) * b * p);
+      ctx.beginPath(); ctx.arc(ix, iy, r, ca - 1.25 * (1 - i / 28), ca - 1.25 * (1 - (i + 1) / 28) + 0.004); ctx.stroke();
+    }
+    glow(18, sig(1)); ctx.fillStyle = ink(b * p); ctx.beginPath(); ctx.arc(ix + Math.cos(ca) * r, iy + Math.sin(ca) * r, 2.8, 0, TAU); ctx.fill(); glow(0);
+    ctx.lineWidth = 1;
+    for (i = 0; i < 4; i++) {
+      a = TOP + i * TAU / 4;
+      var d = Math.abs(((ca - a) % TAU + TAU + Math.PI) % TAU - Math.PI), hot = Math.max(0, 1 - d / 0.7) * p;
+      var sx = ix + Math.cos(a) * r, sy = iy + Math.sin(a) * r, show = seg(p, 0.25 + i * 0.15, 0.5 + i * 0.15);
+      ctx.fillStyle = S.bg; ctx.beginPath(); ctx.arc(sx, sy, 6.5, 0, TAU); ctx.fill();
+      ctx.strokeStyle = ink((0.5 + 0.5 * hot) * b * show); ctx.beginPath(); ctx.arc(sx, sy, 6.5, 0, TAU); ctx.stroke();
+      if (hot > 0) {
+        ctx.fillStyle = sig(hot * b); ctx.beginPath(); ctx.arc(sx, sy, 2.4, 0, TAU); ctx.fill();
+        ctx.strokeStyle = sig(hot * 0.5 * b); ctx.beginPath(); ctx.arc(sx, sy, 6.5 + (1 - hot) * 18, 0, TAU); ctx.stroke();
+      }
+      if (big) {
+        var lx = sx, ly = sy, al = "center";
+        if (i === 0) ly += 26; else if (i === 2) ly -= 26; else if (i === 1) { lx -= 16; al = "right"; } else { lx += 16; al = "left"; }
+        if (ly < cut - 24) {
+          ctx.font = "500 13px " + TH_FONT; ctx.textAlign = al; ctx.fillStyle = ink((0.62 + 0.38 * hot) * b * show); ctx.fillText(STOPS[i], lx, ly);
+          /* รหัสแบบฟอร์มจริงของ Checkpoint */
+          if (CODES[i]) { ctx.font = "12px " + MONO; ctx.fillStyle = acc((0.75 + 0.25 * hot) * b * show); ctx.fillText(CODES[i], lx, ly + (i === 0 ? 20 : -20)); }
+        }
+      }
+    }
+    if (r >= 125 && iy < cut - 24) {
+      ctx.font = "13px " + TH_FONT; ctx.textAlign = "center"; ctx.fillStyle = ink(0.6 * b * seg(p, 0.8, 1)); ctx.fillText(n.date, ix, iy);
+    }
+  }
+
+  /* ── Nexus: แผนที่โมดูลจริง ต่อเข้าจุดกลาง ── */
+  var PRIM = [
+    { a: -148, d: 0.46, t: "อุปกรณ์" }, { a: -42, d: 0.44, t: "งานซ่อม" },
+    { a: 168, d: 0.43, t: "จัดซื้อ" }, { a: 14, d: 0.46, t: "งบประมาณ" }
+  ];
+  var SEC = [
+    { p: 0, a: -166, d: 0.72, t: "ยืม-คืน" }, { p: 0, a: -131, d: 0.84, t: "ซอฟต์แวร์" }, { p: 0, a: -106, d: 0.8, t: "เครือข่าย" },
+    { p: 1, a: -66, d: 0.9, t: "คำร้อง" }, { p: 1, a: -20, d: 0.93, t: "PM" },
+    { p: 2, a: 141, d: 0.9, t: "คลัง" }, { p: 3, a: 50, d: 0.9, t: "โครงการ" }, { p: 3, a: 6, d: 0.88, t: "KPI" }
+  ];
+  var seed = 7; function rnd() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
+  var DUST = []; for (var q = 0; q < 16; q++) { var sp = Math.floor(rnd() * SEC.length); DUST.push({ p: sp, a: SEC[sp].a + (rnd() - 0.5) * 46, d: 1.08 + rnd() * 0.22, ph: rnd() * 9 }); }
+  PRIM.concat(SEC).forEach(function (o, k) { o.ph = k * 1.7; });
+  var WEB = [0, 1, 2, 3, 4, 7, 6, 5];
+  var STARS = []; for (q = 0; q < 160; q++) STARS.push({ x: rnd(), y: rnd(), z: 0.25 + rnd() * 0.75, ph: rnd() * 6.3 });
+  function near(x, y, rad) { if (!S.hasPtr) return 0; var dx = x - S.ptx, dy = y - S.pty; return Math.max(0, 1 - Math.sqrt(dx * dx + dy * dy) / rad); }
+  function net(cx, cy, R, b, t, p, px, py, cut) {
+    var big = R >= 170, k;
+    function pos(o, depth) {
+      var a = o.a * Math.PI / 180, w = reduce ? 0 : 1;
+      return [cx + Math.cos(a) * o.d * R + Math.sin(t * 0.42 + o.ph) * 5 * w - px * depth, cy + Math.sin(a) * o.d * R + Math.cos(t * 0.35 + o.ph) * 5 * w - py * depth * 0.7];
+    }
+    function link(A, B, g, alpha) {
+      if (g <= 0) return;
+      ctx.strokeStyle = ink(alpha * b); ctx.beginPath(); ctx.moveTo(A[0], A[1]); ctx.lineTo(A[0] + (B[0] - A[0]) * g, A[1] + (B[1] - A[1]) * g); ctx.stroke();
+    }
+    var hub = [cx - px * 10, cy - py * 7], P = PRIM.map(function (o) { return pos(o, 20); }), Q = SEC.map(function (o) { return pos(o, 32); });
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = ink(0.07 * b * p);
+    ctx.beginPath(); ctx.arc(hub[0], hub[1], R * 0.45, 0, TAU); ctx.stroke();
+    ctx.setLineDash([2, 8]); ctx.lineDashOffset = -t * 4; ctx.beginPath(); ctx.arc(hub[0], hub[1], R * 0.92, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+    /* คลื่นจากจุดกลางแผ่ออก ผ่านโมดูลไหนโมดูลนั้นสว่าง + วงโคจรหมุน + ใยรอบนอก */
+    var su = (t * 0.2) % 1, sr = su * R * 1.35;
+    function flare(c) { return 0; var d = Math.abs(Math.sqrt(Math.pow(c[0] - hub[0], 2) + Math.pow(c[1] - hub[1], 2)) - sr); return Math.max(0, 1 - d / 30) * (1 - su * 0.6); }
+    if (0) { ctx.strokeStyle = ink((1 - su) * 0.26 * b); ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(hub[0], hub[1], sr, 0, TAU); ctx.stroke(); ctx.lineWidth = 1; }
+    ctx.strokeStyle = ink(0.2 * b * p);
+    for (k = 0; k < 3; k++) { var oa = t * 0.09 + k * TAU / 3; ctx.beginPath(); ctx.arc(hub[0], hub[1], R * 0.68, oa, oa + 0.55); ctx.stroke(); }
+    for (k = 0; k < 5; k++) { oa = -t * 0.05 + k * TAU / 5; ctx.beginPath(); ctx.arc(hub[0], hub[1], R * 1.16, oa, oa + 0.3); ctx.stroke(); }
+    ctx.strokeStyle = ink(0.08 * b * seg(p, 0.7, 1)); ctx.beginPath();
+    WEB.forEach(function (qi, n) { if (n === 0) ctx.moveTo(Q[qi][0], Q[qi][1]); else ctx.lineTo(Q[qi][0], Q[qi][1]); }); ctx.closePath(); ctx.stroke();
+    DUST.forEach(function (o) { var D = pos(o, 44), g = seg(p, 0.6, 1); link(Q[o.p], D, g, 0.1); ctx.fillStyle = ink(0.3 * b * g); ctx.beginPath(); ctx.arc(D[0], D[1], 1.3, 0, TAU); ctx.fill(); });
+    SEC.forEach(function (o, i) { link(P[o.p], Q[i], seg(p, 0.3, 0.8), 0.2); });
+    PRIM.forEach(function (o, i) { link(hub, P[i], seg(p, 0, 0.5), 0.34); });
+    /* แสงวิ่งจากปลายเข้าหาจุดกลาง */
+    if (p >= 1 && !reduce) {
+      glow(10);
+      SEC.forEach(function (o, i) {
+        var u = (t * 0.2 + o.ph * 0.37) % 1, A, B, f;
+        if (u < 0.5) { A = Q[i]; B = P[o.p]; f = u * 2; } else { A = P[o.p]; B = hub; f = (u - 0.5) * 2; }
+        ctx.fillStyle = ink(Math.sin(u * Math.PI) * 0.95 * b); ctx.beginPath(); ctx.arc(A[0] + (B[0] - A[0]) * f, A[1] + (B[1] - A[1]) * f, 1.9, 0, TAU); ctx.fill();
+      });
+      glow(0);
+    }
+    ctx.textBaseline = "middle";
+    Q.forEach(function (c, i) {
+      var g = seg(p, 0.55, 0.9);
+      ctx.fillStyle = S.bg; ctx.beginPath(); ctx.arc(c[0], c[1], 3.5, 0, TAU); ctx.fill();
+      var fq = Math.max(flare(c), near(c[0], c[1], 130));
+      ctx.strokeStyle = ink((0.55 + 0.45 * fq) * b * g); ctx.beginPath(); ctx.arc(c[0], c[1], 3.5, 0, TAU); ctx.stroke();
+      if (fq > 0) { ctx.fillStyle = ink(fq * b); ctx.beginPath(); ctx.arc(c[0], c[1], 1.6, 0, TAU); ctx.fill(); ctx.strokeStyle = ink(fq * 0.3 * b); ctx.beginPath(); ctx.arc(c[0], c[1], 3.5 + fq * 9, 0, TAU); ctx.stroke(); }
+      if (big && c[1] < cut - 24) {
+        var right = c[0] >= hub[0];
+        ctx.font = "13px " + TH_FONT; ctx.textAlign = right ? "left" : "right"; ctx.fillStyle = ink(0.62 * b * g); ctx.fillText(SEC[i].t, c[0] + (right ? 11 : -11), c[1]);
+      }
+    });
+    P.forEach(function (c, i) {
+      var g = seg(p, 0.3, 0.6);
+      ctx.fillStyle = S.bg; ctx.beginPath(); ctx.arc(c[0], c[1], 6.5, 0, TAU); ctx.fill();
+      ctx.strokeStyle = ink(0.85 * b * g); ctx.beginPath(); ctx.arc(c[0], c[1], 6.5, 0, TAU); ctx.stroke();
+      ctx.fillStyle = ink(0.9 * b * g); ctx.beginPath(); ctx.arc(c[0], c[1], 2.2, 0, TAU); ctx.fill();
+      var fp = Math.max(flare(c), near(c[0], c[1], 150));
+      if (fp > 0) { ctx.strokeStyle = ink(fp * 0.5 * b); ctx.beginPath(); ctx.arc(c[0], c[1], 6.5 + fp * 12, 0, TAU); ctx.stroke(); }
+      if (R >= 130 && c[1] < cut - 24) {
+        ctx.font = "500 14px " + TH_FONT; ctx.textAlign = "center"; ctx.fillStyle = ink(0.96 * b * g);
+        ctx.fillText(PRIM[i].t, c[0], c[1] + (c[1] < hub[1] ? -22 : 22));
+      }
+    });
+    var ph = (t * 0.6) % 1;
+    /* จุดกลางเป็นเม็ดแก้วนิ่ง ๆ มีแสงตกจากซ้ายบน */
+    var hg = ctx.createRadialGradient(hub[0] - 16, hub[1] - 20, 0, hub[0], hub[1], 58);
+    hg.addColorStop(0, ink((S.dark ? 0.16 : 0.05) * b * p)); hg.addColorStop(1, ink(0));
+    ctx.fillStyle = hg; ctx.beginPath(); ctx.arc(hub[0], hub[1], 58, 0, TAU); ctx.fill();
+    ctx.strokeStyle = ink(0.2 * b * p); ctx.beginPath(); ctx.arc(hub[0], hub[1], 22, 0, TAU); ctx.stroke();
+    ctx.fillStyle = S.bg; ctx.beginPath(); ctx.arc(hub[0], hub[1], 11, 0, TAU); ctx.fill();
+    ctx.strokeStyle = ink(0.9 * b); ctx.beginPath(); ctx.arc(hub[0], hub[1], 11, 0, TAU); ctx.stroke();
+    glow(18); ctx.fillStyle = ink(b); ctx.beginPath(); ctx.arc(hub[0], hub[1], 4, 0, TAU); ctx.fill(); glow(0);
+  }
+
+  function frame(now) {
+    var t = (now - S.t0) / 1000, p = reduce ? 1 : Math.min(1, t / 2), W = S.W, H = S.H, isWide = wide.matches;
+    p = 1 - Math.pow(1 - p, 3);
+    if (reduce) { S.split = S.target; S.bl = S.tbl; S.br = S.tbr; }
+    S.split += (S.target - S.split) * 0.09; S.bl += (S.tbl - S.bl) * 0.08; S.br += (S.tbr - S.br) * 0.08;
+    S.mx += (S.tmx - S.mx) * 0.06; S.my += (S.tmy - S.my) * 0.06;
+    root.style.setProperty("--split", (isWide ? S.split * 100 : 50).toFixed(3) + "%");
+    ctx.setTransform(S.dpr, 0, 0, S.dpr, 0, 0); ctx.clearRect(0, 0, W, H);
+    var rr = root.getBoundingClientRect(), px = (S.mx - 0.5) * 2, py = (S.my - 0.5) * 2;
+    S.ptx = S.mx * W; S.pty = S.my * H;
+    /* ฝุ่นแสงทั้งหน้า ลึกไม่เท่ากัน ขยับตามเมาส์ + แสงตามเมาส์ */
+    function drawStars() { STARS.forEach(function (s) {
+      var x = ((s.x * W - px * s.z * 28) % W + W) % W, y = ((s.y * H - py * s.z * 18 - (reduce ? 0 : t * s.z * 3)) % H + H) % H;
+      ctx.fillStyle = ink((0.1 + 0.42 * s.z) * (0.6 + 0.4 * Math.sin(t * 1.3 + s.ph)) * p);
+      ctx.beginPath(); ctx.arc(x, y, 0.5 + s.z * 0.8, 0, TAU); ctx.fill();
+    }); }
+    if (S.dark && S.hasPtr && isWide) {
+      var pg = ctx.createRadialGradient(S.ptx, S.pty, 0, S.ptx, S.pty, 320);
+      pg.addColorStop(0, "rgba(170,195,255,0.09)"); pg.addColorStop(1, "rgba(170,195,255,0)");
+      ctx.fillStyle = pg; ctx.fillRect(S.ptx - 320, S.pty - 320, 640, 640);
+    }
+    ["l", "r"].forEach(function (k) {
+      var hr = halves[k].getBoundingClientRect(), br = bodies[k].getBoundingClientRect();
+      var x0 = hr.left - rr.left, y0 = hr.top - rr.top, w = hr.width, h = hr.height, cut = br.top - rr.top;
+      var b = k === "l" ? S.bl : S.br, cx, cy, R;
+      if (isWide) { R = Math.min(w * 0.49, h * 0.47); cx = x0 + w / 2; cy = y0 + h * 0.5; }
+      else { R = Math.min(w * 0.47, h * 0.45); cx = x0 + w / 2; cy = y0 + h * 0.5; px = py = 0; b = Math.max(b, 1); }
+      ctx.save(); ctx.beginPath(); ctx.rect(x0, y0, w, h); ctx.clip();
+      /* ซ้าย = ตารางจุดเป็นระเบียบแบบกระดาษแบบฟอร์ม · ขวา = ฝุ่นแสงลอยอิสระ */
+      if (k === "l") grid(x0, y0, w, h, cx, cy, R, b, px, py, p); else drawStars();
+      /* ภาพเอียงตามเมาส์เล็กน้อยเหมือนวัตถุจริง */
+      ctx.save();
+      if (isWide && !reduce) { ctx.translate(cx, cy); ctx.transform(1 - Math.abs(px) * 0.045, px * py * 0.025, px * py * 0.025, 1 - Math.abs(py) * 0.045, 0, 0); ctx.translate(-cx, -cy); }
+      if (k === "l") dial(cx, cy, R, b, t, p, px, py, cut); else net(cx, cy, R * 1.02, b, t, p, px, py, cut);
+      ctx.restore();
+      /* ภาพละลายหายก่อนถึงตัวหนังสือ */
+      ctx.globalCompositeOperation = "destination-out";
+      var fz = isWide ? 90 : 46; var g = ctx.createLinearGradient(0, cut - fz, 0, cut + 14); g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(1, "rgba(0,0,0," + (isWide ? 0.56 : 0.66) + ")");
+      ctx.fillStyle = g; ctx.fillRect(x0, cut - fz, w, y0 + h - cut + fz);
+      ctx.restore();
+    });
+    if (isWide) {
+      var sx = S.split * W, top = H * 0.2, moving = Math.min(1, Math.abs(S.target - S.split) * 14);
+      if (0) {
+        var gg = ctx.createLinearGradient(sx - 150, 0, sx + 150, 0);
+        gg.addColorStop(0, "rgba(170,195,255,0)"); gg.addColorStop(0.5, "rgba(170,195,255," + (0.045 + moving * 0.06).toFixed(3) + ")"); gg.addColorStop(1, "rgba(170,195,255,0)");
+        ctx.fillStyle = gg; ctx.fillRect(sx - 150, top, 300, H - top);
+        ctx.globalCompositeOperation = "destination-out";
+        var fd = ctx.createLinearGradient(0, top, 0, top + 160); fd.addColorStop(0, "rgba(0,0,0,1)"); fd.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = fd; ctx.fillRect(sx - 150, top, 300, 160); ctx.globalCompositeOperation = "source-over";
+      }
+      var lg = ctx.createLinearGradient(0, top, 0, H);
+      lg.addColorStop(0, ink(0)); lg.addColorStop(0.4, ink((0.4 + moving * 0.4) * p)); lg.addColorStop(1, ink(0.04));
+      ctx.strokeStyle = lg; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(Math.round(sx) + 0.5, top); ctx.lineTo(Math.round(sx) + 0.5, H); ctx.stroke();
+      /* ลำแสงวิ่งลงตามเส้นแบ่ง */
+      if (!reduce) {
+        var sy2 = top + ((t * 0.16) % 1) * (H - top + 140) - 140, sg = ctx.createLinearGradient(0, sy2, 0, sy2 + 140);
+        sg.addColorStop(0, ink(0)); sg.addColorStop(0.85, ink(0.85)); sg.addColorStop(1, ink(0));
+        glow(8); ctx.strokeStyle = sg; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(Math.round(sx) + 0.5, Math.max(top, sy2)); ctx.lineTo(Math.round(sx) + 0.5, sy2 + 140); ctx.stroke(); glow(0);
+      }
+    }
+    if (!reduce) requestAnimationFrame(frame);
+  }
+  function redraw() { if (reduce) frame(performance.now()); }
+
+  function on(side) {
+    root.dataset.on = side;
+    S.target = side === "l" ? 0.58 : side === "r" ? 0.42 : 0.5;
+    S.tbl = side === "l" ? 1 : side === "r" ? 0.32 : 0.78;
+    S.tbr = side === "r" ? 1 : side === "l" ? 0.32 : 0.78;
+    redraw();
+  }
+  ["l", "r"].forEach(function (k) {
+    var el = halves[k];
+    el.addEventListener("pointerenter", function (e) { if (e.pointerType === "mouse") on(k); });
+    el.addEventListener("pointerleave", function (e) { if (e.pointerType === "mouse") on(""); });
+    el.addEventListener("focus", function () { if (el.matches(":focus-visible")) on(k); });
+    el.addEventListener("blur", function () { on(""); });
+  });
+  root.addEventListener("pointermove", function (e) {
+    if (e.pointerType !== "mouse") return;
+    var r = root.getBoundingClientRect(); S.tmx = (e.clientX - r.left) / r.width; S.tmy = (e.clientY - r.top) / r.height; S.hasPtr = true;
+  });
+  document.querySelectorAll("[data-mock]").forEach(function (a) { a.addEventListener("click", function (e) { e.preventDefault(); }); });
+  var btn = document.getElementById("mk-theme");
+  if (btn) btn.addEventListener("click", function () {
+    var dark = document.documentElement.classList.toggle("dark");
+    btn.textContent = dark ? "mockup B · สลับเป็นโหมดสว่าง" : "mockup B · สลับเป็นโหมดมืด";
+    readTheme(); redraw();
+  });
+  window.addEventListener("resize", function () { resize(); redraw(); });
+  if (window.ResizeObserver) new ResizeObserver(function () { resize(); redraw(); }).observe(root);
+
+  readTheme(); resize();
+  function start() { S.t0 = performance.now(); if (reduce) frame(S.t0); else requestAnimationFrame(frame); }
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(start); else start();
+})();
+</script>
