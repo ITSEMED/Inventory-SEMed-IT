@@ -7,7 +7,7 @@ import JsBarcode from "jsbarcode";
 import { Loader2 } from "lucide-react";
 import { formatDate, todayISOInThailand } from "@/lib/utils";
 // สูตรเดียวกับที่ PDF ใช้จัดหน้า — แยกไว้คนละไฟล์กับ label-pdf.tsx เพื่อไม่ให้ @react-pdf ติดเข้า bundle แรก
-import { labelLayout } from "@/lib/export/label-layout";
+import { labelLayout, MM } from "@/lib/export/label-layout";
 import "@/styles/nx-theme.css";
 import "@/components/service-desk/nx-requests.css";
 import "@/components/assets/nx-asset-item.css";
@@ -71,7 +71,7 @@ function fieldValue(row: LabelAssetRow, key: FieldKey): string {
  * user has added it; otherwise falls back to a styled "SEMed" text mark so the
  * label still looks clean without a logo file present.
  */
-function LogoMark({ size }: { size: number }) {
+function LogoMark({ size }: { size: string }) {
   const [errored, setErrored] = useState(false);
   if (!errored) {
     return (
@@ -90,15 +90,15 @@ function LogoMark({ size }: { size: number }) {
       <div className="flex items-center gap-0.5">
         <span
           className="flex items-center justify-center rounded-sm bg-green-600 font-bold text-white"
-          style={{ height: size * 0.5, width: size * 0.5, fontSize: size * 0.35 }}
+          style={{ height: `calc(${size} * 0.5)`, width: `calc(${size} * 0.5)`, fontSize: `calc(${size} * 0.35)` }}
         >
           +
         </span>
-        <span className="font-extrabold tracking-tight text-green-700" style={{ fontSize: size * 0.42 }}>
+        <span className="font-extrabold tracking-tight text-green-700" style={{ fontSize: `calc(${size} * 0.42)` }}>
           SEMed
         </span>
       </div>
-      <span className="text-green-700/80" style={{ fontSize: size * 0.15 }}>
+      <span className="text-green-700/80" style={{ fontSize: `calc(${size} * 0.15)` }}>
         Living Care Hospital
       </span>
     </div>
@@ -129,7 +129,9 @@ export function LabelGenerator({ rows, categories }: Props) {
 
   const [barHeight, setBarHeight] = useState(40);
   const [barWidth, setBarWidth] = useState(1.5);
-  const [fontSize, setFontSize] = useState(11);
+  // 9 → ตัวอักษร 5pt บนป้ายจริง = ใส่ครบ 4 บรรทัดของค่าตั้งต้น (ชื่อ แผนก รหัส วันหมดประกัน)
+  // เดิม 11 (7pt) ใส่ได้ 3 บรรทัด "Warranty End" ถูกตัดตั้งแต่เปิดหน้า (ผู้ใช้สั่งลด 2569-10-07)
+  const [fontSize, setFontSize] = useState(9);
   const [logoSize, setLogoSize] = useState(38);
   const [fields, setFields] = useState<FieldKey[]>(DEFAULT_FIELDS);
   const [includeLogo, setIncludeLogo] = useState(true);
@@ -342,7 +344,7 @@ export function LabelGenerator({ rows, categories }: Props) {
     const worst = selectedRows.length
       ? Math.max(...selectedRows.map((r) => activeFieldDefs.filter((f) => fieldValue(r, f.key)).length))
       : activeFieldDefs.length;
-    return { maxLines: layout.maxLines, worst, cut: Math.max(0, worst - layout.maxLines) };
+    return { maxLines: layout.maxLines, worst, cut: Math.max(0, worst - layout.maxLines), fontMm: layout.fontPt / MM, logoMm: layout.logo / MM, barMm: layout.barcodeH / MM };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fields, fontSize, logoSize, barHeight, includeLogo, selectedRows]);
 
@@ -356,8 +358,8 @@ export function LabelGenerator({ rows, categories }: Props) {
   // ป้ายละ 40 มม. — บอกความยาวเทปที่จะใช้ จะได้รู้ว่าตลับเทปพอไหมก่อนสั่งพิมพ์
   const tapeCm = selectedRows.length * 4;
   const tapeLength = tapeCm >= 100 ? `${(tapeCm / 100).toFixed(2)} ม.` : `${tapeCm} ซม.`;
-  // ตัวอย่างบนจอวาดที่ 8px ต่อ 1 มม. — แปลงค่าแถบเลื่อน (หน่วยเดิมของหน้า) ให้เข้ากับมาตราส่วนนี้
-  const tagFont = fontSize * 1.15, tagLogo = logoSize * 1.1, tagBar = barHeight * 0.72;
+  // ตัวอย่างบนจอใช้ขนาดจริงจากสูตรเดียวกับ PDF (มม.) คูณมาตราส่วนของเทป (--mm) — ตัวอักษร โลโก้ และบาร์โค้ดจึงได้สัดส่วนเท่าป้ายที่พิมพ์
+  const mm = (v: number) => `calc(var(--mm) * ${v.toFixed(3)})`;
 
   return (
     <div className="nxr nxai">
@@ -426,9 +428,9 @@ export function LabelGenerator({ rows, categories }: Props) {
               ) : selectedRows.map((r) => (
                 <div key={r.assetId} className="nxlb-tag label-item">
                   <div className="nxlb-tagtop">
-                    {includeLogo && <div className="label-logo"><LogoMark size={tagLogo} /></div>}
+                    {includeLogo && <div className="label-logo"><LogoMark size={mm(labelFit.logoMm)} /></div>}
                     {/* ตัดบรรทัดที่เกินตามสูตรเดียวกับ PDF — ตัวอย่างต้องไม่โชว์บรรทัดที่กระดาษจริงไม่มี */}
-                    <div className="nxlb-lines label-fields" style={{ fontSize: tagFont }}>
+                    <div className="nxlb-lines label-fields" style={{ fontSize: mm(labelFit.fontMm), lineHeight: 1.21 }}>
                       {activeFieldDefs.map((f) => ({ f, val: fieldValue(r, f.key) })).filter((x) => x.val).slice(0, labelFit.maxLines).map(({ f, val }) => (
                         <div key={f.key}><b>{f.tagLabel} :</b> {val}</div>
                       ))}
@@ -437,8 +439,8 @@ export function LabelGenerator({ rows, categories }: Props) {
                   <div className="nxlb-bar label-barcode">
                     {barcodeDataUrls[r.assetId]
                       // eslint-disable-next-line @next/next/no-img-element
-                      ? <img src={barcodeDataUrls[r.assetId]} alt={r.assetId} className="label-barcode-img" style={{ maxHeight: tagBar }} />
-                      : <i style={{ height: tagBar }} />}
+                      ? <img src={barcodeDataUrls[r.assetId]} alt={r.assetId} className="label-barcode-img" style={{ height: mm(labelFit.barMm) }} />
+                      : <i style={{ height: mm(labelFit.barMm) }} />}
                   </div>
                 </div>
               ))}
