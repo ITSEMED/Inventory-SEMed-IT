@@ -40,7 +40,7 @@ push + deploy แล้ว คอมมิตล่าสุดของหม�
 1. แผง Agent (`AgentHardwarePanel`/`AgentSecurityPanel` ใช้ร่วมกับ `/agent-computers/[id]` ควรย้ายพร้อมหมวดเครื่องมือ IT) และไดอะล็อกของปุ่มจัดการ ยังเป็นหน้าตาเดิม ยังไม่มี mockup
    - กับดักการทดสอบ: ห้ามกดพิกัดในหน้าต่าง "ผูกอุปกรณ์" โดยไม่ดูจอก่อน — ถ้าช่องค้นหาไม่ได้โฟกัส รายการจะเป็นเครื่องจริงทั้งหมด
 2. ปุ่มเกาะขอบล่างบนมือถือ (`.nxai-dock` มีใน CSS) — ต้อง `createPortal` ไป `document.body` ตามกติกาใน DESIGN.md §15 · ช่อง "ยังไม่ระบุ" ของการ์ดทะเบียนกดแล้วเปิดช่องแก้ไข
-3. `/assets/labels` ยังธีมเดิม ยังไม่มี mockup · แล้วหมวดคลัง & เบิก-ยืม
+3. **`/assets/labels` รอผู้ใช้เลือกแบบ**: mockup แบบ A "เทปที่กำลังจะออกจากเครื่อง" อยู่ที่ `docs/mockups/asset-labels-nx-minimal.html` (+`.src.html`, CSS ใหม่ `nxlb-` อยู่ระหว่าง `/*__LABELS_START__*/` กับ `/*__LABELS_END__*/`) วัด 6 ขนาดจอแล้วไม่ล้น · หน้าจริงอยู่ที่ `app/(main)/assets/labels/` (`label-generator.tsx` 785 บรรทัด) · แบบ A ตัดตัวเลือก "จำนวนคอลัมน์" กับ "ระยะห่าง" ของตัวอย่างบนจอออก (ไม่มีผลกับป้ายที่พิมพ์) · ข้อมูลจริง: ธง `labelAttached` ติดแค่ 8 จาก 927 ชิ้น จึงไม่ใช้เป็นตัวกรองหลัก · แล้วหมวดคลัง & เบิก-ยืม
 
 ## รอผู้ใช้ตัดสิน
 - ลบไฟล์ที่ไม่มีหน้าไหนเรียกแล้วหรือไม่: `asset-info-fields.tsx` · `assigned-employee-card.tsx` (เลิกใช้ตั้งแต่แท็บภาพรวมเข้าธีม) · `asset-list-table.tsx` (ยังต้องคง type `AssetRow` ที่ไฟล์อื่น import) · `asset-row-view.tsx` · `asset-card-grid.tsx` · `computer-card-grid.tsx` · `asset-category-nav.tsx` (เทสต์ `nav-coverage` import `ASSET_CATEGORY_NAV_HREFS` จากไฟล์นี้) · `care-chips.tsx`

@@ -1,0 +1,201 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>พิมพ์ป้ายอุปกรณ์</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<style>
+/* แบบ A "เทปที่กำลังจะออกจากเครื่อง" — หน้า /assets/labels (พิมพ์ป้าย Barcode Code 39 ลงเทป Brother 40×18mm)
+   คนเปิดหน้านี้: IT ที่เพิ่งเพิ่มอุปกรณ์เข้าทะเบียน หรือกำลังจะเดินติดป้ายทั้งแผนก — เลือกเครื่อง ดูว่าป้ายออกมาหน้าตาอย่างไร แล้วสั่งพิมพ์
+   สิ่งที่ข้อมูลจริงบอก (7 ต.ค. 2569): อุปกรณ์ 927 ชิ้น ติดธง "ติด Label แล้ว" แค่ 8 ชิ้น → ธงนี้ยังไม่ถูกใช้จริง ไม่เอามาเป็นตัวกรองหลัก
+   ของที่เฉพาะกับหน้านี้: ผลลัพธ์เป็นของจับต้องได้ (เทปกาว) → ตัวเอกของหน้าคือเทป วาดตามสัดส่วนจริง 40×18mm สีขาวทั้งสองโหมดเพราะเทปจริงสีขาว
+     และบอกความยาวเทปที่จะใช้ (ป้ายละ 4 ซม.) เพราะตลับเทปมีจำกัด
+   ทุกปุ่มคือของเดิม: พิมพ์เทป · PDF · Excel · CSV · เลือกช่องบนป้าย · ปรับขนาด · โลโก้
+   ที่ตัดออก: "จำนวนคอลัมน์" กับ "ระยะห่าง" ของตัวอย่างบนจอ (มีผลกับตัวอย่างเท่านั้น ไม่มีผลกับป้ายที่พิมพ์) */
+:root { --page-bg: #f3f5f8; --page-fg: #0f1419; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; }
+:root.dark { --page-bg: #060709; --page-fg: #f4f5f7; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); padding-inline: 16px; padding-block: 16px 56px; font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/*__NX_THEME__*/
+/*__NX_REQ__*/
+/*__NXAI__*/
+
+[hidden] { display: none !important; }
+.mk-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; max-width: 1560px; margin: 0 auto 14px; }
+.mk-bar p { margin: 0; font-size: 14px; color: var(--nx-muted); max-width: 78ch; line-height: 1.6; }
+.mk-bar p b { color: var(--nx-text); font-weight: 500; }
+.mk-bar button { font: inherit; color: inherit; cursor: pointer; background: none; border: 0; }
+.nxr-bg { background: radial-gradient(70% 380px at 50% 0, var(--nx-halo), transparent 72%); }
+
+/*__LABELS_START__*/
+/* พิมพ์ป้ายอุปกรณ์ (/assets/labels) — ตัวย่อ class: nxlb- · ใช้ปุ่ม/การ์ด/รายการของ nxai- ร่วม */
+.nxlb-head { display: flex; flex-wrap: wrap; gap: 14px 24px; align-items: flex-end; justify-content: space-between; }
+.nasx .nxlb-head h1 { margin: 0; font-size: clamp(30px, 5cqi, 44px); font-weight: 200; letter-spacing: -.03em; line-height: 1.1; }
+.nxlb-head p { margin: 8px 0 0; font-size: 14px; color: var(--nx-muted); }
+
+/* เทป: ม้วนเทปขาวออกจากปากเครื่องด้านซ้าย ป้ายเรียงต่อกันตามลำดับที่จะพิมพ์ เลื่อนแนวนอนในกรอบของตัวเอง */
+.nasx .nxlb-tapec { padding: 22px 0 18px; display: grid; gap: 14px; overflow: hidden; }
+.nxlb-tapeh { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: baseline; justify-content: space-between; padding: 0 22px; }
+.nxlb-tapeh b { font-size: clamp(34px, 6cqi, 52px); font-weight: 200; letter-spacing: -.03em; line-height: 1; }
+.nxlb-tapeh b small { font-size: 15px; font-weight: 400; letter-spacing: 0; color: var(--nx-muted); margin-left: 8px; }
+.nxlb-tapeh > span { font-size: 14px; color: var(--nx-soft); }
+.nxlb-run { display: flex; align-items: stretch; overflow-x: auto; padding: 6px 22px 14px 0; scrollbar-width: thin; }
+.nxlb-mouth { flex: none; width: 46px; border-radius: 0 10px 10px 0; background: linear-gradient(90deg, rgb(var(--nx-w) / .22), rgb(var(--nx-w) / .08)); border: 1px solid var(--nx-line-hi); border-left: 0; position: sticky; left: 0; z-index: 2; }
+.nxlb-tape { display: flex; background: #fff; color: #111; box-shadow: 0 8px 22px -12px rgb(0 0 0 / .55); border-radius: 0 4px 4px 0; }
+/* ป้ายหนึ่งใบ = 40×18mm วาดที่ 6px ต่อ 1mm (240×108) ขอบ 2mm · ตัวอักษรบนป้ายเป็นสีของกระดาษจริง ไม่ตามโหมด */
+.nxlb-tag { flex: none; box-sizing: border-box; width: 240px; height: 108px; padding: 12px; display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; gap: 4px 8px; border-right: 1px dashed #9aa0a8; font-family: "Geist", "Noto Sans Thai", sans-serif; }
+.nxlb-tag:last-child { border-right: 0; }
+.nxlb-logo { align-self: center; display: grid; justify-items: center; gap: 1px; color: #15803d; line-height: 1; }
+.nxlb-logo b { font-size: 15px; font-weight: 700; letter-spacing: -.02em; }
+.nxlb-logo i { font-style: normal; font-size: 5.5px; }
+.nxlb-lines { display: grid; align-content: center; font-size: 9.5px; line-height: 1.32; color: #111; overflow: hidden; }
+.nxlb-lines span { white-space: nowrap; overflow: hidden; text-overflow: clip; }
+.nxlb-lines span.cut { display: none; }
+.nxlb-bars { grid-column: 1 / -1; height: 22px; background: repeating-linear-gradient(90deg, #000 0 2px, #fff 2px 3px, #000 3px 4px, #fff 4px 7px, #000 7px 10px, #fff 10px 11px, #000 11px 12px, #fff 12px 14px); }
+.nxlb-tapef { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: space-between; padding: 0 22px; }
+.nxlb-tapef small { font-size: 13px; color: var(--nx-muted); }
+
+/* สองคอลัมน์: เลือกอุปกรณ์ | ตั้งค่าป้าย */
+.nxlb-cols { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 20px; align-items: start; }
+@container nxr (max-width: 1100px) { .nasx .nxlb-cols { grid-template-columns: minmax(0, 1fr); } }
+.nxlb-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.nxlb-search { flex: 1 1 220px; min-width: 0; height: 44px; padding: 0 16px; border-radius: 22px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / .04); color: var(--nx-text); font: inherit; font-size: 14px; }
+.nxlb-search::placeholder { color: var(--nx-muted); }
+.nxlb-chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 2px; margin: -2px; }
+.nasx .nxlb-chip { flex: none; min-height: 44px; padding: 0 14px; border-radius: 22px; border: 1px solid var(--nx-line); color: var(--nx-soft); font-size: 14px; white-space: nowrap; }
+.nasx .nxlb-chip[aria-pressed="true"] { border-color: var(--nx-line-hi); background: rgb(var(--nx-w) / .08); color: var(--nx-text); }
+.nxlb-chip i { font-style: normal; font-family: var(--font-geist-mono), monospace; font-size: 12.5px; color: var(--nx-muted); margin-left: 6px; }
+/* แถวอุปกรณ์: ทั้งแถวเป็นปุ่มติ๊ก สูงอย่างน้อย 52px */
+.nxai .nxlb-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.nxlb-list li + li { border-top: 1px solid var(--nx-line); }
+.nasx .nxlb-row { width: 100%; min-height: 52px; display: grid; grid-template-columns: 22px 104px minmax(0, 1fr) auto; gap: 4px 14px; align-items: center; padding: 6px 4px; text-align: left; border-radius: 10px; }
+.nasx .nxlb-row:hover { background: rgb(var(--nx-w) / .04); }
+.nxlb-row .box { width: 20px; height: 20px; border-radius: 6px; border: 1.5px solid var(--nx-line-hi); display: grid; place-items: center; }
+.nxlb-row[aria-pressed="true"] .box { background: var(--nx-inv); border-color: var(--nx-inv); }
+.nxlb-row[aria-pressed="true"] .box::after { content: ""; width: 9px; height: 5px; border-left: 2px solid var(--nx-inv-text); border-bottom: 2px solid var(--nx-inv-text); rotate: -45deg; translate: 0 -1px; }
+.nxlb-row .id { font-family: var(--font-geist-mono), monospace; font-size: 13.5px; color: var(--nx-soft); }
+.nxlb-row .nm { min-width: 0; font-size: 15px; overflow-wrap: anywhere; }
+.nxlb-row .nm small { display: block; font-size: 13px; color: var(--nx-muted); }
+.nxlb-row .dp { font-size: 13.5px; color: var(--nx-muted); text-align: right; }
+@container nxr (max-width: 620px) { .nasx .nxlb-row { grid-template-columns: 22px minmax(0, 1fr); } .nasx .nxlb-row > :not(.box) { grid-column: 2; text-align: left; } .nasx .nxlb-row .box { grid-row: 1 / span 3; align-self: start; margin-top: 4px; } }
+/* ตั้งค่าป้าย */
+.nxlb-fields { display: flex; flex-wrap: wrap; gap: 6px; }
+.nasx .nxlb-f { min-height: 44px; padding: 0 14px; border-radius: 22px; border: 1px dashed var(--nx-line-hi); color: var(--nx-muted); font-size: 14px; }
+.nasx .nxlb-f[aria-pressed="true"] { border-style: solid; background: rgb(var(--nx-w) / .08); color: var(--nx-text); }
+.nxlb-f i { font-style: normal; font-family: var(--font-geist-mono), monospace; font-size: 12.5px; margin-right: 6px; color: var(--nx-muted); }
+.nxlb-sl { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; align-items: center; font-size: 14px; }
+.nxlb-sl output { font-family: var(--font-geist-mono), monospace; font-size: 13px; color: var(--nx-muted); }
+.nxlb-sl input[type="range"] { grid-column: 1 / -1; width: 100%; height: 44px; margin: 0; accent-color: var(--nx-text); }
+.nxlb-warn { display: grid; gap: 2px; padding: 12px 16px; border-radius: 14px; border: 1px solid color-mix(in srgb, var(--nx-warn) 40%, var(--nx-line)); background: color-mix(in srgb, var(--nx-warn) 9%, transparent); font-size: 14px; }
+.nxlb-warn b { font-weight: 500; } .nxlb-warn span { font-size: 13.5px; color: var(--nx-soft); }
+/*__LABELS_END__*/
+</style>
+
+<div class="nxs">
+  <div class="mk-bar">
+    <p><b style="color:var(--nx-info)">แบบ A</b> · <b>เทปที่กำลังจะออกจากเครื่อง</b> — หน้าพิมพ์ป้ายอุปกรณ์ · ตัวเอกคือเทป วาดตามสัดส่วนป้ายจริง 40×18 มม. พร้อมความยาวเทปที่จะใช้ · ติ๊กแถว เปลี่ยนช่องบนป้าย และเลื่อนแถบปรับขนาดได้จริงในแบบนี้ · ข้อมูลจริงของหมวดคอมพิวเตอร์ ณ 7 ต.ค. 2569</p>
+    <div class="nx-seg" role="group" aria-label="โหมดสี"><button type="button" id="m-light" aria-pressed="false">สว่าง</button><button type="button" id="m-dark" aria-pressed="true">มืด</button></div>
+  </div>
+  <div class="nasx nxr-bg">
+    <div class="nxr nxai">
+      <div class="nxr-wrap">
+
+        <header class="nxlb-head">
+          <div>
+            <h1>พิมพ์ป้ายอุปกรณ์</h1>
+            <p>Barcode Code 39 ลงเทป Brother 40×18 มม. · หนึ่งป้ายต่อหนึ่งหน้า สั่งพิมพ์ที่ 100% (Actual size)</p>
+          </div>
+          <div class="nxai-row">
+            <button type="button" class="nxai-btn">ดาวน์โหลด PDF</button>
+            <button type="button" class="nxai-btn">Excel สำหรับ P-touch</button>
+            <button type="button" class="nxai-btn">CSV</button>
+            <button type="button" class="nxai-btn pri" id="print">พิมพ์เทป Brother</button>
+          </div>
+        </header>
+
+        <section class="nx-card nxlb-tapec" aria-label="ตัวอย่างเทปที่จะพิมพ์">
+          <div class="nxlb-tapeh">
+            <b><span id="n">4</span><small>ป้าย</small></b>
+            <span>ใช้เทปยาว <b id="len" style="font-size:inherit;font-weight:500;letter-spacing:0">16 ซม.</b> · ป้ายละ 4 ซม. · พิมพ์ตามลำดับจากซ้ายไปขวา</span>
+          </div>
+          <div class="nxlb-run" tabindex="0" aria-label="เทป เลื่อนดูได้">
+            <span class="nxlb-mouth" aria-hidden="true"></span>
+            <div class="nxlb-tape" id="tape"></div>
+          </div>
+          <div class="nxlb-tapef">
+            <small id="fit">ป้ายใส่ได้ 4 บรรทัด ตอนนี้ใช้ 4 บรรทัด</small>
+            <button type="button" class="nxai-btn sm" id="clear">ล้างที่เลือกทั้งหมด</button>
+          </div>
+        </section>
+
+        <div class="nxlb-cols">
+          <section class="nx-card nxai-sec" aria-label="เลือกอุปกรณ์">
+            <div class="nxai-sech"><h2>เลือกอุปกรณ์</h2><small id="shown">แสดง 9 จาก 205 ชิ้นของหมวดนี้ · ทั้งทะเบียน 927 ชิ้น</small></div>
+            <div class="nxlb-tools">
+              <input class="nxlb-search" id="q" type="search" placeholder="ค้นรหัส ชื่อเครื่อง หรือ S/N" aria-label="ค้นหาอุปกรณ์">
+              <button type="button" class="nxai-btn sm" id="all">เลือกทั้งหมดที่แสดง</button>
+            </div>
+            <div class="nxlb-chips" role="group" aria-label="หมวดอุปกรณ์">
+              <button type="button" class="nxlb-chip" aria-pressed="false">ทุกหมวด<i>927</i></button>
+              <button type="button" class="nxlb-chip" aria-pressed="true">คอมพิวเตอร์<i>205</i></button>
+              <button type="button" class="nxlb-chip" aria-pressed="false">จอมอนิเตอร์<i>92</i></button>
+              <button type="button" class="nxlb-chip" aria-pressed="false">คีย์บอร์ด / เมาส์<i>84</i></button>
+              <button type="button" class="nxlb-chip" aria-pressed="false">อุปกรณ์เสริม<i>211</i></button>
+              <button type="button" class="nxlb-chip" aria-pressed="false">เครื่องสำรองไฟ<i>66</i></button>
+              <button type="button" class="nxlb-chip" aria-pressed="false">เครื่องพิมพ์<i>74</i></button>
+              <button type="button" class="nxlb-chip" aria-pressed="false">หมวดอื่น<i>195</i></button>
+            </div>
+            <ul class="nxlb-list" id="list"></ul>
+            <div class="nxai-row"><button type="button" class="nxai-btn sm">แสดงอีก 50 ชิ้น</button></div>
+          </section>
+
+          <section class="nx-card nxai-sec" aria-label="ตั้งค่าป้าย">
+            <div class="nxai-sech"><h2>บนป้ายมีอะไร</h2><small>เรียงตามลำดับที่ขึ้นบนป้าย</small></div>
+            <div class="nxlb-fields" id="fields" role="group" aria-label="ช่องที่ขึ้นบนป้าย"></div>
+            <div class="nxlb-warn" id="warn" hidden><b>เนื้อหาเกินขนาดป้าย จะถูกตัด <span id="cut" style="font-size:inherit;color:inherit">1</span> บรรทัด</b><span>ป้าย 40×18 มม. ใส่ได้ 4 บรรทัดที่ขนาดตัวอักษรนี้ เอาช่องออก หรือลดขนาดตัวอักษร</span></div>
+            <div class="nxai-sw"><span>โลโก้โรงพยาบาล<small>อยู่ด้านซ้ายของป้าย</small></span><button type="button" id="logo" aria-pressed="true" aria-label="โลโก้โรงพยาบาล"></button></div>
+            <label class="nxlb-sl"><span>ขนาดตัวอักษร</span><output id="o-font">11</output><input id="s-font" type="range" min="7" max="16" value="11"></label>
+            <label class="nxlb-sl"><span>ความสูงบาร์โค้ด</span><output id="o-bar">40</output><input id="s-bar" type="range" min="30" max="60" value="40"></label>
+            <label class="nxlb-sl"><span>ความหนาเส้นบาร์โค้ด</span><output id="o-w">1.5</output><input id="s-w" type="range" min="1" max="3" step="0.5" value="1.5"></label>
+            <label class="nxlb-sl"><span>ขนาดโลโก้</span><output id="o-logo">38</output><input id="s-logo" type="range" min="24" max="60" value="38"></label>
+          </section>
+        </div>
+
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id),R=document.documentElement;
+const mode=d=>{R.classList.toggle("dark",d);$("m-dark").setAttribute("aria-pressed",d);$("m-light").setAttribute("aria-pressed",!d)};
+$("m-light").onclick=()=>mode(false);$("m-dark").onclick=()=>mode(true);
+const t=R.getAttribute("data-theme");mode(t?t==="dark":!matchMedia("(prefers-color-scheme: light)").matches);
+
+// ข้อมูลจริงของหมวดคอมพิวเตอร์ (9 ชิ้นแรกตามรหัส)
+const ROWS=[
+ ["11001001","PC-10-01","Custom","","","ระบบคุณภาพ (ISO)"],["11001002","PC-10-02","Dell","OptiPlex 5000 SFF","31 ต.ค. 2568","บริหาร"],
+ ["11001003","PC-10-03","Dell","OptiPlex 5000 SFF","31 ต.ค. 2568","บริหาร"],["11001004","PC-10-04","Acer","","","บริหาร"],
+ ["11001005","NB-10-05","Lenovo","Ideapad Slim 5","31 พ.ค. 2570","บริหาร"],["11001006","PC-10-05","Custom","","19 ส.ค. 2571","บริหาร"],
+ ["11101001","PC-11-01","Custom","","","ทรัพยากรบุคคลและธุรการ"],["11101002","PC-11-02","Custom","","","ทรัพยากรบุคคลและธุรการ"],["11201001","NB-12-01","Lenovo","","","อาชีวอนามัย"]];
+const FIELDS=[["name","ชื่ออุปกรณ์","Name",r=>r[1],true],["dept","แผนก","Department",r=>r[5],true],["id","รหัส","Asset Num",r=>r[0],true],["war","วันหมดประกัน","Warranty End",r=>r[4],true],
+ ["brand","ยี่ห้อ","Brand",r=>r[2],false],["model","รุ่น","Model",r=>r[3],false],["sn","S/N","S/N",()=>"",false],["loc","สถานที่ตั้ง","Location",()=>"",false],["user","ผู้ใช้งาน","User",()=>"",false]];
+const sel=new Set(["11001002","11001003","11001005","11001006"]);const on=new Set(FIELDS.filter(f=>f[4]).map(f=>f[0]));
+function maxLines(){const f=+$("s-font").value;return Math.max(2,Math.floor(62/(f*0.86*1.32)))}
+function draw(){
+  const q=$("q").value.trim().toLowerCase();const vis=ROWS.filter(r=>!q||r.slice(0,2).join(" ").toLowerCase().includes(q));
+  $("list").innerHTML=vis.map(r=>`<li><button type="button" class="nxlb-row" aria-pressed="${sel.has(r[0])}" data-id="${r[0]}"><span class="box" aria-hidden="true"></span><span class="id">${r[0]}</span><span class="nm">${r[1]}<small>${[r[2],r[3]].filter(Boolean).join(" ")}</small></span><span class="dp">${r[5]}</span></button></li>`).join("");
+  $("fields").innerHTML=FIELDS.map(f=>{const n=[...on].indexOf(f[0]);return `<button type="button" class="nxlb-f" aria-pressed="${on.has(f[0])}" data-f="${f[0]}">${n>=0?`<i>${n+1}</i>`:""}${f[1]}</button>`}).join("");
+  const act=FIELDS.filter(f=>on.has(f[0]));const ml=maxLines();const font=+$("s-font").value*0.86;const lg=+$("s-logo").value/38;const logo=$("logo").getAttribute("aria-pressed")==="true";const bh=+$("s-bar").value/40*22;
+  const picked=ROWS.filter(r=>sel.has(r[0]));let worst=0;
+  $("tape").innerHTML=picked.map(r=>{const ls=act.map(f=>[f[2],f[3](r)]).filter(l=>l[1]);worst=Math.max(worst,ls.length);
+    return `<div class="nxlb-tag" style="${logo?"":"grid-template-columns:minmax(0,1fr)"}">${logo?`<div class="nxlb-logo" style="scale:${lg}"><b>SEMed</b><i>Living Care Hospital</i></div>`:""}<div class="nxlb-lines" style="font-size:${font}px">${ls.map((l,i)=>`<span class="${i>=ml?"cut":""}">${l[0]} : ${l[1]}</span>`).join("")}</div><div class="nxlb-bars" style="height:${bh}px"></div></div>`}).join("")||`<div class="nxlb-tag" style="grid-template-columns:minmax(0,1fr);color:#666;font-size:13px;place-content:center">ยังไม่ได้เลือกอุปกรณ์</div>`;
+  $("n").textContent=picked.length;$("len").textContent=picked.length*4>=100?(picked.length*4/100).toFixed(2)+" ม.":picked.length*4+" ซม.";
+  const cut=Math.max(0,worst-ml);$("warn").hidden=cut===0;$("cut").textContent=cut;$("fit").textContent=`ป้ายใส่ได้ ${ml} บรรทัด ตอนนี้ใช้ ${Math.min(worst||act.length,99)} บรรทัด`;
+  $("print").textContent=picked.length?`พิมพ์เทป Brother ${picked.length} ป้าย`:"พิมพ์เทป Brother";
+  for(const k of ["font","bar","w","logo"])$("o-"+k).textContent=$("s-"+k).value;
+}
+$("list").onclick=e=>{const b=e.target.closest("[data-id]");if(!b)return;sel.has(b.dataset.id)?sel.delete(b.dataset.id):sel.add(b.dataset.id);draw()};
+$("fields").onclick=e=>{const b=e.target.closest("[data-f]");if(!b)return;on.has(b.dataset.f)?on.delete(b.dataset.f):on.add(b.dataset.f);draw()};
+$("all").onclick=()=>{ROWS.forEach(r=>sel.add(r[0]));draw()};$("clear").onclick=()=>{sel.clear();draw()};
+$("logo").onclick=()=>{$("logo").setAttribute("aria-pressed",$("logo").getAttribute("aria-pressed")!=="true");draw()};
+$("q").oninput=draw;for(const k of ["font","bar","w","logo"])$("s-"+k).oninput=draw;
+draw();
+</script>
