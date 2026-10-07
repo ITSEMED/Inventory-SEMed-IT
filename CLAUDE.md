@@ -510,6 +510,7 @@ Single-context: root `CONTEXT.md` + `docs/adr/`. See `docs/agents/domain.md`.
 - ไฟล์ `"use server"`: **ทุก export เป็น endpoint ที่เบราว์เซอร์เรียกได้** ต้องมี `requireCap`/`requireAdmin` · ฟังก์ชันช่วย/ค่าคงที่/ฟังก์ชันที่ครอบ `unstable_cache` ให้อยู่ไฟล์ธรรมดา
 - ห้าม export ข้อมูล/ฟังก์ชันจากไฟล์ `"use client"` ไปเรียกฝั่ง server (พังตอนรันจริง tsc ผ่าน)
 - Vercel เป็น UTC — จัดรูปวันที่/เวลาต้องใส่ `timeZone: TH_TIME_ZONE` · "วันนี้" คิดฝั่ง server ตามเวลาไทยแล้วส่งลง client
+- **"วันนี้" ที่เขียนลงหรือเทียบกับคอลัมน์ `@db.Date` ใช้ `thTodayDate()` · นับวันคงเหลือ/เลยกำหนดใช้ `daysUntil()` · ข้อความ yyyy-mm-dd ใช้ `todayISOInThailand()` (ทั้งหมดอยู่ใน `src/lib/utils.ts`)** — ห้าม `new Date()` ลงคอลัมน์วันที่ ห้าม `setHours(0, 0, 0, 0)` และห้าม `toISOString().slice(0, 10)` เพื่อหาวันนี้ (ช่วง 00:00–06:59 น. ได้วันที่ของเมื่อวาน) · `src/instrumentation.ts` ตั้ง `process.env.TZ` เป็นเวลาไทยไว้เป็นตาข่ายชั้นที่สอง ไม่ใช่ข้ออ้างให้เลิกใช้ตัวช่วย · เทสต์ที่เกี่ยวกับวันที่ต้องผ่านทั้ง `npm test` และ `TZ=UTC npm test`
 - ในไฟล์ client อย่าตั้งชื่อตัวแปรชน DOM global (`closed`, `name`, `status`, `top`, `length` …) — TypeScript ไม่เตือน
 - `<Badge>` เป็น `<div>` ห้ามวางใน `<p>` (hydration error) · ตัวเลือกของ `<Select>` ห้ามมี `value=""` ซ้ำกัน · เต็มจอด้วย `fixed inset-0` ต้องห่อ `<FullscreenPortal>` · กราฟในแท็บที่ซ่อนอยู่ต้องห่อ `<VisibleOnce>` · หน้าที่พิมพ์ได้ กราฟเป็น `.screen-only` + ตาราง `.print-only`
 - ธุรกรรมที่เขียนหลายสิบแถว ใส่ `{ timeout: 60_000, maxWait: 15_000 }` · แถวที่ soft-delete ยังจองค่า `@unique` อยู่
@@ -598,7 +599,7 @@ Single-context: root `CONTEXT.md` + `docs/adr/`. See `docs/agents/domain.md`.
 - ตำแหน่งแถบความคืบหน้าที่ติดบนตอนเลื่อน (`top: 72px`) ดูจากภาพนิ่งเท่านั้น
 
 **รอผู้ใช้ตอบ (ยังไม่ได้แก้)** — เจอรอบ 16 รายละเอียดใน archive
-- วันที่ชนิด `@db.Date` เขียนด้วย `new Date()` 19 จุด → บันทึกช่วง 00:00–06:59 น. ได้วันที่ของเมื่อวาน
+- ~~วันที่ผิดวันช่วงหลังเที่ยงคืน~~ แก้แล้ว 2569-10-07 (commit `7da940b7`, ผู้ใช้สั่ง "ให้ทั้งเว็บใช้เวลาตรงกับที่ไทย") — กติกาอยู่ในหัวข้อ "Next.js 16 / แคช / server" · **ยังไม่ได้เห็นผลจริงบน production**: ช่วง 00:00–06:59 น. ยังไม่ได้ทดสอบสด (ตอนแก้เป็นเวลากลางวัน) และยังไม่ได้ยืนยันว่า `process.env.TZ` ใน `instrumentation.ts` มีผลบน Vercel (ยืนยันแล้วเฉพาะบน Node ในเครื่องด้วย `TZ=UTC`) · ข้อมูลเก่าที่ลงวันที่ผิดไปแล้วไม่ได้แก้ย้อนหลัง
 - `/repairs/device-report` ไม่นับใบช่างเข้าหน้างาน · กราฟรายเดือนของรายงานชิ้นส่วนมีเดือนนอกช่วง · ใบสรุป PDF ของ RCA ช่องลายเซ็นตกหน้า 2 · `issueStock` ไม่เขียน audit log · KB ไม่มี `logAudit` · `retireAsset`/`markLost` ไม่เขียน audit log · React #418 ที่หน้าอุปกรณ์ (เกิด 2 ครั้ง หาต้นเหตุไม่ได้)
 
 **กับดัก** (ของเก่าอยู่ในรอบ 12–16 ของ `docs/handoff-archive.md`)
