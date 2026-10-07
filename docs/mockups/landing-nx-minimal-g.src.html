@@ -1,0 +1,473 @@
+<meta charset="utf-8">
+<title>หน้าเลือกระบบ nx แบบ G</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Sans+Thai:wght@300;400;500;600&display=swap">
+<script>document.documentElement.classList.add("dark");</script>
+<style>
+/* แบบ F = แบบ D + ที่ผู้ใช้สั่งเพิ่ม (2569-10-07):
+     - บาน Nexus: โครงข่ายเส้นแสงวาดสดเต็มบาน มีแสงวิ่งตามเส้นเข้าหาจุดกลาง ลงไปซ้อนใต้ตัวหนังสือแล้วจางหาย
+     - บาน Checkpoint: พื้นมีลาย (ตารางจุดแบบกระดาษแบบฟอร์ม วงซ้อนของหน้าปัด และขีดสเกลตามขอบ)
+   แบบ D "หน้าต่างสองบานลอยในห้อง" (แนว Spatial UI + Dimensional Layering)
+   แต่ละระบบเป็นหน้าต่างกระจกบานใหญ่ ลอยเอียงเข้าหากันในมิติ 3D
+   ในหน้าต่างคือ "ตัวอย่างของสิ่งที่อยู่ข้างใน" ไม่ใช่ภาพประกอบ:
+     - Checkpoint = วงแหวนของวัน (เวลาจริง) + รายการตรวจ 4 ข้อพร้อมรหัสแบบฟอร์มจริง
+     - Nexus      = แผนที่โมดูลของระบบ ต่อเข้าจุดกลาง
+   ชี้บานไหน บานนั้นลอยเข้ามาหาและหันตรง อีกบานถอยไปข้างหลังและเบลอ (ระยะชัดลึก)
+   ทั้งห้องเอียงตามเมาส์เล็กน้อย · มืดเสมอ · สีครามของ Checkpoint กับสีกลางของ Nexus ตามที่ตกลงไว้
+   ไม่มีเรดาร์ ไม่มีวงแผ่จากจุดกลาง ไม่มีไฟวิ่งบนเส้น และไม่มีข้อความสถานะระบบ */
+:root { --page-bg: #060709; --page-fg: #f4f5f7; --font-geist: "Geist"; --font-noto-thai: "Noto Sans Thai"; --font-geist-mono: "Geist Mono"; color-scheme: dark; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); font-family: "Geist", "Noto Sans Thai", system-ui, sans-serif; }
+/*__NX_THEME__*/
+
+/* ── ของเฉพาะแบบ D (ตัวย่อ nxlpd-) ── */
+.nasx.nxlpd { --acc: 129 140 248; --sig: 34 211 238; position: relative; isolation: isolate; overflow: hidden; box-sizing: border-box; min-height: 100dvh; padding: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); background-color: var(--nx-bg); background-image: radial-gradient(70% 380px at 50% 0, var(--nx-halo), transparent 72%), radial-gradient(60% 34% at 50% 104%, rgb(var(--nx-w) / 0.07), transparent 70%); background-repeat: no-repeat; }
+.nxlpd ::selection { background: var(--nx-inv); color: var(--nx-inv-text); }
+/* ห้อง: ก้อนแสงสองก้อน (ครามฝั่ง Checkpoint · เงินฝั่ง Nexus) + เนื้อฟิล์ม */
+.nxlpd-env, .nxlpd-env::before, .nxlpd-env::after { position: absolute; pointer-events: none; }
+.nxlpd-env { inset: 0; z-index: -1; }
+.nxlpd-env::before, .nxlpd-env::after { content: ""; top: 8%; width: 46%; aspect-ratio: 1; border-radius: 50%; filter: blur(90px); opacity: .55; transition: opacity .9s cubic-bezier(.16, 1, .3, 1); animation: nxlpd-orb 24s ease-in-out infinite alternate; }
+.nxlpd-env::before { left: 2%; background: conic-gradient(from 200deg, rgb(99 102 241 / .6), rgb(34 211 238 / .32), rgb(129 140 248 / .08), rgb(99 102 241 / .6)); }
+.nxlpd-env::after { right: 2%; background: conic-gradient(from 20deg, rgb(255 255 255 / .2), rgb(150 168 200 / .15), rgb(255 255 255 / .03), rgb(255 255 255 / .2)); animation-direction: alternate-reverse; animation-duration: 30s; }
+.nxlpd[data-on="l"] .nxlpd-env::before, .nxlpd[data-on="r"] .nxlpd-env::after { opacity: .95; }
+.nxlpd[data-on="r"] .nxlpd-env::before, .nxlpd[data-on="l"] .nxlpd-env::after { opacity: .25; }
+@keyframes nxlpd-orb { from { transform: translate(-6%, -4%) rotate(0deg) scale(1); } to { transform: translate(6%, 6%) rotate(60deg) scale(1.14); } }
+.nxlpd-grain { position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: .07; background-size: 200px 200px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+
+.nxlpd-head { position: relative; z-index: 2; display: flex; align-items: center; gap: 12px; padding: 16px 20px 0; }
+.nxlpd-head img { flex: none; width: 40px; height: 40px; image-rendering: pixelated; filter: grayscale(1) contrast(1.45) brightness(0.78) drop-shadow(0 0 12px rgb(200 212 235 / 0.22)); }
+.nxlpd-head h1 { margin: 0; font-size: 16px; font-weight: 500; letter-spacing: -0.01em; line-height: 1.3; }
+.nxlpd-head p { color: var(--nx-muted); font-size: 13px; line-height: 1.4; }
+.nxlpd-head p b { font-weight: 500; color: var(--nx-text); }
+.nxlpd-clock { position: absolute; z-index: 2; top: 20px; right: 20px; display: grid; justify-items: end; gap: 2px; pointer-events: none; }
+.nxlpd-time { font-family: var(--nx-mono); font-size: 18px; font-weight: 500; letter-spacing: 0.02em; font-variant-numeric: tabular-nums; }
+.nxlpd-time i { display: none; font-style: normal; color: var(--nx-muted); }
+.nxlpd-date { display: none; color: var(--nx-muted); font-size: 13px; }
+
+/* ── เวที 3D และหน้าต่างสองบาน ── */
+.nxlpd-stage { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-content: start; width: 100%; max-width: 1360px; margin-inline: auto; padding: 16px 16px 28px; box-sizing: border-box; }
+.nxlpd .nxlpd-win { --ry: 0deg; --tz: 0px; container: nxlpdwin / inline-size; display: flex; flex-direction: column; gap: 16px; padding: 20px; border-radius: 30px; color: inherit; text-decoration: none; -webkit-backdrop-filter: blur(26px) saturate(1.4); backdrop-filter: blur(26px) saturate(1.4); background: linear-gradient(180deg, rgb(var(--nx-w) / 0.085), rgb(var(--nx-w) / 0.02)); border-color: rgb(var(--nx-w) / 0.16); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.2), 0 40px 80px -30px rgb(0 0 0 / 0.9), 0 12px 30px -14px rgb(0 0 0 / 0.7); transform: translateZ(var(--tz)) rotateY(calc(var(--ry) + var(--tx, 0deg))) rotateX(var(--ty, 0deg)); transition: transform .8s cubic-bezier(.16, 1, .3, 1), opacity .6s, filter .6s; will-change: transform; }
+.nxlpd .nxlpd-win:focus-visible { border-radius: 30px; outline-offset: 4px; }
+.nxlpd .nxlpd-win.l { border-color: rgb(var(--acc) / 0.28); background: linear-gradient(180deg, rgb(var(--acc) / 0.13), rgb(var(--nx-w) / 0.02)); }
+
+/* ส่วนบนของหน้าต่าง = ตัวอย่างของข้างใน (ขยับสวนเมาส์เล็กน้อยให้ดูลอยเหนือกระจก) */
+.nxlpd-fig { position: relative; flex: none; height: 172px; transform: translate(calc(var(--px, 0) * -12px), calc(var(--py, 0) * -8px)); transition: transform .5s cubic-bezier(.16, 1, .3, 1); }
+
+/* Checkpoint: วงแหวนของวัน + รายการตรวจ */
+.nxlpd-day { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 16px; height: 100%; }
+.nxlpd-ring { position: relative; width: 120px; height: 120px; }
+.nxlpd-ring svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.nxlpd-ring .tk { fill: none; stroke: rgb(var(--nx-w) / 0.34); stroke-width: 5; stroke-dasharray: 1 24.39; }
+.nxlpd-ring .tr { fill: none; stroke: rgb(var(--nx-w) / 0.08); stroke-width: 8; }
+.nxlpd-ring .pg { fill: none; stroke: url(#nxlpd-g); stroke-width: 8; stroke-linecap: round; filter: drop-shadow(0 0 8px rgb(var(--acc) / 0.8)); transition: stroke-dashoffset 1.6s cubic-bezier(.16, 1, .3, 1); }
+.nxlpd-ring-c { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 2px; }
+.nxlpd-ring-c b { font-family: var(--nx-mono); font-size: 19px; font-weight: 500; letter-spacing: 0.02em; font-variant-numeric: tabular-nums; }
+.nxlpd-ring-c span { color: var(--nx-muted); font-size: 13px; }
+.nxlpd .nxlpd-steps { list-style: none; display: grid; gap: 4px; }
+.nxlpd-steps li { display: flex; align-items: center; gap: 10px; min-height: 30px; padding: 2px 10px; border-radius: 12px; font-size: 14px; color: var(--nx-soft); animation: nxlpd-step 6.4s linear infinite; animation-delay: calc(var(--n) * 1.6s); }
+.nxlpd-steps li::before { content: ""; flex: none; width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid rgb(var(--nx-w) / 0.4); box-sizing: border-box; animation: nxlpd-stepdot 6.4s linear infinite; animation-delay: calc(var(--n) * 1.6s); }
+.nxlpd-steps code { display: none; margin-left: auto; font-family: var(--nx-mono); font-size: 12px; color: rgb(var(--acc)); white-space: nowrap; }
+/* แสงเลื่อนลงทีละข้อ = ลำดับของรอบตรวจ (ไม่ได้บอกว่าข้อไหนตรวจแล้ว จึงไม่มีเครื่องหมายถูก) */
+@keyframes nxlpd-step { 0%, 22% { background: rgb(var(--sig) / 0.1); color: var(--nx-text); } 28%, 100% { background: transparent; color: var(--nx-soft); } }
+@keyframes nxlpd-stepdot { 0%, 22% { border-color: rgb(var(--sig)); box-shadow: 0 0 10px rgb(var(--sig) / 0.7); } 28%, 100% { border-color: rgb(var(--nx-w) / 0.4); box-shadow: none; } }
+
+/* Nexus: แผนที่โมดูล (เส้นเป็น SVG ยืดตามกล่อง · จุดและป้ายเป็น HTML วางด้วย %) */
+.nxlpd-net { position: absolute; inset: 0; }
+.nxlpd-links { position: absolute; inset: 0; width: 100%; height: 100%; }
+.nxlpd-net svg .d { fill: currentColor; stroke: none; }
+.nxlpd-net line { stroke: rgb(var(--nx-w) / 0.26); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.nxlpd-net line.s { stroke: rgb(var(--nx-w) / 0.14); }
+.nxlpd-nd { position: absolute; left: var(--x); top: var(--y); transform: translate(-50%, -50%); display: grid; justify-items: center; }
+.nxlpd-nd i { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; border: 1px solid rgb(var(--nx-w) / 0.5); background: radial-gradient(circle at 34% 26%, #1d2026, #0b0c0f 72%); box-sizing: border-box; box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.1), 0 0 0 3px rgb(6 7 9 / 0.5); color: var(--nx-text); }
+.nxlpd-nd span { position: absolute; top: 31px; padding: 0 6px; border-radius: 999px; background: rgb(6 7 9 / 0.6); font-size: 13.5px; font-weight: 500; white-space: nowrap; }
+.nxlpd-nd.up span { top: auto; bottom: 31px; }
+.nxlpd-nd.s { display: none; }
+.nxlpd-nd.s i { display: block; width: 7px; height: 7px; border-color: rgb(var(--nx-w) / 0.55); background: var(--nx-surface); box-shadow: none; }
+.nxlpd-nd.s span { top: 50%; left: 12px; padding: 0; background: none; transform: translateY(-50%); font-size: 13px; font-weight: 400; color: rgb(var(--nx-w) / 0.9); }
+.nxlpd-nd.s.lt span { left: auto; right: 12px; }
+.nxlpd-hub { position: absolute; left: 50%; top: 50%; display: grid; place-items: center; width: 34px; height: 34px; transform: translate(-50%, -50%); border-radius: 50%; border: 1px solid rgb(var(--nx-w) / 0.9); background: radial-gradient(circle at 34% 26%, #22262d, #0b0c0f 72%); color: var(--nx-text); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.16), 0 0 0 6px rgb(var(--nx-w) / 0.04), 0 0 34px 5px rgb(var(--nx-w) / 0.14); }
+/* แสงวิ่งจากโมดูลเข้าหาจุดกลาง */
+/* อนิเมชั่นชุดเดียวกับหน้าเข้าสู่ระบบ: (1) เปิดหน้า เส้นงอกจากชิป โมดูลผุดไล่ลำดับ (2) สัญญาณวิ่ง โมดูลย่อย → โมดูลหลัก → ชิป
+   (3) ชี้โมดูล เส้นทางถึงชิปสว่าง ที่เหลือหรี่ (4) ชี้บานแล้วสัญญาณวิ่งถี่ขึ้น · ไม่มีวงที่แผ่ออกจากชิป */
+.nxlpd-flow { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.nxlpd-links { transform-origin: 50% 50%; animation: nxlpd-grow 1.2s cubic-bezier(.16, 1, .3, 1) .3s backwards; }
+@keyframes nxlpd-grow { from { transform: scale(.1); opacity: 0; } }
+.nxlpd-nd, .nxlpd-hub { animation: nxlpd-pop .75s cubic-bezier(.16, 1, .3, 1) .55s backwards; }
+.nxlpd-hub { animation-delay: .2s; }
+.nxlpd-nd:not(.s):nth-of-type(2n) { animation-delay: .65s; }
+.nxlpd-nd.s { animation-delay: .85s; }
+.nxlpd-nd.s:nth-of-type(2n) { animation-delay: .98s; }
+@keyframes nxlpd-pop { from { opacity: 0; transform: translate(-50%, -50%) scale(.5); } }
+.nxlpd-nd { transition: opacity .3s; }
+.nxlpd-nd i { transition: border-color .3s, box-shadow .3s; }
+.nxlpd-net line { transition: stroke .3s; }
+.nxlpd-net.hov .nxlpd-nd:not(.on) { opacity: .36; }
+.nxlpd-net.hov line { stroke: rgb(var(--nx-w) / 0.08); }
+.nxlpd-net.hov line.on { stroke: rgb(var(--nx-w) / 0.95); stroke-width: 1.6; }
+.nxlpd-nd.on:not(.s) i { border-color: rgb(var(--nx-w) / 0.95); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.2), 0 0 0 4px rgb(var(--nx-w) / 0.07), 0 0 20px rgb(200 212 235 / 0.4); }
+.nxlpd-nd.s.on i { border-color: rgb(var(--nx-w) / 0.95); background: var(--nx-text); }
+@media (prefers-reduced-motion: reduce) { .nxlpd-links, .nxlpd-nd, .nxlpd-hub { animation: none; } }
+
+/* ส่วนล่างของหน้าต่าง = ชื่อระบบ คำอธิบาย ปุ่ม */
+.nxlpd .nxlpd-name { display: grid; font-weight: 400; letter-spacing: 0; color: inherit; }
+.nxlpd-name small { font-size: 16px; font-weight: 400; color: var(--nx-soft); }
+.nxlpd .nxlpd-name b { justify-self: start; font-weight: 200; font-size: clamp(46px, 15cqi, 92px); line-height: 1.1; letter-spacing: -0.04em; background-image: linear-gradient(100deg, transparent 44%, #fff 50%, transparent 56%), linear-gradient(180deg, var(--nx-num-a) 25%, var(--nb, var(--nx-num-b)) 100%); background-size: 300% 100%, 100% 100%; background-position: 150% 0, 0 0; background-repeat: no-repeat; -webkit-background-clip: text; background-clip: text; color: transparent; }
+.nxlpd-win.l { --nb: #7f88d8; }
+.nxlpd[data-on="l"] .nxlpd-win.l .nxlpd-name b, .nxlpd[data-on="r"] .nxlpd-win.r .nxlpd-name b { animation: nxlpd-sheen 1.3s cubic-bezier(.16, 1, .3, 1); }
+@keyframes nxlpd-sheen { from { background-position: 150% 0, 0 0; } to { background-position: -50% 0, 0 0; } }
+.nxlpd .nxlpd-lede { margin-top: 6px; max-width: 46ch; color: var(--nx-soft); font-size: 15px; text-wrap: pretty; overflow-wrap: anywhere; }
+.nxlpd-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; margin-top: 18px; }
+.nxlpd-go { display: inline-flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 24px; border-radius: 999px; border: 1px solid var(--nx-line-hi); background: rgb(var(--nx-w) / 0.06); box-shadow: inset 0 1px 0 var(--nx-top-hi); font-size: 15px; font-weight: 500; transition: background .3s, color .3s, border-color .3s; }
+.nxlpd-go svg { flex: none; transition: transform .3s cubic-bezier(.16, 1, .3, 1); }
+.nxlpd-note { display: inline-flex; align-items: center; gap: 8px; color: var(--nx-muted); font-size: 13px; }
+.nxlpd-note svg { flex: none; }
+.nxlpd[data-on="r"] .nxlpd-win.r .nxlpd-go { background: var(--nx-inv); color: var(--nx-inv-text); border-color: var(--nx-inv); }
+.nxlpd[data-on="l"] .nxlpd-win.l .nxlpd-go { background: #818cf8; color: #0a0e1a; border-color: #818cf8; }
+.nxlpd[data-on="l"] .nxlpd-win.l .nxlpd-go svg, .nxlpd[data-on="r"] .nxlpd-win.r .nxlpd-go svg { transform: translateX(4px); }
+
+@container nxlpdwin (min-width: 430px) {
+  .nxlpd-steps code { display: inline; }
+  .nxlpd-nd.s { display: grid; }
+  .nxlpd .nxlpd-nd:not(.s) i { width: 30px; height: 30px; }
+  .nxlpd .nxlpd-nd:not(.s) span { top: 33px; }
+  .nxlpd .nxlpd-nd.up span { top: auto; bottom: 33px; }
+  .nxlpd .nxlpd-hub { width: 38px; height: 38px; }
+  .nxlpd-day { gap: 28px; }
+  .nxlpd-steps li { min-height: 38px; font-size: 15px; }
+}
+
+/* จอกว้าง: สองบานข้างกัน เอียงเข้าหากัน */
+@media (min-width: 900px) {
+  .nxlpd-head { position: absolute; top: 22px; left: 0; right: 0; width: fit-content; margin-inline: auto; flex-direction: column; gap: 6px; padding: 0; text-align: center; }
+  .nxlpd-head img { width: 44px; height: 44px; margin-bottom: 2px; }
+  .nxlpd-head h1 { font-size: 18px; }
+  .nxlpd-clock { top: 26px; right: 32px; }
+  .nxlpd-time { font-size: 30px; }
+  .nxlpd-time i, .nxlpd-date { display: inline; }
+  .nasx.nxlpd { height: 100dvh; min-height: 640px; grid-template-rows: minmax(0, 1fr); }
+  .nxlpd-stage { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(20px, 3vw, 52px); align-content: center; padding: 132px clamp(24px, 4vw, 64px) 44px; perspective: 1700px; perspective-origin: 50% 46%; }
+  .nxlpd .nxlpd-win { height: min(100%, 640px); min-height: 430px; padding: clamp(24px, 2.4vw, 36px); gap: 22px; }
+  .nxlpd .nxlpd-win.l { --ry: 13deg; transform-origin: 100% 50%; }
+  .nxlpd .nxlpd-win.r { --ry: -13deg; transform-origin: 0% 50%; text-align: right; }
+  .nxlpd .nxlpd-win.r .nxlpd-name b { justify-self: end; }
+  .nxlpd .nxlpd-win.r .nxlpd-lede { margin-left: auto; }
+  .nxlpd .nxlpd-win.r .nxlpd-foot { flex-direction: row-reverse; }
+  .nxlpd-fig { flex: 1; height: auto; min-height: 132px; }
+  .nxlpd-day { grid-template-rows: minmax(0, 1fr); }
+  .nxlpd-ring-c b { font-size: 30px; }
+  .nxlpd-ring { width: auto; height: 100%; max-height: 220px; aspect-ratio: 1; }
+  /* ชี้บานไหน บานนั้นหันตรงและลอยเข้ามา · อีกบานถอยและเบลอ */
+  .nxlpd[data-on="l"] .nxlpd-win.l, .nxlpd[data-on="r"] .nxlpd-win.r { --tz: 70px; }
+  .nxlpd[data-on="l"] .nxlpd-win.l { --ry: 4deg; }
+  .nxlpd[data-on="r"] .nxlpd-win.r { --ry: -4deg; }
+  .nxlpd[data-on="l"] .nxlpd-win.r, .nxlpd[data-on="r"] .nxlpd-win.l { --tz: -90px; opacity: .5; filter: blur(3px) saturate(.6); }
+  .nxlpd[data-on="l"] .nxlpd-win.r { --ry: -19deg; }
+  .nxlpd[data-on="r"] .nxlpd-win.l { --ry: 19deg; }
+}
+
+/* ── แบบ F: ลายพื้นของ Checkpoint และเส้นแสงของ Nexus ── */
+.nxlpd-win > div { position: relative; z-index: 1; }
+.nxlpd-tex { --cx: 26%; --cy: 30%; position: absolute; inset: 0; z-index: 0; border-radius: inherit; overflow: hidden; pointer-events: none;
+  -webkit-mask-image: radial-gradient(130% 105% at var(--cx) var(--cy), #000 0, #000 14%, rgba(0, 0, 0, .22) 46%, transparent 78%);
+  mask-image: radial-gradient(130% 105% at var(--cx) var(--cy), #000 0, #000 14%, rgba(0, 0, 0, .22) 46%, transparent 78%); }
+/* ตารางจุด (ขยับช้ามาก) + วงซ้อนที่แผ่ต่อจากหน้าปัด — เป็นลายนิ่ง ไม่ใช่วงที่ขยายออก */
+.nxlpd-tex::before { content: ""; position: absolute; inset: 0; transform: translate(calc(var(--px, 0) * 7px), calc(var(--py, 0) * 5px));
+  background-image: radial-gradient(rgb(var(--acc) / .26) 1px, transparent 1.5px), none;
+  background-size: 22px 22px, 100% 100%; animation: nxlpd-drift 46s linear infinite; }
+@keyframes nxlpd-drift { to { background-position: 22px 22px, 0 0; } }
+/* ขีดสเกลตามขอบบนและขอบซ้าย แบบเครื่องมือวัด */
+.nxlpd-tex::after { content: none; position: absolute; inset: 14px 26px 26px 14px; background:
+  repeating-linear-gradient(90deg, rgb(var(--nx-w) / .26) 0 1px, transparent 1px 12px) 0 0 / 100% 6px no-repeat,
+  repeating-linear-gradient(90deg, rgb(var(--nx-w) / .5) 0 1px, transparent 1px 60px) 0 0 / 100% 12px no-repeat,
+  repeating-linear-gradient(0deg, rgb(var(--nx-w) / .26) 0 1px, transparent 1px 12px) 0 0 / 6px 100% no-repeat,
+  repeating-linear-gradient(0deg, rgb(var(--nx-w) / .5) 0 1px, transparent 1px 60px) 0 0 / 12px 100% no-repeat; }
+/* พื้นห้อง (จอกว้างเท่านั้น): เงาสะท้อนของสองบานบนพื้น + เส้นขอบพื้นเส้นเดียว — บอกว่าบานลอยอยู่เหนือพื้น ไม่ใช่ลาย
+   เงาสะท้อนเป็นภาพจริงของบาน จึงขยับตามตอนชี้ · เบราว์เซอร์ที่ไม่รองรับ box-reflect (Firefox) จะเห็นแค่เส้นกับแสงพื้น */
+.nxlpd-floor, .nxlpd-refl { display: none; }
+@media (min-width: 900px) {
+  .nxlpd-stage { position: relative; }
+  .nxlpd-refl { display: block; position: absolute; left: 0; right: 0; top: calc(100% + 14px); height: 170px; border-radius: 30px 30px 0 0; pointer-events: none; border-top: 1px solid rgb(var(--nx-w) / .22); background: linear-gradient(180deg, rgb(var(--rf, var(--nx-w)) / .16), rgb(var(--rf, var(--nx-w)) / .04) 40%, transparent 78%); -webkit-mask-image: linear-gradient(180deg, #000, transparent 82%); mask-image: linear-gradient(180deg, #000, transparent 82%); }
+  .nxlpd-win.l .nxlpd-refl { --rf: var(--acc); }
+  .nxlpd-refl::before { content: ""; position: absolute; top: 26px; left: clamp(24px, 2.4vw, 36px); width: 210px; height: 48px; border-radius: 999px; border: 1px solid rgb(var(--nx-w) / .16); background: rgb(var(--nx-w) / .03); filter: blur(1.5px); }
+  .nxlpd-win.r .nxlpd-refl::before { left: auto; right: clamp(24px, 2.4vw, 36px); width: 180px; }
+  .nxlpd-floor { display: block; position: absolute; left: 3%; right: 3%; top: var(--fy, 100%); height: 1px; pointer-events: none; }
+  .nxlpd-floor::after { content: ""; position: absolute; left: 6%; right: 6%; top: 0; height: 130px; background: radial-gradient(50% 100% at 50% 0, rgb(var(--nx-w) / .055), transparent); }
+}
+/* โครงข่ายเส้นแสงของ Nexus: เต็มบาน อยู่ใต้เนื้อหา ครึ่งล่าง (ใต้ตัวหนังสือ) จางหาย */
+.nxlpd-wire { position: absolute; inset: 0; z-index: 0; width: 100%; height: 100%; border-radius: inherit; pointer-events: none;
+  -webkit-mask-image: linear-gradient(180deg, #000 0, #000 46%, rgba(0, 0, 0, .42) 66%, rgba(0, 0, 0, .14) 86%, transparent 100%);
+  mask-image: linear-gradient(180deg, #000 0, #000 46%, rgba(0, 0, 0, .42) 66%, rgba(0, 0, 0, .14) 86%, transparent 100%); }
+</style>
+
+<div class="nasx nxlpd" id="nxlpd" data-on="">
+  <i class="nxlpd-env" aria-hidden="true"></i>
+  <i class="nxlpd-grain" aria-hidden="true"></i>
+
+  <header class="nxlpd-head">
+    <img src="__LOGO__" alt="" width="44" height="44">
+    <div>
+      <h1 translate="no">SEMed Inteligent System</h1>
+      <p><b id="nxlpd-greet">สวัสดี</b> เลือกระบบที่จะเข้าใช้งาน</p>
+    </div>
+  </header>
+  <div class="nxlpd-clock" aria-hidden="true">
+    <span class="nxlpd-time"><span id="nxlpd-hm">--:--</span><i id="nxlpd-ss">:--</i></span>
+    <span class="nxlpd-date" id="nxlpd-date"></span>
+  </div>
+
+  <main class="nxlpd-stage nx-enter">
+    <a class="nx-card nxlpd-win l" data-side="l" href="https://semed-it-daily-check.vercel.app/" aria-label="เข้าสู่ระบบ SEMed Checkpoint">
+      <i class="nxlpd-tex" aria-hidden="true"></i><i class="nxlpd-refl" aria-hidden="true"></i>
+      <div class="nxlpd-fig" aria-hidden="true">
+        <div class="nxlpd-day">
+          <div class="nxlpd-ring">
+            <svg viewBox="0 0 200 200">
+              <defs><linearGradient id="nxlpd-g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22d3ee"/><stop offset="1" stop-color="#818cf8"/></linearGradient></defs>
+              <circle class="tk" cx="100" cy="100" r="97"/>
+              <circle class="tr" cx="100" cy="100" r="82"/>
+              <circle class="pg" id="nxlpd-pg" cx="100" cy="100" r="82" transform="rotate(-90 100 100)" stroke-dasharray="515.2" stroke-dashoffset="515.2"/>
+            </svg>
+            <div class="nxlpd-ring-c"><b id="nxlpd-now">--:--</b><span id="nxlpd-day">วันนี้</span></div>
+          </div>
+          <ul class="nxlpd-steps">
+            <li style="--n:0">ห้องเซิร์ฟเวอร์<code>FM-IT-04</code></li>
+            <li style="--n:1">ฐานข้อมูล</li>
+            <li style="--n:2">สำรองข้อมูล<code>FM-IT-05 / 06 / 07</code></li>
+            <li style="--n:3">อนุมัติ</li>
+          </ul>
+        </div>
+      </div>
+      <div>
+        <h2 class="nxlpd-name" translate="no"><small>SEMed</small><b>Checkpoint</b></h2>
+        <p class="nxlpd-lede">ระบบตรวจเช็คระบบ IT ประจำวัน ครบทั้งห้องเซิร์ฟเวอร์ ฐานข้อมูล งานสำรองข้อมูล และขั้นตอนอนุมัติ</p>
+        <div class="nxlpd-foot">
+          <span class="nxlpd-go">เข้าสู่ระบบ Checkpoint
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+          </span>
+          <span class="nxlpd-note">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><path d="M15 3h6v6M10 14 21 3"/></svg>
+            กดเพื่อเข้าใช้งานระบบ
+          </span>
+        </div>
+      </div>
+    </a>
+
+    <a class="nx-card nxlpd-win r" data-side="r" data-mock href="#nexus" aria-label="เข้าสู่ระบบ SEMed Nexus">
+      <canvas class="nxlpd-wire" aria-hidden="true"></canvas><i class="nxlpd-refl" aria-hidden="true"></i>
+      <div class="nxlpd-fig" aria-hidden="true">
+        <div class="nxlpd-net">
+          <svg class="nxlpd-links" viewBox="0 0 100 100" preserveAspectRatio="none">
+            <line x1="50" y1="50" x2="26" y2="28"/><line x1="50" y1="50" x2="73" y2="27"/><line x1="50" y1="50" x2="82" y2="66"/><line x1="50" y1="50" x2="57" y2="74"/>
+            <line class="s" x1="26" y1="28" x2="6" y2="14"/><line class="s" x1="26" y1="28" x2="5" y2="52"/><line class="s" x1="26" y1="28" x2="36" y2="7"/><line class="s" x1="73" y1="27" x2="58" y2="7"/><line class="s" x1="73" y1="27" x2="94" y2="12"/><line class="s" x1="82" y1="66" x2="95" y2="42"/><line class="s" x1="82" y1="66" x2="96" y2="93"/><line class="s" x1="57" y1="74" x2="76" y2="95"/>
+          </svg>
+          <canvas class="nxlpd-flow"></canvas>
+          <span class="nxlpd-nd s" style="--x:6%;--y:14%"><i></i><span>ยืม-คืน</span></span>
+          <span class="nxlpd-nd s" style="--x:5%;--y:52%"><i></i><span>ซอฟต์แวร์</span></span>
+          <span class="nxlpd-nd s lt" style="--x:36%;--y:7%"><i></i><span>เครือข่าย</span></span>
+          <span class="nxlpd-nd s" style="--x:58%;--y:7%"><i></i><span>คำร้อง</span></span>
+          <span class="nxlpd-nd s lt" style="--x:94%;--y:12%"><i></i><span>PM</span></span>
+          <span class="nxlpd-nd s lt" style="--x:95%;--y:42%"><i></i><span>KPI</span></span>
+          <span class="nxlpd-nd s lt" style="--x:96%;--y:93%"><i></i><span>โครงการ</span></span>
+          <span class="nxlpd-nd s lt" style="--x:76%;--y:95%"><i></i><span>คลัง</span></span>
+          <span class="nxlpd-nd" style="--x:26%;--y:28%"><i><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="11" rx="2.6"/><path d="M9 20h6"/><circle class="d" cx="12" cy="10.5" r="1.25"/></svg></i><span>อุปกรณ์</span></span>
+          <span class="nxlpd-nd" style="--x:73%;--y:27%"><i><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="16" cy="8" r="3.7"/><path d="M13.3 10.7 5 19"/><circle class="d" cx="16" cy="8" r="1.25"/></svg></i><span>งานซ่อม</span></span>
+          <span class="nxlpd-nd" style="--x:82%;--y:66%"><i><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="7.5" rx="6.5" ry="2.8"/><path d="M5.5 7.5v4.5c0 1.55 2.9 2.8 6.5 2.8s6.5-1.25 6.5-2.8V7.5M5.5 12v4.5c0 1.55 2.9 2.8 6.5 2.8s6.5-1.25 6.5-2.8V12"/></svg></i><span>งบประมาณ</span></span>
+          <span class="nxlpd-nd" style="--x:57%;--y:74%"><i><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8.5h12l-.9 11H6.9z"/><path d="M9 8.5V7a3 3 0 0 1 6 0v1.5"/><circle class="d" cx="12" cy="13.5" r="1.25"/></svg></i><span>จัดซื้อ</span></span>
+          <i class="nxlpd-hub"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="7" width="10" height="10" rx="2.8"/><circle class="d" cx="12" cy="12" r="1.7"/><path d="M12 3v2.4M12 18.6V21M3 12h2.4M18.6 12H21"/></svg></i>
+        </div>
+      </div>
+      <div>
+        <h2 class="nxlpd-name" translate="no"><small>SEMed</small><b>Nexus</b></h2>
+        <p class="nxlpd-lede">แพลตฟอร์มศูนย์รวมโครงสร้างพื้นฐานและการจัดการสินทรัพย์อัจฉริยะ ครบทั้งอุปกรณ์ งานซ่อม จัดซื้อ และงบประมาณ</p>
+        <div class="nxlpd-foot">
+          <span class="nxlpd-go">เข้าสู่ระบบ Nexus
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+          </span>
+          <span class="nxlpd-note">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10.5" width="16" height="10.5" rx="2"/><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5"/></svg>
+            กดเพื่อเข้าใช้งานระบบ
+          </span>
+        </div>
+      </div>
+    </a>
+    <i class="nxlpd-floor nx-still" aria-hidden="true"></i>
+  </main>
+</div>
+
+<script>
+(function () {
+  var root = document.getElementById("nxlpd"), stage = root.querySelector(".nxlpd-stage");
+  var wins = root.querySelectorAll(".nxlpd-win");
+  var reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var wide = matchMedia("(min-width: 900px)");
+  var $ = function (id) { return document.getElementById(id); };
+
+  /* นาฬิกา วันที่ คำทัก และวงแหวนของวัน — เวลาไทยจริง */
+  var TZ = "Asia/Bangkok";
+  var fT = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false, timeZone: TZ });
+  var fLong = new Intl.DateTimeFormat("th-TH", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: TZ });
+  var fShort = new Intl.DateTimeFormat("th-TH", { day: "numeric", month: "short", year: "numeric", timeZone: TZ });
+  var C = 2 * Math.PI * 82;
+  function tick() {
+    var d = new Date(), q = fT.format(d).split(":"), h = +q[0] % 24;
+    $("nxlpd-hm").textContent = q[0] + ":" + q[1]; $("nxlpd-ss").textContent = ":" + q[2];
+    $("nxlpd-date").textContent = fLong.format(d); $("nxlpd-now").textContent = q[0] + ":" + q[1]; $("nxlpd-day").textContent = fShort.format(d);
+    $("nxlpd-greet").textContent = h >= 5 && h < 12 ? "อรุณสวัสดิ์" : h >= 12 && h < 18 ? "สวัสดีตอนบ่าย" : "สวัสดีตอนค่ำ";
+    $("nxlpd-pg").style.strokeDashoffset = (C * (1 - (h * 3600 + +q[1] * 60 + +q[2]) / 86400)).toFixed(1);
+  }
+  setTimeout(tick, 350); setInterval(tick, 1000);
+
+  /* เส้นขอบพื้นอยู่ใต้ขอบล่างของบานพอดี (ใช้ตำแหน่งตามเลย์เอาต์ ไม่ใช่ตำแหน่งหลังเอียง) */
+  function floor() { var w0 = wins[0]; stage.style.setProperty("--fy", (w0.offsetTop + w0.offsetHeight + 8) + "px"); }
+  floor(); if (window.ResizeObserver) new ResizeObserver(floor).observe(stage);
+
+  function on(side) { root.dataset.on = side; }
+  wins.forEach(function (el) {
+    var k = el.dataset.side;
+    el.addEventListener("pointerenter", function (e) { if (e.pointerType === "mouse") on(k); });
+    el.addEventListener("pointerleave", function (e) { if (e.pointerType === "mouse") on(""); });
+    el.addEventListener("focus", function () { if (el.matches(":focus-visible")) on(k); });
+    el.addEventListener("blur", function () { on(""); });
+    /* สปอตไลต์บนกระจกของ .nx-card (ในแอปจริงคือ <NxFx />) */
+    el.addEventListener("pointermove", function (e) {
+      var r = el.getBoundingClientRect();
+      el.style.setProperty("--mx", (e.clientX - r.left) + "px"); el.style.setProperty("--my", (e.clientY - r.top) + "px");
+    });
+  });
+  /* ทั้งห้องเอียงตามเมาส์เล็กน้อย + ของในหน้าต่างขยับสวนทาง */
+  root.addEventListener("pointermove", function (e) {
+    if (e.pointerType !== "mouse" || reduce || !wide.matches) return;
+    var r = root.getBoundingClientRect(), px = ((e.clientX - r.left) / r.width - 0.5) * 2, py = ((e.clientY - r.top) / r.height - 0.5) * 2;
+    stage.style.setProperty("--tx", (px * 3.5).toFixed(2) + "deg"); stage.style.setProperty("--ty", (py * -3).toFixed(2) + "deg");
+    stage.style.setProperty("--px", px.toFixed(3)); stage.style.setProperty("--py", py.toFixed(3));
+  });
+  /* ── เส้นแสงของ Nexus: เส้นจาง ๆ แตกจากจุดกลางไปทั่วบาน มีแสงวิ่งตามเส้นเข้าหาจุดกลาง ──
+     เป็นโครงของระบบ ไม่ใช่ข้อมูลจริง · ไม่มีวงที่แผ่ออกจากจุดกลาง */
+  (function () {
+    var win = root.querySelector(".nxlpd-win.r"), cv = win.querySelector(".nxlpd-wire"), fig = win.querySelector(".nxlpd-fig");
+    if (!cv) return;
+    var c = cv.getContext("2d"), W = 0, H = 0, dpr = 1, paths = [], hub = [0, 0], seed = 11, TAU = Math.PI * 2, TAIL = 76;
+    function rnd() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
+    function mk(pts, base) {
+      var cum = [0], i;
+      for (i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+      return { pts: pts, cum: cum, total: cum[cum.length - 1], a: base, sp: 30 + rnd() * 36, ph: rnd() * 2000, br: rnd() * 6.3 };
+    }
+    function at(p, d) {
+      d = Math.max(0, Math.min(p.total, d));
+      for (var i = 1; i < p.cum.length; i++) if (d <= p.cum[i] || i === p.cum.length - 1) {
+        var f = (d - p.cum[i - 1]) / ((p.cum[i] - p.cum[i - 1]) || 1);
+        return [p.pts[i - 1][0] + (p.pts[i][0] - p.pts[i - 1][0]) * f, p.pts[i - 1][1] + (p.pts[i][1] - p.pts[i - 1][1]) * f];
+      }
+      return p.pts[0];
+    }
+    /* สัญญาณบนแผนที่โมดูล (canvas อยู่ในกล่องรูป จึงขยับตามเมาส์ไปพร้อมกับเส้นและไอคอน) */
+    var net = win.querySelector(".nxlpd-net"), fcv = net.querySelector(".nxlpd-flow"), fc = fcv.getContext("2d");
+    var lns = net.querySelectorAll(".nxlpd-links line"), nds = [].slice.call(net.querySelectorAll(".nxlpd-nd"));
+    var MAIN = [[26, 28], [73, 27], [82, 66], [57, 74]], SUB = [[6, 14], [5, 52], [36, 7], [58, 7], [94, 12], [95, 42], [96, 93], [76, 95]], PAR = [0, 0, 0, 1, 1, 2, 2, 3], NS = SUB.length;
+    var flows = [], subsOn = true, hov = -1, FW = 0, FH = 0, ft = 0, last = 0, born = performance.now(), FT = 44;
+    function related(k, j) { return k === j || (k < NS ? j === NS + PAR[k] : j < NS && PAR[j] === k - NS); }
+    function lit(i) { return hov >= 0 && (subsOn ? (hov === i || (hov >= NS && PAR[i] === hov - NS)) : (hov === NS + i || (hov < NS && PAR[hov] === i))); }
+    function setHov(k) {
+      hov = k; net.classList.toggle("hov", k >= 0);
+      nds.forEach(function (el, j) { el.classList.toggle("on", k >= 0 && related(k, j)); });
+      for (var i = 0; i < lns.length; i++) lns[i].classList.toggle("on", k >= 0 && (i < 4 ? (k >= NS ? i === k - NS : i === PAR[k]) : (k < NS ? i - 4 === k : PAR[i - 4] === k - NS)));
+    }
+    nds.forEach(function (el, k) {
+      el.addEventListener("pointerenter", function (e) { if (e.pointerType === "mouse") setHov(k); });
+      el.addEventListener("pointerleave", function () { setHov(-1); });
+    });
+    function pulse(p, head, bright) {
+      if (head < 0 || head > p.total + FT) return;
+      fc.lineWidth = 1.4;
+      for (var j = 0; j < 8; j++) {
+        var d2 = head - FT * j / 8, d1 = head - FT * (j + 1) / 8, mid = null, k;
+        if (d2 < 0 || d1 > p.total) continue;
+        for (k = 1; k < p.cum.length - 1; k++) if (p.cum[k] > d1 && p.cum[k] < d2) mid = p.pts[k];
+        var A = at(p, d1), B = at(p, d2);
+        fc.strokeStyle = "rgba(255,255,255," + (bright * Math.pow(1 - j / 8, 1.7)).toFixed(3) + ")";
+        fc.beginPath(); fc.moveTo(A[0], A[1]); if (mid) fc.lineTo(mid[0], mid[1]); fc.lineTo(B[0], B[1]); fc.stroke();
+      }
+      if (head <= p.total) { var q = at(p, head); fc.shadowColor = "rgba(200,212,235,.95)"; fc.shadowBlur = 8; fc.fillStyle = "rgba(255,255,255,.95)"; fc.beginPath(); fc.arc(q[0], q[1], 1.7, 0, TAU); fc.fill(); fc.shadowBlur = 0; }
+    }
+    function buildFlows() {
+      FW = fig.offsetWidth; FH = fig.offsetHeight; fcv.width = Math.round(FW * dpr); fcv.height = Math.round(FH * dpr);
+      var P = function (q) { return [FW * q[0] / 100, FH * q[1] / 100]; }, hb = [FW / 2, FH / 2];
+      subsOn = getComputedStyle(nds[0]).display !== "none";
+      flows = (subsOn ? SUB.map(function (q, k) { return [P(q), P(MAIN[PAR[k]]), hb]; }) : MAIN.map(function (q) { return [P(q), hb]; })).map(function (pts, k) {
+        var f = mk(pts, 0); f.sp = 44 + rnd() * 30; f.ph = k * 157 + rnd() * 200; f.gap = 380 + rnd() * 460; return f;
+      });
+    }
+    function drawFlows(now) {
+      var dt = last ? Math.min(0.05, (now - last) / 1000) : 0; last = now;
+      ft += dt * (root.dataset.on === "r" ? 1.7 : 1);
+      fc.setTransform(dpr, 0, 0, dpr, 0, 0); fc.clearRect(0, 0, FW, FH); fc.lineCap = "round"; fc.lineJoin = "round";
+      if (reduce || now - born < 1700) return;
+      flows.forEach(function (f, i) {
+        var on = lit(i);
+        if (hov >= 0 && !on) return;
+        pulse(f, (ft * f.sp + f.ph) % (f.total + FT + f.gap), 0.9);
+        if (on) pulse(f, (now / 1000 * 230 + i * 70) % (f.total + FT + 30), 1);
+      });
+    }
+    function build() {
+      /* ใช้ขนาดตามเลย์เอาต์ (offset*) ไม่ใช่ getBoundingClientRect เพราะบานเอียงในมิติ 3D */
+      W = win.offsetWidth; H = win.offsetHeight; dpr = Math.min(window.devicePixelRatio || 1, 2);
+      cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+      var fx = fig.offsetLeft, fy = fig.offsetTop, fw = fig.offsetWidth, fh = fig.offsetHeight, i, k;
+      hub = [fx + fw / 2, fy + fh / 2]; seed = 11; paths = [];
+      /* เส้นที่ต่อออกจากโมดูลหลัก 4 จุด (ตำแหน่งเดียวกับจุดบนแผนที่) */
+      [[26, 28], [73, 27], [82, 66], [57, 74]].forEach(function (q) {
+        var x = fx + fw * q[0] / 100, y = fy + fh * q[1] / 100, a = Math.atan2(y - hub[1], x - hub[0]);
+        for (k = 0; k < 1; k++) {
+          var a1 = a + (rnd() - 0.5) * 1.7, a2 = a1 + (rnd() - 0.5) * 1.1, L = Math.max(W, H) * (0.3 + rnd() * 0.45);
+          var m = [x + Math.cos(a1) * L * 0.5, y + Math.sin(a1) * L * 0.5];
+          paths.push(mk([hub, [x, y], m, [m[0] + Math.cos(a2) * L * 0.6, m[1] + Math.sin(a2) * L * 0.6]], 0.075));
+        }
+      });
+      /* เส้นพื้นหลังรอบทิศ หักมุมหนึ่งครั้ง ยาวถึงขอบบาน (รวมส่วนที่อยู่ใต้ตัวหนังสือ) */
+      for (i = 0; i < 7; i++) {
+        var b1 = i / 7 * TAU + rnd() * 0.3, b2 = b1 + (rnd() - 0.5) * 1.3, R = Math.max(W, H) * (0.5 + rnd() * 0.5), f = 0.28 + rnd() * 0.3;
+        var n = [hub[0] + Math.cos(b1) * R * f, hub[1] + Math.sin(b1) * R * f];
+        paths.push(mk([hub, n, [n[0] + Math.cos(b2) * R * (1 - f), n[1] + Math.sin(b2) * R * (1 - f)]], 0.045));
+      }
+      buildFlows();
+    }
+    function draw(now) {
+      var t = now / 1000, i, j, p, q;
+      c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H); c.lineWidth = 1; c.lineCap = "round";
+      for (i = 0; i < paths.length; i++) {
+        p = paths[i];
+        c.strokeStyle = "rgba(255,255,255," + (p.a * (0.7 + 0.3 * Math.sin(t * 0.5 + p.br))).toFixed(3) + ")";
+        c.beginPath(); c.moveTo(p.pts[0][0], p.pts[0][1]);
+        for (j = 1; j < p.pts.length; j++) c.lineTo(p.pts[j][0], p.pts[j][1]);
+        c.stroke();
+        /* หัวแสง: วิ่งจากปลายเส้นเข้าหาจุดกลาง มีหางจาง */
+        var hd = p.total - ((t * p.sp + p.ph) % (p.total + TAIL + 1100)), hot = 0;
+        if (!reduce && hd > -TAIL) {
+          for (j = 0; j < 12; j++) {
+            var d1 = hd + TAIL * j / 12, d2 = hd + TAIL * (j + 1) / 12;
+            if (d2 < 0 || d1 > p.total) continue;
+            var A = at(p, d1), B = at(p, d2);
+            c.strokeStyle = "rgba(255,255,255," + (0.55 * Math.pow(1 - j / 12, 1.8)).toFixed(3) + ")"; c.lineWidth = 1.3;
+            c.beginPath(); c.moveTo(A[0], A[1]); c.lineTo(B[0], B[1]); c.stroke();
+          }
+          c.lineWidth = 1;
+          if (hd >= 0 && hd <= p.total) { q = at(p, hd); c.shadowColor = "rgba(200,212,235,.95)"; c.shadowBlur = 9; c.fillStyle = "rgba(255,255,255,.95)"; c.beginPath(); c.arc(q[0], q[1], 1.7, 0, TAU); c.fill(); c.shadowBlur = 0; }
+        }
+        /* จุดหักมุม: สว่างวาบเมื่อแสงวิ่งผ่าน */
+        for (j = 1; j < p.pts.length; j++) {
+          hot = reduce ? 0 : Math.max(0, 1 - Math.abs(hd - p.cum[j]) / 26);
+          c.fillStyle = "rgba(255,255,255," + (0.22 + 0.7 * hot).toFixed(3) + ")";
+          c.beginPath(); c.arc(p.pts[j][0], p.pts[j][1], 1.4 + hot * 1.4, 0, TAU); c.fill();
+        }
+      }
+      drawFlows(now);
+      if (!reduce) requestAnimationFrame(draw);
+    }
+    build();
+    if (window.ResizeObserver) new ResizeObserver(function () { build(); if (reduce) draw(0); }).observe(win);
+    if (reduce) draw(0); else requestAnimationFrame(draw);
+  })();
+
+  document.querySelectorAll("[data-mock]").forEach(function (a) { a.addEventListener("click", function (e) { e.preventDefault(); }); });
+})();
+</script>
