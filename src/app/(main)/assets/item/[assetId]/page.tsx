@@ -522,7 +522,8 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
     !asset.acquisitionSource && "วิธีได้มา", !asset.warrantyAdvice && "เลข Advice / เลขรับประกัน (ร้าน)",
     !asset.manufacturerBarcode && "บาร์โค้ดผู้ผลิต (บนกล่อง)", showScreen && !asset.screenSize && "ขนาดหน้าจอ", !asset.color && "สี",
   ].filter((x): x is string => !!x);
-  const blankCount = missingFields.length + (brandModel ? 0 : 1) + (asset.warrantyEnd ? 0 : 1) + blankExtras.length;
+  // นับเฉพาะช่องหลักที่ขึ้น "ยังไม่ระบุ" ในการ์ด — ช่องรองอยู่ในบรรทัดท้ายการ์ด
+  const blankCount = missingFields.length + (brandModel ? 0 : 1) + (asset.warrantyEnd ? 0 : 1);
   const ageNote = asset.dateAdded
     ? `ใช้มา ${ageLabel}${dep?.status === "refresh" ? " · ครบอายุใช้งานที่กำหนดแล้ว" : dep?.status === "warn" ? " · ใกล้ครบอายุใช้งาน" : ""}`
     : null;
@@ -774,7 +775,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
                               actions={<LinkDeviceDialog parentAssetId={asset.id} revalidatePath={revalidatePath} />} />
                           )}
 
-                          <div className="nxai-pair">
+                          <div className="nxai-pair flow">
                             {/* ระบบและลิขสิทธิ์ — ค่าจาก Agent (ถ้าผูกอยู่และมีสิทธิ์ดู) คู่กับค่าที่กรอกเองในทะเบียน
                                 EDR มีสองแถวโดยตั้งใจ: Agent ตรวจจับเอง กับที่บันทึกมือ อาจไม่ตรงกัน */}
                             {isComputer && (spec || agentDevice) && (

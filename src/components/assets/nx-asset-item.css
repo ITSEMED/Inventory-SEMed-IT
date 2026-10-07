@@ -266,3 +266,8 @@ img.nxai-av { object-fit: cover; object-position: center top; }
 .nxai-fold[open] > summary::after { rotate: 225deg; }
 .nxai-fold > summary small { margin-left: auto; font-size: 13px; font-weight: 400; color: var(--nx-muted); }
 .nxai-foldb { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding-top: 14px; }
+/* การ์ดคู่ของแท็บภาพรวมสูงไม่เท่ากัน — สองคอลัมน์แบบไหลต่อกัน (multi-column) ไม่เหลือช่องโหว่ใต้การ์ดที่เตี้ยกว่า */
+@container nxr (min-width: 900px) and (max-width: 1100px) { .nasx .nxai-pair.flow { display: block; columns: 2; column-gap: var(--s3); margin-bottom: calc(var(--s3) * -1); } .nasx .nxai-pair.flow > * { break-inside: avoid; margin-bottom: var(--s3); } }
+@container nxr (min-width: 1400px) { .nasx .nxai-pair.flow { display: block; columns: 2; column-gap: var(--s3); margin-bottom: calc(var(--s3) * -1); } .nasx .nxai-pair.flow > * { break-inside: avoid; margin-bottom: var(--s3); } }
+/* ตอนเลือกห้อง: ช่องค้นหากินเต็มความกว้างของการ์ด (ชื่อห้องยาว เช่น "อาคาร 115 ชั้น 3 · บัญชี") */
+.nasx .nxai-kv dd:has(> .nxai-roomed) { grid-column: 1 / -1; border-top: 0; padding-top: 0; }
