@@ -660,7 +660,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ as
               edrInstalled: spec?.edrInstalled ?? false,
             }} />
             </div>
-            <AssetEditDialog triggerClassName="order-1 sm:order-none" init={{
+            <AssetEditDialog triggerClassName="order-1 nxai-pri" init={{
               id: asset.id, categoryCode: asset.category.code,
               deviceName: asset.deviceName, brand: asset.brand, series: asset.series, serialNo: asset.serialNo,
               manufacturerBarcode: asset.manufacturerBarcode,

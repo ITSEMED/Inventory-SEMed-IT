@@ -30,7 +30,8 @@ export function AssetLifeline({ events, okTo, outFrom }: { events: LifeEvent[]; 
   const hidden = events.filter((e) => !e.showLabel).length;
   return (
     <section className="nx-card nxai-life" aria-label="เส้นเวลาของเครื่อง">
-      <h2>เส้นเวลาของเครื่อง · จากข้อมูลที่ระบบมี{hidden > 0 ? ` · อีก ${hidden} รายการอยู่ในแท็บประวัติ` : ""}</h2>
+      {/* หัวข้อเห็นเฉพาะจอแคบ (รายการ) — บนแกน ป้ายของจุดบอกเองว่าเป็นเส้นเวลา ไม่ต้องเสียความสูงให้หัวข้ออีกแถว */}
+      <h2>เส้นเวลาของเครื่อง</h2>
       {/* จอกว้าง: แกนตามสัดส่วนเวลาจริง (ภาพประกอบ — เนื้อหาเดียวกันอยู่ในรายการข้างล่างสำหรับจอแคบและโปรแกรมอ่านจอ) */}
       <div className="nxai-axis" aria-hidden="true">
         {okTo != null && <span className="seg" style={{ left: 0, width: `${outFrom ?? okTo}%` }} />}
@@ -45,6 +46,7 @@ export function AssetLifeline({ events, okTo, outFrom }: { events: LifeEvent[]; 
       <ul className="nxai-lifelist">
         {events.map((e) => <li key={e.key} style={toneVar(e.tone)}><i /><span>{e.label}</span><time>{fmtShort(e.at)}</time></li>)}
       </ul>
+      {hidden > 0 && <p className="nxai-lifemore">อีก {hidden} รายการอยู่ในแท็บประวัติ</p>}
     </section>
   );
 }

@@ -266,3 +266,18 @@ img.nxai-av { object-fit: cover; object-position: center top; }
 .nxai-sech.mid small { display: block; }
 /* ตอนเลือกห้อง: ช่องค้นหากินเต็มความกว้างของการ์ด (ชื่อห้องยาว เช่น "อาคาร 115 ชั้น 3 · บัญชี") */
 .nasx .nxai-kv dd:has(> .nxai-roomed) { grid-column: 1 / -1; border-top: 0; padding-top: 0; }
+/* ── ปรับสมดุลส่วนบน (2569-10-07 ผู้ใช้อนุมัติ) ──
+   ปุ่มหลักของหน้า = "แก้ไข" ปุ่มเดียวที่เป็นสีทึบ อยู่ท้ายแถวปุ่ม */
+.nasx .nxai-acts button.nxai-pri { background: var(--nx-inv); color: var(--nx-inv-text); border-color: var(--nx-inv); font-weight: 500; }
+.nasx .nxai-acts button.nxai-pri:hover { background: var(--nx-inv); opacity: .88; }
+/* เส้นเวลาเตี้ยลง: จอกว้างไม่มีแถวหัวข้อ (ป้ายบนแกนบอกเอง) จอแคบที่เป็นรายการยังมีหัวข้อ */
+.nasx .nxai-life { padding: 14px 22px 10px; }
+.nasx .nxai-life h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); margin: 0; }
+.nxai-axis { height: 60px; }
+.nxai-ev { gap: 6px; }
+.nasx .nxai-lifemore { margin-top: 4px; text-align: right; font-size: 12.5px; color: var(--nx-muted); }
+@container nxr (max-width: 700px) {
+  .nasx .nxai-life { padding: 16px 18px 10px; }
+  .nasx .nxai-life h2 { position: static; width: auto; height: auto; clip-path: none; margin: 0 0 8px; }
+  .nasx .nxai-lifemore { text-align: left; margin-top: 6px; }
+}
