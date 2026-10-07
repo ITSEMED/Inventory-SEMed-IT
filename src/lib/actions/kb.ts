@@ -5,6 +5,7 @@ import { PAGE_CACHE_TAGS } from "@/lib/page-cache-tags";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireCap } from "./_session";
+import { logAudit } from "./audit";
 import { generateTrackToken } from "@/lib/track-token-server";
 import { nextKbArticleCode, parseKbArticleRunning } from "@/lib/utils/kb-code";
 
@@ -87,7 +88,7 @@ export async function createKbArticle(input: KbArticleInput): Promise<ActionResu
               kbCategoryId: input.kbCategoryId ?? null,
               createdByEmail: op.email ?? null,
             },
-            select: { id: true, publicToken: true },
+            select: { id: true, publicToken: true, articleCode: true },
           });
           if (tags.length) await syncKbArticleTags(tx, article.id, tags);
           return article;
@@ -99,6 +100,7 @@ export async function createKbArticle(input: KbArticleInput): Promise<ActionResu
         throw e;
       }
     }
+    await logAudit({ entity: "kb_article", entityId: created.id, entityRef: created.articleCode, action: "create", byEmail: op.email, summary: `เขียนบทความ "${title}"${input.published === false ? " (ร่าง)" : ""}` });
     revalidateAll();
     return { success: true, id: created.id, token: created.publicToken };
   } catch (e) {
@@ -112,7 +114,7 @@ export async function updateKbArticle(id: number, input: KbArticleInput): Promis
     const title = input.title.trim();
     if (!title) return { success: false, error: "กรุณากรอกชื่อเรื่อง" };
     if (!input.contentMd.trim()) return { success: false, error: "กรุณากรอกเนื้อหา" };
-    const existing = await prisma.kbArticle.findUnique({ where: { id }, select: { deletedAt: true, contentMd: true } });
+    const existing = await prisma.kbArticle.findUnique({ where: { id }, select: { deletedAt: true, contentMd: true, articleCode: true } });
     if (!existing || existing.deletedAt) return { success: false, error: "ไม่พบเอกสาร" };
     const contentChanged = existing.contentMd !== input.contentMd;
     const tags = normalizeTags(input.tags);
@@ -128,6 +130,7 @@ export async function updateKbArticle(id: number, input: KbArticleInput): Promis
       });
       await syncKbArticleTags(tx, id, tags);
     });
+    await logAudit({ entity: "kb_article", entityId: id, entityRef: existing.articleCode, action: "update", byEmail: op.email, summary: `แก้ไขบทความ "${title}"${contentChanged ? " (เนื้อหาเปลี่ยน ขึ้นเวอร์ชันใหม่)" : ""}` });
     revalidateAll();
     return { success: true, id };
   } catch (e) {
@@ -162,8 +165,9 @@ export async function voteKbArticleFeedback(publicToken: string, helpful: boolea
 // สลับเผยแพร่/ร่างแบบเร็วจากหน้ารายละเอียด โดยไม่ต้องเข้าหน้าแก้ไขเต็ม
 export async function setKbArticleStatus(id: number, published: boolean): Promise<ActionResult> {
   try {
-    await requireCap("kb:update");
-    await prisma.kbArticle.update({ where: { id }, data: { published } });
+    const op = await requireCap("kb:update");
+    const row = await prisma.kbArticle.update({ where: { id }, data: { published }, select: { articleCode: true, title: true } });
+    await logAudit({ entity: "kb_article", entityId: id, entityRef: row.articleCode, action: "update", byEmail: op.email, summary: `${published ? "เผยแพร่" : "เปลี่ยนเป็นร่าง"}บทความ "${row.title}"` });
     revalidateAll();
     return { success: true, id };
   } catch (e) {
@@ -173,8 +177,9 @@ export async function setKbArticleStatus(id: number, published: boolean): Promis
 
 export async function deleteKbArticle(id: number): Promise<ActionResult> {
   try {
-    await requireCap("kb:delete");
-    await prisma.kbArticle.update({ where: { id }, data: { deletedAt: new Date() } });
+    const op = await requireCap("kb:delete");
+    const row = await prisma.kbArticle.update({ where: { id }, data: { deletedAt: new Date() }, select: { articleCode: true, title: true } });
+    await logAudit({ entity: "kb_article", entityId: id, entityRef: row.articleCode, action: "delete", byEmail: op.email, summary: `ลบบทความ "${row.title}"` });
     revalidateAll();
     return { success: true };
   } catch (e) {

@@ -478,7 +478,7 @@ export async function issueStockToCustomer(input: {
     if (!input.recipientOrg?.trim()) return { ok: false, error: "ต้องระบุชื่อบริษัท/ลูกค้าที่รับ" };
     // requireCap คืน Operator (มี email อยู่แล้ว) — เดิมเรียก getOperator() ซ้ำทันทีหลังจากนั้น
     const { email } = await requireCap("stock:create");
-    await prisma.$transaction(async (tx) => {
+    const moved = await prisma.$transaction(async (tx) => {
       const item = await tx.stockItem.findUniqueOrThrow({ where: { id: input.stockItemId } });
       const newOnHand = await atomicDecrementOnHand(tx, item.id, input.quantity);
       if (newOnHand == null) throw new Error(`ยอดคงเหลือไม่พอ (มี ${item.onHand} ${item.unit})`);
@@ -505,8 +505,13 @@ export async function issueStockToCustomer(input: {
           procurementRequestItemId: input.procurementRequestItemId ?? null,
         },
       });
+      return { name: item.name, unit: item.unit, onHand: newOnHand };
     });
     await syncLowStockAlert(input.stockItemId);
+    await logAudit({
+      entity: "stock_item", entityId: input.stockItemId, entityRef: moved.name, action: "update", byEmail: email,
+      summary: `ส่งมอบให้ลูกค้า ${moved.name} ${input.quantity} ${moved.unit} → ${input.recipientOrg.trim()} (คงเหลือ ${moved.onHand})`,
+    });
     revalidateStock(input.stockItemId);
     return { ok: true };
   } catch (e) {
@@ -714,7 +719,7 @@ export async function adjustStock(input: {
   try {
     if (input.newOnHand < 0) return { ok: false, error: "ยอดคงเหลือต้องไม่ติดลบ" };
     const { email } = await requireCap("stock:update");
-    const transactionId = await prisma.$transaction(async (tx) => {
+    const adjusted = await prisma.$transaction(async (tx) => {
       const item = await tx.stockItem.findUniqueOrThrow({ where: { id: input.stockItemId } });
       const delta = input.newOnHand - item.onHand;
       await tx.stockItem.update({ where: { id: item.id }, data: { onHand: input.newOnHand } });
@@ -728,9 +733,14 @@ export async function adjustStock(input: {
           note: input.note ?? `ปรับยอด (${delta >= 0 ? "+" : ""}${delta})`,
         },
       });
-      return txn.id;
+      return { transactionId: txn.id, name: item.name, unit: item.unit, before: item.onHand };
     });
+    const { transactionId } = adjusted;
     await syncLowStockAlert(input.stockItemId);
+    await logAudit({
+      entity: "stock_item", entityId: input.stockItemId, entityRef: adjusted.name, action: "update", byEmail: email,
+      summary: `ปรับยอด ${adjusted.name} ${adjusted.before} → ${input.newOnHand} ${adjusted.unit}`,
+    });
     revalidateStock(input.stockItemId);
     return { ok: true, transactionId };
   } catch (e) {
@@ -755,7 +765,7 @@ async function moveStock(input: {
   try {
     if (!input.quantity || input.quantity <= 0) return { ok: false, error: "จำนวนต้องมากกว่า 0" };
     const { email } = await requireCap("stock:update");
-    await prisma.$transaction(async (tx) => {
+    const moved = await prisma.$transaction(async (tx) => {
       // Re-read on-hand INSIDE the transaction to prevent oversell
       const item = await tx.stockItem.findUniqueOrThrow({ where: { id: input.stockItemId } });
       let newOnHand: number;
@@ -808,14 +818,22 @@ async function moveStock(input: {
           ...(input.issueType != null ? { issueType: input.issueType } : {}),
         },
       });
+      return { name: item.name, unit: item.unit, onHand: newOnHand };
     });
     await syncLowStockAlert(input.stockItemId);
     revalidateStock(input.stockItemId);
     updateTag("dashboard-alerts");
-    if (input.repairTicketId) {
-      const t = await prisma.repairTicket.findUnique({ where: { id: input.repairTicketId }, select: { ticketNo: true } });
-      if (t) revalidatePath(`/repairs/${t.ticketNo}`);
-    }
+    const ticket = input.repairTicketId
+      ? await prisma.repairTicket.findUnique({ where: { id: input.repairTicketId }, select: { ticketNo: true } })
+      : null;
+    if (ticket) revalidatePath(`/repairs/${ticket.ticketNo}`);
+    // รับเข้า/เบิก/คืน เขียน audit ทุกครั้ง — เดิมมีแต่ "ยกเลิกรายการเบิก" ที่เขียน จึงเห็นร่องรอยตอนยกเลิก
+    // แต่ไม่เห็นว่าใครเป็นคนเบิก
+    const verb = input.txnType === "receive" ? "รับเข้า" : input.txnType === "issue" ? "เบิก" : "รับคืน";
+    await logAudit({
+      entity: "stock_item", entityId: input.stockItemId, entityRef: moved.name, action: "update", byEmail: email,
+      summary: `${verb} ${moved.name} ${input.quantity} ${moved.unit}${ticket ? ` เข้าใบซ่อม ${ticket.ticketNo}` : ""} (คงเหลือ ${moved.onHand})`,
+    });
     return { ok: true };
   } catch (e) {
     return { ok: false, error: (e as Error).message };

@@ -176,7 +176,7 @@ export async function markAssetLost(input: {
     // requireCap คืน Operator (มี email อยู่แล้ว) — เดิมเรียก getOperator() ซ้ำทันทีหลังจากนั้น
     // เป็น query ซ้ำที่ไม่จำเป็นทุกครั้งที่บันทึก
     const { email } = await requireCap("asset:update");
-    await prisma.$transaction(async (tx) => {
+    const assetRef = await prisma.$transaction(async (tx) => {
       const asset = await tx.asset.findUniqueOrThrow({ where: { id: input.assetId } });
       // เดิมไม่เช็คสถานะปัจจุบันเลย — แจ้งสูญหายซ้ำกับเครื่องที่ retired/lost อยู่แล้วได้ไม่จำกัด
       // แต่ละครั้งสร้าง AssetMovement ใหม่ ทำให้ KPI "อุปกรณ์เสีย/สูญหายรวม" ในหน้า Defects
@@ -200,7 +200,9 @@ export async function markAssetLost(input: {
         where: { id: asset.id },
         data: { status: "lost", assignedTo: null, assignedDate: null },
       });
+      return asset.assetId;
     });
+    await logAudit({ entity: "asset", entityId: input.assetId, entityRef: assetRef, action: "update", byEmail: email, summary: `แจ้งสูญหาย${input.note?.trim() ? `: ${input.note.trim()}` : ""}` });
     revalidate(input.revalidatePaths ?? []);
     return { ok: true };
   } catch (e) {
@@ -305,7 +307,7 @@ export async function retireAsset(input: {
 }): Promise<ActionResult> {
   try {
     const { email } = await requireCap("asset:update");
-    await prisma.$transaction(async (tx) => {
+    const assetRef = await prisma.$transaction(async (tx) => {
       const asset = await tx.asset.findUniqueOrThrow({
         where: { id: input.assetId },
         include: { computerSpecs: { select: { assetId: true } } },
@@ -346,6 +348,11 @@ export async function retireAsset(input: {
         where: { id: asset.id },
         data: { status: "retired", assignedTo: null, assignedDate: null },
       });
+      return asset.assetId;
+    });
+    await logAudit({
+      entity: "asset", entityId: input.assetId, entityRef: assetRef, action: "update", byEmail: email,
+      summary: `ปลดระวาง${input.disposal ? ` (ล้างข้อมูล: ${input.disposal.wipeMethod})` : ""}${input.note?.trim() ? `: ${input.note.trim()}` : ""}`,
     });
     revalidate(input.revalidatePaths ?? []);
     return { ok: true };
