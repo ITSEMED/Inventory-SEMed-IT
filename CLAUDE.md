@@ -584,7 +584,8 @@ Single-context: root `CONTEXT.md` + `docs/adr/`. See `docs/agents/domain.md`.
 | ลิขสิทธิ์ซอฟต์แวร์ (`/software`, `[id]`, `compliance`, `register`, `register/[registrationNo]`, หน้าต่างฟอร์ม 3 ตัว) | ครบ | `docs/handoff-software.md` |
 | Agent เก็บข้อมูลเครื่อง (`/agent-computers` 6 แท็บ + รายละเอียดเครื่อง) | ครบ | `docs/handoff-agent.md` |
 | อุปกรณ์ตามห้อง (`/rooms`, `/rooms/unassigned`, `/rooms/[roomId]`) · หน้าเลือกระบบ `/` · `/login` | ครบ | บรรทัดด้านล่าง |
-| **คลัง & เบิก-ยืม** | **งานถัดไป** — ยังไม่ได้เริ่ม ยังไม่มี mockup ยังไม่ได้อ่านโค้ด | เช็ก `ListAgents`/`git log` ก่อนแตะ |
+| ตรวจนับทรัพย์สินประจำปี (`/stocktake`, `[sessionId]`, `[sessionId]/count`) | ครบ ทดสอบกดจริงแล้ว · **คอมมิตแก้บั๊ก 2 ตัวยังไม่ได้ deploy** (Vercel จำกัดจำนวน deploy ถึง ~23:40 น. 2569-10-08 ต้อง push ซ้ำ) | `docs/handoff-stocktake.md` |
+| **คลัง & เบิก-ยืม** (หน้าที่เหลือ) | **งานถัดไป** — ยังไม่ได้เริ่ม ยังไม่มี mockup ยังไม่ได้อ่านโค้ด | เช็ก `ListAgents`/`git log` ก่อนแตะ |
 
 ที่ยังธีมเดิมนอกจากหมวดที่เหลือตามเมนู: ตัวแก้ไขลากวางของ `/kpi/settings` และ `/settings/access-approval` (ใช้ `nxpf-` เป็นต้นแบบ) · toast · `EventCalendar` 2 หน้า (`/repairs/calendar`, `/loans/calendar`) · popover กระดิ่ง/ค้นหา/โปรไฟล์ · ไดอะล็อกของปุ่มจัดการอุปกรณ์ (ได้สีจากกฎกลางแล้ว ยังไม่ได้ออกแบบใหม่)
 
