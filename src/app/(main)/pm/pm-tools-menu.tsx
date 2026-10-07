@@ -8,12 +8,12 @@ import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuIte
  * เครื่องมือรองของโมดูล PM (แม่แบบ Checklist · ตั้งค่าแม่แบบใบบันทึกผล · พิมพ์สติ๊กเกอร์ QR) รวมเป็นเมนู ⋯ เดียว (P3)
  * เดิมเป็นปุ่มสองปุ่มลอยบนสุด มือถือกินสองแถวแรกก่อนจะเห็นงาน PM จริง
  */
-export function PmToolsMenu() {
+export function PmToolsMenu({ nx }: { /** หน้าในธีม nx: ปุ่มเปิดเป็น .nxr-btn */ nx?: boolean } = {}) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
         aria-label="เครื่องมืออื่นของ PM"
-        className="inline-flex min-h-11 touch-manipulation items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 sm:min-h-9"
+        className={nx ? "nxr-btn" : "inline-flex min-h-11 touch-manipulation items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 sm:min-h-9"}
       >
         <MoreHorizontal className="h-4 w-4" aria-hidden /> เครื่องมือ
       </DropdownMenuTrigger>

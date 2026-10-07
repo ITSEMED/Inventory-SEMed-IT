@@ -1,27 +1,21 @@
 "use client";
 
-import { useMemo, useRef, useState, useTransition } from "react";
+import { useMemo, useRef, useState, useTransition, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { AlertTriangle, Bot, CheckCircle2, ChevronDown, ChevronRight, ClipboardCheck, Loader2, Printer, Wrench } from "lucide-react";
-import { SectionCard } from "@/components/ui/section-card";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Field } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { FormPanel } from "@/components/ui/form-panel";
+import { Bot, Check, ChevronDown, ChevronLeft, ChevronRight, Loader2, Printer, Trash2, Wrench } from "lucide-react";
 import { FormErrorSummary } from "@/components/ui/form-error-summary";
-import { usePrompt } from "@/components/ui/use-confirm";
+import { useConfirm, usePrompt } from "@/components/ui/use-confirm";
 import { usePageExitGuard } from "@/hooks/use-page-exit-guard";
 import { focusFirstError, focusFieldByKey } from "@/lib/focus-first-error";
 import { cn, formatDate } from "@/lib/utils";
-import { completePmSchedule, linkPmItemRepair, passPmItems, savePmItemAnswer, savePmProgress } from "@/lib/actions/pm";
+import { completePmSchedule, deletePmSchedule, linkPmItemRepair, passPmItems, savePmItemAnswer, savePmProgress } from "@/lib/actions/pm";
 import { OpenRepairDialog } from "@/components/repairs/open-repair-dialog";
 import { CopyPmRoundDialog } from "@/components/pm/copy-pm-round-dialog";
 import {
   evaluateClose,
+  isAnswered,
   isOutOfRange,
   parseNumberInput,
   resolveAnswer,
@@ -30,6 +24,10 @@ import {
   type PmItemResultValue,
 } from "@/lib/pm-item-result";
 import type { PreviousPmValue } from "@/lib/queries/pm-previous-values";
+import "@/styles/nx-theme.css";
+import "@/components/service-desk/nx-requests.css";
+import "@/components/repairs/nx-repair-report.css";
+import "@/components/pm/nx-pm.css";
 
 export type PanelItem = {
   id: number;
@@ -62,16 +60,19 @@ type Schedule = {
   completedDate: string | null;
   closedByEmail: string | null;
   templateLabel: string | null;
+  batchNo: string | null;
 };
 
 type SaveState = { status: "saving" | "saved" | "error"; message?: string; retry?: () => void };
 
-const RESULT_LABEL: Record<PmItemResultValue, string> = { pass: "ผ่าน", fail: "ไม่ผ่าน", na: "N/A" };
-const RESULT_STYLE: Record<PmItemResultValue, string> = {
-  pass: "border-primary/40 bg-primary/10 text-primary",
-  fail: "border-destructive/40 bg-destructive/10 text-destructive",
-  na: "border-border bg-muted text-foreground",
+const RESULT_LABEL: Record<PmItemResultValue, string> = { pass: "ผ่าน", fail: "ไม่ผ่าน", na: "ไม่เกี่ยว" };
+const RESULT_COLOR: Record<PmItemResultValue, string> = { pass: "var(--nx-ok)", fail: "var(--nx-crit)", na: "var(--nx-muted)" };
+const STATUS: Record<Schedule["status"], { label: string; c: string }> = {
+  pending: { label: "รอตรวจ", c: "var(--nx-muted)" },
+  in_progress: { label: "กำลังตรวจ", c: "var(--nx-info)" },
+  done: { label: "ปิดงานแล้ว", c: "var(--nx-ok)" },
 };
+const vars = (v: Record<string, string | number>) => v as CSSProperties;
 
 const missingMsg = (label: string) => `${label} — ยังไม่ได้ตอบ เลือกผลหรือกรอกค่า`;
 const noteMsg = (label: string) => `${label} — ไม่ผ่าน ต้องระบุสาเหตุที่พบ`;
@@ -84,6 +85,11 @@ function rangeText(it: Pick<PanelItem, "minValue" | "maxValue" | "unit">): strin
   return "";
 }
 
+/**
+ * หน้าบันทึกผล/ดูผล PM รายงาน ธีม nx — แบบที่อนุมัติ: docs/mockups/pm-nx-minimal.html (แบบ A มุมมอง "หน้าบันทึกผล")
+ * เห็นทุกข้อในหน้าเดียว (ใช้หน้าเครื่องด้วยมือถือ): ความคืบหน้าติดบน → ข้อตรวจเป็นหมวด | สรุปและปิดงาน
+ * ทุกคำตอบบันทึกทันทีทีละข้อ · ผลรวมผ่าน/ไม่ผ่านมาจากรายข้อ (evaluateClose) ไม่มีใครเลือกเอง · กติกาปิดงานตรวจซ้ำฝั่ง server
+ */
 export function PmTaskPanel({
   schedule,
   items: initialItems,
@@ -91,6 +97,7 @@ export function PmTaskPanel({
   canUpdate,
   canOpenRepair,
   canCreate,
+  canDelete,
 }: {
   schedule: Schedule;
   items: PanelItem[];
@@ -98,6 +105,7 @@ export function PmTaskPanel({
   canUpdate: boolean;
   canOpenRepair: boolean;
   canCreate: boolean;
+  canDelete: boolean;
 }) {
   const router = useRouter();
   const editable = canUpdate && schedule.status !== "done";
@@ -115,8 +123,10 @@ export function PmTaskPanel({
   const [closing, startClose] = useTransition();
   const [savingNotes, startNotes] = useTransition();
   const [passing, startPass] = useTransition();
+  const [deleting, startDelete] = useTransition();
   const summaryRef = useRef<HTMLDivElement | null>(null);
   const { prompt, dialog: promptDialog } = usePrompt();
+  const { confirm, dialog: confirmDialog } = useConfirm();
 
   // มีข้อที่บันทึกไม่สำเร็จค้างอยู่ = ข้อมูลบนจอไม่ตรงกับในระบบ ต้องเตือนก่อนออกจากหน้า
   const hasUnsaved = Object.values(saves).some((s) => s.status === "error");
@@ -282,6 +292,17 @@ export function PmTaskPanel({
     });
   }
 
+  async function remove() {
+    if (!(await confirm({ title: `ลบแผน PM ${schedule.pmNo}?`, description: "แผนถูกย้ายไปถังขยะพร้อมผลที่บันทึกไว้ กู้คืนได้ที่ ตั้งค่า → ถังขยะ", confirmLabel: "ลบแผน", tone: "destructive" }))) return;
+    startDelete(async () => {
+      const r = await deletePmSchedule(schedule.id);
+      if (!r.success) { toast.error(r.error ?? "ลบไม่สำเร็จ"); return; }
+      toast.success(`ลบแผน PM ${schedule.pmNo} แล้ว`);
+      router.push("/pm");
+      router.refresh();
+    });
+  }
+
   // จัดกลุ่มตามหัวข้อ (section) — ข้อที่อยู่ก่อนหัวข้อแรกอยู่กลุ่มไม่มีชื่อ
   const groups = useMemo(() => {
     const out: { title: string | null; items: PanelItem[] }[] = [];
@@ -297,196 +318,194 @@ export function PmTaskPanel({
 
   const done = schedule.status === "done";
   const existingTicket = items.find((i) => i.repairTicket)?.repairTicket ?? null;
+  const counted = items.filter((i) => i.kind !== "section");
+  const next = editable ? evaluation.missing[0] : undefined;
+  const overallColor = evaluation.overall === "ผ่าน" ? "var(--nx-ok)" : "var(--nx-crit)";
+  const cellClass = (i: PanelItem) => (i.result === "pass" ? "ok" : i.result === "fail" ? "bad" : i.result === "na" ? "na" : isAnswered(i) ? "ok" : undefined);
+  const why: [string, string][] = [
+    ...evaluation.failed.map((f): [string, string] => ["var(--nx-crit)", `ไม่ผ่าน: ${f.label}`]),
+    ...(evaluation.missing.length ? [["var(--nx-warn)", `ยังไม่ตอบข้อบังคับ ${evaluation.missing.length} ข้อ`] as [string, string]] : []),
+    ...(editable ? evaluation.failedWithoutNote.map((f): [string, string] => ["var(--nx-warn)", `ยังไม่ได้กรอกสาเหตุของข้อ "${f.label}"`]) : []),
+  ];
+  if (why.length === 0) why.push(["var(--nx-ok)", "ทุกข้อบังคับตอบแล้ว และไม่มีข้อที่ไม่ผ่าน"]);
 
   return (
-    <div className="space-y-4">
-      {promptDialog}
-      {exitDialog}
+    <div className="nxr nxrp nxpm">
+      <div className="nxr-wrap">
+        {promptDialog}
+        {confirmDialog}
+        {exitDialog}
 
-      <SectionCard
-        title="ข้อมูลงาน"
-        icon={<ClipboardCheck className="h-4 w-4 text-primary" aria-hidden />}
-        actions={
-          done ? (
-            <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1">
-              <a href={`/api/pm/${schedule.id}/overlay-pdf`} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-1.5 text-xs text-primary hover:underline sm:min-h-0">
-                <Printer className="h-3.5 w-3.5" aria-hidden /> พิมพ์ใบบันทึกผล
-              </a>
-              {canCreate && <CopyPmRoundDialog source={{ kind: "schedule", id: schedule.id }} subject={schedule.pmNo} variant="button" />}
-            </div>
-          ) : null
-        }
-      >
-        <dl className="grid grid-cols-2 gap-x-6 gap-y-2 text-sm">
-          <Fact label="อุปกรณ์" wide>
-            {schedule.assetId ? (
-              <Link href={`/assets/item/${schedule.assetId}`} className="text-primary hover:underline">
-                {schedule.deviceName} <span className="font-mono text-xs text-muted-foreground">({schedule.assetId})</span>
-              </Link>
-            ) : (
-              schedule.deviceName
-            )}
-          </Fact>
-          <Fact label="สถานที่">{schedule.location ?? "-"}</Fact>
-          <Fact label="ผู้รับผิดชอบ">{schedule.assignedToName ?? "-"}</Fact>
-          <Fact label="กำหนดทำ">{formatDate(schedule.dueDate)}</Fact>
-          {schedule.templateLabel && <Fact label="แม่แบบ Checklist" wide>{schedule.templateLabel}</Fact>}
-          <Fact label="สถานะ">
-            {done ? (
-              <Badge variant="outline" className="border-primary/25 bg-primary/10 text-primary">
-                <CheckCircle2 className="mr-1 inline h-3 w-3" aria-hidden /> ปิดงานแล้ว{schedule.completedDate ? ` · ${formatDate(schedule.completedDate)}` : ""}
-              </Badge>
-            ) : schedule.status === "in_progress" ? (
-              <Badge variant="outline" className="border-warm/25 bg-warm/10 text-warm">กำลังดำเนินการ</Badge>
-            ) : (
-              <Badge variant="outline" className="border-destructive/25 bg-destructive/10 text-destructive">รอดำเนินการ</Badge>
-            )}
-          </Fact>
-          {done && schedule.closedByEmail && <Fact label="ปิดงานโดย">{schedule.closedByEmail}</Fact>}
-        </dl>
-        {!canUpdate && !done && <p className="mt-2 text-xs text-muted-foreground">บัญชีนี้ดูผลได้อย่างเดียว — ไม่มีสิทธิ์บันทึกผล PM</p>}
-      </SectionCard>
+        <Link href="/pm" className="nxpm-back"><ChevronLeft aria-hidden="true" />แผนงานบำรุงรักษา (PM)</Link>
 
-      {/* แถบความคืบหน้าติดบน: top-16 = ใต้ TopBar (h-16 sticky) */}
-      <div className="sticky top-16 z-10 -mx-1 rounded-xl border border-border bg-card px-3 py-2 shadow-sm">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs">
-          <span className="font-medium text-foreground tabular-nums">
-            ตอบแล้ว {progress.requiredAnswered}/{progress.requiredTotal} ข้อบังคับ
-          </span>
-          <span className="inline-flex items-center gap-1 text-primary"><CheckCircle2 className="h-3.5 w-3.5" aria-hidden /> ผ่าน {progress.pass}</span>
-          <span className={cn("inline-flex items-center gap-1", progress.fail > 0 ? "font-medium text-destructive" : "text-muted-foreground")}>
-            <AlertTriangle className="h-3.5 w-3.5" aria-hidden /> ไม่ผ่าน {progress.fail}
-          </span>
-          <span className="text-muted-foreground">N/A {progress.na}</span>
-          {editable && evaluation.missing.length > 0 && (
-            <button type="button" onClick={nextUnanswered} className="ml-auto inline-flex min-h-11 items-center gap-1 text-primary hover:underline sm:min-h-0">
-              ไปข้อถัดไปที่ยังไม่ตอบ <ChevronRight className="h-3.5 w-3.5" aria-hidden />
-            </button>
+        <header className="nxrp-title">
+          <div>
+            <h1>{schedule.deviceName}</h1>
+            <p>
+              <b translate="no">{schedule.pmNo}</b>
+              {schedule.assetId && <> · <Link href={`/assets/item/${schedule.assetId}`} className="nxpm-mono" translate="no">{schedule.assetId}</Link></>}
+              {schedule.location ? ` · ${schedule.location}` : ""}
+            </p>
+          </div>
+          <span className="nxr-st" style={vars({ "--c": STATUS[schedule.status].c })}>{STATUS[schedule.status].label}{done && schedule.completedDate ? ` · ${formatDate(schedule.completedDate)}` : ""}</span>
+        </header>
+
+        <section className="nxpm-panel nxpm-now" aria-label="ความคืบหน้าของการตรวจ">
+          <div className="nxpm-nowt">
+            <p aria-live="polite">
+              {done ? `ผลรวม: ${evaluation.overall}` : next ? `ข้อถัดไป: ${next.label}` : counted.length === 0 ? "งานนี้ไม่มีรายการตรวจ" : "ตอบครบทุกข้อบังคับแล้ว"}
+              <small>
+                ตอบแล้ว {progress.requiredAnswered} จาก {progress.requiredTotal} ข้อบังคับ · ผ่าน {progress.pass} · ไม่ผ่าน {progress.fail} · ไม่เกี่ยว {progress.na}
+                {editable ? " · บันทึกให้อัตโนมัติทุกข้อ" : !done ? " · บัญชีนี้ดูผลได้อย่างเดียว ไม่มีสิทธิ์บันทึกผล PM" : ""}
+              </small>
+            </p>
+            {next && <button type="button" className="nxr-btn" onClick={nextUnanswered}>ไปข้อถัดไปที่ยังไม่ตอบ<ChevronDown aria-hidden="true" /></button>}
+          </div>
+          {counted.length > 0 && (
+            <span className="nxpm-cells" role="img" aria-label={`ผลรายข้อ ${counted.length} ข้อ: ผ่าน ${progress.pass} ไม่ผ่าน ${progress.fail} ไม่เกี่ยว ${progress.na} ยังไม่ตอบ ${progress.total - progress.answered}`}>
+              {counted.map((i) => <i key={i.id} className={cellClass(i)} />)}
+            </span>
           )}
-        </div>
-        <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden>
-          <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${progress.requiredTotal ? Math.round((progress.requiredAnswered / progress.requiredTotal) * 100) : 0}%` }} />
+        </section>
+
+        <FormErrorSummary ref={summaryRef} errors={closeErrors} />
+
+        <div className="nxpm-cols">
+          <div className="nxpm-col">
+            {counted.length === 0 && <section className="nxpm-panel nxpm-box"><h2>รายการตรวจ</h2><p className="nxpm-none" style={{ border: 0, padding: 0, textAlign: "left" }}>งานนี้ไม่มีรายการตรวจ</p></section>}
+            {groups.filter((g) => g.items.length > 0 || g.title).map((g, gi) => {
+              const unanswered = g.items.filter((i) => i.kind === "passfail" && i.result == null).map((i) => i.id);
+              const title = g.title ?? "รายการตรวจ";
+              return (
+                <section key={gi} className="nxpm-panel nxpm-grp" aria-label={title}>
+                  <div className="nxpm-boxh">
+                    <h2>{title}</h2>
+                    {editable && unanswered.length > 0 ? (
+                      <button type="button" className="nxr-btn" disabled={passing} onClick={() => passSection(unanswered)} title="ตั้ง ผ่าน ให้ข้อที่ยังไม่ตอบในหมวดนี้ (ไม่ทับข้อที่ตอบแล้ว)">
+                        {passing && <Loader2 className="animate-spin" aria-hidden="true" />}ผ่านทั้งหมวดที่ยังไม่ตอบ ({unanswered.length})
+                      </button>
+                    ) : <p>{g.items.filter((i) => isAnswered(i)).length} จาก {g.items.length} ข้อ</p>}
+                  </div>
+                  {g.items.map((item) => (
+                    <ItemRow
+                      key={item.id}
+                      item={item}
+                      editable={editable}
+                      isNext={next?.id === item.id}
+                      draft={drafts[item.id] ?? ""}
+                      onDraft={(v) => { setDrafts((p) => ({ ...p, [item.id]: v })); clearCloseError(`item-${item.id}`); }}
+                      onCommitNumber={() => commitNumber(item)}
+                      numError={numErrors[item.id]}
+                      closeError={closeErrors[`item-${item.id}`]}
+                      noteError={closeErrors[`note-${item.id}`]}
+                      previous={previous[item.label]}
+                      save={saves[item.id]}
+                      noteDraft={noteDrafts[item.id] ?? ""}
+                      onNoteDraft={(v) => setNoteDrafts((p) => ({ ...p, [item.id]: v }))}
+                      onNoteBlur={() => void saveNote(item)}
+                      noteOpen={!!noteOpen[item.id] || !!(noteDrafts[item.id] ?? "").trim()}
+                      onToggleNote={() => setNoteOpen((p) => ({ ...p, [item.id]: !p[item.id] }))}
+                      textDraft={textDrafts[item.id] ?? ""}
+                      onTextDraft={(v) => setTextDrafts((p) => ({ ...p, [item.id]: v }))}
+                      onTextBlur={() => {
+                        const v = (textDrafts[item.id] ?? "").trim();
+                        if (v !== (item.valueText ?? "")) void saveAnswer(item, { valueText: v });
+                      }}
+                      onPick={(r) => void saveAnswer(item, { result: item.result === r ? null : r })}
+                      repairSlot={
+                        editable && canOpenRepair && !item.repairTicket && item.result === "fail" ? (
+                          // เครื่องหนึ่งเปิดใบซ่อมค้างได้ใบเดียว — ถ้าข้ออื่นในงาน PM นี้เปิดไว้แล้ว ให้ผูกข้อนี้เข้าใบเดิมแทนเปิดใหม่
+                          existingTicket ? (
+                            <button type="button" className="nxr-btn" onClick={() => void onRepairCreated(item, existingTicket)}>
+                              <Wrench aria-hidden="true" />ผูกกับใบซ่อม {existingTicket.ticketNo} ที่เปิดไว้แล้ว
+                            </button>
+                          ) : schedule.assetDbId != null ? (
+                            <OpenRepairDialog
+                              prefillAsset={{ id: schedule.assetDbId, assetId: schedule.assetId ?? "", label: schedule.deviceName }}
+                              defaultType="internal"
+                              defaultSymptom={`ตรวจ PM ${schedule.pmNo}: ${item.label}${item.valueNumber != null ? ` = ${item.valueNumber}${item.unit ? ` ${item.unit}` : ""}` : ""} ไม่ผ่าน${(noteDrafts[item.id] ?? item.note ?? "").trim() ? ` — ${(noteDrafts[item.id] ?? item.note ?? "").trim()}` : ""}`}
+                              triggerLabel="เปิดใบซ่อมจากข้อนี้"
+                              triggerVariant="ghost"
+                              triggerClassName="nxr-btn"
+                              onCreated={(t) => void onRepairCreated(item, t)}
+                            />
+                          ) : (
+                            <span>งานนี้ไม่ได้ผูกกับอุปกรณ์ในระบบ เปิดใบซ่อมจากหน้าอุปกรณ์แทน</span>
+                          )
+                        ) : null
+                      }
+                    />
+                  ))}
+                </section>
+              );
+            })}
+          </div>
+
+          <div className="nxpm-col">
+            <section className="nxpm-panel nxpm-box" aria-label={done ? "สรุปผล" : "สรุปและปิดงาน"}>
+              <h2>{done ? "สรุปผล" : "สรุปและปิดงาน"}</h2>
+              <div className="nxpm-verdict" style={vars({ "--c": overallColor })} aria-live="polite">
+                <em>ผลรวมจากรายข้อ (ระบบคิดให้ ไม่มีใครเลือกเอง)</em>
+                <b>{evaluation.overall}</b>
+              </div>
+              <ul className="nxpm-why">{why.map(([c, text]) => <li key={text} style={vars({ "--c": c })}>{text}</li>)}</ul>
+              <div className="nxpm-fld">
+                <label htmlFor="nxpm-notes">บันทึกรายละเอียด / อะไหล่ที่ใช้</label>
+                {editable
+                  ? <textarea id="nxpm-notes" className="nxpm-ta" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="รายละเอียดการดำเนินงาน อะไหล่ที่เปลี่ยน" />
+                  : <p id="nxpm-notes" className="nxpm-rotext">{schedule.notes || "ไม่ได้บันทึก"}</p>}
+              </div>
+              {editable && (
+                <>
+                  <button type="button" className="nxr-btn pri" disabled={closing} onClick={tryClose}>{closing && <Loader2 className="animate-spin" aria-hidden="true" />}ปิดงาน PM</button>
+                  <div className="nxpm-set">
+                    <span>บันทึกหมายเหตุงานไว้ก่อน<small>ยังไม่ปิดงาน กลับมาตรวจต่อได้</small></span>
+                    <button type="button" className="nxr-btn" disabled={savingNotes} onClick={saveNotes}>{savingNotes && <Loader2 className="animate-spin" aria-hidden="true" />}บันทึกหมายเหตุ</button>
+                  </div>
+                  {evaluation.missing.length > 0 && (
+                    <div className="nxpm-set">
+                      <span>ปิดงานทั้งที่ตรวจไม่ครบ<small>ต้องกรอกเหตุผล และผลรวมจะบันทึกเป็นไม่ผ่าน</small></span>
+                      <button type="button" className="nxr-btn" disabled={closing} onClick={() => void closeIncomplete()}>ปิดแบบไม่ครบ</button>
+                    </div>
+                  )}
+                </>
+              )}
+            </section>
+
+            <section className="nxpm-panel nxpm-box" aria-label="ข้อมูลงาน">
+              <h2>ข้อมูลงาน</h2>
+              <dl className="nxpm-kv">
+                <div><dt>ผู้รับผิดชอบ</dt><dd>{schedule.assignedToName ?? "ยังไม่ระบุ"}</dd></div>
+                <div><dt>กำหนดทำ</dt><dd>{formatDate(schedule.dueDate)}</dd></div>
+                {schedule.templateLabel && <div><dt>แม่แบบ Checklist</dt><dd>{schedule.templateLabel}</dd></div>}
+                <div><dt>รอบ</dt><dd translate="no">{schedule.batchNo ?? "PM เดี่ยว"}</dd></div>
+                {done && <div><dt>ปิดงานเมื่อ</dt><dd>{schedule.completedDate ? formatDate(schedule.completedDate) : "ไม่ได้บันทึก"}</dd></div>}
+                {done && schedule.closedByEmail && <div><dt>ปิดงานโดย</dt><dd>{schedule.closedByEmail}</dd></div>}
+              </dl>
+            </section>
+
+            <section className="nxpm-panel nxpm-box" aria-label="การจัดการอื่น">
+              <h2>การจัดการอื่น</h2>
+              <div className="nxpm-set">
+                <span>พิมพ์ใบบันทึกผล<small>พิมพ์ลงแบบฟอร์มที่ตั้งค่าไว้ ใช้ได้ทุกสถานะ</small></span>
+                <a href={`/api/pm/${schedule.id}/overlay-pdf`} target="_blank" rel="noopener noreferrer" className="nxr-btn"><Printer aria-hidden="true" />พิมพ์</a>
+              </div>
+              {done && canCreate && (
+                <div className="nxpm-set">
+                  <span>สร้างรอบถัดไป<small>คัดลอกงานนี้เป็นแผนใหม่ด้วยวันที่ใหม่</small></span>
+                  <CopyPmRoundDialog source={{ kind: "schedule", id: schedule.id }} subject={schedule.pmNo} variant="button" />
+                </div>
+              )}
+              {canDelete && (
+                <div className="nxpm-set">
+                  <span>ลบแผน PM นี้<small>ย้ายไปถังขยะ กู้คืนได้ที่ตั้งค่า</small></span>
+                  <button type="button" className="nxr-btn dng" disabled={deleting} onClick={remove}><Trash2 aria-hidden="true" />ลบแผน</button>
+                </div>
+              )}
+            </section>
+          </div>
         </div>
       </div>
-
-      <FormErrorSummary ref={summaryRef} errors={closeErrors} />
-
-      {items.length === 0 && (
-        <SectionCard title="รายการตรวจ">
-          <p className="text-sm text-muted-foreground">งานนี้ไม่มีรายการตรวจ</p>
-        </SectionCard>
-      )}
-
-      {groups.map((g, gi) => {
-        const unanswered = g.items.filter((i) => i.kind === "passfail" && i.result == null).map((i) => i.id);
-        return (
-          <SectionCard
-            key={gi}
-            title={g.title ?? "รายการตรวจ"}
-            actions={
-              editable && unanswered.length > 0 ? (
-                <Button type="button" size="sm" variant="outline" disabled={passing} onClick={() => passSection(unanswered)} title="ตั้ง ผ่าน ให้ข้อที่ยังไม่ตอบในหมวดนี้ (ไม่ทับข้อที่ตอบแล้ว)">
-                  {passing && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />} ผ่านทั้งหมวดที่ยังไม่ตอบ ({unanswered.length})
-                </Button>
-              ) : null
-            }
-            contentClassName="divide-y divide-border/60"
-          >
-            {g.items.map((item) => (
-              <ItemRow
-                key={item.id}
-                item={item}
-                editable={editable}
-                draft={drafts[item.id] ?? ""}
-                onDraft={(v) => {
-                  setDrafts((p) => ({ ...p, [item.id]: v }));
-                  clearCloseError(`item-${item.id}`);
-                }}
-                onCommitNumber={() => commitNumber(item)}
-                numError={numErrors[item.id]}
-                closeError={closeErrors[`item-${item.id}`]}
-                noteError={closeErrors[`note-${item.id}`]}
-                previous={previous[item.label]}
-                save={saves[item.id]}
-                noteDraft={noteDrafts[item.id] ?? ""}
-                onNoteDraft={(v) => setNoteDrafts((p) => ({ ...p, [item.id]: v }))}
-                onNoteBlur={() => void saveNote(item)}
-                noteOpen={!!noteOpen[item.id] || !!(noteDrafts[item.id] ?? "").trim()}
-                onToggleNote={() => setNoteOpen((p) => ({ ...p, [item.id]: !p[item.id] }))}
-                textDraft={textDrafts[item.id] ?? ""}
-                onTextDraft={(v) => setTextDrafts((p) => ({ ...p, [item.id]: v }))}
-                onTextBlur={() => {
-                  const v = (textDrafts[item.id] ?? "").trim();
-                  if (v !== (item.valueText ?? "")) void saveAnswer(item, { valueText: v });
-                }}
-                onPick={(r) => void saveAnswer(item, { result: item.result === r ? null : r })}
-                repairSlot={
-                  editable && canOpenRepair && !item.repairTicket && item.result === "fail" ? (
-                    // เครื่องหนึ่งเปิดใบซ่อมค้างได้ใบเดียว — ถ้าข้ออื่นในงาน PM นี้เปิดไว้แล้ว ให้ผูกข้อนี้เข้าใบเดิมแทนเปิดใหม่
-                    existingTicket ? (
-                      <Button type="button" variant="ghost" className="min-h-11 gap-1.5 text-xs sm:min-h-8" onClick={() => void onRepairCreated(item, existingTicket)}>
-                        <Wrench className="h-3.5 w-3.5" aria-hidden /> ผูกกับใบซ่อม {existingTicket.ticketNo} ที่เปิดไว้แล้ว
-                      </Button>
-                    ) : schedule.assetDbId != null ? (
-                      <OpenRepairDialog
-                        prefillAsset={{ id: schedule.assetDbId, assetId: schedule.assetId ?? "", label: schedule.deviceName }}
-                        defaultType="internal"
-                        defaultSymptom={`ตรวจ PM ${schedule.pmNo}: ${item.label}${item.valueNumber != null ? ` = ${item.valueNumber}${item.unit ? ` ${item.unit}` : ""}` : ""} ไม่ผ่าน${(noteDrafts[item.id] ?? item.note ?? "").trim() ? ` — ${(noteDrafts[item.id] ?? item.note ?? "").trim()}` : ""}`}
-                        triggerLabel="เปิดใบซ่อมจากข้อนี้"
-                        triggerVariant="ghost"
-                        triggerClassName="min-h-11 gap-1.5 text-xs sm:min-h-8"
-                        onCreated={(t) => void onRepairCreated(item, t)}
-                      />
-                    ) : (
-                      <p className="text-xs text-muted-foreground">งานนี้ไม่ได้ผูกกับอุปกรณ์ในระบบ — เปิดใบซ่อมจากหน้าอุปกรณ์แทน</p>
-                    )
-                  ) : null
-                }
-              />
-            ))}
-          </SectionCard>
-        );
-      })}
-
-      <SectionCard title={done ? "สรุปผล" : "สรุปและปิดงาน"}>
-        <div className="space-y-3">
-          <Field label="บันทึกรายละเอียด/อะไหล่ที่ใช้">
-            <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} disabled={!editable} placeholder="รายละเอียดการดำเนินงาน อะไหล่ที่เปลี่ยน…" />
-          </Field>
-
-          <p className={cn("text-sm", evaluation.overall === "ผ่าน" ? "text-primary" : "text-foreground")} aria-live="polite">
-            ผลรวมจากรายข้อ:{" "}
-            <b className={evaluation.overall === "ผ่าน" ? "text-primary" : "text-destructive"}>{evaluation.overall}</b>
-            {evaluation.failed.length > 0 && ` — ไม่ผ่าน ${evaluation.failed.length} ข้อ`}
-            {evaluation.missing.length > 0 && ` — ยังไม่ตอบข้อบังคับ ${evaluation.missing.length} ข้อ`}
-          </p>
-
-          {editable && (
-            <div className="flex flex-wrap gap-2">
-              <Button type="button" variant="outline" disabled={savingNotes} onClick={saveNotes}>
-                {savingNotes && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />} บันทึกหมายเหตุงาน
-              </Button>
-              <Button type="button" variant="primary" disabled={closing} onClick={tryClose}>
-                {closing && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />} ปิดงาน PM
-              </Button>
-              {evaluation.missing.length > 0 && (
-                <Button type="button" variant="ghost" disabled={closing} onClick={() => void closeIncomplete()}>
-                  ปิดงานทั้งที่ตรวจไม่ครบ
-                </Button>
-              )}
-            </div>
-          )}
-        </div>
-      </SectionCard>
-    </div>
-  );
-}
-
-function Fact({ label, children, wide }: { label: string; children: React.ReactNode; wide?: boolean }) {
-  return (
-    <div className={cn("min-w-0", wide && "col-span-2")}>
-      <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="min-w-0 break-words text-foreground">{children}</dd>
     </div>
   );
 }
@@ -494,6 +513,8 @@ function Fact({ label, children, wide }: { label: string; children: React.ReactN
 function ItemRow(props: {
   item: PanelItem;
   editable: boolean;
+  /** ข้อบังคับข้อแรกที่ยังไม่ตอบ — เน้นให้เห็นว่าทำต่อจากตรงไหน */
+  isNext: boolean;
   draft: string;
   onDraft: (v: string) => void;
   onCommitNumber: () => void;
@@ -512,186 +533,111 @@ function ItemRow(props: {
   onTextBlur: () => void;
   onPick: (r: PmItemResultValue) => void;
   /** ปุ่ม "เปิดใบซ่อมจากข้อนี้" (หรือคำอธิบายถ้าเปิดไม่ได้) — วางในกล่องข้อไม่ผ่าน */
-  repairSlot?: React.ReactNode;
+  repairSlot?: ReactNode;
 }) {
   const { item, editable } = props;
-  const fid = `item-${item.id}`;
-  const labelNode = (
-    <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5">
-      <span className="text-sm font-medium text-foreground">{item.label}</span>
-      {item.autoTicked && (
-        <Badge variant="outline" className="gap-1 text-2xs font-normal text-muted-foreground">
-          <Bot className="h-3 w-3 shrink-0" aria-hidden /> ระบบติ๊กให้อัตโนมัติ
-        </Badge>
-      )}
-    </span>
-  );
-  const outOfRange = item.kind === "number" && item.valueNumber != null && isOutOfRange(item, item.valueNumber);
+  const fid = `f-item-${item.id}`;
+  const error = props.numError ?? props.closeError;
   const draftNum = item.kind === "number" ? parseNumberInput(props.draft) : null;
-  const draftOut = draftNum != null && Number.isFinite(draftNum) && isOutOfRange(item, draftNum);
+  // ตอนกรอกดูจากค่าที่พิมพ์อยู่ ตอนอ่านอย่างเดียวดูจากค่าที่บันทึกแล้ว
+  const shownNum = editable ? (draftNum != null && Number.isFinite(draftNum) ? draftNum : null) : item.valueNumber;
+  const range = rangeText(item);
 
   return (
-    <div className="space-y-2 py-3 first:pt-0 last:pb-0">
-      {item.kind === "passfail" && (
-        <Field group id={`f-${fid}`} label={labelNode} required={item.required} error={props.closeError}>
-          {editable ? (
-            <div role="radiogroup" aria-label={item.label} className="grid grid-cols-3 gap-2 sm:flex sm:max-w-md">
-              {(["pass", "fail", "na"] as const).map((r) => {
-                const on = item.result === r;
-                return (
-                  <button
-                    key={r}
-                    type="button"
-                    role="radio"
-                    aria-checked={on}
-                    onClick={() => props.onPick(r)}
-                    className={cn(
-                      "min-h-11 rounded-xl border px-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 sm:min-h-9 sm:flex-1",
-                      on ? RESULT_STYLE[r] : "border-border bg-card text-muted-foreground hover:border-primary/40 hover:text-foreground"
-                    )}
-                  >
-                    {r === "na" ? "N/A" : RESULT_LABEL[r]}
-                  </button>
-                );
-              })}
-            </div>
-          ) : (
-            <ReadonlyResult result={item.result} />
-          )}
-        </Field>
-      )}
+    <div className={cn("nxpm-item", props.isNext && "next")}>
+      <div className="nxpm-q">
+        <b>{item.label}{!item.required && <sup>ไม่บังคับ</sup>}</b>
+        {props.previous && <span>รอบก่อน: {props.previous.value}{props.previous.unit ? ` ${props.previous.unit}` : ""} ({formatDate(props.previous.date)})</span>}
+        {item.autoTicked && <span className="auto"><Bot aria-hidden="true" />ระบบติ๊กให้อัตโนมัติจากข้อมูล Agent</span>}
+      </div>
+
+      {item.kind === "passfail" && (editable ? (
+        <div id={fid} tabIndex={-1} role="radiogroup" aria-label={item.label} aria-invalid={error ? true : undefined} className="nxpm-pick">
+          {(["pass", "fail", "na"] as const).map((r) => (
+            <button key={r} type="button" role="radio" aria-checked={item.result === r} style={vars({ "--c": RESULT_COLOR[r] })} onClick={() => props.onPick(r)}>{RESULT_LABEL[r]}</button>
+          ))}
+        </div>
+      ) : (
+        <div className="nxpm-ro">{item.result ? <span className="nxrp-pill" style={vars({ "--c": RESULT_COLOR[item.result] })}>{RESULT_LABEL[item.result]}</span> : <span style={{ color: "var(--nx-muted)" }}>ยังไม่ได้ตอบ</span>}</div>
+      ))}
 
       {item.kind === "number" && (
-        <Field
-          id={`f-${fid}`}
-          label={labelNode}
-          required={item.required}
-          error={props.numError ?? props.closeError}
-          hint={[rangeText(item), props.previous ? `ครั้งก่อน: ${props.previous.value}${props.previous.unit ? ` ${props.previous.unit}` : ""} (${formatDate(props.previous.date)})` : ""].filter(Boolean).join(" · ") || undefined}
-        >
+        <div className="nxpm-num">
           {editable ? (
-            <div className="flex max-w-xs items-center gap-2">
-              <Input
-                inputMode="decimal"
-                autoComplete="off"
-                spellCheck={false}
-                value={props.draft}
-                onChange={(e) => props.onDraft(e.target.value)}
-                onBlur={props.onCommitNumber}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    e.preventDefault();
-                    (e.target as HTMLInputElement).blur();
-                  }
-                }}
-                placeholder="กรอกค่าที่วัดได้…"
-              />
-              {item.unit && <span className="shrink-0 text-sm text-muted-foreground">{item.unit}</span>}
-            </div>
-          ) : (
-            <p className="text-sm text-foreground">{item.valueNumber != null ? `${item.valueNumber}${item.unit ? ` ${item.unit}` : ""}` : "-"}</p>
+            <input
+              id={fid}
+              className="nxpm-in"
+              inputMode="decimal"
+              autoComplete="off"
+              spellCheck={false}
+              value={props.draft}
+              aria-label={`${item.label}${item.unit ? ` (${item.unit})` : ""}`}
+              aria-invalid={error ? true : undefined}
+              onChange={(e) => props.onDraft(e.target.value)}
+              onBlur={props.onCommitNumber}
+              onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); (e.target as HTMLInputElement).blur(); } }}
+              placeholder="ค่าที่วัดได้"
+            />
+          ) : <span className="nxpm-ro" style={{ gridColumn: item.unit ? undefined : "1 / -1" }}>{item.valueNumber != null ? item.valueNumber : "ยังไม่ได้กรอก"}</span>}
+          {item.unit && <em>{item.unit}</em>}
+          {(range || shownNum != null) && (
+            <small>
+              {range}{range && shownNum != null ? " · " : ""}
+              {shownNum != null && (isOutOfRange(item, shownNum)
+                ? <span className="nxrp-pill" style={vars({ "--c": "var(--nx-crit)" })}>นอกเกณฑ์ ไม่ผ่าน</span>
+                : <span className="nxrp-pill" style={vars({ "--c": "var(--nx-ok)" })}>อยู่ในเกณฑ์ ผ่าน</span>)}
+            </small>
           )}
-          {(editable ? draftOut : outOfRange) && (
-            <p className="inline-flex items-center gap-1 text-xs font-medium text-destructive">
-              <AlertTriangle className="h-3.5 w-3.5" aria-hidden /> นอกเกณฑ์ → นับเป็นไม่ผ่าน
-            </p>
-          )}
-        </Field>
+        </div>
       )}
 
       {item.kind === "text" && (
-        <Field id={`f-${fid}`} label={labelNode} required={item.required} error={props.closeError}>
-          {editable ? (
-            <Textarea value={props.textDraft} onChange={(e) => props.onTextDraft(e.target.value)} onBlur={props.onTextBlur} rows={2} placeholder="พิมพ์ข้อสังเกต…" />
-          ) : (
-            <p className="whitespace-pre-wrap text-sm text-foreground">{item.valueText || "-"}</p>
-          )}
-        </Field>
+        <div className="nxpm-wide">
+          {editable
+            ? <textarea id={fid} className="nxpm-ta" value={props.textDraft} aria-label={item.label} aria-invalid={error ? true : undefined} onChange={(e) => props.onTextDraft(e.target.value)} onBlur={props.onTextBlur} placeholder="พิมพ์สิ่งที่สังเกตเห็น ถ้ามี" />
+            : <p className="nxpm-rotext">{item.valueText || "ไม่ได้บันทึก"}</p>}
+        </div>
       )}
+
+      {error && <p className="nxpm-err" role="alert">{error}</p>}
 
       {/* ข้อที่ไม่ผ่าน/นอกเกณฑ์: กางกล่องสาเหตุติดใต้ข้อทันที (progressive disclosure — DESIGN.md §7) */}
       {item.result === "fail" ? (
-        <FormPanel tone="destructive" title="ข้อนี้ไม่ผ่าน — ระบุสาเหตุที่พบ">
-          <Field id={`f-note-${item.id}`} label="สาเหตุ/หมายเหตุ" required error={props.noteError}>
-            {editable ? (
-              <Textarea
-                value={props.noteDraft}
-                onChange={(e) => props.onNoteDraft(e.target.value)}
-                onBlur={props.onNoteBlur}
-                rows={2}
-                placeholder="พบอะไร เช่น พัดลมตัวที่ 2 ไม่หมุน…"
-              />
-            ) : (
-              <p className="whitespace-pre-wrap text-sm text-foreground">{item.note || "-"}</p>
-            )}
-          </Field>
-          {props.repairSlot}
-          {item.repairTicket && (
-            <Link href={`/repairs/${item.repairTicket.ticketNo}`} className="inline-flex min-h-11 items-center gap-1.5 text-sm text-primary hover:underline sm:min-h-0">
-              <Wrench className="h-3.5 w-3.5" aria-hidden /> เปิดใบซ่อมแล้ว {item.repairTicket.ticketNo}
-            </Link>
-          )}
-        </FormPanel>
-      ) : (
-        editable &&
-        item.kind !== "text" && (
-          <div>
-            <button type="button" onClick={props.onToggleNote} aria-expanded={props.noteOpen} className="inline-flex min-h-11 items-center gap-1 text-xs text-muted-foreground hover:text-foreground sm:min-h-0">
-              {props.noteOpen ? <ChevronDown className="h-3.5 w-3.5" aria-hidden /> : <ChevronRight className="h-3.5 w-3.5" aria-hidden />} หมายเหตุ
-            </button>
-            {props.noteOpen && (
-              <Textarea
-                aria-label={`หมายเหตุของข้อ ${item.label}`}
-                value={props.noteDraft}
-                onChange={(e) => props.onNoteDraft(e.target.value)}
-                onBlur={props.onNoteBlur}
-                rows={2}
-                className="mt-1"
-                placeholder="หมายเหตุเพิ่มเติม (ไม่บังคับ)…"
-              />
-            )}
+        <div className="nxpm-fail">
+          <div className="nxpm-fld">
+            <label htmlFor={`f-note-${item.id}`}>สาเหตุที่ไม่ผ่าน (ต้องกรอกก่อนปิดงาน)</label>
+            {editable
+              ? <textarea id={`f-note-${item.id}`} className="nxpm-ta" value={props.noteDraft} aria-invalid={props.noteError ? true : undefined} onChange={(e) => props.onNoteDraft(e.target.value)} onBlur={props.onNoteBlur} placeholder="พบอะไร เช่น พัดลมตัวที่ 2 ไม่หมุน" />
+              : <p id={`f-note-${item.id}`} className="nxpm-rotext">{item.note || "ไม่ได้บันทึก"}</p>}
+            {props.noteError && <p className="nxpm-err" role="alert">{props.noteError}</p>}
           </div>
-        )
-      )}
-      {!editable && item.result !== "fail" && item.note && <p className="text-xs text-muted-foreground">หมายเหตุ: {item.note}</p>}
+          <div className="row">
+            <span>{item.repairTicket ? <>ผูกกับใบซ่อม <Link href={`/repairs/${item.repairTicket.ticketNo}`} className="nxpm-mono" translate="no">{item.repairTicket.ticketNo}</Link> แล้ว</> : "ยังไม่ได้เปิดใบซ่อมสำหรับข้อนี้"}</span>
+            {props.repairSlot}
+          </div>
+        </div>
+      ) : editable && item.kind !== "text" ? (
+        <div className="nxpm-wide">
+          <button type="button" className="nxpm-notebtn" aria-expanded={props.noteOpen} onClick={props.onToggleNote}>
+            {props.noteOpen ? <ChevronDown aria-hidden="true" /> : <ChevronRight aria-hidden="true" />}หมายเหตุ
+          </button>
+          {props.noteOpen && <textarea className="nxpm-ta" aria-label={`หมายเหตุของข้อ ${item.label}`} value={props.noteDraft} onChange={(e) => props.onNoteDraft(e.target.value)} onBlur={props.onNoteBlur} placeholder="หมายเหตุเพิ่มเติม (ไม่บังคับ)" />}
+        </div>
+      ) : null}
+      {!editable && item.result !== "fail" && item.note && <p className="nxpm-rotext nxpm-wide" style={{ color: "var(--nx-muted)" }}>หมายเหตุ: {item.note}</p>}
 
       {props.save && <SaveBadge save={props.save} />}
     </div>
   );
 }
 
-function ReadonlyResult({ result }: { result: PmItemResultValue | null }) {
-  if (!result) return <p className="text-sm text-muted-foreground">ยังไม่ได้ตอบ</p>;
-  return (
-    <Badge variant="outline" className={RESULT_STYLE[result]}>
-      {RESULT_LABEL[result]}
-    </Badge>
-  );
-}
-
 function SaveBadge({ save }: { save: SaveState }) {
-  if (save.status === "saving") {
-    return (
-      <p className="inline-flex items-center gap-1 text-xs text-muted-foreground" aria-live="polite">
-        <Loader2 className="h-3 w-3 animate-spin" aria-hidden /> กำลังบันทึก…
-      </p>
-    );
-  }
-  if (save.status === "saved") {
-    return (
-      <p className="inline-flex items-center gap-1 text-xs text-primary" aria-live="polite">
-        <CheckCircle2 className="h-3 w-3" aria-hidden /> บันทึกแล้ว
-      </p>
-    );
-  }
+  if (save.status === "saving") return <p className="nxpm-savest" aria-live="polite"><Loader2 className="animate-spin" aria-hidden="true" />กำลังบันทึก…</p>;
+  if (save.status === "saved") return <p className="nxpm-savest" aria-live="polite"><Check aria-hidden="true" />บันทึกแล้ว</p>;
   return (
-    <p role="alert" className="flex flex-wrap items-center gap-x-2 text-xs text-destructive">
+    <p role="alert" className="nxpm-savest err">
       <span>บันทึกข้อนี้ไม่สำเร็จ — {save.message}</span>
-      {save.retry && (
-        <button type="button" onClick={save.retry} className="min-h-11 font-medium underline sm:min-h-0">
-          ลองอีกครั้ง
-        </button>
-      )}
+      {save.retry && <button type="button" onClick={save.retry}>ลองอีกครั้ง</button>}
     </p>
   );
 }

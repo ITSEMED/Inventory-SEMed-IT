@@ -19,7 +19,7 @@ import { FormErrorSummary } from "@/components/ui/form-error-summary";
 import { focusFirstError } from "@/lib/focus-first-error";
 import { cn, currentFiscalYearBE } from "@/lib/utils";
 import { createPmBatch } from "@/lib/actions/pm";
-import type { EmployeeOption, PmAssetOption, PmDeviceTypeValue, DepartmentOption, PmCategoryOption } from "./pm-dashboard";
+import type { EmployeeOption, PmAssetOption, PmDeviceTypeValue, DepartmentOption, PmCategoryOption } from "@/components/pm/pm-options";
 import { PM_TYPE_MAP } from "@/lib/pm-types";
 import { TemplateChecklistBox, type PmTemplateOption } from "@/components/pm/template-checklist-box";
 import type { PmDeviceType } from "@prisma/client";
@@ -32,6 +32,8 @@ export function BulkPmModal({
   departments,
   pmCategories,
   templates = [],
+  initialDepartmentId = "",
+  initialSearch = "",
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -40,10 +42,13 @@ export function BulkPmModal({
   departments: DepartmentOption[];
   pmCategories: PmCategoryOption[];
   templates?: PmTemplateOption[];
+  /** เปิดจากปุ่มของแผนกในหน้าแผน PM — เลือกแผนกและกรองรายการเครื่องให้ล่วงหน้า (ผู้เรียกใส่ key ให้ค่าตั้งต้นเริ่มใหม่) */
+  initialDepartmentId?: string;
+  initialSearch?: string;
 }) {
   const router = useRouter();
   const [title, setTitle] = useState("");
-  const [departmentId, setDepartmentId] = useState("");
+  const [departmentId, setDepartmentId] = useState(initialDepartmentId);
   const [fiscalYear, setFiscalYear] = useState(String(currentFiscalYearBE()));
   const [deviceType, setDeviceType] = useState<PmDeviceTypeValue>("computer");
   const [checkedItems, setCheckedItems] = useState<Set<string>>(new Set(PM_TYPE_MAP.computer.checklist));
@@ -53,7 +58,7 @@ export function BulkPmModal({
   const [assignedToId, setAssignedToId] = useState("");
   const [dueDate, setDueDate] = useState("");
   const [notes, setNotes] = useState("");
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(initialSearch);
   const [submitting, setSubmitting] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const summaryRef = useRef<HTMLDivElement>(null);
@@ -72,7 +77,7 @@ export function BulkPmModal({
   const { confirm, dialog: confirmDialog } = useConfirm();
   const DEFAULT_CHECKED = useMemo(() => new Set(PM_TYPE_MAP.computer.checklist), []);
   const isDirty = open && (
-    title !== "" || departmentId !== "" || fiscalYear !== String(currentFiscalYearBE()) ||
+    title !== "" || departmentId !== initialDepartmentId || fiscalYear !== String(currentFiscalYearBE()) ||
     deviceType !== "computer" || customItems.length > 0 || selected.size > 0 ||
     templateIdState !== null || excludedTemplateItems.size > 0 ||
     assignedToId !== "" || dueDate !== "" || notes !== "" ||
@@ -94,13 +99,13 @@ export function BulkPmModal({
   }, [assetOptions, search, catFilter]);
 
   function reset() {
-    setTitle(""); setDepartmentId(""); setFiscalYear(String(currentFiscalYearBE()));
+    setTitle(""); setDepartmentId(initialDepartmentId); setFiscalYear(String(currentFiscalYearBE()));
     setDeviceType("computer");
     setCheckedItems(new Set(PM_TYPE_MAP.computer.checklist));
     setCustomItems([]); setCustomInput("");
     setTemplateIdState(null); setExcludedTemplateItems(new Set());
     setSelected(new Set()); setAssignedToId(""); setDueDate(""); setNotes("");
-    setSearch(""); setErrors({});
+    setSearch(initialSearch); setErrors({});
   }
 
   function selectDeviceType(type: PmDeviceTypeValue) {

@@ -1,7 +1,8 @@
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { PageShell } from "@/components/layout/page-shell";
-import { BackLink } from "@/components/ui/back-link";
+import { NxFx } from "@/components/nx/nx-fx";
+import { nxFontVars } from "@/styles/nx-fonts";
 import { hasCap } from "@/lib/actions/_session";
 import { getPreviousItemValues } from "@/lib/queries/pm-previous-values";
 import { PmTaskPanel, type PanelItem } from "./pm-task-panel";
@@ -22,6 +23,7 @@ export default async function PmTaskPage({ params }: { params: Promise<{ pmNo: s
       assignedTo: { select: { fullName: true } },
       asset: { select: { id: true, assetId: true } },
       template: { select: { code: true, name: true } },
+      batch: { select: { batchNo: true } },
       checklistItems: {
         orderBy: { sortOrder: "asc" },
         include: { repairTicket: { select: { id: true, ticketNo: true } } },
@@ -30,7 +32,7 @@ export default async function PmTaskPage({ params }: { params: Promise<{ pmNo: s
   });
   if (!task) notFound();
 
-  const [previous, canUpdate, canOpenRepair, canCreate] = await Promise.all([getPreviousItemValues(task.assetId, task.id), hasCap("pm:update"), hasCap("repair:create"), hasCap("pm:create")]);
+  const [previous, canUpdate, canOpenRepair, canCreate, canDelete] = await Promise.all([getPreviousItemValues(task.assetId, task.id), hasCap("pm:update"), hasCap("repair:create"), hasCap("pm:create"), hasCap("pm:delete")]);
 
   const items: PanelItem[] = task.checklistItems.map((c) => ({
     id: c.id,
@@ -51,7 +53,9 @@ export default async function PmTaskPage({ params }: { params: Promise<{ pmNo: s
 
   return (
     <PageShell title={`PM ${task.pmNo}`} subtitle={task.deviceName}>
-      <BackLink href="/pm" label="กลับรายการ PM" />
+      <div className={nxFontVars}>
+        <div className="nasx">
+          <NxFx />
       {/* key ตามสถานะ: หลังปิดงาน router.refresh() ต้องให้แผงโหลดค่าจากเซิร์ฟเวอร์ใหม่หมด (เช่น หมายเหตุที่ต่อท้ายด้วย
           เหตุผลปิดทั้งที่ตรวจไม่ครบ) — state ในแผงตั้งต้นจาก props แค่ครั้งเดียว ไม่งั้นช่องหมายเหตุค้างค่าเก่า */}
       <PmTaskPanel
@@ -70,13 +74,17 @@ export default async function PmTaskPage({ params }: { params: Promise<{ pmNo: s
           completedDate: task.completedDate ? task.completedDate.toISOString() : null,
           closedByEmail: task.closedByEmail,
           templateLabel: task.template ? `${task.template.code} · ${task.template.name}${task.templateVersion ? ` (v${task.templateVersion})` : ""}` : null,
+          batchNo: task.batch?.batchNo ?? null,
         }}
         items={items}
         previous={previous}
         canUpdate={canUpdate}
         canOpenRepair={canOpenRepair}
         canCreate={canCreate}
+        canDelete={canDelete}
       />
+        </div>
+      </div>
     </PageShell>
   );
 }

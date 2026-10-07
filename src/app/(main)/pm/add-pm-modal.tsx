@@ -25,7 +25,7 @@ import { useUnsavedChangesGuard } from "@/components/ui/use-unsaved-changes-guar
 import { cn } from "@/lib/utils";
 import { createPmSchedule } from "@/lib/actions/pm";
 import { AssetPicker, type AssetHit } from "@/components/assets/asset-picker";
-import type { EmployeeOption, PmDeviceTypeValue, PmCategoryOption } from "./pm-dashboard";
+import type { EmployeeOption, PmDeviceTypeValue, PmCategoryOption } from "@/components/pm/pm-options";
 import { PM_TYPE_MAP } from "@/lib/pm-types";
 import { TemplateChecklistBox, type PmTemplateOption } from "@/components/pm/template-checklist-box";
 
